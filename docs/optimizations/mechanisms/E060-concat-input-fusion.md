@@ -48,6 +48,8 @@ emission`](../../../internal/backend/codegen/typescript/print/generator.go).
 The [comparison policy](../../design/records/024-optimization-mechanism-controls.md)
 distinguishes same-source controls, historical changes and full checkpoints.
 
-Related mechanisms: [E050](E050-projected-repetition-values.md), [A040](A040-action-operand-scratch.md).
+Related mechanisms: [A040](A040-action-operand-scratch.md).
+
+Related designs: [Projected Repetitions](../../design/implementation/projected-repetitions.md).
 
 [Optimization Catalog](../README.md)

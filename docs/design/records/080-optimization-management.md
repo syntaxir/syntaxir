@@ -508,7 +508,6 @@ row names it as the starting point.
 | A230 | Stream undo cleanup | Reference: `sxir_reference_stream_undo` (engine) |
 | A240 | Stream VM stack cleanup | Reference: `sxir_reference_stream_stack` (recursive and iterative VM) |
 | A270 | Shared empty capture frame | None yet |
-| E050 | Projected repetition values | None yet; the compile option that turns projections off is the plain form |
 | E060 | Concat input fusion | None yet; `concat` charges what it builds, so the plain form counts the same |
 | G020 | Lazy backend preparation | None yet |
 | G110 | One-pass code-point preparation | Reference: `sxir_reference_input_preparation` (engine, generated Go and TypeScript) |
@@ -543,6 +542,7 @@ row names it as the starting point.
 | E020 | Value-free rule twins | 2: a twin is a rule of its own, with its own memo entries and its own call unit | [Value-Free Twins](../implementation/value-free-twins.md) |
 | E030 | Operators Rule line value elision | 2: as for E010, for the operand lines of an Operators Rule (amended 2026-11-29, see below) | [Value-Free Twins](../implementation/value-free-twins.md) |
 | E040 | Recognition lowering | 2: recognition builds values only where a predicate can read them, with the same units at every setting | [Recognition Lowering](../implementation/recognition-lowering.md) |
+| E050 | Projected repetition values | 2: the specification defines projected repetitions, whose elements build no value, so their calls evaluate twins; elements built as written would count other units (amended 2026-11-29, see below) | [Projected Repetitions](../implementation/projected-repetitions.md) |
 | R010 | Per-position memo chains | 2: named by this record; the memo structure the complexity bounds rely on | [Memo Chains](../implementation/memo-chains.md) |
 | R020 | Deferred memoization | 2: the exact one-sixteenth rule, the same on every backend, because units depend on which calls the memo answers | [Deferred Memoization](../implementation/deferred-memoization.md) |
 | R040 | Memo entry retirement | 2: a stream returns delivered storage, so its count bounds its window; Documents report retired entries | [Memo Entry Retirement](../implementation/memo-entry-retirement.md) |
@@ -562,13 +562,14 @@ row names it as the starting point.
 | G120 | LSP position checkpoints | 1, by the dependency graph: the generation path imports no language server package | [LSP Position Checkpoints](../implementation/lsp-position-checkpoints.md) |
 | G125 | Bounded lint prefixes | 1, by the dependency graph: the generation path imports no lint package | [Lint Prefix Bounds](../implementation/lint-prefix-bounds.md) |
 
-(Amended 2026-11-29: E010 and E030 were first classified as optimizations, on the grounds that building a body's
-Node is no unit. But a body or a line that builds the value its action leaves unused calls the valued rules where it
+(Amended 2026-11-29: E010, E030 and E050 were first classified as optimizations, on the grounds that building a
+body's Node is no unit and that the compile option without projections is the plain form. But a body or a line that builds the value its action leaves unused calls the valued rules where it
 called their twins, and the memo answers the two separately, so the units differ. A setting that turned value-free
 bodies off changed the units of the closure, the VMs and the generated parsers on five of the language grammars, and
 one for value-free lines changed them on a grammar that calls one memoized rule from a valued context and from a line
-(records 154 and 155). They are implementation designs, described with the twins, and the specification now names the calls that
-evaluate twins.)
+(records 154 and 155). The elements of a projected repetition build no value either, and a setting that built them
+changed the units of `cue` (record 158). They are implementation designs, described with the twins and the projected repetitions, and the specification now
+names every place whose value is not used.)
 
 The dependency graph is `go list -deps ./internal/driver ./internal/backend/...`, which lists no sample, lint or
 language server package.

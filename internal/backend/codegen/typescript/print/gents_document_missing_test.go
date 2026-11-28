@@ -123,7 +123,7 @@ func tsDocumentInsertionMismatches(t *testing.T, node string, cases []codegentes
 		write(fmt.Sprintf("g%d.ts", i), patch(string(code)))
 		var prog *engine.Program
 		if units {
-			prog = compileBare(t, c.Src, check.Options{NoProjections: true})
+			prog = compileBare(t, c.Src, check.Options{})
 		}
 		for _, bytes := range []bool{false, true} {
 			for _, limit := range documentInsertionLimits {

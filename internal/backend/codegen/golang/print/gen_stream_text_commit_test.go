@@ -45,7 +45,7 @@ func TestGeneratedStreamTextCutAtCommit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	prog := mustCompile(t, codegentest.StreamTextCommitGrammar, check.Options{NoProjections: true})
+	prog := mustCompile(t, codegentest.StreamTextCommitGrammar, check.Options{})
 	var want []string
 	for _, in := range codegentest.StreamTextCommitInputs {
 		for _, unit := range []input.PositionUnit{input.CodePoints, input.Bytes} {

@@ -362,14 +362,15 @@ func generatedParsersOutputs(t *testing.T, goBin, lib string, cases []Case, opts
 		}
 		fmt.Fprintf(&viewers, "\tfunc(n any) string { return %s },\n", strings.ReplaceAll(NodeViewsSource, "PKG", fmt.Sprintf("g%d", i)))
 		inputs = append(inputs, c.Inputs)
-		// The generated code projects (internal/frontend/check/project.go), and records source information as asked.
-		prog := refProgram(t, c.Src, check.Options{NoProjections: true, SourceInfo: opts.SourceInfo})
+		// The reference projects repetitions as the generated code does, since the projection decides
+		// which calls evaluate value-free twins and so the units, and records source information as asked.
+		prog := refProgram(t, c.Src, check.Options{SourceInfo: opts.SourceInfo})
 		var refStream ReferenceStreamParse
 		if streams[i] {
 			if ReferenceStream == nil {
 				t.Fatal("codegentest.ReferenceStream is not set: the test package must set it to compare stream parses with the engine")
 			}
-			refStream = ReferenceStream(t, c.Src, check.Options{NoProjections: true, SourceInfo: opts.SourceInfo})
+			refStream = ReferenceStream(t, c.Src, check.Options{SourceInfo: opts.SourceInfo})
 		}
 		for _, in := range c.Inputs {
 			for _, bytes := range []bool{false, true} {

@@ -415,7 +415,7 @@ func testGeneratedStreams(t *testing.T, goBin string, cases []codegentest.Case, 
 		return g%[1]d.ParseStream(r, e, opts...)
 	},
 `, i)
-		prog := mustCompile(t, c.Src, check.Options{NoProjections: true})
+		prog := mustCompile(t, c.Src, check.Options{})
 		for _, in := range c.Inputs {
 			for _, bytes := range []bool{false, true} {
 				variants := append([]streamRun{{Chunk: 0}, {Chunk: 1}, {Chunk: 2, EOFWithData: true}, {Chunk: 3, Fail: true}, {Chunk: 1, StopAt: 2}, {NilEmit: true}}, streamDiagVariants...)

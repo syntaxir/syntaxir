@@ -2,7 +2,7 @@
 
 - **Status**: Adopted
 - **Date**: 2026-11-28
-- **Mechanisms**: [E050](../mechanisms/E050-projected-repetition-values.md) (with the Document repetition records)
+- **Mechanisms**: none; projected repetitions, once E050, are an implementation design ([Projected Repetitions](../../design/implementation/projected-repetitions.md)), with the Document repetition records
 - **Flags**: none
 
 The change is adopted on the grounds of the units contract, independent of its timing, which is pending a
@@ -75,6 +75,12 @@ element ([Compute Units](../../../spec/runtime/parsing.md#compute-units)). The r
 The counts come from the engine's Document statistics and `WithComputeReport`, in tests that compile the grammar
 with and without projections. `TestDocumentRunsAcrossProjections` requires, after every parse of a seeded series of
 edits, the same statistics and units on every backend as the engine's Document of the program without projections.
+
+(Amended 2026-11-29: a projection is no longer an optimization. The specification defines projected repetitions, and
+the calls in their elements outside captures evaluate value-free twins, so a projection changes the units and the
+memo hits of a parse ([record 158](158-the-projections-setting.md)). It still does not change which elements a
+reparse resumes, which is what this change made true. The test now holds every backend to the closure engine's
+Document of the program, and the resumed elements to those of the program without projections.)
 
 ## Timing
 

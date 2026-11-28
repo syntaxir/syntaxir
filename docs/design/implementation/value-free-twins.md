@@ -11,17 +11,20 @@ value unused builds no value outside its captures, and its calls there evaluate 
 
 ## Design and Invariants
 
-The compiler makes a twin for a rule without actions or text types. The twin is a rule with its own identity and its
+The compiler makes a twin for a rule that has no action, is not an Operators Rule, has no `#stream` and is on no
+left-recursion cycle (with missing-token insertion, of the analysis with insertion). The twin is a rule with its own identity and its
 own memo entries, so its empty result never reaches a valued memo entry. Rules of left-recursion cycles get no twin,
 because a seed that grows partly with values and partly without would change the result. A twin never skips the
 action of a rule it calls.
 
 A call evaluates the twin where its value is not used. The innermost construct around the call that decides whether
 a value is built decides it: a capture builds a value, while a discard, a negative lookahead, an `#atomic`, a positive
-lookahead without captures and the `skip` of a `#recover` or of an Operators Rule build none. Where no such construct
-surrounds the call, the body decides it:
+lookahead without captures, the `skip` of a `#recover` or of an Operators Rule and the element of a
+[projected repetition](projected-repetitions.md) build none. Where no such construct surrounds the call, the body
+decides it:
 
-- **Value-free bodies.** The body of a rule that has an action, other than a `#stream` rule, builds no value of its
+- **Value-free bodies.** The body of a rule that has an action, other than an Operators Rule or a rule with a
+  `#stream`, builds no value of its
   own, because an action reads only captures. Its calls outside captures evaluate twins, and its captures still build
   the values that the action reads.
 - **Value-free lines.** An operand line of an Operators Rule that has an action is matched in the same way. An operator
@@ -74,7 +77,8 @@ Evidence records: [001](../../optimizations/logs/001-value-free-rule-bodies-valu
 Packages: `internal/frontend/check` (the twins, their eligibility and the bodies and lines whose values are unused),
 `internal/frontend/elaborate` (the calls of twins in the Core IR), and the backends that read it.
 
-Related: [recognition lowering](recognition-lowering.md),
+Related: [projected repetitions](projected-repetitions.md),
+[recognition lowering](recognition-lowering.md),
 [transient rule memo policy](transient-rule-memo-policy.md),
 [memo chains](memo-chains.md),
 [Operators Rule attempt scratch](../../optimizations/mechanisms/A170-operators-attempt-scratch.md),

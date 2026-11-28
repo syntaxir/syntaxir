@@ -49,8 +49,9 @@ func CoreFrom(prog Program, origin bool) (*core.Module, error) {
 // The optimizations that the build of the Core IR decides, by the names of their flags. Each is
 // decided per rule (Decide, RuleSite). A site is asked about only where the program's facts allow the
 // optimization; one that is decided off builds the general form. Which calls evaluate value-free
-// twins, in a rule body or an Operators Rule line whose value is unused, is not among them: the
-// specification defines it, and the units of a parse depend on it.
+// twins, in a rule body or an Operators Rule line whose value is unused or in the element of a
+// projected repetition, is not among them: the specification defines it, and the units of a parse
+// depend on it.
 const (
 	// PlainCalls makes plain (core.Policy.Plain) a rule that is never memoized outside Documents and
 	// has no captures (check.Rule.PlainOK): its calls leave out the call protocol. Off, every call of

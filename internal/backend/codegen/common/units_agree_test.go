@@ -58,7 +58,7 @@ func TestUnitsAgree(t *testing.T) {
 // the closure backend, compiled as the generated parsers are compared (codegentest.Reference).
 func engineUnitsAgree(t *testing.T, c codegentest.Case) {
 	t.Helper()
-	prog := compileBare(t, c.Src, check.Options{NoProjections: true})
+	prog := compileBare(t, c.Src, check.Options{})
 	backends := []engine.Backend{engine.Closure, engine.Bytecode, engine.BytecodeIterative}
 	for i, in := range c.Inputs {
 		for _, unit := range []input.PositionUnit{input.CodePoints, input.Bytes} {

@@ -44,10 +44,10 @@ rule at At = w:[a-z]+ #atomic => At{At: $w.Start}`,
 // TestDocumentRunsAcrossProjections runs the same edits on the Documents of every backend of a
 // grammar with a projected repetition and requires, after each parse, the statistics (evaluations,
 // reuses, memo hits and resumed elements of repetitions), the compute units, the end of the result,
-// the success and the tree of the engine's Document of the program without projections. A
-// projection is an optimization: the units are the exact Cost of the grammar as written (Compute
-// Units in spec/runtime/parsing.md) and the results a reparse reuses are part of what a Document
-// reports (Statistics in spec/runtime/documents.md), so neither may depend on it.
+// the success and the tree of the closure engine's Document. The projection is part of the
+// evaluation that the specification defines (Evaluations of Rules in spec/runtime/parsing.md): it
+// decides which calls evaluate value-free twins, and so the units. It does not change which elements
+// a reparse resumes, so the Document of the program without projections resumes as many.
 func TestDocumentRunsAcrossProjections(t *testing.T) {
 	t.Parallel()
 	if !state.BudgetControlsEnabled {
@@ -72,16 +72,19 @@ func TestDocumentRunsAcrossProjections(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			want, resumed := documentProjectionEngine(t, c.src, check.Options{NoProjections: true}, engine.Closure, script)
+			want, resumed := documentProjectionEngine(t, c.src, check.Options{}, engine.Closure, script)
 			if resumed == 0 {
-				t.Fatal("the Document of the program without projections resumed no element of a repetition")
+				t.Fatal("the Document of the program resumed no element of a repetition")
 			}
-			for _, b := range []engine.Backend{engine.Closure, engine.Bytecode, engine.BytecodeIterative} {
+			if _, plain := documentProjectionEngine(t, c.src, check.Options{NoProjections: true}, engine.Closure, script); plain != resumed {
+				t.Errorf("the Document of the program without projections resumed %d elements, the program %d", plain, resumed)
+			}
+			for _, b := range []engine.Backend{engine.Bytecode, engine.BytecodeIterative} {
 				got, _ := documentProjectionEngine(t, c.src, check.Options{}, b, script)
-				compareDocumentStats(t, "without projections", want, fmt.Sprintf("engine %v", b), got, fields)
+				compareDocumentStats(t, "closure", want, fmt.Sprintf("engine %v", b), got, fields)
 			}
-			compareDocumentStats(t, "without projections", want, "Go", documentProjectionGo(t, g, string(data)), fields)
-			compareDocumentStats(t, "without projections", want, "TypeScript", documentProjectionTS(t, g, string(data)), fields)
+			compareDocumentStats(t, "closure", want, "Go", documentProjectionGo(t, g, string(data)), fields)
+			compareDocumentStats(t, "closure", want, "TypeScript", documentProjectionTS(t, g, string(data)), fields)
 		})
 	}
 }

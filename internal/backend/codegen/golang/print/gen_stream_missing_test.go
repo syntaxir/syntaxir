@@ -122,7 +122,7 @@ func generatedStreamInsertionMismatches(t *testing.T, goBin, lib string, cases [
 		return g%[1]d.ParseStream(r, func(n *g%[1]d.Node) error { return emit(n) }, opts...)
 	},
 `, i)
-		prog := mustCompile(t, src, check.Options{NoProjections: true})
+		prog := mustCompile(t, src, check.Options{})
 		for _, in := range c.Inputs {
 			for _, bytes := range []bool{false, true} {
 				for _, limit := range streamInsertionLimits {

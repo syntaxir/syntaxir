@@ -467,8 +467,9 @@ func tsParsersShard(t *testing.T, root, node string, cases []Case, opts common.G
 			labels[filepath.Join(dir, name)] = c.Name
 		}
 		var in []input
-		// The generated code projects (internal/frontend/check/project.go), and records source information as asked.
-		prog := refProgram(t, c.Src, check.Options{NoProjections: true, SourceInfo: opts.SourceInfo})
+		// The reference projects repetitions as the generated code does, since the projection decides
+		// which calls evaluate value-free twins and so the units, and records source information as asked.
+		prog := refProgram(t, c.Src, check.Options{SourceInfo: opts.SourceInfo})
 		// The typed values are those of the program with projections, as for the typed Go parsers
 		// (generatedTypesMismatches): a projection drops only what no value holds.
 		var valueProg ReferenceParse

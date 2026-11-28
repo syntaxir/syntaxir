@@ -49,8 +49,9 @@ func valueJobs(t *testing.T, cases []Case, opts common.GenOptions) (jobs []value
 		t.Fatal("codegentest.ReferenceTraced is not set: the test package must set it to trace the engine")
 	}
 	for i, c := range cases {
-		// The generated code projects (internal/frontend/check/project.go), and records source information as asked.
-		traced, rule := ReferenceTraced(t, c.Src, check.Options{NoProjections: true, SourceInfo: opts.SourceInfo})
+		// The reference projects repetitions as the generated code does, since the projection decides
+		// which calls evaluate value-free twins and so the units, and records source information as asked.
+		traced, rule := ReferenceTraced(t, c.Src, check.Options{SourceInfo: opts.SourceInfo})
 		add := func(j valueJob) {
 			n, err := rule(j.Rule, string(j.Input), j.Missing)
 			jobs = append(jobs, j)

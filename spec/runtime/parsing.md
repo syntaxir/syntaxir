@@ -569,27 +569,72 @@ leaders recorded for both, as the item on contexts below describes. An entry tha
 parse cannot use, as one that lags behind too many edits of a
 [Document](documents.md), is replaced. So a store never narrows the calls
 that the entry of its key answers, and at most one evaluation in each of the
-two states, outside every context of growths, stores a result. A rule without an action that is on no left-recursion
-cycle can have a **value-free twin**, which matches as the rule does and builds
+two states, outside every context of growths, stores a result. A rule can have a **value-free twin** when it has no action, is not an
+Operators Rule, has no `#stream` in its body and is on no left-recursion cycle;
+a parse with missing-token insertion takes the cycles from the analysis with
+insertion. The twin matches as the rule does and builds
 no value of its own: it builds a value only inside a capture, and every
 capture in it builds the value of what it captures, as in the rule. It evaluates the
 body of the rule as the rule does: the same expressions at the same positions,
 with the same matches and ends, its predicates and bindings reading the same
 values, and at each call the rule that the rule calls there or the twin of that
-rule. A call whose value is not used evaluates the twin. Of the constructs
-around the call in its body, the innermost that decides whether a value is
-built decides whether the call's value is used: a capture builds the value of
-what it captures, so a call whose innermost such construct is a capture is
-used; a discard, a negative lookahead, an `#atomic`, a positive lookahead that
-contains no capture, the `skip` of a `#recover` and the `skip` of an Operators
-Rule build none, so a call whose innermost such construct is one of them is
-not. A call around which there is none of them is not used in the body of a
-rule that has an action, other than a `#stream` rule, in an operand line of an
-Operators Rule that has an action, because an action reads only captures, and
-in the body of a twin; elsewhere it is used. Which of the two a call evaluates
-therefore depends only on these constructs around the call, on the action of
-its rule or of its operand line, and on which of the two the body is evaluated
-for, and no optimization setting changes it. A rule and
+rule.
+
+A call whose value is not used evaluates the twin of the rule it calls, if the
+rule has one, and every other call evaluates the rule. Whether the value of a
+call is used is decided by the innermost of the following constructs that
+contain the call in its rule body:
+
+- A capture uses the value of what it captures, so its calls' values are used.
+- A discard, a negative lookahead, an `#atomic`, a positive lookahead that
+  contains no capture, the `skip` of a `#recover`, the `skip` line of an
+  Operators Rule and the element of a projected repetition (below) use no
+  value, so their calls' values are not.
+
+A call that none of these contains is decided by the body that contains it.
+Its value is not used in the body of a rule that has an action, because an
+action reads only captures, unless the rule is an Operators Rule or its body
+has a `#stream`; in an operand line of an Operators Rule that has an action, for
+the same reason; and in the body of a twin. It is used in every other body,
+including an operator line of an Operators Rule, whose value holds the operator.
+
+A **projected repetition** is a repetition `r` captured as `x:r` in the body
+of a rule that has an action and is not an Operators Rule, when all of these
+hold:
+
+- The capture `x:r` is reached from the body through sequences, choices,
+  optionals, positive lookaheads, captures of expressions other than
+  repetitions whose elements contain a capture, expressions with `@`
+  attributes or `#` pragmas other than `#stream`, and repetitions whose
+  elements contain no capture.
+- The element of `r` contains a capture.
+- The action reads `$x` only as the first argument of calls
+  `map($x, (e) => e.$f)`, with the same `f` in all of them: the second
+  argument is a lambda of one parameter whose body is the field `$f` of the
+  parameter, and no lambda around the call has a parameter named `x`.
+- No predicate of the rule reads `$x`, and the body captures each of the names
+  `x` and `f` once.
+- The element of `r` is a capture of `f`, or a sequence that has a capture of
+  `f` as one of its items, either possibly behind `@error` attributes only.
+- The value of what `f` captures is never nil: it is a literal, a class, `.`,
+  `_`, an `#atomic`, a sequence or a repetition; a capture, an attribute or a
+  choice of such expressions, every alternative of the choice included; or a
+  call of a rule whose value is never nil. The value of a rule is never nil
+  when its action is a constructor, a list or a tuple, or a capture of the
+  body that the body makes as the element above makes `f` and whose value is
+  never nil, or when it has no action and the value of its body is never nil;
+  an Operators Rule's value is never nil when its action is a constructor, a
+  list, a tuple or `$value`, or it has no action, and every operand line and
+  every operator line with an action has a value that is never nil in the same
+  sense, `$lhs`, `$rhs` and `$op` included. A rule reached again through the
+  calls being examined counts as never nil there.
+
+The value of `x` is then the list of the values that `f` takes in the
+elements, which is what the calls of `map` return, and the element builds no
+value of its own. Which of the two a call evaluates therefore depends only on
+the constructs around the call, on the action of its rule or of its operand
+line, and on which of the two the body is evaluated for, and no optimization
+setting changes it. A rule and
 its value-free twin count as two rules, with memo entries of their own: an entry
 of one answers no call of the other. The twin is memoized exactly when its rule
 is, as the exceptions below decide for the rule, even where the twin is called

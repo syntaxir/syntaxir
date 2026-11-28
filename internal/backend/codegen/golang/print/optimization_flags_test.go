@@ -334,6 +334,50 @@ func TestOptimizationDisabledParity(t *testing.T) {
 	}
 }
 
+// TestOptimizationDisabledUnits compares the compute units of generated Go parsers, Node and typed,
+// with those of the engine of the default settings, with each setting that acts on generated Go
+// away from its default and with every such setting off: a setting changes no units on any backend
+// (Compute Units in spec/runtime/parsing.md). The cases include memoized rules called both for their
+// values and as value-free twins, where a setting that changed which calls evaluate twins would
+// change the units.
+func TestOptimizationDisabledUnits(t *testing.T) {
+	t.Parallel()
+	codegentest.NeedsBudgetControls(t)
+	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	var all []string
+	type variant struct {
+		name string
+		opts common.GenOptions
+	}
+	var variants []variant
+	for _, f := range pass.Flags() {
+		if f.Backends&pass.GeneratedGo == 0 || f.ChangesOutput {
+			continue
+		}
+		o := common.GenOptions{NoOpt: []string{f.Name}}
+		if f.Default == 0 {
+			v := 1
+			if x, ok := optInValues[f.Name]; ok {
+				v = x
+			}
+			o = common.GenOptions{Opt: map[string]int{f.Name: v}}
+		} else {
+			all = append(all, f.Name)
+		}
+		variants = append(variants, variant{f.Name, o})
+	}
+	variants = append(variants, variant{"all", common.GenOptions{NoOpt: all}})
+	cases := codegentest.FlagParityCases()
+	for _, v := range variants {
+		t.Run(v.name, func(t *testing.T) {
+			t.Parallel()
+			for _, m := range codegentest.GeneratedParsersUnitsMismatches(t, goBin, cases, v.opts, nil) {
+				t.Error(m)
+			}
+		})
+	}
+}
+
 // TestIntegerOptimizationValuesParity compares parsers generated with other values of the optimizations
 // that take a count with the engine: any value is correct, and a profile may pick it.
 func TestIntegerOptimizationValuesParity(t *testing.T) {

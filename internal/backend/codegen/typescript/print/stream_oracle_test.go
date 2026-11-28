@@ -253,7 +253,7 @@ func streamOracleMismatches(t *testing.T, src string, inputs []string, d streamO
 	if err != nil {
 		t.Fatal(err)
 	}
-	prog := compileBare(t, src, check.Options{NoProjections: true})
+	prog := compileBare(t, src, check.Options{})
 	encoded := make([]string, len(inputs))
 	for i, in := range inputs {
 		encoded[i] = base64.StdEncoding.EncodeToString([]byte(in))
@@ -838,7 +838,7 @@ Error: getter 2 | 0 failed Error: stream already failed
 func TestStreamOracleReach(t *testing.T) {
 	t.Parallel()
 	for _, c := range streamOracleCases {
-		prog := compileBare(t, c.src, check.Options{NoProjections: true})
+		prog := compileBare(t, c.src, check.Options{})
 		var reported, truncated, stopped, compute, inputs, before int
 		var diagnostics, limits bool
 		for _, d := range c.runs {

@@ -23,6 +23,7 @@ func FlagParityCases() []Case {
 		{Name: "recovery", Src: "rule main = (stmt #recover(skip=(![;] .)* \";\"))* $$\nrule stmt = [a-z]+ \";\" / \"(\" [0-9]+ \")\" \";\"\n", Inputs: []string{"ab;cd;", "a!;b;", "(1);x;", "(;", ""}},
 		{Name: "twins of bodies", Src: TwinBodies, Inputs: TwinInputs},
 		{Name: "twins of lines", Src: TwinLines, Inputs: TwinInputs},
+		{Name: "twins of projections", Src: TwinProjections, Inputs: TwinInputs},
 	}
 	rng := rand.New(rand.NewSource(5))
 	for i := range cases {
@@ -37,21 +38,24 @@ func FlagParityCases() []Case {
 	return cases
 }
 
-// TwinBodies and TwinLines are grammars whose rule n, memoized, is called at one position for its
-// value by two alternatives that fail after it, and then, by the third, from the body of a rule with
-// an action (TwinBodies) or from an operand line of an Operators Rule with an action (TwinLines),
-// whose calls outside captures evaluate value-free twins. The twin has memo entries of its own, so
-// the third call is no memo hit: a build that called the valued rule there would count fewer units
-// and report other Document statistics on TwinInputs.
+// TwinBodies, TwinLines and TwinProjections are grammars whose rule n, memoized, is called at one
+// position for its value by two alternatives that fail after it, and then, by the third, from the
+// body of a rule with an action (TwinBodies), from an operand line of an Operators Rule with an action
+// (TwinLines) or from the element of a projected repetition (TwinProjections), whose calls outside
+// captures evaluate value-free twins (Evaluations of Rules in spec/runtime/parsing.md). The twin has
+// memo entries of its own, so the third call is no memo hit: a build that called the valued rule
+// there would count fewer units and report other Document statistics on TwinInputs.
 const (
 	TwinBodies = "rule main string = c:(a / b / p) $$ => $c\n" + twinAlternatives +
 		"rule p string = n => \"p\"\n" + twinRules
 	TwinLines = "rule main string = c:(a / b / e) $$ => $c\n" + twinAlternatives +
 		"rule e string = #operators {\n    operand n => \"n\"\n    level { infix left \"+\" => $lhs + $rhs }\n}\n" + twinRules
+	TwinProjections = "rule main = c:(a / b / p) $$\n" + twinAlternatives +
+		"rule p = xs:(n r:m)* => map($xs, (e) => e.$r)\nrule m = \"\"\n" + twinRules
 	twinAlternatives = "rule a string = v:n \"!\" => text($v)\nrule b string = v:n \"?\" => text($v)\n"
 	twinRules        = "rule n = [0-9]+ ws\nrule ws = [ ]*\n"
 )
 
-// TwinInputs are inputs of TwinBodies and TwinLines that take each of the three alternatives, and
+// TwinInputs are inputs of TwinBodies, TwinLines and TwinProjections that take each of the three alternatives, and
 // inputs on which the parse fails.
 var TwinInputs = []string{"12 ", "1", "1!", "2?", "1+2", "", "x", "1 1"}

@@ -169,8 +169,7 @@ func parseRuleInsertsMissingTokens(t *testing.T, goBin string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The generated code projects, as the engine's program without projections shows (check.Options).
-	prog := compileBare(t, src, check.Options{NoProjections: true})
+	prog := compileBare(t, src, check.Options{})
 	code, err := codegentest.GenerateCode(t, g, common.GenOptions{Package: "g", Start: "main"})
 	if err != nil {
 		t.Fatal(err)

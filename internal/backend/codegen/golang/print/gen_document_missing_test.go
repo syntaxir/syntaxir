@@ -188,7 +188,7 @@ func generatedDocumentInsertionMismatches(t *testing.T, goBin, lib string, cases
 `, i, parseFunc, rejected[0], rejected[1], clone)
 		var prog *engine.Program
 		if units {
-			prog = mustCompile(t, c.Src, check.Options{NoProjections: true})
+			prog = mustCompile(t, c.Src, check.Options{})
 		}
 		for _, bytes := range []bool{false, true} {
 			for _, limit := range documentInsertionLimits {

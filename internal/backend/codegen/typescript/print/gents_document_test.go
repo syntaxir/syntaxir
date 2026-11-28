@@ -125,7 +125,7 @@ func TestTSDocumentMatchesFreshParse(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ref := referenceProgram(t, src, check.Options{NoProjections: true})
+	ref := referenceProgram(t, src, check.Options{})
 	rng := rand.New(rand.NewSource(64))
 	var cases []documentCase
 	var wants []string

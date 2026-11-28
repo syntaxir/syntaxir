@@ -32,8 +32,10 @@ type Options struct {
 	DefaultValue bool
 	// Recognition selects whether the program builds values or only checks the input.
 	Recognition Recognition
-	// NoProjections compiles repetitions as written (project.go), for tests: with projections in
-	// every backend, only a program without them can check what they produce.
+	// NoProjections compiles repetitions as written (project.go), for tests that compare the values
+	// of projected repetitions with those of the repetitions as written. The program is not the one
+	// the specification defines: the elements of its repetitions build their values, so their calls
+	// evaluate the valued rules where a parse evaluates value-free twins, and it counts other units.
 	NoProjections bool
 	// EagerAttributeCopies disables copy-on-change normalization for measurements.
 	// It affects compilation only; parser execution has no corresponding branch.

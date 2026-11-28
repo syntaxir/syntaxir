@@ -509,12 +509,6 @@ docs/optimizations/mechanisms/A270-shared-empty-capture-frame.md	codelink	pkg/ru
 docs/optimizations/mechanisms/A270-shared-empty-capture-frame.md	gofile	internal/runtime/state/alloc.go	1
 docs/optimizations/mechanisms/A270-shared-empty-capture-frame.md	gofile	internal/runtime/state/runtime.go	1
 docs/optimizations/mechanisms/A270-shared-empty-capture-frame.md	gofile	pkg/runtime/libgo/lib.go	1
-docs/optimizations/mechanisms/E050-projected-repetition-values.md	codelink	internal/backend/closure/builder.go	1
-docs/optimizations/mechanisms/E050-projected-repetition-values.md	codelink	internal/middleend/flowlower/lower.go	1
-docs/optimizations/mechanisms/E050-projected-repetition-values.md	gofile	internal/backend/closure/builder.go	1
-docs/optimizations/mechanisms/E050-projected-repetition-values.md	gofile	internal/middleend/flowlower/lower.go	1
-docs/optimizations/mechanisms/E050-projected-repetition-values.md	qualified	closure.Builder	1
-docs/optimizations/mechanisms/E050-projected-repetition-values.md	unexport	projectRepeat	1
 docs/optimizations/mechanisms/E060-concat-input-fusion.md	codelink	internal/runtime/state/eval.go	1
 docs/optimizations/mechanisms/E060-concat-input-fusion.md	codelink	internal/backend/codegen/golang/print/generator.go	1
 docs/optimizations/mechanisms/E060-concat-input-fusion.md	codelink	internal/backend/codegen/typescript/print/generator.go	1

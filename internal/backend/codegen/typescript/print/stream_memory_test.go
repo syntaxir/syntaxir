@@ -110,7 +110,7 @@ console.log(least.join(" "));
 // engineLeastMemory returns the least memory limit under which the engine's stream parse of in is done.
 func engineLeastMemory(t *testing.T, src, in string, limit int) uint64 {
 	t.Helper()
-	prog := compileBare(t, src, check.Options{NoProjections: true})
+	prog := compileBare(t, src, check.Options{})
 	lo, hi := uint64(0), uint64(1)<<30
 	for lo+1 < hi {
 		mid := (lo + hi) / 2

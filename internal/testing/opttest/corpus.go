@@ -29,6 +29,7 @@ func Corpus() []codegentest.Case {
 		// decides no setting there, so these check that no setting changes which calls take twins.
 		codegentest.Case{Name: "twins of bodies", Src: codegentest.TwinBodies, Inputs: codegentest.TwinInputs},
 		codegentest.Case{Name: "twins of lines", Src: codegentest.TwinLines, Inputs: codegentest.TwinInputs},
+		codegentest.Case{Name: "twins of projections", Src: codegentest.TwinProjections, Inputs: codegentest.TwinInputs},
 		codegentest.Case{Name: "class forms", Src: classForms, Inputs: []string{"", "a0!c", "b_#é", "c9~日", "a0!x", "d0!a", "a00a", "a0 b", "\xff", "c_\U0001F600本"}},
 		codegentest.Case{Name: "capture frames", Src: captureFrames, Inputs: []string{"", "a=1;", "a=1+2*3; b=(1+2)*c,d,e;", "x=1;", "a=1+;b=2;", "a=((1);c=d;", "a=b,c", "日=1;", "a=1;\xff", "𝄞=1; a=b,c;"}},
 	)
