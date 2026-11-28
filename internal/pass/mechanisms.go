@@ -57,7 +57,7 @@ var mechanisms = []Mechanism{
 	{ID: "E030", Title: "Operators Rule Line Value Elision", Page: "E030-operators-line-value-elision.md",
 		Scope: "Operators Rule lines whose values no reader needs", Partial: Engines | On(BackendGoNode, BackendTypedGo, BackendTypeScript)},
 	{ID: "E050", Title: "Projected Repetition Values", Page: "E050-projected-repetition-values.md",
-		Scope: "Repetitions whose readers need one projection of the elements", Partial: Engines | Generated},
+		Scope: "Repetitions whose readers need one projection of the elements", Partial: Engines | On(BackendGoNode, BackendTypedGo, BackendTypeScript)},
 	{ID: "E060", Title: "Concat Input Fusion", Page: "E060-concat-input-fusion.md",
 		Scope: "Eligible inputs of concat", Partial: Engines | Generated},
 	{ID: "G010", Title: "Generated Helper Sharing", Page: "G010-generated-helper-sharing.md",

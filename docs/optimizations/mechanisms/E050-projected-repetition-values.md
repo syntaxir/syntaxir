@@ -3,8 +3,11 @@
 
 - **Classification**: optimization ([design record 080](../../design/records/080-optimization-management.md))
 - **Path scope**: Repetitions whose readers need one projection of the elements
-- **An eligible subset, named under Scope, of**: closure, recursive VM, iterative VM, Go Node, Go recognizer, typed Go, TypeScript
-- **Controls**: none yet; a release needs a control on every backend the mechanism acts on
+- **An eligible subset, named under Scope, of**: closure, recursive VM, iterative VM, Go Node, typed Go, TypeScript
+
+| Control | Kind | Default | Profiles | State | Backends | Record |
+|:--|:--|:--|:--|:--|:--|:--|
+| `projections` | setting (build) | on | speed on, memory on, size on | adopted (speed, memory, size) | closure, recursive VM, iterative VM, Go Node, typed Go, TypeScript | [158](../logs/158-the-projections-setting.md) |
 <!-- /generated:facts -->
 
 A captured repetition often builds an element record only so an action can
@@ -34,10 +37,18 @@ calls into fused operations.
 
 ## Controls and Measurements
 
-Internal compilation option `NoProjections` constructs a same-source general
-route for differential tests. Corpus comparisons use that engine reference to
-check all optimized backends. It is not a public parser option or a standalone
-disable selector for every generated output.
+`projections` off makes the build of the Core IR build every captured
+repetition as written: each element builds its record, and the action maps over
+them. The closure engine, both VMs and the generated Go Node, typed Go and
+TypeScript parsers then give the same results, compute units and Document
+statistics, including the elements a reparse resumes, as with projections. A Go
+recognizer builds no values, so the setting does not reach it. Bisection asks
+about each projected capture, labeled with its rule and capture name. Record
+158 measures the setting within each profile.
+
+The internal compilation option `NoProjections` remains the reference of the
+differential tests: it leaves out projections already in the checked program,
+which the corpus comparisons of every backend are measured against.
 
 ## Evidence and Implementation
 
@@ -49,9 +60,11 @@ timing.
 
 Evidence records: [052](../logs/052-projected-repetitions-in-generated-parse.md),
 [053](../logs/053-projected-repetitions-in-the-engine-and-the-vms.md),
-[157](../logs/157-resuming-projected-repetitions-in-documents.md).
+[157](../logs/157-resuming-projected-repetitions-in-documents.md),
+[158](../logs/158-the-projections-setting.md).
 
-Source owners: the rule projections in the front end's check package,
+Source owners: the rule projections in the front end's check package, the decision in
+the build of the Core IR (the front end's elaborate package),
 [`closure.Builder.ProjectRepeat`](../../../internal/backend/closure/builder.go), the projected
 repetitions of the bytecode compiler,
 [`Flow projectRepeat`](../../../internal/middleend/flowlower/lower.go), which lowers the

@@ -48,9 +48,10 @@ func CoreFrom(prog Program, origin bool) (*core.Module, error) {
 }
 
 // The optimizations that the build of the Core IR decides, by the names of their flags. Each is
-// decided per site (Decide): the rule, for ValueFreeBodies and PlainCalls (RuleSite), and the line of
-// an Operators Rule, for ValueFreeLines (LineSite). A site is asked about only where the program's
-// facts allow the optimization; one that is decided off builds the general form.
+// decided per site (Decide): the rule, for ValueFreeBodies and PlainCalls (RuleSite), the line of
+// an Operators Rule, for ValueFreeLines (LineSite), and the captured repetition, for Projections
+// (CaptureSite). A site is asked about only where the program's facts allow the optimization; one
+// that is decided off builds the general form.
 const (
 	// ValueFreeBodies runs value-free the body of a rule whose action reads only captures
 	// (check.Rule.ValueUnused): the body builds no value of its own, and its calls where no value
@@ -63,6 +64,11 @@ const (
 	// has no captures (check.Rule.PlainOK): its calls leave out the call protocol. Off, every call of
 	// the rule goes through the call protocol.
 	PlainCalls = "plain-calls"
+	// Projections makes a captured repetition that the rule's action reads only as
+	// map($x, (e) => e.$f) gather the values of f (core.Capture.Project, check.RuleProjections):
+	// its elements build no records, and the action takes the gathered list as it is. Off, the
+	// repetition builds the record of each element and the action maps over them.
+	Projections = "projections"
 )
 
 // RuleSite is the site of an optimization decided per rule: the ID of the rule in the module, and
@@ -86,9 +92,21 @@ type LineSite struct {
 // SiteLabel is the name of the rule and the number of the line.
 func (s LineSite) SiteLabel() string { return s.Rule.Name + "/line" + strconv.Itoa(s.Line) }
 
+// CaptureSite is the site of an optimization decided per capture of a rule: the rule, and the name
+// of the capture, which label the decision as the rule and the capture (pipe.LabeledSite), such
+// as "args/$rest".
+type CaptureSite struct {
+	Rule    RuleSite
+	Capture string
+}
+
+// SiteLabel is the name of the rule and the capture.
+func (s CaptureSite) SiteLabel() string { return s.Rule.Name + "/$" + s.Capture }
+
 // Decide decides one site of the optimization named param (ValueFreeBodies, ValueFreeLines,
-// PlainCalls): whether the site gets it. The build asks once per site, in the order of the rules
-// and then of their lines. A nil Decide gives every site its optimization.
+// PlainCalls, Projections): whether the site gets it. The build asks once per site, rule by rule,
+// and within a rule about its body, its calls, its projected captures in the order they are
+// written and then its lines. A nil Decide gives every site its optimization.
 type Decide func(param string, site any) bool
 
 // CoreControlled is CoreProjecting under the control of the work that builds it (nil for none): the
@@ -368,7 +386,7 @@ func (b *coreBuilder) rule(r *Rule) (*core.Rule, error) {
 		return cr, nil
 	}
 	if !b.noProject {
-		b.proj = r.Projections()
+		b.proj = b.projections(r)
 	}
 	defer func() { b.proj = nil }()
 	body := r.Body
@@ -476,6 +494,22 @@ func (b *coreBuilder) shape(e ast.Expr) core.Shape {
 	elems := check.IsElems(chk, e)
 	k, mode, tuple := b.shapes.Facts(e)
 	return core.Shape{Elems: elems, K: k, Mode: core.SingleMode(mode), Tuple: tuple, Shared: elems && check.SharesTuple(chk, e)}
+}
+
+// projections returns the projected repetition captures of the rule r (Rule.Projections) that
+// Projections is decided on for, asked in the order the captures are written.
+func (b *coreBuilder) projections(r *Rule) map[string]string {
+	all := r.Projections()
+	if len(all) == 0 || b.decide == nil {
+		return all
+	}
+	proj := map[string]string{}
+	astinspect.WalkExprControlled(r.Body, func(e ast.Expr) {
+		if c, ok := e.(*ast.Capture); ok && all[c.Name] != "" && b.allows(Projections, CaptureSite{RuleSite{r.ID, r.Name}, c.Name}) {
+			proj[c.Name] = all[c.Name]
+		}
+	}, b.m.Control)
+	return proj
 }
 
 // coreLayout returns the frame layout of a scope with the body e: the captures written in it in

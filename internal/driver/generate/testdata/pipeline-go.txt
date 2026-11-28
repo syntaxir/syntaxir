@@ -9,7 +9,7 @@ pipeline program -> output {
     with reach=none {
       each go-tables {
         shared core-config {
-          elaborate![plain-calls,value-free-bodies,value-free-lines]
+          elaborate![plain-calls,value-free-bodies,value-free-lines,projections]
           slot core-passes {
             guards
             scans

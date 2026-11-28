@@ -334,6 +334,7 @@ table changes output yet:
 | Name | Kind | Default | What it does and what it costs |
 | --- | --- | --- | --- |
 | `plain-calls` | build | on | Call a rule that is neither memoized nor captures without the call protocol. A direct call of the body against the memo decision, capture frame and generic dispatch of every call |
+| `projections` | build | on | Gather the one field that the action reads of the elements of a captured repetition. No element records and no map over them against building the list as written |
 | `value-free-bodies` | build | on | Run value-free the body of a rule whose action reads only captures. No value for the body that the action leaves unused against building it |
 | `value-free-lines` | build | on | Run value-free an operand line of an Operators Rule whose action reads only captures. No value for the line that the action leaves unused against building it |
 | `dispatch` | pass | on | Keep the guards of the alternatives whose skip leaves what their evaluation would. Off, the parser tries every alternative, as with `-no-opt guards` |

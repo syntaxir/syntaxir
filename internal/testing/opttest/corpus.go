@@ -28,6 +28,7 @@ func Corpus() []codegentest.Case {
 		codegentest.Case{Name: "value-free bodies", Src: valueFreeBodies, Inputs: []string{"", "a", " ab ", "ab cd", " 1", "日"}},
 		codegentest.Case{Name: "value-free lines", Src: valueFreeLines, Inputs: []string{"", "1", "1+23", "(1+2)+3", "1+", "(1", "a"}},
 		codegentest.Case{Name: "class forms", Src: classForms, Inputs: []string{"", "a0!c", "b_#é", "c9~日", "a0!x", "d0!a", "a00a", "a0 b", "\xff", "c_\U0001F600本"}},
+		codegentest.Case{Name: "projected repetitions", Src: projectedRepetitions, Inputs: []string{"", "a", "a,b,c", "ab,,c", "a,", "日,a", "a,b;"}},
 		codegentest.Case{Name: "capture frames", Src: captureFrames, Inputs: []string{"", "a=1;", "a=1+2*3; b=(1+2)*c,d,e;", "x=1;", "a=1+;b=2;", "a=((1);c=d;", "a=b,c", "日=1;", "a=1;\xff", "𝄞=1; a=b,c;"}},
 	)
 	return cases
@@ -54,6 +55,14 @@ rule expr string = #operators {
 // and beyond ASCII, so that each is a class match of its own.
 const classForms = `rule main = (t / -" ")* $$
 rule t = [a-c] [0-9_] [^a-z0-9 ] [a-cf-hé日-本]
+`
+
+// projectedRepetitions is a grammar whose actions read captured repetitions only as one field of
+// each element, so that the repetitions gather that field: one in a list rule, and one whose
+// elements a predicate checks.
+const projectedRepetitions = `rule main = first:item rest:(-"," r:item)* tail $$ => concat(list($first), map($rest, (e) => e.$r))
+rule item = [a-z]+ #atomic
+rule tail = xs:(-";" x:item {text($x) != ""})* => map($xs, (e) => e.$x)
 `
 
 // captureFrames is a grammar whose rules keep captures where a parse backtracks over them: in

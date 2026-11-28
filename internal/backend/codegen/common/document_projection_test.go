@@ -11,10 +11,12 @@ import (
 	"testing"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
+	"syntaxir.dev/sxir/internal/driver/entry"
 	"syntaxir.dev/sxir/internal/frontend/check"
 	"syntaxir.dev/sxir/internal/frontend/elaborate"
 	"syntaxir.dev/sxir/internal/frontend/parser"
 	"syntaxir.dev/sxir/internal/ir/core"
+	"syntaxir.dev/sxir/internal/pass"
 	"syntaxir.dev/sxir/internal/runtime/engine"
 	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
@@ -42,12 +44,13 @@ rule at At = w:[a-z]+ #atomic => At{At: $w.Start}`,
 }
 
 // TestDocumentRunsAcrossProjections runs the same edits on the Documents of every backend of a
-// grammar with a projected repetition and requires, after each parse, the statistics (evaluations,
-// reuses, memo hits and resumed elements of repetitions), the compute units, the end of the result,
-// the success and the tree of the engine's Document of the program without projections. A
-// projection is an optimization: the units are the exact Cost of the grammar as written (Compute
-// Units in spec/runtime/parsing.md) and the results a reparse reuses are part of what a Document
-// reports (Statistics in spec/runtime/documents.md), so neither may depend on it.
+// grammar with a projected repetition, with projections and with the setting projections off, and
+// requires, after each parse, the statistics (evaluations, reuses, memo hits and resumed elements
+// of repetitions), the compute units, the end of the result, the success and the tree of the
+// engine's Document of the program without projections. A projection is an optimization: the units
+// are the exact Cost of the grammar as written (Compute Units in spec/runtime/parsing.md) and the
+// results a reparse reuses are part of what a Document reports (Statistics in
+// spec/runtime/documents.md), so neither may depend on it.
 func TestDocumentRunsAcrossProjections(t *testing.T) {
 	t.Parallel()
 	if !state.BudgetControlsEnabled {
@@ -72,16 +75,26 @@ func TestDocumentRunsAcrossProjections(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			want, resumed := documentProjectionEngine(t, c.src, check.Options{NoProjections: true}, engine.Closure, script)
+			want, resumed := documentProjectionEngine(t, g, entry.Options{Compile: check.Options{NoProjections: true}}, engine.Closure, script)
 			if resumed == 0 {
 				t.Fatal("the Document of the program without projections resumed no element of a repetition")
 			}
-			for _, b := range []engine.Backend{engine.Closure, engine.Bytecode, engine.BytecodeIterative} {
-				got, _ := documentProjectionEngine(t, c.src, check.Options{}, b, script)
-				compareDocumentStats(t, "without projections", want, fmt.Sprintf("engine %v", b), got, fields)
+			off, err := pass.Settings{}.With(elaborate.Projections, 0)
+			if err != nil {
+				t.Fatal(err)
 			}
-			compareDocumentStats(t, "without projections", want, "Go", documentProjectionGo(t, g, string(data)), fields)
-			compareDocumentStats(t, "without projections", want, "TypeScript", documentProjectionTS(t, g, string(data)), fields)
+			for _, v := range []struct {
+				name string
+				s    pass.Settings
+				opt  map[string]int
+			}{{"", pass.Settings{}, nil}, {" with projections off", off, map[string]int{elaborate.Projections: 0}}} {
+				for _, b := range []engine.Backend{engine.Closure, engine.Bytecode, engine.BytecodeIterative} {
+					got, _ := documentProjectionEngine(t, g, entry.Options{Settings: v.s}, b, script)
+					compareDocumentStats(t, "without projections", want, fmt.Sprintf("engine %v%s", b, v.name), got, fields)
+				}
+				compareDocumentStats(t, "without projections", want, "Go"+v.name, documentProjectionGo(t, g, string(data), v.opt), fields)
+				compareDocumentStats(t, "without projections", want, "TypeScript"+v.name, documentProjectionTS(t, g, string(data), v.opt), fields)
+			}
 		})
 	}
 }
@@ -114,12 +127,16 @@ func requireResumedProjection(t *testing.T, g *ast.Grammar) {
 	t.Fatal("the program has no resumed projected repetition")
 }
 
-// documentProjectionEngine runs the script on an engine Document of src compiled with opts on the
+// documentProjectionEngine runs the script on an engine Document of g compiled with opts on the
 // backend b and returns what it prints for each parse, and the elements resumed in all.
-func documentProjectionEngine(t *testing.T, src string, opts check.Options, b engine.Backend, script documentStatsScript) (string, int) {
+func documentProjectionEngine(t *testing.T, g *ast.Grammar, opts entry.Options, b engine.Backend, script documentStatsScript) (string, int) {
 	t.Helper()
+	prog, err := entry.Compile(g, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
 	var units uint64
-	d, err := compileBare(t, src, opts).NewDocumentWith("main", script.Text, engine.ParseOptions{Backend: b, ComputeReport: &units})
+	d, err := prog.NewDocumentWith("main", script.Text, engine.ParseOptions{Backend: b, ComputeReport: &units})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -149,11 +166,12 @@ func documentProjectionEngine(t *testing.T, src string, opts check.Options, b en
 	return out.String(), resumed
 }
 
-// documentProjectionGo runs the script data on the Document of the generated Go parser of g and
-// returns what it prints for each parse, as documentProjectionEngine does.
-func documentProjectionGo(t *testing.T, g *ast.Grammar, data string) string {
+// documentProjectionGo runs the script data on the Document of the generated Go parser of g,
+// generated with the optimizations opt (common.GenOptions.Opt), and returns what it prints for each
+// parse, as documentProjectionEngine does.
+func documentProjectionGo(t *testing.T, g *ast.Grammar, data string, opt map[string]int) string {
 	t.Helper()
-	code, err := codegentest.GenerateCode(t, g, common.GenOptions{Package: "fixture", Start: "main", Document: true})
+	code, err := codegentest.GenerateCode(t, g, common.GenOptions{Package: "fixture", Start: "main", Document: true, Opt: opt})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -231,9 +249,10 @@ func main() {
 }
 `
 
-// documentProjectionTS runs the script on a Document of the generated TypeScript parser of g and
-// returns what it prints for each parse, as documentProjectionEngine does.
-func documentProjectionTS(t *testing.T, g *ast.Grammar, script string) string {
+// documentProjectionTS runs the script on a Document of the generated TypeScript parser of g,
+// generated with the optimizations opt, and returns what it prints for each parse, as
+// documentProjectionEngine does.
+func documentProjectionTS(t *testing.T, g *ast.Grammar, script string, opt map[string]int) string {
 	t.Helper()
 	return codegentest.RunTSGrammarScriptWith(t, g, `import { createDocument } from "./parser.ts";
 const c = `+script+`;
@@ -245,5 +264,5 @@ for (const e of c.Edits) {
   if (err !== null) console.log("edit", String(err));
   show();
 }
-`, common.GenOptions{Start: "main", Document: true})
+`, common.GenOptions{Start: "main", Document: true, Opt: opt})
 }

@@ -18,5 +18,9 @@ func init() {
 			Tradeoff:  "No value for the line that the action leaves unused against building it",
 			Mechanism: "E030", Record: 155, Backends: pass.Engines | pass.On(pass.BackendGoNode, pass.BackendTypedGo, pass.BackendTypeScript),
 			Witnesses: []string{"value-free lines"}},
+		pass.Flag{Name: Projections, Kind: pass.KindBuild, Default: 1, Doc: "gather the one field that the action reads of the elements of a captured repetition",
+			Tradeoff:  "No element records and no map over them against building the list as written",
+			Mechanism: "E050", Record: 158, Backends: pass.Engines | pass.On(pass.BackendGoNode, pass.BackendTypedGo, pass.BackendTypeScript),
+			Witnesses: []string{"projected repetitions"}},
 	)
 }

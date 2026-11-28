@@ -52,6 +52,9 @@ rule expr string = #operators {
     level { infix left "+" => $lhs + $rhs }
 }
 `, Inputs: []string{"", "1", "1+23", "(1+2)+3", "1+", "(1", "a"}},
+		{Name: "projected repetitions", Src: `rule main = first:item rest:(-"," r:item)* $$ => concat(list($first), map($rest, (e) => e.$r))
+rule item = [a-z]+ #atomic
+`, Inputs: []string{"", "a", "a,b,c", "ab,,c", "a,", "日,a"}},
 	}
 	rng := rand.New(rand.NewSource(7))
 	for i := range cases {
@@ -85,6 +88,7 @@ var optimizationTests = map[string]string{
 	"inline-literals":        "",
 	"plain-calls":            "",
 	"class-forms":            "TestBuildSettingsKeepTheEngines (internal/testing/opttest)",
+	"projections":            "",
 	"direct-reads":           "",
 	"value-free-bodies":      "",
 	"value-free-lines":       "",
@@ -248,7 +252,7 @@ func TestOutputChangingFlagChecks(t *testing.T) {
 // and the profiles over it are valid, and the profiles resolve to the values they declare.
 func TestRegistryOfTheGenerators(t *testing.T) {
 	want := []string{
-		"plain-calls", "value-free-bodies", "value-free-lines", "dispatch", "guards", "outline", "scans",
+		"plain-calls", "value-free-bodies", "value-free-lines", "projections", "dispatch", "guards", "outline", "scans",
 		"field-compare", "text-dispatch",
 		"class-runs", "class-tables", "guarded-classes", "inline-literals", "terminals",
 		"ts-merged-records", "ts-tested-inits",
