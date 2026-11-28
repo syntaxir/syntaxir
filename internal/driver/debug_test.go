@@ -213,7 +213,7 @@ func TestDriverReport(t *testing.T) {
 		lines = append(lines, strings.Join(strings.Fields(l), " "))
 	}
 	want := []string{
-		"elaborate runs 2 changed 2 steps 6 plain-calls applied 0 skipped 0 value-free-bodies applied 0 skipped 0",
+		"elaborate runs 2 changed 2 steps 6 plain-calls applied 0 skipped 0 value-free-bodies applied 0 skipped 0 value-free-lines applied 0 skipped 0",
 		"test-debug-same runs 2 changed 2 steps 0",
 		"test-debug-rename runs 2 changed 2 steps 0",
 		"test-debug-count runs 2 changed 0 steps 0 rules 2",

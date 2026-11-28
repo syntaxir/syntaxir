@@ -14,5 +14,9 @@ func init() {
 			Tradeoff:  "No value for the body that the action leaves unused against building it",
 			Mechanism: "E010", Record: 154, Backends: pass.Engines | pass.On(pass.BackendGoNode, pass.BackendTypedGo, pass.BackendTypeScript),
 			Witnesses: []string{"value-free bodies"}},
+		pass.Flag{Name: ValueFreeLines, Kind: pass.KindBuild, Default: 1, Doc: "run value-free an operand line of an Operators Rule whose action reads only captures",
+			Tradeoff:  "No value for the line that the action leaves unused against building it",
+			Mechanism: "E030", Record: 155, Backends: pass.Engines | pass.On(pass.BackendGoNode, pass.BackendTypedGo, pass.BackendTypeScript),
+			Witnesses: []string{"value-free lines"}},
 	)
 }

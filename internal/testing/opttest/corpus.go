@@ -26,6 +26,7 @@ func Corpus() []codegentest.Case {
 		codegentest.Case{Name: "typed text fields", Src: textcompare.Grammar, Inputs: textcompare.Inputs},
 		codegentest.Case{Name: "many memoized rules", Src: manyMemoizedRules(70), Inputs: []string{"", "k0!", "k0? k69ab! k35?", "k1x!k2!", "k70!", "k3ab?  k3ab!", "k12"}},
 		codegentest.Case{Name: "value-free bodies", Src: valueFreeBodies, Inputs: []string{"", "a", " ab ", "ab cd", " 1", "日"}},
+		codegentest.Case{Name: "value-free lines", Src: valueFreeLines, Inputs: []string{"", "1", "1+23", "(1+2)+3", "1+", "(1", "a"}},
 		codegentest.Case{Name: "capture frames", Src: captureFrames, Inputs: []string{"", "a=1;", "a=1+2*3; b=(1+2)*c,d,e;", "x=1;", "a=1+;b=2;", "a=((1);c=d;", "a=b,c", "日=1;", "a=1;\xff", "𝄞=1; a=b,c;"}},
 	)
 	return cases
@@ -36,6 +37,16 @@ func Corpus() []codegentest.Case {
 const valueFreeBodies = `rule main string = x:item $$ => $x
 rule item string = ws b:[a-z]+ ws => text($b)
 rule ws = [ ]*
+`
+
+// valueFreeLines is a grammar of an Operators Rule whose operand lines have actions that read only
+// captures, so that the lines run value-free.
+const valueFreeLines = `rule main string = e:expr $$ => $e
+rule expr string = #operators {
+    operand d:[0-9]+ => text($d)
+    operand "(" e:expr ")" => $e
+    level { infix left "+" => $lhs + $rhs }
+}
 `
 
 // captureFrames is a grammar whose rules keep captures where a parse backtracks over them: in

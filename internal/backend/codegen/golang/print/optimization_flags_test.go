@@ -45,6 +45,13 @@ rule lit = "a" / "ab" / "abc" / "abcd" / "abcde" / "abcdef" / "日本" / "日本
 rule item string = ws b:[a-z]+ ws => text($b)
 rule ws = [ ]*
 `, Inputs: []string{"", "a", " ab ", "ab cd", " 1", "日"}},
+		{Name: "value-free lines", Src: `rule main string = e:expr $$ => $e
+rule expr string = #operators {
+    operand d:[0-9]+ => text($d)
+    operand "(" e:expr ")" => $e
+    level { infix left "+" => $lhs + $rhs }
+}
+`, Inputs: []string{"", "1", "1+23", "(1+2)+3", "1+", "(1", "a"}},
 	}
 	rng := rand.New(rand.NewSource(7))
 	for i := range cases {
@@ -79,6 +86,7 @@ var optimizationTests = map[string]string{
 	"plain-calls":            "",
 	"direct-reads":           "",
 	"value-free-bodies":      "",
+	"value-free-lines":       "",
 	"method-sharing":         "TestGeneratedUnsharedParsersMatchEngine",
 	"used-features":          "",
 	"literal-sharing":        "TestGeneratedUnsharedParsersMatchEngine",
@@ -239,7 +247,7 @@ func TestOutputChangingFlagChecks(t *testing.T) {
 // and the profiles over it are valid, and the profiles resolve to the values they declare.
 func TestRegistryOfTheGenerators(t *testing.T) {
 	want := []string{
-		"plain-calls", "value-free-bodies", "dispatch", "guards", "outline", "scans",
+		"plain-calls", "value-free-bodies", "value-free-lines", "dispatch", "guards", "outline", "scans",
 		"field-compare", "text-dispatch",
 		"class-runs", "class-tables", "guarded-classes", "inline-literals", "terminals",
 		"ts-merged-records", "ts-tested-inits",

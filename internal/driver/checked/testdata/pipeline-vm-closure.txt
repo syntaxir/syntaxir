@@ -13,7 +13,7 @@ pipeline program -> []output {
         with reach=none {
           each vm-tables {
             shared core-config {
-              elaborate![plain-calls,value-free-bodies]
+              elaborate![plain-calls,value-free-bodies,value-free-lines]
               slot core-passes {
                 guards
                 scans
@@ -67,7 +67,7 @@ pipeline program -> []output {
         with reach=none {
           each closure-tables {
             shared core-config {
-              elaborate![plain-calls,value-free-bodies]
+              elaborate![plain-calls,value-free-bodies,value-free-lines]
               slot core-passes {
                 guards
                 scans

@@ -55,7 +55,7 @@ var mechanisms = []Mechanism{
 	{ID: "E010", Title: "Value-Free Rule Bodies", Page: "E010-value-free-rule-bodies.md",
 		Scope: "Rule bodies whose values no reader needs", Partial: Engines | On(BackendGoNode, BackendTypedGo, BackendTypeScript)},
 	{ID: "E030", Title: "Operators Rule Line Value Elision", Page: "E030-operators-line-value-elision.md",
-		Scope: "Operators Rule lines whose values no reader needs", Partial: Engines | Generated},
+		Scope: "Operators Rule lines whose values no reader needs", Partial: Engines | On(BackendGoNode, BackendTypedGo, BackendTypeScript)},
 	{ID: "E050", Title: "Projected Repetition Values", Page: "E050-projected-repetition-values.md",
 		Scope: "Repetitions whose readers need one projection of the elements", Partial: Engines | Generated},
 	{ID: "E060", Title: "Concat Input Fusion", Page: "E060-concat-input-fusion.md",
