@@ -12,13 +12,13 @@ cel node-wc parser.go 21a04a6f507506632f5c6b4dc398ab191a3425e874cad7842d98f05eec
 cel node-rec-wc api.go 08744097b9572807168a1cbbc74785a42d7bc3cc6a76c0421b1531851c3d99b7 9226 192 4
 cel node-rec-wc parser.go d7f11df21befeab04749fcb0936f170fb11908304482083f9219a923d28b7b1d 219077 11322 134
 cel node-doc api.go 839f7d8657db4e91e9f3ca49af374c97fb76dbad8c5508e571580431e85b72c4 9739 203 3
-cel node-doc parser.go bf89baeabbeac64be850ba676835a1e0add951678a9cd73503b59b8c05bc5f71 138292 6687 65
+cel node-doc parser.go f8c5557b2ed37c564cb9b98e71a2ad3f49840ea6db45d7fb09459847ca24bd4d 139158 6741 65
 cel node-obs api.go eb37e4392b753035a3aacbd01ab76e17716abd2d41dc2d3515cb5da07124ba06 14304 275 7
 cel node-obs parser.go 806637db97326beadc23d6e1048bf3679ca1ca049fd2c1e5ed954e43e9d243aa 219627 11195 164
 cel node-rec-obs api.go eb37e4392b753035a3aacbd01ab76e17716abd2d41dc2d3515cb5da07124ba06 14304 275 7
 cel node-rec-obs parser.go 58a318930dcaaf6b62fbf332896d64f13d8d30a6d759977bd2466cf66e2fa25b 385131 20533 315
 cel node-doc-wc api.go 0e5a6ae75157ece64b609ade57dba134af492ce9b1f7211d0caa64318160c28c 9913 206 4
-cel node-doc-wc parser.go 2bebc420bce7506a607649264789421137074bc599fc19b99095e47f65495b41 146601 7081 65
+cel node-doc-wc parser.go 3e81ce0a012641cf277cdec301019a563a24af273635629eeee832b405401bd7 147467 7135 65
 cel node-stream error stream generation needs a #stream repetition at the top level of the start rule main
 cel typed api.go fe9e53733aca14dabab140cd6f6f767d57cfa3e09d26d753b6d88ee27e2a95af 9282 194 3
 cel typed parser.go 23858425077908ee2517d1b86eb01ea21048ed5a4ea29206f136081c9b3ce25c 234743 11859 198
@@ -30,7 +30,7 @@ cel typed-rec-wc api.go aeb3aafe8493a4b55443475fe04e7637119ebe09b3b2f26d115f4362
 cel typed-rec-wc parser.go b252eb0c991c434289d05dc463242eef70b7a223d01b2cc0c04bc52fac581725 343154 17802 258
 cel typed-rec-wc types/types.go f4cbd8df7f1b8518dc2c3ffb43fc36fec4683b054e06b9109b3a553a4b4f9d97 18238 659 160
 cel typed-doc api.go de5f4d34e630854e4beb8c0f008a7a93383a09322ab186169cd3cc845d8fbfd3 9797 204 3
-cel typed-doc parser.go b67056d28020e502d3212ee310115f7a3152dec7909ef23701ba83127a95e83b 292070 14333 251
+cel typed-doc parser.go 585dd3c86b43655a31b3ec2f83a2cf556a314e339f99ee059c66f781a5abbb68 292936 14387 251
 cel typed-doc types/types.go f4cbd8df7f1b8518dc2c3ffb43fc36fec4683b054e06b9109b3a553a4b4f9d97 18238 659 160
 cel typed-stream error stream generation needs a #stream repetition at the top level of the start rule main
 cel typed-only-wc api.go aeb3aafe8493a4b55443475fe04e7637119ebe09b3b2f26d115f436277e641d4 9456 197 4
@@ -54,13 +54,13 @@ csv node-wc parser.go 502a0805969d6016caad9aec842744cf3756c0e34d1ccea294424633b7
 csv node-rec-wc api.go 659d22f48ec24070fdeb6edc6d04b7cb23348224dc1c2a8d29f12c34543a362c 9226 192 4
 csv node-rec-wc parser.go 4c5df56a13a5d6c1c941a7cc43cd99c8c63571a82fb3925e4a6d8cf568004a8b 18169 954 13
 csv node-doc api.go 0553dd1813a573548ff91d324ef06bb4fc39975d30a44cdba4a8b33959bd4c83 9739 203 3
-csv node-doc parser.go 9616661d7100697f6010cc66021390617361fcb63c1bdf07b5abe671883ff75d 11963 588 8
+csv node-doc parser.go 9ec94a3d7a9df295dda6fef73b9b3114fdc628f642e08d0ac5a4a62419ef3ded 12395 615 8
 csv node-obs api.go 875edb6dc54824320047bbb21306cacb76558b50e6269110ae5d94edb43dbc68 14304 275 7
 csv node-obs parser.go b457d86f4b43cb8931f26c818c86c3b3da991ee961971c6c6d137252e5776abf 16880 884 16
 csv node-rec-obs api.go 875edb6dc54824320047bbb21306cacb76558b50e6269110ae5d94edb43dbc68 14304 275 7
 csv node-rec-obs parser.go de3f130ec08ad31655f0f11e628cf44d9572dd435cf8938570117149052145e9 29439 1631 28
 csv node-doc-wc api.go 7008cc9f2584db8153a9c136d3223e4711ba01cbc6fac4392d7672b58b157a99 9913 206 4
-csv node-doc-wc parser.go ef76cf1a03bc0b965a5518e0d9accd72a405331c42b1e09627b925bfbf371f40 12732 627 8
+csv node-doc-wc parser.go a5e845363a7c83a1528b49a8e7d7ea3ac2fe6ff81419e97481bfa61b19913afe 13164 654 8
 csv node-stream api.go 59ecdb5894675c697e49ff70bbb5cb2e92c49c87a47bbdbe0c0e398cb850fcb9 10909 219 5
 csv node-stream parser.go c1601bd4f77d1ec4a57fd17723e4a7199963a9a9830ac52f58d4576bc2864d18 12465 577 11
 csv typed api.go 487f46aea269047d80286fee7f41c712f5afa344bea1f98dd0e6ac4043b5c358 9282 194 3
@@ -73,7 +73,7 @@ csv typed-rec-wc api.go 3f5d21094f63991c87c4dadc1ec3be38fd6b876305509457db020ba3
 csv typed-rec-wc parser.go 1271bf996e3879046031e677a2d4f85d2bdfdd73e12a4693416433b84567ee67 29830 1554 30
 csv typed-rec-wc types/types.go f62a3fbe55c827ed11be24bf2a229662cb744825a9bbe9e13c544f30c0e7e2ac 4409 155 22
 csv typed-doc api.go 9edd23d125e8aa1164d9d425a8c2d36d45007ffaa8cf2959b19b58cd18f46a5b 9797 204 3
-csv typed-doc parser.go bf57139f12161afb6874900ed17a636ca761bd7d292a922f7811d6e309609e2c 31565 1485 50
+csv typed-doc parser.go 7c5f5258de8a38b6e0cf67d54cdf84265f7bc0a314358a022ce4ebff07c383d2 31997 1512 50
 csv typed-doc types/types.go f62a3fbe55c827ed11be24bf2a229662cb744825a9bbe9e13c544f30c0e7e2ac 4409 155 22
 csv typed-stream api.go 3d1d817b19fc5ce9e4bbdf6b04c51c0d00c53d2c79281b8188bc255ee9d8612d 11139 224 5
 csv typed-stream parser.go 77e6b9b5f2bc6d4ef0708eaa98b4ec789b89a7437aefbd4850eafa845dc489f3 30036 1385 47
@@ -141,13 +141,13 @@ duckdb node-wc parser.go 68e0c46da27c92cb6bed35f1fbd7f5c6f4f9e6658dfced59b97c6b7
 duckdb node-rec-wc api.go 38fb07328004d70346a9657f20a1c12589736495593dd779633cd87112b51cf7 9229 192 4
 duckdb node-rec-wc parser.go be7740494e6977736da68fbf52fe55ebee77508f6a35c207431af4c7a80ae067 4242041 205405 2451
 duckdb node-doc api.go cf4e4abf9d9e74399c94461ee28142d52bde91f4387e4d86a305c93ecefe896e 9742 203 3
-duckdb node-doc parser.go 5ce48206a582b3527155470cafcb9937d4e7b2e9b2468ea5843c71995f86f912 2877875 130713 1188
+duckdb node-doc parser.go 7d2897710df4d99a21ecc150849a02193ef714b167dec4d0b65ce283d6c179d9 2885254 131175 1188
 duckdb node-obs api.go 2a539bfd4dda112a93ecaa347e4ee05b6bb49e282c8f62655b6d1f90217593c0 14307 275 7
 duckdb node-obs parser.go 8e57afa024b1e49b5208d62f1ae7c8013b4f27e4d1976c65d8391ac2f62f66b2 4511739 212968 3272
 duckdb node-rec-obs api.go 2a539bfd4dda112a93ecaa347e4ee05b6bb49e282c8f62655b6d1f90217593c0 14307 275 7
 duckdb node-rec-obs parser.go dad542f87ca3c6793ad10d9fd4c44bbfa559d39cbbad1dfdf11c5d9487fb5def 8020684 391011 6196
 duckdb node-doc-wc api.go ffc169371f769f1d678cc8715f072a060d9f2e0d70e6d2b8817ced2bf0d60d40 9916 206 4
-duckdb node-doc-wc parser.go bd2ff014d165a868ef1859d01c35bb88018ef9a4fedffbb46d6d1be3715b4080 3052565 137976 1188
+duckdb node-doc-wc parser.go af3f674ffa10b78d398625b0eaa5e3b17258fb93470b7195e974551058dc071b 3059944 138438 1188
 duckdb node-stream error stream generation needs a #stream repetition at the top level of the start rule main
 duckdb typed api.go 0c59f7a55cf51bb2bbd1c8277fb543aeafe562b6074228ea953e2f35e5c16f27 9285 194 3
 duckdb typed parser.go c5b230391e5890a228b276f5698dd54b57009e2c7d0da69e90ea62e1ce096136 4024133 192946 3372
@@ -159,7 +159,7 @@ duckdb typed-rec-wc api.go d6a676fba4219c59d1303a7425a4e6b1cec8ea024b993212a4655
 duckdb typed-rec-wc parser.go a16e0a66c212bd056e08446e63eaed8b732a2bd1f602c42610a18eb603c25c42 6086284 296677 4453
 duckdb typed-rec-wc types/types.go b46a27cda31c564c478602a8f6f4410f1522857d5794961452000a7a0b2b8fd3 231468 8641 1794
 duckdb typed-doc api.go 1f88464a8a6cfdd97dc7963f188e538bf48f75426dfb0c9eec8b3343d2bc806d 9800 204 3
-duckdb typed-doc parser.go 8de53f9ae5f2497b5cd2aaf8a97e95814cbac0a83a25ec8957188add2764151d 5977133 281619 3961
+duckdb typed-doc parser.go ec72c746ccdabb587fbc53537c1b39b31d6a1ac8acbdcb638ad16e20e5decb2e 5984512 282081 3961
 duckdb typed-doc types/types.go b46a27cda31c564c478602a8f6f4410f1522857d5794961452000a7a0b2b8fd3 231468 8641 1794
 duckdb typed-stream error stream generation needs a #stream repetition at the top level of the start rule main
 duckdb typed-only-wc api.go d6a676fba4219c59d1303a7425a4e6b1cec8ea024b993212a4655cc0ff2aa123 9459 197 4
@@ -183,13 +183,13 @@ golang node-wc parser.go 8acf30ccb24a5dde6c55a0910e1b23ff85898f9201d51ed1327c441
 golang node-rec-wc api.go 26c9317512e36a7f154726cc20548215d08b46b7af363a7935b884f48fb43e88 9229 192 4
 golang node-rec-wc parser.go 5fe30146d601f1525f10dc500d63350f4b8cc54f9654a19c5fa5df66b33a954c 1269051 59734 739
 golang node-doc api.go 69c1bde34a880a90869ea56c4c0fe7991f047c8bf56ce65d5b4877606651dca6 9742 203 3
-golang node-doc parser.go 45d17c8a8d2aa4b16ede57916b588c4cfaea4e0d820693ab1bb45a5214d9e5b1 680983 31063 341
+golang node-doc parser.go 4b6a7c999f37b4a7d931aa66d1c168a764aab408d0daeb0685f37bfec867b800 687491 31469 341
 golang node-obs api.go 567a7cded858954ba35d26a5e77ff03e0ba8345fa915eba95044c412d70f20cf 14307 275 7
 golang node-obs parser.go b2ba95d760bc44e06c9e37e889c1a68432afe00de68f614422c4009bda8a2ecf 1144120 55027 835
 golang node-rec-obs api.go 567a7cded858954ba35d26a5e77ff03e0ba8345fa915eba95044c412d70f20cf 14307 275 7
 golang node-rec-obs parser.go 22990c5936ef353147198f4e9ca2794535843a97b8b8f038eecc34b384940ea3 2261577 108997 1658
 golang node-doc-wc api.go 43125fe0459f9254f8ef28551554d0c6b4ed4c4468958b0cbe22b49d3bcc24e3 9916 206 4
-golang node-doc-wc parser.go 1439df1de6817958250d984ea09b190438e9abd1da6a9be09cf65c1f245a56ec 711288 32424 341
+golang node-doc-wc parser.go d5b61b5d3cb148989996595c7e4c64d06ee64949db2d4b8767517b867b243d91 717796 32830 341
 golang node-stream error stream generation needs a #stream repetition at the top level of the start rule main
 golang typed api.go 426e76f0c326c3365d2d30d322b4cdae234625cb46ad7b6135ec56d839717161 9285 194 3
 golang typed parser.go 2bfc0a044cc2cf08fe866ddfefb7e536d6cdfaf22967f078128d05c1ae1781cb 1224144 60853 1014
@@ -201,7 +201,7 @@ golang typed-rec-wc api.go e718972e90c0958a9baf2d5ad9a21958ec0bd5053b39ca020e525
 golang typed-rec-wc parser.go a56630fce6e9fa8f85e037fe0747f04b27284be1817dc0c7c69e11115538c7e8 1912639 93732 1375
 golang typed-rec-wc types/types.go 6c656c42bf7de3434e39080267b13ac8157c33574990311d9c23c04ba2de01f7 61293 2074 557
 golang typed-doc api.go a6814002f6a301cfb50cdab63029995d3b19674319b9ae8889990f439df9d383 9800 204 3
-golang typed-doc parser.go 88c67daca4349aed7bd9da1ce32da9f5be18a60e033265fbc92051be5a84b10a 1398061 67083 1142
+golang typed-doc parser.go b59e8e15eaa547bfa432b3959c37de5462b50a64359f50f3a8dd55a4c6a127ad 1404569 67489 1142
 golang typed-doc types/types.go 6c656c42bf7de3434e39080267b13ac8157c33574990311d9c23c04ba2de01f7 61293 2074 557
 golang typed-stream error stream generation needs a #stream repetition at the top level of the start rule main
 golang typed-only-wc api.go e718972e90c0958a9baf2d5ad9a21958ec0bd5053b39ca020e5250a208049c6f 9459 197 4
@@ -225,13 +225,13 @@ json node-wc parser.go 9b2ad3ccf59c8c418274c84ba6438e5bc4b8e66e62a1413867fc0c420
 json node-rec-wc api.go a0dee42223846f77fbcfe2bfb66ee54509487f9b76b9bdf26a60dca81ac8759a 9227 192 4
 json node-rec-wc parser.go c4fb74c8bf7b6ee6bd6427063e7f42fa4e76c607dd04338258dfe7194cb0b5ba 37023 1939 44
 json node-doc api.go cbb8abbb3651c842167ab1d25fa6515dbc59b52703c39906bd566aed77aa7ba0 9740 203 3
-json node-doc parser.go 3b0614ff033ef9dc59a0f28e630fdf8a58314fcebdc6509e0e7ad3aa0707b2ec 22330 1042 22
+json node-doc parser.go 7d16d8ddedd9718be2663e6a1c785e53710f871d9e5b4070ace6dc605272d6f1 23196 1096 22
 json node-obs api.go 977efce6b764c2109ec9490d50b4d8ec1f90cadd42040b692a37b3c32c62433b 14305 275 7
 json node-obs parser.go 990ff4af4e8085dcee87850937d775bc0e024f4d5d8fb5363c532cc54c073019 38015 1931 58
 json node-rec-obs api.go 977efce6b764c2109ec9490d50b4d8ec1f90cadd42040b692a37b3c32c62433b 14305 275 7
 json node-rec-obs parser.go 1b27f389febd604ad7d69048bac9970fa162bae5bb88e0568fa471632d6def87 68483 3624 109
 json node-doc-wc api.go e40edff1c4d9b1631bfb0ebd88abd3c0a181a7cd313b4f1d5e51ee1d4fb14713 9914 206 4
-json node-doc-wc parser.go 0bef472dcedead00c27e71a0056acf817e09cde6f3f34c4f50c742a6f84b5e51 23548 1100 22
+json node-doc-wc parser.go 79ac7b385ed28429430b0179ac724630e98b947b62e4cb9e9e24eee576b7d3fc 24414 1154 22
 json node-stream error stream generation needs a #stream repetition at the top level of the start rule main
 json typed api.go 03aab7ce583d325996c7f5823afb4f28389f6fcbdcf9e72d467e0c551a34fc2e 9283 194 3
 json typed parser.go f378785c82e768f9f492908ea7cbe23dcc36b54fc86b4a74f6be84eba1180ce3 42013 2173 66
@@ -243,7 +243,7 @@ json typed-rec-wc api.go a699e3b9803994829319516fd1b3ea9f6bc2b0ed337dce68aa20c5a
 json typed-rec-wc parser.go 6e040b6655e5fd6ebfa3f2798dea9e24e344ec0ba855f26fab0cb34f34ad9037 60233 3198 85
 json typed-rec-wc types/types.go c7f3b171aded0b86fd404e92115808d287b5dd20d99d4eda57c740488009c02a 6446 233 42
 json typed-doc api.go fa8ba4b4f325afc5c48f7c07359176d66bf176bfed147083c9aa8a119bbbc11f 9798 204 3
-json typed-doc parser.go a40035319784fb810f82e495ee51d03b10b1423c22d83b55e841c75f48ed8410 57387 2757 101
+json typed-doc parser.go f86a567413584e01ccdfe851eaae5ce5c327c38a152e08695acff71d864d3028 58253 2811 101
 json typed-doc types/types.go c7f3b171aded0b86fd404e92115808d287b5dd20d99d4eda57c740488009c02a 6446 233 42
 json typed-stream error stream generation needs a #stream repetition at the top level of the start rule main
 json typed-only-wc api.go a699e3b9803994829319516fd1b3ea9f6bc2b0ed337dce68aa20c5a4ba542bd1 9457 197 4
@@ -309,13 +309,13 @@ typescript node-wc parser.go 8c2b2628be00c4b06d60d8172dbb2ab720bec3eb93d7c0e4e77
 typescript node-rec-wc api.go 428a2573c551f00c810525a27d7c978436d929480fc8676cc64ef925f12dd6f2 9233 192 4
 typescript node-rec-wc parser.go 00f300dd943ba40ae510aa7858afc52fac69543c6059a309ef294d8b7776fcdf 2080141 98789 1207
 typescript node-doc api.go d7f0a58d96ccb764381a0475181c3e61b82dce69f357bb0d72b94042685a0607 9746 203 3
-typescript node-doc parser.go b669006dbdd118708aafdc4415f58323201a3f8338ce88c8852939632ecae427 1089028 50003 549
+typescript node-doc parser.go fb5af70cc8ee8a4707946a83fd81e1c1fa8eb660ffd4917193dd84b9c8e51bfb 1089462 50030 549
 typescript node-obs api.go 0d0a8553800323ba9be6f5074f3df2aaaa95664b248cb59443d763947eb697a4 14311 275 7
 typescript node-obs parser.go 280a2e4ef50a4e76f83247c8779ac103980043ff65ffbd5173006e13778edac9 1882179 92233 1352
 typescript node-rec-obs api.go 0d0a8553800323ba9be6f5074f3df2aaaa95664b248cb59443d763947eb697a4 14311 275 7
 typescript node-rec-obs parser.go b6728a729af4bff0b90447c5e455abbeeeef8eb4dd84134fbecaf491c0e6f58a 3718572 183000 2670
 typescript node-doc-wc api.go 83fb3af1525f69497f4e03c149d66379869ae8f003453eb45284a5a30d491ab5 9920 206 4
-typescript node-doc-wc parser.go b5cde82c52c700bb8e5e6e222aeb5e1c3aa4ff2c0ce9da7615a563b0d0f58291 1125187 51521 549
+typescript node-doc-wc parser.go 82d51d7306c63ecb1bb2ac439c14732886c5e70c97948e57248fa4a2ac1a3b6a 1125621 51548 549
 typescript node-stream error stream generation needs a #stream repetition at the top level of the start rule main
 typescript typed api.go 54faa141a080b158e15ee0051014225e6c8a648fab634987aa0d74bbb550c435 9289 194 3
 typescript typed parser.go 573b77593448ab421d168c27c73e5e3d9743dd0827b2918ec8a541d769631ef1 2043304 101048 1745
@@ -327,7 +327,7 @@ typescript typed-rec-wc api.go dbf54e264556400c96d7c22ea8ef589bc0bd7ecd27acfa368
 typescript typed-rec-wc parser.go 90a9de7718b37ed59f61e533a7087cd215c74b38d26a50de6e4a4669b3922c46 3143482 154064 2331
 typescript typed-rec-wc types/types.go a9b25fa00542bf278311c90b1dcf5e59366b72f41d9eaf500ad0c3f67a866436 236166 6851 1717
 typescript typed-doc api.go 0067170d11937bd94b28e3e100e87bf6297d90f41d43b45b2ffd71e48189399a 9804 204 3
-typescript typed-doc parser.go 5fe0b6b05130becaf56a662b4449639cd52644f875a37c4f9a99f8be9ef21ffe 2406264 113772 2027
+typescript typed-doc parser.go dc5edb930126838063514c8add7940aa6a8bd41386ad9a9721836b7e6ab4f95c 2406698 113799 2027
 typescript typed-doc types/types.go a9b25fa00542bf278311c90b1dcf5e59366b72f41d9eaf500ad0c3f67a866436 236166 6851 1717
 typescript typed-stream error stream generation needs a #stream repetition at the top level of the start rule main
 typescript typed-only-wc api.go dbf54e264556400c96d7c22ea8ef589bc0bd7ecd27acfa368477f1707caf0b7c 9463 197 4
@@ -351,13 +351,13 @@ xml node-wc parser.go 534277ed9941b98019b1b97351b174e351a508340e87898217a06048cb
 xml node-rec-wc api.go 4f3f5cb81da4e7599bbe072f2159e91156e739e798b775158f6a731ad1474123 9226 192 4
 xml node-rec-wc parser.go de1107f15df2c3c56689396c5b191d79d2fb06af70ed9d247f5f272bc879be12 199070 9932 190
 xml node-doc api.go efbd972c4ed6ac41593d51325507354147d3e2c49331c97a0ea0264cac565d54 9739 203 3
-xml node-doc parser.go 451d9a4a70f64b455a9c77740960dfe726588431f32cb0ab5236ee63d948e00f 115326 5242 82
+xml node-doc parser.go 7a54dc4dab0535fe76ca9eae98ed2e510ea9c7743bab078a20b58e36b10023da 118793 5459 82
 xml node-obs api.go a5402bd100119d7de4fbce33c8d7c9d686c7c4180970f6da95392aa6e8082747 14304 275 7
 xml node-obs parser.go 77860e1da76994f221a4651df13d8302f345e1f55edc6c4f37888790d6e79e0b 212792 10271 265
 xml node-rec-obs api.go a5402bd100119d7de4fbce33c8d7c9d686c7c4180970f6da95392aa6e8082747 14304 275 7
 xml node-rec-obs parser.go d8203fbda220e4d7ee73f3bda5c411340413dc378756fa89f81988b118659edd 373161 18712 474
 xml node-doc-wc api.go 717c3fac8ec4d04ebcddc84e7dc7b0ff2492984adb3b335f695e3488208a4490 9913 206 4
-xml node-doc-wc parser.go 8b3bce761f5495912b254c30f031ee6ec2b72f6adcb59db683419e48f18c550a 121350 5524 82
+xml node-doc-wc parser.go 933776ed9c58edafe35d1c95f6f22fd992041f50ef590f65aafe9050c263c84b 124817 5741 82
 xml node-stream error stream generation needs a #stream repetition at the top level of the start rule main
 xml typed api.go edde88b4926dda21946fff5a3c151b82d541c35c462b762a24f582e2e042f4e1 9282 194 3
 xml typed parser.go 8e5e0d74ea48bb926c446468298eda04f0986ca6d039f5e5d19fa8e44380f70a 226895 11217 282
@@ -369,7 +369,7 @@ xml typed-rec-wc api.go 65ddefdd321e952a0e8713a2c27f1378bc4947d0f66737ce1d6b2b1e
 xml typed-rec-wc parser.go 3909d132e98161e7c7b3d7f14a614be9be4ce66fcb095fcdde1e6c4da9c7a978 319330 16202 358
 xml typed-rec-wc types/types.go 35cc3114534a3240162f2f43f82eca596b3a776229995f09403304e3da0f29f5 29854 1078 234
 xml typed-doc api.go 76a986e34509007c2c05543def3ad7daf11b6014f047d2ba82fe737658e77023 9797 204 3
-xml typed-doc parser.go 8a6510f0adfc7e532ded72da223b66df58905f679a62d92b3c97cbf30bd2811d 273358 12912 358
+xml typed-doc parser.go ec7f584ac8d0b84b7d60586354eda2bc9e6dc4a72620ba876ab5736457dc4b41 276825 13129 358
 xml typed-doc types/types.go 35cc3114534a3240162f2f43f82eca596b3a776229995f09403304e3da0f29f5 29854 1078 234
 xml typed-stream error stream generation needs a #stream repetition at the top level of the start rule main
 xml typed-only-wc api.go 65ddefdd321e952a0e8713a2c27f1378bc4947d0f66737ce1d6b2b1eed6cf065 9456 197 4
@@ -393,13 +393,13 @@ yaml node-wc parser.go 64e631aac26344cc7bf8d208bee221c87677f8d503304baff195e06ca
 yaml node-rec-wc api.go dcb269219f122765ce18233f5cb18fa5126571efed6870bf71fed70343003fed 9227 192 4
 yaml node-rec-wc parser.go 455908386e7708c02bea0dcd3170a8c37c3df3769383749a1ffbed89f946f662 377115 20825 328
 yaml node-doc api.go 0725fa19faf95d6423d340a291f09113c110eecfe876171808f1e31bf55ae1b6 9740 203 3
-yaml node-doc parser.go f59711ad944dcd2090eab6ba08f146f2a61978bb53232c7776528e2cc627008b 232924 12043 149
+yaml node-doc parser.go 2d5d23ff4acaa83476d33a64c7aec6e3ca3c52d0c9a9a20b1d4f9304e00ac330 233366 12070 149
 yaml node-obs api.go ff2991c07e2713590e3ff6b782057cc11dbff513292b119ded2b13a7d5aa290a 14305 275 7
 yaml node-obs parser.go e0980fa4826723931afe7cf748ed91117aeea466f6f8f5650e3980d170466a57 386560 20871 385
 yaml node-rec-obs api.go ff2991c07e2713590e3ff6b782057cc11dbff513292b119ded2b13a7d5aa290a 14305 275 7
 yaml node-rec-obs parser.go c089ab9e1f9b3d4d10acfcadbfdab6a93bc9d6175cb11efcbd5c62ef015bcadd 710588 39636 778
 yaml node-doc-wc api.go 21eae2ff462c86aa375fb820abd1dba880b2ebf76fe4553c00943c42062d26ff 9914 206 4
-yaml node-doc-wc parser.go 6c752ed645b4638a16f7547c77bc1bdb889ff05c82a5585bfe2c33ec4be6d15f 242853 12539 149
+yaml node-doc-wc parser.go 80359c47ee1365b81f8e7d28b4455d4dd726b7c490d5eb9d9a27eb010fbd9e7a 243295 12566 149
 yaml node-stream error stream generation needs a #stream repetition at the top level of the start rule main
 yaml typed api.go 93afde60a5003ea310b89b9a74f319e8e47e1f18ca71bfad477cb68592088c32 9283 194 3
 yaml typed parser.go 2066a1929328b471cb5851f3435b2deafdfbc21f570b40179d6d03dcea00b38a 409139 22838 449
@@ -411,7 +411,7 @@ yaml typed-rec-wc api.go 4144a635611a1b747e56318da3183dcb2509abdebd64b172a710b85
 yaml typed-rec-wc parser.go 9fb6fa676a4f675f26de338b155d2c5eb1d0858a0385e7bdaff0f584aabb4f71 596237 33720 604
 yaml typed-rec-wc types/types.go 7e1e8041491cfef975ce908c5ccb9126f49ba0b9b6fc87b25947b690c465d388 12602 469 92
 yaml typed-doc api.go 722c73fc480904b62499070ee2653880e0648ab18c150fce66b193dc5a8849cc 9798 204 3
-yaml typed-doc parser.go 2739791b0d335914530a6b885da9e9983cc4c3e3828179243a69ce743955d54b 480370 25816 505
+yaml typed-doc parser.go fb13662dbc4724e81cea68055d8a0a1704b4aaca99bc554fccc9a0752cc45207 480812 25843 505
 yaml typed-doc types/types.go 7e1e8041491cfef975ce908c5ccb9126f49ba0b9b6fc87b25947b690c465d388 12602 469 92
 yaml typed-stream error stream generation needs a #stream repetition at the top level of the start rule main
 yaml typed-only-wc api.go 4144a635611a1b747e56318da3183dcb2509abdebd64b172a710b85bb9936de8 9457 197 4
@@ -519,13 +519,13 @@ minilang node-wc parser.go ce41ec4998887d14f90f33dd4f57283d1c628b3fd670c9afce4af
 minilang node-rec-wc api.go f61a507e971791199d4bc2602da5cdae36b9fbe932f31ed76e415320eda52e8a 9231 192 4
 minilang node-rec-wc parser.go 286ae5f71814fcc5d898529ec60e3ac696652589c946574d8ff11e4527ec78ee 101804 4772 104
 minilang node-doc api.go cd3b29fda0978f1d21548c9f0b01c583905c7e11f079541052ea6145c09c63b7 9744 203 3
-minilang node-doc parser.go 80c9f44d6554c6865c1e67e3d903fd1568b0cdcda9e64561b57e2ca0405ce7da 64022 2808 52
+minilang node-doc parser.go caf915f90289fbf61417d2f8ed7ac4ee9c71f269a402509df7eb29e8a5d85fb0 65315 2889 52
 minilang node-obs api.go 24257601c10b87ee939d914e14ddd89c23aab085ca99addfd43255fcec8116e8 14309 275 7
 minilang node-obs parser.go fe192da537e2dca586fe7d68146f6c577217aacda6bc989f64f86ed6ddd6e6ba 109190 5024 121
 minilang node-rec-obs api.go 24257601c10b87ee939d914e14ddd89c23aab085ca99addfd43255fcec8116e8 14309 275 7
 minilang node-rec-obs parser.go f9b3dd3481ae24eadf6bc6f0806192fed33f24a3cbca8d496714c180d34aac3e 185937 8888 240
 minilang node-doc-wc api.go ce104428ffb704fc683f7154e9ea7b4fd76b8378bea4569cd4212ecb1b9a2166 9918 206 4
-minilang node-doc-wc parser.go b004c7a2e4df762951eadcb7adeb526134ab60ddb1ff4fdde2eac7bfd1a1222c 66517 2922 52
+minilang node-doc-wc parser.go dae6e83a44a0fc96497a5c1f5ea9e630b61d67244735c9c53e70088a420df730 67810 3003 52
 minilang node-stream error stream generation needs a #stream repetition at the top level of the start rule main
 minilang typed api.go 0180b5e2ef4bd3b8abfc9980c888c31a93dba6caa4c66bcb34d8f7378bb4f9fc 9287 194 3
 minilang typed parser.go 7fbc4773987d5e75e91972f74d24ef62171879b25e9e84b1b3aa88a1af8c8d84 120587 5616 152
@@ -537,7 +537,7 @@ minilang typed-rec-wc api.go 32d251a423f24381e10863a6484034c20229bd183c4f3b16fee
 minilang typed-rec-wc parser.go 133b76e8b43a0c341a51ca21ffa724bd665ed5b7cee819373c508bdf149c214e 165801 7909 201
 minilang typed-rec-wc types/types.go ad495779fe6e090906af11daca4bf37377e901956f48f7626909c09745f7111f 19950 719 189
 minilang typed-doc api.go 8c4abd132a4e4399cff8e40ee3b5f95c0586d86badf3db88eceb4492886c4e35 9802 204 3
-minilang typed-doc parser.go 3a06f0d13e12181f974246152b8b8dfbdeff2c50af84d548f06d1086db5eae28 150875 6811 206
+minilang typed-doc parser.go c74400f4bf3053d9c19fc36bf163d2d94d9db2b5d53b39ebeae8434a8e64d00b 152168 6892 206
 minilang typed-doc types/types.go ad495779fe6e090906af11daca4bf37377e901956f48f7626909c09745f7111f 19950 719 189
 minilang typed-stream error stream generation needs a #stream repetition at the top level of the start rule main
 minilang typed-only-wc api.go 32d251a423f24381e10863a6484034c20229bd183c4f3b16fee58ed4e43bdb3d 9461 197 4

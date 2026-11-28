@@ -198,7 +198,7 @@ func (b *Builder) node(n ir.Node) state.Matcher {
 		if !ok {
 			return b.failf("projected field %s is not captured", n.Project)
 		}
-		return b.capture(n, b.projectRepeat(rep.Min, rep.Max, m, slot, len(rep.Scope)), want)
+		return b.capture(n, b.projectRepeat(rep, m, slot, len(rep.Scope)), want)
 	case *ir.Cut:
 		return b.cut()
 	case *ir.Succeed:

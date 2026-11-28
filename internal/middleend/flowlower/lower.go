@@ -1279,10 +1279,10 @@ type resumeRun struct {
 }
 
 // resumeBegin begins the lowering of the repetition n at the position, before the walk of a run site
-// begins. It returns nil if the lowering does not resume n: a projected repetition or a skip-run site
-// keeps no run, as in the engine.
+// begins. It returns nil if the lowering does not resume n: a skip-run site keeps no run, as in the
+// engine. A projected repetition keeps the projected values of its elements in its run.
 func (l *lowerer) resumeBegin(n *core.Repeat) *resumeRun {
-	if !l.opts.Resume || !l.opts.Document || !l.opts.Node || n.Resume == 0 || n.Project != "" || n.Site != 0 {
+	if !l.opts.Resume || !l.opts.Document || !l.opts.Node || n.Resume == 0 || n.Site != 0 {
 		return nil
 	}
 	rr := &resumeRun{on: l.decl("x", prim.TypeBool), r: l.decl("x", prim.TypeRun)}
@@ -1682,9 +1682,11 @@ func (l *lowerer) projectRepeat(n *core.Repeat, fail string) code.Expr {
 	es := newScope(n.Scope)
 	start, base, count := l.decl("x", prim.TypeInt), l.decl("x", prim.TypeInt), l.decl("x", prim.TypeInt)
 	l.emit(&code.Set{Dst: []code.Place{{Name: start}, {Name: base}, {Name: count}}, Values: []code.Expr{pos(), call(flow.OpKidsLen, nil), num(0)}})
-	lp := l.newLoop(n.Max, nil)
+	rr := l.resumeBegin(n)
+	lp := l.newLoop(n.Max, func(lp *code.Loop) { rr.next(l, count, true, lp) })
 	m := l.mark(es, n.Body, false)
 	l.clearScope(es, n.Body)
+	rr.begin(l)
 	f := l.label()
 	bf := l.open(f)
 	_, cut := l.cutNode(n.Body, es, false, f)
@@ -1695,12 +1697,14 @@ func (l *lowerer) projectRepeat(n *core.Repeat, fail string) code.Expr {
 		}
 	}
 	fv := l.capVar(es, field)
+	rr.end(l, true, use(fv))
 	l.emit(inc(count))
 	l.emit(do(flow.OpPushKid, nil, use(fv)))
 	l.emit(&code.If{Cond: code.Bin("==", pos(), use(m.pos)), Then: &code.Block{Stmts: []code.Stmt{l.jump(lp.Label)}}})
 	if l.used[f] {
 		l.cont(lp.Label)
 		l.close(bf)
+		rr.end(l, false, null())
 		l.reset(m)
 		l.cutFail(cut, fail, do(flow.OpDropKids, nil, use(base)))
 		l.exitLoop(lp)
@@ -1711,6 +1715,7 @@ func (l *lowerer) projectRepeat(n *core.Repeat, fail string) code.Expr {
 	if n.Min > 0 {
 		l.failIf(nil, code.Bin("<", use(count), num(n.Min)), fail, do(flow.OpDropKids, nil, use(base)))
 	}
+	rr.finish(l)
 	v := l.decl("v", prim.TypeValue)
 	l.set(v, l.branch(true, use(start), call(flow.OpKids, nil, use(base))))
 	return use(v)
@@ -1911,7 +1916,7 @@ func (l *lowerer) frameRepeat(n *core.Repeat, s *scope, build bool, fail string)
 		l.emit(&code.If{Cond: call(flow.OpStreamOn, nil), Then: &code.Block{Stmts: []code.Stmt{do(flow.OpStreamStart, nil)}}})
 	}
 	lp := l.newLoop(n.Max, func(lp *code.Loop) {
-		rr.next(l, count, build && field == "", lp)
+		rr.next(l, count, build, lp)
 		run.visit(l, count, lp)
 	})
 	if field != "" {

@@ -277,15 +277,15 @@ go run ./jsondoc testdata/grammars/json/json.sxir
 Parse:                ...
 first Document.Parse: ... {315007 10001 10001 0}
 Edit:                 ...
-reparse:              ... {11 15020 15020 0}
+reparse:              ... {11 5024 26 4998}
 ```
 
 The times vary with the machine and the run: about 16 ms for `Parse`, 31 ms for the first `Document.Parse`, 60 µs for
 the edit and 1.2 ms for the reparse on the machine above.
 
 The numbers in braces are the `ParseStats` of the Document: evaluated, reused, memo hits and resumed repetition
-elements. The full parse evaluates 315,007 rule bodies; after the edit 11 run and 15,020 results are reused, all of
-them from the memo table.
+elements. The full parse evaluates 315,007 rule bodies; after the edit 11 run and 5,024 results are reused: 26 from
+the memo table and 4,998 elements of the top-level array, which the reparse resumes instead of looking each one up.
 
 ## Limits
 

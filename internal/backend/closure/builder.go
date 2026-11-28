@@ -795,10 +795,20 @@ func (b *Builder) repeat(n *ir.Repeat, m state.Matcher, elemScope *program.Scope
 	}
 }
 
-// ProjectRepeat gathers the values of a capture of the elements, which share one capture frame:
-// nothing refers to an element's frame once its value is taken.
-func (b *Builder) projectRepeat(min, max int, m state.Matcher, slot, n int) state.Matcher {
+// ProjectRepeat gathers the values of a capture of the elements of the projected repetition rep,
+// which share one capture frame: nothing refers to an element's frame once its value is taken. A
+// Document parse resumes it (rep.Resume) as it does the repetition as written, keeping the
+// projected values in its run.
+func (b *Builder) projectRepeat(rep *ir.Repeat, m state.Matcher, slot, n int) state.Matcher {
+	min, max := rep.Min, rep.Max
+	var rs *state.RunSite
+	if rep.Resume != 0 {
+		rs = &state.RunSite{Id: rep.Resume, M: m, Build: true, Min: min, Max: max, Shiftable: rep.Shiftable, Projected: true, Frame: n, Field: slot}
+	}
 	return func(p *state.Parser) (*value.Node, bool) {
+		if rs != nil && p.Runs != nil && p.Silent == 0 {
+			return p.ResumeRepeat(rs)
+		}
 		start := p.Pos
 		base := len(p.KidStack)
 		f := p.NewFrame(n)

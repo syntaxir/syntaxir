@@ -217,11 +217,12 @@ fail:
 }
 
 func e6(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
-	var x1, x10 rt.Mark
+	var x1, x14 rt.Mark
 	var x5, x6 int
-	var ok bool
-	var v4, v13, v14 *sxirvalue.Node
+	var ok, x9, x13 bool
+	var v4, v12, v17, v18 *sxirvalue.Node
 	var x7, x8 *rt.CaptureFrame
+	var x10 *rt.RunState
 	x1 = p.Mark()
 	p.Silent++
 	p.LookBegin(1)
@@ -243,37 +244,63 @@ L2:
 	p.SetCapture(0, v4)
 	x5, x6 = p.Pos, len(p.KidStack)
 	x7 = p.NewFrame(len(scope4))
+	x9 = p.ResumeOn()
+	if x9 {
+		x10 = p.ResumeStart(2, 0, -1, true)
+	}
 	for {
+		if x9 {
+			if !p.ResumeMore(x10) {
+				break
+			}
+			v12, x13 = p.ResumeNext(x10)
+			if x13 {
+				p.KidStack = append(p.KidStack, v12)
+				continue
+			}
+		}
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
 		clear(x7.Vals)
-		x10 = p.Mark()
+		x14 = p.Mark()
 		x8 = p.Frame
 		p.Frame = x7
+		if x9 {
+			p.ResumeBegin(x10)
+		}
 		if p.Document == nil && (p.Pos < len(p.In) && p.In[p.Pos] == 44) {
 			p.Pos++
 			p.Units += 1
 		} else if _, ok = p.MatchLiteralLogical(lit5, ",", 6, false); !ok {
-			goto L11
+			goto L15
 		}
-		if v13, ok = p.Call(rules[2], 0); !ok {
-			goto L11
+		if v17, ok = p.Call(rules[2], 0); !ok {
+			goto L15
 		}
-		p.SetCapture(0, v13)
+		p.SetCapture(0, v17)
 		p.Frame = x8
+		if x9 {
+			p.ResumeEnd(x10, true, x7.Vals[0])
+		}
 		p.KidStack = append(p.KidStack, x7.Vals[0])
-		if p.Pos == x10.Pos {
+		if p.Pos == x14.Pos {
 			break
 		}
 		continue
-	L11:
+	L15:
 		p.Frame = x8
-		p.Reset(x10)
+		if x9 {
+			p.ResumeEnd(x10, false, nil)
+		}
+		p.Reset(x14)
 		break
 	}
-	v14 = p.NewBranch(rt.ListKind, x5, p.Kids(x6))
-	p.SetCapture(1, v14)
+	if x9 {
+		p.ResumeFinish(x10)
+	}
+	v18 = p.NewBranch(rt.ListKind, x5, p.Kids(x6))
+	p.SetCapture(1, v18)
 	if _, ok = p.Call(rules[4], 0); !ok {
 		goto fail
 	}
@@ -328,7 +355,7 @@ func e10(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 	}
 	x8 = p.ResumeOn()
 	if x8 {
-		x9 = p.ResumeStart(2, 0, -1, true)
+		x9 = p.ResumeStart(3, 0, -1, true)
 	}
 	x11 = p.Pos
 	x10 = !x8 && p.RunHot(2)
@@ -450,7 +477,7 @@ L4:
 	}
 	x22 = p.ResumeOn()
 	if x22 {
-		x23 = p.ResumeStart(3, 0, -1, true)
+		x23 = p.ResumeStart(4, 0, -1, true)
 	}
 	x25 = p.Pos
 	x24 = !x22 && p.RunHot(3)

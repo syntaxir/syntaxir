@@ -21,6 +21,11 @@ Operators Rule bodies are excluded. The VM lowers collection through `NEXT` mode
 3; Go and TypeScript emit equivalent collection and action rewrites. Matching
 and capture rollback still run normally.
 
+A Document parse resumes a projected repetition exactly where it resumes the
+repetition as written, recording the projected value of each element in its
+run. The projection therefore changes neither the elements a reparse reuses,
+nor the Document's statistics, nor its compute units.
+
 ## Scope
 
 Eligible repetitions in closure, recursive VM, iterative
@@ -43,7 +48,8 @@ historical timings do not establish the current isolated effect or TypeScript
 timing.
 
 Evidence records: [052](../logs/052-projected-repetitions-in-generated-parse.md),
-[053](../logs/053-projected-repetitions-in-the-engine-and-the-vms.md).
+[053](../logs/053-projected-repetitions-in-the-engine-and-the-vms.md),
+[157](../logs/157-resuming-projected-repetitions-in-documents.md).
 
 Source owners: the rule projections in the front end's check package,
 [`closure.Builder.ProjectRepeat`](../../../internal/backend/closure/builder.go), the projected

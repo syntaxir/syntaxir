@@ -29,7 +29,8 @@ import (
 // a growing left recursion, even of a growth that started and ended within the run (readSeedIn).
 // Elements are moved past an edit only if their values contain no position values.
 
-// RunSite is a repetition that can be resumed (compiler.repeat).
+// RunSite is a repetition that can be resumed (compiler.repeat, and compiler.projectRepeat for a
+// projected one).
 type RunSite struct {
 	Id              int
 	M               Matcher
@@ -39,6 +40,12 @@ type RunSite struct {
 	Shiftable       bool // the elements' values contain no position values
 	// Value makes an element's value from the value of the element expression.
 	Value func(p *Parser, v *value.Node, start int) *value.Node
+	// Projected marks a projected repetition: its elements, in their own scope of Frame slots,
+	// share one frame, cleared for each element, and an element's value is that of the capture in
+	// the slot Field; Value and Scope are not used.
+	Projected bool
+	Frame     int
+	Field     int
 }
 
 type RunKey struct{ Site, start int }
@@ -200,6 +207,10 @@ func (p *Parser) ResumeRepeat(rs *RunSite) (*value.Node, bool) {
 	if rs.Build {
 		p.KidStack = slices.Grow(p.KidStack, len(r.Old))
 	}
+	var shared *Frame
+	if rs.Projected {
+		shared = p.NewFrame(rs.Frame)
+	}
 	for p.RunMore(&r) {
 		if v, ok := p.RunNext(&r); ok {
 			if rs.Build {
@@ -211,13 +222,20 @@ func (p *Parser) ResumeRepeat(rs *RunSite) (*value.Node, bool) {
 		prevCut, prevFrame := p.Cut, p.Frame
 		p.Cut = false
 		var f *Frame
-		if rs.OwnScope {
+		switch {
+		case rs.Projected:
+			clear(shared.Vals)
+			p.Frame = shared
+		case rs.OwnScope:
 			f = p.NewFrame(len(rs.Scope.Names))
 			p.Frame = f
 		}
 		p.RunBegin(&r)
 		v, ok := rs.M(p)
-		if ok && rs.Build {
+		switch {
+		case ok && rs.Projected:
+			v = shared.Vals[rs.Field]
+		case ok && rs.Build:
 			v = rs.Value(p, v, m0.Pos)
 			if rs.OwnScope {
 				v = p.AttachCaptures(v, rs.Scope, f, m0.Pos, p.Pos)

@@ -612,39 +612,66 @@ fail:
 func e3(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 	var x1, x2 int
 	var x3, x4 *rt.CaptureFrame
-	var x6 rt.Mark
-	var ok bool
-	var v9, v10 *sxirvalue.Node
+	var x5, x9, ok bool
+	var x6 *rt.RunState
+	var v8, v13, v14 *sxirvalue.Node
+	var x10 rt.Mark
 	x1, x2 = p.Pos, len(p.KidStack)
 	x3 = p.NewFrame(len(scope2))
+	x5 = p.ResumeOn()
+	if x5 {
+		x6 = p.ResumeStart(1, 0, -1, true)
+	}
 	for {
+		if x5 {
+			if !p.ResumeMore(x6) {
+				break
+			}
+			v8, x9 = p.ResumeNext(x6)
+			if x9 {
+				p.KidStack = append(p.KidStack, v8)
+				continue
+			}
+		}
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
 		clear(x3.Vals)
-		x6 = p.Mark()
+		x10 = p.Mark()
 		x4 = p.Frame
 		p.Frame = x3
+		if x5 {
+			p.ResumeBegin(x6)
+		}
 		if _, ok = p.Call(rules[31], 0); !ok {
-			goto L7
+			goto L11
 		}
-		if v9, ok = p.Call(rules[3], 0); !ok {
-			goto L7
+		if v13, ok = p.Call(rules[3], 0); !ok {
+			goto L11
 		}
-		p.SetCapture(0, v9)
+		p.SetCapture(0, v13)
 		p.Frame = x4
+		if x5 {
+			p.ResumeEnd(x6, true, x3.Vals[0])
+		}
 		p.KidStack = append(p.KidStack, x3.Vals[0])
-		if p.Pos == x6.Pos {
+		if p.Pos == x10.Pos {
 			break
 		}
 		continue
-	L7:
+	L11:
 		p.Frame = x4
-		p.Reset(x6)
+		if x5 {
+			p.ResumeEnd(x6, false, nil)
+		}
+		p.Reset(x10)
 		break
 	}
-	v10 = p.NewBranch(rt.ListKind, x1, p.Kids(x2))
-	p.SetCapture(0, v10)
+	if x5 {
+		p.ResumeFinish(x6)
+	}
+	v14 = p.NewBranch(rt.ListKind, x1, p.Kids(x2))
+	p.SetCapture(0, v14)
 	return nil, true
 }
 
@@ -1140,53 +1167,80 @@ fail:
 
 func e21(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 	var x3, x4 int
-	var ok bool
-	var v2, v11, v12 *sxirvalue.Node
+	var ok, x7, x11 bool
+	var v2, v10, v15, v16 *sxirvalue.Node
 	var x5, x6 *rt.CaptureFrame
-	var x8 rt.Mark
+	var x8 *rt.RunState
+	var x12 rt.Mark
 	if v2, ok = p.Call(rules[17], 0); !ok {
 		goto fail
 	}
 	p.SetCapture(0, v2)
 	x3, x4 = p.Pos, len(p.KidStack)
 	x5 = p.NewFrame(len(scope19))
+	x7 = p.ResumeOn()
+	if x7 {
+		x8 = p.ResumeStart(2, 0, -1, true)
+	}
 	for {
+		if x7 {
+			if !p.ResumeMore(x8) {
+				break
+			}
+			v10, x11 = p.ResumeNext(x8)
+			if x11 {
+				p.KidStack = append(p.KidStack, v10)
+				continue
+			}
+		}
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
 		clear(x5.Vals)
-		x8 = p.Mark()
+		x12 = p.Mark()
 		x6 = p.Frame
 		p.Frame = x5
+		if x7 {
+			p.ResumeBegin(x8)
+		}
 		if _, ok = p.Call(rules[31], 0); !ok {
-			goto L9
+			goto L13
 		}
 		if p.Document == nil && (p.Pos < len(p.In) && p.In[p.Pos] == 44) {
 			p.Pos++
 			p.Units += 1
 		} else if _, ok = p.MatchLiteralLogical(lit20, ",", 17, false); !ok {
-			goto L9
+			goto L13
 		}
 		if _, ok = p.Call(rules[31], 0); !ok {
-			goto L9
+			goto L13
 		}
-		if v11, ok = p.Call(rules[17], 0); !ok {
-			goto L9
+		if v15, ok = p.Call(rules[17], 0); !ok {
+			goto L13
 		}
-		p.SetCapture(0, v11)
+		p.SetCapture(0, v15)
 		p.Frame = x6
+		if x7 {
+			p.ResumeEnd(x8, true, x5.Vals[0])
+		}
 		p.KidStack = append(p.KidStack, x5.Vals[0])
-		if p.Pos == x8.Pos {
+		if p.Pos == x12.Pos {
 			break
 		}
 		continue
-	L9:
+	L13:
 		p.Frame = x6
-		p.Reset(x8)
+		if x7 {
+			p.ResumeEnd(x8, false, nil)
+		}
+		p.Reset(x12)
 		break
 	}
-	v12 = p.NewBranch(rt.ListKind, x3, p.Kids(x4))
-	p.SetCapture(1, v12)
+	if x7 {
+		p.ResumeFinish(x8)
+	}
+	v16 = p.NewBranch(rt.ListKind, x3, p.Kids(x4))
+	p.SetCapture(1, v16)
 	return nil, true
 fail:
 	return nil, false
@@ -1239,50 +1293,77 @@ fail:
 
 func e25(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 	var x3, x4 int
-	var ok bool
-	var v2, v11, v12 *sxirvalue.Node
+	var ok, x7, x11 bool
+	var v2, v10, v15, v16 *sxirvalue.Node
 	var x5, x6 *rt.CaptureFrame
-	var x8 rt.Mark
+	var x8 *rt.RunState
+	var x12 rt.Mark
 	if v2, ok = p.Call(rules[13], 0); !ok {
 		goto fail
 	}
 	p.SetCapture(0, v2)
 	x3, x4 = p.Pos, len(p.KidStack)
 	x5 = p.NewFrame(len(scope24))
+	x7 = p.ResumeOn()
+	if x7 {
+		x8 = p.ResumeStart(3, 0, -1, true)
+	}
 	for {
+		if x7 {
+			if !p.ResumeMore(x8) {
+				break
+			}
+			v10, x11 = p.ResumeNext(x8)
+			if x11 {
+				p.KidStack = append(p.KidStack, v10)
+				continue
+			}
+		}
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
 		clear(x5.Vals)
-		x8 = p.Mark()
+		x12 = p.Mark()
 		x6 = p.Frame
 		p.Frame = x5
+		if x7 {
+			p.ResumeBegin(x8)
+		}
 		if _, ok = p.Call(rules[31], 0); !ok {
-			goto L9
+			goto L13
 		}
 		if p.Document == nil && (p.Pos < len(p.In) && p.In[p.Pos] == 44) {
 			p.Pos++
 			p.Units += 1
 		} else if _, ok = p.MatchLiteralLogical(lit20, ",", 17, false); !ok {
-			goto L9
+			goto L13
 		}
-		if v11, ok = p.Call(rules[13], 0); !ok {
-			goto L9
+		if v15, ok = p.Call(rules[13], 0); !ok {
+			goto L13
 		}
-		p.SetCapture(0, v11)
+		p.SetCapture(0, v15)
 		p.Frame = x6
+		if x7 {
+			p.ResumeEnd(x8, true, x5.Vals[0])
+		}
 		p.KidStack = append(p.KidStack, x5.Vals[0])
-		if p.Pos == x8.Pos {
+		if p.Pos == x12.Pos {
 			break
 		}
 		continue
-	L9:
+	L13:
 		p.Frame = x6
-		p.Reset(x8)
+		if x7 {
+			p.ResumeEnd(x8, false, nil)
+		}
+		p.Reset(x12)
 		break
 	}
-	v12 = p.NewBranch(rt.ListKind, x3, p.Kids(x4))
-	p.SetCapture(1, v12)
+	if x7 {
+		p.ResumeFinish(x8)
+	}
+	v16 = p.NewBranch(rt.ListKind, x3, p.Kids(x4))
+	p.SetCapture(1, v16)
 	return nil, true
 fail:
 	return nil, false
@@ -1323,7 +1404,7 @@ L3:
 	p.Units += uint64(size)
 	x4 = p.ResumeOn()
 	if x4 {
-		x5 = p.ResumeStart(1, 0, -1, true)
+		x5 = p.ResumeStart(4, 0, -1, true)
 	}
 	x7 = p.Pos
 	x6 = !x4 && p.RunHot(2)
@@ -1524,7 +1605,7 @@ func e33(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 	x1 = p.Pos
 	x2 = p.ResumeOn()
 	if x2 {
-		x3 = p.ResumeStart(2, 0, -1, true)
+		x3 = p.ResumeStart(5, 0, -1, true)
 	}
 	x5 = p.Pos
 	x4 = !x2 && p.RunHot(3)
@@ -1699,7 +1780,7 @@ func e40(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 	x1, x2 = p.Pos, len(p.KidStack)
 	x3 = p.ResumeOn()
 	if x3 {
-		x4 = p.ResumeStart(3, 0, -1, true)
+		x4 = p.ResumeStart(6, 0, -1, true)
 	}
 	x5 = !x3 && p.RunHot(4)
 	if x5 {
@@ -1775,7 +1856,7 @@ func e40(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 		x26, x28, x27 = p.Pos, len(p.KidStack), 0
 		x29 = p.ResumeOn()
 		if x29 {
-			x30 = p.ResumeStart(4, 0, -1, true)
+			x30 = p.ResumeStart(7, 0, -1, true)
 		}
 		for {
 			if x29 {
@@ -1888,7 +1969,7 @@ func e41(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 	var x12, ch rune
 	x1 = p.ResumeOn()
 	if x1 {
-		x2 = p.ResumeStart(5, 0, -1, true)
+		x2 = p.ResumeStart(8, 0, -1, true)
 	}
 	x4 = p.Pos
 	x3 = !x1 && p.RunHot(4)

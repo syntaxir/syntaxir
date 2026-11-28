@@ -12,8 +12,10 @@ suffix.
 Repetitions of at least 16 elements record the positions, examined ranges, expectations and values of their elements.
 After an edit, a resumption restarts near the affected element and rejoins the record where the new and old boundaries
 of elements align. Reused Nodes move under the Document contract; the eligibility of captures, variables and errors
-stays conservative. Several edits without a parse between them, an aborted parse and a reset or rollover of the edit log
-invalidate the saved runs. The VMs find the run sites of their bytecode from the module.
+stays conservative. A projected repetition, a list that its action reads only as one field of each element, is resumed
+as the repetition as written: its records hold the projected value of each element, so the projection changes neither
+the elements a reparse reuses nor its units. Several edits without a parse between them, an aborted parse and a reset
+or rollover of the edit log invalidate the saved runs. The VMs find the run sites of their bytecode from the module.
 
 Only an edit advances the generation of the runs. A parse without an edit since the last parse keeps the map of runs
 of that parse, and a rebuilt repetition can replace a record in it; a parse after an edit makes the next map. No record
@@ -43,7 +45,8 @@ timing ranges overlap and allocations are the same. The benefit depends on the l
 
 Evidence records: [054](../../optimizations/logs/054-resuming-long-repetitions-in-a-document.md),
 [059](../../optimizations/logs/059-resuming-long-repetitions-in-the-vms.md),
-[070](../../optimizations/logs/070-keep-repetition-records-across-unchanged-document-parses.md).
+[070](../../optimizations/logs/070-keep-repetition-records-across-unchanged-document-parses.md),
+[157](../../optimizations/logs/157-resuming-projected-repetitions-in-documents.md).
 
 Packages: `internal/runtime/state` (run records and resumption), `internal/runtime/vm` (the run sites of the VMs),
 `internal/runtime/document` (saved runs, their generations and eligibility), `pkg/runtime/libgo` (the Documents of

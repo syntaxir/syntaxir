@@ -347,6 +347,7 @@ An ID that is no longer a mechanism stays reserved and is never reused. An imple
 - [149. Kept child stack of generated Go Documents](logs/149-kept-child-stack-of-generated-go-documents.md)
 - [150. Compact memo entries of generated Go](logs/150-compact-memo-entries-of-generated-go.md)
 - [151. Documents without value-less lexical entries](logs/151-documents-without-value-less-lexical-entries.md)
+- [157. Resuming projected repetitions in Documents](logs/157-resuming-projected-repetitions-in-documents.md)
 
 ## Rejected Attempts
 

@@ -188,7 +188,10 @@ node of the gathered values.
   each other element between `flow.resumeBegin` and `flow.resumeEnd`, and records the run when it matched
   (`flow.resumeFinish`). A walk that does not resume is the repetition's ordinary walk.
 - A **projected** repetition gathers, for each element, the value that the capture it projects takes there; in a
-  framed function it makes one frame for its elements and clears it for each (`flow.clearVals`).
+  framed function it makes one frame for its elements and clears it for each (`flow.clearVals`). A Document parse
+  resumes it as it resumes the repetition as written: its run records, for each element, the projected value, which
+  the resuming walk gathers for the elements it reuses. The projection changes neither which elements a reparse
+  reuses nor its units.
 
 ### Guards
 
