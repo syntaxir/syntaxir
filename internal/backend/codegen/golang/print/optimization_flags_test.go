@@ -41,6 +41,10 @@ rule word = [a-z]+
 		{Name: "inline literals", Src: `rule main = (l:lit / -" ")* $$
 rule lit = "a" / "ab" / "abc" / "abcd" / "abcde" / "abcdef" / "日本" / "日本語日本語"
 `, Inputs: []string{"a ab abc abcd abcde abcdef", "abcdefg", "日本 日本語日本語", "日本語", "ab abc", "abcd abcd", "", "x", "abcde"}},
+		{Name: "value-free bodies", Src: `rule main string = x:item $$ => $x
+rule item string = ws b:[a-z]+ ws => text($b)
+rule ws = [ ]*
+`, Inputs: []string{"", "a", " ab ", "ab cd", " 1", "日"}},
 	}
 	rng := rand.New(rand.NewSource(7))
 	for i := range cases {
@@ -74,6 +78,7 @@ var optimizationTests = map[string]string{
 	"inline-literals":        "",
 	"plain-calls":            "",
 	"direct-reads":           "",
+	"value-free-bodies":      "",
 	"method-sharing":         "TestGeneratedUnsharedParsersMatchEngine",
 	"used-features":          "",
 	"literal-sharing":        "TestGeneratedUnsharedParsersMatchEngine",
@@ -234,7 +239,7 @@ func TestOutputChangingFlagChecks(t *testing.T) {
 // and the profiles over it are valid, and the profiles resolve to the values they declare.
 func TestRegistryOfTheGenerators(t *testing.T) {
 	want := []string{
-		"plain-calls", "dispatch", "guards", "outline", "scans",
+		"plain-calls", "value-free-bodies", "dispatch", "guards", "outline", "scans",
 		"field-compare", "text-dispatch",
 		"class-runs", "class-tables", "guarded-classes", "inline-literals", "terminals",
 		"ts-merged-records", "ts-tested-inits",

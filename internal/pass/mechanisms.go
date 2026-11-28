@@ -53,7 +53,7 @@ var mechanisms = []Mechanism{
 	{ID: "A280", Title: "Typed Chunk Growth", Page: "A280-typed-chunk-growth.md",
 		Scope: "Typed Go output", Full: On(BackendTypedGo)},
 	{ID: "E010", Title: "Value-Free Rule Bodies", Page: "E010-value-free-rule-bodies.md",
-		Scope: "Rule bodies whose values no reader needs", Partial: Engines | Generated},
+		Scope: "Rule bodies whose values no reader needs", Partial: Engines | On(BackendGoNode, BackendTypedGo, BackendTypeScript)},
 	{ID: "E030", Title: "Operators Rule Line Value Elision", Page: "E030-operators-line-value-elision.md",
 		Scope: "Operators Rule lines whose values no reader needs", Partial: Engines | Generated},
 	{ID: "E050", Title: "Projected Repetition Values", Page: "E050-projected-repetition-values.md",

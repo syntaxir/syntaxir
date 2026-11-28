@@ -10,5 +10,9 @@ func init() {
 			Tradeoff:  "A direct call of the body against the memo decision, capture frame and generic dispatch of every call",
 			Mechanism: "M050", Record: 153, Backends: pass.Engines | pass.Generated,
 			Witnesses: []string{"guards"}},
+		pass.Flag{Name: ValueFreeBodies, Kind: pass.KindBuild, Default: 1, Doc: "run value-free the body of a rule whose action reads only captures",
+			Tradeoff:  "No value for the body that the action leaves unused against building it",
+			Mechanism: "E010", Record: 154, Backends: pass.Engines | pass.On(pass.BackendGoNode, pass.BackendTypedGo, pass.BackendTypeScript),
+			Witnesses: []string{"value-free bodies"}},
 	)
 }
