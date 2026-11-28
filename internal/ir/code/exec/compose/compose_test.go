@@ -267,7 +267,7 @@ func (m *machine) Call(o *code.Op, args []any) []any {
 		return []any{args[0].(*trule).memo}
 	case "rule.leader":
 		return []any{args[0].(*trule).leader}
-	case "rule.plain", "rule.docPlain", "rule.docOnlyMemo":
+	case "rule.plain", "rule.docOnlyMemo":
 		return []any{false}
 	case "budget.freeBegin":
 		return []any{uint64(0)}

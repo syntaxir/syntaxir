@@ -56,9 +56,11 @@ type Rule struct {
 	// Seen is the rule's index among the rules whose memoization is deferred to the second call at a
 	// position (rule.seen, the firstCall composition), or -1.
 	Seen int
-	// Plain reports that the rule is never memoized except by Document and has no captures, so
-	// call runs it with invokePlain (the inlined rules of the closure backend call InvokePlain directly).
-	Plain bool
+	// PlainOK reports that the rule is never memoized except by Document and has no captures, so that
+	// its calls may take the plain route, which leaves out the call protocol (invokePlain). It is a
+	// fact of the rule; the build of the Core IR decides whether the calls take that route
+	// (core.Policy.Plain), and every backend reads that decision.
+	PlainOK bool
 	// Rec reports that the rule is on a cycle of the call graph, or calls itself: only such rules
 	// can nest without bound, so only their entries count against the nesting limit.
 	Rec bool
@@ -68,9 +70,11 @@ type Rule struct {
 	// record their values: those that predicates can read (other captures build no values). It
 	// is nil for ordinary rules.
 	PredCaps *PredicateCaptures
-	// Lean reports that the body's value is unused (an action, which reads captures only), so the
-	// body runs value-free. Captures still build values.
-	Lean bool
+	// ValueUnused reports that the body's value is unused: the rule is value-free (Novalue), or its
+	// action reads captures only (bodyValueUnused). It is a fact of the rule; the build of the Core
+	// IR decides whether a body whose value an action leaves unused runs value-free (core.Rule.Want),
+	// and every backend reads that decision. Captures build values either way.
+	ValueUnused bool
 }
 
 // BodyExpr returns the expression the rule's body matches.

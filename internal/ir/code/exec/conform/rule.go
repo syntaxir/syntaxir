@@ -34,7 +34,7 @@ const BodyOp = "test.body"
 // seen.defers, which tells the two kinds of parse apart for the deferral of memoization as rule.seen
 // tells the rules apart.
 var RuleOps = []string{
-	"rule.memo", "rule.leader", "rule.plain", "rule.docMemo", "rule.docOnlyMemo", "rule.docPlain",
+	"rule.memo", "rule.leader", "rule.plain", "rule.docMemo", "rule.docOnlyMemo",
 	"rule.positional", "rule.id", "rule.seen", "rule.invoke", "rule.invokePlain", "seen.defers",
 }
 
@@ -85,7 +85,7 @@ func RuleCases() []Case {
 
 	flags := []ref.RuleSpec{
 		{Memo: true, DocMemo: true, Positional: true, Captures: 2},
-		{DocMemo: true, DocPlain: true},
+		{DocMemo: true},
 		{Leader: true, DocMemo: true, Rec: true, Captures: 1},
 		{},
 	}
@@ -94,7 +94,7 @@ func RuleCases() []Case {
 		cfg.Document = doc
 		add(fmt.Sprint("rule_flags_document_", doc), cfg, func(b *code.Builder) {
 			for k := range int64(RuleRules) {
-				for _, o := range RuleOps[:9] {
+				for _, o := range RuleOps[:slices.Index(RuleOps, "rule.invoke")] {
 					b.Let(fmt.Sprintf("%s_%d", o[5:], k), code.C(o, rule(k)))
 				}
 			}
@@ -313,7 +313,7 @@ func RandomRuleConfig(rng *rand.Rand, document bool) ref.Config {
 	specs := make([]ref.RuleSpec, RuleRules)
 	for k := range specs {
 		s := ref.RuleSpec{Memo: rng.IntN(2) == 0, Leader: rng.IntN(4) == 0, Captures: max(rng.Int64N(5)-2, 0),
-			DocPlain: rng.IntN(3) == 0, Positional: rng.IntN(3) == 0, Rec: rng.IntN(2) == 0}
+			Positional: rng.IntN(3) == 0, Rec: rng.IntN(2) == 0}
 		s.DocMemo = s.Memo || s.Leader || rng.IntN(2) == 0
 		for range 1 + rng.IntN(3) {
 			e := ref.Eval{OK: rng.IntN(3) > 0, Len: rng.Int64N(4), Charge: uint64(rng.IntN(3)), Touch: rng.Int64N(6)}

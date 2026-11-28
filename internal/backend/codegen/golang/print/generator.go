@@ -76,8 +76,8 @@ type Hooks struct {
 	StreamRoute func(table string, r *common.Rule)
 	// RefuseRecRule makes the plan of the Node and recognizer tables refuse the flat functions of
 	// the rules it selects (flowplan.Unit), so that the framed body that takes their place is
-	// exercised. No manifest grammar reaches that fallback.
-	RefuseRecRule func(*common.Rule) bool
+	// exercised. It is given each rule with its Core rule. No manifest grammar reaches that fallback.
+	RefuseRecRule func(*common.Rule, *core.Rule) bool
 	// VarsMutant makes every variable of a printed function unread: the generated code must
 	// then fail to compile, which shows that the tests of generated code catch a wrong decision.
 	VarsMutant bool
@@ -948,7 +948,7 @@ func (g *Generator) rules() {
 		}
 		if g.typed() {
 			g.typedCall(r, bodies[r], scopes[r], nil)
-		} else if r.Plain {
+		} else if g.Plain(r) {
 			start := g.Methods.Len()
 			if d := flats[r]; d != nil {
 				g.flatMethod(r, d, g.ruleFunc(g.plainPrefix(), r.ID), "called as by invokePlain", true, true)
@@ -1084,7 +1084,7 @@ func (g *Generator) typedCall(r *common.Rule, body string, s *check.Scope, d *fl
 	}
 	m := &g.Methods
 	entry := g.ruleFunc("u", r.ID)
-	if r.Plain {
+	if g.Plain(r) {
 		entry = g.ruleFunc("s", r.ID)
 	}
 	if g.typedEntry[r.ID] {
@@ -1125,7 +1125,7 @@ func (g *Generator) typedCall(r *common.Rule, body string, s *check.Scope, d *fl
 			g.flatMethod(r, d, name, "called as by invokePlain", true, call)
 			return
 		}
-		if g.Observability && r.Plain && !g.directTypedDocument {
+		if g.Observability && g.Plain(r) && !g.directTypedDocument {
 			name = g.tracePlainWrapper(r, name)
 		}
 		fmt.Fprintf(m, "// %s, called as by invokePlain\nfunc %s(p *TParser) (any, bool) {\n", r.Name, name)
@@ -1133,14 +1133,14 @@ func (g *Generator) typedCall(r *common.Rule, body string, s *check.Scope, d *fl
 			m.WriteString(g.callUnit("\tp", r))
 		}
 		m.WriteString("\t" + g.saveRec(", trail") + " := " + g.saveRecValues(", len(p.Trail)") + "\n\tprevEnv, prevCut := p.Env, p.Cut\n\tp.Cut = false\n" + enterRec(r))
-		if g.Observability && (!r.Plain || g.directTypedDocument) {
+		if g.Observability && (!g.Plain(r) || g.directTypedDocument) {
 			m.WriteString("p.Observation.Evaluated()\n")
 		}
 		fmt.Fprintf(m, "\tv, ok := %s(p, 0)\n%s\tp.Cut = prevCut\n\tp.DropTrail(trail)\n\tif ok {\n", body, leaveRec(r))
 		finish("EmptyTFrame")
 		m.WriteString("\t} else {\n\t\t" + g.restoreRec("start", "rec") + "\n\t}\n\tp.Env = prevEnv\n\treturn v, ok\n}\n\n")
 	}
-	if r.Plain {
+	if g.Plain(r) {
 		if g.directTypedDocument {
 			name := g.ruleFunc("s", r.ID)
 			if g.Observability {
@@ -1555,7 +1555,7 @@ func (g *Generator) operatorsRule(r *common.Rule, e *ast.OperatorsRule) {
 	co := g.operatorsRuleOf(r)
 	if e.Skip != nil {
 		s := check.NewScope()
-		m := g.operatorsRuleBody(plandata.Key{Use: plandata.OperatorsSkip, Rule: r.ID}, s, false)
+		m := g.operatorsRuleBody(plandata.Key{Use: plandata.OperatorsSkip, Rule: r.ID}, s)
 		if m == "" {
 			g.Unprintable("the skip of an Operators Rule of rule " + g.Cur.Name)
 		}
@@ -1600,14 +1600,7 @@ func (g *Generator) operatorsRule(r *common.Rule, e *ast.OperatorsRule) {
 // l is its Core IR if it is printed from Exec IR, or nil.
 func (g *Generator) operatorsRuleLine(k plandata.Key, e ast.Expr, action ast.ActionExpr, operator bool, l *core.OpLine) string {
 	s := check.NewScope()
-	var locals []string
-	if operator {
-		locals = []string{"lhs", "rhs", "op"}
-	}
-	// Lines whose value is unused are matched without values, as in the engine; so are all lines
-	// of a rule without a value (in the recognizer).
-	build := !g.Cur.Novalue && !check.LeanLine(action, locals)
-	m := g.operatorsRuleBody(k, s, build)
+	m := g.operatorsRuleBody(k, s)
 	if m == "" {
 		g.Unprintable("a line of an Operators Rule of rule " + g.Cur.Name)
 	}
@@ -1628,7 +1621,7 @@ func (g *Generator) ruleCall(r *common.Rule, min int) string {
 	wrapper := g.callWrapper(g.Table, r)
 	g.checkCall(r, wrapper)
 	switch {
-	case wrapper && r.Plain:
+	case wrapper && g.Plain(r):
 		// Never memoized and without captures: call does nothing but invokePlain, which a
 		// method of its own does with a direct call of the body (see plainCalls).
 		if g.plainCalled == nil {
@@ -1643,7 +1636,7 @@ func (g *Generator) ruleCall(r *common.Rule, min int) string {
 		// Document parses route every call through call, which memoizes per rule.docMemo,
 		// including otherwise plain rules.
 	case g.directTypedDocument && g.typed() && operatorsRule:
-	case r.Plain:
+	case g.Plain(r):
 		return fmt.Sprintf("p.InvokePlain(%s[%d], %d)", g.tableVar(), r.ID, min)
 	}
 	return fmt.Sprintf("p.Call(%s[%d], %d)", g.tableVar(), r.ID, min)

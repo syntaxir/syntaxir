@@ -88,7 +88,8 @@ func (p *Parser) CallCharge(r *Rule) {
 	}
 }
 
-// CallPlain is a call of a plain rule (Rule.Plain) that a call site makes without the call protocol:
+// CallPlain is a call of a plain rule, which the Core IR's Policy.Plain (bytecode RuleInfo.Plain)
+// decides, that a call site makes without the call protocol:
 // the unit of the call, as Call charges it, and the unmemoized call (InvokePlain). A parse from scratch
 // does not memoize a plain rule, so the call has no key to pay for.
 func (p *Parser) CallPlain(r *Rule, min int) (*value.Node, bool) {

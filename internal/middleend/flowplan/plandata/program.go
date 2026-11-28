@@ -20,10 +20,10 @@ type Entry struct {
 	Wrapper bool
 }
 
-// CallRule is what the route of a call of a rule depends on: whether the rule is plain (program.Rule),
-// a left-recursion leader, or an Operators Rule.
+// CallRule is what the route of a call of a rule depends on besides whether its Core IR makes it plain
+// (core.Policy.Plain): whether it is a left-recursion leader or an Operators Rule.
 type CallRule struct {
-	Plain, Leader, Operators bool
+	Leader, Operators bool
 }
 
 // CoreTable is one rule table of a program as the planning of the program reads it: its name, its Core

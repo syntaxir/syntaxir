@@ -107,8 +107,8 @@ func TestClosureFamiliesBuiltOnFirstUse(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if a == b || a.ID != b.ID || !a.Plain || !b.Plain {
-		t.Fatalf("item: inlined %p (ID %d, plain %t), call-preserving %p (ID %d, plain %t)", a, a.ID, a.Plain, b, b.ID, b.Plain)
+	if a == b || a.ID != b.ID {
+		t.Fatalf("item: inlined %p (ID %d), call-preserving %p (ID %d)", a, a.ID, b, b.ID)
 	}
 
 	doc := mustCompile(t, src)

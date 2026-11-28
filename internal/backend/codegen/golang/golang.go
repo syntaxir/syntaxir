@@ -92,7 +92,7 @@ type Decision struct {
 	roots []plandata.Entry
 	specs []tableSpec
 	// refuse is a test's hook (hooks.RefuseRecRule).
-	refuse func(*common.Rule) bool
+	refuse func(*common.Rule, *core.Rule) bool
 	// guards is what the guards of choices do under logical units (common.GenOptions.LogicalVariant).
 	guards lowerdata.LogicalGuards
 }
@@ -307,7 +307,7 @@ func (d *Decision) Cores(mods []*core.Module) *plandata.Cores {
 		t := plandata.CoreTable{Name: table, M: d.module(mods, table), Typed: typedTable(table), Slots: (table == "rules" || table == "insRules") && d.Opts.Document}
 		for _, r := range append(append([]*common.Rule(nil), pr.RuleList...), pr.Twins...) {
 			_, operatorsRule := r.Def.Expr.(*ast.OperatorsRule)
-			t.Rules = append(t.Rules, plandata.CallRule{Plain: r.Plain, Leader: r.Leader, Operators: operatorsRule})
+			t.Rules = append(t.Rules, plandata.CallRule{Leader: r.Leader, Operators: operatorsRule})
 		}
 		c.Tables = append(c.Tables, t)
 	}
@@ -345,7 +345,10 @@ func (d *Decision) Cores(mods []*core.Module) *plandata.Cores {
 		}
 		if d.refuse != nil && !u.Typed {
 			refuse := d.refuse
-			u.Refuse = func(k plandata.Key) bool { return k.Use == plandata.RuleBody && refuse(all[k.Rule]) }
+			m := u.IR.M
+			u.Refuse = func(k plandata.Key) bool {
+				return k.Use == plandata.RuleBody && refuse(all[k.Rule], m.Rules[k.Rule])
+			}
 		}
 		c.Units = append(c.Units, u)
 	}

@@ -222,7 +222,7 @@ func CheckCanonical(g, normalized *ast.Grammar, starts []string, defaultStart st
 		control.Poll()
 		for _, r := range rs {
 			control.Poll()
-			r.Plain = !r.Leader && (!r.Memo || r.Transient) && len(r.Scope.Names) == 0
+			r.PlainOK = !r.Leader && (!r.Memo || r.Transient) && len(r.Scope.Names) == 0
 			if n, ok := prog.Checker().RuleNodeType(r.Def); ok && !r.Novalue {
 				r.NodeType = n.Name
 			}
@@ -258,10 +258,10 @@ func ValidateGrammar(g *ast.Grammar, control *cancel.Control) error {
 	return nil
 }
 
-// leanBody reports whether the value of the rule body is unused. It is unused when there is an
-// action, which reads captures only, provided the rule has no #stream. Every backend and the
-// code generator use this test to compile the body value-free.
-func leanBody(r *Rule) bool {
+// bodyValueUnused reports whether the value of the rule body is unused. It is unused when there is
+// an action, which reads captures only, provided the rule has no #stream. The build of the Core IR
+// decides whether such a body runs value-free (Rule.ValueUnused).
+func bodyValueUnused(r *Rule) bool {
 	if r.Stream {
 		return false
 	}

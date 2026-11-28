@@ -128,7 +128,7 @@ func (t *vmTarget) cores(m *core.Module) *plandata.Cores {
 	u := plandata.Unit{Label: vmTable, Table: vmTable, IR: flowplan.TableOf(m, t.tableConfig()), Rules: planRules(rules)}
 	for i, r := range rules {
 		_, operatorsRule := r.Def.Expr.(*ast.OperatorsRule)
-		ct.Rules = append(ct.Rules, plandata.CallRule{Plain: r.Plain, Leader: r.Leader, Operators: operatorsRule})
+		ct.Rules = append(ct.Rules, plandata.CallRule{Leader: r.Leader, Operators: operatorsRule})
 		if i < len(prog.RuleList) && r.Stream {
 			u.Streams = append(u.Streams, u.Rules[i])
 		}
@@ -171,7 +171,7 @@ var vmPlannedTables = pipe.RegisterSplit(plandata.ProgramIR, plandata.PlannedIR,
 func planRules(rules []*check.Rule) []*plandata.Rule {
 	out := make([]*plandata.Rule, len(rules))
 	for i, r := range rules {
-		out[i] = &plandata.Rule{ID: r.ID, Name: r.Name, Body: r.Def.Expr, Action: r.Action, Plain: r.Plain, Lean: r.Lean,
+		out[i] = &plandata.Rule{ID: r.ID, Name: r.Name, Body: r.Def.Expr, Action: r.Action,
 			Novalue: r.Novalue, Leader: r.Leader}
 	}
 	return out

@@ -9,6 +9,7 @@ import (
 
 	"syntaxir.dev/sxir/internal/frontend/check"
 	"syntaxir.dev/sxir/internal/frontend/elaborate"
+	"syntaxir.dev/sxir/internal/ir/core"
 	"syntaxir.dev/sxir/internal/middleend/flowplan"
 	"syntaxir.dev/sxir/internal/middleend/flowplan/plandata"
 	"syntaxir.dev/sxir/internal/pass/pipe"
@@ -22,20 +23,23 @@ func TestCallsWrapper(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
 		table plandata.CoreTable
+		plain bool
 		rule  plandata.CallRule
 		want  bool
 	}{
-		{plandata.CoreTable{}, plandata.CallRule{}, false},
-		{plandata.CoreTable{}, plandata.CallRule{Plain: true}, true},
-		{plandata.CoreTable{}, plandata.CallRule{Plain: true, Operators: true}, false},
-		{plandata.CoreTable{Slots: true}, plandata.CallRule{Plain: true}, false},
-		{plandata.CoreTable{Typed: true}, plandata.CallRule{}, true},
-		{plandata.CoreTable{Typed: true}, plandata.CallRule{Leader: true}, false},
-		{plandata.CoreTable{Typed: true}, plandata.CallRule{Plain: true, Leader: true}, true},
-		{plandata.CoreTable{Typed: true}, plandata.CallRule{Operators: true}, false},
+		{plandata.CoreTable{}, false, plandata.CallRule{}, false},
+		{plandata.CoreTable{}, true, plandata.CallRule{}, true},
+		{plandata.CoreTable{}, true, plandata.CallRule{Operators: true}, false},
+		{plandata.CoreTable{Slots: true}, true, plandata.CallRule{}, false},
+		{plandata.CoreTable{Typed: true}, false, plandata.CallRule{}, true},
+		{plandata.CoreTable{Typed: true}, false, plandata.CallRule{Leader: true}, false},
+		{plandata.CoreTable{Typed: true}, true, plandata.CallRule{Leader: true}, true},
+		{plandata.CoreTable{Typed: true}, false, plandata.CallRule{Operators: true}, false},
 	} {
-		if got := flowplan.CallsWrapper(c.table, c.rule); got != c.want {
-			t.Errorf("CallsWrapper(%+v, %+v) = %v, want %v", c.table, c.rule, got, c.want)
+		c.table.M = &core.Module{Rules: []*core.Rule{{Policy: core.Policy{Plain: c.plain}}}}
+		c.table.Rules = []plandata.CallRule{c.rule}
+		if got := flowplan.CallsWrapper(c.table, 0); got != c.want {
+			t.Errorf("CallsWrapper(plain %v, %+v) = %v, want %v", c.plain, c.rule, got, c.want)
 		}
 	}
 }
@@ -54,8 +58,8 @@ func TestPlanProgramReachesThroughTheRoutes(t *testing.T) {
 	tab := plandata.CoreTable{Name: "rules", M: m, Rules: make([]plandata.CallRule, len(m.Rules))}
 	for _, r := range m.Rules {
 		byName[r.Name] = r.ID
+		r.Policy.Plain = r.Name == "a" // the Core IR decides the route of the calls
 	}
-	tab.Rules[byName["a"]].Plain = true
 	main := plandata.Entry{Table: "rules", ID: byName["main"]}
 	c := &plandata.Cores{Tables: []plandata.CoreTable{tab}, Roots: []plandata.Entry{main}}
 	p, err := planProgram(c)
@@ -97,9 +101,9 @@ func TestPlanDump(t *testing.T) {
 	byName := map[string]int{}
 	for _, r := range m.Rules {
 		byName[r.Name] = r.ID
+		r.Policy.Plain = r.Name == "a" // the Core IR decides the route of the calls
 	}
 	tab := plandata.CoreTable{Name: "rules", M: m, Rules: make([]plandata.CallRule, len(m.Rules))}
-	tab.Rules[byName["a"]].Plain = true
 	c := &plandata.Cores{Tables: []plandata.CoreTable{tab}, Roots: []plandata.Entry{{Table: "rules", ID: byName["main"]}}}
 	var named bytes.Buffer
 	dump := &pipetest.Watch{Print: true, Fn: func(e pipe.Event, r *pipe.Result) {

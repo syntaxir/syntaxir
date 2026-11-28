@@ -83,6 +83,7 @@ func (w *Encoder) WriteModule(m *Module) {
 		w.Int(r.Where)
 		w.Bool(r.Splice)
 		w.Bool(r.Missing)
+		w.Bool(r.Plain)
 		w.Bool(r.Value != nil)
 		if r.Value != nil {
 			w.flowImm(FlowImmShape, *r.Value)
@@ -487,7 +488,7 @@ func (r *Decoder) ReadModule() *Module {
 		ri := RuleInfo{
 			Name: int(r.int32()), Scope: r.ints(), Action: int(r.int32()),
 			NodeType: int(r.int32()),
-			Memo:     r.Bool(), Leader: r.Bool(), Member: r.Bool(), Cycle: int(r.int32()), PositionDependent: r.Bool(), OperatorsRule: int(r.int32()), ValueFreeTwin: r.Bool(), Transient: r.Bool(), Rec: r.Bool(), Where: int(r.int32()), Splice: r.Bool(), Missing: r.Bool(),
+			Memo:     r.Bool(), Leader: r.Bool(), Member: r.Bool(), Cycle: int(r.int32()), PositionDependent: r.Bool(), OperatorsRule: int(r.int32()), ValueFreeTwin: r.Bool(), Transient: r.Bool(), Rec: r.Bool(), Where: int(r.int32()), Splice: r.Bool(), Missing: r.Bool(), Plain: r.Bool(),
 		}
 		if r.Bool() && r.Err == nil {
 			if x, ok := r.flowImm(FlowImmShape).(FlowShapeOf); ok {
@@ -908,6 +909,10 @@ func ValidateModule(m *Module, fieldType func(text string) error) error {
 		}
 		opt("string", r.Where, len(m.Strings))
 		opt("operatorsRule", r.OperatorsRule, len(m.OperatorsRules))
+		if err == nil && r.Plain && (r.Leader || r.Memo && !r.Transient || len(r.Scope) > 0) {
+			// A plain call skips the memo and the capture frame, which such a rule needs.
+			fail("rule %s is plain but is a leader, memoized or has captures", m.Strings[r.Name])
+		}
 		if err == nil && r.Value != nil {
 			if r.Action >= 0 || r.Splice || r.OperatorsRule >= 0 || r.ValueFreeTwin {
 				fail("rule %s shapes the value of its body, which is its value", m.Strings[r.Name])

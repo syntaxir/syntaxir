@@ -515,7 +515,6 @@ docs/optimizations/mechanisms/E010-value-free-rule-bodies.md	codelink	internal/b
 docs/optimizations/mechanisms/E010-value-free-rule-bodies.md	gofile	internal/backend/codegen/golang/print/rule_shapes.go	1
 docs/optimizations/mechanisms/E010-value-free-rule-bodies.md	gofile	internal/backend/codegen/golang/print/generator.go	1
 docs/optimizations/mechanisms/E010-value-free-rule-bodies.md	gofile	internal/backend/codegen/typescript/print/generator.go	1
-docs/optimizations/mechanisms/E010-value-free-rule-bodies.md	unexport	leanBody	1
 docs/optimizations/mechanisms/E030-operators-line-value-elision.md	codelink	internal/backend/codegen/golang/print/generator.go	1
 docs/optimizations/mechanisms/E030-operators-line-value-elision.md	codelink	internal/backend/codegen/typescript/print/generator.go	1
 docs/optimizations/mechanisms/E030-operators-line-value-elision.md	gofile	internal/backend/codegen/golang/print/generator.go	1

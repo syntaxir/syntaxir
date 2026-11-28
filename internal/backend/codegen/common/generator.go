@@ -237,6 +237,11 @@ func (g *Generator) Name(prefix string) string {
 // Core returns the Core IR that the table being printed (Exec) was lowered from.
 func (g *Generator) Core() *core.Module { return g.Exec.IR.M }
 
+// Plain reports whether the Core IR of the table being printed makes the rule r plain
+// (core.Policy.Plain): whether its calls leave out the call protocol. The build of the Core IR decides
+// it (elaborate.PlainCalls); the program only says that the rule may be plain.
+func (g *Generator) Plain(r *Rule) bool { return g.Core().Rules[r.ID].Policy.Plain }
+
 // ActionSite returns the action site numbered i in the Core IR of the table being printed, which
 // the operations of predicates, bindings and actions name (core.ActionSites).
 func (g *Generator) ActionSite(i int) core.ActionSite {

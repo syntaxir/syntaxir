@@ -108,8 +108,6 @@ type Rule struct {
 	// Seen is the rule's index among the rules whose memoization is deferred to the second call at
 	// a position, or -1 (NumberSeen).
 	Seen int
-	// Plain reports that the rule is never memoized except by Document and has no captures.
-	Plain bool
 	// Rec reports that the rule is on a cycle of the call graph: only such rules count against the
 	// nesting limit.
 	Rec bool

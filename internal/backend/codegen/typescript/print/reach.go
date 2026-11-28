@@ -35,7 +35,9 @@ type tsLive struct {
 // each table. Printing leaves out the calls that Core IR has at points that the lowered code never
 // reaches, such as after a lookahead that always fails.
 func (g *Generator) printedReach(p *Parser) *tsLive {
-	l, _ := reachFrom(p, g.Document, func(table string, p *common.Program) (*core.Module, error) {
+	l, _ := reachFrom(p, g.Document, func(table string, id int) bool {
+		return g.tables.Table(table).IR.M.Rules[id].Policy.Plain
+	}, func(table string, p *common.Program) (*core.Module, error) {
 		m := &core.Module{Calls: make([][]int, len(p.RuleList)+len(p.Twins))}
 		for from, to := range g.printed[table] {
 			m.Calls[from] = to
@@ -47,8 +49,8 @@ func (g *Generator) printedReach(p *Parser) *tsLive {
 }
 
 // reachFrom computes the reach of the entry points of printedReach over the call graph of the module that module
-// returns for each table.
-func reachFrom(parser *Parser, document bool, module func(table string, p *common.Program) (*core.Module, error)) (*tsLive, error) {
+// returns for each table, where plain reports whether the Core IR of a table makes a rule plain.
+func reachFrom(parser *Parser, document bool, plain func(table string, id int) bool, module func(table string, p *common.Program) (*core.Module, error)) (*tsLive, error) {
 	l := &tsLive{reach: map[string][]core.Entry{}}
 	start := parser.Start
 	for _, t := range parser.tables() {
@@ -66,7 +68,7 @@ func reachFrom(parser *Parser, document bool, module func(table string, p *commo
 		roots = append(roots, core.Root{Rule: p.ByName[start.Name].ID, Entry: core.EnterSlot})
 		rules := append(append([]*common.Rule(nil), p.RuleList...), p.Twins...)
 		l.reach[table] = m.Reach(roots, func(id int) core.Entry {
-			if callsPlain(rules[id], document) {
+			if callsPlain(rules[id], plain(table, id), document) {
 				return core.EnterWrapper
 			}
 			return core.EnterSlot
@@ -122,12 +124,13 @@ func (l *tsLive) equal(o *tsLive) bool {
 	return true
 }
 
-// callsPlain reports whether a call of the rule r is printed as a call of its plain function
-// (tsPrimPrinter.call) rather than through its constant. A parser with a Document calls every rule
-// through its constant, since a Document parse memoizes plain rules too.
-func callsPlain(r *common.Rule, document bool) bool {
+// callsPlain reports whether a call of the rule r, which the Core IR of its table makes plain if plain
+// (core.Policy.Plain), is printed as a call of its plain function (tsPrimPrinter.call) rather than
+// through its constant. A parser with a Document calls every rule through its constant, since a
+// Document parse memoizes plain rules too.
+func callsPlain(r *common.Rule, plain, document bool) bool {
 	_, operatorsRule := r.Def.Expr.(*ast.OperatorsRule)
-	return !document && r.Plain && !operatorsRule
+	return !document && plain && !operatorsRule
 }
 
 // pruned reports whether the rule r of the current table is left out.

@@ -303,7 +303,7 @@ func (p *tsPrimPrinter) call(r *common.Rule, min int) string {
 	if resumable {
 		// The call of a rule whose body suspends is the resumable form of its call.
 		switch {
-		case callsPlain(r, g.Document):
+		case callsPlain(r, g.Plain(r), g.Document):
 			g.plainGenUsed[r] = true
 			return "(yield* " + g.plainGenName(r) + "(p))"
 		}
@@ -313,10 +313,10 @@ func (p *tsPrimPrinter) call(r *common.Rule, min int) string {
 		return fmt.Sprintf("(yield* p.callBodyGen(%s, %d))", g.ruleVar(r), min)
 	}
 	switch {
-	case callsPlain(r, g.Document):
+	case callsPlain(r, g.Plain(r), g.Document):
 		g.plainUsed[r] = true
 		return fmt.Sprintf("%s%d(p)", g.plainPrefix(), r.ID)
-	case r.Plain && !g.Document:
+	case g.Plain(r) && !g.Document:
 		return fmt.Sprintf("p.invokePlain(%s, %d)", g.ruleVar(r), min)
 	}
 	return fmt.Sprintf("p.call(%s, %d)", g.ruleVar(r), min)

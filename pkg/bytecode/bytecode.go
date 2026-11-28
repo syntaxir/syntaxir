@@ -147,6 +147,12 @@ type RuleInfo struct {
 	// are inserted, its results depend on the insertions made before it, so they are not memoized
 	// and its memo keys carry the insertion state.
 	Missing bool
+	// Plain reports that the calls of the rule take the plain route: they leave out the call
+	// protocol and run the body unmemoized, as the call protocol runs a rule that is never memoized
+	// outside Documents and has no captures. Only such a rule may be plain: not a leader, not
+	// memoized unless transient, and with an empty scope. A rule that may be plain and is not runs
+	// every call through the call protocol, with the same results and units.
+	Plain bool
 	// Value is the shape of the value that the rule makes from the value of its body, as
 	// FlowScopeValue makes it with the start of the call, before the captures are attached; nil if
 	// the value of the body is the rule's value: a rule with an action, a splice, an Operators Rule
@@ -202,4 +208,4 @@ const (
 // ISAVersion is the instruction set of the value model, the only one supported. Earlier
 // versions built the previous syntax trees, so their files are not loaded and need to be
 // compiled again.
-const ISAVersion = 41
+const ISAVersion = 42

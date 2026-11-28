@@ -46,10 +46,10 @@ func planProgram(c *plandata.Cores, reach map[plandata.Entry]bool, control *canc
 	for _, t := range c.Tables {
 		t.M.Control = control
 		r := plandata.Routes{Table: t.Name, Names: make([]string, len(t.Rules)), Wrappers: make([]bool, len(t.Rules))}
-		for id, cr := range t.Rules {
+		for id := range t.Rules {
 			control.Poll()
 			r.Names[id] = t.M.Rules[id].Name
-			r.Wrappers[id] = CallsWrapper(t, cr)
+			r.Wrappers[id] = CallsWrapper(t, id)
 		}
 		p.Tables = append(p.Tables, r)
 	}
@@ -118,10 +118,12 @@ func planUnits(c *plandata.Cores, p *plandata.Program, control *cancel.Control) 
 	p.Units = append(p.Units, unreachable...)
 }
 
-// CallsWrapper reports whether a call of the rule r of the table t enters the rule's wrapper, a
-// function of its own that does not run the rule's slot: a plain rule, or in the typed table a rule
-// that is not a left-recursion leader, unless the rule is an Operators Rule, whose levels the slot
-// runs, or every call of the table enters the slot (CoreTable.Slots).
-func CallsWrapper(t plandata.CoreTable, r plandata.CallRule) bool {
-	return !t.Slots && !r.Operators && (r.Plain || t.Typed && !r.Leader)
+// CallsWrapper reports whether a call of the rule of the ID id of the table t enters the rule's
+// wrapper, a function of its own that does not run the rule's slot: a rule that the Core IR of the
+// table makes plain (core.Policy.Plain), or in the typed table a rule that is not a left-recursion
+// leader, unless the rule is an Operators Rule, whose levels the slot runs, or every call of the table
+// enters the slot (CoreTable.Slots).
+func CallsWrapper(t plandata.CoreTable, id int) bool {
+	r := t.Rules[id]
+	return !t.Slots && !r.Operators && (t.M.Rules[id].Policy.Plain || t.Typed && !r.Leader)
 }

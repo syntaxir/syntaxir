@@ -6,8 +6,8 @@ import (
 )
 
 // RuleOps are the operations of the rules that the library implements: those of conform.RuleOps and the
-// cases' depth and recovered-error operations, without the operations of a Document parse (rule.docPlain,
-// the statistics) and the invocation that generated calls pass (rule.run).
+// cases' depth and recovered-error operations, without the operations of a Document parse (the
+// statistics) and the invocation that generated calls pass (rule.run).
 var RuleOps = []string{
 	"rule.memo", "rule.leader", "rule.plain", "rule.docMemo", "rule.docOnlyMemo",
 	"rule.positional", "rule.id", "rule.seen", "rule.invoke", "rule.invokePlain", "seen.defers",

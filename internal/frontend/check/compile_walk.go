@@ -23,9 +23,11 @@ func (c *walker) compileRule(r *Rule) {
 	}
 	body := r.BodyExpr()
 	r.Stream = c.checkStream(body)
-	r.Lean = r.Novalue || leanBody(r)
+	r.ValueUnused = r.Novalue || bodyValueUnused(r)
 	c.proj = ruleProjectionsControlled(c.Model, r, control)
-	c.Expr(body, r.Scope, !r.Lean)
+	// The walk decides the twins that a value-free body calls; a build of the Core IR that runs the
+	// body with its value calls the rules themselves and leaves those twins uncalled.
+	c.Expr(body, r.Scope, !r.ValueUnused)
 	c.proj = nil
 	if r.Action != nil {
 		c.CheckActionExpr(r.Action, r.Scope, nil)
@@ -101,7 +103,7 @@ func (c *walker) Expr(e ast.Expr, s *Scope, build bool) {
 			c.Expr(e.Expr, s, false)
 			return
 		}
-		// Even inside a value-free body (leanBody), captures build and record their values.
+		// Even inside a value-free body (bodyValueUnused), captures build and record their values.
 		s.Slot(e.Name)
 		if field := c.proj[e.Name]; field != "" {
 			// A projected repetition (project.go): its elements share one scope of their own and
@@ -263,7 +265,7 @@ var OperatorsRuleActionLocals = []string{OperatorsRuleValue}
 // locals, and returns the line's scope.
 func (c *walker) operatorsRuleLine(e ast.Expr, action ast.ActionExpr, locals []string) *Scope {
 	s := NewScope()
-	c.Expr(e, s, !c.rule.Novalue && !LeanLine(action, locals))
+	c.Expr(e, s, !c.rule.Novalue && !LineValueUnused(action, locals))
 	if action != nil && !c.rule.Novalue {
 		c.CheckActionExpr(action, s, locals)
 	}

@@ -452,8 +452,6 @@ func engineTarget() *print.Target {
 			return "p.FreeEnd(" + a[0] + ")"
 		case "rule.docOnlyMemo":
 			return "p.docOnlyMemo(" + a[0] + ")"
-		case "rule.docPlain":
-			return a[0] + ".Plain"
 		case "call.tracked":
 			return "p.Tr != nil && p.tracing()"
 		case "call.track":

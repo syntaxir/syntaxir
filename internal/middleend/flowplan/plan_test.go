@@ -87,7 +87,7 @@ func tableIR(t *testing.T, src string, rec check.Recognition) (*plandata.TableIR
 func planRules(rules []*check.Rule) []*plandata.Rule {
 	out := make([]*plandata.Rule, len(rules))
 	for i, r := range rules {
-		out[i] = &plandata.Rule{ID: r.ID, Name: r.Name, Body: r.Def.Expr, Action: r.Action, Plain: r.Plain, Lean: r.Lean, Novalue: r.Novalue, Leader: r.Leader}
+		out[i] = &plandata.Rule{ID: r.ID, Name: r.Name, Body: r.Def.Expr, Action: r.Action, Novalue: r.Novalue, Leader: r.Leader}
 	}
 	return out
 }
@@ -472,8 +472,8 @@ rule set = "b" {x := 1}
 		}
 		if cr.Body.Attrs().Eff.Set&core.EffBind != 0 {
 			binds++
-			if s.Form != lowerdata.Frame || flowplan.RecEligible(r) {
-				t.Errorf("rule %s binds and runs as %v (eligible %v), want a framed body", r.Name, s.Form, flowplan.RecEligible(r))
+			if s.Form != lowerdata.Frame || flowplan.RecEligible(r, cr) {
+				t.Errorf("rule %s binds and runs as %v (eligible %v), want a framed body", r.Name, s.Form, flowplan.RecEligible(r, cr))
 			}
 		} else if r.Name == "main" {
 			free++

@@ -14,7 +14,7 @@ import (
 // of the same rules. If origin, the module records the expression each node is built from
 // (core.Module.Origin).
 func Structural(in *Input, origin bool) (*core.Module, error) {
-	return coreModule(structural{in}, origin, false, nil)
+	return coreModule(structural{in}, origin, false, nil, nil)
 }
 
 // structural is the Program of a module built without a checker.

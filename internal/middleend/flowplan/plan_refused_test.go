@@ -36,7 +36,7 @@ func TestPlanTakesTheFallbackOfARefusedFunction(t *testing.T) {
 	var rules []*plandata.Rule
 	byName := map[string]int{}
 	for _, r := range append(append([]*check.Rule(nil), prog.RuleList...), prog.Twins...) {
-		rules = append(rules, &plandata.Rule{ID: r.ID, Name: r.Name, Body: r.Def.Expr, Action: r.Action, Plain: r.Plain, Lean: r.Lean, Novalue: r.Novalue, Leader: r.Leader})
+		rules = append(rules, &plandata.Rule{ID: r.ID, Name: r.Name, Body: r.Def.Expr, Action: r.Action, Novalue: r.Novalue, Leader: r.Leader})
 		byName[r.Name] = r.ID
 	}
 	ir := &plandata.TableIR{M: m, Opts: lowerdata.Options{Logical: true, Recovers: flowlower.Recovers(m), Node: true}}
@@ -99,7 +99,7 @@ func TestPlanRefusesByItsPredicate(t *testing.T) {
 	}
 	var rules []*plandata.Rule
 	for _, r := range append(append([]*check.Rule(nil), prog.RuleList...), prog.Twins...) {
-		rules = append(rules, &plandata.Rule{ID: r.ID, Name: r.Name, Body: r.Def.Expr, Action: r.Action, Plain: r.Plain, Lean: r.Lean, Novalue: r.Novalue, Leader: r.Leader})
+		rules = append(rules, &plandata.Rule{ID: r.ID, Name: r.Name, Body: r.Def.Expr, Action: r.Action, Novalue: r.Novalue, Leader: r.Leader})
 	}
 	ir := &plandata.TableIR{M: m, Opts: lowerdata.Options{Logical: true, Recovers: flowlower.Recovers(m), Node: true}}
 	u := flowplan.Unit(flowplan.Plan(ir, rules, nil), ir, nil)

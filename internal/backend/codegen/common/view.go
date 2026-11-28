@@ -61,9 +61,6 @@ type Rule struct {
 	Action ast.ActionExpr
 	// Captures is the scope of the rule's captures, in which the checker resolved its action expressions.
 	Captures *check.Scope
-	// Lean reports that the body's value is unused (an action, which reads captures only), so the
-	// body runs value-free; captures still build values. Copied: only the checked program holds it.
-	Lean bool
 	// Twin is the view of the value-free twin of the rule, if it has one. Copied: only the checked
 	// program links a rule to its twin.
 	Twin *Rule
@@ -74,5 +71,5 @@ func (r *Rule) BodyExpr() ast.Expr { return r.Def.Expr }
 
 // PlanRule returns what the plan of a table reads of the rule (plandata.Rule).
 func (r *Rule) PlanRule() *plandata.Rule {
-	return &plandata.Rule{ID: r.ID, Name: r.Name, Body: r.Def.Expr, Action: r.Action, Plain: r.Plain, Lean: r.Lean, Novalue: r.Novalue, Leader: r.Leader}
+	return &plandata.Rule{ID: r.ID, Name: r.Name, Body: r.Def.Expr, Action: r.Action, Novalue: r.Novalue, Leader: r.Leader}
 }

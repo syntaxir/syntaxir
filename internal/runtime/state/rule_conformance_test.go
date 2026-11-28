@@ -78,7 +78,7 @@ func scriptRules(rules []*Rule, cfg ref.Config, eval func(index int64, p *Parser
 		// The engine marks a rule that some parse memoizes; one that a parse from scratch does not is
 		// transient.
 		r.Memo, r.Transient = s.Memo || s.DocMemo, !s.Memo
-		r.Leader, r.Plain, r.Positional, r.Rec = s.Leader, s.DocPlain, s.Positional, s.Rec
+		r.Leader, r.Positional, r.Rec = s.Leader, s.Positional, s.Rec
 		r.Seen = int(ref.SeenIndex(cfg.RuleSpecs, int64(i)))
 		r.Scope = &program.Scope{}
 		for k := range s.Captures {
@@ -177,8 +177,6 @@ func (m *ruleMachine) Call(o *code.Op, args []any) (res []any) {
 		return []any{p.confRulePlain(rule())}
 	case "rule.docOnlyMemo":
 		return []any{p.confRuleDocOnlyMemo(rule())}
-	case "rule.docPlain":
-		return []any{p.confRuleDocPlain(rule())}
 	case "rule.positional":
 		return []any{p.confRulePositional(rule())}
 	case "rule.id":
@@ -208,7 +206,7 @@ func (m *ruleMachine) Call(o *code.Op, args []any) (res []any) {
 }
 
 // ruleEngineOps are the operations of the rules that the engine provides, with the doc operations.
-var ruleEngineOps = append([]string{"rule.memo", "rule.leader", "rule.plain", "rule.docOnlyMemo", "rule.docPlain",
+var ruleEngineOps = append([]string{"rule.memo", "rule.leader", "rule.plain", "rule.docOnlyMemo",
 	"rule.positional", "rule.id", "rule.seen", "rule.invoke", "rule.invokePlain", "seen.defers", "depth.enter", "depth.exit", "depth.current",
 	"rec.mark", "rec.truncate", "missing.active", "missing.mark"}, conform.DocCoreOps...)
 

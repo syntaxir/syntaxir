@@ -23,7 +23,7 @@ rule main = k:key "=" v:[0-9]+ #atomic (";" / _) => P{K: $k, N: len($v) + 1}
 rule key = [a-z]+ @error(message="expected a key") #atomic`).Disassemble()
 	rules := `rules:
   0 main scope=[k v] action=0 memo,transient
-  1 key scope=[] value=elems=false shared=false tuple=false k=1 mode=1 memo,transient
+  1 key scope=[] value=elems=false shared=false tuple=false k=1 mode=1 memo,transient,plain
 actions:
 main.action:
   action 0 `

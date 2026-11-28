@@ -95,19 +95,17 @@ func (g *Generator) streamBodyFunc(r *common.Rule, scope *check.Scope) string {
 
 // operatorsRuleBody prints the line of the Operators Rule g.cur whose use in the table is k from
 // Exec IR, the function that the table's plan holds for k (flowplan.Plan, flowplan.PlanTyped), or
-// returns "" if the plan has none.
+// returns "" if the plan has none. Whether the line builds its value is the plan's, which reads it
+// from the line's Core IR (core.OpLine.Want).
 //
 // In the typed table every line is printed from Exec IR, as in the Node and recognizer tables (a line with
 // recovery builds its error node with NewErrorNode there). Nothing needs a check. The lines of an Operators
 // Rule have no projected repetitions (ruleProjections gives none for one), so Core IR and the tables agree
 // on the shape of every capture, and the checker lets an action name only captures of its line.
-func (g *Generator) operatorsRuleBody(k plandata.Key, scope *check.Scope, build bool) string {
+func (g *Generator) operatorsRuleBody(k plandata.Key, scope *check.Scope) string {
 	spec, ok := g.plan.Func(k)
 	if !ok {
 		return ""
-	}
-	if spec.Build != build && g.PrintErr == nil {
-		g.PrintErr = fmt.Errorf("internal error: a line of Operators Rule %s is planned with build %v, not %v", g.Cur.Name, spec.Build, build)
 	}
 	l := g.planned(k)
 	comment := " (typed OperatorsRule body inlined)"

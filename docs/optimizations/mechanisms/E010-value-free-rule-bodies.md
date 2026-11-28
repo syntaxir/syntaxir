@@ -13,8 +13,9 @@ named captures but no positional body values.
 
 ## Mechanism and Invariants
 
-`leanBody` selects value-free lowering for an action that does not read
-positional body values (`$n`).
+The check finds the rules whose action does not read positional body values
+(`$n`). For those rules, the build of the Core IR decides that the body runs
+value-free.
 Streaming bodies keep their general route. Captures still build the values their
 actions need.
 

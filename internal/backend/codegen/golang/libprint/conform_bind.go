@@ -318,7 +318,7 @@ const engineRuleBindingsFile = "internal/runtime/state/rule_bind_exec_test.go"
 
 // ruleBindingEngineOps are the operations of the rules that the engine provides, with those of the
 // deferral of memoization (seen.defers, seen.first), which firstCall composes with rule.seen.
-var ruleBindingEngineOps = []string{"rule.memo", "rule.leader", "rule.plain", "rule.docOnlyMemo", "rule.docPlain",
+var ruleBindingEngineOps = []string{"rule.memo", "rule.leader", "rule.plain", "rule.docOnlyMemo",
 	"rule.positional", "rule.id", "rule.seen", "rule.invoke", "rule.invokePlain", "seen.defers", "seen.first"}
 
 // ruleBindingOps are the operations of the rules that the node library provides, with those of the

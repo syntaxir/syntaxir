@@ -15,6 +15,7 @@ import (
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
 	"syntaxir.dev/sxir/internal/backend/codegen/golang/print"
+	"syntaxir.dev/sxir/internal/ir/core"
 	"syntaxir.dev/sxir/internal/middleend/flowplan"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/internal/testing/mutanttest"
@@ -283,8 +284,8 @@ func TestFlowRecognizerFallbackMatchesEngine(t *testing.T) {
 	refused, framed := map[string]bool{}, map[string]bool{}
 	gh := &print.Hooks{}
 	codegentest.SetGenHooks(t, gh)
-	gh.RefuseRecRule = func(r *common.Rule) bool {
-		if flowplan.RecEligible(r.PlanRule()) {
+	gh.RefuseRecRule = func(r *common.Rule, cr *core.Rule) bool {
+		if flowplan.RecEligible(r.PlanRule(), cr) {
 			refused[r.Name] = true
 			return true
 		}

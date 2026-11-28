@@ -169,11 +169,11 @@ func (b *Builder) literal(val string, fold bool, desc state.ExpID, build bool) s
 // call returns the matcher of a call of the rule of the ID id at binding level min. In the inlined
 // family a call of a plain rule invokes it directly, which is what state.Parser.Call does for such a
 // rule without its checks; every other call, and every call in the call-preserving family, goes
-// through Call. The rule gets the facts of its static rule only at the end of Build, so the
-// static rule decides (a Matcher of a test may call a rule its program lacks: not plain).
+// through Call. The Core IR of the rule decides (core.Policy.Plain; a Matcher of a test may call a
+// rule its module lacks: not plain).
 func (b *Builder) call(id, min int) state.Matcher {
 	r := b.rule(id)
-	if b.family == state.Inlined && id < len(b.static) && b.static[id].Plain {
+	if b.family == state.Inlined && id < len(b.m.Rules) && b.m.Rules[id].Policy.Plain {
 		return func(p *state.Parser) (*value.Node, bool) { return p.CallPlain(r, min) }
 	}
 	return func(p *state.Parser) (*value.Node, bool) { return p.Call(r, min) }

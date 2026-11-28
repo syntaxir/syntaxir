@@ -150,7 +150,6 @@ func ruleMutants() map[string]*ruleMutant {
 		"leader is negated":      flip("rule.leader"),
 		"plain is negated":       flip("rule.plain"),
 		"docMemo is negated":     flip("rule.docMemo"),
-		"docPlain is negated":    flip("rule.docPlain"),
 		"positional is negated":  flip("rule.positional"),
 		"docOnlyMemo is negated": flip("rule.docOnlyMemo"),
 		"docOnlyMemo counts leaders": {op: "rule.docOnlyMemo", edit: func(m *ruleMutant, a []any) []any {

@@ -17,7 +17,6 @@ import (
 	"slices"
 
 	"syntaxir.dev/sxir/internal/frontend/astinspect"
-	"syntaxir.dev/sxir/internal/frontend/check"
 	"syntaxir.dev/sxir/internal/ir/code"
 	"syntaxir.dev/sxir/internal/ir/code/exec/stores"
 	"syntaxir.dev/sxir/internal/ir/code/flow"
@@ -99,7 +98,7 @@ func Stream(p *plandata.Plan, t *plandata.TableIR, r *plandata.Rule) bool {
 	if p.Typed || !t.Opts.Node || !NodeFrameOK(r, cr) {
 		return false
 	}
-	p.Add(&plandata.FuncSpec{Key: plandata.Key{Use: plandata.StreamBody, Rule: r.ID}, Func: lowerdata.Func{Form: lowerdata.Frame, Rule: cr, Name: r.Name + "/stream", Body: cr.Body, Slots: cr.Scope, Build: !r.Lean, Stream: true}})
+	p.Add(&plandata.FuncSpec{Key: plandata.Key{Use: plandata.StreamBody, Rule: r.ID}, Func: lowerdata.Func{Form: lowerdata.Frame, Rule: cr, Name: r.Name + "/stream", Body: cr.Body, Slots: cr.Scope, Build: cr.Want, Stream: true}})
 	return true
 }
 
@@ -138,9 +137,9 @@ func route(m *core.Module, rules []*plandata.Rule, live func(rule int) bool) *pl
 		}
 		var frame *plandata.FuncSpec
 		if NodeFrameOK(r, cr) {
-			frame = &plandata.FuncSpec{Key: plandata.Key{Use: plandata.RuleBody, Rule: r.ID}, Func: lowerdata.Func{Form: lowerdata.Frame, Rule: cr, Name: name, Body: cr.Body, Slots: cr.Scope, Build: !r.Lean}}
+			frame = &plandata.FuncSpec{Key: plandata.Key{Use: plandata.RuleBody, Rule: r.ID}, Func: lowerdata.Func{Form: lowerdata.Frame, Rule: cr, Name: name, Body: cr.Body, Slots: cr.Scope, Build: cr.Want}}
 		}
-		if RecEligible(r) && flowlower.LocalRule(cr) {
+		if RecEligible(r, cr) && flowlower.LocalRule(cr) {
 			add(&plandata.FuncSpec{Key: plandata.Key{Use: plandata.RuleBody, Rule: r.ID}, Func: lowerdata.Func{Form: lowerdata.Flat, Rule: cr, Name: name}, Fallback: frame})
 		} else if frame != nil {
 			add(frame)
@@ -186,30 +185,30 @@ func operators(cr *core.Rule, r *plandata.Rule, rule string, e *ast.OperatorsRul
 	if co == nil {
 		return
 	}
-	// A line is named by its rule and its use.
-	line := func(k plandata.Key, l *core.OpLine, x ast.Expr, build bool) {
+	// A line is named by its rule and its use. It builds its value where its Core IR wants it
+	// (core.OpLine.Want): not the skip line, the lines of a rule without a value, or an operand line
+	// that the build made value-free.
+	line := func(k plandata.Key, l *core.OpLine, x ast.Expr) {
 		if l != nil && flowlower.LineOK(x) && flowlower.FramedBody(l.Body) {
 			name := fmt.Sprintf("%s/line%d", rule, k.Line)
 			if k.Use == plandata.OperatorsSkip {
 				name = rule + "/skip"
 			}
-			add(&plandata.FuncSpec{Key: k, Func: lowerdata.Func{Form: lowerdata.Frame, Rule: cr, Name: name, Body: l.Body, Slots: l.Scope, Build: build}})
+			add(&plandata.FuncSpec{Key: k, Func: lowerdata.Func{Form: lowerdata.Frame, Rule: cr, Name: name, Body: l.Body, Slots: l.Scope, Build: l.Want}})
 		}
 	}
 	if e.Skip != nil {
-		line(plandata.Key{Use: plandata.OperatorsSkip, Rule: r.ID}, co.Skip, e.Skip, false)
+		line(plandata.Key{Use: plandata.OperatorsSkip, Rule: r.ID}, co.Skip, e.Skip)
 	}
-	// Lines whose value is unused are matched without values; so are all lines of a rule without a
-	// value.
 	i := 0
 	for _, o := range e.Operands {
-		line(plandata.Key{Use: plandata.OperatorsLine, Rule: r.ID, Line: i}, co.Operands[i], o.Expr, !r.Novalue && !check.LeanLine(o.Action, nil))
+		line(plandata.Key{Use: plandata.OperatorsLine, Rule: r.ID, Line: i}, co.Operands[i], o.Expr)
 		i++
 	}
 	id := 0
 	for _, lv := range e.Levels {
 		for _, op := range lv.Operators {
-			line(plandata.Key{Use: plandata.OperatorsLine, Rule: r.ID, Line: i}, co.Ops[id].Line, op.Expr, !r.Novalue && !check.LeanLine(op.Action, []string{"lhs", "rhs", "op"}))
+			line(plandata.Key{Use: plandata.OperatorsLine, Rule: r.ID, Line: i}, co.Ops[id].Line, op.Expr)
 			i++
 			id++
 		}

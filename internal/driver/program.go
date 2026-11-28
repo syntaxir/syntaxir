@@ -160,7 +160,7 @@ func CompileOptions(o common.CompileOptions) check.Options {
 
 // View returns the view of the checked program p that the generators read (common.Program): the
 // semantic model, the checker and the run-time program of the checked program, and a view of each
-// rule over its run-time rule, with the facts that only the checked program holds copied (Lean, the twin and the
+// rule over its run-time rule, with the facts that only the checked program holds copied (the twin and the
 // projections).
 func View(p *frontend.Result) *common.Program {
 	run := p.Runtime()
@@ -173,7 +173,7 @@ func View(p *frontend.Result) *common.Program {
 		if id >= len(rt) {
 			rt, id = run.Twins, id-len(rt)
 		}
-		return &common.Rule{Rule: rt[id], Def: r.Def, Action: r.Action, Captures: r.Scope, Lean: r.Lean}
+		return &common.Rule{Rule: rt[id], Def: r.Def, Action: r.Action, Captures: r.Scope}
 	}
 	for i, r := range p.RuleList {
 		v.RuleList[i] = view(r)

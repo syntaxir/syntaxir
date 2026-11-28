@@ -17,10 +17,10 @@ import (
 // RuleSpec is what the grammar says of a rule of Config.RuleVars, and the script of its body.
 type RuleSpec struct {
 	// Memo: a parse from scratch memoizes the rule. DocMemo: a Document parse memoizes it, as it does
-	// every rule a parse from scratch memoizes. Leader: it leads a left-recursive cycle. DocPlain: a
-	// parse from scratch calls its plain body at the call site. Positional: its results may depend on
-	// positions. Rec: it is on a cycle of calls, so that its evaluation takes one nesting level.
-	Memo, DocMemo, Leader, DocPlain, Positional, Rec bool
+	// every rule a parse from scratch memoizes. Leader: it leads a left-recursive cycle. Positional: its
+	// results may depend on positions. Rec: it is on a cycle of calls, so that its evaluation takes one
+	// nesting level.
+	Memo, DocMemo, Leader, Positional, Rec bool
 	// Captures is the number of the rule's capture names; a rule without any is plain.
 	Captures int64
 	// Body is the script of the body: its k-th evaluation in the parse does Body[k], or the last of
@@ -137,8 +137,6 @@ func (m *Model) callRule(o *code.Op, args []any) ([]any, bool) {
 			}
 			return only
 		})
-	case "rule.docPlain":
-		return flag(func(s RuleSpec) bool { return s.DocPlain })
 	case "rule.positional":
 		return flag(func(s RuleSpec) bool { return s.Positional })
 	case "rule.id":

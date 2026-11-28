@@ -127,7 +127,7 @@ rule expr = #operators {
 			for i, r := range append(append([]*program.Rule{}, prog.RuleList...), prog.Twins...) {
 				all := append(append([]*program.Rule{}, controlled.RuleList...), controlled.Twins...)
 				other := all[i]
-				if r.ID != other.ID || r.Memo != other.Memo || r.Leader != other.Leader || r.Seen != other.Seen || r.Positional != other.Positional || r.Plain != other.Plain || !reflect.DeepEqual(r.Scope.Names, other.Scope.Names) {
+				if r.ID != other.ID || r.Memo != other.Memo || r.Leader != other.Leader || r.Seen != other.Seen || r.Positional != other.Positional || !reflect.DeepEqual(r.Scope.Names, other.Scope.Names) {
 					t.Fatalf("rule metadata differs: %s", r.Name)
 				}
 			}

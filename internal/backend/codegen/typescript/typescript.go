@@ -199,7 +199,7 @@ func (t *Target) Cores(mods []*core.Module) (*plandata.Cores, error) {
 		u := plandata.Unit{Label: table, Table: table, Rules: make([]*plandata.Rule, len(all)), Prune: true, IR: flowplan.TableOf(mods[i], cfg)}
 		for j, r := range all {
 			_, operatorsRule := r.Def.Expr.(*ast.OperatorsRule)
-			ct.Rules = append(ct.Rules, plandata.CallRule{Plain: r.Plain, Leader: r.Leader, Operators: operatorsRule})
+			ct.Rules = append(ct.Rules, plandata.CallRule{Leader: r.Leader, Operators: operatorsRule})
 			u.Rules[j] = r.PlanRule()
 		}
 		c.Tables = append(c.Tables, ct)

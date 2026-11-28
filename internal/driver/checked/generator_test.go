@@ -11,7 +11,7 @@ import (
 // TestGeneratorViewPointsToTheOwners checks the view that the generators read (Source.Generator)
 // against the checked program it is built from: the model, the checker and the run-time program are
 // the program's own, every rule view embeds the run-time rule of its ID and points to the rule's
-// definition, action and capture scope, and the facts it copies (Lean and the twin) are the checked
+// definition, action and capture scope, and the fact it copies (the twin) is the checked
 // program's. The grammar has a twin.
 func TestGeneratorViewPointsToTheOwners(t *testing.T) {
 	g, err := compiletest.Parse(`
@@ -41,8 +41,8 @@ rule item = [a-z]+
 		if vr.Rule != want.Rule || vr.ID != r.ID || vr.Name != r.Name {
 			t.Errorf("rule %s (%d): the view embeds rule %s (%d), not the run-time rule of its ID", r.Name, r.ID, vr.Name, vr.ID)
 		}
-		if vr.Def != r.Def || vr.Action != r.Action || vr.Captures != r.Scope || vr.Lean != r.Lean {
-			t.Errorf("rule %s (%d): definition, action, scope or Lean differ from the checked program's", r.Name, r.ID)
+		if vr.Def != r.Def || vr.Action != r.Action || vr.Captures != r.Scope {
+			t.Errorf("rule %s (%d): definition, action or scope differ from the checked program's", r.Name, r.ID)
 		}
 		if vr.BodyExpr() != r.BodyExpr() {
 			t.Errorf("rule %s (%d): body differs", r.Name, r.ID)

@@ -68,11 +68,12 @@ type Rule struct {
 	Body     ast.Expr
 	Action   ast.ActionExpr
 	NodeType string
-	// Memo to Vars are the policy of the rule (core.Policy); Lean and Novalue decide whether the
-	// body builds its value.
-	Memo, Transient, Plain, Rec, Leader, Splice, Novalue, Lean bool
-	Seen                                                       int
-	Vars                                                       []string
+	// Memo to Vars, except Plain, are the policy of the rule (core.Policy). PlainOK and ValueUnused
+	// are facts of the rule (check.Rule) from which the build decides the policy's Plain and whether
+	// the body builds its value (Decide).
+	Memo, Transient, PlainOK, Rec, Leader, Splice, Novalue, ValueUnused bool
+	Seen                                                                int
+	Vars                                                                []string
 	// Twin is the value-free twin of the rule, if it has one.
 	Twin *Rule
 	// PredCaps is nil for an ordinary rule.

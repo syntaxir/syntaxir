@@ -46,27 +46,63 @@ func CoreFrom(prog Program, origin bool) (*core.Module, error) {
 	return CoreProjecting(prog, origin, true)
 }
 
+// The optimizations that the build of the Core IR decides, by the names of their flags. Each is
+// decided per site (Decide): the rule, for ValueFreeBodies and PlainCalls (RuleSite), and the line of
+// an Operators Rule, for ValueFreeLines (LineSite). A site is asked about only where the program's
+// facts allow the optimization; one that is decided off builds the general form.
+const (
+	// ValueFreeBodies runs value-free the body of a rule whose action reads only captures
+	// (check.Rule.ValueUnused): the body builds no value of its own, and its calls where no value
+	// is wanted call value-free twins. Off, the body builds the value that the action leaves unused.
+	ValueFreeBodies = "value-free-bodies"
+	// ValueFreeLines runs value-free an operand line of an Operators Rule whose action reads only captures
+	// (check.LineValueUnused). Off, the line builds the value that the action leaves unused.
+	ValueFreeLines = "value-free-lines"
+	// PlainCalls makes plain (core.Policy.Plain) a rule that is never memoized outside Documents and
+	// has no captures (check.Rule.PlainOK): its calls leave out the call protocol. Off, every call of
+	// the rule goes through the call protocol.
+	PlainCalls = "plain-calls"
+)
+
+// RuleSite is the site of an optimization decided per rule: the ID of the rule in the module.
+type RuleSite int
+
+// LineSite is the site of an optimization decided per line of an Operators Rule: the ID of the
+// rule, and the number of the line among the operand lines and then the operator lines, in order.
+type LineSite struct{ Rule, Line int }
+
+// Decide decides one site of the optimization named param (ValueFreeBodies, ValueFreeLines,
+// PlainCalls): whether the site gets it. The build asks once per site, in the order of the rules
+// and then of their lines. A nil Decide gives every site its optimization.
+type Decide func(param string, site any) bool
+
 // CoreControlled is CoreProjecting under the control of the work that builds it (nil for none): the
 // build polls control for each expression it builds, and the module keeps it (core.Module.Control)
 // for the passes that follow. A cancellation unwinds as cancel.Cancellation.
 func CoreControlled(prog Program, origin, project bool, control *cancel.Control) (*core.Module, error) {
-	return coreModule(prog, origin, project, control)
+	return coreModule(prog, origin, project, control, nil)
+}
+
+// CoreDecided is CoreControlled with the sites of the optimizations that the build decides decided
+// by decide (Decide).
+func CoreDecided(prog Program, origin, project bool, control *cancel.Control, decide Decide) (*core.Module, error) {
+	return coreModule(prog, origin, project, control, decide)
 }
 
 // CoreProjecting is CoreFrom; if project is false, no repetition gathers the values of a
 // capture (Rule.Projections is ignored), the shape of the values the recognizer's table
 // writes its actions for (the Go generator's projections).
 func CoreProjecting(prog Program, origin, project bool) (*core.Module, error) {
-	return coreModule(prog, origin, project, nil)
+	return coreModule(prog, origin, project, nil, nil)
 }
 
 // coreModule builds the module of prog under control (nil for none), with its origin map if origin.
 // A program without a checker (see Structural) builds an untyped module.
-func coreModule(prog Program, origin, project bool, control *cancel.Control) (*core.Module, error) {
+func coreModule(prog Program, origin, project bool, control *cancel.Control, decide Decide) (*core.Module, error) {
 	in := prog.CoreInput()
 	all := in.Rules
 	b := &coreBuilder{prog: prog, in: in, chk: prog.Checker(), m: &core.Module{Rules: make([]*core.Rule, len(all))},
-		exps: map[string]core.ExpID{}, classes: map[string]*core.Class{}}
+		exps: map[string]core.ExpID{}, classes: map[string]*core.Class{}, decide: decide}
 	if origin {
 		b.origin = map[core.Node]ast.Expr{}
 		b.actionExprOrigin = map[core.ActionExpr]ast.ActionExpr{}
@@ -138,6 +174,9 @@ type coreBuilder struct {
 	chk  *check.Checker
 	m    *core.Module
 	cur  *Rule
+	// decide decides the sites of the optimizations of the build (Decide); nil gives every site its
+	// optimization.
+	decide Decide
 	// noProject builds no projected repetition: proj stays empty.
 	noProject bool
 	// proj holds the projected repetition captures of the rule being built (ruleProjections).
@@ -263,15 +302,31 @@ func (s *coreScope) lookup(name string) (int, bool) {
 	return 0, false
 }
 
+// allows reports whether the site of the optimization named param gets it (Decide).
+func (b *coreBuilder) allows(param string, site any) bool {
+	return b.decide == nil || b.decide(param, site)
+}
+
+// valueFree reports whether the body of the rule r runs value-free: the rule is value-free, or its
+// action leaves the body's value unused and ValueFreeBodies is decided on for it.
+func (b *coreBuilder) valueFree(r *Rule) bool {
+	if !r.ValueUnused {
+		return false
+	}
+	return r.Novalue || b.allows(ValueFreeBodies, RuleSite(r.ID))
+}
+
 func (b *coreBuilder) rule(r *Rule) (*core.Rule, error) {
 	b.cur = r
-	cr := &core.Rule{ID: r.ID, Name: r.Name, Where: r.WhereName(), Want: !r.Lean}
+	lean := b.valueFree(r)
+	cr := &core.Rule{ID: r.ID, Name: r.Name, Where: r.WhereName(), Want: !lean}
 	if b.rec != nil && !r.Novalue {
 		if t, ok := b.rec.Rules[r.Def.Name]; ok {
 			cr.Type = t
 		}
 	}
-	cr.Policy = core.Policy{Memo: r.Memo, Transient: r.Transient, Plain: r.Plain, Rec: r.Rec, Leader: r.Leader, Splice: r.Splice,
+	plain := r.PlainOK && b.allows(PlainCalls, RuleSite(r.ID))
+	cr.Policy = core.Policy{Memo: r.Memo, Transient: r.Transient, Plain: plain, Rec: r.Rec, Leader: r.Leader, Splice: r.Splice,
 		NoValue: r.Novalue, Seen: r.Seen, Vars: r.Vars}
 	if o, ok := r.Def.Expr.(*ast.OperatorsRule); ok {
 		b.proj = nil
@@ -303,8 +358,8 @@ func (b *coreBuilder) rule(r *Rule) (*core.Rule, error) {
 	defer func() { b.proj = nil }()
 	body := r.Body
 	b.stream = firstStream(body)
-	s := b.scope(coreLayout(r, b.proj, body, !r.Lean).names, body)
-	n, err := b.expr(body, s, !r.Lean)
+	s := b.scope(coreLayout(r, b.proj, body, !lean).names, body)
+	n, err := b.expr(body, s, !lean)
 	if err != nil {
 		return nil, err
 	}
@@ -336,12 +391,14 @@ func (b *coreBuilder) operatorsRule(e *ast.OperatorsRule) (*core.OperatorsRule, 
 	o := &core.OperatorsRule{}
 	var err error
 	if e.Skip != nil {
-		if o.Skip, err = b.opLine(e.Skip, nil, false, true); err != nil {
+		if o.Skip, err = b.opLine(e.Skip, nil, false, true, -1); err != nil {
 			return nil, err
 		}
 	}
+	line := 0
 	for _, x := range e.Operands {
-		l, err := b.opLine(x.Expr, x.Action, false, false)
+		l, err := b.opLine(x.Expr, x.Action, false, false, line)
+		line++
 		if err != nil {
 			return nil, err
 		}
@@ -350,7 +407,8 @@ func (b *coreBuilder) operatorsRule(e *ast.OperatorsRule) (*core.OperatorsRule, 
 	id := 0
 	for i, level := range e.Levels {
 		for _, x := range level.Operators {
-			l, err := b.opLine(x.Expr, x.Action, true, false)
+			l, err := b.opLine(x.Expr, x.Action, true, false, line)
+			line++
 			if err != nil {
 				return nil, err
 			}
@@ -361,20 +419,21 @@ func (b *coreBuilder) operatorsRule(e *ast.OperatorsRule) (*core.OperatorsRule, 
 	return o, nil
 }
 
-// opLine builds an Operators Rule line, the skip line if skip. Lines whose value is unused are
-// matched without values, as are the skip line and all lines of a value-free rule.
-func (b *coreBuilder) opLine(e ast.Expr, action ast.ActionExpr, operator, skip bool) (*core.OpLine, error) {
+// opLine builds an Operators Rule line, the skip line if skip, and otherwise the line numbered line
+// (LineSite). The lines whose value is unused are matched without values where ValueFreeLines is
+// decided on for them, and the skip line and all lines of a value-free rule always are.
+func (b *coreBuilder) opLine(e ast.Expr, action ast.ActionExpr, operator, skip bool, line int) (*core.OpLine, error) {
 	var locals []string
 	if operator {
 		locals = []string{"lhs", "rhs", "op"}
 	}
-	build := !skip && !b.cur.Novalue && !check.LeanLine(action, locals)
+	build := !skip && !b.cur.Novalue && !(check.LineValueUnused(action, locals) && b.allows(ValueFreeLines, LineSite{b.cur.ID, line}))
 	s := b.scope(coreLayout(b.cur, nil, e, build).names, e)
 	body, err := b.expr(e, s, build)
 	if err != nil {
 		return nil, err
 	}
-	l := &core.OpLine{Body: body, Shape: b.shape(e)}
+	l := &core.OpLine{Body: body, Shape: b.shape(e), Want: build}
 	if action != nil && !b.cur.Novalue {
 		env := map[string]*core.Local{}
 		if operator {

@@ -36,14 +36,6 @@ func (p *Parser) confRuleDocOnlyMemo(r *Rule) bool {
 	return res
 }
 
-// confRuleDocPlain runs rule.docPlain for the conformance suite.
-// Printed from Exec IR function confRuleDocPlain of internal/ir/code/exec/compose.
-func (p *Parser) confRuleDocPlain(r *Rule) bool {
-	var res bool
-	res = r.Plain
-	return res
-}
-
 // confRulePositional runs rule.positional for the conformance suite.
 // Printed from Exec IR function confRulePositional of internal/ir/code/exec/compose.
 func (p *Parser) confRulePositional(r *Rule) bool {

@@ -12,9 +12,10 @@ type Rule struct {
 	// none.
 	Body   ast.Expr
 	Action ast.ActionExpr
-	// Plain, Novalue and Leader are those of the run-time program (program.Rule); Lean reports that
-	// the body's value is unused, so the body runs value-free.
-	Plain, Lean, Novalue, Leader bool
+	// Novalue and Leader are those of the run-time program (program.Rule). Whether the rule is plain
+	// and whether its body runs value-free are decisions of its Core IR (core.Policy.Plain,
+	// core.Rule.Want), which the plan reads there.
+	Novalue, Leader bool
 }
 
 // Unit is one table that a backend lowers, as the planning of the program plans it: its label, which

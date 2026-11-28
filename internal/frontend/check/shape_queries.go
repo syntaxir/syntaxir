@@ -169,9 +169,10 @@ func LookKeepsState(e ast.Expr) bool {
 	return found
 }
 
-// LeanLine reports whether the value of an Operators Rule line is unused: the line is an operand
-// line with an action, which reads captures only. An operator line's value is $op or its element.
-// The bytecode compiler uses the same test.
-func LeanLine(action ast.ActionExpr, locals []string) bool {
+// LineValueUnused reports whether the value of an Operators Rule line is unused: the line is an
+// operand line with an action, which reads captures only. An operator line's value is $op or its
+// element. It is a fact of the line; the build of the Core IR decides whether such a line runs
+// value-free (core.OpLine.Want), and every backend reads that decision.
+func LineValueUnused(action ast.ActionExpr, locals []string) bool {
 	return action != nil && locals == nil
 }

@@ -75,8 +75,8 @@ func TestVMFamiliesPreparedOnFirstUse(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if in == cp || in.ID != cp.ID || !in.Plain || !cp.Plain {
-			t.Fatalf("%s: item: inlined %p (ID %d, plain %t), call-preserving %p (ID %d, plain %t)", b, in, in.ID, in.Plain, cp, cp.ID, cp.Plain)
+		if in == cp || in.ID != cp.ID {
+			t.Fatalf("%s: item: inlined %p (ID %d), call-preserving %p (ID %d)", b, in, in.ID, cp, cp.ID)
 		}
 
 		doc := mustCompile(t, src)

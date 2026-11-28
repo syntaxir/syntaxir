@@ -35,7 +35,7 @@ type Program struct {
 	// vars is the module's variable table (nil when it declares none).
 	vars *program.VarTable
 	// direct reports, by rule ID, that a call of the rule invokes it with state.Parser.InvokePlain,
-	// leaving out the call protocol of state.Parser.Call: the rule is plain (core.Rule.Plain) and the
+	// leaving out the call protocol of state.Parser.Call: the module marks the rule plain (bytecode.RuleInfo.Plain) and the
 	// program runs the inlined family (state.Inlined).
 	direct []bool
 	// flows holds, by rule ID, the Flow body of the rule (Module.Flows), nil for a rule whose body is
@@ -195,9 +195,8 @@ func buildVMProgram(m *bytecode.Module, actionExprs []*state.ActionProgram, f st
 		vm.streams[i] = f
 	}
 	vm.direct = make([]bool, len(vm.rules))
-	for i, r := range vm.rules {
-		r.Plain = !r.Leader && (!r.Memo || r.Transient) && len(r.Scope.Names) == 0
-		vm.direct[i] = r.Plain && f == state.Inlined
+	for i := range vm.rules {
+		vm.direct[i] = m.Rules[i].Plain && f == state.Inlined
 	}
 	for i := range m.Rules {
 		ri, r := &m.Rules[i], vm.rules[i]
