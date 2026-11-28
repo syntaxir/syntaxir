@@ -101,7 +101,7 @@ func runTables[U, V any](t *testing.T, r testRun, s *pipe.Split[[]testPart[U], U
 // that build makes, as r says, and returns the module after it.
 func runCoreTable(t *testing.T, r testRun, label string, build func() (*core.Module, error)) (*core.Module, error) {
 	t.Helper()
-	out, err := runTables(t, r, testCoreTables, corePart(), testPart[common.TableSource]{label, common.TableSource{Build: func(*cancel.Control, bool) (*core.Module, error) { return build() }}})
+	out, err := runTables(t, r, testCoreTables, corePart(), testPart[common.TableSource]{label, common.TableSource{Build: func(*cancel.Control, bool, func(string, any) bool) (*core.Module, error) { return build() }}})
 	if len(out) == 0 {
 		return nil, err
 	}
@@ -810,7 +810,7 @@ func TestDriverNumbersTheCompilationOnce(t *testing.T) {
 // disagrees fails the compilation as an internal error that names the key.
 func TestDriverTablesOfAKeyAgreeOnTheOrigin(t *testing.T) {
 	src := func(origin bool) common.TableSource {
-		return common.TableSource{Key: "k", Origin: origin, Build: func(*cancel.Control, bool) (*core.Module, error) { return oneRule() }}
+		return common.TableSource{Key: "k", Origin: origin, Build: func(*cancel.Control, bool, func(string, any) bool) (*core.Module, error) { return oneRule() }}
 	}
 	if _, err := runTables(t, testRun{}, testCoreTables, coreConfig(), testPart[common.TableSource]{"rules", src(true)}, testPart[common.TableSource]{"typed", src(true)}); err != nil {
 		t.Fatalf("tables that agree: %v", err)

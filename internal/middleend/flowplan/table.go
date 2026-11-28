@@ -11,10 +11,11 @@ import (
 
 // TableBuild returns the build of the Core IR of the Node or recognizer table of the program prog, as
 // c selects: the elaboration of the table, whose rules build values only if c.Values is set, with its
-// origin map if origin (common.TableSource).
-func TableBuild(prog elaborate.Program, c plandata.TableConfig) func(*cancel.Control, bool) (*core.Module, error) {
-	return func(control *cancel.Control, origin bool) (*core.Module, error) {
-		return elaborate.CoreControlled(prog, origin, c.Values, control)
+// origin map if origin and the sites of the optimizations of the build decided by decide
+// (common.TableSource).
+func TableBuild(prog elaborate.Program, c plandata.TableConfig) func(*cancel.Control, bool, func(string, any) bool) (*core.Module, error) {
+	return func(control *cancel.Control, origin bool, decide func(param string, site any) bool) (*core.Module, error) {
+		return elaborate.CoreDecided(prog, origin, c.Values, control, decide)
 	}
 }
 

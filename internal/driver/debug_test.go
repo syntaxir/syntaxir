@@ -65,7 +65,7 @@ func runCore(d *debugger, passes pipe.Pipeline[*core.Module, *core.Module], tabl
 	}
 	ps := make([]testPart[common.TableSource], len(tables))
 	for i, l := range tables {
-		ps[i] = testPart[common.TableSource]{l, common.TableSource{Build: func(control *cancel.Control, _ bool) (*core.Module, error) {
+		ps[i] = testPart[common.TableSource]{l, common.TableSource{Build: func(control *cancel.Control, _ bool, _ func(string, any) bool) (*core.Module, error) {
 			for range 3 {
 				control.Poll()
 			}
@@ -213,7 +213,7 @@ func TestDriverReport(t *testing.T) {
 		lines = append(lines, strings.Join(strings.Fields(l), " "))
 	}
 	want := []string{
-		"elaborate runs 2 changed 2 steps 6",
+		"elaborate runs 2 changed 2 steps 6 plain-calls applied 0 skipped 0",
 		"test-debug-same runs 2 changed 2 steps 0",
 		"test-debug-rename runs 2 changed 2 steps 0",
 		"test-debug-count runs 2 changed 0 steps 0 rules 2",

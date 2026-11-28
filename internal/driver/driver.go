@@ -15,6 +15,7 @@ import (
 	gopass "syntaxir.dev/sxir/internal/backend/codegen/golang/pass"
 	tspass "syntaxir.dev/sxir/internal/backend/codegen/typescript/pass"
 	"syntaxir.dev/sxir/internal/cancel"
+	"syntaxir.dev/sxir/internal/frontend/elaborate"
 	"syntaxir.dev/sxir/internal/ir/core"
 	"syntaxir.dev/sxir/internal/middleend/corepass"
 	"syntaxir.dev/sxir/internal/middleend/execlower/execdata"
@@ -50,7 +51,8 @@ type debugger struct {
 	// OptBisectLimit, if set, lets run only the runs of the optional passes and the applications of
 	// their patterns numbered up to the limit (pipe.Event.Seq), over the run, and
 	// vetoes the later ones; the required steps always run. Each decision is written to Output as
-	// "opt-bisect: <number> run|skip <instance> [<unit>]".
+	// "opt-bisect: <number> run|skip <instance> [<unit>]", where the unit of a decision at a site that
+	// names itself (pipe.LabeledSite), such as a rule, ends with the site's name.
 	OptBisectLimit *int
 	// Output receives the dumps and the reports; nil writes nothing, whatever the settings above.
 	Output io.Writer
@@ -177,20 +179,35 @@ var coreKey = pipe.RegisterKey(tableIR, &pipe.Key[common.TableSource]{Name: "cor
 		return nil
 	}})
 
+// elaborateParams are the optimizations that the build of the Core IR decides (elaborate.Decide).
+var elaborateParams = []string{elaborate.PlainCalls}
+
 // elaborating is the step Elaborate: it runs the build of the Core IR module that it is given and
 // computes the attributes of its nodes (core.Analyze), so that the module it returns is a Core module
 // with its attributes, as the Core passes and the Core verifier read it. Its postcondition is the
 // structural verifier (core.Verify), which reads the attributes: they are what core.Analyze computes
 // by construction, so recomputing them to compare (core.CheckAttributes, the rest of the verifier of
 // Core IR) could only find them equal. The checks where the Core passes end compare them.
+//
+// The build decides the optimizations of the build (elaborateParams) per site: a site gets its
+// optimization where the flag is on and the run allows the site (pipe.Ctx.Allow), so that a bisection
+// can turn off one site at a time.
 var elaborating = pipe.New(pipe.Def[common.TableSource, *core.Module]{
-	Decl: pipe.Decl{Name: Elaborate, Required: true, Obligation: "The module is the elaborated program in Core IR, with its attributes."},
-	In:   tableIR, Out: corepass.IR,
+	Decl: pipe.Decl{Name: Elaborate, Required: true, Obligation: "The module is the elaborated program in Core IR, with its attributes.",
+		Params: elaborateParams, Patterns: elaborateParams},
+	In: tableIR, Out: corepass.IR,
 	Run: func(c *pipe.Ctx[common.TableSource], src common.TableSource) (*core.Module, pass.PreservedSet, error) {
+		decide := func(param string, site any) bool {
+			// A decision of the build that no setting controls yet stays on.
+			if !slices.Contains(elaborateParams, param) {
+				return true
+			}
+			return c.Value(param) != 0 && c.Allow(param, site)
+		}
 		// The build, core.Analyze and the Core passes poll the control of the context of the
 		// compilation, which the module keeps, and none when the context can neither end nor
 		// carries a meter (cancel.New).
-		m, err := src.Build(cancel.New(c.Context()), src.Origin)
+		m, err := src.Build(cancel.New(c.Context()), src.Origin, decide)
 		if err != nil {
 			return nil, pass.PreserveNone(), err
 		}
@@ -384,7 +401,11 @@ func (b bisector) Before(e pipe.Event, _ func(io.Writer)) bool {
 			verdict = "run"
 		}
 		table := tableOf(e)
-		l := b.d.qualified(e.Label.Backend, pass.Label{Table: table, Func: e.Label.Func}.String())
+		unit := pass.Label{Table: table, Func: e.Label.Func}.String()
+		if e.Label.Site != "" {
+			unit += "/" + e.Label.Site
+		}
+		l := b.d.qualified(e.Label.Backend, unit)
 		fmt.Fprintf(b.d.out(e.Label.Backend, table), "opt-bisect: %d %s %s [%s]\n", e.Seq, verdict, e.Step.Instance, l)
 	}
 	return run

@@ -26,6 +26,7 @@ package elaborate
 
 import (
 	"fmt"
+	"strconv"
 
 	"syntaxir.dev/sxir/internal/cancel"
 	"syntaxir.dev/sxir/internal/frontend/astinspect"
@@ -64,12 +65,26 @@ const (
 	PlainCalls = "plain-calls"
 )
 
-// RuleSite is the site of an optimization decided per rule: the ID of the rule in the module.
-type RuleSite int
+// RuleSite is the site of an optimization decided per rule: the ID of the rule in the module, and
+// its name, which labels the decision (pipe.LabeledSite).
+type RuleSite struct {
+	ID   int
+	Name string
+}
 
-// LineSite is the site of an optimization decided per line of an Operators Rule: the ID of the
-// rule, and the number of the line among the operand lines and then the operator lines, in order.
-type LineSite struct{ Rule, Line int }
+// SiteLabel is the name of the rule.
+func (s RuleSite) SiteLabel() string { return s.Name }
+
+// LineSite is the site of an optimization decided per line of an Operators Rule: the rule, and the
+// number of the line among the operand lines and then the operator lines, in order, which label the
+// decision as the rule and the line (pipe.LabeledSite), such as "expr/line1".
+type LineSite struct {
+	Rule RuleSite
+	Line int
+}
+
+// SiteLabel is the name of the rule and the number of the line.
+func (s LineSite) SiteLabel() string { return s.Rule.Name + "/line" + strconv.Itoa(s.Line) }
 
 // Decide decides one site of the optimization named param (ValueFreeBodies, ValueFreeLines,
 // PlainCalls): whether the site gets it. The build asks once per site, in the order of the rules
@@ -313,7 +328,7 @@ func (b *coreBuilder) valueFree(r *Rule) bool {
 	if !r.ValueUnused {
 		return false
 	}
-	return r.Novalue || b.allows(ValueFreeBodies, RuleSite(r.ID))
+	return r.Novalue || b.allows(ValueFreeBodies, RuleSite{r.ID, r.Name})
 }
 
 func (b *coreBuilder) rule(r *Rule) (*core.Rule, error) {
@@ -325,7 +340,7 @@ func (b *coreBuilder) rule(r *Rule) (*core.Rule, error) {
 			cr.Type = t
 		}
 	}
-	plain := r.PlainOK && b.allows(PlainCalls, RuleSite(r.ID))
+	plain := r.PlainOK && b.allows(PlainCalls, RuleSite{r.ID, r.Name})
 	cr.Policy = core.Policy{Memo: r.Memo, Transient: r.Transient, Plain: plain, Rec: r.Rec, Leader: r.Leader, Splice: r.Splice,
 		NoValue: r.Novalue, Seen: r.Seen, Vars: r.Vars}
 	if o, ok := r.Def.Expr.(*ast.OperatorsRule); ok {
@@ -427,7 +442,7 @@ func (b *coreBuilder) opLine(e ast.Expr, action ast.ActionExpr, operator, skip b
 	if operator {
 		locals = []string{"lhs", "rhs", "op"}
 	}
-	build := !skip && !b.cur.Novalue && !(check.LineValueUnused(action, locals) && b.allows(ValueFreeLines, LineSite{b.cur.ID, line}))
+	build := !skip && !b.cur.Novalue && !(check.LineValueUnused(action, locals) && b.allows(ValueFreeLines, LineSite{RuleSite{b.cur.ID, b.cur.Name}, line}))
 	s := b.scope(coreLayout(b.cur, nil, e, build).names, e)
 	body, err := b.expr(e, s, build)
 	if err != nil {

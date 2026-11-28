@@ -1268,7 +1268,11 @@ func (rs *runner) allow(cs *ctxState, pattern string, site any) bool {
 	}
 	cs.asked[k] = true
 	in := cs.pass.in.name
-	ev := Event{Seq: *rs.seq, Step: StepInfo{Name: pattern, Instance: cs.instance + "/" + pattern, In: in, Out: in, Pattern: true}, Label: cs.env.label}
+	label := cs.env.label
+	if s, ok := site.(LabeledSite); ok {
+		label.Site = s.SiteLabel()
+	}
+	ev := Event{Seq: *rs.seq, Step: StepInfo{Name: pattern, Instance: cs.instance + "/" + pattern, In: in, Out: in, Pattern: true}, Label: label}
 	ran := true
 	for _, o := range rs.r.Observers {
 		if !o.Before(ev, func(io.Writer) {}) {

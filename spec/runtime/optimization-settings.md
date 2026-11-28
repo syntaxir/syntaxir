@@ -24,7 +24,8 @@ its compilation built; loading it builds nothing, so it takes no setting.
 
 ### Kinds
 
-Each optimization has a kind: `pass` (a transformation of the Core IR, the first intermediate representation built
+Each optimization has a kind: `build` (a choice that the build of the Core IR makes from the checked program: the
+form in which the Core IR runs a rule or a line before any pass rewrites it), `pass` (a transformation of the Core IR, the first intermediate representation built
 from the grammar), `action pass` (a transformation of the lowered action expressions of a table), `flow pass` and
 `exec pass` (a transformation of Code IR at the Flow stage and at the Exec stage that is converted from it),
 `printer` (a choice of what the Go and TypeScript printers emit) or `storage` (a control

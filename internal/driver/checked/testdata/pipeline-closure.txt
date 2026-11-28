@@ -10,7 +10,7 @@ pipeline program -> output {
     with reach=none {
       each closure-tables {
         shared core-config {
-          elaborate!
+          elaborate![plain-calls]
           slot core-passes {
             guards
             scans

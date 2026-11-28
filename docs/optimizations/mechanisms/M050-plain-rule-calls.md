@@ -4,7 +4,10 @@
 - **Classification**: optimization ([design record 080](../../design/records/080-optimization-management.md))
 - **Path scope**: Calls of rules that are neither captured nor memoized
 - **An eligible subset, named under Scope, of**: closure, recursive VM, iterative VM, Go Node, Go recognizer, typed Go, TypeScript
-- **Controls**: none yet; a release needs a control on every backend the mechanism acts on
+
+| Control | Kind | Default | Profiles | State | Backends | Record |
+|:--|:--|:--|:--|:--|:--|:--|
+| `plain-calls` | setting (build) | on | speed on, memory on, size on | adopted (speed, memory, size) | closure, recursive VM, iterative VM, Go Node, Go recognizer, typed Go, TypeScript | [153](../logs/153-the-plain-calls-setting.md) |
 <!-- /generated:facts -->
 
 Unmemoized rules without captures do not need the full memo lookup,
@@ -28,9 +31,15 @@ a broader generator specialization described separately.
 
 ## Controls and Measurements
 
-There is no universal same-source plain-call reference switch. A memo-disable
-option changes memo policy, not only wrapper dispatch. Typed body controls also
-remove larger groups of code.
+`plain-calls` off makes the build of the Core IR leave every rule's calls on
+the call protocol: no rule is plain, so the closure engine, both VMs and the
+generated Node and recognizer parsers call each rule through the memo decision
+and the capture frame, and the rule table of a compiled module marks no rule
+plain. The memo policy is unchanged: a rule that was plain is still not
+memoized outside Documents. A typed Go rule keeps its wrapper, which the typed
+table gives every rule but a left-recursion leader whatever the setting.
+Bisection asks about each rule. Record 153 measures the setting within each
+profile.
 
 ## Evidence and Implementation
 
@@ -49,9 +58,11 @@ Evidence records:
 [042](../logs/042-generated-calls-of-plain-rules.md),
 [043](../logs/043-direct-calls-of-plain-rules-in-the-vms.md),
 [046](../logs/046-direct-calls-of-plain-rules-in-generated-parsers.md),
-[060](../logs/060-direct-rules-in-the-typed-runtime.md).
+[060](../logs/060-direct-rules-in-the-typed-runtime.md),
+[153](../logs/153-the-plain-calls-setting.md).
 
-Source owners: the plain-rule classification in the front end's check package,
+Source owners: the plain-rule facts in the front end's check package, the decision in
+the build of the Core IR (the front end's elaborate package),
 [`parser.invokePlain`](../../../internal/runtime/state/runtime.go),
 [`plainCallFrame`](../../../internal/runtime/vm/ivm.go), [`plain call
 emission`](../../../internal/backend/codegen/golang/print/generator.go),

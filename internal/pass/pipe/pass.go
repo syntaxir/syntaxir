@@ -327,18 +327,25 @@ func ctxOf[I any](c *ctxState) *Ctx[I] {
 
 // Label names the unit a step runs on: its backend, its table and its function. Each combinator
 // sets only the field it decides: a Fork branch the backend, an Each part the table, a PerFunc
-// block the function.
-type Label struct{ Backend, Table, Func string }
+// block the function. The label of a decision (Ctx.Allow) at a site that names itself (LabeledSite)
+// also names the site.
+type Label struct{ Backend, Table, Func, Site string }
 
 func (l Label) String() string {
 	var at []string
-	for _, s := range []string{l.Backend, l.Table, l.Func} {
+	for _, s := range []string{l.Backend, l.Table, l.Func, l.Site} {
 		if s != "" {
 			at = append(at, s)
 		}
 	}
 	return strings.Join(at, "/")
 }
+
+// A LabeledSite is a site of a pattern (Ctx.Allow) that names itself, for a step that decides the
+// sites of a whole unit, such as each rule of a module: the name of the site, such as the rule's,
+// follows the label of the unit in the label of the decision (Label.Site), so that a log of the decisions says
+// which site each is.
+type LabeledSite interface{ SiteLabel() string }
 
 // Label returns the label of the unit.
 func (c *Ctx[M]) Label() Label { return c.s.env.label }
@@ -374,8 +381,9 @@ func (c *Ctx[M]) Count(counter string, n int) {
 // flag of its own: the flag of its pass, if the pass is optional, turns off the pass and all its
 // decisions, and a pattern named like a parameter of the pass is asked only at a site where the
 // parameter is on. The site identifies what the decision is about within the run of the step, such
-// as the node that a rewrite would replace; it is a comparable value. A step asks about each site of
-// a pattern once: an observed run panics on a second question, which would number one site twice.
+// as the node that a rewrite would replace; it is a comparable value. A site that names itself
+// (LabeledSite) adds its name to the label of the decision. A step asks about each site of a pattern
+// once: an observed run panics on a second question, which would number one site twice.
 func (c *Ctx[M]) Allow(pattern string, site any) bool {
 	if !contains(c.s.pass.Patterns, pattern) {
 		panic(fmt.Sprintf("pipe: pass %s asks about the undeclared pattern %s", c.s.pass.Name, pattern))

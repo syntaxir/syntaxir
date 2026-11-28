@@ -21,8 +21,11 @@ import (
 type Kind int
 
 const (
+	// KindBuild is a choice that the build of the Core IR makes from the checked program: the form
+	// in which the Core IR runs a rule or a line before any pass rewrites it.
+	KindBuild Kind = iota
 	// KindCorePass is a pass over Core IR, or a variant of one.
-	KindCorePass Kind = iota
+	KindCorePass
 	// KindActionPass is a pass over the Action module of a table.
 	KindActionPass
 	// KindFlowPass is a pass over Flow IR.
@@ -39,6 +42,8 @@ const (
 
 func (k Kind) String() string {
 	switch k {
+	case KindBuild:
+		return "build"
 	case KindCorePass:
 		return "pass"
 	case KindActionPass:
@@ -140,7 +145,7 @@ func CheckFlags(flags []Flag) error {
 			return fmt.Errorf("flag %q has no name or no description", f.Name)
 		case seen[f.Name]:
 			return fmt.Errorf("flag %s is declared twice", f.Name)
-		case f.Kind < KindCorePass || f.Kind > KindStorage:
+		case f.Kind < KindBuild || f.Kind > KindStorage:
 			return fmt.Errorf("flag %s has the unknown %s", f.Name, f.Kind)
 		case f.Default < 0 || !f.Int && f.Default > 1:
 			return fmt.Errorf("flag %s is on or off but its speed value is %d", f.Name, f.Default)

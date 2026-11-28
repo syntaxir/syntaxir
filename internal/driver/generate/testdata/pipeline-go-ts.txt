@@ -12,7 +12,7 @@ pipeline program -> []output {
         with reach=none {
           each go-tables {
             shared core-config {
-              elaborate!
+              elaborate![plain-calls]
               slot core-passes {
                 guards
                 scans
@@ -85,7 +85,7 @@ pipeline program -> []output {
         with reach=none {
           each ts-tables {
             shared core-config {
-              elaborate!
+              elaborate![plain-calls]
               slot core-passes {
                 guards
                 scans

@@ -321,7 +321,8 @@ the table, is always an opt-in, and is never part of a profile. Two uses of the 
 - To isolate a miscompilation: generate with `-no-opt` and one name and see whether the output changes.
 - To measure an optimization with the same generator on both sides.
 
-The kind says what the optimization changes: a `pass` rewrites the parser before it is lowered, an `action pass`
+The kind says what the optimization changes: a `build` optimization is a form in which the parser is built from the
+checked grammar, a `pass` rewrites the parser before it is lowered, an `action pass`
 chooses the form of the lowered action expressions, a `flow pass` replaces the form in which the lowered code matches a construct with
 another where the target language prints it, an `exec pass` replaces operations of the lowered code with a form
 that one target prints more compactly, a `printer` is a choice of what the Go and TypeScript printers emit, and a `storage`
@@ -331,6 +332,7 @@ table changes output yet:
 <!-- generated:flags -->
 | Name | Kind | Default | What it does and what it costs |
 | --- | --- | --- | --- |
+| `plain-calls` | build | on | Call a rule that is neither memoized nor captures without the call protocol. A direct call of the body against the memo decision, capture frame and generic dispatch of every call |
 | `dispatch` | pass | on | Keep the guards of the alternatives whose skip leaves what their evaluation would. Off, the parser tries every alternative, as with `-no-opt guards` |
 | `guards` | pass | on | Skip an alternative when the next character cannot start it. One read of the next character per choice against the attempts of alternatives that cannot match, and a little more code per choice |
 | `outline` | pass | on | Large and repeated parts of a rule run as functions of their own (TypeScript). Smaller functions that the JavaScript engine compiles faster, and equal parts share one function, against a call per outlined part |

@@ -39,7 +39,7 @@ func TestRegistryOrder(t *testing.T) {
 	if !slices.IsSorted(kinds) {
 		t.Errorf("kinds out of order: %v", kinds)
 	}
-	if got := []string{KindCorePass.String(), KindActionPass.String(), KindFlowPass.String(), KindExecPass.String(), KindPrinter.String(), KindStorage.String()}; !slices.Equal(got, []string{"pass", "action pass", "flow pass", "exec pass", "printer", "storage"}) {
+	if got := []string{KindBuild.String(), KindCorePass.String(), KindActionPass.String(), KindFlowPass.String(), KindExecPass.String(), KindPrinter.String(), KindStorage.String()}; !slices.Equal(got, []string{"build", "pass", "action pass", "flow pass", "exec pass", "printer", "storage"}) {
 		t.Errorf("kind names %v", got)
 	}
 	// Sorting is a function of the set alone.
@@ -67,7 +67,7 @@ func TestCheckFlags(t *testing.T) {
 		{"repeated", []Flag{{Name: "a", Doc: "x"}, {Name: "a", Doc: "y"}}, "twice"},
 		{"undocumented", []Flag{{Name: "a"}}, "no description"},
 		{"unnamed", []Flag{{Doc: "x"}}, "no name"},
-		{"unknown kind", []Flag{{Name: "a", Doc: "x", Kind: KindStorage + 1}}, "unknown kind(6)"},
+		{"unknown kind", []Flag{{Name: "a", Doc: "x", Kind: KindStorage + 1}}, "unknown kind(7)"},
 		{"on and off flag with a count", []Flag{{Name: "a", Doc: "x", Default: 2}}, "speed value is 2"},
 		{"output change that is on", []Flag{{Name: "a", Doc: "x", Default: 1, ChangesOutput: true}}, "must be an opt-in"},
 		{"integer output change that is on", []Flag{{Name: "a", Doc: "x", Int: true, Default: 4, ChangesOutput: true}}, "must be an opt-in"},
