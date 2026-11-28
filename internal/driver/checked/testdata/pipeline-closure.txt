@@ -33,7 +33,7 @@ pipeline program -> output {
           }
         }
       }
-      closure-core!
+      closure-core![class-forms]
     }
   }
 }

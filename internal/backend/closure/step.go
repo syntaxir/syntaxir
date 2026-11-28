@@ -35,23 +35,37 @@ var InputIR = pipe.RegisterIR(&pipe.IR[Input]{
 // CoreName is the name of the last step of a closure target.
 const CoreName = "closure-core"
 
+// ClassForms is the parameter of the step CoreName that tests a class in its specialized forms
+// (ClassAccept); off, the class is tested by a walk of its ranges (ClassWalk). Each class of the
+// module is one site of it, a ClassSite.
+const ClassForms = "class-forms"
+
+// ClassSite is a site of ClassForms: the index of a class among the classes of the Core module
+// (ir.Module.Classes).
+type ClassSite int
+
 // Core is the step CoreName, the last step of the pipeline of a closure target: it returns the Core
 // module of the program and its Action module for the builds of its families (Module), the Core
 // module without the cancel control of the compilation, which the module that the engine keeps must
-// not poll after the parse that built it.
+// not poll after the parse that built it, and the form of the test of each class (Module.ClassForms).
 // It changes nothing in its input, which may be the kept result of a shared Core part: its result is
 // a shallow copy of the module header that shares the rules, which the builds of the families only
 // read (Build).
 var Core = pipe.New(pipe.Def[Input, result.Output]{
-	Decl: pipe.Decl{Name: CoreName, Required: true, Obligation: "The module is the optimized Core module of the program, without a cancel control, with its Action module."},
-	In:   InputIR, Out: result.IR,
-	Run: func(_ *pipe.Ctx[Input], in Input) (result.Output, pass.PreservedSet, error) {
+	Decl: pipe.Decl{Name: CoreName, Required: true, Obligation: "The module is the optimized Core module of the program, without a cancel control, with its Action module.",
+		Params: []string{ClassForms}, Patterns: []string{ClassForms}},
+	In: InputIR, Out: result.IR,
+	Run: func(c *pipe.Ctx[Input], in Input) (result.Output, pass.PreservedSet, error) {
 		if in.Actions.Module() == nil {
 			return nil, pass.PreserveNone(), fmt.Errorf("internal error: the input of closure-core has no Action module")
 		}
 		m := *in.Module
 		m.Control = nil
-		return &Module{Core: &m, Actions: in.Actions}, pass.PreserveNone(), nil
+		forms := make([]bool, len(m.Classes))
+		for i := range forms {
+			forms[i] = c.Value(ClassForms) != 0 && c.Allow(ClassForms, ClassSite(i))
+		}
+		return &Module{Core: &m, Actions: in.Actions, ClassForms: forms}, pass.PreserveNone(), nil
 	},
 })
 
@@ -61,6 +75,9 @@ var Core = pipe.New(pipe.Def[Input, result.Output]{
 type Module struct {
 	Core    *ir.Module
 	Actions code.At[code.Action]
+	// ClassForms says for each class of Core (ir.Module.Classes), by index, whether the closures test
+	// it in its specialized forms (ClassAccept) or by a walk of its ranges (ClassWalk).
+	ClassForms []bool
 }
 
 // Backend returns result.Closure.

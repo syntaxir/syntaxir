@@ -27,6 +27,14 @@ func Build(prog *program.Program, c *check.Checker, mod *Module, f state.Family)
 	if err != nil {
 		return nil, err
 	}
+	if len(mod.ClassForms) != len(m.Classes) {
+		return nil, fmt.Errorf("internal error: the forms of %d classes for %d classes", len(mod.ClassForms), len(m.Classes))
+	}
+	for i, cl := range m.Classes {
+		if !mod.ClassForms[i] {
+			b.walked[cl] = true
+		}
+	}
 	b.family = f
 	if len(b.static) != len(m.Rules) {
 		return nil, fmt.Errorf("internal error: %d rules in Core IR, %d in the program", len(m.Rules), len(b.static))
@@ -66,7 +74,7 @@ func Build(prog *program.Program, c *check.Checker, mod *Module, f state.Family)
 // whose types c resolves, with actions, the Action module of m (nil for none, which has no action
 // site).
 func newBuilder(prog *program.Program, c *check.Checker, m *ir.Module, actions *code.Module) (*Builder, error) {
-	b := &Builder{prog: prog, checker: c, m: m, sites: ir.ActionSitesOf(m), actions: actions, accepts: map[*ir.Class]func(*state.Parser, rune) bool{}}
+	b := &Builder{prog: prog, checker: c, m: m, sites: ir.ActionSitesOf(m), actions: actions, accepts: map[*ir.Class]func(*state.Parser, rune) bool{}, walked: map[*ir.Class]bool{}}
 	if actions != nil {
 		b.funcs, _ = action.SiteFuncs(actions)
 	}
@@ -113,7 +121,8 @@ func scopeOf(s []ir.Slot) *program.Scope {
 // desc returns the expectation of the program that the module's expectation id is.
 func (b *Builder) desc(id ir.ExpID) state.ExpID { return b.descs[id] }
 
-// accept returns the membership test of the class c.
+// accept returns the membership test of the class c, in the form that the module chose for it
+// (Module.ClassForms).
 func (b *Builder) accept(c *ir.Class) func(*state.Parser, rune) bool {
 	if f, ok := b.accepts[c]; ok {
 		return f
@@ -123,6 +132,9 @@ func (b *Builder) accept(c *ir.Class) func(*state.Parser, rune) bool {
 		cc.Ranges = append(cc.Ranges, ast.CharRange{Lo: r.Lo, Hi: r.Hi})
 	}
 	f := ClassAccept(cc)
+	if b.walked[c] {
+		f = ClassWalk(cc)
+	}
 	b.accepts[c] = f
 	return f
 }

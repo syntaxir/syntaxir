@@ -84,6 +84,7 @@ var optimizationTests = map[string]string{
 	"class-tables":           "",
 	"inline-literals":        "",
 	"plain-calls":            "",
+	"class-forms":            "TestBuildSettingsKeepTheEngines (internal/testing/opttest)",
 	"direct-reads":           "",
 	"value-free-bodies":      "",
 	"value-free-lines":       "",
@@ -251,6 +252,7 @@ func TestRegistryOfTheGenerators(t *testing.T) {
 		"field-compare", "text-dispatch",
 		"class-runs", "class-tables", "guarded-classes", "inline-literals", "terminals",
 		"ts-merged-records", "ts-tested-inits",
+		"class-forms",
 		"direct-reads", "literal-sharing", "method-sharing", "ts-literal-sharing", "used-features",
 		"sparse-memo", "typed-chunk-growth", "typed-list-slabs", "typed-object-slabs", "typed-output-bootstrap",
 	}

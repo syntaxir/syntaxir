@@ -27,6 +27,7 @@ func Corpus() []codegentest.Case {
 		codegentest.Case{Name: "many memoized rules", Src: manyMemoizedRules(70), Inputs: []string{"", "k0!", "k0? k69ab! k35?", "k1x!k2!", "k70!", "k3ab?  k3ab!", "k12"}},
 		codegentest.Case{Name: "value-free bodies", Src: valueFreeBodies, Inputs: []string{"", "a", " ab ", "ab cd", " 1", "日"}},
 		codegentest.Case{Name: "value-free lines", Src: valueFreeLines, Inputs: []string{"", "1", "1+23", "(1+2)+3", "1+", "(1", "a"}},
+		codegentest.Case{Name: "class forms", Src: classForms, Inputs: []string{"", "a0!c", "b_#é", "c9~日", "a0!x", "d0!a", "a00a", "a0 b", "\xff", "c_\U0001F600本"}},
 		codegentest.Case{Name: "capture frames", Src: captureFrames, Inputs: []string{"", "a=1;", "a=1+2*3; b=(1+2)*c,d,e;", "x=1;", "a=1+;b=2;", "a=((1);c=d;", "a=b,c", "日=1;", "a=1;\xff", "𝄞=1; a=b,c;"}},
 	)
 	return cases
@@ -47,6 +48,12 @@ rule expr string = #operators {
     operand "(" e:expr ")" => $e
     level { infix left "+" => $lhs + $rhs }
 }
+`
+
+// classForms is a grammar that matches single characters of classes of one, two and more ranges, negated
+// and beyond ASCII, so that each is a class match of its own.
+const classForms = `rule main = (t / -" ")* $$
+rule t = [a-c] [0-9_] [^a-z0-9 ] [a-cf-hé日-本]
 `
 
 // captureFrames is a grammar whose rules keep captures where a parse backtracks over them: in
