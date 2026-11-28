@@ -26,7 +26,6 @@ package elaborate
 
 import (
 	"fmt"
-	"strconv"
 
 	"syntaxir.dev/sxir/internal/cancel"
 	"syntaxir.dev/sxir/internal/frontend/astinspect"
@@ -48,17 +47,11 @@ func CoreFrom(prog Program, origin bool) (*core.Module, error) {
 }
 
 // The optimizations that the build of the Core IR decides, by the names of their flags. Each is
-// decided per site (Decide): the rule, for ValueFreeBodies and PlainCalls (RuleSite), and the line of
-// an Operators Rule, for ValueFreeLines (LineSite). A site is asked about only where the program's
-// facts allow the optimization; one that is decided off builds the general form.
+// decided per rule (Decide, RuleSite). A site is asked about only where the program's facts allow the
+// optimization; one that is decided off builds the general form. Which calls evaluate value-free
+// twins, in a rule body or an Operators Rule line whose value is unused, is not among them: the
+// specification defines it, and the units of a parse depend on it.
 const (
-	// ValueFreeBodies runs value-free the body of a rule whose action reads only captures
-	// (check.Rule.ValueUnused): the body builds no value of its own, and its calls where no value
-	// is wanted call value-free twins. Off, the body builds the value that the action leaves unused.
-	ValueFreeBodies = "value-free-bodies"
-	// ValueFreeLines runs value-free an operand line of an Operators Rule whose action reads only captures
-	// (check.LineValueUnused). Off, the line builds the value that the action leaves unused.
-	ValueFreeLines = "value-free-lines"
 	// PlainCalls makes plain (core.Policy.Plain) a rule that is never memoized outside Documents and
 	// has no captures (check.Rule.PlainOK): its calls leave out the call protocol. Off, every call of
 	// the rule goes through the call protocol.
@@ -75,20 +68,9 @@ type RuleSite struct {
 // SiteLabel is the name of the rule.
 func (s RuleSite) SiteLabel() string { return s.Name }
 
-// LineSite is the site of an optimization decided per line of an Operators Rule: the rule, and the
-// number of the line among the operand lines and then the operator lines, in order, which label the
-// decision as the rule and the line (pipe.LabeledSite), such as "expr/line1".
-type LineSite struct {
-	Rule RuleSite
-	Line int
-}
-
-// SiteLabel is the name of the rule and the number of the line.
-func (s LineSite) SiteLabel() string { return s.Rule.Name + "/line" + strconv.Itoa(s.Line) }
-
-// Decide decides one site of the optimization named param (ValueFreeBodies, ValueFreeLines,
-// PlainCalls): whether the site gets it. The build asks once per site, in the order of the rules
-// and then of their lines. A nil Decide gives every site its optimization.
+// Decide decides one site of the optimization named param (PlainCalls): whether the site gets it.
+// The build asks once per site, in the order of the rules. A nil Decide gives every site its
+// optimization.
 type Decide func(param string, site any) bool
 
 // CoreControlled is CoreProjecting under the control of the work that builds it (nil for none): the
@@ -323,13 +305,9 @@ func (b *coreBuilder) allows(param string, site any) bool {
 }
 
 // valueFree reports whether the body of the rule r runs value-free: the rule is value-free, or its
-// action leaves the body's value unused and ValueFreeBodies is decided on for it.
-func (b *coreBuilder) valueFree(r *Rule) bool {
-	if !r.ValueUnused {
-		return false
-	}
-	return r.Novalue || b.allows(ValueFreeBodies, RuleSite{r.ID, r.Name})
-}
+// action leaves the body's value unused, so that the calls of the body whose values are not used
+// evaluate the value-free twins (spec/runtime/parsing.md, Evaluations of Rules).
+func (b *coreBuilder) valueFree(r *Rule) bool { return r.ValueUnused }
 
 func (b *coreBuilder) rule(r *Rule) (*core.Rule, error) {
 	b.cur = r
@@ -406,14 +384,12 @@ func (b *coreBuilder) operatorsRule(e *ast.OperatorsRule) (*core.OperatorsRule, 
 	o := &core.OperatorsRule{}
 	var err error
 	if e.Skip != nil {
-		if o.Skip, err = b.opLine(e.Skip, nil, false, true, -1); err != nil {
+		if o.Skip, err = b.opLine(e.Skip, nil, false, true); err != nil {
 			return nil, err
 		}
 	}
-	line := 0
 	for _, x := range e.Operands {
-		l, err := b.opLine(x.Expr, x.Action, false, false, line)
-		line++
+		l, err := b.opLine(x.Expr, x.Action, false, false)
 		if err != nil {
 			return nil, err
 		}
@@ -422,8 +398,7 @@ func (b *coreBuilder) operatorsRule(e *ast.OperatorsRule) (*core.OperatorsRule, 
 	id := 0
 	for i, level := range e.Levels {
 		for _, x := range level.Operators {
-			l, err := b.opLine(x.Expr, x.Action, true, false, line)
-			line++
+			l, err := b.opLine(x.Expr, x.Action, true, false)
 			if err != nil {
 				return nil, err
 			}
@@ -434,15 +409,16 @@ func (b *coreBuilder) operatorsRule(e *ast.OperatorsRule) (*core.OperatorsRule, 
 	return o, nil
 }
 
-// opLine builds an Operators Rule line, the skip line if skip, and otherwise the line numbered line
-// (LineSite). The lines whose value is unused are matched without values where ValueFreeLines is
-// decided on for them, and the skip line and all lines of a value-free rule always are.
-func (b *coreBuilder) opLine(e ast.Expr, action ast.ActionExpr, operator, skip bool, line int) (*core.OpLine, error) {
+// opLine builds an Operators Rule line, the skip line if skip. The skip line, the lines of a
+// value-free rule and the lines whose action leaves their value unused are matched without values,
+// so that their calls whose values are not used evaluate the value-free twins
+// (spec/runtime/parsing.md, Evaluations of Rules).
+func (b *coreBuilder) opLine(e ast.Expr, action ast.ActionExpr, operator, skip bool) (*core.OpLine, error) {
 	var locals []string
 	if operator {
 		locals = []string{"lhs", "rhs", "op"}
 	}
-	build := !skip && !b.cur.Novalue && !(check.LineValueUnused(action, locals) && b.allows(ValueFreeLines, LineSite{RuleSite{b.cur.ID, b.cur.Name}, line}))
+	build := !skip && !b.cur.Novalue && !check.LineValueUnused(action, locals)
 	s := b.scope(coreLayout(b.cur, nil, e, build).names, e)
 	body, err := b.expr(e, s, build)
 	if err != nil {

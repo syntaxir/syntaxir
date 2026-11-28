@@ -56,6 +56,8 @@ scans of generated Go and TypeScript.
 The [comparison policy](../../design/records/024-optimization-mechanism-controls.md)
 distinguishes same-source controls, historical changes and full checkpoints.
 
-Related mechanisms: [E010](E010-value-free-rule-bodies.md), [M020](M020-character-class-tests.md).
+Related mechanisms: [M020](M020-character-class-tests.md).
+
+Related designs: [Value-Free Twins](../../design/implementation/value-free-twins.md).
 
 [Optimization Catalog](../README.md)

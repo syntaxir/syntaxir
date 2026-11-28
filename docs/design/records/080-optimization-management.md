@@ -508,8 +508,6 @@ row names it as the starting point.
 | A230 | Stream undo cleanup | Reference: `sxir_reference_stream_undo` (engine) |
 | A240 | Stream VM stack cleanup | Reference: `sxir_reference_stream_stack` (recursive and iterative VM) |
 | A270 | Shared empty capture frame | None yet |
-| E010 | Value-free rule bodies | None yet; building a body's Node is no unit, so the plain form counts the same |
-| E030 | Operators Rule line value elision | None yet |
 | E050 | Projected repetition values | None yet; the compile option that turns projections off is the plain form |
 | E060 | Concat input fusion | None yet; `concat` charges what it builds, so the plain form counts the same |
 | G020 | Lazy backend preparation | None yet |
@@ -541,7 +539,9 @@ row names it as the starting point.
 | A010 | Compact Node representation | 2: named by this record; the public Node representation every Node-building backend reads | [Node Layout](../implementation/node-layout.md) |
 | A050 | Streaming state reuse | 2: a stream discards input and memo before what it delivered, and its memory count bounds its window | [Bounded Stream Storage](../implementation/stream-storage.md) |
 | A110 | Expected-set IDs | 2: named by this record; the representation of expectations every backend's memo and errors use | [Expectation Sets](../implementation/expectation-sets.md) |
+| E010 | Value-free rule bodies | 2: the specification decides which calls of a body evaluate twins, which have memo entries of their own; a body that built its unused value would count other units (amended 2026-11-29, see below) | [Value-Free Twins](../implementation/value-free-twins.md) |
 | E020 | Value-free rule twins | 2: a twin is a rule of its own, with its own memo entries and its own call unit | [Value-Free Twins](../implementation/value-free-twins.md) |
+| E030 | Operators Rule line value elision | 2: as for E010, for the operand lines of an Operators Rule (amended 2026-11-29, see below) | [Value-Free Twins](../implementation/value-free-twins.md) |
 | E040 | Recognition lowering | 2: recognition builds values only where a predicate can read them, with the same units at every setting | [Recognition Lowering](../implementation/recognition-lowering.md) |
 | R010 | Per-position memo chains | 2: named by this record; the memo structure the complexity bounds rely on | [Memo Chains](../implementation/memo-chains.md) |
 | R020 | Deferred memoization | 2: the exact one-sixteenth rule, the same on every backend, because units depend on which calls the memo answers | [Deferred Memoization](../implementation/deferred-memoization.md) |
@@ -561,6 +561,14 @@ row names it as the starting point.
 | G090 | Variable read components | 1, by reading the code: the result per rule is the sorted set of variables reachable through calls, which the per-rule search it replaced computes too. That search no longer exists, so there is no other code path to switch and a byte-identity run would have nothing to compare | [Variable Read Components](../implementation/variable-read-components.md) |
 | G120 | LSP position checkpoints | 1, by the dependency graph: the generation path imports no language server package | [LSP Position Checkpoints](../implementation/lsp-position-checkpoints.md) |
 | G125 | Bounded lint prefixes | 1, by the dependency graph: the generation path imports no lint package | [Lint Prefix Bounds](../implementation/lint-prefix-bounds.md) |
+
+(Amended 2026-11-29: E010 and E030 were first classified as optimizations, on the grounds that building a body's
+Node is no unit. But a body or a line that builds the value its action leaves unused calls the valued rules where it
+called their twins, and the memo answers the two separately, so the units differ. A setting that turned value-free
+bodies off changed the units of the closure, the VMs and the generated parsers on five of the language grammars, and
+one for value-free lines changed them on a grammar that calls one memoized rule from a valued context and from a line
+(records 154 and 155). They are implementation designs, described with the twins, and the specification now names the calls that
+evaluate twins.)
 
 The dependency graph is `go list -deps ./internal/driver ./internal/backend/...`, which lists no sample, lint or
 language server package.

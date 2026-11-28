@@ -60,6 +60,8 @@ projected repetitions of generated Go and TypeScript.
 The [comparison policy](../../design/records/024-optimization-mechanism-controls.md)
 distinguishes same-source controls, historical changes and full checkpoints.
 
-Related mechanisms: [E010](E010-value-free-rule-bodies.md), [E060](E060-concat-input-fusion.md).
+Related mechanisms: [E060](E060-concat-input-fusion.md).
+
+Related designs: [Value-Free Twins](../../design/implementation/value-free-twins.md).
 
 [Optimization Catalog](../README.md)

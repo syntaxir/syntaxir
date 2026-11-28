@@ -40,6 +40,6 @@ Evidence records: [007](../../optimizations/logs/007-recognition-mode-3f7e9bf.md
 Packages: `internal/runtime/engine` (the recognizer program), `internal/frontend/check` (the recognition check and the
 analysis of the captures predicates read), and the Go and TypeScript generators.
 
-Related: [value-free rule bodies](../../optimizations/mechanisms/E010-value-free-rule-bodies.md),
+Related: [value-free twins](value-free-twins.md),
 [lazy backend preparation](../../optimizations/mechanisms/G020-lazy-backend-preparation.md),
 [whole-input scratch pooling](../../optimizations/mechanisms/A160-whole-input-scratch-pooling.md).

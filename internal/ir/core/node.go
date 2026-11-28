@@ -258,8 +258,7 @@ type OpLine struct {
 	// Shape is the shape of the line body's value.
 	Shape Shape
 	// Want reports that the line's body builds its value: false for the skip line, for the lines of
-	// a value-free rule, and for an operand line whose action reads only captures where the build
-	// decided it value-free (elaborate.ValueFreeLines).
+	// a value-free rule, and for an operand line whose action reads only captures.
 	Want bool
 }
 

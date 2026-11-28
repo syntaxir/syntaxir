@@ -7,7 +7,8 @@ import (
 
 // FlagParityCases are grammars on which the optimizations that every route shares act (guards that
 // skip alternatives, scans, runs of classes, text predicates, literals around the length compared in
-// place and recovery), with inputs at their edges and seeded random ones. The tests that turn an
+// place and recovery) and memoized rules called both for their values and as value-free twins
+// (TwinCases), with inputs at their edges and seeded random ones. The tests that turn an
 // optimization off on the Node, recognizer and TypeScript routes compare the parsers with the engine
 // on them.
 func FlagParityCases() []Case {
@@ -20,6 +21,8 @@ func FlagParityCases() []Case {
 		{Name: "text dispatch", Src: "rule main = (x:[a-z]+ #atomic {text($x) == \"if\" || text($x) == \"fn\" || text($x) == \"do\"} -\" \"?)* $$\n", Inputs: []string{"if fn do", "if x", "", "do do"}},
 		{Name: "literals", Src: "rule main = (l:lit / -\" \")* $$\nrule lit = \"a\" / \"ab\" / \"abc\" / \"abcd\" / \"abcde\" / \"日本\" / \"日本語日本語\"\n", Inputs: []string{"a ab abc abcd abcde", "abcdefg", "日本 日本語日本語", ""}},
 		{Name: "recovery", Src: "rule main = (stmt #recover(skip=(![;] .)* \";\"))* $$\nrule stmt = [a-z]+ \";\" / \"(\" [0-9]+ \")\" \";\"\n", Inputs: []string{"ab;cd;", "a!;b;", "(1);x;", "(;", ""}},
+		{Name: "twins of bodies", Src: TwinBodies, Inputs: TwinInputs},
+		{Name: "twins of lines", Src: TwinLines, Inputs: TwinInputs},
 	}
 	rng := rand.New(rand.NewSource(5))
 	for i := range cases {
@@ -33,3 +36,22 @@ func FlagParityCases() []Case {
 	}
 	return cases
 }
+
+// TwinBodies and TwinLines are grammars whose rule n, memoized, is called at one position for its
+// value by two alternatives that fail after it, and then, by the third, from the body of a rule with
+// an action (TwinBodies) or from an operand line of an Operators Rule with an action (TwinLines),
+// whose calls outside captures evaluate value-free twins. The twin has memo entries of its own, so
+// the third call is no memo hit: a build that called the valued rule there would count fewer units
+// and report other Document statistics on TwinInputs.
+const (
+	TwinBodies = "rule main string = c:(a / b / p) $$ => $c\n" + twinAlternatives +
+		"rule p string = n => \"p\"\n" + twinRules
+	TwinLines = "rule main string = c:(a / b / e) $$ => $c\n" + twinAlternatives +
+		"rule e string = #operators {\n    operand n => \"n\"\n    level { infix left \"+\" => $lhs + $rhs }\n}\n" + twinRules
+	twinAlternatives = "rule a string = v:n \"!\" => text($v)\nrule b string = v:n \"?\" => text($v)\n"
+	twinRules        = "rule n = [0-9]+ ws\nrule ws = [ ]*\n"
+)
+
+// TwinInputs are inputs of TwinBodies and TwinLines that take each of the three alternatives, and
+// inputs on which the parse fails.
+var TwinInputs = []string{"12 ", "1", "1!", "2?", "1+2", "", "x", "1 1"}

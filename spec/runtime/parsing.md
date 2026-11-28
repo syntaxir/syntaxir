@@ -576,11 +576,20 @@ capture in it builds the value of what it captures, as in the rule. It evaluates
 body of the rule as the rule does: the same expressions at the same positions,
 with the same matches and ends, its predicates and bindings reading the same
 values, and at each call the rule that the rule calls there or the twin of that
-rule. A call whose value is not used, such as a call inside a discard, a
-negative lookahead or an `#atomic`, evaluates the twin. Which of the two a call
-evaluates depends only on the discards, lookaheads, `#atomic`s and captures
-around the call in its rule body, on the action of that rule, and on which of
-the two the body is evaluated for. A rule and
+rule. A call whose value is not used evaluates the twin. Of the constructs
+around the call in its body, the innermost that decides whether a value is
+built decides whether the call's value is used: a capture builds the value of
+what it captures, so a call whose innermost such construct is a capture is
+used; a discard, a negative lookahead, an `#atomic`, a positive lookahead that
+contains no capture, the `skip` of a `#recover` and the `skip` of an Operators
+Rule build none, so a call whose innermost such construct is one of them is
+not. A call around which there is none of them is not used in the body of a
+rule that has an action, other than a `#stream` rule, in an operand line of an
+Operators Rule that has an action, because an action reads only captures, and
+in the body of a twin; elsewhere it is used. Which of the two a call evaluates
+therefore depends only on these constructs around the call, on the action of
+its rule or of its operand line, and on which of the two the body is evaluated
+for, and no optimization setting changes it. A rule and
 its value-free twin count as two rules, with memo entries of their own: an entry
 of one answers no call of the other. The twin is memoized exactly when its rule
 is, as the exceptions below decide for the rule, even where the twin is called

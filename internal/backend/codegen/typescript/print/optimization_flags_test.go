@@ -24,7 +24,8 @@ var tsModes = []struct {
 }
 
 // TestOptimizationDisabledTSParity compares TypeScript parsers generated with an optimization off,
-// or with the opt-in literal sharing on, with the engine, in every mode of tsModes.
+// or with the opt-in literal sharing on, with the engine of the default settings, in every mode of
+// tsModes, and in the mode with limit controls also their units.
 func TestOptimizationDisabledTSParity(t *testing.T) {
 	t.Parallel()
 	node := tooltest.RequireNode(t)
@@ -55,7 +56,15 @@ func TestOptimizationDisabledTSParity(t *testing.T) {
 				t.Parallel()
 				o := mode.opts
 				o.NoOpt, o.Opt = s.noOpt, s.set
-				codegentest.TSParsersCorpus(t, node, codegentest.FlagParityCases(), o)
+				if o.NoLimitControls {
+					codegentest.TSParsersCorpus(t, node, codegentest.FlagParityCases(), o)
+					return
+				}
+				// With limit controls, the units of each parse must be the engine's too: a setting
+				// changes no units.
+				for _, m := range codegentest.TSParsersUnitsMismatches(t, node, codegentest.FlagParityCases(), o, nil) {
+					t.Error(m)
+				}
 			})
 		}
 	}

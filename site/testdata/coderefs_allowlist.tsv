@@ -509,16 +509,6 @@ docs/optimizations/mechanisms/A270-shared-empty-capture-frame.md	codelink	pkg/ru
 docs/optimizations/mechanisms/A270-shared-empty-capture-frame.md	gofile	internal/runtime/state/alloc.go	1
 docs/optimizations/mechanisms/A270-shared-empty-capture-frame.md	gofile	internal/runtime/state/runtime.go	1
 docs/optimizations/mechanisms/A270-shared-empty-capture-frame.md	gofile	pkg/runtime/libgo/lib.go	1
-docs/optimizations/mechanisms/E010-value-free-rule-bodies.md	codelink	internal/backend/codegen/golang/print/rule_shapes.go	1
-docs/optimizations/mechanisms/E010-value-free-rule-bodies.md	codelink	internal/backend/codegen/golang/print/generator.go	1
-docs/optimizations/mechanisms/E010-value-free-rule-bodies.md	codelink	internal/backend/codegen/typescript/print/generator.go	1
-docs/optimizations/mechanisms/E010-value-free-rule-bodies.md	gofile	internal/backend/codegen/golang/print/rule_shapes.go	1
-docs/optimizations/mechanisms/E010-value-free-rule-bodies.md	gofile	internal/backend/codegen/golang/print/generator.go	1
-docs/optimizations/mechanisms/E010-value-free-rule-bodies.md	gofile	internal/backend/codegen/typescript/print/generator.go	1
-docs/optimizations/mechanisms/E030-operators-line-value-elision.md	codelink	internal/backend/codegen/golang/print/generator.go	1
-docs/optimizations/mechanisms/E030-operators-line-value-elision.md	codelink	internal/backend/codegen/typescript/print/generator.go	1
-docs/optimizations/mechanisms/E030-operators-line-value-elision.md	gofile	internal/backend/codegen/golang/print/generator.go	1
-docs/optimizations/mechanisms/E030-operators-line-value-elision.md	gofile	internal/backend/codegen/typescript/print/generator.go	1
 docs/optimizations/mechanisms/E050-projected-repetition-values.md	codelink	internal/backend/closure/builder.go	1
 docs/optimizations/mechanisms/E050-projected-repetition-values.md	codelink	internal/middleend/flowlower/lower.go	1
 docs/optimizations/mechanisms/E050-projected-repetition-values.md	gofile	internal/backend/closure/builder.go	1

@@ -197,13 +197,7 @@ var elaborating = pipe.New(pipe.Def[common.TableSource, *core.Module]{
 		Params: elaborateParams, Patterns: elaborateParams},
 	In: tableIR, Out: corepass.IR,
 	Run: func(c *pipe.Ctx[common.TableSource], src common.TableSource) (*core.Module, pass.PreservedSet, error) {
-		decide := func(param string, site any) bool {
-			// A decision of the build that no setting controls yet stays on.
-			if !slices.Contains(elaborateParams, param) {
-				return true
-			}
-			return c.Value(param) != 0 && c.Allow(param, site)
-		}
+		decide := func(param string, site any) bool { return c.Value(param) != 0 && c.Allow(param, site) }
 		// The build, core.Analyze and the Core passes poll the control of the context of the
 		// compilation, which the module keeps, and none when the context can neither end nor
 		// carries a meter (cancel.New).

@@ -52,10 +52,6 @@ var mechanisms = []Mechanism{
 		Scope: "Scopes without captures", Partial: Engines | Generated},
 	{ID: "A280", Title: "Typed Chunk Growth", Page: "A280-typed-chunk-growth.md",
 		Scope: "Typed Go output", Full: On(BackendTypedGo)},
-	{ID: "E010", Title: "Value-Free Rule Bodies", Page: "E010-value-free-rule-bodies.md",
-		Scope: "Rule bodies whose values no reader needs", Partial: Engines | Generated},
-	{ID: "E030", Title: "Operators Rule Line Value Elision", Page: "E030-operators-line-value-elision.md",
-		Scope: "Operators Rule lines whose values no reader needs", Partial: Engines | Generated},
 	{ID: "E050", Title: "Projected Repetition Values", Page: "E050-projected-repetition-values.md",
 		Scope: "Repetitions whose readers need one projection of the elements", Partial: Engines | Generated},
 	{ID: "E060", Title: "Concat Input Fusion", Page: "E060-concat-input-fusion.md",
@@ -161,7 +157,7 @@ var unclassified = []string{}
 
 var former = []string{
 	"A010", "A050", "A090", "A110",
-	"E020", "E040",
+	"E010", "E020", "E030", "E040",
 	"G030", "G040", "G050", "G060", "G080", "G085", "G090", "G100", "G120", "G125", "G140", "G150", "G160",
 	"G170", "G180", "G190", "G200", "G210",
 	"R010", "R020", "R040", "R050", "R100", "R110", "R120", "R170", "R180",
