@@ -144,9 +144,13 @@ func coreTypedCase(name, mode string, gen *print.Generator, breaks func(c *coreG
 	return c, nil
 }
 
-// coreGenerated holds the corpus grammars generated in each mode, by mode name. The tests that read
-// it change its generators (Generator.Table), so they do not run in parallel.
-var coreGenerated = map[string][]coreGenerated1{}
+// coreGenerated holds the corpus grammars generated in each mode, by mode name, and coreGeneratedMu
+// guards it. The tests that read the generators share them, so they must not change them: a test that
+// needs another table sets it on a copy of the generator.
+var (
+	coreGeneratedMu sync.Mutex
+	coreGenerated   = map[string][]coreGenerated1{}
+)
 
 type coreGenerated1 struct {
 	name string
@@ -154,10 +158,12 @@ type coreGenerated1 struct {
 }
 
 // coreGenerations generates every corpus grammar in the mode, once for all tests: those that the
-// generator accepts and whose typed rules have a Core IR. The grammars are generated concurrently,
-// since the tests that read them run before the parallel tests and would otherwise wait for each.
+// generator accepts and whose typed rules have a Core IR. The first call for a mode generates the
+// grammars concurrently, and the calls that come meanwhile wait for it.
 func coreGenerations(t *testing.T, mode coreGenMode) []coreGenerated1 {
 	t.Helper()
+	coreGeneratedMu.Lock()
+	defer coreGeneratedMu.Unlock()
 	if out, ok := coreGenerated[mode.name]; ok {
 		return out
 	}
@@ -407,6 +413,7 @@ func coreAspectErrors(errs []string, aspect string) []string {
 // each mode with the typed decisions frozen in testdata/decisions/typed, and checks that
 // every kind of decision is met. -update rewrites the golden (core_typed_decisions_test.go).
 func TestCoreTypedDecisionsFrozen(t *testing.T) {
+	t.Parallel()
 	typedGolden.freeze(t, coreGenModes, func(t *testing.T, mode coreGenMode) []*coreGenCase {
 		return coreGenCases(t, mode, nil)
 	}, func(t *testing.T, mode coreGenMode, n *coreDecisionCounts) {

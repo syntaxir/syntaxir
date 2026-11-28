@@ -19,6 +19,7 @@ import (
 // accepts to local functions, and the bodies of the other rules and the lines of Operators Rules
 // to framed ones.
 func TestFlowVerifiesCorpus(t *testing.T) {
+	t.Parallel()
 	// The short tier leaves out the grammars over 20000 bytes (codegentest.CorpusWithParsers), which
 	// hold most of the rules (952 of 4209 lowered rules remain), so it has its own floor.
 	minLowered, minFramed := 1000, 100
@@ -34,11 +35,11 @@ func TestFlowVerifiesCorpus(t *testing.T) {
 				if err != nil {
 					t.Fatalf("%s: %v", gen.name, err)
 				}
-				// The options of the generator, which lowers while it generates the typed table.
-				table := g.Table
-				g.Table = "trules"
-				opts := typedOptions(g, m)
-				g.Table = table
+				// The options of the generator, which lowers while it generates the typed table. The
+				// lowering reads the table of a copy, so the generator that the tests share is not changed.
+				trules := *g
+				trules.Table = "trules"
+				opts := typedOptions(&trules, m)
 				if opts.Observe != g.Observability {
 					t.Fatalf("%s: lowering options do not follow the observability of the mode", gen.name)
 				}

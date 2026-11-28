@@ -42,6 +42,7 @@ func flowPassed(m *code.Module, target flowpass.Target) (*code.Module, error) {
 // gives each one; the Go and batch lowerings are not changed by Suspend, so this test is the only one that sees
 // the demands.
 func TestSuspendedLoweringDemandsItsReads(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("lowers the corpus")
 	}
