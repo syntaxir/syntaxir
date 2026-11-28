@@ -103,11 +103,19 @@ func RunNodeScript(t testing.TB, node, dir, script string, args ...string) (Node
 // for them as node does.
 func RunNodeScriptWithin(t testing.TB, timeout time.Duration, node, dir, script string, args ...string) (NodeResult, error) {
 	t.Helper()
+	return runNodeScript(t, timeout, wallBackstop(t, timeout), node, dir, script, args...)
+}
+
+// runNodeScript is RunNodeScriptWithin with the wall clock backstop of the job (see wallBackstop), which only
+// the tests of the pool choose: a test of a script that the load starves on purpose cannot also bound its
+// wall time, since the load of the machine multiplies it.
+func runNodeScript(t testing.TB, timeout, backstop time.Duration, node, dir, script string, args ...string) (NodeResult, error) {
+	t.Helper()
 	w, err := nodePool.acquire(node)
 	if err != nil {
 		return NodeResult{}, err
 	}
-	res, err := w.run(t, timeout, dir, script, args)
+	res, err := w.run(timeout, backstop, dir, script, args)
 	if err == nil && res.Leak != "" {
 		err = fmt.Errorf("node pool: %s in %s changed the state of the worker, which was replaced:\n%s", script, dir, res.Leak)
 	}
@@ -204,7 +212,7 @@ type nodeWorker struct {
 
 var nodeJobIDs atomic.Uint64
 
-func (w *nodeWorker) run(t testing.TB, timeout time.Duration, dir, script string, args []string) (NodeResult, error) {
+func (w *nodeWorker) run(timeout, backstop time.Duration, dir, script string, args []string) (NodeResult, error) {
 	w.jobs++
 	id := nodeJobIDs.Add(1)
 	line, err := json.Marshal(map[string]any{"id": id, "dir": dir, "script": script, "drainMs": NodeDrainTimeout.Milliseconds(), "args": append([]string{}, args...)})
@@ -216,7 +224,6 @@ func (w *nodeWorker) run(t testing.TB, timeout time.Duration, dir, script string
 	}
 	pid := w.cmd.Process.Pid
 	read := func() (time.Duration, error) { return processCPU(pid) }
-	backstop := wallBackstop(t, timeout)
 	done := make(chan nodeReply, 1)
 	go func() {
 		text, err := w.out.ReadBytes('\n')
@@ -317,7 +324,12 @@ const backstopFactor = 10
 // timeout, and no later than a few seconds before the deadline of the test binary, so that a script that
 // the load starves is reported as such and not by the timeout of `go test`, which kills every test.
 func wallBackstop(t testing.TB, timeout time.Duration) time.Duration {
-	limit := backstopFactor * timeout
+	return beforeDeadline(t, backstopFactor*timeout, timeout)
+}
+
+// beforeDeadline returns limit, or less so that it ends a few seconds before the deadline of the test binary,
+// and never less than timeout.
+func beforeDeadline(t testing.TB, limit, timeout time.Duration) time.Duration {
 	if d, ok := t.(interface{ Deadline() (time.Time, bool) }); ok {
 		if at, ok := d.Deadline(); ok {
 			limit = min(limit, max(time.Until(at)-10*time.Second, timeout))
@@ -335,9 +347,13 @@ func wallBackstop(t testing.TB, timeout time.Duration) time.Duration {
 //
 // A job that waits for nothing (an await that nothing settles) is not judged here: the worker sees that
 // exactly and reports it (watchIdle in nodepool.mjs), and no length of time without CPU time says it,
-// since a job that the machine is swapping out gets none for minutes. A job that the load starves is
-// neither of the two while it computes less than timeout: its wall time says nothing about whether it
-// is hung, but its CPU time does. It returns the reason, or "".
+// since a job that the machine is swapping out gets none for minutes. Nor does the CPU time of the worker
+// tell a job that waits from one that the load starves: a worker whose script waits for a timer still
+// gains CPU time every second or two from its own checks, and a starved one may gain less than that
+// share, so the backstop counts all of the wall time and not only the time without CPU time. A job that
+// the load starves is hung by neither rule while it computes less than timeout and the backstop has not
+// passed: its wall time up to the backstop says nothing about whether it is hung, but its CPU time does.
+// It returns the reason, or "".
 func hung(timeout, backstop time.Duration, start, now time.Time, cpu time.Duration) string {
 	switch {
 	case cpu >= timeout:

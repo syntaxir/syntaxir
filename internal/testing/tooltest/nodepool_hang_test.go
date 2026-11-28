@@ -2,6 +2,7 @@ package tooltest
 
 import (
 	"errors"
+	"math"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -83,10 +84,18 @@ func readPID(t *testing.T, dir string) int {
 // TestRunNodeScriptHangDetection checks that the pool tells a hung script from a slow one by the
 // script's own CPU time, not the wall clock: a script that computes for a fraction of its timeout
 // while the machine gives it a fraction of the CPU, so that it takes longer than its timeout on the
-// wall clock, succeeds; a loop that never ends and an await that never settles are killed.
+// wall clock, succeeds; a loop that never ends, a timer that keeps computing and an await that never
+// settles are killed; and a script that waits for a timer that comes too late is stopped by the wall
+// clock backstop.
+//
+// The subtests that a kill by the backstop would break run without one (up to the deadline of the test
+// binary), since the load of the machine multiplies their wall time without bound: the starved script,
+// which the test slows to a quarter on top of the load, and the loop and the timer that compute, which
+// must be killed for their CPU time however slowly they get it.
 func TestRunNodeScriptHangDetection(t *testing.T) {
 	node := RequireNode(t)
 	const timeout = 2 * time.Second
+	noBackstop := beforeDeadline(t, math.MaxInt64, timeout)
 
 	t.Run("starved, not hung", func(t *testing.T) {
 		// One second of computation, which the test then gives the worker a quarter of the time for: four
@@ -114,7 +123,7 @@ console.log("done");`, nil)
 			}
 		}()
 		start := time.Now()
-		res, err := RunNodeScriptWithin(t, timeout, node, dir, "main.ts")
+		res, err := runNodeScript(t, timeout, noBackstop, node, dir, "main.ts")
 		close(stop)
 		wg.Wait()
 		if err != nil || res.Stdout != "done\n" {
@@ -127,9 +136,34 @@ console.log("done");`, nil)
 
 	t.Run("loop that never ends", func(t *testing.T) {
 		dir := poolScript(t, `while (true) {}`, nil)
-		_, err := RunNodeScriptWithin(t, timeout, node, dir, "main.ts")
+		_, err := runNodeScript(t, timeout, noBackstop, node, dir, "main.ts")
 		if err == nil || !strings.Contains(err.Error(), "ran past") || !strings.Contains(err.Error(), "of CPU time") {
 			t.Fatalf("%v; want the loop killed for the CPU time it used", err)
+		}
+	})
+
+	t.Run("timer that keeps computing", func(t *testing.T) {
+		// It yields to the event loop between its turns, so the worker does not see it as a loop, and its
+		// import stays pending, so the pool does not end it as a leftover timer after the script: only its
+		// CPU time can stop it.
+		dir := poolScript(t, `await new Promise(() => {
+  setInterval(() => { const t0 = performance.now(); while (performance.now() - t0 < 5) {} }, 1);
+});`, nil)
+		_, err := runNodeScript(t, timeout, noBackstop, node, dir, "main.ts")
+		if err == nil || !strings.Contains(err.Error(), "ran past") || !strings.Contains(err.Error(), "of CPU time") {
+			t.Fatalf("%v; want the timer killed for the CPU time it used", err)
+		}
+	})
+
+	t.Run("timer that comes too late", func(t *testing.T) {
+		// It waits for a timer that is due long after the backstop, using almost no CPU time: the worker's
+		// own checks gain a few milliseconds a second, under a timeout of 200 ms, which the backstop of two
+		// seconds of wall time cannot reach.
+		const timeout = 200 * time.Millisecond
+		dir := poolScript(t, `await new Promise((r) => setTimeout(r, 1e9));`, nil)
+		_, err := RunNodeScriptWithin(t, timeout, node, dir, "main.ts")
+		if err == nil || !strings.Contains(err.Error(), "ran past") || !strings.Contains(err.Error(), "of wall time") {
+			t.Fatalf("%v; want the wait killed by the wall clock backstop", err)
 		}
 	})
 
