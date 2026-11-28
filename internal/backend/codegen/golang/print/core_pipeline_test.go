@@ -40,6 +40,7 @@ func typedCoreOf(prog irbuild.Program, s pass.Settings, o corepass.RunOptions) (
 // verifies after every pass and gives the same Core IR with or without verification between the passes
 // (verification only reads).
 func TestCorePipelineVerifiesEveryPass(t *testing.T) {
+	t.Parallel()
 	modes := []struct {
 		name string
 		opts common.GenOptions
