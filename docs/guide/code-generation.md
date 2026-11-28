@@ -325,7 +325,8 @@ The kind says what the optimization changes: a `build` optimization is a form in
 checked grammar, a `pass` rewrites the parser before it is lowered, an `action pass`
 chooses the form of the lowered action expressions, a `flow pass` replaces the form in which the lowered code matches a construct with
 another where the target language prints it, an `exec pass` replaces operations of the lowered code with a form
-that one target prints more compactly, a `printer` is a choice of what the Go and TypeScript printers emit, and a `storage`
+that one target prints more compactly, a `backend` optimization is a choice of the step that makes a backend's parser
+from the IR in a form of its own, a `printer` is a choice of what the Go and TypeScript printers emit, and a `storage`
 optimization is a control of the storage the parser emits. The names are the following, by kind and by name within a kind, as the usage text lists them, an unknown name in `-opt` or `-no-opt` is an error that lists them, and the name of a removed optimization is an error that names the optimization record that removed it. No flag in this
 table changes output yet:
 
@@ -346,6 +347,7 @@ table changes output yet:
 | `terminals` | flow pass | on | Value-free choices of many literals and classes run as one program (lean typed Go). Data against code: the choice becomes a table in the parser instead of nested alternatives |
 | `ts-merged-records` | exec pass | on | The end of an expectation record and the merge of its expectations are one call (TypeScript). Saves a copy of the expectations and a local per merge |
 | `ts-tested-inits` | exec pass | on | An `if` that tests whether its first call matched tests the call's result in its condition (TypeScript). Saves the boolean local that the call sets |
+| `class-forms` | backend | on | Test a character class in its specialized forms: constant comparisons for one or two ranges, an ASCII bitmap for more (closure). A comparison or a bit test against a walk of the class's ranges for every character |
 | `direct-reads` | printer | on | Read the next character of a code-point input in place, with the library's read as the fallback (Go). A read inlined into the body against a call of the library's read: faster parsing, a larger binary |
 | `literal-sharing` | printer | on | Emit one table for equal literals (Go; TypeScript also needs ts-literal-sharing). Smaller source against an indirection to the table |
 | `method-sharing` | printer | on | Emit one helper for generated bodies that are exactly equal (Go and TypeScript). Code against calls: smaller source, with a call where a body was |

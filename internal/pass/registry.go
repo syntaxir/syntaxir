@@ -32,6 +32,9 @@ const (
 	KindFlowPass
 	// KindExecPass is a pass over Exec IR.
 	KindExecPass
+	// KindBackend is a choice of the step that makes a backend's parser from the IR in a form of its
+	// own: the closure builder, and the Go printer where the choice is the same one.
+	KindBackend
 	// KindPrinter is a choice of what the Go and TypeScript printers emit: the form of an action expression of an
 	// action or a predicate, or whether equal generated bodies and tables share one helper.
 	KindPrinter
@@ -52,6 +55,8 @@ func (k Kind) String() string {
 		return "flow pass"
 	case KindExecPass:
 		return "exec pass"
+	case KindBackend:
+		return "backend"
 	case KindPrinter:
 		return "printer"
 	case KindStorage:

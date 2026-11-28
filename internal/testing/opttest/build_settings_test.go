@@ -11,8 +11,9 @@ import (
 	"syntaxir.dev/sxir/internal/testing/compiletest"
 )
 
-// TestBuildSettingsKeepTheEngines checks the optimizations that the build of the Core IR decides
-// (pass.KindBuild) on the engines: with each turned off, the closure engine and both VMs parse,
+// TestBuildSettingsKeepTheEngines checks the optimizations that a build decides on the engines: those
+// of the build of the Core IR (pass.KindBuild) and those of the build of an engine's parser
+// (pass.KindBackend): with each turned off, the closure engine and both VMs parse,
 // recognize and parse as a Document every input of the corpus with the result and the units of the
 // default build. The generated parsers are compared with the engine under each flag by the tests of
 // the generators (TestOptimizationDisabledParity and TestOptimizationDisabledTSParity).
@@ -20,12 +21,12 @@ func TestBuildSettingsKeepTheEngines(t *testing.T) {
 	t.Parallel()
 	var flags []pass.Flag
 	for _, f := range pass.Flags() {
-		if f.Kind == pass.KindBuild {
+		if f.Kind == pass.KindBuild || f.Kind == pass.KindBackend && f.Backends&pass.Engines != 0 {
 			flags = append(flags, f)
 		}
 	}
 	if len(flags) == 0 {
-		t.Fatal("no optimization of kind build is registered")
+		t.Fatal("no optimization of kind build or backend is registered")
 	}
 	cases := Corpus()
 	defaults := make([]string, len(cases))

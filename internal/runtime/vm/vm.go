@@ -118,8 +118,10 @@ func buildVMProgram(m *bytecode.Module, actionExprs []*state.ActionProgram, f st
 		vm.scopes = append(vm.scopes, vm.names(sc))
 		vm.scopeOf = append(vm.scopeOf, &program.Scope{Names: vm.scopes[len(vm.scopes)-1]})
 	}
-	for i := range m.Classes {
-		vm.ascii = append(vm.ascii, newASCIISet(&m.Classes[i]))
+	if classMasks {
+		for i := range m.Classes {
+			vm.ascii = append(vm.ascii, newASCIISet(&m.Classes[i]))
+		}
 	}
 	var nodeTypes map[string]*nodes.NodeTypeKinds
 	for _, t := range m.Types {
@@ -386,9 +388,10 @@ func newASCIISet(cl *bytecode.Class) asciiSet {
 	return s
 }
 
-// has reports whether the character ch is in class a.
+// has reports whether the character ch is in class a: below 128 by its bitmap, otherwise, and for
+// every character in the reference build without bitmaps (classMasks), by a walk of its ranges.
 func (vm *Program) has(p *state.Parser, a int32, ch rune) bool {
-	if uint32(ch) < 128 {
+	if classMasks && uint32(ch) < 128 {
 		return vm.ascii[a][ch>>6]&(1<<(ch&63)) != 0
 	}
 	return vm.m.Classes[a].Has(ch)

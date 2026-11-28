@@ -1,6 +1,7 @@
 package opttest
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"sync"
@@ -43,8 +44,8 @@ func toggled(f pass.Flag) map[string]int {
 	return map[string]int{f.Name: 1}
 }
 
-// observable returns what backend b builds of g with the values set over speed: the printed Core IR for
-// the closure engine, the disassembled bytecode for the VMs, and the generated files, under each of the
+// observable returns what backend b builds of g with the values set over speed: the printed Core IR
+// and the form of each class for the closure engine, the disassembled bytecode for the VMs, and the generated files, under each of the
 // backend's modes, for the generated backends.
 func observable(t *testing.T, g *ast.Grammar, b pass.Backend, set map[string]int) string {
 	t.Helper()
@@ -65,7 +66,8 @@ func observable(t *testing.T, g *ast.Grammar, b pass.Backend, set map[string]int
 			if err != nil {
 				t.Fatal(err)
 			}
-			return ir.Print(core.(*closure.Module).Core, true)
+			m := core.(*closure.Module)
+			return ir.Print(m.Core, true) + fmt.Sprintf("class forms %v\n", m.ClassForms)
 		}
 		m, err := src.Module()
 		if err != nil {

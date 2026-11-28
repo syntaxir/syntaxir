@@ -38,6 +38,8 @@ type Builder struct {
 	descs []state.ExpID
 	// accepts holds the membership test of each class of the module.
 	accepts map[*ir.Class]func(*state.Parser, rune) bool
+	// walked holds the classes that the closures test by a walk of their ranges (Module.ClassForms).
+	walked map[*ir.Class]bool
 	// cur is the static rule whose body is being built, and scope the capture scope of the node
 	// being built.
 	cur   *program.Rule
