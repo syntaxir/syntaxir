@@ -76,6 +76,10 @@ func TypedDocumentParse[T any](d *Document, root *TRule, o parseOptions, a budge
 		}
 	}()
 	p := &TParser{Parser: &Parser{Document: d.State}, TypedDocument: cache, memoSlots: cache.slots, memoGap: cache.memoGap, mover: mover}
+	if mover != nil {
+		// The copies of the moves of the parse are its own (TMove).
+		defer mover.TMoveForget()
+	}
 	// The runs of the last parse: the records of the same text, which this parse takes over, or those
 	// of the text before the edits since, which it may resume once (Document.Parse).
 	p.edits, p.gen = d.State.edits, uint32(len(d.State.edits))

@@ -460,11 +460,20 @@ func main() {
 	if err != nil {
 		panic(err)
 	}
+	// nd takes the same edits and parses with Parse, whose history CacheStats counts as that of the
+	// typed parses.
+	nd, err := p.NewDocument(c.Text, p.WithUnit(unit))
+	if err != nil {
+		panic(err)
+	}
 	k := 0
 	for _, s := range c.Steps {
 		if !s.Parse {
 			for range s.Times {
 				if err := d.Edit(s.Start, s.End, s.Text); err != nil {
+					panic(err)
+				}
+				if err := nd.Edit(s.Start, s.End, s.Text); err != nil {
 					panic(err)
 				}
 			}
@@ -477,6 +486,10 @@ func main() {
 			panic(fmt.Sprintf("parse %d of %q: %#v, %v; from scratch %#v, %v", k, d.Text(), v, err, want, wantErr))
 		}
 		st := d.Stats()
+		nd.Parse()
+		if cs, ns := d.CacheStats(), nd.CacheStats(); cs.LiveMemoEntries != ns.LiveMemoEntries || cs.RepetitionElements != ns.RepetitionElements {
+			panic(fmt.Sprintf("parse %d of %q: cache %+v; after Parse %+v", k, d.Text(), cs, ns))
+		}
 		fmt.Println(st.Evaluated, st.Reused, units, err != nil)
 		k++
 	}

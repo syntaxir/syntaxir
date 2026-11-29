@@ -178,7 +178,8 @@ func (d *documentState) historyBytes() uint64 {
 }
 
 // CacheStats returns a point-in-time estimate of the memo and the repetition runs that the Document
-// retains. It does not measure the process heap or bytes returned to the operating system.
+// retains, those of its Node parses and those of its typed parses alike. It does not measure the
+// process heap or bytes returned to the operating system.
 func (d *Document) CacheStats() sxirruntime.CacheStats {
 	var s sxirruntime.CacheStats
 	t := &d.State.memo
@@ -209,6 +210,18 @@ func (d *Document) CacheStats() sxirruntime.CacheStats {
 	}
 	s.EstimatedBytes += runBytes(d.State.runs)
 	s.EstimatedBytes += d.State.kidsBytes()
+	if typed, ok := d.State.typedMemo.(*typedDocumentState); ok {
+		// The memo and the runs of the typed parses (ParseValue) are history of the Document too.
+		for _, head := range typed.slots {
+			for e := head; e != nil; e = e.next {
+				s.LiveMemoEntries++
+			}
+		}
+		for _, run := range typed.runs {
+			s.RepetitionElements += len(run.elems)
+		}
+		s.EstimatedBytes = saturatingAdd(s.EstimatedBytes, typed.retainedBytes())
+	}
 	return s
 }
 

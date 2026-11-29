@@ -7989,9 +7989,10 @@ export class DocumentParser extends TrackedParser {
   }
 
   // documentMove moves the nodes of the value of e by the shift that edits gave e (memoAdvance), in
-  // copies, since the value may be part of a result already returned, and reports whether it could: a
-  // value that holds a host value other than a node or a basic value is not moved. Moving the value is
-  // work of the Document, which counts no units.
+  // copies, since the value may be part of a result already returned, and reports true: every value
+  // moves. The values of the language are nodes and basic values, so no value holds a host value that
+  // cannot move; one that did would be an internal error, which ends the parse rather than drop the
+  // entry. Moving the value is work of the Document, which counts no units.
   documentMove(e: MemoEntry): boolean {
     const n = e.node;
     if (e.shift === 0) return true;
@@ -8000,7 +8001,9 @@ export class DocumentParser extends TrackedParser {
       e.shift = 0;
       return true;
     }
-    if (!this.movable(n, new Set())) return false;
+    if (!this.movable(n, new Set())) {
+      throw new Error("internal error: the value of a memo entry holds a host value that cannot move");
+    }
     e.node = this.moveNode(n, e.shift, new Map());
     e.shift = 0;
     return true;

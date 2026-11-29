@@ -1845,7 +1845,7 @@ func (c *typedDocumentMove) TMoveStruct(m *rt.TMove, v rt.TVal) rt.TVal {
 	c.Finish()
 	return out
 }
-func (c *typedDocumentMove) TMoveEnd() {
+func (c *typedDocumentMove) TMoveForget() {
 	c.M = nil
 	clear(c.Values)
 	clear(c.Slices)

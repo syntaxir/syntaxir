@@ -126,7 +126,10 @@ estimates it. A parse of a generated Go document, whether it builds nodes
 or typed values, counts everything the document keeps for both forms, once: the
 memo table and repetition records of node parses, an estimate of the slots and
 entries of the typed memo and the repetition records of typed parses, and the edits; a generated TypeScript document counts
-its memo slots and entries, its repetition records and its edits.
+its memo slots and entries, its repetition records and its edits. The counts follow the representation that a parse
+builds, as [Memory Limit](parsing.md#memory-limit) lets them: `Parse` and `ParseValue` of one document count different
+storage, so a memory limit between their counts can end one of them and not the other, while their compute units are
+the same.
 
 ### Statistics
 

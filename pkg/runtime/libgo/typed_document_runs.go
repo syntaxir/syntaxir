@@ -48,7 +48,9 @@ func (p *TParser) runInit(r *TRunState, site, min, max int, shiftable bool) {
 func (p *TParser) runTakeHere(r *TRunState) bool { return takeHere(p.truns, r) }
 
 // runTakeLast is run.takeLast.
-func (p *TParser) runTakeLast(r *TRunState, at, gen int) bool { return takeLast(p.tlastRuns, r, at, gen) }
+func (p *TParser) runTakeLast(r *TRunState, at, gen int) bool {
+	return takeLast(p.tlastRuns, r, at, gen)
+}
 
 // runTake is run.take: it moves the old element i of r by shift, its value by copy (TMove).
 func (p *TParser) runTake(r *TRunState, i, shift, _ int) any {

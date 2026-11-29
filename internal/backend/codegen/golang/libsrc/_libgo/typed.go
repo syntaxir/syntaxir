@@ -981,7 +981,7 @@ type TParser struct {
 	// grammar for it (TMove), in a typed Document parse.
 	move  TMove
 	mover TMover
-	free          [8][]*TCaptureFrame // frames freed by FreeFrame, by size
+	free  [8][]*TCaptureFrame // frames freed by FreeFrame, by size
 	// cutFailed reports that a candidate of the last longest failed after a cut. It is last, so
 	// that it moves no other field.
 	cutFailed bool

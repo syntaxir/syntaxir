@@ -11,14 +11,17 @@ import (
 // parse reuses a memo entry or a run element after edits moved it, as a Node parse does: the
 // positions of its value then move by the shift of the edits. The values of a typed Document are
 // write-once, since results published earlier share them (TypedDocumentParse), so a move copies the
-// value with its positions moved, and the entry or the element keeps the copy. A copy preserves the
-// sharing within the value: a value that it reaches twice is copied once, also where it is reached in
-// its own form and in its public form (a *TMatch in a list and its TNode in a struct field). Moving
-// a value is work of the Document that a parse from scratch does not do, and counts no unit.
+// value with its positions moved, and the entry or the element keeps the copy. The copies preserve
+// the sharing of the values that a parse moves: a value that the parse reaches twice, within one
+// reused value or through two of them, is copied once, also where it is reached in its own form and
+// in its public form (a *TMatch in a list and its TNode in a struct field), as a Node Document moves
+// a shared node once. Every move of one value in a parse has the same shift: the results that share
+// it lie around it, between the same edits. Moving a value is work of the Document that a parse from
+// scratch does not do, and counts no unit.
 
-// TMove is the move of a value of a typed Document parse by Shift. The values of the typed library
-// move here; the struct values of a grammar move in its TMover, which calls back for the values that
-// they hold.
+// TMove is the moves of the values of a typed Document parse, each by its Shift. The values of the
+// typed library move here; the struct values of a grammar move in its TMover, which calls back for
+// the values that they hold. Both keep the copies that the parse made until it ends.
 //
 // TMove is for generated parsers; not a stable API.
 type TMove struct {
@@ -36,27 +39,19 @@ type TMove struct {
 type TMover interface {
 	// TMoveStruct returns the copy of the struct value v that the move m makes.
 	TMoveStruct(m *TMove, v TVal) TVal
-	// TMoveEnd forgets the copies of the move that ends.
-	TMoveEnd()
+	// TMoveForget forgets the copies of the parse that ends.
+	TMoveForget()
 }
 
 // tmove returns the copy of the value v with its positions moved by shift, or v if shift is 0 or v
-// holds no position.
+// holds no position: the copy that the parse made of v before, if it did.
 func (p *TParser) tmove(v any, shift int) any {
 	if shift == 0 || basicValue(v) {
 		return v
 	}
 	m := &p.move
 	m.p, m.Shift = p, shift
-	out := m.Value(v)
-	clear(m.matches)
-	clear(m.errors)
-	clear(m.missing)
-	clear(m.seqs)
-	if p.mover != nil {
-		p.mover.TMoveEnd()
-	}
-	return out
+	return m.Value(v)
 }
 
 // typedMove makes the value of the memo entry e valid at its position after edits moved it

@@ -17,7 +17,9 @@ func (t *TypedGen) documentClone(b *strings.Builder, result types.Ty) string {
 // documentMove emits typedDocumentMove, the TMover of a typed Document: it copies the struct values
 // that edits moved, as CloneValue copies a published value, with their positions moved (TMove). The
 // values of the typed library that they hold in their public forms (string nodes, error and missing
-// values) are copied by the TMove, which shares each copy with the value's own form.
+// values) are copied by the TMove, which shares each copy with the value's own form. The copies
+// that a parse makes are kept until it ends (TMoveForget), so that a value that two moved values
+// share is copied once.
 func (t *TypedGen) documentMove(b *strings.Builder) {
 	t.documentCopy(b, types.TyTop, true)
 	b.WriteString(`func (c *typedDocumentMove) TMoveStruct(m *TMove, v TVal) TVal {
@@ -26,7 +28,7 @@ func (t *TypedGen) documentMove(b *strings.Builder) {
  c.Finish()
  return out
 }
-func (c *typedDocumentMove) TMoveEnd() {
+func (c *typedDocumentMove) TMoveForget() {
  c.M = nil
  clear(c.Values)
  clear(c.Slices)

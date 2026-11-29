@@ -52,11 +52,8 @@ mechanism, whatever its constant.
   element-wise action reads. They count the elements the parse evaluates again, plus 1 for each non-empty reused
   span that an occurrence takes.
 - **Same units everywhere.** The units stay exact and normative. They are the same on every backend that resumes
-  runs (the three engine backends, generated Go `Parse`, and generated TypeScript `parse` and `parseValue`) and under
-  every [optimization setting](../../../spec/runtime/optimization-settings.md). The claim excludes generated Go
-  `Document.ParseValue`, which keeps a typed memo of its own and resumes no runs
-  ([Compatibility and Support](../../../spec/runtime/documents.md#compatibility-and-support)). Its units and work are
-  unchanged.
+  runs (the three engine backends, generated Go `Parse` and `Document.ParseValue`, and generated TypeScript `parse`
+  and `parseValue`) and under every [optimization setting](../../../spec/runtime/optimization-settings.md).
 - **Results.** Results do not change: every parse returns what a parse of its text from scratch returns
   ([Reuse](../../../spec/runtime/documents.md#reuse)).
 - **Proof in the compiler.** The compiler decides, once and from the action expression, whether an occurrence may
@@ -427,7 +424,8 @@ How the values are seen:
 - **Typed Go values.** Typed values are slices with capacity equal to their length, built by typed code that does not
   run in a Document's Node parse.
   - `ParseValue` outside a Document is unchanged.
-  - `Document.ParseValue` keeps its typed memo, resumes no runs, and builds no chunked list.
+  - `Document.ParseValue` keeps a typed memo and runs of its own, which it reuses and resumes as `Parse` does. Its
+    lists are typed slices, so it builds no chunked list, and it counts the units that `Parse` counts.
 - **Typed TypeScript values.** `parseValue` of a Document converts the Node result into arrays and objects. It reads
   the chunks of a chunked list in order, produces the same values as for a flat list, and counts no unit.
 

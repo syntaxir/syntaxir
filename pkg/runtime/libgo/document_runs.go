@@ -117,7 +117,9 @@ func (p *Parser) ResumeFinish(r *RunState) {
 
 // runInit is run.init: it starts the run r of the site at the position, keeping the capacity of its
 // lists of new elements.
-func (p *Parser) runInit(r *RunState, site, min, max int, shiftable bool) { runInitOf(p, r, site, min, max, shiftable) }
+func (p *Parser) runInit(r *RunState, site, min, max int, shiftable bool) {
+	runInitOf(p, r, site, min, max, shiftable)
+}
 
 func runInitOf[V any](p *Parser, r *RunStateOf[V], site, min, max int, shiftable bool) {
 	const maxInt = int(^uint(0) >> 1)

@@ -448,7 +448,7 @@ type TMatch struct{TNode[string]; Nt uint16}
 type TMissing struct{TMissingValue}
 type TMissingValue struct{syntaxir.dev/sxir/pkg/runtime/input.Span; Expected string; Message string}
 type TMove struct{Shift int}
-type TMover interface{TMoveEnd(); TMoveStruct(*TMove, TVal) TVal}
+type TMover interface{TMoveForget(); TMoveStruct(*TMove, TVal) TVal}
 type TNode[T any] struct{syntaxir.dev/sxir/pkg/runtime/input.Span; Value T}
 type TOperand struct{V any; Str string; IsStr bool}
 type TOperatorsRule struct{Skip tmatcher; Operands []*TOperatorsRuleLine; Prefix []*TOperatorsRuleOp; Led []*TOperatorsRuleOp}
