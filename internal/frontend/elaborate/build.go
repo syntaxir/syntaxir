@@ -179,6 +179,7 @@ func coreModule(prog Program, origin, project bool, control *cancel.Control, dec
 	}
 	core.CallGraph(b.m)
 	core.Number(b.m)
+	core.MarkElementWise(b.m)
 	if b.origin != nil {
 		b.m.Origin.Exprs = make(map[core.NodeID]ast.Expr, len(b.origin))
 		for n, e := range b.origin {
@@ -1005,6 +1006,7 @@ func (b *coreBuilder) actionExprNode(t ast.ActionExpr, s *coreScope, env map[str
 		return n, nil
 	case *ast.Lambda:
 		l := &core.Lambda{Params: t.Params}
+		l.ParamNoScalar = b.rec.LambdaParamNoScalar(t)
 		inner := make(map[string]*core.Local, len(env)+len(t.Params))
 		for k, v := range env {
 			inner[k] = v

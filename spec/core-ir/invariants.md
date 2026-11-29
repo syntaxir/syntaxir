@@ -43,3 +43,8 @@ analysis, and the verifier of the IR package checks them on an analyzed module, 
 
 - In a typed module, every action expression but a lambda, every slot and the value of every rule
   that is not a twin has a checked type.
+
+## Element-Wise Marks
+
+- The [element-wise marks](actions.md#element-wise-marks) of the built-in calls of every rule are those that the rules
+  give: a mark that the rules do not give, a missing one, another number, another reads-positions bit or another reads-build-range bit is an error.

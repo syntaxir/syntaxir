@@ -36,7 +36,8 @@ The checked types of a structural module are all or nothing. When the types of t
 module carries the checked type of its value and every action expression but a lambda carries its checked type, the
 types that the typed module gives the same rules and expressions. When they do not check, no rule and no action
 expression carries a type. No structural module carries the types of some parts only; a reader of a structural module
-tells the two cases apart by the type of any rule.
+tells the two cases apart by the type of any rule. The lambdas of `map` and `filter` then carry their `ParamNoScalar` bit
+too, and the element-wise marks are derived again once the types are recorded.
 
 ## Rule
 

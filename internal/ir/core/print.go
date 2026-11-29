@@ -74,7 +74,7 @@ func (p *printer) rule(r *Rule) {
 	}
 	switch r.Finish.Kind {
 	case FinishAction:
-		p.b.WriteString(" => " + ActionExprString(r.Finish.Action))
+		p.b.WriteString(" => " + actionExprText(r.Finish.Action, true))
 	case FinishSplice:
 		p.b.WriteString(" splice")
 	case FinishScope:
@@ -392,7 +392,11 @@ func runeString(r rune) string {
 }
 
 // ActionExprString returns a text form of an action expression.
-func ActionExprString(t ActionExpr) string {
+func ActionExprString(t ActionExpr) string { return actionExprText(t, false) }
+
+// actionExprText returns the text form of t, with the element-wise marks of its built-in calls (map#1,
+// filter#2+pos) when marks is set.
+func actionExprText(t ActionExpr, marks bool) string {
 	switch t := t.(type) {
 	case nil:
 		return "<nil>"
@@ -408,11 +412,11 @@ func ActionExprString(t ActionExpr) string {
 	case *VarRef:
 		return "var:" + t.Name
 	case *Member:
-		return ActionExprString(t.X) + "." + t.Name
+		return actionExprText(t.X, marks) + "." + t.Name
 	case *New:
 		fs := make([]string, len(t.Fields))
 		for i, f := range t.Fields {
-			fs[i] = f.Name + ": " + ActionExprString(f.Value)
+			fs[i] = f.Name + ": " + actionExprText(f.Value, marks)
 		}
 		s := t.Type + "{" + strings.Join(fs, ", ") + "}"
 		if t.Final {
@@ -420,22 +424,26 @@ func ActionExprString(t ActionExpr) string {
 		}
 		return s
 	case *Convert:
-		return t.NodeType + "(" + ActionExprString(t.X) + ")"
+		return t.NodeType + "(" + actionExprText(t.X, marks) + ")"
 	case *Tuple:
-		return "(" + actionList(t.Elems) + ")"
+		return "(" + actionList(t.Elems, marks) + ")"
 	case *Builtin:
-		return t.Func + "(" + actionList(t.Args) + ")"
+		f := t.Func
+		if marks && t.ElementWise != (ElementWise{}) {
+			f += elementWiseString(t.ElementWise)
+		}
+		return f + "(" + actionList(t.Args, marks) + ")"
 	case *Lambda:
-		return "fn(" + strings.Join(t.Params, ", ") + ") " + ActionExprString(t.Body)
+		return "fn(" + strings.Join(t.Params, ", ") + ") " + actionExprText(t.Body, marks)
 	case *Binary:
-		return "(" + ActionExprString(t.L) + " " + t.Op + " " + ActionExprString(t.R) + ")"
+		return "(" + actionExprText(t.L, marks) + " " + t.Op + " " + actionExprText(t.R, marks) + ")"
 	case *Unary:
-		return t.Op + ActionExprString(t.X)
+		return t.Op + actionExprText(t.X, marks)
 	case *Cast:
 		if t.Check == nil {
-			return ActionExprString(t.X) + ".(_)"
+			return actionExprText(t.X, marks) + ".(_)"
 		}
-		return ActionExprString(t.X) + ".(" + fmt.Sprint(t.Check) + ")"
+		return actionExprText(t.X, marks) + ".(" + fmt.Sprint(t.Check) + ")"
 	}
 	return fmt.Sprintf("%T", t)
 }
@@ -447,10 +455,10 @@ func localName(t *Local) string {
 	return ""
 }
 
-func actionList(ts []ActionExpr) string {
+func actionList(ts []ActionExpr, marks bool) string {
 	xs := make([]string, len(ts))
 	for i, t := range ts {
-		xs[i] = ActionExprString(t)
+		xs[i] = actionExprText(t, marks)
 	}
 	return strings.Join(xs, ", ")
 }

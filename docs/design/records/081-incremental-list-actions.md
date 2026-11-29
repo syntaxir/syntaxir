@@ -102,6 +102,12 @@ A call `map(L, f)` or `filter(L, f)` is element-wise when all three hold:
 The action language has no state and no effect other than a run-time error. A lambda that satisfies rules 2 and 3
 therefore computes, for one element value, one result or one error, whatever else the parse has done.
 
+Only occurrences outside every lambda body are element-wise. An occurrence inside a lambda runs once for each call of
+that lambda, and one kept result per occurrence cannot stand for all of them. So in the rule `try_stmt` of the Python
+grammar (`testdata/grammars/python/python.sxir`), the `map` of `$xs` inside the lambda of the `foldl` counts every
+element of `$xs` on each call, whatever its list. (There its list is not span-tracked either: the element of the
+repetition calls `clause_sep`, which reads a variable, so no Document resumes it.)
+
 An element that a repetition reuses has the same value as in the parse that recorded it: the same nodes, unchanged
 except for the positions that a move shifts. So the result of `f` on a reused element is the result recorded for it,
 with one exception. When the body of `f` reads a position (`.Start` or `.End` of a node), its result on an element

@@ -1139,6 +1139,13 @@ func (v *ValueInference) lambda(t *ast.Call, arg, n int) (*ast.Lambda, bool) {
 	return l, true
 }
 
+// lambdaParam records the type elem of the parameter of the lambda l of map or filter.
+func (v *ValueInference) lambdaParam(l *ast.Lambda, elem Ty) {
+	if v.rec != nil && !v.Quiet {
+		v.rec.LambdaParams[l] = v.Expand(elem)
+	}
+}
+
 // unknown reports whether a value of type t may be one the value types do not know (tyAny), as
 // itself or as an element of a list, an optional value or a join. A node is known to be a node.
 func (v *ValueInference) unknown(t Ty) bool {
@@ -1286,6 +1293,7 @@ func (v *ValueInference) call(t *ast.Call, env *valueEnv) Ty {
 		if !ok {
 			return TyAny
 		}
+		v.lambdaParam(l, elem)
 		if body := v.actionExpr(l.Body, env.with(l.Params, []Ty{elem})); !v.assignable(body, TyBool) {
 			v.errorf(t.Diagnostic(), "filter: predicate must produce a bool, got %s", body)
 		}
@@ -1296,6 +1304,7 @@ func (v *ValueInference) call(t *ast.Call, env *valueEnv) Ty {
 		if !ok {
 			return TyAny
 		}
+		v.lambdaParam(l, elem)
 		return ListTy{Elem: v.actionExpr(l.Body, env.with(l.Params, []Ty{elem}))}
 	case "list":
 		ts := make([]Ty, len(t.Args))

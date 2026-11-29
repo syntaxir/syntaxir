@@ -196,3 +196,39 @@ func TestVjoinDuplicates(t *testing.T) {
 		t.Errorf("a rule and a type of one name are joined as one: %#v", got)
 	}
 }
+
+// TestAdmitsScalar checks which types admit an int, a string, a bool or nil, the values with no range of their own.
+func TestAdmitsScalar(t *testing.T) {
+	node := NodeTy{Value: TyString}
+	for _, c := range []struct {
+		name string
+		ty   Ty
+		want bool
+	}{
+		{"int", TyInt, true},
+		{"string", TyString, true},
+		{"bool", TyBool, true},
+		{"nil", TyNil, true},
+		{"top", TyTop, true},
+		{"unknown", TyAny, true},
+		{"no value", TyNever, false},
+		{"any node", TyNode, false},
+		{"optional int", OptTy{Elem: TyInt}, true},
+		{"optional node", OptTy{Elem: node}, true},
+		{"node", node, false},
+		{"named node", NamedTy{Name: "Foo", Kind: 's'}, false},
+		{"list", ListTy{Elem: TyInt}, false},
+		{"tuple", TupleTy{Elems: []Ty{TyInt}}, false},
+		{"record", RecordTy{Fields: map[string]Ty{"a": TyInt}}, false},
+		{"rule not expanded", RuleTy{Name: "r"}, true},
+		{"join of nodes", JoinTy{Alts: []Ty{node, NamedTy{Name: "Foo", Kind: 's'}, ListTy{Elem: TyInt}}}, false},
+		{"join with an int", JoinTy{Alts: []Ty{node, TyInt}}, true},
+		{"join with a nil", JoinTy{Alts: []Ty{node, TyNil}}, true},
+		{"join with an unknown", JoinTy{Alts: []Ty{node, TyAny}}, true},
+		{"join in a join", JoinTy{Alts: []Ty{node, JoinTy{Alts: []Ty{node, TyBool}}}}, true},
+	} {
+		if got := AdmitsScalar(c.ty); got != c.want {
+			t.Errorf("%s: AdmitsScalar(%s) = %v, want %v", c.name, c.ty, got, c.want)
+		}
+	}
+}

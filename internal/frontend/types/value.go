@@ -150,6 +150,29 @@ func (t NodeTy) CapsText() string {
 	return "{" + strings.Join(parts, ", ") + "}"
 }
 
+// AdmitsScalar reports whether a value of type t may be an int, a string, a bool or nil: an element with no range
+// of its own, for which an action builds over the build range (spec/language/actions.md, Value and Range
+// Details). A node, list, tuple or struct type does not; a type that is not known, or that refers to a rule, does,
+// so t is expected with its rule types replaced by the rules' value types.
+func AdmitsScalar(t Ty) bool {
+	switch t := t.(type) {
+	case BasicTy:
+		return t != TyNever && t != TyNode
+	case OptTy:
+		return true
+	case JoinTy:
+		for _, a := range t.Alts {
+			if AdmitsScalar(a) {
+				return true
+			}
+		}
+		return false
+	case NodeTy, NamedTy, ListTy, TupleTy, RecordTy:
+		return false
+	}
+	return true
+}
+
 // RuleTy is the value type of a rule, referred to by the rule's name.
 type RuleTy struct{ Name string }
 

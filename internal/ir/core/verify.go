@@ -28,7 +28,9 @@ import (
 //   - a Terminal holds only literals, classes, sequences, choices, options, negative lookaheads,
 //     Text and Drop, and wants no value; Scan and ClassRun want no value;
 //   - in a typed module, every action expression but a lambda, every slot and the
-//     value of every rule that is not value-free have a checked type.
+//     value of every rule that is not value-free have a checked type;
+//   - the element-wise marks of the built-in calls of every rule are those that ElementWiseMarks
+//     derives.
 func Verify(m *Module) error {
 	v := &verifier{m: m, classes: map[*Class]bool{}}
 	for _, c := range m.Classes {
@@ -83,6 +85,9 @@ func Verify(m *Module) error {
 			return fmt.Errorf("rule %s: %w", r.Name, err)
 		}
 		if err := v.node(r.Body, r.Scope); err != nil {
+			return fmt.Errorf("rule %s: %w", r.Name, err)
+		}
+		if err := verifyElementWise(r); err != nil {
 			return fmt.Errorf("rule %s: %w", r.Name, err)
 		}
 	}

@@ -46,7 +46,7 @@ and the effects, separated by commas, named `consume`, `fail`, `expect`, `captur
 
 An action expression is printed as follows: a string constant quoted; `$slot:name` for a slot; `param:name`, `$lhs`, `$rhs`, `$op` and
 `$value` for locals; `var:name`; `x.Name` for a member; `Type{Field: expr, ...}` for a struct, with `!` after the closing brace
-for the final struct of a rule or line; `Node(expr)` for a conversion; `(a, b)` for a tuple; `f(args)` for a built-in;
+for the final struct of a rule or line; `Node(expr)` for a conversion; `(a, b)` for a tuple; `f(args)` for a built-in, with `#n` after `f` in a rule's action for an element-wise call numbered n, `+pos` after that for one that reads positions and `+range` after that for one that reads the build range (`map#1(...)`, `filter#2+pos(...)`, `map#3+pos+range(...)`);
 `fn(params) body` for a lambda; and `(a op b)` and `opx` for operations.
 
 ## Example

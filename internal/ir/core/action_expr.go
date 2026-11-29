@@ -115,13 +115,20 @@ type Builtin struct {
 	actionExprBase
 	Func string
 	Args []ActionExpr
+	// ElementWise marks an element-wise occurrence of map or filter (ElementWiseMarks); the zero value marks
+	// none. Elaboration sets it (MarkElementWise) and Verify requires the marks that ElementWiseMarks derives.
+	ElementWise ElementWise
 }
 
 // Lambda is a function literal, an argument of a built-in.
 type Lambda struct {
 	actionExprBase
 	Params []string
-	Body   ActionExpr
+	// ParamNoScalar reports that the checked type of the parameter of a lambda of map or filter, the type of the
+	// elements of its list, admits no int, string, bool or nil (elaboration computes it from the checked type).
+	// It is false where the type admits one or is not known: an untyped module, a lambda of another built-in.
+	ParamNoScalar bool
+	Body          ActionExpr
 }
 
 // Binary is a binary operation.

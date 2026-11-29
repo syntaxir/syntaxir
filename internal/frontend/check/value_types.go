@@ -77,10 +77,23 @@ type ValueRecord struct {
 	Scopes map[ast.Expr]map[string]Ty
 	// Rules holds the value type of every rule, splice rules included.
 	Rules map[string]Ty
+	// LambdaParams holds the type of the parameter of each lambda of map and filter: the type of the elements of
+	// its list, with rule types replaced by the rules' value types.
+	LambdaParams map[*ast.Lambda]Ty
+}
+
+// LambdaParamNoScalar reports that the lambda l of map or filter has a recorded parameter type that admits no int,
+// string, bool or nil (types.AdmitsScalar); false when it has none, or r is nil.
+func (r *ValueRecord) LambdaParamNoScalar(l *ast.Lambda) bool {
+	if r == nil {
+		return false
+	}
+	t, ok := r.LambdaParams[l]
+	return ok && !types.AdmitsScalar(t)
 }
 
 func newValueRecord() *ValueRecord {
-	return &ValueRecord{ActionExprs: map[ast.ActionExpr]Ty{}, Proven: map[*ast.Constructor]bool{}, Scopes: map[ast.Expr]map[string]Ty{}}
+	return &ValueRecord{ActionExprs: map[ast.ActionExpr]Ty{}, Proven: map[*ast.Constructor]bool{}, Scopes: map[ast.Expr]map[string]Ty{}, LambdaParams: map[*ast.Lambda]Ty{}}
 }
 
 // scope records the capture types of the scope with the body e and the captures caps.

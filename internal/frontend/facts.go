@@ -140,9 +140,16 @@ func recordTypes(m *core.Module, rec *check.ValueRecord, set func(core.ActionExp
 				if typ, ok := rec.ActionExprs[m.Origin.OfActionExpr(x)]; ok {
 					set(x, typ)
 				}
+				if l, ok := x.(*core.Lambda); ok {
+					if a, ok := m.Origin.OfActionExpr(l).(*ast.Lambda); ok {
+						l.ParamNoScalar = rec.LambdaParamNoScalar(a)
+					}
+				}
 			})
 		})
 	}
+	// The marks of the element-wise occurrences depend on the types of the lambda parameters.
+	core.MarkElementWise(m)
 }
 
 // CheckDefault is CheckStructural with the default options and no rule flags, for an analysis of
