@@ -115,3 +115,16 @@ Adopted, with no setting. The layout is the representation of the library's memo
 else that the measurements show.
 The 32-bit positions are adopted the same way: the maximum input makes them the positions' representation, with no
 input they cannot hold.
+
+## Correction of 2026-11-30
+
+The retained memory above was measured after one collection. A collection moves the values of a `sync.Pool` to a
+victim cache, which stays live until the next collection, so the figures counted the scratch memory that a parser
+keeps in a pool for its next parse as memory that the parse retains. The measurement now collects until the pools are
+empty (`LiveHeap` of `internal/bench/allocs`, [record 160](160-the-typed-direct-rules-setting.md)). Measured that way
+on `46c8cd728`, the tree of a 100,000-line CSV text keeps 110.6 MB instead of 119.2 MB, the tree of the engine's
+`settings` grammar 58.0 MB instead of 74.7 MB, and the Minilang tree within 0.1 MB of the figure of one collection,
+while a Document keeps 0.2 MB more, which the heap before the parse no longer holds. So the ratios of a CSV Document
+to its tree here are about 8% low (2.30 times instead of 2.13 on that tree), the Minilang ratios are not affected, and
+the Document figures and their differences between the commits compared here change by that 0.2 MB only. The constant
+offset of 24 to 48 KB explained above is the same effect of the heap before the parse.

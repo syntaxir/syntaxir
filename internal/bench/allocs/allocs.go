@@ -1,6 +1,7 @@
 // Package allocs counts the objects and bytes that some work allocates, exactly under the conditions
-// that Count states: the measure of allocation that the tests and the deterministic metrics share, and
-// that the measuring programs of bench/metrics link without the testing packages.
+// that Count states, and measures the heap that stays live (LiveHeap): the measures of allocation and
+// of retained memory that the tests and the deterministic metrics share, and that the measuring
+// programs of bench/metrics link without the testing packages.
 package allocs
 
 import (
@@ -81,6 +82,21 @@ func Least(warm, rounds int, work func()) (objects, bytes uint64) {
 		}
 	}
 	return objects, bytes
+}
+
+// LiveHeap returns the memory statistics of the heap once it holds only what is reachable: after
+// collections that run the finalizers queued by the first one (drainFinalizers) and empty every
+// sync.Pool. One collection is not enough for a pool: it moves the pool's values to a victim cache,
+// which the next collection frees, so after one collection the scratch memory that a parser keeps in
+// a pool for its next parse would count as live. The difference of HeapAlloc (or HeapObjects) between
+// two calls is the memory that the work between them keeps reachable.
+func LiveHeap() runtime.MemStats {
+	runtime.GC()
+	drainFinalizers()
+	runtime.GC()
+	var m runtime.MemStats
+	runtime.ReadMemStats(&m)
+	return m
 }
 
 // drainFinalizers returns when every finalizer queued by a collection before the call has run.

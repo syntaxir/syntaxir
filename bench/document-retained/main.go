@@ -3,9 +3,11 @@
 // its tables and the memo entries besides the tree, over the tree alone.
 //
 // It builds one of the two, -what tree or -what document, for a subject of -lines lines, and prints
-// the heap that it keeps after forced collections as JSON. Run each measurement in a process of its
-// own with GOGC=off and GOMAXPROCS=1 (go run ./bench/metrics collect -parts retained does), so that
-// the collector runs only when forced and no per-P cache holds a value in one run and not in another.
+// the heap that it keeps as JSON: the live heap after collections that empty every sync.Pool (LiveHeap of
+// package internal/bench/allocs), so that the scratch memory a parser pools for its next parse does not
+// count. Run each measurement in a process of its own with GOGC=off and GOMAXPROCS=1 (go run ./bench/metrics
+// collect -parts retained does), so that the collector runs only when forced and no per-P cache holds a value in
+// one run and not in another.
 package main
 
 import (
@@ -16,6 +18,7 @@ import (
 	"runtime"
 	"strings"
 
+	"syntaxir.dev/sxir/internal/bench/allocs"
 	"syntaxir.dev/sxir/internal/bench/inputs"
 	gcsvdoc "syntaxir.dev/sxir/internal/bench/parsers/csvdoc"
 	gminilangdoc "syntaxir.dev/sxir/internal/bench/parsers/minilangdoc"
@@ -95,7 +98,7 @@ func run() error {
 }
 
 // measure builds the tree or the Document of a subject's text of lines lines and returns the heap
-// that it keeps after a collection, beyond the heap before it, which holds the text.
+// that it keeps (allocs.LiveHeap), beyond the heap before it, which holds the text.
 func measure(name, what string, lines int) (result, error) {
 	all, err := subjects()
 	if err != nil {
@@ -112,9 +115,7 @@ func measure(name, what string, lines int) (result, error) {
 		return result{}, fmt.Errorf("-lines must be positive")
 	}
 	text := s.input(lines)
-	runtime.GC()
-	var before, after runtime.MemStats
-	runtime.ReadMemStats(&before)
+	before := allocs.LiveHeap()
 	var keep []any
 	if what == "tree" {
 		t, err := s.parse(text)
@@ -133,8 +134,7 @@ func measure(name, what string, lines int) (result, error) {
 		}
 		keep = []any{doc, t}
 	}
-	runtime.GC()
-	runtime.ReadMemStats(&after)
+	after := allocs.LiveHeap()
 	runtime.KeepAlive(keep)
 	runtime.KeepAlive(text)
 	return result{Subject: name, What: what, Lines: lines, InputBytes: len(text),

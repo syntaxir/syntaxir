@@ -66,3 +66,13 @@ Go binary of `csv`, `golang` and `json` grows by 0 bytes instead of 16,512, a di
 Adopted in every profile, where it stays on. With it off, every measured axis is worse or unchanged: the parsers
 allocate and retain the lists that the fusion leaves out, and the generated source, the binary and the compile steps
 grow, since the plain form builds each argument's list and then copies it.
+
+## Correction of 2026-11-30
+
+The retained memory above was measured after one collection. A collection moves the values of a `sync.Pool` to a
+victim cache, which stays live until the next collection, so the figures counted the scratch memory that a parser
+keeps in a pool for its next parse as memory that the parse retains. The measurement now collects until the pools are
+empty (`LiveHeap` of `internal/bench/allocs`, [record 160](160-the-typed-direct-rules-setting.md)). Measured that way
+on `46c8cd728`, the setting changes the retained memory by at most 176 bytes and 3 objects, in both directions, the
+part's noise: the 1.54 MB, 1.28 MB and 49 KB above were the pooled scratch memory of the parsers with the setting off,
+not values that they keep. The decision stands on the other axes, every one worse or unchanged with the setting off.

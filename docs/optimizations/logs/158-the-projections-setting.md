@@ -89,3 +89,13 @@ of an element evaluate twins is part of the units the specification defines. Pro
 an implementation design, with no control. The differential tests now take their reference values and units from
 the projected program, and the projected case of a memoized rule is a regression case of the engine tests and of the
 Go and TypeScript comparisons. The measurements above remain what the design saves.
+
+## Correction of 2026-11-30
+
+The retained memory above was measured after one collection. A collection moves the values of a `sync.Pool` to a
+victim cache, which stays live until the next collection, so the figures counted the scratch memory that a parser
+keeps in a pool for its next parse as memory that the parse retains. The measurement now collects until the pools are
+empty (`LiveHeap` of `internal/bench/allocs`, [record 160](160-the-typed-direct-rules-setting.md)). The setting was
+withdrawn before the correction, so its figures were not measured again. For the settings measured both ways, the
+pooled scratch memory was most or all of the difference (records 159 and 160), so the retained figures above do not
+show what the values keep. The other axes are not affected.

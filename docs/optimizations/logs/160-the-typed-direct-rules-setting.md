@@ -28,7 +28,9 @@ Document. The memory figures of the Document statistics follow the values each r
 ## Reproduction
 
 The deterministic figures come from the settings part of the metrics on `5af9f4476` plus this change (Go 1.27.1,
-Apple M3 Max):
+Apple M3 Max). The retained memory comes from the same part on `46c8cd728`, this change on a later main, measured
+after collections that empty the pools of the libraries (`LiveHeap` of `internal/bench/allocs`); the first
+measurement took one collection, which counted the scratch memory that a parser keeps in a pool for its next parse:
 
 ```sh
 go run ./bench/metrics collect -parts settings -o settings.txt
@@ -51,7 +53,7 @@ Document edits, with no difference.
 |:--|:--|:--|
 | Time | — | Not measured. Parse time needs a measurement window, and the next window times the setting. Record 048 measured the direct route at 9.9 to 7.7 ms for JSON and 10.0 to 8.0 ms for XML `ParseValue` |
 | Allocations, bytes allocated | The inputs of the language-grammar matrix, every API | With the setting off, `ParseValue` makes 60,778 more allocations and 14.8 MB more for `csv`, 63,402 and 19.9 MB for `json` and 63,479 and 19.3 MB for `xml`. The other grammars make 31 to 257 more allocations but 87 to 382 KB fewer bytes. `Parse` and recognition are unchanged |
-| Retained memory | `ParseValue` | 0.29 MB (`golang`) to 3.86 MB (`xml`) less with the setting off on every grammar, with 29,867 to 31,170 more objects for `csv`, `json` and `xml` and at most 76 more elsewhere. The direct route keeps fewer, larger objects; which part of its storage holds the difference is not attributed |
+| Retained memory | `ParseValue` | 24 KB (`yaml`) to 761 KB (`xml`) less with the setting off: 367 KB for `csv`, 374 KB for `json`, 82 KB for `cel` and 28 to 36 KB for the other typed-only grammars; `text-compare` within the part's noise. With it off, `csv`, `json` and `xml` keep 29,939 to 31,033 more objects and the others at most 86 more. The direct route keeps its string nodes in shared chunks of match cells, below |
 | Generated Go source | All eleven grammars | With the setting off, 5.5 KB (`cue`) to 564 KB (`duckdb`) larger for the typed-only grammars, which keep their Node rules, and 8.7 KB (`csv`) to 211 KB (`yaml`) smaller for the others, which drop their typed table |
 | Stripped Go binary | All eleven grammars | 31 KB (`cel`) to 1.50 MB (`duckdb`) larger for the typed-only grammars and 118 KB (`csv`) to 515 KB (`yaml`) smaller for the others with the setting off |
 | Generated TypeScript source | All eleven grammars | Unchanged; the setting applies to typed Go only |
@@ -59,12 +61,19 @@ Document edits, with no difference.
 
 The figures are those of the `speed` profile. The `memory` and `size` profiles give figures of the same sign and size.
 
+The retained memory is the heap that the values keep once every pool of the libraries is empty. A heap profile of
+`xml` with the setting on and off accounts for its difference. With the setting on, the chunks of match cells hold
+1,715 KB, about 43,900 cells of 40 bytes; with it off, the string nodes that the conversion allocates one by one hold
+972 KB, about 31,100 nodes of 32 bytes. Every other allocation site keeps the same. The difference is the cells of
+matches that the parse built but the result does not hold, about 510 KB, which the live cells of their chunk keep
+reachable, and the 8 bytes of parse state in each live cell, about 250 KB.
+
 ## Decision
 
 Adopted in every profile, where it stays on. With it off, a parser that keeps its Node rules allocates the Node tree
 and the conversion of it, which costs `csv`, `json` and `xml` about 60,000 allocations and 15 to 20 MB per input set,
 and a typed-only parser grows by its Node rules, up to 1.5 MB of binary for `duckdb`. It costs the direct route the
-typed table of a parser that keeps its Node rules, more compile steps, and more retained memory: 0.29 to 3.86 MB on
-the measured inputs. The retained memory is the axis of the `memory` profile, so the setting stays on there only
-until the cause of the difference is attributed and parse time is measured; both may revisit the value of that
-profile.
+typed table of a parser that keeps its Node rules, more compile steps, and 24 to 761 KB more retained memory on the
+measured inputs, which is small against the allocation it saves, so the `memory` profile keeps it on too. The
+retained difference comes from the granularity of the match chunks, not from the route, and a change to the chunks
+of the typed library is where it is to be won back. Parse time is pending a measurement window.

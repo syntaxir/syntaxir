@@ -17,7 +17,8 @@
 // With -what allocs it writes, for each API, the objects and bytes that a call allocates on each input
 // (Least of package internal/bench/allocs), summed over the inputs, and the number of inputs on which the
 // call returns an error. With -what retained it writes the live heap that the values of ParseValue of
-// the inputs keep after a collection, summed over the inputs. The output is one JSON object.
+// the inputs keep (LiveHeap of package internal/bench/allocs: not the scratch memory that the parser
+// keeps in a pool for its next parse), summed over the inputs. The output is one JSON object.
 package main
 
 import (
@@ -87,12 +88,9 @@ func run() error {
 		}
 	case "retained":
 		for _, in := range inputs {
-			runtime.GC()
-			var before, after runtime.MemStats
-			runtime.ReadMemStats(&before)
+			before := allocs.LiveHeap()
 			v, _ := parseValue(in)
-			runtime.GC()
-			runtime.ReadMemStats(&after)
+			after := allocs.LiveHeap()
 			runtime.KeepAlive(v)
 			r.RetainedBytes += int64(after.HeapAlloc) - int64(before.HeapAlloc)
 			r.RetainedObjects += int64(after.HeapObjects) - int64(before.HeapObjects)

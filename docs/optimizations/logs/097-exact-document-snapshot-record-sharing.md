@@ -124,3 +124,15 @@ Adopt exact immutable record sharing for Document snapshots, with the low-reuse
 copy fallback. Keep absolute spans, graph identity, cycles, nil/empty shape,
 diagnostics and snapshot ownership unchanged. Relative spans and persistent
 child sequences are separate designs and are not implied by this mechanism.
+
+## Correction of 2026-11-30
+
+The retained memory above was measured after one collection. A collection moves the values of a `sync.Pool` to a
+victim cache, which stays live until the next collection, so the figures counted the scratch memory that a parser
+keeps in a pool for its next parse as memory that the parse retains. The measurement now collects until the pools are
+empty (`LiveHeap` of `internal/bench/allocs`, [record 160](160-the-typed-direct-rules-setting.md)). The heap before
+the versions also held memory of the warm-up that the next collection frees. Measured that way on `46c8cd728`, in the
+configuration of the metrics (`GOGC=off`, `GOMAXPROCS=1`, 64 versions of a 4 KiB input), the versions keep 151 KB more
+in total, as snapshots and as clones alike: an offset of the baseline, which a figure per version divides by the
+versions kept. The figures per version here may be low by that offset, and the comparisons between modes, which
+subtract the same baseline, are not affected.

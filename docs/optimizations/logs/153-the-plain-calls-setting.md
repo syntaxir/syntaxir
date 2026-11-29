@@ -72,3 +72,12 @@ dispatch on each call of a plain rule, which records 042, 043 and 046 measured. 
 and the Go binary is no larger. Its measured cost is TypeScript source, up to 7% for `duckdb`. Whether the `size`
 profile should turn it off for that source depends on the parse time, which no measurement window has timed yet.
 Until a window times it, the profile keeps the route as it was.
+
+## Correction of 2026-11-30
+
+The retained memory above was measured after one collection. A collection moves the values of a `sync.Pool` to a
+victim cache, which stays live until the next collection, so the figures counted the scratch memory that a parser
+keeps in a pool for its next parse as memory that the parse retains. The measurement now collects until the pools are
+empty (`LiveHeap` of `internal/bench/allocs`, [record 160](160-the-typed-direct-rules-setting.md)). Measured that way
+on `46c8cd728`, the setting changes the retained memory by at most 192 bytes and 4 objects, in both directions, the
+part's noise, so the result above stands.

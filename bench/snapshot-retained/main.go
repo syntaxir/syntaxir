@@ -1,4 +1,5 @@
-// Command snapshot-retained measures post-GC heap held by Document versions.
+// Command snapshot-retained measures the live heap held by Document versions, after collections that
+// empty every sync.Pool (LiveHeap of package internal/bench/allocs).
 // It compares immutable Snapshot results with a legacy Parse plus Clone bundle.
 package main
 
@@ -10,6 +11,7 @@ import (
 	"runtime"
 	"strings"
 
+	"syntaxir.dev/sxir/internal/bench/allocs"
 	"syntaxir.dev/sxir/internal/driver/entry"
 	"syntaxir.dev/sxir/internal/runtime/engine"
 	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
@@ -91,9 +93,7 @@ rule item = [a-z]`, "main", entry.Options{})
 	if _, err = doc.Parse(); err != nil {
 		return err
 	}
-	runtime.GC()
-	var before, after runtime.MemStats
-	runtime.ReadMemStats(&before)
+	before := allocs.LiveHeap()
 	var out []any
 	if *retain {
 		capacity := *versions
@@ -149,8 +149,7 @@ rule item = [a-z]`, "main", entry.Options{})
 			}
 		}
 	}
-	runtime.GC()
-	runtime.ReadMemStats(&after)
+	after := allocs.LiveHeap()
 	r := result{Mode: *mode, Edit: *edit, InputBytes: *size, Versions: *versions, Backend: *backendName, Unit: *unitName,
 		RetainedBytes:   int64(after.HeapAlloc) - int64(before.HeapAlloc),
 		RetainedObjects: int64(after.HeapObjects) - int64(before.HeapObjects)}
