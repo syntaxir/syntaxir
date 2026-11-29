@@ -673,25 +673,53 @@ property descriptors show.
 
 ## Implementation Sequence
 
-1. **Specification.** Element-wise occurrences, parts and spans in Compute Units and Cost; Runs; Work of a Document
-   Parse; Bound of a Document Parse with item 4, the exact definition of M, its rewritten paragraph after the items,
-   the backend paragraph and the list of where the implementation exceeds item 2; the logical memory count of
-   Document lists, records and kept results; and the bytecode with its instruction-set version. Evaluations of
-   Rules already defines value-free bodies, lines and projections, so this step builds on it without changing it.
-   The conformance test is written against them and fails.
-2. **Chunked list in the Go value model.** Every reader of lists goes through the accessors. Benchmarks of ordinary
-   parses show no change.
-3. **Records as trees of parts, in the Go runtime** that the engine and generated Go share. The resumed run takes its
-   spans whole, the reference control keeps the flat form, and the memory accounting is logical. The units do not
-   change in this stage; the steps per reused iteration go.
-4. **The analysis of element-wise occurrences.** Its marks and their verifier, with tests of the rules on the grammars
-   of the repository.
-5. **Lowering and kept results** on the engine closure backend, both VMs and generated Go. This includes the bytecode
-   instructions and the load-time validation. The conformance test passes for these backends.
-6. **The TypeScript runtime.** Chunked lists, records, kept results and the `children` property. The conformance test
-   passes for every backend.
-7. **The optimization log of R190.** The deterministic counts before and after, and the timing in a measurement
+The main branch never states a normative behavior that no backend implements, and never carries a test that no gate
+runs. The units of a parse must be the same on every backend, so the text that changes what a parse counts becomes
+true only once every backend counts it. The stages therefore land in two ways:
+
+- **Separate landings.** A stage that changes no observable units, values, statistics, memory counts or outputs lands
+  on its own, with evidence that they did not change.
+- **The units train.** Everything that changes what a parse counts lands in one train, which ends with the stage that
+  makes the last backend count it. The specification commit comes first within the train.
+
+The specification commit and the conformance test are kept on a work branch, rebased onto the main branch, until the
+train lands.
+
+1. **Chunked list in the Go value model** (separate landing). Every reader of lists goes through the accessors. The
+   units, values, statistics and memory counts stay the same, and benchmarks of ordinary parses show no change.
+2. **The analysis of element-wise occurrences** (separate landing). Its marks and their verifier, with tests of the
+   rules on the grammars of the repository. No lowering reads the marks yet, so nothing that a parse observes changes.
+3. **Records as trees of parts, in the Go runtime** that the engine and generated Go share (separate landing). The
+   resumed run takes its spans whole, and the reference control keeps the flat form. The steps per reused iteration
+   go, but the units do not change, and the memory count does not either: it counts a record as the flat record
+   would hold it, which is what the count is today.
+4. **The units train.** In this order:
+   - **Specification.** This covers:
+     - element-wise occurrences, parts and spans in Compute Units and Cost;
+     - Runs;
+     - Work of a Document Parse;
+     - Bound of a Document Parse, with item 4, the exact definition of M, its rewritten paragraph after the items,
+       the backend paragraph and the list of where the implementation exceeds item 2;
+     - the logical memory count of Document lists, records and kept results.
+
+     Evaluations of Rules already defines value-free bodies, lines and projections, so this builds on it without
+     changing it.
+   - **Lowering and kept results** on the engine closure backend, both VMs and generated Go, with the bytecode. The
+     bytecode specification, the instruction-set version 43, `SPANS` and `SPANJOIN`, and the load-time rules V1 to V5
+     change in this commit and not with the rest of the specification. The tests of the repository tie the bytecode
+     specification to the runtime: its instruction-set version, its action-code table and its Flow table must match
+     what the runtime writes and accepts.
+   - **The TypeScript runtime.** Chunked lists, records, kept results and the `children` property.
+   - **The conformance test,** which passes on every backend. It is written on the work branch against the
+     specification commit and lands only when it passes.
+5. **The optimization log of R190.** The deterministic counts before and after, and the timing in a measurement
    window.
+
+Before these stages, a fast test in the default tier checks the oracle that the conformance test uses. The units of a
+grammar with an element-wise action are compared with those of the same grammar whose action returns the capture as it
+is. From scratch, the Compute Units table gives the difference: 2N units for a `map` over N elements, which visits and
+builds one element each; N + K for a `filter` that keeps K of them; and their sum for a chain, such as N + 3K for a
+`map` over that `filter`. This holds before and after the units train.
 
 Each stage keeps two checks: every Document parse is compared with a parse from scratch under random edits, and the
 edit fuzzer runs.
