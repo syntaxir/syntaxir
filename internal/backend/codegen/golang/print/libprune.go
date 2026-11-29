@@ -2,6 +2,7 @@ package print
 
 import (
 	"bytes"
+	"container/list"
 	"crypto/sha256"
 	"fmt"
 	goast "go/ast"
@@ -63,11 +64,116 @@ type libUnit struct {
 // run of the generator prunes the same library for each of many parsers. The shared analysis is
 // read only: a pruning marks declarations in tables of its own and copies the text it keeps.
 func pruneLib(files []libFile, fs common.FeatureSet, roots, api [][]byte) ([]libFile, error) {
-	a, err := analysisOf(files, fs)
+	key := pruneKey{lib: libDigest(files), fs: fs, uses: usesDigest(roots, api)}
+	if out, ok := pruneCache.get(key); ok {
+		return out, nil
+	}
+	a, err := analysisOf(files, key.lib, fs)
 	if err != nil {
 		return nil, err
 	}
-	return a.shake(roots, api)
+	out, err := a.shake(roots, api)
+	if err != nil {
+		return nil, err
+	}
+	pruneCache.put(key, out)
+	return out, nil
+}
+
+// pruneKey identifies every input that a pruning depends on: the library files, the features of the
+// parser, and its roots and api. A generator run prunes the same inputs again in several tests, so
+// pruneCache serves those prunings instead of computing them again.
+type pruneKey struct {
+	lib  [sha256.Size]byte
+	fs   common.FeatureSet
+	uses [sha256.Size]byte
+}
+
+// pruneCacheSize bounds pruneCache. An entry holds one pruned library, a few hundred kilobytes.
+const pruneCacheSize = 64
+
+// pruneCacheT is a bounded least-recently-used cache of prunings. It holds copies: a pruning
+// handed out is the caller's to change.
+type pruneCacheT struct {
+	mu  sync.Mutex
+	lru *list.List // of *pruneEntry, the most recently used first
+	m   map[pruneKey]*list.Element
+}
+
+var pruneCache pruneCacheT
+
+type pruneEntry struct {
+	key   pruneKey
+	files []libFile
+}
+
+// get returns a copy of the pruning for key, and whether the cache holds one.
+func (c *pruneCacheT) get(key pruneKey) ([]libFile, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	e, ok := c.m[key]
+	if !ok {
+		return nil, false
+	}
+	c.lru.MoveToFront(e)
+	return cloneFiles(e.Value.(*pruneEntry).files), true
+}
+
+// put stores a copy of the pruning for key, and drops the least recently used entry when the cache
+// is full.
+func (c *pruneCacheT) put(key pruneKey, files []libFile) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.m == nil {
+		c.m, c.lru = map[pruneKey]*list.Element{}, list.New()
+	}
+	if e, ok := c.m[key]; ok {
+		c.lru.MoveToFront(e)
+		return
+	}
+	c.m[key] = c.lru.PushFront(&pruneEntry{key, cloneFiles(files)})
+	if c.lru.Len() > pruneCacheSize {
+		last := c.lru.Back()
+		c.lru.Remove(last)
+		delete(c.m, last.Value.(*pruneEntry).key)
+	}
+}
+
+// cloneFiles returns a copy of files whose data share nothing with the original.
+func cloneFiles(files []libFile) []libFile {
+	out := make([]libFile, len(files))
+	for i, f := range files {
+		out[i] = libFile{f.name, bytes.Clone(f.data)}
+	}
+	return out
+}
+
+// libDigest returns the digest of the library files: their names and contents, in order.
+func libDigest(files []libFile) [sha256.Size]byte {
+	h := sha256.New()
+	for _, f := range files {
+		fmt.Fprintf(h, "%d %s\n", len(f.data), f.name)
+		h.Write(f.data)
+	}
+	var d [sha256.Size]byte
+	h.Sum(d[:0])
+	return d
+}
+
+// usesDigest returns the digest of the roots and the api of a parser. Each list is counted and each
+// text is length-prefixed, so that two distinct pairs of lists never encode alike.
+func usesDigest(roots, api [][]byte) [sha256.Size]byte {
+	h := sha256.New()
+	for _, list := range [][][]byte{roots, api} {
+		fmt.Fprintf(h, "%d\n", len(list))
+		for _, t := range list {
+			fmt.Fprintf(h, "%d\n", len(t))
+			h.Write(t)
+		}
+	}
+	var d [sha256.Size]byte
+	h.Sum(d[:0])
+	return d
 }
 
 // analysisKey identifies the library files and the feature set of a libAnalysis.
@@ -85,14 +191,8 @@ var libAnalyses struct {
 
 // analysisOf returns the analysis of the library files for the features fs. Concurrent calls for the
 // same key may both build it; the first stored wins, and the two are equal.
-func analysisOf(files []libFile, fs common.FeatureSet) (*libAnalysis, error) {
-	h := sha256.New()
-	for _, f := range files {
-		fmt.Fprintf(h, "%d %s\n", len(f.data), f.name)
-		h.Write(f.data)
-	}
-	key := analysisKey{fs: fs}
-	h.Sum(key.files[:0])
+func analysisOf(files []libFile, lib [sha256.Size]byte, fs common.FeatureSet) (*libAnalysis, error) {
+	key := analysisKey{files: lib, fs: fs}
 	libAnalyses.mu.Lock()
 	a, ok := libAnalyses.m[key]
 	libAnalyses.mu.Unlock()
