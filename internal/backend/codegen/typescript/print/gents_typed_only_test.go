@@ -225,6 +225,8 @@ func TestGeneratedTSTypedOnlyCombinations(t *testing.T) {
 	}
 	dir := t.TempDir()
 	args := []string{"--target", "es2020", "--lib", "es2020", "--strict", "--noUnusedLocals", "--noUnusedParameters", "--noImplicitReturns", "--noFallthroughCasesInSwitch", "--noImplicitOverride", "--exactOptionalPropertyTypes", "--noUncheckedIndexedAccess", "--noPropertyAccessFromIndexSignature", "--erasableSyntaxOnly", "--verbatimModuleSyntax", "--allowImportingTsExtensions", "--noEmit"}
+	var tscCases []codegentest.TSCCase
+	var tscNames []string
 	inputs := make([]string, 0, len(codegentest.OrdinaryOnlyTypedInputs))
 	for _, in := range codegentest.OrdinaryOnlyTypedInputs {
 		quoted, err := json.Marshal(in)
@@ -268,13 +270,15 @@ func TestGeneratedTSTypedOnlyCombinations(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(dir, c.name, "consumer.ts"), []byte(consumer), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		cmd := exec.Command(tsc, append(append([]string(nil), args...), c.name+"/consumer.ts")...)
-		cmd.Dir = dir
-		if out, err := cmd.CombinedOutput(); err != nil {
-			t.Fatalf("%s: strict typed-only consumer: %v\n%s", c.name, err, out)
-		}
+		tscCases = append(tscCases, codegentest.TSCCase{Dir: dir, Files: []string{c.name + "/consumer.ts"}})
+		tscNames = append(tscNames, c.name)
 		if out, err := tooltest.NodeCombinedOutput(t, node, dir, codegentest.NodeTSArgs(c.name+"/consumer.ts")...); err != nil {
 			t.Errorf("%s: typed-only Node consumer: %v\n%s", c.name, err, out)
+		}
+	}
+	for i, r := range codegentest.RunTSCCases(tsc, args, tscCases) {
+		if r.Err != nil {
+			t.Fatalf("%s: strict typed-only consumer: %v\n%s", tscNames[i], r.Err, r.Out)
 		}
 	}
 }

@@ -2,7 +2,6 @@ package print_test
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -360,6 +359,8 @@ func TestStreamPrintedTypes(t *testing.T) {
 		t.Skip("runs tsc")
 	}
 	tsc := tooltest.RequireTSC(t)
+	var cases []codegentest.TSCCase
+	var srcs []string
 	for _, src := range []string{tsStreamPlainGrammar, tsStreamCallGrammar, tsStreamOperatorsGrammar} {
 		g, err := parseTest(src)
 		if err != nil {
@@ -373,14 +374,17 @@ func TestStreamPrintedTypes(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(dir, "parser.ts"), b, 0o644); err != nil {
 			t.Fatal(err)
 		}
-		cmd := exec.Command(tsc, append(append([]string{"--noEmit"}, tsStrictFlags...), "parser.ts")...)
-		cmd.Dir = dir
-		if out, err := cmd.CombinedOutput(); err != nil {
-			t.Fatalf("tsc: %v\n%s\nthe grammar:\n%s", err, out, src)
+		cases = append(cases, codegentest.TSCCase{Dir: dir, Files: []string{"parser.ts"}})
+		srcs = append(srcs, src)
+	}
+	for i, r := range codegentest.RunTSCCases(tsc, append([]string{"--noEmit"}, tsStrictFlags...), cases) {
+		if r.Err != nil {
+			t.Fatalf("tsc: %v\n%s\nthe grammar:\n%s", r.Err, r.Out, srcs[i])
 		}
 	}
 	// The files of the streams of the oracle grammars, as generated, with and without limit controls
 	// and types: createStream reads every declaration of the stream, so that nothing is unused.
+	cases, srcs = nil, nil
 	for i, c := range streamOracleCases {
 		g, err := parseTest(c.src)
 		if err != nil {
@@ -398,10 +402,12 @@ func TestStreamPrintedTypes(t *testing.T) {
 			}
 			names = append(names, f.Path)
 		}
-		cmd := exec.Command(tsc, append(append([]string{"--noEmit", "--allowImportingTsExtensions"}, tsStrictFlags...), names...)...)
-		cmd.Dir = dir
-		if out, err := cmd.CombinedOutput(); err != nil {
-			t.Fatalf("tsc: %v\n%s\nthe grammar:\n%s", err, out, c.src)
+		cases = append(cases, codegentest.TSCCase{Dir: dir, Files: names})
+		srcs = append(srcs, c.src)
+	}
+	for i, r := range codegentest.RunTSCCases(tsc, append([]string{"--noEmit", "--allowImportingTsExtensions"}, tsStrictFlags...), cases) {
+		if r.Err != nil {
+			t.Fatalf("tsc: %v\n%s\nthe grammar:\n%s", r.Err, r.Out, srcs[i])
 		}
 	}
 }
