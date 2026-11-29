@@ -8,11 +8,11 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
-	"syntaxir.dev/sxir/internal/testing/tooltest"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
+	"syntaxir.dev/sxir/internal/testing/tooltest"
 )
 
 // tsExaminedCharsConsumer runs the parse, the recognizer and, in a typed module, the typed parse of
