@@ -87,9 +87,7 @@ func TestGeneratedTSProfile(t *testing.T) {
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("strict profile consumers: %v\n%s", err, out)
 	}
-	cmd = exec.Command(node, "harness.mjs")
-	cmd.Dir = dir
-	if out, err := cmd.CombinedOutput(); err != nil {
+	if out, err := tooltest.NodeCombinedOutput(t, node, dir, "harness.mjs"); err != nil {
 		t.Fatalf("profile consumers: %v\n%s", err, out)
 	}
 }

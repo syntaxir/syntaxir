@@ -1,12 +1,9 @@
 package print_test
 
 import (
-	"context"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"testing"
-	"time"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
@@ -54,11 +51,7 @@ for (const unit of [CodePoints, Bytes]) {
 		}
 	}
 	// Without the memo the parse at n = 300 runs for ages; fail instead of waiting.
-	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, node, "parser.ts")
-	cmd.Dir = dir
-	if out, err := cmd.CombinedOutput(); err != nil {
+	if out, err := tooltest.NodeCombinedOutput(t, node, dir, "parser.ts"); err != nil {
 		t.Fatalf("generated TS member memo: %v\n%s", err, out)
 	}
 }

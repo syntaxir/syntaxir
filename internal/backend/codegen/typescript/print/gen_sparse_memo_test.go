@@ -89,9 +89,7 @@ func TestGeneratedTSSparseMemoControls(t *testing.T) {
 		if output, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("%s strict TypeScript control: %v\n%s", name, err, output)
 		}
-		cmd = exec.Command(node, "test.mjs")
-		cmd.Dir = path
-		output, err := cmd.CombinedOutput()
+		output, err := tooltest.NodeCombinedOutput(t, node, path, "test.mjs")
 		if err != nil {
 			t.Fatalf("%s TypeScript control: %v\n%s", name, err, output)
 		}

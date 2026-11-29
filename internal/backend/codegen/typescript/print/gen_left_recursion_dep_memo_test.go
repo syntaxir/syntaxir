@@ -1,15 +1,12 @@
 package print_test
 
 import (
-	"context"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
-	"time"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
@@ -113,11 +110,7 @@ func TestGeneratedTSLeftRecursionDependencyMemoLinear(t *testing.T) {
 		fmt.Fprintf(&main, "console.log(evals(g%[1]d, %[2]s), evals(g%[1]d, %[3]s), withinBudget(c%[1]d, %[4]s));\n", i, strconv.Quote(s.Input(80)), strconv.Quote(s.Input(160)), strconv.Quote(s.Input(10000)))
 	}
 	write("main.mjs", []byte(main.String()))
-	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, node, "main.mjs")
-	cmd.Dir = dir
-	out, err := cmd.CombinedOutput()
+	out, err := tooltest.NodeCombinedOutput(t, node, dir, "main.mjs")
 	if err != nil {
 		t.Fatalf("node: %v\n%s", err, out)
 	}

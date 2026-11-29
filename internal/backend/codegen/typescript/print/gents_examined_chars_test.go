@@ -1,7 +1,6 @@
 package print_test
 
 import (
-	"context"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
@@ -9,8 +8,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syntaxir.dev/sxir/internal/testing/tooltest"
 	"testing"
-	"time"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
@@ -78,15 +77,9 @@ func TestGeneratedTSExaminedCharacterComparisons(t *testing.T) {
 		}
 	}
 	write("main.mjs", main.String()+"const cases = ["+strings.Join(list, ", ")+"];\n"+tsExaminedCharsConsumer)
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, node, "main.mjs")
-	cmd.Dir = dir
-	var stderr strings.Builder
-	cmd.Stderr = &stderr
-	out, err := cmd.Output()
+	out, err := tooltest.NodeOutput(t, node, dir, "main.mjs")
 	if err != nil {
-		t.Fatalf("node: %v\n%s", err, stderr.String())
+		t.Fatalf("node: %v\n%s", err, tooltest.NodeStderr(err))
 	}
 	type exit struct {
 		Matched  bool

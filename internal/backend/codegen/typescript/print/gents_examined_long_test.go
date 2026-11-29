@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -99,13 +98,9 @@ func TestTSObservedExaminedEndsAreExact(t *testing.T) {
 	write("consumer.mjs", imports.String()+"const modules = ["+strings.Join(mods, ", ")+"];\n"+tsExaminedConsumer)
 	data, _ := json.Marshal(inputs)
 	write("inputs.json", string(data))
-	cmd := exec.Command(node, "consumer.mjs", "inputs.json")
-	cmd.Dir = dir
-	var stderr strings.Builder
-	cmd.Stderr = &stderr
-	out, err := cmd.Output()
+	out, err := tooltest.NodeOutput(t, node, dir, "consumer.mjs", "inputs.json")
 	if err != nil {
-		t.Fatalf("node: %v\n%s", err, stderr.String())
+		t.Fatalf("node: %v\n%s", err, tooltest.NodeStderr(err))
 	}
 
 	type report struct {

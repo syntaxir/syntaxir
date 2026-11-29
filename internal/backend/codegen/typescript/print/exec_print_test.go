@@ -1,7 +1,6 @@
 package print
 
 import (
-	"context"
 	"fmt"
 	"os"
 	"os/exec"
@@ -102,14 +101,11 @@ func TestPrintedFunctionsRun(t *testing.T) {
 		t.Errorf("tsc: %v\n%s\n%s", err, out, numbered(src))
 	}
 	// A printed loop that does not end as the interpreter's does must fail, not hang.
-	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
-	defer cancel()
-	cmd = exec.CommandContext(ctx, node, "main.ts")
-	cmd.Dir = dir
-	got, err := cmd.Output()
-	if err != nil {
-		t.Fatalf("node: %v\n%s", err, numbered(src))
+	res, err := tooltest.RunNodeScriptWithin(t, time.Minute, node, dir, "main.ts")
+	if err != nil || res.Code != 0 {
+		t.Fatalf("node: %v\n%s\n%s", err, res.Stderr, numbered(src))
 	}
+	got := []byte(res.Stdout)
 	if want := exectest.Want(m); string(got) != want {
 		t.Errorf("printed functions print\n%s\nthe interpreter\n%s\n%s", got, want, numbered(src))
 	}

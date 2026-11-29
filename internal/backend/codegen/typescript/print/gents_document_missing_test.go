@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -155,9 +154,7 @@ func tsDocumentInsertionMismatches(t *testing.T, node string, cases []codegentes
 	if typed {
 		args = append(args, "typed")
 	}
-	cmd := exec.Command(node, args...)
-	cmd.Dir = dir
-	out, err := cmd.CombinedOutput()
+	out, err := tooltest.NodeCombinedOutput(t, node, dir, args...)
 	if err != nil {
 		t.Fatalf("node: %v\n%s", err, codegentest.Clip(string(out), 0))
 	}

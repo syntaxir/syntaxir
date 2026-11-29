@@ -1,15 +1,12 @@
 package print_test
 
 import (
-	"context"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
-	"time"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
@@ -180,11 +177,7 @@ func tsStorePolicyCounts(t *testing.T, node string, limits bool, mutate func(str
 		fmt.Fprintf(&main, "console.log(evals(%[1]s, %[2]q, (o) => %[1]s.createDocument(%[3]s).document.parse(o)), evals(%[1]s, %[2]q, (o) => %[1]s.parseWithOptions(%[3]s, o)), evals(%[1]s, %[2]q, (o) => %[1]s.recognizeWithOptions(%[3]s, o)));\n", pkg, c.Rule, in)
 	}
 	write("main.mjs", []byte(main.String()))
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, node, "main.mjs")
-	cmd.Dir = dir
-	out, err := cmd.CombinedOutput()
+	out, err := tooltest.NodeCombinedOutput(t, node, dir, "main.mjs")
 	if err != nil {
 		t.Fatalf("node: %v\n%s", err, out)
 	}

@@ -116,15 +116,9 @@ func tsSpentUnits(t *testing.T, node string, cases []codegentest.Case, opts comm
 	data, _ := json.Marshal(inputs)
 	write("inputs.json", string(data))
 	write("spent.mjs", tsSpentHarness)
-	cmd := exec.Command(node, "spent.mjs", "inputs.json")
-	cmd.Dir = dir
-	out, err := cmd.Output()
+	out, err := tooltest.NodeOutput(t, node, dir, "spent.mjs", "inputs.json")
 	if err != nil {
-		var stderr []byte
-		if e, ok := err.(*exec.ExitError); ok {
-			stderr = e.Stderr
-		}
-		t.Fatalf("node: %v\n%s", err, stderr)
+		t.Fatalf("node: %v\n%s", err, tooltest.NodeStderr(err))
 	}
 	lines := strings.Split(strings.TrimSuffix(string(out), "\n"), "\n")
 	var res []string

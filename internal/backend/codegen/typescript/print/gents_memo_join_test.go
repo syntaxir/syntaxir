@@ -1,15 +1,12 @@
 package print_test
 
 import (
-	"context"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
-	"time"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
@@ -66,11 +63,7 @@ func TestGeneratedTSMemoJoin(t *testing.T) {
 		}
 	}
 	write("main.mjs", []byte(main.String()))
-	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, node, "main.mjs")
-	cmd.Dir = dir
-	out, err := cmd.CombinedOutput()
+	out, err := tooltest.NodeCombinedOutput(t, node, dir, "main.mjs")
 	if err != nil {
 		t.Fatalf("node: %v\n%s", err, out)
 	}
