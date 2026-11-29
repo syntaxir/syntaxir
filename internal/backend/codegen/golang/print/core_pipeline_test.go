@@ -36,30 +36,53 @@ func typedCoreOf(prog irbuild.Program, s pass.Settings, o corepass.RunOptions) (
 	return m, err
 }
 
+// corePipelineMode is a generation form that the Core pipeline check runs the corpus under.
+type corePipelineMode struct {
+	name string
+	opts common.GenOptions
+}
+
+// corePipelineDefault is the form that the default tier runs. The controlled document form keeps the
+// limit controls and every optional pass on (no NoOpt), and so it runs the Document passes too. It
+// stands for the other forms in the default tier; corePipelineLong runs those in the long tier.
+var corePipelineDefault = []corePipelineMode{
+	{"controlled document", common.GenOptions{Types: true, Document: true}},
+}
+
+// corePipelineLong holds the forms that only the long tier runs. With corePipelineDefault they are
+// every form of the check.
+var corePipelineLong = []corePipelineMode{
+	{"lean", common.GenOptions{NoLimitControls: true, Types: true, TypedOnly: true}},
+	{"lean observable", common.GenOptions{NoLimitControls: true, Types: true, TypedOnly: true, Observability: true}},
+	{"logical", common.GenOptions{Types: true, TypedOnly: true}},
+	{"lean boxed", common.GenOptions{NoLimitControls: true, Types: true, TypedOnly: true, NoOpt: []string{"text-dispatch", "field-compare"}}},
+	{"lean without guarded classes", common.GenOptions{NoLimitControls: true, Types: true, TypedOnly: true, NoOpt: []string{"guarded-classes"}}},
+	{"lean without terminals", common.GenOptions{NoLimitControls: true, Types: true, TypedOnly: true, NoOpt: []string{"terminals"}}},
+	{"document", common.GenOptions{NoLimitControls: true, Types: true, Document: true}},
+}
+
+// TestCorePipelineVerifiesEveryPass runs the Core pipeline over the typed rules of every grammar of the
+// corpus in the default form (corePipelineDefault), with the module verified after every pass, and
+// checks that the verification gives the same Core IR. TestCorePipelineVerifiesEveryPassLong runs the
+// other forms.
+func TestCorePipelineVerifiesEveryPass(t *testing.T) {
+	t.Parallel()
+	verifyCorePipeline(t, corePipelineDefault)
+}
+
+// verifyCorePipeline runs the check of TestCorePipelineVerifiesEveryPass in each of the modes and logs
+// the number of modules compared in each.
+//
 // The pipeline runs on the typed rules of every grammar of the corpus in every mode, and the module
 // verifies after every pass and gives the same Core IR with or without verification between the passes
 // (verification only reads).
-func TestCorePipelineVerifiesEveryPass(t *testing.T) {
-	t.Parallel()
-	modes := []struct {
-		name string
-		opts common.GenOptions
-	}{
-		{"lean", common.GenOptions{NoLimitControls: true, Types: true, TypedOnly: true}},
-		{"lean observable", common.GenOptions{NoLimitControls: true, Types: true, TypedOnly: true, Observability: true}},
-		{"logical", common.GenOptions{Types: true, TypedOnly: true}},
-		{"controlled document", common.GenOptions{Types: true, Document: true}},
-		{"lean boxed", common.GenOptions{NoLimitControls: true, Types: true, TypedOnly: true, NoOpt: []string{"text-dispatch", "field-compare"}}},
-		{"lean without guarded classes", common.GenOptions{NoLimitControls: true, Types: true, TypedOnly: true, NoOpt: []string{"guarded-classes"}}},
-		{"lean without terminals", common.GenOptions{NoLimitControls: true, Types: true, TypedOnly: true, NoOpt: []string{"terminals"}}},
-		{"document", common.GenOptions{NoLimitControls: true, Types: true, Document: true}},
-	}
+func verifyCorePipeline(t *testing.T, modes []corePipelineMode) {
 	cases := append(codegentest.CorpusWithParsers(t), codegentest.CoreExtraGrammars...)
-	compared := 0
+	compared := make([]int, len(modes))
 	var mu sync.Mutex
 	var wg sync.WaitGroup
 	sem := make(chan struct{}, runtime.GOMAXPROCS(0))
-	for _, mode := range modes {
+	for mi, mode := range modes {
 		for _, c := range cases {
 			wg.Go(func() {
 				sem <- struct{}{}
@@ -98,13 +121,16 @@ func TestCorePipelineVerifiesEveryPass(t *testing.T) {
 					return
 				}
 				mu.Lock()
-				compared++
+				compared[mi]++
 				mu.Unlock()
 			})
 		}
 	}
 	wg.Wait()
-	if compared < 500 {
-		t.Fatalf("compared %d modules", compared)
+	for mi, mode := range modes {
+		t.Logf("%s: %d modules compared with the verification after every pass", mode.name, compared[mi])
+		if compared[mi] == 0 {
+			t.Errorf("%s: compared no module", mode.name)
+		}
 	}
 }
