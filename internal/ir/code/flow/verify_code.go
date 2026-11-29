@@ -28,7 +28,7 @@ import (
 //   - a traced function (Attrs.Traced) reads no input in place (opsInPlace);
 //   - in a Document function (Attrs.Document), an in-place literal read is the whole condition of a
 //     branch whose alternative records the read (matchLit);
-//   - the operations of the runs that a Document parse resumes are in Node functions lowered for
+//   - the operations of the runs that a Document parse resumes are in functions lowered for
 //     Documents only, and a run starts at a positive site;
 //   - flow.inDocument is in functions lowered for Documents only;
 //   - the module's attributes are its tables (prim.Tables) or none, and each immediate that indexes
@@ -204,8 +204,8 @@ func (v *flowVerifier) call(c *code.Call) {
 			v.fail("%s site %d", c.Callee, w.Site)
 		}
 	case OpResumeStart, OpResumeOn, OpResumeMore, OpResumeNext, OpResumeBegin, OpResumeEnd, OpResumeFinish:
-		if !a.Node || !a.Document {
-			v.fail("%s outside a Node function lowered for Documents", c.Callee)
+		if !a.Document {
+			v.fail("%s outside a function lowered for Documents", c.Callee)
 		}
 		if r, ok := c.Imm.(prim.Resume); c.Callee == OpResumeStart && (!ok || r.Site <= 0) {
 			v.fail("%s site %d", c.Callee, r.Site)

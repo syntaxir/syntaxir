@@ -77,7 +77,7 @@ A backend cell is `✓` where the mechanism acts on every parser of the backend,
 | [R060](mechanisms/R060-chunked-document-input.md) | Chunked Document Input | Document text | ✓ | ✓ | ✓ | Partial | — | Partial | — | `sxir_reference_document_pieces` (reference) |
 | [R070](mechanisms/R070-document-memo-edits.md) | Document Memo Edits | Document memo edits of the engine | ✓ | ✓ | ✓ | — | — | — | — | none yet |
 | [R080](mechanisms/R080-lazy-code-point-offsets.md) | Lazy Code-Point Offsets | Code-point offsets of recognition and Documents | ✓ | ✓ | ✓ | — | — | — | — | none yet |
-| [R090](mechanisms/R090-moving-document-trees.md) | Moving Document Trees | Values that a Document reuses | ✓ | ✓ | ✓ | ✓ | — | Partial | — | none yet |
+| [R090](mechanisms/R090-moving-document-trees.md) | Moving Document Trees | Values that a Document reuses | ✓ | ✓ | ✓ | ✓ | — | ✓ | — | none yet |
 | [R130](mechanisms/R130-document-snapshot-record-sharing.md) | Document Snapshot Record Sharing | Document snapshots of the engine | ✓ | ✓ | ✓ | — | — | — | — | `sxir_snapshot_sharing_reference` (reference) |
 | [R140](mechanisms/R140-share-document-snapshot-child-runs.md) | Document Snapshot Child Run Sharing | Child runs of Document snapshots | ✓ | ✓ | ✓ | — | — | — | — | `sxir_snapshot_child_chunks_reference` (reference) |
 | [R150](mechanisms/R150-cache-snapshot-child-run-descriptors.md) | Cached Snapshot Child Descriptors | Records of Document snapshots | ✓ | ✓ | ✓ | — | — | — | — | none yet |

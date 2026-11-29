@@ -1,0 +1,232 @@
+package libgo
+
+import (
+	"fmt"
+	"unsafe"
+
+	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
+)
+
+// Moving the values of a typed Document (spec/runtime/documents.md, "Reuse Model"). A typed Document
+// parse reuses a memo entry or a run element after edits moved it, as a Node parse does: the
+// positions of its value then move by the shift of the edits. The values of a typed Document are
+// write-once, since results published earlier share them (TypedDocumentParse), so a move copies the
+// value with its positions moved, and the entry or the element keeps the copy. A copy preserves the
+// sharing within the value: a value that it reaches twice is copied once, also where it is reached in
+// its own form and in its public form (a *TMatch in a list and its TNode in a struct field). Moving
+// a value is work of the Document that a parse from scratch does not do, and counts no unit.
+
+// TMove is the move of a value of a typed Document parse by Shift. The values of the typed library
+// move here; the struct values of a grammar move in its TMover, which calls back for the values that
+// they hold.
+//
+// TMove is for generated parsers; not a stable API.
+type TMove struct {
+	Shift   int
+	p       *TParser
+	matches map[*TNode[string]]*TMatch
+	errors  map[*TErrorValue]*TError
+	missing map[*TMissingValue]*TMissing
+	seqs    map[*TSeq]*TSeq
+}
+
+// TMover copies the struct values of a grammar for a move (the generated typedDocumentMove).
+//
+// TMover is for generated parsers; not a stable API.
+type TMover interface {
+	// TMoveStruct returns the copy of the struct value v that the move m makes.
+	TMoveStruct(m *TMove, v TVal) TVal
+	// TMoveEnd forgets the copies of the move that ends.
+	TMoveEnd()
+}
+
+// tmove returns the copy of the value v with its positions moved by shift, or v if shift is 0 or v
+// holds no position.
+func (p *TParser) tmove(v any, shift int) any {
+	if shift == 0 || basicValue(v) {
+		return v
+	}
+	m := &p.move
+	m.p, m.Shift = p, shift
+	out := m.Value(v)
+	clear(m.matches)
+	clear(m.errors)
+	clear(m.missing)
+	clear(m.seqs)
+	if p.mover != nil {
+		p.mover.TMoveEnd()
+	}
+	return out
+}
+
+// typedMove makes the value of the memo entry e valid at its position after edits moved it
+// (memo.advance): the entry takes the moved copy of its value (TMove). It reports true, as every value
+// of the typed library moves.
+func (p *TParser) typedMove(e *tmemoEntry) bool {
+	if e.shift != 0 {
+		e.val = p.tmove(e.val, int(e.shift))
+		e.shift = 0
+	}
+	return true
+}
+
+// Span returns the range s moved.
+//
+// Span is for generated parsers; not a stable API.
+func (m *TMove) Span(s sxirinput.Span) sxirinput.Span {
+	return sxirinput.Span{Start: s.Start + m.Shift, End: s.End + m.Shift}
+}
+
+// Spans returns a copy of the ranges s moved, nil for nil.
+//
+// Spans is for generated parsers; not a stable API.
+func (m *TMove) Spans(s []sxirinput.Span) []sxirinput.Span {
+	if s == nil {
+		return nil
+	}
+	out := make([]sxirinput.Span, len(s))
+	for i, x := range s {
+		out[i] = m.Span(x)
+	}
+	return out
+}
+
+// Value returns the moved copy of the value v of the typed library.
+//
+// Value is for generated parsers; not a stable API.
+func (m *TMove) Value(v any) any {
+	switch x := v.(type) {
+	case *TMatch:
+		return m.match(x)
+	case *TError:
+		return m.error(x)
+	case *TMissing:
+		return m.missingValue(x)
+	case *TSeq:
+		return m.seq(x)
+	case TVal:
+		if x.TStruct() && m.p.mover != nil {
+			return m.p.mover.TMoveStruct(m, x)
+		}
+	}
+	if basicValue(v) {
+		return v
+	}
+	panic(fmt.Sprintf("internal error: a typed Document cannot move a value of type %T", v))
+}
+
+// match returns the moved copy of the string node x, which its TNode shares wherever it is reached.
+func (m *TMove) match(x *TMatch) *TMatch {
+	c := m.matchOf(&x.TNode)
+	c.fresh, c.Nt = x.fresh, x.Nt
+	return c
+}
+
+// matchOf returns the moved copy of the string node whose TNode is n.
+func (m *TMove) matchOf(n *TNode[string]) *TMatch {
+	if c, ok := m.matches[n]; ok {
+		return c
+	}
+	c := m.p.NewMatch(n.Start+m.Shift, n.End+m.Shift, n.Value, false)
+	if m.matches == nil {
+		m.matches = map[*TNode[string]]*TMatch{}
+	}
+	m.matches[n] = c
+	return c
+}
+
+// TMoveMatch returns the moved copy of the public form n of a string node (nil for nil): the TNode of
+// the copy of the node it belongs to, seen as an N. N has the layout of TNode[string]: it is the types
+// package's TNode[string] or a named node type of string nodes (see TMatchAs).
+//
+// TMoveMatch is for generated parsers; not a stable API.
+func TMoveMatch[N any](m *TMove, n *N) *N {
+	if n == nil {
+		return nil
+	}
+	return (*N)(unsafe.Pointer(&m.matchOf((*TNode[string])(unsafe.Pointer(n))).TNode))
+}
+
+func (m *TMove) error(x *TError) *TError {
+	c := m.errorOf(&x.TErrorValue)
+	c.fresh = x.fresh
+	return c
+}
+
+func (m *TMove) errorOf(e *TErrorValue) *TError {
+	if c, ok := m.errors[e]; ok {
+		return c
+	}
+	c := &TError{TErrorValue: TErrorValue{Span: m.Span(e.Span), Message: e.Message}}
+	if m.errors == nil {
+		m.errors = map[*TErrorValue]*TError{}
+	}
+	m.errors[e] = c
+	return c
+}
+
+// TMoveError returns the moved copy of the public form e of an error value (nil for nil), whose type E,
+// the types package's Error, has the layout of TErrorValue.
+//
+// TMoveError is for generated parsers; not a stable API.
+func TMoveError[E any](m *TMove, e *E) *E {
+	if e == nil {
+		return nil
+	}
+	return (*E)(unsafe.Pointer(&m.errorOf((*TErrorValue)(unsafe.Pointer(e))).TErrorValue))
+}
+
+func (m *TMove) missingValue(x *TMissing) *TMissing {
+	c := m.missingOf(&x.TMissingValue)
+	c.fresh = x.fresh
+	return c
+}
+
+func (m *TMove) missingOf(v *TMissingValue) *TMissing {
+	if c, ok := m.missing[v]; ok {
+		return c
+	}
+	c := &TMissing{TMissingValue: TMissingValue{Span: m.Span(v.Span), Expected: v.Expected, Message: v.Message}}
+	if m.missing == nil {
+		m.missing = map[*TMissingValue]*TMissing{}
+	}
+	m.missing[v] = c
+	return c
+}
+
+// TMoveMissing returns the moved copy of the public form v of a missing value (nil for nil), whose
+// type M, the types package's Missing, has the layout of TMissingValue.
+//
+// TMoveMissing is for generated parsers; not a stable API.
+func TMoveMissing[M any](m *TMove, v *M) *M {
+	if v == nil {
+		return nil
+	}
+	return (*M)(unsafe.Pointer(&m.missingOf((*TMissingValue)(unsafe.Pointer(v))).TMissingValue))
+}
+
+// seq returns the moved copy of the tuple or list x, with its elements and fields moved.
+func (m *TMove) seq(x *TSeq) *TSeq {
+	if c, ok := m.seqs[x]; ok {
+		return c
+	}
+	c := m.p.NewNode(x.Typ, x.Start+m.Shift, x.End+m.Shift, nil)
+	c.fresh, c.nt = x.fresh, x.nt
+	if m.seqs == nil {
+		m.seqs = map[*TSeq]*TSeq{}
+	}
+	m.seqs[x] = c
+	if x.Kids != nil {
+		c.Kids = m.p.NewVals(len(x.Kids))
+		for i, k := range x.Kids {
+			c.Kids[i] = m.Value(k)
+		}
+	}
+	if x.fields != nil {
+		c.fields = m.p.tfields(len(x.fields))
+		for _, f := range x.fields {
+			c.fields = append(c.fields, tfield{f.name, m.Value(f.val)})
+		}
+	}
+	return c
+}

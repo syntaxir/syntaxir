@@ -42,11 +42,12 @@ func (c *TypedDocumentCloneBase) ReleaseBase() {
 
 // TypedDocumentParse parses the Document d with the typed rule root and returns the value that publish
 // makes of the parse result. The values of a typed Document parse are write-once: they are published
-// as they are, and later parses reuse them, so publish must not write to them. a is the generated
-// code's allocation chunks.
+// as they are, and later parses reuse them, so publish must not write to them; a reused value that
+// edits moved is copied (TMove), with mover copying the struct values. a is the generated code's
+// allocation chunks.
 //
 // TypedDocumentParse is for generated parsers; not a stable API.
-func TypedDocumentParse[T any](d *Document, root *TRule, o parseOptions, a budgetControlSetter, publish func(any) T) (res T, err error) {
+func TypedDocumentParse[T any](d *Document, root *TRule, o parseOptions, a budgetControlSetter, mover TMover, publish func(any) T) (res T, err error) {
 	defer recoverParse(&res, &err)
 	if o.unit != d.State.unit {
 		return res, fmt.Errorf("document parse cannot change unit")
@@ -74,9 +75,17 @@ func TypedDocumentParse[T any](d *Document, root *TRule, o parseOptions, a budge
 			d.State.dropTypedMemo()
 		}
 	}()
-	p := &TParser{Parser: &Parser{Document: d.State}, TypedDocument: cache, memoSlots: cache.slots, memoGap: cache.memoGap}
-	p.setControl(o.control)
+	p := &TParser{Parser: &Parser{Document: d.State}, TypedDocument: cache, memoSlots: cache.slots, memoGap: cache.memoGap, mover: mover}
+	// The runs of the last parse: the records of the same text, which this parse takes over, or those
+	// of the text before the edits since, which it may resume once (Document.Parse).
 	p.edits, p.gen = d.State.edits, uint32(len(d.State.edits))
+	p.truns, p.tlastRuns = cache.runs, cache.runs
+	if p.truns != nil && cache.runGen == p.gen {
+		p.tlastRuns = nil
+	} else {
+		p.truns = map[runKey]*trunRecord{}
+	}
+	p.setControl(o.control)
 	if o.control != nil && o.control.limits.Memory != 0 {
 		o.control.attachTypedMemory(p, a)
 		// The parse reads none of what the Document retains as it counts: the Node memo table is not
@@ -112,6 +121,7 @@ func TypedDocumentParse[T any](d *Document, root *TRule, o parseOptions, a budge
 	}
 	err = typedDocumentError(parseErr)
 	cache.slots, cache.memoGap = p.memoSlots, p.memoGap
+	cache.runs, cache.runGen = p.truns, p.gen
 	completed = true
 	return res, err
 }

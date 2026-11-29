@@ -11,9 +11,45 @@ import (
 // documentClone emits the CloneValue path, which copies the private values retained
 // by a typed Document into independent values. Cloning uses an explicit task stack for recursive structs.
 func (t *TypedGen) documentClone(b *strings.Builder, result types.Ty) string {
+	return t.documentCopy(b, result, false)
+}
+
+// documentMove emits typedDocumentMove, the TMover of a typed Document: it copies the struct values
+// that edits moved, as CloneValue copies a published value, with their positions moved (TMove). The
+// values of the typed library that they hold in their public forms (string nodes, error and missing
+// values) are copied by the TMove, which shares each copy with the value's own form.
+func (t *TypedGen) documentMove(b *strings.Builder) {
+	t.documentCopy(b, types.TyTop, true)
+	b.WriteString(`func (c *typedDocumentMove) TMoveStruct(m *TMove, v TVal) TVal {
+ c.M = m
+ out, _ := c.toOpen(v).(TVal)
+ c.Finish()
+ return out
+}
+func (c *typedDocumentMove) TMoveEnd() {
+ c.M = nil
+ clear(c.Values)
+ clear(c.Slices)
+`)
+	for _, name := range t.structs {
+		fmt.Fprintf(b, " clear(c.seen%s)\n", name)
+	}
+	b.WriteString("}\n")
+}
+
+// documentCopy emits the copy of the values of a typed Document that documentClone (move false) or
+// documentMove (move true) emits, and returns the expression of the copy of value, of type result.
+func (t *TypedGen) documentCopy(b *strings.Builder, result types.Ty, move bool) string {
 	var methods, tasks strings.Builder
 	listNames := map[string]string{}
 	var lists []listConv
+	recv, helpers, prefix, pointer := "typedDocumentClone", &t.chelpers, "cv", "typedDocumentClonePointer"
+	// span is the copy of the range of the value v.
+	span := func(v string) string { return v + ".Span" }
+	if move {
+		recv, helpers, prefix, pointer = "typedDocumentMove", &t.mhelpers, "mv", "typedDocumentMovePointer"
+		span = func(v string) string { return "c.M.Span(" + v + ".Span)" }
+	}
 	var clone func(types.Ty, string) string
 	clone = func(x types.Ty, value string) string {
 		switch x := x.(type) {
@@ -29,17 +65,17 @@ func (t *TypedGen) documentClone(b *strings.Builder, result types.Ty) string {
 			}
 			return "c.toOpen(" + value + ")"
 		case common.Vrule:
-			return "c." + t.chelpers.get("cv", "rule "+x.Name, x) + "(" + value + ")"
+			return "c." + helpers.get(prefix, "rule "+x.Name, x) + "(" + value + ")"
 		case types.TupleTy:
 			if len(x.Elems) == 0 {
 				return value
 			}
-			return "c." + t.chelpers.get("cv", t.goType(x), x) + "(" + value + ")"
+			return "c." + helpers.get(prefix, t.goType(x), x) + "(" + value + ")"
 		case types.NodeTy:
 			if x.Name == "" && (x.Value == types.TyTop || x.Value == types.TyAny) {
 				return "c.toNode(" + value + ")"
 			}
-			return "c." + t.chelpers.get("cv", t.goType(x), x) + "(" + value + ")"
+			return "c." + helpers.get(prefix, t.goType(x), x) + "(" + value + ")"
 		case types.RecordTy:
 			return "c.toNode(" + value + ")"
 		case types.NamedTy:
@@ -59,9 +95,9 @@ func (t *TypedGen) documentClone(b *strings.Builder, result types.Ty) string {
 			switch optKind(t.goType(x.Elem)) {
 			case "":
 			case "tuple":
-				return "c." + t.chelpers.get("cv", t.goType(x), x) + "(" + value + ")"
+				return "c." + helpers.get(prefix, t.goType(x), x) + "(" + value + ")"
 			default:
-				return "typedDocumentClonePointer(c, " + value + ")"
+				return pointer + "(c, " + value + ")"
 			}
 			return clone(x.Elem, value)
 		case types.ListTy:
@@ -82,16 +118,21 @@ func (t *TypedGen) documentClone(b *strings.Builder, result types.Ty) string {
 	terminals := []struct{ name, goType, chunk string }{{"Match", "TNode[string]", "match"}, {"Error", "Error", "error"}}
 	if t.missing() {
 		terminals = append(terminals, struct{ name, goType, chunk string }{"Missing", "Missing", "missing"})
-		methods.WriteString(`func (c *typedDocumentClone) toErrorValue(v ErrorValue) ErrorValue {
+		fmt.Fprintf(&methods, `func (c *%s) toErrorValue(v ErrorValue) ErrorValue {
  switch v := v.(type) {
  case *Error: return c.toError(v)
  case *Missing: return c.toMissing(v)
  }
  return nil
 }
-`)
+`, recv)
 	}
 	for _, terminal := range terminals {
+		if move {
+			// The TMove copies them, sharing each copy with the copy of the value's own form.
+			fmt.Fprintf(&methods, "func (c *typedDocumentMove) to%[1]s(v *%[2]s) *%[2]s { return TMove%[1]s(c.M, v) }\n", terminal.name, terminal.goType)
+			continue
+		}
 		fmt.Fprintf(&methods, `func (c *typedDocumentClone) to%[1]s(v *%[3]s) *%[3]s {
  if v == nil { return nil }
  if old, ok := c.seen%[1]s[v]; ok { return old }
@@ -132,13 +173,13 @@ func (t *TypedGen) documentClone(b *strings.Builder, result types.Ty) string {
 		for _, f := range t.Info.Fields[name] {
 			deferred = deferred || containsStruct(f.T)
 		}
-		fmt.Fprintf(&methods, `func (c *typedDocumentClone) %[3]s(v *%[1]s) *%[1]s {
+		fmt.Fprintf(&methods, `func (c *%[6]s) %[3]s(v *%[1]s) *%[1]s {
  if v == nil { return nil }
  if old, ok := c.seen%[4]s[v]; ok { return old }
  out := astNew(&c.t%[4]s)
- out.%[2]s = v.%[2]s
+ out.Span = %[2]s
 %[5]s if c.seen%[4]s == nil { c.seen%[4]s = make(map[*%[1]s]*%[1]s) }; c.seen%[4]s[v] = out
-`, t.ref(name), "Span", convName(name), name, copyRanges(t, name))
+`, t.ref(name), span("v"), convName(name), name, copyRanges(t, name, move), recv)
 		target := &methods
 		if deferred {
 			methods.WriteString(" c.Tasks = append(c.Tasks, TypedDocumentCloneTask{Source: v, Target: out})\n return out\n}\n")
@@ -157,7 +198,7 @@ func (t *TypedGen) documentClone(b *strings.Builder, result types.Ty) string {
 		if !t.representable(u) {
 			continue
 		}
-		fmt.Fprintf(&methods, "func (c *typedDocumentClone) %s(v %s) %s {\n switch v := v.(type) {\n case *Error: return c.toError(v)\n", convName(name), t.ref(name), t.ref(name))
+		fmt.Fprintf(&methods, "func (c *%s) %s(v %s) %s {\n switch v := v.(type) {\n case *Error: return c.toError(v)\n", recv, convName(name), t.ref(name), t.ref(name))
 		seen := map[string]bool{"*Error": true}
 		if t.missing() {
 			methods.WriteString(" case *Missing: return c.toMissing(v)\n")
@@ -185,13 +226,13 @@ func (t *TypedGen) documentClone(b *strings.Builder, result types.Ty) string {
 	}
 	// Values of open types (node, any, joins without a Go type of their own) are cloned by
 	// their dynamic types.
-	methods.WriteString(`func (c *typedDocumentClone) toOpen(v any) any {
+	fmt.Fprintf(&methods, `func (c *%s) toOpen(v any) any {
  switch v := v.(type) {
  case *TNode[string]: return c.toMatch(v)
  case *TNode[any]: return c.toNode(v)
  case *Error: return c.toError(v)
  case []any: return c.toElems(v)
-`)
+`, recv)
 	if t.missing() {
 		methods.WriteString(" case *Missing: return c.toMissing(v)\n")
 	}
@@ -202,30 +243,30 @@ func (t *TypedGen) documentClone(b *strings.Builder, result types.Ty) string {
 		n, _ := t.G.Prog.Check.NodeTypeOf(name)
 		fmt.Fprintf(&methods, " case *%s: return %s\n", t.ref(name), clone(n, "v"))
 	}
-	methods.WriteString(` }
+	fmt.Fprintf(&methods, ` }
  return v
 }
-func (c *typedDocumentClone) toNode(v *TNode[any]) *TNode[any] {
+func (c *%[1]s) toNode(v *TNode[any]) *TNode[any] {
  if v == nil { return nil }
  if old, ok := c.Values[v]; ok { return old.(*TNode[any]) }
- out := &TNode[any]{Span: v.Span}
+ out := &TNode[any]{Span: %[2]s}
  c.Remember(v, out)
  if elems, ok := v.Value.([]any); ok { out.Value = c.toElems(elems) } else { out.Value = v.Value }
  return out
 }
-func (c *typedDocumentClone) toElems(v []any) []any {
+func (c *%[1]s) toElems(v []any) []any {
  out := make([]any, len(v))
  for i, x := range v { out[i] = c.toOpen(x) }
  return out
 }
-`)
+`, recv, span("v"))
 	// The helpers of value-model types and the list cloners (more may be added while writing them).
-	helpers := 0
+	written := 0
 	for i := 0; ; i++ {
-		for ; helpers < len(t.chelpers.order); helpers++ {
-			h := t.chelpers.order[helpers]
+		for ; written < len(helpers.order); written++ {
+			h := helpers.order[written]
 			g := t.goType(h.x)
-			fmt.Fprintf(&methods, "func (c *typedDocumentClone) %s(v %s) %s {\n", h.name, g, g)
+			fmt.Fprintf(&methods, "func (c *%s) %s(v %s) %s {\n", recv, h.name, g, g)
 			switch x := h.x.(type) {
 			case common.Vrule:
 				fmt.Fprintf(&methods, " return %s\n", clone(t.Vres[x.Name], "v"))
@@ -238,12 +279,18 @@ func (c *typedDocumentClone) toElems(v []any) []any {
 				}
 				methods.WriteString(" return out\n")
 			case types.NodeTy:
+				if x.Name != "" && move && x.Value == types.TyString {
+					// A string node of a named node type is a string node of the typed library seen as
+					// its type (TMatchAs), which the TMove copies.
+					methods.WriteString(" return TMoveMatch(c.M, v)\n")
+					break
+				}
 				if x.Name != "" {
 					// A node of a named node type clones the node it embeds.
 					fmt.Fprintf(&methods, " if v == nil { return nil }\n if old, ok := c.Values[v]; ok { return old.(%s) }\n out := &%s{}\n c.Remember(v, out)\n if u := %s; u != nil { out.TNode = *u }\n return out\n", g, g[1:], clone(x.Underlying(), "&v.TNode"))
 					break
 				}
-				fmt.Fprintf(&methods, " if v == nil { return nil }\n if old, ok := c.Values[v]; ok { return old.(%s) }\n out := &%s{Span: v.Span}\n c.Remember(v, out)\n out.Value = %s\n return out\n", g, g[1:], clone(x.Value, "v.Value"))
+				fmt.Fprintf(&methods, " if v == nil { return nil }\n if old, ok := c.Values[v]; ok { return old.(%s) }\n out := &%s{Span: %s}\n c.Remember(v, out)\n out.Value = %s\n return out\n", g, g[1:], span("v"), clone(x.Value, "v.Value"))
 			}
 			methods.WriteString("}\n")
 		}
@@ -253,7 +300,7 @@ func (c *typedDocumentClone) toElems(v []any) []any {
 		list := lists[i]
 		elem := t.goType(list.elem)
 		value := clone(list.elem, "item")
-		fmt.Fprintf(&methods, `func (c *typedDocumentClone) %[1]s(v []%[2]s) []%[2]s {
+		fmt.Fprintf(&methods, `func (c *%[4]s) %[1]s(v []%[2]s) []%[2]s {
  if v == nil { return nil }
  key := DocumentSliceKey{Length: len(v), Capacity: cap(v)}
  if cap(v) > 0 { key.First = &v[:1][0] }
@@ -263,18 +310,27 @@ func (c *typedDocumentClone) toElems(v []any) []any {
  for i, item := range v { out[i] = %[3]s }
  return out
 }
-`, list.name, elem, value)
+`, list.name, elem, value, recv)
 	}
-	b.WriteString(`// typedDocumentClone publishes independent values without exposing cached nodes.
+	var seen []string
+	if move {
+		b.WriteString(`// typedDocumentMove copies the struct values of a typed Document that edits moved (TMover).
+type typedDocumentMove struct {
+ TypedDocumentCloneBase
+ M *TMove
+`)
+	} else {
+		b.WriteString(`// typedDocumentClone publishes independent values without exposing cached nodes.
 type typedDocumentClone struct {
  TypedDocumentCloneBase
  match astChunk[TNode[string]]
  error astChunk[Error]
 `)
-	seen := []string{"Match", "Error"}
-	if t.missing() {
-		b.WriteString(" missing astChunk[Missing]\n")
-		seen = append(seen, "Missing")
+		seen = []string{"Match", "Error"}
+		if t.missing() {
+			b.WriteString(" missing astChunk[Missing]\n")
+			seen = append(seen, "Missing")
+		}
 	}
 	seen = append(seen, t.structs...)
 	for _, name := range t.structs {
@@ -293,15 +349,31 @@ type typedDocumentClone struct {
 	for _, list := range lists {
 		fmt.Fprintf(b, " %sChunk astChunk[%s]\n", list.name, t.goType(list.elem))
 	}
-	b.WriteString(`}
-func (c *typedDocumentClone) Finish() {
+	if move && t.G.chunksInLib {
+		// MemoryBytes counts the copies for the memory limit of the parse (tslabs.MemoryBytes); the
+		// local chunk helpers of the measurement references do not count.
+		var chunks []string
+		for _, name := range t.structs {
+			chunks = append(chunks, "c.t"+name+".MemoryBytes()")
+		}
+		for _, list := range lists {
+			chunks = append(chunks, "c."+list.name+"Chunk.MemoryBytes()")
+		}
+		if len(chunks) == 0 {
+			chunks = []string{"0"}
+		}
+		b.WriteString("}\nfunc (c *typedDocumentMove) MemoryBytes() uint64 { return " + strings.Join(chunks, " + ") + " }\n")
+	} else {
+		b.WriteString("}\n")
+	}
+	fmt.Fprintf(b, `func (c *%s) Finish() {
  for len(c.Tasks) > 0 {
   i := len(c.Tasks)-1
   task := c.Tasks[i]
   c.Tasks[i] = TypedDocumentCloneTask{}
   c.Tasks = c.Tasks[:i]
   switch v := task.Source.(type) {
-`)
+`, recv)
 	b.WriteString(tasks.String())
 	b.WriteString(`
  default: _ = v
@@ -309,15 +381,15 @@ func (c *typedDocumentClone) Finish() {
  }
  c.Control.Check()
 }
-func (c *typedDocumentClone) Release() {
- c.ReleaseBase()
 `)
-	for _, name := range seen {
-		fmt.Fprintf(b, " c.seen%s = nil\n", name)
+	if !move {
+		b.WriteString("func (c *typedDocumentClone) Release() {\n c.ReleaseBase()\n")
+		for _, name := range seen {
+			fmt.Fprintf(b, " c.seen%s = nil\n", name)
+		}
+		b.WriteString("\n}\n")
 	}
-	b.WriteString(`
-}
-func typedDocumentClonePointer[T any](c *typedDocumentClone, v *T) *T {
+	fmt.Fprintf(b, `func %[1]s[T any](c *%[2]s, v *T) *T {
  if v == nil { return nil }
  if old, ok := c.Values[v]; ok { return old.(*T) }
  out := new(T)
@@ -325,15 +397,19 @@ func typedDocumentClonePointer[T any](c *typedDocumentClone, v *T) *T {
  c.Remember(v, out)
  return out
 }
-`)
+`, pointer, recv)
 	b.WriteString(methods.String())
 	return publication
 }
 
-// copyRanges returns the statement of the clone of the struct name that copies the ranges it keeps.
-func copyRanges(t *TypedGen, name string) string {
+// copyRanges returns the statement of the clone of the struct name that copies the ranges it keeps,
+// moved by the move c.M if move.
+func copyRanges(t *TypedGen, name string, move bool) string {
 	if !t.hasRanges(name) {
 		return ""
+	}
+	if move {
+		return " out.TMoveRanges(v, c.M)\n"
 	}
 	return " out.TCopyRanges(v)\n"
 }

@@ -1,4 +1,4 @@
-protocol 37
+protocol 38
 const BaseString untyped int = 0
 const ExpFar ExpID = 536870912
 const IdAny ExpID = 0
@@ -87,6 +87,9 @@ func TFreshNode(any) any
 func TKid([]any, int) any
 func TListOf([]any) any
 func TMatchAs[N any](*TMatch) *N
+func TMoveError[E any](*TMove, *E) *E
+func TMoveMatch[N any](*TMove, *N) *N
+func TMoveMissing[M any](*TMove, *M) *M
 func TParseResolved[T any](*TRule, string, parseOptions, any, func(any) T) (T, error)
 func TParse[T any](*TRule, string, []syntaxir.dev/sxir/pkg/runtime.ParseOption, any, func(any) T) (T, error)
 func TPtr[T any](*T) any
@@ -102,7 +105,7 @@ func TSetNodeType(any, uint16) any
 func TraceRule(*Rule) *Rule
 func TraceRules([]*Rule) []*Rule
 func TraceTRules([]*TRule) []*TRule
-func TypedDocumentParse[T any](*Document, *TRule, parseOptions, budgetControlSetter, func(any) T) (T, error)
+func TypedDocumentParse[T any](*Document, *TRule, parseOptions, budgetControlSetter, TMover, func(any) T) (T, error)
 func UnboxNode(*syntaxir.dev/sxir/pkg/runtime/value.Node) any
 func UnboxValue(any) any
 method (*ActCtx) ActionCastFailed(any, *FieldType, int, int) any
@@ -298,6 +301,9 @@ method (*TMissing) TStruct() bool
 method (*TMissing) TText() (string, bool)
 method (*TMissingValue) TSetSpan(int, int)
 method (*TMissingValue) TSpan() (int, int)
+method (*TMove) Span(syntaxir.dev/sxir/pkg/runtime/input.Span) syntaxir.dev/sxir/pkg/runtime/input.Span
+method (*TMove) Spans([]syntaxir.dev/sxir/pkg/runtime/input.Span) []syntaxir.dev/sxir/pkg/runtime/input.Span
+method (*TMove) Value(any) any
 method (*TNode) TSetSpan(int, int)
 method (*TNode) TSpan() (int, int)
 method (*TParser) ActionBinary(int, any, any) (any, any)
@@ -356,6 +362,13 @@ method (*TParser) Predicate(func(*TActCtx) (any, any)) bool
 method (*TParser) PushKid(any)
 method (*TParser) RecoverAttr(tmatcher, tmatcher, bool) (any, bool)
 method (*TParser) Reset(Mark)
+method (*TParser) ResumeBegin(*TRunState)
+method (*TParser) ResumeEnd(*TRunState, bool, any)
+method (*TParser) ResumeFinish(*TRunState)
+method (*TParser) ResumeMore(*TRunState) bool
+method (*TParser) ResumeNext(*TRunState) (any, bool)
+method (*TParser) ResumeOn() bool
+method (*TParser) ResumeStart(int, int, int, bool) *TRunState
 method (*TParser) RunBegin(int, bool, bool)
 method (*TParser) ScanKids(int, int, int, int) []any
 method (*TParser) ScopeValue(Shaper, any, int) any
@@ -423,7 +436,8 @@ type Parser struct{Control *BudgetControl; Units uint64; UnitsCheck uint64; Obse
 type Rule struct{Id int; Name string; Scope []string; Body func(*Parser, int) (*syntaxir.dev/sxir/pkg/runtime/value.Node, bool); Action func(*ActCtx) (any, any); Value Shaper; NodeType string; OpNodeType string; Memo bool; Leader bool; Missing bool; Rec bool; Cycle int32; DocMemo bool; Positional bool; Seen int; OperatorsRule *OperatorsRule; Novalue bool; Splice bool; Where string; Vars []string}
 type RuleExtra struct{Id int; Where string; NodeType string; OpNodeType string; Cycle int32}
 type RuleSpec struct{Name string; Value *Shaper; Flags uint8; Seen int32; Scope uint16; Vars uint16}
-type RunState struct{Min int; Max int; Shiftable bool; Done bool; Moved bool; Prefixed bool; Count int; EditStart int; EditEnd int; EditDelta int; K int; J int; T int; Seek int; Barred int; ElemStart int; OuterExamined int; OuterLow int; Mark ExpMark}
+type RunState = RunStateOf[*syntaxir.dev/sxir/pkg/runtime/value.Node]
+type RunStateOf[V any] struct{Min int; Max int; Shiftable bool; Done bool; Moved bool; Prefixed bool; Count int; EditStart int; EditEnd int; EditDelta int; K int; J int; T int; Seek int; Barred int; ElemStart int; OuterExamined int; OuterLow int; Mark ExpMark}
 type Shaper struct{Elems bool; K int; Mode singleMode; Tuple bool; Shared bool}
 type StreamPull[T any] struct{}
 type TActCtx struct{P *TParser; F *TCaptureFrame; Start int; End int; Cbase int; Lhs any; Rhs any; Op any; Value any}
@@ -433,6 +447,8 @@ type TErrorValue struct{syntaxir.dev/sxir/pkg/runtime/input.Span; Message string
 type TMatch struct{TNode[string]; Nt uint16}
 type TMissing struct{TMissingValue}
 type TMissingValue struct{syntaxir.dev/sxir/pkg/runtime/input.Span; Expected string; Message string}
+type TMove struct{Shift int}
+type TMover interface{TMoveEnd(); TMoveStruct(*TMove, TVal) TVal}
 type TNode[T any] struct{syntaxir.dev/sxir/pkg/runtime/input.Span; Value T}
 type TOperand struct{V any; Str string; IsStr bool}
 type TOperatorsRule struct{Skip tmatcher; Operands []*TOperatorsRuleLine; Prefix []*TOperatorsRuleOp; Led []*TOperatorsRuleOp}
@@ -441,6 +457,7 @@ type TOperatorsRuleOp struct{Id int; Kind string; Assoc string; Level int; Line 
 type TParser struct{*Parser; Ext any; Where string; Frame *TCaptureFrame; Trail []tundo; Created []TVal; KidStack []any; TypedDocument *typedDocumentState}
 type TPubHooks struct{Match func(*TNode[string]) any; Error func(*TErrorValue) any; Missing func(*TMissingValue) any; Node func(*TNode[any]) any; Back func(any) any}
 type TRule struct{*Rule; Body func(*TParser, int) (any, bool); Action func(*TActCtx) (any, any); OperatorsRule *TOperatorsRule; Entry func(*TParser) (any, bool); Nt uint16; OpNt uint16}
+type TRunState = RunStateOf[any]
 type TSeq struct{syntaxir.dev/sxir/pkg/runtime/input.Span; Typ string; Kids []any}
 type TVal interface{TField(string) (any, bool); TFresh() bool; TKids() []any; TName() string; TSetFresh(bool); TSetSpan(int, int); TSpan() (int, int); TStruct() bool; TText() (string, bool)}
 type TerminalProgram struct{Code []uint16; Classes []*Class; Literals []TerminalText}

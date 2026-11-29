@@ -1282,7 +1282,7 @@ type resumeRun struct {
 // begins. It returns nil if the lowering does not resume n: a skip-run site keeps no run, as in the
 // engine. A projected repetition keeps the projected values of its elements in its run.
 func (l *lowerer) resumeBegin(n *core.Repeat) *resumeRun {
-	if !l.opts.Resume || !l.opts.Document || !l.opts.Node || n.Resume == 0 || n.Site != 0 {
+	if !l.opts.Resume || !l.opts.Document || n.Resume == 0 || n.Site != 0 {
 		return nil
 	}
 	rr := &resumeRun{on: l.decl("x", prim.TypeBool), r: l.decl("x", prim.TypeRun)}

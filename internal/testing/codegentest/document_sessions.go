@@ -328,3 +328,157 @@ func main() {
 	}
 }
 `
+
+// TypedDocumentSessions are the cases of typed Document reuse: the shared sessions
+// (DocumentSessions), which a typed Document parses with the grammar's default types, and sessions
+// of grammars whose typed values hold positions in structs, named node types, lists, tuples and the
+// ranges that structs keep, so that the parses after an edit reuse entries whose values move, and
+// long repetitions resume their runs. Document.ParseValue reuses the results and the runs that Parse
+// reuses (spec/runtime/documents.md, Reuse Model), so a typed Document's transcript is the engine's.
+func TypedDocumentSessions() []DocumentSession {
+	var out []DocumentSession
+	for _, s := range DocumentSessions {
+		s.Name = "shared " + s.Name
+		out = append(out, s)
+	}
+	const typedList = `type Item = { Name string }
+type Pair = { Key Item; At node[string] }
+@start
+rule main = first:pair rest:(-"," p:pair)* $$ => concat(list($first), map($rest, (e) => e.$p))
+rule pair Pair = k:item "=" v:value => Pair{Key: $k, At: $v}
+rule item Item = n:[a-z]+ #atomic => Item{Name: text($n)}
+rule value = [0-9]+ #atomic`
+	const namedNodes = `type Name = node[string]
+type Num = node[string]
+type Expr ~ Name | Num
+@start
+rule main []Expr = xs:(e:expr ";")* $$ => map($xs, (x) => x.$e)
+rule expr Expr = name / num
+rule name Name = t:[a-z]+ #atomic => Name{$t}
+rule num Num = t:[0-9]+ #atomic => Num{$t}`
+	// A struct keeps the range of a list that an action reads from a field of it (Row.Cells), which moves
+	// with the struct and gives the struct that the action makes its range.
+	const ranges = `type Cell = { V string }
+type Row = { Cells []Cell }
+type Wrap = { Cells []Cell; N int }
+@start
+rule main []Wrap = ws:wrap* $$ => $ws.Value
+rule wrap Wrap = "<" " "* r:row ";" => Wrap{Cells: $r.Cells, N: len($r.Cells)}
+rule row Row = cs:cell+ => Row{Cells: $cs.Value}
+rule cell Cell = c:[a-z] #atomic => Cell{V: text($c)}`
+	out = append(out,
+		// The value of c is a node, which moves where the entry of c moves.
+		DocumentSession{Name: "moved node", Grammar: "@start\nrule main = x:c? y:c? $$ => ($x.(_) == nil) && ($y.(_) == nil) && nil == nil && !(nil != $x.(_))\nrule c = [a-z]\n",
+			Text: "a", Steps: []DocumentStep{parse, edit(0, 0, "a"), parse, edit(1, 1, "b"), parse}},
+		DocumentSession{Name: "moved structs", Grammar: typedList, Text: "a=1,bc=22,d=3",
+			Steps: []DocumentStep{parse, edit(0, 0, "x"), parse, edit(5, 5, "9"), parse, edit(0, 1, ""), parse, edit(13, 13, ",zz=4"), parse}},
+		DocumentSession{Name: "moved structs bytes", Grammar: strings.ReplaceAll(typedList, "[a-z]", "[a-zé]"), Text: "é=1,bc=22,d=3", Bytes: true,
+			Steps: []DocumentStep{parse, edit(0, 2, "x"), parse, edit(0, 0, "éé"), parse}},
+		DocumentSession{Name: "moved named nodes", Grammar: namedNodes, Text: "ab;12;c;3;",
+			Steps: []DocumentStep{parse, edit(0, 0, "x"), parse, edit(3, 3, "4"), parse, edit(10, 10, "q;"), parse}},
+		DocumentSession{Name: "moved ranges", Grammar: ranges, Text: "<ab;< cd;<efg;",
+			Steps: []DocumentStep{parse, edit(1, 1, " "), parse, edit(0, 0, "<x;"), parse, edit(5, 6, ""), parse}},
+		// The runs of at least 16 elements resume across one edit, reusing the elements before it and,
+		// back in step after it, the moved elements after it.
+		DocumentSession{Name: "runs of structs", Grammar: typedList, Text: strings.Repeat("ab=12,", 20) + "c=3",
+			Steps: []DocumentStep{parse, edit(6, 6, "x=1,"), parse, edit(0, 0, "q=2,"), parse, edit(30, 32, "7"), parse, parse}},
+		DocumentSession{Name: "runs of named nodes", Grammar: namedNodes, Text: strings.Repeat("ab;12;", 12),
+			Steps: []DocumentStep{parse, edit(6, 6, "x;"), parse, edit(0, 0, "7;"), parse, edit(40, 42, "zz"), parse, parse}},
+	)
+	return out
+}
+
+// RunTypedDocumentSessionGo returns the transcript of the session on the typed Document of the
+// generated Go parser (Document.ParseValue): for each parse, the evaluated and reused counts of the
+// Document's statistics, the compute units that the parse reports (WithComputeReport) and whether it
+// failed, the columns of DocumentSessionLine but the end. With convert, the parser converts the
+// Node results of the Document (common.GenOptions.ConvertTypes). The program fails where a value
+// or an error differs from those of ParseValue on the Document's text, which a parse from scratch
+// returns.
+func RunTypedDocumentSessionGo(t *testing.T, s DocumentSession, convert bool) string {
+	t.Helper()
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte(GoMod("fixture")), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	code := GeneratePackageIn(t, dir, "fixture", "p", s.Parse(t), common.GenOptions{Start: "main", Document: true, Types: true, ConvertTypes: convert})
+	if direct := strings.Contains(code, "TypedDocumentParse("); direct == convert {
+		t.Fatalf("%s: the typed Document parses directly: %v, want %v", s.Name, direct, !convert)
+	}
+	if err := os.MkdirAll(filepath.Join(dir, "main"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "main", "main.go"), []byte(strings.Replace(typedDocumentSessionGo, "SCRIPT", strconv.Quote(s.Script()), 1)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command("go", "run", "./main")
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), "GOTOOLCHAIN=local")
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("go run: %v\n%s", err, out)
+	}
+	return string(out)
+}
+
+// typedDocumentSessionGo is the program that runs a session on the typed Document of a generated Go
+// parser.
+const typedDocumentSessionGo = `package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"reflect"
+
+	p "fixture/p"
+	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
+)
+
+const data = SCRIPT
+
+type step struct {
+	Start, End, Times int
+	Text              string
+	Parse             bool
+}
+
+var c struct {
+	Text  string
+	Bytes bool
+	Steps []step
+}
+
+func main() {
+	if err := json.Unmarshal([]byte(data), &c); err != nil {
+		panic(err)
+	}
+	unit := p.CodePoints
+	if c.Bytes {
+		unit = p.Bytes
+	}
+	d, err := p.NewDocument(c.Text, p.WithUnit(unit))
+	if err != nil {
+		panic(err)
+	}
+	k := 0
+	for _, s := range c.Steps {
+		if !s.Parse {
+			for range s.Times {
+				if err := d.Edit(s.Start, s.End, s.Text); err != nil {
+					panic(err)
+				}
+			}
+			continue
+		}
+		var units uint64
+		v, err := d.ParseValue(sxirruntime.WithComputeReport(&units))
+		want, wantErr := p.ParseValue(d.Text(), p.WithUnit(unit))
+		if !reflect.DeepEqual(v, want) || fmt.Sprint(err) != fmt.Sprint(wantErr) {
+			panic(fmt.Sprintf("parse %d of %q: %#v, %v; from scratch %#v, %v", k, d.Text(), v, err, want, wantErr))
+		}
+		st := d.Stats()
+		fmt.Println(st.Evaluated, st.Reused, units, err != nil)
+		k++
+	}
+}
+`

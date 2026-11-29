@@ -212,16 +212,16 @@ row includes what its backends print into packages of their own.
 | exprLed |  |  | `[missing, units]` |  |
 | exprRhs |  |  | `[missing, units]` |  |
 | memoAdvance | `[document, units]` `[document]` | `[document, units]` `[document]` | `[document, units]` `[document]` | `[document]` |
-| runStart | `[document, units]` |  | `[budget, document]` | `[document, units]` |
-| runMore | `[document, units]` |  | `[budget, document]` | `[document, units]` |
-| runReuse | `[document, units]` |  | `[budget, document]` | `[document, units]` |
-| runPrefix | `[document, units]` |  | `[budget, document]` | `[document, units]` |
-| runResync | `[document, units]` |  | `[budget, document]` | `[document, units]` |
-| runTail | `[document, units]` |  | `[budget, document]` | `[document, units]` |
-| runNext | `[document, units]` |  | `[budget, document]` | `[document, units]` |
-| runBegin | `[document, units]` |  | `[budget, document]` | `[document, units]` |
-| runEnd | `[document, units]` |  | `[budget, document]` | `[document, units]` |
-| runFinish | `[document, units]` |  | `[budget, document]` | `[document, units]` |
+| runStart | `[document, units]` | `[document, units]` | `[budget, document]` | `[document, units]` |
+| runMore | `[document, units]` | `[document, units]` | `[budget, document]` | `[document, units]` |
+| runReuse | `[document, units]` | `[document, units]` | `[budget, document]` | `[document, units]` |
+| runPrefix | `[document, units]` | `[document, units]` | `[budget, document]` | `[document, units]` |
+| runResync | `[document, units]` | `[document, units]` | `[budget, document]` | `[document, units]` |
+| runTail | `[document, units]` | `[document, units]` | `[budget, document]` | `[document, units]` |
+| runNext | `[document, units]` | `[document, units]` | `[budget, document]` | `[document, units]` |
+| runBegin | `[document, units]` | `[document, units]` | `[budget, document]` | `[document, units]` |
+| runEnd | `[document, units]` | `[document, units]` | `[budget, document]` | `[document, units]` |
+| runFinish | `[document, units]` | `[document, units]` | `[budget, document]` | `[document, units]` |
 | equal | `[]` | `[]` | `[]` | `[]` |
 | index | `[]` | `[]` | `[]` | `[]` |
 | binary | `[]` | `[]` | `[]` | `[]` |

@@ -111,7 +111,7 @@ var mechanisms = []Mechanism{
 	{ID: "R080", Title: "Lazy Code-Point Offsets", Page: "R080-lazy-code-point-offsets.md",
 		Scope: "Code-point offsets of recognition and Documents", Full: Engines},
 	{ID: "R090", Title: "Moving Document Trees", Page: "R090-moving-document-trees.md",
-		Scope: "Values that a Document reuses", Full: Engines | On(BackendGoNode), Partial: On(BackendTypedGo)},
+		Scope: "Values that a Document reuses", Full: Engines | On(BackendGoNode) | On(BackendTypedGo)},
 	{ID: "R130", Title: "Document Snapshot Record Sharing", Page: "R130-document-snapshot-record-sharing.md",
 		Scope: "Document snapshots of the engine", Full: Engines},
 	{ID: "R140", Title: "Document Snapshot Child Run Sharing", Page: "R140-share-document-snapshot-child-runs.md",

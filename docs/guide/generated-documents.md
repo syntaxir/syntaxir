@@ -35,7 +35,8 @@ values in `[]any` and `[]*Node` fields, while preserving cycles and repeated ref
 Overlapping slice views with different lengths or capacities are copied independently; arbitrary mutable action
 values such as maps remain shared. `ParseStats` counts the rule evaluations (`Evaluated`) and reuses (`Reused`) of the last parse: the memo
 results it reused (`MemoHits`) and the elements of long repetitions it resumed (`ResumedElements`), as the
-engine's `Document` counts them. `ParseValue` keeps a typed memo of its own and resumes no repetitions.
+engine's `Document` counts them. `ParseValue` keeps a typed memo and repetition records of its own, which it reuses
+and resumes as `Parse` does, so its `Stats` and compute units are those of `Parse`.
 
 ## What Is Kept Between Parses
 
@@ -47,9 +48,9 @@ returned earlier carries the new positions in the nodes that the parse reused: t
 to keep a tree as it was. `Edit`
 applies itself at once only to the results at the text it replaced; a later parse moves any other result when it
 looks the result up, so an edit costs time in proportion to those results and to its distance from the previous
-edit, not to the size of the memo. A typed Document keeps its results
-the same way and reuses a moved result only when its value is a basic value, a boolean, a number or a string; every
-other value, such as a struct or a list, is evaluated again. The generated batch functions remain available. `-document` can be combined with `-types`: eligible
+edit, not to the size of the memo. A typed Document keeps its results the same way; since the values of its earlier
+results stay unchanged, it reuses a moved result as a copy of its value with the positions moved, which preserves the
+values the copy shares within it. The generated batch functions remain available. `-document` can be combined with `-types`: eligible
 grammars use direct typed matching with a private memo and fresh invocation arenas. A typed result is
 read-only and shared, as Node values are: later parses reuse the values of earlier results, so a result can share
 values with the Document and with other results. Modifying a result can change what later parses return, including
@@ -93,7 +94,7 @@ the current text as UTF-8: the exact bytes in `Bytes`, invalid bytes included, a
 from a trace callback of a parse returns an error. Like the Go `Document`, it keeps the memoized results that
 the edits leave valid and the runs of long repetitions, and reuses them in the next `parse` and `parseValue`;
 `stats()` returns `{ evaluated, reused, memoHits, resumedElements }` for the last parse, the same counts as
-Go's `Stats` after `Parse`; Go's typed `ParseValue` keeps its own memo and can count differently. With
+Go's `Stats` after `Parse` or `ParseValue`. With
 `-observability`, `parse` takes the `trace` and `profile` options of `parse`: a reused result is reported as a
 memo hit, so a profile's evaluations and memo hits are the `evaluated` and `memoHits` of `stats()`. A returned tree can share nodes with later results, so do not
 mutate a tree while the Document is in use.

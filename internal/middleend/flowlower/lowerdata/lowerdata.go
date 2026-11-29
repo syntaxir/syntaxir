@@ -111,8 +111,8 @@ type Options struct {
 	// Document's. The Flow verifier rejects an in-place read without one in a function lowered with it (flow.Attrs.Document).
 	Document bool
 	// Resume lowers the repetitions that a Document parse resumes (core.Repeat.Resume) with the
-	// operations of their runs (flow.resumeStart and the rest), in the Node functions of a lowering for
-	// Documents: the generators set it for a parser with Documents. A lowering that records the examined
+	// operations of their runs (flow.resumeStart and the rest), in the Node and the typed functions of
+	// a lowering for Documents: the generators set it for a parser with Documents. A lowering that records the examined
 	// input only for observed parses (Traced) sets Document without it, since those parses keep no runs.
 	Resume bool
 	// Traced lowers the traced copy of a rule that an observed parse runs (flow.Attrs.Traced): every read of the

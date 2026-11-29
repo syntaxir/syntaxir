@@ -169,9 +169,7 @@ const (
   grammar with `#missing` also exports `WithMissingTokens`: a positive limit inserts missing tokens in
   `Parse`, `ParseRule`, `Recognize`, the stream parses and the parses of a Document, and with `-types`
   in their typed counterparts (`ParseValue`, `ParseRuleValue`, `ParseStreamValue`, `IterateValue` and
-  `Document.ParseValue`), with the results and diagnostics of the engine, and, apart from `Document.ParseValue`, its
-  compute units: `Document.ParseValue` keeps a typed memo of its own and resumes no runs, so its units follow
-  [Compatibility and Support](documents.md#compatibility-and-support). A Document takes the limit at
+  `Document.ParseValue`), with the results, diagnostics and compute units of the engine. A Document takes the limit at
   construction ([Missing Tokens](documents.md#missing-tokens)), and a stream has one limit
   ([Missing Tokens](streaming.md#missing-tokens)). A parser is
   generated with limit controls unless it opts out (`-no-limits`, `NoLimitControls`), and one generated
@@ -326,7 +324,8 @@ API.
   that it resumed (`ResumedElements`). `Parse` reuses and resumes them by the rules of
   the engine's [Reuse Model](documents.md#reuse-model), so its `Stats` equal the
   engine's after the same grammar, text and edits. `ParseValue` keeps its own typed
-  memo and resumes no repetitions, so the `Stats` after it can differ.
+  memo and repetition records, which it reuses and resumes by the same rules, so the
+  `Stats` and the compute units after it are those after `Parse`.
 - A parse returns what a parse of the whole current text returns. An interruption
   discards memo history so that a later call can retry.
 - A `Document` is for one goroutine. A returned tree can share nodes with later
@@ -364,8 +363,8 @@ and, with `-types`, `parseValue(options?)`.
   returns `{ evaluated, reused, memoHits, resumedElements }`, the rule evaluations,
   the reused results, and among them the memo hits and the resumed elements of
   repetitions of the last parse, which equal the Go `Stats` after `Parse` of the same
-  grammar, text and edits; `parseValue` converts the result of such a parse. The Go
-  `ParseValue` keeps its own typed memo, so the Go `Stats` after it can differ.
+  grammar, text and edits, and after `ParseValue`; `parseValue` converts the result of
+  such a parse.
 - A returned tree can share nodes with the results of later parses, so mutating it
   can change what they contain. A reused result whose position an edit moved is
   returned in copies, which leave earlier trees unchanged.

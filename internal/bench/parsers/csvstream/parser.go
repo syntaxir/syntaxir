@@ -619,4 +619,4 @@ fail:
 
 var streamRule *rt.Rule
 
-const _ = rt.Protocol37
+const _ = rt.Protocol38

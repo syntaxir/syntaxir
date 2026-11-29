@@ -633,8 +633,8 @@ when the call tested the end: an edit starting before that position discards
 the call's memo result, as does an edit at or before the call's position. Edits that complete a UTF-8
 sequence just before them, and left-recursive results still growing, also
 prevent reuse. Profiles of Document parses sum it into per-rule `Examined` and
-`Wasted` (failed calls only), as for batch parses. `Parse` resumes long repetitions as the engine's Document does, and an exit
-event's `ReusedElements` counts the elements resumed during the call, nested calls included; `ParseValue` resumes none.
+`Wasted` (failed calls only), as for batch parses. `Parse` and `ParseValue` resume long repetitions as the engine's Document does, and an exit
+event's `ReusedElements` counts the elements resumed during the call, nested calls included.
 
 A trace callback cannot call `Parse`, `ParseValue` or `Edit` on the Document
 being parsed: those calls return `ErrDocumentBusy` and leave the Document

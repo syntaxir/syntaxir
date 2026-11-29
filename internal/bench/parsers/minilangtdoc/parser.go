@@ -403,6 +403,7 @@ type tslabs struct {
 	tl0Chunk  rt.Chunk[types.Expr]
 	tl1Chunk  rt.Chunk[types.Stmt]
 	tl2Chunk  rt.Chunk[*types.Ident]
+	move      typedDocumentMove
 }
 
 func (a *tslabs) SetBudgetControl(c *rt.BudgetControl) { a.control = c }
@@ -418,7 +419,7 @@ func (a *tslabs) spend() {
 }
 
 func (a *tslabs) MemoryBytes() uint64 {
-	return a.tArrayLit.MemoryBytes() + a.tAssign.MemoryBytes() + a.tBinary.MemoryBytes() + a.tBlock.MemoryBytes() + a.tCall.MemoryBytes() + a.tCond.MemoryBytes() + a.tExprStmt.MemoryBytes() + a.tFunc.MemoryBytes() + a.tIf.MemoryBytes() + a.tIndex.MemoryBytes() + a.tLet.MemoryBytes() + a.tMember.MemoryBytes() + a.tProgram.MemoryBytes() + a.tReturn.MemoryBytes() + a.tUnary.MemoryBytes() + a.tWhile.MemoryBytes() + a.tl0Chunk.MemoryBytes() + a.tl1Chunk.MemoryBytes() + a.tl2Chunk.MemoryBytes()
+	return a.tArrayLit.MemoryBytes() + a.tAssign.MemoryBytes() + a.tBinary.MemoryBytes() + a.tBlock.MemoryBytes() + a.tCall.MemoryBytes() + a.tCond.MemoryBytes() + a.tExprStmt.MemoryBytes() + a.tFunc.MemoryBytes() + a.tIf.MemoryBytes() + a.tIndex.MemoryBytes() + a.tLet.MemoryBytes() + a.tMember.MemoryBytes() + a.tProgram.MemoryBytes() + a.tReturn.MemoryBytes() + a.tUnary.MemoryBytes() + a.tWhile.MemoryBytes() + a.tl0Chunk.MemoryBytes() + a.tl1Chunk.MemoryBytes() + a.tl2Chunk.MemoryBytes() + a.move.MemoryBytes()
 }
 
 type typedDocumentClone struct {
@@ -1176,6 +1177,696 @@ func (c *typedDocumentClone) list2(v []*types.Ident) []*types.Ident {
 	return out
 }
 
+type typedDocumentMove struct {
+	rt.TypedDocumentCloneBase
+	M            *rt.TMove
+	tArrayLit    rt.Chunk[types.ArrayLit]
+	tAssign      rt.Chunk[types.Assign]
+	tBinary      rt.Chunk[types.Binary]
+	tBlock       rt.Chunk[types.Block]
+	tCall        rt.Chunk[types.Call]
+	tCond        rt.Chunk[types.Cond]
+	tExprStmt    rt.Chunk[types.ExprStmt]
+	tFunc        rt.Chunk[types.Func]
+	tIf          rt.Chunk[types.If]
+	tIndex       rt.Chunk[types.Index]
+	tLet         rt.Chunk[types.Let]
+	tMember      rt.Chunk[types.Member]
+	tProgram     rt.Chunk[types.Program]
+	tReturn      rt.Chunk[types.Return]
+	tUnary       rt.Chunk[types.Unary]
+	tWhile       rt.Chunk[types.While]
+	seenArrayLit map[*types.ArrayLit]*types.ArrayLit
+	seenAssign   map[*types.Assign]*types.Assign
+	seenBinary   map[*types.Binary]*types.Binary
+	seenBlock    map[*types.Block]*types.Block
+	seenCall     map[*types.Call]*types.Call
+	seenCond     map[*types.Cond]*types.Cond
+	seenExprStmt map[*types.ExprStmt]*types.ExprStmt
+	seenFunc     map[*types.Func]*types.Func
+	seenIf       map[*types.If]*types.If
+	seenIndex    map[*types.Index]*types.Index
+	seenLet      map[*types.Let]*types.Let
+	seenMember   map[*types.Member]*types.Member
+	seenProgram  map[*types.Program]*types.Program
+	seenReturn   map[*types.Return]*types.Return
+	seenUnary    map[*types.Unary]*types.Unary
+	seenWhile    map[*types.While]*types.While
+	list0Chunk   rt.Chunk[types.Expr]
+	list1Chunk   rt.Chunk[types.Stmt]
+	list2Chunk   rt.Chunk[*types.Ident]
+}
+
+func (c *typedDocumentMove) MemoryBytes() uint64 {
+	return c.tArrayLit.MemoryBytes() + c.tAssign.MemoryBytes() + c.tBinary.MemoryBytes() + c.tBlock.MemoryBytes() + c.tCall.MemoryBytes() + c.tCond.MemoryBytes() + c.tExprStmt.MemoryBytes() + c.tFunc.MemoryBytes() + c.tIf.MemoryBytes() + c.tIndex.MemoryBytes() + c.tLet.MemoryBytes() + c.tMember.MemoryBytes() + c.tProgram.MemoryBytes() + c.tReturn.MemoryBytes() + c.tUnary.MemoryBytes() + c.tWhile.MemoryBytes() + c.list0Chunk.MemoryBytes() + c.list1Chunk.MemoryBytes() + c.list2Chunk.MemoryBytes()
+}
+func (c *typedDocumentMove) Finish() {
+	for len(c.Tasks) > 0 {
+		i := len(c.Tasks) - 1
+		task := c.Tasks[i]
+		c.Tasks[i] = rt.TypedDocumentCloneTask{}
+		c.Tasks = c.Tasks[:i]
+		switch v := task.Source.(type) {
+		case *types.ArrayLit:
+			out := task.Target.(*types.ArrayLit)
+			_ = out
+			_ = v
+			out.Elems = c.list0(v.Elems)
+		case *types.Assign:
+			out := task.Target.(*types.Assign)
+			_ = out
+			_ = v
+			out.Target = c.toTypeExpr(v.Target)
+			out.Value = c.toTypeExpr(v.Value)
+		case *types.Binary:
+			out := task.Target.(*types.Binary)
+			_ = out
+			_ = v
+			out.Left = c.toTypeExpr(v.Left)
+			out.Op = c.mv0(v.Op)
+			out.Right = c.toTypeExpr(v.Right)
+		case *types.Block:
+			out := task.Target.(*types.Block)
+			_ = out
+			_ = v
+			out.Body = c.list1(v.Body)
+		case *types.Call:
+			out := task.Target.(*types.Call)
+			_ = out
+			_ = v
+			out.Fn = c.toTypeExpr(v.Fn)
+			out.Args = c.list0(v.Args)
+		case *types.Cond:
+			out := task.Target.(*types.Cond)
+			_ = out
+			_ = v
+			out.Cond = c.toTypeExpr(v.Cond)
+			out.Then = c.toTypeExpr(v.Then)
+			out.Else = c.toTypeExpr(v.Else)
+		case *types.ExprStmt:
+			out := task.Target.(*types.ExprStmt)
+			_ = out
+			_ = v
+			out.X = c.toTypeExpr(v.X)
+		case *types.Func:
+			out := task.Target.(*types.Func)
+			_ = out
+			_ = v
+			out.Name = c.mv1(v.Name)
+			out.Params = c.list2(v.Params)
+			out.Body = c.toTypeBlock(v.Body)
+		case *types.If:
+			out := task.Target.(*types.If)
+			_ = out
+			_ = v
+			out.Cond = c.toTypeExpr(v.Cond)
+			out.Then = c.toTypeBlock(v.Then)
+			out.Else = c.toTypeIfOrBlock(v.Else)
+		case *types.Index:
+			out := task.Target.(*types.Index)
+			_ = out
+			_ = v
+			out.X = c.toTypeExpr(v.X)
+			out.Index = c.toTypeExpr(v.Index)
+		case *types.Let:
+			out := task.Target.(*types.Let)
+			_ = out
+			_ = v
+			out.Name = c.mv1(v.Name)
+			out.Value = c.toTypeExpr(v.Value)
+		case *types.Member:
+			out := task.Target.(*types.Member)
+			_ = out
+			_ = v
+			out.X = c.toTypeExpr(v.X)
+			out.Name = c.mv1(v.Name)
+		case *types.Program:
+			out := task.Target.(*types.Program)
+			_ = out
+			_ = v
+			out.Body = c.list1(v.Body)
+		case *types.Return:
+			out := task.Target.(*types.Return)
+			_ = out
+			_ = v
+			out.Value = c.toTypeExpr(v.Value)
+		case *types.Unary:
+			out := task.Target.(*types.Unary)
+			_ = out
+			_ = v
+			out.Op = c.mv0(v.Op)
+			out.X = c.toTypeExpr(v.X)
+		case *types.While:
+			out := task.Target.(*types.While)
+			_ = out
+			_ = v
+			out.Cond = c.toTypeExpr(v.Cond)
+			out.Body = c.toTypeBlock(v.Body)
+
+		default:
+			_ = v
+		}
+	}
+	c.Control.Check()
+}
+func typedDocumentMovePointer[T any](c *typedDocumentMove, v *T) *T {
+	if v == nil {
+		return nil
+	}
+	if old, ok := c.Values[v]; ok {
+		return old.(*T)
+	}
+	out := new(T)
+	*out = *v
+	c.Remember(v, out)
+	return out
+}
+func (c *typedDocumentMove) toMatch(v *types.TNode[string]) *types.TNode[string] {
+	return rt.TMoveMatch(c.M, v)
+}
+func (c *typedDocumentMove) toError(v *types.Error) *types.Error { return rt.TMoveError(c.M, v) }
+func (c *typedDocumentMove) toTypeArrayLit(v *types.ArrayLit) *types.ArrayLit {
+	if v == nil {
+		return nil
+	}
+	if old, ok := c.seenArrayLit[v]; ok {
+		return old
+	}
+	out := rt.Alloc(&c.tArrayLit)
+	out.Span = c.M.Span(v.Span)
+	if c.seenArrayLit == nil {
+		c.seenArrayLit = make(map[*types.ArrayLit]*types.ArrayLit)
+	}
+	c.seenArrayLit[v] = out
+	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
+	return out
+}
+func (c *typedDocumentMove) toTypeAssign(v *types.Assign) *types.Assign {
+	if v == nil {
+		return nil
+	}
+	if old, ok := c.seenAssign[v]; ok {
+		return old
+	}
+	out := rt.Alloc(&c.tAssign)
+	out.Span = c.M.Span(v.Span)
+	if c.seenAssign == nil {
+		c.seenAssign = make(map[*types.Assign]*types.Assign)
+	}
+	c.seenAssign[v] = out
+	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
+	return out
+}
+func (c *typedDocumentMove) toTypeBinary(v *types.Binary) *types.Binary {
+	if v == nil {
+		return nil
+	}
+	if old, ok := c.seenBinary[v]; ok {
+		return old
+	}
+	out := rt.Alloc(&c.tBinary)
+	out.Span = c.M.Span(v.Span)
+	if c.seenBinary == nil {
+		c.seenBinary = make(map[*types.Binary]*types.Binary)
+	}
+	c.seenBinary[v] = out
+	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
+	return out
+}
+func (c *typedDocumentMove) toTypeBlock(v *types.Block) *types.Block {
+	if v == nil {
+		return nil
+	}
+	if old, ok := c.seenBlock[v]; ok {
+		return old
+	}
+	out := rt.Alloc(&c.tBlock)
+	out.Span = c.M.Span(v.Span)
+	if c.seenBlock == nil {
+		c.seenBlock = make(map[*types.Block]*types.Block)
+	}
+	c.seenBlock[v] = out
+	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
+	return out
+}
+func (c *typedDocumentMove) toTypeCall(v *types.Call) *types.Call {
+	if v == nil {
+		return nil
+	}
+	if old, ok := c.seenCall[v]; ok {
+		return old
+	}
+	out := rt.Alloc(&c.tCall)
+	out.Span = c.M.Span(v.Span)
+	if c.seenCall == nil {
+		c.seenCall = make(map[*types.Call]*types.Call)
+	}
+	c.seenCall[v] = out
+	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
+	return out
+}
+func (c *typedDocumentMove) toTypeCond(v *types.Cond) *types.Cond {
+	if v == nil {
+		return nil
+	}
+	if old, ok := c.seenCond[v]; ok {
+		return old
+	}
+	out := rt.Alloc(&c.tCond)
+	out.Span = c.M.Span(v.Span)
+	if c.seenCond == nil {
+		c.seenCond = make(map[*types.Cond]*types.Cond)
+	}
+	c.seenCond[v] = out
+	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
+	return out
+}
+func (c *typedDocumentMove) toTypeExprStmt(v *types.ExprStmt) *types.ExprStmt {
+	if v == nil {
+		return nil
+	}
+	if old, ok := c.seenExprStmt[v]; ok {
+		return old
+	}
+	out := rt.Alloc(&c.tExprStmt)
+	out.Span = c.M.Span(v.Span)
+	if c.seenExprStmt == nil {
+		c.seenExprStmt = make(map[*types.ExprStmt]*types.ExprStmt)
+	}
+	c.seenExprStmt[v] = out
+	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
+	return out
+}
+func (c *typedDocumentMove) toTypeFunc(v *types.Func) *types.Func {
+	if v == nil {
+		return nil
+	}
+	if old, ok := c.seenFunc[v]; ok {
+		return old
+	}
+	out := rt.Alloc(&c.tFunc)
+	out.Span = c.M.Span(v.Span)
+	if c.seenFunc == nil {
+		c.seenFunc = make(map[*types.Func]*types.Func)
+	}
+	c.seenFunc[v] = out
+	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
+	return out
+}
+func (c *typedDocumentMove) toTypeIf(v *types.If) *types.If {
+	if v == nil {
+		return nil
+	}
+	if old, ok := c.seenIf[v]; ok {
+		return old
+	}
+	out := rt.Alloc(&c.tIf)
+	out.Span = c.M.Span(v.Span)
+	if c.seenIf == nil {
+		c.seenIf = make(map[*types.If]*types.If)
+	}
+	c.seenIf[v] = out
+	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
+	return out
+}
+func (c *typedDocumentMove) toTypeIndex(v *types.Index) *types.Index {
+	if v == nil {
+		return nil
+	}
+	if old, ok := c.seenIndex[v]; ok {
+		return old
+	}
+	out := rt.Alloc(&c.tIndex)
+	out.Span = c.M.Span(v.Span)
+	if c.seenIndex == nil {
+		c.seenIndex = make(map[*types.Index]*types.Index)
+	}
+	c.seenIndex[v] = out
+	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
+	return out
+}
+func (c *typedDocumentMove) toTypeLet(v *types.Let) *types.Let {
+	if v == nil {
+		return nil
+	}
+	if old, ok := c.seenLet[v]; ok {
+		return old
+	}
+	out := rt.Alloc(&c.tLet)
+	out.Span = c.M.Span(v.Span)
+	if c.seenLet == nil {
+		c.seenLet = make(map[*types.Let]*types.Let)
+	}
+	c.seenLet[v] = out
+	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
+	return out
+}
+func (c *typedDocumentMove) toTypeMember(v *types.Member) *types.Member {
+	if v == nil {
+		return nil
+	}
+	if old, ok := c.seenMember[v]; ok {
+		return old
+	}
+	out := rt.Alloc(&c.tMember)
+	out.Span = c.M.Span(v.Span)
+	if c.seenMember == nil {
+		c.seenMember = make(map[*types.Member]*types.Member)
+	}
+	c.seenMember[v] = out
+	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
+	return out
+}
+func (c *typedDocumentMove) toTypeProgram(v *types.Program) *types.Program {
+	if v == nil {
+		return nil
+	}
+	if old, ok := c.seenProgram[v]; ok {
+		return old
+	}
+	out := rt.Alloc(&c.tProgram)
+	out.Span = c.M.Span(v.Span)
+	if c.seenProgram == nil {
+		c.seenProgram = make(map[*types.Program]*types.Program)
+	}
+	c.seenProgram[v] = out
+	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
+	return out
+}
+func (c *typedDocumentMove) toTypeReturn(v *types.Return) *types.Return {
+	if v == nil {
+		return nil
+	}
+	if old, ok := c.seenReturn[v]; ok {
+		return old
+	}
+	out := rt.Alloc(&c.tReturn)
+	out.Span = c.M.Span(v.Span)
+	if c.seenReturn == nil {
+		c.seenReturn = make(map[*types.Return]*types.Return)
+	}
+	c.seenReturn[v] = out
+	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
+	return out
+}
+func (c *typedDocumentMove) toTypeUnary(v *types.Unary) *types.Unary {
+	if v == nil {
+		return nil
+	}
+	if old, ok := c.seenUnary[v]; ok {
+		return old
+	}
+	out := rt.Alloc(&c.tUnary)
+	out.Span = c.M.Span(v.Span)
+	if c.seenUnary == nil {
+		c.seenUnary = make(map[*types.Unary]*types.Unary)
+	}
+	c.seenUnary[v] = out
+	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
+	return out
+}
+func (c *typedDocumentMove) toTypeWhile(v *types.While) *types.While {
+	if v == nil {
+		return nil
+	}
+	if old, ok := c.seenWhile[v]; ok {
+		return old
+	}
+	out := rt.Alloc(&c.tWhile)
+	out.Span = c.M.Span(v.Span)
+	if c.seenWhile == nil {
+		c.seenWhile = make(map[*types.While]*types.While)
+	}
+	c.seenWhile[v] = out
+	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
+	return out
+}
+func (c *typedDocumentMove) toTypeExpr(v types.Expr) types.Expr {
+	switch v := v.(type) {
+	case *types.Error:
+		return c.toError(v)
+	case *types.Ident:
+		return c.mv1(v)
+	case *types.Number:
+		return c.mv2(v)
+	case *types.String:
+		return c.mv3(v)
+	case *types.Bool:
+		return c.mv4(v)
+	case *types.Binary:
+		return c.toTypeBinary(v)
+	case *types.Unary:
+		return c.toTypeUnary(v)
+	case *types.Call:
+		return c.toTypeCall(v)
+	case *types.Index:
+		return c.toTypeIndex(v)
+	case *types.Member:
+		return c.toTypeMember(v)
+	case *types.Cond:
+		return c.toTypeCond(v)
+	case *types.ArrayLit:
+		return c.toTypeArrayLit(v)
+	}
+	return nil
+}
+func (c *typedDocumentMove) toTypeStmt(v types.Stmt) types.Stmt {
+	switch v := v.(type) {
+	case *types.Error:
+		return c.toError(v)
+	case *types.Let:
+		return c.toTypeLet(v)
+	case *types.Assign:
+		return c.toTypeAssign(v)
+	case *types.If:
+		return c.toTypeIf(v)
+	case *types.While:
+		return c.toTypeWhile(v)
+	case *types.Return:
+		return c.toTypeReturn(v)
+	case *types.Func:
+		return c.toTypeFunc(v)
+	case *types.ExprStmt:
+		return c.toTypeExprStmt(v)
+	case *types.Block:
+		return c.toTypeBlock(v)
+	}
+	return nil
+}
+func (c *typedDocumentMove) toTypeIfOrBlock(v types.IfOrBlock) types.IfOrBlock {
+	switch v := v.(type) {
+	case *types.Error:
+		return c.toError(v)
+	case *types.If:
+		return c.toTypeIf(v)
+	case *types.Block:
+		return c.toTypeBlock(v)
+	}
+	return nil
+}
+func (c *typedDocumentMove) toOpen(v any) any {
+	switch v := v.(type) {
+	case *types.TNode[string]:
+		return c.toMatch(v)
+	case *types.TNode[any]:
+		return c.toNode(v)
+	case *types.Error:
+		return c.toError(v)
+	case []any:
+		return c.toElems(v)
+	case *types.ArrayLit:
+		return c.toTypeArrayLit(v)
+	case *types.Assign:
+		return c.toTypeAssign(v)
+	case *types.Binary:
+		return c.toTypeBinary(v)
+	case *types.Block:
+		return c.toTypeBlock(v)
+	case *types.Call:
+		return c.toTypeCall(v)
+	case *types.Cond:
+		return c.toTypeCond(v)
+	case *types.ExprStmt:
+		return c.toTypeExprStmt(v)
+	case *types.Func:
+		return c.toTypeFunc(v)
+	case *types.If:
+		return c.toTypeIf(v)
+	case *types.Index:
+		return c.toTypeIndex(v)
+	case *types.Let:
+		return c.toTypeLet(v)
+	case *types.Member:
+		return c.toTypeMember(v)
+	case *types.Program:
+		return c.toTypeProgram(v)
+	case *types.Return:
+		return c.toTypeReturn(v)
+	case *types.Unary:
+		return c.toTypeUnary(v)
+	case *types.While:
+		return c.toTypeWhile(v)
+	case *types.Bool:
+		return c.mv4(v)
+	case *types.Ident:
+		return c.mv1(v)
+	case *types.Number:
+		return c.mv2(v)
+	case *types.String:
+		return c.mv3(v)
+	}
+	return v
+}
+func (c *typedDocumentMove) toNode(v *types.TNode[any]) *types.TNode[any] {
+	if v == nil {
+		return nil
+	}
+	if old, ok := c.Values[v]; ok {
+		return old.(*types.TNode[any])
+	}
+	out := &types.TNode[any]{Span: c.M.Span(v.Span)}
+	c.Remember(v, out)
+	if elems, ok := v.Value.([]any); ok {
+		out.Value = c.toElems(elems)
+	} else {
+		out.Value = v.Value
+	}
+	return out
+}
+func (c *typedDocumentMove) toElems(v []any) []any {
+	out := make([]any, len(v))
+	for i, x := range v {
+		out[i] = c.toOpen(x)
+	}
+	return out
+}
+func (c *typedDocumentMove) mv0(v *types.TNode[string]) *types.TNode[string] {
+	if v == nil {
+		return nil
+	}
+	if old, ok := c.Values[v]; ok {
+		return old.(*types.TNode[string])
+	}
+	out := &types.TNode[string]{Span: c.M.Span(v.Span)}
+	c.Remember(v, out)
+	out.Value = v.Value
+	return out
+}
+func (c *typedDocumentMove) mv1(v *types.Ident) *types.Ident {
+	return rt.TMoveMatch(c.M, v)
+}
+func (c *typedDocumentMove) mv2(v *types.Number) *types.Number {
+	return rt.TMoveMatch(c.M, v)
+}
+func (c *typedDocumentMove) mv3(v *types.String) *types.String {
+	return rt.TMoveMatch(c.M, v)
+}
+func (c *typedDocumentMove) mv4(v *types.Bool) *types.Bool {
+	return rt.TMoveMatch(c.M, v)
+}
+func (c *typedDocumentMove) list0(v []types.Expr) []types.Expr {
+	if v == nil {
+		return nil
+	}
+	key := rt.DocumentSliceKey{Length: len(v), Capacity: cap(v)}
+	if cap(v) > 0 {
+		key.First = &v[:1][0]
+	}
+	if key.First != nil {
+		if old, ok := c.Slices[key]; ok {
+			return old.([]types.Expr)
+		}
+	}
+	out := rt.AllocSlice(&c.list0Chunk, len(v))
+	if key.First != nil {
+		if c.Slices == nil {
+			c.Slices = make(map[rt.DocumentSliceKey]any)
+		}
+		c.Slices[key] = out
+	}
+	for i, item := range v {
+		out[i] = c.toTypeExpr(item)
+	}
+	return out
+}
+func (c *typedDocumentMove) list1(v []types.Stmt) []types.Stmt {
+	if v == nil {
+		return nil
+	}
+	key := rt.DocumentSliceKey{Length: len(v), Capacity: cap(v)}
+	if cap(v) > 0 {
+		key.First = &v[:1][0]
+	}
+	if key.First != nil {
+		if old, ok := c.Slices[key]; ok {
+			return old.([]types.Stmt)
+		}
+	}
+	out := rt.AllocSlice(&c.list1Chunk, len(v))
+	if key.First != nil {
+		if c.Slices == nil {
+			c.Slices = make(map[rt.DocumentSliceKey]any)
+		}
+		c.Slices[key] = out
+	}
+	for i, item := range v {
+		out[i] = c.toTypeStmt(item)
+	}
+	return out
+}
+func (c *typedDocumentMove) list2(v []*types.Ident) []*types.Ident {
+	if v == nil {
+		return nil
+	}
+	key := rt.DocumentSliceKey{Length: len(v), Capacity: cap(v)}
+	if cap(v) > 0 {
+		key.First = &v[:1][0]
+	}
+	if key.First != nil {
+		if old, ok := c.Slices[key]; ok {
+			return old.([]*types.Ident)
+		}
+	}
+	out := rt.AllocSlice(&c.list2Chunk, len(v))
+	if key.First != nil {
+		if c.Slices == nil {
+			c.Slices = make(map[rt.DocumentSliceKey]any)
+		}
+		c.Slices[key] = out
+	}
+	for i, item := range v {
+		out[i] = c.mv1(item)
+	}
+	return out
+}
+func (c *typedDocumentMove) TMoveStruct(m *rt.TMove, v rt.TVal) rt.TVal {
+	c.M = m
+	out, _ := c.toOpen(v).(rt.TVal)
+	c.Finish()
+	return out
+}
+func (c *typedDocumentMove) TMoveEnd() {
+	c.M = nil
+	clear(c.Values)
+	clear(c.Slices)
+	clear(c.seenArrayLit)
+	clear(c.seenAssign)
+	clear(c.seenBinary)
+	clear(c.seenBlock)
+	clear(c.seenCall)
+	clear(c.seenCond)
+	clear(c.seenExprStmt)
+	clear(c.seenFunc)
+	clear(c.seenIf)
+	clear(c.seenIndex)
+	clear(c.seenLet)
+	clear(c.seenMember)
+	clear(c.seenProgram)
+	clear(c.seenReturn)
+	clear(c.seenUnary)
+	clear(c.seenWhile)
+}
+
 // ParseValue parses the input like Parse and returns the result as typed values. If the parse recovered
 // from errors, the result is returned together with SyntaxErrors; an Error node where a struct
 // type is expected becomes nil.
@@ -1200,7 +1891,7 @@ func (d *Document) ParseValue(opts ...sxirruntime.ParseOption) (*types.Program, 
 		return zero, err
 	}
 	a := &tslabs{}
-	return rt.TypedDocumentParse(d.doc, trules[0], o, a, func(v any) *types.Program {
+	return rt.TypedDocumentParse(d.doc, trules[0], o, a, &a.move, func(v any) *types.Program {
 		a.result = true
 		return rt.TAs[*types.Program](v)
 	})
@@ -4520,37 +5211,64 @@ func u1(p *rt.TParser) (any, bool) {
 }
 
 func i1(p *rt.TParser) (any, bool) {
-	var start, x2, x3, x5, x6 int
-	var v, k1, k7, v10, v11 any
+	var start, x2, x3, x9, x10 int
+	var v, k1, v7, k11, v14, v15 any
 	var c *rt.TActCtx
-	var ok bool
+	var x5, x8, ok bool
+	var x6 *rt.TRunState
 	start = p.Pos
 	p.Enter()
 	x2, x3, _ = p.Pos, len(p.KidStack), 0
+	x5 = p.ResumeOn()
+	if x5 {
+		x6 = p.ResumeStart(1, 0, -1, true)
+	}
 	for {
+		if x5 {
+			if !p.ResumeMore(x6) {
+				break
+			}
+			v7, x8 = p.ResumeNext(x6)
+			if x8 {
+				p.PushKid(v7)
+				continue
+			}
+		}
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		x5, x6 = p.Pos, len(p.Recovered)
-		k7 = nil
+		x9, x10 = p.Pos, len(p.Recovered)
+		k11 = nil
+		if x5 {
+			p.ResumeBegin(x6)
+		}
 		if _, ok = s31(p); !ok {
-			goto L8
+			goto L12
 		}
-		if v10, ok = u3(p); !ok {
-			goto L8
+		if v14, ok = u3(p); !ok {
+			goto L12
 		}
-		k7 = v10
-		p.PushKid(k7)
-		if p.Pos == x5 {
+		k11 = v14
+		if x5 {
+			p.ResumeEnd(x6, true, k11)
+		}
+		p.PushKid(k11)
+		if p.Pos == x9 {
 			break
 		}
 		continue
-	L8:
-		p.Restore(x5, x6)
+	L12:
+		if x5 {
+			p.ResumeEnd(x6, false, nil)
+		}
+		p.Restore(x9, x10)
 		break
 	}
-	v11 = p.NewNode("list", x2, p.Pos, p.Kids(x3))
-	k1 = v11
+	if x5 {
+		p.ResumeFinish(x6)
+	}
+	v15 = p.NewNode("list", x2, p.Pos, p.Kids(x3))
+	k1 = v15
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "stmts"
 	{
@@ -5190,49 +5908,76 @@ func u11(p *rt.TParser) (any, bool) {
 }
 
 func i11(p *rt.TParser) (any, bool) {
-	var start, x5, x6, x8, x9 int
-	var v, k1, v3, k4, k10, v13, v14 any
+	var start, x5, x6, x12, x13 int
+	var v, k1, v3, k4, v10, k14, v17, v18 any
 	var c *rt.TActCtx
-	var ok bool
+	var ok, x8, x11 bool
+	var x9 *rt.TRunState
 	start = p.Pos
 	if v3, ok = u17(p); !ok {
 		goto fail
 	}
 	k1 = v3
 	x5, x6, _ = p.Pos, len(p.KidStack), 0
+	x8 = p.ResumeOn()
+	if x8 {
+		x9 = p.ResumeStart(2, 0, -1, true)
+	}
 	for {
+		if x8 {
+			if !p.ResumeMore(x9) {
+				break
+			}
+			v10, x11 = p.ResumeNext(x9)
+			if x11 {
+				p.PushKid(v10)
+				continue
+			}
+		}
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		x8, x9 = p.Pos, len(p.Recovered)
-		k10 = nil
+		x12, x13 = p.Pos, len(p.Recovered)
+		k14 = nil
+		if x8 {
+			p.ResumeBegin(x9)
+		}
 		if _, ok = s31(p); !ok {
-			goto L11
+			goto L15
 		}
 		if p.Document == nil && (p.Pos < len(p.In) && p.In[p.Pos] == 44) {
 			p.Pos++
 			p.Units += 1
 		} else if _, ok = p.Parser.MatchLiteralLogical(lit20, ",", 17, false); !ok {
-			goto L11
+			goto L15
 		}
 		if _, ok = s31(p); !ok {
-			goto L11
+			goto L15
 		}
-		if v13, ok = u17(p); !ok {
-			goto L11
+		if v17, ok = u17(p); !ok {
+			goto L15
 		}
-		k10 = v13
-		p.PushKid(k10)
-		if p.Pos == x8 {
+		k14 = v17
+		if x8 {
+			p.ResumeEnd(x9, true, k14)
+		}
+		p.PushKid(k14)
+		if p.Pos == x12 {
 			break
 		}
 		continue
-	L11:
-		p.Restore(x8, x9)
+	L15:
+		if x8 {
+			p.ResumeEnd(x9, false, nil)
+		}
+		p.Restore(x12, x13)
 		break
 	}
-	v14 = p.NewNode("list", x5, p.Pos, p.Kids(x6))
-	k4 = v14
+	if x8 {
+		p.ResumeFinish(x9)
+	}
+	v18 = p.NewNode("list", x5, p.Pos, p.Kids(x6))
+	k4 = v18
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "params"
 	{
@@ -5971,10 +6716,11 @@ func u15(p *rt.TParser) (any, bool) {
 }
 
 func i15(p *rt.TParser) (any, bool) {
-	var start, x5, x6, x8, x9 int
-	var v, k1, v3, k4, k10, v13, v14 any
+	var start, x5, x6, x12, x13 int
+	var v, k1, v3, k4, v10, k14, v17, v18 any
 	var c *rt.TActCtx
-	var ok bool
+	var ok, x8, x11 bool
+	var x9 *rt.TRunState
 	start = p.Pos
 	p.Enter()
 	if v3, ok = u13(p); !ok {
@@ -5982,36 +6728,62 @@ func i15(p *rt.TParser) (any, bool) {
 	}
 	k1 = v3
 	x5, x6, _ = p.Pos, len(p.KidStack), 0
+	x8 = p.ResumeOn()
+	if x8 {
+		x9 = p.ResumeStart(3, 0, -1, true)
+	}
 	for {
+		if x8 {
+			if !p.ResumeMore(x9) {
+				break
+			}
+			v10, x11 = p.ResumeNext(x9)
+			if x11 {
+				p.PushKid(v10)
+				continue
+			}
+		}
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		x8, x9 = p.Pos, len(p.Recovered)
-		k10 = nil
+		x12, x13 = p.Pos, len(p.Recovered)
+		k14 = nil
+		if x8 {
+			p.ResumeBegin(x9)
+		}
 		if _, ok = s31(p); !ok {
-			goto L11
+			goto L15
 		}
 		if p.Document == nil && (p.Pos < len(p.In) && p.In[p.Pos] == 44) {
 			p.Pos++
 			p.Units += 1
 		} else if _, ok = p.Parser.MatchLiteralLogical(lit20, ",", 17, false); !ok {
-			goto L11
+			goto L15
 		}
-		if v13, ok = u13(p); !ok {
-			goto L11
+		if v17, ok = u13(p); !ok {
+			goto L15
 		}
-		k10 = v13
-		p.PushKid(k10)
-		if p.Pos == x8 {
+		k14 = v17
+		if x8 {
+			p.ResumeEnd(x9, true, k14)
+		}
+		p.PushKid(k14)
+		if p.Pos == x12 {
 			break
 		}
 		continue
-	L11:
-		p.Restore(x8, x9)
+	L15:
+		if x8 {
+			p.ResumeEnd(x9, false, nil)
+		}
+		p.Restore(x12, x13)
 		break
 	}
-	v14 = p.NewNode("list", x5, p.Pos, p.Kids(x6))
-	k4 = v14
+	if x8 {
+		p.ResumeFinish(x9)
+	}
+	v18 = p.NewNode("list", x5, p.Pos, p.Kids(x6))
+	k4 = v18
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "args"
 	{
@@ -6055,10 +6827,11 @@ func u16(p *rt.TParser) (any, bool) {
 }
 
 func v16(p *rt.TParser) (any, bool) {
-	var start, rec, x1, x2, x3, size, x6, x8, x9 int
-	var v, v11, bv any
-	var ok, x5 bool
+	var start, rec, x1, x2, x3, size, x8, x12, x13 int
+	var v, v15, bv any
+	var ok, x5, x7, x11 bool
 	var ch rune
+	var x6 *rt.TRunState
 	start, rec = p.Pos, len(p.Recovered)
 	x1 = p.Pos
 	x2, x3 = p.Pos, len(p.Recovered)
@@ -6086,13 +6859,26 @@ L4:
 	}
 	p.Pos += size
 	p.Units += uint64(size)
-	x6 = p.Pos
-	x5 = p.RunHot(2)
+	x5 = p.ResumeOn()
 	if x5 {
+		x6 = p.ResumeStart(4, 0, -1, true)
+	}
+	x8 = p.Pos
+	x7 = !x5 && p.RunHot(2)
+	if x7 {
 		p.RunBegin(2, false, false)
 	}
 	for {
 		if x5 {
+			if !p.ResumeMore(x6) {
+				break
+			}
+			_, x11 = p.ResumeNext(x6)
+			if x11 {
+				continue
+			}
+		}
+		if x7 {
 			if p.SkipHit() {
 				break
 			}
@@ -6101,28 +6887,40 @@ L4:
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		x8, x9 = p.Pos, len(p.Recovered)
-		if _, ok = s39(p); !ok {
-			goto L10
+		x12, x13 = p.Pos, len(p.Recovered)
+		if x5 {
+			p.ResumeBegin(x6)
 		}
-		if p.Pos == x8 {
+		if _, ok = s39(p); !ok {
+			goto L14
+		}
+		if x5 {
+			p.ResumeEnd(x6, true, nil)
+		}
+		if p.Pos == x12 {
 			break
 		}
 		continue
-	L10:
-		p.Restore(x8, x9)
+	L14:
+		if x5 {
+			p.ResumeEnd(x6, false, nil)
+		}
+		p.Restore(x12, x13)
 		break
 	}
 	if x5 {
+		p.ResumeFinish(x6)
+	}
+	if x7 {
 		p.SkipEnd()
-	} else {
-		if p.Pos-x6 >= rt.RunHotSpan {
-			p.RunWalked(2, x6)
+	} else if !x5 {
+		if p.Pos-x8 >= rt.RunHotSpan {
+			p.RunWalked(2, x8)
 		}
 	}
-	v11 = p.NewMatch(x1, p.Pos, p.Text(x1, p.Pos), true)
-	bv = rt.TFreshNode(v11)
-	v = p.ScopeValue(sh38, v11, start)
+	v15 = p.NewMatch(x1, p.Pos, p.Text(x1, p.Pos), true)
+	bv = rt.TFreshNode(v15)
+	v = p.ScopeValue(sh38, v15, start)
 	if n := rt.AsTval(v); n != nil {
 		n.TSetFresh(false)
 	}
@@ -6340,19 +7138,33 @@ func s22(p *rt.TParser) (any, bool) {
 }
 
 func ds22(p *rt.TParser) (any, bool) {
-	var start, x1, x3, x5, x6, x8, x9, size int
-	var v, v17, bv any
-	var x2, x12, ok bool
-	var x11, ch rune
+	var start, x1, x5, x9, x10, x12, x13, size int
+	var v, v21, bv any
+	var x2, x4, x8, x16, ok bool
+	var x3 *rt.TRunState
+	var x15, ch rune
 	start = p.Pos
 	x1 = p.Pos
-	x3 = p.Pos
-	x2 = p.RunHot(3)
+	x2 = p.ResumeOn()
 	if x2 {
+		x3 = p.ResumeStart(5, 0, -1, true)
+	}
+	x5 = p.Pos
+	x4 = !x2 && p.RunHot(3)
+	if x4 {
 		p.RunBegin(3, false, false)
 	}
 	for {
 		if x2 {
+			if !p.ResumeMore(x3) {
+				break
+			}
+			_, x8 = p.ResumeNext(x3)
+			if x8 {
+				continue
+			}
+		}
+		if x4 {
 			if p.SkipHit() {
 				break
 			}
@@ -6361,16 +7173,19 @@ func ds22(p *rt.TParser) (any, bool) {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		x5, x6 = p.Pos, len(p.Recovered)
-		x8, x9 = p.Pos, len(p.Recovered)
-		if p.Document == nil && p.Pos < len(p.In) {
-			x11, _, x12 = p.In[p.Pos], 1, true
-		} else {
-			x11, _, x12 = p.Peek()
+		x9, x10 = p.Pos, len(p.Recovered)
+		if x2 {
+			p.ResumeBegin(x3)
 		}
-		if !(x12 && (!(x11 == 34 || x11 == 92 || x11 == 10))) && p.Depth <= p.MaxDepth {
+		x12, x13 = p.Pos, len(p.Recovered)
+		if p.Document == nil && p.Pos < len(p.In) {
+			x15, _, x16 = p.In[p.Pos], 1, true
+		} else {
+			x15, _, x16 = p.Peek()
+		}
+		if !(x16 && (!(x15 == 34 || x15 == 92 || x15 == 10))) && p.Depth <= p.MaxDepth {
 			p.Expect(p.Pos, 28)
-			goto L13
+			goto L17
 		}
 		if p.Document == nil && p.Pos < len(p.In) {
 			ch, size, ok = p.In[p.Pos], 1, true
@@ -6379,23 +7194,23 @@ func ds22(p *rt.TParser) (any, bool) {
 		}
 		if !ok || (ch == 34 || ch == 92 || ch == 10) {
 			p.Expect(p.Pos, 28)
-			goto L14
+			goto L18
 		}
 		p.Pos += size
 		p.Units += uint64(size)
-		goto L10
-	L14:
-		p.Restore(x8, x9)
-	L13:
+		goto L14
+	L18:
+		p.Restore(x12, x13)
+	L17:
 		if !p.HasChar(92, false) && p.Depth <= p.MaxDepth {
 			p.Expect(p.Pos, 29)
-			goto L15
+			goto L19
 		}
 		if p.Document == nil && (p.Pos < len(p.In) && p.In[p.Pos] == 92) {
 			p.Pos++
 			p.Units += 1
 		} else if _, ok = p.Parser.MatchLiteralLogical(lit32, "\\", 29, false); !ok {
-			goto L16
+			goto L20
 		}
 		if p.Document == nil && p.Pos < len(p.In) {
 			_, size, ok = p.In[p.Pos], 1, true
@@ -6404,34 +7219,43 @@ func ds22(p *rt.TParser) (any, bool) {
 		}
 		if !ok {
 			p.Expect(p.Pos, rt.IdAny)
-			goto L16
+			goto L20
 		}
 		p.Pos += size
 		p.Units += uint64(size)
-		goto L10
-	L16:
-		p.Restore(x8, x9)
-	L15:
-		goto L7
-	L10:
-		if p.Pos == x5 {
+		goto L14
+	L20:
+		p.Restore(x12, x13)
+	L19:
+		goto L11
+	L14:
+		if x2 {
+			p.ResumeEnd(x3, true, nil)
+		}
+		if p.Pos == x9 {
 			break
 		}
 		continue
-	L7:
-		p.Restore(x5, x6)
+	L11:
+		if x2 {
+			p.ResumeEnd(x3, false, nil)
+		}
+		p.Restore(x9, x10)
 		break
 	}
 	if x2 {
+		p.ResumeFinish(x3)
+	}
+	if x4 {
 		p.SkipEnd()
-	} else {
-		if p.Pos-x3 >= rt.RunHotSpan {
-			p.RunWalked(3, x3)
+	} else if !x2 {
+		if p.Pos-x5 >= rt.RunHotSpan {
+			p.RunWalked(3, x5)
 		}
 	}
-	v17 = p.NewMatch(x1, p.Pos, p.Text(x1, p.Pos), true)
-	bv = rt.TFreshNode(v17)
-	v = p.ScopeValue(sh38, v17, start)
+	v21 = p.NewMatch(x1, p.Pos, p.Text(x1, p.Pos), true)
+	bv = rt.TFreshNode(v21)
+	v = p.ScopeValue(sh38, v21, start)
 	if n := rt.AsTval(v); n != nil {
 		n.TSetFresh(false)
 	}
@@ -6515,19 +7339,34 @@ func s30(p *rt.TParser) (any, bool) {
 }
 
 func ds30(p *rt.TParser) (any, bool) {
-	var start, x1, x2, x5, x6, x8, x9, size, x16, x20, x22, x24, x25, x26, x27, x28, x30 int
-	var v, v10, v17, v23, v31, v32, v33, v34, v35, v36, v37 any
-	var x3, x13, ok bool
-	var x12, ch rune
-	var x21 []any
+	var start, x1, x2, x9, x10, x12, x13, size, x20, x24, x26, x28, x29, x30, x35, x36, x38 int
+	var v, v7, v14, v21, v27, v33, v39, v40, v41, v42, v43, v44, v45 any
+	var x3, x5, x8, x17, ok, x31, x34 bool
+	var x4, x32 *rt.TRunState
+	var x16, ch rune
+	var x25 []any
 	start = p.Pos
 	x1, x2 = p.Pos, len(p.KidStack)
-	x3 = p.RunHot(4)
+	x3 = p.ResumeOn()
 	if x3 {
+		x4 = p.ResumeStart(6, 0, -1, true)
+	}
+	x5 = !x3 && p.RunHot(4)
+	if x5 {
 		p.RunBegin(4, true, false)
 	}
 	for {
 		if x3 {
+			if !p.ResumeMore(x4) {
+				break
+			}
+			v7, x8 = p.ResumeNext(x4)
+			if x8 {
+				p.PushKid(v7)
+				continue
+			}
+		}
+		if x5 {
 			if p.SkipHit() {
 				break
 			}
@@ -6536,16 +7375,19 @@ func ds30(p *rt.TParser) (any, bool) {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		x5, x6 = p.Pos, len(p.Recovered)
-		x8, x9 = p.Pos, len(p.Recovered)
-		if p.Document == nil && p.Pos < len(p.In) {
-			x12, _, x13 = p.In[p.Pos], 1, true
-		} else {
-			x12, _, x13 = p.Peek()
+		x9, x10 = p.Pos, len(p.Recovered)
+		if x3 {
+			p.ResumeBegin(x4)
 		}
-		if !(x13 && (x12 == 32 || x12 == 9 || x12 == 13 || x12 == 10)) && p.Depth <= p.MaxDepth {
+		x12, x13 = p.Pos, len(p.Recovered)
+		if p.Document == nil && p.Pos < len(p.In) {
+			x16, _, x17 = p.In[p.Pos], 1, true
+		} else {
+			x16, _, x17 = p.Peek()
+		}
+		if !(x17 && (x16 == 32 || x16 == 9 || x16 == 13 || x16 == 10)) && p.Depth <= p.MaxDepth {
 			p.Expect(p.Pos, 30)
-			goto L14
+			goto L18
 		}
 		if p.Document == nil && p.Pos < len(p.In) {
 			ch, size, ok = p.In[p.Pos], 1, true
@@ -6554,38 +7396,56 @@ func ds30(p *rt.TParser) (any, bool) {
 		}
 		if !ok || !(ch == 32 || ch == 9 || ch == 13 || ch == 10) {
 			p.Expect(p.Pos, 30)
-			goto L15
-		}
-		x16 = p.Pos
-		p.Pos += size
-		p.Units += uint64(size)
-		v17 = p.NewMatch(x16, p.Pos, p.Text(x16, p.Pos), true)
-		v10 = v17
-		goto L11
-	L15:
-		p.Restore(x8, x9)
-	L14:
-		if !p.HasChar(47, false) && p.Depth <= p.MaxDepth {
-			p.Expect(p.Pos, 31)
-			goto L18
+			goto L19
 		}
 		x20 = p.Pos
-		x21 = p.NewVals(2)[:0]
-		x22 = p.Pos
+		p.Pos += size
+		p.Units += uint64(size)
+		v21 = p.NewMatch(x20, p.Pos, p.Text(x20, p.Pos), true)
+		v14 = v21
+		goto L15
+	L19:
+		p.Restore(x12, x13)
+	L18:
+		if !p.HasChar(47, false) && p.Depth <= p.MaxDepth {
+			p.Expect(p.Pos, 31)
+			goto L22
+		}
+		x24 = p.Pos
+		x25 = p.NewVals(2)[:0]
+		x26 = p.Pos
 		if p.Document == nil && (p.Pos+2 <= len(p.In) && p.In[p.Pos] == 47 && p.In[p.Pos+1] == 47) {
 			p.Pos += 2
 			p.Units += 2
 		} else if _, ok = p.Parser.MatchLiteralLogical(lit37, "//", 31, false); !ok {
-			goto L19
+			goto L23
 		}
-		v23 = p.NewMatch(x22, p.Pos, "//", true)
-		x21 = append(x21, v23)
-		x24, x26, x25 = p.Pos, len(p.KidStack), 0
+		v27 = p.NewMatch(x26, p.Pos, "//", true)
+		x25 = append(x25, v27)
+		x28, x30, x29 = p.Pos, len(p.KidStack), 0
+		x31 = p.ResumeOn()
+		if x31 {
+			x32 = p.ResumeStart(7, 0, -1, true)
+		}
 		for {
+			if x31 {
+				if !p.ResumeMore(x32) {
+					break
+				}
+				v33, x34 = p.ResumeNext(x32)
+				if x34 {
+					x29++
+					p.PushKid(v33)
+					continue
+				}
+			}
 			if p.Units > p.UnitsCheck {
 				p.PollUnits()
 			}
-			x27, x28 = p.Pos, len(p.Recovered)
+			x35, x36 = p.Pos, len(p.Recovered)
+			if x31 {
+				p.ResumeBegin(x32)
+			}
 			if p.Document == nil && p.Pos < len(p.In) {
 				ch, size, ok = p.In[p.Pos], 1, true
 			} else {
@@ -6593,57 +7453,81 @@ func ds30(p *rt.TParser) (any, bool) {
 			}
 			if !ok || (ch == 10) {
 				p.Expect(p.Pos, 32)
-				goto L29
+				goto L37
 			}
-			x30 = p.Pos
+			x38 = p.Pos
 			p.Pos += size
 			p.Units += uint64(size)
-			v31 = p.NewMatch(x30, p.Pos, p.Text(x30, p.Pos), true)
-			v32 = p.ScopeValue(sh38, v31, x27)
-			p.PushKid(v32)
-			x25++
-			if x25 == 16 {
-				x25 = p.ScanReach(10, x24, x25)
+			v39 = p.NewMatch(x38, p.Pos, p.Text(x38, p.Pos), true)
+			v40 = p.ScopeValue(sh38, v39, x35)
+			if x31 {
+				p.ResumeEnd(x32, true, v40)
+			}
+			p.PushKid(v40)
+			x29++
+			if !x31 && x29 == 16 {
+				x29 = p.ScanReach(10, x28, x29)
 			}
 			continue
-		L29:
-			p.Restore(x27, x28)
+		L37:
+			if x31 {
+				p.ResumeEnd(x32, false, nil)
+			}
+			p.Restore(x35, x36)
 			break
 		}
-		v33 = p.NewNode("list", x24, p.Pos, p.ScanKids(10, x24, x26, x25))
-		x21 = append(x21, v33)
-		v34 = p.NewNode("tuple", x20, p.Pos, x21)
-		v35, _ = p.ShapeSingle(sh39, v34, x8)
-		v10 = v35
-		goto L11
-	L19:
-		p.Restore(x8, x9)
-	L18:
-		goto L7
-	L11:
-		v36 = p.ScopeValue(sh38, v10, x5)
-		if x3 {
-			p.SkipValue(v36)
-		} else {
-			p.PushKid(v36)
+		if x31 {
+			p.ResumeFinish(x32)
 		}
-		if p.Pos == x5 {
+		if x31 {
+			v41 = p.NewNode("list", x28, p.Pos, p.Kids(x30))
+		} else {
+			v41 = p.NewNode("list", x28, p.Pos, p.ScanKids(10, x28, x30, x29))
+		}
+		x25 = append(x25, v41)
+		v42 = p.NewNode("tuple", x24, p.Pos, x25)
+		v43, _ = p.ShapeSingle(sh39, v42, x12)
+		v14 = v43
+		goto L15
+	L23:
+		p.Restore(x12, x13)
+	L22:
+		goto L11
+	L15:
+		v44 = p.ScopeValue(sh38, v14, x9)
+		if x3 {
+			p.ResumeEnd(x4, true, v44)
+		}
+		if x5 {
+			p.SkipValue(v44)
+		} else {
+			p.PushKid(v44)
+		}
+		if p.Pos == x9 {
 			break
 		}
 		continue
-	L7:
-		p.Restore(x5, x6)
+	L11:
+		if x3 {
+			p.ResumeEnd(x4, false, nil)
+		}
+		p.Restore(x9, x10)
 		break
 	}
 	if x3 {
-		v37 = p.NewNode("list", x1, p.Pos, p.SkipKids())
-	} else {
-		if p.Pos-x1 >= rt.RunHotSpan {
-			p.RunWalked(4, x1)
-		}
-		v37 = p.NewNode("list", x1, p.Pos, p.Kids(x2))
+		p.ResumeFinish(x4)
 	}
-	v = p.ScopeValue(sh38, v37, start)
+	if x5 {
+		v45 = p.NewNode("list", x1, p.Pos, p.SkipKids())
+	} else {
+		if !x3 {
+			if p.Pos-x1 >= rt.RunHotSpan {
+				p.RunWalked(4, x1)
+			}
+		}
+		v45 = p.NewNode("list", x1, p.Pos, p.Kids(x2))
+	}
+	v = p.ScopeValue(sh38, v45, start)
 	if n := rt.AsTval(v); n != nil {
 		n.TSetFresh(false)
 	}
@@ -6659,16 +7543,30 @@ func s31(p *rt.TParser) (any, bool) {
 
 func ds31(p *rt.TParser) (any, bool) {
 	var v any
-	var x1, x11, ok bool
-	var x2, x4, x5, x7, x8, size, x16, x17 int
-	var x10, ch rune
-	x2 = p.Pos
-	x1 = p.RunHot(4)
+	var x1, x3, x7, x15, ok bool
+	var x2 *rt.TRunState
+	var x4, x8, x9, x11, x12, size, x20, x21 int
+	var x14, ch rune
+	x1 = p.ResumeOn()
 	if x1 {
+		x2 = p.ResumeStart(8, 0, -1, true)
+	}
+	x4 = p.Pos
+	x3 = !x1 && p.RunHot(4)
+	if x3 {
 		p.RunBegin(4, false, false)
 	}
 	for {
 		if x1 {
+			if !p.ResumeMore(x2) {
+				break
+			}
+			_, x7 = p.ResumeNext(x2)
+			if x7 {
+				continue
+			}
+		}
+		if x3 {
 			if p.SkipHit() {
 				break
 			}
@@ -6677,16 +7575,19 @@ func ds31(p *rt.TParser) (any, bool) {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		x4, x5 = p.Pos, len(p.Recovered)
-		x7, x8 = p.Pos, len(p.Recovered)
-		if p.Document == nil && p.Pos < len(p.In) {
-			x10, _, x11 = p.In[p.Pos], 1, true
-		} else {
-			x10, _, x11 = p.Peek()
+		x8, x9 = p.Pos, len(p.Recovered)
+		if x1 {
+			p.ResumeBegin(x2)
 		}
-		if !(x11 && (x10 == 32 || x10 == 9 || x10 == 13 || x10 == 10)) && p.Depth <= p.MaxDepth {
+		x11, x12 = p.Pos, len(p.Recovered)
+		if p.Document == nil && p.Pos < len(p.In) {
+			x14, _, x15 = p.In[p.Pos], 1, true
+		} else {
+			x14, _, x15 = p.Peek()
+		}
+		if !(x15 && (x14 == 32 || x14 == 9 || x14 == 13 || x14 == 10)) && p.Depth <= p.MaxDepth {
 			p.Expect(p.Pos, 30)
-			goto L12
+			goto L16
 		}
 		if p.Document == nil && p.Pos < len(p.In) {
 			ch, size, ok = p.In[p.Pos], 1, true
@@ -6695,26 +7596,26 @@ func ds31(p *rt.TParser) (any, bool) {
 		}
 		if !ok || !(ch == 32 || ch == 9 || ch == 13 || ch == 10) {
 			p.Expect(p.Pos, 30)
-			goto L13
+			goto L17
 		}
 		p.Pos += size
 		p.Units += uint64(size)
-		goto L9
-	L13:
-		p.Restore(x7, x8)
-	L12:
+		goto L13
+	L17:
+		p.Restore(x11, x12)
+	L16:
 		if !p.HasChar(47, false) && p.Depth <= p.MaxDepth {
 			p.Expect(p.Pos, 31)
-			goto L14
+			goto L18
 		}
 		if p.Document == nil && (p.Pos+2 <= len(p.In) && p.In[p.Pos] == 47 && p.In[p.Pos+1] == 47) {
 			p.Pos += 2
 			p.Units += 2
 		} else if _, ok = p.Parser.MatchLiteralLogical(lit37, "//", 31, false); !ok {
-			goto L15
+			goto L19
 		}
-		x16 = p.Pos
-		x17 = 0
+		x20 = p.Pos
+		x21 = 0
 		for {
 			if p.Units > p.UnitsCheck {
 				p.PollUnits()
@@ -6730,33 +7631,42 @@ func ds31(p *rt.TParser) (any, bool) {
 			}
 			p.Pos += size
 			p.Units += uint64(size)
-			x17++
-			if x17 == 16 {
-				x17 = p.ScanReach(9, x16, x17)
+			x21++
+			if x21 == 16 {
+				x21 = p.ScanReach(9, x20, x21)
 			}
 		}
-		if 15 < x17 {
-			p.ScanEnd(9, x16, x17)
+		if 15 < x21 {
+			p.ScanEnd(9, x20, x21)
 		}
-		goto L9
-	L15:
-		p.Restore(x7, x8)
-	L14:
-		goto L6
-	L9:
-		if p.Pos == x4 {
+		goto L13
+	L19:
+		p.Restore(x11, x12)
+	L18:
+		goto L10
+	L13:
+		if x1 {
+			p.ResumeEnd(x2, true, nil)
+		}
+		if p.Pos == x8 {
 			break
 		}
 		continue
-	L6:
-		p.Restore(x4, x5)
+	L10:
+		if x1 {
+			p.ResumeEnd(x2, false, nil)
+		}
+		p.Restore(x8, x9)
 		break
 	}
 	if x1 {
+		p.ResumeFinish(x2)
+	}
+	if x3 {
 		p.SkipEnd()
-	} else {
-		if p.Pos-x2 >= rt.RunHotSpan {
-			p.RunWalked(4, x2)
+	} else if !x1 {
+		if p.Pos-x4 >= rt.RunHotSpan {
+			p.RunWalked(4, x4)
 		}
 	}
 	v = nil
@@ -7163,4 +8073,4 @@ fail:
 
 const _ = types.SXIRSchema_384796197f10dab5
 
-const _ = rt.Protocol37
+const _ = rt.Protocol38

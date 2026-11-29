@@ -18,6 +18,10 @@ var resumeOps = []string{flow.OpResumeOn, flow.OpResumeStart, flow.OpResumeMore,
 // resumeOptions are the options of a lowering that resumes runs.
 var resumeOptions = lowerdata.Options{Logical: true, Document: true, Node: true, Resume: true}
 
+// typedResumeOptions are the options of a lowering of typed functions that resumes runs, which a
+// typed Document parse runs.
+var typedResumeOptions = lowerdata.Options{Logical: true, Document: true, Resume: true}
+
 // resumable returns a repetition of the literal "ab" that a Document can resume, as the builder
 // numbers it (core.Repeat.Resume).
 func resumable(min, max int) *core.Repeat {
@@ -47,10 +51,10 @@ func lowerResume(t *testing.T, body core.Node, framed bool, opts lowerdata.Optio
 
 // TestLowerResume checks the lowering of a repetition that a Document parse resumes, in local and
 // framed functions, with and without a bound and as a scan site: with the options of a lowering for
-// Documents that resumes runs, the function runs the run's operations around the element, once each
-// where the engine calls them, and the iteration that keeps a reused element continues without a
-// step; with any of those options off, or for a repetition that is not resumable, it has none of
-// them.
+// Documents that resumes runs, of Node or of typed functions, the function runs the run's operations
+// around the element, once each where the engine calls them, and the iteration that keeps a reused
+// element continues without a step; with any of those options off, or for a repetition that is not
+// resumable, it has none of them.
 func TestLowerResume(t *testing.T) {
 	class := func() core.Node {
 		return &core.ClassNode{Class: &core.Class{Ranges: []core.Range{{Lo: 'a', Hi: 'z'}}}}
@@ -76,34 +80,40 @@ func TestLowerResume(t *testing.T) {
 			return &core.Repeat{Min: 0, Max: -1, Body: class(), ScanSite: 1, Resume: 1}
 		}, true},
 	} {
-		t.Run(c.name, func(t *testing.T) {
-			f, got := lowerResume(t, c.body(), c.framed, resumeOptions)
-			for _, op := range resumeOps {
-				want := 1
-				if op == flow.OpResumeEnd {
-					want = 2 // the element matched, and the element failed
+		for _, typed := range []bool{false, true} {
+			name, opts := c.name, resumeOptions
+			if typed {
+				name, opts = "typed "+c.name, typedResumeOptions
+			}
+			t.Run(name, func(t *testing.T) {
+				f, got := lowerResume(t, c.body(), c.framed, opts)
+				for _, op := range resumeOps {
+					want := 1
+					if op == flow.OpResumeEnd {
+						want = 2 // the element matched, and the element failed
+					}
+					if n := strings.Count(got, op+"("); n != want {
+						t.Errorf("%s called %d times, want %d, in\n%s", op, n, want, got)
+					}
 				}
-				if n := strings.Count(got, op+"("); n != want {
-					t.Errorf("%s called %d times, want %d, in\n%s", op, n, want, got)
+				if strings.Contains(got, flow.OpScanReach+"(") && !strings.Contains(got, "!x") {
+					t.Errorf("a resuming walk is a walk of the scan site in\n%s", got)
 				}
-			}
-			if strings.Contains(got, flow.OpScanReach+"(") && !strings.Contains(got, "!x") {
-				t.Errorf("a resuming walk is a walk of the scan site in\n%s", got)
-			}
-			// The iteration that keeps a reused element takes no step: the call of flow.resumeNext checks the
-			// limits in its place, and the iteration continues.
-			if strings.Contains(got, "loop loop.1 init") {
-				return
-			}
-			if kept, ok := keepsWithoutStep(flow.FuncOf(f).Body); !kept || !ok {
-				t.Errorf("the iteration that keeps a reused element: found %v, continues without a step %v, in\n%s", kept, ok, got)
-			}
-		})
+				// The iteration that keeps a reused element takes no step: the call of flow.resumeNext checks the
+				// limits in its place, and the iteration continues.
+				if strings.Contains(got, "loop loop.1 init") {
+					return
+				}
+				if kept, ok := keepsWithoutStep(flow.FuncOf(f).Body); !kept || !ok {
+					t.Errorf("the iteration that keeps a reused element: found %v, continues without a step %v, in\n%s", kept, ok, got)
+				}
+			})
+		}
 	}
 	off := map[string]lowerdata.Options{
-		"without Resume":   {Logical: true, Document: true, Node: true},
-		"without Document": {Logical: true, Node: true, Resume: true},
-		"typed":            {Logical: true, Document: true, Resume: true},
+		"without Resume":       {Logical: true, Document: true, Node: true},
+		"without Document":     {Logical: true, Node: true, Resume: true},
+		"typed without Resume": {Logical: true, Document: true},
 	}
 	for name, opts := range off {
 		t.Run(name, func(t *testing.T) {
@@ -153,17 +163,17 @@ func TestLowerResumeRunSite(t *testing.T) {
 	}
 }
 
-// TestVerifyResume checks that the Flow verifier keeps the operations of runs in Node functions lowered
-// for Documents, and that a run starts at a positive site.
+// TestVerifyResume checks that the Flow verifier keeps the operations of runs in functions lowered for
+// Documents, Node or typed, and that a run starts at a positive site.
 func TestVerifyResume(t *testing.T) {
 	f, _ := lowerResume(t, resumable(0, -1), false, resumeOptions)
 	a := flow.AttrsOf(flow.FuncOf(f))
 	a.Node = false
-	if err := flow.VerifyModule(f); err == nil || !strings.Contains(err.Error(), "outside a Node function lowered for Documents") {
-		t.Errorf("a typed function: got %v", err)
+	if err := flow.VerifyModule(f); err != nil {
+		t.Errorf("a typed function lowered for Documents: got %v", err)
 	}
 	a.Node, a.Document = true, false
-	if err := flow.VerifyModule(f); err == nil || !strings.Contains(err.Error(), "outside a Node function lowered for Documents") {
+	if err := flow.VerifyModule(f); err == nil || !strings.Contains(err.Error(), "outside a function lowered for Documents") {
 		t.Errorf("a function not lowered for Documents: got %v", err)
 	}
 	a.Document = true

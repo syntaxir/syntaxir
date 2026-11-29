@@ -136,7 +136,7 @@ func TestDocumentParseMaxInput(t *testing.T) {
 		},
 		"typed": func(text string, o parseOptions) error {
 			d := &Document{State: testDocumentState(typed.Rule, text, sxirinput.Bytes)}
-			_, err := TypedDocumentParse(d, typed, o, noChunks{}, func(v any) any { return v })
+			_, err := TypedDocumentParse(d, typed, o, noChunks{}, nil, func(v any) any { return v })
 			return err
 		},
 	}

@@ -197,8 +197,8 @@ func (a *tarena[T]) bytes() uint64 {
 	return uint64(a.large+chunks*tchunk) * uint64(unsafe.Sizeof(*new(T)))
 }
 
-// retainedBytes estimates the bytes a typed Document keeps for later parses: its memo slots and
-// the entries in them.
+// retainedBytes estimates the bytes a typed Document keeps for later parses: its memo slots, the
+// entries in them and the run records.
 func (d *typedDocumentState) retainedBytes() uint64 {
 	n := uint64(len(d.slots)) * ptrBytes
 	for _, e := range d.slots {
@@ -206,7 +206,7 @@ func (d *typedDocumentState) retainedBytes() uint64 {
 			n += uint64(unsafe.Sizeof(tmemoEntry{}))
 		}
 	}
-	return n
+	return saturatingAdd(n, runBytes(d.runs))
 }
 
 // MemoryBytes returns the bytes of the values s has allocated.

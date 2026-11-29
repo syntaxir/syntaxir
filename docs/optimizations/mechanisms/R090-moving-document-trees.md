@@ -3,8 +3,7 @@
 
 - **Classification**: optimization ([design record 080](../../design/records/080-optimization-management.md))
 - **Path scope**: Values that a Document reuses
-- **Every parser of**: closure, recursive VM, iterative VM, Go Node
-- **An eligible subset, named under Scope, of**: typed Go
+- **Every parser of**: closure, recursive VM, iterative VM, Go Node, typed Go
 - **Controls**: none yet; a release needs a control on every backend the mechanism acts on
 <!-- /generated:facts -->
 
@@ -26,9 +25,10 @@ versions.
 
 Engine Document result reuse in closure and both VMs, and generated Go
 Node Documents (`-document`), which move with the same generations and edit
-replay. Generated typed Go Documents move basic values and copy typed values
-that hold nodes. Generated TypeScript Documents copy a reused value at each
-reuse.
+replay. Generated typed Go Documents copy a reused value that edits moved,
+with its positions moved and the sharing within it preserved, since the values
+of earlier results stay unchanged. Generated TypeScript Documents copy a reused
+value at each reuse.
 
 ## Controls and Measurements
 

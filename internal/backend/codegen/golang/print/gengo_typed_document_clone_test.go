@@ -118,7 +118,7 @@ func TestPublicationObservesTheParseContext(t *testing.T) {
  ctx,cancel:=context.WithCancel(context.Background())
  o,err:=d.doc.ResolveParseOptions([]ParseOption{WithContext(ctx)});if err!=nil {t.Fatal(err)}
  a:=&tslabs{}
- v,err:=sxirrt.TypedDocumentParse(d.doc,trules[0],o,a,func(v any) any {cancel();a.control.Check();return v})
+ v,err:=sxirrt.TypedDocumentParse(d.doc,trules[0],o,a,&a.move,func(v any) any {cancel();a.control.Check();return v})
  if v!=nil || !errors.Is(err,context.Canceled) {t.Fatalf("conversion missed the cancellation: %v %v",v,err)}
  if a.control!=nil {t.Fatal("the conversion kept its control")}
  if v,err:=d.ParseValue();v==nil || err!=nil {t.Fatalf("retry: %v %v",v,err)}

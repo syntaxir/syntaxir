@@ -972,6 +972,15 @@ type TParser struct {
 	stopped bool
 	// TypedDocument is set only by typed Document parses (TypedDocumentParse).
 	TypedDocument *typedDocumentState
+	// truns and tlastRuns are the repetition runs recorded in this typed Document parse and the
+	// previous one, and tfreeRuns the runs kept for the next that starts, as runs, lastRuns and
+	// freeRuns are for a Node parse (document_runs.go); truns is nil outside a typed Document parse.
+	truns, tlastRuns map[runKey]*trunRecord
+	tfreeRuns        []*TRunState
+	// move is the move of a value that edits moved, and mover copies the struct values of the
+	// grammar for it (TMove), in a typed Document parse.
+	move  TMove
+	mover TMover
 	free          [8][]*TCaptureFrame // frames freed by FreeFrame, by size
 	// cutFailed reports that a candidate of the last longest failed after a cut. It is last, so
 	// that it moves no other field.
@@ -1298,10 +1307,10 @@ func (p *TParser) memoPut(rule, pos, min int, env []any, docOnly bool, e *tmemoE
 	return e
 }
 
-// joinStored is Parser.joinStored for a typed parse. An entry whose value cannot move with the edits
-// that moved it (typedMove) answers no call either, as in the call, so e replaces it.
+// joinStored is Parser.joinStored for a typed parse. The kept entry x takes the moved copy of its
+// value if edits moved it (typedMove).
 func (p *TParser) joinStored(x, e *tmemoEntry) *tmemoEntry {
-	if x == e || x.vgen != p.gen && !advanceTEntry(x, p.edits) || !typedMove(x) {
+	if x == e || x.vgen != p.gen && !advanceTEntry(x, p.edits) || !p.typedMove(x) {
 		return e
 	}
 	if !x.silent && e.silent {
@@ -1395,6 +1404,10 @@ func (p *TParser) memoPutControlled(rule, pos, min int, key []any, ident bool, e
 type typedDocumentState struct {
 	slots []*tmemoEntry
 	memoGap
+	// runs are the repetition runs that the last parse recorded, after runGen edits, which the next
+	// parse resumes, as the runs of a Document's Node parses (documentState.runs).
+	runs   map[runKey]*trunRecord
+	runGen uint32
 }
 
 // splice applies the last edit of log to the memo (memo.splice), as memoTable.splice does. No parse
@@ -1434,20 +1447,6 @@ func (d *typedDocumentState) splice(log []documentEdit) {
 		k.e.next = d.slots[i]
 		d.slots[i] = k.e
 	}
-}
-
-// typedMove makes the value of e valid at its position after edits moved it (memo.advance) and
-// reports whether it could: a value holds positions unless it is a basic value, which needs no move.
-// The typed library keeps no copy of other values, so their entries answer no call once moved.
-func typedMove(e *tmemoEntry) bool {
-	if e.shift == 0 {
-		return true
-	}
-	if !basicValue(e.val) {
-		return false
-	}
-	e.shift = 0
-	return true
 }
 
 // basicValue reports whether v holds no positions: nil, a boolean, a number or a string.

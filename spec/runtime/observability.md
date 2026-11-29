@@ -348,11 +348,10 @@ Events MUST report actual rule calls in the current invocation, including Node,
 direct typed and Node-conversion fallback calls. Conversion itself MUST NOT
 emit a rule event. A memoized whole-call reuse MUST report that call with
 `Memo=true` and `Evals=0`; nested events from earlier parses MUST NOT be
-replayed. `Document.Parse` resumes repetitions by the
-[Reuse Model](documents.md#reuse-model), and an exit event MUST report in
+replayed. `Document.Parse` and `Document.ParseValue` resume repetitions by
+the [Reuse Model](documents.md#reuse-model), and an exit event MUST report in
 `ReusedElements` the elements that the parse resumed during the call, nested
-calls included, as the engine's does. `ParseValue` resumes no repetitions, so
-its `ReusedElements` is 0.
+calls included, as the engine's does.
 
 In a Document parse, an exit event's `Examined`, as
 [Engine Tracing](#engine-tracing) defines it, is also the end against which a

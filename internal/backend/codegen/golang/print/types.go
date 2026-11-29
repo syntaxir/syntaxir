@@ -374,6 +374,7 @@ func (it *StreamValueIterator) Close() { it.pull.Close() }
 	}
 	if g.directTypedDocument {
 		publication := t.documentClone(&b, st)
+		t.documentMove(&b)
 		result := t.dconv(st, "v", "a")
 		fmt.Fprintf(&entries, `// ParseValue directly parses the Document and returns typed values. The values are shared with the
 // Document and with earlier results, so a caller that modifies one may change later results, as with
@@ -382,7 +383,7 @@ func (d *Document) ParseValue(opts ...ParseOption) (%s, error) {
 %s o, err := d.doc.ResolveParseOptions(opts)
  if err != nil { var zero %s; return zero, err }
  a := &tslabs{}
- return TypedDocumentParse(d.doc, trules[%d], o, a, func(v any) %s {
+ return TypedDocumentParse(d.doc, trules[%d], o, a, &a.move, func(v any) %s {
   a.result = true
   return %s
  })
@@ -455,7 +456,7 @@ type TypedGen struct {
 	// nhelpers, dhelpers and chelpers are the helpers converting value-model values from nodes,
 	// from values of the typed library, and cloning them for Documents; bhelpers convert them back
 	// into values of the typed library (back).
-	nhelpers, dhelpers, chelpers, bhelpers vhelpers
+	nhelpers, dhelpers, chelpers, mhelpers, bhelpers vhelpers
 	// direct is set when the typed library builds the values (ParseValue does not convert nodes); reads holds the
 	// names of the fields that an action or a predicate reads. A struct of a direct parser keeps the ranges of
 	// the lists and tuples that it holds in a field that is read (rangeKind), and rfuncs names the functions
@@ -1738,6 +1739,9 @@ func (t *TypedGen) typedLib(b *strings.Builder) {
 	for _, l := range t.tlistOrder {
 		fmt.Fprintf(b, "\t%sChunk astChunk[%s]\n", l.name, t.goType(l.elem))
 	}
+	if t.G.directTypedDocument {
+		b.WriteString("\t// move copies the struct values that edits moved in a typed Document parse.\n\tmove typedDocumentMove\n")
+	}
 	b.WriteString("}\n\nfunc (a *tslabs) SetBudgetControl(c *BudgetControl) { a.control = c }\n// spend is a step of a conversion. A step during the parse is no event of logical units, whose checks\n// observe the memory limit; in the conversion of the result it observes the memory limit every 256 steps.\nfunc (a *tslabs) spend() {\n\tif a.control == nil || !a.result {\n\t\treturn\n\t}\n\ta.steps++\n\tif a.steps%256 == 0 {\n\t\ta.control.Check()\n\t}\n}\n\n")
 	// MemoryBytes sums the chunks for the memory limit, which reads it at its checks. The local
 	// chunk helpers of the measurement references do not count, and their values are not charged.
@@ -1753,6 +1757,9 @@ func (t *TypedGen) typedLib(b *strings.Builder) {
 	}
 	for _, l := range t.tlistOrder {
 		chunks = append(chunks, "a."+l.name+"Chunk.MemoryBytes()")
+	}
+	if t.G.directTypedDocument {
+		chunks = append(chunks, "a.move.MemoryBytes()")
 	}
 	if len(chunks) == 0 {
 		chunks = []string{"0"}

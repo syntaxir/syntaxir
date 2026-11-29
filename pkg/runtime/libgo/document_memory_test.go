@@ -119,7 +119,7 @@ func TestTypedDocumentMemoryLimitCountsEditLog(t *testing.T) {
 		return parseOptions{maxDepth: defaultMaxDepth, limits: sxirruntime.Limits{Memory: mem}}
 	}
 	parse := func(d *Document, mem uint64) error {
-		_, err := TypedDocumentParse(d, main, opts(mem), noChunks{}, func(v any) any { return v })
+		_, err := TypedDocumentParse(d, main, opts(mem), noChunks{}, nil, func(v any) any { return v })
 		return err
 	}
 	newDoc := func() *Document {
@@ -208,7 +208,7 @@ func TestDocumentMemoryLimitCountsBothMemos(t *testing.T) {
 			return err
 		},
 		"typed": func(d *Document, mem uint64) error {
-			_, err := TypedDocumentParse(d, typedMain, opts(mem), noChunks{}, func(v any) any { return v })
+			_, err := TypedDocumentParse(d, typedMain, opts(mem), noChunks{}, nil, func(v any) any { return v })
 			return err
 		},
 	}
