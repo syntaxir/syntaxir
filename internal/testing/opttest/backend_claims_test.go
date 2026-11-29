@@ -10,6 +10,7 @@ import (
 	"syntaxir.dev/sxir/internal/backend/closure"
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
 	"syntaxir.dev/sxir/internal/driver/checked"
+	"syntaxir.dev/sxir/internal/ir/code"
 	ir "syntaxir.dev/sxir/internal/ir/core"
 	"syntaxir.dev/sxir/internal/pass"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
@@ -44,8 +45,8 @@ func toggled(f pass.Flag) map[string]int {
 	return map[string]int{f.Name: 1}
 }
 
-// observable returns what backend b builds of g with the values set over speed: the printed Core IR
-// and the form of each class for the closure engine, the disassembled bytecode for the VMs, and the generated files, under each of the
+// observable returns what backend b builds of g with the values set over speed: the printed Core IR,
+// the functions of the Action module and the form of each class for the closure engine, the disassembled bytecode for the VMs, and the generated files, under each of the
 // backend's modes, for the generated backends.
 func observable(t *testing.T, g *ast.Grammar, b pass.Backend, set map[string]int) string {
 	t.Helper()
@@ -67,7 +68,11 @@ func observable(t *testing.T, g *ast.Grammar, b pass.Backend, set map[string]int
 				t.Fatal(err)
 			}
 			m := core.(*closure.Module)
-			return ir.Print(m.Core, true) + fmt.Sprintf("class forms %v\n", m.ClassForms)
+			var actions strings.Builder
+			if a := m.Actions.Module(); a != nil {
+				code.PrintFuncs(&actions, a)
+			}
+			return ir.Print(m.Core, true) + actions.String() + fmt.Sprintf("class forms %v\n", m.ClassForms)
 		}
 		m, err := src.Module()
 		if err != nil {

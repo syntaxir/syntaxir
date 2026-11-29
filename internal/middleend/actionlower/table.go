@@ -30,13 +30,42 @@ const PassLower = "actionlower"
 // CounterSites is the counter of actionlower: the action sites that it lowered.
 const CounterSites = "sites"
 
+// ConcatFusion is the parameter of actionlower that fuses a concat call whose arguments are all calls
+// of list, map or concat that can themselves be fused: the elements of its arguments are pushed as
+// they are made, without the lists of the arguments. Each concat call that can be fused is one site of
+// it, a ConcatSite; one that is part of a fused concat is fused with it and is no site.
+const ConcatFusion = "concat-fusion"
+
+// ConcatSite is a site of ConcatFusion: the k-th concat call that can be fused in the action
+// expression of the action site Site, of the rule named Rule.
+type ConcatSite struct {
+	Rule    string
+	Site, K int
+}
+
+// SiteLabel names the rule, the function of the action site and the concat call.
+func (s ConcatSite) SiteLabel() string {
+	return s.Rule + "/" + SiteFunc(s.Site) + "/concat" + strconv.Itoa(s.K)
+}
+
+func init() {
+	pass.Register(pass.Flag{Name: ConcatFusion, Kind: pass.KindActionPass, Default: 1,
+		Doc:       "push the elements of the list, map and concat arguments of a concat call as they are made, without their lists",
+		Tradeoff:  "Fewer lists built and copied by actions, and smaller parsers; no measured cost",
+		Mechanism: "E060", Record: 159, Backends: pass.Engines | pass.Generated,
+		Witnesses: []string{"concat fusion"}})
+}
+
 // Lowering is the step actionlower: it lowers the action expressions of the table to its Action module.
 var Lowering = pipe.New(pipe.Def[*plandata.TableIR, code.At[code.Action]]{
 	Decl: pipe.Decl{Name: PassLower, Required: true, Counters: []string{CounterSites},
+		Params: []string{ConcatFusion}, Patterns: []string{ConcatFusion},
 		Obligation: "Each function evaluates the action expression of its site as Core IR defines it."},
 	In: plandata.TableCoreIR, Out: code.ActionStage,
 	Run: func(c *pipe.Ctx[*plandata.TableIR], t *plandata.TableIR) (code.At[code.Action], pass.PreservedSet, error) {
-		u, n, err := lowerTable(t.M, t.Opts.Logical, cancel.New(c.Context()))
+		on := c.Value(ConcatFusion) != 0
+		fuse := func(s ConcatSite) bool { return on && c.Allow(ConcatFusion, s) }
+		u, n, err := lowerTable(t.M, t.Opts.Logical, fuse, cancel.New(c.Context()))
 		if err != nil {
 			return code.At[code.Action]{}, pass.PreserveNone(), err
 		}
@@ -49,9 +78,10 @@ var Lowering = pipe.New(pipe.Def[*plandata.TableIR, code.At[code.Action]]{
 func SiteFunc(i int) string { return "site" + strconv.Itoa(i) }
 
 // lowerTable lowers the action expressions of the sites of the Core module m into a new Action
-// module, counting the visits of loop elements if visits (Options.Visits), and returns it with the
-// number of sites. It polls control, which may be nil, for each site and each action expression.
-func lowerTable(m *ir.Module, visits bool, control *cancel.Control) (code.At[code.Action], int, error) {
+// module, counting the visits of loop elements if visits (Options.Visits) and fusing the concat calls
+// that fuse fuses (ConcatFusion), and returns it with the number of sites. It polls control, which may
+// be nil, for each site and each action expression.
+func lowerTable(m *ir.Module, visits bool, fuse func(ConcatSite) bool, control *cancel.Control) (code.At[code.Action], int, error) {
 	mod, err := actionModule()
 	if err != nil {
 		return code.At[code.Action]{}, 0, err
@@ -66,7 +96,9 @@ func lowerTable(m *ir.Module, visits bool, control *cancel.Control) (code.At[cod
 			p = projections(m.Rules[s.Rule].Body)
 			proj[s.Rule] = p
 		}
-		f, l, err := lowerFunc(mod, SiteFunc(i), s.Action, Options{Visits: visits, Proj: p, Control: control})
+		rule, site := m.Rules[s.Rule].Name, i
+		o := Options{Visits: visits, Proj: p, Control: control, Fuse: func(k int) bool { return fuse(ConcatSite{rule, site, k}) }}
+		f, l, err := lowerFunc(mod, SiteFunc(i), s.Action, o)
 		if err != nil {
 			return code.At[code.Action]{}, 0, fmt.Errorf("rule %s: %w", m.Rules[s.Rule].Name, err)
 		}

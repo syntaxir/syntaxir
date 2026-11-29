@@ -24,6 +24,7 @@ func FlagParityCases() []Case {
 		{Name: "twins of bodies", Src: TwinBodies, Inputs: TwinInputs},
 		{Name: "twins of lines", Src: TwinLines, Inputs: TwinInputs},
 		{Name: "twins of projections", Src: TwinProjections, Inputs: TwinInputs},
+		{Name: "concat fusion", Src: ConcatFusion, Inputs: []string{"", ";;", "a;b;c", "a,b;a,bb;xy", "a;a,;x", "a,b,c;ab,c,d;xyz", "a;b;", "a,b;a;\xff"}},
 	}
 	rng := rand.New(rand.NewSource(5))
 	for i := range cases {
@@ -37,6 +38,16 @@ func FlagParityCases() []Case {
 	}
 	return cases
 }
+
+// ConcatFusion is a grammar whose actions and predicates call concat: with arguments that can be fused,
+// nested and with a projected map among them, with a lambda that can fail with division by zero, and
+// with an argument that cannot be fused.
+const ConcatFusion = `rule main = p:proj ";" q:calc ";" r:pred $$ => concat(list($p), list($q), list($r))
+rule proj = first:item rest:(-"," r:item)* => concat(list($first), map($rest, (e) => e.$r))
+rule calc = first:item rest:(-"," r:item)* => concat(concat(list(len($first)), map($rest, (e) => 100 / len(e.$r))), list(len($rest)))
+rule pred = xs:(c:[a-z])* {len(concat(list(1), map($xs, (e) => e.$c))) > 1} => concat(list(0), $xs)
+rule item = [a-z]*
+`
 
 // TwinBodies, TwinLines and TwinProjections are grammars whose rule n, memoized, is called at one
 // position for its value by two alternatives that fail after it, and then, by the third, from the

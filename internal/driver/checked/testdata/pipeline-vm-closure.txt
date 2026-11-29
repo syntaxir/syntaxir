@@ -22,7 +22,7 @@ pipeline program -> []output {
           }
           each action-tables {
             with action-config {
-              actionlower!
+              actionlower![concat-fusion]
               func funcs@action {
                 slot action-passes {
                 }
@@ -76,7 +76,7 @@ pipeline program -> []output {
           }
           each closure-actions {
             with action-config {
-              actionlower!
+              actionlower![concat-fusion]
               func funcs@action {
                 slot action-passes {
                 }

@@ -26,7 +26,8 @@ const (
 	KindBuild Kind = iota
 	// KindCorePass is a pass over Core IR, or a variant of one.
 	KindCorePass
-	// KindActionPass is a pass over the Action module of a table.
+	// KindActionPass is a pass over the Action module of a table, or a choice of the form in which the
+	// lowering of the action expressions makes it.
 	KindActionPass
 	// KindFlowPass is a pass over Flow IR.
 	KindFlowPass

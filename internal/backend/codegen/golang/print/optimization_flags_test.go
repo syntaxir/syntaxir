@@ -22,7 +22,8 @@ import (
 
 // optimizationCases are grammars on which the optimizations of lean typed Go act, with inputs at their
 // edges: guards that skip alternatives, value-free repetitions of classes, runs of classes, classes of
-// many ranges, and literals around the length that is compared in place.
+// many ranges, literals around the length that is compared in place, and concat calls that can be
+// fused.
 func optimizationCases() []codegentest.Case {
 	alphabet := append(strings.Split("abcdefghijklmnopqrstuvwxyz0123456789 _é日", ""), "\xff", "\xe6\x97")
 	cases := []codegentest.Case{
@@ -41,6 +42,7 @@ rule word = [a-z]+
 		{Name: "inline literals", Src: `rule main = (l:lit / -" ")* $$
 rule lit = "a" / "ab" / "abc" / "abcd" / "abcde" / "abcdef" / "日本" / "日本語日本語"
 `, Inputs: []string{"a ab abc abcd abcde abcdef", "abcdefg", "日本 日本語日本語", "日本語", "ab abc", "abcd abcd", "", "x", "abcde"}},
+		{Name: "concat fusion", Src: codegentest.ConcatFusion, Inputs: []string{"", ";;", "a;b;c", "a,b;a,bb;xy", "a;a,;x", "a,b,c;ab,c,d;xyz", "a;b;", "a,b;a;\xff"}},
 	}
 	rng := rand.New(rand.NewSource(7))
 	for i := range cases {
@@ -73,6 +75,7 @@ var optimizationTests = map[string]string{
 	"class-tables":           "",
 	"inline-literals":        "",
 	"plain-calls":            "",
+	"concat-fusion":          "",
 	"class-forms":            "TestBuildSettingsKeepTheEngines (internal/testing/opttest)",
 	"direct-reads":           "",
 	"method-sharing":         "TestGeneratedUnsharedParsersMatchEngine",
@@ -236,7 +239,7 @@ func TestOutputChangingFlagChecks(t *testing.T) {
 func TestRegistryOfTheGenerators(t *testing.T) {
 	want := []string{
 		"plain-calls", "dispatch", "guards", "outline", "scans",
-		"field-compare", "text-dispatch",
+		"concat-fusion", "field-compare", "text-dispatch",
 		"class-runs", "class-tables", "guarded-classes", "inline-literals", "terminals",
 		"ts-merged-records", "ts-tested-inits",
 		"class-forms",

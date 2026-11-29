@@ -4,7 +4,10 @@
 - **Classification**: optimization ([design record 080](../../design/records/080-optimization-management.md))
 - **Path scope**: Eligible inputs of concat
 - **An eligible subset, named under Scope, of**: closure, recursive VM, iterative VM, Go Node, Go recognizer, typed Go, TypeScript
-- **Controls**: none yet; a release needs a control on every backend the mechanism acts on
+
+| Control | Kind | Default | Profiles | State | Backends | Record |
+|:--|:--|:--|:--|:--|:--|:--|
+| `concat-fusion` | setting (action pass) | on | speed on, memory on, size on | adopted (speed, memory, size) | closure, recursive VM, iterative VM, Go Node, Go recognizer, typed Go, TypeScript | [159](../logs/159-the-concat-fusion-setting.md) |
 <!-- /generated:facts -->
 
 Nested `list`, `map` and `concat` calls can build lists only for an outer concat
@@ -27,8 +30,16 @@ list-producing actions.
 
 ## Controls and Measurements
 
-No independent universal fusion-disable reference control exists. Repetition
-projection is a separate analysis with its own control.
+`concat-fusion` off makes the lowering of the action expressions build every
+concat call as written: each argument builds its list, and concat copies the
+elements of the lists in order. The Action module is the only place where the
+decision is made, so the setting acts on the closure engine, both VMs and the
+generated parsers alike. Results, errors and compute units stay the same: a
+fused concat counts the units of the lists it does not build. Bisection asks
+about each concat call that can be fused, by rule and action site. The
+projected repetitions that a fused concat reads stay projected, as the
+specification defines them. Record 159 measures the setting within each
+profile.
 
 ## Evidence and Implementation
 
@@ -38,12 +49,11 @@ native text comparisons to VMs with timing within roughly 3%. These results do
 not establish a current isolated effect in all targets.
 
 Evidence records: [037](../logs/037-no-intermediate-lists-in-concat.md),
-[044](../logs/044-changes-36-and-37-in-the-vms-instruction-set-2.md).
+[044](../logs/044-changes-36-and-37-in-the-vms-instruction-set-2.md),
+[159](../logs/159-the-concat-fusion-setting.md).
 
-Source owners: [`concat element evaluation`](../../../internal/runtime/state/eval.go),
-the action lowering of the Exec IR,
-[`concat emission`](../../../internal/backend/codegen/golang/print/generator.go), [`concat
-emission`](../../../internal/backend/codegen/typescript/print/generator.go).
+Packages: `internal/middleend/actionlower` (the fused lowering and the setting) and `internal/runtime/state`
+(the element pushes of the engines).
 
 The [comparison policy](../../design/records/024-optimization-mechanism-controls.md)
 distinguishes same-source controls, historical changes and full checkpoints.

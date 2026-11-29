@@ -12,16 +12,16 @@ import (
 )
 
 // TestBuildSettingsKeepTheEngines checks the optimizations that a build decides on the engines: those
-// of the build of the Core IR (pass.KindBuild) and those of the build of an engine's parser
-// (pass.KindBackend): with each turned off, the closure engine and both VMs parse,
-// recognize and parse as a Document every input of the corpus with the result and the units of the
-// default build. The generated parsers are compared with the engine under each flag by the tests of
+// of the build of the Core IR (pass.KindBuild), those of the Action module that act on the engines
+// (pass.KindActionPass) and those of the build of an engine's parser (pass.KindBackend): with each
+// turned off, the closure engine and both VMs parse, recognize and parse as a Document every input
+// of the corpus with the result and the units of the default build. The generated parsers are compared with the engine under each flag by the tests of
 // the generators (TestOptimizationDisabledParity and TestOptimizationDisabledTSParity).
 func TestBuildSettingsKeepTheEngines(t *testing.T) {
 	t.Parallel()
 	var flags []pass.Flag
 	for _, f := range pass.Flags() {
-		if f.Kind == pass.KindBuild || f.Kind == pass.KindBackend && f.Backends&pass.Engines != 0 {
+		if f.Kind == pass.KindBuild || (f.Kind == pass.KindActionPass || f.Kind == pass.KindBackend) && f.Backends&pass.Engines != 0 {
 			flags = append(flags, f)
 		}
 	}

@@ -61,6 +61,10 @@ type Options struct {
 	Proj map[string]string
 	// Control, if not nil, is polled once for each action expression lowered (cancel.Control.Poll).
 	Control *cancel.Control
+	// Fuse, if not nil, decides whether the k-th concat call that can be fused, counted from 0 in the
+	// order in which the lowering reaches them, is fused (ConcatFusion); nil fuses each. A concat that
+	// is part of a fused one is fused with it, and the lowering does not reach it as a call of its own.
+	Fuse func(k int) bool
 }
 
 // Lower lowers the action expression t. It reports an error if t is not an action expression that the front end builds: a
@@ -91,7 +95,7 @@ func lowerFunc(m *code.Module, name string, t ir.ActionExpr, o Options) (*code.F
 		return nil, nil, fmt.Errorf("lower: an action expression that the front end does not build: %s", ir.ActionExprString(t))
 	}
 	datum, failT := code.THandle(exec.Datum), code.THandle(action.Fail)
-	l := &actionLowerer{m: m, visits: o.Visits, proj: o.Proj, control: o.Control, params: map[*ir.Lambda][]code.Expr{}}
+	l := &actionLowerer{m: m, visits: o.Visits, proj: o.Proj, control: o.Control, fuse: o.Fuse, params: map[*ir.Lambda][]code.Expr{}}
 	fn := m.AddFunc(name, []code.Param{code.P(CtxParam, code.THandle(action.Act))}, []code.Type{datum, failT}, nil, func(b *code.Builder) {
 		if x, lits, ok := textMembership(t); ok {
 			l.membership = &action.Membership{Read: readOf(x), Lits: lits}
@@ -257,6 +261,10 @@ type actionLowerer struct {
 	proj   map[string]string
 	// control is Options.Control.
 	control *cancel.Control
+	// fuse is Options.Fuse, and concats the number of concat calls that can be fused that the lowering
+	// has reached.
+	fuse    func(k int) bool
+	concats int
 	// params holds the values of the parameters of each lambda whose body is being lowered.
 	params map[*ir.Lambda][]code.Expr
 	// membership and structs are the facts of the lowering (action.Site.Membership, Structs).
@@ -354,7 +362,7 @@ func (l *actionLowerer) value(b *code.Builder, t ir.ActionExpr) code.Expr {
 		case "list":
 			return l.sequence(b, false, "list", l.values(b, t.Args))
 		case "concat":
-			if fusable(t) {
+			if l.fused(t) {
 				// The elements of the arguments are pushed as they are made, without making the lists of
 				// the arguments.
 				base := b.Let(l.local("tm"), code.C(action.OpActionKids))
@@ -498,6 +506,17 @@ func (l *actionLowerer) concatParts(b *code.Builder, t *ir.Builtin) {
 			panic("lower: concat part " + call.Func)
 		}
 	}
+}
+
+// fused reports whether the lowering fuses the concat call t: whether t can be fused and Options.Fuse
+// fuses it.
+func (l *actionLowerer) fused(t *ir.Builtin) bool {
+	if !fusable(t) {
+		return false
+	}
+	k := l.concats
+	l.concats++
+	return l.fuse == nil || l.fuse(k)
 }
 
 // fusable reports whether every argument of the concat call t is a call of list or map or a fusable

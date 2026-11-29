@@ -44,6 +44,7 @@ func TestOptimizationDisabledTSParity(t *testing.T) {
 		{"scans", []string{"scans"}, nil},
 		{"outline", []string{"outline"}, nil},
 		{"plain-calls", []string{"plain-calls"}, nil},
+		{"concat-fusion", []string{"concat-fusion"}, nil},
 		{"text-dispatch", []string{"text-dispatch"}, nil},
 		{"method-sharing", []string{"method-sharing"}, nil},
 		{"sparse-memo", []string{"sparse-memo"}, nil},
