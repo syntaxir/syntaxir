@@ -216,7 +216,7 @@ corpus/0/terminal singleton union	4103c6040af4ed997227c531
 corpus/0/testdata/typed/calclr.sxir	00a5a84d90fe5ffa220c0724
 corpus/0/testdata/typed/direct_backtrack.sxir	b0d08a4153c17421f137b0b2
 corpus/0/testdata/typed/direct_errors.sxir	6daa3e6aff61f69e96b7c988
-corpus/0/testdata/typed/direct_lists.sxir	2c6103178622a3f7a42cbba3
+corpus/0/testdata/typed/direct_lists.sxir	f4e086dc1a812958b941a2b2
 corpus/0/testdata/typed/direct_literals.sxir	2b3ed8ed7d16175428c937a4
 corpus/0/testdata/typed/direct_names.sxir	3f9cf7cad40a8f517954a84b
 corpus/0/testdata/typed/element_scope_optional.sxir	7b94fb53225e7c11a2cdf883
@@ -320,7 +320,7 @@ corpus/0/typed/local_error	0908586496e29236fca1765e
 corpus/0/typed/local_infallible	339af08fada16dc3a8d86e16
 corpus/0/typed/local_lookahead	fe71db284110d956d86a75ed
 corpus/0/typed/local_optional_cut	0e9962039627762a24846187
-corpus/0/typed/local_owned_element_reset	a8f9bc825c863e85e9814a08
+corpus/0/typed/local_owned_element_reset	8bb9a9fffd34d21bd508c018
 corpus/0/typed/recovery_capture_environment	74e53feed37aa499e57e6860
 corpus/0/typed/recovery_cut_scope	e75f9c2246fdba433e48e0f6
 corpus/0/typed/recovery_dead_skip	b2a71aab026bd7c6913fa909
@@ -583,7 +583,7 @@ corpus/1/terminal singleton union	4103c6040af4ed997227c531
 corpus/1/testdata/typed/calclr.sxir	00a5a84d90fe5ffa220c0724
 corpus/1/testdata/typed/direct_backtrack.sxir	b0d08a4153c17421f137b0b2
 corpus/1/testdata/typed/direct_errors.sxir	6daa3e6aff61f69e96b7c988
-corpus/1/testdata/typed/direct_lists.sxir	2c6103178622a3f7a42cbba3
+corpus/1/testdata/typed/direct_lists.sxir	f4e086dc1a812958b941a2b2
 corpus/1/testdata/typed/direct_literals.sxir	2b3ed8ed7d16175428c937a4
 corpus/1/testdata/typed/direct_names.sxir	3f9cf7cad40a8f517954a84b
 corpus/1/testdata/typed/element_scope_optional.sxir	7b94fb53225e7c11a2cdf883
@@ -687,7 +687,7 @@ corpus/1/typed/local_error	0908586496e29236fca1765e
 corpus/1/typed/local_infallible	339af08fada16dc3a8d86e16
 corpus/1/typed/local_lookahead	fe71db284110d956d86a75ed
 corpus/1/typed/local_optional_cut	0e9962039627762a24846187
-corpus/1/typed/local_owned_element_reset	a8f9bc825c863e85e9814a08
+corpus/1/typed/local_owned_element_reset	8bb9a9fffd34d21bd508c018
 corpus/1/typed/recovery_capture_environment	74e53feed37aa499e57e6860
 corpus/1/typed/recovery_cut_scope	e75f9c2246fdba433e48e0f6
 corpus/1/typed/recovery_dead_skip	b2a71aab026bd7c6913fa909

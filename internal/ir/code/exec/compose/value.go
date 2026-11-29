@@ -195,7 +195,7 @@ capture of a struct and a field that a struct does not declare fail.`
 		b.Return(failure(action.ErrElement, L("v"), C("val.name", L("fn")), Int(0), Int(0)))
 	})
 	push.Doc = `push pushes v as the next element of the list or the tuple that the built-in function or literal fn makes in c:
-nil, a node, a list, a tuple or a struct as it is, and an int, a string or a bool as val.box makes it. Any other
+nil, a node, a list, a tuple or a struct as it is, and an int, a string or a bool as val.box makes it, with the build range. Any other
 value, such as a function, fails and pushes nothing.`
 
 	pushItems := m.AddFunc("pushItems", []Param{act, fn, P("v", datum)}, []Type{failT}, nil, func(b *Builder) {
@@ -304,19 +304,19 @@ v is a node, a list, a tuple or a struct, and returns whether n still has no nod
 whether it had none before, and the first node gives n its range.`
 
 	made := m.AddFunc("made", []Param{P("c", THandle(action.Act)), P("n", THandle(action.Obj)), P("first", TBool)}, nil, nil, func(b *Builder) {
-		// A struct with no field value that is a node takes the range of the rule.
+		// A struct with no field value that is a node takes the build range.
 		b.If(L("first"), func(b *Builder) {
 			r := b.LetN([]string{"rs", "re"}, C("act.span", L("c")))
 			b.Do("node.setSpan", L("n"), r[0], r[1])
 		})
 		b.Do("act.made", L("c"), L("n"))
 	})
-	made.Doc = `made finishes the struct n that c made of field values that cover has gone over: n takes the range of the
-rule if no field value is a node, and c records n.`
+	made.Doc = `made finishes the struct n that c made of field values that cover has gone over: n takes the build range of c
+(act.span) if no field value is a node, and c records n.`
 
 	hull := m.AddFunc("hull", []Param{P("c", THandle(action.Act)), P("tuple", TBool), P("kids", THandle(action.Seq))}, []Type{THandle(action.Obj)}, nil, func(b *Builder) {
 		b.Let("n", C("val.seq", L("c"), L("tuple"), L("kids")))
-		// The range starts empty at the start of the rule, and the first element that adds a range gives
+		// The range starts empty at the start of the build range, and the first element that adds a range gives
 		// it that range.
 		r := b.LetN([]string{"rs", "re"}, C("act.span", L("c")))
 		b.Let("lo", r[0])
@@ -338,8 +338,18 @@ rule if no field value is a node, and c records n.`
 	})
 	hull.Doc = `hull makes the tuple value, if tuple, or the list value of the elements kids in c, which it takes over, and
 gives it its range: the one that covers the ranges that the elements add (seq.span), and the empty range at the start
-of the rule if none adds one. It takes a step (seq.step) for each element, which counts no compute unit. The value model does not show the range of a list or a tuple, but a
+of the build range of c (act.span) if none adds one. It takes a step (seq.step) for each element, which counts no compute unit. The value model does not show the range of a list or a tuple, but a
 struct that holds one covers it.`
+
+	enter := m.AddFunc("enter", []Param{P("c", THandle(action.Act)), P("items", seqT), P("i", TInt)}, []Type{TInt, TInt}, nil, func(b *Builder) {
+		r := b.LetN([]string{"rs", "re"}, C("act.span", L("c")))
+		e := b.LetN([]string{"es", "ee", "has"}, C("seq.span", L("c"), L("items"), L("i")))
+		b.If(e[2], func(b *Builder) { b.Do("act.setSpan", L("c"), e[0], e[1]) })
+		b.Return(r[0], r[1])
+	})
+	enter.Doc = `enter begins the evaluation of the body of a map or filter lambda for element i of items: the build range of c
+(act.span) becomes the range that the element adds (seq.span), and stays as it is for an element that adds none. It
+returns the build range before, which act.setSpan restores after the body.`
 
 	// The cast: the check of a value against a type, over the accessors of the type (ftype.*) and the
 	// primitives of the values it checks.

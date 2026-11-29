@@ -369,7 +369,7 @@ func (p *Parser) ActionMember(c *ActCtx, kind int, x any, name string, field str
 }
 
 // ActionPush pushes v as the next element of the list or the tuple that the built-in function or literal fn makes in c:
-// nil, a node, a list, a tuple or a struct as it is, and an int, a string or a bool as val.box makes it. Any other
+// nil, a node, a list, a tuple or a struct as it is, and an int, a string or a bool as val.box makes it, with the build range. Any other
 // value, such as a function, fails and pushes nothing.
 // ActionPush is for generated parsers; not a stable API.
 //
@@ -381,7 +381,7 @@ func (p *Parser) ActionPush(c *ActCtx, fn string, v any) any {
 		return nil
 	}
 	if k == 1 || k == 2 || k == 3 {
-		p.KidStack = append(p.KidStack, p.NewNode(Data{Kind: valueimpl.BoxKind, Box: v, Start: int32(c.start), End: int32(c.end)}))
+		p.KidStack = append(p.KidStack, c.box(v))
 		return nil
 	}
 	n, ok := nodeOf(v)
@@ -535,14 +535,14 @@ func (p *Parser) ActionCover(n *sxirvalue.Node, v any, first bool) bool {
 	return false
 }
 
-// ActionMade finishes the struct n that c made of field values that cover has gone over: n takes the range of the
-// rule if no field value is a node, and c records n.
+// ActionMade finishes the struct n that c made of field values that cover has gone over: n takes the build range of c
+// (act.span) if no field value is a node, and c records n.
 // ActionMade is for generated parsers; not a stable API.
 //
 // Printed from Exec IR function made of internal/ir/code/exec/compose.
 func (p *Parser) ActionMade(c *ActCtx, n *sxirvalue.Node, first bool) {
 	if first {
-		rs, re := c.start, c.end
+		rs, re := c.span()
 		setSpan(n, rs, re)
 	}
 	c.made(n)
@@ -550,7 +550,7 @@ func (p *Parser) ActionMade(c *ActCtx, n *sxirvalue.Node, first bool) {
 
 // ActionHull makes the tuple value, if tuple, or the list value of the elements kids in c, which it takes over, and
 // gives it its range: the one that covers the ranges that the elements add (seq.span), and the empty range at the start
-// of the rule if none adds one. It takes a step (seq.step) for each element, which counts no compute unit. The value model does not show the range of a list or a tuple, but a
+// of the build range of c (act.span) if none adds one. It takes a step (seq.step) for each element, which counts no compute unit. The value model does not show the range of a list or a tuple, but a
 // struct that holds one covers it.
 // ActionHull is for generated parsers; not a stable API.
 //
@@ -558,13 +558,13 @@ func (p *Parser) ActionMade(c *ActCtx, n *sxirvalue.Node, first bool) {
 func (p *Parser) ActionHull(c *ActCtx, tuple bool, kids []*sxirvalue.Node) *sxirvalue.Node {
 	var j int
 	n := p.NewNode(Data{Kind: seqKind(tuple), Children: kids})
-	rs, _ := c.start, c.end
+	rs, _ := c.span()
 	lo := rs
 	hi := rs
 	first := true
 	count := len(kids)
 	for j = 0; j < count; j++ {
-		es, ee, has := elemSpan(kids[j])
+		es, ee, has := c.elemSpan(kids[j])
 		if has {
 			if first || es < lo {
 				lo = es
@@ -577,6 +577,21 @@ func (p *Parser) ActionHull(c *ActCtx, tuple bool, kids []*sxirvalue.Node) *sxir
 	}
 	setSpan(n, lo, hi)
 	return n
+}
+
+// ActionEnter begins the evaluation of the body of a map or filter lambda for element i of items: the build range of c
+// (act.span) becomes the range that the element adds (seq.span), and stays as it is for an element that adds none. It
+// returns the build range before, which act.setSpan restores after the body.
+// ActionEnter is for generated parsers; not a stable API.
+//
+// Printed from Exec IR function enter of internal/ir/code/exec/compose.
+func (p *Parser) ActionEnter(c *ActCtx, items []*sxirvalue.Node, i int) (int, int) {
+	rs, re := c.span()
+	es, ee, has := c.elemSpan(items[i])
+	if has {
+		c.setSpan(es, ee)
+	}
+	return rs, re
 }
 
 // ActionConforms returns whether v is a value of the type t of a cast in the value model, taking a step (seq.step) for each
@@ -943,7 +958,7 @@ func (p *TParser) ActionMember(c *TActCtx, kind int, x any, name string, field s
 }
 
 // ActionPush pushes v as the next element of the list or the tuple that the built-in function or literal fn makes in c:
-// nil, a node, a list, a tuple or a struct as it is, and an int, a string or a bool as val.box makes it. Any other
+// nil, a node, a list, a tuple or a struct as it is, and an int, a string or a bool as val.box makes it, with the build range. Any other
 // value, such as a function, fails and pushes nothing.
 // ActionPush is for generated parsers; not a stable API.
 //
@@ -1109,14 +1124,14 @@ func (p *TParser) ActionCover(n TVal, v any, first bool) bool {
 	return false
 }
 
-// ActionMade finishes the struct n that c made of field values that cover has gone over: n takes the range of the
-// rule if no field value is a node, and c records n.
+// ActionMade finishes the struct n that c made of field values that cover has gone over: n takes the build range of c
+// (act.span) if no field value is a node, and c records n.
 // ActionMade is for generated parsers; not a stable API.
 //
 // Printed from Exec IR function made of internal/ir/code/exec/compose.
 func (p *TParser) ActionMade(c *TActCtx, n TVal, first bool) {
 	if first {
-		rs, re := c.Start, c.End
+		rs, re := c.span()
 		n.TSetSpan(rs, re)
 	}
 	c.made(n)
@@ -1124,7 +1139,7 @@ func (p *TParser) ActionMade(c *TActCtx, n TVal, first bool) {
 
 // ActionHull makes the tuple value, if tuple, or the list value of the elements kids in c, which it takes over, and
 // gives it its range: the one that covers the ranges that the elements add (seq.span), and the empty range at the start
-// of the rule if none adds one. It takes a step (seq.step) for each element, which counts no compute unit. The value model does not show the range of a list or a tuple, but a
+// of the build range of c (act.span) if none adds one. It takes a step (seq.step) for each element, which counts no compute unit. The value model does not show the range of a list or a tuple, but a
 // struct that holds one covers it.
 // ActionHull is for generated parsers; not a stable API.
 //
@@ -1132,7 +1147,7 @@ func (p *TParser) ActionMade(c *TActCtx, n TVal, first bool) {
 func (p *TParser) ActionHull(c *TActCtx, tuple bool, kids []any) TVal {
 	var j int
 	n := c.newSeq(tuple, kids)
-	rs, _ := c.Start, c.End
+	rs, _ := c.span()
 	lo := rs
 	hi := rs
 	first := true
@@ -1151,6 +1166,21 @@ func (p *TParser) ActionHull(c *TActCtx, tuple bool, kids []any) TVal {
 	}
 	n.TSetSpan(lo, hi)
 	return n
+}
+
+// ActionEnter begins the evaluation of the body of a map or filter lambda for element i of items: the build range of c
+// (act.span) becomes the range that the element adds (seq.span), and stays as it is for an element that adds none. It
+// returns the build range before, which act.setSpan restores after the body.
+// ActionEnter is for generated parsers; not a stable API.
+//
+// Printed from Exec IR function enter of internal/ir/code/exec/compose.
+func (p *TParser) ActionEnter(c *TActCtx, items []any, i int) (int, int) {
+	rs, re := c.span()
+	es, ee, has := c.elemSpan(items[i])
+	if has {
+		c.setSpan(es, ee)
+	}
+	return rs, re
 }
 
 // ActionConforms returns whether v is a value of the type t of a cast in the value model, taking a step (seq.step) for each

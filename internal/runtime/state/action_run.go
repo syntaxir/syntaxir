@@ -205,6 +205,10 @@ func (t *ActionProgram) run(c *EvalCtx, a []any, n []int, s [][]*value.Node, ts 
 			if n[in.B] < n[in.C] {
 				pc = int(in.Dst) - 1
 			}
+		case TEnter:
+			n[in.Dst], n[in.C] = p.actionEnter(c, s[in.A], n[in.B])
+		case TLeave:
+			c.setSpan(n[in.A], n[in.B])
 		case TRet:
 			return a[in.A], nil
 		case TRetErr:

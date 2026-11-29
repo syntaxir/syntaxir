@@ -1930,6 +1930,9 @@ type TActCtx struct {
 	Cbase        int
 	Lhs, Rhs, Op any
 	Value        any // the folded value of an Operators Rule, in its whole-rule action
+	// built, bs and be are the build range (span), once setSpan has set it.
+	built  bool
+	bs, be int
 }
 
 func (p *TParser) UseCtx(c TActCtx) *TActCtx {

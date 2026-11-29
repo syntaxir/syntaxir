@@ -114,7 +114,9 @@ element with `itemAt` and evaluates the body of the lambda in place, with its pa
 a parameter is read with `val.unbox`, since it may hold a box. `map` takes the mark of the elements gathered with
 `action.kids` after its list argument, pushes the value of the body for each element with `push` and makes the list
 value of the values above the mark with `hull`. `filter` does the same, but calls `filterKeep` on the value of the
-body and pushes the element itself, as it is, with `action.keep` when it keeps it. `foldl` and `foldr` keep the
+body and pushes the element itself, as it is, with `action.keep` when it keeps it. In each step of `map` and
+`filter`, the build range of the body is the element's: `enter` sets it after `seq.step` and returns the build range
+before, into two locals, and `act.setSpan` restores it after the `push` or the `action.keep` of the step. `foldl` and `foldr` keep the
 accumulator, their first argument, in a local, bind it and the element to the parameters, and assign the value of the
 body to it; `foldr` takes the elements from the last. A call `map($x, (e) => e.$f)` of a projected capture `x`, a
 capture whose elements the target keeps as the captures `f` of the elements, makes a list value of the elements of

@@ -3022,6 +3022,9 @@ type ActCtx struct {
 	cbase        int // start of p.Created made by this evaluation
 	Lhs, Rhs, Op any
 	Value        any // the folded value of an Operators Rule, in its whole-rule action
+	// built, bs and be are the build range (span), once setSpan has set it.
+	built  bool
+	bs, be int
 }
 
 // UseCtx places the evaluation context in the parser's single context and returns it.

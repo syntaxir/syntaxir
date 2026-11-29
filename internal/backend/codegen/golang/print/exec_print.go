@@ -809,6 +809,6 @@ func constant(c *code.Const) string {
 var ActionExports = map[string]string{
 	"binary": "ActionBinary", "unary": "ActionUnary", "logic": "ActionLogic", "member": "ActionMember",
 	"length": "ActionLength", "text": "ActionText", "convert": "ActionConvert", "conforms": "ActionConforms",
-	"push": "ActionPush", "pushItems": "ActionPushItems", "hull": "ActionHull", "cover": "ActionCover", "made": "ActionMade",
+	"push": "ActionPush", "pushItems": "ActionPushItems", "hull": "ActionHull", "cover": "ActionCover", "made": "ActionMade", "enter": "ActionEnter",
 	"items": "ActionItems", "itemAt": "ActionItemAt", "filterKeep": "ActionFilterKeep",
 }

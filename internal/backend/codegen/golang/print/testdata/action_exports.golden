@@ -3,11 +3,13 @@
 # that they pass.
 ActCtx.ActionCastFailed
 ActCtx.ActionSetField
+ActCtx.ActionSetSpan
 ActCtx.ActionStruct
 Parser.ActionBinary
 Parser.ActionConforms
 Parser.ActionConvert
 Parser.ActionCover
+Parser.ActionEnter
 Parser.ActionFilterKeep
 Parser.ActionHull
 Parser.ActionHullLogical
@@ -26,10 +28,12 @@ TActCtx.ActionCastFailed
 TActCtx.ActionCompare
 TActCtx.ActionFieldOperand
 TActCtx.ActionRaise
+TActCtx.ActionSetSpan
 TParser.ActionBinary
 TParser.ActionConforms
 TParser.ActionConvert
 TParser.ActionCover
+TParser.ActionEnter
 TParser.ActionFilterKeep
 TParser.ActionHull
 TParser.ActionHullLogical

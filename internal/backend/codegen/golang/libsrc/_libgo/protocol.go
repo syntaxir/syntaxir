@@ -30,8 +30,12 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // valueimpl's testdata/representation.golden records), valueimpl replaces its constant with the one of
 // that version, and the library refers to the new constant.
 
-// Protocol38 is declared because the library implements protocol version 38.
-const Protocol38 = 38
+// Protocol39 is declared because the library implements protocol version 39. Version 39 gives the
+// values that an action builds in a map or filter body the range of their element, through the
+// build range that generated code sets for each element, and counts an int, string or bool element
+// of a list as that build range; a parser of an earlier version builds other ranges, so the library
+// implements no earlier version.
+const Protocol39 = 39
 
 // The node representation of protocol version 15, which value/impl must serve.
 const _ = valueimpl.Protocol15

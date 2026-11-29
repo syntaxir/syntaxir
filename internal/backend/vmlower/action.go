@@ -254,6 +254,13 @@ func (c *actionCompiler) block(b *code.Block) error {
 					continue
 				}
 			}
+			if isCall && call.Callee == "enter" && len(s.Names) == 2 {
+				// The build range of a lambda's body for an element: the range before into two integers.
+				if err := c.enter(call, s.Names); err != nil {
+					return err
+				}
+				continue
+			}
 			if len(s.Names) != 1 {
 				return fmt.Errorf("let of %d names", len(s.Names))
 			}
@@ -716,6 +723,12 @@ func (c *actionCompiler) effect(e *code.Call) error {
 			return err
 		}
 		c.emit(state.ActionInstr{Op: state.TMade, A: rs[0], B: rs[1]})
+	case "act.setSpan":
+		rs, err := c.args(e, 1, 2)
+		if err != nil {
+			return err
+		}
+		c.emit(state.ActionInstr{Op: state.TLeave, A: rs[0], B: rs[1]})
 	default:
 		return fmt.Errorf("operation %s for its effect", e.Callee)
 	}
@@ -844,6 +857,25 @@ func (c *actionCompiler) call(e *code.Call, dst actionReg) error {
 		return fmt.Errorf("operation %s", e.Callee)
 	}
 	c.emit(in)
+	return nil
+}
+
+// enter translates the call e of the composition enter, whose two results are let to names: TEnter writes the
+// build range before into their integer registers.
+func (c *actionCompiler) enter(e *code.Call, names []string) error {
+	rs, err := c.args(e, 1, 2)
+	if err != nil {
+		return err
+	}
+	start, err := c.declare(names[0], code.TInt)
+	if err != nil {
+		return err
+	}
+	end, err := c.declare(names[1], code.TInt)
+	if err != nil {
+		return err
+	}
+	c.emit(state.ActionInstr{Op: state.TEnter, Dst: start.r, A: rs[0], B: rs[1], C: end.r})
 	return nil
 }
 

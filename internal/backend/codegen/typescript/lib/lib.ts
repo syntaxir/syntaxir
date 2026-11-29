@@ -6247,6 +6247,7 @@ export class Parser {
     c.f = f;
     c.start = start;
     c.end = end;
+    c.built = false;
     c.cbase = this.created.length;
     c.lhs = lhs;
     c.rhs = rhs;
@@ -6360,7 +6361,7 @@ export class Parser {
     throw new Error("the printed method replaces this one");
   }
 
-  // actionMade finishes the struct n that c made: n takes the range of the rule if no field value is a node,
+  // actionMade finishes the struct n that c made: n takes the build range of c if no field value is a node,
   // and c records n. Its text is printed from Exec IR (internal/ir/code/exec/compose).
   actionMade(c: Actx, n: Node, first: boolean): void {
     throw new Error("the printed method replaces this one");
@@ -6377,6 +6378,13 @@ export class Parser {
   actionHullLogical(c: Actx, tuple: boolean, kids: readonly (Node | null)[]): Node {
     this.unitsSized(kids.length);
     return this.actionHull(c, tuple, kids);
+  }
+
+  // actionEnter starts the step of a map or filter body for the element i of items: the build range of c
+  // becomes the element's range if it has one, and the method returns the build range it replaces, which
+  // the step restores at its end. Its text is printed from Exec IR (internal/ir/code/exec/compose).
+  actionEnter(c: Actx, items: readonly (Node | null)[], i: number): [number, number] {
+    throw new Error("the printed method replaces this one");
   }
 
   // fieldConforms returns whether v is a value of the type t of a cast in the value model. Its text is printed from Exec IR (internal/ir/code/exec/compose).
@@ -8296,6 +8304,10 @@ export class Actx {
   start = 0;
   end = 0;
   cbase = 0; // start of p.created made by this evaluation
+  // The build range (act.span) once setSpan has set it (built); until then it is the range of the rule.
+  built = false;
+  bs = 0;
+  be = 0;
   lhs: Value = null;
   rhs: Value = null;
   op: Value = null;
@@ -8426,13 +8438,38 @@ export class Actx {
     return [null, i + 1];
   }
 
-  // box is the operation val.box: x boxed with the range of the input, as the result of an action
-  // travels.
+  // box is the operation val.box: x boxed with the build range.
   box(x: Value): Node {
     this.p.allocValue(nodeBytes);
-    const b = new Node(typeBox, "", this.start, this.end, "", noNodes, noFields, false, false);
+    const b = new Node(typeBox, "", this.spanStart(), this.spanEnd(), "", noNodes, noFields, false, false);
     b.box = x;
     return b;
+  }
+
+  // spanStart and spanEnd are the operation act.span: the build range.
+  spanStart(): number {
+    return this.built ? this.bs : this.start;
+  }
+
+  spanEnd(): number {
+    return this.built ? this.be : this.end;
+  }
+
+  // setSpan is the operation act.setSpan: the build range becomes start and end.
+  setSpan(start: number, end: number): void {
+    this.built = true;
+    this.bs = start;
+    this.be = end;
+  }
+
+  // itemStart and itemEnd are the range that the element it adds to a list or a tuple (the operation
+  // seq.span): its own range, the build range for a box, and none (0) for null (or an index past the end).
+  itemStart(it: Node | null | undefined): number {
+    return it == null ? 0 : it.type === typeBox ? this.spanStart() : it.start;
+  }
+
+  itemEnd(it: Node | null | undefined): number {
+    return it == null ? 0 : it.type === typeBox ? this.spanEnd() : it.end;
   }
 
   // pushAll pushes items on the parser's kidStack in order (the primitive act.pushAll). It counts no

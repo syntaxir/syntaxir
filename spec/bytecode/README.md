@@ -195,6 +195,10 @@ a boolean as 0 or 1), sequences of elements (`s`) and strings (`t`). An action e
 starts as nil, 0, an empty sequence or the empty string. An instruction has an opcode, a destination D and operands
 A, B and C; the table names the file of each register operand (`a[A]` is register A of the values) and the pool of
 each pool operand. Lambdas are evaluated in place, so no value of an action expression is a function.
+Each evaluation also has a build range, the range that the values it builds take where they have no other
+([Value and Range Details](../language/actions.md#value-and-range-details)): the range of the rule when it starts,
+then the range that `ENTER` or `LEAVE` sets. `ENTER` and `LEAVE` enclose the body of a `map` or `filter` lambda for
+each element; the positions that failures give do not read the build range.
 Action code has one loop, a counted loop over the elements of a sequence: `LOOP` counts them and
 starts the index at 0, the body runs once for each element, and `ENDLOOP` advances the index and goes back to the start
 of the body until the index reaches the count. Every other jump goes forward, so each evaluation of action code ends.
@@ -250,6 +254,8 @@ of the body until the index reaches the count. Every other jump goes forward, so
 | 51 | `UNITSSINCE` | Count one compute unit for each element gathered above n[A] (`units.since`). |
 | 52 | `LOOP` | n[C] = the number of elements of s[A] and n[B] = 0; continue at instruction D if n[C] is 0. |
 | 53 | `ENDLOOP` | n[B] = n[B] + 1; continue at instruction D if n[B] < n[C]. |
+| 54 | `ENTER` | n[D], n[C] = `enter`(s[A], n[B]): the build range before, and the build range becomes the range that element n[B] of s[A] adds, if it adds one. |
+| 55 | `LEAVE` | The build range = n[A], n[B] (`act.setSpan`). |
 
 The pools of an action expression hold its constants (nil, an int, a string or a bool), its names (the names of built-in functions,
 Operators Rule locals and struct fields), its member reads (the [member kind](../exec-ir/values.md#member-kinds), the
@@ -475,7 +481,7 @@ A compiled grammar uses container version 10. It stores one execution-only compi
 | Magic | `SXC\x00` (4 bytes) |
 | Version | 1 byte: 10. A loader refuses any other value. |
 | Mode | 1 byte: 0 parse, 1 recognize, 2 document. The module serves the operations of this mode only. A parse-mode or document-mode module is the module of the grammar; a recognize-mode module is the module of its recognizer. A loader refuses any other value. |
-| Instruction-set version | Unsigned integer for this module: 42. Every module uses this version, whatever instructions it contains; a runtime rejects a module of another version and asks for the grammar to be compiled again. |
+| Instruction-set version | Unsigned integer for this module: 43. Every module uses this version, whatever instructions it contains; a runtime rejects a module of another version and asks for the grammar to be compiled again. |
 | String table | Count, then each string (byte length and UTF-8 bytes), all unsigned. The module's string table is a prefix of this table. |
 | Start rule | String index, unsigned: the start rule the saved parser uses. It is a start rule of the module, or the empty string for the module's default start rule. |
 | Module | See below |

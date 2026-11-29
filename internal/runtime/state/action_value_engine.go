@@ -87,3 +87,26 @@ func (c *EvalCtx) made(n *value.Node) { c.P.Created = append(c.P.Created, n) }
 func (p *Parser) isStruct(n *value.Node) bool {
 	return p.Prog.Types[n.Type()] != nil
 }
+
+// span is the operation act.span: the build range of c, the range of the rule until setSpan sets it.
+func (c *EvalCtx) span() (int, int) {
+	if c.built {
+		return c.bs, c.be
+	}
+	return c.Start, c.End
+}
+
+// setSpan is the operation act.setSpan.
+func (c *EvalCtx) setSpan(start, end int) { c.bs, c.be, c.built = start, end, true }
+
+// elemSpan is the operation seq.span.
+func (c *EvalCtx) elemSpan(it *value.Node) (int, int, bool) {
+	s, e := c.span()
+	return elemSpan(it, s, e)
+}
+
+// box is the operation val.box: x in a box with the build range of c.
+func (c *EvalCtx) box(x any) *value.Node {
+	s, e := c.span()
+	return c.P.NewNode(nodes.Data{Kind: valueimpl.BoxKind, Box: x, Start: int32(s), End: int32(e)})
+}

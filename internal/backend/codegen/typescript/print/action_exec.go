@@ -108,6 +108,8 @@ func (g *Generator) actionTarget(s *check.Scope, locals map[string]string) *Targ
 				return g.castTypeVar(c.Imm.(action.Cast))
 			case action.OpActionUncontrolled:
 				return "c.p.control === null"
+			case "act.setSpan":
+				return "c.setSpan(" + a[1] + ", " + a[2] + ")"
 			case action.OpActionTextIn:
 				var eqs []string
 				for _, lit := range c.Imm.([]string) {

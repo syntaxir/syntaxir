@@ -569,22 +569,46 @@ when it depends on the runtime value.
 
 ## Value and Range Details
 
-A rule's Value Action result is a value or `nil`. An `int`, `string` or `bool`
-result, and such an element of a list that `map` or `list` makes, is carried
-by a value node. A struct node created during
-evaluation of a whole-rule Value Action and returned directly receives the
-range matched by the rule body. A node returned from a capture or rule call
-keeps its existing range. A newly constructed struct node initially has the
-smallest range covering its node fields, or the rule body's range when it has
-no node fields.
+A rule's Value Action result is a value or `nil`.
+
+The values that an evaluation of an action expression builds take their ranges
+from its *build range*. The build range is the rule body's range, except in the
+body of a `map` or `filter` lambda. There, for each element that the body is
+evaluated for, the build range is the range of that element if the element is a
+node, a list, a tuple or a struct, with the range given below. An `int`, `string`
+or `bool` element has no range of its own: for such an element, and for a `nil`
+element, the body keeps the build range in effect where `map` or `filter` is
+called, whatever the range of the value node that carries the element. Lambdas nest: the body of an inner `map` or `filter`
+uses its own element. A `foldl` or `foldr` lambda keeps the build range in effect
+where the fold is called. The build range does not change the position that a
+runtime error message gives, which is the start of the rule body's range.
+
+An `int`, `string` or `bool` result of a whole-rule Value Action is carried by a
+value node with the rule body's range. Such a value as an element of a list or
+tuple that `list`, `map`, `[]T{...}` or a tuple literal makes is carried by a value
+node with the build range where the element is made. The value that a `map`
+lambda returns is made in its body, so its value node has the range of the
+element it was returned for when that element has one. `concat` and `filter` keep
+the elements they take as they are, value nodes with their ranges.
+
+A struct node created during evaluation of a whole-rule Value Action and returned
+directly receives the range matched by the rule body. A node returned from a
+capture or rule call keeps its existing range. A newly constructed struct node
+initially has the smallest range covering its node fields, or the build range
+when it has no node fields.
 A list or tuple value built by an action (`list`, `map`, `concat`, `filter`,
 `[]T{...}`) has no range: `.Start`, `.End` and `text` do not apply to it, and it
 encodes as a plain array. A struct encodes without a range as well, and its range
 members are not readable from an action.
 A list or tuple that an action reads from a field of a struct is the value that
 the field holds, with the range it had where it was made: a struct that an action
-makes of it covers that range, not the range of the rule that reads it. A list
-or tuple made by `list`, `[]T{...}` or a tuple literal has the range that covers
-the ranges of its elements that have one, and an int, string or bool element has
-the range of the rule that made the list. A list of no element has the empty range
-at the start of that rule.
+makes of it covers that range, not the range of the rule that reads it.
+
+A list or tuple made by `list`, `map`, `filter`, `concat`, `[]T{...}` or a tuple
+literal has the range that covers the ranges that its elements add. A node, list,
+tuple or struct element adds its own range. An `int`, `string` or `bool` element
+adds the build range where the list or tuple is made, whatever the range of its
+value node. `nil` adds none. The list that `map` or `filter` returns is made where
+it is called, so its scalar elements add the build range there, not the ranges of
+the elements of their lambda. A list or tuple to which no element adds a range has
+the empty range at the start of the build range where it is made.

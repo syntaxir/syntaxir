@@ -1,4 +1,4 @@
-protocol 38
+protocol 39
 const BaseString untyped int = 0
 const ExpFar ExpID = 536870912
 const IdAny ExpID = 0
@@ -110,6 +110,7 @@ func UnboxNode(*syntaxir.dev/sxir/pkg/runtime/value.Node) any
 func UnboxValue(any) any
 method (*ActCtx) ActionCastFailed(any, *FieldType, int, int) any
 method (*ActCtx) ActionSetField(*syntaxir.dev/sxir/pkg/runtime/value.Node, string, any)
+method (*ActCtx) ActionSetSpan(int, int)
 method (*ActCtx) ActionStruct(string, int) *syntaxir.dev/sxir/pkg/runtime/value.Node
 method (*ActCtx) Cap(int) any
 method (*ActCtx) NewList([]*syntaxir.dev/sxir/pkg/runtime/value.Node) *syntaxir.dev/sxir/pkg/runtime/value.Node
@@ -132,6 +133,7 @@ method (*Parser) ActionBinary(int, any, any) (any, any)
 method (*Parser) ActionConforms(*FieldType, any) bool
 method (*Parser) ActionConvert(*nodeTypeKinds, any) (any, any)
 method (*Parser) ActionCover(*syntaxir.dev/sxir/pkg/runtime/value.Node, any, bool) bool
+method (*Parser) ActionEnter(*ActCtx, []*syntaxir.dev/sxir/pkg/runtime/value.Node, int) (int, int)
 method (*Parser) ActionFilterKeep(any) (bool, any)
 method (*Parser) ActionHull(*ActCtx, bool, []*syntaxir.dev/sxir/pkg/runtime/value.Node) *syntaxir.dev/sxir/pkg/runtime/value.Node
 method (*Parser) ActionHullLogical(*ActCtx, bool, []*syntaxir.dev/sxir/pkg/runtime/value.Node) *syntaxir.dev/sxir/pkg/runtime/value.Node
@@ -269,6 +271,7 @@ method (*TActCtx) ActionCastFailed(any, *FieldType, int, int) any
 method (*TActCtx) ActionCompare(int, TOperand, TOperand) (any, any)
 method (*TActCtx) ActionFieldOperand(any, string) (TOperand, any)
 method (*TActCtx) ActionRaise(any)
+method (*TActCtx) ActionSetSpan(int, int)
 method (*TActCtx) Cap(int) any
 method (*TActCtx) Finish(any) any
 method (*TActCtx) MadeOf(TVal, ...any) any
@@ -310,6 +313,7 @@ method (*TParser) ActionBinary(int, any, any) (any, any)
 method (*TParser) ActionConforms(*FieldType, any) bool
 method (*TParser) ActionConvert(uint16, any) (any, any)
 method (*TParser) ActionCover(TVal, any, bool) bool
+method (*TParser) ActionEnter(*TActCtx, []any, int) (int, int)
 method (*TParser) ActionFilterKeep(any) (bool, any)
 method (*TParser) ActionHull(*TActCtx, bool, []any) TVal
 method (*TParser) ActionHullLogical(*TActCtx, bool, []any) TVal

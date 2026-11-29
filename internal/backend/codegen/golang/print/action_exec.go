@@ -118,6 +118,8 @@ func (g *Generator) actionTarget(s *check.Scope, locals map[string]string) *Targ
 				return g.castTypeVar(c.Imm.(action.Cast))
 			case action.OpActionRaise:
 				return "c.ActionRaise(" + a[0] + ")"
+			case "act.setSpan":
+				return "c.ActionSetSpan(" + a[1] + ", " + a[2] + ")"
 			case action.OpActionCastError:
 				x := c.Imm.(action.Cast)
 				return fmt.Sprintf("c.%s(%s, %s, %d, %d)", rtActionCastFailed, a[0], g.castTypeVar(x), x.Line, x.Col)
@@ -207,7 +209,7 @@ func (g *Generator) actionTarget(s *check.Scope, locals map[string]string) *Targ
 // exports for them.
 func loweredActionNames() []string {
 	// ActionHullLogical is ActionHull under logical units (design record 076).
-	names := []string{rtActionNodeType, rtActionCastFailed, rtActionStruct, rtActionSetField, "ActionRaise", "ActionFieldOperand", "ActionCompare", "ActionHullLogical"}
+	names := []string{rtActionNodeType, rtActionCastFailed, rtActionStruct, rtActionSetField, "ActionRaise", "ActionSetSpan", "ActionFieldOperand", "ActionCompare", "ActionHullLogical"}
 	for _, n := range ActionExports {
 		names = append(names, n)
 	}

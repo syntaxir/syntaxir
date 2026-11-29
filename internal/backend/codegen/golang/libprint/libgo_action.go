@@ -17,7 +17,7 @@ const goActionsFile = "pkg/runtime/libgo/action_exec.go"
 var actionFuncs = []struct{ fn, name string }{
 	{"equal", "actionEqual"}, {"index", "actionIndex"}, {"binary", "actionBinary"}, {"unary", "actionUnary"}, {"logic", "actionLogic"},
 	{"member", "actionMember"}, {"push", "actionPush"}, {"pushItems", "actionPushItems"}, {"items", "actionItems"}, {"itemAt", "actionItemAt"}, {"filterKeep", "actionFilterKeep"}, {"length", "actionLength"}, {"text", "actionText"},
-	{"convert", "actionConvert"}, {"cover", "actionCover"}, {"made", "actionMade"}, {"hull", "actionHull"},
+	{"convert", "actionConvert"}, {"cover", "actionCover"}, {"made", "actionMade"}, {"hull", "actionHull"}, {"enter", "actionEnter"},
 	{"conforms", "actionConforms"}, {"valueConforms", "actionValueConforms"}, {"elemsConform", "actionElemsConform"},
 	{"tupleConform", "actionTupleConform"},
 }
@@ -275,7 +275,7 @@ func goValueOp(callee string, a []string, typed bool) (string, bool) {
 		if typed {
 			return a[1], true
 		}
-		return fmt.Sprintf("p.NewNode(Data{Kind: valueimpl.BoxKind, Box: %[2]s, Start: int32(%[1]s.start), End: int32(%[1]s.end)})", a[0], a[1]), true
+		return fmt.Sprintf("%s.box(%s)", a[0], a[1]), true
 	case "node.hasText":
 		if typed {
 			return "tnodeHasText(" + a[0] + ")", true
@@ -350,15 +350,11 @@ func goValueOp(callee string, a []string, typed bool) (string, bool) {
 		}
 		return fmt.Sprintf("p.NewNode(Data{Kind: seqKind(%s), Children: %s})", a[1], a[2]), true
 	case "seq.span":
-		if typed {
-			return fmt.Sprintf("%s.elemSpan(%s[%s])", a[0], a[1], a[2]), true
-		}
-		return fmt.Sprintf("elemSpan(%s[%s])", a[1], a[2]), true
+		return fmt.Sprintf("%s.elemSpan(%s[%s])", a[0], a[1], a[2]), true
 	case "act.span":
-		if typed {
-			return fmt.Sprintf("%[1]s.Start, %[1]s.End", a[0]), true
-		}
-		return fmt.Sprintf("%[1]s.start, %[1]s.end", a[0]), true
+		return a[0] + ".span()", true
+	case "act.setSpan":
+		return fmt.Sprintf("%s.setSpan(%s, %s)", a[0], a[1], a[2]), true
 	case "act.made":
 		return fmt.Sprintf("%s.made(%s)", a[0], a[1]), true
 	case "act.push":
@@ -523,7 +519,7 @@ func engineValueOp(callee string, a []string) (string, bool) {
 	case "node.field":
 		return fmt.Sprintf("p.ValueField(nodes.D(%s).Fields, %s)", a[0], a[1]), true
 	case "val.box":
-		return fmt.Sprintf("p.NewNode(nodes.Data{Kind: valueimpl.BoxKind, Box: %[2]s, Start: int32(%[1]s.Start), End: int32(%[1]s.End)})", a[0], a[1]), true
+		return fmt.Sprintf("%s.box(%s)", a[0], a[1]), true
 	case "node.hasText":
 		return "nodes.D(" + a[0] + ").Terminal", true
 	case "node.heldText":
@@ -544,9 +540,11 @@ func engineValueOp(callee string, a []string) (string, bool) {
 	case "val.seq":
 		return fmt.Sprintf("p.NewNode(nodes.Data{Kind: seqKind(%s), Children: %s})", a[1], a[2]), true
 	case "seq.span":
-		return fmt.Sprintf("elemSpan(%s[%s])", a[1], a[2]), true
+		return fmt.Sprintf("%s.elemSpan(%s[%s])", a[0], a[1], a[2]), true
 	case "act.span":
-		return fmt.Sprintf("%[1]s.Start, %[1]s.End", a[0]), true
+		return a[0] + ".span()", true
+	case "act.setSpan":
+		return fmt.Sprintf("%s.setSpan(%s, %s)", a[0], a[1], a[2]), true
 	case "act.made":
 		return fmt.Sprintf("%s.made(%s)", a[0], a[1]), true
 	case "act.push":

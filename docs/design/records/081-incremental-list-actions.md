@@ -294,14 +294,18 @@ The move of a kept part after a length-changing edit counts toward M as follows:
 - **Nodes with a range.** These are the nodes that the [language](../../../spec/language/actions.md) gives a range:
   string, tuple and list nodes, recovered values and named node types, all built by the parse of the element and not
   by `f`. The move shifts each of them once, and M counts each distinct one, with its children and fields, as today.
-- **Values without a range.** The lists, tuples and structs that `f` builds have no range. The move does not shift
-  them, but passes through each once to reach the nodes it holds.
+- **Values that `f` builds.** They take their ranges from the element, as
+  [Value and Range Details](../../../spec/language/actions.md#value-and-range-details) gives them. A struct without
+  node fields, and the value node of an `int`, `string` or `bool` that `f` returns, have the range of `x` when `x`
+  has one. A list, tuple or struct covers the ranges that its elements and node fields add. The move shifts each of
+  them once with the element, passing through it to reach the nodes it holds.
 - **The change to M.** The definition of M in [Bound of a Document Parse](../../../spec/runtime/documents.md#bound-of-a-document-parse)
   is made exact to include those passes. M becomes the sum of one plus the number of children, elements and fields of
   each distinct value that P moves, copies or passes through to bring a reused value up to date. An empty node is
   counted once however often it is copied.
-- **Parts that need no move.** A kept part whose element type, as the type checker gives it, holds no node with a
-  range needs no move and adds nothing to M. Examples are a list of `int`, of `string`, or of structs of them.
+- **Parts that need no move.** A kept part needs no move where the target holds no range for it: the `int`,
+  `string` and `bool` elements of a typed list, which have no value node. Every other value of a kept part has a
+  range that follows its element.
 
 The `ResumedElements` statistic still counts the reused iterations, which the parse knows from the lengths of the
 spans.
@@ -487,7 +491,7 @@ The counts of the rest of a Document, such as its memo table, still depend on th
 
 A compiled grammar carries the marks and the operations on kept results, so a loaded module resumes the same spans
 and counts the same units. [The bytecode specification](../../../spec/bytecode/README.md) changes as follows, with a
-new instruction-set version (43 at the time of writing):
+new instruction-set version, the one after that of the current bytecode:
 
 - **Action code gains two instructions.**
   - `SPANS`: given the span-tracked list a[A] and the occurrence B, s[D] holds the elements of the parts that the
@@ -703,7 +707,7 @@ train lands.
      Evaluations of Rules already defines value-free bodies, lines and projections, so this builds on it without
      changing it.
    - **Lowering and kept results** on the engine closure backend, both VMs and generated Go, with the bytecode. The
-     bytecode specification, the instruction-set version 43, `SPANS` and `SPANJOIN`, and the load-time rules V1 to V5
+     bytecode specification, the next instruction-set version, `SPANS` and `SPANJOIN`, and the load-time rules V1 to V5
      change in this commit and not with the rest of the specification. The tests of the repository tie the bytecode
      specification to the runtime: its instruction-set version, its action-code table and its Flow table must match
      what the runtime writes and accepts.

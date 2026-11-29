@@ -113,6 +113,9 @@ const (
 	// Counted loops, the only backward jumps (checkActionLoops).
 	TLoop    // n[c] = len(s[a]); n[b] = 0; continue at dst if n[c] is 0
 	TEndLoop // n[b]++; continue at dst if n[b] < n[c]
+	// The build range of the body of a map or filter lambda.
+	TEnter // n[dst], n[c] = enter(s[a], n[b]): the build range before, which becomes that of element n[b] of s[a]
+	TLeave // the build range = n[a], n[b] (act.setSpan)
 )
 
 type ActionInstr struct {

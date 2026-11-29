@@ -41,20 +41,22 @@ func action(c Act) (Datum, Fail) {
   }
   let tj3 = 0
   loop each4 while (tj3 < seq.len(ti2)); post tj3 = (tj3 + 1) {
-    let tp5 = itemAt(ti2, tj3, false)
-    let tv6, tf6 = member(c, 4, val.unbox(tp5), action.name([$m]), action.field([m of $m]))
-    if (tf6 != null(Fail)) {
-      return null(Datum), tf6
-    }
-    let tv7 = tv6
-    let tf8 = push(c, action.name([map]), tv7)
+    let tbs5, tbe6 = enter(c, ti2, tj3)
+    let tp7 = itemAt(ti2, tj3, false)
+    let tv8, tf8 = member(c, 4, val.unbox(tp7), action.name([$m]), action.field([m of $m]))
     if (tf8 != null(Fail)) {
       return null(Datum), tf8
     }
+    let tv9 = tv8
+    let tf10 = push(c, action.name([map]), tv9)
+    if (tf10 != null(Fail)) {
+      return null(Datum), tf10
+    }
+    act.setSpan(c, tbs5, tbe6)
   }
-  let tk9 = action.elemsAbove(tm1)
-  let tn10 = hull(c, false, tk9)
-  return action.fromObj(tn10), null(Fail)
+  let tk11 = action.elemsAbove(tm1)
+  let tn12 = hull(c, false, tk11)
+  return action.fromObj(tn12), null(Fail)
 }
 
 ## xml_decl action
@@ -294,20 +296,22 @@ func action(c Act) (Datum, Fail) {
   }
   let tj3 = 0
   loop each4 while (tj3 < seq.len(ti2)); post tj3 = (tj3 + 1) {
-    let tp5 = itemAt(ti2, tj3, false)
-    let tv6, tf6 = member(c, 4, val.unbox(tp5), action.name([$d]), action.field([d of $d]))
-    if (tf6 != null(Fail)) {
-      return null(Datum), tf6
-    }
-    let tv7 = tv6
-    let tf8 = push(c, action.name([map]), tv7)
+    let tbs5, tbe6 = enter(c, ti2, tj3)
+    let tp7 = itemAt(ti2, tj3, false)
+    let tv8, tf8 = member(c, 4, val.unbox(tp7), action.name([$d]), action.field([d of $d]))
     if (tf8 != null(Fail)) {
       return null(Datum), tf8
     }
+    let tv9 = tv8
+    let tf10 = push(c, action.name([map]), tv9)
+    if (tf10 != null(Fail)) {
+      return null(Datum), tf10
+    }
+    act.setSpan(c, tbs5, tbe6)
   }
-  let tk9 = action.elemsAbove(tm1)
-  let tn10 = hull(c, false, tk9)
-  return action.fromObj(tn10), null(Fail)
+  let tk11 = action.elemsAbove(tm1)
+  let tn12 = hull(c, false, tk11)
+  return action.fromObj(tn12), null(Fail)
 }
 
 ## system_id action
@@ -368,26 +372,28 @@ func action(c Act) (Datum, Fail) {
   }
   let tj3 = 0
   loop each4 while (tj3 < seq.len(ti2)); post tj3 = (tj3 + 1) {
-    let tp5 = itemAt(ti2, tj3, false)
-    let tv6, tf6 = member(c, 4, val.unbox(tp5), action.name([$n]), action.field([n of $n]))
-    if (tf6 != null(Fail)) {
-      return null(Datum), tf6
-    }
-    let tv7 = tv6
-    let tf8 = push(c, action.name([map]), tv7)
+    let tbs5, tbe6 = enter(c, ti2, tj3)
+    let tp7 = itemAt(ti2, tj3, false)
+    let tv8, tf8 = member(c, 4, val.unbox(tp7), action.name([$n]), action.field([n of $n]))
     if (tf8 != null(Fail)) {
       return null(Datum), tf8
     }
+    let tv9 = tv8
+    let tf10 = push(c, action.name([map]), tv9)
+    if (tf10 != null(Fail)) {
+      return null(Datum), tf10
+    }
+    act.setSpan(c, tbs5, tbe6)
   }
-  let tk9 = action.elemsAbove(tm1)
-  let tn10 = hull(c, false, tk9)
-  let tf11 = action.fromObj(tn10)
-  let tn12 = action.struct([Mixed])
-  let tfirst13 = true
-  action.setField([Names], tn12, tf11)
-  tfirst13 = cover(tn12, tf11, tfirst13)
-  made(c, tn12, tfirst13)
-  return action.fromObj(tn12), null(Fail)
+  let tk11 = action.elemsAbove(tm1)
+  let tn12 = hull(c, false, tk11)
+  let tf13 = action.fromObj(tn12)
+  let tn14 = action.struct([Mixed])
+  let tfirst15 = true
+  action.setField([Names], tn14, tf13)
+  tfirst15 = cover(tn14, tf13, tfirst15)
+  made(c, tn14, tfirst15)
+  return action.fromObj(tn14), null(Fail)
 }
 
 ## mixed predicate
@@ -416,29 +422,31 @@ func action(c Act) (Datum, Fail) {
   }
   let tj4 = 0
   loop each5 while (tj4 < seq.len(ti3)); post tj4 = (tj4 + 1) {
-    let tp6 = itemAt(ti3, tj4, false)
-    let tv7, tf7 = member(c, 4, val.unbox(tp6), action.name([$c]), action.field([c of $c]))
-    if (tf7 != null(Fail)) {
-      return null(Datum), tf7
-    }
-    let tv8 = tv7
-    let tf9 = push(c, action.name([map]), tv8)
+    let tbs6, tbe7 = enter(c, ti3, tj4)
+    let tp8 = itemAt(ti3, tj4, false)
+    let tv9, tf9 = member(c, 4, val.unbox(tp8), action.name([$c]), action.field([c of $c]))
     if (tf9 != null(Fail)) {
       return null(Datum), tf9
     }
+    let tv10 = tv9
+    let tf11 = push(c, action.name([map]), tv10)
+    if (tf11 != null(Fail)) {
+      return null(Datum), tf11
+    }
+    act.setSpan(c, tbs6, tbe7)
   }
-  let tk10 = action.elemsAbove(tm1)
-  let tn11 = hull(c, false, tk10)
-  let tf12 = action.fromObj(tn11)
-  let tf13 = action.read([$o])
-  let tn14 = action.struct([Choice])
-  let tfirst15 = true
-  action.setField([Items], tn14, tf12)
-  tfirst15 = cover(tn14, tf12, tfirst15)
-  action.setField([Occur], tn14, tf13)
-  tfirst15 = cover(tn14, tf13, tfirst15)
-  made(c, tn14, tfirst15)
-  return action.fromObj(tn14), null(Fail)
+  let tk12 = action.elemsAbove(tm1)
+  let tn13 = hull(c, false, tk12)
+  let tf14 = action.fromObj(tn13)
+  let tf15 = action.read([$o])
+  let tn16 = action.struct([Choice])
+  let tfirst17 = true
+  action.setField([Items], tn16, tf14)
+  tfirst17 = cover(tn16, tf14, tfirst17)
+  action.setField([Occur], tn16, tf15)
+  tfirst17 = cover(tn16, tf15, tfirst17)
+  made(c, tn16, tfirst17)
+  return action.fromObj(tn16), null(Fail)
 }
 
 ## sequence action
@@ -454,29 +462,31 @@ func action(c Act) (Datum, Fail) {
   }
   let tj4 = 0
   loop each5 while (tj4 < seq.len(ti3)); post tj4 = (tj4 + 1) {
-    let tp6 = itemAt(ti3, tj4, false)
-    let tv7, tf7 = member(c, 4, val.unbox(tp6), action.name([$c]), action.field([c of $c]))
-    if (tf7 != null(Fail)) {
-      return null(Datum), tf7
-    }
-    let tv8 = tv7
-    let tf9 = push(c, action.name([map]), tv8)
+    let tbs6, tbe7 = enter(c, ti3, tj4)
+    let tp8 = itemAt(ti3, tj4, false)
+    let tv9, tf9 = member(c, 4, val.unbox(tp8), action.name([$c]), action.field([c of $c]))
     if (tf9 != null(Fail)) {
       return null(Datum), tf9
     }
+    let tv10 = tv9
+    let tf11 = push(c, action.name([map]), tv10)
+    if (tf11 != null(Fail)) {
+      return null(Datum), tf11
+    }
+    act.setSpan(c, tbs6, tbe7)
   }
-  let tk10 = action.elemsAbove(tm1)
-  let tn11 = hull(c, false, tk10)
-  let tf12 = action.fromObj(tn11)
-  let tf13 = action.read([$o])
-  let tn14 = action.struct([Sequence])
-  let tfirst15 = true
-  action.setField([Items], tn14, tf12)
-  tfirst15 = cover(tn14, tf12, tfirst15)
-  action.setField([Occur], tn14, tf13)
-  tfirst15 = cover(tn14, tf13, tfirst15)
-  made(c, tn14, tfirst15)
-  return action.fromObj(tn14), null(Fail)
+  let tk12 = action.elemsAbove(tm1)
+  let tn13 = hull(c, false, tk12)
+  let tf14 = action.fromObj(tn13)
+  let tf15 = action.read([$o])
+  let tn16 = action.struct([Sequence])
+  let tfirst17 = true
+  action.setField([Items], tn16, tf14)
+  tfirst17 = cover(tn16, tf14, tfirst17)
+  action.setField([Occur], tn16, tf15)
+  tfirst17 = cover(tn16, tf15, tfirst17)
+  made(c, tn16, tfirst17)
+  return action.fromObj(tn16), null(Fail)
 }
 
 ## name_particle action
@@ -503,28 +513,30 @@ func action(c Act) (Datum, Fail) {
   }
   let tj4 = 0
   loop each5 while (tj4 < seq.len(ti3)); post tj4 = (tj4 + 1) {
-    let tp6 = itemAt(ti3, tj4, false)
-    let tv7, tf7 = member(c, 4, val.unbox(tp6), action.name([$d]), action.field([d of $d]))
-    if (tf7 != null(Fail)) {
-      return null(Datum), tf7
-    }
-    let tv8 = tv7
-    let tf9 = push(c, action.name([map]), tv8)
+    let tbs6, tbe7 = enter(c, ti3, tj4)
+    let tp8 = itemAt(ti3, tj4, false)
+    let tv9, tf9 = member(c, 4, val.unbox(tp8), action.name([$d]), action.field([d of $d]))
     if (tf9 != null(Fail)) {
       return null(Datum), tf9
     }
+    let tv10 = tv9
+    let tf11 = push(c, action.name([map]), tv10)
+    if (tf11 != null(Fail)) {
+      return null(Datum), tf11
+    }
+    act.setSpan(c, tbs6, tbe7)
   }
-  let tk10 = action.elemsAbove(tm2)
-  let tn11 = hull(c, false, tk10)
-  let tf12 = action.fromObj(tn11)
-  let tn13 = action.struct([AttlistDecl])
-  let tfirst14 = true
-  action.setField([Name], tn13, tf1)
-  tfirst14 = cover(tn13, tf1, tfirst14)
-  action.setField([Defs], tn13, tf12)
-  tfirst14 = cover(tn13, tf12, tfirst14)
-  made(c, tn13, tfirst14)
-  return action.fromObj(tn13), null(Fail)
+  let tk12 = action.elemsAbove(tm2)
+  let tn13 = hull(c, false, tk12)
+  let tf14 = action.fromObj(tn13)
+  let tn15 = action.struct([AttlistDecl])
+  let tfirst16 = true
+  action.setField([Name], tn15, tf1)
+  tfirst16 = cover(tn15, tf1, tfirst16)
+  action.setField([Defs], tn15, tf14)
+  tfirst16 = cover(tn15, tf14, tfirst16)
+  made(c, tn15, tfirst16)
+  return action.fromObj(tn15), null(Fail)
 }
 
 ## att_def action
@@ -560,26 +572,28 @@ func action(c Act) (Datum, Fail) {
   }
   let tj4 = 0
   loop each5 while (tj4 < seq.len(ti3)); post tj4 = (tj4 + 1) {
-    let tp6 = itemAt(ti3, tj4, false)
-    let tv7, tf7 = member(c, 4, val.unbox(tp6), action.name([$n]), action.field([n of $n]))
-    if (tf7 != null(Fail)) {
-      return null(Datum), tf7
-    }
-    let tv8 = tv7
-    let tf9 = push(c, action.name([map]), tv8)
+    let tbs6, tbe7 = enter(c, ti3, tj4)
+    let tp8 = itemAt(ti3, tj4, false)
+    let tv9, tf9 = member(c, 4, val.unbox(tp8), action.name([$n]), action.field([n of $n]))
     if (tf9 != null(Fail)) {
       return null(Datum), tf9
     }
+    let tv10 = tv9
+    let tf11 = push(c, action.name([map]), tv10)
+    if (tf11 != null(Fail)) {
+      return null(Datum), tf11
+    }
+    act.setSpan(c, tbs6, tbe7)
   }
-  let tk10 = action.elemsAbove(tm1)
-  let tn11 = hull(c, false, tk10)
-  let tf12 = action.fromObj(tn11)
-  let tn13 = action.struct([NotationType])
-  let tfirst14 = true
-  action.setField([Names], tn13, tf12)
-  tfirst14 = cover(tn13, tf12, tfirst14)
-  made(c, tn13, tfirst14)
-  return action.fromObj(tn13), null(Fail)
+  let tk12 = action.elemsAbove(tm1)
+  let tn13 = hull(c, false, tk12)
+  let tf14 = action.fromObj(tn13)
+  let tn15 = action.struct([NotationType])
+  let tfirst16 = true
+  action.setField([Names], tn15, tf14)
+  tfirst16 = cover(tn15, tf14, tfirst16)
+  made(c, tn15, tfirst16)
+  return action.fromObj(tn15), null(Fail)
 }
 
 ## enumeration action
@@ -595,26 +609,28 @@ func action(c Act) (Datum, Fail) {
   }
   let tj4 = 0
   loop each5 while (tj4 < seq.len(ti3)); post tj4 = (tj4 + 1) {
-    let tp6 = itemAt(ti3, tj4, false)
-    let tv7, tf7 = member(c, 4, val.unbox(tp6), action.name([$n]), action.field([n of $n]))
-    if (tf7 != null(Fail)) {
-      return null(Datum), tf7
-    }
-    let tv8 = tv7
-    let tf9 = push(c, action.name([map]), tv8)
+    let tbs6, tbe7 = enter(c, ti3, tj4)
+    let tp8 = itemAt(ti3, tj4, false)
+    let tv9, tf9 = member(c, 4, val.unbox(tp8), action.name([$n]), action.field([n of $n]))
     if (tf9 != null(Fail)) {
       return null(Datum), tf9
     }
+    let tv10 = tv9
+    let tf11 = push(c, action.name([map]), tv10)
+    if (tf11 != null(Fail)) {
+      return null(Datum), tf11
+    }
+    act.setSpan(c, tbs6, tbe7)
   }
-  let tk10 = action.elemsAbove(tm1)
-  let tn11 = hull(c, false, tk10)
-  let tf12 = action.fromObj(tn11)
-  let tn13 = action.struct([Enumeration])
-  let tfirst14 = true
-  action.setField([Values], tn13, tf12)
-  tfirst14 = cover(tn13, tf12, tfirst14)
-  made(c, tn13, tfirst14)
-  return action.fromObj(tn13), null(Fail)
+  let tk12 = action.elemsAbove(tm1)
+  let tn13 = hull(c, false, tk12)
+  let tf14 = action.fromObj(tn13)
+  let tn15 = action.struct([Enumeration])
+  let tfirst16 = true
+  action.setField([Values], tn15, tf14)
+  tfirst16 = cover(tn15, tf14, tfirst16)
+  made(c, tn15, tfirst16)
+  return action.fromObj(tn15), null(Fail)
 }
 
 ## ge_decl action
@@ -701,38 +717,40 @@ func action(c Act) (Datum, Fail) {
   }
   let tj4 = 0
   loop each5 while (tj4 < seq.len(ti3)); post tj4 = (tj4 + 1) {
-    let tp6 = itemAt(ti3, tj4, false)
-    let tv7, tf7 = member(c, 4, val.unbox(tp6), action.name([$a]), action.field([a of $a]))
-    if (tf7 != null(Fail)) {
-      return null(Datum), tf7
-    }
-    let tv8 = tv7
-    let tf9 = push(c, action.name([map]), tv8)
+    let tbs6, tbe7 = enter(c, ti3, tj4)
+    let tp8 = itemAt(ti3, tj4, false)
+    let tv9, tf9 = member(c, 4, val.unbox(tp8), action.name([$a]), action.field([a of $a]))
     if (tf9 != null(Fail)) {
       return null(Datum), tf9
     }
+    let tv10 = tv9
+    let tf11 = push(c, action.name([map]), tv10)
+    if (tf11 != null(Fail)) {
+      return null(Datum), tf11
+    }
+    act.setSpan(c, tbs6, tbe7)
   }
-  let tk10 = action.elemsAbove(tm2)
-  let tn11 = hull(c, false, tk10)
-  let tf12 = action.fromObj(tn11)
-  let tm13 = action.kids()
-  let tf14 = pushItems(c, action.name([concat]), action.read([$cs]))
-  if (tf14 != null(Fail)) {
-    return null(Datum), tf14
+  let tk12 = action.elemsAbove(tm2)
+  let tn13 = hull(c, false, tk12)
+  let tf14 = action.fromObj(tn13)
+  let tm15 = action.kids()
+  let tf16 = pushItems(c, action.name([concat]), action.read([$cs]))
+  if (tf16 != null(Fail)) {
+    return null(Datum), tf16
   }
-  let tk15 = action.elemsAbove(tm13)
-  let tn16 = hull(c, false, tk15)
-  let tf17 = action.fromObj(tn16)
-  let tn18 = action.struct([Element])
-  let tfirst19 = true
-  action.setField([Name], tn18, tf1)
-  tfirst19 = cover(tn18, tf1, tfirst19)
-  action.setField([Attrs], tn18, tf12)
-  tfirst19 = cover(tn18, tf12, tfirst19)
-  action.setField([Content], tn18, tf17)
-  tfirst19 = cover(tn18, tf17, tfirst19)
-  made(c, tn18, tfirst19)
-  return action.fromObj(tn18), null(Fail)
+  let tk17 = action.elemsAbove(tm15)
+  let tn18 = hull(c, false, tk17)
+  let tf19 = action.fromObj(tn18)
+  let tn20 = action.struct([Element])
+  let tfirst21 = true
+  action.setField([Name], tn20, tf1)
+  tfirst21 = cover(tn20, tf1, tfirst21)
+  action.setField([Attrs], tn20, tf14)
+  tfirst21 = cover(tn20, tf14, tfirst21)
+  action.setField([Content], tn20, tf19)
+  tfirst21 = cover(tn20, tf19, tfirst21)
+  made(c, tn20, tfirst21)
+  return action.fromObj(tn20), null(Fail)
 }
 
 ## element predicate

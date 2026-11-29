@@ -76,11 +76,15 @@ func seqKind(tuple bool) *valueimpl.Kind {
 	return valueimpl.ListValueKind
 }
 
-// elemSpan is the operation seq.span: an element of a list or a tuple is a node, boxed if it was a scalar,
-// and nil adds no range.
-func elemSpan(it *sxirvalue.Node) (int, int, bool) {
+// elemSpan is the operation seq.span in a context whose build range is start and end: an element of a list or
+// a tuple is a node, boxed if it was a scalar, a box adds the build range whatever range it holds, and nil adds
+// no range.
+func elemSpan(it *sxirvalue.Node, start, end int) (int, int, bool) {
 	if it == nil {
 		return 0, 0, false
+	}
+	if D(it).Kind == valueimpl.BoxKind {
+		return start, end, true
 	}
 	return int(D(it).Start), int(D(it).End), true
 }

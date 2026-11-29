@@ -40,7 +40,7 @@ const CtxParam = "c"
 
 // Compositions are the compositions of the parser VM that lowered action expressions call.
 var Compositions = []string{"binary", "unary", "logic", "member", "length", "text", "convert", "conforms",
-	"push", "pushItems", "hull", "cover", "made", "items", "itemAt", "filterKeep"}
+	"push", "pushItems", "hull", "cover", "made", "items", "itemAt", "filterKeep", "enter"}
 
 // Lowered is an action expression lowered to Exec IR.
 type Lowered struct {
@@ -390,9 +390,11 @@ func (l *actionLowerer) value(b *code.Builder, t ir.ActionExpr) code.Expr {
 			f := t.Args[1].(*ir.Lambda)
 			items := l.fallible(b, "ti", code.C("items", imm(action.OpActionName, "filter"), list))
 			l.loop(b, items, func(b *code.Builder, i code.Expr) {
-				v := l.call(b, f, code.C("itemAt", items, i, code.BoolC(false)))
-				keep := l.fallible(b, "tb", code.C("filterKeep", v))
-				b.If(keep, func(b *code.Builder) { b.Do(action.OpActionKeep, items, i) })
+				l.element(b, items, i, func() {
+					v := l.call(b, f, code.C("itemAt", items, i, code.BoolC(false)))
+					keep := l.fallible(b, "tb", code.C("filterKeep", v))
+					b.If(keep, func(b *code.Builder) { b.Do(action.OpActionKeep, items, i) })
+				})
 			})
 			return l.hull(b, false, base)
 		case "foldl", "foldr":
@@ -545,12 +547,24 @@ func (l *actionLowerer) mapPush(b *code.Builder, list code.Expr, f *ir.Lambda) {
 func (l *actionLowerer) mapPushFused(b *code.Builder, list code.Expr, f *ir.Lambda, fused bool) {
 	items := l.fallible(b, "ti", code.C("items", imm(action.OpActionName, "map"), list))
 	l.loop(b, items, func(b *code.Builder, i code.Expr) {
-		v := l.call(b, f, code.C("itemAt", items, i, code.BoolC(false)))
-		if fused && l.visits {
-			b.Do("seq.step")
-		}
-		l.check(b, code.C("push", code.L(CtxParam), imm(action.OpActionName, "map"), v))
+		l.element(b, items, i, func() {
+			v := l.call(b, f, code.C("itemAt", items, i, code.BoolC(false)))
+			if fused && l.visits {
+				b.Do("seq.step")
+			}
+			l.check(b, code.C("push", code.L(CtxParam), imm(action.OpActionName, "map"), v))
+		})
 	})
+}
+
+// element appends body, the evaluation of the body of a map or filter lambda for element i of items and
+// what follows it in the iteration, with the build range of the element (enter): the values that body
+// builds take the range of the element, and the build range is restored after it. A failure in body
+// ends the evaluation, whose build range nothing reads after it.
+func (l *actionLowerer) element(b *code.Builder, items, i code.Expr, body func()) {
+	saved := b.LetN([]string{l.local("tbs"), l.local("tbe")}, code.C("enter", code.L(CtxParam), items, i))
+	body()
+	b.Do("act.setSpan", code.L(CtxParam), saved[0], saved[1])
 }
 
 // loop appends a loop over the elements items, which items returned, whose body charges the step of

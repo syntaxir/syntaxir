@@ -468,9 +468,9 @@ true, or nil and false if the type of n declares no such field or the target hol
 		Contract: `Returns n as an element of a list or a tuple: n itself.`,
 		Laws:     []string{"pure: equal arguments give equal results"}})
 	pure(&code.Op{Name: "val.box", Params: []code.Param{code.P("c", act), x}, Results: []code.Type{code.THandle(Elem)},
-		Kind: code.OpHost, NoReturn: true, Cost: code.Cost{Const: 1},
+		Reads: []string{Host}, Kind: code.OpHost, NoReturn: true, Cost: code.Cost{Const: 1},
 		Contract: `Returns x as an element of a list or a tuple: in a target whose elements are nodes, a box that holds x
-with the range of the input of c, made in c, and x itself in a target whose elements are any values. A target that
+with the build range of c (act.span), made in c, and x itself in a target whose elements are any values. A target that
 bounds the work charges for the box it makes.`,
 		Requires: `x is an int, a string or a bool.`})
 	pure(&code.Op{Name: "node.hasText", Params: []code.Param{n}, Results: []code.Type{code.TBool},
@@ -516,7 +516,15 @@ ints.`})
 		Writes: []string{Host}, NoReturn: true,
 		Contract: `Sets the range of n to start and end. It is for a value that an action expression is making, which no one has read.`})
 	pure(&code.Op{Name: "act.span", Params: []code.Param{code.P("c", act)}, Results: []code.Type{code.TInt, code.TInt},
-		Contract: `Returns the start and the end of the range of the rule that c evaluates the action expression of, as ints.`})
+		Reads: []string{Host},
+		Contract: `Returns the start and the end of the build range of c, as ints: the range that the values the action
+expression builds take where they have no other. It is the range of the rule that c evaluates the action expression
+of until act.setSpan sets it, and then the range that act.setSpan set last. Failures do not read it: the position
+that a failure gives is the start of the range of the rule.`})
+	m.AddOp(&code.Op{Name: "act.setSpan", Component: Host, Params: []code.Param{code.P("c", act), code.P("start", code.TInt), code.P("end", code.TInt)},
+		Writes: []string{Host}, NoReturn: true,
+		Contract: `Sets the build range of c (act.span) to start and end, for the values that the action expression builds
+until it sets it again.`})
 	addMade(m, act, n)
 	addGathered(m, act, items)
 	pure(&code.Op{Name: "val.seq", Params: []code.Param{code.P("c", act), code.P("tuple", code.TBool), code.P("kids", items)},
@@ -527,8 +535,8 @@ takes over, and whose range is empty. A target that bounds the work charges for 
 		Results: []code.Type{code.TInt, code.TInt, code.TBool},
 		Contract: `Returns the start and the end of the range that element i of a list value or a tuple value being made in c
 adds to the range of the value, as ints, and true if it adds one, and false (and no meaningful range) if it adds none.
-An element that is a node, a list, a tuple or a struct adds its own range. An int, a string or a bool adds the range of
-the rule c evaluates the action expression of, which a target whose elements are nodes has given its box; nil adds none.`,
+An element that is a node, a list, a tuple or a struct adds its own range. An int, a string or a bool adds the build
+range of c (act.span), whatever range a target whose elements are nodes has given its box; nil adds none.`,
 		Requires: `items came from seq.items or is the element list of a value being made in c, and 0 <= i < seq.len(items).`})
 	ft := code.P("t", m.AddHandle(FType, Val, "The type that a cast checks a value against."))
 	pure(&code.Op{Name: "ftype.kind", Params: []code.Param{ft}, Results: []code.Type{code.TInt},

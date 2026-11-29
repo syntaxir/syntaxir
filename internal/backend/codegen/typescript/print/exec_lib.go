@@ -97,6 +97,7 @@ var tsSpecs = []struct {
 	{fn: "cover", name: "actionCover"},
 	{fn: "made", name: "actionMade"},
 	{fn: "hull", name: "actionHull"},
+	{fn: "enter", name: "actionEnter"},
 	{fn: "conforms", name: "fieldConforms"},
 	{fn: "valueConforms", name: "valueConforms"},
 	{fn: "elemsConform", name: "elemsConform"},
@@ -599,6 +600,8 @@ var tsTarget = &Target{
 			return "(this.g.structFields.get(" + a[0] + ".type) !== undefined)"
 		case "node.setSpan":
 			return fmt.Sprintf("setNodeSpan(%s, %s, %s)", a[0], a[1], a[2])
+		case "act.setSpan":
+			return fmt.Sprintf("%s.setSpan(%s, %s)", a[0], a[1], a[2])
 		case "act.made":
 			return "this.created.push(" + a[1] + ")"
 		case "act.push":
@@ -919,16 +922,25 @@ var tsTarget = &Target{
 		case "seq.span":
 			var lines []string
 			if dst[0] != "_" {
-				lines = append(lines, fmt.Sprintf("%s = %s[%s]?.start ?? 0;", lhs(dst[0]), a[1], a[2]))
+				lines = append(lines, fmt.Sprintf("%s = %s.itemStart(%s[%s]);", lhs(dst[0]), a[0], a[1], a[2]))
 			}
 			if dst[1] != "_" {
-				lines = append(lines, fmt.Sprintf("%s = %s[%s]?.end ?? 0;", lhs(dst[1]), a[1], a[2]))
+				lines = append(lines, fmt.Sprintf("%s = %s.itemEnd(%s[%s]);", lhs(dst[1]), a[0], a[1], a[2]))
 			}
 			if dst[2] != "_" {
 				lines = append(lines, fmt.Sprintf("%s = %s[%s] !== null;", lhs(dst[2]), a[1], a[2]))
 			}
 			return strings.Join(lines, "\n"), true
-		case "node.span", "act.span":
+		case "act.span":
+			var lines []string
+			if dst[0] != "_" {
+				lines = append(lines, fmt.Sprintf("%s = %s.spanStart();", lhs(dst[0]), a[0]))
+			}
+			if dst[1] != "_" {
+				lines = append(lines, fmt.Sprintf("%s = %s.spanEnd();", lhs(dst[1]), a[0]))
+			}
+			return strings.Join(lines, "\n"), true
+		case "node.span":
 			var lines []string
 			if dst[0] != "_" {
 				lines = append(lines, fmt.Sprintf("%s = %s.start;", lhs(dst[0]), a[0]))

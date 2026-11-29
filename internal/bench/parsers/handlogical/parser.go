@@ -117,27 +117,29 @@ func init() {
 		tj8 := 0
 		for ; tj8 < len(ti7); tj8++ {
 			c.P.Units++
-			tp10 := c.P.ActionItemAt(ti7, tj8, false)
-			ts11, tf11 := c.P.ActionText(rt.UnboxValue(tp10))
-			if tf11 != nil {
-				return nil, tf11
-			}
-			tv12, tf12 := c.P.ActionBinary(rt.OpNe, any(ts11), any("0"))
+			tbs10, tbe10 := c.P.ActionEnter(c, ti7, tj8)
+			tp11 := c.P.ActionItemAt(ti7, tj8, false)
+			ts12, tf12 := c.P.ActionText(rt.UnboxValue(tp11))
 			if tf12 != nil {
 				return nil, tf12
 			}
-			tv13 := tv12
-			tb14, tf14 := c.P.ActionFilterKeep(tv13)
-			if tf14 != nil {
-				return nil, tf14
+			tv13, tf13 := c.P.ActionBinary(rt.OpNe, any(ts12), any("0"))
+			if tf13 != nil {
+				return nil, tf13
 			}
-			if tb14 {
+			tv14 := tv13
+			tb15, tf15 := c.P.ActionFilterKeep(tv14)
+			if tf15 != nil {
+				return nil, tf15
+			}
+			if tb15 {
 				c.P.KidStack = append(c.P.KidStack, ti7[tj8])
 			}
+			c.ActionSetSpan(tbs10, tbe10)
 		}
-		tk15 := c.P.Kids(tm6)
-		tn16 := c.P.ActionHullLogical(c, false, tk15)
-		return any(tn16), nil
+		tk16 := c.P.Kids(tm6)
+		tn17 := c.P.ActionHullLogical(c, false, tk16)
+		return any(tn17), nil
 	}
 	sxirGrammar.Starts = []string{"tag", "nums"}
 	sxirGrammar.DefaultStart = "tag"
@@ -378,4 +380,4 @@ func r3(p *rt.Parser) (*sxirvalue.Node, bool) {
 	return v, ok
 }
 
-const _ = rt.Protocol38
+const _ = rt.Protocol39

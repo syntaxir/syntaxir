@@ -150,6 +150,8 @@ var actionOperands = map[ActionOp][4]uint8{
 	TUnitsSince: {oNone, oN},
 	TLoop:       {oJump, oS, oN, oN},
 	TEndLoop:    {oJump, oNone, oN, oN},
+	TEnter:      {oN, oS, oN, oN},
+	TLeave:      {oNone, oN, oN},
 }
 
 // LoadAction makes the ActionProgram of the action code x of a module with the string table strs and
@@ -395,6 +397,8 @@ func checkActionLoops(code []ActionInstr) error {
 		switch in.Op {
 		case TLoop, TEndLoop:
 			return []int32{in.B, in.C}
+		case TEnter:
+			return []int32{in.Dst, in.C}
 		}
 		if actionOperands[in.Op][0] == oN {
 			return []int32{in.Dst}

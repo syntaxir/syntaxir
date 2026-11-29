@@ -31,6 +31,9 @@ type EvalCtx struct {
 	Start, End int           // range matched by the rule
 	Locals     *Local        // the locals of an OperatorsRule action ($value, $lhs, $rhs, $op)
 	Cbase      int           // start, in p.Created, of the nodes created by this evaluation
+	// built, bs and be are the build range (span), once setSpan has set it.
+	built  bool
+	bs, be int
 }
 
 // runAction evaluates the rule's action.

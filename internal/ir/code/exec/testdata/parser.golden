@@ -3362,11 +3362,12 @@ op node.elem(n Obj) Elem
 
 host op val.box(c Act, x Datum) Elem
   component value
+  reads host
   noreturn
   cost <= 1
   contract:
     // Returns x as an element of a list or a tuple: in a target whose elements are nodes, a box that holds x
-    // with the range of the input of c, made in c, and x itself in a target whose elements are any values. A target that
+    // with the build range of c (act.span), made in c, and x itself in a target whose elements are any values. A target that
     // bounds the work charges for the box it makes.
   requires:
     // x is an int, a string or a bool.
@@ -3471,9 +3472,22 @@ op node.setSpan(n Obj, start int, end int)
 
 op act.span(c Act) (int, int)
   component value
+  reads host
   cost <= 0
   contract:
-    // Returns the start and the end of the range of the rule that c evaluates the action expression of, as ints.
+    // Returns the start and the end of the build range of c, as ints: the range that the values the action
+    // expression builds take where they have no other. It is the range of the rule that c evaluates the action expression
+    // of until act.setSpan sets it, and then the range that act.setSpan set last. Failures do not read it: the position
+    // that a failure gives is the start of the range of the rule.
+
+op act.setSpan(c Act, start int, end int)
+  component host
+  writes host
+  noreturn
+  cost <= 0
+  contract:
+    // Sets the build range of c (act.span) to start and end, for the values that the action expression builds
+    // until it sets it again.
 
 op act.made(c Act, n Obj)
   component made
@@ -3578,8 +3592,8 @@ op seq.span(c Act, items Seq, i int) (int, int, bool)
   contract:
     // Returns the start and the end of the range that element i of a list value or a tuple value being made in c
     // adds to the range of the value, as ints, and true if it adds one, and false (and no meaningful range) if it adds none.
-    // An element that is a node, a list, a tuple or a struct adds its own range. An int, a string or a bool adds the range of
-    // the rule c evaluates the action expression of, which a target whose elements are nodes has given its box; nil adds none.
+    // An element that is a node, a list, a tuple or a struct adds its own range. An int, a string or a bool adds the build
+    // range of c (act.span), whatever range a target whose elements are nodes has given its box; nil adds none.
   requires:
     // items came from seq.items or is the element list of a value being made in c, and 0 <= i < seq.len(items).
 

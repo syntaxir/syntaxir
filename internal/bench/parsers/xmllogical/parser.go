@@ -1129,26 +1129,28 @@ func init() {
 		tj3 := 0
 		for ; tj3 < len(ti2); tj3++ {
 			c.P.Units++
-			tp5 := c.P.ActionItemAt(ti2, tj3, false)
-			tv6, tf6 := c.P.ActionMember(c, rt.MemberCapture, rt.UnboxValue(tp5), "$n", "n")
-			if tf6 != nil {
-				return nil, tf6
+			tbs5, tbe5 := c.P.ActionEnter(c, ti2, tj3)
+			tp6 := c.P.ActionItemAt(ti2, tj3, false)
+			tv7, tf7 := c.P.ActionMember(c, rt.MemberCapture, rt.UnboxValue(tp6), "$n", "n")
+			if tf7 != nil {
+				return nil, tf7
 			}
-			tv7 := tv6
-			tf8 := c.P.ActionPush(c, "map", tv7)
-			if tf8 != nil {
-				return nil, tf8
+			tv8 := tv7
+			tf9 := c.P.ActionPush(c, "map", tv8)
+			if tf9 != nil {
+				return nil, tf9
 			}
+			c.ActionSetSpan(tbs5, tbe5)
 		}
-		tk9 := c.P.Kids(tm1)
-		tn10 := c.P.ActionHullLogical(c, false, tk9)
-		tf11 := any(tn10)
-		tn12 := c.ActionStruct("Mixed", 1)
-		tfirst13 := true
-		c.ActionSetField(tn12, "Names", tf11)
-		tfirst13 = c.P.ActionCover(tn12, tf11, tfirst13)
-		c.P.ActionMade(c, tn12, tfirst13)
-		return any(tn12), nil
+		tk10 := c.P.Kids(tm1)
+		tn11 := c.P.ActionHullLogical(c, false, tk10)
+		tf12 := any(tn11)
+		tn13 := c.ActionStruct("Mixed", 1)
+		tfirst14 := true
+		c.ActionSetField(tn13, "Names", tf12)
+		tfirst14 = c.P.ActionCover(tn13, tf12, tfirst14)
+		c.P.ActionMade(c, tn13, tfirst14)
+		return any(tn13), nil
 	}
 	rules[33].Body = e70
 	rules[33].Action = func(c *rt.ActCtx) (any, any) {
@@ -8670,21 +8672,23 @@ L19:
 			tj3 := 0
 			for ; tj3 < len(ti2); tj3++ {
 				c.P.Units++
-				tp5 := c.P.ActionItemAt(ti2, tj3, false)
-				tv6, tf6 := c.P.ActionMember(c, rt.MemberCapture, (tp5), "$n", "n")
-				if tf6 != nil {
-					c.ActionRaise(tf6)
+				tbs5, tbe5 := c.P.ActionEnter(c, ti2, tj3)
+				tp6 := c.P.ActionItemAt(ti2, tj3, false)
+				tv7, tf7 := c.P.ActionMember(c, rt.MemberCapture, (tp6), "$n", "n")
+				if tf7 != nil {
+					c.ActionRaise(tf7)
 				}
-				tv7 := tv6
-				tf8 := c.P.ActionPush(c, "map", tv7)
-				if tf8 != nil {
-					c.ActionRaise(tf8)
+				tv8 := tv7
+				tf9 := c.P.ActionPush(c, "map", tv8)
+				if tf9 != nil {
+					c.ActionRaise(tf9)
 				}
+				c.ActionSetSpan(tbs5, tbe5)
 			}
-			tk9 := c.P.Kids(tm1)
-			tn10 := c.P.ActionHullLogical(c, false, tk9)
-			tv11 := tmk_Mixed(c, true, any(tn10))
-			tr53 = tv11
+			tk10 := c.P.Kids(tm1)
+			tn11 := c.P.ActionHullLogical(c, false, tk10)
+			tv12 := tmk_Mixed(c, true, any(tn11))
+			tr53 = tv12
 		}
 		v = tr53
 	}
@@ -11923,4 +11927,4 @@ fail:
 
 const _ = types.SXIRSchema_cfc3c49431d16ac3
 
-const _ = rt.Protocol38
+const _ = rt.Protocol39
