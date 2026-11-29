@@ -41,37 +41,49 @@ var TableLabels = []string{"rules", "recRules", "typed", "insRules", "insRecRule
 
 // Target is the Go target of a compilation (common.Target), which print-go reads: the program, the
 // builds of the programs derived from it, the start rule and the options of the target, which
-// print.Validate completed. The tables of its parser are decided once from them (Decision).
+// print.Validate completed. The tables of its parser are decided once from them (Target.Decide).
 type Target struct {
 	Prog    codegen.Checked
 	Derived codegen.Derived
 	Start   *common.Rule
 	Opts    common.GenOptions
 	// hooks are the hooks of a test, or nil (print.Hooks).
-	hooks  *print.Hooks
-	decide func() (*Decision, error)
+	hooks *print.Hooks
+	// once makes the decision, or the error of reading it before it is made (Target.Decision).
+	once     sync.Once
+	decision *Decision
+	err      error
 }
 
 // NewTarget returns the Go target of the program prog with the builds of the programs derived from it,
 // the start rule start, the options opts, which print.Validate completed, and the hooks of a test,
 // which production leaves nil.
 func NewTarget(prog codegen.Checked, derived codegen.Derived, start *common.Rule, opts common.GenOptions, hooks *print.Hooks) *Target {
-	t := &Target{Prog: prog, Derived: derived, Start: start, Opts: opts, hooks: hooks}
-	t.decide = sync.OnceValues(func() (*Decision, error) {
-		d, err := Decide(prog, derived, start, opts)
-		if err == nil && hooks != nil {
-			d.refuse = hooks.RefuseRecRule
-		}
-		return d, err
-	})
-	return t
+	return &Target{Prog: prog, Derived: derived, Start: start, Opts: opts, hooks: hooks}
 }
 
 // Backend names the backend of the target.
 func (*Target) Backend() string { return "go" }
 
-// Decision returns the decision of the parser of the target, which the first call makes (Decide).
-func (t *Target) Decision() (*Decision, error) { return t.decide() }
+// Decide returns the decision of the parser of the target, which the first call makes (Decide),
+// asking direct about the typed rules whose entry points may build their values directly; a later
+// call returns that decision and asks nothing.
+func (t *Target) Decide(direct func(*common.Rule) bool) (*Decision, error) {
+	t.once.Do(func() {
+		t.decision, t.err = Decide(t.Prog, t.Derived, t.Start, t.Opts, direct)
+		if t.err == nil && t.hooks != nil {
+			t.decision.refuse = t.hooks.RefuseRecRule
+		}
+	})
+	return t.decision, t.err
+}
+
+// Decision returns the decision that Target.Decide made. Reading it before is an internal error,
+// which stays the target's.
+func (t *Target) Decision() (*Decision, error) {
+	t.once.Do(func() { t.err = fmt.Errorf("internal error: the Go parser of the target is read before it is decided") })
+	return t.decision, t.err
+}
 
 // tableSpec is one table of a Go parser: its name in the dumps (print.Generator.IRTable), the rule table it
 // fills (rules, recRules, trules, insRules, insRecRules or insTrules), the program of its rules, the input of the
@@ -101,8 +113,25 @@ type Decision struct {
 // completed: the typed entry points, and with them whether the typed table is built and whether a
 // typed-only parser keeps its Node rules (common.GenOptions.KeepNodes), and the derived programs that
 // derived checks: the recognizer, and for a grammar that uses #missing the insertion program, whose
-// tables the parses with missing-token insertion enabled run, with its recognizer.
-func Decide(prog codegen.Checked, derived codegen.Derived, start *common.Rule, opts common.GenOptions) (*Decision, error) {
+// tables the parses with missing-token insertion enabled run, with its recognizer. It asks direct
+// once about each typed rule whose entry points may build its values directly
+// (print.TypedEntries).
+func Decide(prog codegen.Checked, derived codegen.Derived, start *common.Rule, opts common.GenOptions, direct func(*common.Rule) bool) (*Decision, error) {
+	// A typed-only parser that has to keep its Node rules is decided again with them, with the
+	// answers of the first decision.
+	answers := map[int]bool{}
+	once := func(r *common.Rule) bool {
+		a, ok := answers[r.ID]
+		if !ok {
+			a = direct(r)
+			answers[r.ID] = a
+		}
+		return a
+	}
+	return decide(prog, derived, start, opts, once)
+}
+
+func decide(prog codegen.Checked, derived codegen.Derived, start *common.Rule, opts common.GenOptions, direct func(*common.Rule) bool) (*Decision, error) {
 	if opts.Stream && !start.Stream {
 		return nil, fmt.Errorf("stream generation needs a #stream repetition at the top level of the start rule %s", start.Name)
 	}
@@ -123,7 +152,7 @@ func Decide(prog codegen.Checked, derived codegen.Derived, start *common.Rule, o
 	if opts.Types {
 		// The typed entry points fix the typed rules that the reachable rules start from, and
 		// whether the Node rule bodies are needed.
-		roots, needTyped, needNodes, err := print.TypedEntries(&d.Parser)
+		directRules, roots, needTyped, needNodes, err := print.TypedEntries(&d.Parser, direct)
 		if err != nil {
 			return nil, err
 		}
@@ -131,9 +160,9 @@ func Decide(prog codegen.Checked, derived codegen.Derived, start *common.Rule, o
 			// A typed entry point converts the Node result of its rule, so the Node rule functions
 			// are needed; generate with them.
 			opts.KeepNodes = true
-			return Decide(prog, derived, start, opts)
+			return decide(prog, derived, start, opts, direct)
 		}
-		typed, d.roots = needTyped, roots
+		typed, d.roots, d.Direct = needTyped, roots, directRules
 	}
 	var rec, ins, insRec codegen.Checked
 	if opts.Recognize {

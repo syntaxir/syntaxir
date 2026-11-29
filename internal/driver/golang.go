@@ -39,18 +39,30 @@ import (
 // recognizer tables. print-go prints the parser of the target from them.
 
 // goTables is the split go-tables. It splits the program for the Go target of the scope it runs
-// in (codegen.TargetFeature).
+// in (codegen.TargetFeature), whose parser it decides: the typed entry points of a rule build its
+// values directly where gobackend.TypedDirectRules is on and its decision at the rule applies.
 var goTables = pipe.RegisterSplit(programIR, tableIR, corepass.IR, plandata.CoresIR, &pipe.Split[*Program, common.TableSource, *core.Module, *plandata.Cores]{
 	Name: "go-tables", Labels: gobackend.TableLabels, Features: []pipe.FeatureID{codegen.TargetFeature.ID()},
+	Params: []string{gobackend.TypedDirectRules}, Patterns: []string{gobackend.TypedDirectRules},
 	Parts: func(x pipe.SplitCtx, _ *Program) ([]common.TableSource, []string, error) {
-		d, err := goDecision(x)
+		t, err := goTarget(x)
+		if err != nil {
+			return nil, nil, err
+		}
+		d, err := t.Decide(func(r *common.Rule) bool {
+			return x.Value(gobackend.TypedDirectRules) != 0 && x.Allow(gobackend.TypedDirectRules, gobackend.TypedEntry(r.Name))
+		})
 		if err != nil {
 			return nil, nil, err
 		}
 		return d.Sources(), d.Labels(), nil
 	},
 	Join: func(x pipe.SplitCtx, _ *Program, mods []*core.Module) (*plandata.Cores, error) {
-		d, err := goDecision(x)
+		t, err := goTarget(x)
+		if err != nil {
+			return nil, err
+		}
+		d, err := t.Decision()
 		if err != nil {
 			return nil, err
 		}
@@ -58,15 +70,14 @@ var goTables = pipe.RegisterSplit(programIR, tableIR, corepass.IR, plandata.Core
 	},
 })
 
-// goDecision returns the decision of the Go parser of the target of the scope of x, which the first
-// call makes.
-func goDecision(x pipe.SplitCtx) (*gobackend.Decision, error) {
+// goTarget returns the Go target of the scope of x.
+func goTarget(x pipe.SplitCtx) (*gobackend.Target, error) {
 	target := pipe.SplitFeature(x, codegen.TargetFeature)
 	t, ok := target.(*gobackend.Target)
 	if !ok {
 		return nil, fmt.Errorf("internal error: the split go-tables runs for the target %s", target.Backend())
 	}
-	return t.Decision()
+	return t, nil
 }
 
 // goPipeline returns the pipeline of a Go target.

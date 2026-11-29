@@ -15,7 +15,7 @@ Each stable ID uses a category letter and a three-digit number: `E` (value elisi
 The registry of optimizations in the compiler is the source of this index ([design record 080](../design/records/080-optimization-management.md)). The tables between the generated markers are written by `go generate ./internal/optcatalog` from the registry, the profiles and the records, and a test fails when they differ. Each mechanism is classified either as an optimization, which has a control and is listed under Optimization Mechanisms, or as an [implementation design](../design/implementation/README.md), which has no control and is described in the design pages; [Former Mechanism IDs](#former-mechanism-ids) maps the IDs that left the index.
 
 <!-- generated:counts -->
-Unclassified mechanisms: 0. Experiment mechanisms, off by default: 1. Optimization mechanisms without a control: 20. Optimization mechanisms with backends that no control reaches: 3. All are 0 at a release.
+Unclassified mechanisms: 0. Experiment mechanisms, off by default: 1. Optimization mechanisms without a control: 19. Optimization mechanisms with backends that no control reaches: 3. All are 0 at a release.
 <!-- /generated:counts -->
 
 ### Optimization Mechanisms
@@ -28,7 +28,7 @@ A backend cell is `✓` where the mechanism acts on every parser of the backend,
 | [A020](mechanisms/A020-node-and-list-slabs.md) | Node and List Slabs | Nodes and child lists of the engine and of generated Go Node parsers | ✓ | ✓ | ✓ | ✓ | — | — | — | none yet |
 | [A030](mechanisms/A030-parser-frame-reuse.md) | Iterative VM Frame Reuse | Frames of the iterative VM | — | — | ✓ | — | — | — | — | none yet |
 | [A040](mechanisms/A040-action-operand-scratch.md) | Action Operand Scratch | Operands of actions | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | none yet |
-| [A060](mechanisms/A060-direct-typed-output-construction.md) | Direct Typed Output Construction | Typed output of the rules the typed plan prints directly | — | — | — | — | — | Partial | — | none yet |
+| [A060](mechanisms/A060-direct-typed-output-construction.md) | Direct Typed Output Construction | Typed output of the rules the typed plan prints directly | — | — | — | — | — | Partial | — | `typed-direct-rules` |
 | [A070](mechanisms/A070-typed-output-bootstrap.md) | Typed Output Bootstrap | Typed Go output | — | — | — | — | — | ✓ | — | `typed-output-bootstrap` |
 | [A080](mechanisms/A080-generated-node-capture-scratch.md) | Generated Node Capture Scratch | Capture frames of generated Go Node parsers and recognizers | — | — | — | ✓ | Partial | — | — | `sxir_reference_node_frames` (reference) |
 | [A100](mechanisms/A100-document-vm-value-stack.md) | Document VM Value Stack | Document parses of the VMs | — | ✓ | ✓ | — | — | — | — | `sxir_reference_document_vm_values` (reference) |
@@ -107,6 +107,7 @@ The settings are the same-source controls of the optimizations: the flags of `-o
 | `ts-merged-records` | G240 | exec pass | adopted (speed, memory, size) | TypeScript | [143](logs/143-compact-typescript-exec-forms.md) |
 | `ts-tested-inits` | G240 | exec pass | adopted (speed, memory, size) | TypeScript | [143](logs/143-compact-typescript-exec-forms.md) |
 | `class-forms` | M020 | backend | adopted (speed, memory, size) | closure | [156](logs/156-the-class-forms-setting.md) |
+| `typed-direct-rules` | A060 | backend | adopted (speed, memory, size) | typed Go | [160](logs/160-the-typed-direct-rules-setting.md) |
 | `direct-reads` | M080 | printer | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go | [152](logs/152-the-direct-reads-setting.md) |
 | `literal-sharing` | G130 | printer | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go | [136](logs/136-measured-effect-of-the-generation-flags.md) |
 | `method-sharing` | G010 | printer | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go, TypeScript | [136](logs/136-measured-effect-of-the-generation-flags.md) |

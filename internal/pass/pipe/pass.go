@@ -388,7 +388,12 @@ func (c *Ctx[M]) Allow(pattern string, site any) bool {
 	if !contains(c.s.pass.Patterns, pattern) {
 		panic(fmt.Sprintf("pipe: pass %s asks about the undeclared pattern %s", c.s.pass.Name, pattern))
 	}
-	return c.s.rs.allow(c.s, pattern, site)
+	cs := c.s
+	ran, observed := cs.rs.allow(asking{what: "pass", name: cs.pass.Name, instance: cs.instance, in: cs.pass.in.name, label: cs.env.label, asked: &cs.asked}, pattern, site)
+	if observed {
+		cs.decide(pattern, ran)
+	}
+	return ran
 }
 
 // Feature returns a declared feature that an enclosing scope provides.

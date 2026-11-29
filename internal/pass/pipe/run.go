@@ -158,7 +158,7 @@ type runner struct {
 	r         *Run
 	needs     Needs
 	seq       *int // the last Event.Seq given (Run.Numbering)
-	instances map[*passNode]string
+	instances map[node]string
 	shared    map[string]*sharedEntry
 	recs      []*[]recorded
 	ran       int               // optional transforms that ran, for verification where a stage ends
@@ -212,19 +212,19 @@ func Execute[I, O any](ctx context.Context, r *Run, p Pipeline[I, O], in I) (O, 
 // one path of execution is name#k (k > 1). The branches of a Fork and the alternative bodies of a
 // slot are numbered apart, since no unit runs through two of them. The copy is in the normal form
 // (normalize), so a tree runs and prints the same whichever door built it.
-func instantiate(n node) (node, map[*passNode]string) {
+func instantiate(n node) (node, map[node]string) {
 	n = normalize(rewrite(n, func(x node) node {
 		if p, ok := x.(*passNode); ok {
 			return &passNode{p: p.p, params: p.params}
 		}
 		return x
 	}))
-	m := map[*passNode]string{}
+	m := map[node]string{}
 	name(n, map[string]int{}, m)
 	return n, m
 }
 
-func name(n node, count map[string]int, m map[*passNode]string) {
+func name(n node, count map[string]int, m map[node]string) {
 	copyOf := func() map[string]int {
 		c := map[string]int{}
 		for k, v := range count {
@@ -239,6 +239,14 @@ func name(n node, count map[string]int, m map[*passNode]string) {
 		if c := count[x.p.Name]; c > 1 {
 			m[x] = fmt.Sprintf("%s#%d", x.p.Name, c)
 		}
+	case *eachNode:
+		// A split is named like a pass: its decisions are events of its instance (SplitCtx.Allow).
+		count[x.split.name]++
+		m[x] = x.split.name
+		if c := count[x.split.name]; c > 1 {
+			m[x] = fmt.Sprintf("%s#%d", x.split.name, c)
+		}
+		name(x.body, count, m)
 	case *forkNode:
 		for _, b := range x.branches {
 			name(b, copyOf(), m)
@@ -326,6 +334,9 @@ func check(n node, provided map[FeatureID]bool, seen map[string]bool) error {
 			return err
 		}
 	case *eachNode:
+		if err := registered("split "+x.split.name, x.split.params); err != nil {
+			return err
+		}
 		for _, f := range x.split.features {
 			if !provided[f] {
 				return fmt.Errorf("%w: split %s reads the feature %s, which no enclosing scope provides", errCheck, x.split.name, f)
@@ -373,9 +384,15 @@ func checkFlags(d *passDesc) error {
 		want = append(want, d.Name)
 	}
 	want = append(want, d.Params...)
-	for _, f := range want {
+	return registered("pass "+d.Name, want)
+}
+
+// registered reports the first of the flags that the pass or split owner reads and that the
+// registry does not know.
+func registered(owner string, flags []string) error {
+	for _, f := range flags {
 		if _, ok := pass.Lookup(f); !ok {
-			return fmt.Errorf("%w: pass %s reads the flag %s, which is not registered", errCheck, d.Name, f)
+			return fmt.Errorf("%w: %s reads the flag %s, which is not registered", errCheck, owner, f)
 		}
 	}
 	return nil
@@ -981,7 +998,7 @@ func hasRequired(n node) bool {
 }
 
 func (rs *runner) each(x *eachNode, in any, e *env, sc *scope) any {
-	sx := SplitCtx{split: x.split, features: e.features}
+	sx := SplitCtx{split: x.split, features: e.features, s: &splitState{rs: rs, label: e.label, instance: rs.instances[x]}}
 	parts, labels, err := x.split.parts(sx, in)
 	if err != nil {
 		sc.fail(&StepError{Step: "each " + x.split.name, Label: e.label, Err: err})
@@ -1044,6 +1061,9 @@ func (rs *runner) sharedKey(x *sharedNode, in any, e *env, failed bool) string {
 				if !inner[f] {
 					parts = append(parts, string(f)+"="+features[f].format(e.features[f]))
 				}
+			}
+			for _, f := range y.split.params {
+				parts = append(parts, fmt.Sprintf("%s.%s=%d", y.split.name, f, rs.r.Settings.Value(f)))
 			}
 			visit(y.body, inner)
 			return
@@ -1250,38 +1270,46 @@ func setList(l reflect.Value, i int, v any) {
 	}
 }
 
-// allow decides one application of the pattern of a running pass: a run of its own, numbered like
-// an optional pass, which an observer may veto. A decision changes nothing by itself
-// (Result.Changed is false); its pass reports the change.
-func (rs *runner) allow(cs *ctxState, pattern string, site any) bool {
-	observed := len(rs.r.Observers) > 0
+// asking is what a decision of a pattern belongs to: the pass or the split that asks (what and name,
+// for the messages), its instance, the kind of the unit it runs on, the label of the unit, and the
+// sites it asked about on the unit.
+type asking struct {
+	what, name, instance, in string
+	label                    Label
+	asked                    *map[askedSite]bool
+}
+
+// allow decides one application of the pattern of a running pass or split: a run of its own,
+// numbered like an optional pass, which an observer may veto. A decision changes nothing by itself
+// (Result.Changed is false); its pass reports the change. It reports whether the application may
+// run, and whether the run is observed, in which only the decisions are counted.
+func (rs *runner) allow(a asking, pattern string, site any) (ran, observed bool) {
+	observed = len(rs.r.Observers) > 0
 	*rs.seq++
 	if !observed {
-		return true
+		return true, false
 	}
 	k := askedSite{pattern, site}
-	if cs.asked[k] {
-		panic(fmt.Sprintf("pipe: pass %s asks about the site %v of the pattern %s twice", cs.pass.Name, site, pattern))
+	if (*a.asked)[k] {
+		panic(fmt.Sprintf("pipe: %s %s asks about the site %v of the pattern %s twice", a.what, a.name, site, pattern))
 	}
-	if cs.asked == nil {
-		cs.asked = map[askedSite]bool{}
+	if *a.asked == nil {
+		*a.asked = map[askedSite]bool{}
 	}
-	cs.asked[k] = true
-	in := cs.pass.in.name
-	label := cs.env.label
+	(*a.asked)[k] = true
+	label := a.label
 	if s, ok := site.(LabeledSite); ok {
 		label.Site = s.SiteLabel()
 	}
-	ev := Event{Seq: *rs.seq, Step: StepInfo{Name: pattern, Instance: cs.instance + "/" + pattern, In: in, Out: in, Pattern: true}, Label: label}
-	ran := true
+	ev := Event{Seq: *rs.seq, Step: StepInfo{Name: pattern, Instance: a.instance + "/" + pattern, In: a.in, Out: a.in, Pattern: true}, Label: label}
+	ran = true
 	for _, o := range rs.r.Observers {
 		if !o.Before(ev, func(io.Writer) {}) {
 			ran = false
 		}
 	}
 	rs.after(ev, "", &Result{Ran: ran}, "")
-	cs.decide(pattern, ran)
-	return ran
+	return ran, true
 }
 
 // decide counts one answer of Allow for the result of the step.

@@ -104,6 +104,10 @@ type Parser struct {
 	// missing-token insertion enabled run, and InsRec its recognizer with Recognize; nil otherwise.
 	Ins, InsRec *common.Program
 	Start       *common.Rule
+	// Direct holds the IDs of the typed rules whose typed entry points build the values directly
+	// with the typed library, as TypedEntries decided them; every other typed entry point converts
+	// the Node result of its rule.
+	Direct map[int]bool
 }
 
 // DirectReads is the parameter of the Go printer that reads the next character in place (Params.DirectReads).
@@ -148,16 +152,21 @@ func newGenerator(p *Parser) *Generator {
 	return g
 }
 
-// TypedEntries returns what the typed entry points of the parser p enter, decided from the types of
-// its start rules before anything is printed: the typed rules they enter, whether the parser needs
-// the typed table, and whether it needs the Node rules, which an entry point converts the result of.
-func TypedEntries(p *Parser) (roots []plandata.Entry, typed, nodes bool, err error) {
+// TypedEntries decides the typed entry points of the parser p from the types of its start rules
+// before anything is printed, and returns what they enter: the typed rules whose entry points build
+// the values directly (Parser.Direct), the typed rules they enter, whether the parser needs the
+// typed table, and whether it needs the Node rules, which an entry point converts the result of.
+// The entry points of a rule build its values directly if every value of the rule has a Go type of
+// its own, p does not convert every typed result (common.GenOptions.ConvertTypes), and direct
+// allows it; direct is asked once per such rule, in the order of the entry points: the start rule
+// of ParseValue first, then the start rules of ParseRuleValue.
+func TypedEntries(p *Parser, direct func(*common.Rule) bool) (directRules map[int]bool, roots []plandata.Entry, typed, nodes bool, err error) {
 	g := newGenerator(p)
-	e, err := g.typedEntries(p.Start, p.Opts.ConvertTypes)
+	e, err := g.typedEntries(p.Start, func(r *common.Rule) bool { return !p.Opts.ConvertTypes && direct(r) })
 	if err != nil {
-		return nil, false, false, err
+		return nil, nil, false, false, err
 	}
-	return g.typedRoots, e.needTyped, e.needNodes, nil
+	return e.rules, g.typedRoots, e.needTyped, e.needNodes, nil
 }
 
 // Print returns the files of the Go parser p, printed from its tables t at the Exec stage with the
@@ -182,7 +191,8 @@ func printTables(p *Parser, params Params, t *execdata.Tables, h Hooks) (files [
 	genGo.Desc(core.FixedDescs[0]) // the fixed expectations come first
 	var entries typedEntries
 	if opts.Types {
-		if entries, err = genGo.typedEntries(start, opts.ConvertTypes); err != nil {
+		// The entry points as TypedEntries decided them, so that nothing is decided twice.
+		if entries, err = genGo.typedEntries(start, func(r *common.Rule) bool { return p.Direct[r.ID] }); err != nil {
 			return nil, nil, err
 		}
 	}

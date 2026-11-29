@@ -545,14 +545,14 @@ item     = step NL | block .
 step     = pass [ "#" digits ] [ "!" ] [ "(" param { "," param } ")" ] [ "[" pattern { "," pattern } "]" ] .
 param    = flag "=" integer .
 block    = opener SP "{" NL { item } "}" { SP "for" SP label SP "{" NL { item } "}" } NL .
-opener   = "fork" | "branch" SP label | "each" SP split | "func" SP view | "within" SP lens
+opener   = "fork" | "branch" SP label | "each" SP split [ "[" pattern { "," pattern } "]" ] | "func" SP view | "within" SP lens
          | "shared" SP key | "with" SP ( provider | feature "=" value ) | "slot" SP slot .
 ```
 
 `!` must match the declaration of the pass. `#k` is informational: the reader numbers instances itself. `for label`
 bodies follow only a slot inside an `each` and replace its body for the part with that label; the label must be one
 that the split of the nearest enclosing `each` declares, so a misspelt label is an error instead of a body that never
-runs. The pattern list is informational and must equal the declared patterns.
+runs. The pattern list, of a pass or of a split, is informational and must equal the declared patterns.
 
 **Headers.** The headers carry every option of the build that is not a pass, so the driver can rebuild `ref` and the
 run from the text alone (with the grammar). Each option has one scope, and each scope one header word:

@@ -7,11 +7,13 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
+	gobackend "syntaxir.dev/sxir/internal/backend/codegen/golang"
 	"syntaxir.dev/sxir/internal/pass"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/internal/testing/tooltest"
@@ -272,25 +274,35 @@ func sameLimitDecision(got, want string, l, total uint64) bool {
 	return used > l && used <= total && requested == 0
 }
 
-// allOptimizationsOff names every optimization, for GenOptions.NoOpt.
-func allOptimizationsOff() []string {
+// allOptimizationsOff names every optimization but those of keep, for GenOptions.NoOpt.
+func allOptimizationsOff(keep ...string) []string {
 	var out []string
 	for _, f := range pass.Flags() {
-		out = append(out, f.Name)
+		if !slices.Contains(keep, f.Name) {
+			out = append(out, f.Name)
+		}
 	}
 	return out
 }
 
-// chargeSettings are the optimization settings under which generated parsers are compared.
+// chargeSettings are the optimization settings under which generated parsers are compared. The arm of
+// the typed Go parsers has a setting of its own (typed, typedNoOpt): it compares the charges of the
+// typed library, so with every other optimization off it leaves on typed-direct-rules, which chooses
+// that route. With the setting off the typed parsers convert the Node parse, which the arm without
+// types compares.
 var chargeSettings = []struct {
-	name  string
-	noOpt []string
-}{{"default", nil}, {"optimizations off", allOptimizationsOff()}}
+	name, typed       string
+	noOpt, typedNoOpt []string
+}{
+	{"default", "default", nil, nil},
+	{"optimizations off", "optimizations off except typed-direct-rules", allOptimizationsOff(), allOptimizationsOff(gobackend.TypedDirectRules)},
+}
 
 // generatedGoCharges generates a Go parser for each case, with the optimizations noOpt off, and
 // returns the output of its consumer: the CHARGE lines for the inputs of the case and the limits of
 // its reference. With typed, the parser is the typed parser and the consumer runs ParseValue, whose
-// conversion of the result charges nothing, so that its units are those of the typed parse.
+// conversion of the result charges nothing, so that its units are those of the typed parse; noOpt
+// must then leave typed-direct-rules on (chargeSettings).
 func generatedGoCharges(t *testing.T, cases []chargeCase, refs []chargeRef, noOpt []string, typed bool) []string {
 	t.Helper()
 	dir := t.TempDir()
@@ -382,10 +394,10 @@ func TestChargeAgreementGenerated(t *testing.T) {
 				refs[k].compare(t, cases[k], "generated Go "+s.name, out)
 			}
 		})
-		t.Run(s.name+"/go typed", func(t *testing.T) {
+		t.Run(s.typed+"/go typed", func(t *testing.T) {
 			t.Parallel()
-			for k, out := range generatedGoCharges(t, cases, refs, s.noOpt, true) {
-				refs[k].compare(t, cases[k], "generated Go typed "+s.name, out)
+			for k, out := range generatedGoCharges(t, cases, refs, s.typedNoOpt, true) {
+				refs[k].compare(t, cases[k], "generated Go typed "+s.typed, out)
 			}
 		})
 		t.Run(s.name+"/typescript", func(t *testing.T) {
@@ -486,9 +498,9 @@ func checkVariantsGenerated(t *testing.T, what string, vs []unitVariant) {
 			t.Parallel()
 			check(t, "generated Go "+s.name, generatedGoCharges(t, cases, refs, s.noOpt, false))
 		})
-		t.Run(s.name+"/go typed", func(t *testing.T) {
+		t.Run(s.typed+"/go typed", func(t *testing.T) {
 			t.Parallel()
-			check(t, "generated Go typed "+s.name, generatedGoCharges(t, cases, refs, s.noOpt, true))
+			check(t, "generated Go typed "+s.typed, generatedGoCharges(t, cases, refs, s.typedNoOpt, true))
 		})
 		t.Run(s.name+"/typescript", func(t *testing.T) {
 			tooltest.RequireNode(t)

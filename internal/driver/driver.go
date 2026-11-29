@@ -454,7 +454,7 @@ func (t *timer) After(e pipe.Event, r *pipe.Result) {
 // report writes to Output the reports that the observers collected over the run: with Stats a
 // "-- stats --" block, one line per pass instance that ran, in the order in which each first ran,
 // with its runs, its changes, its steps (pipe.InstanceStats.Steps), the counters it declares and the decisions of its patterns in the order
-// of their declaration; with TimePasses a "-- time-passes --" block, one line per step instance that
+// of their declaration, and one line per split instance that decided a pattern, with those decisions only; with TimePasses a "-- time-passes --" block, one line per step instance that
 // ran with its time in milliseconds and its share of the total, a manager line with the time of the
 // runs of the manager outside the steps (verification, copies, dumps and the other observers), and a
 // total line with the time of the runs of the manager. A step outside a branch of a Fork has no
@@ -467,7 +467,10 @@ func (d *debugger) report() {
 		fmt.Fprintln(d.Output, "-- stats --")
 		tw := tabwriter.NewWriter(d.Output, 0, 0, 2, ' ', 0)
 		for _, st := range d.watch.stats.Instances() {
-			fmt.Fprintf(tw, "  %s\truns %d\tchanged %d\tsteps %d", d.qualified(st.Backend, st.Instance), st.Runs, st.Changed, st.Steps)
+			fmt.Fprintf(tw, "  %s", d.qualified(st.Backend, st.Instance))
+			if !st.Split {
+				fmt.Fprintf(tw, "\truns %d\tchanged %d\tsteps %d", st.Runs, st.Changed, st.Steps)
+			}
 			for _, c := range st.Counters {
 				fmt.Fprintf(tw, "\t%s %d", c.Name, c.Value)
 			}

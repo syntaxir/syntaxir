@@ -10,7 +10,7 @@ pipeline program -> []output {
     branch go {
       with target=go {
         with reach=none {
-          each go-tables {
+          each go-tables[typed-direct-rules] {
             shared core-config {
               elaborate![plain-calls]
               slot core-passes {

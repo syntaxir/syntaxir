@@ -545,12 +545,13 @@ overrides of individual flags.
 - `-print-pipeline` prints, before the build, the pipeline that the driver assembled for it in the text form of
   [Textual Pipelines](#textual-pipelines): headers with every option of the build, then the steps in order in the blocks
   that run them, the required ones marked with `!` and the patterns of a pass, such as those of `canonicalize`, listed
-  after it. It prints the first run; the fallback of planning, which gives a second run the reach of the printed code,
+  after it, as those of a split are after the split's name (`each go-tables[typed-direct-rules]`). It prints the first run; the fallback of planning, which gives a second run the reach of the printed code,
   is repeated by a build from the text.
 - `-stats` prints, after the build, a `-- stats --` block: one line for each pass instance that ran, required steps
   included, in the order in which each first ran, with its counters summed over the units. The manager keeps three
   kinds for every pass: the units it ran on (`runs`), the runs that reported a change (`changed`), and the applied and
-  skipped applications of each pattern, such as those of `canonicalize` and instruction selection. A pass adds the
+  skipped applications of each pattern, such as those of `canonicalize` and instruction selection. A split that decides
+  patterns has a line of its own with their applications only, since it runs no step. A pass adds the
   counters that it declares, such as what it rewrote, in the order of its declaration; counting an undeclared one is an
   error of the pass, as asking about an undeclared pattern is. Given a count of work (`Run.Work`), the manager also
   records the work of each run (`steps`): under `-stats` the driver gives it the steps of a meter in the context of the
@@ -604,7 +605,10 @@ number of its own, required pass or not, so that skipping a number skips that on
 the passes with a count decide their settings site by site in the same way: each body or literal table that a printer
 shares, each feature that the library of a parser leaves out and the pruning of an embedded library, each storage
 setting of a parser once, each literal that `inline-literals` compares in place and each class that `class-tables`
-matches by its table. A skipped decision prints that site as the setting off would, so a limit of 0 builds the parser
+matches by its table. A split decides its parts by the settings in the same way: `go-tables` asks
+`typed-direct-rules` once for each typed rule that an entry point of the Go parser enters, before the tables are
+built, since the answer decides whether the typed table exists. A split reads the settings, and the pipeline text sets
+no parameter of a split. A skipped decision prints that site as the setting off would, so a limit of 0 builds the parser
 of every setting off and a limit past the last decision the parser of the settings.
 Required passes always run, so the output stays a valid parser whatever N is. Each decision is reported with its number,
 the name of the pass, the unit and whether the pass ran, as `opt-bisect: <number> run|skip <instance> [<unit>]`. The

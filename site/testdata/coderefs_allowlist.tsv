@@ -391,10 +391,6 @@ docs/optimizations/mechanisms/A040-action-operand-scratch.md	gofile	internal/run
 docs/optimizations/mechanisms/A040-action-operand-scratch.md	gofile	internal/runtime/state/runtime.go	1
 docs/optimizations/mechanisms/A040-action-operand-scratch.md	gofile	pkg/runtime/libgo/lib.go	1
 docs/optimizations/mechanisms/A040-action-operand-scratch.md	gofile	pkg/runtime/libgo/typed.go	1
-docs/optimizations/mechanisms/A060-direct-typed-output-construction.md	codelink	internal/backend/codegen/golang/print/types.go	1
-docs/optimizations/mechanisms/A060-direct-typed-output-construction.md	codelink	pkg/runtime/libgo/typed.go	1
-docs/optimizations/mechanisms/A060-direct-typed-output-construction.md	gofile	internal/backend/codegen/golang/print/types.go	1
-docs/optimizations/mechanisms/A060-direct-typed-output-construction.md	gofile	pkg/runtime/libgo/typed.go	1
 docs/optimizations/mechanisms/A070-typed-output-bootstrap.md	codelink	internal/backend/codegen/golang/print/generator.go	1
 docs/optimizations/mechanisms/A070-typed-output-bootstrap.md	codelink	internal/backend/codegen/golang/print/gengo_typed_output_retention_test.go	1
 docs/optimizations/mechanisms/A070-typed-output-bootstrap.md	codelink	internal/backend/codegen/golang/print/types.go	1

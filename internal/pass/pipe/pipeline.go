@@ -153,20 +153,61 @@ func PerFunc[W, M any](f *Funcs[W, M], p Pipeline[M, M]) Pipeline[W, W] {
 
 // Split divides a unit into labeled parts and joins their results. Parts and Join read the
 // features that the split declares from the scope it runs in (SplitFeature), such as the target of
-// the branch of a Fork that the split runs in.
+// the branch of a Fork that the split runs in, and may decide the parts by the settings: they read
+// the registry flags that the split declares (SplitCtx.Value) and ask about the sites of its
+// patterns (SplitCtx.Allow) as a pass does (Decl.Params, Decl.Patterns).
 type Split[W, U, V, R any] struct {
 	Name     string
 	Labels   []string    // every label Parts may give; a slot body for a part names one of them
 	Features []FeatureID // the features Parts and Join read (SplitFeature panics on any other)
+	Params   []string    // the registry flags Parts and Join read (SplitCtx.Value panics on any other)
+	// Patterns names the decisions of Parts and Join (SplitCtx.Allow panics on any other): the sites
+	// of one of its Params, named like it, which a skipped decision treats as the parameter off.
+	Patterns []string
 	Parts    func(c SplitCtx, w W) ([]U, []string, error)
 	Join     func(c SplitCtx, w W, vs []V) (R, error)
 }
 
-// SplitCtx is what a split reads of the scope it runs in: the features it declares
-// (Split.Features), as the enclosing blocks provide them.
+// SplitCtx is what a split reads of the run it is part of: the features it declares
+// (Split.Features), as the enclosing blocks provide them, and the settings of its parameters and
+// the decisions of its patterns (Split.Params, Split.Patterns). Parts and Join of one unit share
+// one SplitCtx, so that each site of a pattern is asked about once for the unit.
 type SplitCtx struct {
 	split    *splitDesc
 	features map[FeatureID]any
+	s        *splitState
+}
+
+// splitState is the state of the run of a split on one unit that its decisions keep.
+type splitState struct {
+	rs       *runner
+	label    Label
+	instance string
+	// asked holds the sites that Allow was asked about, per pattern, only in an observed run.
+	asked map[askedSite]bool
+}
+
+// Value returns the setting of a parameter that the split declares (Split.Params). A split has no
+// instance parameters of the pipeline text: it reads the setting.
+func (c SplitCtx) Value(flag string) int {
+	if !contains(c.split.params, flag) {
+		panic(fmt.Sprintf("pipe: split %s reads the undeclared parameter %s", c.split.name, flag))
+	}
+	return c.s.rs.r.Settings.Value(flag)
+}
+
+// Allow reports whether the split may apply a declared pattern at the site site, under the rules of
+// Ctx.Allow: the manager numbers each decision as a run of its own, which an observer may veto
+// (bisection); a site that names itself (LabeledSite) adds its name to the label of the decision;
+// and the split asks about each site of a pattern once per unit, so an observed run panics on a
+// second question. The decision is an event of the instance of the split followed by "/" and the
+// pattern.
+func (c SplitCtx) Allow(pattern string, site any) bool {
+	if !contains(c.split.patterns, pattern) {
+		panic(fmt.Sprintf("pipe: split %s asks about the undeclared pattern %s", c.split.name, pattern))
+	}
+	ran, _ := c.s.rs.allow(asking{what: "split", name: c.split.name, instance: c.s.instance, in: c.split.whole.name, label: c.s.label, asked: &c.s.asked}, pattern, site)
+	return ran
 }
 
 // SplitFeature returns the value of the feature k in the scope of the split of c. It panics if the
@@ -182,6 +223,7 @@ type splitDesc struct {
 	name                      string
 	labels                    []string
 	features                  []FeatureID
+	params, patterns          []string
 	whole, part, done, result *kind
 	parts                     func(SplitCtx, any) ([]any, []string, error)
 	join                      func(SplitCtx, any, []any) (any, error)
@@ -191,7 +233,7 @@ var splits = map[string]*splitDesc{}
 
 // RegisterSplit registers a split by name.
 func RegisterSplit[W, U, V, R any](w *IR[W], u *IR[U], v *IR[V], r *IR[R], s *Split[W, U, V, R]) *Split[W, U, V, R] {
-	register(splits, s.Name, &splitDesc{name: s.Name, labels: s.Labels, features: slices.Clone(s.Features), whole: kindOf(w), part: kindOf(u), done: kindOf(v), result: kindOf(r),
+	register(splits, s.Name, &splitDesc{name: s.Name, labels: s.Labels, features: slices.Clone(s.Features), params: slices.Clone(s.Params), patterns: slices.Clone(s.Patterns), whole: kindOf(w), part: kindOf(u), done: kindOf(v), result: kindOf(r),
 		parts: func(c SplitCtx, x any) ([]any, []string, error) {
 			us, ls, err := s.Parts(c, x.(W))
 			out := make([]any, len(us))

@@ -23,7 +23,8 @@ import (
 //	step     = pass [ "#" digits ] [ "!" ] [ "(" param { "," param } ")" ] [ "[" pattern { "," pattern } "]" ] .
 //	param    = flag "=" integer .
 //	block    = opener SP "{" NL { item } "}" { SP "for" SP label SP "{" NL { item } "}" } NL .
-//	opener   = "fork" | "branch" SP label | "each" SP split | "func" SP view | "within" SP lens
+//	opener   = "fork" | "branch" SP label | "each" SP split [ "[" pattern { "," pattern } "]" ]
+//	         | "func" SP view | "within" SP lens
 //	         | "shared" SP key | "with" SP ( provider | feature "=" value ) | "slot" SP slot .
 //
 // Indentation (two spaces per level) and blank lines mean nothing to the reader. Labels and values
@@ -98,7 +99,7 @@ func Describe[I, O any](p Pipeline[I, O], h ...Line) *Description {
 	return &Description{Version: Format, Header: slices.Clone(h), In: in.name, Out: out.name, body: describe(root, ins)}
 }
 
-func describe(n node, ins map[*passNode]string) []item {
+func describe(n node, ins map[node]string) []item {
 	switch x := n.(type) {
 	case *passNode:
 		it := item{name: x.p.Name, required: x.p.Required, patterns: slices.Clone(x.p.Patterns)}
@@ -118,7 +119,7 @@ func describe(n node, ins map[*passNode]string) []item {
 	case *perFuncNode:
 		return []item{{op: "func", name: x.view.name, body: describe(x.body, ins)}}
 	case *eachNode:
-		return []item{{op: "each", name: x.split.name, body: describe(x.body, ins)}}
+		return []item{{op: "each", name: x.split.name, patterns: slices.Clone(x.split.patterns), body: describe(x.body, ins)}}
 	case *withinNode:
 		return []item{{op: "within", name: x.lens.name, body: describe(x.body, ins)}}
 	case *sharedNode:
@@ -193,6 +194,8 @@ func writeItems(b *strings.Builder, its []item, depth int) {
 			b.WriteString(ind + "fork {\n")
 		case it.constant:
 			fmt.Fprintf(b, "%swith %s=%s {\n", ind, it.name, escape(it.value, false))
+		case len(it.patterns) > 0:
+			fmt.Fprintf(b, "%s%s %s[%s] {\n", ind, it.op, escape(it.name, true), strings.Join(it.patterns, ","))
 		default:
 			fmt.Fprintf(b, "%s%s %s {\n", ind, it.op, escape(it.name, true))
 		}
@@ -395,6 +398,15 @@ func (p *parser) block() ([]item, string, error) {
 		it := item{line: line, op: f[0]}
 		if named {
 			name := f[1]
+			if it.op == "each" {
+				// A split lists its patterns as a pass does (step).
+				if n, ps, ok := strings.Cut(name, "["); ok {
+					if ps, ok = strings.CutSuffix(ps, "]"); !ok || strings.ContainsAny(ps, "[]") {
+						return nil, "", p.errorf("unknown block %q", ln)
+					}
+					name, it.patterns = n, strings.Split(ps, ",")
+				}
+			}
 			if it.op == "with" {
 				var value string
 				if name, value, it.constant = strings.Cut(name, "="); it.constant {
@@ -634,6 +646,9 @@ func (r *resolver) item(it item, in *kind) (node, error) {
 		s := splits[it.name]
 		if s == nil {
 			return nil, resolveErr(it.line, "no split %s", it.name)
+		}
+		if !slices.Equal(it.patterns, s.patterns) {
+			return nil, resolveErr(it.line, "split %s lists the patterns [%s], but declares [%s]", it.name, strings.Join(it.patterns, ","), strings.Join(s.patterns, ","))
 		}
 		b, err := r.block(it.body, s.part, s.done, what, it.line)
 		return &eachNode{split: s, body: b}, err

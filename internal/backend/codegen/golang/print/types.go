@@ -53,6 +53,8 @@ type typedEntries struct {
 	// needTyped reports that an entry point runs the typed table; needNodes that one converts the
 	// Node result of a rule, which needs the Node rule bodies.
 	needTyped, needNodes bool
+	// rules holds the IDs of the rules whose entry points build the values directly.
+	rules map[int]bool
 }
 
 // newTypedGen returns the writer of the typed values of the generator g, with the Go names of the
@@ -73,19 +75,31 @@ func (g *Generator) newTypedGen() (*TypedGen, error) {
 // typedEntries decides the typed entry points of a parser starting at rule start (see typedGo) and
 // records them in g: the typed rules they enter (typedRoots, typedEntry), whether the Document parses
 // typed values directly (directTypedDocument) and whether an entry point converts Nodes
-// (convertsNodes). Unless conv is set, an entry point runs the typed library for a rule whose every
-// value has a Go type of its own (TypedGen.libOK).
-func (g *Generator) typedEntries(start *common.Rule, conv bool) (typedEntries, error) {
+// (convertsNodes). The entry points of a rule run the typed library if every value of the rule has a
+// Go type of its own (TypedGen.libOK) and direct allows it, which is asked once per such rule.
+func (g *Generator) typedEntries(start *common.Rule, direct func(*common.Rule) bool) (typedEntries, error) {
 	t, err := g.newTypedGen()
 	if err != nil {
 		return typedEntries{}, err
 	}
-	e := typedEntries{starts: map[int]bool{}}
+	e := typedEntries{starts: map[int]bool{}, rules: map[int]bool{}}
+	decided := map[int]bool{}
+	isDirect := func(r *common.Rule) bool {
+		if d, ok := decided[r.ID]; ok {
+			return d
+		}
+		d := t.libOK(t.ruleType(r)) && direct(r)
+		decided[r.ID] = d
+		if d {
+			e.rules[r.ID] = true
+		}
+		return d
+	}
 	enter := func(r *common.Rule) {
 		e.needTyped = true
 		e.roots = append(e.roots, r)
 	}
-	e.direct = !conv && t.libOK(t.ruleType(start))
+	e.direct = isDirect(start)
 	if e.direct {
 		enter(start)
 	} else {
@@ -101,7 +115,7 @@ func (g *Generator) typedEntries(start *common.Rule, conv bool) (typedEntries, e
 	}
 	for _, name := range g.Prog.StartRules {
 		r := g.Prog.ByName[name]
-		if !conv && t.libOK(t.ruleType(r)) {
+		if isDirect(r) {
 			e.starts[r.ID] = true
 			enter(r)
 		} else {
