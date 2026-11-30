@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	checkpkg "syntaxir.dev/sxir/internal/frontend/check"
+	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/internal/runtime/vm"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/pkg/bytecode"
@@ -362,4 +363,40 @@ func recompose(t *testing.T, head []byte, w *bytecode.Encoder) []byte {
 		t.Fatal("checksum")
 	}
 	return b
+}
+
+// TestCompiledItemAtOutOfRangeFails checks that a module whose ITEMAT reads an element that its sequence
+// does not have ends the parse with an error of invalid bytecode on both bytecode backends, and not with
+// a panic: the loader cannot prove the index of ITEMAT, so the run checks it. The module reads from a
+// sequence register that nothing fills, in place of the sequence that the loop counted.
+func TestCompiledItemAtOutOfRangeFails(t *testing.T) {
+	t.Parallel()
+	prog := mustCompile(t, actionCodeSource)
+	m := prog.Module()
+	edited := 0
+	for i := range m.Actions {
+		x := &m.Actions[i]
+		for j := range x.Code {
+			if x.Code[j].Op == uint8(state.TItemAt) {
+				x.Code[j].A = int32(x.Regs[2])
+				edited++
+			}
+		}
+		if edited > 0 {
+			x.Regs[2]++
+		}
+	}
+	if edited == 0 {
+		t.Fatal("no ITEMAT in the action code")
+	}
+	loaded, _, err := LoadProgram(marshalWithTrailing(prog, "main", nil))
+	if err != nil {
+		t.Fatalf("the edited module does not load: %v", err)
+	}
+	for _, b := range []Backend{Bytecode, BytecodeIterative} {
+		got := resultWith(loaded, "ab", ParseOptions{Backend: b})
+		if !strings.HasPrefix(got, "error: invalid bytecode: ITEMAT at ") {
+			t.Errorf("backend %v: got %s, want the error of an ITEMAT out of range", b, got)
+		}
+	}
 }

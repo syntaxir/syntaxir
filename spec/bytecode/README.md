@@ -279,7 +279,9 @@ that its `LOOP` fixed, so that evaluation ends. The instructions that take an el
 in the loop, `KEEP` and `ENTER`, are in the body of a loop over that sequence: their sequence s[A] and index n[B] are the
 loop's, and no instruction of the body writes s[A], so that the index is below the length of the sequence that the loop
 counted and the element exists. A `LEAVE` is in the body of the loop of an `ENTER` before it that wrote the two registers that
-the `LEAVE` reads, and no other instruction writes them, so that it restores the range that the `ENTER` saved. A runtime does not check that registers hold what an instruction reads.
+the `LEAVE` reads, and no other instruction writes them, so that it restores the range that the `ENTER` saved. The index of `ITEMAT` is not a loop index in general, so the loader cannot prove it: a runtime checks it when it runs the
+instruction, and a parse that reads an element that the sequence does not have ends with an error of invalid bytecode. A runtime does not check
+that registers hold what an instruction reads otherwise.
 
 ## Flow Bodies
 

@@ -159,6 +159,12 @@ func (t *ActionProgram) run(c *EvalCtx, a []any, n []int, s [][]*value.Node, ts 
 				return nil, err
 			}
 		case TItemAt:
+			// The loader cannot prove the index (it is not a loop index in general), so the module may hold a
+			// wrong one, and the parse ends with the error of invalid bytecode. The check is here and not in
+			// actionItemAt, which the generated parsers also use, from code that the compiler made.
+			if i := n[in.B]; uint(i) >= uint(len(s[in.A])) {
+				p.Fail("invalid bytecode: ITEMAT at %d: index %d of %d elements", pc, i, len(s[in.A]))
+			}
 			a[in.Dst] = p.actionItemAt(s[in.A], n[in.B], in.C != 0)
 		case TSeqLen:
 			n[in.Dst] = len(s[in.A])
