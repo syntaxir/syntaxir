@@ -325,7 +325,11 @@ API.
   the engine's [Reuse Model](documents.md#reuse-model), so its `Stats` equal the
   engine's after the same grammar, text and edits. `ParseValue` keeps its own typed
   memo and repetition records, which it reuses and resumes by the same rules, so the
-  `Stats` and the compute units after it are those after `Parse`.
+  `Stats` and the compute units after it are those after `Parse`. `Evaluated` counts the
+  bodies that the parse ran: a skip that makes the events of an evaluation without running it
+  ([Evaluations of Rules](parsing.md#evaluations-of-rules)) counts its compute units and no
+  evaluation, so a parse that observes or keeps every call can count more evaluations than one
+  that does not.
 - A parse returns what a parse of the whole current text returns. An interruption
   discards memo history so that a later call can retry.
 - A `Document` is for one goroutine. A returned tree can share nodes with later

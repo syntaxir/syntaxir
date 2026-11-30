@@ -58,10 +58,10 @@ func traceLines(prog *Program, start, input string, o ParseOptions) ([]string, s
 	return out, codegentest.ResultJSON(n, err)
 }
 
-// checkTrace checks that tracing changes no result on any backend, nor the work of the parse
-// (evaluations, memo reuses, memo entries and memoization decisions), and that the events are
-// well formed. (Backends need not report the same calls: they skip different calls by
-// first-character dispatch.)
+// checkTrace checks that tracing changes no result on any backend, nor the work of the parse (memo
+// reuses, memo entries and memoization decisions) but for evaluations, which a traced parse may make
+// more of (fewerEvaluations), and that the events are well formed. (Backends need not report the
+// same calls: they skip different calls by first-character dispatch.)
 func checkTrace(t *testing.T, prog *Program, start, input string, o ParseOptions) {
 	t.Helper()
 	for _, b := range []Backend{Closure, Bytecode, BytecodeIterative} {
@@ -76,11 +76,22 @@ func checkTrace(t *testing.T, prog *Program, start, input string, o ParseOptions
 		o.Trace = func(TraceEvent) {}
 		w2, r2 := parseSpend(prog, start, input, o)
 		o.Trace = nil
-		if r1 != want || r2 != want || w1 != w2 {
+		if r1 != want || r2 != want || !fewerEvaluations(w1.ParseStats, w2.ParseStats) || w1.entries != w2.entries || w1.firstCalls != w2.firstCalls || w1.eager != w2.eager {
 			t.Errorf("input %q (%v, unit %v, recognize %v): tracing changes the work of the parse\n without %+v %s\n with    %+v %s", input, b, o.Unit, o.Recognize, w1, r1, w2, r2)
 		}
 		checkEvents(t, prog, start, input, o)
 	}
+}
+
+// fewerEvaluations reports whether the statistics fewer and more of two parses of the same input
+// agree but for the evaluations, of which fewer has at most as many as more. A parse that observes or
+// preserves every call evaluates the alternatives that an unobserved parse skips through a guard
+// through trivia (spec/runtime/parsing.md#evaluations-of-rules), so it may evaluate more; the
+// results, reuses and compute units are the same.
+func fewerEvaluations(fewer, more runtime.ParseStats) bool {
+	ok := fewer.Evaluated <= more.Evaluated
+	fewer.Evaluated, more.Evaluated = 0, 0
+	return ok && fewer == more
 }
 
 // parseBudgetStats is what a parse did: its counts, the memo entries it left, and the memoization

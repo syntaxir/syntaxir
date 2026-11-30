@@ -17,9 +17,13 @@ type CacheStats struct {
 }
 
 // ParseStats counts the rule evaluations and reuses of the last parse. Reused is MemoHits plus
-// ResumedElements.
+// ResumedElements. Evaluated counts the rule bodies that the parse actually evaluated: an
+// alternative that a parse skips without evaluating it, as the skip of a guard does, counts no
+// evaluation, while it counts the compute units of the evaluation it skips. A parse that observes
+// or keeps every call, as a Document's does, takes fewer such skips, so it may count more
+// evaluations than another parse of the same input, with the same result and compute units.
 type ParseStats struct {
-	Evaluated       int // rule body evaluations
+	Evaluated       int // rule bodies evaluated by the parse
 	Reused          int // memo hits and resumed repetition elements
 	MemoHits        int // memo results reused
 	ResumedElements int // repetition elements reused

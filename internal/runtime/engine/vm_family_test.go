@@ -16,7 +16,8 @@ import (
 
 // TestVMFamiliesMatchOnCorpus checks that the two families of each VM give the same results,
 // errors, expectations, recovered errors, positions and statistics on every grammar and input of
-// the corpus, when no tracer observes the calls.
+// the corpus, when no tracer observes the calls, but for evaluations, of which the inlined family
+// may make fewer (fewerEvaluations).
 func TestVMFamiliesMatchOnCorpus(t *testing.T) {
 	t.Parallel()
 	for _, c := range codegentest.GenCorpus(t) {
@@ -28,7 +29,7 @@ func TestVMFamiliesMatchOnCorpus(t *testing.T) {
 						for _, u := range []sxirinput.PositionUnit{sxirinput.CodePoints, sxirinput.Bytes} {
 							x, xs := parseInFamily(prog, b, in, u, state.Inlined)
 							y, ys := parseInFamily(prog, b, in, u, state.CallPreserving)
-							if x != y || xs != ys {
+							if x != y || !fewerEvaluations(xs, ys) {
 								t.Errorf("%s memo off=%t input %q (%v): families differ\n inlined         %s %+v\n call-preserving %s %+v", b, o.DisableMemo, in, u, x, xs, y, ys)
 							}
 						}

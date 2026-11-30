@@ -192,7 +192,11 @@ func Walk(root *Node, visit func(WalkVisit) (WalkAction, error)) error {
 func WithContext(ctx context.Context) ParseOption { return sxirruntime.WithContext(ctx) }
 
 // ParseStats counts the rule evaluations and reuses of the last parse. Reused is MemoHits plus
-// ResumedElements.
+// ResumedElements. Evaluated counts the rule bodies that the parse actually evaluated: an
+// alternative that a parse skips without evaluating it, as the skip of a guard does, counts no
+// evaluation, while it counts the compute units of the evaluation it skips. A parse that observes
+// or keeps every call, as a Document's does, takes fewer such skips, so it may count more
+// evaluations than another parse of the same input, with the same result and compute units.
 type ParseStats = sxirruntime.ParseStats
 
 // CacheStats describes the incremental history a Document retains. EstimatedBytes includes

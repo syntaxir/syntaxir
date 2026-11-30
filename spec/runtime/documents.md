@@ -135,7 +135,7 @@ the same.
 
 | Operation | Behavior |
 |:--|:--|
-| `doc.Stats()` | `ParseStats` of the last parse. `Evaluated` counts rule bodies run, `MemoHits` and `ResumedElements` count the two kinds of reuse, and `Reused` is their sum |
+| `doc.Stats()` | `ParseStats` of the last parse. `Evaluated` counts the rule bodies that the parse ran, not those whose evaluation it skipped, `MemoHits` and `ResumedElements` count the two kinds of reuse, and `Reused` is their sum |
 | `doc.CacheStats()` | Point-in-time counts of the retained reuse cache, read by the owner of the document |
 | `doc.ResetHistory()` | Drops memo, repetition and reusable parser history and keeps the text, the version, the construction options and the last statistics. The next parse starts fresh. No threshold applies; the caller chooses when to reset. Nodes returned earlier stop moving through reuse; movement from parses before the reset is not undone |
 

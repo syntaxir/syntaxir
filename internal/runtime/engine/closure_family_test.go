@@ -44,7 +44,8 @@ func parseInFamily(prog *Program, b Backend, input string, unit sxirinput.Positi
 
 // TestClosureFamiliesMatchOnCorpus checks that the two closure families give the same results,
 // errors, expectations, recovered errors, positions and statistics on every grammar and input of
-// the corpus, when no tracer observes the calls.
+// the corpus, when no tracer observes the calls, but for evaluations, of which the inlined family
+// may make fewer (fewerEvaluations).
 func TestClosureFamiliesMatchOnCorpus(t *testing.T) {
 	t.Parallel()
 	for _, c := range codegentest.GenCorpus(t) {
@@ -55,7 +56,7 @@ func TestClosureFamiliesMatchOnCorpus(t *testing.T) {
 					for _, u := range []sxirinput.PositionUnit{sxirinput.CodePoints, sxirinput.Bytes} {
 						a, as := parseInFamily(prog, Closure, in, u, state.Inlined)
 						b, bs := parseInFamily(prog, Closure, in, u, state.CallPreserving)
-						if a != b || as != bs {
+						if a != b || !fewerEvaluations(as, bs) {
 							t.Errorf("memo off=%t input %q (%v): families differ\n inlined         %s %+v\n call-preserving %s %+v", o.DisableMemo, in, u, a, as, b, bs)
 						}
 					}
