@@ -9,10 +9,11 @@ pipeline program -> output {
     with reach=none {
       each go-tables[typed-direct-rules] {
         shared core-config {
-          elaborate![plain-calls,empty-scopes]
+          elaborate![plain-calls,empty-scopes,direct-left-calls]
           slot core-passes {
             guards
             scans
+            trivia-guards
           }
         }
       }
