@@ -19,12 +19,15 @@ func TestEqualUnitsCorpus(t *testing.T) {
 	t.Parallel()
 	codegentest.NeedsBudgetControls(t)
 	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
-	cases := codegentest.EqualUnitsCases(true)
+	cases := codegentest.EqualUnitsCases()
 	for _, m := range codegentest.GeneratedParsersUnitsMismatches(t, goBin, cases, common.GenOptions{}, nil) {
 		t.Error(m)
 	}
-	// Negative control: a parser that charges one unit too many for a matched literal of one
-	// character must be caught.
+	// Negative control, in the long tier: a parser that charges one unit too many for a matched
+	// literal of one character must be caught.
+	if !codegentest.Long() {
+		return
+	}
 	mutate := func(b []byte) []byte {
 		return []byte(strings.ReplaceAll(string(b), "p.Pos++\n\t\tp.Units += 1\n", "p.Pos++\n\t\tp.Units += 2\n"))
 	}
