@@ -76,10 +76,9 @@ func dispatch(ir *plandata.TableIR, control *cancel.Control) *plandata.TableIR {
 // options o, with what the skip of each makes:
 //
 //   - With lowerdata.GuardsNone, no guard is kept.
-//   - A guard through trivia (core.Alt.Trivia) is kept only in a lowering with logical units that
-//     lowers it as one operation (lowerdata.Options.TriviaSkips), which takes it only in the parses
-//     that observe and memoize no call: its skip makes every event of the evaluation, none of them of
-//     a memoized rule.
+//   - A guard through trivia (core.Alt.Trivia) is kept but in an observed lowering, and only for parses
+//     that are not a Document's in a lowering for Documents: its skip makes every event of the
+//     evaluation, none of them of a memoized rule.
 //   - With logical units and lowerdata.GuardsKeep, every guard is kept, and the skip makes none of
 //     the effects of the calls it passes over.
 //   - Without logical units and without Documents, every guard is kept: the skip makes nothing that
@@ -120,9 +119,8 @@ func guardOf(m *core.Module, o lowerdata.Options, a *core.Alt) (lowerdata.Guard,
 	if a.Trivia != nil {
 		// The skip makes every event of the evaluation, none of them of a memoized rule (core.TriviaGuardOf),
 		// whatever the logical guards are. A Document parse evaluates the alternative, whose rules it
-		// may memoize, and an observed parse reports every call, so neither takes the guard: only the one
-		// operation of TriviaSkips, which tells them apart at run time, expresses the skip.
-		if o.Guards == lowerdata.GuardsNone || o.Observe || o.Traced || !o.TriviaSkips || !o.Logical {
+		// may memoize, and an observed parse reports every call, so neither takes the guard.
+		if o.Guards == lowerdata.GuardsNone || o.Observe || o.Traced {
 			return lowerdata.Guard{}, false
 		}
 		return lowerdata.Guard{Trivia: true, Outside: o.Document}, true

@@ -112,6 +112,7 @@ const (
 	OpExpect          = "flow.expect"
 	OpObserveSkip     = "flow.observeSkip"
 	OpSkippedCalls    = "flow.skippedCalls"
+	OpSkipUnits       = "flow.skipUnits"
 	OpInDocument      = "flow.inDocument"
 	OpRestore         = "flow.restore"
 	OpMergeExpected   = "flow.mergeExpected"
@@ -301,6 +302,8 @@ counts no compute unit: examining input without advancing is no event (spec/runt
 	withImm(op(&code.Op{Name: OpSkippedCalls, Writes: []string{State}, NoReturn: true,
 		Contract: "Makes the effects of the calls that the alternative a guard skips would make under logical compute units, as the evaluation of the alternative makes them: one unit for each call and the units of the key of each memoized rule, the seen mark and policy counts of each memoized call, and the failure entry that a call stores when its memoization is not deferred, with the expectation of the terminal. A call that a stored entry answers ends the calls, as it ends the evaluation. It checks the counter. Only a lowering with logical units makes the call."}),
 		"the calls (SkippedCalls)", immOf[prim.SkippedCalls]())
+	op(&code.Op{Name: OpSkipUnits, Params: []code.Param{P("n", i)}, Writes: []string{State}, NoReturn: true,
+		Contract: "Counts the n units of the events of an alternative that a guard through trivia skips, as its evaluation counts them: one for each call on the way and the position units of the run of the trivia, none of them of a memoized rule, and checks the counter. Only a lowering with logical units makes the call (spec/runtime/parsing.md#compute-units)."})
 	op(&code.Op{Name: OpInDocument, Results: []code.Type{b}, Laws: []string{pure},
 		Contract: "Reports that the parse is a Document's. A guard whose skip passes over a call of a rule that a Document memoizes skips only outside Documents: a Document parse evaluates the alternative, where the memo records how far each entry examined the input and what later parses reuse (spec/runtime/documents.md#reuse). It counts no event and charges nothing."})
 	op(&code.Op{Name: OpRestore, Params: []code.Param{P("pos", i), P("rec", i)}, Writes: []string{State, prim.Pos},

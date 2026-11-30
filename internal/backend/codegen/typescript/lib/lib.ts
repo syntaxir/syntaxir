@@ -3772,8 +3772,9 @@ export class Parser {
     if (r.leader || r.memo && !this.insertsRule(r)) this.keyUnits(r);
   }
 
-  // skipUnits counts the units of the n calls of rules that the parse does not memoize, which the
-  // alternative that a guard skips would make before its first terminal fails: one each.
+  // skipUnits counts the n units of the events that the alternative a guard skips would make before
+  // its first terminal fails, none of them of a memoized rule: one for each call, and for a guard
+  // through trivia the position units of the run of the trivia as well.
   skipUnits(n: number): void {
     this.unitsSized(n);
   }

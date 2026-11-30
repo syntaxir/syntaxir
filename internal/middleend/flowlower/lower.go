@@ -1038,6 +1038,77 @@ func (l *lowerer) guard(a *core.Alt) (keep bool, calls []int, outside bool) {
 	return keep, g.Calls, g.Outside
 }
 
+// triviaGuard emits the guard through trivia g of an alternative (core.Alt.Trivia), which leaves
+// the block skip where it skips the alternative and goes on to the alternative otherwise. It reads the
+// run of g's class from the position, moving the position over it, and the character after it as the
+// terms read it, with the nesting limit of the calls on the way (flow.guardFails, flow.guardLitFails);
+// where no term can begin there, it records the expectation of the class and of each term there,
+// counts the units of the calls and of the run under logical units (flow.skipUnits), and leaves. It
+// moves the position back to where it was before it leaves or goes on. Only a parse that is not a
+// Document's takes the guard if outside holds, and only one that inserts no missing tokens.
+func (l *lowerer) triviaGuard(g *core.TriviaGuard, outside bool, skip string) {
+	try := l.label()
+	bt := l.open(try)
+	var not code.Expr
+	if outside {
+		not = call(flow.OpInDocument, nil)
+	}
+	if l.opts.Inserts {
+		ins := call(flow.OpInserting, nil)
+		if not == nil {
+			not = ins
+		} else {
+			not = code.Bin("||", not, ins)
+		}
+	}
+	if not != nil {
+		l.failIf(nil, not, try)
+	}
+	start := l.decl("x", prim.TypeInt)
+	l.set(start, pos())
+	ch, size, ok := l.decl("x", prim.TypeRune), l.decl("x", prim.TypeInt), l.decl("x", prim.TypeBool)
+	lp := &code.Loop{Label: l.loopLabel()}
+	l.loop(lp)
+	l.demandChar()
+	l.emit(peek(ch, size, ok))
+	stop := code.Bin("||", code.Not(use(ok)), code.Not(call(flow.OpInClass, l.tab.class(g.Scan), use(ch))))
+	l.emit(&code.If{Cond: stop, Then: &code.Block{Stmts: []code.Stmt{l.jump(lp.Label)}}})
+	l.setPos(code.Add(pos(), use(size)))
+	l.endLoop()
+	back := func() *code.Block {
+		l.used[try] = true
+		return &code.Block{Stmts: []code.Stmt{&code.Set{Dst: []code.Place{{Name: prim.Pos, Reg: true}}, Values: []code.Expr{use(start)}}, l.jump(try)}}
+	}
+	var tch, tmore string
+	for i := range g.Terms {
+		t := &g.Terms[i]
+		var fails code.Expr
+		if t.Lit {
+			l.demandChar()
+			fails = call(flow.OpGuardLitFails, l.tab.guard(t))
+		} else {
+			if tch == "" {
+				tch, tmore = l.decl("x", prim.TypeRune), l.decl("x", prim.TypeBool)
+				l.demandChar()
+				l.emit(peek(tch, "", tmore))
+			}
+			fails = call(flow.OpGuardFails, l.tab.guard(t), use(tch), use(tmore))
+		}
+		l.emit(&code.If{Cond: code.Not(fails), Then: back()})
+	}
+	l.emit(do(flow.OpExpect, prim.Expectation{Exp: prim.ExpID(g.Scan.Exp)}, pos()))
+	for i := range g.Terms {
+		l.emit(do(flow.OpExpect, prim.Expectation{Exp: prim.ExpID(g.Terms[i].Exp)}, pos()))
+	}
+	if l.opts.Logical {
+		l.emit(do(flow.OpSkipUnits, nil, code.Add(num(len(g.Calls)), code.Bin("-", pos(), use(start)))))
+	}
+	l.setPos(use(start))
+	l.used[skip] = true
+	l.emit(l.jump(skip))
+	l.close(bt)
+}
+
 func (l *lowerer) choice(n *core.Choice, s *scope, build bool, fail string) code.Expr {
 	m := l.mark(s, n, true)
 	var v string
@@ -1068,7 +1139,11 @@ func (l *lowerer) choice(n *core.Choice, s *scope, build bool, fail string) code
 		if guard && a.Trivia != nil && l.opts.Guarded[a].Trivia {
 			skip := l.label()
 			bs = l.open(skip)
-			l.failIf(nil, call(flow.OpTriviaSkips, l.tab.trivia(a.Trivia)), skip)
+			if l.opts.TriviaSkips && l.opts.Logical {
+				l.failIf(nil, call(flow.OpTriviaSkips, l.tab.trivia(a.Trivia)), skip)
+			} else {
+				l.triviaGuard(a.Trivia, outside, skip)
+			}
 		} else if guard {
 			// The alternative is skipped when the next character cannot begin it, and the guard examines
 			// what the alternative would examine there. The guard of a literal compares the literal's first

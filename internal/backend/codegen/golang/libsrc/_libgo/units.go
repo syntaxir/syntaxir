@@ -218,8 +218,9 @@ func (p *Parser) valueUnits(n int) bool {
 	return true
 }
 
-// SkipUnits counts the n calls that a skipped alternative would have made, none of them of a
-// memoized rule, each failing at the alternative's first terminal, and checks the counter.
+// SkipUnits counts the n units of the events that a skipped alternative would have made before its
+// first terminal fails, none of them of a memoized rule: one for each call, and for a guard through
+// trivia the position units of the run of the trivia as well. It checks the counter.
 //
 // SkipUnits is for generated parsers; not a stable API.
 func (p *Parser) SkipUnits(n uint64) {

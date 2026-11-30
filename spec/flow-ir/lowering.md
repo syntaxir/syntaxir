@@ -31,7 +31,7 @@ function of the table counts, records and builds:
 | Document | Read input only in ways that record how far a parse examined it ([Documents](invariants.md#documents)) |
 | Resume | Lower the repetitions that a Document parse resumes with the operations of their runs (`flow.resumeOn` and the rest), in Node functions lowered with Document |
 | Traced | Lower the traced copy of a rule that an observed parse runs: every read records how far the parse examined |
-| TriviaSkips | Lower each guard through trivia that an alternative keeps as one operation, `flow.triviaSkips`, which takes the guard only in a parse that is not a Document's, is not observed and inserts no missing tokens; for a target whose one table runs every parse. Without it no alternative keeps its guard through trivia ([Guards](#guards)) |
+| TriviaSkips | Lower each guard through trivia that an alternative keeps as one operation, `flow.triviaSkips`, which takes the guard only in a parse that is not a Document's, is not observed and inserts no missing tokens; for a target whose one table runs every parse. Without it the skip is spelled out in Flow operations ([Guards](#guards)) |
 | Outlined | The nodes that run as functions of their own ([Outlined Nodes](#outlined-nodes)) |
 | Guarded | The alternatives that keep their guard, and what the skip of each makes ([Guards](#guards)) |
 
@@ -219,10 +219,10 @@ before it fails (`flow.skippedCalls`), and under Observe reports the skip.
 An alternative may also keep a guard through leading trivia (`Alt.Trivia`): the way to its first terminal passes calls
 whose last calls a scan rule, a repetition of one class. Its skip reads the run of the class from the position and the
 character after it; where no first character of the terminal can begin there, it records the expectation of the class
-and of each term where the run stops, counts the calls on the way and the position units of the run, and moves the
-position back. The skip makes calls, so it is taken only outside Documents and observed parses and, like any guard,
-only within the nesting limit of the calls on its way. A table keeps it only under Logical and TriviaSkips, which make
-the whole skip the one operation `flow.triviaSkips`.
+and of each term where the run stops, under Logical counts the calls on the way and the position units of the run
+(`flow.skipUnits`), and moves the position back. The skip makes calls, so it is taken only outside Documents and, like
+any guard, only within the nesting limit of the calls on its way. Under TriviaSkips the whole skip is the one operation
+`flow.triviaSkips`; otherwise the table spells it out with `flow.inClass`, `flow.guardLitFails` and `flow.guardFails`.
 
 **Current choice.** Without Logical and without Document every guard is kept. Otherwise a guard is kept when the calls
 that evaluating the alternative makes before its first terminal fails are known, which the skip then makes; a table of

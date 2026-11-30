@@ -184,6 +184,9 @@ func (p *tsPrimPrinter) stmtOp(c *code.Call, args func() []string) {
 		p.write(fmt.Sprintf("p.recovered.push(%s!);\n", args()[0]))
 	case prim.OpSkippedCalls:
 		p.write(p.skippedCalls(c.Imm.(prim.SkippedCalls)))
+	case prim.OpSkipUnits:
+		p.read(c.Args...)
+		p.write(fmt.Sprintf("p.skipUnits(%s);\n", args()[0]))
 	case prim.OpMissingScopeEnd:
 		p.read(c.Args...)
 		p.write(fmt.Sprintf("p.missingScopeEnd(%s);\n", args()[0]))
