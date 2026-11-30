@@ -230,6 +230,36 @@ func TestAwaitJobBaseline(t *testing.T) {
 	}
 }
 
+// writeFIFO writes text to the named pipe fifo once a reader has opened it and closes it. Opening a pipe
+// for writing blocks until a reader opens it, forever if none does, so it opens without blocking and
+// retries while there is no reader, until stop is closed.
+func writeFIFO(fifo, text string, stop <-chan struct{}) error {
+	for {
+		fd, err := syscall.Open(fifo, syscall.O_WRONLY|syscall.O_NONBLOCK|syscall.O_CLOEXEC, 0)
+		if err == nil {
+			// Blocking writes again, so that the whole text is written.
+			if err := syscall.SetNonblock(fd, false); err != nil {
+				syscall.Close(fd)
+				return err
+			}
+			f := os.NewFile(uintptr(fd), fifo)
+			if _, err := f.WriteString(text); err != nil {
+				f.Close()
+				return err
+			}
+			return f.Close()
+		}
+		if !errors.Is(err, syscall.ENXIO) {
+			return err
+		}
+		select {
+		case <-stop:
+			return errors.New("no reader opened " + fifo + " before the script ended")
+		case <-time.After(10 * time.Millisecond):
+		}
+	}
+}
+
 // TestRunNodeScriptWaitsForSomething checks that a script whose top-level await waits for something that
 // will come is not reported as waiting for nothing, however long it takes: a timer (here longer than the
 // timeout of the job), a file read that is pending on a pipe and a child process. Each script finishes with its output, and a script that awaits a promise that nothing
@@ -241,19 +271,22 @@ func TestRunNodeScriptWaitsForSomething(t *testing.T) {
 	// of timeout, which no script here reaches). The wall clock backstop would fail one that the load of the
 	// machine makes slow: a timer of 1.5 s that took ten seconds on the wall clock was killed by it.
 	noBackstop := beforeDeadline(t, math.MaxInt64, timeout)
-	run := func(t *testing.T, src string, args []string, during func()) {
+	// during runs beside the script until it returns; stop is closed when the script has ended, so
+	// that a helper waiting for the script ends with it instead of outliving it.
+	run := func(t *testing.T, src string, args []string, during func(stop <-chan struct{})) {
 		t.Helper()
 		dir := poolScript(t, src, nil)
-		done := make(chan struct{})
+		done, stop := make(chan struct{}), make(chan struct{})
 		if during != nil {
 			go func() {
 				defer close(done)
-				during()
+				during(stop)
 			}()
 		} else {
 			close(done)
 		}
 		res, err := runNodeScript(t, timeout, noBackstop, node, dir, "main.ts", args...)
+		close(stop)
 		<-done
 		if err != nil || res.Code != 0 || res.Stdout != "done\n" {
 			t.Fatalf("%+v, %v; want the script to finish with its output", res, err)
@@ -272,15 +305,11 @@ func TestRunNodeScriptWaitsForSomething(t *testing.T) {
 		run(t, `import fs from "node:fs";
 const text = await fs.promises.readFile(process.argv[2], "utf8");
 if (text !== "x") throw new Error("read " + text);
-console.log("done");`, []string{fifo}, func() {
+console.log("done");`, []string{fifo}, func(stop <-chan struct{}) {
 			time.Sleep(300 * time.Millisecond)
-			f, err := os.OpenFile(fifo, os.O_WRONLY, 0)
-			if err != nil {
+			if err := writeFIFO(fifo, "x", stop); err != nil {
 				t.Error(err)
-				return
 			}
-			f.WriteString("x")
-			f.Close()
 		})
 	})
 	t.Run("child process", func(t *testing.T) {
@@ -305,6 +334,29 @@ console.log("done");`, nil, nil)
 		run(t, `import crypto from "node:crypto";
 await new Promise((r, j) => crypto.pbkdf2("p", "s", 300000, 64, "sha512", (e) => (e ? j(e) : r())));
 console.log("done");`, nil, nil)
+	})
+	t.Run("a script that ends before it opens the pipe", func(t *testing.T) {
+		// The writer must end with the script: a script that never opens the pipe leaves no reader for it.
+		fifo := filepath.Join(t.TempDir(), "pipe")
+		if err := syscall.Mkfifo(fifo, 0o600); err != nil {
+			t.Skip("no named pipes:", err)
+		}
+		dir := poolScript(t, `throw new Error("ends before it reads");`, nil)
+		done, stop := make(chan error, 1), make(chan struct{})
+		go func() { done <- writeFIFO(fifo, "x", stop) }()
+		res, err := runNodeScript(t, timeout, noBackstop, node, dir, "main.ts", fifo)
+		if err == nil && res.Code == 0 {
+			t.Fatalf("%+v; want the script to fail", res)
+		}
+		close(stop)
+		select {
+		case err := <-done:
+			if err == nil || !strings.Contains(err.Error(), "no reader") {
+				t.Errorf("%v; want the writer to report that nothing read the pipe", err)
+			}
+		case <-time.After(10 * time.Second):
+			t.Fatal("the writer outlived the script")
+		}
 	})
 	t.Run("an await that nothing settles, after them", func(t *testing.T) {
 		dir := poolScript(t, `await new Promise(() => {});`, nil)
