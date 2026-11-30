@@ -1561,10 +1561,13 @@ rejected, in one of three ways. The candidate fails in its items after the
 not, because that right operand starts after the position of the try, or at the
 same position as an evaluation that consumed input or did not apply the part
 again (*Tries at one position*). Or the part is rejected for matching nothing:
-only a prefix or postfix part is, and with a `#cut` it cannot match nothing. A
-`#cut` in the `skip` is local to it, as in a lookahead, and a `skip` that fails skips
-nothing; one that commits the choice of the `operand` items before the one that
-always succeeds is excluded by the definition. So every evaluation
+only a prefix or postfix part is, and with a `#cut` it cannot match nothing. The
+`skip` adds no cut failure: "If `skip` does not match, nothing is skipped" and
+"Cuts remain local to their parser-expression choice or called rule"
+([Operators Rule](../language/operators-rule.md)), so a `skip` that fails after
+a `#cut` skips nothing and fails no round. Separately, an `operand` item before
+the one that always succeeds that commits the choice with a `#cut` is excluded by
+the definition. So every evaluation
 succeeds. A part that is not postfix therefore has a right operand that succeeds,
 and an unfailing unit fails only by refusal: its right operand has not been
 started by then, so it has examined only what the `skip` and the part

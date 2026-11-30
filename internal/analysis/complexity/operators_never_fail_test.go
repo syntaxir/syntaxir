@@ -322,3 +322,20 @@ func TestOperatorsNeverFailGuards(t *testing.T) {
 		})
 	}
 }
+
+// TestOperatorsSkipCutPassedAtOperatorPosition checks that a skip whose #cut is passed before an
+// operator part, and that then fails, skips nothing and does not fail the expression.
+func TestOperatorsSkipCutPassedAtOperatorPosition(t *testing.T) {
+	const src = "@start\nrule main = E $$\nrule E = #operators {\n    skip \"a\" #cut \"b\"\n    operand \"x\"\n    level { infix left \"a+\" }\n    level { prefix \"a-\" }\n}\n"
+	p, err := complexitytest.Compile(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, b := range complexitytest.Backends {
+		for _, in := range []string{"xa+x", "a-x", "xa+a-x"} {
+			if c, err := complexitytest.StepsLenient(p, in, b, complexitytest.Cap); err != nil || c.ParseErr != nil {
+				t.Errorf("%s: %q: %v, parse error %v", complexitytest.BackendName(b), in, err, c.ParseErr)
+			}
+		}
+	}
+}

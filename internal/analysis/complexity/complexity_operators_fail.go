@@ -74,9 +74,10 @@ type neverFailSwitches struct{ selfOperand, cutAfter, looseCut, emptyCut, skipGa
 //   - no part ends the expression with a failure after a cut: a part with a cut has nothing after
 //     the cut that can fail, since its right operand cannot fail by the induction, and a prefix or
 //     postfix part with a cut cannot match nothing, which would be rejected after the cut
-//     (a cut failure). A #cut in the skip does not matter: the skip is evaluated as a lookahead
-//     is, so a cut in it is local to it and a skip that fails skips nothing
-//     (spec/language/operators-rule.md, "skip"; TestOperatorsSkipCutIsLocal).
+//     (a cut failure). A #cut in the skip does not matter: "If skip does not match, nothing is
+//     skipped" (spec/language/operators-rule.md, "skip") and "Cuts remain local to their
+//     parser-expression choice or called rule" (same file, "Operator selection"), so a skip that
+//     fails after a cut skips nothing and fails no round (TestOperatorsSkipCutIsLocal).
 //
 // An operator part whose right operand fails is not applied and the expression ends before it, so
 // failing right operands alone do not make the rule fail.
