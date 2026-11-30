@@ -277,8 +277,8 @@ rules `B1 … Bn`, such that:
 - the body of `L` is a choice. Each alternative is either a call (possibly captured) of some `Bi`, or an expression
   in which the analysis finds no left call of a rule of the cycle;
 - each `Bi` is unmemoized by the classification, no leader, and called only from `L`'s body. Its body is a sequence
-  whose first item is a call (possibly captured) of `L`, and in whose rest `Ri` the analysis finds no call that may
-  run before consuming input.
+  whose first item is a call (possibly captured) of `L`, and in whose rest `Ri` the analysis finds no left call that
+  is a call of `L` or reaches `L` by left calls.
 
 `expr = add / term` with `add = l:expr ws op:("+" / "-") #atomic r:term` has this shape, as do `term` and `mul`, when
 the analysis picks `expr` and `term` as the leaders. With the declaration order of `calc_lr.sxir` it does. Where the
@@ -286,7 +286,9 @@ analysis picks another leader, for example `add` declared before `expr`, the sha
 runs.
 
 `L` is not nullable, so a growing result that succeeds ends after `pos`. `Ri` therefore runs after `pos` in every
-step, and no call inside it reads the growing result of `L` at `pos` through the left call.
+step, and no call inside it reads the growing result of `L` at `pos` through the left call. A call in `Ri` may still
+run before `Ri` consumes input, as `ws` does in `add`: `ws` qualifies, because what the argument needs is that no left
+call of `Ri` reaches `L`, and `ws` makes no call of a rule.
 
 **Form.** The growth itself is unchanged. It keeps the growing result recorded for `L` at `pos`, and it compares
 each successful step with the result recorded for the leader, level and end, normalizing an equal step to the
