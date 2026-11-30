@@ -362,7 +362,7 @@ func TestCallDocumentRestoresOnPanic(t *testing.T) {
 		d := testDocumentState(r, "abc", sxirinput.CodePoints)
 		p := &Parser{unit: d.unit, MaxDepth: defaultMaxDepth}
 		p.setGrammar(d.root.g)
-		p.setSource(d.currentText(), true)
+		p.setSource(d.currentText(), true, false)
 		p.Document, p.memo = d, d.memo
 		p.Pos, p.docExamined = 1, 3
 		func() {

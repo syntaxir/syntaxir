@@ -62,7 +62,8 @@ func MakeDocument(root *Rule, text string, opts []sxirruntime.ParseOption) (d *D
 	p.Expectations = o.expectations
 	o.control.attachMemory(p)
 	if o.unit == sxirinput.CodePoints {
-		p.setSource(text, true)
+		// A Document keeps its text decoded (useDocumentInput), so its first parse has no ASCII view.
+		p.setSource(text, true, false)
 	}
 	o.control.Check()
 	o.control, o.prepared = nil, false

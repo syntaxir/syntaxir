@@ -810,9 +810,9 @@ func (p *TParser) run(r *TRule, input string, o parseOptions, ext any) (v any, e
 		p.useDocumentInput(p.Document)
 	case o.unit == sxirinput.Bytes:
 		// p.In stays empty: direct rules read code points from it while p.Pos < len(p.In).
-		p.unit, p.bs, p.n, p.In = sxirinput.Bytes, input, len(input), p.In[:0]
+		p.unit, p.bs, p.n, p.In, p.Asc = sxirinput.Bytes, input, len(input), p.In[:0], ""
 	default:
-		p.setSource(input, true)
+		p.setSource(input, true, p.g.ASCIIView)
 	}
 	p.setTracking()
 	p.setDeferMemo()

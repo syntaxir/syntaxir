@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
 	"syntaxir.dev/sxir/internal/frontend/check"
@@ -185,7 +186,13 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 		return fmt.Sprintf("!(%s && (%s)) && %s", args[1], chIdent.ReplaceAllString(cond, args[0]), depthLimit(guard.Depth))
 	case prim.OpGuardLitFails:
 		guard := c.Imm.(prim.Guard)
-		return fmt.Sprintf("!p.%s(%d, %t) && %s", g.helper("HasChar"), guard.Rune, guard.Fold, depthLimit(guard.Depth))
+		has := fmt.Sprintf("p.%s(%d, %t)", g.helper("HasChar"), guard.Rune, guard.Fold)
+		// The ASCII view answers for an unfolded ASCII character at a position in it; a Document's parse
+		// has no view and keeps its examined range to the library's read.
+		if !guard.Fold && guard.Rune < utf8.RuneSelf && g.Ordinary && g.asciiRead() {
+			has = fmt.Sprintf("(p.Pos < len(p.Asc) && p.Asc[p.Pos] == %d || p.Pos >= len(p.Asc) && %s)", guard.Rune, has)
+		}
+		return fmt.Sprintf("!%s && %s", has, depthLimit(guard.Depth))
 	case prim.OpCallRule:
 		x := c.Imm.(prim.RuleCall)
 		return g.ruleCall(g.RuleOf(x.Rule), x.Level)
@@ -314,21 +321,42 @@ func (p *primPrinter) hasLit(lit prim.Lit) string {
 		panic("internal error: an in-place read of a literal in a traced body")
 	}
 	rs := []rune(lit.Text)
-	cond := fmt.Sprintf("p.Pos+%d <= len(p.In)", len(rs))
-	if len(rs) == 1 {
-		cond = "p.Pos < len(p.In)"
-	}
-	for i, r := range rs {
-		if i == 0 {
-			cond += fmt.Sprintf(" && p.In[p.Pos] == %d", r)
-		} else {
-			cond += fmt.Sprintf(" && p.In[p.Pos+%d] == %d", i, r)
-		}
+	cond := inPlace("p.In", rs)
+	// A literal beyond ASCII is never in the ASCII view, which then leaves it to the decoded input.
+	if asciiRunes(rs) && p.g.asciiRead() {
+		cond = inPlace("p.Asc", rs) + " || " + cond
 	}
 	if p.document {
 		return "p.Document == nil && (" + cond + ")"
 	}
 	return cond
+}
+
+// inPlace returns the condition that the input view in, p.In or p.Asc, holds the characters rs at the
+// position.
+func inPlace(in string, rs []rune) string {
+	cond := fmt.Sprintf("p.Pos+%d <= len(%s)", len(rs), in)
+	if len(rs) == 1 {
+		cond = fmt.Sprintf("p.Pos < len(%s)", in)
+	}
+	for i, r := range rs {
+		if i == 0 {
+			cond += fmt.Sprintf(" && %s[p.Pos] == %d", in, r)
+		} else {
+			cond += fmt.Sprintf(" && %s[p.Pos+%d] == %d", in, i, r)
+		}
+	}
+	return cond
+}
+
+// asciiRunes reports whether every character of rs is ASCII.
+func asciiRunes(rs []rune) bool {
+	for _, r := range rs {
+		if r >= utf8.RuneSelf {
+			return false
+		}
+	}
+	return true
 }
 
 // negate returns the negation of the call c of a primitive operation with the printed arguments args.

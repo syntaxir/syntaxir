@@ -117,6 +117,19 @@ const DirectReads = "direct-reads"
 // directRead is a site of DirectReads: the number of the read among the reads that the printer printed.
 type directRead int
 
+// ASCIIView is the parameter of the Go printer that reads an all-ASCII code-point input as bytes, from
+// the input itself, instead of decoding it (Params.ASCIIView). Its first site is the view itself
+// (asciiView), which the library builds for a parser that sets grammar.ASCIIView; each read that
+// tests the view before the decoded input is a site after it (asciiRead).
+const ASCIIView = "ascii-view"
+
+// asciiView is the site of ASCIIView that decides whether the parser has the view at all.
+type asciiView struct{}
+
+// asciiRead is a site of ASCIIView: the number of the read among the reads of the view that the
+// printer printed.
+type asciiRead int
+
 // Params are the values of the parameters of the step print-go that the Go printer reads: those of
 // both printers and the Go printer's own.
 type Params struct {
@@ -128,6 +141,9 @@ type Params struct {
 	// DirectReads reads the next character of a code-point input in place, from the decoded input,
 	// with the library's read as the fallback; off, every read is the library's (DirectReads).
 	DirectReads bool
+	// ASCIIView builds the ASCII view of an all-ASCII code-point input and reads it in place before the
+	// decoded input; off, every input is decoded (ASCIIView).
+	ASCIIView bool
 	// Control, if not nil, is the control of the printing step (cancel.New of the context of the step), which the
 	// printers of the grammar's code poll (Target.Control).
 	Control *cancel.Control
@@ -188,6 +204,8 @@ func printTables(p *Parser, params Params, t *execdata.Tables, h Hooks) (files [
 	genGo = newGenerator(p)
 	genGo.Params, genGo.params, genGo.hooks, genGo.tables = params.Params, params, h, t
 	genGo.ins = p.Ins
+	// The view is decided before any read of it, so that a bisection that skips it prints none.
+	genGo.asciiView = params.ASCIIView && params.Decide(ASCIIView, asciiView{})
 	genGo.Desc(core.FixedDescs[0]) // the fixed expectations come first
 	var entries typedEntries
 	if opts.Types {
@@ -289,6 +307,9 @@ func printTables(p *Parser, params Params, t *execdata.Tables, h Hooks) (files [
 	}
 	if opts.NoLimitControls {
 		genGo.Init.WriteString("\tsxirGrammar.NoBudgetControls = true\n")
+	}
+	if genGo.asciiView {
+		genGo.Init.WriteString("\tsxirGrammar.ASCIIView = true\n")
 	}
 	if prog.Run.RecordsSourceInfo {
 		genGo.Init.WriteString("\tsxirGrammar.SourceInfo = true\n")
@@ -531,6 +552,10 @@ type Generator struct {
 	directTypedDocument bool
 	// reads counts the reads that the printer decided (directRead), which number the sites of DirectReads.
 	reads int
+	// asciiView is whether the parser has the ASCII view (ASCIIView), and asciiReads counts the reads of
+	// it that the printer decided (asciiRead).
+	asciiView  bool
+	asciiReads int
 	// varNames names the package variables that hold the tables of the parser (classes, class steps,
 	// terminal programs) by their content, so that each is declared once.
 	varNames     map[string]string

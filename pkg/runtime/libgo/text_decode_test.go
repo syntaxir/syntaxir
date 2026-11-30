@@ -18,7 +18,7 @@ func TestTextDecodesInvalidInputOnce(t *testing.T) {
 		if controlled {
 			p.setControl(newBudgetControl(sxirruntime.Limits{Memory: 1 << 30}))
 		}
-		p.setSource(source, true)
+		p.setSource(source, true, false)
 		if len(p.offs) != 0 {
 			t.Fatal("invalid input has an offset table before any text")
 		}
@@ -29,7 +29,7 @@ func TestTextDecodesInvalidInputOnce(t *testing.T) {
 			t.Fatalf("controlled=%t: decoded substring differs", controlled)
 		}
 		// A new source discards the decoded one.
-		p.setSource("a\xfeb", true)
+		p.setSource("a\xfeb", true, false)
 		if p.decoded || len(p.offs) != 0 {
 			t.Fatal("a new source kept the decoded one")
 		}
@@ -44,11 +44,11 @@ func TestTextDecodesInvalidInputOnce(t *testing.T) {
 func TestRecognitionOffsetsOnFirstText(t *testing.T) {
 	source := strings.Repeat("aé€😀", 100)
 	eager := &Parser{unit: sxirinput.CodePoints}
-	eager.setSource(source, true)
+	eager.setSource(source, true, false)
 	p := &Parser{unit: sxirinput.CodePoints}
-	p.setSource(source, true)
+	p.setSource(source, true, false)
 	buf := &p.offs[:1][0]
-	p.setSource(source, false)
+	p.setSource(source, false, false)
 	if len(p.offs) != 0 || p.decoded {
 		t.Fatal("a recognition's input has an offset table before any text")
 	}

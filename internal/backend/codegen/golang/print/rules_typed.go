@@ -248,6 +248,17 @@ func (p *primPrinter) peekText(ch, size, ok string) string {
 		// A traced body runs only in an observed parse, which records every read.
 		return fmt.Sprintf("%s, %s, %s = p.%s()\n", ch, size, ok, p.g.helper("Peek"))
 	}
+	read := p.decodedRead(ch, size, ok)
+	if !p.g.asciiRead() {
+		return read
+	}
+	// The ASCII view holds one byte per code point; a Document's parse has none (Parser.Asc).
+	return fmt.Sprintf("if p.Pos < len(p.Asc) {\n%s, %s, %s = rune(p.Asc[p.Pos]), 1, true\n} else {\n%s}\n", ch, size, ok, read)
+}
+
+// decodedRead returns the read of the next character into the places ch, size and ok from the
+// decoded input, in place or through the library.
+func (p *primPrinter) decodedRead(ch, size, ok string) string {
 	if !p.g.directRead() {
 		if p.g.Ordinary {
 			return fmt.Sprintf("%s, %s, %s = p.PeekOrdinary()\n", ch, size, ok)
@@ -264,6 +275,16 @@ func (p *primPrinter) peekText(ch, size, ok string) string {
 	}
 	// The inlined read leaves a Document's examined range to Peek.
 	return fmt.Sprintf("if %s {\n%s, %s, %s = p.In[p.Pos], 1, true\n} else {\n%[2]s, %[3]s, %[4]s = p.Peek()\n}\n", guard, ch, size, ok)
+}
+
+// asciiRead reports whether the read of the input that the printer prints next tests the ASCII view
+// first: the parser has the view and the read, a site of its own, is decided so (Params.Decide).
+func (g *Generator) asciiRead() bool {
+	if !g.asciiView {
+		return false
+	}
+	g.asciiReads++
+	return g.Params.Decide(ASCIIView, asciiRead(g.asciiReads))
 }
 
 // directRead reports whether the read that the printer prints next is read in place: DirectReads is
