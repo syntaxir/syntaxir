@@ -187,7 +187,7 @@ named-level calls do not remove those operators from the entire result tree.
 ### Backtracking and Cut
 
 - If an operator part matches but its right operand fails to parse, the operator is not applied: parsing backs up to before the operator and returns `lhs` (as in PEG, the failure is absorbed by backtracking).
-- If a [cut](../../../spec/language/parser-expressions.md) (`--`) was passed inside the operator part, parsing does not back up and the whole Operators Rule fails. For example, writing `infix left "+" --` makes an input with no expression after `+` an error.
+- If a [cut](../../../spec/language/parser-expressions.md) (`--`) was passed inside the operator part, parsing does not back up and the expression of the part's own level fails; to an enclosing level that is a right operand that did not parse (a cut is scoped like the cut of an ordered choice). For example, writing `infix left "+" --` makes an input with no expression after `+` an error.
 
 ### Non-Associative Operators
 
