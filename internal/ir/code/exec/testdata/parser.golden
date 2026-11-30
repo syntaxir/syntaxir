@@ -857,6 +857,15 @@ op exp.advance(pos int)
   requires:
     // pos is not before the farthest position.
 
+op exp.advances() bool
+  component expected
+  reads expected
+  cost <= 0
+  contract:
+    // Reports whether a failure at or past the farthest position may only move the position: the parse
+    // does not record expectations and the current record holds the placeholder. False is always allowed: it
+    // sends the failure through the full record path, which reaches the same record.
+
 op exp.fresh() bool
   component expected
   reads expected

@@ -519,6 +519,8 @@ func engineTarget() *print.Target {
 			return fmt.Sprintf("p.Farthest = %s\np.Exp = p.Exp[:p.ExpBase]\np.ExpBits = 0", a[0])
 		case "exp.advance":
 			return "p.Farthest = " + a[0]
+		case "exp.advances":
+			return "ExpectAdvance && !p.Expectations && len(p.Exp) != p.ExpBase"
 		case "exp.fresh":
 			return "len(p.Exp) == p.ExpBase"
 		case "exp.placeholder":

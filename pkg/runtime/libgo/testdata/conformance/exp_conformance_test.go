@@ -114,6 +114,8 @@ func (ks keptSets) callRecord(p *Parser, o *code.Op, args []any) ([]any, bool) {
 	case "exp.advance":
 		p.confExpAdvance(int(args[0].(int64)))
 		return nil, true
+	case "exp.advances":
+		return res(p.confExpAdvances())
 	case "exp.fresh":
 		return res(p.confExpFresh())
 	case "exp.placeholder":

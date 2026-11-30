@@ -146,6 +146,9 @@ func (m *Model) callExp(o *code.Op, args []any) ([]any, bool) {
 		// Only the position changes: a set that exp.unisolate returned keeps its entries.
 		s.cur.far = args[0].(int64)
 		return nil, true
+	case "exp.advances":
+		// An implementation may answer false (conform accepts it).
+		return []any{m.cfg.NoExpectations && len(s.cur.ids) != 0}, true
 	case "exp.fresh":
 		return []any{len(s.cur.ids) == 0}, true
 	case "exp.placeholder":

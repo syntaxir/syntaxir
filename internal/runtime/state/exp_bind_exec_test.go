@@ -47,6 +47,14 @@ func (p *Parser) confExpAdvance(pos int) {
 	p.Farthest = pos
 }
 
+// confExpAdvances runs exp.advances for the conformance suite.
+// Printed from Exec IR function confExpAdvances of internal/ir/code/exec/compose.
+func (p *Parser) confExpAdvances() bool {
+	var r bool
+	r = ExpectAdvance && !p.Expectations && len(p.Exp) != p.ExpBase
+	return r
+}
+
 // confExpFresh runs exp.fresh for the conformance suite.
 // Printed from Exec IR function confExpFresh of internal/ir/code/exec/compose.
 func (p *Parser) confExpFresh() bool {

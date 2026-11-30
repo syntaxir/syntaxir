@@ -214,6 +214,10 @@ dropped.`})
 	m.AddOp(&code.Op{Name: "exp.advance", Component: Exp, Params: []code.Param{code.P("pos", code.TInt)}, Reads: []string{Exp}, Writes: []string{Exp},
 		Requires: `pos is not before the farthest position.`,
 		Contract: `Moves the farthest position of the current record to pos and keeps its entries.`})
+	m.AddOp(&code.Op{Name: "exp.advances", Component: Exp, Results: []code.Type{code.TBool}, Reads: []string{Exp},
+		Contract: `Reports whether a failure at or past the farthest position may only move the position: the parse
+does not record expectations and the current record holds the placeholder. False is always allowed: it
+sends the failure through the full record path, which reaches the same record.`})
 	m.AddOp(&code.Op{Name: "exp.fresh", Component: Exp, Results: []code.Type{code.TBool}, Reads: []string{Exp},
 		Contract: `Reports whether the current record has no entry.`})
 	m.AddOp(&code.Op{Name: "exp.placeholder", Component: Exp, Reads: []string{Exp}, Writes: []string{Exp},

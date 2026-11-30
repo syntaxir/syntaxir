@@ -28,7 +28,7 @@ const PlaceholderOp = "test.placeholder"
 // ExpOps are the operations of the expectation record, with those of the memo that keep the
 // expectations of an entry and the memo operations their cases need.
 var ExpOps = []string{
-	"exp.isolate", "exp.unisolate", "exp.farthest", "exp.recording", "exp.reset", "exp.advance", "exp.fresh",
+	"exp.isolate", "exp.unisolate", "exp.farthest", "exp.recording", "exp.reset", "exp.advance", "exp.advances", "exp.fresh",
 	"exp.placeholder", "exp.maybe", "exp.count", "exp.at", "exp.add", "exp.setCount", "exp.setAt",
 	"exp.keptCount", "exp.keptAt", "exp.empty", "exp.last", "exp.copy",
 	"memo.far", "memo.expected", "memo.setExpected",
@@ -36,7 +36,7 @@ var ExpOps = []string{
 }
 
 // RecordOps are the operations of the expectation record alone, which randomized cases draw from.
-var RecordOps = ExpOps[:19]
+var RecordOps = ExpOps[:20]
 
 // ExpModule returns the declarations of Module with ExpOp and PlaceholderOp.
 func ExpModule() *code.Module {
@@ -52,6 +52,11 @@ func ExpModule() *code.Module {
 // mayResults are the operations whose result is a filter: an implementation may answer true where the
 // model answers false (exp.maybe: true means that the expectation may be in the record).
 var mayResults = map[string]bool{"exp.maybe": true}
+
+// mayNotResults are the operations whose result is a permission: an implementation may answer false
+// where the model answers true (exp.advances: false takes the full record path, which reaches the same
+// record).
+var mayNotResults = map[string]bool{"exp.advances": true}
 
 // freshResults are the operations whose result handle is not compared by identity: the result equals
 // another result that an implementation may return or copy, and no operation changes a result, so
@@ -85,6 +90,8 @@ func ExpCases() []Case {
 		b.Do("exp.add", id(4))
 		b.Assert(code.And(far(3), count(3)), "the record keeps its farthest position and every entry")
 		b.Assert(code.Not(code.C("exp.fresh")), "a record with entries is not fresh")
+		// A parse that records expectations never only moves the position.
+		b.Do("exp.advances")
 		b.Assert(code.And(code.Eq(at(0), id(2)), code.And(code.Eq(at(1), id(1)), code.Eq(at(2), id(4)))),
 			"entries keep the order they were added in")
 		b.Assert(code.And(code.C("exp.maybe", id(1)), code.C("exp.maybe", id(4))), "an entry may be in the record")
@@ -103,6 +110,7 @@ func ExpCases() []Case {
 		b.Do("exp.placeholder")
 		b.Assert(code.And(count(1), code.Eq(at(0), code.C(PlaceholderOp))), "the placeholder is an entry of the record")
 		b.Assert(code.Not(code.C("exp.fresh")), "a record with the placeholder is not fresh")
+		b.Do("exp.advances")
 		b.Do("exp.advance", code.Int(7))
 		b.Assert(code.And(far(7), code.And(count(1), code.Eq(at(0), code.C(PlaceholderOp)))), "exp.advance moves the position and keeps the placeholder")
 		b.Do("exp.advance", code.Int(7))
