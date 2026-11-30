@@ -263,7 +263,7 @@ func newTextInputIn(s string, unit input.PositionUnit, offsets bool, sc *scratch
 	}
 	// Decode, check validity and build the offsets (prepareCodePoints).
 	n := utf8.RuneCountInString(s)
-	offsets = offsets && len(s) <= offsLimit
+	offsets = (offsets || !LazyOffsets) && len(s) <= offsLimit
 	var offs []int32
 	if sc != nil {
 		in.In = grow(sc.runes, n)

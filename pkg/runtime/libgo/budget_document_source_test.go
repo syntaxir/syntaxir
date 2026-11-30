@@ -18,7 +18,7 @@ func TestSourcePreparationCountsNoUnits(t *testing.T) {
 				p.Document = &documentState{}
 			}
 			p.startUnits(prepareOptions(parseOptions{controls: true, limits: sxirruntime.Limits{Compute: 1}}, 0, false))
-			p.setSource(s)
+			p.setSource(s, true)
 			if p.Units != 0 {
 				t.Fatalf("%q document=%t: preparation counted %d units", s, document, p.Units)
 			}

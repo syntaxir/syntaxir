@@ -125,7 +125,7 @@ func TestUntypedPoolRetention(t *testing.T) {
 			if tc.unit == Bytes {
 				p.X_unit, p.X_bs, p.X_n = Bytes, input, len(input)
 			} else {
-				p.X_setSource(input)
+				p.X_setSource(input, true)
 			}
 			n, ok := p.Call(rules[0], 0)
 			if !ok || p.Pos != p.X_n {

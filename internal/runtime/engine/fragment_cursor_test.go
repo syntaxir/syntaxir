@@ -32,7 +32,7 @@ func TestFragmentCursorOriginalBytes(t *testing.T) {
 				if in.Src != tc.source {
 					t.Fatal("endpoint conversion changed original source")
 				}
-				if !indexed && in.Offs != nil {
+				if !indexed && state.LazyOffsets && in.Offs != nil {
 					t.Fatal("fallback retained a lazy index")
 				}
 			}

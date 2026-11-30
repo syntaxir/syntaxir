@@ -62,7 +62,7 @@ func MakeDocument(root *Rule, text string, opts []sxirruntime.ParseOption) (d *D
 	p.Expectations = o.expectations
 	o.control.attachMemory(p)
 	if o.unit == sxirinput.CodePoints {
-		p.setSource(text)
+		p.setSource(text, true)
 	}
 	o.control.Check()
 	o.control, o.prepared = nil, false

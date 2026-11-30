@@ -3,8 +3,11 @@
 
 - **Classification**: optimization ([design record 080](../../design/records/080-optimization-management.md))
 - **Path scope**: Code-point offsets of recognition and Documents
-- **Every parser of**: closure, recursive VM, iterative VM
-- **Controls**: none yet; a release needs a control on every backend the mechanism acts on
+- **Every parser of**: closure, recursive VM, iterative VM, Go recognizer
+
+| Control | Kind | Default | Profiles | State | Backends | Record |
+|:--|:--|:--|:--|:--|:--|:--|
+| `sxir_reference_lazy_offsets` | reference build tag | — | — | — | closure, recursive VM, iterative VM, Go recognizer | [163](../logs/163-lazy-offsets-in-generated-recognition.md) |
 <!-- /generated:facts -->
 
 Recognition often needs decoded characters but no token text. Deferring
@@ -21,15 +24,17 @@ indexed mapping and need not use the old flat table.
 
 ## Scope
 
-Core closure/VM CodePoints recognition preparation, and flat Document
-table ownership where applicable. Generated Go full input prepares offsets
-eagerly; TypeScript uses its own decode/offset setup. This is not a common
-lazy-offset policy for all targets.
+Code-point recognition in the engines and in the generated Go recognizer, and flat Document
+table ownership where applicable. In generated Go, `Recognize` prepares its input without the
+table and the first text builds it in the pooled buffer; `Parse`, `ParseValue` and
+Documents build it while decoding. TypeScript uses its own decode/offset setup. This is not a
+common lazy-offset policy for all targets.
 
 ## Controls and Measurements
 
-No same-source lazy/eager offset control is maintained. Requesting token text
-changes the observed work, not the implementation selection.
+The reference build tag `sxir_reference_lazy_offsets` builds the table while decoding for every
+code-point input, in the engines and in the generated Go library (record 163). Requesting token
+text changes the observed work, not the implementation selection.
 
 ## Evidence and Implementation
 

@@ -49,7 +49,7 @@ import (
 func main() {
     for _, unit := range []PositionUnit{CodePoints, Bytes} {
         p := &sxirrt.Parser{MaxDepth: sxirGrammar.X_maxDepth}
-        if unit == Bytes { p.X_unit, p.X_bs, p.X_n = Bytes, %[1]q, len(%[1]q) } else { p.X_setSource(%[1]q) }
+        if unit == Bytes { p.X_unit, p.X_bs, p.X_n = Bytes, %[1]q, len(%[1]q) } else { p.X_setSource(%[1]q, true) }
         p.X_setGrammar(sxirGrammar)
         n, ok := p.Call(rules[0], 0)
         if !ok || p.Pos != p.X_n || n == nil { panic("Node parse failed") }
@@ -109,7 +109,7 @@ func main() {
  for _, unit := range []PositionUnit{CodePoints, Bytes} {
   input := strings.Repeat("a", 10000)
   p := &sxirrt.Parser{MaxDepth: sxirGrammar.X_maxDepth}
-  if unit == Bytes { p.X_unit, p.X_bs, p.X_n = Bytes, input, len(input) } else { p.X_setSource(input) }
+  if unit == Bytes { p.X_unit, p.X_bs, p.X_n = Bytes, input, len(input) } else { p.X_setSource(input, true) }
   p.X_setGrammar(sxirGrammar)
   p.Frame = p.NewFrame(len(rules[0].Scope))
   if _, ok := rules[0].Body(p, 0); !ok || p.Pos != p.X_n { panic("parse failed") }

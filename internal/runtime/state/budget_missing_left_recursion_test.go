@@ -5,6 +5,7 @@ package state_test
 import (
 	"errors"
 	"testing"
+	"unicode/utf8"
 
 	"syntaxir.dev/sxir/internal/runtime/engine"
 	"syntaxir.dev/sxir/internal/runtime/state"
@@ -69,13 +70,19 @@ rule g = ";" / "x" #recover(skip=[b]+)`
 		{engine.BytecodeIterative, false, 10, false}: {43, 106156},
 		{engine.Bytecode, true, 10, false}:           {43, 70252},
 	}
+	const source = "abb+a-a+a"
 	for r, w := range want {
+		if r.recognize && !state.LazyOffsets {
+			// The reference build builds a recognition's offset table while decoding: one 4-byte
+			// entry per code point and one for the end, which the default defers to the first text.
+			w.memory += 4 * uint64(utf8.RuneCountInString(source)+1)
+		}
 		p := prog
 		if r.missing != 0 {
 			p = missingProg
 		}
 		parseFn := func(l runtime.Limits) error {
-			_, err := p.ParseWith("e", "abb+a-a+a", engine.ParseOptions{Backend: r.backend, Recognize: r.recognize, MissingTokens: r.missing, ContextMemoOff: r.ctxOff, Limits: l})
+			_, err := p.ParseWith("e", source, engine.ParseOptions{Backend: r.backend, Recognize: r.recognize, MissingTokens: r.missing, ContextMemoOff: r.ctxOff, Limits: l})
 			return err
 		}
 		got := usage{
