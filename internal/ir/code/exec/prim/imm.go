@@ -143,6 +143,9 @@ type Names struct {
 	List []string
 	// Declared reports that a declareNames call declares them; otherwise their first use does.
 	Declared bool
+	// Fresh makes the frames that newFrame opens for the scope frames of their own although it has
+	// no names, rather than the shared empty frame (core.Repeat.FreshFrame).
+	Fresh bool
 }
 
 // ImmString returns the immediate imm of a primitive, or of its Flow operation, as listings print it
@@ -237,6 +240,9 @@ func ImmString(imm any) string {
 		s := names(x)
 		if x.Declared {
 			s += " declared"
+		}
+		if x.Fresh {
+			s += " fresh"
 		}
 		return s
 	case ExpID:

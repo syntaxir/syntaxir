@@ -1899,7 +1899,7 @@ func (l *lowerer) frameRepeat(n *core.Repeat, s *scope, build bool, fail string)
 	if own {
 		es = newScope(n.Scope)
 		frame, prev = l.decl("x", prim.TypeFrame), l.decl("x", prim.TypeFrame)
-		names = &prim.Names{List: core.SlotNames(es.slots), Declared: true}
+		names = &prim.Names{List: core.SlotNames(es.slots), Declared: true, Fresh: n.FreshFrame}
 		if field != "" {
 			l.set(frame, call(flow.OpNewFrame, names))
 		}

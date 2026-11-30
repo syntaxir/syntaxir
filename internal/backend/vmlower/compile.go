@@ -262,6 +262,7 @@ func (c *compiler) compile() {
 			c.scope = nil
 		}
 		ri.Scope = c.strList(ir.SlotNames(cr.Scope))
+		ri.FreshFrame = cr.FreshFrame
 		if cr.Finish.Kind == ir.FinishScope && !ok && !ri.Splice && !ri.ValueFreeTwin {
 			// The Flow bodies of the rule are its framed bodies, which leave the rule's value to the
 			// call, as the generated parsers' rule tables do.
@@ -342,6 +343,7 @@ func (c *compiler) line(l *ir.OpLine) bytecode.LineInfo {
 	c.scope = l.Scope
 	li := bytecode.LineInfo{Action: -1}
 	li.Scope = c.strList(ir.SlotNames(l.Scope))
+	li.FreshFrame = l.FreshFrame
 	if l.Action != nil {
 		li.Action = c.actionSite(c.sites.Of(l))
 	}

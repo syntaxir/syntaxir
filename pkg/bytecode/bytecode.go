@@ -17,8 +17,11 @@ type Module struct {
 	Classes []Class    // character class table
 	Types   []TypeInfo // type table (struct fields and named node types)
 	Scopes  [][]int    // scopes of repetition elements (lists of capture names)
-	Vars    []VarInfo  // variable table
-	Rules   []RuleInfo // rule table
+	// FreshScopes holds, in increasing order, the scope table indices of the empty scopes whose
+	// frames are each their own rather than the one frame of no slots that the others share.
+	FreshScopes []int
+	Vars        []VarInfo  // variable table
+	Rules       []RuleInfo // rule table
 	// Starts holds the rule table indices of the start rules, the rules where parsing may begin,
 	// in declaration order, and DefaultStart that of the default one.
 	Starts         []int
@@ -153,6 +156,10 @@ type RuleInfo struct {
 	// memoized unless transient, and with an empty scope. A rule that may be plain and is not runs
 	// every call through the call protocol, with the same results and units.
 	Plain bool
+	// FreshFrame reports that each call of the rule opens a frame of its own although its scope is
+	// empty, rather than the one frame of no slots that the others share. Only a rule with an empty
+	// scope that is not plain may have it.
+	FreshFrame bool
 	// Value is the shape of the value that the rule makes from the value of its body, as
 	// FlowScopeValue makes it with the start of the call, before the captures are attached; nil if
 	// the value of the body is the rule's value: a rule with an action, a splice, an Operators Rule
@@ -181,6 +188,9 @@ type LineInfo struct {
 	// SHAPESINGLE do: the scope value of an operand line, and the single of an operator line.
 	Flow  *Flow
 	Shape FlowShapeOf
+	// FreshFrame reports that each match of the line opens a frame of its own although its scope is
+	// empty, as RuleInfo.FreshFrame does for a rule.
+	FreshFrame bool
 }
 
 // OperatorInfo is an Operators Rule operator.
@@ -208,4 +218,4 @@ const (
 // ISAVersion is the instruction set of the value model, the only one supported. Earlier
 // versions built the previous syntax trees, so their files are not loaded and need to be
 // compiled again.
-const ISAVersion = 43
+const ISAVersion = 44

@@ -597,6 +597,9 @@ func (g *Generator) rules() {
 		if r.Rec {
 			fmt.Fprintf(init, "%s.rec = true;\n", g.ruleVar(r))
 		}
+		if g.FreshFrame(r) {
+			fmt.Fprintf(init, "%s.freshFrame = true;\n", g.ruleVar(r))
+		}
 		if r.Missing && g.insertionTable() {
 			// The rule can insert a missing token: in the missing-token mode its results depend on the
 			// insertions before them (Parser.insertsRule).
@@ -809,7 +812,11 @@ func (g *Generator) operatorsRuleLine(e ast.Expr, action ast.ActionExpr, operato
 		}
 		act = g.action(g.LineSite(l), s, locals)
 	}
-	return fmt.Sprintf("{ scope: %s, m: %s, action: %s, value: %d }", TsStrings(s.Names), m, act, tsShaper(g.Prog, e))
+	fresh := ""
+	if l != nil && l.FreshFrame {
+		fresh = ", freshFrame: true"
+	}
+	return fmt.Sprintf("{ scope: %s, m: %s, action: %s, value: %d%s }", TsStrings(s.Names), m, act, tsShaper(g.Prog, e), fresh)
 }
 
 // tsInt returns the TypeScript value of the int v: a number when it is a safe integer, otherwise a

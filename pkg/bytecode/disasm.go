@@ -68,7 +68,7 @@ func (m *Module) Disassemble() string {
 		for _, f := range []struct {
 			on   bool
 			name string
-		}{{r.Memo, "memo"}, {r.Leader, "leader"}, {r.Member, "member"}, {r.PositionDependent, "positional"}, {r.ValueFreeTwin, "novalue"}, {r.Transient, "transient"}, {r.Rec, "rec"}, {r.Splice, "splice"}, {r.Missing, "missing"}, {r.Plain, "plain"}} {
+		}{{r.Memo, "memo"}, {r.Leader, "leader"}, {r.Member, "member"}, {r.PositionDependent, "positional"}, {r.ValueFreeTwin, "novalue"}, {r.Transient, "transient"}, {r.Rec, "rec"}, {r.Splice, "splice"}, {r.Missing, "missing"}, {r.Plain, "plain"}, {r.FreshFrame, "fresh"}} {
 			if f.on {
 				flags = append(flags, f.name)
 			}
@@ -83,7 +83,7 @@ func (m *Module) Disassemble() string {
 		for _, o := range append(append([]OperatorInfo{}, p.Prefix...), p.InfixPostfix...) {
 			kind := []string{"prefix", "postfix", "infix"}[o.Kind]
 			assoc := []string{"left", "right", "none"}[o.Assoc]
-			fmt.Fprintf(&b, "  op%d %s %s level=%d action=%d scope=%s", o.ID, kind, assoc, o.Level, o.Line.Action, names(o.Line.Scope))
+			fmt.Fprintf(&b, "  op%d %s %s level=%d action=%d scope=%s%s", o.ID, kind, assoc, o.Level, o.Line.Action, names(o.Line.Scope), fresh(o.Line.FreshFrame))
 			b.WriteString("\n")
 		}
 	}
@@ -120,7 +120,7 @@ func (m *Module) Disassemble() string {
 		}
 		for j := range p.Operands {
 			if l := &p.Operands[j]; l.Flow != nil {
-				m.disassembleFlow(&b, fmt.Sprintf("operatorsRule%d.operand%d %s", i, j, m.flowImm(FlowImmShape, l.Shape, str)), l.Flow, str)
+				m.disassembleFlow(&b, fmt.Sprintf("operatorsRule%d.operand%d %s%s", i, j, m.flowImm(FlowImmShape, l.Shape, str), fresh(l.FreshFrame)), l.Flow, str)
 			}
 		}
 		for _, o := range slices.Concat(p.Prefix, p.InfixPostfix) {
@@ -196,7 +196,7 @@ func (m *Module) flowImm(k FlowImm, v any, str func(int) string) string {
 			for i, id := range m.Scopes[x] {
 				ns[i] = m.Strings[id]
 			}
-			parts = append(parts, "scope=["+strings.Join(ns, " ")+"]")
+			parts = append(parts, "scope=["+strings.Join(ns, " ")+"]"+fresh(slices.Contains(m.FreshScopes, x)))
 		default:
 			parts = append(parts, fmt.Sprint(x))
 		}
@@ -303,4 +303,12 @@ func (m *Module) disassembleAction(b *strings.Builder, t *Action, str func(int) 
 	for pc, in := range t.Code {
 		fmt.Fprintf(b, "  %4d  T%-3d %d %d %d %d\n", pc, in.Op, in.Dst, in.A, in.B, in.C)
 	}
+}
+
+// fresh is the mark of a scope whose frames are their own although it is empty, if on.
+func fresh(on bool) string {
+	if on {
+		return " fresh"
+	}
+	return ""
 }

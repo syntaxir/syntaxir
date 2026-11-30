@@ -863,6 +863,9 @@ func (g *Generator) rules() {
 			if r.Missing {
 				flags = append(flags, "RuleMissing")
 			}
+			if g.FreshFrame(r) {
+				flags = append(flags, "RuleFreshFrame")
+			}
 			flagsLit := "0"
 			if len(flags) > 0 {
 				flagsLit = strings.Join(flags, " | ")
@@ -1214,7 +1217,11 @@ func (g *Generator) typedCall(r *common.Rule, body string, s *check.Scope, d *fl
 		return
 	}
 	fmt.Fprintf(m, "// %s, invoked as by invoke\nfunc %s(p *TParser) (any, bool) {\n", r.Name, g.ruleFunc("i", r.ID))
-	fmt.Fprintf(m, "\tf := p.NewFrame(%d)\n\tprevFrame, prevEnv, prevCut, trail := p.Frame, p.Env, p.Cut, len(p.Trail)\n\tp.Frame, p.Cut = f, false\n%s\tstart := p.Pos\n\t_ = start\n", len(s.Names), enterRec(r))
+	open := fmt.Sprintf("p.NewFrame(%d)", len(s.Names))
+	if g.FreshFrame(r) {
+		open = "p.FreshFrame()"
+	}
+	fmt.Fprintf(m, "\tf := %s\n\tprevFrame, prevEnv, prevCut, trail := p.Frame, p.Env, p.Cut, len(p.Trail)\n\tp.Frame, p.Cut = f, false\n%s\tstart := p.Pos\n\t_ = start\n", open, enterRec(r))
 	if g.Observability {
 		m.WriteString("p.Observation.Evaluated()\n")
 	}
@@ -1623,7 +1630,11 @@ func (g *Generator) operatorsRuleLine(k plandata.Key, e ast.Expr, action ast.Act
 		}
 		act = fmt.Sprintf("func(c *%s) (any, any) { %s }", g.ctxType(), g.actionBody(g.LineSite(l), s, locals))
 	}
-	return fmt.Sprintf("&%s{Scope: %s, M: %s, Action: %s, Value: %s}", g.pick("OperatorsRuleLine", "TOperatorsRuleLine"), goStrings(s.Names), m, act, g.shaper(e))
+	fresh := ""
+	if l != nil && l.FreshFrame {
+		fresh = ", FreshFrame: true"
+	}
+	return fmt.Sprintf("&%s{Scope: %s%s, M: %s, Action: %s, Value: %s}", g.pick("OperatorsRuleLine", "TOperatorsRuleLine"), goStrings(s.Names), fresh, m, act, g.shaper(e))
 }
 
 // ruleCall returns the call of the rule r from Operators Rule level min.

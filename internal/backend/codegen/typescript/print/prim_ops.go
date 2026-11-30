@@ -419,6 +419,9 @@ func (p *tsPrimPrinter) expr(c *code.Call, args func() []string) string {
 		p.readName(p.part(m, 0))
 		return m + "Pos"
 	case prim.OpNewFrame:
+		if c.Imm.(*prim.Names).Fresh {
+			return "p.freshFrame()"
+		}
 		return fmt.Sprintf("p.newFrame(%d)", len(c.Imm.(*prim.Names).List))
 	case prim.OpFrameVal:
 		return fmt.Sprintf("%s[%d]!", args()[0], c.Imm.(prim.Slot))

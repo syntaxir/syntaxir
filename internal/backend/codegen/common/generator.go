@@ -242,6 +242,11 @@ func (g *Generator) Core() *core.Module { return g.Exec.IR.M }
 // it (elaborate.PlainCalls); the program only says that the rule may be plain.
 func (g *Generator) Plain(r *Rule) bool { return g.Core().Rules[r.ID].Policy.Plain }
 
+// FreshFrame reports whether the Core IR of the table being printed gives the invocations of the rule r
+// frames of their own although its scope has no slots (core.Rule.FreshFrame), rather than the shared
+// empty frame. The build of the Core IR decides it (elaborate.EmptyScopes).
+func (g *Generator) FreshFrame(r *Rule) bool { return g.Core().Rules[r.ID].FreshFrame }
+
 // ActionSite returns the action site numbered i in the Core IR of the table being printed, which
 // the operations of predicates, bindings and actions name (core.ActionSites).
 func (g *Generator) ActionSite(i int) core.ActionSite {

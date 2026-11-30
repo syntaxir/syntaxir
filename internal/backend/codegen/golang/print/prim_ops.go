@@ -243,6 +243,9 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 	case prim.OpMarkPos:
 		return args[0] + ".Pos"
 	case prim.OpNewFrame:
+		if n := c.Imm.(*prim.Names); n.Fresh {
+			return "p.FreshFrame()"
+		}
 		return fmt.Sprintf("p.NewFrame(len(%s))", p.scopeNames(c.Imm.(*prim.Names)))
 	case prim.OpFrameVal:
 		return fmt.Sprintf("%s.Vals[%d]", args[0], c.Imm.(prim.Slot))

@@ -45,7 +45,7 @@ func Build(prog *program.Program, c *check.Checker, mod *Module, f state.Family)
 		if o, ok := cr.Body.(*ir.OperatorsRule); ok {
 			err = b.operatorsRule(sr, cr, o)
 		} else {
-			b.scope = scopeOf(cr.Scope)
+			b.scope = scopeOf(cr.Scope, cr.FreshFrame)
 			err = b.ruleBody(sr, cr, b.node(cr.Body))
 		}
 		if err == nil {
@@ -57,7 +57,7 @@ func Build(prog *program.Program, c *check.Checker, mod *Module, f state.Family)
 		r := b.rule(sr.ID)
 		*state.StaticRuleOf(r) = *sr
 		// The frame of the rule's captures has the slots of its Core IR scope.
-		state.StaticRuleOf(r).Scope = scopeOf(cr.Scope)
+		state.StaticRuleOf(r).Scope = scopeOf(cr.Scope, cr.FreshFrame)
 		r.InitVals = prog.Vars.ValuesOf(sr.Vars)
 		r.VarSlots = prog.Vars.Slots(sr.Vars)
 		if sr.NodeType != "" {
@@ -103,14 +103,16 @@ func Matcher(prog *program.Program, c *check.Checker, m *ir.Module, n ir.Node, s
 	if err != nil {
 		return nil, err
 	}
-	b.cur, b.scope = &program.Rule{}, scopeOf(scope)
+	b.cur, b.scope = &program.Rule{}, scopeOf(scope, false)
 	f := b.node(n)
 	return f, b.err
 }
 
-// scopeOf returns the capture scope of the Core IR slots s.
-func scopeOf(s []ir.Slot) *program.Scope {
+// scopeOf returns the capture scope of the Core IR slots s; fresh reports that its frames are their
+// own although s is empty (Rule.FreshFrame, OpLine.FreshFrame, Repeat.FreshFrame).
+func scopeOf(s []ir.Slot, fresh bool) *program.Scope {
 	sc := program.NewScope()
+	sc.Fresh = fresh
 	for i, x := range s {
 		sc.Names = append(sc.Names, x.Name)
 		sc.Slots[x.Name] = i
@@ -203,7 +205,7 @@ func (b *Builder) node(n ir.Node) state.Matcher {
 			return b.failf("projected capture %s of %T", n.Name, n.Body)
 		}
 		outer := b.scope
-		b.scope = scopeOf(rep.Scope)
+		b.scope = scopeOf(rep.Scope, rep.FreshFrame)
 		slot, ok := b.scope.Slots[n.Project]
 		m := b.node(rep.Body)
 		b.scope = outer
@@ -271,7 +273,7 @@ func (b *Builder) repeatNode(n *ir.Repeat, stream bool) state.Matcher {
 	}
 	outer, elem := b.scope, b.scope
 	if n.Scope != nil {
-		elem = scopeOf(n.Scope)
+		elem = scopeOf(n.Scope, n.FreshFrame)
 	}
 	b.scope = elem
 	m := b.node(n.Body)

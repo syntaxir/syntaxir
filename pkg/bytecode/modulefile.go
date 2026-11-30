@@ -23,6 +23,7 @@ func (w *Encoder) line(l *LineInfo) {
 	w.Int(l.Action)
 	w.flow(l.Flow)
 	w.flowImm(FlowImmShape, l.Shape)
+	w.Bool(l.FreshFrame)
 }
 
 // optFlow writes whether there is a Flow body f, and f if there is.
@@ -58,6 +59,7 @@ func (w *Encoder) WriteModule(m *Module) {
 	for _, l := range m.Scopes {
 		w.ints(l)
 	}
+	w.ints(m.FreshScopes)
 	w.Uint(len(m.Vars))
 	for _, v := range m.Vars {
 		w.Int(v.Name)
@@ -84,6 +86,7 @@ func (w *Encoder) WriteModule(m *Module) {
 		w.Bool(r.Splice)
 		w.Bool(r.Missing)
 		w.Bool(r.Plain)
+		w.Bool(r.FreshFrame)
 		w.Bool(r.Value != nil)
 		if r.Value != nil {
 			w.flowImm(FlowImmShape, *r.Value)
@@ -433,6 +436,7 @@ func (r *Decoder) line() LineInfo {
 	if l.Flow = r.flow(); r.Err == nil {
 		l.Shape, _ = r.flowImm(FlowImmShape).(FlowShapeOf)
 	}
+	l.FreshFrame = r.Bool()
 	return l
 }
 
@@ -477,6 +481,7 @@ func (r *Decoder) ReadModule() *Module {
 	for i := 0; i < n && r.Err == nil; i++ {
 		m.Scopes = append(m.Scopes, r.ints())
 	}
+	m.FreshScopes = r.ints()
 	n = r.Count()
 	m.Vars = sized[VarInfo](r, n, 1)
 	for i := 0; i < n && r.Err == nil; i++ {
@@ -488,7 +493,7 @@ func (r *Decoder) ReadModule() *Module {
 		ri := RuleInfo{
 			Name: int(r.int32()), Scope: r.ints(), Action: int(r.int32()),
 			NodeType: int(r.int32()),
-			Memo:     r.Bool(), Leader: r.Bool(), Member: r.Bool(), Cycle: int(r.int32()), PositionDependent: r.Bool(), OperatorsRule: int(r.int32()), ValueFreeTwin: r.Bool(), Transient: r.Bool(), Rec: r.Bool(), Where: int(r.int32()), Splice: r.Bool(), Missing: r.Bool(), Plain: r.Bool(),
+			Memo:     r.Bool(), Leader: r.Bool(), Member: r.Bool(), Cycle: int(r.int32()), PositionDependent: r.Bool(), OperatorsRule: int(r.int32()), ValueFreeTwin: r.Bool(), Transient: r.Bool(), Rec: r.Bool(), Where: int(r.int32()), Splice: r.Bool(), Missing: r.Bool(), Plain: r.Bool(), FreshFrame: r.Bool(),
 		}
 		if r.Bool() && r.Err == nil {
 			if x, ok := r.flowImm(FlowImmShape).(FlowShapeOf); ok {
@@ -824,6 +829,18 @@ func ValidateModule(m *Module, fieldType func(text string) error) error {
 	for _, l := range m.Scopes {
 		strs(l)
 	}
+	for i, x := range m.FreshScopes {
+		switch {
+		case err != nil:
+		case x < 0 || x >= len(m.Scopes):
+			fail("fresh scope %d is not in the scope table", x)
+		case i > 0 && x <= m.FreshScopes[i-1]:
+			fail("fresh scopes are not in increasing order")
+		case len(m.Scopes[x]) > 0:
+			// Only a frame of no slots may be shared; one with slots is always its own.
+			fail("fresh scope %d has slots", x)
+		}
+	}
 	// typeErr parses the field type at string index i once no error is recorded. Callers format
 	// the location only on failure, so a valid module allocates no messages.
 	typeErr := func(i int) error {
@@ -867,6 +884,9 @@ func ValidateModule(m *Module, fieldType func(text string) error) error {
 		}
 		strs(l.Scope)
 		opt("action", l.Action, len(m.Actions))
+		if err == nil && l.FreshFrame && len(l.Scope) > 0 {
+			fail("Operators Rule line with captures has a fresh frame")
+		}
 	}
 	seenVars := map[string]bool{}
 	for _, v := range m.Vars {
@@ -912,6 +932,10 @@ func ValidateModule(m *Module, fieldType func(text string) error) error {
 		if err == nil && r.Plain && (r.Leader || r.Memo && !r.Transient || len(r.Scope) > 0) {
 			// A plain call skips the memo and the capture frame, which such a rule needs.
 			fail("rule %s is plain but is a leader, memoized or has captures", m.Strings[r.Name])
+		}
+		if err == nil && r.FreshFrame && (r.Plain || len(r.Scope) > 0) {
+			// A plain call opens no frame, and a frame with slots is always its own.
+			fail("rule %s has a fresh frame but is plain or has captures", m.Strings[r.Name])
 		}
 		if err == nil && r.Value != nil {
 			if r.Action >= 0 || r.Splice || r.OperatorsRule >= 0 || r.ValueFreeTwin {

@@ -286,6 +286,9 @@ func (s *flowSel) scope(n *prim.Names) int {
 	}
 	s.c.m.Scopes = append(s.c.m.Scopes, s.c.strList(n.List))
 	sc := len(s.c.m.Scopes) - 1
+	if n.Fresh {
+		s.c.m.FreshScopes = append(s.c.m.FreshScopes, sc)
+	}
 	s.scopes[n] = sc
 	return sc
 }

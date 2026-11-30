@@ -88,7 +88,7 @@ func (b *Builder) operatorsRule(sr *program.Rule, cr *ir.Rule, o *ir.OperatorsRu
 	pr := &state.OperatorsRule{}
 	r.OperatorsRule = pr
 	if o.Skip != nil {
-		b.scope = scopeOf(o.Skip.Scope)
+		b.scope = scopeOf(o.Skip.Scope, false) // the skip opens no frame
 		pr.Skip = b.node(o.Skip.Body)
 	}
 	for _, l := range o.Operands {
@@ -113,7 +113,7 @@ func (b *Builder) operatorsRule(sr *program.Rule, cr *ir.Rule, o *ir.OperatorsRu
 	r.Body = func(p *state.Parser, min int) (*value.Node, bool) { return p.OperatorsRuleParse(r, min) }
 	if cr.Finish.Kind == ir.FinishAction {
 		// The whole-rule action runs once per call, after the fold (state.Parser.Finish).
-		b.scope = scopeOf(nil)
+		b.scope = scopeOf(nil, false)
 		t, err := b.actionProgram(b.sites.OfRule(cr.ID))
 		if err != nil {
 			return err
@@ -125,7 +125,7 @@ func (b *Builder) operatorsRule(sr *program.Rule, cr *ir.Rule, o *ir.OperatorsRu
 
 // line builds a line of an Operators Rule.
 func (b *Builder) line(l *ir.OpLine) (*state.OperatorsRuleLine, error) {
-	b.scope = scopeOf(l.Scope)
+	b.scope = scopeOf(l.Scope, l.FreshFrame)
 	pl := &state.OperatorsRuleLine{Scope: b.scope, M: b.node(l.Body), Key: l}
 	pl.Value, pl.Single, pl.Shape = scopeValueOf(l.Shape), check.SingleMode(l.Shape.Mode), shaper(l.Shape)
 	if l.Action != nil {
@@ -671,7 +671,7 @@ func (b *Builder) runRepeat(min int, m state.Matcher, elemValue func(*state.Pars
 			p.Cut = false
 			var f *state.Frame
 			if ownScope {
-				f = p.NewFrame(len(elemScope.Names))
+				f = p.ScopeFrame(elemScope)
 				p.Frame = f
 			}
 			v, ok := m(p)
@@ -746,7 +746,7 @@ func (b *Builder) repeat(n *ir.Repeat, m state.Matcher, elemScope *program.Scope
 			p.Cut = false
 			var f *state.Frame
 			if ownScope {
-				f = p.NewFrame(len(elemScope.Names))
+				f = p.ScopeFrame(elemScope)
 				p.Frame = f
 			}
 			v, ok := m(p)

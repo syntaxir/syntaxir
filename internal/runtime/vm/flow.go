@@ -476,7 +476,7 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 		case bytecode.FlowFrame:
 			fr.set(in.Dst[0], p.Frame)
 		case bytecode.FlowNewFrame:
-			fr.set(in.Dst[0], p.NewFrame(len(vm.scopes[in.Imm.(int)])))
+			fr.set(in.Dst[0], p.ScopeFrame(vm.scopeOf[in.Imm.(int)]))
 		case bytecode.FlowSetFrame:
 			p.Frame = regs[in.Args[0]].(*state.Frame)
 		case bytecode.FlowClearVals:

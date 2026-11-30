@@ -21,11 +21,10 @@ type Program struct {
 	runes    [][]rune   // code points of each string in the string table
 	bytes    [][]byte   // UTF-8 of the decoded literal strings
 	literals []string   // matching text; aliases m.Strings unless normalization is needed
-	scopes   [][]string // names in the scope table
 	ascii    []asciiSet // the ASCII part of each class, as a bitmap
 	descs    []string   // expectation table: fixedDescs followed by the string table (string i has index numFixedDescs+i)
-	// scopeOf holds the scope of each entry of the scope table, which the Flow bodies' ATTACHFRAME
-	// attaches.
+	// scopeOf holds the scope of each entry of the scope table, whose frames the Flow bodies'
+	// NEWFRAME opens and whose captures their ATTACHFRAME attaches.
 	scopeOf []*program.Scope
 	// action expressions holds the programs of the module's action expressions (Module.Actions).
 	actionExprs []*state.ActionProgram
@@ -115,8 +114,10 @@ func buildVMProgram(m *bytecode.Module, actionExprs []*state.ActionProgram, f st
 		vm.bytes = append(vm.bytes, []byte(val))
 	}
 	for _, sc := range m.Scopes {
-		vm.scopes = append(vm.scopes, vm.names(sc))
-		vm.scopeOf = append(vm.scopeOf, &program.Scope{Names: vm.scopes[len(vm.scopes)-1]})
+		vm.scopeOf = append(vm.scopeOf, &program.Scope{Names: vm.names(sc)})
+	}
+	for _, i := range m.FreshScopes {
+		vm.scopeOf[i].Fresh = true
 	}
 	if classMasks {
 		for i := range m.Classes {
@@ -146,7 +147,7 @@ func buildVMProgram(m *bytecode.Module, actionExprs []*state.ActionProgram, f st
 	for i := range m.Rules {
 		ri := &m.Rules[i]
 		r := &state.Rule{
-			ID: i, Name: m.Strings[ri.Name], Scope: vm.scope(ri.Scope),
+			ID: i, Name: m.Strings[ri.Name], Scope: vm.scope(ri.Scope, ri.FreshFrame),
 			Memo: ri.Memo, Leader: ri.Leader, Member: ri.Member, Cycle: ri.Cycle, Positional: ri.PositionDependent, Novalue: ri.ValueFreeTwin, Transient: ri.Transient, Rec: ri.Rec, Splice: ri.Splice, Missing: ri.Missing, Vars: vm.names(ri.Vars),
 		}
 		if ri.Where >= 0 {
@@ -229,8 +230,11 @@ func (vm *Program) names(ids []int) []string {
 	return out
 }
 
-func (vm *Program) scope(ids []int) *program.Scope {
+// scope returns the scope of the capture names ids, whose frames are their own although it is empty
+// if fresh.
+func (vm *Program) scope(ids []int, fresh bool) *program.Scope {
 	s := program.NewScope()
+	s.Fresh = fresh
 	for _, n := range vm.names(ids) {
 		s.Slot(n)
 	}
@@ -241,7 +245,7 @@ func (vm *Program) scope(ids []int) *program.Scope {
 // expression, which the shape of the line makes the value of the line: the scope value of an operand
 // line, the single of an operator line.
 func (vm *Program) line(l *bytecode.LineInfo) *state.OperatorsRuleLine {
-	pl := &state.OperatorsRuleLine{Scope: vm.scope(l.Scope), M: vm.lineMatcher(l.Flow), Entry: vm.addLine(l.Flow)}
+	pl := &state.OperatorsRuleLine{Scope: vm.scope(l.Scope, l.FreshFrame), M: vm.lineMatcher(l.Flow), Entry: vm.addLine(l.Flow)}
 	x := l.Shape
 	pl.Single, pl.Shape = program.SingleMode(x.Mode), flowShaper(x)
 	if x.Tuple {
