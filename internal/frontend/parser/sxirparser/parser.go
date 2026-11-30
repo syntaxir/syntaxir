@@ -2395,6 +2395,114 @@ var rulesExtras = [...]ruleExtra{
 	{209, "", "Char", "", 0},
 }
 
+var sxirStructs = [][]string{
+	{"ActionBind", "Name", "-", "Expr", "-"},
+	{"ActionBlock", "Actions", "l", "Comments", "l"},
+	{"ActionGroup", "Expr", "-"},
+	{"ActionTuple", "Elems", "l"},
+	{"Atomic", "X", "-"},
+	{"Attr", "Name", "-", "Args", "l", "KwArgs", "l"},
+	{"AttrArgs", "Args", "l", "KwArgs", "l"},
+	{"AttrNamed", "Name", "-", "Value", "-"},
+	{"AttrSlot", "Value", "n"},
+	{"Attributed", "X", "-", "Attr", "-"},
+	{"BinaryOp", "Op", "s", "L", "-", "R", "-"},
+	{"Call", "X", "-", "Args", "l"},
+	{"Capture", "Name", "-", "Expr", "-"},
+	{"CaptureAccess", "X", "-", "Capture", "-"},
+	{"Cast", "X", "-", "Type", "-"},
+	{"CharClass", "Not", "b", "Items", "l"},
+	{"CharRng", "Start", "-", "End", "-"},
+	{"Choice", "L", "-", "R", "-"},
+	{"CommentGap", "Trailing", "l", "HasTrailing", "b", "Leading", "s", "Detached", "l", "HasNext", "b"},
+	{"CommentGroup", "Lines", "l"},
+	{"Constructor", "X", "-", "Inits", "l", "Args", "l", "Comments", "l", "Head", "{SourceLead}"},
+	{"Discard", "X", "-"},
+	{"Field", "Name", "-", "Type", "-", "Comments", "l", "SourceSpan", "-", "Source", "{SourceItem}"},
+	{"FieldAccess", "X", "-", "Name", "-"},
+	{"FieldBody", "Name", "-", "Type", "-"},
+	{"File", "Pkg", "n", "Decls", "l", "Comments", "l", "TrailingComments", "l", "Text", "s", "Head", "{SourceLead}", "Gaps", "l"},
+	{"GapFlag"},
+	{"IgnoreCase", "X", "-"},
+	{"Infix", "Assoc", "s", "Expr", "-", "Action", "n", "Comments", "l", "SourceSpan", "-", "Source", "{SourceItem}"},
+	{"InitField", "Name", "-", "Val", "-", "Comments", "l", "SourceSpan", "-", "Source", "{SourceItem}"},
+	{"InitFieldBody", "Name", "-", "Val", "-"},
+	{"InlineAction", "Expr", "-", "Action", "-"},
+	{"InlineComment", "Start", "-", "Body", "-", "End", "-"},
+	{"JoinType", "L", "-", "R", "-"},
+	{"Lambda", "Params", "l", "Body", "-"},
+	{"LevelCall", "Rule", "-", "Level", "-"},
+	{"ListConstructor", "Elem", "-", "Items", "l", "Comments", "l"},
+	{"ListType", "Type", "-"},
+	{"Lookahead", "Op", "s", "X", "-"},
+	{"MeetType", "L", "-", "R", "-"},
+	{"MissingPragma", "X", "-"},
+	{"OneOrMore", "X", "-"},
+	{"OperatorsLevel", "Name", "n", "Operators", "l", "Comments", "l", "Head", "{SourceLead}", "SourceSpan", "{OperatorsLevelBody}", "Source", "{SourceItem}"},
+	{"OperatorsLevelBody", "Name", "n", "Operators", "l", "Head", "{SourceLead}", "Comments", "l"},
+	{"OperatorsOperand", "Expr", "-", "Action", "n", "Comments", "l", "SourceSpan", "-", "Source", "{SourceItem}"},
+	{"OperatorsOperandBody", "Expr", "-", "Action", "n"},
+	{"OperatorsOperatorBody", "Assoc", "s", "Expr", "-", "Action", "n"},
+	{"OperatorsRule", "Items", "l", "Comments", "l", "Head", "{SourceLead}"},
+	{"OperatorsSkip", "Expr", "-", "Comments", "l", "SourceSpan", "-", "Source", "{SourceItem}"},
+	{"OperatorsSkipBody", "Expr", "-"},
+	{"Optional", "X", "-"},
+	{"OptionalType", "Type", "-"},
+	{"Pkg", "Attrs", "l", "Name", "-", "Comments", "l", "Source", "-"},
+	{"PkgBody", "Attrs", "l", "AttrComments", "l", "Name", "-"},
+	{"Postfix", "Expr", "-", "Action", "n", "Comments", "l", "SourceSpan", "-", "Source", "{SourceItem}"},
+	{"Predicate", "Actions", "l", "Comments", "l"},
+	{"Prefix", "Expr", "-", "Action", "n", "Comments", "l", "SourceSpan", "-", "Source", "{SourceItem}"},
+	{"Recover", "X", "-", "Skip", "-"},
+	{"Repeat", "X", "-", "Min", "n", "Max", "n", "Range", "b"},
+	{"RepeatBounds", "Min", "n", "Max", "n", "Range", "b"},
+	{"RuleDef", "Attrs", "l", "Name", "-", "Type", "n", "Expr", "-", "Action", "n", "Comments", "l", "SourceSpan", "-", "Source", "{SourceItem}"},
+	{"RuleDefBody", "Attrs", "l", "AttrComments", "l", "Name", "-", "Type", "n", "Expr", "-", "Action", "n"},
+	{"RuleGroup", "Expr", "-"},
+	{"RuleRef", "Name", "-"},
+	{"Sequence", "L", "-", "R", "-"},
+	{"SourceBoundary", "Trailing", "l", "Leading", "s", "Detached", "l", "HasNext", "b"},
+	{"SourceComment", "Text", "s"},
+	{"SourceItem", "Trailing", "l", "Next", "{SourceLead}"},
+	{"SourceLead", "Leading", "s", "Detached", "l", "HasNext", "b"},
+	{"SourceMetadata", "Span", "-", "Leading", "s", "Trailing", "l", "Detached", "l", "Next", "{SourceLead}"},
+	{"Stream", "X", "-"},
+	{"StructType", "Fields", "l", "Comments", "l", "Head", "{SourceLead}"},
+	{"TupleType", "Types", "l"},
+	{"TypeAlias", "Name", "-", "Type", "-", "Comments", "l", "SourceSpan", "-", "Source", "{SourceItem}"},
+	{"TypeAliasBody", "Name", "-", "Type", "-"},
+	{"TypeApp", "Name", "-", "Args", "l"},
+	{"TypeDef", "Name", "-", "Type", "-", "Comments", "l", "SourceSpan", "-", "Source", "{SourceItem}"},
+	{"TypeDefBody", "Name", "-", "Type", "-"},
+	{"TypeGroup", "Type", "-"},
+	{"TypeRef", "Name", "-"},
+	{"UnaryOp", "Op", "s", "X", "-"},
+	{"VarDef", "Name", "-", "Type", "n", "Value", "n", "Comments", "l", "SourceSpan", "-", "Source", "{SourceItem}"},
+	{"VarDefBody", "Name", "-", "Type", "n", "Value", "n"},
+	{"ZeroOrMore", "X", "-"},
+}
+
+var sxirNodeTypeNames = [][2]string{
+	{"Any", "Any"},
+	{"BeginInput", "BeginInput"},
+	{"BeginLine", "BeginLine"},
+	{"Bottom", "Bottom"},
+	{"CaptureRef", "CaptureRef"},
+	{"Char", "Char"},
+	{"Cut", "Cut"},
+	{"DefaultAction", "DefaultAction"},
+	{"EndInput", "EndInput"},
+	{"EndLine", "EndLine"},
+	{"False", "False"},
+	{"Ident", "Ident"},
+	{"Int", "Int"},
+	{"Nil", "Nil"},
+	{"String", "String"},
+	{"Top", "Top"},
+	{"True", "True"},
+	{"VarRef", "VarRef"},
+}
+
 var scope422 = []string{"d"}
 var scope424 = []string{"a", "gap"}
 var fieldType1 = &rt.FieldType{Kind: 'l', Text: "[](TypeRef | TypeApp | TypeGroup | TupleType | StructType | OptionalType | ListType | JoinType | MeetType | Bottom)", Elem: &rt.FieldType{Kind: 'u', Text: "TypeRef | TypeApp | TypeGroup | TupleType | StructType | OptionalType | ListType | JoinType | MeetType | Bottom", Alts: []*rt.FieldType{&rt.FieldType{Kind: 'N', Text: "TypeRef", Name: "TypeRef"}, &rt.FieldType{Kind: 'N', Text: "TypeApp", Name: "TypeApp"}, &rt.FieldType{Kind: 'N', Text: "TypeGroup", Name: "TypeGroup"}, &rt.FieldType{Kind: 'N', Text: "TupleType", Name: "TupleType"}, &rt.FieldType{Kind: 'N', Text: "StructType", Name: "StructType"}, &rt.FieldType{Kind: 'N', Text: "OptionalType", Name: "OptionalType"}, &rt.FieldType{Kind: 'N', Text: "ListType", Name: "ListType"}, &rt.FieldType{Kind: 'N', Text: "JoinType", Name: "JoinType"}, &rt.FieldType{Kind: 'N', Text: "MeetType", Name: "MeetType"}, &rt.FieldType{Kind: 'N', Text: "Bottom", Name: "Bottom"}}}}
@@ -2435,192 +2543,13 @@ var lit494 = []rune("%")
 func init() {
 	rules = rt.NewRules(rulesSpec[:], rulesStrs[:], rulesExtras[:])
 	sxirGrammar.SetRules(rules, 135)
-	sxirGrammar.DeclareStruct("ActionBind", "Name", "-", "Expr", "-")
-	sxirGrammar.TypeKinds["ActionBind"] = rt.KindOf("ActionBind", "")
-	sxirGrammar.DeclareStruct("ActionBlock", "Actions", "l", "Comments", "l")
-	sxirGrammar.TypeKinds["ActionBlock"] = rt.KindOf("ActionBlock", "")
-	sxirGrammar.DeclareStruct("ActionGroup", "Expr", "-")
-	sxirGrammar.TypeKinds["ActionGroup"] = rt.KindOf("ActionGroup", "")
-	sxirGrammar.DeclareStruct("ActionTuple", "Elems", "l")
-	sxirGrammar.TypeKinds["ActionTuple"] = rt.KindOf("ActionTuple", "")
-	sxirGrammar.DeclareStruct("Atomic", "X", "-")
-	sxirGrammar.TypeKinds["Atomic"] = rt.KindOf("Atomic", "")
-	sxirGrammar.DeclareStruct("Attr", "Name", "-", "Args", "l", "KwArgs", "l")
-	sxirGrammar.TypeKinds["Attr"] = rt.KindOf("Attr", "")
-	sxirGrammar.DeclareStruct("AttrArgs", "Args", "l", "KwArgs", "l")
-	sxirGrammar.TypeKinds["AttrArgs"] = rt.KindOf("AttrArgs", "")
-	sxirGrammar.DeclareStruct("AttrNamed", "Name", "-", "Value", "-")
-	sxirGrammar.TypeKinds["AttrNamed"] = rt.KindOf("AttrNamed", "")
-	sxirGrammar.DeclareStruct("AttrSlot", "Value", "n")
-	sxirGrammar.TypeKinds["AttrSlot"] = rt.KindOf("AttrSlot", "")
-	sxirGrammar.DeclareStruct("Attributed", "X", "-", "Attr", "-")
-	sxirGrammar.TypeKinds["Attributed"] = rt.KindOf("Attributed", "")
-	sxirGrammar.DeclareStruct("BinaryOp", "Op", "s", "L", "-", "R", "-")
-	sxirGrammar.TypeKinds["BinaryOp"] = rt.KindOf("BinaryOp", "")
-	sxirGrammar.DeclareStruct("Call", "X", "-", "Args", "l")
-	sxirGrammar.TypeKinds["Call"] = rt.KindOf("Call", "")
-	sxirGrammar.DeclareStruct("Capture", "Name", "-", "Expr", "-")
-	sxirGrammar.TypeKinds["Capture"] = rt.KindOf("Capture", "")
-	sxirGrammar.DeclareStruct("CaptureAccess", "X", "-", "Capture", "-")
-	sxirGrammar.TypeKinds["CaptureAccess"] = rt.KindOf("CaptureAccess", "")
-	sxirGrammar.DeclareStruct("Cast", "X", "-", "Type", "-")
-	sxirGrammar.TypeKinds["Cast"] = rt.KindOf("Cast", "")
-	sxirGrammar.DeclareStruct("CharClass", "Not", "b", "Items", "l")
-	sxirGrammar.TypeKinds["CharClass"] = rt.KindOf("CharClass", "")
-	sxirGrammar.DeclareStruct("CharRng", "Start", "-", "End", "-")
-	sxirGrammar.TypeKinds["CharRng"] = rt.KindOf("CharRng", "")
-	sxirGrammar.DeclareStruct("Choice", "L", "-", "R", "-")
-	sxirGrammar.TypeKinds["Choice"] = rt.KindOf("Choice", "")
-	sxirGrammar.DeclareStruct("CommentGap", "Trailing", "l", "HasTrailing", "b", "Leading", "s", "Detached", "l", "HasNext", "b")
-	sxirGrammar.TypeKinds["CommentGap"] = rt.KindOf("CommentGap", "")
-	sxirGrammar.DeclareStruct("CommentGroup", "Lines", "l")
-	sxirGrammar.TypeKinds["CommentGroup"] = rt.KindOf("CommentGroup", "")
-	sxirGrammar.DeclareStruct("Constructor", "X", "-", "Inits", "l", "Args", "l", "Comments", "l", "Head", "{SourceLead}")
-	sxirGrammar.TypeKinds["Constructor"] = rt.KindOf("Constructor", "")
-	sxirGrammar.DeclareStruct("Discard", "X", "-")
-	sxirGrammar.TypeKinds["Discard"] = rt.KindOf("Discard", "")
-	sxirGrammar.DeclareStruct("Field", "Name", "-", "Type", "-", "Comments", "l", "SourceSpan", "-", "Source", "{SourceItem}")
-	sxirGrammar.TypeKinds["Field"] = rt.KindOf("Field", "")
-	sxirGrammar.DeclareStruct("FieldAccess", "X", "-", "Name", "-")
-	sxirGrammar.TypeKinds["FieldAccess"] = rt.KindOf("FieldAccess", "")
-	sxirGrammar.DeclareStruct("FieldBody", "Name", "-", "Type", "-")
-	sxirGrammar.TypeKinds["FieldBody"] = rt.KindOf("FieldBody", "")
-	sxirGrammar.DeclareStruct("File", "Pkg", "n", "Decls", "l", "Comments", "l", "TrailingComments", "l", "Text", "s", "Head", "{SourceLead}", "Gaps", "l")
-	sxirGrammar.TypeKinds["File"] = rt.KindOf("File", "")
-	sxirGrammar.DeclareStruct("GapFlag")
-	sxirGrammar.TypeKinds["GapFlag"] = rt.KindOf("GapFlag", "")
-	sxirGrammar.DeclareStruct("IgnoreCase", "X", "-")
-	sxirGrammar.TypeKinds["IgnoreCase"] = rt.KindOf("IgnoreCase", "")
-	sxirGrammar.DeclareStruct("Infix", "Assoc", "s", "Expr", "-", "Action", "n", "Comments", "l", "SourceSpan", "-", "Source", "{SourceItem}")
-	sxirGrammar.TypeKinds["Infix"] = rt.KindOf("Infix", "")
-	sxirGrammar.DeclareStruct("InitField", "Name", "-", "Val", "-", "Comments", "l", "SourceSpan", "-", "Source", "{SourceItem}")
-	sxirGrammar.TypeKinds["InitField"] = rt.KindOf("InitField", "")
-	sxirGrammar.DeclareStruct("InitFieldBody", "Name", "-", "Val", "-")
-	sxirGrammar.TypeKinds["InitFieldBody"] = rt.KindOf("InitFieldBody", "")
-	sxirGrammar.DeclareStruct("InlineAction", "Expr", "-", "Action", "-")
-	sxirGrammar.TypeKinds["InlineAction"] = rt.KindOf("InlineAction", "")
-	sxirGrammar.DeclareStruct("InlineComment", "Start", "-", "Body", "-", "End", "-")
-	sxirGrammar.TypeKinds["InlineComment"] = rt.KindOf("InlineComment", "")
-	sxirGrammar.DeclareStruct("JoinType", "L", "-", "R", "-")
-	sxirGrammar.TypeKinds["JoinType"] = rt.KindOf("JoinType", "")
-	sxirGrammar.DeclareStruct("Lambda", "Params", "l", "Body", "-")
-	sxirGrammar.TypeKinds["Lambda"] = rt.KindOf("Lambda", "")
-	sxirGrammar.DeclareStruct("LevelCall", "Rule", "-", "Level", "-")
-	sxirGrammar.TypeKinds["LevelCall"] = rt.KindOf("LevelCall", "")
-	sxirGrammar.DeclareStruct("ListConstructor", "Elem", "-", "Items", "l", "Comments", "l")
-	sxirGrammar.TypeKinds["ListConstructor"] = rt.KindOf("ListConstructor", "")
-	sxirGrammar.DeclareStruct("ListType", "Type", "-")
-	sxirGrammar.TypeKinds["ListType"] = rt.KindOf("ListType", "")
-	sxirGrammar.DeclareStruct("Lookahead", "Op", "s", "X", "-")
-	sxirGrammar.TypeKinds["Lookahead"] = rt.KindOf("Lookahead", "")
-	sxirGrammar.DeclareStruct("MeetType", "L", "-", "R", "-")
-	sxirGrammar.TypeKinds["MeetType"] = rt.KindOf("MeetType", "")
-	sxirGrammar.DeclareStruct("MissingPragma", "X", "-")
-	sxirGrammar.TypeKinds["MissingPragma"] = rt.KindOf("MissingPragma", "")
-	sxirGrammar.DeclareStruct("OneOrMore", "X", "-")
-	sxirGrammar.TypeKinds["OneOrMore"] = rt.KindOf("OneOrMore", "")
-	sxirGrammar.DeclareStruct("OperatorsLevel", "Name", "n", "Operators", "l", "Comments", "l", "Head", "{SourceLead}", "SourceSpan", "{OperatorsLevelBody}", "Source", "{SourceItem}")
-	sxirGrammar.TypeKinds["OperatorsLevel"] = rt.KindOf("OperatorsLevel", "")
-	sxirGrammar.DeclareStruct("OperatorsLevelBody", "Name", "n", "Operators", "l", "Head", "{SourceLead}", "Comments", "l")
-	sxirGrammar.TypeKinds["OperatorsLevelBody"] = rt.KindOf("OperatorsLevelBody", "")
-	sxirGrammar.DeclareStruct("OperatorsOperand", "Expr", "-", "Action", "n", "Comments", "l", "SourceSpan", "-", "Source", "{SourceItem}")
-	sxirGrammar.TypeKinds["OperatorsOperand"] = rt.KindOf("OperatorsOperand", "")
-	sxirGrammar.DeclareStruct("OperatorsOperandBody", "Expr", "-", "Action", "n")
-	sxirGrammar.TypeKinds["OperatorsOperandBody"] = rt.KindOf("OperatorsOperandBody", "")
-	sxirGrammar.DeclareStruct("OperatorsOperatorBody", "Assoc", "s", "Expr", "-", "Action", "n")
-	sxirGrammar.TypeKinds["OperatorsOperatorBody"] = rt.KindOf("OperatorsOperatorBody", "")
-	sxirGrammar.DeclareStruct("OperatorsRule", "Items", "l", "Comments", "l", "Head", "{SourceLead}")
-	sxirGrammar.TypeKinds["OperatorsRule"] = rt.KindOf("OperatorsRule", "")
-	sxirGrammar.DeclareStruct("OperatorsSkip", "Expr", "-", "Comments", "l", "SourceSpan", "-", "Source", "{SourceItem}")
-	sxirGrammar.TypeKinds["OperatorsSkip"] = rt.KindOf("OperatorsSkip", "")
-	sxirGrammar.DeclareStruct("OperatorsSkipBody", "Expr", "-")
-	sxirGrammar.TypeKinds["OperatorsSkipBody"] = rt.KindOf("OperatorsSkipBody", "")
-	sxirGrammar.DeclareStruct("Optional", "X", "-")
-	sxirGrammar.TypeKinds["Optional"] = rt.KindOf("Optional", "")
-	sxirGrammar.DeclareStruct("OptionalType", "Type", "-")
-	sxirGrammar.TypeKinds["OptionalType"] = rt.KindOf("OptionalType", "")
-	sxirGrammar.DeclareStruct("Pkg", "Attrs", "l", "Name", "-", "Comments", "l", "Source", "-")
-	sxirGrammar.TypeKinds["Pkg"] = rt.KindOf("Pkg", "")
-	sxirGrammar.DeclareStruct("PkgBody", "Attrs", "l", "AttrComments", "l", "Name", "-")
-	sxirGrammar.TypeKinds["PkgBody"] = rt.KindOf("PkgBody", "")
-	sxirGrammar.DeclareStruct("Postfix", "Expr", "-", "Action", "n", "Comments", "l", "SourceSpan", "-", "Source", "{SourceItem}")
-	sxirGrammar.TypeKinds["Postfix"] = rt.KindOf("Postfix", "")
-	sxirGrammar.DeclareStruct("Predicate", "Actions", "l", "Comments", "l")
-	sxirGrammar.TypeKinds["Predicate"] = rt.KindOf("Predicate", "")
-	sxirGrammar.DeclareStruct("Prefix", "Expr", "-", "Action", "n", "Comments", "l", "SourceSpan", "-", "Source", "{SourceItem}")
-	sxirGrammar.TypeKinds["Prefix"] = rt.KindOf("Prefix", "")
-	sxirGrammar.DeclareStruct("Recover", "X", "-", "Skip", "-")
-	sxirGrammar.TypeKinds["Recover"] = rt.KindOf("Recover", "")
-	sxirGrammar.DeclareStruct("Repeat", "X", "-", "Min", "n", "Max", "n", "Range", "b")
-	sxirGrammar.TypeKinds["Repeat"] = rt.KindOf("Repeat", "")
-	sxirGrammar.DeclareStruct("RepeatBounds", "Min", "n", "Max", "n", "Range", "b")
-	sxirGrammar.TypeKinds["RepeatBounds"] = rt.KindOf("RepeatBounds", "")
-	sxirGrammar.DeclareStruct("RuleDef", "Attrs", "l", "Name", "-", "Type", "n", "Expr", "-", "Action", "n", "Comments", "l", "SourceSpan", "-", "Source", "{SourceItem}")
-	sxirGrammar.TypeKinds["RuleDef"] = rt.KindOf("RuleDef", "")
-	sxirGrammar.DeclareStruct("RuleDefBody", "Attrs", "l", "AttrComments", "l", "Name", "-", "Type", "n", "Expr", "-", "Action", "n")
-	sxirGrammar.TypeKinds["RuleDefBody"] = rt.KindOf("RuleDefBody", "")
-	sxirGrammar.DeclareStruct("RuleGroup", "Expr", "-")
-	sxirGrammar.TypeKinds["RuleGroup"] = rt.KindOf("RuleGroup", "")
-	sxirGrammar.DeclareStruct("RuleRef", "Name", "-")
-	sxirGrammar.TypeKinds["RuleRef"] = rt.KindOf("RuleRef", "")
-	sxirGrammar.DeclareStruct("Sequence", "L", "-", "R", "-")
-	sxirGrammar.TypeKinds["Sequence"] = rt.KindOf("Sequence", "")
-	sxirGrammar.DeclareStruct("SourceBoundary", "Trailing", "l", "Leading", "s", "Detached", "l", "HasNext", "b")
-	sxirGrammar.TypeKinds["SourceBoundary"] = rt.KindOf("SourceBoundary", "")
-	sxirGrammar.DeclareStruct("SourceComment", "Text", "s")
-	sxirGrammar.TypeKinds["SourceComment"] = rt.KindOf("SourceComment", "")
-	sxirGrammar.DeclareStruct("SourceItem", "Trailing", "l", "Next", "{SourceLead}")
-	sxirGrammar.TypeKinds["SourceItem"] = rt.KindOf("SourceItem", "")
-	sxirGrammar.DeclareStruct("SourceLead", "Leading", "s", "Detached", "l", "HasNext", "b")
-	sxirGrammar.TypeKinds["SourceLead"] = rt.KindOf("SourceLead", "")
-	sxirGrammar.DeclareStruct("SourceMetadata", "Span", "-", "Leading", "s", "Trailing", "l", "Detached", "l", "Next", "{SourceLead}")
-	sxirGrammar.TypeKinds["SourceMetadata"] = rt.KindOf("SourceMetadata", "")
-	sxirGrammar.DeclareStruct("Stream", "X", "-")
-	sxirGrammar.TypeKinds["Stream"] = rt.KindOf("Stream", "")
-	sxirGrammar.DeclareStruct("StructType", "Fields", "l", "Comments", "l", "Head", "{SourceLead}")
-	sxirGrammar.TypeKinds["StructType"] = rt.KindOf("StructType", "")
-	sxirGrammar.DeclareStruct("TupleType", "Types", "l")
-	sxirGrammar.TypeKinds["TupleType"] = rt.KindOf("TupleType", "")
-	sxirGrammar.DeclareStruct("TypeAlias", "Name", "-", "Type", "-", "Comments", "l", "SourceSpan", "-", "Source", "{SourceItem}")
-	sxirGrammar.TypeKinds["TypeAlias"] = rt.KindOf("TypeAlias", "")
-	sxirGrammar.DeclareStruct("TypeAliasBody", "Name", "-", "Type", "-")
-	sxirGrammar.TypeKinds["TypeAliasBody"] = rt.KindOf("TypeAliasBody", "")
-	sxirGrammar.DeclareStruct("TypeApp", "Name", "-", "Args", "l")
-	sxirGrammar.TypeKinds["TypeApp"] = rt.KindOf("TypeApp", "")
-	sxirGrammar.DeclareStruct("TypeDef", "Name", "-", "Type", "-", "Comments", "l", "SourceSpan", "-", "Source", "{SourceItem}")
-	sxirGrammar.TypeKinds["TypeDef"] = rt.KindOf("TypeDef", "")
-	sxirGrammar.DeclareStruct("TypeDefBody", "Name", "-", "Type", "-")
-	sxirGrammar.TypeKinds["TypeDefBody"] = rt.KindOf("TypeDefBody", "")
-	sxirGrammar.DeclareStruct("TypeGroup", "Type", "-")
-	sxirGrammar.TypeKinds["TypeGroup"] = rt.KindOf("TypeGroup", "")
-	sxirGrammar.DeclareStruct("TypeRef", "Name", "-")
-	sxirGrammar.TypeKinds["TypeRef"] = rt.KindOf("TypeRef", "")
-	sxirGrammar.DeclareStruct("UnaryOp", "Op", "s", "X", "-")
-	sxirGrammar.TypeKinds["UnaryOp"] = rt.KindOf("UnaryOp", "")
-	sxirGrammar.DeclareStruct("VarDef", "Name", "-", "Type", "n", "Value", "n", "Comments", "l", "SourceSpan", "-", "Source", "{SourceItem}")
-	sxirGrammar.TypeKinds["VarDef"] = rt.KindOf("VarDef", "")
-	sxirGrammar.DeclareStruct("VarDefBody", "Name", "-", "Type", "n", "Value", "n")
-	sxirGrammar.TypeKinds["VarDefBody"] = rt.KindOf("VarDefBody", "")
-	sxirGrammar.DeclareStruct("ZeroOrMore", "X", "-")
-	sxirGrammar.TypeKinds["ZeroOrMore"] = rt.KindOf("ZeroOrMore", "")
-	sxirGrammar.NodeTypes["Any"] = rt.NewNodeTypeKinds("Any")
-	sxirGrammar.NodeTypes["BeginInput"] = rt.NewNodeTypeKinds("BeginInput")
-	sxirGrammar.NodeTypes["BeginLine"] = rt.NewNodeTypeKinds("BeginLine")
-	sxirGrammar.NodeTypes["Bottom"] = rt.NewNodeTypeKinds("Bottom")
-	sxirGrammar.NodeTypes["CaptureRef"] = rt.NewNodeTypeKinds("CaptureRef")
-	sxirGrammar.NodeTypes["Char"] = rt.NewNodeTypeKinds("Char")
-	sxirGrammar.NodeTypes["Cut"] = rt.NewNodeTypeKinds("Cut")
-	sxirGrammar.NodeTypes["DefaultAction"] = rt.NewNodeTypeKinds("DefaultAction")
-	sxirGrammar.NodeTypes["EndInput"] = rt.NewNodeTypeKinds("EndInput")
-	sxirGrammar.NodeTypes["EndLine"] = rt.NewNodeTypeKinds("EndLine")
-	sxirGrammar.NodeTypes["False"] = rt.NewNodeTypeKinds("False")
-	sxirGrammar.NodeTypes["Ident"] = rt.NewNodeTypeKinds("Ident")
-	sxirGrammar.NodeTypes["Int"] = rt.NewNodeTypeKinds("Int")
-	sxirGrammar.NodeTypes["Nil"] = rt.NewNodeTypeKinds("Nil")
-	sxirGrammar.NodeTypes["String"] = rt.NewNodeTypeKinds("String")
-	sxirGrammar.NodeTypes["Top"] = rt.NewNodeTypeKinds("Top")
-	sxirGrammar.NodeTypes["True"] = rt.NewNodeTypeKinds("True")
-	sxirGrammar.NodeTypes["VarRef"] = rt.NewNodeTypeKinds("VarRef")
+	for _, s := range sxirStructs {
+		sxirGrammar.DeclareStruct(s[0], s[1:]...)
+		sxirGrammar.TypeKinds[s[0]] = rt.KindOf(s[0], "")
+	}
+	for _, t := range sxirNodeTypeNames {
+		sxirGrammar.NodeTypes[t[0]] = rt.NewNodeTypeKinds(t[1])
+	}
 	sxirGrammar.Starts = []string{"main", "file"}
 	sxirGrammar.DefaultStart = "main"
 	sxirGrammar.SetVars([]string{"ml", "junk"}, []any{false, false})

@@ -950,6 +950,48 @@ var rulesExtras = [...]ruleExtra{
 	{71, "", "Nmtoken", "", 0},
 }
 
+var sxirStructs = [][]string{
+	{"AttDef", "Name", "-", "Type", "-", "Default", "n", "Value", "n"},
+	{"AttlistDecl", "Name", "-", "Defs", "l"},
+	{"Attribute", "Name", "-", "Value", "-"},
+	{"Choice", "Items", "l", "Occur", "n"},
+	{"Doctype", "Name", "-", "ExternalID", "n", "Subset", "l"},
+	{"Document", "Decl", "n", "Prolog", "l", "Doctype", "n", "Root", "-", "Epilog", "l"},
+	{"Element", "Name", "-", "Attrs", "l", "Content", "l"},
+	{"ElementDecl", "Name", "-", "Content", "-"},
+	{"EntityDecl", "Parameter", "b", "Name", "-", "Value", "n", "ExternalID", "n", "NData", "n"},
+	{"Enumeration", "Values", "l"},
+	{"ExternalID", "Public", "n", "System", "n"},
+	{"Mixed", "Names", "l"},
+	{"NameParticle", "Name", "-", "Occur", "n"},
+	{"NotationDecl", "Name", "-", "ExternalID", "{ExternalID}"},
+	{"NotationType", "Names", "l"},
+	{"PI", "Target", "-", "Data", "n"},
+	{"Sequence", "Items", "l", "Occur", "n"},
+	{"XMLDecl", "Version", "-", "Encoding", "n", "Standalone", "n"},
+}
+
+var sxirNodeTypeNames = [][2]string{
+	{"AttValue", "AttValue"},
+	{"CDSect", "CDSect"},
+	{"CharData", "CharData"},
+	{"CharRef", "CharRef"},
+	{"Comment", "Comment"},
+	{"EncName", "EncName"},
+	{"EntityRef", "EntityRef"},
+	{"EntityValue", "EntityValue"},
+	{"Keyword", "Keyword"},
+	{"Name", "Name"},
+	{"Nmtoken", "Nmtoken"},
+	{"Occurrence", "Occurrence"},
+	{"PERef", "PERef"},
+	{"PIData", "PIData"},
+	{"PubidLiteral", "PubidLiteral"},
+	{"SystemLiteral", "SystemLiteral"},
+	{"Version", "Version"},
+	{"YesNo", "YesNo"},
+}
+
 var scope152 = []string{"n"}
 
 func init() {
@@ -1416,60 +1458,13 @@ func init() {
 	rules[71].Body = e139
 	rules[76].Body = e141
 	rules[78].Body = e142
-	sxirGrammar.DeclareStruct("AttDef", "Name", "-", "Type", "-", "Default", "n", "Value", "n")
-	sxirGrammar.TypeKinds["AttDef"] = rt.KindOf("AttDef", "")
-	sxirGrammar.DeclareStruct("AttlistDecl", "Name", "-", "Defs", "l")
-	sxirGrammar.TypeKinds["AttlistDecl"] = rt.KindOf("AttlistDecl", "")
-	sxirGrammar.DeclareStruct("Attribute", "Name", "-", "Value", "-")
-	sxirGrammar.TypeKinds["Attribute"] = rt.KindOf("Attribute", "")
-	sxirGrammar.DeclareStruct("Choice", "Items", "l", "Occur", "n")
-	sxirGrammar.TypeKinds["Choice"] = rt.KindOf("Choice", "")
-	sxirGrammar.DeclareStruct("Doctype", "Name", "-", "ExternalID", "n", "Subset", "l")
-	sxirGrammar.TypeKinds["Doctype"] = rt.KindOf("Doctype", "")
-	sxirGrammar.DeclareStruct("Document", "Decl", "n", "Prolog", "l", "Doctype", "n", "Root", "-", "Epilog", "l")
-	sxirGrammar.TypeKinds["Document"] = rt.KindOf("Document", "")
-	sxirGrammar.DeclareStruct("Element", "Name", "-", "Attrs", "l", "Content", "l")
-	sxirGrammar.TypeKinds["Element"] = rt.KindOf("Element", "")
-	sxirGrammar.DeclareStruct("ElementDecl", "Name", "-", "Content", "-")
-	sxirGrammar.TypeKinds["ElementDecl"] = rt.KindOf("ElementDecl", "")
-	sxirGrammar.DeclareStruct("EntityDecl", "Parameter", "b", "Name", "-", "Value", "n", "ExternalID", "n", "NData", "n")
-	sxirGrammar.TypeKinds["EntityDecl"] = rt.KindOf("EntityDecl", "")
-	sxirGrammar.DeclareStruct("Enumeration", "Values", "l")
-	sxirGrammar.TypeKinds["Enumeration"] = rt.KindOf("Enumeration", "")
-	sxirGrammar.DeclareStruct("ExternalID", "Public", "n", "System", "n")
-	sxirGrammar.TypeKinds["ExternalID"] = rt.KindOf("ExternalID", "")
-	sxirGrammar.DeclareStruct("Mixed", "Names", "l")
-	sxirGrammar.TypeKinds["Mixed"] = rt.KindOf("Mixed", "")
-	sxirGrammar.DeclareStruct("NameParticle", "Name", "-", "Occur", "n")
-	sxirGrammar.TypeKinds["NameParticle"] = rt.KindOf("NameParticle", "")
-	sxirGrammar.DeclareStruct("NotationDecl", "Name", "-", "ExternalID", "{ExternalID}")
-	sxirGrammar.TypeKinds["NotationDecl"] = rt.KindOf("NotationDecl", "")
-	sxirGrammar.DeclareStruct("NotationType", "Names", "l")
-	sxirGrammar.TypeKinds["NotationType"] = rt.KindOf("NotationType", "")
-	sxirGrammar.DeclareStruct("PI", "Target", "-", "Data", "n")
-	sxirGrammar.TypeKinds["PI"] = rt.KindOf("PI", "")
-	sxirGrammar.DeclareStruct("Sequence", "Items", "l", "Occur", "n")
-	sxirGrammar.TypeKinds["Sequence"] = rt.KindOf("Sequence", "")
-	sxirGrammar.DeclareStruct("XMLDecl", "Version", "-", "Encoding", "n", "Standalone", "n")
-	sxirGrammar.TypeKinds["XMLDecl"] = rt.KindOf("XMLDecl", "")
-	sxirGrammar.NodeTypes["AttValue"] = rt.NewNodeTypeKinds("AttValue")
-	sxirGrammar.NodeTypes["CDSect"] = rt.NewNodeTypeKinds("CDSect")
-	sxirGrammar.NodeTypes["CharData"] = rt.NewNodeTypeKinds("CharData")
-	sxirGrammar.NodeTypes["CharRef"] = rt.NewNodeTypeKinds("CharRef")
-	sxirGrammar.NodeTypes["Comment"] = rt.NewNodeTypeKinds("Comment")
-	sxirGrammar.NodeTypes["EncName"] = rt.NewNodeTypeKinds("EncName")
-	sxirGrammar.NodeTypes["EntityRef"] = rt.NewNodeTypeKinds("EntityRef")
-	sxirGrammar.NodeTypes["EntityValue"] = rt.NewNodeTypeKinds("EntityValue")
-	sxirGrammar.NodeTypes["Keyword"] = rt.NewNodeTypeKinds("Keyword")
-	sxirGrammar.NodeTypes["Name"] = rt.NewNodeTypeKinds("Name")
-	sxirGrammar.NodeTypes["Nmtoken"] = rt.NewNodeTypeKinds("Nmtoken")
-	sxirGrammar.NodeTypes["Occurrence"] = rt.NewNodeTypeKinds("Occurrence")
-	sxirGrammar.NodeTypes["PERef"] = rt.NewNodeTypeKinds("PERef")
-	sxirGrammar.NodeTypes["PIData"] = rt.NewNodeTypeKinds("PIData")
-	sxirGrammar.NodeTypes["PubidLiteral"] = rt.NewNodeTypeKinds("PubidLiteral")
-	sxirGrammar.NodeTypes["SystemLiteral"] = rt.NewNodeTypeKinds("SystemLiteral")
-	sxirGrammar.NodeTypes["Version"] = rt.NewNodeTypeKinds("Version")
-	sxirGrammar.NodeTypes["YesNo"] = rt.NewNodeTypeKinds("YesNo")
+	for _, s := range sxirStructs {
+		sxirGrammar.DeclareStruct(s[0], s[1:]...)
+		sxirGrammar.TypeKinds[s[0]] = rt.KindOf(s[0], "")
+	}
+	for _, t := range sxirNodeTypeNames {
+		sxirGrammar.NodeTypes[t[0]] = rt.NewNodeTypeKinds(t[1])
+	}
 	sxirGrammar.Starts = []string{"main"}
 	sxirGrammar.DefaultStart = "main"
 	sxirGrammar.NoBudgetControls = true

@@ -230,6 +230,15 @@ var rulesExtras = [...]ruleExtra{
 	{2, "", "Field", "", 0},
 }
 
+var sxirStructs = [][]string{
+	{"File", "Records", "l"},
+	{"Record", "Fields", "l"},
+}
+
+var sxirNodeTypeNames = [][2]string{
+	{"Field", "Field"},
+}
+
 var recRulesSpec = [...]ruleSpec{
 	{"main", &sh13, rt.RuleNovalue, 0, 0, 0},
 	{"record", &sh14, rt.RuleNovalue, 0, 0, 0},
@@ -282,11 +291,13 @@ func init() {
 		c.P.ActionMade(c, tn7, tfirst8)
 		return any(tn7), nil
 	}
-	sxirGrammar.DeclareStruct("File", "Records", "l")
-	sxirGrammar.TypeKinds["File"] = rt.KindOf("File", "")
-	sxirGrammar.DeclareStruct("Record", "Fields", "l")
-	sxirGrammar.TypeKinds["Record"] = rt.KindOf("Record", "")
-	sxirGrammar.NodeTypes["Field"] = rt.NewNodeTypeKinds("Field")
+	for _, s := range sxirStructs {
+		sxirGrammar.DeclareStruct(s[0], s[1:]...)
+		sxirGrammar.TypeKinds[s[0]] = rt.KindOf(s[0], "")
+	}
+	for _, t := range sxirNodeTypeNames {
+		sxirGrammar.NodeTypes[t[0]] = rt.NewNodeTypeKinds(t[1])
+	}
 	recRules = rt.NewRules(recRulesSpec[:], recRulesStrs[:], recRulesExtras[:])
 	sxirRecGrammar.SetRules(recRules, 0)
 	recRules[0].Body = e15

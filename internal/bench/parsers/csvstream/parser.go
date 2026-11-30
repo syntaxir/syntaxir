@@ -96,6 +96,15 @@ var rulesExtras = [...]ruleExtra{
 	{2, "", "Field", "", 0},
 }
 
+var sxirStructs = [][]string{
+	{"File", "Records", "l"},
+	{"Record", "Fields", "l"},
+}
+
+var sxirNodeTypeNames = [][2]string{
+	{"Field", "Field"},
+}
+
 func init() {
 	rules = rt.NewRules(rulesSpec[:], rulesStrs[:], rulesExtras[:])
 	sxirGrammar.SetRules(rules, 0)
@@ -139,11 +148,13 @@ func init() {
 	*streamRule = *rules[0]
 	streamRule.Scope = []string{"rs"}
 	streamRule.Body = e15
-	sxirGrammar.DeclareStruct("File", "Records", "l")
-	sxirGrammar.TypeKinds["File"] = rt.KindOf("File", "")
-	sxirGrammar.DeclareStruct("Record", "Fields", "l")
-	sxirGrammar.TypeKinds["Record"] = rt.KindOf("Record", "")
-	sxirGrammar.NodeTypes["Field"] = rt.NewNodeTypeKinds("Field")
+	for _, s := range sxirStructs {
+		sxirGrammar.DeclareStruct(s[0], s[1:]...)
+		sxirGrammar.TypeKinds[s[0]] = rt.KindOf(s[0], "")
+	}
+	for _, t := range sxirNodeTypeNames {
+		sxirGrammar.NodeTypes[t[0]] = rt.NewNodeTypeKinds(t[1])
+	}
 	sxirGrammar.Starts = []string{"main"}
 	sxirGrammar.DefaultStart = "main"
 }

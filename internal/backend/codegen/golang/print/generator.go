@@ -307,15 +307,15 @@ func printTables(p *Parser, params Params, t *execdata.Tables, h Hooks) (files [
 		}
 		fmt.Fprintf(&genGo.Init, "\tsxirGrammar.SetVars(%s, []any{%s})\n", goStrings(names), strings.Join(vals, ", "))
 	}
-	writeRunKeys(&genGo.Init, "sxirGrammar", prog)
+	writeRunKeys(&genGo.Vars, &genGo.Init, "sxirGrammar", prog)
 
 	if rec != nil && !opts.TypedOnly {
 		genGo.Init.WriteString("\tsxirRecGrammar.Share(sxirGrammar)\n")
-		writeRunKeys(&genGo.Init, "sxirRecGrammar", rec)
+		writeRunKeys(&genGo.Vars, &genGo.Init, "sxirRecGrammar", rec)
 	}
 	for _, t := range insertion {
 		fmt.Fprintf(&genGo.Init, "\t%s.Share(sxirGrammar)\n", t.grammar)
-		writeRunKeys(&genGo.Init, t.grammar, t.prog)
+		writeRunKeys(&genGo.Vars, &genGo.Init, t.grammar, t.prog)
 		fmt.Fprintf(&genGo.Init, "\tSetInsertion(%s, %s)\n", t.of, t.table)
 		if start != nil && opts.Stream && t.table == "insRules" {
 			genGo.Init.WriteString("\tSetInsertion([]*Rule{streamRule}, []*Rule{insStreamRule})\n")
@@ -1005,7 +1005,8 @@ func (g *Generator) rules() {
 		return // the recognizer and the traced copy share the struct fields
 	}
 	// Struct fields, used to detect references to undeclared fields at run time and to read the
-	// fields that a constructor left unset.
+	// fields that a constructor left unset. The declarations are data that one loop of the init
+	// function reads, so that the init function does not grow with the grammar's types.
 	var names []string
 	for name, spec := range g.Prog.Types {
 		if td, ok := spec.(*ast.TypeDef); ok && td.Struct() != nil {
@@ -1013,14 +1014,18 @@ func (g *Generator) rules() {
 		}
 	}
 	sort.Strings(names)
-	for _, name := range names {
-		sz := g.Prog.Run.StructZeroOf(name)
-		var fields []string
-		for _, f := range sz.Names {
-			fields = append(fields, fmt.Sprintf("%q, %q", f, sz.Zeros[f]))
+	if len(names) > 0 {
+		g.Vars.WriteString("// sxirStructs are the struct types of the grammar, each its name and then the name and zero of\n// each field, which the init function declares.\nvar sxirStructs = [][]string{\n")
+		for _, name := range names {
+			sz := g.Prog.Run.StructZeroOf(name)
+			var fields []string
+			for _, f := range sz.Names {
+				fields = append(fields, fmt.Sprintf("%q, %q", f, sz.Zeros[f]))
+			}
+			fmt.Fprintf(&g.Vars, "\t{%q%s},\n", name, joinPrefixed(fields))
 		}
-		fmt.Fprintf(init, "\tsxirGrammar.DeclareStruct(%q%s)\n", name, joinPrefixed(fields))
-		fmt.Fprintf(init, "\tsxirGrammar.TypeKinds[%q] = KindOf(%q, \"\")\n", name, name)
+		g.Vars.WriteString("}\n\n")
+		init.WriteString("\tfor _, s := range sxirStructs {\n\t\tsxirGrammar.DeclareStruct(s[0], s[1:]...)\n\t\tsxirGrammar.TypeKinds[s[0]] = KindOf(s[0], \"\")\n\t}\n")
 	}
 	// The kinds of the named node types, under their names and those of their aliases.
 	names = names[:0]
@@ -1028,8 +1033,13 @@ func (g *Generator) rules() {
 		names = append(names, name)
 	}
 	sort.Strings(names)
-	for _, name := range names {
-		fmt.Fprintf(init, "\tsxirGrammar.NodeTypes[%q] = NewNodeTypeKinds(%q)\n", name, g.Prog.Run.NodeKinds[name][0].Type)
+	if len(names) > 0 {
+		g.Vars.WriteString("// sxirNodeTypeNames are the named node types of the grammar, each a name or alias and its type,\n// whose kinds the init function makes.\nvar sxirNodeTypeNames = [][2]string{\n")
+		for _, name := range names {
+			fmt.Fprintf(&g.Vars, "\t{%q, %q},\n", name, g.Prog.Run.NodeKinds[name][0].Type)
+		}
+		g.Vars.WriteString("}\n\n")
+		init.WriteString("\tfor _, t := range sxirNodeTypeNames {\n\t\tsxirGrammar.NodeTypes[t[0]] = NewNodeTypeKinds(t[1])\n\t}\n")
 	}
 }
 
@@ -1782,14 +1792,22 @@ func joinPrefixed(items []string) string {
 	return ", " + strings.Join(items, ", ")
 }
 
-// writeRunKeys writes the calls that give the grammar g the keys of the run sites of prog that are
-// not free of the environment, by site, as the slots of their variables.
-func writeRunKeys(w *strings.Builder, g string, prog *common.Program) {
+// writeRunKeys writes to vars the table of the keys of the run sites of prog that are not free of the
+// environment, by site, as the slots of their variables, and to init the loop that gives them to the
+// grammar g. As data, the keys add nothing to the init function per site.
+func writeRunKeys(vars, init *strings.Builder, g string, prog *common.Program) {
 	keys := prog.Run.RunKeys
+	if len(keys) == 0 {
+		return
+	}
+	table := g + "RunKeys"
+	fmt.Fprintf(vars, "// %s are the run sites of %s that are not free of the environment, each with the\n// slots of its key and of the variables it binds, which the init function sets.\nvar %s = []struct {\n\tsite       int\n\tvars, bind []int\n}{\n", table, g, table)
 	for _, site := range slices.Sorted(maps.Keys(keys)) {
 		k := keys[site]
-		fmt.Fprintf(w, "\t%s.SetRunKey(%d, %s, %s)\n", g, site, goSlots(prog, k.Vars), goSlots(prog, k.Bind))
+		fmt.Fprintf(vars, "\t{%d, %s, %s},\n", site, goSlots(prog, k.Vars), goSlots(prog, k.Bind))
 	}
+	vars.WriteString("}\n\n")
+	fmt.Fprintf(init, "\tfor _, k := range %s {\n\t\t%s.SetRunKey(k.site, k.vars, k.bind)\n\t}\n", table, g)
 }
 
 // goSlots returns the Go expression of the slots of the variables names of prog, nil for none.

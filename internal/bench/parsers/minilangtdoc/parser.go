@@ -2064,6 +2064,32 @@ var lit91 = []rune("/")
 var lit92 = []rune("%")
 var lit94 = []rune("!")
 
+var sxirStructs = [][]string{
+	{"ArrayLit", "Elems", "l"},
+	{"Assign", "Target", "-", "Value", "-"},
+	{"Binary", "Left", "-", "Op", "-", "Right", "-"},
+	{"Block", "Body", "l"},
+	{"Call", "Fn", "-", "Args", "l"},
+	{"Cond", "Cond", "-", "Then", "-", "Else", "-"},
+	{"ExprStmt", "X", "-"},
+	{"Func", "Name", "-", "Params", "l", "Body", "{Block}"},
+	{"If", "Cond", "-", "Then", "{Block}", "Else", "n"},
+	{"Index", "X", "-", "Index", "-"},
+	{"Let", "Name", "-", "Value", "-"},
+	{"Member", "X", "-", "Name", "-"},
+	{"Program", "Body", "l"},
+	{"Return", "Value", "n"},
+	{"Unary", "Op", "-", "X", "-"},
+	{"While", "Cond", "-", "Body", "{Block}"},
+}
+
+var sxirNodeTypeNames = [][2]string{
+	{"Bool", "Bool"},
+	{"Ident", "Ident"},
+	{"Number", "Number"},
+	{"String", "String"},
+}
+
 func init() {
 	rules = rt.NewRules(rulesSpec[:], rulesStrs[:], rulesExtras[:])
 	sxirGrammar.SetRules(rules, 8)
@@ -2436,42 +2462,13 @@ func init() {
 	rules[37].Body = e53
 	rules[38].Body = e54
 	rules[39].Body = e55
-	sxirGrammar.DeclareStruct("ArrayLit", "Elems", "l")
-	sxirGrammar.TypeKinds["ArrayLit"] = rt.KindOf("ArrayLit", "")
-	sxirGrammar.DeclareStruct("Assign", "Target", "-", "Value", "-")
-	sxirGrammar.TypeKinds["Assign"] = rt.KindOf("Assign", "")
-	sxirGrammar.DeclareStruct("Binary", "Left", "-", "Op", "-", "Right", "-")
-	sxirGrammar.TypeKinds["Binary"] = rt.KindOf("Binary", "")
-	sxirGrammar.DeclareStruct("Block", "Body", "l")
-	sxirGrammar.TypeKinds["Block"] = rt.KindOf("Block", "")
-	sxirGrammar.DeclareStruct("Call", "Fn", "-", "Args", "l")
-	sxirGrammar.TypeKinds["Call"] = rt.KindOf("Call", "")
-	sxirGrammar.DeclareStruct("Cond", "Cond", "-", "Then", "-", "Else", "-")
-	sxirGrammar.TypeKinds["Cond"] = rt.KindOf("Cond", "")
-	sxirGrammar.DeclareStruct("ExprStmt", "X", "-")
-	sxirGrammar.TypeKinds["ExprStmt"] = rt.KindOf("ExprStmt", "")
-	sxirGrammar.DeclareStruct("Func", "Name", "-", "Params", "l", "Body", "{Block}")
-	sxirGrammar.TypeKinds["Func"] = rt.KindOf("Func", "")
-	sxirGrammar.DeclareStruct("If", "Cond", "-", "Then", "{Block}", "Else", "n")
-	sxirGrammar.TypeKinds["If"] = rt.KindOf("If", "")
-	sxirGrammar.DeclareStruct("Index", "X", "-", "Index", "-")
-	sxirGrammar.TypeKinds["Index"] = rt.KindOf("Index", "")
-	sxirGrammar.DeclareStruct("Let", "Name", "-", "Value", "-")
-	sxirGrammar.TypeKinds["Let"] = rt.KindOf("Let", "")
-	sxirGrammar.DeclareStruct("Member", "X", "-", "Name", "-")
-	sxirGrammar.TypeKinds["Member"] = rt.KindOf("Member", "")
-	sxirGrammar.DeclareStruct("Program", "Body", "l")
-	sxirGrammar.TypeKinds["Program"] = rt.KindOf("Program", "")
-	sxirGrammar.DeclareStruct("Return", "Value", "n")
-	sxirGrammar.TypeKinds["Return"] = rt.KindOf("Return", "")
-	sxirGrammar.DeclareStruct("Unary", "Op", "-", "X", "-")
-	sxirGrammar.TypeKinds["Unary"] = rt.KindOf("Unary", "")
-	sxirGrammar.DeclareStruct("While", "Cond", "-", "Body", "{Block}")
-	sxirGrammar.TypeKinds["While"] = rt.KindOf("While", "")
-	sxirGrammar.NodeTypes["Bool"] = rt.NewNodeTypeKinds("Bool")
-	sxirGrammar.NodeTypes["Ident"] = rt.NewNodeTypeKinds("Ident")
-	sxirGrammar.NodeTypes["Number"] = rt.NewNodeTypeKinds("Number")
-	sxirGrammar.NodeTypes["String"] = rt.NewNodeTypeKinds("String")
+	for _, s := range sxirStructs {
+		sxirGrammar.DeclareStruct(s[0], s[1:]...)
+		sxirGrammar.TypeKinds[s[0]] = rt.KindOf(s[0], "")
+	}
+	for _, t := range sxirNodeTypeNames {
+		sxirGrammar.NodeTypes[t[0]] = rt.NewNodeTypeKinds(t[1])
+	}
 	sxirGrammar.Starts = []string{"main"}
 	sxirGrammar.DefaultStart = "main"
 	trules = rt.NewTRules(rules)

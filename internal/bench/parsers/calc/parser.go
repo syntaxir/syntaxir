@@ -196,6 +196,15 @@ var lit16 = []rune("/")
 var lit17 = []rune("%")
 var lit20 = []rune("^")
 
+var sxirStructs = [][]string{
+	{"Binary", "Left", "-", "Op", "-", "Right", "-"},
+	{"Unary", "Op", "-", "X", "-"},
+}
+
+var sxirNodeTypeNames = [][2]string{
+	{"Number", "Number"},
+}
+
 var recRulesSpec = [...]ruleSpec{
 	{"main", &sh4, rt.RuleNovalue, 0, 0, 0},
 	{"expr", nil, rt.RuleMemo | rt.RuleNovalue | rt.RuleRec, 1, 0, 0},
@@ -283,11 +292,13 @@ func init() {
 			}, Value: sh5}}},
 	}
 	rules[1].Body = func(p *rt.Parser, min int) (*sxirvalue.Node, bool) { return p.OperatorsRuleParse(rules[1], min) }
-	sxirGrammar.DeclareStruct("Binary", "Left", "-", "Op", "-", "Right", "-")
-	sxirGrammar.TypeKinds["Binary"] = rt.KindOf("Binary", "")
-	sxirGrammar.DeclareStruct("Unary", "Op", "-", "X", "-")
-	sxirGrammar.TypeKinds["Unary"] = rt.KindOf("Unary", "")
-	sxirGrammar.NodeTypes["Number"] = rt.NewNodeTypeKinds("Number")
+	for _, s := range sxirStructs {
+		sxirGrammar.DeclareStruct(s[0], s[1:]...)
+		sxirGrammar.TypeKinds[s[0]] = rt.KindOf(s[0], "")
+	}
+	for _, t := range sxirNodeTypeNames {
+		sxirGrammar.NodeTypes[t[0]] = rt.NewNodeTypeKinds(t[1])
+	}
 	recRules = rt.NewRules(recRulesSpec[:], recRulesStrs[:], recRulesExtras[:])
 	sxirRecGrammar.SetRules(recRules, 1)
 	recRules[0].Body = e22

@@ -372,6 +372,13 @@ var rulesStrs = [...][]string{
 
 var rulesExtras = [...]ruleExtra{}
 
+var sxirGrammarRunKeys = []struct {
+	site       int
+	vars, bind []int
+}{
+	{1, []int{0}, nil},
+}
+
 var scope20 = []string{"n"}
 
 func init() {
@@ -383,7 +390,9 @@ func init() {
 	sxirGrammar.Starts = []string{"doc"}
 	sxirGrammar.DefaultStart = "doc"
 	sxirGrammar.SetVars([]string{"k"}, []any{""})
-	sxirGrammar.SetRunKey(1, []int{0}, nil)
+	for _, k := range sxirGrammarRunKeys {
+		sxirGrammar.SetRunKey(k.site, k.vars, k.bind)
+	}
 	trules = rt.NewTRules(rules)
 	defer tinit()
 	trules[0].Entry = s0

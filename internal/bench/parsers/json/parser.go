@@ -315,6 +315,19 @@ var rulesExtras = [...]ruleExtra{
 	{16, "", "Null", "", 0},
 }
 
+var sxirStructs = [][]string{
+	{"Array", "Elements", "l"},
+	{"Member", "Key", "-", "Value", "-"},
+	{"Object", "Members", "l"},
+}
+
+var sxirNodeTypeNames = [][2]string{
+	{"Bool", "Bool"},
+	{"Null", "Null"},
+	{"Number", "Number"},
+	{"String", "String"},
+}
+
 var recRulesSpec = [...]ruleSpec{
 	{"main", &sh30, rt.RuleNovalue, 0, 0, 0},
 	{"value", &sh31, rt.RuleMemo | rt.RuleNovalue | rt.RuleRec, 1, 0, 0},
@@ -435,16 +448,13 @@ func init() {
 	rules[7].Action = func(c *rt.ActCtx) (any, any) {
 		return c.Cap(0), nil
 	}
-	sxirGrammar.DeclareStruct("Array", "Elements", "l")
-	sxirGrammar.TypeKinds["Array"] = rt.KindOf("Array", "")
-	sxirGrammar.DeclareStruct("Member", "Key", "-", "Value", "-")
-	sxirGrammar.TypeKinds["Member"] = rt.KindOf("Member", "")
-	sxirGrammar.DeclareStruct("Object", "Members", "l")
-	sxirGrammar.TypeKinds["Object"] = rt.KindOf("Object", "")
-	sxirGrammar.NodeTypes["Bool"] = rt.NewNodeTypeKinds("Bool")
-	sxirGrammar.NodeTypes["Null"] = rt.NewNodeTypeKinds("Null")
-	sxirGrammar.NodeTypes["Number"] = rt.NewNodeTypeKinds("Number")
-	sxirGrammar.NodeTypes["String"] = rt.NewNodeTypeKinds("String")
+	for _, s := range sxirStructs {
+		sxirGrammar.DeclareStruct(s[0], s[1:]...)
+		sxirGrammar.TypeKinds[s[0]] = rt.KindOf(s[0], "")
+	}
+	for _, t := range sxirNodeTypeNames {
+		sxirGrammar.NodeTypes[t[0]] = rt.NewNodeTypeKinds(t[1])
+	}
 	recRules = rt.NewRules(recRulesSpec[:], recRulesStrs[:], recRulesExtras[:])
 	sxirRecGrammar.SetRules(recRules, 3)
 	recRules[0].Body = e34

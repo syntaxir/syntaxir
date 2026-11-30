@@ -188,6 +188,10 @@ var rulesStrs = [...][]string{
 
 var rulesExtras = [...]ruleExtra{}
 
+var sxirStructs = [][]string{
+	{"Item", "Text", "-", "Children", "l"},
+}
+
 var scope16 = []string{}
 
 var recRulesSpec = [...]ruleSpec{
@@ -208,6 +212,20 @@ var recRulesStrs = [...][]string{
 }
 
 var recRulesExtras = [...]ruleExtra{}
+
+var sxirGrammarRunKeys = []struct {
+	site       int
+	vars, bind []int
+}{
+	{1, []int{0}, nil},
+}
+
+var sxirRecGrammarRunKeys = []struct {
+	site       int
+	vars, bind []int
+}{
+	{1, []int{0}, nil},
+}
 
 func init() {
 	rules = rt.NewRules(rulesSpec[:], rulesStrs[:], rulesExtras[:])
@@ -249,8 +267,10 @@ func init() {
 	rules[3].Action = func(c *rt.ActCtx) (any, any) {
 		return c.Cap(1), nil
 	}
-	sxirGrammar.DeclareStruct("Item", "Text", "-", "Children", "l")
-	sxirGrammar.TypeKinds["Item"] = rt.KindOf("Item", "")
+	for _, s := range sxirStructs {
+		sxirGrammar.DeclareStruct(s[0], s[1:]...)
+		sxirGrammar.TypeKinds[s[0]] = rt.KindOf(s[0], "")
+	}
 	recRules = rt.NewRules(recRulesSpec[:], recRulesStrs[:], recRulesExtras[:])
 	sxirRecGrammar.SetRules(recRules, 1)
 	recRules[0].Body = e15
@@ -260,9 +280,13 @@ func init() {
 	sxirGrammar.Starts = []string{"main"}
 	sxirGrammar.DefaultStart = "main"
 	sxirGrammar.SetVars([]string{"indent"}, []any{0})
-	sxirGrammar.SetRunKey(1, []int{0}, nil)
+	for _, k := range sxirGrammarRunKeys {
+		sxirGrammar.SetRunKey(k.site, k.vars, k.bind)
+	}
 	sxirRecGrammar.Share(sxirGrammar)
-	sxirRecGrammar.SetRunKey(1, []int{0}, nil)
+	for _, k := range sxirRecGrammarRunKeys {
+		sxirRecGrammar.SetRunKey(k.site, k.vars, k.bind)
+	}
 	trules = rt.NewTRules(rules)
 	defer tinit()
 	trules[0].Entry = u0

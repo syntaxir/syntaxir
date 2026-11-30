@@ -191,6 +191,11 @@ var rulesStrs = [...][]string{
 
 var rulesExtras = [...]ruleExtra{}
 
+var sxirStructs = [][]string{
+	{"Doc", "Lines", "l"},
+	{"Line", "N", "i", "Total", "i", "Long", "i", "Longest", "s", "Wide", "b"},
+}
+
 var recRulesSpec = [...]ruleSpec{
 	{"main", &sh8, rt.RuleNovalue, 0, 0, 0},
 	{"line", &sh9, rt.RuleNovalue, 0, 0, 0},
@@ -448,10 +453,10 @@ func init() {
 		return any(tn90), nil
 	}
 	rules[2].Body = e7
-	sxirGrammar.DeclareStruct("Doc", "Lines", "l")
-	sxirGrammar.TypeKinds["Doc"] = rt.KindOf("Doc", "")
-	sxirGrammar.DeclareStruct("Line", "N", "i", "Total", "i", "Long", "i", "Longest", "s", "Wide", "b")
-	sxirGrammar.TypeKinds["Line"] = rt.KindOf("Line", "")
+	for _, s := range sxirStructs {
+		sxirGrammar.DeclareStruct(s[0], s[1:]...)
+		sxirGrammar.TypeKinds[s[0]] = rt.KindOf(s[0], "")
+	}
 	recRules = rt.NewRules(recRulesSpec[:], recRulesStrs[:], recRulesExtras[:])
 	sxirRecGrammar.SetRules(recRules, 0)
 	recRules[0].Body = e11
