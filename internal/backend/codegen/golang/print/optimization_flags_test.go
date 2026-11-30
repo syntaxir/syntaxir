@@ -43,6 +43,16 @@ rule word = [a-z]+
 rule lit = "a" / "ab" / "abc" / "abcd" / "abcde" / "abcdef" / "日本" / "日本語日本語"
 `, Inputs: []string{"a ab abc abcd abcde abcdef", "abcdefg", "日本 日本語日本語", "日本語", "ab abc", "abcd abcd", "", "x", "abcde"}},
 		{Name: "concat fusion", Src: codegentest.ConcatFusion, Inputs: []string{"", ";;", "a;b;c", "a,b;a,bb;xy", "a;a,;x", "a,b,c;ab,c,d;xyz", "a;b;", "a,b;a;\xff"}},
+		// The lines of an Operators Rule and a left-recursion leader are scopes without captures that
+		// open frames, which the setting empty-scopes decides.
+		{Name: "empty scopes", Src: `rule main = (e ";" l ";")* $$
+rule e = #operators {
+    operand "a"
+    operand "(" e ")"
+    level { infix left "+" }
+}
+rule l = l "b" / "b"
+`, Inputs: []string{"a;b;", "a+(a+a)+a;bbb;", "(a;b;", "a+;b;", "a;;", "", "a;b;a+a;bb;", "((a));b"}},
 	}
 	rng := rand.New(rand.NewSource(7))
 	for i := range cases {
@@ -75,6 +85,7 @@ var optimizationTests = map[string]string{
 	"class-tables":           "",
 	"inline-literals":        "",
 	"plain-calls":            "",
+	"empty-scopes":           "",
 	"concat-fusion":          "",
 	"class-forms":            "TestBuildSettingsKeepTheEngines (internal/testing/opttest)",
 	"typed-direct-rules":     "",
@@ -239,7 +250,7 @@ func TestOutputChangingFlagChecks(t *testing.T) {
 // and the profiles over it are valid, and the profiles resolve to the values they declare.
 func TestRegistryOfTheGenerators(t *testing.T) {
 	want := []string{
-		"plain-calls", "dispatch", "guards", "outline", "scans",
+		"empty-scopes", "plain-calls", "dispatch", "guards", "outline", "scans",
 		"concat-fusion", "field-compare", "text-dispatch",
 		"class-runs", "class-tables", "guarded-classes", "inline-literals", "terminals",
 		"ts-merged-records", "ts-tested-inits",

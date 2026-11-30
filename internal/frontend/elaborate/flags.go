@@ -10,5 +10,9 @@ func init() {
 			Tradeoff:  "A direct call of the body against the memo decision, capture frame and generic dispatch of every call",
 			Mechanism: "M050", Record: 153, Backends: pass.Engines | pass.Generated,
 			Witnesses: []string{"guards"}},
+		pass.Flag{Name: EmptyScopes, Kind: pass.KindBuild, Default: 1, Doc: "share one empty frame among the frames of scopes without captures",
+			Tradeoff:  "One frame that is never written against a frame of its own for each evaluation of a scope without captures",
+			Mechanism: "A270", Record: 161, Backends: pass.Engines | pass.Generated,
+			Witnesses: []string{"equal bodies"}},
 	)
 }

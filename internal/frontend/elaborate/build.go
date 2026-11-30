@@ -26,6 +26,7 @@ package elaborate
 
 import (
 	"fmt"
+	"strconv"
 
 	"syntaxir.dev/sxir/internal/cancel"
 	"syntaxir.dev/sxir/internal/frontend/astinspect"
@@ -47,7 +48,7 @@ func CoreFrom(prog Program, origin bool) (*core.Module, error) {
 }
 
 // The optimizations that the build of the Core IR decides, by the names of their flags. Each is
-// decided per rule (Decide, RuleSite). A site is asked about only where the program's facts allow the
+// decided per rule (Decide, RuleSite) or per scope (ScopeSite). A site is asked about only where the program's facts allow the
 // optimization; one that is decided off builds the general form. Which calls evaluate value-free
 // twins, in a rule body or an Operators Rule line whose value is unused or in the element of a
 // projected repetition, is not among them: the specification defines it, and the units of a parse
@@ -57,7 +58,30 @@ const (
 	// has no captures (check.Rule.PlainOK): its calls leave out the call protocol. Off, every call of
 	// the rule goes through the call protocol.
 	PlainCalls = "plain-calls"
+	// EmptyScopes lets the frames of a scope without slots share one empty frame, which is never
+	// written: a rule that its calls evaluate through the call protocol, an Operators Rule line and
+	// the element of a repetition. Off, each of them opens a frame of its own (core.Rule.FreshFrame,
+	// core.OpLine.FreshFrame, core.Repeat.FreshFrame), with the same results and units.
+	EmptyScopes = "empty-scopes"
 )
+
+// ScopeSite is the site of an optimization decided per capture scope: the rule, and the part of the
+// rule whose scope it is, "" for the rule's own scope, "lineN" for the Nth operand or operator line
+// of an Operators Rule, operand lines first, and "repeatN" for the Nth
+// repetition of the rule with a scope of its own, in the order the build meets them, counted from 1.
+// They label the decision as the rule and the part (pipe.LabeledSite), such as "expr/line2".
+type ScopeSite struct {
+	Rule RuleSite
+	Part string
+}
+
+// SiteLabel is the name of the rule and the part.
+func (s ScopeSite) SiteLabel() string {
+	if s.Part == "" {
+		return s.Rule.Name
+	}
+	return s.Rule.Name + "/" + s.Part
+}
 
 // RuleSite is the site of an optimization decided per rule: the ID of the rule in the module, and
 // its name, which labels the decision (pipe.LabeledSite).
@@ -69,7 +93,8 @@ type RuleSite struct {
 // SiteLabel is the name of the rule.
 func (s RuleSite) SiteLabel() string { return s.Name }
 
-// Decide decides one site of the optimization named param (PlainCalls): whether the site gets it.
+// Decide decides one site of the optimization named param (PlainCalls, EmptyScopes): whether the
+// site gets it.
 // The build asks once per site, in the order of the rules. A nil Decide gives every site its
 // optimization.
 type Decide func(param string, site any) bool
@@ -200,6 +225,9 @@ type coreBuilder struct {
 	looks int
 	// resumes is the number of resumable repetitions built (core.Repeat.Resume).
 	resumes int
+	// scoped is the number of the repetitions of the current rule with a scope of its own built so
+	// far, which numbers their sites (ScopeSite).
+	scoped int
 	// missing numbers the #missing attributes (core.Missing.Site).
 	missing map[*ast.Attribute]int
 	// streaming reports that the repetition being built delivers stream elements (core.Stream).
@@ -305,13 +333,19 @@ func (b *coreBuilder) allows(param string, site any) bool {
 	return b.decide == nil || b.decide(param, site)
 }
 
+// freshFrame reports whether the frames of the scope of the part of the current rule with the slots
+// names are fresh: the scope has no slots and its site does not share the empty frame (EmptyScopes).
+func (b *coreBuilder) freshFrame(names []string, part string) bool {
+	return len(names) == 0 && !b.allows(EmptyScopes, ScopeSite{RuleSite{b.cur.ID, b.cur.Name}, part})
+}
+
 // valueFree reports whether the body of the rule r runs value-free: the rule is value-free, or its
 // action leaves the body's value unused, so that the calls of the body whose values are not used
 // evaluate the value-free twins (spec/runtime/parsing.md, Evaluations of Rules).
 func (b *coreBuilder) valueFree(r *Rule) bool { return r.ValueUnused }
 
 func (b *coreBuilder) rule(r *Rule) (*core.Rule, error) {
-	b.cur = r
+	b.cur, b.scoped = r, 0
 	lean := b.valueFree(r)
 	cr := &core.Rule{ID: r.ID, Name: r.Name, Where: r.WhereName(), Want: !lean}
 	if b.rec != nil && !r.Novalue {
@@ -332,6 +366,8 @@ func (b *coreBuilder) rule(r *Rule) (*core.Rule, error) {
 			b.origin[body] = o
 		}
 		cr.Body = body
+		// A call through the call protocol opens the rule's frame, which has no slots.
+		cr.FreshFrame = !plain && b.freshFrame(nil, "")
 		cr.Finish = core.Finish{Kind: core.FinishSplice}
 		if r.Action != nil && !r.Novalue {
 			// The whole-rule action runs once per call on the folded value, $value.
@@ -378,6 +414,7 @@ func (b *coreBuilder) rule(r *Rule) (*core.Rule, error) {
 		cr.Finish.Kind = core.FinishScope
 	}
 	cr.Scope = s.slots()
+	cr.FreshFrame = !plain && b.freshFrame(s.names, "")
 	return cr, nil
 }
 
@@ -385,12 +422,14 @@ func (b *coreBuilder) operatorsRule(e *ast.OperatorsRule) (*core.OperatorsRule, 
 	o := &core.OperatorsRule{}
 	var err error
 	if e.Skip != nil {
-		if o.Skip, err = b.opLine(e.Skip, nil, false, true); err != nil {
+		if o.Skip, err = b.opLine(e.Skip, nil, false, true, ""); err != nil {
 			return nil, err
 		}
 	}
+	line := 0
+	part := func() string { line++; return "line" + strconv.Itoa(line) }
 	for _, x := range e.Operands {
-		l, err := b.opLine(x.Expr, x.Action, false, false)
+		l, err := b.opLine(x.Expr, x.Action, false, false, part())
 		if err != nil {
 			return nil, err
 		}
@@ -399,7 +438,7 @@ func (b *coreBuilder) operatorsRule(e *ast.OperatorsRule) (*core.OperatorsRule, 
 	id := 0
 	for i, level := range e.Levels {
 		for _, x := range level.Operators {
-			l, err := b.opLine(x.Expr, x.Action, true, false)
+			l, err := b.opLine(x.Expr, x.Action, true, false, part())
 			if err != nil {
 				return nil, err
 			}
@@ -413,8 +452,9 @@ func (b *coreBuilder) operatorsRule(e *ast.OperatorsRule) (*core.OperatorsRule, 
 // opLine builds an Operators Rule line, the skip line if skip. The skip line, the lines of a
 // value-free rule and the lines whose action leaves their value unused are matched without values,
 // so that their calls whose values are not used evaluate the value-free twins
-// (spec/runtime/parsing.md, Evaluations of Rules).
-func (b *coreBuilder) opLine(e ast.Expr, action ast.ActionExpr, operator, skip bool) (*core.OpLine, error) {
+// (spec/runtime/parsing.md, Evaluations of Rules). part names the line in the site of its scope
+// (ScopeSite).
+func (b *coreBuilder) opLine(e ast.Expr, action ast.ActionExpr, operator, skip bool, part string) (*core.OpLine, error) {
 	var locals []string
 	if operator {
 		locals = []string{"lhs", "rhs", "op"}
@@ -441,6 +481,8 @@ func (b *coreBuilder) opLine(e ast.Expr, action ast.ActionExpr, operator, skip b
 		}
 	}
 	l.Scope = s.slots()
+	// The skip line runs in the frame of the line that it precedes, and opens none of its own.
+	l.FreshFrame = !skip && b.freshFrame(s.names, part)
 	return l, nil
 }
 
@@ -802,6 +844,8 @@ func (b *coreBuilder) repeat(e *ast.Repeat, s *coreScope, build bool, field stri
 	es := s
 	if field != "" || check.ElementScoped(e.Expr) {
 		es = b.scope(coreLayout(b.cur, b.proj, e.Expr, build && field == "").names, e.Expr)
+		b.scoped++
+		n.FreshFrame = b.freshFrame(es.names, "repeat"+strconv.Itoa(b.scoped))
 	}
 	x, err := b.expr(e.Expr, es, build && field == "")
 	if err != nil {

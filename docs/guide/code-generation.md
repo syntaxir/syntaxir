@@ -333,6 +333,7 @@ table changes output yet:
 <!-- generated:flags -->
 | Name | Kind | Default | What it does and what it costs |
 | --- | --- | --- | --- |
+| `empty-scopes` | build | on | Share one empty frame among the frames of scopes without captures. One frame that is never written against a frame of its own for each evaluation of a scope without captures |
 | `plain-calls` | build | on | Call a rule that is neither memoized nor captures without the call protocol. A direct call of the body against the memo decision, capture frame and generic dispatch of every call |
 | `dispatch` | pass | on | Keep the guards of the alternatives whose skip leaves what their evaluation would. Off, the parser tries every alternative, as with `-no-opt guards` |
 | `guards` | pass | on | Skip an alternative when the next character cannot start it. One read of the next character per choice against the attempts of alternatives that cannot match, and a little more code per choice |

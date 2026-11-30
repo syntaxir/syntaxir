@@ -15,7 +15,7 @@ Each stable ID uses a category letter and a three-digit number: `E` (value elisi
 The registry of optimizations in the compiler is the source of this index ([design record 080](../design/records/080-optimization-management.md)). The tables between the generated markers are written by `go generate ./internal/optcatalog` from the registry, the profiles and the records, and a test fails when they differ. Each mechanism is classified either as an optimization, which has a control and is listed under Optimization Mechanisms, or as an [implementation design](../design/implementation/README.md), which has no control and is described in the design pages; [Former Mechanism IDs](#former-mechanism-ids) maps the IDs that left the index.
 
 <!-- generated:counts -->
-Unclassified mechanisms: 0. Experiment mechanisms, off by default: 1. Optimization mechanisms without a control: 18. Optimization mechanisms with backends that no control reaches: 4. All are 0 at a release.
+Unclassified mechanisms: 0. Experiment mechanisms, off by default: 1. Optimization mechanisms without a control: 17. Optimization mechanisms with backends that no control reaches: 4. All are 0 at a release.
 <!-- /generated:counts -->
 
 ### Optimization Mechanisms
@@ -46,7 +46,7 @@ A backend cell is `✓` where the mechanism acts on every parser of the backend,
 | [A240](mechanisms/A240-stream-vm-stack-cleanup.md) | Stream VM Stack Cleanup | Streams of the VMs | — | ✓ | ✓ | — | — | — | — | `sxir_reference_stream_stack` (reference) |
 | [A250](mechanisms/A250-typed-object-slabs.md) | Typed Object Slabs | Typed Go output | — | — | — | — | — | ✓ | — | `typed-object-slabs` |
 | [A260](mechanisms/A260-typed-list-slabs.md) | Typed List Slabs | Typed Go output | — | — | — | — | — | ✓ | — | `typed-list-slabs` |
-| [A270](mechanisms/A270-shared-empty-capture-frame.md) | Shared Empty Capture Frame | Scopes without captures | Partial | Partial | Partial | Partial | Partial | Partial | Partial | none yet |
+| [A270](mechanisms/A270-shared-empty-capture-frame.md) | Shared Empty Capture Frame | Scopes without captures | Partial | Partial | Partial | Partial | Partial | Partial | Partial | `empty-scopes` |
 | [A280](mechanisms/A280-typed-chunk-growth.md) | Typed Chunk Growth | Typed Go output | — | — | — | — | — | ✓ | — | `typed-chunk-growth` |
 | [E060](mechanisms/E060-concat-input-fusion.md) | Concat Input Fusion | Eligible inputs of concat | Partial | Partial | Partial | Partial | Partial | Partial | Partial | `concat-fusion` |
 | [G010](mechanisms/G010-generated-helper-sharing.md) | Generated Helper Sharing | Generated parsers with exactly equal bodies | — | — | — | Partial | Partial | Partial | Partial | `method-sharing` |
@@ -93,6 +93,7 @@ The settings are the same-source controls of the optimizations: the flags of `-o
 <!-- generated:settings -->
 | Setting | Mechanism | Kind | State | Backends | Record |
 |:--|:--|:--|:--|:--|:--|
+| `empty-scopes` | A270 | build | adopted (speed, memory, size) | closure, recursive VM, iterative VM, Go Node, Go recognizer, typed Go, TypeScript | [161](logs/161-the-empty-scopes-setting.md) |
 | `plain-calls` | M050 | build | adopted (speed, memory, size) | closure, recursive VM, iterative VM, Go Node, Go recognizer, typed Go, TypeScript | [153](logs/153-the-plain-calls-setting.md) |
 | `dispatch` | M010 | pass | adopted (speed, memory, size) | recursive VM, iterative VM, Go Node, Go recognizer, typed Go, TypeScript | [141](logs/141-dispatch-of-kept-guards.md) |
 | `guards` | M010 | pass | adopted (speed, memory, size) | closure, recursive VM, iterative VM, Go Node, Go recognizer, typed Go, TypeScript | [136](logs/136-measured-effect-of-the-generation-flags.md) |

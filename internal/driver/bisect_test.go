@@ -278,3 +278,35 @@ func firstDiff(a, b string) string {
 	}
 	return "(equal)"
 }
+
+// The setting empty-scopes is decided per scope without slots that opens a frame, labeled by the rule
+// and the part of the rule: the rule's own scope where its calls go through the call protocol (the
+// leader L; the plain rules are no sites), the lines of an Operators Rule, operand lines first (the
+// second operand has a capture, so it is no site), and a repetition with a scope of its own, which
+// a recognizer's element has without slots since it builds no values. Each is asked once, in the
+// order the build meets them.
+func TestEmptyScopesDecisions(t *testing.T) {
+	t.Parallel()
+	src := "@start\nrule main = L e r !.\nrule L = L \"l\" / \"l\"\nrule e = #operators {\n    operand \"a\"\n    operand d:[0-9]+ => $d\n    level { infix left \"+\" }\n}\nrule r = xs:(x:\"q\" y:\"w\")* => len($xs)\n"
+	p, err := checkSource(t, src, common.CompileOptions{}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	speed, err := GenSettings(common.GenOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	beyond := 1 << 30
+	tg := Target{Backend: result.Go, Gen: common.GenOptions{Module: "example.com/p", Lib: common.LibEmbed, LibGo: libsrc.FS, Recognize: true}}
+	_, log := bisectCompile(t, p, speed, &beyond, tg)
+	var got []string
+	for _, line := range strings.Split(log, "\n") {
+		if f := strings.Fields(line); len(f) == 5 && f[3] == "elaborate/empty-scopes" {
+			got = append(got, f[4])
+		}
+	}
+	want := []string{"[rules/L]", "[rules/e/line1]", "[rules/e/line3]", "[recRules/L]", "[recRules/e/line1]", "[recRules/e/line2]", "[recRules/e/line3]", "[recRules/r/repeat1]"}
+	if strings.Join(got, " ") != strings.Join(want, " ") {
+		t.Errorf("the empty-scopes decisions are\n%v\nwant\n%v\nlog:\n%s", got, want, log)
+	}
+}

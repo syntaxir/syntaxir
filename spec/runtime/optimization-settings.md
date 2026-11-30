@@ -16,11 +16,12 @@ off. A **profile** is a fixed set of values of the optimizations.
 
 ### The Setting of Each Backend
 
-The closure engine and the bytecode VMs build their parsers under the Core passes (kind `pass`) of the setting, so
-turning one off changes how they parse, and the bytecode VMs also run the Flow passes for the forms of their
-bytecode. The recognizer and the missing-token insertion program that a parser derives build under its setting.
-The generators apply every kind. A [compiled grammar](compiled-grammars.md) holds the bytecode that the setting of
-its compilation built; loading it builds nothing, so it takes no setting.
+The closure engine and the bytecode VMs build their parsers under the choices of the build of the Core IR (kind
+`build`) and the Core passes (kind `pass`) of the setting, so turning one off changes how they parse, and the
+bytecode VMs also run the Flow passes for the forms of their bytecode. The recognizer and the missing-token
+insertion program that a parser derives build under its setting. The generators apply every kind. A [compiled
+grammar](compiled-grammars.md) holds the bytecode that the setting of its compilation built; loading it builds
+nothing, so it takes no setting.
 
 ### Kinds
 

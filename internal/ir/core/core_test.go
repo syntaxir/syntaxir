@@ -528,6 +528,26 @@ func TestVerifyRejects(t *testing.T) {
 		{"missing without literal", func() *Module {
 			return module(rule(0, "a", &Missing{Lit: &Lit{}}))
 		}, "missing without literal"},
+		{"fresh frame of a rule with slots", func() *Module {
+			r := rule(0, "a", &Capture{Slot: 0, Name: "x", Body: lit("a")}, "x")
+			r.FreshFrame = true
+			return module(r)
+		}, "scope [x] with slots marks its frames fresh"},
+		{"fresh frame of a line with slots", func() *Module {
+			o := &OperatorsRule{Operands: []*OpLine{{Body: &Capture{Slot: 0, Name: "x", Body: lit("a")}, Scope: slots("x"), FreshFrame: true}}}
+			return module(rule(0, "a", o))
+		}, "scope [x] with slots marks its frames fresh"},
+		{"fresh frame of a skip", func() *Module {
+			o := &OperatorsRule{Skip: &OpLine{Body: lit(" "), FreshFrame: true}, Operands: []*OpLine{{Body: lit("a")}}}
+			return module(rule(0, "a", o))
+		}, "the skip line, which opens no frame, marks its frames fresh"},
+		{"fresh frame of a repetition without a scope", func() *Module {
+			return module(rule(0, "a", &Repeat{Max: -1, Body: lit("a"), FreshFrame: true}))
+		}, "repetition without a scope of its own marks its frames fresh"},
+		{"fresh frame of a repetition with slots", func() *Module {
+			body := &Repeat{Max: -1, Scope: slots("x"), Body: &Capture{Slot: 0, Name: "x", Body: lit("a")}, FreshFrame: true}
+			return module(rule(0, "a", body))
+		}, "scope [x] with slots marks its frames fresh"},
 		{"slot of an operators rule line", func() *Module {
 			// The rule has the slot, but the line's own scope does not.
 			o := &OperatorsRule{Operands: []*OpLine{{Body: &Capture{Slot: 0, Name: "x", Body: lit("a")}}}}
@@ -698,6 +718,15 @@ func TestVerifyAccepts(t *testing.T) {
 	c.Alts[0].GuardedClass = true
 	if err := Verify(m); err != nil {
 		t.Fatal(err)
+	}
+	// Scopes without slots may have frames of their own: a rule's, an Operators Rule line's and a
+	// repetition element's.
+	o := &OperatorsRule{Operands: []*OpLine{{Body: lit("a"), FreshFrame: true}}}
+	fresh := module(rule(0, "a", o), rule(1, "b", &Repeat{Max: -1, Scope: []Slot{}, Body: lit("b"), FreshFrame: true}))
+	fresh.Rules[1].FreshFrame = true
+	Analyze(fresh)
+	if err := Verify(fresh); err != nil {
+		t.Fatalf("fresh frames: %v", err)
 	}
 	// The same module, typed.
 	m.Typed = true

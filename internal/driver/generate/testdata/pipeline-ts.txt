@@ -9,7 +9,7 @@ pipeline program -> output {
     with reach=none {
       each ts-tables {
         shared core-config {
-          elaborate![plain-calls]
+          elaborate![plain-calls,empty-scopes]
           slot core-passes {
             guards
             scans
