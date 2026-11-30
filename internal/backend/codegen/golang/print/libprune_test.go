@@ -1,10 +1,15 @@
 package print
 
 import (
+	"bytes"
+	"fmt"
 	goast "go/ast"
+	"go/format"
 	goparser "go/parser"
 	"go/token"
 	"io/fs"
+	"path"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -157,10 +162,35 @@ func TestImplicitMethodsCoverCore(t *testing.T) {
 	}
 }
 
-// dropUnusedImports cuts whole lines and leaves at most one blank line, between two groups, in the
-// import blocks that it shortens: a cut that leaves indentation, a trailing comment or the blank
-// line of an emptied group behind splits or pads the import group (the import rule of
-// docs/development.md, "Go Style").
+// writeAll writes src, a formatted file, through the writer of a pruning that keeps all its
+// declarations and drops the imports that they do not select from (libAnalysis.write), and through the
+// reference that formats the file instead (dropUnusedImportsReference). It fails the test unless the two
+// agree.
+func writeAll(t *testing.T, src string) string {
+	t.Helper()
+	a, err := parseLibUnits([]libFile{{"x.go", []byte(src)}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	kept := map[*libUnit]bool{}
+	for _, u := range a.units {
+		kept[u] = true
+	}
+	got := a.write(kept)
+	want, err := dropUnusedImportsReference("x.go", []byte(src))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || !bytes.Equal(got[0].data, want) {
+		t.Fatalf("the writer and the reference differ:\n%s\nreference:\n%s", got[0].data, want)
+	}
+	return string(want)
+}
+
+// The writer cuts whole lines and leaves at most one blank line, between two groups, in the import
+// blocks that it shortens: a cut that leaves indentation, a trailing comment or the blank line of an
+// emptied group behind splits or pads the import group (the import rule of docs/development.md, "Go
+// Style").
 func TestDropUnusedImportsKeepsGroups(t *testing.T) {
 	t.Parallel()
 	const body = "\nvar _, _ = fmt.Sprint, strings.ToUpper\n" // the source never names os
@@ -172,15 +202,13 @@ func TestDropUnusedImportsKeepsGroups(t *testing.T) {
 		{"trailing comment goes with the import", "import (\n\t\"fmt\"\n\t\"os\" // for the tests\n\t\"strings\"\n)\n", "import (\n\t\"fmt\"\n\t\"strings\"\n)\n"},
 		{"trailing comment of an emptied group", "import (\n\t\"os\" // for the tests\n\n\t\"fmt\"\n)\n", "import (\n\t\"fmt\"\n)\n"},
 		{"single import", "import \"os\"\nimport \"fmt\"\nimport \"strings\"\n", "import \"fmt\"\nimport \"strings\"\n"},
+		{"block emptied", "import (\n\t\"os\"\n)\n", "import ()\n"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			got, err := dropUnusedImports("x.go", []byte("package x\n\n"+c.src+body))
-			if err != nil {
-				t.Fatal(err)
-			}
+			got := writeAll(t, "package x\n\n"+c.src+body)
 			want := "package x\n\n" + c.want + body
-			if string(got) != want {
+			if got != want {
 				t.Errorf("got:\n%s\nwant:\n%s", got, want)
 			}
 		})
@@ -192,11 +220,156 @@ func TestDropUnusedImportsKeepsGroups(t *testing.T) {
 func TestDropUnusedImportsLeavesOtherText(t *testing.T) {
 	t.Parallel()
 	src := "package x\n\nimport (\n\t\"fmt\"\n)\n\nvar text = `\nimport (\n\n\n)\n`\n\nvar _ = fmt.Sprint\n"
-	got, err := dropUnusedImports("x.go", []byte(src))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(got) != src {
+	if got := writeAll(t, src); got != src {
 		t.Errorf("got:\n%s\nwant it unchanged", got)
 	}
+}
+
+// shakeReference is the pruning of the library that formats what it writes: it drops the declarations
+// that keep does not keep from the files with the features fs, unformatted, then the imports that
+// the rest does not select from, and formats each file (dropUnusedImportsReference). pruneLib must
+// write the same bytes without formatting (checkShake).
+func shakeReference(files []libFile, fs common.FeatureSet, roots, api [][]byte) ([]libFile, error) {
+	out, err := setFeatures(files, fs)
+	if err != nil {
+		return nil, err
+	}
+	a, err := parseLibUnits(out)
+	if err != nil {
+		return nil, err
+	}
+	kept := a.keep(roots, api)
+	var res []libFile
+	for i, f := range a.files {
+		var b bytes.Buffer
+		last := 0
+		any := false
+		for _, u := range a.units {
+			if u.file != i {
+				continue
+			}
+			if kept[u] {
+				any = true
+				continue
+			}
+			b.Write(f.data[last:u.start])
+			last = u.end
+		}
+		if !any {
+			continue
+		}
+		b.Write(f.data[last:])
+		data, err := dropUnusedImportsReference(f.name, b.Bytes())
+		if err != nil {
+			return nil, err
+		}
+		res = append(res, libFile{f.name, data})
+	}
+	return res, nil
+}
+
+// checkShake returns an error unless pruneLib and shakeReference write the same files, byte for byte,
+// for the features fs and the roots and api, and gofmt leaves each file of pruneLib unchanged.
+func checkShake(files []libFile, fs common.FeatureSet, roots, api [][]byte) error {
+	got, err := pruneLib(files, fs, roots, api)
+	if err != nil {
+		return err
+	}
+	want, err := shakeReference(files, fs, roots, api)
+	if err != nil {
+		return err
+	}
+	if len(got) != len(want) {
+		return fmt.Errorf("features %s: %d files, the reference %d", fs, len(got), len(want))
+	}
+	for i := range got {
+		if got[i].name != want[i].name {
+			return fmt.Errorf("features %s: file %d is %s, the reference %s", fs, i, got[i].name, want[i].name)
+		}
+		if !bytes.Equal(got[i].data, want[i].data) {
+			return fmt.Errorf("features %s: %s differs from the reference at %s", fs, got[i].name, firstDifference(got[i].data, want[i].data))
+		}
+		formatted, err := format.Source(got[i].data)
+		if err != nil {
+			return fmt.Errorf("features %s: %s: %w", fs, got[i].name, err)
+		}
+		if !bytes.Equal(formatted, got[i].data) {
+			return fmt.Errorf("features %s: gofmt changes %s at %s", fs, got[i].name, firstDifference(got[i].data, formatted))
+		}
+	}
+	return nil
+}
+
+// firstDifference describes where a and b first differ, with the lines around it.
+func firstDifference(a, b []byte) string {
+	i := 0
+	for i < len(a) && i < len(b) && a[i] == b[i] {
+		i++
+	}
+	from := max(0, bytes.LastIndexByte(a[:i], '\n')-200)
+	line := bytes.Count(a[:i], []byte("\n")) + 1
+	return fmt.Sprintf("line %d:\n%q\nwant:\n%q", line, a[from:min(len(a), i+200)], b[from:min(len(b), i+200)])
+}
+
+// dropUnusedImportsReference returns src without the imports whose package it no longer names, and
+// formatted: the step of shakeReference that libAnalysis.write replaces.
+func dropUnusedImportsReference(name string, src []byte) ([]byte, error) {
+	fset := token.NewFileSet()
+	file, err := goparser.ParseFile(fset, name, src, goparser.ParseComments|goparser.SkipObjectResolution)
+	if err != nil {
+		return nil, err
+	}
+	used := map[string]bool{}
+	goast.Inspect(file, func(n goast.Node) bool {
+		if s, ok := n.(*goast.SelectorExpr); ok {
+			if id, ok := s.X.(*goast.Ident); ok {
+				used[id.Name] = true
+			}
+		}
+		return true
+	})
+	type cut struct{ start, end int }
+	var cuts []cut
+	single := map[*goast.ImportSpec]*goast.GenDecl{}
+	for _, d := range file.Decls {
+		if g, ok := d.(*goast.GenDecl); ok && g.Tok == token.IMPORT && !g.Lparen.IsValid() {
+			single[g.Specs[0].(*goast.ImportSpec)] = g
+		}
+	}
+	for _, im := range file.Imports {
+		p, _ := strconv.Unquote(im.Path.Value)
+		n := path.Base(p)
+		if alt, ok := importNames[p]; ok {
+			n = alt
+		}
+		if im.Name != nil {
+			if im.Name.Name == "_" || im.Name.Name == "." {
+				continue
+			}
+			n = im.Name.Name
+		}
+		if !used[n] {
+			var node goast.Node = im
+			if g, ok := single[im]; ok {
+				node = g
+			}
+			start, end := fset.Position(node.Pos()).Offset, fset.Position(node.End()).Offset
+			if ls := bytes.LastIndexByte(src[:start], '\n') + 1; len(bytes.TrimSpace(src[ls:start])) == 0 {
+				start = ls
+				le := len(src)
+				if i := bytes.IndexByte(src[end:], '\n'); i >= 0 {
+					le = end + i
+				}
+				if rest := bytes.TrimSpace(src[end:le]); len(rest) == 0 || bytes.HasPrefix(rest, []byte("//")) {
+					end = min(le+1, len(src))
+				}
+			}
+			cuts = append(cuts, cut{start, end})
+		}
+	}
+	for i := len(cuts) - 1; i >= 0; i-- {
+		c := cuts[i]
+		src = append(append([]byte(nil), src[:c.start]...), src[c.end:]...)
+	}
+	return format.Source(src)
 }

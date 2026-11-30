@@ -478,18 +478,9 @@ func ParseRule(name, input string, opts ...ParseOption) (*Node, error) {
 		return nil, nil, err
 	}
 	if opts.Lib == common.LibEmbed {
-		var roots, users [][]byte
-		for _, f := range files {
-			roots = append(roots, f.Content)
-			if f.Path != "parser.go" {
-				users = append(users, f.Content)
-				continue
-			}
-			surface, err := userSurface(f.Content)
-			if err != nil {
-				return nil, nil, err
-			}
-			users = append(users, surface)
+		roots, users, err := libRoots(files)
+		if err != nil {
+			return nil, nil, err
 		}
 		// Leaving out the declarations that the parser does not name is one more decision of
 		// used-features.

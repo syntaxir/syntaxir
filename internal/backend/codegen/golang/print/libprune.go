@@ -52,6 +52,14 @@ type libUnit struct {
 	surface    string // what a user of a type declaration sees: all but its unexported fields
 	root       bool   // init, blank declarations
 	text       string
+	selects    []string // the identifiers that the declaration selects from (x in x.y), its packages among them
+}
+
+// libImportCut is an import of a library file: the name by which the file uses the package, and the bytes
+// that dropping the import cuts.
+type libImportCut struct {
+	name       string
+	start, end int
 }
 
 // pruneLib returns the files of the library for a parser with the features fs whose own files are
@@ -67,7 +75,7 @@ func pruneLib(files []libFile, fs common.FeatureSet, roots, api [][]byte) ([]lib
 	if err != nil {
 		return nil, err
 	}
-	return a.shake(roots, api)
+	return a.shake(roots, api), nil
 }
 
 // analysisKey identifies the library files and the feature set of a libAnalysis.
@@ -305,10 +313,12 @@ func identifiers(src []byte, add func(string)) {
 }
 
 // libAnalysis is the declarations of library files, which a pruning reads and never changes: the
-// files, their top-level units and the tables of units by name, by receiver and by method name.
+// files, their top-level units and imports, and the tables of units by name, by receiver and by
+// method name.
 type libAnalysis struct {
 	files        []libFile
 	units        []*libUnit
+	imports      [][]libImportCut // by file; the blank and dot imports, which a pruning keeps, are left out
 	byName       map[string][]*libUnit
 	isType       map[string]bool
 	methods      map[string][]*libUnit // by receiver type
@@ -316,7 +326,8 @@ type libAnalysis struct {
 }
 
 // shakeLib drops the top-level declarations of files that nothing kept names, then the imports
-// that the rest no longer uses, and the files left without declarations. roots are the files of the
+// that the rest no longer uses, and the files left without declarations; the files it returns are
+// gofmt-formatted. roots are the files of the
 // parser, api the parts of them that its users call (api.go, types.go and the userSurface of
 // parser.go): the exported methods of a library type that api names, or that the declaration or the
 // exported methods of such a type name, are kept, since a user can call them without naming them in
@@ -326,19 +337,37 @@ func shakeLib(files []libFile, roots, api [][]byte) ([]libFile, error) {
 	if err != nil {
 		return nil, err
 	}
-	return a.shake(roots, api)
+	return a.shake(roots, api), nil
 }
 
-// analyzeLib parses the files into the units of their top-level declarations.
+// analyzeLib formats the files with gofmt and parses them into the units of their top-level
+// declarations. A pruning of the formatted files cuts whole declarations and import lines, and so
+// writes formatted files without formatting them again (libAnalysis.write).
 func analyzeLib(files []libFile) (*libAnalysis, error) {
+	formatted := make([]libFile, len(files))
+	for i, f := range files {
+		data, err := format.Source(f.data)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", f.name, err)
+		}
+		formatted[i] = libFile{f.name, data}
+	}
+	return parseLibUnits(formatted)
+}
+
+// parseLibUnits parses the files, as they are, into the units of their top-level declarations and their
+// imports.
+func parseLibUnits(files []libFile) (*libAnalysis, error) {
 	fset := token.NewFileSet()
 	var units []*libUnit
+	imports := make([][]libImportCut, len(files))
 	for i, f := range files {
 		file, err := goparser.ParseFile(fset, f.name, f.data, goparser.ParseComments|goparser.SkipObjectResolution)
 		if err != nil {
 			return nil, err
 		}
 		off := func(p token.Pos) int { return fset.Position(p).Offset }
+		imports[i] = fileImports(fset, file, f.data)
 		for _, d := range file.Decls {
 			u := &libUnit{file: i}
 			start := d.Pos()
@@ -380,6 +409,7 @@ func analyzeLib(files []libFile) (*libAnalysis, error) {
 			}
 			u.start, u.end = off(start), off(d.End())
 			u.text = string(f.data[u.start:u.end])
+			u.selects = selected(d)
 			units = append(units, u)
 		}
 	}
@@ -398,13 +428,18 @@ func analyzeLib(files []libFile) (*libAnalysis, error) {
 			isType[n] = isType[n] || u.isType
 		}
 	}
-	return &libAnalysis{files: files, units: units, byName: byName, isType: isType, methods: methods, methodsNamed: methodsNamed}, nil
+	return &libAnalysis{files: files, units: units, imports: imports, byName: byName, isType: isType, methods: methods, methodsNamed: methodsNamed}, nil
 }
 
 // shake keeps what the roots name, and what the units that are kept name in turn, and writes the
 // files without the other declarations. It does not change the analysis.
-func (a *libAnalysis) shake(roots, api [][]byte) ([]libFile, error) {
-	files, units, byName, isType, methods, methodsNamed := a.files, a.units, a.byName, a.isType, a.methods, a.methodsNamed
+func (a *libAnalysis) shake(roots, api [][]byte) []libFile {
+	return a.write(a.keep(roots, api))
+}
+
+// keep returns the units that the roots name, and those that the units it keeps name in turn.
+func (a *libAnalysis) keep(roots, api [][]byte) map[*libUnit]bool {
+	units, byName, isType, methods, methodsNamed := a.units, a.byName, a.isType, a.methods, a.methodsNamed
 	kept := map[*libUnit]bool{}
 	keptType := map[string]bool{}
 	user := map[string]bool{}
@@ -482,33 +517,128 @@ func (a *libAnalysis) shake(roots, api [][]byte) ([]libFile, error) {
 			}
 		}
 	}
-	out := make([]libFile, 0, len(files))
-	for i, f := range files {
-		var b bytes.Buffer
-		last := 0
+	return kept
+}
+
+// write returns the files of the analysis with only the kept units and the imports that they select
+// from, and without the files left with no unit. The files of the analysis are formatted
+// (analyzeLib), and write cuts whole declarations and whole import lines (fileImports) and joins the
+// text on the two sides of each cut as gofmt does: at most one blank line between two declarations or
+// two import groups, none at the start or the end of an import block, and none at the end of the file.
+// So the files it returns are formatted as well, which TestShakeMatchesFormat checks against
+// formatting them.
+func (a *libAnalysis) write(kept map[*libUnit]bool) []libFile {
+	out := make([]libFile, 0, len(a.files))
+	for i, f := range a.files {
+		used := map[string]bool{}
+		var cuts []libCut
 		any := false
-		for _, u := range units {
+		for _, u := range a.units {
 			if u.file != i {
 				continue
 			}
-			if kept[u] {
-				any = true
+			if !kept[u] {
+				cuts = append(cuts, libCut{u.start, u.end, false})
 				continue
 			}
-			b.Write(f.data[last:u.start])
-			last = u.end
+			any = true
+			for _, n := range u.selects {
+				used[n] = true
+			}
 		}
 		if !any {
 			continue
 		}
-		b.Write(f.data[last:])
-		data, err := dropUnusedImports(f.name, b.Bytes())
-		if err != nil {
-			return nil, err
+		for _, im := range a.imports[i] {
+			if !used[im.name] {
+				cuts = append(cuts, libCut{im.start, im.end, true})
+			}
 		}
-		out = append(out, libFile{f.name, data})
+		slices.SortFunc(cuts, func(x, y libCut) int { return x.start - y.start })
+		out = append(out, libFile{f.name, joinCuts(f.data, cuts)})
 	}
-	return out, nil
+	return out
+}
+
+// libCut is a range of a formatted library file that a pruning drops: a declaration, or an import.
+type libCut struct {
+	start, end int
+	imp        bool
+}
+
+// joinCuts returns src without the cuts, which are sorted and do not overlap, joining the text on the
+// two sides of each cut as gofmt would.
+func joinCuts(src []byte, cuts []libCut) []byte {
+	if len(cuts) == 0 {
+		return src
+	}
+	b := append([]byte(nil), src[:cuts[0].start]...)
+	for k, c := range cuts {
+		next := len(src)
+		if k+1 < len(cuts) {
+			next = cuts[k+1].start
+		}
+		seg := src[c.end:next]
+		if c.imp {
+			// The cut is the whole lines of an import (fileImports). An emptied block is "import ()",
+			// and no blank line opens or closes a block.
+			if bytes.HasSuffix(b, []byte("(\n")) {
+				seg = bytes.TrimLeft(seg, "\n")
+				if bytes.HasPrefix(seg, []byte(")")) {
+					b = b[:len(b)-1]
+				}
+			} else if bytes.HasPrefix(seg, []byte(")")) && bytes.HasSuffix(b, []byte("\n\n")) {
+				b = b[:len(b)-1]
+			}
+		}
+		// At most one blank line: two newlines in a row where the cut joins the text.
+		trailing := len(b) - len(bytes.TrimRight(b, "\n"))
+		leading := len(seg) - len(bytes.TrimLeft(seg, "\n"))
+		if excess := trailing + leading - 2; excess > 0 && trailing > 0 {
+			drop := min(excess, leading)
+			seg = seg[drop:]
+			b = b[:len(b)-(excess-drop)]
+		}
+		b = append(b, seg...)
+	}
+	if trimmed := bytes.TrimRight(b, "\n"); len(trimmed) < len(b)-1 {
+		b = b[:len(trimmed)+1]
+	}
+	return b
+}
+
+// selected returns the identifiers that the declaration selects from, as x in x.y, once each.
+func selected(d goast.Decl) []string {
+	var out []string
+	seen := map[string]bool{}
+	goast.Inspect(d, func(n goast.Node) bool {
+		if s, ok := n.(*goast.SelectorExpr); ok {
+			if id, ok := s.X.(*goast.Ident); ok && !seen[id.Name] {
+				seen[id.Name] = true
+				out = append(out, id.Name)
+			}
+		}
+		return true
+	})
+	return out
+}
+
+// libRoots returns the roots and the api of a pruning of the library (shakeLib) for the parser's own
+// files: every file is a root, and the api is the files but parser.go, of which it is the userSurface.
+func libRoots(files []common.GeneratedFile) (roots, api [][]byte, err error) {
+	for _, f := range files {
+		roots = append(roots, f.Content)
+		if f.Path != "parser.go" {
+			api = append(api, f.Content)
+			continue
+		}
+		surface, err := userSurface(f.Content)
+		if err != nil {
+			return nil, nil, err
+		}
+		api = append(api, surface)
+	}
+	return roots, api, nil
 }
 
 // userSurface returns the parts of src, a generated Go file of the parser's package, that a user of
@@ -602,30 +732,18 @@ func recvName(e goast.Expr) string {
 // their name.
 var importNames = map[string]string{"syntaxir.dev/sxir/pkg/runtime/value/impl": "valueimpl"}
 
-// dropUnusedImports returns src without the imports whose package it no longer names.
-func dropUnusedImports(name string, src []byte) ([]byte, error) {
-	fset := token.NewFileSet()
-	file, err := goparser.ParseFile(fset, name, src, goparser.ParseComments|goparser.SkipObjectResolution)
-	if err != nil {
-		return nil, err
-	}
-	used := map[string]bool{}
-	goast.Inspect(file, func(n goast.Node) bool {
-		if s, ok := n.(*goast.SelectorExpr); ok {
-			if id, ok := s.X.(*goast.Ident); ok {
-				used[id.Name] = true
-			}
-		}
-		return true
-	})
-	type cut struct{ start, end int }
-	var cuts []cut
+// fileImports returns the imports of the file that a pruning may drop, with the bytes that dropping
+// each cuts: whole lines, with a comment that ends the line, since a cut that leaves the indentation
+// or the comment behind leaves a blank or a stray line, which splits the import group; and the whole
+// declaration of an import without parentheses. Blank and dot imports are left out.
+func fileImports(fset *token.FileSet, file *goast.File, src []byte) []libImportCut {
 	single := map[*goast.ImportSpec]*goast.GenDecl{}
 	for _, d := range file.Decls {
 		if g, ok := d.(*goast.GenDecl); ok && g.Tok == token.IMPORT && !g.Lparen.IsValid() {
 			single[g.Specs[0].(*goast.ImportSpec)] = g
 		}
 	}
+	var out []libImportCut
 	for _, im := range file.Imports {
 		p, _ := strconv.Unquote(im.Path.Value)
 		n := path.Base(p)
@@ -638,32 +756,22 @@ func dropUnusedImports(name string, src []byte) ([]byte, error) {
 			}
 			n = im.Name.Name
 		}
-		if !used[n] {
-			var node goast.Node = im
-			if g, ok := single[im]; ok {
-				node = g
-			}
-			start, end := fset.Position(node.Pos()).Offset, fset.Position(node.End()).Offset
-			// Cut whole lines, with a comment that ends the line: a cut that leaves the indentation or the
-			// comment behind leaves a blank or a stray line, which splits the import group.
-			if ls := bytes.LastIndexByte(src[:start], '\n') + 1; len(bytes.TrimSpace(src[ls:start])) == 0 {
-				start = ls
-				le := len(src)
-				if i := bytes.IndexByte(src[end:], '\n'); i >= 0 {
-					le = end + i
-				}
-				if rest := bytes.TrimSpace(src[end:le]); len(rest) == 0 || bytes.HasPrefix(rest, []byte("//")) {
-					end = min(le+1, len(src))
-				}
-			}
-			cuts = append(cuts, cut{start, end})
+		var node goast.Node = im
+		if g, ok := single[im]; ok {
+			node = g
 		}
+		start, end := fset.Position(node.Pos()).Offset, fset.Position(node.End()).Offset
+		if ls := bytes.LastIndexByte(src[:start], '\n') + 1; len(bytes.TrimSpace(src[ls:start])) == 0 {
+			start = ls
+			le := len(src)
+			if i := bytes.IndexByte(src[end:], '\n'); i >= 0 {
+				le = end + i
+			}
+			if rest := bytes.TrimSpace(src[end:le]); len(rest) == 0 || bytes.HasPrefix(rest, []byte("//")) {
+				end = min(le+1, len(src))
+			}
+		}
+		out = append(out, libImportCut{n, start, end})
 	}
-	for i := len(cuts) - 1; i >= 0; i-- {
-		c := cuts[i]
-		src = append(append([]byte(nil), src[:c.start]...), src[c.end:]...)
-	}
-	// format.Source drops the blank lines that an emptied group leaves at the start or the end of the
-	// block and joins the two that its neighbours leave.
-	return format.Source(src)
+	return out
 }

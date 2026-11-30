@@ -1,6 +1,8 @@
 package print
 
 import (
+	"bytes"
+	"fmt"
 	"maps"
 	"slices"
 
@@ -72,4 +74,69 @@ func CheckDiscarded(discarded []string, files map[string]string) error {
 		fs = append(fs, common.GeneratedFile{Path: path, Content: []byte(files[path])})
 	}
 	return (&Generator{discarded: discarded}).checkDiscarded(fs)
+}
+
+// CheckShake returns an error unless the pruning of the Go library of opts for the features fs and the
+// parser's own files writes the same bytes as the reference that formats what it writes, and gofmt
+// leaves what it writes unchanged (checkShake). With lib, the copy of the library that the generation
+// wrote for the parser, it also requires the pruning to be that copy.
+func CheckShake(opts common.GenOptions, fs common.FeatureSet, parser, lib []common.GeneratedFile) error {
+	info, err := loadLib(opts)
+	if err != nil {
+		return err
+	}
+	roots, api, err := libRoots(parser)
+	if err != nil {
+		return err
+	}
+	if err := checkShake(info.files, fs, roots, api); err != nil {
+		return err
+	}
+	if lib == nil {
+		return nil
+	}
+	pruned, err := pruneLib(info.files, fs, roots, api)
+	if err != nil {
+		return err
+	}
+	copied, err := copyLib(opts, pruned)
+	if err != nil {
+		return err
+	}
+	if len(copied) != len(lib) {
+		var a, b []string
+		for _, f := range copied {
+			a = append(a, f.Path)
+		}
+		for _, f := range lib {
+			b = append(b, f.Path)
+		}
+		return fmt.Errorf("the pruning has the files %v, the generation wrote %v", a, b)
+	}
+	for i := range copied {
+		if copied[i].Path != lib[i].Path || !bytes.Equal(copied[i].Content, lib[i].Content) {
+			return fmt.Errorf("the pruning's %s is not the %s that the generation wrote", copied[i].Path, lib[i].Path)
+		}
+	}
+	return nil
+}
+
+// EmbeddedLibDir is the directory of the copy of the library in the files of a generated parser.
+const EmbeddedLibDir = embeddedLibDir
+
+// LibUnitNames returns the names of the top-level declarations of the Go library of opts, in order.
+func LibUnitNames(opts common.GenOptions) ([]string, error) {
+	info, err := loadLib(opts)
+	if err != nil {
+		return nil, err
+	}
+	a, err := parseLibUnits(info.files)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, u := range a.units {
+		out = append(out, u.names...)
+	}
+	return out, nil
 }
