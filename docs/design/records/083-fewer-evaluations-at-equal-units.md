@@ -169,7 +169,7 @@ mechanism below proves obligations 1–6 for its own fragment.
 
 ### Mechanism A: Guards Through Leading Trivia
 
-**Shape.** An alternative of a choice, and on its way a chain of calls `c1 … ck` (k ≥ 2), outermost first, such
+**Shape.** An alternative of a choice, and on its way a chain of calls `c1 … ck` (k ≥ 1), outermost first, such
 that:
 
 - the way is the one that the existing skip follows: each call is reached through the first item of a sequence, a
@@ -177,9 +177,9 @@ that:
   and no Operators Rule;
 - the body of the last rule, the **scan rule**, is a repetition `C*` of one character class `C` and nothing else, with
   no capture;
-- in the body of the rule of `c(k−1)`, the item after the call `ck` is a **terminal** `t`, possibly inside a capture,
-  a discard or an `#atomic`. `t` is a literal that is not empty, a class, or a choice of those, and it begins with
-  no lookahead.
+- in the body of the rule of `c(k−1)`, or of the alternative where k = 1, the item after the call `ck` is a
+  **terminal** `t`, possibly inside a capture, a discard or an `#atomic`. `t` is a literal that is not empty, a class,
+  or a choice of those, and it begins with no lookahead.
 
 In `unary = neg / power` with `neg = ws op:("-" / "+") #atomic x:unary`, the chain is the call of `neg` (`c1`) and the
 call of `ws` (`c2`). The scan rule is `ws = [ \t\r\n]*`, and `t` is the choice `"-" / "+"` inside the capture `op`.
@@ -343,11 +343,13 @@ hold, and turned off by `-no-opt`:
 
 | Setting | Kind | Mechanism |
 |:--|:--|:--|
-| `trivia-guards` | flow pass | Mechanism A: guards through leading trivia |
+| `trivia-guards` | pass | Mechanism A: guards through leading trivia |
 | `shared-calls` | flow pass | Mechanism B: shared leading calls |
 | `direct-left-calls` | build | Mechanism C: direct answers in direct left recursion |
 
-The names and kinds of A and B are proposals. Mechanisms A and B rewrite Flow IR. Mechanism C is a build decision:
+The name and kind of B are proposals. Mechanism A is a Core pass: it marks the alternatives that have a guard through
+trivia in Core IR, as the pass `guards` marks first characters, and each backend lowers the skip. Mechanism B rewrites
+Flow IR. Mechanism C is a build decision:
 the elaboration marks the step rules and their left calls in Core IR, which every backend reads, as it marks plain
 calls, and the runtime chooses between the direct dispatch and the general path. So the closure engine, the VMs,
 generated Go (node and typed) and generated TypeScript share them where their printers support the forms. A backend that

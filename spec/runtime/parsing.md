@@ -866,6 +866,24 @@ controls, and in a Document parse, parsers do not differ in what the memo holds
 either; otherwise a skip need not store the failures of the calls it passes
 over.
 
+A parser may also skip an alternative through leading trivia. The way to the
+terminal is as above, except that its last call is of a scan rule, whose body
+is a repetition of one character class with no minimum and no maximum, and the
+item after that call is the terminal: a non-empty literal, a class or a choice
+of those. Every rule called on the way is called at binding level 0, reads no
+variable, and is not memoized outside a Document. The skip reads the run of
+the class from the position and the character after it, without advancing, and
+skips the alternative only where none of the terminal's first characters can
+begin after the run, and only where the calls on the way stay within the
+nesting limit. The evaluation that it skips would enter the calls, consume the
+run, record the expectation of the class and fail at the terminal where the run
+stops, recording the expectation of each of its first characters there, and
+fail with the position where it began. The skip records those expectations at
+that position too, counts the compute units that the evaluation would count, one
+for each call on the way and the position units of the run, and leaves the
+position unchanged. A Document parse and a parse that inserts missing tokens
+evaluate the alternative.
+
 ### Growths of Left Recursion
 
 The growth of a left-recursive rule (see

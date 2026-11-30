@@ -372,6 +372,14 @@ input, in an order that keeps the sum before each check point and each demand of
     the same order and fails at the same terminal;
   - no rule of the chain is the leader of a cycle of left recursion or a rule of operators, and no call names a
     binding level.
+  - in place of the first condition, the chain may go through leading trivia ([design record 083](083-fewer-evaluations-at-equal-units.md),
+    Mechanism A): its last call is of a scan rule, whose body is a repetition of one character class with no minimum
+    and no maximum, the terminal after that call is a non-empty literal, a class or a choice of those, and no rule of
+    the chain is memoized outside a `Document` or reads variables. Every character the guard rejects then makes the
+    same calls, the same run of the class and the same failure of the terminal after the run, so the skip counts one
+    unit for each call and the position units of the run, records the expectation of the class and of each
+    alternative of the terminal where the run stops, and stores nothing. A `Document` parse evaluates the
+    alternative.
 
   The skip makes the events of the chain on the path that skips the alternative and only there. It walks the calls
   outermost first, as the evaluation enters them. Each call counts one unit and checks the counter where the
