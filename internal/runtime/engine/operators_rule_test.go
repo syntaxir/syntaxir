@@ -228,3 +228,43 @@ rule e = #operators {
 		ok("a|a<a|a<a", `((lhs:(lhs:"a"@e op:"|" rhs:(lhs:"a"@e op:"<" rhs:"a"@e)@e)@e op:"|" rhs:(lhs:"a"@e op:"<" rhs:"a"@e)@e)@e)@main`),
 	)
 }
+
+// TestOperatorsRuleCutFailsEveryLevel checks that an operator part that fails after its cut fails the
+// whole expression, not only the level that holds it: the enclosing level must not take the failure
+// for a right operand that did not parse and end its own expression before its operator. The tail
+// ".*" accepts what the expression leaves, so that an expression that ended early would be accepted.
+// Each grammar has the control that differs in the cut only.
+func TestOperatorsRuleCutFailsEveryLevel(t *testing.T) {
+	t.Parallel()
+	const frame = `rule main = e .* $$
+rule e = #operators {
+    operand "x"
+`
+	for _, tc := range []struct {
+		name   string
+		body   string
+		input  string
+		accept bool
+	}{
+		{"infix cut in the right operand", "level { infix left \"+\" }; level { infix left \"*\" #cut }", "x+x*", false},
+		{"same without the cut", "level { infix left \"+\" }; level { infix left \"*\" }", "x+x*", true},
+		{"postfix cut in the right operand", "level { infix left \"+\" }; level { postfix \"!\" #cut \"y\" }", "x+x!", false},
+		{"same without the cut, postfix", "level { infix left \"+\" }; level { postfix \"!\" \"y\" }", "x+x!", true},
+		{"prefix cut in the right operand", "level { infix left \"+\" }; level { prefix \"-\" #cut \"y\" }", "x+-", false},
+		{"same without the cut, prefix", "level { infix left \"+\" }; level { prefix \"-\" \"y\" }", "x+-", true},
+		{"three levels", "level { infix left \"+\" }; level { infix left \"*\" }; level { infix left \"^\" #cut }", "x+x*x^", false},
+		{"the cut part completes", "level { infix left \"+\" }; level { infix left \"*\" #cut }", "x+x*x", true},
+		{"the outer operator's own cut", "level { infix left \"+\" #cut }; level { infix left \"*\" }", "x+", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			prog := mustCompile(t, frame+"    "+tc.body+"\n}")
+			for _, b := range []Backend{Closure, Bytecode, BytecodeIterative} {
+				n, err := prog.ParseWith("main", tc.input, ParseOptions{Backend: b})
+				if got := n != nil && err == nil; got != tc.accept {
+					t.Errorf("%v: got %v, %v; want accepted %v", b, n, err, tc.accept)
+				}
+			}
+			checkBackends(t, prog, "main", tc.input)
+		})
+	}
+}

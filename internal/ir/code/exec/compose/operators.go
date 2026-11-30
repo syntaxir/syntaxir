@@ -153,12 +153,12 @@ lookahead does.`
 			candidate(b, op, L("m0"), start, L("f"), L("best"), func(b *Builder, x Expr) { b.Set("best", x) },
 				func(b *Builder) { b.Set("cutFailed", BoolC(true)) })
 		})
-		b.Do("opr.setCutFailed", L("cutFailed"))
+		b.Do("opr.setCutFailed", And(L("cutFailed"), Not(C("opr.found", L("best")))))
 		b.Return(L("best"))
 	})
 	longest.Doc = `longest tries every operator of l from the position and returns the longest match, the first
-declared among equals, or the null attempt; it records whether a candidate failed after a cut in the
-parser's cutFailed field (p.cutFailed in Go, this.cutFailed in TypeScript). The parse is left at the
+declared among equals, or the null attempt; it records whether a candidate failed after a cut and none
+matched in the parser's cutFailed field (p.cutFailed in Go, this.cutFailed in TypeScript). The parse is left at the
 position, with the captures of each candidate in its frame.`
 
 	// The steps of the Operators Rule loop that the recursive and the split forms share. An exit ends
@@ -171,6 +171,17 @@ position, with the captures of each candidate in its frame.`
 	type loopState struct {
 		a, m0, start, min, lastNone, bound, guard Expr
 		setLastNone, setBound                     func(*Builder, Expr)
+	}
+	// hardFail fails the expression with fail if cond holds, as a failure that every enclosing level of the
+	// same Operators Rule passes on: an operator part that fails after its cut fails the whole expression,
+	// not only the level that it is in, whose failed right operand would otherwise end the enclosing level
+	// before its operator. The failure is the parser's cutFailed field, which each match of operators
+	// (longest) writes before an enclosing level reads it, and an operand line that fails clears.
+	hardFail := func(b *Builder, cond Expr, fail func(*Builder)) {
+		b.If(cond, func(b *Builder) {
+			b.Do("opr.setCutFailed", BoolC(true))
+			fail(b)
+		})
 	}
 	// ledStep settles the match a of the loop: it ends the loop, or applies the operator, and ends the
 	// step for a postfix operator or else binds the level of the right operand to the local rmin.
@@ -217,7 +228,7 @@ position, with the captures of each candidate in its frame.`
 	// rhsStep ends the step of an infix operator with its right operand in the locals rhs and rok.
 	rhsStep := func(b *Builder, s loopState, op, level Expr, x exits, build func(b *Builder, lhs, rhs Expr), lhs Expr) {
 		b.If(Not(L("rok")), func(b *Builder) {
-			b.If(C("opr.cut", s.a), x.fail)
+			hardFail(b, Bin("||", C("opr.cut", s.a), C("opr.cutFailed")), x.fail)
 			b.Do("reset", s.m0)
 			x.brk(b)
 		})
@@ -242,13 +253,16 @@ position, with the captures of each candidate in its frame.`
 	// at m0.
 	prefixRhs := func(b *Builder, a, m0 Expr, done, failed func(*Builder)) {
 		b.If(L("rok"), done)
-		b.If(C("opr.cut", a), failed)
+		hardFail(b, Bin("||", C("opr.cut", a), C("opr.cutFailed")), failed)
 		b.Do("reset", m0)
 	}
 	// operandEnd ends the operand line that ran: matched returns its value, failed fails the start.
 	operandEnd := func(b *Builder, m0 Expr, matched, failed func(*Builder)) {
 		b.If(L("ok"), matched)
 		b.Do("reset", m0)
+		// An operand line that fails ends no enclosing level: it commits the choice of operands, and what
+		// an expression that it called recorded (hardFail) is not a failure of this one.
+		b.Do("opr.setCutFailed", BoolC(false))
 		b.If(L("cut"), failed)
 	}
 
@@ -395,7 +409,7 @@ operators l at the position, in the empty record st.`, func(b *Builder) {
 	// last one.
 	nextLine := func(b *Builder) {
 		b.If(Eq(lg("i"), C("opr.count", lg("l"))), func(b *Builder) {
-			b.Do("opr.setCutFailed", lg("cutFailed"))
+			b.Do("opr.setCutFailed", And(lg("cutFailed"), Not(C("opr.found", lg("best")))))
 			b.Return(Null(line), BoolC(false))
 		})
 		check(b)
