@@ -51,7 +51,7 @@ func TestTriviaGuardMutantsFail(t *testing.T) {
 			{"expectations at the position", []triviaEdit{
 				{"\tp.Expect(p.Pos, t.desc)\n", "\tp.Expect(start, t.desc)\n"},
 				{"\t\tp.Expect(p.Pos, t.terms[i].desc)\n", "\t\tp.Expect(start, t.terms[i].desc)\n"}}},
-			{"units of the calls only", []triviaEdit{{"p.SpendN(uint64(t.calls + run))", "p.SpendN(uint64(t.calls))"}}},
+			{"units of the calls only", []triviaEdit{{"p.SpendN(uint64(t.calls + run))", "p.SpendN(uint64(t.calls + 0*run))"}}},
 			{"one unit too many", []triviaEdit{{"p.SpendN(uint64(t.calls + run))", "p.SpendN(uint64(t.calls + run + 1))"}}},
 			{"literal terms compared exactly", []triviaEdit{{"\t\tt.terms = append(t.terms, b.guard(&g.Terms[i]))\n",
 				"\t\tf := g.Terms[i]\n\t\tf.Fold = false\n\t\tt.terms = append(t.terms, b.guard(&f))\n"}}},
@@ -61,7 +61,7 @@ func TestTriviaGuardMutantsFail(t *testing.T) {
 			{"no nesting limit", []triviaEdit{{"if !vm.inlined || p.Inserting() || p.Depth+x.Depth > p.MaxDepth {", "if !vm.inlined || p.Inserting() {"}}},
 			{"expectations at the position", []triviaEdit{{"\texpect(p, x.Scan.Expect)\n\tfor i := range x.Terms {\n\t\texpect(p, x.Terms[i].Expect)\n\t}\n\trun := p.Pos - start\n\tp.Pos = start\n",
 				"\trun := p.Pos - start\n\tp.Pos = start\n\texpect(p, x.Scan.Expect)\n\tfor i := range x.Terms {\n\t\texpect(p, x.Terms[i].Expect)\n\t}\n"}}},
-			{"units of the calls only", []triviaEdit{{"p.SpendN(uint64(x.Calls + run))", "p.SpendN(uint64(x.Calls))"}}},
+			{"units of the calls only", []triviaEdit{{"p.SpendN(uint64(x.Calls + run))", "p.SpendN(uint64(x.Calls + 0*run))"}}},
 			{"one unit too many", []triviaEdit{{"p.SpendN(uint64(x.Calls + run))", "p.SpendN(uint64(x.Calls + run + 1))"}}},
 			{"literal terms compared exactly", []triviaEdit{{"_, hit = p.MatchChar(t.Rune, t.Fold)", "_, hit = p.MatchChar(t.Rune, false)"}}},
 			{"the first term alone", []triviaEdit{{"\t\tif hit {\n\t\t\tp.Pos = start\n\t\t\treturn false\n", "\t\tif hit && i == 0 {\n\t\t\tp.Pos = start\n\t\t\treturn false\n"}}},
