@@ -8,8 +8,8 @@ import (
 // EqualUnitsCases are the grammars of the differential tests of design record 083 (Fewer
 // Evaluations at Equal Units): the calculator in its left-recursive and Operators Rule forms, on
 // which the mechanisms of the record act, and grammars at the edges of their conditions, where a
-// mechanism must refuse or fall back. Each case has inputs at its edges and seeded random ones. With
-// short, the cases have fewer random inputs, for the default tier.
+// mechanism must refuse or fall back. Each case has inputs at its edges. The long tier (go test -tags
+// sxir_long) adds seeded random inputs and deeper nestings.
 //
 // The edges are:
 //   - a chain of trivia through a memoized rule (Mechanism A refuses it);
@@ -21,7 +21,7 @@ import (
 //     (Mechanism C refuses or falls back);
 //   - a growth inside a context of growths;
 //   - nestings deep enough to meet the nesting limit of the reference parses.
-func EqualUnitsCases(short bool) []Case {
+func EqualUnitsCases() []Case {
 	cases := []Case{
 		{Name: "calculator, left recursion", Src: CalcLR, Inputs: calcInputs},
 		{Name: "calculator, Operators Rule", Src: CalcOps, Inputs: calcInputs},
@@ -79,19 +79,22 @@ rule A = C "+" / "n"
 rule C = "(" C ")" "y" / "(" C ")" "z" / A
 `, Inputs: []string{"n", "n+", "(n)y", "(n+)z+", "((n)y)z", "(n", "", "n++"}},
 	}
-	// Nestings at the edge of the nesting limit of the reference parses.
-	for _, n := range []int{50, 400, 2000} {
+	// Nestings toward the nesting limit of the reference parses.
+	depths := []int{20}
+	if allCases {
+		depths = []int{50, 400, 2000}
+	}
+	for _, n := range depths {
 		cases[0].Inputs = append(cases[0].Inputs, strings.Repeat("(", n)+"1"+strings.Repeat(")", n), strings.Repeat("-", n)+"1")
 		cases[1].Inputs = append(cases[1].Inputs, strings.Repeat("(", n)+"1"+strings.Repeat(")", n), strings.Repeat("-", n)+"1")
 	}
-	random := 60
-	if short {
-		random = 12
+	if !allCases {
+		return cases
 	}
 	alphabet := strings.Split("0123456789+-*/%^()  \t.;=!?xnN", "")
 	rng := rand.New(rand.NewSource(83))
 	for i := range cases {
-		for range random {
+		for range 60 {
 			var b strings.Builder
 			for range rng.Intn(16) {
 				b.WriteString(alphabet[rng.Intn(len(alphabet))])
