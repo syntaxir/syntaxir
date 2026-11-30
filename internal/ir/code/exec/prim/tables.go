@@ -77,6 +77,17 @@ type Guard struct {
 	Depth int
 }
 
+// TriviaGuard is the immediate of triviaSkips: the guard through trivia of an alternative
+// (core.TriviaGuard). Calls is the number of calls on the way to the trivia, Scan the class of the
+// run of the trivia, whose expectation the skip records where the run stops, and Terms the guards of
+// the first characters of the terminal after the run, in order, each with the depth of the calls on
+// the way.
+type TriviaGuard struct {
+	Calls int
+	Scan  ClassID
+	Terms []Guard
+}
+
 // Anchor is the immediate of atAnchor: the anchor a position is tested for.
 type Anchor uint8
 

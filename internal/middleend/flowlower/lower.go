@@ -1065,7 +1065,11 @@ func (l *lowerer) choice(n *core.Choice, s *scope, build bool, fail string) code
 		var bs *code.Block
 		var guarded *core.ClassNode
 		guard, skipped, outside := l.guard(a)
-		if guard {
+		if guard && a.Trivia != nil && l.opts.Guarded[a].Trivia {
+			skip := l.label()
+			bs = l.open(skip)
+			l.failIf(nil, call(flow.OpTriviaSkips, l.tab.trivia(a.Trivia)), skip)
+		} else if guard {
 			// The alternative is skipped when the next character cannot begin it, and the guard examines
 			// what the alternative would examine there. The guard of a literal compares the literal's first
 			// character as the literal does (flow.guardLitFails), reading no further than the first byte

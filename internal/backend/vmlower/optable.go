@@ -60,6 +60,10 @@ func init() {
 			s.emit(bytecode.FlowInstr{Op: bytecode.FlowGuardLit, Dst: dst, Imm: g})
 			return nil
 		}},
+		{Op: flowpkg.OpTriviaSkips, Sel: func(s *flowSel, c *code.Call, dst []int) error {
+			s.emit(bytecode.FlowInstr{Op: bytecode.FlowTriviaGuard, Dst: dst, Imm: s.triviaOf(c.Imm.(prim.TriviaGuard))})
+			return nil
+		}},
 		{Op: flowpkg.OpExpect, Sel: func(s *flowSel, c *code.Call, dst []int) error {
 			a, err := s.args(c.Args)
 			if err != nil {
@@ -402,6 +406,24 @@ func litGuardOf(g prim.Guard) (bytecode.FlowLitGuardOf, error) {
 		return bytecode.FlowLitGuardOf{}, fmt.Errorf("flow.guardLitFails with the guard of a class")
 	}
 	return bytecode.FlowLitGuardOf{Rune: g.Rune, Fold: g.Fold, Depth: g.Depth}, nil
+}
+
+// triviaOf returns the immediate of the guard through trivia g (flow.triviaSkips). The depth of the
+// calls on the way is the depth of each term's guard.
+func (s *flowSel) triviaOf(g prim.TriviaGuard) bytecode.FlowTriviaOf {
+	scan := s.c.class(g.Scan)
+	x := bytecode.FlowTriviaOf{Calls: g.Calls, Scan: bytecode.FlowClassTestOf{Class: int(scan), Expect: bytecode.FlowExpectOf{Exp: s.expID(s.c.tab.Class(g.Scan).Exp)}}}
+	for i, t := range g.Terms {
+		if i == 0 {
+			x.Depth = t.Depth
+		}
+		term := bytecode.FlowTriviaTerm{Lit: t.Lit, Rune: t.Rune, Fold: t.Fold, Expect: bytecode.FlowExpectOf{Exp: s.expID(t.Exp)}}
+		if !t.Lit {
+			term = bytecode.FlowTriviaTerm{Class: int(s.c.class(t.Class)), Expect: term.Expect}
+		}
+		x.Terms = append(x.Terms, term)
+	}
+	return x
 }
 
 // expectOf returns the immediate of the expectation of the call c of flow.expect.

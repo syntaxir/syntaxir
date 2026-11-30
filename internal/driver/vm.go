@@ -67,8 +67,11 @@ const vmTable = "rules"
 // parses, which resume runs. Its guards are those whose skip makes no call (lowerdata.GuardsEvent):
 // the VM does not make the effects of skipped calls (flow.skippedCalls), so it tries an alternative
 // whose evaluation calls rules, and every call counts where it happens. Its #missing sites lower as
-// their literals, so that the parses without insertion pay nothing for them (vmTarget.tableConfig).
-var vmTableConfig = plandata.TableConfig{Values: true, Logical: true, Guards: lowerdata.GuardsEvent, Document: true, Resume: true}
+// their literals, so that the parses without insertion pay nothing for them (vmTarget.tableConfig). Its
+// guards through trivia are one operation each (lowerdata.Options.TriviaSkips), which only the parses
+// that observe and memoize no call take: their skip makes calls, which every other parse of the table
+// makes where they happen.
+var vmTableConfig = plandata.TableConfig{Values: true, Logical: true, Guards: lowerdata.GuardsEvent, Document: true, Resume: true, TriviaSkips: true}
 
 // tableConfig is the table of the VM target: vmTableConfig, except for the insertion program and its
 // recognizer, which only parses inserting missing tokens run. They lower the #missing sites with

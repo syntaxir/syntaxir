@@ -266,6 +266,25 @@ func (w *Encoder) flowImm(k FlowImm, v any) {
 		}
 		w.Int(x.Site)
 		w.flowImm(FlowImmStr, x.Text)
+	case FlowImmTrivia:
+		x, ok := v.(FlowTriviaOf)
+		if !ok {
+			bad()
+		}
+		w.Int(x.Calls)
+		w.Int(x.Depth)
+		w.flowImm(FlowImmClassTest, x.Scan)
+		w.Uint(len(x.Terms))
+		for _, t := range x.Terms {
+			w.Bool(t.Lit)
+			if t.Lit {
+				w.Int(int(t.Rune))
+				w.Bool(t.Fold)
+			} else {
+				w.flowImm(FlowImmClass, t.Class)
+			}
+			w.flowImm(FlowImmExpect, t.Expect)
+		}
 	case FlowImmGuardTest:
 		x, ok := v.(FlowGuardTestOf)
 		if !ok {
@@ -646,6 +665,22 @@ func (r *Decoder) flowImm(k FlowImm) any {
 	case FlowImmInsertion:
 		x := FlowInsertionOf{Site: int(r.int32())}
 		x.Text = r.flowImm(FlowImmStr).(int)
+		return x
+	case FlowImmTrivia:
+		x := FlowTriviaOf{Calls: int(r.int32()), Depth: int(r.int32())}
+		x.Scan = r.flowImm(FlowImmClassTest).(FlowClassTestOf)
+		n := r.Count()
+		x.Terms = sized[FlowTriviaTerm](r, n, 3)
+		for i := 0; i < n && r.Err == nil; i++ {
+			t := FlowTriviaTerm{Lit: r.Bool()}
+			if t.Lit {
+				t.Rune, t.Fold = r.int32(), r.Bool()
+			} else {
+				t.Class = r.flowImm(FlowImmClass).(int)
+			}
+			t.Expect = r.flowImm(FlowImmExpect).(FlowExpectOf)
+			x.Terms = append(x.Terms, t)
+		}
 		return x
 	case FlowImmGuardTest:
 		x := FlowGuardTestOf{Guard: r.flowImm(FlowImmGuard).(FlowGuardOf)}
@@ -1311,6 +1346,36 @@ func validateFlowImm(m *Module, slots int, k FlowImm, v any) error {
 			return fmt.Errorf("invalid #missing site %d", x.Site)
 		}
 		return validateFlowImm(m, slots, FlowImmStr, x.Text)
+	case FlowImmTrivia:
+		var x FlowTriviaOf
+		if x, ok = v.(FlowTriviaOf); !ok {
+			break
+		}
+		switch {
+		case x.Calls < 1:
+			return fmt.Errorf("invalid trivia guard of %d calls", x.Calls)
+		case x.Depth < 0 || x.Depth > x.Calls:
+			return fmt.Errorf("invalid trivia guard depth %d of %d calls", x.Depth, x.Calls)
+		case len(x.Terms) == 0:
+			return fmt.Errorf("trivia guard without terms")
+		}
+		if err := validateFlowImm(m, slots, FlowImmClassTest, x.Scan); err != nil {
+			return err
+		}
+		for _, t := range x.Terms {
+			if t.Lit {
+				if !utf8.ValidRune(t.Rune) || t.Fold && t.Rune >= 'A' && t.Rune <= 'Z' || t.Class != 0 {
+					return fmt.Errorf("invalid trivia guard term %+v", t)
+				}
+			} else if t.Rune != 0 || t.Fold {
+				return fmt.Errorf("invalid trivia guard term %+v", t)
+			} else if err := validateFlowImm(m, slots, FlowImmClass, t.Class); err != nil {
+				return err
+			}
+			if err := validateFlowImm(m, slots, FlowImmExpect, t.Expect); err != nil {
+				return err
+			}
+		}
 	case FlowImmGuardTest:
 		var x FlowGuardTestOf
 		if x, ok = v.(FlowGuardTestOf); !ok {
