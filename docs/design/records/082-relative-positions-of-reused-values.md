@@ -1,6 +1,6 @@
 # 082. Relative Positions of Reused Values
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Author**: @ornew
 - **Date**: 2026-11-30
 
@@ -239,7 +239,7 @@ may hold shifts only in a Document.
 
 ### Reading Positions in Go
 
-How Go readers reach nodes is Decision 1. The recommended form is a value handle.
+How Go readers reach nodes is Decision 1. The decided form is a value handle.
 
 - **The handle.** `value.Node` becomes a comparable value of a pointer to a stored node, a 32-bit distance and a 32-bit
   field index: 16 bytes on 64-bit hosts. Inputs are at most 2³¹ − 1 units long, so a stored position and its resolved
@@ -250,8 +250,7 @@ How Go readers reach nodes is Decision 1. The recommended form is a value handle
 - **Fields.** `Field(name)` returns a `Node`. A field that holds a node gives that node; a field that holds an `int`, a
   `string` or a `bool` gives a `KindValue` handle that refers to the holding node and the index of the field, whose
   `Value` returns the scalar as the node stores it, without allocating, and whose range is that of the holding node.
-  A scalar in a field is stored inline and has no range of its own, so the handle reports the smallest range that
-  holds it. A scalar element of a list is different: it is a stored `KindValue` node with its own range, the build
+  A scalar in a field is stored inline and has no range of its own, so the handle reports the holding node's range. A scalar element of a list is different: it is a stored `KindValue` node with its own range, the build
   range or element range of [Value and Range Details](../../../spec/language/actions.md#value-and-range-details), and
   `Elem` returns its handle like any node's. An absent field and a nil field give the zero value. `Fields` yields name
   and `Node` pairs.
@@ -339,8 +338,16 @@ interface that both implement was weighed and is not proposed:
   methods, such as `GetName`, beside its fields.
 - An interface method returns its children as interface values, and a view in an interface value allocates: every read
   through the interface would allocate, which loses what views are for; joins would come back as interfaces too.
+- Used as a generic constraint instead, the interface boxes nothing: a function with a type parameter constrained by it
+  is instantiated with the view or the struct and calls its methods directly. But a method must name the type it
+  returns, so a constraint that reaches children needs one type parameter for each typed type of the grammar that the
+  code reads, and the plain struct still needs the differently spelled methods. That is a heavier shape for every
+  reader than the one that already exists.
 - Code that needs one shape for both kinds of parse already has one: views, since the view constructor wraps the
   result of an ordinary `Parse` as well as that of a Document, and `Materialize` turns a view into the plain value.
+  That shape needs the Node path. A package generated with `-typed-only` has no `Parse`, so its ordinary parses
+  return only plain values; code that wants views for ordinary parses as well generates the package without
+  `-typed-only`, at the price of the Node rule functions and `Parse` in the package.
 
 What changes for users of typed Go Documents is the kind of value: a read-only view with methods instead of a plain
 struct with exported fields and slices. That is the subject of Decision 3. [Alternatives Considered](#alternatives-considered)
@@ -416,19 +423,25 @@ the rule body too, for example when it turns a trailing space into a character t
 The correction belongs to record 081 and holds whether or not this record lands. An element-wise `map` occurrence
 **reads the build range** when the type of its lambda's parameter admits an `int`, a `string`, a `bool` or `nil`. The
 record of such an occurrence keeps the build range in effect when it built its result, resolved in the text of that
-parse. A later parse takes a kept part of it only when the build range in effect now, in the current text, equals the
-recorded one; otherwise it applies `f` again to every element, and records the new range. An edit before the rule
-shifts both ends by the same δ, and then the recorded range shifted by δ is compared; the comparison is two integers
-per occurrence, not per element. Any summary of ranges that a chunk caches, such as the hull of its elements, leaves
-out values that took the build range, so that a chunk shared with a part built under another build range does not
-carry a stale range. A `filter` returns
+parse. The comparison is made per kept part: a part that the parse places under a distance d would give its values
+that took the build range the recorded range shifted by d, so the parse takes the part only when the recorded range
+plus d equals the build range in effect now, in the current text. Part 1 is compared with d = 0, and a part after an
+edit before the rule with the δ of that edit, which shifts both ends of the build range alike. A part that fails the
+comparison is evaluated again, `f` on each of its elements, and the occurrence records the new range for its result.
+Each comparison is two integers per part, not per element.
+
+A chunk of such a result carries a flag, **contains a build-range value**, set when one of its elements took the build
+range, and its cached summary of ranges, such as the hull of its elements, leaves those values out. The hull of the
+list is the hull of the chunks' summaries, joined with the build range in effect for the list when any chunk carries the
+flag. All the values of one list that took the build range have that range, by the comparison above, so the hull is
+exact, and a chunk shared with a part built under another build range carries no stale range. A `filter` returns
 its elements as they are, so it never reads the build range; a lambda nested in a `map` over node elements uses the
 range of the outer element and does not make the outer occurrence read it. The analysis of element-wise actions sets
 the mark, the bytecode carries it beside the reads-positions bit, and load-time rule V3 checks it from the parameter
 type. Record 081's expected Minilang units are unchanged, since its lists hold tuple nodes.
 
-The units of a parse with such an occurrence differ from what record 081 states, so this correction goes to the owner
-with this record, and lands in record 081's units train.
+The units of a parse with such an occurrence differ from what record 081 first stated. Record 081 is amended
+accordingly, and the correction lands in its units train.
 
 ### Documents: Reuse, Work and Bound
 
@@ -609,7 +622,7 @@ follows one edge, at constant cost plus the descent of a chunked list.
 
 ### Memory
 
-The owner decided that memory is accounted exactly. The memory limit counts, in both builds, the storage that a parse
+Memory is accounted exactly. The memory limit counts, in both builds, the storage that a parse
 takes into use as it takes it:
 
 - **Default build.** Each shift object counts as one node of node storage, and each chunk entry's distance as part of
@@ -699,9 +712,12 @@ The optimization record of R200 reports these numbers and decides its state.
 
 ## Decisions
 
-These decisions depend on product values and need the owner. Each lists its options and the recommendation.
+These decisions were made on 2026-11-30. This section records the options considered and the reasons for the choices
+made; each was decided as recommended.
 
 ### 1. The Go Reference to a Node
+
+**Decided:** A (2026-11-30).
 
 - **A, recommended: a value handle.** `value.Node` becomes a comparable 16-byte value (pointer, 32-bit distance, 32-bit field index).
   - No read allocates, field reads included, and a node has one handle value, so identity and map keys need no cache.
@@ -720,6 +736,8 @@ allocation, a map and an atomic on the reader's path below shifts.
 
 ### 2. Earlier Trees Keep Their Positions
 
+**Decided:** A (2026-11-30).
+
 - **A, recommended: guarantee it.** A tree that a parse returned keeps its positions and its text after later parses,
   on every backend. Shifts give it at no cost; generated typed Go and TypeScript already copy instead of moving. A
   reader can keep and read the previous tree, from another goroutine too, while the Document parses, and needs no
@@ -728,6 +746,8 @@ allocation, a map and an atomic on the reader's path below shifts.
   and no backend needs the freedom.
 
 ### 3. The Typed Result of a Document
+
+**Decided:** A (2026-11-30).
 
 The property that changes is that typed Go Document results are plain data.
 
@@ -751,6 +771,8 @@ The property that changes is that typed Go Document results are plain data.
 
 ### 4. TypeScript View Objects
 
+**Decided:** A (2026-11-30).
+
 - **A, recommended: lazy own accessors**, extending Decision 3 of record 081 from the `children` of chunked lists to
   `children` and `fields` of every view and to the typed objects of a Document. Reparse work stays constant per shift,
   and every reader of values sees the keys and values of a node built from scratch. Readers of property descriptors can
@@ -759,8 +781,8 @@ The property that changes is that typed Go Document results are plain data.
   plain data object, but a shift costs work in proportion to the children of the shifted node, which brings back work
   that grows with the document for wide nodes.
 
-The correction of [Amendment to Record 081](#amendment-to-record-081) changes the units of record 081 for one class of
-occurrences, and needs the owner's agreement as an amendment of an accepted record.
+The correction of [Amendment to Record 081](#amendment-to-record-081), which changes the units of record 081 for one
+class of occurrences, was agreed on 2026-11-30 and is applied to record 081.
 
 ## Alternatives Considered
 

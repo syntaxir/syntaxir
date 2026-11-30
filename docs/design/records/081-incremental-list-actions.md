@@ -108,6 +108,16 @@ with one exception. When the body of `f` reads a position (`.Start` or `.End` of
 that an edit moved is not the recorded one. The analysis records this: such an occurrence is element-wise and **reads
 positions**.
 
+A `map` whose element has no range of its own builds over the build range instead. The values that `f` builds for an
+`int`, `string`, `bool` or `nil` element take the build range in effect where `map` is called, the range of the rule
+body ([Value and Range Details](../../../spec/language/actions.md#value-and-range-details)), and any edit that moves
+an end of that range, a same-length edit included, changes them. The analysis records this too: an element-wise `map`
+whose lambda's parameter type admits an `int`, a `string`, a `bool` or `nil` **reads the build range**. A `filter`
+returns its elements as they are and never reads it, and a lambda nested in a `map` over node elements uses the range
+of the outer element. (Amended 2026-11-30: the record first reused such an occurrence's result whenever the edit kept
+the length of the text, or shifted it with its part, which gives the wrong ranges when the end of the rule body moves;
+see [record 082](082-relative-positions-of-reused-values.md#amendment-to-record-081).)
+
 `text` reads the input of the element, which a reused element has not changed, so it does not read a position in this
 sense, as in [position-free evaluations](../../../spec/runtime/documents.md#reuse-model). A run-time error of `f` on
 an element ends the parse, so a kept result never comes from an element on which `f` failed.
@@ -196,6 +206,12 @@ An element-wise occurrence **reuses its result on a span** of its operand when b
 - **Positions.** The span is part 1, or the edit did not change the length of the text, or the occurrence does not
   read positions and the iterations of the run are position-free. The last case is the condition under which the run
   itself shifts the iterations.
+- **Build range.** The occurrence does not read the build range, or the build range that its record kept, shifted by
+  the distance at which the parse places the span, equals the build range in effect now. The record keeps the build
+  range of the parse that built the result, and a part that fails the comparison is evaluated again; the comparison is
+  two integers per part. A chunk of the result carries a flag when one of its elements took the build range, and its
+  cached summary of ranges leaves those values out; the hull of the list joins the build range in effect when a chunk
+  carries the flag. (Amended 2026-11-30, with record 082.)
 
 The occurrence then takes its result on the span from the record, and evaluates `f` only on the elements of the
 other parts. The record keeps, for each part of a result, the number of elements of the operand that it came from,
@@ -502,6 +518,7 @@ new instruction-set version, the one after that of the current bytecode:
 - **The action table gains, for each occurrence:**
   - whether it is a `map` or a `filter`;
   - whether it reads positions;
+  - whether it reads the build range (amended 2026-11-30);
   - its operand: a capture slot, or the result of another occurrence of the same action code.
 - **`concat` taking a span** uses `PUSHALL` on a span-tracked operand. It pushes each span as one piece and counts
   1 for it.
@@ -513,7 +530,7 @@ rejects a module that breaks any of these:
 |:--|:--|
 | V1 | The operand of a `SPANS` is either the result of another `SPANS` occurrence of the same action code, or the `CAP` of a capture slot. Such a slot is written in the Flow body of the rule only by the value of one repetition that `RESUMESTART` names. |
 | V2 | The loop body between `SPANS` and `SPANJOIN` reads no `CAP`, `VAR` or `LOCAL` instruction. It reads no register defined outside it but the loop's list, element and index, and the constants and pools. The index and count registers of the loop are read only by the `ITEMAT` that loads the element, the `KEEP` that gathers it (both on the loop's list) and the `ENDLOOP`. |
-| V3 | The occurrence's reads-positions bit equals whether the loop body has a `MEMBER` whose member kind reads a position. |
+| V3 | The occurrence's reads-positions bit equals whether the loop body has a `MEMBER` whose member kind reads a position. Its reads-build-range bit equals whether it is a `map` whose element type admits an `int`, a `string`, a `bool` or `nil` (amended 2026-11-30). |
 | V4 | `SPANS` and `SPANJOIN` pair up, in order, around one counted loop, with the same occurrence, and a `filter` occurrence's loop gathers through `FILTER` and `KEEP` only. |
 | V5 | Only a module of the Document mode has `SPANS`. The occurrence numbers are in range and distinct within an action code. |
 
@@ -762,6 +779,9 @@ edit fuzzer runs.
   - A `filter` that keeps nothing of a span, followed by a `map`, whose `map` counts nothing for that part.
   - A `concat` of the spans of two span-tracked arguments.
   - A length-changing edit after which an occurrence that reads positions reuses only the span before the edit.
+  - `map($xs, (v) => Bar{N: v})` over captured `int` elements: an edit inside the rule that moves the end of its body,
+    of any length, after which no part is reused; an edit that leaves the body's range unchanged, after which the parts
+    are reused (amended 2026-11-30).
   - Two reused parts with no evaluated iteration between them.
   - A run too short to record, whose action counts every element.
 - **Moves.** A length-changing edit with a lambda that returns `x`, checking that every node is shifted exactly once.
@@ -785,6 +805,8 @@ edit fuzzer runs.
   - a span counted twice;
   - an empty part counted;
   - a kept result taken after a length-changing edit by an occurrence that reads positions;
+  - a kept result taken after a same-length edit that moves the end of the rule, by an occurrence that reads the
+    build range (amended 2026-11-30);
   - a `filter` part taken at the wrong index;
   - a kept result that survives a dropped record;
   - a mark on a lambda that reads a capture;
