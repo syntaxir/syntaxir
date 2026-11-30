@@ -18,7 +18,8 @@ budget for each part, and names the work on the parser's own code that each work
 
 - **Left recursion:** rule calls charged in bulk where their events are fixed (record 086), a call protocol printed
   for each rule, and leaf rules inlined.
-- **Operators Rule:** the operator selection of the longest match, and its expectations.
+- **Operators Rule:** the operator selection of the longest match, and its expectations; and, beyond this record,
+  the terminals that the longest match discards (record 087, to be written).
 - **CSV:** the preparation of the input, and the scans of the fields.
 
 Every mechanism keeps the [compute units](../../../spec/runtime/parsing.md#compute-units) of the plain evaluation, by
@@ -89,9 +90,11 @@ The target is 2.0 times the baseline of the same run. The table shows what each 
 The tree after record 084 assumes its estimate of 50–70% fewer bytes, and that the time of the tree scales with its
 bytes. The prototypes of record 084 measure the bytes. A timing window measures the time.
 
-For the Operators Rule and CSV, a cut of the parser's work by a third to a half meets the target together with record
-084. Left recursion needs the parser's own work cut 4–7 times. At 496,400 calls, that is 3–5 ns per call. No tuning
-of a general call protocol reaches that, so most of the calls must stop running as calls.
+For the Operators Rule and CSV, the cuts needed are 1.4–1.7 and 1.3–2 times, that is 29–41% and 23–50% of the
+parser's work. The levers below give about 30–50% and 35–57% (Expected Results), so they meet the target together with
+record 084, except at the unfavorable ends. Left recursion needs the parser's own work cut 4–7 times. At 496,400
+calls, that is 3–5 ns per call. No tuning of a general call protocol reaches that, so most of the calls must stop
+running as calls.
 
 ## Design
 
@@ -149,7 +152,9 @@ hit path and the growth entry. The tests that depend on the parse stay at run ti
 insertion.
 
 Expected effect: the own code of `Call` and `invoke` is about 16% of the samples of `Recognize`. Removing most of it,
-and the indirect call of the rule's body, gives about 10–20% of the parser's work.
+and the indirect call of the rule's body, gives about 10–20% of the parser's work. On left recursion, record 083 has
+already moved some calls off `Call`: about 64% of the calls still go through it, so the share left is about 10%, plus
+the indirect call of the body. The table therefore counts 8–12% there.
 
 ### Inlined Leaf Rules
 
@@ -184,7 +189,7 @@ These are estimates. Each mechanism is measured in a timing window when it lands
 
 | Workload | Parser now | Record 083 | Printed calls | Leaf inlining | Workload lever | Parser after |
 |:--|--:|--:|--:|--:|--:|--:|
-| Left recursion | 10.2 ms | −8–23% | −10–20% | −2–5% | bulk charges −50–70% (unsupported) | 1.8–4.1 ms |
+| Left recursion | 10.2 ms | −8–23% | −8–12% | −2–5% | bulk charges −50–70% (unsupported) | 2.0–4.2 ms |
 | Operators Rule | 5.0 ms | — | −10–20% | −2–5% | operator selection −20–35% | 2.5–3.5 ms |
 | CSV | 1.39 ms | — | −10–20% | — | input and scans −30–45% | 0.6–0.9 ms |
 
@@ -194,11 +199,13 @@ The bulk-charge figure is unsupported until Mechanism C is measured.
 The tree shares measured here are 35% of `Parse` on left recursion, 34% on the Operators Rule and 56% on CSV. Record
 084's projections are to use these shares. With record 084's estimate for the tree:
 
-- **Left recursion:** about 3.5–6.9 ms, or 1.6–3.2 times `go/parser`. 2.0 is reached only near the favorable end of
+- **Left recursion:** about 3.7–7.0 ms, or 1.7–3.2 times `go/parser`. 2.0 is reached only near the favorable end of
   the bulk charges and of record 084. Record 086 sets the bulk charges' own budget to reach it.
 - **Operators Rule:** about 3.3–4.8 ms, or 1.5–2.2 times. Reaching 2.0 also needs the operator terminals of the
   candidates that the longest match discards to stop being built: about 18,000 of its nodes are built and dropped.
-  That is proposed to record 084 as lazy operator terminals.
+  Record 084 keeps discarded nodes out of its scope, so record 087 on lazy operator terminals, to be written, takes it
+  up: the terminal of a candidate is built only once the candidate is kept, with the units of the plain evaluation.
+  It is in this year's plan.
 - **CSV:** about 1.1–1.8 ms, or 1.4–2.25 times. It reaches 2.0 unless record 084 lands at its unfavorable end.
 
 ## Decisions for the Owner
@@ -207,7 +214,9 @@ The tree shares measured here are 35% of `Parse` on left recursion, 34% on the O
    1. record 083;
    2. calls printed for each rule;
    3. inlining of leaf rules;
-   4. bulk charges (record 086), right after Mechanism C of record 083 is measured.
+   4. bulk charges (record 086), right after Mechanism C of record 083 is measured;
+   5. alongside, the workload levers: operator selection and lazy operator terminals (record 087) for the Operators
+      Rule, and input preparation and field scans for CSV.
 
    Every Credibility target is to be reached by the end of 2026 with no cut of scope. So the bulk charges are part
    of this year's plan, and left recursion keeps the target of 2.0.
