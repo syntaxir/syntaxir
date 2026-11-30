@@ -855,9 +855,11 @@ func TestExecConformanceDetectsBrokenLib(t *testing.T) {
 			m.p.unitsSized(1)
 			return nil
 		}},
-		// A store before the floor that lands on the floor's slot instead of being dropped: a lookup
-		// at the floor finds it.
-		"store below the floor is kept": {op: "memo.store", stream: true, want: "model false, implementation true", call: func(m *rtMachine, args []any) []any {
+		// A store before the floor that lands on the floor's slot instead of being dropped. In case
+		// memo_prune it replaces the entry of the same key at the floor, #4, which the model keeps; the
+		// table retires the replaced entry, so the next store reuses its storage and returns #4 where
+		// the model returns a new entry, #8.
+		"store below the floor is kept": {op: "memo.store", stream: true, want: "result 0 is handle #8 on the model and #4 on the implementation", call: func(m *rtMachine, args []any) []any {
 			rule, pos, level, env := int(args[0].(int64)), int(args[1].(int64)), int(args[2].(int64)), m.vals[args[3].(int64)]
 			e := m.p.memo.alloc()
 			*e = memoEntry{ok: args[4].(bool), end: int32(args[5].(int64)), silent: args[6].(bool)}

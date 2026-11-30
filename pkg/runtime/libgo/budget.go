@@ -579,6 +579,9 @@ func (p *Parser) memoPutControlled(rule, pos, min int, key []any, ident bool, e 
 	if replaced != nil {
 		e.next = replaced.next
 		*link = e
+		if replaced != e {
+			t.retire(replaced)
+		}
 		return e
 	}
 	e.next = slots[i]

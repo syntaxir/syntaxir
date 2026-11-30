@@ -1343,7 +1343,8 @@ func (t *memoTable) reindex(pos int, x, e *memoEntry) {
 }
 
 // put stores e under the key, replacing an entry with the same key unless join, if not nil, keeps
-// that entry (Parser.joinStored), and returns the entry it keeps.
+// that entry (Parser.joinStored), and returns the entry it keeps. A replaced entry is retired, so
+// that it no longer holds the values of its result.
 func (t *memoTable) put(rule, pos, min int, env []any, e *memoEntry, join func(x, e *memoEntry) *memoEntry) *memoEntry {
 	pos = t.slot(pos)
 	if pos >= len(t.slots) {
@@ -1371,6 +1372,9 @@ func (t *memoTable) put(rule, pos, min int, env []any, e *memoEntry, join func(x
 			t.reindex(pos, x, e)
 			e.next = x.next
 			*link = e
+			if x != e {
+				t.retire(x)
+			}
 			return e
 		}
 	}
@@ -1395,6 +1399,9 @@ func (t *memoTable) put(rule, pos, min int, env []any, e *memoEntry, join func(x
 			}
 			e.next = x.next
 			*link = e
+			if x != e {
+				t.retire(x)
+			}
 			return e
 		}
 	}

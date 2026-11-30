@@ -1222,7 +1222,7 @@ func (p *TParser) lagged(e *tmemoEntry) bool {
 }
 
 // unlinkLagged is Parser.unlinkLagged for the typed memo. An entry it removes is not reused: the slab
-// that holds it belongs to the parse that stored it.
+// that holds it belongs to the parse that stored it; it is released (releaseTEntry).
 func (p *TParser) unlinkLagged(i int, link **tmemoEntry, limit int) **tmemoEntry {
 	for kept := 0; *link != nil && kept != limit; {
 		e := *link
@@ -1235,9 +1235,15 @@ func (p *TParser) unlinkLagged(i int, link **tmemoEntry, limit int) **tmemoEntry
 			p.memoIndexBytes -= min(p.memoIndexBytes, indexBytes(ix))
 			delete(p.memoIndexes, i)
 		}
+		releaseTEntry(e)
 	}
 	return link
 }
+
+// releaseTEntry clears a typed entry that left the memo, as memoTable.retire does for an entry of
+// Nodes. The entry is not reused, but the slab that holds it stays alive while any other entry in it
+// does, and an entry that kept its value would keep the values of the parse that stored it alive.
+func releaseTEntry(e *tmemoEntry) { *e = tmemoEntry{} }
 
 // memoPut stores e under the key, unless the join with the entry stored there keeps that entry
 // (joinStored), and returns the entry it keeps.
@@ -1273,6 +1279,9 @@ func (p *TParser) memoPut(rule, pos, min int, env []any, docOnly bool, e *tmemoE
 			}
 			e.next = x.next
 			*link = e
+			if x != e {
+				releaseTEntry(x)
+			}
 			return e
 		}
 	}
@@ -1297,6 +1306,9 @@ func (p *TParser) memoPut(rule, pos, min int, env []any, docOnly bool, e *tmemoE
 			}
 			e.next = x.next
 			*link = e
+			if x != e {
+				releaseTEntry(x)
+			}
 			return e
 		}
 	}
@@ -1388,6 +1400,9 @@ func (p *TParser) memoPutControlled(rule, pos, min int, key []any, ident bool, e
 	if replaced != nil {
 		e.next = replaced.next
 		*link = e
+		if replaced != e {
+			releaseTEntry(replaced)
+		}
 		return e
 	}
 	e.next = slots[i]
