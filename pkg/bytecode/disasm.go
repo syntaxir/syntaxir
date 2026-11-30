@@ -68,7 +68,7 @@ func (m *Module) Disassemble() string {
 		for _, f := range []struct {
 			on   bool
 			name string
-		}{{r.Memo, "memo"}, {r.Leader, "leader"}, {r.Member, "member"}, {r.PositionDependent, "positional"}, {r.ValueFreeTwin, "novalue"}, {r.Transient, "transient"}, {r.Rec, "rec"}, {r.Splice, "splice"}, {r.Missing, "missing"}, {r.Plain, "plain"}} {
+		}{{r.Memo, "memo"}, {r.Leader, "leader"}, {r.Member, "member"}, {r.PositionDependent, "positional"}, {r.ValueFreeTwin, "novalue"}, {r.Transient, "transient"}, {r.Rec, "rec"}, {r.Splice, "splice"}, {r.Missing, "missing"}, {r.Plain, "plain"}, {r.Step, "step"}} {
 			if f.on {
 				flags = append(flags, f.name)
 			}
@@ -235,6 +235,9 @@ func (m *Module) flowImm(k FlowImm, v any, str func(int) string) string {
 			r = m.Strings[m.Rules[x.Rule].Name]
 		}
 		parts = append(parts, fmt.Sprintf("%s level=%d", r, x.Level))
+		if x.Left {
+			parts = append(parts, "left")
+		}
 	case FlowLitOf:
 		l := fmt.Sprintf("str%d", x.Str)
 		if x.Str >= 0 && x.Str < len(m.Strings) {

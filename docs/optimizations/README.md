@@ -73,7 +73,7 @@ A backend cell is `✓` where the mechanism acts on every parser of the backend,
 | [M140](mechanisms/M140-terminal-programs.md) | Terminal Programs | Lean typed Go; value-free choices of at least 16 literals and classes | — | — | — | — | — | Partial | — | `terminals` |
 | [M150](mechanisms/M150-class-runs.md) | Class Runs | Lean typed Go; two or more consecutive classes | — | — | — | — | — | Partial | — | `class-runs` |
 | [M160](mechanisms/M160-class-tables.md) | Class Tables | Lean typed Go; classes of at least the configured number of ranges | — | — | — | — | — | Partial | — | `class-tables` |
-| [M170](mechanisms/M170-direct-left-recursion-steps.md) | Direct Left-Recursion Steps | Step rules of a left-recursion leader whose body is a choice | — | — | — | Partial | Partial | Partial | — | `direct-left-calls` |
+| [M170](mechanisms/M170-direct-left-recursion-steps.md) | Direct Left-Recursion Steps | Step rules of a left-recursion leader whose body is a choice | Partial | Partial | Partial | Partial | Partial | Partial | Partial | `direct-left-calls` |
 | [R030](mechanisms/R030-sparse-seen-position-storage.md) | Sparse Seen-Position Storage | Seen positions of deferred memoization | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | `sparse-memo`, `sxir_reference_sparse_memo` (reference) |
 | [R060](mechanisms/R060-chunked-document-input.md) | Chunked Document Input | Document text | ✓ | ✓ | ✓ | Partial | — | Partial | — | `sxir_reference_document_pieces` (reference) |
 | [R070](mechanisms/R070-document-memo-edits.md) | Document Memo Edits | Document memo edits of the engine | ✓ | ✓ | ✓ | — | — | — | — | none yet |
@@ -92,7 +92,7 @@ The settings are the same-source controls of the optimizations: the flags of `-o
 <!-- generated:settings -->
 | Setting | Mechanism | Kind | State | Backends | Record |
 |:--|:--|:--|:--|:--|:--|
-| `direct-left-calls` | M170 | build | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go | [161](logs/161-the-direct-left-calls-setting.md) |
+| `direct-left-calls` | M170 | build | adopted (speed, memory, size) | closure, recursive VM, iterative VM, Go Node, Go recognizer, typed Go, TypeScript | [161](logs/161-the-direct-left-calls-setting.md) |
 | `plain-calls` | M050 | build | adopted (speed, memory, size) | closure, recursive VM, iterative VM, Go Node, Go recognizer, typed Go, TypeScript | [153](logs/153-the-plain-calls-setting.md) |
 | `dispatch` | M010 | pass | adopted (speed, memory, size) | recursive VM, iterative VM, Go Node, Go recognizer, typed Go, TypeScript | [141](logs/141-dispatch-of-kept-guards.md) |
 | `guards` | M010 | pass | adopted (speed, memory, size) | closure, recursive VM, iterative VM, Go Node, Go recognizer, typed Go, TypeScript | [136](logs/136-measured-effect-of-the-generation-flags.md) |

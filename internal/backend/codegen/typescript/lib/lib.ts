@@ -4691,6 +4691,63 @@ export class Parser {
     return this.callBody(r, min);
   }
 
+  // Direct calls of a direct left recursion (design record 083, Mechanism C), as in the Go library
+  // (pkg/runtime/libgo/call_direct.go). A step rule of a leader is called only from the leader's body,
+  // and its body begins with the left call of the leader. The batch parser calls a step rule without
+  // the generic dispatch of call and answers the left call from the growth of the leader in progress
+  // at the position, without looking it up; each makes the events of the call it replaces, in the
+  // same order. The parsers of Document and observed parses (trackedLayer), and a parse that inserts
+  // tokens, call.
+
+  // stepCall calls the step rule r from the body of its leader at binding level 0, as callBody calls
+  // a rule that is neither memoized nor a leader: one unit, checked if r is recursive, then the body,
+  // restoring the position and the recovered errors on failure.
+  stepCall(r: Rule): R {
+    if (this.inserting()) {
+      return this.call(r, 0);
+    }
+    this.callUnit(r.rec);
+    if (r.scope.length === 0) {
+      return this.invokePlainBody(r, 0);
+    }
+    const start = this.pos;
+    const rec = this.recovered.length;
+    const v = this.invoke(r, 0);
+    if (v === undefined) {
+      this.pos = start;
+      this.recovered.length = rec;
+    }
+    return v;
+  }
+
+  // leftAnswer is the left call of the leader r at binding level 0 at the start of the body of one of
+  // its step rules. Where the last growth in progress is the growth of r at the position, at level 0
+  // and outside a lookahead of the missing-token mode, and no other growth of its cycle is in progress
+  // at the position, callBody would find that growth (ctxEnter) and answer from its current result:
+  // one unit, checked, the key of r, the read of the result, and the result's end, errors and value.
+  // leftAnswer makes those events without the lookup. Otherwise it is call.
+  leftAnswer(r: Rule): R {
+    const n = this.gamma.length;
+    if (n === 0 || this.inserting()) {
+      return this.call(r, 0);
+    }
+    const g = this.gamma[n - 1]!;
+    if (g.rule !== r.id || g.pos !== this.pos || g.min !== 0 || g.ms ||
+      (n > 1 && this.gamma[n - 2]!.pos === this.pos && this.gamma[n - 2]!.cycle === g.cycle)) {
+      return this.call(r, 0);
+    }
+    this.callUnit(r.rec);
+    this.keyUnits(r);
+    this.noteSeedRead(n - 1);
+    const seed = g.seed;
+    if (!seed.ok) {
+      return undefined;
+    }
+    this.pos = seed.end;
+    this.recAdd(seed.errs);
+    return seed.node;
+  }
+
   // callBody calls rule r at binding level min: unmemoized while its memoization is deferred, and
   // otherwise through the memo and the dependency memo of left-recursion contexts, growing the seed of
   // a left-recursion leader.
@@ -7617,6 +7674,15 @@ type ParserClass<P extends Parser = Parser> = new (...args: any[]) => P;
 export function trackedLayer<B extends ParserClass>(Base: B) {
   class Tracked extends Base {
     override track = true;
+
+    // Document and observed parses make every call through call (Parser.stepCall).
+    override stepCall(r: Rule): R {
+      return this.call(r, 0);
+    }
+
+    override leftAnswer(r: Rule): R {
+      return this.call(r, 0);
+    }
 
     override documentTouch(end: number): void {
       if (end > this.docExamined) this.docExamined = end;

@@ -84,6 +84,7 @@ func (w *Encoder) WriteModule(m *Module) {
 		w.Bool(r.Splice)
 		w.Bool(r.Missing)
 		w.Bool(r.Plain)
+		w.Bool(r.Step)
 		w.Bool(r.Value != nil)
 		if r.Value != nil {
 			w.flowImm(FlowImmShape, *r.Value)
@@ -211,6 +212,7 @@ func (w *Encoder) flowImm(k FlowImm, v any) {
 		}
 		w.Int(x.Rule)
 		w.Int(x.Level)
+		w.Bool(x.Left)
 	case FlowImmClass, FlowImmAnchor:
 		x, ok := v.(int)
 		if !ok {
@@ -488,7 +490,7 @@ func (r *Decoder) ReadModule() *Module {
 		ri := RuleInfo{
 			Name: int(r.int32()), Scope: r.ints(), Action: int(r.int32()),
 			NodeType: int(r.int32()),
-			Memo:     r.Bool(), Leader: r.Bool(), Member: r.Bool(), Cycle: int(r.int32()), PositionDependent: r.Bool(), OperatorsRule: int(r.int32()), ValueFreeTwin: r.Bool(), Transient: r.Bool(), Rec: r.Bool(), Where: int(r.int32()), Splice: r.Bool(), Missing: r.Bool(), Plain: r.Bool(),
+			Memo:     r.Bool(), Leader: r.Bool(), Member: r.Bool(), Cycle: int(r.int32()), PositionDependent: r.Bool(), OperatorsRule: int(r.int32()), ValueFreeTwin: r.Bool(), Transient: r.Bool(), Rec: r.Bool(), Where: int(r.int32()), Splice: r.Bool(), Missing: r.Bool(), Plain: r.Bool(), Step: r.Bool(),
 		}
 		if r.Bool() && r.Err == nil {
 			if x, ok := r.flowImm(FlowImmShape).(FlowShapeOf); ok {
@@ -617,7 +619,7 @@ func (r *Decoder) flowImm(k FlowImm) any {
 	case FlowImmExpect:
 		return FlowExpectOf{Exp: int(r.int32()), Message: r.Bool()}
 	case FlowImmCall:
-		return FlowCallOf{Rule: int(r.int32()), Level: int(r.int32())}
+		return FlowCallOf{Rule: int(r.int32()), Level: int(r.int32()), Left: r.Bool()}
 	case FlowImmClass, FlowImmAnchor:
 		return int(r.int32())
 	case FlowImmLit:
@@ -913,6 +915,10 @@ func ValidateModule(m *Module, fieldType func(text string) error) error {
 			// A plain call skips the memo and the capture frame, which such a rule needs.
 			fail("rule %s is plain but is a leader, memoized or has captures", m.Strings[r.Name])
 		}
+		if err == nil && r.Step && (r.Leader || r.Memo && !r.Transient || r.Plain) {
+			// A step call skips the memo, which such a rule needs, and a plain rule takes the plain route.
+			fail("rule %s is a step rule but is a leader, memoized or plain", m.Strings[r.Name])
+		}
 		if err == nil && r.Value != nil {
 			if r.Action >= 0 || r.Splice || r.OperatorsRule >= 0 || r.ValueFreeTwin {
 				fail("rule %s shapes the value of its body, which is its value", m.Strings[r.Name])
@@ -1174,6 +1180,9 @@ func validateFlowImm(m *Module, slots int, k FlowImm, v any) error {
 		}
 		if x.Level < 0 {
 			return fmt.Errorf("invalid binding level %d", x.Level)
+		}
+		if x.Left && (x.Level != 0 || !m.Rules[x.Rule].Leader) {
+			return fmt.Errorf("left call of rule %d at level %d, which is not a leader at level 0", x.Rule, x.Level)
 		}
 	case FlowImmClass:
 		var x int

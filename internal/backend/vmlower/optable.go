@@ -417,7 +417,7 @@ func (s *flowSel) ruleCallOf(c *code.Call) (bytecode.FlowCallOf, error) {
 	if want, got := s.c.core.Rules[x.Rule].Name, s.c.ruleName(x.Rule); want != got {
 		return bytecode.FlowCallOf{}, fmt.Errorf("rule %d is %s in the Core IR and %s in the module", x.Rule, want, got)
 	}
-	return bytecode.FlowCallOf{Rule: x.Rule, Level: x.Level}, nil
+	return bytecode.FlowCallOf{Rule: x.Rule, Level: x.Level, Left: x.Left}, nil
 }
 
 // litOf returns the immediate of the literal lit. Its operands are interned in a fixed order:

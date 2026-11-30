@@ -3,11 +3,11 @@
 
 - **Classification**: optimization ([design record 080](../../design/records/080-optimization-management.md))
 - **Path scope**: Step rules of a left-recursion leader whose body is a choice
-- **An eligible subset, named under Scope, of**: Go Node, Go recognizer, typed Go
+- **An eligible subset, named under Scope, of**: closure, recursive VM, iterative VM, Go Node, Go recognizer, typed Go, TypeScript
 
 | Control | Kind | Default | Profiles | State | Backends | Record |
 |:--|:--|:--|:--|:--|:--|:--|
-| `direct-left-calls` | setting (build) | on | speed on, memory on, size on | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go | [161](../logs/161-the-direct-left-calls-setting.md) |
+| `direct-left-calls` | setting (build) | on | speed on, memory on, size on | adopted (speed, memory, size) | closure, recursive VM, iterative VM, Go Node, Go recognizer, typed Go, TypeScript | [161](../logs/161-the-direct-left-calls-setting.md) |
 <!-- /generated:facts -->
 
 A left-recursive rule written as a choice of step rules, such as `add = sum / mul` with
@@ -37,10 +37,11 @@ is the plain call itself.
 
 ## Scope
 
-Generated Go Node parsers, recognizers and typed parsers. A typed rule other than a leader has a
-call wrapper of its own, which already calls its body directly, so typed Go takes only the direct
-answer. The Document rules keep the call protocol. The closure engine, the VMs and TypeScript do not
-implement it yet.
+Every backend. A typed Go rule other than a leader has a call wrapper of its own, which already
+calls its body directly, so typed Go takes only the direct answer. The engines take them in the rule
+set of the parses that observe no rule call; the VMs read the step rules from the rule table and the
+left calls from the immediates of their calls. The generated Document rules keep the call protocol,
+and the TypeScript parsers of Document and observed parses make every call through it.
 
 ## Controls and Measurements
 
@@ -54,8 +55,9 @@ equal-units corpus. Record 161 holds the measurements.
 Record [161](../logs/161-the-direct-left-calls-setting.md) introduces the setting. The design is
 [design record 083](../../design/records/083-fewer-evaluations-at-equal-units.md).
 
-The elaboration of the Core IR decides the step rules, the Go library has the direct call and the
-direct answer, and the Go printer prints them.
+The elaboration of the Core IR decides the step rules; the engine's parser state and the Go library
+have the direct call and the direct answer, which the closure builder, the VMs and the Go printer
+use; the TypeScript library and printer have their own.
 
 Related mechanisms: [Plain Rule Calls](M050-plain-rule-calls.md),
 [Left-Recursion Growth State](M060-left-recursion-growth.md).

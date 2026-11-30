@@ -292,6 +292,26 @@ func (p *tsPrimPrinter) decl(name, s string) {
 }
 
 // call returns the call of the rule r from the Operators Rule level min.
+// callAt returns the call of the rule r from Operators Rule level min, where left reports the left
+// call at the start of a step rule (core.Call.Left). Outside Document parsers and resumable rules, a
+// call of a step rule (core.Policy.Step) and such a left call take the direct calls of the library
+// (stepCall, leftAnswer), which make the events of call and fall back to it where their conditions
+// fail.
+func (p *tsPrimPrinter) callAt(r *common.Rule, min int, left bool) string {
+	g := p.g
+	if !g.Document && min == 0 && !g.resumableRule(r) {
+		switch {
+		case left:
+			g.checkCall(r)
+			return fmt.Sprintf("p.leftAnswer(%s)", g.ruleVar(r))
+		case g.Core().Rules[r.ID].Policy.Step && !g.Plain(r):
+			g.checkCall(r)
+			return fmt.Sprintf("p.stepCall(%s)", g.ruleVar(r))
+		}
+	}
+	return p.call(r, min)
+}
+
 func (p *tsPrimPrinter) call(r *common.Rule, min int) string {
 	g := p.g
 	g.checkCall(r)
