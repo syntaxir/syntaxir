@@ -1,4 +1,4 @@
-protocol 40
+protocol 41
 const BaseString untyped int = 0
 const ExpFar ExpID = 536870912
 const IdAny ExpID = 0
@@ -185,6 +185,7 @@ method (*Parser) Isolate(int) ExpMark
 method (*Parser) Keep([]ExpID) []ExpID
 method (*Parser) KeyUnits(*Rule)
 method (*Parser) Kids(int) []*syntaxir.dev/sxir/pkg/runtime/value.Node
+method (*Parser) LeftAnswer(*Rule) (*syntaxir.dev/sxir/pkg/runtime/value.Node, bool)
 method (*Parser) LiteralText(int, string) string
 method (*Parser) LookBegin(int)
 method (*Parser) LookEnd(bool)
@@ -259,6 +260,7 @@ method (*Parser) SkipKids() []*syntaxir.dev/sxir/pkg/runtime/value.Node
 method (*Parser) SkipUnits(uint64)
 method (*Parser) SkipValue(*syntaxir.dev/sxir/pkg/runtime/value.Node)
 method (*Parser) SkipVisit()
+method (*Parser) StepCall(*Rule) (*syntaxir.dev/sxir/pkg/runtime/value.Node, bool)
 method (*Parser) StreamStart()
 method (*Parser) StreamsIn(int, bool) bool
 method (*Parser) Text(int, int) string
@@ -352,6 +354,7 @@ method (*TParser) FreeFrame(*TCaptureFrame)
 method (*TParser) FreshFrame() *TCaptureFrame
 method (*TParser) InvokePlain(*TRule, int) (any, bool)
 method (*TParser) Kids(int) []any
+method (*TParser) LeftAnswer(*TRule) (any, bool)
 method (*TParser) ListField([]any) any
 method (*TParser) Mark() Mark
 method (*TParser) MatchAny(bool) (any, bool)
