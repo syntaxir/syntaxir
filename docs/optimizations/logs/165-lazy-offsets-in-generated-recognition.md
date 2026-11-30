@@ -1,4 +1,4 @@
-# 163. Lazy Offsets in Generated Recognition
+# 165. Lazy Offsets in Generated Recognition
 
 - **Status**: Adopted
 - **Date**: 2026-11-30

@@ -7,7 +7,7 @@
 
 | Control | Kind | Default | Profiles | State | Backends | Record |
 |:--|:--|:--|:--|:--|:--|:--|
-| `sxir_reference_lazy_offsets` | reference build tag | — | — | — | closure, recursive VM, iterative VM, Go recognizer | [163](../logs/163-lazy-offsets-in-generated-recognition.md) |
+| `sxir_reference_lazy_offsets` | reference build tag | — | — | — | closure, recursive VM, iterative VM, Go recognizer | [165](../logs/165-lazy-offsets-in-generated-recognition.md) |
 <!-- /generated:facts -->
 
 Recognition often needs decoded characters but no token text. Deferring
@@ -33,7 +33,7 @@ common lazy-offset policy for all targets.
 ## Controls and Measurements
 
 The reference build tag `sxir_reference_lazy_offsets` builds the table while decoding for every
-code-point input, in the engines and in the generated Go library (record 163). Requesting token
+code-point input, in the engines and in the generated Go library (record 165). Requesting token
 text changes the observed work, not the implementation selection.
 
 ## Evidence and Implementation

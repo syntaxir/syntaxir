@@ -479,10 +479,11 @@ func (p *pair) Call(o *code.Op, args []any) []any {
 			shown = append(shown, fmt.Sprintf("#%d", rn))
 			continue
 		}
-		if w != g && !(mayResults[o.Name] && g == true) {
+		if w != g && !(mayResults[o.Name] && g == true) && !(mayNotResults[o.Name] && g == false) {
 			panic(mismatch(fmt.Sprintf("result %d: model %v, implementation %v", i, w, g)))
 		}
-		// A filter's answer that the implementation may give in place of the model's goes on.
+		// A filter's or a permission's answer that the implementation may give in place of the model's
+		// goes on.
 		res[i] = g
 		shown = append(shown, fmt.Sprint(g))
 	}

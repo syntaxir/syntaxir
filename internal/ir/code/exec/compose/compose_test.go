@@ -338,6 +338,8 @@ func (m *machine) Call(o *code.Op, args []any) []any {
 	case "exp.advance":
 		m.cur.far = args[0].(int64)
 		return nil
+	case "exp.advances":
+		return []any{false}
 	case "exp.count":
 		return []any{int64(len(m.cur.exps))}
 	case "exp.at":

@@ -799,6 +799,8 @@ var tsTarget = &Target{
 			return fmt.Sprintf("this.farthest = %s;\nthis.expTop = this.expBase", a[0])
 		case "exp.advance":
 			return "this.farthest = " + a[0]
+		case "exp.advances":
+			return "!this.expectations && this.expTop !== this.expBase"
 		case "exp.fresh":
 			return "this.expTop === this.expBase"
 		case "exp.placeholder":

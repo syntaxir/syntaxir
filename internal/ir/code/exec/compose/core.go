@@ -822,7 +822,7 @@ so its outermost entry is the first; any other rule is entered once). It is not 
 		// failure at or past its position only moves the position, which record would reach by a reset
 		// and a new placeholder. A parse fails at a new farthest position at nearly every token, so this
 		// is the common case of the whole expectation record.
-		b.If(And(Not(C("exp.recording")), Not(C("exp.fresh"))), func(b *Builder) {
+		b.If(C("exp.advances"), func(b *Builder) {
 			b.Do("exp.advance", pos)
 			b.Return()
 		})

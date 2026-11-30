@@ -9,7 +9,7 @@ import (
 // entry that the library implements: those of conform.ExpOps without the operations of a Document
 // memo (memo.examine, memo.splice), which a parse of a Document has.
 var ExpOps = []string{
-	"exp.isolate", "exp.unisolate", "exp.farthest", "exp.recording", "exp.reset", "exp.advance", "exp.fresh",
+	"exp.isolate", "exp.unisolate", "exp.farthest", "exp.recording", "exp.reset", "exp.advance", "exp.advances", "exp.fresh",
 	"exp.placeholder", "exp.maybe", "exp.count", "exp.at", "exp.add", "exp.setCount", "exp.setAt",
 	"exp.keptCount", "exp.keptAt", "exp.empty", "exp.last", "exp.copy",
 	"memo.far", "memo.expected", "memo.setExpected",

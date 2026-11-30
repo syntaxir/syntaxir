@@ -521,6 +521,8 @@ func goTarget(s goSpec) *print.Target {
 			return fmt.Sprintf("p.farthest = %s\np.exp = p.exp[:p.expBase]\np.expBits = 0", a[0])
 		case "exp.advance":
 			return "p.farthest = " + a[0]
+		case "exp.advances":
+			return "expectAdvance && !p.Expectations && len(p.exp) != p.expBase"
 		case "exp.fresh":
 			return "len(p.exp) == p.expBase"
 		case "exp.placeholder":
