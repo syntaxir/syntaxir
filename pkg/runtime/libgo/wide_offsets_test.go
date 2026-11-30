@@ -27,7 +27,7 @@ func TestTextOfSourceBeyondInt32Offsets(t *testing.T) {
 			if controlled {
 				p.setControl(newBudgetControl(sxirruntime.Limits{Memory: 1 << 30}))
 			}
-			p.setSource(tc.source)
+			p.setSource(tc.source, true)
 			if p.offs != nil {
 				t.Fatalf("%s controlled=%t: int32 table above the limit", tc.name, controlled)
 			}
@@ -55,7 +55,7 @@ func TestTextOfSourceBeyondInt32Offsets(t *testing.T) {
 				t.Fatalf("%s controlled=%t: text allocates %v", tc.name, controlled, n)
 			}
 			// A source within the limit returns to int32 offsets.
-			p.setSource("abc")
+			p.setSource("abc", true)
 			if p.wide != nil || p.Text(1, 3) != "bc" || p.offs == nil {
 				t.Fatalf("%s controlled=%t: small source after a wide one", tc.name, controlled)
 			}

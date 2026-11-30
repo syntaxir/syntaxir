@@ -812,7 +812,7 @@ func (p *TParser) run(r *TRule, input string, o parseOptions, ext any) (v any, e
 		// p.In stays empty: direct rules read code points from it while p.Pos < len(p.In).
 		p.unit, p.bs, p.n, p.In = sxirinput.Bytes, input, len(input), p.In[:0]
 	default:
-		p.setSource(input)
+		p.setSource(input, true)
 	}
 	p.setTracking()
 	p.setDeferMemo()

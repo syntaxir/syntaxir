@@ -812,7 +812,7 @@ func parseResolvedSpend(r *Rule, input string, o parseOptions) (n *sxirvalue.Nod
 	if o.unit == sxirinput.Bytes {
 		p.unit, p.bs, p.n = sxirinput.Bytes, input, len(input)
 	} else {
-		p.setSource(input)
+		p.setSource(input, !r.Novalue)
 	}
 	p.memo.sparse = p.memo.stride > 64 && p.n > 1024
 	p.Control.Check()
@@ -1929,8 +1929,10 @@ func (p *Parser) SetCapture(slot int, v *sxirvalue.Node) {
 var offsLimit = 1<<31 - 1
 
 // setSource decodes the input s into code points and, if s is valid UTF-8, records the offset
-// table for token text (prepareCodePoints, a U+FFFD that decodes from three bytes is valid).
-func (p *Parser) setSource(s string) {
+// table for token text (prepareCodePoints, a U+FFFD that decodes from three bytes is valid). With
+// offsets unset, as for a recognition, which takes token text only where a predicate reads it, the
+// table is not built: the first text builds it (decodeSource), as the engine's recognition does.
+func (p *Parser) setSource(s string, offsets bool) {
 	n := utf8.RuneCountInString(s)
 	// The buffers of a parser used before are reused (the typed library keeps parsers).
 	if cap(p.In) >= n {
@@ -1939,10 +1941,11 @@ func (p *Parser) setSource(s string) {
 		p.In = make([]rune, n)
 	}
 	p.n = n
-	tabled := len(s) <= offsLimit
+	tabled := (offsets || !lazyOffsets) && len(s) <= offsLimit
 	offs := p.offs[:0]
 	if !tabled {
-		offs = nil
+		// An empty table keeps the buffer of an earlier parse for the first text (decodeSource).
+		p.offs, offs = offs, nil
 	} else if cap(offs) >= n+1 {
 		offs = offs[:n+1]
 	} else {
@@ -1951,14 +1954,12 @@ func (p *Parser) setSource(s string) {
 	valid := prepareCodePoints(s, p.In, offs)
 	p.decoded, p.wide = false, nil
 	if !valid {
-		p.src, p.offs = "", nil
+		p.src, p.offs = "", p.offs[:0]
 		return
 	}
 	p.src = s
 	if tabled {
 		p.offs = offs
-	} else {
-		p.offs = nil
 	}
 }
 
@@ -1974,10 +1975,11 @@ func (p *Parser) useDocumentInput(d *documentState) {
 	p.In, p.n, p.src, p.offs, p.wide, p.decoded = d.in, len(d.in), "", nil, nil, true
 }
 
-// decodeSource replaces the source of a code-point input containing invalid UTF-8 by its decoded
-// text and builds its offset table, so that text slices it like a valid source. It runs once, on
-// the first text, and costs the length of the input; a recognition that takes no text never pays
-// it.
+// decodeSource builds the offset table of a code-point input that setSource prepared without one: a
+// recognition's input, or one containing invalid UTF-8, whose source it replaces by the decoded text,
+// so that text slices it like a valid source. It runs once, on the first text, and costs the length
+// of the input; a recognition that takes no text never pays it. It reuses the table's buffer of an
+// earlier parse.
 func (p *Parser) decodeSource() {
 	s := p.src
 	if s == "" {
@@ -1988,6 +1990,8 @@ func (p *Parser) decodeSource() {
 	var woffs []int
 	if wide {
 		woffs = make([]int, 0, p.n+1)
+	} else if cap(p.offs) >= p.n+1 {
+		offs = p.offs[:0]
 	} else {
 		offs = make([]int32, 0, p.n+1)
 	}
@@ -2247,10 +2251,10 @@ func (p *Parser) Text(start, end int) string {
 	if p.unit == sxirinput.Bytes {
 		return p.bs[start:end]
 	}
-	if p.offs == nil && !p.decoded {
+	if len(p.offs) == 0 && !p.decoded {
 		p.decodeSource()
 	}
-	if p.offs != nil {
+	if len(p.offs) != 0 {
 		return p.src[p.offs[start]:p.offs[end]]
 	}
 	if p.wide != nil {
