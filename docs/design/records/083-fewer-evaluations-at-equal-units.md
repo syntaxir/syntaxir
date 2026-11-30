@@ -20,14 +20,16 @@ proposes three mechanisms that cut evaluations under that rule:
 - **Guards through leading trivia.** Skip a call whose first terminal follows a run of trivia, such as
   `neg = ws op:("-" / "+") ...`, when the character after the run cannot begin the terminal. The skip counts the
   calls, the input the run advances over and the expectations that the evaluation records.
-- **Shared leading calls.** Evaluate a memoized call that begins two alternatives of a choice once, as in
-  `power = pow / primary` with `pow = l:primary ...`. The second call is answered by the memo, as it is in the plain
-  evaluation, and is counted as a call that the memo answers.
-- **Iterated direct left recursion.** Grow a leader whose left calls all pass through one unmemoized rule, such as
-  `expr = add / term` with `add = l:expr ws op r:term`, in a loop that holds the seed in a local. The loop counts
-  each left call that the seed answers and each step, as the growth does.
+- **Shared leading calls.** In `power = pow / primary` with `pow = l:primary ...`, inline `pow` with its call
+  charged. Answer the second call of `primary` from the memo entry that the first call stored, counted as a call that
+  the memo answers, as in the plain evaluation.
+- **Direct answers in direct left recursion.** Inside the growth of a leader whose left calls all pass through
+  unmemoized rules, such as `expr = add / term` with `add = l:expr ws op r:term`, dispatch the call of `add` and its
+  left call of `expr` directly. The left call is answered from the growth's current result by the same operation as
+  in the plain evaluation, and the growth's bookkeeping is unchanged.
 
-All three keep the units, the limit decision, the memo state, the outcome and the errors of the plain evaluation.
+All three keep the units, the limit decision, the nesting, the memo state, the outcome and the errors of the plain
+evaluation.
 That is the equivalence that kept dispatch guards
 ([Obligations of Optimization Passes](076-logical-compute-units.md#obligations-of-optimization-passes)): a parser
 keeps a skip exactly when skipping leaves the same observable state as evaluating. Each mechanism is a setting of
@@ -103,7 +105,8 @@ specification nor record 076 admits these skips today.
   - the expectations at the farthest failure;
   - the recovered errors;
   - the unit total, and the limit decision with its reported units;
-  - the memo state that a later call can read.
+  - the nesting at which the nesting limit is reached;
+  - the memo state and the state of growths that a later call can read.
 - State each mechanism's static conditions, so that a pass can decide where it applies without running the parse.
   Where a dynamic condition is also needed, the mechanism falls back to the general path at run time.
 - Make each mechanism a setting of record 080, measurable alone, with a differential test against the plain
@@ -130,184 +133,202 @@ Each mechanism replaces a fragment of the plain evaluation. For every input and 
 replacement runs, it must leave:
 
 1. the same position, value and success;
-2. the same unit total, with the counter checked at points from which the decision is the same (record 076, Checks
-   and Overshoot): a run of events counted together is checked once after it, as a fused scan is;
-3. the same expectations: the same items at the same farthest position, or none where recording could not change
+2. the same unit total and the same limit decision. The [checks of the
+   counter](../../../spec/runtime/parsing.md#checks-and-interruptions) may sit elsewhere, because the decision and the
+   reported units do not depend on where they sit. A run of events counted together is checked once after it, as a
+   fused scan is;
+3. the same nesting: every call that the plain evaluation would enter counts toward the [nesting
+   limit](../../../spec/runtime/parsing.md#limits) at the same depth, so the limit is reached at the same nesting of the
+   same input;
+4. the same expectations: the same items at the same farthest position, or none where recording could not change
    the reported ones (inside a lookahead or the `skip` of an Operators Rule, or before the farthest failure), with
    the farthest position moved as the evaluation moves it;
-4. the same memo state: the same seen marks and policy counts, and the same stored entries, in the same order where
-   the order is observable;
-5. the same recovered errors and insertions. The mechanisms apply only where the fragment can recover none (below),
+5. the same memo state: the same seen marks and policy counts, the same stored entries, and the same growing results,
+   kept results and reads of growing results in the contexts of growths, in the same order where the order is
+   observable;
+6. the same recovered errors and insertions. The mechanisms apply only where the fragment can recover none (below),
    so this holds trivially.
 
 Each mechanism applies only where all of the following hold. Otherwise the parser uses the general path:
 
 - **Statically:** the rules involved contain no `#recover`, `#missing`, predicate, binding, variable read or
-  `#stream`, and no call names a binding level.
+  `#stream`, and no call names a binding level. Which rules are leaders, which are memoized and which calls are left
+  calls is read from the classification that the running parse uses: the analysis of [Left
+  Recursion](../../../spec/language/parser-expressions.md#left-recursion) and the memoization rules of [Evaluations of
+  Rules](../../../spec/runtime/parsing.md#evaluations-of-rules) for an ordinary parse. The run-time conditions exclude
+  the parses that classify otherwise, so a pass decides on one classification and the parse that runs the mechanism
+  uses that same classification.
 - **At run time:** the parse is not a Document parse, is not observed or traced, and does not insert missing tokens.
+
+**Composition.** Obligations 1–6 describe the whole state that the rest of the parse can read. A mechanism therefore
+leaves the state that its fragment leaves, and the evaluation goes on from the same state. Whether a mechanism applies
+depends only on the grammar and on that state, so it decides the same way after any other mechanism as after the plain
+evaluation. By induction over the events of the parse, any combination of the mechanisms, with each other and with
+the existing guards, inlining and dispatch, leaves the state of the plain evaluation. This holds, for example, for an
+`Ri` of Mechanism C whose alternatives Mechanism A skips, or a choice of Mechanism B inside a step of a growth. Each
+mechanism below proves obligations 1–6 for its own fragment.
 
 ### Mechanism A: Guards Through Leading Trivia
 
-**Shape.** Take an alternative whose left corner is a chain of calls `c1 … ck` (k ≥ 1) of unmemoized, value-free
-rules or captures, followed by:
+**Shape.** An alternative of a choice, and on its way a chain of calls `c1 … ck` (k ≥ 2), outermost first, such
+that:
 
-- a **scan**: a repetition `C*` of a character class `C`, in the body of one rule of the chain, and nothing else
-  before the end of that rule's body;
-- then, in the caller, a **terminal** `t`: a literal or a class that cannot match empty, reached as the next item of
-  the sequence after the call that contains the scan.
+- the way is the one that the existing skip follows: each call is reached through the first item of a sequence, a
+  capture, a discard or an `#atomic`, and calls a rule that the classification does not memoize and that is no leader
+  and no Operators Rule;
+- the body of the last rule, the **scan rule**, is a repetition `C*` of one character class `C` and nothing else, with
+  no capture;
+- in the body of the rule of `c(k−1)`, the item after the call `ck` is a **terminal** `t`, possibly inside a capture,
+  a discard or an `#atomic`. `t` is a literal that is not empty, a class, or a choice of those, and it begins with
+  no lookahead.
 
-In `neg = ws op:("-" / "+") ...`, the chain is the call of `neg`, the scan is `ws`'s `[ \t\r\n]*`, and the terminal
-is the choice `"-" / "+"`, which begins with two one-character literals. The guard is admitted where the terminal is
-a literal, a class, or a choice of literals and classes. A choice is admitted because every alternative is a
-terminal, which fails without advancing.
+In `unary = neg / power` with `neg = ws op:("-" / "+") #atomic x:unary`, the chain is the call of `neg` (`c1`) and the
+call of `ws` (`c2`). The scan rule is `ws = [ \t\r\n]*`, and `t` is the choice `"-" / "+"` inside the capture `op`.
+Captures on the way and after `t` are allowed: they build a value only after `t` matches, and the skip happens only
+where `t` cannot match.
 
 **Guard.** The guard reads the characters from the position while they are in `C`, up to the first one that is not,
-at offset `j`. It skips the alternative where the character at `j` cannot begin `t`, or where no character remains.
-Reading without advancing counts nothing.
+`j` position units later (in CodePoints, an invalid byte is one unit, as the scan counts it). It skips the alternative
+only where `t` cannot match at `pos + j`, judged as the existing skip judges it, with the case folding of an
+`#ignorecase` literal or class. It also skips where no character remains. Reading without advancing counts nothing.
+It skips only where the calls of the chain stay within the nesting limit, as the existing skip does: the guard
+compares the depth that entering the recursive rules of the chain would reach with the limit. Where the limit would be
+exceeded, it evaluates the alternative, which raises the limit error as the plain evaluation does.
 
 **What the skip counts.** It counts what the evaluation would count, in the same order:
 
-- 1 for each call of the chain, outermost first;
+- 1 for each call of the chain, outermost first (`k` units; 2 for `neg`);
 - `j` for the input that the scan advances over;
 - 0 for `t`, which fails without advancing.
 
-The chain holds no memoized rule, so no key is counted. The counter is checked once, after the run, as for a
-fused scan.
+No rule on the chain is memoized, so no key is counted and no position is marked as seen. The counter is checked once,
+after the run.
 
 **What the skip records.**
 
-- *Expectations:* the class `C` at `pos + j` (the scan records it where it stops, as every repetition of a class
-  does), and the first items of `t` at `pos + j`, in the order the evaluation records them. This is subject to the
-  usual exemptions inside lookaheads, the `skip` of an Operators Rule, and before the farthest failure. The farthest
-  position moves to `pos + j` if it is behind.
-- *Memo:* nothing, because the chain holds no memoized rule. A chain with a memoized rule is not admitted. Admitting
-  it would need the seen marks and the failure entries of record 076's walk. That extension is mechanical but not
-  needed by the workloads, and it is left for a later record.
+- *Expectations:* the class `C` at `pos + j`, where the scan stops, and the first items of `t` at `pos + j`, in the
+  order the evaluation records them, subject to the usual exemptions. The farthest position moves to `pos + j` if it
+  is behind.
+- *Memo:* nothing, since no call on the chain is memoized. A chain with a memoized rule is not admitted.
 
-**Equivalence sketch.** Every rule on the chain is unmemoized and value-free, and reads no variables. So the
-evaluation of the alternative from `pos` is a fixed sequence:
+**Equivalence sketch.** Every rule on the chain is unmemoized, is no leader, reads no variables and recovers nothing.
+So the evaluation of the alternative from `pos` is a fixed sequence:
 
-1. enter `c1 … ck` (k units);
-2. run the scan, which advances over exactly the characters in `C` from `pos`, `j` of them (j units), and records `C`
-   at `pos + j`;
-3. return from the calls that end with the scan, which charge nothing more;
+1. enter `c1 … ck` (`k` units), each recursive rule at one more nesting level;
+2. run the scan, which advances over exactly the `j` characters in `C` from `pos` (`j` units), and records `C` at
+   `pos + j`;
+3. return from `ck`; its value is not captured;
 4. fail at `t`, which advances over nothing and records its first items at `pos + j`;
-5. fail every call of the chain, which stores nothing, since none is memoized;
-6. return to `pos` and drop nothing, since nothing was recovered.
+5. fail `c(k−1) … c1`: nothing after `t` runs, no capture is made, nothing is stored;
+6. return to `pos`.
 
-The skip produces the same counts (1–2, 4), expectations (2, 4), farthest position (2, 4) and memo state (5). It
-produces no value, as the failed evaluation produces none. Items 1–6 are the five obligations of the common rule.
+The skip produces the same units (1, 2, 4), the same nesting decision (1), the same expectations and farthest position
+(2, 4), the same memo state (5) and no value. That is obligations 1–6. The nesting limit cannot be reached inside the
+scan rule, which calls nothing.
 
-**Effect on the workload.** `neg` is skipped on 26,642 of its 29,082 calls, together with the call of `ws` inside each
-of them. The units are unchanged. About 53,000 calls leave the call protocol.
+**Effect on the workload.** The skip applies on 26,642 of the 29,082 calls of `neg`, together with the call of `ws`
+inside each of them: 53,284 calls whose evaluation is skipped, with the same units.
 
 ### Mechanism B: Shared Leading Calls
 
-**Shape.** A choice `A1 / A2 / …` where `A1` and a later alternative `Ai` both begin with a call `m` of a memoized
-rule at the same position, in the same silence (inside a lookahead or not), and every alternative between them also
-begins with `m`. In `power = pow / primary`, `A1` is a call of `pow`, whose body begins with `l:primary`, and `A2`
-is `primary`.
+**Shape.** A choice whose first alternative `A1` is a call (possibly captured) of a rule `P`, and whose next
+alternative `A2` is a call (possibly captured) of a rule `m`, where:
 
-**Form.** Evaluate the shared call once, at the choice, as the plain evaluation evaluates it in `A1`. Continue `A1`
-with the result. If `A1` fails after the shared call, take the result for `Ai`'s call as the memo would give it:
+- `P` is unmemoized by the classification, no leader and no Operators Rule, and on no cycle of left calls;
+- the body of `P` is a sequence whose first item is a call (possibly captured) of `m`;
+- `m` is memoized by the classification and is no leader.
+
+In `power = pow / primary` with `pow = l:primary ws op:"^" r:unary`, `P` is `pow` and `m` is `primary`.
+
+**Form.** `P` is inlined into the choice, with the call that it replaces charged in full: 1 unit for the call of `P`,
+the nesting level of `P` if it is recursive, and its frame for the captures of its body. The parser then evaluates
+the call of `m` and the rest of `P`'s body as the plain evaluation does. The order of events is the plain order: the
+call of `P` is counted (and checked), then the call of `m` is made. If `A1` fails after the call of `m`, the
+alternative `A2` makes its call of `m` at the same position. If the first call stored a memo entry, the parser
+answers the second from the entry it already holds, instead of looking it up:
 
 - count 1 for the call, and its key;
-- merge the expectations that the stored entry keeps;
+- merge the expectations and the farthest position that the entry keeps;
 - set the position to the entry's end.
 
-Then continue `Ai`.
+If the first call stored no entry, because its memoization was deferred, the second call is made through the memo as
+usual. It then evaluates `m` again and stores it, and the mechanism gains nothing over inlining.
 
-**Why the memo answers in the plain evaluation too.** The second call of `m` at the same position is answered by the
-memo exactly when the first call stored an entry. The first call stores one unless its memoization is deferred
-([Evaluations of Rules](../../../spec/runtime/parsing.md#evaluations-of-rules)): deferred memoization evaluates the
-first call and memoizes from the second. The mechanism therefore reads the memo after the first call, as the plain
-evaluation does, rather than assuming the answer:
+**Equivalence sketch.** Inlining an unmemoized rule that charges its call, its nesting and its frame is equivalent to
+calling it: record 076 admits it on that condition. `P` is on no cycle of left calls, so no growth reads it. The
+second call of `m` is the call that the plain evaluation makes, at the same position, in the same silence and context.
+The memo state that it reads is the one the first call left, because nothing between the two calls stores an entry of
+`m` at that position: the rest of `P` starts after `m`'s end, or `A1` fails at `m`. So the memo answers it from the
+entry that the first call stored, exactly when that entry exists, with the events listed above. Holding the entry
+replaces a lookup, which counts nothing.
 
-- where the entry exists, the second call is a hit, counted as one;
-- where memoization was deferred, the second call evaluates `m` again, with the same events.
+**Effect on the workload.** 26,642 calls of `pow` lose their call protocol, and 26,642 memo lookups of `primary` are
+answered from the entry in hand, wherever the first call stored one. Where memoization was deferred, only the
+inlining remains.
 
-The gain lies in skipping the frame, the isolation and the dispatch of the alternatives between, not the hit itself.
-`pow` here is unmemoized, so its call is counted (1 unit) and its frame is the caller's.
+### Mechanism C: Direct Answers in Direct Left Recursion
 
-**Equivalence sketch.** The shared call is the same call at the same position in the same silence, and the rules
-read no variables. So its evaluation and its effects (units, key, seen mark, stored entry, expectations) are
-identical whether the choice or `A1` makes it. Every later step of `A1` and `Ai` is evaluated as before. The second
-call of `m` is made through the memo, as before. The only work removed is the protocol of calls and frames, which
-counts nothing.
+**Shape.** Take a leader `L` chosen by the analysis that the parse uses, and its cycle of left calls, made of `L` and
+rules `B1 … Bn`, such that:
 
-**Effect on the workload.** 26,642 evaluations of `pow`'s call protocol, and the second dispatch to `primary`, become
-a continuation of one call.
+- `L` is not nullable by the analysis, and has no binding level;
+- the body of `L` is a choice. Each alternative is either a call (possibly captured) of some `Bi`, or an expression
+  in which the analysis finds no left call of a rule of the cycle;
+- each `Bi` is unmemoized by the classification, no leader, and called only from `L`'s body. Its body is a sequence
+  whose first item is a call (possibly captured) of `L`, and in whose rest `Ri` the analysis finds no call that may
+  run before consuming input.
 
-### Mechanism C: Iterated Direct Left Recursion
+`expr = add / term` with `add = l:expr ws op:("+" / "-") #atomic r:term` has this shape, as do `term` and `mul`, when
+the analysis picks `expr` and `term` as the leaders. With the declaration order of `calc_lr.sxir` it does. Where the
+analysis picks another leader, for example `add` declared before `expr`, the shape does not hold and the general path
+runs.
 
-**Shape.** A leader `L` with no binding level, alone in its cycle of left calls except for intermediary rules
-`B1 … Bn`, such that:
+`L` is not nullable, so a growing result that succeeds ends after `pos`. `Ri` therefore runs after `pos` in every
+step, and no call inside it reads the growing result of `L` at `pos` through the left call.
 
-- `L`'s body is a choice whose alternatives are either a call of some `Bi` or an expression with no left call;
-- each `Bi` is unmemoized, is called only from `L`'s body, and its body is a sequence that begins with a capture or
-  call of `L` (the left call), followed by an expression `Ri` with no call of `L` at the position where `Bi` started.
+**Form.** The growth itself is unchanged. It keeps the growing result recorded for `L` at `pos`, and it compares
+each successful step with the result recorded for the leader, level and end, normalizing an equal step to the
+recorded result, under the 64-pair cap. It also keeps the kept results and the reads of growing results of the
+context, and the step and end bookkeeping of the [growth](../../../spec/runtime/parsing.md#growths-of-left-recursion).
+Inside each evaluation of `L`'s body, the mechanism replaces two dispatches by direct code:
 
-`expr = add / term` with `add = l:expr ws op:("+" / "-") #atomic r:term` has this shape, with `R` = `ws op r:term`;
-so do `term` and `mul`.
+- **The call of `Bi`.** The parser counts its unit, enters its nesting level if `Bi` is recursive, and opens its frame
+  for the captures of `Bi`'s body. It evaluates the body and finishes `Bi`'s value as the plain call does.
+- **The left call of `L` inside `Bi`.** The parser answers it from the growth's current result through the operation
+  that answers a call by a growing result. That operation counts the call and the key of `L`, records the read of the
+  growing result, merges the result's expectations and farthest position, sets the position to its end, and hands
+  over its value. In the first evaluation of the body the current result is the failure.
 
-**Form.** A call of `L` at `pos` that the memo does not answer grows in a loop instead of through the generic growth:
+Every other call, including any call of `L` that is not the left call of a `Bi`, goes through the general path.
 
-1. **Seed.** For each alternative in order:
-   - Where it is a call of `Bi`, count the call of `Bi` and the left call of `L` with its key, as the plain
-     evaluation counts them when the seed is still the failure. Merge the expectations of the failing seed (none:
-     the failing seed of a growth records none). Go on to the next alternative.
-   - Otherwise, evaluate the alternative.
+**Run-time fallback.** The mechanism runs only where the growth of `L` at `pos` is outside every context of growths of
+its cycle: no other growth of `L`'s cycle is in progress at the same position. That is the condition under which the
+generic growth takes its steps without a context. The mechanism checks it on the same state that the generic growth
+reads. Where another growth of the cycle is in progress at `pos`, the generic growth runs, with its kept results and
+step reuse.
 
-   Count the step (1 unit) first, as `grow` counts every evaluation of the body. If every alternative fails, the
-   call fails, as the plain growth does.
-2. **Step.** Count the step (1 unit). For each alternative in order:
-   - Where it is a call of `Bi`, count the call of `Bi` and the left call of `L` with its key; take the seed as the
-     value of the left call, with its captures; and evaluate `Ri` directly in `Bi`'s frame.
-   - Otherwise, evaluate the alternative as the plain evaluation does.
+**Equivalence sketch.** Fix a growth of `L` at `pos` outside every context.
 
-   The step's result is the first alternative that succeeds. If it ends farther than the seed, it becomes the seed,
-   and step 2 repeats.
-3. **End.** The seed is the result of the call. It is stored in the memo as the generic growth stores it, with the
-   same entry and expectations.
+- *Body evaluations.* The generic growth and the mechanism evaluate `L`'s body the same number of times, because the
+  growth's bookkeeping (the comparison, the normalization, the end) is the same code on the same results.
+- *A call of `Bi`.* The plain call counts 1 unit, enters `Bi`'s nesting level if `Bi` is recursive, opens a frame,
+  evaluates the body and finishes the value. The direct code does the same, in the same order. `Bi` is unmemoized,
+  so the plain call reads and stores no memo entry. `Bi` is called only from `L`'s body, so no other call of `Bi`
+  shares state with it.
+- *The left call.* In the plain evaluation, the call of `L` at `pos` inside `Bi` finds the growth of `L` at `pos` in
+  progress, and is answered by its current result through the operation above. The direct code calls the same
+  operation with the same arguments. So the units, the key, the read recorded for the context, the expectations, the
+  farthest position and the value are the same, including in the first evaluation, where the answer is the failure.
+- *`Ri` and the other alternatives* are evaluated by the general path in both, from the same state, so their events
+  are the same. `Ri` starts after `pos`, so no call in it is answered by the growing result through the left call.
+  Calls that read growing results elsewhere do so through the general path.
+- *Errors* are none on both sides, by the static conditions.
 
-The local seed is the "current result" of the growth. An alternative that calls `L` other than as `Bi`'s left call
-reads it through the memo and the growth state as before. The mechanism keeps the general growth state (`gamma`) for
-such calls and for nested growths, and only avoids its lookups on the left calls it knows statically.
+The mechanism therefore leaves obligations 1–6 as the generic growth does. The nesting of the left call is the same
+too: a call answered by a growing result enters no nesting level in either path.
 
-**Run-time fallback.** The loop is used only where the generic growth would take its steps outside a context. The
-generic growth checks for an active growth of the same cycle at an earlier position, and the loop checks the same
-condition at its start; where it holds, the generic path runs. The specialized code also has the precondition of
-the common rule.
-
-**Equivalence sketch.** Fix a call of `L` at `pos` that grows outside a context. The plain growth evaluates `L`'s body
-`s` times (the seed, each step that grows, and the final step). Each evaluation enters the alternatives in order.
-
-- **An alternative that calls `Bi`.**
-  - *Plain evaluation:* it calls `Bi` (1 unit), whose body first calls `L` at `pos`. That call is answered by the
-    current result of the growth: the failure in the seed evaluation, the seed afterwards. It counts 1 and the key of
-    `L`, with no memo store and no seen mark, as a call answered by a growing seed. Then `Bi`'s body evaluates `Ri`
-    with the captures of that answer.
-  - *Loop:* counts the same two calls and key, and evaluates the same `Ri` from the same position (the seed's end)
-    with the same captures.
-
-  The events of `Ri`, its memo effects and its expectations are therefore identical. Because `Bi` is unmemoized and
-  called only from `L`, nothing else observes the call of `Bi`.
-- **An alternative without a left call** is evaluated identically by both.
-- **Steps and the end.** The step count and the comparison "ends farther than the seed" are those of `grow`, so both
-  stop at the same step. The memo entry stored at the end is the same.
-- **Errors.** The precondition excludes recovery and insertion, so no step records an error, and the errors are
-  identical (none).
-- **Checks of the counter.** The checks fall at the calls, as in the plain evaluation, because the loop counts the
-  same events one by one, in the same order.
-
-**Effect on the workload.** Each growth of `expr` and `term` (21,343 together) avoids:
-
-- the generic call protocol of its seed attempt of `add` or `mul`;
-- the protocol of the left call answered by the failing seed;
-- in each step, the generic invocation of the leader's body and the left call answered by the seed (about 20,000
-  steps that grow, and the final steps).
-
-About 90,000–110,000 calls leave the call protocol. Their units stay, counted directly.
+**Effect on the workload.** The 62,679 calls of `add` and `mul`, and the 62,679 left calls inside them, are dispatched
+directly. Their units, keys and growth bookkeeping stay.
 
 ### Settings and Backends
 
@@ -318,70 +339,89 @@ hold, and turned off by `-no-opt`:
 |:--|:--|:--|
 | `trivia-guards` | flow pass | Mechanism A: guards through leading trivia |
 | `shared-calls` | flow pass | Mechanism B: shared leading calls |
-| `iterated-growth` | exec pass | Mechanism C: iterated direct left recursion |
+| `direct-left-calls` | exec pass | Mechanism C: direct answers in direct left recursion |
 
 The names and kinds are proposals. Mechanisms A and B rewrite Flow IR. Mechanism C marks the growth in Exec IR, and
-the runtime chooses between the loop and the general growth. So the closure engine, the VMs, generated Go (node and
-typed) and generated TypeScript share them where their printers support the forms. A backend that prints none of a
-pass's forms leaves it off, and its listing in the catalog says so. The bytecode backends take the first two only
-where the module format can carry their forms. A loaded module that lacks them evaluates the plain way, which is
-equivalent by construction.
+the runtime chooses between the direct dispatch and the general path. So the closure engine, the VMs, generated Go
+(node and typed) and generated TypeScript share them where their printers support the forms. A backend that
+prints none of a pass's forms leaves it off, and its listing in the catalog says so. The bytecode backends take
+the first two only where the module format can carry their forms. A loaded module that lacks them evaluates the plain
+way, which is equivalent by construction.
 
 ### Specification Changes
 
-- [Evaluations of Rules](../../../spec/runtime/parsing.md#evaluations-of-rules): add the skip of Mechanism A to the
-  skips that a parser may make. A repetition of a class, at the end of the body of a rule on the way, is admitted
-  before the terminal. The skip counts the input it would advance over, and records the expectation of the class
-  where the run stops.
+- [Evaluations of Rules](../../../spec/runtime/parsing.md#evaluations-of-rules): admit the skip of Mechanism A. The
+  way to the terminal may end with the call of a rule whose body is a repetition of one character class, followed by
+  the terminal. The sentence on the skipped evaluation is restated. Today it reads "it would consume no input, enter
+  no repetition, make no call other than those on the way to the terminal". It becomes: it would consume no input
+  other than the run of that class, enter no repetition other than that one, make no call other than those on the
+  way, and record only the expectation of the class where the run stops and the expectation of the terminal. The
+  skip counts the input of the run in position units. The rest of the paragraph holds as it stands: the nesting
+  limit, the order of counting and the farthest position.
 - [Compute Units](../../../spec/runtime/parsing.md#compute-units): no change. The paragraph "A parser that skips an
-  alternative or a call without evaluating it counts the events that the evaluation would have counted" already
-  covers all three mechanisms.
-- Record 076, Obligations of Optimization Passes: extend the guard conditions with the scan of Mechanism A, and name
-  the shared call and the iterated growth as passes that remove calls and charge them.
+  alternative or a call without evaluating it counts the events that the evaluation would have counted" covers
+  Mechanism A. Mechanisms B and C skip no evaluation. They make the same calls through other code.
+- Record 076, Obligations of Optimization Passes: extend the guard conditions with the scan of Mechanism A. Name the
+  direct answer from a held memo entry, and the direct dispatch inside a growth, as forms that keep every event.
 
 ## Expected Results
 
-These are estimates from the counts above, not measurements. Of 496,400 calls, about 170,000–190,000 would no longer
-go through the generic protocol:
+The deterministic effect, on the 20,000-term input:
 
-- 53,000 by Mechanism A;
-- 27,000–53,000 by Mechanism B;
-- 90,000–110,000 by Mechanism C.
+| Mechanism | Calls affected | Effect |
+|:--|--:|:--|
+| A | 53,284 | evaluations of `neg` and `ws` skipped |
+| B | 26,642 + up to 26,642 | calls of `pow` inlined; lookups of `primary` answered from the entry in hand |
+| C | 125,358 | calls of `add` and `mul`, and their left calls, dispatched directly |
 
-The units, 738,794, do not change. The calls removed are calls that fail or that a memo or seed answers: they build no
-node. They therefore shorten only the parser's own half of the time, by about a third of it. That is a call-count
-win of about 15–20% of the parse: about 12 ms instead of 14.7 ms, or about 5.3–5.6 times `go/parser`. This is an
-estimate from CPU profiles of a loaded machine. A timing window measures it with each mechanism.
+That is 205,000–232,000 of 496,400 calls. Their units, 738,794 in total, do not change, and neither do the bytes and
+allocations of the parse: 10.6 MB and 767 allocations per parse (`-benchmem`). The parse builds about as many nodes as
+the 64,876 of its tree, and none of the affected calls builds a node.
 
-The mechanisms alone do not meet the target of 2.0. Allocation is the main gap: the parse allocates 9.4–10.7 MB for
-its tree, against 2.4 MB for `go/parser`, and building and collecting it takes about half of the time. That is a
-matter of the node representation, which a separate record takes up. The per-call work that remains after these
-mechanisms is a smaller part, a few percent of the parse.
+The time effect is an estimate. A CPU profile on a loaded machine (load average 28–80) gives about half of the
+samples to the Go runtime's allocation and collection. The other half is the parser's own code. The call protocol
+(the own time of `Call` and `invoke`) is about a fifth of that half. A removes whole evaluations. B and C remove
+dispatch but keep the bookkeeping. So the mechanisms are expected to shorten the parse by about 5–15%, from 14.7 ms to
+about 12.5–14 ms. A timing window measures each mechanism.
 
-Mechanism A also applies to any grammar whose alternatives begin after trivia: Minilang's statements, JSON's `ws`
-before values and XML's attributes. Mechanism B applies to choices of the `x op y / x` form. A measurement on the
-benchmark workloads is part of each implementation step.
+**The gap that remains.** These times come from the run of 2026-10-29. In that run the generated parser takes 14.7 ms
+and `go/parser` 2.17 ms (6.8 times). The target of 2.0 is about 4.3 ms. The ratio of 6.33 on the scoreboard comes from
+another run. By the profile's split, the parse spends about 7 ms allocating and collecting its tree and about 7 ms in
+its own code. Even with no allocation at all, the parser's own code would have to fall to about 4.3 ms, a cut of
+about 40%. So both halves need work:
+
+- **Allocation:** the compact node representation (record 084). Its candidates are measured by prototype for bytes
+  and allocations on this workload, the Operators Rule and CSV.
+- **The parser's own code:**
+  - this record, about 5–15% of the parse;
+  - record 085, which plans the rest with a budget in calls and allocations:
+    - inlining of leaf rules that are not memoized, such as `ws` (130,347 calls, the most called rule) and `number`,
+      under the same equivalence;
+    - avoiding the intermediate values of growth steps;
+    - fast paths of the generated call protocol.
 
 ## Decisions for the Owner
 
-1. **Admit skips through leading trivia (Mechanism A) in the specification.** Today a skip may follow only first
-   items, captures, discards, `#atomic` and calls of non-leader rules. The proposal admits a repetition of a class at
-   the end of a rule body on the way. Skipping stays optional, so parsers may still differ in the calls they make,
-   but not in outcome or units.
+1. **Admit skips through a leading scan (Mechanism A) in the specification.** Today a skip may follow only first
+   items, captures, discards, `#atomic` and calls of rules that are not leaders, and the skipped evaluation may
+   "enter no repetition". The proposal admits, as the last call on the way, a rule whose body is one class
+   repetition. It restates that sentence as above. Skipping stays optional, so parsers may still differ in the calls
+   they make, but not in outcome or units.
    - *Recommendation:* admit it. The skip is equivalent by the argument above, and record 076 already allows fused
      scans to count their input in bulk.
    - *Alternative:* keep the specification as it is and apply Mechanism A only where the trivia rule is inlined into
      the alternative. That is weaker, because it needs the user to write the grammar that way.
-2. **Admit Mechanism C under the existing growth rules.** No language semantics change. The question is whether a
-   specialized growth, proved equivalent for the shape above, may replace the generic one on every backend.
-   - *Recommendation:* yes, behind its setting, with the differential test below as the gate.
-   - *Alternative:* only on generated Go, where the target is. That is weaker, because the engine and TypeScript
-     parse the same grammars.
-3. **Accept that these mechanisms are a call-count win of about 15–20%, and that allocation is the main gap.** The
-   record estimates about 5.3–5.6 times `go/parser` with all three mechanisms. Reaching the target needs, above all,
-   a smaller node representation.
-   - *Recommendation:* keep the target, and track the mechanisms and the node representation separately on the
-     scoreboard.
+2. **Apply Mechanisms B and C on every backend.** No language semantics change. They make the same calls through
+   other code.
+   - *Recommendation:* every backend, behind their settings, with the differential test below as the gate.
+   - *Alternative:* generated Go only, where the target is. That is weaker, because the engine and TypeScript parse
+     the same grammars.
+3. **Approve the three mechanisms as the first stage toward 2.0.** They give about 5–15% of the left-recursion
+   parse. The target stays at 2.0. The gap is assigned, with the arithmetic of Expected Results:
+   - allocation to record 084;
+   - the parser's own code to this record and record 085.
+
+   - *Recommendation:* approve, and track each contribution on the scoreboard.
 
 ## Alternatives Considered
 
@@ -393,13 +433,13 @@ benchmark workloads is part of each implementation step.
 - **Rewrite direct left recursion into a repetition at compile time.** This is the classic transformation
   (`expr = term (op term)*` with a fold). It changes the evaluations and the memo entries: no step of the growth is
   evaluated, the leader's intermediate results are never stored, and the units differ. Making them equal would need
-  everything that Mechanism C does, without the general growth as the fallback. Rejected in favour of Mechanism C,
-  which keeps the growth's structure.
+  the whole bookkeeping of the growth. Rejected in favour of Mechanism C, which keeps the growth and changes only
+  how its calls are dispatched.
 - **Memoize the failing seed attempts.** The calls of `add` and `mul` in the seed evaluation fail at once, but they
   are calls, and memoizing them would add memo entries and key units. Rejected: this changes units.
-- **Shrink the node representation.** The parse allocates 104 bytes per node and 32 per field. A smaller
-  representation would cut about 35–40% of the bytes of this workload. It is a change of the value representation on
-  every backend, and a separate record takes it up. Its measurements are kept with that work.
+- **Shrink the node representation.** The parse allocates 104 bytes per node and 32 per field. It is a change of the
+  value representation on every backend, and record 084 takes it up with measured prototypes. It addresses the
+  allocation half of the gap, and this record addresses part of the other half.
 
 ## Implementation Sequence
 
@@ -409,12 +449,18 @@ benchmark workloads is part of each implementation step.
    fail it. The corpus includes the calculator grammars, Minilang, JSON, XML and grammars made to hit the boundaries:
    - a trivia rule that is memoized;
    - a chain through a capture;
-   - a choice terminal;
+   - a choice terminal, and an `#ignorecase` terminal;
    - a shared call under deferred memoization;
-   - an intermediary rule called from elsewhere;
-   - a growth inside a context.
-2. **Mechanism C** on the engine and generated Go, with the run-time fallback, and its setting. It applies to the
-   largest share of the left-recursion workload.
+   - a nullable leader;
+   - a leader that the declaration order moves to the intermediary rule;
+   - an intermediary rule called from elsewhere, with a nested growth at the same position;
+   - a growth inside a context;
+   - inputs at the boundary of `Limits.Depth` for each mechanism.
+
+   Mutants must fail it: dropping or doubling each charge, skipping a store, skipping the normalization of a step,
+   dropping the expectations of a growing result's answer, and entering one nesting level too few or too many.
+2. **Mechanism C** on the engine and generated Go, with the run-time fallback, and its setting. It affects the most
+   calls of the left-recursion workload.
 3. **Mechanism A** after the specification change of decision 1, on every backend with guards.
 4. **Mechanism B** on every backend.
 5. **Specification, record 076 and the optimization catalog** updated with each step. Measurements in the
@@ -426,7 +472,8 @@ benchmark workloads is part of each implementation step.
   tier for the full corpus.
 - Unit totals on the benchmark workloads, checked exactly by the deterministic metrics (`units <workload> <route>`) on
   every route, with each setting on and off.
-- Call counts from the profile, before and after, as evidence of the cut. The profile counts calls that the memo or a
+- Bytes and allocations per parse (`-benchmem`), which must not change, and call counts from the profile, before and
+  after, as evidence of the cut. The profile counts calls that the memo or a
   seed answers. The skipped calls are counted as calls made, so the profile of an observed parse, which runs the
   general path, is unchanged.
 
@@ -436,5 +483,8 @@ benchmark workloads is part of each implementation step.
   Extending Mechanism C to recovery needs the stored error lists of each step, and is left open.
 - Mechanism A excludes a memoized trivia rule. Record 076's walk would cover it, at the cost of the seen marks and
   failure entries on the skip path.
-- The estimate of the time per remaining call is from one scoreboard run. The effect of each mechanism is to be
-  measured in a timing window.
+- The time estimates come from CPU samples on a loaded machine, whose split between the runtime and the parser
+  depends on contention. The deterministic numbers are calls, units, bytes and allocations. Each mechanism's time is
+  to be measured in a timing window.
+- Mechanism C covers leaders that are not nullable and whose intermediary rules are unmemoized. Indirect cycles
+  through several intermediary rules, and nullable leaders, keep the general path.
