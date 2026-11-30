@@ -67,10 +67,11 @@ Three patterns account for most of the calls that do no useful work:
   after `ws` and the operator. Each step is a full evaluation of the leader's body through the generic call
   protocol, and its left call is answered by the seed (21,343 answers for `expr`, part of the 47,978 for `term`).
 
-On the scoreboard of the last full run, the generated Go parser takes 14.7 ms for this input, about 28 ns for each
-rule call. Reaching 2.0 times `go/parser` (about 4.35 ms) with 496,400 calls would need about 9 ns per call. That is
-less than a call costs once it builds a node, so no amount of tuning of the call itself meets the target with this
-many calls.
+On the scoreboard of the last full run, the generated Go parser takes 14.7 ms for this input, against 2.17 ms for
+`go/parser`. The time is not spent on calls alone. In a CPU profile of the parse, the Go runtime's allocation and
+collection of the tree take about half of the samples. The rule calls, their memo work and the rest of the parser's
+own code take the other half. The tree holds 64,876 nodes, and the parse builds about as many: it discards almost
+nothing that it builds. Fewer calls shorten the second half only.
 
 ### Why Units Constrain the Design
 
@@ -347,13 +348,15 @@ go through the generic protocol:
 - 27,000–53,000 by Mechanism B;
 - 90,000–110,000 by Mechanism C.
 
-The units, 738,794, do not change. If the time per remaining call stays about 28 ns and the skipped ones cost a few
-nanoseconds, the parse would take about 9–10 ms instead of 14.7 ms. That is about 4.2–4.6 times `go/parser`.
+The units, 738,794, do not change. The calls removed are calls that fail or that a memo or seed answers: they build no
+node. They therefore shorten only the parser's own half of the time, by about a third of it. That is a call-count
+win of about 15–20% of the parse: about 12 ms instead of 14.7 ms, or about 5.3–5.6 times `go/parser`. This is an
+estimate from CPU profiles of a loaded machine. A timing window measures it with each mechanism.
 
-The mechanisms alone do not meet the target of 2.0. The remaining gap is the allocation of the tree (9.4–10.7 MB
-against 2.4 MB) and the cost of each remaining call. The first is a matter of the node representation. The second is
-the per-call work that the generated Go parser's call protocol can lose for unmemoized rules with captures. Both are
-planned separately.
+The mechanisms alone do not meet the target of 2.0. Allocation is the main gap: the parse allocates 9.4–10.7 MB for
+its tree, against 2.4 MB for `go/parser`, and building and collecting it takes about half of the time. That is a
+matter of the node representation, which a separate record takes up. The per-call work that remains after these
+mechanisms is a smaller part, a few percent of the parse.
 
 Mechanism A also applies to any grammar whose alternatives begin after trivia: Minilang's statements, JSON's `ws`
 before values and XML's attributes. Mechanism B applies to choices of the `x op y / x` form. A measurement on the
@@ -374,9 +377,11 @@ benchmark workloads is part of each implementation step.
    - *Recommendation:* yes, behind its setting, with the differential test below as the gate.
    - *Alternative:* only on generated Go, where the target is. That is weaker, because the engine and TypeScript
      parse the same grammars.
-3. **Accept that these mechanisms do not reach 2.0 alone.** The record states the estimate (about 4.2–4.6 times
-   `go/parser`). Reaching the target needs, in addition, the per-call work and a smaller node representation.
-   - *Recommendation:* keep the target, and track the three contributions separately on the scoreboard.
+3. **Accept that these mechanisms are a call-count win of about 15–20%, and that allocation is the main gap.** The
+   record estimates about 5.3–5.6 times `go/parser` with all three mechanisms. Reaching the target needs, above all,
+   a smaller node representation.
+   - *Recommendation:* keep the target, and track the mechanisms and the node representation separately on the
+     scoreboard.
 
 ## Alternatives Considered
 
