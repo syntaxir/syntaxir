@@ -101,7 +101,7 @@ The settings are the same-source controls of the optimizations: the flags of `-o
 | `guards` | M010 | pass | adopted (speed, memory, size) | closure, recursive VM, iterative VM, Go Node, Go recognizer, typed Go, TypeScript | [136](logs/136-measured-effect-of-the-generation-flags.md) |
 | `outline` | G220 | pass | adopted (speed, memory, size) | TypeScript | [146](logs/146-outlined-typescript-nodes.md) |
 | `scans` | M040 | pass | adopted (speed, memory, size) | closure, recursive VM, iterative VM, Go Node, Go recognizer, typed Go, TypeScript | [136](logs/136-measured-effect-of-the-generation-flags.md) |
-| `trivia-guards` | M010 | pass | adopted (speed, memory, size) | closure, recursive VM, iterative VM | [169](logs/169-the-trivia-guards-setting.md) |
+| `trivia-guards` | M010 | pass | adopted (speed, memory, size) | closure, recursive VM, iterative VM, Go Node, Go recognizer, typed Go, TypeScript | [169](logs/169-the-trivia-guards-setting.md) |
 | `concat-fusion` | E060 | action pass | adopted (speed, memory, size) | closure, recursive VM, iterative VM, Go Node, Go recognizer, typed Go, TypeScript | [159](logs/159-the-concat-fusion-setting.md) |
 | `field-compare` | M120 | action pass | adopted (speed, memory, size) | typed Go | [136](logs/136-measured-effect-of-the-generation-flags.md) |
 | `text-dispatch` | G070 | action pass | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go, TypeScript | [136](logs/136-measured-effect-of-the-generation-flags.md) |

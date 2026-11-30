@@ -40,7 +40,7 @@ var printed = map[string]bool{
 	prim.OpSkipBegin: true, prim.OpRunBegin: true, prim.OpSkipVisit: true, prim.OpSkipValue: true,
 	prim.OpSkipEnd: true, prim.OpRunWalked: true, prim.OpScanEnd: true, prim.OpResumeBegin: true,
 	prim.OpResumeEnd: true, prim.OpResumeFinish: true, prim.OpObserveSkip: true, prim.OpSetEnv: true,
-	prim.OpSetFrame: true, prim.OpSkippedCalls: true,
+	prim.OpSetFrame: true, prim.OpSkippedCalls: true, prim.OpSkipUnits: true,
 	// The demands of the table of a stream, which its resumable functions print as yields, and the
 	// delivery of the elements of its #stream repetition.
 	prim.OpInputDemand: true, prim.OpStreamStart: true, prim.OpEmitStream: true,

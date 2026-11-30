@@ -125,6 +125,8 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 		return g.traceSkip(c.Imm.(prim.ObservedSkip))
 	case prim.OpSkippedCalls:
 		return p.skippedCalls(c.Imm.(prim.SkippedCalls))
+	case prim.OpSkipUnits:
+		return fmt.Sprintf("p.SkipUnits(uint64(%s))", args[0])
 	case prim.OpSetEnv:
 		return "p.Env = " + args[0]
 	case prim.OpSetFrame:
@@ -387,7 +389,13 @@ func (p *primPrinter) negate(c *code.Call, args []string) string {
 		defer p.caps(x.Names, args)()
 		return fmt.Sprintf("!p.Bind(%d, func(c *TActCtx) (any, any) { %s })", g.Prog.Vars.Index(x.Var), g.actionBody(x.Action, check.NewScope(), nil))
 	}
-	return "!" + p.op(c, args)
+	// The printed forms of some operations are conditions of several operands (flow.guardLitFails),
+	// which the negation takes whole.
+	s := p.op(c, args)
+	if !code.Atomic(s) {
+		return "!(" + s + ")"
+	}
+	return "!" + s
 }
 
 // caps sets the capture variables of the generator's action expressions to the captures of the slots names, whose

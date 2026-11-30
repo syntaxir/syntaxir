@@ -15,7 +15,7 @@ func init() {
 			Witnesses: []string{"scans"}},
 		pass.Flag{Name: PassTriviaGuards, Kind: pass.KindCorePass, Default: 1, Doc: "skip an alternative when the terminal after its leading trivia cannot start after the run of the trivia",
 			Tradeoff:  "A read of the run of the trivia's class and of the character after it, without advancing, against the calls of the alternative and of its trivia rule",
-			Mechanism: "M010", Record: 169, Backends: pass.Engines,
+			Mechanism: "M010", Record: 169, Backends: pass.Engines | pass.Generated,
 			Witnesses: []string{"calculator, left recursion"}},
 	)
 }
