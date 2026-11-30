@@ -14,6 +14,9 @@ import (
 // The edges are:
 //   - a chain of trivia through a memoized rule (Mechanism A refuses it);
 //   - a chain through a capture, with a terminal choice, and with an #ignorecase terminal;
+//   - trivia that the alternative itself begins with, with no call before the scan rule;
+//   - a chain of three calls whose run has invalid bytes, ends the input or is empty, and a trivia
+//     rule whose value the parse builds (Mechanism A refuses it);
 //   - a shared leading call of a memoized rule whose memoization is deferred (Mechanism B);
 //   - a nullable leader, and a leader that the declaration order moves to the intermediary rule
 //     (Mechanism C refuses both);
@@ -25,26 +28,63 @@ func EqualUnitsCases() []Case {
 	cases := []Case{
 		{Name: "calculator, left recursion", Src: CalcLR, Inputs: calcInputs},
 		{Name: "calculator, Operators Rule", Src: CalcOps, Inputs: calcInputs},
-		{Name: "memoized trivia chain", Src: `rule main = u:unary (";" v:unary)* other? ws $$
-rule unary = neg / atom
-rule neg = ws ("-" / "+") unary
-rule atom = ws [0-9]+
-rule bang = neg "!"
-rule other = "?" bang
+		{Name: "memoized trivia chain", Src: `package c
+type N = node[string]
+@start
+rule main N = u:unary (";" v:unary)* other? ws $$ => $u
+rule unary N = neg / atom
+rule neg N = ws ("-" / "+") x:unary => $x
+rule atom N = ws d:(([0-9]+) #atomic) => $d
+rule bang N = n:neg "!" => $n
+rule other N = "?" b:bang => $b
 rule ws = [ ]*
 `, Inputs: []string{"1", " -1", "- - 2;+3", "-", "--", " ", "", "1;", "-x", "1?-2!", "?-!"}},
-		{Name: "trivia chain through captures", Src: `rule main = u:unary ws $$
-rule unary = n:neg / p:primary
-rule neg = ws op:(o:"-" / "+") x:unary
-rule primary = ws d:[0-9]+
+		{Name: "trivia chain through captures", Src: `package a
+type N = node[string]
+@start
+rule main N = u:unary ws $$ => $u
+rule unary N = x:(neg / primary) => $x
+rule neg N = ws op:("-" / "+") #atomic x:unary => $op
+rule primary N = ws d:(([0-9]+) #atomic) => $d
 rule ws = [ \t]*
 `, Inputs: []string{"1", " -\t+1", "-", "  ", "", "- -", "\t\t9", "-a"}},
-		{Name: "ignorecase trivia terminal", Src: `rule main = u:unary ws $$
-rule unary = neg / primary
-rule neg = ws ("not" / "NO" / [!~]) #ignorecase ws unary
-rule primary = ws [a-z]+
+		{Name: "ignorecase trivia terminal", Src: `package b
+type N = node[string]
+@start
+rule main N = u:unary ws $$ => $u
+rule unary N = neg / primary
+rule neg N = ws ("not" / "NO" / [!~]) #ignorecase ws x:unary => $x
+rule primary N = ws w:(([a-z]+) #atomic) => $w
 rule ws = [ ]*
 `, Inputs: []string{"x", "not x", "NOT  No x", "!~x", "n", "nox", " nOt", "", "!"}},
+		{Name: "long trivia chain", Src: `package long
+type Num = node[string]
+@start
+rule main Num = u:unary sp $$ => $u
+rule unary Num = sign / atom
+rule sign Num = pre
+rule pre Num = sp ("-" / [+~]) x:unary => $x
+rule atom Num = sp p:(number / group) => $p
+rule group Num = "(" e:unary sp ")" => $e
+rule number Num = ([0-9]+) #atomic
+rule sp = [^a-z0-9()+~\-]*
+`, Inputs: []string{"1", "-1", " \xff-1", "\xff", "  ", "", "-", "~+-1", "( -1 )", "x", "-x", "1 \xff", "\xff\xfe~2"}},
+		{Name: "trivia in the alternative", Src: `package d
+type N = node[string]
+@start
+rule main N = u:unary sp $$ => $u
+rule unary N = sign* x:atom => $x
+rule sign = sp ("-" / [+~]) / sp "!"
+rule atom N = sp d:(([0-9]+) #atomic) => $d
+rule sp = [ ]*
+`, Inputs: []string{"1", "-1", " - !1", "  ", "", "-", "~+!-1", "x", " -x", "! ", "!x"}},
+		{Name: "trivia rule with a value", Src: `rule main = u:unary sp $$
+rule unary = sign / atom
+rule sign = pre
+rule pre = sp ("-" / [+~]) unary
+rule atom = sp ([0-9]+ / "(" unary sp ")")
+rule sp = [ ]*
+`, Inputs: []string{"1", "-1", " -1", "  ", "", "-", "~+-1", "( -1 )", "x"}},
 		{Name: "shared leading call", Src: `rule main = p:power (";" q:power)* $$
 rule power = pow / primary
 rule pow = l:primary ws op:"^" r:power
@@ -169,3 +209,15 @@ rule expr Expr = #operators {
 rule number Number = ([0-9]+ ("." [0-9]+)?) #atomic
 rule ws = [ \t\r\n]*
 `
+
+// NestingLimitInputs are inputs of the calculators and the long trivia chain of EqualUnitsCases that
+// nest signs, each followed by trivia, from none to past the depth limit (each sign nests at least two
+// recursive rules), so that the guard through trivia of the innermost alternative is tested below the
+// limit, at it and one past it.
+func NestingLimitInputs(limit int) []string {
+	var ins []string
+	for n := 0; n <= limit/2+1; n++ {
+		ins = append(ins, strings.Repeat("- ", n)+"1", strings.Repeat("-", n)+" x", strings.Repeat(" -", n)+" ")
+	}
+	return ins
+}

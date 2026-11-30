@@ -237,6 +237,20 @@ func (b *Builder) choice(alts []*ir.Alt, ms []state.Matcher, build bool) state.M
 		}
 		guarded = guarded || guards[i].admits != nil
 	}
+	// The guards through trivia skip only in the inlined family, which runs no Document and no
+	// observed parse.
+	var trivia []*triviaGuard
+	if b.family == state.Inlined {
+		for i, alt := range alts {
+			if alt.Trivia != nil {
+				if trivia == nil {
+					trivia = make([]*triviaGuard, len(alts))
+				}
+				trivia[i] = b.trivia(alt.Trivia)
+				guarded = true
+			}
+		}
+	}
 	if guarded {
 		return func(p *state.Parser) (*value.Node, bool) {
 			m0 := p.Mark()
@@ -245,6 +259,11 @@ func (b *Builder) choice(alts []*ir.Alt, ms []state.Matcher, build bool) state.M
 				if g := &guards[i]; g.admits != nil && p.Missing == nil {
 					if !g.admits(p, &read) && p.Depth+g.depth <= p.MaxDepth && p.SkipGuarded(g.calls, g.exact) {
 						p.Expect(p.Pos, g.desc) // what the alternative would record
+						continue
+					}
+				}
+				if trivia != nil {
+					if t := trivia[i]; t != nil && p.Missing == nil && p.Depth+t.depth <= p.MaxDepth && t.skips(p) {
 						continue
 					}
 				}
@@ -315,6 +334,58 @@ func (b *Builder) guard(f *ir.First) firstGuard {
 		ch, ok := read.Char(p)
 		return ok && accept(p, ch)
 	}, desc: b.desc(f.Exp), depth: f.Depth}
+}
+
+// triviaGuard is the guard of an alternative through leading trivia (ir.Alt.Trivia).
+type triviaGuard struct {
+	// scan tests a character of the run of the scan rule's class, whose expectation is desc.
+	scan func(*state.Parser, rune) bool
+	desc state.ExpID
+	// terms test the first characters of the terminal after the run.
+	terms []firstGuard
+	// calls is the number of calls on the way, and depth the number of those of recursive rules.
+	calls, depth int
+}
+
+// trivia returns the test of the alternative that g guards.
+func (b *Builder) trivia(g *ir.TriviaGuard) *triviaGuard {
+	t := &triviaGuard{scan: b.accept(g.Scan), desc: b.desc(g.Scan.Exp), calls: len(g.Calls), depth: g.Depth()}
+	for i := range g.Terms {
+		t.terms = append(t.terms, b.guard(&g.Terms[i]))
+	}
+	return t
+}
+
+// skips reports whether the alternative is skipped, and then makes what its evaluation would make
+// (spec/runtime/parsing.md#evaluations-of-rules): it reads the run of the scan's class from the
+// position, as the scan reads it, and the character after it, as the terminal would, without
+// advancing; where no term can begin there, it records the expectation of the class and of each term
+// where the run stops, and counts one unit for each call on the way and the position units of the
+// run. The caller has checked the nesting limit.
+func (t *triviaGuard) skips(p *state.Parser) bool {
+	start := p.Pos
+	for {
+		ch, size, ok := p.Peek()
+		if !ok || !t.scan(p, ch) {
+			break
+		}
+		p.Pos += size
+	}
+	var read state.ChoiceRead
+	for i := range t.terms {
+		if t.terms[i].admits(p, &read) {
+			p.Pos = start
+			return false
+		}
+	}
+	p.Expect(p.Pos, t.desc)
+	for i := range t.terms {
+		p.Expect(p.Pos, t.terms[i].desc)
+	}
+	run := p.Pos - start
+	p.Pos = start
+	p.SpendN(uint64(t.calls + run))
+	return true
 }
 
 func (b *Builder) optional(body ir.Node, m state.Matcher, build bool) state.Matcher {

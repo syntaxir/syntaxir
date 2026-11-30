@@ -13,5 +13,9 @@ func init() {
 			Tradeoff:  "A loop against the general repetition",
 			Mechanism: "M040", Record: 136, Backends: pass.Engines | pass.Generated,
 			Witnesses: []string{"scans"}},
+		pass.Flag{Name: PassTriviaGuards, Kind: pass.KindCorePass, Default: 1, Doc: "skip an alternative when the terminal after its leading trivia cannot start after the run of the trivia",
+			Tradeoff:  "A read of the run of the trivia's class and of the character after it, without advancing, against the calls of the alternative and of its trivia rule",
+			Mechanism: "M010", Record: 162, Backends: pass.On(pass.BackendClosure),
+			Witnesses: []string{"calculator, left recursion"}},
 	)
 }

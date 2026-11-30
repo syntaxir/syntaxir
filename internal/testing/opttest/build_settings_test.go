@@ -50,7 +50,8 @@ func TestBuildSettingsKeepTheEngines(t *testing.T) {
 }
 
 // engineRuns returns the results and the units of every engine on every input of the case, compiled
-// with the settings s.
+// with the settings s, of a traced parse with the number of its events, and of a Document on every
+// engine with its statistics, before and after an edit.
 func engineRuns(t *testing.T, c codegentest.Case, s pass.Settings) string {
 	t.Helper()
 	g, err := compiletest.Parse(c.Src)
@@ -69,17 +70,21 @@ func engineRuns(t *testing.T, c codegentest.Case, s pass.Settings) string {
 				n, err := prog.ParseWith("", in, engine.ParseOptions{Backend: b, Expectations: true, Recognize: recognize, ComputeReport: &units})
 				out = fmt.Appendf(out, "\n%q %v recognize=%t: %s units=%d", in, b, recognize, codegentest.ResultJSON(n, err), units)
 			}
-		}
-		d, err := prog.NewDocument("", in)
-		if err != nil {
-			out = fmt.Appendf(out, "\n%q document: %v", in, err)
-			continue
-		}
-		n, err := d.Parse()
-		out = fmt.Appendf(out, "\n%q document: %s", in, codegentest.ResultJSON(n, err))
-		if err := d.Edit(0, 0, in); err == nil {
-			n, err := d.Parse()
-			out = fmt.Appendf(out, "\n%q document edited: %s %+v", in, codegentest.ResultJSON(n, err), d.Stats())
+			var units uint64
+			events := 0
+			n, err := prog.ParseWith("", in, engine.ParseOptions{Backend: b, Expectations: true, ComputeReport: &units, Trace: func(engine.TraceEvent) { events++ }})
+			out = fmt.Appendf(out, "\n%q %v traced: %s units=%d events=%d", in, b, codegentest.ResultJSON(n, err), units, events)
+			d, err := prog.NewDocumentWith("", in, engine.ParseOptions{Backend: b})
+			if err != nil {
+				out = fmt.Appendf(out, "\n%q %v document: %v", in, b, err)
+				continue
+			}
+			n, err = d.Parse()
+			out = fmt.Appendf(out, "\n%q %v document: %s %+v", in, b, codegentest.ResultJSON(n, err), d.Stats())
+			if err := d.Edit(0, 0, in); err == nil {
+				n, err := d.Parse()
+				out = fmt.Appendf(out, "\n%q %v document edited: %s %+v", in, b, codegentest.ResultJSON(n, err), d.Stats())
+			}
 		}
 	}
 	return string(out)

@@ -19,6 +19,9 @@ func TestDecideSteps(t *testing.T) {
 		"memoized trivia chain":         nil,
 		"trivia chain through captures": nil,
 		"ignorecase trivia terminal":    nil,
+		"long trivia chain":             nil,
+		"trivia in the alternative":     nil,
+		"trivia rule with a value":      nil,
 		"shared leading call":           nil,
 		// A nullable leader: expr can succeed on an empty term.
 		"nullable leader": nil,

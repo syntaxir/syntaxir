@@ -17,7 +17,7 @@ func TestPipelineIsValid(t *testing.T) {
 	if _, _, err := Run(&core.Module{}, RunOptions{}); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{PassGuards, PassScans}
+	want := []string{PassGuards, PassScans, PassTriviaGuards}
 	if got := Names(); !slices.Equal(got, want) {
 		t.Fatalf("passes %v, want %v", got, want)
 	}
@@ -30,7 +30,7 @@ func TestPipelineIsValid(t *testing.T) {
 
 // The passes know no mode: a flag that is off removes its pass, and nothing else does.
 func TestPipelineAppliesByFlag(t *testing.T) {
-	all := []string{PassGuards, PassScans}
+	all := []string{PassGuards, PassScans, PassTriviaGuards}
 	off := func(names ...string) pass.Settings {
 		s, err := pass.Settings{}.Without(names...)
 		if err != nil {
@@ -44,9 +44,10 @@ func TestPipelineAppliesByFlag(t *testing.T) {
 		want []string
 	}{
 		{"default", pass.Settings{}, all},
-		{"without guards", off(PassGuards), []string{PassScans}},
-		{"without scans", off(PassScans), []string{PassGuards}},
-		{"nothing", off(PassGuards, PassScans), nil},
+		{"without guards", off(PassGuards), []string{PassScans, PassTriviaGuards}},
+		{"without scans", off(PassScans), []string{PassGuards, PassTriviaGuards}},
+		{"without trivia guards", off(PassTriviaGuards), []string{PassGuards, PassScans}},
+		{"nothing", off(PassGuards, PassScans, PassTriviaGuards), nil},
 	}
 	for _, c := range cases {
 		m := &core.Module{}

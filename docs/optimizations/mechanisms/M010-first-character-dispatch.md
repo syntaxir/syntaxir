@@ -9,6 +9,7 @@
 |:--|:--|:--|:--|:--|:--|:--|
 | `dispatch` | setting (pass) | on | speed on, memory on, size on | adopted (speed, memory, size) | recursive VM, iterative VM, Go Node, Go recognizer, typed Go, TypeScript | [141](../logs/141-dispatch-of-kept-guards.md) |
 | `guards` | setting (pass) | on | speed on, memory on, size on | adopted (speed, memory, size) | closure, recursive VM, iterative VM, Go Node, Go recognizer, typed Go, TypeScript | [136](../logs/136-measured-effect-of-the-generation-flags.md) |
+| `trivia-guards` | setting (pass) | on | speed on, memory on, size on | adopted (speed, memory, size) | closure | [162](../logs/162-the-trivia-guards-setting.md) |
 | `guarded-classes` | setting (flow pass) | on | speed on, memory on, size on | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go | [136](../logs/136-measured-effect-of-the-generation-flags.md) |
 <!-- /generated:facts -->
 

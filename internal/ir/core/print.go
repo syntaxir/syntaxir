@@ -134,6 +134,9 @@ func (p *printer) node(n Node, d int) {
 					p.b.WriteString(" class")
 				}
 			}
+			if a.Trivia != nil {
+				p.b.WriteString(" trivia(" + TriviaGuardString(p.m, a.Trivia) + ")")
+			}
 			p.b.WriteString("\n")
 			p.node(a.Body, d+2)
 		}

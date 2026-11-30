@@ -164,6 +164,44 @@ func guards(n core.Node) int {
 	return guarded
 }
 
+// setTriviaGuards sets the guard through trivia (core.Alt.Trivia) of every alternative of a choice
+// that has no guard and whose way to its first terminal ends in the call of a scan rule
+// (core.TriviaGuardOf). Precondition: the attributes are current; it adds and replaces no node, so
+// they stay current. It returns the number of alternatives that got one.
+func setTriviaGuards(m *core.Module) int {
+	n := 0
+	for _, r := range m.Rules {
+		m.Control.Poll()
+		if r == nil {
+			continue
+		}
+		var walk func(core.Node)
+		walk = func(x core.Node) {
+			switch c := x.(type) {
+			case *core.OperatorsRule:
+				for _, l := range c.Lines() {
+					walk(l.Body)
+				}
+				return
+			case *core.Choice:
+				for _, a := range c.Alts {
+					if a.Guard == nil {
+						a.Trivia = core.TriviaGuardOf(m, a.Body)
+						if a.Trivia != nil {
+							n++
+						}
+					}
+				}
+			}
+			for _, k := range core.Children(x) {
+				walk(k)
+			}
+		}
+		walk(r.Body)
+	}
+	return n
+}
+
 // leadingClassNode returns the class that n is, or that begins the sequence n.
 func leadingClassNode(n core.Node) *core.ClassNode {
 	if s, ok := n.(*core.Seq); ok && len(s.Items) > 0 {
