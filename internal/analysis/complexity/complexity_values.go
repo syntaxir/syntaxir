@@ -53,6 +53,14 @@ type param struct {
 	// look is set when the list can be a capture made in a positive lookahead, so that its
 	// elements hold input that the match does not consume.
 	look bool
+	// outside is set for a parameter of a lambda around the innermost lambda over a list that is
+	// not bounded: a value of it is a value from outside that lambda, which runs once for each
+	// element, as a capture of the rule is.
+	outside bool
+	// large is set when a value of the parameter need not be bounded by a constant. An element
+	// of a bounded list has an elem that is never bounded, since it is anything that the list can
+	// hold, so large tells whether what the list reads is bounded.
+	large bool
 }
 
 // binding is a binding of a variable in a predicate: its node, in the context of the walk.
@@ -352,10 +360,6 @@ func (k *classifier) stringIn(t types.Ty, seen map[string]bool) bool {
 // accumulator of a fold holds what the initial value and the body can hold, at most a constant
 // multiple of their sizes.
 func (k *classifier) lambdaCtx(call *core.Builtin, i int, lam *core.Lambda, tc actionCtx) actionCtx {
-	params := map[string]param{}
-	for n, p := range tc.params {
-		params[n] = p
-	}
 	fold := call.Func == "foldl" || call.Func == "foldr"
 	list := 0
 	if fold {
@@ -369,16 +373,30 @@ func (k *classifier) lambdaCtx(call *core.Builtin, i int, lam *core.Lambda, tc a
 	// over a bounded list the growth is still a constant factor, but one exponential in the bound,
 	// so the fold is checked as a fold over a list that is not bounded.
 	bounded := listArg != nil && k.sizeOf(listArg, tc, listSize).bounded() && !(fold && k.doubles(call, lam, tc))
+	// The parameters of the lambdas around a lambda over a list that is not bounded hold values
+	// from outside it.
+	params := map[string]param{}
+	for n, p := range tc.params {
+		p.outside = p.outside || !bounded
+		params[n] = p
+	}
 	// An element of the list argument can hold anything that the list can. The elements of a list
 	// that is not bounded are distinct parts of it, each seen once; the elements of a bounded list
 	// are seen again whenever an enclosing lambda repeats.
 	var elem content
 	var elems []core.Node
+	large := false
 	if listArg != nil {
 		if bounded {
 			elem = k.sizeOf(&core.Member{X: listArg}, tc, textSize)
+			// What the list reads, as it would count in a lambda that repeats.
+			rtc := tc
+			rtc.repeat = true
+			r := k.sizeOfAny(&core.Member{X: listArg}, rtc)
+			large = r.outer || r.vars || len(r.rec) > 0 || len(r.acc) > 0
 		} else {
 			elem = k.elemSize(listArg, tc)
+			large = !elem.bounded()
 		}
 		elems = k.elemExprs(listArg, tc)
 	}
@@ -402,10 +420,11 @@ func (k *classifier) lambdaCtx(call *core.Builtin, i int, lam *core.Lambda, tc a
 			p.acc = !bounded
 			p.runs = runs
 			p.elem = init
+			p.large = !init.bounded()
 			p.int = len(call.Args) > 0 && k.isInt(call.Args[0], tc)
 			p.shape = acc
 		} else {
-			p.elem, p.elems = elem, elems
+			p.elem, p.elems, p.large = elem, elems, large
 			p.look = listArg != nil && k.inLook(listArg, tc)
 			p.shape = listShape.elem()
 			if !bounded {
@@ -568,6 +587,7 @@ func (k *classifier) sizeOf(t core.ActionExpr, tc actionCtx, mode sizeMode) cont
 			}
 			c.add(p.elem)
 			c.sum = max(c.sum, p.sum)
+			c.outer = c.outer || tc.repeat && p.outside && p.large
 			c.unbounded = true
 			return c
 		}
@@ -612,7 +632,7 @@ func (k *classifier) sizeOf(t core.ActionExpr, tc actionCtx, mode sizeMode) cont
 		// The member can be a capture in a lookahead of the value it is taken from, or a part of
 		// a value captured in one.
 		c.look = c.look || k.inLook(t, tc) && c.unbounded
-		c.outer = tc.repeat && !param && c.unbounded
+		c.outer = tc.repeat && (!param || k.outsideParam(t, tc)) && c.unbounded
 	case *core.Binary:
 		switch {
 		case t.Op == "+":
@@ -743,6 +763,7 @@ func (k *classifier) sizeOfAny(t core.ActionExpr, tc actionCtx) content {
 				}
 				c.add(p.elem)
 				c.sum = max(c.sum, p.sum)
+				outer = outer || p.outside && p.large
 				return
 			}
 			if d, ok := k.operandValue(tc.rule, name, textSize); ok {
@@ -804,6 +825,24 @@ func (k *classifier) actionExprs(t core.ActionExpr, tc actionCtx) (exprs []core.
 		}
 	}
 	return exprs, param, true
+}
+
+// outsideParam reports whether t, a member of a member of a lambda parameter and so on, is taken
+// from a parameter of a lambda around the innermost lambda over a list that is not bounded.
+func (k *classifier) outsideParam(t core.ActionExpr, tc actionCtx) bool {
+	for {
+		m, ok := t.(*core.Member)
+		if !ok {
+			break
+		}
+		t = m.X
+	}
+	name, param, ok := capRef(t)
+	if !ok {
+		return false
+	}
+	p, isParam := tc.params[name]
+	return isParam && (param || tc.lambda) && p.outside
 }
 
 // capturesOf returns the node whose captures the value of the captured node n holds: the body of
