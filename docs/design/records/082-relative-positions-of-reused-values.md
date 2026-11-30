@@ -190,6 +190,30 @@ interface type. A shift is represented within those forms:
 
 A shift object is never reachable from a public accessor as a node: the Go handle and the TypeScript view resolve it.
 
+### Identity Inside the Runtime
+
+Since an action read makes a new shift object, two shift objects can stand for the same node, and pointer equality no
+longer decides whether two values are one value. Every test of the runtime that decides by identity therefore decides
+by the reference that a value denotes, the target and the summed distance (a value that is not a shift denotes itself
+at distance 0), and every test that compares positions compares resolved ranges:
+
+- **The growth comparison** in [Evaluations of Rules](../../../spec/runtime/parsing.md#evaluations-of-rules) treats two values as "one
+  value, built once and held by both results" when they denote the same reference, and then does not look inside. A
+  box is equal only to a value that denotes the same reference. A composite is compared with its range resolved. A
+  shift object is not a composite and is not a pair: the comparison visits the pair of the composites it denotes, so
+  the count toward the cap of 64 pairs is the one that the stored graph without shift objects gives.
+- **Change notifications** compare graph sharing and alias topology by reference, and positions resolved.
+- **Freezing** a snapshot maps references, as [Snapshots](#snapshots) describes.
+- **Any other test** that asks whether a reused value is the same value, in the memo, in runs or in the kept results of
+  record 081, compares references.
+
+The reference control copies a reused value through one map per parse keyed by the stored node and the distance, so a
+stored node that two reused values share is copied once, and its copies are one object exactly where the default
+build has one reference. The two builds then find the same values equal, visit the same pairs and count the same units;
+parity tests compare the units of growths whose results hold shifted values reached by several reads, and of results
+that two reused values share. The growth comparison paragraph of the specification gains this rule
+([Documents: Reuse, Work and Bound](#documents-reuse-work-and-bound)).
+
 ### Chunked Lists
 
 Record 081 holds the list of a resumed run and the result of an element-wise occurrence as a balanced tree of chunks.
@@ -217,15 +241,21 @@ may hold shifts only in a Document.
 
 How Go readers reach nodes is Decision 1. The recommended form is a value handle.
 
-- **The handle.** `value.Node` becomes a comparable value of a reference to a stored node, a distance and a field
-  index. It is two machine words. Its zero value is the nil value, tested with `IsNil`.
+- **The handle.** `value.Node` becomes a comparable value of a pointer to a stored node, a 32-bit distance and a 32-bit
+  field index: 16 bytes on 64-bit hosts. Inputs are at most 2³¹ − 1 units long, so a stored position and its resolved
+  position both lie in [0, 2³¹ − 1], and their difference, the distance, fits in 32 bits; the summed distance on any
+  path is such a difference. Its zero value is the nil value, tested with `IsNil`.
 - **Accessors.** `Start` and `End` return the stored range plus the distance. `Elem`, `Elems`, `Field` and `Fields`
   follow the edge and return handles. None of them allocates.
 - **Fields.** `Field(name)` returns a `Node`. A field that holds a node gives that node; a field that holds an `int`, a
   `string` or a `bool` gives a `KindValue` handle that refers to the holding node and the index of the field, whose
   `Value` returns the scalar as the node stores it, without allocating, and whose range is that of the holding node.
-  An absent field and a nil field give the zero value. `Fields` yields name and `Node` pairs.
-- **Why not `any`.** A two-word handle in an interface value allocates at every read, so the accessors return `Node`.
+  A scalar in a field is stored inline and has no range of its own, so the handle reports the smallest range that
+  holds it. A scalar element of a list is different: it is a stored `KindValue` node with its own range, the build
+  range or element range of [Value and Range Details](../../../spec/language/actions.md#value-and-range-details), and
+  `Elem` returns its handle like any node's. An absent field and a nil field give the zero value. `Fields` yields name
+  and `Node` pairs.
+- **Why not `any`.** A 16-byte handle in an interface value allocates at every read, so the accessors return `Node`.
   A caller that stores a handle in an interface pays that allocation itself.
 - **Identity.** Handles are equal exactly when they are the same node by the rule of identity. A handle is a valid map
   key.
@@ -293,6 +323,24 @@ over the Node result of the same Document:
   mapping of the typed conversion when a reader first reads a property, with the lazy own accessors of Decision 4.
   Their shape is that of the interfaces of the types file, so the typed TypeScript API does not change, and the
   conversion in proportion to the tree after each parse goes.
+- **The Node path is always there.** A grammar whose typed values a Document returns also has the Node path, since
+  `-typed-only` is rejected with `-document`; `Document.Parse` exists in every such package, and the view reads its
+  result. Outside a Document, the package's views can wrap the result of `Parse` as well, so the generator writes one
+  view constructor over a `value.Node`.
+- **Scalars.** A view's scalar field method returns the Go scalar, with no range, as the plain struct's field does. A
+  list of scalars is a list of stored nodes in the Node result; its view's `At` returns the Go scalar, and the view
+  of the list keeps the element's handle for code that asks for its range, as [Reading Positions in
+  Go](#reading-positions-in-go) defines.
+
+Code written against the plain structs and code written against views do not share one shape. A generated read
+interface that both implement was weighed and is not proposed:
+
+- Go does not allow a method and a field of one name, so a plain struct could implement only differently spelled
+  methods, such as `GetName`, beside its fields.
+- An interface method returns its children as interface values, and a view in an interface value allocates: every read
+  through the interface would allocate, which loses what views are for; joins would come back as interfaces too.
+- Code that needs one shape for both kinds of parse already has one: views, since the view constructor wraps the
+  result of an ordinary `Parse` as well as that of a Document, and `Materialize` turns a view into the plain value.
 
 What changes for users of typed Go Documents is the kind of value: a read-only view with methods instead of a plain
 struct with exported fields and slices. That is the subject of Decision 3. [Alternatives Considered](#alternatives-considered)
@@ -332,7 +380,9 @@ today, which no unit counts, and placing a shift is work of the Document as well
 The reads of a shifted value by an action are charged as every scalar operation of an action is: they count no unit,
 and their number is bounded by the events of the action. An action body outside a lambda runs once for each
 evaluation of its rule, which counts the call of the rule; a lambda body of `map`, `filter`, `foldl` or `foldr` runs
-once for each element that the built-in visits, which counts 1 for the visit. Each body is a fixed expression of the
+once for each element that the built-in visits, which counts 1 for the visit, the elements of a part that a run placed
+under a distance included: a `map` over a shifted list visits and counts every element it applies `f` to, and the
+elements of kept parts that it does not visit are not read. Each body is a fixed expression of the
 grammar, so it reads at most a constant of the grammar of members and elements per run. A predicate runs within the
 evaluation of its rule body in the same way. So the reads, and the shift objects they make, are at most
 c · U.
@@ -360,11 +410,18 @@ builds for an `int`, `string`, `bool` or `nil` element take the build range in e
 of the rule body. A length-changing edit inside the list changes the end of that range, so neither keeping such a
 value nor shifting it gives the value of a parse from scratch, before or after the edit. For
 `map($xs, (v) => Bar{N: v})` over captured `int` elements, each `Bar` covers the rule body, and an insertion in one
-element changes the end of every `Bar`.
+element changes the end of every `Bar`. The length of the text is not the test: a same-length edit can move the end of
+the rule body too, for example when it turns a trailing space into a character that the body's last `ws` stops before.
 
 The correction belongs to record 081 and holds whether or not this record lands. An element-wise `map` occurrence
-**reads the build range** when the type of its lambda's parameter admits an `int`, a `string`, a `bool` or `nil`. Such an
-occurrence reuses its result on a span only when the edit did not change the length of the text. A `filter` returns
+**reads the build range** when the type of its lambda's parameter admits an `int`, a `string`, a `bool` or `nil`. The
+record of such an occurrence keeps the build range in effect when it built its result, resolved in the text of that
+parse. A later parse takes a kept part of it only when the build range in effect now, in the current text, equals the
+recorded one; otherwise it applies `f` again to every element, and records the new range. An edit before the rule
+shifts both ends by the same δ, and then the recorded range shifted by δ is compared; the comparison is two integers
+per occurrence, not per element. Any summary of ranges that a chunk caches, such as the hull of its elements, leaves
+out values that took the build range, so that a chunk shared with a part built under another build range does not
+carry a stale range. A `filter` returns
 its elements as they are, so it never reads the build range; a lambda nested in a `map` over node elements uses the
 range of the outer element and does not make the outer occurrence read it. The analysis of element-wise actions sets
 the mark, the bytecode carries it beside the reads-positions bit, and load-time rule V3 checks it from the parameter
@@ -444,6 +501,13 @@ In the list of the operations of runs, "for an iteration after the edit, the mov
 Document no longer "returns a reused result whose position an edit moved in copies"; the typed Document as in
 Decision 3.
 
+[Evaluations of Rules](../../../spec/runtime/parsing.md#evaluations-of-rules), the growth comparison: "two values that
+are one value, built once and held by both results" becomes "two values that denote the same node, a stored node at
+the same distance"; a box is equal only to a value that denotes the same box; ranges are compared resolved; and a
+shift that a Document places is not a composite and does not count toward the cap of 64 pairs
+([Identity Inside the Runtime](#identity-inside-the-runtime)). The paragraph of change notifications on graph sharing
+compares sharing by the same rule.
+
 [Compute Units](../../../spec/runtime/parsing.md#compute-units) and
 [Memory Limit](../../../spec/runtime/parsing.md#memory-limit): as in [Units and Cost](#units-and-cost) and
 [Memory](#memory).
@@ -493,7 +557,9 @@ are built.
 - *Unchanged.* An edit of [a, b) by δ keeps an entry unchanged when h ≤ a. By Lemma 2 every range of its value lies at
   or before a, where t did not change, so the value is current without a distance.
 - *Shifted.* The edit shifts an entry by δ when l ≥ b and the evaluation is position-free. By Lemma 2 every range of
-  its value lies at or after b, where t moved by δ, and position-free means that no range is held as a number. The
+  its value lies at or after b, where t moved by δ, and position-free means that no range is held as a number. Its
+  definition also excludes an outcome with recovered errors, whose lines and columns depend on positions, so
+  error values of `#recover` reach this case only as values kept unchanged or built again. The
   shift ⟨v, δ⟩ adds δ to the resolution of every reference below it, by the rule of following an edge, which is the
   shifted outcome of the Reuse Model. Kept values with older distances compose by the normal form.
 - *Built.* A node that P builds holds its range in t, and nothing between it and the nodes P built above it is a
@@ -561,7 +627,7 @@ Other effects:
 
 - **Nodes.** A node no longer carries the edit count of its positions. The saving depends on the layout and is
   measured.
-- **Go handles** are two words in the reader's variables. Stored graphs hold pointers, not handles.
+- **Go handles** are 16 bytes on 64-bit hosts in the reader's variables. Stored graphs hold pointers, not handles.
 - **TypeScript views.** One object per view that the parse places or a reader reads, and one map per parse result.
 - **Typed Go Documents** keep one Node history instead of a Node history and a typed one.
 - **Snapshots.** `SnapshotNode` grows from 24 to 32 bytes on 64-bit hosts.
@@ -637,7 +703,7 @@ These decisions depend on product values and need the owner. Each lists its opti
 
 ### 1. The Go Reference to a Node
 
-- **A, recommended: a value handle.** `value.Node` becomes a comparable two-word value.
+- **A, recommended: a value handle.** `value.Node` becomes a comparable 16-byte value (pointer, 32-bit distance, 32-bit field index).
   - No read allocates, field reads included, and a node has one handle value, so identity and map keys need no cache.
   - Concurrent reads are safe, since nothing is written on read.
   - It reads as `SnapshotNode` already does.
@@ -670,7 +736,14 @@ The property that changes is that typed Go Document results are plain data.
   - Typed Documents meet the same bound and target as Node Documents, resume runs, and keep one history.
   - A typed Document result is no longer a struct with exported fields and slices; code that passes it to functions
     that take the plain types calls `Materialize`.
-  - The generator writes a view type for each typed type of a grammar generated with `-document -types`.
+  - The generator writes a view type for each typed type of a grammar generated with `-document -types`. Such a
+    grammar always has the Node path, since `-typed-only` is rejected with `-document`, and its views also wrap the
+    result of an ordinary `Parse`.
+  - Views and plain structs do not share a generated read interface: a field and a method cannot share a name in Go,
+    and children returned through an interface allocate at every read
+    ([Typed Values](#typed-values)). Code that wants one shape for both kinds of parse uses views.
+  - A scalar field method returns the Go scalar without a range, as the plain field does; a scalar list element keeps
+    its own range on the Node path. Each view holds one 16-byte handle with a 32-bit distance and field index.
 - **B: typed views for every typed entry point.** One family of types per grammar, but ordinary `ParseValue` loses
   plain data and its direct typed building, which serves the batch and memory targets of typed parsing.
 - **C: plain typed values with copies**, as today. It keeps the plain-data property, and typed Documents keep M and do
@@ -738,7 +811,9 @@ record; the correction of record 081 lands in record 081's train.
 2. **Shifts in the Go runtime** that the engine and generated Go share: memo hits, run parts, chunk-entry distances and
    action reads; the per-node edit count, the replay of edits per node and the copies of empty nodes removed; the
    reference control added with its parity tests; the move tests replaced; the protocol of the value representation
-   advanced.
+   advanced. The stage lands only if the measured gate of ordinary parses holds: the `Parse` and walk rows of the
+   scoreboard show no slowdown from the reserved-kind test of slots beyond the noise of the window
+   ([Measurement Plan](#measurement-plan)); a slowdown sends the representation back to this record.
 3. **Typed views of Go Documents** (after Decision 3): the generated view types, `Document.ParseValue` over `Parse`,
    the typed memo and runs of the Document removed.
 4. **TypeScript views**, with the identity map and the lazy accessors, for nodes and for typed objects; the copy at
@@ -764,14 +839,23 @@ fuzzer.
   `ResetHistory`.
 - **Sharing.** A struct that holds one capture twice, a value captured in a lookahead and matched again, and a memo
   value that two reused values share at one position: equal handles in Go and one view in TypeScript.
-- **Normal form.** No shift holds a shift, after repeated length-changing edits that reuse the same value.
+- **Normal form.** No shift holds a shift, after repeated length-changing edits that reuse the same value. An
+  insertion followed by a deletion of the same length before a reused value brings its distance back to 0: the value
+  is reached as its bare stored node, and a node that one path reaches at distance 0 directly and another through
+  shifts that cancel is one node.
+- **Identity inside the runtime.** Growths whose recorded and new results hold the same shifted value through
+  separate action reads find them equal without looking inside, and count the same units and the same pairs toward
+  the cap of 64 as the reference build; a growth comparison near the cap with shifted composites; change
+  notifications with shared shifted values; the same against the reference build with two reused values that share a
+  stored node.
 - **Actions.** An action evaluated again that reads `.Start`, `.End`, members, elements and `text` of a reused shifted
   value, and a `map` over a shifted list.
 - **Chunked lists.** Splits, joins and rebalancing inside and across shifted parts, checked against a flat list.
 - **Kept results.** `map($xs, (v) => Bar{N: v})` over captured `int` elements, with a length-changing edit inside
   the rule: the occurrence reads the build range, reuses nothing after the edit, and every `Bar` covers the new rule
-  body; the same with a same-length edit, where it reuses its result. A kept part of node elements under a part's
-  distance.
+  body; the same with a same-length edit that leaves the rule body's range unchanged, where it reuses its result; and
+  a same-length edit that moves the end of the rule body, where it does not. A kept part of node elements under a
+  part's distance.
 - **Typed views.** Every view method against the plain value that `Materialize` and ordinary `ParseValue` give, after
   random edits; join views; `any` values; views of an earlier result after later parses.
 - **Work.** The counter of nodes visited to bring reused values up to date is 0, and the number of shifts is the same at
@@ -786,6 +870,10 @@ fuzzer.
   - a distance lost when a chunked list splits, joins or rebalances at a shifted part;
   - an entry that does not keep the shift it returned, so that a second hit returns a different one;
   - a kept result reused after a length-changing edit by an occurrence that reads the build range;
+  - a kept result reused after a same-length edit that moves the end of the rule, by an occurrence that reads the
+    build range;
+  - an identity test by pointer instead of by reference, which finds two reads of one shifted value different;
+  - a shift object counted as a pair toward the cap of the growth comparison;
   - a TypeScript view made twice for one node of one result, or an action read that triggers a lazy property;
   - a later parse that changes a node of an earlier tree.
 
