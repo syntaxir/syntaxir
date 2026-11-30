@@ -9,8 +9,8 @@
 A left-recursive grammar of arithmetic makes many more rule calls than the expression it parses needs. On the
 benchmark input of 20,000 terms, `examples/calculator/calc_lr.sxir` makes 496,400 rule calls: about 25 per term,
 against 118,070 for the same language written as an Operators Rule (`calc.sxir`). Most of those calls fail at once
-or return a result that the parse already holds. The generated Go `Parse` takes 6.33 times as long as
-`go/parser.ParseExpr` on this input, against a target of 2.0.
+or return a result that the parse already holds. The generated Go `Parse` takes 6.8 times as long as
+`go/parser.ParseExpr` on this input in the run of 2026-10-29, against a target of 2.0.
 
 The total of compute units is fixed by the grammar and the input ([Compute
 Units](../../../spec/runtime/parsing.md#compute-units)): a parser may skip work only if it counts the events that the
@@ -70,10 +70,9 @@ Three patterns account for most of the calls that do no useful work:
   protocol, and its left call is answered by the seed (21,343 answers for `expr`, part of the 47,978 for `term`).
 
 On the scoreboard of the last full run, the generated Go parser takes 14.7 ms for this input, against 2.17 ms for
-`go/parser`. The time is not spent on calls alone. In a CPU profile of the parse, the Go runtime's allocation and
-collection of the tree take about half of the samples. The rule calls, their memo work and the rest of the parser's
-own code take the other half. The tree holds 64,876 nodes, and the parse builds about as many: it discards almost
-nothing that it builds. Fewer calls shorten the second half only.
+`go/parser`. The time is not spent on calls alone. Building the tree takes about a third of it, and the parser's own
+work, measured by `Recognize`, about two thirds (record 085). The tree holds 64,876 nodes, and the parse builds about as
+many: it discards almost nothing that it builds. Fewer calls shorten the parser's own work only.
 
 ### Why Units Constrain the Design
 
@@ -189,7 +188,8 @@ where `t` cannot match.
 
 **Guard.** The guard reads the characters from the position while they are in `C`, up to the first one that is not,
 `j` position units later (in CodePoints, an invalid byte is one unit, as the scan counts it). It skips the alternative
-only where `t` cannot match at `pos + j`, judged as the existing skip judges it, with the case folding of an
+only where `t` cannot match at `pos + j`: for a choice, where no alternative of it can match there. Each literal or
+class is judged as the existing skip judges it, with the case folding of an
 `#ignorecase` literal or class. It also skips where no character remains. Reading without advancing counts nothing.
 It skips only where the calls of the chain stay within the nesting limit, as the existing skip does: the guard
 compares the depth that entering the recursive rules of the chain would reach with the limit. Where the limit would be
@@ -206,8 +206,9 @@ after the run.
 
 **What the skip records.**
 
-- *Expectations:* the class `C` at `pos + j`, where the scan stops, and the first items of `t` at `pos + j`, in the
-  order the evaluation records them, subject to the usual exemptions. The farthest position moves to `pos + j` if it
+- *Expectations:* the class `C` at `pos + j`, where the scan stops, and the expectation of `t` at `pos + j`. For a
+  choice, that is the expectation of every alternative, in the order in which the evaluation tries them. The usual
+  exemptions apply. The farthest position moves to `pos + j` if it
   is behind.
 - *Memo:* nothing, since no call on the chain is memoized. A chain with a memoized rule is not admitted.
 
@@ -236,7 +237,7 @@ alternative `A2` is a call (possibly captured) of a rule `m`, where:
 
 - `P` is unmemoized by the classification, no leader and no Operators Rule, and on no cycle of left calls;
 - the body of `P` is a sequence whose first item is a call (possibly captured) of `m`;
-- `m` is memoized by the classification and is no leader.
+- `m` is memoized by the classification, no leader, and on no cycle of left calls.
 
 In `power = pow / primary` with `pow = l:primary ws op:"^" r:unary`, `P` is `pow` and `m` is `primary`.
 
@@ -255,12 +256,13 @@ If the first call stored no entry, because its memoization was deferred, the sec
 usual. It then evaluates `m` again and stores it, and the mechanism gains nothing over inlining.
 
 **Equivalence sketch.** Inlining an unmemoized rule that charges its call, its nesting and its frame is equivalent to
-calling it: record 076 admits it on that condition. `P` is on no cycle of left calls, so no growth reads it. The
-second call of `m` is the call that the plain evaluation makes, at the same position, in the same silence and context.
-The memo state that it reads is the one the first call left, because nothing between the two calls stores an entry of
-`m` at that position: the rest of `P` starts after `m`'s end, or `A1` fails at `m`. So the memo answers it from the
-entry that the first call stored, exactly when that entry exists, with the events listed above. Holding the entry
-replaces a lookup, which counts nothing.
+calling it: record 076 admits it on that condition. `P` is on no cycle of left calls, so no growth reads it. The second
+call of `m` is the call that the plain evaluation makes, at the same position, in the same silence and context. `m` is
+on no cycle of left calls, so neither call is in a context of growths: the memo answers and stores both as calls outside
+every growth. The memo state that it reads is the one the first call left, because nothing between the two calls stores
+an entry of `m` at that position: the rest of `P` starts after `m`'s end, or `A1` fails at `m`. So the memo answers it
+from the entry that the first call stored, exactly when that entry exists, with the events listed above. Holding the
+entry replaces a lookup, which counts nothing.
 
 **Effect on the workload.** 26,642 calls of `pow` lose their call protocol, and 26,642 memo lookups of `primary` are
 answered from the entry in hand, wherever the first call stored one. Where memoization was deferred, only the
@@ -325,7 +327,9 @@ step reuse.
 - *Errors* are none on both sides, by the static conditions.
 
 The mechanism therefore leaves obligations 1–6 as the generic growth does. The nesting of the left call is the same
-too: a call answered by a growing result enters no nesting level in either path.
+too: a call answered by a growing result enters no nesting level in either path. The specification says this of
+memo answers ([Limits](../../../spec/runtime/parsing.md#limits)), and this record adds it for growing results (see
+Specification Changes).
 
 **Effect on the workload.** The 62,679 calls of `add` and `mul`, and the 62,679 left calls inside them, are dispatched
 directly. Their units, keys and growth bookkeeping stay.
@@ -352,16 +356,23 @@ way, which is equivalent by construction.
 
 - [Evaluations of Rules](../../../spec/runtime/parsing.md#evaluations-of-rules): admit the skip of Mechanism A. The
   way to the terminal may end with the call of a rule whose body is a repetition of one character class, followed by
-  the terminal. The sentence on the skipped evaluation is restated. Today it reads "it would consume no input, enter
+  the terminal. The terminal that ends the way may also be a choice of non-empty literals and character classes. The
+  skip then applies where no alternative of the choice can match. The sentence on the skipped evaluation is
+  restated. Today it reads "it would consume no input, enter
   no repetition, make no call other than those on the way to the terminal". It becomes: it would consume no input
   other than the run of that class, enter no repetition other than that one, make no call other than those on the
-  way, and record only the expectation of the class where the run stops and the expectation of the terminal. The
+  way, and record only the expectation of the class where the run stops and the expectation of the terminal, or of
+  every alternative of a terminal choice in order. The
   skip counts the input of the run in position units. The rest of the paragraph holds as it stands: the nesting
   limit, the order of counting and the farthest position.
 - [Compute Units](../../../spec/runtime/parsing.md#compute-units): no change. The paragraph "A parser that skips an
   alternative or a call without evaluating it counts the events that the evaluation would have counted" covers
   Mechanism A. Mechanisms B and C skip no evaluation. They make the same calls through other code.
-- Record 076, Obligations of Optimization Passes: extend the guard conditions with the scan of Mechanism A. Name the
+- [Limits](../../../spec/runtime/parsing.md#limits): state that a call answered by a growing result does not nest, as
+  a call answered from the memo does (Mechanism C relies on it, and the backends already answer it without entering
+  the rule).
+- Record 076, Obligations of Optimization Passes: extend the guard conditions with the scan of Mechanism A and with a
+  choice of literals and classes as the terminal, which it excludes today. Name the
   direct answer from a held memo entry, and the direct dispatch inside a growth, as forms that keep every event.
 
 ## Expected Results
@@ -378,17 +389,17 @@ That is 205,000–232,000 of 496,400 calls. Their units, 738,794 in total, do no
 allocations of the parse: 10.6 MB and 767 allocations per parse (`-benchmem`). The parse builds about as many nodes as
 the 64,876 of its tree, and none of the affected calls builds a node.
 
-The time effect is an estimate. A CPU profile on a loaded machine (load average 28–80) gives about half of the
-samples to the Go runtime's allocation and collection. The other half is the parser's own code. The call protocol
-(the own time of `Call` and `invoke`) is about a fifth of that half. A removes whole evaluations. B and C remove
-dispatch but keep the bookkeeping. So the mechanisms are expected to shorten the parse by about 5–15%, from 14.7 ms to
-about 12.5–14 ms. A timing window measures each mechanism.
+The time effect is an estimate. `Recognize`, which makes the same calls without building the tree, takes about two
+thirds of the time of `Parse` on this input (record 085). The own code of `Call` and `invoke` is about a sixth of that.
+B and C remove dispatch but keep the bookkeeping, which gives about 5% of the parse. A removes whole evaluations of
+`neg` and `ws`, about a tenth of the calls, with their frames and scans, which gives up to about 10% more. So the
+mechanisms are expected to shorten the parse by about 5–15%. A timing window measures each mechanism.
 
 **The gap that remains.** These times come from the run of 2026-10-29. In that run the generated parser takes 14.7 ms
 and `go/parser` 2.17 ms (6.8 times). The target of 2.0 is about 4.3 ms. The ratio of 6.33 on the scoreboard comes from
-another run. By the profile's split, the parse spends about 7 ms allocating and collecting its tree and about 7 ms in
-its own code. Even with no allocation at all, the parser's own code would have to fall to about 4.3 ms, a cut of
-about 40%. So both halves need work:
+another run. Record 085 measures the split: of about 15.7 ms on a loaded machine, the parser's own work (`Recognize`)
+takes about 10.2 ms and the tree about 5.5 ms. Even with no tree at all, the parser's own work would have to fall
+below 4.3 ms, a cut of more than half. So both parts need work:
 
 - **Allocation:** the compact node representation (record 084). Its candidates are measured by prototype for bytes
   and allocations on this workload, the Operators Rule and CSV.
@@ -402,15 +413,17 @@ about 40%. So both halves need work:
 
 ## Decisions for the Owner
 
-1. **Admit skips through a leading scan (Mechanism A) in the specification.** Today a skip may follow only first
-   items, captures, discards, `#atomic` and calls of rules that are not leaders, and the skipped evaluation may
-   "enter no repetition". The proposal admits, as the last call on the way, a rule whose body is one class
-   repetition. It restates that sentence as above. Skipping stays optional, so parsers may still differ in the calls
-   they make, but not in outcome or units.
+1. **Admit skips through a leading scan (Mechanism A) in the specification.** Today a skip may follow only first items,
+   captures, discards, `#atomic` and calls of rules that are not leaders, and the skipped evaluation may "enter no
+   repetition", and a choice is not on the way. The proposal admits, as the last call on the way, a rule whose body is
+   one class repetition. It admits a choice of non-empty literals and classes as the terminal that ends the way, skipped
+   where no alternative can match. It restates that sentence as above. Skipping stays optional, so parsers may still
+   differ in the calls they make, but not in outcome or units.
    - *Recommendation:* admit it. The skip is equivalent by the argument above, and record 076 already allows fused
      scans to count their input in bulk.
-   - *Alternative:* keep the specification as it is and apply Mechanism A only where the trivia rule is inlined into
-     the alternative. That is weaker, because it needs the user to write the grammar that way.
+   - *Alternative:* keep the specification as it is, and apply Mechanism A only where the trivia rule is inlined into
+     the alternative and the terminal is a single literal or class. That is weaker: it needs the user to write the
+     grammar that way, and it excludes `neg`, whose terminal is the choice `"-" / "+"`.
 2. **Apply Mechanisms B and C on every backend.** No language semantics change. They make the same calls through
    other code.
    - *Recommendation:* every backend, behind their settings, with the differential test below as the gate.
@@ -439,7 +452,7 @@ about 40%. So both halves need work:
   are calls, and memoizing them would add memo entries and key units. Rejected: this changes units.
 - **Shrink the node representation.** The parse allocates 104 bytes per node and 32 per field. It is a change of the
   value representation on every backend, and record 084 takes it up with measured prototypes. It addresses the
-  allocation half of the gap, and this record addresses part of the other half.
+  part of the gap that the tree takes, and this record addresses part of the parser's own work.
 
 ## Implementation Sequence
 
