@@ -2815,7 +2815,10 @@ only, whose call stack is on the heap; on a backend that nests rule calls on the
 host stack it is an option error. Every backend reaches the limit at the same
 nesting of the same input.
 
-The limit bounds the nesting of the calls that a parse evaluates. A call that a
+The limit bounds the nesting of the calls that a parse evaluates. A call that is
+answered from the memo, or by the growing result of a [left-recursive rule that
+grows](#growths-of-left-recursion) at the position, evaluates no body and does
+not nest. A call that a
 [Document](documents.md#reuse) answers from a result that an earlier parse kept
 does not nest, so a Document parse can complete where a parse of its text from
 scratch exceeds the limit, and return a tree that nests deeper than the limit.
