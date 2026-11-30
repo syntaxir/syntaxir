@@ -288,6 +288,10 @@ func (p *Parser) Expect(pos int, id ExpID) {
 //go:noinline
 func (p *Parser) expectSlow(pos int, id ExpID) {
 	var i int
+	if !p.Expectations && !(len(p.exp) == p.expBase) {
+		p.farthest = pos
+		return
+	}
 	if pos > p.farthest {
 		p.farthest = pos
 		p.exp = p.exp[:p.expBase]

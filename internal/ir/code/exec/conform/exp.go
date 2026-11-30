@@ -28,7 +28,7 @@ const PlaceholderOp = "test.placeholder"
 // ExpOps are the operations of the expectation record, with those of the memo that keep the
 // expectations of an entry and the memo operations their cases need.
 var ExpOps = []string{
-	"exp.isolate", "exp.unisolate", "exp.farthest", "exp.recording", "exp.reset", "exp.fresh",
+	"exp.isolate", "exp.unisolate", "exp.farthest", "exp.recording", "exp.reset", "exp.advance", "exp.fresh",
 	"exp.placeholder", "exp.maybe", "exp.count", "exp.at", "exp.add", "exp.setCount", "exp.setAt",
 	"exp.keptCount", "exp.keptAt", "exp.empty", "exp.last", "exp.copy",
 	"memo.far", "memo.expected", "memo.setExpected",
@@ -36,7 +36,7 @@ var ExpOps = []string{
 }
 
 // RecordOps are the operations of the expectation record alone, which randomized cases draw from.
-var RecordOps = ExpOps[:18]
+var RecordOps = ExpOps[:19]
 
 // ExpModule returns the declarations of Module with ExpOp and PlaceholderOp.
 func ExpModule() *code.Module {
@@ -103,6 +103,12 @@ func ExpCases() []Case {
 		b.Do("exp.placeholder")
 		b.Assert(code.And(count(1), code.Eq(at(0), code.C(PlaceholderOp))), "the placeholder is an entry of the record")
 		b.Assert(code.Not(code.C("exp.fresh")), "a record with the placeholder is not fresh")
+		b.Do("exp.advance", code.Int(7))
+		b.Assert(code.And(far(7), code.And(count(1), code.Eq(at(0), code.C(PlaceholderOp)))), "exp.advance moves the position and keeps the placeholder")
+		b.Do("exp.advance", code.Int(7))
+		b.Assert(code.And(far(7), count(1)), "exp.advance to the farthest position changes nothing")
+		b.Do("exp.reset", code.Int(5))
+		b.Do("exp.placeholder")
 		b.Let("m", code.C("exp.isolate", code.Int(5)))
 		b.Do("exp.placeholder")
 		r := b.LetN([]string{"f", "s"}, code.C("exp.unisolate", code.L("m")))
@@ -249,7 +255,7 @@ func RandomExp(name string, rng *rand.Rand, opNames []string, n int, cfg ref.Con
 				args, exprs = append(args, ref.ExpID{ID: v}), append(exprs, code.C(ExpOp, code.Int(v)))
 			}
 			switch o.Name {
-			case "exp.isolate", "exp.reset":
+			case "exp.isolate", "exp.reset", "exp.advance":
 				intArg(rng.Int64N(6))
 			case "exp.unisolate":
 				if len(marks) == 0 {
