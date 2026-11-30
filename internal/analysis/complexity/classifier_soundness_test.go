@@ -452,10 +452,13 @@ rule E = #operators {
     }
 }
 `, ClassPoly, 2, -1},
-	// Operators Rule grammars from the random search that the classifier keeps ClassUnknown: it
-	// answers Unknown conservatively. On the probe families (a unit of one or two characters
+	// Operators Rule grammars from the random search that the classifier answered Unknown, because
+	// it checked every unit of an Operators Rule. Each has an operand that always succeeds and no
+	// part that can fail after a cut, so the right operand of a part cannot fail and a unit cannot
+	// fail after a source: it can only be refused by its binding level, before its right operand
+	// is parsed (operatorFailure). On the probe families (a unit of one or two characters
 	// repeated n times, then a tail, for n = 64, 256 and 1024) their units grow linearly, about 4.0
-	// per 4x input, so no super-linear growth was found. The probe is not a proof of linearity.
+	// per 4x input.
 	{"operators", "random search: right-associative infix of optional parts, then left infix", `@start
 rule main = (E "!" / E "?" / ";")* $$
 rule D = "-"?
@@ -469,7 +472,7 @@ rule E = #operators {
         infix left [ab] "b"
     }
 }
-`, ClassUnknown, -1, -1},
+`, ClassLinear, -1, -1},
 	{"operators", "random search: left infix before a right infix with a cut and optional parts", `@start
 rule main = (X E ";" / X)* $$
 rule D = "a" "-"
@@ -482,7 +485,7 @@ rule E = #operators {
         infix right "+"? #cut
     }
 }
-`, ClassUnknown, -1, -1},
+`, ClassLinear, -1, -1},
 	{"operators", "random search: none infix with optional parts and a cut, two levels", `@start
 rule main = E $$
 rule D = "b"
@@ -497,7 +500,7 @@ rule E = #operators {
         infix none "(" "b"
     }
 }
-`, ClassUnknown, -1, -1},
+`, ClassLinear, -1, -1},
 	{"operators", "random search: none infix with a repeated operator after an optional operand", `@start
 rule main = E $$
 rule D = "a"?
@@ -509,7 +512,7 @@ rule E = #operators {
         infix left ("a" / ")")
     }
 }
-`, ClassUnknown, -1, -1},
+`, ClassLinear, -1, -1},
 	{"operators", "random search: right infix, then left infix with a cut and an optional operand", `@start
 rule main = (E / ";")* $$
 rule D = "+"? [ab]
@@ -522,7 +525,7 @@ rule E = #operators {
         infix left ")" "-"? #cut
     }
 }
-`, ClassUnknown, -1, -1},
+`, ClassLinear, -1, -1},
 	{"operators", "random search: right infix, then none infix and postfix after repeated operands", `@start
 rule main = (E / ";")* $$
 rule D = ("b" / "+")
@@ -539,7 +542,7 @@ rule E = #operators {
         postfix [ab]
     }
 }
-`, ClassUnknown, -1, -1},
+`, ClassLinear, -1, -1},
 	{"operators", "random search: right infix, then postfix with a cut after an optional operand", `@start
 rule main = (E / ";")* $$
 rule D = (")" / "-") "("
@@ -552,7 +555,7 @@ rule E = #operators {
         postfix [ab] #cut
     }
 }
-`, ClassUnknown, -1, -1},
+`, ClassLinear, -1, -1},
 	{"operators", "random search: right infix, then postfix with an optional part", `@start
 rule main = (E / ";")* $$
 rule D = "+"
@@ -564,7 +567,7 @@ rule E = #operators {
         postfix ")"? "+"
     }
 }
-`, ClassUnknown, -1, -1},
+`, ClassLinear, -1, -1},
 	// Operator parts that do not overlap what follows the empty operand keep the grammar Linear.
 	{"operators", "postfix after an empty operand, disjoint from the continuation", `@start
 rule main = (E ";" / X)* $$

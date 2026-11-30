@@ -32,3 +32,11 @@ func SetCopyStops(on bool) func() {
 	copyStopsOn = on
 	return restoreExclusionDefaults
 }
+
+// SetNeverFail sets the hooks of the proof that an Operators Rule does not fail (selfOperandOn,
+// cutAfterOn), for the tests of package complexity_test, and returns a function that restores the
+// defaults. The off settings are the mutants that prove it on a wrong ground.
+func SetNeverFail(selfOperand, cutAfter bool) func() {
+	selfOperandOn, cutAfterOn = selfOperand, cutAfter
+	return func() { selfOperandOn, cutAfterOn = true, true }
+}

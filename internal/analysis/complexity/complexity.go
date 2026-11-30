@@ -385,6 +385,7 @@ type classifier struct {
 	sizes           sizeMemo           // the size degrees of the values of rules (complexity_sizes.go)
 	srcNodes        map[core.Node]bool // the nodes that are scanning sources
 	failRule        map[string]bool    // rules that can fail after a scanning source examined input
+	neverFail       map[string]bool    // Operators Rules that cannot fail (operatorsNeverFail)
 	srcMemo         map[core.Node]bool
 	scanOnlyRules   map[string]bool                   // the rules for which scanOnly holds, once computed
 	again           map[*core.Repeat]*core.Repeat     // the rest of each repetition (againOf)

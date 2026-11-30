@@ -1513,7 +1513,7 @@ contains, so the claims above treat these evaluations as those of any other
 unit: an Operators Rule is a choice of its operator parts and `operand` items
 when one fails and a sequence of its operands and operators when they succeed,
 and its units are checked by condition 2 whether or not they can fail after a
-source. When the rule nests, the return of an inner level ends the right operand
+source, except the units that cannot fail (*Units that cannot fail* below). When the rule nests, the return of an inner level ends the right operand
 of an enclosing operator part, or an operand or operator part that ends with a
 call that parses the rule again, where the inner operand ended, and the
 enclosing level tries the operator parts after an operand there again, so for an
@@ -1528,6 +1528,49 @@ Cost](../runtime/parsing.md#conditions-for-linear-cost) states. That the
 restarts above and the claims on direct activations and links that rest on
 them hold of the activations of the operators is step 3 of
 [Open Steps](#open-steps).
+
+**Units that cannot fail.** Call an Operators Rule *sure* when an `operand` item
+always succeeds and no `operand` item before it has a `#cut` that commits the
+choice, its `skip` has no `#cut`, and every operator part with a `#cut` has only
+items that always succeed after its last `#cut` and, unless it is an infix part,
+cannot match nothing. Then no evaluation of the expression fails, and so no right
+operand of a part. A unit of such a rule, an operator part with its right operand,
+whose part and `skip` cannot fail after a source, is an **unfailing unit**
+([Conditions for Linear Cost](../runtime/parsing.md#conditions-for-linear-cost),
+condition 2). Then an unfailing unit gives back no input that it examined: if it is
+not refused, it succeeds, and a unit that succeeds is not restarted; if a level
+refuses it, it examined no input beyond the `skip` and the part of that round.
+
+*Proof.* Induction on the number of characters from the position of a level to
+the end of the input, with the lengths of the evaluations of the same position
+ordered as in *Tries at one position*. Claim: every evaluation of the expression
+succeeds. The head of a level ends in a prefix try or in an `operand` item.
+A prefix try whose right operand succeeds applies its part. One whose right
+operand fails does not apply it, and a failure after a `#cut` in it, which fails
+the expression, needs a right operand that fails or an item after the `#cut` that
+fails, and no item does. So the head falls through to the `operand` items, up to
+the first that always succeeds, which no `#cut` that commits the choice
+precedes, so some item succeeds. A prefix part that matches nothing is not
+selected, and it contributes a cut failure only if it has a `#cut`, which such a
+part with a `#cut` does not do, since it cannot match nothing. A round ends the level or applies an operator, and fails the
+expression only after a `#cut` passed by the part that a candidate selected or
+rejected: the part is rejected for matching nothing only if it is a prefix or
+postfix part, which with a `#cut` cannot match nothing, or its right operand fails, which by the
+induction it does not, because its right operand starts after the position of
+the try, or at the same position as an evaluation that consumed input or did
+not apply the part again (*Tries at one position*). So every evaluation
+succeeds. A part that is not postfix therefore has a right operand that succeeds,
+and an unfailing unit fails only by refusal: its right operand has not been
+started by then, so it has examined only what the `skip` and the part
+examined in the round, where each part of the rule is evaluated at most once
+(*Operators Rules* above). Its continuations are therefore those that follow a
+refusal: the level ends, and the enclosing levels try the operator parts after
+an operand again, which the continuation of *Levels that end at one position*
+counts, and what follows the rule. The operator parts after a refusal are not a
+continuation, since the parser does not fall back to a shorter candidate.
+When neither the `skip` nor the part contains a scanning source, the unit
+examines no source before it ends, so condition 2 has nothing to check for it.
+$\square$
 
 **Levels that end at one position.** Take the levels, heads and rounds of
 *Operators Rules* above. A round evaluates the right operand of at most one
@@ -14311,7 +14354,7 @@ names a definition or condition of the specification and the lemmas that use it.
   of Lemma 4.
 - Condition 2 (Repeated scans), with a unit that can fail after a source, the
   continuations, committing units, shared calls, calls that nest at one end,
-  scan-only rules (with Lemmas 6 to 8 of the Run Sites proof), Operators Rules that nest, words that exclude a continuation and
+  scan-only rules (with Lemmas 6 to 8 of the Run Sites proof), Operators Rules that nest, the units of an Operators Rule that cannot fail (Lemma 4, *Units that cannot fail*), words that exclude a continuation and
   alternatives that can fail only after a `#cut`: Lemma 4, its failure after a source, the cases of
   committing and its claims on links.
   The operator parts that the enclosing levels of an Operators Rule that nests

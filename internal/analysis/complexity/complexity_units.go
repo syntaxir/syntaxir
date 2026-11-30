@@ -94,6 +94,11 @@ func (u unitKind) String() string {
 type contSpec struct {
 	paths []*cont
 	what  string
+	// refused marks a continuation that the parser reaches after an operator part of an Operators
+	// Rule is refused by its binding level: what follows the rule, and the operator parts that the
+	// enclosing levels try again. The other continuations of such a part, its sibling parts, are
+	// reached only when the part or its right operand fails.
+	refused bool
 }
 
 type unit struct {
@@ -123,6 +128,9 @@ type unit struct {
 	srcs  []*source       // the scanning sources that the walk found inside the unit itself
 	calls map[string]bool // the rules that the unit calls
 	inner []*unit         // the units inside it, in the same rule
+
+	// op is the operator part of a unit of kind unitOperator.
+	op *core.Operator
 
 	hasSource bool
 	nc        bool // contains a scanning source and is not committing
@@ -558,7 +566,7 @@ func (k *classifier) walkOperators(pr *core.OperatorsRule, c wctx) {
 	}
 	// An Operators Rule is a whole rule body: what follows it is what follows the rule. The other
 	// operator parts that the rule can try after an operand are continuations of their own.
-	follow := contSpec{paths: []*cont{{end: endRule, rule: c.rule}}, what: "what follows the Operators Rule"}
+	follow := contSpec{paths: []*cont{{end: endRule, rule: c.rule}}, what: "what follows the Operators Rule", refused: true}
 	rhs := k.rightOperand(c.rule)
 	skipCalls := map[string]bool{}
 	if pr.Skip != nil {
@@ -647,6 +655,7 @@ func (k *classifier) walkOperators(pr *core.OperatorsRule, c wctx) {
 			}
 		}
 		u := k.newUnit(unitOperator, c, p.Line.Body, []*cont{self}, append(conts, follow))
+		u.op = p
 		if p.Kind != ast.Prefix {
 			k.retried = append(k.retried, retriedPart{u, c.rule, end})
 		}
@@ -1175,7 +1184,7 @@ func (k *classifier) addRetried() {
 		}
 		// Before what follows the Operators Rule, the last continuation.
 		n := len(r.u.conts) - 1
-		r.u.conts = slices.Insert(r.u.conts, n, contSpec{paths: []*cont{r.end}, what: retriedWhat(r.rule)})
+		r.u.conts = slices.Insert(r.u.conts, n, contSpec{paths: []*cont{r.end}, what: retriedWhat(r.rule), refused: true})
 	}
 }
 
@@ -1605,6 +1614,14 @@ func (k *classifier) checkUnits() {
 			continue
 		}
 		conts := k.withoutReentry(u)
+		if u.kind == unitOperator {
+			// An operator part that cannot fail after a source is checked only for the way it
+			// ends otherwise: refused by its binding level (operatorFailure).
+			var refusable bool
+			if conts, refusable = k.operatorFailure(u, conts); !refusable {
+				continue
+			}
+		}
 		if ok, what := k.committing(u, u.self, conts); !ok {
 			if decidedUnitsOn {
 				ok, why := k.unitDecided(u, conts)

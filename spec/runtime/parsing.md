@@ -1699,7 +1699,9 @@ The conditions below use these action expressions.
     the rule tries after it (the right operand of an infix or prefix operator
     part, then the operator parts that the rule tries after an operand, then
     what follows the Operators Rule expression), and what follows the
-    Operators Rule expression. A later `operand` item that succeeds through
+    Operators Rule expression. For a unit that cannot fail (condition 2 below),
+    only what follows the Operators Rule expression, and the operator parts that
+    the enclosing levels try again (below). A later `operand` item that succeeds through
     the memo answer of a call that the failed one made ends where that call
     ended, so what follows it there is part of the continuation, as for the
     later alternatives of a choice. The Operators Rule **nests** when it has a prefix
@@ -2257,8 +2259,23 @@ bound by these conditions, and has to say so.
    a unit without a scanning source; a unit that succeeds is not restarted, and
    a failure after it is a failure of an enclosing unit, which this condition
    checks in turn. The expression of a lookahead is abandoned even when it
-   matches, and a growing unit and a unit of an Operators Rule are checked
-   whether or not they can fail after a source. A unit that contains a
+   matches, and a growing unit is checked whether or not it can fail after a
+   source. So is a unit of an Operators Rule, except that one which **cannot
+   fail**: its operator part cannot fail after a source (the `skip` before it
+   included), and its right operand, if it has one, cannot fail because the
+   Operators Rule **cannot fail**, which holds when an `operand` item always
+   succeeds and no `operand` item before it has a `#cut` that commits the
+   choice, the `skip` has no `#cut`, and each operator part with a `#cut` has
+   only items that always succeed after its last `#cut` and, unless it is an
+   infix part, cannot match nothing (a prefix or postfix part that matches
+   nothing after a `#cut` is a cut failure). Such a unit ends only when its
+   level refuses the operator part by its binding level or by the
+   associativity of the part applied last, which happens before the right
+   operand is parsed, and then the parser does not fall back to another
+   operator part. It is checked only against the continuations that follow a
+   refusal, what follows the Operators Rule expression and the operator parts
+   that the enclosing levels try again, and not at all when neither its
+   `skip` nor its operator part contains a scanning source. A unit that contains a
    scanning source and can evaluate a left call before it examines the
    input, and that is not an alternative of a choice, fails this condition,
    as the lookahead `&E` in `E = &E "A" [a-z]* "?" / E [a-z] / "A"` does.
