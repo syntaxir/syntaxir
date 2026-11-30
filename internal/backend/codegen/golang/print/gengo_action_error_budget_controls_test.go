@@ -48,7 +48,7 @@ func TestGeneratedGoActionErrorBudget(t *testing.T) {
 		}
 		for _, convert := range []bool{false, true} {
 			pkg := fmt.Sprintf("action_%s_%v", c.name, convert)
-			code, err := codegentest.GenerateCode(t, g, common.GenOptions{Package: pkg, Start: c.start, Types: true, Recognize: true, ConvertTypes: convert})
+			code, err := codegentest.GenerateCode(t, g, common.GenOptions{Package: pkg, Start: c.start, Types: true, Recognize: true, NoOpt: codegentest.ConvertIf(convert)})
 			if err != nil {
 				t.Fatal(err)
 			}

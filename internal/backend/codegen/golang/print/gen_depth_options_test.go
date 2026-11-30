@@ -81,7 +81,7 @@ rule n Word = t:(("(" n ")" / "é") #recover(skip="?")) #atomic => Word{Text: te
 		prog := mustCompile(t, c.Src)
 		for _, conv := range []bool{false, true} {
 			pkg := fmt.Sprintf("g%d_%v", i, conv)
-			code, err := codegentest.GenerateCode(t, g, common.GenOptions{Package: pkg, Start: "main", Types: true, Recognize: true, MaxDepth: 4, ConvertTypes: conv})
+			code, err := codegentest.GenerateCode(t, g, common.GenOptions{Package: pkg, Start: "main", Types: true, Recognize: true, MaxDepth: 4, NoOpt: codegentest.ConvertIf(conv)})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -190,7 +190,7 @@ rule main WithUnit = t:("é") #atomic => ParseOption{Text: text($t)}`
 		if conv {
 			name = "convert"
 		}
-		opts := common.GenOptions{Package: name, Module: "collisions/" + name, Lib: common.LibImport, Start: "main", Types: true, ConvertTypes: conv}
+		opts := common.GenOptions{Package: name, Module: "collisions/" + name, Lib: common.LibImport, Start: "main", Types: true, NoOpt: codegentest.ConvertIf(conv)}
 		files, err := codegentest.Generate(t, g, opts)
 		if err != nil {
 			t.Fatal(err)

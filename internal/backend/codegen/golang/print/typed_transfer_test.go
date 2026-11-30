@@ -126,5 +126,5 @@ func testGeneratedTypedTransfers(t *testing.T) {
 			t.Errorf("%s: generated typed Go uses the typed library: %v, want %v", c.Name, typed, isDirect[c.Name])
 		}
 	}
-	codegentest.GeneratedTypesCorpus(t, goBin, append(direct, converted...), common.GenOptions{ConvertTypes: true}, len(direct))
+	codegentest.GeneratedTypesCorpus(t, goBin, append(direct, converted...), codegentest.ConvertRoute(), len(direct))
 }

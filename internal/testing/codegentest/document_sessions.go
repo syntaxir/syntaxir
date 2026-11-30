@@ -392,7 +392,7 @@ rule cell Cell = c:[a-z] #atomic => Cell{V: text($c)}`
 // generated Go parser (Document.ParseValue): for each parse, the evaluated and reused counts of the
 // Document's statistics, the compute units that the parse reports (WithComputeReport) and whether it
 // failed, the columns of DocumentSessionLine but the end. With convert, the parser converts the
-// Node results of the Document (common.GenOptions.ConvertTypes). The program fails where a value
+// Node results of the Document (ConvertIf). The program fails where a value
 // or an error differs from those of ParseValue on the Document's text, which a parse from scratch
 // returns.
 func RunTypedDocumentSessionGo(t *testing.T, s DocumentSession, convert bool) string {
@@ -401,7 +401,7 @@ func RunTypedDocumentSessionGo(t *testing.T, s DocumentSession, convert bool) st
 	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte(GoMod("fixture")), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	code := GeneratePackageIn(t, dir, "fixture", "p", s.Parse(t), common.GenOptions{Start: "main", Document: true, Types: true, ConvertTypes: convert})
+	code := GeneratePackageIn(t, dir, "fixture", "p", s.Parse(t), common.GenOptions{Start: "main", Document: true, Types: true, NoOpt: ConvertIf(convert)})
 	if direct := strings.Contains(code, "TypedDocumentParse("); direct == convert {
 		t.Fatalf("%s: the typed Document parses directly: %v, want %v", s.Name, direct, !convert)
 	}

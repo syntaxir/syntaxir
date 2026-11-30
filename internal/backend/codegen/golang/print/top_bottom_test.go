@@ -18,5 +18,5 @@ func testTopBottomGeneratedGoParity(t *testing.T) {
 	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
 	codegentest.GeneratedParsersCorpus(t, goBin, codegentest.TopBottomCases(), common.GenOptions{})
 	// A field of type _, like one of type any, keeps the reference runtime.
-	codegentest.GeneratedTypesCorpus(t, goBin, codegentest.TopBottomCases(), common.GenOptions{ConvertTypes: true}, 2)
+	codegentest.GeneratedTypesCorpus(t, goBin, codegentest.TopBottomCases(), codegentest.ConvertRoute(), 2)
 }

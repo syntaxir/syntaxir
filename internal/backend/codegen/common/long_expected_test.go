@@ -43,7 +43,7 @@ func checkGeneratedCase(t *testing.T, name string) {
 	}
 	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
 	codegentest.GeneratedParsersCorpus(t, goBin, cases, common.GenOptions{})
-	codegentest.GeneratedTypesCorpus(t, goBin, cases, common.GenOptions{ConvertTypes: true}, 1)
+	codegentest.GeneratedTypesCorpus(t, goBin, cases, codegentest.ConvertRoute(), 1)
 	node := tooltest.RequireNode(t)
 	codegentest.TSParsersCorpus(t, node, cases, common.GenOptions{})
 }

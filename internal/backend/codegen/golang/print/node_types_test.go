@@ -18,5 +18,5 @@ func testNodeTypesGeneratedGoParity(t *testing.T) {
 	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
 	codegentest.GeneratedParsersCorpus(t, goBin, codegentest.NodeTypeCases(), common.GenOptions{})
 	codegentest.GeneratedTypesCorpus(t, goBin, codegentest.NodeTypeCases(), common.GenOptions{})
-	codegentest.GeneratedTypesCorpus(t, goBin, codegentest.NodeTypeCases(), common.GenOptions{ConvertTypes: true})
+	codegentest.GeneratedTypesCorpus(t, goBin, codegentest.NodeTypeCases(), codegentest.ConvertRoute())
 }

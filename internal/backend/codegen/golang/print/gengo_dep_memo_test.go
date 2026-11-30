@@ -54,7 +54,7 @@ func testGeneratedLeftRecursionDependencyMemo(t *testing.T) {
 	}
 	cases := depMemoGenCases(t, 60)
 	codegentest.GeneratedParsersCorpus(t, goBin, cases, common.GenOptions{})
-	codegentest.GeneratedTypesCorpus(t, goBin, cases, common.GenOptions{ConvertTypes: true}, len(cases))
+	codegentest.GeneratedTypesCorpus(t, goBin, cases, codegentest.ConvertRoute(), len(cases))
 }
 
 // TestGeneratedLeftRecursionDependencyMemoLinear checks that the Parse and ParseValue of generated Go

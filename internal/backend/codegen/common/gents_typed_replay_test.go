@@ -128,7 +128,7 @@ rule num Num = t:([0-9]) #atomic => Num{$t}`, Inputs: []string{"", "a1", "a1b2"}
 		if err != nil {
 			t.Fatalf("%s: %v", c.Name, err)
 		}
-		codegentest.GeneratePackageIn(t, dir, "replay", fmt.Sprintf("g%d", i), g, common.GenOptions{Start: "main", Types: true, ConvertTypes: true, Recognize: true})
+		codegentest.GeneratePackageIn(t, dir, "replay", fmt.Sprintf("g%d", i), g, common.GenOptions{Start: "main", Types: true, NoOpt: codegentest.ConvertIf(true), Recognize: true})
 		prog, err := entry.Compile(g, entry.Options{})
 		if err != nil {
 			t.Fatal(err)

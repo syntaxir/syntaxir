@@ -70,7 +70,7 @@ func TestGeneratedTypedParsersInsertMissingTokens(t *testing.T) {
 	}
 	cases := codegentest.TypedInsertionCorpus()
 	for _, limit := range []int{0, 2, 8} {
-		for _, m := range codegentest.GeneratedTypesInsertionMismatches(t, goBin, cases, common.GenOptions{ConvertTypes: true}, limit, len(cases)) {
+		for _, m := range codegentest.GeneratedTypesInsertionMismatches(t, goBin, cases, codegentest.ConvertRoute(), limit, len(cases)) {
 			t.Errorf("limit %d: %s", limit, m)
 		}
 		for _, m := range codegentest.GeneratedParsersInsertionMismatches(t, goBin, cases, common.GenOptions{Types: true}, limit, nil) {

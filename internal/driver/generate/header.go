@@ -40,7 +40,7 @@ var Header = &pipe.Header[common.GenOptions]{
 			{Field: "LogicalVariant"}, {Field: "Expectations"}, {Field: "Observability"}, {Field: "Document"}, {Field: "Stream"},
 			{Field: "Module"}, {Field: "Package"}, {Field: "Lib", Codec: libCodec}, {Field: "LibModule"},
 			{Field: "MaxDepth"}, {Field: "Types"}, {Field: "Recognize"}, {Field: "OmitPackageDoc"},
-			{Field: "ConvertTypes"}, {Field: "KeepNodes"}, {Field: "KeepUnreachable"}, {Field: "KeepComments"},
+			{Field: "KeepNodes"}, {Field: "KeepUnreachable"}, {Field: "KeepComments"},
 			{Field: "FeatureWitness"}, {Field: "DisableKeepNodes"},
 		}},
 	},

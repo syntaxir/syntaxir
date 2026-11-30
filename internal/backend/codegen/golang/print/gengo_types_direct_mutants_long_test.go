@@ -10,7 +10,6 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"syntaxir.dev/sxir/internal/backend/codegen/common"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/internal/testing/mutanttest"
 )
@@ -41,13 +40,13 @@ func testGeneratedTypesDetectBrokenDirectRoute(t *testing.T) {
 		t.Skip("go command not found")
 	}
 	cases := codegentest.GoTypedRows.Cover(t, append(codegentest.GeneratedTypesCases(t), codegentest.TypedInsertionCorpus()...))
-	if got := codegentest.GeneratedTypesMismatches(t, goBin, cases, common.GenOptions{ConvertTypes: true}, nil, 0); len(got) != 0 {
+	if got := codegentest.GeneratedTypesMismatches(t, goBin, cases, codegentest.ConvertRoute(), nil, 0); len(got) != 0 {
 		t.Fatalf("control: the unchanged parsers differ:\n%s", strings.Join(got, "\n"))
 	}
 	for _, m := range directRouteMutants {
 		t.Run(m.name, func(t *testing.T) {
 			var hits atomic.Int64
-			got := codegentest.GeneratedTypesMismatches(t, goBin, cases, common.GenOptions{ConvertTypes: true}, func(code []byte) []byte {
+			got := codegentest.GeneratedTypesMismatches(t, goBin, cases, codegentest.ConvertRoute(), func(code []byte) []byte {
 				s := string(code)
 				if strings.Contains(s, m.from) {
 					hits.Add(1)

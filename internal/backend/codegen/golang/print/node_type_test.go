@@ -333,7 +333,7 @@ func testGeneratedNamedNodeTypesTypedLib(t *testing.T) {
 	}
 	typed := len(cases) - len(converted)
 	codegentest.GeneratedParsersCorpus(t, goBin, cases, common.GenOptions{})
-	codegentest.GeneratedTypesCorpus(t, goBin, cases, common.GenOptions{ConvertTypes: true}, typed)
+	codegentest.GeneratedTypesCorpus(t, goBin, cases, codegentest.ConvertRoute(), typed)
 }
 
 // TestGeneratedNamedNodeTypesDocument checks direct typed Documents of grammars with named node
@@ -396,7 +396,7 @@ rule a A = [a-zé] #atomic`, []string{"()abcd", "(()(()))abcd", "((é))éaéa", 
 			t.Fatalf("%s uses conversion instead of direct matching", pkg)
 		}
 		write(pkg+"/parser.go", string(code))
-		reference, err := codegentest.GenerateCode(t, g, common.GenOptions{Package: "reference", Start: "main", Types: true, Document: true, ConvertTypes: true})
+		reference, err := codegentest.GenerateCode(t, g, common.GenOptions{Package: "reference", Start: "main", Types: true, Document: true, NoOpt: codegentest.ConvertIf(true)})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -485,5 +485,5 @@ func testGeneratedDeclaredNodeAny(t *testing.T) {
 		}
 	}
 	codegentest.GeneratedParsersCorpus(t, goBin, cases, common.GenOptions{})
-	codegentest.GeneratedTypesCorpus(t, goBin, cases, common.GenOptions{ConvertTypes: true}, len(cases))
+	codegentest.GeneratedTypesCorpus(t, goBin, cases, codegentest.ConvertRoute(), len(cases))
 }

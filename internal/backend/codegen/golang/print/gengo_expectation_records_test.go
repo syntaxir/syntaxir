@@ -36,7 +36,7 @@ rule main N = ("é") #atomic`)
 	fixture = []byte(strings.Replace(string(fixture), "import (", "import (\n\tsxirrt \"syntaxir.dev/sxir/pkg/runtime/libgo\"", 1))
 	for _, mode := range []string{"plain", "direct", "conversion"} {
 		t.Run(mode, func(t *testing.T) {
-			code, err := codegentest.GenerateCode(t, g, common.GenOptions{Package: "engine", Start: "main", Types: mode != "plain", ConvertTypes: mode == "conversion"})
+			code, err := codegentest.GenerateCode(t, g, common.GenOptions{Package: "engine", Start: "main", Types: mode != "plain", NoOpt: codegentest.ConvertIf(mode == "conversion")})
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -90,7 +90,7 @@ rule main Text = v1:[aé😀]* #atomic => Text{S: text($v1)}`, []string{"", "aé
 			t.Fatalf("%s uses conversion instead of direct matching", pkg)
 		}
 		write(pkg+"/parser.go", string(code))
-		reference, err := GenerateCode(t, g, common.GenOptions{Package: "reference", Start: "main", Types: true, Document: true, ConvertTypes: true})
+		reference, err := GenerateCode(t, g, common.GenOptions{Package: "reference", Start: "main", Types: true, Document: true, NoOpt: ConvertIf(true)})
 		if err != nil {
 			t.Fatal(err)
 		}

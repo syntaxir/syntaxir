@@ -89,8 +89,8 @@ func testGeneratedDocumentBenchmarkFixtureGrammarsTypeCheck(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, convert := range []bool{false, true} {
-		if _, err := codegentest.GenerateCode(t, typed, common.GenOptions{Package: "typeddocument", Start: "main", Types: true, Document: true, ConvertTypes: convert}); err != nil {
-			t.Fatalf("convertTypes=%v: %v", convert, err)
+		if _, err := codegentest.GenerateCode(t, typed, common.GenOptions{Package: "typeddocument", Start: "main", Types: true, Document: true, NoOpt: codegentest.ConvertIf(convert)}); err != nil {
+			t.Fatalf("typed-direct-rules off %v: %v", convert, err)
 		}
 	}
 }
@@ -134,7 +134,7 @@ func writeGeneratedDocumentBenchmarkFixture(t testing.TB, dir string) {
 		{"typeddocument", true, false},
 		{"typeddocumentconv", true, true},
 	} {
-		code, err := codegentest.GenerateCode(t, typedGrammar, common.GenOptions{Package: variant.name, Start: "main", Types: true, Document: variant.document, Observability: observability, ConvertTypes: variant.convertNodes})
+		code, err := codegentest.GenerateCode(t, typedGrammar, common.GenOptions{Package: variant.name, Start: "main", Types: true, Document: variant.document, Observability: observability, NoOpt: codegentest.ConvertIf(variant.convertNodes)})
 		if err != nil {
 			t.Fatal(err)
 		}

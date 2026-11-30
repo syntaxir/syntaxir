@@ -111,7 +111,7 @@ rule part WithTrace = t:("a") #atomic => WithTrace{Text: text($t)}`, input: "a",
 			if convert {
 				pkg += "_converted"
 			}
-			opts := common.GenOptions{Package: "reference_" + pkg, Start: "main", Types: true, Recognize: true, ConvertTypes: convert}
+			opts := common.GenOptions{Package: "reference_" + pkg, Start: "main", Types: true, Recognize: true, NoOpt: codegentest.ConvertIf(convert)}
 			codegentest.GeneratePackageIn(t, dir, "typedtracefixture", opts.Package, g, opts)
 			opts.Package, opts.Observability = pkg, true
 			code := codegentest.GeneratePackageIn(t, dir, "typedtracefixture", pkg, g, opts)

@@ -68,7 +68,7 @@ func testGeneratedAliasExports(t *testing.T) {
 	var bodies strings.Builder
 	for i, convert := range []bool{false, true} {
 		pkg := fmt.Sprintf("g%d", i)
-		opts := common.GenOptions{Package: pkg, Module: "aliasexports/" + pkg, Lib: common.LibImport, Start: "main", Types: true, ConvertTypes: convert}
+		opts := common.GenOptions{Package: pkg, Module: "aliasexports/" + pkg, Lib: common.LibImport, Start: "main", Types: true, NoOpt: codegentest.ConvertIf(convert)}
 		files, err := codegentest.Generate(t, g, opts)
 		if err != nil {
 			t.Fatal(err)

@@ -41,5 +41,5 @@ func testGeneratedTypedFramedCuts(t *testing.T) {
 	cases = append(cases, codegentest.PrefixPartCutCorpus())
 	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
 	codegentest.GeneratedTypesCorpus(t, goBin, cases, common.GenOptions{})
-	codegentest.GeneratedTypesCorpus(t, goBin, cases, common.GenOptions{ConvertTypes: true})
+	codegentest.GeneratedTypesCorpus(t, goBin, cases, codegentest.ConvertRoute())
 }

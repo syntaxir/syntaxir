@@ -53,5 +53,5 @@ func testGeneratedTypedDirectCuts(t *testing.T) {
 			}
 		}
 	}
-	codegentest.GeneratedTypesCorpus(t, filepath.Join(runtime.GOROOT(), "bin", "go"), codegentest.TypedDirectCutCases, common.GenOptions{ConvertTypes: true})
+	codegentest.GeneratedTypesCorpus(t, filepath.Join(runtime.GOROOT(), "bin", "go"), codegentest.TypedDirectCutCases, codegentest.ConvertRoute())
 }

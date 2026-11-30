@@ -33,5 +33,5 @@ func TestGeneratedTypedRecoveryBodies(t *testing.T) {
 	}
 	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
 	codegentest.GeneratedTypesCorpus(t, goBin, codegentest.TypedRecoveryCases, common.GenOptions{})
-	codegentest.GeneratedTypesCorpus(t, goBin, codegentest.TypedRecoveryCases, common.GenOptions{ConvertTypes: true})
+	codegentest.GeneratedTypesCorpus(t, goBin, codegentest.TypedRecoveryCases, codegentest.ConvertRoute())
 }

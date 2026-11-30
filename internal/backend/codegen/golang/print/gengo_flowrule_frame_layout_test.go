@@ -50,5 +50,5 @@ func testGeneratedTypedFrameLayouts(t *testing.T) {
 	}
 	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
 	codegentest.GeneratedTypesCorpus(t, goBin, cases, common.GenOptions{})
-	codegentest.GeneratedTypesCorpus(t, goBin, cases, common.GenOptions{ConvertTypes: true})
+	codegentest.GeneratedTypesCorpus(t, goBin, cases, codegentest.ConvertRoute())
 }

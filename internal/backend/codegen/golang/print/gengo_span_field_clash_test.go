@@ -74,7 +74,7 @@ func testGeneratedTypedFieldsNamedLikeTheLibrary(t *testing.T) {
 		}
 	}
 	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
-	for _, m := range codegentest.GeneratedTypesMismatches(t, goBin, []codegentest.Case{c}, common.GenOptions{ConvertTypes: true}, nil, 1) {
+	for _, m := range codegentest.GeneratedTypesMismatches(t, goBin, []codegentest.Case{c}, codegentest.ConvertRoute(), nil, 1) {
 		t.Error(m)
 	}
 }

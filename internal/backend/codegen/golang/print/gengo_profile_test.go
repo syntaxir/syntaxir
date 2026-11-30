@@ -50,7 +50,7 @@ func TestGeneratedGoProfile(t *testing.T) {
 		}
 		for _, route := range []string{"node", "direct", "convert"} {
 			pkg := f.name + "_" + route
-			opts := common.GenOptions{Package: pkg, Start: "main", Recognize: true, Observability: true, Types: route != "node", ConvertTypes: route == "convert"}
+			opts := common.GenOptions{Package: pkg, Start: "main", Recognize: true, Observability: true, Types: route != "node", NoOpt: codegentest.ConvertIf(route == "convert")}
 			codegentest.GeneratePackageIn(t, dir, "profilefixture", pkg, g, opts)
 			typed := ""
 			if opts.Types {

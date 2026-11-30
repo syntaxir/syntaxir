@@ -85,11 +85,11 @@ rule item = t:"a" => Item{Text: text($t)}`)
 		t.Fatal(err)
 	}
 	for _, conv := range []bool{false, true} {
-		on, err := codegentest.GenerateCode(t, g, common.GenOptions{Package: "chunks", Start: "main", Types: true, ConvertTypes: conv})
+		on, err := codegentest.GenerateCode(t, g, common.GenOptions{Package: "chunks", Start: "main", Types: true, NoOpt: codegentest.ConvertIf(conv)})
 		if err != nil {
 			t.Fatal(err)
 		}
-		off, err := codegentest.GenerateCode(t, g, common.GenOptions{Package: "chunks", Start: "main", Types: true, ConvertTypes: conv, NoOpt: []string{"typed-chunk-growth"}})
+		off, err := codegentest.GenerateCode(t, g, common.GenOptions{Package: "chunks", Start: "main", Types: true, NoOpt: append(codegentest.ConvertIf(conv), "typed-chunk-growth")})
 		if err != nil {
 			t.Fatal(err)
 		}

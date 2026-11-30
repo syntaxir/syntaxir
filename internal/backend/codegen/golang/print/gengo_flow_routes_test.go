@@ -89,7 +89,7 @@ func TestFlowRoutesBuild(t *testing.T) {
 		t.Skip("go command not found")
 	}
 	codegentest.EachMode(t, func(t *testing.T) {
-		codegentest.GeneratedTypesCorpus(t, goBin, routeCases(t), common.GenOptions{ConvertTypes: true}, 1)
+		codegentest.GeneratedTypesCorpus(t, goBin, routeCases(t), codegentest.ConvertRoute(), 1)
 	})
 }
 

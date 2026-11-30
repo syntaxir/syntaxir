@@ -46,9 +46,11 @@ func typedRoutes(t *testing.T, code []byte) map[string]string {
 	return routes
 }
 
-// TestTypedDirectRulesOffConverts checks that typed-direct-rules off generates the parser that
-// converts every typed result (common.GenOptions.ConvertTypes), byte for byte, in each typed form of
-// a parser, and that on it builds the values of each start rule directly.
+// TestTypedDirectRulesOffConverts checks that typed-direct-rules off generates, in each typed form of
+// a parser, the parser whose every typed entry point converts its Node result: with the converter of
+// Node results and without the typed table, so that a typed-only parser keeps the Node rules it
+// converts the results of; and that on it builds the values of each start rule directly, with the
+// typed table and without the converter.
 func TestTypedDirectRulesOffConverts(t *testing.T) {
 	t.Parallel()
 	codegentest.PinOrdinary(t)
@@ -70,12 +72,21 @@ func TestTypedDirectRulesOffConverts(t *testing.T) {
 			}
 			return code
 		}
-		off, conv := base, base
-		off.NoOpt = []string{"typed-direct-rules"}
-		conv.ConvertTypes = true
-		on, offCode, convCode := gen(base), gen(off), gen(conv)
-		if string(offCode) != string(convCode) {
-			t.Errorf("%+v: the setting off differs from the parser that converts every typed result", base)
+		off := base
+		off.NoOpt = codegentest.ConvertIf(true)
+		on, offCode := gen(base), gen(off)
+		// trules is the typed table and astConv the converter of Node results.
+		for _, c := range []struct {
+			name           string
+			code           []byte
+			table, convert bool
+		}{{"on", on, true, false}, {"off", offCode, false, true}} {
+			if got := strings.Contains(string(c.code), "trules"); got != c.table {
+				t.Errorf("%+v, setting %s: the typed table is present: %v, want %v", base, c.name, got, c.table)
+			}
+			if got := strings.Contains(string(c.code), "astConv"); got != c.convert {
+				t.Errorf("%+v, setting %s: the converter is present: %v, want %v", base, c.name, got, c.convert)
+			}
 		}
 		for name, route := range typedRoutes(t, on) {
 			if route != "direct" {

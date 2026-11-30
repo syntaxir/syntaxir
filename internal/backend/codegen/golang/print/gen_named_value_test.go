@@ -39,7 +39,7 @@ func testGeneratedNamedValue(t *testing.T) {
 			if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte(codegentest.GoMod("namedfixture")), 0644); err != nil {
 				t.Fatal(err)
 			}
-			code := codegentest.GeneratePackageIn(t, dir, "namedfixture", "named", g, common.GenOptions{Start: variant.start, Types: true, ConvertTypes: variant.force, MaxDepth: 32})
+			code := codegentest.GeneratePackageIn(t, dir, "namedfixture", "named", g, common.GenOptions{Start: variant.start, Types: true, NoOpt: codegentest.ConvertIf(variant.force), MaxDepth: 32})
 			typesSource, err := os.ReadFile(filepath.Join(dir, "named", "types", "types.go"))
 			if err != nil {
 				t.Fatal(err)
@@ -204,7 +204,7 @@ func testGeneratedNamedValueXMLFragments(t *testing.T) {
 	}
 	for _, convert := range []bool{false, true} {
 		t.Run(fmt.Sprint(convert), func(t *testing.T) {
-			code, err := codegentest.GenerateCode(t, g, common.GenOptions{Package: "xml", Start: "main", Types: true, ConvertTypes: convert})
+			code, err := codegentest.GenerateCode(t, g, common.GenOptions{Package: "xml", Start: "main", Types: true, NoOpt: codegentest.ConvertIf(convert)})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -286,7 +286,7 @@ rule nilUnion MaybeU = t:term? => $t
 	for _, start := range []string{"nilAny", "nilNode", "nilUnion"} {
 		for _, conversion := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%s/%v", start, conversion), func(t *testing.T) {
-				code, err := codegentest.GenerateCode(t, g, common.GenOptions{Package: "named", Start: start, Types: true, ConvertTypes: conversion})
+				code, err := codegentest.GenerateCode(t, g, common.GenOptions{Package: "named", Start: start, Types: true, NoOpt: codegentest.ConvertIf(conversion)})
 				if err != nil {
 					t.Fatal(err)
 				}

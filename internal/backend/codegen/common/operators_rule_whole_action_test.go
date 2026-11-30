@@ -102,7 +102,7 @@ func testOperatorsRuleWholeActionGenerated(t *testing.T) {
 	})
 	t.Run("typed go", func(t *testing.T) {
 		codegentest.SkipUnlessSampled(t)
-		codegentest.GeneratedTypesCorpus(t, goBin, cases, common.GenOptions{ConvertTypes: true})
+		codegentest.GeneratedTypesCorpus(t, goBin, cases, codegentest.ConvertRoute())
 	})
 	t.Run("typescript", func(t *testing.T) {
 		node := tooltest.RequireNode(t)

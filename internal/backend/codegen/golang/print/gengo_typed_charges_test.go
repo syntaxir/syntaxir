@@ -121,10 +121,10 @@ func TestGeneratedGoTypedParseChargesWhatParseCharges(t *testing.T) {
 		inputs := "[]string{" + strings.Join(in, ",") + "}"
 		for _, convert := range []bool{false, true} {
 			pkg := fmt.Sprintf("typed%d_%v", k, convert)
-			code := codegentest.GeneratePackage(t, dir, pkg, g, common.GenOptions{Start: "main", Types: true, ConvertTypes: convert})
+			code := codegentest.GeneratePackage(t, dir, pkg, g, common.GenOptions{Start: "main", Types: true, NoOpt: codegentest.ConvertIf(convert)})
 			direct := strings.Contains(code, "TParse(")
 			if direct == convert {
-				t.Fatalf("%s: direct typed parser %v with ConvertTypes %v", pkg, direct, convert)
+				t.Fatalf("%s: direct typed parser %v with typed-direct-rules off %v", pkg, direct, convert)
 			}
 			plain := "_, err := Parse(in, opts(l)...)"
 			if direct {

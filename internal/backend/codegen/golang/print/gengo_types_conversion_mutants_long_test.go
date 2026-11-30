@@ -10,7 +10,6 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"syntaxir.dev/sxir/internal/backend/codegen/common"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/internal/testing/mutanttest"
 )
@@ -46,7 +45,7 @@ func testGeneratedTypesDetectBrokenConversion(t *testing.T) {
 		t.Run(m.name, func(t *testing.T) {
 			t.Parallel()
 			var hits atomic.Int64
-			got := codegentest.GeneratedTypesReferenceMismatches(t, goBin, cases, common.GenOptions{ConvertTypes: true}, func(code []byte) []byte {
+			got := codegentest.GeneratedTypesReferenceMismatches(t, goBin, cases, codegentest.ConvertRoute(), func(code []byte) []byte {
 				s := string(code)
 				if strings.Contains(s, m.from) {
 					hits.Add(1)

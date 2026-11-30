@@ -157,12 +157,12 @@ func newGenerator(p *Parser) *Generator {
 // the values directly (Parser.Direct), the typed rules they enter, whether the parser needs the
 // typed table, and whether it needs the Node rules, which an entry point converts the result of.
 // The entry points of a rule build its values directly if every value of the rule has a Go type of
-// its own, p does not convert every typed result (common.GenOptions.ConvertTypes), and direct
-// allows it; direct is asked once per such rule, in the order of the entry points: the start rule
-// of ParseValue first, then the start rules of ParseRuleValue.
+// its own and direct allows it (the setting typed-direct-rules); direct is asked once per such rule,
+// in the order of the entry points: the start rule of ParseValue first, then the start rules of
+// ParseRuleValue.
 func TypedEntries(p *Parser, direct func(*common.Rule) bool) (directRules map[int]bool, roots []plandata.Entry, typed, nodes bool, err error) {
 	g := newGenerator(p)
-	e, err := g.typedEntries(p.Start, func(r *common.Rule) bool { return !p.Opts.ConvertTypes && direct(r) })
+	e, err := g.typedEntries(p.Start, direct)
 	if err != nil {
 		return nil, nil, false, false, err
 	}

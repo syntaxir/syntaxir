@@ -198,7 +198,7 @@ func testActionGeneratedTargets(t *testing.T) {
 	codegentest.TSParsersCorpus(t, node, cases, common.GenOptions{})
 	// A typed parser reads a field that a constructor leaves out as the zero value of its Type, like the
 	// others, so the typed comparison reads unset fields too.
-	codegentest.GeneratedTypesCorpus(t, goBin, list(true), common.GenOptions{ConvertTypes: true}, 0)
+	codegentest.GeneratedTypesCorpus(t, goBin, list(true), codegentest.ConvertRoute(), 0)
 }
 
 // TestActionFixedGeneratedTargets checks the fixed action expression sets of codegentest (conversions, structs, casts,
@@ -224,7 +224,7 @@ func testActionFixedGeneratedTargets(t *testing.T) {
 	codegentest.GeneratedParsersCorpus(t, goBin, cases, common.GenOptions{})
 	node := tooltest.RequireNode(t)
 	codegentest.TSParsersCorpus(t, node, cases, common.GenOptions{})
-	codegentest.GeneratedTypesCorpus(t, goBin, cases, common.GenOptions{ConvertTypes: true}, 0)
+	codegentest.GeneratedTypesCorpus(t, goBin, cases, codegentest.ConvertRoute(), 0)
 }
 
 // TestActionDifferentialDetectsBrokenTargets is the negative control of TestActionGeneratedTargets: with an
@@ -392,7 +392,7 @@ func testActionConstructorsDetectBrokenTargets(t *testing.T) {
 		{"a struct ignores the ranges of its fields", `return c.MadeOf(v, `, `return c.MadeOf(v) // `},
 	} {
 		hits := 0
-		got := codegentest.GeneratedTypesMismatches(t, goBin, list, common.GenOptions{ConvertTypes: true}, func(code []byte) []byte {
+		got := codegentest.GeneratedTypesMismatches(t, goBin, list, codegentest.ConvertRoute(), func(code []byte) []byte {
 			s, hit := mutateEitherForm(string(code), m.from, m.to)
 			if hit {
 				hits++
@@ -541,7 +541,7 @@ func testActionIterationsDetectBrokenTargets(t *testing.T) {
 	}
 	for _, m := range append(goMutants, noList) {
 		hits := 0
-		got := codegentest.GeneratedTypesMismatches(t, goBin, list, common.GenOptions{ConvertTypes: true}, mutateGo(m, &hits), 0)
+		got := codegentest.GeneratedTypesMismatches(t, goBin, list, codegentest.ConvertRoute(), mutateGo(m, &hits), 0)
 		check("typed Go", m, hits, got)
 	}
 	node := tooltest.RequireNode(t)
@@ -648,7 +648,7 @@ func testActionPassesDetectBrokenTargets(t *testing.T) {
 		{"minus becomes plus", "", "", `c.P.ActionBinary(rt.OpSub,`, `c.P.ActionBinary(rt.OpAdd,`},
 	} {
 		run("typed Go", fieldCompared, m, func(mutate func(string) string) []string {
-			return codegentest.GeneratedTypesMismatches(t, goBin, fieldCompared, common.GenOptions{ConvertTypes: true}, goBytes(mutate), len(fieldCompared))
+			return codegentest.GeneratedTypesMismatches(t, goBin, fieldCompared, codegentest.ConvertRoute(), goBytes(mutate), len(fieldCompared))
 		})
 	}
 	node := tooltest.RequireNode(t)

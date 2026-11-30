@@ -45,7 +45,7 @@ rule fallback Text = t:([` + chars.String() + `] / "z") #atomic => Text{Text: te
 	}
 	for _, convert := range []bool{false, true} {
 		pkg := fmt.Sprintf("class_%v", convert)
-		code, e := codegentest.GenerateCode(t, g, common.GenOptions{Package: pkg, Start: "main", Types: true, Recognize: true, ConvertTypes: convert})
+		code, e := codegentest.GenerateCode(t, g, common.GenOptions{Package: pkg, Start: "main", Types: true, Recognize: true, NoOpt: codegentest.ConvertIf(convert)})
 		if e != nil {
 			t.Fatal(e)
 		}

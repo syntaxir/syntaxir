@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	"syntaxir.dev/sxir/internal/backend/codegen/common"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 )
 
@@ -106,7 +105,7 @@ func testGeneratedTypedAnonymousJoinValues(t *testing.T) {
 		t.Skip("go command not found")
 	}
 	cases := []codegentest.Case{{Name: "anonymous joins", Src: codegentest.AnonJoinGrammar, Inputs: []string{"", "a;", "(a;b;)", "a;(a;b;)c;", "(a;"}}}
-	codegentest.GeneratedTypesCorpus(t, goBin, cases, common.GenOptions{ConvertTypes: true}, len(cases))
+	codegentest.GeneratedTypesCorpus(t, goBin, cases, codegentest.ConvertRoute(), len(cases))
 }
 
 // The name of an interface follows the order of the members where the set first appears in the
@@ -163,5 +162,5 @@ func testGeneratedTypedAnonymousJoinOneNodeAndErrorValues(t *testing.T) {
 		t.Skip("go command not found")
 	}
 	cases := []codegentest.Case{{Name: "one node and error", Src: codegentest.AnonErrorJoinGrammar, Inputs: []string{"", "a;", "a;b;", "1;a;", "a;2;b;"}}}
-	codegentest.GeneratedTypesCorpus(t, goBin, cases, common.GenOptions{ConvertTypes: true}, len(cases))
+	codegentest.GeneratedTypesCorpus(t, goBin, cases, codegentest.ConvertRoute(), len(cases))
 }

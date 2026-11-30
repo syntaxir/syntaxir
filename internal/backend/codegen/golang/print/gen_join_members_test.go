@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	"syntaxir.dev/sxir/internal/backend/codegen/common"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 )
 
@@ -52,5 +51,5 @@ func testGeneratedTypedJoinMemberValues(t *testing.T) {
 		t.Skip("go command not found")
 	}
 	cases := []codegentest.Case{{Name: "join members", Src: codegentest.JoinMemberGrammar, Inputs: codegentest.JoinMemberInputs}}
-	codegentest.GeneratedTypesCorpus(t, goBin, cases, common.GenOptions{ConvertTypes: true}, len(cases))
+	codegentest.GeneratedTypesCorpus(t, goBin, cases, codegentest.ConvertRoute(), len(cases))
 }

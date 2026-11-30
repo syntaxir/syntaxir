@@ -67,7 +67,7 @@ rule small Token = t:("b") #atomic => Token{Text: text($t)}
 			}
 			t.Run(name, func(t *testing.T) {
 				code, err := codegentest.GenerateCode(t, g, common.GenOptions{Package: "typedoutput", Start: "main", Types: true,
-					ConvertTypes: conversion, NoOpt: slices.Concat(codegentest.NoOptIf(variant.objects, "typed-object-slabs"), codegentest.NoOptIf(variant.lists, "typed-list-slabs"), codegentest.NoOptIf(variant.legacy, "typed-output-bootstrap"))})
+					NoOpt: slices.Concat(codegentest.ConvertIf(conversion), codegentest.NoOptIf(variant.objects, "typed-object-slabs"), codegentest.NoOptIf(variant.lists, "typed-list-slabs"), codegentest.NoOptIf(variant.legacy, "typed-output-bootstrap"))})
 				if err != nil {
 					t.Fatal(err)
 				}

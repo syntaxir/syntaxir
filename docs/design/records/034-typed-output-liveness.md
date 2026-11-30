@@ -72,7 +72,7 @@ for variant in slabs objects slices individual sweep bounded; do
 done
 ```
 
-The same fixture exporter writes conversion variants with `-conversion` appended to each variant name. `convertTypes` is enabled during generation; these variants parse to Nodes and convert the returned value to the typed result before publication. Benchmark them separately from direct typed generation:
+The same fixture exporter writes conversion variants with `-conversion` appended to each variant name. The setting `typed-direct-rules` is off during their generation; these variants parse to Nodes and convert the returned value to the typed result before publication. Benchmark them separately from direct typed generation:
 
 ```sh
 tmpdir=$(mktemp -d)

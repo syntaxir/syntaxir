@@ -91,9 +91,6 @@ type GenOptions struct {
 	// OmitPackageDoc leaves out the package comment, for a package that documents itself in another
 	// file.
 	OmitPackageDoc bool
-	// ConvertTypes makes typed entry points convert Node results even when the
-	// typed library could build them (for tests).
-	ConvertTypes bool
 	// LeftRecursionBindings compiles with the compiler option leftRecursionBindings (for tests).
 	LeftRecursionBindings bool
 	// KeepNodes keeps the untyped Node rule functions of a typed-only parser. generate sets it

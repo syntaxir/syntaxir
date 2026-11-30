@@ -31,7 +31,7 @@ func testGeneratedTypedLocalLayouts(t *testing.T) {
 	if !testing.Short() {
 		goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
 		codegentest.GeneratedTypesCorpus(t, goBin, codegentest.TypedLocalLayoutCases, common.GenOptions{})
-		codegentest.GeneratedTypesCorpus(t, goBin, codegentest.TypedLocalLayoutCases, common.GenOptions{ConvertTypes: true})
+		codegentest.GeneratedTypesCorpus(t, goBin, codegentest.TypedLocalLayoutCases, codegentest.ConvertRoute())
 	}
 }
 

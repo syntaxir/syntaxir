@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -35,7 +36,7 @@ func TestGeneratedTextFieldComparisons(t *testing.T) {
 	pkg := func(convert, boxed bool) string { return fmt.Sprintf("compare_%v_%v", convert, boxed) }
 	for _, convert := range []bool{false, true} {
 		for _, boxed := range []bool{false, true} {
-			code, err := codegentest.GenerateCode(t, g, common.GenOptions{Package: pkg(convert, boxed), Start: "main", Types: true, ConvertTypes: convert, NoOpt: codegentest.NoOptIf(boxed, "field-compare")})
+			code, err := codegentest.GenerateCode(t, g, common.GenOptions{Package: pkg(convert, boxed), Start: "main", Types: true, NoOpt: slices.Concat(codegentest.ConvertIf(convert), codegentest.NoOptIf(boxed, "field-compare"))})
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -99,5 +99,5 @@ func testGeneratedTypes(t *testing.T) {
 	if _, err := os.Stat(goBin); err != nil {
 		t.Skip("go command not found")
 	}
-	codegentest.GeneratedTypesCorpus(t, goBin, codegentest.GeneratedTypesCases(t), common.GenOptions{ConvertTypes: true})
+	codegentest.GeneratedTypesCorpus(t, goBin, codegentest.GeneratedTypesCases(t), codegentest.ConvertRoute())
 }

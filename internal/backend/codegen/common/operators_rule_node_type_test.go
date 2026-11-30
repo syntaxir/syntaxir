@@ -28,7 +28,7 @@ func testOperatorsRuleNamedNodeTypeGenerated(t *testing.T) {
 		codegentest.GeneratedParsersCorpus(t, goBin, cases, common.GenOptions{SourceInfo: true})
 	})
 	t.Run("typed go", func(t *testing.T) {
-		codegentest.GeneratedTypesCorpus(t, goBin, cases, common.GenOptions{ConvertTypes: true}, len(cases))
+		codegentest.GeneratedTypesCorpus(t, goBin, cases, codegentest.ConvertRoute(), len(cases))
 	})
 	t.Run("typescript", func(t *testing.T) {
 		node := tooltest.RequireNode(t)

@@ -55,7 +55,7 @@ func testGeneratedInvalidUTF8Literals(t *testing.T) {
 		for _, mode := range []string{"untyped", "direct", "convert"} {
 			pkg := fmt.Sprintf("g%d", i)
 			i++
-			opts := common.GenOptions{Package: pkg, Start: "main", Recognize: true, Types: mode != "untyped", ConvertTypes: mode == "convert"}
+			opts := common.GenOptions{Package: pkg, Start: "main", Recognize: true, Types: mode != "untyped", NoOpt: codegentest.ConvertIf(mode == "convert")}
 			code, err := codegentest.GenerateCode(t, g, opts)
 			if err != nil {
 				t.Fatal(err)

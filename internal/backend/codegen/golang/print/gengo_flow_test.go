@@ -231,7 +231,7 @@ func TestFlowTypedCorpus(t *testing.T) {
 		t.Skip("go command not found")
 	}
 	codegentest.EachMode(t, func(t *testing.T) {
-		codegentest.GeneratedTypesCorpus(t, goBin, codegentest.Representative(codegentest.GeneratedTypesCases(t)), common.GenOptions{ConvertTypes: true})
+		codegentest.GeneratedTypesCorpus(t, goBin, codegentest.Representative(codegentest.GeneratedTypesCases(t)), codegentest.ConvertRoute())
 	})
 }
 

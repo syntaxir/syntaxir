@@ -36,7 +36,7 @@ rule predicate Word = t:(!("a"* "é") "a"* "b") #atomic => Word{Text: text($t)}`
 	}
 	for _, convert := range []bool{false, true} {
 		pkg := fmt.Sprintf("budget_%v", convert)
-		code, err := codegentest.GenerateCode(t, g, common.GenOptions{Package: pkg, Start: "main", Types: true, Recognize: true, ConvertTypes: convert})
+		code, err := codegentest.GenerateCode(t, g, common.GenOptions{Package: pkg, Start: "main", Types: true, Recognize: true, NoOpt: codegentest.ConvertIf(convert)})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -248,7 +248,7 @@ rule leaf Leaf = t:("é") #atomic => Leaf{Text: text($t)}`)
 		t.Fatal(err)
 	}
 	pkg := "conversion"
-	codegentest.GeneratePackage(t, dir, pkg, g, common.GenOptions{Start: "main", Types: true, ConvertTypes: true})
+	codegentest.GeneratePackage(t, dir, pkg, g, common.GenOptions{Start: "main", Types: true, NoOpt: codegentest.ConvertIf(true)})
 	fixture := strings.ReplaceAll(generatedGoConversionConsumer, "PACKAGE", pkg)
 	if err := os.WriteFile(filepath.Join(dir, pkg, "conversion_test.go"), []byte(fixture), 0644); err != nil {
 		t.Fatal(err)
@@ -350,7 +350,7 @@ rule main Limits = t:("é") #atomic => Limits{Text: text($t)}`)
 	}
 	for _, convert := range []bool{false, true} {
 		pkg := fmt.Sprintf("collision_%v", convert)
-		opts := common.GenOptions{Package: pkg, Module: "budgetcollision/" + pkg, Lib: common.LibImport, Start: "main", Types: true, ConvertTypes: convert}
+		opts := common.GenOptions{Package: pkg, Module: "budgetcollision/" + pkg, Lib: common.LibImport, Start: "main", Types: true, NoOpt: codegentest.ConvertIf(convert)}
 		files, err := codegentest.Generate(t, g, opts)
 		if err != nil {
 			t.Fatal(err)

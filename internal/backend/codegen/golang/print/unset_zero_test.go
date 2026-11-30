@@ -17,5 +17,5 @@ func TestUnsetFieldsReadZeroGeneratedGoParity(t *testing.T) {
 func testUnsetFieldsReadZeroGeneratedGoParity(t *testing.T) {
 	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
 	codegentest.GeneratedParsersCorpus(t, goBin, codegentest.UnsetZeroCases(), common.GenOptions{})
-	codegentest.GeneratedTypesCorpus(t, goBin, codegentest.UnsetZeroCases(), common.GenOptions{ConvertTypes: true}, 0)
+	codegentest.GeneratedTypesCorpus(t, goBin, codegentest.UnsetZeroCases(), codegentest.ConvertRoute(), 0)
 }

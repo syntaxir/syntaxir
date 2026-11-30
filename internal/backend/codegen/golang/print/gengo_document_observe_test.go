@@ -62,7 +62,7 @@ func TestGeneratedDocumentObservation(t *testing.T) {
 		}
 		for _, route := range []string{"node", "direct", "convert"} {
 			name := f.name + "_" + route
-			options := common.GenOptions{Package: "reference", Start: "main", Document: true, Types: route != "node", Recognize: true, ConvertTypes: route == "convert"}
+			options := common.GenOptions{Package: "reference", Start: "main", Document: true, Types: route != "node", Recognize: true, NoOpt: codegentest.ConvertIf(route == "convert")}
 			ref, err := codegentest.GenerateCode(t, g, options)
 			if err != nil {
 				t.Fatal(name, err)

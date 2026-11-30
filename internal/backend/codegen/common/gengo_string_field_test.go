@@ -114,7 +114,7 @@ func testGeneratedStringFieldReads(t *testing.T) {
 	}
 	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
 	codegentest.GeneratedParsersCorpus(t, goBin, cases, common.GenOptions{})
-	codegentest.GeneratedTypesCorpus(t, goBin, cases, common.GenOptions{ConvertTypes: true}, direct)
+	codegentest.GeneratedTypesCorpus(t, goBin, cases, codegentest.ConvertRoute(), direct)
 	node := tooltest.RequireNode(t)
 	codegentest.TSParsersCorpus(t, node, cases, common.GenOptions{})
 }
