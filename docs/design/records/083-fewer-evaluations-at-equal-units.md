@@ -344,14 +344,14 @@ hold, and turned off by `-no-opt`:
 | Setting | Kind | Mechanism |
 |:--|:--|:--|
 | `trivia-guards` | pass | Mechanism A: guards through leading trivia |
-| `shared-calls` | flow pass | Mechanism B: shared leading calls |
+| `shared-calls` | build | Mechanism B: shared leading calls |
 | `direct-left-calls` | build | Mechanism C: direct answers in direct left recursion |
 
-The name and kind of B are proposals. Mechanism A is a Core pass: it marks the alternatives that have a guard through
-trivia in Core IR, as the pass `guards` marks first characters, and each backend lowers the skip. Mechanism B rewrites
-Flow IR. Mechanism C is a build decision:
-the elaboration marks the step rules and their left calls in Core IR, which every backend reads, as it marks plain
-calls, and the runtime chooses between the direct dispatch and the general path. So the closure engine, the VMs,
+Mechanism A is a Core pass: it marks the alternatives that have a guard through trivia in Core IR, as the pass
+`guards` marks first characters, and each backend lowers the skip. Mechanisms B and C are build decisions: the
+elaboration marks in Core IR, which every backend reads, as it marks plain calls, the step rules of C and their left
+calls, and the calls of B that run directly, that hold the memo entry of their rule and that are answered from it. The
+runtime chooses between the direct dispatch and the general path. So the closure engine, the VMs,
 generated Go (node and typed) and generated TypeScript share them where their printers support the forms. A backend that
 prints none of a pass's forms leaves it off, and its listing in the catalog says so. The bytecode backends take
 the first two only where the module format can carry their forms. A loaded module that lacks them evaluates the plain
