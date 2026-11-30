@@ -17,6 +17,9 @@ import (
 //   - trivia that the alternative itself begins with, with no call before the scan rule;
 //   - a chain of three calls whose run has invalid bytes, ends the input or is empty, and a trivia
 //     rule whose value the parse builds (Mechanism A refuses it);
+//   - runs of trivia around the hot span of their scan site, before several failing alternatives,
+//     whose skips must walk the site as the scan does (its records and state), also beside
+//     lookaheads that walk the same site first, and through a chain of calls;
 //   - a shared leading call of a memoized rule whose memoization is deferred (Mechanism B);
 //   - a nullable leader, and a leader that the declaration order moves to the intermediary rule
 //     (Mechanism C refuses both);
@@ -68,7 +71,17 @@ rule atom Num = sp p:(number / group) => $p
 rule group Num = "(" e:unary sp ")" => $e
 rule number Num = ([0-9]+) #atomic
 rule sp = [^a-z0-9()+~\-]*
-`, Inputs: []string{"1", "-1", " \xff-1", "\xff", "  ", "", "-", "~+-1", "( -1 )", "x", "-x", "1 \xff", "\xff\xfe~2"}},
+`, Inputs: append([]string{"1", "-1", " \xff-1", "\xff", "  ", "", "-", "~+-1", "( -1 )", "x", "-x", "1 \xff", "\xff\xfe~2"},
+			hotRuns("-", "1", "x")...)},
+		{Name: "trivia at a hot scan site", Src: `rule main = (ws "a" / ws "b" / ws "c" / ws "d" / ws "e")* ws $$
+rule ws = [ ]*
+`, Inputs: hotRuns("e", "a", "c", "x")},
+		{Name: "trivia beside lookaheads", Src: `rule main = (&(ws "x") ws "a" / &(ws "y") ws "b" / ws "c" / ws "d" / ws "f" / &(ws "e") ws "e")* ws $$
+rule ws = [ ]*
+`, Inputs: hotRuns("e", "f", "a", "b", "z")},
+		{Name: "trivia beside negative lookaheads", Src: `rule main = (!(ws "q") ws "a" / !(ws "r") ws "b" / ws "c" / &(ws "p") ws "d" / ws "e")* ws $$
+rule ws = [ ]*
+`, Inputs: append(hotRuns("e", "d", "b", "q"), " r", strings.Repeat(" ", 20)+"r")},
 		{Name: "trivia in the alternative", Src: `package d
 type N = node[string]
 @start
@@ -150,6 +163,26 @@ rule C = "(" C ")" "y" / "(" C ")" "z" / A
 var calcInputs = []string{
 	"1", "1+2*3", "1 - 2 - 3", "2^3^4", "-1^-2", "- -1", "+-+1", "(1+2)*-3", " 1 * ( 2 + 3 ) % 4 / 5 ",
 	"1.5*2.25", "1+", "+", "", "(", "((1)", "1)", "1 ^", "1^-", "x", "1 x", "\t1\n+\r2", "1..2", "1.",
+	strings.Repeat(" ", 20) + "-" + strings.Repeat(" ", 17) + "1" + strings.Repeat(" ", 16) + "*" + strings.Repeat("\t", 30) + "2",
+	"1" + strings.Repeat(" ", 40) + "x",
+}
+
+// hotRuns are inputs that put a run of spaces around the hot span of scan sites (16) before each
+// of the items: as long as it less one, as long, one longer and far longer, each run alone, the
+// runs one after another, and a short run then a long one before the same item, so that the skips
+// of the failing alternatives before the item walk the site cold, warm it, store and hit records.
+func hotRuns(items ...string) []string {
+	var ins []string
+	for _, it := range items {
+		var all strings.Builder
+		for _, n := range []int{15, 16, 17, 40} {
+			run := strings.Repeat(" ", n) + it
+			ins = append(ins, run)
+			all.WriteString(run)
+		}
+		ins = append(ins, all.String(), " "+it+strings.Repeat(" ", 20)+it)
+	}
+	return ins
 }
 
 // CalcLR is examples/calculator/calc_lr.sxir: arithmetic with a left-recursive rule for each

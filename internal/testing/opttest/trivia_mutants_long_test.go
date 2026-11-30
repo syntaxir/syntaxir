@@ -32,7 +32,8 @@ type triviaTarget struct {
 
 // TestTriviaGuardMutantsFail is the negative control of the tests of the guards through trivia: each
 // mutant breaks one part of the skip (spec/runtime/parsing.md#evaluations-of-rules) in the closure, in
-// the virtual machines, or in the lowering that the generated Go and TypeScript parsers print, and the
+// the virtual machines, or in the realization that the generated Go and TypeScript parsers print
+// (execlower.TriviaSkips), the walk of a long run through its scan site included, and the
 // tests that compare the build with the guards with the build without them must fail on it. The
 // engines' tests run the corpus of design record 083 with traced parses and Documents and the nesting
 // limit; the generated parsers' tests compare them with the engine and at the nesting limit.
@@ -48,14 +49,14 @@ func TestTriviaGuardMutantsFail(t *testing.T) {
 	targets := []triviaTarget{
 		{"closure", "internal/backend/closure/builder.go", []string{"."}, engines, []triviaMutant{
 			{"no nesting limit", []triviaEdit{{"p.Depth+t.depth <= p.MaxDepth && t.skips(p)", "t.skips(p)"}}},
-			{"expectations at the position", []triviaEdit{
-				{"\tp.Expect(p.Pos, t.desc)\n", "\tp.Expect(start, t.desc)\n"},
-				{"\t\tp.Expect(p.Pos, t.terms[i].desc)\n", "\t\tp.Expect(start, t.terms[i].desc)\n"}}},
+			{"expectations at the position", []triviaEdit{{"\tp.Expect(p.Pos, t.desc)\n\tfor i := range t.terms {\n\t\tp.Expect(p.Pos, t.terms[i].desc)\n",
+				"\tp.Expect(start, t.desc)\n\tfor i := range t.terms {\n\t\tp.Expect(start, t.terms[i].desc)\n"}}},
 			{"units of the calls only", []triviaEdit{{"p.SpendN(uint64(t.calls + run))", "p.SpendN(uint64(t.calls + 0*run))"}}},
 			{"one unit too many", []triviaEdit{{"p.SpendN(uint64(t.calls + run))", "p.SpendN(uint64(t.calls + run + 1))"}}},
 			{"literal terms compared exactly", []triviaEdit{{"\t\tt.terms = append(t.terms, b.guard(&g.Terms[i]))\n",
 				"\t\tf := g.Terms[i]\n\t\tf.Fold = false\n\t\tt.terms = append(t.terms, b.guard(&f))\n"}}},
 			{"the first term alone", []triviaEdit{{"if t.terms[i].admits(p, &read) {", "if t.terms[i].admits(p, &read) && i == 0 {"}}},
+			{"the scan site ignored", []triviaEdit{{"if t.walk != nil && count >= p.Tuning().ScanHotSpan() {", "if false && t.walk != nil && count >= p.Tuning().ScanHotSpan() {"}}},
 		}},
 		{"virtual machines", "internal/runtime/vm/flow.go", []string{"."}, engines, []triviaMutant{
 			{"no nesting limit", []triviaEdit{{"if !vm.inlined || p.Inserting() || p.Depth+x.Depth > p.MaxDepth {", "if !vm.inlined || p.Inserting() {"}}},
@@ -65,17 +66,19 @@ func TestTriviaGuardMutantsFail(t *testing.T) {
 			{"one unit too many", []triviaEdit{{"p.SpendN(uint64(x.Calls + run))", "p.SpendN(uint64(x.Calls + run + 1))"}}},
 			{"literal terms compared exactly", []triviaEdit{{"_, hit = p.MatchChar(t.Rune, t.Fold)", "_, hit = p.MatchChar(t.Rune, false)"}}},
 			{"the first term alone", []triviaEdit{{"\t\tif hit {\n\t\t\tp.Pos = start\n\t\t\treturn false\n", "\t\tif hit && i == 0 {\n\t\t\tp.Pos = start\n\t\t\treturn false\n"}}},
+			{"the scan site ignored", []triviaEdit{{"x.Site != 0 && count >= span {", "false && x.Site != 0 && count >= span {"}}},
 		}},
-		{"generated parsers", "internal/middleend/flowlower/lower.go",
+		{"generated parsers", "internal/middleend/execlower/trivia.go",
 			[]string{"syntaxir.dev/sxir/internal/backend/codegen/golang/print", "syntaxir.dev/sxir/internal/backend/codegen/typescript/print"}, printed, []triviaMutant{
-				{"no nesting limit", []triviaEdit{{"\t\tt := &g.Terms[i]\n\t\tvar fails code.Expr\n", "\t\tf := g.Terms[i]\n\t\tf.Depth = 0\n\t\tt := &f\n\t\tvar fails code.Expr\n"}}},
+				{"no nesting limit", []triviaEdit{{"\t\tt := g.Terms[i]\n\t\tvar fails code.Expr\n", "\t\tt := g.Terms[i]\n\t\tt.Depth = 0\n\t\tvar fails code.Expr\n"}}},
 				{"expectations at the position", []triviaEdit{
-					{"prim.Expectation{Exp: prim.ExpID(g.Scan.Exp)}, pos()))", "prim.Expectation{Exp: prim.ExpID(g.Scan.Exp)}, use(start)))"},
-					{"prim.Expectation{Exp: prim.ExpID(g.Terms[i].Exp)}, pos()))", "prim.Expectation{Exp: prim.ExpID(g.Terms[i].Exp)}, use(start)))"}}},
-				{"units of the calls only", []triviaEdit{{"code.Add(num(len(g.Calls)), code.Bin(\"-\", pos(), use(start)))", "num(len(g.Calls))"}}},
-				{"one unit too many", []triviaEdit{{"code.Add(num(len(g.Calls)), code.Bin(\"-\", pos(), use(start)))", "code.Add(num(len(g.Calls)+1), code.Bin(\"-\", pos(), use(start)))"}}},
-				{"literal terms compared exactly", []triviaEdit{{"\t\tt := &g.Terms[i]\n\t\tvar fails code.Expr\n", "\t\tf := g.Terms[i]\n\t\tf.Fold = false\n\t\tt := &f\n\t\tvar fails code.Expr\n"}}},
-				{"the first term alone", []triviaEdit{{"\t\tl.emit(&code.If{Cond: code.Not(fails), Then: back()})\n", "\t\tif i == 0 {\n\t\t\tl.emit(&code.If{Cond: code.Not(fails), Then: back()})\n\t\t}\n"}}},
+					{"emit(primDo(flow.OpExpect, prim.Expectation{Exp: scan.Exp}, code.R(prim.Pos)))", "emit(primDo(flow.OpExpect, prim.Expectation{Exp: scan.Exp}, code.L(start)))"},
+					{"prim.Expectation{Exp: g.Terms[i].Exp}, code.R(prim.Pos)))", "prim.Expectation{Exp: g.Terms[i].Exp}, code.L(start)))"}}},
+				{"units of the calls only", []triviaEdit{{"code.Add(code.Int(int64(g.Calls)), code.Bin(\"-\", code.R(prim.Pos), code.L(start)))", "code.Int(int64(g.Calls))"}}},
+				{"one unit too many", []triviaEdit{{"code.Add(code.Int(int64(g.Calls)), code.Bin(\"-\", code.R(prim.Pos), code.L(start)))", "code.Add(code.Int(int64(g.Calls)+1), code.Bin(\"-\", code.R(prim.Pos), code.L(start)))"}}},
+				{"literal terms compared exactly", []triviaEdit{{"\t\tt := g.Terms[i]\n\t\tvar fails code.Expr\n", "\t\tt := g.Terms[i]\n\t\tt.Fold = false\n\t\tvar fails code.Expr\n"}}},
+				{"the first term alone", []triviaEdit{{"\t\temit(&code.If{Cond: code.Not(fails), Then: back()})\n", "\t\tif i == 0 {\n\t\t\temit(&code.If{Cond: code.Not(fails), Then: back()})\n\t\t}\n"}}},
+				{"the scan site ignored", []triviaEdit{{"\tif count != \"\" {\n\t\t// A run of a scan site", "\tif false && count != \"\" {\n\t\t// A run of a scan site"}}},
 			}},
 	}
 	var files []string

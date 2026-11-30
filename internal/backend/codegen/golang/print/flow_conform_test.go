@@ -108,6 +108,17 @@ const flowConformDocument = `err = func() error {
 const flowConformLong = "abcdefghijklmnopqrstuvwxyzabcdefghij"
 
 var flowConformCases = []flowConformCase{
+	// Guards through trivia, realized in place: runs shorter than the hot span of the scan site of ws
+	// and longer, before an alternative that the guard skips and one it does not.
+	{name: "trivia", src: `type N = node[string]
+@start
+rule main N = u:unary (";" v:unary)* ws $$ => $u
+rule unary N = neg / atom
+rule neg N = ws ("-" / "+") x:unary => $x
+rule atom N = ws d:(([0-9]+) #atomic) => $d
+rule ws = [ ]*
+`, inputs: []string{"1", " -1;+ 2", strings.Repeat(" ", 20) + "-" + strings.Repeat(" ", 17) + "1;" + strings.Repeat(" ", 30) + "3", "-", strings.Repeat(" ", 18) + "x"},
+		entries: []string{flowConformParse, flowConformOrdinary}},
 	{name: "plain", src: `@start
 rule main = ^ item ("," item)* ","? &$ $$
 rule item = [a-z]+ / "x" &"y" "y" / !"q" [0-9] / "if"i ws / "\u{fffd}x"
@@ -340,6 +351,7 @@ var flowOtherTargets = map[string]string{
 	flow.OpInserting:   "the Go tables that insert guard no call (lowerdata.GuardsNone), and the others never insert",
 	flow.OpCallOutline: "only the TypeScript generator outlines nodes (lowerdata.Options.Outlined)",
 	flow.OpInputDemand: "only a suspended stream demands input; the Go stream blocks in its reader and lowers without Suspend",
+	flow.OpTriviaSkips: "the Exec step trivia-skips realizes it in place, and the cases probe the operations of its realization",
 }
 
 // flowProbe wraps the calls of primitive operations in probes and records what each one calls.

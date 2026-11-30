@@ -14,15 +14,18 @@ import (
 // none where a condition fails. The left call of each step is marked, and no other call is.
 func TestDecideSteps(t *testing.T) {
 	want := map[string][]string{
-		"calculator, left recursion":    {"add", "mul"},
-		"calculator, Operators Rule":    nil,
-		"memoized trivia chain":         nil,
-		"trivia chain through captures": nil,
-		"ignorecase trivia terminal":    nil,
-		"long trivia chain":             nil,
-		"trivia in the alternative":     nil,
-		"trivia rule with a value":      nil,
-		"shared leading call":           nil,
+		"calculator, left recursion":        {"add", "mul"},
+		"calculator, Operators Rule":        nil,
+		"memoized trivia chain":             nil,
+		"trivia chain through captures":     nil,
+		"ignorecase trivia terminal":        nil,
+		"long trivia chain":                 nil,
+		"trivia at a hot scan site":         nil,
+		"trivia beside lookaheads":          nil,
+		"trivia beside negative lookaheads": nil,
+		"trivia in the alternative":         nil,
+		"trivia rule with a value":          nil,
+		"shared leading call":               nil,
 		// A nullable leader: expr can succeed on an empty term.
 		"nullable leader": nil,
 		// add is declared first, so it is the leader, and its body is no choice.
