@@ -384,6 +384,13 @@ input, in an order that keeps the sum before each check point and each demand of
   memoizes) goes straight to its body outside a `Document`, so its call there has no memo effect and its guards are
   kept. A `Document` parse does not count logical units until its reuse policy is specified
   ([Documents](#documents)).
+- **Direct dispatch inside a growth** keeps every event of the calls it replaces, in their order. A call of a rule
+  that is neither memoized nor a leader, from the body of a leader that grows, runs the body without the call
+  protocol and charges its unit, its nesting and its frame. A left call of the leader that the growth in progress at
+  the position answers takes the answer without looking the growth up, and charges the call and the key of the
+  leader and records the read of the growing result, as the lookup would. Where another growth of the leader's
+  cycle is in progress at the position, the calls go through the protocol ([design record
+  083](083-fewer-evaluations-at-equal-units.md), Mechanism C).
 - **A pass that removes a call** (a value-free twin replaced by a recognizer, for example) charges the calls it
   removed and keeps their memo effects, or is not a pass that may run under limit controls.
 
