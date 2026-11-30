@@ -576,6 +576,50 @@ rule main = (E ";" / X)* $$
 rule X = [ab]
 rule E = #operators { operand ""; level { infix left [cd] } }
 `, ClassLinear, -1, -1},
+	// A lambda over a list that is not bounded copies, for each element, a value from outside it
+	// that is not bounded: here the parameter of the lambda around it. On n "a"s the parse costs
+	// about n^2 units (1003004 for n = 1000, 4006004 for n = 2000 on the closure backend and the
+	// bytecode VM), as the control that copies the capture itself does.
+	{"copies", "list parameter of an outer lambda copied in an inner lambda", `@start
+rule main = x:"a"+ => len(map(list($x), (e) => len(map(e, (f) => concat(e)))))
+`, ClassUnknown, -1, -1},
+	{"copies", "string parameter of an outer lambda joined in an inner lambda", `@start
+rule main = x:"a"+ => len(map(list(text($x)), (e) => len(map($x, (f) => e + "!"))))
+`, ClassUnknown, -1, -1},
+	{"copies", "element of an own list copied in a lambda over its member", `@start
+rule main = xs:(x:"a"+ ";")* => len(map($xs, (e) => len(map(e.$x, (f) => concat(e.$x)))))
+`, ClassUnknown, -1, -1},
+	{"copies", "capture copied in a lambda over itself, control", `@start
+rule main = x:"a"+ => len(map($x, (f) => concat($x)))
+`, ClassUnknown, -1, -1},
+	// A lambda over a bounded list between the two lambdas does not hide the copy; one that
+	// copies the member once for each element of its own lambda, or once for each element of a
+	// bounded list, copies each element a constant number of times.
+	{"copies", "member of an outer parameter copied across a lambda over a bounded list", `@start
+rule main = xs:(x:"a"+ ";")* => len(map($xs, (e) => len(map(list(1, 2), (g) => len(map(e.$x, (f) => concat(e.$x)))))))
+`, ClassUnknown, -1, -1},
+	{"copies", "member of the own parameter copied, control", `@start
+rule main = xs:(x:"a"+ ";")* => len(map($xs, (e) => concat(e.$x)))
+`, ClassLinear, 0, -1},
+	{"copies", "member of an outer parameter copied in a lambda over a bounded list, control", `@start
+rule main = xs:(x:"a"+ ";")* => len(map($xs, (e) => len(map(list(1, 2), (g) => concat(e.$x)))))
+`, ClassLinear, 0, -1},
+	// The elements of a list of constants are bounded wherever they are copied.
+	{"copies", "element of a bounded list of constants joined in an inner lambda, control", `@start
+rule main = x:"a"+ => len(map(list("p", "q"), (e) => len(map($x, (f) => e + "!"))))
+`, ClassLinear, 0, -1},
+	// An element of a bounded list of captures that are not bounded, copied once for each element
+	// of a lambda over the input inside: 1006005 units for 1000 "x"s and 1000 "y"s.
+	{"copies", "element of a bounded list copied in an inner lambda over the input", `@start
+rule main = a:"x"* ";" b:(y:"y"+ ",") #repeat(,2) => len(map($b, (z) => len(map($a, (e) => text(e) + text(z)))))
+`, ClassUnknown, -1, -1},
+	// The same copy inside a fold over the bounded list, here over the elements of the
+	// accumulator: 1008004 units for 1000 "x"s and 1000 "y"s. Its precise class is Polynomial of
+	// degree 2, but a copy from outside a lambda over a list that is not bounded has no degree, as
+	// for a capture, so it is Unknown with the witnessed degree of the copies of the elements.
+	{"copies", "element of a bounded fold's list joined to each element of its accumulator", `@start
+rule main = a:"x"* ";" b:(y:"y"+ ",") #repeat(,2) => len(foldl(map($a, (q) => text(q)), $b, (acc, z) => map(acc, (e) => e + text(z))))
+`, ClassUnknown, 2, -1},
 }
 
 // TestClassifierSoundness checks the class of each grammar in classifierSoundnessCases.
