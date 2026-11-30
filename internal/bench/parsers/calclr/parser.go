@@ -375,7 +375,7 @@ func e2(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 	var v2, v5, v7 *sxirvalue.Node
 	var ok bool
 	x1 = p.Mark()
-	if v5, ok = p.Call(rules[2], 0); !ok {
+	if v5, ok = p.StepCall(rules[2]); !ok {
 		goto L4
 	}
 	v2 = v5
@@ -401,7 +401,7 @@ func e5(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 	var ok bool
 	var v2, v11, v13 *sxirvalue.Node
 	var x5 rt.Mark
-	if v2, ok = p.Call(rules[1], 0); !ok {
+	if v2, ok = p.LeftAnswer(rules[1]); !ok {
 		goto fail
 	}
 	p.SetCapture(0, v2)
@@ -456,7 +456,7 @@ func e6(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 	var v2, v5, v7 *sxirvalue.Node
 	var ok bool
 	x1 = p.Mark()
-	if v5, ok = p.Call(rules[4], 0); !ok {
+	if v5, ok = p.StepCall(rules[4]); !ok {
 		goto L4
 	}
 	v2 = v5
@@ -482,7 +482,7 @@ func e10(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 	var ok bool
 	var v2, v13, v15 *sxirvalue.Node
 	var x5 rt.Mark
-	if v2, ok = p.Call(rules[3], 0); !ok {
+	if v2, ok = p.LeftAnswer(rules[3]); !ok {
 		goto fail
 	}
 	p.SetCapture(0, v2)
@@ -1013,7 +1013,7 @@ func q2(p *rt.Parser) (*sxirvalue.Node, bool) {
 	var ok bool
 	start = p.Pos
 	p.Enter()
-	if _, ok = p.Call(recRules[1], 0); !ok {
+	if _, ok = p.LeftAnswer(recRules[1]); !ok {
 		goto fail
 	}
 	if _, ok = q12(p); !ok {
@@ -1072,7 +1072,7 @@ func q4(p *rt.Parser) (*sxirvalue.Node, bool) {
 	var ok bool
 	start = p.Pos
 	p.Enter()
-	if _, ok = p.Call(recRules[3], 0); !ok {
+	if _, ok = p.LeftAnswer(recRules[3]); !ok {
 		goto fail
 	}
 	if _, ok = q12(p); !ok {
@@ -1518,7 +1518,7 @@ func i2(p *rt.TParser) (any, bool) {
 	var ok bool
 	start = p.Pos
 	p.Enter()
-	if v3, ok = p.Call(trules[1], 0); !ok {
+	if v3, ok = p.LeftAnswer(trules[1]); !ok {
 		goto fail
 	}
 	k1 = v3
@@ -1601,7 +1601,7 @@ func i4(p *rt.TParser) (any, bool) {
 	var ok bool
 	start = p.Pos
 	p.Enter()
-	if v3, ok = p.Call(trules[3], 0); !ok {
+	if v3, ok = p.LeftAnswer(trules[3]); !ok {
 		goto fail
 	}
 	k1 = v3

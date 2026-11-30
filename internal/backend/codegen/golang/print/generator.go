@@ -1637,6 +1637,23 @@ func (g *Generator) operatorsRuleLine(k plandata.Key, e ast.Expr, action ast.Act
 	return fmt.Sprintf("&%s{Scope: %s%s, M: %s, Action: %s, Value: %s}", g.pick("OperatorsRuleLine", "TOperatorsRuleLine"), goStrings(s.Names), fresh, m, act, g.shaper(e))
 }
 
+// ruleCallAt returns the call of the rule r from Operators Rule level min, where left reports the
+// left call at the start of a step rule (core.Call.Left). Outside Document tables, a call of a step
+// rule (core.Policy.Step) and such a left call take the direct calls of the library (StepCall,
+// LeftAnswer), which make the events of Call and fall back to it where their conditions fail. A
+// typed step rule is called through its wrapper, which is already direct.
+func (g *Generator) ruleCallAt(r *common.Rule, min int, left bool) string {
+	if !(g.Document && g.Table == "rules") && !g.callWrapper(g.Table, r) && min == 0 {
+		switch {
+		case left:
+			return fmt.Sprintf("p.LeftAnswer(%s[%d])", g.tableVar(), r.ID)
+		case g.Core().Rules[r.ID].Policy.Step && !g.Plain(r) && !g.typed():
+			return fmt.Sprintf("p.StepCall(%s[%d])", g.tableVar(), r.ID)
+		}
+	}
+	return g.ruleCall(r, min)
+}
+
 // ruleCall returns the call of the rule r from Operators Rule level min.
 func (g *Generator) ruleCall(r *common.Rule, min int) string {
 	_, operatorsRule := r.Def.Expr.(*ast.OperatorsRule)

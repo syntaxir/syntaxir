@@ -106,6 +106,8 @@ var mechanisms = []Mechanism{
 		Scope: "Lean typed Go; classes of at least the configured number of ranges", Partial: On(BackendTypedGo)},
 	{ID: "M170", Title: "Placeholder Expectation Advance", Page: "M170-placeholder-expectation-advance.md",
 		Scope: "Failures past the farthest position in parses without expectations", Full: Engines | Generated},
+	{ID: "M180", Title: "Direct Left-Recursion Steps", Page: "M180-direct-left-recursion-steps.md",
+		Scope: "Step rules of a left-recursion leader whose body is a choice", Partial: Engines | Generated},
 	{ID: "R030", Title: "Sparse Seen-Position Storage", Page: "R030-sparse-seen-position-storage.md",
 		Scope: "Seen positions of deferred memoization", Full: Engines | Generated},
 	{ID: "R060", Title: "Chunked Document Input", Page: "R060-chunked-document-input.md",

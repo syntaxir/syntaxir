@@ -172,11 +172,20 @@ func (b *Builder) literal(val string, fold bool, desc state.ExpID, build bool) s
 // family a call of a plain rule invokes it directly, which is what state.Parser.Call does for such a
 // rule without its checks; every other call, and every call in the call-preserving family, goes
 // through Call. The Core IR of the rule decides (core.Policy.Plain; a Matcher of a test may call a
-// rule its module lacks: not plain).
-func (b *Builder) call(id, min int) state.Matcher {
+// rule its module lacks: not plain). In the inlined family too, a call of a step rule of a direct left
+// recursion and the left call at the start of its body (core.Policy.Step, core.Call.Left) take the
+// direct calls of the parser, which make the events of Call.
+func (b *Builder) call(id, min int, left bool) state.Matcher {
 	r := b.rule(id)
-	if b.family == state.Inlined && id < len(b.m.Rules) && b.m.Rules[id].Policy.Plain {
-		return func(p *state.Parser) (*value.Node, bool) { return p.CallPlain(r, min) }
+	if b.family == state.Inlined && id < len(b.m.Rules) {
+		switch pol := b.m.Rules[id].Policy; {
+		case pol.Plain:
+			return func(p *state.Parser) (*value.Node, bool) { return p.CallPlain(r, min) }
+		case left && min == 0:
+			return func(p *state.Parser) (*value.Node, bool) { return p.LeftAnswer(r) }
+		case pol.Step && min == 0:
+			return func(p *state.Parser) (*value.Node, bool) { return p.StepCall(r) }
+		}
 	}
 	return func(p *state.Parser) (*value.Node, bool) { return p.Call(r, min) }
 }

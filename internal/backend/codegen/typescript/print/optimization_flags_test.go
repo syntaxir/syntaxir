@@ -45,6 +45,7 @@ func TestOptimizationDisabledTSParity(t *testing.T) {
 		{"outline", []string{"outline"}, nil},
 		{"plain-calls", []string{"plain-calls"}, nil},
 		{"empty-scopes", []string{"empty-scopes"}, nil},
+		{"direct-left-calls", []string{"direct-left-calls"}, nil},
 		{"concat-fusion", []string{"concat-fusion"}, nil},
 		{"text-dispatch", []string{"text-dispatch"}, nil},
 		{"method-sharing", []string{"method-sharing"}, nil},
@@ -52,6 +53,8 @@ func TestOptimizationDisabledTSParity(t *testing.T) {
 		{"all", all, nil},
 		{"ts-literal-sharing", nil, map[string]int{"ts-literal-sharing": 1}},
 	}
+	// The grammars of design record 083 hold the shapes of its settings, which the parity cases lack.
+	cases := append(codegentest.FlagParityCases(), codegentest.EqualUnitsCases()...)
 	for _, mode := range tsModes {
 		for _, s := range sets {
 			t.Run(mode.name+"/"+s.name, func(t *testing.T) {
@@ -59,12 +62,12 @@ func TestOptimizationDisabledTSParity(t *testing.T) {
 				o := mode.opts
 				o.NoOpt, o.Opt = s.noOpt, s.set
 				if o.NoLimitControls {
-					codegentest.TSParsersCorpus(t, node, codegentest.FlagParityCases(), o)
+					codegentest.TSParsersCorpus(t, node, cases, o)
 					return
 				}
 				// With limit controls, the units of each parse must be the engine's too: a setting
 				// changes no units.
-				for _, m := range codegentest.TSParsersUnitsMismatches(t, node, codegentest.FlagParityCases(), o, nil) {
+				for _, m := range codegentest.TSParsersUnitsMismatches(t, node, cases, o, nil) {
 					t.Error(m)
 				}
 			})

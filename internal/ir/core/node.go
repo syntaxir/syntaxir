@@ -229,6 +229,10 @@ type FailNode struct{ base }
 type Call struct {
 	base
 	Rule int
+	// Left reports the left call of the leader at the start of the body of one of its step rules
+	// (Policy.Step): outside Documents, observed parses and token insertion, it is answered from the
+	// growth of the leader in progress at the position, without the lookup of the call protocol.
+	Left bool
 	// Level is the minimum binding level of a call of an Operators Rule: the call applies only
 	// the operators whose Operator.Level is greater, those of the level the reference names and
 	// of the tighter levels after it. It is 0, every operator, for a call that names no level.

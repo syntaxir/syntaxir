@@ -149,6 +149,15 @@ func (mc *ivmMachine) ruleCallFrame(vm *Program, rule, min int) iframe {
 		p.Spend() // the unit of the call (CallPlain)
 		return mc.plainCallFrame(r, min)
 	}
+	if vm.step[rule] && min == 0 && p.Missing == nil {
+		// A step call (state.Parser.StepCall): the call of a rule that is neither memoized nor a
+		// leader, without the tests of the call protocol.
+		if len(r.Scope.Names) == 0 {
+			p.CallCharge(r)
+			return mc.plainCallFrame(r, min)
+		}
+		return mc.callFrame(r, min, false)
+	}
 	if p.Tr != nil {
 		return &traceFrame{r: r, min: min}
 	}
@@ -254,8 +263,16 @@ func (f *flowFrame) next(mc *ivmMachine, vm *Program, res iresult) (iframe, ires
 		f.run.resume(res.v, res.ok)
 	}
 	f.started = true
-	if vm.runFlow(p, &f.run) {
+	for vm.runFlow(p, &f.run) {
 		x := f.run.call()
+		if x.Left && vm.inlined {
+			// The left call of a step rule, answered in place where the growth in progress allows
+			// (state.Parser.LeftAnswerDirect).
+			if v, ok, answered := p.LeftAnswerDirect(vm.rules[x.Rule]); answered {
+				f.run.resume(v, ok)
+				continue
+			}
+		}
 		return mc.ruleCallFrame(vm, x.Rule, x.Level), iresult{}, false
 	}
 	v, ok := f.run.v, f.run.ok

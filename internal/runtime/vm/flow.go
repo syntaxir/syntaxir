@@ -33,9 +33,14 @@ func execFlow(vm *Program, p *state.Parser, f *bytecode.Flow) (*value.Node, bool
 		x := fr.call()
 		var v *value.Node
 		var ok bool
-		if r := vm.rules[x.Rule]; vm.direct[x.Rule] {
+		switch r := vm.rules[x.Rule]; {
+		case vm.direct[x.Rule]:
 			v, ok = p.CallPlain(r, x.Level)
-		} else {
+		case x.Left && vm.inlined:
+			v, ok = p.LeftAnswer(r)
+		case vm.step[x.Rule] && x.Level == 0:
+			v, ok = p.StepCall(r)
+		default:
 			v, ok = p.Call(r, x.Level)
 		}
 		fr.resume(v, ok)

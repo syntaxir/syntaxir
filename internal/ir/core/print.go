@@ -52,7 +52,7 @@ func (p *printer) rule(r *Rule) {
 	for _, f := range []struct {
 		on   bool
 		name string
-	}{{pol.Memo, "memo"}, {pol.Transient, "transient"}, {pol.Plain, "plain"}, {pol.Leader, "leader"}, {pol.Splice, "splice"}, {pol.NoValue, "novalue"}} {
+	}{{pol.Memo, "memo"}, {pol.Transient, "transient"}, {pol.Plain, "plain"}, {pol.Step, "step"}, {pol.Leader, "leader"}, {pol.Splice, "splice"}, {pol.NoValue, "novalue"}} {
 		if f.on {
 			p.b.WriteString(" " + f.name)
 		}
@@ -188,6 +188,9 @@ func (p *printer) node(n Node, d int) {
 		p.line(d, "call %s", p.callee(n.Rule))
 		if n.Level != 0 {
 			fmt.Fprintf(&p.b, " level=%d", n.Level)
+		}
+		if n.Left {
+			p.b.WriteString(" left")
 		}
 	case *Nest:
 		p.line(d, "nest %s", p.callee(n.Rule))

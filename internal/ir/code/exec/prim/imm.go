@@ -60,7 +60,11 @@ type Spread bool
 
 // RuleCall is the immediate of callRule: the rule and the Operators Rule level it is called
 // from.
-type RuleCall struct{ Rule, Level int }
+type RuleCall struct {
+	Rule, Level int
+	// Left reports the left call of a leader at the start of a step rule (core.Call.Left).
+	Left bool
+}
 
 // Outline is the immediate of callOutline: the outlined call, the slots of the capture scope of the
 // current frame, and whether the call builds the node's value. Call numbers the distinct outlined

@@ -160,7 +160,7 @@ func (b *Builder) node(n ir.Node) state.Matcher {
 	case *ir.Any:
 		return single(want, program.IDAny, func(*state.Parser, rune) bool { return true })
 	case *ir.Call:
-		return b.call(n.Rule, n.Level)
+		return b.call(n.Rule, n.Level, n.Left)
 	case *ir.Seq:
 		ms := make([]state.Matcher, len(n.Items))
 		flat := make([]bool, len(n.Items))

@@ -715,8 +715,14 @@ type FlowAnchorTestOf struct {
 	Expect FlowExpectOf
 }
 
-// FlowCallOf is the immediate of FlowCall and FlowCallJump: the rule's index and the binding level it is called at.
-type FlowCallOf struct{ Rule, Level int }
+// FlowCallOf is the immediate of FlowCall and FlowCallJump: the rule's index and the binding level it
+// is called at, and whether the call is the left call of a leader at the start of the body of one of
+// its step rules (RuleInfo.Step), which a parse may answer from the growth of the leader in progress
+// at the position without looking it up, with the events of the call protocol.
+type FlowCallOf struct {
+	Rule, Level int
+	Left        bool
+}
 
 // FixedExps is the number of fixed expectations at the start of the parser's expectation table (any
 // character and the four anchors), which the expectation IDs of FlowExpectOf count before the

@@ -160,6 +160,14 @@ type RuleInfo struct {
 	// empty, rather than the one frame of no slots that the others share. Only a rule with an empty
 	// scope that is not plain may have it.
 	FreshFrame bool
+	// Step reports that the rule is a step rule of a direct left recursion (design record 083,
+	// Mechanism C): it is called only from the body of its leader, and its body begins with the
+	// left call of the leader, which the immediate of that CALL marks (FlowCallOf.Left). A parse
+	// that observes no rule call and inserts no tokens may call it without the call protocol, as the
+	// protocol calls a rule that is not memoized and not a leader. Only a rule that is not a leader,
+	// not memoized unless transient and not plain may be a step rule. A rule that is not marked runs
+	// every call through the call protocol, with the same results and units.
+	Step bool
 	// Value is the shape of the value that the rule makes from the value of its body, as
 	// FlowScopeValue makes it with the start of the call, before the captures are attached; nil if
 	// the value of the body is the rule's value: a rule with an action, a splice, an Operators Rule
@@ -218,4 +226,4 @@ const (
 // ISAVersion is the instruction set of the value model, the only one supported. Earlier
 // versions built the previous syntax trees, so their files are not loaded and need to be
 // compiled again.
-const ISAVersion = 44
+const ISAVersion = 45

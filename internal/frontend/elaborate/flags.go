@@ -14,5 +14,9 @@ func init() {
 			Tradeoff:  "One frame that is never written against a frame of its own for each evaluation of a scope without captures",
 			Mechanism: "A270", Record: 161, Backends: pass.Engines | pass.Generated,
 			Witnesses: []string{"equal bodies"}},
+		pass.Flag{Name: DirectLeftCalls, Kind: pass.KindBuild, Default: 1, Doc: "call the steps of a direct left recursion and answer their left calls without the call protocol",
+			Tradeoff:  "A direct call of each step rule and a direct answer of its left call from the growth in progress, against the generic dispatch and the lookup of the growth",
+			Mechanism: "M180", Record: 168, Backends: pass.Engines | pass.Generated,
+			Witnesses: []string{"calculator, left recursion"}},
 	)
 }

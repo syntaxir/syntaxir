@@ -86,6 +86,7 @@ var optimizationTests = map[string]string{
 	"inline-literals":        "",
 	"plain-calls":            "",
 	"empty-scopes":           "",
+	"direct-left-calls":      "TestOptimizationDisabledUnits",
 	"concat-fusion":          "",
 	"class-forms":            "TestBuildSettingsKeepTheEngines (internal/testing/opttest)",
 	"typed-direct-rules":     "",
@@ -250,7 +251,7 @@ func TestOutputChangingFlagChecks(t *testing.T) {
 // and the profiles over it are valid, and the profiles resolve to the values they declare.
 func TestRegistryOfTheGenerators(t *testing.T) {
 	want := []string{
-		"empty-scopes", "plain-calls", "dispatch", "guards", "outline", "scans",
+		"empty-scopes", "direct-left-calls", "plain-calls", "dispatch", "guards", "outline", "scans",
 		"concat-fusion", "field-compare", "text-dispatch",
 		"class-runs", "class-tables", "guarded-classes", "inline-literals", "terminals",
 		"ts-merged-records", "ts-tested-inits",
@@ -382,7 +383,8 @@ func TestOptimizationDisabledUnits(t *testing.T) {
 		variants = append(variants, variant{f.Name, o})
 	}
 	variants = append(variants, variant{"all", common.GenOptions{NoOpt: all}})
-	cases := codegentest.FlagParityCases()
+	// The grammars of design record 083 hold the shapes of its settings, which the parity cases lack.
+	cases := append(codegentest.FlagParityCases(), codegentest.EqualUnitsCases()...)
 	for _, v := range variants {
 		t.Run(v.name, func(t *testing.T) {
 			t.Parallel()

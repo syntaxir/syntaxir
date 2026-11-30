@@ -338,7 +338,7 @@ func (p *tsPrimPrinter) expr(c *code.Call, args func() []string) string {
 		}
 	case prim.OpCallRule:
 		x := c.Imm.(prim.RuleCall)
-		return p.call(g.RuleOf(x.Rule), x.Level)
+		return p.callAt(g.RuleOf(x.Rule), x.Level, x.Left)
 	case prim.OpIsolate:
 		return "p.isolate()"
 	case prim.OpKeep:

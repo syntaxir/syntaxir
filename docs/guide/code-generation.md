@@ -333,6 +333,7 @@ table changes output yet:
 <!-- generated:flags -->
 | Name | Kind | Default | What it does and what it costs |
 | --- | --- | --- | --- |
+| `direct-left-calls` | build | on | Call the steps of a direct left recursion and answer their left calls without the call protocol. A direct call of each step rule and a direct answer of its left call from the growth in progress, against the generic dispatch and the lookup of the growth |
 | `empty-scopes` | build | on | Share one empty frame among the frames of scopes without captures. One frame that is never written against a frame of its own for each evaluation of a scope without captures |
 | `plain-calls` | build | on | Call a rule that is neither memoized nor captures without the call protocol. A direct call of the body against the memo decision, capture frame and generic dispatch of every call |
 | `dispatch` | pass | on | Keep the guards of the alternatives whose skip leaves what their evaluation would. Off, the parser tries every alternative, as with `-no-opt guards` |

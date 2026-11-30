@@ -37,6 +37,13 @@ type Program struct {
 	// leaving out the call protocol of state.Parser.Call: the module marks the rule plain (bytecode.RuleInfo.Plain) and the
 	// program runs the inlined family (state.Inlined).
 	direct []bool
+	// step reports, by rule ID, that a call of the rule is a step call of a direct left recursion
+	// (state.Parser.StepCall): the module marks the rule a step rule (bytecode.RuleInfo.Step) and the
+	// program runs the inlined family. In that family a CALL marked left (bytecode.FlowCallOf.Left)
+	// takes state.Parser.LeftAnswer.
+	step []bool
+	// inlined reports that the program runs the inlined family (state.Inlined).
+	inlined bool
 	// flows holds, by rule ID, the Flow body of the rule (Module.Flows), nil for a rule whose body is
 	// the expression of its Operators Rule.
 	flows []*bytecode.Flow
@@ -198,8 +205,11 @@ func buildVMProgram(m *bytecode.Module, actionExprs []*state.ActionProgram, f st
 		vm.streams[i] = f
 	}
 	vm.direct = make([]bool, len(vm.rules))
+	vm.step = make([]bool, len(vm.rules))
+	vm.inlined = f == state.Inlined
 	for i := range vm.rules {
 		vm.direct[i] = m.Rules[i].Plain && f == state.Inlined
+		vm.step[i] = m.Rules[i].Step && f == state.Inlined
 	}
 	for i := range m.Rules {
 		ri, r := &m.Rules[i], vm.rules[i]
