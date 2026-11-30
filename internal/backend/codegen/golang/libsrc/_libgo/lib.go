@@ -2087,9 +2087,20 @@ func (p *Parser) HasCharTraced(want rune, fold bool) bool {
 //
 // HasCharOrdinary is for generated parsers; not a stable API.
 func (p *Parser) HasCharOrdinary(want rune, fold bool) bool {
+	if p.Pos < len(p.In) && !fold {
+		return p.In[p.Pos] == want
+	}
+	return p.hasCharOrdinarySlow(want, fold)
+}
+
+// hasCharOrdinarySlow is HasCharOrdinary for a folded character or past the decoded input, kept out
+// of it so that the common case inlines into the generated code.
+//
+//go:noinline
+func (p *Parser) hasCharOrdinarySlow(want rune, fold bool) bool {
 	if p.Pos < len(p.In) {
 		r := p.In[p.Pos]
-		return r == want || fold && foldASCIIRune(r) == want
+		return r == want || foldASCIIRune(r) == want
 	}
 	_, _, ok := p.compareChar(want, fold)
 	return ok
