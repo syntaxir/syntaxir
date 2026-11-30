@@ -694,13 +694,13 @@ func TestDriverExec(t *testing.T) {
 		t.Errorf("a broken module: %v", err)
 	}
 	// The real pipeline leaves the module alone and prints only the lowered functions: after
-	// execlower, the module once and each function after each Exec pass.
+	// execlower, the module once, then after trivia-skips and after each Exec pass each function.
 	dump.Reset()
 	if _, err := execFunc(t, testRun{d: &debugger{PrintAfter: []string{PrintAll}, Output: &dump}}, "typed", noTarget, true); err != nil {
 		t.Fatal(err)
 	}
 	_, exec, _ := strings.Cut(dump.String(), "-- after "+execlower.Name+" ")
-	if n := strings.Count(exec, "-- after "); exec == "" || n != len(codepass.Passes) {
+	if n := strings.Count(exec, "-- after "); exec == "" || n != 1+len(codepass.Passes) {
 		t.Errorf("all printed %d sections after execlower:\n%s", n, dump.String())
 	}
 }

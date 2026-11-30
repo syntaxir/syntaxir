@@ -190,9 +190,9 @@ func ProfileValues(name string) map[string]int {
 const PrintAll = "all"
 
 // requiredSteps returns the names of the required steps of the pipeline in the order they run:
-// elaborate, flowlower, flow-finish and execlower.
+// elaborate, flowlower, flow-finish, execlower and trivia-skips.
 func requiredSteps() []string {
-	return []string{Elaborate, flowlower.Name, flowpass.FinishName, execlower.Name}
+	return []string{Elaborate, flowlower.Name, flowpass.FinishName, execlower.Name, execlower.TriviaSkipsName}
 }
 
 // CheckOptimizable reports a name in names that is a required step, which runs whatever the settings
@@ -208,8 +208,8 @@ func CheckOptimizable(names ...string) error {
 }
 
 // PrintNames returns the names of the steps and passes that select what to print after, in the order
-// they run: elaborate, the Core passes, dispatch, outline, plan, flowlower, the Flow passes, flow-finish, execlower, the
-// Exec passes and those of the registered targets (golang/pass, typescript/pass), and "all". A pass
+// they run: elaborate, the Core passes, dispatch, outline, plan, flowlower, the Flow passes, flow-finish, execlower,
+// trivia-skips, the Exec passes and those of the registered targets (golang/pass, typescript/pass), and "all". A pass
 // that runs at several stages, such as canonicalize, is named once, at its first place.
 func PrintNames() []string {
 	out := []string{Elaborate}
@@ -217,7 +217,7 @@ func PrintNames() []string {
 	out = append(out, actionlower.PassLower, actionpass.PassTextDispatch, gopass.PassFieldCompare, gopass.PassStructCall, gopass.PassInPlace, actionpass.PassFinish)
 	out = append(out, flowplan.PassDispatch, flowplan.PassOutline, flowplan.PlanName, flowlower.Name)
 	out = append(out, flowpass.Names()...)
-	out = append(out, flowpass.FinishName, execlower.Name)
+	out = append(out, flowpass.FinishName, execlower.Name, execlower.TriviaSkipsName)
 	out = append(out, codepass.Names()...)
 	for _, ps := range targets {
 		for _, p := range ps {

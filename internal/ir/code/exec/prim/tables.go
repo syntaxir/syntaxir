@@ -79,12 +79,13 @@ type Guard struct {
 
 // TriviaGuard is the immediate of triviaSkips: the guard through trivia of an alternative
 // (core.TriviaGuard). Calls is the number of calls on the way to the trivia, Scan the class of the
-// run of the trivia, whose expectation the skip records where the run stops, and Terms the guards of
-// the first characters of the terminal after the run, in order, each with the depth of the calls on
-// the way.
+// run of the trivia, whose expectation the skip records where the run stops, Site the scan site
+// whose walk the skip makes (0 if the run is not one), and Terms the guards of the first characters
+// of the terminal after the run, in order, each with the depth of the calls on the way.
 type TriviaGuard struct {
 	Calls int
 	Scan  ClassID
+	Site  int
 	Terms []Guard
 }
 

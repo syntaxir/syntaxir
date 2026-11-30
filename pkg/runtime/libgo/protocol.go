@@ -33,8 +33,8 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // Protocol41 is declared because the library implements protocol version 41. Version 41 adds
 // StepCall and LeftAnswer, through which generated code calls the step rules of a direct left
 // recursion and answers their left calls from the growth in progress; and the units that generated
-// code passes to SkipUnits for a guard through trivia include the position units of the run of the
-// trivia it skips.
+// code passes to SkipUnits for a guard through trivia include the units of the walk of the run of the
+// trivia it skips, or, where it walks that run through its scan site, only the calls on its way.
 // Version 40 let a scope without captures open a frame of its own instead of the shared empty frame:
 // the rules and Operators Rule lines of the tables gained FreshFrame, and Parser and TParser gained
 // OpenFrame and FreshFrame, which generated code calls for such a scope. The flags of a RuleSpec

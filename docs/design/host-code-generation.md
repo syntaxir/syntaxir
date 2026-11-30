@@ -32,7 +32,8 @@ flowchart LR
   EX["Exec stage"] --> CP["Dialect-independent passes"] --> LP["Passes of the host language"] --> PR["Print"] --> SRC["Parser source and library"]
 ```
 
-1. The Exec stage is complete: `execlower` has converted every Flow operation.
+1. The Exec stage is complete: `execlower` has converted every Flow operation, and `trivia-skips` has realized in
+   place each guard through trivia that `execlower` kept as `runtime.triviaSkips`.
 2. The dialect-independent passes run. They specialize functions for the features of the build, canonicalize, remove
    dead stores and share identical helpers and literal tables.
 3. The enabled passes of the host language run in order, as the last part of the same pipeline and under the same

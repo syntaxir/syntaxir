@@ -365,9 +365,10 @@ const (
 	// skips its alternative, and then makes the events of its evaluation (flow.triviaSkips): only in
 	// a parse that observes and memoizes no call and inserts no missing tokens, where the nesting
 	// limit allows the immediate's depth, it reads the run of the class of the trivia from the
-	// position and, where no term can begin after it, records the expectation of the class and of
-	// each term in order where the run stops and counts one unit for each call on the way and the
-	// position units of the run. It leaves the position where it was.
+	// position and, where no term can begin after it, counts one unit for each call on the way,
+	// makes the walk of the run as the scan makes it (with the records and the state of the scan
+	// site of the immediate, if it has one), and records the expectation of the class and of each
+	// term in order where the run stops. It leaves the position where it was.
 	FlowTriviaGuard
 	// FlowTriviaGuardJump tests the guard through trivia of the immediate FlowTriviaOf as
 	// FlowTriviaGuard does, and continues at the target where it skips.
@@ -727,10 +728,13 @@ type FlowLitGuardTestOf struct {
 // of an alternative: Calls is the number of calls on the way to the trivia, at least one, and Depth
 // the number of those of recursive rules, which the nesting limit must allow; Scan is the class of
 // the run of the trivia and the expectation recorded where the run stops, as FlowMatchClass takes
-// them; Terms are the first characters of the terminal after the run, at least one, in order.
+// them; Site is the scan site whose walk the skip makes, as FlowScanReachAt and FlowScanEndAt make
+// it, or 0 if the run is not one; Terms are the first characters of the terminal after the run, at
+// least one, in order.
 type FlowTriviaOf struct {
 	Calls, Depth int
 	Scan         FlowClassTestOf
+	Site         int
 	Terms        []FlowTriviaTerm
 }
 

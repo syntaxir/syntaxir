@@ -58,6 +58,7 @@ pipeline program -> output {
               flow-finish!
             }
             execlower!
+            trivia-skips!
             within module@exec {
               func funcs@exec {
                 slot exec-passes {

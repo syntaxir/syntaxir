@@ -169,7 +169,7 @@ func TestParsePrintAfter(t *testing.T) {
 	want := append([]string{"elaborate"}, corepass.Names()...)
 	want = append(want, "actionlower", "text-dispatch", "field-compare", "go-struct-call", "go-in-place", "action-finish")
 	want = append(append(want, "dispatch", "outline", "plan", "flowlower"), flowpass.Names()...)
-	want = append(append(want, "flow-finish", "execlower"), codepass.Names()...)
+	want = append(append(want, "flow-finish", "execlower", "trivia-skips"), codepass.Names()...)
 	for _, p := range append(slices.Clone(gopass.Passes), tspass.Passes...) {
 		want = append(want, p.Name())
 	}

@@ -880,8 +880,10 @@ run, record the expectation of the class and fail at the terminal where the run
 stops, recording the expectation of each of its first characters there, and
 fail with the position where it began. The skip records those expectations at
 that position too, counts the compute units that the evaluation would count, one
-for each call on the way and the position units of the run, and leaves the
-position unchanged. A Document parse and a parse that inserts missing tokens
+for each call on the way and the units of the walk of the run as
+[Scan Sites](#scan-sites) counts it, keeps the records and the state of the
+scan site of the repetition as that walk keeps them, and leaves the position
+unchanged. A Document parse and a parse that inserts missing tokens
 evaluate the alternative.
 
 ### Growths of Left Recursion

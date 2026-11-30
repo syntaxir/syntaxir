@@ -345,6 +345,8 @@ type triviaGuard struct {
 	terms []firstGuard
 	// calls is the number of calls on the way, and depth the number of those of recursive rules.
 	calls, depth int
+	// walk is the walk of the scan site that the scan rule's repetition is, or nil if it is none.
+	walk state.Matcher
 }
 
 // trivia returns the test of the alternative that g guards.
@@ -353,23 +355,30 @@ func (b *Builder) trivia(g *ir.TriviaGuard) *triviaGuard {
 	for i := range g.Terms {
 		t.terms = append(t.terms, b.guard(&g.Terms[i]))
 	}
+	if g.Site != 0 {
+		t.walk = b.scanSite(t.scan, t.desc, 0, g.Site)
+	}
 	return t
 }
 
 // skips reports whether the alternative is skipped, and then makes what its evaluation would make
 // (spec/runtime/parsing.md#evaluations-of-rules): it reads the run of the scan's class from the
 // position, as the scan reads it, and the character after it, as the terminal would, without
-// advancing; where no term can begin there, it records the expectation of the class and of each term
-// where the run stops, and counts one unit for each call on the way and the position units of the
-// run. The caller has checked the nesting limit.
+// advancing; where no term can begin there, it counts one unit for each call on the way, makes the
+// walk of the run as the scan makes it, records the expectation of the class and of each term where
+// the run stops, and leaves the position where it was. A run as long as the hot span of scan sites at
+// a scan site is walked by the site's walk, which counts, looks up and makes records and keeps the
+// state of the site as the evaluation's walk would; a shorter run touches no state of the site, so
+// counting its position units is its walk. The caller has checked the nesting limit.
 func (t *triviaGuard) skips(p *state.Parser) bool {
-	start := p.Pos
+	start, count := p.Pos, 0
 	for {
 		ch, size, ok := p.Peek()
 		if !ok || !t.scan(p, ch) {
 			break
 		}
 		p.Pos += size
+		count++
 	}
 	var read state.ChoiceRead
 	for i := range t.terms {
@@ -377,6 +386,16 @@ func (t *triviaGuard) skips(p *state.Parser) bool {
 			p.Pos = start
 			return false
 		}
+	}
+	if t.walk != nil && count >= p.Tuning().ScanHotSpan() {
+		p.Pos = start
+		p.SpendN(uint64(t.calls))
+		t.walk(p)
+		for i := range t.terms {
+			p.Expect(p.Pos, t.terms[i].desc)
+		}
+		p.Pos = start
+		return true
 	}
 	p.Expect(p.Pos, t.desc)
 	for i := range t.terms {

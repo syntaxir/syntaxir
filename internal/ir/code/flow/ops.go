@@ -498,10 +498,15 @@ guard counts no compute unit: it examines the next character without advancing, 
 its evaluation (spec/runtime/parsing.md#evaluations-of-rules). In a parse that keeps every call (a Document's, an
 observed one) or inserts missing tokens, or where the nesting limit does not allow the guard's depth of calls, it
 reports false and does nothing. Otherwise it reads the run of the class of the trivia from the position, as the
-scan reads it, and the character after the run, as each term reads it; where no term can begin there, it records
-the expectation of the class and of each term in order where the run stops, counts one unit for each call on the
-way and the position units of the run, checks the counter, and reports true. It leaves the position where it was.
-It is the guard of a lowering with logical units whose functions every parse runs (lowerdata.Options.TriviaSkips).`}),
+scan reads it, and the character after the run, as each term reads it; where no term can begin there, it counts
+one unit for each call on the way, walks the run as the scan walks it, with the records and the state of the scan site of the immediate if it
+has one (flow.scanReach, flow.scanEnd), counting its position units as flow.advance does, records the
+expectation of the class and of each term in order where the run stops, checks the counter, and reports true. It
+leaves the position where it was. A function lowered without logical units counts no units. Every target takes
+it: the VM decides at run time which parses take it, and the printed parsers realize it in place
+(execlower.TriviaSkips), whose traced copies keep no guard through trivia. In a suspended stream it demands
+each character before it reads it, as the scan's walk does, so it needs no demand before it and is not one of
+the operations that read input (ReadsInput).`}),
 		"the guard through trivia (prim.TriviaGuard)", immOf[prim.TriviaGuard]())
 	withImm(op(&code.Op{Name: OpAtAnchor, NoReturn: true, Results: []code.Type{b}, Reads: pos, Cost: unit,
 		Contract: "Reports whether the position is at a beginning anchor. It counts no compute unit: it examines the input before the position, without advancing.", Laws: []string{pure}}), "the anchor (prim.Anchor)", immOf[prim.Anchor]())
@@ -655,9 +660,10 @@ is how the input arrives, and a stream charges what the batch parse of the same 
 // readsInput names the operations that read characters of the input at or after the position. An
 // operation that reads only input before the position (flow.atAnchor, a beginning anchor) is not one of them: a
 // stream keeps the unit before its commit point (streamCommit), so a look-behind needs no demand. An end anchor
-// (flow.atEnd) reads at the position, so it is one of them.
+// (flow.atEnd) reads at the position, so it is one of them. flow.triviaSkips reads an unbounded run, which no
+// demand before it can cover, so it demands each character itself and is not one of them.
 var readsInput = map[string]bool{
-	OpPeek: true, OpHasLit: true, OpMatchLit: true, OpMatchClass: true, OpGuardLitFails: true, OpTriviaSkips: true,
+	OpPeek: true, OpHasLit: true, OpMatchLit: true, OpMatchClass: true, OpGuardLitFails: true,
 	OpSkipTerminal: true, OpSkipClasses: true, OpSkipVisit: true, OpScanReach: true, OpAtEnd: true,
 }
 

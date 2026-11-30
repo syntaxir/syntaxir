@@ -354,7 +354,7 @@ flowchart LR
   CP --> CL["closure (reference parser)"]
   CP --> FL["flowlower"] --> FP["Flow passes (flowpass)"]
   FP --> VL["vmlower"] --> P["runtime program and bytecode"]
-  FP --> EL["execlower"] --> XP["codepass"] --> LP["host-language passes, one package per host language"] --> PR["print: generators of each host language"]
+  FP --> EL["execlower"] --> TS["trivia-skips"] --> XP["codepass"] --> LP["host-language passes, one package per host language"] --> PR["print: generators of each host language"]
 ```
 
 1. Every entry point of the compiler package calls the driver. The driver resolves the optimization setting through the
@@ -364,7 +364,8 @@ flowchart LR
 4. The pipeline runs `flowlower`, then the Flow passes. For the VM, its last pass is `vmlower`, which selects
    instructions from here; they are combined with the runtime program built from Core IR and Code IR into a compiled
    module.
-5. For host languages, the pipeline continues with `execlower`, the `codepass` passes and the passes of the host
+5. For host languages, the pipeline continues with `execlower`, the step `trivia-skips` that realizes the guards
+   through trivia in place, the `codepass` passes and the passes of the host
    language, and printing follows.
 6. The manager dumps at the stages and passes that the dump flag names, lowerings included, and when verification after
    each pass is requested, an error names the pass. Each IR has its own analysis manager, through which its

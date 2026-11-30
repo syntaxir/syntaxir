@@ -198,7 +198,10 @@ exceeded, it evaluates the alternative, which raises the limit error as the plai
 **What the skip counts.** It counts what the evaluation would count, in the same order:
 
 - 1 for each call of the chain, outermost first (`k` units; 2 for `neg`);
-- `j` for the input that the scan advances over;
+- the units of the walk of the run as [Scan Sites](../../../spec/runtime/parsing.md#scan-sites) counts it: `j` for
+  the input that the scan advances over, except that at a hot site of the scan a walk as long as its hot span or longer looks
+  up and stores the records of the site as the scan does, and a record that answers it counts nothing for the
+  characters that it skips;
 - 0 for `t`, which fails without advancing.
 
 No rule on the chain is memoized, so no key is counted and no position is marked as seen. The counter is checked once,
@@ -211,13 +214,16 @@ after the run.
   exemptions apply. The farthest position moves to `pos + j` if it
   is behind.
 - *Memo:* nothing, since no call on the chain is memoized. A chain with a memoized rule is not admitted.
+- *Scan site:* the records and the state of the scan site of the repetition, as the walk of the run keeps them. A skip
+  that counted `j` without the walk would count more than the evaluation where a record answers it, and leave the site
+  cold where the evaluation makes it hot.
 
 **Equivalence sketch.** Every rule on the chain is unmemoized, is no leader, reads no variables and recovers nothing.
 So the evaluation of the alternative from `pos` is a fixed sequence:
 
 1. enter `c1 … ck` (`k` units), each recursive rule at one more nesting level;
-2. run the scan, which advances over exactly the `j` characters in `C` from `pos` (`j` units), and records `C` at
-   `pos + j`;
+2. run the scan, which advances over exactly the `j` characters in `C` from `pos`, counting and keeping the scan site
+   as its walk does, and records `C` at `pos + j`;
 3. return from `ck`; its value is not captured;
 4. fail at `t`, which advances over nothing and records its first items at `pos + j`;
 5. fail `c(k−1) … c1`: nothing after `t` runs, no capture is made, nothing is stored;
@@ -348,7 +354,12 @@ hold, and turned off by `-no-opt`:
 | `direct-left-calls` | build | Mechanism C: direct answers in direct left recursion |
 
 Mechanism A is a Core pass: it marks the alternatives that have a guard through trivia in Core IR, as the pass
-`guards` marks first characters, and each backend lowers the skip. Mechanisms B and C are build decisions: the
+`guards` marks first characters, and each backend lowers the skip. Every Flow table holds the skip as the one
+operation `flow.triviaSkips`, whose immediate carries the calls of the chain, the class, the scan site of the
+repetition and the terms of `t`. The bytecode machine realizes it as `TRIVIAGUARD`, deciding at run time whether the
+parse may take it; generated Go and TypeScript realize it in place in the required Exec-stage step `trivia-skips`,
+which follows the conversion to the Exec stage and prints the decision loop, the term tests and the walk of the scan
+site as the scan rule itself prints them. Mechanisms B and C are build decisions: the
 elaboration marks in Core IR, which every backend reads, as it marks plain calls, the step rules of C and their left
 calls, and the calls of B that run directly, that hold the memo entry of their rule and that are answered from it. The
 runtime chooses between the direct dispatch and the general path. So the closure engine, the VMs,
@@ -368,7 +379,8 @@ way, which is equivalent by construction.
   other than the run of that class, enter no repetition other than that one, make no call other than those on the
   way, and record only the expectation of the class where the run stops and the expectation of the terminal, or of
   every alternative of a terminal choice in order. The
-  skip counts the input of the run in position units. The rest of the paragraph holds as it stands: the nesting
+  skip counts the units of the walk of the run as Scan Sites counts it, and keeps the records and the state of the
+  scan site as that walk keeps them. The rest of the paragraph holds as it stands: the nesting
   limit, the order of counting and the farthest position.
 - [Compute Units](../../../spec/runtime/parsing.md#compute-units): no change. The paragraph "A parser that skips an
   alternative or a call without evaluating it counts the events that the evaluation would have counted" covers

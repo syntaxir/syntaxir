@@ -9,16 +9,19 @@ import (
 // TriviaGuard is the guard of an alternative through leading trivia: the way to the first terminal
 // of the alternative passes the calls Calls, the last of which calls a scan rule, whose body is a
 // repetition of the class Scan and nothing else, and the item after that call is a terminal whose
-// first characters are Terms. Where the scan stops at j position units from the position and no
-// term can begin there, the evaluation of the alternative is a fixed sequence of events: it enters
-// the calls, the scan advances over the j units and records Scan's expectation where it stops, and
-// the terminal fails there, recording the expectation of each term in order. A target may skip the
-// alternative, making those events (Alt.Trivia).
+// first characters are Terms. Where the scan stops and no term can begin there, the evaluation of
+// the alternative is a fixed sequence of events: it enters the calls, the scan walks the run, as the
+// walks of its scan site Site go if it is one (taking or making a record), and records Scan's
+// expectation where it stops, and the terminal fails there, recording the expectation of each term
+// in order. A target may skip the alternative, making those events (Alt.Trivia).
 type TriviaGuard struct {
 	// Calls are the rules called on the way, outermost first; the last is the scan rule.
 	Calls []int
 	// Scan is the class of the scan rule's repetition.
 	Scan *Class
+	// Site, if not 0, is the scan site the scan rule's repetition is (Scan.Site), whose walk the skip
+	// makes as the evaluation would: with the records and the state of the site.
+	Site int
 	// Terms are the first characters of the terminal: one for a literal or a class, one for each
 	// alternative of a choice of them, in order. Each Depth is the number of calls of recursive
 	// rules on the way, which the skip must leave within the nesting limit.
@@ -57,7 +60,7 @@ func TriviaGuardOf(m *Module, n Node) *TriviaGuard {
 					for i := range terms {
 						terms[i].Depth = depth
 					}
-					return &TriviaGuard{Calls: append(calls, c.Rule), Scan: scan, Terms: terms}
+					return &TriviaGuard{Calls: append(calls, c.Rule), Scan: scan.Class, Site: scan.Site, Terms: terms}
 				}
 			}
 			n = x.Items[0]
@@ -104,9 +107,9 @@ func wayRule(m *Module, c *Call) *Rule {
 	return r
 }
 
-// scanRule returns the class of the repetition that the rule c calls is, if it is a scan rule that the
-// way may pass, or nil.
-func scanRule(m *Module, c *Call) *Class {
+// scanRule returns the repetition that the rule c calls is, if it is a scan rule that the way may
+// pass, or nil.
+func scanRule(m *Module, c *Call) *Scan {
 	r := wayRule(m, c)
 	if r == nil {
 		return nil
@@ -115,7 +118,7 @@ func scanRule(m *Module, c *Call) *Class {
 	if !ok || s.Class == nil || s.Min != 0 || s.Max >= 0 {
 		return nil
 	}
-	return s.Class
+	return s
 }
 
 // unwrapped returns n without the captures, texts, discards and terminal regions around it.
@@ -180,7 +183,7 @@ func (g *TriviaGuard) Equal(h *TriviaGuard) bool {
 	if g == nil || h == nil {
 		return g == h
 	}
-	return slices.Equal(g.Calls, h.Calls) && g.Scan == h.Scan && slices.Equal(g.Terms, h.Terms)
+	return slices.Equal(g.Calls, h.Calls) && g.Scan == h.Scan && g.Site == h.Site && slices.Equal(g.Terms, h.Terms)
 }
 
 // TriviaGuardString returns the guard g as the Core IR dump writes it.
@@ -192,5 +195,9 @@ func TriviaGuardString(m *Module, g *TriviaGuard) string {
 	for i := range g.Terms {
 		terms = append(terms, FirstString(m, &g.Terms[i]))
 	}
-	return fmt.Sprintf("calls=%s scan=%s terms=%s", strings.Join(calls, ","), ClassString(g.Scan), strings.Join(terms, "|"))
+	site := ""
+	if g.Site != 0 {
+		site = fmt.Sprintf(" site=%d", g.Site)
+	}
+	return fmt.Sprintf("calls=%s scan=%s%s terms=%s", strings.Join(calls, ","), ClassString(g.Scan), site, strings.Join(terms, "|"))
 }

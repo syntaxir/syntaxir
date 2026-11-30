@@ -274,6 +274,7 @@ func (w *Encoder) flowImm(k FlowImm, v any) {
 		w.Int(x.Calls)
 		w.Int(x.Depth)
 		w.flowImm(FlowImmClassTest, x.Scan)
+		w.Int(x.Site)
 		w.Uint(len(x.Terms))
 		for _, t := range x.Terms {
 			w.Bool(t.Lit)
@@ -669,6 +670,7 @@ func (r *Decoder) flowImm(k FlowImm) any {
 	case FlowImmTrivia:
 		x := FlowTriviaOf{Calls: int(r.int32()), Depth: int(r.int32())}
 		x.Scan = r.flowImm(FlowImmClassTest).(FlowClassTestOf)
+		x.Site = int(r.int32())
 		n := r.Count()
 		x.Terms = sized[FlowTriviaTerm](r, n, 3)
 		for i := 0; i < n && r.Err == nil; i++ {
@@ -1361,6 +1363,11 @@ func validateFlowImm(m *Module, slots int, k FlowImm, v any) error {
 		}
 		if err := validateFlowImm(m, slots, FlowImmClassTest, x.Scan); err != nil {
 			return err
+		}
+		if x.Site != 0 {
+			if err := validateFlowImm(m, slots, FlowImmScanSite, x.Site); err != nil {
+				return err
+			}
 		}
 		for _, t := range x.Terms {
 			if t.Lit {

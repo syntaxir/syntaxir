@@ -412,7 +412,7 @@ func litGuardOf(g prim.Guard) (bytecode.FlowLitGuardOf, error) {
 // calls on the way is the depth of each term's guard.
 func (s *flowSel) triviaOf(g prim.TriviaGuard) bytecode.FlowTriviaOf {
 	scan := s.c.class(g.Scan)
-	x := bytecode.FlowTriviaOf{Calls: g.Calls, Scan: bytecode.FlowClassTestOf{Class: int(scan), Expect: bytecode.FlowExpectOf{Exp: s.expID(s.c.tab.Class(g.Scan).Exp)}}}
+	x := bytecode.FlowTriviaOf{Calls: g.Calls, Site: g.Site, Scan: bytecode.FlowClassTestOf{Class: int(scan), Expect: bytecode.FlowExpectOf{Exp: s.expID(s.c.tab.Class(g.Scan).Exp)}}}
 	for i, t := range g.Terms {
 		if i == 0 {
 			x.Depth = t.Depth

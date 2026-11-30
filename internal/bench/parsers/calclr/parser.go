@@ -548,48 +548,76 @@ fail:
 
 func e11(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 	var x1 rt.Mark
-	var v2, v11, v13 *sxirvalue.Node
-	var x6, x8 int
-	var x7 rune
-	var x9, ok bool
+	var v2, v6, v8 *sxirvalue.Node
+	var ok, x14 bool
+	var x10, x11, x13 int
+	var x12 rune
 	x1 = p.Mark()
-	x6 = p.Pos
+	x10 = p.Pos
+	x11 = 0
 	for {
-		x7, x8, x9 = p.NextOrdinary()
-		if !x9 || !(x7 == 32 || x7 == 9 || x7 == 13 || x7 == 10) {
+		x12, x13, x14 = p.NextOrdinary()
+		if !x14 || !(x12 == 32 || x12 == 9 || x12 == 13 || x12 == 10) {
 			break
 		}
-		p.Pos = p.Pos + x8
+		p.Pos = p.Pos + x13
+		x11++
 	}
 	if !(!p.HasCharOrdinary(45, false) && p.Depth+1 <= p.MaxDepth) {
-		p.Pos = x6
-		goto L5
+		p.Pos = x10
+		goto L9
 	}
 	if !(!p.HasCharOrdinary(43, false) && p.Depth+1 <= p.MaxDepth) {
-		p.Pos = x6
-		goto L5
+		p.Pos = x10
+		goto L9
+	}
+	if x11 >= 16 {
+		p.Pos = x10
+		p.SkipUnits(uint64(2))
+		x11 = 0
+		for {
+			if p.Units > p.UnitsCheck {
+				p.PollUnits()
+			}
+			x12, x13, x14 = p.NextOrdinary()
+			if !x14 || !(x12 == 32 || x12 == 9 || x12 == 13 || x12 == 10) {
+				p.Expect(p.Pos, 10)
+				break
+			}
+			p.Pos += x13
+			p.Units += uint64(x13)
+			x11++
+			if x11 == 16 {
+				x11 = p.ScanReach(5, x10, x11)
+			}
+		}
+		p.ScanEnd(5, x10, x11)
+		p.Expect(p.Pos, 6)
+		p.Expect(p.Pos, 5)
+		p.Pos = x10
+		goto L4
 	}
 	p.Expect(p.Pos, 10)
 	p.Expect(p.Pos, 6)
 	p.Expect(p.Pos, 5)
-	p.SkipUnits(uint64(2 + (p.Pos - x6)))
-	p.Pos = x6
+	p.SkipUnits(uint64(2 + (p.Pos - x10)))
+	p.Pos = x10
 	goto L4
-L5:
-	if v11, ok = p.Call(rules[6], 0); !ok {
-		goto L10
+L9:
+	if v6, ok = p.Call(rules[6], 0); !ok {
+		goto L5
 	}
-	v2 = v11
+	v2 = v6
 	goto L3
-L10:
+L5:
 	p.Reset(x1)
 L4:
-	if v13, ok = r7(p); !ok {
-		goto L12
+	if v8, ok = r7(p); !ok {
+		goto L7
 	}
-	v2 = v13
+	v2 = v8
 	goto L3
-L12:
+L7:
 	p.Reset(x1)
 	goto fail
 L3:
@@ -976,45 +1004,73 @@ fail:
 
 func e29(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 	var x1 rt.Mark
-	var x5, x7 int
-	var x6 rune
-	var x8, ok bool
+	var ok, x11 bool
+	var x7, x8, x10 int
+	var x9 rune
 	x1 = p.Mark()
-	x5 = p.Pos
+	x7 = p.Pos
+	x8 = 0
 	for {
-		x6, x7, x8 = p.NextOrdinary()
-		if !x8 || !(x6 == 32 || x6 == 9 || x6 == 13 || x6 == 10) {
+		x9, x10, x11 = p.NextOrdinary()
+		if !x11 || !(x9 == 32 || x9 == 9 || x9 == 13 || x9 == 10) {
 			break
 		}
-		p.Pos = p.Pos + x7
+		p.Pos = p.Pos + x10
+		x8++
 	}
 	if !(!p.HasCharOrdinary(45, false) && p.Depth+1 <= p.MaxDepth) {
-		p.Pos = x5
-		goto L4
+		p.Pos = x7
+		goto L6
 	}
 	if !(!p.HasCharOrdinary(43, false) && p.Depth+1 <= p.MaxDepth) {
-		p.Pos = x5
-		goto L4
+		p.Pos = x7
+		goto L6
+	}
+	if x8 >= 16 {
+		p.Pos = x7
+		p.SkipUnits(uint64(2))
+		x8 = 0
+		for {
+			if p.Units > p.UnitsCheck {
+				p.PollUnits()
+			}
+			x9, x10, x11 = p.NextOrdinary()
+			if !x11 || !(x9 == 32 || x9 == 9 || x9 == 13 || x9 == 10) {
+				p.Expect(p.Pos, 10)
+				break
+			}
+			p.Pos += x10
+			p.Units += uint64(x10)
+			x8++
+			if x8 == 16 {
+				x8 = p.ScanReach(5, x7, x8)
+			}
+		}
+		p.ScanEnd(5, x7, x8)
+		p.Expect(p.Pos, 6)
+		p.Expect(p.Pos, 5)
+		p.Pos = x7
+		goto L3
 	}
 	p.Expect(p.Pos, 10)
 	p.Expect(p.Pos, 6)
 	p.Expect(p.Pos, 5)
-	p.SkipUnits(uint64(2 + (p.Pos - x5)))
-	p.Pos = x5
+	p.SkipUnits(uint64(2 + (p.Pos - x7)))
+	p.Pos = x7
 	goto L3
-L4:
+L6:
 	if _, ok = q6(p); !ok {
-		goto L9
+		goto L4
 	}
 	goto L2
-L9:
+L4:
 	p.Reset(x1)
 L3:
 	if _, ok = q7(p); !ok {
-		goto L10
+		goto L5
 	}
 	goto L2
-L10:
+L5:
 	p.Reset(x1)
 	goto fail
 L2:
@@ -1742,50 +1798,78 @@ func u5(p *rt.TParser) (any, bool) {
 }
 
 func v5(p *rt.TParser) (any, bool) {
-	var start, x1, x6, x8 int
-	var v, v2, v11, v13 any
-	var x7 rune
-	var x9, ok bool
+	var start, x1, x10, x11, x13 int
+	var v, v2, v6, v8 any
+	var ok, x14 bool
+	var x12 rune
 	start = p.Pos
 	p.Enter()
 	x1 = p.Pos
-	x6 = p.Pos
+	x10 = p.Pos
+	x11 = 0
 	for {
-		x7, x8, x9 = p.NextOrdinary()
-		if !x9 || !(x7 == 32 || x7 == 9 || x7 == 13 || x7 == 10) {
+		x12, x13, x14 = p.NextOrdinary()
+		if !x14 || !(x12 == 32 || x12 == 9 || x12 == 13 || x12 == 10) {
 			break
 		}
-		p.Pos = p.Pos + x8
+		p.Pos = p.Pos + x13
+		x11++
 	}
 	if !(!p.HasCharOrdinary(45, false) && p.Depth+1 <= p.MaxDepth) {
-		p.Pos = x6
-		goto L5
+		p.Pos = x10
+		goto L9
 	}
 	if !(!p.HasCharOrdinary(43, false) && p.Depth+1 <= p.MaxDepth) {
-		p.Pos = x6
-		goto L5
+		p.Pos = x10
+		goto L9
+	}
+	if x11 >= 16 {
+		p.Pos = x10
+		p.SkipUnits(uint64(2))
+		x11 = 0
+		for {
+			if p.Units > p.UnitsCheck {
+				p.PollUnits()
+			}
+			x12, x13, x14 = p.NextOrdinary()
+			if !x14 || !(x12 == 32 || x12 == 9 || x12 == 13 || x12 == 10) {
+				p.Expect(p.Pos, 10)
+				break
+			}
+			p.Pos += x13
+			p.Units += uint64(x13)
+			x11++
+			if x11 == 16 {
+				x11 = p.ScanReach(5, x10, x11)
+			}
+		}
+		p.ScanEnd(5, x10, x11)
+		p.Expect(p.Pos, 6)
+		p.Expect(p.Pos, 5)
+		p.Pos = x10
+		goto L4
 	}
 	p.Expect(p.Pos, 10)
 	p.Expect(p.Pos, 6)
 	p.Expect(p.Pos, 5)
-	p.SkipUnits(uint64(2 + (p.Pos - x6)))
-	p.Pos = x6
+	p.SkipUnits(uint64(2 + (p.Pos - x10)))
+	p.Pos = x10
 	goto L4
-L5:
-	if v11, ok = u6(p); !ok {
-		goto L10
+L9:
+	if v6, ok = u6(p); !ok {
+		goto L5
 	}
-	v2 = v11
+	v2 = v6
 	goto L3
-L10:
+L5:
 	p.Pos = x1
 L4:
-	if v13, ok = s7(p); !ok {
-		goto L12
+	if v8, ok = s7(p); !ok {
+		goto L7
 	}
-	v2 = v13
+	v2 = v8
 	goto L3
-L12:
+L7:
 	p.Pos = x1
 	goto fail
 L3:

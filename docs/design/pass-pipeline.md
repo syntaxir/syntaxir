@@ -118,7 +118,8 @@ flowchart LR
   FL --> FP[Flow passes]
   FP --> VL[vmlower]
   FP --> EL[execlower]
-  EL --> XP[Dialect-independent passes]
+  EL --> TS[trivia-skips]
+  TS --> XP[Dialect-independent passes]
   XP --> LP[Host language passes]
   LP --> PR[Print]
   AM[(Analysis manager)] -.asked for.-> CP
@@ -140,7 +141,12 @@ declarations.
   recording input applies only when no Document is in effect, and a form that hides rule entries applies
   only when the parser is not traced.
 - **`vmlower`**, for the VM, selects bytecode instructions from the Flow stage, and the pipeline ends there.
-- **`execlower`**, for host code generation, converts the Flow stage to the Exec stage completely.
+- **`execlower`**, for host code generation, converts the Flow stage to the Exec stage completely, except for the
+  guards through trivia, which it keeps as calls of the Exec operation `runtime.triviaSkips`.
+- **`trivia-skips`**, a required step after `execlower`, realizes each of those guards in place: it prints the test for
+  the parses that may take it, the read of the run of the trivia, the tests of the terminal's first characters, the
+  walk of the run through its scan site where the run is long enough, the expectations and the units, so that no
+  library call is paid for the guard. The VM realizes the same Flow operation as its instruction `TRIVIAGUARD`.
 - **Dialect-independent passes** run on the Exec stage, in the `codepass` package. They are described in their own
   section below.
 - **Host language passes** legalize and optimize the Exec stage for one host language before it is printed. They are
@@ -482,7 +488,7 @@ diagnosis ask for this; it costs compile time and changes no output.
 
 A run can also **dump** the module as text after a step or after a pass. The `-print-after` flag of the gen command
 takes the names of steps and passes, and `all` for every step and pass but `plan`, and prints to standard error. The
-required steps are `elaborate`, `plan`, `flowlower`, `flow-finish` and `execlower`; each dump is named after the step that
+required steps are `elaborate`, `plan`, `flowlower`, `flow-finish`, `execlower` and `trivia-skips`; each dump is named after the step that
 produced it. `plan` dumps the plan of the program (the entry points, and the route and reach of each rule) only
 when it is named, since it is not a form of the module that the passes change. A dump of
 the Flow or Exec stage prints each function as a listing of Code IR. A pass that did not apply prints nothing, which is

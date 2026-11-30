@@ -123,14 +123,6 @@ type Options struct {
 	// lowers them with flowlower.LowerOutline. A node it holds must be flowlower.Outlinable; the lowering
 	// keeps every node in a function lowered with Observe. Empty, no node is outlined.
 	Outlined map[core.Node]bool
-	// TriviaSkips lowers each guard through trivia that an alternative keeps (Guard.Trivia) as one
-	// operation, flow.triviaSkips, which takes the guard only in a parse that makes no call it does not
-	// count where it happens: not a Document's, not observed, inserting no missing tokens. It is for a
-	// target whose one lowering runs every parse, the VM. Without it the lowering spells the skip out in
-	// Flow operations, taken by every parse that runs the functions except a Document's (Outside) and one
-	// that inserts missing tokens: the observed parses of the other targets run traced copies, which keep
-	// no guard through trivia.
-	TriviaSkips bool
 	// Guarded holds the alternatives of the choices of the module that keep their guard (core.Alt.Guard),
 	// which the pass dispatch chooses (flowplan.Dispatching): the lowering skips such an alternative when
 	// the next character cannot begin it, making what its Guard says. Every other alternative is tried.
@@ -146,8 +138,8 @@ type Guard struct {
 	// Outside reports that only a parse that is not a Document's takes the guard: a Document parse
 	// evaluates the alternative (flow.inDocument).
 	Outside bool
-	// Trivia reports that the guard is the alternative's guard through trivia (core.Alt.Trivia),
-	// whose skip makes the events of its calls and of the run of the trivia (flow.skipUnits), and
-	// whose Calls is empty.
+	// Trivia reports that the guard is the alternative's guard through trivia (core.Alt.Trivia), which
+	// the lowering keeps as one operation, flow.triviaSkips: the operation tells the parses that take
+	// it and makes the events of the calls and of the walk of the trivia. Its Calls is empty.
 	Trivia bool
 }

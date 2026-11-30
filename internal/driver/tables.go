@@ -80,7 +80,7 @@ var suspendConfig = pipe.RegisterDerive(plandata.PlannedIR, &pipe.Derive[plandat
 // to the table at the Flow stage, which its postcondition verifies. The Flow passes run on each
 // function of the module, pass by pass (pipe.PerFunc), and flow-finish ends each function, also after a
 // failed pass. The conversion execlower converts the module to the Exec stage, which its
-// postcondition verifies; the Exec passes that every target runs and then those of target run on each
+// postcondition verifies, and trivia-skips realizes its guards through trivia in place; the Exec passes that every target runs and then those of target run on each
 // function, the latter as a lowered function (execdata.LoweredFuncs), which keeps what the printers
 // print: the function in its module with its variables (execdata.Lowered.Keeps). Every pass keeps the
 // functions of the plan in the module, which the lenses of the module check (plandata.Table.With).
@@ -89,7 +89,7 @@ var suspendConfig = pipe.RegisterDerive(plandata.PlannedIR, &pipe.Derive[plandat
 // the module it makes shares the Core nodes and rules with the Core module, which the passes and
 // flow-finish read and never change (flow.Forms).
 func lowering(flowTarget flowpass.Target, target targetPipeline) pipe.Pipeline[plandata.Planned, *plandata.Table[code.Exec]] {
-	exec := pipe.Then(pipe.Of(execlower.Lowering), pipe.Within(plandata.ExecModule, pipe.Then(
+	exec := pipe.Then3(pipe.Of(execlower.Lowering), pipe.Of(execlower.TriviaSkips), pipe.Within(plandata.ExecModule, pipe.Then(
 		pipe.PerFunc(code.ExecFuncs, pipe.Slot(ExecSlot, pipe.Seq(code.ExecStage, codepass.Passes...))),
 		pipe.PerFunc(execdata.LoweredFuncs, pipe.Slot(TargetSlot, target)))))
 	lower := pipe.Then(pipe.Of(flowlower.Lowering), pipe.Of(flowplan.Resumable))

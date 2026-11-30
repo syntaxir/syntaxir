@@ -79,7 +79,7 @@ func (tb *tables) guard(f *core.First) prim.Guard {
 
 // trivia returns the immediate of the guard through trivia g.
 func (tb *tables) trivia(g *core.TriviaGuard) prim.TriviaGuard {
-	t := prim.TriviaGuard{Calls: len(g.Calls), Scan: tb.class(g.Scan)}
+	t := prim.TriviaGuard{Calls: len(g.Calls), Scan: tb.class(g.Scan), Site: g.Site}
 	for i := range g.Terms {
 		t.Terms = append(t.Terms, tb.guard(&g.Terms[i]))
 	}

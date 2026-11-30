@@ -705,20 +705,24 @@ func (vm *Program) guardFails(p *state.Parser, g bytecode.FlowGuardOf, ch rune, 
 // events of its evaluation (flow.triviaSkips). Only the inlined family takes the guard: a Document's
 // parse memoizes the calls on the way and an observed one reports them, and the program runs both. It
 // reads the run of the trivia from the position, as the scan reads it, and the character after it, as
-// each term reads it, without advancing; where no term can begin there, it records the expectation of
-// the class and of each term where the run stops, and counts one unit for each call on the way and
-// the position units of the run.
+// each term reads it, without advancing; where no term can begin there, it counts one unit for each
+// call on the way, makes the walk of the run as the scan makes it, records the expectation of the
+// class and of each term where the run stops, and leaves the position where it was. A run as long as
+// the hot span of scan sites at a scan site is walked as FlowScanReachAt and FlowScanEndAt walk it,
+// with the records and the state of the site; a shorter run touches no state of the site, so
+// counting its position units is its walk.
 func (vm *Program) triviaSkips(p *state.Parser, x bytecode.FlowTriviaOf) bool {
 	if !vm.inlined || p.Inserting() || p.Depth+x.Depth > p.MaxDepth {
 		return false
 	}
-	start := p.Pos
+	start, count := p.Pos, 0
 	for {
 		ch, size, ok := p.Peek()
 		if !ok || !vm.has(p, int32(x.Scan.Class), ch) {
 			break
 		}
 		p.Pos += size
+		count++
 	}
 	var ch rune
 	var more, read bool
@@ -738,6 +742,28 @@ func (vm *Program) triviaSkips(p *state.Parser, x bytecode.FlowTriviaOf) bool {
 			p.Pos = start
 			return false
 		}
+	}
+	if span := p.Tuning().ScanHotSpan(); x.Site != 0 && count >= span {
+		p.Pos = start
+		p.SpendN(uint64(x.Calls))
+		n := 0
+		for {
+			ch, size, ok := p.Peek()
+			if !ok || !vm.has(p, int32(x.Scan.Class), ch) {
+				expect(p, x.Scan.Expect)
+				break
+			}
+			p.Advance(size)
+			if n++; n == span {
+				n = p.ScanReach(x.Site, start, n)
+			}
+		}
+		p.ScanEnd(x.Site, start, n)
+		for i := range x.Terms {
+			expect(p, x.Terms[i].Expect)
+		}
+		p.Pos = start
+		return true
 	}
 	expect(p, x.Scan.Expect)
 	for i := range x.Terms {

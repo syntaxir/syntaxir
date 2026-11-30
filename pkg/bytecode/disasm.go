@@ -268,7 +268,11 @@ func (m *Module) flowImm(k FlowImm, v any, str func(int) string) string {
 	case FlowAnchorTestOf:
 		parts = append(parts, m.flowImm(FlowImmAnchor, x.Anchor, str), m.flowImm(FlowImmExpect, x.Expect, str))
 	case FlowTriviaOf:
-		parts = append(parts, fmt.Sprintf("calls=%d depth=%d scan=[%s] terms=[", x.Calls, x.Depth, m.flowImm(FlowImmClassTest, x.Scan, str)))
+		site := ""
+		if x.Site != 0 {
+			site = fmt.Sprintf(" site=%d", x.Site)
+		}
+		parts = append(parts, fmt.Sprintf("calls=%d depth=%d scan=[%s]%s terms=[", x.Calls, x.Depth, m.flowImm(FlowImmClassTest, x.Scan, str), site))
 		for i, t := range x.Terms {
 			var g string
 			if t.Lit {

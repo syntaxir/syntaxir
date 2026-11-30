@@ -252,8 +252,8 @@ func TestFlowBodyEncoding(t *testing.T) {
 		{"two bodies of a rule", two, "Flow bodies of rule 1 after rule 1, not in increasing rule order"},
 		{"bodies out of rule order", swapped, "Flow bodies of rule 0 after rule 1, not in increasing rule order"},
 		// TRIVIAGUARD to r2 (zigzag 4) of 2 calls (4), depth 1 (2), the class 0 with the expectation 0
-		// and no message, and a count of 127 terms, which the data does not hold.
-		{"terms of a trivia guard past the data", one(byte(bytecode.FlowTriviaGuard), 4, 4, 2, 0, 0, 0, 0x7f), "count 127 exceeds data"},
+		// and no message, no scan site (0), and a count of 127 terms, which the data does not hold.
+		{"terms of a trivia guard past the data", one(byte(bytecode.FlowTriviaGuard), 4, 4, 2, 0, 0, 0, 0, 0x7f), "count 127 exceeds data"},
 	} {
 		r := &bytecode.Decoder{Data: c.data, Strs: m.Strings}
 		r.ReadModule()
