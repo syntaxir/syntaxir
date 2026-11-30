@@ -701,7 +701,7 @@ func (l *lowerer) node(n core.Node, s *scope, build bool, fail string) code.Expr
 		return l.single(size, build)
 	case *core.Call:
 		ok := l.ok()
-		rc := call(flow.OpCallRule, prim.RuleCall{Rule: n.Rule, Level: n.Level})
+		rc := call(flow.OpCallRule, prim.RuleCall{Rule: n.Rule, Level: n.Level, Left: n.Left})
 		if !build {
 			l.failIf(&code.Set{Dst: []code.Place{{}, {Name: ok}}, Values: []code.Expr{rc}}, code.Not(use(ok)), fail)
 			return null()

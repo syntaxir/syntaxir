@@ -120,6 +120,11 @@ type Policy struct {
 	Memo, Transient bool
 	// Plain reports that the rule is never memoized outside Documents and has no captures.
 	Plain bool
+	// Step reports a step rule of a direct left recursion (elaborate.DecideSteps): a rule called only
+	// from the body of a leader, whose body begins with the left call of the leader. Outside
+	// Documents, observed parses and token insertion, its call from the leader's body leaves out the
+	// generic call protocol, and its left call is answered from the growth of the leader in progress.
+	Step bool
 	// Rec reports that the rule is on a cycle of the call graph: its entries count against the
 	// nesting limit.
 	Rec bool

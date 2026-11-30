@@ -10,5 +10,9 @@ func init() {
 			Tradeoff:  "A direct call of the body against the memo decision, capture frame and generic dispatch of every call",
 			Mechanism: "M050", Record: 153, Backends: pass.Engines | pass.Generated,
 			Witnesses: []string{"guards"}},
+		pass.Flag{Name: DirectLeftCalls, Kind: pass.KindBuild, Default: 1, Doc: "call the steps of a direct left recursion and answer their left calls without the call protocol",
+			Tradeoff:  "A direct call of each step rule and a direct answer of its left call from the growth in progress, against the generic dispatch and the lookup of the growth",
+			Mechanism: "M170", Record: 161, Backends: pass.On(pass.BackendGoNode, pass.BackendGoRecognizer),
+			Witnesses: []string{"calculator, left recursion"}},
 	)
 }

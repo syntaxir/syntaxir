@@ -188,7 +188,7 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 		return fmt.Sprintf("!p.%s(%d, %t) && %s", g.helper("HasChar"), guard.Rune, guard.Fold, depthLimit(guard.Depth))
 	case prim.OpCallRule:
 		x := c.Imm.(prim.RuleCall)
-		return g.ruleCall(g.RuleOf(x.Rule), x.Level)
+		return g.ruleCallAt(g.RuleOf(x.Rule), x.Level, x.Left)
 	case prim.OpIsolate:
 		return "p.Isolate(p.Pos)"
 	case prim.OpUnisolate:

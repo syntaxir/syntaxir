@@ -102,6 +102,8 @@ var mechanisms = []Mechanism{
 		Scope: "Lean typed Go; two or more consecutive classes", Partial: On(BackendTypedGo)},
 	{ID: "M160", Title: "Class Tables", Page: "M160-class-tables.md",
 		Scope: "Lean typed Go; classes of at least the configured number of ranges", Partial: On(BackendTypedGo)},
+	{ID: "M170", Title: "Direct Left-Recursion Steps", Page: "M170-direct-left-recursion-steps.md",
+		Scope: "Step rules of a left-recursion leader whose body is a choice", Partial: On(BackendGoNode, BackendGoRecognizer)},
 	{ID: "R030", Title: "Sparse Seen-Position Storage", Page: "R030-sparse-seen-position-storage.md",
 		Scope: "Seen positions of deferred memoization", Full: Engines | Generated},
 	{ID: "R060", Title: "Chunked Document Input", Page: "R060-chunked-document-input.md",
