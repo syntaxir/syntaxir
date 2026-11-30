@@ -76,7 +76,7 @@ func Verify(m *Module) error {
 		}
 		v.rule = r
 		v.top = topNodes(r.Body)
-		if err := v.scope(r.Scope); err != nil {
+		if err := v.scope(r.Scope, r.FreshFrame); err != nil {
 			return fmt.Errorf("rule %s: %w", r.Name, err)
 		}
 		if err := v.actionExpr(r.Finish.Action, r.Scope); err != nil {
@@ -196,7 +196,12 @@ func slotErr(scope []Slot, slot int, name string) error {
 	return nil
 }
 
-func (v *verifier) scope(scope []Slot) error {
+// scope checks the slots of a scope, whose frames are fresh if fresh: only a scope without slots
+// marks its frames fresh (Rule.FreshFrame), since a frame with slots is always its own.
+func (v *verifier) scope(scope []Slot, fresh bool) error {
+	if fresh && len(scope) > 0 {
+		return fmt.Errorf("scope %v with slots marks its frames fresh", SlotNames(scope))
+	}
 	if !v.m.Typed {
 		return nil
 	}
@@ -259,8 +264,11 @@ func (v *verifier) node(n Node, scope []Slot) error {
 				return fmt.Errorf("scan site %d with maximum %d, a scope, a projection or a skip-run site", n.ScanSite, n.Max)
 			}
 		}
+		if n.FreshFrame && n.Scope == nil {
+			return fmt.Errorf("repetition without a scope of its own marks its frames fresh")
+		}
 		if n.Scope != nil {
-			if err := v.scope(n.Scope); err != nil {
+			if err := v.scope(n.Scope, n.FreshFrame); err != nil {
 				return err
 			}
 			return v.node(n.Body, n.Scope)
@@ -293,8 +301,11 @@ func (v *verifier) node(n Node, scope []Slot) error {
 		if n != v.rule.Body {
 			return fmt.Errorf("operators rule inside the body")
 		}
+		if n.Skip != nil && n.Skip.FreshFrame {
+			return fmt.Errorf("the skip line, which opens no frame, marks its frames fresh")
+		}
 		for _, l := range n.Lines() {
-			if err := v.scope(l.Scope); err != nil {
+			if err := v.scope(l.Scope, l.FreshFrame); err != nil {
 				return err
 			}
 			if err := v.node(l.Body, l.Scope); err != nil {

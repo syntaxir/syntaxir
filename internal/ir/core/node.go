@@ -175,6 +175,9 @@ type Repeat struct {
 	// Scope, if not nil, holds the capture slots of the element's own scope: each iteration has
 	// fresh captures, which the element's value carries.
 	Scope []Slot
+	// FreshFrame reports that each element opens a frame of its own although its scope has no
+	// slots, instead of the shared empty frame (the setting empty-scopes off at the repetition).
+	FreshFrame bool
 	// Project, if not "", is the capture of the element whose values the repetition gathers
 	// (a projected repetition); the element builds no value.
 	Project string
@@ -252,9 +255,12 @@ type OperatorsRule struct {
 
 // OpLine is a line of an Operators Rule: a body with a scope of its own and an optional action.
 type OpLine struct {
-	Body   Node
-	Scope  []Slot
-	Action ActionExpr
+	Body  Node
+	Scope []Slot
+	// FreshFrame reports that each match of the line opens a frame of its own although its scope
+	// has no slots, instead of the shared empty frame (the setting empty-scopes off at the line).
+	FreshFrame bool
+	Action     ActionExpr
 	// Shape is the shape of the line body's value.
 	Shape Shape
 	// Want reports that the line's body builds its value: false for the skip line, for the lines of

@@ -66,6 +66,9 @@ func (p *printer) rule(r *Rule) {
 	if r.Scope != nil {
 		fmt.Fprintf(&p.b, " scope=%v", SlotNames(r.Scope))
 	}
+	if r.FreshFrame {
+		p.b.WriteString(" fresh-frame")
+	}
 	if r.Twin != nil {
 		fmt.Fprintf(&p.b, " twin=%d", r.Twin.ID)
 	}
@@ -144,6 +147,9 @@ func (p *printer) node(n Node, d int) {
 		p.line(d, "repeat %d %d", n.Min, n.Max)
 		if n.Scope != nil {
 			fmt.Fprintf(&p.b, " scope=%v", SlotNames(n.Scope))
+		}
+		if n.FreshFrame {
+			p.b.WriteString(" fresh-frame")
 		}
 		if n.Project != "" {
 			p.b.WriteString(" project=" + n.Project)
@@ -257,6 +263,9 @@ func (p *printer) node(n Node, d int) {
 
 func (p *printer) opLine(d int, head string, l *OpLine) {
 	p.line(d, "%s scope=%v%s", head, SlotNames(l.Scope), shapeString(l.Shape))
+	if l.FreshFrame {
+		p.b.WriteString(" fresh-frame")
+	}
 	if l.Action != nil {
 		p.b.WriteString(" => " + ActionExprString(l.Action))
 	}

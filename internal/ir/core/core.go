@@ -87,6 +87,10 @@ type Rule struct {
 	Want bool
 	// Scope holds the rule's capture slots, in slot order.
 	Scope []Slot
+	// FreshFrame reports that each evaluation of the body opens a frame of its own although the
+	// scope has no slots, instead of the one empty frame that the frames of no slots share (the
+	// setting empty-scopes off at the rule).
+	FreshFrame bool
 	// Finish is how the rule makes its value from its body's value and its captures.
 	Finish Finish
 	Policy Policy
