@@ -77,6 +77,15 @@ func (tb *tables) guard(f *core.First) prim.Guard {
 	return g
 }
 
+// trivia returns the immediate of the guard through trivia g.
+func (tb *tables) trivia(g *core.TriviaGuard) prim.TriviaGuard {
+	t := prim.TriviaGuard{Calls: len(g.Calls), Scan: tb.class(g.Scan)}
+	for i := range g.Terms {
+		t.Terms = append(t.Terms, tb.guard(&g.Terms[i]))
+	}
+	return t
+}
+
 // lit returns the immediate of the literal n.
 func lit(n *core.Lit) prim.Lit { return prim.Lit{Text: n.Text, Fold: n.Fold, Exp: prim.ExpID(n.Exp)} }
 

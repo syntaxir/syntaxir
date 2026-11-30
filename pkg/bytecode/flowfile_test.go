@@ -117,6 +117,8 @@ func flowModule() *bytecode.Module {
 		{Op: bytecode.FlowResumeEnd, Args: []int{4, 2, 0}},
 		{Op: bytecode.FlowResumeFinish, Args: []int{4}},
 		{Op: bytecode.FlowMergeRenamed, Args: []int{1, 6}, Imm: bytecode.FlowExpectOf{Exp: bytecode.FixedExps + 1}},
+		{Op: bytecode.FlowTriviaGuard, Dst: []int{2}, Imm: triviaOf()},
+		{Op: bytecode.FlowTriviaGuardJump, Target: 17, Imm: triviaOf()},
 		{Op: bytecode.FlowReturn, Args: []int{0, 3}},
 	}}
 	return &bytecode.Module{
@@ -132,6 +134,36 @@ func flowModule() *bytecode.Module {
 		Actions: []bytecode.Action{{}},
 		Vars:    []bytecode.VarInfo{{Str: -1}},
 		Flows:   map[int]*bytecode.Flow{0: matchNothing(), 1: f},
+	}
+}
+
+// triviaOf returns the immediate of the guards through trivia of flowModule: two calls, one of them
+// of a recursive rule, the class 0 of the trivia, and a folded literal and the class 0 as terms.
+func triviaOf() bytecode.FlowTriviaOf {
+	return bytecode.FlowTriviaOf{Calls: 2, Depth: 1, Scan: bytecode.FlowClassTestOf{Class: 0, Expect: bytecode.FlowExpectOf{Exp: bytecode.FixedExps + 2}},
+		Terms: []bytecode.FlowTriviaTerm{
+			{Lit: true, Rune: 'x', Fold: true, Expect: bytecode.FlowExpectOf{Exp: bytecode.FixedExps}},
+			{Class: 0, Expect: bytecode.FlowExpectOf{Exp: bytecode.FixedExps + 2}},
+		}}
+}
+
+// triviaAt returns the index of the TRIVIAGUARD of the body f of flowModule.
+func triviaAt(f *bytecode.Flow) int {
+	for i, in := range f.Code {
+		if in.Op == bytecode.FlowTriviaGuard {
+			return i
+		}
+	}
+	panic("no TRIVIAGUARD")
+}
+
+// editTrivia returns an edit of the body of flowModule that changes the immediate of its TRIVIAGUARD
+// with edit.
+func editTrivia(edit func(x *bytecode.FlowTriviaOf)) func(m *bytecode.Module, f *bytecode.Flow) {
+	return func(m *bytecode.Module, f *bytecode.Flow) {
+		x := triviaOf()
+		edit(&x)
+		f.Code[triviaAt(f)].Imm = x
 	}
 }
 
@@ -219,6 +251,9 @@ func TestFlowBodyEncoding(t *testing.T) {
 		{"nil constant 1", one(byte(bytecode.FlowConst), 0, bytecode.ConstNil, 2), "invalid flow constant"},
 		{"two bodies of a rule", two, "Flow bodies of rule 1 after rule 1, not in increasing rule order"},
 		{"bodies out of rule order", swapped, "Flow bodies of rule 0 after rule 1, not in increasing rule order"},
+		// TRIVIAGUARD to r2 (zigzag 4) of 2 calls (4), depth 1 (2), the class 0 with the expectation 0
+		// and no message, and a count of 127 terms, which the data does not hold.
+		{"terms of a trivia guard past the data", one(byte(bytecode.FlowTriviaGuard), 4, 4, 2, 0, 0, 0, 0x7f), "count 127 exceeds data"},
 	} {
 		r := &bytecode.Decoder{Data: c.data, Strs: m.Strings}
 		r.ReadModule()
@@ -391,6 +426,20 @@ func TestFlowBodyValidation(t *testing.T) {
 		{"resumed kind", func(m *bytecode.Module, f *bytecode.Flow) { f.Code[91].Imm = 1 }, "invalid immediate"},
 		{"immediate of a resumed step", func(m *bytecode.Module, f *bytecode.Flow) { f.Code[92].Imm = 1 }, "invalid immediate"},
 		{"unmarked cycle", func(m *bytecode.Module, f *bytecode.Flow) { f.Code[14].Imm = bytecode.FlowCallOf{Rule: 1} }, "rule b is on a cycle of calls but is not marked recursive"},
+		{"trivia guard without calls", editTrivia(func(x *bytecode.FlowTriviaOf) { x.Calls, x.Depth = 0, 0 }), "invalid trivia guard of 0 calls"},
+		{"trivia guard deeper than its calls", editTrivia(func(x *bytecode.FlowTriviaOf) { x.Depth = 3 }), "invalid trivia guard depth 3 of 2 calls"},
+		{"trivia guard depth", editTrivia(func(x *bytecode.FlowTriviaOf) { x.Depth = -1 }), "invalid trivia guard depth -1"},
+		{"trivia scan class", editTrivia(func(x *bytecode.FlowTriviaOf) { x.Scan.Class = 1 }), "class 1 out of range"},
+		{"trivia scan expectation", editTrivia(func(x *bytecode.FlowTriviaOf) { x.Scan.Expect.Exp = -1 }), "expectation -1 out of range"},
+		{"trivia guard without terms", editTrivia(func(x *bytecode.FlowTriviaOf) { x.Terms = nil }), "trivia guard without terms"},
+		{"trivia term class", editTrivia(func(x *bytecode.FlowTriviaOf) { x.Terms[1].Class = 1 }), "class 1 out of range"},
+		{"trivia literal term with a class", editTrivia(func(x *bytecode.FlowTriviaOf) { x.Terms[0].Class = 1 }), "invalid trivia guard term"},
+		{"trivia class term with a character", editTrivia(func(x *bytecode.FlowTriviaOf) { x.Terms[1].Rune = 'a' }), "invalid trivia guard term"},
+		{"trivia folded upper-case term", editTrivia(func(x *bytecode.FlowTriviaOf) { x.Terms[0].Rune = 'X' }), "invalid trivia guard term"},
+		{"trivia surrogate term", editTrivia(func(x *bytecode.FlowTriviaOf) { x.Terms[0].Rune, x.Terms[0].Fold = 0xd800, false }), "invalid trivia guard term"},
+		{"trivia term expectation", editTrivia(func(x *bytecode.FlowTriviaOf) { x.Terms[1].Expect.Exp = bytecode.FixedExps + 3 }), "expectation 8 out of range"},
+		{"trivia kind", func(m *bytecode.Module, f *bytecode.Flow) { f.Code[triviaAt(f)].Imm = bytecode.FlowGuardOf{} }, "invalid immediate"},
+		{"trivia jump kind", func(m *bytecode.Module, f *bytecode.Flow) { f.Code[triviaAt(f)+1].Imm = nil }, "invalid immediate"},
 	} {
 		m := flowModule()
 		c.edit(m, m.Flows[1])

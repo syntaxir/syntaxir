@@ -273,6 +273,10 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 				expect(p, x.Expect)
 				pc = in.Target
 			}
+		case bytecode.FlowTriviaGuardJump:
+			if vm.triviaSkips(p, in.Imm.(bytecode.FlowTriviaOf)) {
+				pc = in.Target
+			}
 		case bytecode.FlowAssertJump:
 			x := in.Imm.(bytecode.FlowAnchorTestOf)
 			if !atAnchor(p, x.Anchor) {
@@ -345,6 +349,8 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 			fr.set(in.Dst[0], vm.guardFails(p, in.Imm.(bytecode.FlowGuardOf), regs[in.Args[0]].(rune), regs[in.Args[1]].(bool)))
 		case bytecode.FlowGuardLit:
 			fr.set(in.Dst[0], litGuardFails(p, in.Imm.(bytecode.FlowLitGuardOf)))
+		case bytecode.FlowTriviaGuard:
+			fr.set(in.Dst[0], vm.triviaSkips(p, in.Imm.(bytecode.FlowTriviaOf)))
 		case bytecode.FlowExpect:
 			p.Expect(regs[in.Args[0]].(int), expID(in.Imm.(bytecode.FlowExpectOf)))
 		case bytecode.FlowCall, bytecode.FlowCallJump:
@@ -693,6 +699,54 @@ func (vm *Program) scanClass(p *state.Parser, fr *flowRun, in *bytecode.FlowInst
 func (vm *Program) guardFails(p *state.Parser, g bytecode.FlowGuardOf, ch rune, ok bool) bool {
 	hit := ok && vm.has(p, int32(g.Class), ch)
 	return !hit && p.Depth+g.Depth <= p.MaxDepth
+}
+
+// triviaSkips reports whether the guard through trivia x skips its alternative, and then makes the
+// events of its evaluation (flow.triviaSkips). Only the inlined family takes the guard: a Document's
+// parse memoizes the calls on the way and an observed one reports them, and the program runs both. It
+// reads the run of the trivia from the position, as the scan reads it, and the character after it, as
+// each term reads it, without advancing; where no term can begin there, it records the expectation of
+// the class and of each term where the run stops, and counts one unit for each call on the way and
+// the position units of the run.
+func (vm *Program) triviaSkips(p *state.Parser, x bytecode.FlowTriviaOf) bool {
+	if !vm.inlined || p.Inserting() || p.Depth+x.Depth > p.MaxDepth {
+		return false
+	}
+	start := p.Pos
+	for {
+		ch, size, ok := p.Peek()
+		if !ok || !vm.has(p, int32(x.Scan.Class), ch) {
+			break
+		}
+		p.Pos += size
+	}
+	var ch rune
+	var more, read bool
+	for i := range x.Terms {
+		t := &x.Terms[i]
+		var hit bool
+		if t.Lit {
+			_, hit = p.MatchChar(t.Rune, t.Fold)
+		} else {
+			if !read {
+				ch, _, more = p.Peek()
+				read = true
+			}
+			hit = more && vm.has(p, int32(t.Class), ch)
+		}
+		if hit {
+			p.Pos = start
+			return false
+		}
+	}
+	expect(p, x.Scan.Expect)
+	for i := range x.Terms {
+		expect(p, x.Terms[i].Expect)
+	}
+	run := p.Pos - start
+	p.Pos = start
+	p.SpendN(uint64(x.Calls + run))
+	return true
 }
 
 // litGuardFails reports whether the guard g of a literal fails (flow.guardLitFails): the input at the

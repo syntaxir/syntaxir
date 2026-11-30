@@ -43,6 +43,7 @@ var statementPatterns = []pattern{
 	{Name: "guardJump", Ops: 2, Saved: 3, Stmts: guardJump},
 	{Name: "guardLitJump", Ops: 2, Saved: 3, Stmts: guardLitJump},
 	{Name: "assertJump", Ops: 2, Saved: 3, Stmts: assertJump},
+	{Name: "triviaGuardJump", Ops: 1, Saved: 1, Stmts: triviaGuardJump},
 	{Name: "matchLitJump", Ops: 1, Saved: 1, Stmts: func(s *flowSel, list []code.Stmt) (int, func() error) {
 		return testedJump(s, list, flowpkg.OpMatchLit, bytecode.FlowMatchLitJump, func(c *code.Call) (any, error) { return s.litOf(c.Imm.(prim.Lit)), nil })
 	}},
@@ -375,6 +376,28 @@ func guardLitJump(s *flowSel, list []code.Stmt) (int, func() error) {
 		}
 		imm := bytecode.FlowLitGuardTestOf{Guard: guard, Expect: s.expectOf(exp)}
 		s.jumpTo(s.emit(bytecode.FlowInstr{Op: bytecode.FlowGuardLitJump, Imm: imm}), label, cont)
+		return nil
+	}
+}
+
+// triviaGuardJump matches a guard through trivia that leaves where it skips:
+//
+//	if flow.triviaSkips(T) { exit L }
+func triviaGuardJump(s *flowSel, list []code.Stmt) (int, func() error) {
+	test, ok := list[0].(*code.If)
+	if !ok || test.Init != nil || test.Else != nil {
+		return 0, nil
+	}
+	g := callOf(test.Cond, flowpkg.OpTriviaSkips)
+	if g == nil || len(g.Args) != 0 {
+		return 0, nil
+	}
+	label, cont, ok := onlyJump(test.Then)
+	if !ok {
+		return 0, nil
+	}
+	return 1, func() error {
+		s.jumpTo(s.emit(bytecode.FlowInstr{Op: bytecode.FlowTriviaGuardJump, Imm: s.triviaOf(g.Imm.(prim.TriviaGuard))}), label, cont)
 		return nil
 	}
 }

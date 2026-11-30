@@ -361,6 +361,17 @@ const (
 	// FlowResetMissing drops the insertions on the current path after the first int Args[0]
 	// (flow.resetMissing).
 	FlowResetMissing
+	// FlowTriviaGuard sets Dst[0] to whether the guard through trivia of the immediate FlowTriviaOf
+	// skips its alternative, and then makes the events of its evaluation (flow.triviaSkips): only in
+	// a parse that observes and memoizes no call and inserts no missing tokens, where the nesting
+	// limit allows the immediate's depth, it reads the run of the class of the trivia from the
+	// position and, where no term can begin after it, records the expectation of the class and of
+	// each term in order where the run stops and counts one unit for each call on the way and the
+	// position units of the run. It leaves the position where it was.
+	FlowTriviaGuard
+	// FlowTriviaGuardJump tests the guard through trivia of the immediate FlowTriviaOf as
+	// FlowTriviaGuard does, and continues at the target where it skips.
+	FlowTriviaGuardJump
 )
 
 // FlowImm is the kind of immediate of an operation.
@@ -428,6 +439,8 @@ const (
 	FlowImmLitNode
 	// FlowImmInsertion is a FlowInsertionOf.
 	FlowImmInsertion
+	// FlowImmTrivia is a FlowTriviaOf.
+	FlowImmTrivia
 )
 
 // FlowShape is what the instructions of an operation hold: the number of destination and argument
@@ -553,6 +566,8 @@ var FlowShapes = [...]FlowShape{
 	FlowMissingScopeEnd: {Name: "MISSINGSCOPEEND", Args: 1},
 	FlowMissingLen:      {Name: "MISSINGLEN", Dst: 1},
 	FlowResetMissing:    {Name: "RESETMISSING", Args: 1},
+	FlowTriviaGuard:     {Name: "TRIVIAGUARD", Dst: 1, Imm: FlowImmTrivia},
+	FlowTriviaGuardJump: {Name: "TRIVIAGUARDJUMP", Target: true, Imm: FlowImmTrivia},
 }
 
 // Shape returns the shape of o; ok is false for an operation that does not exist.
@@ -705,6 +720,28 @@ type FlowGuardTestOf struct {
 // expectation recorded when it fails.
 type FlowLitGuardTestOf struct {
 	Guard  FlowLitGuardOf
+	Expect FlowExpectOf
+}
+
+// FlowTriviaOf is the immediate of FlowTriviaGuard and FlowTriviaGuardJump, the guard through trivia
+// of an alternative: Calls is the number of calls on the way to the trivia, at least one, and Depth
+// the number of those of recursive rules, which the nesting limit must allow; Scan is the class of
+// the run of the trivia and the expectation recorded where the run stops, as FlowMatchClass takes
+// them; Terms are the first characters of the terminal after the run, at least one, in order.
+type FlowTriviaOf struct {
+	Calls, Depth int
+	Scan         FlowClassTestOf
+	Terms        []FlowTriviaTerm
+}
+
+// FlowTriviaTerm is a term of a FlowTriviaOf: the first character of a literal (Lit: Rune, folded
+// as FlowLitGuardOf folds it) or a class (Class, an index of Module.Classes), and the expectation
+// recorded for it where the skip records them.
+type FlowTriviaTerm struct {
+	Lit    bool
+	Rune   rune
+	Fold   bool
+	Class  int
 	Expect FlowExpectOf
 }
 

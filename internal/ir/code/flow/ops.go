@@ -163,6 +163,7 @@ const (
 	OpInClass         = "flow.inClass"
 	OpGuardFails      = "flow.guardFails"
 	OpGuardLitFails   = "flow.guardLitFails"
+	OpTriviaSkips     = "flow.triviaSkips"
 	OpAtAnchor        = "flow.atAnchor"
 	OpAtEnd           = "flow.atEnd"
 	OpSkipTerminal    = "flow.skipTerminal"
@@ -489,6 +490,16 @@ loading the input costs; in a Document parse it records how far the parse examin
 guard counts no compute unit: it examines the next character without advancing, which is no event
 (spec/runtime/parsing.md#compute-units).`}),
 		"the guard (prim.Guard)", immOf[prim.Guard]())
+	withImm(op(&code.Op{Name: OpTriviaSkips, Results: []code.Type{b}, Reads: pos, Writes: []string{State}, NoReturn: true, Cost: plus(unit, QStream),
+		Contract: `Reports that the guard through trivia of the immediate skips its alternative, and then makes the events of
+its evaluation (spec/runtime/parsing.md#evaluations-of-rules). In a parse that keeps every call (a Document's, an
+observed one) or inserts missing tokens, or where the nesting limit does not allow the guard's depth of calls, it
+reports false and does nothing. Otherwise it reads the run of the class of the trivia from the position, as the
+scan reads it, and the character after the run, as each term reads it; where no term can begin there, it records
+the expectation of the class and of each term in order where the run stops, counts one unit for each call on the
+way and the position units of the run, checks the counter, and reports true. It leaves the position where it was.
+It is the guard of a lowering with logical units whose functions every parse runs (lowerdata.Options.TriviaSkips).`}),
+		"the guard through trivia (prim.TriviaGuard)", immOf[prim.TriviaGuard]())
 	withImm(op(&code.Op{Name: OpAtAnchor, NoReturn: true, Results: []code.Type{b}, Reads: pos, Cost: unit,
 		Contract: "Reports whether the position is at a beginning anchor. It counts no compute unit: it examines the input before the position, without advancing.", Laws: []string{pure}}), "the anchor (prim.Anchor)", immOf[prim.Anchor]())
 	withImm(op(&code.Op{Name: OpAtEnd, NoReturn: true, Results: []code.Type{b}, Reads: pos, Cost: unit,
@@ -643,7 +654,7 @@ is how the input arrives, and a stream charges what the batch parse of the same 
 // stream keeps the unit before its commit point (streamCommit), so a look-behind needs no demand. An end anchor
 // (flow.atEnd) reads at the position, so it is one of them.
 var readsInput = map[string]bool{
-	OpPeek: true, OpHasLit: true, OpMatchLit: true, OpMatchClass: true, OpGuardLitFails: true,
+	OpPeek: true, OpHasLit: true, OpMatchLit: true, OpMatchClass: true, OpGuardLitFails: true, OpTriviaSkips: true,
 	OpSkipTerminal: true, OpSkipClasses: true, OpSkipVisit: true, OpScanReach: true, OpAtEnd: true,
 }
 

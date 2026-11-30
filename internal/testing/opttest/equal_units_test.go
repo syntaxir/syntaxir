@@ -127,3 +127,63 @@ func TestTriviaGuardsAtTheNestingLimit(t *testing.T) {
 		}
 	}
 }
+
+// TestTriviaGuardsInLoadedModules checks the guards through trivia of a compiled grammar: the module of
+// the default build holds TRIVIAGUARD instructions and the module of the build without the setting
+// none, and each, written to a file and loaded, parses and recognizes every input of the corpus case
+// on both VMs with the result, the expectations and the units of the other: the module without them
+// evaluates the alternatives.
+func TestTriviaGuardsInLoadedModules(t *testing.T) {
+	t.Parallel()
+	off, err := pass.Settings{}.With(corepass.PassTriviaGuards, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range codegentest.EqualUnitsCases() {
+		if c.Name != "calculator, left recursion" && c.Name != "long trivia chain" {
+			continue
+		}
+		g, err := compiletest.Parse(c.Src)
+		if err != nil {
+			t.Fatalf("%s: %v", c.Name, err)
+		}
+		var runs [2]string
+		for k, s := range []pass.Settings{{}, off} {
+			prog, err := entry.Compile(g, entry.Options{Settings: s})
+			if err != nil {
+				t.Fatalf("%s: %v", c.Name, err)
+			}
+			var out []byte
+			// A file holds the module of one mode: the parse mode's parses, the recognize mode's
+			// recognizes.
+			for _, recognize := range []bool{false, true} {
+				mode := engine.CompiledParse
+				if recognize {
+					mode = engine.CompiledRecognize
+				}
+				data, err := prog.Marshal("", mode)
+				if err != nil {
+					t.Fatalf("%s: %v", c.Name, err)
+				}
+				loaded, _, err := engine.LoadProgram(data)
+				if err != nil {
+					t.Fatalf("%s: %v", c.Name, err)
+				}
+				if has, want := strings.Contains(loaded.Module().Disassemble(), "TRIVIAGUARD"), k == 0; has != want {
+					t.Fatalf("%s: the loaded %v module of settings %v holds TRIVIAGUARD: %t, want %t", c.Name, mode, s, has, want)
+				}
+				for _, in := range c.Inputs {
+					for _, b := range []engine.Backend{engine.Bytecode, engine.BytecodeIterative} {
+						var units uint64
+						n, err := loaded.ParseWith("", in, engine.ParseOptions{Backend: b, Expectations: true, Recognize: recognize, ComputeReport: &units})
+						out = fmt.Appendf(out, "\n%q %v recognize=%t: %s units=%d", in, b, recognize, codegentest.ResultJSON(n, err), units)
+					}
+				}
+			}
+			runs[k] = string(out)
+		}
+		if runs[0] != runs[1] {
+			t.Errorf("%s: the loaded module without guards through trivia parses otherwise\n on  %s\n off %s", c.Name, runs[0], runs[1])
+		}
+	}
+}

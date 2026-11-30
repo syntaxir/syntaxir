@@ -71,6 +71,7 @@ const (
 	OpInClass         = "runtime.inClass"
 	OpGuardFails      = "runtime.guardFails"
 	OpGuardLitFails   = "runtime.guardLitFails"
+	OpTriviaSkips     = "runtime.triviaSkips"
 	OpAtAnchor        = "runtime.atAnchor"
 	OpAtEnd           = "runtime.atEnd"
 	OpSkipTerminal    = "runtime.skipTerminal"
@@ -179,6 +180,7 @@ var imms = map[string]reflect.Type{
 	OpInClass:         reflect.TypeFor[ClassID](),
 	OpGuardFails:      reflect.TypeFor[Guard](),
 	OpGuardLitFails:   reflect.TypeFor[Guard](),
+	OpTriviaSkips:     reflect.TypeFor[TriviaGuard](),
 	OpAtAnchor:        reflect.TypeFor[Anchor](),
 	OpAtEnd:           reflect.TypeFor[Anchor](),
 	OpSkipTerminal:    reflect.TypeFor[TerminalProgram](),

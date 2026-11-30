@@ -26,7 +26,10 @@ unit for each call on the way and the position units of the run, the expectation
 of each term where the run stops, and nothing in the memo. Documents, observed parses and parses
 that insert tokens evaluate the alternative.
 
-The closure takes the guard: it tests it before it tries the alternative.
+The closure tests the guard before it tries the alternative. The virtual machines run one table for
+every parse, so the guard is one instruction (`TRIVIAGUARD`, or `TRIVIAGUARDJUMP` before a jump),
+which takes it only in a parse from scratch that is not observed and inserts no tokens; a module
+compiled without the setting has no such instruction and evaluates the alternatives.
 
 ## Reproduction
 
@@ -41,7 +44,9 @@ a terminal that is not a literal, a class or a choice of them. The engine tests 
 results, expectations and compute units of every engine with the setting on and off on the
 equal-units corpus, in plain, traced and Document parses, with the statistics of the Document,
 which counts the evaluations, and do the same with a small nesting limit on nestings that reach it,
-below the limit, at it and one past it.
+below the limit, at it and one past it. The loaded-module test writes the modules of both builds to
+files, checks that only the module of the default build holds the instruction, and compares what
+both parse and recognize on the two virtual machines.
 
 ## Axes Measured
 
