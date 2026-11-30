@@ -14,10 +14,15 @@ splits into two parts:
 - **The parser's own work.** Calls, memo, growths, expectations and scans.
 
 Record 084 takes up the first part. Record 083 removes part of the second. This record measures the split, sets a
-budget for each part that reaches 2.0, and plans the work on the parser's own code that the budget still needs.
-That work is: rule calls charged in bulk where their events are fixed, a call protocol printed for each rule, and
-leaf rules inlined. Every mechanism keeps the [compute units](../../../spec/runtime/parsing.md#compute-units) of the
-plain evaluation, by the equivalence of record 083.
+budget for each part, and names the work on the parser's own code that each workload needs to fit it:
+
+- **Left recursion:** rule calls charged in bulk where their events are fixed (record 086), a call protocol printed
+  for each rule, and leaf rules inlined.
+- **Operators Rule:** the operator selection of the longest match, and its expectations.
+- **CSV:** the preparation of the input, and the scans of the fields.
+
+Every mechanism keeps the [compute units](../../../spec/runtime/parsing.md#compute-units) of the plain evaluation, by
+the equivalence of record 083.
 
 ## Measurements
 
@@ -26,6 +31,10 @@ plain evaluation, by the equivalence of record 083.
 A generated parser also prints `Recognize`. It makes the same calls with the same units, through value-free twins of
 the rules, and builds no tree. The time of `Recognize` is therefore the parser's own work. The difference from `Parse`
 is the cost of the tree.
+
+On left recursion, `Recognize` is not purely the parser's own work. The rules of left-recursion cycles have no
+value-free twin, so it still builds some values: 0.25 MB per parse, against 10.06 MB for `Parse`. Its time therefore
+slightly overstates the parser's own work, and the tree's share is at least what the table shows.
 
 The table gives the medians of three interleaved runs of 60 parses each. The machine was loaded (load average about
 35), so the times are indicative. The bytes and allocations per parse are deterministic.
@@ -108,14 +117,22 @@ Conditions, beyond those of record 083's Mechanism C:
 - the fragment's expectations are the fixed set that the pattern records at known positions;
 - no lookahead of the fragment reads a growing result.
 
-The proof obligation is the one of record 083. The bulk charge must equal the sum of the events in the same order
-wherever a check of the counter can observe the difference. The [checks of the
-counter](../../../spec/runtime/parsing.md#checks-and-interruptions) make the decision independent of where the checks
-sit, so a sum checked once after the fragment is enough.
+The proof obligation is the one of record 083. Bulk charging removes calls, not checks. The [checks of the
+counter](../../../spec/runtime/parsing.md#checks-and-interruptions) stay where the plain evaluation of the fragment
+makes them:
 
-Expected effect on left recursion: 15–25 of the 25 calls per term stop running as calls. This is the only lever
-in this record that reaches the 4–7 times cut. It needs a record of its own once Mechanism C is measured: the pattern
-analysis, the memo emulation and the fallback are each large.
+- at each step of a growth;
+- at the entry of each call of a rule on a cycle that the fragment replaces;
+- at each back-edge of a loop, and after each chunk of a scan.
+
+Before each check, the fragment adds the units of the events up to that point. Between two checks, the units stay
+within the bound K of the specification. The limit decision is therefore the plain evaluation's at every point
+inside a run. The tests set limits that fall inside a run.
+
+Expected effect on left recursion: 15–25 of the 25 calls per term stop running as calls. This is unsupported until
+Mechanism C of record 083 is measured; record 086 states what has to be measured. This is the only lever
+in this record that reaches the 4–7 times cut. Record 086 designs it, because the pattern analysis, the
+memo emulation and the fallback are each large. It is implemented right after Mechanism C is measured.
 
 ### A Call Protocol Printed for Each Rule
 
@@ -140,25 +157,49 @@ A rule that is not memoized, calls no rule and has no captures can be printed in
 and its nesting counted as record 076 requires of inlining. `number` qualifies (26,642 calls). `ws` is already a
 direct function, so inlining it saves only the function call. Expected effect: a few percent of the parser's work.
 
+### Operator Selection of the Operators Rule
+
+On the Operators Rule, `Recognize` spends 58% of its samples in the longest match of operators, including 23% in its
+own code. It also spends about 9% recording expectations, and about 8% resetting the position after failed candidates.
+The longest match tries each operator that can follow, and keeps the longest that matches. A table that decides the
+operator candidates from the next characters selects the longest in one pass, without resetting between candidates.
+It still counts the units of each candidate that the plain evaluation tries, and records their expectations.
+Recording only where it can change the reported expectations, as the specification allows before the farthest
+failure, also cuts the expectation work.
+
+Expected effect: 20–35% of the parser's work on the Operators Rule.
+
+### Input Preparation and Field Scans of CSV
+
+On CSV, `Recognize` spends about 28% of its samples preparing the input: decoding code points and counting them, in two
+passes. A single pass, or a fast path for input that is all ASCII, removes most of it. The scans of fields take most of
+the rest, one character and one check at a time. A scan with a fast path for ASCII classes, which counts its units in
+chunks as scans already may, cuts it further.
+
+Expected effect: 30–45% of the parser's work on CSV.
+
 ## Expected Results
 
 These are estimates. Each mechanism is measured in a timing window when it lands.
 
-| Workload | Parser now | Record 083 | Printed calls | Leaf inlining | Bulk charges | Parser after |
+| Workload | Parser now | Record 083 | Printed calls | Leaf inlining | Workload lever | Parser after |
 |:--|--:|--:|--:|--:|--:|--:|
-| Left recursion | 10.2 ms | −10–15% | −10–20% | −2–5% | −50–70% | 2.0–4.0 ms |
-| Operators Rule | 5.0 ms | — | −10–20% | −2–5% | — | 3.8–4.4 ms |
-| CSV | 1.39 ms | — | −10–20% | — | — | 1.1–1.25 ms |
+| Left recursion | 10.2 ms | −8–23% | −10–20% | −2–5% | bulk charges −50–70% (unsupported) | 1.8–4.1 ms |
+| Operators Rule | 5.0 ms | — | −10–20% | −2–5% | operator selection −20–35% | 2.5–3.5 ms |
+| CSV | 1.39 ms | — | −10–20% | — | input and scans −30–45% | 0.6–0.9 ms |
 
-With record 084's estimate for the tree:
+Record 083 estimates 5–15% of the parse. All of it falls in the parser's own work: 0.8–2.4 ms of 10.2 ms, or 8–23%.
+The bulk-charge figure is unsupported until Mechanism C is measured.
 
-- **Left recursion:** about 3.7–6.8 ms, or 1.7–3.1 times `go/parser`. 2.0 is reached only near the favorable end of
-  the bulk charges and of record 084.
-- **Operators Rule:** about 4.6–5.7 ms, or 2.1–2.6 times. It also needs the operator terminals of the candidates that
-  the longest match discards to stop being built: about 18,000 of its nodes are built and dropped. That is proposed to
-  record 084 as lazy operator terminals.
-- **CSV:** about 1.6–2.15 ms, or 2.0–2.7 times. It needs the favorable end of record 084, plus cheaper scans of the
-  fields.
+The tree shares measured here are 35% of `Parse` on left recursion, 34% on the Operators Rule and 56% on CSV. Record
+084's projections are to use these shares. With record 084's estimate for the tree:
+
+- **Left recursion:** about 3.5–6.9 ms, or 1.6–3.2 times `go/parser`. 2.0 is reached only near the favorable end of
+  the bulk charges and of record 084. Record 086 sets the bulk charges' own budget to reach it.
+- **Operators Rule:** about 3.3–4.8 ms, or 1.5–2.2 times. Reaching 2.0 also needs the operator terminals of the
+  candidates that the longest match discards to stop being built: about 18,000 of its nodes are built and dropped.
+  That is proposed to record 084 as lazy operator terminals.
+- **CSV:** about 1.1–1.8 ms, or 1.4–2.25 times. It reaches 2.0 unless record 084 lands at its unfavorable end.
 
 ## Decisions for the Owner
 
@@ -166,13 +207,12 @@ With record 084's estimate for the tree:
    1. record 083;
    2. calls printed for each rule;
    3. inlining of leaf rules;
-   4. bulk charges, with a record of their own after Mechanism C is measured.
-   - *Recommendation:* approve. The order runs from the smallest proof obligation to the largest.
-2. **Left recursion's target.** Under exact units, left recursion reaches 2.0 only if bulk charges remove most of its
-   calls. The alternatives:
-   - **(a)** Keep 2.0 and do the bulk charges in this year's plan. *Recommended.* It is the only route to 2.0 that
-     keeps units exact, and the gap is quantified.
-   - **(b)** Keep 2.0 for the Operators Rule and CSV, and track left recursion against it without a date.
+   4. bulk charges (record 086), right after Mechanism C of record 083 is measured.
+
+   Every Credibility target is to be reached by the end of 2026 with no cut of scope. So the bulk charges are part
+   of this year's plan, and left recursion keeps the target of 2.0.
+   - *Recommendation:* approve. The order runs from the smallest proof obligation to the largest, and each step is
+     measured before the next.
 
 ## Alternatives Considered
 
