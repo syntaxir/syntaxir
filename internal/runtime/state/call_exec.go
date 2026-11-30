@@ -397,6 +397,10 @@ func (p *Parser) Expect(pos int, id ExpID) {
 	if p.Silent > 0 || pos < p.Farthest {
 		return
 	}
+	if !p.Expectations && !(len(p.Exp) == p.ExpBase) {
+		p.Farthest = pos
+		return
+	}
 	if pos > p.Farthest {
 		p.Farthest = pos
 		p.Exp = p.Exp[:p.ExpBase]

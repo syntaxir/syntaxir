@@ -88,6 +88,8 @@ func (m *Model) allowsExp(o *code.Op, args []any) bool {
 	case "exp.unisolate":
 		mk := args[0].(*ExpMark)
 		return !mk.ended && len(s.marks) > 0 && s.marks[len(s.marks)-1] == mk
+	case "exp.advance":
+		return args[0].(int64) >= s.cur.far
 	case "exp.maybe":
 		// The placeholder is not an expectation, and the filter need not hold it.
 		return args[0].(ExpID) != Placeholder
@@ -139,6 +141,10 @@ func (m *Model) callExp(o *code.Op, args []any) ([]any, bool) {
 		return []any{!m.cfg.NoExpectations}, true
 	case "exp.reset":
 		s.cur = expRecord{far: args[0].(int64)}
+		return nil, true
+	case "exp.advance":
+		// Only the position changes: a set that exp.unisolate returned keeps its entries.
+		s.cur.far = args[0].(int64)
 		return nil, true
 	case "exp.fresh":
 		return []any{len(s.cur.ids) == 0}, true

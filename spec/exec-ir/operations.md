@@ -122,6 +122,7 @@ The operations of the component `expected`.
 | `op exp.farthest() int` | reads expected | `0` | Returns the farthest position of the current record. |
 | `op exp.recording() bool` | reads expected | `0` | Reports whether the parse records expectations. A parse that does not keeps one placeholder entry in the record of a failure, which stands for the failure at the farthest position and is not an expectation. |
 | `op exp.reset(pos int)` | writes expected | `0` | Starts the current record anew at pos: the farthest position becomes pos and the entries are dropped. |
+| `op exp.advance(pos int)` | reads expected; writes expected | `0` | Moves the farthest position of the current record to pos and keeps its entries. Requires: pos is not before the farthest position. |
 | `op exp.fresh() bool` | reads expected | `0` | Reports whether the current record has no entry. |
 | `op exp.placeholder()` | reads expected; writes expected | `0` | Adds the placeholder entry to the current record. |
 | `op exp.maybe(id ExpID) bool` | reads expected | `0` | Reports whether id may be in the current record: false means it is not; true means it may be. Requires: id is an expectation, not the placeholder. |

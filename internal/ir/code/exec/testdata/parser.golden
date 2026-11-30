@@ -847,6 +847,16 @@ op exp.reset(pos int)
     // Starts the current record anew at pos: the farthest position becomes pos and the entries are
     // dropped.
 
+op exp.advance(pos int)
+  component expected
+  reads expected
+  writes expected
+  cost <= 0
+  contract:
+    // Moves the farthest position of the current record to pos and keeps its entries.
+  requires:
+    // pos is not before the farthest position.
+
 op exp.fresh() bool
   component expected
   reads expected

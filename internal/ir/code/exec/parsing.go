@@ -211,6 +211,9 @@ expectation.`})
 	m.AddOp(&code.Op{Name: "exp.reset", Component: Exp, Params: []code.Param{code.P("pos", code.TInt)}, Writes: []string{Exp},
 		Contract: `Starts the current record anew at pos: the farthest position becomes pos and the entries are
 dropped.`})
+	m.AddOp(&code.Op{Name: "exp.advance", Component: Exp, Params: []code.Param{code.P("pos", code.TInt)}, Reads: []string{Exp}, Writes: []string{Exp},
+		Requires: `pos is not before the farthest position.`,
+		Contract: `Moves the farthest position of the current record to pos and keeps its entries.`})
 	m.AddOp(&code.Op{Name: "exp.fresh", Component: Exp, Results: []code.Type{code.TBool}, Reads: []string{Exp},
 		Contract: `Reports whether the current record has no entry.`})
 	m.AddOp(&code.Op{Name: "exp.placeholder", Component: Exp, Reads: []string{Exp}, Writes: []string{Exp},

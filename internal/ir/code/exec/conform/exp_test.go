@@ -88,6 +88,10 @@ func expMutants() map[string]mutant {
 			far, _ := m.ExpRecord()
 			return expCall(m, "exp.reset", max(far, a[0].(int64)))
 		}},
+		"advance drops the entries": {op: "exp.advance", edit: func(m *ref.Model, a []any) []any {
+			return expCall(m, "exp.reset", a...)
+		}},
+		"advance keeps the position": {op: "exp.advance", edit: func(m *ref.Model, a []any) []any { return nil }},
 		"recording is always on": {op: "exp.recording", edit: func(m *ref.Model, a []any) []any { return []any{true} }},
 		"fresh leaves out the placeholder": {op: "exp.fresh", edit: func(m *ref.Model, a []any) []any {
 			_, ids := m.ExpRecord()

@@ -87,6 +87,9 @@ func (m *expMachine) Call(o *code.Op, args []any) (res []any) {
 	case "exp.reset":
 		p.confExpReset(int(args[0].(int64)))
 		return nil
+	case "exp.advance":
+		p.confExpAdvance(int(args[0].(int64)))
+		return nil
 	case "exp.fresh":
 		return []any{p.confExpFresh()}
 	case "exp.placeholder":

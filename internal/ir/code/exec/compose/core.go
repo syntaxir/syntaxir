@@ -818,6 +818,14 @@ so its outermost entry is the first; any other rule is entered once). It is not 
 	}
 	expect := m.AddFunc("expect", expParams, nil, []string{exec.Budget}, func(b *Builder) {
 		b.If(Bin("||", silent, Lt(pos, C("exp.farthest"))), func(b *Builder) { b.Return() })
+		// A parse that does not record expectations holds the placeholder in the record of a failure: a
+		// failure at or past its position only moves the position, which record would reach by a reset
+		// and a new placeholder. A parse fails at a new farthest position at nearly every token, so this
+		// is the common case of the whole expectation record.
+		b.If(And(Not(C("exp.recording")), Not(C("exp.fresh"))), func(b *Builder) {
+			b.Do("exp.advance", pos)
+			b.Return()
+		})
 		record(b)
 	})
 	expect.Doc = `expect records that id was expected at pos: an expectation before the farthest failure or in a

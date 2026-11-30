@@ -41,6 +41,12 @@ func (p *Parser) confExpReset(pos int) {
 	p.ExpBits = 0
 }
 
+// confExpAdvance runs exp.advance for the conformance suite.
+// Printed from Exec IR function confExpAdvance of internal/ir/code/exec/compose.
+func (p *Parser) confExpAdvance(pos int) {
+	p.Farthest = pos
+}
+
 // confExpFresh runs exp.fresh for the conformance suite.
 // Printed from Exec IR function confExpFresh of internal/ir/code/exec/compose.
 func (p *Parser) confExpFresh() bool {
