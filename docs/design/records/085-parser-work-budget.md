@@ -1,6 +1,6 @@
 # 085. A Budget for the Parser's Own Work
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Author**: @ornew
 - **Date**: 2026-11-30
 
@@ -135,7 +135,9 @@ inside a run. The tests set limits that fall inside a run.
 Expected effect on left recursion: 15–25 of the 25 calls per term stop running as calls. This is unsupported until
 Mechanism C of record 083 is measured; record 086 states what has to be measured. This is the only lever
 in this record that reaches the 4–7 times cut. Record 086 designs it, because the pattern analysis, the
-memo emulation and the fallback are each large. It is implemented right after Mechanism C is measured.
+memo emulation and the fallback are each large. Its design, the specification text and the proof obligations,
+proceeds in parallel with record 083. Its sizing waits for the measurement of Mechanism C, and it is implemented
+after that measurement.
 
 ### A Call Protocol Printed for Each Rule
 
@@ -208,20 +210,31 @@ The tree shares measured here are 35% of `Parse` on left recursion, 34% on the O
   It is in this year's plan.
 - **CSV:** about 1.1–1.8 ms, or 1.4–2.25 times. It reaches 2.0 unless record 084 lands at its unfavorable end.
 
-## Decisions for the Owner
+## Decisions
 
-1. **Approve the budget and its order of work:**
-   1. record 083;
-   2. calls printed for each rule;
-   3. inlining of leaf rules;
-   4. bulk charges (record 086), right after Mechanism C of record 083 is measured;
-   5. alongside, the workload levers: operator selection and lazy operator terminals (record 087) for the Operators
-      Rule, and input preparation and field scans for CSV.
+These decisions were made on 2026-11-30. This section records the options considered and the reasons for the
+choices made.
 
-   Every Credibility target is to be reached by the end of 2026 with no cut of scope. So the bulk charges are part
-   of this year's plan, and left recursion keeps the target of 2.0.
-   - *Recommendation:* approve. The order runs from the smallest proof obligation to the largest, and each step is
-     measured before the next.
+### 1. The Budget and Its Order of Work
+
+Every Credibility target is to be reached by the end of 2026 with no cut of scope. So the bulk charges are part of
+this year's plan, and left recursion keeps the target of 2.0.
+
+- **Adopted:** the budget, and this order of work:
+  1. record 083;
+  2. calls printed for each rule;
+  3. inlining of leaf rules;
+  4. bulk charges (record 086), implemented after Mechanism C of record 083 is measured. Its design proceeds in
+     parallel from now, and its sizing waits for that measurement;
+  5. alongside, the workload levers: operator selection and lazy operator terminals (record 087) for the Operators
+     Rule, and input preparation and field scans for CSV.
+
+  The order runs from the smallest proof obligation to the largest, and each step is measured before the next.
+- **Rejected:** implementing bulk charges before Mechanism C is measured. It would size the largest proof without
+  the measurement that bounds it, and change the same code as record 083 at the same time.
+- **Rejected:** going straight to bulk charges on left recursion, without printed calls and leaf inlining. The
+  Operators Rule and CSV still need printed calls to fit their budgets, so it saves no work, and left recursion
+  loses their share.
 
 ## Alternatives Considered
 
