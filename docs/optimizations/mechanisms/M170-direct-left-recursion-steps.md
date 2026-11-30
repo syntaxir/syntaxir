@@ -3,11 +3,11 @@
 
 - **Classification**: optimization ([design record 080](../../design/records/080-optimization-management.md))
 - **Path scope**: Step rules of a left-recursion leader whose body is a choice
-- **An eligible subset, named under Scope, of**: Go Node, Go recognizer
+- **An eligible subset, named under Scope, of**: Go Node, Go recognizer, typed Go
 
 | Control | Kind | Default | Profiles | State | Backends | Record |
 |:--|:--|:--|:--|:--|:--|:--|
-| `direct-left-calls` | setting (build) | on | speed on, memory on, size on | adopted (speed, memory, size) | Go Node, Go recognizer | [161](../logs/161-the-direct-left-calls-setting.md) |
+| `direct-left-calls` | setting (build) | on | speed on, memory on, size on | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go | [161](../logs/161-the-direct-left-calls-setting.md) |
 <!-- /generated:facts -->
 
 A left-recursive rule written as a choice of step rules, such as `add = sum / mul` with
@@ -37,8 +37,9 @@ is the plain call itself.
 
 ## Scope
 
-Generated Go Node parsers and recognizers. The typed Go table, the Document rules and rules with a
-call wrapper keep the call protocol. The closure engine, the VMs, typed Go and TypeScript do not
+Generated Go Node parsers, recognizers and typed parsers. A typed rule other than a leader has a
+call wrapper of its own, which already calls its body directly, so typed Go takes only the direct
+answer. The Document rules keep the call protocol. The closure engine, the VMs and TypeScript do not
 implement it yet.
 
 ## Controls and Measurements

@@ -1507,7 +1507,7 @@ func i2(p *rt.TParser) (any, bool) {
 	var ok bool
 	start = p.Pos
 	p.Enter()
-	if v3, ok = p.Call(trules[1], 0); !ok {
+	if v3, ok = p.LeftAnswer(trules[1]); !ok {
 		goto fail
 	}
 	k1 = v3
@@ -1590,7 +1590,7 @@ func i4(p *rt.TParser) (any, bool) {
 	var ok bool
 	start = p.Pos
 	p.Enter()
-	if v3, ok = p.Call(trules[3], 0); !ok {
+	if v3, ok = p.LeftAnswer(trules[3]); !ok {
 		goto fail
 	}
 	k1 = v3
