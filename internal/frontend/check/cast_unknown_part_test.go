@@ -32,3 +32,28 @@ func TestUnknownPartUnderTopNeedsNoCast(t *testing.T) {
 		mustCompile(t, unknownList+"rule e "+c.decl+" = "+c.cast+"\n")
 	}
 }
+
+// TestCastHintOnlyWhereACastCouldSucceed checks that the message about a value whose type is not
+// known in some part suggests a cast only where the parts that are known leave a value that fits the
+// declared type: node[(g, node[string])] is a node, which no cast makes a list or an int.
+func TestCastHintOnlyWhereACastCouldSucceed(t *testing.T) {
+	t.Parallel()
+	const hint = "convert it with a cast"
+	for _, c := range []struct {
+		decl, body string
+		hint       bool
+	}{
+		{"[]node[_] | int", `x:g "!"`, false},
+		{"[]node[_]", `x:g "!"`, false},
+		{"int", `x:g "!"`, false},
+		{"node[([][]int, node[string])]", `y:(x:g "!")`, true},
+		{"(int, int)", `x:g "!" => ($x, 1)`, true},
+		{"[]node[_] | node[([][]int, node[string])]", `y:(x:g "!")`, true},
+		{"node[_]", `x:g => $x`, true},
+	} {
+		got := compileError(t, unknownList+"rule e "+c.decl+" = "+c.body+"\n")
+		if strings.Contains(got, hint) != c.hint {
+			t.Errorf("rule e %s = %s: got %s, want a hint: %v", c.decl, c.body, got, c.hint)
+		}
+	}
+}

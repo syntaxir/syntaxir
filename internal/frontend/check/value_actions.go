@@ -166,7 +166,94 @@ func (v *ValueInference) castHint(t Ty, target any) string {
 	if !v.narrowable(t) || !v.containsBasic(t, 0, true, false) {
 		return ""
 	}
+	// No cast helps a value whose known parts cannot be the target's.
+	if tt, ok := target.(Ty); ok && !v.couldFit(t, tt, 0) {
+		return ""
+	}
 	return fmt.Sprintf(": the type of the value is not known; convert it with a cast, as in value.(%v)", target)
+}
+
+// couldFit reports whether a value of type s may be a value of the type target once its unknown
+// parts (of type _ or unknown) are known: it is false where a part of s that is known has the shape
+// of no part of target at its place, a node where target has only a list and an int, for example, so
+// that no cast succeeds. Types that it does not compare count as fitting.
+func (v *ValueInference) couldFit(s, target Ty, depth int) bool {
+	if depth > 32 {
+		return true
+	}
+	s, target = v.Expand(s), v.Expand(target)
+	if b, ok := s.(BasicTy); ok && (b == TyAny || b == TyTop) {
+		return true
+	}
+	if b, ok := target.(BasicTy); ok && (b == TyAny || b == TyTop) {
+		return true
+	}
+	if j, ok := target.(JoinTy); ok {
+		return slices.ContainsFunc(j.Alts, func(a Ty) bool { return v.couldFit(s, a, depth+1) })
+	}
+	if j, ok := s.(JoinTy); ok {
+		return slices.ContainsFunc(j.Alts, func(a Ty) bool { return v.couldFit(a, target, depth+1) })
+	}
+	if o, ok := target.(OptTy); ok {
+		if s == Ty(TyNil) {
+			return true
+		}
+		if so, ok := s.(OptTy); ok {
+			s = v.Expand(so.Elem)
+		}
+		return v.couldFit(s, o.Elem, depth+1)
+	}
+	if o, ok := s.(OptTy); ok {
+		return v.couldFit(o.Elem, target, depth+1)
+	}
+	switch s := s.(type) {
+	case BasicTy:
+		if s == types.TyNever || s == TyNode {
+			return true // a node fits where a node does, and nothing fits nowhere
+		}
+		switch target.(type) {
+		case BasicTy:
+			return s == target
+		case ListTy, TupleTy, NodeTy:
+			return false
+		}
+	case ListTy:
+		switch target := target.(type) {
+		case ListTy:
+			return v.couldFit(s.Elem, target.Elem, depth+1)
+		case BasicTy, TupleTy, NodeTy:
+			return false
+		}
+	case TupleTy:
+		switch target := target.(type) {
+		case TupleTy:
+			// A tuple of another length is not compared: the value model has tuples that a cast
+			// reads as another shape (the node of a sequence whose one item is a sequence).
+			return len(s.Elems) != len(target.Elems) || v.couldFitAll(s.Elems, target.Elems, depth+1)
+		case BasicTy, ListTy, NodeTy:
+			return false
+		}
+	case NodeTy:
+		switch target := target.(type) {
+		case NodeTy:
+			return (s.Name == "" || target.Name == "" || s.Name == target.Name) && v.couldFit(s.Value, target.Value, depth+1)
+		case BasicTy:
+			return target == TyNode
+		case ListTy, TupleTy:
+			return false
+		}
+	}
+	return true
+}
+
+// couldFitAll reports whether each type of ss could fit the type of ts at its place.
+func (v *ValueInference) couldFitAll(ss, ts []Ty, depth int) bool {
+	for i := range ss {
+		if !v.couldFit(ss[i], ts[i], depth) {
+			return false
+		}
+	}
+	return true
 }
 
 // containsBasic reports whether t has a part of type tyAny, or also of tyTop if top is set. A
