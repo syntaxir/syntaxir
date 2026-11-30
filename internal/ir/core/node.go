@@ -159,6 +159,11 @@ type Alt struct {
 	// Only the first expression after the alternative itself may be that class: any other class
 	// of the alternative is matched as written.
 	GuardedClass bool
+	// Trivia, if not nil, is the guard of an alternative without Guard whose way to its first
+	// terminal ends in the call of a scan rule (TriviaGuardOf): the alternative is skipped, making
+	// what its evaluation would, where the terminal cannot begin after the run of the scan's class
+	// and the nesting limit allows the calls of the recursive rules on the way.
+	Trivia *TriviaGuard
 }
 
 // Opt matches its body or nothing.

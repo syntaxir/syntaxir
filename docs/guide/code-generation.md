@@ -340,6 +340,7 @@ table changes output yet:
 | `guards` | pass | on | Skip an alternative when the next character cannot start it. One read of the next character per choice against the attempts of alternatives that cannot match, and a little more code per choice |
 | `outline` | pass | on | Large and repeated parts of a rule run as functions of their own (TypeScript). Smaller functions that the JavaScript engine compiles faster, and equal parts share one function, against a call per outlined part |
 | `scans` | pass | on | A value-free repetition of a class or of any character runs as a scan. A loop against the general repetition |
+| `trivia-guards` | pass | on | Skip an alternative when the terminal after its leading trivia cannot start after the run of the trivia. A read of the run of the trivia's class and of the character after it, without advancing, against the calls of the alternative and of its trivia rule |
 | `concat-fusion` | action pass | on | Push the elements of the list, map and concat arguments of a concat call as they are made, without their lists. Fewer lists built and copied by actions, and smaller parsers; no measured cost |
 | `field-compare` | action pass | on | Typed Go compares fields in the actions and predicates of typed rules without boxing string fields. Fewer allocations, no cost |
 | `text-dispatch` | action pass | on | A predicate that compares the text of a capture with literals tests them at once when the parse runs without limit controls. One test of the literals against a chain of comparisons, and the text is computed once |

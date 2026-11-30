@@ -58,7 +58,7 @@ A backend cell is `✓` where the mechanism acts on every parser of the backend,
 | [G220](mechanisms/G220-outlined-typescript-nodes.md) | Outlined TypeScript Nodes | Large and repeated nodes of TypeScript Node and recognizer tables | — | — | — | — | — | — | Partial | `outline` |
 | [G240](mechanisms/G240-typescript-exec-forms.md) | Compact TypeScript Exec Forms | Expectation merges and tested calls in TypeScript | — | — | — | — | — | — | Partial | `ts-merged-records`, `ts-tested-inits` |
 | [G250](mechanisms/G250-used-library-features.md) | Library of the Used Features | Generated parsers with an embedded library | — | — | — | Partial | Partial | Partial | Partial | `used-features` |
-| [M010](mechanisms/M010-first-character-dispatch.md) | First-Character Dispatch | Choices whose alternatives have known first characters | Partial | Partial | Partial | Partial | Partial | Partial | Partial | `dispatch`, `guards`, `guarded-classes` |
+| [M010](mechanisms/M010-first-character-dispatch.md) | First-Character Dispatch | Choices whose alternatives have known first characters | Partial | Partial | Partial | Partial | Partial | Partial | Partial | `dispatch`, `guards`, `trivia-guards`, `guarded-classes` |
 | [M020](mechanisms/M020-character-class-tests.md) | Character-Class Tests | Character classes in the engines | ✓ | ✓ | ✓ | — | — | — | — | `class-forms`, `sxir_reference_class_masks` (reference) |
 | [M030](mechanisms/M030-literal-matching.md) | Literal Matching | Literals over loaded input in the engine | ✓ | ✓ | ✓ | — | — | — | — | `sxir_reference_literals` (reference) |
 | [M040](mechanisms/M040-character-scan-loops.md) | Character Scan Loops | Value-free repetitions of a class or of any character | Partial | Partial | Partial | Partial | Partial | Partial | Partial | `scans` |
@@ -101,6 +101,7 @@ The settings are the same-source controls of the optimizations: the flags of `-o
 | `guards` | M010 | pass | adopted (speed, memory, size) | closure, recursive VM, iterative VM, Go Node, Go recognizer, typed Go, TypeScript | [136](logs/136-measured-effect-of-the-generation-flags.md) |
 | `outline` | G220 | pass | adopted (speed, memory, size) | TypeScript | [146](logs/146-outlined-typescript-nodes.md) |
 | `scans` | M040 | pass | adopted (speed, memory, size) | closure, recursive VM, iterative VM, Go Node, Go recognizer, typed Go, TypeScript | [136](logs/136-measured-effect-of-the-generation-flags.md) |
+| `trivia-guards` | M010 | pass | adopted (speed, memory, size) | closure | [162](logs/169-the-trivia-guards-setting.md) |
 | `concat-fusion` | E060 | action pass | adopted (speed, memory, size) | closure, recursive VM, iterative VM, Go Node, Go recognizer, typed Go, TypeScript | [159](logs/159-the-concat-fusion-setting.md) |
 | `field-compare` | M120 | action pass | adopted (speed, memory, size) | typed Go | [136](logs/136-measured-effect-of-the-generation-flags.md) |
 | `text-dispatch` | G070 | action pass | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go, TypeScript | [136](logs/136-measured-effect-of-the-generation-flags.md) |

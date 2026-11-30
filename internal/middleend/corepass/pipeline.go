@@ -25,8 +25,9 @@ const entry = "elaborate"
 
 // Names of the passes. A name is also the name of the flag that turns the pass off.
 const (
-	PassGuards = "guards"
-	PassScans  = "scans"
+	PassGuards       = "guards"
+	PassScans        = "scans"
+	PassTriviaGuards = "trivia-guards"
 )
 
 // CounterGuarded is the counter of guards: the alternatives that it gave a guard.
@@ -66,8 +67,27 @@ var ScansPass = pipe.New(pipe.Def[*core.Module, *core.Module]{
 	},
 })
 
-// Passes are the Core passes in the order they run: choice guards and scans.
-var Passes = []*pipe.Pass[*core.Module, *core.Module]{GuardsPass, ScansPass}
+// CounterTrivia is the counter of trivia-guards: the alternatives that it gave a guard through trivia.
+const CounterTrivia = "trivia-guarded"
+
+// TriviaGuardsPass gives each alternative of a choice that has no guard its guard through leading
+// trivia (core.TriviaGuardOf). It runs after the pass scans, which makes the scan rules that the guards
+// pass through.
+var TriviaGuardsPass = pipe.New(pipe.Def[*core.Module, *core.Module]{
+	Decl: pipe.Decl{
+		Name:       PassTriviaGuards,
+		Obligation: "Skipping an alternative on its guard through trivia makes the events that evaluating it makes.",
+		Counters:   []string{CounterTrivia},
+	},
+	In: IR, Out: IR,
+	Run: func(c *pipe.Ctx[*core.Module], m *core.Module) (*core.Module, pass.PreservedSet, error) {
+		c.Count(CounterTrivia, setTriviaGuards(m))
+		return m, pass.PreserveNone(), nil
+	},
+})
+
+// Passes are the Core passes in the order they run: choice guards, scans and guards through trivia.
+var Passes = []*pipe.Pass[*core.Module, *core.Module]{GuardsPass, ScansPass, TriviaGuardsPass}
 
 // Pipeline is the pipeline of the Core passes.
 func Pipeline() pipe.Pipeline[*core.Module, *core.Module] { return pipe.Seq(IR, Passes...) }

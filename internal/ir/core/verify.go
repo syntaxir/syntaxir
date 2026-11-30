@@ -407,6 +407,14 @@ func (v *verifier) valueFree(n Node, where string) error {
 
 // guard checks the guard of an alternative against the First of its body.
 func (v *verifier) guard(a *Alt) error {
+	if a.Trivia != nil {
+		if a.Guard != nil {
+			return fmt.Errorf("an alternative with a guard has a guard through trivia")
+		}
+		if !a.Trivia.Equal(TriviaGuardOf(v.m, a.Body)) {
+			return fmt.Errorf("guard through trivia %s is not that of the alternative", TriviaGuardString(v.m, a.Trivia))
+		}
+	}
 	if a.Guard == nil {
 		if a.GuardedClass {
 			return fmt.Errorf("guarded class without guard")
