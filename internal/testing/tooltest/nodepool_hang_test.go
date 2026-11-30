@@ -237,6 +237,10 @@ func TestAwaitJobBaseline(t *testing.T) {
 func TestRunNodeScriptWaitsForSomething(t *testing.T) {
 	node := RequireNode(t)
 	const timeout = time.Second
+	// Each script waits for something that comes, so what judges it is the CPU time it uses (the limit
+	// of timeout, which no script here reaches). The wall clock backstop would fail one that the load of the
+	// machine makes slow: a timer of 1.5 s that took ten seconds on the wall clock was killed by it.
+	noBackstop := beforeDeadline(t, math.MaxInt64, timeout)
 	run := func(t *testing.T, src string, args []string, during func()) {
 		t.Helper()
 		dir := poolScript(t, src, nil)
@@ -249,7 +253,7 @@ func TestRunNodeScriptWaitsForSomething(t *testing.T) {
 		} else {
 			close(done)
 		}
-		res, err := RunNodeScriptWithin(t, timeout, node, dir, "main.ts", args...)
+		res, err := runNodeScript(t, timeout, noBackstop, node, dir, "main.ts", args...)
 		<-done
 		if err != nil || res.Code != 0 || res.Stdout != "done\n" {
 			t.Fatalf("%+v, %v; want the script to finish with its output", res, err)
