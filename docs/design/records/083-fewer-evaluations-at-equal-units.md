@@ -1,6 +1,6 @@
 # 083. Fewer Evaluations at Equal Units
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Author**: @ornew
 - **Date**: 2026-11-30
 
@@ -78,7 +78,7 @@ many: it discards almost nothing that it builds. Fewer calls shorten the parser'
 
 Compute units count logical events: a call (one that the memo or a seed answers included), the key of a memoized
 call, the input a terminal advances over, and so on. The total of a parse does not depend on the backend or the
-optimization setting. Two owner decisions bind any mechanism that cuts evaluations:
+optimization setting. Two rules of the project bind any mechanism that cuts evaluations:
 
 - **Plain evaluation is the reference.** The units are those of the plain evaluation of the grammar under the memo's
   store policy. A dispatch that skips work must reproduce the units and the memo effects of what it skips, or not
@@ -411,35 +411,47 @@ below 4.3 ms, a cut of more than half. So both parts need work:
     - avoiding the intermediate values of growth steps;
     - fast paths of the generated call protocol.
 
-## Decisions for the Owner
+## Decisions
 
-1. **Admit skips through a leading scan (Mechanism A) in the specification.** Today a skip may follow only first items,
-   captures, discards, `#atomic` and calls of rules that are not leaders, and the skipped evaluation may "enter no
-   repetition", and a choice is not on the way. The proposal admits, as the last call on the way, a rule whose body is
-   one class repetition. It admits a choice of non-empty literals and classes as the terminal that ends the way, skipped
-   where no alternative can match. It restates that sentence as above. Skipping stays optional, so parsers may still
-   differ in the calls they make, but not in outcome or units.
-   - *Recommendation:* admit it. The skip is equivalent by the argument above, and record 076 already allows fused
-     scans to count their input in bulk.
-   - *Alternative:* keep the specification as it is, and apply Mechanism A only where the trivia rule is inlined into
-     the alternative and the terminal is a single literal or class. That is weaker: it needs the user to write the
-     grammar that way, and it excludes `neg`, whose terminal is the choice `"-" / "+"`.
-2. **Apply Mechanisms B and C on every backend.** No language semantics change. They make the same calls through
-   other code.
-   - *Recommendation:* every backend, behind their settings, with the differential test below as the gate.
-   - *Alternative:* generated Go only, where the target is. That is weaker, because the engine and TypeScript parse
-     the same grammars.
-3. **Approve the three mechanisms as the first stage toward 2.0.** They give about 5–15% of the left-recursion
-   parse. The target stays at 2.0. The gap is assigned, with the arithmetic of Expected Results:
-   - allocation to record 084;
-   - the parser's own code to this record and record 085.
+These decisions were made on 2026-11-30. This section records the options considered and the reasons for the
+choices made.
 
-   - *Recommendation:* approve, and track each contribution on the scoreboard.
+### 1. Skips Through a Leading Scan Are Admitted
+
+Today a skip may follow only first items, captures, discards, `#atomic` and calls of rules that are not leaders. The
+skipped evaluation may "enter no repetition", and a choice is not on the way.
+
+- **Adopted:** the specification admits, as the last call on the way, a rule whose body is one class repetition. It
+  also admits a choice of non-empty literals and classes as the terminal that ends the way, skipped where no
+  alternative can match. The sentence on the skipped evaluation is restated as in Specification Changes. Skipping
+  stays optional, so parsers may still differ in the calls they make, but not in outcome or units. The skip is
+  equivalent by the argument above, and record 076 already allows fused scans to count their input in bulk.
+- **Rejected:** keeping the specification as it is, and applying Mechanism A only where the trivia rule is inlined
+  into the alternative and the terminal is a single literal or class. It needs the grammar to be written that way,
+  and it excludes `neg`, whose terminal is the choice `"-" / "+"`.
+
+### 2. Mechanisms B and C Apply on Every Backend
+
+No language semantics change: they make the same calls through other code.
+
+- **Adopted:** every backend, behind their settings, with the differential test as the gate. The engine and
+  TypeScript parse the same grammars.
+- **Rejected:** generated Go only, where the target is. Other backends would keep the slower path for no reason of
+  semantics.
+
+### 3. The Three Mechanisms Are the First Stage Toward 2.0
+
+They give about 5–15% of the left-recursion parse. The target stays at 2.0.
+
+- **Adopted:** the three mechanisms as the first stage. The rest of the gap is assigned, with the arithmetic of
+  Expected Results: the tree to record 084, and the parser's own work to this record and record 085. Each
+  contribution is tracked on the scoreboard.
+- **Rejected:** treating these mechanisms as the whole answer to the gap. They cannot close it alone.
 
 ## Alternatives Considered
 
 - **Relax units for skipped work.** Count only the events a parser performs. Rejected: units are the cost of the plain
-  evaluation on every backend and setting, by an owner decision, and a skip must reproduce them.
+  evaluation on every backend and setting (record 076), and a skip must reproduce them.
 - **Recommend the Operators Rule form.** `calc.sxir` makes 118,070 calls on the same input and is the advised way to
   write expressions. It does not help a user whose grammar is left-recursive, and the target concerns the grammar as
   written.
