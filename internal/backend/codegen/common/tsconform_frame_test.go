@@ -67,9 +67,10 @@ func TestTypeScriptConformanceFrameDetectsMutants(t *testing.T) {
 		{name: "a write does not go on the trail", sig: "setCapture(slot: number", old: "this.trail.push({ f: this.frame, slot, old: this.frame[slot]! });", new: ""},
 		{name: "a write trails the new value", sig: "setCapture(slot: number", old: "old: this.frame[slot]!", new: "old: v"},
 		{name: "a write is not made", sig: "setCapture(slot: number", old: "this.frame[slot] = v;", new: ""},
-		{name: "a new frame has no empty slots", sig: "newFrame(n: number", old: "f.fill(null);", new: "f.fill(emptyFrame as unknown as null);"},
-		{name: "a frame of no slots is not shared", sig: "newFrame(n: number", old: "return emptyFrame;", new: "return [];"},
-		{name: "a new frame counts a unit for each of its slots", sig: "newFrame(n: number", old: "f.fill(null);", new: "this.units += n;\n    f.fill(null);", charges: true},
+		{name: "a new frame has no empty slots", sig: "slotFrame(n: number", old: "f.fill(null);", new: "f.fill(emptyFrame as unknown as null);"},
+		{name: "a frame of no slots is not shared", sig: "openFrame(n: number", old: "fresh === true ? this.slotFrame(0) : emptyFrame", new: "this.slotFrame(0)"},
+		{name: "a fresh frame is the shared one", sig: "openFrame(n: number", old: "fresh === true ? this.slotFrame(0) : emptyFrame", new: "emptyFrame"},
+		{name: "a new frame counts a unit for each of its slots", sig: "slotFrame(n: number", old: "f.fill(null);", new: "this.units += n;\n    f.fill(null);", charges: true},
 	}
 	for _, m := range mutants {
 		t.Run(m.name, func(t *testing.T) {

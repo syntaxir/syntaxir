@@ -724,6 +724,12 @@ op rule.novalue(r Rule) bool
   contract:
     // Reports whether the rule makes no value: its calls return the null value.
 
+op rule.freshFrame(r Rule) bool
+  component rules
+  cost <= 0
+  contract:
+    // Reports whether the frame that an invocation of the rule opens is a frame of its own although the rule's body has no capture slots, rather than the shared empty one (the setting empty-scopes off at the rule); never for a rule with slots.
+
 op rule.id(r Rule) int
   component rules
   cost <= 0
@@ -2469,14 +2475,15 @@ op frame.use(f Frame)
   contract:
     // Makes f the frame that captures write to.
 
-op frame.open(n int) Frame
+op frame.open(n int, fresh bool) Frame
   component frames
   writes frames
   cost <= 0
   contract:
     // Returns a new frame of n empty slots, which lives until the parse ends. A frame of no slots is
-    // never written, so it may be shared. Opening it costs nothing: n is a constant of the grammar for the
-    // call that opens it.
+    // never written, so it is shared unless fresh, which asks for a frame of its own; fresh is false for
+    // n > 0, and an implementation reads it only for n = 0. Opening it costs nothing: n and fresh are
+    // constants of the grammar for the call that opens it.
 
 op frame.set(slot int, v Value)
   component frames
@@ -2606,6 +2613,14 @@ op opr.scope(l Line) int
   cost <= 0
   contract:
     // Returns the number of capture slots of the line l.
+
+op opr.freshFrame(l Line) bool
+  component rules
+  cost <= 0
+  contract:
+    // Reports whether the frame of a match of the line l is a frame of its own although l has no
+    // capture slots, rather than the shared empty one (the setting empty-scopes off at the line); never for a
+    // line with slots.
 
 op opr.hasSkip(r Rule) bool
   component rules

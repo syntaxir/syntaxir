@@ -202,7 +202,10 @@ type Rule struct {
 	Id    int
 	Name  string
 	Scope []string // capture names of the rule body, in slot order
-	Body  func(p *Parser, min int) (*sxirvalue.Node, bool)
+	// FreshFrame makes the frame of an invocation one of its own although Scope is empty, rather than
+	// the shared EmptyFrame (the setting empty-scopes off at the rule).
+	FreshFrame bool
+	Body       func(p *Parser, min int) (*sxirvalue.Node, bool)
 	// Action returns the value of the rule's action and the failure that ends its evaluation, nil if
 	// it does not fail.
 	Action func(c *ActCtx) (any, any)
@@ -1673,6 +1676,27 @@ func (p *Parser) NewFrame(n int) *CaptureFrame {
 	if n == 0 {
 		return EmptyFrame // never written, so shared
 	}
+	return p.slotFrame(n)
+}
+
+// OpenFrame returns a capture frame with n slots as NewFrame does, except that a frame of no slots is
+// a frame of its own if fresh (FreshFrame). fresh is false for n > 0, and is read only for n == 0.
+func (p *Parser) OpenFrame(n int, fresh bool) *CaptureFrame {
+	if n == 0 {
+		if fresh {
+			return p.slotFrame(0)
+		}
+		return EmptyFrame
+	}
+	return p.slotFrame(n)
+}
+
+// FreshFrame returns a capture frame of no slots of its own, rather than the shared EmptyFrame, for a
+// scope whose frames the setting empty-scopes leaves fresh.
+func (p *Parser) FreshFrame() *CaptureFrame { return p.slotFrame(0) }
+
+// slotFrame allocates a capture frame with n slots.
+func (p *Parser) slotFrame(n int) *CaptureFrame {
 	if nodeFrameScratch {
 		return p.captureScratch.alloc(n)
 	}
@@ -2372,7 +2396,7 @@ func (p *Parser) invoke(r *Rule, min int) (*sxirvalue.Node, bool) {
 	if p.Document != nil || p.Observation != nil {
 		p.evaluating()
 	}
-	f := p.NewFrame(len(r.Scope))
+	f := p.OpenFrame(len(r.Scope), r.FreshFrame)
 	prevFrame, prevEnv, prevCut, trail := p.Frame, p.Env, p.Cut, len(p.Trail)
 	p.Frame, p.Cut = f, false
 	if r.Rec {
@@ -3232,9 +3256,11 @@ type OperatorsRule struct {
 
 // OperatorsRuleLine is for generated parsers; not a stable API.
 type OperatorsRuleLine struct {
-	Scope  []string
-	M      matcher
-	Action func(*ActCtx) (any, any)
+	Scope []string
+	// FreshFrame makes the frame of a match one of its own although Scope is empty (Rule.FreshFrame).
+	FreshFrame bool
+	M          matcher
+	Action     func(*ActCtx) (any, any)
 	// Value makes the value of an operand line without an action, and of an operator line's
 	// operator, from the value of the line's expression.
 	Value Shaper

@@ -51,7 +51,7 @@ var oprRecordHandle = map[string]string{"oprLongest": exec.LongestState, "oprNud
 // operators.
 var OprDescriptorOps = []string{
 	"opr.led", "opr.prefix", "opr.count", "opr.at", "opr.operands", "opr.operand", "opr.line", "opr.level",
-	"opr.infix", "opr.postfix", "opr.right", "opr.nonAssoc", "opr.scope", "opr.hasSkip",
+	"opr.infix", "opr.postfix", "opr.right", "opr.nonAssoc", "opr.scope", "opr.freshFrame", "opr.hasSkip",
 	"opr.attempt", "opr.found", "opr.op", "opr.end", "opr.cut", "opr.env", "opr.errs",
 	"opr.setCutFailed", "opr.cutFailed", "opr.setNudBound", "opr.nudBound", "opr.setAfterEmpty", "opr.afterEmpty",
 }
@@ -208,7 +208,7 @@ func OprConfig() ref.Config {
 					null(op("infix", "left", 5, 0, x(true, 1, false)))},
 				Operands: []ref.OprLineSpec{{Scope: 0, Expr: []ref.OprExpr{x(true, 2, false)}},
 					{Scope: 1, Expr: []ref.OprExpr{captures(true, 1, 0)}, Shape: ref.OprWrap},
-					{Scope: 0, Expr: []ref.OprExpr{x(true, 3, false)}, Shape: ref.OprUnit}}},
+					{Scope: 0, Fresh: true, Expr: []ref.OprExpr{x(true, 3, false)}, Shape: ref.OprUnit}}},
 		},
 	}
 }
@@ -394,7 +394,7 @@ func OprCases() []Case {
 		r := b.Let("r", rule(0))
 		l1 := b.Let("l1", code.C("opr.line", code.C("opr.at", code.C("opr.led", r), i(1))))
 		ol := b.Let("ol", code.C("opr.operand", r, i(1)))
-		f := b.Let("f", code.C("frame.open", code.C("opr.scope", l1)))
+		f := b.Let("f", code.C("frame.open", code.C("opr.scope", l1), code.C("opr.freshFrame", l1)))
 		b.Do("frame.use", f)
 		b.SetReg(exec.Pos, i(2))
 		m := b.Let("m", code.C("frame.mark"))
@@ -411,7 +411,7 @@ func OprCases() []Case {
 		b.SetReg(exec.Pos, i(2))
 		b.Assert(b.LetN([]string{"v3", "ok3"}, code.C("opr.match", l1))[1], "a match that captures nothing")
 		e2 := b.Let("e2", code.C(ref.FrameSlotOp, f, i(1)))
-		g := b.Let("g", code.C("frame.open", code.C("opr.scope", ol)))
+		g := b.Let("g", code.C("frame.open", code.C("opr.scope", ol), code.C("opr.freshFrame", ol)))
 		b.Do("frame.use", g)
 		b.SetReg(exec.Pos, i(4))
 		b.Assert(b.LetN([]string{"v4", "ok4"}, code.C("opr.match", ol))[1], "an operand line captures")
@@ -437,7 +437,7 @@ func OprCases() []Case {
 	ruleOf := func(v code.Expr) code.Expr { return code.C(ref.OprValueRuleOp, v) }
 	// frame opens a frame of n slots and makes it the current one.
 	frame := func(b *code.Builder, name string, n int64) code.Expr {
-		f := b.Let(name, code.C("frame.open", i(n)))
+		f := b.Let(name, code.C("frame.open", i(n), code.BoolC(false)))
 		b.Do("frame.use", f)
 		return f
 	}
@@ -492,7 +492,7 @@ func OprCases() []Case {
 			"and has no operator or operand")
 		b.Assert(eq(ruleOf(lv3), i(-1)), "and its value takes no name")
 		r1 := b.Let("r1", rule(1))
-		h1 := b.Let("h1", code.C("frame.open", i(1)))
+		h1 := b.Let("h1", code.C("frame.open", i(1), code.BoolC(false)))
 		b.Assert(eq(code.C("opr.lineValue", r1, code.C("opr.operand", r1, i(0)), h1, code.C(OprNodeOp), i(0)), nullValue),
 			"a line of a rule whose value nothing uses has none")
 	})
@@ -947,7 +947,7 @@ func RandomOpr(name string, rng *rand.Rand, opNames []string, n int, cfg ref.Con
 		if slices.ContainsFunc(opNames, func(n string) bool { return n == "opr.match" || slices.Contains(OprValueBuildOps, n) }) {
 			for k := range 2 * len(frames) {
 				n := int64(k % len(frames))
-				call("frame.open", []any{n}, []code.Expr{code.Int(n)})
+				call("frame.open", []any{n, false}, []code.Expr{code.Int(n), code.BoolC(false)})
 				frames[n] = append(frames[n], pool[exec.Frame][len(pool[exec.Frame])-1])
 			}
 		}

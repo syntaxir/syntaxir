@@ -227,7 +227,7 @@ func (p *Parser) ResumeRepeat(rs *RunSite) (*value.Node, bool) {
 			clear(shared.Vals)
 			p.Frame = shared
 		case rs.OwnScope:
-			f = p.NewFrame(len(rs.Scope.Names))
+			f = p.ScopeFrame(rs.Scope)
 			p.Frame = f
 		}
 		p.RunBegin(&r)

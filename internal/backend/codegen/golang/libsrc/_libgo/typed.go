@@ -460,7 +460,7 @@ func (p *TParser) nodeValue(n TVal) any {
 type RuleSpec struct {
 	Name  string
 	Value *Shaper
-	Flags uint8
+	Flags uint16
 	Seen  int32
 	Scope uint16
 	Vars  uint16
@@ -468,7 +468,7 @@ type RuleSpec struct {
 
 // The flags of a RuleSpec set the fields of a Rule of the same names.
 const (
-	RuleMemo uint8 = 1 << iota
+	RuleMemo uint16 = 1 << iota
 	RuleLeader
 	RuleNovalue
 	RuleDocMemo
@@ -476,6 +476,7 @@ const (
 	RuleRec
 	RulePositional
 	RuleMissing
+	RuleFreshFrame
 )
 
 // RuleExtra holds the fields of the Rule with the Id that are rarely set.
@@ -498,7 +499,7 @@ type RuleExtra struct {
 func NewRules[S ~struct {
 	Name  string
 	Value *Shaper
-	Flags uint8
+	Flags uint16
 	Seen  int32
 	Scope uint16
 	Vars  uint16
@@ -521,7 +522,7 @@ func NewRules[S ~struct {
 		}
 		r.Memo, r.Leader, r.Novalue = s.Flags&RuleMemo != 0, s.Flags&RuleLeader != 0, s.Flags&RuleNovalue != 0
 		r.DocMemo, r.Splice, r.Rec = s.Flags&RuleDocMemo != 0, s.Flags&RuleSplice != 0, s.Flags&RuleRec != 0
-		r.Positional, r.Missing = s.Flags&RulePositional != 0, s.Flags&RuleMissing != 0
+		r.Positional, r.Missing, r.FreshFrame = s.Flags&RulePositional != 0, s.Flags&RuleMissing != 0, s.Flags&RuleFreshFrame != 0
 		r.Scope, r.Vars = strs[s.Scope], strs[s.Vars]
 	}
 	for _, extra := range extras {
@@ -1114,6 +1115,27 @@ func (p *TParser) NewFrame(n int) *TCaptureFrame {
 	if n == 0 {
 		return EmptyTFrame
 	}
+	return p.slotFrame(n)
+}
+
+// OpenFrame returns a capture frame with n slots as NewFrame does, except that a frame of no slots is
+// a frame of its own if fresh (FreshFrame). fresh is false for n > 0, and is read only for n == 0.
+func (p *TParser) OpenFrame(n int, fresh bool) *TCaptureFrame {
+	if n == 0 {
+		if fresh {
+			return p.slotFrame(0)
+		}
+		return EmptyTFrame
+	}
+	return p.slotFrame(n)
+}
+
+// FreshFrame returns a capture frame of no slots of its own, rather than the shared EmptyTFrame, for a
+// scope whose frames the setting empty-scopes leaves fresh. FreeFrame keeps no frame of no slots.
+func (p *TParser) FreshFrame() *TCaptureFrame { return p.slotFrame(0) }
+
+// slotFrame returns a capture frame with n slots, a freed one of that size if there is one.
+func (p *TParser) slotFrame(n int) *TCaptureFrame {
 	if n < len(p.free) {
 		if fs := p.free[n]; len(fs) > 0 {
 			f := fs[len(fs)-1]
@@ -1487,7 +1509,7 @@ func (p *TParser) invoke(r *TRule, min int) (any, bool) {
 	if p.TypedDocument != nil {
 		p.Document.stats.Evaluated++
 	}
-	f := p.NewFrame(len(r.Scope))
+	f := p.OpenFrame(len(r.Scope), r.FreshFrame)
 	prevFrame, prevEnv, prevCut, trail := p.Frame, p.Env, p.Cut, len(p.Trail)
 	p.Frame, p.Cut = f, false
 	if r.Rec {
@@ -2143,9 +2165,11 @@ type TOperatorsRule struct {
 
 // TOperatorsRuleLine is for generated parsers; not a stable API.
 type TOperatorsRuleLine struct {
-	Scope  []string
-	M      tmatcher
-	Action func(*TActCtx) (any, any)
+	Scope []string
+	// FreshFrame makes the frame of a match one of its own although Scope is empty (Rule.FreshFrame).
+	FreshFrame bool
+	M          tmatcher
+	Action     func(*TActCtx) (any, any)
 	// Value makes the value of an operand line without an action, and of an operator line's
 	// operator, from the value of the line's expression.
 	Value Shaper

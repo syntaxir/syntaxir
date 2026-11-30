@@ -34,7 +34,9 @@ type OprOp struct {
 // c0, c1, ... are the captures in the slots of its frame that are not empty. With NullAction it
 // returns the null value instead, which no named node type converts.
 type OprLineSpec struct {
-	Scope      int64
+	Scope int64
+	// Fresh marks the frames of a line without slots as frames of their own (opr.freshFrame).
+	Fresh      bool
 	Expr       []OprExpr
 	Shape      OprShape
 	Action     bool
@@ -425,6 +427,8 @@ func (m *Model) callOpr(o *code.Op, args []any) ([]any, bool) {
 		return []any{args[0].(*OprOperator).op.Assoc == "none"}, true
 	case "opr.scope":
 		return []any{args[0].(*OprLine).spec.Scope}, true
+	case "opr.freshFrame":
+		return []any{args[0].(*OprLine).spec.Fresh}, true
 	case "opr.hasSkip":
 		return []any{m.cfg.Oprs[args[0].(RuleRef).Index].Skip}, true
 	case "opr.skip":

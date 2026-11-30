@@ -2,6 +2,7 @@ package state
 
 import (
 	"syntaxir.dev/sxir/internal/runtime/nodes"
+	"syntaxir.dev/sxir/internal/runtime/program"
 	"syntaxir.dev/sxir/pkg/runtime/value"
 	"syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
@@ -168,11 +169,44 @@ func (p *Parser) one(v *value.Node) []*value.Node {
 	return p.item[:]
 }
 
-// NewFrame allocates a capture frame with n slots from a chunk and returns it.
+// NewFrame allocates a capture frame with n slots from a chunk and returns it; a frame of no slots is
+// the shared EmptyFrame.
 func (p *Parser) NewFrame(n int) *Frame {
 	if n == 0 {
 		return EmptyFrame // shared because it is never written to
 	}
+	return p.slotFrame(n)
+}
+
+// OpenFrame returns a capture frame with n slots as NewFrame does, except that a frame of no slots is
+// a frame of its own if fresh (program.Scope.Fresh). fresh is false for n > 0, and is read only for
+// n == 0.
+func (p *Parser) OpenFrame(n int, fresh bool) *Frame {
+	if n == 0 {
+		if fresh {
+			return p.slotFrame(0)
+		}
+		return EmptyFrame
+	}
+	return p.slotFrame(n)
+}
+
+// ScopeFrame returns a capture frame for an evaluation of the scope s: one with a slot for each of
+// its names, or for a scope without slots the shared EmptyFrame, unless its frames are fresh
+// (program.Scope.Fresh), which it reads only then.
+func (p *Parser) ScopeFrame(s *program.Scope) *Frame {
+	n := len(s.Names)
+	if n == 0 {
+		if s.Fresh {
+			return p.slotFrame(0)
+		}
+		return EmptyFrame
+	}
+	return p.slotFrame(n)
+}
+
+// slotFrame allocates a capture frame with n slots from a chunk.
+func (p *Parser) slotFrame(n int) *Frame {
 	var f *Frame
 	if StreamFrameScratch {
 		// Keep the used prefix so commits can clear and rewind it without

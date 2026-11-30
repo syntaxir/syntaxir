@@ -968,7 +968,9 @@ func addInvoke(m *Module) {
 		// The body has no captures and writes no frame, so the rule's value is made with the empty one.
 		b.IfElse(L("ok"), func(b *Builder) {
 			b.IfElse(C("rule.novalue", r), func(b *Builder) { b.Set("v", Null(value)) },
-				func(b *Builder) { b.Set("v", C("rule.finish", r, C("frame.open", Int(0)), L("v"), start)) })
+				func(b *Builder) {
+					b.Set("v", C("rule.finish", r, C("frame.open", Int(0), BoolC(false)), L("v"), start))
+				})
 		}, func(b *Builder) {
 			b.SetReg(exec.Pos, start)
 			b.Do("rec.truncate", rec)
@@ -991,7 +993,7 @@ func addInvoke(m *Module) {
 			func(b *Builder) { plainBody(b, start, rec, nil) })
 	})
 	invoke := m.AddFunc("invoke", []Param{P("r", rule), P("min", TInt)}, []Type{value, TBool}, nil, func(b *Builder) {
-		f := b.Let("f", C("frame.open", C("rule.slots", r)))
+		f := b.Let("f", C("frame.open", C("rule.slots", r), C("rule.freshFrame", r)))
 		frame := b.Let("prevFrame", C("frame.current"))
 		env := b.Let("prevEnv", C("env.scope"))
 		cut := b.Let("prevCut", R(exec.Cut))

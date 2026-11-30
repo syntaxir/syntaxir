@@ -220,6 +220,7 @@ The operations of the component `rules`.
 | `op rule.positional(r Rule) bool` | none | `0` | Reports whether the results of the rule may depend on positions, not only on the input they examine. |
 | `op rule.cyclic(r Rule) bool` | none | `0` | Reports whether the rule is on a cycle of the call graph, so that a parse that counts compute units checks them at the entry of each call of the rule. |
 | `op rule.novalue(r Rule) bool` | none | `0` | Reports whether the rule makes no value: its calls return the null value. |
+| `op rule.freshFrame(r Rule) bool` | none | `0` | Reports whether the frame that an invocation of the rule opens is a frame of its own although the rule's body has no capture slots, rather than the shared empty one (the setting empty-scopes off at the rule); never for a rule with slots. |
 | `op rule.id(r Rule) int` | none | `0` | Returns the rule's index, the rule of its memo keys. |
 | `op rule.slots(r Rule) int` | none | `0` | Returns the number of the capture slots of the rule's body: the slots of the frame that its invocation opens. |
 | `op rule.seen(r Rule) int` | none | `0` | Returns the rule's index among the rules whose memoization a parse may defer to their second call at a position (seen.first), or -1 for a rule without one: a rule that a parse from scratch does not memoize, and a leader of a left-recursive cycle. The rules with an index are numbered from 0 in the order of their indexes (rule.id). |
@@ -241,6 +242,7 @@ The operations of the component `rules`.
 | `op opr.right(op Operator) bool` | none | `0` | Reports whether the operator op associates to the right. |
 | `op opr.nonAssoc(op Operator) bool` | none | `0` | Reports whether the operator op does not associate. |
 | `op opr.scope(l Line) int` | none | `0` | Returns the number of capture slots of the line l. |
+| `op opr.freshFrame(l Line) bool` | none | `0` | Reports whether the frame of a match of the line l is a frame of its own although l has no capture slots, rather than the shared empty one (the setting empty-scopes off at the line); never for a line with slots. |
 | `op opr.hasSkip(r Rule) bool` | none | `0` | Reports whether the Operators Rule r skips trivia between its operands and operators. |
 | `op opr.skip(r Rule) bool noreturn` | writes rules, pos, silent, cut | `0 + 1*body` | Runs the trivia expression of the Operators Rule r and reports whether it matched; on failure the position is unspecified. Requires: opr.hasSkip(r). |
 | `op opr.match(l Line) (Value, bool) noreturn` | writes rules, pos, silent, cut | `0 + 1*body` | Runs the expression of the line l in the current frame and returns its value and success; on failure the position is unspecified. A cut in the expression sets the cut register. |
@@ -275,7 +277,7 @@ The operations of the component `frames`.
 | `op frame.drop(trail int)` | writes frames | `0` | Drops the writes of the trail after its first trail writes without undoing them, as a rule's call does when it ends: the slots they wrote belong to the frames of the calls that wrote them, which no reset reaches any more. Dropping them costs nothing. Requires: trail is at most the length of the trail. |
 | `op frame.current() Frame` | reads frames | `0` | Returns the frame that captures write to. |
 | `op frame.use(f Frame)` | writes frames | `0` | Makes f the frame that captures write to. |
-| `op frame.open(n int) Frame` | writes frames | `0` | Returns a new frame of n empty slots, which lives until the parse ends. A frame of no slots is never written, so it may be shared. Opening it costs nothing: n is a constant of the grammar for the call that opens it. |
+| `op frame.open(n int, fresh bool) Frame` | writes frames | `0` | Returns a new frame of n empty slots, which lives until the parse ends. A frame of no slots is never written, so it is shared unless fresh, which asks for a frame of its own; fresh is false for n > 0, and an implementation reads it only for n = 0. Opening it costs nothing: n and fresh are constants of the grammar for the call that opens it. |
 | `op frame.set(slot int, v Value)` | reads frames; writes frames | `0` | Writes v to the slot of the current frame and adds the slot's old value to the trail. The write is free: its size depends on nothing and the match that made v paid for itself. Requires: slot is a slot of the current frame. |
 | `op frame.close(f Frame)` | writes frames | `0` | Ends f, which nothing refers to any more: a rule's frame when the rule returns. A target may reuse it, and one without a pool of frames does nothing. Requires: No trail entry and no current frame refer to f. |
 | `op frame.slots(f Frame) int` | none | `0` | Returns the number of slots of f. |

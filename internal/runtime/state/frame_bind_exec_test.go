@@ -75,9 +75,9 @@ func (p *Parser) confFrameUse(f *Frame) {
 
 // confFrameOpen runs frame.open for the conformance suite.
 // Printed from Exec IR function confFrameOpen of internal/ir/code/exec/compose.
-func (p *Parser) confFrameOpen(n int) *Frame {
+func (p *Parser) confFrameOpen(n int, fresh bool) *Frame {
 	var r *Frame
-	r = p.NewFrame(n)
+	r = p.OpenFrame(n, fresh)
 	return r
 }
 

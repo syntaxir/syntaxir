@@ -79,7 +79,7 @@ func newOprMachineControlled(cfg ref.Config, controlled bool) conform.Impl {
 	m.p.Prog = &SharedProgram{staticProgram: &program.Program{RecordsSourceInfo: cfg.SourceInfo}}
 	id := 0
 	line := func(s ref.OprLineSpec) *OperatorsRuleLine {
-		l := &OperatorsRuleLine{Scope: &program.Scope{}, M: m.scripted(s.Expr)}
+		l := &OperatorsRuleLine{Scope: &program.Scope{Fresh: s.Fresh}, M: m.scripted(s.Expr)}
 		for k := range s.Scope {
 			l.Scope.Names = append(l.Scope.Names, fmt.Sprint("c", k))
 		}

@@ -348,7 +348,10 @@ func engineTarget() *print.Target {
 		case "frame.close":
 			return ""
 		case "frame.open":
-			return "p.NewFrame(" + a[0] + ")"
+			if k, ok := c.Args[1].(*code.Const); ok && k.Value == false {
+				return "p.NewFrame(" + a[0] + ")"
+			}
+			return "p.OpenFrame(" + a[0] + ", " + a[1] + ")"
 		case "frame.slots":
 			return "len(" + a[0] + ".Vals)"
 		case "frame.save":
@@ -383,6 +386,8 @@ func engineTarget() *print.Target {
 			return a[0] + ".Assoc == program.AssocNone"
 		case "opr.scope":
 			return "len(" + a[0] + ".Scope.Names)"
+		case "opr.freshFrame":
+			return a[0] + ".Scope.Fresh"
 		case "opr.hasSkip":
 			return a[0] + ".OperatorsRule.Skip != nil"
 		case "opr.match":

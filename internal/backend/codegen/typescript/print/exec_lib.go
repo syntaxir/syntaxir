@@ -649,8 +649,12 @@ var tsTarget = &Target{
 		case "frame.close":
 			return ""
 		case "frame.open":
+			if k, ok := c.Args[1].(*code.Const); !ok || k.Value != false {
+				return "this.openFrame(" + a[0] + ", " + a[1] + ")"
+			}
 			if k, ok := c.Args[0].(*code.Const); ok && k.Value == int64(0) {
-				// A frame of no slots is never written: every such frame is the library's one.
+				// A frame of no slots is never written: every such frame that is not fresh is the
+				// library's one.
 				return "emptyFrame"
 			}
 			return "this.newFrame(" + a[0] + ")"
@@ -696,6 +700,9 @@ var tsTarget = &Target{
 			return a[0] + `.assoc === "none"`
 		case "opr.scope":
 			return a[0] + ".scope.length"
+		case "opr.freshFrame":
+			// The lines that share the empty frame leave freshFrame out.
+			return "(" + a[0] + ".freshFrame === true)"
 		case "opr.hasSkip":
 			return a[0] + ".operatorsRule!.skip !== null"
 		case "opr.skip":
@@ -765,6 +772,8 @@ var tsTarget = &Target{
 			return "this.seenFirst(" + a[0] + ", " + a[1] + ")"
 		case "rule.slots":
 			return a[0] + ".scope.length"
+		case "rule.freshFrame":
+			return a[0] + ".freshFrame"
 		case "rule.memo", "rule.leader", "rule.id", "rule.seen":
 			return a[0] + "." + strings.TrimPrefix(c.Callee, "rule.")
 		case "rule.docOnlyMemo":

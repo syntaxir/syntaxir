@@ -4,6 +4,9 @@ package program
 type Scope struct {
 	Names []string
 	Slots map[string]int
+	// Fresh makes each frame of a scope without slots one of its own, rather than the one empty frame
+	// that the frames of no slots share (the setting empty-scopes off at the scope).
+	Fresh bool
 }
 
 // NewScope returns an empty scope.

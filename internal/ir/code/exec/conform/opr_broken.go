@@ -127,7 +127,7 @@ func OprValueBrokenOps() []OprBroken {
 		bs = append(bs, OprBroken{Name: name, Op: op, Edit: edit})
 	}
 	add("opr.lineValue drops the captures", "opr.lineValue", func(call func(string, ...any) []any, a []any) []any {
-		f := call("frame.open", call("opr.scope", a[1])[0])[0]
+		f := call("frame.open", call("opr.scope", a[1])[0], call("opr.freshFrame", a[1])[0])[0]
 		return call("opr.lineValue", a[0], a[1], f, a[3], a[4])
 	})
 	add("opr.lineValue starts after its start", "opr.lineValue", func(call func(string, ...any) []any, a []any) []any {

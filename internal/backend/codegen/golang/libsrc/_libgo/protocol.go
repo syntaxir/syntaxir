@@ -30,12 +30,13 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // valueimpl's testdata/representation.golden records), valueimpl replaces its constant with the one of
 // that version, and the library refers to the new constant.
 
-// Protocol39 is declared because the library implements protocol version 39. Version 39 gives the
-// values that an action builds in a map or filter body the range of their element, through the
-// build range that generated code sets for each element, and counts an int, string or bool element
-// of a list as that build range; a parser of an earlier version builds other ranges, so the library
-// implements no earlier version.
-const Protocol39 = 39
+// Protocol40 is declared because the library implements protocol version 40. Version 40 lets a
+// scope without captures open a frame of its own instead of the shared empty frame: the rules and
+// Operators Rule lines of the tables gain FreshFrame, and Parser and TParser gain OpenFrame and
+// FreshFrame, which generated code calls for such a scope. The flags of a RuleSpec widen to 16 bits
+// for RuleFreshFrame, so the rule table of a parser of an earlier version does not fit NewRules, and
+// the library implements no earlier version.
+const Protocol40 = 40
 
 // The node representation of protocol version 15, which value/impl must serve.
 const _ = valueimpl.Protocol15

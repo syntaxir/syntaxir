@@ -89,6 +89,7 @@ type OprLine struct {
 	Shape      string    `json:"shape"`
 	Action     bool      `json:"action"`
 	NullAction bool      `json:"nullAction,omitempty"`
+	Fresh      bool      `json:"fresh,omitempty"`
 }
 
 // OprExpr is one evaluation of the grammar code of an Operators Rule (ref.OprExpr).
@@ -127,7 +128,7 @@ var oprShapes = map[ref.OprShape]string{ref.OprPass: "pass", ref.OprTuple: "tupl
 	ref.OprWrap: "wrap", ref.OprUnit: "unit"}
 
 func oprLine(s ref.OprLineSpec) OprLine {
-	l := OprLine{Scope: s.Scope, Shape: oprShapes[s.Shape], Action: s.Action, NullAction: s.NullAction}
+	l := OprLine{Scope: s.Scope, Shape: oprShapes[s.Shape], Action: s.Action, NullAction: s.NullAction, Fresh: s.Fresh}
 	for _, e := range s.Expr {
 		l.Expr = append(l.Expr, scriptEntry(e.Eval, e.Cut))
 	}

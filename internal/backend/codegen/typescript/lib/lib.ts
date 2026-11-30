@@ -1009,6 +1009,9 @@ export interface Rule {
   id: number;
   name: string;
   scope: string[]; // capture names of the rule body, in slot order
+  // freshFrame makes the frame of an invocation one of its own although scope is empty, rather than
+  // the shared emptyFrame (the setting empty-scopes off at the rule).
+  freshFrame: boolean;
   body: (p: Parser, min: number) => R;
   action: Action | null;
   value: Shaper; // makes the value of a body without an action (see scopeValue)
@@ -1102,6 +1105,7 @@ export function mkRule(
     id,
     name,
     scope,
+    freshFrame: false,
     body: failBody,
     action: null,
     value,
@@ -3858,6 +3862,26 @@ export class Parser {
     if (n === 0) {
       return emptyFrame; // never written, so shared
     }
+    return this.slotFrame(n);
+  }
+
+  // openFrame returns a frame of n slots as newFrame does, except that a frame of no slots is one of
+  // its own if fresh (freshFrame). fresh is false for n > 0, and is read only for n = 0.
+  openFrame(n: number, fresh: boolean | undefined): Frame {
+    if (n === 0) {
+      return fresh === true ? this.slotFrame(0) : emptyFrame;
+    }
+    return this.slotFrame(n);
+  }
+
+  // freshFrame returns a frame of no slots of its own, rather than the shared emptyFrame, for a scope
+  // whose frames the setting empty-scopes leaves fresh.
+  freshFrame(): Frame {
+    return this.slotFrame(0);
+  }
+
+  // slotFrame allocates a frame of n slots.
+  slotFrame(n: number): Frame {
     const f: Frame = new Array(n);
     this.allocValue(arrayBytes(n));
     // Opening a frame counts no units: captures are no event of the parse.
@@ -8665,6 +8689,9 @@ export interface OperatorsRule {
 
 export interface OperatorsRuleLine {
   scope: string[];
+  // freshFrame makes the frame of a match one of its own although scope is empty (Rule.freshFrame);
+  // absent for the lines that share the empty frame.
+  freshFrame?: boolean;
   m: Matcher;
   action: Action | null;
   // value makes the value of an operand line without an action, and of an operator line's

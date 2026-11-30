@@ -44,7 +44,10 @@ func FrameBrokenOps(missing bool) []FrameBroken {
 		return []any{nil}
 	})
 	add("frame.open opens one more slot", "frame.open", func(call func(string, ...any) []any, a []any) []any {
-		return call("frame.open", a[0].(int64)+1)
+		return call("frame.open", a[0].(int64)+1, false)
+	})
+	add("a fresh frame is the shared one", "frame.open", func(call func(string, ...any) []any, a []any) []any {
+		return call("frame.open", a[0], false)
 	})
 	add("frame.set writes the first slot", "frame.set", func(call func(string, ...any) []any, a []any) []any {
 		return call("frame.set", int64(0), a[1])

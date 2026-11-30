@@ -111,6 +111,14 @@ func (p *Parser) confOprScope(l *OperatorsRuleLine) int {
 	return r
 }
 
+// confOprFreshFrame runs opr.freshFrame for the conformance suite.
+// Printed from Exec IR function confOprFreshFrame of internal/ir/code/exec/compose.
+func (p *Parser) confOprFreshFrame(l *OperatorsRuleLine) bool {
+	var r bool
+	r = l.Scope.Fresh
+	return r
+}
+
 // confOprHasSkip runs opr.hasSkip for the conformance suite.
 // Printed from Exec IR function confOprHasSkip of internal/ir/code/exec/compose.
 func (p *Parser) confOprHasSkip(r *Rule) bool {
@@ -574,6 +582,7 @@ func confOprBindings(p *Parser) map[string]any {
 		"opr.right":               p.confOprRight,
 		"opr.nonAssoc":            p.confOprNonAssoc,
 		"opr.scope":               p.confOprScope,
+		"opr.freshFrame":          p.confOprFreshFrame,
 		"opr.hasSkip":             p.confOprHasSkip,
 		"opr.attempt":             p.confOprAttempt,
 		"opr.found":               p.confOprFound,

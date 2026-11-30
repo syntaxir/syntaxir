@@ -153,7 +153,7 @@ func (p *Parser) operatorsRuleNud(r *Rule) (*sxirvalue.Node, bool) {
 		o := r.OperatorsRule.Operands[i]
 		prevFrame := p.Frame
 		prevCut := p.Cut
-		f := p.NewFrame(len(o.Scope))
+		f := p.OpenFrame(len(o.Scope), o.FreshFrame)
 		p.Frame = f
 		p.Cut = false
 		v, ok := o.M(p)
@@ -191,7 +191,7 @@ func (p *Parser) longest(l []*OperatorsRuleOp) operatorsRuleAttempt {
 		op := l[i]
 		prevFrame := p.Frame
 		prevCut := p.Cut
-		f := p.NewFrame(len(op.Line.Scope))
+		f := p.OpenFrame(len(op.Line.Scope), op.Line.FreshFrame)
 		p.Frame = f
 		p.Cut = false
 		v, ok := op.Line.M(p)
@@ -408,7 +408,7 @@ func (p *TParser) operatorsRuleNud(r *TRule) (any, int, bool) {
 		o := r.OperatorsRule.Operands[i]
 		prevFrame := p.Frame
 		prevCut := p.Cut
-		f := p.NewFrame(len(o.Scope))
+		f := p.OpenFrame(len(o.Scope), o.FreshFrame)
 		p.Frame = f
 		p.Cut = false
 		v, ok := o.M(p)
@@ -446,7 +446,7 @@ func (p *TParser) longest(l []*TOperatorsRuleOp) toperatorsRuleAttempt {
 		op := l[i]
 		prevFrame := p.Frame
 		prevCut := p.Cut
-		f := p.NewFrame(len(op.Line.Scope))
+		f := p.OpenFrame(len(op.Line.Scope), op.Line.FreshFrame)
 		p.Frame = f
 		p.Cut = false
 		v, ok := op.Line.M(p)

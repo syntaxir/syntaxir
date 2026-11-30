@@ -48,7 +48,7 @@ func addOperators(m *Module) {
 	enterLine := func(b *Builder, l Expr) {
 		b.Let("prevFrame", C("frame.current"))
 		b.Let("prevCut", R(exec.Cut))
-		b.Let("f", C("frame.open", C("opr.scope", l)))
+		b.Let("f", C("frame.open", C("opr.scope", l), C("opr.freshFrame", l)))
 		b.Do("frame.use", L("f"))
 		b.SetReg(exec.Cut, BoolC(false))
 	}

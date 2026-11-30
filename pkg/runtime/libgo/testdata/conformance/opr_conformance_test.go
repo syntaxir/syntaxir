@@ -136,7 +136,7 @@ func newOprMachine(cfg ref.Config, typed, controlled bool) conform.Impl {
 		}
 		if typed {
 			line := func(s ref.OprLineSpec) *TOperatorsRuleLine {
-				l := &TOperatorsRuleLine{Scope: names(s.Scope), M: m.tscripted(s.Expr), Value: oprShaper(s.Shape)}
+				l := &TOperatorsRuleLine{Scope: names(s.Scope), FreshFrame: s.Fresh, M: m.tscripted(s.Expr), Value: oprShaper(s.Shape)}
 				if s.Action {
 					l.Action = oprTProbe
 					if s.NullAction {
@@ -167,7 +167,7 @@ func newOprMachine(cfg ref.Config, typed, controlled bool) conform.Impl {
 			continue
 		}
 		line := func(s ref.OprLineSpec) *OperatorsRuleLine {
-			l := &OperatorsRuleLine{Scope: names(s.Scope), M: m.scripted(s.Expr), Value: oprShaper(s.Shape)}
+			l := &OperatorsRuleLine{Scope: names(s.Scope), FreshFrame: s.Fresh, M: m.scripted(s.Expr), Value: oprShaper(s.Shape)}
 			if s.Action {
 				l.Action = oprProbe
 				if s.NullAction {

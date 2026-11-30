@@ -807,7 +807,7 @@ type InvokeState struct {
 }
 
 func (p *Parser) InvokeBegin(r *Rule) InvokeState {
-	st := InvokeState{f: p.NewFrame(len(r.Scope.Names)), prevFrame: p.Frame, PrevEnv: p.Env, PrevCut: p.Cut, Trail: len(p.Trail), Start: p.Pos}
+	st := InvokeState{f: p.ScopeFrame(r.Scope), prevFrame: p.Frame, PrevEnv: p.Env, PrevCut: p.Cut, Trail: len(p.Trail), Start: p.Pos}
 	p.Frame, p.Cut = st.f, false
 	if r.Rec {
 		p.Enter()

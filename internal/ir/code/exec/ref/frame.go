@@ -74,7 +74,7 @@ func (m *Model) allowsFrame(o *code.Op, args []any) bool {
 	case "frame.use":
 		return args[0] == nil || liveFrame(args[0])
 	case "frame.open":
-		return args[0].(int64) >= 0
+		return args[0].(int64) >= 0 && (args[0].(int64) == 0 || !args[1].(bool))
 	case "frame.set":
 		return liveFrame(s.current) && args[0].(int64) >= 0 && args[0].(int64) < int64(len(s.current.vals))
 	case "frame.close":
@@ -139,7 +139,7 @@ func (m *Model) callFrame(o *code.Op, args []any) ([]any, bool) {
 	case "frame.open":
 		s.savedOf = nil
 		n := args[0].(int64)
-		if n == 0 {
+		if n == 0 && !args[1].(bool) {
 			if s.empty == nil {
 				s.empty = &Frame{vals: []any{}}
 			}

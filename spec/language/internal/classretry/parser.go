@@ -42,7 +42,7 @@ var sh8 = rt.Shaper{Elems: true, K: 3, Mode: 2, Tuple: true, Shared: false}
 type ruleSpec struct {
 	Name  string
 	Value *rt.Shaper
-	Flags uint8
+	Flags uint16
 	Seen  int32
 	Scope uint16
 	Vars  uint16
@@ -244,4 +244,4 @@ func r1(p *rt.Parser) (*sxirvalue.Node, bool) {
 	return v, ok
 }
 
-const _ = rt.Protocol39
+const _ = rt.Protocol40

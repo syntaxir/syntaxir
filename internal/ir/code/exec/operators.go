@@ -97,11 +97,12 @@ reset reaches any more. Dropping them costs nothing.`,
 		Contract: `Returns the frame that captures write to.`})
 	m.AddOp(&code.Op{Name: "frame.use", Component: Frames, Params: f, Writes: []string{Frames},
 		Contract: `Makes f the frame that captures write to.`})
-	m.AddOp(&code.Op{Name: "frame.open", Component: Frames, Params: []code.Param{code.P("n", code.TInt)}, Results: []code.Type{frame},
+	m.AddOp(&code.Op{Name: "frame.open", Component: Frames, Params: []code.Param{code.P("n", code.TInt), code.P("fresh", code.TBool)}, Results: []code.Type{frame},
 		Writes: []string{Frames},
 		Contract: `Returns a new frame of n empty slots, which lives until the parse ends. A frame of no slots is
-never written, so it may be shared. Opening it costs nothing: n is a constant of the grammar for the
-call that opens it.`})
+never written, so it is shared unless fresh, which asks for a frame of its own; fresh is false for
+n > 0, and an implementation reads it only for n = 0. Opening it costs nothing: n and fresh are
+constants of the grammar for the call that opens it.`})
 	m.AddOp(&code.Op{Name: "frame.set", Component: Frames, Params: []code.Param{code.P("slot", code.TInt), code.P("v", value)},
 		Reads: []string{Frames}, Writes: []string{Frames},
 		Contract: `Writes v to the slot of the current frame and adds the slot's old value to the trail. The write
@@ -148,6 +149,10 @@ frame.save does not.`,
 	}
 	m.AddOp(&code.Op{Name: "opr.scope", Component: Rules, Params: []code.Param{code.P("l", line)}, Results: []code.Type{code.TInt},
 		Contract: `Returns the number of capture slots of the line l.`})
+	m.AddOp(&code.Op{Name: "opr.freshFrame", Component: Rules, Params: []code.Param{code.P("l", line)}, Results: []code.Type{code.TBool},
+		Contract: `Reports whether the frame of a match of the line l is a frame of its own although l has no
+capture slots, rather than the shared empty one (the setting empty-scopes off at the line); never for a
+line with slots.`})
 	m.AddOp(&code.Op{Name: "opr.hasSkip", Component: Rules, Params: r, Results: []code.Type{code.TBool},
 		Contract: `Reports whether the Operators Rule r skips trivia between its operands and operators.`})
 

@@ -67,6 +67,7 @@ func FrameCases() []Case {
 		cs = append(cs, Case{Module: m, Func: m.AddFunc(name, nil, nil, []string{"budget", "stream", "document", "missing"}, body), Config: cfg})
 	}
 	i := code.Int
+	no := code.BoolC(false)
 	eq := code.Eq
 	node := func(b *code.Builder, name string) code.Expr { return b.Let(name, code.C(OprNodeOp)) }
 	slot := func(b *code.Builder, name string, f code.Expr, k int64) {
@@ -82,7 +83,7 @@ func FrameCases() []Case {
 
 	add("frame_mark", func(b *code.Builder) {
 		b.Let("none", code.C("frame.current"))
-		f := b.Let("f", code.C("frame.open", i(2)))
+		f := b.Let("f", code.C("frame.open", i(2), no))
 		b.Do("frame.use", f)
 		b.Let("cur", code.C("frame.current"))
 		b.Assert(eq(code.C("frame.slots", f), i(2)), "a frame has the slots it was opened with")
@@ -129,7 +130,7 @@ func FrameCases() []Case {
 		b.Assert(eq(code.C("frame.markMissing", m1), i(5)), "as it was when the point was taken")
 	})
 	add("frame_nested", func(b *code.Builder) {
-		f1, f2 := b.Let("f1", code.C("frame.open", i(3))), b.Let("f2", code.C("frame.open", i(2)))
+		f1, f2 := b.Let("f1", code.C("frame.open", i(3), no)), b.Let("f2", code.C("frame.open", i(2), no))
 		v1, v2, v3 := node(b, "v1"), node(b, "v2"), node(b, "v3")
 		b.Do("frame.use", f1)
 		b.Do("frame.set", i(0), v1)
@@ -150,19 +151,28 @@ func FrameCases() []Case {
 		b.Do("frame.undo", i(0))
 		slot(b, "e0", f1, 0)
 		b.Do("frame.close", f2)
-		b.Let("f3", code.C("frame.open", i(2)))
+		b.Let("f3", code.C("frame.open", i(2), no))
 		slot(b, "g0", code.L("f3"), 0)
 	})
 	add("frame_empty", func(b *code.Builder) {
-		e1, e2 := b.Let("e1", code.C("frame.open", i(0))), b.Let("e2", code.C("frame.open", i(0)))
+		e1, e2 := b.Let("e1", code.C("frame.open", i(0), no)), b.Let("e2", code.C("frame.open", i(0), no))
 		b.Assert(eq(code.C("frame.slots", e1), i(0)), "a frame of no slots")
 		b.Do("frame.close", e1)
 		b.Do("frame.use", e2)
 		b.Let("cur", code.C("frame.current"))
-		b.Let("e3", code.C("frame.open", i(0)))
+		b.Let("e3", code.C("frame.open", i(0), no))
+	})
+	add("frame_fresh", func(b *code.Builder) {
+		e1, e2 := b.Let("e1", code.C("frame.open", i(0), no)), b.Let("e2", code.C("frame.open", i(0), code.BoolC(true)))
+		b.Assert(eq(code.C("frame.slots", e2), i(0)), "a fresh frame of no slots")
+		b.Do("frame.use", e2)
+		b.Let("cur", code.C("frame.current"))
+		b.Do("frame.use", e1)
+		b.Do("frame.close", e2)
+		b.Let("e3", code.C("frame.open", i(0), code.BoolC(true)))
 	})
 	add("frame_save_restore", func(b *code.Builder) {
-		f := b.Let("f", code.C("frame.open", i(3)))
+		f := b.Let("f", code.C("frame.open", i(3), no))
 		b.Do("frame.use", f)
 		v1, v2 := node(b, "v1"), node(b, "v2")
 		m0 := b.Let("m0", code.C("frame.mark"))
@@ -179,7 +189,7 @@ func FrameCases() []Case {
 		slot(b, "b2", f, 2)
 		b.Assert(eq(code.C("frame.markTrail", b.Let("m1", code.C("frame.mark"))), i(0)), "a restore writes no trail")
 		// Another save replaces what the last one set aside.
-		g := b.Let("g", code.C("frame.open", i(1)))
+		g := b.Let("g", code.C("frame.open", i(1), no))
 		b.Do("frame.use", g)
 		b.Do("frame.set", i(0), v1)
 		b.Do("frame.save", g)
@@ -286,8 +296,10 @@ func RandomFrame(name string, rng *rand.Rand, opNames []string, n int) Case {
 					call(op, []any{nil}, code.Null(code.THandle(exec.Frame)))
 				}
 			case "frame.open":
+				// A frame of no slots is the shared one or, as often, a fresh one.
 				k := rng.Int64N(4)
-				call(op, []any{k}, code.Int(k))
+				fresh := k == 0 && rng.IntN(2) == 0
+				call(op, []any{k, fresh}, code.Int(k), code.BoolC(fresh))
 			case "frame.set":
 				slot, v := rng.Int64N(3), pick(vals)
 				if allows(op, slot, v.h) {

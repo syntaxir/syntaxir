@@ -145,7 +145,7 @@ func (p *Parser) operatorsRuleNud(r *Rule) (*sxirvalue.Node, bool) {
 		o := r.OperatorsRule.Operands[i]
 		prevFrame := p.Frame
 		prevCut := p.Cut
-		f := p.NewFrame(len(o.Scope.Names))
+		f := p.OpenFrame(len(o.Scope.Names), o.Scope.Fresh)
 		p.Frame = f
 		p.Cut = false
 		v, ok := o.M(p)
@@ -181,7 +181,7 @@ func (p *Parser) Longest(l []*OperatorsRuleOp) OperatorsRuleAttempt {
 		op := l[i]
 		prevFrame := p.Frame
 		prevCut := p.Cut
-		f := p.NewFrame(len(op.Line.Scope.Names))
+		f := p.OpenFrame(len(op.Line.Scope.Names), op.Line.Scope.Fresh)
 		p.Frame = f
 		p.Cut = false
 		v, ok := op.Line.M(p)
@@ -297,7 +297,7 @@ func (p *Parser) LongestNext(st *LongestState) (*OperatorsRuleLine, bool) {
 	nextOp := st.L[st.I]
 	prevFrame := p.Frame
 	prevCut := p.Cut
-	f := p.NewFrame(len(nextOp.Line.Scope.Names))
+	f := p.OpenFrame(len(nextOp.Line.Scope.Names), nextOp.Line.Scope.Fresh)
 	p.Frame = f
 	p.Cut = false
 	st.PrevFrame = prevFrame
@@ -345,7 +345,7 @@ func (p *Parser) LongestStep(st *LongestState, v *sxirvalue.Node, ok bool) (*Ope
 	nextOp := st.L[st.I]
 	prevFrame := p.Frame
 	prevCut := p.Cut
-	f := p.NewFrame(len(nextOp.Line.Scope.Names))
+	f := p.OpenFrame(len(nextOp.Line.Scope.Names), nextOp.Line.Scope.Fresh)
 	p.Frame = f
 	p.Cut = false
 	st.PrevFrame = prevFrame
@@ -410,7 +410,7 @@ func (p *Parser) NudNext(r *Rule, st *NudState) (*OperatorsRuleLine, bool) {
 	o := r.OperatorsRule.Operands[st.I]
 	prevFrame := p.Frame
 	prevCut := p.Cut
-	f := p.NewFrame(len(o.Scope.Names))
+	f := p.OpenFrame(len(o.Scope.Names), o.Scope.Fresh)
 	p.Frame = f
 	p.Cut = false
 	st.PrevFrame = prevFrame
