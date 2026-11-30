@@ -355,6 +355,9 @@ func loadAction(t *ActionProgram, x *bytecode.Action, strs []string, vars int, t
 	return checkActionLoops(t.Code)
 }
 
+// actionLoop is the body of a counted loop: from start to the TEndLoop at end.
+type actionLoop struct{ start, end int }
+
 // checkActionLoops checks that the evaluation of code ends whatever its registers hold: every jump
 // but the back edge of a counted loop goes forward, and a loop runs at most the number of elements
 // that its TLoop counted. A TLoop at l whose exit is e+1 pairs with the TEndLoop at e, which jumps
@@ -363,8 +366,7 @@ func loadAction(t *ActionProgram, x *bytecode.Action, strs []string, vars int, t
 // body is entered only through its TLoop, and each pass of its back edge increments an index that
 // nothing else changes towards a count that nothing else changes.
 func checkActionLoops(code []ActionInstr) error {
-	type loop struct{ start, end int } // the body: from start to the TEndLoop at end
-	var loops []loop
+	var loops []actionLoop
 	for pc, in := range code {
 		switch {
 		case in.Op == TEndLoop:
@@ -377,7 +379,7 @@ func checkActionLoops(code []ActionInstr) error {
 			if e <= pc || code[e].Op != TEndLoop || int(code[e].Dst) != pc+1 || code[e].B != in.B || code[e].C != in.C || in.B == in.C {
 				return fmt.Errorf("action loop at %d has no matching end", pc)
 			}
-			loops = append(loops, loop{pc + 1, e})
+			loops = append(loops, actionLoop{pc + 1, e})
 		}
 	}
 	paired := make(map[int]bool, len(loops))
@@ -427,6 +429,74 @@ func checkActionLoops(code []ActionInstr) error {
 				if r == b || r == c {
 					return fmt.Errorf("instruction %d writes the index or count of the loop at %d", pc, l.start-1)
 				}
+			}
+		}
+	}
+	return checkActionElements(code, loops)
+}
+
+// checkActionElements checks, for the loops that checkActionLoops accepted, that the instructions that
+// take an element of a sequence by an index read inside it, and that ENTER and LEAVE pair, so that no
+// evaluation of verified code indexes a sequence out of range or restores a build range that no
+// ENTER saved. TKeep and TEnter take element n[B] of s[A]; they are accepted only in the body of a
+// loop over s[A] with index n[B], where B is an index that counts below len(s[A]) (it starts at 0,
+// the count is len(s[A]) when the loop starts, and the body runs only while the index is below the
+// count) provided that no instruction of the body writes s[A], so that the sequence is the one that
+// was counted. A TLeave names the two registers that a TEnter of the same body wrote, which no other
+// instruction writes.
+func checkActionElements(code []ActionInstr, loops []actionLoop) error {
+	// enclosing returns the loops whose body holds pc.
+	enclosing := func(pc int) (in []actionLoop) {
+		for _, l := range loops {
+			if l.start <= pc && pc < l.end {
+				in = append(in, l)
+			}
+		}
+		return in
+	}
+	writers := map[int32]int{} // integer register: instructions that write it
+	for _, in := range code {
+		switch {
+		case in.Op == TEnter:
+			writers[in.Dst]++
+			writers[in.C]++
+		case in.Op == TLoop || in.Op == TEndLoop:
+			writers[in.B]++
+			writers[in.C]++
+		case actionOperands[in.Op][0] == oN:
+			writers[in.Dst]++
+		}
+	}
+	for pc, in := range code {
+		switch in.Op {
+		case TKeep, TEnter:
+			ok := false
+			for _, l := range enclosing(pc) {
+				head := code[l.start-1]
+				if head.A != in.A || head.B != in.B {
+					continue
+				}
+				ok = true
+				for q := l.start; q < l.end; q++ {
+					if w := code[q]; actionOperands[w.Op][0] == oS && w.Dst == in.A {
+						return fmt.Errorf("instruction %d writes the sequence of the loop at %d", q, l.start-1)
+					}
+				}
+			}
+			if !ok {
+				return fmt.Errorf("action instruction %d takes element n[%d] of s[%d] outside a loop over it", pc, in.B, in.A)
+			}
+		case TLeave:
+			ok := false
+			for _, l := range enclosing(pc) {
+				for q := l.start; q < pc; q++ {
+					if e := code[q]; e.Op == TEnter && e.Dst == in.A && e.C == in.B && writers[e.Dst] == 1 && writers[e.C] == 1 {
+						ok = true
+					}
+				}
+			}
+			if !ok {
+				return fmt.Errorf("action LEAVE at %d without an ENTER of its range in its loop", pc)
 			}
 		}
 	}

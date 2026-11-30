@@ -58,3 +58,57 @@ func TestLoadActionLoops(t *testing.T) {
 		})
 	}
 }
+
+// TestLoadActionElements checks that LoadAction accepts KEEP and ENTER of an element only where the
+// index is below the length of the sequence (in the body of the loop over that sequence, which does
+// not write it), and LEAVE only after the ENTER of its range in the same body. Each rejected case
+// differs from an accepted one in the one instruction that breaks the rule; such code would index a
+// sequence out of range or restore a range that nothing saved.
+func TestLoadActionElements(t *testing.T) {
+	in := func(op ActionOp, dst, a, b, c int32) bytecode.ActionInstr {
+		return bytecode.ActionInstr{Op: uint8(op), Dst: dst, A: a, B: b, C: c}
+	}
+	// Registers: s0, s1 sequences; n0 index, n1 count, n2 and n3 the saved range, n4 another integer.
+	loop := func(exit int32) bytecode.ActionInstr { return in(TLoop, exit, 0, 0, 1) }
+	end := func(body int32) bytecode.ActionInstr { return in(TEndLoop, body, 0, 0, 1) }
+	keep := func(seq, index int32) bytecode.ActionInstr { return in(TKeep, 0, seq, index, 0) }
+	enter := func(seq, index int32) bytecode.ActionInstr { return in(TEnter, 2, seq, index, 3) }
+	leave := func(a, b int32) bytecode.ActionInstr { return in(TLeave, 0, a, b, 0) }
+	ret := in(TRet, 0, 0, 0, 0)
+	for _, tc := range []struct {
+		name string
+		code []bytecode.ActionInstr
+		want string // "" when LoadAction accepts the code
+	}{
+		{"keep in its loop", []bytecode.ActionInstr{loop(3), keep(0, 0), end(1), ret}, ""},
+		{"enter and leave in their loop", []bytecode.ActionInstr{loop(4), enter(0, 0), leave(2, 3), end(1), ret}, ""},
+		{"keep in a nested loop", []bytecode.ActionInstr{loop(5), in(TLoop, 4, 1, 4, 5), keep(0, 0), in(TEndLoop, 2, 0, 4, 5), end(1), ret}, ""},
+		{"other sequence written outside the loop", []bytecode.ActionInstr{in(TMoveS, 1, 0, 0, 0), loop(4), keep(0, 0), end(2), ret}, ""},
+
+		{"keep outside a loop", []bytecode.ActionInstr{keep(0, 0), ret}, "outside a loop"},
+		{"enter outside a loop", []bytecode.ActionInstr{enter(0, 0), ret}, "outside a loop"},
+		{"keep of another sequence", []bytecode.ActionInstr{loop(3), keep(1, 0), end(1), ret}, "outside a loop"},
+		{"keep by another index", []bytecode.ActionInstr{loop(3), keep(0, 4), end(1), ret}, "outside a loop"},
+		{"keep after the loop", []bytecode.ActionInstr{loop(2), end(1), keep(0, 0), ret}, "outside a loop"},
+		{"keep in a loop over another sequence", []bytecode.ActionInstr{in(TLoop, 3, 1, 0, 1), keep(0, 0), end(1), ret}, "outside a loop"},
+		{"body writes the sequence", []bytecode.ActionInstr{loop(4), in(TMoveS, 0, 1, 0, 0), keep(0, 0), end(1), ret}, "writes the sequence"},
+		{"nested loop writes the sequence", []bytecode.ActionInstr{loop(6), keep(0, 0), in(TLoop, 5, 1, 4, 5), in(TMoveS, 0, 1, 0, 0), in(TEndLoop, 3, 0, 4, 5), end(1), ret}, "writes the sequence"},
+		{"leave outside a loop", []bytecode.ActionInstr{leave(2, 3), ret}, "without an ENTER"},
+		{"leave without an enter", []bytecode.ActionInstr{loop(3), leave(2, 3), end(1), ret}, "without an ENTER"},
+		{"leave before its enter", []bytecode.ActionInstr{loop(4), leave(2, 3), enter(0, 0), end(1), ret}, "without an ENTER"},
+		{"leave of other registers", []bytecode.ActionInstr{loop(4), enter(0, 0), leave(3, 2), end(1), ret}, "without an ENTER"},
+		{"enter of an earlier loop", []bytecode.ActionInstr{loop(3), enter(0, 0), end(1), loop(6), leave(2, 3), end(4), ret}, "without an ENTER"},
+		{"saved range written again", []bytecode.ActionInstr{loop(5), enter(0, 0), in(TIntK, 2, 1, 0, 0), leave(2, 3), end(1), ret}, "without an ENTER"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			x := bytecode.Action{Regs: [4]int{1, 6, 2, 1}, Code: tc.code}
+			_, err := LoadAction(&x, nil, 0, ActionTypes{})
+			switch {
+			case tc.want == "" && err != nil:
+				t.Fatalf("rejected: %v", err)
+			case tc.want != "" && (err == nil || !strings.Contains(err.Error(), tc.want)):
+				t.Fatalf("got %v, want %q", err, tc.want)
+			}
+		})
+	}
+}

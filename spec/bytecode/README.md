@@ -275,7 +275,11 @@ E + 1, where the `ENDLOOP` at E is the end of no other loop, continues at L + 1 
 two distinct registers; every `ENDLOOP` ends a loop; the instructions from L + 1 to E, the loop's body, write neither
 n[B] nor n[C]; no instruction outside the body jumps into it; and two loops are apart or one is in the body of the
 other. A body is thus entered only at its start with the index at 0, and goes back at most as many times as the count
-that its `LOOP` fixed, so that evaluation ends. A runtime does not check that registers hold what an instruction reads.
+that its `LOOP` fixed, so that evaluation ends. The instructions that take an element of a sequence by an index
+in the loop, `KEEP` and `ENTER`, are in the body of a loop over that sequence: their sequence s[A] and index n[B] are the
+loop's, and no instruction of the body writes s[A], so that the index is below the length of the sequence that the loop
+counted and the element exists. A `LEAVE` is in the body of the loop of an `ENTER` before it that wrote the two registers that
+the `LEAVE` reads, and no other instruction writes them, so that it restores the range that the `ENTER` saved. A runtime does not check that registers hold what an instruction reads.
 
 ## Flow Bodies
 
