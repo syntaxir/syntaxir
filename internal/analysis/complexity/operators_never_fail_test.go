@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"syntaxir.dev/sxir/internal/analysis/complexity"
+	"syntaxir.dev/sxir/internal/testing/complexitytest"
 	"syntaxir.dev/sxir/internal/testing/enginetest"
 	"syntaxir.dev/sxir/internal/testing/starttest"
 )
@@ -121,6 +122,27 @@ rule E = #operators {
     }
 }
 `},
+	{"a cut in the skip does not fail the rule", `@start
+rule main = E $$
+rule E = #operators {
+    skip "x"? #cut "y"?
+    operand "-"*
+    level {
+        infix right "("
+        postfix ")"? "+"
+    }
+}
+`},
+	{"postfix part needs no right operand", `@start
+rule main = E $$
+rule E = #operators {
+    operand "a"
+    level {
+        postfix "-"* "!"?
+        postfix "-"
+    }
+}
+`},
 }
 
 func classOf(t *testing.T, src string) complexity.ComplexityClass {
@@ -142,8 +164,8 @@ func classOf(t *testing.T, src string) complexity.ComplexityClass {
 // (selfOperandOn off) and one that lets a part have items that can fail after its #cut (cutAfterOn
 // off) each answer Linear for the control of their own.
 var neverFailControls = []struct {
-	name, src, unit string
-	selfOperand     bool // the control that the selfOperandOn mutant answers Linear
+	name, src, unit, suffix string                           // the input is n repeats of unit and n of suffix
+	mutate                  func(*complexity.NeverFailHooks) // the condition that the control pins
 }{
 	{"an operand that calls the rule", `@start
 rule main = E $$
@@ -156,7 +178,7 @@ rule E = #operators {
         prefix ([ab] / "(")
     }
 }
-`, "(a", true},
+`, "(a", "", func(h *complexity.NeverFailHooks) { h.SelfOperand = false }},
 	{"an item that can fail after a cut", `@start
 rule main = E $$
 rule D = ("+" / [ab]) [ab]?
@@ -173,7 +195,16 @@ rule E = #operators {
         postfix "a"? #cut "-"
     }
 }
-`, "a", false},
+`, "a", "", func(h *complexity.NeverFailHooks) { h.CutAfter = false }},
+	{"a scan in the skip", `@start
+rule main = E "?"
+rule E = #operators {
+    skip " "*
+    operand "n"?
+    level a { infix right "^" }
+    level p { postfix "!" }
+}
+`, "^!", " ", func(h *complexity.NeverFailHooks) { h.SkipGate = false }},
 }
 
 // TestOperatorsNeverFailMutants checks the two conditions of the proof that an Operators Rule
@@ -186,11 +217,107 @@ func TestOperatorsNeverFailMutants(t *testing.T) {
 			if got := classOf(t, c.src); got == complexity.ClassLinear {
 				t.Fatalf("classified linear, want another class")
 			}
-			restore := complexity.SetNeverFail(!c.selfOperand, c.selfOperand)
+			h := complexity.DefaultNeverFail()
+			c.mutate(&h)
+			restore := h.Set()
 			got := classOf(t, c.src)
 			restore()
 			if got != complexity.ClassLinear {
 				t.Errorf("the mutant classified %v, want linear: the control does not test the condition", got)
+			}
+		})
+	}
+}
+
+// TestOperatorsNeverFailPostfixPrecision pins the precision of a postfix part: it has no right
+// operand, so a postfix part that cannot fail after a source is an unfailing unit whether or not
+// the rule can fail (here the operand "a" can fail). Without it the unit is checked against the
+// sibling part "-", which begins as it does.
+func TestOperatorsNeverFailPostfixPrecision(t *testing.T) {
+	src := neverFailGrammars[len(neverFailGrammars)-1].src
+	if got := classOf(t, src); got != complexity.ClassLinear {
+		t.Fatalf("classified %v, want linear", got)
+	}
+	h := complexity.DefaultNeverFail()
+	h.PostfixFree = false
+	defer h.Set()()
+	if got := classOf(t, src); got == complexity.ClassLinear {
+		t.Errorf("without the exemption of a postfix part the grammar is still linear: the pin tests nothing")
+	}
+}
+
+// TestOperatorsSkipCutIsLocal checks on every backend that a #cut in the skip of an Operators Rule
+// does not fail the rule: the skip is evaluated as a lookahead is, so the skip "a" #cut "b" on the
+// input "ac" fails, skips nothing, and the operand "ac" matches. The proof that a rule cannot fail
+// (operatorsNeverFail) relies on it.
+func TestOperatorsSkipCutIsLocal(t *testing.T) {
+	const src = "@start\nrule main = E $$\nrule E = #operators {\n    skip \"a\" #cut \"b\"\n    operand \"ac\"\n    level { infix left \"+\" }\n}\n"
+	p, err := complexitytest.Compile(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, b := range complexitytest.Backends {
+		for _, in := range []string{"ac", "ac+ac"} {
+			if c, err := complexitytest.StepsLenient(p, in, b, complexitytest.Cap); err != nil || c.ParseErr != nil {
+				t.Errorf("%s: %q: %v, parse error %v", complexitytest.BackendName(b), in, err, c.ParseErr)
+			}
+		}
+	}
+}
+
+// neverFailGuards are grammars that violate exactly one hypothesis of the Lemma 4 claim "Units that
+// cannot fail" (spec/proofs/linear-cost.md) and are not known to be super-linear. The hypothesis is
+// kept because the proof needs it, not because a witness exists, so each grammar must classify
+// non-Linear today and Linear with that hypothesis switched off. Whether the hypotheses are needed
+// is open: about 40,000 random operators grammars with each mutant gave no super-linear case.
+var neverFailGuards = []struct {
+	name, src string
+	mutate    func(*complexity.NeverFailHooks)
+}{
+	{
+		// The first operand commits the choice after "a", so a later operand never rescues the rule:
+		// the rule can fail, which is the case "the rule cannot fail" of the claim excludes.
+		name: "a #cut in an operand before the total one",
+		src: `@start
+rule main = E $$
+rule E = #operators {
+    operand "a" #cut "-"
+    operand "-"*
+    level {
+        prefix "a"? ")"*
+    }
+}
+`,
+		mutate: func(h *complexity.NeverFailHooks) { h.LooseCut = false },
+	},
+	{
+		// The prefix part can match nothing and carries a #cut, so it is rejected as a cut failure:
+		// the third cut failure of the claim, a part rejected for matching nothing.
+		name: "a prefix part that can match nothing and has a #cut",
+		src: `@start
+rule main = E $$
+rule E = #operators {
+    operand "-"* [ab]* #cut
+    level {
+        prefix #cut "-"*
+    }
+}
+`,
+		mutate: func(h *complexity.NeverFailHooks) { h.EmptyCut = false },
+	},
+}
+
+func TestOperatorsNeverFailGuards(t *testing.T) {
+	for _, c := range neverFailGuards {
+		t.Run(c.name, func(t *testing.T) {
+			if got := classOf(t, c.src); got == complexity.ClassLinear {
+				t.Fatalf("classified linear: the hypothesis is not guarded")
+			}
+			h := complexity.DefaultNeverFail()
+			c.mutate(&h)
+			defer h.Set()()
+			if got := classOf(t, c.src); got != complexity.ClassLinear {
+				t.Errorf("classified %v without the hypothesis, want linear: the guard tests nothing", got)
 			}
 		})
 	}

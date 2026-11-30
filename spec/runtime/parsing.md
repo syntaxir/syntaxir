@@ -2265,9 +2265,10 @@ bound by these conditions, and has to say so.
    included), and its right operand, if it has one, cannot fail because the
    Operators Rule **cannot fail**, which holds when an `operand` item always
    succeeds and no `operand` item before it has a `#cut` that commits the
-   choice, the `skip` has no `#cut`, and each operator part with a `#cut` has
-   only items that always succeed after its last `#cut` and, unless it is an
-   infix part, cannot match nothing (a prefix or postfix part that matches
+   choice, and each operator part with a `#cut` has
+   every `#cut` as an item of its own sequence, outside any choice, option,
+   repetition or lookahead of it, only items that always succeed after the
+   last `#cut` and, unless it is an infix part, cannot match nothing (a prefix or postfix part that matches
    nothing after a `#cut` is a cut failure). Such a unit ends only when its
    level refuses the operator part by its binding level or by the
    associativity of the part applied last, which happens before the right

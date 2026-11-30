@@ -93,7 +93,7 @@ func TestOperatorsNeverFailControlsGrow(t *testing.T) {
 			for _, b := range complexitytest.Backends {
 				var cost [2]uint64
 				for i, n := range []int{64, 256} {
-					r, err := complexitytest.StepsLenient(p, strings.Repeat(c.unit, n), b, complexitytest.Cap)
+					r, err := complexitytest.StepsLenient(p, strings.Repeat(c.unit, n)+strings.Repeat(c.suffix, n), b, complexitytest.Cap)
 					if err != nil {
 						t.Fatal(err)
 					}

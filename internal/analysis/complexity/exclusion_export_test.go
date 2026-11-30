@@ -33,10 +33,22 @@ func SetCopyStops(on bool) func() {
 	return restoreExclusionDefaults
 }
 
-// SetNeverFail sets the hooks of the proof that an Operators Rule does not fail (selfOperandOn,
-// cutAfterOn), for the tests of package complexity_test, and returns a function that restores the
-// defaults. The off settings are the mutants that prove it on a wrong ground.
-func SetNeverFail(selfOperand, cutAfter bool) func() {
-	selfOperandOn, cutAfterOn = selfOperand, cutAfter
-	return func() { selfOperandOn, cutAfterOn = true, true }
+// NeverFailHooks is a setting of the conditions of the proof that an Operators Rule cannot fail
+// (neverFailSwitches), for the tests of package complexity_test. The zero value turns every
+// condition off; DefaultNeverFail is what the classifier uses.
+type NeverFailHooks struct {
+	SelfOperand, CutAfter, LooseCut, EmptyCut, SkipGate, PostfixFree bool
+}
+
+// DefaultNeverFail returns the setting with every condition on.
+func DefaultNeverFail() NeverFailHooks {
+	return NeverFailHooks{true, true, true, true, true, true}
+}
+
+// Set sets the conditions and returns a function that restores the setting that was in effect. The
+// hooks are package variables, so the tests that set them do not run in parallel.
+func (h NeverFailHooks) Set() func() {
+	prev := nfOn
+	nfOn = neverFailSwitches{h.SelfOperand, h.CutAfter, h.LooseCut, h.EmptyCut, h.SkipGate, h.PostfixFree}
+	return func() { nfOn = prev }
 }

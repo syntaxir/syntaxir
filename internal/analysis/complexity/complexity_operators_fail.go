@@ -26,9 +26,9 @@ func (k *classifier) operatorFailure(u *unit, conts []contSpec) (checked []contS
 	if p == nil || pr == nil {
 		return conts, true
 	}
-	skipSource := pr.Skip != nil && k.containsSource(pr.Skip.Body)
+	skipSource := nfOn.skipGate && pr.Skip != nil && k.containsSource(pr.Skip.Body)
 	switch {
-	case p.Kind != ast.Postfix && !k.operatorsNeverFail(u.rule):
+	case (p.Kind != ast.Postfix || !nfOn.postfixFree) && !k.operatorsNeverFail(u.rule):
 		return conts, true
 	case k.failsAfterSource(p.Line.Body), skipSource && !k.succeedsOf(p.Line.Body):
 		return conts, true
@@ -43,12 +43,22 @@ func (k *classifier) operatorFailure(u *unit, conts []contSpec) (checked []contS
 	return checked, true
 }
 
-// selfOperandOn and cutAfterOn are on by default; the variables are test hooks, whose off settings
-// are classifiers that proved an Operators Rule not to fail on a wrong ground, which classify
-// grammars that cost n^2 as Linear (TestOperatorsNeverFailMutants). Off, selfOperandOn counts an
-// operand that calls the rule as one that always succeeds, by the right operand's induction
-// misapplied to the operand, and cutAfterOn lets a part have anything after its cut.
-var selfOperandOn, cutAfterOn = true, true
+// neverFailSwitches are the conditions of the proof that an Operators Rule cannot fail, and the
+// gate of the skip in operatorFailure, each on by default. The variable is a test hook: each off
+// setting is a classifier that proves an Operators Rule not to fail, or a unit not to need a
+// check, on a wrong ground, and classifies as Linear a grammar that costs more
+// (TestOperatorsNeverFailMutants, with one control for each).
+//   - selfOperand off counts an operand that calls the rule as one that always succeeds.
+//   - cutAfter off lets a part have items that can fail after its #cut.
+//   - looseCut off lets an operand item before the one that always succeeds commit the choice.
+//   - emptyCut off lets a prefix or postfix part with a #cut match nothing.
+//   - postfixFree off requires the rule not to fail also for a postfix part, which has no right
+//     operand: a loss of precision, pinned by a grammar that stays Linear only with it.
+//   - skipGate off ignores a scanning source in the skip when it decides that a unit cannot fail
+//     after a source.
+var nfOn = neverFailSwitches{selfOperand: true, cutAfter: true, looseCut: true, emptyCut: true, skipGate: true, postfixFree: true}
+
+type neverFailSwitches struct{ selfOperand, cutAfter, looseCut, emptyCut, skipGate, postfixFree bool }
 
 // operatorsNeverFail reports a proof that the Operators Rule of rule, evaluated at any position
 // and at any binding level, does not fail. It is the proof of corepass.Facts.Succeeds for an
@@ -64,7 +74,9 @@ var selfOperandOn, cutAfterOn = true, true
 //   - no part ends the expression with a failure after a cut: a part with a cut has nothing after
 //     the cut that can fail, since its right operand cannot fail by the induction, and a prefix or
 //     postfix part with a cut cannot match nothing, which would be rejected after the cut
-//     (a cut failure); and the skip has no cut.
+//     (a cut failure). A #cut in the skip does not matter: the skip is evaluated as a lookahead
+//     is, so a cut in it is local to it and a skip that fails skips nothing
+//     (spec/language/operators-rule.md, "skip"; TestOperatorsSkipCutIsLocal).
 //
 // An operator part whose right operand fails is not applied and the expression ends before it, so
 // failing right operands alone do not make the rule fail.
@@ -85,16 +97,13 @@ func (k *classifier) computeOperatorsNeverFail(rule string) bool {
 	if pr == nil {
 		return false
 	}
-	if pr.Skip != nil && hasCut(pr.Skip.Body) {
-		return false
-	}
 	sure := false
 	for _, o := range pr.Operands {
-		if k.succeedsOf(o.Body) || !selfOperandOn && k.callsRule(o.Body, rule) {
+		if k.succeedsOf(o.Body) || !nfOn.selfOperand && k.callsRule(o.Body, rule) {
 			sure = true
 			break
 		}
-		if k.looseCutOf(o.Body) {
+		if nfOn.looseCut && k.looseCutOf(o.Body) {
 			return false
 		}
 	}
@@ -105,10 +114,10 @@ func (k *classifier) computeOperatorsNeverFail(rule string) bool {
 		if !hasCut(p.Line.Body) {
 			continue
 		}
-		if p.Kind != ast.Infix && k.nullableOf(p.Line.Body) {
+		if nfOn.emptyCut && p.Kind != ast.Infix && k.nullableOf(p.Line.Body) {
 			return false
 		}
-		if cutAfterOn && !k.cutIsLast(p.Line.Body) {
+		if nfOn.cutAfter && !k.cutIsLast(p.Line.Body) {
 			return false
 		}
 	}

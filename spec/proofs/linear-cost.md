@@ -1531,8 +1531,10 @@ them hold of the activations of the operators is step 3 of
 
 **Units that cannot fail.** Call an Operators Rule *sure* when an `operand` item
 always succeeds and no `operand` item before it has a `#cut` that commits the
-choice, its `skip` has no `#cut`, and every operator part with a `#cut` has only
-items that always succeed after its last `#cut` and, unless it is an infix part,
+choice, and every operator part with a `#cut` has every `#cut` as an item of its
+own sequence, outside any choice, option, repetition or lookahead of it (a `#cut`
+there is local to that expression, and the condition does not cover it), only
+items that always succeed after the last `#cut` and, unless it is an infix part,
 cannot match nothing. Then no evaluation of the expression fails, and so no right
 operand of a part. A unit of such a rule, an operator part with its right operand,
 whose part and `skip` cannot fail after a source, is an **unfailing unit**
@@ -1553,12 +1555,16 @@ the first that always succeeds, which no `#cut` that commits the choice
 precedes, so some item succeeds. A prefix part that matches nothing is not
 selected, and it contributes a cut failure only if it has a `#cut`, which such a
 part with a `#cut` does not do, since it cannot match nothing. A round ends the level or applies an operator, and fails the
-expression only after a `#cut` passed by the part that a candidate selected or
-rejected: the part is rejected for matching nothing only if it is a prefix or
-postfix part, which with a `#cut` cannot match nothing, or its right operand fails, which by the
-induction it does not, because its right operand starts after the position of
-the try, or at the same position as an evaluation that consumed input or did
-not apply the part again (*Tries at one position*). So every evaluation
+expression only after a `#cut` passed by a part that a candidate selected or
+rejected, in one of three ways. The candidate fails in its items after the
+`#cut`: they always succeed. Its right operand fails: by the induction it does
+not, because that right operand starts after the position of the try, or at the
+same position as an evaluation that consumed input or did not apply the part
+again (*Tries at one position*). Or the part is rejected for matching nothing:
+only a prefix or postfix part is, and with a `#cut` it cannot match nothing. A
+`#cut` in the `skip` is local to it, as in a lookahead, and a `skip` that fails skips
+nothing; one that commits the choice of the `operand` items before the one that
+always succeeds is excluded by the definition. So every evaluation
 succeeds. A part that is not postfix therefore has a right operand that succeeds,
 and an unfailing unit fails only by refusal: its right operand has not been
 started by then, so it has examined only what the `skip` and the part
@@ -1571,6 +1577,15 @@ continuation, since the parser does not fall back to a shorter candidate.
 When neither the `skip` nor the part contains a scanning source, the unit
 examines no source before it ends, so condition 2 has nothing to check for it.
 $\square$
+
+*Open question.* Two hypotheses are used by the proof but no grammar is known to
+need them: that no `operand` item before the total one has a `#cut` that commits the
+choice, and that a prefix or postfix part with a `#cut` cannot match nothing.
+About 40,000 random Operators grammars were classified with each hypothesis
+switched off; the classification became Linear for some of them, and none of
+those was super-linear on the three backends. The classifier keeps both
+hypotheses, and a test pins each (a grammar that violates only that one classifies
+non-Linear); whether they can be dropped is future work.
 
 **Levels that end at one position.** Take the levels, heads and rounds of
 *Operators Rules* above. A round evaluates the right operand of at most one
