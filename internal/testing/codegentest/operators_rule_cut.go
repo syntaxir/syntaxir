@@ -159,3 +159,48 @@ func PrefixPartCutCorpus() Case {
 	}
 	return c
 }
+
+// OperatorsRuleCutScope has Operators Rules whose operator parts fail after a cut: the part fails the
+// level of its own expression, and the enclosing level takes that as a failed right operand, which
+// ends it before its operator unless that operator passed a cut itself. The first letter of the
+// input chooses the rule; ".*" takes what the expression leaves.
+const OperatorsRuleCutScope = `rule main = "a" infixCut .* $$ / "b" postfixCut .* $$ / "c" nested .* $$ / "d" nestedPostfix .* $$ / "e" nestedCut .* $$ / "f" deeper .* $$
+rule infixCut = #operators {
+    operand "x"
+    level { infix left "*" #cut }
+}
+rule postfixCut = #operators {
+    operand "x"
+    level { postfix "!" #cut "y" }
+}
+rule nested = #operators {
+    operand "x"
+    level { infix left "+" }
+    level { infix left "*" #cut }
+}
+rule nestedPostfix = #operators {
+    operand "x"
+    level { infix left "+" }
+    level { postfix "!" #cut "y" }
+}
+rule nestedCut = #operators {
+    operand "x"
+    level { infix left "+" #cut }
+    level { infix left "*" #cut }
+}
+rule deeper = #operators {
+    operand "x"
+    level { infix left "+" }
+    level { infix left "*" }
+    level { infix left "^" #cut }
+}
+`
+
+// OperatorsRuleCutScopeCorpus is the corpus of OperatorsRuleCutScope.
+func OperatorsRuleCutScopeCorpus() Case {
+	return Case{Name: "OperatorsRule cut scope", Src: OperatorsRuleCutScope, Inputs: []string{
+		"ax", "ax*", "ax*x", "bx", "bx!", "bx!y",
+		"cx+x", "cx+x*", "cx+x*x", "dx+x!", "dx+x!y",
+		"ex+x*", "ex+x*x", "fx+x*x^", "fx+x*x^x", "fx+x*x",
+	}}
+}

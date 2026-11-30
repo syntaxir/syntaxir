@@ -411,6 +411,7 @@ rule e = #operators {
 		{"scans", `rule main = a:[a-z]* -[0-9] #repeat(2, 3) -. #repeat(1, 2) -[^,]+ "," rest:.* #atomic`, []string{"ab12xy,z", "123,", "1", "abc12éq,é"}},
 	}
 	cases = append(cases, PrefixPartCutCorpus())
+	cases = append(cases, OperatorsRuleCutScopeCorpus())
 	cases = append(cases, TypedDirectCutCases...)
 	cases = append(cases, ActionVariableCases...)
 	cases = append(cases, ActionLifecycleCases...)

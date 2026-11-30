@@ -228,3 +228,48 @@ rule e = #operators {
 		ok("a|a<a|a<a", `((lhs:(lhs:"a"@e op:"|" rhs:(lhs:"a"@e op:"<" rhs:"a"@e)@e)@e op:"|" rhs:(lhs:"a"@e op:"<" rhs:"a"@e)@e)@e)@main`),
 	)
 }
+
+// TestOperatorsRuleCutScope checks that an operator part that fails after its cut fails the level of
+// its own expression, with no fallback to the left operand or to another candidate there, and that to
+// the enclosing level it is an ordinary failure of a right operand: the enclosing operator is not
+// applied and the expression ends before it, unless that operator passed a cut of its own, as a cut
+// of a choice commits that choice and no more. The tail ".*" accepts what the expression leaves, so
+// that an expression that ended early is accepted. Each failing grammar has a control that differs in
+// the cut only.
+func TestOperatorsRuleCutScope(t *testing.T) {
+	t.Parallel()
+	const frame = `rule main = e .* $$
+rule e = #operators {
+    operand "x"
+`
+	for _, tc := range []struct {
+		name   string
+		body   string
+		input  string
+		accept bool
+	}{
+		{"infix cut fails its own level", "level { infix left \"*\" #cut }", "x*", false},
+		{"infix without the cut ends before the operator", "level { infix left \"*\" }", "x*", true},
+		{"postfix cut fails its own level", "level { postfix \"!\" #cut \"y\" }", "x!", false},
+		{"postfix without the cut ends before the operator", "level { postfix \"!\" \"y\" }", "x!", true},
+		{"prefix cut fails its own level", "level { prefix \"-\" #cut \"y\" }", "-", false},
+		{"prefix without the cut: no operand matches", "level { prefix \"-\" \"y\" }", "-", false},
+		{"infix cut under an operator without a cut", "level { infix left \"+\" }; level { infix left \"*\" #cut }", "x+x*", true},
+		{"postfix cut under an operator without a cut", "level { infix left \"+\" }; level { postfix \"!\" #cut \"y\" }", "x+x!", true},
+		{"prefix cut under an operator without a cut", "level { infix left \"+\" }; level { prefix \"-\" #cut \"y\" }", "x+-", true},
+		{"three levels under operators without a cut", "level { infix left \"+\" }; level { infix left \"*\" }; level { infix left \"^\" #cut }", "x+x*x^", true},
+		{"infix cut under an operator with a cut", "level { infix left \"+\" #cut }; level { infix left \"*\" #cut }", "x+x*", false},
+		{"the cut part completes", "level { infix left \"+\" }; level { infix left \"*\" #cut }", "x+x*x", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			prog := mustCompile(t, frame+"    "+tc.body+"\n}")
+			for _, b := range []Backend{Closure, Bytecode, BytecodeIterative} {
+				n, err := prog.ParseWith("main", tc.input, ParseOptions{Backend: b})
+				if got := n != nil && err == nil; got != tc.accept {
+					t.Errorf("%v: got %v, %v; want accepted %v", b, n, err, tc.accept)
+				}
+			}
+			checkBackends(t, prog, "main", tc.input)
+		})
+	}
+}

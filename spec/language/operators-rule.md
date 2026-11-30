@@ -199,6 +199,14 @@ infix left _ // application    f x (empty operator part)
   no operand matches there.
   Failed candidates do not veto another successfully matching operator part;
   only the selected operator's own cut controls a later right-operand failure.
+  A cut is scoped like the cut of an ordered choice: an operator part that fails
+  after passing a cut fails the expression of its own level, which neither ends
+  before the part nor falls back to another candidate there. To the enclosing
+  level that failure is an ordinary failure of a right operand, so the enclosing
+  operator is not applied and its expression ends before it, unless that
+  operator passed a cut itself. With `level { infix left "+" }` and
+  `level { infix left "*" #cut }`, the input `x+x*` ends before `+`, and with
+  `#cut` on `+` too it fails.
   Cuts remain local to their parser-expression choice or called rule. A prefix
   or postfix part rejected for matching empty input contributes a cut failure
   when it passed a cut, just as a part that failed while matching does.
