@@ -24,6 +24,7 @@ corpus/Operators Rule explicit default action	=12:d75dcc2e23:54:36
 corpus/Operators Rule operand with a cut in the recovered body	=16:73f54f72dc:72:48
 corpus/Operators Rule operand with recovery	=14:5d364e77d5:64:42
 corpus/Operators Rule operator action on scalar operands	=18:2d00d5f560:118:54
+corpus/OperatorsRule cut scope	=32:3a50448207:242:96
 corpus/OperatorsRule prefix-part cuts	=82:19fd670ef0:1666:246
 corpus/a cast binding in an Operators Rule operand	=12:4069c973b6:90:36
 corpus/a failed action leaves nothing it gathered	=8:8cf6072fc3:102:24

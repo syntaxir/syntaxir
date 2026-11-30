@@ -15,6 +15,7 @@ corpus-off/Operators Rule explicit default action	=12:ae26e93222:54:36
 corpus-off/Operators Rule operand with a cut in the recovered body	=16:1282b092be:72:48
 corpus-off/Operators Rule operand with recovery	=14:c8d2ed3ffd:64:42
 corpus-off/Operators Rule operator action on scalar operands	=18:034ba4e152:118:54
+corpus-off/OperatorsRule cut scope	=32:25098c4e2d:242:96
 corpus-off/OperatorsRule prefix-part cuts	=82:27c84e92ad:1666:246
 corpus-off/a cast binding in an Operators Rule operand	=12:cb5b39d5ff:90:36
 corpus-off/a failed action leaves nothing it gathered	=8:d21c67ce77:102:24

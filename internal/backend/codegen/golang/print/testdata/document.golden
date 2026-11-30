@@ -12,6 +12,7 @@ corpus/0/Operators Rule explicit default action	db095dc3b41fa8a7d57c8e5c
 corpus/0/Operators Rule operand with a cut in the recovered body	85144bc177c1982c04d0a47b
 corpus/0/Operators Rule operand with recovery	957100adde4557334b14d1f2
 corpus/0/Operators Rule operator action on scalar operands	3523fb50d886e0a0024f83aa
+corpus/0/OperatorsRule cut scope	9f5e45f05410a31c604d79eb
 corpus/0/OperatorsRule prefix-part cuts	e7bd490131b152c5216e128b
 corpus/0/a cast binding in an Operators Rule operand	ad4956901b53fee1a2aeeabb
 corpus/0/a failed action leaves nothing it gathered	0caba926c288d08700be3629
@@ -379,6 +380,7 @@ corpus/1/Operators Rule explicit default action	db095dc3b41fa8a7d57c8e5c
 corpus/1/Operators Rule operand with a cut in the recovered body	85144bc177c1982c04d0a47b
 corpus/1/Operators Rule operand with recovery	957100adde4557334b14d1f2
 corpus/1/Operators Rule operator action on scalar operands	3523fb50d886e0a0024f83aa
+corpus/1/OperatorsRule cut scope	9f5e45f05410a31c604d79eb
 corpus/1/OperatorsRule prefix-part cuts	e7bd490131b152c5216e128b
 corpus/1/a cast binding in an Operators Rule operand	ad4956901b53fee1a2aeeabb
 corpus/1/a failed action leaves nothing it gathered	0caba926c288d08700be3629

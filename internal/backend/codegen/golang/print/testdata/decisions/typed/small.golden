@@ -143,6 +143,30 @@ grammar	lean,lean observable,logical,controlled document,lean boxed	"Operators R
 scope	1	1	n
 scope	1	6	
 scope	1	7	
+grammar	lean,lean observable,logical,controlled document,lean boxed	"OperatorsRule cut scope"
+guard	0	1	1	0	0	"\"a\""	71
+guard	0	13	1	0	0	"\"c\""	74
+guard	0	19	1	0	0	"\"d\""	15
+guard	0	25	1	0	0	"\"e\""	16
+guard	0	31	1	0	0	"\"f\""	18
+guard	0	7	1	0	0	"\"b\""	72
+scope	1	1	
+scope	1	2	
+scope	2	1	
+scope	2	2	
+scope	3	1	
+scope	3	2	
+scope	3	3	
+scope	4	1	
+scope	4	2	
+scope	4	3	
+scope	5	1	
+scope	5	2	
+scope	5	5	
+scope	6	1	
+scope	6	2	
+scope	6	3	
+scope	6	4	
 grammar	lean,lean observable,logical,controlled document,lean boxed	"OperatorsRule prefix-part cuts"
 guard	1	1	1	0	0	"\"c\""	74
 guard	1	10	1	0	0	"\"q\""	30
