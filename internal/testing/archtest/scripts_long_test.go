@@ -1201,7 +1201,7 @@ func TestTestslotIgnoresAnExpiredWindow(t *testing.T) {
 	env := append(scriptEnv(t, state), "TESTSLOT_N=1")
 	writeWindow(t, state, time.Now().Add(-time.Minute))
 	work, run := overlapWork(t)
-	h := startQueued(t, env, run, scriptPath(t, "testslot.sh"), work, run, "job", "0")
+	h := startQueued(t, env, run, scriptPath(t, "testslot.sh"), work, run, "job", "1")
 	waitConcurrency(t, "testslot.sh beside an expired window", run, 1, 1, h)
 	if _, err := os.Stat(filepath.Join(state, "window")); !os.IsNotExist(err) {
 		t.Errorf("the expired window is still in place: %v", err)
