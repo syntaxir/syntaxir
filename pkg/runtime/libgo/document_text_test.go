@@ -56,8 +56,10 @@ func TestDocumentEditSplicesText(t *testing.T) {
 					t.Fatalf("edit %d: text [%d,%d) = %q, want %q", step, oa, ob, got, whole[oa:ob])
 				}
 				// The text within a chunk shares the chunk, not the text the parse reads.
-				if c := d.chunks[d.chunkAtOffset(oa)]; oa < ob && ob <= c.off+len(c.s) && unsafe.StringData(got) != unsafe.StringData(c.s[oa-c.off:]) {
-					t.Fatalf("edit %d: text [%d,%d) is not a slice of its chunk", step, oa, ob)
+				if oa < ob {
+					if c := d.chunks[d.chunkAtOffset(oa)]; ob <= c.off+len(c.s) && unsafe.StringData(got) != unsafe.StringData(c.s[oa-c.off:]) {
+						t.Fatalf("edit %d: text [%d,%d) is not a slice of its chunk", step, oa, ob)
+					}
 				}
 				if got := d.offsetAt(a); got != oa {
 					t.Fatalf("edit %d: offsetAt(%d) = %d, want %d", step, a, got, oa)
