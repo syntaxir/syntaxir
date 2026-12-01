@@ -85,7 +85,7 @@ func TestGuardedClassDisabledParity(t *testing.T) {
 
 // TestGuardedClassEligibility checks that parsers that spend budget for reading (Documents) keep the
 // class reading and testing the character again, and that a parser with compute units, whose class
-// consumes the guard's character, counts the input it advances over.
+// consumes the guard's character, counts the units of the character it advances over.
 func TestGuardedClassEligibility(t *testing.T) {
 	t.Parallel()
 	for _, c := range guardedClassCases() {
@@ -106,7 +106,8 @@ func TestGuardedClassEligibility(t *testing.T) {
 			}
 			if !opts.NoLimitControls {
 				for _, m := range guardAdvance.FindAllStringSubmatch(src, -1) {
-					if strings.TrimSpace(m[2]) != "p.Units += uint64("+m[1]+")" {
+					// The character counts one unit in code points (WideMask 0) and its bytes in Bytes.
+					if strings.TrimSpace(m[2]) != "p.Units += uint64(1 + ("+m[1]+"-1)&p.WideMask)" {
 						t.Errorf("%s (limit controls): the class advances by %s without counting it: %q", c.Name, m[1], m[2])
 					}
 				}
