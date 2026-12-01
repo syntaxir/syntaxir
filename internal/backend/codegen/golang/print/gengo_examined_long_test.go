@@ -35,8 +35,8 @@ var examinedMutants = []examinedMutant{
 	// The reads of a stream in the traced Node bodies.
 	{name: "unrecorded character read of a stream", file: "stream.go", copies: 1, old: "\tp.documentTouch(end)\n\treturn r, size, ok\n", new: "\t_ = end\n\treturn r, size, ok\n",
 		entries: []string{"stream"}},
-	{name: "unrecorded literal match of a stream", file: "stream.go", copies: 1, old: "\tp.documentTouch(p.Pos)\n\tif !build {\n\t\treturn nil, true\n\t}\n\treturn p.buildNode(Data{Kind: valueimpl.MatchKind, Start: p.at(start), End: p.at(p.Pos), Text: p.LiteralText(start, text)",
-		new:     "\tif !build {\n\t\treturn nil, true\n\t}\n\treturn p.buildNode(Data{Kind: valueimpl.MatchKind, Start: p.at(start), End: p.at(p.Pos), Text: p.LiteralText(start, text)",
+	{name: "unrecorded literal match of a stream", file: "stream.go", copies: 1, old: "\tp.documentTouch(p.Pos)\n\tif !build {\n\t\treturn nil, true\n\t}\n\treturn p.buildNode(Data{Kind: valueimpl.MatchKind, Start: p.At(start), End: p.At(p.Pos), Text: p.LiteralText(start, text)",
+		new:     "\tif !build {\n\t\treturn nil, true\n\t}\n\treturn p.buildNode(Data{Kind: valueimpl.MatchKind, Start: p.At(start), End: p.At(p.Pos), Text: p.LiteralText(start, text)",
 		entries: []string{"stream"}},
 	// The records that the library replays for a result it reuses. The Node and the typed memo hits
 	// record the same field, so each mutant names the condition of its hit: the Node hit moves the

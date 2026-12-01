@@ -433,7 +433,7 @@ func e3(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 L5:
 	p.Reset(x4)
 L6:
-	v9 = p.NewTerminalOrdinary(x1, p.Text(x1, p.Pos))
+	v9 = p.NewTerminalOrdinary(p.At(x1), p.At(p.Pos), p.Text(x1, p.Pos))
 	return v9, true
 fail:
 	return nil, false
@@ -504,7 +504,7 @@ func e14(p *rt.Parser) (*sxirvalue.Node, bool) {
 	} else if _, ok = p.MatchLiteralLogical(lit12, "+", 10, false); !ok {
 		goto L5
 	}
-	v7 = p.NewTerminalOrdinary(x6, "+")
+	v7 = p.NewTerminalOrdinary(p.At(x6), p.At(p.Pos), "+")
 	v2 = v7
 	goto L3
 L5:
@@ -521,7 +521,7 @@ L4:
 	} else if _, ok = p.MatchLiteralLogical(lit13, "-", 11, false); !ok {
 		goto L9
 	}
-	v11 = p.NewTerminalOrdinary(x10, "-")
+	v11 = p.NewTerminalOrdinary(p.At(x10), p.At(p.Pos), "-")
 	v2 = v11
 	goto L3
 L9:
@@ -551,7 +551,7 @@ func e18(p *rt.Parser) (*sxirvalue.Node, bool) {
 	} else if _, ok = p.MatchLiteralLogical(lit15, "*", 12, false); !ok {
 		goto L5
 	}
-	v7 = p.NewTerminalOrdinary(x6, "*")
+	v7 = p.NewTerminalOrdinary(p.At(x6), p.At(p.Pos), "*")
 	v2 = v7
 	goto L3
 L5:
@@ -568,7 +568,7 @@ L4:
 	} else if _, ok = p.MatchLiteralLogical(lit16, "/", 13, false); !ok {
 		goto L9
 	}
-	v11 = p.NewTerminalOrdinary(x10, "/")
+	v11 = p.NewTerminalOrdinary(p.At(x10), p.At(p.Pos), "/")
 	v2 = v11
 	goto L3
 L9:
@@ -585,7 +585,7 @@ L8:
 	} else if _, ok = p.MatchLiteralLogical(lit17, "%", 14, false); !ok {
 		goto L13
 	}
-	v15 = p.NewTerminalOrdinary(x14, "%")
+	v15 = p.NewTerminalOrdinary(p.At(x14), p.At(p.Pos), "%")
 	v2 = v15
 	goto L3
 L13:
@@ -615,7 +615,7 @@ func e19(p *rt.Parser) (*sxirvalue.Node, bool) {
 	} else if _, ok = p.MatchLiteralLogical(lit13, "-", 11, false); !ok {
 		goto L5
 	}
-	v7 = p.NewTerminalOrdinary(x6, "-")
+	v7 = p.NewTerminalOrdinary(p.At(x6), p.At(p.Pos), "-")
 	v2 = v7
 	goto L3
 L5:
@@ -632,7 +632,7 @@ L4:
 	} else if _, ok = p.MatchLiteralLogical(lit12, "+", 10, false); !ok {
 		goto L9
 	}
-	v11 = p.NewTerminalOrdinary(x10, "+")
+	v11 = p.NewTerminalOrdinary(p.At(x10), p.At(p.Pos), "+")
 	v2 = v11
 	goto L3
 L9:
@@ -656,7 +656,7 @@ func e21(p *rt.Parser) (*sxirvalue.Node, bool) {
 	} else if _, ok = p.MatchLiteralLogical(lit20, "^", 15, false); !ok {
 		goto fail
 	}
-	v2 = p.NewTerminalOrdinary(x1, "^")
+	v2 = p.NewTerminalOrdinary(p.At(x1), p.At(p.Pos), "^")
 	return v2, true
 fail:
 	return nil, false
