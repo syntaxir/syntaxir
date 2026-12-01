@@ -15,6 +15,7 @@ import (
 // if the compiler can inline them; the test fails when a change to the library or core makes one of them
 // too costly to inline. Each entry is as the compiler names it.
 var hotInline = []string{
+	"(*Parser).At",
 	"(*Parser).AtEndBatch",
 	"(*Parser).AtEndBatchOrdinary",
 	"(*Parser).AtEndOrdinary",

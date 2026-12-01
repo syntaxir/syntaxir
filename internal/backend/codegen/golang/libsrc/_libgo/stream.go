@@ -823,7 +823,7 @@ func (p *Parser) MatchLiteralTraced(rs []rune, text string, desc ExpID, build bo
 	if !build {
 		return nil, true
 	}
-	return p.buildNode(Data{Kind: valueimpl.MatchKind, Start: p.at(start), End: p.at(p.Pos), Text: p.LiteralText(start, text), Terminal: true, Fresh: true}), true
+	return p.buildNode(Data{Kind: valueimpl.MatchKind, Start: p.At(start), End: p.At(p.Pos), Text: p.LiteralText(start, text), Terminal: true, Fresh: true}), true
 }
 
 // matchReplacementLiteralTraced is matchReplacementLiteral on a stream in a traced rule body.
@@ -845,7 +845,7 @@ func (p *Parser) matchReplacementLiteralTraced(rs []rune, text string, desc ExpI
 	if !build {
 		return nil, true
 	}
-	return p.buildNode(Data{Kind: valueimpl.MatchKind, Start: p.at(start), End: p.at(p.Pos), Text: p.LiteralText(start, text), Terminal: true, Fresh: true}), true
+	return p.buildNode(Data{Kind: valueimpl.MatchKind, Start: p.At(start), End: p.At(p.Pos), Text: p.LiteralText(start, text), Terminal: true, Fresh: true}), true
 }
 
 // MatchLiteralFoldTraced is MatchLiteralFold in a traced rule body.
@@ -867,7 +867,7 @@ func (p *Parser) MatchLiteralFoldTraced(rs []rune, desc ExpID, build bool) (*sxi
 	if !build {
 		return nil, true
 	}
-	return p.buildNode(Data{Kind: valueimpl.MatchKind, Start: p.at(start), End: p.at(p.Pos), Text: p.Text(start, p.Pos), Terminal: true, Fresh: true}), true
+	return p.buildNode(Data{Kind: valueimpl.MatchKind, Start: p.At(start), End: p.At(p.Pos), Text: p.Text(start, p.Pos), Terminal: true, Fresh: true}), true
 }
 
 // AtLineEndTraced is AtLineEnd in a traced rule body.
@@ -929,7 +929,7 @@ func (p *Parser) streamMatchLiteral(rs []rune, text string, desc ExpID, build bo
 	if !build {
 		return nil, true
 	}
-	return p.buildNode(Data{Kind: valueimpl.MatchKind, Start: p.at(start), End: p.at(p.Pos), Text: p.LiteralText(start, text), Terminal: true, Fresh: true}), true
+	return p.buildNode(Data{Kind: valueimpl.MatchKind, Start: p.At(start), End: p.At(p.Pos), Text: p.LiteralText(start, text), Terminal: true, Fresh: true}), true
 }
 
 // streamAtLineStart reports whether a line starts at the position. The unit before it was read

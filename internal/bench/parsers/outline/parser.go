@@ -435,7 +435,7 @@ func e3(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 		p.DropKids(x2)
 		goto fail
 	}
-	v15 = p.NewBranchOrdinary(rt.ListKind, x1, p.Kids(x2))
+	v15 = p.NewBranchOrdinary(rt.ListKind, p.At(x1), p.At(p.Pos), p.Kids(x2))
 	p.SetCapture(0, v15)
 	return nil, true
 fail:
@@ -615,7 +615,7 @@ func e7(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 			p.RunWalked(4, x3)
 		}
 	}
-	v7 = p.NewTerminalOrdinary(x1, p.Text(x1, p.Pos))
+	v7 = p.NewTerminalOrdinary(p.At(x1), p.At(p.Pos), p.Text(x1, p.Pos))
 	return v7, true
 }
 
@@ -649,7 +649,7 @@ func e8(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 	if x3 < 1 {
 		goto fail
 	}
-	v4 = p.NewTerminalOrdinary(x1, p.Text(x1, p.Pos))
+	v4 = p.NewTerminalOrdinary(p.At(x1), p.At(p.Pos), p.Text(x1, p.Pos))
 	return v4, true
 fail:
 	return nil, false

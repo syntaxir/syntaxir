@@ -157,6 +157,7 @@ method (*Parser) ActionPushItems(*ActCtx, string, any) any
 method (*Parser) ActionText(any) (string, any)
 method (*Parser) ActionUnary(int, any) (any, any)
 method (*Parser) Anchor(bool, ExpID) (*syntaxir.dev/sxir/pkg/runtime/value.Node, bool)
+method (*Parser) At(int) int32
 method (*Parser) AtEnd() bool
 method (*Parser) AtEndBatch() bool
 method (*Parser) AtEndBatchOrdinary() bool
@@ -218,16 +219,16 @@ method (*Parser) MissingActivation() int
 method (*Parser) MissingLen() int
 method (*Parser) MissingScope(ExpID) int
 method (*Parser) MissingScopeEnd(int)
-method (*Parser) NewBranch(*syntaxir.dev/sxir/pkg/runtime/value/impl.Kind, int, []*syntaxir.dev/sxir/pkg/runtime/value.Node) *syntaxir.dev/sxir/pkg/runtime/value.Node
-method (*Parser) NewBranchOrdinary(*syntaxir.dev/sxir/pkg/runtime/value/impl.Kind, int, []*syntaxir.dev/sxir/pkg/runtime/value.Node) *syntaxir.dev/sxir/pkg/runtime/value.Node
+method (*Parser) NewBranch(*syntaxir.dev/sxir/pkg/runtime/value/impl.Kind, int32, int32, []*syntaxir.dev/sxir/pkg/runtime/value.Node) *syntaxir.dev/sxir/pkg/runtime/value.Node
+method (*Parser) NewBranchOrdinary(*syntaxir.dev/sxir/pkg/runtime/value/impl.Kind, int32, int32, []*syntaxir.dev/sxir/pkg/runtime/value.Node) *syntaxir.dev/sxir/pkg/runtime/value.Node
 method (*Parser) NewErrorNode(int, *syntaxir.dev/sxir/pkg/runtime/value.SyntaxError) *syntaxir.dev/sxir/pkg/runtime/value.Node
 method (*Parser) NewFrame(int) *CaptureFrame
 method (*Parser) NewMissingNode(int, string, *syntaxir.dev/sxir/pkg/runtime/value.SyntaxError) *syntaxir.dev/sxir/pkg/runtime/value.Node
 method (*Parser) NewNode(Data) *syntaxir.dev/sxir/pkg/runtime/value.Node
 method (*Parser) NewNodeElems(Data, []*syntaxir.dev/sxir/pkg/runtime/value.Node) *syntaxir.dev/sxir/pkg/runtime/value.Node
 method (*Parser) NewNodeOrdinary(Data) *syntaxir.dev/sxir/pkg/runtime/value.Node
-method (*Parser) NewTerminal(int, string) *syntaxir.dev/sxir/pkg/runtime/value.Node
-method (*Parser) NewTerminalOrdinary(int, string) *syntaxir.dev/sxir/pkg/runtime/value.Node
+method (*Parser) NewTerminal(int32, int32, string) *syntaxir.dev/sxir/pkg/runtime/value.Node
+method (*Parser) NewTerminalOrdinary(int32, int32, string) *syntaxir.dev/sxir/pkg/runtime/value.Node
 method (*Parser) NextOrdinary() (rune, int, bool)
 method (*Parser) Nodes(int) []*syntaxir.dev/sxir/pkg/runtime/value.Node
 method (*Parser) OpenFrame(int, bool) *CaptureFrame

@@ -214,14 +214,14 @@ L5:
 	if x9 {
 		p.ResumeFinish(x10)
 	}
-	v18 = p.NewBranch(rt.ListKind, x7, p.Kids(x8))
+	v18 = p.NewBranch(rt.ListKind, p.At(x7), p.At(p.Pos), p.Kids(x8))
 	p.SetCapture(0, v18)
 	x2 = append(x2, v18)
 	if !p.AtEndBatch() {
 		p.Expect(p.Pos, rt.IdEndInput)
 		goto fail
 	}
-	v19 = p.NewBranch(rt.SeqKind, x1, x2)
+	v19 = p.NewBranch(rt.SeqKind, p.At(x1), p.At(p.Pos), x2)
 	return v19, true
 fail:
 	return nil, false
@@ -310,7 +310,7 @@ L2:
 	if x9 {
 		p.ResumeFinish(x10)
 	}
-	v18 = p.NewBranch(rt.ListKind, x5, p.Kids(x6))
+	v18 = p.NewBranch(rt.ListKind, p.At(x5), p.At(p.Pos), p.Kids(x6))
 	p.SetCapture(1, v18)
 	if _, ok = p.Call(rules[4], 0); !ok {
 		goto fail
@@ -599,7 +599,7 @@ L4:
 	}
 	goto L3
 L3:
-	v36 = p.NewTerminal(x1, p.Text(x1, p.Pos))
+	v36 = p.NewTerminal(p.At(x1), p.At(p.Pos), p.Text(x1, p.Pos))
 	return v36, true
 }
 

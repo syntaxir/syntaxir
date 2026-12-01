@@ -197,14 +197,14 @@ L5:
 		p.Reset(x10)
 		break
 	}
-	v14 = p.NewBranchOrdinary(rt.ListKind, x7, p.Kids(x8))
+	v14 = p.NewBranchOrdinary(rt.ListKind, p.At(x7), p.At(p.Pos), p.Kids(x8))
 	p.SetCapture(0, v14)
 	x2 = append(x2, v14)
 	if !p.AtEndOrdinary() {
 		p.Expect(p.Pos, rt.IdEndInput)
 		goto fail
 	}
-	v15 = p.NewBranchOrdinary(rt.SeqKind, x1, x2)
+	v15 = p.NewBranchOrdinary(rt.SeqKind, p.At(x1), p.At(p.Pos), x2)
 	return v15, true
 fail:
 	return nil, false
@@ -266,7 +266,7 @@ L2:
 		p.Reset(x10)
 		break
 	}
-	v14 = p.NewBranchOrdinary(rt.ListKind, x5, p.Kids(x6))
+	v14 = p.NewBranchOrdinary(rt.ListKind, p.At(x5), p.At(p.Pos), p.Kids(x6))
 	p.SetCapture(1, v14)
 	if _, ok = r4(p); !ok {
 		goto fail
@@ -484,7 +484,7 @@ L4:
 	}
 	goto L3
 L3:
-	v28 = p.NewTerminalOrdinary(x1, p.Text(x1, p.Pos))
+	v28 = p.NewTerminalOrdinary(p.At(x1), p.At(p.Pos), p.Text(x1, p.Pos))
 	return v28, true
 }
 
@@ -616,14 +616,14 @@ L5:
 		p.Reset(x10)
 		break
 	}
-	v14 = p.NewBranchOrdinary(rt.ListKind, x7, p.Kids(x8))
+	v14 = p.NewBranchOrdinary(rt.ListKind, p.At(x7), p.At(p.Pos), p.Kids(x8))
 	p.SetCapture(0, v14)
 	x2 = append(x2, v14)
 	if !p.AtEndOrdinary() {
 		p.Expect(p.Pos, rt.IdEndInput)
 		goto fail
 	}
-	v15 = p.NewBranchOrdinary(rt.SeqKind, x1, x2)
+	v15 = p.NewBranchOrdinary(rt.SeqKind, p.At(x1), p.At(p.Pos), x2)
 	return v15, true
 fail:
 	return nil, false

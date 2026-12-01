@@ -248,7 +248,7 @@ func (p *Parser) insertMissing(site, act int, exps []ExpID, logical bool) (*sxir
 //
 // NewMissingNode is for generated parsers; not a stable API.
 func (p *Parser) NewMissingNode(start int, expected string, e *sxirvalue.SyntaxError) *sxirvalue.Node {
-	return p.NewNode(Data{Kind: valueimpl.MissingKind, Start: p.at(start), End: p.at(start),
+	return p.NewNode(Data{Kind: valueimpl.MissingKind, Start: p.At(start), End: p.At(start),
 		Fields: valueimpl.Fields{{Name: "expected", Value: expected}, {Name: "message", Value: e.Error()}}, Fresh: true, Terminal: true})
 }
 
