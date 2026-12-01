@@ -42,7 +42,7 @@ var streamTextCommitMutants = []engineObservationMutant{
 		old: "start, end = max(start, s.textFloor), max(end, s.textFloor)", new: "start, end = max(start, s.base), max(end, s.base)",
 		runs: []engineObservationRun{generatedTextCommitRun}},
 	{name: "generated text of a node cut at the commit point", file: "pkg/runtime/libgo/stream.go",
-		old: "\t\tif start < s.textFloor {\n\t\t\tpanic(", new: "\t\tif false {\n\t\t\tpanic(",
+		old: "\t\tif p.offsetOf(start) < s.textFloor {\n\t\t\tpanic(", new: "\t\tif false {\n\t\t\tpanic(",
 		runs: []engineObservationRun{libTextBeforeCommitRun}},
 	// The control changes nothing the tests observe, so that a failure of the others is their change.
 	{name: "control", file: "pkg/runtime/libgo/stream.go",
