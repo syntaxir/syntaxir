@@ -26,8 +26,8 @@ func TestSpanValuedLines(t *testing.T) {
 	want := map[string][]int{
 		"overlapping operators": {0, 1, 2, 3, 4, 5, 6},
 		// The capture of "%" and the call of sign keep their lines; digit inside #atomic inserts nothing.
-		"operator values":   {0, 1, 2, 5},
-		"whole-rule action": {0, 1},
+		"operator values":                  {0, 1, 2, 5},
+		"whole-rule action":                {0, 1},
 		"actions that ignore the operator": {0, 1, 2, 3, 4},
 		// mulop can insert a missing "*".
 		"missing tokens in operators": {0, 2},
