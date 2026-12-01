@@ -1,0 +1,245 @@
+package engine
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"unicode/utf8"
+
+	"syntaxir.dev/sxir/internal/runtime/limits"
+	"syntaxir.dev/sxir/internal/runtime/state"
+	"syntaxir.dev/sxir/pkg/runtime"
+	"syntaxir.dev/sxir/pkg/runtime/input"
+	"syntaxir.dev/sxir/pkg/runtime/value"
+)
+
+// source is the input of a parse as its admission sees it, which decides how the parse resolves its
+// default compute budget and checks its Input limit (spec/runtime/parsing.md#reader-input):
+//
+//   - a string, whose length is known: the default budget is that of its length in the unit, and
+//     Input is checked before the parse;
+//   - a source with a size (an io.ReaderAt): the same, with the length in code points counted over
+//     the source when a decision needs it;
+//   - a reader of chunks (an io.Reader or a stream), whose length is known only at its end: the
+//     default budget is that of the furthest position the parse demands (BudgetControl.Demand),
+//     and Input fails the parse when it demands a unit beyond the limit (Input.Fill).
+type source struct {
+	text   string
+	chunks bool
+	at     io.ReaderAt // a source with a size
+	size   int64
+}
+
+// textSource is the source of a string parse.
+func textSource(s string) source { return source{text: s} }
+
+// chunkSource is the source of a reader of chunks.
+func chunkSource() source { return source{chunks: true} }
+
+// sizedSource is the source of the first size bytes of r.
+func sizedSource(r io.ReaderAt, size int64) source { return source{at: r, size: size} }
+
+// limits resolves the limits of a parse of src with the options o (state.ResolveLimits) and checks
+// its Input limit when its length is known. adaptive reports the budget of a reader of chunks.
+func (src source) limits(o ParseOptions) (runtime.Limits, bool, error) {
+	switch {
+	case src.chunks:
+		lim, adaptive := state.ResolveLimits(o.Limits, 0, true)
+		return lim, adaptive, nil
+	case src.at != nil:
+		n, err := src.units(o)
+		if err != nil {
+			return runtime.Limits{}, false, err
+		}
+		lim, adaptive := state.ResolveLimits(o.Limits, n, false)
+		return lim, adaptive, state.CheckInputUnits(lim, n)
+	}
+	lim, adaptive := state.ResolveLimits(o.Limits, state.InputUnits(src.text, o.Unit), false)
+	return lim, adaptive, state.CheckInput(lim, src.text, o.Unit)
+}
+
+// units returns the length of a source with a size in the unit of the parse, as far as the limits
+// of the parse need it: its size in bytes, which bounds its code points from above, unless the
+// Input limit or the default compute budget depends on the exact count, which it then counts over
+// the source as the string parse counts its input (state.CheckInput, state.InputUnits). A source
+// in code points whose UTF-8 is longer than the longest input of any parse fails before it is
+// counted.
+func (src source) units(o ParseOptions) (uint64, error) {
+	if src.size < 0 {
+		return 0, fmt.Errorf("negative input size %d", src.size)
+	}
+	n := uint64(src.size)
+	if o.Unit == input.Bytes {
+		return n, nil
+	}
+	if n > limits.MaxInput {
+		return 0, &runtime.LimitError{Kind: runtime.LimitInput, Limit: limits.MaxInput, Requested: n, Encoding: "UTF-8"}
+	}
+	exactBudget := o.Limits.Compute == 0 && state.BudgetControlsEnabled && n > limits.DefaultBudgetFloor/limits.DefaultBudgetPerUnit
+	if n <= state.ResolveInput(o.Limits.Input) && !exactBudget {
+		return n, nil
+	}
+	return countCodePoints(o, src.at, src.size)
+}
+
+// countBlock is the size of the blocks in which countCodePoints reads a source.
+const countBlock = 64 << 10
+
+// countCodePoints counts the code points of the first size bytes of r, each byte of invalid UTF-8
+// counting as one, as utf8.RuneCount does. It checks the context of the parse between blocks. A
+// source shorter than size fails with errShortSource.
+func countCodePoints(o ParseOptions, r io.ReaderAt, size int64) (uint64, error) {
+	buf := make([]byte, countBlock+utf8.UTFMax)
+	var n uint64
+	carry := 0 // bytes of an incomplete character at the end of the last block
+	for off := int64(0); off < size; {
+		if o.Context != nil {
+			if err := o.Context.Err(); err != nil {
+				return 0, err
+			}
+		}
+		k := int(min(int64(countBlock), size-off))
+		got, err := r.ReadAt(buf[carry:carry+k], off)
+		if got < k {
+			if err == nil || err == io.EOF {
+				err = shortSource(off+int64(got), size)
+			}
+			return 0, err
+		}
+		off += int64(k)
+		b := buf[:carry+k]
+		end := len(b)
+		if off < size {
+			// Keep an incomplete character at the end for the next block, which may complete it.
+			for i := end - 1; i >= max(0, end-utf8.UTFMax); i-- {
+				if utf8.RuneStart(b[i]) {
+					if !utf8.FullRune(b[i:]) {
+						end = i
+					}
+					break
+				}
+			}
+		}
+		n += uint64(utf8.RuneCount(b[:end]))
+		carry = copy(buf, b[end:])
+	}
+	return n, nil
+}
+
+// errShortSource is the error of a source with a size that ends before its size.
+var errShortSource = errors.New("the input ends before its size")
+
+// shortSource returns the error of a source with a size that ends at byte at.
+func shortSource(at, size int64) error {
+	return fmt.Errorf("%w: it ends at byte %d of %d: %w", errShortSource, at, size, io.ErrUnexpectedEOF)
+}
+
+// sizedReader reads the first size bytes of r in order. A source that ends before them fails with
+// errShortSource.
+type sizedReader struct {
+	r         io.ReaderAt
+	off, size int64
+}
+
+func (s *sizedReader) Read(b []byte) (int, error) {
+	if s.off >= s.size {
+		return 0, io.EOF
+	}
+	if rest := s.size - s.off; int64(len(b)) > rest {
+		b = b[:rest]
+	}
+	n, err := s.r.ReadAt(b, s.off)
+	s.off += int64(n)
+	if n == len(b) {
+		return n, nil // io.ReaderAt may report io.EOF with the last bytes
+	}
+	if err == nil || err == io.EOF {
+		if n > 0 {
+			return n, nil // the next read reports the end
+		}
+		err = shortSource(s.off, s.size)
+	}
+	return n, err
+}
+
+// ParseReaderWith parses the input that r yields until its end, read as the parse demands it, with
+// the rule start and the options o. It returns what ParseWith returns for that input, except that
+// its default compute budget and its Input limit follow the rule of a reader of chunks (source). A
+// read error other than io.EOF ends the parse with that error.
+func (prog *Program) ParseReaderWith(start string, r io.Reader, o ParseOptions) (*value.Node, error) {
+	return prog.parseSource(start, chunkSource(), r, o)
+}
+
+// ParseReaderAtWith parses the first size bytes of r, read as the parse demands them, with the
+// rule start and the options o. It returns what ParseWith returns for those bytes as a string. A
+// read error ends the parse with that error, and a source shorter than size fails.
+func (prog *Program) ParseReaderAtWith(start string, r io.ReaderAt, size int64, o ParseOptions) (*value.Node, error) {
+	return prog.parseSource(start, sizedSource(r, size), &sizedReader{r: r, size: size}, o)
+}
+
+// parseSource parses the input of src as ParseWith parses a string: the string of a text source,
+// or else the input that r yields, read as the parse demands it. A reader parse keeps the whole
+// input that it reads.
+func (prog *Program) parseSource(start string, src source, r io.Reader, o ParseOptions) (n *value.Node, err error) {
+	reportCompute(o, nil)
+	if err := state.ValidateStreamDiagnostics(o, false); err != nil {
+		return nil, err
+	}
+	// Initialization can interrupt before run installs its execution recovery.
+	// Preserve caller panics: run already distinguishes bytecode faults from
+	// caller panics, so an outer boundary must not classify them again.
+	defer func() {
+		if x := recover(); x != nil {
+			if f, ok := x.(state.Fatal); ok {
+				n, err = nil, f.Err
+			} else if cp, ok := x.(state.ContextPanic); ok {
+				panic(cp.Value)
+			} else {
+				panic(x)
+			}
+		}
+	}()
+	start = prog.ResolveStart(start) // an empty name selects the default start rule
+	if err := prog.checkMode(o, false); err != nil {
+		return nil, err
+	}
+	active, _, control, err := prog.admitParse(start, o, optionsFamily(o), false, src)
+	if err != nil {
+		return nil, err
+	}
+	defer reportCompute(o, control)
+	control.Check()
+	p := state.AcquirePooledParser(&active.sharedProgram)
+	defer p.ReleaseBatchScratch()
+	switch {
+	case r == nil:
+		p.Input = state.NewControlledTextInput(src.text, o.Unit, !o.Recognize, p.Scratch, control)
+	case src.chunks:
+		p.SetReaderInput(r, o.Unit, control, int(state.ResolveInput(o.Limits.Input)))
+	default:
+		p.SetReaderInput(r, o.Unit, control, 0) // admitParse checked Input
+	}
+	control.AttachMemory(p)
+	p.MaxDepth, _ = state.DepthLimit(o, o.Backend) // admitParse rejected an invalid limit
+	p.Expectations = o.Expectations
+	p.DeferMemo = true
+	p.ContextMemoOff = o.ContextMemoOff
+	p.SetTuning(o.Tune)
+	p.ContextMemoExamined = o.ContextMemoExamined
+	if o.MissingTokens > 0 && active.HasMissing {
+		p.StartMissing(o.MissingTokens)
+	}
+	if o.Traced() {
+		p.SetTrace(o.Trace, o.Profiles)
+		p.SelectTrace(o.TraceSelection)
+		defer p.CloseTrace()
+	}
+	n, err = active.Run(p, o.Backend, start)
+	if !p.Aborted {
+		control.Check()
+	}
+	if o.Recognize {
+		n = nil
+	}
+	return n, err
+}

@@ -188,6 +188,32 @@ func (p *Parser) Recognize(input string, opts ...ParseOption) error {
 	return err
 }
 
+// ParseReader parses the input that r yields until its end; see Program.ParseReaderWith.
+func (p *Parser) ParseReader(r io.Reader, opts ...ParseOption) (*value.Node, error) {
+	return p.prog.ParseReaderWith(p.start, r, p.options(opts))
+}
+
+// RecognizeReader recognizes the input that r yields until its end.
+func (p *Parser) RecognizeReader(r io.Reader, opts ...ParseOption) error {
+	o := p.options(opts)
+	o.Recognize = true
+	_, err := p.prog.ParseReaderWith(p.start, r, o)
+	return err
+}
+
+// ParseReaderAt parses the first size bytes of r; see Program.ParseReaderAtWith.
+func (p *Parser) ParseReaderAt(r io.ReaderAt, size int64, opts ...ParseOption) (*value.Node, error) {
+	return p.prog.ParseReaderAtWith(p.start, r, size, p.options(opts))
+}
+
+// RecognizeReaderAt recognizes the first size bytes of r.
+func (p *Parser) RecognizeReaderAt(r io.ReaderAt, size int64, opts ...ParseOption) error {
+	o := p.options(opts)
+	o.Recognize = true
+	_, err := p.prog.ParseReaderAtWith(p.start, r, size, o)
+	return err
+}
+
 // ParseStream parses input read from r and passes each element of the #stream repetition at the
 // top level of the start rule to emit.
 func (p *Parser) ParseStream(r io.Reader, emit func(*value.Node) error, opts ...ParseOption) error {

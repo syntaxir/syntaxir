@@ -24,6 +24,22 @@ func (r reference) Recognize(input string, opts ...runtime.ParseOption) error {
 	return r.p.Recognize(input, Use(opts...))
 }
 
+func (r reference) ParseReader(rd io.Reader, opts ...runtime.ParseOption) (*value.Node, error) {
+	return r.p.ParseReader(rd, Use(opts...))
+}
+
+func (r reference) RecognizeReader(rd io.Reader, opts ...runtime.ParseOption) error {
+	return r.p.RecognizeReader(rd, Use(opts...))
+}
+
+func (r reference) ParseReaderAt(rd io.ReaderAt, size int64, opts ...runtime.ParseOption) (*value.Node, error) {
+	return r.p.ParseReaderAt(rd, size, Use(opts...))
+}
+
+func (r reference) RecognizeReaderAt(rd io.ReaderAt, size int64, opts ...runtime.ParseOption) error {
+	return r.p.RecognizeReaderAt(rd, size, Use(opts...))
+}
+
 func (r reference) ParseStream(rd io.Reader, emit func(*value.Node) error, opts ...runtime.ParseOption) error {
 	return r.p.ParseStream(rd, emit, Use(opts...))
 }
