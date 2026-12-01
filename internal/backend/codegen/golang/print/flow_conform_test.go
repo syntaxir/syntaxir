@@ -123,7 +123,7 @@ rule ws = [ ]*
 rule main = ^ item ("," item)* ","? &$ $$
 rule item = [a-z]+ / "x" &"y" "y" / !"q" [0-9] / "if"i ws / "\u{fffd}x"
 rule ws = [ \n]* $
-`, inputs: []string{"abc,x", "ab,7,IF", flowConformLong + ",b", "a,q", "", "a,,", "\ufffdx"},
+`, inputs: []string{"abc,x", "ab,7,IF", flowConformLong + ",b", "a,q", "", "a,,", "\ufffdx", "\ufffdy"},
 		entries: []string{flowConformParse, flowConformOrdinary}},
 	{name: "typed", src: `type P = { Name string; N int }
 @start
@@ -823,13 +823,15 @@ func checkObserved(name string, pr *flowProbe, plain, r flowRun, first string) [
 	if got, want := flowTotalUnits(r.Events), flowTotalUnits(plain.Events); got != want {
 		fail("counted %d compute units, the parse that is not observed %d", got, want)
 	}
+	// The trace reports positions, and the calls offsets.
+	in := ref.NewInput(r.Input)
 	var skips []flowSkip
 	for _, e := range r.Events {
 		if e.K < 0 || !e.Done {
 			continue
 		}
 		if c := pr.calls[e.K]; execlower.FlowOp(c.Callee) == flow.OpObserveSkip {
-			skips = append(skips, flowSkip{Rule: c.Imm.(prim.ObservedSkip).Rule, Pos: e.Pos})
+			skips = append(skips, flowSkip{Rule: c.Imm.(prim.ObservedSkip).Rule, Pos: in.Position(e.Pos)})
 		}
 	}
 	if len(skips) == 0 {
@@ -989,14 +991,15 @@ const flowUnbounded = 1 << 30
 //
 // flow.pred, flow.bind and flow.eval run action code that the probes do not wrap, whose events
 // action_charges_test.go checks: they count at least their facts.
-func flowUnits(o *code.Op, e *flowEvent) (lo, hi int) {
+func flowUnits(in *ref.Input, o *code.Op, e *flowEvent) (lo, hi int) {
 	if !e.Counting {
 		return 0, 0
 	}
 	n := flowFactUnits(e)
 	switch o.Name {
 	case flow.OpAdvance, flow.OpMatchLit, flow.OpMatchClass, flow.OpSkipTerminal, flow.OpSkipClasses:
-		n += e.PosAfter - e.Pos
+		// The cases parse in code points, and the offsets are in bytes.
+		n += in.Position(e.PosAfter) - in.Position(e.Pos)
 	case flow.OpMakeError, flow.OpCallRule:
 		n++
 	case flow.OpInsertMissing:
@@ -1020,7 +1023,7 @@ func checkFlowCall(in *ref.Input, tab *prim.Tables, o *code.Op, c *code.Call, e 
 		fail("moved the position to %d without writing it", e.PosAfter)
 	}
 	self := int(e.UsedAfter-e.Used) - int(e.Nested)
-	switch lo, hi := flowUnits(o, e); {
+	switch lo, hi := flowUnits(in, o, e); {
 	case !units:
 	case lo == hi && self != lo:
 		fail("counted %d compute units, not %d", self, lo)
@@ -1113,7 +1116,7 @@ var flowConformChecks = map[string]func(in *ref.Input, c flowCall, e *flowEvent,
 			fail("reported %v for a shape of mode %d", ok, sh.Mode)
 		}
 		if known && ok {
-			checkShapeValue(e, fail, sh, false)
+			checkShapeValue(in, e, fail, sh, false)
 		} else if known && e.Results[0] != nil {
 			fail("returned %v where the expression has no value", e.Results[0])
 		}
@@ -1124,18 +1127,18 @@ var flowConformChecks = map[string]func(in *ref.Input, c flowCall, e *flowEvent,
 		if sh.Mode == prim.SingleNone {
 			// The unit node of the range matched.
 			start, ok := argInt(e, 1)
-			if v, isNode := valOf(firstResult(e)); isNode && ok && (!isTuple(v) || v.Start != start || v.End != e.Pos || v.Kids != 0) {
-				fail("returned %v for no value, not the empty tuple of %d to %d", firstResult(e), start, e.Pos)
+			if v, isNode := valOf(firstResult(e)); isNode && ok && (!isTuple(v) || v.Start != in.Position(start) || v.End != in.Position(e.Pos) || v.Kids != 0) {
+				fail("returned %v for no value, not the empty tuple of %d to %d", firstResult(e), in.Position(start), in.Position(e.Pos))
 			} else if !isNode {
 				fail("returned %v for no value, not the empty tuple", firstResult(e))
 			}
 			return
 		}
-		checkShapeValue(e, fail, sh, false)
+		checkShapeValue(in, e, fail, sh, false)
 	},
 	flow.OpScopeValue: func(in *ref.Input, c flowCall, e *flowEvent, fail failFunc) {
 		checkOnlyAction(e, fail)
-		checkShapeValue(e, fail, c.Imm.(prim.Shape), true)
+		checkShapeValue(in, e, fail, c.Imm.(prim.Shape), true)
 	},
 	flow.OpAttachCaptures: func(in *ref.Input, c flowCall, e *flowEvent, fail failFunc) {
 		checkOnlyAction(e, fail)
@@ -1203,11 +1206,10 @@ var flowConformChecks = map[string]func(in *ref.Input, c flowCall, e *flowEvent,
 		if a.Type != r.Type || a.Kids != r.Kids || a.Text != r.Text {
 			fail("returned %v for the value %v: it changes only the span", res, arg)
 		}
-		if r.Start > r.End || r.End > e.Pos {
-			fail("gave the value the span %d to %d, the position is %d", r.Start, r.End, e.Pos)
-		}
-		if (r.Start != a.Start || r.End != a.End) && r.End != e.Pos {
-			fail("changed the span of the value from %d-%d to %d-%d, which does not end at the position %d", a.Start, a.End, r.Start, r.End, e.Pos)
+		if pos := in.Position(e.Pos); r.Start > r.End || r.End > pos {
+			fail("gave the value the span %d to %d, the position is %d", r.Start, r.End, pos)
+		} else if (r.Start != a.Start || r.End != a.End) && r.End != pos {
+			fail("changed the span of the value from %d-%d to %d-%d, which does not end at the position %d", a.Start, a.End, r.Start, r.End, pos)
 		}
 	},
 	flow.OpFreshNode: func(in *ref.Input, c flowCall, e *flowEvent, fail failFunc) {
@@ -1263,7 +1265,7 @@ var flowConformChecks = map[string]func(in *ref.Input, c flowCall, e *flowEvent,
 		switch {
 		case int(reach) < count:
 			fail("returned %d characters, fewer than the %d matched", int(reach), count)
-		case e.PosAfter-start != int(reach):
+		case in.Position(e.PosAfter)-in.Position(start) != int(reach):
 			fail("returned %d characters from %d and left the position at %d", int(reach), start, e.PosAfter)
 		case int(reach) == count && e.PosAfter != e.Pos:
 			fail("returned the count and moved the position from %d to %d", e.Pos, e.PosAfter)
@@ -1309,9 +1311,9 @@ var flowConformChecks = map[string]func(in *ref.Input, c flowCall, e *flowEvent,
 		if got, known := resBool(e, 1); known && got != want {
 			fail("matched %v, the input %v", got, want)
 		}
-		end := e.Pos
-		if want {
-			end += len([]rune(lit.Text))
+		end, matched := in.MatchPrefix(e.Pos, lit.Text, lit.Fold)
+		if !matched {
+			end = e.Pos
 		}
 		if e.PosAfter != end {
 			fail("ended at %d, want %d", e.PosAfter, end)
@@ -1388,16 +1390,16 @@ var flowConformChecks = map[string]func(in *ref.Input, c flowCall, e *flowEvent,
 	},
 	flow.OpSkipClasses: func(in *ref.Input, c flowCall, e *flowEvent, fail failFunc) {
 		run := c.Imm.(prim.ClassRun)
-		matched := 0
-		for matched < len(run) && in.MatchClass(e.Pos+matched, classOf(c.tab, run[matched])) {
-			matched++
+		matched, end := 0, e.Pos
+		for matched < len(run) && in.MatchClass(end, classOf(c.tab, run[matched])) {
+			_, size, _ := in.At(end)
+			matched, end = matched+1, end+size
 		}
 		want := matched == len(run)
 		if got, known := resBool(e, 0); known && got != want {
 			fail("matched %v, the input %v", got, want)
 		}
 		// On failure the position is at the class that did not match.
-		end := e.Pos + matched
 		if e.PosAfter != end {
 			fail("ended at %d, want %d", e.PosAfter, end)
 		}
@@ -1407,19 +1409,23 @@ var flowConformChecks = map[string]func(in *ref.Input, c flowCall, e *flowEvent,
 			fail("failed and moved the position")
 		}
 		// The terminal program charges a unit for each code point it reads, at most one past its match.
-		if self := int(e.UsedAfter-e.Used) - int(e.Nested); self > e.PosAfter-e.Pos+1 {
-			fail("charged %d units for a match of %d", self, e.PosAfter-e.Pos)
+		if n := in.Position(e.PosAfter) - in.Position(e.Pos); int(e.UsedAfter-e.Used)-int(e.Nested) > n+1 {
+			fail("charged %d units for a match of %d", int(e.UsedAfter-e.Used)-int(e.Nested), n)
 		}
 	},
 	flow.OpText: func(in *ref.Input, c flowCall, e *flowEvent, fail failFunc) {
 		start, ok := argInt(e, 0)
-		if s, isStr := firstString(e); ok && isStr && s != in.Slice(start, e.Pos) {
+		if ok && !in.Within(start, e.Pos) {
+			fail("read [%d, %d), outside the input of %d bytes", start, e.Pos, in.Len())
+		} else if s, isStr := firstString(e); ok && isStr && s != in.Slice(start, e.Pos) {
 			fail("returned %q, the input %q", s, in.Slice(start, e.Pos))
 		}
 	},
 	flow.OpLiteralText: func(in *ref.Input, c flowCall, e *flowEvent, fail failFunc) {
 		start, ok := argInt(e, 0)
-		if s, isStr := firstString(e); ok && isStr && s != in.Slice(start, e.Pos) {
+		if ok && !in.Within(start, e.Pos) {
+			fail("read [%d, %d), outside the input of %d bytes", start, e.Pos, in.Len())
+		} else if s, isStr := firstString(e); ok && isStr && s != in.Slice(start, e.Pos) {
 			fail("returned %q, the input %q", s, in.Slice(start, e.Pos))
 		}
 	},
@@ -1510,36 +1516,36 @@ var flowConformChecks = map[string]func(in *ref.Input, c flowCall, e *flowEvent,
 		}
 	},
 	flow.OpNewMatch: func(in *ref.Input, c flowCall, e *flowEvent, fail failFunc) {
-		if v, ok := checkNodeBuilt(e, fail); ok {
+		if v, ok := checkNodeBuilt(in, e, fail); ok {
 			if s, isStr := e.Args[1].(string); isStr && strings.HasPrefix(s, "s:") && v.Text != s[2:] {
 				fail("built a match with the text %q, not %q", v.Text, s[2:])
 			}
 		}
 	},
 	flow.OpNewTerminalNode: func(in *ref.Input, c flowCall, e *flowEvent, fail failFunc) {
-		if v, ok := checkNodeBuilt(e, fail); ok {
+		if v, ok := checkNodeBuilt(in, e, fail); ok {
 			if s, isStr := e.Args[1].(string); isStr && strings.HasPrefix(s, "s:") && v.Text != s[2:] {
 				fail("built a terminal with the text %q, not %q", v.Text, s[2:])
 			}
 		}
 	},
 	flow.OpNewBranchNode: func(in *ref.Input, c flowCall, e *flowEvent, fail failFunc) {
-		v, ok := checkNodeBuilt(e, fail)
+		v, ok := checkNodeBuilt(in, e, fail)
 		if n, isLen := listLen(e.Args[1]); ok && isLen && v.Kids != n {
 			fail("built a branch of %d children from a list of %d", v.Kids, n)
 		}
 	},
 	flow.OpNewNode: func(in *ref.Input, c flowCall, e *flowEvent, fail failFunc) {
-		v, ok := checkNodeBuilt(e, fail)
+		v, ok := checkNodeBuilt(in, e, fail)
 		if n, isLen := listLen(e.Args[1]); ok && isLen && v.Kids != n {
 			fail("built a node of %d children from a list of %d", v.Kids, n)
 		}
 	},
 	flow.OpErrorValue: func(in *ref.Input, c flowCall, e *flowEvent, fail failFunc) {
-		checkNodeBuilt(e, fail, "error")
+		checkNodeBuilt(in, e, fail, "error")
 	},
 	flow.OpNewErrorNode: func(in *ref.Input, c flowCall, e *flowEvent, fail failFunc) {
-		checkNodeBuilt(e, fail, "error")
+		checkNodeBuilt(in, e, fail, "error")
 	},
 	flow.OpExpect: func(in *ref.Input, c flowCall, e *flowEvent, fail failFunc) {
 		at, ok := argInt(e, 0)
@@ -1738,16 +1744,17 @@ func valOf(x any) (v flowVal, ok bool) {
 
 // checkNodeBuilt checks the node value that an operation returns: the span from the argument start to
 // the position, and the type kinds that the operation builds (any of types; none for any type).
-func checkNodeBuilt(e *flowEvent, fail failFunc, types ...string) (flowVal, bool) {
+func checkNodeBuilt(in *ref.Input, e *flowEvent, fail failFunc, types ...string) (flowVal, bool) {
 	v, ok := valOf(firstResult(e))
 	if !ok {
 		return v, false
 	}
-	if start, ok := argInt(e, 0); ok && v.Start != start {
-		fail("built a value from %d, not from %d", v.Start, start)
+	// The range of a value is in positions, of the offsets of the arguments.
+	if start, ok := argInt(e, 0); ok && v.Start != in.Position(start) {
+		fail("built a value from %d, not from the position %d of the offset %d", v.Start, in.Position(start), start)
 	}
-	if v.End != e.Pos {
-		fail("built a value to %d, not to the position %d", v.End, e.Pos)
+	if v.End != in.Position(e.Pos) {
+		fail("built a value to %d, not to the position %d of the offset %d", v.End, in.Position(e.Pos), e.Pos)
 	}
 	if len(types) > 0 && !slices.Contains(types, v.Type) {
 		fail("built a value of type %s, not of %s", v.Type, strings.Join(types, " or "))
@@ -1763,7 +1770,7 @@ func isTuple(v flowVal) bool { return strings.Trim(v.Type, "()") == "tuple" }
 // true): the tuple node of the elements, or the element itself. It compares what is strictly
 // comparable on the recorded values: the kind of the value and, for a tuple that the operation makes,
 // its range and number of children.
-func checkShapeValue(e *flowEvent, fail failFunc, sh prim.Shape, scope bool) {
+func checkShapeValue(in *ref.Input, e *flowEvent, fail failFunc, sh prim.Shape, scope bool) {
 	tuple := sh.Mode == prim.SingleTuple
 	if scope {
 		tuple = sh.Tuple
@@ -1775,8 +1782,8 @@ func checkShapeValue(e *flowEvent, fail failFunc, sh prim.Shape, scope bool) {
 		fail("returned %v, not a tuple node", firstResult(e))
 	case tuple && !isTuple(got):
 		fail("returned %v, not a tuple node", firstResult(e))
-	case tuple && !sh.Elems && (got.Start != start || got.End != e.Pos || got.Kids != sh.K):
-		fail("made the tuple %d to %d of %d children, not %d to %d of %d", got.Start, got.End, got.Kids, start, e.Pos, sh.K)
+	case tuple && !sh.Elems && (got.Start != in.Position(start) || got.End != in.Position(e.Pos) || got.Kids != sh.K):
+		fail("made the tuple %d to %d of %d children, not %d to %d of %d", got.Start, got.End, got.Kids, in.Position(start), in.Position(e.Pos), sh.K)
 	case tuple && sh.Elems && !sh.Shared:
 		if want, ok := valOf(e.Args[0]); ok && (got.Kids != want.Kids || got.Start != want.Start || got.End != want.End) {
 			fail("returned the tuple %v, not the result %v itself", firstResult(e), e.Args[0])
