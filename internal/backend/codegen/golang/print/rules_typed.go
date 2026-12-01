@@ -258,12 +258,12 @@ func (p *primPrinter) peekText(ch, size, ok string) string {
 	if p.g.Ordinary {
 		return fmt.Sprintf("%s, %s, %s = p.NextOrdinary()\n", ch, size, ok)
 	}
-	guard := "p.Pos < len(p.In)"
+	guard := "p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80"
 	if p.document {
 		guard = "p.Document == nil && " + guard
 	}
-	// The inlined read leaves a Document's examined range to Peek.
-	return fmt.Sprintf("if %s {\n%s, %s, %s = p.In[p.Pos], 1, true\n} else {\n%[2]s, %[3]s, %[4]s = p.Peek()\n}\n", guard, ch, size, ok)
+	// The inlined read of an ASCII character in place leaves a Document's examined range to Peek.
+	return fmt.Sprintf("if %s {\n%s, %s, %s = rune(p.Src[p.Pos]), 1, true\n} else {\n%[2]s, %[3]s, %[4]s = p.Peek()\n}\n", guard, ch, size, ok)
 }
 
 // directRead reports whether the read that the printer prints next is read in place: DirectReads is

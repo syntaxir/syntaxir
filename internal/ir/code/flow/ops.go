@@ -109,6 +109,7 @@ const (
 	OpSilent          = "flow.silent"
 	OpPeek            = "flow.peek"
 	OpAdvance         = "flow.advance"
+	OpAdvanceLit      = "flow.advanceLit"
 	OpExpect          = "flow.expect"
 	OpObserveSkip     = "flow.observeSkip"
 	OpSkippedCalls    = "flow.skippedCalls"
@@ -288,11 +289,14 @@ matched if Ok, before it leaves. The end of a lookahead in a context of left rec
 a seed stores its outcome with its dependencies in the context's table, and charges for them as
 ctx.keep does (spec/exec-ir/operations.md).`}), "the change of the depth and the lookahead (Silence)", immOf[prim.Silence]())
 	op(&code.Op{Name: OpPeek, Results: []code.Type{runeT, i, b}, Reads: pos, Writes: []string{State}, NoReturn: true, Cost: plus(unit, QStream),
-		Contract: `Returns the code point at the position, its size and whether there is one, without consuming it.
-In a stream parse the read costs what loading the input costs; in a Document parse it records how far the parse examined the input. It
+		Contract: `Returns the code point at the position, its size in code units of the input's encoding and whether
+there is one, without consuming it. In a stream parse the read costs what loading the input costs; in a Document parse it records how far the parse examined the input. It
 counts no compute unit: examining input without advancing is no event (spec/runtime/parsing.md#compute-units).`})
 	op(&code.Op{Name: OpAdvance, Params: []code.Param{P("n", i)}, Reads: pos, Writes: []string{prim.Pos},
-		Contract: "Moves the position forward by n. In a function lowered with logical units it counts n units, the input that a terminal advances over (spec/runtime/parsing.md#compute-units).", Requires: "n code units of input follow the position."})
+		Contract: "Moves the position forward over the character of n code units of the input's encoding at it, the size that flow.peek returned. In a function lowered with logical units it counts the units of the character in the position unit, the input that a terminal advances over (spec/runtime/parsing.md#compute-units): 1 in code points, n in bytes.", Requires: "a character of n code units of input follows the position."})
+	withImm(op(&code.Op{Name: OpAdvanceLit, Reads: pos, Writes: []string{prim.Pos},
+		Contract: "Moves the position past the literal, which flow.hasLit found at it: by the length of the literal in the input's encoding. In a function lowered with logical units it counts the length of the literal in the position unit (spec/runtime/parsing.md#compute-units).", Requires: "flow.hasLit of the literal holds at the position."}),
+		"the literal (prim.Lit)", immOf[prim.Lit]())
 	withImm(op(&code.Op{Name: OpExpect, NoReturn: true, Params: []code.Param{P("at", i)}, Writes: []string{State}, Cost: per(QMerge),
 		Contract: "Records the expectation at the position at, unless the silent depth is positive, as the composition expect does (spec/exec-ir/compositions.md#expectations)."}),
 		"the expectation (Expectation)", immOf[prim.Expectation]())
@@ -302,8 +306,8 @@ counts no compute unit: examining input without advancing is no event (spec/runt
 	withImm(op(&code.Op{Name: OpSkippedCalls, Writes: []string{State}, NoReturn: true,
 		Contract: "Makes the effects of the calls that the alternative a guard skips would make under logical compute units, as the evaluation of the alternative makes them: one unit for each call and the units of the key of each memoized rule, the seen mark and policy counts of each memoized call, and the failure entry that a call stores when its memoization is not deferred, with the expectation of the terminal. A call that a stored entry answers ends the calls, as it ends the evaluation. It checks the counter. Only a lowering with logical units makes the call."}),
 		"the calls (SkippedCalls)", immOf[prim.SkippedCalls]())
-	op(&code.Op{Name: OpSkipUnits, Params: []code.Param{P("n", i)}, Writes: []string{State}, NoReturn: true,
-		Contract: "Counts the n units of the events of an alternative that a guard through trivia skips, as its evaluation counts them: one for each call on the way and the position units of the run of the trivia, none of them of a memoized rule, and checks the counter. Only a lowering with logical units makes the call (spec/runtime/parsing.md#compute-units)."})
+	op(&code.Op{Name: OpSkipUnits, Params: []code.Param{P("n", i), P("from", i)}, Writes: []string{State}, NoReturn: true,
+		Contract: "Counts the units of the events of an alternative that a guard through trivia skips, as its evaluation counts them: n, one for each call on the way, and the position units of the run of the trivia, the input from the position from to the current position, none of them of a memoized rule, and checks the counter. Only a lowering with logical units makes the call (spec/runtime/parsing.md#compute-units)."})
 	op(&code.Op{Name: OpInDocument, Results: []code.Type{b}, Laws: []string{pure},
 		Contract: "Reports that the parse is a Document's. A guard whose skip passes over a call of a rule that a Document memoizes skips only outside Documents: a Document parse evaluates the alternative, where the memo records how far each entry examined the input and what later parses reuse (spec/runtime/documents.md#reuse). It counts no event and charges nothing."})
 	op(&code.Op{Name: OpRestore, Params: []code.Param{P("pos", i), P("rec", i)}, Writes: []string{State, prim.Pos},

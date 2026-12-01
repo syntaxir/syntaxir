@@ -28,8 +28,8 @@ preserve the input contract. Ordinary batch and stream input stay contiguous.
 ## Scope
 
 Eligible Document storage in closure and both VMs. Generated Go
-Documents (`-document`, Node and typed) keep the decoded code points as one
-array that each edit splices, since generated code indexes them directly, and
+Documents (`-document`, Node and typed) in code points keep the decoded code
+points as one array that each edit splices, which the library reads by position, and
 keep the token text in chunks of about 4,096 code points, with sampled byte
 offsets for non-ASCII chunks; an edit rebuilds only the chunks it touches.
 Generated TypeScript Documents decode and copy the whole text at each edit.

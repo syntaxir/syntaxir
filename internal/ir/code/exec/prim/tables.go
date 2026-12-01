@@ -47,7 +47,7 @@ type Demand struct {
 	Char bool
 }
 
-// Lit is the immediate of hasLit and matchLit: the text of a literal, whether it is
+// Lit is the immediate of hasLit, advanceLit and matchLit: the text of a literal, whether it is
 // case-insensitive (each ASCII letter of the input matches either case of the same letter in Text),
 // and the expectation it records on failure, which the empty literal, which cannot fail, has none
 // of.

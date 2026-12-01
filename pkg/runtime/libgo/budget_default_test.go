@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 	"testing"
+	"unsafe"
 
 	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
@@ -135,5 +136,108 @@ func TestPrepareTextInput(t *testing.T) {
 	// Only a finite Compute needs a control: Input and Depth are checked without one.
 	if !limitsDisabled(sxirruntime.Limits{}) || !limitsDisabled(sxirruntime.Limits{Compute: sxirruntime.Unlimited, Input: sxirruntime.Unlimited}) || !limitsDisabled(sxirruntime.Limits{Input: 1, Depth: 1}) || limitsDisabled(sxirruntime.Limits{Compute: 1}) {
 		t.Error("disabled")
+	}
+}
+
+// limitPanic runs f and returns the LimitError it panics with, nil if it returns.
+func limitPanic(t *testing.T, f func()) (e *sxirruntime.LimitError) {
+	t.Helper()
+	defer func() {
+		if x := recover(); x != nil {
+			fe, ok := x.(fatal)
+			if !ok {
+				panic(x)
+			}
+			if e, ok = fe.err.(*sxirruntime.LimitError); !ok {
+				t.Fatalf("panic with %v", fe.err)
+			}
+		}
+	}()
+	f()
+	return nil
+}
+
+// The lazy count of the input under the default budget gives the decision and the LimitError of the
+// eager count, at the checks of the parse and at its end, for units that straddle the budget of the
+// lower bound and of the exact count, and counts the input at most once.
+func TestLazyInputCount(t *testing.T) {
+	inputs := []string{
+		strings.Repeat("a", 1024), strings.Repeat("é", 512), strings.Repeat("a", 1025),
+		strings.Repeat("é", 2000), strings.Repeat("日", 1500) + "a", strings.Repeat("𝄞", 700),
+		strings.Repeat("a\xff", 900), strings.Repeat("ab", 3000),
+	}
+	for _, s := range inputs {
+		for _, unit := range []sxirinput.PositionUnit{sxirinput.CodePoints, sxirinput.Bytes} {
+			eager := prepareText(parseOptions{controls: true, unit: unit, eagerCount: true}, s)
+			lazy := prepareText(parseOptions{controls: true, unit: unit}, s)
+			exact := eager.unitsLimit
+			if want := defaultBudget(inputUnits(s, unit)); exact != want {
+				t.Fatalf("%q unit %v: eager budget %d, want %d", s[:8], unit, exact, want)
+			}
+			if lazy.unitsLimit > exact || (lazy.lazyCount != "") != (lazy.unitsLimit < exact) {
+				t.Fatalf("%q unit %v: lazy budget %d (pending %t), exact %d", s[:8], unit, lazy.unitsLimit, lazy.lazyCount != "", exact)
+			}
+			bound := lazy.unitsLimit
+			for _, used := range []uint64{bound - 1, bound, bound + 1, exact - 1, exact, exact + 1, exact + 1000} {
+				for _, end := range []bool{false, true} {
+					run := func(o parseOptions) (*sxirruntime.LimitError, *Parser) {
+						p := &Parser{}
+						p.startUnits(o)
+						return limitPanic(t, func() {
+							p.Units = used
+							if end {
+								p.endUnits(false)
+							} else if p.Units > p.UnitsCheck {
+								p.PollUnits()
+							}
+						}), p
+					}
+					want, _ := run(eager)
+					got, p := run(lazy)
+					if (got == nil) != (want == nil) || got != nil && *got != *want {
+						t.Fatalf("%q unit %v used %d end %t: lazy %v, eager %v", s[:8], unit, used, end, got, want)
+					}
+					if used > bound && p.units.lazy != "" {
+						t.Fatalf("%q unit %v used %d: the count is still pending past the bound", s[:8], unit, used)
+					}
+					if used <= bound && p.units.lazy != lazy.lazyCount {
+						t.Fatalf("%q unit %v used %d: counted within the bound", s[:8], unit, used)
+					}
+				}
+			}
+		}
+	}
+	// An explicit compute limit and a parser without controls need no count.
+	s := strings.Repeat("é", 2000)
+	if o := prepareText(parseOptions{controls: true, unit: sxirinput.CodePoints, limits: sxirruntime.Limits{Compute: 5}}, s); o.lazyCount != "" {
+		t.Fatal("an explicit compute limit left a count pending")
+	}
+	if o := prepareText(parseOptions{unit: sxirinput.CodePoints}, s); o.lazyCount != "" || o.unitsLimit != 0 {
+		t.Fatal("a parser without controls got a budget")
+	}
+}
+
+// An input in code points whose UTF-8 is longer than the longest input of any parse fails before
+// any work with LimitInput, Limit 2^31−1 and Requested its length in bytes, and the error names the
+// encoding; in Bytes the encoding is the unit, and the error is the Input limit's.
+func TestInputEncodingLimit(t *testing.T) {
+	// prepareText reads only the length of a text this long, so the text need not be backed.
+	buf := []byte("é")
+	long := unsafe.String(&buf[0], maxInputUnits+1)
+	for _, unit := range []sxirinput.PositionUnit{sxirinput.CodePoints, sxirinput.Bytes} {
+		e := limitPanic(t, func() { prepareText(parseOptions{controls: true, unit: unit}, long) })
+		if e == nil || e.Kind != sxirruntime.LimitInput || e.Limit != maxInputUnits || e.Requested != maxInputUnits+1 {
+			t.Fatalf("unit %v: %+v", unit, e)
+		}
+		wantEncoding := ""
+		if unit == sxirinput.CodePoints {
+			wantEncoding = "UTF-8"
+		}
+		if e.Encoding != wantEncoding {
+			t.Fatalf("unit %v: encoding %q", unit, e.Encoding)
+		}
+		if unit == sxirinput.CodePoints && !strings.Contains(e.Error(), "length 2147483648 in UTF-8") {
+			t.Fatalf("message %q does not name the encoding", e.Error())
+		}
 	}
 }

@@ -122,7 +122,7 @@ func (m *TMove) matchOf(n *TNode[string]) *TMatch {
 	if c, ok := m.matches[n]; ok {
 		return c
 	}
-	c := m.p.NewMatch(n.Start+m.Shift, n.End+m.Shift, n.Value, false)
+	c := m.p.newMatchAt(n.Start+m.Shift, n.End+m.Shift, n.Value, false)
 	if m.matches == nil {
 		m.matches = map[*TNode[string]]*TMatch{}
 	}
@@ -205,7 +205,7 @@ func (m *TMove) seq(x *TSeq) *TSeq {
 	if c, ok := m.seqs[x]; ok {
 		return c
 	}
-	c := m.p.NewNode(x.Typ, x.Start+m.Shift, x.End+m.Shift, nil)
+	c := m.p.newNodeAt(x.Typ, x.Start+m.Shift, x.End+m.Shift, nil)
 	c.fresh, c.nt = x.fresh, x.nt
 	if m.seqs == nil {
 		m.seqs = map[*TSeq]*TSeq{}

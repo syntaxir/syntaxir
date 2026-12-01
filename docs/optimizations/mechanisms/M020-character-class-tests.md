@@ -33,8 +33,8 @@ not replace Unicode membership.
 The specialized forms are those of the closure engine and of the two VMs.
 Generated Go Node, recognition, typed Go and TypeScript parsers print the class
 comparisons of the grammar. Generated
-direct Go bodies can also read decoded code points directly, a separate access
-optimization.
+direct Go bodies can also read ASCII characters of the input in place, a
+separate access optimization.
 
 ## Controls and Measurements
 
