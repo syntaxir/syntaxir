@@ -10,6 +10,7 @@ import (
 	gminilangdoc "syntaxir.dev/sxir/internal/bench/parsers/minilangdoc"
 	gminilangtdoc "syntaxir.dev/sxir/internal/bench/parsers/minilangtdoc"
 	"syntaxir.dev/sxir/internal/runtime/engine"
+	"syntaxir.dev/sxir/internal/runtime/state"
 	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 )
 
@@ -131,4 +132,87 @@ func engineOptions(b engine.Backend, opts []sxirruntime.ParseOption) []engine.Pa
 		out = append(out, engine.Use(o))
 	}
 	return out
+}
+
+// TestDocumentUnitsIndependentOfLimit checks that the compute units of a Document's parses do not
+// depend on whether a limit is set: the sum of the units over a run of edits is the same with the
+// default budget and with Unlimited compute, on every backend and with the generated parsers of both
+// forms. Dropping the memo entries that lag behind may change what a parse evaluates, never what it
+// counts. The units are read through the compute report, which gives the parse a control that
+// limits nothing.
+func TestDocumentUnitsIndependentOfLimit(t *testing.T) {
+	if !state.BudgetControlsEnabled {
+		t.Skip("the reference build has no controls to count units")
+	}
+	const edits = 200
+	input := inputs.MinilangInput(30, 0)
+	at := utf8.RuneCountInString(input[:strings.Index(input, "fn f10(")+len("fn f10(")])
+	p := load(t, "../examples/minilang/minilang.sxir")
+	type run struct {
+		name string
+		make func(opts ...sxirruntime.ParseOption) (edit func(int, int, string) error, parse func() error, err error)
+	}
+	runs := []run{
+		{"generated", func(o ...sxirruntime.ParseOption) (func(int, int, string) error, func() error, error) {
+			d, err := gminilangdoc.NewDocument(input, o...)
+			if err != nil {
+				return nil, nil, err
+			}
+			return d.Edit, func() error { return genErr(d.Parse()) }, nil
+		}},
+		{"generated-typed", func(o ...sxirruntime.ParseOption) (func(int, int, string) error, func() error, error) {
+			d, err := gminilangtdoc.NewDocument(input, o...)
+			if err != nil {
+				return nil, nil, err
+			}
+			return d.Edit, func() error { return genErr(d.ParseValue()) }, nil
+		}},
+	}
+	for _, be := range backends {
+		runs = append(runs, run{be.name, func(o ...sxirruntime.ParseOption) (func(int, int, string) error, func() error, error) {
+			d, err := p.NewDocument(input, engineOptions(be.b, o)...)
+			if err != nil {
+				return nil, nil, err
+			}
+			return d.Edit, func() error { return genErr(d.Parse()) }, nil
+		}})
+	}
+	for _, r := range runs {
+		t.Run(r.name, func(t *testing.T) {
+			total := func(opts ...sxirruntime.ParseOption) uint64 {
+				var last, sum uint64
+				edit, parse, err := r.make(append([]sxirruntime.ParseOption{sxirruntime.WithComputeReport(&last)}, opts...)...)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := parse(); err != nil {
+					t.Fatal(err)
+				}
+				sum += last
+				for i := range edits {
+					if i%2 == 0 {
+						err = edit(at, at, "z")
+					} else {
+						err = edit(at, at+1, "")
+					}
+					if err != nil {
+						t.Fatal(err)
+					}
+					if err := parse(); err != nil {
+						t.Fatal(err)
+					}
+					sum += last
+				}
+				return sum
+			}
+			def := total()
+			unl := total(sxirruntime.WithLimits(sxirruntime.Limits{Compute: sxirruntime.Unlimited}))
+			if def == 0 {
+				t.Fatal("no units were reported")
+			}
+			if def != unl {
+				t.Errorf("units over %d edits: %d with the default budget, %d with Unlimited compute", edits, def, unl)
+			}
+		})
+	}
 }
