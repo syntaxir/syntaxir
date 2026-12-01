@@ -163,16 +163,16 @@ A parse-mode and a document-mode file of a grammar currently hold the same modul
 
 | Parser | parse | recognize | document |
 |---|---:|---:|---:|
-| cel | 12,838 | 8,054 | 12,838 |
-| csv | 767 | 535 | 767 |
-| cue | 60,895 | 51,797 | 60,895 |
-| duckdb | 387,682 | 235,530 | 387,682 |
-| golang | 80,479 | 80,147 | 80,479 |
-| json | 2,222 | 1,419 | 2,222 |
-| python | 96,031 | 95,761 | 96,031 |
-| typescript | 145,524 | 144,800 | 145,524 |
-| xml | 11,259 | 9,262 | 11,259 |
-| yaml | 26,178 | 17,151 | 26,178 |
+| cel | 27,629 | 14,015 | 27,629 |
+| csv | 1,841 | 1,506 | 1,841 |
+| cue | 80,078 | 61,390 | 80,078 |
+| duckdb | 567,378 | 324,438 | 567,378 |
+| golang | 145,584 | 145,303 | 145,584 |
+| json | 4,101 | 2,415 | 4,101 |
+| python | 152,139 | 151,101 | 152,139 |
+| typescript | 203,457 | 201,875 | 203,457 |
+| xml | 17,511 | 14,727 | 17,511 |
+| yaml | 53,118 | 31,027 | 53,118 |
 
 The columns are the exact file sizes in bytes of `sxir compile -mode parse|recognize|document` for the ready-made
 parsers. The program below measures your grammar with the current writer; results depend on grammar size.
