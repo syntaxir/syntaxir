@@ -1,6 +1,6 @@
 # Errors
 
-Arata Furukawa · Last revised 2026-11-26
+Arata Furukawa · Last revised 2026-12-01
 
 This proof shows that the errors of a parse are a function of the grammar, the
 start rule, the position unit, the input and whether the parse records
@@ -98,7 +98,8 @@ $\square$
 ## Lemma 2 (Reuse)
 
 A parse that answers calls from its memo, that reuses the records of run
-sites or skip runs, or that is a parse of a Document after any sequence of
+sites or skip runs, that shares the evaluations of the levels of an Operators
+Rule through carries, or that is a parse of a Document after any sequence of
 edits, reports the errors that $\mathcal{R}$ reports.
 
 *Proof.* The [memoization
@@ -111,7 +112,13 @@ well. Its proof treats each walk that reuses a record as the walk that
 evaluates its iterations, by [Lemma 1 of Run
 Sites](run-sites.md#lemma-1-exactness) and [Lemma 1 of Skip
 Runs](skip-runs.md#lemma-1-exactness), which show that a reused record leaves
-the enclosing result with the outcome of those iterations. The
+the enclosing result with the outcome of those iterations. It treats each
+round of an Operators Rule that takes a carry as the round that evaluates its
+settled outcome, and each level that takes a recorded failure as the level that
+parses the right operand again, by the [Operator Carries
+theorem](operator-carries.md#theorem-carries-keep-the-outcome), which shows
+that the parse with carries returns what the parse without them returns, with
+the same insertions. The
 [Documents theorem](documents.md#theorem-document-parses-equal-fresh-parses)
 shows that a parse of a Document returns what a parse of its current text from
 scratch returns. $\square$

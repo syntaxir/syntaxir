@@ -437,7 +437,14 @@ site](#scan-sites) that takes the rest of the walk from a record neither
 performs nor counts the iterations and the input that it skips. Likewise, a
 repetition of a [Document](documents.md) parse that resumes a recorded run
 ([Runs](documents.md#reuse-model)) neither performs nor counts the elements
-that it reuses. The key of a
+that it reuses. A level of an Operators Rule that takes the settled outcome or
+the failure of a right operand that the carry of its evaluation holds
+([Expressions That Repeat Cost](#expressions-that-repeat-cost)) neither performs
+nor counts the events of the `skip`, the operator parts or the right operand
+that it takes. Taking it is not a reuse of a stored result: the insertions
+copied into the carried attempt and its entries of recovered errors count once,
+where the level that evaluated the operator parts stores the attempt, and
+applying the attempt records them as the application of any attempt does. The key of a
 walk of a run site is counted once, when the walk starts, if the element of the
 site binds no variable of the key, so that the key keeps its values for the
 whole walk; otherwise it is counted at each lookup of the walk.
@@ -947,30 +954,35 @@ they are evaluated again over the same input.
 
 An Operators Rule that [nests](#conditions-for-linear-cost) through the right
 operands of its operator parts can end an inner level and the levels that
-enclose it at one position, and each of those levels evaluates the `skip` and
-tries the operator parts there again. After a level applies an infix or prefix
-operator, it applies next only an operator that the right operand of that
-operator does not admit by its binding level. An infix operator applies only
-where the level admits it, so its right operand admits no part that the level
-around it does not; only a prefix operator, which applies at the start of a
-right operand whatever its binding level, can give its own right operand parts
-that the right operand around it does not admit. So when every infix operator
-part that the right operand of a prefix operator part admits is also admitted
-by the right operand of every infix and prefix operator part, none of the
-levels that end at one position parses the right operand of an operator part
-again once one of them has tried it and refused the part: every right operand
-around the level that tried the part admits it, so each level around ends
-without trying it. This changes no result: the longest match is deterministic,
-so it is the same part at every level, and its right operand would be the same
-parse with the same minimum binding level, so the part would be refused again.
-So the right operand of a refused part is parsed once at a position, and what
-the enclosing levels repeat there is the `skip` and the operator parts alone.
-Otherwise the right operand can be parsed again at each level: with
+enclose it at one position. Those levels share one evaluation there. Within one
+evaluation of the rule's body (a call that the memo does not answer, or one step
+of a growth), the parse keeps a **carry**: the position where a level last
+evaluated the `skip` and tried the operator parts after an operand, the
+**settled outcome** that it computed there (the result of the `skip`, the longest
+match of the infix and postfix operator parts, or none, and whether a part
+failed after passing a cut), the nesting at which it ran, and the assignments
+that bound the values of the variables that the `skip` and the operator parts
+read. A level that goes on at that position, at a nesting no deeper and with
+the same assignments, takes the settled outcome instead of evaluating the
+`skip` and the operator parts again, and makes its own checks with it: its
+binding level, the associativity of the operator that it applied last, and
+whether an application would consume no input. When a level parses the right
+operand of the selected part and that right operand fails, the carry records
+the failure, keyed by the part and the minimum binding level of the right
+operand, and a level around it that would parse the same right operand takes
+the failure instead. A level saves the carry before it parses a
+right operand and restores it, with the failure, when the right operand fails;
+an evaluation at another position replaces the carry, and a backtrack before
+its position clears it. A call of a rule saves the carry and restores it when
+the call returns, so a carry never passes into or out of a call. Taking the
+carry or a recorded failure gives what the evaluation again would give ([Operator
+Carries proof](../proofs/operator-carries.md)) and costs a constant, so the
+levels that end at one position evaluate the `skip`, the operator parts and the
+right operand of a refused part once there, however many they are. With
 `level low { prefix "-" }`, `level mid { infix left "*" }` and
-`level high { infix right "^" }`, the right operand of each `-` in
-`a^-a^-b*--;` admits `*` and tries it; the right operand of `*` scans the `-`
-and fails at `;`, and each `^` level around tries `*` and that right operand
-again, since its own right operand does not admit `*`.
+`level high { infix right "^" }`, the right operand of `*` in
+`a^-a^-b*--;` scans the `-` and fails at `;` once, and each `^` level around
+takes that failure.
 
 ### Skip Runs
 
@@ -1720,8 +1732,7 @@ The conditions below use these action expressions.
     part, then the operator parts that the rule tries after an operand, then
     what follows the Operators Rule expression), and what follows the
     Operators Rule expression. For a unit that cannot fail (condition 2 below),
-    only what follows the Operators Rule expression, and the operator parts that
-    the enclosing levels try again (below). A later `operand` item that succeeds through
+    only what follows the Operators Rule expression. A later `operand` item that succeeds through
     the memo answer of a call that the failed one made ends where that call
     ended, so what follows it there is part of the continuation, as for the
     later alternatives of a choice. The Operators Rule **nests** when it has a prefix
@@ -1729,18 +1740,11 @@ The conditions below use these action expressions.
     operators of its own level, or a call from the rule that nests at one end
     (below), such as the call of `x` in an operand `"(" x?` of `x`, which parses
     the rule again at the end of an operand or an operator part. An inner level
-    can then end where every enclosing operator part or operand ends, and each
-    enclosing level tries the operator parts after an operand again there: for
-    an operator part after an operand, those operator parts are a continuation
-    too, unless every infix operator part that the right operand of a prefix
-    operator part admits is admitted by the right operand of every infix and
-    prefix operator part, and the `skip` and every operator part after an
-    operand evaluate a scanning source only inside calls that are memoized at
-    the call and read no variable or calls of scan-only rules (below). The
-    enclosing levels then repeat a constant cost at each level, besides the
-    walks that record the sites of those rules, since they do not parse
-    the right operand of a refused part again
-    ([Expressions That Repeat Cost](#expressions-that-repeat-cost)). An
+    can then end where every enclosing operator part or operand ends. The
+    enclosing levels take the settled outcome of the inner level there, and the
+    failure of a right operand that it parsed, and examine nothing again
+    ([Expressions That Repeat Cost](#expressions-that-repeat-cost)), so the
+    operator parts that they would try after an operand are no continuation. An
     Operators Rule without an infix or a postfix operator part tries nothing
     after an operand or after the application of a prefix operator and
     evaluates no `skip` there, so a chain of its prefix operators does not
@@ -2293,9 +2297,8 @@ bound by these conditions, and has to say so.
    level refuses the operator part by its binding level or by the
    associativity of the part applied last, which happens before the right
    operand is parsed, and then the parser does not fall back to another
-   operator part. It is checked only against the continuations that follow a
-   refusal, what follows the Operators Rule expression and the operator parts
-   that the enclosing levels try again, and not at all when neither its
+   operator part. It is checked only against the continuation that follows a
+   refusal, what follows the Operators Rule expression, and not at all when neither its
    `skip` nor its operator part contains a scanning source. A unit that contains a
    scanning source and can evaluate a left call before it examines the
    input, and that is not an alternative of a choice, fails this condition,

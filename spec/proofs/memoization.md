@@ -1,6 +1,6 @@
 # Memoization
 
-Arata Furukawa · Last revised 2026-11-12
+Arata Furukawa · Last revised 2026-12-01
 
 This proof shows that [memoization](../runtime/parsing.md#memoization) never
 changes the result of a parse. A parse that answers calls from the memo returns
@@ -148,7 +148,11 @@ results of the other cycles are evaluated again on every call. A walk of a [skip
 reuses a record ends where evaluating the rest of the walk would end, with
 the same farthest failure, expectations and examined range, as the
 [Skip Runs proof](skip-runs.md#lemma-1-exactness) shows, so the proof treats
-each walk as evaluated in full in both parses.
+each walk as evaluated in full in both parses. The proof takes every level
+of an Operators Rule to evaluate the `skip` and the operator parts of each of
+its rounds and to parse each right operand that it selects; the [Operator
+Carries proof](operator-carries.md#theorem-carries-keep-the-outcome) extends
+the theorem to a parse whose levels share those evaluations through carries.
 
 ## Assumptions
 

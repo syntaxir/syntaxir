@@ -1,6 +1,6 @@
 # Linear Cost
 
-Arata Furukawa · Last revised 2026-11-25
+Arata Furukawa · Last revised 2026-12-01
 
 This proof shows that the [Conditions for Linear Cost](../runtime/parsing.md#conditions-for-linear-cost)
 bound the [cost](../runtime/parsing.md#cost) of every parse whose records
@@ -1402,15 +1402,18 @@ right operand of the selected part and applies the part when the right
 operand succeeds; otherwise it evaluates the `operand` items in order, each at
 most once, up to the first that succeeds. It then makes **rounds** from the
 position where it stands. A round evaluates the `skip` once, then each infix
-and postfix operator part once, and selects the longest match. It ends the
+and postfix operator part once, and selects the longest match, or takes the
+settled outcome that the carry of the evaluation holds for its position, which
+evaluates nothing ([Operator Carries](operator-carries.md)). It ends the
 level without applying the part when no part matches, when the level
 **refuses** the part, by its binding level or by the associativity of the
 operator that the level applied last, and when the `skip` and the part end
 where the round started, the level is the right operand of an infix part whose
 round consumed no input in this sense, and the level stands where it
 started. Otherwise it
-applies a postfix part, or evaluates the right operand of an infix part and
-applies the part when the right operand succeeds. A round whose right operand
+applies a postfix part, or evaluates the right operand of an infix part, or
+takes the failure of that right operand that the carry records, and applies the
+part when the right operand succeeds. A round whose right operand
 fails, and a round that applies an operator without consuming input, end the
 level, and a failure after a cut can fail the whole expression
 ([Parsing Rules](../language/operators-rule.md#parsing-rules)); the counts
@@ -1573,9 +1576,9 @@ and an unfailing unit fails only by refusal: its right operand has not been
 started by then, so it has examined only what the `skip` and the part
 examined in the round, where each part of the rule is evaluated at most once
 (*Operators Rules* above). Its continuations are therefore those that follow a
-refusal: the level ends, and the enclosing levels try the operator parts after
-an operand again, which the continuation of *Levels that end at one position*
-counts, and what follows the rule. The operator parts after a refusal are not a
+refusal: the level ends, and the enclosing levels take the settled outcome of
+its round from the carry, which examines nothing (*Levels that end at one
+position*), and what follows the rule. The operator parts after a refusal are not a
 continuation, since the parser does not fall back to a shorter candidate.
 When neither the `skip` nor the part contains a scanning source, the unit
 examines no source before it ends, so condition 2 has nothing to check for it.
@@ -1602,21 +1605,14 @@ $E$ the number of evaluations of the expression. Then:
    makes outside the rounds that apply an operator, other than inside a level
    that it contains, lies in its head, where it tries each prefix operator
    part and each `operand` item at most once, or in its last round.
-2. Let every infix operator part that the right operand of a prefix operator
-   part admits be admitted by the right operand of every infix and prefix
-   operator part. Then among the levels that succeed and end at one position
-   $q$, each the right operand of the operator that the next applied last, at
-   most one evaluates the right operand of a part in its last round, and that
-   right operand fails.
-3. When, in addition, the `skip` and every operator part after an operand
-   evaluate a scanning source only inside calls that are memoized at the call
-   and read no variable or calls of scan-only rules, a last round costs at most
-   a constant, apart from the right operand that it evaluates, from the body
-   evaluations of those calls, of which Lemma 3 allows at most three at a
-   position for each variant, and from the walks that record the scan sites of
-   the scan-only rules, at most three from each position in each mode for a
-   scan site and five in each lookahead state for a run site (Lemmas 6 and 7
-   of the [Run Sites](run-sites.md) proof).
+2. Among the levels that succeed and end at one position $q$, each the right
+   operand of the operator that the next applied last, at most one evaluates
+   the `skip` and the operator parts at $q$ in its last round, and at most one
+   evaluates the right operand of a part there, which fails; the last rounds of
+   the others take the carry, and those that would evaluate that right operand
+   again take its recorded failure.
+3. A last round that takes the carry, and the right operand whose recorded
+   failure it takes, cost at most a constant.
 
 *Proof.* 1. A level that succeeds and is no top level is the right operand of
 an infix or prefix operator part, which its level then applies, since a right
@@ -1631,51 +1627,36 @@ round.
 2. Write the levels that end at $q$, from the innermost, as
 $L_1, \ldots, L_k$, with $L_i$ the right operand of the operator $O_i$ that
 $L_{i+1}$ applied last. Each $L_{i+1}$ applied $O_i$ and then stood at $q$, so
-its last round, if it makes one, is at $q$. The last rounds evaluate the `skip` and the operator
-parts at $q$ over the same input and select the same part $P$, since the longest
-match is deterministic ([Expressions That Repeat
-Cost](../runtime/parsing.md#expressions-that-repeat-cost)). A postfix part that
-a level admits is applied, so a level that ends at $q$ refused $P$ unless $P$ is
-an infix part whose right operand it evaluated, and when $P$ is postfix no
-last round evaluates a right operand. Let $L_i$ be the innermost level that
-evaluated the right operand of $P$ at $q$. Either that was its last round and
-the right operand failed, since $L_i$ ended at $q$, or $L_i$ applied $P$
-without consuming input and ended, with no last round. After $L_{j+1}$ applies $O_j$, it applies next only an
-operator that the right operand of $O_j$ does not admit, so it suffices that
-the right operand of $O_j$ admits $P$ for every $j \ge i$. The right operand of
-$O_i$ admits $P$, since $L_i$, whose minimum is the one of that right
-operand, evaluated the right operand of $P$. When $O_t$ is an infix operator, the
-minimum of $L_{t+1}$ admitted it, and that minimum is the one of the right
-operand of $O_{t+1}$, so the right operand of $O_{t+1}$ admits every part that
-the right operand of $O_t$ admits. So if none of $O_i, \ldots, O_{j-1}$ is a
-prefix operator, the right operand of $O_j$ admits $P$. Otherwise let $O_t$ be
-the first of them that is: the right operand of $O_t$ admits $P$, by the same
-steps from $O_i$, and $P$ is an infix part, so by the condition the right
-operand of $O_j$ admits $P$. Without the condition the claim fails: a prefix
-operator applies whatever the minimum of its level, so its right operand can
-admit what the right operand around it does not, and each `^` level of
-`a^-`$^n$ `b*` followed by `-`$^n$ and `;`, with a prefix `-` that binds more
-loosely than `*` and `*` more loosely than a right-associative `^`, parses the
-right operand of `*` again.
+its last round, if it makes one, is at $q$, right after $L_i$ ended there. Between
+the last round of $L_i$ and that of $L_{i+1}$ the evaluation backtracks to no
+position before $q$: $L_i$ succeeded at $q$ and $L_{i+1}$ applied $O_i$, which
+binds no variable, and the bindings of the last round of $L_i$ were undone when
+$L_i$ ended before its part. So the variables have the same assignments at both
+rounds, and $L_{i+1}$ runs at a nesting shallower than $L_i$, whose evaluation
+lies inside the right operand of $O_i$. The carry is at $q$ from the last round of
+$L_i$, or from the round from which $L_i$ took it, so the last round of
+$L_{i+1}$ takes it, and by induction only the first of the last rounds at $q$
+evaluates the `skip` and the operator parts. All of them select the same part
+$P$. A postfix part that a level admits is applied, so a level that ends at $q$
+refused $P$ unless $P$ is an infix part whose right operand it evaluated or
+took. The minimum of the right operand of $P$ depends only on $P$, so the first
+level that parses it, which ends at $q$ only when it fails, records that failure
+in the carry with the key of every later level that would parse it, and the later
+levels take it. A level that applies $P$ without consuming input ends with no
+last round.
 
-3. Apart from its right operand, a last round evaluates the `skip` and a
-constant number of operator parts, each a fixed part of the grammar outside
-the calls that it makes, which costs a constant by the argument of Lemma 1. A
-call memoized at the call that reads no variable is answered by the memo at
-$q$ after its body evaluations there, which Lemma 3 bounds, and a call of a
-scan-only rule costs a constant at $q$ once the walks of its sites from $q$ are
-recorded. $\square$
+3. Taking the carry checks the carried part against the minimum and the
+associativity of the level and whether an application would consume no input,
+and taking a recorded failure compares its key: a constant each. $\square$
 
-So in an Operators Rule that meets the conditions of 2 and 3, the levels that
-end where an inner one ended repeat at each level a constant cost, and the
-right operand of a refused part once at that position; the count of their
-rounds is the count of the operators applied and the evaluations of the
-expression. That is why [Conditions for Linear
-Cost](../runtime/parsing.md#conditions-for-linear-cost) does not list, for such
-a rule, the operator parts that the enclosing levels try again as a
-continuation of an operator part after an operand: what they examine again is
-answered by the memo or by records, as the shared calls of a committing unit
-are. The levels that nest through a call that nests at one end are not levels
+So in every Operators Rule, the levels that end where an inner one ended
+repeat at each level a constant cost, and evaluate the `skip`, the operator
+parts and the right operand of a refused part once at that position; the count
+of their rounds is the count of the operators applied and the evaluations of
+the expression. That is why [Conditions for Linear
+Cost](../runtime/parsing.md#conditions-for-linear-cost) does not list the
+operator parts after an operand as a continuation of a refusal: the enclosing
+levels examine nothing again. The levels that nest through a call that nests at one end are not levels
 of one chain in the sense of 2; the continuation through that call, what
 follows the Operators Rule, keeps them in condition 2. The levels that fail,
 and the right operands that a last round evaluates, are not bounded by $A$ and
@@ -14375,11 +14356,11 @@ names a definition or condition of the specification and the lemmas that use it.
   scan-only rules (with Lemmas 6 to 8 of the Run Sites proof), Operators Rules that nest, the units of an Operators Rule that cannot fail (Lemma 4, *Units that cannot fail*), words that exclude a continuation and
   alternatives that can fail only after a `#cut`: Lemma 4, its failure after a source, the cases of
   committing and its claims on links.
-  The operator parts that the enclosing levels of an Operators Rule that nests
-  try again, and the rules for which the definition does not list them, whose
-  prefix operator parts admit nothing more than the right operands of the
-  others and whose `skip` and operator parts scan only in memoized calls and
-  scan-only rules: Lemma 4, *Levels that end at one position*.
+  The levels of an Operators Rule that nests that end at one position, which
+  share one evaluation of the `skip`, the operator parts and the right operand
+  of a refused part there, so that the definition lists no operator parts that
+  the enclosing levels try again: Lemma 4, *Levels that end at one position*,
+  and the [Operator Carries](operator-carries.md) proof.
 - Condition 2 for a unit that decides its continuations, with the paths of
   a unit, the symbols passed alike, the decisive symbols, dead symbols, the
   form of a decisive `!K`, the symbols at which neither side can go on, the

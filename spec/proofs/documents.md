@@ -1,6 +1,6 @@
 # Documents
 
-Arata Furukawa · Last revised 2026-11-09
+Arata Furukawa · Last revised 2026-12-01
 
 This proof shows that a parse of a [Document](../runtime/documents.md) after
 any sequence of edits returns what a parse of the current text from scratch
@@ -279,7 +279,16 @@ evaluation of the iterations that it reuses. By Lemma 3, whose assumptions are
 the induction hypothesis, it satisfies (I1) and (I2), and it stores no entry.
 So the invariant holds for every evaluation of the parse, and the parse
 returns what $\mathcal{R}$ returns on the current text. A parse from scratch is
-a memoized parse from an empty table, so it returns the same. $\square$
+a memoized parse from an empty table, so it returns the same.
+
+A level of an Operators Rule that takes a carry or a recorded failure is
+treated as the level that evaluates, by the [Operator Carries
+theorem](operator-carries.md#theorem-carries-keep-the-outcome). A carry belongs
+to one evaluation of an Operators Rule expression and never passes into or out
+of a call, and a Document keeps none after a parse, so the argument of that
+theorem holds for a Document parse, whose calls are answered from the entries
+and records that it uses, as it holds for a parse that answers calls from its
+memo. $\square$
 
 The statistics of a parse, the identity of nodes and whether nodes returned
 earlier are moved in place are not part of the outcome

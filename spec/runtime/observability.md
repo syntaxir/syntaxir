@@ -180,6 +180,13 @@ than once with different `Examined`, within the growth of a left-recursive
 seed: `Examined` depends on the seed that the call reuses, which those fields
 leave out.
 
+The levels of an Operators Rule that end at one position share one evaluation
+of the `skip`, the operator parts and the right operand of a refused part there
+([Expressions That Repeat Cost](parsing.md#expressions-that-repeat-cost)), in
+every parse, observed or not. A producer reports the calls of that evaluation
+once, where the level that evaluates it makes them; a level that takes the
+carried outcome or failure makes and reports no call for it.
+
 ## Engine Profiling
 
 `runtime.WithProfile(prof)` adds the cost of a parse to `prof`, an `instrument.Profile`,
