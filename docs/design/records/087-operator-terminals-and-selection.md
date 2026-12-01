@@ -1,6 +1,6 @@
 # 087. Operator Terminals and Operator Selection
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Author**: @ornew
 - **Date**: 2026-12-01
 
@@ -8,9 +8,10 @@
 
 On the benchmark input of 20,000 terms, the generated Go `Parse` of the calculator written as an Operators Rule
 (`examples/calculator/calc.sxir`) builds 58,684 string nodes and keeps 42,438. The 16,246 that it drops are all
-operator terminals, and none is a candidate that the longest match tries and discards. Each is the operator after the end of a right operand. The inner level matches it, refuses it by its binding
-level, and backtracks. The enclosing level then evaluates the `skip` and every operator part at the same position
-again, and gets the same match. A third of the longest matches that follow an operand are such refused repeats.
+operator terminals, and none is a candidate that the longest match tries and discards. Each is the operator after
+the end of a right operand. The inner level matches it, refuses it by its binding level, and backtracks. The
+enclosing level then evaluates the `skip` and every operator part at the same position again, and gets the same
+match. A third of the longest matches that follow an operand are such refused repeats.
 With the repeats that found no operator, 46% of those matches repeat one that an inner level made, and four of every
 five operator parts that the parse runs fail at their first character.
 
@@ -27,11 +28,10 @@ This record proposes three mechanisms for the Operators Rule:
   expectations.
 
 A and C keep every observable result of the plain evaluation, the [compute
-units](../../../spec/runtime/parsing.md#compute-units) included, as record 083's mechanisms do. B can be built the
-same way, for parts and a `skip` whose events are fixed. It can also be made the contract: the enclosing levels do
-not evaluate the parts again, the repeated work leaves the Cost, and the quadratic cases of the cost contract become
-linear. The second option changes the units of every grammar with an Operators Rule. It is the open decision of this
-record (Decisions, item 1).
+units](../../../spec/runtime/parsing.md#compute-units) included, as record 083's mechanisms do. B is a change of
+the cost contract: the enclosing levels do not evaluate the parts again, the repeated work leaves the Cost, and the
+quadratic cases of the cost contract become linear. It changes the units of every grammar with an Operators Rule
+(Decisions, item 1).
 
 ## Motivation
 
@@ -52,7 +52,6 @@ benchmark inputs (`ArithInput(20000)`, 133,457 bytes, and `MinilangInput(300, 0)
 | Matches refused by the level's binding level | 16,246 | 1,200 |
 | Units of the `skip` and the parts in refused matches | 48,738 | 9,600 |
 | Matches after an operand that found no part | 12,831 at 6,639 positions | 8,402 at 6,000 positions |
-| Bytes and allocations of `Parse` | 11.36 MB, 576 | 8.89 MB, 470 |
 
 `Parse` and `Recognize` count the same 284,019 units on the calculator. `Recognize` builds no string node.
 
@@ -71,16 +70,14 @@ least of five rounds after warm runs) give each route's units, allocations and b
 
 The units agree on every route, as the specification requires. The counts of matches, parts and terminals in the
 first table are those of the compositions that every backend runs, so they are the same on every route. They were
-counted on generated Go only. The bytes of a dropped terminal depend on the route's node representation. The
-metrics' byte counts differ from the first table's because they are taken on one processor and keep the least
-round.
+counted on generated Go only. The bytes of a dropped terminal depend on the route's node representation.
 
 On the calculator:
 
 - **The dropped nodes are the refused matches.** The longest match never discards a candidate there: no two operator
   parts match at one position. The 16,246 dropped string nodes are the terminals of the 16,246 refused matches, each
   built again by the enclosing level that applies the operator. At about 104 bytes a node, they are about 1.7 MB of
-  the 11.36 MB of a parse.
+  the 12.56 MB of a parse.
 - **Every application repeats one match.** The repeated matches are 16,246 that found an operator and
   6,192 that found none (12,831 at 6,639 positions), 22,438 in all. That is one for each operator applied: each
   right operand ends with a match that the level applying the operator evaluates again. They are 46% of the 49,076
@@ -120,17 +117,16 @@ backend runs the one form that the front end gives it.
 
 - Record 084 shrinks the nodes that the parse keeps. It leaves the dropped nodes out of its scope. Mechanisms A and
   B remove them.
-- Record 085 names this record as the lever of the Operators Rule, with the count of dropped nodes measured here. Record 085's
-  operator selection is mechanism C here. The repeated matches are a lever that record 085 did not name; mechanism B
-  takes it up.
+- Record 085 names this record as the lever of the Operators Rule, with the count and the cause of the dropped nodes
+  measured here. Its operator selection is mechanism C here.
 - The cost contract already states the repeated matches. The Operators Rule paragraph of [Expressions That Repeat
   Cost](../../../spec/runtime/parsing.md#expressions-that-repeat-cost) says that each level that ends at a position
   evaluates the `skip` and tries the operator parts there again. It also says when the right operand of a refused
   part is parsed again. A part that scans, such as a postfix call whose arguments are not closed, makes the repeats
   quadratic in the number of levels that end at one position, as does the right operand in the paragraph's example. The
   conditions for linear cost exempt the repeats only where they cost a constant.
-  Whether a level may take the outcome of the levels inside it, and count nothing for it, is an open decision of the
-  contract. Mechanism B is where that decision lands.
+  This record decides that a level takes the outcome of the levels inside it and counts nothing for it (mechanism B,
+  Decisions, item 1).
 
 ## Goals
 
@@ -139,10 +135,10 @@ backend runs the one form that the front end gives it.
   only the parts that can match the next character.
 - Keep, on every input, the outcome and the value, the ranges, the expectations at the farthest failure, the
   recovered errors and insertions, the nesting, and the memo state of the plain evaluation. Keep its units, except
-  where Decisions, item 1 changes the contract.
+  for the repeated work that mechanism B removes from the Cost.
 - Implement every mechanism on every backend: the closure engine, both bytecode VMs, generated Go node and typed
-  parsers, and generated TypeScript. Make each one that is an optimization a setting of [record
-  080](080-optimization-management.md), with a differential test against the plain evaluation.
+  parsers, and generated TypeScript. Make A and C settings of [record 080](080-optimization-management.md), with a
+  differential test against the plain evaluation.
 
 ## Non-Goals
 
@@ -155,7 +151,7 @@ backend runs the one form that the front end gives it.
 
 ### Common Rule
 
-Mechanisms A and C, and B in its equal-units form, follow the common rule of [record
+Mechanisms A and C follow the common rule of [record
 083](083-fewer-evaluations-at-equal-units.md#common-rule-equivalence-to-the-plain-evaluation). Where one of them
 runs, it must leave six things as the plain evaluation leaves them:
 
@@ -178,8 +174,9 @@ Each mechanism here states which of them it needs and why it can do without the 
   removes no event and touches no memo.
 - **C** needs no run-time condition and one static condition of its own (a line whose first terminal may insert its
   text is always tried), because it skips only lines that would fail at a terminal reached without a call.
-- **B in its equal-units form** needs all of them, together with conditions of its own on the events that it
-  carries.
+
+Mechanism B is not under the common rule. It changes the plain evaluation itself, and it is stated with the
+obligations that it keeps and the units that it removes.
 
 ### Mechanism A: Operator Terminals Built on Application
 
@@ -226,10 +223,11 @@ The level that computes the outcome keeps it in the **carry** of the Operators R
 - the position p;
 - the attempt;
 - whether a candidate failed after a cut;
-- the units that the evaluation counted from the start of the iteration;
 - the nesting at which it ran;
-- in the contract form, the failure of the right operand of the attempt's part, keyed by the part and the minimum
-  binding level at which the right operand was parsed.
+- for each variable that the `skip` and the parts read, the assignment that bound its value, as the key of a
+  transient rule in a Document holds it;
+- the failure of the right operand of the attempt's part, if one was parsed and failed, keyed by the part and the
+  minimum binding level at which the right operand was parsed.
 
 **Scope.** An activation is one evaluation of the rule's body: a call that the memo does not answer, or one step of
 a growth. An Operators Rule whose operands are nullable is grown as left recursion, and each growth step evaluates the
@@ -240,83 +238,59 @@ called through a level, and never passes out of one that ends at the same positi
 the carry of the caller as an evaluation of the call would.
 
 **Taking and replacing.** An iteration of the loop after an operand takes the carry instead of evaluating if it begins
-at p, at a nesting no deeper than the carried one. Any other iteration evaluates and replaces the carry with its own
-outcome, and a backtrack of the activation to a position before p clears it. Each level still makes its own checks
-with the carried attempt: its minimum, its bound, the last non-associative level and the guard of an empty
-application. A level that refuses the attempt again leaves the carry in place for the level around it.
+at p, at a nesting no deeper than the carried one, with the same assignments of the variables that the carry holds.
+Any other iteration evaluates and replaces the carry with its own outcome, and a backtrack of the activation to a
+position before p clears it. Each level still makes its own checks with the carried attempt: its minimum, its bound,
+the last non-associative level and the guard of an empty application. A level that refuses the attempt again leaves
+the carry in place for the level around it.
 
 **Right operands.** A level that applies the carried attempt's part parses its right operand at other positions, and
 the iterations there replace the carry. The level saves the carry before the right operand and decides after it:
 
 - if the right operand matches and ends at q, the carry that it left stays: it is the outcome at q, which the level
   takes in its next iteration;
-- if the right operand fails, the level restores the saved carry. In the contract form it also records the failure,
-  keyed by the part and the minimum binding level of the right operand.
+- if the right operand fails, the level restores the saved carry and records the failure in it, keyed by the part
+  and the minimum binding level of the right operand.
+
+An enclosing level that would parse the right operand of the carried attempt's part takes the recorded failure if
+its key matches. The minimum binding level of a right operand depends only on the part, so the key always matches at
+one position; it is kept in the key so that a mismatch cannot pass unseen. Reaching the nesting limit ends the parse,
+so a recorded failure is never one that a shallower parse would turn into a match.
 
 The saved carries are held where each form keeps the parse of a right operand: on the call stack of the recursive
 forms, in the record of the expression on the iterative VM. Their number is bounded by the nesting of the levels.
 
-The two forms of the contract differ in what the carry may hold and what it counts.
+**Contract.** Every outcome is carried, whatever the parts and the `skip` call or read, in every parse: ordinary,
+Document, stream, observed and inserting parses alike. Taking a carry or a recorded failure counts nothing. The plain
+evaluation is defined with the carry: the specification states that the levels of one activation that end at one
+position share one evaluation of the `skip` and the operator parts there, and one parse of the right operand of a
+refused part. That is a reuse in the cost contract, keyed by the activation, the position and the assignments of the
+variables that the parts read.
 
-**Equal units (no change of the contract).** The carry is kept only where the outcome's events are fixed by the input
-at p:
+- **Units** drop by the repeated work: on the calculator by 54,930 units, from 284,019 to 229,089.
+- **The quadratic cases of the cost contract become linear.** In the example of Expressions That Repeat Cost, the
+  right operand of `*` fails once, and each `^` level around takes the recorded failure. With a part that passes a cut
+  in that right operand, such as `level top { infix left "!" #cut "x" }` on the input `a^-a^-b*a!;`, the right
+  operand runs iterations of its own before it fails; the saved carry is restored after them, so the levels around
+  still take the failure. The conditions for linear cost lose the exemption of the repeated matches: the enclosing
+  levels repeat nothing.
+- **Value and success** are those that the evaluation again would give: the outcome depends only on the input at p,
+  the assignments that the carry holds, and the nesting, and the enclosing level is no deeper.
+- **Nesting:** the evaluation made no call deeper than the limit at the carried depth, and the enclosing level is no
+  deeper.
+- **Expectations:** the evaluation again would record the same items at the same positions. Those are already
+  recorded, so the farthest position, the set of items and the first-recorded order of messages are unchanged.
+- **Memo state:** the rules that a part calls make fewer calls, so the memo receives fewer lookups and stores. In a
+  Document, the memo holds what the carried evaluation stored, as the plain evaluation now defines it.
+- **Observability:** an observed or traced parse reports the calls that the carried evaluation made, once.
+- **Recovered errors and insertions:** an outcome that recovered errors or inserted tokens carries its errors and
+  insertions in the attempt, as the attempt of a longest match does today. The units of that attempt are counted
+  once, where the level that evaluated the parts stores it: 1 for each insertion copied into the attempt and 1 for
+  each entry of recovered errors taken there, under the rows of Compute Units for results that are stored. A level
+  that takes the carry neither stores the attempt again nor reuses a stored result, so it counts nothing for them;
+  applying the attempt records its insertions and errors on the path as the application of an attempt does today.
 
-- **statically,** the `skip` and every operator part that the match evaluated beyond the test of its first character
-  meet the static conditions of the Common Rule, and call only rules that are not memoized in an ordinary parse and
-  not on a left-recursion cycle;
-- **at run time,** the parse meets the run-time conditions of the Common Rule. A Document parse memoizes the
-  transient rules, so a call of `ws` in the `skip` is answered by the memo when the level around evaluates the `skip`
-  again: on the calculator in a Document, `1*2 +3` counts 3 units for the inner level's `skip` and `+` at the space,
-  and 2 for the level of `*`. An observed or traced parse reports the calls that the carry removes, and a parse that
-  inserts missing tokens can insert in the parts.
-
-Taking the carry counts the units recorded in it, with one check of the counter after them.
-
-- Units: the evaluation again would count the same events, so it counts the same total. A check sits after the
-  events counted together, as record 083 allows.
-- Nesting: the enclosing level is no deeper, and the evaluation made no call deeper than the limit at the carried
-  depth.
-- Memo state: the events touch no memo, since the rules they call are not memoized in this parse.
-- Expectations: the evaluation again would record the same items at the same positions. Those are already recorded,
-  so the farthest position, the set of items and the first-recorded order of messages are unchanged.
-- Recovered errors and insertions: none are possible.
-- Captures and the variable environment: those of the carried attempt are what the evaluation would rebuild, since
-  the parts bind and read no variable.
-
-The carry does not cover the right operand in this form. A part that the enclosing level applies has its right
-operand parsed by that level, as today.
-
-**Carried outcomes count nothing (a change of the contract).** Every outcome is carried, whatever the parts and the
-`skip` call or read, in every parse. The right operand is also covered: an enclosing level that would parse the right
-operand of the carried attempt's part takes the recorded failure if its key matches. The minimum binding level of a
-right operand depends only on the part, so the key always matches at one position; it is kept in the key so that a
-mismatch cannot pass unseen. Reaching the nesting limit ends the parse, so a recorded failure is never one that a
-shallower parse would turn into a match. Taking a carry or a recorded failure counts nothing.
-
-The plain evaluation is defined with the carry: the specification states that the levels of one activation that end
-at one position share one evaluation of the `skip` and the operator parts there, and one parse of the right operand
-of a refused part. That is the reuse proposed for the cost contract, keyed by the activation and the position.
-
-- Units drop by the repeated work: on the calculator by 54,930 units, from 284,019 to 229,089.
-- The quadratic cases of the cost contract become linear. In the example of Expressions That Repeat Cost, the right
-  operand of `*` fails once, and each `^` level around takes the recorded failure. With a part that passes a cut in
-  that right operand, such as `level top { infix left "!" #cut "x" }` on the input `a^-a^-b*a!;`, the right operand
-  runs iterations of its own before it fails; the saved carry is restored after them, so the levels around still take
-  the failure.
-- The rules that a part calls make fewer calls, so the memo receives fewer lookups and stores. In a Document, the
-  memo holds what the carried evaluation stored, as the plain evaluation defines it.
-
-Value, success, expectations, nesting, recovered errors and insertions are as in the equal-units form. An outcome
-that recovered errors or inserted tokens carries its errors and insertions in the attempt, as the attempt of a longest
-match does today. The units of that attempt are counted once, where the level that evaluated the parts stores it:
-1 for each insertion copied into the attempt and 1 for each entry of recovered errors taken there, under the rows of
-Compute Units for results that are stored. A level that takes the carry neither stores the attempt again nor reuses a
-stored result, so it counts nothing for them; applying the attempt records its insertions and errors on the path as
-the application of an attempt does today. The conditions for linear cost lose the exemption of the repeated matches:
-the enclosing levels repeat nothing.
-
-In either form, the carry holds no value but the attempt's. With mechanism A, a carried span-valued attempt holds
-none at all.
+The carry holds no value but the attempt's. With mechanism A, a carried span-valued attempt holds none at all.
 
 ### Mechanism C: Operator Selection by the Next Character
 
@@ -353,24 +327,21 @@ form.
 
 ### Settings and Backends
 
-| Setting (proposed name) | Kind | Mechanism |
+| Setting | Kind | Mechanism |
 |:--|:--|:--|
 | `operator-terminals` | build | A: the elaboration marks span-valued operator lines in Core IR. Every backend runs their value-free forms and builds the node at the application. |
-| `carried-operator-matches` | build | B in its equal-units form: the elaboration marks the lines and the `skip` whose events are fixed, and the Operators Rule is lowered to the loop with a carry. |
 | `operator-dispatch` | pass | C: a Core pass computes the table of each operator list. Flow carries it in the Operators Rule table, and the lowering selects the dispatching form of the longest match. |
 
 The kinds follow record 080 and the settings that exist:
 
-- A and B are `build`: the build of the Core IR decides, from the checked program, the form in which Core runs the
-  line or the rule before any pass rewrites it. A is decided where the elaboration decides today whether an operand
-  line is compiled with its value. B is a property of the rule read from the classification (which rules are
-  memoized, which are on a cycle), and the lowering only follows the mark, as `direct-left-calls` selects the form
-  of a left-recursive rule. Neither rewrites Core, which is why `pass` does not fit.
+- A is `build`: the build of the Core IR decides, from the checked program, the form in which Core runs the line
+  before any pass rewrites it, where the elaboration decides today whether an operand line is compiled with its
+  value. It does not rewrite Core, which is why `pass` does not fit.
 - C is `pass`, as `guards` and `dispatch` are: it computes from Core the data of a dispatch, the first characters of
   each line, after the passes that can change them.
 
-If B becomes the contract, it is no setting. The loop with the carry is then the only form, and it is an
-implementation design.
+B is the contract and no setting. The loop with the carry is the only form of the Operators Rule on every
+backend.
 
 Each setting selects a form when the parser is built or generated. The library function or composition that the
 generated code calls differs by setting; no test is added at run time on the path without the mechanism, as record
@@ -382,21 +353,18 @@ Backends:
 - **Closure engine, generated Go and TypeScript:** the compositions print the forms. The libraries hold the carry in
   the parser state, and the call of a rule saves and restores it with the cut state, so that it belongs to one
   activation.
-- **Bytecode VMs:** the Operators Rule table gains, per line, whether it is span-valued and whether its events are
-  fixed, and per list the dispatch table. That is an instruction-set version change in
+- **Bytecode VMs:** the Operators Rule table gains, per line, whether it is span-valued, and per list the dispatch
+  table. That is an instruction-set version change in
   `spec/bytecode/README.md`. The iterative VM's split forms gain the carry in the record of the expression
   (`exprLoop` and `exprLed` take or set it) and the selection in `longestNext` and `longestStep`. A loaded module
-  without the new fields evaluates the plain way.
+  without the new fields runs A and C the plain way. B needs no field: every module of the new instruction-set
+  version runs the loop with the carry.
 
 ### Specification Changes
 
 - **[Evaluations of Rules](../../../spec/runtime/parsing.md#evaluations-of-rules):** admit the skip of mechanism C
   for the lines of a longest match.
-- **Mechanism B, equal-units form:**
-  - admit that the levels that end at a position may take the outcome of the `skip` and of the operator parts that
-    an inner level computed there, counting its units, where those events are fixed;
-  - [Compute Units](../../../spec/runtime/parsing.md#compute-units) needs no change.
-- **Mechanism B, as the contract:**
+- **Mechanism B:**
   - rewrite the Operators Rule paragraph of [Expressions That Repeat
     Cost](../../../spec/runtime/parsing.md#expressions-that-repeat-cost) and the operator-part continuations of
     [Conditions for Linear Cost](../../../spec/runtime/parsing.md#conditions-for-linear-cost);
@@ -404,6 +372,8 @@ Backends:
   - in Compute Units, state that an attempt carried to a level counts its insertions copied into it and its entries
     of recovered errors once, where the level that evaluated the parts stores it, and that taking it is not a reuse
     of a stored result;
+  - state in [Observability](../../../spec/runtime/observability.md) that the levels that take a carry report no
+    calls of their own for it;
   - update the linear-cost proof (`spec/proofs/linear-cost.md`) and the negative control of the right-associative
     and prefix parts.
   - The code that classifies the cost changes with it:
@@ -423,38 +393,37 @@ Backends:
 
 ## Decisions
 
-These are open. Each lists the options and the recommendation.
+These decisions were made on 2026-12-01. This section records the options considered and the reasons for the
+choices made.
 
-### 1. The Contract of the Carried Match
+### 1. A Carried Match Counts Nothing and Is the Contract
 
-- **Recommended: the carry counts nothing, and it is the contract.**
+The levels of one activation that end at one position share one evaluation of the `skip` and the operator parts
+there, and one parse of the right operand of a refused part. The repeated work leaves the Cost.
+
+- **Adopted:** mechanism B as the contract, in every parse.
   - The repeated `skip` and operator parts are work that the parser need not do, so the units, which bound the
     attack surface, should not count them.
   - It makes the quadratic cases of the cost contract linear, which no unit-preserving form can do: their parts
     call rules and scan, so their events are not fixed.
-  - It removes a special case from the conditions for linear cost.
+  - It removes a special case from the conditions for linear cost, whose exemption of the repeated matches becomes
+    unconditional.
   - It is one mechanism for both the speed and the contract.
-  - Its cost:
-    - the units of every grammar with an Operators Rule change, on every backend;
-    - the classification text, the linear-cost proof and the deterministic metrics change with it;
-    - the mechanism is no longer a setting, so it cannot be bisected.
-- **Alternative: equal units, and no reuse in the cost contract.** The carry holds only outcomes whose events are
-  fixed, outside Documents, observed parses and parses that insert, and counts their units again. The cost contract
-  decides that levels do not share the outcome at a position.
-  - It needs no change of the units, keeps the units of record 085's constraint, and is a setting.
-  - On the calculator it removes the same work in an ordinary parse. Its `skip` and parts are fixed.
-  - The quadratic cases of the cost contract stay in it, and the classifier's exemption of the repeated matches
-    stays conditional on their cost being constant.
-- **Alternative: no carry.** Only mechanisms A and C. This drops the 46% of repeated matches, the largest part of the
+  - Its cost: the units of every grammar with an Operators Rule change on every backend, and the classification,
+    the linear-cost proof and the deterministic metrics change with them. The mechanism is not a setting, so it
+    cannot be bisected.
+- **Rejected:** equal units, with no reuse in the cost contract. The carry would hold only outcomes whose events are
+  fixed, outside Documents, observed parses and parses that insert, and count their units again. It needs no change
+  of the units and could be a setting, and on the calculator it removes the same work in an ordinary parse. But the
+  quadratic cases stay in the contract, the classifier's exemption stays conditional, and Documents and grammars
+  whose parts call memoized rules keep the repeated work.
+- **Rejected:** no carry, only mechanisms A and C. It keeps the 46% of repeated matches, the largest part of the
   lever.
 
-### 2. Setting Names and Kinds
+### 2. Settings `operator-terminals` and `operator-dispatch`
 
-- **Recommended:**
-  - `operator-terminals` (build) for A;
-  - `operator-dispatch` (pass) for C;
-  - `carried-operator-matches` (build) for B only in its equal-units form.
-- **Alternative:** one setting for all three, named for the Operators Rule. It could not isolate their effects, which
+- **Adopted:** `operator-terminals` (build) for A and `operator-dispatch` (pass) for C. B has no setting.
+- **Rejected:** one setting for all three, named for the Operators Rule. It could not isolate their effects, which
   record 080 requires of separable mechanisms.
 
 ## Alternatives Considered
@@ -466,8 +435,8 @@ These are open. Each lists the options and the recommendation.
 - **Reordering the lines so that the common operator comes first.** It changes nothing: each line fails at its guard
   anyway, and the longest match must try them all.
 - **Compiling the Operators Rule to precedence climbing with a single operator scan.** It is the plain algorithm
-  without the repeated levels, so it is mechanism B, but without its conditions. It would change the units and the
-  memo silently where the parts call rules.
+  without the repeated levels, so it is mechanism B without the scope of the carry: an outcome would cross
+  activations and assignments of variables, and the right-operand failure of a cut would not be kept.
 - **Building the terminal from the attempt only in generated Go.** Every backend runs the same compositions.
   Splitting them would leave the other backends with the slower path for no reason of semantics.
 
@@ -482,23 +451,25 @@ These are open. Each lists the options and the recommendation.
      (`level top { infix left "!" #cut "x" }` added to the example's grammar, on `a^-a^-b*a!;` repeated);
    - Document parses of the calculator with trivia between operands, such as `1*2 +3`, edited and parsed again.
 
-   It compares outcomes, values, ranges, expectations and messages, errors, units, limit decisions at a range of
-   limits, nesting at `Limits.Depth`, and memo states, for each setting on and off and on every backend. Mutants must
-   fail it:
-   - a carry taken at another position, or at a deeper nesting;
+   For A and C, it compares outcomes, values, ranges, expectations and messages, errors, units, limit decisions at a
+   range of limits, nesting at `Limits.Depth`, and memo states, for each setting on and off and on every backend.
+   For B, it compares every backend with the reference interpreter of Exec IR, and with the loop without the carry
+   kept as a test-only reference: everything but the units, the memo lookups and the observed calls is equal, and
+   the units drop by exactly the repeated events that the reference counts. Mutants must fail it:
+   - a carry taken at another position, at a deeper nesting, or under another assignment of a variable that the
+     parts read;
    - a carry not cleared by backtracking;
    - a carry leaked across activations: not saved and restored at a call, so that a nested activation that ends at
      the same position hands its outcome to its caller, or a growth step takes the carry of the step before;
    - a carry lost across a failing right operand: not restored after it, so that the levels around parse the right
-     operand again (contract form);
-   - a recorded right-operand failure taken under another part or minimum binding level (contract form);
-   - a carry taken in a Document parse, an observed parse or a parse that inserts (equal-units form);
-   - a dropped or doubled carried charge (equal-units form);
+     operand again;
+   - a recorded right-operand failure taken under another part or minimum binding level;
+   - a carried attempt whose insertions or recovered errors are counted again where a level takes it;
    - a skipped line whose expectations are not recorded;
    - a table that drops a line;
    - a span-valued value built with the wrong range.
 2. **Mechanism A** on every backend. It changes no event, so the harness and the byte counts decide it.
-3. **Mechanism B**, after Decisions, item 1, with the specification change, and the proofs when it is the contract.
+3. **Mechanism B**, with the specification change and the proofs.
 4. **Mechanism C** with its specification change.
 5. **Record 076, the optimization catalog and `spec/exec-ir`**, with each step. Each setting's measurements go in the
    optimization log.
@@ -507,11 +478,11 @@ These are open. Each lists the options and the recommendation.
 
 - The differential harness above: the calculator and a short corpus in the default tier, the full corpus in the long
   tier.
-- The deterministic metrics: units on every route (unchanged by A and C, unchanged or lower by the recorded
-  difference for B), and allocations and bytes of `Parse` and `ParseValue`, which A and B lower.
+- The deterministic metrics: units on every route (unchanged by A and C, lower by the counted repeated work for
+  B), and allocations and bytes of `Parse` and `ParseValue`, which A and B lower.
 - The counts of this record as a test of the calculator: string nodes built equal those kept, and matches after an
   operand equal the positions where one ends.
-- For the contract form of B, the quadratic inputs of the cost contract are measured linear on every backend: the
+- For B, the quadratic inputs of the cost contract are measured linear on every backend: the
   right-operand example of Expressions That Repeat Cost, the same with a cut in the right operand, and a postfix
   call part whose arguments are not closed.
 
@@ -523,9 +494,9 @@ On the calculator, with every mechanism:
 
 - **Matches after an operand:** 49,076 → 26,638. The 22,438 repeats go, and their `skip` calls with them.
 - **Operator parts run:** 176,305 → about 22,438, one per candidate that can match.
-- **String nodes built:** 58,684 → 42,438, about 1.7 MB less per parse (15%). The bytes of `Parse` drop from
-  11.36 MB to about 9.7 MB before record 084.
-- **Units:** unchanged in the equal-units form. In the contract form, 284,019 → 229,089.
+- **String nodes built:** 58,684 → 42,438, about 1.7 MB less per parse (14%). The bytes of generated Go `Parse` in
+  the deterministic metrics drop from 12.56 MB to about 10.9 MB before record 084.
+- **Units:** 284,019 → 229,089 on every route, by mechanism B. A and C change none.
 
 Time is not supported by measurement yet. The longest match is 58% of the samples of `Recognize`. These mechanisms
 remove nearly half of its matches and seven of eight of the parts it runs, so the estimate is 30–45% of the parser's
@@ -544,18 +515,18 @@ In one timing window, base and candidate built from the same main, interleaved:
 - `BenchmarkParse/Minilang/generated/codepoints` and `BenchmarkRecognize/Minilang/generated`, as the second Operators
   Rule workload and a check that parts which call rules lose nothing.
 - `BenchmarkIncremental/closure/document` and `BenchmarkIncremental/generated/document`, on Minilang, for the Document
-  parses that A and C run (and B in its contract form).
+  parses that A, B and C run.
 
 Generated TypeScript has no timing row in the benchmarks of this repository. Its units are checked by the
 deterministic metrics, and its time is not measured by this plan.
 
 Each `-bench` pattern is run on its own, since a slash applies to every level. Each setting is measured alone against
-the profile's defaults, and all three together. The deterministic metrics (`go run ./bench/metrics collect -parts
+the profile's defaults. B, which is no setting, is measured as its own change against its base, and all three
+together. The deterministic metrics (`go run ./bench/metrics collect -parts
 workloads`) give units, allocations and bytes on every route, before and after.
 
 ## Limitations and Open Questions
 
-- Decisions, items 1 and 2 are open.
 - Mechanism A covers only span-valued lines. A line whose operator part is a sequence, such as `"!" "="`, keeps
   building its tuple node, since its inner ranges are not a function of its own range. Overlapping operators are
   usually written as single literals, which A covers.
