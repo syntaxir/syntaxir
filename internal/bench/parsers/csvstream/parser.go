@@ -17,6 +17,22 @@ func Parse(input string, opts ...sxirruntime.ParseOption) (*sxirvalue.Node, erro
 	return rt.RunParse(rules[0], input, opts)
 }
 
+// ParseReader is Parse of the input that r yields until its end, read as the parse demands it. It
+// returns what Parse returns for that input, except that its default compute limit and its Input
+// limit follow the rules of a stream, since the length of the input is known only at its end. A
+// read error other than io.EOF ends the parse with that error. The parse keeps the input that it
+// reads.
+func ParseReader(r io.Reader, opts ...sxirruntime.ParseOption) (*sxirvalue.Node, error) {
+	return rt.RunParseSource(rules[0], rt.ReaderInput(r), opts)
+}
+
+// ParseReaderAt is Parse of the first size bytes of r, read as the parse demands them. It returns
+// what Parse returns for those bytes as a string, limits included. A read error ends the parse with
+// that error, and an r that ends before size bytes fails. The parse keeps the input that it reads.
+func ParseReaderAt(r io.ReaderAt, size int64, opts ...sxirruntime.ParseOption) (*sxirvalue.Node, error) {
+	return rt.RunParseSource(rules[0], rt.ReaderAtInput(r, size), opts)
+}
+
 // ParseStream parses the input read from r with the rule main, passing each committed element of
 // its #stream repetition to emit (nil if the element has no value) without retaining it. Committed
 // elements are final even if the parse fails later. A non-EOF error from r or an error returned by
@@ -630,4 +646,4 @@ fail:
 
 var streamRule *rt.Rule
 
-const _ = rt.Protocol42
+const _ = rt.Protocol43

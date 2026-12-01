@@ -109,7 +109,9 @@ A whole-input parse and a recognition may read their input from a reader
 instead of a string. The reference Go API has `ParseReader(r io.Reader, ...)`
 and `RecognizeReader`, which read `r` until it ends, and `ParseReaderAt(r
 io.ReaderAt, size, ...)` and `RecognizeReaderAt`, which read the first `size`
-bytes of `r`. The parse reads the input as its
+bytes of `r`; generated Go has the same entry points, and `ParseValueReader` and
+`ParseValueReaderAt` beside `ParseValue` ([Generated
+Parsers](generated-parsers.md#reader-input)). The parse reads the input as its
 evaluation demands it, and never more than the decision needs: a parse that
 fails or succeeds before the end of the input need not read the rest.
 

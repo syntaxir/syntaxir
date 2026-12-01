@@ -14,7 +14,8 @@ import (
 // TestLazyInputCountDisabledParity checks the disabled form of the lazy input count: a parser that
 // counts the code points of its input before the parse and one that counts them only when the
 // units pass the budget of a lower bound of them decide every parse under the default budget alike,
-// with the same units and the same limit error. The grammar looks ahead to the end of the input from
+// with the same units and the same limit error, and so does the parse of the input as a source with
+// a size (ParseReaderAt), which counts it over the source. The grammar looks ahead to the end of the input from
 // each character, quadratic work, and the inputs of two-byte characters end below the budget of the
 // bound, between it and the exact budget, and past it.
 func TestLazyInputCountDisabledParity(t *testing.T) {
@@ -78,6 +79,24 @@ func TestLazyInputCountParity(t *testing.T) {
 		_, eerr := eager.Parse(input, sxirruntime.WithComputeReport(&eu))
 		if fmt.Sprint(lerr) != fmt.Sprint(eerr) || lu != eu {
 			t.Fatalf("%d characters: lazy %v (%d units), eager %v (%d units)", n, lerr, lu, eerr, eu)
+		}
+		// A source with a size decides as the string does, counting its code points over the source
+		// when the units pass the budget of the bound.
+		for name, parse := range map[string]func(*uint64) error{
+			"lazy": func(u *uint64) error {
+				_, err := lazy.ParseReaderAt(strings.NewReader(input), int64(len(input)), sxirruntime.WithComputeReport(u))
+				return err
+			},
+			"eager": func(u *uint64) error {
+				_, err := eager.ParseReaderAt(strings.NewReader(input), int64(len(input)), sxirruntime.WithComputeReport(u))
+				return err
+			},
+		} {
+			var ru uint64
+			rerr := parse(&ru)
+			if fmt.Sprint(rerr) != fmt.Sprint(lerr) || ru != lu {
+				t.Fatalf("%d characters: %s ParseReaderAt %v (%d units), Parse %v (%d units)", n, name, rerr, ru, lerr, lu)
+			}
 		}
 		// The budget of the lower bound of the length, a quarter of the bytes.
 		bound := max(uint64(1)<<20, uint64((len(input)+3)/4)*1024)

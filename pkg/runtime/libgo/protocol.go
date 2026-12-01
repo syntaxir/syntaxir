@@ -30,19 +30,25 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // valueimpl's testdata/representation.golden records), valueimpl replaces its constant with the one of
 // that version, and the library refers to the new constant.
 
-// Protocol42 is declared because the library implements protocol version 42. Version 42 reads the
-// input in place: generated code reads the UTF-8 bytes of the input from Parser.Src, the parser's
-// position, marks and memo keys are byte offsets into it in both position units, and generated code
-// advances over a literal by its length in bytes and charges its width in the position unit; the
-// library converts offsets to positions where a parse reports them. Parser loses the decoded input
-// and its offsets that generated code of earlier versions read, and TParser gains NewTMissing and
-// NewTError, which take offsets, so the library implements no version before 42.
+// Protocol43 is declared because the library implements protocol version 43. Version 43 adds the
+// reader parses: ReaderSource with ReaderInput and ReaderAtInput, RunParseSource,
+// RunParseSourceResolved, RunParseSourceConverted and TParseSource, which parse the input of a
+// reader read into the window of a stream; and AtEnd and AtLineStart, with their Ordinary forms,
+// consider that window in every parser, so the AtEndBatch and AtLineStartBatch forms that generated
+// code of earlier versions called where it had no stream are gone, and the library implements no
+// version before 43.
+// Version 42 read the input in place: generated code reads the UTF-8 bytes of the input from
+// Parser.Src, the parser's position, marks and memo keys are byte offsets into it in both position
+// units, and generated code advances over a literal by its length in bytes and charges its width in
+// the position unit; the library converts offsets to positions where a parse reports them. Parser
+// lost the decoded input and its offsets that generated code of earlier versions read, and TParser
+// gained NewTMissing and NewTError, which take offsets.
 // Version 41 added StepCall and LeftAnswer, through which generated code calls the step rules of a
 // direct left recursion and answers their left calls from the growth in progress; and the units that
 // generated code passes to SkipUnits for a guard through trivia include the units of the walk of the
 // run of the trivia it skips, or, where it walks that run through its scan site, only the calls on
 // its way.
-const Protocol42 = 42
+const Protocol43 = 43
 
 // The node representation of protocol version 15, which value/impl must serve.
 const _ = valueimpl.Protocol15
