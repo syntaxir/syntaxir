@@ -47,14 +47,17 @@ func inputUnits(s string, unit sxirinput.PositionUnit) uint64 {
 // bound and counts the code points only when its units pass it (Parser.resolveInputCount), so that
 // the decision and the LimitError are those of the exact budget. With the default of today the count
 // waits until the parse has counted more than 256 units per byte of its input.
-func lazyInputUnits(s string) (uint64, bool) {
-	if len(s) <= defaultBudgetFloor/defaultBudgetPerUnit {
-		return uint64(len(s)), false
+func lazyInputUnits(s string) (uint64, bool) { return lazyBound(uint64(len(s))) }
+
+// lazyBound is lazyInputUnits for an input of n bytes.
+func lazyBound(n uint64) (uint64, bool) {
+	if n <= defaultBudgetFloor/defaultBudgetPerUnit {
+		return n, false
 	}
-	lower := (uint64(len(s)) + utf8.UTFMax - 1) / utf8.UTFMax
+	lower := (n + utf8.UTFMax - 1) / utf8.UTFMax
 	// The count lies between the bound and the byte length: where both give the same budget, so does
 	// the count, and nothing is pending.
-	return lower, defaultBudget(lower) != defaultBudget(uint64(len(s)))
+	return lower, defaultBudget(lower) != defaultBudget(n)
 }
 
 // limitsDisabled reports whether l needs no control: Compute and Memory are zero or Unlimited. Input is
@@ -251,6 +254,12 @@ func RunParseConverted[T any](r *Rule, input string, o parseOptions, conv func(*
 // historical nil mapping. Budget interruptions bypass conversion without calling
 // methods on a caller-owned error to classify it.
 func parseConversionInput(r *Rule, input string, o parseOptions) (n *sxirvalue.Node, err error) {
+	return parseConversion(r, input, nil, o)
+}
+
+// parseConversion is parseConversionInput for the input string, or the input of src if src is not
+// nil (a reader parse); o is prepared for it.
+func parseConversion(r *Rule, input string, src *ReaderSource, o parseOptions) (n *sxirvalue.Node, err error) {
 	defer func() {
 		if x := recover(); x != nil {
 			if f, ok := x.(fatal); ok && (o.control == nil || !o.control.interrupted) {
@@ -260,7 +269,10 @@ func parseConversionInput(r *Rule, input string, o parseOptions) (n *sxirvalue.N
 			}
 		}
 	}()
-	return parseResolvedSpend(r, input, o)
+	if src == nil {
+		return parseResolvedSpend(r, input, o)
+	}
+	return parseSpend(r, "", src, o)
 }
 
 // compareStrings applies the comparison operator with the code op (OpEq ... OpGe) to two strings as the

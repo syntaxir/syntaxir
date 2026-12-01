@@ -5,7 +5,7 @@ package print
 func ordinaryHelperName(name string) bool {
 	switch name {
 	case "NewNode", "NewTerminal", "NewBranch", "NewMatch", "Peek", "HasChar", "MatchLiteral", "MatchLiteralFold", "MatchAny",
-		"AtEnd", "AtLineStart", "AtEndBatch", "AtLineStartBatch", "AtLineEnd":
+		"AtEnd", "AtLineStart", "AtLineEnd":
 		return true
 	}
 	return false

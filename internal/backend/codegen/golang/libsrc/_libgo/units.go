@@ -6,7 +6,6 @@ import (
 	"math"
 	"strings"
 	"sync/atomic"
-	"unicode/utf8"
 
 	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
@@ -32,7 +31,7 @@ type unitsState struct {
 	adaptive bool
 	// lazy is the input whose code points the parse has not counted, under a default limit that is
 	// the budget of a lower bound of them (parseOptions.lazyCount).
-	lazy string
+	lazy lazyCount
 	ctx  context.Context
 	// mem is the control that holds a finite memory limit, nil for none.
 	mem *BudgetControl
@@ -112,9 +111,9 @@ func (p *Parser) observeUnits() {
 // lower bound of the input's length first counts the input and sets the limit of its length.
 func (p *Parser) unitsExceeded() {
 	if p.units.limit != 0 && p.Units > p.units.limit {
-		if p.units.lazy != "" {
-			p.units.limit = defaultBudget(uint64(utf8.RuneCountInString(p.units.lazy)))
-			p.units.lazy = ""
+		if p.units.lazy.pending() {
+			p.units.limit = defaultBudget(p.units.lazy.count(p.units.ctx))
+			p.units.lazy = lazyCount{}
 			if p.Units <= p.units.limit {
 				return
 			}
