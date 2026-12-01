@@ -973,6 +973,11 @@ export interface MissingState {
   // (missingSiteKey).
   readonly path: MissingToken[];
   readonly installed: Set<string>;
+  // ids identifies the recording of each insertion on the path (newestMissing), in the order of path:
+  // installMissing gives each recording a new one, also of an insertion that a match or a seed records
+  // again. events counts the recordings: the id of the last one.
+  readonly ids: number[];
+  events: number;
   // label is the message of the outermost @error label entered around #missing sites (missingScope),
   // or 0 outside one.
   label: number;
@@ -3371,8 +3376,9 @@ export class Parser {
     for (const t of this.ctxs) n += t.bytes;
     const m = this.missing;
     if (m !== null) {
-      // The insertions on the path, the sites they installed and the insertions that seeds hold.
-      n += m.path.length * missingTokenBytes + m.installed.size * mapEntryBytes + m.seedBytes;
+      // The insertions on the path with their ids, the sites they installed and the insertions that
+      // seeds hold.
+      n += m.path.length * (missingTokenBytes + 8) + m.installed.size * mapEntryBytes + m.seedBytes;
     }
     return n;
   }
@@ -4881,7 +4887,7 @@ export class Parser {
   // startMissing sets up the missing-token mode of a parse with the limit limit.
   startMissing(limit: number): void {
     if ((usedFeatures & featureMissing) !== 0 && limit > 0 && this.g.hasMissing) {
-      this.missing = { limit, attempts: 0, reached: 0, path: [], installed: new Set(), label: 0, seedBytes: 0 };
+      this.missing = { limit, attempts: 0, reached: 0, path: [], installed: new Set(), ids: [], events: 0, label: 0, seedBytes: 0 };
     }
     void limit;
   }
@@ -4912,6 +4918,14 @@ export class Parser {
       s.installed.delete(missingSiteKey(t.site, t.pos));
     }
     s.path.length = n;
+    s.ids.length = n;
+  }
+
+  // newestMissing returns the id of the newest insertion on the path, 0 for an empty path or outside
+  // the missing-token mode (missing.newest).
+  newestMissing(): number {
+    const s = this.missing;
+    return s === null || s.ids.length === 0 ? 0 : s.ids[s.ids.length - 1]!;
   }
 
   // installMissing puts the insertion t on the path, taking an attempt of the limit if charge is set,
@@ -4930,6 +4944,7 @@ export class Parser {
     }
     s.installed.add(k);
     s.path.push(t);
+    s.ids.push(++s.events);
     return true;
   }
 
@@ -6570,9 +6585,51 @@ export class Parser {
   // without consuming input.
   afterEmpty = false;
 
+  // carry is the carry of the running activation of an Operators Rule (OperatorsRuleCarry), null for
+  // none.
+  carry: OperatorsRuleCarry | null = null;
+
+  // takeCarry reports whether the iteration of the loop that begins at the position, at the current
+  // depth, after the insertion newest and in the current environment takes the carry, and restores its
+  // cut failure if so (opr.take).
+  takeCarry(newest: number): boolean {
+    const c = this.carry;
+    if (c === null || c.pos !== this.pos || this.depth > c.depth || c.newest !== newest || c.env !== this.env) {
+      return false;
+    }
+    this.cutFailed = c.cutFailed;
+    return true;
+  }
+
+  // keepCarry makes the outcome a of the iteration that began at pos in the environment env, after the
+  // insertion newest, the carry, with no recorded failure (opr.keep).
+  keepCarry(pos: number, env: Env | null, a: OperatorsRuleAttempt | null, newest: number): void {
+    this.carry = { a, pos, depth: this.depth, newest, env, cutFailed: this.cutFailed, failOp: null, failMin: 0 };
+  }
+
+  // recordFailure records in the carry the failure of the right operand of op parsed with the minimum
+  // min (opr.recordFailure). A carry may be saved and restored, so it is replaced, not changed.
+  recordFailure(op: OperatorsRuleOp, min: number): void {
+    this.carry = { ...this.carry!, failOp: op, failMin: min };
+  }
+
+  // backtrackCarry clears the carry when it was kept at a position after pos (opr.backtrack).
+  backtrackCarry(pos: number): void {
+    if (this.carry !== null && this.carry.pos > pos) {
+      this.carry = null;
+    }
+  }
+
   // operatorsRuleParse parses an expression with operators that bind tighter than min.
   // Its text is printed from Exec IR (internal/ir/code/exec/compose).
   operatorsRuleParse(r: Rule, min: number): R {
+    throw new Error("the printed method replaces this one");
+  }
+
+  // operatorsRuleLevel parses an expression with operators that bind tighter than min, as a level of
+  // the activation that calls it.
+  // Its text is printed from Exec IR (internal/ir/code/exec/compose).
+  operatorsRuleLevel(r: Rule, min: number): R {
     throw new Error("the printed method replaces this one");
   }
 
@@ -7417,6 +7474,10 @@ export class StreamParser extends Parser {
   }
 
   *operatorsRuleParseGen(r: Rule, min: number): Generator<number, R, void> {
+    throw new Error("the printed method replaces this one");
+  }
+
+  *operatorsRuleLevelGen(r: Rule, min: number): Generator<number, R, void> {
     throw new Error("the printed method replaces this one");
   }
 
@@ -8787,6 +8848,22 @@ export interface OperatorsRuleOp {
   assoc: string;
   level: number;
   line: OperatorsRuleLine;
+}
+
+// OperatorsRuleCarry is the carry of an activation of an Operators Rule (Expressions That Repeat Cost in
+// the parsing specification): the settled outcome a, with its cut failure, of the last iteration of the
+// loop that evaluated the skip and the operator parts, kept at pos, at depth, after the insertion newest
+// and in the environment env; and the failure of the right operand of failOp parsed with the minimum
+// failMin (failOp null for none).
+export interface OperatorsRuleCarry {
+  readonly a: OperatorsRuleAttempt | null;
+  readonly pos: number;
+  readonly depth: number;
+  readonly newest: number;
+  readonly env: Env | null;
+  readonly cutFailed: boolean;
+  readonly failOp: OperatorsRuleOp | null;
+  readonly failMin: number;
 }
 
 export interface OperatorsRuleAttempt {

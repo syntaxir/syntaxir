@@ -162,6 +162,8 @@ type Model struct {
 	cutFailed  bool
 	nudBound   int64
 	afterEmpty bool
+	// carry is the carry of the activation (opr.keep), nil for none
+	carry *OprCarry
 
 	// growth: the dependency memo of left recursion
 	ctx ctxModel

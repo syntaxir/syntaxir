@@ -992,6 +992,8 @@ type TParser struct {
 	// nudBound is the binding level above which no operator can follow the start of the expression
 	// that the last start parsed.
 	nudBound int
+	// tcarry is the carry of the running activation of an Operators Rule (operatorsRuleCarry).
+	tcarry toperatorsRuleCarry
 }
 
 // TCaptureFrame is for generated parsers; not a stable API.
@@ -2201,6 +2203,39 @@ type toperatorsRuleAttempt struct {
 	errs       recEntry
 	// ins is the insertions of the match in the missing-token mode, which selecting it records again.
 	ins missingSeed
+}
+
+// toperatorsRuleCarry is the carry of an activation of an Operators Rule in the typed library
+// (operatorsRuleCarry).
+type toperatorsRuleCarry struct {
+	a                  toperatorsRuleAttempt
+	pos, depth, newest int
+	env                *Env
+	cutFailed, valid   bool
+	failOp             *TOperatorsRuleOp
+	failMin            int
+}
+
+// takeCarry is the takeCarry of the node library for the typed carry.
+func (p *TParser) takeCarry(newest int) (toperatorsRuleAttempt, bool) {
+	c := &p.tcarry
+	if !c.valid || c.pos != p.Pos || p.Depth > c.depth || c.newest != newest || c.env != p.Env {
+		return toperatorsRuleAttempt{}, false
+	}
+	p.cutFailed = c.cutFailed
+	return c.a, true
+}
+
+// keepCarry is the keepCarry of the node library for the typed carry.
+func (p *TParser) keepCarry(m Mark, a toperatorsRuleAttempt, newest int) {
+	p.tcarry = toperatorsRuleCarry{a: a, pos: m.Pos, depth: p.Depth, newest: newest, env: m.env, cutFailed: p.cutFailed, valid: true}
+}
+
+// backtrackCarry is the backtrackCarry of the node library for the typed carry.
+func (p *TParser) backtrackCarry(pos int) {
+	if p.tcarry.valid && p.tcarry.pos > pos {
+		p.tcarry = toperatorsRuleCarry{}
+	}
 }
 
 func (p *TParser) lineResult(r *TRule, l *TOperatorsRuleLine, f *TCaptureFrame, v any, start int) any {

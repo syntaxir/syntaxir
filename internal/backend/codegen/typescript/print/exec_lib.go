@@ -71,6 +71,7 @@ var tsSpecs = []struct {
 	{fn: "keep", name: "keep"},
 	// The Operators Rule loop and backtracking.
 	{fn: "operatorsParse", on: []string{exec.Missing, exec.Units}, name: "operatorsRuleParse"},
+	{fn: "operatorsLevel", on: []string{exec.Missing, exec.Units}, name: "operatorsRuleLevel"},
 	{fn: "operatorsExpr", on: []string{exec.Missing, exec.Units}, name: "operatorsRuleExpr"},
 	{fn: "operatorsNud", on: []string{exec.Missing, exec.Units}, name: "operatorsRuleNud"},
 	{fn: "longest", on: []string{exec.Missing, exec.Units}, name: "longest"},
@@ -510,7 +511,7 @@ var tsTarget = &Target{
 			exec.Ctx: "CtxCall", exec.Res: "CtxResult | null", exec.Grow: "GrowState", exec.Run: "RunState",
 			exec.Frame: "Frame", exec.Scope: "Env | null", exec.Operators: "OperatorsRuleOp[]", exec.Operator: "OperatorsRuleOp",
 			exec.Line: "OperatorsRuleLine", exec.Attempt: "OperatorsRuleAttempt | null",
-			action.Action: "Action", exec.Datum: "Value", action.Seq: "readonly (Node | null)[]",
+			exec.Carry: "OperatorsRuleCarry | null", action.Action: "Action", exec.Datum: "Value", action.Seq: "readonly (Node | null)[]",
 			action.Obj: "Node", action.Name: "string", action.Str: "string", action.Act: "Actx", action.Fail: "Value", action.Elem: "Node | null",
 			action.NodeType: "string", action.FType: "FieldType",
 		}[name]
@@ -751,6 +752,23 @@ var tsTarget = &Target{
 			return "this.afterEmpty = " + a[0]
 		case "opr.afterEmpty":
 			return "this.afterEmpty"
+		case "opr.keep":
+			return fmt.Sprintf("this.keepCarry(%[1]sPos, %[1]sEnv, %[2]s, %[3]s)", a[0], a[1], a[2])
+		case "opr.carry":
+			return "this.carry"
+		case "opr.setCarry":
+			return "this.carry = " + a[0]
+		case "opr.clearCarry":
+			return "this.carry = null"
+		case "opr.recordFailure":
+			return fmt.Sprintf("this.recordFailure(%s, %s)", a[0], a[1])
+		case "opr.failed":
+			// The loop settles its match before it asks, so the carry holds it there; an empty carry records no failure.
+			return fmt.Sprintf("(this.carry !== null && this.carry.failOp === %s && this.carry.failMin === %s)", a[0], a[1])
+		case "opr.backtrack":
+			return "this.backtrackCarry(" + a[0] + ")"
+		case "missing.newest":
+			return "this.newestMissing()"
 		case "units.count":
 			if k, ok := c.Args[0].(*code.Const); ok && k.Value == uint64(1) {
 				return "this.units++"
@@ -976,6 +994,14 @@ var tsTarget = &Target{
 			return fmt.Sprintf("this.saved.length = 0;\nfor (const x of %s) {\n  this.saved.push(x);\n}", a[0]), true
 		case "frame.restore":
 			return fmt.Sprintf("for (let t = 0; t < %s.length; t++) {\n  %[1]s[t] = this.saved[t]!;\n}", a[0]), true
+		case "opr.take":
+			// The carry that takeCarry takes holds the match; the compositions always read whether it
+			// took one.
+			took := dst[1]
+			if took == "_" {
+				panic("core: opr.take without its second result")
+			}
+			return fmt.Sprintf("%s = this.takeCarry(%s);\n%s = %s ? this.carry!.a : null;", lhs(took), a[0], lhs(dst[0]), took), true
 		case "memo.lookup":
 			s := fmt.Sprintf("%s = this.memoGet(%s, %s);", lhs(dst[0]), key(), a[4])
 			if dst[1] != "_" {

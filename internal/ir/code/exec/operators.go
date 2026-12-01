@@ -31,6 +31,9 @@ const (
 	// Attempt is a match of an operator: the operator, its span, value, captures, environment,
 	// cut and recovered errors.
 	Attempt = "Attempt"
+	// Carry is the carry of an activation of an Operators Rule: the settled outcome of an iteration of
+	// its loop, with the key under which a level takes it and the failure of a right operand after it.
+	Carry = "Carry"
 )
 
 // The names of the handle types of the records of the split forms of the Operators Rule loop.
@@ -49,7 +52,7 @@ func framesAndOperators(m *code.Module, rule, value, errs code.Type) {
 	m.AddComponent(Frames, `The capture frames: the frame that captures write to, the slots of each frame and the
 trail of the writes that a reset undoes.`)
 	m.AddComponent(Opr, `The bookkeeping of the Operators Rule loop: whether a candidate of the last longest match
-failed after a cut.`)
+failed after a cut, and the carry of the activation.`)
 	frame := m.AddHandle(Frame, Frames, "A capture frame: the slots of the captures of a rule body or a line.")
 	mark := m.AddHandle(Backtrack, Frames, `A backtracking point: the position, the variable environment, the
 recovered errors and the length of the trail when it was taken.`)
@@ -60,6 +63,9 @@ recovered errors and the length of the trail when it was taken.`)
 	attempt := m.AddHandle(Attempt, Opr, `A match of an operator: the operator, where it started and ended, its value,
 the frame of its captures, the environment after it, whether it cut, and the errors it recovered. The
 null attempt is no match.`)
+	carry := m.AddHandle(Carry, Opr, `The carry of an activation of an Operators Rule: the settled outcome that an
+iteration of the loop computed, where, at which depth, after which insertion event and in which variable
+environment, and the right operand that failed after it.`)
 	regs := []string{Pos, Silent, Cut}
 	r := []code.Param{code.P("r", rule)}
 	f := []code.Param{code.P("f", frame)}
@@ -238,6 +244,44 @@ token, it records the errors as rec.add does.`,
 	m.AddOp(&code.Op{Name: "opr.afterEmpty", Component: Opr, Results: []code.Type{code.TBool}, Reads: []string{Opr},
 		Contract: `Returns what the last opr.setAfterEmpty recorded.`})
 
+	// The carry of an activation of an Operators Rule (spec/runtime/parsing.md, Expressions That Repeat
+	// Cost): the settled outcome of the last iteration that evaluated the skip and the operator parts,
+	// which the levels that go on at its position take instead of evaluating them again.
+	mk := []code.Param{code.P("m", mark)}
+	newest := code.P("newest", code.TInt)
+	oprMin := append(o, code.P("min", code.TInt))
+	m.AddOp(&code.Op{Name: "opr.take", Component: Opr, Params: []code.Param{newest}, Results: []code.Type{attempt, code.TBool},
+		Reads: []string{Opr, Pos, Depth, Env}, Writes: []string{Opr},
+		Contract: `Takes the carry: when it holds an outcome kept at the position, at a depth no smaller than the
+current one, with the newest insertion event newest and the current variable environment, records the
+carried cut failure as opr.setCutFailed does and returns the carried match, the null attempt for no match,
+and true. Otherwise returns the null attempt and false and changes nothing. Taking evaluates nothing, so it
+counts no unit and charges no budget.`})
+	m.AddOp(&code.Op{Name: "opr.keep", Component: Opr, Params: append(mk, code.P("a", attempt), newest),
+		Reads: []string{Opr, Depth}, Writes: []string{Opr},
+		Contract: `Replaces the carry with the outcome a of the iteration that began at the backtracking point m:
+the match a, or none for the null attempt, with what opr.cutFailed reports, kept at the position and the
+variable environment of m, the current depth and the newest insertion event newest, and with no recorded
+failure.`})
+	m.AddOp(&code.Op{Name: "opr.carry", Component: Opr, Results: []code.Type{carry}, Reads: []string{Opr},
+		Contract: `Returns the carry with its recorded failure, which opr.setCarry takes; later changes of the
+carry do not change it.`})
+	m.AddOp(&code.Op{Name: "opr.setCarry", Component: Opr, Params: []code.Param{code.P("c", carry)}, Writes: []string{Opr},
+		Contract: `Makes c the carry.`})
+	m.AddOp(&code.Op{Name: "opr.clearCarry", Component: Opr, Writes: []string{Opr},
+		Contract: `Empties the carry: it holds no outcome.`})
+	m.AddOp(&code.Op{Name: "opr.recordFailure", Component: Opr, Params: oprMin, Reads: []string{Opr}, Writes: []string{Opr},
+		Contract: `Records in the carry that the right operand of op, parsed with the minimum binding level min,
+failed.`,
+		Requires: `The carry holds a match of op.`})
+	m.AddOp(&code.Op{Name: "opr.failed", Component: Opr, Params: oprMin, Results: []code.Type{code.TBool}, Reads: []string{Opr},
+		Contract: `Reports whether the carry records that the right operand of op, parsed with the minimum binding
+level min, failed.`})
+	m.AddOp(&code.Op{Name: "opr.backtrack", Component: Opr, Params: []code.Param{code.P("pos", code.TInt)},
+		Reads: []string{Opr}, Writes: []string{Opr},
+		Contract: `Clears the carry when it holds an outcome kept at a position after pos: the activation went back
+before it.`})
+
 	// The records of the split forms of the loop, which their caller holds between two steps.
 	field := func(n string, t code.Type) splitField { return splitField{n, t} }
 	lines := []splitField{field("prevFrame", frame), field("prevCut", code.TBool), field("f", frame)}
@@ -250,7 +294,7 @@ token, it records the errors as rec.add does.`,
 		{"oprNud", NudState, "The record of the suspended start of an expression.", append([]splitField{field("m0", mark), field("a", attempt),
 			field("i", code.TInt)}, lines...)},
 		{"oprExpr", ExprState, "The record of the suspended loop of an expression.", []splitField{field("min", code.TInt), field("lhs", value),
-			field("lastNone", code.TInt), field("bound", code.TInt), field("guard", code.TInt), field("m0", mark), field("a", attempt)}},
+			field("lastNone", code.TInt), field("bound", code.TInt), field("guard", code.TInt), field("m0", mark), field("a", attempt), field("saved", carry)}},
 	} {
 		st := code.P("st", m.AddHandle(rec.handle, Suspended, rec.doc))
 		for _, f := range rec.fields {
@@ -258,7 +302,7 @@ token, it records the errors as rec.add does.`,
 				Reads: []string{Suspended},
 				Contract: `Returns the field ` + f.name + ` of the record st: what the last set of it stored, and before the
 first the zero value of its type (0, false, the list of no operators, the zero backtracking point, no frame,
-value or match).`})
+value, match or carry).`})
 			m.AddOp(&code.Op{Name: rec.prefix + ".set" + strings.ToUpper(f.name[:1]) + f.name[1:], Component: Suspended,
 				Params: []code.Param{st, code.P("x", f.t)}, Writes: []string{Suspended},
 				Contract: `Sets the field ` + f.name + ` of the record st to x.`})

@@ -20,7 +20,7 @@ const MissingSeedOp = ref.MissingSeedOp
 
 // MissingOps are the operations of the missing-token mode, with those its cases need to make the tokens
 // and the entries of calls and the errors they recovered.
-var MissingOps = []string{"missing.active", "missing.recompute", "missing.mark", "missing.reset", "missing.replay",
+var MissingOps = []string{"missing.active", "missing.recompute", "missing.mark", "missing.newest", "missing.reset", "missing.replay",
 	MissingInsertOp, MissingSeedOp, "rec.mark", "rec.push", "rec.truncate", "rec.since", "memo.store"}
 
 // MissingRules is the number of rules that the cases of the missing-token mode name.
@@ -103,6 +103,40 @@ func MissingCases() []Case {
 		b.Assert(code.Eq(mark, code.Int(0)), "and to the start removes them all")
 	})
 
+	add("missing_newest", true, func(b *code.Builder) {
+		newest := code.C("missing.newest")
+		b.Assert(code.Eq(newest, code.Int(0)), "an empty path has no newest insertion event")
+		b.Assert(insert(b, 1, 5, 41), "a token")
+		b.Let("n1", newest)
+		b.Assert(code.Not(code.Eq(code.L("n1"), code.Int(0))), "is the newest event")
+		b.Assert(insert(b, 2, 5, 42), "another token")
+		b.Let("n2", newest)
+		b.Assert(code.Not(code.Eq(code.L("n2"), code.L("n1"))), "is a new event")
+		b.Do("missing.reset", code.Int(1))
+		b.Assert(code.Eq(newest, code.L("n1")), "removing it makes the first the newest again")
+		b.Assert(insert(b, 2, 5, 42), "the removed token inserted again")
+		b.Assert(code.Eq(mark, code.Int(2)), "makes the path as long as it was")
+		b.Assert(code.Not(code.Eq(newest, code.L("n2"))), "but is a new event, not the one removed")
+		b.Do("missing.reset", code.Int(0))
+		b.Assert(code.Eq(newest, code.Int(0)), "and removing every token leaves none")
+	})
+
+	add("missing_newest_replay", true, func(b *code.Builder) {
+		// A call that inserted a token fails, and a later call replays it: the token is recorded again.
+		b.Let("mm", mark)
+		b.Let("rm", code.C("rec.mark"))
+		b.Assert(insert(b, 1, 2, 51), "a call inserts a token")
+		b.Let("n1", code.C("missing.newest"))
+		b.Let("errs", code.C("rec.since", code.L("rm")))
+		missingStore(b, "e", 2, code.L("errs"))
+		b.Do(MissingSeedOp, code.L("e"), code.L("mm"))
+		b.Do("missing.reset", code.L("mm"))
+		b.Do("rec.truncate", code.L("rm"))
+		b.Do("missing.replay", code.L("e"))
+		b.Assert(code.Eq(mark, code.Int(1)), "replaying the entry inserts its token again")
+		b.Assert(code.Not(code.Eq(code.C("missing.newest"), code.L("n1"))), "as a new event")
+	})
+
 	add("missing_replay", true, func(b *code.Builder) {
 		// The end of a call that inserted two tokens: its entry keeps them with the errors it recovered.
 		b.Let("mm", mark)
@@ -177,6 +211,9 @@ func RandomMissing(name string, rng *rand.Rand, n int, missing bool) Case {
 				args, exprs = append(args, ref.RuleRef{Index: i}), append(exprs, code.C(RuleOp, code.Int(i)))
 			case 2:
 				o = m.Op("missing.mark")
+				if rng.IntN(2) == 0 {
+					o = m.Op("missing.newest")
+				}
 			case 3:
 				o = m.Op("missing.reset")
 				intArg(rng.Int64N(marks() + 1))

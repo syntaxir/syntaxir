@@ -25,6 +25,13 @@ func missingMutants() map[string]mutant {
 		"mark counts one token less": {op: "missing.mark", edit: func(m *ref.Model, a []any) []any {
 			return []any{max(missingCall(m, "missing.mark")[0].(int64)-1, 0)}
 		}},
+		// A newest event that is the length of the path identifies the path by its length, as a snapshot
+		// of the path restored after its tokens went would: a token removed and inserted again would be
+		// the event it replaced.
+		"newest is the length of the path": {op: "missing.newest", edit: func(m *ref.Model, a []any) []any {
+			return missingCall(m, "missing.mark")
+		}},
+		"newest is always none":  {op: "missing.newest", edit: func(m *ref.Model, a []any) []any { return []any{int64(0)} }},
 		"reset keeps the tokens": {op: "missing.reset", edit: func(m *ref.Model, a []any) []any { return nil }},
 		"reset removes one token more": {op: "missing.reset", edit: func(m *ref.Model, a []any) []any {
 			return missingCall(m, "missing.reset", max(a[0].(int64)-1, 0))

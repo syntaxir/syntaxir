@@ -982,7 +982,9 @@ type Parser struct {
 	// nudBound is the binding level above which no operator can follow the start of the expression
 	// that the last start parsed.
 	nudBound int
-	memo     memoTable
+	// carry is the carry of the running activation of an Operators Rule (operatorsRuleCarry).
+	carry operatorsRuleCarry
+	memo  memoTable
 
 	// Silent is positive inside lookaheads, where expectations are not recorded.
 	Silent   int
@@ -3292,6 +3294,45 @@ type operatorsRuleAttempt struct {
 	errs       recEntry
 	// ins is the insertions of the match in the missing-token mode, which selecting it records again.
 	ins missingSeed
+}
+
+// operatorsRuleCarry is the carry of an activation of an Operators Rule (Expressions That Repeat Cost
+// in the parsing specification): the settled outcome a, with its cut failure, of the last iteration of
+// the loop that evaluated the skip and the operator parts, kept at pos, at depth, after the insertion
+// newest and in the environment env; and the failure of the right operand of failOp parsed with the
+// minimum failMin (failOp nil for none). The zero carry holds no outcome.
+type operatorsRuleCarry struct {
+	a                  operatorsRuleAttempt
+	pos, depth, newest int
+	env                *Env
+	cutFailed, valid   bool
+	failOp             *OperatorsRuleOp
+	failMin            int
+}
+
+// takeCarry returns the carried match and true when the iteration of the loop that begins at the
+// position, at the current depth, after the insertion newest and in the current environment takes the
+// carry, and restores its cut failure; otherwise the null attempt and false.
+func (p *Parser) takeCarry(newest int) (operatorsRuleAttempt, bool) {
+	c := &p.carry
+	if !c.valid || c.pos != p.Pos || p.Depth > c.depth || c.newest != newest || c.env != p.Env {
+		return operatorsRuleAttempt{}, false
+	}
+	p.cutFailed = c.cutFailed
+	return c.a, true
+}
+
+// keepCarry makes the outcome a of the iteration that began at m, after the insertion newest, the
+// carry, with no recorded failure.
+func (p *Parser) keepCarry(m Mark, a operatorsRuleAttempt, newest int) {
+	p.carry = operatorsRuleCarry{a: a, pos: m.Pos, depth: p.Depth, newest: newest, env: m.env, cutFailed: p.cutFailed, valid: true}
+}
+
+// backtrackCarry clears the carry when it was kept at a position after pos.
+func (p *Parser) backtrackCarry(pos int) {
+	if p.carry.valid && p.carry.pos > pos {
+		p.carry = operatorsRuleCarry{}
+	}
 }
 
 func (p *Parser) lineResult(r *Rule, l *OperatorsRuleLine, f *CaptureFrame, v *sxirvalue.Node, start int) *sxirvalue.Node {

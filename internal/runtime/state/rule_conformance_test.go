@@ -118,7 +118,7 @@ func (m *ruleMachine) evaluate(index int64, p *Parser, level int) (*value.Node, 
 		p.Control = nil
 		for _, t := range e.Missing {
 			err := m.Err(t.Err).(*value.SyntaxError)
-			if p.InsertMissing(MissingTokenEvent{MissingTokenSite{int(t.Site), int(t.Pos)}, err}) {
+			if p.InsertMissing(MissingTokenEvent{Site: MissingTokenSite{int(t.Site), int(t.Pos)}, Err: err}) {
 				p.PushRecovered(err)
 			}
 		}

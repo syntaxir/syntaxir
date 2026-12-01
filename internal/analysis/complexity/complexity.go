@@ -353,17 +353,12 @@ type classifier struct {
 	boundedRule map[string]bool
 	reachFrom   map[string]map[string]bool
 
-	// retriedSrc is, for each rule of retried, what its levels repeat at each level where they
-	// end at one position (addRetried).
-	retriedSrc map[string]retriedRepeat
-
 	sites           []*site
 	nestSites       map[*site]bool // the call sites whose evaluations can nest and end at one position (nestsAt)
 	nestCycles      map[int]bool   // the left-recursion cycles with a call of a rule that nests at one end (nestsEnd)
 	nestDry         bool           // nestsAt is being computed: no call site nests yet
 	restarts        []restart      // the shared calls that nestsAt reads (recordShared)
 	usedRestarts    []restart      // the shared calls that the checks of the units relied on
-	retried         []retriedPart  // the operator parts after operands (addRetried)
 	units           []*unit
 	walked          map[string][]*source // the scanning sources that the walk found in each rule
 	local           map[string]*source   // the first scanning source in the body or action of a rule
@@ -564,7 +559,6 @@ func (k *classifier) classify() *Complexity {
 	k.computeFailRules()
 	k.computeFollow()
 	k.addStepUnits()
-	k.addRetried()
 	k.checkUnits()
 	k.checkCutLeftCalls()
 	k.checkRestarts()

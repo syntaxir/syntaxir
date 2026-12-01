@@ -99,6 +99,7 @@ handle type may be callable: its values are code that [an application](../code-i
 | `Operator` | `rules` | An operator of an Operators Rule: its kind, binding power, associativity and line. |
 | `Line` | `rules` | A line of an Operators Rule: an operand, or the expression of an operator. |
 | `Attempt` | `operators` | A match of an operator: the operator, where it started and ended, its value, the frame of its captures, the environment after it, whether it cut, and the errors it recovered. The null attempt is no match. |
+| `Carry` | `operators` | The carry of an activation of an Operators Rule: the settled outcome that an iteration of the loop computed, where, at which depth, after which insertion event and in which variable environment, and the right operand that failed after it. |
 | `LongestState` | `suspended` | The record of a suspended longest match. |
 | `NudState` | `suspended` | The record of the suspended start of an expression. |
 | `ExprState` | `suspended` | The record of the suspended loop of an expression. |

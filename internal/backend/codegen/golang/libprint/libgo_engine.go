@@ -58,6 +58,7 @@ var engineOperatorSpecs = func() []goSpec {
 	on := []string{exec.Units, exec.Missing}
 	specs := []goSpec{
 		{fn: "operatorsParse", on: on, name: "OperatorsRuleParse"},
+		{fn: "operatorsLevel", on: on, name: "operatorsRuleLevel"},
 		{fn: "operatorsExpr", on: on, name: "operatorsRuleExpr"},
 		{fn: "operatorsNud", on: on, name: "operatorsRuleNud"},
 		{fn: "longest", on: on, name: "Longest"},
@@ -72,7 +73,7 @@ var engineOperatorSpecs = func() []goSpec {
 
 // engineOperatorSplit are the split forms of the Operators Rule loop.
 var engineOperatorSplit = []string{"triviaBegin", "triviaEnd", "longestBegin", "longestNext", "longestStep", "nudBegin", "nudPrefix",
-	"nudRhs", "nudNext", "nudOperand", "exprBegin", "exprStart", "exprLoop", "exprLed", "exprRhs"}
+	"nudRhs", "nudNext", "nudOperand", "exprBegin", "exprStart", "exprLoop", "exprLed", "exprRhs", "activationBegin", "activationEnd"}
 
 // engineStreamSpecs are the functions of the stream mechanism of the engine. Every backend, the
 // iterative VM among them, delivers and commits an element in straight-line code that runs no rule
@@ -247,7 +248,7 @@ func engineTarget() *print.Target {
 		exec.Mark: "ExpMark", exec.Set: "[]ExpID", exec.Kept: "[]ExpID", exec.ExpID: "ExpID",
 		exec.Ctx: "CtxState", exec.Res: "*MemoEntry", exec.Grow: "GrowState", exec.CallState: "*CallState",
 		exec.Frame: "*Frame", exec.Backtrack: "Mark", exec.Scope: "*Env", exec.Operators: "[]*OperatorsRuleOp",
-		exec.Operator: "*OperatorsRuleOp", exec.Line: "*OperatorsRuleLine", exec.Attempt: "OperatorsRuleAttempt",
+		exec.Operator: "*OperatorsRuleOp", exec.Line: "*OperatorsRuleLine", exec.Attempt: "OperatorsRuleAttempt", exec.Carry: "OperatorsRuleCarry",
 		action.Seq: "[]*sxirvalue.Node", exec.Datum: "any", exec.LongestState: "*LongestState", exec.NudState: "*NudState", exec.ExprState: "*ExprState", exec.EditLog: "[]DocEdit", exec.Run: "*RunState",
 		action.Obj: "*sxirvalue.Node", action.Name: "string", action.Str: "string", action.Act: "*EvalCtx", action.Fail: "error", action.Elem: "*sxirvalue.Node",
 		action.NodeType: "*nodes.NodeTypeKinds", action.FType: "*program.FieldType",
@@ -421,6 +422,22 @@ func engineTarget() *print.Target {
 			return "p.afterEmpty = " + a[0]
 		case "opr.afterEmpty":
 			return "p.afterEmpty"
+		case "opr.take":
+			return "p.TakeCarry(" + a[0] + ")"
+		case "opr.keep":
+			return fmt.Sprintf("p.KeepCarry(%s, %s, %s)", a[0], a[1], a[2])
+		case "opr.carry":
+			return "p.carry"
+		case "opr.setCarry":
+			return "p.carry = " + a[0]
+		case "opr.clearCarry":
+			return "p.carry = OperatorsRuleCarry{}"
+		case "opr.recordFailure":
+			return fmt.Sprintf("p.carry.FailOp, p.carry.FailMin = %s, %s", a[0], a[1])
+		case "opr.failed":
+			return fmt.Sprintf("p.carry.FailOp == %s && p.carry.FailMin == %s", a[0], a[1])
+		case "opr.backtrack":
+			return "p.BacktrackCarry(" + a[0] + ")"
 		case "rec.none":
 			return a[0] + ".None()"
 		case "budget.charge":
@@ -507,6 +524,8 @@ func engineTarget() *print.Target {
 			return "p.Missing != nil && " + a[0] + ".Missing"
 		case "missing.mark":
 			return "p.missingMark()"
+		case "missing.newest":
+			return "p.NewestMissing()"
 		case "missing.reset":
 			return fmt.Sprintf("if p.Missing != nil {\np.ResetMissing(%s)\n}", a[0])
 		case "missing.replay", "missing.replayResult":

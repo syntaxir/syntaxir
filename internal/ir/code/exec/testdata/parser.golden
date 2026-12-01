@@ -67,7 +67,7 @@ component frames
 
 component operators
   // The bookkeeping of the Operators Rule loop: whether a candidate of the last longest match
-  // failed after a cut.
+  // failed after a cut, and the carry of the activation.
 
 component value
   // The operations on the values of action expressions. They read and write no state.
@@ -170,6 +170,11 @@ handle Attempt of operators
   // A match of an operator: the operator, where it started and ended, its value,
   // the frame of its captures, the environment after it, whether it cut, and the errors it recovered. The
   // null attempt is no match.
+
+handle Carry of operators
+  // The carry of an activation of an Operators Rule: the settled outcome that an
+  // iteration of the loop computed, where, at which depth, after which insertion event and in which variable
+  // environment, and the right operand that failed after it.
 
 handle LongestState of suspended
   // The record of a suspended longest match.
@@ -2358,6 +2363,16 @@ op missing.mark() int
   contract:
     // Returns a mark of the missing-token record, for missing.reset.
 
+op missing.newest() int
+  component recovered
+  reads recovered
+  features missing
+  cost <= 0
+  contract:
+    // Returns the identity of the newest insertion event of the path, 0 when the path is empty. Each
+    // recording of a token on the path is an event of its own, also when an attempt, a reused result or a seed
+    // records it again, so two equal identities mark the same path.
+
 op missing.reset(mark int)
   component recovered
   writes recovered
@@ -2817,6 +2832,79 @@ op opr.afterEmpty() bool
   contract:
     // Returns what the last opr.setAfterEmpty recorded.
 
+op opr.take(newest int) (Attempt, bool)
+  component operators
+  reads operators, pos, depth, env
+  writes operators
+  cost <= 0
+  contract:
+    // Takes the carry: when it holds an outcome kept at the position, at a depth no smaller than the
+    // current one, with the newest insertion event newest and the current variable environment, records the
+    // carried cut failure as opr.setCutFailed does and returns the carried match, the null attempt for no match,
+    // and true. Otherwise returns the null attempt and false and changes nothing. Taking evaluates nothing, so it
+    // counts no unit and charges no budget.
+
+op opr.keep(m Mark, a Attempt, newest int)
+  component operators
+  reads operators, depth
+  writes operators
+  cost <= 0
+  contract:
+    // Replaces the carry with the outcome a of the iteration that began at the backtracking point m:
+    // the match a, or none for the null attempt, with what opr.cutFailed reports, kept at the position and the
+    // variable environment of m, the current depth and the newest insertion event newest, and with no recorded
+    // failure.
+
+op opr.carry() Carry
+  component operators
+  reads operators
+  cost <= 0
+  contract:
+    // Returns the carry with its recorded failure, which opr.setCarry takes; later changes of the
+    // carry do not change it.
+
+op opr.setCarry(c Carry)
+  component operators
+  writes operators
+  cost <= 0
+  contract:
+    // Makes c the carry.
+
+op opr.clearCarry()
+  component operators
+  writes operators
+  cost <= 0
+  contract:
+    // Empties the carry: it holds no outcome.
+
+op opr.recordFailure(op Operator, min int)
+  component operators
+  reads operators
+  writes operators
+  cost <= 0
+  contract:
+    // Records in the carry that the right operand of op, parsed with the minimum binding level min,
+    // failed.
+  requires:
+    // The carry holds a match of op.
+
+op opr.failed(op Operator, min int) bool
+  component operators
+  reads operators
+  cost <= 0
+  contract:
+    // Reports whether the carry records that the right operand of op, parsed with the minimum binding
+    // level min, failed.
+
+op opr.backtrack(pos int)
+  component operators
+  reads operators
+  writes operators
+  cost <= 0
+  contract:
+    // Clears the carry when it holds an outcome kept at a position after pos: the activation went back
+    // before it.
+
 op oprLongest.l(st LongestState) Operators
   component suspended
   reads suspended
@@ -2824,7 +2912,7 @@ op oprLongest.l(st LongestState) Operators
   contract:
     // Returns the field l of the record st: what the last set of it stored, and before the
     // first the zero value of its type (0, false, the list of no operators, the zero backtracking point, no frame,
-    // value or match).
+    // value, match or carry).
 
 op oprLongest.setL(st LongestState, x Operators)
   component suspended
@@ -2840,7 +2928,7 @@ op oprLongest.i(st LongestState) int
   contract:
     // Returns the field i of the record st: what the last set of it stored, and before the
     // first the zero value of its type (0, false, the list of no operators, the zero backtracking point, no frame,
-    // value or match).
+    // value, match or carry).
 
 op oprLongest.setI(st LongestState, x int)
   component suspended
@@ -2856,7 +2944,7 @@ op oprLongest.m0(st LongestState) Mark
   contract:
     // Returns the field m0 of the record st: what the last set of it stored, and before the
     // first the zero value of its type (0, false, the list of no operators, the zero backtracking point, no frame,
-    // value or match).
+    // value, match or carry).
 
 op oprLongest.setM0(st LongestState, x Mark)
   component suspended
@@ -2872,7 +2960,7 @@ op oprLongest.best(st LongestState) Attempt
   contract:
     // Returns the field best of the record st: what the last set of it stored, and before the
     // first the zero value of its type (0, false, the list of no operators, the zero backtracking point, no frame,
-    // value or match).
+    // value, match or carry).
 
 op oprLongest.setBest(st LongestState, x Attempt)
   component suspended
@@ -2888,7 +2976,7 @@ op oprLongest.cutFailed(st LongestState) bool
   contract:
     // Returns the field cutFailed of the record st: what the last set of it stored, and before the
     // first the zero value of its type (0, false, the list of no operators, the zero backtracking point, no frame,
-    // value or match).
+    // value, match or carry).
 
 op oprLongest.setCutFailed(st LongestState, x bool)
   component suspended
@@ -2904,7 +2992,7 @@ op oprLongest.prevFrame(st LongestState) Frame
   contract:
     // Returns the field prevFrame of the record st: what the last set of it stored, and before the
     // first the zero value of its type (0, false, the list of no operators, the zero backtracking point, no frame,
-    // value or match).
+    // value, match or carry).
 
 op oprLongest.setPrevFrame(st LongestState, x Frame)
   component suspended
@@ -2920,7 +3008,7 @@ op oprLongest.prevCut(st LongestState) bool
   contract:
     // Returns the field prevCut of the record st: what the last set of it stored, and before the
     // first the zero value of its type (0, false, the list of no operators, the zero backtracking point, no frame,
-    // value or match).
+    // value, match or carry).
 
 op oprLongest.setPrevCut(st LongestState, x bool)
   component suspended
@@ -2936,7 +3024,7 @@ op oprLongest.f(st LongestState) Frame
   contract:
     // Returns the field f of the record st: what the last set of it stored, and before the
     // first the zero value of its type (0, false, the list of no operators, the zero backtracking point, no frame,
-    // value or match).
+    // value, match or carry).
 
 op oprLongest.setF(st LongestState, x Frame)
   component suspended
@@ -2952,7 +3040,7 @@ op oprNud.m0(st NudState) Mark
   contract:
     // Returns the field m0 of the record st: what the last set of it stored, and before the
     // first the zero value of its type (0, false, the list of no operators, the zero backtracking point, no frame,
-    // value or match).
+    // value, match or carry).
 
 op oprNud.setM0(st NudState, x Mark)
   component suspended
@@ -2968,7 +3056,7 @@ op oprNud.a(st NudState) Attempt
   contract:
     // Returns the field a of the record st: what the last set of it stored, and before the
     // first the zero value of its type (0, false, the list of no operators, the zero backtracking point, no frame,
-    // value or match).
+    // value, match or carry).
 
 op oprNud.setA(st NudState, x Attempt)
   component suspended
@@ -2984,7 +3072,7 @@ op oprNud.i(st NudState) int
   contract:
     // Returns the field i of the record st: what the last set of it stored, and before the
     // first the zero value of its type (0, false, the list of no operators, the zero backtracking point, no frame,
-    // value or match).
+    // value, match or carry).
 
 op oprNud.setI(st NudState, x int)
   component suspended
@@ -3000,7 +3088,7 @@ op oprNud.prevFrame(st NudState) Frame
   contract:
     // Returns the field prevFrame of the record st: what the last set of it stored, and before the
     // first the zero value of its type (0, false, the list of no operators, the zero backtracking point, no frame,
-    // value or match).
+    // value, match or carry).
 
 op oprNud.setPrevFrame(st NudState, x Frame)
   component suspended
@@ -3016,7 +3104,7 @@ op oprNud.prevCut(st NudState) bool
   contract:
     // Returns the field prevCut of the record st: what the last set of it stored, and before the
     // first the zero value of its type (0, false, the list of no operators, the zero backtracking point, no frame,
-    // value or match).
+    // value, match or carry).
 
 op oprNud.setPrevCut(st NudState, x bool)
   component suspended
@@ -3032,7 +3120,7 @@ op oprNud.f(st NudState) Frame
   contract:
     // Returns the field f of the record st: what the last set of it stored, and before the
     // first the zero value of its type (0, false, the list of no operators, the zero backtracking point, no frame,
-    // value or match).
+    // value, match or carry).
 
 op oprNud.setF(st NudState, x Frame)
   component suspended
@@ -3048,7 +3136,7 @@ op oprExpr.min(st ExprState) int
   contract:
     // Returns the field min of the record st: what the last set of it stored, and before the
     // first the zero value of its type (0, false, the list of no operators, the zero backtracking point, no frame,
-    // value or match).
+    // value, match or carry).
 
 op oprExpr.setMin(st ExprState, x int)
   component suspended
@@ -3064,7 +3152,7 @@ op oprExpr.lhs(st ExprState) Value
   contract:
     // Returns the field lhs of the record st: what the last set of it stored, and before the
     // first the zero value of its type (0, false, the list of no operators, the zero backtracking point, no frame,
-    // value or match).
+    // value, match or carry).
 
 op oprExpr.setLhs(st ExprState, x Value)
   component suspended
@@ -3080,7 +3168,7 @@ op oprExpr.lastNone(st ExprState) int
   contract:
     // Returns the field lastNone of the record st: what the last set of it stored, and before the
     // first the zero value of its type (0, false, the list of no operators, the zero backtracking point, no frame,
-    // value or match).
+    // value, match or carry).
 
 op oprExpr.setLastNone(st ExprState, x int)
   component suspended
@@ -3096,7 +3184,7 @@ op oprExpr.bound(st ExprState) int
   contract:
     // Returns the field bound of the record st: what the last set of it stored, and before the
     // first the zero value of its type (0, false, the list of no operators, the zero backtracking point, no frame,
-    // value or match).
+    // value, match or carry).
 
 op oprExpr.setBound(st ExprState, x int)
   component suspended
@@ -3112,7 +3200,7 @@ op oprExpr.guard(st ExprState) int
   contract:
     // Returns the field guard of the record st: what the last set of it stored, and before the
     // first the zero value of its type (0, false, the list of no operators, the zero backtracking point, no frame,
-    // value or match).
+    // value, match or carry).
 
 op oprExpr.setGuard(st ExprState, x int)
   component suspended
@@ -3128,7 +3216,7 @@ op oprExpr.m0(st ExprState) Mark
   contract:
     // Returns the field m0 of the record st: what the last set of it stored, and before the
     // first the zero value of its type (0, false, the list of no operators, the zero backtracking point, no frame,
-    // value or match).
+    // value, match or carry).
 
 op oprExpr.setM0(st ExprState, x Mark)
   component suspended
@@ -3144,7 +3232,7 @@ op oprExpr.a(st ExprState) Attempt
   contract:
     // Returns the field a of the record st: what the last set of it stored, and before the
     // first the zero value of its type (0, false, the list of no operators, the zero backtracking point, no frame,
-    // value or match).
+    // value, match or carry).
 
 op oprExpr.setA(st ExprState, x Attempt)
   component suspended
@@ -3152,6 +3240,22 @@ op oprExpr.setA(st ExprState, x Attempt)
   cost <= 0
   contract:
     // Sets the field a of the record st to x.
+
+op oprExpr.saved(st ExprState) Carry
+  component suspended
+  reads suspended
+  cost <= 0
+  contract:
+    // Returns the field saved of the record st: what the last set of it stored, and before the
+    // first the zero value of its type (0, false, the list of no operators, the zero backtracking point, no frame,
+    // value, match or carry).
+
+op oprExpr.setSaved(st ExprState, x Carry)
+  component suspended
+  writes suspended
+  cost <= 0
+  contract:
+    // Sets the field saved of the record st to x.
 
 op val.kind(x Datum) int
   component value

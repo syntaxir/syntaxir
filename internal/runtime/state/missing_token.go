@@ -13,6 +13,9 @@ type MissingTokenSite struct{ ID, Pos int }
 type MissingTokenEvent struct {
 	Site MissingTokenSite
 	Err  *value.SyntaxError
+	// id identifies the recording of the event on the path (NewestMissing): installMissing gives each
+	// recording a new one, also of an event that an attempt, a seed or a reused result records again.
+	id int
 }
 
 // MissingTokenState belongs to one invocation. The path rolls back; attempts do
@@ -29,6 +32,16 @@ type MissingTokenState struct {
 	Reached int
 	// seedBytes counts the events of the seeds recorded, for the memory limit.
 	seedBytes uint64
+	// events counts the events recorded on the path: the id of the last one.
+	events int
+}
+
+// NewestMissing returns the id of the newest insertion event of the path, 0 for an empty path.
+func (p *Parser) NewestMissing() int {
+	if p.Missing == nil || len(p.Missing.Path) == 0 {
+		return 0
+	}
+	return p.Missing.Path[len(p.Missing.Path)-1].id
 }
 
 func (p *Parser) missingMark() int {
@@ -79,6 +92,8 @@ func (p *Parser) installMissing(event MissingTokenEvent, charge bool) bool {
 		s.installed = make(map[MissingTokenSite]bool)
 	}
 	s.installed[event.Site] = true
+	s.events++
+	event.id = s.events
 	s.Path = append(s.Path, event)
 	p.MissingLen = len(s.Path)
 	return true
@@ -204,7 +219,7 @@ func (p *Parser) InsertMissingAt(site int, exp []ExpID) (*value.SyntaxError, boo
 		exp = []ExpID{p.Missing.label}
 	}
 	e := p.RecoveryError(p.Pos, exp)
-	p.InsertMissing(MissingTokenEvent{key, e})
+	p.InsertMissing(MissingTokenEvent{Site: key, Err: e})
 	p.PushRecovered(e)
 	return e, true
 }

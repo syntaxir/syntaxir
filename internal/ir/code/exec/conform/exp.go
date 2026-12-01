@@ -61,8 +61,9 @@ var mayNotResults = map[string]bool{"exp.advances": true}
 // freshResults are the operations whose result handle is not compared by identity: the result equals
 // another result that an implementation may return or copy, and no operation changes a result, so
 // only what the result holds can be observed (ctx.ok, ctx.value, ctx.end, ctx.errs, and the memo
-// that stores it). The model numbers it as a new handle.
-var freshResults = map[string]bool{"grow.end": true}
+// that stores it). The model numbers it as a new handle. The carry of an Operators Rule activation and
+// the match taken from it are values that an implementation may copy (opr.carry, opr.take).
+var freshResults = map[string]bool{"grow.end": true, "opr.carry": true, "opr.take": true}
 
 // ExpCases returns the handwritten conformance cases of the expectation record, in one module. As
 // with Cases, the model checks each case first.

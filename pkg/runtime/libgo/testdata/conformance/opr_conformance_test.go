@@ -61,6 +61,10 @@ type oprListKey struct {
 // toperatorsRuleAttempt.
 type oprAttemptBox struct{ a any }
 
+// oprCarryBox is the handle of the carry of an activation: an operatorsRuleCarry or a toperatorsRuleCarry.
+// The empty carry is the null handle.
+type oprCarryBox struct{ c any }
+
 type oprMarkBox struct{ m Mark }
 
 // oprAtom is a typed value that is not a node (conform.OprAtomOp), such as the value of an action.
@@ -378,6 +382,16 @@ func (m *oprMachine) Call(o *code.Op, args []any) []any {
 		}
 		return []any{v}
 	}
+	// The depth of the nesting, which the carry compares, as the rule family binds it.
+	switch o.Name {
+	case "depth.enter":
+		defer interrupted()
+		m.p.Enter()
+		return nil
+	case "depth.exit":
+		m.p.Depth--
+		return nil
+	}
 	if !strings.HasPrefix(o.Name, "opr") && !strings.HasPrefix(o.Name, "frame.") {
 		return m.Impl.Call(o, args)
 	}
@@ -486,6 +500,8 @@ func (c oprConv) ToImpl(arg any, t reflect.Type) (reflect.Value, bool) {
 		return reflect.ValueOf(a.s), true
 	case *oprAttemptBox:
 		return reflect.ValueOf(a.a), true
+	case *oprCarryBox:
+		return reflect.ValueOf(a.c), true
 	case *oprMarkBox:
 		return reflect.ValueOf(a.m), true
 	case *frameMarkBox:
@@ -530,6 +546,16 @@ func (c oprConv) FromImpl(v reflect.Value) (any, bool) {
 			return nil, true
 		}
 		return &oprAttemptBox{x}, true
+	case operatorsRuleCarry:
+		if !x.valid {
+			return nil, true
+		}
+		return &oprCarryBox{x}, true
+	case toperatorsRuleCarry:
+		if !x.valid {
+			return nil, true
+		}
+		return &oprCarryBox{x}, true
 	case Mark:
 		if x == (Mark{}) {
 			return c.m.zeroMark, true

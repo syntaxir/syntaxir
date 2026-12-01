@@ -207,7 +207,7 @@ func (mc *ivmMachine) ruleBodyFrame(r *state.Rule, min int) iframe {
 	if f := mc.ruleFlow(r); f != nil {
 		return mc.flowFrame(r, f)
 	}
-	return mc.operatorsRuleFrame(r, min)
+	return mc.operatorsRuleEntryFrame(r, min)
 }
 
 // operatorsRuleCallFrame runs a plain call of a rule whose body is the expression of its Operators
@@ -222,7 +222,7 @@ type operatorsRuleCallFrame struct {
 func (f *operatorsRuleCallFrame) next(mc *ivmMachine, vm *Program, res iresult) (iframe, iresult, bool) {
 	if !f.started {
 		f.started = true
-		return mc.operatorsRuleFrame(f.r, f.min), iresult{}, false
+		return mc.operatorsRuleEntryFrame(f.r, f.min), iresult{}, false
 	}
 	return nil, iresult{v: f.plain.end(mc.p, f.r, res.v, res.ok), ok: res.ok}, true
 }
@@ -331,11 +331,22 @@ func (mc *ivmMachine) nudFrame(r *state.Rule) *nudFrame {
 	return f
 }
 
+// operatorsRuleFrame returns the frame of a level of the running activation of the Operators Rule of r
+// (operatorsLevel): the right operand of an infix operator or the operand of a prefix operator.
 func (mc *ivmMachine) operatorsRuleFrame(r *state.Rule, min int) *operatorsRuleFrame {
 	p := mc.p
 	p.Enter()
 	f := reuse(&mc.p.MemKept, &mc.pool.operatorsRules)
 	*f = operatorsRuleFrame{r: r, st: state.ExprState{Min: min}}
+	return f
+}
+
+// operatorsRuleEntryFrame returns the frame of the expression of the body of r, an activation of its
+// own (operatorsParse): it begins with an empty carry, and its release gives the carry of the caller back.
+func (mc *ivmMachine) operatorsRuleEntryFrame(r *state.Rule, min int) *operatorsRuleFrame {
+	outer := mc.p.ActivationBegin()
+	f := mc.operatorsRuleFrame(r, min)
+	f.entry, f.outer = true, outer
 	return f
 }
 
@@ -372,6 +383,9 @@ func (mc *ivmMachine) releaseFrame(f iframe) {
 		mc.pool.flows = append(mc.pool.flows, f)
 	case *operatorsRuleFrame:
 		mc.p.Depth--
+		if f.entry {
+			mc.p.ActivationEnd(f.outer)
+		}
 		mc.pool.operatorsRules = append(mc.pool.operatorsRules, f)
 	case *operatorsRuleCallFrame:
 		mc.pool.operatorsRuleCalls = append(mc.pool.operatorsRuleCalls, f)
@@ -581,6 +595,12 @@ type operatorsRuleFrame struct {
 	r     *state.Rule
 	state int
 	st    state.ExprState
+	// took reports that the iteration of the loop took its match from the carry (ExprLoop).
+	took bool
+	// entry reports that the frame is an activation of its own, which gives the carry outer of its
+	// caller back when it is released.
+	entry bool
+	outer state.OperatorsRuleCarry
 }
 
 const (
@@ -607,7 +627,11 @@ func (f *operatorsRuleFrame) next(mc *ivmMachine, vm *Program, res iresult) (ifr
 			}
 			f.state = pLoop
 		case pLoop:
-			p.ExprLoop(&f.st)
+			f.took = p.ExprLoop(&f.st)
+			if f.took {
+				f.state = pLed
+				continue
+			}
 			f.state = pSkipped
 			if pr.SkipEntry >= 0 {
 				return mc.skipFrame(pr), iresult{}, false
@@ -616,8 +640,10 @@ func (f *operatorsRuleFrame) next(mc *ivmMachine, vm *Program, res iresult) (ifr
 			f.state = pLed
 			return mc.longestFrame(pr.Led), iresult{}, false
 		case pLed:
-			f.st.A = mc.attempt
-			done, ok, rmin := p.ExprLed(f.r, &f.st)
+			if !f.took {
+				f.st.A = mc.attempt
+			}
+			done, ok, rmin := p.ExprLed(f.r, &f.st, f.took)
 			if done {
 				return nil, f.result(ok), true
 			}

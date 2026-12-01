@@ -28,12 +28,19 @@ rule num Num = ([0-9]+) #atomic
 ` + body + "\n"
 }
 
+// nestedWith returns a grammar whose rule e nests without a bound and evaluates ws again at one
+// position at each level: on "(((" followed by spaces, every level ends its inner e where the
+// parentheses end and tries ws ")" there, which scans the spaces and fails. The rule ws is given by
+// body.
+func nestedWith(body string) string {
+	return "@start\nrule main = e\nrule e = \"(\" e? (ws \")\")?\n" + body + "\n"
+}
+
 // TestScanOnlyRunSites checks that a rule whose only repetition is a run site free of the
 // environment, with an element that repeats nothing without a bound, is a scan-only rule: the
-// records of the run site answer the evaluations of ws that each level of the Operators Rule makes
-// again at one position, so the calculator is linear. A run site that is not free of the
-// environment, one whose element holds a repetition without a bound, and the same grammar
-// without run sites stay unknown.
+// records of the run site answer the evaluations of ws that each level of e makes again at one
+// position, so the grammar is linear. A run site that is not free of the environment, one whose
+// element holds a repetition without a bound, and the same grammar without run sites stay unknown.
 func TestScanOnlyRunSites(t *testing.T) {
 	for _, tc := range []struct {
 		name, ws string
@@ -45,35 +52,36 @@ func TestScanOnlyRunSites(t *testing.T) {
 		{"a run site that is not free of the environment", "var n int\nrule ws = (\" \" {n < 3})*", false},
 		{"a run site whose element repeats without a bound", `rule ws = (" " "a"*)*`, false},
 	} {
-		c := classifySource(t, calculatorWith(tc.ws))
+		c := classifySource(t, nestedWith(tc.ws))
 		if linear := c.Class == ClassLinear; linear != tc.linear {
 			t.Errorf("%s: class %v, want linear %v: %v %v", tc.name, c.Class, tc.linear, c.Reasons, c.Causes)
 		}
 	}
 }
 
-// TestScanOnlyRunSitesMinimum checks that only a run site with minimum 0 makes a rule scan-only. The
-// enclosing levels of the Operators Rule try the postfix part again where the inner operand ended,
-// and each evaluates the call of sp there with its value: a walk of " "* takes the record of its
-// start and copies nothing, while a walk of " "+ takes the record after its first iteration and
-// copies the rest of the recorded list behind it, which costs the length of the run at each level.
-func TestScanOnlyRunSitesMinimum(t *testing.T) {
-	grammar := func(sp string) string {
-		return `type Num = node[string]
-type Neg = { X Expr }
-type Bang = { X Expr; S node[[]node[string]] }
-type Expr ~ Neg | Bang | Num
-
-@start
-rule main Expr = #operators {
-    operand num
-    operand "(" e:main ")" => $e
-    level un { prefix "-" => Neg{X: $rhs} }
-    level post { postfix s:sp "!" => Bang{X: $lhs, S: $s} }
+// TestOperatorsSkipSharedByLevels checks that the levels of an Operators Rule that end at one position
+// share one evaluation of its skip, with or without run sites: the calculator is linear whatever its
+// skip ws scans, where without the carry each level evaluated ws again and only a scan-only ws kept it
+// linear.
+func TestOperatorsSkipSharedByLevels(t *testing.T) {
+	for _, ws := range []string{`rule ws = " "*`, `rule ws = (" " / "\t")*`, `rule ws = [ ]*`, `rule ws = (" " "a"*)*`} {
+		for _, sw := range []corepass.SiteSwitches{{}, {NoRunSites: true}} {
+			c := classifySourceWith(t, calculatorWith(ws), sw)
+			if c.Class != ClassLinear {
+				t.Errorf("%s, without run sites %v: class %v, want linear: %v %v", ws, sw.NoRunSites, c.Class, c.Reasons, c.Causes)
+			}
+		}
+	}
 }
 
-rule num Num = ([0-9]+) #atomic
-rule sp node[[]node[string]] = ` + sp + "\n"
+// TestScanOnlyRunSitesMinimum checks that only a run site with minimum 0 makes a rule scan-only. Each
+// level of e evaluates the call of sp again where the inner e ended, with its value: a walk of " "*
+// takes the record of its start and copies nothing, while a walk of " "+ takes the record after its
+// first iteration and copies the rest of the recorded list behind it, which costs the length of the
+// run at each level.
+func TestScanOnlyRunSitesMinimum(t *testing.T) {
+	grammar := func(sp string) string {
+		return "@start\nrule main = e\nrule e = \"(\" e? (s:sp \")\")?\nrule sp = " + sp + "\n"
 	}
 	for _, tc := range []struct {
 		sp     string
@@ -89,11 +97,12 @@ rule sp node[[]node[string]] = ` + sp + "\n"
 	}
 }
 
-// TestScanOnlyRunSitesNegativeControl checks that the run site is what makes the calculator with
-// ws = " "* linear: compiled and classified without run sites, the same grammar is unknown.
+// TestScanOnlyRunSitesNegativeControl checks that the run site is what makes the nested grammar with
+// ws = " "* linear: compiled and classified without run sites, the same grammar is polynomial, since
+// each level scans the spaces again.
 func TestScanOnlyRunSitesNegativeControl(t *testing.T) {
-	c := classifySourceWith(t, calculatorWith(`rule ws = " "*`), corepass.SiteSwitches{NoRunSites: true})
-	if c.Class != ClassUnknown {
-		t.Errorf("class %v without run sites, want unknown", c.Class)
+	c := classifySourceWith(t, nestedWith(`rule ws = " "*`), corepass.SiteSwitches{NoRunSites: true})
+	if c.Class != ClassPoly {
+		t.Errorf("class %v without run sites, want polynomial", c.Class)
 	}
 }

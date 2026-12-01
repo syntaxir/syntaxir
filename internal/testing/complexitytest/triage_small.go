@@ -125,18 +125,5 @@ func triageSmall() []TriageGroup {
 				{Name: "else followed by junk", Build: list("", "if a { x = 1; } else junk junk;", "\n", ""), Sizes: doubling(500, 3), Lenient: true, Order: Linear},
 				{Name: "nested blocks with junk", Build: nest("{ x x ", "y;", "}"), Sizes: doubling(200, 3), Lenient: true, Order: Linear},
 			}},
-		{Grammar: "minilang", ID: "nested-operators", Witness: true, Rules: []string{"ws"}, Pattern: `the operator parts that the enclosing operator parts of operation try again`,
-			Shape:  "an operator part after an operand nested in prefix operators or the right operand of ?: fails after the skip, and each enclosing level tries the operator parts again at the same position, so it evaluates the skip ws again; ws repeats a choice, so it is not a scan-only rule, and a generated Go parser scans the whitespace once per level",
-			Assign: "F100", Order: Poly(2), Families: []TriageFamily{
-				{Name: "nested negations before long whitespace", Build: func(n int) string { return rep("-", n) + "a" + rep(" ", n) + ";" }, Sizes: doubling(500, 3), Order: Linear, Generated: Poly(2)},
-				{Name: "nested conditionals before long whitespace", Build: func(n int) string { return rep("a?b:", n) + "a" + rep(" ", n) + ";" }, Sizes: doubling(500, 3), Order: Linear, Generated: Poly(2)},
-			}},
-		{Grammar: "minilang", ID: "nested-operator-parts", Rules: []string{"operation"}, Pattern: `the operator parts that the enclosing operator parts of operation try again`,
-			Shape:  "the operator parts after an operand, tried again by each enclosing prefix operator or ?: at the position where the nested operands end; the skip ws repeats a choice, so it is a run site whose records answer the walks again on the engine; a generated Go parser keeps no such records and scans the whitespace once per level, but records the text of a comment, a scan site",
-			Assign: "F100", Order: Poly(2), Families: []TriageFamily{
-				{Name: "nested negations before long whitespace", Build: func(n int) string { return rep("-", n) + "a" + rep(" ", n) + ";" }, Sizes: doubling(500, 3), Order: Linear, Generated: Poly(2)},
-				// The text of the comment is a scan site, which a generated parser records too.
-				{Name: "nested negations before a comment", Build: func(n int) string { return rep("!", n) + "a //" + rep("c", n) + "\n;" }, Sizes: doubling(500, 3), Order: Linear},
-			}},
 	}
 }

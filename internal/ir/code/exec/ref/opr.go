@@ -196,6 +196,19 @@ type OprAttempt struct {
 	missing []missingToken
 }
 
+// OprCarry is the model's carry of an activation of an Operators Rule: the outcome a (nil for no match)
+// with its cut failure, kept at pos, at depth, after the insertion event newest and in the environment
+// env, and the failure of the right operand of failOp with the minimum failMin (failOp nil for none).
+// The model's null carry is nil.
+type OprCarry struct {
+	pos, depth, newest int64
+	env                *Scope
+	a                  *OprAttempt
+	cutFailed          bool
+	failOp             *OprOperator
+	failMin            int64
+}
+
 // Opaque is the model's handle that a conformance case makes of a frame, a backtracking point, a value
 // or a record of the split forms of the loop; it is only compared by identity.
 type Opaque struct{ kind string }
@@ -218,7 +231,7 @@ type oprRule struct {
 var OprRecords = map[string][]string{
 	"oprLongest": {"l", "i", "m0", "best", "cutFailed", "prevFrame", "prevCut", "f"},
 	"oprNud":     {"m0", "a", "i", "prevFrame", "prevCut", "f"},
-	"oprExpr":    {"min", "lhs", "lastNone", "bound", "guard", "m0", "a"},
+	"oprExpr":    {"min", "lhs", "lastNone", "bound", "guard", "m0", "a", "saved"},
 }
 
 // OprHandle returns a new handle of the model for the conformance operation name (conform.OprFrameOp
@@ -351,6 +364,11 @@ func (m *Model) allowsOpr(o *code.Op, args []any) bool {
 		return args[0] != nil && mark >= 0 && mark <= int64(len(m.missing.path))
 	case "opr.replay":
 		return args[0] != nil
+	case "opr.keep":
+		_, ok := args[0].(*Mark)
+		return ok
+	case "opr.recordFailure":
+		return m.carry != nil && m.carry.a != nil && m.carry.a.op == args[0]
 	}
 	return true
 }
@@ -523,6 +541,48 @@ func (m *Model) callOpr(o *code.Op, args []any) ([]any, bool) {
 		return nil, true
 	case "opr.afterEmpty":
 		return []any{m.afterEmpty}, true
+	case "opr.take":
+		c := m.carry
+		if c == nil || c.pos != m.pos() || m.depth > c.depth || c.newest != args[0].(int64) || c.env != m.env {
+			return []any{nil, false}, true
+		}
+		m.cutFailed = c.cutFailed
+		if c.a == nil {
+			return []any{nil, true}, true
+		}
+		return []any{c.a, true}, true
+	case "opr.keep":
+		mk := args[0].(*Mark)
+		a, _ := args[1].(*OprAttempt)
+		m.carry = &OprCarry{pos: mk.pos, depth: m.depth, newest: args[2].(int64), env: mk.env, a: a, cutFailed: m.cutFailed}
+		return nil, true
+	case "opr.carry":
+		if m.carry == nil {
+			return []any{nil}, true
+		}
+		c := *m.carry
+		return []any{&c}, true
+	case "opr.clearCarry":
+		m.carry = nil
+		return nil, true
+	case "opr.setCarry":
+		m.carry = nil
+		if c, ok := args[0].(*OprCarry); ok && c != nil {
+			x := *c
+			m.carry = &x
+		}
+		return nil, true
+	case "opr.recordFailure":
+		m.carry.failOp, m.carry.failMin = args[0].(*OprOperator), args[1].(int64)
+		return nil, true
+	case "opr.failed":
+		c := m.carry
+		return []any{c != nil && c.failOp != nil && c.failOp == args[0] && c.failMin == args[1].(int64)}, true
+	case "opr.backtrack":
+		if m.carry != nil && m.carry.pos > args[0].(int64) {
+			m.carry = nil
+		}
+		return nil, true
 	}
 	return nil, false
 }

@@ -67,6 +67,41 @@ func OprBrokenOps() []OprBroken {
 	ignore("opr.setCutFailed")
 	ignore("opr.setNudBound")
 	ignore("opr.setAfterEmpty")
+	// The carry: an iteration that never takes it or takes it after another event, one that does not
+	// record its cut failure, a keep that drops the match or the event, a failure that is not recorded or
+	// is recorded with another minimum, and a backtrack that clears too much or too little.
+	add("opr.take never takes the carry", "opr.take", func(call func(string, ...any) []any, a []any) []any {
+		return []any{nil, false}
+	})
+	add("opr.take compares the next event", "opr.take", func(call func(string, ...any) []any, a []any) []any {
+		return call("opr.take", a[0].(int64)+1)
+	})
+	add("opr.take leaves the cut failure", "opr.take", func(call func(string, ...any) []any, a []any) []any {
+		failed := call("opr.cutFailed")[0]
+		r := call("opr.take", a...)
+		call("opr.setCutFailed", failed)
+		return r
+	})
+	add("opr.keep keeps no match", "opr.keep", func(call func(string, ...any) []any, a []any) []any {
+		return call("opr.keep", a[0], nil, a[2])
+	})
+	add("opr.keep keeps the next event", "opr.keep", func(call func(string, ...any) []any, a []any) []any {
+		return call("opr.keep", a[0], a[1], a[2].(int64)+1)
+	})
+	ignore("opr.keep")
+	ignore("opr.setCarry")
+	ignore("opr.clearCarry")
+	ignore("opr.recordFailure")
+	ignore("opr.backtrack")
+	add("opr.recordFailure records the next minimum", "opr.recordFailure", func(call func(string, ...any) []any, a []any) []any {
+		return call("opr.recordFailure", a[0], a[1].(int64)+1)
+	})
+	negate("opr.failed")
+	add("opr.failed is always false", "opr.failed", func(call func(string, ...any) []any, a []any) []any { return []any{false} })
+	add("opr.carry is the null carry", "opr.carry", func(call func(string, ...any) []any, a []any) []any { return []any{nil} })
+	add("opr.backtrack always clears", "opr.backtrack", func(call func(string, ...any) []any, a []any) []any {
+		return call("opr.clearCarry")
+	})
 	// A setter that is ignored, and a getter that reads the field of the same type that the record has
 	// beside it.
 	swaps := map[string]string{

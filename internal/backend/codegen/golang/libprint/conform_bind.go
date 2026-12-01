@@ -51,6 +51,7 @@ var oprBindingDescriptorOps = []string{
 	"opr.infix", "opr.postfix", "opr.right", "opr.nonAssoc", "opr.scope", "opr.freshFrame", "opr.hasSkip",
 	"opr.attempt", "opr.found", "opr.op", "opr.end", "opr.cut", "opr.env", "opr.errs",
 	"opr.setCutFailed", "opr.cutFailed", "opr.setNudBound", "opr.nudBound", "opr.setAfterEmpty", "opr.afterEmpty",
+	"opr.take", "opr.keep", "opr.carry", "opr.setCarry", "opr.clearCarry", "opr.recordFailure", "opr.failed", "opr.backtrack",
 }
 
 // oprBindingEngineOps returns the operations of the Operators Rule family that the engine binds: the
@@ -364,7 +365,7 @@ func GoObsBindings() (string, error) {
 const engineMissingBindingsFile = "internal/runtime/state/missing_bind_exec_test.go"
 
 // missingBindingOps are the operations of the missing-token mode.
-var missingBindingOps = []string{"missing.active", "missing.recompute", "missing.mark", "missing.reset", "missing.replay"}
+var missingBindingOps = []string{"missing.active", "missing.recompute", "missing.mark", "missing.newest", "missing.reset", "missing.replay"}
 
 // printEngineMissingBindings returns the Go test file of the conformance bindings of the missing-token mode
 // for package state of the engine.

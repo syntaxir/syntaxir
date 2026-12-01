@@ -8,11 +8,25 @@ import (
 )
 
 // OperatorsRuleParse parses an expression of the Operators Rule r with operators that bind tighter than
-// min. Each level of its recursion (the operand of a prefix operator, the right operand of an infix
-// operator) counts against the nesting limit, like the entry of a recursive rule.
+// min, as the body of r: an activation of its own, which begins with an empty carry and gives the carry of
+// its caller back when it returns, so that no carry passes into or out of it.
 //
 // Printed from Exec IR function operatorsParse of internal/ir/code/exec/compose, specialized for units, missing.
 func (p *Parser) OperatorsRuleParse(r *Rule, min int) (*sxirvalue.Node, bool) {
+	outer := p.carry
+	p.carry = OperatorsRuleCarry{}
+	v, ok := p.operatorsRuleLevel(r, min)
+	p.carry = outer
+	return v, ok
+}
+
+// operatorsRuleLevel parses an expression of the Operators Rule r with operators that bind tighter than
+// min, as a level of the activation that calls it. Each level of its recursion (the operand of a prefix
+// operator, the right operand of an infix operator) counts against the nesting limit, like the entry of a
+// recursive rule.
+//
+// Printed from Exec IR function operatorsLevel of internal/ir/code/exec/compose, specialized for units, missing.
+func (p *Parser) operatorsRuleLevel(r *Rule, min int) (*sxirvalue.Node, bool) {
 	p.Enter()
 	v, ok := p.operatorsRuleExpr(r, min)
 	p.Depth--
@@ -28,6 +42,7 @@ func (p *Parser) OperatorsRuleParse(r *Rule, min int) (*sxirvalue.Node, bool) {
 //
 // Printed from Exec IR function operatorsExpr of internal/ir/code/exec/compose, specialized for units, missing.
 func (p *Parser) operatorsRuleExpr(r *Rule, min int) (*sxirvalue.Node, bool) {
+	var newest int
 	guard := -1
 	if p.afterEmpty {
 		guard = p.Pos
@@ -47,8 +62,13 @@ func (p *Parser) operatorsRuleExpr(r *Rule, min int) (*sxirvalue.Node, bool) {
 		p.CheckUnits()
 		m0 := p.Mark()
 		start := m0.Pos
-		p.skipTrivia(r)
-		a := p.Longest(led)
+		newest = p.NewestMissing()
+		a, took := p.TakeCarry(newest)
+		if !took {
+			p.skipTrivia(r)
+			a = p.Longest(led)
+			p.KeepCarry(m0, a, newest)
+		}
 		if a.Op == nil {
 			failed := p.cutFailed
 			p.Reset(m0)
@@ -86,7 +106,19 @@ func (p *Parser) operatorsRuleExpr(r *Rule, min int) (*sxirvalue.Node, bool) {
 			rmin--
 		}
 		p.afterEmpty = p.Pos == start
-		rhs, rok := p.OperatorsRuleParse(r, rmin)
+		if p.carry.FailOp == op && p.carry.FailMin == rmin {
+			if a.Cut {
+				return nil, false
+			}
+			p.Reset(m0)
+			break
+		}
+		saved := p.carry
+		rhs, rok := p.operatorsRuleLevel(r, rmin)
+		if !rok {
+			p.carry = saved
+			p.carry.FailOp, p.carry.FailMin = op, rmin
+		}
 		if !rok {
 			if a.Cut {
 				return nil, false
@@ -128,7 +160,7 @@ func (p *Parser) operatorsRuleNud(r *Rule) (*sxirvalue.Node, bool) {
 		if p.Missing != nil || !a.Errs.None() {
 			p.ApplyRecovered(&a)
 		}
-		rhs, rok := p.OperatorsRuleParse(r, a.Op.Level)
+		rhs, rok := p.operatorsRuleLevel(r, a.Op.Level)
 		if rok {
 			p.nudBound = a.Op.Level
 			return p.OperatorsRuleBuild(r, &a, nil, rhs), true
@@ -137,6 +169,7 @@ func (p *Parser) operatorsRuleNud(r *Rule) (*sxirvalue.Node, bool) {
 			return nil, false
 		}
 		p.Reset(m0)
+		p.BacktrackCarry(m0.Pos)
 	} else if p.cutFailed {
 		return nil, false
 	}
@@ -395,6 +428,7 @@ func (p *Parser) NudRhs(r *Rule, st *NudState, rhs *sxirvalue.Node, rok bool) (*
 		return nil, false, true
 	}
 	p.Reset(st.M0)
+	p.BacktrackCarry(st.M0.Pos)
 	return nil, false, false
 }
 
@@ -469,21 +503,36 @@ func (p *Parser) ExprStart(r *Rule, st *ExprState, lhs *sxirvalue.Node, ok bool)
 	return false, true
 }
 
-// ExprLoop begins an iteration of the loop of the expression st; the caller
-// then skips the trivia and runs the longest match of the operators into the record.
+// ExprLoop begins an iteration of the loop of the expression st. When
+// the iteration takes the carry, it puts the carried match in the record and returns true; otherwise the
+// caller skips the trivia, runs the longest match of the operators into the record, and passes false to
+// exprLed.
 //
 // Printed from Exec IR function exprLoop of internal/ir/code/exec/compose, specialized for units, missing.
-func (p *Parser) ExprLoop(st *ExprState) {
+func (p *Parser) ExprLoop(st *ExprState) bool {
+	var newest int
 	p.CheckUnits()
 	st.M0 = p.Mark()
+	newest = p.NewestMissing()
+	a, took := p.TakeCarry(newest)
+	if took {
+		st.A = a
+	}
+	return took
 }
 
-// ExprLed settles the longest match in the record
-// st: with done set it ends the expression, with the level of a right operand to parse it returns
+// ExprLed settles the match
+// in the record st, which the iteration took from the carry if took is set, and otherwise keeps as the
+// carry: with done set it ends the expression, with the level of a right operand to parse it returns
 // that level, and with a negative level the loop goes on.
 //
 // Printed from Exec IR function exprLed of internal/ir/code/exec/compose, specialized for units, missing.
-func (p *Parser) ExprLed(r *Rule, st *ExprState) (bool, bool, int) {
+func (p *Parser) ExprLed(r *Rule, st *ExprState, took bool) (bool, bool, int) {
+	var newest int
+	if !took {
+		newest = p.NewestMissing()
+		p.KeepCarry(st.M0, st.A, newest)
+	}
 	if st.A.Op == nil {
 		failed := p.cutFailed
 		p.Reset(st.M0)
@@ -521,6 +570,14 @@ func (p *Parser) ExprLed(r *Rule, st *ExprState) (bool, bool, int) {
 		rmin--
 	}
 	p.afterEmpty = p.Pos == st.M0.Pos
+	if p.carry.FailOp == op && p.carry.FailMin == rmin {
+		if st.A.Cut {
+			return true, false, -1
+		}
+		p.Reset(st.M0)
+		return true, true, -1
+	}
+	st.Saved = p.carry
 	return false, true, rmin
 }
 
@@ -531,6 +588,15 @@ func (p *Parser) ExprLed(r *Rule, st *ExprState) (bool, bool, int) {
 // Printed from Exec IR function exprRhs of internal/ir/code/exec/compose, specialized for units, missing.
 func (p *Parser) ExprRhs(r *Rule, st *ExprState, rhs *sxirvalue.Node, rok bool) (bool, bool) {
 	op := st.A.Op
+	level := op.Level
+	if !rok {
+		rmin := level
+		if op.Assoc == program.AssocRight {
+			rmin--
+		}
+		p.carry = st.Saved
+		p.carry.FailOp, p.carry.FailMin = op, rmin
+	}
 	if !rok {
 		if st.A.Cut {
 			return true, false
@@ -541,9 +607,9 @@ func (p *Parser) ExprRhs(r *Rule, st *ExprState, rhs *sxirvalue.Node, rok bool) 
 	st.Lhs = p.OperatorsRuleBuild(r, &st.A, st.Lhs, rhs)
 	st.LastNone = -1
 	if op.Assoc == program.AssocNone {
-		st.LastNone = op.Level
+		st.LastNone = level
 	}
-	rbound := op.Level
+	rbound := level
 	if op.Assoc == program.AssocRight {
 		rbound--
 	}
@@ -552,4 +618,23 @@ func (p *Parser) ExprRhs(r *Rule, st *ExprState, rhs *sxirvalue.Node, rok bool) 
 		return true, true
 	}
 	return false, true
+}
+
+// ActivationBegin begins an activation of an Operators Rule, before the
+// expression of its body: it returns the carry of the caller, which the caller passes to activationEnd
+// when the expression ends, and empties it, as operatorsParse does.
+//
+// Printed from Exec IR function activationBegin of internal/ir/code/exec/compose, specialized for units, missing.
+func (p *Parser) ActivationBegin() OperatorsRuleCarry {
+	outer := p.carry
+	p.carry = OperatorsRuleCarry{}
+	return outer
+}
+
+// ActivationEnd ends the activation that activationBegin began,
+// giving back the carry outer of the caller.
+//
+// Printed from Exec IR function activationEnd of internal/ir/code/exec/compose, specialized for units, missing.
+func (p *Parser) ActivationEnd(outer OperatorsRuleCarry) {
+	p.carry = outer
 }

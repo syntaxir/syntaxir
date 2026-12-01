@@ -69,10 +69,12 @@ The loop of an Operators Rule: the longest operator match, binding levels, prefi
 | `func reset(m Mark) [missing]` | Returns to the backtracking point m: the position, the variable environment, the recovered errors and the captures (undoing the trail) become what they were when m was taken. |
 | `func skipTrivia(r Rule) [missing]` | Skips the trivia of the Operators Rule r, if it has any, in a lookahead: a failed skip leaves the parse as it was, and one that matches discards the errors recovered in it, as a lookahead does. |
 | `func longest(l Operators) Attempt [budget, missing, units]` | Tries every operator of l from the position and returns the longest match, the first declared among equals, or the null attempt; it records whether a candidate failed after a cut in the component `operators`. The parse is left at the position, with the captures of each candidate in its frame. |
-| `func operatorsParse(r Rule, min int) (Value, bool) [budget, missing, units]` | Parses an expression of the Operators Rule r with operators that bind tighter than min. Each level of its recursion (the operand of a prefix operator, the right operand of an infix operator) counts against the nesting limit, like the entry of a recursive rule. |
+| `func operatorsParse(r Rule, min int) (Value, bool) [budget, missing, units]` | Parses an expression of the Operators Rule r with operators that bind tighter than min, as the body of r: an activation of its own, which begins with an empty carry and gives the carry of its caller back when it returns, so that no carry passes into or out of it. |
+| `func operatorsLevel(r Rule, min int) (Value, bool) [budget, missing, units]` | Parses an expression of the Operators Rule r with operators that bind tighter than min, as a level of the activation that calls it. Each level of its recursion (the operand of a prefix operator, the right operand of an infix operator) counts against the nesting limit, like the entry of a recursive rule. |
 | `func operatorsExpr(r Rule, min int) (Value, bool) [budget, missing, units]` | Parses an operand, or a prefix application, and then applies the operators that follow it while they bind tighter than min: the longest operator match wins, a non-associative operator does not apply again at its own level, a right-associative one parses its right operand at one level less, and a failed right operand ends the loop before the operator unless the operator cut. An operator that binds tighter than the last one applied, or than the prefix operator of the start, ends the loop: its right operand refused it, so it cannot apply to the operator as a whole. |
 | `func operatorsNud(r Rule) (Value, bool) [budget, missing, units]` | Parses the start of an expression of the Operators Rule r: the application of the longest prefix operator to its operand, or else the first operand line that matches. A failure after a cut fails the expression. |
-| `func operatorsParseTyped(r Rule, min int) (Value, bool) [budget, missing, typed, units]` | Parses an expression of the Operators Rule r with operators that bind tighter than min. Each level of its recursion (the operand of a prefix operator, the right operand of an infix operator) counts against the nesting limit, like the entry of a recursive rule. |
+| `func operatorsParseTyped(r Rule, min int) (Value, bool) [budget, missing, typed, units]` | Parses an expression of the Operators Rule r with operators that bind tighter than min, as the body of r: an activation of its own, which begins with an empty carry and gives the carry of its caller back when it returns, so that no carry passes into or out of it. |
+| `func operatorsLevelTyped(r Rule, min int) (Value, bool) [budget, missing, typed, units]` | Parses an expression of the Operators Rule r with operators that bind tighter than min, as a level of the activation that calls it. Each level of its recursion (the operand of a prefix operator, the right operand of an infix operator) counts against the nesting limit, like the entry of a recursive rule. |
 | `func operatorsExprTyped(r Rule, min int) (Value, bool) [budget, missing, typed, units]` | Parses an operand, or a prefix application, and then applies the operators that follow it while they bind tighter than min: the longest operator match wins, a non-associative operator does not apply again at its own level, a right-associative one parses its right operand at one level less, and a failed right operand ends the loop before the operator unless the operator cut. An operator that binds tighter than the last one applied, or than the prefix operator of the start, ends the loop: its right operand refused it, so it cannot apply to the operator as a whole. |
 | `func operatorsNudTyped(r Rule) (Value, int, bool) [budget, missing, typed, units]` | Parses the start of an expression of the Operators Rule r: the application of the longest prefix operator to its operand, or else the first operand line that matches. A failure after a cut fails the expression. Besides its value it returns where the value starts: a value that is not a node has no span of its own. |
 | `func triviaBegin() Mark [budget, missing, units]` | Begins the trivia of an Operators Rule: the caller runs the trivia expression and passes the mark to triviaEnd. |
@@ -87,9 +89,11 @@ The loop of an Operators Rule: the longest operator match, binding levels, prefi
 | `func nudOperand(r Rule, st NudState, v Value, ok bool) (Value, bool, bool) [budget, missing, units]` | Ends the operand line that nudNext returned, with its value v and success ok: with done set it returns the result of the start, and otherwise the next line is tried. |
 | `func exprBegin(st ExprState) [budget, missing, units]` | Begins the expression st, before its start. |
 | `func exprStart(r Rule, st ExprState, lhs Value, ok bool) (bool, bool) [budget, missing, units]` | Takes the start lhs of an expression, whose parse reported ok, into the record st: done is set when nothing can follow it. |
-| `func exprLoop(st ExprState) [budget, missing, units]` | Begins an iteration of the loop of the expression st; the caller then skips the trivia and runs the longest match of the operators into the record. |
-| `func exprLed(r Rule, st ExprState) (bool, bool, int) [budget, missing, units]` | Settles the longest match in the record st: with done set it ends the expression, with the level of a right operand to parse it returns that level, and with a negative level the loop goes on. |
+| `func exprLoop(st ExprState) bool [budget, missing, units]` | Begins an iteration of the loop of the expression st. When the iteration takes the carry, it puts the carried match in the record and returns true; otherwise the caller skips the trivia, runs the longest match of the operators into the record, and passes false to exprLed. |
+| `func exprLed(r Rule, st ExprState, took bool) (bool, bool, int) [budget, missing, units]` | Settles the match in the record st, which the iteration took from the carry if took is set, and otherwise keeps as the carry: with done set it ends the expression, with the level of a right operand to parse it returns that level, and with a negative level the loop goes on. |
 | `func exprRhs(r Rule, st ExprState, rhs Value, rok bool) (bool, bool) [budget, missing, units]` | Ends the application of an infix operator to its right operand rhs, whose parse reported rok: with done set it ends the expression, and otherwise the loop goes on. |
+| `func activationBegin() Carry [budget, missing, units]` | Begins an activation of an Operators Rule, before the expression of its body: it returns the carry of the caller, which the caller passes to activationEnd when the expression ends, and empties it, as operatorsParse does. |
+| `func activationEnd(outer Carry) [budget, missing, units]` | Ends the activation that activationBegin began, giving back the carry outer of the caller. |
 
 ## Documents
 
@@ -192,9 +196,11 @@ row includes what its backends print into packages of their own.
 | skipTrivia | `[missing]` | `[missing]` | `[missing]` | `[missing]` |
 | longest | `[missing, units]` | `[missing, units]` | `[missing, units]` | `[missing, units]` |
 | operatorsParse | `[missing, units]` |  | `[missing, units]` | `[missing, units]` |
+| operatorsLevel | `[missing, units]` |  | `[missing, units]` | `[missing, units]` |
 | operatorsExpr | `[missing, units]` |  | `[missing, units]` | `[missing, units]` |
 | operatorsNud | `[missing, units]` |  | `[missing, units]` | `[missing, units]` |
 | operatorsParseTyped |  | `[missing, typed, units]` |  |  |
+| operatorsLevelTyped |  | `[missing, typed, units]` |  |  |
 | operatorsExprTyped |  | `[missing, typed, units]` |  |  |
 | operatorsNudTyped |  | `[missing, typed, units]` |  |  |
 | triviaBegin |  |  | `[missing, units]` |  |
@@ -212,6 +218,8 @@ row includes what its backends print into packages of their own.
 | exprLoop |  |  | `[missing, units]` |  |
 | exprLed |  |  | `[missing, units]` |  |
 | exprRhs |  |  | `[missing, units]` |  |
+| activationBegin |  |  | `[missing, units]` |  |
+| activationEnd |  |  | `[missing, units]` |  |
 | memoAdvance | `[document, units]` `[document]` | `[document, units]` `[document]` | `[document, units]` `[document]` | `[document]` |
 | runStart | `[document, units]` | `[document, units]` | `[budget, document]` | `[document, units]` |
 | runMore | `[document, units]` | `[document, units]` | `[budget, document]` | `[document, units]` |

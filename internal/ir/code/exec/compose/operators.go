@@ -19,6 +19,7 @@ const unbounded = 1 << 30
 func addOperators(m *Module) {
 	rule, value := THandle(exec.Rule), THandle(exec.Value)
 	attempt, list, line := THandle(exec.Attempt), THandle(exec.Operators), THandle(exec.Line)
+	carry := THandle(exec.Carry)
 	r := L("r")
 	st := L("st")
 	charge := func(b *Builder) {
@@ -85,6 +86,26 @@ func addOperators(m *Module) {
 	drop := func(b *Builder, m Expr) {
 		b.If(F(exec.Missing), func(b *Builder) { b.Do("missing.reset", C("frame.markMissing", m)) })
 		b.Do("rec.truncate", C("frame.markRec", m))
+	}
+
+	// newest is the identity of the newest insertion event on the path, none outside the missing-token
+	// mode, where the path is always empty.
+	newest := func(b *Builder) Expr {
+		b.Var("newest", TInt)
+		b.If(F(exec.Missing), func(b *Builder) { b.Set("newest", C("missing.newest")) })
+		return L("newest")
+	}
+	// settle binds the local a to the settled outcome of the iteration that begins at the backtracking
+	// point m0: the carry when the iteration takes it, and otherwise the longest match of the operators
+	// led after the trivia, which then replaces the carry.
+	settle := func(b *Builder, m0, led Expr) {
+		n := newest(b)
+		b.LetN([]string{"a", "took"}, C("opr.take", n))
+		b.If(Not(L("took")), func(b *Builder) {
+			b.Do("skipTrivia", r)
+			b.Set("a", C("longest", led))
+			b.Do("opr.keep", m0, L("a"), n)
+		})
 	}
 
 	reset := m.AddFunc("reset", []Param{P("m", THandle(exec.Backtrack))}, nil, []string{exec.Missing}, func(b *Builder) {
@@ -174,6 +195,25 @@ position, with the captures of each candidate in its frame.`
 	}
 	// ledStep settles the match a of the loop: it ends the loop, or applies the operator, and ends the
 	// step for a postfix operator or else binds the level of the right operand to the local rmin.
+	// rminOf binds the minimum binding level of the right operand of the infix operator op of the level
+	// level to the local rmin.
+	rminOf := func(b *Builder, op, level Expr) {
+		b.Let("rmin", level)
+		b.If(C("opr.right", op), func(b *Builder) { b.Set("rmin", Bin("-", L("rmin"), Int(1))) })
+	}
+	// rhsFailed ends the step whose right operand failed: an operator that cut fails the expression,
+	// and otherwise the loop ends before the operator.
+	rhsFailed := func(b *Builder, s loopState, x exits) {
+		b.If(C("opr.cut", s.a), x.fail)
+		b.Do("reset", s.m0)
+		x.brk(b)
+	}
+	// restoreFailed restores the carry saved before the right operand of op, which failed with the
+	// minimum rmin, and records the failure in it, for the levels around that took the same carry.
+	restoreFailed := func(b *Builder, saved, op, rmin Expr) {
+		b.Do("opr.setCarry", saved)
+		b.Do("opr.recordFailure", op, rmin)
+	}
 	ledStep := func(b *Builder, s loopState, x exits, build func(b *Builder, lhs, rhs Expr), lhs Expr) {
 		a := s.a
 		b.If(Not(C("opr.found", a)), func(b *Builder) {
@@ -203,8 +243,7 @@ position, with the captures of each candidate in its frame.`
 			b.If(Eq(R(exec.Pos), s.start), x.brk)
 			x.next(b)
 		})
-		b.Let("rmin", level)
-		b.If(C("opr.right", op), func(b *Builder) { b.Set("rmin", Bin("-", L("rmin"), Int(1))) })
+		rminOf(b, op, level)
 		b.Do("opr.setAfterEmpty", Eq(R(exec.Pos), s.start))
 	}
 	// guardAt binds where the expression that begins here is guarded (see loopState) to the place
@@ -216,11 +255,7 @@ position, with the captures of each candidate in its frame.`
 	}
 	// rhsStep ends the step of an infix operator with its right operand in the locals rhs and rok.
 	rhsStep := func(b *Builder, s loopState, op, level Expr, x exits, build func(b *Builder, lhs, rhs Expr), lhs Expr) {
-		b.If(Not(L("rok")), func(b *Builder) {
-			b.If(C("opr.cut", s.a), x.fail)
-			b.Do("reset", s.m0)
-			x.brk(b)
-		})
+		b.If(Not(L("rok")), func(b *Builder) { rhsFailed(b, s, x) })
 		build(b, lhs, L("rhs"))
 		s.setLastNone(b, Int(-1))
 		b.If(C("opr.nonAssoc", op), func(b *Builder) { s.setLastNone(b, level) })
@@ -244,6 +279,8 @@ position, with the captures of each candidate in its frame.`
 		b.If(L("rok"), done)
 		b.If(C("opr.cut", a), failed)
 		b.Do("reset", m0)
+		// The iterations of the operand ran after m0, where no iteration of the activation goes on.
+		b.Do("opr.backtrack", C("frame.markPos", m0))
 	}
 	// operandEnd ends the operand line that ran: matched returns its value, failed fails the start.
 	operandEnd := func(b *Builder, m0 Expr, matched, failed func(*Builder)) {
@@ -258,7 +295,8 @@ position, with the captures of each candidate in its frame.`
 		if typed {
 			suffix, feats = "Typed", []string{exec.Budget, exec.Missing, exec.Typed, exec.Units}
 		}
-		parseName, exprName, nudName := "operatorsParse"+suffix, "operatorsExpr"+suffix, "operatorsNud"+suffix
+		parseName, levelName := "operatorsParse"+suffix, "operatorsLevel"+suffix
+		exprName, nudName := "operatorsExpr"+suffix, "operatorsNud"+suffix
 		// build binds lhs, and lstart for typed values, to the application of the operator of a.
 		build := func(b *Builder, lhs, rhs Expr) {
 			if typed {
@@ -269,14 +307,25 @@ position, with the captures of each candidate in its frame.`
 		}
 
 		parse := m.AddFunc(parseName, []Param{P("r", rule), P("min", TInt)}, results, feats, func(b *Builder) {
+			b.Let("outer", C("opr.carry"))
+			b.Do("opr.clearCarry")
+			b.LetN([]string{"v", "ok"}, C(levelName, r, L("min")))
+			b.Do("opr.setCarry", L("outer"))
+			b.Return(L("v"), L("ok"))
+		})
+		parse.Doc = parseName + ` parses an expression of the Operators Rule r with operators that bind tighter than
+min, as the body of r: an activation of its own, which begins with an empty carry and gives the carry of
+its caller back when it returns, so that no carry passes into or out of it.`
+		level := m.AddFunc(levelName, []Param{P("r", rule), P("min", TInt)}, results, feats, func(b *Builder) {
 			b.Do("depth.enter")
 			b.LetN([]string{"v", "ok"}, C(exprName, r, L("min")))
 			b.Do("depth.exit")
 			b.Return(L("v"), L("ok"))
 		})
-		parse.Doc = parseName + ` parses an expression of the Operators Rule r with operators that bind tighter than
-min. Each level of its recursion (the operand of a prefix operator, the right operand of an infix
-operator) counts against the nesting limit, like the entry of a recursive rule.`
+		level.Doc = levelName + ` parses an expression of the Operators Rule r with operators that bind tighter than
+min, as a level of the activation that calls it. Each level of its recursion (the operand of a prefix
+operator, the right operand of an infix operator) counts against the nesting limit, like the entry of a
+recursive rule.`
 
 		expr := m.AddFunc(exprName, []Param{P("r", rule), P("min", TInt)}, results, feats, func(b *Builder) {
 			guardAt(b, func(b *Builder, x Expr) { b.Let("guard", x) }, func(b *Builder, x Expr) { b.Set("guard", x) })
@@ -296,15 +345,19 @@ operator) counts against the nesting limit, like the entry of a recursive rule.`
 				check(b)
 				b.Let("m0", C("frame.mark"))
 				start := b.Let("start", C("frame.markPos", L("m0")))
-				b.Do("skipTrivia", r)
-				a := b.Let("a", C("longest", L("led")))
+				settle(b, L("m0"), L("led"))
+				a := L("a")
 				s := loopState{a: a, m0: L("m0"), start: start, min: L("min"), lastNone: L("lastNone"), bound: L("bound"), guard: L("guard"),
 					setLastNone: func(b *Builder, x Expr) { b.Set("lastNone", x) },
 					setBound:    func(b *Builder, x Expr) { b.Set("bound", x) }}
 				x := exits{fail: func(b *Builder) { b.Return(Null(value), BoolC(false)) },
 					brk: func(b *Builder) { b.Break("loop") }, next: func(b *Builder) { b.Continue("loop") }}
 				ledStep(b, s, x, build, L("lhs"))
-				b.LetN([]string{"rhs", "rok"}, C(parseName, r, L("rmin")))
+				// A right operand that failed after the carried outcome fails again, and is not parsed.
+				b.If(C("opr.failed", L("op"), L("rmin")), func(b *Builder) { rhsFailed(b, s, x) })
+				b.Let("saved", C("opr.carry"))
+				b.LetN([]string{"rhs", "rok"}, C(levelName, r, L("rmin")))
+				b.If(Not(L("rok")), func(b *Builder) { restoreFailed(b, L("saved"), L("op"), L("rmin")) })
 				rhsStep(b, s, L("op"), L("level"), x, build, L("lhs"))
 			})
 			b.Return(L("lhs"), BoolC(true))
@@ -327,7 +380,7 @@ ends the loop: its right operand refused it, so it cannot apply to the operator 
 			a := b.Let("a", C("longest", C("opr.prefix", r)))
 			b.IfElse(C("opr.found", a), func(b *Builder) {
 				apply(b, a)
-				b.LetN([]string{"rhs", "rok"}, C(parseName, r, C("opr.level", C("opr.op", a))))
+				b.LetN([]string{"rhs", "rok"}, C(levelName, r, C("opr.level", C("opr.op", a))))
 				prefixRhs(b, a, L("m0"), func(b *Builder) {
 					b.Do("opr.setNudBound", C("opr.level", C("opr.op", a)))
 					if typed {
@@ -493,18 +546,28 @@ follow it.`, func(b *Builder) {
 		b.Do("oprExpr.setBound", st, C("opr.nudBound"))
 		b.Return(BoolC(false), BoolC(true))
 	})
-	split("exprLoop", []Param{exprSt}, nil, `exprLoop begins an iteration of the loop of the expression st; the caller
-then skips the trivia and runs the longest match of the operators into the record.`, func(b *Builder) {
+	split("exprLoop", []Param{exprSt}, []Type{TBool}, `exprLoop begins an iteration of the loop of the expression st. When
+the iteration takes the carry, it puts the carried match in the record and returns true; otherwise the
+caller skips the trivia, runs the longest match of the operators into the record, and passes false to
+exprLed.`, func(b *Builder) {
 		check(b)
 		b.Do("oprExpr.setM0", st, C("frame.mark"))
+		b.LetN([]string{"a", "took"}, C("opr.take", newest(b)))
+		b.If(L("took"), func(b *Builder) { b.Do("oprExpr.setA", st, L("a")) })
+		b.Return(L("took"))
 	})
-	split("exprLed", []Param{P("r", rule), exprSt}, []Type{TBool, TBool, TInt}, `exprLed settles the longest match in the record
-st: with done set it ends the expression, with the level of a right operand to parse it returns
+	split("exprLed", []Param{P("r", rule), exprSt, P("took", TBool)}, []Type{TBool, TBool, TInt}, `exprLed settles the match
+in the record st, which the iteration took from the carry if took is set, and otherwise keeps as the
+carry: with done set it ends the expression, with the level of a right operand to parse it returns
 that level, and with a negative level the loop goes on.`, func(b *Builder) {
 		ret := func(done, ok bool) func(*Builder) {
 			return func(b *Builder) { b.Return(BoolC(done), BoolC(ok), Int(-1)) }
 		}
-		ledStep(b, exprState(), exits{fail: ret(true, false), brk: ret(true, true), next: ret(false, true)}, exprBuild, ex("lhs"))
+		b.If(Not(L("took")), func(b *Builder) { b.Do("opr.keep", ex("m0"), ex("a"), newest(b)) })
+		s, x := exprState(), exits{fail: ret(true, false), brk: ret(true, true), next: ret(false, true)}
+		ledStep(b, s, x, exprBuild, ex("lhs"))
+		b.If(C("opr.failed", L("op"), L("rmin")), func(b *Builder) { rhsFailed(b, s, x) })
+		b.Do("oprExpr.setSaved", st, C("opr.carry"))
 		b.Return(BoolC(false), BoolC(true), L("rmin"))
 	})
 	split("exprRhs", []Param{P("r", rule), exprSt, P("rhs", value), P("rok", TBool)}, []Type{TBool, TBool}, `exprRhs ends the
@@ -514,7 +577,23 @@ set it ends the expression, and otherwise the loop goes on.`, func(b *Builder) {
 			return func(b *Builder) { b.Return(BoolC(done), BoolC(ok)) }
 		}
 		op := b.Let("op", C("opr.op", ex("a")))
-		rhsStep(b, exprState(), op, C("opr.level", op), exits{fail: ret(true, false), brk: ret(true, true)}, exprBuild, ex("lhs"))
+		level := b.Let("level", C("opr.level", op))
+		b.If(Not(L("rok")), func(b *Builder) {
+			rminOf(b, op, level)
+			restoreFailed(b, ex("saved"), op, L("rmin"))
+		})
+		rhsStep(b, exprState(), op, level, exits{fail: ret(true, false), brk: ret(true, true)}, exprBuild, ex("lhs"))
 		b.Return(BoolC(false), BoolC(true))
 	})
+
+	// The activation of an Operators Rule on the iterative VM, around the expression of its body.
+	split("activationBegin", nil, []Type{carry}, `activationBegin begins an activation of an Operators Rule, before the
+expression of its body: it returns the carry of the caller, which the caller passes to activationEnd
+when the expression ends, and empties it, as operatorsParse does.`, func(b *Builder) {
+		b.Let("outer", C("opr.carry"))
+		b.Do("opr.clearCarry")
+		b.Return(L("outer"))
+	})
+	split("activationEnd", []Param{P("outer", carry)}, nil, `activationEnd ends the activation that activationBegin began,
+giving back the carry outer of the caller.`, func(b *Builder) { b.Do("opr.setCarry", L("outer")) })
 }

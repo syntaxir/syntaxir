@@ -25,33 +25,15 @@ memoized: expr
 class linear degree=0 witnessed=0 combinations=1
 memoized: expr
 # examples/minilang/minilang.sxir as written
-class unknown degree=0 witnessed=2 combinations=1
+class unknown degree=0 witnessed=0 combinations=1
 memoized: args block expr ident if name operation stmts
-cause 101:11 in ws: restarted repetition polynomial degree=2: the cost can grow as n^2: after the operator part at 77:17 in rule operation fails, the operator parts that the enclosing operator parts of operation try again evaluate the repetition ([ \t\r\n] / "//" [^\n]*)* at 101:11 in rule ws again at each level; this repeats in the recursion of rule operation
 reason 0:0 in stmt: other unknown degree=0: the base of the #recover at rule stmt is not committing against the skip expression [^;{}\n]+ ";"?, and units that are not committing are nested in it without bound through a recursion of rule calls
 reason 45:43 in if: other unknown degree=0: the option at 45:43 in rule if is not committing against what follows the option else?, and units that are not committing are nested in it without bound through a recursion of rule calls
-reason 67:25 in operation: other unknown degree=0: the operator part at 67:25 in rule operation is not committing against the operator parts that the enclosing operator parts of operation try again, and units that are not committing are nested in it without bound through a recursion of rule calls
-reason 68:24 in operation: other unknown degree=0: the operator part at 68:24 in rule operation is not committing against the operator parts that the enclosing operator parts of operation try again, and units that are not committing are nested in it without bound through a recursion of rule calls
-reason 69:24 in operation: other unknown degree=0: the operator part at 69:24 in rule operation is not committing against the operator parts that the enclosing operator parts of operation try again, and units that are not committing are nested in it without bound through a recursion of rule calls
-reason 70:24 in operation: other unknown degree=0: the operator part at 70:24 in rule operation is not committing against the operator parts that the enclosing operator parts of operation try again, and units that are not committing are nested in it without bound through a recursion of rule calls
-reason 71:24 in operation: other unknown degree=0: the operator part at 71:24 in rule operation is not committing against the operator parts that the enclosing operator parts of operation try again, and units that are not committing are nested in it without bound through a recursion of rule calls
-reason 72:24 in operation: other unknown degree=0: the operator part at 72:24 in rule operation is not committing against the operator parts that the enclosing operator parts of operation try again, and units that are not committing are nested in it without bound through a recursion of rule calls
-reason 75:17 in operation: other unknown degree=0: the operator part at 75:17 in rule operation is not committing against the operator parts that the enclosing operator parts of operation try again, and units that are not committing are nested in it without bound through a recursion of rule calls
-reason 76:17 in operation: other unknown degree=0: the operator part at 76:17 in rule operation is not committing against the operator parts that the enclosing operator parts of operation try again, and units that are not committing are nested in it without bound through a recursion of rule calls
 # examples/minilang/minilang.sxir every rule a start
-class unknown degree=0 witnessed=2 combinations=1
+class unknown degree=0 witnessed=0 combinations=1
 memoized: args block expr ident if name operation stmts
-cause 101:11 in ws: restarted repetition polynomial degree=2: the cost can grow as n^2: after the operator part at 77:17 in rule operation fails, the operator parts that the enclosing operator parts of operation try again evaluate the repetition ([ \t\r\n] / "//" [^\n]*)* at 101:11 in rule ws again at each level; this repeats in the recursion of rule operation
 reason 0:0 in stmt: other unknown degree=0: the base of the #recover at rule stmt is not committing against the skip expression [^;{}\n]+ ";"?, and units that are not committing are nested in it without bound through a recursion of rule calls
 reason 45:43 in if: other unknown degree=0: the option at 45:43 in rule if is not committing against what follows the option else?, and units that are not committing are nested in it without bound through a recursion of rule calls
-reason 67:25 in operation: other unknown degree=0: the operator part at 67:25 in rule operation is not committing against the operator parts that the enclosing operator parts of operation try again, and units that are not committing are nested in it without bound through a recursion of rule calls
-reason 68:24 in operation: other unknown degree=0: the operator part at 68:24 in rule operation is not committing against the operator parts that the enclosing operator parts of operation try again, and units that are not committing are nested in it without bound through a recursion of rule calls
-reason 69:24 in operation: other unknown degree=0: the operator part at 69:24 in rule operation is not committing against the operator parts that the enclosing operator parts of operation try again, and units that are not committing are nested in it without bound through a recursion of rule calls
-reason 70:24 in operation: other unknown degree=0: the operator part at 70:24 in rule operation is not committing against the operator parts that the enclosing operator parts of operation try again, and units that are not committing are nested in it without bound through a recursion of rule calls
-reason 71:24 in operation: other unknown degree=0: the operator part at 71:24 in rule operation is not committing against the operator parts that the enclosing operator parts of operation try again, and units that are not committing are nested in it without bound through a recursion of rule calls
-reason 72:24 in operation: other unknown degree=0: the operator part at 72:24 in rule operation is not committing against the operator parts that the enclosing operator parts of operation try again, and units that are not committing are nested in it without bound through a recursion of rule calls
-reason 75:17 in operation: other unknown degree=0: the operator part at 75:17 in rule operation is not committing against the operator parts that the enclosing operator parts of operation try again, and units that are not committing are nested in it without bound through a recursion of rule calls
-reason 76:17 in operation: other unknown degree=0: the operator part at 76:17 in rule operation is not committing against the operator parts that the enclosing operator parts of operation try again, and units that are not committing are nested in it without bound through a recursion of rule calls
 # examples/outline/outline.sxir as written
 class unknown degree=0 witnessed=3 combinations=1
 memoized: block
@@ -124,7 +106,6 @@ cause 4:21 in ops: restarted repetition polynomial degree=3: the cost can grow a
 cause 6:39 in ops: self-growing value polynomial degree=2: the cost can grow as n^2: "(" + $e + ")" at 6:39 in rule ops copies $e, which holds a call on a recursion with rule ops
 cause 7:71 in ops: self-growing value polynomial degree=2: the cost can grow as n^2: $lhs + "o" + $rhs at 7:71 in rule ops copies $lhs, which holds a call on a recursion with rule ops
 cause 8:31 in ops: self-growing value polynomial degree=2: the cost can grow as n^2: "~" + $rhs at 8:31 in rule ops copies $rhs, which holds a call on a recursion with rule ops
-reason 7:24 in ops: other unknown degree=0: the operator part at 7:24 in rule ops is not committing against the operator parts that the enclosing operator parts of ops try again, and units that are not committing are nested in it without bound through a recursion of rule calls
 reason 8:20 in ops: other unknown degree=0: the operator part at 8:20 in rule ops is not committing against the operand d:[0-9]+ #recover(skip=[a-z]*) at 5:13 in rule ops, and units that are not committing are nested in it without bound through a recursion of rule calls
 # internal/backend/codegen/golang/print/testdata/routes/recover_nested.sxir as written
 error: 2:1: the grammar has no start rule: mark each rule where parsing may begin with @start
@@ -216,21 +197,13 @@ reason 11:16 in item: other unknown degree=0: the alternative at 11:16 in rule i
 # internal/testing/codegentest/testdata/typed/operators_rule1.sxir as written
 error: 6:1: the grammar has no start rule: mark each rule where parsing may begin with @start
 # internal/testing/codegentest/testdata/typed/operators_rule1.sxir every rule a start
-class unknown degree=0 witnessed=0 combinations=1
+class linear degree=0 witnessed=0 combinations=1
 memoized: expr
-reason 12:24 in expr: other unknown degree=0: the operator part at 12:24 in rule expr is not committing against the operator parts that the enclosing operator parts of expr try again, and units that are not committing are nested in it without bound through a recursion of rule calls
-reason 13:24 in expr: other unknown degree=0: the operator part at 13:24 in rule expr is not committing against the operator parts that the enclosing operator parts of expr try again, and units that are not committing are nested in it without bound through a recursion of rule calls
-reason 17:17 in expr: other unknown degree=0: the operator part at 17:17 in rule expr is not committing against the operator parts that the enclosing operator parts of expr try again, and units that are not committing are nested in it without bound through a recursion of rule calls
-reason 19:25 in expr: other unknown degree=0: the operator part at 19:25 in rule expr is not committing against the operator parts that the enclosing operator parts of expr try again, and units that are not committing are nested in it without bound through a recursion of rule calls
 # internal/testing/codegentest/testdata/typed/operators_rule1f.sxir as written
 error: 6:1: the grammar has no start rule: mark each rule where parsing may begin with @start
 # internal/testing/codegentest/testdata/typed/operators_rule1f.sxir every rule a start
-class unknown degree=0 witnessed=0 combinations=1
+class linear degree=0 witnessed=0 combinations=1
 memoized: expr
-reason 12:24 in expr: other unknown degree=0: the operator part at 12:24 in rule expr is not committing against the operator parts that the enclosing operator parts of expr try again, and units that are not committing are nested in it without bound through a recursion of rule calls
-reason 13:24 in expr: other unknown degree=0: the operator part at 13:24 in rule expr is not committing against the operator parts that the enclosing operator parts of expr try again, and units that are not committing are nested in it without bound through a recursion of rule calls
-reason 17:17 in expr: other unknown degree=0: the operator part at 17:17 in rule expr is not committing against the operator parts that the enclosing operator parts of expr try again, and units that are not committing are nested in it without bound through a recursion of rule calls
-reason 19:25 in expr: other unknown degree=0: the operator part at 19:25 in rule expr is not committing against the operator parts that the enclosing operator parts of expr try again, and units that are not committing are nested in it without bound through a recursion of rule calls
 # internal/testing/codegentest/testdata/typed/order.sxir as written
 error: 2:1: the grammar has no start rule: mark each rule where parsing may begin with @start
 # internal/testing/codegentest/testdata/typed/order.sxir every rule a start
@@ -346,22 +319,15 @@ cause 146:28 in uint: restarted repetition polynomial degree=3: the cost can gro
 cause 155:26 in raw_body: restarted repetition polynomial degree=2: the cost can grow as n^2: after the alternative at 92:106 in rule primary fails, the later alternative &"." v:(double / message / call / ident) at 92:123 in rule primary can start again inside the input that the repetition (!"\"\"\"" .)* at 155:26 in rule raw_body examined; this repeats in the recursion of rule primary
 cause 155:26 in raw_body: restarted repetition polynomial degree=2: the cost can grow as n^2: after the alternative at 92:19 in rule primary fails, the later alternative message at 92:30 in rule primary can start again inside the input that the repetition (!"\"\"\"" .)* at 155:26 in rule raw_body examined; this repeats in the recursion of rule primary
 cause 181:88 in name_plain: restarted repetition polynomial degree=2: the cost can grow as n^2: after the operator part at 79:17 in rule member fails, the operator part "." ws f:name_plain ws "(" ws as:args... at 80:17 in rule member can start again inside the input that the repetition [A-Za-z0-9_]* at 181:88 in rule name_plain examined; this repeats in the recursion of rule member
+cause 192:11 in ws: restarted repetition polynomial degree=2: the cost can grow as n^2: after the alternative at 92:40 in rule primary fails, the later alternative call at 92:53 in rule primary can start again inside the input that the repetition [ \t\r\n\u{c}]* ("//" [^\n]* [ \t\r\n... at 192:11 in rule ws examined; this repeats in the recursion of rule primary
 cause 192:11 in ws: restarted repetition polynomial degree=3: the cost can grow as n^3: after an iteration of the repetition at 123:27 in rule message fails, what follows the repetition [A-Za-z0-9_]* (ws "." ws [A-Za-z_] [A... can start again inside the input that the repetition [ \t\r\n\u{c}]* ("//" [^\n]* [ \t\r\n... at 192:11 in rule ws examined; it is evaluated again inside the lookahead at 123:5 in rule message; this repeats in the recursion of rule message
-cause 192:11 in ws: lookahead scan polynomial degree=3: the cost can grow as n^3: after the lookahead at 103:33 in rule ident_only fails, what follows the lookahead !(ws "(") can start again inside the input that the repetition [ \t\r\n\u{c}]* ("//" [^\n]* [ \t\r\n... at 192:11 in rule ws examined; it is evaluated again inside the alternative at 92:40 in rule primary; this repeats in the recursion of rule primary
-reason 54:25 in expr: other unknown degree=0: the operator part at 54:25 in rule expr is not committing against the operator parts that the enclosing operator parts of expr try again, and units that are not committing are nested in it without bound through a recursion of rule calls
-reason 55:27 in expr: other unknown degree=0: the operator part at 55:27 in rule expr is not committing against the operator parts that the enclosing operator parts of expr try again, and units that are not committing are nested in it without bound through a recursion of rule calls
-reason 56:24 in expr: other unknown degree=0: the operator part at 56:24 in rule expr is not committing against the operator parts that the enclosing operator parts of expr try again, and units that are not committing are nested in it without bound through a recursion of rule calls
-reason 57:24 in expr: other unknown degree=0: the operator part at 57:24 in rule expr is not committing against the operator parts that the enclosing operator parts of expr try again, and units that are not committing are nested in it without bound through a recursion of rule calls
-reason 58:24 in expr: other unknown degree=0: the operator part at 58:24 in rule expr is not committing against the operator parts that the enclosing operator parts of expr try again, and units that are not committing are nested in it without bound through a recursion of rule calls
-reason 59:24 in expr: other unknown degree=0: the operator part at 59:24 in rule expr is not committing against the operator parts that the enclosing operator parts of expr try again, and units that are not committing are nested in it without bound through a recursion of rule calls
+reason 59:24 in expr: other unknown degree=0: the operator part at 59:24 in rule expr is not committing against what follows the Operators Rule, and units that are not committing are nested in it without bound through a recursion of rule calls
 reason 66:19 in unary: other unknown degree=0: the alternative at 66:19 in rule unary is not committing against the later alternative neg_unary at 66:40 in rule unary, and units that are not committing are nested in it without bound through a recursion of rule calls
 reason 80:17 in member: other unknown degree=0: the operator part at 80:17 in rule member is not committing against the operator part "." ws q:"?"? ws f:name at 79:17 in rule member, and units that are not committing are nested in it without bound through a recursion of rule calls
-reason 81:17 in member: other unknown degree=0: the operator part at 81:17 in rule member is not committing against what follows the Operators Rule, and units that are not committing are nested in it without bound through a recursion of rule calls
 reason 92:5 in primary: other unknown degree=0: the alternative at 92:5 in rule primary is not committing against the later alternative &[0-9] v:(int_plain / double / uint /... at 92:61 in rule primary, and units that are not committing are nested in it without bound through a recursion of rule calls
 reason 92:30 in primary: other unknown degree=0: the alternative at 92:30 in rule primary is not committing against the later alternative ident_only at 92:40 in rule primary, and units that are not committing are nested in it without bound through a recursion of rule calls
 reason 92:123 in primary: other unknown degree=0: the alternative at 92:123 in rule primary is not committing against the later alternative &"-" v:(double / int) at 92:166 in rule primary, and units that are not committing are nested in it without bound through a recursion of rule calls
 reason 92:140 in primary: other unknown degree=0: the alternative at 92:140 in rule primary is not committing against the later alternative call at 92:150 in rule primary, and units that are not committing are nested in it without bound through a recursion of rule calls
-reason 92:150 in primary: other unknown degree=0: the alternative at 92:150 in rule primary is not committing against the later alternative ident at 92:157 in rule primary, and units that are not committing are nested in it without bound through a recursion of rule calls
 reason 108:31 in list: other unknown degree=0: the option at 108:31 in rule list is not committing against what follows the option elems?, and units that are not committing are nested in it without bound through a recursion of rule calls
 reason 109:30 in elems: other unknown degree=0: an iteration of the repetition at 109:30 in rule elems is not committing against what follows the repetition (-ws -"," -ws x:elem)*, and units that are not committing are nested in it without bound through a recursion of rule calls
 reason 113:29 in map: other unknown degree=0: the option at 113:29 in rule map is not committing against what follows the option entries?, and units that are not committing are nested in it without bound through a recursion of rule calls
@@ -378,22 +344,15 @@ cause 146:28 in uint: restarted repetition polynomial degree=3: the cost can gro
 cause 155:26 in raw_body: restarted repetition polynomial degree=2: the cost can grow as n^2: after the alternative at 92:106 in rule primary fails, the later alternative &"." v:(double / message / call / ident) at 92:123 in rule primary can start again inside the input that the repetition (!"\"\"\"" .)* at 155:26 in rule raw_body examined; this repeats in the recursion of rule primary
 cause 155:26 in raw_body: restarted repetition polynomial degree=2: the cost can grow as n^2: after the alternative at 92:19 in rule primary fails, the later alternative message at 92:30 in rule primary can start again inside the input that the repetition (!"\"\"\"" .)* at 155:26 in rule raw_body examined; this repeats in the recursion of rule primary
 cause 181:88 in name_plain: restarted repetition polynomial degree=2: the cost can grow as n^2: after the operator part at 79:17 in rule member fails, the operator part "." ws f:name_plain ws "(" ws as:args... at 80:17 in rule member can start again inside the input that the repetition [A-Za-z0-9_]* at 181:88 in rule name_plain examined; this repeats in the recursion of rule member
+cause 192:11 in ws: restarted repetition polynomial degree=2: the cost can grow as n^2: after the alternative at 92:40 in rule primary fails, the later alternative call at 92:53 in rule primary can start again inside the input that the repetition [ \t\r\n\u{c}]* ("//" [^\n]* [ \t\r\n... at 192:11 in rule ws examined; this repeats in the recursion of rule primary
 cause 192:11 in ws: restarted repetition polynomial degree=3: the cost can grow as n^3: after an iteration of the repetition at 123:27 in rule message fails, what follows the repetition [A-Za-z0-9_]* (ws "." ws [A-Za-z_] [A... can start again inside the input that the repetition [ \t\r\n\u{c}]* ("//" [^\n]* [ \t\r\n... at 192:11 in rule ws examined; it is evaluated again inside the lookahead at 123:5 in rule message; this repeats in the recursion of rule message
-cause 192:11 in ws: lookahead scan polynomial degree=3: the cost can grow as n^3: after the lookahead at 103:33 in rule ident_only fails, what follows the lookahead !(ws "(") can start again inside the input that the repetition [ \t\r\n\u{c}]* ("//" [^\n]* [ \t\r\n... at 192:11 in rule ws examined; it is evaluated again inside the alternative at 92:40 in rule primary; this repeats in the recursion of rule primary
-reason 54:25 in expr: other unknown degree=0: the operator part at 54:25 in rule expr is not committing against the operator parts that the enclosing operator parts of expr try again, and units that are not committing are nested in it without bound through a recursion of rule calls
-reason 55:27 in expr: other unknown degree=0: the operator part at 55:27 in rule expr is not committing against the operator parts that the enclosing operator parts of expr try again, and units that are not committing are nested in it without bound through a recursion of rule calls
-reason 56:24 in expr: other unknown degree=0: the operator part at 56:24 in rule expr is not committing against the operator parts that the enclosing operator parts of expr try again, and units that are not committing are nested in it without bound through a recursion of rule calls
-reason 57:24 in expr: other unknown degree=0: the operator part at 57:24 in rule expr is not committing against the operator parts that the enclosing operator parts of expr try again, and units that are not committing are nested in it without bound through a recursion of rule calls
-reason 58:24 in expr: other unknown degree=0: the operator part at 58:24 in rule expr is not committing against the operator parts that the enclosing operator parts of expr try again, and units that are not committing are nested in it without bound through a recursion of rule calls
-reason 59:24 in expr: other unknown degree=0: the operator part at 59:24 in rule expr is not committing against the operator parts that the enclosing operator parts of expr try again, and units that are not committing are nested in it without bound through a recursion of rule calls
+reason 59:24 in expr: other unknown degree=0: the operator part at 59:24 in rule expr is not committing against what follows the Operators Rule, and units that are not committing are nested in it without bound through a recursion of rule calls
 reason 66:19 in unary: other unknown degree=0: the alternative at 66:19 in rule unary is not committing against the later alternative neg_unary at 66:40 in rule unary, and units that are not committing are nested in it without bound through a recursion of rule calls
 reason 80:17 in member: other unknown degree=0: the operator part at 80:17 in rule member is not committing against the operator part "." ws q:"?"? ws f:name at 79:17 in rule member, and units that are not committing are nested in it without bound through a recursion of rule calls
-reason 81:17 in member: other unknown degree=0: the operator part at 81:17 in rule member is not committing against what follows the Operators Rule, and units that are not committing are nested in it without bound through a recursion of rule calls
 reason 92:5 in primary: other unknown degree=0: the alternative at 92:5 in rule primary is not committing against the later alternative &[0-9] v:(int_plain / double / uint /... at 92:61 in rule primary, and units that are not committing are nested in it without bound through a recursion of rule calls
 reason 92:30 in primary: other unknown degree=0: the alternative at 92:30 in rule primary is not committing against the later alternative ident_only at 92:40 in rule primary, and units that are not committing are nested in it without bound through a recursion of rule calls
 reason 92:123 in primary: other unknown degree=0: the alternative at 92:123 in rule primary is not committing against the later alternative &"-" v:(double / int) at 92:166 in rule primary, and units that are not committing are nested in it without bound through a recursion of rule calls
 reason 92:140 in primary: other unknown degree=0: the alternative at 92:140 in rule primary is not committing against the later alternative call at 92:150 in rule primary, and units that are not committing are nested in it without bound through a recursion of rule calls
-reason 92:150 in primary: other unknown degree=0: the alternative at 92:150 in rule primary is not committing against the later alternative ident at 92:157 in rule primary, and units that are not committing are nested in it without bound through a recursion of rule calls
 reason 108:31 in list: other unknown degree=0: the option at 108:31 in rule list is not committing against what follows the option elems?, and units that are not committing are nested in it without bound through a recursion of rule calls
 reason 109:30 in elems: other unknown degree=0: an iteration of the repetition at 109:30 in rule elems is not committing against what follows the repetition (-ws -"," -ws x:elem)*, and units that are not committing are nested in it without bound through a recursion of rule calls
 reason 113:29 in map: other unknown degree=0: the option at 113:29 in rule map is not committing against what follows the option entries?, and units that are not committing are nested in it without bound through a recursion of rule calls
@@ -407,10 +366,10 @@ cause 29:10 in field: restarted repetition polynomial degree=3: the cost can gro
 class polynomial degree=3 witnessed=0 combinations=1
 memoized: 
 cause 29:10 in field: restarted repetition polynomial degree=3: the cost can grow as n^3: after the alternative at 29:5 in rule field fails, the later alternative [^,"\r\n]* ("\r" &[^\n] [^,"\r\n]*)* at 30:7 in rule field can start again inside the input that the repetition [^"]* ("\"\"" [^"]*)* at 29:10 in rule field examined; it is evaluated again inside an iteration of the repetition at 21:26 in rule record; this repeats in the repetition record* at 16:34 in rule main
-# testdata/grammars/cue/cue.sxir as written sha256 b5b85d48e0419c5a3a64178eee0493d4084d70d247f7abc464f1e8274f387141
-# testdata/grammars/cue/cue.sxir every rule a start sha256 2d5c7550283226d33d9ee018aaf86cb9e2156f84116b70e127ccee2188fe1a95
-# testdata/grammars/duckdb/duckdb.sxir as written sha256 3b361f6a3b85ef1e22b0216b089d95280c61f1541389f1117b31f26e5370dfc2
-# testdata/grammars/duckdb/duckdb.sxir every rule a start sha256 43c5791735c4badef47ba23d293a5c0ccf9ce3b6b20f376cfe4be784861fc091
+# testdata/grammars/cue/cue.sxir as written sha256 9f43a3e2d5f3e008d8c5eaba859f3e6aa56f3e14c70acd7ba1fd9f3631dfefe9
+# testdata/grammars/cue/cue.sxir every rule a start sha256 dedc064007a11c72edefc89910d57803ae8aedda1df4a697d0f640f85e491dec
+# testdata/grammars/duckdb/duckdb.sxir as written sha256 aeb18166e3c022fd0c4c900a08a52b8dbdf996f8ad4ed80b34ea2a997e6a2868
+# testdata/grammars/duckdb/duckdb.sxir every rule a start sha256 c4b2d40995e71695d0963f8ce8248ed11445426588d7e0eccf333f87a82110f7
 # testdata/grammars/golang/golang.sxir as written sha256 9ed4f6c3562658028196cebd5c3a73ec076ba299c46663be3eac13899d8e0af1
 # testdata/grammars/golang/golang.sxir every rule a start sha256 2e5165a71851ffb74ee0197715b2868090bd52f4bc7035b6b52bf74a4441e337
 # testdata/grammars/json/json.sxir as written
@@ -628,30 +587,23 @@ memoized: ws
 # control Operators Rule skip after nested prefix operators that no operator follows
 class linear degree=0 witnessed=0 combinations=1
 memoized: 
-# control Operators Rule infix part retried by nested right operands and prefix operators
+# control Operators Rule infix part shared by nested right operands and prefix operators
 class linear degree=0 witnessed=0 combinations=1
 memoized: 
-# control Operators Rule postfix part retried by nested right operands
+# control Operators Rule postfix part shared by nested right operands
 class linear degree=0 witnessed=0 combinations=1
 memoized: 
-# control Operators Rule postfix part that scans, retried by nested right operands
+# control Operators Rule postfix part that scans, shared by nested right operands
 class unknown degree=0 witnessed=0 combinations=1
 memoized: 
-reason 4:27 in e: other unknown degree=0: the operator part at 4:27 in rule e is not committing against the operator parts that the enclosing operator parts of e try again, and units that are not committing are nested in it without bound through a recursion of rule calls
-reason 5:23 in e: other unknown degree=0: the operator part at 5:23 in rule e contains the repetition "ab"* at 5:27 in rule e and is not committing against the operator parts that the enclosing operator parts of e try again
-# control Operators Rule call part retried by nested prefix operators
-class unknown degree=0 witnessed=2 combinations=1
+reason 5:23 in e: other unknown degree=0: the operator part at 5:23 in rule e contains the repetition "ab"* at 5:27 in rule e and is not committing against what follows the Operators Rule
+# control Operators Rule call part shared by nested prefix operators
+class unknown degree=0 witnessed=0 combinations=1
 memoized: expr
-cause 35:48 in args: restarted repetition polynomial degree=2: the cost can grow as n^2: after the operator part at 31:17 in rule expr fails, the operator parts that the enclosing operator parts of expr try again evaluate the repetition (-ws "," x:level(expr, assignment))* at 35:48 in rule args again at each level; this repeats in the recursion of rule expr
-reason 20:30 in expr: other unknown degree=0: the operator part at 20:30 in rule expr is not committing against the operator parts that the enclosing operator parts of expr try again, and units that are not committing are nested in it without bound through a recursion of rule calls
+reason 20:30 in expr: other unknown degree=0: the operator part at 20:30 in rule expr is not committing against what follows the Operators Rule, and units that are not committing are nested in it without bound through a recursion of rule calls
 reason 21:36 in expr: other unknown degree=0: the operator part at 21:36 in rule expr is not committing against the operator part "==" / "!=" at 23:33 in rule expr, and units that are not committing are nested in it without bound through a recursion of rule calls
-reason 22:37 in expr: other unknown degree=0: the operator part at 22:37 in rule expr is not committing against the operator parts that the enclosing operator parts of expr try again, and units that are not committing are nested in it without bound through a recursion of rule calls
-reason 23:33 in expr: other unknown degree=0: the operator part at 23:33 in rule expr is not committing against the operator parts that the enclosing operator parts of expr try again, and units that are not committing are nested in it without bound through a recursion of rule calls
-reason 24:33 in expr: other unknown degree=0: the operator part at 24:33 in rule expr is not committing against the operator parts that the enclosing operator parts of expr try again, and units that are not committing are nested in it without bound through a recursion of rule calls
 reason 25:39 in expr: other unknown degree=0: the operator part at 25:39 in rule expr is not committing against the operator part "**" at 27:31 in rule expr, and units that are not committing are nested in it without bound through a recursion of rule calls
-reason 27:31 in expr: other unknown degree=0: the operator part at 27:31 in rule expr is not committing against the operator parts that the enclosing operator parts of expr try again, and units that are not committing are nested in it without bound through a recursion of rule calls
-reason 29:17 in expr: other unknown degree=0: the operator part at 29:17 in rule expr is not committing against the operator parts that the enclosing operator parts of expr try again, and units that are not committing are nested in it without bound through a recursion of rule calls
-reason 30:17 in expr: other unknown degree=0: the operator part at 30:17 in rule expr is not committing against the operator parts that the enclosing operator parts of expr try again, and units that are not committing are nested in it without bound through a recursion of rule calls
+reason 29:17 in expr: other unknown degree=0: the operator part at 29:17 in rule expr is not committing against what follows the Operators Rule, and units that are not committing are nested in it without bound through a recursion of rule calls
 # control Operators Rule part shared by left operands
 class linear degree=0 witnessed=0 combinations=1
 memoized: 

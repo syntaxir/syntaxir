@@ -25,6 +25,9 @@ import (
 type missingToken struct {
 	site, pos int
 	err       *sxirvalue.SyntaxError
+	// id identifies the recording of the insertion on the path (newestMissing): installMissing gives each
+	// recording a new one, also of an insertion that a match or a seed records again.
+	id int
 }
 
 // missingSite is a site at a position, which inserts at most once on the path.
@@ -45,6 +48,8 @@ type missingState struct {
 	label ExpID
 	// seedBytes counts the bytes of the insertions that seeds hold (missingSeed), for the memory limit.
 	seedBytes uint64
+	// events counts the insertions recorded on the path: the id of the last one.
+	events int
 }
 
 // missingTokenBytes is the size of an insertion, for the memory limit.
@@ -112,6 +117,15 @@ func (p *Parser) MissingLen() int {
 	return len(p.missing.path)
 }
 
+// newestMissing returns the id of the newest insertion on the path, 0 for an empty path or outside the
+// missing-token mode.
+func (p *Parser) newestMissing() int {
+	if !p.inserting() || len(p.missing.path) == 0 {
+		return 0
+	}
+	return p.missing.path[len(p.missing.path)-1].id
+}
+
 // ResetMissing drops the insertions on the current path after the first n, so that their sites may
 // insert at their positions again. It does nothing outside the missing-token mode.
 //
@@ -149,6 +163,8 @@ func (p *Parser) installMissing(t missingToken, charge bool) bool {
 		s.installed = make(map[missingSite]bool)
 	}
 	s.installed[k] = true
+	s.events++
+	t.id = s.events
 	s.path = append(s.path, t)
 	return true
 }

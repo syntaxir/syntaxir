@@ -1,4 +1,4 @@
-# cel: unknown (degree 0, witnessed degree 3), 10 witnesses, 19 reasons
+# cel: unknown (degree 0, witnessed degree 3), 10 witnesses, 12 reasons
 
 ## number-tokens (5) -> F97
 142:26 int_plain: the cost can grow as n^3: after the alternative at 92:71 in rule primary fails, the later alternative double at 92:83 in rule primary can start again inside the input that the repetition [0-9]+ at 142:26 in rule int_plain examined; it is evaluated again inside the alternative at 92:61 in rule primary; this repeats in the recursion of rule primary
@@ -15,24 +15,17 @@
 181:88 name_plain: the cost can grow as n^2: after the operator part at 79:17 in rule member fails, the operator part "." ws f:name_plain ws "(" ws as:args... at 80:17 in rule member can start again inside the input that the repetition [A-Za-z0-9_]* at 181:88 in rule name_plain examined; this repeats in the recursion of rule member
 
 ## space (2) -> O75
+192:11 ws: the cost can grow as n^2: after the alternative at 92:40 in rule primary fails, the later alternative call at 92:53 in rule primary can start again inside the input that the repetition [ \t\r\n\u{c}]* ("//" [^\n]* [ \t\r\n... at 192:11 in rule ws examined; this repeats in the recursion of rule primary
 192:11 ws: the cost can grow as n^3: after an iteration of the repetition at 123:27 in rule message fails, what follows the repetition [A-Za-z0-9_]* (ws "." ws [A-Za-z_] [A... can start again inside the input that the repetition [ \t\r\n\u{c}]* ("//" [^\n]* [ \t\r\n... at 192:11 in rule ws examined; it is evaluated again inside the lookahead at 123:5 in rule message; this repeats in the recursion of rule message
-192:11 ws: the cost can grow as n^3: after the lookahead at 103:33 in rule ident_only fails, what follows the lookahead !(ws "(") can start again inside the input that the repetition [ \t\r\n\u{c}]* ("//" [^\n]* [ \t\r\n... at 192:11 in rule ws examined; it is evaluated again inside the alternative at 92:40 in rule primary; this repeats in the recursion of rule primary
 
-## nested (19) -> F100
-54:25 expr: the operator part at 54:25 in rule expr is not committing against the operator parts that the enclosing operator parts of expr try again, and units that are not committing are nested in it without bound through a recursion of rule calls
-55:27 expr: the operator part at 55:27 in rule expr is not committing against the operator parts that the enclosing operator parts of expr try again, and units that are not committing are nested in it without bound through a recursion of rule calls
-56:24 expr: the operator part at 56:24 in rule expr is not committing against the operator parts that the enclosing operator parts of expr try again, and units that are not committing are nested in it without bound through a recursion of rule calls
-57:24 expr: the operator part at 57:24 in rule expr is not committing against the operator parts that the enclosing operator parts of expr try again, and units that are not committing are nested in it without bound through a recursion of rule calls
-58:24 expr: the operator part at 58:24 in rule expr is not committing against the operator parts that the enclosing operator parts of expr try again, and units that are not committing are nested in it without bound through a recursion of rule calls
-59:24 expr: the operator part at 59:24 in rule expr is not committing against the operator parts that the enclosing operator parts of expr try again, and units that are not committing are nested in it without bound through a recursion of rule calls
+## nested (12) -> F100
+59:24 expr: the operator part at 59:24 in rule expr is not committing against what follows the Operators Rule, and units that are not committing are nested in it without bound through a recursion of rule calls
 66:19 unary: the alternative at 66:19 in rule unary is not committing against the later alternative neg_unary at 66:40 in rule unary, and units that are not committing are nested in it without bound through a recursion of rule calls
 80:17 member: the operator part at 80:17 in rule member is not committing against the operator part "." ws q:"?"? ws f:name at 79:17 in rule member, and units that are not committing are nested in it without bound through a recursion of rule calls
-81:17 member: the operator part at 81:17 in rule member is not committing against what follows the Operators Rule, and units that are not committing are nested in it without bound through a recursion of rule calls
 92:5 primary: the alternative at 92:5 in rule primary is not committing against the later alternative &[0-9] v:(int_plain / double / uint /... at 92:61 in rule primary, and units that are not committing are nested in it without bound through a recursion of rule calls
 92:30 primary: the alternative at 92:30 in rule primary is not committing against the later alternative ident_only at 92:40 in rule primary, and units that are not committing are nested in it without bound through a recursion of rule calls
 92:123 primary: the alternative at 92:123 in rule primary is not committing against the later alternative &"-" v:(double / int) at 92:166 in rule primary, and units that are not committing are nested in it without bound through a recursion of rule calls
 92:140 primary: the alternative at 92:140 in rule primary is not committing against the later alternative call at 92:150 in rule primary, and units that are not committing are nested in it without bound through a recursion of rule calls
-92:150 primary: the alternative at 92:150 in rule primary is not committing against the later alternative ident at 92:157 in rule primary, and units that are not committing are nested in it without bound through a recursion of rule calls
 108:31 list: the option at 108:31 in rule list is not committing against what follows the option elems?, and units that are not committing are nested in it without bound through a recursion of rule calls
 109:30 elems: an iteration of the repetition at 109:30 in rule elems is not committing against what follows the repetition (-ws -"," -ws x:elem)*, and units that are not committing are nested in it without bound through a recursion of rule calls
 113:29 map: the option at 113:29 in rule map is not committing against what follows the option entries?, and units that are not committing are nested in it without bound through a recursion of rule calls

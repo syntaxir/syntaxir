@@ -5,11 +5,25 @@ package libgo
 import sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
 
 // OperatorsRuleParse parses an expression of the Operators Rule r with operators that bind tighter than
-// min. Each level of its recursion (the operand of a prefix operator, the right operand of an infix
-// operator) counts against the nesting limit, like the entry of a recursive rule.
+// min, as the body of r: an activation of its own, which begins with an empty carry and gives the carry of
+// its caller back when it returns, so that no carry passes into or out of it.
 //
 // Printed from Exec IR function operatorsParse of internal/ir/code/exec/compose, specialized for missing, units.
 func (p *Parser) OperatorsRuleParse(r *Rule, min int) (*sxirvalue.Node, bool) {
+	outer := p.carry
+	p.carry = operatorsRuleCarry{}
+	v, ok := p.operatorsRuleLevel(r, min)
+	p.carry = outer
+	return v, ok
+}
+
+// operatorsRuleLevel parses an expression of the Operators Rule r with operators that bind tighter than
+// min, as a level of the activation that calls it. Each level of its recursion (the operand of a prefix
+// operator, the right operand of an infix operator) counts against the nesting limit, like the entry of a
+// recursive rule.
+//
+// Printed from Exec IR function operatorsLevel of internal/ir/code/exec/compose, specialized for missing, units.
+func (p *Parser) operatorsRuleLevel(r *Rule, min int) (*sxirvalue.Node, bool) {
 	p.Depth++
 	if p.Depth > p.MaxDepth {
 		p.TooDeep()
@@ -28,6 +42,7 @@ func (p *Parser) OperatorsRuleParse(r *Rule, min int) (*sxirvalue.Node, bool) {
 //
 // Printed from Exec IR function operatorsExpr of internal/ir/code/exec/compose, specialized for missing, units.
 func (p *Parser) operatorsRuleExpr(r *Rule, min int) (*sxirvalue.Node, bool) {
+	var newest int
 	guard := -1
 	if p.afterEmpty {
 		guard = p.Pos
@@ -49,8 +64,13 @@ func (p *Parser) operatorsRuleExpr(r *Rule, min int) (*sxirvalue.Node, bool) {
 		}
 		m0 := p.Mark()
 		start := m0.Pos
-		p.skipTrivia(r)
-		a := p.longest(led)
+		newest = p.newestMissing()
+		a, took := p.takeCarry(newest)
+		if !took {
+			p.skipTrivia(r)
+			a = p.longest(led)
+			p.keepCarry(m0, a, newest)
+		}
 		if a.op == nil {
 			failed := p.cutFailed
 			p.Reset(m0)
@@ -90,7 +110,19 @@ func (p *Parser) operatorsRuleExpr(r *Rule, min int) (*sxirvalue.Node, bool) {
 			rmin--
 		}
 		p.afterEmpty = p.Pos == start
-		rhs, rok := p.OperatorsRuleParse(r, rmin)
+		if p.carry.failOp == op && p.carry.failMin == rmin {
+			if a.cut {
+				return nil, false
+			}
+			p.Reset(m0)
+			break
+		}
+		saved := p.carry
+		rhs, rok := p.operatorsRuleLevel(r, rmin)
+		if !rok {
+			p.carry = saved
+			p.carry.failOp, p.carry.failMin = op, rmin
+		}
 		if !rok {
 			if a.cut {
 				return nil, false
@@ -134,7 +166,7 @@ func (p *Parser) operatorsRuleNud(r *Rule) (*sxirvalue.Node, bool) {
 		} else if !a.errs.none() {
 			p.recAdd(a.errs)
 		}
-		rhs, rok := p.OperatorsRuleParse(r, a.op.Level)
+		rhs, rok := p.operatorsRuleLevel(r, a.op.Level)
 		if rok {
 			p.nudBound = a.op.Level
 			return p.operatorsRuleBuild(r, &a, nil, rhs), true
@@ -143,6 +175,7 @@ func (p *Parser) operatorsRuleNud(r *Rule) (*sxirvalue.Node, bool) {
 			return nil, false
 		}
 		p.Reset(m0)
+		p.backtrackCarry(m0.Pos)
 	} else if p.cutFailed {
 		return nil, false
 	}
@@ -258,11 +291,25 @@ func (p *Parser) Reset(m Mark) {
 }
 
 // OperatorsRuleParse parses an expression of the Operators Rule r with operators that bind tighter than
-// min. Each level of its recursion (the operand of a prefix operator, the right operand of an infix
-// operator) counts against the nesting limit, like the entry of a recursive rule.
+// min, as the body of r: an activation of its own, which begins with an empty carry and gives the carry of
+// its caller back when it returns, so that no carry passes into or out of it.
 //
 // Printed from Exec IR function operatorsParseTyped of internal/ir/code/exec/compose, specialized for missing, typed, units.
 func (p *TParser) OperatorsRuleParse(r *TRule, min int) (any, bool) {
+	outer := p.tcarry
+	p.tcarry = toperatorsRuleCarry{}
+	v, ok := p.operatorsRuleLevel(r, min)
+	p.tcarry = outer
+	return v, ok
+}
+
+// operatorsRuleLevel parses an expression of the Operators Rule r with operators that bind tighter than
+// min, as a level of the activation that calls it. Each level of its recursion (the operand of a prefix
+// operator, the right operand of an infix operator) counts against the nesting limit, like the entry of a
+// recursive rule.
+//
+// Printed from Exec IR function operatorsLevelTyped of internal/ir/code/exec/compose, specialized for missing, typed, units.
+func (p *TParser) operatorsRuleLevel(r *TRule, min int) (any, bool) {
 	p.Depth++
 	if p.Depth > p.MaxDepth {
 		p.TooDeep()
@@ -281,6 +328,7 @@ func (p *TParser) OperatorsRuleParse(r *TRule, min int) (any, bool) {
 //
 // Printed from Exec IR function operatorsExprTyped of internal/ir/code/exec/compose, specialized for missing, typed, units.
 func (p *TParser) operatorsRuleExpr(r *TRule, min int) (any, bool) {
+	var newest int
 	guard := -1
 	if p.afterEmpty {
 		guard = p.Pos
@@ -302,8 +350,13 @@ func (p *TParser) operatorsRuleExpr(r *TRule, min int) (any, bool) {
 		}
 		m0 := p.Mark()
 		start := m0.Pos
-		p.skipTrivia(r)
-		a := p.longest(led)
+		newest = p.newestMissing()
+		a, took := p.takeCarry(newest)
+		if !took {
+			p.skipTrivia(r)
+			a = p.longest(led)
+			p.keepCarry(m0, a, newest)
+		}
 		if a.op == nil {
 			failed := p.cutFailed
 			p.Reset(m0)
@@ -343,7 +396,19 @@ func (p *TParser) operatorsRuleExpr(r *TRule, min int) (any, bool) {
 			rmin--
 		}
 		p.afterEmpty = p.Pos == start
-		rhs, rok := p.OperatorsRuleParse(r, rmin)
+		if p.tcarry.failOp == op && p.tcarry.failMin == rmin {
+			if a.cut {
+				return nil, false
+			}
+			p.Reset(m0)
+			break
+		}
+		saved := p.tcarry
+		rhs, rok := p.operatorsRuleLevel(r, rmin)
+		if !rok {
+			p.tcarry = saved
+			p.tcarry.failOp, p.tcarry.failMin = op, rmin
+		}
 		if !rok {
 			if a.cut {
 				return nil, false
@@ -388,7 +453,7 @@ func (p *TParser) operatorsRuleNud(r *TRule) (any, int, bool) {
 		} else if !a.errs.none() {
 			p.recAdd(a.errs)
 		}
-		rhs, rok := p.OperatorsRuleParse(r, a.op.Level)
+		rhs, rok := p.operatorsRuleLevel(r, a.op.Level)
 		if rok {
 			p.nudBound = a.op.Level
 			x, xstart := p.operatorsRuleBuild(r, &a, nil, 0, rhs)
@@ -398,6 +463,7 @@ func (p *TParser) operatorsRuleNud(r *TRule) (any, int, bool) {
 			return nil, 0, false
 		}
 		p.Reset(m0)
+		p.backtrackCarry(m0.Pos)
 	} else if p.cutFailed {
 		return nil, 0, false
 	}

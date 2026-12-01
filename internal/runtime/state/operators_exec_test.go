@@ -26,7 +26,9 @@ var oprForms = []oprForm{
 		return ok
 	}},
 	{"split", splitLongest, splitTrivia, func(p *Parser, r *Rule, min int) bool {
+		outer := p.ActivationBegin()
 		_, ok := splitExpr(p, r, min)
+		p.ActivationEnd(outer)
 		return ok
 	}},
 }
@@ -88,10 +90,12 @@ func splitExpr(p *Parser, r *Rule, min int) (*value.Node, bool) {
 		return st.Lhs, ok
 	}
 	for {
-		p.ExprLoop(&st)
-		splitTrivia(p, r)
-		st.A = splitLongest(p, r.OperatorsRule.Led)
-		done, ok, rmin := p.ExprLed(r, &st)
+		took := p.ExprLoop(&st)
+		if !took {
+			splitTrivia(p, r)
+			st.A = splitLongest(p, r.OperatorsRule.Led)
+		}
+		done, ok, rmin := p.ExprLed(r, &st, took)
 		if done {
 			return st.Lhs, ok
 		}

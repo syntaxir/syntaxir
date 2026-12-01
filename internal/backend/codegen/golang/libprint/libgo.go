@@ -127,12 +127,14 @@ var goStreamSpecs = []goSpec{
 // node and the typed library.
 var goOperatorSpecs = []goSpec{
 	{fn: "operatorsParse", on: []string{exec.Missing, exec.Units}, name: "OperatorsRuleParse"},
+	{fn: "operatorsLevel", on: []string{exec.Missing, exec.Units}, name: "operatorsRuleLevel"},
 	{fn: "operatorsExpr", on: []string{exec.Missing, exec.Units}, name: "operatorsRuleExpr"},
 	{fn: "operatorsNud", on: []string{exec.Missing, exec.Units}, name: "operatorsRuleNud"},
 	{fn: "longest", on: []string{exec.Missing, exec.Units}, name: "longest"},
 	{fn: "skipTrivia", on: []string{exec.Missing}, name: "skipTrivia"},
 	{fn: "reset", on: []string{exec.Missing}, name: "Reset"},
 	{fn: "operatorsParseTyped", typed: true, on: []string{exec.Missing, exec.Typed, exec.Units}, name: "OperatorsRuleParse"},
+	{fn: "operatorsLevelTyped", typed: true, on: []string{exec.Missing, exec.Typed, exec.Units}, name: "operatorsRuleLevel"},
 	{fn: "operatorsExprTyped", typed: true, on: []string{exec.Missing, exec.Typed, exec.Units}, name: "operatorsRuleExpr"},
 	{fn: "operatorsNudTyped", typed: true, on: []string{exec.Missing, exec.Typed, exec.Units}, name: "operatorsRuleNud"},
 	{fn: "longest", typed: true, on: []string{exec.Missing, exec.Units}, name: "longest"},
@@ -265,7 +267,7 @@ func goTarget(s goSpec) *print.Target {
 		exec.Ctx: "ctxCallState", exec.Res: "*ctxResult", exec.Grow: "growState", exec.Run: "*RunState",
 		exec.Frame: "*CaptureFrame", exec.Backtrack: "Mark", exec.Scope: "*Env", exec.Operators: "[]*OperatorsRuleOp",
 		exec.Operator: "*OperatorsRuleOp", exec.Line: "*OperatorsRuleLine", exec.Attempt: "operatorsRuleAttempt",
-		action.Action: "func(*ActCtx) (any, any)", exec.Datum: "any", action.Seq: "[]*sxirvalue.Node",
+		exec.Carry: "operatorsRuleCarry", action.Action: "func(*ActCtx) (any, any)", exec.Datum: "any", action.Seq: "[]*sxirvalue.Node",
 		action.Obj: "*sxirvalue.Node", action.Name: "string", action.Str: "string", action.Act: "*ActCtx", action.Fail: "any", action.Elem: "*sxirvalue.Node",
 		action.NodeType: "*nodeTypeKinds", action.FType: "*FieldType",
 	}
@@ -279,6 +281,8 @@ func goTarget(s goSpec) *print.Target {
 	libGoActionNames(names)
 	entryType, valueField, alloc := "memoEntry", "node", "p.memo.alloc()"
 	attemptType := "operatorsRuleAttempt"
+	// carry and carryType are the field of the carry of an Operators Rule activation and its type.
+	carry, carryType := "carry", "operatorsRuleCarry"
 	// created is the field of the nodes that action expressions and actions create.
 	created := "created"
 	rule := func(r string) string { return r }
@@ -289,7 +293,7 @@ func goTarget(s goSpec) *print.Target {
 		handles[exec.Rule], handles[exec.Value], handles[exec.Entry], handles[exec.Run] = "*TRule", "any", "*tmemoEntry", "*TRunState"
 		handles[exec.Body] = "func(*TParser) (any, bool)"
 		handles[exec.Frame], handles[exec.Operators], handles[exec.Operator] = "*TCaptureFrame", "[]*TOperatorsRuleOp", "*TOperatorsRuleOp"
-		handles[exec.Line], handles[exec.Attempt] = "*TOperatorsRuleLine", "toperatorsRuleAttempt"
+		handles[exec.Line], handles[exec.Attempt], handles[exec.Carry] = "*TOperatorsRuleLine", "toperatorsRuleAttempt", "toperatorsRuleCarry"
 		handles[action.Action] = "func(*TActCtx) (any, any)"
 		handles[action.Seq], handles[action.Obj], handles[action.Act], handles[action.Elem] = "[]any", "TVal", "*TActCtx", "any"
 		handles[action.NodeType] = "uint16"
@@ -301,6 +305,7 @@ func goTarget(s goSpec) *print.Target {
 		libGoActionNames(names)
 		entryType, valueField, alloc = "tmemoEntry", "val", "p.memoSlab.one()"
 		attemptType, created = "toperatorsRuleAttempt", "Created"
+		carry, carryType = "tcarry", "toperatorsRuleCarry"
 		rule = func(r string) string { return r + ".Rule" }
 		step = func(v string) string { return "nil, " + v }
 	}
@@ -442,6 +447,22 @@ func goTarget(s goSpec) *print.Target {
 			return "p.afterEmpty = " + a[0]
 		case "opr.afterEmpty":
 			return "p.afterEmpty"
+		case "opr.take":
+			return "p.takeCarry(" + a[0] + ")"
+		case "opr.keep":
+			return fmt.Sprintf("p.keepCarry(%s, %s, %s)", a[0], a[1], a[2])
+		case "opr.carry":
+			return "p." + carry
+		case "opr.setCarry":
+			return "p." + carry + " = " + a[0]
+		case "opr.clearCarry":
+			return "p." + carry + " = " + carryType + "{}"
+		case "opr.recordFailure":
+			return fmt.Sprintf("p.%[1]s.failOp, p.%[1]s.failMin = %[2]s, %[3]s", carry, a[0], a[1])
+		case "opr.failed":
+			return fmt.Sprintf("p.%[1]s.failOp == %[2]s && p.%[1]s.failMin == %[3]s", carry, a[0], a[1])
+		case "opr.backtrack":
+			return "p.backtrackCarry(" + a[0] + ")"
 		case "units.count":
 			if k, ok := c.Args[0].(*code.Const); ok && k.Value == uint64(1) {
 				return "p.Units++"
@@ -473,6 +494,8 @@ func goTarget(s goSpec) *print.Target {
 			return "p.insertsRule(" + rule(a[0]) + ")"
 		case "missing.mark":
 			return "p.MissingLen()"
+		case "missing.newest":
+			return "p.newestMissing()"
 		case "missing.reset":
 			return "p.ResetMissing(" + a[0] + ")"
 		case "missing.replayResult":

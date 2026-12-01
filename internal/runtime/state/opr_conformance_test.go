@@ -53,6 +53,9 @@ type attemptBox struct {
 
 type markBox struct{ m Mark }
 
+// carryBox is a Carry handle; the empty carry is the null handle.
+type carryBox struct{ c OperatorsRuleCarry }
+
 // meteredOpr is the machine of a suite that controls charges.
 type meteredOpr struct{ *oprMachine }
 
@@ -294,6 +297,15 @@ func (m *oprMachine) Call(o *code.Op, args []any) []any {
 		}
 		return res
 	}
+	// The depth of the nesting, which the carry compares, as the rule family binds it.
+	switch o.Name {
+	case "depth.enter":
+		m.p.Enter()
+		return nil
+	case "depth.exit":
+		m.p.Depth--
+		return nil
+	}
 	return m.engineMachine.Call(o, args)
 }
 
@@ -357,6 +369,8 @@ func (c oprConv) ToImpl(arg any, t reflect.Type) (reflect.Value, bool) {
 		return reflect.ValueOf(a.a), true
 	case *markBox:
 		return reflect.ValueOf(a.m), true
+	case *carryBox:
+		return reflect.ValueOf(a.c), true
 	case *errorList:
 		return reflect.ValueOf(a.e), true
 	}
@@ -382,6 +396,11 @@ func (c oprConv) FromImpl(v reflect.Value) (any, bool) {
 			return nil, true
 		}
 		return &attemptBox{a: x}, true
+	case OperatorsRuleCarry:
+		if !x.valid {
+			return nil, true
+		}
+		return &carryBox{x}, true
 	case Mark:
 		if x == (Mark{}) {
 			return c.m.zeroMark, true

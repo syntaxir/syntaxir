@@ -92,6 +92,49 @@ type ExprState struct {
 	Guard    int
 	M0       Mark
 	A        OperatorsRuleAttempt
+	// Saved is the carry before the right operand that the expression parses.
+	Saved OperatorsRuleCarry
+}
+
+// OperatorsRuleCarry is the carry of an activation of an Operators Rule (spec/runtime/parsing.md,
+// Expressions That Repeat Cost): the settled outcome A, with its cut failure, of the last iteration of
+// the loop that evaluated the skip and the operator parts, kept at Pos, at Depth, after the insertion
+// event Newest and in the environment Env; and the failure of the right operand of FailOp parsed with
+// the minimum FailMin (FailOp nil for none). The zero carry holds no outcome.
+type OperatorsRuleCarry struct {
+	A          OperatorsRuleAttempt
+	Pos, Depth int
+	Newest     int
+	Env        *Env
+	CutFailed  bool
+	valid      bool
+	FailOp     *OperatorsRuleOp
+	FailMin    int
+}
+
+// TakeCarry returns the carried match and true when the iteration of the loop that begins at the
+// position, at the current depth, after the insertion event newest and in the current environment
+// takes the carry, and records its cut failure; otherwise the null attempt and false.
+func (p *Parser) TakeCarry(newest int) (OperatorsRuleAttempt, bool) {
+	c := &p.carry
+	if !c.valid || c.Pos != p.Pos || p.Depth > c.Depth || c.Newest != newest || c.Env != p.Env {
+		return OperatorsRuleAttempt{}, false
+	}
+	p.cutFailed = c.CutFailed
+	return c.A, true
+}
+
+// KeepCarry makes the outcome a of the iteration that began at m, after the insertion event newest,
+// the carry, with no recorded failure.
+func (p *Parser) KeepCarry(m Mark, a OperatorsRuleAttempt, newest int) {
+	p.carry = OperatorsRuleCarry{A: a, Pos: m.Pos, Depth: p.Depth, Newest: newest, Env: m.Env, CutFailed: p.cutFailed, valid: true}
+}
+
+// BacktrackCarry clears the carry when it was kept at a position after pos.
+func (p *Parser) BacktrackCarry(pos int) {
+	if p.carry.valid && p.carry.Pos > pos {
+		p.carry = OperatorsRuleCarry{}
+	}
 }
 
 // ApplyRecovered replays the recovery errors, and under missing-token support the missing-token

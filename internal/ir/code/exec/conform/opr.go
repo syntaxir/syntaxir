@@ -54,6 +54,7 @@ var OprDescriptorOps = []string{
 	"opr.infix", "opr.postfix", "opr.right", "opr.nonAssoc", "opr.scope", "opr.freshFrame", "opr.hasSkip",
 	"opr.attempt", "opr.found", "opr.op", "opr.end", "opr.cut", "opr.env", "opr.errs",
 	"opr.setCutFailed", "opr.cutFailed", "opr.setNudBound", "opr.nudBound", "opr.setAfterEmpty", "opr.afterEmpty",
+	"opr.take", "opr.keep", "opr.carry", "opr.setCarry", "opr.clearCarry", "opr.recordFailure", "opr.failed", "opr.backtrack",
 }
 
 // OprMatchOps are the operations that run the grammar code of an Operators Rule: its trivia expression
@@ -73,7 +74,7 @@ var (
 // to record and drop errors; the implementation provides them besides OprOps.
 var (
 	OprMissingOps        = []string{"opr.attemptMissing", "opr.replay"}
-	OprMissingSupportOps = []string{"missing.mark", "missing.reset", MissingInsertOp, "rec.mark", "rec.truncate", "rec.add"}
+	OprMissingSupportOps = []string{"missing.mark", "missing.newest", "missing.reset", MissingInsertOp, "rec.mark", "rec.truncate", "rec.add"}
 )
 
 // OprRecordOps are the operations of the records of the split forms of the loop: for each field, the
@@ -92,8 +93,9 @@ var OprRecordOps = func() []string {
 var OprOps = slices.Concat(OprDescriptorOps, OprMatchOps, OprValueBuildOps, OprRecordOps)
 
 // OprSupportOps are the operations that cases of the Operators Rule family call to make the errors and
-// the environments they pass: the implementation provides them besides OprOps.
-var OprSupportOps = []string{"rec.push", "rec.since", "env.bind", "env.scope"}
+// the environments they pass, and to change the environment and the depth that the carry is kept with:
+// the implementation provides them besides OprOps.
+var OprSupportOps = []string{"rec.push", "rec.since", "env.bind", "env.scope", "env.restore", "depth.enter", "depth.exit"}
 
 // OprFrameOps are the operations of the capture frames that the cases of OprMatchOps and
 // OprValueBuildOps call: a line sets its captures in the current frame, and a case opens and uses
@@ -188,6 +190,8 @@ func OprConfig() ref.Config {
 	return ref.Config{
 		Vars:       []int64{1, 2, 3},
 		SourceInfo: true,
+		// A carry is kept at a depth and taken at one no deeper, so a case enters one level.
+		MaxDepth: 2,
 		Oprs: []ref.OprRule{
 			{Prefix: []ref.OprOp{shaped(op("prefix", "left", 9, 1, x(true, 2, false)), ref.OprTuple, false),
 				shaped(op("prefix", "left", 8, 0), ref.OprNone, true)},
@@ -786,6 +790,100 @@ func OprCases() []Case {
 		b.Do("oprExpr.setMin", expr2, i(9))
 		b.Assert(eq(code.C("oprExpr.min", expr), i(3)), "another record leaves the fields of a record as they are")
 	})
+	add("opr_carry", func(b *code.Builder) {
+		r := b.Let("r", rule(0))
+		led := b.Let("led", code.C("opr.led", r))
+		o0, o1 := b.Let("o0", code.C("opr.at", led, i(0))), b.Let("o1", code.C("opr.at", led, i(1)))
+		f, v := b.Let("f", code.C(OprFrameOp)), b.Let("v", code.C(OprNodeOp))
+		errs := b.Let("errs", code.C("rec.since", i(0)))
+		s := b.Let("s", code.C("env.scope"))
+		// take reports whether the iteration at the current position, depth and environment, after the
+		// insertion event newest, takes the carry, and asserts that it ends where end says (-1 for no match).
+		n := 0
+		take := func(newest int64, end int64, msg string) {
+			n++
+			vs := b.LetN([]string{fmt.Sprintf("ta%d", n), fmt.Sprintf("took%d", n)}, code.C("opr.take", i(newest)))
+			if end < -1 {
+				b.Assert(code.Not(vs[1]), msg)
+				return
+			}
+			b.Assert(vs[1], msg)
+			if end < 0 {
+				b.Assert(code.Not(code.C("opr.found", vs[0])), msg+": the carried outcome is no match")
+				return
+			}
+			b.Assert(eq(code.C("opr.end", vs[0]), i(end)), msg+": the carried match")
+		}
+		const none, nomatch = -2, -1
+		b.SetReg(exec.Pos, i(2))
+		m := b.Let("m", code.C("frame.mark"))
+		take(0, none, "an activation begins with no carry")
+		b.SetReg(exec.Pos, i(5))
+		a := b.Let("a", code.C("opr.attempt", o0, f, v, i(2), code.BoolC(false), errs))
+		b.SetReg(exec.Pos, i(6))
+		a1 := b.Let("a1", code.C("opr.attempt", o1, f, v, i(2), code.BoolC(false), errs))
+		b.SetReg(exec.Pos, i(2))
+		b.Do("opr.setCutFailed", code.BoolC(true))
+		b.Do("opr.keep", m, a, i(0))
+		b.Do("opr.setCutFailed", code.BoolC(false))
+		take(0, 5, "the iteration at the position where the outcome was kept takes it")
+		b.Assert(code.C("opr.cutFailed"), "taking records the carried cut failure")
+		take(0, 5, "taking leaves the carry as it is")
+		b.SetReg(exec.Pos, i(3))
+		take(0, none, "an iteration at another position does not take it")
+		b.SetReg(exec.Pos, i(2))
+		take(1, none, "nor one after another insertion event")
+		b.Do("depth.enter")
+		take(0, none, "nor one at a greater depth")
+		b.Do("opr.keep", m, a1, i(0))
+		b.Do("depth.exit")
+		take(0, 6, "an iteration at a smaller depth takes the outcome of a deeper level")
+		b.Do("env.bind", i(1), code.C(DatumOp, i(7)))
+		take(0, none, "an iteration in another environment does not take it")
+		b.Do("env.restore", s)
+		take(0, 6, "and one in the environment it was kept in does")
+		b.Do("opr.keep", m, nullAttempt, i(0))
+		take(0, nomatch, "the carry holds the outcome of no match")
+		b.Do("opr.keep", m, a, i(0))
+		b.Assert(code.Not(code.C("opr.failed", o0, i(1))), "a kept outcome records no failure")
+		b.Do("opr.recordFailure", o0, i(1))
+		b.Assert(code.C("opr.failed", o0, i(1)), "the failure of the right operand of the operator with the minimum")
+		b.Assert(code.Not(code.C("opr.failed", o0, i(2))), "not with another minimum")
+		b.Assert(code.Not(code.C("opr.failed", o1, i(1))), "nor of another operator")
+		saved := b.Let("saved", code.C("opr.carry"))
+		b.Do("opr.keep", m, a1, i(0))
+		b.Assert(code.Not(code.C("opr.failed", o0, i(1))), "keeping replaces the carry and its failure")
+		take(0, 6, "with the new outcome")
+		b.Do("opr.setCarry", saved)
+		take(0, 5, "setting a saved carry gives its outcome back")
+		b.Assert(code.C("opr.failed", o0, i(1)), "with its failure")
+		b.Do("opr.backtrack", i(2))
+		take(0, 5, "backtracking to the position of the carry keeps it")
+		b.Do("opr.backtrack", i(1))
+		take(0, none, "backtracking before it clears it")
+		b.Do("opr.keep", m, a, i(0))
+		b.Do("opr.clearCarry")
+		take(0, none, "clearing the carry empties it")
+	})
+	// The record of the loop holds the carry saved before a right operand (the split forms).
+	add("opr_carry_saved", func(b *code.Builder) {
+		o0 := b.Let("o0", code.C("opr.at", code.C("opr.led", rule(0)), i(0)))
+		f, v := b.Let("f", code.C(OprFrameOp)), b.Let("v", code.C(OprNodeOp))
+		errs := b.Let("errs", code.C("rec.since", i(0)))
+		b.SetReg(exec.Pos, i(2))
+		m := b.Let("m", code.C("frame.mark"))
+		b.SetReg(exec.Pos, i(5))
+		a := b.Let("a", code.C("opr.attempt", o0, f, v, i(2), code.BoolC(false), errs))
+		b.SetReg(exec.Pos, i(2))
+		b.Do("opr.keep", m, a, i(0))
+		rec := b.Let("rec", code.C(OprRecordOp("oprExpr")))
+		b.Do("oprExpr.setSaved", rec, code.C("opr.carry"))
+		b.Do("opr.clearCarry")
+		b.Do("opr.setCarry", code.C("oprExpr.saved", rec))
+		vs := b.LetN([]string{"ta", "took"}, code.C("opr.take", i(0)))
+		b.Assert(vs[1], "the record gives the saved carry back")
+		b.Assert(eq(code.C("opr.end", vs[0]), i(5)), "with its outcome")
+	})
 	addMissing := func(name string, missing bool, body func(b *code.Builder)) {
 		cfg := OprConfig()
 		cfg.Missing = missing
@@ -851,6 +949,29 @@ func OprCases() []Case {
 		b.Do("opr.replay", a)
 		b.Assert(eq(mark, i(0)), "an ordinary parse records the errors of the match, as rec.add does, and no token")
 	})
+	addMissing("opr_carry_newest", true, func(b *code.Builder) {
+		newest := code.C("missing.newest")
+		b.Assert(eq(newest, i(0)), "an empty path has no newest insertion event")
+		b.Assert(insert(1, 1, 61), "a token")
+		n1 := b.Let("n1", newest)
+		b.Assert(code.Not(eq(n1, i(0))), "the newest event is the token's")
+		b.SetReg(exec.Pos, i(2))
+		m := b.Let("m", code.C("frame.mark"))
+		b.Do("opr.keep", m, nullAttempt, n1)
+		took := b.LetN([]string{"ta", "took"}, code.C("opr.take", newest))[1]
+		b.Assert(took, "the iteration after the same event takes the carry")
+		b.Do("missing.reset", i(0))
+		b.Assert(eq(newest, i(0)), "removing the token leaves no event")
+		b.Assert(insert(1, 1, 61), "the same token again")
+		n2 := b.Let("n2", newest)
+		b.Assert(eq(mark, i(1)), "the path is as it was")
+		b.Assert(code.Not(eq(n2, n1)), "but its newest event is a new one")
+		took = b.LetN([]string{"tb", "tookb"}, code.C("opr.take", newest))[1]
+		b.Assert(code.Not(took), "so the iteration after it does not take the carry kept after the first")
+		b.Assert(insert(2, 1, 62), "another token")
+		b.Do("missing.reset", i(1))
+		b.Assert(eq(newest, n2), "removing the tokens after an event makes it the newest again")
+	})
 	return cs
 }
 
@@ -881,7 +1002,7 @@ func RandomOpr(name string, rng *rand.Rand, opNames []string, n int, cfg ref.Con
 	missing := slices.ContainsFunc(opNames, func(n string) bool { return slices.Contains(OprMissingOps, n) })
 	if missing {
 		features = append(features, exec.Missing)
-		opNames = slices.Concat(opNames, []string{MissingInsertOp, MissingInsertOp, "missing.reset"})
+		opNames = slices.Concat(opNames, []string{MissingInsertOp, MissingInsertOp, "missing.reset", "missing.newest"})
 	}
 	f := m.AddFunc(name, nil, nil, features, func(b *code.Builder) {
 		// A call that ends the parse (an operator's value that does not convert) ends the case.
@@ -1014,6 +1135,17 @@ func RandomOpr(name string, rng *rand.Rand, opNames []string, n int, cfg ref.Con
 		}
 		null := code.Null(code.THandle(exec.Value))
 		ask := func(op string, args ...any) any { return mirror.Call(m.Op(op), args)[0] }
+		// kept is the match that the case last kept as the carry, keptPos the position it was kept at,
+		// and failMin the minimum of the failure recorded with it, -1 for none.
+		var kept oprEntry
+		keptPos, failMin := int64(0), int64(-1)
+		// newest is the newest insertion event of the path: none outside the missing-token mode.
+		newest := func() (any, code.Expr) {
+			if !missing {
+				return int64(0), code.Int(0)
+			}
+			return ask("missing.newest"), code.C("missing.newest")
+		}
 		// fit makes most of the calls that make the values of the family meet their preconditions: the
 		// line of the value of an operand is one of the rule, an operator's application is made of a
 		// match of one of its operators with a frame of its line's slots, and it has the operands of
@@ -1039,6 +1171,30 @@ func RandomOpr(name string, rng *rand.Rand, opNames []string, n int, cfg ref.Con
 				args[k], exprs[k] = mk, code.Int(mk)
 			}
 			switch o.Name {
+			case "opr.keep":
+				// The carry is kept at a mark of the parse, mostly with the newest insertion event, which
+				// opr.take compares.
+				mk, _ := call("frame.mark", nil, nil)
+				args[0], exprs[0] = mk.h, mk.expr
+				if rng.IntN(4) > 0 {
+					args[2], exprs[2] = newest()
+				}
+				if args[1] != nil {
+					kept = oprEntry{exprs[1], args[1]}
+				}
+			case "opr.recordFailure", "opr.failed":
+				// Mostly the operator of the match last kept, which a failure is recorded for, and for
+				// opr.failed often the minimum recorded with it.
+				if kept.h != nil && rng.IntN(4) > 0 {
+					args[0], exprs[0] = ask("opr.op", kept.h), code.C("opr.op", kept.expr)
+				}
+				if o.Name == "opr.failed" && failMin >= 0 && rng.IntN(2) == 0 {
+					args[1], exprs[1] = failMin, code.Int(failMin)
+				}
+			case "opr.take":
+				if rng.IntN(4) > 0 {
+					args[0], exprs[0] = newest()
+				}
 			case "opr.attempt":
 				frameOf(ask("opr.line", args[0]), 1)
 			case "opr.attemptMissing":
@@ -1244,6 +1400,44 @@ func RandomOpr(name string, rng *rand.Rand, opNames []string, n int, cfg ref.Con
 				b.SetReg(exec.Cut, code.BoolC(cut))
 			}
 			call(o.Name, args, exprs)
+			// saved tells whether the case took the carry through the record of the loop, which a probe
+			// then reads.
+			saved := false
+			switch o.Name {
+			case "opr.keep":
+				keptPos, failMin = regs[exec.Pos].(int64), -1
+				// The loop records the failure of a right operand in the carry that holds its operator's
+				// match, so a kept match is mostly followed by one, whose precondition a random call
+				// meets rarely.
+				if args[1] != nil && rng.IntN(2) == 0 {
+					failMin = rng.Int64N(4)
+					call("opr.recordFailure", []any{ask("opr.op", args[1]), failMin}, []code.Expr{code.C("opr.op", exprs[1]), code.Int(failMin)})
+				}
+				// The split forms save the carry in the record of the loop before a right operand and
+				// set it back after it.
+				if recs := pool[exec.ExprState]; len(recs) > 0 && rng.IntN(2) == 0 {
+					r := recs[rng.IntN(len(recs))]
+					c, _ := call("opr.carry", nil, nil)
+					call("oprExpr.setSaved", []any{r.h, c.h}, []code.Expr{r.expr, c.expr})
+					call("opr.clearCarry", nil, nil)
+					c, _ = call("oprExpr.saved", []any{r.h}, []code.Expr{r.expr})
+					call("opr.setCarry", []any{c.h}, []code.Expr{c.expr})
+					saved = true
+				}
+			case "opr.recordFailure":
+				failMin = args[1].(int64)
+			}
+			// What a call does to the carry shows where an iteration takes it: mostly at the position it
+			// was kept at, after the newest insertion event, asking for the failure recorded with it.
+			if saved || slices.Contains([]string{"opr.keep", "opr.setCarry", "opr.clearCarry", "opr.recordFailure", "opr.backtrack"}, o.Name) && rng.IntN(2) == 0 {
+				setPos(keptPos)
+				n, ne := newest()
+				call("opr.take", []any{n}, []code.Expr{ne})
+				call("opr.cutFailed", nil, nil)
+				if kept.h != nil && failMin >= 0 {
+					call("opr.failed", []any{ask("opr.op", kept.h), failMin}, []code.Expr{code.C("opr.op", kept.expr), code.Int(failMin)})
+				}
+			}
 			if o.Name == "opr.match" {
 				for k := range mirror.Call(m.Op("frame.slots"), []any{current.h})[0].(int64) {
 					call(ref.FrameSlotOp, []any{current.h, k}, []code.Expr{current.expr, code.Int(k)})

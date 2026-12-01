@@ -225,6 +225,59 @@ func (p *Parser) confOprAfterEmpty() bool {
 	return r
 }
 
+// confOprTake runs opr.take for the conformance suite.
+// Printed from Exec IR function confOprTake of internal/ir/code/exec/compose.
+func (p *Parser) confOprTake(newest int) (OperatorsRuleAttempt, bool) {
+	r0, r1 := p.TakeCarry(newest)
+	return r0, r1
+}
+
+// confOprKeep runs opr.keep for the conformance suite.
+// Printed from Exec IR function confOprKeep of internal/ir/code/exec/compose.
+func (p *Parser) confOprKeep(m Mark, a OperatorsRuleAttempt, newest int) {
+	p.KeepCarry(m, a, newest)
+}
+
+// confOprCarry runs opr.carry for the conformance suite.
+// Printed from Exec IR function confOprCarry of internal/ir/code/exec/compose.
+func (p *Parser) confOprCarry() OperatorsRuleCarry {
+	var r OperatorsRuleCarry
+	r = p.carry
+	return r
+}
+
+// confOprSetCarry runs opr.setCarry for the conformance suite.
+// Printed from Exec IR function confOprSetCarry of internal/ir/code/exec/compose.
+func (p *Parser) confOprSetCarry(c OperatorsRuleCarry) {
+	p.carry = c
+}
+
+// confOprClearCarry runs opr.clearCarry for the conformance suite.
+// Printed from Exec IR function confOprClearCarry of internal/ir/code/exec/compose.
+func (p *Parser) confOprClearCarry() {
+	p.carry = OperatorsRuleCarry{}
+}
+
+// confOprRecordFailure runs opr.recordFailure for the conformance suite.
+// Printed from Exec IR function confOprRecordFailure of internal/ir/code/exec/compose.
+func (p *Parser) confOprRecordFailure(op *OperatorsRuleOp, min int) {
+	p.carry.FailOp, p.carry.FailMin = op, min
+}
+
+// confOprFailed runs opr.failed for the conformance suite.
+// Printed from Exec IR function confOprFailed of internal/ir/code/exec/compose.
+func (p *Parser) confOprFailed(op *OperatorsRuleOp, min int) bool {
+	var r bool
+	r = p.carry.FailOp == op && p.carry.FailMin == min
+	return r
+}
+
+// confOprBacktrack runs opr.backtrack for the conformance suite.
+// Printed from Exec IR function confOprBacktrack of internal/ir/code/exec/compose.
+func (p *Parser) confOprBacktrack(pos int) {
+	p.BacktrackCarry(pos)
+}
+
 // confOprSkip runs opr.skip for the conformance suite.
 // Printed from Exec IR function confOprSkip of internal/ir/code/exec/compose.
 func (p *Parser) confOprSkip(r *Rule) bool {
@@ -566,6 +619,20 @@ func (p *Parser) confOprExprSetA(st *ExprState, x OperatorsRuleAttempt) {
 	st.A = x
 }
 
+// confOprExprSaved runs oprExpr.saved for the conformance suite.
+// Printed from Exec IR function confOprExprSaved of internal/ir/code/exec/compose.
+func (p *Parser) confOprExprSaved(st *ExprState) OperatorsRuleCarry {
+	var r OperatorsRuleCarry
+	r = st.Saved
+	return r
+}
+
+// confOprExprSetSaved runs oprExpr.setSaved for the conformance suite.
+// Printed from Exec IR function confOprExprSetSaved of internal/ir/code/exec/compose.
+func (p *Parser) confOprExprSetSaved(st *ExprState, x OperatorsRuleCarry) {
+	st.Saved = x
+}
+
 // confOprBindings returns the bindings of p by the name of the operation.
 func confOprBindings(p *Parser) map[string]any {
 	return map[string]any{
@@ -597,6 +664,14 @@ func confOprBindings(p *Parser) map[string]any {
 		"opr.nudBound":            p.confOprNudBound,
 		"opr.setAfterEmpty":       p.confOprSetAfterEmpty,
 		"opr.afterEmpty":          p.confOprAfterEmpty,
+		"opr.take":                p.confOprTake,
+		"opr.keep":                p.confOprKeep,
+		"opr.carry":               p.confOprCarry,
+		"opr.setCarry":            p.confOprSetCarry,
+		"opr.clearCarry":          p.confOprClearCarry,
+		"opr.recordFailure":       p.confOprRecordFailure,
+		"opr.failed":              p.confOprFailed,
+		"opr.backtrack":           p.confOprBacktrack,
 		"opr.skip":                p.confOprSkip,
 		"opr.match":               p.confOprMatch,
 		"opr.lineValue":           p.confOprLineValue,
@@ -645,5 +720,7 @@ func confOprBindings(p *Parser) map[string]any {
 		"oprExpr.setM0":           p.confOprExprSetM0,
 		"oprExpr.a":               p.confOprExprA,
 		"oprExpr.setA":            p.confOprExprSetA,
+		"oprExpr.saved":           p.confOprExprSaved,
+		"oprExpr.setSaved":        p.confOprExprSetSaved,
 	}
 }

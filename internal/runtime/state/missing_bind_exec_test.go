@@ -26,6 +26,14 @@ func (p *Parser) confMissingMark() int {
 	return r
 }
 
+// confMissingNewest runs missing.newest for the conformance suite.
+// Printed from Exec IR function confMissingNewest of internal/ir/code/exec/compose, specialized for missing.
+func (p *Parser) confMissingNewest() int {
+	var r int
+	r = p.NewestMissing()
+	return r
+}
+
 // confMissingReset runs missing.reset for the conformance suite.
 // Printed from Exec IR function confMissingReset of internal/ir/code/exec/compose, specialized for missing.
 func (p *Parser) confMissingReset(mark int) {

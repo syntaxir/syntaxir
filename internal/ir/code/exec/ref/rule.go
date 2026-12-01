@@ -218,7 +218,7 @@ func (m *Model) perform(e Eval, start int64, capture func()) {
 	}
 	if m.cfg.Missing {
 		for _, t := range e.Missing {
-			m.insertMissing(missingToken{t.Site, t.Pos, &Err{ID: t.Err}})
+			m.insertMissing(missingToken{site: t.Site, pos: t.Pos, err: &Err{ID: t.Err}})
 		}
 	}
 	if e.Touch > 0 && m.cfg.Document {

@@ -449,37 +449,40 @@ func Controls() []Control {
 			Sizes:  double(250), ShortSizes: double(100), Order: Linear, Class: ClassLinear,
 		},
 		{
-			// The levels of the right operands and of the prefix operators that end at the end
-			// try the infix part again there.
-			Name: "Operators Rule infix part retried by nested right operands and prefix operators", Family: "rescanned calls", Positive: true,
+			// The levels of the right operands and of the prefix operators that end at the end take
+			// the outcome of the infix part there from the carry.
+			Name: "Operators Rule infix part shared by nested right operands and prefix operators", Family: "rescanned calls", Positive: true,
 			Source: "rule main = e $$\nrule e = #operators {\n    operand \"n\"\n    level a { infix right \"^\" }\n    level p { prefix \"-\" }\n}\n",
 			Input:  func(n int) string { return rep("n^-", n) + "n" },
 			Sizes:  double(250), ShortSizes: double(100), Order: Linear, Class: ClassLinear,
 		},
 		{
-			// The levels that end before the "!" try the postfix part again, which reads two
-			// characters.
-			Name: "Operators Rule postfix part retried by nested right operands", Family: "rescanned calls", Positive: true,
+			// The levels that end before the "!" take the outcome of the postfix part, which reads
+			// two characters, from the carry.
+			Name: "Operators Rule postfix part shared by nested right operands", Family: "rescanned calls", Positive: true,
 			Source: "rule main = e \"!\" $$\nrule e = #operators {\n    operand \"n\"\n    level a { infix right \"^\" }\n    level p { postfix \"!\" \"?\" }\n}\n",
 			Input:  func(n int) string { return rep("n^", n) + "n!" },
 			Sizes:  double(250), ShortSizes: double(100), Order: Linear, Class: ClassLinear,
 		},
 		{
-			// The levels that end before the "!" try the postfix part again, and each scans the
-			// "ab" that follow.
-			Name: "Operators Rule postfix part that scans, retried by nested right operands", Family: "rescanned calls",
+			// The levels that end before the "!" take the outcome of the postfix part, which scans
+			// the "ab" that follow, from the carry: the part scans them once. The classifier keeps
+			// the rule unknown because the part is not committing against the [ab]* that follows the
+			// rule, which reads the same characters.
+			Name: "Operators Rule postfix part that scans, shared by nested right operands", Family: "rescanned calls",
 			Source: "rule main = e \"!\" [ab]* $$\nrule e = #operators {\n    operand \"n\"\n    level a { infix right \"^\" }\n    level p { postfix \"!\" (\"ab\")* \"?\" }\n}\n",
 			Input:  func(n int) string { return rep("n^", n) + "n!" + rep("ab", n) },
-			Sizes:  double(250), ShortSizes: double(100), Order: Poly(2), Class: ClassUnknown,
+			Sizes:  double(250), ShortSizes: double(100), Order: Linear, Class: ClassUnknown,
 		},
 		{
-			// The prefix levels that end before the "(" each try the call part again, and its
-			// argument list, which is called from one place and so not memoized, walks the commas
-			// again at each level.
-			Name: "Operators Rule call part retried by nested prefix operators", Family: "rescanned calls",
+			// The prefix levels that end before the "(" take the outcome of the call part from the
+			// carry, so its argument list, which is called from one place and so not memoized, walks
+			// the commas once. The classifier keeps the rule unknown because the call part is not
+			// committing against the "(" that follows the rule.
+			Name: "Operators Rule call part shared by nested prefix operators", Family: "rescanned calls",
 			Source: "rule main = expr ws \"(\" [b,]* $$\n" + operatorsSpecExample,
 			Input:  func(n int) string { return rep("-", n) + "a(" + rep("b,", n) },
-			Sizes:  double(100), ShortSizes: double(50), Order: Poly(2), Class: ClassUnknown,
+			Sizes:  double(100), ShortSizes: double(50), Order: Linear, Class: ClassUnknown,
 		},
 		{
 			Name: "Operators Rule part shared by left operands", Family: "rescanned calls", Positive: true,

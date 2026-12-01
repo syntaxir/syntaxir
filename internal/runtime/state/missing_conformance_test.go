@@ -71,6 +71,8 @@ func (m *missingMachine) Call(o *code.Op, args []any) (res []any) {
 		return []any{p.confMissingRecompute(args[0].(*Rule))}
 	case "missing.mark":
 		return []any{int64(p.confMissingMark())}
+	case "missing.newest":
+		return []any{int64(p.confMissingNewest())}
 	case "missing.reset":
 		p.confMissingReset(int(args[0].(int64)))
 		return nil
@@ -86,7 +88,7 @@ func (m *missingMachine) Call(o *code.Op, args []any) (res []any) {
 	switch o.Name {
 	case conform.MissingInsertOp:
 		e := args[2].(*value.SyntaxError)
-		if !p.InsertMissing(MissingTokenEvent{MissingTokenSite{int(args[0].(int64)), int(args[1].(int64))}, e}) {
+		if !p.InsertMissing(MissingTokenEvent{Site: MissingTokenSite{int(args[0].(int64)), int(args[1].(int64))}, Err: e}) {
 			return []any{false}
 		}
 		p.PushRecovered(e)
@@ -168,6 +170,11 @@ func TestEngineMissingConformanceDetectsBrokenEngine(t *testing.T) {
 			return nil
 		},
 		"missing.reset keeps the tokens": func(m *missingMachine, args []any) []any { return nil },
+		// The newest event is the length of the path, as a snapshot of the path restored after its tokens
+		// went would make it.
+		"missing.newest is the length of the path": func(m *missingMachine, args []any) []any {
+			return []any{int64(m.p.missingMark())}
+		},
 		"missing.recompute ignores the rule": func(m *missingMachine, args []any) []any {
 			return []any{m.p.Missing != nil}
 		},

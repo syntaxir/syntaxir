@@ -12,8 +12,9 @@ import (
 // fails; or its right operand fails. After a failure the rule goes on with the other operator
 // parts, and with what follows the rule, so those are continuations of the unit; after a refusal
 // it does not fall back to another part (spec/language/operators-rule.md, "Operator selection"),
-// so only what follows the rule and the operator parts that the enclosing levels try again are,
-// the continuations marked refused.
+// so only what follows the rule is, the continuation marked refused. The enclosing levels that end
+// at the same position take the outcome of the part from the carry instead of trying the parts
+// again.
 //
 // A part that cannot fail after a source, whose right operand cannot fail (operatorsNeverFail),
 // ends in no other way than a refusal. It returns the continuations to check and whether the

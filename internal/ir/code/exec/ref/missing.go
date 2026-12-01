@@ -23,12 +23,17 @@ const (
 type missingToken struct {
 	site, pos int64
 	err       *Err
+	// event is the identity of the recording of the token on the path (missing.newest), given when it is
+	// installed: a token recorded again is a new event.
+	event int64
 }
 
 // missingState is the state of the missing-token mode.
 type missingState struct {
 	path      []missingToken
 	installed map[[2]int64]bool
+	// events counts the events recorded on the path, the identity of the last one.
+	events int64
 }
 
 // allowsMissing reports whether a call of an operation of the missing-token mode meets its
@@ -62,6 +67,11 @@ func (m *Model) callMissing(o *code.Op, args []any) ([]any, bool) {
 		return []any{m.cfg.Missing && int(i) < len(m.cfg.MissingRules) && m.cfg.MissingRules[i]}, true
 	case "missing.mark":
 		return []any{int64(len(s.path))}, true
+	case "missing.newest":
+		if len(s.path) == 0 {
+			return []any{int64(0)}, true
+		}
+		return []any{s.path[len(s.path)-1].event}, true
 	case "missing.reset":
 		m.resetMissing(args[0].(int64))
 		return nil, true
@@ -74,7 +84,7 @@ func (m *Model) callMissing(o *code.Op, args []any) ([]any, bool) {
 		m.replayMissing(r.seed, r.errs)
 		return nil, true
 	case MissingInsertOp:
-		return []any{m.insertMissing(missingToken{args[0].(int64), args[1].(int64), args[2].(*Err)})}, true
+		return []any{m.insertMissing(missingToken{site: args[0].(int64), pos: args[1].(int64), err: args[2].(*Err)})}, true
 	case MissingSeedOp:
 		e := args[0].(*Entry)
 		e.seed = slices.Clone(s.path[args[1].(int64):])
@@ -112,6 +122,8 @@ func (s *missingState) install(t missingToken) {
 		s.installed = map[[2]int64]bool{}
 	}
 	s.installed[[2]int64{t.site, t.pos}] = true
+	s.events++
+	t.event = s.events
 	s.path = append(s.path, t)
 }
 
