@@ -16,13 +16,8 @@ func TestStreamRangeTextBeforeCommitFails(t *testing.T) {
 	const text = "abcdefgh"
 	for _, unit := range []sxirinput.PositionUnit{sxirinput.CodePoints, sxirinput.Bytes} {
 		for _, discard := range []bool{false, true} {
-			p := &Parser{unit: unit, Stream: &streamInput{baseLine: 1, baseCol: 1}}
+			p := streamWindow(text, unit, false)
 			s := p.Stream
-			if unit == sxirinput.Bytes {
-				s.bs = []byte(text)
-			} else {
-				s.in = []rune(text)
-			}
 			if discard {
 				p.streamDiscard(3)
 			}
