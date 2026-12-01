@@ -1159,7 +1159,7 @@ func e3(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 		p.Reset(x6)
 		break
 	}
-	v10 = p.NewBranchOrdinary(rt.ListKind, x1, p.Kids(x2))
+	v10 = p.NewBranchOrdinary(rt.ListKind, p.At(x1), p.At(p.Pos), p.Kids(x2))
 	p.SetCapture(0, v10)
 	return nil, true
 }
@@ -1697,7 +1697,7 @@ func e21(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 		p.Reset(x8)
 		break
 	}
-	v12 = p.NewBranchOrdinary(rt.ListKind, x3, p.Kids(x4))
+	v12 = p.NewBranchOrdinary(rt.ListKind, p.At(x3), p.At(p.Pos), p.Kids(x4))
 	p.SetCapture(1, v12)
 	return nil, true
 fail:
@@ -1793,7 +1793,7 @@ func e25(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 		p.Reset(x8)
 		break
 	}
-	v12 = p.NewBranchOrdinary(rt.ListKind, x3, p.Kids(x4))
+	v12 = p.NewBranchOrdinary(rt.ListKind, p.At(x3), p.At(p.Pos), p.Kids(x4))
 	p.SetCapture(1, v12)
 	return nil, true
 fail:
@@ -1862,7 +1862,7 @@ L3:
 			p.RunWalked(2, x5)
 		}
 	}
-	v9 = p.NewTerminalOrdinary(x1, p.Text(x1, p.Pos))
+	v9 = p.NewTerminalOrdinary(p.At(x1), p.At(p.Pos), p.Text(x1, p.Pos))
 	return v9, true
 fail:
 	return nil, false
@@ -1958,7 +1958,7 @@ func e29(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 L5:
 	p.Reset(x4)
 L6:
-	v9 = p.NewTerminalOrdinary(x1, p.Text(x1, p.Pos))
+	v9 = p.NewTerminalOrdinary(p.At(x1), p.At(p.Pos), p.Text(x1, p.Pos))
 	return v9, true
 fail:
 	return nil, false
@@ -2059,7 +2059,7 @@ func e33(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 			p.RunWalked(3, x3)
 		}
 	}
-	v15 = p.NewTerminalOrdinary(x1, p.Text(x1, p.Pos))
+	v15 = p.NewTerminalOrdinary(p.At(x1), p.At(p.Pos), p.Text(x1, p.Pos))
 	return v15, true
 }
 
@@ -2111,7 +2111,7 @@ L9:
 	p.LookEnd(false)
 	p.Silent--
 	p.Reset(x8)
-	v10 = p.NewTerminalOrdinary(x1, p.Text(x1, p.Pos))
+	v10 = p.NewTerminalOrdinary(p.At(x1), p.At(p.Pos), p.Text(x1, p.Pos))
 	return v10, true
 fail:
 	return nil, false
@@ -2149,7 +2149,7 @@ func e40(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 		x14 = p.Pos
 		p.Pos += x35
 		p.Units += uint64(1 + (x35-1)&p.WideMask)
-		v15 = p.NewTerminalOrdinary(x14, p.Text(x14, p.Pos))
+		v15 = p.NewTerminalOrdinary(p.At(x14), p.At(p.Pos), p.Text(x14, p.Pos))
 		v8 = v15
 		goto L9
 	L12:
@@ -2166,7 +2166,7 @@ func e40(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 		} else if _, ok = p.MatchLiteralLogical(lit37, "//", 31, false); !ok {
 			goto L17
 		}
-		v21 = p.NewTerminalOrdinary(x20, "//")
+		v21 = p.NewTerminalOrdinary(p.At(x20), p.At(p.Pos), "//")
 		x19 = append(x19, v21)
 		x22, x24, x23 = p.Pos, len(p.KidStack), 0
 		for {
@@ -2182,7 +2182,7 @@ func e40(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 			x27 = p.Pos
 			p.Pos += size
 			p.Units += uint64(1 + (size-1)&p.WideMask)
-			v28 = p.NewTerminalOrdinary(x27, p.Text(x27, p.Pos))
+			v28 = p.NewTerminalOrdinary(p.At(x27), p.At(p.Pos), p.Text(x27, p.Pos))
 			v29 = p.ScopeValue(sh38, v28, x25.Pos)
 			p.KidStack = append(p.KidStack, v29)
 			x23++
@@ -2194,9 +2194,9 @@ func e40(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 			p.Reset(x25)
 			break
 		}
-		v30 = p.NewBranchOrdinary(rt.ListKind, x22, p.ScanKids(10, x22, x24, x23))
+		v30 = p.NewBranchOrdinary(rt.ListKind, p.At(x22), p.At(p.Pos), p.ScanKids(10, x22, x24, x23))
 		x19 = append(x19, v30)
-		v31 = p.NewBranchOrdinary(rt.SeqKind, x18, x19)
+		v31 = p.NewBranchOrdinary(rt.SeqKind, p.At(x18), p.At(p.Pos), x19)
 		v32, _ = p.ShapeSingle(sh39, v31, x7.Pos)
 		v8 = v32
 		goto L9
@@ -2220,12 +2220,12 @@ func e40(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 		break
 	}
 	if x3 {
-		v34 = p.NewBranchOrdinary(rt.ListKind, x1, p.SkipKids())
+		v34 = p.NewBranchOrdinary(rt.ListKind, p.At(x1), p.At(p.Pos), p.SkipKids())
 	} else {
 		if p.Pos-x1 >= rt.RunHotSpan {
 			p.RunWalked(4, x1)
 		}
-		v34 = p.NewBranchOrdinary(rt.ListKind, x1, p.Kids(x2))
+		v34 = p.NewBranchOrdinary(rt.ListKind, p.At(x1), p.At(p.Pos), p.Kids(x2))
 	}
 	return v34, true
 }
@@ -2360,7 +2360,7 @@ func e66(p *rt.Parser) (*sxirvalue.Node, bool) {
 	} else if _, ok = p.MatchLiteralLogical(lit64, "?", 35, false); !ok {
 		goto fail
 	}
-	v4 = p.NewTerminalOrdinary(x3, "?")
+	v4 = p.NewTerminalOrdinary(p.At(x3), p.At(p.Pos), "?")
 	x2 = append(x2, v4)
 	if v6, ok = p.Call(rules[14], 0); !ok {
 		goto fail
@@ -2378,9 +2378,9 @@ func e66(p *rt.Parser) (*sxirvalue.Node, bool) {
 	} else if _, ok = p.MatchLiteralLogical(lit65, ":", 36, false); !ok {
 		goto fail
 	}
-	v9 = p.NewTerminalOrdinary(x8, ":")
+	v9 = p.NewTerminalOrdinary(p.At(x8), p.At(p.Pos), ":")
 	x2 = append(x2, v9)
-	v10 = p.NewBranchOrdinary(rt.SeqKind, x1, x2)
+	v10 = p.NewBranchOrdinary(rt.SeqKind, p.At(x1), p.At(p.Pos), x2)
 	return v10, true
 fail:
 	return nil, false
@@ -2653,7 +2653,7 @@ func e87(p *rt.Parser) (*sxirvalue.Node, bool) {
 	} else if _, ok = p.MatchLiteralLogical(lit16, "(", 15, false); !ok {
 		goto fail
 	}
-	v4 = p.NewTerminalOrdinary(x3, "(")
+	v4 = p.NewTerminalOrdinary(p.At(x3), p.At(p.Pos), "(")
 	x2 = append(x2, v4)
 	x6 = p.Mark()
 	if v10, ok = p.Call(rules[15], 0); !ok {
@@ -2678,9 +2678,9 @@ L9:
 	} else if _, ok = p.MatchLiteralLogical(lit17, ")", 16, false); !ok {
 		goto fail
 	}
-	v13 = p.NewTerminalOrdinary(x12, ")")
+	v13 = p.NewTerminalOrdinary(p.At(x12), p.At(p.Pos), ")")
 	x2 = append(x2, v13)
-	v14 = p.NewBranchOrdinary(rt.SeqKind, x1, x2)
+	v14 = p.NewBranchOrdinary(rt.SeqKind, p.At(x1), p.At(p.Pos), x2)
 	return v14, true
 fail:
 	return nil, false
@@ -2700,7 +2700,7 @@ func e88(p *rt.Parser) (*sxirvalue.Node, bool) {
 	} else if _, ok = p.MatchLiteralLogical(lit61, "[", 33, false); !ok {
 		goto fail
 	}
-	v4 = p.NewTerminalOrdinary(x3, "[")
+	v4 = p.NewTerminalOrdinary(p.At(x3), p.At(p.Pos), "[")
 	x2 = append(x2, v4)
 	if v6, ok = p.Call(rules[14], 0); !ok {
 		goto fail
@@ -2718,9 +2718,9 @@ func e88(p *rt.Parser) (*sxirvalue.Node, bool) {
 	} else if _, ok = p.MatchLiteralLogical(lit62, "]", 34, false); !ok {
 		goto fail
 	}
-	v9 = p.NewTerminalOrdinary(x8, "]")
+	v9 = p.NewTerminalOrdinary(p.At(x8), p.At(p.Pos), "]")
 	x2 = append(x2, v9)
-	v10 = p.NewBranchOrdinary(rt.SeqKind, x1, x2)
+	v10 = p.NewBranchOrdinary(rt.SeqKind, p.At(x1), p.At(p.Pos), x2)
 	return v10, true
 fail:
 	return nil, false
@@ -2740,7 +2740,7 @@ func e89(p *rt.Parser) (*sxirvalue.Node, bool) {
 	} else if _, ok = p.MatchLiteralLogical(lit28, ".", 26, false); !ok {
 		goto fail
 	}
-	v4 = p.NewTerminalOrdinary(x3, ".")
+	v4 = p.NewTerminalOrdinary(p.At(x3), p.At(p.Pos), ".")
 	x2 = append(x2, v4)
 	if v5, ok = r30(p); !ok {
 		goto fail
@@ -2751,7 +2751,7 @@ func e89(p *rt.Parser) (*sxirvalue.Node, bool) {
 	}
 	p.SetCapture(0, v7)
 	x2 = append(x2, v7)
-	v8 = p.NewBranchOrdinary(rt.SeqKind, x1, x2)
+	v8 = p.NewBranchOrdinary(rt.SeqKind, p.At(x1), p.At(p.Pos), x2)
 	return v8, true
 fail:
 	return nil, false
