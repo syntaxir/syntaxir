@@ -667,7 +667,7 @@ func e3(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 	if x5 {
 		p.ResumeFinish(x6)
 	}
-	v14 = p.NewBranch(rt.ListKind, x1, p.Kids(x2))
+	v14 = p.NewBranch(rt.ListKind, p.At(x1), p.At(p.Pos), p.Kids(x2))
 	p.SetCapture(0, v14)
 	return nil, true
 }
@@ -1236,7 +1236,7 @@ func e21(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 	if x7 {
 		p.ResumeFinish(x8)
 	}
-	v16 = p.NewBranch(rt.ListKind, x3, p.Kids(x4))
+	v16 = p.NewBranch(rt.ListKind, p.At(x3), p.At(p.Pos), p.Kids(x4))
 	p.SetCapture(1, v16)
 	return nil, true
 fail:
@@ -1359,7 +1359,7 @@ func e25(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 	if x7 {
 		p.ResumeFinish(x8)
 	}
-	v16 = p.NewBranch(rt.ListKind, x3, p.Kids(x4))
+	v16 = p.NewBranch(rt.ListKind, p.At(x3), p.At(p.Pos), p.Kids(x4))
 	p.SetCapture(1, v16)
 	return nil, true
 fail:
@@ -1458,7 +1458,7 @@ L3:
 			p.RunWalked(2, x7)
 		}
 	}
-	v13 = p.NewTerminal(x1, p.Text(x1, p.Pos))
+	v13 = p.NewTerminal(p.At(x1), p.At(p.Pos), p.Text(x1, p.Pos))
 	return v13, true
 fail:
 	return nil, false
@@ -1562,7 +1562,7 @@ func e29(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 L5:
 	p.Reset(x4)
 L6:
-	v9 = p.NewTerminal(x1, p.Text(x1, p.Pos))
+	v9 = p.NewTerminal(p.At(x1), p.At(p.Pos), p.Text(x1, p.Pos))
 	return v9, true
 fail:
 	return nil, false
@@ -1708,7 +1708,7 @@ func e33(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 			p.RunWalked(3, x5)
 		}
 	}
-	v19 = p.NewTerminal(x1, p.Text(x1, p.Pos))
+	v19 = p.NewTerminal(p.At(x1), p.At(p.Pos), p.Text(x1, p.Pos))
 	return v19, true
 }
 
@@ -1760,7 +1760,7 @@ L9:
 	p.LookEnd(false)
 	p.Silent--
 	p.Reset(x8)
-	v10 = p.NewTerminal(x1, p.Text(x1, p.Pos))
+	v10 = p.NewTerminal(p.At(x1), p.At(p.Pos), p.Text(x1, p.Pos))
 	return v10, true
 fail:
 	return nil, false
@@ -1829,7 +1829,7 @@ func e40(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 		x18 = p.Pos
 		p.Pos += size
 		p.Units += uint64(1 + (size-1)&p.WideMask)
-		v19 = p.NewTerminal(x18, p.Text(x18, p.Pos))
+		v19 = p.NewTerminal(p.At(x18), p.At(p.Pos), p.Text(x18, p.Pos))
 		v12 = v19
 		goto L13
 	L17:
@@ -1848,7 +1848,7 @@ func e40(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 		} else if _, ok = p.MatchLiteralLogical(lit37, "//", 31, false); !ok {
 			goto L21
 		}
-		v25 = p.NewTerminal(x24, "//")
+		v25 = p.NewTerminal(p.At(x24), p.At(p.Pos), "//")
 		x23 = append(x23, v25)
 		x26, x28, x27 = p.Pos, len(p.KidStack), 0
 		x29 = p.ResumeOn()
@@ -1886,7 +1886,7 @@ func e40(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 			x35 = p.Pos
 			p.Pos += size
 			p.Units += uint64(1 + (size-1)&p.WideMask)
-			v36 = p.NewTerminal(x35, p.Text(x35, p.Pos))
+			v36 = p.NewTerminal(p.At(x35), p.At(p.Pos), p.Text(x35, p.Pos))
 			v37 = p.ScopeValue(sh38, v36, x33.Pos)
 			if x29 {
 				p.ResumeEnd(x30, true, v37)
@@ -1908,12 +1908,12 @@ func e40(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 			p.ResumeFinish(x30)
 		}
 		if x29 {
-			v38 = p.NewBranch(rt.ListKind, x26, p.Kids(x28))
+			v38 = p.NewBranch(rt.ListKind, p.At(x26), p.At(p.Pos), p.Kids(x28))
 		} else {
-			v38 = p.NewBranch(rt.ListKind, x26, p.ScanKids(10, x26, x28, x27))
+			v38 = p.NewBranch(rt.ListKind, p.At(x26), p.At(p.Pos), p.ScanKids(10, x26, x28, x27))
 		}
 		x23 = append(x23, v38)
-		v39 = p.NewBranch(rt.SeqKind, x22, x23)
+		v39 = p.NewBranch(rt.SeqKind, p.At(x22), p.At(p.Pos), x23)
 		v40, _ = p.ShapeSingle(sh39, v39, x11.Pos)
 		v12 = v40
 		goto L13
@@ -1946,14 +1946,14 @@ func e40(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 		p.ResumeFinish(x4)
 	}
 	if x5 {
-		v42 = p.NewBranch(rt.ListKind, x1, p.SkipKids())
+		v42 = p.NewBranch(rt.ListKind, p.At(x1), p.At(p.Pos), p.SkipKids())
 	} else {
 		if !x3 {
 			if p.Pos-x1 >= rt.RunHotSpan {
 				p.RunWalked(4, x1)
 			}
 		}
-		v42 = p.NewBranch(rt.ListKind, x1, p.Kids(x2))
+		v42 = p.NewBranch(rt.ListKind, p.At(x1), p.At(p.Pos), p.Kids(x2))
 	}
 	return v42, true
 }
@@ -2545,7 +2545,7 @@ func e75(p *rt.Parser) (*sxirvalue.Node, bool) {
 	} else if _, ok = p.MatchLiteralLogical(lit73, "?", 35, false); !ok {
 		goto fail
 	}
-	v4 = p.NewTerminal(x3, "?")
+	v4 = p.NewTerminal(p.At(x3), p.At(p.Pos), "?")
 	x2 = append(x2, v4)
 	if v6, ok = p.Call(rules[14], 0); !ok {
 		goto fail
@@ -2563,9 +2563,9 @@ func e75(p *rt.Parser) (*sxirvalue.Node, bool) {
 	} else if _, ok = p.MatchLiteralLogical(lit74, ":", 36, false); !ok {
 		goto fail
 	}
-	v9 = p.NewTerminal(x8, ":")
+	v9 = p.NewTerminal(p.At(x8), p.At(p.Pos), ":")
 	x2 = append(x2, v9)
-	v10 = p.NewBranch(rt.SeqKind, x1, x2)
+	v10 = p.NewBranch(rt.SeqKind, p.At(x1), p.At(p.Pos), x2)
 	return v10, true
 fail:
 	return nil, false
@@ -2582,7 +2582,7 @@ func e77(p *rt.Parser) (*sxirvalue.Node, bool) {
 	} else if _, ok = p.MatchLiteralLogical(lit76, "||", 37, false); !ok {
 		goto fail
 	}
-	v2 = p.NewTerminal(x1, "||")
+	v2 = p.NewTerminal(p.At(x1), p.At(p.Pos), "||")
 	return v2, true
 fail:
 	return nil, false
@@ -2599,7 +2599,7 @@ func e79(p *rt.Parser) (*sxirvalue.Node, bool) {
 	} else if _, ok = p.MatchLiteralLogical(lit78, "&&", 38, false); !ok {
 		goto fail
 	}
-	v2 = p.NewTerminal(x1, "&&")
+	v2 = p.NewTerminal(p.At(x1), p.At(p.Pos), "&&")
 	return v2, true
 fail:
 	return nil, false
@@ -2622,7 +2622,7 @@ func e86(p *rt.Parser) (*sxirvalue.Node, bool) {
 	} else if _, ok = p.MatchLiteralLogical(lit80, "==", 39, false); !ok {
 		goto L5
 	}
-	v7 = p.NewTerminal(x6, "==")
+	v7 = p.NewTerminal(p.At(x6), p.At(p.Pos), "==")
 	v2 = v7
 	goto L3
 L5:
@@ -2639,7 +2639,7 @@ L4:
 	} else if _, ok = p.MatchLiteralLogical(lit81, "!=", 40, false); !ok {
 		goto L9
 	}
-	v11 = p.NewTerminal(x10, "!=")
+	v11 = p.NewTerminal(p.At(x10), p.At(p.Pos), "!=")
 	v2 = v11
 	goto L3
 L9:
@@ -2656,7 +2656,7 @@ L8:
 	} else if _, ok = p.MatchLiteralLogical(lit82, "<=", 41, false); !ok {
 		goto L13
 	}
-	v15 = p.NewTerminal(x14, "<=")
+	v15 = p.NewTerminal(p.At(x14), p.At(p.Pos), "<=")
 	v2 = v15
 	goto L3
 L13:
@@ -2673,7 +2673,7 @@ L12:
 	} else if _, ok = p.MatchLiteralLogical(lit83, ">=", 42, false); !ok {
 		goto L17
 	}
-	v19 = p.NewTerminal(x18, ">=")
+	v19 = p.NewTerminal(p.At(x18), p.At(p.Pos), ">=")
 	v2 = v19
 	goto L3
 L17:
@@ -2690,7 +2690,7 @@ L16:
 	} else if _, ok = p.MatchLiteralLogical(lit84, "<", 43, false); !ok {
 		goto L21
 	}
-	v23 = p.NewTerminal(x22, "<")
+	v23 = p.NewTerminal(p.At(x22), p.At(p.Pos), "<")
 	v2 = v23
 	goto L3
 L21:
@@ -2707,7 +2707,7 @@ L20:
 	} else if _, ok = p.MatchLiteralLogical(lit85, ">", 44, false); !ok {
 		goto L25
 	}
-	v27 = p.NewTerminal(x26, ">")
+	v27 = p.NewTerminal(p.At(x26), p.At(p.Pos), ">")
 	v2 = v27
 	goto L3
 L25:
@@ -2737,7 +2737,7 @@ func e89(p *rt.Parser) (*sxirvalue.Node, bool) {
 	} else if _, ok = p.MatchLiteralLogical(lit87, "+", 45, false); !ok {
 		goto L5
 	}
-	v7 = p.NewTerminal(x6, "+")
+	v7 = p.NewTerminal(p.At(x6), p.At(p.Pos), "+")
 	v2 = v7
 	goto L3
 L5:
@@ -2754,7 +2754,7 @@ L4:
 	} else if _, ok = p.MatchLiteralLogical(lit88, "-", 46, false); !ok {
 		goto L9
 	}
-	v11 = p.NewTerminal(x10, "-")
+	v11 = p.NewTerminal(p.At(x10), p.At(p.Pos), "-")
 	v2 = v11
 	goto L3
 L9:
@@ -2784,7 +2784,7 @@ func e93(p *rt.Parser) (*sxirvalue.Node, bool) {
 	} else if _, ok = p.MatchLiteralLogical(lit90, "*", 47, false); !ok {
 		goto L5
 	}
-	v7 = p.NewTerminal(x6, "*")
+	v7 = p.NewTerminal(p.At(x6), p.At(p.Pos), "*")
 	v2 = v7
 	goto L3
 L5:
@@ -2801,7 +2801,7 @@ L4:
 	} else if _, ok = p.MatchLiteralLogical(lit91, "/", 48, false); !ok {
 		goto L9
 	}
-	v11 = p.NewTerminal(x10, "/")
+	v11 = p.NewTerminal(p.At(x10), p.At(p.Pos), "/")
 	v2 = v11
 	goto L3
 L9:
@@ -2818,7 +2818,7 @@ L8:
 	} else if _, ok = p.MatchLiteralLogical(lit92, "%", 49, false); !ok {
 		goto L13
 	}
-	v15 = p.NewTerminal(x14, "%")
+	v15 = p.NewTerminal(p.At(x14), p.At(p.Pos), "%")
 	v2 = v15
 	goto L3
 L13:
@@ -2848,7 +2848,7 @@ func e95(p *rt.Parser) (*sxirvalue.Node, bool) {
 	} else if _, ok = p.MatchLiteralLogical(lit88, "-", 46, false); !ok {
 		goto L5
 	}
-	v7 = p.NewTerminal(x6, "-")
+	v7 = p.NewTerminal(p.At(x6), p.At(p.Pos), "-")
 	v2 = v7
 	goto L3
 L5:
@@ -2865,7 +2865,7 @@ L4:
 	} else if _, ok = p.MatchLiteralLogical(lit94, "!", 50, false); !ok {
 		goto L9
 	}
-	v11 = p.NewTerminal(x10, "!")
+	v11 = p.NewTerminal(p.At(x10), p.At(p.Pos), "!")
 	v2 = v11
 	goto L3
 L9:
@@ -2893,7 +2893,7 @@ func e96(p *rt.Parser) (*sxirvalue.Node, bool) {
 	} else if _, ok = p.MatchLiteralLogical(lit16, "(", 15, false); !ok {
 		goto fail
 	}
-	v4 = p.NewTerminal(x3, "(")
+	v4 = p.NewTerminal(p.At(x3), p.At(p.Pos), "(")
 	x2 = append(x2, v4)
 	x6 = p.Mark()
 	if v10, ok = p.Call(rules[15], 0); !ok {
@@ -2918,9 +2918,9 @@ L9:
 	} else if _, ok = p.MatchLiteralLogical(lit17, ")", 16, false); !ok {
 		goto fail
 	}
-	v13 = p.NewTerminal(x12, ")")
+	v13 = p.NewTerminal(p.At(x12), p.At(p.Pos), ")")
 	x2 = append(x2, v13)
-	v14 = p.NewBranch(rt.SeqKind, x1, x2)
+	v14 = p.NewBranch(rt.SeqKind, p.At(x1), p.At(p.Pos), x2)
 	return v14, true
 fail:
 	return nil, false
@@ -2940,7 +2940,7 @@ func e97(p *rt.Parser) (*sxirvalue.Node, bool) {
 	} else if _, ok = p.MatchLiteralLogical(lit70, "[", 33, false); !ok {
 		goto fail
 	}
-	v4 = p.NewTerminal(x3, "[")
+	v4 = p.NewTerminal(p.At(x3), p.At(p.Pos), "[")
 	x2 = append(x2, v4)
 	if v6, ok = p.Call(rules[14], 0); !ok {
 		goto fail
@@ -2958,9 +2958,9 @@ func e97(p *rt.Parser) (*sxirvalue.Node, bool) {
 	} else if _, ok = p.MatchLiteralLogical(lit71, "]", 34, false); !ok {
 		goto fail
 	}
-	v9 = p.NewTerminal(x8, "]")
+	v9 = p.NewTerminal(p.At(x8), p.At(p.Pos), "]")
 	x2 = append(x2, v9)
-	v10 = p.NewBranch(rt.SeqKind, x1, x2)
+	v10 = p.NewBranch(rt.SeqKind, p.At(x1), p.At(p.Pos), x2)
 	return v10, true
 fail:
 	return nil, false
@@ -2980,7 +2980,7 @@ func e98(p *rt.Parser) (*sxirvalue.Node, bool) {
 	} else if _, ok = p.MatchLiteralLogical(lit28, ".", 26, false); !ok {
 		goto fail
 	}
-	v4 = p.NewTerminal(x3, ".")
+	v4 = p.NewTerminal(p.At(x3), p.At(p.Pos), ".")
 	x2 = append(x2, v4)
 	if v5, ok = p.Call(rules[30], 0); !ok {
 		goto fail
@@ -2991,7 +2991,7 @@ func e98(p *rt.Parser) (*sxirvalue.Node, bool) {
 	}
 	p.SetCapture(0, v7)
 	x2 = append(x2, v7)
-	v8 = p.NewBranch(rt.SeqKind, x1, x2)
+	v8 = p.NewBranch(rt.SeqKind, p.At(x1), p.At(p.Pos), x2)
 	return v8, true
 fail:
 	return nil, false

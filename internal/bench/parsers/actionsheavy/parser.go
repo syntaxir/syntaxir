@@ -492,7 +492,7 @@ func e2(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 		p.Reset(x5)
 		break
 	}
-	v9 = p.NewBranchOrdinary(rt.ListKind, x2, p.Kids(x3))
+	v9 = p.NewBranchOrdinary(rt.ListKind, p.At(x2), p.At(p.Pos), p.Kids(x3))
 	p.SetCapture(0, v9)
 	if !p.AtEndBatchOrdinary() {
 		p.Expect(p.Pos, rt.IdEndInput)
@@ -554,12 +554,12 @@ func e5(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 		goto fail
 	}
 	if x4 {
-		v10 = p.NewBranchOrdinary(rt.ListKind, x2, p.SkipKids())
+		v10 = p.NewBranchOrdinary(rt.ListKind, p.At(x2), p.At(p.Pos), p.SkipKids())
 	} else {
 		if p.Pos-x2 >= rt.RunHotSpan {
 			p.RunWalked(1, x2)
 		}
-		v10 = p.NewBranchOrdinary(rt.ListKind, x2, p.Kids(x3))
+		v10 = p.NewBranchOrdinary(rt.ListKind, p.At(x2), p.At(p.Pos), p.Kids(x3))
 	}
 	p.SetCapture(0, v10)
 	if p.Pos < len(p.Src) && p.Src[p.Pos] == 59 {
@@ -602,7 +602,7 @@ func e7(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 		x9 = p.Pos
 		p.Pos += size
 		p.Units += uint64(1 + (size-1)&p.WideMask)
-		v10 = p.NewTerminalOrdinary(x9, p.Text(x9, p.Pos))
+		v10 = p.NewTerminalOrdinary(p.At(x9), p.At(p.Pos), p.Text(x9, p.Pos))
 		v11 = p.ScopeValue(sh1, v10, x7.Pos)
 		p.KidStack = append(p.KidStack, v11)
 		x5++
@@ -618,7 +618,7 @@ func e7(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 		p.DropKids(x6)
 		goto fail
 	}
-	v12 = p.NewBranchOrdinary(rt.ListKind, x4, p.ScanKids(3, x4, x6, x5))
+	v12 = p.NewBranchOrdinary(rt.ListKind, p.At(x4), p.At(p.Pos), p.ScanKids(3, x4, x6, x5))
 	p.SetCapture(0, v12)
 	x2 = append(x2, v12)
 	x13 = p.Pos
@@ -628,9 +628,9 @@ func e7(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 	} else if _, ok = p.MatchLiteralLogical(lit6, " ", 8, false); !ok {
 		goto fail
 	}
-	v14 = p.NewTerminalOrdinary(x13, " ")
+	v14 = p.NewTerminalOrdinary(p.At(x13), p.At(p.Pos), " ")
 	x2 = append(x2, v14)
-	v15 = p.NewBranchOrdinary(rt.SeqKind, x1, x2)
+	v15 = p.NewBranchOrdinary(rt.SeqKind, p.At(x1), p.At(p.Pos), x2)
 	return v15, true
 fail:
 	return nil, false
