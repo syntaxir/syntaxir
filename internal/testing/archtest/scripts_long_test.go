@@ -1441,6 +1441,14 @@ func TestBenchlockSharedBehindDrainingExclusive(t *testing.T) {
 // that the probe never reads it half written.
 func powerProbe(t *testing.T, env []string) ([]string, func(source string, charge int)) {
 	t.Helper()
+	env, set, _ := countedPowerProbe(t, env)
+	return env, set
+}
+
+// countedPowerProbe is powerProbe that also returns the number of times the probe was read, so that
+// a test can wait for a check of benchlock.sh to have happened before it changes the power.
+func countedPowerProbe(t *testing.T, env []string) ([]string, func(source string, charge int), func() int) {
+	t.Helper()
 	dir := t.TempDir()
 	file := filepath.Join(dir, "batt")
 	set := func(source string, charge int) {
@@ -1458,7 +1466,11 @@ func powerProbe(t *testing.T, env []string) ([]string, func(source string, charg
 		}
 	}
 	set("AC Power", 100)
-	return append(env, "SXIR_POWER_CMD=cat "+file), set
+	reads := func() int {
+		b, _ := os.ReadFile(file + ".n")
+		return len(b)
+	}
+	return append(env, "SXIR_POWER_CMD=printf x >> '"+file+".n'; cat '"+file+"'"), set, reads
 }
 
 // runBenchlock runs benchlock.sh to its end and returns its exit status and its standard error.
@@ -1639,7 +1651,7 @@ func TestBenchlockPowerGuard(t *testing.T) {
 	// lead starts a timed job with a lead longer than the test and returns it, its standard error and
 	// the probe, once the job holds the lock in its lead.
 	lead := func(t *testing.T, state string, extra ...string) (*exec.Cmd, *strings.Builder, func(string, int), string) {
-		env, set := powerProbe(t, append(scriptEnv(t, state), extra...))
+		env, set, reads := countedPowerProbe(t, append(scriptEnv(t, state), extra...))
 		work, run := overlapWork(t)
 		var stderr strings.Builder
 		x := exec.Command("bash", scriptPath(t, "benchlock.sh"), "timed", work, run, "x", "0")
@@ -1650,7 +1662,9 @@ func TestBenchlockPowerGuard(t *testing.T) {
 		}
 		t.Cleanup(func() { _ = x.Process.Kill() })
 		for begin := time.Now(); ; time.Sleep(20 * time.Millisecond) {
-			if _, err := os.Stat(filepath.Join(state, "benchlock", "owner")); err == nil {
+			// The lock is taken, and the power checked when the job queued and once it was admitted:
+			// the lead has begun, so a change of the power from now on reaches the lead.
+			if _, err := os.Stat(filepath.Join(state, "benchlock", "owner")); err == nil && reads() >= 2 {
 				break
 			}
 			if time.Since(begin) > 20*time.Second {
