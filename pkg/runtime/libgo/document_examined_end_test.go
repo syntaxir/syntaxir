@@ -12,7 +12,8 @@ import (
 // examinedEndCases are the cases of the tests of the examined end of terminals: the literal a call
 // of main compares at the position after skip characters of the input, the input, and the end that
 // the entry of the comparison records in each unit: one past the first unit that differs from the
-// literal, or one past the end of the input, and the position after the literal when it matches.
+// literal, or one past the end of the input, and the position after the literal when it matches, as
+// a position in code points and as an offset in bytes.
 var examinedEndCases = []struct {
 	literal, input string
 	skip           int
@@ -62,19 +63,26 @@ func TestPrivateDocumentLiteralExaminedEnd(t *testing.T) {
 				}
 				d := testDocumentState(main, c.input, unit)
 				d.parse(parseOptions{unit: unit, maxDepth: defaultMaxDepth})
-				at, want := 0, c.codePoints
-				if unit == sxirinput.Bytes {
-					at, want = len(c.input[:min(len(c.input), skipBytes(c.input, c.skip))]), c.bytes
-				} else {
-					at = c.skip
+				// The memo holds offsets. In code points an end examines the character before the
+				// position that the case gives: its offset lies after the start of that character and
+				// at most at its end, which an edit, at a boundary, cannot tell apart.
+				at, lo, want := skipBytes(c.input, c.skip), c.bytes-1, c.bytes
+				if unit == sxirinput.CodePoints {
+					lo, want = offsetOfPosition(c.input, c.codePoints-1), offsetOfPosition(c.input, c.codePoints)
 				}
 				e := d.memo.get(lit.Id, at, 0, nil)
-				if e == nil || int(e.examined) != want {
-					t.Fatalf("entry = %+v, want examined %d", e, want)
+				if e == nil || int(e.examined) <= lo || int(e.examined) > want {
+					t.Fatalf("entry = %+v, want examined in (%d, %d]", e, lo, want)
 				}
 			})
 		}
 	}
+}
+
+// offsetOfPosition returns the offset of the position pos of s, a position past its end as far past
+// the end of its offsets.
+func offsetOfPosition(s string, pos int) int {
+	return skipBytes(s, pos) + max(0, pos-utf8.RuneCountInString(s))
 }
 
 // skipBytes returns the offset in s after n characters.

@@ -51,7 +51,10 @@ func lazyInputUnits(s string) (uint64, bool) {
 	if len(s) <= defaultBudgetFloor/defaultBudgetPerUnit {
 		return uint64(len(s)), false
 	}
-	return (uint64(len(s)) + utf8.UTFMax - 1) / utf8.UTFMax, true
+	lower := (uint64(len(s)) + utf8.UTFMax - 1) / utf8.UTFMax
+	// The count lies between the bound and the byte length: where both give the same budget, so does
+	// the count, and nothing is pending.
+	return lower, defaultBudget(lower) != defaultBudget(uint64(len(s)))
 }
 
 // limitsDisabled reports whether l needs no control: Compute and Memory are zero or Unlimited. Input is
