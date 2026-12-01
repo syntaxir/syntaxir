@@ -301,8 +301,10 @@ when all of these hold:
    failure there would reset to `Q`'s start and then continue after `Q`. For each repetition `Q` on the path, other
    than `R`, the iteration that contains the path is at least the `min(Q)`-th: inside an earlier iteration the end of
    `R`'s iteration is not a commit point, because a later iteration of `Q` that fails would fail `Q` below its
-   minimum and reset to its start. An optional has minimum 0. The loop of `Q` keeps its count of iterations anyway,
-   so the test costs a comparison at the commit point. This keeps every commit point inside `*`, `+`, `?` and
+   minimum and reset to its start. An optional has minimum 0. The test is trivially true for `*`, `?` and `+`, whose
+   minimum is at most 1, so their loops need no count for it; only `#repeat(n, m)` with `n` of 2 or more needs one,
+   and its loop counts its iterations already to enforce the minimum, so the test is a comparison of that count
+   (Bytecode). This keeps every commit point inside `*`, `+`, `?` and
    `#repeat(n, m)` with `n` at most 1, and inside a larger minimum all but those of its first `n − 1` iterations;
    requiring every minimum on the path to be at most 1 instead would drop those later commit points too, which are
    most of the commit points of such a repetition.
@@ -313,9 +315,10 @@ when all of these hold:
    missing-token insertion would insert at `s` and continue after; the condition is the same in every mode of the
    parse, so the analysis is one. Let `F` be the union of the characters that the first terminals of the later
    alternatives match and `k` the longest of those terminals in offsets. The **first characters** of the taken
-   alternative are the characters that its first terminals can match, computed with every predicate ignored and
-   every nullable item letting in the first characters of the item after it; this over-approximates the characters
-   that it can consume at `s`. They are disjoint from `F`. If the taken alternative consumed nothing before the
+   alternative are the characters that its first terminals can match, computed with every predicate ignored, every
+   `#missing` terminal counted as nullable in every mode (an insertion consumes nothing), and every nullable item
+   letting in the first characters of the item after it; this over-approximates the characters that it can consume
+   at `s`. They are disjoint from `F`. If the taken alternative consumed nothing before the
    commit point, the commit point is `s` and nothing below `s` is dropped; otherwise it consumed the character at
    `s`, which therefore lies outside `F`. If the taken alternative fails after the commit, each later one is
    evaluated at `s` and fails at its first terminal, reading only `[s, s + k)`. The parser keeps those `k` offsets,
@@ -334,8 +337,9 @@ start rule's action and the inline actions after the repetition unrestricted, be
 them, and an ordinary parse does. `rule main = xs:rec* #stream => text($xs)` has no commit site.
 
 The analysis is a static fact of the grammar, reported with the grammar's other analyses (`sxir check`), so a user
-sees whether a parse from a reader keeps its input bounded. A call carries whether its frame is committed only at the
-few call sites at committed places; other calls are not committed and pay nothing.
+sees whether a parse from a reader keeps its input bounded. Only the call sites at committed places can make a
+committed call; whether a given call is committed is decided when it is made, from the caller's frame and, under a
+`#repeat` with a minimum of 2 or more, from the test of condition 2. Other call sites never commit and pay nothing.
 
 **Why nothing below a commit point is read again.** At a commit point `c` of `R`, the evaluations open are the
 committed frames and, in each, the expressions on the path to `R`:
@@ -391,14 +395,17 @@ reset, a memo store or lookup, or a text below the base and outside what the anc
 error of invalid bytecode, as a text before the commit point of a stream does today, and never reads out of range.
 Reads need no test of their own for it: a read already tests its offset against the end of the window, and in a
 reader parse that test is one unsigned comparison of the offset less the base with the window's length, which an
-offset below the base also fails. The slow path that follows tells the three cases apart: below the base, it reads
-the kept offsets of the anchor or ends the parse; past the window, it asks for more input or finds its end. Resets,
-memo accesses and texts compare with the base on their own paths. A parser generated from a grammar never ends that
+offset below the base also fails. A test for `k` units at once, as a fixed literal makes, is written without
+overflow as `len ≥ k` and `off − base ≤ len − k` in unsigned arithmetic, never as `off − base + k ≤ len`, which
+wraps for an offset just below the base; TypeScript takes the difference as unsigned with `>>> 0`. The slow path
+that follows tells the three cases apart: below the base, it reads the kept offsets of the anchor or ends the parse;
+past the window, it asks for more input or finds its end. Resets, memo accesses and texts compare with the base on their own paths. A parser generated from a grammar never ends that
 way, by the theorem.
 
 **What it bounds.** The window holds the input from the last commit point to the furthest offset read and the
 index blocks over it, plus the anchors: per anchor its offset, position, line and column, for a choice at most `k`
-kept offsets, and the table entries at its offset, at most a constant of the grammar. Their number is bounded by the
+kept offsets, and the table entries at its offset, at most one per rule and memo key, so at most the number of calls
+made at that offset. Their number is bounded by the
 depth of the committed paths. The tree, the typed values and recovered errors are the parse's result and grow with
 the input, as in a parse of a string; a recognition, a typed parse with small values, or a parse that keeps few nodes
 stays within the window.
@@ -472,17 +479,31 @@ The ISA and the module format change, with new versions of both and of the libra
 
 - The advance after a literal or a fused scan carries an offset length and a unit length.
 - `COMMIT` marks a commit point at the end of an iteration of a commit site. In a committed frame it moves the
-  watermark; elsewhere it does nothing.
+  watermark; elsewhere it does nothing. Its operand is a guard register or none: with a guard, it commits only when
+  the guard holds.
+- The guard is written by `MINREACHED`, which sets it to whether every `#repeat` with a minimum of 2 or more on the
+  path within the body has reached its minimum: the conjunction of comparisons of their counters, written by the
+  compiler at the start of each iteration of such a repetition. The callee of a call cannot see the caller's
+  counters, so the caller tests them.
 - `ANCHOR` and `UNANCHOR` record and release an anchor: the start of an expression on a committed path, or a choice's
   start with its kept length.
-- A call carries a flag that makes the callee's frame committed when the caller's frame is.
+- A call carries a committed flag and the same guard operand: the callee's frame is committed when the caller's frame
+  is, the flag is set and the guard, if any, holds.
 
-Load-time validation applies the rule of `EMITSTREAM` to `COMMIT` and to a committed call: on no path from them does a
-`RESET`, `SETPOS`, `RESTORE` or `RESETMISSING` read a register that held a mark, a position, a number of recovered
-errors or of insertions when they ran, except a mark that an `ANCHOR` recorded. A runtime rejects a module that breaks
-it when it loads it. The rule is checked per body; a committed path across calls holds because each committed call
-obeys it in its caller. Whether a later alternative reads only what its anchor keeps is not checked at load; the
-run-time floor ends a parse that reads more with the error of invalid bytecode.
+Load-time validation applies the rule of `EMITSTREAM` to an unguarded `COMMIT` and to an unguarded committed call: on
+no path from them does a `RESET`, `SETPOS`, `RESTORE` or `RESETMISSING` read a register that held a mark, a position,
+a number of recovered errors or of insertions when they ran, except a mark that an `ANCHOR` recorded. A runtime
+rejects a module that breaks it when it loads it. The rule is checked per body; a committed path across calls holds
+because each committed call obeys it in its caller.
+
+A guarded `COMMIT` or call has paths on which the repetition fails below its minimum and resets to its start: those
+are the paths on which the guard was false when it ran, and on them it did nothing. Proving at load that the guard
+was true on every path that resets would need the validator to relate counters to marks, an analysis of counts that
+the validator does not do for any other instruction and that only `#repeat` with a minimum of 2 or more would use.
+The validator therefore checks of a guarded form only that its guard was written by a `MINREACHED` on every path to
+it, and leaves the rest to the run-time floor: a crafted module whose guard is wrong, like one whose later
+alternative reads past its anchor, ends the parse with the error of invalid bytecode and never reads out of range.
+A guard that the compiler writes is right by condition 2.
 
 ### Registry and Reference Controls
 
@@ -680,8 +701,10 @@ is measured against the one before, so that each gain is measured alone. The fie
   - `rule main = h:header items:rec* { text($h) != "" }` with `header` a rule of a declared type;
   - `rule main = _ "[" xs:item* "]" / _ "#" rest` on the input `   [a,b`, with the guards settings on and off;
   - `rule main = ((hdr rec*) #repeat(2))? tail` on an input whose second `hdr` fails, where `rec*` commits only in
-    the second iteration of the group;
-  - `rule main = "[" xs:item* "]" / ";" #missing tail` with missing-token insertion on and off.
+    the second iteration of the group, and whose module, with its guarded `COMMIT`, loads;
+  - `rule main = "[" xs:item* "]" / ";" #missing tail` with missing-token insertion on and off;
+  - `rule main = ";" #missing "[" xs:item* "]" / "[" tail` on the input `[a,b`, with insertion on and off, where the
+    taken alternative's first characters include `[` because the `#missing` terminal counts as nullable.
   Committed calls of memoized rules whose results are stored at a frame anchor below the base, and later alternatives
   that look up a rule at a choice's anchor, must give the units of the string parse.
   A test reports the commit sites of every corpus grammar and checks `reader-window-bytes` against its bound.
