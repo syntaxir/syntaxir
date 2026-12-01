@@ -101,7 +101,8 @@ passes the budget the largest part is stopped: a test binary with its goroutine 
 the gate. A gate also holds a machine-wide lease while it runs, so that two gates do not run at once
 (`SXIR_MEM_CLASS=light` skips it for a small run), bounds the binaries that run at once by memory, and sets each one's
 `GOMEMLIMIT` to its share of the budget. A gate that memory stopped exits 76 with the reason as its last line. When the
-guard cannot measure or cannot be set up, the gate stops instead of running unguarded.
+guard cannot measure or cannot be set up, the gate stops instead of running unguarded. A process that runs a set-id
+program, such as `ps`, is not measured: macOS lets only root read it.
 
 The gate also stays within a CPU budget, `SXIR_CPU_BUDGET` (default the number of CPUs less 4), so that it never takes
 the machine to 100%: go runs at most the budget over `SXIR_CPU_PER_TEST` (default 4) test binaries at once, each binary's

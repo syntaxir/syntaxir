@@ -131,3 +131,7 @@ func maxRSS(s *os.ProcessState) uint64 {
 
 // gone tells whether a failed read means that the process has ended.
 func gone(err error) bool { return errors.Is(err, os.ErrNotExist) || errors.Is(err, syscall.ESRCH) }
+
+// setID is false: /proc/PID/status, which footprint reads, is readable for the processes of every
+// user, set-id programs included, so a failed read is a lost measurement or an ended process.
+func setID(int, error) bool { return false }

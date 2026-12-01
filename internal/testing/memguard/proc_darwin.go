@@ -19,6 +19,8 @@ const (
 	procInfoCallPidInfo   = 2 // PROC_INFO_CALL_PIDINFO
 	procInfoCallPidRusage = 9 // PROC_INFO_CALL_PIDRUSAGE
 
+	sysSysctl = 202 // SYS___sysctl
+
 	procAllPids     = 1   // PROC_ALL_PIDS
 	procPidTBSDInfo = 3   // PROC_PIDTBSDINFO
 	bsdInfoSize     = 136 // sizeof(struct proc_bsdinfo)
@@ -138,3 +140,38 @@ func maxRSS(s *os.ProcessState) uint64 {
 
 // gone tells whether a failed read means that the process has ended.
 func gone(err error) bool { return errors.Is(err, syscall.ESRCH) }
+
+// The parts of struct kinfo_proc (sysctl kern.proc.pid) that setID reads: p_flag in kp_proc and
+// cr_uid, the effective user, in kp_eproc.e_ucred.
+const (
+	kinfoProcSize = 648
+	kinfoFlag     = 32
+	kinfoUID      = 296 + 124
+	pSUGID        = 0x100 // P_SUGID: the process has changed its user or group (a set-id program)
+)
+
+// setID tells whether a read of the process failed with err because the process runs a set-user-ID
+// or set-group-ID program, such as ps or top, which the system lets only root inspect: the read
+// failed with EPERM and the process has changed its credentials or has another effective user. The
+// process list leaves such processes out already (their information is denied the same way); this
+// covers the descendant that is listed between its fork and its exec of the program. sysctl
+// kern.proc.pid, unlike proc_info, answers for every process. A process that has ended in between
+// also counts (it holds no memory any more); any other EPERM is a lost measurement.
+func setID(pid int, err error) bool {
+	if !errors.Is(err, syscall.EPERM) {
+		return false
+	}
+	mib := [4]int32{1, 14, 1, int32(pid)} // CTL_KERN, KERN_PROC, KERN_PROC_PID
+	var buf [kinfoProcSize]byte
+	size := uintptr(len(buf))
+	if _, _, e := syscall.Syscall6(sysSysctl, uintptr(unsafe.Pointer(&mib[0])), uintptr(len(mib)), uintptr(unsafe.Pointer(&buf[0])), uintptr(unsafe.Pointer(&size)), 0, 0); e != 0 {
+		return false
+	}
+	if size == 0 {
+		return true // ended
+	}
+	if size < kinfoProcSize {
+		return false
+	}
+	return binary.LittleEndian.Uint32(buf[kinfoFlag:])&pSUGID != 0 || binary.LittleEndian.Uint32(buf[kinfoUID:]) != uint32(os.Geteuid())
+}

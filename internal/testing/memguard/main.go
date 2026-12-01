@@ -14,7 +14,9 @@
 //
 // The figure is the physical footprint of each process (proc_pid_rusage ri_phys_footprint on
 // macOS, compressed memory included; VmRSS plus VmSwap on Linux), summed over a process and its
-// descendants. The environment configures it; hack/memguard.sh sets it:
+// descendants. A descendant that runs a set-user-ID or set-group-ID program (ps, top) counts zero:
+// macOS lets only root read it, and the process list leaves it out. The environment configures it;
+// hack/memguard.sh sets it:
 //
 //	SXIR_MEM_DIR         the machine's memory directory (required): bins/ is the ledger, with one
 //	                     entry per guard and per watch, events.log has one line per stop.
@@ -63,8 +65,9 @@
 // the descendants, and KILL five seconds later. It ends when the group is gone, and writes the job's
 // peak to REPORT.peak.
 //
-// memguard fails closed: when it cannot read a footprint of a process it started or of itself, list
-// the processes, or read or write the ledger, it stops the binary or the job with the reason.
+// memguard fails closed: when it cannot read a footprint of a process it started or of itself (other
+// than a set-id descendant or one that has ended), list the processes, or read or write the ledger,
+// it stops the binary or the job with the reason.
 package main
 
 import (
@@ -227,14 +230,15 @@ func tree(ps []proc, pid, pgid int) []int {
 	return out
 }
 
-// sumFootprint sums the footprints of pids. A process that ended since it was listed counts zero;
-// any other failure to read a footprint is an error.
+// sumFootprint sums the footprints of pids. A process that ended since it was listed counts zero,
+// and so does one that has started a set-id program since (setID), which the process list leaves
+// out as well; any other failure to read a footprint is an error.
 func sumFootprint(pids []int) (uint64, error) {
 	var t uint64
 	for _, p := range pids {
 		f, err := measure(p)
 		if err != nil {
-			if gone(err) {
+			if gone(err) || setID(p, err) {
 				continue
 			}
 			return 0, fmt.Errorf("the footprint of process %d: %w", p, err)
