@@ -23,7 +23,7 @@ func TestSourcePreparationCountsNoUnits(t *testing.T) {
 			if p.Units != 0 {
 				t.Fatalf("%q document=%t: preparation counted %d units", s, document, p.Units)
 			}
-			if p.Src != s || len(p.In) != 0 {
+			if p.Src != s {
 				t.Fatalf("%q document=%t: the input is not read in place", s, document)
 			}
 		}

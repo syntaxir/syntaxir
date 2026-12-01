@@ -1862,6 +1862,7 @@ export class RunState {
   editStart = 0;
   editEnd = 0;
   editDelta = 0;
+  editShift = 0;
   prefixed = false;
   // The run is old[0:k], then the new elements mid, then old[j:j+t] (the elements after the edit,
   // moved), then the new elements post.
@@ -8274,6 +8275,7 @@ export class DocumentParser extends TrackedParser {
     r.editStart = Number.MAX_SAFE_INTEGER;
     r.editEnd = Number.MAX_SAFE_INTEGER;
     r.editDelta = 0;
+    r.editShift = 0;
     r.prefixed = false;
     r.k = 0;
     r.j = -1;
@@ -8313,14 +8315,17 @@ export class DocumentParser extends TrackedParser {
     return true;
   }
 
-  // runTake is run.take: it moves the old element i of r by shift. The value moves in a copy, as a
-  // memo entry's does (documentMove), since it may be part of a result already returned; the copy needs
-  // no generation gen of the value's positions.
-  runTake(r: RunState, i: number, shift: number, gen: number): Node | null {
+  // runTake is run.take: it moves the old element i of r by shift, and its value by valueShift, which
+  // is shift since offsets are positions here. The value moves in a copy, as a memo entry's does
+  // (documentMove), since it may be part of a result already returned; the copy needs no generation
+  // gen of the value's positions.
+  runTake(r: RunState, i: number, shift: number, valueShift: number, gen: number): Node | null {
     void gen;
     const el = r.old[i]!;
+    if (valueShift !== 0) {
+      el.v = this.moveRunValue(el.v, valueShift);
+    }
     if (shift !== 0) {
-      el.v = this.moveRunValue(el.v, shift);
       el.start += shift;
       el.end += shift;
       el.from += shift;

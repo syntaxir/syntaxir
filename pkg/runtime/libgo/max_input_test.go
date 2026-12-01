@@ -182,7 +182,7 @@ func TestDocumentEntryExaminedPastMaxInput(t *testing.T) {
 	if e == nil || e.from != 0 || int(e.examined) != maxInputUnits+1 {
 		t.Fatalf("entry %+v, want the input [0, 2^31) examined", e)
 	}
-	if (&Parser{}).advanceEntry(e, []documentEdit{{start: maxInputUnits - 2, end: maxInputUnits - 1, delta: -1}}) {
+	if (&Parser{}).advanceEntry(e, []documentEdit{{start: maxInputUnits - 2, end: maxInputUnits - 1, delta: -1, shift: -1, pend: maxInputUnits - 1}}) {
 		t.Errorf("an entry that examined [0, 2^31) is valid after an edit of [2^31−3, 2^31−2): %+v", e)
 	}
 }

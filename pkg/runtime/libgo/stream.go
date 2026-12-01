@@ -45,7 +45,7 @@ type streamInput struct {
 	// lineRef is the offset whose line and column (1-based, in the unit) are baseLine and baseCol:
 	// the start of the stream, then the commit point that last discarded input.
 	lineRef, baseLine, baseCol int
-	eof               bool
+	eof                        bool
 	// maxInput, when positive, is the longest stream the parse accepts, in units (streamFill).
 	maxInput int
 	// start is the Id of the start rule of the stream parse, the one rule whose #stream repetition
@@ -741,8 +741,9 @@ func (p *Parser) streamPosition(off int) int {
 	return n
 }
 
-// streamOffset returns the offset of the position pos in code points of the stream, at most the
-// end of the input loaded; a position before the floor of the conversions has an offset before it.
+// streamOffset returns the offset of the position pos in code points of the stream, the inverse of
+// streamPosition: a position past the input loaded is as far past its end; a position before the
+// floor of the conversions has an offset before it.
 func (p *Parser) streamOffset(pos int) int {
 	s := p.Stream
 	if len(s.marks) == 0 {
@@ -764,6 +765,10 @@ func (p *Parser) streamOffset(pos int) int {
 		}
 		i += size
 		n++
+	}
+	if n < pos {
+		// A position past the loaded input, as streamPosition counts it.
+		return end + pos - n
 	}
 	return min(i, end)
 }
