@@ -511,11 +511,8 @@ docs/optimizations/mechanisms/G070-literal-text-predicates.md	codelink	internal/
 docs/optimizations/mechanisms/G070-literal-text-predicates.md	gofile	internal/backend/codegen/common/gen_literal_text_dispatch_test.go	1
 docs/optimizations/mechanisms/G110-one-pass-code-point-preparation.md	codelink	internal/runtime/state/input.go	1
 docs/optimizations/mechanisms/G110-one-pass-code-point-preparation.md	codelink	internal/backend/codegen/typescript/lib/lib.ts	1
-docs/optimizations/mechanisms/G110-one-pass-code-point-preparation.md	codelink	pkg/runtime/libgo/lib.go	1
 docs/optimizations/mechanisms/G110-one-pass-code-point-preparation.md	gofile	internal/runtime/state/input.go	1
-docs/optimizations/mechanisms/G110-one-pass-code-point-preparation.md	gofile	pkg/runtime/libgo/lib.go	1
 docs/optimizations/mechanisms/G110-one-pass-code-point-preparation.md	unexport	newTextInputIn	1
-docs/optimizations/mechanisms/G110-one-pass-code-point-preparation.md	unexport	setSource	1
 docs/optimizations/mechanisms/G130-generated-literal-sharing.md	codelink	internal/backend/codegen/common/generator.go	1
 docs/optimizations/mechanisms/G130-generated-literal-sharing.md	codelink	internal/backend/codegen/typescript/print/generator.go	1
 docs/optimizations/mechanisms/G130-generated-literal-sharing.md	gofile	internal/backend/codegen/common/generator.go	1
