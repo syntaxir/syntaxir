@@ -1160,11 +1160,35 @@ func (p *Parser) documentTouch(end int) {
 // documentTouchLiteral records what a comparison of the literal text with the input at the position
 // examined when it failed: the input up to its first unit that differs, or the end of the input.
 func (p *Parser) documentTouchLiteral(text string) {
+	if p.unit == sxirinput.CodePoints {
+		p.documentTouch(p.charsDifferAt(p.Pos, text))
+		return
+	}
 	k := 0
 	for k < len(text) && p.Pos+k < p.n && p.Src[p.Pos+k] == text[k] {
 		k++
 	}
 	p.documentTouch(p.Pos + k + 1)
+}
+
+// charsDifferAt returns the end of the input in code points that a comparison of text, valid UTF-8,
+// with the input at the offset i examined: the end of the first character of the input that differs
+// from the character of text at its place, an invalid byte decoding as U+FFFD, or one past the end of
+// the input. The bytes of a character can match the start of one of text where the characters
+// differ, so the comparison is by characters.
+func (p *Parser) charsDifferAt(i int, text string) int {
+	for j := 0; j < len(text); {
+		if i >= p.n {
+			return i + 1
+		}
+		r, size := utf8.DecodeRuneInString(p.Src[i:])
+		want, wsize := utf8.DecodeRuneInString(text[j:])
+		if r != want {
+			return i + size
+		}
+		i, j = i+size, j+wsize
+	}
+	return i
 }
 
 // decodedEnd returns the end of the input that decoding the character at the start of s, at
@@ -2221,6 +2245,11 @@ func (p *Parser) compareChar(want rune, fold bool) (size, end int, ok bool) {
 	for k := range n {
 		b, ok := p.inputByte(p.Pos + k)
 		if !ok || b != enc[k] && !(n == 1 && fold && foldASCIIRune(rune(b)) == want) {
+			if p.unit == sxirinput.CodePoints && k > 0 {
+				// The comparison examined the character at the position, whatever its bytes.
+				_, size := utf8.DecodeRuneInString(p.Src[p.Pos:])
+				return 0, p.Pos + size, false
+			}
 			return 0, p.Pos + k + 1, false
 		}
 	}
@@ -2238,8 +2267,8 @@ func (p *Parser) decodeChar() (r rune, size, end int, ok bool) {
 		if b[0] < utf8.RuneSelf {
 			return rune(b[0]), 1, p.Pos + 1, true
 		}
-		for !s.eof && !utf8.FullRune(b) {
-			p.streamFillTo(s.loaded() + 1)
+		for !s.settled() && !utf8.FullRune(b) {
+			p.streamRead()
 			b = s.bs[p.Pos-s.base:]
 		}
 		r, size := utf8.DecodeRune(b)
