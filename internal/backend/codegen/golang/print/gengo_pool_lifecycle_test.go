@@ -124,11 +124,7 @@ func TestUntypedPoolRetention(t *testing.T) {
 			input := tc.prefix + "b"
 			p := &sxirrt.Parser{MaxDepth: sxirGrammar.X_maxDepth}
 			p.X_setGrammar(sxirGrammar)
-			if tc.unit == Bytes {
-				p.X_unit, p.X_bs, p.X_n = Bytes, input, len(input)
-			} else {
-				p.X_setSource(input, true)
-			}
+			p.X_setSource(input, tc.unit)
 			n, ok := p.Call(rules[0], 0)
 			if !ok || p.Pos != p.X_n {
 				t.Fatalf("large parse failed at %d/%d", p.Pos, p.X_n)
@@ -142,11 +138,11 @@ func TestUntypedPoolRetention(t *testing.T) {
 			}
 
 			p.X_release()
-			if p.X_bs != "" || p.X_src != "" || p.X_n != 0 || p.Pos != 0 || len(p.In) != 0 || len(p.X_offs) != 0 {
+			if p.Src != "" || p.X_n != 0 || p.Pos != 0 || p.X_idx.X_src != "" || p.X_dec != "" || len(p.X_idx.X_counts) != 0 || len(p.X_decInv) != 0 {
 				t.Fatal("released parser still references the input")
 			}
-			if cap(p.In) != 0 || cap(p.X_offs) != 0 {
-				t.Fatalf("oversized input buffers retained: in=%d offsets=%d", cap(p.In), cap(p.X_offs))
+			if cap(p.X_idx.X_counts) > 1<<16 || cap(p.X_decInv) > 1<<16 {
+				t.Fatalf("oversized input buffers retained: index=%d decoded=%d", cap(p.X_idx.X_counts), cap(p.X_decInv))
 			}
 			for i, entry := range p.X_memo.X_slots[:cap(p.X_memo.X_slots)] {
 				if entry != nil {

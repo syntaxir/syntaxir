@@ -1002,7 +1002,7 @@ func flowUnits(in *ref.Input, o *code.Op, e *flowEvent) (lo, hi int) {
 	}
 	n := flowFactUnits(e)
 	switch o.Name {
-	case flow.OpAdvance, flow.OpMatchLit, flow.OpMatchClass, flow.OpSkipTerminal, flow.OpSkipClasses:
+	case flow.OpAdvance, flow.OpAdvanceLit, flow.OpMatchLit, flow.OpMatchClass, flow.OpSkipTerminal, flow.OpSkipClasses:
 		// The cases parse in code points, and the offsets are in bytes.
 		n += in.Position(e.PosAfter) - in.Position(e.Pos)
 	case flow.OpMakeError, flow.OpCallRule:

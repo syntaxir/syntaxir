@@ -96,6 +96,7 @@ var optimizationTests = map[string]string{
 	"ordinary-modules":       "TestBuildSettingsKeepTheEngines (internal/testing/opttest)",
 	"typed-direct-rules":     "",
 	"direct-reads":           "",
+	"lazy-input-count":       "TestLazyInputCountDisabledParity",
 	"method-sharing":         "TestGeneratedUnsharedParsersMatchEngine",
 	"used-features":          "",
 	"literal-sharing":        "TestGeneratedUnsharedParsersMatchEngine",
@@ -266,7 +267,7 @@ func TestRegistryOfTheGenerators(t *testing.T) {
 		"class-runs", "class-tables", "guarded-classes", "inline-literals", "terminals",
 		"ts-merged-records", "ts-tested-inits",
 		"class-forms", "fused-fields", "ordinary-modules", "typed-direct-rules",
-		"direct-reads", "literal-sharing", "method-sharing", "spanless-values", "ts-guarded-lengths", "ts-literal-sharing", "ts-shared-empty-fields", "used-features",
+		"direct-reads", "lazy-input-count", "literal-sharing", "method-sharing", "spanless-values", "ts-guarded-lengths", "ts-literal-sharing", "ts-shared-empty-fields", "used-features",
 		"sparse-memo", "typed-chunk-growth", "typed-list-slabs", "typed-object-slabs", "typed-output-bootstrap",
 	}
 	if got := pass.Names(); !slices.Equal(got, want) {

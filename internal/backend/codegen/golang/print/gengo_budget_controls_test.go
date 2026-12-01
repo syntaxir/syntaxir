@@ -185,10 +185,11 @@ func TestStringAndMalformedTextBudget(t *testing.T){
  if p.X_unitLen(text)!=301 || p.Units!=uint64(len(text)){t.Fatalf("unit length counted %d units, not %d",p.Units,len(text))}
  // Preparing a malformed source and slicing its texts count nothing: preparing the input is linear
  // once, and the Input limit bounds it.
- runes:=[]rune(strings.Repeat("�",300))
- p=counting(&sxirrt.Parser{In:runes,X_n:len(runes)},1)
- if got:=p.Text(0,len(runes));got!=string(runes){t.Fatal("normalized text mismatch")}
- if got:=p.Text(1,len(runes)-1);got!=string(runes[1:len(runes)-1]){t.Fatal("normalized substring mismatch")}
+ malformed:=strings.Repeat("\xff",300)
+ p=counting(&sxirrt.Parser{},1)
+ p.X_setSource(malformed,CodePoints)
+ if got:=p.Text(0,300);got!=strings.Repeat("\ufffd",300){t.Fatal("normalized text mismatch")}
+ if got:=p.Text(1,299);got!=strings.Repeat("\ufffd",298){t.Fatal("normalized substring mismatch")}
  if p.Units!=0{t.Fatalf("the text of a normalized source counted %d units",p.Units)}
 }
 
@@ -208,7 +209,7 @@ func TestLineDiagnosticsCountNothing(t *testing.T){
  // The line and column of an error are resolved outside the parse and count nothing, under any limit.
  for _,unit:=range []PositionUnit{Bytes,CodePoints}{
   input:=strings.Repeat("é\n",300)
-  p:=&sxirrt.Parser{X_unit:unit,X_bs:input,In:[]rune(input)};p.X_n=len(p.In);if unit==Bytes{p.X_n=len(input)}
+  p:=&sxirrt.Parser{};p.X_setSource(input,unit)
   counting(p,1)
   e:=p.MakeError(p.X_n-1,nil)
   if e.Line!=300 || e.Col!=map[PositionUnit]int{Bytes:3,CodePoints:2}[unit]{t.Fatal("line coordinate changed",e)}
