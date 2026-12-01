@@ -50,6 +50,10 @@ type streamInput struct {
 	// the start of the stream, then the commit point that last discarded input.
 	lineRef, baseLine, baseCol int
 	eof                        bool
+	// failed is the error of the reader in code points, which the stream reports at the next read:
+	// the bytes it holds decode as at the end of the input (settled), as a reader of runes decodes
+	// them before it returns the error.
+	failed error
 	// maxInput, when positive, is the longest stream the parse accepts, in units (streamFill).
 	maxInput int
 	// start is the Id of the start rule of the stream parse, the one rule whose #stream repetition
@@ -667,22 +671,30 @@ func (p *Parser) streamUnits(off int) int {
 	return p.streamPosition(off)
 }
 
+// streamFillTo loads the stream up to the offset n and reports whether it holds it; a failed reader
+// ends the parse with its error once the stream needs a byte past those it holds.
 func (p *Parser) streamFillTo(n int) bool {
 	s := p.Stream
-	for s.loaded() < n && !s.eof {
+	for s.loaded() < n && !s.settled() {
 		p.streamRead()
+	}
+	if s.failed != nil && s.loaded() < n {
+		panic(fatal{s.failed})
 	}
 	return s.loaded() >= n
 }
 
 // streamRead reads a byte of the reader, waiting for it, and the bytes that the reader holds
-// already, into the window.
+// already, into the window. An error of the reader in code points waits in failed (streamFillTo).
 func (p *Parser) streamRead() {
 	p.Control.Check()
 	s := p.Stream
 	b, err := s.reader.ReadByte()
 	if err == io.EOF {
 		s.eof = true
+		return
+	} else if err != nil && p.unit == sxirinput.CodePoints {
+		s.failed = err
 		return
 	} else if err != nil {
 		panic(fatal{err})
@@ -737,7 +749,7 @@ func (p *Parser) streamPosition(off int) int {
 		b := s.bs[i-s.base:]
 		size := 1
 		if b[0] >= utf8.RuneSelf {
-			if !s.eof && !utf8.FullRune(b) {
+			if !s.settled() && !utf8.FullRune(b) {
 				// A character that the stream has not decided yet starts before off: the parse
 				// reads at boundaries only and has examined it whole, so it ends at or past off.
 				return n + 1
@@ -789,6 +801,10 @@ func (p *Parser) streamOffset(pos int) int {
 	return min(i, end)
 }
 
+// settled reports whether the stream decodes the bytes it holds as they are: at the end of the input,
+// or once the reader of a stream in code points has failed.
+func (s *streamInput) settled() bool { return s.eof || s.failed != nil }
+
 // streamPeek is peek on a stream. A complete character never waits for more
 // input; an incomplete UTF-8 prefix waits for more bytes or the end of input.
 func (p *Parser) streamPeek() (rune, int, bool) {
@@ -800,8 +816,8 @@ func (p *Parser) streamPeek() (rune, int, bool) {
 	if b[0] < utf8.RuneSelf {
 		return rune(b[0]), 1, true
 	}
-	for !s.eof && !utf8.FullRune(b) {
-		p.streamFillTo(s.loaded() + 1)
+	for !s.settled() && !utf8.FullRune(b) {
+		p.streamRead()
 		b = s.bs[p.Pos-s.base:]
 	}
 	r, size := utf8.DecodeRune(b)
