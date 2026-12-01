@@ -25,7 +25,7 @@ func TestPredicateForgetsWhatItsActionExpressionMade(t *testing.T) {
 		for name, b := range map[string]Backend{"closure": Closure, "bytecode": Bytecode, "iterative": BytecodeIterative} {
 			t.Run(tc.name+"/"+name, func(t *testing.T) {
 				o := ParseOptions{Backend: b}
-				active, _, _, err := prog.admitParse("main", o, optionsFamily(o), false, tc.input)
+				active, _, _, err := prog.admitParse("main", o, optionsFamily(o), false, textSource(tc.input))
 				if err != nil {
 					t.Fatal(err)
 				}

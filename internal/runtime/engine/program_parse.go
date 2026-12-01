@@ -22,61 +22,8 @@ func (prog *Program) Parse(start, input string) (*value.Node, error) {
 }
 
 // ParseWith parses with options such as the position unit.
-func (prog *Program) ParseWith(start, input string, o ParseOptions) (n *value.Node, err error) {
-	reportCompute(o, nil)
-	if err := state.ValidateStreamDiagnostics(o, false); err != nil {
-		return nil, err
-	}
-	// Initialization can interrupt before run installs its execution recovery.
-	// Preserve caller panics: run already distinguishes bytecode faults from
-	// caller panics, so an outer boundary must not classify them again.
-	defer func() {
-		if x := recover(); x != nil {
-			if f, ok := x.(state.Fatal); ok {
-				n, err = nil, f.Err
-			} else if cp, ok := x.(state.ContextPanic); ok {
-				panic(cp.Value)
-			} else {
-				panic(x)
-			}
-		}
-	}()
-	start = prog.ResolveStart(start) // an empty name selects the default start rule
-	if err := prog.checkMode(o, false); err != nil {
-		return nil, err
-	}
-	active, _, control, err := prog.admitParse(start, o, optionsFamily(o), false, input)
-	if err != nil {
-		return nil, err
-	}
-	defer reportCompute(o, control)
-	control.Check()
-	p := state.AcquirePooledParser(&active.sharedProgram)
-	defer p.ReleaseBatchScratch()
-	p.Input = state.NewControlledTextInput(input, o.Unit, !o.Recognize, p.Scratch, control)
-	control.AttachMemory(p)
-	p.MaxDepth, _ = state.DepthLimit(o, o.Backend) // admitParse rejected an invalid limit
-	p.Expectations = o.Expectations
-	p.DeferMemo = true
-	p.ContextMemoOff = o.ContextMemoOff
-	p.SetTuning(o.Tune)
-	p.ContextMemoExamined = o.ContextMemoExamined
-	if o.MissingTokens > 0 && active.HasMissing {
-		p.Missing, p.MissingLen = &state.MissingTokenState{Limit: o.MissingTokens}, 0
-	}
-	if o.Traced() {
-		p.SetTrace(o.Trace, o.Profiles)
-		p.SelectTrace(o.TraceSelection)
-		defer p.CloseTrace()
-	}
-	n, err = active.Run(p, o.Backend, start)
-	if !p.Aborted {
-		control.Check()
-	}
-	if o.Recognize {
-		n = nil
-	}
-	return n, err
+func (prog *Program) ParseWith(start, input string, o ParseOptions) (*value.Node, error) {
+	return prog.parseSource(start, textSource(input), nil, o)
 }
 
 // recognizable reports an error when prog cannot recognize: without the grammar, only the module
@@ -360,6 +307,13 @@ func (prog *Program) Run(p *state.Parser, b Backend, start string) (n *value.Nod
 		if x := recover(); x != nil {
 			p.Aborted = true
 			n = nil
+			if p.ReaderCall {
+				// A panic of the caller's reader is not a fault of the parse.
+				if tp, ok := x.(state.TracePanic); ok {
+					panic(tp.Value)
+				}
+				panic(x)
+			}
 			recoverParse(x, prog.backend(b), &err)
 		}
 	}()
@@ -435,7 +389,7 @@ func (prog *Program) ParseStreamWith(start string, r io.Reader, emit func(*value
 	if err := prog.checkMode(o, false); err != nil {
 		return err
 	}
-	active, rule, control, err := prog.admitParse(start, o, optionsFamily(o), true, "")
+	active, rule, control, err := prog.admitParse(start, o, optionsFamily(o), true, chunkSource())
 	if err != nil {
 		return err
 	}

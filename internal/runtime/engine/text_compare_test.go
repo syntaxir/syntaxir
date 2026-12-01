@@ -41,7 +41,7 @@ func TestTextFieldComparisons(t *testing.T) {
 func parseSteps(t *testing.T, prog *Program, backend Backend, unit sxirinput.PositionUnit, input string) (uint64, string) {
 	t.Helper()
 	o := ParseOptions{Backend: backend, Unit: unit, Limits: runtime.Limits{Compute: 1 << 40}}
-	active, _, control, err := prog.admitParse("main", o, optionsFamily(o), false, input)
+	active, _, control, err := prog.admitParse("main", o, optionsFamily(o), false, textSource(input))
 	if err != nil {
 		t.Fatal(err)
 	}

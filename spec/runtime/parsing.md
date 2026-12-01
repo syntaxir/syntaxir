@@ -103,6 +103,45 @@ original input bytes; an unconsumed suffix is allowed. An explicit
 actual end of the supplied input. The API does not change the parser's
 configured start rule or shift positions to an enclosing document.
 
+## Reader Input
+
+A whole-input parse and a recognition may read their input from a reader
+instead of a string. The reference Go API has `ParseReader(r io.Reader, ...)`
+and `RecognizeReader`, which read `r` until it ends, and `ParseReaderAt(r
+io.ReaderAt, size, ...)` and `RecognizeReaderAt`, which read the first `size`
+bytes of `r`. The parse reads the input as its
+evaluation demands it, and never more than the decision needs: a parse that
+fails or succeeds before the end of the input need not read the rest.
+
+Let `s` be the input that the reader yields. A reader parse returns what the
+parse of `s` as a string returns: outcome, values, ranges, texts, syntax errors
+with their lines, columns and expectations, compute units and limit decisions,
+on every backend and in both position units, whatever the sizes of the reads
+that the reader returns. Two limits depend on the length of `s`, which a reader
+of chunks knows only at its end ([Default Limits](#default-limits)):
+
+- A source with a size (`ParseReaderAt`) knows the length up front. It checks
+  `Input` before any parsing work on its length, in `CodePoints` by counting
+  its code points over the source when its size in bytes passes the limit, and
+  takes the default `Compute` of its length, counted the same way. Both
+  decide as for `s` as a string.
+- A reader of chunks (`ParseReader`) takes the rules of a stream: `Input` fails
+  the parse when it demands a unit beyond the limit and the reader has one, and
+  the default `Compute` is that of the furthest position it has demanded. A
+  parse that completes within these limits returns what the string parse
+  returns; the two can differ only in which limit decides: a string that
+  passes `Input` fails before it is parsed, where a reader parse that fails
+  first, or succeeds by a prefix that the limit admits, is not interrupted by it,
+  and an early part of the input that costs more than the default of its
+  length fails the reader parse where the default of the whole string admits
+  it.
+
+A read error other than the end of the input ends the parse with that error
+when the parse needs the input after it; a source with a size that ends
+before `size` bytes fails with an error that wraps `io.ErrUnexpectedEOF`, and a
+negative size is an error. A reader parse keeps the input that it has read
+until it ends; the [memory limit](#memory-limit) counts it.
+
 ## Results
 
 A parse has one of the following outcomes.
@@ -3044,6 +3083,10 @@ the input in units of the encoding, and `Encoding` the name of the encoding
 length N in UTF-8`. `Encoding` is empty for every other `LimitInput`. In
 `Bytes` the encoding is the position unit, so the check is the one above.
 
+A [reader parse](#reader-input) with a size checks `Input` on its size as a
+batch parse checks the length of its string, and a reader of chunks takes the
+rule of a stream below.
+
 A stream does not know its length. It fails when the
 parser asks for a unit beyond the resolved `Input` and the stream has one, and `Requested`
 is the number of units the parser asked for, or the length of the stream if that
@@ -3057,7 +3100,9 @@ parser may start with the default of a lower bound of `n`, such as ⌈L/4⌉ for
 an input of L bytes of UTF-8 in `CodePoints`, which is at most the default of
 `n` since the default does not decrease with `n`, and count `n` when the units
 pass it, before it decides. The decision and `LimitError.Limit` are those of
-the default of `n`. A stream does not know `n` up front, so its default is
+the default of `n`. A [reader parse](#reader-input) with a size takes the
+default of its length, and one from a reader of chunks the default of a stream.
+A stream does not know `n` up front, so its default is
 `max(2^20, 1024 * d)`, where `d` is the number of units up to the furthest
 position the parser has demanded from the stream so far, and it never shrinks.
 `d` depends on the input and the grammar, not on how the reader splits the input
@@ -3145,7 +3190,7 @@ the element count of each buffer the parser takes into use times the size of
 its element type, and for a map the size of its keys and values: node, list,
 field and capture chunks, memo entries, slots, first-call sets and hash
 indexes, typed values, the input a parser decodes or the index that converts
-offsets in the input to positions, the line table, a stream's buffers, the working stacks by their capacity, the records of left recursion,
+offsets in the input to positions, the line table, a stream's buffers and the input that a reader parse holds, the working stacks by their capacity, the records of left recursion,
 context memoization, skipped runs, missing-token insertion and Document
 reuse, the variable environments and syntax errors the parse builds, and the
 strings that actions concatenate and the text they copy out of the input. Not

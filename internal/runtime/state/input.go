@@ -400,6 +400,21 @@ func NewControlledStreamParser(prog *SharedProgram, r io.Reader, unit input.Posi
 	return p
 }
 
+// SetReaderInput makes the input of p the input that r yields, read as the parse demands it
+// (Fill) and kept whole, in the unit unit: the input of a reader parse, which reads like a stream
+// but takes the texts of nodes and counts its units as a parse of a string does. A positive
+// maxInput fails the parse when it demands a unit beyond it (Input.MaxInput).
+func (p *Parser) SetReaderInput(r io.Reader, unit input.PositionUnit, control *BudgetControl, maxInput int) {
+	p.Input = Input{Unit: unit, Control: control, MaxInput: maxInput, BaseLine: 1, BaseCol: 1}
+	if sc := p.Scratch; sc != nil {
+		p.In, p.Bs = sc.runes[:0], sc.bytes[:0]
+	}
+	if BudgetControlsEnabled && control != nil {
+		r = &StreamReaderObserver{Reader: r, Result: &p.readerResult, Control: control}
+	}
+	p.Reader = bufio.NewReader(r)
+}
+
 // Loaded returns the position of the end of the input read so far.
 func (in *Input) Loaded() int {
 	if DocumentPieceInput && in.Pieces != nil {

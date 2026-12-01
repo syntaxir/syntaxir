@@ -75,6 +75,35 @@ func (p *Parser) Recognize(input string, opts ...runtime.ParseOption) error {
 	return p.p.Recognize(input, engine.Use(opts...))
 }
 
+// ParseReader parses the input that r yields until its end, reading it as the parse demands it,
+// and returns what Parse returns for that input. Its default compute budget and its Input limit
+// follow the rule of a stream, since the length of the input is known only at its end: the
+// default budget is that of the furthest position the parse demands, and the Input limit fails the
+// parse when it demands a unit beyond it. A read error other than io.EOF ends the parse with that
+// error. The parse keeps the input that it reads.
+func (p *Parser) ParseReader(r io.Reader, opts ...runtime.ParseOption) (*value.Node, error) {
+	return p.p.ParseReader(r, engine.Use(opts...))
+}
+
+// RecognizeReader is Recognize of the input that r yields until its end, read as for ParseReader.
+func (p *Parser) RecognizeReader(r io.Reader, opts ...runtime.ParseOption) error {
+	return p.p.RecognizeReader(r, engine.Use(opts...))
+}
+
+// ParseReaderAt parses the first size bytes of r, reading them as the parse demands them, and
+// returns what Parse returns for those bytes as a string, limits included: the size gives the
+// length of the input, counted over r in code points when a limit needs the count. A read error
+// ends the parse with that error, and an r that ends before size bytes fails. The parse keeps the
+// input that it reads.
+func (p *Parser) ParseReaderAt(r io.ReaderAt, size int64, opts ...runtime.ParseOption) (*value.Node, error) {
+	return p.p.ParseReaderAt(r, size, engine.Use(opts...))
+}
+
+// RecognizeReaderAt is Recognize of the first size bytes of r, read as for ParseReaderAt.
+func (p *Parser) RecognizeReaderAt(r io.ReaderAt, size int64, opts ...runtime.ParseOption) error {
+	return p.p.RecognizeReaderAt(r, size, engine.Use(opts...))
+}
+
 // ParseStream parses input read from r and passes each element of the #stream repetition at the top level
 // of the start rule to emit as soon as it matches. Emitted elements and the input before them are not
 // retained, so the input never has to fit in memory. If emit returns an error, parsing stops and
