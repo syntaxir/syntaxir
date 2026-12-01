@@ -343,7 +343,7 @@ func init() {
 func e1(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 	var ok bool
 	var v2 *sxirvalue.Node
-	if v2, ok = p.Call(rules[1], 0); !ok {
+	if v2, ok = pc1(p); !ok {
 		goto fail
 	}
 	p.SetCapture(0, v2)
@@ -371,7 +371,7 @@ func e2(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 	goto L3
 L4:
 	p.Reset(x1)
-	if v7, ok = p.Call(rules[3], 0); !ok {
+	if v7, ok = pc3(p); !ok {
 		goto L6
 	}
 	v2 = v7
@@ -431,7 +431,7 @@ L9:
 L6:
 	v11 = p.NewTerminalOrdinary(x4, p.Text(x4, p.Pos))
 	p.SetCapture(1, v11)
-	if v13, ok = p.Call(rules[3], 0); !ok {
+	if v13, ok = pc3(p); !ok {
 		goto fail
 	}
 	p.SetCapture(2, v13)
@@ -452,7 +452,7 @@ func e6(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 	goto L3
 L4:
 	p.Reset(x1)
-	if v7, ok = p.Call(rules[5], 0); !ok {
+	if v7, ok = pc5(p); !ok {
 		goto L6
 	}
 	v2 = v7
@@ -526,7 +526,7 @@ L11:
 L6:
 	v13 = p.NewTerminalOrdinary(x4, p.Text(x4, p.Pos))
 	p.SetCapture(1, v13)
-	if v15, ok = p.Call(rules[5], 0); !ok {
+	if v15, ok = pc5(p); !ok {
 		goto fail
 	}
 	p.SetCapture(2, v15)
@@ -565,7 +565,7 @@ func e11(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 	p.Pos = x6
 	goto L4
 L5:
-	if v11, ok = p.Call(rules[6], 0); !ok {
+	if v11, ok = pc6(p); !ok {
 		goto L10
 	}
 	v2 = v11
@@ -629,7 +629,7 @@ L7:
 L4:
 	v9 = p.NewTerminalOrdinary(x2, p.Text(x2, p.Pos))
 	p.SetCapture(0, v9)
-	if v11, ok = p.Call(rules[5], 0); !ok {
+	if v11, ok = pc5(p); !ok {
 		goto fail
 	}
 	p.SetCapture(1, v11)
@@ -643,14 +643,14 @@ func e13(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 	var v2, v5, v7 *sxirvalue.Node
 	var ok bool
 	x1 = p.Mark()
-	if v5, ok = p.Call(rules[8], 0); !ok {
+	if v5, ok = pc8(p); !ok {
 		goto L4
 	}
 	v2 = v5
 	goto L3
 L4:
 	p.Reset(x1)
-	if v7, ok = p.Call(rules[9], 0); !ok {
+	if v7, ok = pc9(p); !ok {
 		goto L6
 	}
 	v2 = v7
@@ -668,7 +668,7 @@ func e15(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 	var x4 int
 	var ok bool
 	var v2, v5, v7 *sxirvalue.Node
-	if v2, ok = p.Call(rules[9], 0); !ok {
+	if v2, ok = pc9(p); !ok {
 		goto fail
 	}
 	p.SetCapture(0, v2)
@@ -684,7 +684,7 @@ func e15(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 	}
 	v5 = p.NewTerminalOrdinary(x4, "^")
 	p.SetCapture(1, v5)
-	if v7, ok = p.Call(rules[5], 0); !ok {
+	if v7, ok = pc5(p); !ok {
 		goto fail
 	}
 	p.SetCapture(2, v7)
@@ -713,7 +713,7 @@ L5:
 		p.SkipUnits(1)
 		goto L7
 	}
-	if v9, ok = p.Call(rules[10], 0); !ok {
+	if v9, ok = pc10(p); !ok {
 		goto L8
 	}
 	v3 = v9
@@ -738,7 +738,7 @@ func e19(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 	} else if _, ok = p.MatchLiteralLogical(lit17, "(", 12, false); !ok {
 		goto fail
 	}
-	if v2, ok = p.Call(rules[1], 0); !ok {
+	if v2, ok = pc1(p); !ok {
 		goto fail
 	}
 	p.SetCapture(0, v2)
@@ -901,7 +901,7 @@ func r13(p *rt.Parser) (*sxirvalue.Node, bool) {
 func e26(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 	var v *sxirvalue.Node
 	var ok bool
-	if _, ok = p.Call(recRules[1], 0); !ok {
+	if _, ok = pr1(p); !ok {
 		goto fail
 	}
 	if _, ok = q12(p); !ok {
@@ -927,7 +927,7 @@ func e27(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 	goto L2
 L3:
 	p.Reset(x1)
-	if _, ok = p.Call(recRules[3], 0); !ok {
+	if _, ok = pr3(p); !ok {
 		goto L4
 	}
 	goto L2
@@ -950,7 +950,7 @@ func e28(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 	goto L2
 L3:
 	p.Reset(x1)
-	if _, ok = p.Call(recRules[5], 0); !ok {
+	if _, ok = pr5(p); !ok {
 		goto L4
 	}
 	goto L2
@@ -1091,7 +1091,7 @@ L6:
 L5:
 	goto fail
 L2:
-	if _, ok = p.Call(recRules[3], 0); !ok {
+	if _, ok = pr3(p); !ok {
 		goto fail
 	}
 	v = nil
@@ -1164,7 +1164,7 @@ L8:
 L7:
 	goto fail
 L2:
-	if _, ok = p.Call(recRules[5], 0); !ok {
+	if _, ok = pr5(p); !ok {
 		goto fail
 	}
 	v = nil
@@ -1220,7 +1220,7 @@ L6:
 L5:
 	goto fail
 L2:
-	if _, ok = p.Call(recRules[5], 0); !ok {
+	if _, ok = pr5(p); !ok {
 		goto fail
 	}
 	v = nil
@@ -1249,7 +1249,7 @@ func q7(p *rt.Parser) (*sxirvalue.Node, bool) {
 	goto L2
 L3:
 	p.Pos = x1
-	if _, ok = p.Call(recRules[9], 0); !ok {
+	if _, ok = pr9(p); !ok {
 		goto L4
 	}
 	goto L2
@@ -1276,7 +1276,7 @@ func q8(p *rt.Parser) (*sxirvalue.Node, bool) {
 	var ok bool
 	start = p.Pos
 	p.Enter()
-	if _, ok = p.Call(recRules[9], 0); !ok {
+	if _, ok = pr9(p); !ok {
 		goto fail
 	}
 	if _, ok = q12(p); !ok {
@@ -1288,7 +1288,7 @@ func q8(p *rt.Parser) (*sxirvalue.Node, bool) {
 	} else if _, ok = p.MatchLiteralLogical(lit14, "^", 11, false); !ok {
 		goto fail
 	}
-	if _, ok = p.Call(recRules[5], 0); !ok {
+	if _, ok = pr5(p); !ok {
 		goto fail
 	}
 	v = nil
@@ -1316,7 +1316,7 @@ func q10(p *rt.Parser) (*sxirvalue.Node, bool) {
 	} else if _, ok = p.MatchLiteralLogical(lit17, "(", 12, false); !ok {
 		goto fail
 	}
-	if _, ok = p.Call(recRules[1], 0); !ok {
+	if _, ok = pr1(p); !ok {
 		goto fail
 	}
 	if _, ok = q12(p); !ok {
@@ -2205,3 +2205,220 @@ func s13(p *rt.TParser) (any, bool) {
 const _ = types.SXIRSchema_b280c0c28ec75dda
 
 const _ = rt.Protocol39
+
+// Printed calls (prototype of record 085, timing only).
+
+func pc6(p *rt.Parser) (*sxirvalue.Node, bool) {
+	if !p.DirectCalls() {
+		return p.Call(rules[6], 0)
+	}
+	p.Units++
+	if p.Units > p.UnitsCheck {
+		p.PollUnits()
+	}
+	r := rules[6]
+	start, rec := p.Pos, len(p.Recovered)
+	f := p.NewFrame(len(r.Scope))
+	prevFrame, prevEnv, prevCut, trail := p.Frame, p.Env, p.Cut, len(p.Trail)
+	p.Frame, p.Cut = f, false
+	p.Enter()
+	v, ok := e12(p, 0)
+	p.Depth--
+	p.Frame, p.Cut = prevFrame, prevCut
+	p.Trail = p.Trail[:trail]
+	if ok {
+		v = p.Finish(r, f, v, start)
+	}
+	p.Env = prevEnv
+	if !ok {
+		p.Pos = start
+		p.Recovered = p.Recovered[:rec]
+	}
+	return v, ok
+}
+
+func pc8(p *rt.Parser) (*sxirvalue.Node, bool) {
+	if !p.DirectCalls() {
+		return p.Call(rules[8], 0)
+	}
+	p.Units++
+	if p.Units > p.UnitsCheck {
+		p.PollUnits()
+	}
+	r := rules[8]
+	start, rec := p.Pos, len(p.Recovered)
+	f := p.NewFrame(len(r.Scope))
+	prevFrame, prevEnv, prevCut, trail := p.Frame, p.Env, p.Cut, len(p.Trail)
+	p.Frame, p.Cut = f, false
+	p.Enter()
+	v, ok := e15(p, 0)
+	p.Depth--
+	p.Frame, p.Cut = prevFrame, prevCut
+	p.Trail = p.Trail[:trail]
+	if ok {
+		v = p.Finish(r, f, v, start)
+	}
+	p.Env = prevEnv
+	if !ok {
+		p.Pos = start
+		p.Recovered = p.Recovered[:rec]
+	}
+	return v, ok
+}
+
+func pc10(p *rt.Parser) (*sxirvalue.Node, bool) {
+	if !p.DirectCalls() {
+		return p.Call(rules[10], 0)
+	}
+	p.Units++
+	if p.Units > p.UnitsCheck {
+		p.PollUnits()
+	}
+	r := rules[10]
+	start, rec := p.Pos, len(p.Recovered)
+	f := p.NewFrame(len(r.Scope))
+	prevFrame, prevEnv, prevCut, trail := p.Frame, p.Env, p.Cut, len(p.Trail)
+	p.Frame, p.Cut = f, false
+	p.Enter()
+	v, ok := e19(p, 0)
+	p.Depth--
+	p.Frame, p.Cut = prevFrame, prevCut
+	p.Trail = p.Trail[:trail]
+	if ok {
+		v = p.Finish(r, f, v, start)
+	}
+	p.Env = prevEnv
+	if !ok {
+		p.Pos = start
+		p.Recovered = p.Recovered[:rec]
+	}
+	return v, ok
+}
+
+func pc1(p *rt.Parser) (*sxirvalue.Node, bool) {
+	if !p.DirectCalls() {
+		return p.Call(rules[1], 0)
+	}
+	r := rules[1]
+	p.Units++
+	if p.Units > p.UnitsCheck {
+		p.PollUnits()
+	}
+	p.KeyUnits(r)
+	if p.FirstCall(r) {
+		return p.NodeCallDirect(r)
+	}
+	return p.NodeCallMemo(r)
+}
+
+func pc3(p *rt.Parser) (*sxirvalue.Node, bool) {
+	if !p.DirectCalls() {
+		return p.Call(rules[3], 0)
+	}
+	r := rules[3]
+	p.Units++
+	if p.Units > p.UnitsCheck {
+		p.PollUnits()
+	}
+	p.KeyUnits(r)
+	if p.FirstCall(r) {
+		return p.NodeCallDirect(r)
+	}
+	return p.NodeCallMemo(r)
+}
+
+func pc5(p *rt.Parser) (*sxirvalue.Node, bool) {
+	if !p.DirectCalls() {
+		return p.Call(rules[5], 0)
+	}
+	r := rules[5]
+	p.Units++
+	if p.Units > p.UnitsCheck {
+		p.PollUnits()
+	}
+	p.KeyUnits(r)
+	if p.FirstCall(r) {
+		return p.NodeCallDirect(r)
+	}
+	return p.NodeCallMemo(r)
+}
+
+func pc9(p *rt.Parser) (*sxirvalue.Node, bool) {
+	if !p.DirectCalls() {
+		return p.Call(rules[9], 0)
+	}
+	r := rules[9]
+	p.Units++
+	if p.Units > p.UnitsCheck {
+		p.PollUnits()
+	}
+	p.KeyUnits(r)
+	if p.FirstCall(r) {
+		return p.NodeCallDirect(r)
+	}
+	return p.NodeCallMemo(r)
+}
+
+func pr1(p *rt.Parser) (*sxirvalue.Node, bool) {
+	if !p.DirectCalls() {
+		return p.Call(recRules[1], 0)
+	}
+	r := recRules[1]
+	p.Units++
+	if p.Units > p.UnitsCheck {
+		p.PollUnits()
+	}
+	p.KeyUnits(r)
+	if p.FirstCall(r) {
+		return p.NodeCallDirect(r)
+	}
+	return p.NodeCallMemo(r)
+}
+
+func pr3(p *rt.Parser) (*sxirvalue.Node, bool) {
+	if !p.DirectCalls() {
+		return p.Call(recRules[3], 0)
+	}
+	r := recRules[3]
+	p.Units++
+	if p.Units > p.UnitsCheck {
+		p.PollUnits()
+	}
+	p.KeyUnits(r)
+	if p.FirstCall(r) {
+		return p.NodeCallDirect(r)
+	}
+	return p.NodeCallMemo(r)
+}
+
+func pr5(p *rt.Parser) (*sxirvalue.Node, bool) {
+	if !p.DirectCalls() {
+		return p.Call(recRules[5], 0)
+	}
+	r := recRules[5]
+	p.Units++
+	if p.Units > p.UnitsCheck {
+		p.PollUnits()
+	}
+	p.KeyUnits(r)
+	if p.FirstCall(r) {
+		return p.NodeCallDirect(r)
+	}
+	return p.NodeCallMemo(r)
+}
+
+func pr9(p *rt.Parser) (*sxirvalue.Node, bool) {
+	if !p.DirectCalls() {
+		return p.Call(recRules[9], 0)
+	}
+	r := recRules[9]
+	p.Units++
+	if p.Units > p.UnitsCheck {
+		p.PollUnits()
+	}
+	p.KeyUnits(r)
+	if p.FirstCall(r) {
+		return p.NodeCallDirect(r)
+	}
+	return p.NodeCallMemo(r)
+}

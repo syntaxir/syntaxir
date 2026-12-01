@@ -323,7 +323,7 @@ L5:
 			p.PollUnits()
 		}
 		x10 = p.Mark()
-		if v12, ok = p.Call(rules[1], 0); !ok {
+		if v12, ok = pc1(p); !ok {
 			goto L11
 		}
 		v13 = p.ScopeValue(sh2, v12, x10.Pos)
@@ -1552,3 +1552,28 @@ fail:
 const _ = types.SXIRSchema_250dd548d3a822b8
 
 const _ = rt.Protocol39
+
+// Printed call of record (prototype of record 085, timing only).
+func pc1(p *rt.Parser) (*sxirvalue.Node, bool) {
+	if !p.DirectCalls() {
+		return p.Call(rules[1], 0)
+	}
+	p.Units++
+	r := rules[1]
+	start, rec := p.Pos, len(p.Recovered)
+	f := p.NewFrame(len(r.Scope))
+	prevFrame, prevEnv, prevCut, trail := p.Frame, p.Env, p.Cut, len(p.Trail)
+	p.Frame, p.Cut = f, false
+	v, ok := e6(p, 0)
+	p.Frame, p.Cut = prevFrame, prevCut
+	p.Trail = p.Trail[:trail]
+	if ok {
+		v = p.Finish(r, f, v, start)
+	}
+	p.Env = prevEnv
+	if !ok {
+		p.Pos = start
+		p.Recovered = p.Recovered[:rec]
+	}
+	return v, ok
+}
