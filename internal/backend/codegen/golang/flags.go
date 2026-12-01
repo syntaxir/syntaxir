@@ -54,7 +54,7 @@ func init() {
 			Witnesses: []string{"guards"}},
 		pass.Flag{Name: print.LazyInputCount, Kind: pass.KindPrinter, Default: 1, Doc: "count the code points of the input for the default compute budget only when the parse spends the budget of a lower bound of them (Go)",
 			Tradeoff:  "No pass over the input before the parse, against one count of it when a parse spends more than 256 units per byte; the decision and the limit error are those of the exact count",
-			Mechanism: "G120", Record: 170, Backends: pass.GeneratedGo,
+			Mechanism: "G230", Record: 170, Backends: pass.GeneratedGo,
 			Witnesses: []string{"guards"}},
 	)
 }
