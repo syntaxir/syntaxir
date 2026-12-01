@@ -202,7 +202,7 @@ positions, and Document edits take positions; both convert through it.
 Where conversions happen:
 
 - **Nodes.** A node's `Start` and `End` are converted when the node is built and stored in the position unit, so a
-  node needs no reference to the input, and the node representation (record 084) does not change. A node's end is
+  node needs no reference to the input, and the node representation does not change. A node's end is
   usually the current offset, and its start lies in a block that the index already holds.
 - **Actions.** `.Start`, `.End` and position arithmetic convert when an action reads them.
 - **Errors and traces.** A syntax error converts its position when it is made, and its line and column, which the
@@ -290,25 +290,38 @@ recursion. It also reads input again when it takes the text of a range that it n
 repetition `R` as a commit site, and the end of its `k`-th iteration as a commit point once `k` reaches its minimum,
 when all of these hold:
 
-1. **Committed frame.** `R` is in a committed frame: the start rule's top call, or a call at a committed place of a
-   committed frame.
+1. **Committed frame.** `R` is in a committed frame: the start rule's top call, or a call made at a committed place
+   of a committed frame while every repetition on the caller's path is in an iteration that condition 2 admits.
 2. **Committed place.** The path from the frame's body to `R` goes through sequence items, captures, groups,
    optionals and repetitions only, and choices under condition 3. It is not inside a lookahead, `#atomic`,
    `#recover`, an Operators Rule or a rule on a left-recursion cycle, where the cycles are those of every mode of the
    parse, including the cycles that exist only when missing tokens are inserted. For each optional and each
    repetition `Q` on the path, other than `R`, the rest of `Q`'s body after the path cannot fail: it consists only of
    repetitions with minimum 0 and optionals, and of captures and groups of them, with no predicate and no action. A
-   failure there would reset to `Q`'s start and then continue after `Q`.
+   failure there would reset to `Q`'s start and then continue after `Q`. For each repetition `Q` on the path, other
+   than `R`, the iteration that contains the path is at least the `min(Q)`-th: inside an earlier iteration the end of
+   `R`'s iteration is not a commit point, because a later iteration of `Q` that fails would fail `Q` below its
+   minimum and reset to its start. An optional has minimum 0. The loop of `Q` keeps its count of iterations anyway,
+   so the test costs a comparison at the commit point. This keeps every commit point inside `*`, `+`, `?` and
+   `#repeat(n, m)` with `n` at most 1, and inside a larger minimum all but those of its first `n − 1` iterations;
+   requiring every minimum on the path to be at most 1 instead would drop those later commit points too, which are
+   most of the commit points of such a repetition.
 3. **Choices.** A choice on the path whose taken alternative contains `R` has no later alternative, or every later
    alternative is **first-terminal**: each way from its start to a terminal goes through calls, captures, groups,
    sequences (their first item) and choices only, with no repetition, trivia skip, predicate, action or binding, and
-   the alternative is not nullable. Let `F` be the union of the first characters of the later alternatives and `k`
-   the longest of their first terminals in offsets. The taken alternative's first characters are disjoint from `F`.
-   If the taken alternative fails after the commit, each later one is evaluated at the choice's start `s` and fails at
-   its first terminal, reading only `[s, s + k)`. The parser keeps those `k` offsets, and every memo entry, bit of
-   first evaluation and record at offset `s`, as an anchor of the choice. The fact holds of the grammar, whatever the
-   `guards` and `trivia-guards` settings choose, because the evaluation that a guard skips reads only what the anchor
-   keeps.
+   the alternative is not nullable. None of its first terminals is a `#missing` terminal, which a parse with
+   missing-token insertion would insert at `s` and continue after; the condition is the same in every mode of the
+   parse, so the analysis is one. Let `F` be the union of the characters that the first terminals of the later
+   alternatives match and `k` the longest of those terminals in offsets. The **first characters** of the taken
+   alternative are the characters that its first terminals can match, computed with every predicate ignored and
+   every nullable item letting in the first characters of the item after it; this over-approximates the characters
+   that it can consume at `s`. They are disjoint from `F`. If the taken alternative consumed nothing before the
+   commit point, the commit point is `s` and nothing below `s` is dropped; otherwise it consumed the character at
+   `s`, which therefore lies outside `F`. If the taken alternative fails after the commit, each later one is
+   evaluated at `s` and fails at its first terminal, reading only `[s, s + k)`. The parser keeps those `k` offsets,
+   and every memo entry, bit of first evaluation and record at offset `s`, as an anchor of the choice. The fact holds
+   of the grammar, whatever the `guards` and `trivia-guards` settings choose, because the evaluation that a guard
+   skips reads only what the anchor keeps.
 4. **Reads.** No predicate or action that runs after the commit point, including the rule actions of the frames on
    the path, inline actions and the texts of lambda parameters, takes the text of a range that starts before the
    commit point unless the capture holds a string node, which the parser copied when it built it. This is the rule
@@ -328,7 +341,9 @@ few call sites at committed places; other calls are not committed and pay nothin
 committed frames and, in each, the expressions on the path to `R`:
 
 - a sequence, capture or group continues forward and, on failure, fails its enclosing expression;
-- an optional or a repetition other than `R` cannot fail in the rest of its body (condition 2), so it never resets;
+- an optional, or a repetition other than `R`, cannot fail in the rest of its body (condition 2), so the iteration
+  that contains `R` succeeds; a repetition is in an iteration of at least its minimum, so a later iteration that
+  fails ends it at the end of an iteration, at least `c`, and neither resets below `c`;
 - `R` itself has reached its minimum, so a failing next iteration ends `R` at `c`;
 - a choice either has no later alternative, or evaluates its later alternatives at `s` reading only what its anchor
   keeps (condition 3), and fails;
@@ -338,8 +353,8 @@ committed frames and, in each, the expressions on the path to `R`:
 - no lookahead, atomic expression, recovery, Operators Rule or growth is open (condition 2);
 - reported positions of the open expressions are the anchors' positions, and texts are those of string nodes, which
   are copied, or of ranges after `c` (condition 4);
-- no evaluation starts below `c` except at an anchor, so no memo entry, bit or record below `c` is looked up, except
-  those that the anchors keep.
+- no evaluation starts below `c` except at an anchor, so no memo entry, bit or record below `c` is stored or looked
+  up except at an anchor's offset, where the anchor keeps them (Watermark).
 
 Every read after `c` is therefore at an offset of at least `c`, or of what an anchor keeps, and the parse makes the
 steps of the string parse. The specification gains this as a theorem (Proofs below).
@@ -347,11 +362,17 @@ steps of the string parse. The specification gains this as a theorem (Proofs bel
 **Watermark.** At each commit point in a committed frame, the parser sets the watermark to the offset there. It drops
 the window below it, except the byte before it, which `^` reads, and except the **anchors**: the starts of the
 committed frames and of the expressions on the path from each to its commit site, which nodes built after the drop
-still convert, and the kept offsets and table entries of the choices on those paths (condition 3). The parser records
-an anchor's offset and position, and for a choice its kept offsets, when it enters the expression in a committed
-frame, so their number is bounded by the depth of the path, not by the input. When the drop passes an anchor it
-records the line and column there. It also frees the pages of the positional tables below the watermark, as a stream
-prunes its memo, and resolves the lines and columns of recovered errors below it from its running line and column.
+still convert, and the kept offsets of the choices on those paths (condition 3). The parser records an anchor's
+offset and position, and for a choice its kept offsets, when it enters the expression in a committed frame, so their
+number is bounded by the depth of the path, not by the input. When the drop passes an anchor it records the line and
+column there, and moves the positional table entries at the anchor's offset (memo entries, bits of first
+evaluation, records) into the anchor. A committed call stores its memo result at its start when it returns, which is
+a frame anchor that may lie below the base by then, and a later alternative of a choice looks up entries at the
+choice's start; both find them in the anchor. So the units, memo hits included, are those of the string parse. The
+parser then frees the pages of the positional tables below the watermark, as a stream prunes its memo, and the blocks
+of the index below it, keeping the count at the base: positions below the base are needed only at anchors, which
+hold theirs. It resolves the lines and columns of recovered errors below the watermark from its running line and
+column.
 With missing-token insertion, insertions before the commit point are fixed by it, as a delivered element fixes them
 in a stream ([Missing Tokens](../../../spec/runtime/streaming.md#missing-tokens)).
 
@@ -364,16 +385,23 @@ of a range that starts below the base as empty, which its contract states, and a
 table of the line starts it drops (offset and position of each), so its lines and columns stay exact. An unobserved
 parse keeps no such table.
 
-**Run-time floor.** A loaded module could mark a repetition that the compiler would not commit. Every backend
-therefore checks reads, resets, memo lookups and texts against the base: one below the base and outside the anchors
-ends the parse with an error of invalid bytecode, as a text before the commit point of a stream does today. A parser
-generated from a grammar never takes that path, by the theorem; the check costs a comparison on the paths that reset
-or look up, not on forward reads, which never go below the current offset.
+**Run-time floor.** A loaded module could mark a repetition that the compiler would not commit, or read past an
+anchor's kept offsets after a reset to it. Every backend therefore checks every access below the base: a read, a
+reset, a memo store or lookup, or a text below the base and outside what the anchors keep ends the parse with an
+error of invalid bytecode, as a text before the commit point of a stream does today, and never reads out of range.
+Reads need no test of their own for it: a read already tests its offset against the end of the window, and in a
+reader parse that test is one unsigned comparison of the offset less the base with the window's length, which an
+offset below the base also fails. The slow path that follows tells the three cases apart: below the base, it reads
+the kept offsets of the anchor or ends the parse; past the window, it asks for more input or finds its end. Resets,
+memo accesses and texts compare with the base on their own paths. A parser generated from a grammar never ends that
+way, by the theorem.
 
-**What it bounds.** The window holds the input from the last commit point to the furthest offset read, plus the
-anchors. The tree, the typed values and recovered errors are the parse's result and grow with the input, as in a
-parse of a string; a recognition, a typed parse with small values, or a parse that keeps few nodes stays within the
-window.
+**What it bounds.** The window holds the input from the last commit point to the furthest offset read and the
+index blocks over it, plus the anchors: per anchor its offset, position, line and column, for a choice at most `k`
+kept offsets, and the table entries at its offset, at most a constant of the grammar. Their number is bounded by the
+depth of the committed paths. The tree, the typed values and recovered errors are the parse's result and grow with
+the input, as in a parse of a string; a recognition, a typed parse with small values, or a parse that keeps few nodes
+stays within the window.
 
 ### Push Streams
 
@@ -458,20 +486,22 @@ run-time floor ends a parse that reads more with the error of invalid bytecode.
 
 ### Registry and Reference Controls
 
-Under [design record 080](080-optimization-management.md) each mechanism is a setting, a reference control or an
-implementation design:
+Under [design record 080](080-optimization-management.md) a mechanism is an implementation design when its absence
+would be a different architecture; otherwise it is an optimization, which gets a setting when the parser can be built
+or generated with either form at zero cost on the default path, and keeps a reference control (a build tag) where
+no such switch exists. Per mechanism:
 
-| Mechanism | Class | Reference behaviour |
+| Mechanism | Class | Reason |
 |:--|:--|:--|
-| In-place read | Implementation design; supersedes G110, G115 and R080 | — |
-| Offset-to-position index | Reference control `sxir_reference_scan_positions` | Converts by decoding from the start of the input or the window |
-| Lazy count for the default budget | Reference control `sxir_reference_eager_count` | Counts `n` before the parse |
-| Commit sites and the watermark | Reference control `sxir_reference_keep_input` | A reader parse keeps all of its input, memo and records |
-| Text arena | Implementation design | — |
-| Paged positional tables | Reference control `sxir_reference_flat_memo_slots` | Dense slots of pointers, keyed by offset |
+| In-place read | Implementation design; supersedes G110, G115 and R080 | Offsets in the encoding are what marks, memo keys and records hold; without it the parser is today's decoded architecture, not a slower form of this one |
+| Offset-to-position index | Implementation design | With offsets in the encoding, reported positions need a conversion; the only other forms are a counter on every advance (Alternatives Considered), another architecture, or a decode from the start per conversion, which is quadratic and serves only as the test oracle |
+| Lazy count for the default budget | Optimization, setting `lazy-input-count` | Separable: the eager count of today is correct and maintained. The generator prints one of the two counts and the engine selects one when it builds the parser, so neither adds a test to the parse |
+| Commit sites and the watermark | Optimization, setting `reader-commits` | Separable: a reader parse that keeps its whole input is correct. The compiler emits or leaves out `COMMIT` and the anchors, so the form without them costs nothing and the form with them costs only at commit sites |
+| Text arena | Implementation design | A text that references a window which the parse drops is not a form of the same parser |
+| Paged positional tables | Optimization: setting `paged-memo` in generated Go and TypeScript, reference control `sxir_reference_flat_memo_slots` in the engines | Separable: dense slots keyed by offset are correct, and in a reader parse they free nothing. The embedded libraries leave out the other form at generation; the engines share one memo for every grammar, where a choice per parser would add an indirect call to each memo access |
 
-The reference controls are what the differential tests compare against. None is a setting: none changes what a user
-can observe or choose, and each costs nothing to leave in place.
+The settings change no result; their names, like every setting name, are the owner's (Decision 10). The differential
+tests run each setting in both forms and the engines under the reference control.
 
 ### Proofs
 
@@ -553,7 +583,13 @@ decides only the printed in-place read of batch parses. If one printed form fail
 meets it, the measurements go to the owner with the end states that remain: the in-place read at its measured cost,
 for its memory and its reach, or a decoded buffer kept for batch parses of strings in code points. Parts 2 and 3
 read the window in place in either case: the engines and the streams read bytes already, and a reader or a stream
-cannot be decoded ahead.
+cannot be decoded ahead. Step 0 keeps dense memo slots keyed by offset, so the gate measures the read alone.
+
+**Step 0b, the paged tables alone:** the rows of step 0, `paged-memo` on against off on the step-0 parser, with
+`memory-count` of the workloads below. Gate: `memory-count` falls on `JSON_CJK` and on the non-ASCII DuckDB and
+`typing.py` inputs, and no time row is slower beyond the A/A noise. If a time row is slower, the default of
+`paged-memo` per profile goes to the owner with the measurements; reader parses take pages in either case, since
+dense slots free nothing below the watermark.
 
 **Engines:** `BenchmarkParse` with `JSON/closure/codepoints`, `JSON/bytecode/codepoints`,
 `JSON/iterative/codepoints`, `CSV/bytecode/codepoints`, `CSV/bytecode/bytes`; `BenchmarkRecognize` with
@@ -591,29 +627,33 @@ and `CSV/length-changing/generated`, and `BenchmarkIncremental` with `bytecode/d
 
 ## Implementation Sequence
 
-1. **Step 0: printed in-place reads in generated Go**, batch parses in both units, with the index, conversions, the
-   paged positional tables and the lazy default budget; libgo and the Go printers; G110, G115 and R080 removed from
-   generated Go. Measured by the gate above before generated Go depends on it.
-2. **Engines and bytecode**: one byte window, the advance with two lengths, stream reads in blocks, paged tables.
+1. **Step 0: printed in-place reads in generated Go**, batch parses in both units, with the index, conversions and
+   the lazy default budget, and with dense memo slots keyed by offset; libgo and the Go printers; G110, G115 and R080
+   removed from generated Go. Measured by the gate above before generated Go depends on it.
+2. **Step 0b: paged positional tables in generated Go** behind `paged-memo`, measured as their own row against the
+   dense slots of step 0, so that a loss is attributed to one of the two.
+3. **Engines and bytecode**: one byte window, the advance with two lengths, stream reads in blocks, paged tables.
    This changes the bytecode ISA and the module format (`pkg/bytecode`), with new versions.
-3. **TypeScript**: in-place reads of strings and `Uint8Array`s, the index in the unit of the parse, paged tables.
-4. **Documents** on every backend: normalized UTF-8 chunks with chunk indexes.
-5. **Reader input**: the commit-site analysis and its report, the bytecode ops and their load-time rule, anchors, the
+4. **TypeScript**: in-place reads of strings and `Uint8Array`s, the index in the unit of the parse, paged tables.
+5. **Documents** on every backend: normalized UTF-8 chunks with chunk indexes.
+6. **Reader input**: the commit-site analysis and its report, the bytecode ops and their load-time rule, anchors, the
    watermark, the text arena, the freeing of pages, the run-time floor; engine first, then generated Go and
    TypeScript; the reader theorem.
-6. **Push streams**: the stream core on the iterative VM, resumable bodies in generated Go, message streams in
+7. **Push streams**: the stream core on the iterative VM, resumable bodies in generated Go, message streams in
    every backend, `ParseStream` and `Iterate` rebuilt on the core; the streaming proof extended.
-7. **Specification, guides and the optimization catalog** with each step; G110, G115 and R080 retired from the
+8. **Specification, guides and the optimization catalog** with each step; G110, G115 and R080 retired from the
    registry once no backend has them (Decision 9).
 
-Steps 1, 3 and 4 change no public API; step 2 changes the bytecode format; steps 5 and 6 add the entry points of
-Decision 8.
+Steps 0 and 0b, TypeScript and Documents change no public API; the engines and bytecode step changes the bytecode
+format; reader input and push streams add the entry points of Decision 8. The settings that steps 0, 0b and reader
+input add take the names of Decision 10.
 
 Record 085 orders the work on the parser's budget: record 083, printed calls (measured and not implemented), leaf
 inlining and bulk charges, with workload levers alongside. Its lever for CSV names the preparation of the input. Step 0
 is that lever: it removes the preparation instead of speeding it up, so no separate preparation work is done under
-record 085. Step 0 is measured against a base that holds the record-085 steps landed by then, and the step after it
-is measured against step 0, so that each gain is measured alone. The field scans of CSV stay a lever of record 085.
+record 085. Step 0 is measured against a base that holds the record-085 steps landed by then, and each step after it
+is measured against the one before, so that each gain is measured alone. The field scans of CSV stay a lever of record
+085.
 
 ## Testing
 
@@ -627,7 +667,8 @@ is measured against step 0, so that each gain is measured alone. The field scans
 - **Index.** Unit tests of the conversion and the inverse across block boundaries, characters split by a block
   boundary, invalid bytes and lone surrogates, in each unit, and against a brute-force count at every offset of
   fuzzed inputs.
-- **Positional tables.** The differential test under `sxir_reference_flat_memo_slots`; the memory count per workload.
+- **Positional tables.** The differential test with `paged-memo` on and off in generated Go and TypeScript, and
+  under `sxir_reference_flat_memo_slots` in the engines; the memory count per workload.
 - **Default budget.** A test that the lazy count gives the decision and `LimitError` of the exact budget, with
   inputs whose units straddle the lower bound, in each unit and input kind.
 - **Reader input.** For each grammar and input, a reader parse with every chunking (one byte, random, whole) returns
@@ -637,10 +678,16 @@ is measured against step 0, so that each gain is measured alone. The field scans
   if it were one:
   - `rule main = xs:rec* #stream => text($xs)`;
   - `rule main = h:header items:rec* { text($h) != "" }` with `header` a rule of a declared type;
-  - `rule main = _ "[" xs:item* "]" / _ "#" rest` on the input `   [a,b`, with the guards settings on and off.
+  - `rule main = _ "[" xs:item* "]" / _ "#" rest` on the input `   [a,b`, with the guards settings on and off;
+  - `rule main = ((hdr rec*) #repeat(2))? tail` on an input whose second `hdr` fails, where `rec*` commits only in
+    the second iteration of the group;
+  - `rule main = "[" xs:item* "]" / ";" #missing tail` with missing-token insertion on and off.
+  Committed calls of memoized rules whose results are stored at a frame anchor below the base, and later alternatives
+  that look up a rule at a choice's anchor, must give the units of the string parse.
   A test reports the commit sites of every corpus grammar and checks `reader-window-bytes` against its bound.
-- **Floor.** Modules whose bytecode marks a non-committed repetition, built by hand: rejected at load where the
-  load-time rule sees it, and otherwise ending the parse with the error of invalid bytecode, on every backend.
+- **Floor.** Modules whose bytecode marks a non-committed repetition, or whose later alternative reads past its
+  anchor's kept offsets after a reset to it, built by hand: rejected at load where the load-time rule sees it, and
+  otherwise ending the parse with the error of invalid bytecode, never with an out-of-range read, on every backend.
 - **Push streams.** For each chunking, the elements, messages, errors and units equal the one-chunk parse; a
   goroutine count before and after feeds shows none held; feeds of one byte at a time keep the total work linear
   (the doubling ratio of units and of time per byte). Messages that exceed their own `Input` and `Compute` fail the
@@ -799,6 +846,15 @@ Their mechanisms have nothing to act on once every backend reads in place.
 - (b) Keep them for an input kind that still decodes.
 - **Recommended: (a)**: no input kind decodes.
 
+### 10. Setting Names
+
+Three mechanisms of this record are settings under record 080 (Registry and Reference Controls).
+
+- (a) `lazy-input-count` for the lazy count of the default budget, `reader-commits` for commit sites and the
+  watermark, and `paged-memo` for the paged positional tables.
+- (b) Other names that the owner chooses.
+- **Recommended: (a).** Each names what it switches, in the form of the approved setting names.
+
 ## Limitations
 
 - The estimate of step 0 rests on a profile on another machine; the gate measures it before generated Go depends on
@@ -810,3 +866,5 @@ Their mechanisms have nothing to act on once every backend reads in place.
   input bounds only the input, the memo and the records.
 - A recognition of text made only of four-byte characters takes 4 bytes per character more for its memo slots than
   today.
+- An enclosing repetition with a minimum of 2 or more has no commit points in its first iterations below that
+  minimum, and a choice whose later alternatives begin with a `#missing` terminal prevents commits beneath it.
