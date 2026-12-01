@@ -28,7 +28,16 @@ func liveHeap() uint64 {
 // parse replaced holds no values, so the live heap after the edits stays near the live heap after
 // the first parse, and the generated Document keeps the memo entries the engine keeps, live and
 // retired.
-func TestDocumentHistoryStaysBounded(t *testing.T) {
+func TestDocumentHistoryStaysBounded(t *testing.T) { checkDocumentHistory(t) }
+
+// TestDocumentHistoryStaysBoundedUnlimited is TestDocumentHistoryStaysBounded for Documents with no
+// context and no limit, whose parses have no control: the bound on the history a Document retains
+// does not depend on a limit, so the engine and the generated parsers retire the same entries.
+func TestDocumentHistoryStaysBoundedUnlimited(t *testing.T) {
+	checkDocumentHistory(t, sxirruntime.WithLimits(sxirruntime.Limits{Compute: sxirruntime.Unlimited}))
+}
+
+func checkDocumentHistory(t *testing.T, opts ...sxirruntime.ParseOption) {
 	const edits = 600
 	input := inputs.MinilangInput(100, 0)
 	at := utf8.RuneCountInString(input[:strings.Index(input, "fn f50(")+len("fn f50(")])
@@ -43,14 +52,14 @@ func TestDocumentHistoryStaysBounded(t *testing.T) {
 		make func() (document, error)
 	}{
 		{"generated", func() (document, error) {
-			d, err := gminilangdoc.NewDocument(input)
+			d, err := gminilangdoc.NewDocument(input, opts...)
 			if err != nil {
 				return document{}, err
 			}
 			return document{d.Edit, func() error { return genErr(d.Parse()) }, d.CacheStats}, nil
 		}},
 		{"generated-typed", func() (document, error) {
-			d, err := gminilangtdoc.NewDocument(input)
+			d, err := gminilangtdoc.NewDocument(input, opts...)
 			if err != nil {
 				return document{}, err
 			}
@@ -62,7 +71,7 @@ func TestDocumentHistoryStaysBounded(t *testing.T) {
 			name string
 			make func() (document, error)
 		}{be.name, func() (document, error) {
-			d, err := p.NewDocument(input, engine.WithBackend(be.b))
+			d, err := p.NewDocument(input, engineOptions(be.b, opts)...)
 			if err != nil {
 				return document{}, err
 			}
@@ -113,4 +122,13 @@ func TestDocumentHistoryStaysBounded(t *testing.T) {
 			t.Errorf("memo entries after the edits: %s %d live, %d retired; generated %d live, %d retired", be.name, s.LiveMemoEntries, s.RetiredMemoEntries, gen.LiveMemoEntries, gen.RetiredMemoEntries)
 		}
 	}
+}
+
+// engineOptions returns the options of an engine Document on the backend b, with opts.
+func engineOptions(b engine.Backend, opts []sxirruntime.ParseOption) []engine.ParseOption {
+	out := []engine.ParseOption{engine.WithBackend(b)}
+	for _, o := range opts {
+		out = append(out, engine.Use(o))
+	}
+	return out
 }

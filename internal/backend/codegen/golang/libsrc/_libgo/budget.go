@@ -190,9 +190,11 @@ func (p *Parser) countsMemory() bool { return usedFeatures&featureBudget != 0 &&
 // a control: one with a memory limit, or one that counts logical compute units. A rule that only a
 // Document memoizes is then looked up by the assignments of the strings of its key at a constant cost
 // (identEqual) and in the first docOnlyScan entries of a chain, so that its hits, and with them the
-// units the parse counts, are those of the engine.
+// units the parse counts, are those of the engine. A Document parse takes them without a control
+// too: the walk drops the entries that lag behind, which bounds the history the Document retains,
+// and that bound does not depend on a limit.
 func (p *Parser) memoControlled() bool {
-	return p.countsMemory() || usedFeatures&featureBudget != 0 && p.units.on
+	return p.Document != nil || p.countsMemory() || usedFeatures&featureBudget != 0 && p.units.on
 }
 
 // The members of the shared mechanisms (core.go) that charge their steps: in the library, as in the
