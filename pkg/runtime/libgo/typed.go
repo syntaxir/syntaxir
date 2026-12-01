@@ -942,6 +942,7 @@ func (a *tarena[T]) reset() {
 // TParser is for generated parsers; not a stable API.
 type TParser struct {
 	*Parser
+	tbproto
 	Ext        any    // the generated code's allocation chunks
 	Where      string // the rule whose action is being evaluated
 	Frame      *TCaptureFrame

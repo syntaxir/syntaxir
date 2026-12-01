@@ -643,14 +643,14 @@ func e13(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 	var v2, v5, v7 *sxirvalue.Node
 	var ok bool
 	x1 = p.Mark()
-	if v5, ok = p.Call(rules[8], 0); !ok {
+	if v5, ok = p.StepCall(rules[8]); !ok {
 		goto L4
 	}
 	v2 = v5
 	goto L3
 L4:
 	p.Reset(x1)
-	if v7, ok = p.Call(rules[9], 0); !ok {
+	if v7, ok = p.HeldCall(rules[9]); !ok {
 		goto L6
 	}
 	v2 = v7
@@ -668,7 +668,7 @@ func e15(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 	var x4 int
 	var ok bool
 	var v2, v5, v7 *sxirvalue.Node
-	if v2, ok = p.Call(rules[9], 0); !ok {
+	if v2, ok = p.HoldCall(rules[9]); !ok {
 		goto fail
 	}
 	p.SetCapture(0, v2)
@@ -1249,7 +1249,7 @@ func q7(p *rt.Parser) (*sxirvalue.Node, bool) {
 	goto L2
 L3:
 	p.Pos = x1
-	if _, ok = p.Call(recRules[9], 0); !ok {
+	if _, ok = p.HeldCall(recRules[9]); !ok {
 		goto L4
 	}
 	goto L2
@@ -1276,7 +1276,7 @@ func q8(p *rt.Parser) (*sxirvalue.Node, bool) {
 	var ok bool
 	start = p.Pos
 	p.Enter()
-	if _, ok = p.Call(recRules[9], 0); !ok {
+	if _, ok = p.HoldCall(recRules[9]); !ok {
 		goto fail
 	}
 	if _, ok = q12(p); !ok {
@@ -1887,7 +1887,7 @@ func s7(p *rt.TParser) (any, bool) {
 	goto L3
 L4:
 	p.Pos = x1
-	if v7, ok = u9(p); !ok {
+	if v7, ok = u9held(p); !ok {
 		goto L6
 	}
 	v2 = v7
@@ -1929,7 +1929,7 @@ func i8(p *rt.TParser) (any, bool) {
 	var ok bool
 	start = p.Pos
 	p.Enter()
-	if v3, ok = u9(p); !ok {
+	if v3, ok = u9h(p); !ok {
 		goto fail
 	}
 	k1 = v3
@@ -2205,3 +2205,29 @@ func s13(p *rt.TParser) (any, bool) {
 const _ = types.SXIRSchema_b280c0c28ec75dda
 
 const _ = rt.Protocol39
+
+// u9h is u9 for the leading call of primary in pow, which holds the entry (prototype of Mechanism B).
+func u9h(p *rt.TParser) (any, bool) {
+	p.Units++
+	if p.Units > p.UnitsCheck {
+		p.PollUnits()
+	}
+	if !p.FirstCall(rules[9]) {
+		p.THold()
+		return p.CallMemo(trules[9], i9)
+	}
+	start := p.Pos
+	v, ok := i9(p)
+	if !ok {
+		p.Pos = start
+	}
+	return v, ok
+}
+
+// u9held is u9 for the second call of primary in power, answered from the held entry.
+func u9held(p *rt.TParser) (any, bool) {
+	if v, ok, hit := p.THeld(trules[9]); hit {
+		return v, ok
+	}
+	return u9(p)
+}

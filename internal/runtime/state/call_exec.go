@@ -23,6 +23,8 @@ func (p *Parser) Call(r *Rule, min int) (*sxirvalue.Node, bool) {
 		v, ok = p.tracedCall(r, min)
 		return v, ok
 	}
+	hold := p.hold
+	p.hold = false
 	p.Spend()
 	if true {
 		p.CheckUnits()
@@ -54,6 +56,9 @@ func (p *Parser) Call(r *Rule, min int) (*sxirvalue.Node, bool) {
 	st := &CallState{}
 	v, ok, hit = p.CallBegin(r, min, st)
 	if hit {
+		if hold {
+			p.held, p.heldRule, p.heldPos = p.lastHit, r.ID, start
+		}
 		return v, ok
 	}
 	if r.Leader {
@@ -62,6 +67,9 @@ func (p *Parser) Call(r *Rule, min int) (*sxirvalue.Node, bool) {
 		v, ok = p.invoke(r, min)
 	}
 	v, ok = p.CallEnd(r, st, v, ok)
+	if hold {
+		p.held, p.heldRule, p.heldPos = p.lastPut, r.ID, start
+	}
 	return v, ok
 }
 
@@ -189,6 +197,7 @@ func (p *Parser) CallBegin(r *Rule, min int, st *CallState) (*sxirvalue.Node, bo
 		if e.From < e.Pos {
 			p.lw = Min2(p.lw, start+-1)
 		}
+		p.lastHit = e
 		p.Stats.Reused++
 		p.MergeExpected(e.Far, e.Expected)
 		if e.shifted {
@@ -278,6 +287,7 @@ func (p *Parser) CallEnd(r *Rule, st *CallState, v *sxirvalue.Node, ok bool) (*s
 			*entry = MemoEntry{Node: v, Ok: ok, End: p.Pos, silent: p.Silent > 0, Gen: p.Gen, Vgen: p.Gen, Errs: p.recSince(rec)}
 		}
 		entry = p.MemoPut(MemoKey{Rule: r.ID, Pos: start, Min: min, Env: env.Env, MissingSilent: env.Missing, DocOnly: p.docOnlyMemo(r)}, entry)
+		p.lastPut = entry
 		entry.Present |= c.present
 		if !(p.Silent > 0) || entry.silent {
 			entry.Far, entry.Expected = far, kept

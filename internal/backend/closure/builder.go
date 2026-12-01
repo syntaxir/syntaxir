@@ -1,6 +1,7 @@
 package closure
 
 import (
+	"os"
 	"slices"
 
 	"syntaxir.dev/sxir/internal/frontend/check"
@@ -185,6 +186,12 @@ func (b *Builder) call(id, min int, left bool) state.Matcher {
 			return func(p *state.Parser) (*value.Node, bool) { return p.LeftAnswer(r) }
 		case pol.Step && min == 0:
 			return func(p *state.Parser) (*value.Node, bool) { return p.StepCall(r) }
+		case bprotoOn && min == 0 && b.static[id].Name == "pow" && b.cur != nil && b.cur.Name == "power":
+			return func(p *state.Parser) (*value.Node, bool) { return p.StepCall(r) }
+		case bprotoOn && min == 0 && b.static[id].Name == "primary" && b.cur != nil && b.cur.Name == "pow":
+			return func(p *state.Parser) (*value.Node, bool) { return p.HoldCall(r) }
+		case bprotoOn && min == 0 && b.static[id].Name == "primary" && b.cur != nil && b.cur.Name == "power":
+			return func(p *state.Parser) (*value.Node, bool) { return p.HeldCall(r) }
 		}
 	}
 	return func(p *state.Parser) (*value.Node, bool) { return p.Call(r, min) }
@@ -1041,3 +1048,6 @@ func foldedRunes(rs []rune) []rune {
 	}
 	return out
 }
+
+// bprotoOn turns on the prototype of Mechanism B (timing only), by the calculator's rule names.
+var bprotoOn = os.Getenv("SXIR_BPROTO") != ""

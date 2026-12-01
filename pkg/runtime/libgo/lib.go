@@ -901,6 +901,7 @@ const (
 
 // Parser is for generated parsers; not a stable API.
 type Parser struct {
+	bproto
 	// Control is the control of the parse, nil when it runs without limit controls (BudgetControl).
 	Control *BudgetControl
 	// memoryLimited is set when Control has a finite memory limit, whose control counts the memory

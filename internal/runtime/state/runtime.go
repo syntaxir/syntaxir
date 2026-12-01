@@ -61,6 +61,7 @@ func StaticProgramOf(s *SharedProgram) *staticProgram { return s.staticProgram }
 
 // Parser is the execution state of a single parse.
 type Parser struct {
+	bproto
 	Prog *SharedProgram
 	// tune holds the settings of the parse (Tuning); the zero value selects the defaults.
 	tune Tuning

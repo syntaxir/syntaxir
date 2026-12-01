@@ -28,6 +28,8 @@ func (p *Parser) Call(r *Rule, min int) (*sxirvalue.Node, bool) {
 		v, ok = p.callTracked(r, min)
 		return v, ok
 	}
+	hold := p.hold
+	p.hold = false
 	p.Units++
 	if r.Rec {
 		if p.Units > p.UnitsCheck {
@@ -79,6 +81,9 @@ func (p *Parser) Call(r *Rule, min int) (*sxirvalue.Node, bool) {
 		found = false
 	}
 	if found && c.memoAllows(e.present) && (!e.silent || p.Silent > 0) && !p.insertsRule(r) {
+		if hold {
+			p.held, p.heldRule, p.heldPos = e, int32(r.Id), int32(start)
+		}
 		p.MergeExpected(int(e.far), e.exps())
 		if !e.ok {
 			return nil, false
@@ -132,6 +137,9 @@ func (p *Parser) Call(r *Rule, min int) (*sxirvalue.Node, bool) {
 		*entry = memoEntry{node: v, ok: ok, end: int32(p.Pos), silent: p.Silent > 0, vgen: p.gen, ngen: p.gen}
 		entry.setRecs(p.recSince(rec))
 		entry = p.memoPut(r.Id, start, min, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r)), entry)
+		if hold {
+			p.held, p.heldRule, p.heldPos = entry, int32(r.Id), int32(start)
+		}
 		entry.present |= c.present
 		if !(p.Silent > 0) || entry.silent {
 			entry.far = int32(far)
@@ -539,6 +547,8 @@ func (p *TParser) CallMemo(r *TRule, inv func(*TParser) (any, bool)) (any, bool)
 		v, ok = p.DocumentCall(r, 0, inv)
 		return v, ok
 	}
+	hold := p.thold
+	p.thold = false
 	start := p.Pos
 	env := p.memoEnv(r.Rule)
 	var c ctxCallState
@@ -571,6 +581,9 @@ func (p *TParser) CallMemo(r *TRule, inv func(*TParser) (any, bool)) (any, bool)
 		p.Observation.memoHit()
 		if p.track {
 			p.documentTouch(int(e.examined))
+		}
+		if hold {
+			p.theld, p.theldRule, p.theldPos = e, int32(r.Id), int32(start)
 		}
 		p.MergeExpected(int(e.far), e.exps())
 		if !e.ok {
@@ -629,6 +642,9 @@ func (p *TParser) CallMemo(r *TRule, inv func(*TParser) (any, bool)) (any, bool)
 		*entry = tmemoEntry{val: v, ok: ok, end: int32(p.Pos), silent: p.Silent > 0, vgen: p.gen}
 		entry.setRecs(p.recSince(rec))
 		entry = p.memoPut(r.Id, start, 0, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)), entry)
+		if hold {
+			p.theld, p.theldRule, p.theldPos = entry, int32(r.Id), int32(start)
+		}
 		entry.present |= c.present
 		if !(p.Silent > 0) || entry.silent {
 			entry.far = int32(far)
