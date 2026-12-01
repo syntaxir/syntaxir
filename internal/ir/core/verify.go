@@ -318,6 +318,9 @@ func (v *verifier) node(n Node, scope []Slot) error {
 			}
 		}
 		for _, l := range n.Lines() {
+			if l.OpUnused && (!l.Span || l.Action == nil) {
+				return fmt.Errorf("a line that is not span-valued or has no action leaves its operator unused")
+			}
 			if err := v.scope(l.Scope, l.FreshFrame); err != nil {
 				return err
 			}

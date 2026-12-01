@@ -6630,8 +6630,14 @@ export class Parser {
     // captures. A span-valued line's operator is the string node of its range.
     let opv: Node | null;
     if (l.span === true) {
-      this.allocValue(nodeBytes);
-      opv = new Node("string", "", a.start, a.end, this.text(a.start, a.end), noNodes, noFields, true, true);
+      // Where the action does not read the operator's value, nothing reads the node, and it is not
+      // built.
+      if (l.opUnused === true) {
+        opv = null;
+      } else {
+        this.allocValue(nodeBytes);
+        opv = new Node("string", "", a.start, a.end, this.text(a.start, a.end), noNodes, noFields, true, true);
+      }
     } else if (((l.value >> 2) & 3) === singleNone) {
       this.allocValue(nodeBytes + arrayBytes(0));
       opv = new Node("tuple", "", a.start, a.end, "", [], noFields, false, false);
@@ -8766,6 +8772,9 @@ export interface OperatorsRuleLine {
   // built when the operator is applied: the line is span-valued, and its match builds nothing;
   // absent for the other lines.
   span?: boolean;
+  // opUnused reports that the action of a span-valued line does not read the operator's value: the
+  // application builds no operator node; absent for the other lines.
+  opUnused?: boolean;
   m: Matcher;
   action: Action | null;
   // value makes the value of an operand line without an action, and of an operator line's

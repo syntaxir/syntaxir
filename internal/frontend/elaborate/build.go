@@ -488,6 +488,9 @@ func (b *coreBuilder) opLine(e ast.Expr, action ast.ActionExpr, operator, skip b
 		if err != nil {
 			return nil, err
 		}
+		// Where the action does not read $op, nothing reads the operator's node of a span-valued
+		// line, and the application does not build it (design record 087, Mechanism A).
+		l.OpUnused = span && !readsLocal(l.Action, core.LocalOp)
 	}
 	l.Scope = s.slots()
 	// The skip line runs in the frame of the line that it precedes, and opens none of its own.

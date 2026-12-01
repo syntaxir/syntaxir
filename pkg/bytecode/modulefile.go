@@ -25,6 +25,7 @@ func (w *Encoder) line(l *LineInfo) {
 	w.flowImm(FlowImmShape, l.Shape)
 	w.Bool(l.FreshFrame)
 	w.Bool(l.Span)
+	w.Bool(l.OpUnused)
 }
 
 // optFlow writes whether there is a Flow body f, and f if there is.
@@ -461,6 +462,7 @@ func (r *Decoder) line() LineInfo {
 	}
 	l.FreshFrame = r.Bool()
 	l.Span = r.Bool()
+	l.OpUnused = r.Bool()
 	return l
 }
 
@@ -930,6 +932,9 @@ func ValidateModule(m *Module, fieldType func(text string) error) error {
 		}
 		if err == nil && l.Span && len(l.Scope) > 0 {
 			fail("span-valued Operators Rule line with captures")
+		}
+		if err == nil && l.OpUnused && (!l.Span || l.Action < 0) {
+			fail("Operators Rule line that is not span-valued or has no action leaves its operator unused")
 		}
 	}
 	seenVars := map[string]bool{}

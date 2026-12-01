@@ -87,6 +87,9 @@ func (m *Module) Disassemble() string {
 			if o.Line.Span {
 				b.WriteString(" span")
 			}
+			if o.Line.OpUnused {
+				b.WriteString(" op-unused")
+			}
 			b.WriteString("\n")
 		}
 	}

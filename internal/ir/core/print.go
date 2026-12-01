@@ -275,6 +275,9 @@ func (p *printer) opLine(d int, head string, l *OpLine) {
 	if l.Span {
 		p.b.WriteString(" span")
 	}
+	if l.OpUnused {
+		p.b.WriteString(" op-unused")
+	}
 	if l.Action != nil {
 		p.b.WriteString(" => " + ActionExprString(l.Action))
 	}

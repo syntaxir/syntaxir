@@ -10,12 +10,13 @@ import (
 	"syntaxir.dev/sxir/pkg/bytecode"
 )
 
-// TestModuleSpanLines checks the mark of a span-valued Operators Rule line: it survives writing and
-// reading, and validation accepts it only on an operator line without captures. The mutants differ
-// from the module only in the marks.
+// TestModuleSpanLines checks the marks of a span-valued Operators Rule line and of its unused operator:
+// they survive writing and reading, and validation accepts the first only on an operator line without
+// captures, and the second only on a span-valued line with an action. The mutants differ from the
+// module only in the marks and the action.
 func TestModuleSpanLines(t *testing.T) {
 	t.Parallel()
-	prog := enginetest.CompileBare(t, "rule main = e !.\nrule e = #operators {\n    operand [0-9]+\n    level { infix left \"+\" }\n    level { infix left o:\"*\" }\n}\n")
+	prog := enginetest.CompileBare(t, "rule main = e !.\nrule e = #operators {\n    operand [0-9]+\n    level { infix left \"+\" => $lhs }\n    level { infix left o:\"*\" }\n}\n")
 	base := prog.Module()
 	if err := program.ValidateModule(base); err != nil {
 		t.Fatal(err)
@@ -37,6 +38,9 @@ func TestModuleSpanLines(t *testing.T) {
 	if len(plus.Line.Scope) > 0 || len(times.Line.Scope) == 0 {
 		t.Fatalf("the scopes of + and * are %v and %v, want none and one", plus.Line.Scope, times.Line.Scope)
 	}
+	if l := plus.Line; !l.Span || !l.OpUnused || l.Action < 0 {
+		t.Fatalf("the line of + is %+v, want a span-valued line with an action that leaves its operator unused", l)
+	}
 	marked := mutant(func(o *bytecode.OperatorsRuleInfo) { o.InfixPostfix[0].Line.Span = true })
 	if err := program.ValidateModule(marked); err != nil {
 		t.Fatalf("marked module: %v", err)
@@ -56,6 +60,8 @@ func TestModuleSpanLines(t *testing.T) {
 	}{
 		{"operand line", "span-valued Operators Rule operand line", func(o *bytecode.OperatorsRuleInfo) { o.Operands[0].Span = true }},
 		{"line with captures", "span-valued Operators Rule line with captures", func(o *bytecode.OperatorsRuleInfo) { o.InfixPostfix[1].Line.Span = true }},
+		{"unused operator of a line that is not span-valued", "not span-valued or has no action leaves its operator unused", func(o *bytecode.OperatorsRuleInfo) { o.InfixPostfix[0].Line.Span = false }},
+		{"unused operator of a line without an action", "not span-valued or has no action leaves its operator unused", func(o *bytecode.OperatorsRuleInfo) { o.InfixPostfix[0].Line.Action = -1 }},
 	} {
 		err := program.ValidateModule(mutant(tc.edit))
 		if err == nil || !strings.Contains(err.Error(), tc.want) {

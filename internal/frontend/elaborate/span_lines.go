@@ -2,6 +2,7 @@ package elaborate
 
 import (
 	"syntaxir.dev/sxir/internal/frontend/astinspect"
+	"syntaxir.dev/sxir/internal/ir/core"
 	"syntaxir.dev/sxir/pkg/grammar/ast"
 )
 
@@ -66,6 +67,17 @@ func hasCapture(e ast.Expr) bool {
 	found := false
 	astinspect.WalkExpr(e, func(x ast.Expr) {
 		if _, ok := x.(*ast.Capture); ok {
+			found = true
+		}
+	})
+	return found
+}
+
+// readsLocal reports whether the action expression t reads the local of kind k.
+func readsLocal(t core.ActionExpr, k core.LocalKind) bool {
+	found := false
+	core.WalkActionExpr(t, func(x core.ActionExpr) {
+		if l, ok := x.(*core.Local); ok && l.Kind == k {
 			found = true
 		}
 	})

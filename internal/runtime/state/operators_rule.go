@@ -29,8 +29,11 @@ type OperatorsRuleLine struct {
 	Shape  program.Shaper
 	// Span reports that the line is a span-valued operator line (core.OpLine.Span): M builds no
 	// value, and the operator's value is the string node of the input of its match.
-	Span  bool
-	Entry int // index of the line's Flow body in the bytecode program (bytecode backend only)
+	Span bool
+	// OpUnused reports that the action of a span-valued line does not read $op
+	// (core.OpLine.OpUnused): the application builds no operator node.
+	OpUnused bool
+	Entry    int // index of the line's Flow body in the bytecode program (bytecode backend only)
 	// Key is the line's *ast.OperatorsRuleOperand or *ast.OperatorsRuleOperator.
 	Key any
 }
@@ -154,7 +157,10 @@ func (p *Parser) OperatorsRuleBuild(r *Rule, a *OperatorsRuleAttempt, lhs, rhs *
 	var opv *value.Node
 	ok := true
 	if l.Span {
-		opv = p.NewNode(nodes.Data{Kind: valueimpl.MatchKind, Start: int32(a.Start), End: int32(a.End), Text: p.Text(a.Start, a.End), Terminal: true, Fresh: true})
+		// Where the action does not read $op, nothing reads the node, and it is not built.
+		if !l.OpUnused {
+			opv = p.NewNode(nodes.Data{Kind: valueimpl.MatchKind, Start: int32(a.Start), End: int32(a.End), Text: p.Text(a.Start, a.End), Terminal: true, Fresh: true})
+		}
 	} else {
 		opv, ok = ShapeSingle(p, l.Shape, l.Single, a.V, a.Start)
 	}

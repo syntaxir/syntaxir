@@ -16,7 +16,8 @@ import (
 //     its right operand fails, and operators of several kinds at one level;
 //   - span-valued operators of every form: literals, case-insensitive literals, classes, choices of
 //     those and #atomic expressions, with and without a call of a rule inside the #atomic;
-//   - actions that read the operator, and a whole-rule action;
+//   - actions that read the operator, actions that do not, whose span-valued operators build no node, and
+//     a whole-rule action;
 //   - a rule called inside an #atomic operator that may insert a missing token, which keeps its line
 //     from being span-valued;
 //   - variables bound in an operand and read by a predicate of an operator, and a cut in an operator;
@@ -75,6 +76,20 @@ rule expr E = #operators {
     level { infix right ("*" / "/") #ignorecase }
 } => E{Root: $value}
 `, Inputs: []string{"1", "1+2-3", "1*2/3", "1 + 2 * 3", "(1 + 2) + 3", "1+", "+", ""}},
+		{Name: "actions that ignore the operator", Src: `type P = { L _; R _ }
+rule main = e:expr ws $$
+rule expr = #operators {
+    skip ws
+    operand [0-9]+
+    operand "(" e:expr ws ")" => $e
+    level { infix left "+" / "-" => P{L: $lhs, R: $rhs} }
+    level { infix right "*" / [/%] => $rhs }
+    level { prefix "-" / "~" => $rhs }
+    level { postfix "!" => $lhs }
+    level { infix left "^" => P{L: $op, R: $rhs} }
+}
+rule ws = [ ]*
+`, Inputs: []string{"1", "1+2-3", "1*2/3%4", "-~1", "1!!", "1^2^3", "-1!^2*3+4", "(1+2)!", "1+", "1 ^", "", "1 2"}},
 		{Name: "missing tokens in operators", Src: `rule main = e:expr ";" #missing $$
 rule expr = #operators {
     skip ws

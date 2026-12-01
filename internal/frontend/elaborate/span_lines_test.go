@@ -15,12 +15,20 @@ import (
 // #atomic expression, and no line with a capture, a call outside #atomic, a sequence, an empty
 // operator part, or an #atomic call of a rule that can insert a token. A span-valued line builds no
 // value, and no operand line or skip line is span-valued.
+//
+// A span-valued line whose action does not read $op leaves its operator unused (core.OpLine.OpUnused),
+// and no other line does.
 func TestSpanValuedLines(t *testing.T) {
+	// unused lists the operators whose lines leave the operator unused, where there are any.
+	unused := map[string][]int{
+		"actions that ignore the operator": {0, 1, 2, 3},
+	}
 	want := map[string][]int{
 		"overlapping operators": {0, 1, 2, 3, 4, 5, 6},
 		// The capture of "%" and the call of sign keep their lines; digit inside #atomic inserts nothing.
 		"operator values":   {0, 1, 2, 5},
 		"whole-rule action": {0, 1},
+		"actions that ignore the operator": {0, 1, 2, 3, 4},
 		// mulop can insert a missing "*".
 		"missing tokens in operators": {0, 2},
 		// The cut and the predicate make sequences.
@@ -42,7 +50,7 @@ func TestSpanValuedLines(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", c.Name, err)
 		}
-		var got []int
+		var got, gotUnused []int
 		for _, r := range m.Rules {
 			if r == nil {
 				continue
@@ -59,6 +67,9 @@ func TestSpanValuedLines(t *testing.T) {
 							t.Errorf("%s: span-valued operator %d builds a value or has a scope", c.Name, i)
 						}
 					}
+					if op.Line.OpUnused {
+						gotUnused = append(gotUnused, i)
+					}
 				}
 				for _, l := range o.Operands {
 					if l.Span {
@@ -72,6 +83,9 @@ func TestSpanValuedLines(t *testing.T) {
 		}
 		if !slices.Equal(got, w) {
 			t.Errorf("%s: span-valued operators %v, want %v", c.Name, got, w)
+		}
+		if !slices.Equal(gotUnused, unused[c.Name]) {
+			t.Errorf("%s: operators left unused %v, want %v", c.Name, gotUnused, unused[c.Name])
 		}
 	}
 }

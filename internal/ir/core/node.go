@@ -281,6 +281,9 @@ type OpLine struct {
 	// runs without its value, and the application builds the node from the range of the attempt.
 	// The node is the one that the line's expression would build: its text is the input of the range.
 	Span bool
+	// OpUnused reports that the action of a span-valued line does not read $op: nothing reads the
+	// operator's node, and the application does not build it.
+	OpUnused bool
 }
 
 // Operator is an operator line.

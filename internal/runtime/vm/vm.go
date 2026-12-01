@@ -255,7 +255,7 @@ func (vm *Program) scope(ids []int, fresh bool) *program.Scope {
 // expression, which the shape of the line makes the value of the line: the scope value of an operand
 // line, the single of an operator line.
 func (vm *Program) line(l *bytecode.LineInfo) *state.OperatorsRuleLine {
-	pl := &state.OperatorsRuleLine{Scope: vm.scope(l.Scope, l.FreshFrame), M: vm.lineMatcher(l.Flow), Entry: vm.addLine(l.Flow), Span: l.Span}
+	pl := &state.OperatorsRuleLine{Scope: vm.scope(l.Scope, l.FreshFrame), M: vm.lineMatcher(l.Flow), Entry: vm.addLine(l.Flow), Span: l.Span, OpUnused: l.OpUnused}
 	x := l.Shape
 	pl.Single, pl.Shape = program.SingleMode(x.Mode), flowShaper(x)
 	if x.Tuple {

@@ -203,6 +203,9 @@ type LineInfo struct {
 	// the operator's value is the string node of the input of its match, built when the operator
 	// is applied.
 	Span bool
+	// OpUnused reports that the action of a span-valued line does not read the operator's value:
+	// the application builds no operator node.
+	OpUnused bool
 }
 
 // OperatorInfo is an Operators Rule operator.

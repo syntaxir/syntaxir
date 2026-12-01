@@ -3261,9 +3261,12 @@ type OperatorsRuleLine struct {
 	FreshFrame bool
 	// Span makes the value of an operator line's operator the match node of the operator's range,
 	// built when the operator is applied: the line is span-valued, and its match builds nothing.
-	Span   bool
-	M      matcher
-	Action func(*ActCtx) (any, any)
+	Span bool
+	// OpUnused reports that the action of a span-valued line does not read the operator's value:
+	// the application builds no operator node.
+	OpUnused bool
+	M        matcher
+	Action   func(*ActCtx) (any, any)
 	// Value makes the value of an operand line without an action, and of an operator line's
 	// operator, from the value of the line's expression.
 	Value Shaper
@@ -3343,7 +3346,11 @@ func (p *Parser) operatorsRuleBuild(r *Rule, a *operatorsRuleAttempt, lhs, rhs *
 	var opv *sxirvalue.Node
 	ok := true
 	if l.Span {
-		opv = p.buildNode(Data{Kind: valueimpl.MatchKind, Start: int32(a.start), End: int32(a.end), Text: p.Text(a.start, a.end), Terminal: true, Fresh: true})
+		// Where the action does not read the operator's value, nothing reads the node, and it is
+		// not built.
+		if !l.OpUnused {
+			opv = p.buildNode(Data{Kind: valueimpl.MatchKind, Start: int32(a.start), End: int32(a.end), Text: p.Text(a.start, a.end), Terminal: true, Fresh: true})
+		}
 	} else {
 		opv, ok = p.ShapeSingle(l.Value, a.v, a.start)
 	}
