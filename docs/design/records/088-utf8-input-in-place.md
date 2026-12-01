@@ -391,7 +391,7 @@ parse keeps no such table.
 
 **Run-time floor.** A loaded module could mark a repetition that the compiler would not commit, or read past an
 anchor's kept offsets after a reset to it. Every backend therefore checks every access below the base: a read, a
-reset, a memo store or lookup, or a text below the base and outside what the anchors keep ends the parse with an
+reset, a memo store or lookup, a text or a conversion below the base and outside what the anchors keep ends the parse with an
 error of invalid bytecode, as a text before the commit point of a stream does today, and never reads out of range.
 Reads need no test of their own for it: a read already tests its offset against the end of the window, and in a
 reader parse that test is one unsigned comparison of the offset less the base with the window's length, which an
@@ -399,8 +399,30 @@ offset below the base also fails. A test for `k` units at once, as a fixed liter
 overflow as `len ≥ k` and `off − base ≤ len − k` in unsigned arithmetic, never as `off − base + k ≤ len`, which
 wraps for an offset just below the base; TypeScript takes the difference as unsigned with `>>> 0`. The slow path
 that follows tells the three cases apart: below the base, it reads the kept offsets of the anchor or ends the parse;
-past the window, it asks for more input or finds its end. Resets, memo accesses and texts compare with the base on their own paths. A parser generated from a grammar never ends that
-way, by the theorem.
+past the window, it asks for more input or finds its end.
+
+Every other use of an offset below the base compares with the base on its own path, and is answered from the anchor
+at that offset or ends the parse with the error of invalid bytecode. That includes the conversions: the index below
+the base is freed, so converting an offset below the base to a position, or to a line and column, is answered only
+by the anchor that recorded them, and converting a position below the base's position back to an offset (the text of
+a node's range) only by an anchor at that position. The instructions of the [Bytecode](../../../spec/bytecode/README.md)
+specification that pass a position register into the input, the index or a table, and so go through the floor, are:
+
+- into the input: `SETPOS`, `RESET` and `RESTORE`, which move the position that the next read uses, and `TEXT`,
+  `LITERALTEXT`, `NEWTERMINAL` and `NEWERRORNODE`, which read the text of a range from a register;
+- into the index, as conversions to a position or a line and column: `NEWTERMINAL`, `NEWSEQ`, `NEWERRORNODE` and
+  `NEWMISSINGNODE` (the node's start), `MAKEERROR` and `CASTERR` (the error's position, line and column), `EXPECT`,
+  `MERGEEXPECTED` and `MERGERENAMED` (the farthest position, converted when the error is made), and the build range
+  of `ENTER` and `LEAVE`; and as conversions back to an offset, `TEXT` (22) of action code, which takes the text of a
+  node's range;
+- into a table: `CALL` and `CALLJUMP` (the memo, bits of first evaluation and growths at the position), `RUNWALKED`,
+  `RUNHOT`, `RUNBEGIN` and the skip-run instructions, `SCANREACH`, `SCANEND`, `SCANKIDS`, `SCANREACHAT`, `SCANENDAT`
+  and `SCANCLASSAT` (the records of runs and scan sites keyed by the position where the walk began), `RESUMESTART`
+  (a Document's run, which no reader parse has), and `INSERTMISSING` and `NEWMISSINGNODE` (the insertion at the
+  position).
+
+`STEP` and `MARKPOS` only compare or copy positions and touch nothing. A parser generated from a grammar never ends
+by the floor, by the theorem.
 
 **What it bounds.** The window holds the input from the last commit point to the furthest offset read and the
 index blocks over it, plus the anchors: per anchor its offset, position, line and column, for a choice at most `k`
@@ -708,7 +730,10 @@ is measured against the one before, so that each gain is measured alone. The fie
   Committed calls of memoized rules whose results are stored at a frame anchor below the base, and later alternatives
   that look up a rule at a choice's anchor, must give the units of the string parse.
   A test reports the commit sites of every corpus grammar and checks `reader-window-bytes` against its bound.
-- **Floor.** Modules whose bytecode marks a non-committed repetition, or whose later alternative reads past its
+- **Floor.** Modules whose bytecode builds a node or an error from a saved position below the base, takes the text of
+  such a range, or calls a rule there, built by hand: each ends the parse with the error of invalid bytecode, or is
+  answered from the anchor at that offset where one is. Modules whose bytecode marks a non-committed repetition, or
+  whose later alternative reads past its
   anchor's kept offsets after a reset to it, built by hand: rejected at load where the load-time rule sees it, and
   otherwise ending the parse with the error of invalid bytecode, never with an out-of-range read, on every backend.
 - **Push streams.** For each chunking, the elements, messages, errors and units equal the one-chunk parse; a
