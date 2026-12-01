@@ -440,7 +440,7 @@ L10:
 L9:
 	goto fail
 L6:
-	v11 = p.NewTerminalOrdinary(x4, p.Text(x4, p.Pos))
+	v11 = p.NewTerminalOrdinary(p.At(x4), p.At(p.Pos), p.Text(x4, p.Pos))
 	p.SetCapture(1, v11)
 	if v13, ok = p.Call(rules[3], 0); !ok {
 		goto fail
@@ -535,7 +535,7 @@ L12:
 L11:
 	goto fail
 L6:
-	v13 = p.NewTerminalOrdinary(x4, p.Text(x4, p.Pos))
+	v13 = p.NewTerminalOrdinary(p.At(x4), p.At(p.Pos), p.Text(x4, p.Pos))
 	p.SetCapture(1, v13)
 	if v15, ok = p.Call(rules[5], 0); !ok {
 		goto fail
@@ -666,7 +666,7 @@ L8:
 L7:
 	goto fail
 L4:
-	v9 = p.NewTerminalOrdinary(x2, p.Text(x2, p.Pos))
+	v9 = p.NewTerminalOrdinary(p.At(x2), p.At(p.Pos), p.Text(x2, p.Pos))
 	p.SetCapture(0, v9)
 	if v11, ok = p.Call(rules[5], 0); !ok {
 		goto fail
@@ -721,7 +721,7 @@ func e15(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 	} else if _, ok = p.MatchLiteralLogical(lit14, "^", 11, false); !ok {
 		goto fail
 	}
-	v5 = p.NewTerminalOrdinary(x4, "^")
+	v5 = p.NewTerminalOrdinary(p.At(x4), p.At(p.Pos), "^")
 	p.SetCapture(1, v5)
 	if v7, ok = p.Call(rules[5], 0); !ok {
 		goto fail
@@ -861,7 +861,7 @@ func e21(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 L5:
 	p.Reset(x4)
 L6:
-	v9 = p.NewTerminalOrdinary(x1, p.Text(x1, p.Pos))
+	v9 = p.NewTerminalOrdinary(p.At(x1), p.At(p.Pos), p.Text(x1, p.Pos))
 	return v9, true
 fail:
 	return nil, false

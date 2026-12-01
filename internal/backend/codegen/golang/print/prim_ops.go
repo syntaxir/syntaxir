@@ -222,13 +222,14 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 	case prim.OpNewMatch:
 		return fmt.Sprintf("p.%s(%s, p.Pos, %s, true)", g.helper("NewMatch"), args[0], args[1])
 	case prim.OpNewTerminalNode:
-		return fmt.Sprintf("p.%s(%s, %s)", g.helper("NewTerminal"), args[0], args[1])
+		// The node holds positions: At converts the offsets here, where it inlines (Parser.NewTerminal).
+		return fmt.Sprintf("p.%s(p.At(%s), p.At(p.Pos), %s)", g.helper("NewTerminal"), args[0], args[1])
 	case prim.OpNewBranchNode:
 		kind := "SeqKind"
 		if c.Imm.(prim.List) {
 			kind = "ListKind"
 		}
-		return fmt.Sprintf("p.%s(%s, %s, %s)", g.helper("NewBranch"), kind, args[0], args[1])
+		return fmt.Sprintf("p.%s(%s, p.At(%s), p.At(p.Pos), %s)", g.helper("NewBranch"), kind, args[0], args[1])
 	case prim.OpNewNode:
 		typ := "tuple"
 		if c.Imm.(prim.List) {
