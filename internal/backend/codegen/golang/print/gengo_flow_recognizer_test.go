@@ -158,7 +158,7 @@ func mutateSelfCalls(code []byte, repl func(call string) string) []byte {
 // alternatives were taken for that of the left-recursive one: on other inputs the alternative is skipped.
 func guardSeedReads(code []byte) []byte {
 	return mutateSelfCalls(code, func(call string) string {
-		return "func() (*Node, bool) { if p.Pos >= len(p.In) || p.In[p.Pos] != '1' { return nil, false }; return " + call + " }()"
+		return "func() (*Node, bool) { if p.Pos >= len(p.Src) || p.Src[p.Pos] != '1' { return nil, false }; return " + call + " }()"
 	})
 }
 
