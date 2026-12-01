@@ -23,6 +23,19 @@ type Parser interface {
 	// Predicates, and the actions they read, run; the run-time errors of other actions and
 	// typed conversions are not checked.
 	Recognize(input string, opts ...ParseOption) error
+	// ParseReader parses the input that r yields until its end, reading it as the parse demands
+	// it, and returns what Parse returns for that input. The default compute budget and the Input
+	// limit follow the rule of streams, since the length of the input is known only at its end. A
+	// read error other than io.EOF ends the parse with that error.
+	ParseReader(r io.Reader, opts ...ParseOption) (*value.Node, error)
+	// RecognizeReader is Recognize of the input that r yields until its end.
+	RecognizeReader(r io.Reader, opts ...ParseOption) error
+	// ParseReaderAt parses the first size bytes of r, reading them as the parse demands them, and
+	// returns what Parse returns for those bytes as a string, limits included. An r that ends
+	// before size bytes fails the parse.
+	ParseReaderAt(r io.ReaderAt, size int64, opts ...ParseOption) (*value.Node, error)
+	// RecognizeReaderAt is Recognize of the first size bytes of r.
+	RecognizeReaderAt(r io.ReaderAt, size int64, opts ...ParseOption) error
 	// ParseStream parses input read from r and passes each element of the #stream repetition at
 	// the top level of the start rule to emit as soon as it matches. Emitted elements and the
 	// input before them are not retained. If emit returns an error, parsing stops and ParseStream

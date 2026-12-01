@@ -37,7 +37,7 @@ func (prog *Program) ParsePrefixWith(start, input string, o ParseOptions) (resul
 	if err := prog.checkMode(o, false); err != nil {
 		return PrefixResult{}, err
 	}
-	active, _, control, err := prog.admitParse(start, o, optionsFamily(o), false, input)
+	active, _, control, err := prog.admitParse(start, o, optionsFamily(o), false, textSource(input))
 	if err != nil {
 		return PrefixResult{}, err
 	}
