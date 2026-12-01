@@ -2028,6 +2028,9 @@ func (p *Parser) at(off int) int32 {
 }
 
 func (p *Parser) positionSlow(off int) int {
+	if p.Stream != nil {
+		return p.streamPosition(off)
+	}
 	if off > len(p.Src) {
 		// An examined end past the input counts the end of the input as the unit at its position.
 		return p.positionSlow(len(p.Src)) + off - len(p.Src)
@@ -2041,6 +2044,9 @@ func (p *Parser) positionSlow(off int) int {
 func (p *Parser) offsetOf(pos int) int {
 	if pos < p.posFast {
 		return pos
+	}
+	if p.Stream != nil {
+		return p.streamOffset(pos)
 	}
 	off := p.idx.offset(pos)
 	p.posFast = p.idx.ascii
@@ -2063,6 +2069,9 @@ func (p *Parser) width(size int) uint64 { return uint64(1 + (size-1)&p.WideMask)
 func (p *Parser) unitsIn(start, end int) uint64 {
 	if end <= p.posFast {
 		return uint64(end - start)
+	}
+	if s := p.Stream; s != nil {
+		return uint64(utf8.RuneCount(s.bs[start-s.base : end-s.base]))
 	}
 	return uint64(utf8.RuneCountInString(p.Src[start:end]))
 }
@@ -2220,9 +2229,6 @@ func (p *Parser) decodeChar() (r rune, size, end int, ok bool) {
 		if p.Pos < s.base || !p.streamFill(p.Pos+1) {
 			return 0, 0, p.Pos + 1, false
 		}
-		if p.unit == sxirinput.CodePoints {
-			return s.in[p.Pos-s.base], 1, p.Pos + 1, true
-		}
 		b := s.bs[p.Pos-s.base:]
 		if b[0] < utf8.RuneSelf {
 			return rune(b[0]), 1, p.Pos + 1, true
@@ -2361,7 +2367,7 @@ func (p *Parser) MakeError(pos int, expected []ExpID) *sxirvalue.SyntaxError {
 	sortExpectedEntries(e.Expected)
 	p.chargeError(e)
 	if p.Stream != nil {
-		e.Pos = pos
+		e.Pos = p.position(pos)
 		e.Line, e.Col = p.streamLineCol(pos)
 		return e
 	}
