@@ -174,7 +174,9 @@ func TestLazyInputCount(t *testing.T) {
 			if want := defaultBudget(inputUnits(s, unit)); exact != want {
 				t.Fatalf("%q unit %v: eager budget %d, want %d", s[:8], unit, exact, want)
 			}
-			if lazy.unitsLimit > exact || (lazy.lazyCount != "") != (lazy.unitsLimit < exact) {
+			// A budget below the exact one is pending; one that is not may be, until the count
+			// tells.
+			if lazy.unitsLimit > exact || lazy.unitsLimit < exact && lazy.lazyCount == "" {
 				t.Fatalf("%q unit %v: lazy budget %d (pending %t), exact %d", s[:8], unit, lazy.unitsLimit, lazy.lazyCount != "", exact)
 			}
 			bound := lazy.unitsLimit
