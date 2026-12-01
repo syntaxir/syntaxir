@@ -29,9 +29,10 @@ func (c *TActCtx) ActionCastFailed(v any, t *FieldType, line, col int) any {
 }
 
 // castFailure returns the evaluation error of a failed cast of a value of type from to type to, at
-// input position pos and, when gline is positive, at grammar position gline:gcol.
+// input position pos (in the position unit, as a context's range is) and, when gline is positive, at
+// grammar position gline:gcol.
 func (p *Parser) castFailure(from, to string, pos, gline, gcol int) evalError {
-	e := p.MakeError(pos, nil)
+	e := p.MakeError(p.offsetOf(pos), nil)
 	if gline > 0 {
 		return p.evalErrorValue("cannot cast %s to %s at input position %d (line %d, column %d); cast at grammar position %d:%d", from, to, pos, e.Line, e.Col, gline, gcol)
 	}

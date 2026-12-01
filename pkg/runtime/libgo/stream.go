@@ -38,6 +38,10 @@ type streamInput struct {
 	// of the last conversion, from which the next one at or after it counts.
 	marks []streamMark
 	cur   streamMark
+	// prefix indexes a copy of the input before the streaming repetition, where it is not all ASCII
+	// (StreamStart): the ranges that enclose the repetition begin there, and their nodes are built
+	// after commits have discarded that input.
+	prefix posIndex
 	// textFloor is the last commit point (stream.cutText): no text of a node begins before it
 	// (rangeText), and text cuts every range at it, whatever input before it the buffer still holds,
 	// so a text never depends on how the input arrives.
@@ -208,6 +212,12 @@ func RunParseStreamWithBudget(r *Rule, reader io.Reader, emit func(*sxirvalue.No
 // The capture frames allocated so far, including the start rule's, stay in
 // use; elements allocate their nodes from chunks of their own.
 func (p *Parser) StreamStart() {
+	if s := p.Stream; p.unit == sxirinput.CodePoints && p.Pos > s.ascii {
+		if s.base != 0 {
+			panic(fatal{fmt.Errorf("internal error: the stream discarded input at %d before its repetition", s.base)})
+		}
+		s.prefix.reset(string(s.bs[:p.Pos]))
+	}
 	if nodeFrameScratch {
 		p.Stream.scratch = p.FrameTop()
 	} else {
@@ -670,8 +680,8 @@ func (p *Parser) streamRead() {
 	}
 }
 
-// streamPosition returns the position in code points of the offset off of the stream, at or after
-// the floor of the conversions: the number of characters that start before it, each byte that is
+// streamPosition returns the position in code points of the offset off of the stream, in the input
+// before the streaming repetition or at or after the floor of the conversions: the number of characters that start before it, each byte that is
 // not part of a valid UTF-8 sequence counting as one, as decoding counts them. An offset past the
 // input counts the end of the input as the unit at its position.
 func (p *Parser) streamPosition(off int) int {
@@ -681,6 +691,12 @@ func (p *Parser) streamPosition(off int) int {
 	}
 	if len(s.marks) == 0 {
 		s.marks = append(s.marks, streamMark{})
+	}
+	if off <= s.ascii {
+		return off
+	}
+	if off <= len(s.prefix.src) {
+		return s.prefix.position(off)
 	}
 	from := s.cur
 	if off < from.off {
@@ -783,7 +799,7 @@ func (p *Parser) PeekTraced() (rune, int, bool) {
 	if !ok {
 		end = p.Pos + 1
 	} else if size == 1 && r == utf8.RuneError {
-		end = decodedEndBytes(p.Stream.bs[p.Pos-p.Stream.base:], p.Pos, size)
+		end = p.readEndBytes(p.Stream.bs[p.Pos-p.Stream.base:], p.Pos, size)
 	}
 	p.documentTouch(end)
 	return r, size, ok
@@ -879,6 +895,14 @@ func (p *Parser) AtLineEndTraced() bool {
 	}
 	p.documentTouch(p.Pos + 1)
 	return p.lineEnd()
+}
+
+// readEndBytes is readEnd for the loaded bytes b of a stream.
+func (p *Parser) readEndBytes(b []byte, pos, size int) int {
+	if p.unit == sxirinput.CodePoints {
+		return pos + size
+	}
+	return decodedEndBytes(b, pos, size)
 }
 
 // decodedEndBytes is decodedEnd for the loaded bytes b of a stream.

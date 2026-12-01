@@ -9,8 +9,8 @@ type firstCalls struct {
 	// seen is a bit set of the (position, rule) pairs called once, with stride bits per position.
 	seen   []uint64
 	stride int
-	// sparse selects, once per parse from the rule count and the input length, a page of 1,024
-	// positions per rule and visited region instead of the dense bit set.
+	// sparse selects, once per parse from the rule count and the input length in bytes, which index
+	// the record, a page of 1,024 offsets per rule and visited region instead of the dense bit set.
 	sparse   bool
 	pages    []seenRulePages
 	bitPages seenPageArena

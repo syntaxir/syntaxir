@@ -118,8 +118,8 @@ func TestSparseGeneratedInputSelection(t *testing.T) {
         for _, unit := range []PositionUnit{CodePoints, Bytes} {
             _, err := p.X_run(trules[0], input, sxirrt.X_parseOptions{X_expectations: true, X_unit: unit, X_maxDepth: sxirGrammar.X_maxDepth}, &tslabs{})
             if err != nil { t.Fatal(err) }
-            want := len([]rune(input)) > 1024
-            if unit == Bytes { want = len(input) > 1024 }
+            // The record is indexed by offsets, in either unit: the cutoff is on the bytes.
+            want := len(input) > 1024
             if p.X_memo.X_sparse != want { t.Fatal("typed input cutoff mismatch") }
             p.X_recycle()
         }

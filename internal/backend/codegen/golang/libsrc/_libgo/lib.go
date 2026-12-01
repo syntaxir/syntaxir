@@ -1217,6 +1217,17 @@ func decodedEnd(s string, pos, size int) int {
 	return pos + k
 }
 
+// readEnd returns the end of the input that reading the character of size bytes at the offset pos,
+// with s the input from it, examined: in code points the character, a unit of the decoded input,
+// which decoding prepares; in Bytes decodedEnd, as the bytes after an invalid byte decide that it is a
+// character of its own.
+func (p *Parser) readEnd(s string, pos, size int) int {
+	if p.unit == sxirinput.CodePoints {
+		return pos + size
+	}
+	return decodedEnd(s, pos, size)
+}
+
 // documentTouchFrom extends the input that the active rule call examined back to from.
 func (p *Parser) documentTouchFrom(from int) {
 	if usedFeatures&featureDocument != 0 && p.Document != nil && from < p.docLow {
@@ -2255,7 +2266,7 @@ func (p *Parser) Peek() (rune, int, bool) {
 	}
 	r, size := utf8.DecodeRuneInString(p.Src[p.Pos:])
 	if p.track {
-		p.documentTouch(decodedEnd(p.Src[p.Pos:], p.Pos, size))
+		p.documentTouch(p.readEnd(p.Src[p.Pos:], p.Pos, size))
 	}
 	return r, size, true
 }
@@ -2395,7 +2406,7 @@ func (p *Parser) decodeChar() (r rune, size, end int, ok bool) {
 			b = s.bs[p.Pos-s.base:]
 		}
 		r, size := utf8.DecodeRune(b)
-		return r, size, decodedEndBytes(b, p.Pos, size), true
+		return r, size, p.readEndBytes(b, p.Pos, size), true
 	}
 	if p.Pos >= p.n {
 		return 0, 0, p.Pos + 1, false
@@ -2404,7 +2415,7 @@ func (p *Parser) decodeChar() (r rune, size, end int, ok bool) {
 		return rune(c), 1, p.Pos + 1, true
 	}
 	r, size = utf8.DecodeRuneInString(p.Src[p.Pos:])
-	return r, size, decodedEnd(p.Src[p.Pos:], p.Pos, size), true
+	return r, size, p.readEnd(p.Src[p.Pos:], p.Pos, size), true
 }
 
 // bytesInput reports whether the parse compares characters byte by byte: in place, or in the window
