@@ -4,6 +4,8 @@
 package sxirparser
 
 import (
+	"io"
+
 	types "syntaxir.dev/sxir/internal/frontend/parser/sxirparser/types"
 	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
@@ -1811,6 +1813,25 @@ func ParseValue(input string, opts ...sxirruntime.ParseOption) (*types.File, err
 	return rt.TParse(trules[0], input, opts, a, func(v any) *types.File { a.result = true; return rt.TAs[*types.File](v) })
 }
 
+// ParseValueReader is ParseValue of the input that r yields until its end, read as the parse
+// demands it. It returns what ParseValue returns for that input, except that its default compute
+// limit and its Input limit follow the rules of a stream, since the length of the input is known
+// only at its end. A read error other than io.EOF ends the parse with that error. The parse keeps
+// the input that it reads.
+func ParseValueReader(r io.Reader, opts ...sxirruntime.ParseOption) (*types.File, error) {
+	a := &tslabs{}
+	return rt.TParseSource(trules[0], rt.ReaderInput(r), opts, a, func(v any) *types.File { a.result = true; return rt.TAs[*types.File](v) })
+}
+
+// ParseValueReaderAt is ParseValue of the first size bytes of r, read as the parse demands them. It
+// returns what ParseValue returns for those bytes as a string, limits included. A read error ends
+// the parse with that error, and an r that ends before size bytes fails. The parse keeps the input
+// that it reads.
+func ParseValueReaderAt(r io.ReaderAt, size int64, opts ...sxirruntime.ParseOption) (*types.File, error) {
+	a := &tslabs{}
+	return rt.TParseSource(trules[0], rt.ReaderAtInput(r, size), opts, a, func(v any) *types.File { a.result = true; return rt.TAs[*types.File](v) })
+}
+
 // ParseRuleValue parses the whole input with the named start rule and returns its typed value; an empty
 // name selects the grammar's default start rule.
 // Recovered values accompany SyntaxErrors. Nil results and failed parses return the selected type's zero value.
@@ -2886,7 +2907,7 @@ func e425(p *rt.TParser, _ int) (any, bool) {
 	if _, ok = u180(p); !ok {
 		goto L2
 	}
-	if !p.AtEndBatchOrdinary() {
+	if !p.AtEndOrdinary() {
 		p.Expect(p.Pos, rt.IdEndInput)
 		goto L2
 	}
@@ -3884,7 +3905,7 @@ L13:
 		goto fail
 	}
 	k29 = v31
-	if !p.AtEndBatchOrdinary() {
+	if !p.AtEndOrdinary() {
 		p.Expect(p.Pos, rt.IdEndInput)
 		goto fail
 	}
@@ -4783,7 +4804,7 @@ L6:
 	x8 = p.Pos
 	p.Silent++
 	p.LookBegin(12)
-	if !p.AtEndBatchOrdinary() {
+	if !p.AtEndOrdinary() {
 		p.Expect(p.Pos, rt.IdEndInput)
 		goto L9
 	}
@@ -4874,7 +4895,7 @@ L7:
 	x12 = p.Pos
 	p.Silent++
 	p.LookBegin(14)
-	if !p.AtEndBatchOrdinary() {
+	if !p.AtEndOrdinary() {
 		p.Expect(p.Pos, rt.IdEndInput)
 		goto L13
 	}
@@ -4965,7 +4986,7 @@ L7:
 	x12 = p.Pos
 	p.Silent++
 	p.LookBegin(16)
-	if !p.AtEndBatchOrdinary() {
+	if !p.AtEndOrdinary() {
 		p.Expect(p.Pos, rt.IdEndInput)
 		goto L13
 	}
@@ -15546,7 +15567,7 @@ func i186(p *rt.TParser) (any, bool) {
 	}
 	v19 = p.NewNodeOrdinary("list", x6, p.Pos, p.Kids(x7))
 	k5 = v19
-	if !p.AtEndBatchOrdinary() {
+	if !p.AtEndOrdinary() {
 		p.Expect(p.Pos, rt.IdEndInput)
 		goto fail
 	}
@@ -20237,7 +20258,7 @@ L7:
 	}
 	v54 = p.NewNodeOrdinary("list", x15, p.Pos, p.Kids(x16))
 	k13 = v54
-	if !p.AtEndBatchOrdinary() {
+	if !p.AtEndOrdinary() {
 		p.Expect(p.Pos, rt.IdEndInput)
 		goto fail
 	}
@@ -21071,7 +21092,7 @@ L32:
 	x34 = p.Pos
 	p.Silent++
 	p.LookBegin(198)
-	if !p.AtEndBatchOrdinary() {
+	if !p.AtEndOrdinary() {
 		p.Expect(p.Pos, rt.IdEndInput)
 		goto L35
 	}
@@ -22147,7 +22168,7 @@ L27:
 	x32 = p.Pos
 	p.Silent++
 	p.LookBegin(217)
-	if !p.AtEndBatchOrdinary() {
+	if !p.AtEndOrdinary() {
 		p.Expect(p.Pos, rt.IdEndInput)
 		goto L33
 	}
@@ -22960,7 +22981,7 @@ L27:
 	x32 = p.Pos
 	p.Silent++
 	p.LookBegin(229)
-	if !p.AtEndBatchOrdinary() {
+	if !p.AtEndOrdinary() {
 		p.Expect(p.Pos, rt.IdEndInput)
 		goto L33
 	}
@@ -23835,7 +23856,7 @@ L8:
 L11:
 	p.Restore(x1, x2)
 L10:
-	if !p.AtEndBatchOrdinary() {
+	if !p.AtEndOrdinary() {
 		p.Expect(p.Pos, rt.IdEndInput)
 		goto L12
 	}
@@ -25894,7 +25915,7 @@ L3:
 		p.Pos += size
 		p.Units += uint64(1 + (size-1)&p.WideMask)
 	}
-	if !p.AtEndBatchOrdinary() {
+	if !p.AtEndOrdinary() {
 		p.Expect(p.Pos, rt.IdEndInput)
 		goto fail
 	}
@@ -27249,7 +27270,7 @@ L4:
 	x19 = p.Pos
 	p.Silent++
 	p.LookBegin(272)
-	if !p.AtEndBatchOrdinary() {
+	if !p.AtEndOrdinary() {
 		p.Expect(p.Pos, rt.IdEndInput)
 		goto L20
 	}
@@ -28165,4 +28186,4 @@ fail:
 
 const _ = types.SXIRSchema_eab920e581fbb899
 
-const _ = rt.Protocol42
+const _ = rt.Protocol43

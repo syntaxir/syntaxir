@@ -16,11 +16,9 @@ import (
 // too costly to inline. Each entry is as the compiler names it.
 var hotInline = []string{
 	"(*Parser).At",
-	"(*Parser).AtEndBatch",
-	"(*Parser).AtEndBatchOrdinary",
+	"(*Parser).AtEnd",
 	"(*Parser).AtEndOrdinary",
-	"(*Parser).AtLineStartBatch",
-	"(*Parser).AtLineStartBatchOrdinary",
+	"(*Parser).AtLineStartOrdinary",
 	"(*Parser).DropKids",
 	"(*Parser).Enter",
 	"(*Parser).Expect",

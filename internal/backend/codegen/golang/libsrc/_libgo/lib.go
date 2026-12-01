@@ -570,7 +570,7 @@ type parseOptions struct {
 	// compute budget whose code points it has not counted: the budget is that of a lower bound of
 	// them until the units pass it (lazyInputUnits).
 	eagerCount bool
-	lazyCount  string
+	lazyCount  lazyCount
 	// computeOut receives the units that the parse spent (WithComputeReport).
 	computeOut *uint64
 	// observe selects the observation of the parse (trace.go).
@@ -763,7 +763,7 @@ func prepareText(o parseOptions, text string) parseOptions {
 	n, lazy := lazyInputUnits(text)
 	o = prepareOptions(o, n, false)
 	if lazy {
-		o.lazyCount = text
+		o.lazyCount = lazyCount{text: text}
 	}
 	return o
 }
@@ -818,6 +818,12 @@ func RunParseResolved(r *Rule, input string, o parseOptions) (n *sxirvalue.Node,
 // from an ordinary nil result without inspecting caller-owned error values.
 func parseResolvedSpend(r *Rule, input string, o parseOptions) (n *sxirvalue.Node, err error) {
 	o = prepareText(o, input)
+	return parseSpend(r, input, nil, o)
+}
+
+// parseSpend parses with the prepared options o the input string, or the input of src if src is
+// not nil (a reader parse, whose window takes the place of the input read in place).
+func parseSpend(r *Rule, input string, src *ReaderSource, o parseOptions) (n *sxirvalue.Node, err error) {
 	var p *Parser
 	if scratchPools {
 		p, _ = ppool.Get().(*Parser)
@@ -836,18 +842,24 @@ func parseResolvedSpend(r *Rule, input string, o parseOptions) (n *sxirvalue.Nod
 	p.setDeferMemo()
 	p.startMissing(o)
 	p.MaxDepth = o.maxDepth
-	p.setSource(input, o.unit)
-	p.memo.sparse = p.memo.stride > 64 && p.n > 1024
+	if src == nil {
+		p.setSource(input, o.unit)
+	}
+	p.memo.sparse = p.memo.stride > 64 && sparseInput(p.n, src)
 	p.Control.Check()
 	p.startUnits(o)
 	defer p.reportUnits()
+	if src != nil {
+		p.setReaderSource(src, o)
+	}
 	v, ok := p.Call(r.forParse(p), 0)
 	p.Control.Check()
-	p.endUnits(!ok || p.Pos != p.n)
+	atEnd := ok && p.AtEndOrdinary()
+	p.endUnits(!atEnd)
 	if p.units.memo != nil {
 		p.reportMemo(p.memoLines())
 	}
-	if ok && p.Pos == p.n {
+	if atEnd {
 		if len(p.Recovered) > 0 {
 			return v, sxirvalue.SyntaxErrors(p.recoveredErrors())
 		}
@@ -2443,9 +2455,10 @@ func (p *Parser) releaseObservation() {
 	p.setTracking()
 }
 
-// setDeferMemo sets deferMemo from the stream and the Document of the parse.
+// setDeferMemo sets deferMemo from the stream and the Document of the parse: a parse of a string or
+// a reader defers, a stream and a Document do not.
 func (p *Parser) setDeferMemo() {
-	p.deferMemo = p.Stream == nil && p.Document == nil
+	p.deferMemo = (p.Stream == nil || p.Stream.whole) && p.Document == nil
 }
 
 // setTracking sets track from the Document and the observation of the parse.
@@ -2907,38 +2920,31 @@ func (p *Parser) Anchor(ok bool, desc ExpID) (*sxirvalue.Node, bool) {
 	return nil, false
 }
 
+// AtLineStart reports whether a line starts at the position (`^`): the position is the start of the
+// input or follows a line feed. A Document and an observation record what it examined.
 func (p *Parser) AtLineStart() bool {
 	p.documentTouchLine()
-	if p.Stream != nil {
-		return p.streamAtLineStart()
-	}
-	if p.Pos == 0 {
-		return true
-	}
-	return p.Src[p.Pos-1] == '\n'
+	return p.AtLineStartOrdinary()
 }
 
-// AtLineStartOrdinary is AtLineStart in an ordinary parse.
+// AtLineStartOrdinary is AtLineStart in an ordinary parse. It is written so that it inlines into the
+// generated code: the input read in place decides it, and the window of a stream or a reader parse,
+// whose input is not in Src, takes a call.
 func (p *Parser) AtLineStartOrdinary() bool {
 	if p.Stream != nil {
-		return p.streamAtLineStart()
+		return p.windowAtLineStart()
 	}
-	if p.Pos == 0 {
-		return true
-	}
-	return p.Src[p.Pos-1] == '\n'
+	return p.Pos == 0 || p.Src[p.Pos-1] == '\n'
 }
+
+// windowAtLineStart is AtLineStart in the window of a stream or a reader parse, kept out of line so
+// that AtLineStartOrdinary inlines.
+//
+//go:noinline
+func (p *Parser) windowAtLineStart() bool { return p.streamAtLineStart() }
 
 // AtLineEndOrdinary is AtLineEnd in an ordinary parse.
 func (p *Parser) AtLineEndOrdinary() bool { return p.lineEnd() }
-
-// AtEndOrdinary is AtEnd in an ordinary parse.
-func (p *Parser) AtEndOrdinary() bool {
-	if p.Stream != nil {
-		return p.streamAtEnd()
-	}
-	return p.Pos == p.n
-}
 
 // AtLineEnd reports whether a line ends at the position (`$`): the input ends there or a line feed or
 // a carriage return follows. It examines the slot at the position alone (spec/runtime/documents.md,
@@ -2961,41 +2967,37 @@ func (p *Parser) lineEnd() bool {
 	return !ok || ch == '\n' || ch == '\r'
 }
 
+// AtEnd reports whether the input ends at the position (`$$`). A Document and an observation record
+// what it examined. It is written so that it inlines into the generated code: the input read in place
+// decides it, and a parse that records or reads a window takes a call.
 func (p *Parser) AtEnd() bool {
+	if p.track || p.Stream != nil {
+		return p.atEndSlow()
+	}
+	return p.Pos == p.n
+}
+
+// atEndSlow is AtEnd in a parse that records what it examined or reads a window.
+//
+//go:noinline
+func (p *Parser) atEndSlow() bool {
 	p.documentTouch(p.Pos + 1)
+	return p.AtEndOrdinary()
+}
+
+// AtEndOrdinary is AtEnd in an ordinary parse, written so that it inlines as AtEnd does.
+func (p *Parser) AtEndOrdinary() bool {
 	if p.Stream != nil {
-		return p.streamAtEnd()
+		return p.windowAtEnd()
 	}
 	return p.Pos == p.n
 }
 
-// AtEndBatch, AtLineStartBatch and their Ordinary forms are AtEnd and AtLineStart for the parsers
-// that cannot stream (no ParseStream); small enough to inline.
-func (p *Parser) AtEndBatch() bool {
-	p.documentTouch(p.Pos + 1)
-	return p.Pos == p.n
-}
-
-// AtEndBatchOrdinary is AtEndBatch in an ordinary parse.
-func (p *Parser) AtEndBatchOrdinary() bool {
-	return p.Pos == p.n
-}
-
-func (p *Parser) AtLineStartBatch() bool {
-	p.documentTouchLine()
-	if p.Pos == 0 {
-		return true
-	}
-	return p.Src[p.Pos-1] == '\n'
-}
-
-// AtLineStartBatchOrdinary is AtLineStartBatch in an ordinary parse.
-func (p *Parser) AtLineStartBatchOrdinary() bool {
-	if p.Pos == 0 {
-		return true
-	}
-	return p.Src[p.Pos-1] == '\n'
-}
+// windowAtEnd is AtEnd in the window of a stream or a reader parse, kept out of line so that the
+// forms of AtEnd inline.
+//
+//go:noinline
+func (p *Parser) windowAtEnd() bool { return p.streamAtEnd() }
 
 // --- Attributes ---
 
