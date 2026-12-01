@@ -519,3 +519,90 @@ func TestChildEnv(t *testing.T) {
 		t.Errorf("childEnv = %q, want %q", got, want)
 	}
 }
+
+// A binary that is killed in the middle of a go build leaves nothing in the temporary directory:
+// its TMPDIR, which holds the build cache and the go command's work directory, is a directory of
+// its own that the guard removes when the binary ends.
+func TestExecRemovesTheTempDirOfAKilledBinary(t *testing.T) {
+	if _, err := exec.LookPath("go"); err != nil {
+		t.Skip("go is not installed")
+	}
+	base := t.TempDir()
+	seen := filepath.Join(t.TempDir(), "tmpdir")
+	script := `echo "$TMPDIR" > "$0"
+GOCACHE="$TMPDIR/sxir-gocache-1" GOFLAGS=-p=1 go build -a -o /dev/null fmt &
+n=0
+until [ -n "$(find "$TMPDIR/sxir-gocache-1" -type f 2>/dev/null | head -n 1)" ] || [ "$n" -ge 1200 ]; do sleep 0.05; n=$((n + 1)); done
+kill -KILL $! $$`
+	cmd := memguard(t, t.TempDir(), "8", []string{"TMPDIR=" + base}, "exec", "sh", "-c", script, seen)
+	var out bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &out, &out
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	r := finish(t, cmd, &out, time.Now())
+	if r.status != 128+int(syscall.SIGKILL) {
+		t.Fatalf("the killed binary: status %d, want %d:\n%s", r.status, 128+int(syscall.SIGKILL), r.out)
+	}
+	b, err := os.ReadFile(seen)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := strings.TrimSpace(string(b))
+	if filepath.Dir(dir) != base || !strings.HasPrefix(filepath.Base(dir), tmpPrefix) {
+		t.Errorf("the binary's TMPDIR is %s, want a directory of its own in %s", dir, base)
+	}
+	// The go command's compilers may outlive it for a moment; give them time to fail.
+	time.Sleep(500 * time.Millisecond)
+	if ents, _ := os.ReadDir(base); len(ents) != 0 {
+		var names []string
+		for _, e := range ents {
+			names = append(names, e.Name())
+		}
+		t.Errorf("the killed binary left %v in the temporary directory", names)
+	}
+}
+
+// The temporary directories of guards that are gone are removed when a guard starts; those of a
+// running guard, and those without an owner, stay.
+func TestExecReapsStaleTempDirs(t *testing.T) {
+	base := t.TempDir()
+	gone := exec.Command("sleep", "30")
+	if err := gone.Start(); err != nil {
+		t.Fatal(err)
+	}
+	goneStart := startTime(gone.Process.Pid)
+	gone.Process.Kill()
+	gone.Wait()
+	mk := func(name, owner string) string {
+		d := filepath.Join(base, name)
+		if err := os.MkdirAll(filepath.Join(d, "sxir-gocache-1"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if owner != "" {
+			if err := os.WriteFile(filepath.Join(d, ownerFile), []byte(owner), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return d
+	}
+	stale := mk(tmpPrefix+strconv.Itoa(gone.Process.Pid), fmt.Sprintf("%d %d\n", gone.Process.Pid, goneStart))
+	reused := mk(tmpPrefix+"reused", fmt.Sprintf("%d %d\n", os.Getpid(), startTime(os.Getpid())+1))
+	live := mk(tmpPrefix+"live", fmt.Sprintf("%d %d\n", os.Getpid(), startTime(os.Getpid())))
+	unowned := mk(tmpPrefix+"unowned", "")
+	cmd := memguard(t, t.TempDir(), "8", []string{"TMPDIR=" + base}, "exec", "true")
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+	for _, c := range []struct {
+		dir  string
+		want bool
+	}{{stale, false}, {reused, false}, {live, true}, {unowned, true}} {
+		if _, err := os.Stat(c.dir); (err == nil) != c.want {
+			t.Errorf("%s: present %v, want %v", filepath.Base(c.dir), err == nil, c.want)
+		}
+	}
+	if m, _ := filepath.Glob(filepath.Join(base, tmpPrefix+"[0-9]*")); len(m) != 0 {
+		t.Errorf("left behind: %v", m)
+	}
+}

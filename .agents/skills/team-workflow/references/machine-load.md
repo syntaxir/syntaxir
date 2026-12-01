@@ -66,6 +66,12 @@ includes compressed memory: plain RSS misses it, and it was what grew.
   timeout, so the binary can outlive its guard. Its entry stays in the ledger, measured by the
   other guards and watches, until the binary ends, and they stop it when it is the largest entry
   of a sum over the budget.
+- Nothing left on disk. Each test binary gets a temporary directory of its own as `TMPDIR`
+  (`$TMPDIR/sxir-mg-<pid>`): its `t.TempDir`, the private build caches of the generated-parser
+  tests (`sxir-gocache-*`) and the work directories of the go commands it runs go there, and the
+  guard removes it when the binary has ended, killed or not. A starting guard removes the
+  directories of guards that are gone (checked by start time). Outside the guard, a test that
+  makes a private build cache first removes those of processes that are gone.
 - Fail closed. A guard or watch that cannot read its own footprint, the footprint of a process
   it started, the process list or the ledger stops its binary or job with the reason, and a
   failure to set the guard up stops the job before it runs: nothing runs unguarded.

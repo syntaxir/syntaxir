@@ -2,6 +2,8 @@ package codegentest
 
 import (
 	"os"
+	"path/filepath"
+	"strconv"
 	"strings"
 )
 
@@ -69,11 +71,41 @@ var GoFlagsEnv = "GOFLAGS=" + GoFlags
 // generated program, so the shared build cache would only accumulate entries that are never reused;
 // a cache private to the test process still shares the builds of the standard library and of this
 // module among the tests of a package.
+//
+// A process that is killed does not run the function. Under the memory guard of the scripts the
+// cache is in the binary's own temporary directory, which the guard removes when the binary ends;
+// outside it, the name of the cache carries the pid of its process, and SetGoCache first removes the
+// caches of processes that are gone.
 func SetGoCache() (remove func()) {
-	dir, err := os.MkdirTemp("", "sxir-gocache-")
+	reapGoCaches(os.TempDir())
+	dir, err := os.MkdirTemp("", goCachePrefix+strconv.Itoa(os.Getpid())+"-")
 	if err != nil {
 		panic(err)
 	}
 	os.Setenv("GOCACHE", dir)
 	return func() { os.RemoveAll(dir) }
+}
+
+// goCachePrefix begins the name of a cache of SetGoCache, followed by the pid of its process.
+const goCachePrefix = "sxir-gocache-"
+
+// reapGoCaches removes the caches of SetGoCache in dir whose process is gone. A cache whose pid
+// names a live process is kept, also when the pid was reused: a stale cache stays at worst.
+func reapGoCaches(dir string) {
+	ents, err := os.ReadDir(dir)
+	if err != nil {
+		return
+	}
+	for _, d := range ents {
+		rest, ok := strings.CutPrefix(d.Name(), goCachePrefix)
+		if !ok || !d.IsDir() {
+			continue
+		}
+		p, _, ok := strings.Cut(rest, "-")
+		pid, err := strconv.Atoi(p)
+		if !ok || err != nil || pid <= 0 || processAlive(pid) {
+			continue
+		}
+		os.RemoveAll(filepath.Join(dir, d.Name()))
+	}
 }

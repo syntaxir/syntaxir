@@ -46,7 +46,10 @@
 // the budget, or as the largest entry of a sum over the budget. The stop sends SIGQUIT, so that Go
 // prints the stacks that name the running test, then SIGKILL, writes "memory budget exceeded" to
 // standard error and events.log, and exits 1. A test binary started inside a guarded binary (a test
-// that runs go test) is counted with its parent and runs unguarded.
+// that runs go test) is counted with its parent and runs unguarded. The binary gets a temporary
+// directory of its own as TMPDIR ($TMPDIR/sxir-mg-<pid>), which exec removes when the binary has ended,
+// also when it was killed, so that the build caches and work directories of the go commands that a
+// test runs never outlive it; a starting exec removes those of guards that are gone.
 //
 // watch is the job's guard: at every poll it measures the job's process group and the descendants of
 // its leader. It stops the job when the whole job exceeds the budget, when its part is the largest

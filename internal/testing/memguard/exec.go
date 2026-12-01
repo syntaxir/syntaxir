@@ -104,9 +104,17 @@ func runExec(bin string, args []string) int {
 			me.label, waited.Round(time.Second))
 	}
 
+	tmp, err := makeTmp(os.TempDir(), me)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "memguard: %s: cannot create the temporary directory of the binary: %v\n", me.label, err)
+		return 1
+	}
+	// The binary's temporary directory goes when the binary has ended, however it ended.
+	defer os.RemoveAll(tmp)
+
 	cmd := exec.Command(bin, args...)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
-	cmd.Env = append(childEnv(os.Environ()), activeEnv+"=1")
+	cmd.Env = append(childEnv(os.Environ()), activeEnv+"=1", "TMPDIR="+tmp)
 	if c.soft && os.Getenv("GOMEMLIMIT") == "" {
 		cmd.Env = append(cmd.Env, "GOMEMLIMIT="+strconv.FormatUint(c.budget/uint64(c.procs), 10), softEnv+"=1")
 	}
