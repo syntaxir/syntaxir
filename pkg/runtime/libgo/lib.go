@@ -1568,6 +1568,7 @@ func (p *Parser) NewNodeOrdinary(v Data) *sxirvalue.Node {
 	v.Mark = p.gen
 	if len(p.nodeSlab) == 0 {
 		p.nodeSlab = make([]sxirvalue.Node, nodeChunk)
+		p.memUsed += nodeChunk * nodeBytes
 		if p.Stream != nil {
 			p.Stream.nodeChunks++
 		}

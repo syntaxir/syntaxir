@@ -1078,6 +1078,7 @@ func (p *TParser) NewNodeOrdinary(typ string, start, end int, kids []any) *TSeq 
 func (p *TParser) NewMatchOrdinary(start, end int, text string, fresh bool) *TMatch {
 	if len(p.matches) == 0 {
 		p.matches = p.newMatchChunk()
+		p.memUsed += uint64(len(p.matches)) * matchBytes
 	}
 	m := &p.matches[0]
 	p.matches = p.matches[1:]

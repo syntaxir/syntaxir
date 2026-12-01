@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
+	"syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // The bounds of these tests are written with the ratio 32 itself, not with chunkRatio, so that another
@@ -91,30 +92,58 @@ func TestChunkMemoryIsChargedAndLimited(t *testing.T) {
 }
 
 // Match chunks grow the same way unless the grammar keeps them fixed (FixedMatchChunks), and the memory
-// they charge is their real size.
+// they charge is their real size, from NewMatch and from NewMatchOrdinary, which the bodies of a
+// generated parser without Documents call also under a memory limit.
 func TestMatchChunksGrow(t *testing.T) {
-	for _, fixed := range []bool{false, true} {
-		mask := 0
-		if fixed {
-			mask = -1
-		}
-		p := &TParser{Parser: &Parser{g: &grammar{FixedMatchChunks: mask}}}
-		const n = 100000
-		chunks := 0
-		for range n {
-			if len(p.matches) == 0 {
-				chunks++
+	for _, ordinary := range []bool{false, true} {
+		for _, fixed := range []bool{false, true} {
+			mask := 0
+			if fixed {
+				mask = -1
 			}
-			p.NewMatch(0, 0, "", false)
+			p := &TParser{Parser: &Parser{g: &grammar{FixedMatchChunks: mask}}}
+			const n = 100000
+			chunks := 0
+			for range n {
+				if len(p.matches) == 0 {
+					chunks++
+				}
+				if ordinary {
+					p.NewMatchOrdinary(0, 0, "", false)
+				} else {
+					p.NewMatch(0, 0, "", false)
+				}
+			}
+			switch {
+			case fixed && chunks != (n+nodeChunk-1)/nodeChunk:
+				t.Errorf("ordinary %v, fixed: %d match chunks for %d matches, want %d of %d", ordinary, chunks, n, (n+nodeChunk-1)/nodeChunk, nodeChunk)
+			case !fixed && (chunks < 50 || chunks > 150):
+				t.Errorf("ordinary %v: %d match chunks for %d matches, want 50 to 150", ordinary, chunks, n)
+			}
+			if p.matchTotal < n || uint64(p.matchTotal)*matchBytes != p.memUsed {
+				t.Errorf("ordinary %v, fixed %v: matchTotal %d, memUsed %d bytes: the memory charged is not the size of the chunks", ordinary, fixed, p.matchTotal, p.memUsed)
+			}
 		}
-		switch {
-		case fixed && chunks != (n+nodeChunk-1)/nodeChunk:
-			t.Errorf("fixed: %d match chunks for %d matches, want %d of %d", chunks, n, (n+nodeChunk-1)/nodeChunk, nodeChunk)
-		case !fixed && (chunks < 50 || chunks > 150):
-			t.Errorf("%d match chunks for %d matches, want 50 to 150", chunks, n)
+	}
+}
+
+// Every allocator of node cells charges the chunk it takes, in the branch that takes it, whatever node
+// it builds: the bodies of a generated parser without Documents call the Ordinary forms also under a
+// memory limit.
+func TestNodeChunksCharged(t *testing.T) {
+	for name, alloc := range map[string]func(p *Parser){
+		"buildNode":           func(p *Parser) { p.buildNode(Data{Kind: valueimpl.SeqKind}) },
+		"NewNodeOrdinary":     func(p *Parser) { p.NewNodeOrdinary(Data{Kind: valueimpl.SeqKind}) },
+		"NewTerminalOrdinary": func(p *Parser) { p.NewTerminalOrdinary(0, "") },
+		"NewBranchOrdinary":   func(p *Parser) { p.NewBranchOrdinary(valueimpl.SeqKind, 0, nil) },
+	} {
+		p := &Parser{}
+		const n = 3*nodeChunk + 1
+		for range n {
+			alloc(p)
 		}
-		if p.matchTotal < n || uint64(p.matchTotal)*matchBytes != p.memUsed {
-			t.Errorf("fixed %v: matchTotal %d, memUsed %d bytes: the memory charged is not the size of the chunks", fixed, p.matchTotal, p.memUsed)
+		if want := uint64(4) * nodeChunk * nodeBytes; p.memUsed != want {
+			t.Errorf("%s: %d nodes charged %d bytes, want the 4 chunks, %d", name, n, p.memUsed, want)
 		}
 	}
 }
