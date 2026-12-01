@@ -280,14 +280,6 @@ func (p *Parser) compareStrings(op int, l, r string) (bool, bool) {
 	return false, false
 }
 
-// detachedText returns the text of the code points of In from start to end, copied, and counts its
-// bytes as values of the parse.
-func (p *Parser) detachedText(start, end int) string {
-	s := string(p.In[start:end])
-	p.chargeValueBytes(len(s))
-	return s
-}
-
 // decodedText returns the text of the input read in place from the offset start to end, a range that
 // holds invalid UTF-8, with U+FFFD for each invalid byte. The first such text decodes the whole input
 // once (decodeInput), so that every text is a slice and costs a constant

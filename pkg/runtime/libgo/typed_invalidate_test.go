@@ -23,13 +23,13 @@ func eagerSplice(recs []typedRecord, pinned, errs map[int]bool, ed documentEdit)
 	var out []typedRecord
 	for _, r := range recs {
 		switch {
-		case r.examined <= ed.start:
-		case r.from >= ed.end && !pinned[r.rule] && !errs[r.rule]:
-			r.pos += ed.delta
-			r.from += ed.delta
-			r.examined += ed.delta
-			r.end += ed.delta
-			r.shift += ed.delta
+		case r.examined <= int(ed.start):
+		case r.from >= int(ed.end) && !pinned[r.rule] && !errs[r.rule]:
+			r.pos += int(ed.delta)
+			r.from += int(ed.delta)
+			r.examined += int(ed.delta)
+			r.end += int(ed.delta)
+			r.shift += int(ed.shift)
 		default:
 			continue
 		}
@@ -93,7 +93,8 @@ func TestTypedSpliceMatchesEagerReference(t *testing.T) {
 		for k := 1 + rng.Intn(4); k > 0; k-- {
 			start := rng.Intn(n + 3)
 			end := start + rng.Intn(4)
-			ed := documentEdit{start, end, start - end + rng.Intn(4)}
+			delta := start - end + rng.Intn(4)
+			ed := newDocumentEdit(start, end, delta, delta, end)
 			log = append(log, ed)
 			d.splice(log)
 			want = eagerSplice(want, pinned, errs, ed)

@@ -78,17 +78,18 @@ conformance, which stores seeds without a parse, reaches it.`)
 	attribute("memo.applied", code.TInt, `Returns the number of edits that entry e accounts for.`)
 	host(&code.Op{Name: "memo.advance", Component: Memo, Writes: []string{Memo},
 		Params: []code.Param{code.P("e", entry), code.P("from", code.TInt), code.P("examined", code.TInt), code.P("shift", code.TInt),
-			code.P("shifted", code.TBool), code.P("applied", code.TInt)},
+			code.P("shifted", code.TBool), code.P("applied", code.TInt), code.P("valueShift", code.TInt)},
 		Contract: `Records that entry e accounts for the first applied edits: its examined input is [from, examined),
-its position, its end and the far position of its expectations move by shift, the shift of its value
-grows by shift, and shifted tells whether its value has to move.`})
+its position, its end and the far position of its expectations move by shift offsets, the shift of its
+value grows by valueShift positions, and shifted tells whether its value has to move.`})
 	count := []code.Param{code.P("log", log)}
 	at := []code.Param{code.P("log", log), code.P("i", code.TInt)}
 	host(&code.Op{Name: "edit.count", Component: Memo, Params: count, Results: []code.Type{code.TInt}, Reads: []string{Memo},
 		Contract: `Returns the number of edits of the log.`})
 	for _, a := range [][2]string{{"edit.start", "Returns the start of the input that edit i replaced."},
 		{"edit.end", "Returns the end of the input that edit i replaced."},
-		{"edit.delta", "Returns how many units longer the replacement of edit i is than the input it replaced."}} {
+		{"edit.delta", "Returns how many offsets longer the replacement of edit i is than the input it replaced."},
+		{"edit.shift", "Returns how many position units longer the replacement of edit i is than the input it replaced: the shift of the values after it, which is edit.delta where offsets are positions."}} {
 		host(&code.Op{Name: a[0], Component: Memo, Params: at, Results: []code.Type{code.TInt}, Reads: []string{Memo},
 			Contract: a[1], Requires: `0 <= i < edit.count(log).`})
 	}
@@ -116,7 +117,8 @@ func RunFields() []RunField {
 		f("moved", code.TBool, "Whether the old run is the one that the edit moved here: none of it lies before the edit."),
 		f("editStart", code.TInt, "The start of the input that the one edit since the old run replaced; the greatest int when the old run is of this text."),
 		f("editEnd", code.TInt, "The end of the input that the edit replaced; the greatest int when the old run is of this text."),
-		f("editDelta", code.TInt, "How many units longer the replacement of the edit is than what it replaced; 0 when the old run is of this text."),
+		f("editDelta", code.TInt, "How many offsets longer the replacement of the edit is than what it replaced; 0 when the old run is of this text."),
+		f("editShift", code.TInt, "How many position units longer the replacement of the edit is than what it replaced, the shift of the values after it; 0 when the old run is of this text."),
 		f("prefixed", code.TBool, "Whether the run is past its reused prefix (runNext)."),
 		f("k", code.TInt, "The number of old elements before the edit that the run reused."),
 		f("j", code.TInt, "The index of the first old element after the edit that the run reuses, or -1 before the run is back in step."),
@@ -181,12 +183,12 @@ and reports whether it did.`})
 	}
 	host(&code.Op{Name: "run.oldKept", Params: []code.Param{r, i}, Results: []code.Type{code.THandle(Kept)},
 		Requires: `0 <= i < run.oldCount(r).`, Contract: `Returns the expectations that the old element i of r recorded at run.oldFar(r, i).`})
-	host(&code.Op{Name: "run.take", Params: []code.Param{r, i, code.P("shift", code.TInt), code.P("gen", code.TInt)},
+	host(&code.Op{Name: "run.take", Params: []code.Param{r, i, code.P("shift", code.TInt), code.P("valueShift", code.TInt), code.P("gen", code.TInt)},
 		Results: []code.Type{value}, Reads: []string{Runs, Host}, Writes: []string{Runs},
-		Requires: `0 <= i < run.oldCount(r); shift is 0 unless r is shiftable.`,
-		Contract: `Moves the old element i of r by shift: its positions, examined input and far position, and the nodes of
-its value, which the parse that recorded it made when the Document had had gen edits (doc.move). Returns
-its value. With shift 0 it changes nothing.`})
+		Requires: `0 <= i < run.oldCount(r); valueShift is 0 unless r is shiftable.`,
+		Contract: `Moves the old element i of r: its positions, examined input and far position by shift offsets, and the
+nodes of its value, which the parse that recorded it made when the Document had had gen edits, by
+valueShift positions (doc.move). Returns its value. With both 0 it changes nothing.`})
 	host(&code.Op{Name: "run.resumed", Writes: []string{Runs},
 		Contract: `Counts an element that the parse reused from a run, in the statistics of the Document (as doc.reused)
 and in its count of resumed elements.`})

@@ -56,6 +56,7 @@ type RunStateOf[V any] struct {
 	Prefixed                      bool
 	Count                         int
 	EditStart, EditEnd, EditDelta int
+	EditShift                     int
 	// The run is old[:K], then the new elements mid, then old[J:J+T] (the elements after the edit,
 	// moved), then the new elements post.
 	K, J, T int
@@ -156,12 +157,14 @@ func takeLast[V any](last map[runKey]*runRecordOf[V], r *RunStateOf[V], at, gen 
 	return true
 }
 
-// runTake is run.take: it moves the old element i of r, its value made in the generation gen, by
-// shift, as documentMove moves the value of a memo entry.
-func (p *Parser) runTake(r *RunState, i, shift, gen int) *sxirvalue.Node {
+// runTake is run.take: it moves the old element i of r by shift offsets, and its value, made in the
+// generation gen, by valueShift positions, as documentMove moves the value of a memo entry.
+func (p *Parser) runTake(r *RunState, i, shift, valueShift, gen int) *sxirvalue.Node {
 	el := &r.old[i]
+	if valueShift != 0 {
+		el.v = p.moveValue(el.v, valueShift, uint32(gen))
+	}
 	if shift != 0 {
-		el.v = p.moveValue(el.v, shift, uint32(gen))
 		el.shift(shift)
 	}
 	return el.v

@@ -6,7 +6,8 @@ import sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
 
 // AdvanceEntry applies to the memo entry e the edits of log it does not account for yet, and reports
 // whether it is still valid. For each edit, in order, an entry that examined only input before it stays, one
-// that examined only input after it moves by the edit's change in length, unless it is pinned or holds
+// that examined only input after it moves by the edit's change in length (in offsets, and its value in
+// positions), unless it is pinned or holds
 // recovered errors, and any other is invalid. An entry that lags behind more than PendingEditLimit edits is invalid.
 // A form specialized for budget charges one unit for each edit it applies, as work of the Document that a parse
 // from scratch does not do. The entry changes only if it is still valid, and after every charge: one that is not valid
@@ -28,6 +29,7 @@ func (p *Parser) AdvanceEntry(e *MemoEntry, log []DocEdit) bool {
 	from := e.From
 	examined := e.Examined
 	shift := 0
+	vshift := 0
 	shifted := e.shifted
 	for i = int(e.Vgen); i < len(log); i++ {
 		if examined <= log[i].Start {
@@ -40,13 +42,15 @@ func (p *Parser) AdvanceEntry(e *MemoEntry, log []DocEdit) bool {
 		from = from + delta
 		examined = examined + delta
 		shift = shift + delta
-		shifted = shifted || delta != 0
+		vdelta := log[i].Delta
+		vshift = vshift + vdelta
+		shifted = shifted || vdelta != 0
 	}
 	e.Pos += shift
 	e.End += shift
 	e.From, e.Examined = from, examined
 	e.Far += shift
-	e.shift += int32(shift)
+	e.shift += int32(vshift)
 	e.shifted = shifted
 	e.Vgen = uint32(len(log))
 	return true
@@ -54,7 +58,8 @@ func (p *Parser) AdvanceEntry(e *MemoEntry, log []DocEdit) bool {
 
 // AdvanceEntry applies to the memo entry e the edits of log it does not account for yet, and reports
 // whether it is still valid. For each edit, in order, an entry that examined only input before it stays, one
-// that examined only input after it moves by the edit's change in length, unless it is pinned or holds
+// that examined only input after it moves by the edit's change in length (in offsets, and its value in
+// positions), unless it is pinned or holds
 // recovered errors, and any other is invalid. An entry that lags behind more than PendingEditLimit edits is invalid.
 // A form specialized for budget charges one unit for each edit it applies, as work of the Document that a parse
 // from scratch does not do. The entry changes only if it is still valid, and after every charge: one that is not valid
@@ -76,6 +81,7 @@ func AdvanceEntry(e *MemoEntry, log []DocEdit) bool {
 	from := e.From
 	examined := e.Examined
 	shift := 0
+	vshift := 0
 	shifted := e.shifted
 	for i = int(e.Vgen); i < len(log); i++ {
 		if examined <= log[i].Start {
@@ -88,13 +94,15 @@ func AdvanceEntry(e *MemoEntry, log []DocEdit) bool {
 		from = from + delta
 		examined = examined + delta
 		shift = shift + delta
-		shifted = shifted || delta != 0
+		vdelta := log[i].Delta
+		vshift = vshift + vdelta
+		shifted = shifted || vdelta != 0
 	}
 	e.Pos += shift
 	e.End += shift
 	e.From, e.Examined = from, examined
 	e.Far += shift
-	e.shift += int32(shift)
+	e.shift += int32(vshift)
 	e.shifted = shifted
 	e.Vgen = uint32(len(log))
 	return true
@@ -123,6 +131,7 @@ func (p *Parser) RunStart(r *RunState, site int, min int, max int, shiftable boo
 	r.EditStart = log[last].Start
 	r.EditEnd = log[last].End
 	r.EditDelta = log[last].Delta
+	r.EditShift = log[last].Delta
 	at = p.Pos
 	if p.Pos > r.EditStart {
 		if p.Pos < r.EditEnd+r.EditDelta {
@@ -142,15 +151,16 @@ func (p *Parser) RunMore(r *RunState) bool {
 	return !r.Done && (r.Max < 0 || r.Count < r.Max)
 }
 
-// runReuse reuses the old element i of the run r, moved by shift since the parse that recorded it when the
+// runReuse reuses the old element i of the run r, moved by shift offsets and its value by valueShift
+// positions since the parse that recorded it when the
 // Document had had gen edits: it replays what evaluating the element did (the examined input, the
 // expectations, the position and the statistics) and returns its value, for the caller to keep.
 //
 // Printed from Exec IR function runReuse of internal/ir/code/exec/compose, specialized for document, budget.
-func (p *Parser) runReuse(r *RunState, i int, shift int, gen int) *sxirvalue.Node {
+func (p *Parser) runReuse(r *RunState, i int, shift int, valueShift int, gen int) *sxirvalue.Node {
 	var fm uint64
 	p.Poll()
-	v := p.runTake(r, i, shift, gen)
+	v := p.runTake(r, i, shift, valueShift, gen)
 	p.touch(r.Old[i].examined)
 	p.lw = Min2(p.lw, r.Old[i].From)
 	k := r.Old[i].exp
@@ -182,7 +192,7 @@ func (p *Parser) RunPrefix(r *RunState) (*sxirvalue.Node, bool) {
 	if r.Old[r.K].examined > r.EditStart {
 		return nil, false
 	}
-	v := p.runReuse(r, r.K, 0, 0)
+	v := p.runReuse(r, r.K, 0, 0, 0)
 	r.K = r.K + 1
 	return v, true
 }
@@ -199,7 +209,7 @@ func (p *Parser) RunResync(r *RunState) bool {
 	if r.J >= 0 || n == 0 || p.Pos-r.EditDelta < r.EditEnd {
 		return false
 	}
-	if !r.Shiftable && r.EditDelta != 0 {
+	if !r.Shiftable && r.EditShift != 0 {
 		return false
 	}
 	at := p.Pos - r.EditDelta
@@ -243,7 +253,7 @@ func (p *Parser) RunTail(r *RunState) (*sxirvalue.Node, bool) {
 	if !p.RunMore(r) {
 		return nil, false
 	}
-	v := p.runReuse(r, i, r.EditDelta, len(p.Edits[:p.Gen])-1)
+	v := p.runReuse(r, i, r.EditDelta, r.EditShift, len(p.Edits[:p.Gen])-1)
 	r.T = r.T + 1
 	return v, true
 }

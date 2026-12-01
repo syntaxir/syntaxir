@@ -1,6 +1,6 @@
 # 147. Decoded Text of Generated Go Documents
 
-- **Status**: Adopted
+- **Status**: Adopted; the code points that a parse read (`Parser.In`) are replaced by [design record 088](../../design/records/088-utf8-input-in-place.md): in both units the Document keeps its text as UTF-8 chunks, from which token text is taken, and a parse after an edit reads the chunks joined once into one string
 - **Date**: 2026-11-27
 - **Mechanisms**: R060 (generated Go Node and typed Documents)
 - **Flags**: none
