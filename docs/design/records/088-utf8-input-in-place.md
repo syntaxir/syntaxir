@@ -20,10 +20,12 @@ This record proposes one input layer for every parse, in three parts:
    `.End` in actions, errors and traces. Each read of a character still counts one compute unit per character in code
    points, so outcomes, values, positions, errors and units are those of today. The decoding pass, the buffer and the
    offset table go, and the up-front count of code points goes except where a limit needs it.
-2. **Reader input for ordinary parses.** A batch parse may read its input from an `io.Reader` in chunks. It returns
-   what a parse of the whole input returns. It drops the input and the memo entries that no evaluation can read
-   again: those below the start of the current iteration of a repetition that the compiler proves committed, the
-   **commit sites**. A grammar without commit sites keeps its whole input, as a parse of a string does.
+2. **Reader input for ordinary parses.** A batch parse may read its input from a reader in chunks. With limits that
+   do not depend on the input's length, it returns what a parse of the whole input as a string returns; the default
+   limits of a reader whose length is unknown follow the rule of streams (Decision 1). It drops the input and the memo
+   entries that no evaluation can read again: those below the end of an iteration of a repetition that the compiler
+   proves committed, the **commit sites**. A grammar without commit sites keeps its whole input, as a parse of a
+   string does.
 3. **Push streams.** A stream can be fed chunks by the caller (`Feed`), which returns once the parse needs more input
    or ends, without a goroutine waiting in between. A stream delivers the elements of a `#stream` repetition, as it
    does today, or a sequence of **messages**: successive parses of a rule on one connection, each with its own
@@ -31,7 +33,9 @@ This record proposes one input layer for every parse, in three parts:
    `io.Reader`.
 
 The three parts share the input layer: a window of the input in its encoding, a base below which it was dropped, a
-running line and column for the dropped part, and an index that converts offsets to code points.
+running line and column for the dropped part, and an index that converts offsets to positions. Part 1 is gated by a
+timing measurement; parts 2 and 3 are requirements of their own and proceed on the window whatever that measurement
+shows (Measurement Plan).
 
 ## Motivation
 
@@ -39,9 +43,10 @@ running line and column for the dropped part, and an index that converts offsets
 
 - **Generated Go.** The Go runtime library counts the code points of the input (`utf8.RuneCountInString`),
   decodes them into a buffer of runes, and builds a table of 32-bit byte offsets, one per code point, unless the parse
-  is a recognition, whose first text builds it (lazy offsets, R080). Before that, it counts the code points of every
-  input over 1,024 bytes a second time, for the default compute budget. The printed reads index the rune buffer; the
-  `Bytes` unit reads the string in place, but through a library call that tests for a stream and for the unit first.
+  is a recognition, whose first text builds it (lazy offsets, R080). A source longer than 2^31−1 bytes gets a table of
+  wider offsets. Before that, the library counts the code points of every input over 1,024 bytes a second time, for
+  the default compute budget. The printed reads index the rune buffer; the `Bytes` unit reads the string in place,
+  but through a library call that tests for a stream and for the unit first.
 - **Engines.** The engines' input holds a rune buffer for code points and a byte buffer for bytes, with the same
   preparation (G110, G115). A stream in code points reads its reader one rune at a time into the rune buffer.
 - **TypeScript.** The parser decodes a string into an `Int32Array` of code points, with an offset table where the
@@ -50,6 +55,9 @@ running line and column for the dropped part, and an index that converts offsets
   suspends when a read needs input that has not arrived.
 - **Go streams.** `ParseStream` reads from an `io.Reader` inside the parse and blocks there. `Iterate` runs the same
   parse in a pull coroutine (`iter.Pull`), which stays parked between calls of `Next`.
+- **Positional tables.** The memo of generated Go keeps one slot of 8 bytes (a pointer) for each position up to the
+  furthest one it stores at, and the bit set of first evaluations a few bits per position. The engines' memo index and
+  the TypeScript memo slots are indexed by position too.
 
 ### What This Costs
 
@@ -60,29 +68,31 @@ running line and column for the dropped part, and an index that converts offsets
   code points, CSV 211,425 and 194,097, XML 262,163 and 255,426, Minilang 88,888 and 88,565, and Outline 83,368 and
   77,845.
 - **Memory.** The buffer takes 4 bytes per character and the table 4 more, against 1 byte per character of an ASCII
-  input in place. On the generated DuckDB and Python parsers a parse in code points allocated 0.95–2.1 MB more than in
-  bytes, and its peak resident set size was higher on every ASCII input ([Position Unit
-  Measurement](../../performance.md#position-unit-measurement)).
+  input in place. On the generated DuckDB and Python parsers a single parse in code points in a fresh process
+  allocated 0.95–2.1 MB more than in bytes, and its peak resident set size was higher on every ASCII input ([Position
+  Unit Measurement](../../performance.md#position-unit-measurement)). Warm parses reuse the buffers, so the
+  allocations of a benchmark loop do not show this.
 - **Reach.** The whole input must be a string in memory. A large file read from disk or a network must be read into
   memory first, although most grammars never read most of it again. Network protocols need a push form without a
   goroutine per connection, which only TypeScript has.
 
 Reading in place is not free either. The same measurement found the generated parsers 3–8% *slower* in the `Bytes`
 unit than in code points, because the printed fast paths read the rune buffer and the byte path goes through a
-library call.
-The engine's CSV parse and stream were 4% and 15% faster in bytes. So the gain depends on making the in-place read
-the fast path of the printed code, and it must be measured as such (Measurement Plan).
+library call. The engine's CSV parse and stream were 4% and 15% faster in bytes. So the gain in time depends on making
+the in-place read the fast path of the printed code, and it must be measured as such (Measurement Plan).
 
 ## Goals
 
 - Every observable result of a parse in code points stays as it is: outcome, values, node ranges, `.Start`, `.End`
   and `len` in actions, `text`, syntax errors with their lines and columns, expectations, compute units, the limit
-  decisions and `LimitError` fields, traces and profiles. The same holds in bytes.
-- No pass over the whole input before the parse, and no storage per character beyond the input itself, in either
-  position unit, for a batch parse, a recognition and a typed parse.
+  decisions and `LimitError` fields, traces and profiles. The same holds in bytes. The one exception is an input
+  whose encoding is longer than 2^31−1 units, which Decision 2 settles.
+- No pass over the whole input before the parse and no copy of the input in another encoding, in either position
+  unit, for a batch parse, a recognition and a typed parse. Tables indexed by offset take no more memory per
+  character than today's tables indexed by position, except where Positional Tables states it.
 - One input layer for strings, readers, streams and Documents, on every backend.
-- A batch parse from an `io.Reader` that returns what the parse of its whole input returns, and keeps only the input
-  that can still be read.
+- A batch parse from a reader that returns what the parse of its whole input returns, within the limits of
+  Decision 1, and keeps only the input that can still be read.
 - A push stream in Go and TypeScript with the same contract: chunks in, elements or messages out, need-more distinct
   from the end of the input, no goroutine held while it waits, limits and contexts as in every parse.
 - Compute units stay the exact grammar-level cost on every backend and setting. Preparing the input, converting
@@ -93,7 +103,7 @@ the fast path of the printed code, and it must be measured as such (Measurement 
 - A new position unit. UTF-16 positions in TypeScript would become one more conversion of the same index, and are
   not proposed here.
 - Encodings other than UTF-8 (and UTF-16 for JavaScript strings, which is the host's own).
-- Lifting the limit of 2^31−1 units of input per parse (Open Question 2).
+- Lifting the limit of 2^31−1 units of input per parse (Decision 3).
 - Resynchronization after a syntax error in a message stream: an error ends the stream.
 
 ## Design
@@ -114,15 +124,17 @@ extra bytes of multi-byte characters. Each byte that is not part of a valid UTF-
 U+FFFD, as [Input and Positions](../../../spec/runtime/parsing.md#input-and-positions) states; it is one byte, so it
 adds nothing to the difference. In TypeScript over a string, a surrogate pair is one code point at two offsets, and a
 lone surrogate one U+FFFD at one offset, as today. In the `Bytes` unit over a string, the position is the offset in
-the UTF-8 encoding of the string, which the same index gives.
+the UTF-8 encoding of the string: a unit below U+0080 counts 1, below U+0800 2, any other unit outside a pair 3 (a
+lone surrogate is the three bytes of U+FFFD), and a surrogate pair 4. The index below counts in that unit for such a
+parse.
 
 ### Reading in Place
 
 A read at an offset loads one unit of the encoding. If it is ASCII (below 0x80, or below 0x80 as a UTF-16 unit) the
 character is that unit and has width 1. Otherwise the reader decodes the sequence there as `utf8.DecodeRune` does
-(in Go, and as its port does in TypeScript), or the surrogate pair, and the character advances the offset by its length in
-the encoding. The parse advances its position by that length, and the **units** by the width of the character in the
-position unit: 1 in code points, its UTF-8 length in bytes.
+(in Go, and as its port does in TypeScript), or the surrogate pair, and the character advances the offset by its
+length in the encoding. The parse advances its position by that length, and the **units** by the width of the
+character in the position unit: 1 in code points, its UTF-8 length in bytes.
 
 Per backend:
 
@@ -136,7 +148,7 @@ Per backend:
   read the byte, as they do in the `Bytes` unit today. The two input fields of the parser become one.
 - **Flow IR and bytecode.** The Flow operation that advances after a literal or a fused scan carries the offset
   length and the unit length separately, where today it carries one count; both are equal in bytes. The bytecode
-  format carries both immediates, which is an ISA change ([Bytecode](../../../spec/bytecode/README.md)).
+  format carries both immediates (Bytecode below).
 - **Engines (closure and VMs).** The engines' input keeps one byte window for both units and decodes in place in
   both. A stream fills the window from its reader in blocks, in both units, instead of a rune at a time; an
   incomplete UTF-8 sequence at the end of the window waits for its bytes or for the end, as the byte path does today.
@@ -164,22 +176,28 @@ difference instead of the characters, check them (Testing).
 
 ### Converting Offsets to Positions
 
-In the `Bytes` unit over UTF-8 nothing is converted. Otherwise a parse converts an offset with a **code-point
-index**: for each block of 64 bytes of the input, the number of code points before the block (4 bytes), and a bit
-that says whether the block is all ASCII and one whether it holds invalid UTF-8. The position of offset `o` is the
-count of its block plus:
+In the `Bytes` unit over UTF-8 nothing is converted. Otherwise a parse converts an offset with an **index**: for each
+block of 64 offsets of the input, the count of the position unit before the block (4 bytes), and a bit that says
+whether the block is all ASCII and one whether it holds invalid UTF-8 (or, in a string, a lone surrogate). The
+position of offset `o` is the count of its block plus:
 
 - `o` minus the block's start, in an ASCII block;
-- the number of bytes in `[start, o)` that are not continuation bytes (0x80–0xBF), in a block of valid UTF-8,
-  counted a word at a time; a character whose lead byte lies in the previous block counts there;
-- in a block with invalid UTF-8, the code points that decoding finds from the block's first character boundary,
-  which the index records for such a block, to `o`; decoding counts each invalid byte as one.
+- in code points over UTF-8, the number of bytes in `[start, o)` that are not continuation bytes (0x80–0xBF), in a
+  block of valid UTF-8, counted a word at a time; a character whose lead byte lies in the previous block counts there;
+- in code points over a string, the number of units in `[start, o)` that are not the low half of a pair;
+- in bytes over a string, the sum of the UTF-8 lengths of the units in `[start, o)`, as Offsets and Positions gives
+  them;
+- in a block with invalid input, the positions that decoding finds from the block's first character boundary, which
+  the index records for such a block, to `o`; decoding counts each invalid byte or lone surrogate as one character.
 
-The index is built on demand, up to the highest offset converted so far, by one scan that classifies eight bytes at
-a time. A recognition that reports no error converts nothing and builds nothing. A parse that builds a tree builds the
-index once, interleaved with the parse. It takes about 1/16 of a byte per byte of input, against 4–8 bytes per
-character today. For a JavaScript string the index counts UTF-16 units instead of bytes: a low surrogate that
-follows a high one is the continuation unit.
+The index is built on demand, up to the highest offset converted so far, by one scan that classifies eight bytes (or
+four units) at a time. A recognition that reports no error converts nothing and builds nothing. A parse that builds
+a tree builds the index once, interleaved with the parse. It takes about 1/16 of a byte per byte of input, against
+4–8 bytes per character today.
+
+The **inverse** lookup, from a position to an offset, finds the block by a binary search of the block counts, which
+are sorted, and the offset in the block by the same count. The trace source's text and line and column take
+positions, and Document edits take positions; both convert through it.
 
 Where conversions happen:
 
@@ -199,75 +217,158 @@ index tells per block. Where it holds an invalid byte, the text is decoded with 
 points does today for an invalid input as a whole. A batch parse therefore no longer decodes a whole invalid input on
 its first text: only the texts that contain invalid bytes are decoded.
 
+### Positional Tables
+
+Keyed by offset, a table with one slot per position would get one per byte: about 24 bytes per character of
+three-byte text for the memo slots of generated Go, more than the buffer and table that go. The memo slots of every
+backend (generated Go, the engines' memo index and TypeScript) therefore become a **paged table**: a directory with
+one entry per 256 offsets, and a page of 256 slots allocated when the first entry in its range is stored. A slot holds
+a 32-bit index into the parse's arena of memo entries instead of a pointer. The bit sets of first evaluations follow
+the same pages.
+
+For a grammar that memoizes, per character, against today's 8 bytes of slots plus 4 of buffer plus, with text, 4
+of offsets (the bit sets add a few bits per offset to either):
+
+| Text | Today, recognition | Today, with text | Paged, either |
+|:--|--:|--:|--:|
+| ASCII | 12 B | 16 B | 4 B |
+| 2.5 bytes per character (`JSON_CJK`) | 12 B | 16 B | 10 B |
+| 3 bytes per character | 12 B | 16 B | 12 B |
+| 4 bytes per character | 12 B | 16 B | 16 B |
+
+A recognition of text made only of four-byte characters takes 4 bytes per character more than today; every other
+row takes the same or less. Pages that no entry reaches are never allocated, which keeps a memo used only at the
+start of statements small, and a reader parse frees the pages below its watermark, which a dense array cannot do.
+
 ### Limits
 
 - **Input.** In the `Bytes` unit the check stays O(1). In code points, an input of at most `Input` bytes has at
   most `Input` code points, so it passes without counting; a longer one is counted, as today. Offsets are `int32`
-  like positions, so an input whose encoding is longer than 2^31−1 units cannot be held, even if it has fewer code
-  points (Open Question 1).
-- **Default compute budget.** The default budget is `max(2^20, 1024 n)` for an input of `n` units. In code points the
-  parser does not count `n` before the parse. An input of `L` bytes has between ⌈L/4⌉ and `L` code points, so the
-  parse starts with the budget of ⌈L/4⌉, a lower bound of the exact one, as the threshold of its next check. When the
+  like positions, so an input whose encoding is longer than 2^31−1 units cannot be held (Decision 2).
+- **Default compute budget.** The default budget depends on the input's length `n` in its unit: today
+  `max(2^20, 1024 n)`, and the derived budget of [design record 079](079-derived-compute-budget.md) if it becomes
+  the default. A parser obtains `n` lazily for any default that does not decrease with `n`. An input of `L` offsets
+  has at least `n₀` units: ⌈L/4⌉ in code points over UTF-8, ⌈L/2⌉ in code points over a string, and `L`
+  in bytes over a string. The parse starts with the default of `n₀` as the threshold of its next check. When the
   units pass it, the parser counts `n` once, sets the exact budget and continues; a report of the resolved limit
-  counts it too. The decision and `LimitError` are those of the exact budget. A parse counts only once it has
-  spent more than 256 units per byte of its input.
-- **Memory.** The decoded input and its offset table are no longer counted; the code-point index and, for a reader,
-  the window and the copied texts are. [Memory Limit](../../../spec/runtime/parsing.md#memory-limit) already lets
-  counts depend on the backend, the unit and the artifact, so the limit's contract stays; its list of counted storage
-  changes.
+  counts it too. The decision and `LimitError` are those of the exact budget. With today's default, a parse in code
+  points over UTF-8 counts only once it has spent more than 256 units per byte of its input.
+- **Memory.** The decoded input and its offset table are no longer counted; the index, the pages of the positional
+  tables and, for a reader, the window and the text arena are. [Memory
+  Limit](../../../spec/runtime/parsing.md#memory-limit) already lets counts depend on the backend, the unit and the
+  artifact, so the limit's contract stays; its list of counted storage changes.
 
 ### Documents
 
-A Document keeps its text as UTF-8 chunks (Go and the engines; TypeScript keeps chunks of its input kind) with a
-code-point index per chunk, instead of a code-point array beside string chunks (R060). Edits take positions in the
-unit and convert them to offsets through the chunk index. Memo entries, examined ends and run records hold offsets,
-and the shift of an edit applies to offsets; the relative positions of reused values (record 082) are positions in
-the unit and shift by the edit's difference in the unit, which the edit knows from the removed range and the
-replacement. Reparse bounds, reuse and units do not change.
+A Document keeps its text as UTF-8 chunks (Go and the engines; TypeScript keeps chunks of its input kind) with an
+index per chunk, instead of a code-point array beside string chunks (R060). In code points the chunks hold the text
+normalized as [Documents](../../../spec/runtime/documents.md) requires today: each invalid byte of an edit is stored
+as the encoding of U+FFFD when the edit is applied, so a replacement never joins with its neighbours into a new
+character. In bytes the chunks hold the bytes as given. Edits take positions in the unit and convert them to offsets
+through the chunk index. Memo entries, examined ends and run records hold offsets, and the shift of an edit applies
+to offsets: the normalized length of the replacement less the offset length of the removed range. The relative
+positions of reused values (record 082) are positions in the unit and shift by the edit's difference in the unit,
+which the edit knows from the removed range and the replacement. Reparse bounds, reuse and units do not change.
 
 ### Reader Input for Ordinary Parses
 
-`ParseReader(r io.Reader, opts...)` (and the reader forms of `Recognize` and `ParseValue`; names in Open Question 5)
-parse the input that `r` yields until `io.EOF`, with the result of a parse of the whole input as a string. A reader
-error other than `io.EOF` ends the parse with that error, as in a stream. The parse reads chunks into a window as
-reads demand them, and never asks for input beyond what the decision needs, as a stream does.
+The reader forms of `Parse`, `Recognize` and `ParseValue` (names in Decision 8) parse the input that a reader yields
+until its end. A reader error other than the end ends the parse with that error, as in a stream. The parse reads
+chunks into a window as reads demand them, and never asks for input beyond what the decision needs, as a stream does.
+
+**Equality.** Let `s` be the input that the reader yields. With an explicit `Compute` (or `Unlimited`) and an `Input`
+that `s` does not exceed, a reader parse returns what the parse of `s` as a string returns: outcome, values, ranges,
+texts, errors, units and limit decisions. The default `Compute` and the `Input` check depend on the length of `s`,
+which a reader that only yields chunks does not know before its end. Decision 1 chooses how a reader parse resolves
+them; where it differs from the string parse, the specification states the difference, and it concerns only which
+limit decides, never a parse that both complete.
 
 **Commit sites.** The parser may drop the input below an offset only if no evaluation can read it again. An
 evaluation reads input again only after it resets to a mark: the next alternative of a choice, the end of a
-repetition or an optional, the end of a lookahead, a recovery, or the growth of left recursion. The compiler marks a
-repetition as a commit site when, at the end of each of its iterations, no enclosing expression can reset below the
-iteration's start:
+repetition or an optional, the end of a lookahead, a recovery, a missing-token insertion, or the growth of left
+recursion. It also reads input again when it takes the text of a range that it no longer holds. The compiler marks a
+repetition `R` as a commit site, and the end of its `k`-th iteration as a commit point once `k` reaches its minimum,
+when all of these hold:
 
-- the repetition is in a committed frame: the start rule's top call, or a call at a committed place of a committed
-  frame;
-- a committed place in a body is one reached through sequence items, captures and groups only, not inside a
-  lookahead, `#atomic`, `#recover`, an Operators Rule or a rule on a left-recursion cycle, and not inside a choice
-  whose later alternatives could still be evaluated past the choice's start. If the alternative taken fails, the
-  later ones are evaluated at the choice's start. When each of them has a dispatch guard that rejects the character
-  there (the guard conditions of record 076), that evaluation reads only that character, so the choice does not
-  prevent a commit: the parser keeps the character as an anchor. A group or optional likewise does not prevent it
-  once the rest of it cannot fail (a suffix of repetitions and optionals);
-- no predicate or action of an enclosing expression reads the text of a range that contains the repetition: the
-  same rule as [reads after the repetition](../../../spec/runtime/streaming.md#grammar) for streams, used here to
-  decide where the parser may drop input instead of to reject the grammar.
+1. **Committed frame.** `R` is in a committed frame: the start rule's top call, or a call at a committed place of a
+   committed frame.
+2. **Committed place.** The path from the frame's body to `R` goes through sequence items, captures, groups,
+   optionals and repetitions only, and choices under condition 3. It is not inside a lookahead, `#atomic`,
+   `#recover`, an Operators Rule or a rule on a left-recursion cycle, where the cycles are those of every mode of the
+   parse, including the cycles that exist only when missing tokens are inserted. For each optional and each
+   repetition `Q` on the path, other than `R`, the rest of `Q`'s body after the path cannot fail: it consists only of
+   repetitions with minimum 0 and optionals, and of captures and groups of them, with no predicate and no action. A
+   failure there would reset to `Q`'s start and then continue after `Q`.
+3. **Choices.** A choice on the path whose taken alternative contains `R` has no later alternative, or every later
+   alternative is **first-terminal**: each way from its start to a terminal goes through calls, captures, groups,
+   sequences (their first item) and choices only, with no repetition, trivia skip, predicate, action or binding, and
+   the alternative is not nullable. Let `F` be the union of the first characters of the later alternatives and `k`
+   the longest of their first terminals in offsets. The taken alternative's first characters are disjoint from `F`.
+   If the taken alternative fails after the commit, each later one is evaluated at the choice's start `s` and fails at
+   its first terminal, reading only `[s, s + k)`. The parser keeps those `k` offsets, and every memo entry, bit of
+   first evaluation and record at offset `s`, as an anchor of the choice. The fact holds of the grammar, whatever the
+   `guards` and `trivia-guards` settings choose, because the evaluation that a guard skips reads only what the anchor
+   keeps.
+4. **Reads.** No predicate or action that runs after the commit point, including the rule actions of the frames on
+   the path, inline actions and the texts of lambda parameters, takes the text of a range that starts before the
+   commit point unless the capture holds a string node, which the parser copied when it built it. This is the rule
+   of [reads after the repetition](../../../spec/runtime/streaming.md#grammar) for streams, extended to the actions
+   that an ordinary parse evaluates, and used here to decide where the parser may drop input instead of to reject the
+   grammar. A repetition that breaks it is not a commit site, which is not an error.
 
-A `#stream` repetition is a commit site by its placement rules. The analysis is a static fact of the grammar,
-reported with the grammar's other analyses (`sxir check`), so a user sees whether a parse from a reader keeps its
-input bounded. A call carries whether its frame is committed only at the few call sites at committed places; other
-calls are not committed and pay nothing.
+A `#stream` repetition is a commit site only if it meets these conditions: the placement rules of streams leave the
+start rule's action and the inline actions after the repetition unrestricted, because a stream does not evaluate
+them, and an ordinary parse does. `rule main = xs:rec* #stream => text($xs)` has no commit site.
 
-**Watermark.** At the end of each iteration of a commit site in a committed frame, the parser sets the watermark to
-the offset there. It drops the window below it, except the byte before it, which `^` reads, and except the
-**anchors**: the starts of the committed frames and of the expressions on the path from each to its commit site,
-which nodes built after the drop still convert, and the first characters of the guarded choices on those paths. The
-parser records an anchor's offset, position and, for a choice, character when it enters the expression in a committed
-frame, so their number is bounded by the depth of the path, not by the input. It also drops
-the memo entries and skip records below the watermark, as a stream prunes its memo, and resolves the lines and
-columns of recovered errors below it from its running line and column.
+The analysis is a static fact of the grammar, reported with the grammar's other analyses (`sxir check`), so a user
+sees whether a parse from a reader keeps its input bounded. A call carries whether its frame is committed only at the
+few call sites at committed places; other calls are not committed and pay nothing.
+
+**Why nothing below a commit point is read again.** At a commit point `c` of `R`, the evaluations open are the
+committed frames and, in each, the expressions on the path to `R`:
+
+- a sequence, capture or group continues forward and, on failure, fails its enclosing expression;
+- an optional or a repetition other than `R` cannot fail in the rest of its body (condition 2), so it never resets;
+- `R` itself has reached its minimum, so a failing next iteration ends `R` at `c`;
+- a choice either has no later alternative, or evaluates its later alternatives at `s` reading only what its anchor
+  keeps (condition 3), and fails;
+- a committed call that fails returns to a committed place of its caller, and a failure of the start rule's top call
+  ends the parse with the error at the farthest offset, which is at least `c` because the failure occurred after
+  `c`; its line and column come from the running count;
+- no lookahead, atomic expression, recovery, Operators Rule or growth is open (condition 2);
+- reported positions of the open expressions are the anchors' positions, and texts are those of string nodes, which
+  are copied, or of ranges after `c` (condition 4);
+- no evaluation starts below `c` except at an anchor, so no memo entry, bit or record below `c` is looked up, except
+  those that the anchors keep.
+
+Every read after `c` is therefore at an offset of at least `c`, or of what an anchor keeps, and the parse makes the
+steps of the string parse. The specification gains this as a theorem (Proofs below).
+
+**Watermark.** At each commit point in a committed frame, the parser sets the watermark to the offset there. It drops
+the window below it, except the byte before it, which `^` reads, and except the **anchors**: the starts of the
+committed frames and of the expressions on the path from each to its commit site, which nodes built after the drop
+still convert, and the kept offsets and table entries of the choices on those paths (condition 3). The parser records
+an anchor's offset and position, and for a choice its kept offsets, when it enters the expression in a committed
+frame, so their number is bounded by the depth of the path, not by the input. When the drop passes an anchor it
+records the line and column there. It also frees the pages of the positional tables below the watermark, as a stream
+prunes its memo, and resolves the lines and columns of recovered errors below it from its running line and column.
+With missing-token insertion, insertions before the commit point are fixed by it, as a delivered element fixes them
+in a stream ([Missing Tokens](../../../spec/runtime/streaming.md#missing-tokens)).
 
 **Text.** A string node's text cannot reference the window, which the parse drops. The parser copies each text into a
 text arena of the parse: fixed chunks that the tree references and that are never moved, so a text does not keep a
 dropped chunk of the input alive. Text that actions copy is counted as it is today.
+
+**Observation.** A trace source answers text and line and column for positions. In a reader parse it answers the text
+of a range that starts below the base as empty, which its contract states, and an observed reader parse keeps a
+table of the line starts it drops (offset and position of each), so its lines and columns stay exact. An unobserved
+parse keeps no such table.
+
+**Run-time floor.** A loaded module could mark a repetition that the compiler would not commit. Every backend
+therefore checks reads, resets, memo lookups and texts against the base: one below the base and outside the anchors
+ends the parse with an error of invalid bytecode, as a text before the commit point of a stream does today. A parser
+generated from a grammar never takes that path, by the theorem; the check costs a comparison on the paths that reset
+or look up, not on forward reads, which never go below the current offset.
 
 **What it bounds.** The window holds the input from the last commit point to the furthest offset read, plus the
 anchors. The tree, the typed values and recovered errors are the parse's result and grow with the input, as in a
@@ -292,66 +393,125 @@ requires.
   record on an explicit stack of the stream and resumes at the read that suspended, as the TypeScript generators do.
   The batch bodies stay as they are; the resumable ones are printed only when the parser is generated with a stream
   entry, and a grammar without one prints none.
-- **Engines.** The VM already returns from a Flow body at each call (the body's run yields the call and resumes with
-  its result); the stream core makes the calls themselves frames of an explicit stack, so that a read can suspend the
-  parse at any depth. The closure engine runs streams on the VM's stack in the same way or keeps the pull form only
-  (Open Question 4).
+- **Engines.** The iterative VM already runs calls, growths of left recursion and the loops of Operators Rules as
+  frames on a heap stack, not on the Go stack. It hosts the stream core. What remains to make resumable are the reads
+  in the middle of a Flow body, which suspend at the read and resume there, and the loops that the engines share
+  outside the VM: skip runs and the walks of scan sites, which keep their state in the frame and resume at the next
+  character. Every stream entry point of the engine runs the core on the iterative VM, whatever backend the parser
+  selects for batch parses; the closure engine keeps batch parses only (Decision 7).
 
 **Elements and messages.** A stream delivers one of:
 
 - **Elements** of the start rule's `#stream` repetition, as today: one parse, positions from the start of the
   connection, one compute limit for the whole stream (the adaptive default rises with the input).
 - **Messages**: the parse of a rule as a prefix (`ParsePrefix`'s contract), repeated. Each message is a parse of its
-  own from offset 0 of its first byte: its positions, units, limits and errors are those of a prefix parse of that
-  rule on the input from there. When it succeeds, the core delivers its value with its consumed length, drops its
-  input and starts the next message at the consumed end. A message stream ends cleanly when the input ends at a
-  message boundary. A syntax error or an interruption ends the stream. Per-message limits bound the work and memory
-  that one peer's message can cause, and the 2^31−1 limit applies per message, not per connection.
+  own from offset 0 of its first byte: its positions and units start there. When it succeeds, the core delivers its
+  value with its consumed length, drops its input and starts the next message at the consumed end. A message stream
+  ends cleanly when the input ends at a message boundary. A syntax error or an interruption ends the stream.
+
+The limits of a message are those of a stream with the message as its input, because a message's length is never
+known before it ends: `Input` fails the message with `LimitInput` when it asks for a unit beyond the limit, counted
+from the message's start, and a zero `Compute` selects `max(2^20, 1024 d)` for the furthest position `d` the message
+demanded. Units, `Compute` and `Input` are per message, so a connection may carry more than 2^31−1 units in total. A
+`#stream` repetition inside a message rule is an ordinary repetition, as in every call that is not the top call of a
+stream. A positive `WithMissingTokens` limit applies to each message. How much memory a connection may hold by
+default, and whether lines and columns restart with each message, are Decisions 4 and 5.
 
 A message whose rule can end in a repetition or an optional needs the character after it to know that it ended, as a
 stream element does ([Delivery and Finality](../../../spec/runtime/streaming.md#delivery-and-finality)). In a
 request-response protocol that character comes only after the reply, so such a rule would wait forever. The checker
-can tell whether a rule's end depends on the input after it (Open Question 3).
+can tell whether a rule's end depends on the input after it (Decision 6).
 
 **Contexts, timeouts and back-pressure.** A feed runs synchronously and returns before the caller reads more, so the
-caller's reading is the back-pressure. A feed observes the stream's context and the per-feed context before it
-resumes the parse, and at the checks of the parse, as a feed in TypeScript does. Idle timeouts belong to the caller's
-connection, since no parse runs between feeds. `Memory` bounds the window, so a peer that sends an element or message
-that never ends fails the stream with `LimitMemory`, or with `LimitInput` at the input limit.
+caller's reading is the back-pressure. A feed observes the stream's context and the per-feed context (an
+`AbortSignal` in TypeScript) before it resumes the parse, and at the checks of the parse, as a feed in TypeScript
+does. Idle timeouts belong to the caller's connection, since no parse runs between feeds. `Memory` bounds the window,
+so a peer that sends an element or message that never ends fails the stream with `LimitMemory`, or with `LimitInput`
+at the input limit.
 
 **One API family.** `ParseStream(r, emit)` becomes a loop that reads from `r` and feeds the core, and `Iterate`'s
 `Next` reads and feeds until one element is delivered, without a coroutine. Messages get the same pull form over a
-reader and the push form. The proposed shapes are in Open Question 5.
+reader and the push form. The proposed shapes, in Go and TypeScript, are in Decision 8.
 
 ### Backends and the Bytes Unit
 
 The in-place read is the one read path of both units, so the `Bytes` unit gets the printed fast path that it lacks
 today. Code points differ from bytes only in the width that the multi-byte path counts and in conversion.
 
+### Bytecode
+
+The ISA and the module format change, with new versions of both and of the library protocol:
+
+- The advance after a literal or a fused scan carries an offset length and a unit length.
+- `COMMIT` marks a commit point at the end of an iteration of a commit site. In a committed frame it moves the
+  watermark; elsewhere it does nothing.
+- `ANCHOR` and `UNANCHOR` record and release an anchor: the start of an expression on a committed path, or a choice's
+  start with its kept length.
+- A call carries a flag that makes the callee's frame committed when the caller's frame is.
+
+Load-time validation applies the rule of `EMITSTREAM` to `COMMIT` and to a committed call: on no path from them does a
+`RESET`, `SETPOS`, `RESTORE` or `RESETMISSING` read a register that held a mark, a position, a number of recovered
+errors or of insertions when they ran, except a mark that an `ANCHOR` recorded. A runtime rejects a module that breaks
+it when it loads it. The rule is checked per body; a committed path across calls holds because each committed call
+obeys it in its caller. Whether a later alternative reads only what its anchor keeps is not checked at load; the
+run-time floor ends a parse that reads more with the error of invalid bytecode.
+
+### Registry and Reference Controls
+
+Under [design record 080](080-optimization-management.md) each mechanism is a setting, a reference control or an
+implementation design:
+
+| Mechanism | Class | Reference behaviour |
+|:--|:--|:--|
+| In-place read | Implementation design; supersedes G110, G115 and R080 | — |
+| Offset-to-position index | Reference control `sxir_reference_scan_positions` | Converts by decoding from the start of the input or the window |
+| Lazy count for the default budget | Reference control `sxir_reference_eager_count` | Counts `n` before the parse |
+| Commit sites and the watermark | Reference control `sxir_reference_keep_input` | A reader parse keeps all of its input, memo and records |
+| Text arena | Implementation design | — |
+| Paged positional tables | Reference control `sxir_reference_flat_memo_slots` | Dense slots of pointers, keyed by offset |
+
+The reference controls are what the differential tests compare against. None is a setting: none changes what a user
+can observe or choose, and each costs nothing to leave in place.
+
+### Proofs
+
+[The streaming proof](../../../spec/proofs/streaming.md) extends to push streams, whose feeds suspend at reads and
+charge nothing for the demand, and to message streams, each message being a prefix parse. A new theorem states that a
+reader parse makes the steps of the string parse of its input under the commit-site conditions, by the argument above,
+and that a parse that reads below the base outside the anchors is ended by the floor. These proofs gate the release,
+as the others in `spec/proofs/` do.
+
 ## Specification Changes
 
-- [Limits](../../../spec/runtime/parsing.md#limits): the longest input, per Open Question 1. The default budget's
-  value does not change; a sentence states that it is the budget of the exact count however a parser obtains it.
-- [Memory Limit](../../../spec/runtime/parsing.md#memory-limit): the list of counted storage names the code-point
-  index, a reader's window and its text arena instead of the decoded input.
+- [Default Limits](../../../spec/runtime/parsing.md#default-limits): the longest input, per Decision 2; that a
+  default budget is that of the exact count however a parser obtains it; and the limits of a reader parse, per
+  Decision 1.
+- [Memory Limit](../../../spec/runtime/parsing.md#memory-limit): the list of counted storage names the index, the
+  pages of positional tables, a reader's window and its text arena instead of the decoded input.
 - [Time and Memory](../../../spec/runtime/parsing.md#time-and-memory): input preparation becomes the building of the
-  code-point index and the reading of a reader into its window, still free of units and bounded by `Input`.
+  index and the reading of a reader into its window, still free of units and bounded by `Input`.
 - A new section of [Parsing](../../../spec/runtime/parsing.md) for reader input: the entry points, equality with the
-  parse of the whole input, reader errors, and that commit sites change memory only.
-- [Streaming](../../../spec/runtime/streaming.md): the push form, need-more and the end of input, message streams,
-  and `ParseStream` and `Iterate` as forms of the same stream.
-- [Bytecode](../../../spec/bytecode/README.md): the advance with two lengths, and the ISA and library protocol
-  versions.
-- [Generated Parsers](../../../spec/runtime/generated-parsers.md): the reader and push entry points of generated Go
-  and TypeScript.
+  parse of the whole input within Decision 1, reader errors, that commit sites change memory only, and the observation
+  of dropped input.
+- [Streaming](../../../spec/runtime/streaming.md): the push form, need-more and the end of input, message streams
+  with their limits, lines and memory, and `ParseStream` and `Iterate` as forms of the same stream.
+- [Documents](../../../spec/runtime/documents.md): that chunks hold normalized UTF-8, which only the storage changes.
+- [Bytecode](../../../spec/bytecode/README.md): the advance with two lengths, `COMMIT`, `ANCHOR`, `UNANCHOR`, the
+  committed call, their load-time rule and the run-time floor, and the ISA, module and library protocol versions.
+- [Generated Parsers](../../../spec/runtime/generated-parsers.md): the reader, push and message entry points of
+  generated Go and TypeScript.
+- [Proofs](../../../spec/proofs/README.md): Proofs above.
 
 ## Expected Results
 
 Deterministic effects:
 
-- Batch parses in code points allocate no input buffer and no offset table: 4 bytes per character less for a
-  recognition and 8 for a parse with text, plus the index at 1/16 byte per byte where positions are reported.
-  `alloc-bytes` falls by about that on every workload in code points.
+- Batch parses in code points allocate no input buffer and no offset table, and the memo slots shrink as Positional
+  Tables gives. On an ASCII input that is 4 bytes per character less for a recognition and 8 for a parse with text,
+  plus the slots' share, plus the index at 1/16 byte per byte where positions are reported. On `JSON_CJK` the
+  saving is smaller, and a recognition of text of four-byte characters takes more (Positional Tables). Warm benchmark
+  loops reuse the buffers today, so the drop shows in the memory a parse counts and in a parse in a fresh process,
+  not in their allocations (Measurement Plan).
 - Units, results and errors stay identical on every route, which the exact metrics show.
 
 Time effects (estimates, to be measured):
@@ -387,12 +547,18 @@ run.
   with its string values drawn from Japanese text (about 2.5 bytes per character), under `BenchmarkParse` and
   `BenchmarkRecognize` with the same sub-filters as JSON.
 
-Gate: no row slower beyond the A/A noise, and `Recognize` and `Parse` in code points faster on JSON and CSV. A failed
-gate stops the record at step 0, and the result is recorded here.
+Gate: no row slower beyond the A/A noise, and `Recognize` and `Parse` in code points faster on JSON and CSV. The gate
+decides only the printed in-place read of batch parses. If one printed form fails it, the next form is measured
+(a read of the ASCII byte with the multi-byte path inlined, or a word-at-a-time ASCII run in the scans). If no form
+meets it, the measurements go to the owner with the end states that remain: the in-place read at its measured cost,
+for its memory and its reach, or a decoded buffer kept for batch parses of strings in code points. Parts 2 and 3
+read the window in place in either case: the engines and the streams read bytes already, and a reader or a stream
+cannot be decoded ahead.
 
 **Engines:** `BenchmarkParse` with `JSON/closure/codepoints`, `JSON/bytecode/codepoints`,
 `JSON/iterative/codepoints`, `CSV/bytecode/codepoints`, `CSV/bytecode/bytes`; `BenchmarkRecognize` with
-`JSON/bytecode`, `CSV/bytecode`; `BenchmarkStream` with `bytecode`, `generated`, and the control `encoding_csv`.
+`JSON/bytecode`, `CSV/bytecode`; `BenchmarkStream` with `bytecode`, `iterative`, `generated`, and the control
+`encoding_csv`.
 
 **TypeScript:** `BenchmarkTSParse/<workload>` of the bench repository's `cmd/timed -parts ts`, entries `parse` and
 `recognize`, for JSON, CSV, XML and `JSON_CJK`.
@@ -400,31 +566,54 @@ gate stops the record at step 0, and the result is recorded here.
 **Documents:** `BenchmarkDocumentEdit` with `Minilang/length-changing/generated`, `Minilang/same-length/generated`
 and `CSV/length-changing/generated`, and `BenchmarkIncremental` with `bytecode/document` and `generated/document`.
 
-**Reader input and streams:** new rows `BenchmarkParseReader/{JSON,CSV}/generated` and
-`BenchmarkRecognizeReader/{JSON,CSV}/generated` against the string rows of the same workload, and a new metric
-`reader-window-bytes <workload>`: the largest window of a reader parse, which must stay within a constant of the
-largest element for CSV and JSON.
+**Reader input and streams:**
 
-**Deterministic metrics, every step:** `units <workload> <route>` (exact, unchanged), `alloc-bytes` and `allocs`
-(the changes above), `doubling-allocs`, and `size <parser> go-source` for the printed reads and the resumable bodies.
+- New rows `BenchmarkParseReader/{JSON,CSV}/generated` and `BenchmarkRecognizeReader/{JSON,CSV}/generated` against
+  the string rows of the same workload.
+- New rows `BenchmarkStreamFeed/CSV/{generated,iterative}/{block,byte}`: the CSV stream fed in blocks of 64 KiB and
+  one byte at a time, against `BenchmarkStream` of the same backend.
+- New rows `BenchmarkMessages/{generated,iterative}/{block,byte}`: a stream of 10,000 JSON messages fed the same two
+  ways, against `BenchmarkParse` of one message times their number.
+- A new metric `reader-window-bytes <workload>`: the largest window of a reader parse. For CSV and JSON it must stay
+  within the longest element plus one read chunk plus the anchors' kept bytes.
+
+**Deterministic metrics, every step:**
+
+- `units <workload> <route>` (exact, unchanged).
+- A new metric `memory-count <workload> <route>`: the storage that the memory limit counts for one parse, exact, for
+  JSON, CSV, `JSON_CJK`, the DuckDB inputs (ASCII and non-ASCII) and `typing.py` (ASCII and non-ASCII) of [Position
+  Unit Measurement](../../performance.md#position-unit-measurement). It shows the drop of the buffer and the table
+  and the change of the positional tables.
+- `alloc-bytes` and `allocs` of the same workloads, which must not rise beyond the tables' change, `doubling-allocs`,
+  and `size <parser> go-source` for the printed reads and the resumable bodies.
+- Once per step, a single parse per input in a fresh process (`/usr/bin/time -l`, three runs), for its allocated
+  bytes and peak resident set size, as in Position Unit Measurement.
 
 ## Implementation Sequence
 
-1. **Step 0: printed in-place reads in generated Go**, batch parses in both units, with the code-point index,
-   conversions and the lazy default budget; libgo and the Go printers; G110, G115 and R080 removed from generated Go.
-   Measured by the gate above before step 2.
-2. **Engines and bytecode**: one byte window, the advance with two lengths (ISA and protocol versions), stream reads
-   in blocks.
-3. **TypeScript**: in-place reads of strings and `Uint8Array`s.
-4. **Documents** on every backend: UTF-8 chunks with chunk indexes.
-5. **Reader input**: the commit-site analysis and its report, anchors, the watermark, the text arena, the memo floor;
-   engine first, then generated Go and TypeScript.
-6. **Push streams**: the stream core in the engine and the VM, resumable bodies in generated Go, message streams in
-   every backend, `ParseStream` and `Iterate` rebuilt on the core.
+1. **Step 0: printed in-place reads in generated Go**, batch parses in both units, with the index, conversions, the
+   paged positional tables and the lazy default budget; libgo and the Go printers; G110, G115 and R080 removed from
+   generated Go. Measured by the gate above before generated Go depends on it.
+2. **Engines and bytecode**: one byte window, the advance with two lengths, stream reads in blocks, paged tables.
+   This changes the bytecode ISA and the module format (`pkg/bytecode`), with new versions.
+3. **TypeScript**: in-place reads of strings and `Uint8Array`s, the index in the unit of the parse, paged tables.
+4. **Documents** on every backend: normalized UTF-8 chunks with chunk indexes.
+5. **Reader input**: the commit-site analysis and its report, the bytecode ops and their load-time rule, anchors, the
+   watermark, the text arena, the freeing of pages, the run-time floor; engine first, then generated Go and
+   TypeScript; the reader theorem.
+6. **Push streams**: the stream core on the iterative VM, resumable bodies in generated Go, message streams in
+   every backend, `ParseStream` and `Iterate` rebuilt on the core; the streaming proof extended.
 7. **Specification, guides and the optimization catalog** with each step; G110, G115 and R080 retired from the
-   registry once no backend has them.
+   registry once no backend has them (Decision 9).
 
-Each step is complete on its own: steps 1–4 change no public API.
+Steps 1, 3 and 4 change no public API; step 2 changes the bytecode format; steps 5 and 6 add the entry points of
+Decision 8.
+
+Record 085 orders the work on the parser's budget: record 083, printed calls (measured and not implemented), leaf
+inlining and bulk charges, with workload levers alongside. Its lever for CSV names the preparation of the input. Step 0
+is that lever: it removes the preparation instead of speeding it up, so no separate preparation work is done under
+record 085. Step 0 is measured against a base that holds the record-085 steps landed by then, and the step after it
+is measured against step 0, so that each gain is measured alone. The field scans of CSV stay a lever of record 085.
 
 ## Testing
 
@@ -435,23 +624,37 @@ Each step is complete on its own: steps 1–4 change no public API.
   decisions at a range of limits.
 - **Units.** Mutants that count the offset difference instead of the characters in each bulk-counting site (fused
   scans, trivia skips, run and scan-site records, fixed literals) must fail the exact unit test on a multi-byte input.
-- **Index.** Unit tests of the conversion across block boundaries, characters split by a block boundary, invalid
-  bytes, and against a brute-force count at every offset of fuzzed inputs.
+- **Index.** Unit tests of the conversion and the inverse across block boundaries, characters split by a block
+  boundary, invalid bytes and lone surrogates, in each unit, and against a brute-force count at every offset of
+  fuzzed inputs.
+- **Positional tables.** The differential test under `sxir_reference_flat_memo_slots`; the memory count per workload.
 - **Default budget.** A test that the lazy count gives the decision and `LimitError` of the exact budget, with
-  inputs whose units straddle the lower bound.
+  inputs whose units straddle the lower bound, in each unit and input kind.
 - **Reader input.** For each grammar and input, a reader parse with every chunking (one byte, random, whole) returns
-  what the string parse returns; mutants that drop one byte too many at a commit, or skip an anchor, must fail it. A
-  test reports the commit sites of every corpus grammar and checks `reader-window-bytes` against its bound.
+  what the string parse returns under explicit limits, and under `sxir_reference_keep_input`; mutants that drop one
+  byte too many at a commit, skip an anchor, or drop the table entries at a choice's anchor must fail it. The grammars
+  that make a repetition a non-commit site are cases of their own, each with an input that would read dropped input
+  if it were one:
+  - `rule main = xs:rec* #stream => text($xs)`;
+  - `rule main = h:header items:rec* { text($h) != "" }` with `header` a rule of a declared type;
+  - `rule main = _ "[" xs:item* "]" / _ "#" rest` on the input `   [a,b`, with the guards settings on and off.
+  A test reports the commit sites of every corpus grammar and checks `reader-window-bytes` against its bound.
+- **Floor.** Modules whose bytecode marks a non-committed repetition, built by hand: rejected at load where the
+  load-time rule sees it, and otherwise ending the parse with the error of invalid bytecode, on every backend.
 - **Push streams.** For each chunking, the elements, messages, errors and units equal the one-chunk parse; a
   goroutine count before and after feeds shows none held; feeds of one byte at a time keep the total work linear
-  (the doubling ratio of units and of time per byte).
-- **Documents.** The existing Document suites in both units, with multi-byte edits at chunk seams.
+  (the doubling ratio of units and of time per byte). Messages that exceed their own `Input` and `Compute` fail the
+  stream while the connection's total exceeds both.
+- **Documents.** The existing Document suites in both units, with multi-byte edits at chunk seams and an invalid
+  byte inserted next to a lead byte.
 
 ## Alternatives Considered
 
 - **The ASCII view.** Read an all-ASCII input as bytes and decode any other input as today. It needs a scan to know
-  that the input is all ASCII, one character outside ASCII turns it off, and every printed read needs two paths. It
-  was prototyped and rejected (optimization log 167). Reading in place covers every input with one path.
+  that the input is all ASCII, one character outside ASCII turns it off, and every printed read needs two paths. The
+  owner rejected it; it is kept as the tag
+  [`attempt/recognize-ascii-view`](https://github.com/syntaxir/syntaxir/tree/attempt/recognize-ascii-view). Reading
+  in place covers every input with one path.
 - **Keep the decoded buffer, drop only the count.** The buffer is the larger cost in memory, and a reader or stream
   could still not read in place.
 - **Positions in both units at once.** Keep a code-point counter beside the offset on every advance, in marks and in
@@ -459,6 +662,9 @@ Each step is complete on its own: steps 1–4 change no public API.
   that only reported positions need.
 - **Nodes that store offsets and convert on read.** A node would need a reference to the input's index, which costs
   every node a field and keeps the input alive with the tree.
+- **Memo slots per character.** A page per index block whose slots are numbered by character, so the slots take 4
+  bytes per character on any text. Every memo access in a block that is not ASCII would convert its offset, which
+  costs the hottest path of memoizing grammars more than the 4 bytes per character it saves on four-byte text.
 - **Record multi-byte runs as the parser reads them**, instead of an index scan. It saves the scan on ASCII input, but
   every printed read path would have to record, Documents and memo answers advance without reading, and a missed
   path would give wrong positions silently.
@@ -471,59 +677,136 @@ Each step is complete on its own: steps 1–4 change no public API.
 - **Messages as elements of one `#stream` parse.** Positions and limits would run over the whole connection, so a
   long-lived connection would reach the input limit, and one compute limit would cover every message.
 
-## Open Questions
+## Decisions
 
-These change the specification or the public API. Each lists the options and a recommendation.
+None of these is decided yet. Each changes the specification or the public API, and lists the end states to choose
+between and a recommendation.
 
-1. **Encodings longer than 2^31−1 units.** Offsets are `int32`, as positions are. An input in code points with at most
-   2^31−1 code points but more than 2^31−1 bytes (or UTF-16 units) passes the input limit today.
-   - (a) The longest input of any parse is 2^31−1 units of its position unit *and* of its encoding. A longer encoding
-     fails with `LimitInput`, `Limit` 2^31−1 and `Requested` its length in the encoding, and the message names the
-     encoding.
-   - (b) Offsets become 64-bit. Memo entries grow by 16 bytes, which reverses the reason for 32-bit positions.
-   - (c) Offsets relative to a base per window, 32-bit, with a 64-bit base. Every read adds the base.
-   - **Recommended: (a).** It keeps one contract for every parse and backend, costs nothing per read, and affects only
-     inputs over 2 GiB of non-ASCII text, which the input limit nearly excludes already.
-2. **Readers longer than 2^31−1 units.** A reader parse returns one tree whose positions are `int32`, so it inherits
-   the input limit; a multi-gigabyte input cannot be one reader parse.
-   - (a) Keep the limit per parse; inputs longer than it are processed as messages (one parse per record or document)
-     or as a `#stream` within the limit.
-   - (b) 64-bit positions for reader parses and their nodes.
-   - **Recommended: (a).** A tree over more than 2 GiB of input is not a workload the release targets, and message
-     streams have no limit per connection.
-3. **A message rule whose end needs the next character.**
-   - (a) The checker reports it as a warning when the rule is used for messages (`sxir check` and the generator),
-     and the stream waits for the next character or the end, as elements do.
-   - (b) Reject such a rule for message streams.
-   - (c) Document it only.
-   - **Recommended: (a).** The wait is the PEG semantics and is correct for pipelined protocols, but a silent wait in a
-     request-response protocol is a defect that a static warning catches.
-4. **The closure engine's push streams.** The closure engine runs rule bodies as Go closures.
-   - (a) Push streams on the engine run on the VM's explicit stack, whatever backend the parser selects.
-   - (b) The closure engine gets its own resumable form.
-   - **Recommended: (a).** The engines must agree by contract, and one resumable engine is enough; the closure engine
-     keeps batch and pull forms.
-5. **API names and shapes.**
-   - Reader input: (a) `ParseReader`, `RecognizeReader` and `ParseValueReader` beside the string forms, or (b) one
-     input type accepted by `Parse` (a string or a reader). **Recommended: (a)**, as `ParseStream` beside `Parse`, with
-     no interface value in the string path.
-   - Push stream: (a) `NewStream(opts...) (*Stream, error)` and `(*Stream).Feed(chunk []byte, final bool)
-     StreamResult` with `Elements`, `State` (`StreamWaiting`, `StreamDone`, `StreamFailed`) and `Err`, the shape of
-     TypeScript's `feed`; or (b) an `io.Writer` with an emit callback. **Recommended: (a)**: one shape on both hosts,
-     and need-more is a state, which `Write` cannot return.
-   - Messages: (a) `NewMessageStream(rule, opts...)` and `Messages(r io.Reader, rule, opts...)` (pull), delivering
-     values with their consumed length; or (b) an option of `NewStream`. **Recommended: (a)**: the result type differs
-     (a value per message and its length), so one constructor per form.
-   - Per-feed contexts: (a) `FeedContext(ctx, chunk, final)` beside `Feed`; or (b) the stream's context only.
-     **Recommended: (a)**: a server bounds each feed by its request.
-6. **Retiring G110, G115 and R080.** Their mechanisms have nothing to act on once every backend reads in place.
-   - (a) Remove them and their reference controls with the step that makes them inactive, and supersede logs 165
-     and 167. (b) Keep them for an input kind that still decodes. **Recommended: (a)**: no input kind decodes.
+### 1. Limits of a Reader Parse
+
+A string parse resolves its default `Compute` from the input's length and checks `Input` before any parsing work. A
+reader knows neither before its end. A 10 MB input whose first kilobyte costs 3 × 2^20 units succeeds as a string
+under the default budget; a 3 GB input with a syntax error at byte 100 fails as a string with `LimitInput`.
+
+- (a) **The rule of streams.** `Input` fails the parse with `LimitInput` when it asks for a unit beyond it, and a zero
+  `Compute` selects `max(2^20, 1024 d)` for the furthest position `d` demanded. The first input above fails at about
+  2^20 units, and the second with its syntax error.
+- (b) **A source with a size.** The reader forms take a source that gives its length and reads at an offset (an
+  `io.ReaderAt` and a size; a `Blob` in TypeScript). `Input` is checked up front on the length in offsets, and in
+  code points by a count over the source when the length exceeds it; the lazy count of the default budget scans the
+  source the same way. Both inputs above decide as their string parses do.
+- (c) **Both, by the kind of source.** A source with a size takes (b), and a reader of chunks only takes (a), which the
+  specification states as the difference from the string parse.
+- **Recommended: (c).** Files, the commonest large input, have a size and get exact equality; a network body has none,
+  and the stream rule is the only one that does not read to the end first.
+
+### 2. Encodings Longer Than 2^31−1 Units
+
+Offsets are `int32`, as positions are. An input in code points with at most 2^31−1 code points but more than 2^31−1
+bytes (or UTF-16 units) passes the input limit today, and the Go runtime library holds it with a table of wider
+offsets.
+
+- (a) The longest input of any parse is 2^31−1 units of its position unit *and* of its encoding. A longer encoding
+  fails with `LimitInput`, `Limit` 2^31−1 and `Requested` its length in the encoding, and the message names the
+  encoding. This is a breaking change for those inputs, which the release notes name.
+- (b) Offsets become 64-bit. A memo entry of generated Go holds four offsets (its end, the start and end of what it
+  examined, and its farthest failure), which grow from 4 to 8 bytes each, 16 bytes per entry. That reverses the
+  reason for 32-bit memo positions.
+- **Recommended: (a).** It keeps one contract for every parse and backend, costs nothing per read, and affects only
+  inputs over 2 GiB of non-ASCII text, which the input limit nearly excludes already.
+
+### 3. Readers Longer Than 2^31−1 Units
+
+A reader parse returns one tree whose positions are `int32`, so it inherits the input limit; a multi-gigabyte input
+cannot be one reader parse.
+
+- (a) Keep the limit per parse; inputs longer than it are processed as messages (one parse per record or document)
+  or as a `#stream` within the limit.
+- (b) 64-bit positions for reader parses and their nodes.
+- **Recommended: (a).** A tree over more than 2 GiB of input is not a workload the release targets, and message
+  streams have no limit per connection.
+
+### 4. Memory of a Message Stream by Default
+
+`Memory` is `Unlimited` by default and `Input` 2^31−1, so a peer that never ends a message makes a server hold up to
+2 GiB for its connection.
+
+- (a) A message stream requires an explicit `Input` or `Memory`; its constructor fails without one.
+- (b) A message stream has a smaller default `Input`, such as 1 MiB, that a caller may raise.
+- (c) The defaults of every parse.
+- **Recommended: (a).** No default fits every protocol, and a server must choose the bound; an error at construction
+  makes the choice visible where (b) would hide it and (c) leaves the server open.
+
+### 5. Lines and Columns of a Message
+
+- (a) Each message's errors count lines and columns from the message's start, and the error reports the message's
+  offset on the connection beside them.
+- (b) Lines and columns run over the connection, from a running count kept across messages.
+- **Recommended: (a).** Positions are the message's own, and lines and columns that agree with them are what a
+  single parse of the message reports; the offset on the connection locates it.
+
+### 6. A Message Rule Whose End Needs the Next Character
+
+- (a) The checker reports it as a warning when the rule is used for messages (`sxir check` and the generator), and
+  the stream waits for the next character or the end, as elements do.
+- (b) Reject such a rule for message streams.
+- (c) Document it only.
+- **Recommended: (a).** The wait is the PEG semantics and is correct for pipelined protocols, but a silent wait in a
+  request-response protocol is a defect that a static warning catches.
+
+### 7. The Engine That Runs Streams
+
+The closure engine runs rule bodies as Go closures on the Go stack.
+
+- (a) Every stream entry point of the engine (`ParseStream`, `Iterate`, push and messages) runs the stream core on the
+  iterative VM, whatever backend the parser selects; the closure engine runs batch parses only.
+- (b) The closure engine gets its own resumable form.
+- **Recommended: (a).** The engines agree by contract, the iterative VM already keeps its frames on the heap, and one
+  resumable engine is enough.
+
+### 8. API Names and Shapes
+
+- **Reader input (Go):** (a) `ParseReader`, `RecognizeReader` and `ParseValueReader` beside the string forms, taking
+  an `io.Reader`, and, under Decision 1 (b) or (c), forms taking an `io.ReaderAt` and its size; or (b) one input type
+  accepted by `Parse`. **Recommended: (a)**, as `ParseStream` beside `Parse`, with no interface value in the string
+  path.
+- **Reader input (TypeScript):** (a) `parseReader`, `recognizeReader` and `parseValueReader`, taking a
+  `ReadableStream<Uint8Array>` or an `AsyncIterable<Uint8Array>` and returning a promise of the result of the string
+  form, with a `Blob` for a source with a size; or (b) no reader input in TypeScript. **Recommended: (a)**: the hosts
+  differ only in how they wait for a chunk.
+- **Push stream:** (a) Go `NewStream(opts...) (*Stream, error)` and `(*Stream).Feed(chunk []byte, final bool)
+  StreamResult` with `Elements`, `State` (`StreamWaiting`, `StreamDone`, `StreamFailed`) and `Err`, the shape of
+  TypeScript's `feed`; or (b) an `io.Writer` with an emit callback. **Recommended: (a)**: one shape on both hosts,
+  and need-more is a state, which `Write` cannot return.
+- **Messages:** (a) Go `NewMessageStream(rule, opts...)` and `Messages(r io.Reader, rule, opts...)` (pull),
+  delivering values with their consumed length; TypeScript `createMessageStream(rule, options)` whose `feed(chunk,
+  final, options)` returns `{messages: [{value, consumed}], state, error}`; or (b) an option of `NewStream`.
+  **Recommended: (a)**: the result type differs (a value per message and its length), so one constructor per form.
+- **Per-feed contexts:** (a) Go `FeedContext(ctx, chunk, final)` beside `Feed`, and TypeScript a `signal` (an
+  `AbortSignal`) in the options of `feed`; or (b) the stream's context only. **Recommended: (a)**: a server bounds
+  each feed by its request.
+- **`NewStreamIterator` of the runtime package**, which makes an iterator from a function that parses and yields:
+  (a) removed, since every parser's iterator comes from the stream core, or (b) kept for iterators over other
+  sources. **Recommended: (a)**: programs get iterators from parsers, as the specification already says, and the
+  function's contract is the coroutine that this record removes.
+
+### 9. Retiring G110, G115 and R080
+
+Their mechanisms have nothing to act on once every backend reads in place.
+
+- (a) Remove them and their reference controls with the step that makes them inactive, and supersede logs 165 and
+  167.
+- (b) Keep them for an input kind that still decodes.
+- **Recommended: (a)**: no input kind decodes.
 
 ## Limitations
 
-- The estimate of step 0 rests on a profile on another machine; the gate measures it before the rest proceeds.
+- The estimate of step 0 rests on a profile on another machine; the gate measures it before generated Go depends on
+  it.
 - Commit sites cover the common shapes (a list of records or statements at the top). A grammar whose top level is one
-  large nested value keeps its input in a reader parse, which the report shows.
+  large nested value, or whose list sits in a choice with alternatives that are not first-terminal, keeps its input in
+  a reader parse, which the report shows.
 - A reader parse that builds a full tree still holds memory in proportion to its input through the tree; reader
   input bounds only the input, the memo and the records.
+- A recognition of text made only of four-byte characters takes 4 bytes per character more for its memo slots than
+  today.
