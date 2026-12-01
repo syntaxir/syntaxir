@@ -287,7 +287,7 @@ var unitsOps = map[string]bool{"units.add": true, "units.items": true, "units.si
 // memoAdvance, as TestMemoLookupChargesItsPendingEdits and the conformance suites of the Document memo
 // measure.
 var editForms = []string{"memo.seed", "memo.from", "memo.pinned", "memo.shifted", "memo.applied", "memo.advance",
-	"edit.count", "edit.start", "edit.end", "edit.delta"}
+	"edit.count", "edit.start", "edit.end", "edit.delta", "edit.shift"}
 
 // TestEditFormsCallNothing holds the forms of the operations that a lookup reads and writes while it
 // applies an edit to an entry to fields and conversions, in the engine and in both libraries.

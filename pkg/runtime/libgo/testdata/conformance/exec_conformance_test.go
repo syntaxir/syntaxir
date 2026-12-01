@@ -311,7 +311,7 @@ func (m *rtMachine) Call(o *code.Op, args []any) (res []any) {
 		return nil
 	case "memo.splice":
 		// A Document edit: the Document's memo is the table of its next parse.
-		confEdit(p, documentEdit{i(0), i(1), i(2)})
+		confEdit(p, byteEdit(i(0), i(1), i(2)))
 		return nil
 	case "memo.prune":
 		p.pruneStreamMemo(i(0))
@@ -354,6 +354,12 @@ func (m *rtMachine) posOf(e *memoEntry) int {
 
 // confEdit applies a Document edit to the memo of p as an edit of a Document does (documentState.editReuse):
 // it logs the edit and splices it in, and the parse that follows reads the log.
+// byteEdit is the edit of the operation memo.splice: the input [start, end) replaced with input delta
+// units longer, in a parse whose offsets are its positions.
+func byteEdit(start, end, delta int) documentEdit {
+	return newDocumentEdit(start, end, delta, delta, end)
+}
+
 func confEdit(p *Parser, ed documentEdit) {
 	p.edits = append(p.edits, ed)
 	p.memo.splice(p.edits)
@@ -577,7 +583,7 @@ func (m *typedMachine) Call(o *code.Op, args []any) (res []any) {
 		args[0].(*tmemoEntry).pinned = true
 		return nil
 	case "memo.splice":
-		m.edit(documentEdit{i(0), i(1), i(2)})
+		m.edit(byteEdit(i(0), i(1), i(2)))
 		return nil
 	case "budget.charge":
 		p.unitsSized(int(args[0].(uint64)))
@@ -875,13 +881,13 @@ func TestExecConformanceDetectsBrokenLib(t *testing.T) {
 					}
 				}
 			}
-			confEdit(m.p, documentEdit{int(args[0].(int64)), int(args[1].(int64)), int(args[2].(int64))})
+			confEdit(m.p, byteEdit(int(args[0].(int64)), int(args[1].(int64)), int(args[2].(int64))))
 			return nil
 		}},
 		// A splice that keeps the entries whose examined end is the edit's start plus one.
 		"splice keeps an entry that examined the edited unit": {op: "memo.splice", call: func(m *rtMachine, args []any) []any {
 			start, end := int(args[0].(int64))+1, int(args[1].(int64))
-			confEdit(m.p, documentEdit{start, max(start, end), int(args[2].(int64))})
+			confEdit(m.p, byteEdit(start, max(start, end), int(args[2].(int64))))
 			return nil
 		}},
 		// A splice that moves the entries that examined the unit before them at the edit's end.
@@ -893,7 +899,7 @@ func TestExecConformanceDetectsBrokenLib(t *testing.T) {
 					}
 				}
 			}
-			confEdit(m.p, documentEdit{int(args[0].(int64)), int(args[1].(int64)), int(args[2].(int64))})
+			confEdit(m.p, byteEdit(int(args[0].(int64)), int(args[1].(int64)), int(args[2].(int64))))
 			return nil
 		}},
 		// A splice that moves the entries with recovered errors.
@@ -903,7 +909,7 @@ func TestExecConformanceDetectsBrokenLib(t *testing.T) {
 					e.setRecs(recEntry{})
 				}
 			}
-			confEdit(m.p, documentEdit{int(args[0].(int64)), int(args[1].(int64)), int(args[2].(int64))})
+			confEdit(m.p, byteEdit(int(args[0].(int64)), int(args[1].(int64)), int(args[2].(int64))))
 			return nil
 		}},
 		// A splice that moves pinned entries.
@@ -913,7 +919,7 @@ func TestExecConformanceDetectsBrokenLib(t *testing.T) {
 					e.pinned = false
 				}
 			}
-			confEdit(m.p, documentEdit{int(args[0].(int64)), int(args[1].(int64)), int(args[2].(int64))})
+			confEdit(m.p, byteEdit(int(args[0].(int64)), int(args[1].(int64)), int(args[2].(int64))))
 			return nil
 		}},
 		// A lookup that does not apply the pending edits finds an entry where the edit moved it or
@@ -924,7 +930,7 @@ func TestExecConformanceDetectsBrokenLib(t *testing.T) {
 		}},
 		// An edit that forgets its log moves the slots, and no entry learns how far.
 		"splice keeps no log": {op: "memo.splice", document: true, call: func(m *rtMachine, args []any) []any {
-			m.p.memo.splice([]documentEdit{{int(args[0].(int64)), int(args[1].(int64)), int(args[2].(int64))}})
+			m.p.memo.splice([]documentEdit{byteEdit(int(args[0].(int64)), int(args[1].(int64)), int(args[2].(int64)))})
 			return nil
 		}},
 		// A lookup that counts two units for each entry it passes: within the results, beyond the bound.

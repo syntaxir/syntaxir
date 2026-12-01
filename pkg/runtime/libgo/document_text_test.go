@@ -6,14 +6,15 @@ import (
 	"strings"
 	"testing"
 	"unicode/utf8"
+	"unsafe"
 
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
 )
 
 // TestDocumentEditSplicesText applies random edits with multi-byte characters and invalid UTF-8 to
 // CodePoints Documents, short and longer than a few chunks, and checks after each the text that the
-// Document keeps (document_text.go) against the edited text: its code points, the chunks that hold
-// it, the token text of random ranges and the whole text.
+// Document keeps (document_text.go) against the edited text: the chunks that hold it, the offsets of
+// the edit, the token text of random ranges of offsets and the whole text, which a parse reads.
 func TestDocumentEditSplicesText(t *testing.T) {
 	pieces := []string{"", "a", "é", "世", "😀", "\xff", "ab\xe2\x82", "\x82c", "xyz", "é世😀a", strings.Repeat("q", 3*docChunkTarget)}
 	for _, initial := range []string{"", "aé世", strings.Repeat("aé世", docChunkTarget), strings.Repeat("ab", 3*docChunkTarget)} {
@@ -28,22 +29,38 @@ func TestDocumentEditSplicesText(t *testing.T) {
 			if (step/30)%2 == 1 {
 				end, text = start+r.IntN(min(3*docChunkMin, len(want)-start)+1), ""
 			}
-			if err := d.edit(start, end, text); err != nil {
+			ed, err := d.editReuse(start, end, text)
+			if err != nil {
 				t.Fatalf("edit %d: %v", step, err)
 			}
 			// Each invalid byte converts to one replacement character.
-			want = slices.Concat(want[:start], []rune(text), want[end:])
+			rs := []rune(text)
+			soff, eoff := len(string(want[:start])), len(string(want[:end]))
+			if wantEd := newDocumentEdit(soff, eoff, len(string(rs))-(eoff-soff), len(rs)-(end-start), end); ed != wantEd {
+				t.Fatalf("edit %d: %+v, want %+v", step, ed, wantEd)
+			}
+			want = slices.Concat(want[:start], rs, want[end:])
 			checkDocumentText(t, d, want)
 			p := &Parser{Document: d}
 			p.useDocumentInput(d)
-			if p.n != len(want) {
-				t.Fatalf("edit %d: a parse reads %d code points, want %d", step, p.n, len(want))
+			whole := string(want)
+			if p.Src != whole || p.n != len(whole) {
+				t.Fatalf("edit %d: a parse reads %d bytes, want %d", step, p.n, len(whole))
 			}
 			for range 8 {
 				a := r.IntN(len(want) + 1)
 				b := a + r.IntN(min(2*docChunkTarget, len(want)-a)+1)
-				if got := p.Text(a, b); got != string(want[a:b]) {
-					t.Fatalf("edit %d: text [%d,%d) = %q, want %q", step, a, b, got, string(want[a:b]))
+				oa, ob := len(string(want[:a])), len(string(want[:b]))
+				got := p.Text(oa, ob)
+				if got != whole[oa:ob] {
+					t.Fatalf("edit %d: text [%d,%d) = %q, want %q", step, oa, ob, got, whole[oa:ob])
+				}
+				// The text within a chunk shares the chunk, not the text the parse reads.
+				if c := d.chunks[d.chunkAtOffset(oa)]; oa < ob && ob <= c.off+len(c.s) && unsafe.StringData(got) != unsafe.StringData(c.s[oa-c.off:]) {
+					t.Fatalf("edit %d: text [%d,%d) is not a slice of its chunk", step, oa, ob)
+				}
+				if got := d.offsetAt(a); got != oa {
+					t.Fatalf("edit %d: offsetAt(%d) = %d, want %d", step, a, got, oa)
 				}
 			}
 			if d.currentText() != string(want) {
@@ -53,19 +70,19 @@ func TestDocumentEditSplicesText(t *testing.T) {
 	}
 }
 
-// checkDocumentText checks the code points and the chunks of d against the text want: the chunks hold
-// the text in order, each with its position, length and offsets, and none is empty or longer than
-// twice the target length and the length that an edit joins to a neighbor.
+// checkDocumentText checks the length and the chunks of d against the text want: the chunks hold the
+// text in order, each with its offset, position, length and offsets, and none is empty or longer
+// than twice the target length and the length that an edit joins to a neighbor.
 func checkDocumentText(t *testing.T, d *documentState, want []rune) {
 	t.Helper()
-	if !slices.Equal(d.in, want) {
-		t.Fatalf("the code points differ from the edited text")
+	if d.length != len(want) {
+		t.Fatalf("the text has %d code points, want %d", d.length, len(want))
 	}
-	at, offs := 0, 0
+	at, off, offs := 0, 0, 0
 	var text strings.Builder
 	for i, c := range d.chunks {
-		if c.start != at || c.n != utf8.RuneCountInString(c.s) || c.n == 0 || c.n > 2*docChunkTarget+docChunkMin {
-			t.Fatalf("chunk %d of %d: start %d (want %d), %d code points, %d bytes", i, len(d.chunks), c.start, at, c.n, len(c.s))
+		if c.start != at || c.off != off || c.n != utf8.RuneCountInString(c.s) || c.n == 0 || c.n > 2*docChunkTarget+docChunkMin {
+			t.Fatalf("chunk %d of %d: start %d (want %d), offset %d (want %d), %d code points, %d bytes", i, len(d.chunks), c.start, at, c.off, off, c.n, len(c.s))
 		}
 		if (c.offs == nil) != (len(c.s) == c.n) {
 			t.Fatalf("chunk %d: offsets %v for %d bytes of %d code points", i, c.offs != nil, len(c.s), c.n)
@@ -77,6 +94,7 @@ func checkDocumentText(t *testing.T, d *documentState, want []rune) {
 			}
 		}
 		at += c.n
+		off += len(c.s)
 		offs += len(c.offs)
 		text.WriteString(c.s)
 	}

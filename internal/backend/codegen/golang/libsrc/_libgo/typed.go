@@ -1479,7 +1479,7 @@ func (d *typedDocumentState) splice(log []documentEdit) {
 		pos int
 	}
 	var stay []kept
-	for pos := ed.start; pos <= ed.end; pos++ {
+	for pos := int(ed.start); pos <= int(ed.end); pos++ {
 		i := d.slot(pos)
 		if i >= len(d.slots) {
 			break
@@ -1489,8 +1489,8 @@ func (d *typedDocumentState) splice(log []documentEdit) {
 			// it at its position or moves it by the delta.
 			if advanceTEntry(e, log[:len(log)-1]) {
 				to := pos
-				if int(e.examined) > ed.start {
-					to += ed.delta
+				if int(e.examined) > int(ed.start) {
+					to += int(ed.delta)
 				}
 				if advanceTEntry(e, log) {
 					stay = append(stay, kept{e, to})
@@ -1499,7 +1499,7 @@ func (d *typedDocumentState) splice(log []documentEdit) {
 		}
 		d.slots[i] = nil
 	}
-	d.slots, _ = moveGap(&d.memoGap, d.slots, ed.start, ed.end, ed.delta)
+	d.slots, _ = moveGap(&d.memoGap, d.slots, int(ed.start), int(ed.end), int(ed.delta))
 	for _, k := range stay {
 		i := d.slot(k.pos)
 		k.e.next = d.slots[i]
