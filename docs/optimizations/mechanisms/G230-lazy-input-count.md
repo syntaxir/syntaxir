@@ -1,5 +1,5 @@
 <!-- generated:facts -->
-# G120: Lazy Input Count
+# G230: Lazy Input Count
 
 - **Classification**: optimization ([design record 080](../../design/records/080-optimization-management.md))
 - **Path scope**: Default compute budget of a parse in code points
