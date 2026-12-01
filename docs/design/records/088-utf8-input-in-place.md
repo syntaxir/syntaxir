@@ -1,6 +1,6 @@
 # 088. UTF-8 Input in Place, Reader Input and Push Streams
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Author**: @ornew
 - **Date**: 2026-12-01
 
@@ -391,8 +391,9 @@ parse keeps no such table.
 
 **Run-time floor.** A loaded module could mark a repetition that the compiler would not commit, or read past an
 anchor's kept offsets after a reset to it. Every backend therefore checks every access below the base: a read, a
-reset, a memo store or lookup, a text or a conversion below the base and outside what the anchors keep ends the parse with an
-error of invalid bytecode, as a text before the commit point of a stream does today, and never reads out of range.
+reset, a memo store or lookup, a text or a conversion below the base and outside what the anchors keep ends the
+parse with an error of invalid bytecode, as a text before the commit point of a stream does today, and never reads
+out of range.
 Reads need no test of their own for it: a read already tests its offset against the end of the window, and in a
 reader parse that test is one unsigned comparison of the offset less the base with the window's length, which an
 offset below the base also fails. A test for `k` units at once, as a fixed literal makes, is written without
@@ -409,7 +410,11 @@ a node's range) only by an anchor at that position. The instructions of the [Byt
 specification that pass a position register into the input, the index or a table, and so go through the floor, are:
 
 - into the input: `SETPOS`, `RESET` and `RESTORE`, which move the position that the next read uses, and `TEXT`,
-  `LITERALTEXT`, `NEWTERMINAL` and `NEWERRORNODE`, which read the text of a range from a register;
+  `LITERALTEXT`, `NEWTERMINAL` and `NEWERRORNODE`, which read the text of a range from a register, and `ATANCHOR`
+  (25) and `ASSERTJUMP` (80), whose `^` and line-start anchors read the unit before the position. That backward read
+  goes through the same window test as a forward one, at the offset before the position; the watermark keeps that
+  byte. The anchors `^`, `$`, `^^` and `$$` read no character that a first terminal could match, so they never lie
+  on a first-terminal path (condition 3), and no reset to a choice's anchor reaches them;
 - into the index, as conversions to a position or a line and column: `NEWTERMINAL`, `NEWSEQ`, `NEWERRORNODE` and
   `NEWMISSINGNODE` (the node's start), `MAKEERROR` and `CASTERR` (the error's position, line and column), `EXPECT`,
   `MERGEEXPECTED` and `MERGERENAMED` (the farthest position, converted when the error is made), and the build range
@@ -417,9 +422,9 @@ specification that pass a position register into the input, the index or a table
   node's range;
 - into a table: `CALL` and `CALLJUMP` (the memo, bits of first evaluation and growths at the position), `RUNWALKED`,
   `RUNHOT`, `RUNBEGIN` and the skip-run instructions, `SCANREACH`, `SCANEND`, `SCANKIDS`, `SCANREACHAT`, `SCANENDAT`
-  and `SCANCLASSAT` (the records of runs and scan sites keyed by the position where the walk began), `RESUMESTART`
-  (a Document's run, which no reader parse has), and `INSERTMISSING` and `NEWMISSINGNODE` (the insertion at the
-  position).
+  and `SCANCLASSAT` (the records of runs and scan sites keyed by the position where the walk began), `RESUMESTART`,
+  `RESUMEBEGIN` (90) and `RESUMEEND` (91) (a Document's run and its elements, which no reader parse has), and
+  `INSERTMISSING` and `NEWMISSINGNODE` (the insertion at the position).
 
 `STEP` and `MARKPOS` only compare or copy positions and touch nothing. A parser generated from a grammar never ends
 by the floor, by the theorem.
@@ -543,8 +548,8 @@ no such switch exists. Per mechanism:
 | Text arena | Implementation design | A text that references a window which the parse drops is not a form of the same parser |
 | Paged positional tables | Optimization: setting `paged-memo` in generated Go and TypeScript, reference control `sxir_reference_flat_memo_slots` in the engines | Separable: dense slots keyed by offset are correct, and in a reader parse they free nothing. The embedded libraries leave out the other form at generation; the engines share one memo for every grammar, where a choice per parser would add an indirect call to each memo access |
 
-The settings change no result; their names, like every setting name, are the owner's (Decision 10). The differential
-tests run each setting in both forms and the engines under the reference control.
+The settings change no result; their names are those of Decision 10. The differential tests run each setting in
+both forms and the engines under the reference control.
 
 ### Proofs
 
@@ -774,8 +779,8 @@ is measured against the one before, so that each gain is measured alone. The fie
 
 ## Decisions
 
-None of these is decided yet. Each changes the specification or the public API, and lists the end states to choose
-between and a recommendation.
+These decisions were made on 2026-12-01. This section records the options considered and the reasons for the
+choices made.
 
 ### 1. Limits of a Reader Parse
 
@@ -783,125 +788,116 @@ A string parse resolves its default `Compute` from the input's length and checks
 reader knows neither before its end. A 10 MB input whose first kilobyte costs 3 × 2^20 units succeeds as a string
 under the default budget; a 3 GB input with a syntax error at byte 100 fails as a string with `LimitInput`.
 
-- (a) **The rule of streams.** `Input` fails the parse with `LimitInput` when it asks for a unit beyond it, and a zero
-  `Compute` selects `max(2^20, 1024 d)` for the furthest position `d` demanded. The first input above fails at about
-  2^20 units, and the second with its syntax error.
-- (b) **A source with a size.** The reader forms take a source that gives its length and reads at an offset (an
-  `io.ReaderAt` and a size; a `Blob` in TypeScript). `Input` is checked up front on the length in offsets, and in
-  code points by a count over the source when the length exceeds it; the lazy count of the default budget scans the
-  source the same way. Both inputs above decide as their string parses do.
-- (c) **Both, by the kind of source.** A source with a size takes (b), and a reader of chunks only takes (a), which the
-  specification states as the difference from the string parse.
-- **Recommended: (c).** Files, the commonest large input, have a size and get exact equality; a network body has none,
-  and the stream rule is the only one that does not read to the end first.
+- **Adopted:** both rules, by the kind of source. A source with a size (an `io.ReaderAt` and its size; a `Blob` in
+  TypeScript) checks `Input` up front on the length in offsets, and in code points by a count over the source when
+  the length exceeds it; the lazy count of the default budget scans the source the same way, so both inputs above
+  decide as their string parses do. A reader of chunks only takes the rule of streams: `Input` fails the parse with
+  `LimitInput` when it asks for a unit beyond it, and a zero `Compute` selects `max(2^20, 1024 d)` for the furthest
+  position `d` demanded. The specification states that difference from the string parse. Files, the commonest large
+  input, have a size and get exact equality; a network body has none, and the stream rule is the only one that does
+  not read to the end first.
+- **Rejected:** the rule of streams for every reader, which gives up equality where the size is known; and a size
+  for every reader, which a network body cannot give without reading to its end.
 
 ### 2. Encodings Longer Than 2^31−1 Units
 
 Offsets are `int32`, as positions are. An input in code points with at most 2^31−1 code points but more than 2^31−1
-bytes (or UTF-16 units) passes the input limit today, and the Go runtime library holds it with a table of wider
-offsets.
+bytes (or UTF-16 units) passed the input limit, and the Go runtime library held it with a table of wider offsets.
 
-- (a) The longest input of any parse is 2^31−1 units of its position unit *and* of its encoding. A longer encoding
-  fails with `LimitInput`, `Limit` 2^31−1 and `Requested` its length in the encoding, and the message names the
-  encoding. This is a breaking change for those inputs, which the release notes name.
-- (b) Offsets become 64-bit. A memo entry of generated Go holds four offsets (its end, the start and end of what it
-  examined, and its farthest failure), which grow from 4 to 8 bytes each, 16 bytes per entry. That reverses the
+- **Adopted:** the longest input of any parse is 2^31−1 units of its position unit *and* of its encoding. A longer
+  encoding fails with `LimitInput`, `Limit` 2^31−1 and `Requested` its length in the encoding, and the message names
+  the encoding. This is a breaking change for those inputs, which the release notes name. It keeps one contract for
+  every parse and backend, costs nothing per read, and affects only inputs over 2 GiB of non-ASCII text, which the
+  input limit nearly excludes already.
+- **Rejected:** 64-bit offsets. A memo entry of generated Go holds four offsets (its end, the start and end of what
+  it examined, and its farthest failure), which would grow from 4 to 8 bytes each, 16 bytes per entry, reversing the
   reason for 32-bit memo positions.
-- **Recommended: (a).** It keeps one contract for every parse and backend, costs nothing per read, and affects only
-  inputs over 2 GiB of non-ASCII text, which the input limit nearly excludes already.
 
 ### 3. Readers Longer Than 2^31−1 Units
 
-A reader parse returns one tree whose positions are `int32`, so it inherits the input limit; a multi-gigabyte input
-cannot be one reader parse.
+A reader parse returns one tree whose positions are `int32`, so it inherits the input limit.
 
-- (a) Keep the limit per parse; inputs longer than it are processed as messages (one parse per record or document)
-  or as a `#stream` within the limit.
-- (b) 64-bit positions for reader parses and their nodes.
-- **Recommended: (a).** A tree over more than 2 GiB of input is not a workload the release targets, and message
-  streams have no limit per connection.
+- **Adopted:** the limit stays per parse; inputs longer than it are processed as messages (one parse per record or
+  document) or as a `#stream` within the limit. A tree over more than 2 GiB of input is not a workload the release
+  targets, and message streams have no limit per connection.
+- **Rejected:** 64-bit positions for reader parses and their nodes.
 
 ### 4. Memory of a Message Stream by Default
 
-`Memory` is `Unlimited` by default and `Input` 2^31−1, so a peer that never ends a message makes a server hold up to
-2 GiB for its connection.
+`Memory` is `Unlimited` by default and `Input` 2^31−1, so a peer that never ends a message would make a server hold
+up to 2 GiB for its connection.
 
-- (a) A message stream requires an explicit `Input` or `Memory`; its constructor fails without one.
-- (b) A message stream has a smaller default `Input`, such as 1 MiB, that a caller may raise.
-- (c) The defaults of every parse.
-- **Recommended: (a).** No default fits every protocol, and a server must choose the bound; an error at construction
-  makes the choice visible where (b) would hide it and (c) leaves the server open.
+- **Adopted:** a message stream requires an explicit `Input` or `Memory`; its constructor fails without one. No
+  default fits every protocol, and a server must choose the bound; an error at construction makes the choice visible.
+- **Rejected:** a smaller default `Input` for message streams, such as 1 MiB, which would hide the choice; and the
+  defaults of every parse, which leave the server open.
 
 ### 5. Lines and Columns of a Message
 
-- (a) Each message's errors count lines and columns from the message's start, and the error reports the message's
-  offset on the connection beside them.
-- (b) Lines and columns run over the connection, from a running count kept across messages.
-- **Recommended: (a).** Positions are the message's own, and lines and columns that agree with them are what a
-  single parse of the message reports; the offset on the connection locates it.
+- **Adopted:** each message's errors count lines and columns from the message's start, and the error reports the
+  message's offset on the connection beside them. Positions are the message's own, and lines and columns that agree
+  with them are what a single parse of the message reports; the offset on the connection locates it.
+- **Rejected:** lines and columns over the connection, from a running count kept across messages, which would
+  disagree with the message's positions.
 
 ### 6. A Message Rule Whose End Needs the Next Character
 
-- (a) The checker reports it as a warning when the rule is used for messages (`sxir check` and the generator), and
-  the stream waits for the next character or the end, as elements do.
-- (b) Reject such a rule for message streams.
-- (c) Document it only.
-- **Recommended: (a).** The wait is the PEG semantics and is correct for pipelined protocols, but a silent wait in a
-  request-response protocol is a defect that a static warning catches.
+- **Adopted:** the checker reports such a rule as a warning when it is used for messages (`sxir check` and the
+  generator), and the stream waits for the next character or the end, as elements do. The wait is the PEG semantics
+  and is correct for pipelined protocols, but a silent wait in a request-response protocol is a defect that a static
+  warning catches.
+- **Rejected:** rejecting such a rule for message streams, which forbids pipelined protocols; and documenting it
+  only, which leaves the defect silent.
 
 ### 7. The Engine That Runs Streams
 
 The closure engine runs rule bodies as Go closures on the Go stack.
 
-- (a) Every stream entry point of the engine (`ParseStream`, `Iterate`, push and messages) runs the stream core on the
-  iterative VM, whatever backend the parser selects; the closure engine runs batch parses only.
-- (b) The closure engine gets its own resumable form.
-- **Recommended: (a).** The engines agree by contract, the iterative VM already keeps its frames on the heap, and one
-  resumable engine is enough.
+- **Adopted:** every stream entry point of the engine (`ParseStream`, `Iterate`, push and messages) runs the stream
+  core on the iterative VM, whatever backend the parser selects; the closure engine runs batch parses only. The
+  engines agree by contract, the iterative VM already keeps its frames on the heap, and one resumable engine is
+  enough.
+- **Rejected:** a resumable form of the closure engine of its own.
 
 ### 8. API Names and Shapes
 
-- **Reader input (Go):** (a) `ParseReader`, `RecognizeReader` and `ParseValueReader` beside the string forms, taking
-  an `io.Reader`, and, under Decision 1 (b) or (c), forms taking an `io.ReaderAt` and its size; or (b) one input type
-  accepted by `Parse`. **Recommended: (a)**, as `ParseStream` beside `Parse`, with no interface value in the string
-  path.
-- **Reader input (TypeScript):** (a) `parseReader`, `recognizeReader` and `parseValueReader`, taking a
-  `ReadableStream<Uint8Array>` or an `AsyncIterable<Uint8Array>` and returning a promise of the result of the string
-  form, with a `Blob` for a source with a size; or (b) no reader input in TypeScript. **Recommended: (a)**: the hosts
-  differ only in how they wait for a chunk.
-- **Push stream:** (a) Go `NewStream(opts...) (*Stream, error)` and `(*Stream).Feed(chunk []byte, final bool)
-  StreamResult` with `Elements`, `State` (`StreamWaiting`, `StreamDone`, `StreamFailed`) and `Err`, the shape of
-  TypeScript's `feed`; or (b) an `io.Writer` with an emit callback. **Recommended: (a)**: one shape on both hosts,
-  and need-more is a state, which `Write` cannot return.
-- **Messages:** (a) Go `NewMessageStream(rule, opts...)` and `Messages(r io.Reader, rule, opts...)` (pull),
-  delivering values with their consumed length; TypeScript `createMessageStream(rule, options)` whose `feed(chunk,
-  final, options)` returns `{messages: [{value, consumed}], state, error}`; or (b) an option of `NewStream`.
-  **Recommended: (a)**: the result type differs (a value per message and its length), so one constructor per form.
-- **Per-feed contexts:** (a) Go `FeedContext(ctx, chunk, final)` beside `Feed`, and TypeScript a `signal` (an
-  `AbortSignal`) in the options of `feed`; or (b) the stream's context only. **Recommended: (a)**: a server bounds
-  each feed by its request.
-- **`NewStreamIterator` of the runtime package**, which makes an iterator from a function that parses and yields:
-  (a) removed, since every parser's iterator comes from the stream core, or (b) kept for iterators over other
-  sources. **Recommended: (a)**: programs get iterators from parsers, as the specification already says, and the
-  function's contract is the coroutine that this record removes.
+- **Adopted:**
+  - Reader input in Go: `ParseReader`, `RecognizeReader` and `ParseValueReader` beside the string forms, taking an
+    `io.Reader`, and forms taking an `io.ReaderAt` and its size (Decision 1), as `ParseStream` stands beside `Parse`,
+    with no interface value in the string path.
+  - Reader input in TypeScript: `parseReader`, `recognizeReader` and `parseValueReader`, taking a
+    `ReadableStream<Uint8Array>` or an `AsyncIterable<Uint8Array>` and returning a promise of the result of the
+    string form, with a `Blob` for a source with a size. The hosts differ only in how they wait for a chunk.
+  - Push stream: Go `NewStream(opts...) (*Stream, error)` and `(*Stream).Feed(chunk []byte, final bool)
+    StreamResult` with `Elements`, `State` (`StreamWaiting`, `StreamDone`, `StreamFailed`) and `Err`, the shape of
+    TypeScript's `feed`: one shape on both hosts, and need-more is a state.
+  - Messages: Go `NewMessageStream(rule, opts...)` and `Messages(r io.Reader, rule, opts...)` (pull), delivering
+    values with their consumed length; TypeScript `createMessageStream(rule, options)` whose `feed(chunk, final,
+    options)` returns `{messages: [{value, consumed}], state, error}`. The result type differs from elements, so each
+    form has its constructor.
+  - Per-feed contexts: Go `FeedContext(ctx, chunk, final)` beside `Feed`, and TypeScript a `signal` (an
+    `AbortSignal`) in the options of `feed`, so that a server bounds each feed by its request.
+  - `NewStreamIterator` of the runtime package is removed: every parser's iterator comes from the stream core, and
+    the function's contract is the coroutine that this record removes.
+- **Rejected:** one input type accepted by `Parse`, which puts an interface value in the string path; no reader input
+  in TypeScript; an `io.Writer` with an emit callback for the push stream, whose `Write` cannot return need-more;
+  messages as an option of `NewStream`; the stream's context only; and keeping `NewStreamIterator` for iterators over
+  other sources.
 
 ### 9. Retiring G110, G115 and R080
 
 Their mechanisms have nothing to act on once every backend reads in place.
 
-- (a) Remove them and their reference controls with the step that makes them inactive, and supersede logs 165 and
-  167.
-- (b) Keep them for an input kind that still decodes.
-- **Recommended: (a)**: no input kind decodes.
+- **Adopted:** they and their reference controls are removed with the step that makes them inactive, and logs 165
+  and 167 are superseded. No input kind decodes.
+- **Rejected:** keeping them for an input kind that still decodes, since none does.
 
 ### 10. Setting Names
 
-Three mechanisms of this record are settings under record 080 (Registry and Reference Controls).
-
-- (a) `lazy-input-count` for the lazy count of the default budget, `reader-commits` for commit sites and the
-  watermark, and `paged-memo` for the paged positional tables.
-- (b) Other names that the owner chooses.
-- **Recommended: (a).** Each names what it switches, in the form of the approved setting names.
+- **Adopted:** `lazy-input-count` for the lazy count of the default budget, `reader-commits` for commit sites and the
+  watermark, and `paged-memo` for the paged positional tables. Each names what it switches, in the form of the
+  approved setting names.
+- **Rejected:** other names.
 
 ## Limitations
 
