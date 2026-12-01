@@ -1605,14 +1605,16 @@ func (p *Parser) NewNodeOrdinary(v Data) *sxirvalue.Node {
 	return n
 }
 
-// NewTerminal returns the node of text matched from start to the current position, allocated like
-// buildNode(Data{Kind: valueimpl.MatchKind, ...}). It charges nothing, as buildNode.
-func (p *Parser) NewTerminal(start int, text string) *sxirvalue.Node {
-	return p.NewTerminalOrdinary(start, text)
+// NewTerminal returns the node of text matched over the positions [start, end), which At gives for the
+// offsets of the match, allocated like buildNode(Data{Kind: valueimpl.MatchKind, ...}). It charges
+// nothing, as buildNode. The generated parser converts the offsets where it calls it, so that the
+// conversion, which calls out of line past the ASCII prefix, leaves the method small enough to inline.
+func (p *Parser) NewTerminal(start, end int32, text string) *sxirvalue.Node {
+	return p.NewTerminalOrdinary(start, end, text)
 }
 
 // NewTerminalOrdinary is NewTerminal in an ordinary parse.
-func (p *Parser) NewTerminalOrdinary(start int, text string) *sxirvalue.Node {
+func (p *Parser) NewTerminalOrdinary(start, end int32, text string) *sxirvalue.Node {
 	if len(p.nodeSlab) == 0 {
 		p.nodeSlab = make([]sxirvalue.Node, nodeChunk)
 		p.memUsed += nodeChunk * nodeBytes
@@ -1622,18 +1624,19 @@ func (p *Parser) NewTerminalOrdinary(start int, text string) *sxirvalue.Node {
 	}
 	n := &p.nodeSlab[0]
 	p.nodeSlab = p.nodeSlab[1:]
-	*D(n) = Data{Kind: valueimpl.MatchKind, Start: p.at(start), End: p.at(p.Pos), Text: text, Terminal: true, Fresh: true, Mark: p.gen}
+	*D(n) = Data{Kind: valueimpl.MatchKind, Start: start, End: end, Text: text, Terminal: true, Fresh: true, Mark: p.gen}
 	return n
 }
 
-// NewBranch returns the node of kind (valueimpl.SeqKind or valueimpl.ListKind) with children from start to the
-// current position, allocated like buildNode(Data{Kind: kind, ...}). It charges nothing, as buildNode.
-func (p *Parser) NewBranch(kind *valueimpl.Kind, start int, children []*sxirvalue.Node) *sxirvalue.Node {
-	return p.NewBranchOrdinary(kind, start, children)
+// NewBranch returns the node of kind (valueimpl.SeqKind or valueimpl.ListKind) with children over the
+// positions [start, end), as NewTerminal, allocated like buildNode(Data{Kind: kind, ...}). It charges
+// nothing, as buildNode.
+func (p *Parser) NewBranch(kind *valueimpl.Kind, start, end int32, children []*sxirvalue.Node) *sxirvalue.Node {
+	return p.NewBranchOrdinary(kind, start, end, children)
 }
 
 // NewBranchOrdinary is NewBranch in an ordinary parse.
-func (p *Parser) NewBranchOrdinary(kind *valueimpl.Kind, start int, children []*sxirvalue.Node) *sxirvalue.Node {
+func (p *Parser) NewBranchOrdinary(kind *valueimpl.Kind, start, end int32, children []*sxirvalue.Node) *sxirvalue.Node {
 	if len(p.nodeSlab) == 0 {
 		p.nodeSlab = make([]sxirvalue.Node, nodeChunk)
 		p.memUsed += nodeChunk * nodeBytes
@@ -1643,7 +1646,7 @@ func (p *Parser) NewBranchOrdinary(kind *valueimpl.Kind, start int, children []*
 	}
 	n := &p.nodeSlab[0]
 	p.nodeSlab = p.nodeSlab[1:]
-	*D(n) = Data{Kind: kind, Start: p.at(start), End: p.at(p.Pos), Children: children, Fresh: true, Mark: p.gen}
+	*D(n) = Data{Kind: kind, Start: start, End: end, Children: children, Fresh: true, Mark: p.gen}
 	return n
 }
 
@@ -2009,8 +2012,9 @@ func (p *Parser) position(off int) int {
 	return p.positionSlow(off)
 }
 
-// at is position for the fields of a node.
-func (p *Parser) at(off int) int32 {
+// At returns the position of the offset off as the field of a node holds it: position, which inlines
+// into its caller for an offset in the ASCII prefix of the input.
+func (p *Parser) At(off int) int32 {
 	if off < p.posFast {
 		return int32(off)
 	}
@@ -2598,7 +2602,7 @@ func (p *Parser) AttachCaptures(v *sxirvalue.Node, names []string, f *CaptureFra
 		return v
 	}
 	if wrap {
-		v = p.buildNode(Data{Kind: valueimpl.SeqKind, Start: p.at(start), End: p.at(end), Children: append(p.Nodes(1)[:0], v), Fresh: true})
+		v = p.buildNode(Data{Kind: valueimpl.SeqKind, Start: p.At(start), End: p.At(end), Children: append(p.Nodes(1)[:0], v), Fresh: true})
 	}
 	if D(v).Fields == nil {
 		D(v).Fields = p.fields(len(names))
@@ -2667,7 +2671,7 @@ func (p *Parser) shapeTuple(s Shaper, v *sxirvalue.Node, start int) *sxirvalue.N
 		kids = p.Nodes(1)
 		kids[0] = v
 	}
-	return p.buildNode(Data{Kind: valueimpl.SeqKind, Start: p.at(start), End: p.at(p.Pos), Children: kids, Fresh: true})
+	return p.buildNode(Data{Kind: valueimpl.SeqKind, Start: p.At(start), End: p.At(p.Pos), Children: kids, Fresh: true})
 }
 
 // one returns the one element of the result v.
@@ -2698,7 +2702,7 @@ func (p *Parser) ShapeSingle(s Shaper, v *sxirvalue.Node, start int) (*sxirvalue
 func (p *Parser) ShapeCapture(s Shaper, v *sxirvalue.Node, start int) *sxirvalue.Node {
 	v, ok := p.ShapeSingle(s, v, start)
 	if !ok {
-		v = p.buildNode(Data{Kind: valueimpl.SeqKind, Start: p.at(start), End: p.at(p.Pos), Fresh: true})
+		v = p.buildNode(Data{Kind: valueimpl.SeqKind, Start: p.At(start), End: p.At(p.Pos), Fresh: true})
 	}
 	return v
 }
@@ -2738,7 +2742,7 @@ func (p *Parser) MatchLiteral(rs []rune, text string, desc ExpID, build bool) (*
 	if !build {
 		return nil, true
 	}
-	return p.buildNode(Data{Kind: valueimpl.MatchKind, Start: p.at(start), End: p.at(p.Pos), Text: p.LiteralText(start, text), Terminal: true, Fresh: true}), true
+	return p.buildNode(Data{Kind: valueimpl.MatchKind, Start: p.At(start), End: p.At(p.Pos), Text: p.LiteralText(start, text), Terminal: true, Fresh: true}), true
 }
 
 // MatchLiteralFold is MatchLiteral for a case-insensitive literal. rs is the literal with each ASCII
@@ -2759,7 +2763,7 @@ func (p *Parser) MatchLiteralFold(rs []rune, desc ExpID, build bool) (*sxirvalue
 	if !build {
 		return nil, true
 	}
-	return p.buildNode(Data{Kind: valueimpl.MatchKind, Start: p.at(start), End: p.at(p.Pos), Text: p.Text(start, p.Pos), Terminal: true, Fresh: true}), true
+	return p.buildNode(Data{Kind: valueimpl.MatchKind, Start: p.At(start), End: p.At(p.Pos), Text: p.Text(start, p.Pos), Terminal: true, Fresh: true}), true
 }
 
 // MatchLiteralFoldOrdinary is MatchLiteralFold in an ordinary parse.
@@ -2776,7 +2780,7 @@ func (p *Parser) MatchLiteralFoldOrdinary(rs []rune, desc ExpID, build bool) (*s
 	if !build {
 		return nil, true
 	}
-	return p.NewNodeOrdinary(Data{Kind: valueimpl.MatchKind, Start: p.at(start), End: p.at(p.Pos), Text: p.Text(start, p.Pos), Terminal: true, Fresh: true}), true
+	return p.NewNodeOrdinary(Data{Kind: valueimpl.MatchKind, Start: p.At(start), End: p.At(p.Pos), Text: p.Text(start, p.Pos), Terminal: true, Fresh: true}), true
 }
 
 // foldASCIIRune maps A-Z to a-z and leaves every other rune as it is.
@@ -2807,7 +2811,7 @@ func (p *Parser) matchReplacementLiteral(rs []rune, text string, desc ExpID, bui
 	if !build {
 		return nil, true
 	}
-	return p.buildNode(Data{Kind: valueimpl.MatchKind, Start: p.at(start), End: p.at(p.Pos), Text: p.LiteralText(start, text), Terminal: true, Fresh: true}), true
+	return p.buildNode(Data{Kind: valueimpl.MatchKind, Start: p.At(start), End: p.At(p.Pos), Text: p.LiteralText(start, text), Terminal: true, Fresh: true}), true
 }
 
 // MatchLiteralOrdinary is MatchLiteral in an ordinary parse.
@@ -2823,7 +2827,7 @@ func (p *Parser) MatchLiteralOrdinary(rs []rune, text string, desc ExpID, build 
 	if !build {
 		return nil, true
 	}
-	return p.NewNodeOrdinary(Data{Kind: valueimpl.MatchKind, Start: p.at(start), End: p.at(p.Pos), Text: p.LiteralText(start, text), Terminal: true, Fresh: true}), true
+	return p.NewNodeOrdinary(Data{Kind: valueimpl.MatchKind, Start: p.At(start), End: p.At(p.Pos), Text: p.LiteralText(start, text), Terminal: true, Fresh: true}), true
 }
 
 // MatchAnyOrdinary is MatchAny in an ordinary parse.
@@ -2852,7 +2856,7 @@ func (p *Parser) Single(size int, build bool) (*sxirvalue.Node, bool) {
 	if !build {
 		return nil, true
 	}
-	return p.buildNode(Data{Kind: valueimpl.MatchKind, Start: p.at(start), End: p.at(p.Pos), Text: p.Text(start, p.Pos), Terminal: true, Fresh: true}), true
+	return p.buildNode(Data{Kind: valueimpl.MatchKind, Start: p.At(start), End: p.At(p.Pos), Text: p.Text(start, p.Pos), Terminal: true, Fresh: true}), true
 }
 
 func (p *Parser) Anchor(ok bool, desc ExpID) (*sxirvalue.Node, bool) {
@@ -3032,7 +3036,7 @@ func (p *Parser) RecoverAttr(m, skip matcher, build bool) (*sxirvalue.Node, bool
 //
 // NewErrorNode is for generated parsers; not a stable API.
 func (p *Parser) NewErrorNode(start int, e *sxirvalue.SyntaxError) *sxirvalue.Node {
-	return p.NewNode(Data{Kind: valueimpl.ErrorKind, Start: p.at(start), End: p.at(p.Pos), Fields: valueimpl.Fields{{Name: "message", Value: e.Error()}}, Fresh: true, Terminal: true})
+	return p.NewNode(Data{Kind: valueimpl.ErrorKind, Start: p.At(start), End: p.At(p.Pos), Fields: valueimpl.Fields{{Name: "message", Value: e.Error()}}, Fresh: true, Terminal: true})
 }
 
 // --- Actions and predicates ---
@@ -3331,7 +3335,7 @@ func (p *Parser) operatorsRuleBuild(r *Rule, a *operatorsRuleAttempt, lhs, rhs *
 	// captures.
 	opv, ok := p.ShapeSingle(l.Value, a.v, a.start)
 	if !ok {
-		opv = p.buildNode(Data{Kind: valueimpl.SeqKind, Start: p.at(a.start), End: p.at(a.end)})
+		opv = p.buildNode(Data{Kind: valueimpl.SeqKind, Start: p.At(a.start), End: p.At(a.end)})
 	}
 	if l.Value.Mode == singleTuple && len(l.Scope) > 0 {
 		opv = p.AttachCaptures(opv, l.Scope, a.frame, a.start, a.end)

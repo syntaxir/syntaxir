@@ -222,7 +222,7 @@ func e6(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 		x6 = p.Pos
 		p.Pos += size
 		p.Units += uint64(1 + (size-1)&p.WideMask)
-		v7 = p.NewTerminalOrdinary(x6, p.Text(x6, p.Pos))
+		v7 = p.NewTerminalOrdinary(p.At(x6), p.At(p.Pos), p.Text(x6, p.Pos))
 		v8 = p.ScopeValue(sh5, v7, x4.Pos)
 		p.KidStack = append(p.KidStack, v8)
 		x2++
@@ -238,7 +238,7 @@ func e6(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 		p.DropKids(x3)
 		goto fail
 	}
-	v9 = p.NewBranchOrdinary(rt.ListKind, x1, p.ScanKids(2, x1, x3, x2))
+	v9 = p.NewBranchOrdinary(rt.ListKind, p.At(x1), p.At(p.Pos), p.ScanKids(2, x1, x3, x2))
 	return v9, true
 fail:
 	return nil, false
@@ -291,7 +291,7 @@ func e11(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 		p.Reset(x8)
 		break
 	}
-	v12 = p.NewBranchOrdinary(rt.ListKind, x3, p.Kids(x4))
+	v12 = p.NewBranchOrdinary(rt.ListKind, p.At(x3), p.At(p.Pos), p.Kids(x4))
 	p.SetCapture(1, v12)
 	if p.Pos < len(p.Src) && p.Src[p.Pos] == 93 {
 		p.Pos++
@@ -324,7 +324,7 @@ func e12(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 		x6 = p.Pos
 		p.Pos += size
 		p.Units += uint64(1 + (size-1)&p.WideMask)
-		v7 = p.NewTerminalOrdinary(x6, p.Text(x6, p.Pos))
+		v7 = p.NewTerminalOrdinary(p.At(x6), p.At(p.Pos), p.Text(x6, p.Pos))
 		v8 = p.ScopeValue(sh5, v7, x4.Pos)
 		p.KidStack = append(p.KidStack, v8)
 		x2++
@@ -340,7 +340,7 @@ func e12(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 		p.DropKids(x3)
 		goto fail
 	}
-	v9 = p.NewBranchOrdinary(rt.ListKind, x1, p.ScanKids(4, x1, x3, x2))
+	v9 = p.NewBranchOrdinary(rt.ListKind, p.At(x1), p.At(p.Pos), p.ScanKids(4, x1, x3, x2))
 	return v9, true
 fail:
 	return nil, false
