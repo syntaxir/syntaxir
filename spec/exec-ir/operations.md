@@ -35,11 +35,12 @@ The operations of the component `memo`.
 | `host op memo.pinned(e Entry) bool [document]` | reads memo | `0` | Reports whether a call pinned entry e (memo.pin). |
 | `host op memo.shifted(e Entry) bool [document]` | reads memo | `0` | Reports whether an edit moved entry e since its value was last made valid (doc.move). |
 | `host op memo.applied(e Entry) int [document]` | reads memo | `0` | Returns the number of edits that entry e accounts for. |
-| `host op memo.advance(e Entry, from int, examined int, shift int, shifted bool, applied int) [document]` | writes memo | `0` | Records that entry e accounts for the first applied edits: its examined input is [from, examined), its position, its end and the far position of its expectations move by shift, the shift of its value grows by shift, and shifted tells whether its value has to move. |
+| `host op memo.advance(e Entry, from int, examined int, shift int, shifted bool, applied int, valueShift int) [document]` | writes memo | `0` | Records that entry e accounts for the first applied edits: its examined input is [from, examined), its position, its end and the far position of its expectations move by shift offsets, the shift of its value grows by valueShift positions, and shifted tells whether its value has to move. |
 | `host op edit.count(log EditLog) int [document]` | reads memo | `0` | Returns the number of edits of the log. |
 | `host op edit.start(log EditLog, i int) int [document]` | reads memo | `0` | Returns the start of the input that edit i replaced. Requires: 0 <= i < edit.count(log). |
 | `host op edit.end(log EditLog, i int) int [document]` | reads memo | `0` | Returns the end of the input that edit i replaced. Requires: 0 <= i < edit.count(log). |
-| `host op edit.delta(log EditLog, i int) int [document]` | reads memo | `0` | Returns how many units longer the replacement of edit i is than the input it replaced. Requires: 0 <= i < edit.count(log). |
+| `host op edit.delta(log EditLog, i int) int [document]` | reads memo | `0` | Returns how many offsets longer the replacement of edit i is than the input it replaced. Requires: 0 <= i < edit.count(log). |
+| `host op edit.shift(log EditLog, i int) int [document]` | reads memo | `0` | Returns how many position units longer the replacement of edit i is than the input it replaced: the shift of the values after it, which is edit.delta where offsets are positions. Requires: 0 <= i < edit.count(log). |
 
 ## Deferred Memoization
 
@@ -412,7 +413,7 @@ The operations of the component `runs`.
 | `host op run.oldExamined(r Run, i int) int [document]` | reads runs | `0` | Returns, for the old element i of r, the end of the input it examined, exclusive, as of the edits that r took up to now. |
 | `host op run.oldFar(r Run, i int) int [document]` | reads runs | `0` | Returns, for the old element i of r, the position of the expectations it recorded, as of the edits that r took up to now. |
 | `host op run.oldKept(r Run, i int) ExpKept [document]` | reads runs | `0` | Returns the expectations that the old element i of r recorded at run.oldFar(r, i). |
-| `host op run.take(r Run, i int, shift int, gen int) Value [document]` | reads runs, host; writes runs | `0` | Moves the old element i of r by shift: its positions, examined input and far position, and the nodes of its value, which the parse that recorded it made when the Document had had gen edits (doc.move). Returns its value. With shift 0 it changes nothing. |
+| `host op run.take(r Run, i int, shift int, valueShift int, gen int) Value [document]` | reads runs, host; writes runs | `0` | Moves the old element i of r: its positions, examined input and far position by shift offsets, and the nodes of its value, which the parse that recorded it made when the Document had had gen edits, by valueShift positions (doc.move). Returns its value. With both 0 it changes nothing. |
 | `host op run.resumed() [document]` | reads runs; writes runs | `0` | Counts an element that the parse reused from a run, in the statistics of the Document (as doc.reused) and in its count of resumed elements. |
 | `host op run.add(r Run, after bool, start int, end int, from int, examined int, far int, kept ExpKept, v Value) [document]` | reads runs; writes runs | `0` | Adds to r an element that the parse evaluated: from start to end, having examined [from, examined), with the expectations kept at far and the value v. It belongs to the new elements before the old elements after the edit that r reuses, or, with after, to those after them. |
 | `host op run.clean(r Run) bool [document]` | reads runs, recovered | `0` | Reports whether, since run.init(r), no recovered error remains and no call read the current result of a growth, directly or by reusing a result that read one, even of a growth that started and ended within the run. |
@@ -435,8 +436,10 @@ The operations of the component `runs`.
 | `host op run.setEditStart(r Run, x int) [document]` | reads runs; writes runs | `0` | Sets the field editStart of the run r to x. |
 | `host op run.editEnd(r Run) int [document]` | reads runs | `0` | Returns the field editEnd of the run r: The end of the input that the edit replaced; the greatest int when the old run is of this text. |
 | `host op run.setEditEnd(r Run, x int) [document]` | reads runs; writes runs | `0` | Sets the field editEnd of the run r to x. |
-| `host op run.editDelta(r Run) int [document]` | reads runs | `0` | Returns the field editDelta of the run r: How many units longer the replacement of the edit is than what it replaced; 0 when the old run is of this text. |
+| `host op run.editDelta(r Run) int [document]` | reads runs | `0` | Returns the field editDelta of the run r: How many offsets longer the replacement of the edit is than what it replaced; 0 when the old run is of this text. |
 | `host op run.setEditDelta(r Run, x int) [document]` | reads runs; writes runs | `0` | Sets the field editDelta of the run r to x. |
+| `host op run.editShift(r Run) int [document]` | reads runs | `0` | Returns the field editShift of the run r: How many position units longer the replacement of the edit is than what it replaced, the shift of the values after it; 0 when the old run is of this text. |
+| `host op run.setEditShift(r Run, x int) [document]` | reads runs; writes runs | `0` | Sets the field editShift of the run r to x. |
 | `host op run.prefixed(r Run) bool [document]` | reads runs | `0` | Returns the field prefixed of the run r: Whether the run is past its reused prefix (runNext). |
 | `host op run.setPrefixed(r Run, x bool) [document]` | reads runs; writes runs | `0` | Sets the field prefixed of the run r to x. |
 | `host op run.k(r Run) int [document]` | reads runs | `0` | Returns the field k of the run r: The number of old elements before the edit that the run reused. |

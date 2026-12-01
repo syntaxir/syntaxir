@@ -33,7 +33,7 @@ func stepPositionRules(check func(p *Parser, n *sxirvalue.Node), numEvals *int) 
 		if p.Pos == start {
 			return nil, false
 		}
-		text := string(p.In[start:p.Pos])
+		text := p.Src[start:p.Pos]
 		return p.buildNode(Data{Kind: valueimpl.MatchKind, Start: int32(start), End: int32(p.Pos), Text: text, Terminal: true}), true
 	}
 	a := &Rule{Id: 1, Name: "a", Memo: true, Leader: true, Rec: true, Cycle: 1, DocMemo: true, Seen: -1}
@@ -114,7 +114,7 @@ func TestDocumentStepResultsHaveCurrentPositions(t *testing.T) {
 		if g := len(p.gamma); g >= 2 && p.gamma[g-2].pos == p.gamma[g-1].pos {
 			ctxSteps++
 		}
-		if s := stalePosition(p.In, n); s != "" {
+		if s := stalePosition([]rune(p.Src), n); s != "" {
 			stale = append(stale, s)
 		}
 	}

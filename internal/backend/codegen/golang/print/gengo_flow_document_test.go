@@ -342,6 +342,11 @@ var documentShapes = []codegentest.Case{
 		Inputs: []string{"yts;", "y\nytsqts;", "ytrrs;\nyq;"}},
 	{Name: "positions in values", Src: "rule main = item* $$\nrule item = n:[a-c] => $n.Start\n",
 		Inputs: []string{"abc", "aabbcc", "c"}},
+	// Over multi-byte text an edit moves the offsets that the memo and the runs hold and the positions
+	// that values hold by different amounts, or one of them alone (an ASCII character replaced by a
+	// multi-byte one); the repetition is long enough for a run.
+	{Name: "positions in values over multi-byte text", Src: "rule main = item* $$\nrule item = n:[aé日] => $n.Start / \",\"\n",
+		Inputs: []string{"aé日", "é,日a,aé", strings.Repeat("a,é日,", 12)}},
 }
 
 // documentCorpus returns the generated-corpus grammars and the shape grammars with the edits of each input.

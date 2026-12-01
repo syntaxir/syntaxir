@@ -388,7 +388,7 @@ func TestDocumentMoveReplaysEditsOfSharedNodes(t *testing.T) {
 	first := nodeOfData(dataOf(Data{Kind: valueimpl.ListKind, Start: 5, End: 6}.WithElems([]*sxirvalue.Node{shared})))
 	second := nodeOfData(dataOf(Data{Kind: valueimpl.ListKind, Start: 5, End: 6}.WithElems([]*sxirvalue.Node{shared})))
 	// Two insertions before the values: the first adds two positions, the second removes them.
-	log := []documentEdit{{start: 0, end: 0, delta: 2}, {start: 0, end: 2, delta: -2}}
+	log := []documentEdit{{start: 0, end: 0, delta: 2, shift: 2, pend: 0}, {start: 0, end: 2, delta: -2, shift: -2, pend: 2}}
 	a := &memoEntry{node: first, shift: 2, shifted: true}
 	p := &Parser{Document: &documentState{}, edits: log[:1], gen: 1}
 	p.documentMove(a)
@@ -454,7 +454,7 @@ func TestDocumentMoveMovesEveryValue(t *testing.T) {
 		{"host value", []int{1}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			p := &Parser{Document: &documentState{}, edits: []documentEdit{{start: 0, end: 0, delta: 1}}, gen: 1}
+			p := &Parser{Document: &documentState{}, edits: []documentEdit{{start: 0, end: 0, delta: 1, shift: 1, pend: 0}}, gen: 1}
 			root, a := build(c.box)
 			e := &memoEntry{node: root, shift: 1, shifted: true}
 			if !p.documentMove(e) {
@@ -675,7 +675,7 @@ func TestDocumentMoveCopiesEmptyNodesPerMove(t *testing.T) {
 	empty := nodeOfData(&Data{Kind: valueimpl.MatchKind, Start: 3, End: 3})
 	a := nodeOfData(dataOf(Data{Kind: valueimpl.ListKind, Start: 3, End: 3}.WithElems([]*sxirvalue.Node{empty})))
 	b := nodeOfData(dataOf(Data{Kind: valueimpl.ListKind, Start: 3, End: 3}.WithElems([]*sxirvalue.Node{empty})))
-	p := &Parser{Document: &documentState{}, edits: []documentEdit{{start: 0, end: 0, delta: 2}}, gen: 1}
+	p := &Parser{Document: &documentState{}, edits: []documentEdit{{start: 0, end: 0, delta: 2, shift: 2, pend: 0}}, gen: 1}
 	ea := &memoEntry{node: a, shift: 1, shifted: true}
 	eb := &memoEntry{node: b, shift: 2, shifted: true}
 	p.documentMove(ea)
@@ -703,7 +703,7 @@ func TestDocumentMoveReplaysShiftsPerMove(t *testing.T) {
 	after := nodeOfData(&Data{Kind: valueimpl.MatchKind, Start: 100, End: 101, Mark: 1})
 	// The nodes hold the positions of generation 1; the entries were last current at generation 0,
 	// so the moves replay the edits since 1: one at 50 that adds 5 positions.
-	log := []documentEdit{{start: 0, end: 0, delta: 0}, {start: 50, end: 50, delta: 5}}
+	log := []documentEdit{{start: 0, end: 0, delta: 0, shift: 0, pend: 0}, {start: 50, end: 50, delta: 5, shift: 5, pend: 50}}
 	p := &Parser{Document: &documentState{}, edits: log, gen: 2}
 	ea := &memoEntry{node: before, shifted: true}
 	eb := &memoEntry{node: after, shifted: true}
@@ -871,8 +871,8 @@ func TestDocumentMoveNodesHoldTheGenerationOfTheirPositions(t *testing.T) {
 				}
 				s := int(D(n).Start)
 				for _, ed := range d.edits[m:gen] {
-					if s >= ed.end {
-						s += ed.delta
+					if s >= int(ed.pend) {
+						s += int(ed.shift)
 					}
 				}
 				if s != int(D(n).Start) {

@@ -64,15 +64,11 @@ func MakeDocument(root *Rule, text string, opts []sxirruntime.ParseOption) (d *D
 	o.control.attachMemory(p)
 	if o.unit == sxirinput.CodePoints {
 		text = normalizeCodePoints(text)
-		p.In = []rune(text)
-		p.n = len(p.In)
 	}
 	o.control.Check()
 	o.control, o.prepared = nil, false
-	state := &documentState{root: root, text: text, unit: o.unit}
-	if o.unit == sxirinput.CodePoints {
-		state.setText(text, p.In)
-	}
+	state := &documentState{root: root, unit: o.unit}
+	state.setText(text)
 	state.expectations = o.expectations
 	return &Document{State: state, defaults: o}, nil
 }
@@ -245,10 +241,8 @@ func newDocumentState(root *Rule, text string, unit sxirinput.PositionUnit) *doc
 	if unit == sxirinput.CodePoints {
 		text = normalizeCodePoints(text)
 	}
-	d := &documentState{root: root, text: text, unit: unit}
-	if unit == sxirinput.CodePoints {
-		d.setText(text, []rune(text))
-	}
+	d := &documentState{root: root, unit: unit}
+	d.setText(text)
 	return d
 }
 
@@ -257,9 +251,20 @@ func (d *documentState) edit(start, end int, replacement string) error {
 	return err
 }
 
-// documentEdit is an edit as the memo sees it (memo.splice): the input [start, end) is replaced
-// with input delta units longer, and the input after end decodes as before.
-type documentEdit struct{ start, end, delta int }
+// documentEdit is an edit as the memo sees it (memo.splice): the input at the offsets [start, end)
+// is replaced with input delta bytes longer, and the input after end decodes as before. The memo and
+// the runs, which hold offsets, move by delta; values, which hold positions, move by shift, the
+// change in the length in the position unit, if they start at or after pend, the position of end
+// before the edit. In Bytes, where offsets are positions, shift is delta and pend is end. The fields
+// are int32, as the input is at most 2^31-1 units long (maxInputUnits): the log is part of the
+// Document's history, which its parses count.
+type documentEdit struct{ start, end, delta, shift, pend int32 }
+
+// newDocumentEdit returns the edit of the offsets [start, end) by input delta bytes longer and of the
+// positions before pend by shift.
+func newDocumentEdit(start, end, delta, shift, pend int) documentEdit {
+	return documentEdit{int32(start), int32(end), int32(delta), int32(shift), int32(pend)}
+}
 
 // editReuse applies an edit to the text and the memo (memo.splice) and returns it as the memo sees
 // it: from before start when, in Bytes, the replacement can complete an incomplete UTF-8 sequence
@@ -270,32 +275,35 @@ func (d *documentState) editReuse(start, end int, replacement string) (ed docume
 		return documentEdit{}, fmt.Errorf("invalid range [%d,%d) for text of length %d", start, end, length)
 	}
 	if d.unit == sxirinput.Bytes {
-		if err := documentByteBoundary(d.text, start); err != nil {
-			return documentEdit{}, err
-		}
-		if err := documentByteBoundary(d.text, end); err != nil {
-			return documentEdit{}, err
+		for _, at := range []int{start, end} {
+			around, rel := d.around(at)
+			if err := documentByteBoundary(around, rel); err != nil {
+				return documentEdit{}, fmt.Errorf("position %d is not at a character boundary", at)
+			}
 		}
 		// The replacement can complete an incomplete UTF-8 sequence before start,
 		// turning invalid bytes, each a separate character, into one character.
 		// Such a sequence has at most UTFMax-1 bytes, each one position, so
 		// results that examined them are not retained.
+		before, _ := d.textOf(max(0, start-2*utf8.UTFMax), start)
 		reuse := start
 		for i := 0; i < utf8.UTFMax-1 && i < start; i++ {
-			if r, size := utf8.DecodeLastRuneInString(d.text[:start-i]); r != utf8.RuneError || size != 1 {
+			if r, size := utf8.DecodeLastRuneInString(before[:len(before)-i]); r != utf8.RuneError || size != 1 {
 				break
 			}
 			reuse--
 		}
-		ed = documentEdit{start: reuse, end: end, delta: len(replacement) - (end - start)}
-		d.text = d.text[:start] + replacement + d.text[end:]
+		delta := len(replacement) - (end - start)
+		ed = newDocumentEdit(reuse, end, delta, delta, end)
+		d.editText(start, end, replacement)
 	} else {
 		// The text is valid UTF-8 and so is the normalized replacement, so no
 		// sequence joins across the ends of the edit: the characters around it
 		// decode as before.
 		replacement = normalizeCodePoints(replacement)
-		ed = documentEdit{start: start, end: end, delta: utf8.RuneCountInString(replacement) - (end - start)}
-		d.editText(start, end, replacement)
+		shift := utf8.RuneCountInString(replacement) - (end - start)
+		soff, eoff := d.editText(start, end, replacement)
+		ed = newDocumentEdit(soff, eoff, len(replacement)-(eoff-soff), shift, end)
 	}
 	if len(d.edits) == maxDocumentEdits {
 		// The log is full: the next parse starts without the memos and the runs, as a parse from scratch
@@ -346,7 +354,7 @@ func (t *memoTable) splice(log []documentEdit) {
 		pos int
 	}
 	var stay []kept
-	for pos := ed.start; pos <= ed.end; pos++ {
+	for pos := int(ed.start); pos <= int(ed.end); pos++ {
 		i := t.slot(pos)
 		if i >= len(t.slots) {
 			break
@@ -357,8 +365,8 @@ func (t *memoTable) splice(log []documentEdit) {
 			// it at its position or moves it by the delta.
 			if advanceEntry(e, log[:len(log)-1]) {
 				to := pos
-				if int(e.examined) > ed.start {
-					to += ed.delta
+				if int(e.examined) > int(ed.start) {
+					to += int(ed.delta)
 				}
 				if advanceEntry(e, log) {
 					stay = append(stay, kept{e, to})
@@ -372,7 +380,7 @@ func (t *memoTable) splice(log []documentEdit) {
 		t.slots[i] = nil
 	}
 	var added int
-	t.slots, added = moveGap(&t.memoGap, t.slots, ed.start, ed.end, ed.delta)
+	t.slots, added = moveGap(&t.memoGap, t.slots, int(ed.start), int(ed.end), int(ed.delta))
 	t.memBytes += uint64(added) * ptrBytes
 	for _, k := range stay {
 		i := t.slot(k.pos)
@@ -460,8 +468,8 @@ func (p *Parser) shiftOf(n *sxirvalue.Node) int {
 	}
 	s := int(D(n).Start)
 	for _, ed := range p.edits[D(n).Mark:p.gen] {
-		if s >= ed.end {
-			s += ed.delta
+		if s >= int(ed.pend) {
+			s += int(ed.shift)
 		}
 	}
 	if p.shifts == nil {
