@@ -602,15 +602,16 @@ func engineTarget() *print.Target {
 		case "memo.applied":
 			return "int(" + a[0] + ".Vgen)"
 		case "memo.advance":
-			return fmt.Sprintf("%[1]s.Pos += %[4]s\n%[1]s.End += %[4]s\n%[1]s.From, %[1]s.Examined = %[2]s, %[3]s\n%[1]s.Far += %[4]s\n%[1]s.shift += int32(%[4]s)\n%[1]s.shifted = %[5]s\n%[1]s.Vgen = uint32(%[6]s)",
-				a[0], a[1], a[2], a[3], a[4], a[5])
+			return fmt.Sprintf("%[1]s.Pos += %[4]s\n%[1]s.End += %[4]s\n%[1]s.From, %[1]s.Examined = %[2]s, %[3]s\n%[1]s.Far += %[4]s\n%[1]s.shift += int32(%[7]s)\n%[1]s.shifted = %[5]s\n%[1]s.Vgen = uint32(%[6]s)",
+				a[0], a[1], a[2], a[3], a[4], a[5], a[6])
 		case "edit.count":
 			return "len(" + a[0] + ")"
 		case "edit.start":
 			return a[0] + "[" + a[1] + "].Start"
 		case "edit.end":
 			return a[0] + "[" + a[1] + "].End"
-		case "edit.delta":
+		case "edit.delta", "edit.shift":
+			// The engine's offsets are its positions, so an edit shifts both alike.
 			return a[0] + "[" + a[1] + "].Delta"
 		case "doc.touch":
 			return "p.touch(" + a[0] + ")"
