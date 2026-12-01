@@ -28,3 +28,4 @@ sortExpectedEntries
 unitsCtx
 unitsObserve
 newMatchAt
+idx dec decInv counts
