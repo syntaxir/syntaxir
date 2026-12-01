@@ -1094,10 +1094,12 @@ func (p *TParser) newMatchAt(start, end int, text string, fresh bool) *TMatch {
 // NewNodeOrdinary is NewNode in an ordinary parse.
 func (p *TParser) NewNodeOrdinary(typ string, start, end int, kids []any) *TSeq {
 	n := p.nodes.one()
-	*n = TSeq{Span: sxirinput.Span{Start: p.position(start), End: p.position(end)}, Typ: typ, Kids: kids, fresh: true}
+	start, end = p.position(start), p.position(end)
+	*n = TSeq{Span: sxirinput.Span{Start: start, End: end}, Typ: typ, Kids: kids, fresh: true}
 	return n
 }
 
+// NewMatchOrdinary is NewMatch in an ordinary parse.
 func (p *TParser) NewMatchOrdinary(start, end int, text string, fresh bool) *TMatch {
 	if len(p.matches) == 0 {
 		p.matches = p.newMatchChunk()
@@ -1105,7 +1107,8 @@ func (p *TParser) NewMatchOrdinary(start, end int, text string, fresh bool) *TMa
 	}
 	m := &p.matches[0]
 	p.matches = p.matches[1:]
-	*m = TMatch{TNode: TNode[string]{Span: sxirinput.Span{Start: p.position(start), End: p.position(end)}, Value: text}, fresh: fresh}
+	start, end = p.position(start), p.position(end)
+	*m = TMatch{TNode: TNode[string]{Span: sxirinput.Span{Start: start, End: end}, Value: text}, fresh: fresh}
 	return m
 }
 
