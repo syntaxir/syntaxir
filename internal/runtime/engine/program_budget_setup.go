@@ -6,11 +6,12 @@ import (
 	"syntaxir.dev/sxir/internal/runtime/state"
 )
 
-// admitParse validates fixed metadata and resolves the limits (state.ResolveLimits) for the input text (empty for a stream) before caller Context methods. Callers
+// admitParse validates fixed metadata and resolves the limits (state.ResolveLimits) for the input src
+// (source) before caller Context methods; stream requires a start rule with a #stream repetition. Callers
 // resolve an empty start to the default start rule first. Lazy setup
 // is not charged, but active calls check immediately around each component. It resolves the rule
 // in the closure family f that the parse runs, building that family on first use.
-func (prog *Program) admitParse(start string, o ParseOptions, f state.Family, stream bool, text string) (*Program, *state.Rule, *state.BudgetControl, error) {
+func (prog *Program) admitParse(start string, o ParseOptions, f state.Family, stream bool, src source) (*Program, *state.Rule, *state.BudgetControl, error) {
 	if err := prog.CheckStart(start); err != nil {
 		return nil, nil, nil, err
 	}
@@ -22,13 +23,13 @@ func (prog *Program) admitParse(start string, o ParseOptions, f state.Family, st
 		if err != nil {
 			return nil, nil, nil, err
 		}
-		return ins.admitParse(start, o, f, stream, text)
+		return ins.admitParse(start, o, f, stream, src)
 	}
 	if _, err := state.DepthLimit(o, prog.backend(o.Backend)); err != nil {
 		return nil, nil, nil, err
 	}
-	lim, adaptive := state.ResolveLimits(o.Limits, state.InputUnits(text, o.Unit), stream)
-	if err := state.CheckInput(lim, text, o.Unit); err != nil {
+	lim, adaptive, err := src.limits(o)
+	if err != nil {
 		return nil, nil, nil, err
 	}
 	if o.Context == nil && lim.Compute == 0 && lim.Memory == 0 && o.ComputeReport == nil {
