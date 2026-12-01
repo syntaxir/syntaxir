@@ -54,9 +54,9 @@ A backend cell is `✓` where the mechanism acts on every parser of the backend,
 | [G070](mechanisms/G070-literal-text-predicates.md) | Literal Text Predicates | Predicates that compare a capture's text with literals, without limit controls | — | — | — | Partial | Partial | Partial | Partial | `text-dispatch` |
 | [G110](mechanisms/G110-one-pass-code-point-preparation.md) | One-Pass Code-Point Preparation | Preparation of code-point input | Partial | Partial | Partial | — | — | — | Partial | `sxir_reference_input_preparation` (reference) |
 | [G115](mechanisms/G115-ascii-code-point-preparation.md) | ASCII Code-Point Preparation | Preparation of code-point input that is all ASCII | Partial | Partial | Partial | — | — | — | — | `sxir_reference_ascii_preparation` (reference) |
-| [G120](mechanisms/G120-lazy-input-count.md) | Lazy Input Count | Default compute budget of a parse in code points | — | — | — | Partial | Partial | Partial | — | `lazy-input-count` |
 | [G130](mechanisms/G130-generated-literal-sharing.md) | Generated Literal Sharing | Generated parsers with equal literals; TypeScript as an opt-in | — | — | — | Partial | Partial | Partial | Partial | `literal-sharing`, `ts-literal-sharing` |
 | [G220](mechanisms/G220-outlined-typescript-nodes.md) | Outlined TypeScript Nodes | Large and repeated nodes of TypeScript Node and recognizer tables | — | — | — | — | — | — | Partial | `outline` |
+| [G230](mechanisms/G230-lazy-input-count.md) | Lazy Input Count | Default compute budget of a parse in code points | — | — | — | Partial | Partial | Partial | — | `lazy-input-count` |
 | [G240](mechanisms/G240-typescript-exec-forms.md) | Compact TypeScript Exec Forms | Expectation merges and tested calls in TypeScript | — | — | — | — | — | — | Partial | `ts-merged-records`, `ts-tested-inits` |
 | [G250](mechanisms/G250-used-library-features.md) | Library of the Used Features | Generated parsers with an embedded library | — | — | — | Partial | Partial | Partial | Partial | `used-features` |
 | [M010](mechanisms/M010-first-character-dispatch.md) | First-Character Dispatch | Choices whose alternatives have known first characters | Partial | Partial | Partial | Partial | Partial | Partial | Partial | `dispatch`, `guards`, `trivia-guards`, `guarded-classes` |
@@ -118,7 +118,7 @@ The settings are the same-source controls of the optimizations: the flags of `-o
 | `class-forms` | M020 | backend | adopted (speed, memory, size) | closure | [156](logs/156-the-class-forms-setting.md) |
 | `typed-direct-rules` | A060 | backend | adopted (speed, memory, size) | typed Go | [160](logs/160-the-typed-direct-rules-setting.md) |
 | `direct-reads` | M080 | printer | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go | [152](logs/152-the-direct-reads-setting.md) |
-| `lazy-input-count` | G120 | printer | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go | [170](logs/170-the-lazy-input-count-setting.md) |
+| `lazy-input-count` | G230 | printer | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go | [170](logs/170-the-lazy-input-count-setting.md) |
 | `literal-sharing` | G130 | printer | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go | [136](logs/136-measured-effect-of-the-generation-flags.md) |
 | `method-sharing` | G010 | printer | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go, TypeScript | [136](logs/136-measured-effect-of-the-generation-flags.md) |
 | `ts-literal-sharing` | G130 | printer | opt-in | TypeScript | [136](logs/136-measured-effect-of-the-generation-flags.md) |
