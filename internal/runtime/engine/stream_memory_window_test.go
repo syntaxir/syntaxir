@@ -31,7 +31,7 @@ type streamCommitState struct {
 func streamCommitStates(t *testing.T, prog *Program, r io.Reader, o ParseOptions) (states []streamCommitState, err error) {
 	t.Helper()
 	o.Limits.Memory = runtime.Unlimited - 1
-	active, rule, control, err := prog.admitParse("main", o, optionsFamily(o), true, "")
+	active, rule, control, err := prog.admitParse("main", o, optionsFamily(o), true, chunkSource())
 	if err != nil {
 		t.Fatal(err)
 	}
