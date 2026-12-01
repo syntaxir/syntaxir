@@ -56,6 +56,25 @@ benchmark inputs (`ArithInput(20000)`, 133,457 bytes, and `MinilangInput(300, 0)
 
 `Parse` and `Recognize` count the same 284,019 units on the calculator. `Recognize` builds no string node.
 
+The deterministic metrics of the same main (`go run ./bench/metrics collect -parts workloads`, one processor, the
+least of five rounds after warm runs) give each route's units, allocations and bytes:
+
+| Route | Calculator units | Calculator allocations, bytes | Minilang units | Minilang allocations, bytes |
+|:--|--:|--:|--:|--:|
+| Closure engine, `Parse` | 284,019 | 127,869, 13.58 MB | 284,767 | 172,096, 18.60 MB |
+| Recursive bytecode VM, `Parse` | 284,019 | 484,514, 22.50 MB | 284,767 | 868,545, 38.19 MB |
+| Iterative bytecode VM, `Parse` | 284,019 | 484,675, 22.53 MB | 284,767 | 868,634, 38.22 MB |
+| Generated Go, `Parse` | 284,019 | 644, 12.56 MB | 284,767 | 1,092, 15.76 MB |
+| Generated Go, `ParseValue` | — | 250, 5.62 MB | — | 1,066, 14.76 MB |
+| Generated Go, `Recognize` | — | 15, 0.62 MB | — | 131, 4.94 MB |
+| Generated TypeScript, `parse` | 284,019 | — | 284,767 | — |
+
+The units agree on every route, as the specification requires. The counts of matches, parts and terminals in the
+first table are those of the compositions that every backend runs, so they are the same on every route. They were
+counted on generated Go only. The bytes of a dropped terminal depend on the route's node representation. The
+metrics' byte counts differ from the first table's because they are taken on one processor and keep the least
+round.
+
 On the calculator:
 
 - **The dropped nodes are the refused matches.** The longest match never discards a candidate there: no two operator
@@ -90,8 +109,12 @@ candidate that matches is built by the line, on every backend:
 - **Recursive and iterative bytecode VM:** the line's Flow body, which returns the value of the operator's
   expression. The application shapes it as `SHAPESINGLE` does.
 
-`Recognize` already runs the value-free form of each line, so the value-free forms that mechanism A needs exist on
-every backend that has a recognizer.
+The front end already compiles each line with or without its value: an operand line whose action reads no local
+is compiled without one, as is every line of a value-free twin of the rule. A line inside a rule that builds values
+has only its valued form on every backend. The engine's recognition runs the valued program and drops the tree, and
+a generated parser has a value-free form of a line only in the program of its recognizer, which is generated on
+request. Mechanism A therefore adds no second form: it compiles a span-valued line without its value, so that every
+backend runs the one form that the front end gives it.
 
 ### Relation to Other Work
 
@@ -161,13 +184,14 @@ value. The application builds the string node from the range when it shapes the 
 that does not read `$op`, nothing reads the node, and it is not built at all.
 
 Equivalence: the value-free form of a line matches the same input with the same units, expectations, nesting and
-memo effects, as `Recognize` relies on. The value built from the range is the value that the line would have built.
-Units do not count the values that the parse builds rather than an action. Ranges and source information come from
-the same range and the same rule name.
+memo effects, as the value-free twins of rules do. The value built from the range is the value that the line would
+have built. Units do not count the values that the parse builds rather than an action. Ranges and source information
+come from the same range and the same rule name.
 
-Run-time condition: a parse that inserts missing tokens runs the line with its value, because the value of an
-inserted literal is not its range. Documents, streams and observed parses run the mechanism, since it removes no
-event.
+A line whose literal may insert its text (`#missing`) is not span-valued, because the value of an inserted literal
+is not its range. Every other line may insert nothing, so the parse that inserts missing tokens runs the mechanism
+too, and no condition is tested at run time. Documents, streams and observed parses run it as well, since it removes
+no event.
 
 ### Mechanism B: A Settled Match Carried to the Enclosing Levels
 
