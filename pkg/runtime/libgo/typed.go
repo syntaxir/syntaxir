@@ -1357,13 +1357,16 @@ func (p *TParser) NewMatchV(start, end int, text string, fresh bool) *TMatchV {
 // NewNodeOrdinary is NewNode in an ordinary parse.
 func (p *TParser) NewNodeOrdinary(typ string, start, end int, kids []any) *TSeq {
 	n := p.nodes.one()
-	*n = TSeq{Span: sxirinput.Span{Start: p.position(start), End: p.position(end)}, Typ: typ, Kids: kids, fresh: true}
+	start, end = p.position(start), p.position(end)
+	*n = TSeq{Span: sxirinput.Span{Start: start, End: end}, Typ: typ, Kids: kids, fresh: true}
 	return n
 }
 
+// NewMatchOrdinary is NewMatch in an ordinary parse.
 func (p *TParser) NewMatchOrdinary(start, end int, text string, fresh bool) *TMatch {
+	start, end = p.position(start), p.position(end)
 	m := p.matches.one()
-	*m = TMatch{Value: text, start: int32(p.position(start)), end: int32(p.position(end)), fresh: fresh}
+	*m = TMatch{Value: text, start: int32(start), end: int32(end), fresh: fresh}
 	return m
 }
 
