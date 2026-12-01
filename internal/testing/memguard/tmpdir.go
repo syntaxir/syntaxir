@@ -3,11 +3,13 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
 )
 
 // tmpPrefix names the temporary directory of a guarded binary in the machine's temporary directory.
@@ -41,7 +43,8 @@ func makeTmp(base string, me entry) (string, error) {
 }
 
 // reapTmp removes the temporary directories in base whose guard is gone, checked by its start time,
-// so that a reused pid does not keep a stale directory alive. It is best effort.
+// so that a reused pid does not keep a stale directory alive; a guard whose start time cannot be
+// read while its pid runs is left alone. It is best effort.
 func reapTmp(base string) {
 	ents, err := os.ReadDir(base)
 	if err != nil {
@@ -61,7 +64,12 @@ func reapTmp(base string) {
 		if _, err := fmt.Sscan(string(b), &pid, &start); err != nil || pid <= 0 || start == 0 {
 			continue
 		}
-		if startTime(pid) != start {
+		if st := startTime(pid); st != start {
+			// No start time for a process that exists: it cannot be read, so the owner is not known
+			// to be gone.
+			if st == 0 && !errors.Is(syscall.Kill(pid, 0), syscall.ESRCH) {
+				continue
+			}
 			if err := os.RemoveAll(dir); err != nil {
 				fmt.Fprintf(os.Stderr, "memguard: cannot remove the stale temporary directory %s: %v\n", dir, err)
 			}

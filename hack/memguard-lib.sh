@@ -120,12 +120,13 @@ mg_lease_release() {
   fi
 }
 
-# mg_watch_start PGID starts the watch of the job whose process group is PGID.
+# mg_watch_start PGID starts the watch of the job whose process group is PGID, for this script, which
+# waits for the job: the watch stops the job if this script is killed.
 mg_watch_start() {
   mkdir -p "$SXIR_MEM_DIR/reports"
   mg_report=$SXIR_MEM_DIR/reports/$mg_job
   rm -f "$mg_report" "$mg_report.peak"
-  "$SXIR_MEM_BIN" watch "$1" "$mg_report" < /dev/null > /dev/null &
+  "$SXIR_MEM_BIN" watch "$1" "$mg_report" "$$" < /dev/null > /dev/null &
   mg_watch=$!
 }
 

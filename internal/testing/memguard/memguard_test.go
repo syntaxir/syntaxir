@@ -422,7 +422,7 @@ func TestWatchStopsTheGroup(t *testing.T) {
 		t.Fatal(err)
 	}
 	report := filepath.Join(dir, "report")
-	w := memguard(t, dir, "0.25", nil, "watch", strconv.Itoa(job.Process.Pid), report)
+	w := memguard(t, dir, "0.25", nil, "watch", strconv.Itoa(job.Process.Pid), report, strconv.Itoa(os.Getpid()))
 	var out bytes.Buffer
 	w.Stdout, w.Stderr = &out, &out
 	begin := time.Now()
@@ -455,7 +455,7 @@ func TestWatchStopsTheLargestJob(t *testing.T) {
 	}
 	defer job.Process.Kill()
 	report := filepath.Join(dir, "report")
-	w := memguard(t, dir, "0.5", nil, "watch", strconv.Itoa(job.Process.Pid), report)
+	w := memguard(t, dir, "0.5", nil, "watch", strconv.Itoa(job.Process.Pid), report, strconv.Itoa(os.Getpid()))
 	var out bytes.Buffer
 	w.Stdout, w.Stderr = &out, &out
 	begin := time.Now()
@@ -480,7 +480,7 @@ func TestWatchFailsClosed(t *testing.T) {
 	}
 	defer job.Process.Kill()
 	report := filepath.Join(dir, "report")
-	w := memguard(t, dir, "1", []string{"SXIR_MEMGUARD_FAULT=footprint:3"}, "watch", strconv.Itoa(job.Process.Pid), report)
+	w := memguard(t, dir, "1", []string{"SXIR_MEMGUARD_FAULT=footprint:3"}, "watch", strconv.Itoa(job.Process.Pid), report, strconv.Itoa(os.Getpid()))
 	var out bytes.Buffer
 	w.Stdout, w.Stderr = &out, &out
 	begin := time.Now()
@@ -623,7 +623,7 @@ func TestWatchStopsTheJobOfAKilledWrapper(t *testing.T) {
 	self, _ := os.Executable()
 	// The wrapper starts the watch and waits; the watch's pid goes to a file.
 	wpid := filepath.Join(dir, "watch.pid")
-	wrapper := exec.Command("sh", "-c", `"$0" watch "$1" "$2" & echo $! > "$3"; wait`, self, strconv.Itoa(job.Process.Pid), report, wpid)
+	wrapper := exec.Command("sh", "-c", `"$0" watch "$1" "$2" $$ & echo $! > "$3"; wait`, self, strconv.Itoa(job.Process.Pid), report, wpid)
 	wrapper.Env = memguard(t, dir, "8", []string{"SXIR_MEM_WATCH_MS=100"}).Env
 	if err := wrapper.Start(); err != nil {
 		t.Fatal(err)
@@ -654,5 +654,33 @@ func TestWatchStopsTheJobOfAKilledWrapper(t *testing.T) {
 	}
 	if why, _ := os.ReadFile(report); !strings.Contains(string(why), "wrapper") {
 		t.Errorf("report %q, want the reason that the wrapper is gone", why)
+	}
+}
+
+// A watch whose wrapper is gone before it starts stops the job at once.
+func TestWatchStopsTheJobOfAGoneWrapper(t *testing.T) {
+	dir := t.TempDir()
+	gone := exec.Command("true")
+	if err := gone.Run(); err != nil {
+		t.Fatal(err)
+	}
+	job := exec.Command("sleep", "60")
+	job.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	if err := job.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer job.Process.Kill()
+	report := filepath.Join(dir, "report")
+	w := memguard(t, dir, "8", []string{"SXIR_MEM_WATCH_MS=100"}, "watch", strconv.Itoa(job.Process.Pid), report, strconv.Itoa(gone.Process.Pid))
+	var out bytes.Buffer
+	w.Stdout, w.Stderr = &out, &out
+	begin := time.Now()
+	if err := w.Start(); err != nil {
+		t.Fatal(err)
+	}
+	r := finish(t, w, &out, begin)
+	job.Wait()
+	if why, _ := os.ReadFile(report); r.status != 0 || !strings.Contains(string(why), "wrapper") || r.took > 10*time.Second {
+		t.Fatalf("watch: status %d after %v, output %q, report %q", r.status, r.took, r.out, why)
 	}
 }

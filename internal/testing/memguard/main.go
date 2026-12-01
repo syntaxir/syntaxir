@@ -7,7 +7,9 @@
 //
 //	memguard exec BINARY ARGS...   run one test binary within the budget; a link to memguard whose
 //	                               name ends in -exec does the same, for go test -exec
-//	memguard watch PGID REPORT     watch one job: the process group PGID and its descendants
+//	memguard watch PGID REPORT WRAPPER
+//	                               watch one job: the process group PGID and its descendants, for
+//	                               the wrapper WRAPPER, which waits for the job
 //	memguard footprint PID         print the footprint of PID and its descendants, in bytes
 //
 // The figure is the physical footprint of each process (proc_pid_rusage ri_phys_footprint on
@@ -55,8 +57,9 @@
 // its leader. It stops the job when the whole job exceeds the budget, when its part is the largest
 // entry of a sum over the budget, or when the machine is under memory pressure (the kernel's critical
 // level twice in a row, or swap grown by SXIR_MEM_SWAP_GB since the job started) while the job holds
-// an eighth of the budget or more, and when the wrapper that started it is gone (killed), so that a job
-// with no one to report to does not run on. The stop writes the reason to REPORT, sends TERM to the group and
+// an eighth of the budget or more, and when its wrapper (WRAPPER, the process that waits for the job)
+// is gone, killed or already gone when the watch starts, so that a job with no one to report to does
+// not run on. The stop writes the reason to REPORT, sends TERM to the group and
 // the descendants, and KILL five seconds later. It ends when the group is gone, and writes the job's
 // peak to REPORT.peak.
 //
@@ -101,14 +104,18 @@ func main() {
 		}
 		os.Exit(runExec(os.Args[2], os.Args[3:]))
 	case "watch":
-		if len(os.Args) != 4 {
+		if len(os.Args) != 5 {
 			usage()
 		}
 		pgid, err := strconv.Atoi(os.Args[2])
 		if err != nil || pgid <= 1 {
 			fatalf("watch: PGID must be a process group id, not %q", os.Args[2])
 		}
-		os.Exit(runWatch(pgid, os.Args[3]))
+		wrapper, err := strconv.Atoi(os.Args[4])
+		if err != nil || wrapper <= 1 {
+			fatalf("watch: WRAPPER must be the pid of the job's wrapper, not %q", os.Args[4])
+		}
+		os.Exit(runWatch(pgid, os.Args[3], wrapper))
 	case "footprint":
 		if len(os.Args) != 3 {
 			usage()
@@ -132,7 +139,7 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: memguard exec BINARY ARGS... | memguard watch PGID REPORT | memguard footprint PID")
+	fmt.Fprintln(os.Stderr, "usage: memguard exec BINARY ARGS... | memguard watch PGID REPORT WRAPPER | memguard footprint PID")
 	os.Exit(2)
 }
 

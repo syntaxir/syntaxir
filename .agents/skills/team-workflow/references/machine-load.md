@@ -136,8 +136,11 @@ differ, where running them one after another would leave the budget idle while a
 binary's share is its `GOMAXPROCS`: memguard starts it with `-p=1` in `GOFLAGS` and that share as its
 `SXIR_CPU_BUDGET`, so a test that runs `go build`, `go test` or `go run` (generated parsers, whose
 `GOFLAGS` internal/testing/codegentest builds from the binary's own, and the gate tests) builds one
-package at a time within it. bench/metrics' settings part runs
-`GOMAXPROCS(0)`/2 workers, each building its probe with `-p 1` and its share of the threads.
+package at a time within it. That holds per go command: a test binary whose parallel tests
+each run a go command can keep up to `GOMAXPROCS` of them busy at once, each with `GOMAXPROCS`
+threads, so up to its square. bench/metrics' settings part runs `GOMAXPROCS(0)`/2 workers, each
+building its probe with `-p 1` and its share of the threads; the generation in the process runs
+beside those builds, so the part can keep up to about twice `GOMAXPROCS` busy.
 
 What stays outside the cap: `go test -cpu` above the budget; a command that sets its own
 `GOMAXPROCS` above the budget for a child process (spec/language's scale test runs twice the CPU

@@ -12,9 +12,9 @@ import (
 )
 
 // runWatch watches the job whose process group is pgid (its leader has the pid pgid) until the
-// group and the leader's descendants are gone; it stops the job when the wrapper that started the
-// watch is gone. See the package comment.
-func runWatch(pgid int, report string) int {
+// group and the leader's descendants are gone; it stops the job when the wrapper, the process that
+// waits for the job, is gone. See the package comment.
+func runWatch(pgid int, report string, wrapper int) int {
 	c := loadConfig()
 	swapGB := envInt("SXIR_MEM_SWAP_GB", 4)
 	every := time.Duration(envInt("SXIR_MEM_WATCH_MS", 1000)) * time.Millisecond
@@ -58,10 +58,11 @@ func runWatch(pgid int, report string) int {
 		}
 		return live
 	}
-	// The wrapper that started the watch waits for the job and reports it; a job whose wrapper is gone
-	// (killed) has no one to report to and would hold the machine unseen, so the watch stops it.
-	parent := os.Getppid()
-	parentStart := startTime(parent)
+	// The wrapper waits for the job and reports it; a job whose wrapper is gone (killed, also before
+	// the watch started) has no one to report to and would hold the machine unseen, so the watch
+	// stops it. The wrapper is identified by its start time, so that a reused pid does not stand in
+	// for it.
+	wrapperStart := startTime(wrapper)
 	m0, err := machine()
 	for err == nil {
 		var ps []proc
@@ -73,8 +74,8 @@ func runWatch(pgid int, report string) int {
 			writePeak()
 			return 0
 		}
-		if parentStart != 0 && startTime(parent) != parentStart {
-			stop = fmt.Sprintf("the job's wrapper (pid %d) is gone, so no one waits for the job", parent)
+		if wrapperStart == 0 || startTime(wrapper) != wrapperStart {
+			stop = fmt.Sprintf("the job's wrapper (pid %d) is gone, so no one waits for the job", wrapper)
 			break
 		}
 		var whole uint64

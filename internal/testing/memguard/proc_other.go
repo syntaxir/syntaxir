@@ -12,5 +12,5 @@ func gone(error) bool                      { return false }
 func startTime(int) uint64                 { return 0 }
 func machine() (m machineState, err error) { return m, errUnsupported }
 
-func runExec(string, []string) int { fatalf("%v", errUnsupported); return 125 }
-func runWatch(int, string) int     { fatalf("%v", errUnsupported); return 125 }
+func runExec(string, []string) int  { fatalf("%v", errUnsupported); return 125 }
+func runWatch(int, string, int) int { fatalf("%v", errUnsupported); return 125 }

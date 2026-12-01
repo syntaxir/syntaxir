@@ -207,3 +207,69 @@ func TestGateAutoChoosesLevels(t *testing.T) {
 		})
 	}
 }
+
+// TestReferenceTagsSplitTheBudget runs hack/test-reference-tags.sh in a scratch tree with four tags and
+// a stub go that logs, per tag, the -p, GOMAXPROCS and CPU budget of its go test: in a wired
+// environment the tags that run at once split the budget (hack/memguard.sh share), and outside one
+// they keep the caller's settings.
+func TestReferenceTagsSplitTheBudget(t *testing.T) {
+	needTools(t)
+	w := t.TempDir()
+	bin := t.TempDir()
+	for _, f := range []string{"test-reference-tags.sh", "memguard.sh"} {
+		b, err := os.ReadFile(filepath.Join(moduleRoot, "hack", f))
+		if err != nil {
+			t.Fatal(err)
+		}
+		write(t, filepath.Join(w, "hack", f), string(b), 0o755)
+	}
+	for _, tag := range []string{"a", "b", "c", "d"} {
+		write(t, filepath.Join(w, "p"+tag, "x.go"), "//go:build sxir_"+tag+"\n\npackage p"+tag+"\n", 0o644)
+	}
+	write(t, filepath.Join(bin, "go"), `#!/bin/sh
+[ "$1" = test ] || exit 0
+tag=; p=
+for f in $GOFLAGS; do case $f in -tags=*) tag=${f#-tags=} ;; -p=*) p=$f ;; esac; done
+echo "$tag $p $GOMAXPROCS $SXIR_CPU_BUDGET" >> "$LOG"
+`, 0o755)
+	base := slices.DeleteFunc(inheritedEnv(), func(kv string) bool {
+		return strings.HasPrefix(kv, "SXIR_") || strings.HasPrefix(kv, "GOFLAGS=") || strings.HasPrefix(kv, "GOMAXPROCS=") || strings.HasPrefix(kv, "TAG_JOBS=")
+	})
+	for i, kv := range base {
+		if strings.HasPrefix(kv, "PATH=") {
+			base[i] = "PATH=" + bin + string(os.PathListSeparator) + strings.TrimPrefix(kv, "PATH=")
+		}
+	}
+	run := func(vars ...string) []string {
+		t.Helper()
+		log := filepath.Join(t.TempDir(), "log")
+		env := append(append(base[:len(base):len(base)], "LOG="+log, "GOFLAGS=-exec=/x/memguard-1-exec -p=3", "GOMAXPROCS=4"), vars...)
+		if out, err := runIn(t, w, env, "sh", filepath.Join(w, "hack", "test-reference-tags.sh")); err != nil {
+			t.Fatalf("%v: %v\n%s", vars, err, out)
+		}
+		b, _ := os.ReadFile(log)
+		lines := strings.Split(strings.TrimSpace(string(b)), "\n")
+		slices.Sort(lines)
+		return lines
+	}
+	for _, c := range []struct {
+		vars []string
+		want string // per tag: -p, GOMAXPROCS and budget
+	}{
+		{[]string{"SXIR_CPU_BUDGET=14"}, "-p=1 3 3"},
+		{[]string{"SXIR_CPU_BUDGET=14", "TAG_JOBS=2"}, "-p=1 6 7"},
+		{nil, "-p=3 4 "},
+	} {
+		var want []string
+		for _, tag := range []string{"a", "b", "c", "d"} {
+			want = append(want, strings.TrimRight("sxir_"+tag+" "+c.want, " "))
+		}
+		got := run(c.vars...)
+		for i := range got {
+			got[i] = strings.TrimRight(got[i], " ")
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("%v: the tags ran with\n%s\nwant\n%s", c.vars, strings.Join(got, "\n"), strings.Join(want, "\n"))
+		}
+	}
+}

@@ -388,9 +388,10 @@ func collectSettings(root, work string) ([]metrics.Metric, error) {
 		return nil, err
 	}
 	subjects = append(subjects, w)
-	// The workers and the go builds that they start share this process's GOMAXPROCS, which the CPU
-	// budget of the scripts sets: a worker generates in this process and builds its probe with -p 1
-	// and its share of the threads, so that all of them together keep at most GOMAXPROCS threads busy.
+	// The workers follow this process's GOMAXPROCS, which the CPU budget of the scripts sets: a
+	// worker generates in this process, within GOMAXPROCS, and builds its probe with -p 1 and its
+	// share of GOMAXPROCS, so the builds together keep at most GOMAXPROCS threads busy, and the part
+	// as a whole at most about twice that while generations and builds overlap.
 	procs := runtime.GOMAXPROCS(0)
 	workers := max(procs/2, 1)
 	buildEnv := []string{"GOMAXPROCS=" + strconv.Itoa(max(procs/workers, 1))}
