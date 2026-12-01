@@ -358,6 +358,11 @@ type grammar struct {
 	// before them (chunkRatio); the library clears that growth with this mask, so that the setting adds
 	// no test to the allocation, and with -1 the chunks stay at their fixed size.
 	FixedMatchChunks int
+	// EagerInputCount is set when the parser was generated with the optimization lazy-input-count
+	// off: a parse in code points under the default compute budget counts the code points of its input
+	// before it starts (inputUnits) instead of when its units pass the budget of a lower bound
+	// (lazyInputUnits).
+	EagerInputCount bool
 	// MaxDepth is the default maximum nesting of recursive rule calls.
 	maxDepth int
 	// features are the features the generator found for the parser, with featureWitnessed, when the
@@ -561,6 +566,11 @@ type parseOptions struct {
 	// furthest position the parse demands.
 	unitsAdaptive bool
 	unitsCtx      context.Context
+	// eagerCount is grammar.EagerInputCount. lazyCount is the input of a parse under the default
+	// compute budget whose code points it has not counted: the budget is that of a lower bound of
+	// them until the units pass it (lazyInputUnits).
+	eagerCount bool
+	lazyCount  string
 	// computeOut receives the units that the parse spent (WithComputeReport).
 	computeOut *uint64
 	// observe selects the observation of the parse (trace.go).
@@ -604,7 +614,7 @@ func ResolveOptions(g *grammar, opts []sxirruntime.ParseOption) (parseOptions, e
 // resolveEntryOptions is ResolveOptions for the entry points of a stream if streaming is set, which
 // alone accept the diagnostic options.
 func resolveEntryOptions(g *grammar, opts []sxirruntime.ParseOption, streaming bool) (parseOptions, error) {
-	o := parseOptions{controls: !g.NoBudgetControls, streaming: streaming}
+	o := parseOptions{controls: !g.NoBudgetControls, streaming: streaming, eagerCount: g.EagerInputCount}
 	if len(opts) == 0 {
 		o.maxDepth = g.maxDepth
 		return o, nil
@@ -729,19 +739,33 @@ func resolveInput(n uint64) uint64 {
 
 // prepareText is prepareOptions for the input text of a batch parse or a Document. It rejects a text
 // longer than the Input limit before any work: O(1), unless the byte length passes the limit in CodePoints,
-// where the count of code points decides.
+// where the count of code points decides. A text whose UTF-8 encoding is longer than maxInputUnits
+// bytes fails in either unit, since offsets into it are int32 as positions are: in the Bytes unit
+// that is the Input limit, and in code points the error names the encoding.
 func prepareText(o parseOptions, text string) parseOptions {
-	if !o.prepared {
-		max := resolveInput(o.limits.Input)
-		n := uint64(len(text))
-		if n > max && o.unit == sxirinput.CodePoints {
-			n = uint64(utf8.RuneCountInString(text))
-		}
-		if n > max {
-			panic(fatal{err: &sxirruntime.LimitError{Kind: sxirruntime.LimitInput, Limit: max, Requested: n}})
-		}
+	if o.prepared {
+		return prepareOptions(o, 0, false)
 	}
-	return prepareOptions(o, inputUnits(text, o.unit), false)
+	max := resolveInput(o.limits.Input)
+	n := uint64(len(text))
+	if n > maxInputUnits && o.unit == sxirinput.CodePoints {
+		panic(fatal{err: &sxirruntime.LimitError{Kind: sxirruntime.LimitInput, Limit: maxInputUnits, Requested: n, Encoding: "UTF-8"}})
+	}
+	if n > max && o.unit == sxirinput.CodePoints {
+		n = uint64(utf8.RuneCountInString(text))
+	}
+	if n > max {
+		panic(fatal{err: &sxirruntime.LimitError{Kind: sxirruntime.LimitInput, Limit: max, Requested: n}})
+	}
+	if o.unit == sxirinput.Bytes || o.eagerCount || o.limits.Compute != 0 || !o.controls {
+		return prepareOptions(o, inputUnits(text, o.unit), false)
+	}
+	n, lazy := lazyInputUnits(text)
+	o = prepareOptions(o, n, false)
+	if lazy {
+		o.lazyCount = text
+	}
+	return o
 }
 
 // prepareUnits is prepareText for an input whose length n in its position unit is known, such as
@@ -807,16 +831,12 @@ func parseResolvedSpend(r *Rule, input string, o parseOptions) (n *sxirvalue.Nod
 	p.Expectations = o.expectations
 	p.setControl(o.control)
 	o.control.attachMemory(p)
-	p.Observation = newObservation(&o.observe, &p.Silent, nil)
+	p.Observation = newObservation(&o.observe, p, nil)
 	p.setTracking()
 	p.setDeferMemo()
 	p.startMissing(o)
 	p.MaxDepth = o.maxDepth
-	if o.unit == sxirinput.Bytes {
-		p.unit, p.bs, p.n = sxirinput.Bytes, input, len(input)
-	} else {
-		p.setSource(input, !r.Novalue)
-	}
+	p.setSource(input, o.unit)
 	p.memo.sparse = p.memo.stride > 64 && p.n > 1024
 	p.Control.Check()
 	p.startUnits(o)
@@ -844,8 +864,9 @@ func parseResolvedSpend(r *Rule, input string, o parseOptions) (n *sxirvalue.Nod
 // capture frames and slots are private scratch, and node text slices the input string.
 var ppool sync.Pool
 
-// release ends the parse's observation, clears the parser and returns it to ppool, keeping decoded
-// input, memo storage, capture scratch and construction stacks within their retention bounds.
+// release ends the parse's observation, clears the parser and returns it to ppool, keeping the
+// storage of the position index, memo storage, capture scratch and construction stacks within their
+// retention bounds.
 func (p *Parser) release() {
 	p.Observation.release()
 	if !scratchPools {
@@ -865,15 +886,16 @@ func (p *Parser) release() {
 	if nodeFrameScratch && (frames.frames != nil || frames.slots != nil) {
 		frames.reset()
 	}
-	in, offs := p.In[:0], p.offs[:0]
-	if cap(in) > 1<<20 { // do not keep the buffers of a large input for every later parse
-		in, offs = nil, nil
-	}
+	p.idx.release()
 	memo := memoTable{slots: m.slots[:0], chunks: m.chunks, firstCalls: m.firstCalls}
 	if discardMemo {
 		memo = memoTable{}
 	}
-	*p = Parser{In: in, offs: offs, exp: p.exp[:0], arena: p.arena[:0], KidStack: p.KidStack[:0],
+	decInv := p.decInv[:0]
+	if cap(decInv) > 1<<16 {
+		decInv = nil
+	}
+	*p = Parser{idx: p.idx, decInv: decInv, exp: p.exp[:0], arena: p.arena[:0], KidStack: p.KidStack[:0],
 		Trail: p.Trail[:0], saved: p.saved[:0], memo: memo, captureScratch: frames}
 	ppool.Put(p)
 }
@@ -949,20 +971,30 @@ type Parser struct {
 	obsGuard []int32
 	seedSeq  uint64
 	unit     sxirinput.PositionUnit
-	In       []rune // code points (CodePoints)
-	bs       string // the input (Bytes)
-	n        int    // input length in units
-	// src and offs give token text without copying in CodePoints mode: offs[i] is the byte offset
-	// of code point i (len(in)+1 entries). For invalid UTF-8, offs is nil until the first text
-	// replaces src by the decoded input (with U+FFFD substituted) and builds its table; decoded
-	// records that this was tried. A valid source too large for int32 offsets (offsLimit) keeps
-	// src with offs nil, and its first text builds the table wide of int offsets instead, so text
-	// stays constant-cost at any size.
-	src     string
-	offs    []int32
-	wide    []int
-	decoded bool
-	Pos     int
+	// Src is the input, read in place: the position and every place the parse keeps (marks, memo
+	// keys, records, the farthest failure, examined ends) are byte offsets into it. In the Bytes unit
+	// an offset is its position; in code points the parse converts the offsets that it reports
+	// (positions, pos_index.go). Src is empty in a stream, which reads its window, and in a parse of a
+	// Document in code points, which reads In.
+	Src string
+	// In holds the code points of the text of a Document in code points (document_text.go), which a
+	// parse of it reads: its offsets are positions.
+	In []rune
+	n  int // input length in offsets
+	// WideMask is -1 in the Bytes unit and 0 in code points, so that a character of size bytes is
+	// 1 + (size-1)&WideMask units wide in the position unit (width), without a branch.
+	WideMask int
+	// posFast is the offset below which every offset is its own position: the end of the ASCII
+	// prefix that the index has found in code points (posIndex.ascii), and math.MaxInt where offsets
+	// are positions.
+	posFast int
+	idx     posIndex
+	// dec is the input with U+FFFD for each invalid byte, which the first text of a range of invalid
+	// UTF-8 in code points builds (decodedText), and decInv the number of invalid bytes before each
+	// block of the index.
+	dec    string
+	decInv []int32
+	Pos    int
 
 	MaxDepth int           // invocation-local maximum nesting
 	Depth    int           // nesting of recursive rule calls
@@ -1132,7 +1164,7 @@ func (p *Parser) documentTouch(end int) {
 // examined when it failed: the input up to its first unit that differs, or the end of the input.
 func (p *Parser) documentTouchLiteral(text string) {
 	k := 0
-	for k < len(text) && p.Pos+k < p.n && p.bs[p.Pos+k] == text[k] {
+	for k < len(text) && p.Pos+k < p.n && p.Src[p.Pos+k] == text[k] {
 		k++
 	}
 	p.documentTouch(p.Pos + k + 1)
@@ -1595,7 +1627,7 @@ func (p *Parser) NewTerminalOrdinary(start int, text string) *sxirvalue.Node {
 	}
 	n := &p.nodeSlab[0]
 	p.nodeSlab = p.nodeSlab[1:]
-	*D(n) = Data{Kind: valueimpl.MatchKind, Start: int32(start), End: int32(p.Pos), Text: text, Terminal: true, Fresh: true, Mark: p.gen}
+	*D(n) = Data{Kind: valueimpl.MatchKind, Start: p.at(start), End: p.at(p.Pos), Text: text, Terminal: true, Fresh: true, Mark: p.gen}
 	return n
 }
 
@@ -1616,7 +1648,7 @@ func (p *Parser) NewBranchOrdinary(kind *valueimpl.Kind, start int, children []*
 	}
 	n := &p.nodeSlab[0]
 	p.nodeSlab = p.nodeSlab[1:]
-	*D(n) = Data{Kind: kind, Start: int32(start), End: int32(p.Pos), Children: children, Fresh: true, Mark: p.gen}
+	*D(n) = Data{Kind: kind, Start: p.at(start), End: p.at(p.Pos), Children: children, Fresh: true, Mark: p.gen}
 	return n
 }
 
@@ -1955,95 +1987,87 @@ func (p *Parser) SetCapture(slot int, v *sxirvalue.Node) {
 	p.Frame.Vals[slot] = v
 }
 
-// offsLimit is the largest source whose offset table holds int32 offsets; a variable so that
-// tests can exercise the wide table without gigabytes of input.
-var offsLimit = 1<<31 - 1
-
-// setSource decodes the input s into code points and, if s is valid UTF-8, records the offset
-// table for token text (prepareCodePoints, a U+FFFD that decodes from three bytes is valid). With
-// offsets unset, as for a recognition, which takes token text only where a predicate reads it, the
-// table is not built: the first text builds it (decodeSource), as the engine's recognition does.
-func (p *Parser) setSource(s string, offsets bool) {
-	n := utf8.RuneCountInString(s)
-	// The buffers of a parser used before are reused (the typed library keeps parsers).
-	if cap(p.In) >= n {
-		p.In = p.In[:n]
-	} else {
-		p.In = make([]rune, n)
-	}
-	p.n = n
-	tabled := (offsets || !lazyOffsets) && len(s) <= offsLimit
-	offs := p.offs[:0]
-	if !tabled {
-		// An empty table keeps the buffer of an earlier parse for the first text (decodeSource).
-		p.offs, offs = offs, nil
-	} else if cap(offs) >= n+1 {
-		offs = offs[:n+1]
-	} else {
-		offs = make([]int32, n+1)
-	}
-	valid := prepareCodePoints(s, p.In, offs)
-	p.decoded, p.wide = false, nil
-	if !valid {
-		p.src, p.offs = "", p.offs[:0]
+// setSource makes s the input of p in the position unit u, read in place.
+func (p *Parser) setSource(s string, u sxirinput.PositionUnit) {
+	p.unit, p.Src, p.n, p.In, p.dec, p.decInv = u, s, len(s), p.In[:0], "", p.decInv[:0]
+	if u == sxirinput.Bytes {
+		p.WideMask, p.posFast = -1, math.MaxInt
 		return
 	}
-	p.src = s
-	if tabled {
-		p.offs = offs
-	}
+	p.WideMask = 0
+	p.idx.reset(s)
+	p.posFast = p.idx.ascii
 }
 
 // useDocumentInput sets the input of p, a parser of the Document d, to the text of d as d keeps it
-// (document_text.go): a parse of a Document decodes nothing, as setSource would the whole text. The
-// parse only reads it; the next edit splices it.
+// (document_text.go): a parse of a Document decodes nothing. The parse only reads it; the next edit
+// splices it.
 func (p *Parser) useDocumentInput(d *documentState) {
 	if d.unit == sxirinput.Bytes {
-		p.unit, p.bs, p.n, p.In = sxirinput.Bytes, d.text, len(d.text), p.In[:0]
+		p.setSource(d.text, sxirinput.Bytes)
 		return
 	}
 	// Text takes token text from the chunks of d (documentState.textOf).
-	p.In, p.n, p.src, p.offs, p.wide, p.decoded = d.in, len(d.in), "", nil, nil, true
+	p.unit, p.Src, p.In, p.n, p.WideMask, p.posFast = d.unit, "", d.in, len(d.in), 0, math.MaxInt
 }
 
-// decodeSource builds the offset table of a code-point input that setSource prepared without one: a
-// recognition's input, or one containing invalid UTF-8, whose source it replaces by the decoded text,
-// so that text slices it like a valid source. It runs once, on the first text, and costs the length
-// of the input; a recognition that takes no text never pays it. It reuses the table's buffer of an
-// earlier parse.
-func (p *Parser) decodeSource() {
-	s := p.src
-	if s == "" {
-		s = p.detachedText(0, p.n)
+// position returns the position of the offset off, a character boundary of the input or its end.
+func (p *Parser) position(off int) int {
+	if off < p.posFast {
+		return off
 	}
-	wide := len(s) > offsLimit
-	var offs []int32
-	var woffs []int
-	if wide {
-		woffs = make([]int, 0, p.n+1)
-	} else if cap(p.offs) >= p.n+1 {
-		offs = p.offs[:0]
-	} else {
-		offs = make([]int32, 0, p.n+1)
-	}
-	for off := 0; off < len(s); {
-		_, size := utf8.DecodeRuneInString(s[off:])
-		if wide {
-			woffs = append(woffs, off)
-		} else {
-			offs = append(offs, int32(off))
-		}
-		off += size
-	}
-	// An interrupted decoding leaves the parser untouched, so the next text retries it.
-	if wide {
-		p.src, p.wide, p.decoded = s, append(woffs, len(s)), true
-		return
-	}
-	p.src, p.offs, p.decoded = s, append(offs, int32(len(s))), true
+	return p.positionSlow(off)
 }
 
-// Peek returns the character at the current position and its size in units.
+// at is position for the fields of a node.
+func (p *Parser) at(off int) int32 {
+	if off < p.posFast {
+		return int32(off)
+	}
+	return int32(p.positionSlow(off))
+}
+
+func (p *Parser) positionSlow(off int) int {
+	if off > len(p.Src) {
+		// An examined end past the input counts the end of the input as the unit at its position.
+		return p.positionSlow(len(p.Src)) + off - len(p.Src)
+	}
+	n := p.idx.position(off)
+	p.posFast = p.idx.ascii
+	return n
+}
+
+// offsetOf returns the offset of the position pos, at most the length of the input in its unit.
+func (p *Parser) offsetOf(pos int) int {
+	if pos < p.posFast {
+		return pos
+	}
+	off := p.idx.offset(pos)
+	p.posFast = p.idx.ascii
+	return off
+}
+
+// unitMask returns the WideMask of the position unit u.
+func unitMask(u sxirinput.PositionUnit) int {
+	if u == sxirinput.Bytes {
+		return -1
+	}
+	return 0
+}
+
+// width returns the units of a character of size bytes in the position unit.
+func (p *Parser) width(size int) uint64 { return uint64(1 + (size-1)&p.WideMask) }
+
+// unitsIn returns the units of the input in [start, end) in the position unit: its characters in
+// code points read in place, as decoding counts them, and its offsets otherwise.
+func (p *Parser) unitsIn(start, end int) uint64 {
+	if end <= p.posFast {
+		return uint64(end - start)
+	}
+	return uint64(utf8.RuneCountInString(p.Src[start:end]))
+}
+
+// Peek returns the character at the current position and its size in offsets.
 func (p *Parser) Peek() (rune, int, bool) {
 	if p.Stream != nil {
 		return p.streamPeek()
@@ -2052,26 +2076,28 @@ func (p *Parser) Peek() (rune, int, bool) {
 		p.documentTouch(p.Pos + 1)
 		return 0, 0, false
 	}
-	if p.unit == sxirinput.Bytes {
-		if c := p.bs[p.Pos]; c < utf8.RuneSelf {
-			p.documentTouch(p.Pos + 1)
-			return rune(c), 1, true
-		}
-		r, size := utf8.DecodeRuneInString(p.bs[p.Pos:])
-		if p.track {
-			p.documentTouch(decodedEnd(p.bs[p.Pos:], p.Pos, size))
-		}
-		return r, size, true
+	if len(p.In) != 0 {
+		p.documentTouch(p.Pos + 1)
+		return p.In[p.Pos], 1, true
 	}
-	p.documentTouch(p.Pos + 1)
-	return p.In[p.Pos], 1, true
+	if c := p.Src[p.Pos]; c < utf8.RuneSelf {
+		p.documentTouch(p.Pos + 1)
+		return rune(c), 1, true
+	}
+	r, size := utf8.DecodeRuneInString(p.Src[p.Pos:])
+	if p.track {
+		p.documentTouch(decodedEnd(p.Src[p.Pos:], p.Pos, size))
+	}
+	return r, size, true
 }
 
-// NextOrdinary is PeekOrdinary with the common case, a code-point input, written so that the
-// compiler inlines it (the named results keep it within the inlining budget).
+// NextOrdinary is PeekOrdinary with the common case, an ASCII character read in place, written so
+// that the compiler inlines it (the named results keep it within the inlining budget).
 func (p *Parser) NextOrdinary() (r rune, size int, ok bool) {
-	if p.Pos < len(p.In) {
-		return p.In[p.Pos], 1, true
+	if p.Pos < len(p.Src) {
+		if c := p.Src[p.Pos]; c < utf8.RuneSelf {
+			return rune(c), 1, true
+		}
 	}
 	r, size, ok = p.PeekOrdinary()
 	return
@@ -2085,14 +2111,14 @@ func (p *Parser) PeekOrdinary() (rune, int, bool) {
 	if p.Pos >= p.n {
 		return 0, 0, false
 	}
-	if p.unit == sxirinput.Bytes {
-		if c := p.bs[p.Pos]; c < utf8.RuneSelf {
-			return rune(c), 1, true
-		}
-		r, size := utf8.DecodeRuneInString(p.bs[p.Pos:])
-		return r, size, true
+	if len(p.In) != 0 {
+		return p.In[p.Pos], 1, true
 	}
-	return p.In[p.Pos], 1, true
+	if c := p.Src[p.Pos]; c < utf8.RuneSelf {
+		return rune(c), 1, true
+	}
+	r, size := utf8.DecodeRuneInString(p.Src[p.Pos:])
+	return r, size, true
 }
 
 // HasChar reports whether the input at the position begins with the character want, compared as a
@@ -2113,36 +2139,33 @@ func (p *Parser) HasCharTraced(want rune, fold bool) bool {
 	return ok
 }
 
-// HasCharOrdinary is HasChar in an ordinary parse, with the common case, a
-// code-point input, written so that the compiler inlines it.
+// HasCharOrdinary is HasChar in an ordinary parse, with the common case, an ASCII character
+// compared with the input in place, written so that the compiler inlines it: the byte at the
+// position is the character if it is want, and begins another character otherwise.
 //
 // HasCharOrdinary is for generated parsers; not a stable API.
 func (p *Parser) HasCharOrdinary(want rune, fold bool) bool {
-	if p.Pos < len(p.In) && !fold {
-		return p.In[p.Pos] == want
+	if p.Pos < len(p.Src) && !fold && want < utf8.RuneSelf {
+		return p.Src[p.Pos] == byte(want)
 	}
 	return p.hasCharOrdinarySlow(want, fold)
 }
 
-// hasCharOrdinarySlow is HasCharOrdinary for a folded character or past the decoded input, kept out
-// of it so that the common case inlines into the generated code.
+// hasCharOrdinarySlow is HasCharOrdinary for a folded or multi-byte character, past the input read in
+// place or in another input, kept out of it so that the common case inlines into the generated code.
 //
 //go:noinline
 func (p *Parser) hasCharOrdinarySlow(want rune, fold bool) bool {
-	if p.Pos < len(p.In) {
-		r := p.In[p.Pos]
-		return r == want || foldASCIIRune(r) == want
-	}
 	_, _, ok := p.compareChar(want, fold)
 	return ok
 }
 
 // MatchChar compares the character want of a literal with the input at the position, as a literal
 // compares each of its characters (spec/runtime/documents.md#reuse-model, Slots), and returns its
-// size in units if it matches. In code points it reads the character at the position. In bytes it
-// compares the UTF-8 encoding of want with the input byte by byte and stops at the first byte that
-// differs: no character that begins with other bytes can be want, so the bytes after it are not
-// examined, and a stream reads none of them. U+FFFD also matches one invalid byte, which only
+// size in offsets if it matches. Where it reads code points (a stream or a Document in code points)
+// it reads the character at the position. On UTF-8 input it compares the UTF-8 encoding of want with
+// the input byte by byte and stops at the first byte that differs: no character that begins with
+// other bytes can be want, so the bytes after it are not examined, and a stream reads none of them. U+FFFD also matches one invalid byte, which only
 // decoding tells, so it decodes the character. With fold, want is folded (foldASCIIRune) and an
 // ASCII letter of the input matches it in either case.
 //
@@ -2172,7 +2195,7 @@ func (p *Parser) matchCharOrdinary(want rune, fold bool) (int, bool) {
 // compareChar is MatchChar without recording: it returns the size of the character if it matches,
 // and the end of the input that the comparison examined.
 func (p *Parser) compareChar(want rune, fold bool) (size, end int, ok bool) {
-	if p.unit != sxirinput.Bytes || want == utf8.RuneError {
+	if !p.bytesInput() || want == utf8.RuneError {
 		got, size, end, ok := p.decodeChar()
 		if !ok || got != want && !(fold && foldASCIIRune(got) == want) {
 			return 0, end, false
@@ -2214,18 +2237,27 @@ func (p *Parser) decodeChar() (r rune, size, end int, ok bool) {
 	if p.Pos >= p.n {
 		return 0, 0, p.Pos + 1, false
 	}
-	if p.unit != sxirinput.Bytes {
+	if len(p.In) != 0 {
 		return p.In[p.Pos], 1, p.Pos + 1, true
 	}
-	if c := p.bs[p.Pos]; c < utf8.RuneSelf {
+	if c := p.Src[p.Pos]; c < utf8.RuneSelf {
 		return rune(c), 1, p.Pos + 1, true
 	}
-	r, size = utf8.DecodeRuneInString(p.bs[p.Pos:])
-	return r, size, decodedEnd(p.bs[p.Pos:], p.Pos, size), true
+	r, size = utf8.DecodeRuneInString(p.Src[p.Pos:])
+	return r, size, decodedEnd(p.Src[p.Pos:], p.Pos, size), true
 }
 
-// inputByte returns the byte at position i of a byte input, loading a stream up to it, without
-// charging.
+// bytesInput reports whether the parse reads UTF-8 bytes: in place, or from the window of a stream
+// in Bytes; otherwise it reads code points (In, or the window of a stream in code points).
+func (p *Parser) bytesInput() bool {
+	if p.Stream != nil {
+		return p.unit == sxirinput.Bytes
+	}
+	return len(p.In) == 0
+}
+
+// inputByte returns the byte at offset i of a byte input (bytesInput), loading a stream up to it,
+// without charging.
 func (p *Parser) inputByte(i int) (byte, bool) {
 	if s := p.Stream; s != nil {
 		if i < s.base || !p.streamFill(i+1) {
@@ -2236,7 +2268,7 @@ func (p *Parser) inputByte(i int) (byte, bool) {
 	if i >= p.n {
 		return 0, false
 	}
-	return p.bs[i], true
+	return p.Src[i], true
 }
 
 // unitLen is str.len: the length of s in the position unit. It counts the bytes of s in either unit
@@ -2286,21 +2318,18 @@ func slicesEqual(a, b []ExpID) bool {
 	return true
 }
 
+// Text returns the text of the input from the offset start to end. In code points read in place it is
+// the slice of the input where the range is valid UTF-8, and its decoding, with U+FFFD for each
+// invalid byte, elsewhere; in Bytes the bytes as they are.
 func (p *Parser) Text(start, end int) string {
 	if p.Stream != nil {
 		return p.streamText(start, end)
 	}
-	if p.unit == sxirinput.Bytes {
-		return p.bs[start:end]
-	}
-	if len(p.offs) == 0 && !p.decoded {
-		p.decodeSource()
-	}
-	if len(p.offs) != 0 {
-		return p.src[p.offs[start]:p.offs[end]]
-	}
-	if p.wide != nil {
-		return p.src[p.wide[start]:p.wide[end]]
+	if len(p.In) == 0 {
+		if end <= p.posFast || p.idx.valid(start, end) {
+			return p.Src[start:end]
+		}
+		return p.decodedText(start, end)
 	}
 	if d := p.Document; d != nil && d.chunks != nil {
 		s, copied := d.textOf(start, end)
@@ -2315,8 +2344,10 @@ func (p *Parser) Text(start, end int) string {
 
 type fatal struct{ err error }
 
+// MakeError returns the syntax error at the offset pos with the expectations expected, at its position,
+// line and column.
 func (p *Parser) MakeError(pos int, expected []ExpID) *sxirvalue.SyntaxError {
-	e := &sxirvalue.SyntaxError{Pos: pos}
+	e := &sxirvalue.SyntaxError{}
 	for _, x := range expected {
 		if x == ExpFar {
 			continue
@@ -2330,22 +2361,24 @@ func (p *Parser) MakeError(pos int, expected []ExpID) *sxirvalue.SyntaxError {
 	sortExpectedEntries(e.Expected)
 	p.chargeError(e)
 	if p.Stream != nil {
+		e.Pos = pos
 		e.Line, e.Col = p.streamLineCol(pos)
 		return e
 	}
-	// Look the line up in a table of line starts, built on the first error, instead of scanning
-	// from the start of the input for each error.
+	// Look the line up in a table of the offsets of line starts, built on the first error, instead of
+	// scanning from the start of the input for each error.
 	if p.lines == nil {
 		p.lines = append(p.lines, 0)
 		for i := 0; i < p.n; i++ {
-			if p.unit == sxirinput.Bytes && p.bs[i] == '\n' || p.unit == sxirinput.CodePoints && p.In[i] == '\n' {
+			if len(p.In) != 0 && p.In[i] == '\n' || len(p.In) == 0 && p.Src[i] == '\n' {
 				p.lines = append(p.lines, i+1)
 			}
 		}
 	}
-	pos = min(pos, p.n)
-	i := sort.SearchInts(p.lines, pos+1)
-	e.Line, e.Col = i, pos-p.lines[i-1]+1
+	e.Pos = p.position(pos)
+	off := min(pos, p.n)
+	i := sort.SearchInts(p.lines, off+1)
+	e.Line, e.Col = i, p.position(off)-p.position(p.lines[i-1])+1
 	p.Control.Check()
 	return e
 }
@@ -2580,7 +2613,7 @@ func (p *Parser) AttachCaptures(v *sxirvalue.Node, names []string, f *CaptureFra
 		return v
 	}
 	if wrap {
-		v = p.buildNode(Data{Kind: valueimpl.SeqKind, Start: int32(start), End: int32(end), Children: append(p.Nodes(1)[:0], v), Fresh: true})
+		v = p.buildNode(Data{Kind: valueimpl.SeqKind, Start: p.at(start), End: p.at(end), Children: append(p.Nodes(1)[:0], v), Fresh: true})
 	}
 	if D(v).Fields == nil {
 		D(v).Fields = p.fields(len(names))
@@ -2649,7 +2682,7 @@ func (p *Parser) shapeTuple(s Shaper, v *sxirvalue.Node, start int) *sxirvalue.N
 		kids = p.Nodes(1)
 		kids[0] = v
 	}
-	return p.buildNode(Data{Kind: valueimpl.SeqKind, Start: int32(start), End: int32(p.Pos), Children: kids, Fresh: true})
+	return p.buildNode(Data{Kind: valueimpl.SeqKind, Start: p.at(start), End: p.at(p.Pos), Children: kids, Fresh: true})
 }
 
 // one returns the one element of the result v.
@@ -2680,7 +2713,7 @@ func (p *Parser) ShapeSingle(s Shaper, v *sxirvalue.Node, start int) (*sxirvalue
 func (p *Parser) ShapeCapture(s Shaper, v *sxirvalue.Node, start int) *sxirvalue.Node {
 	v, ok := p.ShapeSingle(s, v, start)
 	if !ok {
-		v = p.buildNode(Data{Kind: valueimpl.SeqKind, Start: int32(start), End: int32(p.Pos), Fresh: true})
+		v = p.buildNode(Data{Kind: valueimpl.SeqKind, Start: p.at(start), End: p.at(p.Pos), Fresh: true})
 	}
 	return v
 }
@@ -2709,7 +2742,7 @@ func (p *Parser) MatchLiteral(rs []rune, text string, desc ExpID, build bool) (*
 		return p.streamMatchLiteral(rs, text, desc, build)
 	}
 	start := p.Pos
-	if p.unit == sxirinput.Bytes {
+	if len(p.In) == 0 {
 		if !p.hasLiteralPrefix(text) {
 			if p.track {
 				p.documentTouchLiteral(text)
@@ -2732,7 +2765,7 @@ func (p *Parser) MatchLiteral(rs []rune, text string, desc ExpID, build bool) (*
 	if !build {
 		return nil, true
 	}
-	return p.buildNode(Data{Kind: valueimpl.MatchKind, Start: int32(start), End: int32(p.Pos), Text: p.LiteralText(start, text), Terminal: true, Fresh: true}), true
+	return p.buildNode(Data{Kind: valueimpl.MatchKind, Start: p.at(start), End: p.at(p.Pos), Text: p.LiteralText(start, text), Terminal: true, Fresh: true}), true
 }
 
 // MatchLiteralFold is MatchLiteral for a case-insensitive literal. rs is the literal with each ASCII
@@ -2753,7 +2786,7 @@ func (p *Parser) MatchLiteralFold(rs []rune, desc ExpID, build bool) (*sxirvalue
 	if !build {
 		return nil, true
 	}
-	return p.buildNode(Data{Kind: valueimpl.MatchKind, Start: int32(start), End: int32(p.Pos), Text: p.Text(start, p.Pos), Terminal: true, Fresh: true}), true
+	return p.buildNode(Data{Kind: valueimpl.MatchKind, Start: p.at(start), End: p.at(p.Pos), Text: p.Text(start, p.Pos), Terminal: true, Fresh: true}), true
 }
 
 // MatchLiteralFoldOrdinary is MatchLiteralFold in an ordinary parse.
@@ -2770,7 +2803,7 @@ func (p *Parser) MatchLiteralFoldOrdinary(rs []rune, desc ExpID, build bool) (*s
 	if !build {
 		return nil, true
 	}
-	return p.NewNodeOrdinary(Data{Kind: valueimpl.MatchKind, Start: int32(start), End: int32(p.Pos), Text: p.Text(start, p.Pos), Terminal: true, Fresh: true}), true
+	return p.NewNodeOrdinary(Data{Kind: valueimpl.MatchKind, Start: p.at(start), End: p.at(p.Pos), Text: p.Text(start, p.Pos), Terminal: true, Fresh: true}), true
 }
 
 // foldASCIIRune maps A-Z to a-z and leaves every other rune as it is.
@@ -2801,7 +2834,7 @@ func (p *Parser) matchReplacementLiteral(rs []rune, text string, desc ExpID, bui
 	if !build {
 		return nil, true
 	}
-	return p.buildNode(Data{Kind: valueimpl.MatchKind, Start: int32(start), End: int32(p.Pos), Text: p.LiteralText(start, text), Terminal: true, Fresh: true}), true
+	return p.buildNode(Data{Kind: valueimpl.MatchKind, Start: p.at(start), End: p.at(p.Pos), Text: p.LiteralText(start, text), Terminal: true, Fresh: true}), true
 }
 
 // MatchLiteralOrdinary is MatchLiteral in an ordinary parse.
@@ -2810,8 +2843,8 @@ func (p *Parser) MatchLiteralOrdinary(rs []rune, text string, desc ExpID, build 
 		return p.streamMatchLiteral(rs, text, desc, build)
 	}
 	start := p.Pos
-	if p.unit == sxirinput.Bytes {
-		if !strings.HasPrefix(p.bs[p.Pos:], text) {
+	if len(p.In) == 0 {
+		if !strings.HasPrefix(p.Src[p.Pos:], text) {
 			return p.matchReplacementLiteral(rs, text, desc, build)
 		}
 		p.Pos += len(text)
@@ -2828,7 +2861,7 @@ func (p *Parser) MatchLiteralOrdinary(rs []rune, text string, desc ExpID, build 
 	if !build {
 		return nil, true
 	}
-	return p.NewNodeOrdinary(Data{Kind: valueimpl.MatchKind, Start: int32(start), End: int32(p.Pos), Text: p.LiteralText(start, text), Terminal: true, Fresh: true}), true
+	return p.NewNodeOrdinary(Data{Kind: valueimpl.MatchKind, Start: p.at(start), End: p.at(p.Pos), Text: p.LiteralText(start, text), Terminal: true, Fresh: true}), true
 }
 
 // MatchAnyOrdinary is MatchAny in an ordinary parse.
@@ -2857,7 +2890,7 @@ func (p *Parser) Single(size int, build bool) (*sxirvalue.Node, bool) {
 	if !build {
 		return nil, true
 	}
-	return p.buildNode(Data{Kind: valueimpl.MatchKind, Start: int32(start), End: int32(p.Pos), Text: p.Text(start, p.Pos), Terminal: true, Fresh: true}), true
+	return p.buildNode(Data{Kind: valueimpl.MatchKind, Start: p.at(start), End: p.at(p.Pos), Text: p.Text(start, p.Pos), Terminal: true, Fresh: true}), true
 }
 
 func (p *Parser) Anchor(ok bool, desc ExpID) (*sxirvalue.Node, bool) {
@@ -2876,8 +2909,8 @@ func (p *Parser) AtLineStart() bool {
 	if p.Pos == 0 {
 		return true
 	}
-	if p.unit == sxirinput.Bytes {
-		return p.bs[p.Pos-1] == '\n'
+	if len(p.In) == 0 {
+		return p.Src[p.Pos-1] == '\n'
 	}
 	return p.In[p.Pos-1] == '\n'
 }
@@ -2890,8 +2923,8 @@ func (p *Parser) AtLineStartOrdinary() bool {
 	if p.Pos == 0 {
 		return true
 	}
-	if p.unit == sxirinput.Bytes {
-		return p.bs[p.Pos-1] == '\n'
+	if len(p.In) == 0 {
+		return p.Src[p.Pos-1] == '\n'
 	}
 	return p.In[p.Pos-1] == '\n'
 }
@@ -2920,7 +2953,7 @@ func (p *Parser) AtLineEnd() bool {
 // lineEnd is AtLineEnd without charging and recording. A line feed and a carriage return are one
 // byte each, so in bytes the byte at the position decides it, and no character is decoded.
 func (p *Parser) lineEnd() bool {
-	if p.unit == sxirinput.Bytes {
+	if p.bytesInput() {
 		b, ok := p.inputByte(p.Pos)
 		return !ok || b == '\n' || b == '\r'
 	}
@@ -2953,8 +2986,8 @@ func (p *Parser) AtLineStartBatch() bool {
 	if p.Pos == 0 {
 		return true
 	}
-	if p.unit == sxirinput.Bytes {
-		return p.bs[p.Pos-1] == '\n'
+	if len(p.In) == 0 {
+		return p.Src[p.Pos-1] == '\n'
 	}
 	return p.In[p.Pos-1] == '\n'
 }
@@ -2964,8 +2997,8 @@ func (p *Parser) AtLineStartBatchOrdinary() bool {
 	if p.Pos == 0 {
 		return true
 	}
-	if p.unit == sxirinput.Bytes {
-		return p.bs[p.Pos-1] == '\n'
+	if len(p.In) == 0 {
+		return p.Src[p.Pos-1] == '\n'
 	}
 	return p.In[p.Pos-1] == '\n'
 }
@@ -3049,7 +3082,7 @@ func (p *Parser) RecoverAttr(m, skip matcher, build bool) (*sxirvalue.Node, bool
 //
 // NewErrorNode is for generated parsers; not a stable API.
 func (p *Parser) NewErrorNode(start int, e *sxirvalue.SyntaxError) *sxirvalue.Node {
-	return p.NewNode(Data{Kind: valueimpl.ErrorKind, Start: int32(start), End: int32(p.Pos), Fields: valueimpl.Fields{{Name: "message", Value: e.Error()}}, Fresh: true, Terminal: true})
+	return p.NewNode(Data{Kind: valueimpl.ErrorKind, Start: p.at(start), End: p.at(p.Pos), Fields: valueimpl.Fields{{Name: "message", Value: e.Error()}}, Fresh: true, Terminal: true})
 }
 
 // --- Actions and predicates ---
@@ -3062,8 +3095,9 @@ type evalError struct{ msg string }
 //
 // ActCtx is for generated parsers; not a stable API.
 type ActCtx struct {
-	P            *Parser
-	f            *CaptureFrame
+	P *Parser
+	f *CaptureFrame
+	// start and end are the range of the rule, in positions.
 	start, end   int
 	cbase        int // start of p.Created made by this evaluation
 	Lhs, Rhs, Op any
@@ -3073,10 +3107,17 @@ type ActCtx struct {
 	bs, be int
 }
 
-// UseCtx places the evaluation context in the parser's single context and returns it.
-// Evaluations never nest, and no reference to the context survives one (function values
-// cannot be stored in fields or variables), so one context per parser can be reused.
+// useCtx places the evaluation context c, whose range is in offsets, in the parser's single context
+// with its range in positions, as actions read it, and returns it. Evaluations never nest, and no
+// reference to the context survives one (function values cannot be stored in fields or variables), so
+// one context per parser can be reused.
 func (p *Parser) useCtx(c ActCtx) *ActCtx {
+	c.start, c.end = p.position(c.start), p.position(c.end)
+	return p.useCtxAt(c)
+}
+
+// useCtxAt is useCtx for a context whose range is in positions.
+func (p *Parser) useCtxAt(c ActCtx) *ActCtx {
 	p.ac = c
 	return &p.ac
 }
@@ -3327,19 +3368,20 @@ func (p *Parser) operatorsRuleBuild(r *Rule, a *operatorsRuleAttempt, lhs, rhs *
 	if r.Novalue {
 		return nil
 	}
-	start, end := a.start, p.Pos
+	// The range of the application, in positions: from the start of lhs, a node, or of the operator.
+	start, end := p.position(a.start), p.position(p.Pos)
 	if lhs != nil {
 		start = int(D(lhs).Start)
 	}
 	if a.op.Kind == "postfix" {
-		end = a.end
+		end = p.position(a.end)
 	}
 	l := a.op.Line
 	// The operator's value is its one element, or the node of its tuple, which has the line's
 	// captures.
 	opv, ok := p.ShapeSingle(l.Value, a.v, a.start)
 	if !ok {
-		opv = p.buildNode(Data{Kind: valueimpl.SeqKind, Start: int32(a.start), End: int32(a.end)})
+		opv = p.buildNode(Data{Kind: valueimpl.SeqKind, Start: p.at(a.start), End: p.at(a.end)})
 	}
 	if l.Value.Mode == singleTuple && len(l.Scope) > 0 {
 		opv = p.AttachCaptures(opv, l.Scope, a.frame, a.start, a.end)
@@ -3348,7 +3390,7 @@ func (p *Parser) operatorsRuleBuild(r *Rule, a *operatorsRuleAttempt, lhs, rhs *
 		D(opv).Fresh = false
 	}
 	if l.Action != nil {
-		c := p.useCtx(ActCtx{P: p, f: a.frame, start: start, end: end, cbase: len(p.created),
+		c := p.useCtxAt(ActCtx{P: p, f: a.frame, start: start, end: end, cbase: len(p.created),
 			Op: UnboxNode(opv), Lhs: UnboxNode(lhs), Rhs: UnboxNode(rhs)})
 		v := c.result(l.Action, r.where())
 		if r.opKinds != nil {

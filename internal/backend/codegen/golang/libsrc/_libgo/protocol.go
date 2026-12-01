@@ -30,18 +30,19 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // valueimpl's testdata/representation.golden records), valueimpl replaces its constant with the one of
 // that version, and the library refers to the new constant.
 
-// Protocol41 is declared because the library implements protocol version 41. Version 41 adds
-// StepCall and LeftAnswer, through which generated code calls the step rules of a direct left
-// recursion and answers their left calls from the growth in progress; and the units that generated
-// code passes to SkipUnits for a guard through trivia include the units of the walk of the run of the
-// trivia it skips, or, where it walks that run through its scan site, only the calls on its way.
-// Version 40 let a scope without captures open a frame of its own instead of the shared empty frame:
-// the rules and Operators Rule lines of the tables gained FreshFrame, and Parser and TParser gained
-// OpenFrame and FreshFrame, which generated code calls for such a scope. The flags of a RuleSpec
-// widened to 16 bits for RuleFreshFrame, so the rule table of a parser of an earlier version does
-// not fit NewRules; a parser of version 40 passes SkipUnits other units, so the library implements
-// no version before 41.
-const Protocol41 = 41
+// Protocol42 is declared because the library implements protocol version 42. Version 42 reads the
+// input in place: generated code reads the UTF-8 bytes of the input from Parser.Src, the parser's
+// position, marks and memo keys are byte offsets into it in both position units, and generated code
+// advances over a literal by its length in bytes and charges its width in the position unit; the
+// library converts offsets to positions where a parse reports them. Parser loses the decoded input
+// and its offsets that generated code of earlier versions read, and TParser gains NewTMissing and
+// NewTError, which take offsets, so the library implements no version before 42.
+// Version 41 added StepCall and LeftAnswer, through which generated code calls the step rules of a
+// direct left recursion and answers their left calls from the growth in progress; and the units that
+// generated code passes to SkipUnits for a guard through trivia include the units of the walk of the
+// run of the trivia it skips, or, where it walks that run through its scan site, only the calls on
+// its way.
+const Protocol42 = 42
 
 // The node representation of protocol version 15, which value/impl must serve.
 const _ = valueimpl.Protocol15

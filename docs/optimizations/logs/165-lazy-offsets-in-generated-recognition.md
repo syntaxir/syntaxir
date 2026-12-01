@@ -1,6 +1,6 @@
 # 165. Lazy Offsets in Generated Recognition
 
-- **Status**: Adopted
+- **Status**: Superseded by [design record 088](../../design/records/088-utf8-input-in-place.md): generated Go reads its input in place and builds no offset table, so the recognition this record measures has no table to defer
 - **Date**: 2026-11-30
 - **Mechanisms**: [R080](../mechanisms/R080-lazy-code-point-offsets.md)
 - **Reference control**: `sxir_reference_lazy_offsets`

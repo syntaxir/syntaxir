@@ -131,19 +131,34 @@ type TMissing struct {
 	fresh bool
 }
 
-// NewTMissing returns a fresh missing value of the insertion of the literal expected at start, whose syntax
-// error has the message.
+// NewTMissing returns a fresh missing value of the insertion of the literal expected at the position
+// start, whose syntax error has the message.
 //
 // NewTMissing is for generated parsers; not a stable API.
 func NewTMissing(start int, expected, message string) *TMissing {
 	return &TMissing{TMissingValue{Span: sxirinput.Span{Start: start, End: start}, Expected: expected, Message: message}, true}
 }
 
-// NewTError returns a fresh error value for the input range [start, end) that recovery skipped.
+// NewTMissing is the function NewTMissing at the offset start of the parse.
+//
+// NewTMissing is for generated parsers; not a stable API.
+func (p *TParser) NewTMissing(start int, expected, message string) *TMissing {
+	return NewTMissing(p.position(start), expected, message)
+}
+
+// NewTError returns a fresh error value for the input range [start, end) of positions that recovery
+// skipped.
 //
 // NewTError is for generated parsers; not a stable API.
 func NewTError(start, end int, message string) *TError {
 	return &TError{TErrorValue{Span: sxirinput.Span{Start: start, End: end}, Message: message}, true}
+}
+
+// NewTError is the function NewTError over the offsets [start, end) of the parse.
+//
+// NewTError is for generated parsers; not a stable API.
+func (p *TParser) NewTError(start, end int, message string) *TError {
+	return NewTError(p.position(start), p.position(end), message)
 }
 
 // TPub returns the public form of a value: *TNode[string] and the types package's *Error and *Missing for TMatch,
@@ -444,7 +459,7 @@ func (p *TParser) nodeValue(n TVal) any {
 	if t, ok := n.(*TSeq); ok && t.Typ == "list" {
 		typ = TypeListValue
 	}
-	v := p.NewNode(typ, s, e, n.TKids())
+	v := p.newNodeAt(typ, s, e, n.TKids())
 	v.fresh = false
 	return v
 }
@@ -782,7 +797,7 @@ func TParseResolved[T any](r *TRule, input string, o parseOptions, ext any, conv
 	}()
 	p.setControl(o.control)
 	o.control.attachTypedMemory(p, ext)
-	p.Observation = newObservation(&o.observe, &p.Silent, nil)
+	p.Observation = newObservation(&o.observe, p.Parser, nil)
 	if c := o.control.memoryControl(); c != nil {
 		if target, ok := ext.(budgetControlSetter); ok {
 			target.SetBudgetControl(c)
@@ -809,11 +824,8 @@ func (p *TParser) run(r *TRule, input string, o parseOptions, ext any) (v any, e
 	switch {
 	case p.Document != nil:
 		p.useDocumentInput(p.Document)
-	case o.unit == sxirinput.Bytes:
-		// p.In stays empty: direct rules read code points from it while p.Pos < len(p.In).
-		p.unit, p.bs, p.n, p.In = sxirinput.Bytes, input, len(input), p.In[:0]
 	default:
-		p.setSource(input, true)
+		p.setSource(input, o.unit)
 	}
 	p.setTracking()
 	p.setDeferMemo()
@@ -876,11 +888,8 @@ func (p *TParser) recycle() {
 	// Retain useful sparse pages for large inputs, capped at 32 MiB of backing
 	// storage. The next small parse trims this cache when it finishes.
 	memo.reset(max(1<<20, min(q.n, 4<<20)))
-	in, offs := q.In[:0], q.offs[:0]
-	if cap(in) > 1<<20 { // do not keep the buffers of a large input for every later parse
-		in, offs = nil, nil
-	}
-	*q = Parser{In: in, offs: offs, exp: q.exp[:0], arena: q.arena[:0]}
+	q.idx.release()
+	*q = Parser{idx: q.idx, exp: q.exp[:0], arena: q.arena[:0]}
 	q.memo = memo
 	p.nodes.reset()
 	p.vals.reset()
@@ -1040,9 +1049,14 @@ func (p *TParser) SetCapture(slot int, v any) {
 
 // --- Allocation ---
 
-// NewNode returns a node that the parse builds. It charges nothing: the values that the parse builds
-// are not an item of the cost (spec/runtime/parsing.md#cost).
+// NewNode returns a node that the parse builds over the offsets [start, end). It charges nothing: the
+// values that the parse builds are not an item of the cost (spec/runtime/parsing.md#cost).
 func (p *TParser) NewNode(typ string, start, end int, kids []any) *TSeq {
+	return p.newNodeAt(typ, p.position(start), p.position(end), kids)
+}
+
+// newNodeAt is NewNode over the positions [start, end).
+func (p *TParser) newNodeAt(typ string, start, end int, kids []any) *TSeq {
 	n := p.nodes.one()
 	*n = TSeq{Span: sxirinput.Span{Start: start, End: end}, Typ: typ, Kids: kids, fresh: true}
 	return n
@@ -1057,8 +1071,14 @@ func (p *TParser) newMatchChunk() []TMatch {
 	return make([]TMatch, n)
 }
 
-// NewMatch returns a match that the parse builds. It charges nothing, as NewNode.
+// NewMatch returns a match that the parse builds over the offsets [start, end). It charges nothing, as
+// NewNode.
 func (p *TParser) NewMatch(start, end int, text string, fresh bool) *TMatch {
+	return p.newMatchAt(p.position(start), p.position(end), text, fresh)
+}
+
+// newMatchAt is NewMatch over the positions [start, end).
+func (p *TParser) newMatchAt(start, end int, text string, fresh bool) *TMatch {
 	if len(p.matches) == 0 {
 		p.matches = p.newMatchChunk()
 		p.memUsed += uint64(len(p.matches)) * matchBytes
@@ -1069,9 +1089,10 @@ func (p *TParser) NewMatch(start, end int, text string, fresh bool) *TMatch {
 	return m
 }
 
+// NewNodeOrdinary is NewNode in an ordinary parse.
 func (p *TParser) NewNodeOrdinary(typ string, start, end int, kids []any) *TSeq {
 	n := p.nodes.one()
-	*n = TSeq{Span: sxirinput.Span{Start: start, End: end}, Typ: typ, Kids: kids, fresh: true}
+	*n = TSeq{Span: sxirinput.Span{Start: p.position(start), End: p.position(end)}, Typ: typ, Kids: kids, fresh: true}
 	return n
 }
 
@@ -1081,7 +1102,7 @@ func (p *TParser) NewMatchOrdinary(start, end int, text string, fresh bool) *TMa
 	}
 	m := &p.matches[0]
 	p.matches = p.matches[1:]
-	*m = TMatch{TNode: TNode[string]{Span: sxirinput.Span{Start: start, End: end}, Value: text}, fresh: fresh}
+	*m = TMatch{TNode: TNode[string]{Span: sxirinput.Span{Start: p.position(start), End: p.position(end)}, Value: text}, fresh: fresh}
 	return m
 }
 
@@ -1773,7 +1794,7 @@ func (p *TParser) AttachCaptures(v any, names []string, vals []any, start, end i
 func (p *TParser) shapeTuple(s Shaper, v any, start int) any {
 	if s.Elems {
 		if n, _ := v.(*TSeq); s.Shared && n != nil {
-			return p.NewNode("tuple", n.Start, n.End, n.Kids)
+			return p.newNodeAt("tuple", n.Start, n.End, n.Kids)
 		}
 		return v
 	}
@@ -1952,7 +1973,7 @@ func (p *TParser) RecoverAttr(m, skip tmatcher, build bool) (any, bool) {
 	if !build {
 		return nil, true
 	}
-	return &TError{TErrorValue{Span: sxirinput.Span{Start: m0.Pos, End: p.Pos}, Message: e.Error()}, true}, true
+	return &TError{TErrorValue{Span: sxirinput.Span{Start: p.position(m0.Pos), End: p.position(p.Pos)}, Message: e.Error()}, true}, true
 }
 
 // --- Actions and predicates ---
@@ -1961,8 +1982,10 @@ func (p *TParser) RecoverAttr(m, skip tmatcher, build bool) (any, bool) {
 //
 // TActCtx is for generated parsers; not a stable API.
 type TActCtx struct {
-	P            *TParser
-	F            *TCaptureFrame
+	P *TParser
+	F *TCaptureFrame
+	// Start and End are the range of the rule: in offsets as UseCtx takes the context, in positions
+	// as the action reads them.
 	Start, End   int
 	Cbase        int
 	Lhs, Rhs, Op any
@@ -1972,7 +1995,15 @@ type TActCtx struct {
 	bs, be int
 }
 
+// UseCtx places the evaluation context c, whose range is in offsets, in the parser's single context
+// with its range in positions, as actions read it, and returns it.
 func (p *TParser) UseCtx(c TActCtx) *TActCtx {
+	c.Start, c.End = p.position(c.Start), p.position(c.End)
+	return p.useCtxAt(c)
+}
+
+// useCtxAt is UseCtx for a context whose range is in positions.
+func (p *TParser) useCtxAt(c TActCtx) *TActCtx {
 	p.ac = c
 	return &p.ac
 }
@@ -2220,21 +2251,24 @@ func (p *TParser) lineValue(r *TRule, l *TOperatorsRuleLine, f *TCaptureFrame, v
 	return v
 }
 
-// operatorsRuleBuild applies the operator of a to lhs, which starts at lstart if it is not a node,
-// and rhs. Besides the value it returns where the value starts, as operatorsRuleNud does.
+// operatorsRuleBuild applies the operator of a to lhs, which starts at the offset lstart if it is not a
+// node, and rhs. Besides the value it returns the offset where the value starts, as operatorsRuleNud
+// does.
 func (p *TParser) operatorsRuleBuild(r *TRule, a *toperatorsRuleAttempt, lhs any, lstart int, rhs any) (any, int) {
 	p.use(featureOperators)
 	if r.Novalue {
 		return nil, a.start
 	}
-	start, end := a.start, p.Pos
+	// The range of the application, in positions: from the start of lhs, which starts at the offset
+	// lstart, or of the operator.
+	start, end := p.position(a.start), p.position(p.Pos)
 	if l := AsTval(lhs); l != nil {
 		start, _ = l.TSpan()
 	} else if lhs != nil {
-		start = lstart
+		start = p.position(lstart)
 	}
 	if a.op.Kind == "postfix" {
-		end = a.end
+		end = p.position(a.end)
 	}
 	l := a.op.Line
 	// The operator's value is its one element, or the node of its tuple, which has the line's
@@ -2250,13 +2284,13 @@ func (p *TParser) operatorsRuleBuild(r *TRule, a *toperatorsRuleAttempt, lhs any
 		n.TSetFresh(false)
 	}
 	if l.Action != nil {
-		c := p.UseCtx(TActCtx{P: p, F: a.frame, Start: start, End: end, Cbase: len(p.Created),
+		c := p.useCtxAt(TActCtx{P: p, F: a.frame, Start: start, End: end, Cbase: len(p.Created),
 			Op: opv, Lhs: lhs, Rhs: rhs})
 		v := c.Result(l.Action, r.where())
 		if r.OpNt != 0 {
 			v = p.convertOperator(r, v)
 		}
-		return v, start
+		return v, p.offsetOf(start)
 	}
 	// Without an action, the application is the node of the tuple (lhs, op, rhs) of the line's
 	// kind, with those captures.
@@ -2276,11 +2310,11 @@ func (p *TParser) operatorsRuleBuild(r *TRule, a *toperatorsRuleAttempt, lhs any
 		kids[0], kids[1], kids[2] = lhs, opv, rhs
 		fields = []tfield{{"lhs", lhs}, {"op", opv}, {"rhs", rhs}}
 	}
-	n := p.NewNode("tuple", start, end, kids)
+	n := p.newNodeAt("tuple", start, end, kids)
 	n.fresh = false
 	n.fields = fields
 	n.nt = r.OpNt // made with the named node type of the operators, if any
-	return n, start
+	return n, p.offsetOf(start)
 }
 
 // convertOperator converts v, the value of an operator of rule r, to the named node type of the
