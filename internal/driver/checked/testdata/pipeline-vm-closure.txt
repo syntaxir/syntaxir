@@ -13,7 +13,7 @@ pipeline program -> []output {
         with reach=none {
           each vm-tables {
             shared core-config {
-              elaborate![plain-calls,empty-scopes,direct-left-calls]
+              elaborate![plain-calls,empty-scopes,direct-left-calls,operator-terminals]
               slot core-passes {
                 guards
                 scans
@@ -68,7 +68,7 @@ pipeline program -> []output {
         with reach=none {
           each closure-tables {
             shared core-config {
-              elaborate![plain-calls,empty-scopes,direct-left-calls]
+              elaborate![plain-calls,empty-scopes,direct-left-calls,operator-terminals]
               slot core-passes {
                 guards
                 scans
