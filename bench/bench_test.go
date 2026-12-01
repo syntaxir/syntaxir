@@ -76,6 +76,26 @@ var workloads = []workload{
 		},
 	},
 	{
+		// JSON_CJK is JSON whose string values are Japanese text: mostly multi-byte characters.
+		name: "JSON_CJK", grammar: "../testdata/grammars/json/json.sxir", input: func(k int) string { return inputs.JSONCJKInput(256 << 10 / k) },
+		gen: func(s string, b bool) error {
+			if b {
+				return genErr(gjson.Parse(s, gjson.WithUnit(gjson.Bytes)))
+			}
+			return genErr(gjson.Parse(s))
+		},
+		run: func(s string, o ...sxirruntime.ParseOption) (bool, error) {
+			n, err := gjson.Parse(s, o...)
+			return n != nil, err
+		},
+		rec:     func(s string) error { return gjson.Recognize(s) },
+		ast:     func(s string) error { return genErr(gjson.ParseValue(s)) },
+		stdName: "encoding_json", std: func(s string) error {
+			var v any
+			return json.Unmarshal([]byte(s), &v)
+		},
+	},
+	{
 		name: "CSV", grammar: "../testdata/grammars/csv/csv.sxir", input: func(k int) string { return inputs.CSVInput(5000 / k) },
 		gen: func(s string, b bool) error {
 			if b {
