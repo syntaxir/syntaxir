@@ -14,15 +14,16 @@ import (
 // TestLazyInputCountDisabledParity checks the disabled form of the lazy input count: a parser that
 // counts the code points of its input before the parse and one that counts them only when the
 // units pass the budget of a lower bound of them decide every parse under the default budget alike,
-// with the same units and the same limit error. The grammar does quadratic work, and the inputs of
-// two-byte characters end below the bound, between the bound and the exact budget, and past it.
+// with the same units and the same limit error. The grammar looks ahead to the end of the input from
+// each character, quadratic work, and the inputs of two-byte characters end below the budget of the
+// bound, between it and the exact budget, and past it.
 func TestLazyInputCountDisabledParity(t *testing.T) {
 	t.Parallel()
 	codegentest.NeedsBudgetControls(t)
 	if testing.Short() {
 		t.Skip("builds and runs generated parsers")
 	}
-	g, err := parseTest("rule main = x* $$\nrule x = \"é\"* \"!\" / [aé]")
+	g, err := parseTest("rule main = (. &rest)* $$\nrule rest = . #repeat(0, 1000000)")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,7 +71,7 @@ import (
 
 func TestLazyInputCountParity(t *testing.T) {
 	counted, exceeded := false, false
-	for _, n := range []int{300, 1500, 1800, 2200, 3000} {
+	for n := 300; n <= 4000; n += 100 {
 		input := strings.Repeat("é", n)
 		var lu, eu uint64
 		_, lerr := lazy.Parse(input, sxirruntime.WithComputeReport(&lu))
