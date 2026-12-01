@@ -36,6 +36,34 @@ func JSONInput(size int) string {
 	return b.String()
 }
 
+// cjkWords are the words of JSONCJKInput: Japanese, three bytes for each character.
+var cjkWords = []string{"東京都", "日本語の文章", "株式会社", "こんにちは", "データ", "検索結果", "大阪", "情報処理",
+	"東京タワー", "新しい値", "名前", "春夏秋冬", "電車", "山田太郎"}
+
+// JSONCJKInput returns about size bytes of JSON in the shape of JSONInput whose string values are
+// drawn from Japanese text: the input is mostly multi-byte characters, about 2.3 bytes per character.
+func JSONCJKInput(size int) string {
+	r := newRand()
+	var b strings.Builder
+	b.WriteString("[\n")
+	word := func() string { return cjkWords[r.IntN(len(cjkWords))] }
+	for i := 0; b.Len() < size; i++ {
+		if i > 0 {
+			b.WriteString(",\n")
+		}
+		fmt.Fprintf(&b, `{"名前":"%s「%s」%s","説明":"%s、%s。%s、%s%s。%s%s%s。","値":%d,"タグ":[`, word(), word(), word(), word(), word(), word(), word(), word(), word(), word(), word(), r.IntN(1000))
+		for k := r.IntN(4); k > 0; k-- {
+			fmt.Fprintf(&b, `"%s"`, word())
+			if k > 1 {
+				b.WriteString(",")
+			}
+		}
+		fmt.Fprintf(&b, `],"親":{"%s":"%s%s%s"}}`, word(), word(), word(), word())
+	}
+	b.WriteString("\n]\n")
+	return b.String()
+}
+
 // CSVInput returns CSV with rows records, including quoted fields with commas, newlines and quotes.
 func CSVInput(rows int) string {
 	r := newRand()
