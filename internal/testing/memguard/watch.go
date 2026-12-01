@@ -12,7 +12,8 @@ import (
 )
 
 // runWatch watches the job whose process group is pgid (its leader has the pid pgid) until the
-// group and the leader's descendants are gone. See the package comment.
+// group and the leader's descendants are gone; it stops the job when the wrapper that started the
+// watch is gone. See the package comment.
 func runWatch(pgid int, report string) int {
 	c := loadConfig()
 	swapGB := envInt("SXIR_MEM_SWAP_GB", 4)
@@ -57,6 +58,10 @@ func runWatch(pgid int, report string) int {
 		}
 		return live
 	}
+	// The wrapper that started the watch waits for the job and reports it; a job whose wrapper is gone
+	// (killed) has no one to report to and would hold the machine unseen, so the watch stops it.
+	parent := os.Getppid()
+	parentStart := startTime(parent)
 	m0, err := machine()
 	for err == nil {
 		var ps []proc
@@ -67,6 +72,10 @@ func runWatch(pgid int, report string) int {
 		if len(members) == 0 {
 			writePeak()
 			return 0
+		}
+		if parentStart != 0 && startTime(parent) != parentStart {
+			stop = fmt.Sprintf("the job's wrapper (pid %d) is gone, so no one waits for the job", parent)
+			break
 		}
 		var whole uint64
 		err = l.update(me.owner, func() ([]proc, error) { return ps, nil }, func(others []entry) error {

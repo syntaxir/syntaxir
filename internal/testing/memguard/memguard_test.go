@@ -606,3 +606,53 @@ func TestExecReapsStaleTempDirs(t *testing.T) {
 		t.Errorf("left behind: %v", m)
 	}
 }
+
+// A watch whose wrapper is killed stops the job, which would otherwise run on with no one to report
+// to, and ends.
+func TestWatchStopsTheJobOfAKilledWrapper(t *testing.T) {
+	dir := t.TempDir()
+	job := exec.Command("sleep", "60")
+	job.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	if err := job.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer job.Process.Kill()
+	ended := make(chan error, 1)
+	go func() { ended <- job.Wait() }()
+	report := filepath.Join(dir, "report")
+	self, _ := os.Executable()
+	// The wrapper starts the watch and waits; the watch's pid goes to a file.
+	wpid := filepath.Join(dir, "watch.pid")
+	wrapper := exec.Command("sh", "-c", `"$0" watch "$1" "$2" & echo $! > "$3"; wait`, self, strconv.Itoa(job.Process.Pid), report, wpid)
+	wrapper.Env = memguard(t, dir, "8", []string{"SXIR_MEM_WATCH_MS=100"}).Env
+	if err := wrapper.Start(); err != nil {
+		t.Fatal(err)
+	}
+	var watch int
+	for begin := time.Now(); watch == 0; time.Sleep(20 * time.Millisecond) {
+		if b, err := os.ReadFile(wpid); err == nil {
+			watch, _ = strconv.Atoi(strings.TrimSpace(string(b)))
+		}
+		if time.Since(begin) > 10*time.Second {
+			wrapper.Process.Kill()
+			t.Fatal("the watch did not start")
+		}
+	}
+	time.Sleep(300 * time.Millisecond)
+	wrapper.Process.Kill()
+	wrapper.Wait()
+	select {
+	case <-ended:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the job still runs 10 s after its wrapper was killed")
+	}
+	for begin := time.Now(); syscall.Kill(watch, 0) == nil; time.Sleep(50 * time.Millisecond) {
+		if time.Since(begin) > 10*time.Second {
+			syscall.Kill(watch, syscall.SIGKILL)
+			t.Fatal("the watch still runs after it stopped the job")
+		}
+	}
+	if why, _ := os.ReadFile(report); !strings.Contains(string(why), "wrapper") {
+		t.Errorf("report %q, want the reason that the wrapper is gone", why)
+	}
+}

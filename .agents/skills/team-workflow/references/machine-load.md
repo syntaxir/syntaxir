@@ -65,7 +65,9 @@ includes compressed memory: plain RSS misses it, and it was what grew.
 - A killed guard leaves no uncounted binary: go test kills only its `-exec` program at its
   timeout, so the binary can outlive its guard. Its entry stays in the ledger, measured by the
   other guards and watches, until the binary ends, and they stop it when it is the largest entry
-  of a sum over the budget.
+  of a sum over the budget. A killed wrapper leaves no job running: the watch stops a job whose
+  wrapper (the `testslot.sh` or `benchlock.sh` process, or a direct gate's) is gone, since no one
+  would wait for it and its slot or lock is free for the next job.
 - Nothing left on disk. Each test binary gets a temporary directory of its own as `TMPDIR`
   (`$TMPDIR/sxir-mg-<pid>`): its `t.TempDir`, the private build caches of the generated-parser
   tests (`sxir-gocache-*`) and the work directories of the go commands it runs go there, and the

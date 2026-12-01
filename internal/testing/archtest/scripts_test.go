@@ -53,9 +53,11 @@ func repoEnv() []string {
 // TESTSLOT_STALL too, which each test sets for its own state. It drops the memory guard's settings and
 // GOFLAGS, which carry the caller's guard when the tests run under one: the scripts under test wire their own.
 // Their jobs are light (SXIR_MEM_CLASS=light), so that the tests of the run classes see those classes alone;
-// the tests of the memory lease set heavy. memguard is built into one directory for every test.
+// the tests of the memory lease set heavy. memguard is built into one directory for every test. The test
+// fails when a process it started outlives it (reapProcesses).
 func scriptEnv(t *testing.T, state string) []string {
 	t.Helper()
+	reapProcesses(t)
 	env := slices.DeleteFunc(inheritedEnv(), func(kv string) bool {
 		return strings.HasPrefix(kv, "SXIR_IN_TESTSLOT=") || strings.HasPrefix(kv, "TESTSLOT_N=") || strings.HasPrefix(kv, "TESTSLOT_STALL=") ||
 			strings.HasPrefix(kv, "SXIR_MEM") || strings.HasPrefix(kv, "GOFLAGS=") || strings.HasPrefix(kv, "GOMEMLIMIT=")

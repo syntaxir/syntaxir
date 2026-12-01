@@ -55,7 +55,8 @@
 // its leader. It stops the job when the whole job exceeds the budget, when its part is the largest
 // entry of a sum over the budget, or when the machine is under memory pressure (the kernel's critical
 // level twice in a row, or swap grown by SXIR_MEM_SWAP_GB since the job started) while the job holds
-// an eighth of the budget or more. The stop writes the reason to REPORT, sends TERM to the group and
+// an eighth of the budget or more, and when the wrapper that started it is gone (killed), so that a job
+// with no one to report to does not run on. The stop writes the reason to REPORT, sends TERM to the group and
 // the descendants, and KILL five seconds later. It ends when the group is gone, and writes the job's
 // peak to REPORT.peak.
 //
