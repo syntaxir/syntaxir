@@ -47,8 +47,17 @@ for t in $tags; do
 done
 # Each tag runs in its own subshell, at most TAG_JOBS (default 4) at a time, with its output in a log that is
 # printed, with a heading, after all tags ended, so that the lines of two tags do not mix. The Go build cache is safe
-# under concurrent use; set GOFLAGS=-p=N to bound the compile and test processes of each tag.
+# under concurrent use; set GOFLAGS=-p=N to bound the compile and test processes of each tag. In an environment that
+# hack/memguard.sh env wired (a queued job or a gate), the tags that run at once split its CPU budget
+# (hack/memguard.sh share), so that together they stay within it.
 jobs=${TAG_JOBS:-4}
+case $jobs in '' | *[!0-9]* | 0) echo "test-reference-tags: TAG_JOBS must be a positive integer, not '$jobs'" >&2; exit 2 ;; esac
+ntags=$(echo $tags | wc -w)
+[ "$ntags" -ge "$jobs" ] || jobs=$ntags
+share=
+if [ -n "${SXIR_CPU_BUDGET:-}" ] && [ "$jobs" -gt 1 ]; then
+	share=$(hack/memguard.sh share "$jobs") || { echo "test-reference-tags: the CPU budget could not be split among $jobs tags" >&2; exit 1; }
+fi
 dir=$(mktemp -d "${TMPDIR:-/tmp}/reference-tags.XXXXXX") || exit 1
 trap 'rm -rf "$dir"' EXIT
 flags=${GOFLAGS:+$GOFLAGS }
@@ -74,7 +83,11 @@ if [ -n "$any" ]; then
 fi
 n=0
 for t in $tags; do
-	( check "$t" >"$dir/$t.log" 2>&1; echo $? >"$dir/$t.rc" ) &
+	(
+		if [ -n "$share" ]; then eval "$share"; flags=${GOFLAGS:+$GOFLAGS }; fi
+		check "$t" >"$dir/$t.log" 2>&1
+		echo $? >"$dir/$t.rc"
+	) &
 	n=$((n + 1))
 	if [ "$n" -ge "$jobs" ]; then wait; n=0; fi
 done

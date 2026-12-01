@@ -509,3 +509,13 @@ func TestTree(t *testing.T) {
 		t.Errorf("group 10 and its descendants: %v", got)
 	}
 }
+
+// TestChildEnv checks that a test binary's go commands build and run one package at a time within the
+// binary's share of the CPU budget, its GOMAXPROCS.
+func TestChildEnv(t *testing.T) {
+	got := childEnv([]string{"A=1", "GOFLAGS=-exec=/x/memguard-1-exec -p=3 -tags=t", "GOMAXPROCS=4", "SXIR_CPU_BUDGET=14"})
+	want := []string{"A=1", "GOFLAGS=-exec=/x/memguard-1-exec -p=1 -tags=t", "GOMAXPROCS=4", "SXIR_CPU_BUDGET=4"}
+	if !slices.Equal(got, want) {
+		t.Errorf("childEnv = %q, want %q", got, want)
+	}
+}

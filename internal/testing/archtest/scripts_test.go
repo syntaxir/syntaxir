@@ -108,10 +108,12 @@ func memDir(t *testing.T) string {
 
 // memguardStub stands in for hack/memguard.sh in a scratch repository, which holds the scripts but not
 // the memguard source: it prints the exports the real script prints, for the memguard of this checkout.
+// Its share N marks the CPU budget as split, "<budget>/N", for the tests of its callers.
 func memguardStub(t *testing.T) string {
 	t.Helper()
 	memDir(t)
 	return fmt.Sprintf(`#!/bin/sh
+if [ "$1" = share ]; then echo "export SXIR_CPU_BUDGET='$SXIR_CPU_BUDGET/$2'"; exit 0; fi
 d=${SXIR_MEM_DIR:-$SXIR_AGENT_STATE/mem}
 mkdir -p "$d" || exit 1
 echo "export GOFLAGS='-exec=%[1]s-exec -p=2'"
@@ -120,6 +122,7 @@ echo "export SXIR_MEM_BUDGET_GB='32'"
 echo "export SXIR_MEM_PROCS='2'"
 echo "export SXIR_MEM_SOFT='1'"
 echo "export SXIR_MEM_BIN='%[1]s'"
+echo "export SXIR_CPU_BUDGET='14'"
 `, memBinPath)
 }
 
@@ -762,6 +765,58 @@ func TestMemguardEnvKeepsTheCPUBudget(t *testing.T) {
 	}
 	if _, err := env("SXIR_CPU_BUDGET=many"); err == nil || !strings.Contains(err.Error(), "SXIR_CPU_BUDGET") {
 		t.Errorf("an invalid budget: %v, want a refusal naming SXIR_CPU_BUDGET", err)
+	}
+}
+
+// TestMemguardShareSplitsTheBudget checks hack/memguard.sh share: the parts of a job that run at once
+// (the steps of a gate group, the tags of hack/test-reference-tags.sh, one split inside the other)
+// keep -p times GOMAXPROCS within their share, and all of them together within the whole budget; an
+// environment that env did not wire is refused.
+func TestMemguardShareSplitsTheBudget(t *testing.T) {
+	needTools(t)
+	base := slices.DeleteFunc(inheritedEnv(), func(kv string) bool {
+		return strings.HasPrefix(kv, "SXIR_MEM") || strings.HasPrefix(kv, "SXIR_CPU") || strings.HasPrefix(kv, "GOFLAGS=") || strings.HasPrefix(kv, "GOMAXPROCS=")
+	})
+	base = append(base, "SXIR_MEM_DIR="+t.TempDir(), "SXIR_MEM_BUILD_DIR="+memDir(t), "SXIR_CPU_BUDGET=14", "M="+filepath.Join(moduleRoot, "hack", "memguard.sh"))
+	// split prints "-p GOMAXPROCS budget" after env and a share of each of the counts.
+	split := func(counts ...int) (p, g, budget int) {
+		t.Helper()
+		script := `eval "$("$M" env)" || exit 1` + "\n"
+		for _, n := range counts {
+			script += fmt.Sprintf(`eval "$("$M" share %d)" || exit 1`+"\n", n)
+		}
+		script += `p=; for f in $GOFLAGS; do case $f in -p=*) p=${f#-p=} ;; esac; done; echo "$p $GOMAXPROCS $SXIR_CPU_BUDGET"`
+		out, err := runIn(t, ".", base, "bash", "-c", script)
+		if err != nil {
+			t.Fatalf("share %v: %v: %s", counts, err, out)
+		}
+		if _, err := fmt.Sscan(out, &p, &g, &budget); err != nil {
+			t.Fatalf("share %v: %q: %v", counts, out, err)
+		}
+		return p, g, budget
+	}
+	for _, c := range []struct {
+		counts       []int
+		p, g, budget int
+	}{
+		{[]int{1}, 3, 4, 14},
+		{[]int{2}, 1, 6, 7},
+		{[]int{3}, 1, 4, 4},
+		{[]int{3, 4}, 1, 1, 1}, // the tags of reference-tags inside a group of three steps
+		{[]int{20}, 1, 1, 1},
+	} {
+		p, g, budget := split(c.counts...)
+		parts := 1
+		for _, n := range c.counts {
+			parts *= n
+		}
+		if p != c.p || g != c.g || budget != c.budget || p*g > budget || (parts <= 14 && parts*p*g > 14) {
+			t.Errorf("share %v: -p %d GOMAXPROCS %d budget %d, want -p %d GOMAXPROCS %d budget %d, within 14 for all %d parts",
+				c.counts, p, g, budget, c.p, c.g, c.budget, parts)
+		}
+	}
+	if out, err := runIn(t, ".", base, "bash", "-c", `"$M" share 2`); err == nil || !strings.Contains(out, "wired") {
+		t.Errorf("share outside a wired environment: %v %s, want a refusal", err, out)
 	}
 }
 

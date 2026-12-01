@@ -105,8 +105,9 @@ guard cannot measure or cannot be set up, the gate stops instead of running ungu
 
 The gate also stays within a CPU budget, `SXIR_CPU_BUDGET` (default the number of CPUs less 4), so that it never takes
 the machine to 100%: go runs at most the budget over `SXIR_CPU_PER_TEST` (default 4) test binaries at once, each binary's
-`GOMAXPROCS` (and so its `-parallel`) is the budget over that number, and the gate's command runs at `nice -n 10`
-(`SXIR_CPU_NICE`).
+`GOMAXPROCS` (and so its `-parallel`) is the budget over that number, the steps that run at the same time (the long
+tier beside alpha-parsers and the reference tags) split the budget among them, the go commands that a test runs build
+one package at a time within its binary's share, and the gate's command runs at `nice -n 10` (`SXIR_CPU_NICE`).
 
 The gate runs only what a change can affect, and every step it leaves out is recorded with its reason, never silently.
 Its conditions fail closed: when the changed files or the affected packages cannot be computed, every conditional step

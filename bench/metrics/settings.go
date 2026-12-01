@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -74,6 +75,7 @@ type settingsSubject struct {
 	inputs       []string // the paths of the inputs
 	generations  map[string]*settingsGeneration
 	measurements map[string]*settingsMeasurement
+	buildEnv     []string // the environment of the go build of a probe: its share of the threads
 }
 
 // A settingsGeneration is the output of one generation of both parsers of a subject.
@@ -305,7 +307,7 @@ func (s *settingsSubject) measure(root, dir string, files []result.File) (*setti
 		return nil, err
 	}
 	bin := filepath.Join(dir, "settingsprobe")
-	if _, err := probe.ExecOut(root, nil, "go", "build", "-tags", "sxir_settingsprobe", "-trimpath", "-ldflags=-s -w",
+	if _, err := probe.ExecOut(root, s.buildEnv, "go", "build", "-p", "1", "-tags", "sxir_settingsprobe", "-trimpath", "-ldflags=-s -w",
 		"-overlay", ovPath, "-o", bin, "./internal/bench/settingsprobe"); err != nil {
 		return nil, err
 	}
@@ -386,7 +388,15 @@ func collectSettings(root, work string) ([]metrics.Metric, error) {
 		return nil, err
 	}
 	subjects = append(subjects, w)
-	workers := max(runtime.NumCPU()/2, 1)
+	// The workers and the go builds that they start share this process's GOMAXPROCS, which the CPU
+	// budget of the scripts sets: a worker generates in this process and builds its probe with -p 1
+	// and its share of the threads, so that all of them together keep at most GOMAXPROCS threads busy.
+	procs := runtime.GOMAXPROCS(0)
+	workers := max(procs/2, 1)
+	buildEnv := []string{"GOMAXPROCS=" + strconv.Itoa(max(procs/workers, 1))}
+	for _, s := range subjects {
+		s.buildEnv = buildEnv
+	}
 	info := metrics.Policy{Kind: metrics.Info}
 	var ms []metrics.Metric
 	for len(variants) > 0 {

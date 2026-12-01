@@ -106,7 +106,7 @@ func runExec(bin string, args []string) int {
 
 	cmd := exec.Command(bin, args...)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
-	cmd.Env = append(os.Environ(), activeEnv+"=1")
+	cmd.Env = append(childEnv(os.Environ()), activeEnv+"=1")
 	if c.soft && os.Getenv("GOMEMLIMIT") == "" {
 		cmd.Env = append(cmd.Env, "GOMEMLIMIT="+strconv.FormatUint(c.budget/uint64(c.procs), 10), softEnv+"=1")
 	}
@@ -241,6 +241,35 @@ func shortenTimeout(args []string, waited time.Duration) ([]string, error) {
 		out[i] = "-test.timeout=" + (d - waited).Round(time.Second).String()
 	}
 	return out, nil
+}
+
+// childEnv is the environment of the test binary. Its share of the CPU budget is its GOMAXPROCS, so the
+// go commands that it runs (a test that builds or tests a generated parser) build and run one package at
+// a time (-p=1 in GOFLAGS) within that share (SXIR_CPU_BUDGET), instead of the -p of the whole job.
+func childEnv(env []string) []string {
+	gmp := ""
+	for _, kv := range env {
+		if v, ok := strings.CutPrefix(kv, "GOMAXPROCS="); ok {
+			gmp = v
+		}
+	}
+	out := make([]string, 0, len(env))
+	for _, kv := range env {
+		switch {
+		case strings.HasPrefix(kv, "GOFLAGS="):
+			fs := strings.Fields(strings.TrimPrefix(kv, "GOFLAGS="))
+			for i, f := range fs {
+				if strings.HasPrefix(f, "-p=") {
+					fs[i] = "-p=1"
+				}
+			}
+			kv = "GOFLAGS=" + strings.Join(fs, " ")
+		case strings.HasPrefix(kv, "SXIR_CPU_BUDGET=") && gmp != "":
+			kv = "SXIR_CPU_BUDGET=" + gmp
+		}
+		out = append(out, kv)
+	}
+	return out
 }
 
 func exitCode(err error) int {

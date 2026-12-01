@@ -52,13 +52,15 @@
 # environment is wired already, as testslot.sh and benchlock.sh wire it), which keeps the machine's guarded work within
 # SXIR_MEM_BUDGET_GB (default 32): a binary starts only when there is room for it, and when the sum passes the budget
 # the largest part is stopped, a test binary with its goroutine stacks and "memory budget exceeded". go runs at most
-# SXIR_MEM_PROCS binaries at once (the budget over SXIR_MEM_PER_TEST_GB, default 4, and the CPU bound below), and the
-# shards of internal/backend/codegen/golang/print count toward that number: their invocation of the other packages runs
-# with the rest. A failure to set the guard up stops the gate with status 2. A gate that runs outside testslot.sh and
+# -p binaries at once (the budget over SXIR_MEM_PER_TEST_GB, default 4, and the CPU bound below), and the shards of
+# internal/backend/codegen/golang/print count toward that number: their invocation of the other packages runs with the
+# rest. A failure to set the guard up stops the gate with status 2. A gate that runs outside testslot.sh and
 # benchlock.sh is a guarded job of its own, like theirs: it takes the memory lease (one heavy job at a time on the
 # machine; SXIR_MEM_CLASS=light skips it), runs under a watch that counts its other processes, and exits 76 when memory
 # stops it. The same environment keeps the gate within the CPU budget, SXIR_CPU_BUDGET (default the number of CPUs
-# less 4): -p times each binary's GOMAXPROCS stays within it, and a direct run's command runs at nice 10.
+# less 4): -p times each binary's GOMAXPROCS stays within it, the steps of a group that run at the same time split it
+# among them (hack/memguard.sh share), as the shards of the print package share -p and the tags of
+# hack/test-reference-tags.sh split their step's share, and a direct run's command runs at nice 10.
 #
 # The gate exports SXIR_MUTANTS_BASE (the base revision) for the tests that run mutants; see docs/development.md.
 # GATE_PARALLEL (default 1; 0 disables) runs the group above at the same time.
@@ -134,7 +136,8 @@ first=$(for h in $GATE_HEAVY; do printf "%s\n" "$pkgs" | grep -Fx "$h" || true; 
 rest=$(printf "%s\n" "$pkgs" | grep -Fvx -f <(printf "%s\n" $GATE_HEAVY) || true)
 shardpkg=syntaxir.dev/sxir/internal/backend/codegen/golang/print
 shards=${GATE_SHARDS:-2}
-procs=${SXIR_MEM_PROCS:-0}
+procs=0
+for f in ${GOFLAGS:-}; do case $f in -p=*) procs=${f#-p=} ;; esac; done
 if [ "$procs" -gt 0 ] && [ "$shards" -gt "$procs" ]; then shards=$procs; fi
 if [ "$shards" -gt 1 ] && printf "%s\n" "$pkgs" | grep -Fxq "$shardpkg"; then
 	list=$(go test $args -list . "$shardpkg" 2>/dev/null | grep -E "^(Test|Fuzz|Example)" | sort || true)
@@ -360,6 +363,16 @@ while [ "$i" -lt "$total" ]; do
 	lead=
 	bg_pids=()
 	others=
+	# The steps of a group split the CPU budget among them (hack/memguard.sh share), so that the group as a
+	# whole stays within it.
+	parts=0
+	k=$i
+	while [ "$k" -lt "$j" ]; do isskip "$k" || parts=$((parts + 1)); k=$((k + 1)); done
+	share=
+	if [ "$parts" -gt 1 ]; then
+		share=$(hack/memguard.sh share "$parts") || { echo "gate: the CPU budget could not be split among the $parts steps of the group" >&2; exit 2; }
+		share="$share"$'\n'
+	fi
 	k=$i
 	while [ "$k" -lt "$j" ]; do
 		if isskip "$k"; then
@@ -368,7 +381,7 @@ while [ "$i" -lt "$total" ]; do
 			lead=$k
 		else
 			others="$others ${names[$k]}"
-			( s=$SECONDS; r=0; nice -n "$nice_n" bash -c "${cmds[$k]}" >"$gdir/$k.out" 2>&1 || r=$?; echo "$r $((SECONDS - s))" >"$gdir/$k.rc" ) &
+			( s=$SECONDS; r=0; nice -n "$nice_n" bash -c "$share${cmds[$k]}" >"$gdir/$k.out" 2>&1 || r=$?; echo "$r $((SECONDS - s))" >"$gdir/$k.rc" ) &
 			bg_pids+=("$!")
 		fi
 		k=$((k + 1))
@@ -377,7 +390,7 @@ while [ "$i" -lt "$total" ]; do
 		if [ -n "$others" ]; then echo "gate: == ${names[$lead]} (beside:$others)" >&2; else echo "gate: == ${names[$lead]}" >&2; fi
 		start=$SECONDS
 		rc=0
-		nice -n "$nice_n" bash -c "${cmds[$lead]}" || rc=$?
+		nice -n "$nice_n" bash -c "$share${cmds[$lead]}" || rc=$?
 		echo "$rc $((SECONDS - start))" >"$gdir/$lead.rc"
 		for p in ${bg_pids[@]+"${bg_pids[@]}"}; do wait "$p" || true; done
 		bg_pids=()

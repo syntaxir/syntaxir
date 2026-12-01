@@ -18,6 +18,7 @@ echo "go $*" >>"$GATE_TEST_DIR/log"
 [ "$1" = test ] || exit 0
 echo "mem GOFLAGS=$GOFLAGS job=$SXIR_MEM_JOB lease=$(cat "$SXIR_MEM_DIR/lease/holder" 2>/dev/null)" >>"$GATE_TEST_DIR/log"
 echo "start test-long" >>"$GATE_TEST_DIR/log"
+echo "test-long $SXIR_CPU_BUDGET" >>"$GATE_TEST_DIR/cpu"
 : >"$GATE_TEST_DIR/test.started"
 if [ -n "${GATE_TEST_WAIT:-}" ]; then
 	n=0
@@ -35,6 +36,7 @@ func gateStubStep(name, rc string) string {
 	return `#!/bin/sh
 echo "start ` + name + `" >>"$GATE_TEST_DIR/log"
 : >"$GATE_TEST_DIR/` + name + `.started"
+echo "` + name + ` $SXIR_CPU_BUDGET" >>"$GATE_TEST_DIR/cpu"
 if [ -n "${GATE_TEST_WAIT:-}" ]; then
 	n=0
 	while [ ! -e "$GATE_TEST_DIR/test.started" ]; do
@@ -78,9 +80,9 @@ func TestGateGroupRunsStepsTogether(t *testing.T) {
 	}
 
 	type result struct {
-		out, log string
-		summary  []string
-		failed   bool
+		out, log, cpu string
+		summary       []string
+		failed        bool
 	}
 	gate := func(keep bool, vars ...string) result {
 		t.Helper()
@@ -96,12 +98,15 @@ func TestGateGroupRunsStepsTogether(t *testing.T) {
 			t.Fatalf("no summary: %v\n%s", rerr, out)
 		}
 		l, _ := os.ReadFile(filepath.Join(dir, "log"))
+		c, _ := os.ReadFile(filepath.Join(dir, "cpu"))
 		var lines []string
 		for line := range strings.SplitSeq(strings.TrimSpace(string(s)), "\n") {
 			f := strings.Split(line, "\t")
 			lines = append(lines, f[0]+" "+f[1])
 		}
-		return result{out, string(l), lines, err != nil}
+		cpu := strings.Split(strings.TrimSpace(string(c)), "\n")
+		slices.Sort(cpu)
+		return result{out, string(l), strings.Join(cpu, "; "), lines, err != nil}
 	}
 	want := func(r result, failed bool, summary ...string) {
 		t.Helper()
@@ -119,6 +124,11 @@ func TestGateGroupRunsStepsTogether(t *testing.T) {
 		if !strings.Contains(r.out, s) {
 			t.Errorf("the output has no %q:\n%s", s, r.out)
 		}
+	}
+
+	// The steps of the group split the CPU budget among them (hack/memguard.sh share).
+	if r.cpu != "alpha 14/3; ref 14/3; test-long 14/3" {
+		t.Errorf("the steps of the group ran with the CPU budgets %q, want each a third of 14", r.cpu)
 	}
 
 	r = gate(false, "GATE_TEST_WAIT=1", "GATE_TEST_ALPHA_RC=4")
@@ -141,6 +151,9 @@ func TestGateGroupRunsStepsTogether(t *testing.T) {
 	want(r, true, "fmt exit 0", "build exit 0", "vet exit 0", "test-long exit 0", "alpha-parsers exit 4")
 	if !strings.Contains(r.log, "end test-long\nstart alpha\nend alpha\n") || strings.Contains(r.log, "start ref") {
 		t.Errorf("GATE_PARALLEL=0 does not run the steps one after the other:\n%s", r.log)
+	}
+	if r.cpu != "alpha 14; test-long 14" {
+		t.Errorf("the steps that ran one after the other had the CPU budgets %q, want the whole 14 each", r.cpu)
 	}
 }
 

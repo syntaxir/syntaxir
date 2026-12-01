@@ -3,6 +3,7 @@
 #
 #	hack/memguard.sh env [timed]   build memguard and print the exports that wire it, for eval
 #	hack/memguard.sh build         build memguard and print its path
+#	hack/memguard.sh share N       print the exports for one of N parts of a wired job that run at once
 #
 # env prints shell exports that make every go test and go run of the environment start its binaries
 # through memguard (GOFLAGS -exec), which admits a binary only when the machine's guarded work (the
@@ -28,6 +29,13 @@
 #                         number of CPUs less 4, so that the machine stays usable)
 #   SXIR_CPU_PER_TEST     the GOMAXPROCS one test binary is planned with (default 4): go runs at most
 #                         SXIR_CPU_BUDGET / this binaries at once
+# share N splits the CPU budget of an environment that env wired (it refuses any other) among N parts
+# of a job that run at the same time, such as the steps of a gate group or the tags of
+# hack/test-reference-tags.sh: each part gets the budget over N (at least 1) as its own SXIR_CPU_BUDGET,
+# -p at most that over SXIR_CPU_PER_TEST and not above the whole's, and a GOMAXPROCS that keeps -p
+# times GOMAXPROCS within the part and the parts' threads together within the whole's, so that a caller's
+# lower GOMAXPROCS still counts. A part that splits again divides its own share. The memory side is
+# unchanged: the ledger counts every binary of the parts.
 # The binary is built from this checkout into SXIR_MEM_BUILD_DIR, named by the hash of its source and
 # of the Go version, so that every checkout of a version shares one build. Every failure exits non-zero
 # with the reason: a caller must not run its tests unguarded.
@@ -35,7 +43,37 @@ set -euo pipefail
 die() { echo "memguard.sh: $*" >&2; exit 1; }
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
 mode=${1:-}
-case $mode in env | build) ;; *) sed -n '2,/^set -/p' "$0" | sed '$d; s/^# \{0,1\}//; s/^#//' >&2; exit 2 ;; esac
+case $mode in env | build | share) ;; *) sed -n '2,/^set -/p' "$0" | sed '$d; s/^# \{0,1\}//; s/^#//' >&2; exit 2 ;; esac
+q() { case $2 in *\'*) die "$1 holds a quote: '$2'" ;; esac; printf "export %s='%s'\n" "$1" "$2"; }
+if [ "$mode" = share ]; then
+	n=${2:-}
+	case $n in '' | *[!0-9]* | 0) die "share takes the number of parts, a positive integer, not '$n'" ;; esac
+	flags=${GOFLAGS:-}
+	case " $flags " in *" -exec="*/memguard-*-exec" "*) ;; *) die "share needs an environment that hack/memguard.sh env wired (GOFLAGS: '$flags')" ;; esac
+	cpu=${SXIR_CPU_BUDGET:-}
+	case $cpu in '' | *[!0-9]* | 0) die "share needs SXIR_CPU_BUDGET from hack/memguard.sh env, not '$cpu'" ;; esac
+	whole=1
+	out=
+	for f in $flags; do
+		case $f in -p=*) whole=${f#-p=} ;; *) out="$out $f" ;; esac
+	done
+	case $whole in '' | *[!0-9]* | 0) die "GOFLAGS sets a bad -p: $flags" ;; esac
+	gmp=${GOMAXPROCS:-$((cpu / whole))}
+	case $gmp in '' | *[!0-9]* | 0) die "GOMAXPROCS must be a positive integer, not '$gmp'" ;; esac
+	cpu_per=${SXIR_CPU_PER_TEST:-4}
+	case $cpu_per in '' | *[!0-9]* | 0) die "SXIR_CPU_PER_TEST must be a positive integer, not '$cpu_per'" ;; esac
+	part=$((cpu / n)); [ "$part" -ge 1 ] || part=1
+	procs=$((part / cpu_per)); [ "$procs" -ge 1 ] || procs=1
+	[ "$procs" -le "$whole" ] || procs=$whole
+	g=$((part / procs))
+	lim=$((gmp * whole / (n * procs))); [ "$lim" -ge 1 ] || lim=1
+	[ "$g" -le "$lim" ] || g=$lim
+	[ "$g" -ge 1 ] || g=1
+	q GOFLAGS "${out# } -p=$procs"
+	q GOMAXPROCS "$g"
+	q SXIR_CPU_BUDGET "$part"
+	exit 0
+fi
 budget=${SXIR_MEM_BUDGET_GB:-32}
 case $budget in '' | *[!0-9.]* | *.*.* | .*) die "SXIR_MEM_BUDGET_GB must be a positive number of GiB, not '$budget'" ;; esac
 awk -v b="$budget" 'BEGIN { exit !(b > 0) }' || die "SXIR_MEM_BUDGET_GB must be positive, not '$budget'"
@@ -76,7 +114,6 @@ timed_polls() {
 	q SXIR_MEM_LIST_MS 5000
 	q SXIR_MEM_WATCH_MS 2000
 }
-q() { case $2 in *\'*) die "$1 holds a quote: '$2'" ;; esac; printf "export %s='%s'\n" "$1" "$2"; }
 flags=${GOFLAGS:-}
 case " $flags " in
 *" -exec="*)
