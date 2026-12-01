@@ -81,7 +81,7 @@ func TestPositionIndexOnDemand(t *testing.T) {
 	if got := p.position(200); got != 100 {
 		t.Fatalf("position(200) = %d", got)
 	}
-	if n := p.idx.bytes(); n == 0 || n > (posAhead+1)*5 {
+	if n := p.idx.bytes(); n == 0 || n > (200>>posBlockBits+1+posAhead)*5 {
 		t.Fatalf("a conversion near the start built %d bytes of index", n)
 	}
 	if got := p.offsetOf(1 << 16); got != len(source) {
