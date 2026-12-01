@@ -224,8 +224,17 @@ The level that computes the outcome keeps it in the **carry** of the Operators R
 - the attempt;
 - whether a candidate failed after a cut;
 - the nesting at which it ran;
-- for each variable that the `skip` and the parts read, the assignment that bound its value, as the key of a
-  transient rule in a Document holds it;
+- for each variable that the `skip` and the parts read, directly or through the rules they call, the assignment
+  that bound its value, as the key of a transient rule in a Document holds it;
+- the newest insertion of a missing token on the path when the iteration began, or none. Each insertion recorded on
+  the path is a new one, also when an attempt is applied or a seed installs its insertions, so the newest insertion
+  identifies the whole path. (Amended 2026-12-01: the key first left out the insertion path. Whether a literal may
+  insert its text depends on the insertions on the path, so an iteration on another path can settle another
+  outcome: with `infix left #cut "+" #missing` below `infix left "*"` and the operand `"x" #missing`, the right
+  operand of `*` in `x*x` inserts `x` after the enclosing level applied the carried `+`, and an evaluation there
+  cannot insert `+` again, which fails the expression through the cut. An identity of the newest insertion
+  compares in constant time and needs no work when an insertion is recorded; invalidating the carry at each
+  insertion would also have to see the insertions that a backtrack removes, which change the path as well.)
 - the failure of the right operand of the attempt's part, if one was parsed and failed, keyed by the part and the
   minimum binding level at which the right operand was parsed.
 
@@ -238,7 +247,8 @@ called through a level, and never passes out of one that ends at the same positi
 the carry of the caller as an evaluation of the call would.
 
 **Taking and replacing.** An iteration of the loop after an operand takes the carry instead of evaluating if it begins
-at p, at a nesting no deeper than the carried one, with the same assignments of the variables that the carry holds.
+at p, at a nesting no deeper than the carried one, with the same newest insertion on the path and the same assignments
+of the variables that the carry holds.
 Any other iteration evaluates and replaces the carry with its own outcome, and a backtrack of the activation to a
 position before p clears it. Each level still makes its own checks with the carried attempt: its minimum, its bound,
 the last non-associative level and the guard of an empty application. A level that refuses the attempt again leaves
@@ -275,7 +285,7 @@ variables that the parts read.
   still take the failure. The conditions for linear cost lose the exemption of the repeated matches: the enclosing
   levels repeat nothing.
 - **Value and success** are those that the evaluation again would give: the outcome depends only on the input at p,
-  the assignments that the carry holds, and the nesting, and the enclosing level is no deeper.
+  the assignments that the carry holds, the insertion path, and the nesting, and the enclosing level is no deeper.
 - **Nesting:** the evaluation made no call deeper than the limit at the carried depth, and the enclosing level is no
   deeper.
 - **Expectations:** the evaluation again would record the same items at the same positions. Those are already
@@ -289,6 +299,8 @@ variables that the parts read.
   each entry of recovered errors taken there, under the rows of Compute Units for results that are stored. A level
   that takes the carry neither stores the attempt again nor reuses a stored result, so it counts nothing for them;
   applying the attempt records its insertions and errors on the path as the application of an attempt does today.
+  Taking a carry or a recorded failure evaluates nothing, so it attempts no insertion and charges nothing to the
+  budget of missing tokens.
 
 The carry holds no value but the attempt's. With mechanism A, a carried span-valued attempt holds none at all.
 
@@ -372,6 +384,8 @@ Backends:
   - in Compute Units, state that an attempt carried to a level counts its insertions copied into it and its entries
     of recovered errors once, where the level that evaluated the parts stores it, and that taking it is not a reuse
     of a stored result;
+  - state in [`#missing`](../../../spec/language/pragmas.md#missing) that a level that takes a carry or a recorded
+    failure attempts no insertion and charges nothing to the budget;
   - state in [Observability](../../../spec/runtime/observability.md) that the levels that take a carry report no
     calls of their own for it;
   - update the linear-cost proof (`spec/proofs/linear-cost.md`) and the negative control of the right-associative
@@ -456,8 +470,8 @@ there, and one parse of the right operand of a refused part. The repeated work l
    For B, it compares every backend with the reference interpreter of Exec IR, and with the loop without the carry
    kept as a test-only reference: everything but the units, the memo lookups and the observed calls is equal, and
    the units drop by exactly the repeated events that the reference counts. Mutants must fail it:
-   - a carry taken at another position, at a deeper nesting, or under another assignment of a variable that the
-     parts read;
+   - a carry taken at another position, at a deeper nesting, on another insertion path, or under another assignment
+     of a variable that the parts read;
    - a carry not cleared by backtracking;
    - a carry leaked across activations: not saved and restored at a call, so that a nested activation that ends at
      the same position hands its outcome to its caller, or a growth step takes the carry of the step before;

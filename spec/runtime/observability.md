@@ -185,7 +185,8 @@ of the `skip`, the operator parts and the right operand of a refused part there
 ([Expressions That Repeat Cost](parsing.md#expressions-that-repeat-cost)), in
 every parse, observed or not. A producer reports the calls of that evaluation
 once, where the level that evaluates it makes them; a level that takes the
-carried outcome or failure makes and reports no call for it.
+carried outcome or failure makes and reports no call for it, not even a call
+of the `skip`, whose rule a profile counts like any other call.
 
 ## Engine Profiling
 

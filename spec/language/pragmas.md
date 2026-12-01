@@ -245,7 +245,13 @@ candidate path. Backtracking removes inserted values and diagnostics, but does
 not refund attempted insertions. Installing events from a growing LR seed also
 costs attempts unless already installed on the path. Returning a selected seed
 can exhaust the budget. A selected Operators Rule candidate restores its already
-charged synthesis without charging again. Budget exhaustion is a fatal
+charged synthesis without charging again. A level of an Operators Rule that
+takes the settled outcome or the failure of a right operand that the carry of
+its evaluation holds ([Expressions That Repeat
+Cost](../runtime/parsing.md#expressions-that-repeat-cost)) evaluates nothing
+for it, so it attempts no insertion and charges nothing to the budget; it takes
+the carry only on a path with the same newest insertion as where the carry was
+computed. Budget exhaustion is a fatal
 `MissingTokenLimitError` with `Limit` and `Position`; it returns no tree and is
 never ordinary syntax failure. The limit bounds budget, not the final missing-node
 count, so abandoned alternatives can exhaust it.

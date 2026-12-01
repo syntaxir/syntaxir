@@ -1632,7 +1632,11 @@ the last round of $L_i$ and that of $L_{i+1}$ the evaluation backtracks to no
 position before $q$: $L_i$ succeeded at $q$ and $L_{i+1}$ applied $O_i$, which
 binds no variable, and the bindings of the last round of $L_i$ were undone when
 $L_i$ ended before its part. So the variables have the same assignments at both
-rounds, and $L_{i+1}$ runs at a nesting shallower than $L_i$, whose evaluation
+rounds. Nothing is recorded on the insertion path between them either: the
+last round of $L_i$ removed what its parts recorded when $L_i$ ended before its
+part, and the insertions of $O_i$ were recorded when $L_{i+1}$ applied it, before
+$L_i$ began, so the newest insertion on the path is the same at both rounds.
+And $L_{i+1}$ runs at a nesting shallower than $L_i$, whose evaluation
 lies inside the right operand of $O_i$. The carry is at $q$ from the last round of
 $L_i$, or from the round from which $L_i$ took it, so the last round of
 $L_{i+1}$ takes it, and by induction only the first of the last rounds at $q$
