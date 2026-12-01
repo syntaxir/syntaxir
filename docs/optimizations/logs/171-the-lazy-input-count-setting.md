@@ -2,7 +2,7 @@
 
 - **Status**: Adopted
 - **Date**: 2026-12-01
-- **Mechanisms**: [G120](../mechanisms/G120-lazy-input-count.md)
+- **Mechanisms**: [G230](../mechanisms/G230-lazy-input-count.md)
 - **Flags**: `lazy-input-count`
 - **Decides**: `lazy-input-count` adopted
 
@@ -15,7 +15,7 @@ does not have without counting the whole input before it starts.
 
 The setting `lazy-input-count` starts such a parse with the budget of a lower bound of the count,
 ⌈L/4⌉ for L bytes, and counts the input once when the units pass that budget
-([lazy input count](../mechanisms/G120-lazy-input-count.md)). Off, the parser counts it before the parse.
+([lazy input count](../mechanisms/G230-lazy-input-count.md)). Off, the parser counts it before the parse.
 
 ## Reproduction
 
