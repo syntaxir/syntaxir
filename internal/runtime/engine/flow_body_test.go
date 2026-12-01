@@ -49,7 +49,7 @@ func parseChargedTuned(t *testing.T, prog *Program, input string, b Backend, tun
 func parseChargedOpts(t *testing.T, prog *Program, input string, o ParseOptions) (*value.Node, string, uint64) {
 	t.Helper()
 	start := prog.ResolveStart("")
-	active, _, control, err := prog.admitParse(start, o, optionsFamily(o), false, input)
+	active, _, control, err := prog.admitParse(start, o, optionsFamily(o), false, textSource(input))
 	if err != nil {
 		t.Fatal(err)
 	}
