@@ -143,6 +143,11 @@ on the reference machine replaces them.
   source and low power mode, the thermal state, the benchtime, the rounds, the arms, the SHA-256 of each arm's binaries
   and of the generated parsers, the lock and window held, the load before and after, the power readings before and
   after with the power check, and the A/A judgment.
+- **CPU budget.** Timed runs, like every job of the scripts, stay within the machine's CPU budget, `SXIR_CPU_BUDGET`
+  (default the number of CPUs less 4), so that they never take the machine to 100%: the exclusive lock runs them with
+  `-p 1` and `GOMAXPROCS` at the budget, 14 on the 18-core M5 Max, so Go benchmark names end in `-14`, and at
+  `nice -n 10`. Benchmarks and probes that set `GOMAXPROCS=1` themselves are unchanged. Results timed before the budget
+  ran with every core, and compare only with each other.
 - **Exclusive window.** Timed runs are made only on the reference machine (Apple M3 Max) in a declared measurement
   window with the run queue paused. `.agents/scripts/benchwindow.sh open <reason>` opens it: new test slot claims and
   shared heavy jobs wait, and the ones running finish. The capture then runs under the exclusive heavy-run lock, which

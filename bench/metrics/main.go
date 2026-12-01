@@ -392,12 +392,13 @@ var documentPolicies = map[string][3]metrics.Policy{
 }
 
 // collectDeterminism generates each parser of probe.Grammars twice in separate processes, once
-// with GOMAXPROCS=1 and once with more, in Go and in TypeScript, and records the number of files
+// with GOMAXPROCS=1 and once with more (this process's GOMAXPROCS, which the CPU budget of the
+// scripts sets, and at least 4), in Go and in TypeScript, and records the number of files
 // that differ between the two outputs, or that only one has. The ceiling of 0 makes the metric
 // absolute: a nondeterministic generation fails the comparison with any base, also one that was
 // nondeterministic itself.
 func collectDeterminism(root, sxirBin, work string) ([]metrics.Metric, error) {
-	procs := []string{"GOMAXPROCS=1", "GOMAXPROCS=" + strconv.Itoa(max(runtime.NumCPU(), 4))}
+	procs := []string{"GOMAXPROCS=1", "GOMAXPROCS=" + strconv.Itoa(max(runtime.GOMAXPROCS(0), 4))}
 	never := metrics.Policy{Kind: metrics.Lower, HasMax: true, Max: 0}
 	var ms []metrics.Metric
 	for _, name := range probe.Grammars {

@@ -8,10 +8,12 @@
 # through memguard (GOFLAGS -exec), which admits a binary only when the machine's guarded work (the
 # ledger: test binaries and jobs, see hack/memguard-lib.sh) leaves room for it and stops the largest
 # part when the sum passes the budget. It also caps the number of
-# binaries and builds that go runs at once (GOFLAGS -p) by memory as well as by CPU, and sets the
-# share of the budget that becomes each binary's GOMEMLIMIT. With timed, for a timed run, it wires the
-# guard but leaves -p and GOMEMLIMIT alone, so that the run measures the product's own scheduling and
-# GC, and polls less often (every 250 ms per binary, every 2 s per job). An environment that is wired
+# binaries and builds that go runs at once (GOFLAGS -p) by memory and by CPU, sets the share of the
+# memory budget that becomes each binary's GOMEMLIMIT, and keeps -p times GOMAXPROCS within the CPU
+# budget: each binary's GOMAXPROCS, and so its test -parallel, is the CPU budget over -p (or a lower
+# GOMAXPROCS that the caller set). With timed, for a timed run, it sets -p 1 and gives the one binary
+# the whole CPU budget, leaves GOMEMLIMIT alone, so that the run measures the product's own GC, and
+# polls less often (every 250 ms per binary, every 2 s per job). An environment that is wired
 # already (a nested call) is printed unchanged, except that a nested timed job drops the GOMEMLIMIT
 # that the outer guard set. Settings:
 #   SXIR_MEM_BUDGET_GB    the budget in GiB (default 32)
@@ -22,6 +24,10 @@
 #   SXIR_MEM_PER_TEST_GB  the memory one test binary is planned with (default 4): go runs at most
 #                         budget / this binaries at once
 #   SXIR_MEM_PROCS        overrides that count (the -p and the GOMEMLIMIT share)
+#   SXIR_CPU_BUDGET       the threads a job keeps busy at most, -p times GOMAXPROCS (default the
+#                         number of CPUs less 4, so that the machine stays usable)
+#   SXIR_CPU_PER_TEST     the GOMAXPROCS one test binary is planned with (default 4): go runs at most
+#                         SXIR_CPU_BUDGET / this binaries at once
 # The binary is built from this checkout into SXIR_MEM_BUILD_DIR, named by the hash of its source and
 # of the Go version, so that every checkout of a version shares one build. Every failure exits non-zero
 # with the reason: a caller must not run its tests unguarded.
@@ -91,9 +97,18 @@ case " $flags " in
 	exit 0
 	;;
 esac
+# The CPU budget: the threads a job may keep busy, -p times each binary's GOMAXPROCS.
+ncpu=$(getconf _NPROCESSORS_ONLN 2>/dev/null) || die "cannot read the number of CPUs"
+cpu=${SXIR_CPU_BUDGET:-$((ncpu - 4))}
+case $cpu in '' | *[!0-9-]*) die "SXIR_CPU_BUDGET must be a positive integer, not '$cpu'" ;; esac
+[ "$cpu" -ge 1 ] || cpu=1
+[ "$cpu" -le "$ncpu" ] || cpu=$ncpu
+cpu_per=${SXIR_CPU_PER_TEST:-4}
+case $cpu_per in '' | *[!0-9]* | 0) die "SXIR_CPU_PER_TEST must be a positive integer, not '$cpu_per'" ;; esac
+case ${GOMAXPROCS:-1} in '' | *[!0-9]* | 0) die "GOMAXPROCS must be a positive integer, not '$GOMAXPROCS'" ;; esac
 if [ "${2:-}" = timed ]; then
+	# A timed run measures one binary at a time with the machine's budget of threads.
 	procs=1 soft=0
-	flags="$flags -exec=$bin-exec"
 	timed_polls
 else
 	soft=1
@@ -102,13 +117,18 @@ else
 		per=${SXIR_MEM_PER_TEST_GB:-4}
 		case $per in '' | *[!0-9]* | 0) die "SXIR_MEM_PER_TEST_GB must be a positive integer, not '$per'" ;; esac
 		procs=$(awk -v b="$budget" -v p="$per" 'BEGIN { n = int(b / p); print (n < 1 ? 1 : n) }')
-		cpu=${GOMAXPROCS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
-		[ "$cpu" -ge "$procs" ] || procs=$cpu
+		byc=$((cpu / cpu_per)); [ "$byc" -ge 1 ] || byc=1
+		[ "$byc" -ge "$procs" ] || procs=$byc
 	fi
 	case $procs in '' | *[!0-9]* | 0) die "SXIR_MEM_PROCS must be a positive integer, not '$procs'" ;; esac
-	flags="$flags -exec=$bin-exec -p=$procs"
 fi
+[ "$procs" -le "$cpu" ] || procs=$cpu
+gmp=$((cpu / procs))
+[ -z "${GOMAXPROCS:-}" ] || [ "$GOMAXPROCS" -ge "$gmp" ] || gmp=$GOMAXPROCS
+flags="$flags -exec=$bin-exec -p=$procs"
 q GOFLAGS "${flags# }"
+q GOMAXPROCS "$gmp"
+q SXIR_CPU_BUDGET "$cpu"
 q SXIR_MEM_DIR "$dir"
 q SXIR_MEM_BUDGET_GB "$budget"
 q SXIR_MEM_PROCS "$procs"

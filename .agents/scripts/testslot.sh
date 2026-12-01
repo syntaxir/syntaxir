@@ -50,7 +50,8 @@
 # time, whatever its class. A job is heavy by default, since the command may be a whole package suite
 # whose size the script cannot tell; SXIR_MEM_CLASS=light, for a targeted run of a few tests, skips the
 # lease and is still counted. When memory stopped the job, the reason is the last line of its output
-# and the exit status is 76.
+# and the exit status is 76. The job keeps -p times GOMAXPROCS within the CPU budget (SXIR_CPU_BUDGET,
+# default the CPUs less 4) and runs its command at nice 10 (SXIR_CPU_NICE).
 # State: $SXIR_AGENT_STATE/slots, testslot-stalls.log, window and runs/, and SXIR_MEM_DIR (default
 # $SXIR_AGENT_STATE/mem).
 set -euo pipefail
@@ -205,7 +206,7 @@ fi
 # Job control gives the command a process group of its own as it is forked, so a signal sent to
 # the group from here on cannot miss it. A signal that came earlier is replayed below.
 set -m
-SXIR_IN_TESTSLOT=1 "$@" < /dev/null &
+SXIR_IN_TESTSLOT=1 nice -n "$mg_nice" "$@" < /dev/null &
 child=$!
 set +m
 if [ -n "$term" ]; then kill -TERM -- "-$child" 2>/dev/null || true; fi

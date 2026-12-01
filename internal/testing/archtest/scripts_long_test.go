@@ -26,15 +26,6 @@ var scriptsDeps = []string{".agents/scripts", "internal/testing/archtest"}
 // The queue scripts' races and signal handling, run against temporary state directories. They
 // take minutes, so they belong to the long tier.
 
-func scriptPath(t *testing.T, name string) string {
-	t.Helper()
-	root, err := filepath.Abs(filepath.Join("..", "..", ".."))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return filepath.Join(root, ".agents", "scripts", name)
-}
-
 func procStart(t *testing.T, pid int) string {
 	t.Helper()
 	out := mustRun(t, ".", os.Environ(), "ps", "-o", "lstart=", "-p", strconv.Itoa(pid))

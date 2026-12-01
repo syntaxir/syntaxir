@@ -3,14 +3,15 @@
 # Runs hack/gate.sh (levels docs, code, engine, full, all; see its header) in the worktree, in the run
 # class its heaviest level needs, logs to $SXIR_AGENT_STATE/gates/<tag>.log, and prints the per-step
 # summary with the exit status. The gate stops at the first failing step.
-#   docs   directly, throttled (nice 15, GOMAXPROCS 4)
+#   docs   directly, as a light job (nice 15; no memory lease)
 #   code   through testslot.sh
 #   engine, full, all   through benchlock.sh under <tag>, in its shared class: never beside an exclusive
 #                  (timed) run
 # Every gate is guarded for memory and counts in the machine's budget (SXIR_MEM_BUDGET_GB, default 32; see
 # machine-load.md). Every gate but docs is a heavy job: it holds the memory lease while it runs, so no two of
 # them, nor a gate and a heavy test slot job, run together; the docs gate is a light job of its own. A gate that memory stopped exits 76,
-# with the reason at the end of the log. The gate runs with GOMAXPROCS=8 (unless set) and nice 15.
+# with the reason at the end of the log. The gate runs at nice 15 within the CPU budget (SXIR_CPU_BUDGET:
+# -p times GOMAXPROCS; see machine-load.md).
 # Defaults: worktree = the current one, tag = the worktree directory name, base = origin/main.
 # Commit before running: the gate looks at base..HEAD. Exit status: the gate's.
 set -euo pipefail
@@ -39,7 +40,7 @@ mkdir -p "$sxir_state/gates"
 log=$sxir_state/gates/$tag.log; sum=$sxir_state/gates/$tag.sum
 rm -f "$sum"
 # shellcheck disable=SC2016  # the inner script expands its own arguments
-run=(bash -c 'cd "$1" && shift && exec "$@"' _ "$wt" env GATE_NICE=15 GOMAXPROCS="${GOMAXPROCS:-8}" "$wt/hack/gate.sh" --base "$base" --summary "$sum" "$@")
+run=(bash -c 'cd "$1" && shift && exec "$@"' _ "$wt" env GATE_NICE=15 "$wt/hack/gate.sh" --base "$base" --summary "$sum" "$@")
 case $class in
   docs) wrap=(env SXIR_MEM_CLASS=light) ;;
   code) wrap=("$here/testslot.sh") ;;

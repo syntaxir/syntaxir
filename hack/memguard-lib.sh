@@ -31,6 +31,7 @@ mg_alive() {
 }
 
 mg_job=
+mg_nice=
 mg_watch=
 mg_report=
 mg_lease_rec=
@@ -38,8 +39,9 @@ mg_lease_held=
 mg_lease_holder=
 mg_rc=
 
-# mg_setup TAG [timed] wires memguard into the environment (hack/memguard.sh env, from the checkout of
-# this file) for the job TAG. The job's id adds the pid and the start second, so that a later job that
+# mg_setup TAG [timed] wires memguard and the CPU budget into the environment (hack/memguard.sh env,
+# from the checkout of this file) for the job TAG, and sets mg_nice, the nice(1) increment that the job's
+# command runs with (SXIR_CPU_NICE, default 10), so that interactive use keeps its priority. The job's id adds the pid and the start second, so that a later job that
 # reuses the pid is told apart in events.log. It stops the script when that fails: a job never runs
 # unguarded.
 mg_setup() {
@@ -47,6 +49,8 @@ mg_setup() {
   out=$("$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/memguard.sh" env ${2:+"$2"}) \
     || mg_die "the memory guard could not be set up (hack/memguard.sh env failed above); the job does not run unguarded"
   eval "$out"
+  mg_nice=${SXIR_CPU_NICE:-10}
+  case $mg_nice in '' | *[!0-9]*) mg_die "SXIR_CPU_NICE must be a nice(1) increment from 0 to 20, not '$mg_nice'" ;; esac
   mg_job=$1.$$.$(date +%s)
   export SXIR_MEM_JOB=$mg_job
 }
@@ -163,8 +167,8 @@ mg_finish() {
 }
 
 # mg_run TAG CMD... runs CMD as a guarded job outside the queue scripts (a direct hack/gate.sh run):
-# the memory lease when the job is heavy, CMD in a process group of its own, the watch, and the
-# status of mg_finish, which it exits with.
+# the memory lease when the job is heavy, CMD at mg_nice in a process group of its own, the watch, and
+# the status of mg_finish, which it exits with.
 mg_run() {
   local tag=$1 child rc=0 said=
   shift
@@ -179,7 +183,7 @@ mg_run() {
     export SXIR_MEM_LEASE="$mg_job $$"
   fi
   set -m
-  "$@" &
+  nice -n "$mg_nice" "$@" &
   child=$!
   set +m
   # shellcheck disable=SC2064  # the child's pid is fixed now

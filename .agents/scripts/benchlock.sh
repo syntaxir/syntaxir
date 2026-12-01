@@ -59,8 +59,11 @@
 # Memory (hack/memguard-lib.sh, machine-load.md): the command runs with memguard wired in
 # (hack/memguard.sh env), so its test binaries and the rest of the job (under a watch) count in the
 # machine's memory budget, SXIR_MEM_BUDGET_GB (default 32), and are stopped when they push it over. An
-# exclusive job is guarded and counted without the GOMEMLIMIT and -p that memguard sets for the others,
-# so that a timed run measures the product's own GC, and its guards poll less often. Once admitted (and past the power lead), a heavy job (the
+# exclusive job is guarded and counted without the GOMEMLIMIT that memguard sets for the others, so that
+# a timed run measures the product's own GC, and its guards poll less often. Every job, exclusive ones
+# included, keeps -p times GOMAXPROCS within the CPU budget (SXIR_CPU_BUDGET, default the CPUs less 4;
+# an exclusive job runs -p 1 with GOMAXPROCS at the budget) and runs its command at nice 10
+# (SXIR_CPU_NICE). Once admitted (and past the power lead), a heavy job (the
 # default; SXIR_MEM_CLASS=light for a targeted run of a few tests) waits for the memory lease, its
 # record in state=memwait: one heavy job on the machine at a time, whatever its class, so two shared
 # gates never run together. benchstop.sh stops a job that waits there as it stops a queued one. When
@@ -326,7 +329,7 @@ else
   unset SXIR_BENCHLOCK SXIR_POWER_LOG SXIR_POWER_START
 fi
 set -m
-"$@" < /dev/null &
+nice -n "$mg_nice" "$@" < /dev/null &
 child=$!
 set +m
 printf '%s\n' "state=running seq=$seq class=$class tag=$tag wrapper=$$ pgid=$child cwd=$PWD start=$(date +%FT%T) cmd=$*" > "$rec"

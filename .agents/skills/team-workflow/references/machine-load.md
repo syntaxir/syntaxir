@@ -78,11 +78,10 @@ includes compressed memory: plain RSS misses it, and it was what grew.
   included, since a slot job may be a whole package suite whose size the script cannot tell;
   targeted runs of a few tests may set `SXIR_MEM_CLASS=light` and skip the lease, and still
   count in the sum.
-- Timed (exclusive) jobs are guarded and counted like the others, but keep their own `-p` and get
-  no `GOMEMLIMIT` (a timed run measures the product's own GC; a timed job nested inside a guarded
-  binary drops the outer `GOMEMLIMIT`), and poll less: each binary every 250 ms with its
-  descendants listed every 5 s, and the job every 2 s. A poll reads a few kernel counters and
-  rewrites one ledger line.
+- Timed (exclusive) jobs are guarded and counted like the others, but get no `GOMEMLIMIT` (a timed
+  run measures the product's own GC; a timed job nested inside a guarded binary drops the outer
+  `GOMEMLIMIT`), and poll less: each binary every 250 ms with its descendants listed every 5 s,
+  and the job every 2 s. A poll reads a few kernel counters and rewrites one ledger line.
 
 Exit statuses: memguard exits 1 when it stops a test binary, so that go test reports the
 package as failed, and 125 when it cannot start guarding one. A job of `testslot.sh`,
@@ -106,6 +105,37 @@ budget plus, for each entry, what it can allocate in one of its polls and the st
 with `N` binaries that all grow at once, up to `N` times a binary's overshoot, plus a second of
 the jobs' compilers and linkers. Commands run directly, outside the scripts (the throttled
 checks of the table above), are outside the ledger.
+
+## CPU
+
+Every job of the scripts and every `hack/gate.sh` run also stays within a CPU budget,
+`SXIR_CPU_BUDGET` (default the number of CPUs less 4: 14 of 18 on the M5 Max), so that queued tests,
+gates and timed runs never take the machine to 100% and it stays usable. `hack/memguard.sh` keeps
+`-p` times each binary's `GOMAXPROCS` within the budget: `-p` is at most the budget over
+`SXIR_CPU_PER_TEST` (default 4; 3 binaries at once on the M5 Max) besides its memory bound, and
+`GOMAXPROCS` is the budget over `-p` (4), or lower when the caller set it lower. A test's
+`-parallel` follows `GOMAXPROCS`, and the compilers that go starts run at most `-p` at a time.
+Timed (exclusive) jobs are capped too: `-p 1`, so that one binary runs at a time, with `GOMAXPROCS`
+at the budget, so their benchmark names end in `-14` on the M5 Max; benchmarks that set
+`GOMAXPROCS=1` themselves are unchanged. A command that sets its own `GOMAXPROCS` above the budget for
+a child process, or `go test -cpu` above it, is outside the cap.
+
+The command of every job also runs at `nice -n 10` (`SXIR_CPU_NICE`), on top of a step's own nice,
+so that interactive use keeps priority. `taskpolicy -b` is not used: the background policy confines
+a process to the efficiency cores and throttles its I/O, which would cripple a gate. `taskpolicy -c
+utility` was measured against nice and found no better: on an idle M5 Max, 14 and 4 spinning
+threads did the same work within 0.3% plain, at nice 10 and at the utility clamp, so neither costs
+throughput alone; under contention the utility clamp also throttles I/O and steers the work to the
+efficiency cores, which slows the job rather than yielding the CPU it does not need. nice is
+portable and yields exactly the CPU that interactive use asks for.
+
+The cost, measured on the M5 Max (2 rounds each, `go test -count=1` over `./pkg/...` and the
+frontend, middleend, lsp and driver packages): with `GOMAXPROCS=8` and the default `-p` (18), as
+`run-gate.sh` ran it before, the step took 115 s with 10.1 busy CPUs on average and peaks of 17;
+under the cap (`-p 3`, `GOMAXPROCS=4`) it took 159-170 s (about 43% longer) with 6.3-6.8 on average
+and peaks of 13.8, within the budget. `SXIR_CPU_PER_TEST=2` (`-p 7`, `GOMAXPROCS=2`) took 289-293 s:
+the step's wall time is set by a few long binaries that run their tests in parallel, so a binary's
+own `GOMAXPROCS` matters more than how many run at once.
 
 ## The queue
 

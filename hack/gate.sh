@@ -52,12 +52,13 @@
 # environment is wired already, as testslot.sh and benchlock.sh wire it), which keeps the machine's guarded work within
 # SXIR_MEM_BUDGET_GB (default 32): a binary starts only when there is room for it, and when the sum passes the budget
 # the largest part is stopped, a test binary with its goroutine stacks and "memory budget exceeded". go runs at most
-# SXIR_MEM_PROCS binaries at once (the budget over SXIR_MEM_PER_TEST_GB, default 4, and at most GOMAXPROCS), and the
+# SXIR_MEM_PROCS binaries at once (the budget over SXIR_MEM_PER_TEST_GB, default 4, and the CPU bound below), and the
 # shards of internal/backend/codegen/golang/print count toward that number: their invocation of the other packages runs
 # with the rest. A failure to set the guard up stops the gate with status 2. A gate that runs outside testslot.sh and
 # benchlock.sh is a guarded job of its own, like theirs: it takes the memory lease (one heavy job at a time on the
 # machine; SXIR_MEM_CLASS=light skips it), runs under a watch that counts its other processes, and exits 76 when memory
-# stops it.
+# stops it. The same environment keeps the gate within the CPU budget, SXIR_CPU_BUDGET (default the number of CPUs
+# less 4): -p times each binary's GOMAXPROCS stays within it, and a direct run's command runs at nice 10.
 #
 # The gate exports SXIR_MUTANTS_BASE (the base revision) for the tests that run mutants; see docs/development.md.
 # GATE_PARALLEL (default 1; 0 disables) runs the group above at the same time.

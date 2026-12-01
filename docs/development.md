@@ -103,6 +103,11 @@ the gate. A gate also holds a machine-wide lease while it runs, so that two gate
 `GOMEMLIMIT` to its share of the budget. A gate that memory stopped exits 76 with the reason as its last line. When the
 guard cannot measure or cannot be set up, the gate stops instead of running unguarded.
 
+The gate also stays within a CPU budget, `SXIR_CPU_BUDGET` (default the number of CPUs less 4), so that it never takes
+the machine to 100%: go runs at most the budget over `SXIR_CPU_PER_TEST` (default 4) test binaries at once, each binary's
+`GOMAXPROCS` (and so its `-parallel`) is the budget over that number, and the gate's command runs at `nice -n 10`
+(`SXIR_CPU_NICE`).
+
 The gate runs only what a change can affect, and every step it leaves out is recorded with its reason, never silently.
 Its conditions fail closed: when the changed files or the affected packages cannot be computed, every conditional step
 runs and the tests cover every package. A mechanical rewrite (a rename, a formatting pass) is checked by its

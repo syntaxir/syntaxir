@@ -689,3 +689,125 @@ func TestBenchlockExclusiveRefusesInsideATestSlot(t *testing.T) {
 		t.Errorf("a shared job inside a test slot job: status %d, output %q; want it to run", code, out)
 	}
 }
+
+// TestMemguardEnvKeepsTheCPUBudget checks the parallelism that hack/memguard.sh env sets: -p times
+// GOMAXPROCS within SXIR_CPU_BUDGET for every job, timed ones included, a lower GOMAXPROCS of the caller
+// kept, and an invalid budget refused.
+func TestMemguardEnvKeepsTheCPUBudget(t *testing.T) {
+	needTools(t)
+	env := func(vars ...string) (map[string]string, error) {
+		t.Helper()
+		args := []string{filepath.Join(moduleRoot, "hack", "memguard.sh"), "env"}
+		var rest []string
+		for _, v := range vars {
+			if v == "timed" {
+				args = append(args, v)
+			} else {
+				rest = append(rest, v)
+			}
+		}
+		base := slices.DeleteFunc(inheritedEnv(), func(kv string) bool {
+			return strings.HasPrefix(kv, "SXIR_MEM") || strings.HasPrefix(kv, "SXIR_CPU") || strings.HasPrefix(kv, "GOFLAGS=") || strings.HasPrefix(kv, "GOMAXPROCS=")
+		})
+		out, err := runIn(t, ".", append(append(base, "SXIR_MEM_DIR="+t.TempDir(), "SXIR_MEM_BUILD_DIR="+memDir(t)), rest...), "bash", args...)
+		if err != nil {
+			return nil, fmt.Errorf("%v: %s", err, out)
+		}
+		got := map[string]string{}
+		for line := range strings.SplitSeq(strings.TrimSpace(out), "\n") {
+			kv, ok := strings.CutPrefix(line, "export ")
+			if !ok {
+				continue
+			}
+			k, v, _ := strings.Cut(kv, "=")
+			got[k] = strings.Trim(v, "'")
+		}
+		return got, nil
+	}
+	procs := func(t *testing.T, flags string) int {
+		t.Helper()
+		for f := range strings.FieldsSeq(flags) {
+			if v, ok := strings.CutPrefix(f, "-p="); ok {
+				n, _ := strconv.Atoi(v)
+				return n
+			}
+		}
+		t.Fatalf("no -p in GOFLAGS %q", flags)
+		return 0
+	}
+	for _, c := range []struct {
+		name      string
+		vars      []string
+		p, maxprc int
+	}{
+		{"default share", []string{"SXIR_CPU_BUDGET=14"}, 3, 4},
+		{"two per test", []string{"SXIR_CPU_BUDGET=14", "SXIR_CPU_PER_TEST=2"}, 7, 2},
+		{"memory bound", []string{"SXIR_CPU_BUDGET=14", "SXIR_MEM_BUDGET_GB=8"}, 2, 7},
+		{"lower GOMAXPROCS kept", []string{"SXIR_CPU_BUDGET=14", "GOMAXPROCS=2"}, 3, 2},
+		{"timed", []string{"SXIR_CPU_BUDGET=14", "timed"}, 1, 14},
+		{"timed with GOMAXPROCS=1", []string{"SXIR_CPU_BUDGET=14", "GOMAXPROCS=1", "timed"}, 1, 1},
+		{"tiny budget", []string{"SXIR_CPU_BUDGET=1"}, 1, 1},
+	} {
+		got, err := env(c.vars...)
+		if err != nil {
+			t.Errorf("%s: %v", c.name, err)
+			continue
+		}
+		p, g := procs(t, got["GOFLAGS"]), 0
+		g, _ = strconv.Atoi(got["GOMAXPROCS"])
+		budget, _ := strconv.Atoi(got["SXIR_CPU_BUDGET"])
+		if p != c.p || g != c.maxprc || p*g > budget {
+			t.Errorf("%s: -p %d GOMAXPROCS %d under a budget of %d, want -p %d GOMAXPROCS %d", c.name, p, g, budget, c.p, c.maxprc)
+		}
+	}
+	if _, err := env("SXIR_CPU_BUDGET=many"); err == nil || !strings.Contains(err.Error(), "SXIR_CPU_BUDGET") {
+		t.Errorf("an invalid budget: %v, want a refusal naming SXIR_CPU_BUDGET", err)
+	}
+}
+
+// TestQueueScriptsRunAtNice checks that the command of a job runs at nice 10 (SXIR_CPU_NICE), on top
+// of the caller's, in testslot.sh and benchlock.sh, and that an invalid increment is refused.
+func TestQueueScriptsRunAtNice(t *testing.T) {
+	needTools(t)
+	self, err := exec.Command("ps", "-o", "nice=", "-p", strconv.Itoa(os.Getpid())).Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	base, err := strconv.Atoi(strings.TrimSpace(string(self)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := strconv.Itoa(min(base+10, 20))
+	for _, c := range []struct {
+		script string
+		args   []string
+	}{
+		{"testslot.sh", nil},
+		{"benchlock.sh", []string{"n"}},
+	} {
+		state := t.TempDir()
+		out := filepath.Join(t.TempDir(), "nice")
+		env := append(scriptEnv(t, state), "TESTSLOT_N=1", "BENCHLOCK_CLASS=shared")
+		args := append(append([]string{scriptPath(t, c.script)}, c.args...), "sh", "-c", `ps -o nice= -p $$ > "$0"`, out)
+		mustRun(t, ".", env, "bash", args...)
+		b, err := os.ReadFile(out)
+		if err != nil {
+			t.Fatalf("%s: %v", c.script, err)
+		}
+		if got := strings.TrimSpace(string(b)); got != want {
+			t.Errorf("%s: the command ran at nice %q, want %s (this test's %d and 10)", c.script, got, want, base)
+		}
+		if o, err := runIn(t, ".", append(env, "SXIR_CPU_NICE=high"), "bash", args...); err == nil || !strings.Contains(o, "SXIR_CPU_NICE") {
+			t.Errorf("%s with SXIR_CPU_NICE=high: %v, want a refusal:\n%s", c.script, err, o)
+		}
+	}
+}
+
+func scriptPath(t *testing.T, name string) string {
+	t.Helper()
+	root, err := filepath.Abs(filepath.Join("..", "..", ".."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return filepath.Join(root, ".agents", "scripts", name)
+}
