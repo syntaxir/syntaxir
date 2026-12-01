@@ -130,13 +130,19 @@ func (p *Parser) bindControlled(slot int, val any) {
 	p.chargeValueBytes(int(uint64(p.envLevels+1) * envNodeBytes))
 }
 
+// walksMemo reports whether the memo lookups and stores take the walk that drops the entries that lag
+// behind (lagged): a parse under budget controls, and any parse of a Document. The bound on the
+// history a Document retains does not depend on a limit, so a Document without controls, in the
+// reference build or under an unlimited compute budget, keeps and retires the same entries.
+func (p *Parser) walksMemo() bool { return BudgetControlsEnabled && p.Control != nil || p.MemoAll }
+
 // MemoGet looks up the entry for k. The lookup charges nothing: the call paid for the lookup of its key
 // (ChargeKey). The walk of the chain at the position compares at most memoScan entries and then probes the
 // index of the position, so it costs at most a constant plus the size of the key, and building the index
 // hashes entries that counted calls stored. The walk drops the entries that lag behind too many edits
 // (lagged) before it compares anything with them.
 func (p *Parser) MemoGet(k MemoKey) (*MemoEntry, bool) {
-	if !BudgetControlsEnabled || p.Control == nil {
+	if !p.walksMemo() {
 		return p.Memo.Get(k)
 	}
 	ident := k.DocOnly // see MemoKey.DocOnly
@@ -189,10 +195,10 @@ func (p *Parser) hashMemoKey(rule, min int32, silent bool, env []any) uint64 {
 // counted, and its walk of the chain at the position costs what MemoGet's walk does. Growing the table
 // charges nothing either.
 func (p *Parser) MemoPut(k MemoKey, e *MemoEntry) *MemoEntry {
-	if !BudgetControlsEnabled || p.Control == nil {
+	if !p.walksMemo() {
 		return p.Memo.put(k, e, p)
 	}
-	p.Control.noteStored(k.Pos)
+	p.noteStored(k.Pos)
 	ident := k.DocOnly
 	if p.MemoAll {
 		defer p.FreeEnd(p.FreeBegin(true))
