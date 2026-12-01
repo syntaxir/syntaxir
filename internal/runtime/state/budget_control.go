@@ -283,9 +283,14 @@ var ErrNoControls = errors.New("budget controls are unavailable in the reference
 
 // CheckInput rejects an input of s that is longer than the resolved Input limit of l, in the position
 // unit. The check is O(1) unless the byte length passes the limit in CodePoints, where the exact
-// count decides: the byte length bounds the count from above.
+// count decides: the byte length bounds the count from above. An input in CodePoints whose UTF-8 is
+// longer than the longest input of any parse (limits.MaxInput) is rejected before it is counted, with
+// an error that names the encoding: offsets into the input are int32, as positions are.
 func CheckInput(l runtime.Limits, s string, unit input.PositionUnit) error {
 	n := uint64(len(s))
+	if n > limits.MaxInput && unit == input.CodePoints {
+		return &runtime.LimitError{Kind: runtime.LimitInput, Limit: limits.MaxInput, Requested: n, Encoding: "UTF-8"}
+	}
 	if n > l.Input && unit == input.CodePoints {
 		n = uint64(utf8.RuneCountInString(s))
 	}

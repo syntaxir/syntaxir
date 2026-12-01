@@ -28,7 +28,7 @@ func TestClassHas(t *testing.T) {
 }
 
 // TestClassSkip runs ClassSkip and ClassesSkip over code-point and byte inputs, with multi-byte,
-// invalid UTF-8 and end-of-input cases, and checks the position and the recorded expectation.
+// invalid UTF-8 and end-of-input cases, and checks the offset and the recorded expectation.
 func TestClassSkip(t *testing.T) {
 	letters := &Class{Wide: []rune{0xe0, 0xff}}
 	for _, r := range "az?" {
@@ -42,12 +42,7 @@ func TestClassSkip(t *testing.T) {
 	}
 	parser := func(unit sxirinput.PositionUnit, in string, pos int) *TParser {
 		p := &TParser{Parser: &Parser{unit: unit, Expectations: true}}
-		if unit == sxirinput.Bytes {
-			p.bs, p.n = in, len(in)
-		} else {
-			p.In = []rune(in)
-			p.n = len(p.In)
-		}
+		p.setSource(in, unit)
 		p.Pos = pos
 		return p
 	}
@@ -64,7 +59,9 @@ func TestClassSkip(t *testing.T) {
 		{"bit 63", sxirinput.CodePoints, "?", 0, letters, true, 1},
 		{"bit 64 miss", sxirinput.CodePoints, "@", 0, letters, false, 0},
 		{"bit 127 miss", sxirinput.CodePoints, "\x7f", 0, letters, false, 0},
-		{"wide rune", sxirinput.CodePoints, "é", 0, letters, true, 1},
+		{"wide rune", sxirinput.CodePoints, "é", 0, letters, true, 2},
+		{"invalid rune miss", sxirinput.CodePoints, "\xff", 0, letters, false, 0},
+		{"invalid rune negated", sxirinput.CodePoints, "\xffa", 0, notQ, true, 1},
 		{"wide miss", sxirinput.CodePoints, "ā", 0, letters, false, 0},
 		{"end rune", sxirinput.CodePoints, "a", 1, letters, false, 1},
 		{"ascii byte", sxirinput.Bytes, "xz", 1, letters, true, 2},

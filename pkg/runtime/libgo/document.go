@@ -62,21 +62,15 @@ func MakeDocument(root *Rule, text string, opts []sxirruntime.ParseOption) (d *D
 	p.Expectations = o.expectations
 	o.control.attachMemory(p)
 	if o.unit == sxirinput.CodePoints {
-		p.setSource(text, true)
+		text = normalizeCodePoints(text)
+		p.In = []rune(text)
+		p.n = len(p.In)
 	}
 	o.control.Check()
 	o.control, o.prepared = nil, false
-	if o.unit == sxirinput.CodePoints {
-		text = normalizeCodePoints(text)
-	}
 	state := &documentState{root: root, text: text, unit: o.unit}
 	if o.unit == sxirinput.CodePoints {
-		in := p.In
-		if p.src != text {
-			// The text held invalid UTF-8: decode the normalized text.
-			in = []rune(text)
-		}
-		state.setText(text, in)
+		state.setText(text, p.In)
 	}
 	state.expectations = o.expectations
 	return &Document{State: state, defaults: o}, nil
@@ -621,7 +615,7 @@ func DocumentParseConverted[T any](d *documentState, o parseOptions, convert fun
 	p.setControl(o.control)
 	p.setGrammar(d.root.g)
 	p.Expectations = o.expectations
-	p.Observation = newObservation(&o.observe, &p.Silent, &d.stats.Resumed)
+	p.Observation = newObservation(&o.observe, p, &d.stats.Resumed)
 	defer p.releaseObservation()
 	p.useDocumentInput(d)
 	p.Document, p.memo = d, d.memo

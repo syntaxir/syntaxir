@@ -386,7 +386,7 @@ func e3(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 			break
 		}
 		p.Pos += size
-		p.Units += uint64(size)
+		p.Units += uint64(1 + (size-1)&p.WideMask)
 		x3++
 		if x3 == 16 {
 			x3 = p.ScanReach(1, x2, x3)
@@ -399,7 +399,7 @@ func e3(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 		goto fail
 	}
 	x4 = p.Mark()
-	if p.Pos < len(p.In) && p.In[p.Pos] == 46 {
+	if p.Pos < len(p.Src) && p.Src[p.Pos] == 46 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit2, ".", 6, false); !ok {
@@ -417,7 +417,7 @@ func e3(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 			break
 		}
 		p.Pos += size
-		p.Units += uint64(size)
+		p.Units += uint64(1 + (size-1)&p.WideMask)
 		x8++
 		if x8 == 16 {
 			x8 = p.ScanReach(3, x7, x8)
@@ -463,7 +463,7 @@ fail:
 func e10(p *rt.Parser) (*sxirvalue.Node, bool) {
 	var ok bool
 	var v2 *sxirvalue.Node
-	if p.Pos < len(p.In) && p.In[p.Pos] == 40 {
+	if p.Pos < len(p.Src) && p.Src[p.Pos] == 40 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit8, "(", 8, false); !ok {
@@ -476,7 +476,7 @@ func e10(p *rt.Parser) (*sxirvalue.Node, bool) {
 	if _, ok = r4(p); !ok {
 		goto fail
 	}
-	if p.Pos < len(p.In) && p.In[p.Pos] == 41 {
+	if p.Pos < len(p.Src) && p.Src[p.Pos] == 41 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit9, ")", 9, false); !ok {
@@ -498,7 +498,7 @@ func e14(p *rt.Parser) (*sxirvalue.Node, bool) {
 		goto L4
 	}
 	x6 = p.Pos
-	if p.Pos < len(p.In) && p.In[p.Pos] == 43 {
+	if p.Pos < len(p.Src) && p.Src[p.Pos] == 43 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit12, "+", 10, false); !ok {
@@ -515,7 +515,7 @@ L4:
 		goto L8
 	}
 	x10 = p.Pos
-	if p.Pos < len(p.In) && p.In[p.Pos] == 45 {
+	if p.Pos < len(p.Src) && p.Src[p.Pos] == 45 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit13, "-", 11, false); !ok {
@@ -545,7 +545,7 @@ func e18(p *rt.Parser) (*sxirvalue.Node, bool) {
 		goto L4
 	}
 	x6 = p.Pos
-	if p.Pos < len(p.In) && p.In[p.Pos] == 42 {
+	if p.Pos < len(p.Src) && p.Src[p.Pos] == 42 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit15, "*", 12, false); !ok {
@@ -562,7 +562,7 @@ L4:
 		goto L8
 	}
 	x10 = p.Pos
-	if p.Pos < len(p.In) && p.In[p.Pos] == 47 {
+	if p.Pos < len(p.Src) && p.Src[p.Pos] == 47 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit16, "/", 13, false); !ok {
@@ -579,7 +579,7 @@ L8:
 		goto L12
 	}
 	x14 = p.Pos
-	if p.Pos < len(p.In) && p.In[p.Pos] == 37 {
+	if p.Pos < len(p.Src) && p.Src[p.Pos] == 37 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit17, "%", 14, false); !ok {
@@ -609,7 +609,7 @@ func e19(p *rt.Parser) (*sxirvalue.Node, bool) {
 		goto L4
 	}
 	x6 = p.Pos
-	if p.Pos < len(p.In) && p.In[p.Pos] == 45 {
+	if p.Pos < len(p.Src) && p.Src[p.Pos] == 45 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit13, "-", 11, false); !ok {
@@ -626,7 +626,7 @@ L4:
 		goto L8
 	}
 	x10 = p.Pos
-	if p.Pos < len(p.In) && p.In[p.Pos] == 43 {
+	if p.Pos < len(p.Src) && p.Src[p.Pos] == 43 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit12, "+", 10, false); !ok {
@@ -650,7 +650,7 @@ func e21(p *rt.Parser) (*sxirvalue.Node, bool) {
 	var ok bool
 	var v2 *sxirvalue.Node
 	x1 = p.Pos
-	if p.Pos < len(p.In) && p.In[p.Pos] == 94 {
+	if p.Pos < len(p.Src) && p.Src[p.Pos] == 94 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit20, "^", 15, false); !ok {
@@ -697,7 +697,7 @@ func r4(p *rt.Parser) (*sxirvalue.Node, bool) {
 			break
 		}
 		p.Pos += size
-		p.Units += uint64(size)
+		p.Units += uint64(1 + (size-1)&p.WideMask)
 		x2++
 		if x2 == 16 {
 			x2 = p.ScanReach(5, x1, x2)
@@ -751,7 +751,7 @@ fail:
 
 func e25(p *rt.Parser) (*sxirvalue.Node, bool) {
 	var ok bool
-	if p.Pos < len(p.In) && p.In[p.Pos] == 40 {
+	if p.Pos < len(p.Src) && p.Src[p.Pos] == 40 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit8, "(", 8, false); !ok {
@@ -763,7 +763,7 @@ func e25(p *rt.Parser) (*sxirvalue.Node, bool) {
 	if _, ok = q3(p); !ok {
 		goto fail
 	}
-	if p.Pos < len(p.In) && p.In[p.Pos] == 41 {
+	if p.Pos < len(p.Src) && p.Src[p.Pos] == 41 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit9, ")", 9, false); !ok {
@@ -782,7 +782,7 @@ func e26(p *rt.Parser) (*sxirvalue.Node, bool) {
 		p.Expect(p.Pos, 10)
 		goto L3
 	}
-	if p.Pos < len(p.In) && p.In[p.Pos] == 43 {
+	if p.Pos < len(p.Src) && p.Src[p.Pos] == 43 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit12, "+", 10, false); !ok {
@@ -796,7 +796,7 @@ L3:
 		p.Expect(p.Pos, 11)
 		goto L5
 	}
-	if p.Pos < len(p.In) && p.In[p.Pos] == 45 {
+	if p.Pos < len(p.Src) && p.Src[p.Pos] == 45 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit13, "-", 11, false); !ok {
@@ -821,7 +821,7 @@ func e27(p *rt.Parser) (*sxirvalue.Node, bool) {
 		p.Expect(p.Pos, 12)
 		goto L3
 	}
-	if p.Pos < len(p.In) && p.In[p.Pos] == 42 {
+	if p.Pos < len(p.Src) && p.Src[p.Pos] == 42 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit15, "*", 12, false); !ok {
@@ -835,7 +835,7 @@ L3:
 		p.Expect(p.Pos, 13)
 		goto L5
 	}
-	if p.Pos < len(p.In) && p.In[p.Pos] == 47 {
+	if p.Pos < len(p.Src) && p.Src[p.Pos] == 47 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit16, "/", 13, false); !ok {
@@ -849,7 +849,7 @@ L5:
 		p.Expect(p.Pos, 14)
 		goto L7
 	}
-	if p.Pos < len(p.In) && p.In[p.Pos] == 37 {
+	if p.Pos < len(p.Src) && p.Src[p.Pos] == 37 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit17, "%", 14, false); !ok {
@@ -874,7 +874,7 @@ func e28(p *rt.Parser) (*sxirvalue.Node, bool) {
 		p.Expect(p.Pos, 11)
 		goto L3
 	}
-	if p.Pos < len(p.In) && p.In[p.Pos] == 45 {
+	if p.Pos < len(p.Src) && p.Src[p.Pos] == 45 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit13, "-", 11, false); !ok {
@@ -888,7 +888,7 @@ L3:
 		p.Expect(p.Pos, 10)
 		goto L5
 	}
-	if p.Pos < len(p.In) && p.In[p.Pos] == 43 {
+	if p.Pos < len(p.Src) && p.Src[p.Pos] == 43 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit12, "+", 10, false); !ok {
@@ -907,7 +907,7 @@ fail:
 
 func e29(p *rt.Parser) (*sxirvalue.Node, bool) {
 	var ok bool
-	if p.Pos < len(p.In) && p.In[p.Pos] == 94 {
+	if p.Pos < len(p.Src) && p.Src[p.Pos] == 94 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit20, "^", 15, false); !ok {
@@ -937,7 +937,7 @@ func q2(p *rt.Parser) (*sxirvalue.Node, bool) {
 			break
 		}
 		p.Pos += size
-		p.Units += uint64(size)
+		p.Units += uint64(1 + (size-1)&p.WideMask)
 		x2++
 		if x2 == 16 {
 			x2 = p.ScanReach(1, x1, x2)
@@ -950,7 +950,7 @@ func q2(p *rt.Parser) (*sxirvalue.Node, bool) {
 		goto fail
 	}
 	x3 = p.Pos
-	if p.Pos < len(p.In) && p.In[p.Pos] == 46 {
+	if p.Pos < len(p.Src) && p.Src[p.Pos] == 46 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit2, ".", 6, false); !ok {
@@ -968,7 +968,7 @@ func q2(p *rt.Parser) (*sxirvalue.Node, bool) {
 			break
 		}
 		p.Pos += size
-		p.Units += uint64(size)
+		p.Units += uint64(1 + (size-1)&p.WideMask)
 		x7++
 		if x7 == 16 {
 			x7 = p.ScanReach(3, x6, x7)
@@ -1009,7 +1009,7 @@ func q3(p *rt.Parser) (*sxirvalue.Node, bool) {
 			break
 		}
 		p.Pos += size
-		p.Units += uint64(size)
+		p.Units += uint64(1 + (size-1)&p.WideMask)
 		x2++
 		if x2 == 16 {
 			x2 = p.ScanReach(5, x1, x2)
@@ -1091,7 +1091,7 @@ fail:
 func e32(p *rt.TParser) (any, bool) {
 	var ok bool
 	var v2 any
-	if p.Pos < len(p.In) && p.In[p.Pos] == 40 {
+	if p.Pos < len(p.Src) && p.Src[p.Pos] == 40 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit8, "(", 8, false); !ok {
@@ -1104,7 +1104,7 @@ func e32(p *rt.TParser) (any, bool) {
 	if _, ok = s4(p); !ok {
 		goto fail
 	}
-	if p.Pos < len(p.In) && p.In[p.Pos] == 41 {
+	if p.Pos < len(p.Src) && p.Src[p.Pos] == 41 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit9, ")", 9, false); !ok {
@@ -1126,7 +1126,7 @@ func e33(p *rt.TParser) (any, bool) {
 		goto L4
 	}
 	x6 = p.Pos
-	if p.Pos < len(p.In) && p.In[p.Pos] == 43 {
+	if p.Pos < len(p.Src) && p.Src[p.Pos] == 43 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit12, "+", 10, false); !ok {
@@ -1143,7 +1143,7 @@ L4:
 		goto L8
 	}
 	x10 = p.Pos
-	if p.Pos < len(p.In) && p.In[p.Pos] == 45 {
+	if p.Pos < len(p.Src) && p.Src[p.Pos] == 45 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit13, "-", 11, false); !ok {
@@ -1173,7 +1173,7 @@ func e34(p *rt.TParser) (any, bool) {
 		goto L4
 	}
 	x6 = p.Pos
-	if p.Pos < len(p.In) && p.In[p.Pos] == 42 {
+	if p.Pos < len(p.Src) && p.Src[p.Pos] == 42 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit15, "*", 12, false); !ok {
@@ -1190,7 +1190,7 @@ L4:
 		goto L8
 	}
 	x10 = p.Pos
-	if p.Pos < len(p.In) && p.In[p.Pos] == 47 {
+	if p.Pos < len(p.Src) && p.Src[p.Pos] == 47 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit16, "/", 13, false); !ok {
@@ -1207,7 +1207,7 @@ L8:
 		goto L12
 	}
 	x14 = p.Pos
-	if p.Pos < len(p.In) && p.In[p.Pos] == 37 {
+	if p.Pos < len(p.Src) && p.Src[p.Pos] == 37 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit17, "%", 14, false); !ok {
@@ -1237,7 +1237,7 @@ func e35(p *rt.TParser) (any, bool) {
 		goto L4
 	}
 	x6 = p.Pos
-	if p.Pos < len(p.In) && p.In[p.Pos] == 45 {
+	if p.Pos < len(p.Src) && p.Src[p.Pos] == 45 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit13, "-", 11, false); !ok {
@@ -1254,7 +1254,7 @@ L4:
 		goto L8
 	}
 	x10 = p.Pos
-	if p.Pos < len(p.In) && p.In[p.Pos] == 43 {
+	if p.Pos < len(p.Src) && p.Src[p.Pos] == 43 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit12, "+", 10, false); !ok {
@@ -1278,7 +1278,7 @@ func e36(p *rt.TParser) (any, bool) {
 	var ok bool
 	var v2 any
 	x1 = p.Pos
-	if p.Pos < len(p.In) && p.In[p.Pos] == 94 {
+	if p.Pos < len(p.Src) && p.Src[p.Pos] == 94 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit20, "^", 15, false); !ok {
@@ -1310,7 +1310,7 @@ func s2(p *rt.TParser) (any, bool) {
 			break
 		}
 		p.Pos += size
-		p.Units += uint64(size)
+		p.Units += uint64(1 + (size-1)&p.WideMask)
 		x3++
 		if x3 == 16 {
 			x3 = p.ScanReach(1, x2, x3)
@@ -1323,7 +1323,7 @@ func s2(p *rt.TParser) (any, bool) {
 		goto fail
 	}
 	x4 = p.Pos
-	if p.Pos < len(p.In) && p.In[p.Pos] == 46 {
+	if p.Pos < len(p.Src) && p.Src[p.Pos] == 46 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit2, ".", 6, false); !ok {
@@ -1341,7 +1341,7 @@ func s2(p *rt.TParser) (any, bool) {
 			break
 		}
 		p.Pos += size
-		p.Units += uint64(size)
+		p.Units += uint64(1 + (size-1)&p.WideMask)
 		x8++
 		if x8 == 16 {
 			x8 = p.ScanReach(3, x7, x8)
@@ -1388,7 +1388,7 @@ func s4(p *rt.TParser) (any, bool) {
 			break
 		}
 		p.Pos += size
-		p.Units += uint64(size)
+		p.Units += uint64(1 + (size-1)&p.WideMask)
 		x2++
 		if x2 == 16 {
 			x2 = p.ScanReach(5, x1, x2)
@@ -1403,4 +1403,4 @@ func s4(p *rt.TParser) (any, bool) {
 
 const _ = types.SXIRSchema_b280c0c28ec75dda
 
-const _ = rt.Protocol41
+const _ = rt.Protocol42

@@ -1079,7 +1079,7 @@ func (p *TParser) ActionText(x any) (string, any) {
 		if held && int(tshape(n)) != 3 {
 			return t, nil
 		}
-		return p.Text(n.TSpan()), nil
+		return p.positionText(n.TSpan()), nil
 	}
 	return "", p.actionError(14, x, nil, 0, 0)
 }
