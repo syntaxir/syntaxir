@@ -111,7 +111,10 @@ type LimitKind = sxirruntime.LimitKind
 // the rejected reservation; Requested is the complete atomic reservation that could not be made.
 // For LimitInput, Limit is the Input limit, Used is zero and Requested is the length of the input
 // in the position unit; for a stream it is the number of units the parser had asked for, or the
-// length of the stream if that is shorter. For LimitDepth, Limit is the resolved Depth limit,
+// length of the stream if that is shorter. An input in code points whose encoding is longer than the
+// longest input of any parse (2^31−1 units) fails before its code points are counted: Encoding
+// names the encoding, Limit is 2^31−1 and Requested is the length of the input in units of the
+// encoding; Encoding is empty otherwise. For LimitDepth, Limit is the resolved Depth limit,
 // Used is the depth reached (the limit) and Requested is one, the nested call that would exceed
 // it. For LimitMemory, Used is the count of bytes at the check that failed and Requested is zero,
 // since memory is checked at polls rather than reserved.
