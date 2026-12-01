@@ -1,0 +1,177 @@
+//go:build darwin || linux
+
+package main
+
+import (
+	"fmt"
+	"os"
+	"os/signal"
+	"strconv"
+	"syscall"
+	"time"
+)
+
+// runWatch watches the job whose process group is pgid (its leader has the pid pgid) until the
+// group and the leader's descendants are gone. See the package comment.
+func runWatch(pgid int, report string) int {
+	c := loadConfig()
+	swapGB := envInt("SXIR_MEM_SWAP_GB", 4)
+	every := time.Duration(envInt("SXIR_MEM_WATCH_MS", 1000)) * time.Millisecond
+	// The wrapper ends the watch with TERM when its job has ended; the watch then writes the peak.
+	sigs := make(chan os.Signal, 1)
+	signal.Notify(sigs, syscall.SIGTERM, syscall.SIGINT, syscall.SIGHUP)
+	if _, err := measure(os.Getpid()); err != nil {
+		fatalf("watch: cannot read the footprint of this process: %v", err)
+	}
+	l, err := openLedger(c.dir)
+	if err != nil {
+		fatalf("watch: ledger: %v", err)
+	}
+	me := entry{kind: kindJob, owner: os.Getpid(), ostart: startTime(os.Getpid()), pgid: pgid, job: c.job,
+		poll: every.Milliseconds(), label: "job " + c.job}
+	defer l.remove(me.owner)
+	var peak uint64
+	critical := 0
+	stop := ""
+	var members []int
+	tick := time.NewTicker(every)
+	defer tick.Stop()
+	writePeak := func() {
+		os.WriteFile(report+".peak", []byte(strconv.FormatUint(peak, 10)+"\n"), 0o644)
+	}
+	// The leader counts, with its descendants, only while its pid names the process that the
+	// wrapper started: a pid is reused once its process ends.
+	leaderStart := startTime(pgid)
+	list := func(ps []proc) []int {
+		var out []int
+		if leaderStart != 0 && startTime(pgid) == leaderStart {
+			out = tree(ps, pgid, pgid)
+		} else {
+			out = tree(ps, 0, pgid)
+		}
+		live := out[:0]
+		for _, p := range out {
+			if startTime(p) != 0 {
+				live = append(live, p)
+			}
+		}
+		return live
+	}
+	m0, err := machine()
+	for err == nil {
+		var ps []proc
+		if ps, err = processes(); err != nil {
+			break
+		}
+		members = list(ps)
+		if len(members) == 0 {
+			writePeak()
+			return 0
+		}
+		var whole uint64
+		err = l.update(me.owner, func() ([]proc, error) { return ps, nil }, func(others []entry) error {
+			// The job's part leaves out the test binaries that their guards count.
+			covered := map[int]bool{}
+			for _, o := range others {
+				if o.kind == kindBin && o.child > 0 && startTime(o.child) == o.cstart {
+					for _, p := range tree(ps, o.child, 0) {
+						covered[p] = true
+					}
+				}
+			}
+			var part []int
+			for _, p := range members {
+				if !covered[p] {
+					part = append(part, p)
+				}
+			}
+			var err error
+			if whole, err = sumFootprint(members); err != nil {
+				return err
+			}
+			if me.fp, err = sumFootprint(part); err != nil {
+				return err
+			}
+			me.peak, me.at = max(me.peak, me.fp), time.Now().UnixMilli()
+			if err := l.write(me); err != nil {
+				return err
+			}
+			v := decide(me, others, c.budget)
+			why := fmt.Sprintf("memory budget exceeded: %s GB > %s GB (the guarded work of the machine, %d entries", gb(v.total), gb(c.budget), v.n)
+			switch {
+			case whole > c.budget:
+				stop = fmt.Sprintf("memory budget exceeded: %s GB > %s GB (the job and its processes)", gb(whole), gb(c.budget))
+			case v.stopSelf:
+				stop = fmt.Sprintf("%s; the job's processes besides its test binaries hold %s GB, the largest)", why, gb(me.fp))
+			case v.orphan != nil:
+				stopOrphan(c.dir, *v.orphan, ps, why+")")
+			}
+			return nil
+		})
+		if err != nil {
+			break
+		}
+		peak = max(peak, whole)
+		if stop != "" {
+			break
+		}
+		var m machineState
+		if m, err = machine(); err != nil {
+			break
+		}
+		if m.critical {
+			critical++
+		} else {
+			critical = 0
+		}
+		if grown := int64(m.swapUsed) - int64(m0.swapUsed); whole >= c.budget/8 && (critical >= 2 || grown >= int64(swapGB)*gib) {
+			why := "the kernel reports critical memory pressure"
+			if critical < 2 {
+				why = fmt.Sprintf("swap grew %s GB since the job started", gb(uint64(grown)))
+			}
+			stop = fmt.Sprintf("machine memory pressure: %s (swap used %s of %s GB) while the job holds %s GB of the %s GB budget",
+				why, gb(m.swapUsed), gb(m.swapTotal), gb(whole), gb(c.budget))
+			break
+		}
+		select {
+		case <-sigs:
+			writePeak()
+			return 0
+		case <-tick.C:
+		}
+	}
+	if err != nil {
+		stop = fmt.Sprintf("the memory watch cannot measure the job or use the ledger, and stops it (fail closed): %v", err)
+		if members == nil && leaderStart != 0 && startTime(pgid) == leaderStart {
+			members = []int{pgid}
+		}
+	}
+	line := fmt.Sprintf("%s; peak %s GB", stop, gb(peak))
+	if err := os.WriteFile(report, []byte(line+"\n"), 0o644); err != nil {
+		fmt.Fprintf(os.Stderr, "memguard: watch: %v\n", err)
+	}
+	logEvent(c.dir, fmt.Sprintf("job=%s watch stopped group %d: %s", c.job, pgid, line))
+	// Only the listed members are signalled, each while it still is the process that was listed;
+	// members found later join the list.
+	ids := identify(members)
+	signalListed(ids, syscall.SIGTERM)
+	for i := 0; i < 50; i++ {
+		time.Sleep(100 * time.Millisecond)
+		if ps, err := processes(); err == nil {
+			ms := list(ps)
+			if len(ms) == 0 {
+				writePeak()
+				return 0
+			}
+			for p, st := range identify(ms) {
+				if _, ok := ids[p]; !ok {
+					ids[p] = st
+					signalListed(map[int]uint64{p: st}, syscall.SIGTERM)
+				}
+			}
+		}
+	}
+	signalListed(ids, syscall.SIGKILL)
+	writePeak()
+	return 0
+}

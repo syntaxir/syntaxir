@@ -50,6 +50,8 @@ the long tier (`sxir_long`).
 
 Export one absolute `SXIR_AGENT_STATE` for every lane on the machine (required), so that all
 share one queue and one set of worktrees. `-h` prints usage. Heavy runs go through the queue only.
+Every queued job and gate counts in one machine-wide memory budget (`SXIR_MEM_BUDGET_GB`,
+default 32; `hack/memguard.sh`), one heavy job at a time; a job that memory stopped exits 76.
 
 - Start a lane: `.agents/scripts/lane-new.sh <name> <branch>`
 - Gate in the right run class: `.agents/scripts/run-gate.sh [-t tag] LEVEL...`

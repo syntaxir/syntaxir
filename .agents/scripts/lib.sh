@@ -18,6 +18,11 @@
 
 die() { echo "${0##*/}: $*" >&2; exit 1; }
 
+# -h or --help as the first argument prints the script's header, its usage, and exits.
+case ${1:-} in
+  -h | --help) sed -n '2,/^set /p' "$0" | sed '$d' | grep -v '^# shellcheck' | sed 's/^# \{0,1\}//'; exit 0 ;;
+esac
+
 sxir_state=${SXIR_AGENT_STATE:-}
 if [ -z "${sxir_no_state:-}" ]; then
   [ -n "$sxir_state" ] || die "SXIR_AGENT_STATE is not set: export the machine's one state directory, the same for every lane (for example \${XDG_STATE_HOME:-\$HOME/.local/state}/sxir-team)"
@@ -204,3 +209,7 @@ sxir_power_refusal() {
   case $charge in '' | - | *[!0-9]*) return 0 ;; esac
   if [ "$charge" -lt "$2" ]; then echo "at $charge% charge, under the floor of $2%"; fi
 }
+
+# The memory budget (see machine-load.md): the mg_* functions of hack/memguard-lib.sh.
+# shellcheck source=../../hack/memguard-lib.sh
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")/../../hack" && pwd -P)/memguard-lib.sh" || die "cannot load hack/memguard-lib.sh"

@@ -1,0 +1,116 @@
+#!/usr/bin/env bash
+# Keep the tests within a machine-wide memory budget (internal/testing/memguard).
+#
+#	hack/memguard.sh env [timed]   build memguard and print the exports that wire it, for eval
+#	hack/memguard.sh build         build memguard and print its path
+#
+# env prints shell exports that make every go test and go run of the environment start its binaries
+# through memguard (GOFLAGS -exec), which admits a binary only when the machine's guarded work (the
+# ledger: test binaries and jobs, see hack/memguard-lib.sh) leaves room for it and stops the largest
+# part when the sum passes the budget. It also caps the number of
+# binaries and builds that go runs at once (GOFLAGS -p) by memory as well as by CPU, and sets the
+# share of the budget that becomes each binary's GOMEMLIMIT. With timed, for a timed run, it wires the
+# guard but leaves -p and GOMEMLIMIT alone, so that the run measures the product's own scheduling and
+# GC, and polls less often (every 250 ms per binary, every 2 s per job). An environment that is wired
+# already (a nested call) is printed unchanged, except that a nested timed job drops the GOMEMLIMIT
+# that the outer guard set. Settings:
+#   SXIR_MEM_BUDGET_GB    the budget in GiB (default 32)
+#   SXIR_MEM_DIR          the memory directory of the machine: the ledger, the lease and the stops
+#                         (default $SXIR_AGENT_STATE/mem, or ${TMPDIR:-/tmp}/sxir-mem-<uid> without
+#                         SXIR_AGENT_STATE)
+#   SXIR_MEM_BUILD_DIR    where memguard is built (default $SXIR_MEM_DIR/bin)
+#   SXIR_MEM_PER_TEST_GB  the memory one test binary is planned with (default 4): go runs at most
+#                         budget / this binaries at once
+#   SXIR_MEM_PROCS        overrides that count (the -p and the GOMEMLIMIT share)
+# The binary is built from this checkout into SXIR_MEM_BUILD_DIR, named by the hash of its source and
+# of the Go version, so that every checkout of a version shares one build. Every failure exits non-zero
+# with the reason: a caller must not run its tests unguarded.
+set -euo pipefail
+die() { echo "memguard.sh: $*" >&2; exit 1; }
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
+mode=${1:-}
+case $mode in env | build) ;; *) sed -n '2,/^set -/p' "$0" | sed '$d; s/^# \{0,1\}//; s/^#//' >&2; exit 2 ;; esac
+budget=${SXIR_MEM_BUDGET_GB:-32}
+case $budget in '' | *[!0-9.]* | *.*.* | .*) die "SXIR_MEM_BUDGET_GB must be a positive number of GiB, not '$budget'" ;; esac
+awk -v b="$budget" 'BEGIN { exit !(b > 0) }' || die "SXIR_MEM_BUDGET_GB must be positive, not '$budget'"
+if [ -n "${SXIR_MEM_DIR:-}" ]; then
+	dir=$SXIR_MEM_DIR
+elif [ -n "${SXIR_AGENT_STATE:-}" ]; then
+	dir=$SXIR_AGENT_STATE/mem
+else
+	dir=${TMPDIR:-/tmp}; dir=${dir%/}/sxir-mem-$(id -u)
+fi
+case $dir in /*) ;; *) die "the ledger directory must be an absolute path, not '$dir'" ;; esac
+case $dir in *[[:space:]\']*) die "the ledger directory '$dir' must not hold spaces or quotes: GOFLAGS splits at spaces" ;; esac
+build=${SXIR_MEM_BUILD_DIR:-$dir/bin}
+case $build in /*) ;; *) die "SXIR_MEM_BUILD_DIR must be an absolute path, not '$build'" ;; esac
+case $build in *[[:space:]\']*) die "the build directory '$build' must not hold spaces or quotes: GOFLAGS splits at spaces" ;; esac
+mkdir -p "$dir" "$build" || die "cannot create $dir and $build"
+
+src=$root/internal/testing/memguard
+[ -d "$src" ] || die "$src is missing"
+hash=$({ cat "$src"/*.go; go env GOVERSION GOOS GOARCH; } | shasum | cut -c1-16) || die "cannot hash $src"
+[ -n "$hash" ] || die "cannot hash $src"
+bin=$build/memguard-$hash
+if [ ! -x "$bin" ]; then
+	tmp=$bin.tmp.$$
+	(cd "$root" && GOFLAGS= CGO_ENABLED=0 go build -trimpath -o "$tmp" ./internal/testing/memguard) || { rm -f "$tmp"; die "cannot build memguard"; }
+	mv -f "$tmp" "$bin" || die "cannot install $bin"
+fi
+# go test -exec takes one word: the link named -exec runs memguard exec.
+if [ ! -x "$bin-exec" ]; then
+	ln -f "$bin" "$bin-exec.$$" && mv -f "$bin-exec.$$" "$bin-exec" || die "cannot link $bin-exec"
+fi
+if [ "$mode" = build ]; then echo "$bin"; exit 0; fi
+
+# timed_polls: a timed run polls less often, so that the guard takes less of the machine it measures:
+# each binary every 250 ms (its descendants listed every 5 s) and the job every 2 s.
+timed_polls() {
+	q SXIR_MEM_POLL_MS 250
+	q SXIR_MEM_LIST_MS 5000
+	q SXIR_MEM_WATCH_MS 2000
+}
+q() { case $2 in *\'*) die "$1 holds a quote: '$2'" ;; esac; printf "export %s='%s'\n" "$1" "$2"; }
+flags=${GOFLAGS:-}
+case " $flags " in
+*" -exec="*)
+	# Wired already: a nested call keeps the outer guard, its share and its ledger.
+	case " $flags " in *" -exec="*/memguard-*-exec" "*) ;; *) die "GOFLAGS sets another -exec: $flags" ;; esac
+	q GOFLAGS "$flags"
+	q SXIR_MEM_DIR "$dir"
+	q SXIR_MEM_BUDGET_GB "$budget"
+	q SXIR_MEM_PROCS "${SXIR_MEM_PROCS:-1}"
+	q SXIR_MEM_SOFT "${SXIR_MEM_SOFT:-1}"
+	q SXIR_MEM_BIN "${SXIR_MEM_BIN:-$bin}"
+	if [ "${2:-}" = timed ]; then
+		# A timed job inside a guarded binary drops the GOMEMLIMIT that the outer guard set.
+		q SXIR_MEM_SOFT 0
+		[ "${SXIR_MEM_GOMEMLIMIT_SET:-}" != 1 ] || echo "unset GOMEMLIMIT SXIR_MEM_GOMEMLIMIT_SET"
+		timed_polls
+	fi
+	exit 0
+	;;
+esac
+if [ "${2:-}" = timed ]; then
+	procs=1 soft=0
+	flags="$flags -exec=$bin-exec"
+	timed_polls
+else
+	soft=1
+	procs=${SXIR_MEM_PROCS:-}
+	if [ -z "$procs" ]; then
+		per=${SXIR_MEM_PER_TEST_GB:-4}
+		case $per in '' | *[!0-9]* | 0) die "SXIR_MEM_PER_TEST_GB must be a positive integer, not '$per'" ;; esac
+		procs=$(awk -v b="$budget" -v p="$per" 'BEGIN { n = int(b / p); print (n < 1 ? 1 : n) }')
+		cpu=${GOMAXPROCS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
+		[ "$cpu" -ge "$procs" ] || procs=$cpu
+	fi
+	case $procs in '' | *[!0-9]* | 0) die "SXIR_MEM_PROCS must be a positive integer, not '$procs'" ;; esac
+	flags="$flags -exec=$bin-exec -p=$procs"
+fi
+q GOFLAGS "${flags# }"
+q SXIR_MEM_DIR "$dir"
+q SXIR_MEM_BUDGET_GB "$budget"
+q SXIR_MEM_PROCS "$procs"
+q SXIR_MEM_SOFT "$soft"
+q SXIR_MEM_BIN "$bin"

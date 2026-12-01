@@ -1,8 +1,10 @@
 # Machine Load and the Run Queue
 
-Many lanes share one machine, and the CPU is the bottleneck. Unthrottled parallel test runs
-once drove the load to 180 on 16 cores and slowed every gate. Timed measurements also need a
-quiet machine. So runs fall into four classes.
+Many lanes share one machine, with CPU and memory as the bottlenecks. Unthrottled parallel test
+runs once drove the load to 180 on 16 cores and slowed every gate. Two engine gates that ran
+together once held 17 to 25 GB per long-tier test binary, filled 64 GB of memory and 29 of 30 GB
+of swap, and made the machine unstable. Timed measurements also need a quiet machine. So runs fall
+into four classes, and every queued job and every gate run within the memory budget (below).
 
 | Run | How |
 |:--|:--|
@@ -21,13 +23,98 @@ before it queues, since a caller counting more slots than the others would claim
 not have, ahead of the queue and beside their holders. Change the count by editing the file
 while no slot is held.
 
+## Memory
+
+Every job of `testslot.sh` and `benchlock.sh` (and so of `run-gate.sh` and `alpha-check.sh`),
+and every `hack/gate.sh` run, stays within one machine-wide memory budget,
+`SXIR_MEM_BUDGET_GB` (GiB, default 32). macOS gives an unprivileged user no kernel-enforced
+memory limit: `setrlimit` refuses `RLIMIT_AS`, `RLIMIT_DATA` and `RLIMIT_RSS`,
+`memorystatus_control` needs root, and launchd ignores the jetsam limits of a user agent. So the
+scripts enforce the budget themselves with `hack/memguard.sh`, `hack/memguard-lib.sh` and the
+`internal/testing/memguard` command. The figure is each process's physical footprint, which
+includes compressed memory: plain RSS misses it, and it was what grew.
+
+- One ledger for the machine. Every guarded test binary and every job writes what it measures to
+  one ledger under `SXIR_MEM_DIR` (default `$SXIR_AGENT_STATE/mem`; the lease, the reports and
+  `events.log` live there too), each byte counted once: a test binary's entry counts the binary
+  and its children (node, tsc), at least a reserve of an eighth of the budget (at most 1 GiB)
+  while it is small, and a job's entry counts the rest of the job: the go command, compilers,
+  linkers, generators and scripts. The guarded work of the machine is the sum, light jobs and
+  timed jobs included.
+- Every test binary through a guard. The scripts set `GOFLAGS` to `-exec=<memguard> -p=<N>`, so
+  every `go test` and `go run` starts its binaries through memguard. A binary starts only when
+  the sum leaves room for its reserve, or when no other test binary runs (the rest of a job may
+  be waiting for it). A wait counts against go test's own timer for the binary (its `-timeout`
+  plus a minute), which runs from the guard's start: memguard says how long the binary waited and
+  takes the wait off the binary's `-test.timeout`, so that the binary's own timeout, which names
+  the test that hangs, still fires first, and refuses to start a binary that waited longer than
+  that timeout. The guard reads the footprint every 100 ms. `N`, the binaries and builds that go
+  runs at once, is the budget over `SXIR_MEM_PER_TEST_GB` (default 4), and at most
+  `GOMAXPROCS`; each binary's `GOMEMLIMIT` is the budget over `N`, so that the GC works before a
+  stop is needed.
+- Every job under a watch. A watch measures the job's process group and its leader's
+  descendants every second and writes the job's entry.
+- The stop. When a binary alone passes the budget, its guard stops it; when a whole job does, its
+  watch stops it. When the sum passes the budget, the largest entry that can act is stopped: a
+  guard stops its binary (SIGQUIT, so that the goroutine stacks name the running test, then
+  SIGKILL, and `memory budget exceeded`), a watch its job (TERM, then KILL five seconds later).
+  An owner that has not written its entry for three polls (hung) cannot act, so the next largest
+  acts. The watch also stops a job that holds an eighth of the budget or more when the machine
+  runs out of memory: the kernel reports critical memory pressure twice in a row, or swap grew by
+  `SXIR_MEM_SWAP_GB` (default 4) since the job started.
+- A killed guard leaves no uncounted binary: go test kills only its `-exec` program at its
+  timeout, so the binary can outlive its guard. Its entry stays in the ledger, measured by the
+  other guards and watches, until the binary ends, and they stop it when it is the largest entry
+  of a sum over the budget.
+- Fail closed. A guard or watch that cannot read its own footprint, the footprint of a process
+  it started, the process list or the ledger stops its binary or job with the reason, and a
+  failure to set the guard up stops the job before it runs: nothing runs unguarded.
+- One heavy job at a time. A heavy job holds the memory lease while its command runs, whatever
+  its run class, so that two gates do not each plan their parallelism (`N`) with the whole
+  budget. The lease is taken after the job's slot or lock and its holder waits for nothing else,
+  so it cannot deadlock; waiters are served in arrival order (`lease/` under `SXIR_MEM_DIR`). A
+  `benchlock.sh` job that waits for it shows `state=memwait`, and `benchstop.sh` stops it there
+  too. A job inside a job uses the outer lease. Jobs are heavy by default, `testslot.sh` jobs
+  included, since a slot job may be a whole package suite whose size the script cannot tell;
+  targeted runs of a few tests may set `SXIR_MEM_CLASS=light` and skip the lease, and still
+  count in the sum.
+- Timed (exclusive) jobs are guarded and counted like the others, but keep their own `-p` and get
+  no `GOMEMLIMIT` (a timed run measures the product's own GC; a timed job nested inside a guarded
+  binary drops the outer `GOMEMLIMIT`), and poll less: each binary every 250 ms with its
+  descendants listed every 5 s, and the job every 2 s. A poll reads a few kernel counters and
+  rewrites one ledger line.
+
+Exit statuses: memguard exits 1 when it stops a test binary, so that go test reports the
+package as failed, and 125 when it cannot start guarding one. A job of `testslot.sh`,
+`benchlock.sh` or a direct `hack/gate.sh` run exits 76 when its watch stopped it, when its watch
+failed, or when it failed and `events.log` records a stop of one of its test binaries; the
+reason is the last line of its output (the gate log for `run-gate.sh`). A command that runs
+memguard without these wrappers sees the 1. Each job's id (`<tag>.<pid>.<start second>`)
+names it in `events.log`, so that a later job with the same pid is not mistaken for it.
+
+Every job prints its memory peak at its end; `SXIR_MEM_REPORT=1` also prints each test binary's
+own peak as the kernel kept it, for measuring a test. `queue-status.sh` shows the lease and the
+ledger's entries with their footprints, and the last stops from `events.log`. A stop is a
+finding: report the test and its peak instead of raising the budget.
+
+The sum can pass the budget by what the entries grow between two of their polls before the stop
+takes effect. A binary is read every 100 ms: one that allocated 1 GB/s stopped 0.07 GB past a
+2 GB budget, one at 4 GB/s 0.35 GB past it, and one that allocated as fast as a thread can (about
+16 GB/s under the guard) 1.64 GB past it; with 250 ms polls the same binaries stopped 0.21, 0.95
+and 2.82 GB past it. A job's other processes are read once a second. So the worst case is the
+budget plus, for each entry, what it can allocate in one of its polls and the stop's latency:
+with `N` binaries that all grow at once, up to `N` times a binary's overshoot, plus a second of
+the jobs' compilers and linkers. Commands run directly, outside the scripts (the throttled
+checks of the table above), are outside the ledger.
+
 ## The queue
 
 - `.agents/scripts/benchlock.sh <tag> <command...>` waits for the heavy-run lock and then runs
   the command in its own process group. Its record is `runs/<tag>.<pid>`; waiters of both
   classes are served in (`start=`, `seq=`) order. An exclusive job (the default) runs alone. A
   shared job (`BENCHLOCK_CLASS=shared`) runs beside up to K-1 other shared jobs and never beside
-  an exclusive one; K is `BENCHLOCK_SHARED`, default one per six cores between 1 and 3. A queued
+  an exclusive one; K is `BENCHLOCK_SHARED`, default one per six cores between 1 and 3. Heavy
+  jobs also hold the memory lease, so of the shared jobs only light ones run together. A queued
   exclusive job holds back the shared jobs queued after it, so it is not starved. The rule:
   every heavy run that measures no time is shared; only timed runs (benchmarks, A/B runs,
   profiles) are exclusive. A

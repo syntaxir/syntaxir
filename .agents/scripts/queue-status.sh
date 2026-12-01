@@ -10,6 +10,10 @@
 # waiters in rank order (slots/queue, first served first; a record whose waiter is gone is shown as
 # gone and is not a failure, the next claim removes it), and testslot-stalls.log, which counts as
 # stalls do.
+# Then memory, under SXIR_MEM_DIR (default $SXIR_AGENT_STATE/mem): the lease holder and its waiters in
+# rank order (a record whose wrapper is gone is shown as gone and is not a failure; the next taker
+# removes it), the entries of memguard's ledger (test binaries, and each job's other processes) with
+# their footprints, and the last lines of events.log, the stops for the memory budget.
 # Then the power of the machine (sxir_power in lib.sh) and the last lines of benchlock-power.log, the
 # refusals and invalid runs of the power guard of the exclusive jobs.
 # Exit status 1 when stuck, when anything is stale, when the stall log is not empty, or when an
@@ -77,6 +81,27 @@ for f in "$D"/slots/queue/[0-9]*; do
   if [ -n "${wpid:-}" ] && kill -0 "$wpid" 2>/dev/null && [ "$(sxir_lstart "$wpid")" = "${wstart:-}" ]; then w=waiting; else w=gone; fi
   echo "  slot waiter ${f##*/} pid ${wpid:-}: $w"
 done
+M=${SXIR_MEM_DIR:-$D/mem}
+lease_state() { if [ -n "${1:-}" ] && sxir_holder_alive "$1" "${2:-}"; then echo live; else echo gone; fi; }
+if [ -f "$M/lease/holder" ]; then
+  read -r lp lt lst < "$M/lease/holder" || true
+  echo "memory lease: held by ${lt:-} pid ${lp:-} ($(lease_state "${lp:-}" "${lst:-}"))"
+else
+  echo "memory lease: free"
+fi
+for f in "$M"/lease/queue/[0-9]*; do
+  [ -f "$f" ] || continue
+  read -r lp lt lst < "$f" || true
+  echo "  lease waiter ${f##*/} ${lt:-} pid ${lp:-}: $(lease_state "${lp:-}" "${lst:-}" | sed 's/live/waiting/')"
+done
+for f in "$M"/bins/[0-9]*; do
+  case $f in *.tmp) continue ;; esac
+  [ -f "$f" ] || continue
+  awk -v o="${f##*/}" '{ l = $0; sub(/.* label=/, "", l); for (i = 1; i <= NF; i++) { split($i, kv, "="); v[kv[1]] = kv[2] }
+    what = v["kind"] == "job" ? "job besides its test binaries" : "test binary"
+    printf "  %s %s (owner %s, job %s): %.2f GB, peak %.2f GB\n", what, l, o, v["job"], v["fp"] / 2^30, v["peak"] / 2^30 }' "$f" 2>/dev/null || true
+done
+if [ -s "$M/events.log" ]; then echo "memory stops (last 5, $M/events.log):"; tail -n 5 "$M/events.log"; fi
 rc=0
 if [ -s "$D/testslot-stalls.log" ]; then echo "TESTSLOT STALLS (a queue bug, report it):"; cat "$D/testslot-stalls.log"; rc=1; fi
 if [ -s "$D/benchlock-stalls.log" ]; then echo "STALLS (a queue bug, report it):"; cat "$D/benchlock-stalls.log"; rc=1; fi

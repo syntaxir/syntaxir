@@ -43,7 +43,16 @@
 # window opens run to their end; the exclusive job waits for them (benchlock.sh). The command runs
 # with SXIR_IN_TESTSLOT=1, so that an exclusive benchlock.sh inside it, which would wait for its own
 # slot to drain, refuses at once.
-# State: $SXIR_AGENT_STATE/slots, testslot-stalls.log, and window and runs/ beside it.
+# Memory (hack/memguard-lib.sh, machine-load.md): the command runs with memguard wired in
+# (hack/memguard.sh env), so its test binaries and the rest of the job (under a watch) count in the
+# machine's memory budget, SXIR_MEM_BUDGET_GB (default 32), and are stopped when they push it over.
+# Once it holds a slot, a heavy job also waits for the memory lease: one heavy job on the machine at a
+# time, whatever its class. A job is heavy by default, since the command may be a whole package suite
+# whose size the script cannot tell; SXIR_MEM_CLASS=light, for a targeted run of a few tests, skips the
+# lease and is still counted. When memory stopped the job, the reason is the last line of its output
+# and the exit status is 76.
+# State: $SXIR_AGENT_STATE/slots, testslot-stalls.log, window and runs/, and SXIR_MEM_DIR (default
+# $SXIR_AGENT_STATE/mem).
 set -euo pipefail
 # shellcheck source=lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
@@ -86,6 +95,7 @@ ticket() {
 }
 # shellcheck disable=SC2329  # runs from the traps
 release() {
+  mg_lease_release
   [ -z "$rec" ] || rm -f "$rec"
   if [ -n "$mine" ]; then
     rm -f "$mine/pid" "$mine.start"; rmdir "$mine" 2>/dev/null || true; mine=
@@ -173,6 +183,7 @@ claim_once() {
   exec 9>&-
   [ -n "$mine" ]
 }
+mg_setup testslot
 free=0
 ticket
 until claim_once; do
@@ -180,6 +191,17 @@ until claim_once; do
   sleep 1
   [ -z "$term" ] || exit 143
 done
+if mg_lease_needed; then
+  mg_lease_ticket
+  said=
+  until mg_lease_try; do
+    if [ -z "$said" ]; then echo "testslot.sh: waiting for the memory lease (one heavy job at a time), held by ${mg_lease_holder:-a waiter ahead}" >&2; said=1; fi
+    [ -z "$term" ] || exit 143
+    sleep 1
+    [ -z "$term" ] || exit 143
+  done
+  export SXIR_MEM_LEASE="$mg_job $$"
+fi
 # Job control gives the command a process group of its own as it is forked, so a signal sent to
 # the group from here on cannot miss it. A signal that came earlier is replayed below.
 set -m
@@ -187,6 +209,7 @@ SXIR_IN_TESTSLOT=1 "$@" < /dev/null &
 child=$!
 set +m
 if [ -n "$term" ]; then kill -TERM -- "-$child" 2>/dev/null || true; fi
+mg_watch_start "$child"
 # child_gone: the command's leader has exited (a zombie counts: it only waits to be reaped).
 child_gone() {
   local st
@@ -211,5 +234,6 @@ until child_gone "$child"; do
 done
 if [ "$reaped" = 0 ]; then wait "$child" && rc=0 || rc=$?; fi
 child=
-[ -z "$term" ] || exit 143
-exit "$rc"
+mg_finish "$rc"
+[ "$mg_rc" = 76 ] || [ -z "$term" ] || exit 143
+exit "$mg_rc"

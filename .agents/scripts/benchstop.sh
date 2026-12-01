@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Usage: benchstop.sh <tag>
 # Stops the process groups that benchlock.sh started under <tag>, as recorded in runs/. It signals
-# only a recorded group whose leader is still alive in that group; anything else is left alone.
+# only a recorded group whose leader is still alive in that group; anything else is left alone. A job
+# that waits for the queue or for the memory lease (state=memwait) has no group yet: its wrapper is
+# stopped, and gives back what it holds.
 set -euo pipefail
 # shellcheck source=lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"

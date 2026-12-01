@@ -3,12 +3,14 @@ package archtest
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -48,14 +50,19 @@ func repoEnv() []string {
 // scriptEnv returns the environment of the queue scripts under test, with their state in state. It drops
 // SXIR_IN_TESTSLOT, which the tests inherit when they run in a test slot job: the scripts under test run
 // against their own state, not inside the caller's slot. It drops the caller's TESTSLOT_N and
-// TESTSLOT_STALL too, which each test sets for its own state.
+// TESTSLOT_STALL too, which each test sets for its own state. It drops the memory guard's settings and
+// GOFLAGS, which carry the caller's guard when the tests run under one: the scripts under test wire their own.
+// Their jobs are light (SXIR_MEM_CLASS=light), so that the tests of the run classes see those classes alone;
+// the tests of the memory lease set heavy. memguard is built into one directory for every test.
 func scriptEnv(t *testing.T, state string) []string {
 	t.Helper()
 	env := slices.DeleteFunc(inheritedEnv(), func(kv string) bool {
-		return strings.HasPrefix(kv, "SXIR_IN_TESTSLOT=") || strings.HasPrefix(kv, "TESTSLOT_N=") || strings.HasPrefix(kv, "TESTSLOT_STALL=")
+		return strings.HasPrefix(kv, "SXIR_IN_TESTSLOT=") || strings.HasPrefix(kv, "TESTSLOT_N=") || strings.HasPrefix(kv, "TESTSLOT_STALL=") ||
+			strings.HasPrefix(kv, "SXIR_MEM") || strings.HasPrefix(kv, "GOFLAGS=") || strings.HasPrefix(kv, "GOMEMLIMIT=")
 	})
 	env = append(env,
 		"SXIR_AGENT_STATE="+state, "BENCHLOCK_POLL=1",
+		"SXIR_MEM_CLASS=light", "SXIR_MEM_BUILD_DIR="+memDir(t),
 		// The power guard of benchlock.sh reads a machine on AC power with a full battery, whatever
 		// the power of the machine that runs the tests; the tests of the guard replace the probe.
 		// SXIR_POWER_CMD counts only with SXIR_POWER_TEST=1 beside it. Timed jobs start without the
@@ -65,6 +72,75 @@ func scriptEnv(t *testing.T, state string) []string {
 		"GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@example.com",
 		"GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@example.com")
 	return append(env, gitIsolated...)
+}
+
+// memDir is the memory guard's directory of the scripts under test, shared by the tests of a run so that
+// memguard is built once, before any test times a script; TestMain removes it. memBinPath is that build.
+var (
+	memDirOnce sync.Once
+	memDirPath string
+	memBinPath string
+	memDirErr  error
+)
+
+func memDir(t *testing.T) string {
+	t.Helper()
+	memDirOnce.Do(func() {
+		if memDirPath, memDirErr = os.MkdirTemp("", "sxir-archtest-mem-"); memDirErr != nil {
+			return
+		}
+		cmd := exec.Command("bash", filepath.Join(moduleRoot, "hack", "memguard.sh"), "build")
+		cmd.Env = append(slices.DeleteFunc(inheritedEnv(), func(kv string) bool {
+			return strings.HasPrefix(kv, "SXIR_MEM") || strings.HasPrefix(kv, "GOFLAGS=")
+		}), "SXIR_MEM_BUILD_DIR="+memDirPath)
+		out, err := cmd.Output()
+		if err != nil {
+			memDirErr = fmt.Errorf("hack/memguard.sh build: %v", err)
+			return
+		}
+		memBinPath = strings.TrimSpace(string(out))
+	})
+	if memDirErr != nil {
+		t.Fatal(memDirErr)
+	}
+	return memDirPath
+}
+
+// memguardStub stands in for hack/memguard.sh in a scratch repository, which holds the scripts but not
+// the memguard source: it prints the exports the real script prints, for the memguard of this checkout.
+func memguardStub(t *testing.T) string {
+	t.Helper()
+	memDir(t)
+	return fmt.Sprintf(`#!/bin/sh
+d=${SXIR_MEM_DIR:-$SXIR_AGENT_STATE/mem}
+mkdir -p "$d" || exit 1
+echo "export GOFLAGS='-exec=%[1]s-exec -p=2'"
+echo "export SXIR_MEM_DIR='$d'"
+echo "export SXIR_MEM_BUDGET_GB='32'"
+echo "export SXIR_MEM_PROCS='2'"
+echo "export SXIR_MEM_SOFT='1'"
+echo "export SXIR_MEM_BIN='%[1]s'"
+`, memBinPath)
+}
+
+// copyMemguardLib puts hack/memguard-lib.sh, which the scripts source, into the scratch repository w,
+// beside the stub of hack/memguard.sh.
+func copyMemguardLib(t *testing.T, w string) {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(moduleRoot, "hack", "memguard-lib.sh"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(w, "hack", "memguard-lib.sh"), string(b), 0o644)
+	write(t, filepath.Join(w, "hack", "memguard.sh"), memguardStub(t), 0o755)
+}
+
+func TestMain(m *testing.M) {
+	code := m.Run()
+	if memDirPath != "" {
+		os.RemoveAll(memDirPath)
+	}
+	os.Exit(code)
 }
 
 func runIn(t *testing.T, dir string, env []string, name string, args ...string) (string, error) {
@@ -210,6 +286,7 @@ func TestTrainLandRequiresACompletedGate(t *testing.T) {
 	}
 	write(t, filepath.Join(w, "hack", "check-commits.sh"), string(b), 0o755)
 	write(t, filepath.Join(w, "hack", "gate.sh"), stubGate, 0o755)
+	copyMemguardLib(t, w)
 	mustRun(t, w, env, "git", "checkout", "-q", "-b", "main")
 	mustRun(t, w, env, "git", "add", ".")
 	mustRun(t, w, env, "git", "commit", "-q", "-m", "Seed", "-m", "Initial.")

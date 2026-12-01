@@ -48,6 +48,17 @@
 # tab-separated line per step, "NAME<TAB>exit N<TAB>Ss" for a step that ran and "NAME<TAB>skipped (REASON)" for one that
 # was left out, in plan order; with a fail-fast stop the failed step is in the last step or group that ran.
 #
+# Memory: every go command of the gate starts its binaries through memguard (hack/memguard.sh env, unless the
+# environment is wired already, as testslot.sh and benchlock.sh wire it), which keeps the machine's guarded work within
+# SXIR_MEM_BUDGET_GB (default 32): a binary starts only when there is room for it, and when the sum passes the budget
+# the largest part is stopped, a test binary with its goroutine stacks and "memory budget exceeded". go runs at most
+# SXIR_MEM_PROCS binaries at once (the budget over SXIR_MEM_PER_TEST_GB, default 4, and at most GOMAXPROCS), and the
+# shards of internal/backend/codegen/golang/print count toward that number: their invocation of the other packages runs
+# with the rest. A failure to set the guard up stops the gate with status 2. A gate that runs outside testslot.sh and
+# benchlock.sh is a guarded job of its own, like theirs: it takes the memory lease (one heavy job at a time on the
+# machine; SXIR_MEM_CLASS=light skips it), runs under a watch that counts its other processes, and exits 76 when memory
+# stops it.
+#
 # The gate exports SXIR_MUTANTS_BASE (the base revision) for the tests that run mutants; see docs/development.md.
 # GATE_PARALLEL (default 1; 0 disables) runs the group above at the same time.
 # GATE_SHARDS (default 2; 1 disables) is the number of concurrent shards of the tests of internal/backend/codegen/golang/print.
@@ -122,6 +133,8 @@ first=$(for h in $GATE_HEAVY; do printf "%s\n" "$pkgs" | grep -Fx "$h" || true; 
 rest=$(printf "%s\n" "$pkgs" | grep -Fvx -f <(printf "%s\n" $GATE_HEAVY) || true)
 shardpkg=syntaxir.dev/sxir/internal/backend/codegen/golang/print
 shards=${GATE_SHARDS:-2}
+procs=${SXIR_MEM_PROCS:-0}
+if [ "$procs" -gt 0 ] && [ "$shards" -gt "$procs" ]; then shards=$procs; fi
 if [ "$shards" -gt 1 ] && printf "%s\n" "$pkgs" | grep -Fxq "$shardpkg"; then
 	list=$(go test $args -list . "$shardpkg" 2>/dev/null | grep -E "^(Test|Fuzz|Example)" | sort || true)
 	n=$(printf "%s\n" "$list" | grep -c . || true)
@@ -143,7 +156,9 @@ if [ "$shards" -gt 1 ] && printf "%s\n" "$pkgs" | grep -Fxq "$shardpkg"; then
 				( go test -count=1 $args -run "$re" "$shardpkg" >"$d/out.$k" 2>&1; echo $? >"$d/rc.$k" ) &
 				k=$((k + 1))
 			done
-			if [ -n "$others" ]; then ( go test -count=1 $args $others >"$d/out.o" 2>&1; echo $? >"$d/rc.o" ) & else echo 0 >"$d/rc.o"; : >"$d/out.o"; fi
+			po=
+			if [ "$procs" -gt 0 ]; then po="-p $((procs > shards ? procs - shards : 1))"; fi
+			if [ -n "$others" ]; then ( go test -count=1 $args $po $others >"$d/out.o" 2>&1; echo $? >"$d/rc.o" ) & else echo 0 >"$d/rc.o"; : >"$d/out.o"; fi
 			wait
 			bad=0
 			for t in $(seq 0 $((shards - 1))) o; do
@@ -307,6 +322,18 @@ if [ "$dry" = 1 ]; then
 fi
 
 git rev-parse --verify --quiet "$base^{commit}" >/dev/null || { echo "gate: base $base is not a revision" >&2; exit 2; }
+if [ -z "${SXIR_MEM_JOB:-}" ]; then
+	# A run outside the queue scripts is a guarded job of its own (hack/memguard-lib.sh): it takes the memory lease
+	# unless SXIR_MEM_CLASS=light, runs in a process group of its own under a watch, and exits 76 when memory stops it.
+	# shellcheck source=memguard-lib.sh
+	. "$root/hack/memguard-lib.sh"
+	again=(--base "$base" --summary "$summary")
+	[ "$keep" = 0 ] || again+=(--keep-going)
+	mg_run gate bash "$root/hack/gate.sh" "${again[@]}" "${levels[@]}"
+fi
+memenv=$(hack/memguard.sh env) || { echo "gate: the memory guard could not be set up (hack/memguard.sh env failed above); the gate does not run unguarded" >&2; exit 2; }
+eval "$memenv"
+echo "gate: memory budget ${SXIR_MEM_BUDGET_GB} GB, at most ${SXIR_MEM_PROCS} test binaries per go command (GOFLAGS: $GOFLAGS)" >&2
 if [ -n "$(git status --porcelain)" ]; then echo "gate: warning: the tree has uncommitted changes; the changed packages are those of $base..HEAD" >&2; fi
 export GATE_BASE=$base
 # Mutant runners skip when what they depend on is unchanged since the base (internal/testing/mutanttest).

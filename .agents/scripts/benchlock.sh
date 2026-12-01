@@ -56,6 +56,16 @@
 # a Mac, probe=none) runs unchecked, without a lead: benchlock-power.log notes it, and its readings
 # are kept. Shared jobs measure no time and are not checked.
 #
+# Memory (hack/memguard-lib.sh, machine-load.md): the command runs with memguard wired in
+# (hack/memguard.sh env), so its test binaries and the rest of the job (under a watch) count in the
+# machine's memory budget, SXIR_MEM_BUDGET_GB (default 32), and are stopped when they push it over. An
+# exclusive job is guarded and counted without the GOMEMLIMIT and -p that memguard sets for the others,
+# so that a timed run measures the product's own GC, and its guards poll less often. Once admitted (and past the power lead), a heavy job (the
+# default; SXIR_MEM_CLASS=light for a targeted run of a few tests) waits for the memory lease, its
+# record in state=memwait: one heavy job on the machine at a time, whatever its class, so two shared
+# gates never run together. benchstop.sh stops a job that waits there as it stops a queued one. When
+# memory stopped the job, the reason is the last line of its output and the exit status is 76.
+#
 # Deadlock freedom: every waiter is ranked by the key (start, seq). seq is a counter handed out
 # under flock, so no two waiters share a key and exactly one live waiter is first; all waiters
 # rank with the same function. As a backstop, a waiter that sees the lock free while it waits for
@@ -101,6 +111,7 @@ power_ok() {
   esac
 }
 command -v perl >/dev/null 2>&1 || { echo "benchlock.sh: perl is required for the ticket and is not installed" >&2; exit 127; }
+if [ "$class" = exclusive ]; then mg_setup "$tag" timed; else mg_setup "$tag"; fi
 if [ "$class" = exclusive ]; then
   floor=$(sxir_power_floor)
   case $ppoll in '' | *[!0-9]* | 0) echo "benchlock.sh: BENCHLOCK_POWER_POLL must be a positive number of seconds, not '$ppoll'" >&2; exit 2 ;; esac
@@ -259,6 +270,19 @@ if [ "$class" = exclusive ] && [ "$plead" -gt 0 ]; then
       ;;
   esac
 fi
+# The memory lease, taken last: its holder waits for nothing else.
+if mg_lease_needed; then
+  printf '%s\n' "${recline/state=queued/state=memwait}" > "$rec"
+  trap 'mg_lease_release; rm -f "$rec"; with_flock release || true; exit 143' TERM INT HUP
+  mg_lease_ticket
+  said=
+  until mg_lease_try; do
+    if [ -z "$said" ]; then echo "benchlock.sh: $tag waits for the memory lease (one heavy job at a time), held by ${mg_lease_holder:-a waiter ahead}" >&2; said=1; fi
+    sleep 1
+  done
+  trap - TERM INT HUP
+  export SXIR_MEM_LEASE="$mg_job $$"
+fi
 term=
 child=
 sampler=
@@ -270,7 +294,7 @@ stop_sampler() {
   wait "$sampler" 2>/dev/null || true
   sampler=
 }
-trap stop_sampler EXIT
+trap 'stop_sampler; mg_lease_release' EXIT
 # shellcheck disable=SC2329  # runs from the trap
 on_term() {
   term=1
@@ -307,6 +331,7 @@ child=$!
 set +m
 printf '%s\n' "state=running seq=$seq class=$class tag=$tag wrapper=$$ pgid=$child cwd=$PWD start=$(date +%FT%T) cmd=$*" > "$rec"
 if [ -n "$term" ]; then kill -TERM -- "-$child" 2>/dev/null || true; fi
+mg_watch_start "$child"
 # child_gone: the command's leader has exited (a zombie counts: it only waits to be reaped).
 child_gone() {
   local st
@@ -330,6 +355,9 @@ until child_gone "$child"; do
   fi
 done
 if [ "$reaped" = 0 ]; then wait "$child" && rc=0 || rc=$?; fi
+mg_finish "$rc"
+rc=$mg_rc
+mg_lease_release
 rm -f "$rec"
 with_flock release || true
 if [ "$class" = exclusive ]; then

@@ -3,17 +3,20 @@ package archtest
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
 )
 
 // gateStubGo stands in for the go command in the scratch repository of TestGateGroupRunsStepsTogether: it logs its
-// arguments, and its go test, the test-long step, waits until both other steps of the group have started when
+// arguments and, for go test, its memory guard (GOFLAGS, the job and the memory lease's holder), and its go test, the
+// test-long step, waits until both other steps of the group have started when
 // GATE_TEST_WAIT is set, failing when they do not start within 30 seconds.
 const gateStubGo = `#!/bin/sh
 echo "go $*" >>"$GATE_TEST_DIR/log"
 [ "$1" = test ] || exit 0
+echo "mem GOFLAGS=$GOFLAGS job=$SXIR_MEM_JOB lease=$(cat "$SXIR_MEM_DIR/lease/holder" 2>/dev/null)" >>"$GATE_TEST_DIR/log"
 echo "start test-long" >>"$GATE_TEST_DIR/log"
 : >"$GATE_TEST_DIR/test.started"
 if [ -n "${GATE_TEST_WAIT:-}" ]; then
@@ -59,6 +62,7 @@ func TestGateGroupRunsStepsTogether(t *testing.T) {
 	w := t.TempDir()
 	bin := t.TempDir()
 	write(t, filepath.Join(w, "hack", "gate.sh"), string(b), 0o755)
+	copyMemguardLib(t, w)
 	write(t, filepath.Join(w, "hack", "test-alpha-parsers.sh"), gateStubStep("alpha", "ALPHA_RC"), 0o755)
 	write(t, filepath.Join(w, "hack", "test-reference-tags.sh"), gateStubStep("ref", "REF_RC"), 0o755)
 	write(t, filepath.Join(w, "affected.sh"), "#!/bin/sh\nprintf '%s\\n' syntaxir.dev/sxir/internal/runtime/engine '# generate' '# alpha'\n", 0o755)
@@ -122,6 +126,16 @@ func TestGateGroupRunsStepsTogether(t *testing.T) {
 
 	r = gate(true, "GATE_TEST_WAIT=1", "GATE_TEST_ALPHA_RC=4", "GATE_TEST_REF_RC=5")
 	want(r, true, "fmt exit 0", "build exit 0", "vet exit 0", "test-long exit 0", "alpha-parsers exit 4", "reference-tags exit 5", "generate exit 0")
+
+	// A gate run outside the queue scripts is a guarded job of its own: its go commands start their binaries through
+	// memguard, and a heavy one holds the memory lease.
+	if !strings.Contains(r.log, "mem GOFLAGS=-exec=") || !strings.Contains(r.log, " job=gate.") || !strings.Contains(r.log, "lease=\n") {
+		t.Errorf("a light gate is not guarded as a job without the lease:\n%s", r.log)
+	}
+	r = gate(false, "SXIR_MEM_CLASS=heavy")
+	if !regexp.MustCompile(`lease=\d+ gate\.`).MatchString(r.log) {
+		t.Errorf("a heavy gate does not hold the memory lease:\n%s", r.log)
+	}
 
 	r = gate(false, "GATE_PARALLEL=0", "GATE_TEST_ALPHA_RC=4")
 	want(r, true, "fmt exit 0", "build exit 0", "vet exit 0", "test-long exit 0", "alpha-parsers exit 4")

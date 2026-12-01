@@ -93,6 +93,16 @@ every contributor validates the same way; its header describes its options. It c
 | `all` | A release | The whole tree in the long tier |
 | `auto` | Any change | The levels above that the changed paths need |
 
+The gate keeps the machine's tests within a memory budget, `SXIR_MEM_BUDGET_GB` (GiB, default 32). `hack/memguard.sh`
+sets `GOFLAGS` so that every test binary starts through `internal/testing/memguard`, and the gate runs as a job under a
+watch that measures its other processes (the go command, compilers, linkers, scripts). Guards and watches write what
+they measure to one ledger for the machine; a binary starts only when the sum leaves room for it, and when the sum
+passes the budget the largest part is stopped: a test binary with its goroutine stacks and `memory budget exceeded`, or
+the gate. A gate also holds a machine-wide lease while it runs, so that two gates do not run at once
+(`SXIR_MEM_CLASS=light` skips it for a small run), bounds the binaries that run at once by memory, and sets each one's
+`GOMEMLIMIT` to its share of the budget. A gate that memory stopped exits 76 with the reason as its last line. When the
+guard cannot measure or cannot be set up, the gate stops instead of running unguarded.
+
 The gate runs only what a change can affect, and every step it leaves out is recorded with its reason, never silently.
 Its conditions fail closed: when the changed files or the affected packages cannot be computed, every conditional step
 runs and the tests cover every package. A mechanical rewrite (a rename, a formatting pass) is checked by its
