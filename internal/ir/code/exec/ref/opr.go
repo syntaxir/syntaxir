@@ -41,6 +41,9 @@ type OprLineSpec struct {
 	Shape      OprShape
 	Action     bool
 	NullAction bool
+	// OpUnused marks a span-valued operator line whose action does not read the operator: the
+	// application builds no operator value, and the action sees the null value in its place.
+	OpUnused bool
 }
 
 // OprShape is how the value of a line without an action comes from the value of its expression, as
@@ -589,6 +592,9 @@ func (m *Model) oprBuild(r int64, a *OprAttempt, lhs any, lstart int64, rhs any,
 	}
 	if n, ok := opv.(*OprValue); ok && n != nil {
 		n.fresh = false
+	}
+	if l.OpUnused {
+		opv = nil
 	}
 	var left, right any
 	if kind != "prefix" {

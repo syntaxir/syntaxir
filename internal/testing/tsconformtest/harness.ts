@@ -43,6 +43,7 @@ interface OprLineSpec {
   shape: "pass" | "tuple" | "shared" | "none" | "wrap" | "unit" | "span";
   action: boolean;
   nullAction?: boolean;
+  opUnused?: boolean;
   fresh?: boolean;
 }
 
@@ -614,8 +615,8 @@ class OprM extends Exec {
       const r = p.mkRule(i, "r" + i, [], 0, false, false, -1, s.novalue, []);
       if (s.opType) r.opNodeType = oprTypeName(i);
       const line = (l: OprLineSpec) => ({ scope: Array.from({ length: l.scope }, (_, k) => "c" + k), m: this.scripted(l.expr ?? []),
-        action: l.nullAction ? oprNullProbe : l.action ? oprProbe : null, value: oprShapers[l.shape], ...(l.fresh ? { freshFrame: true } : {}),
-        ...(l.shape === "span" ? { span: true } : {}) });
+        action: l.nullAction ? oprNullProbe : l.action ? oprProbe : null, value: oprShapers[l.shape], freshFrame: l.fresh === true,
+        span: l.shape === "span", opUnused: l.opUnused === true });
       const op = (o: OprOpSpec): p.OperatorsRuleOp => ({ id: 0, kind: o.kind, assoc: o.assoc, level: o.level, line: line(o.line) });
       const list = (os: OprOpSpec[]): p.OperatorsRuleOp[] => ((os ?? []).length === 0 ? this.noOprs : os.map(op));
       r.operatorsRule = { skip: s.skip ? this.scripted(s.trivia ?? []) : null, prefix: list(s.prefix), led: list(s.led),

@@ -701,8 +701,7 @@ var tsTarget = &Target{
 		case "opr.scope":
 			return a[0] + ".scope.length"
 		case "opr.freshFrame":
-			// The lines that share the empty frame leave freshFrame out.
-			return "(" + a[0] + ".freshFrame === true)"
+			return a[0] + ".freshFrame"
 		case "opr.hasSkip":
 			return a[0] + ".operatorsRule!.skip !== null"
 		case "opr.skip":

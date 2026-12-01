@@ -1614,9 +1614,15 @@ func (g *Generator) operatorsRule(r *common.Rule, e *ast.OperatorsRule) {
 	g.Init.WriteString(b.String())
 }
 
-// operatorsRuleLine returns the line of an Operators Rule with the expression e and the action;
-// l is its Core IR if it is printed from Exec IR, or nil.
+// operatorsRuleLine returns the line of an Operators Rule with the expression e and the action; l is
+// its Core IR. Every line is printed from Exec IR, whose plan may select a matcher without the value of
+// a span-valued line, so a line without its Core IR, which would lose the marks of that form, is not
+// printed.
 func (g *Generator) operatorsRuleLine(k plandata.Key, e ast.Expr, action ast.ActionExpr, operator bool, l *core.OpLine) string {
+	if l == nil {
+		g.Unprintable("a line of an Operators Rule of rule " + g.Cur.Name + " without its Core IR")
+		return "nil"
+	}
 	s := check.NewScope()
 	m := g.operatorsRuleBody(k, s)
 	if m == "" {
@@ -1631,13 +1637,13 @@ func (g *Generator) operatorsRuleLine(k plandata.Key, e ast.Expr, action ast.Act
 		act = fmt.Sprintf("func(c *%s) (any, any) { %s }", g.ctxType(), g.actionBody(g.LineSite(l), s, locals))
 	}
 	fresh := ""
-	if l != nil && l.FreshFrame {
+	if l.FreshFrame {
 		fresh = ", FreshFrame: true"
 	}
-	if l != nil && l.Span {
+	if l.Span {
 		fresh += ", Span: true"
 	}
-	if l != nil && l.OpUnused {
+	if l.OpUnused {
 		fresh += ", OpUnused: true"
 	}
 	return fmt.Sprintf("&%s{Scope: %s%s, M: %s, Action: %s, Value: %s}", g.pick("OperatorsRuleLine", "TOperatorsRuleLine"), goStrings(s.Names), fresh, m, act, g.shaper(e))

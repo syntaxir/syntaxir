@@ -102,7 +102,7 @@ func newOprMachineControlled(cfg ref.Config, controlled bool) conform.Impl {
 		case ref.OprUnit:
 			l.Single = program.SingleNone
 		case ref.OprSpan:
-			l.Single, l.Span = program.SingleNone, true
+			l.Single, l.Span, l.OpUnused = program.SingleNone, true, s.OpUnused
 		}
 		// The value of an operand line is the node of its tuple when the closure backend's scopeValueOf
 		// makes it so (check.ScopeTuple).

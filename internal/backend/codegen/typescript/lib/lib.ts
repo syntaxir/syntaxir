@@ -6629,10 +6629,10 @@ export class Parser {
     // The operator's value is its one element, or the node of its tuple, which has the line's
     // captures. A span-valued line's operator is the string node of its range.
     let opv: Node | null;
-    if (l.span === true) {
+    if (l.span) {
       // Where the action does not read the operator's value, nothing reads the node, and it is not
       // built.
-      if (l.opUnused === true) {
+      if (l.opUnused) {
         opv = null;
       } else {
         this.allocValue(nodeBytes);
@@ -8765,16 +8765,15 @@ export interface OperatorsRule {
 
 export interface OperatorsRuleLine {
   scope: string[];
-  // freshFrame makes the frame of a match one of its own although scope is empty (Rule.freshFrame);
-  // absent for the lines that share the empty frame.
-  freshFrame?: boolean;
+  // freshFrame makes the frame of a match one of its own although scope is empty (Rule.freshFrame).
+  // The generator gives every line all of its fields, in one order, so that reads of lines see one shape.
+  freshFrame: boolean;
   // span makes the value of an operator line's operator the string node of the operator's range,
-  // built when the operator is applied: the line is span-valued, and its match builds nothing;
-  // absent for the other lines.
-  span?: boolean;
+  // built when the operator is applied: the line is span-valued, and its match builds nothing.
+  span: boolean;
   // opUnused reports that the action of a span-valued line does not read the operator's value: the
-  // application builds no operator node; absent for the other lines.
-  opUnused?: boolean;
+  // application builds no operator node.
+  opUnused: boolean;
   m: Matcher;
   action: Action | null;
   // value makes the value of an operand line without an action, and of an operator line's

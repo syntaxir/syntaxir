@@ -794,9 +794,16 @@ func (g *Generator) operatorsRule(r *common.Rule, e *ast.OperatorsRule) {
 }
 
 // operatorsRuleLine returns the line k of an Operators Rule with the expression e and the action; l is
-// its Core IR, or nil if the table has none. The plan matches a line whose value is unused without
-// values, as the engine does, and so every line of a rule without a value (in the recognizer).
+// its Core IR. The plan matches a line whose value is unused without values, as the engine does, and
+// so every line of a rule without a value (in the recognizer). A line without its Core IR has no
+// function: its span marks and its unused-operator mark live only there.
 func (g *Generator) operatorsRuleLine(e ast.Expr, action ast.ActionExpr, operator bool, k plandata.Key, l *core.OpLine) string {
+	if l == nil {
+		// The plan may select a matcher without the value of a span-valued line, whose marks only the
+		// Core IR line holds.
+		g.noFunction(fmt.Sprintf("the line %d of the Operators Rule %s without its Core IR", k.Line, g.Cur.Name))
+		return "null"
+	}
 	s := check.NewScope()
 	m, ok := g.lineFunc(k, l, s)
 	if !ok {
@@ -812,17 +819,10 @@ func (g *Generator) operatorsRuleLine(e ast.Expr, action ast.ActionExpr, operato
 		}
 		act = g.action(g.LineSite(l), s, locals)
 	}
-	fresh := ""
-	if l != nil && l.FreshFrame {
-		fresh = ", freshFrame: true"
-	}
-	if l != nil && l.Span {
-		fresh += ", span: true"
-	}
-	if l != nil && l.OpUnused {
-		fresh += ", opUnused: true"
-	}
-	return fmt.Sprintf("{ scope: %s, m: %s, action: %s, value: %d%s }", TsStrings(s.Names), m, act, tsShaper(g.Prog, e), fresh)
+	// Every line literal has the same fields in the same order, so that the library's reads of lines
+	// see one shape.
+	return fmt.Sprintf("{ scope: %s, m: %s, action: %s, value: %d, freshFrame: %t, span: %t, opUnused: %t }", TsStrings(s.Names), m, act,
+		tsShaper(g.Prog, e), l.FreshFrame, l.Span, l.OpUnused)
 }
 
 // tsInt returns the TypeScript value of the int v: a number when it is a safe integer, otherwise a

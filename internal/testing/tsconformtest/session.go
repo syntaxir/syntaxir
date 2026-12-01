@@ -89,6 +89,7 @@ type OprLine struct {
 	Shape      string    `json:"shape"`
 	Action     bool      `json:"action"`
 	NullAction bool      `json:"nullAction,omitempty"`
+	OpUnused   bool      `json:"opUnused,omitempty"`
 	Fresh      bool      `json:"fresh,omitempty"`
 }
 
@@ -128,7 +129,7 @@ var oprShapes = map[ref.OprShape]string{ref.OprPass: "pass", ref.OprTuple: "tupl
 	ref.OprWrap: "wrap", ref.OprUnit: "unit", ref.OprSpan: "span"}
 
 func oprLine(s ref.OprLineSpec) OprLine {
-	l := OprLine{Scope: s.Scope, Shape: oprShapes[s.Shape], Action: s.Action, NullAction: s.NullAction, Fresh: s.Fresh}
+	l := OprLine{Scope: s.Scope, Shape: oprShapes[s.Shape], Action: s.Action, NullAction: s.NullAction, OpUnused: s.OpUnused, Fresh: s.Fresh}
 	for _, e := range s.Expr {
 		l.Expr = append(l.Expr, scriptEntry(e.Eval, e.Cut))
 	}

@@ -180,6 +180,11 @@ func OprConfig() ref.Config {
 		o.Line.Action, o.Line.NullAction = true, true
 		return o
 	}
+	// unused gives a span-valued operator's line an action that does not read the operator.
+	unused := func(o ref.OprOp) ref.OprOp {
+		o.Line.Shape, o.Line.Action, o.Line.OpUnused = ref.OprSpan, true, true
+		return o
+	}
 	return ref.Config{
 		Vars:       []int64{1, 2, 3},
 		SourceInfo: true,
@@ -192,7 +197,8 @@ func OprConfig() ref.Config {
 					shaped(op("postfix", "left", 4, 0, x(false, 1, false, 7), x(true, 4, false)), ref.OprNone, false),
 					op("infix", "none", 5, 3),
 					shaped(op("infix", "left", 6, 0, x(true, 2, false)), ref.OprSpan, false),
-					shaped(op("postfix", "left", 7, 0, x(true, 1, false)), ref.OprSpan, true)},
+					shaped(op("postfix", "left", 7, 0, x(true, 1, false)), ref.OprSpan, true),
+					unused(op("infix", "left", 8, 0, x(true, 2, false)))},
 				Operands: []ref.OprLineSpec{{Scope: 0, Expr: []ref.OprExpr{charged(x(true, 3, false), 2), x(false, 1, true)}},
 					{Scope: 2, Expr: []ref.OprExpr{captures(true, 2, 1)}, Shape: ref.OprTuple},
 					{Scope: 1, Expr: []ref.OprExpr{captures(true, 1, 0)}, Shape: ref.OprShared},
@@ -209,7 +215,8 @@ func OprConfig() ref.Config {
 					shaped(op("postfix", "left", 3, 0, x(true, 1, false)), ref.OprNone, false),
 					shaped(op("infix", "left", 4, 1, captures(true, 1, 0)), ref.OprWrap, false),
 					null(op("infix", "left", 5, 0, x(true, 1, false))),
-					shaped(op("infix", "left", 6, 0, x(true, 1, false)), ref.OprSpan, false)},
+					shaped(op("infix", "left", 6, 0, x(true, 1, false)), ref.OprSpan, false),
+					unused(op("infix", "left", 7, 0, x(true, 2, false)))},
 				Operands: []ref.OprLineSpec{{Scope: 0, Expr: []ref.OprExpr{x(true, 2, false)}},
 					{Scope: 1, Expr: []ref.OprExpr{captures(true, 1, 0)}, Shape: ref.OprWrap},
 					{Scope: 0, Fresh: true, Expr: []ref.OprExpr{x(true, 3, false)}, Shape: ref.OprUnit}}},
@@ -255,7 +262,7 @@ func OprCases() []Case {
 	add("opr_descriptors", func(b *code.Builder) {
 		r := b.Let("r", rule(0))
 		led, prefix := b.Let("led", code.C("opr.led", r)), b.Let("prefix", code.C("opr.prefix", r))
-		b.Assert(eq(code.C("opr.count", led), i(7)), "the rule has seven infix and postfix operators")
+		b.Assert(eq(code.C("opr.count", led), i(8)), "the rule has eight infix and postfix operators")
 		b.Assert(eq(code.C("opr.count", prefix), i(2)), "and two prefix operators")
 		b.Let("again", code.C("opr.led", r))
 		for k, want := range []struct {
@@ -265,7 +272,7 @@ func OprCases() []Case {
 			scope          int64
 		}{{1, true, false, false, false, 0}, {2, true, false, false, false, 2}, {3, true, false, true, false, 1},
 			{4, false, true, false, false, 0}, {5, true, false, false, true, 3}, {6, true, false, false, false, 0},
-			{7, false, true, false, false, 0}} {
+			{7, false, true, false, false, 0}, {8, true, false, false, false, 0}} {
 			o := b.Let(fmt.Sprint("o", k), code.C("opr.at", led, i(int64(k))))
 			b.Assert(eq(code.C("opr.level", o), i(want.level)), "the binding power of an operator")
 			b.Assert(eq(code.C("opr.infix", o), code.BoolC(want.infix)), "infix")
