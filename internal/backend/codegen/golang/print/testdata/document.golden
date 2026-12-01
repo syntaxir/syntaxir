@@ -185,6 +185,7 @@ corpus/0/operatorsRule scalar results of operators	676a1916e2031e8bac3a9eac
 corpus/0/optional with a cut followed by input	fec85344fe72acb478004518
 corpus/0/outlined keywords	404877adc07baa6c7fe3b0ad
 corpus/0/positions in values	5b1707c62f248ea766aea214
+corpus/0/positions in values over multi-byte text	304506b1d60b5d1755815a56
 corpus/0/positive lookahead	b5bf5bed505be5aa69aedbe5
 corpus/0/projected and indexed repetition	b8aa5487e5339f83cf079fe8
 corpus/0/projected repetition clears its frame	6079996d3a4795889e124030
@@ -553,6 +554,7 @@ corpus/1/operatorsRule scalar results of operators	676a1916e2031e8bac3a9eac
 corpus/1/optional with a cut followed by input	fec85344fe72acb478004518
 corpus/1/outlined keywords	404877adc07baa6c7fe3b0ad
 corpus/1/positions in values	5b1707c62f248ea766aea214
+corpus/1/positions in values over multi-byte text	304506b1d60b5d1755815a56
 corpus/1/positive lookahead	b5bf5bed505be5aa69aedbe5
 corpus/1/projected and indexed repetition	b8aa5487e5339f83cf079fe8
 corpus/1/projected repetition clears its frame	6079996d3a4795889e124030
