@@ -76,7 +76,10 @@ includes compressed memory: plain RSS misses it, and it was what grew.
   makes a private build cache first removes those of processes that are gone.
 - Fail closed. A guard or watch that cannot read its own footprint, the footprint of a process
   it started, the process list or the ledger stops its binary or job with the reason, and a
-  failure to set the guard up stops the job before it runs: nothing runs unguarded.
+  failure to set the guard up stops the job before it runs: nothing runs unguarded. The one
+  exception is a process that runs a set-id program (`ps`, `top`) or is another user's process:
+  macOS lets only root read it, so it is not measured, and its memory can take the machine past
+  the budget unseen. A process that has ended counts zero.
 - One heavy job at a time. A heavy job holds the memory lease while its command runs, whatever
   its run class, so that two gates do not each plan their parallelism (`N`) with the whole
   budget. The lease is taken after the job's slot or lock and its holder waits for nothing else,

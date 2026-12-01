@@ -14,9 +14,9 @@
 //
 // The figure is the physical footprint of each process (proc_pid_rusage ri_phys_footprint on
 // macOS, compressed memory included; VmRSS plus VmSwap on Linux), summed over a process and its
-// descendants. A descendant that runs a set-user-ID or set-group-ID program (ps, top) counts zero:
-// macOS lets only root read it, and the process list leaves it out. The environment configures it;
-// hack/memguard.sh sets it:
+// descendants. A descendant that runs a set-id program (ps, top) or is another user's process
+// counts zero: macOS lets only root read it, and the process list leaves it out. The environment
+// configures it; hack/memguard.sh sets it:
 //
 //	SXIR_MEM_DIR         the machine's memory directory (required): bins/ is the ledger, with one
 //	                     entry per guard and per watch, events.log has one line per stop.
@@ -66,8 +66,9 @@
 // peak to REPORT.peak.
 //
 // memguard fails closed: when it cannot read a footprint of a process it started or of itself (other
-// than a set-id descendant or one that has ended), list the processes, or read or write the ledger,
-// it stops the binary or the job with the reason.
+// than a descendant that runs a set-id program or is another user's process, or one that has
+// ended), list the processes, or read or write the ledger, it stops the binary or the job with the
+// reason.
 package main
 
 import (

@@ -151,27 +151,45 @@ const (
 )
 
 // setID tells whether a read of the process failed with err because the process runs a set-user-ID
-// or set-group-ID program, such as ps or top, which the system lets only root inspect: the read
-// failed with EPERM and the process has changed its credentials or has another effective user. The
-// process list leaves such processes out already (their information is denied the same way); this
-// covers the descendant that is listed between its fork and its exec of the program. sysctl
-// kern.proc.pid, unlike proc_info, answers for every process. A process that has ended in between
-// also counts (it holds no memory any more); any other EPERM is a lost measurement.
+// or set-group-ID program, such as ps or top, or belongs to another user: the system lets only root
+// inspect those. The read failed with EPERM and the process has changed its credentials or has
+// another effective user. The process list leaves such processes out already (their information is
+// denied the same way); this covers the descendant that is listed between its fork and its exec of
+// the program. sysctl kern.proc.pid, unlike proc_info, answers for every process. A process that has
+// ended in between also counts (it holds no memory any more); any other EPERM is a lost measurement.
 func setID(pid int, err error) bool {
 	if !errors.Is(err, syscall.EPERM) {
 		return false
 	}
+	info, err := kinfoProc(pid)
+	if err != nil {
+		return false
+	}
+	ended := func() bool { return errors.Is(syscall.Kill(pid, 0), syscall.ESRCH) }
+	return setIDInfo(info, uint32(os.Geteuid()), ended)
+}
+
+// kinfoProc reads the struct kinfo_proc of the process (sysctl kern.proc.pid); it is empty when
+// no process has the pid.
+func kinfoProc(pid int) ([]byte, error) {
 	mib := [4]int32{1, 14, 1, int32(pid)} // CTL_KERN, KERN_PROC, KERN_PROC_PID
-	var buf [kinfoProcSize]byte
+	buf := make([]byte, kinfoProcSize)
 	size := uintptr(len(buf))
 	if _, _, e := syscall.Syscall6(sysSysctl, uintptr(unsafe.Pointer(&mib[0])), uintptr(len(mib)), uintptr(unsafe.Pointer(&buf[0])), uintptr(unsafe.Pointer(&size)), 0, 0); e != 0 {
+		return nil, e
+	}
+	return buf[:size], nil
+}
+
+// setIDInfo decides setID from the kinfo_proc that sysctl returned (info) and the caller's effective
+// user. No information means an ended process only when ended confirms it; a short one is not
+// understood. Both other cases are a lost measurement.
+func setIDInfo(info []byte, euid uint32, ended func() bool) bool {
+	switch {
+	case len(info) == 0:
+		return ended()
+	case len(info) < kinfoProcSize:
 		return false
 	}
-	if size == 0 {
-		return true // ended
-	}
-	if size < kinfoProcSize {
-		return false
-	}
-	return binary.LittleEndian.Uint32(buf[kinfoFlag:])&pSUGID != 0 || binary.LittleEndian.Uint32(buf[kinfoUID:]) != uint32(os.Geteuid())
+	return binary.LittleEndian.Uint32(info[kinfoFlag:])&pSUGID != 0 || binary.LittleEndian.Uint32(info[kinfoUID:]) != euid
 }
