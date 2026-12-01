@@ -98,8 +98,6 @@ func TestExpectationRecordMutantsFail(t *testing.T) {
 			[]printedEdit{{reset, "\n\t\tp.ExpBits = 0\n"}}, merge, here},
 		{"a record without expectations has no placeholder",
 			[]printedEdit{{off, "\tif !p.Expectations {\n\t\treturn\n\t}\n"}}, unrec, here},
-		{"a record without expectations grows a placeholder for each",
-			[]printedEdit{{"\tif !p.Expectations {\n\t\tif len(p.Exp) == p.ExpBase {\n", "\tif !p.Expectations {\n\t\tif true {\n"}}, unrec, here},
 		{"a record without expectations records them",
 			[]printedEdit{{off, ""}}, unrec, here},
 		{"a repeated expectation joins the record",
@@ -147,6 +145,14 @@ func TestExpectationRecordMutantsFail(t *testing.T) {
 		mutants = slices.DeleteFunc(mutants, func(m printedMutant) bool { return m.name == unread })
 	}
 	runPrintedMutants(t, "internal/runtime/state/call_exec.go", mutants)
+	// With the advance, a failure that records no expectations reaches the record path only when the
+	// record is fresh, so the placeholder is always added once there and growing it for each failure
+	// changes nothing. The reference build (sxir_reference_expect_advance) takes the record path for every
+	// failure, so the mutant is judged in that build.
+	runPrintedMutantsFlags(t, "internal/runtime/state/call_exec.go", nil, "-tags=sxir_reference_expect_advance", []printedMutant{
+		{"a record without expectations grows a placeholder for each",
+			[]printedEdit{{"\tif !p.Expectations {\n\t\tif len(p.Exp) == p.ExpBase {\n", "\tif !p.Expectations {\n\t\tif true {\n"}}, unrec, here},
+	})
 }
 
 // TestOperatorsLoopMutantsFail is the negative control of the tests of the Operators Rule loop, whose
@@ -809,6 +815,12 @@ func runPrintedMutants(t *testing.T, path string, mutants []printedMutant) {
 // runPrintedMutantsOver is runPrintedMutants with the replacements of over, by absolute path, in
 // every overlay, for a mutant that takes edits of two files.
 func runPrintedMutantsOver(t *testing.T, path string, over map[string]string, mutants []printedMutant) {
+	runPrintedMutantsFlags(t, path, over, "", mutants)
+}
+
+// runPrintedMutantsFlags is runPrintedMutantsOver with flags added to GOFLAGS of the mutant builds, for a
+// mutant that only the build of a reference control can kill.
+func runPrintedMutantsFlags(t *testing.T, path string, over map[string]string, flags string, mutants []printedMutant) {
 	mutanttest.SkipUnlessChanged(t, mutanttest.Pipeline...)
 	file, src := mutanttest.Source(t, path)
 	broken := make([]string, len(mutants))
@@ -830,7 +842,7 @@ func runPrintedMutantsOver(t *testing.T, path string, over map[string]string, mu
 	}
 	// -vet=off (in the Batch): the verdict reads what the tests report, and vet would only analyze the mutated code
 	// again. The tests run in this module, which resolves without -mod=mod (TestMain).
-	b := mutanttest.NewBatch(t, "", append(os.Environ(), "GOFLAGS=-trimpath"), over, batch)
+	b := mutanttest.NewBatch(t, "", append(os.Environ(), strings.TrimSpace("GOFLAGS=-trimpath "+flags)), over, batch)
 	for i, m := range mutants {
 		t.Run(m.name, func(t *testing.T) {
 			t.Parallel()
