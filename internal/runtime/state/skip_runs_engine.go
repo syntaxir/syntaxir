@@ -102,6 +102,10 @@ func (p *Parser) noteStored(pos int) {
 	}
 }
 
+// position is the position of the offset off, for the shared walks: the engine reads code points, so
+// an offset is its position.
+func (p *Parser) position(off int) int { return off }
+
 // runHotSpan is the hot span of the run sites of the parse (Tuning.RunHotSpan).
 func (p *Parser) runHotSpan() int { return p.tune.RunHotSpan() }
 
