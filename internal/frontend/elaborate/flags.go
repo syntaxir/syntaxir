@@ -18,5 +18,9 @@ func init() {
 			Tradeoff:  "A direct call of each step rule and a direct answer of its left call from the growth in progress, against the generic dispatch and the lookup of the growth",
 			Mechanism: "M180", Record: 168, Backends: pass.Engines | pass.Generated,
 			Witnesses: []string{"calculator, left recursion"}},
+		pass.Flag{Name: OperatorTerminals, Kind: pass.KindBuild, Default: 1, Doc: "build the string node of an operator whose line is span-valued from its range when the operator is applied",
+			Tradeoff:  "The node of each applied operator built from the range of its attempt, against a node built by every match of the operator's line, applied or not",
+			Mechanism: "M190", Record: 170, Backends: pass.Engines | pass.On(pass.BackendGoNode, pass.BackendTypedGo, pass.BackendTypeScript),
+			Witnesses: []string{"calculator, Operators Rule"}},
 	)
 }

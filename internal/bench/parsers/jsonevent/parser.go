@@ -2283,4 +2283,4 @@ fail:
 
 const _ = types.SXIRSchema_295688d8137b3fd4
 
-const _ = rt.Protocol41
+const _ = rt.Protocol42

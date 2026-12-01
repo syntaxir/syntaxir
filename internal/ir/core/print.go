@@ -272,6 +272,9 @@ func (p *printer) opLine(d int, head string, l *OpLine) {
 	if l.FreshFrame {
 		p.b.WriteString(" fresh-frame")
 	}
+	if l.Span {
+		p.b.WriteString(" span")
+	}
 	if l.Action != nil {
 		p.b.WriteString(" => " + ActionExprString(l.Action))
 	}

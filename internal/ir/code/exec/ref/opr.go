@@ -67,6 +67,10 @@ const (
 	// a fresh node of the range of its match with no elements, and an operator's value is one of the
 	// range of its match, as for OprNone.
 	OprUnit
+	// OprSpan is a span-valued operator line, whose expression builds no value: the operator's value
+	// is the string node of the range of its match, which the model sees as a node of that range with
+	// no elements, as for OprNone.
+	OprSpan
 )
 
 // OprFieldNames are the names of the fields that a case reads (OprValueFieldOp), by index: those of
@@ -573,7 +577,7 @@ func (m *Model) oprBuild(r int64, a *OprAttempt, lhs any, lstart int64, rhs any,
 	// The operator's value: the value of its line's expression, or a fresh node of its match.
 	var opv any
 	switch l.Shape {
-	case OprNone, OprUnit:
+	case OprNone, OprUnit, OprSpan:
 		opv = &OprValue{start: a.start, end: a.end, rule: -1}
 	case OprShared:
 		opv = sharedCopy(a.v)

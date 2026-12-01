@@ -126,7 +126,7 @@ func (b *Builder) operatorsRule(sr *program.Rule, cr *ir.Rule, o *ir.OperatorsRu
 // line builds a line of an Operators Rule.
 func (b *Builder) line(l *ir.OpLine) (*state.OperatorsRuleLine, error) {
 	b.scope = scopeOf(l.Scope, l.FreshFrame)
-	pl := &state.OperatorsRuleLine{Scope: b.scope, M: b.node(l.Body), Key: l}
+	pl := &state.OperatorsRuleLine{Scope: b.scope, M: b.node(l.Body), Key: l, Span: l.Span}
 	pl.Value, pl.Single, pl.Shape = scopeValueOf(l.Shape), check.SingleMode(l.Shape.Mode), shaper(l.Shape)
 	if l.Action != nil {
 		t, err := b.actionProgram(b.sites.Of(l))

@@ -27,7 +27,10 @@ type OperatorsRuleLine struct {
 	Value  func(p *Parser, v *value.Node, start int) *value.Node
 	Single program.SingleMode
 	Shape  program.Shaper
-	Entry  int // index of the line's Flow body in the bytecode program (bytecode backend only)
+	// Span reports that the line is a span-valued operator line (core.OpLine.Span): M builds no
+	// value, and the operator's value is the string node of the input of its match.
+	Span  bool
+	Entry int // index of the line's Flow body in the bytecode program (bytecode backend only)
 	// Key is the line's *ast.OperatorsRuleOperand or *ast.OperatorsRuleOperator.
 	Key any
 }
@@ -148,7 +151,13 @@ func (p *Parser) OperatorsRuleBuild(r *Rule, a *OperatorsRuleAttempt, lhs, rhs *
 	l := a.Op.Line
 	// The operator's value is its one element, or the node of its tuple, which has the line's
 	// captures.
-	opv, ok := ShapeSingle(p, l.Shape, l.Single, a.V, a.Start)
+	var opv *value.Node
+	ok := true
+	if l.Span {
+		opv = p.NewNode(nodes.Data{Kind: valueimpl.MatchKind, Start: int32(a.Start), End: int32(a.End), Text: p.Text(a.Start, a.End), Terminal: true, Fresh: true})
+	} else {
+		opv, ok = ShapeSingle(p, l.Shape, l.Single, a.V, a.Start)
+	}
 	if !ok {
 		opv = p.NewNode(nodes.Data{Kind: valueimpl.SeqKind, Start: int32(a.Start), End: int32(a.End)})
 	}

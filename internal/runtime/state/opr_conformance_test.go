@@ -70,6 +70,9 @@ func newOprMachineControlled(cfg ref.Config, controlled bool) conform.Impl {
 		em = x.engineMachine
 	}
 	m := &oprMachine{engineMachine: em, lists: map[listKey]*listBox{}}
+	// The value of a span-valued operator is the text of its match. The scripts examine no input, so the
+	// machine reads it from an input longer than every position that a case reaches.
+	m.p.In = []rune(strings.Repeat("x", 1<<16))
 	if m.p.Prog != nil {
 		panic("engine binding: the machine has a program")
 	}
@@ -98,12 +101,14 @@ func newOprMachineControlled(cfg ref.Config, controlled bool) conform.Impl {
 			l.Shape, l.Single = program.Shaper{K: 1}, program.SinglePass
 		case ref.OprUnit:
 			l.Single = program.SingleNone
+		case ref.OprSpan:
+			l.Single, l.Span = program.SingleNone, true
 		}
 		// The value of an operand line is the node of its tuple when the closure backend's scopeValueOf
 		// makes it so (check.ScopeTuple).
 		tuple := s.Shape == ref.OprTuple || s.Shape == ref.OprShared || s.Shape == ref.OprWrap || s.Shape == ref.OprUnit
 		l.Value = func(p *Parser, v *value.Node, start int) *value.Node {
-			if s.Shape == ref.OprNone {
+			if s.Shape == ref.OprNone || s.Shape == ref.OprSpan {
 				panic("engine binding: an operand line has a value")
 			}
 			if tuple {

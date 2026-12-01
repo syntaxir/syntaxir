@@ -813,7 +813,7 @@ func init() {
 				return any(tn6), nil
 			}, Value: sh48},
 		},
-		Prefix: []*rt.OperatorsRuleOp{{Id: 6, Kind: "prefix", Assoc: "", Level: 7, Line: &rt.OperatorsRuleLine{Scope: []string{}, M: e86, Action: func(c *rt.ActCtx) (any, any) {
+		Prefix: []*rt.OperatorsRuleOp{{Id: 6, Kind: "prefix", Assoc: "", Level: 7, Line: &rt.OperatorsRuleLine{Scope: []string{}, Span: true, M: e86, Action: func(c *rt.ActCtx) (any, any) {
 			tf1 := rt.UnboxValue(c.Op)
 			tf2 := rt.UnboxValue(c.Rhs)
 			tn3 := c.ActionStruct("Unary", 2)
@@ -840,7 +840,7 @@ func init() {
 			c.P.ActionMade(c, tn4, tfirst5)
 			return any(tn4), nil
 		}, Value: sh48}},
-			{Id: 1, Kind: "infix", Assoc: "left", Level: 2, Line: &rt.OperatorsRuleLine{Scope: []string{}, M: e68, Action: func(c *rt.ActCtx) (any, any) {
+			{Id: 1, Kind: "infix", Assoc: "left", Level: 2, Line: &rt.OperatorsRuleLine{Scope: []string{}, Span: true, M: e68, Action: func(c *rt.ActCtx) (any, any) {
 				tf1 := rt.UnboxValue(c.Lhs)
 				tf2 := rt.UnboxValue(c.Op)
 				tf3 := rt.UnboxValue(c.Rhs)
@@ -855,7 +855,7 @@ func init() {
 				c.P.ActionMade(c, tn4, tfirst5)
 				return any(tn4), nil
 			}, Value: sh38}},
-			{Id: 2, Kind: "infix", Assoc: "left", Level: 3, Line: &rt.OperatorsRuleLine{Scope: []string{}, M: e70, Action: func(c *rt.ActCtx) (any, any) {
+			{Id: 2, Kind: "infix", Assoc: "left", Level: 3, Line: &rt.OperatorsRuleLine{Scope: []string{}, Span: true, M: e70, Action: func(c *rt.ActCtx) (any, any) {
 				tf1 := rt.UnboxValue(c.Lhs)
 				tf2 := rt.UnboxValue(c.Op)
 				tf3 := rt.UnboxValue(c.Rhs)
@@ -870,7 +870,7 @@ func init() {
 				c.P.ActionMade(c, tn4, tfirst5)
 				return any(tn4), nil
 			}, Value: sh38}},
-			{Id: 3, Kind: "infix", Assoc: "none", Level: 4, Line: &rt.OperatorsRuleLine{Scope: []string{}, M: e77, Action: func(c *rt.ActCtx) (any, any) {
+			{Id: 3, Kind: "infix", Assoc: "none", Level: 4, Line: &rt.OperatorsRuleLine{Scope: []string{}, Span: true, M: e77, Action: func(c *rt.ActCtx) (any, any) {
 				tf1 := rt.UnboxValue(c.Lhs)
 				tf2 := rt.UnboxValue(c.Op)
 				tf3 := rt.UnboxValue(c.Rhs)
@@ -885,7 +885,7 @@ func init() {
 				c.P.ActionMade(c, tn4, tfirst5)
 				return any(tn4), nil
 			}, Value: sh38}},
-			{Id: 4, Kind: "infix", Assoc: "left", Level: 5, Line: &rt.OperatorsRuleLine{Scope: []string{}, M: e80, Action: func(c *rt.ActCtx) (any, any) {
+			{Id: 4, Kind: "infix", Assoc: "left", Level: 5, Line: &rt.OperatorsRuleLine{Scope: []string{}, Span: true, M: e80, Action: func(c *rt.ActCtx) (any, any) {
 				tf1 := rt.UnboxValue(c.Lhs)
 				tf2 := rt.UnboxValue(c.Op)
 				tf3 := rt.UnboxValue(c.Rhs)
@@ -900,7 +900,7 @@ func init() {
 				c.P.ActionMade(c, tn4, tfirst5)
 				return any(tn4), nil
 			}, Value: sh38}},
-			{Id: 5, Kind: "infix", Assoc: "left", Level: 6, Line: &rt.OperatorsRuleLine{Scope: []string{}, M: e84, Action: func(c *rt.ActCtx) (any, any) {
+			{Id: 5, Kind: "infix", Assoc: "left", Level: 6, Line: &rt.OperatorsRuleLine{Scope: []string{}, Span: true, M: e84, Action: func(c *rt.ActCtx) (any, any) {
 				tf1 := rt.UnboxValue(c.Lhs)
 				tf2 := rt.UnboxValue(c.Op)
 				tf3 := rt.UnboxValue(c.Rhs)
@@ -1010,16 +1010,16 @@ func init() {
 			&rt.OperatorsRuleLine{Scope: []string{}, M: e106, Action: nil, Value: sh48},
 			&rt.OperatorsRuleLine{Scope: []string{}, M: e107, Action: nil, Value: sh48},
 		},
-		Prefix: []*rt.OperatorsRuleOp{{Id: 6, Kind: "prefix", Assoc: "", Level: 7, Line: &rt.OperatorsRuleLine{Scope: []string{}, M: e114, Action: nil, Value: sh38}}},
+		Prefix: []*rt.OperatorsRuleOp{{Id: 6, Kind: "prefix", Assoc: "", Level: 7, Line: &rt.OperatorsRuleLine{Scope: []string{}, M: e86, Action: nil, Value: sh38}}},
 		Led: []*rt.OperatorsRuleOp{{Id: 0, Kind: "infix", Assoc: "right", Level: 1, Line: &rt.OperatorsRuleLine{Scope: []string{}, M: e108, Action: nil, Value: sh48}},
-			{Id: 1, Kind: "infix", Assoc: "left", Level: 2, Line: &rt.OperatorsRuleLine{Scope: []string{}, M: e109, Action: nil, Value: sh38}},
-			{Id: 2, Kind: "infix", Assoc: "left", Level: 3, Line: &rt.OperatorsRuleLine{Scope: []string{}, M: e110, Action: nil, Value: sh38}},
-			{Id: 3, Kind: "infix", Assoc: "none", Level: 4, Line: &rt.OperatorsRuleLine{Scope: []string{}, M: e111, Action: nil, Value: sh38}},
-			{Id: 4, Kind: "infix", Assoc: "left", Level: 5, Line: &rt.OperatorsRuleLine{Scope: []string{}, M: e112, Action: nil, Value: sh38}},
-			{Id: 5, Kind: "infix", Assoc: "left", Level: 6, Line: &rt.OperatorsRuleLine{Scope: []string{}, M: e113, Action: nil, Value: sh38}},
-			{Id: 7, Kind: "postfix", Assoc: "", Level: 8, Line: &rt.OperatorsRuleLine{Scope: []string{}, M: e115, Action: nil, Value: sh48}},
-			{Id: 8, Kind: "postfix", Assoc: "", Level: 8, Line: &rt.OperatorsRuleLine{Scope: []string{}, M: e116, Action: nil, Value: sh48}},
-			{Id: 9, Kind: "postfix", Assoc: "", Level: 8, Line: &rt.OperatorsRuleLine{Scope: []string{}, M: e117, Action: nil, Value: sh53}}},
+			{Id: 1, Kind: "infix", Assoc: "left", Level: 2, Line: &rt.OperatorsRuleLine{Scope: []string{}, M: e68, Action: nil, Value: sh38}},
+			{Id: 2, Kind: "infix", Assoc: "left", Level: 3, Line: &rt.OperatorsRuleLine{Scope: []string{}, M: e70, Action: nil, Value: sh38}},
+			{Id: 3, Kind: "infix", Assoc: "none", Level: 4, Line: &rt.OperatorsRuleLine{Scope: []string{}, M: e77, Action: nil, Value: sh38}},
+			{Id: 4, Kind: "infix", Assoc: "left", Level: 5, Line: &rt.OperatorsRuleLine{Scope: []string{}, M: e80, Action: nil, Value: sh38}},
+			{Id: 5, Kind: "infix", Assoc: "left", Level: 6, Line: &rt.OperatorsRuleLine{Scope: []string{}, M: e84, Action: nil, Value: sh38}},
+			{Id: 7, Kind: "postfix", Assoc: "", Level: 8, Line: &rt.OperatorsRuleLine{Scope: []string{}, M: e109, Action: nil, Value: sh48}},
+			{Id: 8, Kind: "postfix", Assoc: "", Level: 8, Line: &rt.OperatorsRuleLine{Scope: []string{}, M: e110, Action: nil, Value: sh48}},
+			{Id: 9, Kind: "postfix", Assoc: "", Level: 8, Line: &rt.OperatorsRuleLine{Scope: []string{}, M: e111, Action: nil, Value: sh53}}},
 	}
 	recRules[14].Body = func(p *rt.Parser, min int) (*sxirvalue.Node, bool) { return p.OperatorsRuleParse(recRules[14], min) }
 	recRules[15].Body = e98
@@ -1031,19 +1031,19 @@ func init() {
 	trules = rt.NewTRules(rules)
 	defer tinit()
 	trules[0].Entry = u0
-	trules[3].Body = e118
+	trules[3].Body = e112
 	trules[3].Action = ta3
 	trules[14].OperatorsRule = &rt.TOperatorsRule{
-		Skip: e119,
+		Skip: e113,
 		Operands: []*rt.TOperatorsRuleLine{
-			&rt.TOperatorsRuleLine{Scope: []string{}, M: e120, Action: nil, Value: sh38},
-			&rt.TOperatorsRuleLine{Scope: []string{}, M: e121, Action: nil, Value: sh38},
-			&rt.TOperatorsRuleLine{Scope: []string{}, M: e122, Action: nil, Value: sh38},
-			&rt.TOperatorsRuleLine{Scope: []string{}, M: e123, Action: nil, Value: sh38},
-			&rt.TOperatorsRuleLine{Scope: []string{"e"}, M: e124, Action: func(c *rt.TActCtx) (any, any) {
+			&rt.TOperatorsRuleLine{Scope: []string{}, M: e114, Action: nil, Value: sh38},
+			&rt.TOperatorsRuleLine{Scope: []string{}, M: e115, Action: nil, Value: sh38},
+			&rt.TOperatorsRuleLine{Scope: []string{}, M: e116, Action: nil, Value: sh38},
+			&rt.TOperatorsRuleLine{Scope: []string{}, M: e117, Action: nil, Value: sh38},
+			&rt.TOperatorsRuleLine{Scope: []string{"e"}, M: e118, Action: func(c *rt.TActCtx) (any, any) {
 				return c.Cap(0), nil
 			}, Value: sh48},
-			&rt.TOperatorsRuleLine{Scope: []string{"xs"}, M: e125, Action: func(c *rt.TActCtx) (any, any) {
+			&rt.TOperatorsRuleLine{Scope: []string{"xs"}, M: e119, Action: func(c *rt.TActCtx) (any, any) {
 				tm1 := len(c.P.KidStack)
 				tf2 := c.P.ActionPushItems(c, "concat", c.Cap(0))
 				if tf2 != nil {
@@ -1055,35 +1055,35 @@ func init() {
 				return tv5, nil
 			}, Value: sh48},
 		},
-		Prefix: []*rt.TOperatorsRuleOp{{Id: 6, Kind: "prefix", Assoc: "", Level: 7, Line: &rt.TOperatorsRuleLine{Scope: []string{}, M: e132, Action: func(c *rt.TActCtx) (any, any) {
+		Prefix: []*rt.TOperatorsRuleOp{{Id: 6, Kind: "prefix", Assoc: "", Level: 7, Line: &rt.TOperatorsRuleLine{Scope: []string{}, Span: true, M: e126, Action: func(c *rt.TActCtx) (any, any) {
 			tv1 := tmk_Unary(c, true, (c.Op), (c.Rhs))
 			return tv1, nil
 		}, Value: sh38}}},
-		Led: []*rt.TOperatorsRuleOp{{Id: 0, Kind: "infix", Assoc: "right", Level: 1, Line: &rt.TOperatorsRuleLine{Scope: []string{"t"}, M: e126, Action: func(c *rt.TActCtx) (any, any) {
+		Led: []*rt.TOperatorsRuleOp{{Id: 0, Kind: "infix", Assoc: "right", Level: 1, Line: &rt.TOperatorsRuleLine{Scope: []string{"t"}, M: e120, Action: func(c *rt.TActCtx) (any, any) {
 			tv1 := tmk_Cond(c, true, (c.Lhs), c.Cap(0), (c.Rhs))
 			return tv1, nil
 		}, Value: sh48}},
-			{Id: 1, Kind: "infix", Assoc: "left", Level: 2, Line: &rt.TOperatorsRuleLine{Scope: []string{}, M: e127, Action: func(c *rt.TActCtx) (any, any) {
+			{Id: 1, Kind: "infix", Assoc: "left", Level: 2, Line: &rt.TOperatorsRuleLine{Scope: []string{}, Span: true, M: e121, Action: func(c *rt.TActCtx) (any, any) {
 				tv1 := tmk_Binary(c, true, (c.Lhs), (c.Op), (c.Rhs))
 				return tv1, nil
 			}, Value: sh38}},
-			{Id: 2, Kind: "infix", Assoc: "left", Level: 3, Line: &rt.TOperatorsRuleLine{Scope: []string{}, M: e128, Action: func(c *rt.TActCtx) (any, any) {
+			{Id: 2, Kind: "infix", Assoc: "left", Level: 3, Line: &rt.TOperatorsRuleLine{Scope: []string{}, Span: true, M: e122, Action: func(c *rt.TActCtx) (any, any) {
 				tv1 := tmk_Binary(c, true, (c.Lhs), (c.Op), (c.Rhs))
 				return tv1, nil
 			}, Value: sh38}},
-			{Id: 3, Kind: "infix", Assoc: "none", Level: 4, Line: &rt.TOperatorsRuleLine{Scope: []string{}, M: e129, Action: func(c *rt.TActCtx) (any, any) {
+			{Id: 3, Kind: "infix", Assoc: "none", Level: 4, Line: &rt.TOperatorsRuleLine{Scope: []string{}, Span: true, M: e123, Action: func(c *rt.TActCtx) (any, any) {
 				tv1 := tmk_Binary(c, true, (c.Lhs), (c.Op), (c.Rhs))
 				return tv1, nil
 			}, Value: sh38}},
-			{Id: 4, Kind: "infix", Assoc: "left", Level: 5, Line: &rt.TOperatorsRuleLine{Scope: []string{}, M: e130, Action: func(c *rt.TActCtx) (any, any) {
+			{Id: 4, Kind: "infix", Assoc: "left", Level: 5, Line: &rt.TOperatorsRuleLine{Scope: []string{}, Span: true, M: e124, Action: func(c *rt.TActCtx) (any, any) {
 				tv1 := tmk_Binary(c, true, (c.Lhs), (c.Op), (c.Rhs))
 				return tv1, nil
 			}, Value: sh38}},
-			{Id: 5, Kind: "infix", Assoc: "left", Level: 6, Line: &rt.TOperatorsRuleLine{Scope: []string{}, M: e131, Action: func(c *rt.TActCtx) (any, any) {
+			{Id: 5, Kind: "infix", Assoc: "left", Level: 6, Line: &rt.TOperatorsRuleLine{Scope: []string{}, Span: true, M: e125, Action: func(c *rt.TActCtx) (any, any) {
 				tv1 := tmk_Binary(c, true, (c.Lhs), (c.Op), (c.Rhs))
 				return tv1, nil
 			}, Value: sh38}},
-			{Id: 7, Kind: "postfix", Assoc: "", Level: 8, Line: &rt.TOperatorsRuleLine{Scope: []string{"xs"}, M: e133, Action: func(c *rt.TActCtx) (any, any) {
+			{Id: 7, Kind: "postfix", Assoc: "", Level: 8, Line: &rt.TOperatorsRuleLine{Scope: []string{"xs"}, M: e127, Action: func(c *rt.TActCtx) (any, any) {
 				tm1 := len(c.P.KidStack)
 				tf2 := c.P.ActionPushItems(c, "concat", c.Cap(0))
 				if tf2 != nil {
@@ -1094,11 +1094,11 @@ func init() {
 				tv5 := tmk_Call(c, true, (c.Lhs), any(tn4))
 				return tv5, nil
 			}, Value: sh48}},
-			{Id: 8, Kind: "postfix", Assoc: "", Level: 8, Line: &rt.TOperatorsRuleLine{Scope: []string{"i"}, M: e134, Action: func(c *rt.TActCtx) (any, any) {
+			{Id: 8, Kind: "postfix", Assoc: "", Level: 8, Line: &rt.TOperatorsRuleLine{Scope: []string{"i"}, M: e128, Action: func(c *rt.TActCtx) (any, any) {
 				tv1 := tmk_Index(c, true, (c.Lhs), c.Cap(0))
 				return tv1, nil
 			}, Value: sh48}},
-			{Id: 9, Kind: "postfix", Assoc: "", Level: 8, Line: &rt.TOperatorsRuleLine{Scope: []string{"n"}, M: e135, Action: func(c *rt.TActCtx) (any, any) {
+			{Id: 9, Kind: "postfix", Assoc: "", Level: 8, Line: &rt.TOperatorsRuleLine{Scope: []string{"n"}, M: e129, Action: func(c *rt.TActCtx) (any, any) {
 				tv1 := tmk_Member(c, true, (c.Lhs), c.Cap(0))
 				return tv1, nil
 			}, Value: sh53}}},
@@ -2387,308 +2387,253 @@ fail:
 }
 
 func e68(p *rt.Parser) (*sxirvalue.Node, bool) {
-	var x1 int
 	var ok bool
-	var v2 *sxirvalue.Node
-	x1 = p.Pos
 	if p.Pos+2 <= len(p.In) && p.In[p.Pos] == 124 && p.In[p.Pos+1] == 124 {
 		p.Pos += 2
 		p.Units += 2
 	} else if _, ok = p.MatchLiteralLogical(lit67, "||", 37, false); !ok {
 		goto fail
 	}
-	v2 = p.NewTerminalOrdinary(x1, "||")
-	return v2, true
+	return nil, true
 fail:
 	return nil, false
 }
 
 func e70(p *rt.Parser) (*sxirvalue.Node, bool) {
-	var x1 int
 	var ok bool
-	var v2 *sxirvalue.Node
-	x1 = p.Pos
 	if p.Pos+2 <= len(p.In) && p.In[p.Pos] == 38 && p.In[p.Pos+1] == 38 {
 		p.Pos += 2
 		p.Units += 2
 	} else if _, ok = p.MatchLiteralLogical(lit69, "&&", 38, false); !ok {
 		goto fail
 	}
-	v2 = p.NewTerminalOrdinary(x1, "&&")
-	return v2, true
+	return nil, true
 fail:
 	return nil, false
 }
 
 func e77(p *rt.Parser) (*sxirvalue.Node, bool) {
 	var x1 rt.Mark
-	var v2, v7, v11, v15, v19, v23, v27 *sxirvalue.Node
-	var x6, x10, x14, x18, x22, x26 int
 	var ok bool
 	x1 = p.Mark()
 	if !p.HasCharOrdinary(61, false) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 39)
-		goto L4
+		goto L3
 	}
-	x6 = p.Pos
 	if p.Pos+2 <= len(p.In) && p.In[p.Pos] == 61 && p.In[p.Pos+1] == 61 {
 		p.Pos += 2
 		p.Units += 2
 	} else if _, ok = p.MatchLiteralLogical(lit71, "==", 39, false); !ok {
-		goto L5
+		goto L4
 	}
-	v7 = p.NewTerminalOrdinary(x6, "==")
-	v2 = v7
-	goto L3
-L5:
-	p.Reset(x1)
+	goto L2
 L4:
+	p.Reset(x1)
+L3:
 	if !p.HasCharOrdinary(33, false) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 40)
-		goto L8
+		goto L5
 	}
-	x10 = p.Pos
 	if p.Pos+2 <= len(p.In) && p.In[p.Pos] == 33 && p.In[p.Pos+1] == 61 {
 		p.Pos += 2
 		p.Units += 2
 	} else if _, ok = p.MatchLiteralLogical(lit72, "!=", 40, false); !ok {
-		goto L9
+		goto L6
 	}
-	v11 = p.NewTerminalOrdinary(x10, "!=")
-	v2 = v11
-	goto L3
-L9:
+	goto L2
+L6:
 	p.Reset(x1)
-L8:
+L5:
 	if !p.HasCharOrdinary(60, false) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 41)
-		goto L12
+		goto L7
 	}
-	x14 = p.Pos
 	if p.Pos+2 <= len(p.In) && p.In[p.Pos] == 60 && p.In[p.Pos+1] == 61 {
 		p.Pos += 2
 		p.Units += 2
 	} else if _, ok = p.MatchLiteralLogical(lit73, "<=", 41, false); !ok {
-		goto L13
+		goto L8
 	}
-	v15 = p.NewTerminalOrdinary(x14, "<=")
-	v2 = v15
-	goto L3
-L13:
+	goto L2
+L8:
 	p.Reset(x1)
-L12:
+L7:
 	if !p.HasCharOrdinary(62, false) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 42)
-		goto L16
+		goto L9
 	}
-	x18 = p.Pos
 	if p.Pos+2 <= len(p.In) && p.In[p.Pos] == 62 && p.In[p.Pos+1] == 61 {
 		p.Pos += 2
 		p.Units += 2
 	} else if _, ok = p.MatchLiteralLogical(lit74, ">=", 42, false); !ok {
-		goto L17
+		goto L10
 	}
-	v19 = p.NewTerminalOrdinary(x18, ">=")
-	v2 = v19
-	goto L3
-L17:
+	goto L2
+L10:
 	p.Reset(x1)
-L16:
+L9:
 	if !p.HasCharOrdinary(60, false) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 43)
-		goto L20
+		goto L11
 	}
-	x22 = p.Pos
 	if p.Pos < len(p.In) && p.In[p.Pos] == 60 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit75, "<", 43, false); !ok {
-		goto L21
+		goto L12
 	}
-	v23 = p.NewTerminalOrdinary(x22, "<")
-	v2 = v23
-	goto L3
-L21:
+	goto L2
+L12:
 	p.Reset(x1)
-L20:
+L11:
 	if !p.HasCharOrdinary(62, false) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 44)
-		goto L24
+		goto L13
 	}
-	x26 = p.Pos
 	if p.Pos < len(p.In) && p.In[p.Pos] == 62 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit76, ">", 44, false); !ok {
-		goto L25
+		goto L14
 	}
-	v27 = p.NewTerminalOrdinary(x26, ">")
-	v2 = v27
-	goto L3
-L25:
+	goto L2
+L14:
 	p.Reset(x1)
-L24:
+L13:
 	goto fail
-L3:
-	return v2, true
+L2:
+	return nil, true
 fail:
 	return nil, false
 }
 
 func e80(p *rt.Parser) (*sxirvalue.Node, bool) {
 	var x1 rt.Mark
-	var v2, v7, v11 *sxirvalue.Node
-	var x6, x10 int
 	var ok bool
 	x1 = p.Mark()
 	if !p.HasCharOrdinary(43, false) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 45)
-		goto L4
+		goto L3
 	}
-	x6 = p.Pos
 	if p.Pos < len(p.In) && p.In[p.Pos] == 43 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit78, "+", 45, false); !ok {
-		goto L5
+		goto L4
 	}
-	v7 = p.NewTerminalOrdinary(x6, "+")
-	v2 = v7
-	goto L3
-L5:
-	p.Reset(x1)
+	goto L2
 L4:
+	p.Reset(x1)
+L3:
 	if !p.HasCharOrdinary(45, false) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 46)
-		goto L8
+		goto L5
 	}
-	x10 = p.Pos
 	if p.Pos < len(p.In) && p.In[p.Pos] == 45 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit79, "-", 46, false); !ok {
-		goto L9
+		goto L6
 	}
-	v11 = p.NewTerminalOrdinary(x10, "-")
-	v2 = v11
-	goto L3
-L9:
+	goto L2
+L6:
 	p.Reset(x1)
-L8:
+L5:
 	goto fail
-L3:
-	return v2, true
+L2:
+	return nil, true
 fail:
 	return nil, false
 }
 
 func e84(p *rt.Parser) (*sxirvalue.Node, bool) {
 	var x1 rt.Mark
-	var v2, v7, v11, v15 *sxirvalue.Node
-	var x6, x10, x14 int
 	var ok bool
 	x1 = p.Mark()
 	if !p.HasCharOrdinary(42, false) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 47)
-		goto L4
+		goto L3
 	}
-	x6 = p.Pos
 	if p.Pos < len(p.In) && p.In[p.Pos] == 42 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit81, "*", 47, false); !ok {
-		goto L5
+		goto L4
 	}
-	v7 = p.NewTerminalOrdinary(x6, "*")
-	v2 = v7
-	goto L3
-L5:
-	p.Reset(x1)
+	goto L2
 L4:
+	p.Reset(x1)
+L3:
 	if !p.HasCharOrdinary(47, false) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 48)
-		goto L8
+		goto L5
 	}
-	x10 = p.Pos
 	if p.Pos < len(p.In) && p.In[p.Pos] == 47 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit82, "/", 48, false); !ok {
-		goto L9
+		goto L6
 	}
-	v11 = p.NewTerminalOrdinary(x10, "/")
-	v2 = v11
-	goto L3
-L9:
+	goto L2
+L6:
 	p.Reset(x1)
-L8:
+L5:
 	if !p.HasCharOrdinary(37, false) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 49)
-		goto L12
+		goto L7
 	}
-	x14 = p.Pos
 	if p.Pos < len(p.In) && p.In[p.Pos] == 37 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit83, "%", 49, false); !ok {
-		goto L13
+		goto L8
 	}
-	v15 = p.NewTerminalOrdinary(x14, "%")
-	v2 = v15
-	goto L3
-L13:
+	goto L2
+L8:
 	p.Reset(x1)
-L12:
+L7:
 	goto fail
-L3:
-	return v2, true
+L2:
+	return nil, true
 fail:
 	return nil, false
 }
 
 func e86(p *rt.Parser) (*sxirvalue.Node, bool) {
 	var x1 rt.Mark
-	var v2, v7, v11 *sxirvalue.Node
-	var x6, x10 int
 	var ok bool
 	x1 = p.Mark()
 	if !p.HasCharOrdinary(45, false) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 46)
-		goto L4
+		goto L3
 	}
-	x6 = p.Pos
 	if p.Pos < len(p.In) && p.In[p.Pos] == 45 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit79, "-", 46, false); !ok {
-		goto L5
+		goto L4
 	}
-	v7 = p.NewTerminalOrdinary(x6, "-")
-	v2 = v7
-	goto L3
-L5:
-	p.Reset(x1)
+	goto L2
 L4:
+	p.Reset(x1)
+L3:
 	if !p.HasCharOrdinary(33, false) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 50)
-		goto L8
+		goto L5
 	}
-	x10 = p.Pos
 	if p.Pos < len(p.In) && p.In[p.Pos] == 33 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit85, "!", 50, false); !ok {
-		goto L9
+		goto L6
 	}
-	v11 = p.NewTerminalOrdinary(x10, "!")
-	v2 = v11
-	goto L3
-L9:
+	goto L2
+L6:
 	p.Reset(x1)
-L8:
+L5:
 	goto fail
-L3:
-	return v2, true
+L2:
+	return nil, true
 fail:
 	return nil, false
 }
@@ -4232,258 +4177,6 @@ fail:
 
 func e109(p *rt.Parser) (*sxirvalue.Node, bool) {
 	var ok bool
-	if p.Pos+2 <= len(p.In) && p.In[p.Pos] == 124 && p.In[p.Pos+1] == 124 {
-		p.Pos += 2
-		p.Units += 2
-	} else if _, ok = p.MatchLiteralLogical(lit67, "||", 37, false); !ok {
-		goto fail
-	}
-	return nil, true
-fail:
-	return nil, false
-}
-
-func e110(p *rt.Parser) (*sxirvalue.Node, bool) {
-	var ok bool
-	if p.Pos+2 <= len(p.In) && p.In[p.Pos] == 38 && p.In[p.Pos+1] == 38 {
-		p.Pos += 2
-		p.Units += 2
-	} else if _, ok = p.MatchLiteralLogical(lit69, "&&", 38, false); !ok {
-		goto fail
-	}
-	return nil, true
-fail:
-	return nil, false
-}
-
-func e111(p *rt.Parser) (*sxirvalue.Node, bool) {
-	var x1 rt.Mark
-	var ok bool
-	x1 = p.Mark()
-	if !p.HasCharOrdinary(61, false) && p.Depth <= p.MaxDepth {
-		p.Expect(p.Pos, 39)
-		goto L3
-	}
-	if p.Pos+2 <= len(p.In) && p.In[p.Pos] == 61 && p.In[p.Pos+1] == 61 {
-		p.Pos += 2
-		p.Units += 2
-	} else if _, ok = p.MatchLiteralLogical(lit71, "==", 39, false); !ok {
-		goto L4
-	}
-	goto L2
-L4:
-	p.Reset(x1)
-L3:
-	if !p.HasCharOrdinary(33, false) && p.Depth <= p.MaxDepth {
-		p.Expect(p.Pos, 40)
-		goto L5
-	}
-	if p.Pos+2 <= len(p.In) && p.In[p.Pos] == 33 && p.In[p.Pos+1] == 61 {
-		p.Pos += 2
-		p.Units += 2
-	} else if _, ok = p.MatchLiteralLogical(lit72, "!=", 40, false); !ok {
-		goto L6
-	}
-	goto L2
-L6:
-	p.Reset(x1)
-L5:
-	if !p.HasCharOrdinary(60, false) && p.Depth <= p.MaxDepth {
-		p.Expect(p.Pos, 41)
-		goto L7
-	}
-	if p.Pos+2 <= len(p.In) && p.In[p.Pos] == 60 && p.In[p.Pos+1] == 61 {
-		p.Pos += 2
-		p.Units += 2
-	} else if _, ok = p.MatchLiteralLogical(lit73, "<=", 41, false); !ok {
-		goto L8
-	}
-	goto L2
-L8:
-	p.Reset(x1)
-L7:
-	if !p.HasCharOrdinary(62, false) && p.Depth <= p.MaxDepth {
-		p.Expect(p.Pos, 42)
-		goto L9
-	}
-	if p.Pos+2 <= len(p.In) && p.In[p.Pos] == 62 && p.In[p.Pos+1] == 61 {
-		p.Pos += 2
-		p.Units += 2
-	} else if _, ok = p.MatchLiteralLogical(lit74, ">=", 42, false); !ok {
-		goto L10
-	}
-	goto L2
-L10:
-	p.Reset(x1)
-L9:
-	if !p.HasCharOrdinary(60, false) && p.Depth <= p.MaxDepth {
-		p.Expect(p.Pos, 43)
-		goto L11
-	}
-	if p.Pos < len(p.In) && p.In[p.Pos] == 60 {
-		p.Pos++
-		p.Units += 1
-	} else if _, ok = p.MatchLiteralLogical(lit75, "<", 43, false); !ok {
-		goto L12
-	}
-	goto L2
-L12:
-	p.Reset(x1)
-L11:
-	if !p.HasCharOrdinary(62, false) && p.Depth <= p.MaxDepth {
-		p.Expect(p.Pos, 44)
-		goto L13
-	}
-	if p.Pos < len(p.In) && p.In[p.Pos] == 62 {
-		p.Pos++
-		p.Units += 1
-	} else if _, ok = p.MatchLiteralLogical(lit76, ">", 44, false); !ok {
-		goto L14
-	}
-	goto L2
-L14:
-	p.Reset(x1)
-L13:
-	goto fail
-L2:
-	return nil, true
-fail:
-	return nil, false
-}
-
-func e112(p *rt.Parser) (*sxirvalue.Node, bool) {
-	var x1 rt.Mark
-	var ok bool
-	x1 = p.Mark()
-	if !p.HasCharOrdinary(43, false) && p.Depth <= p.MaxDepth {
-		p.Expect(p.Pos, 45)
-		goto L3
-	}
-	if p.Pos < len(p.In) && p.In[p.Pos] == 43 {
-		p.Pos++
-		p.Units += 1
-	} else if _, ok = p.MatchLiteralLogical(lit78, "+", 45, false); !ok {
-		goto L4
-	}
-	goto L2
-L4:
-	p.Reset(x1)
-L3:
-	if !p.HasCharOrdinary(45, false) && p.Depth <= p.MaxDepth {
-		p.Expect(p.Pos, 46)
-		goto L5
-	}
-	if p.Pos < len(p.In) && p.In[p.Pos] == 45 {
-		p.Pos++
-		p.Units += 1
-	} else if _, ok = p.MatchLiteralLogical(lit79, "-", 46, false); !ok {
-		goto L6
-	}
-	goto L2
-L6:
-	p.Reset(x1)
-L5:
-	goto fail
-L2:
-	return nil, true
-fail:
-	return nil, false
-}
-
-func e113(p *rt.Parser) (*sxirvalue.Node, bool) {
-	var x1 rt.Mark
-	var ok bool
-	x1 = p.Mark()
-	if !p.HasCharOrdinary(42, false) && p.Depth <= p.MaxDepth {
-		p.Expect(p.Pos, 47)
-		goto L3
-	}
-	if p.Pos < len(p.In) && p.In[p.Pos] == 42 {
-		p.Pos++
-		p.Units += 1
-	} else if _, ok = p.MatchLiteralLogical(lit81, "*", 47, false); !ok {
-		goto L4
-	}
-	goto L2
-L4:
-	p.Reset(x1)
-L3:
-	if !p.HasCharOrdinary(47, false) && p.Depth <= p.MaxDepth {
-		p.Expect(p.Pos, 48)
-		goto L5
-	}
-	if p.Pos < len(p.In) && p.In[p.Pos] == 47 {
-		p.Pos++
-		p.Units += 1
-	} else if _, ok = p.MatchLiteralLogical(lit82, "/", 48, false); !ok {
-		goto L6
-	}
-	goto L2
-L6:
-	p.Reset(x1)
-L5:
-	if !p.HasCharOrdinary(37, false) && p.Depth <= p.MaxDepth {
-		p.Expect(p.Pos, 49)
-		goto L7
-	}
-	if p.Pos < len(p.In) && p.In[p.Pos] == 37 {
-		p.Pos++
-		p.Units += 1
-	} else if _, ok = p.MatchLiteralLogical(lit83, "%", 49, false); !ok {
-		goto L8
-	}
-	goto L2
-L8:
-	p.Reset(x1)
-L7:
-	goto fail
-L2:
-	return nil, true
-fail:
-	return nil, false
-}
-
-func e114(p *rt.Parser) (*sxirvalue.Node, bool) {
-	var x1 rt.Mark
-	var ok bool
-	x1 = p.Mark()
-	if !p.HasCharOrdinary(45, false) && p.Depth <= p.MaxDepth {
-		p.Expect(p.Pos, 46)
-		goto L3
-	}
-	if p.Pos < len(p.In) && p.In[p.Pos] == 45 {
-		p.Pos++
-		p.Units += 1
-	} else if _, ok = p.MatchLiteralLogical(lit79, "-", 46, false); !ok {
-		goto L4
-	}
-	goto L2
-L4:
-	p.Reset(x1)
-L3:
-	if !p.HasCharOrdinary(33, false) && p.Depth <= p.MaxDepth {
-		p.Expect(p.Pos, 50)
-		goto L5
-	}
-	if p.Pos < len(p.In) && p.In[p.Pos] == 33 {
-		p.Pos++
-		p.Units += 1
-	} else if _, ok = p.MatchLiteralLogical(lit85, "!", 50, false); !ok {
-		goto L6
-	}
-	goto L2
-L6:
-	p.Reset(x1)
-L5:
-	goto fail
-L2:
-	return nil, true
-fail:
-	return nil, false
-}
-
-func e115(p *rt.Parser) (*sxirvalue.Node, bool) {
-	var ok bool
 	var x1 rt.Mark
 	if p.Pos < len(p.In) && p.In[p.Pos] == 40 {
 		p.Pos++
@@ -4513,7 +4206,7 @@ fail:
 	return nil, false
 }
 
-func e116(p *rt.Parser) (*sxirvalue.Node, bool) {
+func e110(p *rt.Parser) (*sxirvalue.Node, bool) {
 	var ok bool
 	if p.Pos < len(p.In) && p.In[p.Pos] == 91 {
 		p.Pos++
@@ -4538,7 +4231,7 @@ fail:
 	return nil, false
 }
 
-func e117(p *rt.Parser) (*sxirvalue.Node, bool) {
+func e111(p *rt.Parser) (*sxirvalue.Node, bool) {
 	var ok bool
 	if p.Pos < len(p.In) && p.In[p.Pos] == 46 {
 		p.Pos++
@@ -5221,7 +4914,7 @@ func q30(p *rt.Parser) (*sxirvalue.Node, bool) {
 	return v, true
 }
 
-func e118(p *rt.TParser, _ int) (any, bool) {
+func e112(p *rt.TParser, _ int) (any, bool) {
 	var x4, x35, size int
 	var x2, x9, x36, x38 rt.Mark
 	var x3 rt.ExpMark
@@ -5595,7 +5288,7 @@ func i3(p *rt.TParser) (any, bool) {
 	p.Enter()
 	start := p.Pos
 	_ = start
-	v, ok := e118(p, 0)
+	v, ok := e112(p, 0)
 	p.Depth--
 	p.Frame, p.Cut = prevFrame, prevCut
 	p.DropTrail(trail)
@@ -6272,7 +5965,7 @@ fail:
 	return nil, false
 }
 
-func e119(p *rt.TParser) (any, bool) {
+func e113(p *rt.TParser) (any, bool) {
 	var ok bool
 	if _, ok = s31(p); !ok {
 		goto fail
@@ -6282,7 +5975,7 @@ fail:
 	return nil, false
 }
 
-func e120(p *rt.TParser) (any, bool) {
+func e114(p *rt.TParser) (any, bool) {
 	var ok bool
 	var v1 any
 	if v1, ok = s20(p); !ok {
@@ -6293,7 +5986,7 @@ fail:
 	return nil, false
 }
 
-func e121(p *rt.TParser) (any, bool) {
+func e115(p *rt.TParser) (any, bool) {
 	var ok bool
 	var v1 any
 	if v1, ok = u21(p); !ok {
@@ -6304,7 +5997,7 @@ fail:
 	return nil, false
 }
 
-func e122(p *rt.TParser) (any, bool) {
+func e116(p *rt.TParser) (any, bool) {
 	var ok bool
 	var v1 any
 	if v1, ok = s23(p); !ok {
@@ -6315,7 +6008,7 @@ fail:
 	return nil, false
 }
 
-func e123(p *rt.TParser) (any, bool) {
+func e117(p *rt.TParser) (any, bool) {
 	var ok bool
 	var v1 any
 	if v1, ok = u16(p); !ok {
@@ -6326,7 +6019,7 @@ fail:
 	return nil, false
 }
 
-func e124(p *rt.TParser) (any, bool) {
+func e118(p *rt.TParser) (any, bool) {
 	var ok bool
 	var v2 any
 	if p.Pos < len(p.In) && p.In[p.Pos] == 40 {
@@ -6353,7 +6046,7 @@ fail:
 	return nil, false
 }
 
-func e125(p *rt.TParser) (any, bool) {
+func e119(p *rt.TParser) (any, bool) {
 	var ok bool
 	var x2 rt.Mark
 	var v3, v6 any
@@ -6388,7 +6081,7 @@ fail:
 	return nil, false
 }
 
-func e126(p *rt.TParser) (any, bool) {
+func e120(p *rt.TParser) (any, bool) {
 	var x1, x3, x8 int
 	var x2 []any
 	var ok bool
@@ -6428,314 +6121,259 @@ fail:
 	return nil, false
 }
 
-func e127(p *rt.TParser) (any, bool) {
-	var x1 int
+func e121(p *rt.TParser) (any, bool) {
 	var ok bool
-	var v2 any
-	x1 = p.Pos
 	if p.Pos+2 <= len(p.In) && p.In[p.Pos] == 124 && p.In[p.Pos+1] == 124 {
 		p.Pos += 2
 		p.Units += 2
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit67, "||", 37, false); !ok {
 		goto fail
 	}
-	v2 = p.NewMatchOrdinary(x1, p.Pos, "||", true)
-	return v2, true
+	return nil, true
 fail:
 	return nil, false
 }
 
-func e128(p *rt.TParser) (any, bool) {
-	var x1 int
+func e122(p *rt.TParser) (any, bool) {
 	var ok bool
-	var v2 any
-	x1 = p.Pos
 	if p.Pos+2 <= len(p.In) && p.In[p.Pos] == 38 && p.In[p.Pos+1] == 38 {
 		p.Pos += 2
 		p.Units += 2
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit69, "&&", 38, false); !ok {
 		goto fail
 	}
-	v2 = p.NewMatchOrdinary(x1, p.Pos, "&&", true)
-	return v2, true
+	return nil, true
 fail:
 	return nil, false
 }
 
-func e129(p *rt.TParser) (any, bool) {
+func e123(p *rt.TParser) (any, bool) {
 	var x1 rt.Mark
-	var v2, v7, v11, v15, v19, v23, v27 any
-	var x6, x10, x14, x18, x22, x26 int
 	var ok bool
 	x1 = p.Mark()
 	if !p.HasCharOrdinary(61, false) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 39)
-		goto L4
+		goto L3
 	}
-	x6 = p.Pos
 	if p.Pos+2 <= len(p.In) && p.In[p.Pos] == 61 && p.In[p.Pos+1] == 61 {
 		p.Pos += 2
 		p.Units += 2
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit71, "==", 39, false); !ok {
-		goto L5
+		goto L4
 	}
-	v7 = p.NewMatchOrdinary(x6, p.Pos, "==", true)
-	v2 = v7
-	goto L3
-L5:
-	p.Reset(x1)
+	goto L2
 L4:
+	p.Reset(x1)
+L3:
 	if !p.HasCharOrdinary(33, false) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 40)
-		goto L8
+		goto L5
 	}
-	x10 = p.Pos
 	if p.Pos+2 <= len(p.In) && p.In[p.Pos] == 33 && p.In[p.Pos+1] == 61 {
 		p.Pos += 2
 		p.Units += 2
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit72, "!=", 40, false); !ok {
-		goto L9
+		goto L6
 	}
-	v11 = p.NewMatchOrdinary(x10, p.Pos, "!=", true)
-	v2 = v11
-	goto L3
-L9:
+	goto L2
+L6:
 	p.Reset(x1)
-L8:
+L5:
 	if !p.HasCharOrdinary(60, false) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 41)
-		goto L12
+		goto L7
 	}
-	x14 = p.Pos
 	if p.Pos+2 <= len(p.In) && p.In[p.Pos] == 60 && p.In[p.Pos+1] == 61 {
 		p.Pos += 2
 		p.Units += 2
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit73, "<=", 41, false); !ok {
-		goto L13
+		goto L8
 	}
-	v15 = p.NewMatchOrdinary(x14, p.Pos, "<=", true)
-	v2 = v15
-	goto L3
-L13:
+	goto L2
+L8:
 	p.Reset(x1)
-L12:
+L7:
 	if !p.HasCharOrdinary(62, false) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 42)
-		goto L16
+		goto L9
 	}
-	x18 = p.Pos
 	if p.Pos+2 <= len(p.In) && p.In[p.Pos] == 62 && p.In[p.Pos+1] == 61 {
 		p.Pos += 2
 		p.Units += 2
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit74, ">=", 42, false); !ok {
-		goto L17
+		goto L10
 	}
-	v19 = p.NewMatchOrdinary(x18, p.Pos, ">=", true)
-	v2 = v19
-	goto L3
-L17:
+	goto L2
+L10:
 	p.Reset(x1)
-L16:
+L9:
 	if !p.HasCharOrdinary(60, false) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 43)
-		goto L20
+		goto L11
 	}
-	x22 = p.Pos
 	if p.Pos < len(p.In) && p.In[p.Pos] == 60 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit75, "<", 43, false); !ok {
-		goto L21
+		goto L12
 	}
-	v23 = p.NewMatchOrdinary(x22, p.Pos, "<", true)
-	v2 = v23
-	goto L3
-L21:
+	goto L2
+L12:
 	p.Reset(x1)
-L20:
+L11:
 	if !p.HasCharOrdinary(62, false) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 44)
-		goto L24
+		goto L13
 	}
-	x26 = p.Pos
 	if p.Pos < len(p.In) && p.In[p.Pos] == 62 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit76, ">", 44, false); !ok {
-		goto L25
+		goto L14
 	}
-	v27 = p.NewMatchOrdinary(x26, p.Pos, ">", true)
-	v2 = v27
-	goto L3
-L25:
+	goto L2
+L14:
 	p.Reset(x1)
-L24:
+L13:
 	goto fail
-L3:
-	return v2, true
+L2:
+	return nil, true
 fail:
 	return nil, false
 }
 
-func e130(p *rt.TParser) (any, bool) {
+func e124(p *rt.TParser) (any, bool) {
 	var x1 rt.Mark
-	var v2, v7, v11 any
-	var x6, x10 int
 	var ok bool
 	x1 = p.Mark()
 	if !p.HasCharOrdinary(43, false) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 45)
-		goto L4
+		goto L3
 	}
-	x6 = p.Pos
 	if p.Pos < len(p.In) && p.In[p.Pos] == 43 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit78, "+", 45, false); !ok {
-		goto L5
+		goto L4
 	}
-	v7 = p.NewMatchOrdinary(x6, p.Pos, "+", true)
-	v2 = v7
-	goto L3
-L5:
-	p.Reset(x1)
+	goto L2
 L4:
+	p.Reset(x1)
+L3:
 	if !p.HasCharOrdinary(45, false) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 46)
-		goto L8
+		goto L5
 	}
-	x10 = p.Pos
 	if p.Pos < len(p.In) && p.In[p.Pos] == 45 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit79, "-", 46, false); !ok {
-		goto L9
+		goto L6
 	}
-	v11 = p.NewMatchOrdinary(x10, p.Pos, "-", true)
-	v2 = v11
-	goto L3
-L9:
+	goto L2
+L6:
 	p.Reset(x1)
-L8:
+L5:
 	goto fail
-L3:
-	return v2, true
+L2:
+	return nil, true
 fail:
 	return nil, false
 }
 
-func e131(p *rt.TParser) (any, bool) {
+func e125(p *rt.TParser) (any, bool) {
 	var x1 rt.Mark
-	var v2, v7, v11, v15 any
-	var x6, x10, x14 int
 	var ok bool
 	x1 = p.Mark()
 	if !p.HasCharOrdinary(42, false) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 47)
-		goto L4
+		goto L3
 	}
-	x6 = p.Pos
 	if p.Pos < len(p.In) && p.In[p.Pos] == 42 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit81, "*", 47, false); !ok {
-		goto L5
+		goto L4
 	}
-	v7 = p.NewMatchOrdinary(x6, p.Pos, "*", true)
-	v2 = v7
-	goto L3
-L5:
-	p.Reset(x1)
+	goto L2
 L4:
+	p.Reset(x1)
+L3:
 	if !p.HasCharOrdinary(47, false) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 48)
-		goto L8
+		goto L5
 	}
-	x10 = p.Pos
 	if p.Pos < len(p.In) && p.In[p.Pos] == 47 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit82, "/", 48, false); !ok {
-		goto L9
+		goto L6
 	}
-	v11 = p.NewMatchOrdinary(x10, p.Pos, "/", true)
-	v2 = v11
-	goto L3
-L9:
+	goto L2
+L6:
 	p.Reset(x1)
-L8:
+L5:
 	if !p.HasCharOrdinary(37, false) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 49)
-		goto L12
+		goto L7
 	}
-	x14 = p.Pos
 	if p.Pos < len(p.In) && p.In[p.Pos] == 37 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit83, "%", 49, false); !ok {
-		goto L13
+		goto L8
 	}
-	v15 = p.NewMatchOrdinary(x14, p.Pos, "%", true)
-	v2 = v15
-	goto L3
-L13:
+	goto L2
+L8:
 	p.Reset(x1)
-L12:
+L7:
 	goto fail
-L3:
-	return v2, true
+L2:
+	return nil, true
 fail:
 	return nil, false
 }
 
-func e132(p *rt.TParser) (any, bool) {
+func e126(p *rt.TParser) (any, bool) {
 	var x1 rt.Mark
-	var v2, v7, v11 any
-	var x6, x10 int
 	var ok bool
 	x1 = p.Mark()
 	if !p.HasCharOrdinary(45, false) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 46)
-		goto L4
+		goto L3
 	}
-	x6 = p.Pos
 	if p.Pos < len(p.In) && p.In[p.Pos] == 45 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit79, "-", 46, false); !ok {
-		goto L5
+		goto L4
 	}
-	v7 = p.NewMatchOrdinary(x6, p.Pos, "-", true)
-	v2 = v7
-	goto L3
-L5:
-	p.Reset(x1)
+	goto L2
 L4:
+	p.Reset(x1)
+L3:
 	if !p.HasCharOrdinary(33, false) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 50)
-		goto L8
+		goto L5
 	}
-	x10 = p.Pos
 	if p.Pos < len(p.In) && p.In[p.Pos] == 33 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit85, "!", 50, false); !ok {
-		goto L9
+		goto L6
 	}
-	v11 = p.NewMatchOrdinary(x10, p.Pos, "!", true)
-	v2 = v11
-	goto L3
-L9:
+	goto L2
+L6:
 	p.Reset(x1)
-L8:
+L5:
 	goto fail
-L3:
-	return v2, true
+L2:
+	return nil, true
 fail:
 	return nil, false
 }
 
-func e133(p *rt.TParser) (any, bool) {
+func e127(p *rt.TParser) (any, bool) {
 	var x1, x3, x12 int
 	var x2 []any
 	var ok bool
@@ -6783,7 +6421,7 @@ fail:
 	return nil, false
 }
 
-func e134(p *rt.TParser) (any, bool) {
+func e128(p *rt.TParser) (any, bool) {
 	var x1, x3, x8 int
 	var x2 []any
 	var ok bool
@@ -6823,7 +6461,7 @@ fail:
 	return nil, false
 }
 
-func e135(p *rt.TParser) (any, bool) {
+func e129(p *rt.TParser) (any, bool) {
 	var x1, x3 int
 	var x2 []any
 	var ok bool
@@ -7904,4 +7542,4 @@ fail:
 
 const _ = types.SXIRSchema_384796197f10dab5
 
-const _ = rt.Protocol41
+const _ = rt.Protocol42

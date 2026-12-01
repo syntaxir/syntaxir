@@ -304,6 +304,19 @@ func (v *verifier) node(n Node, scope []Slot) error {
 		if n.Skip != nil && n.Skip.FreshFrame {
 			return fmt.Errorf("the skip line, which opens no frame, marks its frames fresh")
 		}
+		if n.Skip != nil && n.Skip.Span {
+			return fmt.Errorf("the skip line is span-valued")
+		}
+		for _, l := range n.Operands {
+			if l.Span {
+				return fmt.Errorf("an operand line is span-valued")
+			}
+		}
+		for _, o := range n.Ops {
+			if l := o.Line; l.Span && (l.Want || len(l.Scope) > 0) {
+				return fmt.Errorf("operator %d is span-valued but builds its value or has captures", o.ID)
+			}
+		}
 		for _, l := range n.Lines() {
 			if err := v.scope(l.Scope, l.FreshFrame); err != nil {
 				return err

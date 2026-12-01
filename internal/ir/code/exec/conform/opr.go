@@ -150,9 +150,10 @@ if it has none.`, `v is a node and k is an index of ref.OprFieldNames.`, code.TH
 // node type. The scripts of the trivia and of the lines of the first rule match and fail, move the
 // position by different lengths, charge, record errors, pass cuts and capture; those of the last rule match;
 // the other lines have none and fail at once. The lines of the first rule have each shape of value of a
-// sequence or of one element, with and without an action; the last rule has an operator with an action,
+// sequence or of one element, and span-valued operator lines, with and without an action; the last rule has an operator with an action,
 // one whose action returns the null value, which does not convert to the type, and some without an
-// action, and the lines of an element that is not a sequence but makes a node of its range.
+// action, among them a span-valued one, and the lines of an element that is not a sequence but makes a
+// node of its range.
 func OprConfig() ref.Config {
 	op := func(kind, assoc string, level, scope int64, expr ...ref.OprExpr) ref.OprOp {
 		return ref.OprOp{Kind: kind, Assoc: assoc, Level: level, Line: ref.OprLineSpec{Scope: scope, Expr: expr}}
@@ -189,7 +190,9 @@ func OprConfig() ref.Config {
 					shaped(op("infix", "left", 2, 2, captures(true, 1, 0, 1), captures(false, 2, 1), captures(true, 1)), ref.OprTuple, false),
 					shaped(op("infix", "right", 3, 1, x(true, 0, true)), ref.OprShared, true),
 					shaped(op("postfix", "left", 4, 0, x(false, 1, false, 7), x(true, 4, false)), ref.OprNone, false),
-					op("infix", "none", 5, 3)},
+					op("infix", "none", 5, 3),
+					shaped(op("infix", "left", 6, 0, x(true, 2, false)), ref.OprSpan, false),
+					shaped(op("postfix", "left", 7, 0, x(true, 1, false)), ref.OprSpan, true)},
 				Operands: []ref.OprLineSpec{{Scope: 0, Expr: []ref.OprExpr{charged(x(true, 3, false), 2), x(false, 1, true)}},
 					{Scope: 2, Expr: []ref.OprExpr{captures(true, 2, 1)}, Shape: ref.OprTuple},
 					{Scope: 1, Expr: []ref.OprExpr{captures(true, 1, 0)}, Shape: ref.OprShared},
@@ -205,7 +208,8 @@ func OprConfig() ref.Config {
 					op("infix", "left", 2, 0, x(true, 2, false)),
 					shaped(op("postfix", "left", 3, 0, x(true, 1, false)), ref.OprNone, false),
 					shaped(op("infix", "left", 4, 1, captures(true, 1, 0)), ref.OprWrap, false),
-					null(op("infix", "left", 5, 0, x(true, 1, false)))},
+					null(op("infix", "left", 5, 0, x(true, 1, false))),
+					shaped(op("infix", "left", 6, 0, x(true, 1, false)), ref.OprSpan, false)},
 				Operands: []ref.OprLineSpec{{Scope: 0, Expr: []ref.OprExpr{x(true, 2, false)}},
 					{Scope: 1, Expr: []ref.OprExpr{captures(true, 1, 0)}, Shape: ref.OprWrap},
 					{Scope: 0, Fresh: true, Expr: []ref.OprExpr{x(true, 3, false)}, Shape: ref.OprUnit}}},
@@ -251,7 +255,7 @@ func OprCases() []Case {
 	add("opr_descriptors", func(b *code.Builder) {
 		r := b.Let("r", rule(0))
 		led, prefix := b.Let("led", code.C("opr.led", r)), b.Let("prefix", code.C("opr.prefix", r))
-		b.Assert(eq(code.C("opr.count", led), i(5)), "the rule has five infix and postfix operators")
+		b.Assert(eq(code.C("opr.count", led), i(7)), "the rule has seven infix and postfix operators")
 		b.Assert(eq(code.C("opr.count", prefix), i(2)), "and two prefix operators")
 		b.Let("again", code.C("opr.led", r))
 		for k, want := range []struct {
@@ -260,7 +264,8 @@ func OprCases() []Case {
 			right, none    bool
 			scope          int64
 		}{{1, true, false, false, false, 0}, {2, true, false, false, false, 2}, {3, true, false, true, false, 1},
-			{4, false, true, false, false, 0}, {5, true, false, false, true, 3}} {
+			{4, false, true, false, false, 0}, {5, true, false, false, true, 3}, {6, true, false, false, false, 0},
+			{7, false, true, false, false, 0}} {
 			o := b.Let(fmt.Sprint("o", k), code.C("opr.at", led, i(int64(k))))
 			b.Assert(eq(code.C("opr.level", o), i(want.level)), "the binding power of an operator")
 			b.Assert(eq(code.C("opr.infix", o), code.BoolC(want.infix)), "infix")
@@ -1210,6 +1215,10 @@ func RandomOpr(name string, rng *rand.Rand, opNames []string, n int, cfg ref.Con
 			}
 			if o.Name == "opr.attempt" || o.Name == "opr.attemptMissing" || slices.Contains(OprMatchOps, o.Name) {
 				pos := rng.Int64N(12)
+				// A match starts at or before the position, where it ends.
+				if o.Name == "opr.attempt" || o.Name == "opr.attemptMissing" {
+					pos = args[3].(int64) + rng.Int64N(4)
+				}
 				regs["pos"] = pos
 				b.SetReg(exec.Pos, code.Int(pos))
 			}

@@ -40,7 +40,7 @@ interface OprOpSpec {
 interface OprLineSpec {
   scope: number;
   expr?: OprExprSpec[] | null;
-  shape: "pass" | "tuple" | "shared" | "none" | "wrap" | "unit";
+  shape: "pass" | "tuple" | "shared" | "none" | "wrap" | "unit" | "span";
   action: boolean;
   nullAction?: boolean;
   fresh?: boolean;
@@ -49,7 +49,7 @@ interface OprLineSpec {
 // oprShapers are the shapers of the values of lines (ref.OprShape), as the printer encodes the static shape of the
 // line's expression: an expression of one element, a sequence, a sequence whose tuple node a memo entry shares, an
 // operator's expression of no value, and an expression that is not a sequence whose scope's value is the node of its
-// range: of one element, and of no valued element.
+// range: of one element, and of no valued element; and a span-valued operator's expression, which builds no value.
 const oprShapers: Record<OprLineSpec["shape"], number> = {
   pass: p.singlePass << 2,
   tuple: p.shaperElems | p.shaperTuple | (p.singleTuple << 2) | (2 << 5),
@@ -57,6 +57,7 @@ const oprShapers: Record<OprLineSpec["shape"], number> = {
   none: p.singleNone << 2,
   wrap: p.shaperTuple | (p.singlePass << 2) | (1 << 5),
   unit: p.shaperTuple | (p.singleNone << 2),
+  span: p.singleNone << 2,
 };
 
 // oprTypeName is the named node type of the operators of the rule i, if they have one.
@@ -613,7 +614,8 @@ class OprM extends Exec {
       const r = p.mkRule(i, "r" + i, [], 0, false, false, -1, s.novalue, []);
       if (s.opType) r.opNodeType = oprTypeName(i);
       const line = (l: OprLineSpec) => ({ scope: Array.from({ length: l.scope }, (_, k) => "c" + k), m: this.scripted(l.expr ?? []),
-        action: l.nullAction ? oprNullProbe : l.action ? oprProbe : null, value: oprShapers[l.shape], ...(l.fresh ? { freshFrame: true } : {}) });
+        action: l.nullAction ? oprNullProbe : l.action ? oprProbe : null, value: oprShapers[l.shape], ...(l.fresh ? { freshFrame: true } : {}),
+        ...(l.shape === "span" ? { span: true } : {}) });
       const op = (o: OprOpSpec): p.OperatorsRuleOp => ({ id: 0, kind: o.kind, assoc: o.assoc, level: o.level, line: line(o.line) });
       const list = (os: OprOpSpec[]): p.OperatorsRuleOp[] => ((os ?? []).length === 0 ? this.noOprs : os.map(op));
       r.operatorsRule = { skip: s.skip ? this.scripted(s.trivia ?? []) : null, prefix: list(s.prefix), led: list(s.led),

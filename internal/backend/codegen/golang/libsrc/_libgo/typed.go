@@ -2168,8 +2168,11 @@ type TOperatorsRuleLine struct {
 	Scope []string
 	// FreshFrame makes the frame of a match one of its own although Scope is empty (Rule.FreshFrame).
 	FreshFrame bool
-	M          tmatcher
-	Action     func(*TActCtx) (any, any)
+	// Span makes the value of an operator line's operator the match node of the operator's range,
+	// built when the operator is applied: the line is span-valued, and its match builds nothing.
+	Span   bool
+	M      tmatcher
+	Action func(*TActCtx) (any, any)
 	// Value makes the value of an operand line without an action, and of an operator line's
 	// operator, from the value of the line's expression.
 	Value Shaper
@@ -2238,8 +2241,14 @@ func (p *TParser) operatorsRuleBuild(r *TRule, a *toperatorsRuleAttempt, lhs any
 	}
 	l := a.op.Line
 	// The operator's value is its one element, or the node of its tuple, which has the line's
-	// captures.
-	opv, ok := p.ShapeSingle(l.Value, a.v, a.start)
+	// captures. A span-valued line's operator is the match of its range.
+	var opv any
+	ok := true
+	if l.Span {
+		opv = p.NewMatch(a.start, a.end, p.Text(a.start, a.end), true)
+	} else {
+		opv, ok = p.ShapeSingle(l.Value, a.v, a.start)
+	}
 	if !ok {
 		opv = p.NewNode("tuple", a.start, a.end, nil)
 	}

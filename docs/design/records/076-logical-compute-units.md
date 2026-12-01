@@ -399,6 +399,11 @@ input, in an order that keeps the sum before each check point and each demand of
   leader and records the read of the growing result, as the lookup would. Where another growth of the leader's
   cycle is in progress at the position, the calls go through the protocol ([design record
   083](083-fewer-evaluations-at-equal-units.md), Mechanism C).
+- **The value-free run of a span-valued operator line** keeps every event of the line. The line's operator is a
+  literal, a class, `.`, a choice of those or an `#atomic` expression without a capture, so its value is the string
+  node of its match, which the application of the operator builds from the match's range; the line calls rules only
+  inside `#atomic`, which evaluates them without values in either run ([design record
+  087](087-operator-terminals-and-selection.md), Mechanism A).
 - **A pass that removes a call** (a value-free twin replaced by a recognizer, for example) charges the calls it
   removed and keeps their memo effects, or is not a pass that may run under limit controls.
 

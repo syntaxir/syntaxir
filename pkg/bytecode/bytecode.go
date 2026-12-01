@@ -199,6 +199,10 @@ type LineInfo struct {
 	// FreshFrame reports that each match of the line opens a frame of its own although its scope is
 	// empty, as RuleInfo.FreshFrame does for a rule.
 	FreshFrame bool
+	// Span reports that the line is a span-valued operator line: its Flow body builds no value, and
+	// the operator's value is the string node of the input of its match, built when the operator
+	// is applied.
+	Span bool
 }
 
 // OperatorInfo is an Operators Rule operator.
@@ -226,4 +230,4 @@ const (
 // ISAVersion is the instruction set of the value model, the only one supported. Earlier
 // versions built the previous syntax trees, so their files are not loaded and need to be
 // compiled again.
-const ISAVersion = 45
+const ISAVersion = 46

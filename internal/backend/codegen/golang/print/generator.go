@@ -1634,6 +1634,9 @@ func (g *Generator) operatorsRuleLine(k plandata.Key, e ast.Expr, action ast.Act
 	if l != nil && l.FreshFrame {
 		fresh = ", FreshFrame: true"
 	}
+	if l != nil && l.Span {
+		fresh += ", Span: true"
+	}
 	return fmt.Sprintf("&%s{Scope: %s%s, M: %s, Action: %s, Value: %s}", g.pick("OperatorsRuleLine", "TOperatorsRuleLine"), goStrings(s.Names), fresh, m, act, g.shaper(e))
 }
 

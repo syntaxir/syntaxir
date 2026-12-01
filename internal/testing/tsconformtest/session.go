@@ -125,7 +125,7 @@ func scriptEntry(e ref.Eval, cut bool) OprExpr {
 
 // oprShapes are the names of the shapes of the values of lines.
 var oprShapes = map[ref.OprShape]string{ref.OprPass: "pass", ref.OprTuple: "tuple", ref.OprShared: "shared", ref.OprNone: "none",
-	ref.OprWrap: "wrap", ref.OprUnit: "unit"}
+	ref.OprWrap: "wrap", ref.OprUnit: "unit", ref.OprSpan: "span"}
 
 func oprLine(s ref.OprLineSpec) OprLine {
 	l := OprLine{Scope: s.Scope, Shape: oprShapes[s.Shape], Action: s.Action, NullAction: s.NullAction, Fresh: s.Fresh}

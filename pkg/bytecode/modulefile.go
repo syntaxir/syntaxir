@@ -24,6 +24,7 @@ func (w *Encoder) line(l *LineInfo) {
 	w.flow(l.Flow)
 	w.flowImm(FlowImmShape, l.Shape)
 	w.Bool(l.FreshFrame)
+	w.Bool(l.Span)
 }
 
 // optFlow writes whether there is a Flow body f, and f if there is.
@@ -459,6 +460,7 @@ func (r *Decoder) line() LineInfo {
 		l.Shape, _ = r.flowImm(FlowImmShape).(FlowShapeOf)
 	}
 	l.FreshFrame = r.Bool()
+	l.Span = r.Bool()
 	return l
 }
 
@@ -926,6 +928,9 @@ func ValidateModule(m *Module, fieldType func(text string) error) error {
 		if err == nil && l.FreshFrame && len(l.Scope) > 0 {
 			fail("Operators Rule line with captures has a fresh frame")
 		}
+		if err == nil && l.Span && len(l.Scope) > 0 {
+			fail("span-valued Operators Rule line with captures")
+		}
 	}
 	seenVars := map[string]bool{}
 	for _, v := range m.Vars {
@@ -1024,6 +1029,9 @@ func ValidateModule(m *Module, fieldType func(text string) error) error {
 	for _, p := range m.OperatorsRules {
 		for i := range p.Operands {
 			line(&p.Operands[i])
+			if err == nil && p.Operands[i].Span {
+				fail("span-valued Operators Rule operand line")
+			}
 		}
 		for _, ops := range [][]OperatorInfo{p.Prefix, p.InfixPostfix} {
 			for i := range ops {

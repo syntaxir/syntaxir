@@ -273,8 +273,14 @@ type OpLine struct {
 	// Shape is the shape of the line body's value.
 	Shape Shape
 	// Want reports that the line's body builds its value: false for the skip line, for the lines of
-	// a value-free rule, and for an operand line whose action reads only captures.
+	// a value-free rule, for an operand line whose action reads only captures, and for a span-valued
+	// operator line (Span).
 	Want bool
+	// Span reports that the line is an operator line whose operator's value is the string node of
+	// its match, a function of the match's range alone (the setting operator-terminals): the line
+	// runs without its value, and the application builds the node from the range of the attempt.
+	// The node is the one that the line's expression would build: its text is the input of the range.
+	Span bool
 }
 
 // Operator is an operator line.

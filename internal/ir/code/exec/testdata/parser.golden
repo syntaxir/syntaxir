@@ -2671,7 +2671,8 @@ op opr.build(r Rule, a Attempt, lhs Value, rhs Value) Value
     // and rhs (null for a postfix operator), which ends at the position, or for a postfix operator with it:
     // the action of the operator's line, or the node of the tuple (lhs, operator, rhs). The operator is the
     // value of its line, which takes the line's captures if it is the node of a tuple, or a node of its match
-    // if the line has no value. When the operators of r have a named node type, the node of the tuple is of
+    // if the line has no value; the operator of a span-valued line, whose match builds no value, is the string
+    // node of the text of its match. When the operators of r have a named node type, the node of the tuple is of
     // that type and carries no rule name, and the value of the action is converted to it as an action expression converts
     // (the failure not convertible of the Exec IR values): one that is not a string, tuple or list node ends
     // the parse with the error "cannot convert <type> to <type> in result of rule <name>".
@@ -2698,6 +2699,8 @@ op opr.attempt(op Operator, f Frame, v Value, start int, cut bool, errs Errs) At
   contract:
     // Returns the match of op from start to the position with the value v, the captures of f, the
     // variable environment, the cut flag cut and the recovered errors errs.
+  requires:
+    // start is at or before the position.
 
 op opr.attemptMissing(op Operator, f Frame, v Value, start int, cut bool, errs Errs, mark int) Attempt
   component operators
@@ -2709,7 +2712,8 @@ op opr.attemptMissing(op Operator, f Frame, v Value, start int, cut bool, errs E
     // Is opr.attempt in a parse that can insert missing tokens: the match also holds a copy of the tokens
     // inserted after mark, none outside the missing-token mode. It costs one step for each token it copies.
   requires:
-    // mark is a result of missing.mark at or before every later mark that is still in use.
+    // start is at or before the position, and mark is a result of missing.mark at or before every
+    // later mark that is still in use.
 
 op opr.replay(a Attempt)
   component recovered

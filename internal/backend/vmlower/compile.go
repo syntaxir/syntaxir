@@ -343,7 +343,7 @@ func (c *compiler) line(l *ir.OpLine) bytecode.LineInfo {
 	c.scope = l.Scope
 	li := bytecode.LineInfo{Action: -1}
 	li.Scope = c.strList(ir.SlotNames(l.Scope))
-	li.FreshFrame = l.FreshFrame
+	li.FreshFrame, li.Span = l.FreshFrame, l.Span
 	if l.Action != nil {
 		li.Action = c.actionSite(c.sites.Of(l))
 	}

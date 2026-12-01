@@ -179,7 +179,8 @@ with the value v and the captures of f: the line's action, or its shaped value w
 and rhs (null for a postfix operator), which ends at the position, or for a postfix operator with it:
 the action of the operator's line, or the node of the tuple (lhs, operator, rhs). The operator is the
 value of its line, which takes the line's captures if it is the node of a tuple, or a node of its match
-if the line has no value. When the operators of r have a named node type, the node of the tuple is of
+if the line has no value; the operator of a span-valued line, whose match builds no value, is the string
+node of the text of its match. When the operators of r have a named node type, the node of the tuple is of
 that type and carries no rule name, and the value of the action is converted to it as an action expression converts
 (the failure not convertible of the Exec IR values): one that is not a string, tuple or list node ends
 the parse with the error "cannot convert <type> to <type> in result of rule <name>".`,
@@ -196,14 +197,16 @@ where the value of the application starts.`,
 		code.P("start", code.TInt), code.P("cut", code.TBool), code.P("errs", errs)), Results: []code.Type{attempt},
 		Reads: []string{Env, Pos},
 		Contract: `Returns the match of op from start to the position with the value v, the captures of f, the
-variable environment, the cut flag cut and the recovered errors errs.`})
+variable environment, the cut flag cut and the recovered errors errs.`,
+		Requires: `start is at or before the position.`})
 	m.AddOp(&code.Op{Name: "opr.attemptMissing", Component: Opr, Params: append(o, code.P("f", frame), code.P("v", value),
 		code.P("start", code.TInt), code.P("cut", code.TBool), code.P("errs", errs), code.P("mark", code.TInt)), Results: []code.Type{attempt},
 		Reads: []string{Env, Pos, Rec}, Features: []string{Missing}, NoReturn: true,
 		Cost: code.Cost{Terms: []code.CostTerm{{Coef: 1, Quantity: QTokens}}},
 		Contract: `Is opr.attempt in a parse that can insert missing tokens: the match also holds a copy of the tokens
 inserted after mark, none outside the missing-token mode. It costs one step for each token it copies.`,
-		Requires: `mark is a result of missing.mark at or before every later mark that is still in use.`})
+		Requires: `start is at or before the position, and mark is a result of missing.mark at or before every
+later mark that is still in use.`})
 	m.AddOp(&code.Op{Name: "opr.replay", Component: Rec, Params: a, Reads: []string{Opr}, Writes: []string{Rec}, Features: []string{Missing}, NoReturn: true,
 		Cost: code.Cost{Terms: []code.CostTerm{{Coef: 1, Quantity: QTokens}, {Coef: 1, Quantity: QErrs}}},
 		Contract: `Records again the tokens that the match a inserted and the errors it recovered, as missing.replay

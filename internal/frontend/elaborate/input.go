@@ -74,6 +74,9 @@ type Rule struct {
 	Memo, Transient, PlainOK, Rec, Leader, Splice, Novalue, ValueUnused bool
 	Seen                                                                int
 	Vars                                                                []string
+	// Missing reports that the rule or a rule it calls contains a #missing literal (check.Rule.Missing),
+	// so that a call of it can insert a token.
+	Missing bool
 	// Twin is the value-free twin of the rule, if it has one.
 	Twin *Rule
 	// PredCaps is nil for an ordinary rule.

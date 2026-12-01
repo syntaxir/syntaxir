@@ -816,6 +816,9 @@ func (g *Generator) operatorsRuleLine(e ast.Expr, action ast.ActionExpr, operato
 	if l != nil && l.FreshFrame {
 		fresh = ", freshFrame: true"
 	}
+	if l != nil && l.Span {
+		fresh += ", span: true"
+	}
 	return fmt.Sprintf("{ scope: %s, m: %s, action: %s, value: %d%s }", TsStrings(s.Names), m, act, tsShaper(g.Prog, e), fresh)
 }
 

@@ -282,8 +282,8 @@ Details:
   `sxir`): the generated code imports the packages of `syntaxir.dev/sxir/pkg/runtime` with either `-lib` mode, and with `-lib import` also
   `syntaxir.dev/sxir/pkg/runtime/libgo`. Both refer to the library protocol they were generated for, so a mismatched
   version fails the build on that line instead of misbehaving. With `-lib import`, `parser.go` declares
-  `const _ = rt.Protocol41`, and a library that does not implement the protocol fails with
-  `undefined: rt.Protocol41`. The embedded copy declares `const _ = valueimpl.Protocol15`, and a `pkg/runtime/value/impl` package that does
+  `const _ = rt.Protocol42`, and a library that does not implement the protocol fails with
+  `undefined: rt.Protocol42`. The embedded copy declares `const _ = valueimpl.Protocol15`, and a `pkg/runtime/value/impl` package that does
   not serve the node representation of that protocol fails with `undefined: valueimpl.Protocol15`. Regenerate the
   parser with the `sxir` of the required version, or require a version of `syntaxir.dev/sxir` that implements the
   protocol.
@@ -335,6 +335,7 @@ table changes output yet:
 | --- | --- | --- | --- |
 | `direct-left-calls` | build | on | Call the steps of a direct left recursion and answer their left calls without the call protocol. A direct call of each step rule and a direct answer of its left call from the growth in progress, against the generic dispatch and the lookup of the growth |
 | `empty-scopes` | build | on | Share one empty frame among the frames of scopes without captures. One frame that is never written against a frame of its own for each evaluation of a scope without captures |
+| `operator-terminals` | build | on | Build the string node of an operator whose line is span-valued from its range when the operator is applied. The node of each applied operator built from the range of its attempt, against a node built by every match of the operator's line, applied or not |
 | `plain-calls` | build | on | Call a rule that is neither memoized nor captures without the call protocol. A direct call of the body against the memo decision, capture frame and generic dispatch of every call |
 | `dispatch` | pass | on | Keep the guards of the alternatives whose skip leaves what their evaluation would. Off, the parser tries every alternative, as with `-no-opt guards` |
 | `guards` | pass | on | Skip an alternative when the next character cannot start it. One read of the next character per choice against the attempts of alternatives that cannot match, and a little more code per choice |

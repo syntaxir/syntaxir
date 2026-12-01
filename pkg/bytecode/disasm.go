@@ -84,6 +84,9 @@ func (m *Module) Disassemble() string {
 			kind := []string{"prefix", "postfix", "infix"}[o.Kind]
 			assoc := []string{"left", "right", "none"}[o.Assoc]
 			fmt.Fprintf(&b, "  op%d %s %s level=%d action=%d scope=%s%s", o.ID, kind, assoc, o.Level, o.Line.Action, names(o.Line.Scope), fresh(o.Line.FreshFrame))
+			if o.Line.Span {
+				b.WriteString(" span")
+			}
 			b.WriteString("\n")
 		}
 	}

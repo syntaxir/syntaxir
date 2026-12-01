@@ -180,7 +180,7 @@ var coreKey = pipe.RegisterKey(tableIR, &pipe.Key[common.TableSource]{Name: "cor
 	}})
 
 // elaborateParams are the optimizations that the build of the Core IR decides (elaborate.Decide).
-var elaborateParams = []string{elaborate.PlainCalls, elaborate.EmptyScopes, elaborate.DirectLeftCalls}
+var elaborateParams = []string{elaborate.PlainCalls, elaborate.EmptyScopes, elaborate.DirectLeftCalls, elaborate.OperatorTerminals}
 
 // elaborating is the step Elaborate: it runs the build of the Core IR module that it is given and
 // computes the attributes of its nodes (core.Analyze), so that the module it returns is a Core module

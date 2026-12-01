@@ -6627,9 +6627,12 @@ export class Parser {
     }
     const l = a.op.line;
     // The operator's value is its one element, or the node of its tuple, which has the line's
-    // captures.
+    // captures. A span-valued line's operator is the string node of its range.
     let opv: Node | null;
-    if (((l.value >> 2) & 3) === singleNone) {
+    if (l.span === true) {
+      this.allocValue(nodeBytes);
+      opv = new Node("string", "", a.start, a.end, this.text(a.start, a.end), noNodes, noFields, true, true);
+    } else if (((l.value >> 2) & 3) === singleNone) {
       this.allocValue(nodeBytes + arrayBytes(0));
       opv = new Node("tuple", "", a.start, a.end, "", [], noFields, false, false);
     } else {
@@ -8759,6 +8762,10 @@ export interface OperatorsRuleLine {
   // freshFrame makes the frame of a match one of its own although scope is empty (Rule.freshFrame);
   // absent for the lines that share the empty frame.
   freshFrame?: boolean;
+  // span makes the value of an operator line's operator the string node of the operator's range,
+  // built when the operator is applied: the line is span-valued, and its match builds nothing;
+  // absent for the other lines.
+  span?: boolean;
   m: Matcher;
   action: Action | null;
   // value makes the value of an operand line without an action, and of an operator line's

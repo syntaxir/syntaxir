@@ -63,6 +63,11 @@ const (
 	// the element of a repetition. Off, each of them opens a frame of its own (core.Rule.FreshFrame,
 	// core.OpLine.FreshFrame, core.Repeat.FreshFrame), with the same results and units.
 	EmptyScopes = "empty-scopes"
+	// OperatorTerminals runs a span-valued operator line (spanValued) without its value: the
+	// application of the operator builds the string node of its match from the range of the
+	// attempt (core.OpLine.Span), so a candidate that is not applied builds none. Off, the line
+	// builds the node of every match. Decided per line (ScopeSite).
+	OperatorTerminals = "operator-terminals"
 )
 
 // ScopeSite is the site of an optimization decided per capture scope: the rule, and the part of the
@@ -460,12 +465,16 @@ func (b *coreBuilder) opLine(e ast.Expr, action ast.ActionExpr, operator, skip b
 		locals = []string{"lhs", "rhs", "op"}
 	}
 	build := !skip && !b.cur.Novalue && !check.LineValueUnused(action, locals)
+	span := operator && build && b.spanValued(e) && b.allows(OperatorTerminals, ScopeSite{RuleSite{b.cur.ID, b.cur.Name}, part})
+	if span {
+		build = false
+	}
 	s := b.scope(coreLayout(b.cur, nil, e, build).names, e)
 	body, err := b.expr(e, s, build)
 	if err != nil {
 		return nil, err
 	}
-	l := &core.OpLine{Body: body, Shape: b.shape(e), Want: build}
+	l := &core.OpLine{Body: body, Shape: b.shape(e), Want: build, Span: span}
 	if action != nil && !b.cur.Novalue {
 		env := map[string]*core.Local{}
 		if operator {

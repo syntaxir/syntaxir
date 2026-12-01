@@ -30,18 +30,21 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // valueimpl's testdata/representation.golden records), valueimpl replaces its constant with the one of
 // that version, and the library refers to the new constant.
 
-// Protocol41 is declared because the library implements protocol version 41. Version 41 adds
-// StepCall and LeftAnswer, through which generated code calls the step rules of a direct left
-// recursion and answers their left calls from the growth in progress; and the units that generated
-// code passes to SkipUnits for a guard through trivia include the units of the walk of the run of the
-// trivia it skips, or, where it walks that run through its scan site, only the calls on its way.
+// Protocol42 is declared because the library implements protocol version 42. Version 42 adds Span to
+// the Operators Rule lines of the tables: the operator of a span-valued operator line is the match
+// node of its range, which the library builds when it applies the operator, while the line's matcher
+// builds no value. The library declares only the current version.
+// Version 41 added StepCall and LeftAnswer, through which generated code calls the step rules of a
+// direct left recursion and answers their left calls from the growth in progress; and the units
+// that generated code passes to SkipUnits for a guard through trivia include the units of the walk
+// of the run of the trivia it skips, or, where it walks that run through its scan site, only the
+// calls on its way.
 // Version 40 let a scope without captures open a frame of its own instead of the shared empty frame:
 // the rules and Operators Rule lines of the tables gained FreshFrame, and Parser and TParser gained
 // OpenFrame and FreshFrame, which generated code calls for such a scope. The flags of a RuleSpec
 // widened to 16 bits for RuleFreshFrame, so the rule table of a parser of an earlier version does
-// not fit NewRules; a parser of version 40 passes SkipUnits other units, so the library implements
-// no version before 41.
-const Protocol41 = 41
+// not fit NewRules.
+const Protocol42 = 42
 
 // The node representation of protocol version 15, which value/impl must serve.
 const _ = valueimpl.Protocol15

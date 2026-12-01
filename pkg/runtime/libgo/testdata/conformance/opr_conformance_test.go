@@ -14,6 +14,7 @@ import (
 	"syntaxir.dev/sxir/internal/ir/code/exec"
 	"syntaxir.dev/sxir/internal/ir/code/exec/conform"
 	"syntaxir.dev/sxir/internal/ir/code/exec/ref"
+	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
 	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
 	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
@@ -86,7 +87,7 @@ func oprShaper(s ref.OprShape) Shaper {
 		return Shaper{Elems: true, Tuple: true, Mode: singleTuple, K: 2}
 	case ref.OprShared:
 		return Shaper{Elems: true, Tuple: true, Shared: true, Mode: singleTuple, K: 2}
-	case ref.OprNone:
+	case ref.OprNone, ref.OprSpan:
 		return Shaper{Mode: singleNone}
 	case ref.OprWrap:
 		return Shaper{Tuple: true, Mode: singlePass, K: 1}
@@ -120,6 +121,9 @@ func newOprMachine(cfg ref.Config, typed, controlled bool) conform.Impl {
 		m.Impl, m.p = rm, x.p
 	}
 	m.p.sourceInfo = cfg.SourceInfo
+	// The value of a span-valued operator is the text of its match. The scripts examine no input, so the
+	// machine reads it from an input longer than every position that a case reaches.
+	m.p.unit, m.p.bs = sxirinput.Bytes, strings.Repeat("x", 1<<16)
 	names := func(n int64) []string {
 		s := make([]string, n)
 		for k := range s {
@@ -136,7 +140,7 @@ func newOprMachine(cfg ref.Config, typed, controlled bool) conform.Impl {
 		}
 		if typed {
 			line := func(s ref.OprLineSpec) *TOperatorsRuleLine {
-				l := &TOperatorsRuleLine{Scope: names(s.Scope), FreshFrame: s.Fresh, M: m.tscripted(s.Expr), Value: oprShaper(s.Shape)}
+				l := &TOperatorsRuleLine{Scope: names(s.Scope), FreshFrame: s.Fresh, Span: s.Shape == ref.OprSpan, M: m.tscripted(s.Expr), Value: oprShaper(s.Shape)}
 				if s.Action {
 					l.Action = oprTProbe
 					if s.NullAction {
@@ -167,7 +171,7 @@ func newOprMachine(cfg ref.Config, typed, controlled bool) conform.Impl {
 			continue
 		}
 		line := func(s ref.OprLineSpec) *OperatorsRuleLine {
-			l := &OperatorsRuleLine{Scope: names(s.Scope), FreshFrame: s.Fresh, M: m.scripted(s.Expr), Value: oprShaper(s.Shape)}
+			l := &OperatorsRuleLine{Scope: names(s.Scope), FreshFrame: s.Fresh, Span: s.Shape == ref.OprSpan, M: m.scripted(s.Expr), Value: oprShaper(s.Shape)}
 			if s.Action {
 				l.Action = oprProbe
 				if s.NullAction {
