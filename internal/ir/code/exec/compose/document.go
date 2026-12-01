@@ -25,6 +25,7 @@ func addDocument(m *Module) {
 		b.Let("from", C("memo.from", e))
 		b.Let("examined", C("memo.examined", e))
 		b.Let("shift", Int(0))
+		b.Let("vshift", Int(0))
 		b.Let("shifted", C("memo.shifted", e))
 		b.Var("i", TInt)
 		from, examined, shift, shifted, i := L("from"), L("examined"), L("shift"), L("shifted"), L("i")
@@ -41,16 +42,20 @@ func addDocument(m *Module) {
 			b.Set("from", Add(from, L("delta")))
 			b.Set("examined", Add(examined, L("delta")))
 			b.Set("shift", Add(shift, L("delta")))
-			// An edit that keeps the length moves nothing.
-			b.Set("shifted", Bin("||", shifted, Bin("!=", L("delta"), Int(0))))
+			// The value moves by the edit's change in length in the position unit; an edit that keeps it
+			// moves no value.
+			b.Let("vdelta", C("edit.shift", log, i))
+			b.Set("vshift", Add(L("vshift"), L("vdelta")))
+			b.Set("shifted", Bin("||", shifted, Bin("!=", L("vdelta"), Int(0))))
 		})
-		b.Do("memo.advance", e, from, examined, shift, shifted, C("edit.count", log))
+		b.Do("memo.advance", e, from, examined, shift, shifted, C("edit.count", log), L("vshift"))
 		b.If(And(F(exec.Document), F(exec.Budget)), func(b *Builder) { b.Do("budget.freeEnd", L("fm")) })
 		b.Return(BoolC(true))
 	})
 	advance.Doc = `memoAdvance applies to the memo entry e the edits of log it does not account for yet, and reports
 whether it is still valid. For each edit, in order, an entry that examined only input before it stays, one
-that examined only input after it moves by the edit's change in length, unless it is pinned or holds
+that examined only input after it moves by the edit's change in length (in offsets, and its value in
+positions), unless it is pinned or holds
 recovered errors, and any other is invalid. An entry that lags behind more than PendingEditLimit edits is invalid.
 A form specialized for budget charges one unit for each edit it applies, as work of the Document that a parse
 from scratch does not do. The entry changes only if it is still valid, and after every charge: one that is not valid

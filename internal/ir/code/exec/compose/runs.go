@@ -55,6 +55,7 @@ func addRuns(m *Module) {
 		set(b, "editStart", C("edit.start", log, last))
 		set(b, "editEnd", C("edit.end", log, last))
 		set(b, "editDelta", C("edit.delta", log, last))
+		set(b, "editShift", C("edit.shift", log, last))
 		b.Var("at", TInt)
 		b.Set("at", R(exec.Pos))
 		b.If(Bin(">", R(exec.Pos), field("editStart")), func(b *Builder) {
@@ -81,11 +82,11 @@ fewer than its maximum.`
 
 	// runReuse replays the old element i of r, moved by shift since the generation gen: what evaluating it
 	// did, except keeping its value, which it returns.
-	reuse := m.AddFunc("runReuse", []Param{P("r", run), P("i", TInt), P("shift", TInt), P("gen", TInt)}, []Type{value}, feats, func(b *Builder) {
+	reuse := m.AddFunc("runReuse", []Param{P("r", run), P("i", TInt), P("shift", TInt), P("valueShift", TInt), P("gen", TInt)}, []Type{value}, feats, func(b *Builder) {
 		i := L("i")
 		// A reused element charges no unit, but it is a step of the parse at which a cancellation is observed.
 		b.If(Bin("||", F(exec.Budget), F(exec.Units)), func(b *Builder) { b.Do("budget.poll") })
-		v := b.Let("v", C("run.take", r, i, L("shift"), L("gen")))
+		v := b.Let("v", C("run.take", r, i, L("shift"), L("valueShift"), L("gen")))
 		b.Do("doc.touch", C("run.oldExamined", r, i))
 		b.Do("doc.touchFrom", C("run.oldFrom", r, i))
 		k := b.Let("k", C("run.oldKept", r, i))
@@ -101,7 +102,8 @@ fewer than its maximum.`
 			And(Bin(">=", field("max"), Int(0)), Bin(">=", field("count"), field("max")))))
 		b.Return(v)
 	})
-	reuse.Doc = `runReuse reuses the old element i of the run r, moved by shift since the parse that recorded it when the
+	reuse.Doc = `runReuse reuses the old element i of the run r, moved by shift offsets and its value by valueShift
+positions since the parse that recorded it when the
 Document had had gen edits: it replays what evaluating the element did (the examined input, the
 expectations, the position and the statistics) and returns its value, for the caller to keep.`
 
@@ -111,7 +113,7 @@ expectations, the position and the statistics) and returns its value, for the ca
 			b.Return(Null(value), BoolC(false))
 		})
 		b.If(Bin(">", C("run.oldExamined", r, k), field("editStart")), func(b *Builder) { b.Return(Null(value), BoolC(false)) })
-		v := b.Let("v", C("runReuse", r, k, Int(0), Int(0)))
+		v := b.Let("v", C("runReuse", r, k, Int(0), Int(0), Int(0)))
 		set(b, "k", Add(field("k"), Int(1)))
 		b.Return(v, BoolC(true))
 	})
@@ -126,7 +128,7 @@ moved here.`
 		n := b.Let("n", C("run.oldCount", r))
 		b.If(Bin("||", Bin("||", Bin(">=", field("j"), Int(0)), Eq(n, Int(0))), Lt(Bin("-", R(exec.Pos), delta), field("editEnd"))),
 			func(b *Builder) { b.Return(BoolC(false)) })
-		b.If(And(Not(field("shiftable")), Bin("!=", delta, Int(0))), func(b *Builder) { b.Return(BoolC(false)) })
+		b.If(And(Not(field("shiftable")), Bin("!=", field("editShift"), Int(0))), func(b *Builder) { b.Return(BoolC(false)) })
 		at := b.Let("at", Bin("-", R(exec.Pos), delta))
 		// Neither the search nor the scan below charges: each passes an old element at most once in a
 		// parse, so their work is bounded by the elements that the parse before recorded, which it
@@ -167,7 +169,7 @@ reuses them.`
 		i := b.Let("i", Add(field("j"), field("t")))
 		b.If(Bin("||", Lt(field("j"), Int(0)), Bin(">=", i, C("run.oldCount", r))), func(b *Builder) { b.Return(Null(value), BoolC(false)) })
 		b.If(Not(C("runMore", r)), func(b *Builder) { b.Return(Null(value), BoolC(false)) })
-		v := b.Let("v", C("runReuse", r, i, field("editDelta"), Bin("-", C("edit.count", C("doc.log")), Int(1))))
+		v := b.Let("v", C("runReuse", r, i, field("editDelta"), field("editShift"), Bin("-", C("edit.count", C("doc.log")), Int(1))))
 		set(b, "t", Add(field("t"), Int(1)))
 		b.Return(v, BoolC(true))
 	})

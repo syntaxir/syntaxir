@@ -20,7 +20,8 @@ func nodeBuiltinFixture(controlled bool) (*ActCtx, map[string]any) {
 	for _, typ := range []string{conform.BuiltinType, conform.BuiltinOther} {
 		g.NodeTypes[typ] = NewNodeTypeKinds(typ)
 	}
-	p := &Parser{g: g, unit: sxirinput.Bytes, bs: conform.BuiltinInput}
+	p := &Parser{g: g}
+	p.setSource(conform.BuiltinInput, sxirinput.Bytes)
 	if controlled {
 		conformUnits(p, 0)
 	}
@@ -45,7 +46,8 @@ func nodeBuiltinFixture(controlled bool) (*ActCtx, map[string]any) {
 // typedBuiltinFixture returns the context of a typed parser over conform.BuiltinInput and the values of
 // the fixture.
 func typedBuiltinFixture(controlled bool) (*TActCtx, map[string]any) {
-	p := &Parser{unit: sxirinput.Bytes, bs: conform.BuiltinInput}
+	p := &Parser{}
+	p.setSource(conform.BuiltinInput, sxirinput.Bytes)
 	if controlled {
 		conformUnits(p, 0)
 	}

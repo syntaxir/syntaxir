@@ -1220,7 +1220,8 @@ func (p *TParser) DocumentCall(r *TRule, min int, inv func(*TParser) (any, bool)
 
 // advanceEntry applies to the memo entry e the edits of log it does not account for yet, and reports
 // whether it is still valid. For each edit, in order, an entry that examined only input before it stays, one
-// that examined only input after it moves by the edit's change in length, unless it is pinned or holds
+// that examined only input after it moves by the edit's change in length (in offsets, and its value in
+// positions), unless it is pinned or holds
 // recovered errors, and any other is invalid. An entry that lags behind more than PendingEditLimit edits is invalid.
 // A form specialized for budget charges one unit for each edit it applies, as work of the Document that a parse
 // from scratch does not do. The entry changes only if it is still valid, and after every charge: one that is not valid
@@ -1242,24 +1243,27 @@ func (p *Parser) advanceEntry(e *memoEntry, log []documentEdit) bool {
 	from := int(e.from)
 	examined := int(e.examined)
 	shift := 0
+	vshift := 0
 	shifted := e.shifted
 	for i = int(e.vgen); i < len(log); i++ {
-		if examined <= log[i].start {
+		if examined <= int(log[i].start) {
 			continue
 		}
-		if !(from >= log[i].end && !e.pinned && e.recs().none()) {
+		if !(from >= int(log[i].end) && !e.pinned && e.recs().none()) {
 			return false
 		}
-		delta := log[i].delta
+		delta := int(log[i].delta)
 		from = from + delta
 		examined = examined + delta
 		shift = shift + delta
-		shifted = shifted || delta != 0
+		vdelta := int(log[i].shift)
+		vshift = vshift + vdelta
+		shifted = shifted || vdelta != 0
 	}
 	e.end += int32(shift)
 	e.from, e.examined = int32(from), uint32(examined)
 	e.far += int32(shift)
-	e.shift += int32(shift)
+	e.shift += int32(vshift)
 	e.vgen = uint32(len(log))
 	e.shifted = shifted
 	return true
@@ -1267,7 +1271,8 @@ func (p *Parser) advanceEntry(e *memoEntry, log []documentEdit) bool {
 
 // advanceEntry applies to the memo entry e the edits of log it does not account for yet, and reports
 // whether it is still valid. For each edit, in order, an entry that examined only input before it stays, one
-// that examined only input after it moves by the edit's change in length, unless it is pinned or holds
+// that examined only input after it moves by the edit's change in length (in offsets, and its value in
+// positions), unless it is pinned or holds
 // recovered errors, and any other is invalid. An entry that lags behind more than PendingEditLimit edits is invalid.
 // A form specialized for budget charges one unit for each edit it applies, as work of the Document that a parse
 // from scratch does not do. The entry changes only if it is still valid, and after every charge: one that is not valid
@@ -1289,24 +1294,27 @@ func advanceEntry(e *memoEntry, log []documentEdit) bool {
 	from := int(e.from)
 	examined := int(e.examined)
 	shift := 0
+	vshift := 0
 	shifted := e.shifted
 	for i = int(e.vgen); i < len(log); i++ {
-		if examined <= log[i].start {
+		if examined <= int(log[i].start) {
 			continue
 		}
-		if !(from >= log[i].end && !e.pinned && e.recs().none()) {
+		if !(from >= int(log[i].end) && !e.pinned && e.recs().none()) {
 			return false
 		}
-		delta := log[i].delta
+		delta := int(log[i].delta)
 		from = from + delta
 		examined = examined + delta
 		shift = shift + delta
-		shifted = shifted || delta != 0
+		vdelta := int(log[i].shift)
+		vshift = vshift + vdelta
+		shifted = shifted || vdelta != 0
 	}
 	e.end += int32(shift)
 	e.from, e.examined = int32(from), uint32(examined)
 	e.far += int32(shift)
-	e.shift += int32(shift)
+	e.shift += int32(vshift)
 	e.vgen = uint32(len(log))
 	e.shifted = shifted
 	return true
@@ -1314,7 +1322,8 @@ func advanceEntry(e *memoEntry, log []documentEdit) bool {
 
 // advanceEntry applies to the memo entry e the edits of log it does not account for yet, and reports
 // whether it is still valid. For each edit, in order, an entry that examined only input before it stays, one
-// that examined only input after it moves by the edit's change in length, unless it is pinned or holds
+// that examined only input after it moves by the edit's change in length (in offsets, and its value in
+// positions), unless it is pinned or holds
 // recovered errors, and any other is invalid. An entry that lags behind more than PendingEditLimit edits is invalid.
 // A form specialized for budget charges one unit for each edit it applies, as work of the Document that a parse
 // from scratch does not do. The entry changes only if it is still valid, and after every charge: one that is not valid
@@ -1336,31 +1345,35 @@ func (p *TParser) advanceEntry(e *tmemoEntry, log []documentEdit) bool {
 	from := int(e.from)
 	examined := int(e.examined)
 	shift := 0
+	vshift := 0
 	shifted := (e.shift != 0)
 	for i = int(e.vgen); i < len(log); i++ {
-		if examined <= log[i].start {
+		if examined <= int(log[i].start) {
 			continue
 		}
-		if !(from >= log[i].end && !e.pinned && e.recs().none()) {
+		if !(from >= int(log[i].end) && !e.pinned && e.recs().none()) {
 			return false
 		}
-		delta := log[i].delta
+		delta := int(log[i].delta)
 		from = from + delta
 		examined = examined + delta
 		shift = shift + delta
-		shifted = shifted || delta != 0
+		vdelta := int(log[i].shift)
+		vshift = vshift + vdelta
+		shifted = shifted || vdelta != 0
 	}
 	e.end += int32(shift)
 	e.from, e.examined = int32(from), uint32(examined)
 	e.far += int32(shift)
-	e.shift += int32(shift)
+	e.shift += int32(vshift)
 	e.vgen = uint32(len(log))
 	return true
 }
 
 // advanceTEntry applies to the memo entry e the edits of log it does not account for yet, and reports
 // whether it is still valid. For each edit, in order, an entry that examined only input before it stays, one
-// that examined only input after it moves by the edit's change in length, unless it is pinned or holds
+// that examined only input after it moves by the edit's change in length (in offsets, and its value in
+// positions), unless it is pinned or holds
 // recovered errors, and any other is invalid. An entry that lags behind more than PendingEditLimit edits is invalid.
 // A form specialized for budget charges one unit for each edit it applies, as work of the Document that a parse
 // from scratch does not do. The entry changes only if it is still valid, and after every charge: one that is not valid
@@ -1382,24 +1395,27 @@ func advanceTEntry(e *tmemoEntry, log []documentEdit) bool {
 	from := int(e.from)
 	examined := int(e.examined)
 	shift := 0
+	vshift := 0
 	shifted := (e.shift != 0)
 	for i = int(e.vgen); i < len(log); i++ {
-		if examined <= log[i].start {
+		if examined <= int(log[i].start) {
 			continue
 		}
-		if !(from >= log[i].end && !e.pinned && e.recs().none()) {
+		if !(from >= int(log[i].end) && !e.pinned && e.recs().none()) {
 			return false
 		}
-		delta := log[i].delta
+		delta := int(log[i].delta)
 		from = from + delta
 		examined = examined + delta
 		shift = shift + delta
-		shifted = shifted || delta != 0
+		vdelta := int(log[i].shift)
+		vshift = vshift + vdelta
+		shifted = shifted || vdelta != 0
 	}
 	e.end += int32(shift)
 	e.from, e.examined = int32(from), uint32(examined)
 	e.far += int32(shift)
-	e.shift += int32(shift)
+	e.shift += int32(vshift)
 	e.vgen = uint32(len(log))
 	return true
 }
@@ -1424,9 +1440,10 @@ func (p *Parser) runStart(r *RunState, site int, min int, max int, shiftable boo
 	}
 	log := p.edits
 	last := len(log) - 1
-	r.EditStart = log[last].start
-	r.EditEnd = log[last].end
-	r.EditDelta = log[last].delta
+	r.EditStart = int(log[last].start)
+	r.EditEnd = int(log[last].end)
+	r.EditDelta = int(log[last].delta)
+	r.EditShift = int(log[last].shift)
 	at = p.Pos
 	if p.Pos > r.EditStart {
 		if p.Pos < r.EditEnd+r.EditDelta {
@@ -1446,16 +1463,17 @@ func (p *Parser) ResumeMore(r *RunState) bool {
 	return !r.Done && (r.Max < 0 || r.Count < r.Max)
 }
 
-// runReuse reuses the old element i of the run r, moved by shift since the parse that recorded it when the
+// runReuse reuses the old element i of the run r, moved by shift offsets and its value by valueShift
+// positions since the parse that recorded it when the
 // Document had had gen edits: it replays what evaluating the element did (the examined input, the
 // expectations, the position and the statistics) and returns its value, for the caller to keep.
 //
 // Printed from Exec IR function runReuse of internal/ir/code/exec/compose, specialized for document, units.
-func (p *Parser) runReuse(r *RunState, i int, shift int, gen int) *sxirvalue.Node {
+func (p *Parser) runReuse(r *RunState, i int, shift int, valueShift int, gen int) *sxirvalue.Node {
 	var fm uint64
 	_ = fm
 	p.poll()
-	v := p.runTake(r, i, shift, gen)
+	v := p.runTake(r, i, shift, valueShift, gen)
 	p.documentTouch(r.old[i].examined)
 	p.documentTouchFrom(r.old[i].from)
 	k := r.old[i].exp
@@ -1485,7 +1503,7 @@ func (p *Parser) runPrefix(r *RunState) (*sxirvalue.Node, bool) {
 	if r.old[r.K].examined > r.EditStart {
 		return nil, false
 	}
-	v := p.runReuse(r, r.K, 0, 0)
+	v := p.runReuse(r, r.K, 0, 0, 0)
 	r.K = r.K + 1
 	return v, true
 }
@@ -1502,7 +1520,7 @@ func (p *Parser) runResync(r *RunState) bool {
 	if r.J >= 0 || n == 0 || p.Pos-r.EditDelta < r.EditEnd {
 		return false
 	}
-	if !r.Shiftable && r.EditDelta != 0 {
+	if !r.Shiftable && r.EditShift != 0 {
 		return false
 	}
 	at := p.Pos - r.EditDelta
@@ -1546,7 +1564,7 @@ func (p *Parser) runTail(r *RunState) (*sxirvalue.Node, bool) {
 	if !p.ResumeMore(r) {
 		return nil, false
 	}
-	v := p.runReuse(r, i, r.EditDelta, len(p.edits)-1)
+	v := p.runReuse(r, i, r.EditDelta, r.EditShift, len(p.edits)-1)
 	r.T = r.T + 1
 	return v, true
 }
@@ -1644,9 +1662,10 @@ func (p *TParser) runStart(r *TRunState, site int, min int, max int, shiftable b
 	}
 	log := p.edits
 	last := len(log) - 1
-	r.EditStart = log[last].start
-	r.EditEnd = log[last].end
-	r.EditDelta = log[last].delta
+	r.EditStart = int(log[last].start)
+	r.EditEnd = int(log[last].end)
+	r.EditDelta = int(log[last].delta)
+	r.EditShift = int(log[last].shift)
 	at = p.Pos
 	if p.Pos > r.EditStart {
 		if p.Pos < r.EditEnd+r.EditDelta {
@@ -1666,16 +1685,17 @@ func (p *TParser) ResumeMore(r *TRunState) bool {
 	return !r.Done && (r.Max < 0 || r.Count < r.Max)
 }
 
-// runReuse reuses the old element i of the run r, moved by shift since the parse that recorded it when the
+// runReuse reuses the old element i of the run r, moved by shift offsets and its value by valueShift
+// positions since the parse that recorded it when the
 // Document had had gen edits: it replays what evaluating the element did (the examined input, the
 // expectations, the position and the statistics) and returns its value, for the caller to keep.
 //
 // Printed from Exec IR function runReuse of internal/ir/code/exec/compose, specialized for document, units.
-func (p *TParser) runReuse(r *TRunState, i int, shift int, gen int) any {
+func (p *TParser) runReuse(r *TRunState, i int, shift int, valueShift int, gen int) any {
 	var fm uint64
 	_ = fm
 	p.poll()
-	v := p.runTake(r, i, shift, gen)
+	v := p.runTake(r, i, shift, valueShift, gen)
 	p.documentTouch(r.old[i].examined)
 	p.documentTouchFrom(r.old[i].from)
 	k := r.old[i].exp
@@ -1705,7 +1725,7 @@ func (p *TParser) runPrefix(r *TRunState) (any, bool) {
 	if r.old[r.K].examined > r.EditStart {
 		return nil, false
 	}
-	v := p.runReuse(r, r.K, 0, 0)
+	v := p.runReuse(r, r.K, 0, 0, 0)
 	r.K = r.K + 1
 	return v, true
 }
@@ -1722,7 +1742,7 @@ func (p *TParser) runResync(r *TRunState) bool {
 	if r.J >= 0 || n == 0 || p.Pos-r.EditDelta < r.EditEnd {
 		return false
 	}
-	if !r.Shiftable && r.EditDelta != 0 {
+	if !r.Shiftable && r.EditShift != 0 {
 		return false
 	}
 	at := p.Pos - r.EditDelta
@@ -1766,7 +1786,7 @@ func (p *TParser) runTail(r *TRunState) (any, bool) {
 	if !p.ResumeMore(r) {
 		return nil, false
 	}
-	v := p.runReuse(r, i, r.EditDelta, len(p.edits)-1)
+	v := p.runReuse(r, i, r.EditDelta, r.EditShift, len(p.edits)-1)
 	r.T = r.T + 1
 	return v, true
 }

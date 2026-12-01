@@ -1664,15 +1664,15 @@ host op memo.applied(e Entry) int
   contract:
     // Returns the number of edits that entry e accounts for.
 
-host op memo.advance(e Entry, from int, examined int, shift int, shifted bool, applied int)
+host op memo.advance(e Entry, from int, examined int, shift int, shifted bool, applied int, valueShift int)
   component memo
   writes memo
   features document
   cost <= 0
   contract:
     // Records that entry e accounts for the first applied edits: its examined input is [from, examined),
-    // its position, its end and the far position of its expectations move by shift, the shift of its value
-    // grows by shift, and shifted tells whether its value has to move.
+    // its position, its end and the far position of its expectations move by shift offsets, the shift of its
+    // value grows by valueShift positions, and shifted tells whether its value has to move.
 
 host op edit.count(log EditLog) int
   component memo
@@ -1708,7 +1708,17 @@ host op edit.delta(log EditLog, i int) int
   features document
   cost <= 0
   contract:
-    // Returns how many units longer the replacement of edit i is than the input it replaced.
+    // Returns how many offsets longer the replacement of edit i is than the input it replaced.
+  requires:
+    // 0 <= i < edit.count(log).
+
+host op edit.shift(log EditLog, i int) int
+  component memo
+  reads memo
+  features document
+  cost <= 0
+  contract:
+    // Returns how many position units longer the replacement of edit i is than the input it replaced: the shift of the values after it, which is edit.delta where offsets are positions.
   requires:
     // 0 <= i < edit.count(log).
 
@@ -1822,18 +1832,18 @@ host op run.oldKept(r Run, i int) ExpKept
   requires:
     // 0 <= i < run.oldCount(r).
 
-host op run.take(r Run, i int, shift int, gen int) Value
+host op run.take(r Run, i int, shift int, valueShift int, gen int) Value
   component runs
   reads runs, host
   writes runs
   features document
   cost <= 0
   contract:
-    // Moves the old element i of r by shift: its positions, examined input and far position, and the nodes of
-    // its value, which the parse that recorded it made when the Document had had gen edits (doc.move). Returns
-    // its value. With shift 0 it changes nothing.
+    // Moves the old element i of r: its positions, examined input and far position by shift offsets, and the
+    // nodes of its value, which the parse that recorded it made when the Document had had gen edits, by
+    // valueShift positions (doc.move). Returns its value. With both 0 it changes nothing.
   requires:
-    // 0 <= i < run.oldCount(r); shift is 0 unless r is shiftable.
+    // 0 <= i < run.oldCount(r); valueShift is 0 unless r is shiftable.
 
 host op run.resumed()
   component runs
@@ -2036,7 +2046,7 @@ host op run.editDelta(r Run) int
   features document
   cost <= 0
   contract:
-    // Returns the field editDelta of the run r: How many units longer the replacement of the edit is than what it replaced; 0 when the old run is of this text.
+    // Returns the field editDelta of the run r: How many offsets longer the replacement of the edit is than what it replaced; 0 when the old run is of this text.
 
 host op run.setEditDelta(r Run, x int)
   component runs
@@ -2046,6 +2056,23 @@ host op run.setEditDelta(r Run, x int)
   cost <= 0
   contract:
     // Sets the field editDelta of the run r to x.
+
+host op run.editShift(r Run) int
+  component runs
+  reads runs
+  features document
+  cost <= 0
+  contract:
+    // Returns the field editShift of the run r: How many position units longer the replacement of the edit is than what it replaced, the shift of the values after it; 0 when the old run is of this text.
+
+host op run.setEditShift(r Run, x int)
+  component runs
+  reads runs
+  writes runs
+  features document
+  cost <= 0
+  contract:
+    // Sets the field editShift of the run r to x.
 
 host op run.prefixed(r Run) bool
   component runs

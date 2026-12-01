@@ -52,11 +52,14 @@ func (p *TParser) runTakeLast(r *TRunState, at, gen int) bool {
 	return takeLast(p.tlastRuns, r, at, gen)
 }
 
-// runTake is run.take: it moves the old element i of r by shift, its value by copy (TMove).
-func (p *TParser) runTake(r *TRunState, i, shift, _ int) any {
+// runTake is run.take: it moves the old element i of r by shift offsets, its value by copy (TMove)
+// by valueShift positions.
+func (p *TParser) runTake(r *TRunState, i, shift, valueShift, _ int) any {
 	el := &r.old[i]
+	if valueShift != 0 {
+		el.v = p.tmove(el.v, valueShift)
+	}
 	if shift != 0 {
-		el.v = p.tmove(el.v, shift)
 		el.shift(shift)
 	}
 	return el.v
