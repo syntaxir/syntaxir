@@ -1,6 +1,7 @@
 # 083. Fewer Evaluations at Equal Units
 
-- **Status**: Accepted
+- **Status**: Partially Implemented: Mechanisms A and C are implemented; Mechanism B was prototyped, gained nothing
+  measurable and is not implemented
 - **Author**: @ornew
 - **Date**: 2026-11-30
 
@@ -353,6 +354,8 @@ hold, and turned off by `-no-opt`:
 | `shared-calls` | build | Mechanism B: shared leading calls |
 | `direct-left-calls` | build | Mechanism C: direct answers in direct left recursion |
 
+`shared-calls` is not registered: Mechanism B is not implemented (Measured Results).
+
 Mechanism A is a Core pass: it marks the alternatives that have a guard through trivia in Core IR, as the pass
 `guards` marks first characters, and each backend lowers the skip. Every Flow table holds the skip as the one
 operation `flow.triviaSkips`, whose immediate carries the calls of the chain, the class, the scan site of the
@@ -427,6 +430,24 @@ below 4.3 ms, a cut of more than half. So both parts need work:
       under the same equivalence;
     - avoiding the intermediate values of growth steps;
     - fast paths of the generated call protocol.
+
+## Measured Results
+
+A timing window on 2026-12-01 measured the mechanisms on the generated parsers, each against its base in the same
+window.
+
+- **Mechanisms A and C**, as implemented ([trivia guards](../../optimizations/logs/169-the-trivia-guards-setting.md),
+  [direct left calls](../../optimizations/logs/168-the-direct-left-calls-setting.md)), 8 rounds: `Parse` and
+  `Recognize` of the left-recursive calculator are 5–9% faster on the bytecode machine, the closure engine and
+  generated Go. CSV, JSON, Minilang and XML stay within ±1.3%, which is noise. The estimate of 5–15% holds at its
+  low end.
+- **Mechanism B**, as a hand-edited prototype of the generated calculator parser, the library and the closure engine,
+  20 rounds with an A/A control within 1.2%: generated `Recognize` on left recursion 2.0% faster and generated `Parse`
+  with a tree 3.0% faster, against generated `Parse` with a tree on CSV 2.5% slower and the closure engine on left
+  recursion 1.2% slower. Every other row was within noise. Its gate was a clear gain on the closure engine or on
+  untyped generated Go with no typed regression, and it failed. The prototype gave the same results as the plain
+  evaluation on the calculator and CSV. Mechanism B is not implemented. The code is kept as the tag
+  [`attempt/go-parse-shared-calls`](https://github.com/syntaxir/syntaxir/tree/attempt/go-parse-shared-calls).
 
 ## Decisions
 
@@ -504,7 +525,7 @@ They give about 5–15% of the left-recursion parse. The target stays at 2.0.
 2. **Mechanism C** on the engine and generated Go, with the run-time fallback, and its setting. It affects the most
    calls of the left-recursion workload.
 3. **Mechanism A** after the specification change of decision 1, on every backend with guards.
-4. **Mechanism B** on every backend.
+4. **Mechanism B** on every backend. Its prototype failed its gate (Measured Results), so it is not implemented.
 5. **Specification, record 076 and the optimization catalog** updated with each step. Measurements in the
    optimization log of each setting.
 

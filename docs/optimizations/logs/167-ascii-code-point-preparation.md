@@ -27,6 +27,16 @@ points in place (`p.In`) in its literal tests and scan loops; without the
 buffer every such read would fall to a library call, so that variant needs
 the printers to read bytes and is a separate decision.
 
+That variant, an ASCII view in which generated Go reads an all-ASCII input
+as bytes in place, was prototyped and rejected. It needs a scan of the
+whole input before the parse to know that the input is all ASCII. One
+character outside ASCII wastes that scan and turns the gain off, and every
+printed read needs a second path for the view. Its gain did not justify that
+complexity. The code is kept as the tag
+[`attempt/recognize-ascii-view`](https://github.com/syntaxir/syntaxir/tree/attempt/recognize-ascii-view).
+The widening above adds neither a scan nor a printed path: it uses the
+count that the preparation already makes.
+
 ## Reproduction
 
 ```sh
