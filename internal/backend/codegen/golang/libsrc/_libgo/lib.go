@@ -1009,13 +1009,9 @@ type Parser struct {
 	// Src is the input, read in place: the position and every place the parse keeps (marks, memo
 	// keys, records, the farthest failure, examined ends) are byte offsets into it. In the Bytes unit
 	// an offset is its position; in code points the parse converts the offsets that it reports
-	// (positions, pos_index.go). Src is empty in a stream, which reads its window, and in a parse of a
-	// Document in code points, which reads In.
+	// (positions, pos_index.go). Src is empty in a stream, which reads its window.
 	Src string
-	// In holds the code points of the text of a Document in code points (document_text.go), which a
-	// parse of it reads: its offsets are positions.
-	In []rune
-	n  int // input length in offsets
+	n   int // input length in offsets
 	// WideMask is -1 in the Bytes unit and 0 in code points, so that a character of size bytes is
 	// 1 + (size-1)&WideMask units wide in the position unit (width), without a branch.
 	WideMask int
@@ -1138,11 +1134,10 @@ type documentState struct {
 	root *Rule
 	text string
 	unit sxirinput.PositionUnit
-	// The text in CodePoints (document_text.go): in holds its code points, which a parse reads
-	// (Parser.In), and chunks its pieces, which give token text; an edit splices both, so that neither
-	// an edit nor a parse decodes or copies the whole text. text then caches the whole text, as
-	// Document.Text returns it, while textOK. All are empty in Bytes, where text is the text.
-	in        []rune
+	// The text (document_text.go): chunks, which give token text, of length units in the position
+	// unit; an edit rebuilds the chunks it touches, so that no edit copies the whole text. text then
+	// caches the whole text, which a parse reads and Document.Text returns, while textOK.
+	length    int
 	chunks    []docChunk
 	lastChunk int
 	// offsLen counts the offsets of the chunks, which a parse counts with the code points as its
@@ -2156,7 +2151,7 @@ func (p *Parser) SetCapture(slot int, v *sxirvalue.Node) {
 
 // setSource makes s the input of p in the position unit u, read in place.
 func (p *Parser) setSource(s string, u sxirinput.PositionUnit) {
-	p.unit, p.Src, p.n, p.In, p.dec, p.decInv = u, s, len(s), p.In[:0], "", p.decInv[:0]
+	p.unit, p.Src, p.n, p.dec, p.decInv = u, s, len(s), "", p.decInv[:0]
 	if u == sxirinput.Bytes {
 		p.WideMask, p.posFast = -1, math.MaxInt
 		return
@@ -2166,16 +2161,11 @@ func (p *Parser) setSource(s string, u sxirinput.PositionUnit) {
 	p.posFast = p.idx.ascii
 }
 
-// useDocumentInput sets the input of p, a parser of the Document d, to the text of d as d keeps it
-// (document_text.go): a parse of a Document decodes nothing. The parse only reads it; the next edit
-// splices it.
+// useDocumentInput sets the input of p, a parser of the Document d, to the text of d, read in place:
+// in CodePoints the chunks joined once after an edit, normalized UTF-8, of which Text takes token
+// text from the chunks (documentState.textOf).
 func (p *Parser) useDocumentInput(d *documentState) {
-	if d.unit == sxirinput.Bytes {
-		p.setSource(d.text, sxirinput.Bytes)
-		return
-	}
-	// Text takes token text from the chunks of d (documentState.textOf).
-	p.unit, p.Src, p.In, p.n, p.WideMask, p.posFast = d.unit, "", d.in, len(d.in), 0, math.MaxInt
+	p.setSource(d.currentText(), d.unit)
 }
 
 // position returns the position of the offset off, a character boundary of the input or its end.
@@ -2207,7 +2197,8 @@ func (p *Parser) positionSlow(off int) int {
 	return n
 }
 
-// offsetOf returns the offset of the position pos, at most the length of the input in its unit.
+// offsetOf returns the offset of the position pos, the inverse of position: a position past the end
+// of the input is as far past the end of its offsets.
 func (p *Parser) offsetOf(pos int) int {
 	if pos < p.posFast {
 		return pos
@@ -2217,6 +2208,9 @@ func (p *Parser) offsetOf(pos int) int {
 	}
 	off := p.idx.offset(pos)
 	p.posFast = p.idx.ascii
+	if off == len(p.Src) && pos > p.idx.chars {
+		off += pos - p.idx.chars
+	}
 	return off
 }
 
@@ -2252,10 +2246,6 @@ func (p *Parser) Peek() (rune, int, bool) {
 		p.documentTouch(p.Pos + 1)
 		return 0, 0, false
 	}
-	if len(p.In) != 0 {
-		p.documentTouch(p.Pos + 1)
-		return p.In[p.Pos], 1, true
-	}
 	if c := p.Src[p.Pos]; c < utf8.RuneSelf {
 		p.documentTouch(p.Pos + 1)
 		return rune(c), 1, true
@@ -2286,9 +2276,6 @@ func (p *Parser) PeekOrdinary() (rune, int, bool) {
 	}
 	if p.Pos >= p.n {
 		return 0, 0, false
-	}
-	if len(p.In) != 0 {
-		return p.In[p.Pos], 1, true
 	}
 	if c := p.Src[p.Pos]; c < utf8.RuneSelf {
 		return rune(c), 1, true
@@ -2410,9 +2397,6 @@ func (p *Parser) decodeChar() (r rune, size, end int, ok bool) {
 	if p.Pos >= p.n {
 		return 0, 0, p.Pos + 1, false
 	}
-	if len(p.In) != 0 {
-		return p.In[p.Pos], 1, p.Pos + 1, true
-	}
 	if c := p.Src[p.Pos]; c < utf8.RuneSelf {
 		return rune(c), 1, p.Pos + 1, true
 	}
@@ -2420,13 +2404,11 @@ func (p *Parser) decodeChar() (r rune, size, end int, ok bool) {
 	return r, size, decodedEnd(p.Src[p.Pos:], p.Pos, size), true
 }
 
-// bytesInput reports whether the parse reads UTF-8 bytes: in place, or from the window of a stream
-// in Bytes; otherwise it reads code points (In, or the window of a stream in code points).
+// bytesInput reports whether the parse compares characters byte by byte: in place, or in the window
+// of a stream in Bytes. A stream in code points decodes each character (decodeChar), so that it loads
+// its window by characters.
 func (p *Parser) bytesInput() bool {
-	if p.Stream != nil {
-		return p.unit == sxirinput.Bytes
-	}
-	return len(p.In) == 0
+	return p.Stream == nil || p.unit == sxirinput.Bytes
 }
 
 // inputByte returns the byte at offset i of a byte input (bytesInput), loading a stream up to it,
@@ -2498,21 +2480,18 @@ func (p *Parser) Text(start, end int) string {
 	if p.Stream != nil {
 		return p.streamText(start, end)
 	}
-	if len(p.In) == 0 {
-		if end <= p.posFast || p.idx.valid(start, end) {
-			return p.Src[start:end]
-		}
-		return p.decodedText(start, end)
-	}
 	if d := p.Document; d != nil && d.chunks != nil {
 		s, copied := d.textOf(start, end)
 		if copied {
-			// Text across chunks is copied, as detachedText copies it.
+			// Text across chunks is copied, as a decoded text is.
 			p.chargeValueBytes(len(s))
 		}
 		return s
 	}
-	return p.detachedText(start, end)
+	if end <= p.posFast || p.idx.valid(start, end) {
+		return p.Src[start:end]
+	}
+	return p.decodedText(start, end)
 }
 
 type fatal struct{ err error }
@@ -2543,7 +2522,7 @@ func (p *Parser) MakeError(pos int, expected []ExpID) *sxirvalue.SyntaxError {
 	if p.lines == nil {
 		p.lines = append(p.lines, 0)
 		for i := 0; i < p.n; i++ {
-			if len(p.In) != 0 && p.In[i] == '\n' || len(p.In) == 0 && p.Src[i] == '\n' {
+			if p.Src[i] == '\n' {
 				p.lines = append(p.lines, i+1)
 			}
 		}
@@ -2945,25 +2924,13 @@ func (p *Parser) MatchLiteral(rs []rune, text string, desc ExpID, build bool) (*
 		return p.streamMatchLiteral(rs, text, desc, build)
 	}
 	start := p.Pos
-	if len(p.In) == 0 {
-		if !p.hasLiteralPrefix(text) {
-			if p.track {
-				p.documentTouchLiteral(text)
-			}
-			return p.matchReplacementLiteral(rs, text, desc, build)
+	if !p.hasLiteralPrefix(text) {
+		if p.track {
+			p.documentTouchLiteral(text)
 		}
-		p.Pos += len(text)
-	} else {
-		for _, r := range rs {
-			if p.Pos >= p.n || p.In[p.Pos] != r {
-				p.documentTouch(p.Pos + 1)
-				p.Expect(start, desc)
-				p.Pos = start
-				return nil, false
-			}
-			p.Pos++
-		}
+		return p.matchReplacementLiteral(rs, text, desc, build)
 	}
+	p.Pos += len(text)
 	p.documentTouch(p.Pos)
 	if !build {
 		return nil, true
@@ -3046,21 +3013,10 @@ func (p *Parser) MatchLiteralOrdinary(rs []rune, text string, desc ExpID, build 
 		return p.streamMatchLiteral(rs, text, desc, build)
 	}
 	start := p.Pos
-	if len(p.In) == 0 {
-		if !strings.HasPrefix(p.Src[p.Pos:], text) {
-			return p.matchReplacementLiteral(rs, text, desc, build)
-		}
-		p.Pos += len(text)
-	} else {
-		for _, r := range rs {
-			if p.Pos >= p.n || p.In[p.Pos] != r {
-				p.Expect(start, desc)
-				p.Pos = start
-				return nil, false
-			}
-			p.Pos++
-		}
+	if !strings.HasPrefix(p.Src[p.Pos:], text) {
+		return p.matchReplacementLiteral(rs, text, desc, build)
 	}
+	p.Pos += len(text)
 	if !build {
 		return nil, true
 	}
@@ -3112,10 +3068,7 @@ func (p *Parser) AtLineStart() bool {
 	if p.Pos == 0 {
 		return true
 	}
-	if len(p.In) == 0 {
-		return p.Src[p.Pos-1] == '\n'
-	}
-	return p.In[p.Pos-1] == '\n'
+	return p.Src[p.Pos-1] == '\n'
 }
 
 // AtLineStartOrdinary is AtLineStart in an ordinary parse.
@@ -3126,10 +3079,7 @@ func (p *Parser) AtLineStartOrdinary() bool {
 	if p.Pos == 0 {
 		return true
 	}
-	if len(p.In) == 0 {
-		return p.Src[p.Pos-1] == '\n'
-	}
-	return p.In[p.Pos-1] == '\n'
+	return p.Src[p.Pos-1] == '\n'
 }
 
 // AtLineEndOrdinary is AtLineEnd in an ordinary parse.
@@ -3189,10 +3139,7 @@ func (p *Parser) AtLineStartBatch() bool {
 	if p.Pos == 0 {
 		return true
 	}
-	if len(p.In) == 0 {
-		return p.Src[p.Pos-1] == '\n'
-	}
-	return p.In[p.Pos-1] == '\n'
+	return p.Src[p.Pos-1] == '\n'
 }
 
 // AtLineStartBatchOrdinary is AtLineStartBatch in an ordinary parse.
@@ -3200,10 +3147,7 @@ func (p *Parser) AtLineStartBatchOrdinary() bool {
 	if p.Pos == 0 {
 		return true
 	}
-	if len(p.In) == 0 {
-		return p.Src[p.Pos-1] == '\n'
-	}
-	return p.In[p.Pos-1] == '\n'
+	return p.Src[p.Pos-1] == '\n'
 }
 
 // --- Attributes ---

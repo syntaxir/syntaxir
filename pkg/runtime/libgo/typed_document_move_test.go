@@ -72,7 +72,7 @@ func TestTypedMoveSharing(t *testing.T) {
 		}
 	}
 	run := &TRunState{old: []runElemOf[any]{{start: 1, end: 4, v: list}}}
-	element := p.runTake(run, 0, shift, 0)
+	element := p.runTake(run, 0, shift, shift, 0)
 
 	cp, cl, cm := entries[0].val.(*movePair), entries[1].val.(*TSeq), entries[2].val.(*TMatch)
 	switch {

@@ -74,6 +74,7 @@ type RunState struct {
 	Prefixed                      bool
 	Count                         int
 	EditStart, EditEnd, EditDelta int
+	EditShift                     int
 	// The run is Old[:K], then the new elements Mid, then Old[J:J+T] (the elements after the edit,
 	// moved), then the new elements Post.
 	K, J, T int
@@ -125,11 +126,14 @@ func (p *Parser) runTakeLast(r *RunState, at, gen int) bool {
 	return true
 }
 
-// runTake is run.take: it moves the old element i of r by shift, its value made in the generation gen.
-func (p *Parser) runTake(r *RunState, i, shift, gen int) *value.Node {
+// runTake is run.take: it moves the old element i of r by shift, and its value, made in the generation
+// gen, by valueShift, which is shift since the engine's offsets are its positions.
+func (p *Parser) runTake(r *RunState, i, shift, valueShift, gen int) *value.Node {
 	el := &r.Old[i]
+	if valueShift != 0 {
+		el.V = p.moveValue(el.V, valueShift, uint32(gen))
+	}
 	if shift != 0 {
-		el.V = p.moveValue(el.V, shift, uint32(gen))
 		el.Start += shift
 		el.end += shift
 		el.From += shift

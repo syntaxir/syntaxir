@@ -76,7 +76,7 @@ func TestPosIndex(t *testing.T) {
 		strings.Repeat("a", 64*70) + "é",
 		strings.Repeat("a", 64*70) + "\xff" + strings.Repeat("a", 64*3),
 		strings.Repeat("日", 1000),
-		strings.Repeat("x\xe6\x97", 100),         // truncated sequences
+		strings.Repeat("x\xe6\x97", 100),           // truncated sequences
 		strings.Repeat("\xc0\xaf\xed\xa0\x80", 50), // overlong form and a surrogate encoding
 		strings.Repeat("é", 32) + strings.Repeat("a", 64*80) + strings.Repeat("é", 32),
 	}

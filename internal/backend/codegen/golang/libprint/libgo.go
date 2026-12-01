@@ -645,8 +645,8 @@ func goTarget(s goSpec) *print.Target {
 		case "memo.applied":
 			return "int(" + a[0] + ".vgen)"
 		case "memo.advance":
-			s := fmt.Sprintf("%[1]s.end += int32(%[4]s)\n%[1]s.from, %[1]s.examined = int32(%[2]s), uint32(%[3]s)\n%[1]s.far += int32(%[4]s)\n%[1]s.shift += int32(%[4]s)\n%[1]s.vgen = uint32(%[5]s)",
-				a[0], a[1], a[2], a[3], a[5])
+			s := fmt.Sprintf("%[1]s.end += int32(%[4]s)\n%[1]s.from, %[1]s.examined = int32(%[2]s), uint32(%[3]s)\n%[1]s.far += int32(%[4]s)\n%[1]s.shift += int32(%[6]s)\n%[1]s.vgen = uint32(%[5]s)",
+				a[0], a[1], a[2], a[3], a[5], a[6])
 			if typed {
 				// The shifted flag of the typed library is the shift's (memo.shifted): it does not record it.
 				return s
@@ -654,12 +654,9 @@ func goTarget(s goSpec) *print.Target {
 			return s + fmt.Sprintf("\n%s.shifted = %s", a[0], a[4])
 		case "edit.count":
 			return "len(" + a[0] + ")"
-		case "edit.start":
-			return a[0] + "[" + a[1] + "].start"
-		case "edit.end":
-			return a[0] + "[" + a[1] + "].end"
-		case "edit.delta":
-			return a[0] + "[" + a[1] + "].delta"
+		case "edit.start", "edit.end", "edit.delta", "edit.shift":
+			// The fields of an edit are int32, as the input is at most 2^31-1 bytes long.
+			return "int(" + a[0] + "[" + a[1] + "]." + strings.TrimPrefix(c.Callee, "edit.") + ")"
 		case "obs.active":
 			return "p.Observation != nil"
 		case "doc.active":

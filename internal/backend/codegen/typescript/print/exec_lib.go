@@ -1105,12 +1105,15 @@ var tsDocTarget = func() *Target {
 			return a[0] + "!.vgen"
 		case "memo.advance":
 			// The shifted argument is not stored: memo.shifted reads it from the shift of the value.
-			return fmt.Sprintf("%[1]s!.pos += %[4]s;\n%[1]s!.end += %[4]s;\n%[1]s!.from = %[2]s;\n%[1]s!.examined = %[3]s;\n%[1]s!.far += %[4]s;\n%[1]s!.shift += %[4]s;\n%[1]s!.vgen = %[5]s",
-				a[0], a[1], a[2], a[3], a[5])
+			return fmt.Sprintf("%[1]s!.pos += %[4]s;\n%[1]s!.end += %[4]s;\n%[1]s!.from = %[2]s;\n%[1]s!.examined = %[3]s;\n%[1]s!.far += %[4]s;\n%[1]s!.shift += %[6]s;\n%[1]s!.vgen = %[5]s",
+				a[0], a[1], a[2], a[3], a[5], a[6])
 		case "edit.count":
 			return a[0] + ".length"
 		case "edit.start", "edit.end", "edit.delta":
 			return a[0] + "[" + a[1] + "]!." + strings.TrimPrefix(c.Callee, "edit.")
+		case "edit.shift":
+			// The offsets of a TypeScript Document are its positions, so an edit shifts both alike.
+			return a[0] + "[" + a[1] + "]!.delta"
 		}
 		if s, ok := tsRunOp(c.Callee, a); ok {
 			return s
@@ -1154,7 +1157,7 @@ var tsObsTarget = func() *Target {
 			return fmt.Sprintf("%s.examined = %s", a[0], a[2])
 		case "doc.touchFrom", "doc.low", "doc.reused", "doc.evaluated", "doc.move", "memo.before", "memo.pin",
 			"memo.seed", "memo.from", "memo.pinned", "memo.shifted", "memo.applied", "memo.advance",
-			"edit.count", "edit.start", "edit.end", "edit.delta":
+			"edit.count", "edit.start", "edit.end", "edit.delta", "edit.shift":
 			panic("tsgen: the Document operation " + c.Callee + " in a method of an observed parse")
 		}
 		return tsDocTarget.Op(c, a)
