@@ -78,7 +78,7 @@ func r() {
     $pos = x1
     block L4 {
       if flow.hasLit(["c"]) {
-        flow.advance(1)
+        flow.advanceLit(["c"])
       } else {
         if _, ok = flow.matchLit(["c"]); !ok {
           exit L4

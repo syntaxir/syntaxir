@@ -634,7 +634,7 @@ func tailWork(edits []DocEdit, gen uint32, v *value.Node) uint64 {
 	p := docParser()
 	p.Edits, p.Gen = edits, gen
 	ed := edits[gen-1]
-	r := RunState{Old: oldRun(1, nil), J: 0, Max: -1, EditStart: ed.Start, EditEnd: ed.End, EditDelta: ed.Delta}
+	r := RunState{Old: oldRun(1, nil), J: 0, Max: -1, EditStart: ed.Start, EditEnd: ed.End, EditDelta: ed.Delta, EditShift: ed.Delta}
 	r.Old[0].V = v
 	doc := p.Control.Doc
 	p.RunTail(&r)
@@ -648,7 +648,7 @@ func TestRunOperationsChargeNoEvent(t *testing.T) {
 	t.Parallel()
 	exp := []ExpID{1, 2, 3}
 	run := func(old []RunElem, e DocEdit) RunState {
-		return RunState{Old: old, J: -1, Max: -1, EditStart: e.Start, EditEnd: e.End, EditDelta: e.Delta}
+		return RunState{Old: old, J: -1, Max: -1, EditStart: e.Start, EditEnd: e.End, EditDelta: e.Delta, EditShift: e.Delta}
 	}
 	t.Run("run.start and run.begin", func(t *testing.T) {
 		p := docParser()

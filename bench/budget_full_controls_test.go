@@ -33,7 +33,7 @@ func fullProbe[N, A, O any](parse func(string, ...O) (N, error), ast func(string
 }
 
 func fullGeneratedProbes() map[string]fullGeneratedProbe {
-	return map[string]fullGeneratedProbe{
+	probes := map[string]fullGeneratedProbe{
 		"JSON": fullProbe(gjson.Parse, gjson.ParseValue, gjson.Recognize, func(b, c bool) []gjson.ParseOption {
 			u := gjson.CodePoints
 			if b {
@@ -148,6 +148,9 @@ func fullGeneratedProbes() map[string]fullGeneratedProbe {
 			return o
 		}),
 	}
+	// JSON_CJK is another input of the JSON grammar.
+	probes["JSON_CJK"] = probes["JSON"]
+	return probes
 }
 
 func fullDiagnostics(t *testing.T, err error, recovered bool) string {
@@ -238,7 +241,10 @@ func TestControlledFullWorkloads(t *testing.T) {
 					})
 				}
 			}
-			g := probes[w.name]
+			g, ok := probes[w.name]
+			if !ok {
+				t.Fatalf("no generated probe for the workload %s", w.name)
+			}
 			for _, bytes := range []bool{false, true} {
 				a, ae := g.parse(input, bytes, false)
 				b, be := g.parse(input, bytes, true)
