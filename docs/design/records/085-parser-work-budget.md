@@ -19,7 +19,8 @@ budget for each part, and names the work on the parser's own code that each work
 - **Left recursion:** rule calls charged in bulk where their events are fixed (record 086), and leaf rules inlined.
   A call protocol printed for each rule was prototyped and gained nothing measurable.
 - **Operators Rule:** the operator selection of the longest match, and its expectations; and, beyond this record,
-  the terminals that the longest match discards (record 087, to be written).
+  the operator matches that the enclosing levels repeat and the terminals that they build again ([record
+  087](087-operator-terminals-and-selection.md)).
 - **CSV:** the preparation of the input, and the scans of the fields.
 
 Every mechanism keeps the [compute units](../../../spec/runtime/parsing.md#compute-units) of the plain evaluation, by
@@ -218,11 +219,12 @@ The tree shares measured here are 35% of `Parse` on left recursion, 34% on the O
 
 - **Left recursion:** about 4.3–7.6 ms, or 2.0–3.5 times `go/parser`. 2.0 is reached only at the favorable end of
   the bulk charges and of record 084. Record 086 sets the bulk charges' own budget to reach it.
-- **Operators Rule:** about 3.9–5.2 ms, or 1.8–2.4 times. Reaching 2.0 also needs the operator terminals of the
-  candidates that the longest match discards to stop being built: about 18,000 of its nodes are built and dropped.
-  Record 084 keeps discarded nodes out of its scope, so record 087 on lazy operator terminals, to be written, takes it
-  up: the terminal of a candidate is built only once the candidate is kept, with the units of the plain evaluation.
-  It is in this year's plan.
+- **Operators Rule:** about 3.9–5.2 ms, or 1.8–2.4 times. Reaching 2.0 also needs the parse to stop building
+  operator terminals that it drops: 16,246 of its string nodes are built and dropped. They are not candidates that
+  the longest match discards. Each is the operator after the end of a right operand, which the inner level matches
+  and refuses by its binding level, and which the enclosing level matches again and applies. Record 084 keeps dropped
+  nodes out of its scope, so [record 087](087-operator-terminals-and-selection.md) takes them up, with the repeated
+  matches that cause them. It is in this year's plan.
 - **CSV:** about 1.3–1.9 ms, or 1.6–2.3 times `encoding/csv`. It reaches 2.0 only if record 084 brings the tree
   under about 0.6–0.8 ms.
 
@@ -243,8 +245,8 @@ this year's plan, and left recursion keeps the target of 2.0.
   3. inlining of leaf rules;
   4. bulk charges (record 086), implemented after Mechanism C of record 083 is measured. Its design proceeds in
      parallel from now, and its sizing waits for that measurement;
-  5. alongside, the workload levers: operator selection and lazy operator terminals (record 087) for the Operators
-     Rule, and input preparation and field scans for CSV.
+  5. alongside, the workload levers: operator selection, terminals built on application and the repeated matches
+     carried to the enclosing levels (record 087) for the Operators Rule, and input preparation and field scans for CSV.
 
   The order runs from the smallest proof obligation to the largest, and each step is measured before the next.
 - **Rejected:** implementing bulk charges before Mechanism C is measured. It would size the largest proof without

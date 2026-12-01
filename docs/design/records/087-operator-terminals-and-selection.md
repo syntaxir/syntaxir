@@ -8,8 +8,7 @@
 
 On the benchmark input of 20,000 terms, the generated Go `Parse` of the calculator written as an Operators Rule
 (`examples/calculator/calc.sxir`) builds 58,684 string nodes and keeps 42,438. The 16,246 that it drops are all
-operator terminals. Record 085 assumed they came from candidates that the longest match tries and discards. They do
-not. Each is the operator after the end of a right operand. The inner level matches it, refuses it by its binding
+operator terminals, and none is a candidate that the longest match tries and discards. Each is the operator after the end of a right operand. The inner level matches it, refuses it by its binding
 level, and backtracks. The enclosing level then evaluates the `skip` and every operator part at the same position
 again, and gets the same match. A third of the longest matches that follow an operand are such refused repeats.
 With the repeats that found no operator, 46% of those matches repeat one that an inner level made, and four of every
@@ -121,8 +120,7 @@ backend runs the one form that the front end gives it.
 
 - Record 084 shrinks the nodes that the parse keeps. It leaves the dropped nodes out of its scope. Mechanisms A and
   B remove them.
-- Record 085 names this record as the lever of the Operators Rule. Its count of about 18,000 discarded nodes was
-  close (16,246 here), but their cause is the repeated match, not the longest match's candidates. Record 085's
+- Record 085 names this record as the lever of the Operators Rule, with the count of dropped nodes measured here. Record 085's
   operator selection is mechanism C here. The repeated matches are a lever that record 085 did not name; mechanism B
   takes it up.
 - The cost contract already states the repeated matches. The Operators Rule paragraph of [Expressions That Repeat
