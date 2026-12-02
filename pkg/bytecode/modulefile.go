@@ -218,6 +218,7 @@ func (w *Encoder) flowImm(k FlowImm, v any) {
 		w.Int(x.Rule)
 		w.Int(x.Level)
 		w.Bool(x.Left)
+		w.Bool(x.Commit)
 	case FlowImmClass, FlowImmAnchor:
 		x, ok := v.(int)
 		if !ok {
@@ -268,6 +269,13 @@ func (w *Encoder) flowImm(k FlowImm, v any) {
 		}
 		w.Int(x.Site)
 		w.flowImm(FlowImmStr, x.Text)
+	case FlowImmKeep:
+		x, ok := v.(FlowKeepOf)
+		if !ok {
+			bad()
+		}
+		w.Int(x.UTF8)
+		w.Int(x.UTF16)
 	case FlowImmTrivia:
 		x, ok := v.(FlowTriviaOf)
 		if !ok {
@@ -648,7 +656,7 @@ func (r *Decoder) flowImm(k FlowImm) any {
 	case FlowImmExpect:
 		return FlowExpectOf{Exp: int(r.int32()), Message: r.Bool()}
 	case FlowImmCall:
-		return FlowCallOf{Rule: int(r.int32()), Level: int(r.int32()), Left: r.Bool()}
+		return FlowCallOf{Rule: int(r.int32()), Level: int(r.int32()), Left: r.Bool(), Commit: r.Bool()}
 	case FlowImmClass, FlowImmAnchor:
 		return int(r.int32())
 	case FlowImmLit:
@@ -671,6 +679,8 @@ func (r *Decoder) flowImm(k FlowImm) any {
 		x := FlowInsertionOf{Site: int(r.int32())}
 		x.Text = r.flowImm(FlowImmStr).(int)
 		return x
+	case FlowImmKeep:
+		return FlowKeepOf{UTF8: int(r.int32()), UTF16: int(r.int32())}
 	case FlowImmTrivia:
 		x := FlowTriviaOf{Calls: int(r.int32()), Depth: int(r.int32())}
 		x.Scan = r.flowImm(FlowImmClassTest).(FlowClassTestOf)
@@ -1192,12 +1202,18 @@ func validateFlow(m *Module, slots int, f *Flow) error {
 		if err := validateFlowImm(m, slots, s.Imm, in.Imm); err != nil {
 			return fmt.Errorf("%v at %d: %w", in.Op, pc, err)
 		}
+		if c, ok := in.Imm.(FlowCallOf); ok && (in.Op == FlowCallIf || in.Op == FlowCallJumpIf) && !c.Commit {
+			return fmt.Errorf("%v at %d guards a call that is not committed", in.Op, pc)
+		}
 	}
 	if regs := f.Unassigned(); len(regs) > 0 {
 		return fmt.Errorf("register %d may be read before it is written", regs[0])
 	}
 	if pc, ok := f.RestoreAcrossCommit(); ok {
-		return fmt.Errorf("%v at %d may restore a state saved before an EMITSTREAM", f.Code[pc].Op, pc)
+		return fmt.Errorf("%v at %d may restore a state saved before a commit", f.Code[pc].Op, pc)
+	}
+	if pc, ok := f.UnguardedCommit(); ok {
+		return fmt.Errorf("%v at %d reads a guard that no MINREACHED wrote", f.Code[pc].Op, pc)
 	}
 	if pc, ok := f.UnboundedCycle(); ok {
 		return fmt.Errorf("%v at %d is on a cycle that no step bounds", f.Code[pc].Op, pc)
@@ -1361,6 +1377,11 @@ func validateFlowImm(m *Module, slots int, k FlowImm, v any) error {
 			return fmt.Errorf("invalid #missing site %d", x.Site)
 		}
 		return validateFlowImm(m, slots, FlowImmStr, x.Text)
+	case FlowImmKeep:
+		var x FlowKeepOf
+		if x, ok = v.(FlowKeepOf); ok && (x.UTF8 < 0 || x.UTF16 < 0) {
+			return fmt.Errorf("invalid kept offsets %d and %d", x.UTF8, x.UTF16)
+		}
 	case FlowImmTrivia:
 		var x FlowTriviaOf
 		if x, ok = v.(FlowTriviaOf); !ok {

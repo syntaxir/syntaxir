@@ -83,7 +83,7 @@ func newCallGraph(m *Module, sc *recScratch) callGraph {
 				return
 			}
 			for _, in := range fl.Code {
-				if c, ok := in.Imm.(FlowCallOf); ok && (in.Op == FlowCall || in.Op == FlowCallJump) {
+				if c, ok := in.Imm.(FlowCallOf); ok && in.Op.Calls() {
 					f(c.Rule)
 				}
 			}

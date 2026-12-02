@@ -109,6 +109,8 @@ type Parser struct {
 	// core is the state of the mechanisms the engine shares with the library of generated parsers
 	// (core.go): the record of recovered errors and the stream's progress in delivering them.
 	core
+	// readerCommits is the state of the commit points of a reader parse (BeginCommits).
+	readerCommits
 	Missing *MissingTokenState // invocation-local opt-in insertion accounting
 	// MissingLen is len(missing.path), or 0 without missing. It lives here so that mark and reset
 	// need no pointer chase or call on strict parses.
