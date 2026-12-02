@@ -40,46 +40,67 @@ func chunkSource() source { return source{chunks: true} }
 func sizedSource(r io.ReaderAt, size int64) source { return source{at: r, size: size} }
 
 // limits resolves the limits of a parse of src with the options o (state.ResolveLimits) and checks
-// its Input limit when its length is known. adaptive reports the budget of a reader of chunks.
-func (src source) limits(o ParseOptions) (runtime.Limits, bool, error) {
+// its Input limit when its length is known. adaptive reports the budget of a reader of chunks; lazy,
+// when not nil, counts the code points of a source with a size whose default budget is that of a
+// lower bound of them (BudgetControl.Lazy).
+func (src source) limits(o ParseOptions) (lim runtime.Limits, adaptive bool, lazy func() uint64, err error) {
 	switch {
 	case src.chunks:
 		lim, adaptive := state.ResolveLimits(o.Limits, 0, true)
-		return lim, adaptive, nil
+		return lim, adaptive, nil, nil
 	case src.at != nil:
-		n, err := src.units(o)
+		n, lazy, err := src.units(o)
 		if err != nil {
-			return runtime.Limits{}, false, err
+			return runtime.Limits{}, false, nil, err
 		}
 		lim, adaptive := state.ResolveLimits(o.Limits, n, false)
-		return lim, adaptive, state.CheckInputUnits(lim, n)
+		return lim, adaptive, lazy, state.CheckInputUnits(lim, n)
 	}
-	lim, adaptive := state.ResolveLimits(o.Limits, state.InputUnits(src.text, o.Unit), false)
-	return lim, adaptive, state.CheckInput(lim, src.text, o.Unit)
+	lim, adaptive = state.ResolveLimits(o.Limits, state.InputUnits(src.text, o.Unit), false)
+	return lim, adaptive, nil, state.CheckInput(lim, src.text, o.Unit)
 }
 
 // units returns the length of a source with a size in the unit of the parse, as far as the limits
 // of the parse need it: its size in bytes, which bounds its code points from above, unless the
-// Input limit or the default compute budget depends on the exact count, which it then counts over
-// the source as the string parse counts its input (state.CheckInput, state.InputUnits). A source
-// in code points whose UTF-8 is longer than the longest input of any parse fails before it is
-// counted.
-func (src source) units(o ParseOptions) (uint64, error) {
+// Input limit depends on the exact count, which it then counts over the source as the string parse
+// counts its input (state.CheckInput). Under the default compute budget, whose size depends on the
+// count, it returns a lower bound of the count and lazy, which counts the code points once the units
+// of the parse pass the budget of the bound (state.LazyBound), or the count itself in the reference
+// build. A source in code points whose UTF-8 is longer than the longest input of any parse fails
+// before it is counted.
+func (src source) units(o ParseOptions) (n uint64, lazy func() uint64, err error) {
 	if src.size < 0 {
-		return 0, fmt.Errorf("negative input size %d", src.size)
+		return 0, nil, fmt.Errorf("negative input size %d", src.size)
 	}
-	n := uint64(src.size)
+	n = uint64(src.size)
 	if o.Unit == input.Bytes {
-		return n, nil
+		return n, nil, nil
 	}
 	if n > limits.MaxInput {
-		return 0, &runtime.LimitError{Kind: runtime.LimitInput, Limit: limits.MaxInput, Requested: n, Encoding: "UTF-8"}
+		return 0, nil, &runtime.LimitError{Kind: runtime.LimitInput, Limit: limits.MaxInput, Requested: n, Encoding: "UTF-8"}
 	}
-	exactBudget := o.Limits.Compute == 0 && state.BudgetControlsEnabled && n > limits.DefaultBudgetFloor/limits.DefaultBudgetPerUnit
-	if n <= state.ResolveInput(o.Limits.Input) && !exactBudget {
-		return n, nil
+	if n > state.ResolveInput(o.Limits.Input) {
+		n, err = countCodePoints(o, src.at, src.size)
+		return n, nil, err
 	}
-	return countCodePoints(o, src.at, src.size)
+	if o.Limits.Compute != 0 || !state.BudgetControlsEnabled {
+		return n, nil, nil
+	}
+	lower, pending := state.LazyBound(n)
+	if !pending {
+		return lower, nil, nil
+	}
+	if !state.LazyInputCount {
+		n, err = countCodePoints(o, src.at, src.size)
+		return n, nil, err
+	}
+	return lower, func() uint64 {
+		n, err := countCodePoints(o, src.at, src.size)
+		if err != nil {
+			panic(state.Fatal{Err: err})
+		}
+		return n
+	}, nil
 }
 
 // countBlock is the size of the blocks in which countCodePoints reads a source.

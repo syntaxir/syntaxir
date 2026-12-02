@@ -27,6 +27,11 @@ type BudgetControl struct {
 	// Adaptive is set for a stream whose budget is the default: the budget follows the furthest
 	// position the parser has demanded from the stream (Demand).
 	Adaptive bool
+	// Lazy, when not nil, counts the input of a parse whose default budget is that of a lower bound of
+	// its length (LazyBound): the check that finds the units past the limit counts the input once, sets
+	// the default budget of the count and compares again, so that the decision and the LimitError are
+	// those of the exact budget (resolveLazy).
+	Lazy func() uint64
 
 	// Doc is the part of Used that only a Document parse reserves: its work on pending edits, entries,
 	// reused values and runs is not an event, so it is no part of the count against any Compute
@@ -251,12 +256,37 @@ func (c *BudgetControl) chargeSlow() {
 	if c.SinceCheck >= BudgetCheckInterval {
 		c.Check()
 	}
+	if c.Limits.Compute != 0 && c.Used > c.Limits.Compute && c.Lazy != nil {
+		c.resolveLazy()
+	}
 	if c.Limits.Compute != 0 && c.Used > c.Limits.Compute {
 		panic(Fatal{Err: &runtime.LimitError{
 			Kind: runtime.LimitCompute, Limit: c.Limits.Compute - c.Doc,
 			Used: c.Used - c.Doc, Hotspot: c.hotspot(),
 		}})
 	}
+}
+
+// resolveLazy counts the input of a parse whose default budget is that of a lower bound of its length
+// and sets the default budget of the count. The budget does not decrease with the length, so the
+// budget of the bound is at most the exact one: a parse within it is within the exact one. Counting is
+// no event: it counts no unit.
+func (c *BudgetControl) resolveLazy() {
+	count := c.Lazy
+	c.Lazy = nil
+	c.Limits.Compute = max(c.Limits.Compute, limits.DefaultBudget(count()))
+}
+
+// LazyBound returns a lower bound of the code points of an input of n bytes of UTF-8, ⌈n/4⌉ since a
+// character has at most four bytes, and reports whether its default budget can be smaller than that
+// of the count: an input of at most 1,024 bytes, or one whose bound and byte length give the same
+// budget, has the budget of its count whatever it is, and needs no count.
+func LazyBound(n uint64) (uint64, bool) {
+	if n <= limits.DefaultBudgetFloor/limits.DefaultBudgetPerUnit {
+		return n, false
+	}
+	lower := (n + utf8.UTFMax - 1) / utf8.UTFMax
+	return lower, limits.DefaultBudget(lower) != limits.DefaultBudget(n)
 }
 
 // hotspot returns the hotspot of the profile that records the parse the control belongs to, or the
