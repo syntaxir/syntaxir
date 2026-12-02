@@ -376,20 +376,23 @@ an inlined call ends the committed path, a guard of a later alternative reads on
 anchor keeps, a run of classes and a terminal region are sequences of their terminals, and a scan, the value-free
 repetition of a class or `.` that the pass `scans` makes, is a commit site when the repetition it replaces is one. Its
 commit points are the ends of the chunks of at most `B` units that it scans, once it has reached its minimum, so that a
-long scan such as `rest = .*` keeps the window bounded. A scan of a scan site (`Scan.Site`) whose site is hot looks up
-the record of its start once it has matched `T` characters ([Scan Sites](../../../spec/runtime/parsing.md#scan-sites));
-it makes no commit point before that lookup, so its commit points are the chunk ends after both its minimum and its
-first `T` characters, and the lookup never falls below the base. A scan of a site that is not hot looks up nothing, and
-its commit points are the chunk ends after its minimum; whether the site is hot is fixed for the walk, since a scan
-calls nothing and no other walk of the site ends during it. A scan that takes the record of its start jumps to the
-record's end without scanning chunks and commits there; the input it jumps over was read by the walk that stored the
-record, and since that walk began at the same start no commit point has dropped it, so the hit adds nothing to the
-window, whose bound is that of the earlier walk. No Core pass makes inlined calls, runs of classes or terminal regions
-today, since inlining and terminal regions belong to the Flow IR; their coverage is defensive, so that a pass that adds
-them leaves the analysis sound. A form that the analysis does not know is no path node, has no first terminal and counts
-as any character, so a later pass that adds a form cannot make the analysis accept a site; a test checks that it refuses
-one. The verdicts on twins and inlined copies are those of their own frames, which a verdict on the grammar expression
-could not give.
+long scan such as `rest = .*` keeps the window bounded. A walk of a hot scan site looks up the record of its start once
+it has matched `T` characters ([Scan Sites](../../../spec/runtime/parsing.md#scan-sites)), whether the site is a scan
+(`Scan.Site`) or stays a repetition (`Repeat.ScanSite`), as a scan site that builds a value does and as every scan site
+does with the pass `scans` off. Such a walk makes no commit point before that lookup: the commit points of a scan are
+the chunk ends after both its minimum and its first `T` characters, and those of a repetition that is a scan site the
+iteration ends at which it has reached both its minimum and `T` iterations, so the lookup never falls below the base. A
+walk of a site that is not hot looks up nothing, and its commit points are those after its minimum. Whether the site is
+hot is fixed for the walk: its element is one character and calls nothing, so no other walk of the site ends during it,
+and no lookahead, whose walks keep their own hotness, is open on a committed path. A scan that takes the record of its
+start jumps to the record's end without scanning chunks and commits there; the input it jumps over was read by the walk
+that stored the record, and since that walk began at the same start no commit point has dropped it, so the hit adds
+nothing to the window, whose bound is that of the earlier walk. No Core pass makes inlined calls, runs of classes or
+terminal regions today, since inlining and terminal regions belong to the Flow IR; their coverage is defensive, so that
+a pass that adds them leaves the analysis sound. A form that the analysis does not know is no path node, has no first
+terminal and counts as any character, so a later pass that adds a form cannot make the analysis accept a site; a test
+checks that it refuses one. The verdicts on twins and inlined copies are those of their own frames, which a verdict on
+the grammar expression could not give.
 
 The analysis is a static fact of the program, which the linter reports (`sxir lint -commits`) for the program that
 the default settings build, so a user sees whether a parse from a reader keeps its input bounded. A grammar
@@ -612,6 +615,11 @@ The ISA and the module format change, with new versions of both and of the libra
 - `SCAN` takes the same commit operand: a scan that is a commit site commits at the end of each chunk of at most `B`
   units that it scans, once it has reached its minimum and, for a hot scan site, its first `T` characters (Analysed
   module), as a `COMMIT` there would.
+- A repetition that is a scan site and a commit site keeps the count of its walk, which the lookup of its start already
+  uses. `SCANHOT` writes, at the start of a walk in a committed frame, the walk's threshold: `T` if the site is hot and
+  0 otherwise. The `MINREACHED` that guards the site's `COMMIT` also compares the count with the threshold, so the
+  `COMMIT` commits only after the lookup at a hot site, and from the minimum on at one that is not hot (Analysed
+  module). A `SCAN` with a commit operand tests the same itself, since it makes the lookup.
 - An op under both the guard of the call that committed its frame and a guard of its own reads one register: the
   call's guard decides the frame's committed bit when the call is made, so the callee's op tests the bit and its own
   guard; where a pass inlines the call, the two sets of counters are in one body, and the compiler writes one
@@ -619,14 +627,14 @@ The ISA and the module format change, with new versions of both and of the libra
 - These ops take the ISA, module and library protocol versions after those of the in-place reads of steps 0 to 3;
   the numbers are fixed when the work is stacked on them.
 
-In the Flow IR the ops are `flow.commit`, `flow.minReached`, `flow.anchor` and `flow.unanchor`, with the committed
-flag and guard on the call operations; `flowlower` emits them where the analysis of the Core module (Analysed module)
-marks a site, a committed call or a choice. An outlined body runs in its caller's frame and keeps the frame's bit. A
-pass that inlines a call keeps the ops sound, which is part of the obligation of every pass that inlines: if the call
-was committed, every commit-carrying op of the inlined body, a `COMMIT`, the commit operand of a `SCAN` and the
+In the Flow IR the ops are `flow.commit`, `flow.minReached`, `flow.scanHot`, `flow.anchor` and `flow.unanchor`, with the
+committed flag and guard on the call operations; `flowlower` emits them where the analysis of the Core module (Analysed
+module) marks a site, a committed call or a choice. An outlined body runs in its caller's frame and keeps the frame's
+bit. A pass that inlines a call keeps the ops sound, which is part of the obligation of every pass that inlines: if the
+call was committed, every commit-carrying op of the inlined body, a `COMMIT`, the commit operand of a `SCAN` and the
 committed flag of a call, and its `ANCHOR` and `UNANCHOR` become guarded by the call's guard as well as their own;
-otherwise the `COMMIT`, `ANCHOR` and `UNANCHOR` are dropped, the `SCAN` loses its commit operand and the call its
-committed flag. Anchors are therefore recorded only on committed paths, and their number stays bounded by the depth
+otherwise the `COMMIT`, `SCANHOT`, `ANCHOR` and `UNANCHOR` are dropped, the `SCAN` loses its commit operand and the call
+its committed flag. Anchors are therefore recorded only on committed paths, and their number stays bounded by the depth
 of those paths.
 
 Load-time validation applies the rule of `EMITSTREAM` to an unguarded `COMMIT`, to a `SCAN` with an unguarded commit
@@ -644,7 +652,10 @@ The validator therefore checks of a guarded form, a `COMMIT`, a `SCAN` commit op
 its guard was written by a `MINREACHED` on every path to it, and leaves the rest to the run-time floor: a crafted
 module whose guard is wrong, like one whose later alternative reads past its anchor, ends the parse with the error of
 invalid bytecode and never reads out of range.
-A guard that the compiler writes is right by condition 2.
+A guard that the compiler writes is right by condition 2 and, at a scan site, by the threshold of `SCANHOT`. A crafted
+module whose scan site commits before its lookup at `T` makes `SCANREACH` look up a start below the base, which the
+floor answers with the error of invalid bytecode; a module that the compiler wrote never does, by the corollary of the
+proof.
 
 ### Registry and Reference Controls
 
@@ -667,11 +678,11 @@ of chunks, and no frame of theirs is committed, so every commit op they run does
 pay; the record chooses between them by measurement, as record 080 requires, and the default is the faster one on the
 string workloads that does not lose on readers:
 
-- **One program, cheap ops.** `COMMIT` tests the committed bit of the frame and, when it is set, stores the commit
-  point in the parse; the window drops the input below it only when it next grows, so the op costs one predictable
-  branch per iteration of a commit site, and `MINREACHED`, `ANCHOR` and `UNANCHOR` a branch on the same bit. A
-  committed call passes the bit and costs a branch. Generated Go prints these as tests of a field of the parser,
-  which the compiler keeps in a register in the loops it can.
+- **One program, cheap ops.** `COMMIT` tests the committed bit of the frame and, when it is set, stores the commit point
+  in the parse; the window drops the input below it only when it next grows, so the op costs one predictable branch per
+  iteration of a commit site, and `MINREACHED`, `SCANHOT`, `ANCHOR` and `UNANCHOR` a branch on the same bit. A committed
+  call passes the bit and costs a branch. Generated Go prints these as tests of a field of the parser, which the
+  compiler keeps in a register in the loops it can.
 - **A program for readers of chunks.** The compiler lowers the bodies of the rules that can run in a committed frame
   twice, with and without the ops, and only the entry points of a reader of chunks call the bodies with them. A string
   parse pays nothing at run time; the cost is the size of the duplicated bodies, with the outlined functions and the
@@ -713,8 +724,9 @@ as the others in `spec/proofs/` do.
 - [Streaming](../../../spec/runtime/streaming.md): the push form, need-more and the end of input, message streams
   with their limits, lines and memory, and `ParseStream` and `Iterate` as forms of the same stream.
 - [Documents](../../../spec/runtime/documents.md): that chunks hold normalized UTF-8, which only the storage changes.
-- [Bytecode](../../../spec/bytecode/README.md): the advance with two lengths, `COMMIT`, `ANCHOR`, `UNANCHOR`, the
-  committed call, their load-time rule and the run-time floor, and the ISA, module and library protocol versions.
+- [Bytecode](../../../spec/bytecode/README.md): the advance with two lengths, `COMMIT`, `MINREACHED`, `SCANHOT`,
+  `ANCHOR`, `UNANCHOR`, the commit operand of `SCAN`, the committed call, their load-time rule and the run-time floor,
+  and the ISA, module and library protocol versions.
 - [Generated Parsers](../../../spec/runtime/generated-parsers.md): the reader, push and message entry points of
   generated Go and TypeScript.
 - [Proofs](../../../spec/proofs/README.md): Proofs above.
@@ -901,7 +913,9 @@ is measured against the one before, so that each gain is measured alone. The fie
   into a twin, an inlined call and a scan has the verdict of each copy, and the linter reports a site only when every
   copy is one; a scan site commits at its chunk ends, and one that takes the record of its start commits at the
   record's end. A hot scan site that commits, read in chunks shorter than `T`, gives the units of the string parse
-  and never ends by the floor. `rule S = item*` with `rule item = "(" S ")" / "x"` on nested input, whose outer walk
+  and never ends by the floor, as a scan and as a repetition: `rule main = (h "!")? (h "?")? h rest` with
+  `rule h = cs:[a-z]*`, whose site builds a value, and the same grammar with the pass `scans` off, on 20 letters and
+  `;`. `rule S = item*` with `rule item = "(" S ")" / "x"` on nested input, whose outer walk
   would record the positions it visited below the base, gives the units of the string parse and stores nothing below
   the base.
 - **Floor.** Modules whose bytecode builds a node or an error from a saved position below the base, takes the text of
