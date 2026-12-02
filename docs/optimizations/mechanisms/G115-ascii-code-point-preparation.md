@@ -3,11 +3,11 @@
 
 - **Classification**: optimization ([design record 080](../../design/records/080-optimization-management.md))
 - **Path scope**: Preparation of code-point input that is all ASCII
-- **An eligible subset, named under Scope, of**: closure, recursive VM, iterative VM, Go Node, Go recognizer, typed Go
+- **An eligible subset, named under Scope, of**: closure, recursive VM, iterative VM
 
 | Control | Kind | Default | Profiles | State | Backends | Record |
 |:--|:--|:--|:--|:--|:--|:--|
-| `sxir_reference_ascii_preparation` | reference build tag | — | — | — | closure, recursive VM, iterative VM, Go Node, Go recognizer, typed Go | [167](../logs/167-ascii-code-point-preparation.md) |
+| `sxir_reference_ascii_preparation` | reference build tag | — | — | — | closure, recursive VM, iterative VM | [167](../logs/167-ascii-code-point-preparation.md) |
 <!-- /generated:facts -->
 
 A code-point input is decoded into code points before the parse. Most inputs
@@ -30,23 +30,22 @@ counts none.
 
 ## Scope
 
-Code-point preparation in the engines and the generated Go library. Bytes
-input is not decoded, and TypeScript has its own preparation. Under the
+Code-point preparation in the engines. Bytes input is not decoded,
+TypeScript has its own preparation, and generated Go reads its input in place
+in both units ([design record 088](../../design/records/088-utf8-input-in-place.md)). Under the
 reference build of [G110](G110-one-pass-code-point-preparation.md) the
 three-pass preparation runs without it.
 
 ## Controls and Measurements
 
-The build tag `sxir_reference_ascii_preparation` builds the engine and the
-Go library of generated parsers with every code-point input decoded, as
-before. The comparison is same-source.
+The build tag `sxir_reference_ascii_preparation` builds the engine with
+every code-point input decoded, as before. The comparison is same-source.
 
 ## Evidence and Implementation
 
 Evidence records: [167](../logs/167-ascii-code-point-preparation.md).
 
-Source owners: the input preparation of the generated Go library (the libgo package) and its copy in the
-engine's runtime state package.
+Source owners: the input preparation of the engine's runtime state package.
 
 Related mechanisms: [G110](G110-one-pass-code-point-preparation.md), [R080](R080-lazy-code-point-offsets.md).
 

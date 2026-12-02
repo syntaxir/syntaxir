@@ -161,7 +161,7 @@ func RunParseStreamWithBudget(r *Rule, reader io.Reader, emit func(*sxirvalue.No
 	var n *sxirvalue.Node
 	defer recoverParse(&n, &err)
 	o = prepareOptions(o, 0, true)
-	p := &Parser{unit: o.unit, MaxDepth: o.maxDepth}
+	p := &Parser{unit: o.unit, MaxDepth: o.maxDepth, WideMask: unitMask(o.unit), posFast: math.MaxInt}
 	r = r.forMissing(o)
 	p.setGrammar(r.g)
 	p.Expectations = o.expectations
@@ -171,7 +171,7 @@ func RunParseStreamWithBudget(r *Rule, reader io.Reader, emit func(*sxirvalue.No
 	if p.units.on && p.units.observes() {
 		reader = &unitsReader{reader: reader, p: p}
 	}
-	p.Observation = newObservation(&o.observe, &p.Silent, nil)
+	p.Observation = newObservation(&o.observe, p, nil)
 	if usedFeatures&featureObserve != 0 && p.Observation != nil {
 		defer p.releaseObservation()
 	}
@@ -712,7 +712,7 @@ func (p *Parser) MatchLiteralTraced(rs []rune, text string, desc ExpID, build bo
 	if !build {
 		return nil, true
 	}
-	return p.buildNode(Data{Kind: valueimpl.MatchKind, Start: int32(start), End: int32(p.Pos), Text: p.LiteralText(start, text), Terminal: true, Fresh: true}), true
+	return p.buildNode(Data{Kind: valueimpl.MatchKind, Start: p.at(start), End: p.at(p.Pos), Text: p.LiteralText(start, text), Terminal: true, Fresh: true}), true
 }
 
 // matchReplacementLiteralTraced is matchReplacementLiteral on a stream in a traced rule body.
@@ -734,7 +734,7 @@ func (p *Parser) matchReplacementLiteralTraced(rs []rune, text string, desc ExpI
 	if !build {
 		return nil, true
 	}
-	return p.buildNode(Data{Kind: valueimpl.MatchKind, Start: int32(start), End: int32(p.Pos), Text: p.LiteralText(start, text), Terminal: true, Fresh: true}), true
+	return p.buildNode(Data{Kind: valueimpl.MatchKind, Start: p.at(start), End: p.at(p.Pos), Text: p.LiteralText(start, text), Terminal: true, Fresh: true}), true
 }
 
 // MatchLiteralFoldTraced is MatchLiteralFold in a traced rule body.
@@ -756,7 +756,7 @@ func (p *Parser) MatchLiteralFoldTraced(rs []rune, desc ExpID, build bool) (*sxi
 	if !build {
 		return nil, true
 	}
-	return p.buildNode(Data{Kind: valueimpl.MatchKind, Start: int32(start), End: int32(p.Pos), Text: p.Text(start, p.Pos), Terminal: true, Fresh: true}), true
+	return p.buildNode(Data{Kind: valueimpl.MatchKind, Start: p.at(start), End: p.at(p.Pos), Text: p.Text(start, p.Pos), Terminal: true, Fresh: true}), true
 }
 
 // AtLineEndTraced is AtLineEnd in a traced rule body.
@@ -817,7 +817,7 @@ func (p *Parser) streamMatchLiteral(rs []rune, text string, desc ExpID, build bo
 	if !build {
 		return nil, true
 	}
-	return p.buildNode(Data{Kind: valueimpl.MatchKind, Start: int32(start), End: int32(p.Pos), Text: p.LiteralText(start, text), Terminal: true, Fresh: true}), true
+	return p.buildNode(Data{Kind: valueimpl.MatchKind, Start: p.at(start), End: p.at(p.Pos), Text: p.LiteralText(start, text), Terminal: true, Fresh: true}), true
 }
 
 func (p *Parser) streamAtLineStart() bool {
@@ -837,9 +837,9 @@ func (p *Parser) streamAtEnd() bool {
 	return !p.streamFill(p.Pos + 1)
 }
 
-// rangeText is node.rangeText: the input of the range [start, end) of a node. In a stream whose parse
-// counts logical compute units, the text of a node is an event of one unit for each position unit of
-// its result (spec/runtime/parsing.md, Compute Units), which it counts before it makes the text. In a
+// rangeText is node.rangeText: the input of the range [start, end) of positions of a node. In a stream
+// whose parse counts logical compute units, the text of a node is an event of one unit for each
+// position unit of its result (spec/runtime/parsing.md, Compute Units), which it counts before it makes the text. In a
 // stream, a range that begins before the last commit point, whose input the stream need not hold,
 // ends the parse with an internal error: the checker rejects every grammar that takes such a text
 // (spec/runtime/streaming.md, Positions and Text).
@@ -850,7 +850,12 @@ func (p *Parser) rangeText(start, end int) string {
 		}
 		p.unitsSized(end - start)
 	}
-	return p.Text(start, end)
+	return p.positionText(start, end)
+}
+
+// positionText returns the text of the input in the range [start, end) of positions.
+func (p *Parser) positionText(start, end int) string {
+	return p.Text(p.offsetOf(start), p.offsetOf(end))
 }
 
 // heldText is node.heldText: the text that the terminal node n holds, and whether it holds one. In a

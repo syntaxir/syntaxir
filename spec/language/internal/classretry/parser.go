@@ -107,7 +107,7 @@ func e2(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 		}
 		x13 = p.Pos
 		p.Pos += size
-		p.Units += uint64(size)
+		p.Units += uint64(1 + (size-1)&p.WideMask)
 		v14 = p.NewTerminalOrdinary(x13, p.Text(x13, p.Pos))
 		v7 = v14
 		goto L8
@@ -139,7 +139,7 @@ func e7(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 	x1 = p.Pos
 	x2 = p.Nodes(3)[:0]
 	x3 = p.Pos
-	if p.Pos < len(p.In) && p.In[p.Pos] == 91 {
+	if p.Pos < len(p.Src) && p.Src[p.Pos] == 91 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit3, "[", 5, false); !ok {
@@ -161,7 +161,7 @@ func e7(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 		x16 = p.Pos
 		x17 = p.Nodes(2)[:0]
 		x18 = p.Pos
-		if p.Pos < len(p.In) && p.In[p.Pos] == 92 {
+		if p.Pos < len(p.Src) && p.Src[p.Pos] == 92 {
 			p.Pos++
 			p.Units += 1
 		} else if _, ok = p.MatchLiteralLogical(lit4, "\\", 6, false); !ok {
@@ -176,7 +176,7 @@ func e7(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 		}
 		x20 = p.Pos
 		p.Pos += size
-		p.Units += uint64(size)
+		p.Units += uint64(1 + (size-1)&p.WideMask)
 		v21 = p.NewTerminalOrdinary(x20, p.Text(x20, p.Pos))
 		x17 = append(x17, v21)
 		v22 = p.NewBranchOrdinary(rt.SeqKind, x16, x17)
@@ -193,7 +193,7 @@ func e7(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 		}
 		x28 = p.Pos
 		p.Pos += x35
-		p.Units += uint64(x35)
+		p.Units += uint64(1 + (x35-1)&p.WideMask)
 		v29 = p.NewTerminalOrdinary(x28, p.Text(x28, p.Pos))
 		v12 = v29
 		goto L13
@@ -213,7 +213,7 @@ func e7(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 	v31 = p.NewBranchOrdinary(rt.ListKind, x5, p.Kids(x6))
 	x2 = append(x2, v31)
 	x32 = p.Pos
-	if p.Pos < len(p.In) && p.In[p.Pos] == 93 {
+	if p.Pos < len(p.Src) && p.Src[p.Pos] == 93 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit6, "]", 8, false); !ok {
@@ -244,4 +244,4 @@ func r1(p *rt.Parser) (*sxirvalue.Node, bool) {
 	return v, ok
 }
 
-const _ = rt.Protocol42
+const _ = rt.Protocol43

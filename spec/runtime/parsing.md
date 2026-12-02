@@ -3045,6 +3045,16 @@ typed parse, a Document and a stream. Every position, and so every offset in
 a node, a memo entry or an error, fits a signed 32-bit integer. A longer input
 fails as an input over a smaller `Input` does, with `Limit` 2^31−1.
 
+The same bound holds for the encoding of the input, since a parser keeps
+offsets into the input in its encoding as it keeps positions: UTF-8 in Go and
+the engines. An input in `CodePoints` whose encoding is longer than 2^31−1
+units fails before its code points are counted, with a `LimitError` of kind
+`LimitInput` whose `Limit` is 2^31−1, `Used` zero, `Requested` the length of
+the input in units of the encoding, and `Encoding` the name of the encoding
+(`UTF-8`); its message is `parse input limit exceeded: limit 2147483647,
+length N in UTF-8`. `Encoding` is empty for every other `LimitInput`. In
+`Bytes` the encoding is the position unit, so the check is the one above.
+
 A stream does not know its length. It fails when the
 parser asks for a unit beyond the resolved `Input` and the stream has one, and `Requested`
 is the number of units the parser asked for, or the length of the stream if that
@@ -3053,7 +3063,12 @@ budget, the outcome does not depend on how the reader splits the input into
 reads.
 
 The default is resolved once per entry point, from the input the entry point
-receives. A stream does not know `n` up front, so its default is
+receives. It is the budget of the exact `n` however a parser obtains it: a
+parser may start with the default of a lower bound of `n`, such as ⌈L/4⌉ for
+an input of L bytes of UTF-8 in `CodePoints`, which is at most the default of
+`n` since the default does not decrease with `n`, and count `n` when the units
+pass it, before it decides. The decision and `LimitError.Limit` are those of
+the default of `n`. A stream does not know `n` up front, so its default is
 `max(2^20, 1024 * d)`, where `d` is the number of units up to the furthest
 position the parser has demanded from the stream so far, and it never shrinks.
 `d` depends on the input and the grammar, not on how the reader splits the input
@@ -3140,8 +3155,8 @@ differently has a defect, not a permitted variation.
 the element count of each buffer the parser takes into use times the size of
 its element type, and for a map the size of its keys and values: node, list,
 field and capture chunks, memo entries, slots, first-call sets and hash
-indexes, typed values, the decoded input and its line table, a stream's
-buffers, the working stacks by their capacity, the records of left recursion,
+indexes, typed values, the input a parser decodes or the index that converts
+offsets in the input to positions, the line table, a stream's buffers, the working stacks by their capacity, the records of left recursion,
 context memoization, skipped runs, missing-token insertion and Document
 reuse, the variable environments and syntax errors the parse builds, and the
 strings that actions concatenate and the text they copy out of the input. Not

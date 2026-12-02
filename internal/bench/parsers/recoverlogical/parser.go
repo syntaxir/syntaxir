@@ -247,7 +247,7 @@ func e4(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 		}
 		x13 = append(x13, v14)
 		x15 = p.Pos
-		if p.Pos < len(p.In) && p.In[p.Pos] == 33 {
+		if p.Pos < len(p.Src) && p.Src[p.Pos] == 33 {
 			p.Pos++
 			p.Units += 1
 		} else if _, ok = p.MatchLiteralLogical(lit1, "!", 5, false); !ok {
@@ -311,7 +311,7 @@ func e6(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 	}
 	x9 = append(x9, v10)
 	x11 = p.Pos
-	if p.Pos < len(p.In) && p.In[p.Pos] == 59 {
+	if p.Pos < len(p.Src) && p.Src[p.Pos] == 59 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit5, ";", 6, false); !ok {
@@ -345,7 +345,7 @@ L5:
 			goto L18
 		}
 		p.Pos += size
-		p.Units += uint64(size)
+		p.Units += uint64(1 + (size-1)&p.WideMask)
 		if p.Pos == x17.Pos {
 			break
 		}
@@ -355,7 +355,7 @@ L5:
 		break
 	}
 	p.SkipEnd()
-	if p.Pos < len(p.In) && p.In[p.Pos] == 59 {
+	if p.Pos < len(p.Src) && p.Src[p.Pos] == 59 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit5, ";", 6, false); !ok {
@@ -394,7 +394,7 @@ func e8(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 	x8 = p.Pos
 	x9 = p.Nodes(2)[:0]
 	x10 = p.Pos
-	if p.Pos < len(p.In) && p.In[p.Pos] == 61 {
+	if p.Pos < len(p.Src) && p.Src[p.Pos] == 61 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.MatchLiteralLogical(lit7, "=", 8, false); !ok {
@@ -444,7 +444,7 @@ func e9(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 		}
 		x6 = p.Pos
 		p.Pos += size
-		p.Units += uint64(size)
+		p.Units += uint64(1 + (size-1)&p.WideMask)
 		v7 = p.NewTerminalOrdinary(x6, p.Text(x6, p.Pos))
 		v8 = p.ScopeValue(sh3, v7, x4.Pos)
 		p.KidStack = append(p.KidStack, v8)
@@ -489,7 +489,7 @@ func e11(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 		}
 		x5 = p.Mark()
 		x7 = p.Pos
-		if p.Pos < len(p.In) && p.In[p.Pos] == 32 {
+		if p.Pos < len(p.Src) && p.Src[p.Pos] == 32 {
 			p.Pos++
 			p.Units += 1
 		} else if _, ok = p.MatchLiteralLogical(lit10, " ", 10, false); !ok {
@@ -591,7 +591,7 @@ func e14(p *rt.TParser, _ int) (any, bool) {
 	}
 	x9 = append(x9, v10)
 	x11 = p.Pos
-	if p.Pos < len(p.In) && p.In[p.Pos] == 59 {
+	if p.Pos < len(p.Src) && p.Src[p.Pos] == 59 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit5, ";", 6, false); !ok {
@@ -625,7 +625,7 @@ L5:
 			goto L18
 		}
 		p.Pos += size
-		p.Units += uint64(size)
+		p.Units += uint64(1 + (size-1)&p.WideMask)
 		if p.Pos == x17.Pos {
 			break
 		}
@@ -635,7 +635,7 @@ L5:
 		break
 	}
 	p.SkipEnd()
-	if p.Pos < len(p.In) && p.In[p.Pos] == 59 {
+	if p.Pos < len(p.Src) && p.Src[p.Pos] == 59 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit5, ";", 6, false); !ok {
@@ -646,7 +646,7 @@ L5:
 	}
 	x19 = p.MakeErrorLogical(x3, x4)
 	p.PushRecovered(x19)
-	v7 = rt.NewTError(x1.Pos, p.Pos, x19.Error())
+	v7 = p.NewTError(x1.Pos, p.Pos, x19.Error())
 	goto L6
 L15:
 	p.Reset(x1)
@@ -683,7 +683,7 @@ func s0(p *rt.TParser) (any, bool) {
 		}
 		x15 = append(x15, v16)
 		x17 = p.Pos
-		if p.Pos < len(p.In) && p.In[p.Pos] == 33 {
+		if p.Pos < len(p.Src) && p.Src[p.Pos] == 33 {
 			p.Pos++
 			p.Units += 1
 		} else if _, ok = p.Parser.MatchLiteralLogical(lit1, "!", 5, false); !ok {
@@ -798,7 +798,7 @@ func s2(p *rt.TParser) (any, bool) {
 	x9 = p.Pos
 	x10 = p.NewVals(2)[:0]
 	x11 = p.Pos
-	if p.Pos < len(p.In) && p.In[p.Pos] == 61 {
+	if p.Pos < len(p.Src) && p.Src[p.Pos] == 61 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit7, "=", 8, false); !ok {
@@ -854,7 +854,7 @@ func s3(p *rt.TParser) (any, bool) {
 		}
 		x7 = p.Pos
 		p.Pos += size
-		p.Units += uint64(size)
+		p.Units += uint64(1 + (size-1)&p.WideMask)
 		v8 = p.NewMatchOrdinary(x7, p.Pos, p.Text(x7, p.Pos), true)
 		v9 = p.ScopeValue(sh3, v8, x4)
 		p.PushKid(v9)
@@ -905,7 +905,7 @@ func s4(p *rt.TParser) (any, bool) {
 		}
 		x5, x6 = p.Pos, len(p.Recovered)
 		x8 = p.Pos
-		if p.Pos < len(p.In) && p.In[p.Pos] == 32 {
+		if p.Pos < len(p.Src) && p.Src[p.Pos] == 32 {
 			p.Pos++
 			p.Units += 1
 		} else if _, ok = p.Parser.MatchLiteralLogical(lit10, " ", 10, false); !ok {
@@ -943,4 +943,4 @@ func s4(p *rt.TParser) (any, bool) {
 
 const _ = types.SXIRSchema_1c8d4a14d8862fa8
 
-const _ = rt.Protocol42
+const _ = rt.Protocol43

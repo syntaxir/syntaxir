@@ -129,11 +129,12 @@ func (a *frameScratch) bytes() uint64 {
 	return a.large + frames + uint64(a.slotCI+1)*ptrChunk*ptrBytes
 }
 
-// heldBytes returns the bytes of the storage measured from its state: the decoded input, a
-// stream's buffers and the tables of line starts by their length, the working stacks by their
-// capacity, and the context tables and skip-run records by the counts they keep.
+// heldBytes returns the bytes of the storage measured from its state: the code points of a
+// Document's text, a stream's buffers and the tables of line starts by their length, the position
+// index, the working stacks by their capacity, and the context tables and skip-run records by the
+// counts they keep.
 func (p *Parser) heldBytes() uint64 {
-	n := uint64(len(p.In))*4 + uint64(len(p.offs))*4 + uint64(len(p.wide))*8 + uint64(cap(p.lines))*intBytes
+	n := uint64(len(p.In))*4 + p.idx.bytes() + uint64(len(p.dec)+len(p.decInv)*4) + uint64(cap(p.lines))*intBytes
 	if d := p.Document; d != nil {
 		// The chunks of a Document's text and their offsets, which its parse reads as the offsets of its
 		// decoded input.

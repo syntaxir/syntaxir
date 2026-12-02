@@ -74,7 +74,7 @@ func (p *Parser) walked(site, start, span int) {
 		p.runCold = grown
 	}
 	c := &p.runCold[i]
-	if start < c.end && min(p.Pos, c.end)-start >= span {
+	if start < c.end && p.position(min(p.Pos, c.end))-p.position(start) >= span {
 		c.hot = true
 		p.noteHot()
 	}

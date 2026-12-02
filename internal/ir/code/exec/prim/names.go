@@ -17,6 +17,7 @@ const (
 	OpSilent          = "runtime.silent"
 	OpPeek            = "runtime.peek"
 	OpAdvance         = "runtime.advance"
+	OpAdvanceLit      = "runtime.advanceLit"
 	OpExpect          = "runtime.expect"
 	OpSkippedCalls    = "runtime.skippedCalls"
 	OpSkipUnits       = "runtime.skipUnits"
@@ -127,6 +128,7 @@ var imms = map[string]reflect.Type{
 	OpSilent:          reflect.TypeFor[Silence](),
 	OpPeek:            nil,
 	OpAdvance:         nil,
+	OpAdvanceLit:      reflect.TypeFor[Lit](),
 	OpExpect:          reflect.TypeFor[Expectation](),
 	OpSkippedCalls:    reflect.TypeFor[SkippedCalls](),
 	OpSkipUnits:       nil,

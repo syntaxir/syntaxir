@@ -298,7 +298,7 @@ func (r *triviaRealizer) guard(g prim.TriviaGuard, leave code.Stmt) code.Stmt {
 		// A run of a scan site long enough to reach the records is walked as the scan walks it.
 		walk := []code.Stmt{setPos(code.L(start))}
 		if r.logical {
-			walk = append(walk, primDo(flow.OpSkipUnits, nil, code.Int(int64(g.Calls))))
+			walk = append(walk, primDo(flow.OpSkipUnits, nil, code.Int(int64(g.Calls)), code.L(start)))
 		}
 		walk = append(walk, code.Assign(count, code.Int(0)))
 		walk = append(walk, run(nil, func() []code.Stmt {
@@ -317,7 +317,7 @@ func (r *triviaRealizer) guard(g prim.TriviaGuard, leave code.Stmt) code.Stmt {
 	emit(primDo(flow.OpExpect, prim.Expectation{Exp: scan.Exp}, code.R(prim.Pos)))
 	emit(terms()...)
 	if r.logical {
-		emit(primDo(flow.OpSkipUnits, nil, code.Add(code.Int(int64(g.Calls)), code.Bin("-", code.R(prim.Pos), code.L(start)))))
+		emit(primDo(flow.OpSkipUnits, nil, code.Int(int64(g.Calls)), code.L(start)))
 	}
 	emit(setPos(code.L(start)), leave)
 	return out

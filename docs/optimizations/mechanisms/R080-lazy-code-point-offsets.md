@@ -3,11 +3,11 @@
 
 - **Classification**: optimization ([design record 080](../../design/records/080-optimization-management.md))
 - **Path scope**: Code-point offsets of recognition and Documents
-- **Every parser of**: closure, recursive VM, iterative VM, Go recognizer
+- **Every parser of**: closure, recursive VM, iterative VM
 
 | Control | Kind | Default | Profiles | State | Backends | Record |
 |:--|:--|:--|:--|:--|:--|:--|
-| `sxir_reference_lazy_offsets` | reference build tag | — | — | — | closure, recursive VM, iterative VM, Go recognizer | [165](../logs/165-lazy-offsets-in-generated-recognition.md) |
+| `sxir_reference_lazy_offsets` | reference build tag | — | — | — | closure, recursive VM, iterative VM | [165](../logs/165-lazy-offsets-in-generated-recognition.md) |
 <!-- /generated:facts -->
 
 Recognition often needs decoded characters but no token text. Deferring
@@ -24,16 +24,15 @@ indexed mapping and need not use the old flat table.
 
 ## Scope
 
-Code-point recognition in the engines and in the generated Go recognizer, and flat Document
-table ownership where applicable. In generated Go, `Recognize` prepares its input without the
-table and the first text builds it in the pooled buffer; `Parse`, `ParseValue` and
-Documents build it while decoding. TypeScript uses its own decode/offset setup. This is not a
+Code-point recognition in the engines, and flat Document table ownership where applicable.
+Generated Go reads its input in place and converts offsets to positions through an index that
+it builds on demand ([design record 088](../../design/records/088-utf8-input-in-place.md)). TypeScript uses its own decode/offset setup. This is not a
 common lazy-offset policy for all targets.
 
 ## Controls and Measurements
 
 The reference build tag `sxir_reference_lazy_offsets` builds the table while decoding for every
-code-point input, in the engines and in the generated Go library (record 165). Requesting token
+code-point input in the engines (record 165). Requesting token
 text changes the observed work, not the implementation selection.
 
 ## Evidence and Implementation

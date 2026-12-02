@@ -15,16 +15,20 @@ general literal helper on the successful path.
 
 ## Mechanism and Invariants
 
-Literals of at most four code points compare against decoded input in place.
-Failure or insufficient input goes through `matchLiteral`, preserving
-matched-prefix position and expectation behavior. Bytes always uses the general
-matcher. Unicode literals and one-to-five-point boundary tests prevent
-accidentally treating byte length as character count.
+Literals of at most four code points compare their UTF-8 bytes with the input
+in place ([design record 088](../../design/records/088-utf8-input-in-place.md)).
+A match advances by the length of the literal in bytes and counts its length
+in the position unit. Failure or insufficient input goes through
+`matchLiteral`, preserving matched-prefix position, expectation behavior and
+the match of U+FFFD against an invalid byte. Unicode literals and
+one-to-five-point boundary tests prevent treating the byte length as the
+character count.
 
 ## Scope
 
-Eligible generated Go Node and typed direct bodies in CodePoints. Longer
-literals, fallback bodies, Bytes and other backends retain their literal route.
+Eligible generated Go Node and typed direct bodies, in both position units.
+Longer literals, fallback bodies, streams, Documents in code points and other
+backends retain their literal route.
 
 ## Controls and Measurements
 

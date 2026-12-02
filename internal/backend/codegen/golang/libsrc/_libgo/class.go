@@ -1,7 +1,5 @@
 package libgo
 
-import sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
-
 // Class is a character class for generated parsers; not a stable API. ASCII is the bitset of the
 // characters below 128 that the class matches, Wide the inclusive [lo, hi] pairs of the members at
 // or above 128, and Neg inverts the membership of the characters at or above 128 (the bitset
@@ -35,10 +33,10 @@ func (c *Class) hasWide(r rune) bool {
 func (p *TParser) ClassFast(c *Class) bool {
 	i := p.Pos
 	r := uint32(128)
-	if i < len(p.In) {
+	if i < len(p.Src) {
+		r = uint32(p.Src[i])
+	} else if i < len(p.In) {
 		r = uint32(p.In[i])
-	} else if i < len(p.bs) {
-		r = uint32(p.bs[i])
 	}
 	if r < 128 && c.ASCII[r>>6]>>(r&63)&1 != 0 {
 		p.Pos = i + 1
@@ -57,8 +55,8 @@ func (p *TParser) ClassSkip(c *Class, id ExpID) bool {
 }
 
 func (p *TParser) classSkip(c *Class, id ExpID) bool {
-	if p.Stream == nil && p.unit == sxirinput.Bytes && p.Pos < p.n {
-		if b := uint32(p.bs[p.Pos]); b < 128 {
+	if p.Stream == nil && len(p.In) == 0 && p.Pos < p.n {
+		if b := uint32(p.Src[p.Pos]); b < 128 {
 			if c.ASCII[b>>6]>>(b&63)&1 != 0 {
 				p.Pos++
 				return true
