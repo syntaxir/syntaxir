@@ -487,6 +487,17 @@ func TestDocMoveChargesAtItsBound(t *testing.T) {
 			t.Fatalf("charged %d", got)
 		}
 	})
+	t.Run("a shared node with children moves once", func(t *testing.T) {
+		// The root visits its two references to g, but g moves on the first: the second finds it of the
+		// current generation, and a node of the tree that is not a leaf takes its generation there.
+		p := edited(1)
+		leaf := nodes.Ptr(nodes.Data{Start: 2, End: 3})
+		g := nodes.Ptr(nodes.Data{Start: 2, End: 3}.WithElems([]*value.Node{leaf}))
+		n := nodes.Ptr(nodes.Data{Start: 2, End: 3}.WithElems([]*value.Node{g, g}))
+		if got := moved(p, entry(p, n)); got != 6 || nodes.D(g).Start != 3 || nodes.D(leaf).Start != 3 {
+			t.Fatalf("charged %d, g at %d, its leaf at %d", got, nodes.D(g).Start, nodes.D(leaf).Start)
+		}
+	})
 	t.Run("a shared empty node charges each reference", func(t *testing.T) {
 		// Visits of the root and of three references, three edges, and two copies to forget.
 		p := edited(1)
