@@ -152,6 +152,11 @@ const (
 	OpSkipKids        = "flow.skipKids"
 	OpScanReach       = "flow.scanReach"
 	OpScanKids        = "flow.scanKids"
+	OpCommit          = "flow.commit"
+	OpMinReached      = "flow.minReached"
+	OpScanHot         = "flow.scanHot"
+	OpAnchor          = "flow.anchor"
+	OpUnanchor        = "flow.unanchor"
 	OpResumeOn        = "flow.resumeOn"
 	OpResumeStart     = "flow.resumeStart"
 	OpResumeMore      = "flow.resumeMore"
@@ -438,6 +443,32 @@ stack is dropped to base), or the gathered elements, which the record that it ma
 unit for the record that it makes, as flow.scanEnd does (spec/runtime/parsing.md#scan-sites), and nothing
 for the elements: the values that the parse gathers are not an item of the cost
 (spec/runtime/parsing.md#cost).`}), "the site (Site)", immOf[prim.Site]())
+	// Commit points of a parse from a reader of chunks. Each tests whether the frame is committed
+	// first and does nothing in a frame that is not, so a parse of a string, which commits no frame,
+	// pays a branch for each.
+	op(&code.Op{Name: OpCommit, Params: []code.Param{P("guard", b)}, Variadic: true, Reads: pos, Writes: []string{State},
+		Contract: `Marks a commit point at the position, the end of an iteration of a commit site: in a committed
+frame, without a guard or with one that holds, it lets the parse drop the input below the position except
+what the anchors keep; elsewhere it does nothing. It changes no result and charges nothing.`,
+		Requires: "a guard is the result of flow.minReached."})
+	op(&code.Op{Name: OpMinReached, Params: []code.Param{P("x", i)}, Variadic: true, Results: []code.Type{b}, Reads: []string{State}, Laws: []string{pure},
+		Contract: `Reports, in a committed frame, whether each count of the arguments, which come in pairs of a count and
+its least value, is at least its least value: the counts of the repetitions with a minimum of 2 or more on
+the path to a commit site or a committed call, and at a hot scan site the count of the walk with the
+threshold of flow.scanHot. In a frame that is not committed it reports false without comparing.`,
+		Requires: "an even number of arguments."})
+	withImm(op(&code.Op{Name: OpScanHot, Results: []code.Type{i}, Reads: []string{State}, Laws: []string{pure},
+		Contract: `Returns the threshold of a walk of the scan site that begins at the position: in a committed frame,
+ScanHotSpan if the site is hot, so that the walk commits only after it has looked up the record of its start,
+and 0 if it is not; 0 in a frame that is not committed. A site that builds a value is named by the number of
+the site after it, whose records its walks keep, as flow.scanReach names it. Testing the site is free.`}), "the site (Site)", immOf[prim.Site]())
+	withImm(op(&code.Op{Name: OpAnchor, Params: []code.Param{P("start", i)}, Results: []code.Type{i}, Reads: []string{State}, Writes: []string{State},
+		Contract: `Records start, the start of an expression on a committed path, as an anchor in a committed frame, with
+the input that the later alternatives of a choice read from it (Keep), and returns the number of anchors before
+it; in a frame that is not committed it records nothing and returns that number. A commit point keeps what the
+anchors keep: their positions and the memo entries at them, and the kept input of a choice.`}), "the input a choice keeps (Keep)", immOf[prim.Keep]())
+	op(&code.Op{Name: OpUnanchor, Params: []code.Param{P("n", i)}, Writes: []string{State},
+		Contract: "Releases the anchors recorded after the first n, where n is the result of a flow.anchor that the expression began with."})
 
 	// The runs of the repetitions that a Document parse resumes (spec/runtime/documents.md#reuse-model),
 	// each the composition of the same name with the prefix run (spec/exec-ir/compositions.md#repetition-runs).
@@ -525,13 +556,17 @@ On failure the position is past the classes that matched, at the one that did no
 there; the code that fails returns to its mark. It counts the position units of each character it advances
 over, those before a class that fails included (spec/runtime/parsing.md#compute-units).`}),
 		"the class run (prim.ClassRun)", immOf[prim.ClassRun]())
-	withImm(op(&code.Op{Name: OpCallRule, Results: []code.Type{value, b}, Reads: all, Writes: all, NoReturn: true,
+	withImm(op(&code.Op{Name: OpCallRule, Params: []code.Param{P("guard", b)}, Variadic: true, Results: []code.Type{value, b}, Reads: all, Writes: all, NoReturn: true,
 		Cost: code.Cost{Terms: []code.CostTerm{{Coef: 1, Quantity: QBody}, {Coef: 1, Quantity: QCall}}},
 		Contract: `Calls the rule from the Operators Rule level through the composition call
 (spec/exec-ir/compositions.md#calls). Its results are the rule's value and whether it matched; on a match the
 position is the end of the rule's match, on failure it is unchanged. Under logical units the call counts its unit
-and the key of a memoized rule, as the composition call does (spec/runtime/parsing.md#compute-units).`}),
-		"the rule and the level (RuleCall)", immOf[prim.RuleCall]())
+and the key of a memoized rule, as the composition call does (spec/runtime/parsing.md#compute-units). A
+committed call (Commit) runs the callee in a committed frame when the caller's frame is committed and the guard,
+if it is passed one, holds; it anchors the callee's start, and releases the anchors that the callee recorded when
+it returns. Any other call runs the callee in a frame that is not committed.`,
+		Requires: "only a committed call is passed a guard, the result of flow.minReached."}),
+		"the rule, the level and whether the call is committed (RuleCall)", immOf[prim.RuleCall]())
 	withImm(op(&code.Op{Name: OpCallOutline, Results: []code.Type{value, b}, Reads: all, Writes: all, NoReturn: true, Cost: per(QBody),
 		Contract: "Runs the node of the outlined call, which a function of its own lowers, under the current frame. Its results are the value of the node, built if Build, and whether it matched."}),
 		"the outlined call (Outline)", immOf[prim.Outline]())

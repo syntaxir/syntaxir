@@ -6,6 +6,7 @@ package lowerdata
 import (
 	"syntaxir.dev/sxir/internal/ir/code"
 	"syntaxir.dev/sxir/internal/ir/core"
+	"syntaxir.dev/sxir/internal/middleend/corepass"
 )
 
 // Form selects the function a Unit is lowered to.
@@ -128,6 +129,12 @@ type Options struct {
 	// the next character cannot begin it, making what its Guard says. Every other alternative is tried.
 	// Empty, no alternative is guarded.
 	Guarded map[*core.Alt]Guard
+	// Commits holds the commit sites of the module, its committed calls and anchors
+	// (corepass.ComputeCommits on the module that the functions are lowered from), whose operations
+	// (flow.commit, flow.minReached, flow.scanHot, flow.anchor, flow.unanchor and committed calls) the
+	// lowering emits; nil emits none. The operations do nothing in a frame that is not committed, so
+	// every parse runs the same functions and only a parse from a reader of chunks commits.
+	Commits *corepass.Commits
 }
 
 // Guard is what the skip of an alternative that keeps its guard makes (Options.Guarded).

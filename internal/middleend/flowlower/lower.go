@@ -239,6 +239,10 @@ type lowerer struct {
 	// carried holds the captured sequences being lowered whose values carry the captures made in
 	// them (carry), innermost last.
 	carried []*carry
+	// counts holds the variables of the counts of the repetitions being lowered, which the guards of
+	// commit points read, and anchoring the node whose anchor was emitted last (commits.go).
+	counts    map[*core.Repeat]string
+	anchoring core.Node
 }
 
 // carry is a captured expression being lowered whose value is the tuple of its elements, which
@@ -661,6 +665,9 @@ func (l *lowerer) node(n core.Node, s *scope, build bool, fail string) code.Expr
 		// Only the first node the alternative matches may consume the guard's character.
 		l.guarded = nil
 	}
+	if l.anchors(n) {
+		return l.anchored(n, s, build, fail)
+	}
 	if l.outlines(n) {
 		return l.outlined(n, s, build, fail)
 	}
@@ -701,7 +708,7 @@ func (l *lowerer) node(n core.Node, s *scope, build bool, fail string) code.Expr
 		return l.single(size, build)
 	case *core.Call:
 		ok := l.ok()
-		rc := call(flow.OpCallRule, prim.RuleCall{Rule: n.Rule, Level: n.Level, Left: n.Left})
+		rc := l.ruleCall(n)
 		if !build {
 			l.failIf(&code.Set{Dst: []code.Place{{}, {Name: ok}}, Values: []code.Expr{rc}}, code.Not(use(ok)), fail)
 			return null()
@@ -1203,6 +1210,7 @@ func (l *lowerer) repeat(n *core.Repeat, s *scope, build bool, fail string) code
 	run := l.runBegin(n, build, start, rr)
 	count := l.decl("x", prim.TypeInt)
 	l.set(count, num(0))
+	l.countOf(n, count)
 	lp := l.newLoop(n.Max, func(lp *code.Loop) {
 		rr.next(l, count, build, lp)
 		run.visit(l, count, lp)
@@ -1231,6 +1239,7 @@ func (l *lowerer) repeat(n *core.Repeat, s *scope, build bool, fail string) code
 		l.emit(run.push(do(flow.OpPushKid, nil, v), v))
 	}
 	l.emit(&code.If{Cond: code.Bin("==", pos(), use(m.pos)), Then: &code.Block{Stmts: []code.Stmt{l.jump(lp.Label)}}})
+	l.commit(n)
 	if l.used[f] {
 		l.cont(lp.Label)
 		l.close(bf)
@@ -1471,6 +1480,8 @@ func (l *lowerer) scanSiteRepeat(n *core.Repeat, s *scope, build bool, fail stri
 	} else {
 		l.emit(&code.Set{Dst: []code.Place{{Name: start}, {Name: count}}, Values: []code.Expr{pos(), num(0)}})
 	}
+	l.countOf(n, count)
+	threshold := l.scanThreshold(n, site)
 	rr := l.resumeBegin(n)
 	lp := l.newLoop(-1, func(lp *code.Loop) { rr.next(l, count, build, lp) })
 	m := l.mark(s, n.Body, true)
@@ -1488,6 +1499,9 @@ func (l *lowerer) scanSiteRepeat(n *core.Repeat, s *scope, build bool, fail stri
 	}
 	l.emit(inc(count))
 	l.scanReach(site, start, count, rr)
+	if threshold != "" {
+		l.commit(n, use(count), use(threshold))
+	}
 	if l.used[f] {
 		l.cont(lp.Label)
 		l.close(bf)
@@ -1555,6 +1569,7 @@ func (l *lowerer) skipRepeat(n *core.Repeat, s *scope, fail string) code.Expr {
 	l.emit(do(flow.OpSkipBegin, prim.Site(n.Site)))
 	count := l.decl("x", prim.TypeInt)
 	l.set(count, num(0))
+	l.countOf(n, count)
 	lp := l.newLoop(-1, func(lp *code.Loop) {
 		hit := []code.Stmt{&code.If{Cond: call(flow.OpSkipHit, nil), Then: &code.Block{Stmts: []code.Stmt{l.jump(lp.Label)}}}}
 		if n.Min > 0 {
@@ -1572,6 +1587,7 @@ func (l *lowerer) skipRepeat(n *core.Repeat, s *scope, fail string) code.Expr {
 	_, cut := l.cutNode(n.Body, s, false, f)
 	l.emit(inc(count))
 	l.emit(&code.If{Cond: code.Bin("==", pos(), m.at()), Then: &code.Block{Stmts: []code.Stmt{l.jump(lp.Label)}}})
+	l.commit(n)
 	if l.used[f] {
 		l.cont(lp.Label)
 		l.close(bf)
@@ -1648,6 +1664,17 @@ func (l *lowerer) scan(n *core.Scan, fail string) code.Expr {
 		count = l.decl("x", prim.TypeInt)
 		l.set(count, num(0))
 	}
+	// A scan that is a commit site compares its own count with its minimum and, at a scan site, with
+	// the threshold of its walk.
+	var least []code.Expr
+	if n.Min > 0 && l.commitSite(n) {
+		least = append(least, use(count), num(n.Min))
+	}
+	if n.Site != 0 {
+		if t := l.scanThreshold(n, n.Site); t != "" {
+			least = append(least, use(count), use(t))
+		}
+	}
 	lp := &code.Loop{Label: l.loopLabel()}
 	if n.Max >= 0 {
 		lp.Cond = code.Bin("<", use(count), num(n.Max))
@@ -1670,6 +1697,7 @@ func (l *lowerer) scan(n *core.Scan, fail string) code.Expr {
 	if n.Site != 0 {
 		l.scanReach(n.Site, start, count, nil)
 	}
+	l.commit(n, least...)
 	l.endLoop()
 	if n.Site != 0 {
 		l.scanEnd(n.Site, start, count, nil)
@@ -1686,6 +1714,7 @@ func (l *lowerer) projectRepeat(n *core.Repeat, fail string) code.Expr {
 	es := newScope(n.Scope)
 	start, base, count := l.decl("x", prim.TypeInt), l.decl("x", prim.TypeInt), l.decl("x", prim.TypeInt)
 	l.emit(&code.Set{Dst: []code.Place{{Name: start}, {Name: base}, {Name: count}}, Values: []code.Expr{pos(), call(flow.OpKidsLen, nil), num(0)}})
+	l.countOf(n, count)
 	rr := l.resumeBegin(n)
 	lp := l.newLoop(n.Max, func(lp *code.Loop) { rr.next(l, count, true, lp) })
 	m := l.mark(es, n.Body, false)
@@ -1705,6 +1734,7 @@ func (l *lowerer) projectRepeat(n *core.Repeat, fail string) code.Expr {
 	l.emit(inc(count))
 	l.emit(do(flow.OpPushKid, nil, use(fv)))
 	l.emit(&code.If{Cond: code.Bin("==", pos(), use(m.pos)), Then: &code.Block{Stmts: []code.Stmt{l.jump(lp.Label)}}})
+	l.commit(n)
 	if l.used[f] {
 		l.cont(lp.Label)
 		l.close(bf)
@@ -1916,6 +1946,7 @@ func (l *lowerer) frameRepeat(n *core.Repeat, s *scope, build bool, fail string)
 	}
 	count := l.decl("x", prim.TypeInt)
 	l.set(count, num(0))
+	l.countOf(n, count)
 	if stream {
 		l.emit(&code.If{Cond: call(flow.OpStreamOn, nil), Then: &code.Block{Stmts: []code.Stmt{do(flow.OpStreamStart, nil)}}})
 	}
@@ -1980,6 +2011,7 @@ func (l *lowerer) frameRepeat(n *core.Repeat, s *scope, build bool, fail string)
 		l.emit(run.push(do(flow.OpPushKid, nil, v), v))
 	}
 	l.emit(&code.If{Cond: code.Bin("==", pos(), m.at()), Then: &code.Block{Stmts: []code.Stmt{l.jump(lp.Label)}}})
+	l.commit(n)
 	if l.used[f] {
 		l.cont(lp.Label)
 		l.close(bf)
@@ -2172,7 +2204,7 @@ func (l *lowerer) observedSkip(a core.Node) (prim.ObservedSkip, bool) {
 // outlines reports whether the node n runs as a function of its own.
 func (l *lowerer) outlines(n core.Node) bool {
 	return l.opts.Outlined[n] && n != l.top && !l.opts.Observe && l.streaming == nil &&
-		(l.frame && len(l.carried) == 0 || noCaptures(n))
+		(l.frame && len(l.carried) == 0 || noCaptures(n)) && !l.holdsAnchor(n)
 }
 
 // noCaptures reports whether the node n neither sets nor reads captures, so that a function of its own
