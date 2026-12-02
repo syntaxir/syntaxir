@@ -42,16 +42,15 @@ func benchmarkShallowJSONNode() *value.Node {
 		})
 	}
 	return Ptr(Data{
-		Kind:     valueimpl.KindOf("Record", "entry"),
-		Start:    0,
-		End:      24,
-		Children: children,
+		Kind:  valueimpl.KindOf("Record", "entry"),
+		Start: 0,
+		End:   24,
 		Fields: valueimpl.Fields{
 			{Name: "name", Value: "example"},
 			{Name: "count", Value: int64(len(children))},
 			{Name: "items", Value: []any{"one", int32(2), true}},
 		},
-	})
+	}.WithElems(children))
 }
 
 func benchmarkDeepJSONNode(depth int) *value.Node {
@@ -59,7 +58,7 @@ func benchmarkDeepJSONNode(depth int) *value.Node {
 	node := root
 	for i := 1; i < depth; i++ {
 		child := Ptr(Data{Kind: valueimpl.KindOf("Tree", "branch"), Start: int32(i), End: int32(i + 1)})
-		D(node).Children = []*value.Node{child}
+		D(node).SetElems([]*value.Node{child})
 		node = child
 	}
 	D(node).Kind = valueimpl.KindOf("Token", "leaf")

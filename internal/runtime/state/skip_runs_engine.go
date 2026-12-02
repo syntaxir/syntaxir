@@ -178,7 +178,7 @@ func (p *Parser) SkipValue(v *value.Node) {
 func (p *Parser) SkipEndList(start int, build bool) *value.Node {
 	if build {
 		kids := p.SkipKids()
-		return p.NewNode(nodes.Data{Kind: valueimpl.ListKind, Start: int32(start), End: int32(p.Pos), Children: kids, Fresh: true})
+		return p.NewNode(nodes.Data{Kind: valueimpl.ListKind, Start: int32(start), End: int32(p.Pos), Fresh: true}.WithElems(kids))
 	}
 	p.SkipEnd()
 	return nil

@@ -378,7 +378,7 @@ func (q *Query) match(v graphVisit, b *budget) ([]Capture, bool, error) {
 			tasks = append(tasks, matchTask{p.Value, graphVisit{nodeValue(n), n, appendPath(v.path, Edge{Kind: "value"})}})
 		}
 		if len(p.Elements) > 0 {
-			if !hasElements(n) || len(nodes.D(n).Children) < len(p.Elements) {
+			if !hasElements(n) || nodes.D(n).Len() < len(p.Elements) {
 				return nil, false, nil
 			}
 			if err := b.charge(uint64(len(p.Elements))); err != nil {
@@ -388,7 +388,7 @@ func (q *Query) match(v graphVisit, b *budget) ([]Capture, bool, error) {
 				if err := b.charge(uint64(len(v.path) + 1)); err != nil {
 					return nil, false, err
 				}
-				tasks = append(tasks, matchTask{&p.Elements[i], graphVisit{nodes.D(n).Children[i], n, appendPath(v.path, Edge{Kind: "element", Index: i})}})
+				tasks = append(tasks, matchTask{&p.Elements[i], graphVisit{nodes.D(n).Elem(i), n, appendPath(v.path, Edge{Kind: "element", Index: i})}})
 			}
 		}
 		if p.Capture != "" {
@@ -418,9 +418,9 @@ func hasElements(n *value.Node) bool {
 func nodeValue(n *value.Node) any {
 	switch nodes.ShapeOf(n) {
 	case valueimpl.ShapeTuple:
-		return nodes.Ptr(nodes.Data{Kind: valueimpl.TupleValueKind, Start: nodes.D(n).Start, End: nodes.D(n).End, Children: nodes.D(n).Children})
+		return nodes.Ptr(nodes.Data{Kind: valueimpl.TupleValueKind, Start: nodes.D(n).Start, End: nodes.D(n).End}.WithElemsOf(nodes.D(n)))
 	case valueimpl.ShapeList:
-		return nodes.Ptr(nodes.Data{Kind: valueimpl.ListValueKind, Start: nodes.D(n).Start, End: nodes.D(n).End, Children: nodes.D(n).Children})
+		return nodes.Ptr(nodes.Data{Kind: valueimpl.ListValueKind, Start: nodes.D(n).Start, End: nodes.D(n).End}.WithElemsOf(nodes.D(n)))
 	}
 	return nodes.D(n).Text
 }

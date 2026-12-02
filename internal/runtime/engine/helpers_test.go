@@ -274,10 +274,10 @@ func toCodePoints(input string, n *value.Node, err error) (*value.Node, error) {
 		c := *n
 		seen[n] = &c
 		nodes.D(&c).Start, nodes.D(&c).End = int32(cp[nodes.D(n).Start]), int32(cp[nodes.D(n).End])
-		if nodes.D(n).Children != nil {
-			nodes.D(&c).Children = make([]*value.Node, len(nodes.D(n).Children))
-			for i, ch := range nodes.D(n).Children {
-				nodes.D(&c).Children[i] = conv(ch)
+		if nodes.D(n).MaterializeElems() != nil {
+			nodes.D(&c).SetElems(make([]*value.Node, nodes.D(n).Len()))
+			for i, ch := range nodes.D(n).All() {
+				nodes.D(&c).SetElem(i, conv(ch))
 			}
 		}
 		if nodes.D(n).Fields != nil {

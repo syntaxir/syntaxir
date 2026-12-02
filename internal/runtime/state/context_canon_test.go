@@ -42,8 +42,8 @@ func canonTree(mark uint32, change string) *value.Node {
 	if change == "field" {
 		op = "-"
 	}
-	return at(nodes.Data{Kind: valueimpl.KindOf("Sum", "sum"), Start: 0, End: 3, Children: children,
-		Fields: valueimpl.Fields{{Name: "op", Value: op}}})
+	return at(nodes.Data{Kind: valueimpl.KindOf("Sum", "sum"), Start: 0, End: 3,
+		Fields: valueimpl.Fields{{Name: "op", Value: op}}}.WithElems(children))
 }
 
 // remark sets the generation of the node n of a tree and returns the tree.
@@ -67,7 +67,7 @@ func TestCanonicalSeedComparesByValue(t *testing.T) {
 		"reused without moves": func() *value.Node { return canonTree(1, "") },
 		"old empty node": func() *value.Node {
 			tree := canonTree(gen, "")
-			return remark(tree, nodes.D(tree).Children[1], 1)
+			return remark(tree, nodes.D(tree).Elem(1), 1)
 		},
 		"old root": func() *value.Node {
 			tree := canonTree(gen, "")

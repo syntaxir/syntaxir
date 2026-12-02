@@ -117,10 +117,10 @@ rule line = [a-z / "é" / "😀"]+ #atomic "\n"`)
 					return n
 				}
 				n := check()
-				if len(nodes.D(n).Children) != 1 || nodes.D(n).Children[0].Type() != valueimpl.TypeList || len(nodes.D(nodes.D(n).Children[0]).Children) != 5000 {
+				if nodes.D(n).Len() != 1 || nodes.D(n).Elem(0).Type() != valueimpl.TypeList || nodes.D(nodes.D(n).Elem(0)).Len() != 5000 {
 					t.Fatal("expected one list containing all input lines")
 				}
-				retained := append([]*value.Node(nil), nodes.D(nodes.D(n).Children[0]).Children[:3]...)
+				retained := append([]*value.Node(nil), nodes.D(nodes.D(n).Elem(0)).MaterializeElems()[:3]...)
 				before := make([]string, len(retained))
 				for i, child := range retained {
 					before[i] = resultJSON(child, nil)
@@ -339,7 +339,7 @@ func TestDocumentVMValueStorageForEmptyInput(t *testing.T) {
 				}
 				for i := 0; i < 2; i++ {
 					n, err := doc.Parse()
-					if err != nil || n == nil || len(nodes.D(n).Children) != 2048 {
+					if err != nil || n == nil || nodes.D(n).Len() != 2048 {
 						t.Fatalf("empty sequence: %v, %v", n, err)
 					}
 					for _, v := range documentVMValues(doc)[:cap(documentVMValues(doc))] {

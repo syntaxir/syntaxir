@@ -1,0 +1,220 @@
+package valueimpl
+
+import (
+	"fmt"
+	"math/rand/v2"
+	"slices"
+	"testing"
+)
+
+type elem struct{ v int }
+
+// elems returns n distinct elements numbered from start.
+func elems(start, n int) []*elem {
+	out := make([]*elem, n)
+	for i := range out {
+		out[i] = &elem{start + i}
+	}
+	return out
+}
+
+// checkChunked fails unless c holds want in order and keeps the shape of a chunked list: every
+// leaf at the same depth, the fill of every node, the sizes of the inner nodes, and a height of at
+// most 1 + log16 of the length.
+func checkChunked(t *testing.T, c *Chunked[elem], want []*elem) {
+	t.Helper()
+	if c.Len() != len(want) {
+		t.Fatalf("Len %d, want %d", c.Len(), len(want))
+	}
+	var got []*elem
+	for i, e := range c.All() {
+		if i != len(got) {
+			t.Fatalf("All yields index %d at %d", i, len(got))
+		}
+		got = append(got, e)
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("All yields %v, want %v", values(got), values(want))
+	}
+	for i, w := range want {
+		if e := c.Elem(i); e != w {
+			t.Fatalf("Elem(%d) = %v, want %v", i, e.v, w.v)
+		}
+	}
+	if !slices.Equal(c.AppendTo(nil), want) {
+		t.Fatal("AppendTo differs from All")
+	}
+	if len(want) == 0 {
+		if c != nil && c.root != nil {
+			t.Fatal("an empty list has a root")
+		}
+		return
+	}
+	var walk func(n *chunkNode[elem], depth int, root bool) int
+	walk = func(n *chunkNode[elem], depth int, root bool) int {
+		entries := n.entries()
+		lo := chunkMin
+		switch {
+		case root && n.kids != nil:
+			lo = 2
+		case root:
+			lo = 1
+		}
+		if entries < lo || entries > chunkMax {
+			t.Fatalf("a node at depth %d holds %d entries, want %d to %d", depth, entries, lo, chunkMax)
+		}
+		if n.kids == nil {
+			if depth != c.height {
+				t.Fatalf("a leaf at depth %d, the height is %d", depth, c.height)
+			}
+			if n.size != len(n.elems) {
+				t.Fatalf("a leaf of %d elements has size %d", len(n.elems), n.size)
+			}
+			return n.size
+		}
+		size := 0
+		for _, k := range n.kids {
+			size += walk(k, depth+1, false)
+		}
+		if size != n.size {
+			t.Fatalf("an inner node of %d elements has size %d", size, n.size)
+		}
+		return size
+	}
+	walk(c.root, 0, true)
+	// A tree of height h ≥ 1 has a root of at least 2 children, and every other node holds at least
+	// chunkMin entries, so it holds at least 2·16^h elements.
+	if least := 2 << (4 * c.height); c.height > 0 && len(want) < least {
+		t.Fatalf("height %d for %d elements, which needs at least %d", c.height, len(want), least)
+	}
+}
+
+func values(es []*elem) []int {
+	out := make([]int, len(es))
+	for i, e := range es {
+		out[i] = e.v
+	}
+	return out
+}
+
+func TestChunkedBuild(t *testing.T) {
+	for _, n := range []int{0, 1, 15, 16, 31, 32, 33, 64, 512, 1023, 1024, 1025, 16384, 65536, 70000} {
+		t.Run(fmt.Sprint(n), func(t *testing.T) {
+			want := elems(0, n)
+			c := NewChunked(want)
+			checkChunked(t, c, want)
+			if n > 0 && n <= chunkMax && c.height != 0 {
+				t.Fatalf("a list of %d elements has height %d, want a root leaf", n, c.height)
+			}
+			if n == 65536 && c.height > 3 {
+				t.Fatalf("65,536 elements take %d levels of descent, want at most 4 nodes", c.height+1)
+			}
+		})
+	}
+}
+
+// TestChunkedSplitJoin splits lists of many lengths at every index, or at sampled ones for long
+// lists, and joins the parts back, also in other orders and with lists of other heights, checking
+// the shape and the elements of every result.
+func TestChunkedSplitJoin(t *testing.T) {
+	rng := rand.New(rand.NewPCG(1, 2))
+	for _, n := range []int{1, 2, 15, 16, 17, 31, 32, 33, 47, 48, 63, 64, 65, 100, 511, 512, 513, 1000, 1024, 1025, 5000, 16384, 20000} {
+		all := elems(0, n)
+		c := NewChunked(all)
+		at := make([]int, 0, n+1)
+		if n <= 1100 {
+			for i := 0; i <= n; i++ {
+				at = append(at, i)
+			}
+		} else {
+			at = append(at, 0, 1, 15, 16, 17, 32, 33, n/2, n-33, n-1, n)
+			for range 40 {
+				at = append(at, rng.IntN(n+1))
+			}
+		}
+		for _, i := range at {
+			l, r := c.Split(i)
+			checkChunked(t, l, all[:i])
+			checkChunked(t, r, all[i:])
+			checkChunked(t, Join(l, r), all)
+			checkChunked(t, Join(r, l), append(slices.Clone(all[i:]), all[:i]...))
+		}
+		checkChunked(t, c, all) // the parts share the nodes of c, which no split or join changes
+	}
+}
+
+// TestChunkedJoinHeights joins lists of every pair of lengths from a set that covers each height
+// with its fewest and most elements, in both orders.
+func TestChunkedJoinHeights(t *testing.T) {
+	lengths := []int{0, 1, 2, 15, 16, 31, 32, 33, 34, 63, 64, 512, 1024, 1025, 1100, 16384, 32768, 33000}
+	for _, a := range lengths {
+		for _, b := range lengths {
+			x, y := elems(0, a), elems(a, b)
+			checkChunked(t, Join(NewChunked(x), NewChunked(y)), append(slices.Clone(x), y...))
+		}
+	}
+}
+
+// TestChunkedRandomEdits applies random splits and joins, the operations a resumed run makes of a
+// recorded list, to one list and to a slice that models it.
+func TestChunkedRandomEdits(t *testing.T) {
+	rng := rand.New(rand.NewPCG(3, 4))
+	model := elems(0, 3000)
+	c := NewChunked(model)
+	next := len(model)
+	for step := range 400 {
+		i, j := rng.IntN(len(model)+1), rng.IntN(len(model)+1)
+		if i > j {
+			i, j = j, i
+		}
+		// Replace [i, j) by a fresh run of up to 100 elements.
+		fresh := elems(next, rng.IntN(101))
+		next += len(fresh)
+		left, rest := c.Split(i)
+		_, right := rest.Split(j - i)
+		c = Join(Join(left, NewChunked(fresh)), right)
+		model = append(append(slices.Clone(model[:i]), fresh...), model[j:]...)
+		if step%20 == 0 || len(model) < 100 {
+			checkChunked(t, c, model)
+		}
+		if len(model) == 0 {
+			model = elems(next, 50)
+			next += 50
+			c = NewChunked(model)
+		}
+	}
+	checkChunked(t, c, model)
+}
+
+func TestChunkedWith(t *testing.T) {
+	all := elems(0, 2000)
+	c := NewChunked(all)
+	x := &elem{-1}
+	for _, i := range []int{0, 1, 31, 32, 999, 1999} {
+		d := c.With(i, x)
+		want := slices.Clone(all)
+		want[i] = x
+		checkChunked(t, d, want)
+		checkChunked(t, c, all)
+	}
+}
+
+func TestChunkedOutOfRange(t *testing.T) {
+	c := NewChunked(elems(0, 40))
+	for name, f := range map[string]func(){
+		"Elem(-1)":  func() { c.Elem(-1) },
+		"Elem(40)":  func() { c.Elem(40) },
+		"Split(41)": func() { c.Split(41) },
+		"With(40)":  func() { c.With(40, nil) },
+		"nil Elem":  func() { (*Chunked[elem])(nil).Elem(0) },
+	} {
+		func() {
+			defer func() {
+				if recover() == nil {
+					t.Errorf("%s does not panic", name)
+				}
+			}()
+			f()
+		}()
+	}
+}

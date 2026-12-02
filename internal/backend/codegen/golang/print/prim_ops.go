@@ -305,7 +305,7 @@ func (p *primPrinter) appendText(c *code.Call, args []string) string {
 	vals, x := args[0], args[1]
 	spread := bool(c.Imm.(prim.Spread))
 	if spread && p.untyped() {
-		x = "D(" + x + ").Children..."
+		return fmt.Sprintf("%s = D(%s).AppendElems(%s)", vals, x, vals)
 	} else if spread {
 		x = fmt.Sprintf("AsTval(%s).TKids()...", x)
 	}

@@ -1,0 +1,308 @@
+package valueimpl
+
+import "iter"
+
+// The fill of the nodes of a chunked list: every node but the root holds chunkMin to chunkMax
+// entries, a root inner node 2 to chunkMax and a root leaf at most chunkMax.
+const (
+	chunkMin = 16
+	chunkMax = 32
+)
+
+// Chunked is a persistent chunked list: a balanced tree whose leaves, all at the same depth, hold
+// consecutive elements and whose inner nodes hold their children with the number of elements below
+// each. It is immutable once built, so lists built from one another by Split and Join share every
+// node off the paths those copy. The zero value and nil are the empty list.
+type Chunked[N any] struct {
+	root   *chunkNode[N]
+	height int // the number of inner levels: 0 when the root is a leaf
+}
+
+// chunkNode is a node of a Chunked: a leaf holds elems, an inner node kids.
+type chunkNode[N any] struct {
+	size  int // the number of elements below the node
+	elems []*N
+	kids  []*chunkNode[N]
+}
+
+func (c *chunkNode[N]) entries() int {
+	if c.kids != nil {
+		return len(c.kids)
+	}
+	return len(c.elems)
+}
+
+func newLeaf[N any](elems []*N) *chunkNode[N] {
+	return &chunkNode[N]{size: len(elems), elems: elems}
+}
+
+func newInner[N any](kids []*chunkNode[N]) *chunkNode[N] {
+	n := &chunkNode[N]{kids: kids}
+	for _, k := range kids {
+		n.size += k.size
+	}
+	return n
+}
+
+// NewChunked returns the chunked list of elems, with every node as full as the fill allows to be
+// even. It copies elems.
+func NewChunked[N any](elems []*N) *Chunked[N] {
+	if len(elems) == 0 {
+		return nil
+	}
+	level := make([]*chunkNode[N], 0, (len(elems)+chunkMax-1)/chunkMax)
+	for _, part := range evenParts(len(elems)) {
+		level = append(level, newLeaf(append([]*N(nil), elems[part[0]:part[1]]...)))
+	}
+	height := 0
+	for len(level) > 1 {
+		next := make([]*chunkNode[N], 0, (len(level)+chunkMax-1)/chunkMax)
+		for _, part := range evenParts(len(level)) {
+			next = append(next, newInner(append([]*chunkNode[N](nil), level[part[0]:part[1]]...)))
+		}
+		level, height = next, height+1
+	}
+	return &Chunked[N]{root: level[0], height: height}
+}
+
+// evenParts divides n entries into ceil(n/chunkMax) consecutive parts of sizes that differ by at
+// most one. With more than one part, each holds more than chunkMax/2 entries.
+func evenParts(n int) [][2]int {
+	k := (n + chunkMax - 1) / chunkMax
+	parts := make([][2]int, k)
+	start := 0
+	for i := range k {
+		size := n / k
+		if i < n%k {
+			size++
+		}
+		parts[i] = [2]int{start, start + size}
+		start += size
+	}
+	return parts
+}
+
+// Len returns the number of elements of c.
+func (c *Chunked[N]) Len() int {
+	if c == nil || c.root == nil {
+		return 0
+	}
+	return c.root.size
+}
+
+// Elem returns the element i of c, descending one node per level. It panics if i is out of the
+// range [0, Len()).
+func (c *Chunked[N]) Elem(i int) *N {
+	if i < 0 || i >= c.Len() {
+		panic("valueimpl: chunked list index out of range")
+	}
+	n := c.root
+	for n.kids != nil {
+		for _, k := range n.kids {
+			if i < k.size {
+				n = k
+				break
+			}
+			i -= k.size
+		}
+	}
+	return n.elems[i]
+}
+
+// All returns the elements of c in order, in constant time per element.
+func (c *Chunked[N]) All() iter.Seq2[int, *N] {
+	return func(yield func(int, *N) bool) {
+		if c.Len() > 0 {
+			i := 0
+			c.root.each(&i, yield)
+		}
+	}
+}
+
+func (n *chunkNode[N]) each(i *int, yield func(int, *N) bool) bool {
+	if n.kids == nil {
+		for _, e := range n.elems {
+			if !yield(*i, e) {
+				return false
+			}
+			*i++
+		}
+		return true
+	}
+	for _, k := range n.kids {
+		if !k.each(i, yield) {
+			return false
+		}
+	}
+	return true
+}
+
+// AppendTo appends the elements of c to dst in order.
+func (c *Chunked[N]) AppendTo(dst []*N) []*N {
+	for _, e := range c.All() {
+		dst = append(dst, e)
+	}
+	return dst
+}
+
+// Split returns the list of the elements of c before i and the list of those from i. It copies
+// only the nodes on the path to i and the nodes that rebalancing touches beside it. It panics if i
+// is out of the range [0, Len()].
+func (c *Chunked[N]) Split(i int) (*Chunked[N], *Chunked[N]) {
+	if i < 0 || i > c.Len() {
+		panic("valueimpl: chunked list split out of range")
+	}
+	if i == 0 {
+		return nil, c
+	}
+	if i == c.Len() {
+		return c, nil
+	}
+	return split(c.root, c.height, i)
+}
+
+func split[N any](n *chunkNode[N], height, i int) (*Chunked[N], *Chunked[N]) {
+	if n.kids == nil {
+		return chunkedOf(newLeaf(n.elems[:i:i]), 0), chunkedOf(newLeaf(n.elems[i:]), 0)
+	}
+	j := 0
+	for i >= n.kids[j].size {
+		i -= n.kids[j].size
+		j++
+	}
+	var left, right *Chunked[N]
+	if i > 0 {
+		left, right = split(n.kids[j], height-1, i)
+	} else {
+		right = chunkedOf(n.kids[j], height-1)
+	}
+	return Join(ofKids(n.kids[:j], height), left), Join(right, ofKids(n.kids[j+1:], height))
+}
+
+// ofKids returns the list whose root holds kids, nodes one level below height.
+func ofKids[N any](kids []*chunkNode[N], height int) *Chunked[N] {
+	switch len(kids) {
+	case 0:
+		return nil
+	case 1:
+		return chunkedOf(kids[0], height-1)
+	}
+	return chunkedOf(newInner(append([]*chunkNode[N](nil), kids...)), height)
+}
+
+func chunkedOf[N any](root *chunkNode[N], height int) *Chunked[N] {
+	if root.size == 0 {
+		return nil
+	}
+	return &Chunked[N]{root: root, height: height}
+}
+
+// Join returns the list of the elements of a followed by those of b. It descends the taller of the
+// two along its edge to the height of the other and copies a bounded number of nodes per level.
+func Join[N any](a, b *Chunked[N]) *Chunked[N] {
+	switch {
+	case a.Len() == 0:
+		return b
+	case b.Len() == 0:
+		return a
+	case a.height == b.height:
+		return rooted(merge(a.root, b.root), a.height)
+	case a.height > b.height:
+		return rooted(joinRight(a.root, a.height, b.root, b.height), a.height)
+	default:
+		return rooted(joinLeft(a.root, a.height, b.root, b.height), b.height)
+	}
+}
+
+// rooted returns the list whose top level, at height, holds the one or two nodes of top.
+func rooted[N any](top []*chunkNode[N], height int) *Chunked[N] {
+	if len(top) == 1 {
+		return &Chunked[N]{root: top[0], height: height}
+	}
+	return &Chunked[N]{root: newInner(top), height: height + 1}
+}
+
+// merge returns the entries of x followed by those of y, nodes of the same height, as one node when
+// they fit in one and otherwise as two nodes of even fill, each above chunkMin.
+func merge[N any](x, y *chunkNode[N]) []*chunkNode[N] {
+	if x.kids == nil {
+		elems := append(append(make([]*N, 0, len(x.elems)+len(y.elems)), x.elems...), y.elems...)
+		if len(elems) <= chunkMax {
+			return []*chunkNode[N]{newLeaf(elems)}
+		}
+		h := (len(elems) + 1) / 2
+		return []*chunkNode[N]{newLeaf(elems[:h:h]), newLeaf(elems[h:])}
+	}
+	kids := append(append(make([]*chunkNode[N], 0, len(x.kids)+len(y.kids)), x.kids...), y.kids...)
+	return splitKids(kids)
+}
+
+// splitKids returns an inner node of kids, or two of even fill when they are more than chunkMax.
+func splitKids[N any](kids []*chunkNode[N]) []*chunkNode[N] {
+	if len(kids) <= chunkMax {
+		return []*chunkNode[N]{newInner(kids)}
+	}
+	h := (len(kids) + 1) / 2
+	return []*chunkNode[N]{newInner(kids[:h:h]), newInner(kids[h:])}
+}
+
+// joinRight places the tree b of height hb at the right edge of the node n of height h > hb and
+// returns the one or two nodes of height h that hold the result.
+func joinRight[N any](n *chunkNode[N], h int, b *chunkNode[N], hb int) []*chunkNode[N] {
+	last := len(n.kids) - 1
+	var tail []*chunkNode[N]
+	if h-1 == hb {
+		if b.entries() >= chunkMin {
+			tail = []*chunkNode[N]{n.kids[last], b}
+		} else {
+			tail = merge(n.kids[last], b)
+		}
+	} else {
+		tail = joinRight(n.kids[last], h-1, b, hb)
+	}
+	kids := append(append(make([]*chunkNode[N], 0, last+len(tail)), n.kids[:last]...), tail...)
+	return splitKids(kids)
+}
+
+// joinLeft places the tree a of height ha at the left edge of the node n of height h > ha and
+// returns the one or two nodes of height h that hold the result.
+func joinLeft[N any](a *chunkNode[N], ha int, n *chunkNode[N], h int) []*chunkNode[N] {
+	var head []*chunkNode[N]
+	if h-1 == ha {
+		if a.entries() >= chunkMin {
+			head = []*chunkNode[N]{a, n.kids[0]}
+		} else {
+			head = merge(a, n.kids[0])
+		}
+	} else {
+		head = joinLeft(a, ha, n.kids[0], h-1)
+	}
+	kids := append(append(make([]*chunkNode[N], 0, len(head)+len(n.kids)-1), head...), n.kids[1:]...)
+	return splitKids(kids)
+}
+
+// With returns the list c with x as its element i, copying the path from the root to that element
+// and sharing every other node. It panics if i is out of the range [0, Len()).
+func (c *Chunked[N]) With(i int, x *N) *Chunked[N] {
+	if i < 0 || i >= c.Len() {
+		panic("valueimpl: chunked list index out of range")
+	}
+	return &Chunked[N]{root: c.root.with(i, x), height: c.height}
+}
+
+func (n *chunkNode[N]) with(i int, x *N) *chunkNode[N] {
+	if n.kids == nil {
+		elems := append([]*N(nil), n.elems...)
+		elems[i] = x
+		return newLeaf(elems)
+	}
+	kids := append([]*chunkNode[N](nil), n.kids...)
+	for j, k := range kids {
+		if i < k.size {
+			kids[j] = k.with(i, x)
+			break
+		}
+		i -= k.size
+	}
+	return &chunkNode[N]{size: n.size, kids: kids}
+}

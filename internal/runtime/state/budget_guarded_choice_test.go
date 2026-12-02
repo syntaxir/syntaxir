@@ -79,10 +79,10 @@ func budgetGuardedChoiceSnapshot(n *value.Node) *value.Node {
 		return nil
 	}
 	copy := *n
-	if nodes.D(n).Children != nil {
-		nodes.D(&copy).Children = make([]*value.Node, len(nodes.D(n).Children))
-		for i, child := range nodes.D(n).Children {
-			nodes.D(&copy).Children[i] = budgetGuardedChoiceSnapshot(child)
+	if nodes.D(n).MaterializeElems() != nil {
+		nodes.D(&copy).SetElems(make([]*value.Node, nodes.D(n).Len()))
+		for i, child := range nodes.D(n).All() {
+			nodes.D(&copy).SetElem(i, budgetGuardedChoiceSnapshot(child))
 		}
 	}
 	nodes.D(&copy).Fields = append(valueimpl.Fields(nil), nodes.D(n).Fields...)

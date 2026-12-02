@@ -55,9 +55,9 @@ func nodeCastValue(c *ActCtx, v conform.CastValue) any {
 	case "text":
 		return text()
 	case "tuple":
-		return nodeOfData(&Data{Kind: SeqKind, Start: 2, End: 5, Children: []*sxirvalue.Node{text(), text()}})
+		return nodeOfData(dataValue(Data{Kind: SeqKind, Start: 2, End: 5}.WithElems([]*sxirvalue.Node{text(), text()})))
 	case "rep":
-		return nodeOfData(&Data{Kind: ListKind, Start: 2, End: 5, Children: []*sxirvalue.Node{text(), text()}})
+		return nodeOfData(dataValue(Data{Kind: ListKind, Start: 2, End: 5}.WithElems([]*sxirvalue.Node{text(), text()})))
 	case "err":
 		return nodeOfData(&Data{Kind: valueimpl.ErrorKind, Terminal: true, Start: 2, End: 4, Text: "x"})
 	case "struct":

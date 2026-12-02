@@ -102,7 +102,9 @@ func (ks *NodeTypeKinds) Retype(n *value.Node) *value.Node {
 	cd.Kind, cd.Fresh = k, false
 	if d.Fresh {
 		// The rule that made n may still change it; the copy keeps what it holds now.
-		cd.Children = slices.Clone(d.Children)
+		if elems, ok := d.Flat(); ok {
+			cd.SetElems(slices.Clone(elems))
+		}
 	}
 	cd.Fields = slices.Clone(d.Fields)
 	return c

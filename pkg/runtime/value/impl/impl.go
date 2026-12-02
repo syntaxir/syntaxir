@@ -10,14 +10,14 @@ import (
 	"sync"
 )
 
-// Protocol15 is declared because this package serves the node representation introduced by
-// protocol version 15 of the Go library of generated parsers (syntaxir.dev/sxir/pkg/runtime/libgo).
+// Protocol43 is declared because this package serves the node representation introduced by
+// protocol version 43 of the Go library of generated parsers (syntaxir.dev/sxir/pkg/runtime/libgo).
 // The package declares exactly this one constant, and the library refers to it, so that a copy of
 // the library embedded in a generated parser builds only against a core that serves its
 // representation. When the representation changes (testdata/representation.golden records it, and
 // a test fails when the two differ), this constant is replaced by the one of the protocol version
 // that makes the change.
-const Protocol15 = 15
+const Protocol43 = 43
 
 // Names of the reserved node types.
 const (
@@ -43,8 +43,9 @@ type Data[N any] struct {
 	Start, End int32
 	// Text is the string value of a string node.
 	Text string
-	// Children are the elements of a tuple or list value. An optional that did not match is nil.
-	Children []*N
+	// children are the elements of a flat tuple or list value; the element methods (Len, Elem,
+	// All) read them, and those of a chunked list. An optional that did not match is a nil element.
+	children []*N
 	// Fields are the struct fields and captures. Each value is a *N, int, string, bool, or nil.
 	Fields Fields
 
@@ -59,7 +60,9 @@ type Data[N any] struct {
 	// Document stores the number of edits that the positions account for, and a generated
 	// parser's Document the number of the last move after an edit that visited the node.
 	Mark uint32
-	// Box is the value of an action that is not a node (a box node).
+	// Box is the value of an action that is not a node (a box node). A list or list value node does
+	// not hold one: there the field holds the tree of a chunked list, which only the element methods
+	// read (Chunked). The shape of the node decides which of the two Box holds.
 	Box any
 }
 
@@ -287,7 +290,8 @@ func ElementPath[N any](d *Data[N], x *N, rep func(*N) *Data[N]) ([]int, bool) {
 	for len(queue) > 0 {
 		it := queue[0]
 		queue = queue[1:]
-		for i, c := range it.d.Children {
+		for i := range it.d.Len() {
+			c := it.d.Elem(i)
 			if c == nil {
 				continue
 			}

@@ -93,15 +93,15 @@ rule entry = key:[a-z]+ #atomic ":" value:[0-9]+ #atomic => Entry{Key: text($key
 						}
 						var before []byte
 						if node != nil {
-							if node.Type() != "tuple" || len(nodes.D(node).Children) != 3 || nodes.D(node).Children[1].Type() != "Entry" {
+							if node.Type() != "tuple" || nodes.D(node).Len() != 3 || nodes.D(node).Elem(1).Type() != "Entry" {
 								t.Fatalf("unexpected result: %s", batchRetentionJSON(t, node))
 							}
-							entry := nodes.D(node).Children[1]
+							entry := nodes.D(node).Elem(1)
 							key, hasKey := nodes.D(entry).Fields.Get("Key")
 							val, hasValue := nodes.D(entry).Fields.Get("Value")
 							count, hasCount := nodes.D(entry).Fields.Get("Count")
 							valueNode, valueIsNode := val.(*value.Node)
-							if nodes.D(nodes.D(node).Children[0]).Text != "!" || nodes.D(nodes.D(node).Children[2]).Text != "?" || !hasKey || key != "alpha" || !hasValue || !valueIsNode || valueNode == nil || nodes.D(valueNode).Text != "123" || !hasCount || count != 3 {
+							if nodes.D(nodes.D(node).Elem(0)).Text != "!" || nodes.D(nodes.D(node).Elem(2)).Text != "?" || !hasKey || key != "alpha" || !hasValue || !valueIsNode || valueNode == nil || nodes.D(valueNode).Text != "123" || !hasCount || count != 3 {
 								t.Fatalf("unexpected fields/terminals: %s", batchRetentionJSON(t, node))
 							}
 							before = batchRetentionJSON(t, node)
@@ -113,7 +113,7 @@ rule entry = key:[a-z]+ #atomic ":" value:[0-9]+ #atomic => Entry{Key: text($key
 
 						// A later parse reuses scratch; the caller-owned prior Node stays intact.
 						retry, retryErr, retryEvent := parseFn("!beta:45?", false)
-						if retryErr != nil || recognize && retry != nil || !recognize && (retry == nil || nodes.D(retry).Children[1].Field("Key") != "beta" || nodes.D(retry).Children[1].Field("Count") != 2) {
+						if retryErr != nil || recognize && retry != nil || !recognize && (retry == nil || nodes.D(retry).Elem(1).Field("Key") != "beta" || nodes.D(retry).Elem(1).Field("Count") != 2) {
 							t.Fatalf("retry node=%v err=%v", retry, retryErr)
 						}
 						statetest.AssertTraceParserDetached(t, batchRetentionParser(t, retryEvent), false)

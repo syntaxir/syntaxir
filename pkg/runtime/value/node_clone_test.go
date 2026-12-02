@@ -15,18 +15,18 @@ func TestCloneKeepsSharingAndCycles(t *testing.T) {
 	root := &Node{}
 	a := &Node{}
 	b := &Node{}
-	root.d.Children = []*Node{a, b, leaf}
+	root.d.SetElems([]*Node{a, b, leaf})
 	// a and b hold the same slice view in a field; b also holds it as its children.
 	a.d.Fields = valueimpl.Fields{{Name: "xs", Value: shared}, {Name: "vs", Value: values}}
 	b.d.Fields = valueimpl.Fields{{Name: "xs", Value: shared}, {Name: "back", Value: root}}
-	b.d.Children = shared
+	b.d.SetElems(shared)
 
 	c := root.Clone()
-	if c == root || c.d.Children[0] == a {
+	if c == root || c.d.Elem(0) == a {
 		t.Fatal("Clone returned the original nodes")
 	}
-	ca, cb, cleaf := c.d.Children[0], c.d.Children[1], c.d.Children[2]
-	if c.d.Children[2] == leaf {
+	ca, cb, cleaf := c.d.Elem(0), c.d.Elem(1), c.d.Elem(2)
+	if c.d.Elem(2) == leaf {
 		t.Fatal("leaf was not copied")
 	}
 	xa, _ := ca.d.Fields.Get("xs")
@@ -35,7 +35,7 @@ func TestCloneKeepsSharingAndCycles(t *testing.T) {
 	if &sa[0] != &sb[0] || len(sa) != 2 {
 		t.Error("a slice held by two fields is not shared in the copy")
 	}
-	if &sa[0] != &cb.d.Children[0] {
+	if elems, _ := cb.d.Flat(); &sa[0] != &elems[0] {
 		t.Error("a slice held as fields and as children is not shared in the copy")
 	}
 	if &sa[0] == &shared[0] {

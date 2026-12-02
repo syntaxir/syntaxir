@@ -137,13 +137,13 @@ func writeJSONValue(w io.Writer, value any) error {
 					frame.phase = nodeJSONFields
 				}
 			case nodeJSONChildren, nodeJSONSliceItems:
-				if frame.index < len(value.d.Children) {
+				if frame.index < value.d.Len() {
 					if frame.index != 0 {
 						if err = out.Raw(","); err != nil {
 							break
 						}
 					}
-					child := value.d.Children[frame.index]
+					child := value.d.Elem(frame.index)
 					frame.index++
 					stack = append(stack, nodeJSONFrame{value: child})
 					break

@@ -26,10 +26,10 @@ type Shaper struct {
 // One returns the one element of the result v.
 func (s Shaper) One(v *value.Node) *value.Node {
 	if s.Elems {
-		if v == nil || len(nodes.D(v).Children) == 0 {
+		if v == nil || nodes.D(v).Len() == 0 {
 			return nil
 		}
-		return nodes.D(v).Children[0]
+		return nodes.D(v).Elem(0)
 	}
 	return v
 }

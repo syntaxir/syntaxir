@@ -16,7 +16,8 @@ import (
 //
 // NewNode is for generated parsers and tests; not a stable API.
 func NewNode(k sxirvalue.NodeKind, start, end int, text string, elems []*sxirvalue.Node, typ string, fields valueimpl.Fields, value any) *sxirvalue.Node {
-	d := &Data{Start: int32(start), End: int32(end), Text: text, Children: elems, Fields: fields, Box: value}
+	d := &Data{Start: int32(start), End: int32(end), Text: text, Fields: fields, Box: value}
+	d.SetElems(elems)
 	switch k {
 	case sxirvalue.KindString:
 		d.Kind, d.Terminal = valueimpl.MatchKind, true
@@ -41,7 +42,7 @@ func NewNode(k sxirvalue.NodeKind, start, end int, text string, elems []*sxirval
 // SetNodeElems replaces the elements of the tuple or list n, which can make a cycle.
 //
 // SetNodeElems is for generated parsers and tests; not a stable API.
-func SetNodeElems(n *sxirvalue.Node, elems []*sxirvalue.Node) { D(n).Children = elems }
+func SetNodeElems(n *sxirvalue.Node, elems []*sxirvalue.Node) { D(n).SetElems(elems) }
 
 // SetNodeText replaces the string of the KindString node n.
 //

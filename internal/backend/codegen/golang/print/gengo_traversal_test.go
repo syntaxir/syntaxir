@@ -26,9 +26,9 @@ func TestTreeLibParity(t *testing.T) {
 	t.Parallel()
 	leaf := nodes.Ptr(nodes.Data{Kind: valueimpl.MatchKind, Terminal: true, Text: "é<&>", Start: 1, End: 3})
 	gLeaf := sxirrt.NewNode(value.KindString, 1, 3, nodes.D(leaf).Text, nil, "", nil, nil)
-	child := nodes.Ptr(nodes.Data{Children: []*value.Node{leaf}, Fields: valueimpl.Fields{{Name: "list", Value: []any{leaf, nil, []byte{1, 2}}}}})
+	child := nodes.Ptr(nodes.Data{Fields: valueimpl.Fields{{Name: "list", Value: []any{leaf, nil, []byte{1, 2}}}}}.WithElems([]*value.Node{leaf}))
 	gChild := sxirrt.NewNode(value.KindStruct, 0, 0, "", []*value.Node{gLeaf}, "", valueimpl.Fields{{Name: "list", Value: []any{gLeaf, nil, []byte{1, 2}}}}, nil)
-	root := nodes.Ptr(nodes.Data{Children: []*value.Node{child, nil, leaf}, Fields: valueimpl.Fields{{Name: "z", Value: true}, {Name: "a", Value: leaf}}})
+	root := nodes.Ptr(nodes.Data{Fields: valueimpl.Fields{{Name: "z", Value: true}, {Name: "a", Value: leaf}}}.WithElems([]*value.Node{child, nil, leaf}))
 	gRoot := sxirrt.NewNode(value.KindStruct, 0, 0, "", []*value.Node{gChild, nil, gLeaf}, "", valueimpl.Fields{{Name: "z", Value: true}, {Name: "a", Value: gLeaf}}, nil)
 	core, err := root.MarshalJSON()
 	if err != nil {
@@ -87,7 +87,7 @@ func TestTreeLibParity(t *testing.T) {
 			}
 		}
 	}
-	nodes.D(root).Children = []*value.Node{root}
+	nodes.D(root).SetElems([]*value.Node{root})
 	sxirrt.SetNodeElems(gRoot, []*value.Node{gRoot})
 	var c *value.CycleError
 	var gc *value.CycleError

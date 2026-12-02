@@ -9,6 +9,7 @@ import (
 	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
 	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
+	"syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // Document incrementally parses the configured start rule. It belongs to one
@@ -482,10 +483,24 @@ func (p *Parser) moveTree(n *sxirvalue.Node, shift int) {
 	D(n).Start += int32(shift)
 	D(n).End += int32(shift)
 	D(n).Mark = p.gen
-	for i, c := range D(n).Children {
-		if c != nil && D(c).Mark < p.gen {
-			D(n).Children[i] = p.moveChild(c, gen, shift)
+	if elems, ok := D(n).Flat(); ok {
+		for i, c := range elems {
+			if c != nil && D(c).Mark < p.gen {
+				elems[i] = p.moveChild(c, gen, shift)
+			}
 		}
+	} else {
+		// A chunked list shares its chunks with the lists of earlier parses, which keep them: an
+		// element that moves as a copy takes a new path to it.
+		list := D(n).Chunked()
+		for i, c := range list.All() {
+			if c != nil && D(c).Mark < p.gen {
+				if m := p.moveChild(c, gen, shift); m != c {
+					list = list.With(i, m)
+				}
+			}
+		}
+		D(n).SetChunked(list)
 	}
 	for i := range D(n).Fields {
 		if c, ok := D(n).Fields[i].Value.(*sxirvalue.Node); ok && c != nil && D(c).Mark < p.gen {
@@ -528,10 +543,15 @@ func (p *Parser) moveEmpty(n *sxirvalue.Node, shift int) *sxirvalue.Node {
 		p.moved = map[*sxirvalue.Node]*sxirvalue.Node{}
 	}
 	p.moved[n] = c
-	if D(n).Children != nil {
-		D(c).Children = p.Nodes(len(D(n).Children))
-		for i, k := range D(n).Children {
-			D(c).Children[i] = p.moveDescendant(k, D(n).Mark, shift)
+	if elems, ok := D(n).Flat(); !ok || elems != nil {
+		moved := p.Nodes(D(n).Len())
+		for i := range moved {
+			moved[i] = p.moveDescendant(D(n).Elem(i), D(n).Mark, shift)
+		}
+		if ok {
+			D(c).SetElems(moved)
+		} else {
+			D(c).SetChunked(valueimpl.NewChunked(moved))
 		}
 	}
 	if D(n).Fields != nil {

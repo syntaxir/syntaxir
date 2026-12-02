@@ -290,7 +290,7 @@ func goValueOp(callee string, a []string, typed bool) (string, bool) {
 		if typed {
 			return "any(len(" + a[0] + ".TKids()))", true
 		}
-		return "any(len(D(" + a[0] + ").Children))", true
+		return "any(D(" + a[0] + ").Len())", true
 	case "node.heldText":
 		if typed {
 			return a[0] + ".TText()", true
@@ -348,7 +348,7 @@ func goValueOp(callee string, a []string, typed bool) (string, bool) {
 		if typed {
 			return fmt.Sprintf("%s.newSeq(%s, %s)", a[0], a[1], a[2]), true
 		}
-		return fmt.Sprintf("p.NewNode(Data{Kind: seqKind(%s), Children: %s})", a[1], a[2]), true
+		return fmt.Sprintf("p.NewNode(Data{Kind: seqKind(%s)}.WithElems(%s))", a[1], a[2]), true
 	case "seq.span":
 		return fmt.Sprintf("%s.elemSpan(%s[%s])", a[0], a[1], a[2]), true
 	case "act.span":
@@ -411,7 +411,7 @@ func goValueOp(callee string, a []string, typed bool) (string, bool) {
 		if typed {
 			return a[0] + ".TKids()", true
 		}
-		return "D(" + a[0] + ").Children", true
+		return "D(" + a[0] + ").MaterializeElems()", true
 	case "seq.step":
 		// A step over the elements of a list that an action expression makes or checks is no event,
 		// as in the engine: the elements it builds are counted by the units operations of the action.
@@ -530,7 +530,7 @@ func engineValueOp(callee string, a []string) (string, bool) {
 	case "node.width":
 		return fmt.Sprintf("any(int(nodes.D(%[1]s).End - nodes.D(%[1]s).Start))", a[0]), true
 	case "node.count":
-		return "any(len(nodes.D(" + a[0] + ").Children))", true
+		return "any(nodes.D(" + a[0] + ").Len())", true
 	case "str.len":
 		return "any(p.ValueTextLen(" + a[0] + ".(string)))", true
 	case "node.span":
@@ -538,7 +538,7 @@ func engineValueOp(callee string, a []string) (string, bool) {
 	case "node.setSpan":
 		return fmt.Sprintf("setSpan(%s, %s, %s)", a[0], a[1], a[2]), true
 	case "val.seq":
-		return fmt.Sprintf("p.NewNode(nodes.Data{Kind: seqKind(%s), Children: %s})", a[1], a[2]), true
+		return fmt.Sprintf("p.NewNode(nodes.Data{Kind: seqKind(%s)}.WithElems(%s))", a[1], a[2]), true
 	case "seq.span":
 		return fmt.Sprintf("%s.elemSpan(%s[%s])", a[0], a[1], a[2]), true
 	case "act.span":
@@ -560,7 +560,7 @@ func engineValueOp(callee string, a []string) (string, bool) {
 	case "node.isMissing":
 		return a[0] + ".Type() == valueimpl.TypeMissing", true
 	case "node.children":
-		return "nodes.D(" + a[0] + ").Children", true
+		return "nodes.D(" + a[0] + ").MaterializeElems()", true
 	case "node.hasBase":
 		return "nodes.HasBase(" + a[0] + ")", true
 	case "node.convert":

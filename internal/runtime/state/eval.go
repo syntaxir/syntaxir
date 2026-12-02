@@ -96,7 +96,7 @@ func TypeName(v any) string {
 		if nodes.D(v).Kind.IsNodeType() {
 			return v.Type()
 		}
-		return nodes.ValueTypeName(nodes.ShapeOf(v), v.Type(), len(nodes.D(v).Children))
+		return nodes.ValueTypeName(nodes.ShapeOf(v), v.Type(), nodes.D(v).Len())
 	case int:
 		return "int"
 	case string:

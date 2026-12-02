@@ -1,4 +1,4 @@
-protocol 15
+protocol 43
 const BaseError untyped int = 3
 const BaseList untyped int = 2
 const BaseMissing untyped int = 4
@@ -19,15 +19,49 @@ const TypeMissing untyped string = "missing"
 const TypeString untyped string = "string"
 const TypeTuple untyped string = "tuple"
 const TypeTupleValue untyped string = "(tuple)"
+const chunkMax untyped int = 32
+const chunkMin untyped int = 16
 const typeBox untyped string = "(box)"
 func CaptureLocations[N any](d *Data[N], rep func(*N) *Data[N]) []CaptureLocation
 func ElementPath[N any](d *Data[N], x *N, rep func(*N) *Data[N]) ([]int, bool)
+func Join[N any](a *Chunked[N], b *Chunked[N]) *Chunked[N]
 func KindOf(typ string, rule string) *Kind
+func NewChunked[N any](elems []*N) *Chunked[N]
 func NewRuleKinds(rule string) RuleKinds
 func NodeTypeKind(typ string, base int) *Kind
 func SetField(fs *Fields, name string, v any)
 func ShapeOfKind(k *Kind, terminal bool) Shape
+func chunkedOf[N any](root *chunkNode[N], height int) *Chunked[N]
+func evenParts(n int) [][2]int
+func joinLeft[N any](a *chunkNode[N], ha int, n *chunkNode[N], h int) []*chunkNode[N]
+func joinRight[N any](n *chunkNode[N], h int, b *chunkNode[N], hb int) []*chunkNode[N]
+func merge[N any](x *chunkNode[N], y *chunkNode[N]) []*chunkNode[N]
+func newInner[N any](kids []*chunkNode[N]) *chunkNode[N]
+func newLeaf[N any](elems []*N) *chunkNode[N]
+func ofKids[N any](kids []*chunkNode[N], height int) *Chunked[N]
+func rooted[N any](top []*chunkNode[N], height int) *Chunked[N]
+func splitKids[N any](kids []*chunkNode[N]) []*chunkNode[N]
+func split[N any](n *chunkNode[N], height int, i int) (*Chunked[N], *Chunked[N])
 func writeAll(w io.Writer, data []byte) error
+method (*Chunked[N]) All() iter.Seq2[int, *N]
+method (*Chunked[N]) AppendTo(dst []*N) []*N
+method (*Chunked[N]) Elem(i int) *N
+method (*Chunked[N]) Len() int
+method (*Chunked[N]) Split(i int) (*Chunked[N], *Chunked[N])
+method (*Chunked[N]) With(i int, x *N) *Chunked[N]
+method (*Data[N]) All() iter.Seq2[int, *N]
+method (*Data[N]) AppendElems(dst []*N) []*N
+method (*Data[N]) Chunked() *Chunked[N]
+method (*Data[N]) Elem(i int) *N
+method (*Data[N]) Flat() ([]*N, bool)
+method (*Data[N]) Len() int
+method (*Data[N]) MaterializeElems() []*N
+method (*Data[N]) SetChunked(c *Chunked[N])
+method (*Data[N]) SetElem(i int, x *N)
+method (*Data[N]) SetElems(elems []*N)
+method (*Data[N]) chunkedAll() iter.Seq2[int, *N]
+method (*Data[N]) chunkedElem(i int) *N
+method (*Data[N]) chunkedLen() int
 method (*JSONOutput) Bytes(data []byte) error
 method (*JSONOutput) Encoded(value any) error
 method (*JSONOutput) Flush() error
@@ -37,16 +71,23 @@ method (*Kind) IsNodeType() bool
 method (*Kind) RuleName() string
 method (*Kind) TypeName() string
 method (*RuleKinds) Named(k *Kind, rule string) *Kind
+method (*chunkNode[N]) each(i *int, yield func(int, *N) bool) bool
+method (*chunkNode[N]) entries() int
+method (*chunkNode[N]) with(i int, x *N) *chunkNode[N]
+method (Data[N]) WithElems(elems []*N) Data[N]
+method (Data[N]) WithElemsOf(src *Data[N]) Data[N]
 method (Fields) Get(name string) (any, bool)
 method (Fields) Sorted() Fields
 type CaptureLocation struct{Name string; Path []int; Side bool; Value any}
-type Data[N any] struct{Kind *Kind; Start int32; End int32; Text string; Children []*N; Fields Fields; Fresh bool; Terminal bool; Labeled bool; Mark uint32; Box any}
+type Chunked[N any] struct{root *chunkNode[N]; height int}
+type Data[N any] struct{Kind *Kind; Start int32; End int32; Text string; children []*N; Fields Fields; Fresh bool; Terminal bool; Labeled bool; Mark uint32; Box any}
 type Fields []NodeField
 type JSONOutput struct{W io.Writer; Buf []byte}
 type Kind struct{Type string; Rule string; Reserved int; Base int}
 type NodeField struct{Name string; Value any}
 type RuleKinds struct{reserved [8]*Kind}
 type Shape uint8
+type chunkNode[N any] struct{size int; elems []*N; kids []*chunkNode[N]}
 var BoxKind *Kind
 var ErrorKind *Kind
 var ListKind *Kind

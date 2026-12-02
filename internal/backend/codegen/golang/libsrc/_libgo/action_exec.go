@@ -466,7 +466,7 @@ func (p *Parser) ActionLength(x any) (any, any) {
 			}
 			return any(int(D(n).End - D(n).Start)), nil
 		}
-		return any(len(D(n).Children)), nil
+		return any(D(n).Len()), nil
 	}
 	return nil, p.actionError(13, x, nil, 0, 0)
 }
@@ -557,7 +557,7 @@ func (p *Parser) ActionMade(c *ActCtx, n *sxirvalue.Node, first bool) {
 // Printed from Exec IR function hull of internal/ir/code/exec/compose.
 func (p *Parser) ActionHull(c *ActCtx, tuple bool, kids []*sxirvalue.Node) *sxirvalue.Node {
 	var j int
-	n := p.NewNode(Data{Kind: seqKind(tuple), Children: kids})
+	n := p.NewNode(Data{Kind: seqKind(tuple)}.WithElems(kids))
 	rs, _ := c.span()
 	lo := rs
 	hi := rs
@@ -665,13 +665,13 @@ func (p *Parser) ActionConforms(t *FieldType, v any) bool {
 		if !(shape == 6) {
 			return false
 		}
-		return p.actionElemsConform(t.Elem, D(n).Children)
+		return p.actionElemsConform(t.Elem, D(n).MaterializeElems())
 	}
 	if kt == 116 {
 		if !(shape == 5) {
 			return false
 		}
-		return p.actionTupleConform(t, D(n).Children)
+		return p.actionTupleConform(t, D(n).MaterializeElems())
 	}
 	// node[T] takes a node whose value is of type T.
 	if kt == 118 {
@@ -698,13 +698,13 @@ func (p *Parser) actionValueConforms(t *FieldType, n *sxirvalue.Node, shape int)
 		if !(shape == 2) {
 			return false
 		}
-		return p.actionElemsConform(t.Elem, D(n).Children)
+		return p.actionElemsConform(t.Elem, D(n).MaterializeElems())
 	}
 	if kt == 116 {
 		if !(shape == 1) {
 			return false
 		}
-		return p.actionTupleConform(t, D(n).Children)
+		return p.actionTupleConform(t, D(n).MaterializeElems())
 	}
 	if kt == 111 {
 		return p.actionValueConforms(t.Elem, n, shape)

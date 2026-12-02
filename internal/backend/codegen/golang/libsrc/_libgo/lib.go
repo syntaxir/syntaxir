@@ -65,9 +65,9 @@ func (p *Parser) nodeValue(n *sxirvalue.Node) any {
 	case D(n).Terminal:
 		return D(n).Text
 	case D(n).Kind != nil && D(n).Kind.Base == valueimpl.BaseList:
-		return p.NewNode(Data{Kind: valueimpl.ListValueKind, Start: D(n).Start, End: D(n).End, Children: D(n).Children})
+		return p.NewNode(Data{Kind: valueimpl.ListValueKind, Start: D(n).Start, End: D(n).End}.WithElemsOf(D(n)))
 	}
-	return p.NewNode(Data{Kind: valueimpl.TupleValueKind, Start: D(n).Start, End: D(n).End, Children: D(n).Children})
+	return p.NewNode(Data{Kind: valueimpl.TupleValueKind, Start: D(n).Start, End: D(n).End}.WithElemsOf(D(n)))
 }
 
 // KindOf returns the interned kind of the type and rule names (rules and actions prepare theirs).
@@ -119,7 +119,9 @@ func (ks *nodeTypeKinds) retype(n *sxirvalue.Node) *sxirvalue.Node {
 	c.Kind, c.Fresh = k, false
 	if D(n).Fresh {
 		// The rule that made n may still change it; the copy keeps what it holds now.
-		c.Children = append([]*sxirvalue.Node(nil), D(n).Children...)
+		if elems, ok := D(n).Flat(); ok {
+			c.SetElems(append([]*sxirvalue.Node(nil), elems...))
+		}
 	}
 	c.Fields = append(valueimpl.Fields(nil), D(n).Fields...)
 	return nodeOfData(&c)
@@ -1619,7 +1621,7 @@ func (p *Parser) NewBranchOrdinary(kind *valueimpl.Kind, start int, children []*
 	}
 	n := &p.nodeSlab[0]
 	p.nodeSlab = p.nodeSlab[1:]
-	*D(n) = Data{Kind: kind, Start: int32(start), End: int32(p.Pos), Children: children, Fresh: true, Mark: p.gen}
+	*D(n) = Data{Kind: kind, Start: int32(start), End: int32(p.Pos), Fresh: true, Mark: p.gen}.WithElems(children)
 	return n
 }
 
@@ -2583,7 +2585,7 @@ func (p *Parser) AttachCaptures(v *sxirvalue.Node, names []string, f *CaptureFra
 		return v
 	}
 	if wrap {
-		v = p.buildNode(Data{Kind: valueimpl.SeqKind, Start: int32(start), End: int32(end), Children: append(p.Nodes(1)[:0], v), Fresh: true})
+		v = p.buildNode(Data{Kind: valueimpl.SeqKind, Start: int32(start), End: int32(end), Fresh: true}.WithElems(append(p.Nodes(1)[:0], v)))
 	}
 	if D(v).Fields == nil {
 		D(v).Fields = p.fields(len(names))
@@ -2643,7 +2645,7 @@ type Shaper struct {
 func (p *Parser) shapeTuple(s Shaper, v *sxirvalue.Node, start int) *sxirvalue.Node {
 	if s.Elems {
 		if s.Shared && v != nil {
-			return p.buildNode(Data{Kind: valueimpl.SeqKind, Start: D(v).Start, End: D(v).End, Children: D(v).Children, Fresh: true})
+			return p.buildNode(Data{Kind: valueimpl.SeqKind, Start: D(v).Start, End: D(v).End, Fresh: true}.WithElemsOf(D(v)))
 		}
 		return v
 	}
@@ -2652,16 +2654,16 @@ func (p *Parser) shapeTuple(s Shaper, v *sxirvalue.Node, start int) *sxirvalue.N
 		kids = p.Nodes(1)
 		kids[0] = v
 	}
-	return p.buildNode(Data{Kind: valueimpl.SeqKind, Start: int32(start), End: int32(p.Pos), Children: kids, Fresh: true})
+	return p.buildNode(Data{Kind: valueimpl.SeqKind, Start: int32(start), End: int32(p.Pos), Fresh: true}.WithElems(kids))
 }
 
 // one returns the one element of the result v.
 func (s Shaper) one(v *sxirvalue.Node) *sxirvalue.Node {
 	if s.Elems {
-		if v == nil || len(D(v).Children) == 0 {
+		if v == nil || D(v).Len() == 0 {
 			return nil
 		}
-		return D(v).Children[0]
+		return D(v).Elem(0)
 	}
 	return v
 }
@@ -3140,7 +3142,7 @@ func typeName(v any) string {
 		if D(v).Kind.IsNodeType() {
 			return v.Type()
 		}
-		return valueTypeName(shape(v), v.Type(), len(D(v).Children))
+		return valueTypeName(shape(v), v.Type(), D(v).Len())
 	case int:
 		return "int"
 	case string:
@@ -3445,7 +3447,7 @@ func (p *Parser) operatorsRuleBuild(r *Rule, a *operatorsRuleAttempt, lhs, rhs *
 	} else if p.sourceInfo {
 		kind = r.kinds.Named(valueimpl.SeqKind, r.Name)
 	}
-	n := p.buildNode(Data{Kind: kind, Start: int32(start), End: int32(end), Children: kids, Fields: fields, Labeled: p.sourceInfo})
+	n := p.buildNode(Data{Kind: kind, Start: int32(start), End: int32(end), Fields: fields, Labeled: p.sourceInfo}.WithElems(kids))
 	return n
 }
 

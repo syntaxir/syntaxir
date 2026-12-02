@@ -75,10 +75,10 @@ func equalSnapshotNodePositions(got document.SnapshotNode, want *value.Node) boo
 	if !got.Valid() || want == nil {
 		return got.Valid() == (want != nil)
 	}
-	if got.Start() != int32(want.Start()) || got.End() != int32(want.End()) || got.Type() != want.Type() || got.Rule() != want.Rule() || got.ChildCount() != len(nodes.D(want).Children) {
+	if got.Start() != int32(want.Start()) || got.End() != int32(want.End()) || got.Type() != want.Type() || got.Rule() != want.Rule() || got.ChildCount() != nodes.D(want).Len() {
 		return false
 	}
-	for i, child := range nodes.D(want).Children {
+	for i, child := range nodes.D(want).All() {
 		if !equalSnapshotNodePositions(got.Child(i), child) {
 			return false
 		}

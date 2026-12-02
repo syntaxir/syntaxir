@@ -37,7 +37,7 @@ func (engineValues) Datum(v ref.V) any {
 				kids[i] = p.NewNode(nodes.Data{Kind: valueimpl.BoxKind, Box: engineValues{}.Datum(x)})
 			}
 		}
-		return p.NewNode(nodes.Data{Kind: valueimpl.ListValueKind, Children: kids})
+		return p.NewNode(nodes.Data{Kind: valueimpl.ListValueKind}.WithElems(kids))
 	}
 	switch v.Kind {
 	case ref.KInt:

@@ -304,8 +304,7 @@ func oprProbe(c *ActCtx) (any, any) {
 		n, _ := v.(*sxirvalue.Node)
 		return n
 	}
-	d := Data{Kind: valueimpl.SeqKind, Start: int32(c.start), End: int32(c.end),
-		Children: []*sxirvalue.Node{local(c.Op), local(c.Lhs), local(c.Rhs)}}
+	d := Data{Kind: valueimpl.SeqKind, Start: int32(c.start), End: int32(c.end)}.WithElems([]*sxirvalue.Node{local(c.Op), local(c.Lhs), local(c.Rhs)})
 	for k, v := range c.f.Vals {
 		if v != nil {
 			valueimpl.SetField(&d.Fields, fmt.Sprint("c", k), v)
@@ -425,9 +424,9 @@ func (m *oprMachine) valueOp(name string, args []any) any {
 	case ref.OprValueEndOp:
 		return int64(d.End)
 	case ref.OprValueKidsOp:
-		return int64(len(d.Children))
+		return int64(d.Len())
 	case ref.OprValueKidOp:
-		if n := d.Children[args[1].(int64)]; n != nil {
+		if n := d.Elem(int(args[1].(int64))); n != nil {
 			return n
 		}
 		return nil

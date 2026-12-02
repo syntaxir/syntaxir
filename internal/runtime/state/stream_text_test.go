@@ -139,7 +139,7 @@ rule row = x:(!"\n" .)+ #atomic "\n"`)
 				if err != nil {
 					t.Fatal(err)
 				}
-				want := nodes.D(whole.Field("rows").(*value.Node)).Children
+				want := nodes.D(whole.Field("rows").(*value.Node)).MaterializeElems()
 				var got []*value.Node
 				err = prog.ParseStreamWith("main", strings.NewReader(text), func(n *value.Node) error { got = append(got, n); return nil }, opts)
 				if err != nil || len(got) != len(want) {
@@ -170,7 +170,7 @@ rule row = x:(!"\n" .)+ #atomic "\n"`)
 				if err != nil {
 					t.Fatal(err)
 				}
-				want := nodes.D(whole.Field("rows").(*value.Node)).Children
+				want := nodes.D(whole.Field("rows").(*value.Node)).MaterializeElems()
 				var got []*value.Node
 				err = prog.ParseStreamWith("main", &statetest.OneByteReader{Source: text}, func(n *value.Node) error { got = append(got, n); return nil }, opts)
 				if err != nil || len(got) != len(want) {

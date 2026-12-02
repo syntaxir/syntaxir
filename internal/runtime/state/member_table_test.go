@@ -29,7 +29,7 @@ func engineMemberCanon(x any) string {
 			return conform.MemberCanon("nil", nil, nil)
 		}
 		var elems []string
-		for _, k := range nodes.D(x).Children {
+		for _, k := range nodes.D(x).All() {
 			elems = append(elems, engineMemberCanon(nodes.UnboxNode(k)))
 		}
 		switch nodes.D(x).Kind {

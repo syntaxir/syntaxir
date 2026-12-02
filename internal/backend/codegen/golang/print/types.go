@@ -958,10 +958,10 @@ func (a *astConv) toNode(n *Node) *TNode[any] {
 
 // elems converts the elements of a tuple or list.
 func (a *astConv) elems(n *Node) []any {
-	out := make([]any, len(D(n).Children))
-	for i, c := range D(n).Children {
+	out := make([]any, D(n).Len())
+	for i := range out {
 		a.step()
-		out[i] = a.anyValue(c)
+		out[i] = a.anyValue(D(n).Elem(i))
 	}
 	return out
 }
@@ -1068,7 +1068,7 @@ func (a *astConv) toErrorValue(n *Node) ErrorValue {
 			l := t.listOrder[i]
 			elem := t.goType(l.elem)
 			conv := t.conv(l.elem, "UnboxNode(c)")
-			fmt.Fprintf(b, "func (a *astConv) %[1]s(n *Node) []%[2]s {\n\ta.step()\n\tif n == nil {\n\t\treturn nil\n\t}\n\tout := astSlice(&a.%[1]sChunk, len(D(n).Children))\n\tfor i, c := range D(n).Children {\n\t\ta.step()\n\t\tout[i] = %[3]s\n\t}\n\treturn out\n}\n\n", l.name, elem, conv)
+			fmt.Fprintf(b, "func (a *astConv) %[1]s(n *Node) []%[2]s {\n\ta.step()\n\tif n == nil {\n\t\treturn nil\n\t}\n\tout := astSlice(&a.%[1]sChunk, D(n).Len())\n\tfor i := range out {\n\t\tc := D(n).Elem(i)\n\t\ta.step()\n\t\tout[i] = %[3]s\n\t}\n\treturn out\n}\n\n", l.name, elem, conv)
 		}
 		if !t.nodeHelpers(b, &helpers) && i == len(t.listOrder) {
 			break
@@ -1809,10 +1809,10 @@ var astHelperUnits = []shakeUnit{
 	{"astIsNil", `func astIsNil(v any) bool  { n, ok := v.(*Node); return v == nil || ok && n == nil }
 
 `},
-	{"astKid", `// astKid returns the value of element i of a tuple node's children (nil if there is none).
-func astKid(kids []*Node, i int) any {
-	if i < len(kids) {
-		return UnboxNode(kids[i])
+	{"astKid", `// astKid returns the value of element i of the tuple node n (nil if there is none).
+func astKid(n *Node, i int) any {
+	if i < D(n).Len() {
+		return UnboxNode(D(n).Elem(i))
 	}
 	return nil
 }

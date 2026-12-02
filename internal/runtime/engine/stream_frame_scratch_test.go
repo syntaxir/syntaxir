@@ -145,7 +145,7 @@ func checkStreamFrameScratchRetainedResults(t *testing.T, src string) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				want := nodes.D(whole.Field("items").(*value.Node)).Children
+				want := nodes.D(whole.Field("items").(*value.Node)).MaterializeElems()
 				var retained []*value.Node
 				var snapshots [][]byte
 				err = prog.ParseStreamWith("main", strings.NewReader(input.String()), func(n *value.Node) error {

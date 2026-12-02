@@ -216,8 +216,7 @@ func oprProbe(c *EvalCtx) (any, error) {
 		}
 		return nil
 	}
-	d := nodes.Data{Kind: valueimpl.SeqKind, Start: int32(c.Start), End: int32(c.End),
-		Children: []*value.Node{local("op"), local("lhs"), local("rhs")}}
+	d := nodes.Data{Kind: valueimpl.SeqKind, Start: int32(c.Start), End: int32(c.End)}.WithElems([]*value.Node{local("op"), local("lhs"), local("rhs")})
 	for k, v := range c.Frame.Vals {
 		if v != nil {
 			valueimpl.SetField(&d.Fields, fmt.Sprint("c", k), v)
@@ -318,9 +317,9 @@ func (m *oprMachine) valueOp(name string, args []any) any {
 	case ref.OprValueEndOp:
 		return int64(d.End)
 	case ref.OprValueKidsOp:
-		return int64(len(d.Children))
+		return int64(d.Len())
 	case ref.OprValueKidOp:
-		return nodeOrNil(d.Children[args[1].(int64)])
+		return nodeOrNil(d.Elem(int(args[1].(int64))))
 	case ref.OprValueFieldOp:
 		v, _ := d.Fields.Get(ref.OprFieldNames[args[1].(int64)])
 		if n, ok := v.(*value.Node); ok {

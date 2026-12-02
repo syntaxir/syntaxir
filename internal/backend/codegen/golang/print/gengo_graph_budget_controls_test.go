@@ -133,7 +133,7 @@ func TestGraphListsAndOwnership(t *testing.T){
   // The list primitives under them count nothing themselves, and copy their source.
   for _,spanOnly:=range []bool{false,true}{
    p:=graphParser(1);tp:=&sxirrt.TParser{Parser:p}
-   if typed{var n *sxirrt.TSeq;requireNoUnits(t,p,"typed list",func(){c:=&sxirrt.TActCtx{P:tp};if spanOnly{n=c.X_listNode(slices.Clone(values)).(*sxirrt.TSeq)}else{n=c.NewList(values).(*sxirrt.TSeq)}});if n.Start!=3 || n.End!=303 || len(n.Kids)!=300{t.Fatal("typed list spans")};n.Kids[0]=nil;if values[0]==nil{t.Fatal("typed list aliases source")}}else{var n *Node;requireNoUnits(t,p,"Node list",func(){c:=&sxirrt.ActCtx{P:p};if spanOnly{n=c.X_listNode(slices.Clone(nodes))}else{n=c.NewList(nodes)}});if sxirrt.D(n).Start!=3 || sxirrt.D(n).End!=303 || len(sxirrt.D(n).Children)!=300{t.Fatal("Node list spans")};sxirrt.D(n).Children[0]=nil;if nodes[0]==nil{t.Fatal("Node list aliases source")}}
+   if typed{var n *sxirrt.TSeq;requireNoUnits(t,p,"typed list",func(){c:=&sxirrt.TActCtx{P:tp};if spanOnly{n=c.X_listNode(slices.Clone(values)).(*sxirrt.TSeq)}else{n=c.NewList(values).(*sxirrt.TSeq)}});if n.Start!=3 || n.End!=303 || len(n.Kids)!=300{t.Fatal("typed list spans")};n.Kids[0]=nil;if values[0]==nil{t.Fatal("typed list aliases source")}}else{var n *Node;requireNoUnits(t,p,"Node list",func(){c:=&sxirrt.ActCtx{P:p};if spanOnly{n=c.X_listNode(slices.Clone(nodes))}else{n=c.NewList(nodes)}});if sxirrt.D(n).Start!=3 || sxirrt.D(n).End!=303 || len(sxirrt.D(n).MaterializeElems())!=300{t.Fatal("Node list spans")};sxirrt.D(n).SetElem(0,nil);if nodes[0]==nil{t.Fatal("Node list aliases source")}}
   }
   // Taking the gathered values off counts nothing (values the parse builds rather than an action),
   // so it runs to the end under a limit of one unit.
@@ -176,10 +176,10 @@ func TestGraphFoldOrderAndBudget(t *testing.T){
  for _,typed:=range []bool{false,true}{for _,right:=range []bool{false,true}{
   p:=graphParser(299);tp:=&sxirrt.TParser{Parser:p};visits:=0
   f:=func(acc,item any)any{visits++;return item}
-  requireGraphLimit(t,p,func(){if typed{typedFold(tp,"foldl",right,nil,&sxirrt.TSeq{Typ:"list",Kids:values},f)}else{nodeFold(p,"foldl",right,nil,dataNode(sxirrt.Data{Kind:sxirrt.ListKind,Children:nodes}),f)}})
+  requireGraphLimit(t,p,func(){if typed{typedFold(tp,"foldl",right,nil,&sxirrt.TSeq{Typ:"list",Kids:values},f)}else{nodeFold(p,"foldl",right,nil,dataNode(sxirrt.Data{Kind:sxirrt.ListKind}.WithElems(nodes)),f)}})
   if visits!=0{t.Fatal("fold visited past the limit",visits)}
   p=graphParser(300);tp=&sxirrt.TParser{Parser:p}
-  var got any;if typed{got=typedFold(tp,"foldl",right,nil,&sxirrt.TSeq{Typ:"list",Kids:values},f)}else{got=nodeFold(p,"foldl",right,nil,dataNode(sxirrt.Data{Kind:sxirrt.ListKind,Children:nodes}),f)}
+  var got any;if typed{got=typedFold(tp,"foldl",right,nil,&sxirrt.TSeq{Typ:"list",Kids:values},f)}else{got=nodeFold(p,"foldl",right,nil,dataNode(sxirrt.Data{Kind:sxirrt.ListKind}.WithElems(nodes)),f)}
   index:=299;if right{index=0};want:=any(nodes[index]);if typed{want=values[index]};if visits!=300 || got!=want || p.Units!=300{t.Fatal("fold order or units changed",visits,p.Units)}
  }}
 }

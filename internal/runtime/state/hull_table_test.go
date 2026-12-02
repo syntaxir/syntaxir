@@ -31,7 +31,7 @@ func TestEngineValueHullTable(t *testing.T) {
 			conform.MemberInt:     1,
 			conform.BuiltinString: "ab",
 			conform.BuiltinText:   text,
-			conform.BuiltinNode:   p.NewNode(nodes.Data{Kind: valueimpl.SeqKind, Start: 2, End: 5, Children: []*value.Node{text, text}}),
+			conform.BuiltinNode:   p.NewNode(nodes.Data{Kind: valueimpl.SeqKind, Start: 2, End: 5}.WithElems([]*value.Node{text, text})),
 			conform.StructLate:    p.NewNode(nodes.Data{Kind: valueimpl.MatchKind, Terminal: true, Text: "q", Start: 7, End: 9}),
 		}
 		// The engine's actionHull counts no unit: the code of an action counts the elements of a hull
@@ -57,7 +57,7 @@ func TestEngineValueHullTable(t *testing.T) {
 			if controlled {
 				before = p.Control.Used
 			}
-			p.actionHull(c, kind == "tuple", nodes.D(n).Children)
+			p.actionHull(c, kind == "tuple", nodes.D(n).MaterializeElems())
 			if controlled {
 				if units := p.Control.Used - before; units != 0 {
 					t.Errorf("%s(%v): counted %d units, want 0", kind, elems, units)

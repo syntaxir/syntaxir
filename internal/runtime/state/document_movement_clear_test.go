@@ -96,7 +96,7 @@ func TestDocumentMoveWithoutControl(t *testing.T) {
 			empties = append(empties, c)
 			children = append(children, c)
 		}
-		n := nodes.Ptr(nodes.Data{Start: 2, End: 5, Children: children})
+		n := nodes.Ptr(nodes.Data{Start: 2, End: 5}.WithElems(children))
 		return p, n, empties
 	}
 	for _, empty := range []int{1, movedKept, movedKept + 1} {
@@ -107,10 +107,10 @@ func TestDocumentMoveWithoutControl(t *testing.T) {
 			t.Fatalf("%d empty children: the root is [%d,%d), want [3,6)", empty, nodes.D(n).Start, nodes.D(n).End)
 		}
 		// The child that another result moved replays the two edits since its generation.
-		if c := nodes.D(n).Children[0]; nodes.D(c).Start != 5 || nodes.D(c).End != 6 {
+		if c := nodes.D(n).Elem(0); nodes.D(c).Start != 5 || nodes.D(c).End != 6 {
 			t.Fatalf("%d empty children: the late child is [%d,%d), want [5,6)", empty, nodes.D(c).Start, nodes.D(c).End)
 		}
-		for i, c := range nodes.D(n).Children[1:] {
+		for i, c := range nodes.D(n).MaterializeElems()[1:] {
 			if c == empties[i] || nodes.D(c).Start != 4 || nodes.D(c).End != 4 {
 				t.Fatalf("%d empty children: child %d is %p [%d,%d), want a copy at [4,4)", empty, i, c, nodes.D(c).Start, nodes.D(c).End)
 			}

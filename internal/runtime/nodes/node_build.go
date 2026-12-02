@@ -13,7 +13,7 @@ import (
 // KindString node, elems the elements of a tuple or list, typ the type name of a KindStruct node,
 // fields its fields (or captures), and value the value of a KindValue node.
 func NewNode(k sxirvalue.NodeKind, start, end int, text string, elems []*sxirvalue.Node, typ string, fields valueimpl.Fields, value any) *sxirvalue.Node {
-	n := Ptr(Data{Start: int32(start), End: int32(end), Text: text, Children: elems, Fields: fields, Box: value})
+	n := Ptr(Data{Start: int32(start), End: int32(end), Text: text, Fields: fields, Box: value}.WithElems(elems))
 	d := D(n)
 	switch k {
 	case sxirvalue.KindString:
@@ -37,7 +37,7 @@ func NewNode(k sxirvalue.NodeKind, start, end int, text string, elems []*sxirval
 }
 
 // SetNodeElems replaces the elements of the tuple or list n, which can make a cycle.
-func SetNodeElems(n *sxirvalue.Node, elems []*sxirvalue.Node) { D(n).Children = elems }
+func SetNodeElems(n *sxirvalue.Node, elems []*sxirvalue.Node) { D(n).SetElems(elems) }
 
 // SetNodeText replaces the string of the KindString node n.
 func SetNodeText(n *sxirvalue.Node, text string) {

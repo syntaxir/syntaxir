@@ -231,10 +231,10 @@ rule main Expr = #operators {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if n.Type() != "Expr" || len(nodes.D(n).Children) != 3 {
+		if n.Type() != "Expr" || nodes.D(n).Len() != 3 {
 			t.Fatalf("%v: result %s of type %s", b, n, n.Type())
 		}
-		if nodes.D(n).Children[0].Type() == "Expr" {
+		if nodes.D(n).Elem(0).Type() == "Expr" {
 			t.Errorf("%v: an operand was converted", b)
 		}
 	}
@@ -242,7 +242,7 @@ rule main Expr = #operators {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if inner := nodes.D(n).Children[0]; inner.Type() == "Expr" {
+	if inner := nodes.D(n).Elem(0); inner.Type() == "Expr" {
 		t.Errorf("an intermediate operator node was converted: %s", inner.Type())
 	}
 }

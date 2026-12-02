@@ -53,7 +53,7 @@ func (g goValues) Datum(v ref.V) any {
 			kids[i] = nodeOfData(&Data{Kind: valueimpl.BoxKind, Box: scalar(x)})
 		}
 	}
-	return nodeOfData(&Data{Kind: valueimpl.ListValueKind, Children: kids})
+	return nodeOfData(dataValue(Data{Kind: valueimpl.ListValueKind}.WithElems(kids)))
 }
 
 func (goValues) Canon(x any) ref.V {
@@ -345,3 +345,6 @@ func TestValueCompareStrings(t *testing.T) {
 		}
 	}
 }
+
+// dataValue returns a pointer to a copy of d, for a node built in one expression.
+func dataValue(d Data) *Data { return &d }

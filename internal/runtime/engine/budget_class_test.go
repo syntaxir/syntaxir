@@ -153,8 +153,8 @@ func TestBudgetClassRangeCancellationAndPoolRetry(t *testing.T) {
 				if observed.Scratch != nil || observed.Control != nil {
 					t.Fatalf("parser retained spend state after interruption: scratch=%v control=%v", observed.Scratch, observed.Control)
 				}
-				if n := budgetClassNode(t, p, input, ParseOptions{Backend: backend, Unit: unit}); len(nodes.D(n).Children) != count {
-					t.Fatalf("retry elements=%d, want %d", len(nodes.D(n).Children), count)
+				if n := budgetClassNode(t, p, input, ParseOptions{Backend: backend, Unit: unit}); nodes.D(n).Len() != count {
+					t.Fatalf("retry elements=%d, want %d", nodes.D(n).Len(), count)
 				}
 			})
 		}

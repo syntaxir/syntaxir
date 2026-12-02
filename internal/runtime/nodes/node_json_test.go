@@ -40,8 +40,8 @@ func referenceJSON(n *sxirvalue.Node) any {
 	case valueimpl.ShapeString:
 		return node{nodes.D(n).Start, nodes.D(n).End, nodes.D(n).Text, n.Rule()}
 	case valueimpl.ShapeTuple, valueimpl.ShapeList:
-		elems := make([]any, len(nodes.D(n).Children))
-		for i, c := range nodes.D(n).Children {
+		elems := make([]any, nodes.D(n).Len())
+		for i, c := range nodes.D(n).All() {
 			elems[i] = referenceJSON(c)
 		}
 		return node{nodes.D(n).Start, nodes.D(n).End, elems, n.Rule()}
@@ -85,7 +85,7 @@ func TestNodeWriteJSONMatchesReferenceShape(t *testing.T) {
 			{Name: "emptyList", Value: []any{}},
 		},
 	})
-	tuple := nodes.Ptr(nodes.Data{Kind: valueimpl.KindOf("tuple", "pair"), Start: 1, End: 8, Children: []*sxirvalue.Node{child, nil, child}})
+	tuple := nodes.Ptr(nodes.Data{Kind: valueimpl.KindOf("tuple", "pair"), Start: 1, End: 8}.WithElems([]*sxirvalue.Node{child, nil, child}))
 	for _, n := range []*sxirvalue.Node{record, tuple} {
 		want, err := json.Marshal(referenceJSON(n))
 		if err != nil {
@@ -143,7 +143,7 @@ func TestNodeWriteJSONNilAndFields(t *testing.T) {
 func TestNodeWriteJSONSharedNodesAndCycles(t *testing.T) {
 	t.Parallel()
 	leaf := nodes.Ptr(nodes.Data{Kind: valueimpl.MatchKind, Text: "shared"})
-	root := nodes.Ptr(nodes.Data{Kind: valueimpl.SeqKind, Children: []*sxirvalue.Node{leaf, leaf}})
+	root := nodes.Ptr(nodes.Data{Kind: valueimpl.SeqKind}.WithElems([]*sxirvalue.Node{leaf, leaf}))
 	data, err := root.MarshalJSON()
 	if err != nil {
 		t.Fatal(err)
@@ -158,7 +158,7 @@ func TestNodeWriteJSONSharedNodesAndCycles(t *testing.T) {
 	}{
 		{"child", func() *sxirvalue.Node {
 			n := nodes.Ptr(nodes.Data{Kind: valueimpl.SeqKind})
-			nodes.D(n).Children = []*sxirvalue.Node{n}
+			nodes.D(n).SetElems([]*sxirvalue.Node{n})
 			return n
 		}},
 		{"field", func() *sxirvalue.Node {
@@ -216,7 +216,7 @@ func TestNodeWriteJSONDeepAndStandardLibraryLimit(t *testing.T) {
 	current := root
 	for i := 1; i < depth; i++ {
 		child := nodes.Ptr(nodes.Data{Kind: valueimpl.SeqKind})
-		nodes.D(current).Children = []*sxirvalue.Node{child}
+		nodes.D(current).SetElems([]*sxirvalue.Node{child})
 		current = child
 	}
 	var sink countingWriter

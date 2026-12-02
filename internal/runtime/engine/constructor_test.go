@@ -57,22 +57,22 @@ func TestTypedNodeConstructors(t *testing.T) {
 					t.Fatalf("%s/%s differs: %s / %s", backend, unit, got, want)
 				}
 				items := n.Field("Items").(*value.Node)
-				if len(nodes.D(items).Children) != 2 || nodes.D(items).Children[0].Kind() != value.KindStruct || nodes.D(items).Children[0].Field("Text") != "0" || nodes.D(items).Children[1].Field("Text") != "😀" || nodes.D(items).Children[1].Type() != "Int" {
+				if nodes.D(items).Len() != 2 || nodes.D(items).Elem(0).Kind() != value.KindStruct || nodes.D(items).Elem(0).Field("Text") != "0" || nodes.D(items).Elem(1).Field("Text") != "😀" || nodes.D(items).Elem(1).Type() != "Int" {
 					t.Fatal(got)
 				}
 				end := int32(1)
 				if unit == sxirinput.Bytes {
 					end = 4
 				}
-				if nodes.D(items).Start != 0 || nodes.D(items).End != end || nodes.D(nodes.D(items).Children[0]).Start != 0 || nodes.D(nodes.D(items).Children[0]).End != end {
+				if nodes.D(items).Start != 0 || nodes.D(items).End != end || nodes.D(nodes.D(items).Elem(0)).Start != 0 || nodes.D(nodes.D(items).Elem(0)).End != end {
 					t.Fatal(got)
 				}
 				maybe := n.Field("Maybe").(*value.Node)
-				if len(nodes.D(maybe).Children) != 2 || nodes.D(maybe).Children[0] != nil {
+				if nodes.D(maybe).Len() != 2 || nodes.D(maybe).Elem(0) != nil {
 					t.Fatal(got)
 				}
 				empty := n.Field("Empty").(*value.Node)
-				if empty == nil || len(nodes.D(empty).Children) != 0 || nodes.D(empty).Start != 0 || nodes.D(empty).End != 0 {
+				if empty == nil || nodes.D(empty).Len() != 0 || nodes.D(empty).Start != 0 || nodes.D(empty).End != 0 {
 					t.Fatal(got)
 				}
 			}

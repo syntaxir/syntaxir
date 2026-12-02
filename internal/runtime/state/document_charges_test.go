@@ -482,7 +482,7 @@ func TestDocMoveChargesAtItsBound(t *testing.T) {
 	t.Run("a tree of non-empty nodes charges one pass", func(t *testing.T) {
 		p := edited(1)
 		a, b, f := nodes.Ptr(nodes.Data{Start: 2, End: 3}), nodes.Ptr(nodes.Data{Start: 3, End: 4}), nodes.Ptr(nodes.Data{Start: 4, End: 5})
-		n := nodes.Ptr(nodes.Data{Start: 2, End: 5, Children: []*value.Node{a, b}, Fields: valueimpl.Fields{{Name: "f", Value: f}}})
+		n := nodes.Ptr(nodes.Data{Start: 2, End: 5, Fields: valueimpl.Fields{{Name: "f", Value: f}}}.WithElems([]*value.Node{a, b}))
 		if got := moved(p, entry(p, n)); got != 7 {
 			t.Fatalf("charged %d", got)
 		}
@@ -491,7 +491,7 @@ func TestDocMoveChargesAtItsBound(t *testing.T) {
 		// Visits of the root and of three references, three edges, and two copies to forget.
 		p := edited(1)
 		c := nodes.Ptr(nodes.Data{Start: 3, End: 3})
-		n := nodes.Ptr(nodes.Data{Start: 3, End: 3, Children: []*value.Node{c, c, c}})
+		n := nodes.Ptr(nodes.Data{Start: 3, End: 3}.WithElems([]*value.Node{c, c, c}))
 		got := moved(p, entry(p, n))
 		if got != 4+3+2 || got > movedBound(2, 3, 0) {
 			t.Fatalf("charged %d", got)
@@ -504,7 +504,7 @@ func TestDocMoveChargesAtItsBound(t *testing.T) {
 		a := nodes.Ptr(nodes.Data{Start: 2, End: 3, Mark: 1})
 		b := nodes.Ptr(nodes.Data{Start: 3, End: 4, Mark: 2})
 		c := nodes.Ptr(nodes.Data{Start: 4, End: 5, Mark: 2})
-		n := nodes.Ptr(nodes.Data{Start: 2, End: 5, Children: []*value.Node{a, b, c}})
+		n := nodes.Ptr(nodes.Data{Start: 2, End: 5}.WithElems([]*value.Node{a, b, c}))
 		got := moved(p, entry(p, n))
 		if got != 7+3+2+2 || got > movedBound(4, 3, 3+2) {
 			t.Fatalf("charged %d", got)
@@ -545,7 +545,7 @@ func TestDocMoveChargesAtItsBound(t *testing.T) {
 		// The root, three edges, and the shared node once.
 		p := edited(1)
 		c := nodes.Ptr(nodes.Data{Start: 3, End: 4})
-		n := nodes.Ptr(nodes.Data{Start: 2, End: 5, Children: []*value.Node{c, c}, Fields: valueimpl.Fields{{Name: "f", Value: c}}})
+		n := nodes.Ptr(nodes.Data{Start: 2, End: 5, Fields: valueimpl.Fields{{Name: "f", Value: c}}}.WithElems([]*value.Node{c, c}))
 		if got := moved(p, entry(p, n)); got != 1+3+1 || nodes.D(c).Start != 4 {
 			t.Fatalf("charged %d, start %d", got, nodes.D(c).Start)
 		}
@@ -559,9 +559,9 @@ func TestDocMoveChargesAtItsBound(t *testing.T) {
 	t.Run("an empty child stays when nothing moves", func(t *testing.T) {
 		p := edited(1)
 		c := nodes.Ptr(nodes.Data{Start: 3, End: 3})
-		n := nodes.Ptr(nodes.Data{Start: 2, End: 5, Children: []*value.Node{c}})
+		n := nodes.Ptr(nodes.Data{Start: 2, End: 5}.WithElems([]*value.Node{c}))
 		e := &MemoEntry{Node: n, shifted: true}
-		if got := moved(p, e); got != 2 || nodes.D(n).Children[0] != c {
+		if got := moved(p, e); got != 2 || nodes.D(n).Elem(0) != c {
 			t.Fatalf("charged %d", got)
 		}
 	})
@@ -579,7 +579,7 @@ func TestDocMoveChargesAtItsBound(t *testing.T) {
 		for i := range kids {
 			kids[i] = nodes.Ptr(nodes.Data{Start: 3, End: 3})
 		}
-		n := nodes.Ptr(nodes.Data{Start: 3, End: 4, Children: kids})
+		n := nodes.Ptr(nodes.Data{Start: 3, End: 4}.WithElems(kids))
 		if got := moved(p, entry(p, n)); got != 1+2*1025 {
 			t.Fatalf("charged %d", got)
 		}
@@ -731,13 +731,13 @@ func TestRunOperationsChargeNoEvent(t *testing.T) {
 		edits := []DocEdit{{Start: 0, End: 0, Delta: 1}, {Start: 0, End: 0, Delta: 1}, {Start: 0, End: 0, Delta: 2}}
 		value := func() *value.Node {
 			child := nodes.Ptr(nodes.Data{Start: 10, End: 15, Mark: 1})
-			return nodes.Ptr(nodes.Data{Start: 10, End: 20, Mark: 1, Children: []*value.Node{child}})
+			return nodes.Ptr(nodes.Data{Start: 10, End: 20, Mark: 1}.WithElems([]*value.Node{child}))
 		}
 		v := value()
 		got, base := tailWork(edits, 3, v), tailWork(edits, 3, nil)
-		if got-base != 3 || nodes.D(v).Start != 12 || nodes.D(nodes.D(v).Children[0]).End != 17 {
+		if got-base != 3 || nodes.D(v).Start != 12 || nodes.D(nodes.D(v).Elem(0)).End != 17 {
 			t.Fatalf("the move did %d units of work of the Document, want 3; the value is at %d, its child ends at %d",
-				got-base, nodes.D(v).Start, nodes.D(nodes.D(v).Children[0]).End)
+				got-base, nodes.D(v).Start, nodes.D(nodes.D(v).Elem(0)).End)
 		}
 	})
 	t.Run("run.end records the element and its kept expected items", func(t *testing.T) {

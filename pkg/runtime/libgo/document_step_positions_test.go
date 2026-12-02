@@ -45,7 +45,7 @@ func stepPositionRules(check func(p *Parser, n *sxirvalue.Node), numEvals *int) 
 			if l, ok := p.Call(other, 0); ok {
 				if _, ok := p.MatchLiteral([]rune(op), op, IdAny, true); ok {
 					if r, ok := p.Call(num, 0); ok {
-						n := p.buildNode(Data{Kind: valueimpl.SeqKind, Start: int32(start), End: int32(p.Pos), Children: []*sxirvalue.Node{l, r}})
+						n := p.buildNode(Data{Kind: valueimpl.SeqKind, Start: int32(start), End: int32(p.Pos)}.WithElems([]*sxirvalue.Node{l, r}))
 						check(p, n)
 						return n, true
 					}
@@ -56,7 +56,7 @@ func stepPositionRules(check func(p *Parser, n *sxirvalue.Node), numEvals *int) 
 			if !ok {
 				return nil, false
 			}
-			n := p.buildNode(Data{Kind: valueimpl.SeqKind, Start: int32(start), End: int32(p.Pos), Children: []*sxirvalue.Node{r}})
+			n := p.buildNode(Data{Kind: valueimpl.SeqKind, Start: int32(start), End: int32(p.Pos)}.WithElems([]*sxirvalue.Node{r}))
 			check(p, n)
 			return n, true
 		}
@@ -89,10 +89,10 @@ func stalePosition(text []rune, n *sxirvalue.Node) string {
 		}
 		return ""
 	}
-	if first, last := D(d.Children[0]), D(d.Children[len(d.Children)-1]); first.Start != d.Start || last.End != d.End {
+	if first, last := D(d.Elem(0)), D(d.Elem(d.Len()-1)); first.Start != d.Start || last.End != d.End {
 		return fmt.Sprintf("sequence %d-%d over children %d-%d", d.Start, d.End, first.Start, last.End)
 	}
-	for _, c := range d.Children {
+	for _, c := range d.All() {
 		if s := stalePosition(text, c); s != "" {
 			return s
 		}

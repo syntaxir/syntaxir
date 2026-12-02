@@ -22,8 +22,8 @@ func snapshotVariants(t *testing.T, run func(*testing.T, state.ParseOptions)) {
 }
 
 func TestSnapshotGraphIdentityAndOwnership(t *testing.T) {
-	leaf := nodes.Ptr(nodes.Data{Kind: valueimpl.KindOf("Leaf", "leaf"), Start: 2, End: 3, Text: "x", Terminal: true, Children: []*value.Node{}, Fields: valueimpl.Fields{}})
-	root := nodes.Ptr(nodes.Data{Kind: valueimpl.SeqKind, Start: 1, End: 4, Children: []*value.Node{leaf, nil, leaf}})
+	leaf := nodes.Ptr(nodes.Data{Kind: valueimpl.KindOf("Leaf", "leaf"), Start: 2, End: 3, Text: "x", Terminal: true, Fields: valueimpl.Fields{}}.WithElems([]*value.Node{}))
+	root := nodes.Ptr(nodes.Data{Kind: valueimpl.SeqKind, Start: 1, End: 4}.WithElems([]*value.Node{leaf, nil, leaf}))
 	nodes.D(root).Fields = valueimpl.Fields{{Name: "self", Value: root}, {Name: "leaf", Value: leaf}, {Name: "typedNil", Value: (*value.Node)(nil)}, {Name: "nil", Value: nil}, {Name: "int", Value: 42}, {Name: "text", Value: "hi"}, {Name: "bool", Value: true}}
 	g, err := freezeSnapshotGraph(&state.Parser{}, root)
 	if err != nil {
@@ -56,24 +56,24 @@ func TestSnapshotGraphIdentityAndOwnership(t *testing.T) {
 		t.Fatal("field slice alias")
 	}
 	nodes.D(root).Start = 99
-	nodes.D(root).Children[0] = nil
+	nodes.D(root).SetElem(0, nil)
 	nodes.D(root).Fields[0].Value = nil
 	nodes.D(leaf).Text = "changed"
 	if n.Start() != 1 || n.Child(0).Text() != "x" {
 		t.Fatal("legacy alias")
 	}
 	a, b := s.Materialize(), s.Materialize()
-	if a == b || nodes.D(a).Children[0] == nodes.D(b).Children[0] || nodes.D(a).Children[0] != nodes.D(a).Children[2] || nodes.D(a).Children[1] != nil || nodes.D(a).Fields[0].Value != a {
+	if a == b || nodes.D(a).Elem(0) == nodes.D(b).Elem(0) || nodes.D(a).Elem(0) != nodes.D(a).Elem(2) || nodes.D(a).Elem(1) != nil || nodes.D(a).Fields[0].Value != a {
 		t.Fatal("materialized graph")
 	}
-	if nodes.D(nodes.D(a).Children[0]).Children == nil || nodes.D(nodes.D(a).Children[0]).Fields == nil {
+	if nodes.D(nodes.D(a).Elem(0)).MaterializeElems() == nil || nodes.D(nodes.D(a).Elem(0)).Fields == nil {
 		t.Fatal("allocated empty lost")
 	}
 	if v, ok := nodes.D(a).Fields[2].Value.(*value.Node); !ok || v != nil {
 		t.Fatal("materialized typed nil")
 	}
-	nodes.D(nodes.D(a).Children[0]).Text = "mutated"
-	if n.Child(0).Text() != "x" || nodes.D(nodes.D(b).Children[0]).Text != "x" {
+	nodes.D(nodes.D(a).Elem(0)).Text = "mutated"
+	if n.Child(0).Text() != "x" || nodes.D(nodes.D(b).Elem(0)).Text != "x" {
 		t.Fatal("materialized alias")
 	}
 	var z SnapshotNode
@@ -97,7 +97,7 @@ func TestSnapshotGraphDeepAndUnsupported(t *testing.T) {
 	at := root
 	for i := 0; i < 20000; i++ {
 		next := &value.Node{}
-		nodes.D(at).Children = []*value.Node{next}
+		nodes.D(at).SetElems([]*value.Node{next})
 		at = next
 	}
 	nodes.D(at).Fields = valueimpl.Fields{{Name: "back", Value: root}}
@@ -108,15 +108,15 @@ func TestSnapshotGraphDeepAndUnsupported(t *testing.T) {
 	s := &Snapshot{graph: g}
 	at = s.Materialize()
 	for i := 0; i < 20000; i++ {
-		at = nodes.D(at).Children[0]
+		at = nodes.D(at).Elem(0)
 	}
-	if nodes.D(nodes.D(at).Fields[0].Value.(*value.Node)).Children[0] == nil {
+	if nodes.D(nodes.D(at).Fields[0].Value.(*value.Node)).Elem(0) == nil {
 		t.Fatal("deep cycle")
 	}
 	type namedInt int
 	for _, val := range []any{namedInt(1), []int(nil), map[string]int(nil), (*int)(nil), (chan int)(nil), (func())(nil)} {
 		child := nodes.Ptr(nodes.Data{Fields: valueimpl.Fields{{Name: "bad\"name", Value: val}}})
-		root := nodes.Ptr(nodes.Data{Children: []*value.Node{child}, Fields: valueimpl.Fields{{Name: "other", Value: val}}})
+		root := nodes.Ptr(nodes.Data{Fields: valueimpl.Fields{{Name: "other", Value: val}}}.WithElems([]*value.Node{child}))
 		_, err := freezeSnapshotGraph(&state.Parser{}, root)
 		if err == nil || err.ValueType != reflect.TypeOf(val) || err.Path != `root.Children[0].Fields[0]("bad\"name")` {
 			t.Fatalf("rejection %v", err)

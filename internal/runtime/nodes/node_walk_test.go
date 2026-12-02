@@ -14,9 +14,9 @@ import (
 func TestWalkEdgeOrderAndSharedParents(t *testing.T) {
 	t.Parallel()
 	shared := nodes.Ptr(nodes.Data{Text: "shared"})
-	left := nodes.Ptr(nodes.Data{Children: []*value.Node{shared}})
+	left := nodes.Ptr(nodes.Data{}.WithElems([]*value.Node{shared}))
 	right := nodes.Ptr(nodes.Data{Fields: valueimpl.Fields{{Name: "nested", Value: []any{shared, nil, 7}}}})
-	root := nodes.Ptr(nodes.Data{Children: []*value.Node{left, right, nil}, Fields: valueimpl.Fields{{Name: "z", Value: false}, {Name: "a", Value: shared}}})
+	root := nodes.Ptr(nodes.Data{Fields: valueimpl.Fields{{Name: "z", Value: false}, {Name: "a", Value: shared}}}.WithElems([]*value.Node{left, right, nil}))
 	var got []string
 	var parents []*value.Node
 	err := value.Walk(root, func(v value.WalkVisit) (value.WalkAction, error) {
@@ -53,7 +53,7 @@ func TestWalkEdgeOrderAndSharedParents(t *testing.T) {
 func TestWalkCyclesAndControls(t *testing.T) {
 	t.Parallel()
 	n := &value.Node{}
-	nodes.D(n).Children = []*value.Node{n}
+	nodes.D(n).SetElems([]*value.Node{n})
 	var cycle *value.CycleError
 	err := value.Walk(n, func(value.WalkVisit) (value.WalkAction, error) { return value.WalkContinue, nil })
 	if !errors.As(err, &cycle) || len(cycle.Path) != 2 || cycle.Path[1].Kind != value.WalkChild {
@@ -110,7 +110,7 @@ func TestCursorBoundariesAndUncontainedChildren(t *testing.T) {
 	t.Parallel()
 	for _, unit := range []input.PositionUnit{input.CodePoints, input.Bytes} {
 		a, b, z := nodes.Ptr(nodes.Data{Start: 1, End: 3}), nodes.Ptr(nodes.Data{Start: 3, End: 4}), nodes.Ptr(nodes.Data{Start: 3, End: 3})
-		root := nodes.Ptr(nodes.Data{Start: 20, End: 21, Children: []*value.Node{a, b, z, a}})
+		root := nodes.Ptr(nodes.Data{Start: 20, End: 21}.WithElems([]*value.Node{a, b, z, a}))
 		c := value.Cursor{Root: root, Unit: unit}
 		var got []*value.Node
 		callback := func(v value.WalkVisit) (value.WalkAction, error) {

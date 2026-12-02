@@ -102,7 +102,7 @@ func TestBudgetDocumentMovementChargesEdges(t *testing.T) {
 	t.Parallel()
 	child := nodes.Ptr(nodes.Data{Start: 2, End: 3})
 	field := nodes.Ptr(nodes.Data{Start: 4, End: 5})
-	root := nodes.Ptr(nodes.Data{Start: 1, End: 6, Children: []*value.Node{child}, Fields: valueimpl.Fields{{Name: "field", Value: field}}})
+	root := nodes.Ptr(nodes.Data{Start: 1, End: 6, Fields: valueimpl.Fields{{Name: "field", Value: field}}}.WithElems([]*value.Node{child}))
 	p := statetest.NewBudgetParser(runtime.Limits{Compute: 3})
 	p.Gen = 1
 	if err := statetest.CatchFatal(t, func() { p.MoveTree(root, 10) }); !errors.Is(err, runtime.ErrLimit) {
@@ -196,17 +196,17 @@ func TestBudgetDocumentShiftReplayAndSharedEmptyGraph(t *testing.T) {
 	}
 	empty := nodes.Ptr(nodes.Data{Start: 0, End: 0})
 	leaf := nodes.Ptr(nodes.Data{Start: 3, End: 4})
-	root := nodes.Ptr(nodes.Data{Start: 0, End: 0, Children: []*value.Node{empty, leaf}, Fields: valueimpl.Fields{{Name: "empty", Value: empty}, {Name: "leaf", Value: leaf}}})
+	root := nodes.Ptr(nodes.Data{Start: 0, End: 0, Fields: valueimpl.Fields{{Name: "empty", Value: empty}, {Name: "leaf", Value: leaf}}}.WithElems([]*value.Node{empty, leaf}))
 	clone := root.Clone()
 	history := codegentest.ResultJSON(clone, nil)
 	p = statetest.NewBudgetParser(runtime.Limits{Compute: 32})
 	p.Gen = 1
 	p.Moved = map[*value.Node]*value.Node{}
 	got := p.MoveEmpty(root, 2)
-	if got == root || nodes.D(root).Start != 0 || nodes.D(empty).Start != 0 || nodes.D(got).Children[0] != nodes.D(got).Fields[0].Value.(*value.Node) {
+	if got == root || nodes.D(root).Start != 0 || nodes.D(empty).Start != 0 || nodes.D(got).Elem(0) != nodes.D(got).Fields[0].Value.(*value.Node) {
 		t.Fatal("empty shared nodes were mutated or duplicated")
 	}
-	if nodes.D(leaf).Start != 5 || nodes.D(got).Children[1] != nodes.D(got).Fields[1].Value.(*value.Node) {
+	if nodes.D(leaf).Start != 5 || nodes.D(got).Elem(1) != nodes.D(got).Fields[1].Value.(*value.Node) {
 		t.Fatal("shared non-empty descendant was moved more than once")
 	}
 	if codegentest.ResultJSON(clone, nil) != history {

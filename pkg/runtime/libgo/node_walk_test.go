@@ -12,9 +12,9 @@ import (
 
 func TestWalkEdgeOrderAndSharedParents(t *testing.T) {
 	shared := nodeOfData(&Data{Text: "shared"})
-	left := nodeOfData(&Data{Children: []*sxirvalue.Node{shared}})
+	left := nodeOfData(dataOf(Data{}.WithElems([]*sxirvalue.Node{shared})))
 	right := nodeOfData(&Data{Fields: valueimpl.Fields{{Name: "nested", Value: []any{shared, nil, 7}}}})
-	root := nodeOfData(&Data{Children: []*sxirvalue.Node{left, right, nil}, Fields: valueimpl.Fields{{Name: "z", Value: false}, {Name: "a", Value: shared}}})
+	root := nodeOfData(dataOf(Data{Fields: valueimpl.Fields{{Name: "z", Value: false}, {Name: "a", Value: shared}}}.WithElems([]*sxirvalue.Node{left, right, nil})))
 	var got []string
 	var parents []*sxirvalue.Node
 	err := sxirvalue.Walk(root, func(v sxirvalue.WalkVisit) (sxirvalue.WalkAction, error) {
@@ -50,7 +50,7 @@ func TestWalkEdgeOrderAndSharedParents(t *testing.T) {
 
 func TestWalkCyclesAndControls(t *testing.T) {
 	n := nodeOfData(&Data{})
-	D(n).Children = []*sxirvalue.Node{n}
+	D(n).SetElems([]*sxirvalue.Node{n})
 	var cycle *sxirvalue.CycleError
 	err := sxirvalue.Walk(n, func(sxirvalue.WalkVisit) (sxirvalue.WalkAction, error) { return sxirvalue.WalkContinue, nil })
 	if !errors.As(err, &cycle) || len(cycle.Path) != 2 || cycle.Path[1].Kind != sxirvalue.WalkChild {
@@ -105,7 +105,7 @@ func TestWalkDeep(t *testing.T) {
 func TestCursorBoundariesAndUncontainedChildren(t *testing.T) {
 	for _, unit := range []sxirinput.PositionUnit{sxirinput.CodePoints, sxirinput.Bytes} {
 		a, b, z := nodeOfData(&Data{Start: 1, End: 3}), nodeOfData(&Data{Start: 3, End: 4}), nodeOfData(&Data{Start: 3, End: 3})
-		root := nodeOfData(&Data{Start: 20, End: 21, Children: []*sxirvalue.Node{a, b, z, a}})
+		root := nodeOfData(dataOf(Data{Start: 20, End: 21}.WithElems([]*sxirvalue.Node{a, b, z, a})))
 		c := sxirvalue.Cursor{Root: root, Unit: unit}
 		var got []*sxirvalue.Node
 		callback := func(v sxirvalue.WalkVisit) (sxirvalue.WalkAction, error) {
@@ -165,7 +165,7 @@ func TestWalkSliceIdentityIgnoresCapacity(t *testing.T) {
 func TestWalkVisitsCapturedElementsOnce(t *testing.T) {
 	elem := nodeOfData(&Data{Text: "e"})
 	beside := nodeOfData(&Data{Text: "b"})
-	root := nodeOfData(&Data{Labeled: true, Children: []*sxirvalue.Node{elem}, Fields: valueimpl.Fields{{Name: "x", Value: elem}, {Name: "s", Value: beside}}})
+	root := nodeOfData(dataOf(Data{Labeled: true, Fields: valueimpl.Fields{{Name: "x", Value: elem}, {Name: "s", Value: beside}}}.WithElems([]*sxirvalue.Node{elem})))
 	visits := map[*sxirvalue.Node]int{}
 	err := sxirvalue.Walk(root, func(v sxirvalue.WalkVisit) (sxirvalue.WalkAction, error) {
 		visits[v.Node]++

@@ -27,18 +27,18 @@ func TestDocumentChangesConservativeGraphEquality(t *testing.T) {
 		return nodes.Ptr(nodes.Data{Kind: valueimpl.KindOf("Leaf", "leaf"), Start: 1, End: 2, Terminal: true, Text: "x"})
 	}
 	shared := leaf()
-	a := nodes.Ptr(nodes.Data{Children: []*value.Node{shared, shared, nil}})
+	a := nodes.Ptr(nodes.Data{}.WithElems([]*value.Node{shared, shared, nil}))
 	nodes.D(a).Fields = valueimpl.Fields{{Name: "self", Value: a}, {Name: "nil", Value: (*value.Node)(nil)}, {Name: "value", Value: 4}, {Name: "flag", Value: true}}
 	b := a.Clone()
 	if !equalChangeSnapshots(changeGraphSnapshot(t, a), changeGraphSnapshot(t, b)) {
 		t.Fatal("equal cyclic graph")
 	}
-	nodes.D(b).Children[1] = leaf()
+	nodes.D(b).SetElem(1, leaf())
 	if equalChangeSnapshots(changeGraphSnapshot(t, a), changeGraphSnapshot(t, b)) {
 		t.Fatal("changed alias topology omitted")
 	}
 	b = a.Clone()
-	nodes.D(nodes.D(b).Children[0]).Start++
+	nodes.D(nodes.D(b).Elem(0)).Start++
 	if equalChangeSnapshots(changeGraphSnapshot(t, a), changeGraphSnapshot(t, b)) {
 		t.Fatal("position omitted")
 	}
@@ -57,7 +57,7 @@ func TestDocumentChangesConservativeGraphEquality(t *testing.T) {
 	if equalChangeSnapshots(changeGraphSnapshot(t, a), changeGraphSnapshot(t, b)) {
 		t.Fatal("field order omitted")
 	}
-	for _, pair := range [][2]*value.Node{{{}, nodes.Ptr(nodes.Data{Children: []*value.Node{}})}, {{}, nodes.Ptr(nodes.Data{Fields: valueimpl.Fields{}})}} {
+	for _, pair := range [][2]*value.Node{{{}, nodes.Ptr(nodes.Data{}.WithElems([]*value.Node{}))}, {{}, nodes.Ptr(nodes.Data{Fields: valueimpl.Fields{}})}} {
 		if equalChangeSnapshots(changeGraphSnapshot(t, pair[0]), changeGraphSnapshot(t, pair[1])) {
 			t.Fatal("nil versus empty omitted")
 		}

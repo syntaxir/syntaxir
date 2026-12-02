@@ -232,7 +232,7 @@ func streamInsertionDifference(t *testing.T, prog *Program, in string, o ParseOp
 		return ""
 	}
 	var want []string
-	for _, n := range nodes.D(whole.Field("items").(*value.Node)).Children {
+	for _, n := range nodes.D(whole.Field("items").(*value.Node)).All() {
 		want = append(want, codegentest.ResultJSON(n, nil))
 	}
 	if got, want := strings.Join(elements, "\n"), strings.Join(want, "\n"); got != want {

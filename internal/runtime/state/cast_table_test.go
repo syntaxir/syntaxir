@@ -73,9 +73,9 @@ func TestEngineValueCastTable(t *testing.T) {
 			case "text":
 				return text()
 			case "tuple":
-				return p.NewNode(nodes.Data{Kind: valueimpl.SeqKind, Start: 2, End: 5, Children: []*value.Node{text(), text()}})
+				return p.NewNode(nodes.Data{Kind: valueimpl.SeqKind, Start: 2, End: 5}.WithElems([]*value.Node{text(), text()}))
 			case "rep":
-				return p.NewNode(nodes.Data{Kind: valueimpl.ListKind, Start: 2, End: 5, Children: []*value.Node{text(), text()}})
+				return p.NewNode(nodes.Data{Kind: valueimpl.ListKind, Start: 2, End: 5}.WithElems([]*value.Node{text(), text()}))
 			case "err":
 				return p.NewNode(nodes.Data{Kind: valueimpl.ErrorKind, Terminal: true, Text: "x", Start: 2, End: 4})
 			case "missing":

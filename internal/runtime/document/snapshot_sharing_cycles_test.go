@@ -23,7 +23,7 @@ func TestSnapshotSharingCyclesAndTypedNil(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	nodes.D(legacy).Children = []*value.Node{legacy, nil}
+	nodes.D(legacy).SetElems([]*value.Node{legacy, nil})
 	nodes.D(legacy).Fields = valueimpl.Fields{{Name: "self", Value: legacy}, {Name: "typedNil", Value: (*value.Node)(nil)}, {Name: "int", Value: 7}, {Name: "text", Value: "a"}}
 	first, err := d.SnapshotWith(ParseOptions{})
 	if err != nil {
@@ -40,7 +40,7 @@ func TestSnapshotSharingCyclesAndTypedNil(t *testing.T) {
 		t.Fatal("typed nil")
 	}
 	materialized := second.Materialize()
-	if nodes.D(materialized).Children[0] != materialized || nodes.D(materialized).Fields[0].Value != materialized {
+	if nodes.D(materialized).Elem(0) != materialized || nodes.D(materialized).Fields[0].Value != materialized {
 		t.Fatal("materialized cycle")
 	}
 	nodes.D(legacy).Fields[3].Value = "changed"

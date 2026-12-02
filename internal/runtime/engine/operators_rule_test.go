@@ -40,11 +40,11 @@ func TestOperatorsRulePositions(t *testing.T) {
 	if nodes.D(n).Start != 1 || nodes.D(n).End != 10 {
 		t.Errorf("root [%d,%d)", nodes.D(n).Start, nodes.D(n).End)
 	}
-	mul := nodes.D(n).Children[2]
+	mul := nodes.D(n).Elem(2)
 	if nodes.D(mul).Start != 5 || nodes.D(mul).End != 10 {
 		t.Errorf("mul [%d,%d)", nodes.D(mul).Start, nodes.D(mul).End)
 	}
-	if op := nodes.D(n).Children[1]; nodes.D(op).Start != 3 || nodes.D(op).End != 4 {
+	if op := nodes.D(n).Elem(1); nodes.D(op).Start != 3 || nodes.D(op).End != 4 {
 		t.Errorf("op [%d,%d)", nodes.D(op).Start, nodes.D(op).End)
 	}
 }

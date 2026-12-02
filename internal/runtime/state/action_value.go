@@ -59,7 +59,8 @@ func valItems(x any) ([]*sxirvalue.Node, bool) {
 		if x == nil {
 			return nil, true
 		}
-		return D(x).Children, true
+		// The operations on the elements take a slice, so a chunked list is materialized here.
+		return D(x).MaterializeElems(), true
 	}
 	return nil, false
 }

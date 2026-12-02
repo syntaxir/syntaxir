@@ -296,17 +296,19 @@ func (s *Snapshot) Materialize() *sxirvalue.Node {
 		n := nodes[i]
 		if r.childChunked {
 			chunks := s.graph.childChunks[r]
-			value.D(n).Children = make([]*sxirvalue.Node, chunks.length)
+			elems := make([]*sxirvalue.Node, chunks.length)
 			for part, ids := range chunks.parts {
 				for j, id := range ids {
-					value.D(n).Children[part*snapshotChildChunkSize+j] = node(id)
+					elems[part*snapshotChildChunkSize+j] = node(id)
 				}
 			}
+			value.D(n).SetElems(elems)
 		} else if r.children != nil {
-			value.D(n).Children = make([]*sxirvalue.Node, len(r.children))
+			elems := make([]*sxirvalue.Node, len(r.children))
 			for j, id := range r.children {
-				value.D(n).Children[j] = node(id)
+				elems[j] = node(id)
 			}
+			value.D(n).SetElems(elems)
 		}
 		if r.kind == valueimpl.BoxKind {
 			value.D(n).Box = r.fields[0].Value
@@ -506,8 +508,9 @@ func freezeSnapshotGraph(p *state.Parser, root *sxirvalue.Node) (snapshotGraph, 
 		}
 		p.Spend()
 		r := snapshotRecord{kind: value.D(n).Kind, start: value.D(n).Start, end: value.D(n).End, text: value.D(n).Text, fresh: value.D(n).Fresh, terminal: value.D(n).Terminal, gen: value.D(n).Mark}
-		if value.D(n).Children != nil {
-			r.children = make([]int, len(value.D(n).Children))
+		// A restored list is flat, with the same elements in the same order as a chunked one.
+		if elems, flat := value.D(n).Flat(); !flat || elems != nil {
+			r.children = make([]int, value.D(n).Len())
 		}
 		if value.D(n).Fields != nil {
 			r.fields = make(valueimpl.Fields, len(value.D(n).Fields))
@@ -533,11 +536,11 @@ func freezeSnapshotGraph(p *state.Parser, root *sxirvalue.Node) (snapshotGraph, 
 		f := &stack[len(stack)-1]
 		var child *sxirvalue.Node
 		var edge snapshotEdge
-		if f.next < len(value.D(f.node).Children) {
+		if f.next < value.D(f.node).Len() {
 			edge = snapshotEdge{child: true, index: f.next}
-			child = value.D(f.node).Children[f.next]
+			child = value.D(f.node).Elem(f.next)
 		} else {
-			i := f.next - len(value.D(f.node).Children)
+			i := f.next - value.D(f.node).Len()
 			if i >= len(value.D(f.node).Fields) {
 				stack = stack[:len(stack)-1]
 				continue

@@ -35,7 +35,7 @@ func nodeBuiltinFixture(controlled bool) (*ActCtx, map[string]any) {
 		conform.BuiltinString: "ab",
 		conform.BuiltinBool:   true,
 		conform.BuiltinText:   text,
-		conform.BuiltinNode:   nodeOfData(&Data{Kind: SeqKind, Start: 2, End: 5, Children: []*sxirvalue.Node{text, text}}),
+		conform.BuiltinNode:   nodeOfData(dataValue(Data{Kind: SeqKind, Start: 2, End: 5}.WithElems([]*sxirvalue.Node{text, text}))),
 		conform.BuiltinPair:   c.fxList(1, 2),
 		conform.MemberList:    c.fxList(),
 		conform.BuiltinFunc:   func(x any) any { return x },

@@ -84,7 +84,7 @@ func runTestRulesOf(started func(), alts []string, max int) *Rule {
 		if !p.AtEnd() {
 			return nil, false
 		}
-		return p.buildNode(Data{Kind: valueimpl.ListKind, Start: int32(start), End: int32(p.Pos), Children: children}), true
+		return p.buildNode(Data{Kind: valueimpl.ListKind, Start: int32(start), End: int32(p.Pos)}.WithElems(children)), true
 	}
 	return main
 }
@@ -141,7 +141,7 @@ func TestDocumentResumesRuns(t *testing.T) {
 		}
 		s := d.stats
 		if s.Resumed < 30 {
-			t.Fatalf("edit %+v: resumed %d elements of %d (%+v)", ed, s.Resumed, len(D(got).Children), s)
+			t.Fatalf("edit %+v: resumed %d elements of %d (%+v)", ed, s.Resumed, D(got).Len(), s)
 		}
 		if st := (&Document{State: d}).Stats(); st.ResumedElements != s.Resumed || st.MemoHits != s.Reused-s.Resumed {
 			t.Fatalf("edit %+v: Stats %+v of %+v", ed, st, s)
@@ -164,7 +164,7 @@ func TestDocumentRunResyncsOnlyAtElementStarts(t *testing.T) {
 	}
 	got := parseAsFromScratch(t, d, main, o)
 	if s := d.stats; s.Resumed < 30 {
-		t.Fatalf("resumed %d elements of %d (%+v)", s.Resumed, len(D(got).Children), s)
+		t.Fatalf("resumed %d elements of %d (%+v)", s.Resumed, D(got).Len(), s)
 	}
 }
 

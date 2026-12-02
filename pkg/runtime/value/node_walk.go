@@ -125,8 +125,8 @@ func Walk(root *Node, visit func(WalkVisit) (WalkAction, error)) error {
 			for i := len(fields) - 1; i >= 0; i-- {
 				push(fields[i].Value, x, WalkEdge{Kind: WalkField, FieldName: fields[i].Name})
 			}
-			for i := len(x.d.Children) - 1; i >= 0; i-- {
-				push(x.d.Children[i], x, WalkEdge{Kind: WalkChild, ChildIndex: i})
+			for i := x.d.Len() - 1; i >= 0; i-- {
+				push(x.d.Elem(i), x, WalkEdge{Kind: WalkChild, ChildIndex: i})
 			}
 		case []any:
 			for i := len(x) - 1; i >= 0; i-- {

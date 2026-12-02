@@ -76,7 +76,7 @@ func visitGraph(root *sxirvalue.Node, b *budget, visit func(graphVisit) error) e
 				}
 			}
 		case valueimpl.ShapeTuple, valueimpl.ShapeList, valueimpl.ShapeTupleValue, valueimpl.ShapeListValue:
-			if err := b.charge(uint64(len(value.D(x).Children) + len(value.D(x).Fields))); err != nil {
+			if err := b.charge(uint64(value.D(x).Len() + len(value.D(x).Fields))); err != nil {
 				return err
 			}
 			if value.ShapeOf(x) == valueimpl.ShapeTuple && len(value.D(x).Fields) > 0 {
@@ -89,8 +89,8 @@ func visitGraph(root *sxirvalue.Node, b *budget, visit func(graphVisit) error) e
 					}
 				}
 			}
-			for i := len(value.D(x).Children) - 1; i >= 0; i-- {
-				if err := push(value.D(x).Children[i], Edge{Kind: "element", Index: i}); err != nil {
+			for i := value.D(x).Len() - 1; i >= 0; i-- {
+				if err := push(value.D(x).Elem(i), Edge{Kind: "element", Index: i}); err != nil {
 					return err
 				}
 			}

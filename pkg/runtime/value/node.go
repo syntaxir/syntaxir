@@ -40,14 +40,31 @@ func (n *Node) MarshalJSON() ([]byte, error) {
 // copy holds once with their cycles. A Document moves the nodes it reuses after an edit, which
 // changes trees returned by its earlier parses; a clone keeps a tree as it was.
 func (n *Node) Clone() *Node {
-	c := cloner{nodes: map[*Node]*Node{}, slices: map[sliceView]any{}}
+	c := cloner{nodes: map[*Node]*Node{}, slices: map[sliceView]any{}, chunks: map[*valueimpl.Chunked[Node]]*valueimpl.Chunked[Node]{}}
 	return c.node(n)
 }
 
-// cloner copies a tree once per node and once per slice view.
+// cloner copies a tree once per node, once per slice view and once per chunked list.
 type cloner struct {
 	nodes  map[*Node]*Node
 	slices map[sliceView]any
+	chunks map[*valueimpl.Chunked[Node]]*valueimpl.Chunked[Node]
+}
+
+// chunked copies a chunked list into a chunked list of the copies of its elements. The nodes are
+// copied once each, so a cycle through the elements ends; a list reached again on such a cycle
+// before its copy is built is copied again, with the same elements.
+func (c *cloner) chunked(ch *valueimpl.Chunked[Node]) *valueimpl.Chunked[Node] {
+	if out, ok := c.chunks[ch]; ok {
+		return out
+	}
+	elems := make([]*Node, 0, ch.Len())
+	for _, e := range ch.All() {
+		elems = append(elems, c.node(e))
+	}
+	out := valueimpl.NewChunked(elems)
+	c.chunks[ch] = out
+	return out
 }
 
 // A slice view is identified by its first element, length and capacity. The element pointer keeps
@@ -67,8 +84,10 @@ func (c *cloner) node(n *Node) *Node {
 	out := new(Node)
 	*out = *n
 	c.nodes[n] = out
-	if n.d.Children != nil {
-		out.d.Children = c.value(n.d.Children).([]*Node)
+	if ch := n.d.Chunked(); ch != nil {
+		out.d.SetChunked(c.chunked(ch))
+	} else if elems, _ := n.d.Flat(); elems != nil {
+		out.d.SetElems(c.value(elems).([]*Node))
 	}
 	if n.d.Fields != nil {
 		out.d.Fields = make(valueimpl.Fields, len(n.d.Fields))
@@ -213,7 +232,7 @@ func (n *Node) Len() int {
 	}
 	switch shapeOf(n) {
 	case valueimpl.ShapeTuple, valueimpl.ShapeList, valueimpl.ShapeTupleValue, valueimpl.ShapeListValue:
-		return len(n.d.Children)
+		return n.d.Len()
 	}
 	return 0
 }
@@ -224,14 +243,14 @@ func (n *Node) Elem(i int) *Node {
 	if i < 0 || i >= n.Len() {
 		panic(fmt.Sprintf("sxir: element %d of a node with %d elements", i, n.Len()))
 	}
-	return n.d.Children[i]
+	return n.d.Elem(i)
 }
 
 // Elems returns the elements of a tuple or a list in order, as Elem does.
 func (n *Node) Elems() iter.Seq2[int, *Node] {
 	return func(yield func(int, *Node) bool) {
 		for i := range n.Len() {
-			if !yield(i, n.d.Children[i]) {
+			if !yield(i, n.d.Elem(i)) {
 				return
 			}
 		}
@@ -364,7 +383,7 @@ func writeValue(b *strings.Builder, v any) {
 						}
 						x := n
 						for _, i := range c.Path {
-							x = x.d.Children[i]
+							x = x.d.Elem(i)
 						}
 						f.labels[x] = append(f.labels[x], c.Name)
 					}
@@ -397,7 +416,7 @@ func writeValue(b *strings.Builder, v any) {
 			stack = append(stack, sexprFrame{v: fields[f.i-1].Value, enter: true})
 			continue
 		}
-		if f.i == len(n.d.Children) {
+		if f.i == n.d.Len() {
 			for j, c := range f.side {
 				if f.i > 0 || j > 0 {
 					b.WriteString(" ")
@@ -414,7 +433,7 @@ func writeValue(b *strings.Builder, v any) {
 		if f.i > 0 {
 			b.WriteString(" ")
 		}
-		c := n.d.Children[f.i]
+		c := n.d.Elem(f.i)
 		f.i++
 		labels := f.labels
 		for _, name := range labels[c] {

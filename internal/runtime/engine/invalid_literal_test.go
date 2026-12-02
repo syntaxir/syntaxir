@@ -53,8 +53,8 @@ func TestInvalidUTF8LiteralMatching(t *testing.T) {
 						if unit == sxirinput.CodePoints {
 							wantText = string([]rune(tc.input))
 						}
-						if nodes.D(nodes.D(n).Children[0]).Text != wantText {
-							t.Fatalf("literal text=%q want %q", nodes.D(nodes.D(n).Children[0]).Text, wantText)
+						if nodes.D(nodes.D(n).Elem(0)).Text != wantText {
+							t.Fatalf("literal text=%q want %q", nodes.D(nodes.D(n).Elem(0)).Text, wantText)
 						}
 						if nodes.D(n).End != int32(wantEnd) {
 							t.Fatalf("end=%d want %d", nodes.D(n).End, wantEnd)

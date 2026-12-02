@@ -143,7 +143,7 @@ func describeQueryValue(v any, depth int) query.Pattern {
 	}
 	switch nodes.ShapeOf(n) {
 	case valueimpl.ShapeTuple, valueimpl.ShapeList, valueimpl.ShapeTupleValue, valueimpl.ShapeListValue:
-		for i, c := range nodes.D(n).Children {
+		for i, c := range nodes.D(n).All() {
 			if i == 2 {
 				break
 			}

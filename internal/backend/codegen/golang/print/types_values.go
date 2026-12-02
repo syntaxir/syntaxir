@@ -145,7 +145,7 @@ func (t *TypedGen) nodeHelpers(b *strings.Builder, done *int) bool {
 		case types.TupleTy:
 			fmt.Fprintf(b, "\tvar out %s\n\tn := astNode(v)\n\tif n == nil {\n\t\treturn out\n\t}\n", g)
 			for i, e := range x.Elems {
-				fmt.Fprintf(b, "\tout.E%d = %s\n", i, t.conv(e, fmt.Sprintf("astKid(D(n).Children, %d)", i)))
+				fmt.Fprintf(b, "\tout.E%d = %s\n", i, t.conv(e, fmt.Sprintf("astKid(n, %d)", i)))
 			}
 			b.WriteString("\treturn out\n")
 		case types.NodeTy:

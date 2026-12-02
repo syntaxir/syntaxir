@@ -26,10 +26,10 @@ func TestFilterNodeIdentityAndEmptyInput(t *testing.T) {
 			first := node.Field("First").(*value.Node)
 			kept := node.Field("Kept").(*value.Node)
 			empty := node.Field("Empty").(*value.Node)
-			if len(nodes.D(kept).Children) != 2 || nodes.D(kept).Children[0] != first || nodes.D(kept).Children[1] != first {
+			if nodes.D(kept).Len() != 2 || nodes.D(kept).Elem(0) != first || nodes.D(kept).Elem(1) != first {
 				t.Fatalf("%s/%s: filter changed order or identity", backend, unit)
 			}
-			if empty == nil || len(nodes.D(empty).Children) != 0 {
+			if empty == nil || nodes.D(empty).Len() != 0 {
 				t.Fatalf("%s/%s: nil input did not produce an empty list", backend, unit)
 			}
 		}

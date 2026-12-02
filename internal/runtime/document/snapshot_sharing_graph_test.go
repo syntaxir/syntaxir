@@ -108,7 +108,7 @@ func TestSnapshotChunkedHandleIdentity(t *testing.T) {
 		t.Fatal("different snapshot graphs must have distinct handles")
 	}
 	materialized := (&Snapshot{graph: g}).Materialize()
-	if nodes.D(materialized).Children[0] != materialized.Field("wide") || nodes.D(nodes.D(materialized).Children[0]).Children[0] != materialized || nodes.D(nodes.D(materialized).Children[0]).Children[1] != nil {
+	if nodes.D(materialized).Elem(0) != materialized.Field("wide") || nodes.D(nodes.D(materialized).Elem(0)).Elem(0) != materialized || nodes.D(nodes.D(materialized).Elem(0)).Elem(1) != nil {
 		t.Fatal("materialization lost sharing, cycle or nil identity")
 	}
 }

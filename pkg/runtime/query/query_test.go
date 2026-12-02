@@ -16,8 +16,8 @@ import (
 
 func TestStructuralQuerySharedEdgesAndCaptures(t *testing.T) {
 	leaf := nodes.Ptr(nodes.Data{Kind: valueimpl.KindOf(valueimpl.TypeString, "identifier"), Terminal: true, Text: "hello"})
-	tuple := nodes.Ptr(nodes.Data{Kind: valueimpl.TupleValueKind, Children: []*value.Node{leaf}})
-	list := nodes.Ptr(nodes.Data{Kind: valueimpl.ListValueKind, Children: []*value.Node{nil, leaf}})
+	tuple := nodes.Ptr(nodes.Data{Kind: valueimpl.TupleValueKind}.WithElems([]*value.Node{leaf}))
+	list := nodes.Ptr(nodes.Data{Kind: valueimpl.ListValueKind}.WithElems([]*value.Node{nil, leaf}))
 	root := nodes.Ptr(nodes.Data{Kind: valueimpl.KindOf("Pair", ""), Fields: valueimpl.Fields{{Name: "z", Value: list}, {Name: "a", Value: leaf}, {Name: "t", Value: tuple}}})
 	q, err := Compile(Pattern{Rule: "identifier", Capture: "name", Value: &Pattern{Category: "string", Capture: "text"}}, nil)
 	if err != nil {
@@ -47,7 +47,7 @@ func TestStructuralQueryElementsSeeThroughNodes(t *testing.T) {
 	a := nodes.Ptr(nodes.Data{Kind: valueimpl.MatchKind, Terminal: true, Text: "a"})
 	b := nodes.Ptr(nodes.Data{Kind: valueimpl.BoxKind, Box: 7})
 	look := nodes.Ptr(nodes.Data{Kind: valueimpl.MatchKind, Terminal: true, Text: "!"})
-	tuple := nodes.Ptr(nodes.Data{Kind: valueimpl.SeqKind, Children: []*value.Node{a, b}, Fields: valueimpl.Fields{{Name: "x", Value: a}, {Name: "y", Value: look}}})
+	tuple := nodes.Ptr(nodes.Data{Kind: valueimpl.SeqKind, Fields: valueimpl.Fields{{Name: "x", Value: a}, {Name: "y", Value: look}}}.WithElems([]*value.Node{a, b}))
 	elements := Pattern{Category: "node", Elements: []Pattern{{Value: &Pattern{Category: "string"}, Capture: "first"}, {Category: "int", Capture: "second"}}}
 	val := Pattern{Value: &Pattern{Category: "tuple", Elements: []Pattern{{}, {Category: "int"}}, Capture: "value"}}
 	for name, tc := range map[string]struct {
@@ -73,7 +73,7 @@ func TestStructuralQueryElementsSeeThroughNodes(t *testing.T) {
 		if name == "elements" && (got[0].Captures[0].Value != a || got[0].Captures[1].Value != 7) {
 			t.Fatalf("element values: %+v", got[0].Captures)
 		}
-		if v, ok := got[0].Captures[0].Value.(*value.Node); name == "value" && (!ok || nodes.ShapeOf(v) != valueimpl.ShapeTupleValue || len(nodes.D(v).Children) != 2) {
+		if v, ok := got[0].Captures[0].Value.(*value.Node); name == "value" && (!ok || nodes.ShapeOf(v) != valueimpl.ShapeTupleValue || nodes.D(v).Len() != 2) {
 			t.Fatalf("node value: %+v", got[0].Captures[0])
 		}
 	}
@@ -129,14 +129,14 @@ func TestStructuralQueryAllOrError(t *testing.T) {
 		t.Fatal(err)
 	}
 	root := nodes.Ptr(nodes.Data{Kind: valueimpl.SeqKind})
-	nodes.D(root).Children = []*value.Node{root}
+	nodes.D(root).SetElems([]*value.Node{root})
 	got, err := q.Matches(root)
 	if got != nil || !errors.Is(err, ErrCycle) {
 		t.Fatalf("cycle: %v %v", got, err)
 	}
 	list := nodes.Ptr(nodes.Data{Kind: valueimpl.ListValueKind})
-	nodes.D(list).Children = []*value.Node{list}
-	nodes.D(root).Children = nil
+	nodes.D(list).SetElems([]*value.Node{list})
+	nodes.D(root).SetElems(nil)
 	nodes.D(root).Fields = valueimpl.Fields{{Name: "cycle", Value: list}}
 	nodes.D(root).Kind = valueimpl.KindOf("S", "")
 	got, err = q.Matches(root)
@@ -167,8 +167,8 @@ func TestStructuralQueryCycleThroughValues(t *testing.T) {
 		t.Fatal(err)
 	}
 	root := nodes.Ptr(nodes.Data{Kind: valueimpl.SeqKind})
-	list := nodes.Ptr(nodes.Data{Kind: valueimpl.ListValueKind, Children: []*value.Node{root}})
-	nodes.D(root).Children = []*value.Node{list}
+	list := nodes.Ptr(nodes.Data{Kind: valueimpl.ListValueKind}.WithElems([]*value.Node{root}))
+	nodes.D(root).SetElems([]*value.Node{list})
 	// The repeated node is rejected before its contents are reserved.
 	budget := &budget{limits: runtime.Limits{Compute: 100}}
 	visits := 0
