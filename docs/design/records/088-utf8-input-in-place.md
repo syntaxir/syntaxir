@@ -945,6 +945,12 @@ is measured against the one before, so that each gain is measured alone. The fie
   whose later alternative reads past its
   anchor's kept offsets after a reset to it, built by hand: rejected at load where the load-time rule sees it, and
   otherwise ending the parse with the error of invalid bytecode, never with an out-of-range read, on every backend.
+- **Anchors at one position.** Each expression on a committed path records its own anchor, so expressions nested
+  at one position, such as a capture around a repetition at the start of a sequence, record one anchor each where
+  one would keep the same input. A timed run measures that cost with the watermark in place: a grammar whose
+  committed paths nest several such expressions at one position, against the same grammar with one level, with
+  `reader-commits` on and off, for the time per byte of a reader parse and of a string parse and the most anchors
+  held, so that the decision on `reader-commits` knows whether one anchor per position is worth recording instead.
 - **Push streams.** For each chunking, the elements, messages, errors and units equal the one-chunk parse; a
   goroutine count before and after feeds shows none held; feeds of one byte at a time keep the total work linear
   (the doubling ratio of units and of time per byte). Messages that exceed their own `Input` and `Compute` fail the
