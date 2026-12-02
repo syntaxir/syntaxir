@@ -353,7 +353,7 @@ repetition under one do the same; it also left discards and labels off the commi
 across frames with the guarded rules above, and both lists include discards and labels. The farthest offset of the
 recorded expectations is an anchor, and `k` counts a class as the longest encoding of a character.)
 
-The analysis is a static fact of the grammar, reported with the grammar's other analyses (`sxir check`), so a user
+The analysis is a static fact of the grammar, which the linter reports (`sxir lint -commits`), so a user
 sees whether a parse from a reader keeps its input bounded. Whether a frame's call site lies under an optional or a
 repetition depends on its callers, and a rule can be called from several places; the analysis therefore treats a rule
 as **guarded** when any committed call site of it, or of a guarded rule that calls it, lies under one, computed as a
