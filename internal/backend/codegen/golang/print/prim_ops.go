@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
 	"syntaxir.dev/sxir/internal/frontend/check"
@@ -41,16 +42,33 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 		}
 		return "p.Silent--"
 	case prim.OpAdvance:
+		// The character is 1 unit wide in code points and its size in bytes (Parser.WideMask).
 		if n, ok := c.Args[0].(*code.Const); ok {
-			if g.Logical {
-				return advance(int(n.Value.(int64))) + "\np.Units += " + strconv.Itoa(int(n.Value.(int64)))
+			k := int(n.Value.(int64))
+			if !g.Logical {
+				return advance(k)
 			}
-			return advance(int(n.Value.(int64)))
+			if k == 1 {
+				return advance(k) + "\np.Units++"
+			}
+			return advance(k) + fmt.Sprintf("\np.Units += uint64(1 + %d&p.WideMask)", k-1)
 		}
 		if g.Logical {
-			return "p.Pos += " + args[0] + "\np.Units += uint64(" + args[0] + ")"
+			return "p.Pos += " + args[0] + "\np.Units += uint64(1 + (" + args[0] + "-1)&p.WideMask)"
 		}
 		return "p.Pos += " + args[0]
+	case prim.OpAdvanceLit:
+		// The literal is as many units long as it has code points in code points, and as it has bytes
+		// in bytes (Parser.WideMask).
+		text := c.Imm.(prim.Lit).Text
+		n, k := len(text), utf8.RuneCountInString(text)
+		if !g.Logical {
+			return advance(n)
+		}
+		if n == k {
+			return advance(n) + "\np.Units += " + strconv.Itoa(n)
+		}
+		return advance(n) + fmt.Sprintf("\np.Units += uint64(%d + %d&p.WideMask)", k, n-k)
 	case prim.OpExpect:
 		x := c.Imm.(prim.Expectation)
 		if x.Message {
@@ -126,7 +144,7 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 	case prim.OpSkippedCalls:
 		return p.skippedCalls(c.Imm.(prim.SkippedCalls))
 	case prim.OpSkipUnits:
-		return fmt.Sprintf("p.SkipUnits(uint64(%s))", args[0])
+		return fmt.Sprintf("p.SkipRunUnits(%s, %s)", args[0], args[1])
 	case prim.OpSetEnv:
 		return "p.Env = " + args[0]
 	case prim.OpSetFrame:
@@ -264,7 +282,7 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 	case prim.OpNewMissingNode:
 		return fmt.Sprintf("p.NewMissingNode(%s, %q, %s)", args[0], c.Imm.(prim.Insertion).Lit.Text, args[1])
 	case prim.OpMissingValue:
-		return fmt.Sprintf("NewTMissing(%s, %q, %s.Error())", args[0], c.Imm.(prim.Insertion).Lit.Text, args[1])
+		return fmt.Sprintf("p.NewTMissing(%s, %q, %s.Error())", args[0], c.Imm.(prim.Insertion).Lit.Text, args[1])
 	case prim.OpMissingScope:
 		return fmt.Sprintf("p.MissingScope(MsgBit|%d)", p.desc(c.Imm.(prim.ExpID)))
 	case prim.OpMissingScopeEnd:
@@ -274,7 +292,7 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 	case prim.OpResetMissing:
 		return fmt.Sprintf("p.ResetMissing(%s)", args[0])
 	case prim.OpErrorValue:
-		return fmt.Sprintf("NewTError(%s, p.Pos, %s.Error())", args[0], args[1])
+		return fmt.Sprintf("p.NewTError(%s, p.Pos, %s.Error())", args[0], args[1])
 	case prim.OpNewErrorNode:
 		return fmt.Sprintf("p.NewErrorNode(%s, %s)", args[0], args[1])
 	case prim.OpFreshNode:
@@ -312,23 +330,19 @@ func (p *primPrinter) appendText(c *code.Call, args []string) string {
 	return fmt.Sprintf("%s = append(%s, %s)", vals, vals, x)
 }
 
-// hasLit returns the condition that the input at the position begins with the literal, read in place.
+// hasLit returns the condition that the input at the position begins with the literal, read in place:
+// the bytes of its UTF-8 encoding, which begin a character where the position does. Where the parse
+// reads no input in place (Parser.Src is empty), it is false.
 func (p *primPrinter) hasLit(lit prim.Lit) string {
 	g := p.g
 	if g.Traced {
 		panic("internal error: an in-place read of a literal in a traced body")
 	}
-	rs := []rune(lit.Text)
-	cond := fmt.Sprintf("p.Pos+%d <= len(p.In)", len(rs))
-	if len(rs) == 1 {
-		cond = "p.Pos < len(p.In)"
-	}
-	for i, r := range rs {
-		if i == 0 {
-			cond += fmt.Sprintf(" && p.In[p.Pos] == %d", r)
-		} else {
-			cond += fmt.Sprintf(" && p.In[p.Pos+%d] == %d", i, r)
-		}
+	var cond string
+	if t := lit.Text; len(t) == 1 {
+		cond = fmt.Sprintf("p.Pos < len(p.Src) && p.Src[p.Pos] == %d", t[0])
+	} else {
+		cond = fmt.Sprintf("p.Pos+%d <= len(p.Src) && p.Src[p.Pos:p.Pos+%[1]d] == %q", len(t), t)
 	}
 	if p.document {
 		return "p.Document == nil && (" + cond + ")"

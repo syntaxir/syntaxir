@@ -2,6 +2,7 @@ package libgo
 
 import (
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 	"testing"
@@ -18,8 +19,7 @@ func observeCalls(opts ...sxirruntime.ParseOption) {
 	if err := o.applyOptions(opts); err != nil {
 		panic(err)
 	}
-	silent := 0
-	ob := newObservation(&o.observe, &silent, nil)
+	ob := newObservation(&o.observe, &Parser{posFast: math.MaxInt}, nil)
 	if ob == nil {
 		return
 	}

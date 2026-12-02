@@ -20,7 +20,7 @@ import (
 // context of left recursion. Only the seed of a growing leader is reused, as the growth adopted it, with
 // the insertions that it made (missingSeed), which a reuse records again (replayMissing).
 
-// missingToken is an insertion: the site of the grammar that inserted, the position, and the syntax error
+// missingToken is an insertion: the site of the grammar that inserted, the offset, and the syntax error
 // it recovered.
 type missingToken struct {
 	site, pos int
@@ -155,7 +155,7 @@ func (p *Parser) installMissing(t missingToken, charge bool) bool {
 	}
 	if charge {
 		if s.attempts >= s.limit {
-			panic(fatal{err: &sxirruntime.MissingTokenLimitError{Limit: s.limit, Position: t.pos}})
+			panic(fatal{err: &sxirruntime.MissingTokenLimitError{Limit: s.limit, Position: p.position(t.pos)}})
 		}
 		s.attempts++
 	}
@@ -216,7 +216,7 @@ func (p *Parser) insertMissing(site int, exps []ExpID, logical bool) (*sxirvalue
 //
 // NewMissingNode is for generated parsers; not a stable API.
 func (p *Parser) NewMissingNode(start int, expected string, e *sxirvalue.SyntaxError) *sxirvalue.Node {
-	return p.NewNode(Data{Kind: valueimpl.MissingKind, Start: int32(start), End: int32(start),
+	return p.NewNode(Data{Kind: valueimpl.MissingKind, Start: p.at(start), End: p.at(start),
 		Fields: valueimpl.Fields{{Name: "expected", Value: expected}, {Name: "message", Value: e.Error()}}, Fresh: true, Terminal: true})
 }
 

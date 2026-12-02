@@ -41,6 +41,19 @@ func inputUnits(s string, unit sxirinput.PositionUnit) uint64 {
 	return uint64(utf8.RuneCountInString(s))
 }
 
+// lazyInputUnits returns a lower bound of the code points of s, ⌈len(s)/4⌉ since a character of
+// UTF-8 has at most four bytes, and reports whether it can give a smaller default budget than their
+// count (defaultBudget): a parse in code points under the default budget starts with the budget of the
+// bound and counts the code points only when its units pass it (Parser.resolveInputCount), so that
+// the decision and the LimitError are those of the exact budget. With the default of today the count
+// waits until the parse has counted more than 256 units per byte of its input.
+func lazyInputUnits(s string) (uint64, bool) {
+	if len(s) <= defaultBudgetFloor/defaultBudgetPerUnit {
+		return uint64(len(s)), false
+	}
+	return (uint64(len(s)) + utf8.UTFMax - 1) / utf8.UTFMax, true
+}
+
 // limitsDisabled reports whether l needs no control: Compute and Memory are zero or Unlimited. Input is
 // checked against the length of the input and Depth by the parser, so neither needs one.
 func limitsDisabled(l sxirruntime.Limits) bool {
@@ -215,7 +228,7 @@ func (p *Parser) literalHasReplacement(rs []rune) bool {
 }
 
 func (p *Parser) hasLiteralPrefix(text string) bool {
-	return strings.HasPrefix(p.bs[p.Pos:], text)
+	return strings.HasPrefix(p.Src[p.Pos:], text)
 }
 
 // RunParseConverted shares admission and counters with a Node-to-typed converter.
@@ -269,12 +282,73 @@ func (p *Parser) compareStrings(op int, l, r string) (bool, bool) {
 	return false, false
 }
 
-// detachedText returns the text of the input from start to end, normalized, when malformed source
-// bytes prevent slicing the original string, and counts its bytes as values of the parse.
+// detachedText returns the text of the code points of In from start to end, copied, and counts its
+// bytes as values of the parse.
 func (p *Parser) detachedText(start, end int) string {
 	s := string(p.In[start:end])
 	p.chargeValueBytes(len(s))
 	return s
+}
+
+// decodedText returns the text of the input read in place from the offset start to end, a range that
+// holds invalid UTF-8, with U+FFFD for each invalid byte. The first such text decodes the whole input
+// once (decodeInput), so that every text is a slice and costs a constant
+// (spec/runtime/parsing.md, Cost).
+func (p *Parser) decodedText(start, end int) string {
+	if p.dec == "" {
+		p.decodeInput()
+	}
+	return p.dec[p.decodedOffset(start):p.decodedOffset(end)]
+}
+
+// decodeInput sets dec to the input with U+FFFD for each invalid byte, and decInv[b] to the number of
+// invalid bytes before the block b of the index.
+func (p *Parser) decodeInput() {
+	s := p.Src
+	b := make([]byte, 0, len(s)+len(s)/8)
+	inv := p.decInv[:0]
+	invalid := 0
+	for i := 0; i < len(s); {
+		for len(inv) <= i>>posBlockBits {
+			inv = append(inv, int32(invalid))
+		}
+		c := s[i]
+		if c < utf8.RuneSelf {
+			b = append(b, c)
+			i++
+			continue
+		}
+		r, size := utf8.DecodeRuneInString(s[i:])
+		if r == utf8.RuneError && size == 1 {
+			b = append(b, "\uFFFD"...)
+			invalid++
+		} else {
+			b = append(b, s[i:i+size]...)
+		}
+		i += size
+	}
+	p.dec, p.decInv = string(b), inv
+}
+
+// decodedOffset returns the offset in dec of the offset off of the input, a character boundary: off
+// and two more bytes for each invalid byte before it, which U+FFFD replaces.
+func (p *Parser) decodedOffset(off int) int {
+	if off >= len(p.Src) {
+		return len(p.dec)
+	}
+	blk := off >> posBlockBits
+	n := int(p.decInv[blk])
+	if !p.idx.builtThrough(off) {
+		p.idx.build(off)
+	}
+	for i := blk<<posBlockBits + int(p.idx.flags[blk]>>posSkipShift); i < off; {
+		r, size := utf8.DecodeRuneInString(p.Src[i:])
+		if r == utf8.RuneError && size == 1 {
+			n++
+		}
+		i += size
+	}
+	return off + 2*n
 }
 
 // rawValueEqual preserves the interface equality of memo keys and bindings.

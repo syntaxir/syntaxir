@@ -10,20 +10,23 @@
 | `direct-reads` | setting (printer) | on | speed on, memory on, size on | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go | [152](../logs/152-the-direct-reads-setting.md) |
 <!-- /generated:facts -->
 
-Eligible generated Go bodies can read an already-decoded character directly
+Eligible generated Go bodies can read an ASCII character of the input in place
 instead of calling the general `peek` helper for every test.
 
 ## Mechanism and Invariants
 
-Direct classes, dot, scan loops and choice guards use `p.in[p.pos]` within the
-decoded input bounds. Otherwise they call `peek`, preserving EOF and Bytes UTF-8
-decoding. Bytes parsing explicitly keeps the rune input empty even with pooled
-state, preventing accidental use of stale CodePoints data.
+Direct classes, dot, scan loops and choice guards read the byte at the offset
+of the parse in the UTF-8 input (`p.Src[p.Pos]`) when it is within the input and
+ASCII, which is the character and one unit wide in both position units
+([design record 088](../../design/records/088-utf8-input-in-place.md)).
+Otherwise they call `peek`, which decodes the character and handles the end of
+the input and invalid bytes.
 
 ## Scope
 
-Eligible generated Go Node and typed direct bodies. The fast read is
-CodePoints-only; Bytes retains the fallback. Closure, VMs and TypeScript do not
+Eligible generated Go Node and typed direct bodies, in both position units.
+A parse that does not read a string in place (a stream, or a Document in
+code points) takes the fallback. Closure, VMs and TypeScript do not
 use this Go direct-emitter access route.
 
 ## Controls and Measurements

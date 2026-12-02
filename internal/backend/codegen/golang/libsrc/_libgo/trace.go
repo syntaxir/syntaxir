@@ -65,15 +65,14 @@ func observeOf(u *sxirruntime.ParseOptions) (ob observeOptions) {
 	return ob
 }
 
-// newObservation returns the observation that o selects for one parse, or nil.
-// silent is the parser's lookahead counter (Parser.Silent), and resumed the count of the repetition
-// elements that the parse of a Document has resumed (documentStats.Resumed), or nil for a parse that
-// resumes none.
-func newObservation(o *observeOptions, silent, resumed *int) *observation {
+// newObservation returns the observation that o selects for one parse by p, or nil. resumed is the
+// count of the repetition elements that the parse of a Document has resumed (documentStats.Resumed),
+// or nil for a parse that resumes none.
+func newObservation(o *observeOptions, p *Parser, resumed *int) *observation {
 	if o.trace == nil && o.profile == nil {
 		return nil
 	}
-	out := &observation{silent: silent, resumed: resumed}
+	out := &observation{p: p, silent: &p.Silent, resumed: resumed}
 	out.trace = o.trace
 	if o.profile != nil {
 		out.addProfile(o.profile)
@@ -122,6 +121,9 @@ func raisedForTrace(any) bool { return false }
 // Of its fields and methods, Enter, Evaluated, Exit, Skipped are for generated parsers; not a stable API.
 type observation struct {
 	traceRecorder
+	// p is the parser, which converts the offsets of the events to positions (Parser.position), and
+	// silent its lookahead counter (Parser.Silent).
+	p       *Parser
 	silent  *int
 	resumed *int
 	stack   []observationCall
@@ -147,9 +149,10 @@ func (o *observation) selected(rule string) bool {
 	return o.selects(rule, len(o.stack) > 0 && o.stack[len(o.stack)-1].selected)
 }
 
+// Enter reports the call of rule at the offset pos.
 func (o *observation) Enter(rule string, pos, level int) {
 	selected := o.selected(rule)
-	e := sxirinstrument.TraceEvent{Kind: sxirinstrument.TraceEnter, Rule: rule, Pos: pos, Level: level, Depth: len(o.stack) + 1,
+	e := sxirinstrument.TraceEvent{Kind: sxirinstrument.TraceEnter, Rule: rule, Pos: o.p.position(pos), Level: level, Depth: len(o.stack) + 1,
 		Lookahead: *o.silent > 0}
 	o.stack = append(o.stack, observationCall{event: e, selected: selected, resumed: o.resumedNow()})
 	o.record(&e, selected)
@@ -167,19 +170,22 @@ func (o *observation) memoHit() {
 	}
 }
 
+// Exit reports the end of the innermost call at the offset end, which examined the input before the
+// offset examined.
 func (o *observation) Exit(matched bool, end, examined int) {
 	i := len(o.stack) - 1
 	call := &o.stack[i]
 	o.stack = o.stack[:i]
 	e := &call.event
-	e.Kind, e.Matched, e.End, e.Examined = sxirinstrument.TraceExit, matched, end, examined
+	e.Kind, e.Matched, e.End, e.Examined = sxirinstrument.TraceExit, matched, o.p.position(end), o.p.position(examined)
 	e.ReusedElements = o.resumedNow() - call.resumed
 	o.record(e, call.selected)
 }
 
+// Skipped reports that the call of rule at the offset pos is skipped.
 func (o *observation) Skipped(rule string, pos, level int) {
 	if o != nil {
-		e := sxirinstrument.TraceEvent{Kind: sxirinstrument.TraceSkipped, Rule: rule, Pos: pos, Level: level,
+		e := sxirinstrument.TraceEvent{Kind: sxirinstrument.TraceSkipped, Rule: rule, Pos: o.p.position(pos), Level: level,
 			Depth: len(o.stack) + 1, Lookahead: *o.silent > 0, SkipReason: sxirinstrument.SkipFirstCharacter}
 		o.record(&e, o.selected(rule))
 	}

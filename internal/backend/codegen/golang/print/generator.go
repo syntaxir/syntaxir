@@ -114,6 +114,11 @@ type Parser struct {
 // Each printed read is one site of it (Params.Decide), a directRead.
 const DirectReads = "direct-reads"
 
+// LazyInputCount is the parameter of the Go printer that lets a parse in code points under the default
+// compute budget count the code points of its input only when its units pass the budget of a lower
+// bound of them (Params.LazyInputCount). It is decided once for the parser.
+const LazyInputCount = "lazy-input-count"
+
 // directRead is a site of DirectReads: the number of the read among the reads that the printer printed.
 type directRead int
 
@@ -125,9 +130,14 @@ type Params struct {
 	// TypedOutputBootstrap sizes the first slab of the typed output from the input, and
 	// TypedChunkGrowth lets the slabs and the match chunks grow with the values allocated before them.
 	TypedObjectSlabs, TypedListSlabs, TypedOutputBootstrap, TypedChunkGrowth bool
-	// DirectReads reads the next character of a code-point input in place, from the decoded input,
-	// with the library's read as the fallback; off, every read is the library's (DirectReads).
+	// DirectReads reads the next character of a code-point input in place, from the bytes of its
+	// UTF-8 when the character is ASCII, with the library's read as the fallback; off, every read is
+	// the library's (DirectReads).
 	DirectReads bool
+	// LazyInputCount leaves the count of the input's code points under the default compute budget to
+	// the point where the units pass the budget of a lower bound; off, the parser declares that it
+	// counts them before the parse (grammar.EagerInputCount).
+	LazyInputCount bool
 	// Control, if not nil, is the control of the printing step (cancel.New of the context of the step), which the
 	// printers of the grammar's code poll (Target.Control).
 	Control *cancel.Control
@@ -295,6 +305,9 @@ func printTables(p *Parser, params Params, t *execdata.Tables, h Hooks) (files [
 	}
 	if prog.Run.HasMissing {
 		genGo.Init.WriteString("\tsxirGrammar.HasMissing = true\n")
+	}
+	if !opts.NoLimitControls && !params.LazyInputCount {
+		genGo.Init.WriteString("\tsxirGrammar.EagerInputCount = true\n")
 	}
 	if opts.Types && !params.TypedChunkGrowth {
 		genGo.Init.WriteString("\tsxirGrammar.FixedMatchChunks = -1\n")

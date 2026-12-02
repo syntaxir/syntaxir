@@ -3,11 +3,11 @@
 
 - **Classification**: optimization ([design record 080](../../design/records/080-optimization-management.md))
 - **Path scope**: Preparation of code-point input
-- **An eligible subset, named under Scope, of**: closure, recursive VM, iterative VM, Go Node, Go recognizer, typed Go, TypeScript
+- **An eligible subset, named under Scope, of**: closure, recursive VM, iterative VM, TypeScript
 
 | Control | Kind | Default | Profiles | State | Backends | Record |
 |:--|:--|:--|:--|:--|:--|:--|
-| `sxir_reference_input_preparation` | reference build tag | — | — | — | closure, recursive VM, iterative VM, Go Node, Go recognizer, typed Go, TypeScript | [040](../logs/040-one-pass-to-prepare-code-point-input-in-generated-parsers.md) |
+| `sxir_reference_input_preparation` | reference build tag | — | — | — | closure, recursive VM, iterative VM, TypeScript | [040](../logs/040-one-pass-to-prepare-code-point-input-in-generated-parsers.md) |
 <!-- /generated:facts -->
 
 Decoding, validating UTF-8 and building token-text offsets in separate passes
@@ -16,25 +16,26 @@ required mapping together.
 
 ## Mechanism and Invariants
 
-Full Go input preparation emits code points, validity state and byte offsets in
-one traversal. Malformed input preserves replacement semantics and the necessary
+The engine's input preparation emits code points, validity state and byte offsets
+in one traversal. Malformed input preserves replacement semantics and the necessary
 copy path. Core recognition keeps on-demand offsets when no text consumer needs
-them; generated input uses its runtime's eager preparation. This does not change
+them. This does not change
 the parser's selected position unit.
 
 ## Scope
 
-Applicable CodePoints preparation before core/generated Go matching;
+Applicable CodePoints preparation before engine matching;
 TypeScript has its own combined decoding/offset initialization. Bytes input
-needs no code-point mapping. Shared preparation is separate from matching-path
+needs no code-point mapping, and generated Go prepares nothing: it reads its
+input in place in both units ([design record 088](../../design/records/088-utf8-input-in-place.md)). Shared preparation is separate from matching-path
 backend cells.
 
 ## Controls and Measurements
 
 The build tag `sxir_reference_input_preparation` prepares code-point input in three passes, as
 before records 040 and 041: the code points, the validity of the UTF-8 (in TypeScript, whether the
-string is well formed) and the offsets. In the engine and the Go library it selects the other body of
-the preparation function; in TypeScript it replaces a marked region of the library with the
+string is well formed) and the offsets. In the engine it selects the other body of the preparation
+function; in TypeScript it replaces a marked region of the library with the
 reference body, and a test fails when a marker of the region is missing or duplicated. The results
 are the same, so the comparison is same-source. Lazy recognition offsets are an operation-specific
 policy, not a full-parse reference.
@@ -50,8 +51,7 @@ Evidence records:
 [040](../logs/040-one-pass-to-prepare-code-point-input-in-generated-parsers.md),
 [041](../logs/041-building-the-offset-table-while-decoding-for-full-parses.md).
 
-Source owners: [`newTextInputIn`](../../../internal/runtime/state/input.go),
-[`generated setSource`](../../../pkg/runtime/libgo/lib.go), [`input
+Source owners: [`newTextInputIn`](../../../internal/runtime/state/input.go), [`input
 decode/offset preparation`](../../../internal/backend/codegen/typescript/lib/lib.ts).
 
 The [comparison policy](../../design/records/024-optimization-mechanism-controls.md)
