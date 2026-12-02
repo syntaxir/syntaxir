@@ -179,6 +179,15 @@ func ParseValue(input string, opts ...ParseOption) (%s, error) {
 }
 
 `, doc, t.goType(st), start.ID, t.goType(st), result)
+		for _, f := range valueReaderForms {
+			entries.WriteString(f.doc)
+			fmt.Fprintf(&entries, `func %s(%s, opts ...ParseOption) (%s, error) {
+	a := &tslabs{}
+	return TParseSource(trules[%d], %s, opts, a, func(v any) %s { a.result = true; return %s })
+}
+
+`, f.name, f.params, t.goType(st), start.ID, f.source, t.goType(st), result)
+		}
 	} else {
 		result := t.conv(st, "n")
 		newConv := ""
@@ -195,6 +204,18 @@ func ParseValue(input string, opts ...ParseOption) (%s, error) {
 }
 
 `, doc, t.goType(st), t.goType(st), newConv, returnResult, start.ID)
+		for _, f := range valueReaderForms {
+			entries.WriteString(f.doc)
+			fmt.Fprintf(&entries, `func %s(%s, opts ...ParseOption) (%s, error) {
+ convert := func(n *Node, c *BudgetControl, err error) %s {
+%s%s }
+ o, err := ResolveOptions(sxirGrammar, opts)
+ if err != nil { return convert(nil, nil, err), err }
+ return RunParseSourceConverted(rules[%d], %s, o, convert)
+}
+
+`, f.name, f.params, t.goType(st), t.goType(st), newConv, returnResult, start.ID, f.source)
+		}
 	}
 	if g.Document && !g.directTypedDocument {
 		// A Document reuses Node results. Convert only the finalized result, with
@@ -2025,4 +2046,15 @@ func embeddedName(typ string) string {
 		typ = typ[i+1:]
 	}
 	return typ
+}
+
+// valueReaderForm is an entry point of ParseValue of the input of a reader.
+type valueReaderForm struct {
+	name, params, source, doc string
+}
+
+// valueReaderForms are ParseValueReader and ParseValueReaderAt.
+var valueReaderForms = []valueReaderForm{
+	{"ParseValueReader", "r io.Reader", "ReaderInput(r)", readerDoc("ParseValueReader", "ParseValue")},
+	{"ParseValueReaderAt", "r io.ReaderAt, size int64", "ReaderAtInput(r, size)", readerAtDoc("ParseValueReaderAt", "ParseValue")},
 }

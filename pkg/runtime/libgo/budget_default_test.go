@@ -176,8 +176,8 @@ func TestLazyInputCount(t *testing.T) {
 			}
 			// A budget below the exact one is pending; one that is not may be, until the count
 			// tells.
-			if lazy.unitsLimit > exact || lazy.unitsLimit < exact && lazy.lazyCount == "" {
-				t.Fatalf("%q unit %v: lazy budget %d (pending %t), exact %d", s[:8], unit, lazy.unitsLimit, lazy.lazyCount != "", exact)
+			if lazy.unitsLimit > exact || lazy.unitsLimit < exact && !lazy.lazyCount.pending() {
+				t.Fatalf("%q unit %v: lazy budget %d (pending %t), exact %d", s[:8], unit, lazy.unitsLimit, lazy.lazyCount.pending(), exact)
 			}
 			bound := lazy.unitsLimit
 			for _, used := range []uint64{bound - 1, bound, bound + 1, exact - 1, exact, exact + 1, exact + 1000} {
@@ -199,7 +199,7 @@ func TestLazyInputCount(t *testing.T) {
 					if (got == nil) != (want == nil) || got != nil && *got != *want {
 						t.Fatalf("%q unit %v used %d end %t: lazy %v, eager %v", s[:8], unit, used, end, got, want)
 					}
-					if used > bound && p.units.lazy != "" {
+					if used > bound && p.units.lazy.pending() {
 						t.Fatalf("%q unit %v used %d: the count is still pending past the bound", s[:8], unit, used)
 					}
 					if used <= bound && p.units.lazy != lazy.lazyCount {
@@ -211,10 +211,10 @@ func TestLazyInputCount(t *testing.T) {
 	}
 	// An explicit compute limit and a parser without controls need no count.
 	s := strings.Repeat("é", 2000)
-	if o := prepareText(parseOptions{controls: true, unit: sxirinput.CodePoints, limits: sxirruntime.Limits{Compute: 5}}, s); o.lazyCount != "" {
+	if o := prepareText(parseOptions{controls: true, unit: sxirinput.CodePoints, limits: sxirruntime.Limits{Compute: 5}}, s); o.lazyCount.pending() {
 		t.Fatal("an explicit compute limit left a count pending")
 	}
-	if o := prepareText(parseOptions{unit: sxirinput.CodePoints}, s); o.lazyCount != "" || o.unitsLimit != 0 {
+	if o := prepareText(parseOptions{unit: sxirinput.CodePoints}, s); o.lazyCount.pending() || o.unitsLimit != 0 {
 		t.Fatal("a parser without controls got a budget")
 	}
 }

@@ -4,6 +4,8 @@
 package csvdoc
 
 import (
+	"io"
+
 	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 	rt "syntaxir.dev/sxir/pkg/runtime/libgo"
 	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
@@ -13,6 +15,22 @@ import (
 // If the parse recovered from errors with #recover, it returns the node together with SyntaxErrors.
 func Parse(input string, opts ...sxirruntime.ParseOption) (*sxirvalue.Node, error) {
 	return rt.RunParse(rules[0], input, opts)
+}
+
+// ParseReader is Parse of the input that r yields until its end, read as the parse demands it. It
+// returns what Parse returns for that input, except that its default compute limit and its Input
+// limit follow the rules of a stream, since the length of the input is known only at its end. A
+// read error other than io.EOF ends the parse with that error. The parse keeps the input that it
+// reads.
+func ParseReader(r io.Reader, opts ...sxirruntime.ParseOption) (*sxirvalue.Node, error) {
+	return rt.RunParseSource(rules[0], rt.ReaderInput(r), opts)
+}
+
+// ParseReaderAt is Parse of the first size bytes of r, read as the parse demands them. It returns
+// what Parse returns for those bytes as a string, limits included. A read error ends the parse with
+// that error, and an r that ends before size bytes fails. The parse keeps the input that it reads.
+func ParseReaderAt(r io.ReaderAt, size int64, opts ...sxirruntime.ParseOption) (*sxirvalue.Node, error) {
+	return rt.RunParseSource(rules[0], rt.ReaderAtInput(r, size), opts)
 }
 
 // NewDocument creates an incremental Node document for the start rule main.
@@ -217,7 +235,7 @@ L5:
 	v18 = p.NewBranch(rt.ListKind, p.At(x7), p.At(p.Pos), p.Kids(x8))
 	p.SetCapture(0, v18)
 	x2 = append(x2, v18)
-	if !p.AtEndBatch() {
+	if !p.AtEnd() {
 		p.Expect(p.Pos, rt.IdEndInput)
 		goto fail
 	}
@@ -237,7 +255,7 @@ func e6(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 	x1 = p.Mark()
 	p.Silent++
 	p.LookBegin(1)
-	if !p.AtEndBatch() {
+	if !p.AtEnd() {
 		p.Expect(p.Pos, rt.IdEndInput)
 		goto L2
 	}
@@ -647,7 +665,7 @@ L5:
 L9:
 	p.Pos = x8
 L10:
-	if !p.AtEndBatch() {
+	if !p.AtEnd() {
 		p.Expect(p.Pos, rt.IdEndInput)
 		goto L7
 	}
@@ -662,4 +680,4 @@ fail:
 	return nil, false
 }
 
-const _ = rt.Protocol44
+const _ = rt.Protocol45
