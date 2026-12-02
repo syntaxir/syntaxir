@@ -518,9 +518,16 @@ func (p *Parser) moveChunked(n *sxirvalue.Node, gen uint32, shift int) {
 // moveChild moves the descendant c of a node of generation gen that moved by shift, and returns it
 // or its copy.
 func (p *Parser) moveChild(c *sxirvalue.Node, gen uint32, shift int) *sxirvalue.Node {
-	if D(c).Start != D(c).End {
-		if D(c).Mark != gen {
+	if d := D(c); d.Start != d.End {
+		if d.Mark != gen {
 			shift = p.shiftOf(c)
+		}
+		if elems, flat := d.Flat(); flat && len(elems) == 0 && len(d.Fields) == 0 {
+			// A leaf, most of the nodes of a tree, has nothing below it to move.
+			d.Start += int32(shift)
+			d.End += int32(shift)
+			d.Mark = p.gen
+			return c
 		}
 		p.moveTree(c, shift)
 		return c
