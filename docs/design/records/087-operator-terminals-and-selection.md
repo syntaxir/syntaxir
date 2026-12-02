@@ -416,7 +416,12 @@ Backends:
     and prefix parts.
   - The code that classifies the cost changes with it:
     - the classifier of the cost contract and its rewrite of the conditions, in the complexity analysis package
-      (`internal/analysis/complexity`): the exemption of the repeated matches becomes unconditional;
+      (`internal/analysis/complexity`): the exemption of the repeated matches becomes unconditional, and a unit
+      whose operator part cannot fail after a source of its own is checked only against what follows a refusal,
+      whatever its `skip` scans, since the other parts of its round share that `skip` and the enclosing levels take
+      the carry. (Amended 2026-12-03: such a unit was first checked against every continuation when its `skip`
+      scanned and its part could fail; the check against what follows a refusal still covers a rule that nests
+      through a call, whose enclosing rounds evaluate the `skip` again.)
     - the lint checks that report the cost classes (`internal/analysis/lint`);
     - the triage data of the complexity tests (`internal/testing/complexitytest`): the findings that enclosing levels
       repeat operator parts, and that an operator part does not commit against the parts that the enclosing levels

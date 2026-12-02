@@ -1,6 +1,6 @@
 # Linear Cost
 
-Arata Furukawa · Last revised 2026-12-01
+Arata Furukawa · Last revised 2026-12-03
 
 This proof shows that the [Conditions for Linear Cost](../runtime/parsing.md#conditions-for-linear-cost)
 bound the [cost](../runtime/parsing.md#cost) of every parse whose records
@@ -1540,11 +1540,14 @@ there is local to that expression, and the condition does not cover it), only
 items that always succeed after the last `#cut` and, unless it is an infix part,
 cannot match nothing. Then no evaluation of the expression fails, and so no right
 operand of a part. A unit of such a rule, an operator part with its right operand,
-whose part and `skip` cannot fail after a source, is an **unfailing unit**
+whose part cannot fail after a source in it, is an **unfailing unit**
 ([Conditions for Linear Cost](../runtime/parsing.md#conditions-for-linear-cost),
-condition 2). Then an unfailing unit gives back no input that it examined: if it is
-not refused, it succeeds, and a unit that succeeds is not restarted; if a level
-refuses it, it examined no input beyond the `skip` and the part of that round.
+condition 2), whatever the `skip` before it contains. Then an unfailing unit fails
+only before its right operand starts, and what the parser evaluates after it
+examines again only what follows a refusal: if its part matches and its level does
+not refuse it, it succeeds, and a unit that succeeds is not restarted; otherwise it
+examined no input beyond the `skip` and the part of that round, and the parser goes
+on as after a refusal.
 
 *Proof.* Induction on the number of characters from the position of a level to
 the end of the input, with the lengths of the evaluations of the same position
@@ -1572,17 +1575,31 @@ a `#cut` skips nothing and fails no round. Separately, an `operand` item before
 the one that always succeeds that commits the choice with a `#cut` is excluded by
 the definition. So every evaluation
 succeeds. A part that is not postfix therefore has a right operand that succeeds,
-and an unfailing unit fails only by refusal: its right operand has not been
-started by then, so it has examined only what the `skip` and the part
-examined in the round, where each part of the rule is evaluated at most once
-(*Operators Rules* above). Its continuations are therefore those that follow a
-refusal: the level ends, and the enclosing levels take the settled outcome of
-its round from the carry, which examines nothing (*Levels that end at one
-position*), and what follows the rule. The operator parts after a refusal are not a
-continuation, since the parser does not fall back to a shorter candidate.
-When neither the `skip` nor the part contains a scanning source, the unit
-examines no source before it ends, so condition 2 has nothing to check for it.
-$\square$
+and an unfailing unit fails only when its part does not match or its level
+refuses it. Its right operand has not been started by then, so it has examined
+only what the `skip` and the part examined in the round, or in the head for a
+prefix part, where the `skip` is evaluated once and each part of the rule at most
+once (*Operators Rules* above). A part that does not match fails before a source
+in it examined input, since it cannot fail after one. What the parser evaluates
+after the unit is then one of two things. The other parts of the same round or
+head, and the `operand` items after the prefix parts of a head, are evaluated
+after the same evaluation of the `skip` and start where it ended, so they examine
+again no input that the `skip` examined, and of what the part examined only what
+it examined before its sources, which the other conditions bound as for a unit
+without a scanning source. Or the level ends, when the round selects no part or
+the level refuses the part: the enclosing levels take the settled outcome of its
+round from the carry, which examines nothing (*Levels that end at one
+position*), and what follows the rule goes on. The operator parts after a refusal
+are not a continuation, since the parser does not fall back to a shorter
+candidate. The continuations that can examine again the input of a source of the
+unit, in the `skip` or in the part, are therefore those that follow a refusal,
+what follows the rule. When the rule nests through a call, as in an `operand`
+item `"(" E` of the rule `E`, they include the rounds of the enclosing evaluation
+of the expression at the position where the inner one ended: a carry does not
+pass out of a call, so those rounds evaluate the `skip` there again, and
+condition 2 checks the unit against them. When neither the `skip` nor the part
+contains a scanning source, the unit examines no source before it ends, so
+condition 2 has nothing to check for it. $\square$
 
 *Open question.* Two hypotheses are used by the proof but no grammar is known to
 need them: that no `operand` item before the total one has a `#cut` that commits the
