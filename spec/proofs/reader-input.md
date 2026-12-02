@@ -1,0 +1,232 @@
+# Reader Input
+
+Arata Furukawa · Last revised 2026-12-02
+
+A parse that reads its input from a reader may drop the input below a
+**commit point**, the end of an iteration of a repetition that the compiler
+marks as a **commit site**, once no evaluation can read that input again. The
+Setting states the conditions that make a repetition a commit site. This
+proof shows that under them no evaluation resets below a commit point,
+that the later alternatives of a choice on the way to a commit site read only
+the offsets that the choice's anchor keeps, and that no text taken after a
+commit point begins before it. It covers paths that cross the frames of rule
+calls, repetitions whose element has a cut, and paths through discards and
+labels.
+
+**Status.** Draft. Lemmas 1 to 5 are proved. The theorem that a reader parse
+makes the steps of the parse of its input as a string also needs the watermark,
+the anchors that keep table entries and positions, and the run-time floor,
+which are specified with the reader parses of the runtimes; it is stated at
+the end and is open until then.
+
+## Setting
+
+Fix a grammar, a start rule $S$, a position unit and an input $t$, and let
+$\mathcal{P}$ be the parse of $t$ as a string. The proof covers parses without
+the insertion of [`#missing`](../language/pragmas.md#missing) tokens, as the
+[Memoization](memoization.md) proof does.
+
+A **frame** is the evaluation of a rule's body by a call. The **committed
+frames** are the call of $S$ at depth 1 and every call made at a committed
+place (below) of a committed frame. The rule of a committed frame is on no
+left-recursion cycle, in any mode of the parse, and is not an Operators Rule.
+
+A **path node** is a sequence, a capture, a group, a discard (`-`), an
+`@error` or `@diagnostic` label, an optional, a repetition or a choice. The
+**committed path** of a node $R$ is the chain of path nodes from the body of
+$S$ to $R$, through the call sites of the committed frames between them. A
+**$Q$-node** is an optional or a repetition. A node of the committed path is
+**below** a $Q$-node $Q$ when it lies inside $Q$'s body, in $Q$'s frame or in
+a frame whose call site lies inside $Q$'s body.
+
+For a node $E$ on the committed path, the **rest after the path** at $E$ is
+the items of the sequences on the committed path between $E$ and $R$ that
+follow the item on the path. An item is **safe** when it is a repetition with
+minimum $0$, an optional, or a capture or group of safe items, with no
+predicate and no binding in it, and the analysis of the nodes that always
+succeed (shown sound in [Termination](termination.md)) proves that it cannot
+fail. A **loose cut** of a repetition is a cut in its element outside nested
+choices, optionals, repetitions, lookaheads and calls: by
+[Cut](../language/parser-expressions.md#cut), an iteration that fails after
+passing it fails the repetition instead of ending it.
+
+A repetition $R$ is a **commit site** when these conditions hold:
+
+- **(P) Path.** Every node on the committed path of $R$ is a path node or a
+  call site of a committed frame. No lookahead, `#atomic`, `#recover`,
+  Operators Rule or rule on a left-recursion cycle is on it.
+- **(Q) Safe rests.** For each $Q$-node $Q$ on the committed path, every item
+  of the rest after the path below $Q$ is safe, in every frame below $Q$ up to
+  the end of that frame's body; and each repetition on the committed path
+  below a $Q$-node, $R$ included, has no loose cut. The analysis meets the
+  part about frames by treating a rule as guarded when any committed call
+  site of it, or of a guarded rule that calls it, lies below a $Q$-node, and
+  by requiring safe rests up to the end of the body of a guarded rule.
+- **(M) Minimum.** At a commit point, each repetition on the committed path is
+  in an iteration whose count has reached its minimum, and $R$ has completed
+  at least its minimum number of iterations.
+- **(C) Choices.** For each choice on the committed path, entered at $s$ with
+  alternative $i$ taken, every later alternative is first-terminal and not
+  nullable, $F$ is the union of the characters that their first terminals
+  match, $k$ is the longest of those terminals in offsets, counting a class
+  or any character as the longest encoding of one character, and the first
+  characters of alternative $i$ are disjoint from $F$.
+- **(T) Texts.** No predicate or action that runs after the commit point takes
+  the text of a range that begins before it, unless the value is a string
+  node.
+
+A **commit point** $c$ is the end of an iteration of $R$ in a committed frame
+at which (M) holds. An evaluation **fails after $c$** when it fails at a step
+after $c$ was reached.
+
+## Lemma 1 (Open Evaluations at a Commit Point)
+
+At a commit point $c$, the open evaluations are the committed frames, and in
+each of them the nodes on the committed path of $R$ in that frame, and $R$.
+
+*Proof.* Each frame on the call stack at $c$ was entered by a call made in the
+frame below it. By definition $R$'s frame is committed, and a committed frame
+other than the call of $S$ at depth 1 was called at a committed place of a
+committed frame. So the call stack is the chain of committed frames from the
+call of $S$. Inside a frame, the open evaluations are the nodes that enclose
+the point of evaluation, which for a frame other than $R$'s is the call site
+of the frame above it, and for $R$'s frame is the end of an iteration of $R$:
+these are the nodes on the committed path. The iteration of $R$ that ends at
+$c$ is complete, so nothing inside $R$ is open. $\square$
+
+## Lemma 2 (Nothing Below a $Q$-Node Fails After a Commit Point)
+
+Let $Q$ be a $Q$-node on the committed path at a commit point $c$. No node of
+the committed path below $Q$ fails after $c$, and the iteration of $Q$ (or
+the body of an optional $Q$) that contains the path succeeds.
+
+*Proof.* By induction on the nodes of the committed path from $R$ upward.
+
+- $R$, below $Q$: by (M), $R$ has completed at least its minimum number of
+  iterations. A later iteration that fails ends $R$ at that iteration's start,
+  unless it passed a loose cut, and $R$ has none below $Q$ by (Q). An empty
+  iteration or the maximum stops $R$ with at least its minimum. So $R$
+  succeeds.
+- A sequence: its item on the path succeeds by induction, and the items after
+  it are rests after the path below $Q$, safe by (Q), so they cannot fail. A
+  predicate or binding among them would be evaluated after $c$; (Q) excludes
+  them.
+- A capture, group, discard or label succeeds when its body does; a label
+  changes only the message of an error.
+- An optional below $Q$: its body succeeds by induction, so it succeeds.
+- A repetition $Q'$ other than $R$, below $Q$: the iteration that contains the
+  path succeeds by induction. Its count has reached the minimum by (M), and
+  $Q'$ has no loose cut by (Q), so a later iteration that fails ends $Q'$, at a
+  position of at least $c$, and $Q'$ succeeds.
+- A choice: its taken alternative succeeds by induction, so no later
+  alternative is tried and the choice succeeds.
+- A call site of a committed frame below $Q$: the frame's rule is guarded, so
+  the rests after the path in its body are safe up to the end of the body,
+  and by the cases above the body succeeds. The rule's action, if any, does not
+  fail: an action ends the parse with a run-time error or gives a value. So
+  the call succeeds.
+
+The iteration of $Q$ that contains the path is a node below $Q$ and succeeds
+by the same cases. $\square$
+
+Without the part of (Q) about frames, the lemma fails. In
+`rule main = (r)? "x"` with `rule r = items:item* "end"`, the repetition
+`item*` would commit inside `r`, `"end"` would fail, `r` would fail, and the
+optional would reset to its start, below the commit point. In
+`rule main = r*` with `rule r = item+ ";"`, the iteration of `r*` that fails
+at `";"` would end `r*` at its start, below the commit point. Without the part
+about loose cuts, in `rule main = ("<" xs:(a #cut b)*)? tail`, an iteration
+that fails after its cut would fail the repetition and reset the optional.
+
+## Lemma 3 (Later Alternatives Read Only the Anchor)
+
+Let $C$ be a choice on the committed path, entered at $s$ with alternative
+$i$ taken, and $c > s$ a commit point. If alternative $i$ fails after $c$,
+each later alternative reads only the offsets in $[s, s + k)$ and fails,
+consuming nothing.
+
+*Proof.* Alternative $i$ consumed the input in $[s, c)$ before $c$, so it
+consumed the character at $s$. The first characters of alternative $i$
+over-approximate the characters it can consume at $s$: a predicate that is
+ignored only removes matches, and a nullable item lets in the characters of
+the item after it. So the character at $s$ is outside $F$ by (C). A later
+alternative $j$ is evaluated at $s$. Each way from its start to a terminal
+goes through calls, captures, groups, discards, labels, first items of
+sequences and choices. None of these consumes input or reads it, and a guard
+that skips the alternative reads only the character at $s$, so the first
+input that $j$ reads is a test of a first terminal at $s$. That terminal
+matches only characters in $F$, so it fails, reading a literal's length or
+one character, at most $k$ offsets. Since $j$ is not nullable, every way
+through it reaches a first terminal before it could succeed, so $j$ fails
+without consuming. $\square$
+
+If $c = s$, alternative $i$ consumed nothing before $c$, and nothing below $s$
+is dropped at $c$.
+
+## Lemma 4 (No Reset Below a Commit Point)
+
+After a commit point $c$, every reset of the position is to an offset of at
+least $c$, or to the start $s$ of a choice on the committed path, from which
+only $[s, s + k)$ is read before the choice fails.
+
+*Proof.* An evaluation that begins after $c$ begins at a position of at least
+$c$, and it resets only to positions it has reached, so to positions of at
+least $c$. The evaluations open at $c$ are those of Lemma 1. By (P) no
+lookahead, `#atomic`, recovery, Operators Rule or growth of left recursion
+is among them. A $Q$-node on the committed path resets to the start of the
+iteration that contains the path only if that iteration fails, which Lemma 2
+excludes. A choice on the committed path resets to $s$ when its taken
+alternative fails, and Lemma 3 bounds what it reads there. It then fails. A
+failure after $c$ travels up the committed path through sequences, captures,
+groups, discards, labels and choices, and from a failed frame to its call
+site. By Lemma 2 it never reaches a node below a $Q$-node, and so never
+reaches a $Q$-node: a failure that starts below one is excluded, and a
+failure that starts in a part of the path with no $Q$-node above it stays in
+that part. It ends the parse when it reaches the call of $S$. $\square$
+
+The error of a parse that ends this way is at the farthest offset of the
+recorded expectations, which can lie below $c$: a repetition that stops at its
+maximum records nothing, and a predicate after it that fails records nothing
+either. The parser therefore keeps that offset, with its position, line and
+column, as an anchor.
+
+## Lemma 5 (No Text Begins Before a Commit Point)
+
+After a commit point $c$, every text taken by a predicate or an action is the
+text of a string node or of a range that begins at an offset of at least $c$.
+
+*Proof.* A predicate or action reads the captures of its own scope, the
+variables, which hold integers, strings, booleans or `nil`, and the
+parameters of its lambdas, which are elements of values it reads. A
+predicate or action that runs after $c$ in a frame that begins after $c$, or
+in a scope that begins after $c$ (an iteration of a repetition with an
+element scope), reads only captures made after $c$. The others run in the
+committed frames, after the nodes of the committed path, in the frame's
+scope: the predicates of the items after the path, the predicates in later
+iterations of repetitions on the path that share the frame's scope, and the
+rule actions. (T) excludes every text that one of them takes of a capture
+made before $c$, or of a lambda parameter of a statement that reads one,
+unless the capture holds a string node, whose text the parser copies when it
+builds it. $\square$
+
+## Theorem (Reader Parses Follow String Parses)
+
+*Statement.* Let the parser drop the input below each commit point except the
+byte before it and what the anchors keep. A reader parse of $t$ with an
+explicit compute limit then makes the steps of $\mathcal{P}$ and returns its
+outcome, values, ranges, texts, errors and units, however the reader splits
+$t$.
+
+*Status.* Open. Lemmas 4 and 5 show that the input it reads after a commit
+point is kept. The rest of the proof needs the anchors to keep the memo
+entries, bits of first evaluation and records at their offsets, and the
+positions that nodes and errors convert, which the reader parses of the
+runtimes specify.
+
+## What the Proof Does Not Show
+
+It does not cover the insertion of `#missing` tokens, which fixes the
+insertions before a commit point as a stream fixes them, nor push streams.
+It does not show that the analysis finds every repetition that could be a
+commit site: the analysis over-approximates the guarded rules and the reads
+of texts, which can only leave out commit sites.
