@@ -3436,7 +3436,7 @@ func (p *Parser) operatorsRuleBuild(r *Rule, a *operatorsRuleAttempt, lhs, rhs *
 		// Where the action does not read the operator's value, nothing reads the node, and it is
 		// not built.
 		if !l.OpUnused {
-			opv = p.buildNode(Data{Kind: valueimpl.MatchKind, Start: int32(a.start), End: int32(a.end), Text: p.Text(a.start, a.end), Terminal: true, Fresh: true})
+			opv = p.buildNode(Data{Kind: valueimpl.MatchKind, Start: p.At(a.start), End: p.At(a.end), Text: p.Text(a.start, a.end), Terminal: true, Fresh: true})
 		}
 	} else {
 		opv, ok = p.ShapeSingle(l.Value, a.v, a.start)
