@@ -1,4 +1,4 @@
-// Python 3.14 as CPython 3.14.0 parses it (Grammar/python.gram and the tokenizer), parsed into a
+// Python 3.14 as CPython 3.14.10 parses it (Grammar/python.gram and the tokenizer), parsed into a
 // typed AST modeled on Python's ast module.
 //
 // The grammar works on characters: there is no separate tokenizer. What CPython's tokenizer does is
@@ -39,8 +39,9 @@
 // one (Python's None) is ""; ctx is the string "Load", "Store" or "Del"; operators are the source
 // tokens (`Op`); booleans replace the ints of AnnAssign.simple and comprehension.is_async; constants,
 // and the literal parts of f-strings and t-strings, are their source text (see python.go for their
-// values); FormattedValue and Interpolation keep the source text of their expression (Str) and of
-// their `=` (Debug) and their conversion character as a string. Python's List and Match are ListExpr
+// values); FormattedValue and Interpolation keep the source text of their expression with the
+// whitespace that follows it (Str), as Python's Interpolation.str does, and of their `=` (Debug),
+// and their conversion character as a string. Python's List and Match are ListExpr
 // and MatchStmt (List and Match are reserved in SyntaxIR), and its Expr statement is ExprStmt.
 package python
 
@@ -950,16 +951,16 @@ rule frawesc = "\\" ("\r\n" / [^{}\u{0}] / &[{}])
 rule ffield FormattedValue = (
     "{" {lv % 512 < 400} {lv := lv / 2 * 2 + 3}
     {lv / 8192 <= 2} @error(message="f-string: expressions nested too deeply")
-    s:(-ws v:annotated_rhs) d:fdebug? c:fconv? (-ws f:fspec / -ws) "}"
+    s:(-ws v:annotated_rhs -ws) d:fdebug? c:fconv? (-ws f:fspec / -ws) "}"
 ) => FormattedValue{Value: $v, Str: text($s), Debug: text($d), Conversion: text($c), FormatSpec: $f}
 rule tfield Interpolation = (
     "{" {lv % 512 < 400} {lv := lv / 2 * 2 + 3}
     {lv / 8192 <= 2} @error(message="t-string: expressions nested too deeply")
-    s:(-ws v:annotated_rhs) d:fdebug? c:fconv? (-ws f:fspec / -ws) "}"
+    s:(-ws v:annotated_rhs -ws) d:fdebug? c:fconv? (-ws f:fspec / -ws) "}"
 ) => Interpolation{Value: $v, Str: text($s), Debug: text($d), Conversion: text($c), FormatSpec: $f}
-rule fdebug = ws "=" ws
+rule fdebug = "=" ws
 // The conversion character must follow the '!' immediately.
-rule fconv = -ws "!" c:[sra] #atomic !idcont => $c
+rule fconv = "!" c:[sra] #atomic !idcont => $c
 // A format spec: literal text (no doubled braces) and replacement fields. The field that calls the
 // rule has at most two format specs around it, so the test after the binding never fails; it bounds
 // the values of `lv` for the classifier.
