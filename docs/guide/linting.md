@@ -144,8 +144,11 @@ stays free of estimates. The [`growing-variable`](#growing-variable) warning nee
 A parse can read its input from a reader ([Reader Input](../../spec/runtime/parsing.md#reader-input)). `-commits`
 reports the repetitions at which such a parse could drop the input it has passed: the **commit sites**. At the end of
 an iteration of a commit site, once the repetition has reached its minimum, no later step of the parse can read the
-input before that point again. The report is a fact of the grammar, the same for every start rule. The conditions
-and the proof that they suffice are in [Reader Input](../../spec/proofs/reader-input.md). In the CSV grammar of the
+input before that point again. The report is a fact of the program that the default settings build, the same for
+every start rule. The compiler can run one repetition of the grammar in several places, as in the rule and in the
+form of the rule that builds no value, or as a scan: the repetition is reported as a commit site when every one of
+them is, and otherwise with the reason of the first that is not. The conditions and the proof that they suffice are in
+[Reader Input](../../spec/proofs/reader-input.md). In the CSV grammar of the
 repository, the records are a commit site and the fields of a record are not:
 
 ```bash
