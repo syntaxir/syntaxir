@@ -62,7 +62,7 @@ func TestGeneratedStorePolicyMutantsFail(t *testing.T) {
 	const dense = "\t\tfirst = f.markSeen(pos, r)\n"
 	const sparse = "\t\tfirst = markSeenPage(page, pos)\n"
 	const seenFirst = "\treturn p.memo.first(p.Pos, s)\n"
-	const noStream = "\tp.deferMemo = p.Stream == nil && p.Document == nil\n"
+	const noStream = "\tp.deferMemo = (p.Stream == nil || p.Stream.whole) && p.Document == nil\n"
 	const document = "\tv, ok := p.callMemo(r, min)\n\treturn v, ok\n}\n\n// callUnmemoized"
 	// An edit replaces old, which the library has copies of (one if zero).
 	type edit struct {

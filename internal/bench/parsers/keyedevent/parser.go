@@ -4,6 +4,8 @@
 package keyedevent
 
 import (
+	"io"
+
 	types "syntaxir.dev/sxir/internal/bench/parsers/keyedevent/types"
 	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
@@ -15,6 +17,22 @@ import (
 // If the parse recovered from errors with #recover, it returns the node together with SyntaxErrors.
 func Parse(input string, opts ...sxirruntime.ParseOption) (*sxirvalue.Node, error) {
 	return rt.RunParse(rules[0], input, opts)
+}
+
+// ParseReader is Parse of the input that r yields until its end, read as the parse demands it. It
+// returns what Parse returns for that input, except that its default compute limit and its Input
+// limit follow the rules of a stream, since the length of the input is known only at its end. A
+// read error other than io.EOF ends the parse with that error. The parse keeps the input that it
+// reads.
+func ParseReader(r io.Reader, opts ...sxirruntime.ParseOption) (*sxirvalue.Node, error) {
+	return rt.RunParseSource(rules[0], rt.ReaderInput(r), opts)
+}
+
+// ParseReaderAt is Parse of the first size bytes of r, read as the parse demands them. It returns
+// what Parse returns for those bytes as a string, limits included. A read error ends the parse with
+// that error, and an r that ends before size bytes fails. The parse keeps the input that it reads.
+func ParseReaderAt(r io.ReaderAt, size int64, opts ...sxirruntime.ParseOption) (*sxirvalue.Node, error) {
+	return rt.RunParseSource(rules[0], rt.ReaderAtInput(r, size), opts)
 }
 
 var rules []*rt.Rule
@@ -301,6 +319,31 @@ func ParseValue(input string, opts ...sxirruntime.ParseOption) (*types.TNode[typ
 	})
 }
 
+// ParseValueReader is ParseValue of the input that r yields until its end, read as the parse
+// demands it. It returns what ParseValue returns for that input, except that its default compute
+// limit and its Input limit follow the rules of a stream, since the length of the input is known
+// only at its end. A read error other than io.EOF ends the parse with that error. The parse keeps
+// the input that it reads.
+func ParseValueReader(r io.Reader, opts ...sxirruntime.ParseOption) (*types.TNode[types.Tuple1[*types.TNode[[]*types.TNode[types.Tuple5[*types.TNode[string], *types.TNode[[]*types.TNode[string]], *types.TNode[string], *types.TNode[[]any], *types.TNode[string]]]]]], error) {
+	a := &tslabs{}
+	return rt.TParseSource(trules[0], rt.ReaderInput(r), opts, a, func(v any) *types.TNode[types.Tuple1[*types.TNode[[]*types.TNode[types.Tuple5[*types.TNode[string], *types.TNode[[]*types.TNode[string]], *types.TNode[string], *types.TNode[[]any], *types.TNode[string]]]]]] {
+		a.result = true
+		return tv0(a, v)
+	})
+}
+
+// ParseValueReaderAt is ParseValue of the first size bytes of r, read as the parse demands them. It
+// returns what ParseValue returns for those bytes as a string, limits included. A read error ends
+// the parse with that error, and an r that ends before size bytes fails. The parse keeps the input
+// that it reads.
+func ParseValueReaderAt(r io.ReaderAt, size int64, opts ...sxirruntime.ParseOption) (*types.TNode[types.Tuple1[*types.TNode[[]*types.TNode[types.Tuple5[*types.TNode[string], *types.TNode[[]*types.TNode[string]], *types.TNode[string], *types.TNode[[]any], *types.TNode[string]]]]]], error) {
+	a := &tslabs{}
+	return rt.TParseSource(trules[0], rt.ReaderAtInput(r, size), opts, a, func(v any) *types.TNode[types.Tuple1[*types.TNode[[]*types.TNode[types.Tuple5[*types.TNode[string], *types.TNode[[]*types.TNode[string]], *types.TNode[string], *types.TNode[[]any], *types.TNode[string]]]]]] {
+		a.result = true
+		return tv0(a, v)
+	})
+}
+
 // ParseRuleValue parses the whole input with the named start rule and returns its typed value; an empty
 // name selects the grammar's default start rule.
 // Recovered values accompany SyntaxErrors. Nil results and failed parses return the selected type's zero value.
@@ -427,7 +470,7 @@ func e2(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 	}
 	v10 = p.NewBranchOrdinary(rt.ListKind, p.At(x3), p.At(p.Pos), p.Kids(x4))
 	x2 = append(x2, v10)
-	if !p.AtEndBatchOrdinary() {
+	if !p.AtEndOrdinary() {
 		p.Expect(p.Pos, rt.IdEndInput)
 		goto fail
 	}
@@ -866,7 +909,7 @@ func s0(p *rt.TParser) (any, bool) {
 	}
 	v10 = p.NewNodeOrdinary("list", x3, p.Pos, p.Kids(x4))
 	x2 = append(x2, v10)
-	if !p.AtEndBatchOrdinary() {
+	if !p.AtEndOrdinary() {
 		p.Expect(p.Pos, rt.IdEndInput)
 		goto fail
 	}
@@ -1271,4 +1314,4 @@ func s6(p *rt.TParser) (any, bool) {
 
 const _ = types.SXIRSchema_a78c5dc69004a17f
 
-const _ = rt.Protocol44
+const _ = rt.Protocol45

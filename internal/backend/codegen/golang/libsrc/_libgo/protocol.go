@@ -30,14 +30,19 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // valueimpl's testdata/representation.golden records), valueimpl replaces its constant with the one of
 // that version, and the library refers to the new constant.
 
-// Protocol44 is declared because the library implements protocol version 44. Version 44 reads the
-// input in place: generated code reads the UTF-8 bytes of the input from Parser.Src, the parser's
-// position, marks and memo keys are byte offsets into it in both position units, and generated code
-// advances over a literal by its length in bytes and charges its width in the position unit; the
-// library converts offsets to positions where a parse reports them. Parser loses the decoded input
-// and its offsets that generated code of earlier versions read, and TParser gains NewTMissing and
-// NewTError, which take offsets, so the library implements no version before 44. The library
-// declares only the current version.
+// Protocol45 is declared because the library implements protocol version 45. Version 45 adds the
+// reader parses: ReaderSource with ReaderInput and ReaderAtInput, RunParseSource,
+// RunParseSourceResolved, RunParseSourceConverted and TParseSource, which parse the input of a
+// reader read into the window of a stream; and AtEnd and AtLineStart, with their Ordinary forms,
+// consider that window in every parser, so the AtEndBatch and AtLineStartBatch forms that generated
+// code of earlier versions called where it had no stream are gone, and the library implements no
+// version before 45. The library declares only the current version.
+// Version 44 read the input in place: generated code reads the UTF-8 bytes of the input from
+// Parser.Src, the parser's position, marks and memo keys are byte offsets into it in both position
+// units, and generated code advances over a literal by its length in bytes and charges its width in
+// the position unit; the library converts offsets to positions where a parse reports them. Parser
+// lost the decoded input and its offsets that generated code of earlier versions read, and TParser
+// gained NewTMissing and NewTError, which take offsets.
 // Version 43 read the elements of a node only through the methods of the representation, which can
 // hold them as a chunked list.
 // Version 42 added Span and OpUnused to the Operators Rule lines of the tables: the operator of a
@@ -54,7 +59,7 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // OpenFrame and FreshFrame, which generated code calls for such a scope. The flags of a RuleSpec
 // widened to 16 bits for RuleFreshFrame, so the rule table of a parser of an earlier version does
 // not fit NewRules.
-const Protocol44 = 44
+const Protocol45 = 45
 
 // The node representation of protocol version 43, which value/impl must serve.
 const _ = valueimpl.Protocol43

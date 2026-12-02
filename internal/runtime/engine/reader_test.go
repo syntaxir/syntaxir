@@ -18,21 +18,9 @@ import (
 	"syntaxir.dev/sxir/pkg/runtime/value"
 )
 
-// readerTextGrammar takes texts and positions of characters of every width, of invalid UTF-8 and
-// across lines, so that its values and errors compare the conversions of a reader parse with those
-// of a string parse.
-const readerTextGrammar = `type Item = { Text string; At int; Len int }
-rule main = items:item* $$ => $items
-rule item Item = w:word sep => Item{Text: text($w), At: $w.Start, Len: len($w)}
-rule word = (!sep .)+
-rule sep = "," / "\n" / &$$`
-
-// readerTextInputs are the inputs of readerTextGrammar: ASCII, two-, three- and four-byte
-// characters, lone continuation bytes, truncated and overlong sequences and surrogates, and an
-// input that fails at its end.
-var readerTextInputs = []string{
-	"", "a,bc\nd", "é,日本\n𝄞x,y", "a\x80b,\xe6\x97,\xc0\xaf\n\xed\xa0\x80z", "a,,b", strings.Repeat("ab,é\n", 2000),
-}
+// readerTextGrammar takes texts and positions of characters of every width and of invalid UTF-8
+// (codegentest.ReaderTextCase).
+var readerTextGrammar = codegentest.ReaderTextCase().Src
 
 // readerShape reads an input in one way: a reader of chunks, or a source with a size.
 type readerShape struct {
@@ -95,7 +83,7 @@ func checkReaderMatchesString(t *testing.T, prog *Program, in string, o ParseOpt
 // the backends, and over inputs of characters of every width and of invalid UTF-8.
 func TestReaderMatchesString(t *testing.T) {
 	t.Parallel()
-	cases := append(codegentest.GenCorpus(t), codegentest.Case{Name: "texts and positions", Src: readerTextGrammar, Inputs: readerTextInputs})
+	cases := append(codegentest.GenCorpus(t), codegentest.ReaderTextCase())
 	for _, c := range cases {
 		t.Run(c.Name, func(t *testing.T) {
 			t.Parallel()

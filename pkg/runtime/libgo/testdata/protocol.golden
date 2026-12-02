@@ -1,4 +1,4 @@
-protocol 44
+protocol 45
 const BaseString untyped int = 0
 const ExpFar ExpID = 536870912
 const IdAny ExpID = 0
@@ -67,11 +67,16 @@ func NewTError(int, int, string) *TError
 func NewTMissing(int, string, string) *TMissing
 func NewTRules([]*Rule) []*TRule
 func RawField(*syntaxir.dev/sxir/pkg/runtime/value.Node, string) any
+func ReaderAtInput(io.ReaderAt, int64) ReaderSource
+func ReaderInput(io.Reader) ReaderSource
 func RenamedExpected(*Parser, []ExpID, ExpID) []ExpID
 func ResolveOptions(*grammar, []syntaxir.dev/sxir/pkg/runtime.ParseOption) (parseOptions, error)
 func RunParse(*Rule, string, []syntaxir.dev/sxir/pkg/runtime.ParseOption) (*syntaxir.dev/sxir/pkg/runtime/value.Node, error)
 func RunParseConverted[T any](*Rule, string, parseOptions, func(*syntaxir.dev/sxir/pkg/runtime/value.Node, *BudgetControl, error) T) (T, error)
 func RunParseResolved(*Rule, string, parseOptions) (*syntaxir.dev/sxir/pkg/runtime/value.Node, error)
+func RunParseSource(*Rule, ReaderSource, []syntaxir.dev/sxir/pkg/runtime.ParseOption) (*syntaxir.dev/sxir/pkg/runtime/value.Node, error)
+func RunParseSourceConverted[T any](*Rule, ReaderSource, parseOptions, func(*syntaxir.dev/sxir/pkg/runtime/value.Node, *BudgetControl, error) T) (T, error)
+func RunParseSourceResolved(*Rule, ReaderSource, parseOptions) (*syntaxir.dev/sxir/pkg/runtime/value.Node, error)
 func RunParseStream(*Rule, io.Reader, func(*syntaxir.dev/sxir/pkg/runtime/value.Node) error, []syntaxir.dev/sxir/pkg/runtime.ParseOption) error
 func RunParseStreamWithBudget(*Rule, io.Reader, func(*syntaxir.dev/sxir/pkg/runtime/value.Node, *BudgetControl) error, []syntaxir.dev/sxir/pkg/runtime.ParseOption) error
 func SetInsertion([]*Rule, []*Rule)
@@ -92,6 +97,7 @@ func TMoveError[E any](*TMove, *E) *E
 func TMoveMatch[N any](*TMove, *N) *N
 func TMoveMissing[M any](*TMove, *M) *M
 func TParseResolved[T any](*TRule, string, parseOptions, any, func(any) T) (T, error)
+func TParseSource[T any](*TRule, ReaderSource, []syntaxir.dev/sxir/pkg/runtime.ParseOption, any, func(any) T) (T, error)
 func TParse[T any](*TRule, string, []syntaxir.dev/sxir/pkg/runtime.ParseOption, any, func(any) T) (T, error)
 func TPtr[T any](*T) any
 func TPub(*TPubHooks, any) any
@@ -152,15 +158,11 @@ method (*Parser) ActionUnary(int, any) (any, any)
 method (*Parser) Anchor(bool, ExpID) (*syntaxir.dev/sxir/pkg/runtime/value.Node, bool)
 method (*Parser) At(int) int32
 method (*Parser) AtEnd() bool
-method (*Parser) AtEndBatch() bool
-method (*Parser) AtEndBatchOrdinary() bool
 method (*Parser) AtEndOrdinary() bool
 method (*Parser) AtLineEnd() bool
 method (*Parser) AtLineEndOrdinary() bool
 method (*Parser) AtLineEndTraced() bool
 method (*Parser) AtLineStart() bool
-method (*Parser) AtLineStartBatch() bool
-method (*Parser) AtLineStartBatchOrdinary() bool
 method (*Parser) AtLineStartOrdinary() bool
 method (*Parser) AttachCaptures(*syntaxir.dev/sxir/pkg/runtime/value.Node, []string, *CaptureFrame, int, int) *syntaxir.dev/sxir/pkg/runtime/value.Node
 method (*Parser) Bind(int, func(*ActCtx) (any, any)) bool
@@ -475,6 +477,7 @@ type OperatorsRule struct{Skip matcher; Operands []*OperatorsRuleLine; Prefix []
 type OperatorsRuleLine struct{Scope []string; FreshFrame bool; Span bool; OpUnused bool; M matcher; Action func(*ActCtx) (any, any); Value Shaper}
 type OperatorsRuleOp struct{Id int; Kind string; Assoc string; Level int; Line *OperatorsRuleLine}
 type Parser struct{Control *BudgetControl; Units uint64; UnitsCheck uint64; Observation *observation; Document *documentState; Src string; WideMask int; Pos int; MaxDepth int; Depth int; Env *Env; Frame *CaptureFrame; Trail []undo; Cut bool; Silent int; Expectations bool; Recovered []recEntry; KidStack []*syntaxir.dev/sxir/pkg/runtime/value.Node; Stream *streamInput}
+type ReaderSource struct{}
 type Rule struct{Id int; Name string; Scope []string; FreshFrame bool; Body func(*Parser, int) (*syntaxir.dev/sxir/pkg/runtime/value.Node, bool); Action func(*ActCtx) (any, any); Value Shaper; NodeType string; OpNodeType string; Memo bool; Leader bool; Missing bool; Rec bool; Cycle int32; DocMemo bool; Positional bool; Seen int; OperatorsRule *OperatorsRule; Novalue bool; Splice bool; Where string; Vars []string}
 type RuleExtra struct{Id int; Where string; NodeType string; OpNodeType string; Cycle int32}
 type RuleSpec struct{Name string; Value *Shaper; Flags uint16; Seen int32; Scope uint16; Vars uint16}
