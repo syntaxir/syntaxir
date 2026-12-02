@@ -651,7 +651,7 @@ no such switch exists. Per mechanism:
 |:--|:--|:--|
 | In-place read | Implementation design; supersedes G110, G115 and R080 | Offsets in the encoding are what marks, memo keys and records hold; without it the parser is today's decoded architecture, not a slower form of this one |
 | Offset-to-position index | Implementation design | With offsets in the encoding, reported positions need a conversion; the only other forms are a counter on every advance (Alternatives Considered), another architecture, or a decode from the start per conversion, which is quadratic and serves only as the test oracle |
-| Lazy count for the default budget | Optimization, setting `lazy-input-count` | Separable: the eager count of today is correct and maintained. The generator prints one of the two counts and the engine selects one when it builds the parser, so neither adds a test to the parse |
+| Lazy count for the default budget | Optimization: setting `lazy-input-count` in generated Go, reference control `sxir_reference_eager_input_count` in the engines | Separable: the eager count is correct and maintained. The generator prints one of the two counts, so neither adds a test to the parse. The engines take no settings from the pipeline, since one runtime runs the parsers of every grammar, so the build tag selects their eager count of a source with a size |
 | Commit sites and the watermark | Optimization, setting `reader-commits` | Separable: a reader parse that keeps its whole input is correct. The compiler emits or leaves out `COMMIT` and the anchors, so the form without them costs nothing and the form with them costs only at commit sites (Cost of commit sites on strings, below) |
 | Text arena | Implementation design | A text that references a window which the parse drops is not a form of the same parser |
 | Paged positional tables | Optimization: setting `paged-memo` in generated Go and TypeScript, reference control `sxir_reference_flat_memo_slots` in the engines | Separable: dense slots keyed by offset are correct, and in a reader parse they free nothing. The embedded libraries leave out the other form at generation; the engines share one memo for every grammar, where a choice per parser would add an indirect call to each memo access |
@@ -674,6 +674,12 @@ string workloads that does not lose on readers:
 
 The settings change no result; their names are those of Decision 10. The differential tests run each setting in
 both forms and the engines under the reference controls.
+
+(Amended 2026-12-02, by the owner's decision of that day: the record first made the eager count a setting of the
+engines too. The engines count lazily, and `sxir_reference_eager_input_count` under G230 selects the eager count, as a
+reference control under record 080. Both counts give identical units and results. The eager count of the engines
+exists only as an oracle and for bisection; it becomes a setting of each parser under record 080 only if a measured
+workload shows it is faster.)
 
 ### Proofs
 
