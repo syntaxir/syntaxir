@@ -556,16 +556,22 @@ func (p *Parser) moveEmpty(n *sxirvalue.Node, shift int) *sxirvalue.Node {
 		p.moved = map[*sxirvalue.Node]*sxirvalue.Node{}
 	}
 	p.moved[n] = c
-	if elems, ok := D(n).Flat(); !ok || elems != nil {
-		moved := p.Nodes(D(n).Len())
-		for i := range moved {
-			moved[i] = p.moveDescendant(D(n).Elem(i), D(n).Mark, shift)
-		}
-		if ok {
+	// A flat list is walked by index: ranging over All would allocate its closure and the loop body
+	// for each node moved, and the tree of a chunked list is walked in one pass by All.
+	if elems, ok := D(n).Flat(); ok {
+		if elems != nil {
+			moved := p.Nodes(len(elems))
+			for i, k := range elems {
+				moved[i] = p.moveDescendant(k, D(n).Mark, shift)
+			}
 			D(c).SetElems(moved)
-		} else {
-			D(c).SetChunked(valueimpl.NewChunked(moved))
 		}
+	} else {
+		moved := p.Nodes(D(n).Len())
+		for i, k := range D(n).All() {
+			moved[i] = p.moveDescendant(k, D(n).Mark, shift)
+		}
+		D(c).SetChunked(valueimpl.NewChunked(moved))
 	}
 	if D(n).Fields != nil {
 		D(c).Fields = p.fields(len(D(n).Fields))

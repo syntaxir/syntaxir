@@ -381,6 +381,8 @@ func writeValue(b *strings.Builder, v any) {
 							f.side = append(f.side, c)
 							continue
 						}
+						// One element for each step of the capture's path, which the grammar bounds, so the
+						// indexed read of a chunked list is no walk of a list.
 						x := n
 						for _, i := range c.Path {
 							x = x.d.Elem(i)

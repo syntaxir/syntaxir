@@ -43,7 +43,8 @@ func (d *Data[N]) Elem(i int) *N {
 //go:noinline
 func (d *Data[N]) chunkedElem(i int) *N { return d.Chunked().Elem(i) }
 
-// All returns the elements of d in order.
+// All returns the elements of d in order, with the index of each: a chunked list in constant time
+// per element, where Elem takes time logarithmic in its length for each.
 func (d *Data[N]) All() iter.Seq2[int, *N] {
 	if d.chunked {
 		return d.chunkedAll()
@@ -60,6 +61,32 @@ func (d *Data[N]) All() iter.Seq2[int, *N] {
 
 //go:noinline
 func (d *Data[N]) chunkedAll() iter.Seq2[int, *N] { return d.Chunked().All() }
+
+// Backward returns the elements of d from the last to the first, with the index of each.
+func (d *Data[N]) Backward() iter.Seq2[int, *N] {
+	if d.chunked {
+		return d.chunkedBackward()
+	}
+	children := d.children
+	return func(yield func(int, *N) bool) {
+		for i := len(children) - 1; i >= 0; i-- {
+			if !yield(i, children[i]) {
+				return
+			}
+		}
+	}
+}
+
+//go:noinline
+func (d *Data[N]) chunkedBackward() iter.Seq2[int, *N] { return d.Chunked().Backward() }
+
+// Cursor returns a cursor at the first element of d, which reads a flat or a chunked list alike.
+func (d *Data[N]) Cursor() ElemCursor[N] {
+	if !d.chunked {
+		return ElemCursor[N]{leaf: d.children}
+	}
+	return d.Chunked().Cursor()
+}
 
 // Flat returns the elements of d and true if they are flat, and nil and false if d is a chunked
 // list. The slice is the node's own, for code that builds or moves the node's elements in place.

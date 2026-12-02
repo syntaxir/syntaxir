@@ -788,15 +788,20 @@ func (p *Parser) canonicalSeed(pos, gp int, g growKey, e *ctxRes) (*ctxRes, uint
 }
 
 // elemsEqual reports whether the elements of a and b, of equal lengths, are equal in order
-// (nodesEqual), walking a and reading b by index: a chunked list reads an element in time
-// logarithmic in its length with a base of 32, without the coroutine switch of a second iterator.
+// (nodesEqual). It walks both lists with cursors, each in constant time per element whether the list
+// is flat or chunked, and without the coroutine switch of a pulled iterator.
 func (p *Parser) elemsEqual(a, b *valueimpl.Data[sxirvalue.Node], budget *int) bool {
-	for i, x := range a.All() {
-		if !p.nodesEqual(x, b.Elem(i), budget) {
+	ca, cb := a.Cursor(), b.Cursor()
+	for {
+		x, ok := ca.Next()
+		if !ok {
+			return true
+		}
+		y, _ := cb.Next()
+		if !p.nodesEqual(x, y, budget) {
 			return false
 		}
 	}
-	return true
 }
 
 // nodesEqual reports whether two trees are equal, comparing at most *budget pairs of distinct nodes
@@ -824,7 +829,7 @@ func (p *Parser) nodesEqual(a, b *sxirvalue.Node, budget *int) bool {
 		return false
 	}
 	// The elements compare in order, whether each list is flat or chunked: equal lists hold equal
-	// elements in either form. A chunked list is read through its iterator, in constant time per
+	// elements in either form. A chunked list is read through its cursor, in constant time per
 	// element.
 	ea, aflat := da.Flat()
 	eb, bflat := db.Flat()

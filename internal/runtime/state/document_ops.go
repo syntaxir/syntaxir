@@ -159,17 +159,24 @@ func (p *Parser) MoveEmpty(n *value.Node, shift int) *value.Node {
 	nodes.D(c).Start += int32(shift)
 	nodes.D(c).End += int32(shift)
 	p.Moved[n] = c
-	if elems, ok := nodes.D(n).Flat(); !ok || elems != nil {
-		moved := p.Nodes(nodes.D(n).Len())
-		for i := range moved {
-			p.Spend()
-			moved[i] = p.moveDescendant(nodes.D(n).Elem(i), nodes.D(n).Mark, shift)
-		}
-		if ok {
+	// A flat list is walked by index: ranging over All would allocate its closure and the loop body
+	// for each node moved, and the tree of a chunked list is walked in one pass by All.
+	if elems, ok := nodes.D(n).Flat(); ok {
+		if elems != nil {
+			moved := p.Nodes(len(elems))
+			for i, k := range elems {
+				p.Spend()
+				moved[i] = p.moveDescendant(k, nodes.D(n).Mark, shift)
+			}
 			nodes.D(c).SetElems(moved)
-		} else {
-			nodes.D(c).SetChunked(valueimpl.NewChunked(moved))
 		}
+	} else {
+		moved := p.Nodes(nodes.D(n).Len())
+		for i, k := range nodes.D(n).All() {
+			p.Spend()
+			moved[i] = p.moveDescendant(k, nodes.D(n).Mark, shift)
+		}
+		nodes.D(c).SetChunked(valueimpl.NewChunked(moved))
 	}
 	if nodes.D(n).Fields != nil {
 		nodes.D(c).Fields = p.fields(len(nodes.D(n).Fields))[:len(nodes.D(n).Fields)]

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"reflect"
+	"slices"
 	"sort"
 
 	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
@@ -79,9 +80,11 @@ func fingerprint(root *sxirvalue.Node) (string, error) {
 			for i := len(fields) - 1; i >= 0; i-- {
 				stack = append(stack, fields[i].value, frame("field:"+fields[i].name))
 			}
-			for i := x.Len() - 1; i >= 0; i-- {
-				stack = append(stack, x.Elem(i))
+			at := len(stack)
+			for _, c := range x.Elems() {
+				stack = append(stack, c)
 			}
+			slices.Reverse(stack[at:])
 			if x.Kind() == sxirvalue.KindValue {
 				stack = append(stack, x.Value())
 			}

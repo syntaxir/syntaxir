@@ -89,8 +89,8 @@ func visitGraph(root *sxirvalue.Node, b *budget, visit func(graphVisit) error) e
 					}
 				}
 			}
-			for i := value.D(x).Len() - 1; i >= 0; i-- {
-				if err := push(value.D(x).Elem(i), Edge{Kind: "element", Index: i}); err != nil {
+			for i, c := range value.D(x).Backward() {
+				if err := push(c, Edge{Kind: "element", Index: i}); err != nil {
 					return err
 				}
 			}

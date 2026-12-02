@@ -475,6 +475,12 @@ type snapshotFrame struct {
 	node     *sxirvalue.Node
 	id, next int
 	edge     snapshotEdge
+	elems    valueimpl.ElemCursor[sxirvalue.Node] // the elements of node not yet visited
+}
+
+// newSnapshotFrame returns the frame of the node n, whose element edges come before its field edges.
+func newSnapshotFrame(n *sxirvalue.Node, id int, edge snapshotEdge) snapshotFrame {
+	return snapshotFrame{node: n, id: id, edge: edge, elems: value.D(n).Cursor()}
 }
 
 // unsupportedBox returns the dynamic type of the value of a box node that a snapshot cannot hold, as
@@ -530,7 +536,7 @@ func freezeSnapshotGraph(p *state.Parser, root *sxirvalue.Node) (snapshotGraph, 
 		return snapshotGraph{}, &runtime.SnapshotCaptureError{Path: "root", ValueType: t}
 	}
 	g.root, _ = register(root)
-	stack := []snapshotFrame{{node: root, id: g.root}}
+	stack := []snapshotFrame{newSnapshotFrame(root, g.root, snapshotEdge{})}
 	for len(stack) > 0 {
 		p.Spend()
 		f := &stack[len(stack)-1]
@@ -538,7 +544,7 @@ func freezeSnapshotGraph(p *state.Parser, root *sxirvalue.Node) (snapshotGraph, 
 		var edge snapshotEdge
 		if f.next < value.D(f.node).Len() {
 			edge = snapshotEdge{child: true, index: f.next}
-			child = value.D(f.node).Elem(f.next)
+			child, _ = f.elems.Next()
 		} else {
 			i := f.next - value.D(f.node).Len()
 			if i >= len(value.D(f.node).Fields) {
@@ -570,7 +576,7 @@ func freezeSnapshotGraph(p *state.Parser, root *sxirvalue.Node) (snapshotGraph, 
 		f.next++
 		if fresh {
 			stack = state.GrowSpend(p, stack, 1)
-			stack = append(stack, snapshotFrame{node: child, id: id, edge: edge})
+			stack = append(stack, newSnapshotFrame(child, id, edge))
 		}
 	}
 	return g, nil

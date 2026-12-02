@@ -384,6 +384,8 @@ func (q *Query) match(v graphVisit, b *budget) ([]Capture, bool, error) {
 			if err := b.charge(uint64(len(p.Elements))); err != nil {
 				return nil, false, err
 			}
+			// Only the first len(p.Elements) elements are read, a number the pattern bounds and not the
+			// list, so each indexed read, logarithmic in a chunked list, stays within the work charged here.
 			for i := len(p.Elements) - 1; i >= 0; i-- {
 				if err := b.charge(uint64(len(v.path) + 1)); err != nil {
 					return nil, false, err

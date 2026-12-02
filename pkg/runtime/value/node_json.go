@@ -14,6 +14,7 @@ type nodeJSONFrame struct {
 	fields valueimpl.Fields
 	caps   []valueimpl.CaptureLocation
 	index  int
+	elems  valueimpl.ElemCursor[Node] // the elements of a node not yet written
 	phase  uint8
 	slice  nodeJSONSliceID
 	// closeSide reports that the value of a capture beside the tuple was written and its object
@@ -104,6 +105,7 @@ func writeJSONValue(w io.Writer, value any) error {
 						break
 					}
 					err = out.Raw("[")
+					frame.elems = value.d.Cursor()
 					frame.phase = nodeJSONChildren
 				case valueimpl.ShapeError:
 					if err = writeJSONRange(&out, value, `{"start":`); err != nil {
@@ -121,6 +123,7 @@ func writeJSONValue(w io.Writer, value any) error {
 					frame.phase = nodeJSONExit
 				case valueimpl.ShapeTupleValue, valueimpl.ShapeListValue:
 					err = out.Raw("[")
+					frame.elems = value.d.Cursor()
 					frame.phase = nodeJSONSliceItems
 				default: // a struct
 					if err = out.Raw(`{"type":`); err == nil {
@@ -143,7 +146,7 @@ func writeJSONValue(w io.Writer, value any) error {
 							break
 						}
 					}
-					child := value.d.Elem(frame.index)
+					child, _ := frame.elems.Next()
 					frame.index++
 					stack = append(stack, nodeJSONFrame{value: child})
 					break

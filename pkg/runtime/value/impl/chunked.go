@@ -137,6 +137,87 @@ func (n *chunkNode[N]) each(i *int, yield func(int, *N) bool) bool {
 	return true
 }
 
+// Backward returns the elements of c from the last to the first, with the index of each, in
+// constant time per element.
+func (c *Chunked[N]) Backward() iter.Seq2[int, *N] {
+	return func(yield func(int, *N) bool) {
+		if c.Len() > 0 {
+			i := c.Len() - 1
+			c.root.eachBackward(&i, yield)
+		}
+	}
+}
+
+func (n *chunkNode[N]) eachBackward(i *int, yield func(int, *N) bool) bool {
+	if n.kids == nil {
+		for j := len(n.elems) - 1; j >= 0; j-- {
+			if !yield(*i, n.elems[j]) {
+				return false
+			}
+			*i--
+		}
+		return true
+	}
+	for j := len(n.kids) - 1; j >= 0; j-- {
+		if !n.kids[j].eachBackward(i, yield) {
+			return false
+		}
+	}
+	return true
+}
+
+// ElemCursor reads the elements of a list in order, one call at a time, in constant time per
+// element: the pull form of All, for a reader that walks a list while it does other work between
+// elements or walks two lists in step, without the coroutine switch of a pulled iterator. The zero
+// value reads no elements.
+type ElemCursor[N any] struct {
+	leaf []*N // the elements of the leaf being read, from pos
+	pos  int
+	path []cursorStep[N] // the inner nodes above the leaf, each with the next child to read
+}
+
+type cursorStep[N any] struct {
+	kids []*chunkNode[N]
+	next int
+}
+
+// Cursor returns a cursor at the first element of c.
+func (c *Chunked[N]) Cursor() ElemCursor[N] {
+	var cur ElemCursor[N]
+	if c.Len() > 0 {
+		cur.descend(c.root)
+	}
+	return cur
+}
+
+// descend goes down the first children from n to its first leaf.
+func (cur *ElemCursor[N]) descend(n *chunkNode[N]) {
+	for n.kids != nil {
+		cur.path = append(cur.path, cursorStep[N]{kids: n.kids, next: 1})
+		n = n.kids[0]
+	}
+	cur.leaf, cur.pos = n.elems, 0
+}
+
+// Next returns the next element and true, or nil and false after the last. An element can be nil.
+func (cur *ElemCursor[N]) Next() (*N, bool) {
+	for cur.pos >= len(cur.leaf) {
+		for len(cur.path) > 0 && cur.path[len(cur.path)-1].next == len(cur.path[len(cur.path)-1].kids) {
+			cur.path = cur.path[:len(cur.path)-1]
+		}
+		if len(cur.path) == 0 {
+			return nil, false
+		}
+		s := &cur.path[len(cur.path)-1]
+		k := s.kids[s.next]
+		s.next++
+		cur.descend(k)
+	}
+	x := cur.leaf[cur.pos]
+	cur.pos++
+	return x, true
+}
+
 // AppendTo appends the elements of c to dst in order.
 func (c *Chunked[N]) AppendTo(dst []*N) []*N {
 	for _, e := range c.All() {

@@ -44,6 +44,28 @@ func checkChunked(t *testing.T, c *Chunked[elem], want []*elem) {
 	if !slices.Equal(c.AppendTo(nil), want) {
 		t.Fatal("AppendTo differs from All")
 	}
+	next := len(want) - 1
+	for i, e := range c.Backward() {
+		if i != next || e != want[i] {
+			t.Fatalf("Backward yields element %d at %d", i, next)
+		}
+		next--
+	}
+	if next != -1 {
+		t.Fatalf("Backward stops at %d", next)
+	}
+	cur := c.Cursor()
+	for i, w := range want {
+		if e, ok := cur.Next(); !ok || e != w {
+			t.Fatalf("Cursor element %d: %v, %v", i, e, ok)
+		}
+	}
+	if e, ok := cur.Next(); ok || e != nil {
+		t.Fatal("Cursor reads past the end")
+	}
+	if _, ok := cur.Next(); ok {
+		t.Fatal("Cursor revives after the end")
+	}
 	if len(want) == 0 {
 		if c != nil && c.root != nil {
 			t.Fatal("an empty list has a root")

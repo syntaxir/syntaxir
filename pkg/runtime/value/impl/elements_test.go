@@ -25,6 +25,24 @@ func TestDataElems(t *testing.T) {
 				t.Fatalf("element %d differs", i)
 			}
 		}
+		cur, back := d.Cursor(), len(want)-1
+		for i, e := range d.All() {
+			if c, ok := cur.Next(); !ok || c != e {
+				t.Fatalf("Cursor element %d differs", i)
+			}
+		}
+		if _, ok := cur.Next(); ok {
+			t.Fatal("Cursor reads past the end")
+		}
+		for i, e := range d.Backward() {
+			if i != back || e != want[i] {
+				t.Fatalf("Backward element %d differs", i)
+			}
+			back--
+		}
+		if back != -1 {
+			t.Fatal("Backward stops early")
+		}
 	}
 	if elems, ok := chunked.Flat(); ok || elems != nil {
 		t.Fatal("Flat reports a chunked list as flat")
