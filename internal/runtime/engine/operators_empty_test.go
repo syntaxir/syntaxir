@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"syntaxir.dev/sxir/pkg/runtime"
 )
 
 // emptyInfixRule is an Operators Rule whose operand and infix operator part both match the empty
@@ -34,11 +36,23 @@ var emptyInfixCases = []struct {
 	}},
 }
 
+// emptyInfixLimits and emptyInfixTimeout bound each parse of TestOperatorsEmptyInfixTerminates far
+// below the defaults, so that a parse that does not terminate fails at once instead of holding
+// gigabytes until it stops. The parses nest at most a few calls deep and take microseconds, on
+// every backend. A parse that nests without end reaches the Depth limit after 64 nested calls
+// instead of the default 100,000. A parse that applies an empty operator again and again in one
+// level nests nothing, and when it takes the carried outcome each time it charges no compute unit
+// either, so no poll checks a Compute or Memory limit, and none could stop it; only the time limit
+// does, and one second holds it to about 2 GB.
+var emptyInfixLimits = runtime.Limits{Depth: 64}
+
+const emptyInfixTimeout = time.Second
+
 // TestOperatorsEmptyInfixTerminates checks on every backend that an Operators Rule whose operand and
-// infix operator part both match the empty string parses within the default limits, with the same
+// infix operator part both match the empty string parses within emptyInfixLimits, with the same
 // result on every backend: the right operand of an operator applied without consuming input does
-// not apply an empty operator again before it consumes input. Each parse runs under a time limit,
-// so that a parse that nests without end fails the test instead of hanging it.
+// not apply an empty operator again before it consumes input. Each parse also runs within
+// emptyInfixTimeout, so that a parse that does not terminate fails the test instead of hanging it.
 func TestOperatorsEmptyInfixTerminates(t *testing.T) {
 	t.Parallel()
 	for _, c := range emptyInfixCases {
@@ -49,7 +63,7 @@ func TestOperatorsEmptyInfixTerminates(t *testing.T) {
 			for _, b := range []Backend{Closure, Bytecode, BytecodeIterative} {
 				done := make(chan string, 1)
 				go func() {
-					n, err := prog.ParseWith("", in, ParseOptions{Backend: b})
+					n, err := prog.ParseWith("", in, ParseOptions{Backend: b, Limits: emptyInfixLimits})
 					if err != nil {
 						done <- "error: " + err.Error()
 						return
@@ -59,8 +73,8 @@ func TestOperatorsEmptyInfixTerminates(t *testing.T) {
 				var got string
 				select {
 				case got = <-done:
-				case <-time.After(10 * time.Second):
-					t.Fatalf("%s\non %q with %v: no result within 10s", src, in, b)
+				case <-time.After(emptyInfixTimeout):
+					t.Fatalf("%s\non %q with %v: no result within %v", src, in, b, emptyInfixTimeout)
 				}
 				if first == "" {
 					first = got
