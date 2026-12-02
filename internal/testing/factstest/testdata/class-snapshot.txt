@@ -414,8 +414,8 @@ reason 152:14 in choice: other unknown degree=0: the evaluations of the call of 
 reason 157:36 in cp: other unknown degree=0: the alternative at 157:36 in rule cp is not committing against the later alternative sequence at 157:45 in rule cp, and units that are not committing are nested in it without bound through a recursion of rule calls
 # testdata/grammars/yaml/yaml.sxir as written sha256 34eaa3eca70d478b617b025b449248337d193014a03758b820f28bbe378cbdf1
 # testdata/grammars/yaml/yaml.sxir every rule a start sha256 b2aed4282cec3dd27b6b3ebfca1d4f24df6a6e240b030d604f5d021e4b893ae9
-# sxir.sxir as written sha256 4716cb78f4175bb0e09440ed04b293d6e80be1fd773f2b7e8016a18c0304f9ea
-# sxir.sxir every rule a start sha256 264a38cdc9ff926e76930e83fdecac4731fb29de98f21664713dc0aadf8f4a01
+# sxir.sxir as written sha256 6d6171118df1dad0cbbc5189470db6374a03b74d224bd7771481eb10602c5d69
+# sxir.sxir every rule a start sha256 70832538ca5cb1cd39d54fe3f38111b4d328be2d8e29d46960c32be4eaf17077
 # control E0 repetition after backtracking, safe
 class linear degree=0 witnessed=0 combinations=1
 memoized: 

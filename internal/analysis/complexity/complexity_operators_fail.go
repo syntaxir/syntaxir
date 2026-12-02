@@ -16,11 +16,16 @@ import (
 // at the same position take the outcome of the part from the carry instead of trying the parts
 // again.
 //
-// A part that cannot fail after a source, whose right operand cannot fail (operatorsNeverFail),
-// ends in no other way than a refusal. It returns the continuations to check and whether the
-// check is needed at all: a refusal comes before the right operand, so when neither the skip nor
-// the part contains a scanning source, the unit examined no source when it ends, and it is
-// committing.
+// A part that cannot fail after a source in it, whose right operand cannot fail
+// (operatorsNeverFail), ends before its right operand starts: its part does not match, before a
+// source in the part examined input, or its level refuses it. The other parts of the round, and
+// the operand items after the prefix parts of a head, start after the same evaluation of the
+// skip, so they examine again none of its input, whatever the skip scans; only what follows a
+// refusal can, which includes the rounds of an enclosing evaluation of the rule when the rule
+// nests through a call, since a carry does not pass out of a call (spec/proofs/linear-cost.md,
+// "Units that cannot fail"). It returns the continuations to check and whether the check is
+// needed at all: when neither the skip nor the part contains a scanning source, the unit examined
+// no source when it ends, and it is committing.
 func (k *classifier) operatorFailure(u *unit, conts []contSpec) (checked []contSpec, needed bool) {
 	p := u.op
 	pr := k.operatorsBody(u.rule)
@@ -31,7 +36,7 @@ func (k *classifier) operatorFailure(u *unit, conts []contSpec) (checked []contS
 	switch {
 	case (p.Kind != ast.Postfix || !nfOn.postfixFree) && !k.operatorsNeverFail(u.rule):
 		return conts, true
-	case k.failsAfterSource(p.Line.Body), skipSource && !k.succeedsOf(p.Line.Body):
+	case k.failsAfterSource(p.Line.Body), !nfOn.skipFree && skipSource && !k.succeedsOf(p.Line.Body):
 		return conts, true
 	case !skipSource && !k.containsSource(p.Line.Body):
 		return nil, false
@@ -45,7 +50,7 @@ func (k *classifier) operatorFailure(u *unit, conts []contSpec) (checked []contS
 }
 
 // neverFailSwitches are the conditions of the proof that an Operators Rule cannot fail, and the
-// gate of the skip in operatorFailure, each on by default. The variable is a test hook: each off
+// gate of the skip in operatorFailure and its precision, each on by default. The variable is a test hook: each off
 // setting is a classifier that proves an Operators Rule not to fail, or a unit not to need a
 // check, on a wrong ground, and classifies as Linear a grammar that costs more
 // (TestOperatorsNeverFailMutants, with one control for each).
@@ -55,11 +60,16 @@ func (k *classifier) operatorFailure(u *unit, conts []contSpec) (checked []contS
 //   - emptyCut off lets a prefix or postfix part with a #cut match nothing.
 //   - postfixFree off requires the rule not to fail also for a postfix part, which has no right
 //     operand: a loss of precision, pinned by a grammar that stays Linear only with it.
-//   - skipGate off ignores a scanning source in the skip when it decides that a unit cannot fail
-//     after a source.
-var nfOn = neverFailSwitches{selfOperand: true, cutAfter: true, looseCut: true, emptyCut: true, skipGate: true, postfixFree: true}
+//   - skipGate off ignores a scanning source in the skip, so that a unit whose part contains none
+//     is not checked at all, not even against what follows a refusal.
+//   - skipFree off requires the part not to fail also after a source in the skip, as if the other
+//     parts of the round evaluated the skip again: a loss of precision, pinned by a grammar that
+//     stays Linear only with it.
+var nfOn = neverFailSwitches{selfOperand: true, cutAfter: true, looseCut: true, emptyCut: true, skipGate: true, postfixFree: true, skipFree: true}
 
-type neverFailSwitches struct{ selfOperand, cutAfter, looseCut, emptyCut, skipGate, postfixFree bool }
+type neverFailSwitches struct {
+	selfOperand, cutAfter, looseCut, emptyCut, skipGate, postfixFree, skipFree bool
+}
 
 // operatorsNeverFail reports a proof that the Operators Rule of rule, evaluated at any position
 // and at any binding level, does not fail. It is the proof of corepass.Facts.Succeeds for an

@@ -37,18 +37,18 @@ func SetCopyStops(on bool) func() {
 // (neverFailSwitches), for the tests of package complexity_test. The zero value turns every
 // condition off; DefaultNeverFail is what the classifier uses.
 type NeverFailHooks struct {
-	SelfOperand, CutAfter, LooseCut, EmptyCut, SkipGate, PostfixFree bool
+	SelfOperand, CutAfter, LooseCut, EmptyCut, SkipGate, PostfixFree, SkipFree bool
 }
 
 // DefaultNeverFail returns the setting with every condition on.
 func DefaultNeverFail() NeverFailHooks {
-	return NeverFailHooks{true, true, true, true, true, true}
+	return NeverFailHooks{true, true, true, true, true, true, true}
 }
 
 // Set sets the conditions and returns a function that restores the setting that was in effect. The
 // hooks are package variables, so the tests that set them do not run in parallel.
 func (h NeverFailHooks) Set() func() {
 	prev := nfOn
-	nfOn = neverFailSwitches{h.SelfOperand, h.CutAfter, h.LooseCut, h.EmptyCut, h.SkipGate, h.PostfixFree}
+	nfOn = neverFailSwitches{h.SelfOperand, h.CutAfter, h.LooseCut, h.EmptyCut, h.SkipGate, h.PostfixFree, h.SkipFree}
 	return func() { nfOn = prev }
 }

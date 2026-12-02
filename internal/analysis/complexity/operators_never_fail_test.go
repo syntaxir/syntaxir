@@ -252,6 +252,47 @@ func TestOperatorsNeverFailPostfixPrecision(t *testing.T) {
 	}
 }
 
+// skipFreeGrammar is the control "a scan in the skip of nested activations" without its nesting
+// operand. The skip scans the blanks after the operand, and the parts "^" and "!" fail there on
+// the "?", after that scan; the other part of the round shares the evaluation of the skip, the
+// enclosing levels take the carry, and no enclosing activation evaluates it again, so only what
+// follows the rule examines the blanks again, once.
+const skipFreeGrammar = `@start
+rule main = E "?"
+rule E = #operators {
+    skip (" " #cut)*
+    operand "n"?
+    level a { infix right "^" }
+    level p { postfix "!" }
+}
+`
+
+// skipFreeInputs are the probe families of skipFreeGrammar: n repeats of unit, then middle and n
+// repeats of suffix.
+var skipFreeInputs = []struct{ unit, middle, suffix string }{
+	{"", "n", " "},
+	{"n ^ ", "n", " "},
+	{"n! ", "n", " "},
+	{" ", "n", " "},
+}
+
+// TestOperatorsNeverFailSkipPrecision pins the precision of a scan in the skip: a part that can
+// fail after the skip scanned input is an unfailing unit when it cannot fail after a source of its
+// own, since the other parts of its round share the skip, and it is checked only against what
+// follows a refusal (the control "a scan in the skip of nested activations" fails that check).
+// Without the exemption the unit is checked against the other parts of the round as well.
+func TestOperatorsNeverFailSkipPrecision(t *testing.T) {
+	if got := classOf(t, skipFreeGrammar); got != complexity.ClassLinear {
+		t.Fatalf("classified %v, want linear", got)
+	}
+	h := complexity.DefaultNeverFail()
+	h.SkipFree = false
+	defer h.Set()()
+	if got := classOf(t, skipFreeGrammar); got == complexity.ClassLinear {
+		t.Errorf("without the exemption of a scan in the skip the grammar is still linear: the pin tests nothing")
+	}
+}
+
 // TestOperatorsSkipCutIsLocal checks on every backend that a #cut in the skip of an Operators Rule
 // does not fail the rule: the skip is evaluated as a lookahead is, so the skip "a" #cut "b" on the
 // input "ac" fails, skips nothing, and the operand "ac" matches. The proof that a rule cannot fail
