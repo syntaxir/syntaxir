@@ -32,6 +32,11 @@ var errorMessageCases = []struct {
 	{codegentest.Case{Name: "messages of @error and several recoveries", Src: `rule main = stmt* $$
 rule stmt = (name ";") #recover(skip=[^;]*";")
 rule name = [a-z]+ @error(message="a name")`, Inputs: []string{"ab;", "1;cd;", "1;2;", "ab;1"}}, false},
+	// A failing predicate or bottom moves the farthest position only under an @error label
+	// (spec/runtime/parsing.md#syntax-errors): "abcd" and "cdxx" fail at 1:1, "efxx" and "ghxx"
+	// at 1:3.
+	{codegentest.Case{Name: "predicates and bottom at the farthest position", Src: `rule main = "ab" { false } / "cd" _|_ / "ef" (_|_ @error("m")) / "gh" ({ false } @error("n"))`,
+		Inputs: []string{"abcd", "cdxx", "efxx", "ghxx"}}, false},
 	{codegentest.RecoveredValueCases[1], true},
 	{codegentest.RecoveredValueCases[2], true},
 }
