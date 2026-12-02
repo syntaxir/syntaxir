@@ -37,3 +37,23 @@ func FactsOf(am *pass.AnalysisManager[*core.Module], m *core.Module) *Facts {
 	}
 	return f
 }
+
+// CommitsKey is the analysis of the commit sites of a module (ComputeCommits), with the rule facts
+// of the module (FactsKey). The analysed module is the one that a backend runs: the module of a
+// table after the Core passes, whose nodes key the result.
+var CommitsKey = pass.NewAnalysisKey("commit-sites", func(m *core.Module, am *pass.AnalysisManager[*core.Module]) (*Commits, error) {
+	var control *cancel.Control
+	if ctx := am.Context(); ctx != nil {
+		control = cancel.New(ctx)
+	}
+	return ComputeCommits(m, FactsOf(am, m), control), nil
+})
+
+// CommitsOf returns the commit sites of m through am: those am holds, or new ones that it keeps.
+func CommitsOf(am *pass.AnalysisManager[*core.Module], m *core.Module) *Commits {
+	c, err := pass.Get(am, m, CommitsKey)
+	if err != nil {
+		panic(err) // ComputeCommits does not fail
+	}
+	return c
+}
