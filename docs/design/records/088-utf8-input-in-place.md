@@ -292,13 +292,21 @@ when all of these hold:
 
 1. **Committed frame.** `R` is in a committed frame: the start rule's top call, or a call made at a committed place
    of a committed frame while every repetition on the caller's path is in an iteration that condition 2 admits.
+   The **committed path** of `R` is the path from the start rule's body through the call sites of the committed
+   frames to `R`; conditions 2 and 3 apply to all of it, not only to the part in `R`'s frame.
 2. **Committed place.** The path from the frame's body to `R` goes through sequence items, captures, groups,
-   optionals and repetitions only, and choices under condition 3. It is not inside a lookahead, `#atomic`,
+   discards (`-`), `@error` and `@diagnostic` labels, optionals and repetitions only, and choices under condition 3.
+   It is not inside a lookahead, `#atomic`,
    `#recover`, an Operators Rule or a rule on a left-recursion cycle, where the cycles are those of every mode of the
    parse, including the cycles that exist only when missing tokens are inserted. For each optional and each
-   repetition `Q` on the path, other than `R`, the rest of `Q`'s body after the path cannot fail: it consists only of
-   repetitions with minimum 0 and optionals, and of captures and groups of them, with no predicate and no action. A
-   failure there would reset to `Q`'s start and then continue after `Q`. For each repetition `Q` on the path, other
+   repetition `Q` on the committed path, other than `R`, the rest of `Q`'s body after the path cannot fail: it
+   consists only of repetitions with minimum 0 and optionals, and of captures and groups of them, with no predicate
+   and no action. A failure there would reset to `Q`'s start and then continue after `Q`. The rest after the path
+   includes the rest of each frame below `Q`: the body of a committed frame whose call site lies under an optional or
+   a repetition, in its own frame or in a frame above, must have no such failing rest anywhere after the path, up to
+   the end of the body. And each repetition on the committed path below such a `Q`, `R` included, has no cut that can
+   commit it in its element: after a cut, a failed iteration fails the repetition instead of ending it, and the
+   failure would reach `Q`. For each repetition `Q` on the path, other
    than `R`, the iteration that contains the path is at least the `min(Q)`-th: inside an earlier iteration the end of
    `R`'s iteration is not a commit point, because a later iteration of `Q` that fails would fail `Q` below its
    minimum and reset to its start. An optional has minimum 0. The test is trivially true for `*`, `?` and `+`, whose
@@ -310,11 +318,14 @@ when all of these hold:
    most of the commit points of such a repetition.
 3. **Choices.** A choice on the path whose taken alternative contains `R` has no later alternative, or every later
    alternative is **first-terminal**: each way from its start to a terminal goes through calls, captures, groups,
-   sequences (their first item) and choices only, with no repetition, trivia skip, predicate, action or binding, and
+   discards, `@error` and `@diagnostic` labels, sequences (their first item) and choices only, with no repetition,
+   trivia skip, predicate, action or binding, and
    the alternative is not nullable. None of its first terminals is a `#missing` terminal, which a parse with
    missing-token insertion would insert at `s` and continue after; the condition is the same in every mode of the
    parse, so the analysis is one. Let `F` be the union of the characters that the first terminals of the later
-   alternatives match and `k` the longest of those terminals in offsets. The **first characters** of the taken
+   alternatives match and `k` the longest of those terminals in offsets, counting a class or any character as the
+   longest encoding of one character (4 bytes, or 2 UTF-16 units), since its test decodes the character at `s`. The
+   **first characters** of the taken
    alternative are the characters that its first terminals can match, computed with every predicate ignored, every
    `#missing` terminal counted as nullable in every mode (an insertion consumes nothing), and every nullable item
    letting in the first characters of the item after it; this over-approximates the characters that it can consume
@@ -336,24 +347,43 @@ A `#stream` repetition is a commit site only if it meets these conditions: the p
 start rule's action and the inline actions after the repetition unrestricted, because a stream does not evaluate
 them, and an ordinary parse does. `rule main = xs:rec* #stream => text($xs)` has no commit site.
 
+(Amended 2026-12-02: the first version applied conditions 2 and 3 within each frame only, which let a committed call
+under an optional or a repetition fail after a commit point in its callee and reset below it, and let a cut in a
+repetition under one do the same; it also left discards and labels off the committed path. Condition 2 now applies
+across frames with the guarded rules above, and both lists include discards and labels. The farthest offset of the
+recorded expectations is an anchor, and `k` counts a class as the longest encoding of a character.)
+
 The analysis is a static fact of the grammar, reported with the grammar's other analyses (`sxir check`), so a user
-sees whether a parse from a reader keeps its input bounded. Only the call sites at committed places can make a
+sees whether a parse from a reader keeps its input bounded. Whether a frame's call site lies under an optional or a
+repetition depends on its callers, and a rule can be called from several places; the analysis therefore treats a rule
+as **guarded** when any committed call site of it, or of a guarded rule that calls it, lies under one, computed as a
+fixpoint that over-approximates the guarded rules, and analyses a guarded rule as if its body were inside an
+optional. The commit sites of a guarded rule are a subset of those it would have otherwise, so one analysis of each
+rule serves every call. Only the call sites at committed places can make a
 committed call; whether a given call is committed is decided when it is made, from the caller's frame and, under a
 `#repeat` with a minimum of 2 or more, from the test of condition 2. Other call sites never commit and pay nothing.
 
 **Why nothing below a commit point is read again.** At a commit point `c` of `R`, the evaluations open are the
 committed frames and, in each, the expressions on the path to `R`:
 
-- a sequence, capture or group continues forward and, on failure, fails its enclosing expression;
+- a sequence, capture, group, discard or label continues forward and, on failure, fails its enclosing expression;
+  a label reads no input and resets nothing, and only changes the message of the error at the farthest position;
 - an optional, or a repetition other than `R`, cannot fail in the rest of its body (condition 2), so the iteration
   that contains `R` succeeds; a repetition is in an iteration of at least its minimum, so a later iteration that
   fails ends it at the end of an iteration, at least `c`, and neither resets below `c`;
-- `R` itself has reached its minimum, so a failing next iteration ends `R` at `c`;
+- below an optional or a repetition, nothing on the committed path fails after `c`, in any frame: the rests after
+  the path cannot fail, a guarded frame's body has no failing rest up to its end, and no repetition below one has a
+  cut that could turn the failure of a later iteration into its own failure;
+- `R` itself has reached its minimum, so a failing next iteration ends `R` at `c`, unless a cut in its element
+  committed it, which condition 2 allows only where no optional or repetition lies above `R`;
 - a choice either has no later alternative, or evaluates its later alternatives at `s` reading only what its anchor
   keeps (condition 3), and fails;
-- a committed call that fails returns to a committed place of its caller, and a failure of the start rule's top call
-  ends the parse with the error at the farthest offset, which is at least `c` because the failure occurred after
-  `c`; its line and column come from the running count;
+- a committed call that fails returns to a committed place of its caller, which lies under no optional or
+  repetition, since a call under one is guarded and its frame cannot fail after `c`; a failure of the start rule's
+  top call ends the parse with the error at the farthest offset. That offset can lie below `c`, when no expectation was
+  recorded at or after `c`, as after a repetition that stops at its maximum and a predicate that fails; the parser
+  therefore keeps the farthest offset of the recorded expectations as an anchor, with its line and column, and
+  otherwise takes them from the running count;
 - no lookahead, atomic expression, recovery, Operators Rule or growth is open (condition 2);
 - reported positions of the open expressions are the anchors' positions, and texts are those of string nodes, which
   are copied, or of ranges after `c` (condition 4);
@@ -553,6 +583,9 @@ both forms and the engines under the reference control.
 
 ### Proofs
 
+[The reader-input proof](../../../spec/proofs/reader-input.md) shows that no evaluation resets below a commit point
+and that the later alternatives of a committed choice read only what its anchor keeps, including the cases across
+frames, the cuts in repetitions, and the paths through discards and labels.
 [The streaming proof](../../../spec/proofs/streaming.md) extends to push streams, whose feeds suspend at reads and
 charge nothing for the demand, and to message streams, each message being a prefix parse. A new theorem states that a
 reader parse makes the steps of the string parse of its input under the commit-site conditions, by the argument above,
@@ -731,7 +764,14 @@ is measured against the one before, so that each gain is measured alone. The fie
     the second iteration of the group, and whose module, with its guarded `COMMIT`, loads;
   - `rule main = "[" xs:item* "]" / ";" #missing tail` with missing-token insertion on and off;
   - `rule main = ";" #missing "[" xs:item* "]" / "[" tail` on the input `[a,b`, with insertion on and off, where the
-    taken alternative's first characters include `[` because the `#missing` terminal counts as nullable.
+    taken alternative's first characters include `[` because the `#missing` terminal counts as nullable;
+  - `rule main = (r)? "x"` with `rule r = items:item* "end"`, whose call of `r` lies under an optional, on an input
+    where `"end"` fails after `item*` would commit;
+  - `rule main = r*` with `rule r = item+ ";"`, on an input whose last iteration fails at `";"`;
+  - `rule main = ("<" xs:(a #cut b)*)? tail`, whose repetition has a cut under an optional, on an input where an
+    iteration fails after its cut.
+  A discard on the path (`-(xs:item*)`) and a label on it (`(xs:item*) @error("items")`) leave the repetition a
+  commit site, and a test checks that they are reported as one.
   Committed calls of memoized rules whose results are stored at a frame anchor below the base, and later alternatives
   that look up a rule at a choice's anchor, must give the units of the string parse.
   A test reports the commit sites of every corpus grammar and checks `reader-window-bytes` against its bound.
