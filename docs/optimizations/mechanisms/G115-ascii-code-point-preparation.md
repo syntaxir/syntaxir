@@ -39,7 +39,7 @@ three-pass preparation runs without it.
 ## Controls and Measurements
 
 The build tag `sxir_reference_ascii_preparation` builds the engine with
-every code-point input decoded, as before. The comparison is same-source.
+every code-point input decoded, ASCII included. The comparison is same-source.
 
 ## Evidence and Implementation
 

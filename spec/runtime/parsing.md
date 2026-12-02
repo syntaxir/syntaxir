@@ -3034,9 +3034,9 @@ typed parse, a Document and a stream. Every position, and so every offset in
 a node, a memo entry or an error, fits a signed 32-bit integer. A longer input
 fails as an input over a smaller `Input` does, with `Limit` 2^31−1.
 
-The same bound holds for the encoding of the input, since a parser keeps
-offsets into the input in its encoding as it keeps positions: UTF-8 in Go and
-the engines. An input in `CodePoints` whose encoding is longer than 2^31−1
+The same bound holds for the length of the input in its encoding (UTF-8 in Go
+and the engines), so that a parser may keep offsets into the encoded input as
+it keeps positions. An input in `CodePoints` whose encoding is longer than 2^31−1
 units fails before its code points are counted, with a `LimitError` of kind
 `LimitInput` whose `Limit` is 2^31−1, `Used` zero, `Requested` the length of
 the input in units of the encoding, and `Encoding` the name of the encoding
@@ -3145,7 +3145,8 @@ the element count of each buffer the parser takes into use times the size of
 its element type, and for a map the size of its keys and values: node, list,
 field and capture chunks, memo entries, slots, first-call sets and hash
 indexes, typed values, the input a parser decodes or the index that converts
-offsets in the input to positions, the line table, a stream's buffers, the working stacks by their capacity, the records of left recursion,
+offsets in the input to positions, the line table, a stream's buffers, the
+working stacks by their capacity, the records of left recursion,
 context memoization, skipped runs, missing-token insertion and Document
 reuse, the variable environments and syntax errors the parse builds, and the
 strings that actions concatenate and the text they copy out of the input. Not
