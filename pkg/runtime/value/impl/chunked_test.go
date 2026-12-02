@@ -218,3 +218,76 @@ func TestChunkedOutOfRange(t *testing.T) {
 		}()
 	}
 }
+
+// nodesOf returns the set of the nodes of the lists cs.
+func nodesOf(cs ...*Chunked[elem]) map[*chunkNode[elem]]bool {
+	set := map[*chunkNode[elem]]bool{}
+	var walk func(n *chunkNode[elem])
+	walk = func(n *chunkNode[elem]) {
+		if set[n] {
+			return
+		}
+		set[n] = true
+		for _, k := range n.kids {
+			walk(k)
+		}
+	}
+	for _, c := range cs {
+		if c != nil && c.root != nil {
+			walk(c.root)
+		}
+	}
+	return set
+}
+
+// fresh returns the number of the nodes of the results that are not nodes of the sources.
+func fresh(sources, results []*Chunked[elem]) int {
+	old, n := nodesOf(sources...), 0
+	for x := range nodesOf(results...) {
+		if !old[x] {
+			n++
+		}
+	}
+	return n
+}
+
+// TestChunkedCopiedNodes counts the nodes that With, Split and Join make: With copies exactly the
+// path to its element and shares every other node; a split and a join copy at most four nodes per
+// level of the taller tree, the rest of the result being nodes of the sources.
+func TestChunkedCopiedNodes(t *testing.T) {
+	rng := rand.New(rand.NewPCG(5, 6))
+	for _, n := range []int{1, 32, 33, 100, 1024, 1025, 5000, 40000, 70000} {
+		c := NewChunked(elems(0, n))
+		levels := c.height + 1
+		for range 30 {
+			i := rng.IntN(n)
+			d := c.With(i, &elem{-1})
+			if got := fresh([]*Chunked[elem]{c}, []*Chunked[elem]{d}); got != levels {
+				t.Fatalf("With(%d) of %d elements makes %d nodes, want the %d of its path", i, n, got, levels)
+			}
+			if shared := len(nodesOf(d)) - levels; shared != len(nodesOf(c))-levels {
+				t.Fatalf("With(%d) of %d elements shares %d nodes, want every node off the path", i, n, shared)
+			}
+			at := rng.IntN(n + 1)
+			l, r := c.Split(at)
+			if got := fresh([]*Chunked[elem]{c}, []*Chunked[elem]{l, r}); got > 4*levels {
+				t.Fatalf("Split(%d) of %d elements makes %d nodes, more than 4 per level of %d", at, n, got, levels)
+			}
+			other := NewChunked(elems(n, rng.IntN(2*n)+1))
+			for _, pair := range [][2]*Chunked[elem]{{c, other}, {other, c}, {l, r}, {r, l}} {
+				j := Join(pair[0], pair[1])
+				h := max(height(pair[0]), height(pair[1])) + 1
+				if got := fresh(pair[:], []*Chunked[elem]{j}); got > 4*h {
+					t.Fatalf("Join of %d and %d elements makes %d nodes, more than 4 per level of %d", pair[0].Len(), pair[1].Len(), got, h)
+				}
+			}
+		}
+	}
+}
+
+func height(c *Chunked[elem]) int {
+	if c.Len() == 0 {
+		return 0
+	}
+	return c.height
+}

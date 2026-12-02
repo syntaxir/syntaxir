@@ -290,8 +290,7 @@ func ElementPath[N any](d *Data[N], x *N, rep func(*N) *Data[N]) ([]int, bool) {
 	for len(queue) > 0 {
 		it := queue[0]
 		queue = queue[1:]
-		for i := range it.d.Len() {
-			c := it.d.Elem(i)
+		for i, c := range it.d.MaterializeElems() {
 			if c == nil {
 				continue
 			}

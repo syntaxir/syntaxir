@@ -248,13 +248,10 @@ func (n *Node) Elem(i int) *Node {
 
 // Elems returns the elements of a tuple or a list in order, as Elem does.
 func (n *Node) Elems() iter.Seq2[int, *Node] {
-	return func(yield func(int, *Node) bool) {
-		for i := range n.Len() {
-			if !yield(i, n.d.Elem(i)) {
-				return
-			}
-		}
+	if n.Len() == 0 {
+		return func(func(int, *Node) bool) {}
 	}
+	return n.d.All()
 }
 
 // Value returns the value of a KindValue node (such as an int, a string or a bool) and the string
@@ -331,6 +328,8 @@ type sexprFrame struct {
 	v     any
 	i     int
 	enter bool
+	// elems are the elements of a tuple or a list, taken once so that each is read in constant time.
+	elems []*Node
 	// labels maps the elements of the tuples being written to the names that capture them.
 	labels map[*Node][]string
 	side   []valueimpl.CaptureLocation
@@ -372,6 +371,7 @@ func writeValue(b *strings.Builder, v any) {
 				b.WriteString(")")
 				f.i = -1
 			case valueimpl.ShapeTuple, valueimpl.ShapeTupleValue:
+				f.elems = n.d.MaterializeElems()
 				b.WriteString(nodeTypePrefix(n) + "(")
 				f.close = ")" + ruleSuffix(n)
 				if sh == valueimpl.ShapeTuple && n.d.Labeled {
@@ -389,6 +389,7 @@ func writeValue(b *strings.Builder, v any) {
 					}
 				}
 			case valueimpl.ShapeList, valueimpl.ShapeListValue:
+				f.elems = n.d.MaterializeElems()
 				b.WriteString(nodeTypePrefix(n) + "[")
 				f.close = "]" + ruleSuffix(n)
 			case valueimpl.ShapeStruct:
@@ -416,7 +417,7 @@ func writeValue(b *strings.Builder, v any) {
 			stack = append(stack, sexprFrame{v: fields[f.i-1].Value, enter: true})
 			continue
 		}
-		if f.i == n.d.Len() {
+		if f.i == len(f.elems) {
 			for j, c := range f.side {
 				if f.i > 0 || j > 0 {
 					b.WriteString(" ")
@@ -433,7 +434,7 @@ func writeValue(b *strings.Builder, v any) {
 		if f.i > 0 {
 			b.WriteString(" ")
 		}
-		c := n.d.Elem(f.i)
+		c := f.elems[f.i]
 		f.i++
 		labels := f.labels
 		for _, name := range labels[c] {

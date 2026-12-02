@@ -2,6 +2,7 @@ package libgo
 
 import (
 	"encoding/binary"
+	"iter"
 
 	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
 	"syntaxir.dev/sxir/pkg/runtime/value/impl"
@@ -794,6 +795,20 @@ func (p *Parser) canonicalSeed(pos, gp int, g growKey, e *ctxRes) (*ctxRes, uint
 // shapes, so the shape of a decides whether both are boxes. Positions are those of the current text:
 // a parse moves the nodes of a reused result before it holds them, so a node's generation
 // (Data.Mark) is no part of its value. Nor is Fresh, which says who may modify a node.
+// elemsEqual reports whether the elements of a and b, of equal lengths, are equal in order
+// (nodesEqual), reading both through their iterators.
+func (p *Parser) elemsEqual(a, b *valueimpl.Data[sxirvalue.Node], budget *int) bool {
+	next, stop := iter.Pull2(b.All())
+	defer stop()
+	for _, x := range a.All() {
+		_, y, _ := next()
+		if !p.nodesEqual(x, y, budget) {
+			return false
+		}
+	}
+	return true
+}
+
 func (p *Parser) nodesEqual(a, b *sxirvalue.Node, budget *int) bool {
 	if a == b {
 		return true
@@ -813,11 +828,18 @@ func (p *Parser) nodesEqual(a, b *sxirvalue.Node, budget *int) bool {
 		return false
 	}
 	// The elements compare in order, whether each list is flat or chunked: equal lists hold equal
-	// elements in either form.
-	for i := range da.Len() {
-		if !p.nodesEqual(da.Elem(i), db.Elem(i), budget) {
-			return false
+	// elements in either form. A chunked list is read through its iterator, in constant time per
+	// element.
+	ea, aflat := da.Flat()
+	eb, bflat := db.Flat()
+	if aflat && bflat {
+		for i := range ea {
+			if !p.nodesEqual(ea[i], eb[i], budget) {
+				return false
+			}
 		}
+	} else if !p.elemsEqual(da, db, budget) {
+		return false
 	}
 	for i := range da.Fields {
 		fa, fb := &da.Fields[i], &db.Fields[i]
