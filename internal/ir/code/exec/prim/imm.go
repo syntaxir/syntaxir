@@ -64,6 +64,16 @@ type RuleCall struct {
 	Rule, Level int
 	// Left reports the left call of a leader at the start of a step rule (core.Call.Left).
 	Left bool
+	// Commit reports a committed call: the callee's frame is committed when the caller's is and the
+	// guard that the call is passed, if any, holds.
+	Commit bool
+}
+
+// Keep is the immediate of anchor: the offsets from the start of a choice that its later
+// alternatives read before they fail, in bytes and in UTF-16 units (corepass.CommitChoice); 0 for
+// an anchor that is no choice's.
+type Keep struct {
+	UTF8, UTF16 int
 }
 
 // Outline is the immediate of callOutline: the outlined call, the slots of the capture scope of the
@@ -194,7 +204,13 @@ func ImmString(imm any) string {
 		}
 		return "one"
 	case RuleCall:
-		return fmt.Sprintf("rule %d level %d", x.Rule, x.Level)
+		s := fmt.Sprintf("rule %d level %d", x.Rule, x.Level)
+		if x.Commit {
+			s += " commit"
+		}
+		return s
+	case Keep:
+		return fmt.Sprintf("keep %d utf16 %d", x.UTF8, x.UTF16)
 	case Outline:
 		s := fmt.Sprintf("call %d slots %v", x.Call, x.Slots)
 		if x.Build {

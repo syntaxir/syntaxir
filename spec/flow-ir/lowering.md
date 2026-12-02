@@ -34,6 +34,7 @@ function of the table counts, records and builds:
 | Outlined | The nodes that run as functions of their own ([Outlined Nodes](#outlined-nodes)) |
 | Guarded | The alternatives that keep their guard, and what the skip of each makes ([Guards](#guards)) |
 | TextRanges | Hold the text slots (`Slot.Text`) as the ranges of their matches in the typed functions of an ordinary parse (not Node, Document, Traced or Observe): a text capture that sets such a slot sets the range instead of building the value of the rule it captures. Without it, or in the other functions, the capture builds that value from the match. The calls, the results and the compute units are the same either way |
+| Commits | The commit sites, committed calls and anchors of the module, whose operations the functions emit ([Commit Points](#commit-points)) |
 
 ## The Plan
 
@@ -232,6 +233,30 @@ parse and an inserting one where its table runs them, while its traced copies ke
 that evaluating the alternative makes before its first terminal fails are known, which the skip then makes; a table of
 the bytecode machine keeps only the guards whose skip makes no call and the guards through trivia, and a table that parses inserting missing tokens
 keeps none.
+
+### Commit Points
+
+A parse from a reader of chunks may drop the input below a commit point ([Reader Input](../runtime/parsing.md#reader-input)).
+The option Commits holds the commit points of the table's module: the analysis of the commit sites, the committed calls
+and the anchors, which runs on the table's own Core module after the Core passes, since the twins and forms of the
+tables of one program differ. Without it the functions have none of the operations below. Each operation tests first
+whether the frame it runs in is committed and does nothing in a frame that is not, so every parse runs the same
+functions and only a parse from a reader of chunks commits; a parse of a string pays a test for each.
+
+- A **commit site** commits at the end of each iteration that advanced, after the test of a scan site at its hot span
+  (`flow.scanReach`): `flow.commit`, guarded by `flow.minReached` over the counts of the repetitions with a minimum of 2
+  or more on its path, its own included, each with its minimum. A scan compares its own count with its minimum. A walk
+  of a scan site takes its threshold when it begins (`flow.scanHot`), under the site's number as `flow.scanReach` takes
+  it, and its guard compares the count with the threshold too, so that the walk commits only after its lookup.
+- A **committed call** (`flow.callRule` with Commit) passes the guard of the repetitions on its path; its callee's
+  frame is committed when the caller's is and the guard holds.
+- An **anchor** begins each expression on the path from the body to a commit site or a committed call, the site
+  included (`flow.anchor`), with the input that the later alternatives of a choice read; the expression releases it
+  where it matches (`flow.unanchor`). Where it fails, the expression around it that goes on, an optional, a repetition
+  or a choice, releases it with its own anchor, and the call of the frame releases the anchors of the callee, so the
+  anchors recorded at any time are bounded by the depth of the committed paths.
+- A node that holds an anchor or a committed call is never outlined, so the counts that its guards read are variables
+  of its function.
 
 ### Outlined Nodes
 

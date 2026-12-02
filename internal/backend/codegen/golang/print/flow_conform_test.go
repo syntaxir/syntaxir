@@ -357,6 +357,13 @@ var flowOtherTargets = map[string]string{
 	flow.OpCallOutline: "only the TypeScript generator outlines nodes (lowerdata.Options.Outlined)",
 	flow.OpInputDemand: "only a suspended stream demands input; the Go stream blocks in its reader and lowers without Suspend",
 	flow.OpTriviaSkips: "the Exec step trivia-skips realizes it in place, and the cases probe the operations of its realization",
+	// The operations of commit points are lowered only with lowerdata.Options.Commits, which no
+	// pipeline of the Go generator sets yet (flowplan.Committing).
+	flow.OpCommit:     "no Go table is lowered with commit points yet",
+	flow.OpMinReached: "no Go table is lowered with commit points yet",
+	flow.OpScanHot:    "no Go table is lowered with commit points yet",
+	flow.OpAnchor:     "no Go table is lowered with commit points yet",
+	flow.OpUnanchor:   "no Go table is lowered with commit points yet",
 }
 
 // flowProbe wraps the calls of primitive operations in probes and records what each one calls.

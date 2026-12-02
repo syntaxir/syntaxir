@@ -6,6 +6,7 @@ package lowerdata
 import (
 	"syntaxir.dev/sxir/internal/ir/code"
 	"syntaxir.dev/sxir/internal/ir/core"
+	"syntaxir.dev/sxir/internal/middleend/corepass"
 )
 
 // Form selects the function a Unit is lowered to.
@@ -132,6 +133,12 @@ type Options struct {
 	// rules as the ranges of their matches (TextRange). False, every text capture builds the value of
 	// the rule it reads (core.Capture.Of).
 	TextRanges bool
+	// Commits holds the commit sites of the module, its committed calls and anchors
+	// (corepass.ComputeCommits on the module that the functions are lowered from), whose operations
+	// (flow.commit, flow.minReached, flow.scanHot, flow.anchor, flow.unanchor and committed calls) the
+	// lowering emits; nil emits none. The operations do nothing in a frame that is not committed, so
+	// every parse runs the same functions and only a parse from a reader of chunks commits.
+	Commits *corepass.Commits
 }
 
 // TextRange reports whether a function lowered with the options holds the slot s of its rule as the
