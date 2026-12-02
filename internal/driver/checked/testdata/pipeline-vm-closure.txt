@@ -38,6 +38,7 @@ pipeline program -> []output {
             }
           }
           dispatch
+          reader-commits
           plan!
           each vm-planned-tables {
             with table-config {

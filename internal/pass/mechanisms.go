@@ -52,6 +52,8 @@ var mechanisms = []Mechanism{
 		Scope: "Scopes without captures", Partial: Engines | Generated},
 	{ID: "A280", Title: "Typed Chunk Growth", Page: "A280-typed-chunk-growth.md",
 		Scope: "Typed Go output", Full: On(BackendTypedGo)},
+	{ID: "A290", Title: "Reader Commit Points", Page: "A290-reader-commit-points.md",
+		Scope: "Parses from readers of grammars with commit sites", Partial: On(BackendRecursiveVM, BackendIterativeVM)},
 	{ID: "E060", Title: "Concat Input Fusion", Page: "E060-concat-input-fusion.md",
 		Scope: "Eligible inputs of concat", Partial: Engines | Generated},
 	{ID: "G010", Title: "Generated Helper Sharing", Page: "G010-generated-helper-sharing.md",
