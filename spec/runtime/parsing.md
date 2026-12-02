@@ -961,12 +961,14 @@ evaluated the `skip` and tried the operator parts after an operand, the
 **settled outcome** that it computed there (the result of the `skip`, the longest
 match of the infix and postfix operator parts, or none, and whether a part
 failed after passing a cut), the nesting at which it ran, the newest insertion
-of a missing token on the path when it began, and the assignments that bound
-the values of the variables that the `skip` and the operator parts read,
-directly or through the rules that they call. A level that goes on at that
+of a missing token on the path when it began, and the environment of the
+variables when it began, by its identity. A level that goes on at that
 position, at a nesting no deeper, with the same newest insertion on the path
 (each insertion recorded on the path, also by applying an attempt, is a new
-one) and with the same assignments, takes the settled outcome instead of evaluating the
+one) and in the same environment, where no assignment since gave a variable
+another value other than one that backtracking undid (an assignment of a value
+equal to the one the variable holds keeps the environment), takes the settled
+outcome instead of evaluating the
 `skip` and the operator parts again, and makes its own checks with it: its
 binding level, the associativity of the operator that it applied last, and
 whether an application would consume no input. When a level parses the right

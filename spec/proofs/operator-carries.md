@@ -52,12 +52,15 @@ applied last, and whether an application would consume no input
 
 **The carry.** $E$ keeps a **carry**: the position $q$ of the last round of $E$ that evaluated its settled outcome,
 that outcome, the nesting at which the round ran, the newest event of the insertion path when it began, and the
-assignments that bound the values of the variables that the `skip` and the operator parts read, directly or through
-the rules that they call, as the key of a transient rule in a [Document](../runtime/documents.md) holds them. It may
+**environment** when it began, by its identity. An assignment that gives a variable another value makes a new
+environment, one of a value equal to the one the variable holds keeps it (`env.bind`), and backtracking restores the
+environment that was in place, so the environment is the same at two times exactly when no assignment between them
+gave a variable another value other than one that a backtrack undid; the same environment holds the same value for
+every variable. It may
 also hold a **recorded failure**: that the right operand of the selected infix part, parsed with a minimum binding
 level $m$ from the end of the part, failed, keyed by the part and $m$. A round of $E$ at $q$ **takes the carry** when
 the carry is at $q$, the round runs at a nesting no deeper than the carried one, the newest event of the insertion
-path is the carried one, and the variables have the carried assignments; it then makes its checks with the carried
+path is the carried one, and the environment is the carried one; it then makes its checks with the carried
 settled outcome. Any other round evaluates its settled outcome and replaces the carry, with no recorded failure. A
 level whose round took the carry, and that would parse the right operand of the selected infix part with the minimum
 $m$, **takes the recorded failure** when the carry holds one keyed by that part and $m$, and continues as after a
@@ -122,8 +125,7 @@ is deeper than its counterpart. $\square$
 
 Let two rounds $r_1$ and $r_2$ of one evaluation $E$ of an Operators Rule expression in $\mathcal{P}_0$ start at $q$,
 $r_2$ after $r_1$, with no backtrack of $E$ to a position before $q$ between them, $r_2$ at a nesting no deeper than
-$r_1$, the same newest event of the insertion path at both, and the variables that the `skip` and the operator parts
-read, directly or through the rules that they call, bound by the same assignments at both. Then $r_2$ computes the
+$r_1$, the same newest event of the insertion path at both, and the same environment at both. Then $r_2$ computes the
 settled outcome of $r_1$, stores no entry and no record that the parse did not hold when $r_2$ began, and makes no
 call deeper than $r_1$ did.
 
@@ -132,7 +134,8 @@ not enter them, and their cuts decide only inside each part. The state of each o
 state at $r_1$, but for a nesting no deeper:
 
 - the position is $q$ for the `skip`, and the end of the `skip` for the parts, once the `skip` has the same outcome;
-- the variables that they read have the same values, since equal assignments bind equal values;
+- every variable, and so every variable that they read, directly or through the rules that they call, has the same
+  value, since the environment is the same and equal assignments bind equal values;
 - the lookahead state is the one of $E$ at both;
 - the open growths and their current results are those of the context of $E$ at $q$: every growth that an
   evaluation between $r_1$ and $r_2$ opened belongs to a call that returned before $r_2$, and growths open around
@@ -184,10 +187,11 @@ outcomes, with the same entries and records to answer calls from.
 Let a round $r_2$ at $q$ take the carry. The carry was set by the last round $r_1$ of $E$ that evaluated at $q$:
 a round that evaluates elsewhere replaces the carry, a right operand saves and restores it around its own rounds, and
 a backtrack before $q$ clears it, so $r_1$ is a round of $E$ at $q$ with no backtrack before $q$ since, at a nesting
-no shallower than $r_2$'s, with the newest event and the assignments of $r_2$. The matches of $r_1$ and $r_2$ in
+no shallower than $r_2$'s, with the newest event and the environment of $r_2$. The matches of $r_1$ and $r_2$ in
 $\mathcal{P}_0$ are rounds of one evaluation in the same relation, since the steps between them are matched and add
 and remove events with the same sites and positions at the same places, so the newest event of $\mathcal{P}_0$ is
-also the same at both. By Lemma 3 the match of $r_2$ computes the carried settled outcome and stores nothing new, so
+also the same at both; they make and undo assignments at the same places too, so the environment of
+$\mathcal{P}_0$ is also the same at both. By Lemma 3 the match of $r_2$ computes the carried settled outcome and stores nothing new, so
 it makes the same checks with the same result, and the entries and records stay the same. What it would record, the
 farthest failure and expected items of the `skip` and of the parts, $r_1$ recorded into $E$ already, and by Lemma 1
 recording it again changes nothing; the `skip` records nothing outside a lookahead state of its own (assumption (A1)
