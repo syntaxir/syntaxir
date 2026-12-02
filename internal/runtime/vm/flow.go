@@ -435,7 +435,9 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 			if in.Op == bytecode.FlowNewList {
 				kind = valueimpl.ListKind
 			}
-			fr.set(in.Dst[0], p.NewNode(nodes.Data{Kind: kind, Start: int32(regs[in.Args[0]].(int)), End: int32(p.Pos), Fresh: true}.WithElems(flowVals(regs[in.Args[1]]))))
+			nd := nodes.Data{Kind: kind, Start: int32(regs[in.Args[0]].(int)), End: int32(p.Pos), Fresh: true}
+			nd.InitElems(flowVals(regs[in.Args[1]]))
+			fr.set(in.Dst[0], p.NewNode(nd))
 		case bytecode.FlowNewVals:
 			fr.set(in.Dst[0], p.Nodes(in.Imm.(int))[:0])
 		case bytecode.FlowAppend:

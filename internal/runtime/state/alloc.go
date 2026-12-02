@@ -87,6 +87,13 @@ func (p *Parser) NewNode(d nodes.Data) *value.Node {
 	return n
 }
 
+// NewNodeElems is NewNode for a tuple or list with the flat elements elems. It gives them to d
+// before d is copied into the node, so that building the node copies its data once.
+func (p *Parser) NewNodeElems(d nodes.Data, elems []*value.Node) *value.Node {
+	d.InitElems(elems)
+	return p.NewNode(d)
+}
+
 // Nodes allocates a child slice of length n (and capacity n) from a chunk and returns it.
 func (p *Parser) Nodes(n int) []*value.Node {
 	if n == 0 {

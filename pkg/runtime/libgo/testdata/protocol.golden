@@ -215,6 +215,7 @@ method (*Parser) NewErrorNode(int, *syntaxir.dev/sxir/pkg/runtime/value.SyntaxEr
 method (*Parser) NewFrame(int) *CaptureFrame
 method (*Parser) NewMissingNode(int, string, *syntaxir.dev/sxir/pkg/runtime/value.SyntaxError) *syntaxir.dev/sxir/pkg/runtime/value.Node
 method (*Parser) NewNode(Data) *syntaxir.dev/sxir/pkg/runtime/value.Node
+method (*Parser) NewNodeElems(Data, []*syntaxir.dev/sxir/pkg/runtime/value.Node) *syntaxir.dev/sxir/pkg/runtime/value.Node
 method (*Parser) NewNodeOrdinary(Data) *syntaxir.dev/sxir/pkg/runtime/value.Node
 method (*Parser) NewTerminal(int, string) *syntaxir.dev/sxir/pkg/runtime/value.Node
 method (*Parser) NewTerminalOrdinary(int, string) *syntaxir.dev/sxir/pkg/runtime/value.Node
@@ -433,6 +434,8 @@ method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) AppendElems([]*N) []*N
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) Chunked() *syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked[N]
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) Elem(int) *N
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) Flat() ([]*N, bool)
+method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) InitElems([]*N)
+method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) InitElemsOf(*syntaxir.dev/sxir/pkg/runtime/value/impl.Data[N])
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) Len() int
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) MaterializeElems() []*N
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) SetChunked(*syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked[N])
@@ -442,7 +445,6 @@ method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Kind) IsNodeType() bool
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Kind) RuleName() string
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Kind) TypeName() string
 method (syntaxir.dev/sxir/pkg/runtime/value/impl.Data) WithElems([]*N) syntaxir.dev/sxir/pkg/runtime/value/impl.Data[N]
-method (syntaxir.dev/sxir/pkg/runtime/value/impl.Data) WithElemsOf(*syntaxir.dev/sxir/pkg/runtime/value/impl.Data[N]) syntaxir.dev/sxir/pkg/runtime/value/impl.Data[N]
 method (syntaxir.dev/sxir/pkg/runtime/value/impl.Fields) Get(string) (any, bool)
 method (syntaxir.dev/sxir/pkg/runtime/value/impl.Fields) Sorted() syntaxir.dev/sxir/pkg/runtime/value/impl.Fields
 type ActCtx struct{P *Parser; Lhs any; Rhs any; Op any; Value any}

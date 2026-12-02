@@ -311,6 +311,8 @@ func (p *Parser) OperatorsRuleBuild(r *Rule, a *OperatorsRuleAttempt, lhs, rhs *
 	} else if p.Prog.RecordsSourceInfo {
 		kind = r.Kinds.Named(valueimpl.SeqKind, r.Name)
 	}
-	n := p.NewNode(nodes.Data{Kind: kind, Start: int32(start), End: int32(end), Fields: fields, Labeled: p.Prog.RecordsSourceInfo}.WithElems(kids))
+	nd := nodes.Data{Kind: kind, Start: int32(start), End: int32(end), Fields: fields, Labeled: p.Prog.RecordsSourceInfo}
+	nd.InitElems(kids)
+	n := p.NewNode(nd)
 	return n
 }

@@ -94,18 +94,7 @@ func (p *Parser) MoveTree(n *value.Node, shift int) {
 			}
 		}
 	} else {
-		// A chunked list shares its chunks with the lists of earlier parses, which keep them: an
-		// element that moves as a copy takes a new path to it.
-		list := nodes.D(n).Chunked()
-		for i, c := range list.All() {
-			p.Spend()
-			if c != nil && nodes.D(c).Mark < p.Gen {
-				if m := p.moveChild(c, gen, shift); m != c {
-					list = list.With(i, m)
-				}
-			}
-		}
-		nodes.D(n).SetChunked(list)
+		p.moveChunked(n, gen, shift)
 	}
 	for i := range nodes.D(n).Fields {
 		p.Spend()
@@ -113,6 +102,23 @@ func (p *Parser) MoveTree(n *value.Node, shift int) {
 			nodes.D(n).Fields[i].Value = p.moveChild(c, gen, shift)
 		}
 	}
+}
+
+// moveChunked moves the elements of the chunked list n, as MoveTree moves those of a flat one. A
+// chunked list shares its chunks with the lists of earlier parses, which keep them: an element
+// that moves as a copy takes a new path to it. It is a function of its own so that the loop over
+// the list's iterator, whose body captures gen and shift, keeps them out of the registers of MoveTree.
+func (p *Parser) moveChunked(n *value.Node, gen uint32, shift int) {
+	list := nodes.D(n).Chunked()
+	for i, c := range list.All() {
+		p.Spend()
+		if c != nil && nodes.D(c).Mark < p.Gen {
+			if m := p.moveChild(c, gen, shift); m != c {
+				list = list.With(i, m)
+			}
+		}
+	}
+	nodes.D(n).SetChunked(list)
 }
 
 // moveChild moves the descendant c of a node of generation gen that moved by shift, and returns

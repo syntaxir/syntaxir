@@ -348,7 +348,7 @@ func goValueOp(callee string, a []string, typed bool) (string, bool) {
 		if typed {
 			return fmt.Sprintf("%s.newSeq(%s, %s)", a[0], a[1], a[2]), true
 		}
-		return fmt.Sprintf("p.NewNode(Data{Kind: seqKind(%s)}.WithElems(%s))", a[1], a[2]), true
+		return fmt.Sprintf("p.NewNodeElems(Data{Kind: seqKind(%s)}, %s)", a[1], a[2]), true
 	case "seq.span":
 		return fmt.Sprintf("%s.elemSpan(%s[%s])", a[0], a[1], a[2]), true
 	case "act.span":
@@ -538,7 +538,7 @@ func engineValueOp(callee string, a []string) (string, bool) {
 	case "node.setSpan":
 		return fmt.Sprintf("setSpan(%s, %s, %s)", a[0], a[1], a[2]), true
 	case "val.seq":
-		return fmt.Sprintf("p.NewNode(nodes.Data{Kind: seqKind(%s)}.WithElems(%s))", a[1], a[2]), true
+		return fmt.Sprintf("p.NewNodeElems(nodes.Data{Kind: seqKind(%s)}, %s)", a[1], a[2]), true
 	case "seq.span":
 		return fmt.Sprintf("%s.elemSpan(%s[%s])", a[0], a[1], a[2]), true
 	case "act.span":

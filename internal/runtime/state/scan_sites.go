@@ -138,7 +138,9 @@ func (p *Parser) FinishScanList(site, start, base, count int, hot, hit bool, rec
 		kids = p.Kids(base)
 	}
 	p.EndScanWalk(site, start, count, kids, hot, hit, hw0)
-	return p.NewNode(nodes.Data{Kind: valueimpl.ListKind, Start: int32(start), End: int32(p.Pos), Fresh: true}.WithElems(kids))
+	nd := nodes.Data{Kind: valueimpl.ListKind, Start: int32(start), End: int32(p.Pos), Fresh: true}
+	nd.InitElems(kids)
+	return p.NewNode(nd)
 }
 
 // flowScan is the walk of a scan site of a Flow body that has reached ScanHotSpan characters, from

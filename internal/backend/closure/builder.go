@@ -216,7 +216,9 @@ func (b *Builder) seq(ms []state.Matcher, flat, valued []bool, n int, build bool
 		if !build {
 			return nil, true
 		}
-		return p.NewNode(nodes.Data{Kind: valueimpl.SeqKind, Start: int32(start), End: int32(p.Pos), Fresh: true}.WithElems(kids)), true
+		nd := nodes.Data{Kind: valueimpl.SeqKind, Start: int32(start), End: int32(p.Pos), Fresh: true}
+		nd.InitElems(kids)
+		return p.NewNode(nd), true
 	}
 }
 
@@ -710,7 +712,9 @@ func (b *Builder) scanSiteList(m state.Matcher, elemValue func(*state.Parser, *v
 		if count >= span {
 			return p.FinishScanList(site, start, base, count, hot, hit, rec, hw0), true
 		}
-		return p.NewNode(nodes.Data{Kind: valueimpl.ListKind, Start: int32(start), End: int32(p.Pos), Fresh: true}.WithElems(p.Kids(base))), true
+		nd := nodes.Data{Kind: valueimpl.ListKind, Start: int32(start), End: int32(p.Pos), Fresh: true}
+		nd.InitElems(p.Kids(base))
+		return p.NewNode(nd), true
 	}
 }
 
@@ -892,7 +896,9 @@ func (b *Builder) repeat(n *ir.Repeat, m state.Matcher, elemScope *program.Scope
 		if !build {
 			return nil, true
 		}
-		return p.NewNode(nodes.Data{Kind: valueimpl.ListKind, Start: int32(start), End: int32(p.Pos), Fresh: true}.WithElems(p.Kids(base))), true
+		nd := nodes.Data{Kind: valueimpl.ListKind, Start: int32(start), End: int32(p.Pos), Fresh: true}
+		nd.InitElems(p.Kids(base))
+		return p.NewNode(nd), true
 	}
 }
 
@@ -940,7 +946,9 @@ func (b *Builder) projectRepeat(rep *ir.Repeat, m state.Matcher, slot, n int) st
 			p.TruncateKids(base)
 			return nil, false
 		}
-		return p.NewNode(nodes.Data{Kind: valueimpl.ListKind, Start: int32(start), End: int32(p.Pos), Fresh: true}.WithElems(p.Kids(base))), true
+		nd := nodes.Data{Kind: valueimpl.ListKind, Start: int32(start), End: int32(p.Pos), Fresh: true}
+		nd.InitElems(p.Kids(base))
+		return p.NewNode(nd), true
 	}
 }
 

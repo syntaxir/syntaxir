@@ -2,7 +2,6 @@ package libgo
 
 import (
 	"encoding/binary"
-	"iter"
 
 	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
 	"syntaxir.dev/sxir/pkg/runtime/value/impl"
@@ -788,6 +787,18 @@ func (p *Parser) canonicalSeed(pos, gp int, g growKey, e *ctxRes) (*ctxRes, uint
 	return e, id
 }
 
+// elemsEqual reports whether the elements of a and b, of equal lengths, are equal in order
+// (nodesEqual), walking a and reading b by index: a chunked list reads an element in time
+// logarithmic in its length with a base of 32, without the coroutine switch of a second iterator.
+func (p *Parser) elemsEqual(a, b *valueimpl.Data[sxirvalue.Node], budget *int) bool {
+	for i, x := range a.All() {
+		if !p.nodesEqual(x, b.Elem(i), budget) {
+			return false
+		}
+	}
+	return true
+}
+
 // nodesEqual reports whether two trees are equal, comparing at most *budget pairs of distinct nodes
 // (false beyond: two results that are not shown equal get different identities, which costs only
 // reuse). Trees are equal by their values: kinds, positions, text, the terminal and labeled flags,
@@ -795,20 +806,6 @@ func (p *Parser) canonicalSeed(pos, gp int, g growKey, e *ctxRes) (*ctxRes, uint
 // shapes, so the shape of a decides whether both are boxes. Positions are those of the current text:
 // a parse moves the nodes of a reused result before it holds them, so a node's generation
 // (Data.Mark) is no part of its value. Nor is Fresh, which says who may modify a node.
-// elemsEqual reports whether the elements of a and b, of equal lengths, are equal in order
-// (nodesEqual), reading both through their iterators.
-func (p *Parser) elemsEqual(a, b *valueimpl.Data[sxirvalue.Node], budget *int) bool {
-	next, stop := iter.Pull2(b.All())
-	defer stop()
-	for _, x := range a.All() {
-		_, y, _ := next()
-		if !p.nodesEqual(x, y, budget) {
-			return false
-		}
-	}
-	return true
-}
-
 func (p *Parser) nodesEqual(a, b *sxirvalue.Node, budget *int) bool {
 	if a == b {
 		return true

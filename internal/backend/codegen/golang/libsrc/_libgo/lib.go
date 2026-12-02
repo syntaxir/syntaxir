@@ -65,9 +65,13 @@ func (p *Parser) nodeValue(n *sxirvalue.Node) any {
 	case D(n).Terminal:
 		return D(n).Text
 	case D(n).Kind != nil && D(n).Kind.Base == valueimpl.BaseList:
-		return p.NewNode(Data{Kind: valueimpl.ListValueKind, Start: D(n).Start, End: D(n).End}.WithElemsOf(D(n)))
+		d := Data{Kind: valueimpl.ListValueKind, Start: D(n).Start, End: D(n).End}
+		d.InitElemsOf(D(n))
+		return p.NewNode(d)
 	}
-	return p.NewNode(Data{Kind: valueimpl.TupleValueKind, Start: D(n).Start, End: D(n).End}.WithElemsOf(D(n)))
+	d := Data{Kind: valueimpl.TupleValueKind, Start: D(n).Start, End: D(n).End}
+	d.InitElemsOf(D(n))
+	return p.NewNode(d)
 }
 
 // KindOf returns the interned kind of the type and rule names (rules and actions prepare theirs).
@@ -1567,6 +1571,19 @@ func (p *Parser) buildNode(v Data) *sxirvalue.Node {
 	return n
 }
 
+// buildNodeElems is buildNode for a tuple or list with the flat elements elems. It gives them to v
+// before v is copied into the node, so that building the node copies its data once.
+func (p *Parser) buildNodeElems(v Data, elems []*sxirvalue.Node) *sxirvalue.Node {
+	v.InitElems(elems)
+	return p.buildNode(v)
+}
+
+// NewNodeElems is NewNode for a tuple or list with the flat elements elems, as buildNodeElems.
+func (p *Parser) NewNodeElems(v Data, elems []*sxirvalue.Node) *sxirvalue.Node {
+	v.InitElems(elems)
+	return p.buildNode(v)
+}
+
 // NewNodeOrdinary is NewNode in an ordinary parse.
 func (p *Parser) NewNodeOrdinary(v Data) *sxirvalue.Node {
 	v.Mark = p.gen
@@ -1621,7 +1638,9 @@ func (p *Parser) NewBranchOrdinary(kind *valueimpl.Kind, start int, children []*
 	}
 	n := &p.nodeSlab[0]
 	p.nodeSlab = p.nodeSlab[1:]
-	*D(n) = Data{Kind: kind, Start: int32(start), End: int32(p.Pos), Fresh: true, Mark: p.gen}.WithElems(children)
+	d := D(n)
+	*d = Data{Kind: kind, Start: int32(start), End: int32(p.Pos), Fresh: true, Mark: p.gen}
+	d.InitElems(children)
 	return n
 }
 
@@ -2585,7 +2604,7 @@ func (p *Parser) AttachCaptures(v *sxirvalue.Node, names []string, f *CaptureFra
 		return v
 	}
 	if wrap {
-		v = p.buildNode(Data{Kind: valueimpl.SeqKind, Start: int32(start), End: int32(end), Fresh: true}.WithElems(append(p.Nodes(1)[:0], v)))
+		v = p.buildNodeElems(Data{Kind: valueimpl.SeqKind, Start: int32(start), End: int32(end), Fresh: true}, append(p.Nodes(1)[:0], v))
 	}
 	if D(v).Fields == nil {
 		D(v).Fields = p.fields(len(names))
@@ -2645,7 +2664,9 @@ type Shaper struct {
 func (p *Parser) shapeTuple(s Shaper, v *sxirvalue.Node, start int) *sxirvalue.Node {
 	if s.Elems {
 		if s.Shared && v != nil {
-			return p.buildNode(Data{Kind: valueimpl.SeqKind, Start: D(v).Start, End: D(v).End, Fresh: true}.WithElemsOf(D(v)))
+			d := Data{Kind: valueimpl.SeqKind, Start: D(v).Start, End: D(v).End, Fresh: true}
+			d.InitElemsOf(D(v))
+			return p.buildNode(d)
 		}
 		return v
 	}
@@ -2654,10 +2675,12 @@ func (p *Parser) shapeTuple(s Shaper, v *sxirvalue.Node, start int) *sxirvalue.N
 		kids = p.Nodes(1)
 		kids[0] = v
 	}
-	return p.buildNode(Data{Kind: valueimpl.SeqKind, Start: int32(start), End: int32(p.Pos), Fresh: true}.WithElems(kids))
+	return p.buildNodeElems(Data{Kind: valueimpl.SeqKind, Start: int32(start), End: int32(p.Pos), Fresh: true}, kids)
 }
 
-// one returns the one element of the result v.
+// one returns the one element of the result v. It is not inlined, as a chunked list takes a call
+// to read; ShapeSingle and ScopeValue, which generated parsers call for every expression of their
+// kind, inline its test of a flat v (oneFlat) and call it only for a chunked list.
 func (s Shaper) one(v *sxirvalue.Node) *sxirvalue.Node {
 	if s.Elems {
 		if v == nil || D(v).Len() == 0 {
@@ -2668,11 +2691,30 @@ func (s Shaper) one(v *sxirvalue.Node) *sxirvalue.Node {
 	return v
 }
 
+// oneFlat is one for a v that holds no chunked list: ok is false when v holds one, and one must
+// read it.
+func (s Shaper) oneFlat(v *sxirvalue.Node) (_ *sxirvalue.Node, ok bool) {
+	if !s.Elems || v == nil {
+		return v, true
+	}
+	elems, ok := D(v).Flat()
+	if !ok {
+		return nil, false
+	}
+	if len(elems) == 0 {
+		return nil, true
+	}
+	return elems[0], true
+}
+
 // ShapeSingle returns the value of the result v where the expression takes one element; ok is
 // false when it has no value.
 func (p *Parser) ShapeSingle(s Shaper, v *sxirvalue.Node, start int) (*sxirvalue.Node, bool) {
 	switch s.Mode {
 	case singlePass:
+		if x, ok := s.oneFlat(v); ok {
+			return x, true
+		}
 		return s.one(v), true
 	case singleTuple:
 		return p.shapeTuple(s, v, start), true
@@ -2694,6 +2736,9 @@ func (p *Parser) ShapeCapture(s Shaper, v *sxirvalue.Node, start int) *sxirvalue
 func (p *Parser) ScopeValue(s Shaper, v *sxirvalue.Node, start int) *sxirvalue.Node {
 	if s.Tuple {
 		return p.shapeTuple(s, v, start)
+	}
+	if x, ok := s.oneFlat(v); ok {
+		return x
 	}
 	return s.one(v)
 }
@@ -3447,7 +3492,7 @@ func (p *Parser) operatorsRuleBuild(r *Rule, a *operatorsRuleAttempt, lhs, rhs *
 	} else if p.sourceInfo {
 		kind = r.kinds.Named(valueimpl.SeqKind, r.Name)
 	}
-	n := p.buildNode(Data{Kind: kind, Start: int32(start), End: int32(end), Fields: fields, Labeled: p.sourceInfo}.WithElems(kids))
+	n := p.buildNodeElems(Data{Kind: kind, Start: int32(start), End: int32(end), Fields: fields, Labeled: p.sourceInfo}, kids)
 	return n
 }
 

@@ -921,7 +921,9 @@ func (p *Parser) AttachCaptures(v *value.Node, s *program.Scope, f *Frame, start
 		return v
 	}
 	if wrap {
-		v = p.NewNode(nodes.Data{Kind: valueimpl.SeqKind, Start: int32(start), End: int32(end), Fresh: true}.WithElems(append(p.Nodes(1)[:0], v)))
+		nd := nodes.Data{Kind: valueimpl.SeqKind, Start: int32(start), End: int32(end), Fresh: true}
+		nd.InitElems(append(p.Nodes(1)[:0], v))
+		v = p.NewNode(nd)
 	}
 	if nodes.D(v).Fields == nil {
 		nodes.D(v).Fields = p.fields(len(s.Names))
@@ -1011,9 +1013,13 @@ func (p *Parser) nodeValue(n *value.Node) any {
 	case nodes.D(n).Terminal:
 		return nodes.D(n).Text
 	case nodes.D(n).Kind != nil && nodes.D(n).Kind.Base == valueimpl.BaseList:
-		return p.NewNode(nodes.Data{Kind: valueimpl.ListValueKind, Start: nodes.D(n).Start, End: nodes.D(n).End}.WithElemsOf(nodes.D(n)))
+		d := nodes.Data{Kind: valueimpl.ListValueKind, Start: nodes.D(n).Start, End: nodes.D(n).End}
+		d.InitElemsOf(nodes.D(n))
+		return p.NewNode(d)
 	}
-	return p.NewNode(nodes.Data{Kind: valueimpl.TupleValueKind, Start: nodes.D(n).Start, End: nodes.D(n).End}.WithElemsOf(nodes.D(n)))
+	d := nodes.Data{Kind: valueimpl.TupleValueKind, Start: nodes.D(n).Start, End: nodes.D(n).End}
+	d.InitElemsOf(nodes.D(n))
+	return p.NewNode(d)
 }
 
 // SeedVars gives the parser the initial environment of the program's variables. Every parse

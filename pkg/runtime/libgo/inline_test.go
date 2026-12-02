@@ -26,6 +26,7 @@ var hotInline = []string{
 	"(*Parser).LiteralText",
 	"(*Parser).Mark",
 	"(*Parser).NewBranchOrdinary",
+	"(*Parser).NewNodeElems",
 	"(*Parser).NewNodeOrdinary",
 	"(*Parser).NewTerminalOrdinary",
 	"(*Parser).Nodes",

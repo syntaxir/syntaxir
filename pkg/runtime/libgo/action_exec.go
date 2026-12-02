@@ -557,7 +557,7 @@ func (p *Parser) ActionMade(c *ActCtx, n *sxirvalue.Node, first bool) {
 // Printed from Exec IR function hull of internal/ir/code/exec/compose.
 func (p *Parser) ActionHull(c *ActCtx, tuple bool, kids []*sxirvalue.Node) *sxirvalue.Node {
 	var j int
-	n := p.NewNode(Data{Kind: seqKind(tuple)}.WithElems(kids))
+	n := p.NewNodeElems(Data{Kind: seqKind(tuple)}, kids)
 	rs, _ := c.span()
 	lo := rs
 	hi := rs

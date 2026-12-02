@@ -36,7 +36,9 @@ func RenamedExpected(p *Parser, expected []ExpID, name ExpID) []ExpID {
 func ShapeTuple(p *Parser, s program.Shaper, v *value.Node, start int) *value.Node {
 	if s.Elems {
 		if s.Shared && v != nil {
-			return p.NewNode(nodes.Data{Kind: valueimpl.SeqKind, Start: nodes.D(v).Start, End: nodes.D(v).End, Fresh: true}.WithElemsOf(nodes.D(v)))
+			d := nodes.Data{Kind: valueimpl.SeqKind, Start: nodes.D(v).Start, End: nodes.D(v).End, Fresh: true}
+			d.InitElemsOf(nodes.D(v))
+			return p.NewNode(d)
 		}
 		return v
 	}
@@ -45,7 +47,9 @@ func ShapeTuple(p *Parser, s program.Shaper, v *value.Node, start int) *value.No
 		kids = p.Nodes(1)
 		kids[0] = v
 	}
-	return p.NewNode(nodes.Data{Kind: valueimpl.SeqKind, Start: int32(start), End: int32(p.Pos), Fresh: true}.WithElems(kids))
+	nd := nodes.Data{Kind: valueimpl.SeqKind, Start: int32(start), End: int32(p.Pos), Fresh: true}
+	nd.InitElems(kids)
+	return p.NewNode(nd)
 }
 
 // ShapeSingle returns the value, shaped by s, of the result v where the expression takes one

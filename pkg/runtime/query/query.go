@@ -418,9 +418,13 @@ func hasElements(n *value.Node) bool {
 func nodeValue(n *value.Node) any {
 	switch nodes.ShapeOf(n) {
 	case valueimpl.ShapeTuple:
-		return nodes.Ptr(nodes.Data{Kind: valueimpl.TupleValueKind, Start: nodes.D(n).Start, End: nodes.D(n).End}.WithElemsOf(nodes.D(n)))
+		d := nodes.Data{Kind: valueimpl.TupleValueKind, Start: nodes.D(n).Start, End: nodes.D(n).End}
+		d.InitElemsOf(nodes.D(n))
+		return nodes.Ptr(d)
 	case valueimpl.ShapeList:
-		return nodes.Ptr(nodes.Data{Kind: valueimpl.ListValueKind, Start: nodes.D(n).Start, End: nodes.D(n).End}.WithElemsOf(nodes.D(n)))
+		d := nodes.Data{Kind: valueimpl.ListValueKind, Start: nodes.D(n).Start, End: nodes.D(n).End}
+		d.InitElemsOf(nodes.D(n))
+		return nodes.Ptr(d)
 	}
 	return nodes.D(n).Text
 }

@@ -267,7 +267,9 @@ func (p *Parser) ResumeRepeat(rs *RunSite) (*value.Node, bool) {
 	if !rs.Build {
 		return nil, true
 	}
-	return p.NewNode(nodes.Data{Kind: valueimpl.ListKind, Start: int32(start), End: int32(p.Pos), Fresh: true}.WithElems(p.Kids(base))), true
+	nd := nodes.Data{Kind: valueimpl.ListKind, Start: int32(start), End: int32(p.Pos), Fresh: true}
+	nd.InitElems(p.Kids(base))
+	return p.NewNode(nd), true
 }
 
 // ReleaseRunLists clears the element lists of a finished run for reuse.

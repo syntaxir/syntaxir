@@ -33,13 +33,15 @@ func TestDataElems(t *testing.T) {
 		t.Fatal("Flat does not return the flat elements")
 	}
 	// A shared tree stays as it was when one holder replaces an element.
-	other := Data[elem]{Kind: ListKind}.WithElemsOf(&chunked)
+	other := Data[elem]{Kind: ListKind}
+	other.InitElemsOf(&chunked)
 	other.SetElem(5, nil)
 	if chunked.Elem(5) != want[5] || other.Elem(5) != nil {
 		t.Fatal("SetElem on a chunked list changes the shared tree")
 	}
 	// A tuple that takes the elements of a chunked list holds them flat.
-	tuple := Data[elem]{Kind: TupleValueKind}.WithElemsOf(&chunked)
+	tuple := Data[elem]{Kind: TupleValueKind}
+	tuple.InitElemsOf(&chunked)
 	if tuple.Chunked() != nil || !slices.Equal(tuple.MaterializeElems(), want) {
 		t.Fatal("a tuple holds a chunked list")
 	}

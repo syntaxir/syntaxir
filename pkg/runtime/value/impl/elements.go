@@ -3,39 +3,34 @@ package valueimpl
 import "iter"
 
 // The elements of a tuple or list value are flat, a slice that the node holds, or, for a list or
-// a list value, chunked: a Chunked that Box holds. These methods read both forms. An empty list is
-// flat. Every node that is not a tuple or a list has no elements.
+// a list value, chunked: a Chunked that Box holds, which the flag chunked records. These methods
+// read both forms. An empty list is flat. Every node that is not a tuple or a list has no elements.
+//
+// The methods that every reader calls keep the flat case to a test of the flag, with no call, so
+// that they are inlined, also as the instantiation for the shape of a node type that a caller
+// outside this package reaches; the chunked case is a field of the tree (Len) or a function of its
+// own, as a call counts against the inlining budget of the method and of its callers.
 
 // Chunked returns the tree of the elements of d if d is a chunked list or list value, and nil
-// otherwise. It is the one test of whether a node is a chunked list.
+// otherwise.
 func (d *Data[N]) Chunked() *Chunked[N] {
-	if d.children != nil {
+	if !d.chunked {
 		return nil
 	}
-	if s := ShapeOfKind(d.Kind, d.Terminal); s != ShapeList && s != ShapeListValue {
-		return nil
-	}
-	c, _ := d.Box.(*Chunked[N])
-	return c
+	return d.Box.(*Chunked[N])
 }
-
-// The methods that every reader calls (Len, Elem, All) keep the flat case small enough to be
-// inlined and leave the rest to a function of its own.
 
 // Len returns the number of the elements of d.
 func (d *Data[N]) Len() int {
-	if d.children != nil {
+	if !d.chunked {
 		return len(d.children)
 	}
-	return d.chunkedLen()
+	return d.Box.(*Chunked[N]).Len()
 }
-
-//go:noinline
-func (d *Data[N]) chunkedLen() int { return d.Chunked().Len() }
 
 // Elem returns the element i of d. It panics if i is out of the range [0, Len()).
 func (d *Data[N]) Elem(i int) *N {
-	if d.children != nil {
+	if !d.chunked {
 		return d.children[i]
 	}
 	return d.chunkedElem(i)
@@ -46,11 +41,12 @@ func (d *Data[N]) chunkedElem(i int) *N { return d.Chunked().Elem(i) }
 
 // All returns the elements of d in order.
 func (d *Data[N]) All() iter.Seq2[int, *N] {
-	if d.children == nil {
+	if d.chunked {
 		return d.chunkedAll()
 	}
+	children := d.children
 	return func(yield func(int, *N) bool) {
-		for i, c := range d.children {
+		for i, c := range children {
 			if !yield(i, c) {
 				return
 			}
@@ -64,31 +60,31 @@ func (d *Data[N]) chunkedAll() iter.Seq2[int, *N] { return d.Chunked().All() }
 // Flat returns the elements of d and true if they are flat, and nil and false if d is a chunked
 // list. The slice is the node's own, for code that builds or moves the node's elements in place.
 func (d *Data[N]) Flat() ([]*N, bool) {
-	if d.children != nil {
-		return d.children, true
-	}
-	if d.Chunked() != nil {
-		return nil, false
-	}
-	return nil, true
+	return d.children, !d.chunked
 }
 
 // MaterializeElems returns the elements of d as a slice: the node's own if they are flat, and a
 // new slice, built in time proportional to the length, if d is a chunked list.
 func (d *Data[N]) MaterializeElems() []*N {
-	if d.children != nil {
+	if !d.chunked {
 		return d.children
 	}
-	if c := d.Chunked(); c != nil {
-		return c.AppendTo(make([]*N, 0, c.Len()))
+	return d.chunkedAppend(nil)
+}
+
+//go:noinline
+func (d *Data[N]) chunkedAppend(dst []*N) []*N {
+	c := d.Chunked()
+	if dst == nil {
+		dst = make([]*N, 0, c.Len())
 	}
-	return nil
+	return c.AppendTo(dst)
 }
 
 // SetElems makes elems the flat elements of d, replacing those it held.
 func (d *Data[N]) SetElems(elems []*N) {
-	if d.children == nil && d.Chunked() != nil {
-		d.Box = nil
+	if d.chunked {
+		d.Box, d.chunked = nil, false
 	}
 	d.children = elems
 }
@@ -101,47 +97,64 @@ func (d *Data[N]) SetChunked(c *Chunked[N]) {
 	}
 	d.children = nil
 	if c.Len() == 0 {
-		d.Box = nil
+		d.Box, d.chunked = nil, false
 		return
 	}
-	d.Box = c
+	d.Box, d.chunked = c, true
 }
 
-// WithElems returns d with elems as its flat elements, for building a node in one expression.
+// InitElems makes elems the flat elements of d, which holds no elements (a node being built). It
+// is WithElems for a d that the caller holds, which it changes in place instead of copying it.
+func (d *Data[N]) InitElems(elems []*N) { d.children = elems }
+
+// WithElems returns d with elems as its flat elements, for building a node in one expression. d
+// holds no elements before (a node being built).
 func (d Data[N]) WithElems(elems []*N) Data[N] {
 	d.children = elems
 	return d
 }
 
-// WithElemsOf returns d holding the elements of src in the form src holds them, sharing the slice
-// or the tree. The result is chunked only if src is and d is a list or a list value; a node of
-// another shape gets the elements of a chunked src as a new flat slice.
-func (d Data[N]) WithElemsOf(src *Data[N]) Data[N] {
-	if c := src.Chunked(); c != nil {
-		if s := ShapeOfKind(d.Kind, d.Terminal); s == ShapeList || s == ShapeListValue {
-			d.children, d.Box = nil, c
-			return d
-		}
+// InitElemsOf gives d, which holds no elements (a node being built), the elements of src in the
+// form src holds them, sharing the slice or the tree. d is chunked only if src is and d is a list
+// or a list value; a node of another shape gets the elements of a chunked src as a new flat slice.
+func (d *Data[N]) InitElemsOf(src *Data[N]) {
+	if !src.chunked {
+		d.children = src.children
+		return
+	}
+	d.initChunkedOf(src)
+}
+
+// initChunkedOf is InitElemsOf for a chunked src. It is not inlined, which keeps InitElemsOf small
+// enough to be inlined.
+//
+//go:noinline
+func (d *Data[N]) initChunkedOf(src *Data[N]) {
+	if s := ShapeOfKind(d.Kind, d.Terminal); s == ShapeList || s == ShapeListValue {
+		d.Box, d.chunked = src.Box, true
+		return
 	}
 	d.children = src.MaterializeElems()
-	return d
 }
 
 // AppendElems appends the elements of d to dst in order.
 func (d *Data[N]) AppendElems(dst []*N) []*N {
-	if d.children != nil {
+	if !d.chunked {
 		return append(dst, d.children...)
 	}
-	return d.Chunked().AppendTo(dst)
+	return d.chunkedAppend(dst)
 }
 
 // SetElem makes x the element i of d: in place if the elements are flat, and by a new path in the
 // tree if d is a chunked list, whose chunks other lists may share. It panics if i is out of the
 // range [0, Len()).
 func (d *Data[N]) SetElem(i int, x *N) {
-	if d.children != nil {
+	if !d.chunked {
 		d.children[i] = x
 		return
 	}
-	d.Box = d.Chunked().With(i, x)
+	d.chunkedSet(i, x)
 }
+
+//go:noinline
+func (d *Data[N]) chunkedSet(i int, x *N) { d.Box = d.Chunked().With(i, x) }
