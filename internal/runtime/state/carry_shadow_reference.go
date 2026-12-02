@@ -89,8 +89,16 @@ func (p *Parser) shadowClose() {
 // shadowTake opens the region of an iteration that takes the carry.
 func (p *Parser) shadowTake() { p.shadowOpen(false) }
 
-// shadowFailed opens the region of a right operand whose failure the carry records.
-func (p *Parser) shadowFailed() { p.shadowOpen(true) }
+// shadowFailed opens the region of a right operand whose failure the carry records. The operator
+// of a recorded failure passed no cut (Operator Carries proof, Theorem: Carries Keep the Outcome):
+// the failure of a right operand after a cut fails every level up to where the carry is restored,
+// cleared or dropped, so no level takes it, and the composition checks no cut there.
+func (p *Parser) shadowFailed() {
+	if p.carry.A.Cut {
+		p.shadowFatal("at %d a level took the recorded failure of a right operand whose operator passed a cut", p.carry.Pos)
+	}
+	p.shadowOpen(true)
+}
 
 // shadowKeep ends the region of the iteration that began at m if one is open, checks that a is the
 // outcome that the carry holds, and reports true: the carry stays as the ordinary build leaves it

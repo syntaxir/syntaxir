@@ -283,7 +283,9 @@ the iterations there replace the carry. The level saves the carry before the rig
 An enclosing level that would parse the right operand of the carried attempt's part takes the recorded failure if
 its key matches. The minimum binding level of a right operand depends only on the part, so the key always matches at
 one position; it is kept in the key so that a mismatch cannot pass unseen. Reaching the nesting limit ends the parse,
-so a recorded failure is never one that a shallower parse would turn into a match.
+so a recorded failure is never one that a shallower parse would turn into a match. A level never takes the recorded
+failure of a part that passed a cut: that failure fails every level up to where the carry is restored, cleared by a
+backtrack or dropped with the activation, so taking a recorded failure needs no check of a cut.
 
 The saved carries are held where each form keeps the parse of a right operand: on the call stack of the recursive
 forms, in the record of the expression on the iterative VM. Their number is bounded by the nesting of the levels.

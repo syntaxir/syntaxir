@@ -98,6 +98,21 @@ rule e = #operators {
 }
 `
 
+// carryCutFailure is an Operators Rule whose infix part passes its cut and whose right operand then
+// fails, below a prefix operator: the failure fails the levels up to the right operand of the prefix,
+// whose part passed no cut, and the prefix level backtracks before the carry and clears it, so the
+// second operand line, which reaches the same position, evaluates the infix part again instead of
+// taking a recorded failure of a part that passed a cut.
+const carryCutFailure = `@start
+rule main = e ";"
+rule e = #operators {
+    operand "a"
+    operand "-" "a"
+    level neg { prefix "-" }
+    level mul { infix left "*" #cut }
+}
+`
+
 // carryRefusedAfterCut is carryRefused with a right operand that fails after its own levels kept
 // a carry: the postfix part passes its cut and fails, which fails the expression of the right operand
 // of "*" after the loop there settled it. The loop restores the carry from before the right operand,
@@ -148,7 +163,8 @@ rule e = #operators {
 
 // CarryCases are the parses of the carry tests: the calculator on the input of its benchmark, the
 // example of the specification, nested activations of one rule and of two rules, assignments that
-// change the environment and that keep it, and a backtrack before the carry. The units are those of the parse in code points and in bytes alike.
+// change the environment and that keep it, a backtrack before the carry, and one after a right
+// operand that fails past a cut. The units are those of the parse in code points and in bytes alike.
 func CarryCases() []CarryCase {
 	return []CarryCase{
 		{Name: "calculator", Src: CalcOps, Input: inputs.ArithInput(20000), Units: 229089, Repeated: 54930},
@@ -163,6 +179,7 @@ func CarryCases() []CarryCase {
 		{Name: "environment kept by an equal assignment", Src: carryEqualString, Input: "-a!" + strings.Repeat("ab", 8), Units: 22, Repeated: 34},
 		{Name: "backtrack before the carry", Src: carryBacktrack, Input: "-n!", Units: 9},
 		{Name: "backtrack before the carry, then a match", Src: carryBacktrack, Input: "-n!?!?", Units: 8},
+		{Name: "backtrack after a failure past a cut", Src: carryCutFailure, Input: "-a*;", Units: 9},
 	}
 }
 

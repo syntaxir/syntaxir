@@ -107,7 +107,7 @@ func (p *Parser) operatorsRuleExpr(r *Rule, min int) (*sxirvalue.Node, bool) {
 		}
 		p.afterEmpty = p.Pos == start
 		if p.CarryFailed(op, rmin) {
-			// The operator of a recorded failure passed no cut (Operator Carries proof, Lemma 4).
+			// The operator of a recorded failure passed no cut (Operator Carries proof, Theorem: Carries Keep the Outcome).
 			p.Reset(m0)
 			break
 		}
@@ -567,7 +567,7 @@ func (p *Parser) ExprLed(r *Rule, st *ExprState, took bool) (bool, bool, int) {
 	}
 	p.afterEmpty = p.Pos == st.M0.Pos
 	if p.CarryFailed(op, rmin) {
-		// The operator of a recorded failure passed no cut (Operator Carries proof, Lemma 4).
+		// The operator of a recorded failure passed no cut (Operator Carries proof, Theorem: Carries Keep the Outcome).
 		p.Reset(st.M0)
 		return true, true, -1
 	}

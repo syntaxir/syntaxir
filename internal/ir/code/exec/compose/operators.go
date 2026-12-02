@@ -208,18 +208,18 @@ position, with the captures of each candidate in its frame.`
 		b.Do("reset", s.m0)
 		x.brk(b)
 	}
-	// restoreFailed restores the carry saved before the right operand of op, which failed with the
-	// minimum rmin, and records the failure in it, for the levels around that took the same carry.
 	// carriedFailure ends the step that takes a recorded failure of its right operand. It checks no
 	// cut: a level whose operator passed one fails when the right operand fails, and the failure ends
 	// where the carry is restored (an infix operand), cleared by a backtrack before its position (a
 	// prefix operand that passed no cut) or dropped with the activation, so no level takes the
 	// failure that such an operator recorded.
 	carriedFailure := func(b *Builder, s loopState, x exits) {
-		b.Comment("The operator of a recorded failure passed no cut (Operator Carries proof, Lemma 4).")
+		b.Comment("The operator of a recorded failure passed no cut (Operator Carries proof, Theorem: Carries Keep the Outcome).")
 		b.Do("reset", s.m0)
 		x.brk(b)
 	}
+	// restoreFailed restores the carry saved before the right operand of op, which failed with the
+	// minimum rmin, and records the failure in it, for the levels around that took the same carry.
 	restoreFailed := func(b *Builder, saved, op, rmin Expr) {
 		b.Do("opr.setCarry", saved)
 		b.Do("opr.recordFailure", op, rmin)
