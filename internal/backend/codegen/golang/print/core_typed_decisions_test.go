@@ -35,7 +35,7 @@ import (
 // Regenerate it only for a change of a pass's decisions that is intended and justified, and review
 // the diff. The run prints the changed, added and removed grammars per mode and their counts:
 //
-//	go test ./internal/runtime/engine -run 'Test(CoreTypedDecisionsFrozen|CoreRecognizerDecisionsFrozen)$' -update
+//	go test ./internal/backend/codegen/golang/print -run 'Test(CoreTypedDecisionsFrozen|CoreRecognizerDecisionsFrozen)$' -update
 //
 // Run it on its own: the other tests of the Core passes read the golden as it was when they began.
 //
@@ -74,7 +74,7 @@ const (
 	// digestLength is the number of hex digits of a digest.
 	digestLength = 10
 	// decisionsRegenerate tells how to regenerate the goldens after a reviewed change.
-	decisionsRegenerate = "regenerate after review: go test ./internal/runtime/engine -run 'Test(CoreTypedDecisionsFrozen|CoreRecognizerDecisionsFrozen)$' -update"
+	decisionsRegenerate = "regenerate after review: go test ./internal/backend/codegen/golang/print -run 'Test(CoreTypedDecisionsFrozen|CoreRecognizerDecisionsFrozen)$' -update"
 )
 
 // decisionsKey identifies the decisions of a grammar in a mode.
