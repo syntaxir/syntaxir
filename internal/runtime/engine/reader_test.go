@@ -56,8 +56,14 @@ func readerVariants(t *testing.T, run func(t *testing.T, o ParseOptions)) {
 // units, under the options o, and that recognition agrees too.
 func checkReaderMatchesString(t *testing.T, prog *Program, in string, o ParseOptions) {
 	t.Helper()
+	checkReaderMatchesStringRecording(t, prog, in, o, true)
+}
+
+// checkReaderMatchesStringRecording is checkReaderMatchesString with expectations recorded or not.
+func checkReaderMatchesStringRecording(t *testing.T, prog *Program, in string, o ParseOptions, expectations bool) {
+	t.Helper()
 	var wantUnits, wantRecUnits uint64
-	o.Expectations, o.ComputeReport = true, &wantUnits
+	o.Expectations, o.ComputeReport = expectations, &wantUnits
 	n, err := prog.ParseWith("main", in, o)
 	want := codegentest.ResultJSON(n, err)
 	rec := o
@@ -69,7 +75,7 @@ func checkReaderMatchesString(t *testing.T, prog *Program, in string, o ParseOpt
 		gn, gerr := prog.parseShape(sh, in, o)
 		got := codegentest.ResultJSON(gn, gerr)
 		if got != want || units != wantUnits {
-			t.Errorf("input %q, %s: reader parse differs from the string parse\n string %s (%d units)\n reader %s (%d units)", in, sh.name, want, wantUnits, got, units)
+			t.Errorf("input %q, %s, expectations %v: reader parse differs from the string parse\n string %s (%d units)\n reader %s (%d units)", in, sh.name, expectations, want, wantUnits, got, units)
 		}
 		rec.ComputeReport = &recUnits
 		_, gerr = prog.parseShape(sh, in, rec)
@@ -299,4 +305,60 @@ func TestReaderPanic(t *testing.T) {
 			t.Errorf("no panic: %v", err)
 		}()
 	})
+}
+
+// commitSiteCases are the grammars of the commit-site analysis's own cases (spec/proofs/reader-input.md):
+// grammars whose repetitions the conditions keep from being commit sites, each with an input that
+// would read input below a commit point if the repetition were one, and grammars whose repetition
+// is one: through a discard or a label, with an error at or below its commit point, and with a
+// later alternative that the anchor of its choice keeps on input of characters of several widths.
+// Each is compared with and without recording expectations.
+var commitSiteCases = []struct {
+	name, src string
+	inputs    []string
+}{
+	{"stream with text", "rule main = xs:rec* #stream => text($xs)\nrule rec = [a-z]+ \";\"", []string{"ab;cd;", "ab;c", ""}},
+	{"predicate text", "rule main = h:header items:rec* { text($h) != \"\" }\nrule header = [a-z]+ \":\"\nrule rec = [a-z]+ \";\"", []string{"h:ab;cd;", "h:ab;c"}},
+	{"trivia before both", "rule main = ws \"[\" xs:item* \"]\" / ws \"#\" rest\nrule ws = \" \"*\nrule item = [a-z] \",\"?\nrule rest = .*", []string{"   [a,b", "  #xyz", "[a,b]"}},
+	{"repeat two", "rule main = ((hdr rec*) #repeat(2))? tail\nrule hdr = \"h\"\nrule rec = \"r\"\nrule tail = \"t\"", []string{"hrrt", "hrrhrt", "hrrhrrx"}},
+	{"missing later", "rule main = \"[\" xs:item* \"]\" / \";\" #missing tail\nrule item = [a-z]\nrule tail = \"t\"", []string{"[ab]", "[ab", "t"}},
+	{"missing taken", "rule main = \";\" #missing \"[\" xs:item* \"]\" / \"[\" tail\nrule item = [a-z] \",\"?\nrule tail = \"t\"", []string{"[a,b", "[t", ";[a]"}},
+	{"call under optional", "rule main = (r)? \"x\"\nrule r = items:item* \"end\"\nrule item = [a-z]", []string{"aaax", "aaaendx", "abc"}},
+	{"call under repetition", "rule main = r*\nrule r = item+ \";\"\nrule item = [a-z]", []string{"ab;cd", "ab;cd;"}},
+	{"cut under optional", "rule main = (\"<\" xs:(\"a\" #cut \"b\")*)? tail\nrule tail = \"t\"", []string{"<abat", "<abt", "t"}},
+	{"discard", "rule main = \"<\" -(item*) \">\"\nrule item = [a-z]", []string{"<ab>", "<ab"}},
+	{"label", "rule main = \"<\" (xs:item*) @error(\"items\") \">\"\nrule item = [a-z]", []string{"<ab>", "<ab"}},
+	{"guarded three deep", "rule main = (a)? \"x\"\nrule a = b\nrule b = c\nrule c = items:item* \"end\"\nrule item = [a-z]", []string{"abx", "abendx", "x"}},
+	{"guarded through recursion", "rule main = p\nrule p = \"(\" q\nrule q = (p)? r\nrule r = items:item* \"end\"\nrule item = [a-z]", []string{"((ab(", "(abend", "((abendend"}},
+	{"loose cut in a rest", "rule main = (xs:item* (\";\" #cut item)*)? tail\nrule item = [a-z]\nrule tail = .*", []string{"ab;;", "ab;c;d", "ab"}},
+	{"loose cut in a guarded rest", "rule main = (r)? tail\nrule r = xs:item* (\";\" #cut item)*\nrule item = [a-z]\nrule tail = .*", []string{"ab;;", "ab;c"}},
+	{"maximum then predicate", "rule main = xs:(item #repeat(0, 2)) { false }\nrule item = [a-z]", []string{"abc", "a", ""}},
+	{"lookahead in the element", "rule main = xs:(!\"end\" item)* \"!\"\nrule item = [a-z]", []string{"abend", "ab!", "abendx"}},
+	{"class alternative", "rule main = \"\u00e9\" xs:item* \"!\" / [\u00e0-\u00e4] \"y\"\nrule item = [a-z]", []string{"\u00e9ab?", "\u00e9ab!", "\u00e0y", "\u00e9\U0001F600"}},
+	{"nullable first terminal", "rule main = \"q\" xs:item* \"!\" / (\"z\" / _) \"q\" item*\nrule item = [a-z]", []string{"qab?", "qab!", "zqab"}},
+	{"recovery in the taken alternative", "rule main = (\"h\" #recover(skip=[a-z]*)) \";\" xs:item* \"!\" / \"z\" \"y\"\nrule item = [0-9]", []string{"zzz;12?", "h;12!", "zy"}},
+}
+
+// TestReaderCommitSiteCases checks reader parses against string parses on the cases of the
+// commit-site analysis.
+func TestReaderCommitSiteCases(t *testing.T) {
+	t.Parallel()
+	for _, c := range commitSiteCases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			prog := mustCompile(t, c.src)
+			readerVariants(t, func(t *testing.T, o ParseOptions) {
+				for _, in := range c.inputs {
+					checkReaderMatchesString(t, prog, in, o)
+					checkReaderMatchesStringRecording(t, prog, in, o, false)
+					if strings.Contains(c.src, "#missing") {
+						// With missing-token insertion too.
+						ins := o
+						ins.MissingTokens = 4
+						checkReaderMatchesString(t, prog, in, ins)
+					}
+				}
+			})
+		})
+	}
 }
