@@ -60,6 +60,11 @@ const (
 	OpSkipKids        = "runtime.skipKids"
 	OpScanReach       = "runtime.scanReach"
 	OpScanKids        = "runtime.scanKids"
+	OpCommit          = "runtime.commit"
+	OpMinReached      = "runtime.minReached"
+	OpScanHot         = "runtime.scanHot"
+	OpAnchor          = "runtime.anchor"
+	OpUnanchor        = "runtime.unanchor"
 	OpResumeOn        = "runtime.resumeOn"
 	OpResumeStart     = "runtime.resumeStart"
 	OpResumeMore      = "runtime.resumeMore"
@@ -171,6 +176,11 @@ var imms = map[string]reflect.Type{
 	OpSkipKids:        nil,
 	OpScanReach:       reflect.TypeFor[Site](),
 	OpScanKids:        reflect.TypeFor[Site](),
+	OpCommit:          nil,
+	OpMinReached:      nil,
+	OpScanHot:         reflect.TypeFor[Site](),
+	OpAnchor:          reflect.TypeFor[Keep](),
+	OpUnanchor:        nil,
 	OpResumeOn:        nil,
 	OpResumeStart:     reflect.TypeFor[Resume](),
 	OpResumeMore:      nil,
