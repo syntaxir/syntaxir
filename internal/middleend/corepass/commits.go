@@ -23,17 +23,23 @@ import (
 //     lookahead, #atomic, #recover, #missing or an inlined call ends it.
 //   - Safe rests. Below an optional or a repetition on the committed path, which spans the frames
 //     of committed calls, every item after the path is a repetition with minimum 0, an optional, or a
-//     capture or group of them, with no predicate or binding, that cannot fail; and every repetition
-//     has no cut that can commit it. A rule with a committed call site below an optional or a
-//     repetition, or called at a committed place of such a rule, is guarded: its body is analysed
-//     as if it were inside an optional. The guarded rules are a fixpoint that over-approximates
-//     them, which can only leave out commit sites.
+//     capture or group of them, with no predicate or binding, that always succeeds by the facts of
+//     the module, which rules out a cut that could fail it; and every repetition on the path has no
+//     cut that can commit it. A rule X is guarded when a call site of X in a rule Y that can run in
+//     a committed frame lies at a place of Y's body that the path reaches, and that place is under
+//     an optional or a repetition of Y, or Y is guarded. The guarded rules are the least set closed
+//     under this, over the places that the path reaches when the other conditions are ignored, so
+//     the computation is monotone and over-approximates them, which can only leave out commit
+//     sites. A guarded rule's body is analysed as if it were inside an optional.
 //   - Minimum. The commit point of a repetition on the path with a minimum of 2 or more is tested
 //     against its count (CommitSite.Guards, CommitCall.Guards).
-//   - Choices. Every later alternative of a choice on the path is first-terminal and not nullable,
-//     and the first characters of the taken alternative are disjoint from those of the later
-//     alternatives' first terminals. The choice keeps the offsets that those terminals read
-//     (CommitChoice).
+//   - Choices. Every later alternative of a choice on the path is first-terminal and not nullable:
+//     each way from its start reaches, through no nullable node, a terminal that consumes a
+//     character. The first characters of the taken alternative are disjoint from those of the
+//     later alternatives' first terminals; a node with no first terminal (#recover, a call of a
+//     rule on a left-recursion cycle, an Operators Rule) counts as any character. The choice keeps
+//     the offsets that those terminals read, each at least the longest encoding of a character,
+//     since a guard decodes the whole character (CommitChoice).
 //   - Texts. No predicate or action that runs after the commit point takes the text of a capture
 //     made before it, unless the capture holds a string node.
 
@@ -88,17 +94,25 @@ func ComputeCommits(m *core.Module, f *Facts, rules []CommitRule, control *cance
 	c := &commits{m: m, f: f, rules: rules, control: control,
 		frames: make([]bool, len(m.Rules)), guarded: make([]bool, len(m.Rules)),
 		choice: map[choiceAlt]choiceVerdict{}, strings: map[int]bool{}}
+	c.computeGuarded()
+	c.out = &Commits{Sites: map[*core.Repeat]CommitSite{}, Calls: map[*core.Call]CommitCall{},
+		Choices: map[*core.Choice]CommitChoice{}, Refused: map[*core.Repeat]string{}}
+	// Each rule that can run in a committed frame is walked once: with the guarded rules fixed, a
+	// rule's verdicts do not depend on the other rules, and its committed calls add their rules.
+	var work []int
 	for _, id := range m.Starts {
-		if c.frameOK(id) == "" {
+		if !c.frames[id] && c.frameOK(id) == "" {
 			c.frames[id] = true
+			work = append(work, id)
 		}
 	}
-	for {
-		frames, guarded := len(trueOf(c.frames)), len(trueOf(c.guarded))
-		c.pass()
-		if len(trueOf(c.frames)) == frames && len(trueOf(c.guarded)) == guarded {
-			break
-		}
+	for len(work) > 0 {
+		r := m.Rules[work[0]]
+		work = work[1:]
+		c.control.Poll()
+		c.walk(r.Body, commitPath{rule: r, underQ: c.guarded[r.ID]})
+		work = append(work, c.newFrames...)
+		c.newFrames = c.newFrames[:0]
 	}
 	for _, r := range m.Rules {
 		if r == nil || c.frames[r.ID] {
@@ -114,14 +128,85 @@ func ComputeCommits(m *core.Module, f *Facts, rules []CommitRule, control *cance
 	return c.out
 }
 
-func trueOf(xs []bool) []int {
-	var out []int
-	for i, x := range xs {
-		if x {
-			out = append(out, i)
+// computeGuarded computes the guarded rules: the least set such that a rule X is guarded when a
+// call site of X in a rule Y lies on a structural path of Y's body, Y can run in a committed frame
+// along structural paths from a start rule, and the call site lies under an optional or a
+// repetition of Y or Y is guarded. A structural path is a committed path with only condition 2's
+// node kinds and the frame conditions checked, so the call sites do not depend on the guarded
+// rules, the operator is monotone, and the set over-approximates the guarded rules of the
+// committed calls.
+func (c *commits) computeGuarded() {
+	type edge struct {
+		to     int
+		underQ bool
+	}
+	edges := make([][]edge, len(c.m.Rules))
+	var collect func(from int, n core.Node, underQ bool)
+	collect = func(from int, n core.Node, underQ bool) {
+		switch n := n.(type) {
+		case *core.Seq:
+			for _, it := range n.Items {
+				collect(from, it, underQ)
+			}
+		case *core.Capture:
+			collect(from, n.Body, underQ)
+		case *core.Drop:
+			collect(from, n.Body, underQ)
+		case *core.Label:
+			collect(from, n.Body, underQ)
+		case *core.Stream:
+			collect(from, n.Repeat, underQ)
+		case *core.Opt:
+			collect(from, n.Body, true)
+		case *core.Repeat:
+			collect(from, n.Body, true)
+		case *core.Choice:
+			for _, a := range n.Alts {
+				collect(from, a.Body, underQ)
+			}
+		case *core.Call:
+			if n.Level == 0 && c.frameOK(n.Rule) == "" {
+				edges[from] = append(edges[from], edge{n.Rule, underQ})
+			}
 		}
 	}
-	return out
+	for _, r := range c.m.Rules {
+		if r != nil && c.frameOK(r.ID) == "" {
+			collect(r.ID, r.Body, false)
+		}
+	}
+	reach := make([]bool, len(c.m.Rules))
+	var work []int
+	for _, id := range c.m.Starts {
+		if !reach[id] && c.frameOK(id) == "" {
+			reach[id] = true
+			work = append(work, id)
+		}
+	}
+	for len(work) > 0 {
+		y := work[0]
+		work = work[1:]
+		for _, e := range edges[y] {
+			if !reach[e.to] {
+				reach[e.to] = true
+				work = append(work, e.to)
+			}
+		}
+	}
+	for changed := true; changed; {
+		c.control.Poll()
+		changed = false
+		for y, es := range edges {
+			if !reach[y] {
+				continue
+			}
+			for _, e := range es {
+				if !c.guarded[e.to] && (e.underQ || c.guarded[y]) {
+					c.guarded[e.to], changed = true, true
+				}
+			}
+		}
+	}
 }
 
 type commits struct {
@@ -131,7 +216,9 @@ type commits struct {
 	control *cancel.Control
 	frames  []bool
 	guarded []bool
-	out     *Commits
+	// newFrames are the rules that the walk has found to run in a committed frame, to walk next.
+	newFrames []int
+	out       *Commits
 	// choice caches the verdict of condition 3 on a choice with one alternative taken.
 	choice map[choiceAlt]choiceVerdict
 	// first holds the first characters of each rule's body, once computed.
@@ -170,20 +257,6 @@ type commitPath struct {
 func (p commitPath) push(n core.Node, i int) commitPath {
 	p.steps = append(p.steps[:len(p.steps):len(p.steps)], pathStep{n, i})
 	return p
-}
-
-// pass walks the body of every rule that can run in a committed frame, from scratch, adding the
-// rules that its committed calls reach.
-func (c *commits) pass() {
-	c.out = &Commits{Sites: map[*core.Repeat]CommitSite{}, Calls: map[*core.Call]CommitCall{},
-		Choices: map[*core.Choice]CommitChoice{}, Refused: map[*core.Repeat]string{}}
-	for _, r := range c.m.Rules {
-		if r == nil || !c.frames[r.ID] {
-			continue
-		}
-		c.control.Poll()
-		c.walk(r.Body, commitPath{rule: r, underQ: c.guarded[r.ID]})
-	}
 }
 
 // frameOK returns why rule id cannot run in a committed frame, or "".
@@ -289,9 +362,9 @@ func (c *commits) call(n *core.Call, p commitPath) {
 		return
 	}
 	c.out.Calls[n] = CommitCall{Guards: p.guards}
-	c.frames[n.Rule] = true
-	if p.underQ {
-		c.guarded[n.Rule] = true
+	if !c.frames[n.Rule] {
+		c.frames[n.Rule] = true
+		c.newFrames = append(c.newFrames, n.Rule)
 	}
 	c.keep(p)
 }
@@ -381,14 +454,18 @@ func (c *commits) choiceAt(ch *core.Choice, i int) choiceVerdict {
 
 // firstTerminal returns the characters that the first terminals of n match and the longest of
 // them in bytes and UTF-16 units, if n is first-terminal: each way from its start to a terminal
-// goes through calls, captures, discards, labels, first items of sequences and choices only.
+// goes through calls of rules off left-recursion cycles that are not Operators Rules, captures,
+// discards, labels, first items of sequences and choices only, and the terminal consumes a
+// character: a non-empty literal, a class or any character. So no node on the way is nullable.
 func (c *commits) firstTerminal(n core.Node, seen map[int]bool) (charset, int, int, bool) {
 	switch n := n.(type) {
 	case *core.Lit:
 		if n.Text == "" {
 			return nil, 0, 0, false
 		}
-		return litChars(n.Text, n.Fold), len(n.Text), len(utf16.Encode([]rune(n.Text))), true
+		// A guard that tests the literal decodes the whole character at the start, which can be
+		// longer than the literal, as for "a" before a four-byte character.
+		return litChars(n.Text, n.Fold), max(len(n.Text), utf8.UTFMax), max(len(utf16.Encode([]rune(n.Text))), 2), true
 	case *core.ClassNode:
 		return classChars(n.Class), utf8.UTFMax, 2, true
 	case *core.Any:
@@ -417,7 +494,7 @@ func (c *commits) firstTerminal(n core.Node, seen map[int]bool) (charset, int, i
 		return c.firstTerminal(n.Body, seen)
 	case *core.Call:
 		r := c.m.Rules[n.Rule]
-		if _, ok := r.Body.(*core.OperatorsRule); ok || seen[n.Rule] {
+		if c.frameOK(n.Rule) != "" || seen[n.Rule] {
 			return nil, 0, 0, false
 		}
 		seen[n.Rule] = true
@@ -428,8 +505,9 @@ func (c *commits) firstTerminal(n core.Node, seen map[int]bool) (charset, int, i
 }
 
 // firstChars over-approximates the characters that n can consume at its start: predicates are
-// ignored, a #missing literal counts as nullable, and a nullable item lets in the characters of
-// the item after it.
+// ignored, a #missing literal counts as nullable, a nullable item lets in the characters of the
+// item after it, and a node with no first terminal (#recover, a call of a rule on a
+// left-recursion cycle, an Operators Rule) counts as any character.
 func (c *commits) firstChars(n core.Node) charset {
 	if c.first == nil {
 		c.first = make([]charset, len(c.m.Rules))
@@ -479,10 +557,16 @@ func (c *commits) firstOf(n core.Node) charset {
 		}
 		return c.firstOf(n.Body)
 	case *core.Recover:
-		return c.firstOf(n.Body).union(c.firstOf(n.Skip))
+		return allChars
 	case *core.Call:
+		if c.frameOK(n.Rule) != "" {
+			return allChars
+		}
 		return c.first[n.Rule]
 	case *core.Nest:
+		if c.frameOK(n.Rule) != "" {
+			return allChars
+		}
 		return c.first[n.Rule].union(c.firstOf(n.Body))
 	case *core.Stream:
 		return c.firstOf(n.Repeat)
@@ -497,12 +581,14 @@ func (c *commits) firstOf(n core.Node) charset {
 		return allChars
 	case *core.Look, *core.Anchor, *core.Pred, *core.BindNode, *core.Cut, *core.Succeed, *core.FailNode:
 		return nil
+	case *core.Opt, *core.Capture, *core.Text, *core.Drop, *core.Label, *core.Missing, *core.Terminal:
+		var s charset
+		for _, x := range core.Children(n) {
+			s = s.union(c.firstOf(x))
+		}
+		return s
 	}
-	var s charset
-	for _, x := range core.Children(n) {
-		s = s.union(c.firstOf(x))
-	}
-	return s
+	return allChars
 }
 
 // scopeKey names a scope of captures: a rule's (nil) or the element scope of a repetition.

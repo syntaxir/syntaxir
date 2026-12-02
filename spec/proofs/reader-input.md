@@ -13,11 +13,11 @@ commit point begins before it. It covers paths that cross the frames of rule
 calls, repetitions whose element has a cut, and paths through discards and
 labels.
 
-**Status.** Draft. Lemmas 1 to 5 are proved. The theorem that a reader parse
-makes the steps of the parse of its input as a string also needs the watermark,
-the anchors that keep table entries and positions, and the run-time floor,
-which are specified with the reader parses of the runtimes; it is stated at
-the end and is open until then.
+**Status.** Draft. Lemmas 1 to 5 have proofs that await an independent check.
+The theorem that a reader parse makes the steps of the parse of its input as a
+string also needs the watermark, the anchors that keep table entries and
+positions, and the run-time floor, which are specified with the reader parses
+of the runtimes; it is stated at the end and is open until then.
 
 ## Setting
 
@@ -36,17 +36,22 @@ A **path node** is a sequence, a capture, a group, a discard (`-`), an
 **committed path** of a node $R$ is the chain of path nodes from the body of
 $S$ to $R$, through the call sites of the committed frames between them. A
 **$Q$-node** is an optional or a repetition. A node of the committed path is
-**below** a $Q$-node $Q$ when it lies inside $Q$'s body, in $Q$'s frame or in
-a frame whose call site lies inside $Q$'s body.
+**below** a $Q$-node $Q$ when it lies inside $Q$'s body, in $Q$'s frame, or in
+a frame whose call site is below $Q$; the relation is transitive, so it
+reaches through any number of frames.
 
 For a node $E$ on the committed path, the **rest after the path** at $E$ is
 the items of the sequences on the committed path between $E$ and $R$ that
 follow the item on the path. An item is **safe** when it is a repetition with
 minimum $0$, an optional, or a capture or group of safe items, with no
-predicate and no binding in it, and the analysis of the nodes that always
-succeed (shown sound in [Termination](termination.md)) proves that it cannot
-fail. A **loose cut** of a repetition is a cut in its element outside nested
-choices, optionals, repetitions, lookaheads and calls: by
+predicate and no binding in it, and it always succeeds by the rule (S) of
+[Termination](termination.md), whose
+[Lemma 3](termination.md#lemma-3-sure-success-and-failure) shows that an
+evaluation of such a node that completes succeeds. The shape alone does not
+suffice: a repetition with minimum $0$ whose element has a loose cut (below)
+fails when an iteration fails after the cut, and (S) does not hold of it. A
+**loose cut** of a repetition is a cut in its element outside nested choices,
+optionals, repetitions, lookaheads and calls: by
 [Cut](../language/parser-expressions.md#cut), an iteration that fails after
 passing it fails the repetition instead of ending it.
 
@@ -59,21 +64,52 @@ A repetition $R$ is a **commit site** when these conditions hold:
   of the rest after the path below $Q$ is safe, in every frame below $Q$ up to
   the end of that frame's body; and each repetition on the committed path
   below a $Q$-node, $R$ included, has no loose cut. The analysis meets the
-  part about frames by treating a rule as guarded when any committed call
-  site of it, or of a guarded rule that calls it, lies below a $Q$-node, and
-  by requiring safe rests up to the end of the body of a guarded rule.
+  part about frames with the guarded rules (below), requiring safe rests up
+  to the end of the body of a guarded rule.
 - **(M) Minimum.** At a commit point, each repetition on the committed path is
   in an iteration whose count has reached its minimum, and $R$ has completed
   at least its minimum number of iterations.
 - **(C) Choices.** For each choice on the committed path, entered at $s$ with
   alternative $i$ taken, every later alternative is first-terminal and not
   nullable, $F$ is the union of the characters that their first terminals
-  match, $k$ is the longest of those terminals in offsets, counting a class
-  or any character as the longest encoding of one character, and the first
-  characters of alternative $i$ are disjoint from $F$.
+  match, $k$ is the longest of those terminals in offsets, counting each as
+  at least the longest encoding of one character, and the first characters of
+  alternative $i$ are disjoint from $F$.
 - **(T) Texts.** No predicate or action that runs after the commit point takes
   the text of a range that begins before it, unless the value is a string
   node.
+
+A rule $X$ is **guarded** when some call site of $X$ in a rule $Y$ lies on
+a structural path of $Y$, $Y$ is reached from $S$ along such call sites, and
+the call site lies inside an optional or a repetition of $Y$'s body or $Y$ is
+guarded. A structural path is a committed path on which only (P) and the
+conditions on the rules of committed frames are checked, so the call sites
+that count do not depend on which rules are guarded. The guarded rules are the
+least set closed under this rule; the operator is monotone, so the least
+fixpoint exists. Every committed frame whose call site is below a $Q$-node is
+then a frame of a guarded rule: by induction on the number of frames between
+$Q$ and the call site, the frame that contains $Q$ makes a call inside $Q$'s
+body, which guards its rule, and each frame below calls from a guarded rule.
+
+A later alternative is **first-terminal** when each way from its start to a
+terminal goes through calls of rules that can run in a committed frame,
+captures, groups, discards, labels, the first items of sequences and choices
+only, and ends at a terminal that consumes a character: a non-empty literal, a
+class or `.`, not a `#missing` terminal. No node on such a way is nullable, so
+`_` and `""` are not first terminals.
+
+The **first characters** of a node over-approximate the characters it can
+consume at its start. Those of a literal are its first character, and both
+cases of it when the literal ignores case; of a class, its characters; of
+`.`, every character. A sequence takes the union over its items up to the
+first that is not nullable, counting a `#missing` terminal as nullable; a
+choice, the union over its alternatives; an optional, a repetition with a
+maximum above $0$, a capture, a group, a discard, a label and `#atomic`, those
+of their bodies; a call of a rule that can run in a committed frame, the least
+fixpoint over the rule bodies. A lookahead, an anchor, a predicate, a binding,
+a cut, `_` and bottom have none. Every other node, which has no first
+terminal, counts as every character: a `#recover`, a trivia skip, a call of a
+rule on a left-recursion cycle and a call of an Operators Rule.
 
 A **commit point** $c$ is the end of an iteration of $R$ in a committed frame
 at which (M) holds. An evaluation **fails after $c$** when it fails at a step
@@ -120,11 +156,11 @@ the body of an optional $Q$) that contains the path succeeds.
   position of at least $c$, and $Q'$ succeeds.
 - A choice: its taken alternative succeeds by induction, so no later
   alternative is tried and the choice succeeds.
-- A call site of a committed frame below $Q$: the frame's rule is guarded, so
-  the rests after the path in its body are safe up to the end of the body,
-  and by the cases above the body succeeds. The rule's action, if any, does not
-  fail: an action ends the parse with a run-time error or gives a value. So
-  the call succeeds.
+- A call site of a committed frame below $Q$: the frame's rule is guarded
+  (Setting), so the rests after the path in its body are safe up to the end of
+  the body, and by the cases above the body succeeds. The rule's action, if
+  any, does not fail: an action ends the parse with a run-time error or gives
+  a value. So the call succeeds.
 
 The iteration of $Q$ that contains the path is a node below $Q$ and succeeds
 by the same cases. $\square$
@@ -132,11 +168,17 @@ by the same cases. $\square$
 Without the part of (Q) about frames, the lemma fails. In
 `rule main = (r)? "x"` with `rule r = items:item* "end"`, the repetition
 `item*` would commit inside `r`, `"end"` would fail, `r` would fail, and the
-optional would reset to its start, below the commit point. In
-`rule main = r*` with `rule r = item+ ";"`, the iteration of `r*` that fails
-at `";"` would end `r*` at its start, below the commit point. Without the part
-about loose cuts, in `rule main = ("<" xs:(a #cut b)*)? tail`, an iteration
-that fails after its cut would fail the repetition and reset the optional.
+optional would reset to its start, below the commit point. In `rule main = r*`
+with `rule r = item+ ";"`, the iteration of `r*` that fails at `";"` would end
+`r*` at its start, below the commit point. Without the transitive guarded
+rules, in `rule main = (a)? "x"` with `rule a = b`, `rule b = c` and
+`rule c = items:item* "end"`, the call of `c` would not count as below the
+optional. Without the part about loose cuts, in
+`rule main = ("<" xs:(a #cut b)*)? tail`, an iteration that fails after its
+cut would fail the repetition and reset the optional. Without (S) for the
+rests, in `rule main = (xs:item* (";" #cut item)*)? tail` on `ab;;`, the rest
+after `xs:item*` has the shape of a safe item but fails after its cut and
+resets the optional below the commit point at offset 2.
 
 ## Lemma 3 (Later Alternatives Read Only the Anchor)
 
@@ -147,18 +189,21 @@ consuming nothing.
 
 *Proof.* Alternative $i$ consumed the input in $[s, c)$ before $c$, so it
 consumed the character at $s$. The first characters of alternative $i$
-over-approximate the characters it can consume at $s$: a predicate that is
-ignored only removes matches, and a nullable item lets in the characters of
-the item after it. So the character at $s$ is outside $F$ by (C). A later
+(Setting) over-approximate the characters it can consume at $s$: a predicate
+that is ignored only removes matches, a nullable item lets in the characters
+of the item after it, and a node whose consumption at $s$ the definition does
+not follow, such as a recovery that skips input after its body fails, counts
+as every character. So the character at $s$ is outside $F$ by (C). A later
 alternative $j$ is evaluated at $s$. Each way from its start to a terminal
 goes through calls, captures, groups, discards, labels, first items of
 sequences and choices. None of these consumes input or reads it, and a guard
-that skips the alternative reads only the character at $s$, so the first
-input that $j$ reads is a test of a first terminal at $s$. That terminal
-matches only characters in $F$, so it fails, reading a literal's length or
-one character, at most $k$ offsets. Since $j$ is not nullable, every way
-through it reaches a first terminal before it could succeed, so $j$ fails
-without consuming. $\square$
+that skips the alternative reads only the character at $s$, so the first input
+that $j$ reads is a test of a first terminal at $s$. That terminal matches
+only characters in $F$, so it fails. Its test, or a guard that tests it, reads
+at most the longer of the terminal's length and the encoding of the character
+at $s$, which is at most $k$ offsets by (C). Every way through $j$ reaches a
+first terminal through nodes that are not nullable, so none succeeds before
+reaching one, and $j$ fails without consuming. $\square$
 
 If $c = s$, alternative $i$ consumed nothing before $c$, and nothing below $s$
 is dropped at $c$.
@@ -184,11 +229,13 @@ reaches a $Q$-node: a failure that starts below one is excluded, and a
 failure that starts in a part of the path with no $Q$-node above it stays in
 that part. It ends the parse when it reaches the call of $S$. $\square$
 
-The error of a parse that ends this way is at the farthest offset of the
-recorded expectations, which can lie below $c$: a repetition that stops at its
-maximum records nothing, and a predicate after it that fails records nothing
-either. The parser therefore keeps that offset, with its position, line and
-column, as an anchor.
+The error of a parse that ends this way is at the farthest failure, which can
+lie below $c$: a repetition that stops at its maximum records no failure, and
+a predicate that fails does not move the farthest position, whether or not the
+parse records expectations. In `rule main = xs:(item #repeat(0, 2)) { false }`
+on `abc` the error is at 1:1, below the commit point at offset 2. The parser
+therefore keeps the farthest failure as an anchor: its offset and its position
+in the position unit, with its line and column.
 
 ## Lemma 5 (No Text Begins Before a Commit Point)
 
