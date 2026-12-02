@@ -21,7 +21,10 @@ import (
 //     outside nested loops, as a printed break or continue without a label does; a loop without a
 //     condition breaks to itself;
 //   - a peek assigns the variable for whether there is a character;
-//   - a scan end, a skip-run begin and the operations of a run site have a positive site;
+//   - a scan end, a skip-run begin, the threshold of a scan site and the operations of a run site
+//     have a positive site;
+//   - a commit point and a committed call have at most one guard, a variable, and only a committed
+//     call has one; flow.minReached compares pairs of a count and its least value;
 //   - a stream start and a stream element are in framed Node functions only, and a frame trail and
 //     a frame release are not in a Node function;
 //   - a Node function calls no typed value operation (opsTyped), and a typed one no Node one (opsNode);
@@ -195,7 +198,7 @@ func (v *flowVerifier) stmt(s code.Stmt) {
 func (v *flowVerifier) call(c *code.Call) {
 	a := v.a
 	switch c.Callee {
-	case OpScanEnd, OpSkipBegin, OpRunHot, OpRunWalked:
+	case OpScanEnd, OpSkipBegin, OpRunHot, OpRunWalked, OpScanHot:
 		if site, _ := c.Imm.(prim.Site); site <= 0 {
 			v.fail("%s site %d", c.Callee, site)
 		}
@@ -214,6 +217,17 @@ func (v *flowVerifier) call(c *code.Call) {
 		if !a.Document {
 			v.fail("%s outside a function lowered for Documents", c.Callee)
 		}
+	case OpCommit:
+		v.guard(c)
+	case OpCallRule:
+		if r, _ := c.Imm.(prim.RuleCall); len(c.Args) > 0 && !r.Commit {
+			v.fail("%s with a guard is not committed", c.Callee)
+		}
+		v.guard(c)
+	case OpMinReached:
+		if len(c.Args) == 0 || len(c.Args)%2 != 0 {
+			v.fail("%s with %d arguments, not pairs of a count and its least value", c.Callee, len(c.Args))
+		}
 	case OpStreamStart, OpEmitStream:
 		if !a.Node || !a.Frame {
 			v.fail("%s outside a framed Node function", c.Callee)
@@ -231,6 +245,19 @@ func (v *flowVerifier) call(c *code.Call) {
 	}
 	if what, ok := opsInPlace[c.Callee]; ok && a.Traced {
 		v.fail("%s in a traced function", what)
+	}
+}
+
+// guard checks the guard of a commit point or a committed call c: at most one, a variable, which
+// the lowering sets from flow.minReached.
+func (v *flowVerifier) guard(c *code.Call) {
+	if len(c.Args) > 1 {
+		v.fail("%s with %d guards", c.Callee, len(c.Args))
+	}
+	for _, x := range c.Args {
+		if _, ok := x.(*code.Local); !ok {
+			v.fail("%s with a guard that is not a variable", c.Callee)
+		}
 	}
 }
 
