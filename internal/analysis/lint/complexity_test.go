@@ -73,7 +73,7 @@ func TestExampleClassifications(t *testing.T) {
 	}{
 		{"calculator/calc.sxir", complexity.ClassLinear, 0},
 		{"calculator/calc_lr.sxir", complexity.ClassLinear, 0},
-		{"minilang/minilang.sxir", complexity.ClassUnknown, 2},
+		{"minilang/minilang.sxir", complexity.ClassUnknown, 0},
 		{"outline/outline.sxir", complexity.ClassUnknown, 3},
 	} {
 		t.Run(tc.file, func(t *testing.T) {

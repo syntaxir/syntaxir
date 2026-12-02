@@ -40,7 +40,10 @@ func leastBudget(t *testing.T, prog *Program, input string, o ParseOptions) uint
 // units of its events (spec/runtime/parsing.md#compute-units): the input it advances over, its calls,
 // the values its actions build and the bytes of the strings that len measures, so a lost or an extra
 // count changes the step. The iterations, the
-// lines of an operator level that fail and the lookups of its operators count nothing. Every backend counts the same.
+// lines of an operator level that fail and the lookups of its operators count nothing, and neither do
+// the operator parts at the end of a right operand, which the level around takes from the carry of the
+// loop that tried them there (spec/runtime/parsing.md, Expressions That Repeat Cost): an infix element
+// counts its operator and its operand. Every backend counts the same.
 func TestBudgetCoarseChargesPerIteration(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -61,11 +64,11 @@ func TestBudgetCoarseChargesPerIteration(t *testing.T) {
 		{"prefix", "rule main = expr $$\nrule expr = #operators {\n    operand \"a\"\n    level {\n        infix left \"+\"\n    }\n    level {\n        prefix \"-\"\n    }\n}",
 			func(k int) string { return strings.Repeat("-", k) + "a" }, 1, 1},
 		{"infix", "rule main = expr $$\nrule expr = #operators {\n    operand \"a\"\n    level {\n        infix left \"+\"\n    }\n}",
-			func(k int) string { return "a" + strings.Repeat("+a", k) }, 3, 3},
+			func(k int) string { return "a" + strings.Repeat("+a", k) }, 2, 2},
 		// Three lines in one level: the longest match tries all of them at every operator position, and
 		// the lines that fail count nothing.
 		{"infix, three lines", "rule main = expr $$\nrule expr = #operators {\n    operand \"a\"\n    level {\n        infix left \"+\"\n        infix left \"-\"\n        infix left \"*\"\n    }\n}",
-			func(k int) string { return "a" + strings.Repeat("+a", k) }, 3, 3},
+			func(k int) string { return "a" + strings.Repeat("+a", k) }, 2, 2},
 	}
 	for _, c := range cases {
 		prog := mustCompile(t, c.src)

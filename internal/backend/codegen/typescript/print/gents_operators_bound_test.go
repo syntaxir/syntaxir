@@ -11,7 +11,8 @@ import (
 // TestOperatorsRefusedPartTSLinear checks the cost contract of an Operators Rule that nests in
 // generated TypeScript recognizers: on the probe of complexitytest, the levels that end at one
 // position do not parse the right operand of a part that one of them refused again, so the spend
-// is linear, and a library without the bound of the loop makes it quadratic.
+// is linear, and a library without the bound of the loop and the carry, which keeps the failure of a
+// refused right operand too, makes it quadratic.
 func TestOperatorsRefusedPartTSLinear(t *testing.T) {
 	t.Parallel()
 	if testing.Short() {
@@ -37,10 +38,14 @@ func TestOperatorsRefusedPartTSLinear(t *testing.T) {
 	if _, hi := slopes(spends[0]); hi > 1.2 {
 		t.Errorf("spends %v grow faster than linearly", spends[0])
 	}
-	unbounded := [][2]string{{"if (level <= min || level > bound ||", "if (level <= min ||"}}
+	unbounded := [][2]string{
+		{"if (level <= min || level > bound ||", "if (level <= min ||"},
+		{"return c !== null && c.pos === this.pos &&", "return false && c !== null && c.pos === this.pos &&"},
+		{"(this.carry !== null && this.carry.failOp === ", "(false && this.carry !== null && this.carry.failOp === "},
+	}
 	spends, _ = tsSpends(t, node, sources, inputs, []string{}, unbounded, "recognizeWithOptions")
-	t.Logf("spends without the bound: %v", spends)
+	t.Logf("spends without the bound and the carry: %v", spends)
 	if lo, _ := slopes(spends[0]); lo < 1.7 {
-		t.Errorf("without the bound: spends %v are not quadratic", spends[0])
+		t.Errorf("without the bound and the carry: spends %v are not quadratic", spends[0])
 	}
 }

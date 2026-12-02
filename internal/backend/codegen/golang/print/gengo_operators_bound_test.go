@@ -9,17 +9,22 @@ import (
 )
 
 // operatorsBoundMutation drops the bound of the Operators Rule loop from both parsers of the
-// embedded library, the untyped and the typed: a level then tries again every operator part that a
-// level ending at the same position refused.
+// embedded library, the untyped and the typed, and the carry of the activation, which keeps the
+// failure of a refused right operand too: a level then tries again every operator part that a level
+// ending at the same position refused.
 var operatorsBoundMutation = [][2]string{
 	{"level <= min || level > bound ||", "level <= min || level > bound && false ||"},
 	{"level <= min || level > bound ||", "level <= min || level > bound && false ||"},
+	{"a, took := p.takeCarry(newest)", "a, took := p.takeCarry(-1)"},
+	{"a, took := p.takeCarry(newest)", "a, took := p.takeCarry(-1)"},
+	{"if p.carry.failOp == op && p.carry.failMin == rmin {", "if false {"},
+	{"if p.tcarry.failOp == op && p.tcarry.failMin == rmin {", "if false {"},
 }
 
 // TestOperatorsRefusedPartGeneratedLinear checks the cost contract of an Operators Rule that nests
 // in generated parsers: on the probe of complexitytest, the levels that end at one position do not
 // parse the right operand of a part that one of them refused again, so the spend is linear, and a
-// library without the bound of the loop makes it quadratic.
+// library without the bound of the loop and the carry makes it quadratic.
 func TestOperatorsRefusedPartGeneratedLinear(t *testing.T) {
 	t.Parallel()
 	codegentest.EachMode(t, testOperatorsRefusedPartGeneratedLinear)
@@ -44,8 +49,8 @@ func testOperatorsRefusedPartGeneratedLinear(t *testing.T) {
 		t.Errorf("spends %v grow faster than linearly", spends[0])
 	}
 	spends, _ = libSpends(t, goBin, controls, sizes, nil, "operators_exec.go", operatorsBoundMutation)
-	t.Logf("spends without the bound: %v", spends)
+	t.Logf("spends without the bound and the carry: %v", spends)
 	if lo, _ := slopes(spends[0]); lo < 1.7 {
-		t.Errorf("without the bound: spends %v are not quadratic", spends[0])
+		t.Errorf("without the bound and the carry: spends %v are not quadratic", spends[0])
 	}
 }

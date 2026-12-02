@@ -34,15 +34,16 @@ func TestGeneratedGoChargesEachElement(t *testing.T) {
 		{"capturecall", "rule main = item* $$\nrule item = x:\"a\" {len(text($x)) == 1}", "", "a", "", 3},
 		{"projected", "type L = { N int }\nrule main = xs:(-\",\" r:x)* $$ => L{N: len(map($xs, (e) => e.$r))}\nrule x = [a-z] #atomic", "", ",a", "", 5},
 		{"prefix", "rule main = expr $$\nrule expr = #operators {\n    operand \"a\"\n    level {\n        infix left \"+\"\n    }\n    level {\n        prefix \"-\"\n    }\n}", "", "-", "a", 1},
-		// One more "+a" of a left-associative infix is 3 units, all of them input that a terminal
+		// One more "+a" of a left-associative infix is 2 units, both of them input that a terminal
 		// advances over: the right operand of the "+" before it, parsed with only tighter operators
 		// allowed, matches its operand "a" (1) and then selects the next operator, "+" (1), which it
 		// rejects only after the selection, since an operator is selected before precedence is
 		// considered (Operator selection, spec/language/operators-rule.md). That right operand ends
-		// before the "+", and the loop of the expression selects it again (1), input advanced over
-		// again after backtracking. The operators, the operand and the selections count nothing more,
+		// before the "+", and the loop of the expression takes the selection from the carry of the
+		// activation instead of selecting it again (Expressions That Repeat Cost,
+		// spec/runtime/parsing.md). The operators, the operand and the selections count nothing more,
 		// and the expression calls no rule for its operands.
-		{"infix", "rule main = expr $$\nrule expr = #operators {\n    operand \"a\"\n    level {\n        infix left \"+\"\n    }\n}", "a", "+a", "", 3},
+		{"infix", "rule main = expr $$\nrule expr = #operators {\n    operand \"a\"\n    level {\n        infix left \"+\"\n    }\n}", "a", "+a", "", 2},
 	}
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte(codegentest.GoMod("fixture")), 0o644); err != nil {

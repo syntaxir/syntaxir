@@ -20,8 +20,11 @@ func operatorMemoryGrammar(act string) string {
 
 // TestOperatorTerminalsAddNoMemory checks that the setting operator-terminals adds no memory: on every
 // engine and in both position units, the memory that a parse counts (the smallest Memory limit under
-// which it succeeds) with the setting on is at most that with it off, and below it on a long chain of
-// operators, for an action that reads $op and for one that does not. testing.AllocsPerRun shows the
+// which it succeeds) with the setting on is at most that with it off, for an action that reads $op and
+// for one that does not, and below it on a long chain of operators for the action that does not, whose
+// operators then build no node. An action that reads $op builds the node of each operator it applies
+// either way: the carry of the loop selects each operator once, so no selection is repeated whose node
+// the setting could save. testing.AllocsPerRun shows the
 // same for the allocations of the closure engine. The engine tests compare the values themselves.
 func TestOperatorTerminalsAddNoMemory(t *testing.T) {
 	off, err := pass.Settings{}.With(elaborate.OperatorTerminals, 0)
@@ -50,7 +53,7 @@ func TestOperatorTerminalsAddNoMemory(t *testing.T) {
 							return err
 						})
 					}
-					if mem[0] > mem[1] || n == 512 && mem[0] == mem[1] {
+					if mem[0] > mem[1] || n == 512 && act == "$lhs" && mem[0] == mem[1] {
 						t.Errorf("%s, %d operators, %v, %v: memory %d with %s on, %d off", act, n, u, b, mem[0], elaborate.OperatorTerminals, mem[1])
 					}
 				}

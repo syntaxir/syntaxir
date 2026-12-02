@@ -241,18 +241,18 @@ console.log(streamLines(["1", "1+2", "1 + 2*3", "-1!", "2**3**4", "(1+2)*3", " (
 	// parse and of the stream, and the suspensions of the stream fed one unit at a time.
 	want := `"1" 0: ((["1"] nil) []) @1 units 6/6, suspended 0
 "1" 1: ((["1"] nil) []) @1 units 6/6, suspended 0
-"1+2" 0: (((["1"] nil) "+" (["2"] nil)) []) @3 units 12/12, suspended 2
-"1+2" 1: (((["1"] nil) "+" (["2"] nil)) []) @3 units 12/12, suspended 2
-"1 + 2*3" 0: (((["1"] nil) "+" ((["2"] nil) "*" (["3"] nil))) []) @7 units 20/20, suspended 6
-"1 + 2*3" 1: (((["1"] nil) "+" ((["2"] nil) "*" (["3"] nil))) []) @7 units 20/20, suspended 6
-"-1!" 0: (("-" ((["1"] nil) "!")) []) @3 units 11/11, suspended 2
-"-1!" 1: (("-" ((["1"] nil) "!")) []) @3 units 11/11, suspended 2
-"2**3**4" 0: (((["2"] nil) "**" ((["3"] nil) "**" (["4"] nil))) []) @7 units 20/20, suspended 6
-"2**3**4" 1: (((["2"] nil) "**" ((["3"] nil) "**" (["4"] nil))) []) @7 units 20/20, suspended 6
-"(1+2)*3" 0: ((((["1"] nil) "+" (["2"] nil)) "*" (["3"] nil)) []) @7 units 25/25, suspended 6
-"(1+2)*3" 1: ((((["1"] nil) "+" (["2"] nil)) "*" (["3"] nil)) []) @7 units 25/25, suspended 6
-" ( 1é + -2 ) ! ** 3 " 0: (((((["1"] "é") "+" ("-" (["2"] nil))) "!") "**" (["3"] nil)) [" "]) @20 units 46/46, suspended 19
-" ( 1é + -2 ) ! ** 3 " 1: (((((["1"] "é") "+" ("-" (["2"] nil))) "!") "**" (["3"] nil)) [" "]) @21 units 47/47, suspended 20
+"1+2" 0: (((["1"] nil) "+" (["2"] nil)) []) @3 units 11/11, suspended 2
+"1+2" 1: (((["1"] nil) "+" (["2"] nil)) []) @3 units 11/11, suspended 2
+"1 + 2*3" 0: (((["1"] nil) "+" ((["2"] nil) "*" (["3"] nil))) []) @7 units 18/18, suspended 6
+"1 + 2*3" 1: (((["1"] nil) "+" ((["2"] nil) "*" (["3"] nil))) []) @7 units 18/18, suspended 6
+"-1!" 0: (("-" ((["1"] nil) "!")) []) @3 units 10/10, suspended 2
+"-1!" 1: (("-" ((["1"] nil) "!")) []) @3 units 10/10, suspended 2
+"2**3**4" 0: (((["2"] nil) "**" ((["3"] nil) "**" (["4"] nil))) []) @7 units 18/18, suspended 6
+"2**3**4" 1: (((["2"] nil) "**" ((["3"] nil) "**" (["4"] nil))) []) @7 units 18/18, suspended 6
+"(1+2)*3" 0: ((((["1"] nil) "+" (["2"] nil)) "*" (["3"] nil)) []) @7 units 23/23, suspended 6
+"(1+2)*3" 1: ((((["1"] nil) "+" (["2"] nil)) "*" (["3"] nil)) []) @7 units 23/23, suspended 6
+" ( 1é + -2 ) ! ** 3 " 0: (((((["1"] "é") "+" ("-" (["2"] nil))) "!") "**" (["3"] nil)) [" "]) @20 units 40/40, suspended 19
+" ( 1é + -2 ) ! ** 3 " 1: (((((["1"] "é") "+" ("-" (["2"] nil))) "!") "**" (["3"] nil)) [" "]) @21 units 41/41, suspended 20
 "1+" 0: fail @1 units 10/10, suspended 1
 "1+" 1: fail @1 units 10/10, suspended 1
 "1*(2" 0: fail @1 units 17/17, suspended 3
