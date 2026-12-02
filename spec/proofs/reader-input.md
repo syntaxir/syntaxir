@@ -26,6 +26,43 @@ $\mathcal{P}$ be the parse of $t$ as a string. The proof covers parses without
 the insertion of [`#missing`](../language/pragmas.md#missing) tokens, as the
 [Memoization](memoization.md) proof does.
 
+The analysed object is the program that the backends run: the Core IR module
+of the parse after the Core passes, with the value-free twins of rules, the
+inlined calls and the forms that the passes put in place of expressions. The
+proof speaks of grammar expressions; each Core form the analysis can see is one
+of them, or a form whose evaluation the proof covers as follows.
+
+- A sequence, choice, optional, repetition, capture (of a value or of a text),
+  discard, label, lookahead, `#atomic`, `#recover`, `#missing` terminal,
+  predicate, binding, cut, `_`, bottom, anchor, literal, class, `.`, call and
+  Operators Rule is the expression of that name. A `#stream` repetition is its
+  repetition; the delivery of its elements is a commit of its own.
+- A twin is a rule: the rule of the same body evaluated without building
+  values. It reads the input and fails exactly where its rule does, and its
+  calls are calls of a rule, with the frames and conditions of any rule; it
+  declares the type of its rule.
+- An inlined call evaluates the callee's body in the caller's frame. It is not a
+  path node, so it ends a committed path; its first characters are those of
+  the rule and of its body.
+- A guard of an alternative skips the alternative where its evaluation would
+  fail at its first terminal, making the events that the evaluation makes. It
+  reads only the character at the alternative's start, which the anchor of
+  (C) keeps. A guard through trivia reads the trivia first, and an
+  alternative that starts with a trivia skip is not first-terminal, so no
+  such guard is on a later alternative of a choice on a committed path.
+- A scan is a value-free repetition of one class or of `.`, evaluated as one
+  operation. It is a commit site when the repetition it replaces is one, and
+  its commit points are the ends of the chunks of at most $B$ units that it
+  scans (Checks and Interruptions of the parsing specification) once it has
+  reached its minimum: each is the end of an iteration of the repetition at
+  which (M) holds, so the lemmas below hold of it as of any commit point. A
+  run of classes is the sequence of those classes, and a terminal region the
+  sequence of its terminals.
+
+A form that a later pass introduces, and that this list does not cover, is not
+a path node, has no first terminal and counts as every character, so the
+analysis refuses a commit site where it would have to look through it.
+
 A **frame** is the evaluation of a rule's body by a call. The **committed
 frames** are the call of $S$ at depth 1 and every call made at a committed
 place (below) of a committed frame. The rule of a committed frame is on no
@@ -93,10 +130,10 @@ body, which guards its rule, and each frame below calls from a guarded rule.
 
 A later alternative is **first-terminal** when each way from its start to a
 terminal goes through calls of rules that are on no left-recursion cycle and
-are not Operators Rules, captures, groups, discards, labels, the first items of
-sequences and choices only, and ends at a terminal that consumes a character:
-a non-empty literal, a class or `.`, not a `#missing` terminal. No node on such a way is nullable, so
-`_` and `""` are not first terminals.
+are not Operators Rules, captures, groups, discards, labels, the first items
+of sequences and choices only, and ends at a terminal that consumes a
+character: a non-empty literal, a class or `.`, not a `#missing` terminal. No
+node on such a way is nullable, so `_` and `""` are not first terminals.
 
 The **first characters** of a node are a set of characters that contains every
 character the node can consume at its start. Any such set will do; the proofs
@@ -111,14 +148,15 @@ characters of its body if its maximum is above $0$, and none otherwise. An
 optional, a capture, a group, a discard, a label, `#atomic` and a `#missing`
 terminal have those of their bodies. A call of a rule that is on no
 left-recursion cycle and is not an Operators Rule has the rule's, the least
-fixpoint over the rule bodies. A lookahead, an anchor, a predicate, a
-binding, a cut, `_` and bottom have none. The forms that the compiler gives
-these expressions keep their sets: a repetition of a class run as a scan has
-the class, a sequence of single classes its first class, an inlined call the
-rule's and its body's, and a terminal region those of its parts. Every other
-node counts as every character: a `#recover`, a call of a rule on a
-left-recursion cycle or of an Operators Rule, and an Operators Rule's body.
-A trivia skip is a call of its rule and has that rule's characters.
+fixpoint over the rule bodies. A lookahead, an anchor, a predicate, a binding,
+a cut, `_` and bottom have none. The forms that the compiler gives these
+expressions keep their sets: a `#stream` repetition has its repetition's, a
+repetition of a class run as a scan has the class, a sequence of single
+classes its first class, an inlined call the rule's and its body's, and a
+terminal region those of its parts. Every other node counts as every
+character: a `#recover`, a call of a rule on a left-recursion cycle or of an
+Operators Rule, and an Operators Rule's body. A trivia skip is a call of its
+rule and has that rule's characters.
 
 A **commit point** $c$ is the end of an iteration of $R$ in a committed frame
 at which (M) holds. An evaluation **fails after $c$** when it fails at a step
