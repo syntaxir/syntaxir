@@ -1093,8 +1093,11 @@ base fails at the end of a list and the skip fails at once. The
 slots of a parse last for that parse: an [incremental document](documents.md)
 starts each parse without them, and its results examine what the walks behind
 them examined. A [stream](streaming.md) drops the slots of the positions
-before the input it commits. A parse with missing-token insertion keeps no
-slots.
+before the input it commits, and a parse from a [reader](#reader-input) those
+before the input it drops: a walk drops its marks and records there instead of
+storing them. Dropping them changes neither the result nor the units, since no
+later walk reaches those positions. A parse with missing-token insertion keeps
+no slots.
 
 A walk counts the [compute units](#compute-units) of the events of its
 iterations and nothing for the site: looking up a slot, marking it, recording
@@ -1252,7 +1255,8 @@ taking a record over and moving and copying the elements of lists. A generated
 [Document](documents.md) resumes no run: each walk of a run site in its parse
 walks as in a parse of the text alone, with the input it examines tracked as
 for a memoized call. A generated stream drops the records of the positions
-before the input it commits, as for skip-run sites.
+before the input it commits, and a generated parse from a reader those before
+the input it drops, as for skip-run sites.
 
 ### Scan Sites
 
@@ -1324,7 +1328,8 @@ has all of its input, or the examined range lies in the part of a stream that
 has been read. The input is filled up to the character that a walk examines, so
 the range always lies in the part that has been read unless the input has ended,
 and the test is a safeguard only. A stream drops the records of the starts
-before the input it commits.
+before the input it commits, and a parse from a reader those before the input
+it drops, as for skip-run sites.
 
 The elements of a record are shared with the lists of the walks that take them.
 They are final, as those of run sites are. A walk whose number of characters
