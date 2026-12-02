@@ -198,10 +198,10 @@ rule E = #operators {
 `, "a", "", "", func(h *complexity.NeverFailHooks) { h.CutAfter = false }},
 	// Each activation of E ends its operand before the blanks and scans them in its skip before it
 	// tries the operator parts. A carry never passes out of an activation, and the #cut keeps the
-	// repetition of the skip from being a run site, so no record shares the walks: each of the n
-	// activations walks the n blanks again. The blanks come after the "n", before an operator: blanks
-	// right after the last "(" would be consumed by the skip before the operand of the innermost
-	// activation, and the activations around would end after them and scan nothing.
+	// repetition of the skip from being a skip-run site, so no record shares the walks: each of the
+	// n activations walks the n blanks again. The blanks come after the "n", where an operator would
+	// be: blanks right after the last "(" would be consumed by the skip before the operand of the
+	// innermost activation, and the activations around would end after them and scan nothing.
 	{"a scan in the skip of nested activations", `@start
 rule main = E "?"
 rule E = #operators {
