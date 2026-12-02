@@ -2810,7 +2810,7 @@ null #0 *core.Text 42:27: null=0 an=0 succ=0 bounded=1 first=6e left=
 null #1 *core.Lit 42:19: null=0 an=0 succ=0 bounded=1 first=6e left=
 ws #0 *core.Repeat 44:11: null=1 an=1 succ=1 bounded=0 first=9-a,d,20 left=
 ws #1 *core.ClassNode 44:11: null=0 an=0 succ=0 bounded=1 first=9-a,d,20 left=
-# testdata/grammars/python/python.sxir sha256 609093c55e5e81fe67726911320459685b4247d11cc44fea8865743ccaa833f6
+# testdata/grammars/python/python.sxir sha256 2fa3fbebf1fae2db818c2b67f1e674ed711155a99ee35014f87da986f24d3da3
 # testdata/grammars/typescript/typescript.sxir sha256 f1bb110b90d6cc42c27a711946566bdc2a12b95fe45884c65db71549bcb85f38
 # testdata/grammars/xml/xml.sxir from main
 nullable: misc_list comment_text pi_data int_subset system_dq system_sq pubid_dq pubid_sq entity_dq entity_sq att_dq att_sq content cdata ws

@@ -419,8 +419,8 @@ memoized: member string value
 # testdata/grammars/json/json.sxir every rule a start
 class linear degree=0 witnessed=0 combinations=1
 memoized: member string value
-# testdata/grammars/python/python.sxir as written sha256 5ec6c5b17a23d3b0d5a16b2741a32aca7d5e7797b5d21c0bdc76534016204fd7
-# testdata/grammars/python/python.sxir every rule a start sha256 ea54d6f605e009733badb1bc79405b246d6e964bcde2fc719cdbce09107b88f8
+# testdata/grammars/python/python.sxir as written sha256 19b5af93a0bb9d73199cc37c569106baefb6bfad36a703c4dbc9a23436897c5b
+# testdata/grammars/python/python.sxir every rule a start sha256 6e6fd65b3bdc45f66495f665b4d9ae757fc5391c1c6df7c71f2dfdbf9700b96a
 # testdata/grammars/typescript/typescript.sxir as written sha256 26122d28a134cc031365b24dded88a723bf38db31d0ffd76b2f90d311265cb30
 # testdata/grammars/typescript/typescript.sxir every rule a start sha256 71b8a36a9b07ca8cfcd40b1ee56124e2dcfba1bd138169c47bdd22fd26e87345
 # testdata/grammars/xml/xml.sxir as written

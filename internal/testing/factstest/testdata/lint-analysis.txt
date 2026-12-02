@@ -2276,7 +2276,7 @@ null 42:27 *ast.Atomic #1: null=00 eng=0 match=1 succ=0 cut=0 prefix="null" exac
 null 42:19 *ast.Literal #1: null=00 eng=0 match=1 succ=0 cut=0 prefix="null" exact=1 fold=0 left=
 ws 44:11 *ast.Repeat #1: null=11 eng=1 match=1 succ=1 cut=0 prefix="" exact=0 fold=0 left=
 ws 44:11 *ast.CharClass #1: null=00 eng=0 match=1 succ=0 cut=0 prefix="" exact=0 fold=0 left=
-# testdata/grammars/python/python.sxir sha256 f23b6bebeeb45bd1f9f54fa9b3145969a141819d22c2e9a57a1bc15a2aded0be
+# testdata/grammars/python/python.sxir sha256 32178e7587f0d9195817e9d99f3afdbf2740ea2629501a7d7c2cd8994cf4d442
 # testdata/grammars/typescript/typescript.sxir sha256 16accd018085c9696c7872a55f6d99ad2b3f442e513d078d46bde072c25a4475
 # testdata/grammars/xml/xml.sxir sha256 6c289b0cccbfa3f6bbc1cae6332004da2667bab2383b624b8364160fc33688ff
 # testdata/grammars/yaml/yaml.sxir sha256 02040a0f2aec50698f8109552a0e1ed85a0bee09eee15e6e330c789074087580

@@ -583,14 +583,14 @@ sha256 d263f1f732c4c123fba93f4ff5fbebd39927948492b12ac4c8615c3be05e486b
 == testdata/grammars/python/python.sxir matching=false
 applied: N8=1
 rule del_stmt = kw_del -ws f:del_target r:(-ws -"," -ws t:del_target)* (-ws -",")? &(ws ([#;] / newline / $$))
-  317:5 kw_del -ws f:del_target r:(-ws -"," -ws t:del_target)* (-ws -",")? &(ws ([#;] / newline / $$)) = "kw_del -ws f:del_target r:(-ws -\",\" -ws t:del_target)* (-ws -\",\")? &(ws (\";\" / \"#\" / newline / $$))"
-  317:72 &(ws ([#;] / newline / $$)) = "&(ws (\";\" / \"#\" / newline / $$))"
-  317:74 ws ([#;] / newline / $$) = "ws (\";\" / \"#\" / newline / $$)"
-  317:78 [#;] / newline / $$ = "\";\" / \"#\" / newline / $$"
-  317:78 [#;] = "\";\" / \"#\""
+  318:5 kw_del -ws f:del_target r:(-ws -"," -ws t:del_target)* (-ws -",")? &(ws ([#;] / newline / $$)) = "kw_del -ws f:del_target r:(-ws -\",\" -ws t:del_target)* (-ws -\",\")? &(ws (\";\" / \"#\" / newline / $$))"
+  318:72 &(ws ([#;] / newline / $$)) = "&(ws (\";\" / \"#\" / newline / $$))"
+  318:74 ws ([#;] / newline / $$) = "ws (\";\" / \"#\" / newline / $$)"
+  318:78 [#;] / newline / $$ = "\";\" / \"#\" / newline / $$"
+  318:78 [#;] = "\";\" / \"#\""
 == testdata/grammars/python/python.sxir matching=true
 applied: N1=1 N11=3 N13=20 N7=20 N8=1
-sha256 ef476193e4e0c112e89afbfadbb66c0511181301a4dac6372c3f735af8e51476
+sha256 85aaa63e3a7832e9c1da24a3cd9fcb2980e77bf21da0ae8ed5224c06bc219fbd
 == testdata/grammars/typescript/typescript.sxir matching=false
 applied: N12=2 N8=4
 rule declarationStart = ("var" / "let" / "const" / "function" / "class" / "enum") !idPart / "using" !idPart usingFollows / "await" !idPart -ws "using" !idPart usingFollows / ("interface" / "type" / "defer") !idPart sp identifier / ("module" / "namespace") !idPart sp (identifier / ["']) / "declare" !idPart sp "type" !idPart / ("abstract" / "accessor" / "async" / "declare" / "private" / "protected" / "public" / "readonly") !idPart !nlAhead -ws declarationStart / "global" !idPart -ws ("{" / !anyKeyword identifierName / "export" !idPart) / "import" !idPart -ws ("defer" !idPart / ["'*{#] / idStart) / "export" !idPart -ws (("type" !idPart -ws)? ([=*{@] / ("default" / "as") !idPart) / declarationStart) / "static" !idPart -ws declarationStart
