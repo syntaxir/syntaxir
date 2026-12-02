@@ -480,6 +480,9 @@ func (c *computer) alwaysSucceeds(n core.Node) bool {
 		return c.alwaysSucceeds(n.Repeat)
 	case *core.Terminal:
 		return c.alwaysSucceeds(n.Body)
+	case *core.Scan:
+		// A scan is a repetition of a node that consumes a character (Repeat above).
+		return n.Min == 0
 	}
 	return false
 }
