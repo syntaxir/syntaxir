@@ -24,20 +24,20 @@ counts the code points of the input once, sets the budget of the count and makes
 against it, so that the decision and the limit error are those of the exact budget. The budget does
 not decrease with the length, so the budget of the bound is at most the exact one, and a parse that
 stays below it would stay below the exact one. An input of at most 1,024 bytes has the floor of the
-budget either way and is not counted. With the default of today a parse counts its input only once
-it has spent more than 256 units per byte of it.
+budget either way and is not counted. Since the default budget is 1,024 units per code point above
+its floor, the bound allows 256 units per byte, and a parse counts its input only once it has spent
+more than that.
 
 ## Scope
 
 Generated Go parses in code points under the default compute budget, with limit controls. A parse
 in the `Bytes` unit knows its length; an explicit compute limit or a parser without limit controls
-needs none. The engines and TypeScript still decode the input before the parse and know its length.
+needs none. The engines and TypeScript decode the input before the parse and know its length.
 
 ## Controls and Measurements
 
 `lazy-input-count` off makes the parser declare that it counts the code points of its input before
-the parse, as before [design record 088](../../design/records/088-utf8-input-in-place.md). The
-decision is one for the parser. Record 171 holds the measurements.
+the parse and starts with the exact default budget. The decision is one for the parser. Record 171 holds the measurements.
 
 ## Evidence and Implementation
 
