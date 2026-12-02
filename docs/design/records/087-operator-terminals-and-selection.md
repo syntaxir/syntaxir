@@ -196,6 +196,11 @@ value. The application builds the string node from the range when it shapes the 
 `opr.build` and the instruction `SHAPESINGLE` shape the value of the line today. Where the operator has an action
 that does not read `$op`, nothing reads the node, and it is not built at all.
 
+With mechanism B, that is where the memory goes down. The carry selects each operator once, so no repeated selection
+builds a node that the parse then drops; an operator that is applied builds its node with the mechanism or without
+it when its action reads `$op`, or when it has no action and its tuple holds the node. On a chain of operators, the
+mechanism saves memory only for the operators whose actions ignore `$op`.
+
 Equivalence: the value-free form of a line matches the same input with the same units, expectations, nesting and
 memo effects, as the value-free twins of rules do. The value built from the range is the value that the line would
 have built. Units do not count the values that the parse builds rather than an action. Ranges and source information
