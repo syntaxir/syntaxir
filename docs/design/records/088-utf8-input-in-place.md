@@ -368,23 +368,28 @@ anchor. The analysis runs on the executed Core module instead of the grammar (An
 commit site. The walks of run and scan sites drop their records below the base instead of storing them (Watermark),
 so that run sites stay commit sites.)
 
-**Analysed module.** The analysis runs on the program that the backends run: the Core IR module of the parse after
-the Core passes, keyed by its nodes, with the value-free twins of rules, the inlined calls and the forms that the
-passes put in place of expressions. The conditions name grammar expressions, and each Core form is one of them or is
-covered as the proof's [Setting](../../../spec/proofs/reader-input.md#setting) states: a twin is a rule that declares
-its rule's type, an inlined call ends the committed path, a guard of a later alternative reads only the character
-that the choice's anchor keeps, a run of classes and a terminal region are sequences of their terminals, and a scan,
-the value-free repetition of a class or `.` that the pass `scans` makes, is a commit site when the repetition it
-replaces is one. Its commit points are the ends of the chunks of at most `B` units that it scans, once it has reached
-its minimum, so that a long scan such as `rest = .*` keeps the window bounded. A scan that takes the record of its
-start jumps to the record's end without scanning chunks and commits there; the input it jumps over was read by the
-walk that stored the record, and since that walk began at the same start no commit point has dropped it, so the hit
-adds nothing to the window, whose bound is that of the earlier walk. No Core pass makes inlined calls, runs of classes
-or terminal regions today, since inlining and terminal regions belong to the Flow IR; their coverage is defensive, so
-that a pass that adds them leaves the analysis sound. A form that the analysis does not know
-is no path node, has no first terminal and counts as any character, so a later pass that adds a form cannot make the
-analysis accept a site; a test checks that it refuses one. The verdicts on twins and inlined copies are those of
-their own frames, which a verdict on the grammar expression could not give.
+**Analysed module.** The analysis runs on the program that the backends run: the Core IR module of the parse after the
+Core passes, keyed by its nodes, with the value-free twins of rules, the inlined calls and the forms that the passes put
+in place of expressions. The conditions name grammar expressions, and each Core form is one of them or is covered as the
+proof's [Setting](../../../spec/proofs/reader-input.md#setting) states: a twin is a rule that declares its rule's type,
+an inlined call ends the committed path, a guard of a later alternative reads only the character that the choice's
+anchor keeps, a run of classes and a terminal region are sequences of their terminals, and a scan, the value-free
+repetition of a class or `.` that the pass `scans` makes, is a commit site when the repetition it replaces is one. Its
+commit points are the ends of the chunks of at most `B` units that it scans, once it has reached its minimum, so that a
+long scan such as `rest = .*` keeps the window bounded. A scan of a scan site (`Scan.Site`) whose site is hot looks up
+the record of its start once it has matched `T` characters ([Scan Sites](../../../spec/runtime/parsing.md#scan-sites));
+it makes no commit point before that lookup, so its commit points are the chunk ends after both its minimum and its
+first `T` characters, and the lookup never falls below the base. A scan of a site that is not hot looks up nothing, and
+its commit points are the chunk ends after its minimum; whether the site is hot is fixed for the walk, since a scan
+calls nothing and no other walk of the site ends during it. A scan that takes the record of its start jumps to the
+record's end without scanning chunks and commits there; the input it jumps over was read by the walk that stored the
+record, and since that walk began at the same start no commit point has dropped it, so the hit adds nothing to the
+window, whose bound is that of the earlier walk. No Core pass makes inlined calls, runs of classes or terminal regions
+today, since inlining and terminal regions belong to the Flow IR; their coverage is defensive, so that a pass that adds
+them leaves the analysis sound. A form that the analysis does not know is no path node, has no first terminal and counts
+as any character, so a later pass that adds a form cannot make the analysis accept a site; a test checks that it refuses
+one. The verdicts on twins and inlined copies are those of their own frames, which a verdict on the grammar expression
+could not give.
 
 The analysis is a static fact of the program, which the linter reports (`sxir lint -commits`) for the program that
 the default settings build, so a user sees whether a parse from a reader keeps its input bounded. A grammar
@@ -605,7 +610,8 @@ The ISA and the module format change, with new versions of both and of the libra
 - A call carries a committed flag and the same guard operand: the callee's frame is committed when the caller's frame
   is, the flag is set and the guard, if any, holds.
 - `SCAN` takes the same commit operand: a scan that is a commit site commits at the end of each chunk of at most `B`
-  units that it scans, once it has reached its minimum, as a `COMMIT` there would.
+  units that it scans, once it has reached its minimum and, for a hot scan site, its first `T` characters (Analysed
+  module), as a `COMMIT` there would.
 - An op under both the guard of the call that committed its frame and a guard of its own reads one register: the
   call's guard decides the frame's committed bit when the call is made, so the callee's op tests the bit and its own
   guard; where a pass inlines the call, the two sets of counters are in one body, and the compiler writes one
@@ -894,8 +900,10 @@ is measured against the one before, so that each gain is measured alone. The fie
   The analysis refuses a site that it would have to see through a Core form it does not know; a repetition copied
   into a twin, an inlined call and a scan has the verdict of each copy, and the linter reports a site only when every
   copy is one; a scan site commits at its chunk ends, and one that takes the record of its start commits at the
-  record's end. `rule S = item*` with `rule item = "(" S ")" / "x"` on nested input, whose outer walk would record
-  the positions it visited below the base, gives the units of the string parse and stores nothing below the base.
+  record's end. A hot scan site that commits, read in chunks shorter than `T`, gives the units of the string parse
+  and never ends by the floor. `rule S = item*` with `rule item = "(" S ")" / "x"` on nested input, whose outer walk
+  would record the positions it visited below the base, gives the units of the string parse and stores nothing below
+  the base.
 - **Floor.** Modules whose bytecode builds a node or an error from a saved position below the base, takes the text of
   such a range, or calls a rule there, built by hand: each ends the parse with the error of invalid bytecode, or is
   answered from the anchor at that offset where one is. Modules whose bytecode marks a non-committed repetition, or
