@@ -1077,9 +1077,10 @@ before the input it commits, and a parse from a [reader](#reader-input) those
 before the input it drops: a walk drops its marks and records there instead of
 storing them. Dropping them changes neither the result nor the units, since no
 walk looks one up there: a walk looks up the slot of the position it has
-reached, and a hot [scan site](#scan-sites) the record of its start, which a
-parse from a reader keeps until that lookup. A parse with missing-token
-insertion keeps no slots.
+reached, and a walk of a hot [scan site](#scan-sites), whether or not it is
+scanned as one operation, the record of its start once it has matched `T`
+characters; a parse from a reader keeps that start until then. A parse with
+missing-token insertion keeps no slots.
 
 A walk counts the [compute units](#compute-units) of the events of its
 iterations and nothing for the site: looking up a slot, marking it, recording
