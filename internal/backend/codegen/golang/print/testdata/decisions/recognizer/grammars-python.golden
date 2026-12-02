@@ -148,8 +148,8 @@ rule	273	guard=5:e8e2cc13f6 scan=1:0093a496d2
 rule	274	guard=10:5a4ecac0b4
 rule	275	guard=9:7b9fd98457
 rule	276	guard=3:7c42e48377
-rule	277	guard=2:fc62a4bd20
-rule	278	guard=2:8effdd1e1b
+rule	277	guard=2:c39190c903
+rule	278	guard=2:e860ea8b04
 rule	282	guard=3:ac6a3b788a
 rule	283	guard=3:0a204d3124 scan=1:e234bbd545
 rule	284	guard=3:b78cedb9d2 scan=1:599f6d7980
@@ -342,8 +342,8 @@ rule	273	guard=5:e8e2cc13f6 scan=1:0093a496d2
 rule	274	guard=10:5a4ecac0b4
 rule	275	guard=9:7b9fd98457
 rule	276	guard=3:7c42e48377
-rule	277	guard=2:fc62a4bd20
-rule	278	guard=2:8effdd1e1b
+rule	277	guard=2:c39190c903
+rule	278	guard=2:e860ea8b04
 rule	282	guard=3:ac6a3b788a
 rule	283	guard=3:0a204d3124 scan=1:e234bbd545
 rule	284	guard=3:b78cedb9d2 scan=1:599f6d7980

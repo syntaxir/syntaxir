@@ -745,7 +745,7 @@ grammars/0/cue	acb8837aa52e76d7cb933f83
 grammars/0/duckdb	dda570316d843d24b0b3cf3e
 grammars/0/golang	709bdacfa3467d6daa1621ba
 grammars/0/json	6e207994414aebee12b252ee
-grammars/0/python	5f74e1709aa7da9b978dada3
+grammars/0/python	e2d2e778fa6402d585e330a1
 grammars/0/typescript	aa7bd39fd079f3ca2c81bba9
 grammars/0/xml	be9017e64d65823bee09cee0
 grammars/0/yaml	d72e058f4df7839edb662ab8
@@ -755,7 +755,7 @@ grammars/1/cue	acb8837aa52e76d7cb933f83
 grammars/1/duckdb	dda570316d843d24b0b3cf3e
 grammars/1/golang	709bdacfa3467d6daa1621ba
 grammars/1/json	6e207994414aebee12b252ee
-grammars/1/python	5f74e1709aa7da9b978dada3
+grammars/1/python	e2d2e778fa6402d585e330a1
 grammars/1/typescript	aa7bd39fd079f3ca2c81bba9
 grammars/1/xml	be9017e64d65823bee09cee0
 grammars/1/yaml	d72e058f4df7839edb662ab8
