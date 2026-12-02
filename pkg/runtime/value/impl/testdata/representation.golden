@@ -56,6 +56,7 @@ method (*Data[N]) Elem(i int) *N
 method (*Data[N]) Flat() ([]*N, bool)
 method (*Data[N]) InitElems(elems []*N)
 method (*Data[N]) InitElemsOf(src *Data[N])
+method (*Data[N]) IsBox() bool
 method (*Data[N]) Len() int
 method (*Data[N]) MaterializeElems() []*N
 method (*Data[N]) SetChunked(c *Chunked[N])

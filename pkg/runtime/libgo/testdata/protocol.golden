@@ -436,6 +436,7 @@ method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) Elem(int) *N
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) Flat() ([]*N, bool)
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) InitElems([]*N)
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) InitElemsOf(*syntaxir.dev/sxir/pkg/runtime/value/impl.Data[N])
+method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) IsBox() bool
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) Len() int
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) MaterializeElems() []*N
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) SetChunked(*syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked[N])

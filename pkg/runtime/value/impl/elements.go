@@ -20,6 +20,10 @@ func (d *Data[N]) Chunked() *Chunked[N] {
 	return d.Box.(*Chunked[N])
 }
 
+// IsBox reports whether d is a box node holding a value. A list or list value holds the tree of a
+// chunked list in the same field, which the flag chunked tells apart.
+func (d *Data[N]) IsBox() bool { return d.Box != nil && !d.chunked }
+
 // Len returns the number of the elements of d.
 func (d *Data[N]) Len() int {
 	if !d.chunked {
