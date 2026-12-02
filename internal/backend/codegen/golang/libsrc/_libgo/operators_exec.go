@@ -111,9 +111,7 @@ func (p *Parser) operatorsRuleExpr(r *Rule, min int) (*sxirvalue.Node, bool) {
 		}
 		p.afterEmpty = p.Pos == start
 		if p.carry.failOp == op && p.carry.failMin == rmin {
-			if a.cut {
-				return nil, false
-			}
+			// The operator of a recorded failure passed no cut (Operator Carries proof, Lemma 4).
 			p.Reset(m0)
 			break
 		}
@@ -397,9 +395,7 @@ func (p *TParser) operatorsRuleExpr(r *TRule, min int) (any, bool) {
 		}
 		p.afterEmpty = p.Pos == start
 		if p.tcarry.failOp == op && p.tcarry.failMin == rmin {
-			if a.cut {
-				return nil, false
-			}
+			// The operator of a recorded failure passed no cut (Operator Carries proof, Lemma 4).
 			p.Reset(m0)
 			break
 		}

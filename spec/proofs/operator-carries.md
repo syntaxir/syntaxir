@@ -204,7 +204,13 @@ Let a level take a recorded failure keyed by $P$ and $m$. Its round took the car
 $r_1$ at $q$ that selected $P$, in the setting of Lemma 3 with the taking round. The failure was recorded by a level
 that parsed the right operand of $P$ with the minimum $m$ after $r_1$ or after a round that took the carry of $r_1$,
 and the carry was restored after it. By Lemma 4 the matched right operand of $\mathcal{P}_0$ fails, recording and
-storing nothing new, and the level continues as after a failed right operand in both parses.
+storing nothing new, and the level continues as after a failed right operand in both parses. The selected part of
+$r_1$ passed no cut. A level whose selected part passed one fails when its right operand fails, and the failure
+leaves every level that it fails until it reaches an infix right operand, whose level restores its saved carry, a
+prefix operand whose part passed no cut, whose level backtracks before the position of the carry and so clears it,
+or the end of the activation, which drops the carry. None of these leaves the recorded failure for a later level to
+take. So the failed right operand does not fail the level through a cut in either parse, and a level that takes a
+recorded failure needs no check of one.
 
 Every outcome of $E$ in $\mathcal{P}$ is therefore its outcome in $\mathcal{P}_0$, and the outcomes of the parse are
 the same. A carry never passes into or out of a call, so the outcome of a call does not depend on the carry of its

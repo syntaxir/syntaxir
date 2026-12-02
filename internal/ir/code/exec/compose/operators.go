@@ -210,6 +210,16 @@ position, with the captures of each candidate in its frame.`
 	}
 	// restoreFailed restores the carry saved before the right operand of op, which failed with the
 	// minimum rmin, and records the failure in it, for the levels around that took the same carry.
+	// carriedFailure ends the step that takes a recorded failure of its right operand. It checks no
+	// cut: a level whose operator passed one fails when the right operand fails, and the failure ends
+	// where the carry is restored (an infix operand), cleared by a backtrack before its position (a
+	// prefix operand that passed no cut) or dropped with the activation, so no level takes the
+	// failure that such an operator recorded.
+	carriedFailure := func(b *Builder, s loopState, x exits) {
+		b.Comment("The operator of a recorded failure passed no cut (Operator Carries proof, Lemma 4).")
+		b.Do("reset", s.m0)
+		x.brk(b)
+	}
 	restoreFailed := func(b *Builder, saved, op, rmin Expr) {
 		b.Do("opr.setCarry", saved)
 		b.Do("opr.recordFailure", op, rmin)
@@ -354,7 +364,7 @@ recursive rule.`
 					brk: func(b *Builder) { b.Break("loop") }, next: func(b *Builder) { b.Continue("loop") }}
 				ledStep(b, s, x, build, L("lhs"))
 				// A right operand that failed after the carried outcome fails again, and is not parsed.
-				b.If(C("opr.failed", L("op"), L("rmin")), func(b *Builder) { rhsFailed(b, s, x) })
+				b.If(C("opr.failed", L("op"), L("rmin")), func(b *Builder) { carriedFailure(b, s, x) })
 				b.Let("saved", C("opr.carry"))
 				b.LetN([]string{"rhs", "rok"}, C(levelName, r, L("rmin")))
 				b.If(Not(L("rok")), func(b *Builder) { restoreFailed(b, L("saved"), L("op"), L("rmin")) })
@@ -569,7 +579,7 @@ that level, and with a negative level the loop goes on.`, func(b *Builder) {
 		}, func(b *Builder) { b.Do("opr.keep", ex("m0"), ex("a"), n) })
 		s, x := exprState(), exits{fail: ret(true, false), brk: ret(true, true), next: ret(false, true)}
 		ledStep(b, s, x, exprBuild, ex("lhs"))
-		b.If(C("opr.failed", L("op"), L("rmin")), func(b *Builder) { rhsFailed(b, s, x) })
+		b.If(C("opr.failed", L("op"), L("rmin")), func(b *Builder) { carriedFailure(b, s, x) })
 		b.Do("oprExpr.setSaved", st, C("opr.carry"))
 		b.Return(BoolC(false), BoolC(true), L("rmin"))
 	})
