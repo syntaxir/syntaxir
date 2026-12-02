@@ -317,6 +317,7 @@ func (prog *Program) Run(p *state.Parser, b Backend, start string) (n *value.Nod
 			recoverParse(x, prog.backend(b), &err)
 		}
 	}()
+	p.BeginCommits()
 	v, ok := p.Call(r, 0)
 	if ok && p.AtEOF() {
 		if len(p.Recovered) > 0 {

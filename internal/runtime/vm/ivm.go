@@ -242,7 +242,7 @@ func (mc *ivmMachine) ruleFlow(r *state.Rule) *bytecode.Flow {
 func (mc *ivmMachine) flowFrame(r *state.Rule, f *bytecode.Flow) *flowFrame {
 	ff := reuse(&mc.p.MemKept, &mc.pool.flows)
 	mark := mc.regs.mark()
-	*ff = flowFrame{r: r, mark: mark, run: flowRun{f: f, regs: mc.regs.push(f.Regs)}}
+	*ff = flowFrame{r: r, mark: mark, run: flowRun{f: f, regs: mc.regs.push(f.Regs), committed: mc.p.TakeCommitCall()}}
 	return ff
 }
 
@@ -260,16 +260,16 @@ type flowFrame struct {
 func (f *flowFrame) next(mc *ivmMachine, vm *Program, res iresult) (iframe, iresult, bool) {
 	p := mc.p
 	if f.started {
-		f.run.resume(res.v, res.ok)
+		f.run.resume(p, res.v, res.ok)
 	}
 	f.started = true
 	for vm.runFlow(p, &f.run) {
-		x := f.run.call()
+		x := f.run.call(p)
 		if x.Left && vm.inlined {
 			// The left call of a step rule, answered in place where the growth in progress allows
 			// (state.Parser.LeftAnswerDirect).
 			if v, ok, answered := p.LeftAnswerDirect(vm.rules[x.Rule]); answered {
-				f.run.resume(v, ok)
+				f.run.resume(p, v, ok)
 				continue
 			}
 		}
