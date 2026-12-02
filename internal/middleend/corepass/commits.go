@@ -2,6 +2,7 @@ package corepass
 
 import (
 	"fmt"
+	"slices"
 	"unicode/utf16"
 	"unicode/utf8"
 
@@ -13,7 +14,12 @@ import (
 //
 // A parse from a reader may drop the input below a commit point: the end of an iteration of a
 // repetition R that is a commit site, once R has reached its minimum. ComputeCommits finds the
-// commit sites of a module by the conditions of spec/proofs/reader-input.md:
+// commit sites of a module by the conditions of spec/proofs/reader-input.md. The module is the
+// one that a backend runs, after the Core passes (CommitsKey): a value-free twin is a rule of its
+// own that declares the type of its rule, an inlined call (core.Nest) ends the committed path, and
+// a scan (core.Scan) is a repetition whose commit points are the ends of the chunks it scans. A
+// form that the analysis does not know is no path node, has no first terminal and counts as every
+// character, so it can only refuse commit sites. The conditions:
 //
 //   - Committed frames. The start rules' top calls are committed frames, and so is a call made at
 //     a committed place of a committed frame. The rule of a committed frame is on no left-recursion
@@ -44,23 +50,25 @@ import (
 //   - Texts. No predicate or action that runs after the commit point takes the text of a capture
 //     made before it, unless the capture holds a string node.
 
-// CommitRule is what the commit-site analysis reads of a rule beyond the module.
-type CommitRule struct {
-	// Typed reports that the rule declares a type: its value is not a string node.
-	Typed bool
-}
-
 // Commits is the result of ComputeCommits.
 type Commits struct {
-	// Sites holds the commit sites.
-	Sites map[*core.Repeat]CommitSite
+	// Sites holds the commit sites: repetitions (*core.Repeat) and scans (*core.Scan).
+	Sites map[core.Node]CommitSite
 	// Calls holds the committed call sites: the calls at committed places of rules that can run
-	// in a committed frame.
+	// in a committed frame, whose frames reach a commit site, in their own bodies or through
+	// committed calls. A call whose frame reaches none passes no committed frame on: nothing below
+	// it commits.
 	Calls map[*core.Call]CommitCall
 	// Choices holds the choices on the committed paths that have an alternative after the taken one.
 	Choices map[*core.Choice]CommitChoice
-	// Refused holds, for every other repetition of the module, why it is not a commit site.
-	Refused map[*core.Repeat]string
+	// Anchors holds the expressions whose starts are anchors: those on the paths from the frames'
+	// bodies to the commit sites and the committed calls, the sites included. A commit point can
+	// drop the input below them while they are open, and nodes built after it convert their starts
+	// or reset to them.
+	Anchors map[core.Node]bool
+	// Refused holds, for every other repetition and scan of the module, why it is not a commit
+	// site.
+	Refused map[core.Node]string
 	// Frames reports, by rule ID, the rules that can run in a committed frame, and Guarded the ones
 	// among them that are analysed as if inside an optional.
 	Frames, Guarded []bool
@@ -69,8 +77,10 @@ type Commits struct {
 // CommitSite is a commit site.
 type CommitSite struct {
 	// Guards are the repetitions with a minimum of 2 or more on the path from the frame's body to
-	// the site, the site included, outermost first: an iteration end of the site is a commit point
-	// only while each has reached its minimum count.
+	// the site, a repetition site included, outermost first: an iteration end of the site is a
+	// commit point only while each has reached its minimum count. A scan tests its own minimum:
+	// its commit points are the ends of the chunks it scans once it has reached it and, at a hot
+	// scan site, has matched the characters after which it looks up the record of its start.
 	Guards []*core.Repeat
 }
 
@@ -89,15 +99,17 @@ type CommitChoice struct {
 	KeepUTF8, KeepUTF16 int
 }
 
-// ComputeCommits finds the commit sites of m with the facts f of m; rules[i] is what the analysis
-// reads of rule i beyond m. A non-nil control polls for cancellation.
-func ComputeCommits(m *core.Module, f *Facts, rules []CommitRule, control *cancel.Control) *Commits {
-	c := &commits{m: m, f: f, rules: rules, control: control,
+// ComputeCommits finds the commit sites of m with the facts f of m. A non-nil control polls for
+// cancellation.
+func ComputeCommits(m *core.Module, f *Facts, control *cancel.Control) *Commits {
+	c := &commits{m: m, f: f, control: control,
 		frames: make([]bool, len(m.Rules)), guarded: make([]bool, len(m.Rules)),
-		choice: map[choiceAlt]choiceVerdict{}, strings: map[int]bool{}}
+		choice: map[choiceAlt]choiceVerdict{}, strings: map[int]bool{}, typed: make([]bool, len(m.Rules)),
+		sites: make([]bool, len(m.Rules))}
+	c.computeTyped()
 	c.computeGuarded()
-	c.out = &Commits{Sites: map[*core.Repeat]CommitSite{}, Calls: map[*core.Call]CommitCall{},
-		Choices: map[*core.Choice]CommitChoice{}, Refused: map[*core.Repeat]string{}}
+	c.out = &Commits{Sites: map[core.Node]CommitSite{}, Calls: map[*core.Call]CommitCall{},
+		Choices: map[*core.Choice]CommitChoice{}, Anchors: map[core.Node]bool{}, Refused: map[core.Node]string{}}
 	// Each rule that can run in a committed frame is walked once: with the guarded rules fixed, a
 	// rule's verdicts do not depend on the other rules, and its committed calls add their rules.
 	var work []int
@@ -115,6 +127,7 @@ func ComputeCommits(m *core.Module, f *Facts, rules []CommitRule, control *cance
 		work = append(work, c.newFrames...)
 		c.newFrames = c.newFrames[:0]
 	}
+	c.commitCalls()
 	for _, r := range m.Rules {
 		if r == nil || c.frames[r.ID] {
 			continue
@@ -127,6 +140,19 @@ func ComputeCommits(m *core.Module, f *Facts, rules []CommitRule, control *cance
 	}
 	c.out.Frames, c.out.Guarded = c.frames, c.guarded
 	return c.out
+}
+
+// computeTyped sets typed: the rules whose values are converted to a declared node type, which
+// are not string nodes, and their value-free twins, which declare the types of their rules.
+func (c *commits) computeTyped() {
+	for _, r := range c.m.Rules {
+		if r != nil && r.Finish.NodeType != "" {
+			c.typed[r.ID] = true
+			if r.Twin != nil {
+				c.typed[r.Twin.ID] = true
+			}
+		}
+	}
 }
 
 // computeGuarded computes the guarded rules: the least set such that a rule X is guarded when a
@@ -213,19 +239,30 @@ func (c *commits) computeGuarded() {
 type commits struct {
 	m       *core.Module
 	f       *Facts
-	rules   []CommitRule
 	control *cancel.Control
+	// typed reports, by rule ID, the rules that declare a type (computeTyped).
+	typed   []bool
 	frames  []bool
 	guarded []bool
 	// newFrames are the rules that the walk has found to run in a committed frame, to walk next.
 	newFrames []int
-	out       *Commits
+	// calls are the calls at committed places, with their paths, which commitCalls keeps when
+	// their frames reach a commit site; sites reports, by rule ID, the frames with a commit site in
+	// their own bodies.
+	calls []pendingCall
+	sites []bool
+	out   *Commits
 	// choice caches the verdict of condition 3 on a choice with one alternative taken.
 	choice map[choiceAlt]choiceVerdict
 	// first holds the first characters of each rule's body, once computed.
 	first []charset
 	// strings caches the rules whose value is a string node.
 	strings map[int]bool
+}
+
+type pendingCall struct {
+	n *core.Call
+	p commitPath
 }
 
 type choiceAlt struct {
@@ -319,6 +356,8 @@ func (c *commits) walk(n core.Node, p commitPath) {
 			}
 			c.walk(a.Body, p.push(n, i))
 		}
+	case *core.Scan:
+		c.site(n, p)
 	case *core.Call:
 		c.call(n, p)
 	case *core.Look:
@@ -327,33 +366,41 @@ func (c *commits) walk(n core.Node, p commitPath) {
 		c.refuse(n, "condition 2: inside #atomic or a string node")
 	case *core.Recover:
 		c.refuse(n, "condition 2: inside #recover")
-	default:
+	case *core.Nest:
+		c.refuse(n, "condition 2: inside an inlined call")
+	case *core.Lit, *core.ClassNode, *core.Any, *core.ClassRun, *core.Terminal, *core.Missing, *core.Pred,
+		*core.BindNode, *core.Cut, *core.Succeed, *core.FailNode, *core.Anchor, *core.OperatorsRule:
 		c.refuse(n, "condition 2: not on a committed path")
+	default:
+		c.refuse(n, fmt.Sprintf("condition 2: inside %T, a form the analysis does not know", n))
 	}
 }
 
-// refuse records why for every repetition in n that has no verdict yet.
+// refuse records why for every repetition and scan in n that has no verdict yet.
 func (c *commits) refuse(n core.Node, why string) {
 	core.Walk(n, func(x core.Node) {
-		if r, ok := x.(*core.Repeat); ok {
-			if _, done := c.out.Sites[r]; !done && c.out.Refused[r] == "" {
-				c.out.Refused[r] = why
+		switch x.(type) {
+		case *core.Repeat, *core.Scan:
+			if _, done := c.out.Sites[x]; !done && c.out.Refused[x] == "" {
+				c.out.Refused[x] = why
 			}
 		}
 	})
 }
 
-// site decides whether the repetition r at a committed place is a commit site.
-func (c *commits) site(r *core.Repeat, p commitPath) {
+// site decides whether the repetition or scan r at a committed place is a commit site.
+func (c *commits) site(r core.Node, p commitPath) {
 	if why := c.reads(p, r); why != "" {
 		c.out.Refused[r] = why
 		return
 	}
 	guards := p.guards
-	if r.Min >= 2 {
+	if r, ok := r.(*core.Repeat); ok && r.Min >= 2 {
 		guards = append(guards[:len(guards):len(guards)], r)
 	}
 	c.out.Sites[r] = CommitSite{Guards: guards}
+	c.out.Anchors[r] = true
+	c.sites[p.rule.ID] = true
 	c.keep(p)
 }
 
@@ -362,17 +409,40 @@ func (c *commits) call(n *core.Call, p commitPath) {
 	if n.Level != 0 || c.frameOK(n.Rule) != "" || c.reads(p, n) != "" {
 		return
 	}
-	c.out.Calls[n] = CommitCall{Guards: p.guards}
+	c.calls = append(c.calls, pendingCall{n, p})
 	if !c.frames[n.Rule] {
 		c.frames[n.Rule] = true
 		c.newFrames = append(c.newFrames, n.Rule)
 	}
-	c.keep(p)
 }
 
-// keep records the choices on p that have an alternative after the taken one.
+// commitCalls keeps the calls at committed places whose frames reach a commit site: the least set
+// of rules with a commit site in their bodies or a call at a committed place of a rule in the set.
+// Only those calls commit their frames, and only the paths to them and to the sites hold anchors.
+func (c *commits) commitCalls() {
+	reach := slices.Clone(c.sites)
+	for changed := true; changed; {
+		c.control.Poll()
+		changed = false
+		for _, pc := range c.calls {
+			if reach[pc.n.Rule] && !reach[pc.p.rule.ID] {
+				reach[pc.p.rule.ID], changed = true, true
+			}
+		}
+	}
+	for _, pc := range c.calls {
+		if reach[pc.n.Rule] {
+			c.out.Calls[pc.n] = CommitCall{Guards: pc.p.guards}
+			c.keep(pc.p)
+		}
+	}
+}
+
+// keep records the nodes of p as anchors, and the choices on p that have an alternative after the
+// taken one with the offsets they keep.
 func (c *commits) keep(p commitPath) {
 	for _, s := range p.steps {
+		c.out.Anchors[s.n] = true
 		ch, ok := s.n.(*core.Choice)
 		if !ok || s.i+1 == len(ch.Alts) {
 			continue
@@ -385,13 +455,15 @@ func (c *commits) keep(p commitPath) {
 }
 
 // safeRest reports an item after the path that cannot fail under an optional or a repetition: a
-// repetition with minimum 0, an optional, or a capture or group of them, with no predicate and no
-// binding, that the facts prove always succeeds.
+// repetition or scan with minimum 0, an optional, or a capture or group of them, with no
+// predicate and no binding, that the facts prove always succeeds.
 func (c *commits) safeRest(n core.Node) bool {
 	var shape func(core.Node) bool
 	shape = func(n core.Node) bool {
 		switch n := n.(type) {
 		case *core.Repeat:
+			return n.Min == 0
+		case *core.Scan:
 			return n.Min == 0
 		case *core.Opt:
 			return true
@@ -750,7 +822,7 @@ func (c *commits) stringNode(n core.Node, seen map[int]bool) bool {
 		return c.stringNode(n.Body, seen)
 	case *core.Call:
 		r := c.m.Rules[n.Rule]
-		if n.Level != 0 || seen[n.Rule] || r.Finish.Kind == core.FinishAction || n.Rule < len(c.rules) && c.rules[n.Rule].Typed {
+		if n.Level != 0 || seen[n.Rule] || r.Finish.Kind == core.FinishAction || c.typed[n.Rule] {
 			return false
 		}
 		if v, ok := c.strings[n.Rule]; ok {

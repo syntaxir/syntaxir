@@ -7,7 +7,11 @@ import (
 
 	"syntaxir.dev/sxir/internal/frontend"
 	"syntaxir.dev/sxir/internal/frontend/parser"
+	"syntaxir.dev/sxir/internal/ir/core"
 	"syntaxir.dev/sxir/internal/middleend/checkfacts"
+	"syntaxir.dev/sxir/internal/middleend/corepass"
+	"syntaxir.dev/sxir/internal/pass"
+	"syntaxir.dev/sxir/pkg/grammar/ast"
 )
 
 // verdicts reports the commit sites of src as "rule@line:col: verdict", a verdict being "site",
@@ -137,15 +141,149 @@ func TestCommitChoiceKeep(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			c := checkfacts.Source{}.Commits(res.Structural.Analyses, res.Structural.Module, res.Model, nil)
+			m, err := Executed(res, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			c := corepass.CommitsOf(corepass.NewAnalyses(nil), m)
 			if len(c.Choices) != 1 {
 				t.Fatalf("got %d kept choices, want 1: %v", len(c.Choices), c.Choices)
 			}
 			for _, k := range c.Choices {
-				if k.UTF8 != tc.utf8 || k.UTF16 != tc.utf16 {
-					t.Errorf("the choice keeps %d bytes and %d UTF-16 units, want %d and %d", k.UTF8, k.UTF16, tc.utf8, tc.utf16)
+				if k.KeepUTF8 != tc.utf8 || k.KeepUTF16 != tc.utf16 {
+					t.Errorf("the choice keeps %d bytes and %d UTF-16 units, want %d and %d", k.KeepUTF8, k.KeepUTF16, tc.utf8, tc.utf16)
 				}
 			}
 		})
 	}
+}
+
+// TestCommitCopies checks the verdicts on the copies of a repetition in the executed module: a
+// twin is a rule of its own, so the copy of xs:item* in the twin of r, called under an optional, is
+// refused while the copy in r is a site, and the report refuses the repetition; a scan that
+// replaces a commit site is one.
+func TestCommitCopies(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name, src string
+		// sites and refused count the copies of the repetition at line:col in the module.
+		pos            ast.Pos
+		sites, refused int
+		report         string
+	}{
+		{"twin", copiesSrcs["twin"], ast.Pos{Line: 3, Col: 13}, 1, 1, "condition 2"},
+		{"scan", copiesSrcs["scan"], ast.Pos{Line: 2, Col: 32}, 1, 0, "site"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			g, err := parser.Parse(tc.src)
+			if err != nil {
+				t.Fatal(err)
+			}
+			res, err := frontend.RunDefault(g, checkfacts.Source{}, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			m, err := Executed(res, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			c := corepass.CommitsOf(corepass.NewAnalyses(nil), m)
+			sites, refused, scans := 0, 0, 0
+			for _, r := range m.Rules {
+				if r == nil {
+					continue
+				}
+				core.Walk(r.Body, func(x core.Node) {
+					e, ok := m.Origin.Of(x).(*ast.Repeat)
+					if !ok || e.Diagnostic().Line != tc.pos.Line || e.Diagnostic().Col != tc.pos.Col {
+						return
+					}
+					if _, ok := x.(*core.Scan); ok {
+						scans++
+					}
+					if _, ok := c.Sites[x]; ok {
+						sites++
+					}
+					if _, ok := c.Refused[x]; ok {
+						refused++
+					}
+				})
+			}
+			if sites != tc.sites || refused != tc.refused {
+				t.Errorf("%d copies are sites and %d refused, want %d and %d", sites, refused, tc.sites, tc.refused)
+			}
+			if tc.name == "scan" && scans != 1 {
+				t.Errorf("%d scans, want 1", scans)
+			}
+			got := verdicts(t, tc.src)
+			for k, v := range got {
+				if strings.HasSuffix(k, fmt.Sprintf("@%d:%d", tc.pos.Line, tc.pos.Col)) {
+					if !strings.HasPrefix(v, tc.report) {
+						t.Errorf("%s = %q, want a verdict that starts with %q", k, v, tc.report)
+					}
+					return
+				}
+			}
+			t.Errorf("no verdict at %d:%d: %v", tc.pos.Line, tc.pos.Col, got)
+		})
+	}
+}
+
+// TestCommitScanSiteRepeats probes the scan sites that stay repetitions in the executed module: a
+// scan site that builds a value, and every scan site when the pass scans is off. In
+// main = (h "!")? (h "?")? h rest with h = cs:[a-z]*, the walks of the two optionals make the site
+// hot, so on 20 letters and ";" the third walk looks up the record of its start at its T-th
+// character: the repetition is a commit site, whose commit points must wait for that lookup
+// (record 088, Analysed module).
+func TestCommitScanSiteRepeats(t *testing.T) {
+	t.Parallel()
+	src := "@start\nrule main = (h \"!\")? (h \"?\")? h rest\nrule h = cs:[a-z]*\nrule rest = .*"
+	for _, tc := range []struct {
+		name     string
+		settings []string
+	}{{"scans on", nil}, {"scans off", []string{corepass.PassScans}}} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			g, err := parser.Parse(src)
+			if err != nil {
+				t.Fatal(err)
+			}
+			res, err := frontend.RunDefault(g, checkfacts.Source{}, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			settings, err := pass.Settings{}.Without(tc.settings...)
+			if err != nil {
+				t.Fatal(err)
+			}
+			m, err := executed(res, nil, settings)
+			if err != nil {
+				t.Fatal(err)
+			}
+			c := corepass.CommitsOf(corepass.NewAnalyses(nil), m)
+			found := false
+			for _, r := range m.Rules {
+				if r == nil || r.Name != "h" {
+					continue
+				}
+				core.Walk(r.Body, func(x core.Node) {
+					if n, ok := x.(*core.Repeat); ok && n.ScanSite != 0 {
+						if _, site := c.Sites[n]; site {
+							found = true
+						}
+					}
+				})
+			}
+			if !found {
+				t.Errorf("no repetition of h with a scan site is a commit site\n%s", printed(m))
+			}
+		})
+	}
+}
+
+func printed(m *core.Module) string {
+	var b strings.Builder
+	corepass.Print(&b, m)
+	return b.String()
 }
