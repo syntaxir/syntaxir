@@ -128,6 +128,9 @@ type Input struct {
 	// ReaderCall distinguishes buffered reader execution from VM execution.
 	ReaderCall   bool
 	readerResult error // most recent caller Read result, before bufio defers its error
+	// readerEnded records that the reader has returned io.EOF, which a Peek of the bufio.Reader
+	// consumes: the bytes it still holds are decided, and no read follows.
+	readerEnded bool
 	// Src is the whole input as a string (unused for streams). If SrcOK, text returns substrings
 	// of src without building new strings. In code points, offs[i] is the byte offset of position i
 	// (its length is the number of characters + 1); it is built when text first needs it, which a
@@ -468,7 +471,7 @@ func (in *Input) read() {
 	if in.Unit == input.Bytes {
 		b, err = in.Reader.ReadByte()
 	} else {
-		r, _, err = in.Reader.ReadRune()
+		r, err = in.readRune()
 	}
 	in.ReaderCall = false
 	if err != nil && err != io.EOF {
@@ -486,6 +489,32 @@ func (in *Input) read() {
 	} else {
 		in.In = append(in.In, r)
 	}
+}
+
+// readRune decodes the next character of the reader. It reads more of the reader only while the
+// bytes that it holds are not a whole character, as ReadRune does, but a reader that fails before
+// they are complete ends the parse with its error, where ReadRune would decode them as invalid
+// UTF-8 and defer the error: those bytes may start a character that the failure cut, and deciding
+// it needs the input after them (spec/runtime/parsing.md#reader-input). At the end of the input the
+// bytes are decided, and decode as they are. It makes the reader calls that ReadRune makes, and no
+// more after the end.
+func (in *Input) readRune() (rune, error) {
+	b, _ := in.Reader.Peek(min(in.Reader.Buffered(), utf8.UTFMax)) // no read: within the buffer
+	for !in.readerEnded && !utf8.FullRune(b) {
+		more, err := in.Reader.Peek(len(b) + 1)
+		if err == io.EOF {
+			in.readerEnded = true
+		} else if err != nil {
+			return 0, err
+		}
+		b = more
+	}
+	if len(b) == 0 {
+		return 0, io.EOF
+	}
+	r, size := utf8.DecodeRune(b)
+	_, _ = in.Reader.Discard(size)
+	return r, nil
 }
 
 // Decode returns the character at position i, its size (in units), and the end of the examined
