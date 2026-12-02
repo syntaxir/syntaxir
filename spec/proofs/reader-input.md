@@ -66,11 +66,19 @@ of them, or a form whose evaluation the proof covers as follows.
 - A repetition marked as a run site (`Repeat.Run`) or a scan site
   (`Repeat.ScanSite`, `Scan.Site`) is that repetition; its walks keep records
   of the positions they visited, which change no result and are taken only by
-  a walk that reaches their position (Run Sites and Scan Sites of the
-  parsing specification). In a reader parse a walk drops the slot marks and
-  records below the base instead of storing them, as a stream does. The
-  skip-run sites (`Repeat.Site`) lie in the skip expressions of `#recover`,
-  which no committed path enters.
+  a walk that reaches their position (Run Sites and Scan Sites of the parsing
+  specification). In a reader parse a walk drops the slot marks and records
+  below the base instead of storing them, as a stream does. The skip-run sites
+  (`Repeat.Site`) lie in the skip expressions of `#recover`, which no
+  committed path enters. A walk of a hot scan site, a scan or a repetition
+  with `Repeat.ScanSite`, looks up the record of its start once it has matched
+  $T$ characters, and makes no commit point before that lookup: a scan-site
+  repetition that is a commit site has its commit points at the iteration ends
+  at which it has reached both its minimum and $T$ iterations, and a walk of a
+  site that is not hot, which looks up nothing, at those at which it has
+  reached its minimum. Each is still an iteration end at which (M) holds.
+  Whether the site is hot is fixed for the walk, since its element calls
+  nothing, so no other walk of the site ends during it.
 
 A form that a later pass introduces, and that this list does not cover, is not
 a path node, has no first terminal and counts as every character, so the
@@ -310,21 +318,22 @@ the base, instead of storing them, changes neither the result nor the units of
 the parse, and nothing is stored below the base except at an anchor.
 
 *Proof.* A walk looks up the slot of its current position, which it has
-reached by its own iterations, and a scan of a hot scan site looks up the
-record of its start once it has matched $T$ characters. Take a walk that looks
-up a record after $c$. If it starts after $c$, then by Lemma 4 it starts at an
-offset of at least $c$, so every position it looks up is at least $c$: the
-only evaluations after $c$ that start below $c$ are the later alternatives of
-a choice on the committed path, which fail at their first terminals without
-reaching a repetition (Lemma 3). If it is in progress at $c$, its current
-position after $c$ is at least $c$, and the start that a scan looks up is
-below $c$ only if $c$ is a commit point of the scan itself before its first
-$T$ characters, which the Setting excludes, or a commit point of another site,
-which a scan, calling no rule, never contains. So no walk takes a record below
-$c$. A record that no walk takes changes no unit, and records change no
-result. The memo entries and bits of first evaluation that committed calls and
-later alternatives store or look up below $c$ lie at the anchors of their
-frames and choices. $\square$
+reached by its own iterations, and a walk of a hot scan site, a scan or a
+scan-site repetition, looks up the record of its start once it has matched $T$
+characters. Take a walk that looks up a record after $c$. If it starts after
+$c$, then by Lemma 4 it starts at an offset of at least $c$, so every position
+it looks up is at least $c$: the only evaluations after $c$ that start below
+$c$ are the later alternatives of a choice on the committed path, which fail
+at their first terminals without reaching a repetition (Lemma 3). If it is in
+progress at $c$, its current position after $c$ is at least $c$, and the start
+that a walk of a scan site looks up is below $c$ only if $c$ is a commit point
+of that walk before its $T$-th character, which the Setting excludes for both
+forms, or a commit point of another site, which a walk of a scan site, whose
+element calls no rule, never contains. A walk of a run site looks up only
+positions it reaches. So no walk takes a record below $c$. A record that no
+walk takes changes no unit, and records change no result. The memo entries and
+bits of first evaluation that committed calls and later alternatives store or
+look up below $c$ lie at the anchors of their frames and choices. $\square$
 
 ## Lemma 5 (No Text Begins Before a Commit Point)
 
