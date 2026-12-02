@@ -50,6 +50,8 @@ var mechanisms = []Mechanism{
 		Scope: "Scopes without captures", Partial: Engines | Generated},
 	{ID: "A280", Title: "Typed Chunk Growth", Page: "A280-typed-chunk-growth.md",
 		Scope: "Typed Go output", Full: On(BackendTypedGo)},
+	{ID: "A290", Title: "Reader Commit Points", Page: "A290-reader-commit-points.md",
+		Scope: "Parses from readers of grammars with commit sites", Partial: On(BackendRecursiveVM, BackendIterativeVM)},
 	{ID: "A300", Title: "Spanless Typed Values", Page: "A300-spanless-typed-values.md",
 		Scope: "Typed Go output", Full: On(BackendTypedGo)},
 	{ID: "A310", Title: "Direct Capture Actions", Page: "A310-direct-capture-actions.md",

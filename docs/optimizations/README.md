@@ -47,6 +47,7 @@ A backend cell is `✓` where the mechanism acts on every parser of the backend,
 | [A260](mechanisms/A260-typed-list-slabs.md) | Typed List Slabs | Typed Go output | — | — | — | — | — | ✓ | — | `typed-list-slabs` |
 | [A270](mechanisms/A270-shared-empty-capture-frame.md) | Shared Empty Capture Frame | Scopes without captures | Partial | Partial | Partial | Partial | Partial | Partial | Partial | `empty-scopes` |
 | [A280](mechanisms/A280-typed-chunk-growth.md) | Typed Chunk Growth | Typed Go output | — | — | — | — | — | ✓ | — | `typed-chunk-growth` |
+| [A290](mechanisms/A290-reader-commit-points.md) | Reader Commit Points | Parses from readers of grammars with commit sites | — | Partial | Partial | — | — | — | — | `reader-commits` |
 | [A300](mechanisms/A300-spanless-typed-values.md) | Spanless Typed Values | Typed Go output | — | — | — | — | — | ✓ | — | `spanless-values` |
 | [A310](mechanisms/A310-direct-capture-actions.md) | Direct Capture Actions | Rule actions that return one of their captures | ✓ | ✓ | ✓ | — | — | — | — | `sxir_reference_action_direct` (reference) |
 | [A320](mechanisms/A320-struct-literal-field-lowering.md) | Struct-Literal Field Lowering | Fields of struct literals in action programs | ✓ | ✓ | ✓ | — | — | — | — | `fused-fields` |
@@ -109,6 +110,7 @@ The settings are the same-source controls of the optimizations: the flags of `-o
 | `dispatch` | M010 | pass | adopted (speed, memory, size) | recursive VM, iterative VM, Go Node, Go recognizer, typed Go, TypeScript | [141](logs/141-dispatch-of-kept-guards.md) |
 | `guards` | M010 | pass | adopted (speed, memory, size) | closure, recursive VM, iterative VM, Go Node, Go recognizer, typed Go, TypeScript | [136](logs/136-measured-effect-of-the-generation-flags.md) |
 | `outline` | G220 | pass | adopted (speed, memory, size) | TypeScript | [146](logs/146-outlined-typescript-nodes.md) |
+| `reader-commits` | A290 | pass | experiment | recursive VM, iterative VM | [172](logs/172-the-reader-commits-setting.md) |
 | `scans` | M040 | pass | adopted (speed, memory, size) | closure, recursive VM, iterative VM, Go Node, Go recognizer, typed Go, TypeScript | [136](logs/136-measured-effect-of-the-generation-flags.md) |
 | `trivia-guards` | M010 | pass | adopted (speed, memory, size) | closure, recursive VM, iterative VM, Go Node, Go recognizer, typed Go, TypeScript | [169](logs/169-the-trivia-guards-setting.md) |
 | `concat-fusion` | E060 | action pass | adopted (speed, memory, size) | closure, recursive VM, iterative VM, Go Node, Go recognizer, typed Go, TypeScript | [159](logs/159-the-concat-fusion-setting.md) |

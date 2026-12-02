@@ -85,8 +85,62 @@ func init() {
 			if err != nil {
 				return err
 			}
-			s.emit(bytecode.FlowInstr{Op: bytecode.FlowCall, Dst: dst, Imm: x})
+			a, err := s.args(c.Args)
+			if err != nil {
+				return err
+			}
+			op := bytecode.FlowCall
+			if len(a) > 0 {
+				op = bytecode.FlowCallIf // a committed call with its guard
+			}
+			s.emit(bytecode.FlowInstr{Op: op, Dst: dst, Args: a, Imm: x})
 			return nil
+		}},
+		{Op: flowpkg.OpCommit, Sel: func(s *flowSel, c *code.Call, dst []int) error {
+			a, err := s.args(c.Args)
+			if err != nil {
+				return err
+			}
+			switch len(a) {
+			case 0:
+				s.emit(bytecode.FlowInstr{Op: bytecode.FlowCommit})
+			case 1:
+				s.emit(bytecode.FlowInstr{Op: bytecode.FlowCommitIf, Args: a})
+			default:
+				return fmt.Errorf("flow.commit with %d guards", len(a))
+			}
+			return nil
+		}},
+		{Op: flowpkg.OpMinReached, Sel: func(s *flowSel, c *code.Call, dst []int) error {
+			// The pairs of a count and its least value: MINREACHED compares the first, and a
+			// MINREACHEDAND for each further pair adds its comparison to the result.
+			a, err := s.args(c.Args)
+			if err != nil {
+				return err
+			}
+			if len(a) == 0 || len(a)%2 != 0 {
+				return fmt.Errorf("flow.minReached with %d arguments", len(a))
+			}
+			d := -1
+			if len(dst) == 1 {
+				d = dst[0]
+			}
+			d = s.dst(d)
+			s.emit(bytecode.FlowInstr{Op: bytecode.FlowMinReached, Dst: []int{d}, Args: a[:2]})
+			for i := 2; i < len(a); i += 2 {
+				s.emit(bytecode.FlowInstr{Op: bytecode.FlowMinReachedAnd, Dst: []int{d}, Args: []int{d, a[i], a[i+1]}})
+			}
+			return nil
+		}},
+		{Op: flowpkg.OpScanHot, Sel: func(s *flowSel, c *code.Call, dst []int) error {
+			return s.op(bytecode.FlowScanHot, c, dst, int(c.Imm.(prim.Site)))
+		}},
+		{Op: flowpkg.OpAnchor, Sel: func(s *flowSel, c *code.Call, dst []int) error {
+			k := c.Imm.(prim.Keep)
+			return s.op(bytecode.FlowAnchor, c, dst, bytecode.FlowKeepOf{UTF8: k.UTF8, UTF16: k.UTF16})
+		}},
+		{Op: flowpkg.OpUnanchor, Sel: func(s *flowSel, c *code.Call, dst []int) error {
+			return s.op(bytecode.FlowUnanchor, c, dst, nil)
 		}},
 		{Op: flowpkg.OpStep, Sel: func(s *flowSel, c *code.Call, dst []int) error {
 			// The step of the innermost loop, whose register holds the position of its last step.
@@ -445,7 +499,7 @@ func (s *flowSel) ruleCallOf(c *code.Call) (bytecode.FlowCallOf, error) {
 	if want, got := s.c.core.Rules[x.Rule].Name, s.c.ruleName(x.Rule); want != got {
 		return bytecode.FlowCallOf{}, fmt.Errorf("rule %d is %s in the Core IR and %s in the module", x.Rule, want, got)
 	}
-	return bytecode.FlowCallOf{Rule: x.Rule, Level: x.Level, Left: x.Left}, nil
+	return bytecode.FlowCallOf{Rule: x.Rule, Level: x.Level, Left: x.Left, Commit: x.Commit}, nil
 }
 
 // litOf returns the immediate of the literal lit. Its operands are interned in a fixed order:
