@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -251,5 +252,46 @@ func TestLintClassify(t *testing.T) {
 	}
 	if c := doc.Classification; c == nil || c.Class != "exponential" || strings.Contains(out, "\"degree\"") {
 		t.Errorf("exponential: got %+v\n%s", doc.Classification, out)
+	}
+}
+
+// TestLintCommits checks the commit-site report of a corpus grammar, in text and in JSON: the
+// record repetition of the CSV grammar is a commit site, and the field repetition in a record is
+// not, since the line break after it can fail inside the records' repetition.
+func TestLintCommits(t *testing.T) {
+	csv := filepath.Join("..", "..", "testdata", "grammars", "csv", "csv.sxir")
+	out, err := runCLI(t, "", "lint", "-g", csv, "-commits")
+	if err != nil {
+		t.Fatalf("text: %v\n%s", err, out)
+	}
+	for _, want := range []string{
+		csv + ": 1 of 8 repetitions are commit sites: a parse from a reader drops the input before their commit points\n",
+		"\tsite: " + csv + ":16:34: rule main\n",
+		"\tnot a site: " + csv + ":21:26: rule record: condition 2: an item after it can fail, under an optional or a repetition\n",
+		"\t... and 6 repetitions in rules that never run in a committed frame\n",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("text: missing %q in\n%s", want, out)
+		}
+	}
+	out, err = runCLI(t, "", "lint", "-g", csv, "-commits", "-f", "json")
+	if err != nil {
+		t.Fatalf("json: %v\n%s", err, out)
+	}
+	var doc lintOutput
+	if err := json.Unmarshal([]byte(out), &doc); err != nil {
+		t.Fatalf("json: %v\n%s", err, out)
+	}
+	c := doc.Commits
+	if c == nil || !slices.Equal(c.Starts, []string{"main"}) || len(c.Sites) != 1 || len(c.Refused) != 7 {
+		t.Fatalf("json: commits = %+v", c)
+	}
+	if s := c.Sites[0]; s != (lintCommit{Line: 16, Col: 34, Rule: "main"}) {
+		t.Errorf("json: site = %+v", s)
+	}
+	// Without -commits there is no report.
+	out, err = runCLI(t, "", "lint", "-g", csv, "-f", "json")
+	if err != nil || strings.Contains(out, "\"commits\"") {
+		t.Errorf("without -commits: %v\n%s", err, out)
 	}
 }
