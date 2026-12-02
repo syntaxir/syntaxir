@@ -4,6 +4,7 @@
 - **Date**: 2026-12-01
 - **Mechanisms**: [G230](../mechanisms/G230-lazy-input-count.md)
 - **Flags**: `lazy-input-count`
+- **Reference controls**: `sxir_reference_eager_input_count`
 - **Decides**: `lazy-input-count` adopted
 
 ## Problem and Mechanism
@@ -17,17 +18,30 @@ The setting `lazy-input-count` starts such a parse with the budget of a lower bo
 ⌈L/4⌉ for L bytes, and counts the input once when the units pass that budget
 ([lazy input count](../mechanisms/G230-lazy-input-count.md)). Off, the parser counts it before the parse.
 
+The engines decode a string before the parse and know its length. A reader parse of a source with a
+size does not: it reads the source as the parse demands it, and an exact count before the parse
+would read the whole source once more. The engines start such a parse in code points under the
+default budget with the budget of the same lower bound and count the source when the units pass it.
+The engines take no settings from the pipeline: one runtime runs the parsers of every grammar, so
+the eager count is their reference control `sxir_reference_eager_input_count`, which counts the
+source before the parse.
+
 ## Reproduction
 
 ```sh
 go test -run 'TestLazyInputCount' ./pkg/runtime/libgo
 go test -run 'TestOptimizationDisabledUnits/(lazy-input-count|all)$' ./internal/backend/codegen/golang/print
 go test -tags sxir_long -run 'TestBackendClaims$/lazy-input-count' ./internal/testing/opttest
+go test -run 'TestReader(LazyCount|DefaultBudget)' ./internal/runtime/engine
+hack/test-reference-tags.sh sxir_reference_eager_input_count
 ```
 
 The library test runs inputs whose units straddle the budget of the lower bound and of the exact
 count, in each unit, and checks that the decision and the limit error are those of the exact
-budget, with the count made at most once.
+budget, with the count made at most once. The engine tests check that a reader parse that fails at
+its first byte reads only what it demands, and that one whose units pass the bound counts its source
+and decides as the string parse; the transcript of the reference control compares both forms on
+the reader witness.
 
 ## Axes Measured
 

@@ -59,7 +59,7 @@ A backend cell is `✓` where the mechanism acts on every parser of the backend,
 | [G115](mechanisms/G115-ascii-code-point-preparation.md) | ASCII Code-Point Preparation | Preparation of code-point input that is all ASCII | Partial | Partial | Partial | — | — | — | — | `sxir_reference_ascii_preparation` (reference) |
 | [G130](mechanisms/G130-generated-literal-sharing.md) | Generated Literal Sharing | Generated parsers with equal literals; TypeScript as an opt-in | — | — | — | Partial | Partial | Partial | Partial | `literal-sharing`, `ts-literal-sharing` |
 | [G220](mechanisms/G220-outlined-typescript-nodes.md) | Outlined TypeScript Nodes | Large and repeated nodes of TypeScript Node and recognizer tables | — | — | — | — | — | — | Partial | `outline` |
-| [G230](mechanisms/G230-lazy-input-count.md) | Lazy Input Count | Default compute budget of a parse in code points | — | — | — | Partial | Partial | Partial | — | `lazy-input-count` |
+| [G230](mechanisms/G230-lazy-input-count.md) | Lazy Input Count | Default compute budget of a parse in code points | Partial | Partial | Partial | Partial | Partial | Partial | — | `lazy-input-count`, `sxir_reference_eager_input_count` (reference) |
 | [G240](mechanisms/G240-typescript-exec-forms.md) | Compact TypeScript Exec Forms | Expectation merges and tested calls in TypeScript | — | — | — | — | — | — | Partial | `ts-merged-records`, `ts-tested-inits` |
 | [G250](mechanisms/G250-used-library-features.md) | Library of the Used Features | Generated parsers with an embedded library | — | — | — | Partial | Partial | Partial | Partial | `used-features` |
 | [G260](mechanisms/G260-ordinary-vm-modules.md) | Ordinary VM Modules | The parses of the VMs outside Documents that observe no rule call | — | ✓ | ✓ | — | — | — | — | `ordinary-modules` |
@@ -160,6 +160,7 @@ A reference control is a build tag that builds the parser without the mechanism,
 | `sxir_reference_stream_stack` | A240 | recursive VM, iterative VM | [089](logs/089-isolate-stream-prefixes-and-batch-scratch-cleanup.md) |
 | `sxir_reference_input_preparation` | G110 | closure, recursive VM, iterative VM, TypeScript | [040](logs/040-one-pass-to-prepare-code-point-input-in-generated-parsers.md) |
 | `sxir_reference_ascii_preparation` | G115 | closure, recursive VM, iterative VM | [167](logs/167-ascii-code-point-preparation.md) |
+| `sxir_reference_eager_input_count` | G230 | closure, recursive VM, iterative VM | [171](logs/171-the-lazy-input-count-setting.md) |
 | `sxir_reference_vm_fusion` | G270 | recursive VM, iterative VM | [180](logs/180-fused-vm-instructions.md) |
 | `sxir_reference_vm_unchecked_registers` | G280 | recursive VM, iterative VM | [181](logs/181-unchecked-vm-register-access.md) |
 | `sxir_reference_class_masks` | M020 | recursive VM, iterative VM | [156](logs/156-the-class-forms-setting.md) |

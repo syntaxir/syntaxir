@@ -36,20 +36,45 @@ import (
 
 // A Witness is a case that a reference control names (pass.ReferenceControl.Witnesses): a grammar with
 // inputs, parsed and recognized from scratch, a stream, whose inputs are read in chunks of several
-// sizes, or a Document session, whose edits and parses run on a Document.
+// sizes, a reader parse, whose inputs are read from a source with a size and a reader of chunks, or
+// a Document session, whose edits and parses run on a Document.
 type Witness struct {
 	Name     string
 	Case     codegentest.Case
 	Stream   bool
+	Reader   bool
 	Document *codegentest.DocumentSession
 }
 
-// streamPrefix and documentPrefix begin the names of the witnesses that are streams and Document
-// sessions; the other witnesses are the cases of the backend-claims corpus (opttest.Corpus).
+// streamPrefix, readerPrefix and documentPrefix begin the names of the witnesses that are streams,
+// reader parses and Document sessions; the other witnesses are the cases of the backend-claims corpus
+// (opttest.Corpus).
 const (
 	streamPrefix   = "stream "
+	readerPrefix   = "reader "
 	documentPrefix = "document "
 )
+
+// readers are the reader witnesses: records whose first costs more than the default budget of its
+// input up to its end, so that the budget of a lower bound of the code points of the whole input
+// does not hold it and the parse counts them, after an input that fails at its first byte and one
+// within the floor of the budget.
+var readers = []codegentest.Case{
+	{Name: "costly records", Src: `rule main = ^^ header items:record* $$
+rule header = "#records\n"
+rule record = ^ ([a-z] &mid)* "\n"
+rule mid = ([a-z] &([a-z] #repeat(0, 1000000))) #repeat(0, 1000000)`, Inputs: costlyRecords()},
+}
+
+// costlyRecords returns the inputs of the reader witness of costly records.
+func costlyRecords() []string {
+	head := "#records\n" + strings.Repeat("a", 300) + "\n"
+	ins := []string{"b" + strings.Repeat("é", 2000), "#records\nab\n"}
+	for _, n := range []int{1000, 2000, 4000} {
+		ins = append(ins, head+strings.Repeat("k\n", n), head+strings.Repeat("é\n", n))
+	}
+	return ins
+}
 
 // streams are the stream witnesses: records, with a line that fails and one that recovers, the
 // text of a head read after the stream, and a start rule whose action a stream does not evaluate.
@@ -71,6 +96,13 @@ func Lookup(name string) (Witness, bool) {
 			return Witness{}, false
 		}
 		return Witness{Name: name, Case: streams[i], Stream: true}, true
+	}
+	if s, ok := strings.CutPrefix(name, readerPrefix); ok {
+		i := slices.IndexFunc(readers, func(c codegentest.Case) bool { return c.Name == s })
+		if i < 0 {
+			return Witness{}, false
+		}
+		return Witness{Name: name, Case: readers[i], Reader: true}, true
 	}
 	if s, ok := strings.CutPrefix(name, documentPrefix); ok {
 		i := slices.IndexFunc(codegentest.DocumentSessions, func(d codegentest.DocumentSession) bool { return d.Name == s })
@@ -174,7 +206,7 @@ func Results(t *testing.T, rc pass.ReferenceControl) string {
 	for _, name := range rc.Witnesses {
 		w, ok := Lookup(name)
 		if !ok {
-			t.Fatalf("reference control %s: the witness %q is not a case of the corpus, a stream or a Document session", rc.Tag, name)
+			t.Fatalf("reference control %s: the witness %q is not a case of the corpus, a stream, a reader parse or a Document session", rc.Tag, name)
 		}
 		for _, be := range engineBackends {
 			if rc.Backends.Has(be.backend) {
@@ -220,6 +252,17 @@ func engineResults(t *testing.T, b *strings.Builder, w Witness, name string, be 
 	for _, in := range w.Case.Inputs {
 		for _, u := range units {
 			at := fmt.Sprintf("%s | %s | %s | %q", w.Name, name, u.name, in)
+			if w.Reader {
+				var spent uint64
+				o := engine.ParseOptions{Unit: u.unit, Backend: be, Expectations: true, ComputeReport: &spent}
+				n, err := prog.ParseReaderAtWith("main", strings.NewReader(in), int64(len(in)), o)
+				fmt.Fprintf(b, "%s | reader at | %s units %d\n", at, codegentest.ResultJSON(n, err), spent)
+				for _, size := range streamChunks {
+					n, err := prog.ParseReaderWith("main", chunked(in, size), o)
+					fmt.Fprintf(b, "%s | reader %d | %s units %d\n", at, size, codegentest.ResultJSON(n, err), spent)
+				}
+				continue
+			}
 			if w.Stream {
 				for _, size := range streamChunks {
 					var spent uint64

@@ -74,15 +74,15 @@ func TestReferenceTranscript(t *testing.T) {
 	}
 }
 
-// Every witness of every reference control is a case of the corpus, a stream or a Document session,
-// and a stream witness has a #stream repetition.
+// Every witness of every reference control is a case of the corpus, a stream, a reader parse or a
+// Document session, and a stream witness has a #stream repetition.
 func TestWitnesses(t *testing.T) {
 	for _, rc := range pass.ReferenceControls() {
 		for _, name := range rc.Witnesses {
 			w, ok := reftest.Lookup(name)
 			switch {
 			case !ok:
-				t.Errorf("reference control %s: the witness %q is not a case of the corpus, a stream or a Document session", rc.Tag, name)
+				t.Errorf("reference control %s: the witness %q is not a case of the corpus, a stream, a reader parse or a Document session", rc.Tag, name)
 			case w.Stream && !strings.Contains(w.Case.Src, "#stream"):
 				t.Errorf("reference control %s: the stream witness %q has no #stream repetition", rc.Tag, name)
 			case w.Document == nil && len(w.Case.Inputs) == 0:
@@ -90,7 +90,7 @@ func TestWitnesses(t *testing.T) {
 			}
 		}
 	}
-	for _, name := range []string{"stream nothing", "document nothing", "nothing"} {
+	for _, name := range []string{"stream nothing", "reader nothing", "document nothing", "nothing"} {
 		if _, ok := reftest.Lookup(name); ok {
 			t.Errorf("%q is a witness", name)
 		}

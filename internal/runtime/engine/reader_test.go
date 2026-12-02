@@ -12,6 +12,7 @@ import (
 	"testing/iotest"
 
 	"syntaxir.dev/sxir/internal/runtime/limits"
+	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/pkg/runtime"
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
@@ -331,6 +332,41 @@ func TestReaderErrorInCharacter(t *testing.T) {
 					t.Errorf("stream of %q, then the error (with the data %v): %d elements, %v", chunks, withData, elements, err)
 				}
 			}
+		}
+	})
+}
+
+// countingReaderAt counts the bytes that reads of a source with a size return.
+type countingReaderAt struct {
+	r    io.ReaderAt
+	read int64
+}
+
+func (c *countingReaderAt) ReadAt(b []byte, off int64) (int, error) {
+	n, err := c.r.ReadAt(b, off)
+	c.read += int64(n)
+	return n, err
+}
+
+// TestReaderLazyCount checks that a source with a size in code points under the default budget is
+// counted only when the units of the parse pass the budget of a lower bound of its code points: a
+// parse that fails at its first byte reads only the bytes that it demands, while the reference build
+// (state.LazyInputCount off) counts the whole source first. TestReaderDefaultBudget checks a parse
+// that passes the bound and counts.
+func TestReaderLazyCount(t *testing.T) {
+	t.Parallel()
+	prog := mustCompile(t, `rule main = "a"* $$`)
+	in := "b" + strings.Repeat("é", 1<<20)
+	readerVariants(t, func(t *testing.T, o ParseOptions) {
+		src := &countingReaderAt{r: strings.NewReader(in)}
+		_, err := prog.ParseReaderAtWith("main", src, int64(len(in)), o)
+		var se *value.SyntaxError
+		if !errors.As(err, &se) {
+			t.Fatalf("want a syntax error, got %v", err)
+		}
+		counted := o.Unit == sxirinput.CodePoints && !state.LazyInputCount
+		if whole := src.read >= int64(len(in)); whole != counted {
+			t.Errorf("read %d of %d bytes; the whole source counted: %v, want %v", src.read, len(in), whole, counted)
 		}
 	})
 }

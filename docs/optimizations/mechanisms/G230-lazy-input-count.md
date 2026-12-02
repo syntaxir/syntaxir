@@ -3,11 +3,12 @@
 
 - **Classification**: optimization ([design record 080](../../design/records/080-optimization-management.md))
 - **Path scope**: Default compute budget of a parse in code points
-- **An eligible subset, named under Scope, of**: Go Node, Go recognizer, typed Go
+- **An eligible subset, named under Scope, of**: closure, recursive VM, iterative VM, Go Node, Go recognizer, typed Go
 
 | Control | Kind | Default | Profiles | State | Backends | Record |
 |:--|:--|:--|:--|:--|:--|:--|
 | `lazy-input-count` | setting (printer) | on | speed on, memory on, size on | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go | [171](../logs/171-the-lazy-input-count-setting.md) |
+| `sxir_reference_eager_input_count` | reference build tag | — | — | — | closure, recursive VM, iterative VM | [171](../logs/171-the-lazy-input-count-setting.md) |
 <!-- /generated:facts -->
 
 The default compute budget of a parse depends on the length of its input in its position unit. A
@@ -30,14 +31,19 @@ more than that.
 
 ## Scope
 
-Generated Go parses in code points under the default compute budget, with limit controls. A parse
-in the `Bytes` unit knows its length; an explicit compute limit or a parser without limit controls
-needs none. The engines and TypeScript decode the input before the parse and know its length.
+Generated Go parses in code points under the default compute budget, with limit controls, of a string
+or of a source with a size, and the engines' parses of a source with a size in code points under the
+default budget. A parse in the `Bytes` unit knows its length; an explicit compute limit or a parser
+without limit controls needs none. The engines and TypeScript decode a string before the parse and
+know its length. A reader of chunks has no length before its end and takes the budget of the
+furthest position that the parse demands.
 
 ## Controls and Measurements
 
 `lazy-input-count` off makes the parser declare that it counts the code points of its input before
-the parse and starts with the exact default budget. The decision is one for the parser. Record 171 holds the measurements.
+the parse and starts with the exact default budget. The decision is one for the parser. The engines
+take no settings from the pipeline; their reference build `sxir_reference_eager_input_count` counts a
+source with a size before the parse. Record 171 holds the measurements.
 
 ## Evidence and Implementation
 
@@ -45,7 +51,8 @@ Record [171](../logs/171-the-lazy-input-count-setting.md) introduces the setting
 [design record 088](../../design/records/088-utf8-input-in-place.md).
 
 The Go printer declares the eager count in the parser's grammar; the counter of logical units in the
-Go library makes the count at its check.
+Go library makes the count at its check. In the engines the budget control of the parse holds the
+count and makes it at the check that finds the units past the limit.
 
 Related mechanisms: [Direct Code-Point Access](M080-direct-code-point-access.md).
 
