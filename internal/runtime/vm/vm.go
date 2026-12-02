@@ -180,7 +180,12 @@ func buildVMProgram(m *bytecode.Module, actionExprs []*state.ActionProgram, f st
 			r.Value = func(p *state.Parser, v *value.Node, start int) *value.Node { return flowShapeTuple(p, x, v, start) }
 		default:
 			sh := flowShaper(*x)
-			r.Value = func(_ *state.Parser, v *value.Node, _ int) *value.Node { return sh.One(v) }
+			r.Value = func(_ *state.Parser, v *value.Node, _ int) *value.Node {
+				if x, ok := sh.OneFlat(v); ok {
+					return x
+				}
+				return sh.One(v)
+			}
 		}
 		if ri.Action >= 0 {
 			r.Act = vm.actionExprs[ri.Action].Eval
@@ -262,7 +267,12 @@ func (vm *Program) line(l *bytecode.LineInfo) *state.OperatorsRuleLine {
 		pl.Value = func(p *state.Parser, v *value.Node, start int) *value.Node { return flowShapeTuple(p, x, v, start) }
 	} else {
 		sh := flowShaper(x)
-		pl.Value = func(_ *state.Parser, v *value.Node, _ int) *value.Node { return sh.One(v) }
+		pl.Value = func(_ *state.Parser, v *value.Node, _ int) *value.Node {
+			if x, ok := sh.OneFlat(v); ok {
+				return x
+			}
+			return sh.One(v)
+		}
 	}
 	if l.Action >= 0 {
 		pl.Act = vm.actionExprs[l.Action].Eval

@@ -1057,7 +1057,12 @@ func scopeValueOf(s ir.Shape) func(p *state.Parser, v *value.Node, start int) *v
 	if s.Tuple {
 		return func(p *state.Parser, v *value.Node, start int) *value.Node { return state.ShapeTuple(p, sh, v, start) }
 	}
-	return func(_ *state.Parser, v *value.Node, _ int) *value.Node { return sh.One(v) }
+	return func(_ *state.Parser, v *value.Node, _ int) *value.Node {
+		if x, ok := sh.OneFlat(v); ok {
+			return x
+		}
+		return sh.One(v)
+	}
 }
 
 // foldedRunes returns rs with state.FoldASCIIRune applied to each rune.

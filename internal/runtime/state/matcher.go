@@ -57,6 +57,9 @@ func ShapeTuple(p *Parser, s program.Shaper, v *value.Node, start int) *value.No
 func ShapeSingle(p *Parser, s program.Shaper, mode program.SingleMode, v *value.Node, start int) (*value.Node, bool) {
 	switch mode {
 	case program.SinglePass:
+		if x, ok := s.OneFlat(v); ok {
+			return x, true
+		}
 		return s.One(v), true
 	case program.SingleTuple:
 		return ShapeTuple(p, s, v, start), true

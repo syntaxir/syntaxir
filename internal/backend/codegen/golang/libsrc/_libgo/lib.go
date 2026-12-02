@@ -1623,8 +1623,22 @@ func (p *Parser) NewTerminalOrdinary(start int, text string) *sxirvalue.Node {
 
 // NewBranch returns the node of kind (valueimpl.SeqKind or valueimpl.ListKind) with children from start to the
 // current position, allocated like buildNode(Data{Kind: kind, ...}). It charges nothing, as buildNode.
+// It repeats the body of NewBranchOrdinary rather than calling it, as the call would take it over
+// the inlining budget.
 func (p *Parser) NewBranch(kind *valueimpl.Kind, start int, children []*sxirvalue.Node) *sxirvalue.Node {
-	return p.NewBranchOrdinary(kind, start, children)
+	if len(p.nodeSlab) == 0 {
+		p.nodeSlab = make([]sxirvalue.Node, nodeChunk)
+		p.memUsed += nodeChunk * nodeBytes
+		if p.Stream != nil {
+			p.Stream.nodeChunks++
+		}
+	}
+	n := &p.nodeSlab[0]
+	p.nodeSlab = p.nodeSlab[1:]
+	d := D(n)
+	*d = Data{Kind: kind, Start: int32(start), End: int32(p.Pos), Fresh: true, Mark: p.gen}
+	d.InitElems(children)
+	return n
 }
 
 // NewBranchOrdinary is NewBranch in an ordinary parse.

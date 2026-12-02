@@ -465,7 +465,11 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 			v, start := asNode(regs[in.Args[0]]), regs[in.Args[1]].(int)
 			switch x.Mode {
 			case int(program.SinglePass):
-				fr.set(in.Dst[0], flowShaper(x).One(v))
+				e, ok := flowShaper(x).OneFlat(v)
+				if !ok {
+					e = flowShaper(x).One(v)
+				}
+				fr.set(in.Dst[0], e)
 				fr.set(in.Dst[1], true)
 			case int(program.SingleTuple):
 				fr.set(in.Dst[0], flowShapeTuple(p, x, v, start))
@@ -480,7 +484,11 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 			if x.Tuple {
 				fr.set(in.Dst[0], flowShapeTuple(p, x, v, start))
 			} else {
-				fr.set(in.Dst[0], flowShaper(x).One(v))
+				e, ok := flowShaper(x).OneFlat(v)
+				if !ok {
+					e = flowShaper(x).One(v)
+				}
+				fr.set(in.Dst[0], e)
 			}
 		case bytecode.FlowSetCapture:
 			p.SetCapture(flowSlot(p, p.Frame, in.Imm.(int)), asNode(regs[in.Args[0]]))
@@ -510,7 +518,11 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 			v, start := asNode(regs[in.Args[0]]), regs[in.Args[1]].(int)
 			switch x.Mode {
 			case int(program.SinglePass):
-				v = flowShaper(x).One(v)
+				if e, ok := flowShaper(x).OneFlat(v); ok {
+					v = e
+				} else {
+					v = flowShaper(x).One(v)
+				}
 			case int(program.SingleTuple):
 				v = flowShapeTuple(p, x, v, start)
 			default:

@@ -23,13 +23,32 @@ type Shaper struct {
 	K      int  // the number of valued elements
 }
 
-// One returns the one element of the result v.
+// One returns the one element of the result v. It is not inlined, as a chunked list takes a call
+// to read; the engine, which calls it for every expression of its kind, inlines OneFlat and
+// calls One only when OneFlat reports a chunked list.
 func (s Shaper) One(v *value.Node) *value.Node {
-	if s.Elems {
-		if v == nil || nodes.D(v).Len() == 0 {
-			return nil
-		}
-		return nodes.D(v).Elem(0)
+	if x, ok := s.OneFlat(v); ok {
+		return x
 	}
-	return v
+	d := nodes.D(v)
+	if d.Len() == 0 {
+		return nil
+	}
+	return d.Elem(0)
+}
+
+// OneFlat is One for a v that holds no chunked list: ok is false when v holds one, and One must
+// read it.
+func (s Shaper) OneFlat(v *value.Node) (_ *value.Node, ok bool) {
+	if !s.Elems || v == nil {
+		return v, true
+	}
+	elems, ok := nodes.D(v).Flat()
+	if !ok {
+		return nil, false
+	}
+	if len(elems) == 0 {
+		return nil, true
+	}
+	return elems[0], true
 }
