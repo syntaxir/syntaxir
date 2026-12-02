@@ -238,19 +238,21 @@ The generator evaluates these predicates on the indentation it generated, but fe
 match the block's, so it seldom gets past the first line of a block and misses the rules that need more:
 
 ```bash
-sxir sample -g testdata/grammars/python/python.sxir -n 50 -seed 1 -coverage > /dev/null
+sxir sample -g testdata/grammars/python/python.sxir -n 50 -seed 3 -coverage > /dev/null
 ```
 
 ```text
-rules 122/336 (36%), alternatives 113/471 (24%)
-missed rule: stmt_sep (tried in 5 attempts: 3 accepted without it, 2 without a way to finish; most cuts in stmt_sep (0 by checks, 4661 by predicates), ws (4084 by checks, 156 by predicates), num_end (590 by checks, 0 by predicates); shortest input 2 bytes)
-missed rule: indented_block (tried in 1 attempt: 1 without a way to finish; most cuts in ws (2573 by checks, 59 by predicates), paren_named (0 by checks, 1661 by predicates), num_end (57 by checks, 0 by predicates); shortest input 5 bytes)
+rules 121/336 (36%), alternatives 115/471 (24%)
+missed rule: stmt_sep (tried in 4 attempts: 4 without a way to finish; most cuts in stmt_sep (0 by checks, 11984 by predicates), ws (24 by checks, 10 by predicates), idstart (28 by checks, 0 by predicates); shortest input 2 bytes)
+missed rule: indented_block (tried in 1 attempt: 1 without a way to finish; most cuts in ws (876 by checks, 55 by predicates), kw_nonlocal (4 by checks, 0 by predicates), indented_block (0 by checks, 1 by predicates); shortest input 5 bytes)
 ...
 unreachable: keyword
 ```
 
-The predicates of `stmt_sep` cut thousands of ways: they are the indentation comparisons. More inputs reach more
-(200 inputs cover 46% of the rules), but such a grammar is better tested with real inputs: the
+The predicates of `stmt_sep` cut thousands of ways: they are the indentation comparisons. How far the generator gets
+depends on the seed, since it must happen to try the indentation of the block: the same command with the seeds 1 to 6
+covers between 2% and 38% of the rules. More inputs reach more (200 inputs with seed 3 cover 49% of the rules), but
+such a grammar is better tested with real inputs: the
 tests of the ready-made parsers use the specifications and the reference implementations of their languages.
 
 With `-f json`, the report is the `coverage` member of the document. Coverage is measured on the way the generator
