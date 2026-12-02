@@ -706,6 +706,9 @@ train lands.
 
 1. **Chunked list in the Go value model** (separate landing). Every reader of lists goes through the accessors. The
    units, values, statistics and memory counts stay the same, and benchmarks of ordinary parses show no change.
+   Generated actions and the Exec IR operations `node.children` and `seq.items` still take the elements as a slice,
+   which they materialize from a chunked list. No parse builds a chunked list before stage 3, so this costs nothing
+   until then.
 2. **The analysis of element-wise occurrences** (separate landing). Its marks and their verifier, with tests of the
    rules on the grammars of the repository. No lowering reads the marks yet, so nothing that a parse observes changes.
 3. **Records as trees of parts, in the Go runtime** that the engine and generated Go share (separate landing). The
@@ -723,7 +726,9 @@ train lands.
 
      Evaluations of Rules already defines value-free bodies, lines and projections, so this builds on it without
      changing it.
-   - **Lowering and kept results** on the engine closure backend, both VMs and generated Go, with the bytecode. The
+   - **Lowering and kept results** on the engine closure backend, both VMs and generated Go, with the bytecode.
+     Generated actions and the Exec IR operations read a chunked argument through the accessors and no longer
+     materialize it. The
      bytecode specification, the next instruction-set version, `SPANS` and `SPANJOIN`, and the load-time rules V1 to V5
      change in this commit and not with the rest of the specification. The tests of the repository tie the bytecode
      specification to the runtime: its instruction-set version, its action-code table and its Flow table must match
