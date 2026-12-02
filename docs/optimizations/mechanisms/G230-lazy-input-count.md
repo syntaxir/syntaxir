@@ -7,7 +7,7 @@
 
 | Control | Kind | Default | Profiles | State | Backends | Record |
 |:--|:--|:--|:--|:--|:--|:--|
-| `lazy-input-count` | setting (printer) | on | speed on, memory on, size on | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go | [170](../logs/170-the-lazy-input-count-setting.md) |
+| `lazy-input-count` | setting (printer) | on | speed on, memory on, size on | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go | [171](../logs/171-the-lazy-input-count-setting.md) |
 <!-- /generated:facts -->
 
 The default compute budget of a parse depends on the length of its input in its position unit. A
@@ -37,11 +37,11 @@ needs none. The engines and TypeScript decode the input before the parse and kno
 ## Controls and Measurements
 
 `lazy-input-count` off makes the parser declare that it counts the code points of its input before
-the parse and starts with the exact default budget. The decision is one for the parser. Record 170 holds the measurements.
+the parse and starts with the exact default budget. The decision is one for the parser. Record 171 holds the measurements.
 
 ## Evidence and Implementation
 
-Record [170](../logs/170-the-lazy-input-count-setting.md) introduces the setting. The design is
+Record [171](../logs/171-the-lazy-input-count-setting.md) introduces the setting. The design is
 [design record 088](../../design/records/088-utf8-input-in-place.md).
 
 The Go printer declares the eager count in the parser's grammar; the counter of logical units in the

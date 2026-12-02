@@ -1,4 +1,4 @@
-# 170. The Lazy-Input-Count Setting
+# 171. The Lazy-Input-Count Setting
 
 - **Status**: Adopted
 - **Date**: 2026-12-01
