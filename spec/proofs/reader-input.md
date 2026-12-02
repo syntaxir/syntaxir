@@ -56,8 +56,19 @@ of them, or a form whose evaluation the proof covers as follows.
   scans (Checks and Interruptions of the parsing specification) once it has
   reached its minimum: each is the end of an iteration of the repetition at
   which (M) holds, so the lemmas below hold of it as of any commit point. A
-  run of classes is the sequence of those classes, and a terminal region the
-  sequence of its terminals.
+  scan that takes the record of its start jumps to the record's end, which is
+  the end of its last iteration, and commits there. A run of classes is the
+  sequence of those classes, and a terminal region the sequence of its
+  terminals. No Core pass makes inlined calls, runs of classes or terminal
+  regions today; their coverage is defensive.
+- A repetition marked as a run site (`Repeat.Run`) or a scan site
+  (`Repeat.ScanSite`, `Scan.Site`) is that repetition; its walks keep records
+  of the positions they visited, which change no result and are taken only by
+  a walk that reaches their position (Run Sites and Scan Sites of the
+  parsing specification). In a reader parse a walk drops the slot marks and
+  records below the base instead of storing them, as a stream does. The
+  skip-run sites (`Repeat.Site`) lie in the skip expressions of `#recover`,
+  which no committed path enters.
 
 A form that a later pass introduces, and that this list does not cover, is not
 a path node, has no first terminal and counts as every character, so the
@@ -255,6 +266,10 @@ reaching one, and $j$ fails without consuming. $\square$
 If $c = s$, alternative $i$ consumed nothing before $c$, and nothing below $s$
 is dropped at $c$.
 
+A later alternative therefore reaches no repetition: it fails at its first
+terminal, and every node on the way to that terminal is one that the
+definition of first-terminal lists.
+
 ## Lemma 4 (No Reset Below a Commit Point)
 
 After a commit point $c$, every reset of the position is to an offset of at
@@ -285,6 +300,24 @@ on `abc` the error is at 1:1, below the commit point at offset 2. The parser
 therefore keeps the farthest failure as an anchor: its offset and its position
 in the position unit, with its line and column.
 
+## Corollary (No Record Below a Commit Point Is Taken)
+
+After a commit point $c$, no walk of a run site or a scan site takes a record
+of a position below $c$. So a walk that drops its slot marks and records below
+the base, instead of storing them, changes neither the result nor the units of
+the parse, and nothing is stored below the base except at an anchor.
+
+*Proof.* A walk takes records only at the positions it reaches, which are at
+least its start, so a record of a position below $c$ is taken after $c$ only
+by a walk that starts below $c$. By Lemma 4 every evaluation after $c$ starts
+at an offset of at least $c$, or within $[s, s + k)$ at the start $s$ of a
+choice on the committed path, where the later alternatives fail at their first
+terminals without reaching a repetition (Lemma 3). So no such walk exists. A
+record that no walk takes changes no unit, and records change no result. The
+memo entries and bits of first evaluation that committed calls and later
+alternatives store or look up below $c$ lie at the anchors of their frames and
+choices. $\square$
+
 ## Lemma 5 (No Text Begins Before a Commit Point)
 
 After a commit point $c$, every text taken by a predicate or an action is the
@@ -313,10 +346,10 @@ outcome, values, ranges, texts, errors and units, however the reader splits
 $t$.
 
 *Status.* Open. Lemmas 4 and 5 show that the input it reads after a commit
-point is kept. The rest of the proof needs the anchors to keep the memo
-entries, bits of first evaluation and records at their offsets, and the
-positions that nodes and errors convert, which the reader parses of the
-runtimes specify.
+point is kept, and the corollary that dropping the records below the base
+changes nothing. The rest of the proof needs the anchors to keep the memo
+entries and bits of first evaluation at their offsets, and the positions that
+nodes and errors convert, which the reader parses of the runtimes specify.
 
 ## What the Proof Does Not Show
 
