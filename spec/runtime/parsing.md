@@ -282,8 +282,10 @@ and anchors (`beginning of input`, `end of input`, `beginning of line`,
   evaluation there records neither expected items nor a farthest failure, so it moves neither
   the farthest position nor the items expected there. A predicate and bottom (`_|_`) that fail
   contribute no expected items and record no farthest failure, whether or not the parse records
-  expectations, so they do not move the farthest position: `"ab" { false }` on `abcd` fails at
-  `1:1`, where nothing was expected, not at `1:3`.
+  expectations, so they do not move the farthest position, unless an `@error` label around them
+  records its message ([Attributes](../language/attributes.md#error)): `"ab" { false }` on `abcd`
+  fails at `1:1`, where nothing was expected, not at `1:3`, and `"ab" ({ false } @error("m"))`
+  fails at `1:3`, with the message `m` when the parse records expectations.
 - If the start rule matches but input remains, `end of input` is expected at the
   position where the start rule stopped (see [Whole input](#whole-input)).
 - If nothing was expected at the farthest position, or the parse does not record
