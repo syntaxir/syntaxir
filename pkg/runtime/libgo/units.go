@@ -6,6 +6,7 @@ import (
 	"math"
 	"strings"
 	"sync/atomic"
+	"unicode/utf8"
 
 	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
@@ -29,7 +30,10 @@ type unitsState struct {
 	// adaptive is set for a stream under its default limit, which rises with the furthest position
 	// the parse demands (unitsDemand).
 	adaptive bool
-	ctx      context.Context
+	// lazy is the input whose code points the parse has not counted, under a default limit that is
+	// the budget of a lower bound of them (parseOptions.lazyCount).
+	lazy string
+	ctx  context.Context
 	// mem is the control that holds a finite memory limit, nil for none.
 	mem *BudgetControl
 	// obsAt is the count at which the next check observes the context and the memory count.
@@ -61,7 +65,7 @@ func (p *Parser) startUnits(o parseOptions) {
 		return
 	}
 	p.Units = 0
-	p.units = unitsState{on: true, limit: o.unitsLimit, adaptive: o.unitsAdaptive, ctx: o.unitsCtx, obsAt: budgetCheckInterval, out: o.computeOut, memo: memoReport.Load()}
+	p.units = unitsState{on: true, limit: o.unitsLimit, adaptive: o.unitsAdaptive, lazy: o.lazyCount, ctx: o.unitsCtx, obsAt: budgetCheckInterval, out: o.computeOut, memo: memoReport.Load()}
 	p.units.mem = p.Control.memoryControl()
 	if p.units.ctx != nil {
 		if p.units.ctx.Done() == nil {
@@ -104,9 +108,17 @@ func (p *Parser) observeUnits() {
 	p.units.obsAt = p.Units + budgetCheckInterval
 }
 
-// unitsExceeded stops the parse if the count exceeds the compute limit.
+// unitsExceeded stops the parse if the count exceeds the compute limit. A count past a limit of a
+// lower bound of the input's length first counts the input and sets the limit of its length.
 func (p *Parser) unitsExceeded() {
 	if p.units.limit != 0 && p.Units > p.units.limit {
+		if p.units.lazy != "" {
+			p.units.limit = defaultBudget(uint64(utf8.RuneCountInString(p.units.lazy)))
+			p.units.lazy = ""
+			if p.Units <= p.units.limit {
+				return
+			}
+		}
 		panic(fatal{err: &sxirruntime.LimitError{Kind: sxirruntime.LimitCompute, Limit: p.units.limit, Used: p.Units, Hotspot: p.Observation.hotspot()}})
 	}
 }
@@ -219,8 +231,7 @@ func (p *Parser) valueUnits(n int) bool {
 }
 
 // SkipUnits counts the n units of the events that a skipped alternative would have made before its
-// first terminal fails, none of them of a memoized rule: one for each call, and for a guard through
-// trivia the position units of the run of the trivia as well. It checks the counter.
+// first terminal fails, none of them of a memoized rule: one for each call. It checks the counter.
 //
 // SkipUnits is for generated parsers; not a stable API.
 func (p *Parser) SkipUnits(n uint64) {
@@ -228,6 +239,14 @@ func (p *Parser) SkipUnits(n uint64) {
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
 	}
+}
+
+// SkipRunUnits is SkipUnits for a guard through trivia: n units for the calls on the way and the
+// position units of the run of the trivia, from the offset from to the current offset.
+//
+// SkipRunUnits is for generated parsers; not a stable API.
+func (p *Parser) SkipRunUnits(n uint64, from int) {
+	p.SkipUnits(n + p.unitsIn(from, p.Pos))
 }
 
 // SkipCall makes the effects of a call of the memoized rule r that a skipped alternative would
@@ -383,7 +402,7 @@ func (p *Parser) MatchLiteralLogical(rs []rune, text string, desc ExpID, build b
 		v, ok = p.MatchLiteralOrdinary(rs, text, desc, build)
 	}
 	if ok {
-		p.Units += uint64(p.Pos - start)
+		p.Units += p.unitsIn(start, p.Pos)
 	}
 	return v, ok
 }
@@ -400,7 +419,7 @@ func (p *Parser) MatchLiteralFoldLogical(rs []rune, desc ExpID, build bool) (v *
 		v, ok = p.MatchLiteralFoldOrdinary(rs, desc, build)
 	}
 	if ok {
-		p.Units += uint64(p.Pos - start)
+		p.Units += p.unitsIn(start, p.Pos)
 	}
 	return v, ok
 }
@@ -417,7 +436,7 @@ func (p *Parser) MatchAnyLogical(build bool) (v *sxirvalue.Node, ok bool) {
 		v, ok = p.MatchAnyOrdinary(build)
 	}
 	if ok {
-		p.Units += uint64(p.Pos - start)
+		p.Units += p.unitsIn(start, p.Pos)
 	}
 	return v, ok
 }
@@ -439,7 +458,7 @@ func (p *TParser) ClassFastLogical(c *Class) bool {
 func (p *TParser) ClassSkipLogical(c *Class, id ExpID) bool {
 	start := p.Pos
 	if p.ClassSkip(c, id) {
-		p.Units += uint64(p.Pos - start)
+		p.Units += p.unitsIn(start, p.Pos)
 		return true
 	}
 	return false
@@ -452,7 +471,7 @@ func (p *TParser) ClassSkipLogical(c *Class, id ExpID) bool {
 func (p *TParser) ClassesSkipLogical(steps []ClassStep) bool {
 	start := p.Pos
 	ok := p.ClassesSkip(steps)
-	p.Units += uint64(p.Pos - start)
+	p.Units += p.unitsIn(start, p.Pos)
 	return ok
 }
 
@@ -471,7 +490,7 @@ func (p *TParser) skipTerminalL(t *TerminalProgram, pc int) bool {
 		c := t.Classes[code[pc+2]]
 		start := p.Pos
 		if p.ClassFast(c) || p.classSkip(c, ExpID(code[pc+3])) {
-			p.Units += uint64(p.Pos - start)
+			p.Units += p.unitsIn(start, p.Pos)
 			return true
 		}
 		return false
@@ -480,7 +499,7 @@ func (p *TParser) skipTerminalL(t *TerminalProgram, pc int) bool {
 		start := p.Pos
 		_, ok := p.Parser.MatchLiteralOrdinary(lit.Runes, lit.Text, ExpID(code[pc+3]), false)
 		if ok {
-			p.Units += uint64(p.Pos - start)
+			p.Units += p.unitsIn(start, p.Pos)
 		}
 		return ok
 	case TerminalSeq:
@@ -558,7 +577,7 @@ func (p *TParser) skipTerminalAltL(t *TerminalProgram, pc, size int) bool {
 	code := t.Code
 	if code[pc] == TerminalGuardClass {
 		p.Pos += size
-		p.Units += uint64(size)
+		p.Units += p.width(size)
 		return p.skipTerminalSeqL(t, pc+4, pc+int(code[pc+1]))
 	}
 	return p.skipTerminalL(t, pc+4)

@@ -69,7 +69,7 @@ func varLinesExcept(vs []dvar, dead, quiet map[string]bool) string {
 
 var chIdent = regexp.MustCompile(`\bch\b`)
 
-// advance returns the statement that moves the position n units forward.
+// advance returns the statement that moves the position n offsets forward.
 func advance(n int) string {
 	if n == 1 {
 		return "p.Pos++"

@@ -3,7 +3,6 @@ package libgo
 import (
 	"fmt"
 	"testing"
-	"unicode/utf8"
 
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
 )
@@ -22,10 +21,8 @@ func BenchmarkLiteralMatcher(b *testing.B) {
 			}
 			for _, unit := range []sxirinput.PositionUnit{sxirinput.Bytes, sxirinput.CodePoints} {
 				b.Run(fmt.Sprintf("%x/%t/%d", text, match, unit), func(b *testing.B) {
-					p := Parser{unit: unit, bs: input, n: len(input), In: []rune(input), Silent: 1}
-					if unit == sxirinput.CodePoints {
-						p.n = utf8.RuneCountInString(input)
-					}
+					p := Parser{Silent: 1}
+					p.setSource(input, unit)
 					b.ReportAllocs()
 					for b.Loop() {
 						p.Pos = 0

@@ -202,7 +202,7 @@ func (p *Parser) scanWalked(site, start int) {
 		p.scanCold = append(p.scanCold, make([]scanCold, max(16, 2*(i+1))-len(p.scanCold))...)
 	}
 	c := &p.scanCold[i]
-	if start < c.end && min(p.Pos, c.end)-start >= scanHotSpan {
+	if start < c.end && p.position(min(p.Pos, c.end))-p.position(start) >= scanHotSpan {
 		c.hot = true
 	}
 	c.end = max(c.end, p.Pos)

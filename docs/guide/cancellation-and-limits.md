@@ -101,7 +101,7 @@ input, and the error reports the number of units the parser asked for. A finite 
 ## Bounding Memory
 
 `Limits.Memory` bounds, in bytes, the storage a parse takes into use: nodes and their lists, memo entries and
-their indexes, typed values, the decoded input, the working stacks, the parser's bookkeeping tables, and the strings
+their indexes, typed values, the decoded input or the index of positions in it, the working stacks, the parser's bookkeeping tables, and the strings
 that actions concatenate. Its default is
 `runtime.Unlimited`, because the default compute limit already bounds memory in proportion to the work. Set it when you
 want a bound in bytes that does not also cut the time a parse may take:

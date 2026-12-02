@@ -76,6 +76,18 @@ rule sp = [^a-z0-9()+~\-]*
 		{Name: "trivia at a hot scan site", Src: `rule main = (ws "a" / ws "b" / ws "c" / ws "d" / ws "e")* ws $$
 rule ws = [ ]*
 `, Inputs: hotRuns("e", "a", "c", "x")},
+		// Input in place: characters of one to four bytes and invalid bytes, in literals, classes, any
+		// character, case-folded literals and trivia, whose units are characters in code points and
+		// bytes in Bytes, at a scan site whose hot span counts characters.
+		{Name: "multi-byte input", Src: `rule main = (ws "é" "x" / ws "日本語です" / ws "Ünïcödé" #ignorecase / ws "ß" #ignorecase / ws word / ws num / ws "→" . / ws "«" [^»]* "»" / ws kw)* ws $$
+rule kw = ("αβγ" / "αβδ") [0-9]
+rule word = [a-zà-ÿ]+
+rule num = [0-9]+ ("," [0-9]+)*
+rule ws = [ \u3000\t]*
+`, Inputs: append([]string{"", "é", "éx", "é x", "日本語です", "日本語", "ÜNÏCÖDÉ", "ünïcödé ß SS ss", "→é", "→\xff", "→",
+			"«a日\xffb»", "«»", "«", "αβγ1 αβδ2", "αβδ", "àbcÿ ab1,2", "\xff", "a\xffb", "\xef\xbf\xbd", "é\xff→x",
+			"\u3000\u3000é", "𝄞", "→𝄞", "«𝄞\xf0\x9d»", "x\xe6\x97", "\xc0\xaf"},
+			multiByteRuns("é", "x", "→𝄞")...)},
 		{Name: "trivia beside lookaheads", Src: `rule main = (&(ws "x") ws "a" / &(ws "y") ws "b" / ws "c" / ws "d" / ws "f" / &(ws "e") ws "e")* ws $$
 rule ws = [ ]*
 `, Inputs: hotRuns("e", "f", "a", "b", "z")},
@@ -181,6 +193,24 @@ func hotRuns(items ...string) []string {
 			all.WriteString(run)
 		}
 		ins = append(ins, all.String(), " "+it+strings.Repeat(" ", 20)+it)
+	}
+	return ins
+}
+
+// multiByteRuns are inputs that put a run of ideographic spaces (three bytes each) before each of
+// the items, of 5, 6, 15, 16, 17, 22, 63, 64 and 65 characters: a run of 6 is 18 bytes, past the
+// hot span of scan sites (16) in bytes but not in characters, and a run of 22 is 66 bytes, past the
+// hot span of run sites (64) in bytes but not in characters.
+func multiByteRuns(items ...string) []string {
+	var ins []string
+	for _, it := range items {
+		var all strings.Builder
+		for _, n := range []int{5, 6, 15, 16, 17, 22, 63, 64, 65} {
+			run := strings.Repeat("\u3000", n) + it
+			ins = append(ins, run)
+			all.WriteString(run)
+		}
+		ins = append(ins, all.String())
 	}
 	return ins
 }

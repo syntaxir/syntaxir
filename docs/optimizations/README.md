@@ -52,8 +52,9 @@ A backend cell is `✓` where the mechanism acts on every parser of the backend,
 | [G010](mechanisms/G010-generated-helper-sharing.md) | Generated Helper Sharing | Generated parsers with exactly equal bodies | — | — | — | Partial | Partial | Partial | Partial | `method-sharing` |
 | [G020](mechanisms/G020-lazy-backend-preparation.md) | Lazy Backend Preparation | The engine's recognizer and VM setup on first use | Partial | Partial | Partial | — | — | — | — | none yet |
 | [G070](mechanisms/G070-literal-text-predicates.md) | Literal Text Predicates | Predicates that compare a capture's text with literals, without limit controls | — | — | — | Partial | Partial | Partial | Partial | `text-dispatch` |
-| [G110](mechanisms/G110-one-pass-code-point-preparation.md) | One-Pass Code-Point Preparation | Preparation of code-point input | Partial | Partial | Partial | Partial | Partial | Partial | Partial | `sxir_reference_input_preparation` (reference) |
-| [G115](mechanisms/G115-ascii-code-point-preparation.md) | ASCII Code-Point Preparation | Preparation of code-point input that is all ASCII | Partial | Partial | Partial | Partial | Partial | Partial | — | `sxir_reference_ascii_preparation` (reference) |
+| [G110](mechanisms/G110-one-pass-code-point-preparation.md) | One-Pass Code-Point Preparation | Preparation of code-point input | Partial | Partial | Partial | — | — | — | Partial | `sxir_reference_input_preparation` (reference) |
+| [G115](mechanisms/G115-ascii-code-point-preparation.md) | ASCII Code-Point Preparation | Preparation of code-point input that is all ASCII | Partial | Partial | Partial | — | — | — | — | `sxir_reference_ascii_preparation` (reference) |
+| [G120](mechanisms/G120-lazy-input-count.md) | Lazy Input Count | Default compute budget of a parse in code points | — | — | — | Partial | Partial | Partial | — | `lazy-input-count` |
 | [G130](mechanisms/G130-generated-literal-sharing.md) | Generated Literal Sharing | Generated parsers with equal literals; TypeScript as an opt-in | — | — | — | Partial | Partial | Partial | Partial | `literal-sharing`, `ts-literal-sharing` |
 | [G220](mechanisms/G220-outlined-typescript-nodes.md) | Outlined TypeScript Nodes | Large and repeated nodes of TypeScript Node and recognizer tables | — | — | — | — | — | — | Partial | `outline` |
 | [G240](mechanisms/G240-typescript-exec-forms.md) | Compact TypeScript Exec Forms | Expectation merges and tested calls in TypeScript | — | — | — | — | — | — | Partial | `ts-merged-records`, `ts-tested-inits` |
@@ -80,7 +81,7 @@ A backend cell is `✓` where the mechanism acts on every parser of the backend,
 | [R030](mechanisms/R030-sparse-seen-position-storage.md) | Sparse Seen-Position Storage | Seen positions of deferred memoization | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | `sparse-memo`, `sxir_reference_sparse_memo` (reference) |
 | [R060](mechanisms/R060-chunked-document-input.md) | Chunked Document Input | Document text | ✓ | ✓ | ✓ | Partial | — | Partial | — | `sxir_reference_document_pieces` (reference) |
 | [R070](mechanisms/R070-document-memo-edits.md) | Document Memo Edits | Document memo edits of the engine | ✓ | ✓ | ✓ | — | — | — | — | none yet |
-| [R080](mechanisms/R080-lazy-code-point-offsets.md) | Lazy Code-Point Offsets | Code-point offsets of recognition and Documents | ✓ | ✓ | ✓ | — | ✓ | — | — | `sxir_reference_lazy_offsets` (reference) |
+| [R080](mechanisms/R080-lazy-code-point-offsets.md) | Lazy Code-Point Offsets | Code-point offsets of recognition and Documents | ✓ | ✓ | ✓ | — | — | — | — | `sxir_reference_lazy_offsets` (reference) |
 | [R090](mechanisms/R090-moving-document-trees.md) | Moving Document Trees | Values that a Document reuses | ✓ | ✓ | ✓ | ✓ | — | ✓ | — | none yet |
 | [R130](mechanisms/R130-document-snapshot-record-sharing.md) | Document Snapshot Record Sharing | Document snapshots of the engine | ✓ | ✓ | ✓ | — | — | — | — | `sxir_snapshot_sharing_reference` (reference) |
 | [R140](mechanisms/R140-share-document-snapshot-child-runs.md) | Document Snapshot Child Run Sharing | Child runs of Document snapshots | ✓ | ✓ | ✓ | — | — | — | — | `sxir_snapshot_child_chunks_reference` (reference) |
@@ -117,6 +118,7 @@ The settings are the same-source controls of the optimizations: the flags of `-o
 | `class-forms` | M020 | backend | adopted (speed, memory, size) | closure | [156](logs/156-the-class-forms-setting.md) |
 | `typed-direct-rules` | A060 | backend | adopted (speed, memory, size) | typed Go | [160](logs/160-the-typed-direct-rules-setting.md) |
 | `direct-reads` | M080 | printer | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go | [152](logs/152-the-direct-reads-setting.md) |
+| `lazy-input-count` | G120 | printer | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go | [171](logs/171-the-lazy-input-count-setting.md) |
 | `literal-sharing` | G130 | printer | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go | [136](logs/136-measured-effect-of-the-generation-flags.md) |
 | `method-sharing` | G010 | printer | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go, TypeScript | [136](logs/136-measured-effect-of-the-generation-flags.md) |
 | `ts-literal-sharing` | G130 | printer | opt-in | TypeScript | [136](logs/136-measured-effect-of-the-generation-flags.md) |
@@ -143,13 +145,13 @@ A reference control is a build tag that builds the parser without the mechanism,
 | `sxir_reference_stream_prefix` | A220 | closure, recursive VM, iterative VM | [089](logs/089-isolate-stream-prefixes-and-batch-scratch-cleanup.md) |
 | `sxir_reference_stream_undo` | A230 | closure, recursive VM, iterative VM | [089](logs/089-isolate-stream-prefixes-and-batch-scratch-cleanup.md) |
 | `sxir_reference_stream_stack` | A240 | recursive VM, iterative VM | [089](logs/089-isolate-stream-prefixes-and-batch-scratch-cleanup.md) |
-| `sxir_reference_input_preparation` | G110 | closure, recursive VM, iterative VM, Go Node, Go recognizer, typed Go, TypeScript | [040](logs/040-one-pass-to-prepare-code-point-input-in-generated-parsers.md) |
-| `sxir_reference_ascii_preparation` | G115 | closure, recursive VM, iterative VM, Go Node, Go recognizer, typed Go | [167](logs/167-ascii-code-point-preparation.md) |
+| `sxir_reference_input_preparation` | G110 | closure, recursive VM, iterative VM, TypeScript | [040](logs/040-one-pass-to-prepare-code-point-input-in-generated-parsers.md) |
+| `sxir_reference_ascii_preparation` | G115 | closure, recursive VM, iterative VM | [167](logs/167-ascii-code-point-preparation.md) |
 | `sxir_reference_class_masks` | M020 | recursive VM, iterative VM | [156](logs/156-the-class-forms-setting.md) |
 | `sxir_reference_literals` | M030 | closure, recursive VM, iterative VM | [032](logs/032-matching-literals-against-loaded-input-in-one-loop.md) |
 | `sxir_reference_expectation_filter` | M100 | closure, recursive VM, iterative VM, Go Node, Go recognizer, typed Go | [075](logs/075-exclude-absent-expectations-before-scanning.md) |
 | `sxir_reference_expect_advance` | M170 | closure, recursive VM, iterative VM, Go Node, Go recognizer, typed Go | [166](logs/166-placeholder-expectation-advance.md) |
-| `sxir_reference_lazy_offsets` | R080 | closure, recursive VM, iterative VM, Go recognizer | [165](logs/165-lazy-offsets-in-generated-recognition.md) |
+| `sxir_reference_lazy_offsets` | R080 | closure, recursive VM, iterative VM | [165](logs/165-lazy-offsets-in-generated-recognition.md) |
 | `sxir_reference_sparse_memo` | R030 | closure, recursive VM, iterative VM | [087](logs/087-sparse-deferred-memo-seen-pages.md) |
 | `sxir_reference_document_pieces` | R060 | closure, recursive VM, iterative VM | [093](logs/093-chunked-document-input.md) |
 | `sxir_snapshot_sharing_reference` | R130 | closure, recursive VM, iterative VM | [097](logs/097-exact-document-snapshot-record-sharing.md) |
