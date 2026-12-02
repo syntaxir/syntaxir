@@ -244,6 +244,9 @@ func (m *Module) flowImm(k FlowImm, v any, str func(int) string) string {
 		if x.Left {
 			parts = append(parts, "left")
 		}
+		if x.Commit {
+			parts = append(parts, "commit")
+		}
 	case FlowLitOf:
 		l := fmt.Sprintf("str%d", x.Str)
 		if x.Str >= 0 && x.Str < len(m.Strings) {
@@ -273,6 +276,8 @@ func (m *Module) flowImm(k FlowImm, v any, str func(int) string) string {
 		parts = append(parts, m.flowImm(FlowImmLitGuard, x.Guard, str), m.flowImm(FlowImmExpect, x.Expect, str))
 	case FlowAnchorTestOf:
 		parts = append(parts, m.flowImm(FlowImmAnchor, x.Anchor, str), m.flowImm(FlowImmExpect, x.Expect, str))
+	case FlowKeepOf:
+		parts = append(parts, fmt.Sprintf("keep=%d utf16=%d", x.UTF8, x.UTF16))
 	case FlowTriviaOf:
 		site := ""
 		if x.Site != 0 {
