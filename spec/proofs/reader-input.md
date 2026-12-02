@@ -54,13 +54,15 @@ of them, or a form whose evaluation the proof covers as follows.
   operation. It is a commit site when the repetition it replaces is one, and
   its commit points are the ends of the chunks of at most $B$ units that it
   scans (Checks and Interruptions of the parsing specification) once it has
-  reached its minimum: each is the end of an iteration of the repetition at
-  which (M) holds, so the lemmas below hold of it as of any commit point. A
-  scan that takes the record of its start jumps to the record's end, which is
-  the end of its last iteration, and commits there. A run of classes is the
-  sequence of those classes, and a terminal region the sequence of its
-  terminals. No Core pass makes inlined calls, runs of classes or terminal
-  regions today; their coverage is defensive.
+  reached its minimum and, if it is a scan site that is hot, its first $T$
+  characters, after which it looks up the record of its start: each is the end
+  of an iteration of the repetition at which (M) holds, so the lemmas below
+  hold of it as of any commit point. A scan that takes the record of its start
+  jumps to the record's end, which is the end of its last iteration, and
+  commits there. A run of classes is the sequence of those classes, and a
+  terminal region the sequence of its terminals. No Core pass makes inlined
+  calls, runs of classes or terminal regions today; their coverage is
+  defensive.
 - A repetition marked as a run site (`Repeat.Run`) or a scan site
   (`Repeat.ScanSite`, `Scan.Site`) is that repetition; its walks keep records
   of the positions they visited, which change no result and are taken only by
@@ -307,16 +309,22 @@ of a position below $c$. So a walk that drops its slot marks and records below
 the base, instead of storing them, changes neither the result nor the units of
 the parse, and nothing is stored below the base except at an anchor.
 
-*Proof.* A walk takes records only at the positions it reaches, which are at
-least its start, so a record of a position below $c$ is taken after $c$ only
-by a walk that starts below $c$. By Lemma 4 every evaluation after $c$ starts
-at an offset of at least $c$, or within $[s, s + k)$ at the start $s$ of a
-choice on the committed path, where the later alternatives fail at their first
-terminals without reaching a repetition (Lemma 3). So no such walk exists. A
-record that no walk takes changes no unit, and records change no result. The
-memo entries and bits of first evaluation that committed calls and later
-alternatives store or look up below $c$ lie at the anchors of their frames and
-choices. $\square$
+*Proof.* A walk looks up the slot of its current position, which it has
+reached by its own iterations, and a scan of a hot scan site looks up the
+record of its start once it has matched $T$ characters. Take a walk that looks
+up a record after $c$. If it starts after $c$, then by Lemma 4 it starts at an
+offset of at least $c$, so every position it looks up is at least $c$: the
+only evaluations after $c$ that start below $c$ are the later alternatives of
+a choice on the committed path, which fail at their first terminals without
+reaching a repetition (Lemma 3). If it is in progress at $c$, its current
+position after $c$ is at least $c$, and the start that a scan looks up is
+below $c$ only if $c$ is a commit point of the scan itself before its first
+$T$ characters, which the Setting excludes, or a commit point of another site,
+which a scan, calling no rule, never contains. So no walk takes a record below
+$c$. A record that no walk takes changes no unit, and records change no
+result. The memo entries and bits of first evaluation that committed calls and
+later alternatives store or look up below $c$ lie at the anchors of their
+frames and choices. $\square$
 
 ## Lemma 5 (No Text Begins Before a Commit Point)
 
