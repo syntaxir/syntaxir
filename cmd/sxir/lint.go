@@ -10,6 +10,7 @@ import (
 	"strings"
 	"text/tabwriter"
 
+	"syntaxir.dev/sxir/internal/analysis/commitsites"
 	"syntaxir.dev/sxir/internal/analysis/complexity"
 	"syntaxir.dev/sxir/internal/driver/entry"
 	"syntaxir.dev/sxir/pkg/lint"
@@ -22,6 +23,76 @@ type lintOutput struct {
 	Findings []lintFinding `json:"findings"`
 	// Classification is present with -classify.
 	Classification *lintClassification `json:"classification,omitempty"`
+	// Commits is present with -commits.
+	Commits *lintCommits `json:"commits,omitempty"`
+}
+
+// lintCommits is the commit-site report: the repetitions at whose iteration ends a parse from a
+// reader may drop the input before, and why each other repetition is not one.
+type lintCommits struct {
+	// Starts are the start rules, whose top calls are committed frames.
+	Starts  []string     `json:"starts"`
+	Sites   []lintCommit `json:"sites"`
+	Refused []lintCommit `json:"refused"`
+}
+
+type lintCommit struct {
+	Line int    `json:"line,omitempty"`
+	Col  int    `json:"col,omitempty"`
+	Rule string `json:"rule"`
+	// MinTested reports a commit site whose commit points wait for a repetition with a minimum of
+	// 2 or more to reach it.
+	MinTested bool `json:"minTested,omitempty"`
+	// Framed reports, for a repetition that is not a commit site, that its rule can run in a
+	// committed frame.
+	Framed  bool   `json:"framed,omitempty"`
+	Message string `json:"message,omitempty"`
+}
+
+func lintCommitsOf(r *commitsites.Report) *lintCommits {
+	out := &lintCommits{Starts: r.Starts, Sites: []lintCommit{}, Refused: []lintCommit{}}
+	for _, x := range r.Sites {
+		out.Sites = append(out.Sites, lintCommit{Line: x.Pos.Line, Col: x.Pos.Col, Rule: x.Rule, MinTested: x.MinTested})
+	}
+	for _, x := range r.Refused {
+		out.Refused = append(out.Refused, lintCommit{Line: x.Pos.Line, Col: x.Pos.Col, Rule: x.Rule, Framed: x.Framed, Message: x.Reason})
+	}
+	return out
+}
+
+// printCommits prints the commit sites, and why each repetition of a rule that can run in a
+// committed frame is not one; it counts the repetitions of the other rules.
+func printCommits(w io.Writer, path string, c *lintCommits) {
+	total := len(c.Sites) + len(c.Refused)
+	if len(c.Sites) == 0 {
+		fmt.Fprintf(w, "%s: none of %d repetitions is a commit site: a parse from a reader keeps all of its input\n", path, total)
+	} else {
+		fmt.Fprintf(w, "%s: %d of %d repetitions are commit sites: a parse from a reader drops the input before their commit points\n", path, len(c.Sites), total)
+	}
+	where := func(x lintCommit) string {
+		if x.Line > 0 {
+			return fmt.Sprintf("%s:%d:%d", path, x.Line, x.Col)
+		}
+		return path
+	}
+	for _, x := range c.Sites {
+		note := ""
+		if x.MinTested {
+			note = " (commits once the repetitions of a minimum of 2 or more around it reach it)"
+		}
+		fmt.Fprintf(w, "\tsite: %s: rule %s%s\n", where(x), x.Rule, note)
+	}
+	unframed := 0
+	for _, x := range c.Refused {
+		if !x.Framed {
+			unframed++
+			continue
+		}
+		fmt.Fprintf(w, "\tnot a site: %s: rule %s: %s\n", where(x), x.Rule, x.Message)
+	}
+	if unframed > 0 {
+		fmt.Fprintf(w, "\t... and %s in rules that never run in a committed frame\n", plural(unframed, "repetition"))
+	}
 }
 
 // lintClassification is the classification of the cost of the grammar from the start rule.
@@ -154,6 +225,7 @@ func lintCmd(args []string, stdout io.Writer) error {
 	strict := fs.Bool("strict", false, "fail on warnings too, not only on errors")
 	list := fs.Bool("list", false, "list the checks and exit")
 	classify := fs.Bool("classify", false, "classify the cost of the grammar from the start rule and run the super-linear check")
+	commits := fs.Bool("commits", false, "report the commit sites: the repetitions at whose iterations a parse from a reader drops the input before")
 	var disable checkList
 	fs.Var(&disable, "disable", "comma-separated checks not to run (the flag can be repeated)")
 	if err := fs.Parse(args); err != nil {
@@ -201,8 +273,16 @@ func lintCmd(args []string, stdout io.Writer) error {
 		}
 		classification = lintClassificationOf(classified)
 	}
+	var commitReport *lintCommits
+	if *commits {
+		r, err := commitsites.Analyze(g, nil)
+		if err != nil {
+			return fileError(*grammarPath, err)
+		}
+		commitReport = lintCommitsOf(r)
+	}
 	counts := map[lint.Severity]int{}
-	out := lintOutput{Grammar: *grammarPath, Start: *start, Findings: []lintFinding{}, Classification: classification}
+	out := lintOutput{Grammar: *grammarPath, Start: *start, Findings: []lintFinding{}, Classification: classification, Commits: commitReport}
 	for _, f := range findings {
 		counts[f.Severity]++
 		out.Findings = append(out.Findings, lintFinding{f.Pos.Line, f.Pos.Col, f.Severity, f.Check, f.Rule, f.Message, f.Fix})
@@ -226,6 +306,9 @@ func lintCmd(args []string, stdout io.Writer) error {
 		}
 		if classification != nil {
 			printClassification(stdout, *grammarPath, *start, classification)
+		}
+		if commitReport != nil {
+			printCommits(stdout, *grammarPath, commitReport)
 		}
 	}
 	failed := counts[lint.Error]
