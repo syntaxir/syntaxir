@@ -11,6 +11,7 @@ input. The linter finds them, and other likely mistakes, by reading the grammar 
 | Machine-readable output | `-f json` | `[]lint.Finding` |
 | Turn checks off | `-disable check,...` | `lint.Config{Disable: []string{...}}` |
 | Classify the parse cost | `-classify` | `lint.Classify(ctx, g, "main")`; `lint.Config{Classify: true}` for the hints |
+| Report the commit sites of reader parses | `-commits` | Not in the Go API |
 | Require linear cost | `@linear` in the grammar | `@linear` in the grammar |
 | Fail on warnings too | `-strict` | check `Finding.Severity` |
 | List the checks | `-list` | `lint.Checks()` |
@@ -21,6 +22,7 @@ design, and how the checks are kept free of false positives, is in
 
 - [On the command line](#on-the-command-line)
 - [Classifying the parse cost](#classifying-the-parse-cost)
+- [Reporting commit sites](#reporting-commit-sites)
 - [Declaring linear cost](#declaring-linear-cost)
 - [From Go](#from-go)
 - [Severities](#severities)
@@ -136,6 +138,35 @@ witnessed degree of an unknown one, and every witness and reason.
 
 Without `-classify` the linter does not classify the cost and reports no `super-linear` hint, so the default output
 stays free of estimates. The [`growing-variable`](#growing-variable) warning needs no request.
+
+## Reporting Commit Sites
+
+A parse can read its input from a reader ([Reader Input](../../spec/runtime/parsing.md#reader-input)). `-commits`
+reports the repetitions at which such a parse could drop the input it has passed: the **commit sites**. At the end of
+an iteration of a commit site, once the repetition has reached its minimum, no later step of the parse can read the
+input before that point again. The report is a fact of the grammar, the same for every start rule. The conditions
+and the proof that they suffice are in [Reader Input](../../spec/proofs/reader-input.md). In the CSV grammar of the
+repository, the records are a commit site and the fields of a record are not:
+
+```bash
+sxir lint -g testdata/grammars/csv/csv.sxir -commits
+```
+
+```text
+testdata/grammars/csv/csv.sxir: 1 of 8 repetitions are commit sites: a parse from a reader drops the input before their commit points
+	site: testdata/grammars/csv/csv.sxir:16:34: rule main
+	not a site: testdata/grammars/csv/csv.sxir:21:26: rule record: condition 2: an item after it can fail, under an optional or a repetition
+	... and 6 repetitions in rules that never run in a committed frame
+```
+
+The fields are not a commit site because `record` runs inside the repetition of the records: if the line break after
+the last field failed, the repetition of the records would end at the start of that record, before the fields.
+Each other repetition of a rule that can run in a committed frame gets the condition that it fails; the repetitions
+of the rules that never run in one are counted. A site that waits for a repetition with a minimum of 2 or more to
+reach it says so. With `-f json`, the document gets a `commits` member with the start rules and every repetition,
+each with its line, column, rule and, for one that is not a commit site, its reason.
+
+A grammar with no commit site reads correctly from a reader, but keeps all of its input until the parse ends.
 
 ## Declaring Linear Cost
 
