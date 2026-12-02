@@ -203,3 +203,21 @@ func TestLongExpectedLists(t *testing.T) {
 		}
 	}
 }
+
+// TestFailuresWithoutFarthestPosition checks that a predicate and bottom that fail record no
+// farthest failure, with or without expectations: the error lies where the last terminal failed,
+// before the input that the literal matched (spec/runtime/parsing.md#syntax-errors).
+func TestFailuresWithoutFarthestPosition(t *testing.T) {
+	t.Parallel()
+	for _, g := range []string{`rule main = "ab" { false }`, `rule main = "ab" _|_`, `rule main = "ab" (_|_ / { false })`} {
+		prog := mustCompile(t, g)
+		for _, b := range expectationBackends {
+			for _, expectations := range []bool{true, false} {
+				_, err := prog.ParseWith("main", "abcd", ParseOptions{Backend: b, Expectations: expectations})
+				if err == nil || !strings.HasPrefix(err.Error(), "1:1: syntax error") {
+					t.Errorf("%s %v, expectations %v: got %v, want the error at 1:1", g, b, expectations, err)
+				}
+			}
+		}
+	}
+}

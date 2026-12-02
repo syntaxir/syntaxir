@@ -92,24 +92,33 @@ $Q$ and the call site, the frame that contains $Q$ makes a call inside $Q$'s
 body, which guards its rule, and each frame below calls from a guarded rule.
 
 A later alternative is **first-terminal** when each way from its start to a
-terminal goes through calls of rules that can run in a committed frame,
-captures, groups, discards, labels, the first items of sequences and choices
-only, and ends at a terminal that consumes a character: a non-empty literal, a
-class or `.`, not a `#missing` terminal. No node on such a way is nullable, so
+terminal goes through calls of rules that are on no left-recursion cycle and
+are not Operators Rules, captures, groups, discards, labels, the first items of
+sequences and choices only, and ends at a terminal that consumes a character:
+a non-empty literal, a class or `.`, not a `#missing` terminal. No node on such a way is nullable, so
 `_` and `""` are not first terminals.
 
-The **first characters** of a node over-approximate the characters it can
-consume at its start. Those of a literal are its first character, and both
-cases of it when the literal ignores case; of a class, its characters; of
-`.`, every character. A sequence takes the union over its items up to the
-first that is not nullable, counting a `#missing` terminal as nullable; a
-choice, the union over its alternatives; an optional, a repetition with a
-maximum above $0$, a capture, a group, a discard, a label and `#atomic`, those
-of their bodies; a call of a rule that can run in a committed frame, the least
-fixpoint over the rule bodies. A lookahead, an anchor, a predicate, a binding,
-a cut, `_` and bottom have none. Every other node, which has no first
-terminal, counts as every character: a `#recover`, a trivia skip, a call of a
-rule on a left-recursion cycle and a call of an Operators Rule.
+The **first characters** of a node are a set of characters that contains every
+character the node can consume at its start. Any such set will do; the proofs
+below use only that it contains them. The analysis computes the following
+sets, each of which contains the characters that the node can consume at its
+start. A literal has its first character, and both cases of it when the
+literal ignores case; the empty literal has none. A class has its characters,
+and `.` every character. A sequence has the union over its items up to the
+first that is not nullable, counting a `#missing` terminal as nullable. A
+choice has the union over its alternatives. A repetition has the first
+characters of its body if its maximum is above $0$, and none otherwise. An
+optional, a capture, a group, a discard, a label, `#atomic` and a `#missing`
+terminal have those of their bodies. A call of a rule that is on no
+left-recursion cycle and is not an Operators Rule has the rule's, the least
+fixpoint over the rule bodies. A lookahead, an anchor, a predicate, a
+binding, a cut, `_` and bottom have none. The forms that the compiler gives
+these expressions keep their sets: a repetition of a class run as a scan has
+the class, a sequence of single classes its first class, an inlined call the
+rule's and its body's, and a terminal region those of its parts. Every other
+node counts as every character: a `#recover`, a call of a rule on a
+left-recursion cycle or of an Operators Rule, and an Operators Rule's body.
+A trivia skip is a call of its rule and has that rule's characters.
 
 A **commit point** $c$ is the end of an iteration of $R$ in a committed frame
 at which (M) holds. An evaluation **fails after $c$** when it fails at a step
@@ -232,7 +241,8 @@ that part. It ends the parse when it reaches the call of $S$. $\square$
 The error of a parse that ends this way is at the farthest failure, which can
 lie below $c$: a repetition that stops at its maximum records no failure, and
 a predicate that fails does not move the farthest position, whether or not the
-parse records expectations. In `rule main = xs:(item #repeat(0, 2)) { false }`
+parse records expectations
+([Syntax Errors](../runtime/parsing.md#syntax-errors)). In `rule main = xs:(item #repeat(0, 2)) { false }`
 on `abc` the error is at 1:1, below the commit point at offset 2. The parser
 therefore keeps the farthest failure as an anchor: its offset and its position
 in the position unit, with its line and column.

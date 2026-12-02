@@ -317,21 +317,28 @@ when all of these hold:
    requiring every minimum on the path to be at most 1 instead would drop those later commit points too, which are most
    of the commit points of such a repetition.
 3. **Choices.** A choice on the path whose taken alternative contains `R` has no later alternative, or every later
-   alternative is **first-terminal**: each way from its start to a terminal goes through calls, captures, groups,
-   discards, `@error` and `@diagnostic` labels, sequences (their first item) and choices only, with no repetition,
-   trivia skip, predicate, action or binding, and ends at a terminal that consumes a character: a non-empty literal, a
-   class or `.`. No node on such a way is nullable, so `_` and `""` are not first terminals, and the alternative is not
-   nullable. None of its first terminals is a `#missing` terminal, which a parse with missing-token insertion would
-   insert at `s` and continue after; the condition is the same in every mode of the parse, so the analysis is one. Let
-   `F` be the union of the characters that the first terminals of the later alternatives match and `k` the longest of
-   those terminals in offsets, counting each as at least the longest encoding of one character (4 bytes, or 2 UTF-16
-   units), since a guard that tests a terminal decodes the whole character at `s`: a class, `.`, and a literal shorter
-   than that, such as `"a"` before a four-byte character. The **first characters** of the taken alternative are the
-   characters that its first terminals can match, computed with every predicate ignored, every `#missing` terminal
-   counted as nullable in every mode (an insertion consumes nothing), every nullable item letting in the first
-   characters of the item after it, and every node that has no first terminal counted as any character: a `#recover`, a
-   trivia skip, and a call of a rule on a left-recursion cycle or of an Operators Rule. This over-approximates the
-   characters that it can consume at `s`. They are disjoint from `F`. If the taken alternative consumed nothing before
+   alternative is **first-terminal**: each way from its start to a terminal goes through calls of rules that are on no
+   left-recursion cycle and are not Operators Rules, captures, groups, discards, `@error` and `@diagnostic` labels,
+   sequences (their first item) and choices only, with no repetition, trivia skip, predicate, action or binding, and
+   ends at a terminal that consumes a character: a non-empty literal, a class or `.`. No node on such a way is nullable,
+   so `_` and `""` are not first terminals, and the alternative is not nullable. None of its first terminals is a
+   `#missing` terminal, which a parse with missing-token insertion would insert at `s` and continue after; the
+   condition is the same in every mode of the parse, so the analysis is one. Let `F` be the union of the characters that
+   the first terminals of the later alternatives match and `k` the longest of those terminals in offsets, counting each
+   as at least the longest encoding of one character (4 bytes, or 2 UTF-16 units), since a guard that tests a terminal
+   decodes the whole character at `s`: a class, `.`, and a literal shorter than that, such as `"a"` before a four-byte
+   character. The **first characters** of the taken alternative are a set that contains at least every character it can
+   consume at `s`; any such over-approximation will do. The analysis computes these sets: a literal has its first
+   character (both cases when it ignores case) and the empty literal none; a class its characters and `.` every
+   character; a sequence the union over its items up to the first that is not nullable, with a `#missing` terminal
+   counted as nullable in every mode (an insertion consumes nothing); a choice the union over its alternatives; a
+   repetition those of its body if its maximum is above 0, and none otherwise; an optional, capture, group, discard,
+   label, `#atomic` and `#missing` terminal those of their bodies; a call of a rule on no left-recursion cycle that is
+   not an Operators Rule the rule's, as a least fixpoint, and a trivia skip, which is such a call, its rule's; a
+   lookahead, anchor, predicate, binding, cut, `_` and `_|_` none. The compiled forms keep these sets: a scan or class
+   run has its class, an inlined call its rule's, and a terminal region those of its parts. Every other node counts as
+   any character: a `#recover`, a call of a rule on a left-recursion cycle or of an Operators Rule, and an Operators
+   Rule's body. They are disjoint from `F`. If the taken alternative consumed nothing before
    the commit point, the commit point is `s` and nothing below `s` is dropped; otherwise it consumed the character at
    `s`, which therefore lies outside `F`. If the taken alternative fails after the commit, each later one is evaluated
    at `s` and fails at its first terminal, reading only `[s, s + k)`. The parser keeps those `k` offsets, and every memo
@@ -354,7 +361,8 @@ under an optional or a repetition fail after a commit point in its callee and re
 repetition under one do the same; it also left discards and labels off the committed path. Condition 2 now applies
 across frames with the guarded rules above, and both lists include discards and labels. The rests after the path
 must always succeed by (S), which rules out a cut that fails them; the guarded rules are a least fixpoint; a first
-terminal consumes a character; a node with no first terminal counts as any character among the first characters; `k`
+terminal consumes a character; the first characters contain at least what a node can consume, and the listed cases are
+computed precisely; `k`
 counts every first terminal as at least the longest encoding of a character; and the farthest failure is an
 anchor.)
 
@@ -392,8 +400,9 @@ committed frames and, in each, the expressions on the path to `R`:
   top call ends the parse with the error at the farthest failure. That failure can lie below `c`, when no failure was
   recorded at or after `c`, as after a repetition that stops at its maximum and a predicate that fails; the parser
   therefore keeps the farthest failure as an anchor: its offset and its position in the position unit, with its
-  line and column. A predicate that fails does not move the farthest position, in either recording mode, so the
-  error of `xs:(item #repeat(0, 2)) { false }` on `abc` is at 1:1, below the commit point at offset 2;
+  line and column. A predicate that fails does not move the farthest position, in either recording mode
+  ([Syntax Errors](../../../spec/runtime/parsing.md#syntax-errors)), so the error of
+  `xs:(item #repeat(0, 2)) { false }` on `abc` is at 1:1, below the commit point at offset 2;
 - no lookahead, atomic expression, recovery, Operators Rule or growth is open (condition 2);
 - reported positions of the open expressions are the anchors' positions, and texts are those of string nodes, which
   are copied, or of ranges after `c` (condition 4);
@@ -764,7 +773,10 @@ is measured against the one before, so that each gain is measured alone. The fie
   inputs whose units straddle the lower bound, in each unit and input kind.
 - **Reader input.** For each grammar and input, a reader parse with every chunking (one byte, random, whole) returns
   what the string parse returns under explicit limits, and under `sxir_reference_keep_input`; mutants that drop one
-  byte too many at a commit, skip an anchor, or drop the table entries at a choice's anchor must fail it. The grammars
+  byte too many at a commit, skip an anchor, or drop the table entries at a choice's anchor must fail it. So that a
+  wrong drop cannot pass by reading the bytes that the window still happens to hold, the reader parses of these tests
+  overwrite each dropped prefix with a poison byte and assert that no read, memo lookup or record lookup reaches an
+  offset below the base except at an anchor; the watermark steps of step 6 add this check with the drop. The grammars
   that make a repetition a non-commit site are cases of their own, each with an input that would read dropped input
   if it were one:
   - `rule main = xs:rec* #stream => text($xs)`;

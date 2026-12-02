@@ -34,10 +34,11 @@ import (
 //   - Minimum. The commit point of a repetition on the path with a minimum of 2 or more is tested
 //     against its count (CommitSite.Guards, CommitCall.Guards).
 //   - Choices. Every later alternative of a choice on the path is first-terminal and not nullable:
-//     each way from its start reaches, through no nullable node, a terminal that consumes a
-//     character. The first characters of the taken alternative are disjoint from those of the
-//     later alternatives' first terminals; a node with no first terminal (#recover, a call of a
-//     rule on a left-recursion cycle, an Operators Rule) counts as any character. The choice keeps
+//     each way from its start reaches, through no nullable node and no call of a rule on a
+//     left-recursion cycle or of an Operators Rule, a terminal that consumes a character. The first
+//     characters of the taken alternative, a set that contains at least every character it can
+//     consume at its start (firstChars), are disjoint from those of the later alternatives' first
+//     terminals. The choice keeps
 //     the offsets that those terminals read, each at least the longest encoding of a character,
 //     since a guard decodes the whole character (CommitChoice).
 //   - Texts. No predicate or action that runs after the commit point takes the text of a capture
@@ -504,10 +505,13 @@ func (c *commits) firstTerminal(n core.Node, seen map[int]bool) (charset, int, i
 	return nil, 0, 0, false
 }
 
-// firstChars over-approximates the characters that n can consume at its start: predicates are
-// ignored, a #missing literal counts as nullable, a nullable item lets in the characters of the
-// item after it, and a node with no first terminal (#recover, a call of a rule on a
-// left-recursion cycle, an Operators Rule) counts as any character.
+// firstChars returns a set that contains at least every character that n can consume at its
+// start, computed precisely for the nodes that firstOf lists: predicates are ignored, a #missing
+// literal counts as nullable, a nullable item lets in the characters of the item after it, a
+// repetition with a maximum of 0 has none, and a call of a rule off left-recursion cycles that is
+// not an Operators Rule has the rule's, a least fixpoint. A #recover, a call of a rule on a
+// left-recursion cycle or of an Operators Rule, an Operators Rule's body and every node that
+// firstOf does not list count as any character.
 func (c *commits) firstChars(n core.Node) charset {
 	if c.first == nil {
 		c.first = make([]charset, len(c.m.Rules))
