@@ -164,8 +164,8 @@ func classOf(t *testing.T, src string) complexity.ComplexityClass {
 // (selfOperandOn off) and one that lets a part have items that can fail after its #cut (cutAfterOn
 // off) each answer Linear for the control of their own.
 var neverFailControls = []struct {
-	name, src, unit, suffix string                           // the input is n repeats of unit and n of suffix
-	mutate                  func(*complexity.NeverFailHooks) // the condition that the control pins
+	name, src, unit, middle, suffix string                           // the input is n repeats of unit, middle and n of suffix
+	mutate                          func(*complexity.NeverFailHooks) // the condition that the control pins
 }{
 	{"an operand that calls the rule", `@start
 rule main = E $$
@@ -178,7 +178,7 @@ rule E = #operators {
         prefix ([ab] / "(")
     }
 }
-`, "(a", "", func(h *complexity.NeverFailHooks) { h.SelfOperand = false }},
+`, "(a", "", "", func(h *complexity.NeverFailHooks) { h.SelfOperand = false }},
 	{"an item that can fail after a cut", `@start
 rule main = E $$
 rule D = ("+" / [ab]) [ab]?
@@ -195,16 +195,22 @@ rule E = #operators {
         postfix "a"? #cut "-"
     }
 }
-`, "a", "", func(h *complexity.NeverFailHooks) { h.CutAfter = false }},
-	{"a scan in the skip", `@start
+`, "a", "", "", func(h *complexity.NeverFailHooks) { h.CutAfter = false }},
+	// Each activation of E ends its operand before the blanks and scans them in its skip before it
+	// tries the operator parts. A carry never passes out of an activation, and the #cut keeps the
+	// repetition of the skip from being a run site, so no record shares the walks: each of the n
+	// activations walks the n blanks again. The blanks come after the "n", before an operator: blanks
+	// right after the last "(" would be consumed by the skip before the operand of the innermost
+	// activation, and the activations around would end after them and scan nothing.
+	{"a scan in the skip of nested activations", `@start
 rule main = E "?"
 rule E = #operators {
-    skip " "*
-    operand "n"?
+    skip (" " #cut)*
+    operand "(" E / "n"?
     level a { infix right "^" }
     level p { postfix "!" }
 }
-`, "^!", " ", func(h *complexity.NeverFailHooks) { h.SkipGate = false }},
+`, "(", "n", " ", func(h *complexity.NeverFailHooks) { h.SkipGate = false }},
 }
 
 // TestOperatorsNeverFailMutants checks the two conditions of the proof that an Operators Rule
