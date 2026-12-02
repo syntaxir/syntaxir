@@ -280,8 +280,10 @@ and anchors (`beginning of input`, `end of input`, `beginning of line`,
 - Failures inside [lookahead](../language/parser-expressions.md#lookahead) and inside the
   [`skip` of an Operators Rule](../language/operators-rule.md#skip) are not included: an
   evaluation there records neither expected items nor a farthest failure, so it moves neither
-  the farthest position nor the items expected there. Predicates and bottom (`_|_`) contribute
-  no expected items.
+  the farthest position nor the items expected there. A predicate and bottom (`_|_`) that fail
+  contribute no expected items and record no farthest failure, whether or not the parse records
+  expectations, so they do not move the farthest position: `"ab" { false }` on `abcd` fails at
+  `1:1`, where nothing was expected, not at `1:3`.
 - If the start rule matches but input remains, `end of input` is expected at the
   position where the start rule stopped (see [Whole input](#whole-input)).
 - If nothing was expected at the farthest position, or the parse does not record
