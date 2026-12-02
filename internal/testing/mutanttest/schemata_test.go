@@ -109,13 +109,13 @@ func TestBatch(t *testing.T) {
 		schema bool
 		killed string // the test that must fail, or "" for a mutant that must survive
 	}{
-		{"a variadic sum skips an element", Mutant{mutate("s += x", "s += x * 0"), []string{"."}, "^TestSum$"}, true, "TestSum"},
-		{"a generic method returns the zero", Mutant{mutate("return b.v", "var z T; return z"), []string{"."}, "^TestBox$"}, true, "TestBox"},
-		{"a generic function takes the least", Mutant{mutate("if a > b {", "if a < b {"), []string{"."}, "^TestMax$"}, true, "TestMax"},
-		{"a callee counts twice", Mutant{mutate("calls += n", "calls += 2 * n"), []string{"."}, "^TestUpper$"}, true, "TestUpper"},
-		{"an equivalent sum", Mutant{mutate("s := 0", "s := 0 * 1"), []string{"."}, "^TestSum$"}, true, ""},
-		{"a constant changes", Mutant{mutate("const Limit = 3", "const Limit = 4"), []string{"."}, "^TestUnnamed$"}, false, "TestUnnamed"},
-		{"a function with an unnamed parameter", Mutant{mutate("return 1 }", "return 2 }"), []string{"."}, "^TestUnnamed$"}, false, "TestUnnamed"},
+		{"a variadic sum skips an element", Mutant{Replace: mutate("s += x", "s += x * 0"), Pkgs: []string{"."}, Run: "^TestSum$"}, true, "TestSum"},
+		{"a generic method returns the zero", Mutant{Replace: mutate("return b.v", "var z T; return z"), Pkgs: []string{"."}, Run: "^TestBox$"}, true, "TestBox"},
+		{"a generic function takes the least", Mutant{Replace: mutate("if a > b {", "if a < b {"), Pkgs: []string{"."}, Run: "^TestMax$"}, true, "TestMax"},
+		{"a callee counts twice", Mutant{Replace: mutate("calls += n", "calls += 2 * n"), Pkgs: []string{"."}, Run: "^TestUpper$"}, true, "TestUpper"},
+		{"an equivalent sum", Mutant{Replace: mutate("s := 0", "s := 0 * 1"), Pkgs: []string{"."}, Run: "^TestSum$"}, true, ""},
+		{"a constant changes", Mutant{Replace: mutate("const Limit = 3", "const Limit = 4"), Pkgs: []string{"."}, Run: "^TestUnnamed$"}, false, "TestUnnamed"},
+		{"a function with an unnamed parameter", Mutant{Replace: mutate("return 1 }", "return 2 }"), Pkgs: []string{"."}, Run: "^TestUnnamed$"}, false, "TestUnnamed"},
 	}
 	var ms []Mutant
 	for _, c := range cases {
@@ -151,8 +151,8 @@ func TestBatchFallsBackWhenTheSchemaDoesNotBuild(t *testing.T) {
 	path := filepath.Join(dir, "lib.go")
 	env := append(os.Environ(), "GOFLAGS=", "GOWORK=off")
 	b := NewBatch(t, dir, env, nil, []Mutant{
-		{map[string]string{path: strings.Replace(schemaLib, "s += x", "s += y", 1)}, []string{"."}, "^TestSum$"},
-		{map[string]string{path: strings.Replace(schemaLib, "if a > b {", "if a < b {", 1)}, []string{"."}, "^TestMax$"},
+		{Replace: map[string]string{path: strings.Replace(schemaLib, "s += x", "s += y", 1)}, Pkgs: []string{"."}, Run: "^TestSum$"},
+		{Replace: map[string]string{path: strings.Replace(schemaLib, "if a > b {", "if a < b {", 1)}, Pkgs: []string{"."}, Run: "^TestMax$"},
 	})
 	if b.Schema(0) || b.Schema(1) {
 		t.Fatalf("a schema that does not build runs mutants: %v %v", b.Schema(0), b.Schema(1))

@@ -25,7 +25,14 @@ type Mutant struct {
 	// Pkgs are the go test package arguments, resolved in the directory of the Batch, and Run is the -run pattern.
 	Pkgs []string
 	Run  string
+	// Alone runs the tests of the mutant while no other mutant with Alone runs in the test process: for a mutant
+	// whose tests can hold memory without bound until their own limit stops them, such as a parse that never ends,
+	// so that several such mutants do not hold that memory at once.
+	Alone bool
 }
+
+// alone is held while the tests of a mutant with Alone run.
+var alone sync.Mutex
 
 // SchemaEnv names the environment variable that selects the mutant of a schema binary; unset or 0 is the code as
 // it is.
@@ -181,6 +188,10 @@ func (b *Batch) Schema(i int) bool { return b.schema[i] }
 // -vet=off -overlay <the mutant> -run <Run> <Pkgs> would: an error when a test failed or the tests did not build.
 func (b *Batch) Test(i int) ([]byte, error) {
 	m := b.mutants[i]
+	if m.Alone {
+		alone.Lock()
+		defer alone.Unlock()
+	}
 	if !b.schema[i] {
 		overlay := map[string]string{}
 		for k, v := range b.base {

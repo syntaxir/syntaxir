@@ -801,6 +801,11 @@ type printedMutant struct {
 	pkgs  []string
 }
 
+// runawayTests are the -run patterns of the tests whose mutants can parse without end: such a mutant holds
+// memory until the test's own time limit stops it, several gigabytes in TestOperatorsEmptyInfixTerminates, so
+// these mutants run one at a time (mutanttest.Mutant.Alone).
+var runawayTests = map[string]bool{"^TestOperatorsEmptyInfixTerminates$": true}
+
 // A printedEdit replaces the only copy of old in the printed file.
 type printedEdit struct{ old, new string }
 
@@ -837,7 +842,8 @@ func runPrintedMutantsFlags(t *testing.T, path string, over map[string]string, f
 		}
 		index[i] = len(batch)
 		if broken[i] == "" {
-			batch = append(batch, mutanttest.Mutant{Replace: map[string]string{file: text}, Pkgs: m.pkgs, Run: m.tests})
+			batch = append(batch, mutanttest.Mutant{Replace: map[string]string{file: text}, Pkgs: m.pkgs, Run: m.tests,
+				Alone: runawayTests[m.tests]})
 		}
 	}
 	// -vet=off (in the Batch): the verdict reads what the tests report, and vet would only analyze the mutated code
