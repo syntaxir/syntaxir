@@ -322,11 +322,11 @@ when all of these hold:
    sequences (their first item) and choices only, with no repetition, trivia skip, predicate, action or binding, and
    ends at a terminal that consumes a character: a non-empty literal, a class or `.`. No node on such a way is nullable,
    so `_` and `""` are not first terminals, and the alternative is not nullable. None of its first terminals is a
-   `#missing` terminal, which a parse with missing-token insertion would insert at `s` and continue after; the
-   condition is the same in every mode of the parse, so the analysis is one. Let `F` be the union of the characters that
-   the first terminals of the later alternatives match and `k` the longest of those terminals in offsets, counting each
-   as at least the longest encoding of one character (4 bytes, or 2 UTF-16 units), since a guard that tests a terminal
-   decodes the whole character at `s`: a class, `.`, and a literal shorter than that, such as `"a"` before a four-byte
+   `#missing` terminal, which a parse with missing-token insertion would insert at `s` and continue after; the condition
+   is the same in every mode of the parse, so the analysis is one. Let `F` be the union of the characters that the first
+   terminals of the later alternatives match and `k` the longest of those terminals in offsets, counting each as at
+   least the longest encoding of one character (4 bytes, or 2 UTF-16 units), since a guard that tests a terminal decodes
+   the whole character at `s`: a class, `.`, and a literal shorter than that, such as `"a"` before a four-byte
    character. The **first characters** of the taken alternative are a set that contains at least every character it can
    consume at `s`; any such over-approximation will do. The analysis computes these sets: a literal has its first
    character (both cases when it ignores case) and the empty literal none; a class its characters and `.` every
@@ -335,16 +335,16 @@ when all of these hold:
    repetition those of its body if its maximum is above 0, and none otherwise; an optional, capture, group, discard,
    label, `#atomic` and `#missing` terminal those of their bodies; a call of a rule on no left-recursion cycle that is
    not an Operators Rule the rule's, as a least fixpoint, and a trivia skip, which is such a call, its rule's; a
-   lookahead, anchor, predicate, binding, cut, `_` and `_|_` none. The compiled forms keep these sets: a scan or class
-   run has its class, an inlined call its rule's, and a terminal region those of its parts. Every other node counts as
-   any character: a `#recover`, a call of a rule on a left-recursion cycle or of an Operators Rule, and an Operators
-   Rule's body. They are disjoint from `F`. If the taken alternative consumed nothing before
-   the commit point, the commit point is `s` and nothing below `s` is dropped; otherwise it consumed the character at
-   `s`, which therefore lies outside `F`. If the taken alternative fails after the commit, each later one is evaluated
-   at `s` and fails at its first terminal, reading only `[s, s + k)`. The parser keeps those `k` offsets, and every memo
-   entry, bit of first evaluation and record at offset `s`, as an anchor of the choice. The fact holds of the grammar,
-   whatever the `guards` and `trivia-guards` settings choose, because the evaluation that a guard skips reads only what
-   the anchor keeps.
+   lookahead, anchor, predicate, binding, cut, `_` and `_|_` none. The compiled forms keep these sets: a `#stream`
+   repetition has its repetition's, a scan or class run its class, an inlined call its rule's, and a terminal region
+   those of its parts. Every other node counts as any character: a `#recover`, a call of a rule on a left-recursion
+   cycle or of an Operators Rule, and an Operators Rule's body. They are disjoint from `F`. If the taken alternative
+   consumed nothing before the commit point, the commit point is `s` and nothing below `s` is dropped; otherwise it
+   consumed the character at `s`, which therefore lies outside `F`. If the taken alternative fails after the commit,
+   each later one is evaluated at `s` and fails at its first terminal, reading only `[s, s + k)`. The parser keeps those
+   `k` offsets, and every memo entry, bit of first evaluation and record at offset `s`, as an anchor of the choice. The
+   fact holds of the grammar, whatever the `guards` and `trivia-guards` settings choose, because the evaluation that a
+   guard skips reads only what the anchor keeps.
 4. **Reads.** No predicate or action that runs after the commit point, including the rule actions of the frames on
    the path, inline actions and the texts of lambda parameters, takes the text of a range that starts before the
    commit point unless the capture holds a string node, which the parser copied when it built it. This is the rule
@@ -364,10 +364,26 @@ must always succeed by (S), which rules out a cut that fails them; the guarded r
 terminal consumes a character; the first characters contain at least what a node can consume, and the listed cases are
 computed precisely; `k`
 counts every first terminal as at least the longest encoding of a character; and the farthest failure is an
-anchor.)
+anchor. The analysis runs on the executed Core module instead of the grammar (Analysed module), and a scan can be a
+commit site.)
 
-The analysis is a static fact of the grammar, which the linter reports (`sxir lint -commits`), so a user sees whether a
-parse from a reader keeps its input bounded. Whether a frame's call site lies under an optional or a repetition depends
+**Analysed module.** The analysis runs on the program that the backends run: the Core IR module of the parse after
+the Core passes, keyed by its nodes, with the value-free twins of rules, the inlined calls and the forms that the
+passes put in place of expressions. The conditions name grammar expressions, and each Core form is one of them or is
+covered as the proof's [Setting](../../../spec/proofs/reader-input.md#setting) states: a twin is a rule that declares
+its rule's type, an inlined call ends the committed path, a guard of a later alternative reads only the character
+that the choice's anchor keeps, a run of classes and a terminal region are sequences of their terminals, and a scan,
+the value-free repetition of a class or `.` that the pass `scans` makes, is a commit site when the repetition it
+replaces is one. Its commit points are the ends of the chunks of at most `B` units that it scans, once it has reached
+its minimum, so that a long scan such as `rest = .*` keeps the window bounded. A form that the analysis does not know
+is no path node, has no first terminal and counts as any character, so a later pass that adds a form cannot make the
+analysis accept a site; a test checks that it refuses one. The verdicts on twins and inlined copies are those of
+their own frames, which a verdict on the grammar expression could not give.
+
+The analysis is a static fact of the program, which the linter reports (`sxir lint -commits`) for the program that
+the default settings build, so a user sees whether a parse from a reader keeps its input bounded. A grammar
+repetition is reported as a commit site when every Core node built from it is one, and otherwise with the reason of
+the first that is not. Whether a frame's call site lies under an optional or a repetition depends
 on its callers, and a rule can be called from several places; the analysis therefore treats a rule `X` as **guarded**
 when some call site of `X` in a rule `Y` lies on a committed path of `Y`, and either lies under an optional or a
 repetition of `Y` or `Y` is guarded. The guarded rules are the least set closed under this rule. They are computed over
@@ -565,6 +581,17 @@ The ISA and the module format change, with new versions of both and of the libra
   start with its kept length.
 - A call carries a committed flag and the same guard operand: the callee's frame is committed when the caller's frame
   is, the flag is set and the guard, if any, holds.
+- `SCAN` takes the same commit operand: a scan that is a commit site commits at the end of each chunk of at most `B`
+  units that it scans, once it has reached its minimum, as a `COMMIT` there would.
+- These ops take the ISA, module and library protocol versions after those of the in-place reads of steps 0 to 3;
+  the numbers are fixed when the work is stacked on them.
+
+In the Flow IR the ops are `flow.commit`, `flow.minReached`, `flow.anchor` and `flow.unanchor`, with the committed
+flag and guard on the call operations; `flowlower` emits them where the analysis of the Core module (Analysed module)
+marks a site, a committed call or a choice. An outlined body runs in its caller's frame and keeps the frame's bit. A
+pass that inlines a call keeps the ops sound: a `COMMIT` of the inlined body becomes one guarded by the call's guard
+as well as its own if the call was committed, and is dropped otherwise, which is part of the obligation of every pass
+that inlines.
 
 Load-time validation applies the rule of `EMITSTREAM` to an unguarded `COMMIT` and to an unguarded committed call: on
 no path from them does a `RESET`, `SETPOS`, `RESTORE` or `RESETMISSING` read a register that held a mark, a position,
@@ -593,12 +620,33 @@ no such switch exists. Per mechanism:
 | In-place read | Implementation design; supersedes G110, G115 and R080 | Offsets in the encoding are what marks, memo keys and records hold; without it the parser is today's decoded architecture, not a slower form of this one |
 | Offset-to-position index | Implementation design | With offsets in the encoding, reported positions need a conversion; the only other forms are a counter on every advance (Alternatives Considered), another architecture, or a decode from the start per conversion, which is quadratic and serves only as the test oracle |
 | Lazy count for the default budget | Optimization, setting `lazy-input-count` | Separable: the eager count of today is correct and maintained. The generator prints one of the two counts and the engine selects one when it builds the parser, so neither adds a test to the parse |
-| Commit sites and the watermark | Optimization, setting `reader-commits` | Separable: a reader parse that keeps its whole input is correct. The compiler emits or leaves out `COMMIT` and the anchors, so the form without them costs nothing and the form with them costs only at commit sites |
+| Commit sites and the watermark | Optimization, setting `reader-commits` | Separable: a reader parse that keeps its whole input is correct. The compiler emits or leaves out `COMMIT` and the anchors, so the form without them costs nothing and the form with them costs only at commit sites (Cost of commit sites on strings, below) |
 | Text arena | Implementation design | A text that references a window which the parse drops is not a form of the same parser |
 | Paged positional tables | Optimization: setting `paged-memo` in generated Go and TypeScript, reference control `sxir_reference_flat_memo_slots` in the engines | Separable: dense slots keyed by offset are correct, and in a reader parse they free nothing. The embedded libraries leave out the other form at generation; the engines share one memo for every grammar, where a choice per parser would add an indirect call to each memo access |
 
+**Cost of commit sites on strings.** A string parse and a reader parse with a size run the same bodies as a reader
+of chunks, and no frame of theirs is committed, so every commit op they run does nothing. Two forms bound what they
+pay; the record chooses between them by measurement, as record 080 requires, and the default is the faster one on the
+string workloads that does not lose on readers:
+
+- **One program, cheap ops.** `COMMIT` tests the committed bit of the frame and, when it is set, stores the commit
+  point in the parse; the window drops the input below it only when it next grows, so the op costs one predictable
+  branch per iteration of a commit site, and `MINREACHED`, `ANCHOR` and `UNANCHOR` a branch on the same bit. A
+  committed call passes the bit and costs a branch. Generated Go prints these as tests of a field of the parser,
+  which the compiler keeps in a register in the loops it can.
+- **A program for readers of chunks.** The compiler lowers the bodies of the rules that can run in a committed frame
+  twice, with and without the ops, and only the entry points of a reader of chunks call the bodies with them. A string
+  parse pays nothing at run time; the cost is the size of the duplicated bodies (generated Go source and binary, and
+  the Flow bodies of a bytecode module), which `size <parser> go-source` measures, and for the engines the module
+  carries both sets.
+
 The settings change no result; their names are those of Decision 10. The differential tests run each setting in
-both forms and the engines under the reference control.
+both forms and the engines under the reference controls.
+
+(Amended 2026-12-02: the record first made the eager count a setting of the engines too. The engines count lazily,
+and `sxir_reference_eager_input_count` under G230 selects the eager count, following record 080. Both counts give
+identical units and results. The eager count of the engines exists only as an oracle and for bisection; it becomes a
+setting of each parser under record 080 only if a measured workload shows it is faster.)
 
 ### Proofs
 
@@ -736,9 +784,10 @@ and `CSV/length-changing/generated`, and `BenchmarkIncremental` with `bytecode/d
    This changes the bytecode ISA and the module format (`pkg/bytecode`), with new versions.
 4. **TypeScript**: in-place reads of strings and `Uint8Array`s, the index in the unit of the parse, paged tables.
 5. **Documents** on every backend: normalized UTF-8 chunks with chunk indexes.
-6. **Reader input**: the commit-site analysis and its report, the bytecode ops and their load-time rule, anchors, the
-   watermark, the text arena, the freeing of pages, the run-time floor; engine first, then generated Go and
-   TypeScript; the reader theorem.
+6. **Reader input**, in sub-steps: (1) the commit-site analysis as an analysis of the executed Core module and the
+   linter's report from it; (2) the Flow ops and their lowering; (3) the engine's ops, their load-time rule and its
+   tests; (4) the watermark, then the text arena, the freeing of pages and the run-time floor; engine first, then
+   generated Go and TypeScript; the reader theorem.
 7. **Push streams**: the stream core on the iterative VM, resumable bodies in generated Go, message streams in
    every backend, `ParseStream` and `Iterate` rebuilt on the core; the streaming proof extended.
 8. **Specification, guides and the optimization catalog** with each step; G110, G115 and R080 retired from the
@@ -809,6 +858,9 @@ is measured against the one before, so that each gain is measured alone. The fie
   Committed calls of memoized rules whose results are stored at a frame anchor below the base, and later alternatives
   that look up a rule at a choice's anchor, must give the units of the string parse.
   A test reports the commit sites of every corpus grammar and checks `reader-window-bytes` against its bound.
+  The analysis refuses a site that it would have to see through a Core form it does not know; a repetition copied
+  into a twin, an inlined call and a scan has the verdict of each copy, and the linter reports a site only when every
+  copy is one; a scan site commits at its chunk ends.
 - **Floor.** Modules whose bytecode builds a node or an error from a saved position below the base, takes the text of
   such a range, or calls a rule there, built by hand: each ends the parse with the error of invalid bytecode, or is
   answered from the anchor at that offset where one is. Modules whose bytecode marks a non-committed repetition, or
