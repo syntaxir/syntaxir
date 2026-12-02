@@ -216,6 +216,13 @@ Notes:
 - A change to shared runtime code (input, memo table, calls) should be measured on the incremental and stream
   benchmarks too (`BenchmarkIncremental`, `BenchmarkStream`), not only on batch parsing: they reach code paths the
   batch benchmarks do not (see the pitfall in change 30).
+- The persistent chunked list that Documents keep long lists in is measured on its own, apart from any parse:
+  `BenchmarkLargeList` of `pkg/runtime/value/impl` replaces one element of a list of 1,000, 100,000 and 1,000,000
+  elements, cuts it at an element and joins the pieces, and reads by index, as a flat slice and as a chunked list. The
+  allocations and bytes are exact. A flat list copies the whole list for each of the first two, and a chunked list the
+  path to the element, whose length grows with the logarithm of the list's length; a read by index is what a chunked
+  list pays for that, a descent of the tree where the slice takes one load. Run it with `-benchtime` set to a number
+  of iterations (`-benchtime 200x`) for the exact counts, and in a measurement window for the times.
 - `go test -bench` splits the pattern at `/` and matches each part against one level of the benchmark name, so an
   alternation that spans levels (`(Parse/JSON|Recognize/CSV)`) matches nothing; run such sets separately.
 - The engine benchmarks read the grammars from `examples/` and `testdata/grammars/` when they run, so when comparing a change to a grammar, run
