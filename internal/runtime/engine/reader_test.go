@@ -307,6 +307,34 @@ func TestReaderPanic(t *testing.T) {
 	})
 }
 
+// TestReaderErrorInCharacter checks that a read error after the first bytes of a character ends
+// the parse with the error, which a reader parse and a stream report as it is: the bytes before it
+// may start a character that the failure cut, so they are not decoded as invalid UTF-8 and no
+// element holds them. A parse that reads only the character before the cut character would
+// otherwise succeed, and a stream would deliver an element of U+FFFD before the error.
+func TestReaderErrorInCharacter(t *testing.T) {
+	t.Parallel()
+	prog := mustCompile(t, `rule main = "a" .`)
+	stream := mustCompile(t, "rule main = items:item* #stream $$\nrule item = .")
+	boom := errors.New("boom")
+	readerVariants(t, func(t *testing.T, o ParseOptions) {
+		for _, chunks := range [][]string{{"a\xe6"}, {"a", "\xe6"}, {"a\xe6\x97"}} {
+			for _, withData := range []bool{false, true} {
+				r := &budgetStreamReader{chunks: append([]string(nil), chunks...), err: boom, dataError: withData}
+				if _, err := prog.ParseReaderWith("main", r, o); !errors.Is(err, boom) {
+					t.Errorf("reader parse of %q, then the error (with the data %v): %v", chunks, withData, err)
+				}
+				r = &budgetStreamReader{chunks: append([]string(nil), chunks...), err: boom, dataError: withData}
+				elements := 0
+				err := stream.ParseStreamWith("main", r, func(*value.Node) error { elements++; return nil }, o)
+				if !errors.Is(err, boom) || elements > 1 {
+					t.Errorf("stream of %q, then the error (with the data %v): %d elements, %v", chunks, withData, elements, err)
+				}
+			}
+		}
+	})
+}
+
 // commitSiteCases are the grammars of the commit-site analysis's own cases (spec/proofs/reader-input.md):
 // grammars whose repetitions the conditions keep from being commit sites, each with an input that
 // would read input below a commit point if the repetition were one, and grammars whose repetition
