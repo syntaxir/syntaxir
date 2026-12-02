@@ -124,9 +124,17 @@ func (p *Parser) moveChunked(n *value.Node, gen uint32, shift int) {
 // moveChild moves the descendant c of a node of generation gen that moved by shift, and returns
 // it or its copy.
 func (p *Parser) moveChild(c *value.Node, gen uint32, shift int) *value.Node {
-	if nodes.D(c).Start != nodes.D(c).End {
-		if nodes.D(c).Mark != gen {
+	if d := nodes.D(c); d.Start != d.End {
+		if d.Mark != gen {
 			shift = p.ShiftOf(c)
+		}
+		if elems, flat := d.Flat(); flat && len(elems) == 0 && len(d.Fields) == 0 {
+			// A leaf has nothing below it to move; this is MoveTree without its call.
+			p.Spend()
+			d.Start += int32(shift)
+			d.End += int32(shift)
+			d.Mark = p.Gen
+			return c
 		}
 		p.MoveTree(c, shift)
 		return c
