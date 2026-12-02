@@ -12,7 +12,8 @@ import (
 )
 
 // The hand-written Operators Rule loop and reset that the compositions of internal/ir/code/exec/compose
-// replaced, kept as the reference model of TestOperatorsRuleMatchesReference.
+// replaced, kept as the reference model of TestOperatorsRuleMatchesReference, with the carry of the
+// loop (spec/runtime/parsing.md, Expressions That Repeat Cost) written out in it.
 
 func (p *Parser) refReset(m Mark) {
 	p.Pos = m.Pos
@@ -103,8 +104,15 @@ func (p *Parser) refOperatorsRuleExpr(r *Rule, min int) (*sxirvalue.Node, bool) 
 	lastNone := -1
 	for {
 		m0 := p.Mark()
-		p.refSkipTrivia(pr)
-		a, cutFailed := p.refLongest(pr.Led)
+		newest := p.newestMissing()
+		a, took := p.takeCarry(newest)
+		cutFailed := p.cutFailed
+		if !took {
+			p.refSkipTrivia(pr)
+			a, cutFailed = p.refLongest(pr.Led)
+			p.cutFailed = cutFailed
+			p.keepCarry(m0, a, newest)
+		}
 		if a.op == nil {
 			p.refReset(m0)
 			if cutFailed {
@@ -135,8 +143,18 @@ func (p *Parser) refOperatorsRuleExpr(r *Rule, min int) (*sxirvalue.Node, bool) 
 			rmin--
 		}
 		p.afterEmpty = p.Pos == m0.Pos
+		if p.carry.failOp == a.op && p.carry.failMin == rmin {
+			if a.cut {
+				return nil, false
+			}
+			p.refReset(m0)
+			break
+		}
+		saved := p.carry
 		rhs, ok := p.refOperatorsRuleParse(r, rmin)
 		if !ok {
+			p.carry = saved
+			p.carry.failOp, p.carry.failMin = a.op, rmin
 			if a.cut {
 				return nil, false
 			}
@@ -173,6 +191,7 @@ func (p *Parser) refOperatorsRuleNud(r *Rule) (*sxirvalue.Node, int, bool) {
 			return nil, 0, false
 		}
 		p.refReset(m0)
+		p.backtrackCarry(m0.Pos)
 	} else if cutFailed {
 		return nil, 0, false
 	}

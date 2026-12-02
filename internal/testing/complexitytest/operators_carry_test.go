@@ -168,3 +168,40 @@ func TestOperatorsSharedInMinilang(t *testing.T) {
 		}
 	}
 }
+
+// TestOperatorsNestedActivationsRepeat is the control of the carry across activations: an operand
+// that ends in a call of the rule itself starts an activation of its own, which no carry passes into
+// or out of, so each of the nested activations that end at one position evaluates the postfix part
+// there again, and the part scans the "ab" that follow once for each. The classifier must not take
+// such a rule for linear. Every backend counts the repetition, quadratic in the nesting, until the run
+// site of the part turns hot and its records answer the walks (spec/runtime/parsing.md, Run Sites):
+// the units more than triple when the nesting doubles, and grow by more at each step of it. The parse fails, since the "?" that ends the
+// part is missing, so it is measured with its syntax error.
+func TestOperatorsNestedActivationsRepeat(t *testing.T) {
+	t.Parallel()
+	const src = "rule main = e $$\nrule e = #operators {\n    operand \"n\"\n    operand \"-\" e\n    level p { postfix \"!\" (\"ab\")* \"?\" }\n}\n"
+	c := classifyMain(t, src)
+	if c.Class == complexity.ClassLinear {
+		t.Errorf("classified linear, want a class that admits the repetition across activations: %v", c.Reasons)
+	}
+	skipWithoutBudget(t)
+	p, err := Compile(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	input := func(n int) string { return rep("-", n) + "n!" + rep("ab", n) }
+	sizes := []int{8, 16, 24}
+	for _, b := range Backends {
+		var got []uint64
+		for _, n := range sizes {
+			cost, err := StepsLenient(p, input(n), b, Cap)
+			if err != nil || cost.ParseErr == nil {
+				t.Fatalf("%s: size %d: %v, parse error %v", BackendName(b), n, err, cost.ParseErr)
+			}
+			got = append(got, cost.Steps)
+		}
+		if got[1] <= 3*got[0] || got[2]-got[1] <= got[1]-got[0] {
+			t.Errorf("%s: %v units at the nestings %v, want more than three times the units at twice the nesting, growing by more at each step", BackendName(b), got, sizes)
+		}
+	}
+}

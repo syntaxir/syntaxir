@@ -171,7 +171,7 @@ func TestOperatorsLoopMutantsFail(t *testing.T) {
 		mutants    [][]funcEdit
 	}{
 		{"^TestOperators", "syntaxir.dev/sxir/internal/runtime/state", [][]funcEdit{
-			{{"OperatorsRuleParse", "\tp.Depth--\n", ""}},
+			{{"operatorsRuleLevel", "\tp.Depth--\n", ""}},
 			{{"operatorsRuleExpr", "if !ok {\n\t\treturn nil, false\n\t}\n\tled :=", "if false && !ok {\n\t\treturn nil, false\n\t}\n\tled :="}},
 			{{"operatorsRuleExpr", "if len(led) == 0 {", "if false {"}},
 			{{"operatorsRuleExpr", "level <= min ||", "level < min ||"}},
@@ -196,7 +196,7 @@ func TestOperatorsLoopMutantsFail(t *testing.T) {
 			{{"ExprLed", "st.Lhs, nil)\n\t\tst.LastNone = -1\n", "st.Lhs, nil)\n"}},
 			{{"ExprLed", "rmin := level\n\tif op.Assoc == program.AssocRight {", "rmin := level\n\tif true {"}},
 			{{"ExprRhs", "\t\tp.Reset(st.M0)\n\t\treturn true, true\n", "\t\treturn true, true\n"}},
-			{{"ExprRhs", "\t\tst.LastNone = op.Level\n", ""}},
+			{{"ExprRhs", "\t\tst.LastNone = level\n", ""}},
 			{{"ExprRhs", "\tif p.Pos == st.M0.Pos {\n\t\treturn true, true\n\t}\n", ""}},
 			// The bound of the loop: the tightest level that may follow the start or the last operator.
 			{{"operatorsRuleExpr", "level > bound ||", "level > bound && false ||"}},
@@ -208,7 +208,7 @@ func TestOperatorsLoopMutantsFail(t *testing.T) {
 			{{"ExprStart", "\tst.Bound = p.nudBound\n", "\tst.Bound = 1073741824\n"}},
 			{{"ExprLed", "\t\tst.Bound = 1073741824\n", ""}},
 			{{"ExprRhs", "\tst.Bound = rbound\n", ""}},
-			{{"ExprRhs", "rbound := op.Level\n\tif op.Assoc == program.AssocRight {", "rbound := op.Level\n\tif false {"}},
+			{{"ExprRhs", "rbound := level\n\tif op.Assoc == program.AssocRight {", "rbound := level\n\tif false {"}},
 			{{"operatorsRuleNud", "\t\t\tp.nudBound = a.Op.Level\n", "\t\t\tp.nudBound = 1073741824\n"}},
 			{{"operatorsRuleNud", "\t\t\tp.nudBound = 1073741824\n", "\t\t\tp.nudBound = 0\n"}},
 			{{"NudRhs", "\t\tp.nudBound = st.A.Op.Level\n", "\t\tp.nudBound = 1073741824\n"}},
@@ -277,6 +277,31 @@ func TestOperatorsLoopMutantsFail(t *testing.T) {
 			{{"LongestStep", "\tp.Frame = f\n", ""}},
 			{{"LongestStep", "\tst.I = st.I + 1\n", "\tst.I = st.I + 2\n"}},
 		}},
+		// The carry (spec/runtime/parsing.md, Expressions That Repeat Cost), in the recursive and the
+		// split forms: an activation clears it and gives the caller's back, a failed right operand
+		// restores it and records the failure, a backtrack before it clears it, and an iteration takes
+		// it, keeps it and takes the recorded failure. Each mutant changes the results or the units
+		// that the test pins.
+		{"^TestOperatorsCarryUnits$", ".", [][]funcEdit{
+			{{"OperatorsRuleParse", "\tp.carry = OperatorsRuleCarry{}\n", ""}},
+			{{"OperatorsRuleParse", "\tp.carry = outer\n", "\t_ = outer\n"}},
+			{{"ActivationBegin", "\tp.carry = OperatorsRuleCarry{}\n", ""}},
+			{{"ActivationEnd", "\tp.carry = outer\n", "\t_ = outer\n"}},
+			{{"operatorsRuleExpr", "\t\t\tp.carry = saved\n", "\t\t\t_ = saved\n"}},
+			{{"ExprLed", "\tst.Saved = p.carry\n", ""}},
+			{{"ExprRhs", "\t\tp.carry = st.Saved\n", ""}},
+			{{"operatorsRuleExpr", "\t\t\tp.RecordCarryFailure(op, rmin)\n", ""}},
+			{{"ExprRhs", "\t\tp.RecordCarryFailure(op, rmin)\n", ""}},
+			{{"operatorsRuleNud", "\t\tp.BacktrackCarry(m0.Pos)\n", ""}},
+			{{"NudRhs", "\tp.BacktrackCarry(st.M0.Pos)\n", ""}},
+			{{"operatorsRuleExpr", "a, took := p.TakeCarry(newest)", "a, took := p.TakeCarry(newest)\n\t\ttook = false"}},
+			{{"ExprLoop", "\treturn p.CanTakeCarry(newest)\n", "\treturn false && p.CanTakeCarry(newest)\n"}},
+			{{"ExprLed", "\t\tst.A = a\n", "\t\t_ = a\n"}},
+			{{"operatorsRuleExpr", "\t\t\tp.KeepCarry(m0, a, newest)\n", "\t\t\t_ = newest\n"}},
+			{{"ExprLed", "\t\tp.KeepCarry(st.M0, st.A, newest)\n", "\t\t_ = newest\n"}},
+			{{"operatorsRuleExpr", "if p.CarryFailed(op, rmin) {", "if false {"}},
+			{{"ExprLed", "if p.CarryFailed(op, rmin) {", "if false {"}},
+		}},
 		// The right operand of an infix operator applied without consuming input.
 		{"^TestOperatorsEmptyInfixTerminates$", ".", [][]funcEdit{
 			{{"operatorsRuleExpr", "if start == guard && a.End == start {", "if start == guard && false {"}},
@@ -288,11 +313,20 @@ func TestOperatorsLoopMutantsFail(t *testing.T) {
 			// An application that consumed no input ends the loop, which these tests reach.
 			{{"ExprRhs", "\tif p.Pos == st.M0.Pos {\n\t\treturn true, true\n\t}\n", ""}},
 		}},
-		// The cost contract of the bound: the levels that end at one position do not parse the right
-		// operand of a part that one of them refused again. Without the bound, the probe is quadratic.
+		// The cost contract of the bound and the carry: the levels that end at one position do not parse
+		// the right operand of a part that one of them refused again. The carry keeps the refusal too, so
+		// the probe is quadratic only without both.
 		{"^TestOperatorsRefusedPartLinear$", "syntaxir.dev/sxir/internal/testing/complexitytest", [][]funcEdit{
-			{{"operatorsRuleExpr", "level > bound ||", "level > bound && false ||"}},
-			{{"ExprLed", "level <= st.Min || level > st.Bound ||", "level <= st.Min ||"}},
+			{
+				{"operatorsRuleExpr", "level > bound ||", "level > bound && false ||"},
+				{"operatorsRuleExpr", "a, took := p.TakeCarry(newest)", "a, took := p.TakeCarry(newest)\n\t\ttook = false"},
+				{"operatorsRuleExpr", "if p.CarryFailed(op, rmin) {", "if false {"},
+			},
+			{
+				{"ExprLed", "level <= st.Min || level > st.Bound ||", "level <= st.Min ||"},
+				{"ExprLoop", "\treturn p.CanTakeCarry(newest)\n", "\treturn false && p.CanTakeCarry(newest)\n"},
+				{"ExprLed", "if p.CarryFailed(op, rmin) {", "if false {"},
+			},
 		}},
 		{"^TestBackendsMatchOnCorpus$", ".", [][]funcEdit{
 			{{"Longest", "p.Pos > best.End", "p.Pos >= best.End"}},
@@ -321,7 +355,7 @@ func TestOperatorsLoopMutantsFail(t *testing.T) {
 		{"^TestCompiledRecognitionRoundTrip$", ".", [][]funcEdit{
 			{{"ExprLed", "if p.Missing != nil || !st.A.Errs.None() {", "if p.Missing != nil {"}},
 			{{"operatorsRuleNud", "if p.Missing != nil || !a.Errs.None() {", "if p.Missing != nil {"}},
-			{{"operatorsRuleNud", "p.OperatorsRuleParse(r, a.Op.Level)", "p.OperatorsRuleParse(r, a.Op.Level-1)"}},
+			{{"operatorsRuleNud", "p.operatorsRuleLevel(r, a.Op.Level)", "p.operatorsRuleLevel(r, a.Op.Level-1)"}},
 			{{"NudRhs", "\tif st.A.Cut {\n\t\treturn nil, false, true\n\t}\n", ""}},
 			{{"NudRhs", "\tp.Reset(st.M0)\n", ""}},
 			{{"LongestStep", "((st.Best.Op == nil) || p.Pos > st.Best.End)", "true"}},
@@ -330,7 +364,7 @@ func TestOperatorsLoopMutantsFail(t *testing.T) {
 			{{"operatorsRuleNud", "LineResult(r, o, f, v, start, nil)", "LineResult(r, o, f, v, p.Pos+0*start, nil)"}},
 		}},
 		{"^TestDocumentAbortedParse$", "syntaxir.dev/sxir/internal/runtime/document", [][]funcEdit{
-			{{"OperatorsRuleParse", "\tp.Enter()\n", ""}, {"OperatorsRuleParse", "\tp.Depth--\n", ""}},
+			{{"operatorsRuleLevel", "\tp.Enter()\n", ""}, {"operatorsRuleLevel", "\tp.Depth--\n", ""}},
 		}},
 		{"^TestDocumentEditKeepsMemo$", "syntaxir.dev/sxir/internal/runtime/document", [][]funcEdit{
 			{{"operatorsRuleNud", "\t\tp.Frame = f\n", ""}},
@@ -355,7 +389,7 @@ func TestOperatorsLoopMutantsFail(t *testing.T) {
 			{{"operatorsRuleExpr", "\t\t\trmin--\n", ""}},
 		}},
 		{"^TestOperatorsRuleCut$", ".", [][]funcEdit{
-			{{"operatorsRuleExpr", "\t\t\tif a.Cut {\n\t\t\t\treturn nil, false\n\t\t\t}\n", ""}},
+			{{"operatorsRuleExpr", "if !rok {\n\t\t\tif a.Cut {\n\t\t\t\treturn nil, false\n\t\t\t}\n", "if !rok {\n"}},
 			{{"ExprRhs", "\t\tif st.A.Cut {\n\t\t\treturn true, false\n\t\t}\n", ""}},
 		}},
 		{"^TestOperatorsRuleJuxtaposition$", ".", [][]funcEdit{
@@ -376,7 +410,7 @@ func TestOperatorsLoopMutantsFail(t *testing.T) {
 		}},
 		{"^TestSampleCorpus$", "../../../pkg/sample", [][]funcEdit{
 			{{"operatorsRuleNud", "\t\tif a.Cut {\n\t\t\treturn nil, false\n\t\t}\n", ""}},
-			{{"operatorsRuleNud", "\t\tp.Reset(m0)\n\t} else if", "\t} else if"}},
+			{{"operatorsRuleNud", "\t\tp.Reset(m0)\n\t\tp.BacktrackCarry(m0.Pos)\n\t} else if", "\t\tp.BacktrackCarry(m0.Pos)\n\t} else if"}},
 			{{"operatorsRuleNud", "} else if p.cutFailed {", "} else if false {"}},
 			{{"LongestStep", "((st.Best.Op == nil) || p.Pos > st.Best.End)", "(st.Best.Op == nil)"}},
 		}},
