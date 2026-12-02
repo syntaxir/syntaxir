@@ -546,24 +546,27 @@ follow it.`, func(b *Builder) {
 		b.Do("oprExpr.setBound", st, C("opr.nudBound"))
 		b.Return(BoolC(false), BoolC(true))
 	})
-	split("exprLoop", []Param{exprSt}, []Type{TBool}, `exprLoop begins an iteration of the loop of the expression st. When
-the iteration takes the carry, it puts the carried match in the record and returns true; otherwise the
-caller skips the trivia, runs the longest match of the operators into the record, and passes false to
-exprLed.`, func(b *Builder) {
+	split("exprLoop", []Param{exprSt}, []Type{TBool}, `exprLoop begins an iteration of the loop of the expression st and
+returns whether it takes the carry, which exprLed then puts in the record; otherwise the caller skips the
+trivia, runs the longest match of the operators into the record, and passes false to exprLed.`, func(b *Builder) {
 		check(b)
 		b.Do("oprExpr.setM0", st, C("frame.mark"))
-		b.LetN([]string{"a", "took"}, C("opr.take", newest(b)))
-		b.If(L("took"), func(b *Builder) { b.Do("oprExpr.setA", st, L("a")) })
-		b.Return(L("took"))
+		// Only whether the iteration takes the carry: exprLed takes it, so that this step, which the VM
+		// runs at every iteration, stays small and copies no match.
+		b.Return(C("opr.canTake", newest(b)))
 	})
 	split("exprLed", []Param{P("r", rule), exprSt, P("took", TBool)}, []Type{TBool, TBool, TInt}, `exprLed settles the match
-in the record st, which the iteration took from the carry if took is set, and otherwise keeps as the
-carry: with done set it ends the expression, with the level of a right operand to parse it returns
+of the iteration: with took set it takes the carry into the record st, and otherwise keeps the match in
+the record as the carry; with done set it ends the expression, with the level of a right operand to parse it returns
 that level, and with a negative level the loop goes on.`, func(b *Builder) {
 		ret := func(done, ok bool) func(*Builder) {
 			return func(b *Builder) { b.Return(BoolC(done), BoolC(ok), Int(-1)) }
 		}
-		b.If(Not(L("took")), func(b *Builder) { b.Do("opr.keep", ex("m0"), ex("a"), newest(b)) })
+		n := newest(b)
+		b.IfElse(L("took"), func(b *Builder) {
+			b.LetN([]string{"a", "_"}, C("opr.take", n))
+			b.Do("oprExpr.setA", st, L("a"))
+		}, func(b *Builder) { b.Do("opr.keep", ex("m0"), ex("a"), n) })
 		s, x := exprState(), exits{fail: ret(true, false), brk: ret(true, true), next: ret(false, true)}
 		ledStep(b, s, x, exprBuild, ex("lhs"))
 		b.If(C("opr.failed", L("op"), L("rmin")), func(b *Builder) { rhsFailed(b, s, x) })

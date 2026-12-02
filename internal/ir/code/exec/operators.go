@@ -250,6 +250,11 @@ token, it records the errors as rec.add does.`,
 	mk := []code.Param{code.P("m", mark)}
 	newest := code.P("newest", code.TInt)
 	oprMin := append(o, code.P("min", code.TInt))
+	m.AddOp(&code.Op{Name: "opr.canTake", Component: Opr, Params: []code.Param{newest}, Results: []code.Type{code.TBool},
+		Reads: []string{Opr, Pos, Depth, Env},
+		Contract: `Reports whether opr.take with the newest insertion event newest takes the carry, and changes
+nothing. A step that only decides whether the iteration evaluates asks it, and takes the carry with
+opr.take in a later step, so that it does not copy the carried match.`})
 	m.AddOp(&code.Op{Name: "opr.take", Component: Opr, Params: []code.Param{newest}, Results: []code.Type{attempt, code.TBool},
 		Reads: []string{Opr, Pos, Depth, Env}, Writes: []string{Opr},
 		Contract: `Takes the carry: when it holds an outcome kept at the position, at a depth no smaller than the

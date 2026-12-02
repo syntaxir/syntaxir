@@ -67,7 +67,8 @@ func OprBrokenOps() []OprBroken {
 	ignore("opr.setCutFailed")
 	ignore("opr.setNudBound")
 	ignore("opr.setAfterEmpty")
-	// The carry: an iteration that never takes it or takes it after another event, one that does not
+	// The carry: an iteration that never takes it or takes it after another event, a query that
+	// disagrees with taking, one that does not
 	// record its cut failure, a keep that drops the match or the event, a failure that is not recorded or
 	// is recorded with another minimum, and a backtrack that clears too much or too little.
 	add("opr.take never takes the carry", "opr.take", func(call func(string, ...any) []any, a []any) []any {
@@ -81,6 +82,15 @@ func OprBrokenOps() []OprBroken {
 		r := call("opr.take", a...)
 		call("opr.setCutFailed", failed)
 		return r
+	})
+	add("opr.canTake is always true", "opr.canTake", func(call func(string, ...any) []any, a []any) []any {
+		return []any{true}
+	})
+	add("opr.canTake never takes the carry", "opr.canTake", func(call func(string, ...any) []any, a []any) []any {
+		return []any{false}
+	})
+	add("opr.canTake compares the next event", "opr.canTake", func(call func(string, ...any) []any, a []any) []any {
+		return call("opr.canTake", a[0].(int64)+1)
 	})
 	add("opr.keep keeps no match", "opr.keep", func(call func(string, ...any) []any, a []any) []any {
 		return call("opr.keep", a[0], nil, a[2])

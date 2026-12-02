@@ -48,7 +48,7 @@ func newRuleMachine(cfg ref.Config, controlled bool) conform.Impl {
 	// As the parses of a Document and of a stream set it.
 	base.p.DeferMemo = !cfg.Document && !cfg.Stream
 	if cfg.Missing {
-		base.p.Missing = &MissingTokenState{Limit: 1 << 30}
+		base.p.StartMissing(1 << 30)
 	}
 	// Making a rule's value reads the program, which these rules have no other use for.
 	base.p.Prog = &SharedProgram{staticProgram: &staticProgram{}}

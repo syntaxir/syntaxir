@@ -2216,12 +2216,18 @@ type toperatorsRuleCarry struct {
 	failMin            int
 }
 
+// canTakeCarry is the canTakeCarry of the node library for the typed carry.
+func (p *TParser) canTakeCarry(newest int) bool {
+	c := &p.tcarry
+	return c.valid && c.pos == p.Pos && p.Depth <= c.depth && c.newest == newest && c.env == p.Env
+}
+
 // takeCarry is the takeCarry of the node library for the typed carry.
 func (p *TParser) takeCarry(newest int) (toperatorsRuleAttempt, bool) {
-	c := &p.tcarry
-	if !c.valid || c.pos != p.Pos || p.Depth > c.depth || c.newest != newest || c.env != p.Env {
+	if !p.canTakeCarry(newest) {
 		return toperatorsRuleAttempt{}, false
 	}
+	c := &p.tcarry
 	p.cutFailed = c.cutFailed
 	return c.a, true
 }

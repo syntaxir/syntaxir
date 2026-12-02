@@ -184,7 +184,7 @@ func (d *Document) parseWithCapture(o state.ParseOptions, capture func(*state.Pa
 		// Each parse has the whole limit, as a parse from scratch of the text has. The memo keeps
 		// no result of a rule that can insert and the runs keep no element that reached an
 		// insertion, so a later parse reuses no insertion and no attempt of this one.
-		p.Missing = &state.MissingTokenState{Limit: o.MissingTokens}
+		p.StartMissing(o.MissingTokens)
 	}
 	if c != nil && lim.Memory != 0 {
 		c.SetRetained(d.historyBytes())

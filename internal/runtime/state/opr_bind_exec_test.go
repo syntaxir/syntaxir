@@ -225,6 +225,14 @@ func (p *Parser) confOprAfterEmpty() bool {
 	return r
 }
 
+// confOprCanTake runs opr.canTake for the conformance suite.
+// Printed from Exec IR function confOprCanTake of internal/ir/code/exec/compose.
+func (p *Parser) confOprCanTake(newest int) bool {
+	var r bool
+	r = p.CanTakeCarry(newest)
+	return r
+}
+
 // confOprTake runs opr.take for the conformance suite.
 // Printed from Exec IR function confOprTake of internal/ir/code/exec/compose.
 func (p *Parser) confOprTake(newest int) (OperatorsRuleAttempt, bool) {
@@ -261,14 +269,14 @@ func (p *Parser) confOprClearCarry() {
 // confOprRecordFailure runs opr.recordFailure for the conformance suite.
 // Printed from Exec IR function confOprRecordFailure of internal/ir/code/exec/compose.
 func (p *Parser) confOprRecordFailure(op *OperatorsRuleOp, min int) {
-	p.carry.FailOp, p.carry.FailMin = op, min
+	p.RecordCarryFailure(op, min)
 }
 
 // confOprFailed runs opr.failed for the conformance suite.
 // Printed from Exec IR function confOprFailed of internal/ir/code/exec/compose.
 func (p *Parser) confOprFailed(op *OperatorsRuleOp, min int) bool {
 	var r bool
-	r = p.carry.FailOp == op && p.carry.FailMin == min
+	r = p.CarryFailed(op, min)
 	return r
 }
 
@@ -664,6 +672,7 @@ func confOprBindings(p *Parser) map[string]any {
 		"opr.nudBound":            p.confOprNudBound,
 		"opr.setAfterEmpty":       p.confOprSetAfterEmpty,
 		"opr.afterEmpty":          p.confOprAfterEmpty,
+		"opr.canTake":             p.confOprCanTake,
 		"opr.take":                p.confOprTake,
 		"opr.keep":                p.confOprKeep,
 		"opr.carry":               p.confOprCarry,

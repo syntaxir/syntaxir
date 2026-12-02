@@ -6593,12 +6593,18 @@ export class Parser {
   // depth, after the insertion newest and in the current environment takes the carry, and restores its
   // cut failure if so (opr.take).
   takeCarry(newest: number): boolean {
-    const c = this.carry;
-    if (c === null || c.pos !== this.pos || this.depth > c.depth || c.newest !== newest || c.env !== this.env) {
+    if (!this.canTakeCarry(newest)) {
       return false;
     }
-    this.cutFailed = c.cutFailed;
+    this.cutFailed = this.carry!.cutFailed;
     return true;
+  }
+
+  // canTakeCarry reports whether the iteration of the loop that begins at the position, at the current
+  // depth, after the insertion newest and in the current environment takes the carry (opr.canTake).
+  canTakeCarry(newest: number): boolean {
+    const c = this.carry;
+    return c !== null && c.pos === this.pos && this.depth <= c.depth && c.newest === newest && c.env === this.env;
   }
 
   // keepCarry makes the outcome a of the iteration that began at pos in the environment env, after the

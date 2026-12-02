@@ -224,8 +224,21 @@ The level that computes the outcome keeps it in the **carry** of the Operators R
 - the attempt;
 - whether a candidate failed after a cut;
 - the nesting at which it ran;
-- for each variable that the `skip` and the parts read, directly or through the rules they call, the assignment
-  that bound its value, as the key of a transient rule in a Document holds it;
+- the environment of the variables when the iteration began, by its identity: an assignment that gives a variable
+  another value makes a new environment, and one of a value equal to the one the variable holds (`env.bind`) keeps
+  it, in a Document parse too, where the binding of a string holds the stamp of its assignment, so a Document parse
+  takes the carries of an ordinary parse and counts its units. (Amended 2026-12-02: the key first held only the variables that the `skip` and the parts read, directly or
+  through the rules they call. Between a keep and a take in one activation, a variable can change only by an
+  applied attempt that matches no input and binds it; every other path back to the position backtracks before
+  it, which clears the carry. The two keys differ on such iterations, and they are reachable: with
+  `operand "a"?`, `level { infix right { y := 2 } }`, `level { prefix "-" }` and
+  `level { postfix "!" ("ab")* "?" }`, on `-a!abab` the level around the prefix takes the outcome of the parts from
+  the carry and applies the empty infix part, which binds `y`, and its right operand, an empty operand at the same
+  position and no deeper than the carry, tries the parts again, where a key of the read variables, which holds
+  none, would take the carry. Holding the whole environment compares one identity in constant
+  time on every backend, needs no read set in the compiled grammar and no identity for the assignments of an
+  ordinary parse. It takes no carry across such an attempt, whatever variable the attempt binds, which costs at
+  most one evaluation of the `skip` and the parts for each application of such an attempt.)
 - the newest insertion of a missing token on the path when the iteration began, or none. Each insertion recorded on
   the path is a new one, also when an attempt is applied or a seed installs its insertions, so the newest insertion
   identifies the whole path. (Amended 2026-12-01: the key first left out the insertion path. Whether a literal may
@@ -247,8 +260,8 @@ called through a level, and never passes out of one that ends at the same positi
 the carry of the caller as an evaluation of the call would.
 
 **Taking and replacing.** An iteration of the loop after an operand takes the carry instead of evaluating if it begins
-at p, at a nesting no deeper than the carried one, with the same newest insertion on the path and the same assignments
-of the variables that the carry holds.
+at p, at a nesting no deeper than the carried one, with the same newest insertion on the path and in the environment
+that the carry holds: no assignment since gave a variable another value, other than one that backtracking undid.
 Any other iteration evaluates and replaces the carry with its own outcome, and a backtrack of the activation to a
 position before p clears it. Each level still makes its own checks with the carried attempt: its minimum, its bound,
 the last non-associative level and the guard of an empty application. A level that refuses the attempt again leaves
@@ -274,8 +287,8 @@ forms, in the record of the expression on the iterative VM. Their number is boun
 Document, stream, observed and inserting parses alike. Taking a carry or a recorded failure counts nothing. The plain
 evaluation is defined with the carry: the specification states that the levels of one activation that end at one
 position share one evaluation of the `skip` and the operator parts there, and one parse of the right operand of a
-refused part. That is a reuse in the cost contract, keyed by the activation, the position and the assignments of the
-variables that the parts read.
+refused part. That is a reuse in the cost contract, keyed by the activation, the position, the insertion path and
+the environment of the variables.
 
 - **Units** drop by the repeated work: on the calculator by 54,930 units, from 284,019 to 229,089.
 - **The quadratic cases of the cost contract become linear.** In the example of Expressions That Repeat Cost, the
@@ -285,7 +298,7 @@ variables that the parts read.
   still take the failure. The conditions for linear cost lose the exemption of the repeated matches: the enclosing
   levels repeat nothing.
 - **Value and success** are those that the evaluation again would give: the outcome depends only on the input at p,
-  the assignments that the carry holds, the insertion path, and the nesting, and the enclosing level is no deeper.
+  the environment that the carry holds, the insertion path, and the nesting, and the enclosing level is no deeper.
 - **Nesting:** the evaluation made no call deeper than the limit at the carried depth, and the enclosing level is no
   deeper.
 - **Expectations:** the evaluation again would record the same items at the same positions. Those are already
@@ -368,7 +381,11 @@ Backends:
 - **Bytecode VMs:** the Operators Rule table gains, per line, whether it is span-valued, and per list the dispatch
   table. That is an instruction-set version change in
   `spec/bytecode/README.md`. The iterative VM's split forms gain the carry in the record of the expression
-  (`exprLoop` and `exprLed` take or set it) and the selection in `longestNext` and `longestStep`. A loaded module
+  and the selection in `longestNext` and `longestStep`. `exprLoop` asks `opr.canTake` whether the iteration takes
+  the carry, and `exprLed` then takes it with `opr.take` or keeps the outcome that the iteration evaluated. The query
+  exists for the step that the VM runs at every iteration: taking there would copy the carried match into the record
+  and put the step past the inlining budget of the Go compiler, while the query compares the key and copies nothing.
+  A loaded module
   without the new fields runs A and C the plain way. B needs no field: every module of the new instruction-set
   version runs the loop with the carry.
 
@@ -470,8 +487,8 @@ there, and one parse of the right operand of a refused part. The repeated work l
    For B, it compares every backend with the reference interpreter of Exec IR, and with the loop without the carry
    kept as a test-only reference: everything but the units, the memo lookups and the observed calls is equal, and
    the units drop by exactly the repeated events that the reference counts. Mutants must fail it:
-   - a carry taken at another position, at a deeper nesting, on another insertion path, or under another assignment
-     of a variable that the parts read;
+   - a carry taken at another position, at a deeper nesting, on another insertion path, or in another environment,
+     such as after an applied attempt that matches no input and binds a variable;
    - a carry not cleared by backtracking;
    - a carry leaked across activations: not saved and restored at a call, so that a nested activation that ends at
      the same position hands its outcome to its caller, or a growth step takes the carry of the step before;

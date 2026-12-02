@@ -102,24 +102,49 @@ type ExprState struct {
 // event Newest and in the environment Env; and the failure of the right operand of FailOp parsed with
 // the minimum FailMin (FailOp nil for none). The zero carry holds no outcome.
 type OperatorsRuleCarry struct {
-	A          OperatorsRuleAttempt
-	Pos, Depth int
-	Newest     int
-	Env        *Env
-	CutFailed  bool
-	valid      bool
-	FailOp     *OperatorsRuleOp
-	FailMin    int
+	A OperatorsRuleAttempt
+	carryAt
+	Depth     int
+	CutFailed bool
+	valid     bool
+	FailOp    *OperatorsRuleOp
+	FailMin   int
+}
+
+// carryAt is where the carry was kept: the position, the newest insertion event and the environment
+// that an iteration that takes it must begin with. They are one value so that the iteration of the
+// loop compares them in one comparison: the step of the iterative VM that begins it stays inlinable.
+type carryAt struct {
+	Pos, Newest int
+	Env         *Env
+}
+
+// CanTakeCarry reports whether the iteration of the loop that begins at the position, at the current
+// depth, after the insertion event newest and in the current environment takes the carry
+// (opr.canTake). In the reference build (CarryShadow) no iteration takes it: each evaluates, and the
+// build checks that it settles what the carry holds.
+func (p *Parser) CanTakeCarry(newest int) bool {
+	c := &p.carry
+	can := c.valid && c.carryAt == (carryAt{p.Pos, newest, p.Env}) && p.Depth <= c.Depth
+	if CarryShadow {
+		if can {
+			p.shadowTake()
+		} else {
+			p.shadowCheck()
+		}
+		return false
+	}
+	return can
 }
 
 // TakeCarry returns the carried match and true when the iteration of the loop that begins at the
 // position, at the current depth, after the insertion event newest and in the current environment
 // takes the carry, and records its cut failure; otherwise the null attempt and false.
 func (p *Parser) TakeCarry(newest int) (OperatorsRuleAttempt, bool) {
-	c := &p.carry
-	if !c.valid || c.Pos != p.Pos || p.Depth > c.Depth || c.Newest != newest || c.Env != p.Env {
+	if !p.CanTakeCarry(newest) {
 		return OperatorsRuleAttempt{}, false
 	}
+	c := &p.carry
 	p.cutFailed = c.CutFailed
 	return c.A, true
 }
@@ -127,7 +152,33 @@ func (p *Parser) TakeCarry(newest int) (OperatorsRuleAttempt, bool) {
 // KeepCarry makes the outcome a of the iteration that began at m, after the insertion event newest,
 // the carry, with no recorded failure.
 func (p *Parser) KeepCarry(m Mark, a OperatorsRuleAttempt, newest int) {
-	p.carry = OperatorsRuleCarry{A: a, Pos: m.Pos, Depth: p.Depth, Newest: newest, Env: m.Env, CutFailed: p.cutFailed, valid: true}
+	if CarryShadow && p.shadowKeep(m, a) {
+		return
+	}
+	p.carry = OperatorsRuleCarry{A: a, carryAt: carryAt{m.Pos, newest, m.Env}, Depth: p.Depth, CutFailed: p.cutFailed, valid: true}
+}
+
+// CarryFailed reports whether the carry records the failure of the right operand of op parsed with
+// the minimum min (opr.failed).
+func (p *Parser) CarryFailed(op *OperatorsRuleOp, min int) bool {
+	failed := p.carry.FailOp == op && p.carry.FailMin == min
+	if CarryShadow {
+		if failed {
+			p.shadowFailed()
+			return false
+		}
+		p.shadowCheck()
+	}
+	return failed
+}
+
+// RecordCarryFailure records in the carry the failure of the right operand of op parsed with the
+// minimum min (opr.recordFailure).
+func (p *Parser) RecordCarryFailure(op *OperatorsRuleOp, min int) {
+	if CarryShadow {
+		p.shadowRecord()
+	}
+	p.carry.FailOp, p.carry.FailMin = op, min
 }
 
 // BacktrackCarry clears the carry when it was kept at a position after pos.

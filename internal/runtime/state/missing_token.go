@@ -1,6 +1,7 @@
 package state
 
 import (
+	"fmt"
 	"unsafe"
 
 	"syntaxir.dev/sxir/internal/runtime/nodes"
@@ -36,12 +37,45 @@ type MissingTokenState struct {
 	events int
 }
 
-// NewestMissing returns the id of the newest insertion event of the path, 0 for an empty path.
+// NewestMissing returns the id of the newest insertion event of the path, 0 for an empty path or
+// without the missing-token mode. It reads the copy that pathChanged keeps, which the reference build
+// checks against the path at every read.
 func (p *Parser) NewestMissing() int {
-	if p.Missing == nil || len(p.Missing.Path) == 0 {
-		return 0
+	if CarryShadow {
+		p.checkMissingCopies()
 	}
-	return p.Missing.Path[len(p.Missing.Path)-1].id
+	return p.missingNewest
+}
+
+// checkMissingCopies panics when the copies of the length of the path and of its newest event differ
+// from the path: a change of the path did not go through pathChanged.
+func (p *Parser) checkMissingCopies() {
+	if p.Missing == nil {
+		return
+	}
+	n, newest := 0, 0
+	if path := p.Missing.Path; len(path) > 0 {
+		n, newest = len(path), path[len(path)-1].id
+	}
+	if p.MissingLen != n || p.missingNewest != newest {
+		panic(fmt.Sprintf("missing-token path of %d events, newest %d, but the parser keeps %d and %d", n, newest, p.MissingLen, p.missingNewest))
+	}
+}
+
+// pathChanged updates the copies of the length of the path of insertions and of its newest event that
+// the parser keeps for marks and for the carry of an Operators Rule.
+func (p *Parser) pathChanged() {
+	path := p.Missing.Path
+	p.MissingLen, p.missingNewest = len(path), 0
+	if len(path) > 0 {
+		p.missingNewest = path[len(path)-1].id
+	}
+}
+
+// StartMissing begins the missing-token mode of the parse with the limit of insertions, on an empty
+// path.
+func (p *Parser) StartMissing(limit int) {
+	p.Missing, p.MissingLen, p.missingNewest = &MissingTokenState{Limit: limit}, 0, 0
 }
 
 func (p *Parser) missingMark() int {
@@ -58,7 +92,7 @@ func (p *Parser) ResetMissing(mark int) {
 	}
 	clear(s.Path[mark:])
 	s.Path = s.Path[:mark]
-	p.MissingLen = mark
+	p.pathChanged()
 }
 
 // MissingEvents returns a copy of the insertions on the current path after the first mark, which a
@@ -95,7 +129,7 @@ func (p *Parser) installMissing(event MissingTokenEvent, charge bool) bool {
 	s.events++
 	event.id = s.events
 	s.Path = append(s.Path, event)
-	p.MissingLen = len(s.Path)
+	p.pathChanged()
 	return true
 }
 

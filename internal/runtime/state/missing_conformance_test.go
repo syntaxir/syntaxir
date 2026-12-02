@@ -38,7 +38,7 @@ func newMissingMachineControlled(cfg ref.Config, controlled bool) conform.Impl {
 	}
 	m := &missingMachine{em}
 	if cfg.Missing {
-		m.p.Missing = &MissingTokenState{Limit: 1 << 30}
+		m.p.StartMissing(1 << 30)
 	}
 	for i, r := range m.envRules {
 		r.Missing = i < len(cfg.MissingRules) && cfg.MissingRules[i]
@@ -166,7 +166,7 @@ func TestEngineMissingConformanceDetectsBrokenEngine(t *testing.T) {
 		"missing.reset leaves the tokens installed": func(m *missingMachine, args []any) []any {
 			s, mark := m.p.Missing, int(args[0].(int64))
 			s.Path = s.Path[:mark]
-			m.p.MissingLen = mark
+			m.p.pathChanged()
 			return nil
 		},
 		"missing.reset keeps the tokens": func(m *missingMachine, args []any) []any { return nil },

@@ -752,6 +752,8 @@ var tsTarget = &Target{
 			return "this.afterEmpty = " + a[0]
 		case "opr.afterEmpty":
 			return "this.afterEmpty"
+		case "opr.canTake":
+			return "this.canTakeCarry(" + a[0] + ")"
 		case "opr.keep":
 			return fmt.Sprintf("this.keepCarry(%[1]sPos, %[1]sEnv, %[2]s, %[3]s)", a[0], a[1], a[2])
 		case "opr.carry":

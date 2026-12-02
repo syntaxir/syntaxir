@@ -52,7 +52,7 @@ func (prog *Program) ParsePrefixWith(start, input string, o ParseOptions) (resul
 	p.DeferMemo = true
 	p.SetTuning(o.Tune)
 	if o.MissingTokens > 0 && active.HasMissing {
-		p.Missing, p.MissingLen = &state.MissingTokenState{Limit: o.MissingTokens}, 0
+		p.StartMissing(o.MissingTokens)
 	}
 	if o.Traced() {
 		p.SetTrace(o.Trace, o.Profiles)

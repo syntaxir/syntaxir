@@ -51,7 +51,7 @@ var oprBindingDescriptorOps = []string{
 	"opr.infix", "opr.postfix", "opr.right", "opr.nonAssoc", "opr.scope", "opr.freshFrame", "opr.hasSkip",
 	"opr.attempt", "opr.found", "opr.op", "opr.end", "opr.cut", "opr.env", "opr.errs",
 	"opr.setCutFailed", "opr.cutFailed", "opr.setNudBound", "opr.nudBound", "opr.setAfterEmpty", "opr.afterEmpty",
-	"opr.take", "opr.keep", "opr.carry", "opr.setCarry", "opr.clearCarry", "opr.recordFailure", "opr.failed", "opr.backtrack",
+	"opr.canTake", "opr.take", "opr.keep", "opr.carry", "opr.setCarry", "opr.clearCarry", "opr.recordFailure", "opr.failed", "opr.backtrack",
 }
 
 // oprBindingEngineOps returns the operations of the Operators Rule family that the engine binds: the

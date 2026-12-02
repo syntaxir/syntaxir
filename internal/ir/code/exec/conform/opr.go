@@ -54,7 +54,7 @@ var OprDescriptorOps = []string{
 	"opr.infix", "opr.postfix", "opr.right", "opr.nonAssoc", "opr.scope", "opr.freshFrame", "opr.hasSkip",
 	"opr.attempt", "opr.found", "opr.op", "opr.end", "opr.cut", "opr.env", "opr.errs",
 	"opr.setCutFailed", "opr.cutFailed", "opr.setNudBound", "opr.nudBound", "opr.setAfterEmpty", "opr.afterEmpty",
-	"opr.take", "opr.keep", "opr.carry", "opr.setCarry", "opr.clearCarry", "opr.recordFailure", "opr.failed", "opr.backtrack",
+	"opr.canTake", "opr.take", "opr.keep", "opr.carry", "opr.setCarry", "opr.clearCarry", "opr.recordFailure", "opr.failed", "opr.backtrack",
 }
 
 // OprMatchOps are the operations that run the grammar code of an Operators Rule: its trivia expression
@@ -799,15 +799,19 @@ func OprCases() []Case {
 		s := b.Let("s", code.C("env.scope"))
 		// take reports whether the iteration at the current position, depth and environment, after the
 		// insertion event newest, takes the carry, and asserts that it ends where end says (-1 for no match).
+		// opr.canTake answers first, as the split step of the loop asks it before a later step takes.
 		n := 0
 		take := func(newest int64, end int64, msg string) {
 			n++
+			can := b.Let(fmt.Sprintf("can%d", n), code.C("opr.canTake", i(newest)))
 			vs := b.LetN([]string{fmt.Sprintf("ta%d", n), fmt.Sprintf("took%d", n)}, code.C("opr.take", i(newest)))
 			if end < -1 {
 				b.Assert(code.Not(vs[1]), msg)
+				b.Assert(code.Not(can), msg+": opr.canTake agrees")
 				return
 			}
 			b.Assert(vs[1], msg)
+			b.Assert(can, msg+": opr.canTake agrees")
 			if end < 0 {
 				b.Assert(code.Not(code.C("opr.found", vs[0])), msg+": the carried outcome is no match")
 				return
@@ -864,6 +868,29 @@ func OprCases() []Case {
 		b.Do("opr.keep", m, a, i(0))
 		b.Do("opr.clearCarry")
 		take(0, none, "clearing the carry empties it")
+	})
+	// The carry is keyed by the environment, not by the variables that the skip and the operator parts
+	// read: an applied attempt that matches no input and binds a variable, which no part reads,
+	// between the keep and the iteration at the same position and depth leaves the carry untaken, and
+	// a backtrack that undoes the binding lets it be taken again.
+	add("opr_carry_environment", func(b *code.Builder) {
+		o0 := b.Let("o0", code.C("opr.at", code.C("opr.led", rule(0)), i(0)))
+		f, v := b.Let("f", code.C(OprFrameOp)), b.Let("v", code.C(OprNodeOp))
+		errs := b.Let("errs", code.C("rec.since", i(0)))
+		s := b.Let("s", code.C("env.scope"))
+		b.SetReg(exec.Pos, i(2))
+		m := b.Let("m", code.C("frame.mark"))
+		b.SetReg(exec.Pos, i(5))
+		a := b.Let("a", code.C("opr.attempt", o0, f, v, i(2), code.BoolC(false), errs))
+		b.SetReg(exec.Pos, i(2))
+		b.Do("opr.keep", m, a, i(0))
+		b.Do("env.bind", i(1), code.C(DatumOp, i(7)))
+		vs := b.LetN([]string{"ta", "took"}, code.C("opr.take", i(0)))
+		b.Assert(code.Not(vs[1]), "an iteration after an empty attempt that bound a variable does not take the carry")
+		b.Do("env.restore", s)
+		vs = b.LetN([]string{"tb", "tookb"}, code.C("opr.take", i(0)))
+		b.Assert(vs[1], "the iteration after the binding was undone takes it")
+		b.Assert(eq(code.C("opr.end", vs[0]), i(5)), "with its outcome")
 	})
 	// The record of the loop holds the carry saved before a right operand (the split forms).
 	add("opr_carry_saved", func(b *code.Builder) {
@@ -1191,7 +1218,7 @@ func RandomOpr(name string, rng *rand.Rand, opNames []string, n int, cfg ref.Con
 				if o.Name == "opr.failed" && failMin >= 0 && rng.IntN(2) == 0 {
 					args[1], exprs[1] = failMin, code.Int(failMin)
 				}
-			case "opr.take":
+			case "opr.take", "opr.canTake":
 				if rng.IntN(4) > 0 {
 					args[0], exprs[0] = newest()
 				}
@@ -1432,6 +1459,7 @@ func RandomOpr(name string, rng *rand.Rand, opNames []string, n int, cfg ref.Con
 			if saved || slices.Contains([]string{"opr.keep", "opr.setCarry", "opr.clearCarry", "opr.recordFailure", "opr.backtrack"}, o.Name) && rng.IntN(2) == 0 {
 				setPos(keptPos)
 				n, ne := newest()
+				call("opr.canTake", []any{n}, []code.Expr{ne})
 				call("opr.take", []any{n}, []code.Expr{ne})
 				call("opr.cutFailed", nil, nil)
 				if kept.h != nil && failMin >= 0 {

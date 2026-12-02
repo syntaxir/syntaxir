@@ -447,6 +447,8 @@ func goTarget(s goSpec) *print.Target {
 			return "p.afterEmpty = " + a[0]
 		case "opr.afterEmpty":
 			return "p.afterEmpty"
+		case "opr.canTake":
+			return "p.canTakeCarry(" + a[0] + ")"
 		case "opr.take":
 			return "p.takeCarry(" + a[0] + ")"
 		case "opr.keep":

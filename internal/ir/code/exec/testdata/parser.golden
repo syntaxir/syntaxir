@@ -2832,6 +2832,15 @@ op opr.afterEmpty() bool
   contract:
     // Returns what the last opr.setAfterEmpty recorded.
 
+op opr.canTake(newest int) bool
+  component operators
+  reads operators, pos, depth, env
+  cost <= 0
+  contract:
+    // Reports whether opr.take with the newest insertion event newest takes the carry, and changes
+    // nothing. A step that only decides whether the iteration evaluates asks it, and takes the carry with
+    // opr.take in a later step, so that it does not copy the carried match.
+
 op opr.take(newest int) (Attempt, bool)
   component operators
   reads operators, pos, depth, env

@@ -344,7 +344,7 @@ func TestOperatorsAttemptKeepsItsState(t *testing.T) {
 	for _, form := range oprForms {
 		t.Run(form.name, func(t *testing.T) {
 			p := oprParser()
-			p.Missing = &MissingTokenState{Limit: 8}
+			p.StartMissing(8)
 			a := form.longest(p, []*OperatorsRuleOp{oprOp(ast.Infix, "", 1, func(p *Parser) (*value.Node, bool) {
 				oprMissing(p)
 				p.Env = env
@@ -363,7 +363,7 @@ func TestOperatorsAttemptKeepsItsState(t *testing.T) {
 			text := "a+a"
 			for _, level := range []string{"infix", "prefix"} {
 				p := oprParser()
-				p.Missing = &MissingTokenState{Limit: 8}
+				p.StartMissing(8)
 				line := func(c byte) Matcher {
 					lit := oprLit(text, c)
 					return func(p *Parser) (*value.Node, bool) {
@@ -406,7 +406,7 @@ func TestOperatorsTrivia(t *testing.T) {
 			}
 			t.Run(form.name+"/"+name, func(t *testing.T) {
 				p := oprParser()
-				p.Missing = &MissingTokenState{Limit: 8}
+				p.StartMissing(8)
 				silent := 0
 				r := oprRule(&OperatorsRule{Skip: func(p *Parser) (*value.Node, bool) {
 					silent = p.Silent

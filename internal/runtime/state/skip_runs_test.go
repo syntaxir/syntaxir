@@ -192,7 +192,7 @@ func TestRunSiteTurnsHotOnRestart(t *testing.T) {
 		t.Fatal("the site turned hot in the lookahead state too")
 	}
 	p.Silent = 0
-	p.Missing = &MissingTokenState{}
+	p.StartMissing(0)
 	walked(p, 2, 0, 200)
 	p.Pos = 300
 	p.RunWalked(2, 100)

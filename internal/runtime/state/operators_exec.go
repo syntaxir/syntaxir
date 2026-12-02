@@ -106,7 +106,7 @@ func (p *Parser) operatorsRuleExpr(r *Rule, min int) (*sxirvalue.Node, bool) {
 			rmin--
 		}
 		p.afterEmpty = p.Pos == start
-		if p.carry.FailOp == op && p.carry.FailMin == rmin {
+		if p.CarryFailed(op, rmin) {
 			if a.Cut {
 				return nil, false
 			}
@@ -117,7 +117,7 @@ func (p *Parser) operatorsRuleExpr(r *Rule, min int) (*sxirvalue.Node, bool) {
 		rhs, rok := p.operatorsRuleLevel(r, rmin)
 		if !rok {
 			p.carry = saved
-			p.carry.FailOp, p.carry.FailMin = op, rmin
+			p.RecordCarryFailure(op, rmin)
 		}
 		if !rok {
 			if a.Cut {
@@ -503,10 +503,9 @@ func (p *Parser) ExprStart(r *Rule, st *ExprState, lhs *sxirvalue.Node, ok bool)
 	return false, true
 }
 
-// ExprLoop begins an iteration of the loop of the expression st. When
-// the iteration takes the carry, it puts the carried match in the record and returns true; otherwise the
-// caller skips the trivia, runs the longest match of the operators into the record, and passes false to
-// exprLed.
+// ExprLoop begins an iteration of the loop of the expression st and
+// returns whether it takes the carry, which exprLed then puts in the record; otherwise the caller skips the
+// trivia, runs the longest match of the operators into the record, and passes false to exprLed.
 //
 // Printed from Exec IR function exprLoop of internal/ir/code/exec/compose, specialized for units, missing.
 func (p *Parser) ExprLoop(st *ExprState) bool {
@@ -514,23 +513,22 @@ func (p *Parser) ExprLoop(st *ExprState) bool {
 	p.CheckUnits()
 	st.M0 = p.Mark()
 	newest = p.NewestMissing()
-	a, took := p.TakeCarry(newest)
-	if took {
-		st.A = a
-	}
-	return took
+	return p.CanTakeCarry(newest)
 }
 
 // ExprLed settles the match
-// in the record st, which the iteration took from the carry if took is set, and otherwise keeps as the
-// carry: with done set it ends the expression, with the level of a right operand to parse it returns
+// of the iteration: with took set it takes the carry into the record st, and otherwise keeps the match in
+// the record as the carry; with done set it ends the expression, with the level of a right operand to parse it returns
 // that level, and with a negative level the loop goes on.
 //
 // Printed from Exec IR function exprLed of internal/ir/code/exec/compose, specialized for units, missing.
 func (p *Parser) ExprLed(r *Rule, st *ExprState, took bool) (bool, bool, int) {
 	var newest int
-	if !took {
-		newest = p.NewestMissing()
+	newest = p.NewestMissing()
+	if took {
+		a, _ := p.TakeCarry(newest)
+		st.A = a
+	} else {
 		p.KeepCarry(st.M0, st.A, newest)
 	}
 	if st.A.Op == nil {
@@ -570,7 +568,7 @@ func (p *Parser) ExprLed(r *Rule, st *ExprState, took bool) (bool, bool, int) {
 		rmin--
 	}
 	p.afterEmpty = p.Pos == st.M0.Pos
-	if p.carry.FailOp == op && p.carry.FailMin == rmin {
+	if p.CarryFailed(op, rmin) {
 		if st.A.Cut {
 			return true, false, -1
 		}
@@ -595,7 +593,7 @@ func (p *Parser) ExprRhs(r *Rule, st *ExprState, rhs *sxirvalue.Node, rok bool) 
 			rmin--
 		}
 		p.carry = st.Saved
-		p.carry.FailOp, p.carry.FailMin = op, rmin
+		p.RecordCarryFailure(op, rmin)
 	}
 	if !rok {
 		if st.A.Cut {

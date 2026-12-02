@@ -80,7 +80,7 @@ func newOprMachineControlled(cfg ref.Config, controlled bool) conform.Impl {
 		panic("engine binding: the machine has a program")
 	}
 	if cfg.Missing {
-		m.p.Missing = &MissingTokenState{Limit: 1 << 30}
+		m.p.StartMissing(1 << 30)
 	}
 	m.p.Prog = &SharedProgram{staticProgram: &program.Program{RecordsSourceInfo: cfg.SourceInfo}}
 	id := 0
@@ -467,7 +467,17 @@ func oprConformanceFailures(s conform.Suite, seeds, n int) (fails []error, ran i
 	return fails, ran
 }
 
+// skipWithoutCarry skips a test of the conformance suite in the reference build sxir_reference_no_carry,
+// whose engine takes no carry where the cases of the suite expect it to.
+func skipWithoutCarry(t *testing.T) {
+	t.Helper()
+	if CarryShadow {
+		t.Skip("the reference build sxir_reference_no_carry takes no carry")
+	}
+}
+
 func TestEngineOprConformance(t *testing.T) {
+	skipWithoutCarry(t)
 	seeds := 300
 	if testing.Short() {
 		seeds = 30
@@ -503,6 +513,7 @@ func (b brokenOpr) Call(o *code.Op, args []any) []any {
 // TestEngineOprConformanceDetectsBrokenEngine is the negative control: the engine with one operation
 // of the family broken, as a wrong line of its printed code would break it, fails the suite.
 func TestEngineOprConformanceDetectsBrokenEngine(t *testing.T) {
+	skipWithoutCarry(t)
 	for _, br := range slices.Concat(conform.OprBrokenOps(), conform.OprMatchBrokenOps(), conform.OprValueBrokenOps(), conform.OprMissingBrokenOps()) {
 		t.Run(br.Name, func(t *testing.T) {
 			s := oprSuite()
@@ -523,6 +534,7 @@ func (m meteredBrokenOpr) Used() uint64 { return m.p.Control.Used }
 // so that a change of what they charge for the tokens and the errors fails a test. The cases copy and
 // record tokens again, so charging nothing changes what they count.
 func TestEngineOprChargesArePinned(t *testing.T) {
+	skipWithoutCarry(t)
 	if !BudgetControlsEnabled {
 		t.Skip("the build controls no charges")
 	}
@@ -557,6 +569,7 @@ func TestEngineOprChargesArePinned(t *testing.T) {
 // engine whose opr.build leaves the applications, or only the values of the actions, without the type
 // fails the suite.
 func TestEngineOprOperatorTypeIsChecked(t *testing.T) {
+	skipWithoutCarry(t)
 	for name, untyped := range map[string]func(a *attemptBox) bool{
 		"opr.build ignores the operators' type":    func(*attemptBox) bool { return true },
 		"opr.build converts no action's value":     func(a *attemptBox) bool { return a.a.Op.Line.Act != nil },
@@ -587,6 +600,7 @@ func TestEngineOprOperatorTypeIsChecked(t *testing.T) {
 // the operators' named node type: the engine whose opr.build keeps a value that does not convert, or
 // ends the parse with another interruption than the evaluation error, fails the suite.
 func TestEngineOprConversionFailureIsChecked(t *testing.T) {
+	skipWithoutCarry(t)
 	for name, recovered := range map[string]func() []any{
 		"opr.build keeps the value":         func() []any { return []any{nil} },
 		"opr.build ends the parse on limit": func() []any { panic(code.Interrupt{Reason: "limit"}) },

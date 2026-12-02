@@ -62,7 +62,7 @@ func (prog *Program) ParseWith(start, input string, o ParseOptions) (n *value.No
 	p.SetTuning(o.Tune)
 	p.ContextMemoExamined = o.ContextMemoExamined
 	if o.MissingTokens > 0 && active.HasMissing {
-		p.Missing, p.MissingLen = &state.MissingTokenState{Limit: o.MissingTokens}, 0
+		p.StartMissing(o.MissingTokens)
 	}
 	if o.Traced() {
 		p.SetTrace(o.Trace, o.Profiles)
@@ -446,7 +446,7 @@ func (prog *Program) ParseStreamWith(start string, r io.Reader, emit func(*value
 	if o.MissingTokens > 0 && active.HasMissing {
 		// One limit for the whole stream. The insertions before a committed element stay on the
 		// path, as no backtracking reaches them, so the stream inserts what the batch parse does.
-		p.Missing, p.MissingLen = &state.MissingTokenState{Limit: o.MissingTokens}, 0
+		p.StartMissing(o.MissingTokens)
 	}
 	control.AttachMemory(p)
 	p.Input.MaxInput = int(state.ResolveInput(o.Limits.Input))

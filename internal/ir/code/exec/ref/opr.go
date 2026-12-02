@@ -541,9 +541,11 @@ func (m *Model) callOpr(o *code.Op, args []any) ([]any, bool) {
 		return nil, true
 	case "opr.afterEmpty":
 		return []any{m.afterEmpty}, true
+	case "opr.canTake":
+		return []any{m.canTake(args[0].(int64))}, true
 	case "opr.take":
 		c := m.carry
-		if c == nil || c.pos != m.pos() || m.depth > c.depth || c.newest != args[0].(int64) || c.env != m.env {
+		if !m.canTake(args[0].(int64)) {
 			return []any{nil, false}, true
 		}
 		m.cutFailed = c.cutFailed
@@ -585,6 +587,13 @@ func (m *Model) callOpr(o *code.Op, args []any) ([]any, bool) {
 		return nil, true
 	}
 	return nil, false
+}
+
+// canTake reports whether the carry holds an outcome kept at the position, at a depth no smaller than
+// the current one, with the newest insertion event newest and the current environment (opr.canTake).
+func (m *Model) canTake(newest int64) bool {
+	c := m.carry
+	return c != nil && c.pos == m.pos() && m.depth <= c.depth && c.newest == newest && c.env == m.env
 }
 
 // oprLineValue is opr.lineValue: the value of the operand line l of the rule r that matched from

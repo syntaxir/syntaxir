@@ -3310,14 +3310,21 @@ type operatorsRuleCarry struct {
 	failMin            int
 }
 
+// canTakeCarry reports whether the iteration of the loop that begins at the position, at the current
+// depth, after the insertion newest and in the current environment takes the carry (opr.canTake).
+func (p *Parser) canTakeCarry(newest int) bool {
+	c := &p.carry
+	return c.valid && c.pos == p.Pos && p.Depth <= c.depth && c.newest == newest && c.env == p.Env
+}
+
 // takeCarry returns the carried match and true when the iteration of the loop that begins at the
 // position, at the current depth, after the insertion newest and in the current environment takes the
 // carry, and restores its cut failure; otherwise the null attempt and false.
 func (p *Parser) takeCarry(newest int) (operatorsRuleAttempt, bool) {
-	c := &p.carry
-	if !c.valid || c.pos != p.Pos || p.Depth > c.depth || c.newest != newest || c.env != p.Env {
+	if !p.canTakeCarry(newest) {
 		return operatorsRuleAttempt{}, false
 	}
+	c := &p.carry
 	p.cutFailed = c.cutFailed
 	return c.a, true
 }

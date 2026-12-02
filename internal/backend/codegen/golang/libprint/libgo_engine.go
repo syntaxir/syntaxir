@@ -422,6 +422,8 @@ func engineTarget() *print.Target {
 			return "p.afterEmpty = " + a[0]
 		case "opr.afterEmpty":
 			return "p.afterEmpty"
+		case "opr.canTake":
+			return "p.CanTakeCarry(" + a[0] + ")"
 		case "opr.take":
 			return "p.TakeCarry(" + a[0] + ")"
 		case "opr.keep":
@@ -433,9 +435,9 @@ func engineTarget() *print.Target {
 		case "opr.clearCarry":
 			return "p.carry = OperatorsRuleCarry{}"
 		case "opr.recordFailure":
-			return fmt.Sprintf("p.carry.FailOp, p.carry.FailMin = %s, %s", a[0], a[1])
+			return fmt.Sprintf("p.RecordCarryFailure(%s, %s)", a[0], a[1])
 		case "opr.failed":
-			return fmt.Sprintf("p.carry.FailOp == %s && p.carry.FailMin == %s", a[0], a[1])
+			return fmt.Sprintf("p.CarryFailed(%s, %s)", a[0], a[1])
 		case "opr.backtrack":
 			return "p.BacktrackCarry(" + a[0] + ")"
 		case "rec.none":

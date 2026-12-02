@@ -113,6 +113,9 @@ type Parser struct {
 	// MissingLen is len(missing.path), or 0 without missing. It lives here so that mark and reset
 	// need no pointer chase or call on strict parses.
 	MissingLen int
+	// missingNewest is the id of the newest insertion event of the path, 0 for an empty path or
+	// without missing: the carry of an Operators Rule compares it at every iteration of the loop.
+	missingNewest int
 
 	// Emit receives the elements of the #stream repetition when parsing a stream.
 	Emit func(*value.Node) error
@@ -224,6 +227,7 @@ type Parser struct {
 	cutFailed   bool           // a candidate of the last longest match failed after a cut
 	afterEmpty  bool           // the next expression is the right operand of an infix operator that consumed no input
 	nudBound    int            // the binding level above which no operator can follow the last start of an expression
+	shadow      carryShadow    // the checks of the reference build sxir_reference_no_carry
 	carry       OperatorsRuleCarry
 }
 
@@ -376,6 +380,9 @@ type Mark struct {
 }
 
 func (p *Parser) Mark() Mark {
+	if CarryShadow {
+		p.checkMissingCopies()
+	}
 	return Mark{Pos: p.Pos, Env: p.Env, Trail: len(p.Trail), Recovered: len(p.Recovered), missing: p.MissingLen}
 }
 

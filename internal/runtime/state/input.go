@@ -362,7 +362,7 @@ func (p *Parser) ReleaseScratch() {
 // may retain its parser, so detach private references after recycling scratch.
 // Node storage is separately allocated and remains owned by returned results.
 func (p *Parser) ReleaseBatchScratch() {
-	p.Missing, p.MissingLen = nil, 0
+	p.Missing, p.MissingLen, p.missingNewest = nil, 0, 0
 	p.ReleaseScratch()
 	p.ReleaseTraceReferences()
 }
