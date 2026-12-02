@@ -48,7 +48,7 @@ var statementPatterns = []pattern{
 		return testedJump(s, list, flowpkg.OpMatchLit, bytecode.FlowMatchLitJump, func(c *code.Call) (any, error) { return s.litOf(c.Imm.(prim.Lit)), nil })
 	}},
 	{Name: "callJump", Ops: 1, Saved: 1, Stmts: func(s *flowSel, list []code.Stmt) (int, func() error) {
-		return testedJump(s, list, flowpkg.OpCallRule, bytecode.FlowCallJump, func(c *code.Call) (any, error) { return s.ruleCallOf(c) })
+		return callJump(s, list)
 	}},
 	{Name: "scanReachAt", Ops: 1, Saved: 3, Stmts: scanReachAt},
 	{Name: "scanEndAt", Ops: 1, Saved: 3, Stmts: scanEndAt},
@@ -441,14 +441,15 @@ type tested struct {
 	cont  bool
 }
 
-// testedOf returns the call of op that list starts with, which covers one statement.
+// testedOf returns the call of op that list starts with, which covers one statement. Only a call of
+// flow.callRule may take an argument, the guard of a committed call.
 func testedOf(s *flowSel, list []code.Stmt, op string) (tested, bool) {
 	test, ok := list[0].(*code.If)
 	if !ok || test.Init == nil || test.Else != nil || len(test.Init.Dst) != 2 || len(test.Init.Values) != 1 {
 		return tested{}, false
 	}
 	c := callOf(test.Init.Values[0], op)
-	if c == nil || len(c.Args) != 0 || test.Init.Dst[1].Name == "" || !isLocal(not(test.Cond), test.Init.Dst[1].Name) {
+	if c == nil || len(c.Args) != 0 && op != flowpkg.OpCallRule || test.Init.Dst[1].Name == "" || !isLocal(not(test.Cond), test.Init.Dst[1].Name) {
 		return tested{}, false
 	}
 	label, cont, ok := onlyJump(test.Then)
@@ -477,6 +478,32 @@ func testedJump(s *flowSel, list []code.Stmt, op string, jump bytecode.FlowOp, i
 			return err
 		}
 		s.jumpTo(s.emit(bytecode.FlowInstr{Op: jump, Dst: t.dst, Imm: x}), t.label, t.cont)
+		return nil
+	}
+}
+
+// callJump matches a call of a rule that leaves when it does not match (testedOf), and selects
+// CALLJUMP, or CALLJUMPIF for a committed call with its guard.
+func callJump(s *flowSel, list []code.Stmt) (int, func() error) {
+	t, ok := testedOf(s, list, flowpkg.OpCallRule)
+	if !ok {
+		return 0, nil
+	}
+	return 1, func() error {
+		x, err := s.ruleCallOf(t.call)
+		if err != nil {
+			return err
+		}
+		a, err := s.args(t.call.Args)
+		if err != nil {
+			return err
+		}
+		op := bytecode.FlowCallJumpIf
+		if len(a) == 0 {
+			// An unguarded call has no argument registers, as the module file reads it back.
+			op, a = bytecode.FlowCallJump, nil
+		}
+		s.jumpTo(s.emit(bytecode.FlowInstr{Op: op, Dst: t.dst, Args: a, Imm: x}), t.label, t.cont)
 		return nil
 	}
 }
