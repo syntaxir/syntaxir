@@ -780,6 +780,12 @@ func TParse[T any](r *TRule, input string, opts []sxirruntime.ParseOption, ext a
 func TParseResolved[T any](r *TRule, input string, o parseOptions, ext any, conv func(any) T) (res T, err error) {
 	defer recoverParse(&res, &err)
 	o = prepareText(o, input)
+	return tparsePrepared(r, input, nil, o, ext, conv)
+}
+
+// tparsePrepared is TParseResolved with the options o prepared, for the input string, or the input
+// of src if src is not nil (a reader parse).
+func tparsePrepared[T any](r *TRule, input string, src *ReaderSource, o parseOptions, ext any, conv func(any) T) (res T, err error) {
 	var p *TParser
 	if scratchPools {
 		p, _ = tpool.Get().(*TParser)
@@ -804,7 +810,7 @@ func TParseResolved[T any](r *TRule, input string, o parseOptions, ext any, conv
 			defer target.SetBudgetControl(nil)
 		}
 	}
-	v, err := p.run(r, input, o, ext)
+	v, err := p.runSource(r, input, src, o, ext)
 	if v == nil {
 		return res, err
 	}
@@ -814,8 +820,14 @@ func TParseResolved[T any](r *TRule, input string, o parseOptions, ext any, conv
 	return res, err
 }
 
-// run parses the whole input with the typed rule r.
-func (p *TParser) run(r *TRule, input string, o parseOptions, ext any) (v any, err error) {
+// run parses the whole input, a string, with the typed rule r.
+func (p *TParser) run(r *TRule, input string, o parseOptions, ext any) (any, error) {
+	return p.runSource(r, input, nil, o, ext)
+}
+
+// runSource parses the whole input with the typed rule r: the string input, or the input of src if
+// src is not nil.
+func (p *TParser) runSource(r *TRule, input string, src *ReaderSource, o parseOptions, ext any) (v any, err error) {
 	p.stopped = false
 	p.MaxDepth = o.maxDepth
 	p.Ext = ext
@@ -824,14 +836,14 @@ func (p *TParser) run(r *TRule, input string, o parseOptions, ext any) (v any, e
 	switch {
 	case p.Document != nil:
 		p.useDocumentInput(p.Document)
-	default:
+	case src == nil:
 		p.setSource(input, o.unit)
 	}
 	p.setTracking()
 	p.setDeferMemo()
 	p.startMissing(o)
 	r = r.forMissing(o).forParse(p.Parser)
-	p.memo.sparse = p.memo.stride > 64 && p.n > 1024
+	p.memo.sparse = p.memo.stride > 64 && sparseInput(p.n, src)
 	defer func() {
 		if x := recover(); x != nil {
 			switch x := x.(type) {
@@ -845,19 +857,23 @@ func (p *TParser) run(r *TRule, input string, o parseOptions, ext any) (v any, e
 	var ok bool
 	p.startUnits(o)
 	defer p.reportUnits()
+	if src != nil {
+		p.setReaderSource(src, o)
+	}
 	if r.Entry != nil {
 		v, ok = r.Entry(p)
 	} else {
 		v, ok = p.Call(r, 0)
 	}
-	p.endUnits(!ok || p.Pos != p.n)
+	atEnd := ok && p.AtEndOrdinary()
+	p.endUnits(!atEnd)
 	if p.units.memo != nil {
 		p.reportMemo(p.memoLines())
 	}
 	// Normal completion polls even for a nil typed value. Fatal unwinding
 	// returns through the recovery above without replacing its established error.
 	p.Control.Check()
-	if ok && p.Pos == p.n {
+	if atEnd {
 		if len(p.Recovered) > 0 {
 			errors := p.recoveredErrors()
 			p.chargeValues(len(errors))

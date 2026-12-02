@@ -67,7 +67,7 @@ func MakeDocument(root *Rule, text string, opts []sxirruntime.ParseOption) (d *D
 	o.control.Check()
 	// The defaults of the parses keep none of the state of this preparation: each parse prepares its
 	// own, and the length of the text, which the Document keeps, needs no lazy count.
-	o.control, o.prepared, o.lazyCount = nil, false, ""
+	o.control, o.prepared, o.lazyCount = nil, false, lazyCount{}
 	state := &documentState{root: root, unit: o.unit}
 	state.setText(text)
 	state.expectations = o.expectations
