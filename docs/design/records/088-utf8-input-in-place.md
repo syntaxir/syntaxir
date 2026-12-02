@@ -365,7 +365,8 @@ terminal consumes a character; the first characters contain at least what a node
 computed precisely; `k`
 counts every first terminal as at least the longest encoding of a character; and the farthest failure is an
 anchor. The analysis runs on the executed Core module instead of the grammar (Analysed module), and a scan can be a
-commit site.)
+commit site. The walks of run and scan sites drop their records below the base instead of storing them (Watermark),
+so that run sites stay commit sites.)
 
 **Analysed module.** The analysis runs on the program that the backends run: the Core IR module of the parse after
 the Core passes, keyed by its nodes, with the value-free twins of rules, the inlined calls and the forms that the
@@ -375,7 +376,12 @@ its rule's type, an inlined call ends the committed path, a guard of a later alt
 that the choice's anchor keeps, a run of classes and a terminal region are sequences of their terminals, and a scan,
 the value-free repetition of a class or `.` that the pass `scans` makes, is a commit site when the repetition it
 replaces is one. Its commit points are the ends of the chunks of at most `B` units that it scans, once it has reached
-its minimum, so that a long scan such as `rest = .*` keeps the window bounded. A form that the analysis does not know
+its minimum, so that a long scan such as `rest = .*` keeps the window bounded. A scan that takes the record of its
+start jumps to the record's end without scanning chunks and commits there; the input it jumps over was read by the
+walk that stored the record, and since that walk began at the same start no commit point has dropped it, so the hit
+adds nothing to the window, whose bound is that of the earlier walk. No Core pass makes inlined calls, runs of classes
+or terminal regions today, since inlining and terminal regions belong to the Flow IR; their coverage is defensive, so
+that a pass that adds them leaves the analysis sound. A form that the analysis does not know
 is no path node, has no first terminal and counts as any character, so a later pass that adds a form cannot make the
 analysis accept a site; a test checks that it refuses one. The verdicts on twins and inlined copies are those of
 their own frames, which a verdict on the grammar expression could not give.
@@ -422,26 +428,41 @@ committed frames and, in each, the expressions on the path to `R`:
 - no lookahead, atomic expression, recovery, Operators Rule or growth is open (condition 2);
 - reported positions of the open expressions are the anchors' positions, and texts are those of string nodes, which
   are copied, or of ranges after `c` (condition 4);
-- no evaluation starts below `c` except at an anchor, so no memo entry, bit or record below `c` is stored or looked
-  up except at an anchor's offset, where the anchor keeps them (Watermark).
+- no evaluation starts below `c` except at an anchor, so no memo entry or bit below `c` is stored or looked up except
+  at an anchor's offset, where the anchor keeps them, and no record below `c` is looked up; the walk of a run or scan
+  site, which records the positions it visited when it ends, drops its slot marks and records below the base instead
+  of storing them (Watermark).
 
 Every read after `c` is therefore at an offset of at least `c`, or of what an anchor keeps, and the parse makes the
 steps of the string parse. The specification gains this as a theorem (Proofs below).
 
 **Watermark.** At each commit point in a committed frame, the parser sets the watermark to the offset there. It drops
 the window below it, except the byte before it, which `^` reads, and except the **anchors**: the starts of the
-committed frames and of the expressions on the path from each to its commit site, which nodes built after the drop
-still convert, and the kept offsets of the choices on those paths (condition 3). The parser records an anchor's
+committed frames and of the expressions on the path from each to its commit site, the site included, which nodes
+built after the drop still convert (the list of a commit site starts at the site's start), and the kept offsets of the
+choices on those paths (condition 3). The parser records an anchor's
 offset and position, and for a choice its kept offsets, when it enters the expression in a committed frame, so their
 number is bounded by the depth of the path, not by the input. When the drop passes an anchor it records the line and
-column there, and moves the positional table entries at the anchor's offset (memo entries, bits of first
-evaluation, records) into the anchor. A committed call stores its memo result at its start when it returns, which is
+column there, and moves the positional table entries at the anchor's offset (memo entries and bits of first
+evaluation) into the anchor. A committed call stores its memo result at its start when it returns, which is
 a frame anchor that may lie below the base by then, and a later alternative of a choice looks up entries at the
 choice's start; both find them in the anchor. So the units, memo hits included, are those of the string parse. The
 parser then frees the pages of the positional tables below the watermark, as a stream prunes its memo, and the blocks
 of the index below it, keeping the count at the base: positions below the base are needed only at anchors, which
 hold theirs. It resolves the lines and columns of recovered errors below the watermark from its running line and
 column.
+The records of run and scan sites (`Repeat.Run`, `Repeat.ScanSite` and `Scan.Site` in the Core module) are not kept
+by anchors. A walk of such a site records, when it ends, the positions it visited, which after a commit point inside
+it lie below the base; in a reader parse it drops the slot marks and records below the base instead of storing them,
+its own start included, as a stream drops those before the input it commits
+([Skip Runs](../../../spec/runtime/parsing.md#skip-runs), [Scan Sites](../../../spec/runtime/parsing.md#scan-sites)).
+So nothing stores below the base, and the floor applies to the lookups of records only. Dropping them changes neither
+the result nor the units: records never change the result of a parse, and a record changes the units only when a walk
+takes it, which needs a walk that starts at or below its position after `c`; no evaluation starts below `c` except at
+an anchor (Lemma 4 of the proof), and at a choice's anchor the later alternatives fail at their first terminals before
+they reach a repetition (Lemma 3). In `S = item*` with `item = "(" S ")" / "x"`, the walk of the outer `item*`
+commits at each iteration end and, when it ends, would record every position it visited below the base; it drops
+them, and the inner walks, which never commit, record as before.
 With missing-token insertion, insertions before the commit point are fixed by it, as a delivered element fixes them
 in a stream ([Missing Tokens](../../../spec/runtime/streaming.md#missing-tokens)).
 
@@ -456,9 +477,9 @@ parse keeps no such table.
 
 **Run-time floor.** A loaded module could mark a repetition that the compiler would not commit, or read past an
 anchor's kept offsets after a reset to it. Every backend therefore checks every access below the base: a read, a
-reset, a memo store or lookup, a text or a conversion below the base and outside what the anchors keep ends the
-parse with an error of invalid bytecode, as a text before the commit point of a stream does today, and never reads
-out of range.
+reset, a memo store or lookup, a lookup of a record, a text or a conversion below the base and outside what the
+anchors keep ends the parse with an error of invalid bytecode, as a text before the commit point of a stream does
+today, and never reads out of range.
 Reads need no test of their own for it: a read already tests its offset against the end of the window, and in a
 reader parse that test is one unsigned comparison of the offset less the base with the window's length, which an
 offset below the base also fails. A test for `k` units at once, as a fixed literal makes, is written without
@@ -489,7 +510,9 @@ specification that pass a position register into the input, the index or a table
   `RUNHOT`, `RUNBEGIN` and the skip-run instructions, `SCANREACH`, `SCANEND`, `SCANKIDS`, `SCANREACHAT`, `SCANENDAT`
   and `SCANCLASSAT` (the records of runs and scan sites keyed by the position where the walk began), `RESUMESTART`,
   `RESUMEBEGIN` (90) and `RESUMEEND` (91) (a Document's run and its elements, which no reader parse has), and
-  `INSERTMISSING` and `NEWMISSINGNODE` (the insertion at the position).
+  `INSERTMISSING` and `NEWMISSINGNODE` (the insertion at the position). Of the instructions of runs and scan sites,
+  those that look up a record or a slot mark go through the floor, and those that store one below the base drop it
+  (Watermark).
 
 `STEP` and `MARKPOS` only compare or copy positions and touch nothing. A parser generated from a grammar never ends
 by the floor, by the theorem.
@@ -583,29 +606,38 @@ The ISA and the module format change, with new versions of both and of the libra
   is, the flag is set and the guard, if any, holds.
 - `SCAN` takes the same commit operand: a scan that is a commit site commits at the end of each chunk of at most `B`
   units that it scans, once it has reached its minimum, as a `COMMIT` there would.
+- An op under both the guard of the call that committed its frame and a guard of its own reads one register: the
+  call's guard decides the frame's committed bit when the call is made, so the callee's op tests the bit and its own
+  guard; where a pass inlines the call, the two sets of counters are in one body, and the compiler writes one
+  `MINREACHED` over both into the register that the op reads.
 - These ops take the ISA, module and library protocol versions after those of the in-place reads of steps 0 to 3;
   the numbers are fixed when the work is stacked on them.
 
 In the Flow IR the ops are `flow.commit`, `flow.minReached`, `flow.anchor` and `flow.unanchor`, with the committed
 flag and guard on the call operations; `flowlower` emits them where the analysis of the Core module (Analysed module)
 marks a site, a committed call or a choice. An outlined body runs in its caller's frame and keeps the frame's bit. A
-pass that inlines a call keeps the ops sound: a `COMMIT` of the inlined body becomes one guarded by the call's guard
-as well as its own if the call was committed, and is dropped otherwise, which is part of the obligation of every pass
-that inlines.
+pass that inlines a call keeps the ops sound, which is part of the obligation of every pass that inlines: if the call
+was committed, every commit-carrying op of the inlined body, a `COMMIT`, the commit operand of a `SCAN` and the
+committed flag of a call, and its `ANCHOR` and `UNANCHOR` become guarded by the call's guard as well as their own;
+otherwise the `COMMIT`, `ANCHOR` and `UNANCHOR` are dropped, the `SCAN` loses its commit operand and the call its
+committed flag. Anchors are therefore recorded only on committed paths, and their number stays bounded by the depth
+of those paths.
 
-Load-time validation applies the rule of `EMITSTREAM` to an unguarded `COMMIT` and to an unguarded committed call: on
+Load-time validation applies the rule of `EMITSTREAM` to an unguarded `COMMIT`, to a `SCAN` with an unguarded commit
+operand and to an unguarded committed call: on
 no path from them does a `RESET`, `SETPOS`, `RESTORE` or `RESETMISSING` read a register that held a mark, a position,
 a number of recovered errors or of insertions when they ran, except a mark that an `ANCHOR` recorded. A runtime
 rejects a module that breaks it when it loads it. The rule is checked per body; a committed path across calls holds
 because each committed call obeys it in its caller.
 
-A guarded `COMMIT` or call has paths on which the repetition fails below its minimum and resets to its start: those
+A guarded form has paths on which the repetition fails below its minimum and resets to its start: those
 are the paths on which the guard was false when it ran, and on them it did nothing. Proving at load that the guard
 was true on every path that resets would need the validator to relate counters to marks, an analysis of counts that
 the validator does not do for any other instruction and that only `#repeat` with a minimum of 2 or more would use.
-The validator therefore checks of a guarded form only that its guard was written by a `MINREACHED` on every path to
-it, and leaves the rest to the run-time floor: a crafted module whose guard is wrong, like one whose later
-alternative reads past its anchor, ends the parse with the error of invalid bytecode and never reads out of range.
+The validator therefore checks of a guarded form, a `COMMIT`, a `SCAN` commit operand or a committed call, only that
+its guard was written by a `MINREACHED` on every path to it, and leaves the rest to the run-time floor: a crafted
+module whose guard is wrong, like one whose later alternative reads past its anchor, ends the parse with the error of
+invalid bytecode and never reads out of range.
 A guard that the compiler writes is right by condition 2.
 
 ### Registry and Reference Controls
@@ -636,17 +668,12 @@ string workloads that does not lose on readers:
   which the compiler keeps in a register in the loops it can.
 - **A program for readers of chunks.** The compiler lowers the bodies of the rules that can run in a committed frame
   twice, with and without the ops, and only the entry points of a reader of chunks call the bodies with them. A string
-  parse pays nothing at run time; the cost is the size of the duplicated bodies (generated Go source and binary, and
-  the Flow bodies of a bytecode module), which `size <parser> go-source` measures, and for the engines the module
-  carries both sets.
+  parse pays nothing at run time; the cost is the size of the duplicated bodies, with the outlined functions and the
+  cold paths that are reachable from them (generated Go source and binary, and the Flow bodies of a bytecode module),
+  which `size <parser> go-source` measures, and for the engines the module carries both sets.
 
 The settings change no result; their names are those of Decision 10. The differential tests run each setting in
 both forms and the engines under the reference controls.
-
-(Amended 2026-12-02: the record first made the eager count a setting of the engines too. The engines count lazily,
-and `sxir_reference_eager_input_count` under G230 selects the eager count, following record 080. Both counts give
-identical units and results. The eager count of the engines exists only as an oracle and for bisection; it becomes a
-setting of each parser under record 080 only if a measured workload shows it is faster.)
 
 ### Proofs
 
@@ -860,7 +887,9 @@ is measured against the one before, so that each gain is measured alone. The fie
   A test reports the commit sites of every corpus grammar and checks `reader-window-bytes` against its bound.
   The analysis refuses a site that it would have to see through a Core form it does not know; a repetition copied
   into a twin, an inlined call and a scan has the verdict of each copy, and the linter reports a site only when every
-  copy is one; a scan site commits at its chunk ends.
+  copy is one; a scan site commits at its chunk ends, and one that takes the record of its start commits at the
+  record's end. `rule S = item*` with `rule item = "(" S ")" / "x"` on nested input, whose outer walk would record
+  the positions it visited below the base, gives the units of the string parse and stores nothing below the base.
 - **Floor.** Modules whose bytecode builds a node or an error from a saved position below the base, takes the text of
   such a range, or calls a rule there, built by hand: each ends the parse with the error of invalid bytecode, or is
   answered from the anchor at that offset where one is. Modules whose bytecode marks a non-committed repetition, or
