@@ -222,8 +222,8 @@ func (t *ActionProgram) run(c *EvalCtx, a []any, n []int, s [][]*value.Node, ts 
 		case TUnits:
 			p.countUnits(int(in.A))
 		case TUnitsOf:
-			if items, ok := valItems(a[in.A]); ok {
-				p.countUnits(int(in.B) * len(items))
+			if k, ok := valLen(a[in.A]); ok {
+				p.countUnits(int(in.B) * k)
 			}
 		case TUnitsSince:
 			p.countUnits(len(p.KidStack) - n[in.A])

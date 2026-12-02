@@ -63,6 +63,20 @@ func valItems(x any) ([]*sxirvalue.Node, bool) {
 	return nil, false
 }
 
+// valLen is the number of the elements that valItems returns for x, and whether it returns them,
+// read without materializing a chunked list. It is inlined where the units of the elements are
+// counted, which only need their number.
+func valLen(x any) (int, bool) {
+	n, ok := x.(*sxirvalue.Node)
+	if !ok {
+		return 0, x == nil
+	}
+	if n == nil {
+		return 0, true
+	}
+	return D(n).Len(), true
+}
+
 // nodeOf is the operation node.of in the node library: x as a node, list, tuple or struct.
 func nodeOf(x any) (*sxirvalue.Node, bool) {
 	n, ok := x.(*sxirvalue.Node)

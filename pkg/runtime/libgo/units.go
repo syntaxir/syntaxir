@@ -619,8 +619,8 @@ func (p *Parser) UnitsSized(n int) { p.unitsSized(n) }
 //
 // UnitsOfItems is for generated parsers; not a stable API.
 func (p *Parser) UnitsOfItems(v any, k int) {
-	if items, ok := valItems(v); ok {
-		p.unitsSized(k * len(items))
+	if n, ok := valLen(v); ok {
+		p.unitsSized(k * n)
 	}
 }
 
