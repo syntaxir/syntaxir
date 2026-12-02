@@ -619,7 +619,15 @@ The ISA and the module format change, with new versions of both and of the libra
   uses. `SCANHOT` writes, at the start of a walk in a committed frame, the walk's threshold: `T` if the site is hot and
   0 otherwise. The `MINREACHED` that guards the site's `COMMIT` also compares the count with the threshold, so the
   `COMMIT` commits only after the lookup at a hot site, and from the minimum on at one that is not hot (Analysed
-  module). A `SCAN` with a commit operand tests the same itself, since it makes the lookup.
+  module). In an iteration the `COMMIT` follows the `SCANREACH` that the iteration makes at its `T`-th character, so the
+  comparison of the count with the threshold is exact: the iteration that reaches `T` looks up first and commits after,
+  and one that takes the record commits at its end with the recorded count. `SCANHOT` reads the same site number as the
+  walk's `SCANREACH`: that of the site, and for a site that builds a value the number after it, whose records the
+  value-building walks keep. `SCANHOT` always writes the threshold, 0 in a frame that is not committed, and a
+  `MINREACHED` whose only user an inlining pass dropped is dropped with it, so the threshold and the guard are written
+  on every path to their reads, as the load-time rule that a body writes each register before it reads it requires
+  ([Bytecode](../../../spec/bytecode/README.md)); the validator needs no new rule. A `SCAN` with a commit operand tests
+  the same itself, since it makes the lookup.
 - An op under both the guard of the call that committed its frame and a guard of its own reads one register: the
   call's guard decides the frame's committed bit when the call is made, so the callee's op tests the bit and its own
   guard; where a pass inlines the call, the two sets of counters are in one body, and the compiler writes one
@@ -909,15 +917,15 @@ is measured against the one before, so that each gain is measured alone. The fie
   Committed calls of memoized rules whose results are stored at a frame anchor below the base, and later alternatives
   that look up a rule at a choice's anchor, must give the units of the string parse.
   A test reports the commit sites of every corpus grammar and checks `reader-window-bytes` against its bound.
-  The analysis refuses a site that it would have to see through a Core form it does not know; a repetition copied
-  into a twin, an inlined call and a scan has the verdict of each copy, and the linter reports a site only when every
-  copy is one; a scan site commits at its chunk ends, and one that takes the record of its start commits at the
-  record's end. A hot scan site that commits, read in chunks shorter than `T`, gives the units of the string parse
-  and never ends by the floor, as a scan and as a repetition: `rule main = (h "!")? (h "?")? h rest` with
-  `rule h = cs:[a-z]*`, whose site builds a value, and the same grammar with the pass `scans` off, on 20 letters and
-  `;`. `rule S = item*` with `rule item = "(" S ")" / "x"` on nested input, whose outer walk
-  would record the positions it visited below the base, gives the units of the string parse and stores nothing below
-  the base.
+  The analysis refuses a site that it would have to see through a Core form it does not know; a repetition copied into a
+  twin, an inlined call and a scan has the verdict of each copy, and the linter reports a site only when every copy is
+  one; a scan site commits at its chunk ends, and one that takes the record of its start commits at the record's end. A
+  hot scan site that commits, read in chunks shorter than `T`, gives the units of the string parse and never ends by the
+  floor, as a scan and as a repetition: `rule main = (h "!")? (h "?")? h rest` with `rule h = cs:[a-z]*`, whose site
+  builds a value and whose `SCANHOT` reads the site number after it, as its `SCANREACH` does, and the same grammar with
+  the pass `scans` off, on 20 letters and `;`. `rule S = item*` with `rule item = "(" S ")" / "x"` on nested input,
+  whose outer walk would record the positions it visited below the base, gives the units of the string parse and stores
+  nothing below the base.
 - **Floor.** Modules whose bytecode builds a node or an error from a saved position below the base, takes the text of
   such a range, or calls a rule there, built by hand: each ends the parse with the error of invalid bytecode, or is
   answered from the anchor at that offset where one is. Modules whose bytecode marks a non-committed repetition, or
