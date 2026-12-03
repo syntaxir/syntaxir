@@ -51,6 +51,9 @@ func (p *Parser) TakeCommitCall() bool {
 // MarkCommitPoint marks a commit point of a committed frame at the position.
 func (p *Parser) MarkCommitPoint() {
 	p.CommitPoint = max(p.CommitPoint, p.Pos)
+	if c := p.tune.Commits; c != nil {
+		*c = append(*c, p.Pos)
+	}
 }
 
 // Anchor records an anchor at pos that keeps keep offsets after it, and returns the number of anchors

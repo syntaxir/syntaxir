@@ -23,3 +23,9 @@ package flow
 // ScanHotSpan is the number of characters that a walk of a scan site matches before it looks for the
 // record of its start (scanReach); the runtimes and the engine use the same number.
 const ScanHotSpan = 16
+
+// ScanCommitSpan is the most characters that a scan that is a commit site matches between two of its
+// commit points, once it has reached its minimum and, at a hot scan site, ScanHotSpan characters: the
+// length of the chunks at whose ends it commits, which bounds the input that a reader parse keeps
+// while the scan runs.
+const ScanCommitSpan = 1024
