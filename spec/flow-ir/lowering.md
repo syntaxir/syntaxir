@@ -247,6 +247,11 @@ functions and only a parse from a reader of chunks commits; a parse of a string 
   or more on its path, its own included, each with its minimum. A scan compares its own count with its minimum. A walk
   of a scan site takes its threshold when it begins (`flow.scanHot`), under the site's number as `flow.scanReach` takes
   it, and its guard compares the count with the threshold too, so that the walk commits only after its lookup.
+- A **scan** that is a commit site commits at the end of each chunk of ScanCommitSpan characters and at its end, not
+  after each character: a variable holds the count at which its chunk ends, ScanCommitSpan before the scan, its guard
+  compares the count with it too, and where the guard holds the chunk ends ScanCommitSpan characters further. After the
+  loop the scan commits under the guard without that comparison. A walk that takes the rest from a record commits at the
+  record's end, where its count is the recorded one.
 - A **committed call** (`flow.callRule` with Commit) passes the guard of the repetitions on its path; its callee's
   frame is committed when the caller's is and the guard holds.
 - An **anchor** begins each expression on the path from the body to a commit site or a committed call, the site

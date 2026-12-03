@@ -148,6 +148,7 @@ func (c *compiler) flow(fn *code.Func, rule int) (*bytecode.Flow, error) {
 	// statement reuses (stmt).
 	// A loop that steps has a register of its own for the position of its last step (loop).
 	s.progress = map[string]int{}
+	s.reads = map[string]int{}
 	code.Walk(fn.Body, func(st code.Stmt) {
 		switch x := st.(type) {
 		case *code.Let:
@@ -159,7 +160,11 @@ func (c *compiler) flow(fn *code.Func, rule int) (*bytecode.Flow, error) {
 				s.progress[x.Label] = s.local("\x00progress " + x.Label)
 			}
 		}
-	}, nil)
+	}, func(e code.Expr) {
+		if l, ok := e.(*code.Local); ok {
+			s.reads[l.Name]++
+		}
+	})
 	zeros := map[int]any{} // the zero value of each local, by register
 	for _, p := range fn.Locals {
 		zero, err := zeroOf(p.Type)
@@ -268,6 +273,8 @@ type flowSel struct {
 	// loops the labels of the loops that enclose the current statement, innermost last.
 	progress map[string]int
 	loops    []string
+	// reads holds the number of expressions of the function that read each local.
+	reads map[string]int
 }
 
 // hasStep reports whether the loop x steps: whether a statement of its body is a call of flow.step.
