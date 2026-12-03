@@ -37,11 +37,11 @@ pass to the library.
 
 - The library declares a constant `ProtocolN` for each protocol version N it implements.
 - A parser generated with `-lib import` refers to the constant of the protocol it was generated for, so a parser
-  and a library that do not match fail to build (`undefined: rt.Protocol43`), never at run time.
+  and a library that do not match fail to build (`undefined: rt.Protocol44`), never at run time.
 - The package `syntaxir.dev/sxir/pkg/runtime/value/impl` declares exactly one constant `ProtocolN`, where N is the protocol
   version that introduced the node representation it serves, and the library refers to that constant. A copy of the
   library embedded in a generated parser and a `value/impl` package that do not match therefore fail to build
-  (`undefined: valueimpl.Protocol43`), in either direction. A test of `valueimpl` records the representation (the layout
+  (`undefined: valueimpl.Protocol44`), in either direction. A test of `valueimpl` records the representation (the layout
   of its types, the values of its constants and the signatures of its functions) with the constant, and fails when
   the representation changes while the constant does not.
 - The protocol version increases whenever that interface changes; a test of the library compares the declarations

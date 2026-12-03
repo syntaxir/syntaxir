@@ -82,6 +82,11 @@ func evenParts(n int) [][2]int {
 	return parts
 }
 
+// evenCut returns where to cut n entries into two nodes of even fill, each above chunkMin, when they
+// do not fit in one node. Every tree of this package that joins nodes (Chunked, Parts) cuts through
+// it, and with the fill constants it is what they share.
+func evenCut(n int) int { return (n + 1) / 2 }
+
 // Len returns the number of elements of c.
 func (c *Chunked[N]) Len() int {
 	if c == nil || c.root == nil {
@@ -311,7 +316,7 @@ func merge[N any](x, y *chunkNode[N]) []*chunkNode[N] {
 		if len(elems) <= chunkMax {
 			return []*chunkNode[N]{newLeaf(elems)}
 		}
-		h := (len(elems) + 1) / 2
+		h := evenCut(len(elems))
 		return []*chunkNode[N]{newLeaf(elems[:h:h]), newLeaf(elems[h:])}
 	}
 	kids := append(append(make([]*chunkNode[N], 0, len(x.kids)+len(y.kids)), x.kids...), y.kids...)
@@ -323,7 +328,7 @@ func splitKids[N any](kids []*chunkNode[N]) []*chunkNode[N] {
 	if len(kids) <= chunkMax {
 		return []*chunkNode[N]{newInner(kids)}
 	}
-	h := (len(kids) + 1) / 2
+	h := evenCut(len(kids))
 	return []*chunkNode[N]{newInner(kids[:h:h]), newInner(kids[h:])}
 }
 

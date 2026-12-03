@@ -1,4 +1,4 @@
-protocol 43
+protocol 44
 const BaseError untyped int = 3
 const BaseList untyped int = 2
 const BaseMissing untyped int = 4
@@ -24,24 +24,42 @@ const chunkMin untyped int = 16
 const typeBox untyped string = "(box)"
 func CaptureLocations[N any](d *Data[N], rep func(*N) *Data[N]) []CaptureLocation
 func ElementPath[N any](d *Data[N], x *N, rep func(*N) *Data[N]) ([]int, bool)
+func JoinParts[E PartElem[E, X], X comparable](a Parts[E, X], b Parts[E, X]) Parts[E, X]
 func Join[N any](a *Chunked[N], b *Chunked[N]) *Chunked[N]
 func KindOf(typ string, rule string) *Kind
 func NewChunked[N any](elems []*N) *Chunked[N]
+func NewParts[E PartElem[E, X], X comparable](elems []E) Parts[E, X]
 func NewRuleKinds(rule string) RuleKinds
 func NodeTypeKind(typ string, base int) *Kind
 func SetField(fs *Fields, name string, v any)
 func ShapeOfKind(k *Kind, terminal bool) Shape
 func chunkedOf[N any](root *chunkNode[N], height int) *Chunked[N]
+func containsExp[X comparable](s []X, x X) bool
+func eachPart[E PartElem[E, X], X comparable](n *partNode[E, X], shift int, i *int, yield func(int, E) bool) bool
+func evenCut(n int) int
 func evenParts(n int) [][2]int
+func findPart[E PartElem[E, X], X comparable](n *partNode[E, X], from int, limit int, test partTest[X]) int
+func innerEntry[E PartElem[E, X], X comparable](kids []partEntry[E, X]) partEntry[E, X]
 func joinLeft[N any](a *chunkNode[N], ha int, n *chunkNode[N], h int) []*chunkNode[N]
+func joinPartsLeft[E PartElem[E, X], X comparable](a partEntry[E, X], ha int, n partEntry[E, X], h int) []partEntry[E, X]
+func joinPartsRight[E PartElem[E, X], X comparable](n partEntry[E, X], h int, b partEntry[E, X], hb int) []partEntry[E, X]
 func joinRight[N any](n *chunkNode[N], h int, b *chunkNode[N], hb int) []*chunkNode[N]
+func leafEntry[E PartElem[E, X], X comparable](elems []E) partEntry[E, X]
+func leafParts[E PartElem[E, X], X comparable](elems []E) Parts[E, X]
+func mergeParts[E PartElem[E, X], X comparable](x partEntry[E, X], y partEntry[E, X]) []partEntry[E, X]
 func merge[N any](x *chunkNode[N], y *chunkNode[N]) []*chunkNode[N]
 func newInner[N any](kids []*chunkNode[N]) *chunkNode[N]
 func newLeaf[N any](elems []*N) *chunkNode[N]
 func ofKids[N any](kids []*chunkNode[N], height int) *Chunked[N]
+func partsOfKids[E PartElem[E, X], X comparable](kids []partEntry[E, X], height int) Parts[E, X]
+func reframeAll[E PartElem[E, X], X comparable](es []partEntry[E, X], d int) []partEntry[E, X]
+func rootedParts[E PartElem[E, X], X comparable](top []partEntry[E, X], height int) Parts[E, X]
 func rooted[N any](top []*chunkNode[N], height int) *Chunked[N]
 func splitKids[N any](kids []*chunkNode[N]) []*chunkNode[N]
+func splitPartKids[E PartElem[E, X], X comparable](kids []partEntry[E, X]) []partEntry[E, X]
+func splitPart[E PartElem[E, X], X comparable](n *partNode[E, X], height int, i int) (Parts[E, X], Parts[E, X])
 func split[N any](n *chunkNode[N], height int, i int) (*Chunked[N], *Chunked[N])
+func unionExp[X comparable](a []X, b []X) []X
 func writeAll(w io.Writer, data []byte) error
 method (*Chunked[N]) All() iter.Seq2[int, *N]
 method (*Chunked[N]) AppendTo(dst []*N) []*N
@@ -90,6 +108,20 @@ method (*chunkNode[N]) with(i int, x *N) *chunkNode[N]
 method (Data[N]) WithElems(elems []*N) Data[N]
 method (Fields) Get(name string) (any, bool)
 method (Fields) Sorted() Fields
+method (PartSummary[X]) Shifted(delta int) PartSummary[X]
+method (PartSummary[X]) Then(t PartSummary[X]) PartSummary[X]
+method (Parts[E, X]) All() iter.Seq2[int, E]
+method (Parts[E, X]) At(i int) E
+method (Parts[E, X]) FirstExaminedPast(from int, limit int) int
+method (Parts[E, X]) FirstFromBelow(from int, limit int) int
+method (Parts[E, X]) FirstStartAtLeast(from int, at int) int
+method (Parts[E, X]) Len() int
+method (Parts[E, X]) Shift(delta int) Parts[E, X]
+method (Parts[E, X]) Split(i int) (Parts[E, X], Parts[E, X])
+method (Parts[E, X]) Summary() PartSummary[X]
+method (Parts[E, X]) find(from int, limit int, test partTest[X]) int
+method (partEntry[E, X]) entries() int
+method (partEntry[E, X]) reframe(d int) partEntry[E, X]
 type CaptureLocation struct{Name string; Path []int; Side bool; Value any}
 type Chunked[N any] struct{root *chunkNode[N]; height int}
 type Data[N any] struct{Kind *Kind; Start int32; End int32; Text string; children []*N; Fields Fields; Fresh bool; Terminal bool; Labeled bool; chunked bool; Mark uint32; Box any}
@@ -98,10 +130,16 @@ type Fields []NodeField
 type JSONOutput struct{W io.Writer; Buf []byte}
 type Kind struct{Type string; Rule string; Reserved int; Base int}
 type NodeField struct{Name string; Value any}
+type PartElem[E any, X comparable] interface{Shifted(delta int) E; Summarize() PartSummary[X]}
+type PartSummary[X comparable] struct{Count int; Start int; LastStart int; From int; Examined int; Far int; Exp []X}
+type Parts[E PartElem[E, X], X comparable] struct{top partEntry[E, X]; height int}
 type RuleKinds struct{reserved [8]*Kind}
 type Shape uint8
 type chunkNode[N any] struct{size int; elems []*N; kids []*chunkNode[N]}
 type cursorStep[N any] struct{kids []*chunkNode[N]; next int}
+type partEntry[E PartElem[E, X], X comparable] struct{node *partNode[E, X]; offset int; sum PartSummary[X]}
+type partNode[E PartElem[E, X], X comparable] struct{sum PartSummary[X]; elems []E; kids []partEntry[E, X]}
+type partTest[X comparable] func(s *PartSummary[X], limit int) bool
 var BoxKind *Kind
 var ErrorKind *Kind
 var ListKind *Kind

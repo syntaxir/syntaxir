@@ -10,14 +10,14 @@ import (
 	"sync"
 )
 
-// Protocol43 is declared because this package serves the node representation introduced by
-// protocol version 43 of the Go library of generated parsers (syntaxir.dev/sxir/pkg/runtime/libgo).
+// Protocol44 is declared because this package serves the node representation introduced by
+// protocol version 44 of the Go library of generated parsers (syntaxir.dev/sxir/pkg/runtime/libgo).
 // The package declares exactly this one constant, and the library refers to it, so that a copy of
 // the library embedded in a generated parser builds only against a core that serves its
 // representation. When the representation changes (testdata/representation.golden records it, and
 // a test fails when the two differ), this constant is replaced by the one of the protocol version
 // that makes the change.
-const Protocol43 = 43
+const Protocol44 = 44
 
 // Names of the reserved node types.
 const (
