@@ -148,7 +148,7 @@ on the reference machine replaces them.
   `-p 1` and `GOMAXPROCS` at the budget, 14 on the 18-core M5 Max, so Go benchmark names end in `-14`, and at
   `nice -n 10`. Benchmarks and probes that set `GOMAXPROCS=1` themselves are unchanged. Results timed before the budget
   ran with every core, and compare only with each other.
-- **Exclusive window.** Timed runs are made only on the reference machine (Apple M3 Max) in a declared measurement
+- **Exclusive window.** Timed runs are made only on the reference machine (Apple M5 Max) in a declared measurement
   window with the run queue paused. `.agents/scripts/benchwindow.sh open <reason>` opens it: new test slot claims and
   shared heavy jobs wait, and the ones running finish. The capture then runs under the exclusive heavy-run lock, which
   starts once the running test slots have drained. The report refuses to measure time outside the lock and an open
@@ -274,9 +274,11 @@ go run ./cmd/timed stale -main ../syntaxir -since 2026-12-01
 
 ### The Reference Machine
 
-The reference machine is an Apple M3 Max (darwin/arm64, 16 cores, `GOMAXPROCS=16`), the machine of the snapshot above
-and the host of timing runs. The time budget of the default test tier in [Development](development.md#test-tiers) is
-measured there, with a warm build cache.
+The reference machine is an Apple M5 Max (darwin/arm64, 18 cores), the host of timing runs, which run with
+`GOMAXPROCS` at the CPU budget, 14. The time budget of the default test tier in [Development](development.md#test-tiers)
+is measured there, with a warm build cache. The snapshot above and the other results measured on an Apple M3 Max
+come from an earlier reference machine; they are not compared with results of the M5 Max, which replace them as timed
+runs are made.
 
 ### Deterministic Metrics
 
