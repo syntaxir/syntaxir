@@ -52,6 +52,10 @@ func repoEnv() []string {
 // against their own state, not inside the caller's slot. It drops the caller's TESTSLOT_N and
 // TESTSLOT_STALL too, which each test sets for its own state. It drops the memory guard's settings and
 // GOFLAGS, which carry the caller's guard when the tests run under one: the scripts under test wire their own.
+// It drops the settings of benchlock.sh and the variables that it exports to its job, too: run-gate.sh
+// starts a gate under BENCHLOCK_CLASS=shared, and a test that starts benchlock.sh without a class would
+// get that class and not the default, exclusive, so it would take no exclusive lock, see no SXIR_BENCHLOCK
+// and run no power guard. The settings the tests need they set after this.
 // Their jobs are light (SXIR_MEM_CLASS=light), so that the tests of the run classes see those classes alone;
 // the tests of the memory lease set heavy. memguard is built into one directory for every test. The test
 // fails when a process it started outlives it (reapProcesses).
@@ -60,7 +64,8 @@ func scriptEnv(t *testing.T, state string) []string {
 	reapProcesses(t)
 	env := slices.DeleteFunc(inheritedEnv(), func(kv string) bool {
 		return strings.HasPrefix(kv, "SXIR_IN_TESTSLOT=") || strings.HasPrefix(kv, "TESTSLOT_N=") || strings.HasPrefix(kv, "TESTSLOT_STALL=") ||
-			strings.HasPrefix(kv, "SXIR_MEM") || strings.HasPrefix(kv, "GOFLAGS=") || strings.HasPrefix(kv, "GOMEMLIMIT=")
+			strings.HasPrefix(kv, "SXIR_MEM") || strings.HasPrefix(kv, "GOFLAGS=") || strings.HasPrefix(kv, "GOMEMLIMIT=") ||
+			strings.HasPrefix(kv, "BENCHLOCK_") || strings.HasPrefix(kv, "SXIR_BENCHLOCK=") || strings.HasPrefix(kv, "SXIR_POWER_")
 	})
 	env = append(env,
 		"SXIR_AGENT_STATE="+state, "BENCHLOCK_POLL=1",
