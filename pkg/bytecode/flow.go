@@ -385,9 +385,9 @@ const (
 	// FlowCommitIf marks a commit point as FlowCommit does when the bool Args[0], the guard that a
 	// FlowMinReached wrote, holds (flow.commit with a guard).
 	FlowCommitIf
-	// FlowMinReached sets Dst[0] to whether the frame is committed and the int Args[0], the count of a
-	// repetition, has reached the int Args[1], its minimum or the threshold of a scan site's walk
-	// (flow.minReached with one pair).
+	// FlowMinReached sets Dst[0] to whether the int Args[0], the count of a repetition, has reached
+	// the int Args[1], its minimum or the threshold of a scan site's walk (flow.minReached with one
+	// pair).
 	FlowMinReached
 	// FlowMinReachedAnd sets Dst[0] to the bool Args[0] and whether the int Args[1] has reached the
 	// int Args[2]: a further pair of flow.minReached.

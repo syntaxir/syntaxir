@@ -605,7 +605,7 @@ The ISA and the module format change, with new versions of both and of the libra
   watermark; elsewhere it does nothing. `COMMITIF` is its guarded form: it commits only when its guard register holds.
 - The guard is written by `MINREACHED` and `MINREACHEDAND`, which set it to whether every `#repeat` with a minimum of
   2 or more on the path within the body has reached its minimum: the conjunction of comparisons of their counters.
-  `MINREACHED` makes the first comparison, and is false in a frame that is not committed; each `MINREACHEDAND` adds
+  `MINREACHED` makes the first comparison; each `MINREACHEDAND` adds
   one to the conjunction that a `MINREACHED` or `MINREACHEDAND` wrote. The callee of a call cannot see the caller's
   counters, so the caller tests them.
 - `ANCHOR` and `UNANCHOR` record and release an anchor: the start of an expression on a committed path, or a choice's
