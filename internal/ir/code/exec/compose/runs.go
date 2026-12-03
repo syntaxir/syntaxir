@@ -128,32 +128,28 @@ moved here.`
 			func(b *Builder) { b.Return(BoolC(false)) })
 		b.If(And(Not(field("shiftable")), Bin("!=", delta, Int(0))), func(b *Builder) { b.Return(BoolC(false)) })
 		at := b.Let("at", Bin("-", R(exec.Pos), delta))
-		// Neither the search nor the scan below charges: each passes an old element at most once in a
-		// parse, so their work is bounded by the elements that the parse before recorded, which it
-		// charged (spec/runtime/documents.md, "Work of a Document Parse").
-		// The search: the first old element from k on that starts at or after at. The starts of the old
-		// elements increase, and at only grows during a run (the position before each element), so the
-		// search resumes where the last one stopped.
+		// Neither the search nor the scan below charges: each is one step of a search of the old run, whose
+		// parts summarize what they hold, so their work is logarithmic in the elements that the parse before
+		// recorded, which it charged (spec/runtime/documents.md, "Work of a Document Parse"). Each is a step
+		// at which a cancellation is observed.
+		// The search: the first old element from k on that starts at or after at. The run is Old[:k], then
+		// the new elements, then Old[j:], so the element to resync at is never before k, whatever starts the
+		// elements of the prefix have. The starts of the old elements increase, and at only grows during a
+		// run (the position before each element), so the search resumes where the last one stopped.
 		b.If(Lt(field("seek"), field("k")), func(b *Builder) { set(b, "seek", field("k")) })
-		b.Loop("search", func(b *Builder) {
-			b.If(Bin("||", Bin(">=", field("seek"), n), Bin(">=", C("run.oldStart", r, field("seek")), at)), func(b *Builder) { b.Break("search") })
-			b.If(Bin("||", F(exec.Budget), F(exec.Units)), func(b *Builder) { b.Do("budget.poll") })
-			set(b, "seek", Add(field("seek"), Int(1)))
-		})
+		b.If(Bin("||", F(exec.Budget), F(exec.Units)), func(b *Builder) { b.Do("budget.poll") })
+		set(b, "seek", C("run.oldSeek", r, field("seek"), at))
 		lo := field("seek")
 		b.If(Bin("||", Eq(lo, n), Bin("!=", C("run.oldStart", r, lo), at)), func(b *Builder) { b.Return(BoolC(false)) })
 		// The scan: every old element from it on examined only input after the edit. An old element that
 		// examined input before the end of the edit bars every element up to it, which the later searches
 		// pass, so the scan starts past every element that an earlier scan of the parse reached.
 		b.If(Lt(lo, field("barred")), func(b *Builder) { b.Return(BoolC(false)) })
-		b.Var("q", TInt)
-		q := L("q")
-		b.For("after", Assign("q", lo), Lt(q, n), Assign("q", Add(q, Int(1))), func(b *Builder) {
-			b.If(Bin("||", F(exec.Budget), F(exec.Units)), func(b *Builder) { b.Do("budget.poll") })
-			b.If(Lt(C("run.oldFrom", r, q), field("editEnd")), func(b *Builder) {
-				set(b, "barred", Add(q, Int(1)))
-				b.Return(BoolC(false))
-			})
+		b.If(Bin("||", F(exec.Budget), F(exec.Units)), func(b *Builder) { b.Do("budget.poll") })
+		q := b.Let("q", C("run.oldBar", r, lo, field("editEnd")))
+		b.If(Bin(">=", q, Int(0)), func(b *Builder) {
+			set(b, "barred", Add(q, Int(1)))
+			b.Return(BoolC(false))
 		})
 		set(b, "j", lo)
 		b.Return(BoolC(true))

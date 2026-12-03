@@ -119,6 +119,7 @@ method (Parts[E, X]) Len() int
 method (Parts[E, X]) Shift(delta int) Parts[E, X]
 method (Parts[E, X]) Split(i int) (Parts[E, X], Parts[E, X])
 method (Parts[E, X]) Summary() PartSummary[X]
+method (Parts[E, X]) Window(i int) (win []E, base int, owned bool)
 method (Parts[E, X]) find(from int, limit int, test partTest[X]) int
 method (partEntry[E, X]) entries() int
 method (partEntry[E, X]) reframe(d int) partEntry[E, X]

@@ -5,6 +5,7 @@ import (
 	"unsafe"
 
 	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
+	"syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // Resuming repetitions in a Document, as the engine does (spec/runtime/documents.md, "Reuse Model").
@@ -25,9 +26,13 @@ type runKey struct{ site, start int }
 // runRecordOf is a run of a repetition in the parse of the generation gen, whose elements have values
 // of type V: nodes in the node library (runRecord), values of the typed library in a typed Document
 // parse (trunRecord).
+//
+// The elements are a persistent tree of parts, each of which summarizes its elements
+// (valueimpl.Parts), so that a resumed run shares the parts it keeps and searches the old run
+// without reading it.
 type runRecordOf[V any] struct {
 	gen   uint32
-	elems []runElemOf[V]
+	elems valueimpl.Parts[runElemOf[V], ExpID]
 }
 
 // runElemOf is an element of a recorded run.
@@ -37,6 +42,26 @@ type runElemOf[V any] struct {
 	far            int // the position of the expectations exp
 	exp            []ExpID
 	v              V
+}
+
+// Summarize is the summary of the one element, for the tree of parts (valueimpl.PartElem).
+func (e runElemOf[V]) Summarize() valueimpl.PartSummary[ExpID] {
+	s := valueimpl.PartSummary[ExpID]{Count: 1, Start: e.start, LastStart: e.start, From: e.from, Examined: e.examined}
+	if len(e.exp) > 0 {
+		s.Far, s.Exp = e.far, e.exp
+	}
+	return s
+}
+
+// Shifted returns the element with its positions moved by delta, and its value as it is
+// (valueimpl.PartElem).
+func (e runElemOf[V]) Shifted(delta int) runElemOf[V] {
+	e.start += delta
+	e.end += delta
+	e.from += delta
+	e.examined += delta
+	e.far += delta
+	return e
 }
 
 type (
@@ -66,10 +91,19 @@ type RunStateOf[V any] struct {
 	OuterExamined, OuterLow int
 	Mark                    ExpMark
 	key                     runKey
-	old                     []runElemOf[V] // the run that this one takes over, updated in place
+	old                     valueimpl.Parts[runElemOf[V], ExpID] // the run that this one takes over
 	mid, post               []runElemOf[V]
-	rec0, seedReads0        int
-	reached0                int // the insertion sites reached at the start (missingState.reached)
+	// The elements of old[J:J+T] as the run took them, moved by the edit (takeAt), which are the
+	// elements of the record after mid.
+	tail []runElemOf[V]
+	// The leaf of old that holds the element read last, so that the reads of consecutive elements are
+	// reads of a slice: win holds the elements from the index winBase on, owned when it is a copy that
+	// the run may change and otherwise the shared leaf of the tree.
+	win              []runElemOf[V]
+	winBase          int
+	winOwn           bool
+	rec0, seedReads0 int
+	reached0         int // the insertion sites reached at the start (missingState.reached)
 }
 
 // RunState is a run of the node library; TRunState one of a typed Document parse.
@@ -111,7 +145,8 @@ func (p *Parser) ResumeFinish(r *RunState) {
 	p.runFinish(r)
 	clear(r.mid)
 	clear(r.post)
-	r.old = nil
+	clear(r.tail)
+	r.win, r.old = nil, valueimpl.Parts[runElemOf[*sxirvalue.Node], ExpID]{}
 	p.freeRuns = append(p.freeRuns, r)
 }
 
@@ -125,7 +160,7 @@ func runInitOf[V any](p *Parser, r *RunStateOf[V], site, min, max int, shiftable
 	const maxInt = int(^uint(0) >> 1)
 	*r = RunStateOf[V]{key: runKey{site, p.Pos}, Min: min, Max: max, Shiftable: shiftable, J: -1,
 		EditStart: maxInt, EditEnd: maxInt, rec0: len(p.Recovered), seedReads0: p.seedReads,
-		reached0: p.missingReached(), mid: r.mid[:0], post: r.post[:0]}
+		reached0: p.missingReached(), mid: r.mid[:0], post: r.post[:0], tail: r.tail[:0]}
 }
 
 // runTakeHere is run.takeHere.
@@ -156,24 +191,58 @@ func takeLast[V any](last map[runKey]*runRecordOf[V], r *RunStateOf[V], at, gen 
 	return true
 }
 
+// oldAt returns the old element i of r, as of the edits that r took up to now. The element lies in
+// the leaf of the old run that the last read found, so that the reads of consecutive elements cost an
+// index; the pointer is valid until a read of an element in another leaf.
+func (r *RunStateOf[V]) oldAt(i int) *runElemOf[V] {
+	if j := i - r.winBase; j >= 0 && j < len(r.win) {
+		return &r.win[j]
+	}
+	r.win, r.winBase, r.winOwn = r.old.Window(i)
+	return &r.win[i-r.winBase]
+}
+
+// oldSeek is run.oldSeek.
+func (r *RunStateOf[V]) oldSeek(from, at int) int {
+	if i := r.old.FirstStartAtLeast(from, at); i >= 0 {
+		return i
+	}
+	return r.old.Len()
+}
+
+// oldBar is run.oldBar.
+func (r *RunStateOf[V]) oldBar(from, limit int) int { return r.old.FirstFromBelow(from, limit) }
+
+// takeAt returns the old element i of r for run.take, which changes it when shift is not 0: the
+// leaf that holds it is then a copy that r owns, and not the one that the old record shares.
+func (r *RunStateOf[V]) takeAt(i, shift int) *runElemOf[V] {
+	el := r.oldAt(i)
+	if shift != 0 && !r.winOwn {
+		r.win, r.winOwn = slices.Clone(r.win), true
+		el = &r.win[i-r.winBase]
+	}
+	return el
+}
+
+// taken notes the old element i of r, as run.take left it after moving it by shift, as one of the
+// elements of the record after the edit. An element that was not moved is the old element, which the
+// record shares with the old run.
+func (r *RunStateOf[V]) taken(i, shift int, el *runElemOf[V]) {
+	if shift != 0 && r.J >= 0 && i >= r.J {
+		r.tail = append(r.tail, *el)
+	}
+}
+
 // runTake is run.take: it moves the old element i of r, its value made in the generation gen, by
 // shift, as documentMove moves the value of a memo entry.
 func (p *Parser) runTake(r *RunState, i, shift, gen int) *sxirvalue.Node {
-	el := &r.old[i]
+	el := r.takeAt(i, shift)
 	if shift != 0 {
 		el.v = p.moveValue(el.v, shift, uint32(gen))
-		el.shift(shift)
+		*el = el.Shifted(shift)
 	}
+	r.taken(i, shift, el)
 	return el.v
-}
-
-// shift moves the positions of the element by shift.
-func (el *runElemOf[V]) shift(shift int) {
-	el.start += shift
-	el.end += shift
-	el.from += shift
-	el.examined += shift
-	el.far += shift
 }
 
 // runAdd is run.add.
@@ -206,12 +275,19 @@ func runCleanOf[V any](p *Parser, r *RunStateOf[V]) bool {
 func (p *Parser) runRecord(r *RunState) { p.runs[r.key] = recordOf(r, p.gen) }
 
 // recordOf returns the record of the run r of a parse after gen edits.
+// The record is the old elements before K, which it shares with the old run, then mid, the old
+// elements after the edit that the run took, and post. The old elements after the edit that the edit
+// did not move it shares with the old run too.
 func recordOf[V any](r *RunStateOf[V], gen uint32) *runRecordOf[V] {
-	var elems []runElemOf[V]
-	if r.J < 0 {
-		elems = append(r.old[:r.K], r.mid...)
-	} else {
-		elems = append(slices.Replace(r.old[:r.J+r.T], r.K, r.J, r.mid...), r.post...)
+	prefix, _ := r.old.Split(r.K)
+	elems := valueimpl.JoinParts(prefix, valueimpl.NewParts[runElemOf[V], ExpID](r.mid))
+	if r.J >= 0 {
+		tail := valueimpl.NewParts[runElemOf[V], ExpID](r.tail)
+		if r.EditDelta == 0 {
+			_, rest := r.old.Split(r.J)
+			tail, _ = rest.Split(r.T)
+		}
+		elems = valueimpl.JoinParts(valueimpl.JoinParts(elems, tail), valueimpl.NewParts[runElemOf[V], ExpID](r.post))
 	}
 	return &runRecordOf[V]{gen: gen, elems: elems}
 }
@@ -225,7 +301,7 @@ func (p *Parser) seedRead(int) { p.seedReads++ }
 func runBytes[V any](runs map[runKey]*runRecordOf[V]) uint64 {
 	var n uint64
 	for _, run := range runs {
-		n += uint64(unsafe.Sizeof(runRecordOf[V]{})) + uint64(cap(run.elems))*uint64(unsafe.Sizeof(runElemOf[V]{}))
+		n += uint64(unsafe.Sizeof(runRecordOf[V]{})) + uint64(run.elems.Len())*uint64(unsafe.Sizeof(runElemOf[V]{}))
 	}
 	return n
 }

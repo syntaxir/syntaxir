@@ -137,7 +137,7 @@ func interruptAt(c *state.BudgetControl, k uint64) {
 // completes and releases the reference to the run without changing the run's lists or their pointees.
 func TestBudgetDocumentRunStateClearCountsNothing(t *testing.T) {
 	marker := value.Ptr(value.Data{Text: "retained"})
-	r := &state.RunState{Old: []state.RunElem{{V: marker}}, Mid: make([]state.RunElem, 129), Post: []state.RunElem{{V: marker}}}
+	r := &state.RunState{Old: state.NewRunParts([]state.RunElem{{V: marker}}), Mid: make([]state.RunElem, 129), Post: []state.RunElem{{V: marker}}}
 	for i := range r.Mid {
 		r.Mid[i].V = marker
 	}

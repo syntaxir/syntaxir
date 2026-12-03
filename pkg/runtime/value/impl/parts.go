@@ -232,6 +232,38 @@ func (p Parts[E, X]) At(i int) E {
 	return e
 }
 
+// Window returns the leaf of p that holds the element i: its elements win, whose first is the element
+// base of p, with the shifts of the parts above it applied. Where a shift applies, win is a copy that
+// the caller owns; where none does it is the leaf itself, which the caller must not change. A caller
+// that reads consecutive elements reads a slice instead of descending the tree for each. It panics
+// if i is out of the range [0, Len()).
+func (p Parts[E, X]) Window(i int) (win []E, base int, owned bool) {
+	if i < 0 || i >= p.Len() {
+		panic("valueimpl: parts index out of range")
+	}
+	shift := p.top.offset
+	n := p.top.node
+	for n.kids != nil {
+		for _, k := range n.kids {
+			if i < k.sum.Count {
+				shift += k.offset
+				n = k.node
+				break
+			}
+			i -= k.sum.Count
+			base += k.sum.Count
+		}
+	}
+	if shift == 0 {
+		return n.elems, base, false
+	}
+	win = make([]E, len(n.elems))
+	for j, e := range n.elems {
+		win[j] = e.Shifted(shift)
+	}
+	return win, base, true
+}
+
 // Shift returns p with every position of every element moved by delta, in constant time.
 func (p Parts[E, X]) Shift(delta int) Parts[E, X] {
 	if p.top.node == nil {

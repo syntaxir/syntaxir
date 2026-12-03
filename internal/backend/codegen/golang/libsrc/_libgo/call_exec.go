@@ -1456,18 +1456,18 @@ func (p *Parser) runReuse(r *RunState, i int, shift int, gen int) *sxirvalue.Nod
 	_ = fm
 	p.poll()
 	v := p.runTake(r, i, shift, gen)
-	p.documentTouch(r.old[i].examined)
-	p.documentTouchFrom(r.old[i].from)
-	k := r.old[i].exp
-	far := r.old[i].far
+	p.documentTouch(r.oldAt(i).examined)
+	p.documentTouchFrom(r.oldAt(i).from)
+	k := r.oldAt(i).exp
+	far := r.oldAt(i).far
 	if len(k) > 0 && far >= p.farthest {
 		p.MergeExpected(far, k)
 	}
-	p.Pos = r.old[i].end
+	p.Pos = r.oldAt(i).end
 	p.Document.stats.Reused++
 	p.Document.stats.Resumed++
 	r.Count = r.Count + 1
-	r.Done = r.old[i].end == r.old[i].start || r.Max >= 0 && r.Count >= r.Max
+	r.Done = r.oldAt(i).end == r.oldAt(i).start || r.Max >= 0 && r.Count >= r.Max
 	return v
 }
 
@@ -1479,10 +1479,10 @@ func (p *Parser) runReuse(r *RunState, i int, shift int, gen int) *sxirvalue.Nod
 //
 // Printed from Exec IR function runPrefix of internal/ir/code/exec/compose, specialized for document, units.
 func (p *Parser) runPrefix(r *RunState) (*sxirvalue.Node, bool) {
-	if r.Moved || r.Done || r.K >= len(r.old) {
+	if r.Moved || r.Done || r.K >= r.old.Len() {
 		return nil, false
 	}
-	if r.old[r.K].examined > r.EditStart {
+	if r.oldAt(r.K).examined > r.EditStart {
 		return nil, false
 	}
 	v := p.runReuse(r, r.K, 0, 0)
@@ -1497,8 +1497,7 @@ func (p *Parser) runPrefix(r *RunState) (*sxirvalue.Node, bool) {
 //
 // Printed from Exec IR function runResync of internal/ir/code/exec/compose, specialized for document, units.
 func (p *Parser) runResync(r *RunState) bool {
-	var q int
-	n := len(r.old)
+	n := r.old.Len()
 	if r.J >= 0 || n == 0 || p.Pos-r.EditDelta < r.EditEnd {
 		return false
 	}
@@ -1509,25 +1508,19 @@ func (p *Parser) runResync(r *RunState) bool {
 	if r.Seek < r.K {
 		r.Seek = r.K
 	}
-	for {
-		if r.Seek >= n || r.old[r.Seek].start >= at {
-			break
-		}
-		p.poll()
-		r.Seek = r.Seek + 1
-	}
-	if r.Seek == n || r.old[r.Seek].start != at {
+	p.poll()
+	r.Seek = r.oldSeek(r.Seek, at)
+	if r.Seek == n || r.oldAt(r.Seek).start != at {
 		return false
 	}
 	if r.Seek < r.Barred {
 		return false
 	}
-	for q = r.Seek; q < n; q++ {
-		p.poll()
-		if r.old[q].from < r.EditEnd {
-			r.Barred = q + 1
-			return false
-		}
+	p.poll()
+	q := r.oldBar(r.Seek, r.EditEnd)
+	if q >= 0 {
+		r.Barred = q + 1
+		return false
 	}
 	r.J = r.Seek
 	return true
@@ -1540,7 +1533,7 @@ func (p *Parser) runResync(r *RunState) bool {
 // Printed from Exec IR function runTail of internal/ir/code/exec/compose, specialized for document, units.
 func (p *Parser) runTail(r *RunState) (*sxirvalue.Node, bool) {
 	i := r.J + r.T
-	if r.J < 0 || i >= len(r.old) {
+	if r.J < 0 || i >= r.old.Len() {
 		return nil, false
 	}
 	if !p.ResumeMore(r) {
@@ -1676,18 +1669,18 @@ func (p *TParser) runReuse(r *TRunState, i int, shift int, gen int) any {
 	_ = fm
 	p.poll()
 	v := p.runTake(r, i, shift, gen)
-	p.documentTouch(r.old[i].examined)
-	p.documentTouchFrom(r.old[i].from)
-	k := r.old[i].exp
-	far := r.old[i].far
+	p.documentTouch(r.oldAt(i).examined)
+	p.documentTouchFrom(r.oldAt(i).from)
+	k := r.oldAt(i).exp
+	far := r.oldAt(i).far
 	if len(k) > 0 && far >= p.farthest {
 		p.MergeExpected(far, k)
 	}
-	p.Pos = r.old[i].end
+	p.Pos = r.oldAt(i).end
 	p.Document.stats.Reused++
 	p.Document.stats.Resumed++
 	r.Count = r.Count + 1
-	r.Done = r.old[i].end == r.old[i].start || r.Max >= 0 && r.Count >= r.Max
+	r.Done = r.oldAt(i).end == r.oldAt(i).start || r.Max >= 0 && r.Count >= r.Max
 	return v
 }
 
@@ -1699,10 +1692,10 @@ func (p *TParser) runReuse(r *TRunState, i int, shift int, gen int) any {
 //
 // Printed from Exec IR function runPrefix of internal/ir/code/exec/compose, specialized for document, units.
 func (p *TParser) runPrefix(r *TRunState) (any, bool) {
-	if r.Moved || r.Done || r.K >= len(r.old) {
+	if r.Moved || r.Done || r.K >= r.old.Len() {
 		return nil, false
 	}
-	if r.old[r.K].examined > r.EditStart {
+	if r.oldAt(r.K).examined > r.EditStart {
 		return nil, false
 	}
 	v := p.runReuse(r, r.K, 0, 0)
@@ -1717,8 +1710,7 @@ func (p *TParser) runPrefix(r *TRunState) (any, bool) {
 //
 // Printed from Exec IR function runResync of internal/ir/code/exec/compose, specialized for document, units.
 func (p *TParser) runResync(r *TRunState) bool {
-	var q int
-	n := len(r.old)
+	n := r.old.Len()
 	if r.J >= 0 || n == 0 || p.Pos-r.EditDelta < r.EditEnd {
 		return false
 	}
@@ -1729,25 +1721,19 @@ func (p *TParser) runResync(r *TRunState) bool {
 	if r.Seek < r.K {
 		r.Seek = r.K
 	}
-	for {
-		if r.Seek >= n || r.old[r.Seek].start >= at {
-			break
-		}
-		p.poll()
-		r.Seek = r.Seek + 1
-	}
-	if r.Seek == n || r.old[r.Seek].start != at {
+	p.poll()
+	r.Seek = r.oldSeek(r.Seek, at)
+	if r.Seek == n || r.oldAt(r.Seek).start != at {
 		return false
 	}
 	if r.Seek < r.Barred {
 		return false
 	}
-	for q = r.Seek; q < n; q++ {
-		p.poll()
-		if r.old[q].from < r.EditEnd {
-			r.Barred = q + 1
-			return false
-		}
+	p.poll()
+	q := r.oldBar(r.Seek, r.EditEnd)
+	if q >= 0 {
+		r.Barred = q + 1
+		return false
 	}
 	r.J = r.Seek
 	return true
@@ -1760,7 +1746,7 @@ func (p *TParser) runResync(r *TRunState) bool {
 // Printed from Exec IR function runTail of internal/ir/code/exec/compose, specialized for document, units.
 func (p *TParser) runTail(r *TRunState) (any, bool) {
 	i := r.J + r.T
-	if r.J < 0 || i >= len(r.old) {
+	if r.J < 0 || i >= r.old.Len() {
 		return nil, false
 	}
 	if !p.ResumeMore(r) {

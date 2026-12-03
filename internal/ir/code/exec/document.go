@@ -179,6 +179,14 @@ and reports whether it did.`})
 		host(&code.Op{Name: a[0], Params: []code.Param{r, i}, Results: []code.Type{code.TInt},
 			Requires: `0 <= i < run.oldCount(r).`, Contract: `Returns, for the old element i of r, ` + a[1] + `, as of the edits that r took up to now.`})
 	}
+	host(&code.Op{Name: "run.oldSeek", Params: []code.Param{r, code.P("from", code.TInt), code.P("at", code.TInt)}, Results: []code.Type{code.TInt},
+		Requires: `0 <= from <= run.oldCount(r).`,
+		Contract: `Returns the index of the first old element of r from the index from on that starts at or after at, or
+run.oldCount(r) when none does. The starts of the old elements increase.`})
+	host(&code.Op{Name: "run.oldBar", Params: []code.Param{r, code.P("from", code.TInt), code.P("limit", code.TInt)}, Results: []code.Type{code.TInt},
+		Requires: `0 <= from <= run.oldCount(r).`,
+		Contract: `Returns the index of the first old element of r from the index from on that examined input before limit (the
+start of its examined input is below limit), or -1 when none did.`})
 	host(&code.Op{Name: "run.oldKept", Params: []code.Param{r, i}, Results: []code.Type{code.THandle(Kept)},
 		Requires: `0 <= i < run.oldCount(r).`, Contract: `Returns the expectations that the old element i of r recorded at run.oldFar(r, i).`})
 	host(&code.Op{Name: "run.take", Params: []code.Param{r, i, code.P("shift", code.TInt), code.P("gen", code.TInt)},

@@ -634,8 +634,9 @@ func tailWork(edits []DocEdit, gen uint32, v *value.Node) uint64 {
 	p := docParser()
 	p.Edits, p.Gen = edits, gen
 	ed := edits[gen-1]
-	r := RunState{Old: oldRun(1, nil), J: 0, Max: -1, EditStart: ed.Start, EditEnd: ed.End, EditDelta: ed.Delta}
-	r.Old[0].V = v
+	old := oldRun(1, nil)
+	old[0].V = v
+	r := RunState{Old: NewRunParts(old), J: 0, Max: -1, EditStart: ed.Start, EditEnd: ed.End, EditDelta: ed.Delta}
 	doc := p.Control.Doc
 	p.RunTail(&r)
 	return p.Control.Doc - doc
@@ -648,16 +649,16 @@ func TestRunOperationsChargeNoEvent(t *testing.T) {
 	t.Parallel()
 	exp := []ExpID{1, 2, 3}
 	run := func(old []RunElem, e DocEdit) RunState {
-		return RunState{Old: old, J: -1, Max: -1, EditStart: e.Start, EditEnd: e.End, EditDelta: e.Delta}
+		return RunState{Old: NewRunParts(old), J: -1, Max: -1, EditStart: e.Start, EditEnd: e.End, EditDelta: e.Delta}
 	}
 	t.Run("run.start and run.begin", func(t *testing.T) {
 		p := docParser()
-		p.LastRuns = map[RunKey]*RunRecord{{Site: 1}: {Elems: oldRun(1000, nil)}}
+		p.LastRuns = map[RunKey]*RunRecord{{Site: 1}: {Elems: NewRunParts(oldRun(1000, nil))}}
 		p.Edits, p.Gen = []DocEdit{{Start: 100, End: 101}}, 1
 		p.LastRuns[RunKey{Site: 1}].gen = 0
 		var r RunState
-		if got := events(p, func() { p.RunStart(&r, 1, 0, -1, true); p.RunBegin(&r) }); got != 0 || len(r.Old) != 1000 {
-			t.Fatalf("charged %d, took over %d elements", got, len(r.Old))
+		if got := events(p, func() { p.RunStart(&r, 1, 0, -1, true); p.RunBegin(&r) }); got != 0 || r.Old.Len() != 1000 {
+			t.Fatalf("charged %d, took over %d elements", got, r.Old.Len())
 		}
 		if _, ok := p.LastRuns[RunKey{Site: 1}]; ok {
 			t.Fatal("the record of the parse before can be taken again")
@@ -702,9 +703,10 @@ func TestRunOperationsChargeNoEvent(t *testing.T) {
 	t.Run("run.tail moves the element", func(t *testing.T) {
 		p := docParser()
 		p.Edits, p.Gen = []DocEdit{{Start: 0, End: 0, Delta: 2}}, 1
-		r := run(oldRun(1, exp), p.Edits[0])
+		old := oldRun(1, exp)
+		old[0].V = nodes.Ptr(nodes.Data{Start: 0, End: 0})
+		r := run(old, p.Edits[0])
 		r.J = 0
-		r.Old[0].V = nodes.Ptr(nodes.Data{Start: 0, End: 0})
 		if got := events(p, func() {
 			if _, ok := p.RunTail(&r); !ok {
 				t.Fatal("the element is after the edit")
@@ -713,7 +715,7 @@ func TestRunOperationsChargeNoEvent(t *testing.T) {
 			t.Fatalf("charged %d", got)
 		}
 		// The element moves to 2 through 4, so its expectations merge at 4.
-		if s := nodes.D(r.Old[0].V).Start; s != 2 || p.Farthest != 4 || p.Pos != 4 {
+		if s := nodes.D(r.oldAt(0).V).Start; s != 2 || p.Farthest != 4 || p.Pos != 4 {
 			t.Fatalf("the empty value is at %d, far %d, position %d", s, p.Farthest, p.Pos)
 		}
 		if len(p.Moved) != 0 || len(p.Shifts) != 0 {
@@ -723,10 +725,11 @@ func TestRunOperationsChargeNoEvent(t *testing.T) {
 	t.Run("run.tail leaves a value that another result moved", func(t *testing.T) {
 		p := docParser()
 		p.Edits, p.Gen = []DocEdit{{Start: 0, End: 0, Delta: 2}}, 1
-		r := run(oldRun(1, nil), p.Edits[0])
+		old := oldRun(1, nil)
+		old[0].V = nodes.Ptr(nodes.Data{Start: 2, End: 4, Mark: 1})
+		r := run(old, p.Edits[0])
 		r.J = 0
-		r.Old[0].V = nodes.Ptr(nodes.Data{Start: 2, End: 4, Mark: 1})
-		if got := events(p, func() { p.RunTail(&r) }); got != 0 || nodes.D(r.Old[0].V).Start != 2 {
+		if got := events(p, func() { p.RunTail(&r) }); got != 0 || nodes.D(r.oldAt(0).V).Start != 2 {
 			t.Fatalf("charged %d", got)
 		}
 		// The value is current, so the take moves nothing: it does no more work of the Document than the
@@ -768,11 +771,11 @@ func TestRunOperationsChargeNoEvent(t *testing.T) {
 	})
 	t.Run("run.finish", func(t *testing.T) {
 		p := docParser()
-		r := RunState{Old: oldRun(100, nil), K: 40, J: 60, T: 30, Mid: oldRun(5, nil), Post: oldRun(7, nil), Count: 82}
-		if got := events(p, func() { p.RunFinish(&r) }); got != 0 || len(p.Runs[r.Key].Elems) != 40+5+30+7 {
+		r := RunState{Old: NewRunParts(oldRun(100, nil)), K: 40, J: 60, T: 30, Mid: oldRun(5, nil), Post: oldRun(7, nil), Count: 82}
+		if got := events(p, func() { p.RunFinish(&r) }); got != 0 || p.Runs[r.Key].Elems.Len() != 40+5+30+7 {
 			t.Fatalf("charged %d", got)
 		}
-		r = RunState{Old: oldRun(100, nil), K: minRecordedLen - 1, J: -1, Count: minRecordedLen - 1, Key: RunKey{Site: 2}}
+		r = RunState{Old: NewRunParts(oldRun(100, nil)), K: minRecordedLen - 1, J: -1, Count: minRecordedLen - 1, Key: RunKey{Site: 2}}
 		if got := events(p, func() { p.RunFinish(&r) }); got != 0 || p.Runs[r.Key] != nil {
 			t.Fatalf("a short run charged %d or was recorded", got)
 		}
@@ -781,7 +784,7 @@ func TestRunOperationsChargeNoEvent(t *testing.T) {
 	// matches no input and builds nothing, so the resumed run counts nothing at all.
 	t.Run("a resumed run counts nothing for its reuse and its iterations", func(t *testing.T) {
 		p := docParser()
-		p.Runs[RunKey{Site: 1}] = &RunRecord{Elems: oldRun(1000, nil)}
+		p.Runs[RunKey{Site: 1}] = &RunRecord{Elems: NewRunParts(oldRun(1000, nil))}
 		evaluated := 0
 		rs := &RunSite{Id: 1, Min: 0, Max: -1, Build: true, M: func(p *Parser) (*value.Node, bool) { evaluated++; return nil, false },
 			Value: func(_ *Parser, v *value.Node, _ int) *value.Node { return v }}

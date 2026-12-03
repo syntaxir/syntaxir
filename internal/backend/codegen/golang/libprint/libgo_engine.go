@@ -869,9 +869,13 @@ func engineRunOp(callee string, a []string) (string, bool) {
 	}
 	elem := map[string]string{"oldStart": "Start", "oldEnd": "end", "oldFrom": "From", "oldExamined": "examined", "oldFar": "far", "oldKept": "exp"}
 	if f, ok := elem[name]; ok {
-		return a[0] + ".Old[" + a[1] + "]." + f, true
+		return a[0] + ".oldAt(" + a[1] + ")." + f, true
 	}
 	switch name {
+	case "oldSeek":
+		return a[0] + ".oldSeek(" + a[1] + ", " + a[2] + ")", true
+	case "oldBar":
+		return a[0] + ".oldBar(" + a[1] + ", " + a[2] + ")", true
 	case "init":
 		return "p.RunInit(" + strings.Join(a, ", ") + ")", true
 	case "takeHere":
@@ -881,7 +885,7 @@ func engineRunOp(callee string, a []string) (string, bool) {
 	case "takeLast":
 		return "p.runTakeLast(" + strings.Join(a, ", ") + ")", true
 	case "oldCount":
-		return "len(" + a[0] + ".Old)", true
+		return a[0] + ".Old.Len()", true
 	case "take":
 		return "p.runTake(" + strings.Join(a, ", ") + ")", true
 	case "resumed":

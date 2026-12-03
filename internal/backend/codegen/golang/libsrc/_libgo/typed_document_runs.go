@@ -1,5 +1,7 @@
 package libgo
 
+import "syntaxir.dev/sxir/pkg/runtime/value/impl"
+
 // The repetition runs of a typed Document parse, which resumes them as a Node parse does
 // (document_runs.go): the printed compositions of the runs decide which recorded elements a
 // repetition reuses, so that a typed Document reuses the elements that the engine reuses. The values
@@ -35,7 +37,8 @@ func (p *TParser) ResumeFinish(r *TRunState) {
 	p.runFinish(r)
 	clear(r.mid)
 	clear(r.post)
-	r.old = nil
+	clear(r.tail)
+	r.win, r.old = nil, valueimpl.Parts[runElemOf[any], ExpID]{}
 	p.tfreeRuns = append(p.tfreeRuns, r)
 }
 
@@ -54,11 +57,12 @@ func (p *TParser) runTakeLast(r *TRunState, at, gen int) bool {
 
 // runTake is run.take: it moves the old element i of r by shift, its value by copy (TMove).
 func (p *TParser) runTake(r *TRunState, i, shift, _ int) any {
-	el := &r.old[i]
+	el := r.takeAt(i, shift)
 	if shift != 0 {
 		el.v = p.tmove(el.v, shift)
-		el.shift(shift)
+		*el = el.Shifted(shift)
 	}
+	r.taken(i, shift, el)
 	return el.v
 }
 

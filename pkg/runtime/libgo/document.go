@@ -207,7 +207,7 @@ func (d *Document) CacheStats() sxirruntime.CacheStats {
 	s.EstimatedBytes += uint64(len(t.bitPages.chunks)) * uint64(unsafe.Sizeof([64][16]uint64{}))
 	s.EstimatedBytes += t.indexBytes
 	for _, run := range d.State.runs {
-		s.RepetitionElements += len(run.elems)
+		s.RepetitionElements += run.elems.Len()
 	}
 	s.EstimatedBytes += runBytes(d.State.runs)
 	s.EstimatedBytes += d.State.kidsBytes()
@@ -219,7 +219,7 @@ func (d *Document) CacheStats() sxirruntime.CacheStats {
 			}
 		}
 		for _, run := range typed.runs {
-			s.RepetitionElements += len(run.elems)
+			s.RepetitionElements += run.elems.Len()
 		}
 		s.EstimatedBytes = saturatingAdd(s.EstimatedBytes, typed.retainedBytes())
 	}

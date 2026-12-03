@@ -4,10 +4,12 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"unsafe"
 
 	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
 	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // splicedMemo stands for the typed memo of a Document, which keeps the edit log while it holds one.
@@ -290,5 +292,24 @@ func TestDocumentMemoryLimitCountsBothMemos(t *testing.T) {
 		if d.State.stats.Reused != 0 || nodeSlots != 0 || typed != nil {
 			t.Fatalf("%s parse kept the history: stats %+v, %d Node memo slots, typed memo %v", form, d.State.stats, nodeSlots, typed)
 		}
+	}
+}
+
+// The bytes of a run record are its element count times the element size (spec/runtime/parsing.md,
+// Memory Limit), whatever capacity an earlier parse left: spec/runtime/documents.md makes the count a
+// function of lengths. A record of seven elements counts seven, built from a slice of room for eleven
+// or from none.
+func TestRunBytesFollowTheElementCountNotTheCapacity(t *testing.T) {
+	roomy := make([]runElemOf[int], 7, 11)
+	tight := make([]runElemOf[int], 7)
+	build := func(es []runElemOf[int]) map[runKey]*runRecordOf[int] {
+		return map[runKey]*runRecordOf[int]{{}: {elems: valueimpl.NewParts[runElemOf[int], ExpID](es)}}
+	}
+	want := uint64(unsafe.Sizeof(runRecordOf[int]{})) + 7*uint64(unsafe.Sizeof(runElemOf[int]{}))
+	if got := runBytes(build(roomy)); got != want {
+		t.Fatalf("record with spare capacity: %d bytes, want %d", got, want)
+	}
+	if got := runBytes(build(tight)); got != want {
+		t.Fatalf("record without spare capacity: %d bytes, want %d", got, want)
 	}
 }

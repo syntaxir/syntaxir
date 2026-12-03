@@ -8313,6 +8313,23 @@ export class DocumentParser extends TrackedParser {
     return true;
   }
 
+  // runOldSeek is run.oldSeek: the index of the first old element of r from index from on that starts at
+  // or after at, or the number of old elements when none does.
+  runOldSeek(r: RunState, from: number, at: number): number {
+    let i = from;
+    while (i < r.old.length && r.old[i]!.start < at) i++;
+    return i;
+  }
+
+  // runOldBar is run.oldBar: the index of the first old element of r from index from on that examined
+  // input before limit, or -1 when none did.
+  runOldBar(r: RunState, from: number, limit: number): number {
+    for (let i = from; i < r.old.length; i++) {
+      if (r.old[i]!.from < limit) return i;
+    }
+    return -1;
+  }
+
   // runTake is run.take: it moves the old element i of r by shift. The value moves in a copy, as a
   // memo entry's does (documentMove), since it may be part of a result already returned; the copy needs
   // no generation gen of the value's positions.

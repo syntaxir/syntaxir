@@ -1817,6 +1817,28 @@ host op run.oldFar(r Run, i int) int
   requires:
     // 0 <= i < run.oldCount(r).
 
+host op run.oldSeek(r Run, from int, at int) int
+  component runs
+  reads runs
+  features document
+  cost <= 0
+  contract:
+    // Returns the index of the first old element of r from the index from on that starts at or after at, or
+    // run.oldCount(r) when none does. The starts of the old elements increase.
+  requires:
+    // 0 <= from <= run.oldCount(r).
+
+host op run.oldBar(r Run, from int, limit int) int
+  component runs
+  reads runs
+  features document
+  cost <= 0
+  contract:
+    // Returns the index of the first old element of r from the index from on that examined input before limit (the
+    // start of its examined input is below limit), or -1 when none did.
+  requires:
+    // 0 <= from <= run.oldCount(r).
+
 host op run.oldKept(r Run, i int) ExpKept
   component runs
   reads runs
