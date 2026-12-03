@@ -1,3 +1,5 @@
+//go:build !sxir_reference_flat_document_runs
+
 package state
 
 import (
@@ -5,6 +7,10 @@ import (
 	"syntaxir.dev/sxir/pkg/runtime/value"
 	"syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
+
+// FlatDocumentRuns is true in the reference build (sxir_reference_flat_document_runs, optimization R190):
+// run records are flat arrays and the lists of resumed runs are flat lists built element by element.
+const FlatDocumentRuns = false
 
 // runList is the list of the values of a run that ResumeRepeat builds. A run of fewer elements than a
 // Document records (minRecordedLen, or what the tuning sets) keeps its values in first and ends as a flat list, as every run

@@ -86,6 +86,7 @@ A backend cell is `✓` where the mechanism acts on every parser of the backend,
 | [R140](mechanisms/R140-share-document-snapshot-child-runs.md) | Document Snapshot Child Run Sharing | Child runs of Document snapshots | ✓ | ✓ | ✓ | — | — | — | — | `sxir_snapshot_child_chunks_reference` (reference) |
 | [R150](mechanisms/R150-cache-snapshot-child-run-descriptors.md) | Cached Snapshot Child Descriptors | Records of Document snapshots | ✓ | ✓ | ✓ | — | — | — | — | none yet |
 | [R160](mechanisms/R160-relative-snapshot-position-overlays.md) | Relative Snapshot Position Overlays | Document snapshots, when the tag is on | Experiment | Experiment | Experiment | — | — | — | — | experiment (off by default): `sxir_snapshot_position_overlays` turns it on |
+| [R190](mechanisms/R190-chunked-document-lists-and-run-records.md) | Chunked Document Lists and Run Records | Old runs and lists of repeated values that a Document reuses | ✓ | Partial | Partial | Partial | — | Partial | — | `sxir_reference_flat_document_runs` (reference) |
 <!-- /generated:index -->
 
 ### Settings
@@ -152,6 +153,7 @@ A reference control is a build tag that builds the parser without the mechanism,
 | `sxir_reference_lazy_offsets` | R080 | closure, recursive VM, iterative VM, Go recognizer | [165](logs/165-lazy-offsets-in-generated-recognition.md) |
 | `sxir_reference_sparse_memo` | R030 | closure, recursive VM, iterative VM | [087](logs/087-sparse-deferred-memo-seen-pages.md) |
 | `sxir_reference_document_pieces` | R060 | closure, recursive VM, iterative VM | [093](logs/093-chunked-document-input.md) |
+| `sxir_reference_flat_document_runs` | R190 | closure, recursive VM, iterative VM, Go Node, typed Go | [171](logs/171-chunked-document-lists-and-run-records.md) |
 | `sxir_snapshot_sharing_reference` | R130 | closure, recursive VM, iterative VM | [097](logs/097-exact-document-snapshot-record-sharing.md) |
 | `sxir_snapshot_child_chunks_reference` | R140 | closure, recursive VM, iterative VM | [099](logs/099-share-document-snapshot-child-runs.md) |
 <!-- /generated:reference-controls -->

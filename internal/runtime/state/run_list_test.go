@@ -1,4 +1,4 @@
-//go:build !sxir_budget_controls_reference
+//go:build !sxir_budget_controls_reference && !sxir_reference_flat_document_runs
 
 package state
 

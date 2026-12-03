@@ -128,6 +128,9 @@ var mechanisms = []Mechanism{
 		Scope: "Records of Document snapshots", Full: Engines},
 	{ID: "R160", Title: "Relative Snapshot Position Overlays", Page: "R160-relative-snapshot-position-overlays.md",
 		Scope: "Document snapshots, when the tag is on", Partial: Engines, Experiment: "sxir_snapshot_position_overlays"},
+	{ID: "R190", Title: "Chunked Document Lists and Run Records", Page: "R190-chunked-document-lists-and-run-records.md",
+		Scope: "Old runs and lists of repeated values that a Document reuses", Full: On(BackendClosure),
+		Partial: On(BackendRecursiveVM, BackendIterativeVM, BackendGoNode, BackendTypedGo)},
 }
 
 var referenceControls = []ReferenceControl{
@@ -148,6 +151,7 @@ var referenceControls = []ReferenceControl{
 	{Mechanism: "R080", Tag: "sxir_reference_lazy_offsets", Backends: Engines | On(BackendGoRecognizer), Witnesses: []string{"capture frames"}, Record: 165},
 	{Mechanism: "R030", Tag: "sxir_reference_sparse_memo", Backends: Engines, Witnesses: []string{"many memoized rules"}, Record: 87},
 	{Mechanism: "R060", Tag: "sxir_reference_document_pieces", Backends: Engines, Witnesses: []string{"document moves", "document moves bytes", "document unit before"}, Record: 93},
+	{Mechanism: "R190", Tag: "sxir_reference_flat_document_runs", Backends: Engines | On(BackendGoNode, BackendTypedGo), Witnesses: []string{"document runs", "document moves"}, Record: 171},
 	{Mechanism: "R130", Tag: "sxir_snapshot_sharing_reference", Backends: Engines, Witnesses: []string{"document moves", "document pinned", "document lag moved"}, Record: 97},
 	{Mechanism: "R140", Tag: "sxir_snapshot_child_chunks_reference", Backends: Engines, Witnesses: []string{"document runs", "document moves"}, Record: 99},
 }

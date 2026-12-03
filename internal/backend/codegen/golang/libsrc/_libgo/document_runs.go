@@ -269,9 +269,20 @@ func (r *RunStateOf[V]) handOut() V {
 	return v
 }
 
+// replayPolls observes the context for the elements of a replayed span after the first, which the printed
+// replay observed for itself: a span is one step. The reference build takes a step for each reused element.
+func (p *Parser) replayPolls(n int) {
+	if flatDocumentRuns {
+		for i := 1; i < n; i++ {
+			p.poll()
+		}
+	}
+}
+
 // runTakeSpan is run.takeSpan: it moves the old elements old[i:i+n] of r, their values made in the
 // generation gen, by shift, as documentMove moves the value of a memo entry.
 func (p *Parser) runTakeSpan(r *RunState, i, n, shift, gen int) {
+	p.replayPolls(n)
 	takeSpanOf(r, i, n, shift, func(v *sxirvalue.Node) *sxirvalue.Node { return p.moveValue(v, shift, uint32(gen)) })
 }
 

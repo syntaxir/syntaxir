@@ -257,6 +257,12 @@ func (r *RunState) spanSummary(i, n int) *valueimpl.PartSummary[ExpID] {
 // made in the generation gen. Elements that an edit moved are copies, collected in tail; the old run
 // is not changed.
 func (p *Parser) runTakeSpan(r *RunState, i, n, shift, gen int) {
+	if FlatDocumentRuns {
+		// The reference build takes a step for each reused element; the printed replay observed one.
+		for x := 1; x < n; x++ {
+			p.Poll()
+		}
+	}
 	o := r.old
 	if r.Pending == 0 {
 		o.out, o.outMoved = i, shift != 0
@@ -359,7 +365,9 @@ func (p *Parser) readSeedIn(r *RunState) bool {
 // The list of a repetition that builds one is a chunked list: the values that the run evaluates are
 // appended to a builder and the spans of the old run that it reuses are joined to it whole, so a
 // reused span costs the steps of its replay and a join, not one for each value. The record of the run
-// keeps the list for the next parse. The memory count is that of the flat list (chargeNodes).
+// keeps the list for the next parse. The memory count is that of the flat list (chargeNodes). The
+// reference build (sxir_reference_flat_document_runs) gathers the values of every element on the stack
+// of kids and builds the flat list at the end (run_list_reference.go).
 func (p *Parser) ResumeRepeat(rs *RunSite) (*value.Node, bool) {
 	start := p.Pos
 	var r RunState

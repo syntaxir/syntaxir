@@ -75,8 +75,12 @@ func TestRunReplayOfASpanMatchesItsElements(t *testing.T) {
 					if shift != 0 {
 						steps = (take + 255) / 256
 					}
-					if p.units.polls != uint64(steps) {
-						t.Fatalf("the replay counted %d steps toward the observation interval, want %d", p.units.polls, steps)
+					if flatDocumentRuns {
+						steps = take // the reference build takes a step for each reused element
+					}
+					// The count starts again at each interval, at which the parse observes its context.
+					if want := uint64(steps) % uint64(budgetCheckInterval); p.units.polls != want {
+						t.Fatalf("the replay counted %d steps toward the observation interval, want %d (of %d steps)", p.units.polls, want, steps)
 					}
 					model, rm := mk()
 					for _, e := range old[:take] {

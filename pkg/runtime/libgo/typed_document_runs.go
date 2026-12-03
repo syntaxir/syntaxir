@@ -58,6 +58,7 @@ func (p *TParser) runTakeLast(r *TRunState, at, gen int) bool {
 // runTakeSpan is run.takeSpan: it moves the old elements old[i:i+n] of r by shift, their values by
 // copy (TMove).
 func (p *TParser) runTakeSpan(r *TRunState, i, n, shift, _ int) {
+	p.replayPolls(n)
 	takeSpanOf(r, i, n, shift, func(v any) any { return p.tmove(v, shift) })
 }
 

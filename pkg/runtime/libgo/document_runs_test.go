@@ -266,7 +266,7 @@ func TestDocumentResumedRunObservesCancellation(t *testing.T) {
 	}
 	// The same parse with a context that is canceled at that observation ends with the cancellation, before
 	// the end of the moved elements.
-	if err := d.edit(0, 0, "c;"); err != nil {
+	if err := d.edit(0, 0, "b;"); err != nil {
 		t.Fatal(err)
 	}
 	ctx = &countingContext{Context: context.Background(), cancelAt: inside}

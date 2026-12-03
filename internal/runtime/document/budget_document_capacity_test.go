@@ -18,7 +18,7 @@ import (
 // values; one Document keeps the storage of its first parse, which holds them all, and the other
 // starts its second parse with none. The closure engine builds the list of a repetition that a
 // Document records outside the stack, so its stack stays small and the two Documents differ only in
-// the machine they drop.
+// the machine they drop; its reference build (sxir_reference_flat_document_runs) gathers them on it.
 func TestBudgetDocumentChargesNoReusedCapacity(t *testing.T) {
 	t.Parallel()
 	prog := mustCompile(t, `rule main = line* $$
@@ -41,7 +41,9 @@ rule item = [a-z] " "`)
 			if dropKids {
 				d.SetKids(nil)
 				d.SetMachine(nil)
-			} else if base.Backend == Closure && cap(d.Kids()) >= 1100 {
+			} else if base.Backend == Closure && state.FlatDocumentRuns && cap(d.Kids()) < 1100 {
+				t.Fatalf("the first parse left a stack of capacity %d", cap(d.Kids()))
+			} else if base.Backend == Closure && !state.FlatDocumentRuns && cap(d.Kids()) >= 1100 {
 				t.Fatalf("the first parse gathered the values of a recorded repetition on the stack (capacity %d)", cap(d.Kids()))
 			}
 			var n uint64

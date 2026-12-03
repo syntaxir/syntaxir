@@ -887,8 +887,12 @@ func TestRunReplayOfASpanEqualsReplayOfItsElements(t *testing.T) {
 					if shift != 0 {
 						steps = (take + exec.ReplayBlock - 1) / exec.ReplayBlock
 					}
-					if got := int(span.Control.SinceCheck - polls); got != steps {
-						t.Fatalf("the replay counted %d steps toward the observation interval, want %d", got, steps)
+					if FlatDocumentRuns {
+						steps = take // the reference build takes a step for each reused element
+					}
+					// The count starts again at each interval, at which the parse observes its context.
+					if got, want := int(span.Control.SinceCheck-polls), steps%int(BudgetCheckInterval); got != want {
+						t.Fatalf("the replay counted %d steps toward the observation interval, want %d (of %d steps)", got, want, steps)
 					}
 					each, re := mk()
 					for i := 0; i < take; i++ {
