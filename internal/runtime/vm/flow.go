@@ -331,6 +331,21 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 		case bytecode.FlowScanClassAt:
 			x := in.Imm.(bytecode.FlowScanClassOf)
 			vm.scanClass(p, fr, in, x.Test, regs[in.Args[1]].(int), regs[in.Args[0]].(int), x.Site)
+		case bytecode.FlowScanClassCommit, bytecode.FlowScanClassCommitIf:
+			x := in.Imm.(bytecode.FlowScanCommitOf)
+			n, start := regs[in.Args[0]].(int), -1
+			if x.Site > 0 {
+				start = regs[in.Args[2]].(int)
+			}
+			if !fr.committed || in.Op == bytecode.FlowScanClassCommitIf && !regs[in.Args[4]].(bool) {
+				vm.scanClass(p, fr, in, x.Test, n, start, x.Site)
+				break
+			}
+			due := max(x.Min, regs[in.Args[1]].(int))
+			if x.Site > 0 {
+				due = max(due, regs[in.Args[3]].(int))
+			}
+			vm.scanClassCommit(p, fr, in, x, n, start, due)
 		case bytecode.FlowMatchClassNode:
 			x := in.Imm.(bytecode.FlowClassTestOf)
 			ch, size, ok := p.Peek()
@@ -718,7 +733,7 @@ func newTerminal(p *state.Parser, start int, text string) *value.Node {
 func expect(p *state.Parser, x bytecode.FlowExpectOf) { p.Expect(p.Pos, expID(x)) }
 
 // scanClass runs the repetition of the class test x of a SCANCLASS, SCANCLASSCOUNT or SCANCLASSAT
-// in: each character is tested as FlowMatchClass tests it, and one in the class is passed as
+// in, or of a SCANCLASSCOMMIT or SCANCLASSCOMMITIF that does not commit: each character is tested as FlowMatchClass tests it, and one in the class is passed as
 // FlowAdvance passes it and counted from n; a walk of the scan site site,
 // begun at start, reaches as FlowScanReachAt does when the count is the scan hot span. The peek of
 // the test that ends it goes to the first three destinations, the count to the fourth if there is
@@ -740,6 +755,34 @@ func (vm *Program) scanClass(p *state.Parser, fr *flowRun, in *bytecode.FlowInst
 		n++
 		if site > 0 && n == p.Tuning().ScanHotSpan() {
 			n = p.ScanReach(site, start, n)
+		}
+	}
+}
+
+// scanClassCommit runs the repetition of SCANCLASSCOMMIT or SCANCLASSCOMMITIF in a committed frame
+// whose guard holds, as scanClass does with the count n and the walk of the scan site x.Site begun at
+// start: after each character, once the count has reached due, the count at which the scan has
+// reached its minimum, the threshold of its walk and the end of its chunk, the position becomes the
+// commit point of the parse and the next chunk ends x.Span characters further.
+func (vm *Program) scanClassCommit(p *state.Parser, fr *flowRun, in *bytecode.FlowInstr, x bytecode.FlowScanCommitOf, n, start, due int) {
+	for {
+		ch, size, ok := p.Peek()
+		if !ok || !vm.has(p, int32(x.Test.Class), ch) {
+			expect(p, x.Test.Expect)
+			fr.set(in.Dst[0], ch)
+			fr.set(in.Dst[1], size)
+			fr.set(in.Dst[2], ok)
+			fr.set(in.Dst[3], n)
+			return
+		}
+		p.Advance(size)
+		n++
+		if x.Site > 0 && n == p.Tuning().ScanHotSpan() {
+			n = p.ScanReach(x.Site, start, n)
+		}
+		if n >= due {
+			p.MarkCommitPoint()
+			due = n + x.Span
 		}
 	}
 }

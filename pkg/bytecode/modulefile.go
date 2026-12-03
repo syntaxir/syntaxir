@@ -255,6 +255,15 @@ func (w *Encoder) flowImm(k FlowImm, v any) {
 		}
 		w.flowImm(FlowImmClassTest, x.Test)
 		w.flowImm(FlowImmScanSite, x.Site)
+	case FlowImmScanCommit:
+		x, ok := v.(FlowScanCommitOf)
+		if !ok {
+			bad()
+		}
+		w.flowImm(FlowImmClassTest, x.Test)
+		w.Int(x.Site)
+		w.Int(x.Min)
+		w.Int(x.Span)
 	case FlowImmLitNode:
 		x, ok := v.(FlowLitNodeOf)
 		if !ok {
@@ -670,6 +679,10 @@ func (r *Decoder) flowImm(k FlowImm) any {
 	case FlowImmScanClass:
 		x := FlowScanClassOf{Test: r.flowImm(FlowImmClassTest).(FlowClassTestOf)}
 		x.Site = r.flowImm(FlowImmScanSite).(int)
+		return x
+	case FlowImmScanCommit:
+		x := FlowScanCommitOf{Test: r.flowImm(FlowImmClassTest).(FlowClassTestOf)}
+		x.Site, x.Min, x.Span = int(r.int32()), int(r.int32()), int(r.int32())
 		return x
 	case FlowImmLitNode:
 		x := FlowLitNodeOf{Lit: r.flowImm(FlowImmLit).(FlowLitOf)}
@@ -1367,6 +1380,20 @@ func validateFlowImm(m *Module, slots int, k FlowImm, v any) error {
 			return err
 		}
 		return validateFlowImm(m, slots, FlowImmScanSite, x.Site)
+	case FlowImmScanCommit:
+		var x FlowScanCommitOf
+		if x, ok = v.(FlowScanCommitOf); !ok {
+			break
+		}
+		if err := validateFlowImm(m, slots, FlowImmClassTest, x.Test); err != nil {
+			return err
+		}
+		if x.Min < 0 || x.Span < 1 {
+			return fmt.Errorf("invalid scan commit minimum %d or span %d", x.Min, x.Span)
+		}
+		if x.Site != 0 {
+			return validateFlowImm(m, slots, FlowImmScanSite, x.Site)
+		}
 	case FlowImmLitNode:
 		var x FlowLitNodeOf
 		if x, ok = v.(FlowLitNodeOf); !ok {

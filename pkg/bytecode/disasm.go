@@ -270,6 +270,8 @@ func (m *Module) flowImm(k FlowImm, v any, str func(int) string) string {
 		parts = append(parts, m.flowImm(FlowImmLit, x.Lit, str), m.flowImm(FlowImmStr, x.Text, str))
 	case FlowScanClassOf:
 		parts = append(parts, m.flowImm(FlowImmClassTest, x.Test, str), m.flowImm(FlowImmScanSite, x.Site, str))
+	case FlowScanCommitOf:
+		parts = append(parts, m.flowImm(FlowImmClassTest, x.Test, str), fmt.Sprintf("site=%d min=%d span=%d", x.Site, x.Min, x.Span))
 	case FlowGuardTestOf:
 		parts = append(parts, m.flowImm(FlowImmGuard, x.Guard, str), m.flowImm(FlowImmExpect, x.Expect, str))
 	case FlowLitGuardTestOf:
