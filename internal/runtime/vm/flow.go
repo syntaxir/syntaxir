@@ -436,7 +436,9 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 				p.Anchor(*at(w, r[1]), in.k)
 			}
 		case bytecode.FlowUnanchor:
-			p.Unanchor(*at(w, r[0]))
+			if fr.committed {
+				p.Unanchor(*at(w, r[0]))
+			}
 		case bytecode.FlowUnfresh:
 			if v := *at(n, r[0]); v != nil {
 				nodes.D(v).Fresh = false

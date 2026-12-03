@@ -72,6 +72,17 @@ func TestRestoreAcrossReaderCommit(t *testing.T) {
 			bytecode.FlowInstr{Op: bytecode.FlowMove, Dst: []int{4}, Args: []int{3}}, commit,
 			bytecode.FlowInstr{Op: bytecode.FlowReset, Args: []int{4}}), -1},
 		{"emit stream", commitBody(pos, anchorA, mark, bytecode.FlowInstr{Op: bytecode.FlowEmitStream, Args: []int{0}}, reset), 4},
+		{"anchor released after the commit", commitBody(pos, anchorA, mark, commit, unA, reset), 5},
+		{"copy of a kept mark after the release", commitBody(pos, anchorA, mark,
+			bytecode.FlowInstr{Op: bytecode.FlowMove, Dst: []int{4}, Args: []int{3}}, commit, unA,
+			bytecode.FlowInstr{Op: bytecode.FlowReset, Args: []int{4}}), 6},
+		{"mark copied after the commit, then released", commitBody(pos, anchorA, mark, commit,
+			bytecode.FlowInstr{Op: bytecode.FlowMove, Dst: []int{4}, Args: []int{3}}, unA,
+			bytecode.FlowInstr{Op: bytecode.FlowReset, Args: []int{4}}), 6},
+		{"inner anchor released after the commit, outer held", commitBody(pos, anchorA, anchorB, mark, commit, unB, reset, unA), -1},
+		{"outer anchor released after the commit", commitBody(pos, anchorA, anchorB, mark, commit, unA, reset), 6},
+		{"kept register written again after the release", commitBody(pos, anchorA, mark, commit, unA, mark, reset), -1},
+		{"released after the commit on one path", commitBody(pos, reached, anchorA, mark, commit, jumpFalse(7), unA, reset), 7},
 	} {
 		pc, ok := c.f.RestoreAcrossCommit()
 		switch {
@@ -115,6 +126,36 @@ func TestUnguardedReaderCommit(t *testing.T) {
 	}
 }
 
+// TestUnheldRelease checks that an UNANCHOR loads only if an ANCHOR wrote its register last on
+// every path to it, so that it releases only anchors that its own body recorded.
+func TestUnheldRelease(t *testing.T) {
+	t.Parallel()
+	moveA := bytecode.FlowInstr{Op: bytecode.FlowMove, Dst: []int{4}, Args: []int{1}}
+	zero := bytecode.FlowInstr{Op: bytecode.FlowConst, Dst: []int{4}, Imm: 0}
+	unR4 := bytecode.FlowInstr{Op: bytecode.FlowUnanchor, Args: []int{4}}
+	for _, c := range []struct {
+		name string
+		f    *bytecode.Flow
+		pc   int // the UNANCHOR that the rule rejects, or -1
+	}{
+		{"release of the anchor", commitBody(pos, anchorA, mark, commit, reset, unA), -1},
+		{"anchor on both paths", commitBody(pos, reached, jumpFalse(5), anchorA, bytecode.FlowInstr{Op: bytecode.FlowJump, Target: 6}, anchorA, unA), -1},
+		{"copy of the anchor's register", commitBody(pos, anchorA, mark, moveA, unR4, commit, reset), 4},
+		{"constant", commitBody(pos, anchorA, mark, zero, unR4, commit, reset), 4},
+		{"constant in a callee", commitBody(zero, unR4), 1},
+		{"anchor register written again", commitBody(pos, anchorA, zero, bytecode.FlowInstr{Op: bytecode.FlowMove, Dst: []int{1}, Args: []int{4}}, unA), 4},
+		{"anchor on one path", commitBody(pos, zero, reached, jumpFalse(5), anchorA, unA), 5},
+	} {
+		pc, ok := c.f.UnheldRelease()
+		switch {
+		case c.pc < 0 && ok:
+			t.Errorf("%s: the UNANCHOR at %d is rejected", c.name, pc)
+		case c.pc >= 0 && (!ok || pc != c.pc):
+			t.Errorf("%s: UnheldRelease = %d, %v, want %d", c.name, pc, ok, c.pc)
+		}
+	}
+}
+
 // TestReaderCommitValidation checks that loading a module rejects a body that breaks the rules of
 // the commits of reader parses, with the instruction that breaks them.
 func TestReaderCommitValidation(t *testing.T) {
@@ -126,6 +167,20 @@ func TestReaderCommitValidation(t *testing.T) {
 	}{
 		{"reset across a commit", commitBody(pos, mark, commit, reset), "RESET at 3 may restore a state saved before a commit"},
 		{"unguarded commit", commitBody(pos, notGuard, commitIf), "COMMITIF at 2 reads a guard that no MINREACHED wrote"},
+		{"release of a copied anchor register", commitBody(pos, anchorA, mark,
+			bytecode.FlowInstr{Op: bytecode.FlowMove, Dst: []int{4}, Args: []int{1}},
+			bytecode.FlowInstr{Op: bytecode.FlowUnanchor, Args: []int{4}}, commit, reset),
+			"UNANCHOR at 4 releases a register that no ANCHOR wrote"},
+		{"release of a constant", commitBody(pos, anchorA, mark,
+			bytecode.FlowInstr{Op: bytecode.FlowConst, Dst: []int{4}, Imm: 0},
+			bytecode.FlowInstr{Op: bytecode.FlowUnanchor, Args: []int{4}}, commit, reset),
+			"UNANCHOR at 4 releases a register that no ANCHOR wrote"},
+		{"release of a constant in a callee", commitBody(
+			bytecode.FlowInstr{Op: bytecode.FlowConst, Dst: []int{4}, Imm: 0},
+			bytecode.FlowInstr{Op: bytecode.FlowUnanchor, Args: []int{4}}),
+			"UNANCHOR at 1 releases a register that no ANCHOR wrote"},
+		{"reset after the anchor is released", commitBody(pos, anchorA, mark, commit, unA, reset),
+			"RESET at 5 may restore a state saved before a commit"},
 	} {
 		m := flowModule()
 		m.Flows[0] = c.f

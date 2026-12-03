@@ -1223,6 +1223,9 @@ func validateFlow(m *Module, slots int, f *Flow) error {
 	if pc, ok := f.UnguardedCommit(); ok {
 		return fmt.Errorf("%v at %d reads a guard that no MINREACHED wrote", f.Code[pc].Op, pc)
 	}
+	if pc, ok := f.UnheldRelease(); ok {
+		return fmt.Errorf("%v at %d releases a register that no ANCHOR wrote", f.Code[pc].Op, pc)
+	}
 	if pc, ok := f.UnboundedCycle(); ok {
 		return fmt.Errorf("%v at %d is on a cycle that no step bounds", f.Code[pc].Op, pc)
 	}
