@@ -252,12 +252,20 @@ func TestOperatorsNeverFailPostfixPrecision(t *testing.T) {
 	}
 }
 
-// skipFreeGrammar is the control "a scan in the skip of nested activations" without its nesting
-// operand. The skip scans the blanks after the operand, and the parts "^" and "!" fail there on
-// the "?", after that scan; the other part of the round shares the evaluation of the skip, the
-// enclosing levels take the carry, and no enclosing activation evaluates it again, so only what
-// follows the rule examines the blanks again, once.
-const skipFreeGrammar = `@start
+// skipFreeGrammars are grammars whose skip scans and whose parts "^" and "!" can fail after that
+// scan, which the classifier answers Linear only because the other parts of a round share its skip
+// and the enclosing levels take the carry, so that only what follows a refusal is checked. Each has
+// the probe families of its input: n repeats of unit, then middle and n repeats of suffix.
+var skipFreeGrammars = []struct {
+	name, src string
+	inputs    []struct{ unit, middle, suffix string }
+}{
+	{
+		// The control "a scan in the skip of nested activations" without its nesting operand: no
+		// enclosing activation evaluates the skip again, so only what follows the rule examines the
+		// blanks again, once.
+		name: "a scan in the skip without nesting",
+		src: `@start
 rule main = E "?"
 rule E = #operators {
     skip (" " #cut)*
@@ -265,15 +273,30 @@ rule E = #operators {
     level a { infix right "^" }
     level p { postfix "!" }
 }
-`
-
-// skipFreeInputs are the probe families of skipFreeGrammar: n repeats of unit, then middle and n
-// repeats of suffix.
-var skipFreeInputs = []struct{ unit, middle, suffix string }{
-	{"", "n", " "},
-	{"n ^ ", "n", " "},
-	{"n! ", "n", " "},
-	{" ", "n", " "},
+`,
+		inputs: []struct{ unit, middle, suffix string }{
+			{"", "n", " "}, {"n ^ ", "n", " "}, {"n! ", "n", " "}, {" ", "n", " "},
+		},
+	},
+	{
+		// The rule nests through a call, but the call is followed by ")", which no skip precedes
+		// inside an operand: what follows a refusal in the inner activation is that ")", where the
+		// inner expression ended, before the blanks that its skip scanned. It examines one character,
+		// so it is committing, and the enclosing activation evaluates its own skip only after the ")".
+		name: "a scan in the skip of activations nested in parentheses",
+		src: `@start
+rule main = E "?"
+rule E = #operators {
+    skip (" " #cut)*
+    operand "(" E ")" / "n"?
+    level a { infix right "^" }
+    level p { postfix "!" }
+}
+`,
+		inputs: []struct{ unit, middle, suffix string }{
+			{"(", "n", " )"}, {"(", "n ", ")"}, {"( ", "n", ") "}, {"(n ^ ", "n", ")"},
+		},
+	},
 }
 
 // TestOperatorsNeverFailSkipPrecision pins the precision of a scan in the skip: a part that can
@@ -282,14 +305,18 @@ var skipFreeInputs = []struct{ unit, middle, suffix string }{
 // follows a refusal (the control "a scan in the skip of nested activations" fails that check).
 // Without the exemption the unit is checked against the other parts of the round as well.
 func TestOperatorsNeverFailSkipPrecision(t *testing.T) {
-	if got := classOf(t, skipFreeGrammar); got != complexity.ClassLinear {
-		t.Fatalf("classified %v, want linear", got)
-	}
-	h := complexity.DefaultNeverFail()
-	h.SkipFree = false
-	defer h.Set()()
-	if got := classOf(t, skipFreeGrammar); got == complexity.ClassLinear {
-		t.Errorf("without the exemption of a scan in the skip the grammar is still linear: the pin tests nothing")
+	for _, g := range skipFreeGrammars {
+		t.Run(g.name, func(t *testing.T) {
+			if got := classOf(t, g.src); got != complexity.ClassLinear {
+				t.Fatalf("classified %v, want linear", got)
+			}
+			h := complexity.DefaultNeverFail()
+			h.SkipFree = false
+			defer h.Set()()
+			if got := classOf(t, g.src); got == complexity.ClassLinear {
+				t.Errorf("without the exemption of a scan in the skip the grammar is still linear: the pin tests nothing")
+			}
+		})
 	}
 }
 

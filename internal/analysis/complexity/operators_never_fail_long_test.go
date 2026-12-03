@@ -76,31 +76,36 @@ func TestOperatorsNeverFailScale(t *testing.T) {
 	}
 }
 
-// TestOperatorsNeverFailSkipScale checks that skipFreeGrammar, which the classifier answers Linear
-// only with the exemption of a scan in the skip, grows linearly on every backend: over its probe
-// families, the cost of 1024 repeats is at most 4.6 times that of 256.
+// TestOperatorsNeverFailSkipScale checks that skipFreeGrammars, which the classifier answers Linear
+// only with the exemption of a scan in the skip, grow linearly on every backend: over the probe
+// families of each, the cost of 1024 repeats is at most 4.6 times that of 256.
 func TestOperatorsNeverFailSkipScale(t *testing.T) {
 	if !state.BudgetControlsEnabled {
 		t.Skip("budget controls are unavailable in the reference build")
 	}
-	p, err := complexitytest.Compile(skipFreeGrammar)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, in := range skipFreeInputs {
-		for _, b := range complexitytest.Backends {
-			var cost [2]uint64
-			for i, n := range []int{256, 1024} {
-				r, err := complexitytest.StepsLenient(p, strings.Repeat(in.unit, n)+in.middle+strings.Repeat(in.suffix, n), b, complexitytest.Cap)
-				if err != nil {
-					t.Fatal(err)
+	for _, g := range skipFreeGrammars {
+		t.Run(g.name, func(t *testing.T) {
+			t.Parallel()
+			p, err := complexitytest.Compile(g.src)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, in := range g.inputs {
+				for _, b := range complexitytest.Backends {
+					var cost [2]uint64
+					for i, n := range []int{256, 1024} {
+						r, err := complexitytest.StepsLenient(p, strings.Repeat(in.unit, n)+in.middle+strings.Repeat(in.suffix, n), b, complexitytest.Cap)
+						if err != nil {
+							t.Fatal(err)
+						}
+						cost[i] = r.Steps
+					}
+					if r := float64(cost[1]) / float64(cost[0]); r > 4.6 {
+						t.Errorf("%s: unit %q middle %q suffix %q: cost grows %.2fx for 4x input", complexitytest.BackendName(b), in.unit, in.middle, in.suffix, r)
+					}
 				}
-				cost[i] = r.Steps
 			}
-			if r := float64(cost[1]) / float64(cost[0]); r > 4.6 {
-				t.Errorf("%s: unit %q middle %q suffix %q: cost grows %.2fx for 4x input", complexitytest.BackendName(b), in.unit, in.middle, in.suffix, r)
-			}
-		}
+		})
 	}
 }
 
