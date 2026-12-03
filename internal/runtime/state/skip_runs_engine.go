@@ -95,6 +95,10 @@ func (p *Parser) mutateSkipRecord(r *skipRecord, pos int) {
 	}
 }
 
+// dropsRecord reports whether the parse drops the slot mark or record of pos instead of storing it:
+// a reader parse drops those below its commit point (readerCommits). p may be nil.
+func (p *Parser) dropsRecord(pos int) bool { return p != nil && pos < p.CommitPoint }
+
 // noteStored records that a skip record starts at pos, for the memory limit of a budget. p may be nil.
 func (p *Parser) noteStored(pos int) {
 	if BudgetControlsEnabled && p != nil && p.Control != nil {

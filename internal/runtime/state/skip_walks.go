@@ -225,6 +225,7 @@ func (p *Parser) skipMarkPrev() {
 // the first position that is not fresh.
 func (p *Parser) skipRecording() bool {
 	w := p.walk()
+	p.recordFloor(p.Pos)
 	if !w.recording && w.slots.marked(p.Pos) && !p.skipMut(skipNeverRecord) {
 		p.skipMarkPrev()
 		w.recording = true
@@ -248,6 +249,7 @@ func (p *Parser) SkipHit() bool {
 		// is counted at each lookup (spec/runtime/parsing.md#compute-units).
 		p.countWalkKey(walkKeyUnits(k.vals))
 	}
+	p.recordFloor(p.Pos)
 	r := p.getSkip(w.slots, p.Pos, k)
 	if r.state != skipRecorded || w.build && !r.list && !p.skipMut(skipAnyList) {
 		return false
