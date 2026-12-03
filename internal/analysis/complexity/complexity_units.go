@@ -97,8 +97,11 @@ type contSpec struct {
 	// Rule is refused by its binding level: what follows the rule. The enclosing levels that end at
 	// the same position take the outcome of the part from the carry of the activation instead of
 	// trying the parts again (spec/runtime/parsing.md, "Expressions That Repeat Cost"), so that is no
-	// continuation. The other continuations of such a part, its sibling parts, are reached only when
-	// the part or its right operand fails.
+	// continuation. The other continuations of such a part, its sibling parts, are reached when the
+	// part or its right operand fails. operatorFailure drops them for a part that cannot fail after a
+	// source of its own and whose right operand cannot fail, also when the part fails after a source
+	// in the skip: the siblings start after the same evaluation of the skip, within the round, and
+	// examine none of its input again.
 	refused bool
 }
 
@@ -1463,8 +1466,9 @@ func (k *classifier) checkUnits() {
 		}
 		conts := k.withoutReentry(u)
 		if u.kind == unitOperator {
-			// An operator part that cannot fail after a source is checked only for the way it
-			// ends otherwise: refused by its binding level (operatorFailure).
+			// An operator part that cannot fail after a source of its own, whose right operand cannot
+			// fail, is checked only against what follows a refusal, whatever its skip scans: the
+			// sibling parts of its round share the skip (operatorFailure).
 			var refusable bool
 			if conts, refusable = k.operatorFailure(u, conts); !refusable {
 				continue

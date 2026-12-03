@@ -1575,18 +1575,24 @@ a `#cut` skips nothing and fails no round. Separately, an `operand` item before
 the one that always succeeds that commits the choice with a `#cut` is excluded by
 the definition. So every evaluation
 succeeds. A part that is not postfix therefore has a right operand that succeeds,
-and an unfailing unit fails only when its part does not match or its level
-refuses it. Its right operand has not been started by then, so it has examined
+and an unfailing unit fails only when its part does not match, when another
+part of the round matches longer and is selected, or when its level refuses it.
+Its right operand has not been started by then, so it has examined
 only what the `skip` and the part examined in the round, or in the head for a
 prefix part, where the `skip` is evaluated once and each part of the rule at most
 once (*Operators Rules* above). A part that does not match fails before a source
 in it examined input, since it cannot fail after one. What the parser evaluates
-after the unit is then one of two things. The other parts of the same round or
+after the unit is then one of three things. The other parts of the same round or
 head, and the `operand` items after the prefix parts of a head, are evaluated
-after the same evaluation of the `skip` and start where it ended, so they examine
-again no input that the `skip` examined, and of what the part examined only what
-it examined before its sources, which the other conditions bound as for a unit
-without a scanning source. Or the level ends, when the round selects no part or
+after the same evaluation of the `skip` and start where it ended, so within the
+round they examine none of the input that the `skip` examined before where it
+ended, and of what the part examined only what it examined before its sources,
+which the other conditions bound as for a unit without a scanning source. Or
+another part of the round matches longer and is selected: the unit's part was
+evaluated once in the round, as every part is, and is not evaluated again, and
+the selected part ends past the end of the unit's part, where the rest of the
+level goes on, so what follows examines again none of what the `skip` and the
+unit's part examined up to that end. Or the level ends, when the round selects no part or
 the level refuses the part: the enclosing levels take the settled outcome of its
 round from the carry, which examines nothing (*Levels that end at one
 position*), and what follows the rule goes on. The operator parts after a refusal
