@@ -28,9 +28,10 @@ type bankUse struct {
 }
 
 // xins is a decoded instruction. r holds the slots of the destinations and then of the arguments,
-// in the order of the instruction; the immediate is in x, k and flag as each operation says, k
-// indexing a table of the program for the immediates that do not fit (Program.trivia and
-// Program.shapes), and src is the instruction it was decoded from, which only diagnostics read.
+// in the order of the instruction, and an opArgs right after it holds those that r has no room for;
+// the immediate is in x, k and flag as each operation says, k indexing a table of the program for the
+// immediates that do not fit (Program.trivia and Program.shapes), and src is the instruction it was
+// decoded from, which only diagnostics and the operations that run rarely read.
 type xins struct {
 	op     bytecode.FlowOp
 	flag   bool
@@ -76,6 +77,9 @@ const (
 	opEqU
 	opLtW // whether r[1] < r[2] into r[0]
 	opLeW // whether r[1] <= r[2] into r[0]
+	// opArgs holds in r the slots of the registers of the instruction before it that do not fit in its
+	// own r, in the same order. It is never run: the instruction it extends steps over it.
+	opArgs
 )
 
 // decodeFlow decodes the Flow body f, which must be well typed (bytecode.Flow.Types), as a loaded
@@ -152,22 +156,30 @@ func decodeFlow(vm *Program, f *bytecode.Flow) *xflow {
 			}
 		}
 		x := xins{op: in.Op, src: in}
+		// ext extends x when its registers do not fit in x.r (opArgs).
+		ext := xins{op: opArgs, src: in}
+		reg := func(i int) *int32 {
+			if i < len(x.r) {
+				return &x.r[i]
+			}
+			return &ext.r[i-len(x.r)]
+		}
 		for i, d := range in.Dst {
 			t := dsts[i]
 			switch b := bankOf(t); {
 			case t == bytecode.FlowTNull:
 				zeros(d)
-				x.r[i] = -1
+				*reg(i) = -1
 			case d < 0:
-				x.r[i] = sink(b)
+				*reg(i) = sink(b)
 			default:
-				x.r[i] = mustSlot(slot[d][b], pc, d)
+				*reg(i) = mustSlot(slot[d][b], pc, d)
 			}
 		}
 		for i, a := range in.Args {
-			x.r[len(in.Dst)+i] = -1 // the null value of a MOVE, which reads nothing
+			*reg(len(in.Dst) + i) = -1 // the null value of a MOVE, which reads nothing
 			if b := bankOf(args[i]); b >= 0 {
-				x.r[len(in.Dst)+i] = mustSlot(slot[a][b], pc, a)
+				*reg(len(in.Dst) + i) = mustSlot(slot[a][b], pc, a)
 			}
 		}
 		vm.decodeImm(&x, in, args)
@@ -175,6 +187,9 @@ func decodeFlow(vm *Program, f *bytecode.Flow) *xflow {
 			continue // the zeros are the whole instruction
 		}
 		xf.code = append(xf.code, x)
+		if len(in.Dst)+len(in.Args) > len(x.r) {
+			xf.code = append(xf.code, ext)
+		}
 	}
 	for i := range xf.code {
 		x := &xf.code[i]
@@ -242,6 +257,9 @@ func (vm *Program) decodeImm(x *xins, in *bytecode.FlowInstr, args []bytecode.Fl
 		x.x[0], x.x[1] = imm32(t.Class), imm32(expID(t.Expect))
 	case bytecode.FlowScanClassAt:
 		t := in.Imm.(bytecode.FlowScanClassOf)
+		x.x[0], x.x[1], x.x[2] = imm32(t.Test.Class), imm32(expID(t.Test.Expect)), imm32(t.Site)
+	case bytecode.FlowScanClassCommit, bytecode.FlowScanClassCommitIf:
+		t := in.Imm.(bytecode.FlowScanCommitOf)
 		x.x[0], x.x[1], x.x[2] = imm32(t.Test.Class), imm32(expID(t.Test.Expect)), imm32(t.Site)
 	case bytecode.FlowGuard:
 		g := in.Imm.(bytecode.FlowGuardOf)

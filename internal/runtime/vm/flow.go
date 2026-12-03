@@ -372,6 +372,25 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 			vm.scanClass(p, w, in, *at(w, r[4]), -1, 0)
 		case bytecode.FlowScanClassAt:
 			vm.scanClass(p, w, in, *at(w, r[5]), *at(w, r[4]), int(in.x[2]))
+		case bytecode.FlowScanClassCommit, bytecode.FlowScanClassCommitIf:
+			// Args[2] to Args[4], the start of the walk, its threshold and the guard, are in the opArgs
+			// after the instruction.
+			a := &code[pc].r
+			pc++
+			site, start := int(in.x[2]), -1
+			if site > 0 {
+				start = *at(w, a[0])
+			}
+			if !fr.committed || in.op == bytecode.FlowScanClassCommitIf && *at(w, a[2]) == 0 {
+				vm.scanClass(p, w, in, *at(w, r[4]), start, site)
+				break
+			}
+			x := in.src.Imm.(bytecode.FlowScanCommitOf)
+			due := max(x.Min, *at(w, r[5]))
+			if site > 0 {
+				due = max(due, *at(w, a[1]))
+			}
+			vm.scanClassCommit(p, w, in, *at(w, r[4]), start, due, x.Span)
 		case bytecode.FlowMatchClassNode:
 			ch, size, ok := p.Peek()
 			*at(w, r[0]), *at(w, r[1]), *at(w, r[2]) = int(ch), size, b2i(ok)
@@ -729,12 +748,13 @@ func newTerminal(p *state.Parser, start int, text string) *value.Node {
 // expect records the expectation x at the position (flow.expect).
 func expect(p *state.Parser, x bytecode.FlowExpectOf) { p.Expect(p.Pos, expID(x)) }
 
-// scanClass runs the repetition of the class test of the decoded SCANCLASS, SCANCLASSCOUNT or
-// SCANCLASSAT in (the class in.x[0], the expectation in.x[1]): each character is tested as
-// FlowMatchClass tests it, and one in the class is passed as FlowAdvance passes it and counted from
-// n; a walk of the scan site site, begun at start, reaches as FlowScanReachAt does when the count is
-// the scan hot span. The peek of the test that ends it goes to the first three destinations, the
-// count to the fourth if there is one.
+// scanClass runs the repetition of the class test of the decoded SCANCLASS, SCANCLASSCOUNT,
+// SCANCLASSAT, or of a SCANCLASSCOMMIT or SCANCLASSCOMMITIF that does not commit, in (the class
+// in.x[0], the expectation in.x[1]): each character is tested as FlowMatchClass tests it, and one in
+// the class is passed as FlowAdvance passes it and counted from n; a walk of the scan site site,
+// begun at start, reaches as FlowScanReachAt does when the count is the scan hot span. The peek of
+// the test that ends it goes to the first three destinations, the count to the fourth if there is
+// one.
 func (vm *Program) scanClass(p *state.Parser, w []int, in *xins, n, start, site int) {
 	for {
 		ch, size, ok := p.Peek()
@@ -750,6 +770,32 @@ func (vm *Program) scanClass(p *state.Parser, w []int, in *xins, n, start, site 
 		n++
 		if site > 0 && n == p.Tuning().ScanHotSpan() {
 			n = p.ScanReach(site, start, n)
+		}
+	}
+}
+
+// scanClassCommit runs the repetition of the decoded SCANCLASSCOMMIT or SCANCLASSCOMMITIF in in a
+// committed frame whose guard holds, as scanClass does with the count n and the walk of the scan site
+// in.x[2] begun at start: after each character, once the count has reached due, the count at which
+// the scan has reached its minimum, the threshold of its walk and the end of its chunk, the position
+// becomes the commit point of the parse and the next chunk ends span characters further.
+func (vm *Program) scanClassCommit(p *state.Parser, w []int, in *xins, n, start, due, span int) {
+	site := int(in.x[2])
+	for {
+		ch, size, ok := p.Peek()
+		if !ok || !vm.has(p, in.x[0], ch) {
+			p.Expect(p.Pos, state.ExpID(in.x[1]))
+			w[in.r[0]], w[in.r[1]], w[in.r[2]], w[in.r[3]] = int(ch), size, b2i(ok), n
+			return
+		}
+		p.Advance(size)
+		n++
+		if site > 0 && n == p.Tuning().ScanHotSpan() {
+			n = p.ScanReach(site, start, n)
+		}
+		if n >= due {
+			p.MarkCommitPoint()
+			due = n + span
 		}
 	}
 }

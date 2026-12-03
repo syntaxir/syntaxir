@@ -130,6 +130,10 @@ func flowModule() *bytecode.Module {
 		{Op: bytecode.FlowCall, Dst: []int{0, 7}, Imm: bytecode.FlowCallOf{Rule: 0, Commit: true}},
 		{Op: bytecode.FlowCallIf, Dst: []int{0, 7}, Args: []int{2}, Imm: bytecode.FlowCallOf{Rule: 0, Level: 2, Commit: true}},
 		{Op: bytecode.FlowCallJumpIf, Dst: []int{0, 7}, Args: []int{2}, Target: 17, Imm: bytecode.FlowCallOf{Rule: 0, Commit: true}},
+		{Op: bytecode.FlowScanClassCommit, Dst: []int{5, -1, 6, 1}, Args: []int{1, 1, 1, 1},
+			Imm: bytecode.FlowScanCommitOf{Test: bytecode.FlowClassTestOf{Class: 0, Expect: bytecode.FlowExpectOf{Exp: 2}}, Min: 2, Span: 1024}},
+		{Op: bytecode.FlowScanClassCommitIf, Dst: []int{5, -1, 6, 1}, Args: []int{1, 1, 1, 1, 2},
+			Imm: bytecode.FlowScanCommitOf{Test: bytecode.FlowClassTestOf{Class: 0, Expect: bytecode.FlowExpectOf{Exp: 2}}, Site: 5, Span: 3}},
 		{Op: bytecode.FlowReturn, Args: []int{0, 3}},
 	}}
 	return &bytecode.Module{
@@ -175,6 +179,16 @@ func editTrivia(edit func(x *bytecode.FlowTriviaOf)) func(m *bytecode.Module, f 
 		x := triviaOf()
 		edit(&x)
 		f.Code[triviaAt(f)].Imm = x
+	}
+}
+
+// editScanCommit returns an edit of the immediate of the SCANCLASSCOMMITIF of flowModule.
+func editScanCommit(edit func(x *bytecode.FlowScanCommitOf)) func(m *bytecode.Module, f *bytecode.Flow) {
+	return func(m *bytecode.Module, f *bytecode.Flow) {
+		in := &f.Code[triviaAt(f)+14]
+		x := in.Imm.(bytecode.FlowScanCommitOf)
+		edit(&x)
+		in.Imm = x
 	}
 }
 
@@ -462,6 +476,11 @@ func TestFlowBodyValidation(t *testing.T) {
 		{"guarded call jump not committed", func(m *bytecode.Module, f *bytecode.Flow) {
 			f.Code[triviaAt(f)+12].Imm = bytecode.FlowCallOf{Rule: 0}
 		}, "CALLJUMPIF at 110 guards a call that is not committed"},
+		{"scan commit span", editScanCommit(func(x *bytecode.FlowScanCommitOf) { x.Span = 0 }), "invalid scan commit minimum 0 or span 0"},
+		{"scan commit minimum", editScanCommit(func(x *bytecode.FlowScanCommitOf) { x.Min = -1 }), "invalid scan commit minimum -1 or span 3"},
+		{"scan commit site", editScanCommit(func(x *bytecode.FlowScanCommitOf) { x.Site = 10000 }), "invalid scan site 10000"},
+		{"scan commit class", editScanCommit(func(x *bytecode.FlowScanCommitOf) { x.Test.Class = 1 }), "class 1 out of range"},
+		{"scan commit kind", func(m *bytecode.Module, f *bytecode.Flow) { f.Code[triviaAt(f)+14].Imm = bytecode.FlowScanClassOf{} }, "invalid immediate"},
 	} {
 		m := flowModule()
 		c.edit(m, m.Flows[1])
@@ -558,6 +577,10 @@ func TestFlowBodyDisassembly(t *testing.T) {
 		"   108  CALL       r0,r7 = a level=0 commit\n",
 		"   109  CALLIF     r0,r7 = r2 a level=2 commit\n",
 		"   110  CALLJUMPIF r0,r7 = r2 -> 17 a level=0 commit\n",
+		"   111  SCANCLASSCOMMIT r5,_,r6,r1 = r1 r1 r1 r1 ",
+		" site=0 min=2 span=1024\n",
+		"   112  SCANCLASSCOMMITIF r5,_,r6,r1 = r1 r1 r1 r1 r2 ",
+		" site=5 min=0 span=3\n",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("disassembly has no %q:\n%s", want, got)

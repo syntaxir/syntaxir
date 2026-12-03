@@ -34,13 +34,32 @@ func call(commit bool) bytecode.FlowInstr {
 	return bytecode.FlowInstr{Op: bytecode.FlowCall, Dst: []int{-1, -1}, Imm: bytecode.FlowCallOf{Commit: commit}}
 }
 
+// scanCommit returns a SCANCLASSCOMMIT of the scan site site with the minimum min, or a
+// SCANCLASSCOMMITIF of the guard r5 if guarded, which counts into r2 from r0.
+func scanCommit(site, min int, guarded bool) bytecode.FlowInstr {
+	in := bytecode.FlowInstr{Op: bytecode.FlowScanClassCommit, Dst: []int{-1, -1, -1, 2}, Args: []int{0, 0, 0, 0},
+		Imm: bytecode.FlowScanCommitOf{Site: site, Min: min, Span: 1024}}
+	if guarded {
+		in.Op, in.Args = bytecode.FlowScanClassCommitIf, append(in.Args, 5)
+	}
+	return in
+}
+
+// validScanCommit returns scanCommit(0, 0, guarded) with a class test that a loaded module accepts.
+func validScanCommit(guarded bool) bytecode.FlowInstr {
+	in := scanCommit(0, 0, guarded)
+	in.Imm = bytecode.FlowScanCommitOf{Test: bytecode.FlowClassTestOf{Expect: bytecode.FlowExpectOf{Exp: 2}}, Span: 1024}
+	return in
+}
+
 // jumpFalse returns a JUMPFALSE on the guard r5 to target.
 func jumpFalse(target int) bytecode.FlowInstr {
 	return bytecode.FlowInstr{Op: bytecode.FlowJumpFalse, Args: []int{5}, Target: target}
 }
 
 // TestRestoreAcrossReaderCommit checks the rule of the commits of a reader parse at load: a reset
-// after an unguarded commit (a COMMIT or a committed call) may read a mark only if, on every path
+// after an unguarded commit (a COMMIT, a SCANCLASSCOMMIT with no minimum at no scan site, or a
+// committed call) may read a mark only if, on every path
 // to the commit, the mark was saved while an anchor was held that is still held at the commit.
 // Releasing an anchor releases those recorded while it was held, and writing the register of an
 // anchor again releases it.
@@ -83,6 +102,11 @@ func TestRestoreAcrossReaderCommit(t *testing.T) {
 		{"outer anchor released after the commit", commitBody(pos, anchorA, anchorB, mark, commit, unA, reset), 6},
 		{"kept register written again after the release", commitBody(pos, anchorA, mark, commit, unA, mark, reset), -1},
 		{"released after the commit on one path", commitBody(pos, reached, anchorA, mark, commit, jumpFalse(7), unA, reset), 7},
+		{"scan commit", commitBody(pos, mark, scanCommit(0, 0, false), reset), 3},
+		{"scan commit under the anchor", commitBody(pos, anchorA, mark, scanCommit(0, 0, false), reset, unA), -1},
+		{"scan commit with a minimum", commitBody(pos, mark, scanCommit(0, 1, false), reset), -1},
+		{"scan commit at a scan site", commitBody(pos, mark, scanCommit(1, 0, false), reset), -1},
+		{"guarded scan commit", commitBody(pos, reached, mark, scanCommit(0, 0, true), reset), -1},
 	} {
 		pc, ok := c.f.RestoreAcrossCommit()
 		switch {
@@ -94,7 +118,8 @@ func TestRestoreAcrossReaderCommit(t *testing.T) {
 	}
 }
 
-// TestUnguardedReaderCommit checks that a guarded commit (COMMITIF, CALLIF or CALLJUMPIF) loads
+// TestUnguardedReaderCommit checks that a guarded commit (COMMITIF, SCANCLASSCOMMITIF, CALLIF or
+// CALLJUMPIF) loads
 // only if a MINREACHED or MINREACHEDAND wrote its guard last on every path to it.
 func TestUnguardedReaderCommit(t *testing.T) {
 	t.Parallel()
@@ -115,6 +140,9 @@ func TestUnguardedReaderCommit(t *testing.T) {
 		{"call jump guard of a constant", commitBody(pos, notGuard, callJumpIf), 2},
 		{"guard written again", commitBody(pos, reached, notGuard, commitIf), 3},
 		{"guard on one path", commitBody(pos, notGuard, jumpFalse(4), reached, commitIf), 4},
+		{"scan commit after MINREACHED", commitBody(pos, reached, scanCommit(0, 0, true)), -1},
+		{"scan commit guard of a constant", commitBody(pos, notGuard, scanCommit(1, 0, true)), 2},
+		{"scan commit that reads no guard", commitBody(pos, notGuard, scanCommit(0, 0, false)), -1},
 	} {
 		pc, ok := c.f.UnguardedCommit()
 		switch {
@@ -167,6 +195,8 @@ func TestReaderCommitValidation(t *testing.T) {
 	}{
 		{"reset across a commit", commitBody(pos, mark, commit, reset), "RESET at 3 may restore a state saved before a commit"},
 		{"unguarded commit", commitBody(pos, notGuard, commitIf), "COMMITIF at 2 reads a guard that no MINREACHED wrote"},
+		{"unguarded scan commit", commitBody(pos, notGuard, validScanCommit(true)),
+			"SCANCLASSCOMMITIF at 2 reads a guard that no MINREACHED wrote"},
 		{"release of a copied anchor register", commitBody(pos, anchorA, mark,
 			bytecode.FlowInstr{Op: bytecode.FlowMove, Dst: []int{4}, Args: []int{1}},
 			bytecode.FlowInstr{Op: bytecode.FlowUnanchor, Args: []int{4}}, commit, reset),

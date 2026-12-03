@@ -420,6 +420,20 @@ const (
 	// FlowCallJumpIf calls as FlowCallIf does, with its results in Dst[0] and Dst[1], and continues
 	// at Target if the call fails.
 	FlowCallJumpIf
+	// FlowScanClassCommit is FlowScanClassCount of the count in Args[0] for a scan that is a commit
+	// site, with the immediate FlowScanCommitOf: after each character, a walk of the scan site Site
+	// (if not 0), begun at the int Args[2], reaches as FlowScanClassAt does, and then, in a committed
+	// frame, once the count has reached Min, the int Args[3], the threshold of the walk that a
+	// FlowScanHot wrote (unread if Site is 0), and the int Args[1], the count at which its chunk
+	// ends, the position becomes the commit point of the parse and the next chunk ends Span
+	// characters further. It is the lowering's loop of FlowScanClassAt or FlowScanClassCount with, after the
+	// test of the scan site, `x = flow.minReached(count, Min, count, threshold, count, next);
+	// flow.commit(x); if x { next = count + Span }`, whose x and next are read nowhere else; in a
+	// frame that is not committed it is that loop of FlowScanClassAt or FlowScanClassCount.
+	FlowScanClassCommit
+	// FlowScanClassCommitIf is FlowScanClassCommit that commits only if the bool Args[4] also holds:
+	// the guard of the repetitions around the scan, which a FlowMinReached or FlowMinReachedAnd wrote.
+	FlowScanClassCommitIf
 )
 
 // FlowImm is the kind of immediate of an operation.
@@ -491,6 +505,8 @@ const (
 	FlowImmTrivia
 	// FlowImmKeep is a FlowKeepOf.
 	FlowImmKeep
+	// FlowImmScanCommit is a FlowScanCommitOf.
+	FlowImmScanCommit
 )
 
 // FlowShape is what the instructions of an operation hold: the number of destination and argument
@@ -636,6 +652,8 @@ var FlowShapes = [...]FlowShape{
 	FlowUnanchor:          {Name: "UNANCHOR", Args: 1, ArgTypes: []FlowType{ti}},
 	FlowCallIf:            {Name: "CALLIF", Dst: 2, Args: 1, Imm: FlowImmCall, DstTypes: []FlowType{tn, tb}, ArgTypes: []FlowType{tb}},
 	FlowCallJumpIf:        {Name: "CALLJUMPIF", Dst: 2, Args: 1, Target: true, Imm: FlowImmCall, DstTypes: []FlowType{tn, tb}, ArgTypes: []FlowType{tb}},
+	FlowScanClassCommit:   {Name: "SCANCLASSCOMMIT", Dst: 4, Args: 4, Imm: FlowImmScanCommit, DstTypes: []FlowType{tr, ti, tb, ti}, ArgTypes: []FlowType{ti, ti, ti, ti}},
+	FlowScanClassCommitIf: {Name: "SCANCLASSCOMMITIF", Dst: 4, Args: 5, Imm: FlowImmScanCommit, DstTypes: []FlowType{tr, ti, tb, ti}, ArgTypes: []FlowType{ti, ti, ti, ti, tb}},
 }
 
 // Shape returns the shape of o; ok is false for an operation that does not exist.
@@ -798,6 +816,16 @@ type FlowClassTestOf struct {
 type FlowScanClassOf struct {
 	Test FlowClassTestOf
 	Site int
+}
+
+// FlowScanCommitOf is the immediate of FlowScanClassCommit and FlowScanClassCommitIf: the test of
+// each character, as FlowMatchClass takes it, the scan site of the walk or 0 for a scan that is no
+// scan site, the minimum of the scan and the most characters between two commit points once the scan
+// commits (flow.ScanCommitSpan).
+type FlowScanCommitOf struct {
+	Test      FlowClassTestOf
+	Site, Min int
+	Span      int
 }
 
 // FlowGuardTestOf is the immediate of FlowGuardJump: the guard and the expectation recorded when it

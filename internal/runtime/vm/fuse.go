@@ -11,24 +11,24 @@ import (
 // operations do, with one dispatch. The other instructions of the run stay in place with their own
 // operations, so that a jump to one of them runs it and what follows as before.
 const (
-	opZeroNReturnOk          bytecode.FlowOp = opLeW + 1 + iota // ZERON, RETURNOK
-	opPosConstW                                                 // POS, CONSTW
-	opPosRecLen                                                 // POS, RECLEN
-	opConstWAdd                                                 // CONSTW, ADD
-	opScanAtEnd                                                 // SCANCLASSAT, SCANENDAT
-	opMarkGuardLitJump                                          // MARK, GUARDLITJUMP
-	opPeekGuardJump                                             // PEEK, GUARDJUMP
-	opEqWJumpFalse                                              // EQW, JUMPFALSE
-	opEqWJumpTrue                                               // EQW, JUMPTRUE
-	opLtWJumpFalse                                              // LTW, JUMPFALSE
-	opLtWJumpTrue                                               // LTW, JUMPTRUE
-	opPosMarkPosEqWJumpFalse                                    // POS, MARKPOS, EQW, JUMPFALSE
-	opPosMarkPos                                                // POS, MARKPOS
-	opMarkMatchLitJump                                          // MARK, MATCHLITJUMP
-	opMatchClassAdvance                                         // MATCHCLASS, ADVANCE
-	opPosCallJump                                               // POS, CALLJUMP
-	opMarkCallJump                                              // MARK, CALLJUMP
-	opResetCallJump                                             // RESET, CALLJUMP
+	opZeroNReturnOk          bytecode.FlowOp = opArgs + 1 + iota // ZERON, RETURNOK
+	opPosConstW                                                  // POS, CONSTW
+	opPosRecLen                                                  // POS, RECLEN
+	opConstWAdd                                                  // CONSTW, ADD
+	opScanAtEnd                                                  // SCANCLASSAT, SCANENDAT
+	opMarkGuardLitJump                                           // MARK, GUARDLITJUMP
+	opPeekGuardJump                                              // PEEK, GUARDJUMP
+	opEqWJumpFalse                                               // EQW, JUMPFALSE
+	opEqWJumpTrue                                                // EQW, JUMPTRUE
+	opLtWJumpFalse                                               // LTW, JUMPFALSE
+	opLtWJumpTrue                                                // LTW, JUMPTRUE
+	opPosMarkPosEqWJumpFalse                                     // POS, MARKPOS, EQW, JUMPFALSE
+	opPosMarkPos                                                 // POS, MARKPOS
+	opMarkMatchLitJump                                           // MARK, MATCHLITJUMP
+	opMatchClassAdvance                                          // MATCHCLASS, ADVANCE
+	opPosCallJump                                                // POS, CALLJUMP
+	opMarkCallJump                                               // MARK, CALLJUMP
+	opResetCallJump                                              // RESET, CALLJUMP
 )
 
 // fusions are the runs of decoded operations that a fused operation covers, longest first where

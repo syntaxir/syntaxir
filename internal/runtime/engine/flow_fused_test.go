@@ -73,6 +73,50 @@ func composed(in bytecode.FlowInstr, at int, fresh func() int) []bytecode.FlowIn
 		seq = append(seq, bytecode.FlowInstr{Op: bytecode.FlowJump, Target: loop})
 		seq[exit].Target = at + len(seq)
 		return seq
+	case bytecode.FlowScanClassCommit, bytecode.FlowScanClassCommitIf:
+		// The loop of SCANCLASSAT, or of SCANCLASSCOUNT for a scan that is no scan site, and after the
+		// test of the walk the commit point at the end of a chunk: MINREACHED of the count and the
+		// minimum, or MINREACHEDAND of the guard of SCANCLASSCOMMITIF, the count and the minimum; at a
+		// scan site MINREACHEDAND of the count and the threshold; MINREACHEDAND of the count and the
+		// count at which the chunk ends; COMMITIF; and, where it committed, ADD of the span to the
+		// count into the end of the next chunk, before the JUMP back to the STEP.
+		x := in.Imm.(bytecode.FlowScanCommitOf)
+		ch, size, ok, n := reg(in.Dst[0]), reg(in.Dst[1]), reg(in.Dst[2]), reg(in.Dst[3])
+		next, g, last, one, least, span := in.Args[1], fresh(), fresh(), fresh(), fresh(), fresh()
+		var seq []bytecode.FlowInstr
+		if from := in.Args[0]; from != n {
+			seq = append(seq, bytecode.FlowInstr{Op: bytecode.FlowMove, Dst: []int{n}, Args: []int{from}})
+		}
+		seq = append(seq, bytecode.FlowInstr{Op: bytecode.FlowConst, Dst: []int{last}, Imm: -1})
+		loop := at + len(seq)
+		seq = append(seq,
+			bytecode.FlowInstr{Op: bytecode.FlowStep, Dst: []int{last}, Args: []int{last}},
+			bytecode.FlowInstr{Op: bytecode.FlowMatchClass, Dst: []int{ch, size, ok}, Imm: x.Test},
+			bytecode.FlowInstr{Op: bytecode.FlowAdvance, Args: []int{size}},
+			bytecode.FlowInstr{Op: bytecode.FlowConst, Dst: []int{one}, Imm: 1},
+			bytecode.FlowInstr{Op: bytecode.FlowAdd, Dst: []int{n}, Args: []int{n, one}})
+		exit := len(seq) - 4
+		if x.Site > 0 {
+			seq = append(seq, bytecode.FlowInstr{Op: bytecode.FlowScanReachAt, Dst: []int{n}, Args: []int{in.Args[2], n}, Imm: x.Site})
+		}
+		seq = append(seq, bytecode.FlowInstr{Op: bytecode.FlowConst, Dst: []int{least}, Imm: x.Min})
+		if in.Op == bytecode.FlowScanClassCommitIf {
+			seq = append(seq, bytecode.FlowInstr{Op: bytecode.FlowMinReachedAnd, Dst: []int{g}, Args: []int{in.Args[4], n, least}})
+		} else {
+			seq = append(seq, bytecode.FlowInstr{Op: bytecode.FlowMinReached, Dst: []int{g}, Args: []int{n, least}})
+		}
+		if x.Site > 0 {
+			seq = append(seq, bytecode.FlowInstr{Op: bytecode.FlowMinReachedAnd, Dst: []int{g}, Args: []int{g, n, in.Args[3]}})
+		}
+		seq = append(seq,
+			bytecode.FlowInstr{Op: bytecode.FlowMinReachedAnd, Dst: []int{g}, Args: []int{g, n, next}},
+			bytecode.FlowInstr{Op: bytecode.FlowCommitIf, Args: []int{g}},
+			bytecode.FlowInstr{Op: bytecode.FlowJumpFalse, Args: []int{g}, Target: loop},
+			bytecode.FlowInstr{Op: bytecode.FlowConst, Dst: []int{span}, Imm: x.Span},
+			bytecode.FlowInstr{Op: bytecode.FlowAdd, Dst: []int{next}, Args: []int{n, span}},
+			bytecode.FlowInstr{Op: bytecode.FlowJump, Target: loop})
+		seq[exit].Target = at + len(seq)
+		return seq
 	case bytecode.FlowMatchClassNode:
 		size, start, text := reg(in.Dst[1]), reg(in.Dst[3]), fresh()
 		return []bytecode.FlowInstr{
