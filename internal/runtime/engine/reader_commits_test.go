@@ -243,6 +243,71 @@ func commitState(t *testing.T, prog *Program, in string, o ParseOptions, reader 
 	return p.CommitPoint, len(p.Anchors)
 }
 
+// readerCommitPointCases are inputs with the exact commit point that a reader parse on a VM marks:
+// the furthest end of an iteration of a commit site that ran in a committed frame. The calls of rule
+// r whose choices share their first rule are not committed; the last alternative's call is, and a
+// memo answers it when the first alternative already called r at the same position.
+var readerCommitPointCases = []struct {
+	name, src string
+	tune      state.Tuning
+	in        string
+	point     int
+}{
+	{"sequence", "rule main = \"<\" xs:item* \">\"\nrule item = [a-z]", state.Tuning{}, "<ab>", 3},
+	{"star", "rule main = xs:item* \"!\"\nrule item = [a-z] [0-9]?", state.Tuning{}, "a1bc2!", 5},
+	{"bounded below the minimum", "rule main = xs:(item #repeat(2, 5)) \"!\"\nrule item = [a-z] [0-9]?", state.Tuning{}, "a!", 0},
+	{"bounded at the minimum", "rule main = xs:(item #repeat(2, 5)) \"!\"\nrule item = [a-z] [0-9]?", state.Tuning{}, "a1b!", 3},
+	// The frame of main stays committed after the committed call of r, whose own site commits at
+	// 1 and 2: main's site commits at 4 and 5.
+	{"commit after a committed call", "rule main = r xs:item* \"!\"\nrule r = ys:y* \";\"\nrule y = \"y\"\nrule item = [0-9]",
+		state.Tuning{}, "yy;12!", 5},
+	// The second call of r is committed and answered by the memo: its body does not run, so the
+	// committed flag that the call set must not reach the body of u, which the call in the first
+	// alternative of the inner choice runs in a frame that is not committed. The last call of u
+	// matches no z.
+	{"memo-answered committed call, then a call not committed",
+		"rule main = (r \"x\" / r (u \"1\" / \"zzz.2\")) \"#\" u\nrule r = ys:y* \";\"\nrule u = zs:z* \".\"\nrule y = \"y\"\nrule z = \"z\"",
+		state.Tuning{}, "yy;zzz.2#.", 0},
+	// The scan site in r turns hot on the walks that the first two alternatives repeat; the
+	// committed walk after "#" then commits only from its first ScanHotSpan characters on: not at
+	// all over 15, and at its end over 16. The iteration of main commits at 21.
+	{"hot scan below the threshold", hotScanGrammar, state.Tuning{}, hotScanInput(15), 21},
+	{"hot scan at the threshold", hotScanGrammar, state.Tuning{}, hotScanInput(16), 22 + 16},
+}
+
+// hotScanGrammar has a scan site in r that alternatives restart, so that it turns hot, and that a
+// committed call walks after it is hot.
+const hotScanGrammar = "rule main = (r \"!\" / r \"?\" / \"z\")* \"#\" r \";\"\nrule r = [ab]*"
+
+// hotScanInput returns an input of hotScanGrammar whose committed walk of r matches n characters.
+func hotScanInput(n int) string {
+	return strings.Repeat("a", 20) + "?#" + strings.Repeat("a", n) + ";"
+}
+
+// TestReaderCommitPointExact checks the exact commit point of reader parses on the VMs: where a
+// frame stays committed after a committed call, where a memo answers a committed call, and where a
+// hot scan site reaches its threshold; and that string parses mark none.
+func TestReaderCommitPointExact(t *testing.T) {
+	t.Parallel()
+	for _, c := range readerCommitPointCases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			prog, _ := compileReaderCommits(t, c.src, 1)
+			for _, b := range []Backend{Bytecode, BytecodeIterative} {
+				for _, u := range []sxirinput.PositionUnit{sxirinput.Bytes, sxirinput.CodePoints} {
+					o := ParseOptions{Backend: b, Unit: u, Tune: c.tune}
+					if point, _ := commitState(t, prog, c.in, o, true); point != c.point {
+						t.Errorf("%s/%s reader parse of %q: commit point %d, want %d", b, u, c.in, point, c.point)
+					}
+					if point, _ := commitState(t, prog, c.in, o, false); point != 0 {
+						t.Errorf("%s/%s string parse of %q: commit point %d, want 0", b, u, c.in, point)
+					}
+				}
+			}
+		})
+	}
+}
+
 // TestReaderCommitOperatorsCall checks that a module loads only if each committed call calls a rule
 // with a Flow body, which takes the committed flag when it starts: the body of an Operators Rule is
 // none, and its lines would take the flag instead.
