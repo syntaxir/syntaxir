@@ -495,7 +495,7 @@ other instructions does, a test of the input that leaves the block when it fails
 | 113 | `MISSINGACTIVATION` | int | – | `flow.missingActivation`. |
 | 114 | `COMMIT` | – | – | `flow.commit` without a guard: in a committed frame, the position becomes the commit point of the parse. |
 | 115 | `COMMITIF` | – | bool | `flow.commit` with the guard of the boolean argument, which a `MINREACHED` or `MINREACHEDAND` wrote. |
-| 116 | `MINREACHED` | bool | int, int | `flow.minReached` of one pair: whether the frame is committed and the integer first argument, a count, is at least the integer second, its least value. |
+| 116 | `MINREACHED` | bool | int, int | `flow.minReached` of one pair: whether the integer first argument, a count, is at least the integer second, its least value. |
 | 117 | `MINREACHEDAND` | bool | bool, int, int | A further pair of `flow.minReached`: the boolean first argument, which a `MINREACHED` or `MINREACHEDAND` wrote, and whether the integer second argument is at least the integer third. |
 | 118 | `SCANHOT` | int | – | `flow.scanHot` of the scan site of the immediate. |
 | 119 | `ANCHOR` | int | int | `flow.anchor` of the integer argument with the input after it that the immediate keeps: the number of anchors before it into the destination. |

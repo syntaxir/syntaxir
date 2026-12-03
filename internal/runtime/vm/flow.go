@@ -421,7 +421,7 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 				p.MarkCommitPoint()
 			}
 		case bytecode.FlowMinReached:
-			*at(w, r[0]) = b2i(fr.committed && *at(w, r[1]) >= *at(w, r[2]))
+			*at(w, r[0]) = b2i(*at(w, r[1]) >= *at(w, r[2]))
 		case bytecode.FlowMinReachedAnd:
 			*at(w, r[0]) = b2i(*at(w, r[1]) != 0 && *at(w, r[2]) >= *at(w, r[3]))
 		case bytecode.FlowScanHot:

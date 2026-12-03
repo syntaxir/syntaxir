@@ -454,11 +454,10 @@ for the elements: the values that the parse gathers are not an item of the cost
 frame, without a guard or with one that holds, it lets the parse drop the input below the position except
 what the anchors keep; elsewhere it does nothing. It changes no result and charges nothing.`,
 		Requires: "a guard is the result of flow.minReached."})
-	op(&code.Op{Name: OpMinReached, Params: []code.Param{P("x", i)}, Variadic: true, Results: []code.Type{b}, Reads: []string{State}, Laws: []string{pure},
-		Contract: `Reports, in a committed frame, whether each count of the arguments, which come in pairs of a count and
-its least value, is at least its least value: the counts of the repetitions with a minimum of 2 or more on
-the path to a commit site or a committed call, and at a hot scan site the count of the walk with the
-threshold of flow.scanHot. In a frame that is not committed it reports false without comparing.`,
+	op(&code.Op{Name: OpMinReached, Params: []code.Param{P("x", i)}, Variadic: true, Results: []code.Type{b}, Laws: []string{pure},
+		Contract: `Reports whether each count of the arguments, which come in pairs of a count and its least value, is
+at least its least value: the counts of the repetitions with a minimum of 2 or more on the path to a commit
+site or a committed call, and at a hot scan site the count of the walk with the threshold of flow.scanHot.`,
 		Requires: "an even number of arguments."})
 	withImm(op(&code.Op{Name: OpScanHot, Results: []code.Type{i}, Reads: []string{State}, Laws: []string{pure},
 		Contract: `Returns the threshold of a walk of the scan site that begins at the position: in a committed frame,
