@@ -30,7 +30,10 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // valueimpl's testdata/representation.golden records), valueimpl replaces its constant with the one of
 // that version, and the library refers to the new constant.
 
-// Protocol43 is declared because the library implements protocol version 43. Version 43 reads the
+// Protocol46 is declared because the library implements protocol version 46. Version 46 records the
+// runs of the repetitions of a Document as trees of parts, which valueimpl declares (Parts), and
+// summarizes each part, so that a resumed run reads one path of the tree where it read every
+// element. Version 43 reads the
 // elements of a node only through the methods of the representation, which can hold them as a
 // chunked list; a parser of version 42 reads the elements of a node as a flat slice, so the library
 // implements no version before 43.
@@ -49,7 +52,7 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // OpenFrame and FreshFrame, which generated code calls for such a scope. The flags of a RuleSpec
 // widened to 16 bits for RuleFreshFrame, so the rule table of a parser of an earlier version does
 // not fit NewRules.
-const Protocol43 = 43
+const Protocol46 = 46
 
-// The node representation of protocol version 43, which value/impl must serve.
-const _ = valueimpl.Protocol43
+// The node representation of protocol version 46, which value/impl must serve.
+const _ = valueimpl.Protocol46
