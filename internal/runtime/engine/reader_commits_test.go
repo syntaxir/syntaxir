@@ -66,8 +66,9 @@ var readerCommitOps = []bytecode.FlowOp{bytecode.FlowAnchor, bytecode.FlowUnanch
 	bytecode.FlowCommitIf, bytecode.FlowMinReached, bytecode.FlowMinReachedAnd, bytecode.FlowScanHot,
 	bytecode.FlowCallIf, bytecode.FlowCallJumpIf}
 
-// compileReaderCommits compiles src with reader-commits set to on (1) or off (0).
-func compileReaderCommits(t *testing.T, src string, on int) (*Program, *bytecode.Module) {
+// compileReaderCommits compiles src with reader-commits set to on (1) or off (0), and the settings
+// named off set to 0.
+func compileReaderCommits(t testing.TB, src string, on int, off ...string) (*Program, *bytecode.Module) {
 	t.Helper()
 	g, err := parseTest(src)
 	if err != nil {
@@ -76,6 +77,11 @@ func compileReaderCommits(t *testing.T, src string, on int) (*Program, *bytecode
 	s, err := pass.Settings{}.With(flowplan.PassReaderCommits, on)
 	if err != nil {
 		t.Fatal(err)
+	}
+	for _, name := range off {
+		if s, err = s.With(name, 0); err != nil {
+			t.Fatal(err)
+		}
 	}
 	c, err := checked.Compile(g, checked.Options{Settings: s, Compile: checkpkg.Options{SourceInfo: true}}, nil)
 	if err != nil {
@@ -239,6 +245,7 @@ func commitState(t *testing.T, prog *Program, in string, o ParseOptions, reader 
 	control.AttachMemory(p)
 	p.MaxDepth, _ = state.DepthLimit(o, o.Backend)
 	p.DeferMemo = true
+	o.Tune.PoisonDropped = true
 	p.SetTuning(o.Tune)
 	_, err = active.Run(p, o.Backend, prog.ResolveStart("main"))
 	return p.CommitPoint, len(p.Anchors), err
