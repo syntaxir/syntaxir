@@ -400,7 +400,8 @@ const (
 	// an anchor at the int Args[0], the start of an expression on a committed path, keeping the
 	// offsets of the immediate FlowKeepOf after it (flow.anchor).
 	FlowAnchor
-	// FlowUnanchor releases the anchors recorded since the FlowAnchor that wrote the int Args[0]
+	// FlowUnanchor releases, in a committed frame, the anchors recorded since the FlowAnchor that
+	// wrote the int Args[0], which an ANCHOR of the same body wrote last on every path
 	// (flow.unanchor).
 	FlowUnanchor
 	// FlowCallIf calls the rule of the immediate FlowCallOf, a committed call, as FlowCall does, with
