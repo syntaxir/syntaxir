@@ -49,7 +49,7 @@ func TestReaderCommitsCorpus(t *testing.T) {
 						o.ComputeReport = &want
 						n, err := prog.ParseWith("", in, o)
 						ws := codegentest.ResultJSON(n, err)
-						o.ComputeReport = &got
+						o.ComputeReport, o.Tune.PoisonDropped = &got, true
 						n, err = prog.ParseReaderWith("", &budgetStreamReader{chunks: chunks(in, 7)}, o)
 						if gs := codegentest.ResultJSON(n, err); gs != ws || got != want {
 							t.Errorf("%s/%s, input of %d bytes: the reader parse differs from the string parse (%d and %d units)\n string %.300s\n reader %.300s", b, u, len(in), want, got, ws, gs)
