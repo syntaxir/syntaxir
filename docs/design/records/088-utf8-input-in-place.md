@@ -613,6 +613,11 @@ The ISA and the module format change, with new versions of both and of the libra
 - A call carries a committed flag in its immediate, and `CALLIF` and `CALLJUMPIF`, the guarded forms of `CALL` and
   `CALLJUMP`, take a guard register: the callee's frame is committed when the caller's frame is, the flag is set and
   the guard, if any, holds.
+- (Amendment for the owner's review.) A committed call itself records the anchor at its callee's start, the start of
+  the committed frame, and when it returns it releases every anchor that the callee recorded. The anchor keeps what is
+  read at the callee's start after the callee has committed past it: the memo entry that the call stores there when it
+  returns, and in generated parsers the conversion of the start of the callee's node. The release bounds the anchors:
+  a callee that fails returns from paths that run no `UNANCHOR` of their own, so the call releases what they recorded.
 - A scan that is a commit site keeps its iterations as instructions and commits with a guarded `COMMITIF` at the end
   of each, once it has reached its minimum and, for a hot scan site, its first `T` characters (Analysed module); no
   fused scan instruction carries a commit.
