@@ -637,7 +637,7 @@ func tailWork(edits []DocEdit, gen uint32, v *value.Node) uint64 {
 	ed := edits[gen-1]
 	old := oldRun(1, nil)
 	old[0].V = v
-	r := RunState{Old: NewRunParts(old), J: 0, Max: -1, EditStart: ed.Start, EditEnd: ed.End, EditDelta: ed.Delta}
+	r := RunWithOld(RunState{J: 0, Max: -1, EditStart: ed.Start, EditEnd: ed.End, EditDelta: ed.Delta}, NewRunParts(old))
 	doc := p.Control.Doc
 	p.RunTail(&r)
 	return p.Control.Doc - doc
@@ -650,7 +650,7 @@ func TestRunOperationsChargeNoEvent(t *testing.T) {
 	t.Parallel()
 	exp := []ExpID{1, 2, 3}
 	run := func(old []RunElem, e DocEdit) RunState {
-		return RunState{Old: NewRunParts(old), J: -1, Max: -1, EditStart: e.Start, EditEnd: e.End, EditDelta: e.Delta}
+		return RunWithOld(RunState{J: -1, Max: -1, EditStart: e.Start, EditEnd: e.End, EditDelta: e.Delta}, NewRunParts(old))
 	}
 	t.Run("run.start and run.begin", func(t *testing.T) {
 		p := docParser()
@@ -658,8 +658,8 @@ func TestRunOperationsChargeNoEvent(t *testing.T) {
 		p.Edits, p.Gen = []DocEdit{{Start: 100, End: 101}}, 1
 		p.LastRuns[RunKey{Site: 1}].gen = 0
 		var r RunState
-		if got := events(p, func() { p.RunStart(&r, 1, 0, -1, true); p.RunBegin(&r) }); got != 0 || r.Old.Len() != 1000 {
-			t.Fatalf("charged %d, took over %d elements", got, r.Old.Len())
+		if got := events(p, func() { p.RunStart(&r, 1, 0, -1, true); p.RunBegin(&r) }); got != 0 || r.OldLen() != 1000 {
+			t.Fatalf("charged %d, took over %d elements", got, r.OldLen())
 		}
 		if _, ok := p.LastRuns[RunKey{Site: 1}]; ok {
 			t.Fatal("the record of the parse before can be taken again")
@@ -775,11 +775,11 @@ func TestRunOperationsChargeNoEvent(t *testing.T) {
 	})
 	t.Run("run.finish", func(t *testing.T) {
 		p := docParser()
-		r := RunState{Old: NewRunParts(oldRun(100, nil)), K: 40, J: 60, T: 30, Mid: oldRun(5, nil), Post: oldRun(7, nil), Count: 82}
+		r := RunWithOld(RunState{K: 40, J: 60, T: 30, Mid: oldRun(5, nil), Post: oldRun(7, nil), Count: 82}, NewRunParts(oldRun(100, nil)))
 		if got := events(p, func() { p.RunFinish(&r) }); got != 0 || p.Runs[r.Key].Elems.Len() != 40+5+30+7 {
 			t.Fatalf("charged %d", got)
 		}
-		r = RunState{Old: NewRunParts(oldRun(100, nil)), K: minRecordedLen - 1, J: -1, Count: minRecordedLen - 1, Key: RunKey{Site: 2}}
+		r = RunWithOld(RunState{K: minRecordedLen - 1, J: -1, Count: minRecordedLen - 1, Key: RunKey{Site: 2}}, NewRunParts(oldRun(100, nil)))
 		if got := events(p, func() { p.RunFinish(&r) }); got != 0 || p.Runs[r.Key] != nil {
 			t.Fatalf("a short run charged %d or was recorded", got)
 		}
@@ -788,7 +788,7 @@ func TestRunOperationsChargeNoEvent(t *testing.T) {
 	// matches no input and builds nothing, so the resumed run counts nothing at all.
 	t.Run("a resumed run counts nothing for its reuse and its iterations", func(t *testing.T) {
 		p := docParser()
-		p.Runs[RunKey{Site: 1}] = &RunRecord{Elems: NewRunParts(oldRun(1000, nil))}
+		p.Runs[RunKey{Site: 1}] = &RunRecord{Elems: NewRunParts(oldRun(1000, nil)), List: valueimpl.NewChunked(make([]*value.Node, 1000))}
 		evaluated := 0
 		rs := &RunSite{Id: 1, Min: 0, Max: -1, Build: true, M: func(p *Parser) (*value.Node, bool) { evaluated++; return nil, false },
 			Value: func(_ *Parser, v *value.Node, _ int) *value.Node { return v }}
@@ -862,7 +862,7 @@ func TestRunReplayOfASpanEqualsReplayOfItsElements(t *testing.T) {
 						p := docParser()
 						p.Edits, p.Gen = []DocEdit{{Start: 0, End: 0, Delta: shift}}, 1
 						p.lw = 1 << 30
-						r := RunState{Old: NewRunParts(old), J: -1, Max: -1, Shiftable: true}
+						r := RunWithOld(RunState{J: -1, Max: -1, Shiftable: true}, NewRunParts(old))
 						if mode == "max" {
 							r.Max = n - 2
 							if r.Max < 1 {

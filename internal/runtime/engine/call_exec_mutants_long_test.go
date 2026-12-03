@@ -787,7 +787,7 @@ func TestDocumentReuseMutantsFail(t *testing.T) {
 		{"reuse charges", []printedEdit{{"\t\tat := i + taken\n", "\t\tp.Spend()\n\t\tat := i + taken\n"}}, "^TestRunOperationsChargeNoEvent$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 		{"reuse observes nothing", []printedEdit{{"\t\tp.Poll()\n\t\tat := i + taken\n", "\t\tat := i + taken\n"}}, "^TestRunReplayOfASpanEqualsReplayOfItsElements$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 		{"replay blocks unbounded", []printedEdit{{"if shift != 0 && step > 256 {", "if false {"}}, "^TestRunReplayOfASpanEqualsReplayOfItsElements$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
-		{"prefix ignores the edit", []printedEdit{{"\tn = r.oldPast(r.K, r.EditStart) - r.K\n", "\tn = r.Old.Len() - r.K\n"}}, "^TestRunOperationsChargeNoEvent$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"prefix ignores the edit", []printedEdit{{"\tn = r.oldPast(r.K, r.EditStart) - r.K\n", "\tn = r.OldLen() - r.K\n"}}, "^TestRunOperationsChargeNoEvent$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 		{"span examines nothing", []printedEdit{{"\t\tp.touch(r.spanSummary(at, step).Examined + shift)\n", ""}}, "^TestRunReplayOfASpanEqualsReplayOfItsElements$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 		{"span keeps no start", []printedEdit{{"\t\tp.lw = Min2(p.lw, r.spanSummary(at, step).From+shift)\n", ""}}, "^TestRunReplayOfASpanEqualsReplayOfItsElements$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 		{"tail merge skipped", []printedEdit{{"\t\t\tp.MergeExpected(far, k)\n", ""}}, "^TestRunReplayOfASpanEqualsReplayOfItsElements$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
@@ -807,7 +807,7 @@ func TestDocumentReuseMutantsFail(t *testing.T) {
 		{"resync seeks the element before the target", []printedEdit{{"r.Seek = r.oldSeek(r.Seek, at)\n", "r.Seek = r.oldSeek(r.Seek, at)\n\tif r.Seek > 0 {\n\t\tr.Seek--\n\t}\n"}}, "^TestRunResyncStepsDoNotGrowWithTheOldRun$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 		{"resync ignores the bar", []printedEdit{{"q := r.oldBar(r.Seek, r.EditEnd)", "q := -1"}}, "^TestRunResyncStepsDoNotGrowWithTheOldRun$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 		{"resync rescans", []printedEdit{{"\tif r.Seek < r.Barred {\n\t\treturn false\n\t}\n", ""}}, "^TestRunResyncStepsDoNotGrowWithTheOldRun$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
-		{"take of the parse before kept", []printedEdit{{"\tp.runTakeLast(r, at, last)", "\tp.runTakeLast(r, at, last)\n\tif r.Old.Len() > 0 {\n\t\tp.LastRuns[RunKey{r.Key.Site, at}] = &RunRecord{gen: uint32(last), Elems: r.Old}\n\t}"}}, "^TestRunOperationsChargeNoEvent$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"take of the parse before kept", []printedEdit{{"\tp.runTakeLast(r, at, last)", "\tp.runTakeLast(r, at, last)\n\tif r.OldLen() > 0 {\n\t\tp.LastRuns[RunKey{r.Key.Site, at}] = &RunRecord{gen: uint32(last), Elems: r.oldParts()}\n\t}"}}, "^TestRunOperationsChargeNoEvent$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 	})
 	runPrintedMutants(t, "internal/runtime/state/call_exec.go", []printedMutant{
 		{"lookup no advance", []printedEdit{{"if found && e.Vgen != p.Gen && !p.AdvanceEntry(e, p.Edits[:p.Gen]) {", "if false {"}}, "^TestBudgetDocumentReuseCancellationAndFreshRetry$", []string{"syntaxir.dev/sxir/internal/runtime/document"}},

@@ -61,7 +61,7 @@ func TestBudgetDocumentResyncSearchAndTailCountNothing(t *testing.T) {
 	}
 	for _, at := range []int{-1, 0, 1, 6, 510, 1024, 1025} {
 		p := statetest.NewBudgetParser(runtime.Limits{Compute: 1})
-		r := state.RunState{Old: state.NewRunParts(elems), K: 3, J: -1, Max: -1, Shiftable: true, EditStart: -1, EditEnd: -1}
+		r := state.RunWithOld(state.RunState{K: 3, J: -1, Max: -1, Shiftable: true, EditStart: -1, EditEnd: -1}, state.NewRunParts(elems))
 		p.Pos = at
 		got := p.RunResync(&r)
 		if want := at >= 6 && at <= 1024 && at%2 == 0; got != want || got && r.J != at/2 {
@@ -73,7 +73,7 @@ func TestBudgetDocumentResyncSearchAndTailCountNothing(t *testing.T) {
 	}
 	// An element after the found one that examined input before the end of the edit stops the resync.
 	p := statetest.NewBudgetParser(runtime.Limits{Compute: 1})
-	r := state.RunState{Old: state.NewRunParts(elems), J: -1, Max: -1, Shiftable: true, EditStart: 50, EditEnd: 101}
+	r := state.RunWithOld(state.RunState{J: -1, Max: -1, Shiftable: true, EditStart: 50, EditEnd: 101}, state.NewRunParts(elems))
 	p.Pos = 400
 	if p.RunResync(&r) || p.Control.Used != 0 {
 		t.Fatalf("resynchronized over elements that examined the edit, charging %d", p.Control.Used)
@@ -89,7 +89,7 @@ func TestBudgetDocumentRunPublicationCountsNothing(t *testing.T) {
 		old[i].Start = i
 	}
 	mid[0].Start = 900
-	r := state.RunState{Key: state.RunKey{Site: 1}, Old: state.NewRunParts(old), K: 128, J: -1, Mid: mid, Count: 129}
+	r := state.RunWithOld(state.RunState{Key: state.RunKey{Site: 1}, K: 128, J: -1, Mid: mid, Count: 129}, state.NewRunParts(old))
 	p := statetest.NewBudgetParser(runtime.Limits{Compute: 1})
 	p.Runs = map[state.RunKey]*state.RunRecord{r.Key: {Elems: state.NewRunParts(old)}}
 	p.RunFinish(&r)
@@ -120,7 +120,7 @@ func TestBudgetDocumentRunAssemblyMatchesOrdinarySplice(t *testing.T) {
 		for i := range old {
 			old[i].Start = i
 		}
-		r := state.RunState{Key: state.RunKey{Site: 1}, Old: state.NewRunParts(old), K: 2, J: 4, T: 3, Mid: []state.RunElem{{Start: 900}}, Post: []state.RunElem{{Start: 901}, {Start: 902}}, Count: 8}
+		r := state.RunWithOld(state.RunState{Key: state.RunKey{Site: 1}, K: 2, J: 4, T: 3, Mid: []state.RunElem{{Start: 900}}, Post: []state.RunElem{{Start: 901}, {Start: 902}}, Count: 8}, state.NewRunParts(old))
 		p := &state.Parser{Runs: map[state.RunKey]*state.RunRecord{}}
 		p.SetTuning(state.Tuning{MinRec: 1}) // Keep the splice fixture small, independent of the recording heuristic.
 		if controlled {

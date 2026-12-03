@@ -1,8 +1,6 @@
 package state
 
 import (
-	"slices"
-
 	"syntaxir.dev/sxir/internal/runtime/nodes"
 	"syntaxir.dev/sxir/internal/runtime/program"
 	"syntaxir.dev/sxir/pkg/runtime/value"
@@ -54,6 +52,10 @@ type RunKey struct{ Site, start int }
 type RunRecord struct {
 	gen   uint32
 	Elems RunParts
+	// List is the list of the values of Elems, in order, when the engine's ResumeRepeat recorded the run
+	// of a repetition that builds a list (RunSite.Build); a run that another loop recorded has none. A
+	// resumed run takes the spans of the old run's values from it whole, and its own list shares them.
+	List *valueimpl.Chunked[value.Node]
 }
 
 // RunParts is the elements of a recorded run: a persistent tree of parts, each of which summarizes
@@ -114,26 +116,63 @@ type RunState struct {
 	OuterExamined, OuterLow int
 	Mark                    ExpMark
 	Key                     RunKey
-	Old                     RunParts // the run that this one takes over
-	Mid, Post               []RunElem
-	// The elements of Old[J:J+T] as the run took them, when the edit moved them (runTakeSpan): they are
-	// the elements of the record after Mid. Where the edit did not move them (EditDelta is 0), the
-	// record shares them with Old.
-	tail []RunElem
-	// The elements that a replay queued are Old[out:out+Pending], or, when the edit moved them
-	// (outMoved), tail[out:out+Pending].
-	out      int
-	outMoved bool
-	// The leaf of Old that holds the element read last, so that the reads of consecutive elements are
-	// reads of a slice: win holds the elements from the index winBase on, which the run does not change.
-	win     []RunElem
-	winBase int
-	// The summary of the span Old[sumAt:sumAt+sumN], when sumN > 0: the four reads of a replay share it.
-	sumAt, sumN      int
-	sum              valueimpl.PartSummary[ExpID]
+	// list is the list of this run's values, which ResumeRepeat sets before it finishes the run.
+	list      *valueimpl.Chunked[value.Node]
+	Mid, Post []RunElem
+	// old is what the run keeps of the run that it takes over; it is nil until the run takes one over, so
+	// that a run with no old run, such as every run of a first parse, is no larger than it needs to be.
+	old              *runOld
 	rec0, seedReads0 int
 	reached0         int // the insertion sites reached at the start (MissingTokenState.Reached)
 	gamma0, log0     int // for RunOpenGrowthsOnly: the growths open and the reads logged at the start
+}
+
+// runOld is the part of a run's state that belongs to the old run that it took over (runTakeHere,
+// runTakeLast).
+type runOld struct {
+	// Parts is the run that this one takes over, and List the list of its values, or nil when it has none
+	// (RunRecord.List).
+	Parts RunParts
+	List  *valueimpl.Chunked[value.Node]
+	// The elements of Parts[J:J+T] as the run took them, when the edit moved them (runTakeSpan): they are
+	// the elements of the record after Mid. Where the edit did not move them (EditDelta is 0), the
+	// record shares them with Parts.
+	tail []RunElem
+	// The elements that a replay queued are Parts[out:out+Pending], or, when the edit moved them
+	// (outMoved), tail[out:out+Pending].
+	out      int
+	outMoved bool
+	// The leaf of Parts that holds the element read last, so that the reads of consecutive elements are
+	// reads of a slice: win holds the elements from the index winBase on, which the run does not change.
+	win     []RunElem
+	winBase int
+	// The summary of the span Parts[sumAt:sumAt+sumN], when sumN > 0: the four reads of a replay share it.
+	sumAt, sumN int
+	sum         valueimpl.PartSummary[ExpID]
+}
+
+// OldLen is the number of elements of the old run that r took over, 0 if it has none (run.oldCount).
+func (r *RunState) OldLen() int {
+	if r.old == nil {
+		return 0
+	}
+	return r.old.Parts.Len()
+}
+
+// oldParts returns the old run that r took over, empty if it has none.
+func (r *RunState) oldParts() RunParts {
+	if r.old == nil {
+		return RunParts{}
+	}
+	return r.old.Parts
+}
+
+// takeOver makes the record rec the old run of r.
+func (r *RunState) takeOver(rec *RunRecord) {
+	if r.old == nil {
+		r.old = new(runOld)
+	}
+	r.old.Parts, r.old.List = rec.Elems, rec.List
 }
 
 // RunInit is run.init: it starts the run r of the site at the position, keeping the capacity of its
@@ -142,7 +181,10 @@ func (p *Parser) RunInit(r *RunState, site, min, max int, shiftable bool) {
 	const maxInt = int(^uint(0) >> 1)
 	*r = RunState{Key: RunKey{site, p.Pos}, Min: min, Max: max, Shiftable: shiftable, J: -1,
 		EditStart: maxInt, EditEnd: maxInt, rec0: len(p.Recovered), seedReads0: p.SeedReads,
-		gamma0: len(p.gamma), log0: len(p.seedReadLog), Mid: r.Mid[:0], Post: r.Post[:0], tail: r.tail[:0]}
+		gamma0: len(p.gamma), log0: len(p.seedReadLog), Mid: r.Mid[:0], Post: r.Post[:0], old: r.old}
+	if r.old != nil {
+		*r.old = runOld{tail: r.old.tail[:0]}
+	}
 	if p.Missing != nil {
 		r.reached0 = p.Missing.Reached
 	}
@@ -154,7 +196,7 @@ func (p *Parser) runTakeHere(r *RunState) bool {
 	if rec == nil {
 		return false
 	}
-	r.Old = rec.Elems
+	r.takeOver(rec)
 	return true
 }
 
@@ -165,7 +207,7 @@ func (p *Parser) runTakeLast(r *RunState, at, gen int) bool {
 	if rec == nil || int(rec.gen) != gen {
 		return false
 	}
-	r.Old = rec.Elems
+	r.takeOver(rec)
 	delete(p.LastRuns, key)
 	return true
 }
@@ -175,55 +217,58 @@ func (p *Parser) runTakeLast(r *RunState, at, gen int) bool {
 // index; the pointer is valid until a read of an element in another leaf, and the caller does not
 // change it.
 func (r *RunState) oldAt(i int) *RunElem {
-	if j := i - r.winBase; j >= 0 && j < len(r.win) {
-		return &r.win[j]
+	o := r.old
+	if j := i - o.winBase; j >= 0 && j < len(o.win) {
+		return &o.win[j]
 	}
-	r.win, r.winBase, _ = r.Old.Window(i)
-	return &r.win[i-r.winBase]
+	o.win, o.winBase, _ = o.Parts.Window(i)
+	return &o.win[i-o.winBase]
 }
 
 // oldSeek is run.oldSeek.
 func (r *RunState) oldSeek(from, at int) int {
-	if i := r.Old.FirstStartAtLeast(from, at); i >= 0 {
+	if i := r.old.Parts.FirstStartAtLeast(from, at); i >= 0 {
 		return i
 	}
-	return r.Old.Len()
+	return r.old.Parts.Len()
 }
 
 // oldBar is run.oldBar.
-func (r *RunState) oldBar(from, limit int) int { return r.Old.FirstFromBelow(from, limit) }
+func (r *RunState) oldBar(from, limit int) int { return r.old.Parts.FirstFromBelow(from, limit) }
 
 // oldPast is run.oldPast.
 func (r *RunState) oldPast(from, limit int) int {
-	if i := r.Old.FirstExaminedPast(from, limit); i >= 0 {
+	if i := r.old.Parts.FirstExaminedPast(from, limit); i >= 0 {
 		return i
 	}
-	return r.Old.Len()
+	return r.old.Parts.Len()
 }
 
 // spanSummary returns the summary of the n old elements of r from i.
 func (r *RunState) spanSummary(i, n int) *valueimpl.PartSummary[ExpID] {
-	if r.sumN != n || r.sumAt != i {
-		r.sumAt, r.sumN, r.sum = i, n, r.Old.Range(i, n)
+	o := r.old
+	if o.sumN != n || o.sumAt != i {
+		o.sumAt, o.sumN, o.sum = i, n, o.Parts.Range(i, n)
 	}
-	return &r.sum
+	return &o.sum
 }
 
 // runTakeSpan is run.takeSpan: it queues the old elements Old[i:i+n] of r, moved by shift, their values
 // made in the generation gen. Elements that an edit moved are copies, collected in tail; the old run
 // is not changed.
 func (p *Parser) runTakeSpan(r *RunState, i, n, shift, gen int) {
+	o := r.old
 	if r.Pending == 0 {
-		r.out, r.outMoved = i, shift != 0
+		o.out, o.outMoved = i, shift != 0
 		if shift != 0 {
-			r.out = len(r.tail)
+			o.out = len(o.tail)
 		}
 	}
 	if shift != 0 {
 		for x := i; x < i+n; x++ {
 			el := *r.oldAt(x)
 			el.V = p.moveValue(el.V, shift, uint32(gen))
-			r.tail = append(r.tail, el.Shifted(shift))
+			o.tail = append(o.tail, el.Shifted(shift))
 		}
 	}
 	r.Pending += n
@@ -232,12 +277,13 @@ func (p *Parser) runTakeSpan(r *RunState, i, n, shift, gen int) {
 // handOut is run.handOut.
 func (r *RunState) handOut() *value.Node {
 	var v *value.Node
-	if r.outMoved {
-		v = r.tail[r.out].V
+	o := r.old
+	if o.outMoved {
+		v = o.tail[o.out].V
 	} else {
-		v = r.oldAt(r.out).V
+		v = r.oldAt(o.out).V
 	}
-	r.out++
+	o.out++
 	r.Pending--
 	return v
 }
@@ -272,17 +318,18 @@ func (p *Parser) reachedInsertionIn(r *RunState) bool {
 // run, then Mid, the old elements after the edit that the run took, and Post. The old elements
 // after the edit that the edit did not move it shares with the old run too.
 func (p *Parser) runRecord(r *RunState) {
-	prefix, _ := r.Old.Split(r.K)
+	old := r.oldParts()
+	prefix, _ := old.Split(r.K)
 	elems := valueimpl.JoinParts(prefix, NewRunParts(r.Mid))
 	if r.J >= 0 {
-		tail := NewRunParts(r.tail)
+		tail := NewRunParts(r.old.tail)
 		if r.EditDelta == 0 {
-			_, rest := r.Old.Split(r.J)
+			_, rest := old.Split(r.J)
 			tail, _ = rest.Split(r.T)
 		}
 		elems = valueimpl.JoinParts(valueimpl.JoinParts(elems, tail), NewRunParts(r.Post))
 	}
-	p.Runs[r.Key] = &RunRecord{gen: p.Gen, Elems: elems}
+	p.Runs[r.Key] = &RunRecord{gen: p.Gen, Elems: elems, List: r.list}
 }
 
 // RunOpenGrowthsOnly records a run that read only seeds of growths that started and ended within it.
@@ -308,23 +355,24 @@ func (p *Parser) readSeedIn(r *RunState) bool {
 // from the previous parse when it can (the compositions of run_exec.go). An iteration is no event
 // (spec/runtime/parsing.md#compute-units): what an evaluated element matches and builds counts, and
 // the elements that the run reuses count nothing.
+//
+// The list of a repetition that builds one is a chunked list: the values that the run evaluates are
+// appended to a builder and the spans of the old run that it reuses are joined to it whole, so a
+// reused span costs the steps of its replay and a join, not one for each value. The record of the run
+// keeps the list for the next parse. The memory count is that of the flat list (chargeNodes).
 func (p *Parser) ResumeRepeat(rs *RunSite) (*value.Node, bool) {
 	start := p.Pos
 	var r RunState
 	p.RunStart(&r, rs.Id, rs.Min, rs.Max, rs.Shiftable)
-	base := len(p.KidStack)
-	if rs.Build {
-		p.KidStack = slices.Grow(p.KidStack, r.Old.Len())
-	}
+	var list runList
+	list.begin(p)
 	var shared *Frame
 	if rs.Projected {
 		shared = p.NewFrame(rs.Frame)
 	}
 	for p.RunMore(&r) {
-		if v, ok := p.RunNext(&r); ok {
-			if rs.Build {
-				p.KidStack = append(p.KidStack, v)
-			}
+		if p.runQueue(&r) {
+			list.takeQueued(p, &r, rs.Build)
 			continue
 		}
 		m0 := p.Mark()
@@ -356,35 +404,59 @@ func (p *Parser) ResumeRepeat(rs *RunSite) (*value.Node, bool) {
 		if !ok {
 			p.Reset(m0)
 			if cut {
-				p.TruncateKids(base)
+				list.drop(p)
 				return nil, false
 			}
 			break
 		}
 		if rs.Build {
-			p.KidStack = append(p.KidStack, v)
+			list.add(p, v)
 		}
 		if p.Pos == m0.Pos {
 			break
 		}
 	}
 	if r.Count < rs.Min {
-		p.TruncateKids(base)
+		list.drop(p)
 		return nil, false
+	}
+	if rs.Build {
+		list.close(p, &r)
 	}
 	p.RunFinish(&r)
 	if !rs.Build {
 		return nil, true
 	}
 	nd := nodes.Data{Kind: valueimpl.ListKind, Start: int32(start), End: int32(p.Pos), Fresh: true}
-	nd.InitElems(p.Kids(base))
+	list.give(p, &nd, &r)
 	return p.NewNode(nd), true
+}
+
+// runQueue is RunNext without the hand-out: it reports whether the old run supplies the next
+// elements, which it leaves queued (r.Pending) for takeQueued, and reports false when the repetition
+// evaluates its next element instead. It follows runNext of internal/ir/code/exec/compose step by
+// step, without the elements queued before, since takeQueued takes all it queues;
+// TestRunQueueIsRunNextWithoutTheHandOut holds the two together.
+func (p *Parser) runQueue(r *RunState) bool {
+	if !r.Prefixed {
+		if p.RunPrefix(r) {
+			return true
+		}
+		r.Prefixed = true
+	}
+	if r.J < 0 && !p.RunResync(r) {
+		return false
+	}
+	return p.RunTail(r)
 }
 
 // ReleaseRunLists clears the element lists of a finished run for reuse.
 func (p *Parser) ReleaseRunLists(r *RunState) {
 	clear(r.Mid)
 	clear(r.Post)
-	clear(r.tail)
-	r.win, r.sumN, r.Old = nil, 0, RunParts{}
+	if o := r.old; o != nil {
+		clear(o.tail)
+		*o = runOld{tail: o.tail[:0]}
+	}
+	r.list = nil
 }

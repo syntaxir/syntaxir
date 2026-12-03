@@ -16,7 +16,9 @@ import (
 // machine with the lists of its runs) changes nothing. The edited line resumes a record of 1000 items
 // above the values of the 100 lines before it, so making room for them grows the stack from 100
 // values; one Document keeps the storage of its first parse, which holds them all, and the other
-// starts its second parse with none.
+// starts its second parse with none. The closure engine builds the list of a repetition that a
+// Document records outside the stack, so its stack stays small and the two Documents differ only in
+// the machine they drop.
 func TestBudgetDocumentChargesNoReusedCapacity(t *testing.T) {
 	t.Parallel()
 	prog := mustCompile(t, `rule main = line* $$
@@ -39,8 +41,8 @@ rule item = [a-z] " "`)
 			if dropKids {
 				d.SetKids(nil)
 				d.SetMachine(nil)
-			} else if base.Backend == Closure && cap(d.Kids()) < 1100 {
-				t.Fatalf("the first parse left a stack of capacity %d", cap(d.Kids()))
+			} else if base.Backend == Closure && cap(d.Kids()) >= 1100 {
+				t.Fatalf("the first parse gathered the values of a recorded repetition on the stack (capacity %d)", cap(d.Kids()))
 			}
 			var n uint64
 			o := base

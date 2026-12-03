@@ -179,3 +179,87 @@ func TestSpanReplayEmptyElementEndsTheRun(t *testing.T) {
 		}
 	}
 }
+
+// TestResumedListMatchesFreshParse holds the list that a resumed run builds to the list of a parse from
+// scratch: after a chain of edits of every kind (the same length, longer, shorter, a line added, a line
+// removed, at the start, the middle and the end), in runs shorter than, longer than and many times longer
+// than a block of ReplayBlock, on every backend and in both units, the tree of the Document equals the fresh
+// one, element by element and in order, and the lines before and after the edit were reused. The lines
+// differ from each other, so a list that is out of order or misses an element is a different tree. The closure
+// engine takes the reused spans of the list whole, the other backends one value at a time.
+func TestResumedListMatchesFreshParse(t *testing.T) {
+	prog := mustCompile(t, "rule main = lines:line* $$\nrule line = [a-z]+ \"\\n\"")
+	text := func(lines int) string {
+		var b strings.Builder
+		for i := range lines {
+			b.WriteString(strings.Repeat(string(rune('a'+i%26)), 1+i%3))
+			b.WriteByte('\n')
+		}
+		return b.String()
+	}
+	type edit struct {
+		at       func(text string, lines int) int
+		del      int
+		ins      string
+		resumed  bool // the edit leaves the text valid
+		reused   bool // some lines are reused
+		whatItIs string
+	}
+	// The offsets are those of the text before each edit, found from its lines.
+	lineStart := func(text string, n int) int {
+		at := 0
+		for range n {
+			at += strings.IndexByte(text[at:], '\n') + 1
+		}
+		return at
+	}
+	chain := []edit{
+		{func(s string, n int) int { return lineStart(s, n/2) }, 1, "x", true, true, "same length, middle"},
+		{func(s string, n int) int { return lineStart(s, n/2) }, 0, "xyz", true, true, "longer, middle"},
+		{func(s string, n int) int { return lineStart(s, n/3) + 1 }, 1, "", true, true, "shorter"},
+		{func(s string, n int) int { return lineStart(s, n/4) }, 0, "new\n", true, true, "line added"},
+		{func(s string, n int) int { return lineStart(s, n/2) }, 2, "", true, true, "bytes removed with the newline"},
+		{func(s string, n int) int { return 0 }, 0, "q\n", true, true, "line at the start"},
+		{func(s string, n int) int { return len(s) }, 0, "end\n", true, false, "line at the end"},
+		{func(s string, n int) int { return lineStart(s, n/2) }, 0, "\n", false, false, "empty line fails the parse"},
+	}
+	for _, backend := range []Backend{Closure, Bytecode, BytecodeIterative} {
+		for _, unit := range []input.PositionUnit{input.CodePoints, input.Bytes} {
+			// The short sizes are around the least number of elements that a Document records (16): a shorter run
+			// ends as a flat list, a longer one as a chunked list that the next parse takes spans of.
+			for _, lines := range []int{1, 3, 15, 16, 17, 31, 40, exec.ReplayBlock + 17, 3*exec.ReplayBlock + 5} {
+				t.Run(fmt.Sprintf("%s/%s/%d", backend, unit, lines), func(t *testing.T) {
+					o := ParseOptions{Backend: backend, Unit: unit}
+					d, err := prog.NewDocumentWith("main", text(lines), o)
+					if err != nil {
+						t.Fatal(err)
+					}
+					if _, err := d.Parse(); err != nil {
+						t.Fatal(err)
+					}
+					for _, e := range chain {
+						at := e.at(d.Text(), lines)
+						if err := d.Edit(at, at+e.del, e.ins); err != nil {
+							t.Fatal(err)
+						}
+						got, err := d.Parse()
+						want, werr := prog.ParseWith("main", d.Text(), o)
+						if g, w := resultJSON(got, err), resultJSON(want, werr); g != w {
+							t.Fatalf("%s: got %.300s\nfresh %.300s", e.whatItIs, g, w)
+						}
+						if e.reused && lines >= 40 && d.Resumed() < 10 {
+							t.Fatalf("%s: only %d lines resumed", e.whatItIs, d.Resumed())
+						}
+						if !e.resumed {
+							// Undo the edit that broke the text, so that the chain goes on from a valid one.
+							if err := d.Edit(at, at+len(e.ins), ""); err != nil {
+								t.Fatal(err)
+							}
+						}
+						assertRunStarts(t, d)
+					}
+				})
+			}
+		}
+	}
+}

@@ -895,7 +895,7 @@ func engineRunOp(callee string, a []string) (string, bool) {
 	case "takeLast":
 		return "p.runTakeLast(" + strings.Join(a, ", ") + ")", true
 	case "oldCount":
-		return a[0] + ".Old.Len()", true
+		return a[0] + ".OldLen()", true
 	case "takeSpan":
 		return "p.runTakeSpan(" + strings.Join(a, ", ") + ")", true
 	case "handOut":

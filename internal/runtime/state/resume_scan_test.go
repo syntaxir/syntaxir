@@ -41,7 +41,7 @@ func TestRunResyncStepsDoNotGrowWithTheOldRun(t *testing.T) {
 		if edit != nil {
 			edit(old)
 		}
-		return &RunState{Old: NewRunParts(old), J: -1, Max: -1, Shiftable: true, EditStart: 0, EditEnd: 1}
+		return RunWithOldPtr(RunState{J: -1, Max: -1, Shiftable: true, EditStart: 0, EditEnd: 1}, NewRunParts(old))
 	}
 	at := make([]int, n)
 	for i := range at {

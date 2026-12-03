@@ -1,6 +1,10 @@
 package state
 
-import "syntaxir.dev/sxir/internal/runtime/program"
+import (
+	"syntaxir.dev/sxir/internal/runtime/program"
+	"syntaxir.dev/sxir/pkg/runtime/value"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
+)
 
 // The exports of the internal test helpers to the tests of package state_test, which compile action expressions
 // with the compiler side (actionlower) that imports this package.
@@ -26,4 +30,21 @@ func NamePresent(leaders []*program.Rule) (sets, mem [2]uint64) {
 		sets[i], mem[i] = p.present(0), p.MemUsed
 	}
 	return sets, mem
+}
+
+// RunWithOld returns r with the old run parts, as takeover of a record of them makes it.
+func RunWithOld(r RunState, parts RunParts) RunState {
+	r.takeOver(&RunRecord{Elems: parts})
+	return r
+}
+
+// RunWithOldPtr is RunWithOld, returning a pointer.
+func RunWithOldPtr(r RunState, parts RunParts) *RunState {
+	r = RunWithOld(r, parts)
+	return &r
+}
+
+// RunWithOldList sets the old run of r and the list of its values.
+func RunWithOldList(r *RunState, parts RunParts, list *valueimpl.Chunked[value.Node]) {
+	r.takeOver(&RunRecord{Elems: parts, List: list})
 }

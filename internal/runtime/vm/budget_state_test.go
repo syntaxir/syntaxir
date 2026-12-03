@@ -137,11 +137,14 @@ func interruptAt(c *state.BudgetControl, k uint64) {
 // completes and releases the reference to the run without changing the run's lists or their pointees.
 func TestBudgetDocumentRunStateClearCountsNothing(t *testing.T) {
 	marker := value.Ptr(value.Data{Text: "retained"})
-	r := &state.RunState{Old: state.NewRunParts([]state.RunElem{{V: marker}}), Mid: make([]state.RunElem, 129), Post: []state.RunElem{{V: marker}}}
+	p := stateBudgetParser(runtime.Limits{Compute: 1})
+	p.Runs = map[state.RunKey]*state.RunRecord{{Site: 1}: {Elems: state.NewRunParts([]state.RunElem{{V: marker}})}}
+	r := &state.RunState{}
+	p.RunStart(r, 1, 0, -1, true) // takes the record over as the old run
+	r.Mid, r.Post = make([]state.RunElem, 129), []state.RunElem{{V: marker}}
 	for i := range r.Mid {
 		r.Mid[i].V = marker
 	}
-	p := stateBudgetParser(runtime.Limits{Compute: 1})
 	interruptAt(p.Control, 1)
 	mc := machineOf(p)
 	at := mc.regs.mark()

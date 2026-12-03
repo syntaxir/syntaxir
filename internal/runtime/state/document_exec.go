@@ -188,7 +188,7 @@ func (p *Parser) runReplay(r *RunState, i int, n int, shift int, gen int) {
 // Printed from Exec IR function runPrefix of internal/ir/code/exec/compose, specialized for document, budget.
 func (p *Parser) RunPrefix(r *RunState) bool {
 	var n int
-	if r.Moved || r.Done || r.K >= r.Old.Len() {
+	if r.Moved || r.Done || r.K >= r.OldLen() {
 		return false
 	}
 	n = r.oldPast(r.K, r.EditStart) - r.K
@@ -210,7 +210,7 @@ func (p *Parser) RunPrefix(r *RunState) bool {
 //
 // Printed from Exec IR function runResync of internal/ir/code/exec/compose, specialized for document, budget.
 func (p *Parser) RunResync(r *RunState) bool {
-	n := r.Old.Len()
+	n := r.OldLen()
 	if r.J >= 0 || n == 0 || p.Pos-r.EditDelta < r.EditEnd {
 		return false
 	}
@@ -247,13 +247,13 @@ func (p *Parser) RunResync(r *RunState) bool {
 func (p *Parser) RunTail(r *RunState) bool {
 	var n int
 	i := r.J + r.T
-	if r.J < 0 || i >= r.Old.Len() {
+	if r.J < 0 || i >= r.OldLen() {
 		return false
 	}
 	if !p.RunMore(r) {
 		return false
 	}
-	n = r.Old.Len() - i
+	n = r.OldLen() - i
 	if r.Max >= 0 && n > r.Max-r.Count {
 		n = r.Max - r.Count
 	}

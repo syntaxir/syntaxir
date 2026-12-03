@@ -135,6 +135,61 @@ func TestChunkedBuild(t *testing.T) {
 	}
 }
 
+// TestChunkedBuilder appends lists of many lengths, joined from several builds, and checks the shape and
+// the elements of the result against the list that NewChunked makes, and that a builder is empty and
+// independent after Finish.
+func TestChunkedBuilder(t *testing.T) {
+	var b ChunkedBuilder[elem]
+	if b.Finish() != nil {
+		t.Fatal("an empty builder finished to a list")
+	}
+	for _, n := range []int{1, 2, 15, 16, 17, 31, 32, 33, 47, 48, 49, 63, 64, 65, 100, 511, 512, 513, 1023, 1024, 1025, 5000, 16384, 70000} {
+		t.Run(fmt.Sprint(n), func(t *testing.T) {
+			want := elems(0, n)
+			for i, e := range want {
+				b.Append(e)
+				if b.Len() != i+1 {
+					t.Fatalf("Len = %d after %d appends", b.Len(), i+1)
+				}
+			}
+			c := b.Finish()
+			checkChunked(t, c, want)
+			if b.Len() != 0 || b.Finish() != nil {
+				t.Fatal("Finish left elements in the builder")
+			}
+			other := elems(n, 3)
+			for _, e := range other {
+				b.Append(e)
+			}
+			checkChunked(t, b.Finish(), other)
+			checkChunked(t, c, want) // the later build did not change the earlier list
+		})
+	}
+}
+
+// TestChunkedBuilderJoin joins built lists of every length around a list of another height, as a resumed
+// run joins what it evaluated to the spans it keeps.
+func TestChunkedBuilderJoin(t *testing.T) {
+	var b ChunkedBuilder[elem]
+	for _, na := range []int{0, 1, 17, 40, 1000} {
+		for _, nb := range []int{1, 15, 33, 700} {
+			midElems := elems(1000, 2000)
+			mid := NewChunked(midElems)
+			head, tail := elems(0, na), elems(5000, nb)
+			for _, e := range head {
+				b.Append(e)
+			}
+			a := b.Finish()
+			for _, e := range tail {
+				b.Append(e)
+			}
+			z := b.Finish()
+			want := append(append(append([]*elem(nil), head...), midElems...), tail...)
+			checkChunked(t, Join(Join(a, mid), z), want)
+		}
+	}
+}
+
 // TestChunkedSplitJoin splits lists of many lengths at every index, or at sampled ones for long
 // lists, and joins the parts back, also in other orders and with lists of other heights, checking
 // the shape and the elements of every result.

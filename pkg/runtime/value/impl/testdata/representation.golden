@@ -39,6 +39,7 @@ func eachPart[E PartElem[E, X], X comparable](n *partNode[E, X], shift int, i *i
 func evenCut(n int) int
 func evenParts(n int) [][2]int
 func findPart[E PartElem[E, X], X comparable](n *partNode[E, X], from int, limit int, test partTest[X]) int
+func fromLeaves[N any](level []*chunkNode[N]) *Chunked[N]
 func innerEntry[E PartElem[E, X], X comparable](kids []partEntry[E, X]) partEntry[E, X]
 func joinLeft[N any](a *chunkNode[N], ha int, n *chunkNode[N], h int) []*chunkNode[N]
 func joinPartsLeft[E PartElem[E, X], X comparable](a partEntry[E, X], ha int, n partEntry[E, X], h int) []partEntry[E, X]
@@ -62,6 +63,9 @@ func splitPart[E PartElem[E, X], X comparable](n *partNode[E, X], height int, i 
 func split[N any](n *chunkNode[N], height int, i int) (*Chunked[N], *Chunked[N])
 func unionExp[X comparable](a []X, b []X) []X
 func writeAll(w io.Writer, data []byte) error
+method (*ChunkedBuilder[N]) Append(x *N)
+method (*ChunkedBuilder[N]) Finish() *Chunked[N]
+method (*ChunkedBuilder[N]) Len() int
 method (*Chunked[N]) All() iter.Seq2[int, *N]
 method (*Chunked[N]) AppendTo(dst []*N) []*N
 method (*Chunked[N]) Backward() iter.Seq2[int, *N]
@@ -125,6 +129,7 @@ method (Parts[E, X]) find(from int, limit int, test partTest[X]) int
 method (partEntry[E, X]) entries() int
 method (partEntry[E, X]) reframe(d int) partEntry[E, X]
 type CaptureLocation struct{Name string; Path []int; Side bool; Value any}
+type ChunkedBuilder[N any] struct{leaves []*chunkNode[N]; cur []*N}
 type Chunked[N any] struct{root *chunkNode[N]; height int}
 type Data[N any] struct{Kind *Kind; Start int32; End int32; Text string; children []*N; Fields Fields; Fresh bool; Terminal bool; Labeled bool; chunked bool; Mark uint32; Box any}
 type ElemCursor[N any] struct{leaf []*N; pos int; path []cursorStep[N]}
