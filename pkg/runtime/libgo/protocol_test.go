@@ -16,9 +16,14 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"syntaxir.dev/sxir/internal/testing/protocoltest"
 )
 
-var updateProtocol = flag.Bool("update-protocol", false, "rewrite testdata/protocol.golden with the current protocol interface")
+var (
+	updateProtocol = flag.Bool("update-protocol", false, "rewrite testdata/protocol.golden with the current protocol interface")
+	protocolBase   = flag.String("protocol-base", "origin/main", "the revision whose protocol version is served; -update-protocol records a changed interface only under a version above it")
+)
 
 // protocolGolden records the protocol version of the library and the interface it names.
 const protocolGolden = "testdata/protocol.golden"
@@ -29,9 +34,11 @@ var protocolConst = regexp.MustCompile(`^Protocol([1-9][0-9]*)$`)
 // TestProtocol fails when the interface between generated code and the library (the exported
 // declarations of the package, but the protocol constants) differs from the one recorded for the
 // current protocol version, so that a change of the interface comes with a new protocol version.
-// After replacing ProtocolN with ProtocolN+1 (protocol.go), go test -run TestProtocol
-// -update-protocol records the new interface; it refuses to record a changed interface under the
-// same version.
+// go test -run TestProtocol -update-protocol records the interface. It records a changed interface
+// only under a version that the base revision (-protocol-base, origin/main by default) does not
+// serve: after replacing ProtocolN with ProtocolN+1 (protocol.go), the branch can record the new
+// version again as its interface changes, and a version that the base serves is never recorded
+// with another interface, whatever the golden of the branch holds (protocoltest.Check).
 func TestProtocol(t *testing.T) {
 	version, surface := protocolSurface(t)
 	got := fmt.Sprintf("protocol %d\n%s", version, surface)
@@ -39,38 +46,33 @@ func TestProtocol(t *testing.T) {
 	if err != nil && !os.IsNotExist(err) {
 		t.Fatal(err)
 	}
-	wantVersion, wantSurface := parseProtocolGolden(t, string(data))
+	want, err := protocoltest.Parse(string(data))
+	if err != nil {
+		t.Fatalf("%s: %v", protocolGolden, err)
+	}
 	if got == string(data) {
 		return
 	}
-	changed := surface != wantSurface
+	bump := fmt.Sprintf("replace Protocol%d with Protocol%d in protocol.go, then run go test -run TestProtocol -update-protocol", version, version+1)
 	if *updateProtocol {
-		if changed && version == wantVersion {
-			t.Fatalf("the protocol interface changed but the version is still %d: replace Protocol%d with Protocol%d in protocol.go first", version, version, version+1)
+		served, err := protocoltest.Served(*protocolBase, protocolGolden)
+		if err != nil {
+			t.Fatalf("cannot read the protocol that the base serves (name another base with -protocol-base): %v", err)
+		}
+		if err := protocoltest.Check(protocoltest.Golden{Version: version, Surface: surface}, served, *protocolBase, bump); err != nil {
+			t.Fatalf("%v\n%s", err, surfaceDiff(served.Surface, surface))
 		}
 		if err := os.WriteFile(protocolGolden, []byte(got), 0o644); err != nil {
 			t.Fatal(err)
 		}
 		return
 	}
-	if changed && version == wantVersion {
-		t.Fatalf("the interface that generated code uses changed (%s) without a new protocol version: replace Protocol%d with Protocol%d in protocol.go, then run go test -run TestProtocol -update-protocol\n%s",
-			protocolGolden, version, version+1, surfaceDiff(wantSurface, surface))
+	if surface != want.Surface && version == want.Version {
+		t.Fatalf("the interface that generated code uses changed (%s) under protocol %d: if %s serves protocol %d, %s; if it does not, run go test -run TestProtocol -update-protocol\n%s",
+			protocolGolden, version, *protocolBase, version, bump, surfaceDiff(want.Surface, surface))
 	}
 	t.Fatalf("%s records protocol %d, the library declares protocol %d: run go test -run TestProtocol -update-protocol\n%s",
-		protocolGolden, wantVersion, version, surfaceDiff(wantSurface, surface))
-}
-
-func parseProtocolGolden(t *testing.T, data string) (int, string) {
-	if data == "" {
-		return 0, ""
-	}
-	first, rest, _ := strings.Cut(data, "\n")
-	v, err := strconv.Atoi(strings.TrimPrefix(first, "protocol "))
-	if err != nil {
-		t.Fatalf("%s: the first line must be \"protocol N\": %q", protocolGolden, first)
-	}
-	return v, rest
+		protocolGolden, want.Version, version, surfaceDiff(want.Surface, surface))
 }
 
 // surfaceDiff lists the lines of the interface that only one of want and got has.

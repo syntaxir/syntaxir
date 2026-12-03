@@ -15,9 +15,14 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"syntaxir.dev/sxir/internal/testing/protocoltest"
 )
 
-var updateRepresentation = flag.Bool("update-representation", false, "rewrite testdata/representation.golden with the current representation")
+var (
+	updateRepresentation = flag.Bool("update-representation", false, "rewrite testdata/representation.golden with the current representation")
+	representationBase   = flag.String("representation-base", "origin/main", "the revision whose protocol constant is served; -update-representation records a changed representation only under a constant above it")
+)
 
 // representationGolden records the protocol constant of the package and the representation it serves.
 const representationGolden = "testdata/representation.golden"
@@ -27,39 +32,46 @@ const representationGolden = "testdata/representation.golden"
 // and methods) differs from the one recorded for the protocol constant the package declares, so that
 // a change of the representation comes with a new constant. A copy of the library embedded in a
 // generated parser refers to the constant it was written for, and only the new constant keeps an old
-// copy from building against a representation it would misread. After replacing ProtocolN with the
-// version of the library protocol that changes the representation (and the library's reference to
-// it), go test -run TestRepresentation -update-representation records the new representation; it
-// refuses to record a changed representation under the same constant.
+// copy from building against a representation it would misread. go test -run TestRepresentation
+// -update-representation records the representation. It records a changed representation only
+// under a constant that the base revision (-representation-base, origin/main by default) does not
+// serve: after replacing ProtocolN with the version of the library protocol that changes the
+// representation (and the library's reference to it), the branch can record it again as the
+// representation changes, and a constant that the base serves is never recorded with another
+// representation, whatever the golden of the branch holds (protocoltest.Check).
 func TestRepresentation(t *testing.T) {
 	version, got := representation(t, ".")
 	data, err := os.ReadFile(representationGolden)
 	if err != nil && !os.IsNotExist(err) {
 		t.Fatal(err)
 	}
-	wantVersion, want := 0, ""
-	if len(data) > 0 {
-		first, rest, _ := strings.Cut(string(data), "\n")
-		if wantVersion, err = strconv.Atoi(strings.TrimPrefix(first, "protocol ")); err != nil {
-			t.Fatalf("%s: the first line must be \"protocol N\": %q", representationGolden, first)
-		}
-		want = rest
+	want, err := protocoltest.Parse(string(data))
+	if err != nil {
+		t.Fatalf("%s: %v", representationGolden, err)
 	}
-	if version == wantVersion && got == want {
+	if version == want.Version && got == want.Surface {
 		return
 	}
-	changed := got != want
-	if changed && version == wantVersion {
-		t.Fatalf("the node representation changed without a new protocol constant: replace Protocol%d with the constant of the library protocol version that makes the change (and the library's reference to it), then run go test -run TestRepresentation -update-representation\n%s",
-			version, linesDiff(want, got))
+	bump := fmt.Sprintf("replace Protocol%d with the constant of the library protocol version that makes the change (and the library's reference to it), then run go test -run TestRepresentation -update-representation", version)
+	if *updateRepresentation {
+		served, err := protocoltest.Served(*representationBase, representationGolden)
+		if err != nil {
+			t.Fatalf("cannot read the representation that the base serves (name another base with -representation-base): %v", err)
+		}
+		if err := protocoltest.Check(protocoltest.Golden{Version: version, Surface: got}, served, *representationBase, bump); err != nil {
+			t.Fatalf("%v\n%s", err, linesDiff(served.Surface, got))
+		}
+		if err := os.WriteFile(representationGolden, fmt.Appendf(nil, "protocol %d\n%s", version, got), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return
 	}
-	if !*updateRepresentation {
-		t.Fatalf("%s records protocol %d, the package declares Protocol%d: run go test -run TestRepresentation -update-representation\n%s",
-			representationGolden, wantVersion, version, linesDiff(want, got))
+	if got != want.Surface && version == want.Version {
+		t.Fatalf("the node representation changed under Protocol%d: if %s serves it, %s; if it does not, run go test -run TestRepresentation -update-representation\n%s",
+			version, *representationBase, bump, linesDiff(want.Surface, got))
 	}
-	if err := os.WriteFile(representationGolden, fmt.Appendf(nil, "protocol %d\n%s", version, got), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	t.Fatalf("%s records protocol %d, the package declares Protocol%d: run go test -run TestRepresentation -update-representation\n%s",
+		representationGolden, want.Version, version, linesDiff(want.Surface, got))
 }
 
 // TestRepresentationSeesLayout is the negative control of TestRepresentation: reordering the fields
