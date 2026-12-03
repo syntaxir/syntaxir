@@ -1,0 +1,569 @@
+# 089. A Public Performance Board
+
+- **Status**: Proposed
+- **Author**: @ornew
+- **Date**: 2026-12-04
+
+## Summary
+
+SyntaxIR's site shows one page of benchmark results today: the `RESULTS.md` of a pinned release of the
+[syntaxir/bench](https://github.com/syntaxir/bench) repository, a set of tables by backend. It answers how the
+backends of SyntaxIR compare with each other, not the questions that a reader choosing a parser asks: who is fastest
+for the output I need, does it stay fast as my files grow, what does a hostile input do to it, and what do I ship.
+
+This record proposes a **performance board**: two site pages, the board and the hostile-inputs page, whose sections
+are those questions, in that order, each answered first by a chart in absolute units and then by a table. It states:
+
+1. what the board shows and in what order: the pages, the sections as reader questions, the chart and the table of
+   each section and the question each answers (Decisions 1 to 4);
+2. what must hold before a view is shown or published: one capture, the timed method, safe defaults, ranking only
+   within an output class, equivalent grammars, explicit markers where a tool has none, defined outcome classes for
+   hostile inputs, the publication condition for other tools, and claims that say exactly what the specification
+   says (Decisions 5 to 8);
+3. how a benchmark run becomes the board: a run on the reference machine writes result files with their provenance
+   in syntaxir/bench, the harness renders board data from them, each valid capture replaces a provisional board and
+   each SyntaxIR release keeps one, and the site build downloads the board, checks its digests and draws it. The main
+   repository holds no measurement data, only the pins and the code that draws the pages (Decisions 9 to 12).
+
+Visual design is not part of this record: colours, decoration, spacing and the details of narrow layouts belong to
+the site implementation, fitted to the site's style. The record fixes what each view shows and the rules that make
+it honest, so that any visual implementation that follows them shows the same facts.
+
+## Context
+
+### What Exists
+
+The measurement pipeline that the board builds on:
+
+- **Harness.** `go run ./cmd/timed` of syntaxir/bench measures a SyntaxIR checkout through its public surface only:
+  the `sxir` command, `go test` of the `bench` package and the public packages. Its parts are `go` (the Go
+  benchmarks of `bench`), `gen` (generation and run-time compile time), `ts` (generated TypeScript under Node),
+  `matrix` (the ten language grammars of `cmd/profilematrix`, with peak RSS, GC share and compile time), `wedge`
+  (SyntaxIR against pigeon v1.3.0 and participle v2.1.4 on a calculator, a filter language and JSON, typed values,
+  inputs up to 128 KB), `size` (generated parser sizes) and, on request, `settings` (each optimization flag against
+  each profile).
+- **Method.** Every timed part follows the [timed measurement method](../../performance.md#timed-measurement-method):
+  head and a byte-identical control arm in interleaved, rotated rounds, the median with its 95% interval, rejection
+  of a part whose A/A geomean is more than 1.5% from 1, noisy rows never cited, a declared measurement window under
+  the exclusive lock, mains power checked through the run. Timing never runs on shared CI runners.
+- **Results.** Each part writes a file in `results/` of syntaxir/bench whose header records the provenance: the
+  commits of the checkout and of the harness, the toolchain, `GOMAXPROCS`, the GC settings, the operating system and
+  CPU, power and thermal state, rounds, the hashes of the measured binaries, the lock and window, the load, and the
+  A/A judgment. `render` writes `RESULTS.md`, `figures.json` and `SETTINGS.md` from those files; none is edited by
+  hand.
+- **Release and pin.** `release -tag results-vN` publishes `RESULTS.md` and `figures.json` of a commit of the bench
+  repository's `main` as a GitHub release; it refuses a dirty tree, an invalid run, and generated files that do not
+  match the results. `pin` writes SyntaxIR's `site/benchmarks.json` (the tag and the SHA-256 of both assets), copies
+  `figures.json` to `site/figures.json` and updates the figures that SyntaxIR's documents quote, in one commit.
+- **Site.** The site build downloads the pinned `RESULTS.md`, checks its digest and renders it as the benchmark
+  results page; a site test checks every quoted figure against `site/figures.json`. The site is static files on a
+  Cloudflare Worker, built from `main`.
+- **Deterministic metrics.** `bench/metrics collect` of the main repository counts exact compute units on every
+  route, allocations with the collector off, doubling ratios of units and allocations, retained heap, compiler
+  scaling and sizes. Every run of a commit reproduces them on one toolchain and target; their reports are not
+  committed. The complexity controls (`internal/testing/complexitytest`) run grammars of known growth class at three
+  sizes each, `n`, `2n` and `4n`, in compute units.
+
+### What It Does Not Answer
+
+- The pinned release, `results-v2`, predates the timed method: its times are the median of three runs on another
+  machine, with no A/A control, and its ordinary parsing benchmarks ran with compute limits inactive. Its sizes come
+  from a different commit than its times.
+- No result is measured at more than one input size for time or peak memory; the doubling ratios are exact but have
+  three points.
+- No hostile-input corpus runs across tools, no run records how a parse ends (completed, stopped by its own limit,
+  killed, crashed), and nothing measures the cost to stop or the latency of a cancellation.
+- The wedge's other tools have no rows on the site, and no tool beyond pigeon and participle is measured.
+- The short-input, first-parse and Document edit-latency benchmarks exist in `bench` but have no timed results yet.
+
+### Constraints Already Set
+
+- Measurement code, cross-tool harnesses and measurement results live in syntaxir/bench; benchmarks that need
+  internal packages and the deterministic gates stay in the main repository. Measurement data does not enter the main
+  repository's history.
+- Timing runs only on the reference machine, an Apple M5 Max, in a declared window; results from the earlier
+  reference machine are not compared with its results.
+- New cross-tool measurement and publication wait until SyntaxIR's rows against Go's hand-written standard-library
+  parsers meet their targets. The first board uses the standard-library rows and the existing wedge benchmarks
+  (pigeon, participle), which it measures again with the existing harness, since no wedge numbers are released yet.
+- Performance claims rest on the guardrails of [Performance](../../performance.md): safe defaults (limits on, spans
+  on), no row beyond the A/A noise, and a held-out set that shows the same trend.
+- [Strategy](../../strategy.md) lists a linear-time promise for every grammar as a non-goal; the promise is that of
+  the class Linear in [Classification](../../../spec/runtime/parsing.md#classification), with the proof status of
+  [Linear Cost](../../../spec/proofs/linear-cost.md).
+
+## Goals
+
+- Answer the questions of a reader choosing or keeping a parser, with absolute values a reader can act on.
+- Show losses as plainly as wins, and say where a comparison cannot be made instead of leaving it out.
+- Make every number reproducible from one capture whose provenance the page states.
+- Keep every claim within what the specification states and the run measured.
+
+## Non-Goals
+
+- Visual design: colours, decoration, typography, the exact narrow-screen layouts. Rules that change what a chart
+  means (one unit per chart, shared axes, absolute values) are in scope; how it looks is not.
+- Internal targets. The targets of [Strategy](../../strategy.md) stay there; the board shows current values and links
+  to the targets from its method section.
+- Ratios between entrants as charts or headlines. A ratio ("2.5× slower") does not say how fast anything is; ratios
+  between entrants appear only as text in tables. The doubling wording of the scaling charts ("2× input → 2.0×
+  time") describes one entrant's own growth, not a comparison between entrants, and is not such a ratio.
+- A history of results across machines.
+
+## Decisions
+
+### 1. Readers and Questions
+
+The board serves three readers: someone choosing a parser, a user deciding whether to keep SyntaxIR, and the project
+itself. Each section's heading is the reader's question in plain words, not a technical term, and the section opens
+with the chart that answers it. Tables are details under the chart.
+
+- **Rejected:** sections by metric or by benchmark package (time, memory, units, doubling ratios), the shape of
+  `RESULTS.md`. A table of growth slopes per case set and metric, for example, mixes three questions (normal growth,
+  hostile inputs, SyntaxIR's own promise) and does not tell a reader what to learn from it.
+
+### 2. One List of Entrants With Four Badges
+
+Every page draws from one list of entrants. An entrant is one way of parsing: a framework, in one language and
+runtime, in one variation, producing one output class. It carries four badges:
+
+| Badge | Values |
+|:--|:--|
+| Framework | SyntaxIR, the Go standard library, pigeon, participle, and later ANTLR, tree-sitter and others |
+| Language and runtime | Go, TypeScript on Node 24, a C core through cgo |
+| Variation | For SyntaxIR: generated Go, the closure engine, the recursive and iterative bytecode VMs, the speed and size profiles, limits on or off, Bytes or CodePoints, default values, source information. For other tools: their mode |
+| Output class | Matching only, syntax tree, typed values |
+
+An output class is defined by what the result contains:
+
+| Output class | What the result contains | Entrants, for example |
+|:--|:--|:--|
+| Matching only | Acceptance or rejection, and possibly a position (of the error or the end of the match); no tree or values | SyntaxIR `Recognize`, `json.Valid` |
+| Syntax tree | A concrete syntax tree: a tree that follows the grammar's rules, with the source span and the kind of every node, for the whole input | SyntaxIR's default `Parse` with source information, tree-sitter, ANTLR parse trees |
+| Typed values | Values shaped by user code or by the grammar's actions | SyntaxIR with actions and `ParseValue`, `encoding/json` `Unmarshal`, pigeon, participle |
+
+SyntaxIR's syntax-tree entrant is compiled with source information (`compiler.WithSourceInfo()`, `-source-info`), so
+that every node carries the rule that made it; its variation badge says so. A node's **kind** is that rule name for
+SyntaxIR and the node type for tree-sitter and ANTLR. On a grammar that carries actions, the syntax-tree entrant is
+the same grammar source compiled with default values as well (`compiler.WithDefaultValue()`, `-default-value`;
+[Default Values](../../../spec/language/actions.md#default-values)), with the variation badge "default values", and
+its typed-values entrant is that grammar compiled without either option. Default values drop the value actions and
+declared rule types, so every rule returns the default node tree; predicates still run, and the rules whose values
+predicates read keep their actions, so their nodes carry those values. One grammar source serves both entrants, and
+no separate action-free grammar is written.
+
+Page-wide controls filter and group the entrants by any badge and distinguish them in the charts by any badge; they
+stay reachable from anywhere on the page and state what is ranked together. The page opens grouped by output class.
+Filters hide rows; they never change ranks, ties or comparisons, which the board data computes over every entrant of
+a class (Decision 9).
+
+Variations are defined by the board's own table of configurations, not by a tool's self-description, and each
+entrant's configuration and version are published with it.
+
+- **Adopted** because the real reason two parsers are hard to compare is a different output, not a different
+  language: SyntaxIR's Go and TypeScript, its generated code and its VMs, and the other tools then sit in one chart,
+  and the output-class badge carries the difference that matters.
+- **Rejected:** separate tables per language or runtime (a TypeScript table), which split the comparisons a reader
+  wants into tables that cannot be read together.
+
+### 3. The Board Page
+
+The board page has these sections, in this order.
+
+| Section | Question it answers | First view | Detail |
+|:--|:--|:--|:--|
+| Run | Which run are these numbers from? | The board version (provisional or kept), date, SyntaxIR commit, machine, toolchain, method (rounds, interval, A/A noise) and settings | Links to the board's assets, its raw results and the method |
+| Who is fastest? | Among parsers that produce the same output, who parses fastest, and with how much memory? | For one chosen grammar and input size: one card per output class, each with throughput bars (MB/s, higher is faster) on one shared linear axis from 0; a scatter of throughput against allocated bytes, both absolute, log–log | Per class: throughput, time per parse with its 95% interval, the comparison with the class's fastest as text, allocated bytes, allocations |
+| Which other tools can we compare, and on what? | Where is a comparison possible today? | A grammar-by-tool matrix with these states: equivalent grammar; not yet measured (waiting for publication, Decision 10); grammar not written yet; no equivalent grammar | How a new grammar is made fair (Decision 6) |
+| Does it stay fast as files get bigger? | On ordinary input, does throughput hold as the input grows? | One card per grammar, all entrants with an equivalent grammar overlaid: throughput against input size, log axes; a marker where an entrant was stopped or killed; under each chart, in words, what doubling the input costs ("2× input → 2.0× time") with a verdict, proportional or grows faster | Fitted slopes per grammar and entrant for time, allocated bytes and peak memory; the input shape of each grammar and the source, licence and hash of real inputs |
+| Can a hostile input blow it up, and does it stop safely? | Summary of the hostile-inputs page | Per tool, the hostile cases by growth class and by outcome (Decision 4) | A link to the hostile-inputs page |
+| Does SyntaxIR keep its own promise? | Summary of the promise section | The number of controls that hold their predicted class | A link to the promise section of the hostile-inputs page |
+| How quick is one small parse, and one edit? | What does a short input, the first parse of a process, and an edit cost? | Range plots per entrant: median and 99th percentile of a warm parse of a short input (µs); the first parse in a fresh process (ms); an edit and reparse in a large document (ms): SyntaxIR's Documents beside tools with an incremental reparse of their own, such as tree-sitter's, which is directly comparable on the terms of Decision 6, and tools without one shown as full reparses | The values per entrant |
+| How much do you ship? | What does the parser cost in source, program size and download? | Per grammar and tool: generated source (KB), program size (MB), gzipped TypeScript (KB), with SyntaxIR's speed and size profiles side by side | The values; which tools generate nothing (participle's grammar is struct tags) |
+| How these numbers are made | Can I trust and rerun them? | The method in a few sentences | The full method, the rerun command, and a link to the project's performance goals |
+
+Every chart has one unit. Groups of bars in one unit that sit together share one axis (the same range and ticks), in
+clearly separate cards; a chart that cannot share an axis with its neighbours (latencies in µs and ms; profiles that
+differ by orders of magnitude per grammar) says why on its card. The leaderboard axis is linear from 0; the scaling,
+scatter, latency and size charts are logarithmic with absolute values.
+
+Throughput, not time per byte, is the scaling chart's measure: a flat line is proportional, a falling one slows down,
+and the bound of Decision 7 is drawn as the slowest fall that still counts as proportional.
+
+### 4. The Hostile-Inputs Page
+
+One page holds everything about hostile inputs, with the comparison of tools first and SyntaxIR's own promise after
+it, marked as SyntaxIR only.
+
+| Section | Question it answers | View |
+|:--|:--|:--|
+| Per tool: how many cases blow up, and how they end | Which tool grows faster than its input on how many cases, and what happens then? | One chart for every framework and variation, SyntaxIR first: per tool, one bar of its cases by growth class in time (linear, polynomial with its degree, exponential) and one by outcome (completes, controlled stop, runaway, crash), on one axis of case counts. Below it, a matrix of case family against tool with the growth in time, the growth in memory and the outcome of each cell, and "–" where the tool has no equivalent grammar |
+| Does it stop safely? | When a case goes wrong, what does stopping cost? | For a named case at a named size: time and peak memory at the end of the run per tool (at the stop for a controlled stop, at the external cap for a runaway); SyntaxIR's error message for the stop; the latency of a cancellation per tool |
+| What does one hostile input do to each tool? | Where does each tool start to blow up? | Per chosen case, time and memory against input size for every tool with an equivalent grammar, log–log; a line ends where the tool stopped, was killed or ran out of budget, and the external cap is drawn |
+| SyntaxIR's own blow-ups, plainly | Where does SyntaxIR lose? | The families where SyntaxIR stops by its limit, what the same cases do without limits (a labelled variant), what lies outside its conditions, and where its classifier is pessimistic |
+| What does SyntaxIR promise, and is it kept? (SyntaxIR only) | What exactly is promised, and do the measurements agree? | The promise in the words of the specification and the proof status (Decision 8); the controls by predicted class against their measured growth in exact compute units, log–log, with a line of slope 1; a table of predicted and measured class per control set; the check of random grammars that the classifier calls Linear; the worst slopes of every case set |
+
+Each case family names the parsing methods it targets (PEG and packrat; LL, LR, GLR; hand-written; SyntaxIR's own
+mechanisms) and has a reproduction link to its grammar and input generator. The corpus includes families aimed at
+SyntaxIR's own weaknesses (operator chains that restart their scan, missing-token insertion storms, long lines under
+incremental edits) as well as at other tools', so that it does not select only cases that favour SyntaxIR.
+
+SyntaxIR's limits-off build is published on this page as a variant labelled non-default, beside the default build,
+and cancellation latency is published for every tool: the first shows what the limits prevent, and the second shows
+losses as well as wins.
+
+- **Adopted:** one page, because hostile inputs are one reader question (will this parser take my service down?),
+  and the promise is SyntaxIR's answer to the same question.
+- **Rejected:** a separate promise page, which splits one question in two; and exact compute units on the board page,
+  which other tools do not have and which mean nothing there without the promise.
+
+### 5. Preconditions of Every View
+
+A view is shown only when all of these hold; otherwise it shows its frame with "not yet measured" or the specific
+marker below, never a number from elsewhere.
+
+1. **One capture.** Every number of a board version comes from one run: one SyntaxIR commit, one harness commit,
+   one machine, one measurement window, all board parts in one capture. The exact measures (compute units, allocated
+   bytes and allocations, sizes) come from the deterministic part of that same capture (Decision 9). Numbers from
+   different runs are never mixed on a page, and a rerun of noisy rows never replaces rows of a board version.
+2. **A valid run.** The timed parts pass the timed method: not rejected by their A/A geomean, measured on mains power
+   under the exclusive lock in a window, not with `-force`, at least 20 rounds, on a clean checkout of a commit of
+   SyntaxIR's `main`. A noisy row is shown as noisy and gets no rank.
+3. **Safe defaults.** The headline value of each SyntaxIR entrant is the default configuration: compute limits on,
+   spans on, the default position unit. Faster configurations (limits off, Bytes, other profiles) appear only as
+   labelled variants.
+4. **Ranking within an output class.** Ranks and the comparison with the fastest are computed only among entrants of
+   one output class on the same grammar and input. A standard-library parser
+   whose output differs from its class (no positions, tokens instead of a tree) is shown in that class as a reference
+   row with no rank number, and its badge says what it leaves out.
+5. **Ties within the noise.** A difference inside the A/A spread of either row is shown as a tie.
+6. **Equivalent grammars.** Another tool appears on a grammar only with a grammar of its own that meets Decision 6.
+   Where it has none, the view lists it with one of the explicit markers: "no equivalent grammar" or "grammar not
+   written yet". A tool is never silently dropped.
+7. **Absolute values, one unit per chart.** Ratios between entrants never form a bar or a headline.
+8. **Losses shown.** Every row that meets these conditions is shown, whichever way it goes; there is no selection of
+   workloads or sizes per entrant.
+9. **Publication condition.** A view or column with a new result of another tool waits for the cross-tool
+   publication condition (Decision 10).
+
+### 6. Fair Grammars for Other Tools
+
+A grammar for another tool counts as equivalent when:
+
+1. it is written in that tool's own idiom, by hand, not translated mechanically from SyntaxIR, and its maintainers
+   can propose changes to it;
+2. a differential corpus of valid and invalid inputs shows that it accepts and rejects what SyntaxIR's grammar does;
+3. its output is of the class it is ranked in (Decision 2), converted where needed, and for the syntax-tree class it
+   meets the conditions below;
+4. it runs on the same inputs, size ladders, caps and noise procedure as every other entrant.
+
+The syntax trees of different tools are comparable without being identical. These may differ:
+
+- which tokens appear: tree-sitter keeps anonymous tokens; its anonymous extras (whitespace, for example) make no
+  nodes, while named extras such as comments appear as nodes anywhere in the tree. SyntaxIR leaves out discarded
+  input (`-a`) and keeps every literal and character match as a string node;
+- which rules fold into another node or make none: a SyntaxIR rule whose body is a single rule call returns that
+  rule's node; a hidden rule without an action makes no node, its elements joining the caller's sequence, while a
+  hidden rule or inline action that had an action still makes a node of its own under default values; `#atomic`
+  collapses a subtree into one string node; a choice makes no node. tree-sitter inlines its hidden rules;
+- the representation of nodes: handles into slabs, objects, or a compact tree read through cursors.
+
+These must hold for every tool in the class: each rule match of the equivalent grammar that the tool's tree keeps is
+reachable as a node with its source span, the folded rules are listed with the grammar, and the differential corpus
+compares the named nodes and spans of the trees up to that list; the tree is built for the whole input; and the
+measurement reads it back by one walk that visits every node and reads its kind and span.
+
+The walk is inside the timed loop for every tool in the class. A tool may build its nodes lazily, materialising them
+only when they are read; timing the parse without the walk would credit that tool with work that any user who reads
+the tree pays, and the walk makes the measured work the same for every representation. The walk is the same minimal
+visit for every tool, so its own cost is part of what each representation costs to use. Timing without a walk for
+every tool was rejected because it compares different amounts of work; walking only lazy tools was rejected because
+the line between lazy and eager representations is not sharp.
+
+Edit latency compares tree-sitter's incremental reparse with a SyntaxIR Document built with default values and source
+information, so that both keep a syntax tree of the same class. Both edit timings exclude the walk: a walk of the
+whole tree after an edit costs in proportion to the document and would measure its size instead of the edit, and
+both tools have built their trees by the time the reparse returns. The one-walk rule governs the parses that produce
+a tree to be read in full; an edit's timing is of the update alone, for every tool alike.
+
+For the typed-values class, the values are the result, and no walk is added.
+
+Rejection is defined per tool for the differential corpus. A tool that returns an error rejects the input. A tool that
+returns a tree for every input, such as tree-sitter, rejects it when the tree's root reports an error
+(`has_error`). On the hostile page, *completes* for such a tool means that it returned a tree before the caps; the
+cases whose trees contain errors are counted as such.
+
+Other tools' grammars start with ANTLR, for which community grammars of Python and TypeScript exist and whose parse
+trees are syntax trees. tree-sitter is ranked with SyntaxIR in the syntax-tree class. pigeon and participle carry "no
+equivalent grammar" on the large grammars until writing one is worth it. All of this waits for the publication
+condition (Decision 10).
+
+Upstream grammars are used where they exist and meet these conditions; each tool's version, grammar source and
+configuration are pinned and published. A case of the hostile corpus counts for a tool only with the same
+differential check per case.
+
+### 7. Measures and Verdicts
+
+- **Throughput** is input bytes per second of the median time (MB/s, 10^6 bytes), on the input named in the chart's
+  subtitle. Time per parse with its 95% interval stays in the table.
+- **Size ladders.** Scaling is measured from 1 KB upward in doublings, at least five of them, per grammar, on one
+  named input shape per grammar (generated from a fixed seed for the benchmark languages; real source files cut and
+  joined at statement or definition boundaries for real grammars).
+- **Real sources.** A source whose licence allows redistribution is stored in the bench repository with its hash and
+  licence. A source whose licence does not may be used by reference only: the bench repository records its URL, its
+  version (a tag or commit) and its SHA-256, the harness fetches it into a local cache and checks the hash before use,
+  and the source is never stored in the bench repository or in published assets. The cutting and joining are done by
+  the harness from the fetched files, so a rerun that fetches the same version builds the same inputs. When the
+  source is no longer available or its hash differs, the harness refuses the grammar and its views show "not
+  reproducible"; the page lists the URL, version and hash of every input used by reference.
+- **Growth slope** is the least-squares slope of the logarithm of the increments of cost, c(2n) − c(n), against the
+  logarithm of n, over the doublings of the ladder. An increment cancels any cost that does not depend on the input,
+  as the doubling ratios of the deterministic metrics do, so no fixed part is estimated. 1.00 is proportional. An
+  increment within the noise of its two points makes the slope of a timed measure noisy, and the view says so. The
+  worst single doubling, the largest ratio of consecutive increments, is shown in the detail.
+- **Verdict.** Under each scaling chart the board states the doubling in words and "proportional" or "grows faster"
+  by a bound on the slope: 1.10 for time and peak memory, 1.05 for compute units and allocated bytes, and 0.10 for
+  the cost of an edit against the document's size. The worst single doubling is shown in the detail against the
+  ceilings of the complexity tests, and the method section states how the fitted slope differs from those tests'
+  band on a doubling ratio (2^1.15 for a linear cost).
+- **Memory.** Allocated bytes (exact, with the collector off) are the main memory measure; peak RSS of a fresh process
+  is shown beside it as a value of the named machine.
+- **Machine independence.** Compute units, allocated bytes and allocation counts are the same on every machine with
+  one toolchain and target; times and peak memory belong to the named machine. The page says which is which.
+- **Outcomes of a hostile case**, recorded separately from growth; each run has exactly one:
+  - *completes*: the tool returns a result (success or an ordinary syntax error) before either external cap;
+  - *controlled stop*: the tool returns an error from its own limit (compute, depth, memory) before either cap, a
+    clean error that names the position; time and peak memory at the stop are recorded;
+  - *runaway*: the harness kills the process at an external cap, the wall-clock cap (a hang included) or the memory
+    cap; time and memory at the cap are recorded;
+  - *crash*: the process ends abnormally by itself before either cap: a panic, a stack overflow, an out-of-memory
+    failure or kill by the system, or a signal.
+- **External caps** apply to every entrant alike, enforced by the harness per process: 10 s of wall time, 4 GB of
+  memory, and inputs up to 64 MB, which keeps every runaway within the machine's memory budget for one heavy job.
+- **Cancellation latency** is measured in runs of its own: the time from cancelling the parse's context to the parse
+  returning. A tool that takes no context, or does not return before the wall-clock cap, is shown as not honouring
+  cancellation.
+- **Growth classes** are linear (slope within the bound), polynomial (with the degree) and exponential (the doubling
+  ratio itself grows), for time and memory separately. A case can grow quadratically and still stop cleanly.
+
+### 8. Honest Claims
+
+- The promise section quotes the table of classes of
+  [Classification](../../../spec/runtime/parsing.md#classification) at the pinned commit, as it stands there:
+
+  | Class | Promise |
+  |:--|:--|
+  | Linear | Every parse from the start rule has a cost of at most c · (n + 1) |
+  | Linear given an environment bound | Every parse has a cost of at most c · K · (L + 1) · (n + 1) |
+  | Polynomial of degree k | None; an estimate of a bound |
+  | Unknown | None; the classifier cannot bound the cost |
+  | Exponential | None; an estimate |
+
+  Only the first two classes are promises; the others are estimates or no bound. The promise bounds
+  [Cost](../../../spec/runtime/parsing.md#cost), counted in compute units, not time; the page states what the
+  specification says of time and memory in terms of that cost, and the conditions of
+  [Conditions for Linear Cost](../../../spec/runtime/parsing.md#conditions-for-linear-cost), which are sufficient, not
+  necessary. The compute limit stops what no promise bounds. The page never states or implies linear time for every
+  grammar.
+- The proof status is taken from the introduction of [Linear Cost](../../../spec/proofs/linear-cost.md) at the pinned
+  commit, including the lemmas that are outlines and the open steps. Until they close, the page says that the
+  promise rests on the checks it shows.
+- Real grammars that the classifier does not prove Linear are measured, not promised; the page says so where they
+  appear.
+- Headings speak of cost growth, not of linearity, outside the promise section.
+- Exact compute units appear only in the promise section, as the machine-independent check of the promise; other
+  tools have no units.
+- No claim is made from a row that fails Decision 5.
+
+### 9. Data Flow: From a Run to the Site
+
+```mermaid
+flowchart LR
+  A["Reference machine<br/>window + exclusive lock"] -->|"cmd/timed, all board parts,<br/>one SyntaxIR commit"| B["results/ in syntaxir/bench<br/>raw files + provenance headers"]
+  B -->|render| C["board.json, RESULTS.md,<br/>figures.json, manifest"]
+  C -->|"publish (checks validity)"| D["Provisional board<br/>(replaced by each valid capture)"]
+  C -->|"at a SyntaxIR release"| K["Kept board<br/>results-&lt;version&gt;"]
+  D -->|"site build of main: downloads,<br/>checks the manifest's digests"| F["Board pages,<br/>drawn at build time"]
+  K -->|"pin: tag + SHA-256"| E["site/benchmarks.json"]
+  E -->|"build of a release's docs;<br/>quoted figures"| F
+```
+
+- **Who runs it.** A maintainer with the owner's authorization for a measurement window, on the reference machine,
+  with `go run ./cmd/timed` of syntaxir/bench against a clean commit of SyntaxIR's `main`, all board parts in one
+  capture. Shared CI runners never produce board data.
+- **Result files.** Each part writes its raw results with the provenance header that exists today, extended with the
+  versions and configurations of other tools and the hashes and licences of the inputs. Rejected and invalid parts
+  never become board data.
+- **Deterministic part.** A new part of the harness measures the exact measures in the same capture, through the
+  public surface: allocated bytes and allocations of each Go entrant with the collector off, and the exact compute
+  units of each SyntaxIR entrant (`WithComputeReport`), at every point of the size ladders and of the hostile corpus.
+  It writes them to `results/` with the same provenance. It needs no window, but a board version takes it from the
+  capture of its run, so its toolchain and commit are those of the times beside it. The main repository's
+  `bench/metrics` stays the landing gate and is not a source of board data.
+- **Board data.** `render` writes a versioned `board.json` from `results/` alongside `RESULTS.md` and `figures.json`:
+  the run and its provenance; the entrants with their badges, versions, configurations and reproduction commands; the
+  coverage of every grammar and tool with its marker; and every series a view draws, with the median, interval, A/A
+  spread, noise flag, outcome and verdict of each point. All statistics, ranks, ties, verdicts and markers are computed
+  there, by tested code in syntaxir/bench; the site computes none and only draws what the file states. The file carries
+  a schema version.
+- **Publication.** Publishing a capture as the provisional board checks that the capture meets Decision 5 (one commit,
+  no rejected or invalid part, enough rounds, a clean SyntaxIR checkout), that its power verdict is valid, that
+  `board.json`, `RESULTS.md` and `figures.json` are generated from exactly the capture's raw files, that the measured
+  SyntaxIR commit is on `main` of its remote, and that the harness commit is clean and pushed. A valid capture then
+  replaces the provisional board: those three files and an archive of the raw result files, plus a manifest, uploaded
+  last, that records the SyntaxIR and harness commits and the SHA-256 of every other asset (Decision 11). The checks
+  that `release` makes today on the bench repository's tree (clean, with `results/` committed on its `main`) apply
+  only to kept boards, whose raw files are committed.
+- **Pin.** For the board, the main repository holds only the code that draws the pages. It also keeps, as today,
+  `site/benchmarks.json` and `site/figures.json`: `pin` records a kept board's tag and the SHA-256 of its assets and
+  copies its `figures.json`, the figures that the prose of the documents quotes, so that the site tests check every
+  quote offline. The copy is not a data source for the board. The main repository holds no measurement data.
+- **Site build.** A build of `main` downloads the provisional board's manifest and assets, checks every asset against
+  the manifest's digest and the schema version, fails on any mismatch rather than drawing unchecked data, and draws the
+  pages at build time; the Run section states the manifest's digest and commits. A build of a SyntaxIR release's
+  documents draws the kept board that its `site/benchmarks.json` pins, checked against the pinned digests. A build with
+  `-benchmarks=false`, for builds without network access, draws the pages' frames with a link to the board. The site
+  supports one schema version per commit.
+- **Reproduction.** Every view states the SyntaxIR commit, the harness commit and the command that reruns it: the
+  harness with `-main` set to SyntaxIR's repository and `-head` to that commit, and the parts and grammars of the view.
+  The raw files are in the board's archive. Exact measures reproduce on any machine with the stated toolchain and
+  target; times reproduce only on a machine of the same kind.
+- **Qualifying runs.** Only a full capture of every board part at one SyntaxIR commit, with every part valid and at
+  least 20 rounds, becomes a board version (Decision 5). Rejected: exact measures or sizes from another commit; reruns
+  of noisy rows replacing rows, which stay local evidence.
+
+- **Rejected:** board data committed to the main repository, which puts measurement churn in its history and in
+  generated-file checks; fetching board data in the reader's browser at view time, which needs cross-origin access
+  and draws charts that the site's link and page checks never see; a board site built from the bench repository,
+  which would split the site's navigation, search and link checks; a statistics step in the site, which would put
+  method code in two repositories. Which results a commit describes is stated by the kept board that a release's
+  documentation pins; the provisional board on the site of `main` states its own capture.
+
+### 10. Staged Publication
+
+The board's views are published in stages; each stage needs its own preconditions, not the next stage's.
+
+| Stage | Views | Needs |
+|:--|:--|:--|
+| 1 | Run; the coverage matrix, with "not yet measured" for the tools that wait; the leaderboard of SyntaxIR's entrants, the standard library's reference rows and the existing wedge benchmarks (pigeon, participle on calculator, filter and JSON, typed values); SyntaxIR's sizes; method | A valid timed capture on the reference machine, all parts at one commit |
+| 2 | Scaling, the hostile-inputs page and latency for SyntaxIR and, where an equivalent exists, the standard library; the promise section | Size ladders for time and peak memory; the hostile corpus with outcome recording; the random-grammar check. Units and allocated bytes are deterministic and can fill their views before the timed ladders exist |
+| 3 | History across kept boards on the same reference machine | Two or more kept boards on one machine class |
+| 4 | Every new result of another tool, on every view: other tools' sizes, pigeon and participle on the size ladders, the hostile corpus and latency, and new tools and grammars, among them tree-sitter and ANTLR in the syntax-tree class and tree-sitter's incremental reparse beside SyntaxIR's Documents | The cross-tool publication condition, equivalent grammars by Decision 6 |
+
+Until a stage is published, its frame shows the explicit marker of its state, so the page never implies that a missing
+tool or view does not exist. The publication condition limits other tools' new results; it does not hold back
+SyntaxIR's own views, including those that show where SyntaxIR loses. The standard library is the reference SyntaxIR
+is measured against, not a competitor, so its rows go with SyntaxIR's.
+
+The **cross-tool publication condition** is met when SyntaxIR's rows against the Go standard library meet their
+targets in the Credibility column of [Strategy](../../strategy.md), and the owner then gives an explicit go-ahead.
+
+The first board measures the existing wedge benchmarks again with the existing harness, since no wedge numbers are
+released yet; that is the extent of other tools' results before the publication condition.
+
+### 11. Versioning and Retention
+
+- **Provisional board.** Every valid full capture is a new board version. It replaces the one provisional board,
+  whose assets are overwritten in place; the site of `main` shows the latest one at its next build, with no commit to
+  the main repository. A superseded provisional board is not kept: its assets are replaced, and its raw result files
+  live only in the archive asset that the next capture replaces. Captures that become provisional boards are not
+  committed to the bench repository, so their raw rows leave no history there.
+- **Kept board.** For each SyntaxIR release, a capture is kept as the board of that release, tagged
+  `results-<version>`. The measured commit is the parent of the pin commit: `pin` writes the kept board's tag, digests
+  and quoted figures into the main repository in one commit, and the SyntaxIR release is tagged on that pin commit,
+  which differs from the measured commit only by what `pin` writes. Until the SyntaxIR release is published, the kept
+  board's assets may be replaced by a later valid capture of the same commit, and the pin is then redone; after it,
+  the board is not changed. Its raw result files are committed to the bench repository's `results/` at the commit the
+  tag names, as today, and its pin makes the release's documents show it.
+- **Quoted figures.** The prose of the main repository quotes the figures of a kept board, and each quote names and
+  links the kept board it comes from. Between SyntaxIR releases, `pin` may keep a capture for quoting, tagged
+  `results-vN`; it is a kept board like a release's, with its raw files committed to the bench repository's
+  `results/`, and its pinned digest never changes under the main repository.
+- **No immutable releases.** The storage does not freeze assets; integrity rests on the manifest's digests, which every
+  build checks, and on the pins of kept boards.
+- `results-v1` and `results-v2` predate the timed method and limits-on measurement and are not board versions; they
+  stay until a kept board replaces their pin.
+- The board's schema version changes only with a site change that draws it; kept boards stay readable through their
+  raw files and `RESULTS.md`.
+
+- **Rejected:** a board version per milestone, which would leave the site behind the code between milestones; a kept
+  release for every capture, which retains provisional numbers that no reader needs once superseded; committing every
+  capture's raw rows to the bench repository, which grows its history with numbers that are not kept.
+
+### 12. Relation to the Benchmark Results Page
+
+The board is a new section of the site. The existing benchmark results page keeps rendering a `RESULTS.md`, that of
+the same board the pages draw, as the full tables of every measured row; the board links to it for detail and the
+results page links to the board for the reader questions. On the site of `main`, the board and the results page show
+the provisional board, while the prose quotes figures of a kept board: the results page and the board's Run section
+state which kept board the quoted figures come from, with a link, and each quote names its kept board, so figures of
+two captures never appear together unlabelled.
+
+- **Rejected:** the board replacing the results page, which would drop the full tables of every measured row.
+
+## What Is New and What Exists
+
+| Part | Exists | New |
+|:--|:--|:--|
+| Harness parts `go`, `gen`, `ts`, `matrix`, `wedge`, `size`, `settings` | Yes | Peak memory and time on size ladders; equivalence and coverage records for other tools |
+| Timed method, provenance headers, power and window checks | Yes | Tool versions, configurations, input hashes and licences in the headers |
+| Exact compute units, allocated bytes and allocations | In the main repository's `bench/metrics`, as a landing gate whose reports are not kept | A deterministic part of the harness in the board's capture, written to `results/` |
+| Hostile-input corpus across tools with growth and outcome per case | No (the complexity controls cover SyntaxIR in exact units, three sizes each) | The corpus, its families and generators, external caps, outcome classification, cancellation latency |
+| `render` of `RESULTS.md`, `figures.json` | Yes | `board.json` with its schema |
+| `release`, `pin`, `site/benchmarks.json` | Yes, for two assets of a release kept in the bench repository's history | The provisional board replaced by each capture, with its manifest and raw-file archive; kept boards per SyntaxIR release; the one-run check of Decision 5 |
+| Site rendering of the results page from the pinned release | Yes | The board and hostile-inputs pages drawn from `board.json`, with the page-wide badge controls |
+| Quoted figures in the documents | `<!-- fig:NAME -->` markers checked by a site test against `site/figures.json` of one pinned release | Each quote names and links the kept board it comes from: the quote markers carry the board, and the site test checks each quote against that board's figures |
+| Coverage of grammars by tools | No | The coverage matrix and its states, recorded with the equivalence evidence |
+| Short-input, first-parse and Document edit-latency benchmarks | In `bench`, no timed results yet | Timed results; other tools' equivalents |
+| Real-source inputs for Python, DuckDB SQL and TypeScript | Hand-written fragments repeated | Redistributable sources in the bench repository; others by reference, fetched and hash-checked by the harness |
+
+## Consequences
+
+- syntaxir/bench gains the ladder, hostile and deterministic parts, the board renderer and schema, the publication of
+  provisional and kept boards, and the stricter check. Its README and `RESULTS.md` describe them.
+- The site gains the two pages and their renderer, and a build of `main` reads the provisional board; a valid capture
+  is followed by a site build to show it. [Website Maintenance](../../site.md) documents both channels and the offline
+  build.
+- [Performance](../../performance.md) gains the measures and verdicts of Decision 7 and links the board.
+- The first board version needs a full timed capture on the reference machine; until then the board shows its frames
+  and no numbers.
+- Every published loss stays visible across later versions as long as the row is measured.
+
+## Alternatives Considered
+
+- **Keep `RESULTS.md` as the only page and add charts to it.** It is generated per backend table and has no entrant
+  list, output classes or coverage markers; charts on it would inherit its organisation by metric.
+- **A board site served from the bench repository.** It would keep the whole pipeline in one repository, but split the
+  site's navigation, search and link checks (Decision 9).
+- **Publish cross-tool views now, with a caveat.** The publication condition is a rule of the project; a caveat does not
+  change what a reader takes from a chart.
+- **Ratio-based headlines and target lines.** A chart of ratios to a target mixes measures of different scales in one
+  axis, which invites misreading, and targets are the project's, not the reader's.
+
+## Open Questions
+
+1. **Storage of the provisional board.** (a) A GitHub pre-release of the bench repository whose assets each capture
+   replaces: free, public, reached with the release tooling and credentials the harness already uses; replacing an
+   asset is a delete and an upload, so a build can meet a half-replaced board, which the manifest (uploaded last and
+   checked by every build) turns into a failed build to retry, not wrong numbers. (b) A Cloudflare R2 bucket, which
+   the site's host offers: object writes are atomic and the free tier covers the size, but it adds a second account
+   and credential to the pipeline and a store outside the repositories' visibility. (c) A branch of the bench
+   repository: rejected, since every replacement stays in its history. Kept boards stay GitHub releases in every
+   option. **Recommendation: (a)**, with (b) as the change to make if half-replaced boards fail builds in practice.
+
+## Limitations
+
+This record specifies views that the current pipeline cannot produce; each needs the work named in "What Is New":
+
+- time and peak memory on size ladders of five or more doublings, and the fitted slopes and verdicts built on them
+  (today: one size for time; three sizes for units and allocations);
+- the hostile corpus of case families across tools, outcome classes, external caps, the cost to stop and cancellation
+  latency (today: SyntaxIR's complexity controls in exact units only);
+- the random-grammar check of the promise section as a published count;
+- other tools beyond pigeon and participle, other output classes than typed values in the wedge, and wedge inputs
+  beyond 128 KB;
+- real-source ladders for Python, DuckDB SQL and TypeScript;
+- timed results of the short-input, first-parse and edit-latency benchmarks, and their equivalents for other tools;
+- allocations of TypeScript entrants, whose heap is not deterministic, shown as not measured;
+- whether a limits-off SyntaxIR build honours cancellation, which the measurement must establish before the page
+  states anything about it.
