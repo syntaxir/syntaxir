@@ -55,6 +55,14 @@ type Tuning struct {
 	// Commits, when not nil, receives the position of each commit point that the parse marks, in
 	// order, for tests of the exact commit points. Nothing in a parse reads it.
 	Commits *[]int
+	// CommitMut, when not 0, breaks the watermark of a reader parse: it drops the unit before the
+	// commit point too (CommitDropBefore), keeps none of the units of the anchors of choices
+	// (CommitDropKept), or drops the memo entries at the anchors' positions (CommitDropAnchorMemo).
+	CommitMut int
+	// PoisonDropped makes the watermark of a reader parse overwrite the input that it drops with
+	// PoisonUnit while the window still holds it, so that a read below the floor that the floor
+	// missed changes the result.
+	PoisonDropped bool
 	// Stats, when not nil, counts the sites that turn hot and the walks answered from a record in
 	// the parses that carry it, for tests that check a parse reaches the hot paths. Nothing in a
 	// parse reads it.

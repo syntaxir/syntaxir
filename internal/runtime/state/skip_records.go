@@ -132,6 +132,9 @@ func (p *Parser) getSkip(s *skipSlots, pos int, k walkKey) skipRecord {
 // farther and farther back copy them a logarithmic number of times. p may be nil for a site not keyed
 // by the variables.
 func (p *Parser) putSkip(s *skipSlots, pos int, k walkKey, r skipRecord) {
+	if p.dropsRecord(pos) {
+		return
+	}
 	p.noteStored(pos)
 	switch {
 	case len(s.marks) == 0:
