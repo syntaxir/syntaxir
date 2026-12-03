@@ -2,6 +2,7 @@ package flowlower
 
 import (
 	"fmt"
+	"slices"
 
 	"syntaxir.dev/sxir/internal/ir/code"
 	"syntaxir.dev/sxir/internal/ir/code/exec/prim"
@@ -10,7 +11,8 @@ import (
 )
 
 // The operations of commit points (lowerdata.Options.Commits). A commit site commits at the end of each
-// iteration, after the test of a scan site at ScanHotSpan characters (flow.scanReach), under the guard
+// iteration (a scan at the end of each chunk of ScanCommitSpan characters and at its end; chunkCommit),
+// after the test of a scan site at ScanHotSpan characters (flow.scanReach), under the guard
 // of flow.minReached over the counts of the repetitions with a minimum of 2 or more on its path and, at
 // a scan site, the count of the walk against its threshold (flow.scanHot). A committed call carries
 // the guard of its own path. Each expression on a committed path begins with flow.anchor and, where
@@ -71,6 +73,22 @@ func (l *lowerer) commit(n core.Node, extra ...code.Expr) {
 		args = []code.Expr{g}
 	}
 	l.emit(do(flow.OpCommit, nil, args...))
+}
+
+// chunkCommit emits the commit point of the scan n, a commit site, at the end of a chunk: after an
+// iteration whose count has reached next, where the chunk ends, as well as the pairs least and the
+// guards of the site, it commits and the next chunk ends ScanCommitSpan characters further. The scan
+// commits again at its end, where its last chunk ends.
+func (l *lowerer) chunkCommit(n core.Node, count, next string, least []code.Expr) {
+	if l.dead {
+		return
+	}
+	extra := append(slices.Clip(least), use(count), use(next))
+	g := l.commitGuard(l.opts.Commits.Sites[n].Guards, extra...)
+	l.emit(do(flow.OpCommit, nil, g))
+	l.emit(&code.If{Cond: use(g.(*code.Local).Name), Then: &code.Block{Stmts: []code.Stmt{
+		code.Assign(next, code.Bin("+", use(count), num(flow.ScanCommitSpan))),
+	}}})
 }
 
 // commitSite reports whether n is a commit site of the lowering.

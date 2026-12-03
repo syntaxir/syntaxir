@@ -450,9 +450,9 @@ for the elements: the values that the parse gathers are not an item of the cost
 	// first and does nothing in a frame that is not, so a parse of a string, which commits no frame,
 	// pays a branch for each.
 	op(&code.Op{Name: OpCommit, Params: []code.Param{P("guard", b)}, Variadic: true, Reads: pos, Writes: []string{State},
-		Contract: `Marks a commit point at the position, the end of an iteration of a commit site: in a committed
-frame, without a guard or with one that holds, it lets the parse drop the input below the position except
-what the anchors keep; elsewhere it does nothing. It changes no result and charges nothing.`,
+		Contract: `Marks a commit point at the position, the end of an iteration of a commit site or of a chunk of a
+scan: in a committed frame, without a guard or with one that holds, it lets the parse drop the input below the
+position except what the anchors keep; elsewhere it does nothing. It changes no result and charges nothing.`,
 		Requires: "a guard is the result of flow.minReached."})
 	op(&code.Op{Name: OpMinReached, Params: []code.Param{P("x", i)}, Variadic: true, Results: []code.Type{b}, Laws: []string{pure},
 		Contract: `Reports whether each count of the arguments, which come in pairs of a count and its least value, is

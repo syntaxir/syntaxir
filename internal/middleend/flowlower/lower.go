@@ -1728,20 +1728,27 @@ func (l *lowerer) scan(n *core.Scan, fail string) code.Expr {
 		start = l.decl("x", prim.TypeInt)
 		l.set(start, pos())
 	}
-	if n.Max >= 0 || n.Min > 0 || n.Site != 0 {
+	commits := l.commitSite(n)
+	if n.Max >= 0 || n.Min > 0 || n.Site != 0 || commits {
 		count = l.decl("x", prim.TypeInt)
 		l.set(count, num(0))
 	}
 	// A scan that is a commit site compares its own count with its minimum and, at a scan site, with
-	// the threshold of its walk.
+	// the threshold of its walk, and commits at the end of each chunk of ScanCommitSpan characters and
+	// at its end: next is the count at which the chunk ends.
 	var least []code.Expr
-	if n.Min > 0 && l.commitSite(n) {
+	if n.Min > 0 && commits {
 		least = append(least, use(count), num(n.Min))
 	}
 	if n.Site != 0 {
 		if t := l.scanThreshold(n, n.Site); t != "" {
 			least = append(least, use(count), use(t))
 		}
+	}
+	var next string
+	if commits {
+		next = l.decl("x", prim.TypeInt)
+		l.set(next, num(flow.ScanCommitSpan))
 	}
 	lp := &code.Loop{Label: l.loopLabel()}
 	if n.Max >= 0 {
@@ -1765,11 +1772,14 @@ func (l *lowerer) scan(n *core.Scan, fail string) code.Expr {
 	if n.Site != 0 {
 		l.scanReach(n.Site, start, count, nil)
 	}
-	l.commit(n, least...)
+	if commits {
+		l.chunkCommit(n, count, next, least)
+	}
 	l.endLoop()
 	if n.Site != 0 {
 		l.scanEnd(n.Site, start, count, nil)
 	}
+	l.commit(n, least...)
 	if n.Min > 0 {
 		l.failIf(nil, code.Bin("<", use(count), num(n.Min)), fail)
 	}

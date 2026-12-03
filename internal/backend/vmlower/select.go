@@ -53,6 +53,7 @@ var statementPatterns = []pattern{
 	{Name: "scanReachAt", Ops: 1, Saved: 3, Stmts: scanReachAt},
 	{Name: "scanEndAt", Ops: 1, Saved: 3, Stmts: scanEndAt},
 	{Name: "scanClass", Ops: 5, Saved: 5, Stmts: scanClass},
+	{Name: "scanClassCommit", Ops: 8, Saved: 11, Stmts: scanClassCommit},
 	{Name: "matchClassNode", Ops: 6, Saved: 15, Stmts: matchClassNode},
 	{Name: "matchLitNode", Ops: 3, Saved: 4, Stmts: matchLitNode},
 	{Name: "returnOk", Ops: 0, Saved: 1, Stmts: returnOk},
@@ -178,6 +179,7 @@ func (s *flowSel) place(p code.Place) (int, bool) {
 // a character not in the class takes.
 type classTest struct {
 	dst   []int
+	names []string // the locals of dst, "" for a discarded value
 	size  string
 	in    *code.Call
 	exp   *code.Call
@@ -217,7 +219,8 @@ func classTestOf(s *flowSel, list []code.Stmt) (classTest, bool) {
 			return classTest{}, false
 		}
 	}
-	return classTest{dst: dst, size: peek.Dst[1].Name, in: in, exp: exp, label: label, cont: cont}, true
+	names := []string{peek.Dst[0].Name, peek.Dst[1].Name, peek.Dst[2].Name}
+	return classTest{dst: dst, names: names, size: peek.Dst[1].Name, in: in, exp: exp, label: label, cont: cont}, true
 }
 
 // imm returns the immediate of the test t, as FlowMatchClass takes it.
@@ -252,72 +255,235 @@ func matchClass(s *flowSel, list []code.Stmt) (int, func() error) {
 //
 // and selects SCANCLASS, SCANCLASSCOUNT or SCANCLASSAT, which runs the whole loop.
 func scanClass(s *flowSel, list []code.Stmt) (int, func() error) {
-	loop, ok := list[0].(*code.Loop)
-	if !ok || loop.Init != nil || loop.Cond != nil || loop.Post != nil || loop.Body == nil || loop.Body.Label != "" {
+	l, ok := scanLoopOf(s, list)
+	if !ok || len(l.rest) != 0 {
 		return 0, nil
 	}
-	body := loop.Body.Stmts
-	if len(body) < 4 || len(body) > 6 {
-		return 0, nil
-	}
-	if step, isDo := body[0].(*code.Do); !isDo || step.Call.Callee != flowpkg.OpStep || len(step.Call.Args) != 0 {
-		return 0, nil
-	}
-	t, ok := classTestOf(s, body[1:])
-	if !ok || t.label != loop.Label || t.cont || t.size == "" {
-		return 0, nil
-	}
-	if adv, isDo := body[3].(*code.Do); !isDo || adv.Call.Callee != flowpkg.OpAdvance || len(adv.Call.Args) != 1 || !isLocal(adv.Call.Args[0], t.size) {
-		return 0, nil
-	}
-	if len(body) == 4 {
+	switch {
+	case l.count == "":
 		return 1, func() error {
-			s.emit(bytecode.FlowInstr{Op: bytecode.FlowScanClass, Dst: t.dst, Imm: t.imm(s)})
+			s.emit(bytecode.FlowInstr{Op: bytecode.FlowScanClass, Dst: l.t.dst, Imm: l.t.imm(s)})
+			return nil
+		}
+	case l.reach == nil:
+		return 1, func() error {
+			s.emit(bytecode.FlowInstr{Op: bytecode.FlowScanClassCount, Dst: l.dst, Args: []int{l.n}, Imm: l.t.imm(s)})
 			return nil
 		}
 	}
+	return 1, func() error {
+		imm := bytecode.FlowScanClassOf{Test: l.t.imm(s), Site: int(l.reach.Imm.(prim.Site))}
+		s.emit(bytecode.FlowInstr{Op: bytecode.FlowScanClassAt, Dst: l.dst, Args: []int{l.from, l.n}, Imm: imm})
+		return nil
+	}
+}
+
+// scanLoop is the loop of a value-free repetition of one character of a class (scanLoopOf).
+type scanLoop struct {
+	t classTest
+	// count is the local of the count of the characters, "" for none, n its register and dst the
+	// destinations of the test with n.
+	count string
+	n     int
+	dst   []int
+	// reach is the call of flow.scanReach of a walk of a scan site, nil for none, and from the
+	// register of the start of the walk.
+	reach *code.Call
+	from  int
+	// rest holds the statements of the body after the test of the walk.
+	rest []code.Stmt
+}
+
+// scanLoopOf matches the loop that list begins with as the repetition of scanClass, with any
+// statements after the test of the walk, or after the count if the loop tests no walk (rest).
+func scanLoopOf(s *flowSel, list []code.Stmt) (scanLoop, bool) {
+	var l scanLoop
+	loop, ok := list[0].(*code.Loop)
+	if !ok || loop.Init != nil || loop.Cond != nil || loop.Post != nil || loop.Body == nil || loop.Body.Label != "" {
+		return l, false
+	}
+	body := loop.Body.Stmts
+	if len(body) < 4 {
+		return l, false
+	}
+	if step, isDo := body[0].(*code.Do); !isDo || step.Call.Callee != flowpkg.OpStep || len(step.Call.Args) != 0 {
+		return l, false
+	}
+	if l.t, ok = classTestOf(s, body[1:]); !ok || l.t.label != loop.Label || l.t.cont || l.t.size == "" {
+		return l, false
+	}
+	if adv, isDo := body[3].(*code.Do); !isDo || adv.Call.Callee != flowpkg.OpAdvance || len(adv.Call.Args) != 1 || !isLocal(adv.Call.Args[0], l.t.size) {
+		return l, false
+	}
+	if len(body) == 4 {
+		return l, true
+	}
 	inc, isSet := body[4].(*code.Set)
 	if !isSet || len(inc.Dst) != 1 || len(inc.Values) != 1 || inc.Dst[0].Name == "" {
-		return 0, nil
+		return l, false
 	}
 	count := inc.Dst[0].Name
 	add, isBin := inc.Values[0].(*code.Binary)
 	if !isBin || add.Op != "+" || !isLocal(add.X, count) || !isInt(add.Y, 1) {
-		return 0, nil
+		return l, false
 	}
 	n, ok := s.place(inc.Dst[0])
-	if !ok || n < 0 || slices.Contains(t.dst, n) {
-		return 0, nil
+	if !ok || n < 0 || slices.Contains(l.t.dst, n) {
+		return l, false
 	}
-	dst := append(slices.Clone(t.dst), n)
-	if len(body) == 5 {
-		return 1, func() error {
-			s.emit(bytecode.FlowInstr{Op: bytecode.FlowScanClassCount, Dst: dst, Args: []int{n}, Imm: t.imm(s)})
-			return nil
-		}
+	l.count, l.n, l.dst = count, n, append(slices.Clone(l.t.dst), n)
+	l.rest = body[5:]
+	if len(l.rest) == 0 {
+		return l, true
 	}
-	cond, reach, ok := onlyStmt(body[5])
+	cond, reach, ok := onlyStmt(l.rest[0])
 	if !ok {
-		return 0, nil
+		return l, true
 	}
 	c, counted, ok := scanCall(reach, flowpkg.OpScanReach)
 	eq, isEq := cond.(*code.Binary)
 	set, isSet := reach.(*code.Set)
 	if !ok || counted != count || !isEq || eq.Op != "==" || !isLocal(eq.X, count) || !isInt(eq.Y, flowpkg.ScanHotSpan) ||
 		!isSet || set.Dst[0].Name != count || !isLocal(c.Args[1], count) {
-		return 0, nil
+		return l, true
 	}
 	start, isStart := c.Args[0].(*code.Local)
 	if !isStart {
-		return 0, nil
+		return l, false
 	}
 	from, ok := s.regs[start.Name]
-	if !ok || from == n || slices.Contains(t.dst, from) {
+	if !ok || from == n || slices.Contains(l.t.dst, from) {
+		return l, false
+	}
+	l.reach, l.from, l.rest = c, from, l.rest[1:]
+	return l, true
+}
+
+// scanClassCommit matches the loop of scanClass with a count, of a scan that is a commit site, which
+// commits at the end of each chunk:
+//
+//	loop L {
+//		... the loop of scanClass with count ...
+//		x = flow.minReached(P..., [count, Min,] [count, threshold,] count, next)
+//		flow.commit(x)
+//		if x { next = count + Span }
+//	}
+//
+// where x and next are read nowhere else, and P are the pairs of the repetitions around the scan, and
+// selects SCANCLASSCOMMIT, or SCANCLASSCOMMITIF after a MINREACHED of P when there are any, which runs
+// the whole loop. The threshold is that of the walk of the scan site, and a scan that is no scan site
+// has none.
+func scanClassCommit(s *flowSel, list []code.Stmt) (int, func() error) {
+	l, ok := scanLoopOf(s, list)
+	if !ok || l.count == "" || len(l.rest) != 3 {
+		return 0, nil
+	}
+	set, isSet := l.rest[0].(*code.Set)
+	if !isSet || len(set.Dst) != 1 || len(set.Values) != 1 || set.Dst[0].Name == "" || set.Dst[0].Reg {
+		return 0, nil
+	}
+	guard := set.Dst[0].Name
+	mr := callOf(set.Values[0], flowpkg.OpMinReached)
+	if mr == nil || len(mr.Args) < 2 || len(mr.Args)%2 != 0 {
+		return 0, nil
+	}
+	pairs := mr.Args
+	pair := func(i int) (code.Expr, code.Expr) { return pairs[len(pairs)-2*i-2], pairs[len(pairs)-2*i-1] }
+	c0, nx := pair(0)
+	next, isNext := nx.(*code.Local)
+	if !isLocal(c0, l.count) || !isNext || next.Name == l.count || next.Name == guard || s.reads[next.Name] != 1 || s.reads[guard] != 2 {
+		return 0, nil
+	}
+	pairs = pairs[:len(pairs)-2]
+	var threshold string
+	if len(pairs) >= 2 {
+		if c, t := pair(0); isLocal(c, l.count) && l.reach != nil {
+			if tl, isT := t.(*code.Local); isT {
+				threshold, pairs = tl.Name, pairs[:len(pairs)-2]
+			}
+		}
+	}
+	if (threshold == "") != (l.reach == nil) {
+		return 0, nil
+	}
+	least := 0
+	if len(pairs) >= 2 {
+		if c, m := pair(0); isLocal(c, l.count) {
+			k, isK := m.(*code.Const)
+			v, isInt := k.Value.(int64)
+			if !isK || !isInt || v < 1 {
+				return 0, nil
+			}
+			least, pairs = int(v), pairs[:len(pairs)-2]
+		}
+	}
+	// The pairs left compare the counts of the repetitions around the scan, which the loop writes not.
+	written := append([]string{l.count, next.Name, guard, threshold}, l.t.names...)
+	for _, e := range pairs {
+		if slices.ContainsFunc(written, func(name string) bool { return name != "" && reads(e, name) }) {
+			return 0, nil
+		}
+	}
+	do, isDo := l.rest[1].(*code.Do)
+	if !isDo || do.Call.Callee != flowpkg.OpCommit || len(do.Call.Args) != 1 || !isLocal(do.Call.Args[0], guard) {
+		return 0, nil
+	}
+	cond, then, ok := onlyStmt(l.rest[2])
+	if !ok || !isLocal(cond, guard) {
+		return 0, nil
+	}
+	end, isSet := then.(*code.Set)
+	if !isSet || len(end.Dst) != 1 || len(end.Values) != 1 || end.Dst[0].Name != next.Name || end.Dst[0].Reg {
+		return 0, nil
+	}
+	sum, isBin := end.Values[0].(*code.Binary)
+	if !isBin || sum.Op != "+" || !isLocal(sum.X, l.count) {
+		return 0, nil
+	}
+	k, isK := sum.Y.(*code.Const)
+	if !isK {
+		return 0, nil
+	}
+	span, isSpan := k.Value.(int64)
+	if !isSpan || span < 1 {
+		return 0, nil
+	}
+	nreg, ok := s.regs[next.Name]
+	if !ok {
+		return 0, nil
+	}
+	treg, ok := s.regs[threshold]
+	if !ok && threshold != "" {
 		return 0, nil
 	}
 	return 1, func() error {
-		imm := bytecode.FlowScanClassOf{Test: t.imm(s), Site: int(c.Imm.(prim.Site))}
-		s.emit(bytecode.FlowInstr{Op: bytecode.FlowScanClassAt, Dst: dst, Args: []int{from, n}, Imm: imm})
+		imm := bytecode.FlowScanCommitOf{Test: l.t.imm(s), Min: least, Span: int(span)}
+		var from, t int
+		if l.reach != nil {
+			imm.Site = int(l.reach.Imm.(prim.Site))
+			from, t = l.from, treg
+		} else {
+			// A scan that is no scan site reads no start and no threshold: both are a register that
+			// holds 0.
+			from = s.reg()
+			s.emit(bytecode.FlowInstr{Op: bytecode.FlowConst, Dst: []int{from}, Imm: 0})
+			t = from
+		}
+		args := []int{l.n, nreg, from, t}
+		op := bytecode.FlowScanClassCommit
+		if len(pairs) > 0 {
+			g, err := s.args(pairs)
+			if err != nil {
+				return err
+			}
+			d := s.reg()
+			s.emit(bytecode.FlowInstr{Op: bytecode.FlowMinReached, Dst: []int{d}, Args: g[:2]})
+			for i := 2; i < len(g); i += 2 {
+				s.emit(bytecode.FlowInstr{Op: bytecode.FlowMinReachedAnd, Dst: []int{d}, Args: []int{d, g[i], g[i+1]}})
+			}
+			args, op = append(args, d), bytecode.FlowScanClassCommitIf
+		}
+		s.emit(bytecode.FlowInstr{Op: op, Dst: l.dst, Args: args, Imm: imm})
 		return nil
 	}
 }
