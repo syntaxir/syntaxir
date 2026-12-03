@@ -1285,6 +1285,11 @@ func validateFlowImm(m *Module, slots int, k FlowImm, v any) error {
 		if x.Left && (x.Level != 0 || !m.Rules[x.Rule].Leader) {
 			return fmt.Errorf("left call of rule %d at level %d, which is not a leader at level 0", x.Rule, x.Level)
 		}
+		if x.Commit && m.Flows[x.Rule] == nil {
+			// A committed callee's frame is the Flow body that takes the committed flag when it
+			// starts; the body of an Operators Rule is none.
+			return fmt.Errorf("committed call of rule %d, which has no Flow body", x.Rule)
+		}
 	case FlowImmClass:
 		var x int
 		if x, ok = v.(int); ok && (x < 0 || x >= len(m.Classes)) {

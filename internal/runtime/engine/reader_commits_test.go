@@ -242,3 +242,34 @@ func commitState(t *testing.T, prog *Program, in string, o ParseOptions, reader 
 	}
 	return p.CommitPoint, len(p.Anchors)
 }
+
+// TestReaderCommitOperatorsCall checks that a module loads only if each committed call calls a rule
+// with a Flow body, which takes the committed flag when it starts: the body of an Operators Rule is
+// none, and its lines would take the flag instead.
+func TestReaderCommitOperatorsCall(t *testing.T) {
+	t.Parallel()
+	_, m := compileReaderCommits(t, "rule main = e \"!\"\nrule e = #operators {\n    operand xs:item*\n    level { infix left \"+\" }\n}\nrule item = [a-z]", 1)
+	if err := program.ValidateModule(m); err != nil {
+		t.Fatalf("the compiler's module fails validation: %v", err)
+	}
+	patched := 0
+	for i, r := range m.Rules {
+		if m.Strings[r.Name] != "main" {
+			continue
+		}
+		for j := range m.Flows[i].Code {
+			in := &m.Flows[i].Code[j]
+			if c, ok := in.Imm.(bytecode.FlowCallOf); ok && m.Strings[m.Rules[c.Rule].Name] == "e" {
+				c.Commit = true
+				in.Imm = c
+				patched++
+			}
+		}
+	}
+	if patched == 0 {
+		t.Fatal("main calls no rule e")
+	}
+	if err := program.ValidateModule(m); err == nil || !strings.Contains(err.Error(), "which has no Flow body") {
+		t.Errorf("a committed call of an Operators Rule: error %v", err)
+	}
+}
