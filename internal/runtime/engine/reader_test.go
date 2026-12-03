@@ -38,8 +38,10 @@ var readerShapes = []readerShape{
 	{"at", nil},
 }
 
-// parseShape parses in read in the shape sh.
+// parseShape parses in read in the shape sh, with the input that a watermark drops overwritten
+// (Tuning.PoisonDropped), so that a read below the floor that the floor misses changes the result.
 func (prog *Program) parseShape(sh readerShape, in string, o ParseOptions) (*value.Node, error) {
+	o.Tune.PoisonDropped = true
 	if sh.chunks == nil {
 		return prog.ParseReaderAtWith("main", strings.NewReader(in), int64(len(in)), o)
 	}
