@@ -49,6 +49,7 @@ func (p *Parser) ScanHot(site int) bool {
 
 // ScanLookup returns the record of the walk of the hot site that began at start, if there is one.
 func (p *Parser) ScanLookup(site, start int) (skipRecord, bool) {
+	p.recordFloor(start)
 	rec := p.scanSlots(site).get(start, nil)
 	if rec.state != skipRecorded {
 		return rec, false
@@ -79,7 +80,8 @@ func (p *Parser) ScanJump(rec skipRecord) {
 // guard made to panic, the tests of the engine package, which include streams, pass; other packages
 // were not run that way.
 func (p *Parser) ScanStore(site, start, examined, count int, kids []*value.Node) {
-	if p.tune.SkipMut == SkipNeverRecord || !(p.Eof || examined <= p.Loaded()) {
+	if p.tune.SkipMut == SkipNeverRecord || !(p.Eof || examined <= p.Loaded()) || start < p.CommitPoint {
+		// A reader parse drops a record below its commit point instead of storing it.
 		return
 	}
 	i := 2 * site

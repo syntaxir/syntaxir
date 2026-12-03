@@ -1,18 +1,49 @@
 package state
 
+import (
+	"fmt"
+	"unicode/utf8"
+
+	"syntaxir.dev/sxir/pkg/runtime/input"
+)
+
 // The commit points of a reader parse (spec/runtime/parsing.md#reader-input). A parse that reads a
 // reader runs its top call in a committed frame, and a committed call made in a committed frame runs
 // its callee in one when its guard, if any, holds. The operations of commit points (bytecode
 // FlowCommit, FlowAnchor and the others) act only in a committed frame: a commit point there moves the
-// commit point of the parse, below which the parse may drop the input except what its anchors keep.
-// A parse of a string commits no frame, so the operations do nothing in it.
+// commit point of the parse, the watermark, below which the parse drops its input except what its
+// anchors keep. A parse of a string commits no frame, so the operations do nothing in it.
+//
+// The engine's positions are its offsets: its input is a window of units of the parse (Input.Bs or
+// Input.In), so a position below the base needs no conversion, and the texts of nodes are copies
+// (Input.Text) that reference no dropped input. The watermark drops the input below the unit before
+// the commit point, and, once a window of input has been committed since it last did, the memo
+// entries, records and slot marks below the commit point, as a stream prunes them. What a position
+// below it still needs, the anchors keep: their line and column, the units that the later
+// alternatives of a choice read, and the memo entries at their positions. Every other access below it
+// ends the parse with the error of invalid bytecode (the run-time floor).
 
 // Anchor is an anchor of a reader parse: the start of an expression on a committed path, which a
-// commit point keeps, with the offsets after it that the later alternatives of a choice read before
-// they fail (0 for an anchor that is no choice's).
+// commit point keeps, with the units after it that the later alternatives of a choice read before
+// they fail (Keep, 0 for an anchor that is no choice's).
 type Anchor struct {
 	Pos, Keep int
+	// passed reports that the watermark has passed Pos, which then lies below the floor of the
+	// input; Line and Col are the line and column of Pos, recorded when it did.
+	passed    bool
+	Line, Col int
+	// bs and rs are the units of the input from Pos that the anchor keeps (bs in bytes, rs in code
+	// points), copied as the watermark passes them, up to Pos+Keep.
+	bs []byte
+	rs []rune
+	// memo holds the memo entries at Pos, linked through Next: those that the anchor took when the
+	// memo was pruned past it, and those stored at Pos since. Only the first anchor at a position
+	// holds them (anchorAt).
+	memo *MemoEntry
 }
+
+// kept returns the number of units that the anchor keeps.
+func (a *Anchor) kept() int { return len(a.bs) + len(a.rs) }
 
 // readerCommits is the state of the commit points of a parse.
 type readerCommits struct {
@@ -21,19 +52,47 @@ type readerCommits struct {
 	// (TakeCommitCall), and the call clears it when it returns, as the callee may be answered without
 	// running its body. A body that starts while it is clear runs in a frame that is not committed.
 	commitCall bool
-	// CommitPoint is the furthest commit point that a committed frame has marked, 0 before any.
+	// CommitPoint is the furthest commit point that a committed frame has marked, 0 before any: the
+	// base of a reader parse, below which it drops its memo entries, records and slot marks, and its
+	// input but for the unit before it, except what the anchors keep.
 	CommitPoint int
 	// Anchors are the anchors recorded on the committed paths, from the outermost.
 	Anchors []Anchor
+	// settled is the number of anchors from the outermost that the watermark has passed and whose
+	// units it has copied in full: a drop looks at the anchors after them only.
+	settled int
+	// far holds the line and column of the farthest failure position when the watermark passed it
+	// (farOK), for the error that the parse makes there.
+	far   struct{ pos, line, col int }
+	farOK bool
+	// maxAnchors is the most anchors that the parse has held at once.
+	maxAnchors int
 }
+
+// MaxAnchors returns the most anchors that the parse has held at once.
+func (p *Parser) MaxAnchors() int { return p.maxAnchors }
+
+// The mutants of the watermark (Tuning.CommitMut).
+const (
+	CommitDropBefore = 1 + iota
+	CommitDropKept
+	CommitDropAnchorMemo
+)
+
+// PoisonUnit is the unit that Tuning.PoisonDropped writes: a byte that is never valid UTF-8, and in
+// code points a character that the test grammars do not match.
+const PoisonUnit = 0xFF
 
 // BeginCommits prepares the commit points of a parse before its top call: a reader parse runs the call
 // in a committed frame and anchors its start.
 func (p *Parser) BeginCommits() {
 	p.readerCommits = readerCommits{Anchors: p.Anchors[:0]}
+	p.anchored = nil
 	if p.ReaderCommits {
+		p.anchored = &p.readerCommits
+		p.keepLines = p.Tr != nil
 		p.commitCall = true
-		p.Anchors = append(p.Anchors, Anchor{Pos: p.Pos})
+		p.Anchor(p.Pos, 0)
 	}
 }
 
@@ -48,25 +107,308 @@ func (p *Parser) TakeCommitCall() bool {
 	return c
 }
 
-// MarkCommitPoint marks a commit point of a committed frame at the position.
+// MarkCommitPoint marks a commit point of a committed frame at the position, and moves the watermark
+// of a reader parse there (dropBelow).
 func (p *Parser) MarkCommitPoint() {
-	p.CommitPoint = max(p.CommitPoint, p.Pos)
 	if c := p.tune.Commits; c != nil {
 		*c = append(*c, p.Pos)
 	}
+	if p.Pos <= p.CommitPoint {
+		return
+	}
+	p.CommitPoint = p.Pos
+	if p.anchored != nil {
+		p.dropBelow(p.Pos)
+	}
 }
 
-// Anchor records an anchor at pos that keeps keep offsets after it, and returns the number of anchors
-// before it.
+// Anchor records an anchor at pos that keeps keep units after it, and returns the number of anchors
+// before it. An anchor below the floor of the input is one that a later alternative of a choice
+// records when it enters an expression at the choice's start, the position of an anchor that the
+// watermark has passed; it takes that anchor's line and column, and its reads find the units that
+// the anchors before it keep, as the input there is gone. Any other ends the parse with the error of
+// invalid bytecode.
 func (p *Parser) Anchor(pos, keep int) int {
 	n := len(p.Anchors)
-	p.Anchors = append(p.Anchors, Anchor{Pos: pos, Keep: keep})
+	a := Anchor{Pos: pos, Keep: keep}
+	if pos < p.Floor && p.anchored != nil {
+		b := p.anchorAt(pos)
+		if b == nil || !b.passed {
+			p.floorFail("an anchor at %d", pos)
+		}
+		a.Keep, a.passed, a.Line, a.Col = 0, true, b.Line, b.Col
+	}
+	p.Anchors = append(p.Anchors, a)
+	p.maxAnchors = max(p.maxAnchors, len(p.Anchors))
 	return n
 }
 
-// Unanchor releases the anchors recorded after the first n.
+// Unanchor releases the anchors recorded after the first n, with the memo entries that they hold.
 func (p *Parser) Unanchor(n int) {
-	if n < len(p.Anchors) {
-		p.Anchors = p.Anchors[:max(n, 0)]
+	n = max(n, 0)
+	if n >= len(p.Anchors) {
+		return
+	}
+	clear(p.Anchors[n:])
+	p.Anchors = p.Anchors[:n]
+	p.settled = min(p.settled, n)
+}
+
+// anchorAt returns the first anchor at pos, nil if none.
+func (p *Parser) anchorAt(pos int) *Anchor {
+	for i := range p.Anchors {
+		if p.Anchors[i].Pos == pos {
+			return &p.Anchors[i]
+		}
+	}
+	return nil
+}
+
+// floorFail ends the parse with the error of invalid bytecode for an access below the base of a
+// reader parse that no anchor answers: a parser compiled from a grammar never makes one.
+func (p *Parser) floorFail(format string, args ...any) { p.Input.belowFail(format, args...) }
+
+// belowFail is floorFail for the input.
+func (in *Input) belowFail(format string, args ...any) {
+	panic(Fatal{Err: fmt.Errorf("invalid bytecode: %s below the commit point %d of a reader parse", fmt.Sprintf(format, args...), in.anchored.CommitPoint)})
+}
+
+// dropBelow moves the watermark to the commit point w. The anchors that it passes record their line
+// and column and copy the units that they keep, the farthest failure position that it passes records
+// its line and column, and the window drops the input below w-1. Once a window of input has been
+// committed since the last pruning, it prunes the memo, the records and the slot marks below w
+// (pruneBelow).
+func (p *Parser) dropBelow(w int) {
+	f := w - 1 // the unit before w stays, for a line-start anchor
+	if p.tune.CommitMut == CommitDropBefore {
+		f = w
+	}
+	if f <= p.Floor {
+		return
+	}
+	for i := p.settled; i < len(p.Anchors); i++ {
+		a := &p.Anchors[i]
+		if a.Pos >= f {
+			continue
+		}
+		if !a.passed {
+			a.passed = true
+			a.Line, a.Col = p.lineCol(a.Pos)
+		}
+		p.copyKept(a, f)
+	}
+	for p.settled < len(p.Anchors) {
+		a := &p.Anchors[p.settled]
+		if !a.passed || a.Pos+a.Keep > f {
+			break
+		}
+		p.settled++
+	}
+	if fp := p.Farthest; fp >= p.Floor && fp < f {
+		p.far.pos, p.farOK = fp, true
+		p.far.line, p.far.col = p.lineCol(fp)
+	}
+	if w-p.Memo.Base >= 1024 {
+		p.pruneBelow(w)
+	}
+	if p.tune.PoisonDropped {
+		p.lineCol(f) // the line starts below f are found before the units go
+		p.poison(f)
+	}
+	p.Discard(f)
+	p.Floor = f
+}
+
+// copyKept copies the units below f that the anchor a keeps, which the window still holds.
+func (p *Parser) copyKept(a *Anchor, f int) {
+	if p.tune.CommitMut == CommitDropKept {
+		return
+	}
+	for i := a.Pos + a.kept(); i < min(a.Pos+a.Keep, f); i++ {
+		if p.Unit == input.Bytes {
+			a.bs = append(a.bs, p.Bs[i-p.Base])
+		} else {
+			a.rs = append(a.rs, p.In[i-p.Base])
+		}
+	}
+}
+
+// pruneBelow prunes the memo, the records and the slot marks below w, and moves the memo entries at
+// the positions of anchors into the first anchor at each.
+func (p *Parser) pruneBelow(w int) {
+	t := p.Memo
+	for i := range p.Anchors {
+		a := &p.Anchors[i]
+		if a.Pos < t.Base || a.Pos >= w || p.anchorAt(a.Pos) != a || p.tune.CommitMut == CommitDropAnchorMemo {
+			continue
+		}
+		j := t.slot(a.Pos - t.Base)
+		if j >= len(t.Slots) || t.Slots[j] == nil {
+			continue
+		}
+		last := t.Slots[j]
+		for last.Next != nil {
+			last = last.Next
+		}
+		last.Next, a.memo = a.memo, t.Slots[j]
+		t.Slots[j] = nil
+		t.dropIndex(a.Pos)
+	}
+	t.Prune(w)
+	p.pruneSkipRecords(w)
+}
+
+// poison overwrites the units of the window below f with PoisonUnit.
+func (p *Parser) poison(f int) {
+	for i := p.Base; i < f; i++ {
+		if p.Unit == input.Bytes {
+			p.Bs[i-p.Base] = PoisonUnit
+		} else {
+			p.In[i-p.Base] = PoisonUnit
+		}
+	}
+}
+
+// keptUnits returns the units from position i below the floor that an anchor keeps, continued by up
+// to n units of the window when the anchor's units reach the floor, and whether an anchor keeps i.
+func (in *Input) keptUnits(i, n int) (bs []byte, rs []rune, ok bool) {
+	for k := range in.anchored.Anchors {
+		a := &in.anchored.Anchors[k]
+		if !a.passed || i < a.Pos || i >= a.Pos+a.kept() {
+			continue
+		}
+		bs, rs = a.bs[min(i-a.Pos, len(a.bs)):], a.rs[min(i-a.Pos, len(a.rs)):]
+		if a.Pos+a.kept() == in.Floor {
+			from := in.Floor - in.Base
+			if in.Unit == input.Bytes {
+				bs = append(bs[:len(bs):len(bs)], in.Bs[from:min(len(in.Bs), from+n)]...)
+			} else {
+				rs = append(rs[:len(rs):len(rs)], in.In[from:min(len(in.In), from+n)]...)
+			}
+		}
+		return bs, rs, true
+	}
+	return nil, nil, false
+}
+
+// decodeBelow is Decode at a position below the floor of a reader parse: it reads the units that an
+// anchor keeps, and ends the parse with the error of invalid bytecode where none keeps the character.
+func (in *Input) decodeBelow(i int) (r rune, size, examined int, ok bool) {
+	bs, rs, ok := in.keptUnits(i, utf8.UTFMax)
+	if !ok {
+		in.belowFail("a read at %d", i)
+	}
+	if in.Unit == input.CodePoints {
+		return rs[0], 1, i + 1, true
+	}
+	if !utf8.FullRune(bs) {
+		in.belowFail("a read at %d", i)
+	}
+	r, size = utf8.DecodeRune(bs)
+	if r == utf8.RuneError && size == 1 {
+		return r, size, i + invalidLen(bs), true
+	}
+	return r, size, i + size, true
+}
+
+// unitBelow is the unit at position i below the floor of a reader parse that an anchor keeps, or the
+// error of invalid bytecode.
+func (in *Input) unitBelow(i int) rune {
+	bs, rs, ok := in.keptUnits(i, 1)
+	if !ok {
+		in.belowFail("a read at %d", i)
+	}
+	if in.Unit == input.Bytes {
+		return rune(bs[0])
+	}
+	return rs[0]
+}
+
+// textBelow is the text of [start, end) for a range that begins below the floor of a reader parse:
+// the units that an anchor keeps, or the error of invalid bytecode.
+func (in *Input) textBelow(start, end int) string {
+	if start == end {
+		return ""
+	}
+	bs, rs, ok := in.keptUnits(start, end-start)
+	if !ok || len(bs)+len(rs) < end-start {
+		in.belowFail("the text of [%d, %d)", start, end)
+	}
+	if in.Unit == input.Bytes {
+		return string(bs[:end-start])
+	}
+	return string(rs[:end-start])
+}
+
+// lineColBelow is the line and column of a position below the floor of a reader parse: those of an
+// anchor at it, or of the farthest failure position that the watermark passed, or the error of
+// invalid bytecode.
+func (in *Input) lineColBelow(pos int) (int, int) {
+	rc := in.anchored
+	for k := range rc.Anchors {
+		if a := &rc.Anchors[k]; a.Pos == pos && a.passed {
+			return a.Line, a.Col
+		}
+	}
+	if rc.farOK && rc.far.pos == pos {
+		return rc.far.line, rc.far.col
+	}
+	in.belowFail("the line and column of %d", pos)
+	return 0, 0
+}
+
+// memoBelow is MemoGet for a key below the commit point of a reader parse, whose position must be an
+// anchor's: while the memo still holds the position, it reports that the memo answers (table);
+// after, the first anchor at the position does.
+func (p *Parser) memoBelow(k MemoKey) (e *MemoEntry, found, table bool) {
+	a := p.anchorAt(k.Pos)
+	if a == nil {
+		p.floorFail("a memo lookup at %d", k.Pos)
+	}
+	if k.Pos >= p.Memo.Base {
+		return nil, false, true
+	}
+	for e := a.memo; e != nil; e = e.Next {
+		if e.Rule == int32(k.Rule) && e.Min == int32(k.Min) && e.missingSilent == k.MissingSilent && keysEqual(e.Env, k.Env) {
+			return e, true, false
+		}
+	}
+	return nil, false, false
+}
+
+// memoPutBelow is MemoPut for a key below the commit point of a reader parse, as memoBelow: it
+// reports that the memo takes the store (table), or stores e in the anchor, unless the join with the
+// entry stored there keeps that entry (joinStored), and returns the entry it keeps.
+func (p *Parser) memoPutBelow(k MemoKey, e *MemoEntry) (kept *MemoEntry, table bool) {
+	a := p.anchorAt(k.Pos)
+	if a == nil {
+		p.floorFail("a memo store at %d", k.Pos)
+	}
+	if k.Pos >= p.Memo.Base {
+		return nil, true
+	}
+	for link := &a.memo; *link != nil; link = &(*link).Next {
+		x := *link
+		if x.Rule == int32(k.Rule) && x.Min == int32(k.Min) && x.missingSilent == k.MissingSilent && keysEqual(x.Env, k.Env) {
+			if p.joinStored(x, e) == x {
+				return x, false
+			}
+			setKey(e, k)
+			e.Next = x.Next
+			*link = e
+			return e, false
+		}
+	}
+	setKey(e, k)
+	e.Next = a.memo
+	a.memo = e
+	return e, false
+}
+
+// recordFloor ends the parse with the error of invalid bytecode for a lookup of a record or a slot
+// mark below the commit point of a reader parse: no walk after a commit point takes one below it.
+func (p *Parser) recordFloor(pos int) {
+	if pos < p.CommitPoint {
+		p.floorFail("a record lookup at %d", pos)
 	}
 }

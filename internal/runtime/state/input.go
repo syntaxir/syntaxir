@@ -128,6 +128,17 @@ type Input struct {
 	// ReaderCommits is set for the input of a reader parse, whose top call runs in a committed frame
 	// (BeginCommits).
 	ReaderCommits bool
+	// Floor is the lowest position that a read reaches in the window: Base, or in a reader parse the
+	// unit before its commit point once it has one (readerCommits.dropBelow), whatever input below it
+	// the window still holds. A read, a text or a line and column below it in a reader parse is
+	// answered by the anchors (anchored) or ends the parse with the error of invalid bytecode.
+	Floor int
+	// anchored is the state of the commit points of a reader parse, set by BeginCommits; nil in every
+	// other parse.
+	anchored *readerCommits
+	// keepLines makes an observed reader parse keep the line starts of the input that its watermark
+	// drops, so that the lines and columns that its trace source answers stay exact (tracedLineCol).
+	keepLines bool
 
 	// ReaderCall distinguishes buffered reader execution from VM execution.
 	ReaderCall   bool
@@ -524,7 +535,10 @@ func (in *Input) readRune() (rune, error) {
 // Decode returns the character at position i, its size (in units), and the end of the examined
 // range.
 func (in *Input) Decode(i int) (r rune, size, examined int, ok bool) {
-	if i < in.Base {
+	if i < in.Floor {
+		if in.anchored != nil {
+			return in.decodeBelow(i)
+		}
 		return 0, 0, i + 1, false
 	}
 	if DocumentPieceInput && in.Pieces != nil {
@@ -570,7 +584,13 @@ func invalidLen(b []byte) int {
 
 // byteAt returns the byte at position i when the unit is Bytes.
 func (in *Input) byteAt(i int) (byte, bool) {
-	if i < in.Base || !in.Fill(i+1) {
+	if i < in.Floor {
+		if in.anchored != nil {
+			return byte(in.unitBelow(i)), true
+		}
+		return 0, false
+	}
+	if !in.Fill(i + 1) {
 		return 0, false
 	}
 	if DocumentPieceInput && in.Pieces != nil {
@@ -584,6 +604,9 @@ func (in *Input) Text(start, end int) string {
 	// A stream cuts the text at its last commit point, below which input may be discarded (possibly
 	// leaving nothing). Only a trace reads there: no text of a node begins before it (RangeText).
 	start, end = max(start, in.TextFloor), max(end, in.TextFloor)
+	if start < in.Floor && in.anchored != nil {
+		return in.textBelow(start, end)
+	}
 	if DocumentPieceInput && in.Pieces != nil {
 		if BudgetControlsEnabled && in.Control != nil {
 			return in.controlledPieceText(start, end)
@@ -664,17 +687,33 @@ func (in *Input) isNewline(i int) bool {
 		b, ok := in.byteAt(i)
 		return ok && b == '\n'
 	}
-	if i < in.Base || !in.Fill(i+1) {
-		return false
+	r, ok := in.runeAt(i)
+	return ok && r == '\n'
+}
+
+// runeAt returns the unit at position i when the unit is CodePoints.
+func (in *Input) runeAt(i int) (rune, bool) {
+	if i < in.Floor {
+		if in.anchored != nil {
+			return in.unitBelow(i), true
+		}
+		return 0, false
 	}
-	return in.In[i-in.Base] == '\n'
+	if !in.Fill(i + 1) {
+		return 0, false
+	}
+	return in.In[i-in.Base], true
 }
 
 // lineCol returns the line and column (in Unit) of position pos.
 func (in *Input) lineCol(pos int) (int, int) {
-	if in.Eof && in.Base == 0 {
+	if pos < in.Floor && in.anchored != nil {
+		return in.lineColBelow(pos)
+	}
+	if in.Eof && in.Base == 0 && in.anchored == nil {
 		// The whole input is loaded: look the line up in a table of line starts, built on first
-		// use, instead of scanning from the start for each error.
+		// use, instead of scanning from the start for each error. A reader parse, whose watermark
+		// drops input, scans as a stream does.
 		if in.Lines == nil {
 			in.buildLines()
 		}
@@ -701,12 +740,35 @@ func (in *Input) lineCol(pos int) (int, int) {
 			sl.starts = append(sl.starts, sl.scanned+1)
 		}
 	}
+	if in.keepLines {
+		return lineColOf(sl.starts, pos)
+	}
 	// k is the number of line starts at or before pos.
 	k, _ := slices.BinarySearch(sl.starts, pos+1)
 	if k == 0 {
 		return in.BaseLine, in.BaseCol + pos - in.Base
 	}
 	return in.BaseLine + k, pos - sl.starts[k-1] + 1
+}
+
+// lineColOf is the line and column of pos from the positions of all the line starts before it.
+func lineColOf(starts []int, pos int) (int, int) {
+	k, _ := slices.BinarySearch(starts, pos+1)
+	if k == 0 {
+		return 1, pos + 1
+	}
+	return 1 + k, pos - starts[k-1] + 1
+}
+
+// tracedLineCol is the line and column of pos that the trace source of an observed reader parse
+// answers: below the floor, from the line starts that the parse keeps (keepLines), without the floor
+// that the parse's own conversions go through.
+func (in *Input) tracedLineCol(pos int) (int, int) {
+	if pos >= in.Floor {
+		return in.lineCol(pos)
+	}
+	in.lineCol(in.Floor) // the line starts below the floor are scanned
+	return lineColOf(in.streamLines.starts, pos)
 }
 
 // buildLines builds the table of the positions where lines start.
@@ -768,7 +830,7 @@ func (in *Input) Discard(keep int) {
 	}
 	in.BaseLine, in.BaseCol = in.lineCol(keep)
 	// Drop the line starts up to the new base; lineCol has scanned up to keep (or the end).
-	if sl := in.streamLines; sl != nil {
+	if sl := in.streamLines; sl != nil && !in.keepLines {
 		k, _ := slices.BinarySearch(sl.starts, keep+1)
 		sl.starts = sl.starts[:copy(sl.starts, sl.starts[k:])]
 	}
@@ -778,6 +840,7 @@ func (in *Input) Discard(keep int) {
 		in.In = in.In[:CopyStreamPrefix(in.In, in.In[n:])]
 	}
 	in.Base = keep
+	in.Floor = max(in.Floor, keep)
 	if StreamTextSnapshots && in.StreamText.End <= keep {
 		in.StreamText.Source = ""
 	}
@@ -806,7 +869,7 @@ func (p *Parser) advanceLiteral(rs []rune, bs []byte) bool {
 	if DocumentPieceInput && p.Pieces != nil {
 		return p.matchLiteralPieces(rs, bs)
 	}
-	if loadedLiterals && p.Eof && p.Pos >= p.Base {
+	if loadedLiterals && p.Eof && p.Pos >= p.Floor {
 		// The whole input is loaded: compare in one go. As below, a mismatch leaves pos after the
 		// matching prefix and the examined range includes the first character that differs.
 		var k, n int
@@ -859,7 +922,7 @@ func (p *Parser) advanceLiteral(rs []rune, bs []byte) bool {
 	}
 	for _, r := range rs {
 		p.touch(p.Pos + 1)
-		if p.Pos < p.Base || !p.Fill(p.Pos+1) || p.In[p.Pos-p.Base] != r {
+		if c, ok := p.runeAt(p.Pos); !ok || c != r {
 			return false
 		}
 		p.Pos++

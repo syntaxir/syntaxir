@@ -90,6 +90,14 @@ func (p *Parser) skipMut(int) bool { return false }
 // mutateSkipRecord breaks the record r reused at pos as the parse's mutant names: none for the library.
 func (p *Parser) mutateSkipRecord(*skipRecord, int) {}
 
+// dropsRecord reports whether the parse drops the slot mark or record of pos instead of storing it,
+// one below the commit point of a reader parse: the library has no commit points yet.
+func (p *Parser) dropsRecord(int) bool { return false }
+
+// recordFloor checks a lookup of a record or a slot mark at pos against the commit point of a reader
+// parse: the library has no commit points yet.
+func (p *Parser) recordFloor(int) {}
+
 // noteStored records that a skip record starts at pos, for the memory limit of a budget.
 func (p *Parser) noteStored(pos int) {
 	if p.countsMemory() {
