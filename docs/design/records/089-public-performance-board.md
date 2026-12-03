@@ -410,20 +410,21 @@ flowchart LR
   no rejected or invalid part, enough rounds, a clean SyntaxIR checkout), that its power verdict is valid, that
   `board.json`, `RESULTS.md` and `figures.json` are generated from exactly the capture's raw files, that the measured
   SyntaxIR commit is on `main` of its remote, and that the harness commit is clean and pushed. A valid capture then
-  replaces the provisional board: those three files and an archive of the raw result files, plus a manifest, uploaded
-  last, that records the SyntaxIR and harness commits and the SHA-256 of every other asset (Decision 11). The checks
-  that `release` makes today on the bench repository's tree (clean, with `results/` committed on its `main`) apply
-  only to kept boards, whose raw files are committed.
+  replaces the provisional board: those three files and an archive of the raw result files, plus a manifest, are the
+  assets of one GitHub pre-release of syntaxir/bench under a fixed tag, overwritten by each valid capture. The
+  manifest is uploaded last; it records the SyntaxIR and harness commits and the SHA-256 of every other asset
+  (Decision 11). The checks that `release` makes today on the bench repository's tree (clean, with `results/`
+  committed on its `main`) apply only to kept boards, whose raw files are committed.
 - **Pin.** For the board, the main repository holds only the code that draws the pages. It also keeps, as today,
   `site/benchmarks.json` and `site/figures.json`: `pin` records a kept board's tag and the SHA-256 of its assets and
   copies its `figures.json`, the figures that the prose of the documents quotes, so that the site tests check every
   quote offline. The copy is not a data source for the board. The main repository holds no measurement data.
-- **Site build.** A build of `main` downloads the provisional board's manifest and assets, checks every asset against
-  the manifest's digest and the schema version, fails on any mismatch rather than drawing unchecked data, and draws the
-  pages at build time; the Run section states the manifest's digest and commits. A build of a SyntaxIR release's
-  documents draws the kept board that its `site/benchmarks.json` pins, checked against the pinned digests. A build with
-  `-benchmarks=false`, for builds without network access, draws the pages' frames with a link to the board. The site
-  supports one schema version per commit.
+- **Site build.** A build of `main` downloads the provisional board's manifest and assets from that pre-release,
+  checks every asset against the manifest's digest and the schema version, fails on any mismatch rather than drawing
+  unchecked data, and draws the pages at build time; the Run section states the manifest's digest and commits. A
+  build of a SyntaxIR release's documents draws the kept board that its `site/benchmarks.json` pins, checked against
+  the pinned digests. A build with `-benchmarks=false`, for builds without network access, draws the pages' frames
+  with a link to the board. The site supports one schema version per commit.
 - **Reproduction.** Every view states the SyntaxIR commit, the harness commit and the command that reruns it: the
   harness with `-main` set to SyntaxIR's repository and `-head` to that commit, and the parts and grammars of the view.
   The raw files are in the board's archive. Exact measures reproduce on any machine with the stated toolchain and
@@ -464,10 +465,11 @@ released yet; that is the extent of other tools' results before the publication 
 ### 11. Versioning and Retention
 
 - **Provisional board.** Every valid full capture is a new board version. It replaces the one provisional board,
-  whose assets are overwritten in place; the site of `main` shows the latest one at its next build, with no commit to
-  the main repository. A superseded provisional board is not kept: its assets are replaced, and its raw result files
-  live only in the archive asset that the next capture replaces. Captures that become provisional boards are not
-  committed to the bench repository, so their raw rows leave no history there.
+  stored as the assets of one GitHub pre-release of syntaxir/bench under a fixed tag, which each valid capture
+  overwrites in place; the site of `main` shows the latest one at its next build, with no commit to the main
+  repository. A superseded provisional board is not kept: its assets are replaced, and its raw result files live only
+  in the archive asset that the next capture replaces. Captures that become provisional boards are not committed to
+  the bench repository's `results/`, so their raw rows leave no history there.
 - **Kept board.** For each SyntaxIR release, a capture is kept as the board of that release, tagged
   `results-<version>`. The measured commit is the parent of the pin commit: `pin` writes the kept board's tag, digests
   and quoted figures into the main repository in one commit, and the SyntaxIR release is tagged on that pin commit,
@@ -479,8 +481,8 @@ released yet; that is the extent of other tools' results before the publication 
   links the kept board it comes from. Between SyntaxIR releases, `pin` may keep a capture for quoting, tagged
   `results-vN`; it is a kept board like a release's, with its raw files committed to the bench repository's
   `results/`, and its pinned digest never changes under the main repository.
-- **No immutable releases.** The storage does not freeze assets; integrity rests on the manifest's digests, which every
-  build checks, and on the pins of kept boards.
+- **No immutable releases.** The provisional pre-release does not freeze assets; integrity rests on the manifest's
+  digests, which every build checks, and on the pins of kept boards.
 - `results-v1` and `results-v2` predate the timed method and limits-on measurement and are not board versions; they
   stay until a kept board replaces their pin.
 - The board's schema version changes only with a site change that draws it; kept boards stay readable through their
@@ -488,7 +490,9 @@ released yet; that is the extent of other tools' results before the publication 
 
 - **Rejected:** a board version per milestone, which would leave the site behind the code between milestones; a kept
   release for every capture, which retains provisional numbers that no reader needs once superseded; committing every
-  capture's raw rows to the bench repository, which grows its history with numbers that are not kept.
+  capture's raw rows to the bench repository, which grows its history with numbers that are not kept; a Cloudflare R2
+  bucket for the provisional board, which adds a second account and credential to the pipeline and a store outside the
+  repositories' visibility; a branch of the bench repository for it, which keeps every replacement in its history.
 
 ### 12. Relation to the Benchmark Results Page
 
@@ -542,14 +546,7 @@ two captures never appear together unlabelled.
 
 ## Open Questions
 
-1. **Storage of the provisional board.** (a) A GitHub pre-release of the bench repository whose assets each capture
-   replaces: free, public, reached with the release tooling and credentials the harness already uses; replacing an
-   asset is a delete and an upload, so a build can meet a half-replaced board, which the manifest (uploaded last and
-   checked by every build) turns into a failed build to retry, not wrong numbers. (b) A Cloudflare R2 bucket, which
-   the site's host offers: object writes are atomic and the free tier covers the size, but it adds a second account
-   and credential to the pipeline and a store outside the repositories' visibility. (c) A branch of the bench
-   repository: rejected, since every replacement stays in its history. Kept boards stay GitHub releases in every
-   option. **Recommendation: (a)**, with (b) as the change to make if half-replaced boards fail builds in practice.
+No open questions remain.
 
 ## Limitations
 
