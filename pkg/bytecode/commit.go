@@ -293,12 +293,16 @@ func anchored(under, held []uint64) bool {
 	return false
 }
 
-// readerCommit reports an unguarded commit of a reader parse: a COMMIT, or a CALL or CALLJUMP of a
-// committed call.
+// readerCommit reports an unguarded commit of a reader parse: a COMMIT, a SCANCLASSCOMMIT that
+// compares its count with no minimum and no threshold, whose first commit point needs one
+// character, or a CALL or CALLJUMP of a committed call.
 func readerCommit(in *FlowInstr) bool {
 	switch in.Op {
 	case FlowCommit:
 		return true
+	case FlowScanClassCommit:
+		x, ok := in.Imm.(FlowScanCommitOf)
+		return ok && x.Min == 0 && x.Site == 0
 	case FlowCall, FlowCallJump:
 		c, ok := in.Imm.(FlowCallOf)
 		return ok && c.Commit
@@ -307,14 +311,14 @@ func readerCommit(in *FlowInstr) bool {
 }
 
 // UnguardedCommit returns the first instruction of f, in instruction order, that is a guarded
-// commit (COMMITIF, CALLIF or CALLJUMPIF) whose guard register a MINREACHED or MINREACHEDAND did not
-// write last on every path to it. ok is false if there is none. A loaded module has no such
+// commit (COMMITIF, SCANCLASSCOMMITIF, CALLIF or CALLJUMPIF) whose guard register a MINREACHED or
+// MINREACHEDAND did not write last on every path to it. ok is false if there is none. A loaded module has no such
 // instruction (ValidateModule). That the guard is false wherever a repetition on the path has not
 // reached its minimum is not checked: a module whose guard is wrong is answered by the floor of the
 // parse at run time, with the error of invalid bytecode.
 func (f *Flow) UnguardedCommit() (pc int, ok bool) {
 	return f.notWrittenBy(func(op FlowOp) bool {
-		return op == FlowCommitIf || op == FlowCallIf || op == FlowCallJumpIf
+		return op == FlowCommitIf || op == FlowScanClassCommitIf || op == FlowCallIf || op == FlowCallJumpIf
 	}, func(op FlowOp) bool { return op == FlowMinReached || op == FlowMinReachedAnd })
 }
 
@@ -328,8 +332,8 @@ func (f *Flow) UnheldRelease() (pc int, ok bool) {
 }
 
 // notWrittenBy returns the first reached instruction of f, in instruction order, whose operation
-// reads reports and whose register Args[0] an instruction whose operation writes reports did not
-// write last on every path to it.
+// reads reports and whose guard register, Args[4] of a SCANCLASSCOMMITIF and Args[0] of the others,
+// an instruction whose operation writes reports did not write last on every path to it.
 func (f *Flow) notWrittenBy(reads, writes func(FlowOp) bool) (pc int, ok bool) {
 	n := len(f.Code)
 	if !slices.ContainsFunc(f.Code, func(in FlowInstr) bool { return reads(in.Op) }) {
@@ -390,7 +394,11 @@ func (f *Flow) notWrittenBy(reads, writes func(FlowOp) bool) (pc int, ok bool) {
 			continue
 		}
 		w := written[pc*words : (pc+1)*words]
-		if g := in.Args[0]; w[g/64]&(1<<(g%64)) == 0 {
+		g := in.Args[0]
+		if in.Op == FlowScanClassCommitIf {
+			g = in.Args[4] // the guard of the repetitions around the scan
+		}
+		if w[g/64]&(1<<(g%64)) == 0 {
 			return pc, true
 		}
 	}
