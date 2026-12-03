@@ -142,6 +142,11 @@ func (p *Parser) walksMemo() bool { return BudgetControlsEnabled && p.Control !=
 // hashes entries that counted calls stored. The walk drops the entries that lag behind too many edits
 // (lagged) before it compares anything with them.
 func (p *Parser) MemoGet(k MemoKey) (*MemoEntry, bool) {
+	if k.Pos < p.CommitPoint {
+		if e, found, table := p.memoBelow(k); !table {
+			return e, found
+		}
+	}
 	if !p.walksMemo() {
 		return p.Memo.Get(k)
 	}
@@ -195,6 +200,11 @@ func (p *Parser) hashMemoKey(rule, min int32, silent bool, env []any) uint64 {
 // counted, and its walk of the chain at the position costs what MemoGet's walk does. Growing the table
 // charges nothing either.
 func (p *Parser) MemoPut(k MemoKey, e *MemoEntry) *MemoEntry {
+	if k.Pos < p.CommitPoint {
+		if x, table := p.memoPutBelow(k, e); !table {
+			return x
+		}
+	}
 	if !p.walksMemo() {
 		return p.Memo.put(k, e, p)
 	}

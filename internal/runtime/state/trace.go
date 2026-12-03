@@ -81,19 +81,30 @@ type Tracer struct {
 
 // LineCol returns the 1-based line and column of the position pos. In a stream parse, it returns
 // 0, 0 for a position (other than 0) in input that has been discarded or not read yet: keeping
-// the line starts of discarded input would make the memory of a stream grow with its length.
+// the line starts of discarded input would make the memory of a stream grow with its length. An
+// observed reader parse keeps the line starts of the input that it drops (Input.keepLines), so its
+// lines and columns stay exact.
 func (t *Tracer) LineCol(pos int) (line, col int) {
 	switch {
 	case pos == 0:
 		return 1, 1
-	case pos < t.p.Base || pos > t.p.Loaded():
+	case pos > t.p.Loaded():
+		return 0, 0
+	case t.p.anchored != nil:
+		return t.p.tracedLineCol(pos)
+	case pos < t.p.Base:
 		return 0, 0
 	}
 	return t.p.lineCol(pos)
 }
 
-// Text returns the input [start, end); a stream parse cuts it at the last commit point, as text does.
+// Text returns the input [start, end); a stream parse cuts it at the last commit point, as text does,
+// and a reader parse answers a range that begins below its floor, whose input it has dropped, as
+// empty.
 func (t *Tracer) Text(start, end int) string {
+	if t.p.anchored != nil && start < t.p.Floor {
+		return ""
+	}
 	return t.p.Text(start, end)
 }
 
