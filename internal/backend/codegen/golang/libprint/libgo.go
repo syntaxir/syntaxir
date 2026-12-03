@@ -85,7 +85,7 @@ var goSpecs = []goSpec{
 	// the Flow operations of the same names (flow.resumeStart and the others).
 	{fn: "runStart", on: goRunOn, name: "runStart"},
 	{fn: "runMore", on: goRunOn, name: "ResumeMore"},
-	{fn: "runReuse", on: goRunOn, name: "runReuse"},
+	{fn: "runReplay", on: goRunOn, name: "runReplay"},
 	{fn: "runPrefix", on: goRunOn, name: "runPrefix"},
 	{fn: "runResync", on: goRunOn, name: "runResync"},
 	{fn: "runTail", on: goRunOn, name: "runTail"},
@@ -96,7 +96,7 @@ var goSpecs = []goSpec{
 	// The same in the typed library, whose typed Document parses resume the runs of the typed rules.
 	{fn: "runStart", typed: true, on: goRunOn, name: "runStart"},
 	{fn: "runMore", typed: true, on: goRunOn, name: "ResumeMore"},
-	{fn: "runReuse", typed: true, on: goRunOn, name: "runReuse"},
+	{fn: "runReplay", typed: true, on: goRunOn, name: "runReplay"},
 	{fn: "runPrefix", typed: true, on: goRunOn, name: "runPrefix"},
 	{fn: "runResync", typed: true, on: goRunOn, name: "runResync"},
 	{fn: "runTail", typed: true, on: goRunOn, name: "runTail"},
@@ -852,7 +852,7 @@ func goRunOp(callee string, a []string, typed bool) (string, bool) {
 			return a[0] + "." + field + " = " + a[1], true
 		}
 	}
-	elem := map[string]string{"oldStart": "start", "oldEnd": "end", "oldFrom": "from", "oldExamined": "examined", "oldFar": "far", "oldKept": "exp"}
+	elem := map[string]string{"oldStart": "start", "oldEnd": "end"}
 	if f, ok := elem[name]; ok {
 		return a[0] + ".oldAt(" + a[1] + ")." + f, true
 	}
@@ -861,6 +861,16 @@ func goRunOp(callee string, a []string, typed bool) (string, bool) {
 		return a[0] + ".oldSeek(" + a[1] + ", " + a[2] + ")", true
 	case "oldBar":
 		return a[0] + ".oldBar(" + a[1] + ", " + a[2] + ")", true
+	case "oldPast":
+		return a[0] + ".oldPast(" + a[1] + ", " + a[2] + ")", true
+	case "spanExamined":
+		return a[0] + ".spanSummary(" + a[1] + ", " + a[2] + ").Examined", true
+	case "spanFrom":
+		return a[0] + ".spanSummary(" + a[1] + ", " + a[2] + ").From", true
+	case "spanFar":
+		return a[0] + ".spanSummary(" + a[1] + ", " + a[2] + ").Far", true
+	case "spanKept":
+		return a[0] + ".spanSummary(" + a[1] + ", " + a[2] + ").Exp", true
 	case "init":
 		return "p.runInit(" + strings.Join(a, ", ") + ")", true
 	case "takeHere":
@@ -874,10 +884,12 @@ func goRunOp(callee string, a []string, typed bool) (string, bool) {
 		return "p.runTakeLast(" + strings.Join(a, ", ") + ")", true
 	case "oldCount":
 		return a[0] + ".old.Len()", true
-	case "take":
-		return "p.runTake(" + strings.Join(a, ", ") + ")", true
+	case "takeSpan":
+		return "p.runTakeSpan(" + strings.Join(a, ", ") + ")", true
+	case "handOut":
+		return a[0] + ".handOut()", true
 	case "resumed":
-		return "p.Document.stats.Reused++\np.Document.stats.Resumed++", true
+		return "p.Document.stats.Reused += " + a[0] + "\np.Document.stats.Resumed += " + a[0], true
 	case "add":
 		return "p.runAdd(" + strings.Join(a, ", ") + ")", true
 	case "clean":

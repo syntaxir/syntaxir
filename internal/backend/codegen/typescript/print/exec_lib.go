@@ -53,7 +53,7 @@ var tsSpecs = []struct {
 	// runBegin and runEnd take other names, since runBegin is the walk of a run site.
 	{fn: "runStart", on: tsRunOn, name: "runStart", target: tsDocClass},
 	{fn: "runMore", on: tsRunOn, name: "runMore", target: tsDocClass},
-	{fn: "runReuse", on: tsRunOn, name: "runReuse", target: tsDocClass},
+	{fn: "runReplay", on: tsRunOn, name: "runReplay", target: tsDocClass},
 	{fn: "runPrefix", on: tsRunOn, name: "runPrefix", target: tsDocClass},
 	{fn: "runResync", on: tsRunOn, name: "runResync", target: tsDocClass},
 	{fn: "runTail", on: tsRunOn, name: "runTail", target: tsDocClass},
@@ -1239,7 +1239,7 @@ func tsRunOp(callee string, a []string) (string, bool) {
 			return a[0] + "." + f.Name + " = " + a[1], true
 		}
 	}
-	elem := map[string]string{"oldStart": "start", "oldEnd": "end", "oldFrom": "from", "oldExamined": "examined", "oldFar": "far", "oldKept": "exp"}
+	elem := map[string]string{"oldStart": "start", "oldEnd": "end"}
 	if f, ok := elem[name]; ok {
 		return a[0] + ".old[" + a[1] + "]!." + f, true
 	}
@@ -1258,10 +1258,22 @@ func tsRunOp(callee string, a []string) (string, bool) {
 		return "this.runOldSeek(" + strings.Join(a, ", ") + ")", true
 	case "oldBar":
 		return "this.runOldBar(" + strings.Join(a, ", ") + ")", true
-	case "take":
-		return "this.runTake(" + strings.Join(a, ", ") + ")", true
+	case "oldPast":
+		return "this.runOldPast(" + strings.Join(a, ", ") + ")", true
+	case "spanExamined":
+		return "this.runSpanExamined(" + strings.Join(a, ", ") + ")", true
+	case "spanFrom":
+		return "this.runSpanFrom(" + strings.Join(a, ", ") + ")", true
+	case "spanFar":
+		return "this.runSpanFar(" + strings.Join(a, ", ") + ")", true
+	case "spanKept":
+		return "this.runSpanKept(" + strings.Join(a, ", ") + ")", true
+	case "takeSpan":
+		return "this.runTakeSpan(" + strings.Join(a, ", ") + ")", true
+	case "handOut":
+		return "this.runHandOut(" + a[0] + ")", true
 	case "resumed":
-		return "this.reused++;\nthis.resumed++", true
+		return "this.reused += " + a[0] + ";\nthis.resumed += " + a[0], true
 	case "add":
 		return "this.runAdd(" + strings.Join(a, ", ") + ")", true
 	case "clean":

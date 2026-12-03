@@ -539,9 +539,16 @@ most once, so a merge does at most one plus the number of distinct expected
 items of the grammar for each item it merges. The operations take:
 
 - starting the run, and starting the evaluation of an iteration: nothing;
-- each attempt to reuse the next recorded iteration: one step, and when it
-  reuses one, the merge of its expected items, and, for an iteration after the
-  edit, the move of its value;
+- reusing recorded iterations: the iterations before the edit that examined
+  only input before it, and the iterations after the edit that follow the one
+  where the run is back in step, are each replayed in spans. A span is one step
+  and the merge of the expected items that its iterations recorded at their
+  farthest position, once for the span and not for each iteration; the summary
+  that the record keeps of each part of it gives the greatest examined input,
+  the least start of it and those items without a step for each iteration. A
+  span that the edit moves is replayed in blocks of at most 256 iterations, one
+  step and one merge for each block, and the move of the values of its
+  iterations;
 - ending an evaluated iteration: the merge of its expected items, and, when it
   matched, at most two steps for each expected item that it records (it
   compares them with the last set of expected items that the parse kept and
@@ -563,8 +570,8 @@ items of the grammar for each item it merges. The operations take:
 - recording the run when it ends: one step for each iteration, and nothing for a
   run too short to record.
 
-A reuse, and the search and the check of the look for an iteration after the
-edit, each count as a step toward the interval at which the parse observes its
+Each step of a replay, and the search and the check of the look for an iteration
+after the edit, counts toward the interval at which the parse observes its
 context and its memory limit ([Checks and
 Interruptions](parsing.md#checks-and-interruptions)), as a unit does,
 without charging it.

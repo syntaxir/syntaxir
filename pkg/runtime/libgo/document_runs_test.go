@@ -200,6 +200,7 @@ type countingContext struct {
 	context.Context
 	armed           bool
 	calls, cancelAt int
+	observe         func() // called at each observation
 }
 
 func (c *countingContext) Done() <-chan struct{} { return make(chan struct{}) }
@@ -209,16 +210,22 @@ func (c *countingContext) Err() error {
 		return nil
 	}
 	c.calls++
+	if c.observe != nil {
+		c.observe()
+	}
 	if c.cancelAt != 0 && c.calls >= c.cancelAt {
 		return context.Canceled
 	}
 	return nil
 }
 
-// A resumed run counts no unit, but each reused element is a step at which the parse observes its
-// context (budget.poll): a cancellation ends a parse that only reuses the prefix of a long run, within
-// an interval of elements, and not only at the checks at the start and the end of the parse, although
-// the reused elements do not advance the counter.
+// replayBlock is the number of moved elements that a replay takes in one step (exec.ReplayBlock).
+const replayBlock = 256
+
+// A resumed run counts no unit, but each step of its replay is a step at which the parse observes its
+// context (budget.poll): a cancellation ends a parse that only replays a long run, within an interval of
+// steps, and not only at the checks at the start and the end of the parse. A span that no edit moved is
+// one step; the elements that an edit moved are replayed in blocks of replayBlock, one step each.
 func TestDocumentResumedRunObservesCancellation(t *testing.T) {
 	// The preparation of the input observes the context too: count only the observations of the
 	// parse of main.
@@ -228,16 +235,19 @@ func TestDocumentResumedRunObservesCancellation(t *testing.T) {
 			ctx.armed = true
 		}
 	})
-	n := 20 * int(budgetCheckInterval)
+	n := (int(budgetCheckInterval) + 64) * replayBlock
 	d := testDocumentState(main, strings.Repeat("a;", n), sxirinput.CodePoints)
 	if _, err := d.parse(parseOptions{unit: sxirinput.CodePoints, maxDepth: defaultMaxDepth}); err != nil {
 		t.Fatal(err)
 	}
-	if err := d.edit(2*n, 2*n, "b;"); err != nil {
+	if err := d.edit(0, 0, "b;"); err != nil {
 		t.Fatal(err)
 	}
-	// A parse that reuses the prefix polls the context about once each interval of reused elements.
-	ctx = &countingContext{Context: context.Background()}
+	// A parse that replays the moved elements polls the context about once each interval of blocks.
+	// A parse that replays the moved elements polls the context about once each interval of blocks, so
+	// some observation falls inside the replay.
+	var seen []int
+	ctx = &countingContext{Context: context.Background(), observe: func() { seen = append(seen, d.stats.Resumed) }}
 	o := parseOptions{unit: sxirinput.CodePoints, maxDepth: defaultMaxDepth, context: ctx, controls: true}
 	if _, err := d.parse(o); err != nil {
 		t.Fatal(err)
@@ -245,20 +255,26 @@ func TestDocumentResumedRunObservesCancellation(t *testing.T) {
 	if d.stats.Resumed < n-1 {
 		t.Fatalf("resumed %d of %d elements", d.stats.Resumed, n)
 	}
-	if ctx.calls < n/int(budgetCheckInterval) {
-		t.Fatalf("the context was observed %d times over %d resumed elements", ctx.calls, d.stats.Resumed)
+	inside := 0
+	for i, r := range seen {
+		if r > 0 && r < n {
+			inside = i + 1
+		}
 	}
-	// The same parse with a context that is canceled at its fourth observation in main ends with the
-	// cancellation, before the end of the reused prefix.
-	if err := d.edit(2*n, 2*n+2, ""); err != nil {
+	if inside == 0 || len(seen) < n/replayBlock/int(budgetCheckInterval) {
+		t.Fatalf("the context was observed at %v resumed elements of %d: none inside the replay", seen, d.stats.Resumed)
+	}
+	// The same parse with a context that is canceled at that observation ends with the cancellation, before
+	// the end of the moved elements.
+	if err := d.edit(0, 0, "c;"); err != nil {
 		t.Fatal(err)
 	}
-	ctx = &countingContext{Context: context.Background(), cancelAt: 4}
+	ctx = &countingContext{Context: context.Background(), cancelAt: inside}
 	o.context = ctx
 	if _, err := d.parse(o); !errors.Is(err, context.Canceled) {
 		t.Fatalf("canceled parse = %v", err)
 	}
-	if ctx.calls != 4 {
-		t.Fatalf("the parse went on after the cancellation: %d observations", ctx.calls)
+	if ctx.calls != inside {
+		t.Fatalf("the parse went on after the cancellation: %d observations, want %d", ctx.calls, inside)
 	}
 }

@@ -261,6 +261,46 @@ func (p Parts[E, X]) Window(i int) (win []E, base int, owned bool) {
 	return win, base, true
 }
 
+// Range returns the summary of the n elements of p from the index from, with the shifts of the parts
+// above them applied, reading only the nodes on the two paths to the ends of the range and the summaries
+// of the nodes between them. It panics unless 0 <= from and from+n <= Len().
+func (p Parts[E, X]) Range(from, n int) PartSummary[X] {
+	if from < 0 || n < 0 || from+n > p.Len() {
+		panic("valueimpl: parts range out of range")
+	}
+	if n == 0 {
+		return PartSummary[X]{}
+	}
+	return rangePart(p.top.node, p.top.offset, from, from+n)
+}
+
+// rangePart returns the summary of the elements [lo, hi) of the node n, 0 <= lo < hi <= its element
+// count, moved by shift.
+func rangePart[E PartElem[E, X], X comparable](n *partNode[E, X], shift, lo, hi int) PartSummary[X] {
+	if lo == 0 && hi == n.sum.Count {
+		return n.sum.Shifted(shift)
+	}
+	var sum PartSummary[X]
+	if n.kids == nil {
+		for _, e := range n.elems[lo:hi] {
+			sum = sum.Then(e.Summarize())
+		}
+		return sum.Shifted(shift)
+	}
+	base := 0
+	for _, k := range n.kids {
+		end := base + k.sum.Count
+		if end > lo && base < hi {
+			sum = sum.Then(rangePart(k.node, shift+k.offset, max(lo-base, 0), min(hi-base, k.sum.Count)))
+		}
+		base = end
+		if base >= hi {
+			break
+		}
+	}
+	return sum
+}
+
 // Shift returns p with every position of every element moved by delta, in constant time.
 func (p Parts[E, X]) Shift(delta int) Parts[E, X] {
 	if p.top.node == nil {

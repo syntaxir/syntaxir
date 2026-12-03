@@ -455,3 +455,56 @@ func TestPartsWindow(t *testing.T) {
 		}
 	}
 }
+
+// TestPartsRange checks that the summary of a range of elements is the fold of their summaries, over
+// trees built by joins and splits with shifts on parts, for every range of small trees and random
+// ranges of large ones, and that it panics outside the tree.
+func TestPartsRange(t *testing.T) {
+	rng := rand.New(rand.NewPCG(11, 12))
+	for _, size := range []int{1, 2, 15, 16, 17, 33, 64, 300, 1200} {
+		want := randElems(rng, 0, 0, size)
+		p := NewParts[pelem, int](want)
+		cut := rng.IntN(size + 1)
+		l, r := p.Split(cut)
+		r = r.Shift(-4)
+		mixed := slices.Clone(want)
+		for i := cut; i < len(mixed); i++ {
+			mixed[i] = mixed[i].Shifted(-4)
+		}
+		for _, tree := range []struct {
+			p    ptree
+			want []pelem
+		}{{p, want}, {JoinParts(l, r), mixed}} {
+			ranges := [][2]int{{0, len(tree.want)}, {0, 0}, {len(tree.want), 0}}
+			if len(tree.want) <= 40 {
+				for from := 0; from <= len(tree.want); from++ {
+					for n := 0; from+n <= len(tree.want); n++ {
+						ranges = append(ranges, [2]int{from, n})
+					}
+				}
+			} else {
+				for range 400 {
+					from := rng.IntN(len(tree.want))
+					ranges = append(ranges, [2]int{from, rng.IntN(len(tree.want) - from + 1)})
+				}
+			}
+			for _, rg := range ranges {
+				got := tree.p.Range(rg[0], rg[1])
+				if want := modelSummary(tree.want[rg[0] : rg[0]+rg[1]]); !sumEqual(got, want) {
+					t.Fatalf("size %d: Range(%d, %d) = %+v, want %+v", size, rg[0], rg[1], got, want)
+				}
+			}
+		}
+	}
+	p := NewParts[pelem, int](randElems(rng, 0, 0, 20))
+	for _, bad := range [][2]int{{-1, 1}, {0, 21}, {20, 1}, {3, -1}} {
+		func() {
+			defer func() {
+				if recover() == nil {
+					t.Fatalf("Range(%d, %d) did not panic", bad[0], bad[1])
+				}
+			}()
+			p.Range(bad[0], bad[1])
+		}()
+	}
+}

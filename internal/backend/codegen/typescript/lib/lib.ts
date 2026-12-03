@@ -1868,6 +1868,12 @@ export class RunState {
   k = 0;
   j = -1;
   t = 0;
+  // pending is the number of elements that a replay queued and runHandOut has not returned.
+  pending = 0;
+  // The elements that a replay queued are old[out:out+pending], or, when the edit moved them (outMoved),
+  // tail[out:out+pending].
+  out = 0;
+  outMoved = false;
   // The search for the old element to resync at resumes at seek; the run resyncs at none before
   // barred (runResync).
   seek = 0;
@@ -1879,10 +1885,13 @@ export class RunState {
   markBase = 0;
   site = 0;
   start = 0;
-  // old is the run that this one takes over, updated in place.
+  // old is the run that this one takes over, which the run does not change.
   old: RunElem[] = [];
   mid: RunElem[] = [];
   post: RunElem[] = [];
+  // tail holds the elements of old[j:j+t] as the run took them, moved by the edit (runTakeSpan), which
+  // are the elements of the record after mid.
+  tail: RunElem[] = [];
   rec0 = 0;
   seedReads0 = 0;
   // reached0 is the insertion sites reached at the start (MissingState.reached).
@@ -8259,6 +8268,7 @@ export class DocumentParser extends TrackedParser {
     r.old = noRunElems;
     r.mid.length = 0;
     r.post.length = 0;
+    r.tail.length = 0;
     this.freeRuns.push(r);
   }
 
@@ -8278,6 +8288,9 @@ export class DocumentParser extends TrackedParser {
     r.k = 0;
     r.j = -1;
     r.t = 0;
+    r.pending = 0;
+    r.out = 0;
+    r.outMoved = false;
     r.seek = 0;
     r.barred = 0;
     r.elemStart = 0;
@@ -8290,6 +8303,7 @@ export class DocumentParser extends TrackedParser {
     r.old = noRunElems;
     r.mid.length = 0;
     r.post.length = 0;
+    r.tail.length = 0;
     r.rec0 = this.recovered.length;
     r.seedReads0 = this.seedReads;
     r.reached0 = this.missingReached();
@@ -8330,21 +8344,91 @@ export class DocumentParser extends TrackedParser {
     return -1;
   }
 
-  // runTake is run.take: it moves the old element i of r by shift. The value moves in a copy, as a
-  // memo entry's does (documentMove), since it may be part of a result already returned; the copy needs
-  // no generation gen of the value's positions.
-  runTake(r: RunState, i: number, shift: number, gen: number): Node | null {
-    void gen;
-    const el = r.old[i]!;
-    if (shift !== 0) {
-      el.v = this.moveRunValue(el.v, shift);
-      el.start += shift;
-      el.end += shift;
-      el.from += shift;
-      el.examined += shift;
-      el.far += shift;
+  // runOldPast is run.oldPast: the index of the first old element of r from index from on that examined
+  // input at or after limit (its examined end is above limit), or the number of old elements when none did.
+  runOldPast(r: RunState, from: number, limit: number): number {
+    let i = from;
+    while (i < r.old.length && r.old[i]!.examined <= limit) i++;
+    return i;
+  }
+
+  // runSpanExamined is run.spanExamined: the greatest end of the input that the n old elements of r from
+  // i examined.
+  runSpanExamined(r: RunState, i: number, n: number): number {
+    let x = r.old[i]!.examined;
+    for (let j = i + 1; j < i + n; j++) x = Math.max(x, r.old[j]!.examined);
+    return x;
+  }
+
+  // runSpanFrom is run.spanFrom: the least start of the input that the n old elements of r from i
+  // examined.
+  runSpanFrom(r: RunState, i: number, n: number): number {
+    let x = r.old[i]!.from;
+    for (let j = i + 1; j < i + n; j++) x = Math.min(x, r.old[j]!.from);
+    return x;
+  }
+
+  // runSpanFar is run.spanFar: the greatest position at which one of the n old elements of r from i
+  // recorded expectations, meaningful only when runSpanKept holds some.
+  runSpanFar(r: RunState, i: number, n: number): number {
+    let far = 0;
+    let any = false;
+    for (let j = i; j < i + n; j++) {
+      const e = r.old[j]!;
+      if (e.exp.length > 0 && (!any || e.far > far)) {
+        far = e.far;
+        any = true;
+      }
     }
-    return el.v;
+    return far;
+  }
+
+  // runSpanKept is run.spanKept: the expectations that the n old elements of r from i recorded at
+  // runSpanFar, each once, in the order the elements recorded them.
+  runSpanKept(r: RunState, i: number, n: number): number[] {
+    const far = this.runSpanFar(r, i, n);
+    let out: number[] = [];
+    let count = 0;
+    for (let j = i; j < i + n; j++) {
+      const e = r.old[j]!;
+      if (e.exp.length === 0 || e.far !== far) continue;
+      if (count++ === 0) {
+        out = e.exp;
+        continue;
+      }
+      if (out === e.exp) continue;
+      for (const x of e.exp) {
+        if (!out.includes(x)) out = out.concat(x);
+      }
+    }
+    return out;
+  }
+
+  // runTakeSpan is run.takeSpan: it queues the n old elements of r from i, moved by shift. A value moves
+  // in a copy, as a memo entry's does (documentMove), since it may be part of a result already returned;
+  // the copy needs no generation gen of the value's positions. Elements that an edit moved are copies,
+  // collected in r.tail; the old run is not changed.
+  runTakeSpan(r: RunState, i: number, n: number, shift: number, gen: number): void {
+    void gen;
+    if (r.pending === 0) {
+      r.out = shift !== 0 ? r.tail.length : i;
+      r.outMoved = shift !== 0;
+    }
+    if (shift !== 0) {
+      for (let x = i; x < i + n; x++) {
+        const e = r.old[x]!;
+        r.tail.push({ start: e.start + shift, end: e.end + shift, from: e.from + shift, examined: e.examined + shift, far: e.far + shift, exp: e.exp, v: this.moveRunValue(e.v, shift) });
+      }
+    }
+    r.pending += n;
+  }
+
+  // runHandOut is run.handOut.
+  runHandOut(r: RunState): Node | null {
+    const v = r.outMoved ? r.tail[r.out]!.v : r.old[r.out]!.v;
+    r.out++;
+    r.pending--;
+    return v;
   }
 
   // moveRunValue returns a copy of the value v of a recorded element moved by shift. Moving it is work
@@ -8376,7 +8460,7 @@ export class DocumentParser extends TrackedParser {
 
   // runRecord is run.record.
   runRecord(r: RunState): void {
-    const elems = r.j < 0 ? r.old.slice(0, r.k).concat(r.mid) : r.old.slice(0, r.k).concat(r.mid, r.old.slice(r.j, r.j + r.t), r.post);
+    const elems = r.j < 0 ? r.old.slice(0, r.k).concat(r.mid) : r.old.slice(0, r.k).concat(r.mid, r.editDelta !== 0 ? r.tail : r.old.slice(r.j, r.j + r.t), r.post);
     this.alloc(objectBytes(2) + arrayBytes(elems.length));
     let t = this.runs.get(r.site);
     if (t === undefined) {
@@ -8388,7 +8472,7 @@ export class DocumentParser extends TrackedParser {
 
   // The methods of the runs printed from Exec IR (internal/ir/code/exec/compose): runStart finds the
   // record that a run takes over, runMore tells whether it may take another element, runNext reuses
-  // the next old element (runPrefix, runResync, runTail and runReuse), runElemBegin and runElemEnd
+  // the next old element (runPrefix, runResync, runTail and runReplay), runElemBegin and runElemEnd
   // (runBegin and runEnd) bracket an element that the parse evaluates, and runFinish records the run.
   runStart(r: RunState, site: number, min: number, max: number, shiftable: boolean): void {
     throw new Error("the printed method replaces this one");
@@ -8398,11 +8482,11 @@ export class DocumentParser extends TrackedParser {
     throw new Error("the printed method replaces this one");
   }
 
-  runReuse(r: RunState, i: number, shift: number, gen: number): Node | null {
+  runReplay(r: RunState, i: number, n: number, shift: number, gen: number): void {
     throw new Error("the printed method replaces this one");
   }
 
-  runPrefix(r: RunState): R {
+  runPrefix(r: RunState): boolean {
     throw new Error("the printed method replaces this one");
   }
 
@@ -8410,7 +8494,7 @@ export class DocumentParser extends TrackedParser {
     throw new Error("the printed method replaces this one");
   }
 
-  runTail(r: RunState): R {
+  runTail(r: RunState): boolean {
     throw new Error("the printed method replaces this one");
   }
 

@@ -121,6 +121,7 @@ func RunFields() []RunField {
 		f("k", code.TInt, "The number of old elements before the edit that the run reused."),
 		f("j", code.TInt, "The index of the first old element after the edit that the run reuses, or -1 before the run is back in step."),
 		f("t", code.TInt, "The number of old elements from j on that the run reused."),
+		f("pending", code.TInt, "The number of reused elements that the run replayed and has not yet handed to the repetition (run.handOut)."),
 		f("seek", code.TInt, "The old element at which the search for the old element after the edit that the run resyncs at resumes (runResync)."),
 		f("barred", code.TInt, "The number of old elements that the run cannot resync at: one past the last old element that the scan found to examine input before the end of the edit (runResync)."),
 		f("elemStart", code.TInt, "Where the element being evaluated started."),
@@ -173,11 +174,9 @@ if that parse recorded it when the Document had had gen edits, removes it from t
 and reports whether it did.`})
 	host(&code.Op{Name: "run.oldCount", Params: []code.Param{r}, Results: []code.Type{code.TInt},
 		Contract: `Returns the number of elements of the old run of r, 0 if it has none.`})
-	for _, a := range [][2]string{{"run.oldStart", "where it started"}, {"run.oldEnd", "where it ended"},
-		{"run.oldFrom", "the start of the input it examined"}, {"run.oldExamined", "the end of the input it examined, exclusive"},
-		{"run.oldFar", "the position of the expectations it recorded"}} {
+	for _, a := range [][2]string{{"run.oldStart", "where it started"}, {"run.oldEnd", "where it ended"}} {
 		host(&code.Op{Name: a[0], Params: []code.Param{r, i}, Results: []code.Type{code.TInt},
-			Requires: `0 <= i < run.oldCount(r).`, Contract: `Returns, for the old element i of r, ` + a[1] + `, as of the edits that r took up to now.`})
+			Requires: `0 <= i < run.oldCount(r).`, Contract: `Returns, for the old element i of r, ` + a[1] + `, as the parse that recorded it saw it, before any move by an edit.`})
 	}
 	host(&code.Op{Name: "run.oldSeek", Params: []code.Param{r, code.P("from", code.TInt), code.P("at", code.TInt)}, Results: []code.Type{code.TInt},
 		Requires: `0 <= from <= run.oldCount(r).`,
@@ -187,16 +186,38 @@ run.oldCount(r) when none does. The starts of the old elements increase.`})
 		Requires: `0 <= from <= run.oldCount(r).`,
 		Contract: `Returns the index of the first old element of r from the index from on that examined input before limit (the
 start of its examined input is below limit), or -1 when none did.`})
-	host(&code.Op{Name: "run.oldKept", Params: []code.Param{r, i}, Results: []code.Type{code.THandle(Kept)},
-		Requires: `0 <= i < run.oldCount(r).`, Contract: `Returns the expectations that the old element i of r recorded at run.oldFar(r, i).`})
-	host(&code.Op{Name: "run.take", Params: []code.Param{r, i, code.P("shift", code.TInt), code.P("gen", code.TInt)},
-		Results: []code.Type{value}, Reads: []string{Runs, Host}, Writes: []string{Runs},
-		Requires: `0 <= i < run.oldCount(r); shift is 0 unless r is shiftable.`,
-		Contract: `Moves the old element i of r by shift: its positions, examined input and far position, and the nodes of
-its value, which the parse that recorded it made when the Document had had gen edits (doc.move). Returns
-its value. With shift 0 it changes nothing.`})
-	host(&code.Op{Name: "run.resumed", Writes: []string{Runs},
-		Contract: `Counts an element that the parse reused from a run, in the statistics of the Document (as doc.reused)
+	host(&code.Op{Name: "run.oldPast", Params: []code.Param{r, code.P("from", code.TInt), code.P("limit", code.TInt)}, Results: []code.Type{code.TInt},
+		Requires: `0 <= from <= run.oldCount(r).`,
+		Contract: `Returns the index of the first old element of r from the index from on that examined input at or after
+limit (the end of its examined input, exclusive, is above limit), or run.oldCount(r) when none did.`})
+	span := []code.Param{r, i, code.P("n", code.TInt)}
+	for _, a := range [][2]string{{"run.spanExamined", "the greatest end of the input they examined, exclusive"},
+		{"run.spanFrom", "the least start of the input they examined"},
+		{"run.spanFar", "the greatest position at which one of them recorded expectations, meaningful only when run.spanKept holds some"}} {
+		host(&code.Op{Name: a[0], Params: span, Results: []code.Type{code.TInt},
+			Requires: `0 < n; 0 <= i; i + n <= run.oldCount(r).`,
+			Contract: `Returns, for the n old elements of r from i, ` + a[1] + `, as the parse that recorded them saw them, before any move by an edit.`})
+	}
+	host(&code.Op{Name: "run.spanKept", Params: span, Results: []code.Type{code.THandle(Kept)},
+		Requires: `0 < n; 0 <= i; i + n <= run.oldCount(r).`,
+		Contract: `Returns the expectations that the n old elements of r from i recorded at run.spanFar(r, i, n): those of each of
+them that recorded them there, each once, in the order the elements recorded them.`})
+	host(&code.Op{Name: "run.takeSpan", Params: []code.Param{r, i, code.P("n", code.TInt), code.P("shift", code.TInt), code.P("gen", code.TInt)},
+		Reads: []string{Runs, Host}, Writes: []string{Runs}, NoReturn: true,
+		Requires: `0 < n; 0 <= i; i + n <= run.oldCount(r); shift is 0 unless r is shiftable.`,
+		Contract: `Takes the n old elements of r from i, moved by shift: their positions, examined input and far position, and
+the nodes of their values, which the parse that recorded them made when the Document had had gen edits
+(doc.move). It adds n to run.pending(r), so that run.handOut returns their values after those it holds
+already. With shift 0 it changes nothing else. It charges no unit. In the default build it observes nothing: the step of the span (one for an unmoved
+span, one for each block of ReplayBlock moved elements) is the budget.poll that runReplay performs before the call.
+It may end the parse only in the reference build of optimization R190, which observes the context once for each
+element after the first, as the per-element replay did.`})
+	host(&code.Op{Name: "run.handOut", Params: []code.Param{r}, Results: []code.Type{value}, Reads: []string{Runs}, Writes: []string{Runs},
+		Requires: `0 < run.pending(r).`,
+		Contract: `Returns the value of the next of the elements that run.takeSpan took and this operation has not returned, and
+subtracts 1 from run.pending(r).`})
+	host(&code.Op{Name: "run.resumed", Params: []code.Param{code.P("n", code.TInt)}, Writes: []string{Runs},
+		Contract: `Counts n elements that the parse reused from a run, in the statistics of the Document (as doc.reused)
 and in its count of resumed elements.`})
 	host(&code.Op{Name: "run.add", Writes: []string{Runs},
 		Params: []code.Param{r, code.P("after", code.TBool), code.P("start", code.TInt), code.P("end", code.TInt), code.P("from", code.TInt),
@@ -224,6 +245,11 @@ after them all.`})
 			Writes: []string{Runs}, Contract: `Sets the field ` + f.Name + ` of the run r to x.`})
 	}
 }
+
+// ReplayBlock is the number of reused elements that a run replays in one step when an edit moved them
+// (runReplay): moving the value of an element is work in its size, so the replay observes a cancellation
+// after each block instead of once for all. A run that no edit moved replays all its elements in one step.
+const ReplayBlock = 256
 
 // PendingEditLimit is the number of edits that a memo entry may lag behind when a lookup finds it. A
 // lookup applies the edits it does not account for to the entry, one step for each; past this limit

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"syntaxir.dev/sxir/internal/ir/code/exec"
 	. "syntaxir.dev/sxir/internal/runtime/engine"
 	"syntaxir.dev/sxir/internal/runtime/state"
 )
@@ -19,7 +20,15 @@ rule line = [a-z] #repeat(2) #atomic "\n"`)
 	budgetDocumentVariants(t, func(t *testing.T, base ParseOptions) {
 		for _, phase := range []string{"prefix", "shifted-tail"} {
 			t.Run(phase, func(t *testing.T) {
-				text := strings.Repeat("ab\n", 600)
+				// A reused span is one step of the parse, at which a cancellation is observed after an interval of
+				// steps (state.BudgetCheckInterval): the prefix is one step, and the tail is a step for each
+				// ReplayBlock elements that the edit moves. The text is long enough for the tail to take more
+				// steps than an interval, and the edit of the prefix evaluates more elements than that.
+				lines := 600
+				if phase == "shifted-tail" {
+					lines = int(state.BudgetCheckInterval+64) * exec.ReplayBlock
+				}
+				text := strings.Repeat("ab\n", lines)
 				d, err := prog.NewDocumentWith("main", text, base)
 				if err != nil {
 					t.Fatal(err)
@@ -30,7 +39,7 @@ rule line = [a-z] #repeat(2) #atomic "\n"`)
 				}
 				clone := old.Clone()
 				history := resultJSON(clone, nil)
-				start, end, replacement := 1500, 1501, "x"
+				start, end, replacement := 1500, 1501, strings.Repeat("ab\n", int(state.BudgetCheckInterval)+64)
 				if phase == "shifted-tail" {
 					start, end, replacement = 0, 0, "xy\n"
 				}
@@ -59,11 +68,14 @@ rule line = [a-z] #repeat(2) #atomic "\n"`)
 				if n != nil || !errors.Is(err, context.Canceled) {
 					t.Fatalf("node=%v error=%v", n, err)
 				}
-				if stoppedAt < 32 || stoppedAt >= 599 {
+				if stoppedAt < 32 || stoppedAt >= lines-1 {
 					t.Fatalf("canceled outside partial reuse: %d", stoppedAt)
 				}
-				if phase == "prefix" && stoppedAt >= 500 {
-					t.Fatalf("prefix was fully replayed before cancellation: %d", stoppedAt)
+				if phase == "prefix" && stoppedAt != 500 {
+					t.Fatalf("prefix was not replayed as one step before the cancellation: %d", stoppedAt)
+				}
+				if phase == "shifted-tail" && stoppedAt%exec.ReplayBlock != 0 {
+					t.Fatalf("tail was not replayed in blocks: %d", stoppedAt)
 				}
 				budgetDocumentAssertAborted(t, d)
 				if d.Text() != expectedText || d.ParseDefaults().Context != nil {

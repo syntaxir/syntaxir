@@ -3,6 +3,7 @@
 package state
 
 import (
+	"fmt"
 	"math/rand/v2"
 	"reflect"
 	"slices"
@@ -668,7 +669,7 @@ func TestRunOperationsChargeNoEvent(t *testing.T) {
 		p := docParser()
 		r := run(oldRun(2, exp), DocEdit{Start: 2, End: 3})
 		if got := events(p, func() {
-			if _, ok := p.RunPrefix(&r); !ok {
+			if !p.RunPrefix(&r) {
 				t.Fatal("the element examined only input before the edit")
 			}
 		}); got != 0 {
@@ -678,7 +679,7 @@ func TestRunOperationsChargeNoEvent(t *testing.T) {
 			t.Fatalf("replayed far %d, %d items, reused %d, resumed %d, at %d", p.Farthest, len(p.Exp)-p.ExpBase, p.Stats.Reused, p.Resumed, p.Pos)
 		}
 		if got := events(p, func() {
-			if _, ok := p.RunPrefix(&r); ok {
+			if p.RunPrefix(&r) {
 				t.Fatal("the element examined the edit")
 			}
 		}); got != 0 {
@@ -708,15 +709,18 @@ func TestRunOperationsChargeNoEvent(t *testing.T) {
 		r := run(old, p.Edits[0])
 		r.J = 0
 		if got := events(p, func() {
-			if _, ok := p.RunTail(&r); !ok {
+			if !p.RunTail(&r) {
 				t.Fatal("the element is after the edit")
 			}
 		}); got != 0 {
 			t.Fatalf("charged %d", got)
 		}
 		// The element moves to 2 through 4, so its expectations merge at 4.
-		if s := nodes.D(r.oldAt(0).V).Start; s != 2 || p.Farthest != 4 || p.Pos != 4 {
+		if s := nodes.D(r.handOut()).Start; s != 2 || p.Farthest != 4 || p.Pos != 4 {
 			t.Fatalf("the empty value is at %d, far %d, position %d", s, p.Farthest, p.Pos)
+		}
+		if s := nodes.D(r.oldAt(0).V).Start; s != 0 {
+			t.Fatalf("the take moved the old run: its value is at %d", s)
 		}
 		if len(p.Moved) != 0 || len(p.Shifts) != 0 {
 			t.Fatalf("the move left %d copies and %d shifts", len(p.Moved), len(p.Shifts))
@@ -729,7 +733,7 @@ func TestRunOperationsChargeNoEvent(t *testing.T) {
 		old[0].V = nodes.Ptr(nodes.Data{Start: 2, End: 4, Mark: 1})
 		r := run(old, p.Edits[0])
 		r.J = 0
-		if got := events(p, func() { p.RunTail(&r) }); got != 0 || nodes.D(r.oldAt(0).V).Start != 2 {
+		if got := events(p, func() { p.RunTail(&r) }); got != 0 || nodes.D(r.handOut()).Start != 2 {
 			t.Fatalf("charged %d", got)
 		}
 		// The value is current, so the take moves nothing: it does no more work of the Document than the
@@ -802,4 +806,124 @@ func costBound(model *ref.Model, op *code.Op, args []any) uint64 {
 		n += int64(term.Coef) * model.Quantity(term.Quantity, op, args)
 	}
 	return uint64(n)
+}
+
+// TestRunReplayOfASpanEqualsReplayOfItsElements holds the replay of a span of old elements to the replay of
+// them one at a time: the examined input, the start of it, the farthest failure with its expectations, the
+// position, the count, the end of the run and the statistics are those that the elements leave one by one, whether
+// the span is moved or not, shorter or longer than a block of exec.ReplayBlock moved elements, and with elements that
+// examine less far than the ones before them, record expectations at one position, or record none.
+func TestRunReplayOfASpanEqualsReplayOfItsElements(t *testing.T) {
+	t.Parallel()
+	rng := rand.New(rand.NewPCG(7, 11))
+	elems := func(n int, emptyLast bool) []RunElem {
+		out := make([]RunElem, n)
+		s := 0
+		for i := range out {
+			length := 1 + rng.IntN(4)
+			e := RunElem{Start: s, end: s + length, From: s - rng.IntN(3), examined: s + length + rng.IntN(5)}
+			if e.From < 0 {
+				e.From = 0
+			}
+			if i == n-1 && emptyLast {
+				e.end = e.Start
+				e.examined = e.Start + rng.IntN(3)
+			}
+			if rng.IntN(3) > 0 {
+				e.far = e.Start + rng.IntN(6)
+				if rng.IntN(4) == 0 {
+					e.far = s + length + 2 // a far position that repeats between elements
+				}
+				for j := 0; j < 1+rng.IntN(4); j++ {
+					e.exp = append(e.exp, ExpID(1+rng.IntN(6)))
+				}
+			}
+			out[i] = e
+			s += length
+		}
+		return out
+	}
+	type state struct {
+		hw, lw, far, pos, count, resumed, reused, pending int
+		done                                              bool
+		exp                                               string
+	}
+	snapshot := func(p *Parser, r *RunState) state {
+		return state{p.Hw, p.lw, p.Farthest, p.Pos, r.Count, p.Resumed, p.Stats.Reused, r.Pending, r.Done,
+			fmt.Sprint(p.Exp[p.ExpBase:])}
+	}
+	for _, n := range []int{1, 2, 7, 300, 3*exec.ReplayBlock + 5} {
+		for _, shift := range []int{0, 9} {
+			for _, mode := range []string{"plain", "empty last", "max"} {
+				name := fmt.Sprintf("%d elements, shift %d, %s", n, shift, mode)
+				t.Run(name, func(t *testing.T) {
+					old := elems(n, mode == "empty last")
+					mk := func() (*Parser, RunState) {
+						p := docParser()
+						p.Edits, p.Gen = []DocEdit{{Start: 0, End: 0, Delta: shift}}, 1
+						p.lw = 1 << 30
+						r := RunState{Old: NewRunParts(old), J: -1, Max: -1, Shiftable: true}
+						if mode == "max" {
+							r.Max = n - 2
+							if r.Max < 1 {
+								r.Max = 1
+							}
+						}
+						return p, r
+					}
+					take := n
+					if mode == "max" && take > n-2 && n-2 >= 1 {
+						take = n - 2
+					}
+					if mode == "max" && n < 3 {
+						take = 1
+					}
+					span, rs := mk()
+					polls := span.Control.SinceCheck
+					span.runReplay(&rs, 0, take, shift, 0)
+					// A span that no edit moved is one step at which the parse observes its context; the elements
+					// that an edit moved are one step for each block of ReplayBlock.
+					steps := 1
+					if shift != 0 {
+						steps = (take + exec.ReplayBlock - 1) / exec.ReplayBlock
+					}
+					if got := int(span.Control.SinceCheck - polls); got != steps {
+						t.Fatalf("the replay counted %d steps toward the observation interval, want %d", got, steps)
+					}
+					each, re := mk()
+					for i := 0; i < take; i++ {
+						each.runReplay(&re, i, 1, shift, 0)
+					}
+					if a, b := snapshot(span, &rs), snapshot(each, &re); a != b {
+						t.Fatalf("a span leaves %+v; its elements one at a time %+v", a, b)
+					}
+					// The model: what evaluating each element did, merged one by one with the primitives of the parse.
+					model, rm := mk()
+					for _, e := range old[:take] {
+						model.touch(e.examined + shift)
+						model.lw = min(model.lw, e.From+shift)
+						if len(e.exp) > 0 && e.far+shift >= model.Farthest {
+							model.MergeExpected(e.far+shift, e.exp)
+						}
+						model.Pos = e.end + shift
+					}
+					rm.Count, rm.Pending = take, take
+					model.Resumed, model.Stats.Reused = take, take
+					rm.Done = old[take-1].end == old[take-1].Start || rm.Max >= 0 && take >= rm.Max
+					if a, b := snapshot(span, &rs), snapshot(model, &rm); a != b {
+						t.Fatalf("a span leaves %+v; the model %+v", a, b)
+					}
+					for i := 0; i < take; i++ {
+						// Handing out is the same too: the value of the element i, moved as it is moved.
+						if (rs.handOut() == nil) != (re.handOut() == nil) {
+							t.Fatalf("element %d: the values differ", i)
+						}
+					}
+					if rs.Pending != 0 || re.Pending != 0 {
+						t.Fatalf("values left: %d, %d", rs.Pending, re.Pending)
+					}
+				})
+			}
+		}
+	}
 }

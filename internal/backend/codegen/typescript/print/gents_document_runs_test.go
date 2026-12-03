@@ -29,7 +29,7 @@ type documentRunsCase struct {
 // documentRunsCases exercise the resumption of runs: a long list edited before, inside and after its
 // elements; a run that resyncs only where an old element starts; a bounded repetition whose new
 // elements after the resumed old ones are recorded in the order of the text; and a long run whose
-// reused prefix observes a cancellation.
+// moved elements, replayed in blocks, observe a cancellation: each block is a step.
 var documentRunsCases = []documentRunsCase{
 	{name: "list", grammar: `@start
 rule main = item ("," item)* $$
@@ -47,8 +47,8 @@ rule item = "a;" / "b;"`, Text: strings.Repeat("a;", 60),
 		Edits: [][3]any{{20, 40, ""}, {98, 100, "b;"}}, resumes: 2},
 	{name: "cancel", grammar: `@start
 rule main = item* $$
-rule item = "a;" / "b;"`, Text: strings.Repeat("a;", 20*256),
-		Edits: [][3]any{{20 * 512, 20 * 512, "b;"}, {20 * 512, 20*512 + 2, ""}}, Signal: 4, resumes: 1},
+rule item = "a;" / "b;"`, Text: strings.Repeat("a;", 600*256),
+		Edits: [][3]any{{2, 2, "b;"}, {2, 4, ""}}, Signal: 4, resumes: 1},
 }
 
 // documentRunsScript runs the session CASE on the Document of the generated parser and prints, for each
@@ -85,17 +85,96 @@ const documentRunsScript = `
 }
 `
 
+// documentReplayScript holds the printed runReplay to what evaluating each element did, merged one by one with
+// the parser's own primitives: on the parser of a Document parse (captured at the start of a run), spans of
+// random old elements are replayed, unmoved and moved, with an empty last element or a maximum, and the state
+// that the replay leaves (the examined input and its start, the farthest failure with its expectations, the
+// position, the count, the end of the run and the statistics) is printed with whether it equals the model's.
+const documentReplayScript = `
+{
+  let cap: any = null;
+  const proto = DocumentParser.prototype as any;
+  const orig = proto.runStart;
+  proto.runStart = function (...a: any[]) { cap = this; return orig.apply(this, a); };
+  const d = createDocument("a;".repeat(40)).document!;
+  d.parse();
+  proto.runStart = orig;
+  const p = cap;
+  let seed = 7;
+  const rnd = (n: number): number => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor(seed / 65536) % n; };
+  const elems = (n: number, emptyLast: boolean): any[] => {
+    const out: any[] = [];
+    let s = 0;
+    for (let i = 0; i < n; i++) {
+      const len = 1 + rnd(4);
+      const e: any = { start: s, end: s + len, from: Math.max(0, s - rnd(3)), examined: s + len + rnd(5), far: 0, exp: [], v: null };
+      if (i === n - 1 && emptyLast) { e.end = e.start; e.examined = e.start + rnd(3); }
+      if (rnd(3) > 0) {
+        e.far = rnd(4) === 0 ? s + len + 2 : e.start + rnd(6);
+        for (let j = 0, m = 1 + rnd(4); j < m; j++) e.exp.push(1 + rnd(6));
+      }
+      out.push(e);
+      s += len;
+    }
+    return out;
+  };
+  const reset = (): void => {
+    p.expectations = true; p.farthest = 0; p.exp = []; p.expBase = 0; p.expTop = 0; p.docExamined = 0; p.docLow = 1 << 30; p.pos = 0; p.reused = 0; p.resumed = 0; p.silent = 0;
+  };
+  const mk = (old: any[], max: number): RunState => {
+    const r = new RunState();
+    r.old = old; r.max = max; r.j = -1; r.shiftable = true;
+    return r;
+  };
+  const snap = (r: RunState): string => [p.docExamined, p.docLow, p.farthest, p.exp.slice(p.expBase, p.expTop).join("."), p.pos, r.count, p.resumed, p.reused, r.pending, r.done].join(" ");
+  const out: string[] = [];
+  for (const n of [1, 2, 7, 300, 3 * 256 + 5]) {
+    for (const shift of [0, 9]) {
+      for (const mode of ["plain", "empty_last", "max"]) {
+        const old = elems(n, mode === "empty_last");
+        const max = mode === "max" ? Math.max(1, n - 2) : -1;
+        const take = mode === "max" ? Math.max(1, n - 2) : n;
+        reset();
+        const r = mk(old, max);
+        p.runReplay(r, 0, take, shift, 0);
+        const got = snap(r);
+        reset();
+        const m = mk(old, max);
+        for (const e of old.slice(0, take)) {
+          p.documentTouch(e.examined + shift);
+          p.documentTouchFrom(e.from + shift);
+          if (e.exp.length > 0 && e.far + shift >= p.farthest) p.mergeKept(e.far + shift, e.exp);
+          p.pos = e.end + shift;
+        }
+        m.count = take; m.pending = take; p.resumed = take; p.reused = take;
+        const last = old[take - 1];
+        m.done = last.end === last.start || (max >= 0 && take >= max);
+        const want = snap(m);
+        out.push(n + " " + shift + " " + mode + " " + (got === want) + " " + got);
+      }
+    }
+  }
+  console.log(out.join("\n"));
+}
+`
+
 // documentRunsMutants change the resumption of runs in the TypeScript library in one way each: in the
-// methods printed from the run compositions (runReuse, runPrefix, runResync, runTail) or in the run
+// methods printed from the run compositions (runReplay, runPrefix, runResync, runTail) or in the run
 // records of DocumentParser. Each is the text replaced and its replacement.
 var documentRunsMutants = []struct{ name, old, new string }{
-	{"a reused element observes no signal", "    this.control?.step();\n    const v = this.runTake(", "    const v = this.runTake("},
-	{"a resumed element counts only as a memo hit", "    this.resumed++;\n", ""},
-	{"the reused prefix ignores the edit", "if (r.old[r.k]!.examined > r.editStart) {", "if (false) {"},
-	{"the reused tail does not move", "this.runReuse(r, i, r.editDelta,", "this.runReuse(r, i, 0,"},
+	{"a reused span observes no signal", "      this.control?.step();\n      const at = i + taken;", "      const at = i + taken;"},
+	{"a resumed element counts only as a memo hit", "      this.resumed += step;\n", ""},
+	{"a reused span replays an unbounded block of moved values", "if (shift !== 0 && step > 256) {", "if (false) {"},
+	{"a reused span examines no input", "      this.documentTouch(this.runSpanExamined(r, at, step) + shift);\n", ""},
+	{"a reused span keeps no start of the input examined", "      this.documentTouchFrom(this.runSpanFrom(r, at, step) + shift);\n", ""},
+	{"a reused span merges no expectations", "if (k.length > 0 && far >= this.farthest) {", "if (false) {"},
+	{"a reused span ends at the end of its first element", "this.pos = r.old[last]!.end + shift;", "this.pos = r.old[i]!.end + shift;"},
+	{"a reused empty element does not end the run", "r.done = r.old[last]!.end === r.old[last]!.start ||", "r.done = "},
+	{"the reused prefix ignores the edit", "n = this.runOldPast(r, r.k, r.editStart) - r.k;", "n = r.old.length - r.k;"},
+	{"the reused tail does not move", "this.runReplay(r, i, n, r.editDelta,", "this.runReplay(r, i, n, 0,"},
 	{"a run resyncs at an old element that starts elsewhere", "r.seek === n || r.old[r.seek]!.start !== at", "r.seek === n"},
-	{"a moved element keeps the positions of its value", "      el.v = this.moveRunValue(el.v, shift);\n", ""},
-	{"a moved element moves in place", "      el.v = this.moveRunValue(el.v, shift);\n", "      moveNodeInPlace(el.v, shift);\n"},
+	{"a moved element keeps the positions of its value", "v: this.moveRunValue(e.v, shift) });", "v: e.v });"},
+	{"a moved element moves in place", "v: this.moveRunValue(e.v, shift) });", "v: (moveNodeInPlace(e.v, shift), e.v) });"},
 	{"the elements after the edit are recorded before the old ones", "(after ? r.post : r.mid)", "(r.mid)"},
 	{"no run of the parse before is taken", "    r.old = rec.elems;\n    t!.delete(at);\n", ""},
 	{"no run is recorded", "    t.set(r.start, { gen: this.gen, elems });\n", ""},
@@ -172,6 +251,24 @@ func TestTSDocumentRuns(t *testing.T) {
 		}
 		if c.Signal != 0 && !strings.HasSuffix(lines[len(lines)-2], " canceled") {
 			t.Fatalf("%s: the parse that reuses a long run was not canceled:\n%s", c.name, codegentest.Clip(s.want, 0))
+		}
+		sessions = append(sessions, s)
+	}
+	{
+		g, err := parseTest("@start\nrule main = item* $$\nrule item = \"a;\" / \"b;\"")
+		if err != nil {
+			t.Fatal(err)
+		}
+		code, err := codegentest.GenerateTSBundle(g, opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		s := session{src: string(code), script: documentReplayScript}
+		s.want = run(s, nil)
+		for _, l := range strings.Split(strings.TrimSpace(s.want), "\n") {
+			if f := strings.Fields(l); len(f) < 4 || f[3] != "true" {
+				t.Fatalf("a replayed span differs from the model: %q\n%s", l, codegentest.Clip(s.want, 0))
+			}
 		}
 		sessions = append(sessions, s)
 	}

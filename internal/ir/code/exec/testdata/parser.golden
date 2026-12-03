@@ -1773,7 +1773,7 @@ host op run.oldStart(r Run, i int) int
   features document
   cost <= 0
   contract:
-    // Returns, for the old element i of r, where it started, as of the edits that r took up to now.
+    // Returns, for the old element i of r, where it started, as the parse that recorded it saw it, before any move by an edit.
   requires:
     // 0 <= i < run.oldCount(r).
 
@@ -1783,37 +1783,7 @@ host op run.oldEnd(r Run, i int) int
   features document
   cost <= 0
   contract:
-    // Returns, for the old element i of r, where it ended, as of the edits that r took up to now.
-  requires:
-    // 0 <= i < run.oldCount(r).
-
-host op run.oldFrom(r Run, i int) int
-  component runs
-  reads runs
-  features document
-  cost <= 0
-  contract:
-    // Returns, for the old element i of r, the start of the input it examined, as of the edits that r took up to now.
-  requires:
-    // 0 <= i < run.oldCount(r).
-
-host op run.oldExamined(r Run, i int) int
-  component runs
-  reads runs
-  features document
-  cost <= 0
-  contract:
-    // Returns, for the old element i of r, the end of the input it examined, exclusive, as of the edits that r took up to now.
-  requires:
-    // 0 <= i < run.oldCount(r).
-
-host op run.oldFar(r Run, i int) int
-  component runs
-  reads runs
-  features document
-  cost <= 0
-  contract:
-    // Returns, for the old element i of r, the position of the expectations it recorded, as of the edits that r took up to now.
+    // Returns, for the old element i of r, where it ended, as the parse that recorded it saw it, before any move by an edit.
   requires:
     // 0 <= i < run.oldCount(r).
 
@@ -1839,37 +1809,96 @@ host op run.oldBar(r Run, from int, limit int) int
   requires:
     // 0 <= from <= run.oldCount(r).
 
-host op run.oldKept(r Run, i int) ExpKept
+host op run.oldPast(r Run, from int, limit int) int
   component runs
   reads runs
   features document
   cost <= 0
   contract:
-    // Returns the expectations that the old element i of r recorded at run.oldFar(r, i).
+    // Returns the index of the first old element of r from the index from on that examined input at or after
+    // limit (the end of its examined input, exclusive, is above limit), or run.oldCount(r) when none did.
   requires:
-    // 0 <= i < run.oldCount(r).
+    // 0 <= from <= run.oldCount(r).
 
-host op run.take(r Run, i int, shift int, gen int) Value
+host op run.spanExamined(r Run, i int, n int) int
+  component runs
+  reads runs
+  features document
+  cost <= 0
+  contract:
+    // Returns, for the n old elements of r from i, the greatest end of the input they examined, exclusive, as the parse that recorded them saw them, before any move by an edit.
+  requires:
+    // 0 < n; 0 <= i; i + n <= run.oldCount(r).
+
+host op run.spanFrom(r Run, i int, n int) int
+  component runs
+  reads runs
+  features document
+  cost <= 0
+  contract:
+    // Returns, for the n old elements of r from i, the least start of the input they examined, as the parse that recorded them saw them, before any move by an edit.
+  requires:
+    // 0 < n; 0 <= i; i + n <= run.oldCount(r).
+
+host op run.spanFar(r Run, i int, n int) int
+  component runs
+  reads runs
+  features document
+  cost <= 0
+  contract:
+    // Returns, for the n old elements of r from i, the greatest position at which one of them recorded expectations, meaningful only when run.spanKept holds some, as the parse that recorded them saw them, before any move by an edit.
+  requires:
+    // 0 < n; 0 <= i; i + n <= run.oldCount(r).
+
+host op run.spanKept(r Run, i int, n int) ExpKept
+  component runs
+  reads runs
+  features document
+  cost <= 0
+  contract:
+    // Returns the expectations that the n old elements of r from i recorded at run.spanFar(r, i, n): those of each of
+    // them that recorded them there, each once, in the order the elements recorded them.
+  requires:
+    // 0 < n; 0 <= i; i + n <= run.oldCount(r).
+
+host op run.takeSpan(r Run, i int, n int, shift int, gen int)
   component runs
   reads runs, host
   writes runs
   features document
+  noreturn
   cost <= 0
   contract:
-    // Moves the old element i of r by shift: its positions, examined input and far position, and the nodes of
-    // its value, which the parse that recorded it made when the Document had had gen edits (doc.move). Returns
-    // its value. With shift 0 it changes nothing.
+    // Takes the n old elements of r from i, moved by shift: their positions, examined input and far position, and
+    // the nodes of their values, which the parse that recorded them made when the Document had had gen edits
+    // (doc.move). It adds n to run.pending(r), so that run.handOut returns their values after those it holds
+    // already. With shift 0 it changes nothing else. It charges no unit. In the default build it observes nothing: the step of the span (one for an unmoved
+    // span, one for each block of ReplayBlock moved elements) is the budget.poll that runReplay performs before the call.
+    // It may end the parse only in the reference build of optimization R190, which observes the context once for each
+    // element after the first, as the per-element replay did.
   requires:
-    // 0 <= i < run.oldCount(r); shift is 0 unless r is shiftable.
+    // 0 < n; 0 <= i; i + n <= run.oldCount(r); shift is 0 unless r is shiftable.
 
-host op run.resumed()
+host op run.handOut(r Run) Value
   component runs
   reads runs
   writes runs
   features document
   cost <= 0
   contract:
-    // Counts an element that the parse reused from a run, in the statistics of the Document (as doc.reused)
+    // Returns the value of the next of the elements that run.takeSpan took and this operation has not returned, and
+    // subtracts 1 from run.pending(r).
+  requires:
+    // 0 < run.pending(r).
+
+host op run.resumed(n int)
+  component runs
+  reads runs
+  writes runs
+  features document
+  cost <= 0
+  contract:
+    // Counts n elements that the parse reused from a run, in the statistics of the Document (as doc.reused)
     // and in its count of resumed elements.
 
 host op run.add(r Run, after bool, start int, end int, from int, examined int, far int, kept ExpKept, v Value)
@@ -2141,6 +2170,23 @@ host op run.setT(r Run, x int)
   cost <= 0
   contract:
     // Sets the field t of the run r to x.
+
+host op run.pending(r Run) int
+  component runs
+  reads runs
+  features document
+  cost <= 0
+  contract:
+    // Returns the field pending of the run r: The number of reused elements that the run replayed and has not yet handed to the repetition (run.handOut).
+
+host op run.setPending(r Run, x int)
+  component runs
+  reads runs
+  writes runs
+  features document
+  cost <= 0
+  contract:
+    // Sets the field pending of the run r to x.
 
 host op run.seek(r Run) int
   component runs

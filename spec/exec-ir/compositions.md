@@ -110,15 +110,31 @@ repetition takes over, which recorded elements it reuses, and what it records. A
 repetition and its element itself and calls these around the element. They count no event; the forms
 specialized for a budget do the bookkeeping of the expectations in a free region.
 
+The old elements of a run are kept in a tree whose parts summarize their elements, and a run replays
+the old elements by spans (runReplay), so the operations that read the old run take a range. What a
+replay needs of n old elements, the greatest end of the input they examined, the least start of it and
+the expectations at the farthest position, is read from the summaries in steps that depend on the depth
+of the tree and not on n, and the searches for the element to resync at (run.oldSeek, run.oldPast,
+run.oldBar) are made on the summaries too. The element-wise reads that they replace (the start of the
+input that one element examined, the end of it, its farthest position, its expectations, and the move of
+one value in place) read one element for each call, so a replay that used them would take steps in the
+number of elements it replays, which is the work that the spans remove. Keeping them beside the span
+operations would leave that path in every backend and give each two ways to replay, so they are removed.
+The values still leave the run one at a time (runNext), so that the Flow IR and the rule code do not
+change; the run keeps the number of the values that a replay queued and that run.handOut has not returned
+(pending), which runMore and runNext read. It is a field of the run, like the others, because the
+compositions read and write the state of a run only through its fields; a counter that only run.takeSpan
+and run.handOut touched would need one more operation to read it and put the state of the run in two places.
+
 | Declaration | Meaning |
 |:--|:--|
 | `func runStart(r Run, site int, min int, max int, shiftable bool) [document, budget]` | Starts the run r of the repetition site, with at least min and at most max elements (max -1 for no bound), at the position, and finds the record it takes over: the record of this site here that this parse made, or that the parse before made of the same text; or else, when exactly one edit [a, b) by delta came since the parse before, the record of that parse here when the position is at most a, or at the position less delta when it is at least b + delta. Between them no record is taken. shiftable tells whether the values of the elements hold no position, so that the run may reuse old elements that the edit moved. |
-| `func runMore(r Run) bool [document, budget]` | Reports whether the run r may take another element: no reused element ended it, and it has fewer than its maximum. |
-| `func runReuse(r Run, i int, shift int, gen int) Value [document, budget]` | Reuses the old element i of the run r, moved by shift since the parse that recorded it when the Document had had gen edits: it replays what evaluating the element did (the examined input, the expectations, the position and the statistics) and returns its value, for the caller to keep. |
-| `func runPrefix(r Run) (Value, bool) [document, budget]` | Reuses the next old element of the run r if it examined only input before the edit since the old run, whatever the edit's change in length, and returns its value and true; it returns false when the reused prefix ends: at an element that examined input at or after the start of the edit, at the end of the old run, after an element that ended the run, or at once when the old run is the one that the edit moved here. |
+| `func runMore(r Run) bool [document, budget]` | Reports whether the run r may take another element: it has replayed elements that it has not handed out yet, or no reused element ended it and it has fewer than its maximum. |
+| `func runReplay(r Run, i int, n int, shift int, gen int) [document, budget]` | Replays the n old elements of the run r from i, moved by shift since the parse that recorded them when the Document had had gen edits: it replays what evaluating them did (the examined input, the expectations, the position and the statistics), and queues their values, which runNext hands out one at a time. |
+| `func runPrefix(r Run) bool [document, budget]` | Replays the old elements of the run r from k on that examined only input before the edit since the old run, whatever the edit's change in length, and reports whether there are any; it reports false when the reused prefix ends: at an element that examined input at or after the start of the edit, at the end of the old run, after an element that ended the run, or at once when the old run is the one that the edit moved here. |
 | `func runResync(r Run) bool [document, budget]` | Reports whether the run r is back in step with its old run after the edit: an old element starts where the next element would, moved by the edit, and it and every old element after it examined only input after the edit; their values move with the edit only if the run is shiftable. runTail then reuses them. |
-| `func runTail(r Run) (Value, bool) [document, budget]` | Reuses the next old element after the edit that runResync found the run r in step with, moved by the edit, and returns its value and true; it returns false at the end of the old run or when the run may take no more elements. |
-| `func runNext(r Run) (Value, bool) [document, budget]` | Reuses the next element of the run r that the old run supplies, when runMore(r) holds, and returns its value and true: first the reused prefix (runPrefix), then, once the run is back in step with the old run after the edit (runResync), the old elements after it (runTail). It returns false when the repetition evaluates its next element instead. |
+| `func runTail(r Run) bool [document, budget]` | Replays the old elements after the edit that runResync found the run r in step with, from the next on, moved by the edit, up to the end of the old run or what the run may take, and reports whether there are any; it reports false at the end of the old run or when the run may take no more elements. |
+| `func runNext(r Run) (Value, bool) [document, budget]` | Hands out the next element of the run r that the old run supplies, when runMore(r) holds, and returns its value and true: the elements that a replay queued, first those of the reused prefix (runPrefix), then, once the run is back in step with the old run after the edit (runResync), those after it (runTail). It returns false when the repetition evaluates its next element instead. |
 | `func runBegin(r Run) [document, budget]` | Starts evaluating an element of the run r: its examined input and its expectations are recorded apart from those of the enclosing call, so that the run can record them with the element. |
 | `func runEnd(r Run, ok bool, v Value) [document, budget]` | Ends evaluating an element of the run r, with its success ok and value v, before the parse resets its state if it failed: it adds the element's examined input and expectations to those of the enclosing call, and records the element if it matched. |
 | `func runFinish(r Run) [document, budget]` | Records the run r of a repetition that matched, for the rest of this parse and the next one, unless it has fewer elements than the least a Document records, a recovered error remains, or a call in it read the current result of a growth. |
@@ -223,7 +239,7 @@ row includes what its backends print into packages of their own.
 | memoAdvance | `[document, units]` `[document]` | `[document, units]` `[document]` | `[document, units]` `[document]` | `[document]` |
 | runStart | `[document, units]` | `[document, units]` | `[budget, document]` | `[document, units]` |
 | runMore | `[document, units]` | `[document, units]` | `[budget, document]` | `[document, units]` |
-| runReuse | `[document, units]` | `[document, units]` | `[budget, document]` | `[document, units]` |
+| runReplay | `[document, units]` | `[document, units]` | `[budget, document]` | `[document, units]` |
 | runPrefix | `[document, units]` | `[document, units]` | `[budget, document]` | `[document, units]` |
 | runResync | `[document, units]` | `[document, units]` | `[budget, document]` | `[document, units]` |
 | runTail | `[document, units]` | `[document, units]` | `[budget, document]` | `[document, units]` |

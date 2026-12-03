@@ -74,52 +74,80 @@ whether the values of the elements hold no position, so that the run may reuse o
 edit moved.`
 
 	more := m.AddFunc("runMore", []Param{P("r", run)}, []Type{TBool}, feats, func(b *Builder) {
-		b.Return(And(Not(field("done")), Bin("||", Lt(field("max"), Int(0)), Lt(field("count"), field("max")))))
+		b.Return(Bin("||", Bin(">", field("pending"), Int(0)),
+			And(Not(field("done")), Bin("||", Lt(field("max"), Int(0)), Lt(field("count"), field("max"))))))
 	})
-	more.Doc = `runMore reports whether the run r may take another element: no reused element ended it, and it has
-fewer than its maximum.`
+	more.Doc = `runMore reports whether the run r may take another element: it has replayed elements that it has not handed
+out yet, or no reused element ended it and it has fewer than its maximum.`
 
-	// runReuse replays the old element i of r, moved by shift since the generation gen: what evaluating it
-	// did, except keeping its value, which it returns.
-	reuse := m.AddFunc("runReuse", []Param{P("r", run), P("i", TInt), P("shift", TInt), P("gen", TInt)}, []Type{value}, feats, func(b *Builder) {
-		i := L("i")
-		// A reused element charges no unit, but it is a step of the parse at which a cancellation is observed.
-		b.If(Bin("||", F(exec.Budget), F(exec.Units)), func(b *Builder) { b.Do("budget.poll") })
-		v := b.Let("v", C("run.take", r, i, L("shift"), L("gen")))
-		b.Do("doc.touch", C("run.oldExamined", r, i))
-		b.Do("doc.touchFrom", C("run.oldFrom", r, i))
-		k := b.Let("k", C("run.oldKept", r, i))
-		far := b.Let("far", C("run.oldFar", r, i))
-		b.If(And(Bin(">", C("exp.keptCount", k), Int(0)), Bin(">=", far, C("exp.farthest"))), func(b *Builder) {
-			free(b, func(b *Builder) { b.Do("mergeKept", far, k) })
+	// runReplay replays the n old elements of r from i, moved by shift since the generation gen: what
+	// evaluating each of them did, except keeping the values, which run.handOut returns. The summary of the
+	// elements stands for them: the examined input is the greatest of theirs and the start of it the least,
+	// and the expectations at the farthest position are the union of theirs, which a merge of them one by one
+	// ends with too.
+	replay := m.AddFunc("runReplay", []Param{P("r", run), P("i", TInt), P("n", TInt), P("shift", TInt), P("gen", TInt)}, nil, feats, func(b *Builder) {
+		i, n, shift := L("i"), L("n"), L("shift")
+		b.Var("taken", TInt)
+		b.Set("taken", Int(0))
+		b.For("blocks", nil, Lt(L("taken"), n), nil, func(b *Builder) {
+			// The elements that a move changes are replayed in blocks, since moving a value is work in the size
+			// of the value; the others are replayed at once, in a step of constant work.
+			b.Var("step", TInt)
+			b.Set("step", Bin("-", n, L("taken")))
+			b.If(And(Bin("!=", shift, Int(0)), Bin(">", L("step"), Int(exec.ReplayBlock))), func(b *Builder) { b.Set("step", Int(exec.ReplayBlock)) })
+			// A reused element charges no unit, but it is a step of the parse at which a cancellation is observed.
+			b.If(Bin("||", F(exec.Budget), F(exec.Units)), func(b *Builder) { b.Do("budget.poll") })
+			at := b.Let("at", Add(i, L("taken")))
+			b.Do("run.takeSpan", r, at, L("step"), shift, L("gen"))
+			b.Do("doc.touch", Add(C("run.spanExamined", r, at, L("step")), shift))
+			b.Do("doc.touchFrom", Add(C("run.spanFrom", r, at, L("step")), shift))
+			k := b.Let("k", C("run.spanKept", r, at, L("step")))
+			far := b.Let("far", Add(C("run.spanFar", r, at, L("step")), shift))
+			b.If(And(Bin(">", C("exp.keptCount", k), Int(0)), Bin(">=", far, C("exp.farthest"))), func(b *Builder) {
+				free(b, func(b *Builder) { b.Do("mergeKept", far, k) })
+			})
+			b.Do("run.resumed", L("step"))
+			b.Set("taken", Add(L("taken"), L("step")))
 		})
-		b.SetReg(exec.Pos, C("run.oldEnd", r, i))
-		b.Do("run.resumed")
-		set(b, "count", Add(field("count"), Int(1)))
-		// The old run ended after an empty element or at its maximum.
-		set(b, "done", Bin("||", Eq(C("run.oldEnd", r, i), C("run.oldStart", r, i)),
+		last := b.Let("last", Bin("-", Add(i, n), Int(1)))
+		b.SetReg(exec.Pos, Add(C("run.oldEnd", r, last), shift))
+		set(b, "count", Add(field("count"), n))
+		// The old run ended after an empty element or at its maximum. An empty element is the last of a run:
+		// the repetition ends after it, evaluated or reused.
+		set(b, "done", Bin("||", Eq(C("run.oldEnd", r, last), C("run.oldStart", r, last)),
 			And(Bin(">=", field("max"), Int(0)), Bin(">=", field("count"), field("max")))))
-		b.Return(v)
 	})
-	reuse.Doc = `runReuse reuses the old element i of the run r, moved by shift since the parse that recorded it when the
-Document had had gen edits: it replays what evaluating the element did (the examined input, the
-expectations, the position and the statistics) and returns its value, for the caller to keep.`
+	replay.Doc = `runReplay replays the n old elements of the run r from i, moved by shift since the parse that recorded them
+when the Document had had gen edits: it replays what evaluating them did (the examined input, the expectations,
+the position and the statistics), and queues their values, which runNext hands out one at a time.`
 
-	prefix := m.AddFunc("runPrefix", []Param{P("r", run)}, []Type{value, TBool}, feats, func(b *Builder) {
+	// The old run takes at most what the run may still take.
+	room := func(b *Builder, name string, n Expr) Expr {
+		v := b.Var(name, TInt)
+		b.Set(name, n)
+		b.If(And(Bin(">=", field("max"), Int(0)), Bin(">", v, Bin("-", field("max"), field("count")))), func(b *Builder) {
+			b.Set(name, Bin("-", field("max"), field("count")))
+		})
+		return v
+	}
+
+	prefix := m.AddFunc("runPrefix", []Param{P("r", run)}, []Type{TBool}, feats, func(b *Builder) {
 		k := field("k")
 		b.If(Bin("||", Bin("||", field("moved"), field("done")), Bin(">=", k, C("run.oldCount", r))), func(b *Builder) {
-			b.Return(Null(value), BoolC(false))
+			b.Return(BoolC(false))
 		})
-		b.If(Bin(">", C("run.oldExamined", r, k), field("editStart")), func(b *Builder) { b.Return(Null(value), BoolC(false)) })
-		v := b.Let("v", C("runReuse", r, k, Int(0), Int(0)))
-		set(b, "k", Add(field("k"), Int(1)))
-		b.Return(v, BoolC(true))
+		// The prefix is every old element from k that examined only input before the edit.
+		n := room(b, "n", Bin("-", C("run.oldPast", r, k, field("editStart")), k))
+		b.If(Bin("<=", n, Int(0)), func(b *Builder) { b.Return(BoolC(false)) })
+		b.Do("runReplay", r, k, n, Int(0), Int(0))
+		set(b, "k", Add(field("k"), n))
+		b.Return(BoolC(true))
 	})
-	prefix.Doc = `runPrefix reuses the next old element of the run r if it examined only input before the edit since the
-old run, whatever the edit's change in length, and returns its value and true; it returns false when the
-reused prefix ends: at an element that examined input at or after the start of the edit, at the end of
-the old run, after an element that ended the run, or at once when the old run is the one that the edit
-moved here.`
+	prefix.Doc = `runPrefix replays the old elements of the run r from k on that examined only input before the edit
+since the old run, whatever the edit's change in length, and reports whether there are any; it reports
+false when the reused prefix ends: at an element that examined input at or after the start of the edit, at
+the end of the old run, after an element that ended the run, or at once when the old run is the one that
+the edit moved here.`
 
 	resync := m.AddFunc("runResync", []Param{P("r", run)}, []Type{TBool}, feats, func(b *Builder) {
 		delta := field("editDelta")
@@ -159,32 +187,34 @@ starts where the next element would, moved by the edit, and it and every old ele
 only input after the edit; their values move with the edit only if the run is shiftable. runTail then
 reuses them.`
 
-	tail := m.AddFunc("runTail", []Param{P("r", run)}, []Type{value, TBool}, feats, func(b *Builder) {
+	tail := m.AddFunc("runTail", []Param{P("r", run)}, []Type{TBool}, feats, func(b *Builder) {
 		i := b.Let("i", Add(field("j"), field("t")))
-		b.If(Bin("||", Lt(field("j"), Int(0)), Bin(">=", i, C("run.oldCount", r))), func(b *Builder) { b.Return(Null(value), BoolC(false)) })
-		b.If(Not(C("runMore", r)), func(b *Builder) { b.Return(Null(value), BoolC(false)) })
-		v := b.Let("v", C("runReuse", r, i, field("editDelta"), Bin("-", C("edit.count", C("doc.log")), Int(1))))
-		set(b, "t", Add(field("t"), Int(1)))
-		b.Return(v, BoolC(true))
+		b.If(Bin("||", Lt(field("j"), Int(0)), Bin(">=", i, C("run.oldCount", r))), func(b *Builder) { b.Return(BoolC(false)) })
+		b.If(Not(C("runMore", r)), func(b *Builder) { b.Return(BoolC(false)) })
+		n := room(b, "n", Bin("-", C("run.oldCount", r), i))
+		b.If(Bin("<=", n, Int(0)), func(b *Builder) { b.Return(BoolC(false)) })
+		b.Do("runReplay", r, i, n, field("editDelta"), Bin("-", C("edit.count", C("doc.log")), Int(1)))
+		set(b, "t", Add(field("t"), n))
+		b.Return(BoolC(true))
 	})
-	tail.Doc = `runTail reuses the next old element after the edit that runResync found the run r in step with, moved by
-the edit, and returns its value and true; it returns false at the end of the old run or when the run may
-take no more elements.`
+	tail.Doc = `runTail replays the old elements after the edit that runResync found the run r in step with, from the next
+on, moved by the edit, up to the end of the old run or what the run may take, and reports whether there are
+any; it reports false at the end of the old run or when the run may take no more elements.`
 
 	next := m.AddFunc("runNext", []Param{P("r", run)}, []Type{value, TBool}, feats, func(b *Builder) {
+		b.If(Bin(">", field("pending"), Int(0)), func(b *Builder) { b.Return(C("run.handOut", r), BoolC(true)) })
 		b.If(Not(field("prefixed")), func(b *Builder) {
-			b.LetN([]string{"pv", "pok"}, C("runPrefix", r))
-			b.If(L("pok"), func(b *Builder) { b.Return(L("pv"), BoolC(true)) })
+			b.If(C("runPrefix", r), func(b *Builder) { b.Return(C("run.handOut", r), BoolC(true)) })
 			set(b, "prefixed", BoolC(true))
 		})
 		b.If(And(Lt(field("j"), Int(0)), Not(C("runResync", r))), func(b *Builder) { b.Return(Null(value), BoolC(false)) })
-		b.LetN([]string{"tv", "tok"}, C("runTail", r))
-		b.Return(L("tv"), L("tok"))
+		b.If(C("runTail", r), func(b *Builder) { b.Return(C("run.handOut", r), BoolC(true)) })
+		b.Return(Null(value), BoolC(false))
 	})
-	next.Doc = `runNext reuses the next element of the run r that the old run supplies, when runMore(r) holds, and returns
-its value and true: first the reused prefix (runPrefix), then, once the run is back in step with the old
-run after the edit (runResync), the old elements after it (runTail). It returns false when the
-repetition evaluates its next element instead.`
+	next.Doc = `runNext hands out the next element of the run r that the old run supplies, when runMore(r) holds, and returns
+its value and true: the elements that a replay queued, first those of the reused prefix (runPrefix), then, once
+the run is back in step with the old run after the edit (runResync), those after it (runTail). It returns false
+when the repetition evaluates its next element instead.`
 
 	begin := m.AddFunc("runBegin", []Param{P("r", run)}, nil, feats, func(b *Builder) {
 		set(b, "elemStart", R(exec.Pos))

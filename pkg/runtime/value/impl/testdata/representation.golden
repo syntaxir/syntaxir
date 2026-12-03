@@ -52,6 +52,7 @@ func newInner[N any](kids []*chunkNode[N]) *chunkNode[N]
 func newLeaf[N any](elems []*N) *chunkNode[N]
 func ofKids[N any](kids []*chunkNode[N], height int) *Chunked[N]
 func partsOfKids[E PartElem[E, X], X comparable](kids []partEntry[E, X], height int) Parts[E, X]
+func rangePart[E PartElem[E, X], X comparable](n *partNode[E, X], shift int, lo int, hi int) PartSummary[X]
 func reframeAll[E PartElem[E, X], X comparable](es []partEntry[E, X], d int) []partEntry[E, X]
 func rootedParts[E PartElem[E, X], X comparable](top []partEntry[E, X], height int) Parts[E, X]
 func rooted[N any](top []*chunkNode[N], height int) *Chunked[N]
@@ -116,6 +117,7 @@ method (Parts[E, X]) FirstExaminedPast(from int, limit int) int
 method (Parts[E, X]) FirstFromBelow(from int, limit int) int
 method (Parts[E, X]) FirstStartAtLeast(from int, at int) int
 method (Parts[E, X]) Len() int
+method (Parts[E, X]) Range(from int, n int) PartSummary[X]
 method (Parts[E, X]) Shift(delta int) Parts[E, X]
 method (Parts[E, X]) Split(i int) (Parts[E, X], Parts[E, X])
 method (Parts[E, X]) Window(i int) (win []E, base int, owned bool)

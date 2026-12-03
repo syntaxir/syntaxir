@@ -1,7 +1,6 @@
 package libgo
 
 import (
-	"slices"
 	"unsafe"
 
 	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
@@ -84,6 +83,8 @@ type RunStateOf[V any] struct {
 	// The run is old[:K], then the new elements mid, then old[J:J+T] (the elements after the edit,
 	// moved), then the new elements post.
 	K, J, T int
+	// Pending is the number of elements that a replay queued and handOut has not returned.
+	Pending int
 	// The search for the old element to resync at resumes at Seek; the run resyncs at none before
 	// Barred (runResync).
 	Seek, Barred            int
@@ -93,15 +94,20 @@ type RunStateOf[V any] struct {
 	key                     runKey
 	old                     valueimpl.Parts[runElemOf[V], ExpID] // the run that this one takes over
 	mid, post               []runElemOf[V]
-	// The elements of old[J:J+T] as the run took them, moved by the edit (takeAt), which are the
+	// The elements of old[J:J+T] as the run took them, moved by the edit (takeSpanOf), which are the
 	// elements of the record after mid.
 	tail []runElemOf[V]
+	// The elements that a replay queued are old[out:out+Pending], or, when the edit moved them
+	// (outMoved), tail[out:out+Pending].
+	out      int
+	outMoved bool
 	// The leaf of old that holds the element read last, so that the reads of consecutive elements are
-	// reads of a slice: win holds the elements from the index winBase on, owned when it is a copy that
-	// the run may change and otherwise the shared leaf of the tree.
-	win              []runElemOf[V]
-	winBase          int
-	winOwn           bool
+	// reads of a slice: win holds the elements from the index winBase on, which the run does not change.
+	win     []runElemOf[V]
+	winBase int
+	// The summary of the span old[sumAt:sumAt+sumN], when sumN > 0: the four reads of a replay share it.
+	sumAt, sumN      int
+	sum              valueimpl.PartSummary[ExpID]
 	rec0, seedReads0 int
 	reached0         int // the insertion sites reached at the start (missingState.reached)
 }
@@ -146,7 +152,7 @@ func (p *Parser) ResumeFinish(r *RunState) {
 	clear(r.mid)
 	clear(r.post)
 	clear(r.tail)
-	r.win, r.old = nil, valueimpl.Parts[runElemOf[*sxirvalue.Node], ExpID]{}
+	r.win, r.sumN, r.old = nil, 0, valueimpl.Parts[runElemOf[*sxirvalue.Node], ExpID]{}
 	p.freeRuns = append(p.freeRuns, r)
 }
 
@@ -191,14 +197,15 @@ func takeLast[V any](last map[runKey]*runRecordOf[V], r *RunStateOf[V], at, gen 
 	return true
 }
 
-// oldAt returns the old element i of r, as of the edits that r took up to now. The element lies in
-// the leaf of the old run that the last read found, so that the reads of consecutive elements cost an
-// index; the pointer is valid until a read of an element in another leaf.
+// oldAt returns the old element i of r, as the parse that recorded it saw it. The element lies in the
+// leaf of the old run that the last read found, so that the reads of consecutive elements cost an
+// index; the pointer is valid until a read of an element in another leaf, and the caller does not
+// change it.
 func (r *RunStateOf[V]) oldAt(i int) *runElemOf[V] {
 	if j := i - r.winBase; j >= 0 && j < len(r.win) {
 		return &r.win[j]
 	}
-	r.win, r.winBase, r.winOwn = r.old.Window(i)
+	r.win, r.winBase, _ = r.old.Window(i)
 	return &r.win[i-r.winBase]
 }
 
@@ -213,36 +220,59 @@ func (r *RunStateOf[V]) oldSeek(from, at int) int {
 // oldBar is run.oldBar.
 func (r *RunStateOf[V]) oldBar(from, limit int) int { return r.old.FirstFromBelow(from, limit) }
 
-// takeAt returns the old element i of r for run.take, which changes it when shift is not 0: the
-// leaf that holds it is then a copy that r owns, and not the one that the old record shares.
-func (r *RunStateOf[V]) takeAt(i, shift int) *runElemOf[V] {
-	el := r.oldAt(i)
-	if shift != 0 && !r.winOwn {
-		r.win, r.winOwn = slices.Clone(r.win), true
-		el = &r.win[i-r.winBase]
+// oldPast is run.oldPast.
+func (r *RunStateOf[V]) oldPast(from, limit int) int {
+	if i := r.old.FirstExaminedPast(from, limit); i >= 0 {
+		return i
 	}
-	return el
+	return r.old.Len()
 }
 
-// taken notes the old element i of r, as run.take left it after moving it by shift, as one of the
-// elements of the record after the edit. An element that was not moved is the old element, which the
-// record shares with the old run.
-func (r *RunStateOf[V]) taken(i, shift int, el *runElemOf[V]) {
-	if shift != 0 && r.J >= 0 && i >= r.J {
-		r.tail = append(r.tail, *el)
+// spanSummary returns the summary of the n old elements of r from i.
+func (r *RunStateOf[V]) spanSummary(i, n int) *valueimpl.PartSummary[ExpID] {
+	if r.sumN != n || r.sumAt != i {
+		r.sumAt, r.sumN, r.sum = i, n, r.old.Range(i, n)
 	}
+	return &r.sum
 }
 
-// runTake is run.take: it moves the old element i of r, its value made in the generation gen, by
-// shift, as documentMove moves the value of a memo entry.
-func (p *Parser) runTake(r *RunState, i, shift, gen int) *sxirvalue.Node {
-	el := r.takeAt(i, shift)
+// takeSpanOf is run.takeSpan: it queues the old elements old[i:i+n] of r, moved by shift, their values
+// moved by move. Elements that an edit moved are copies, collected in tail; the old run is not
+// changed.
+func takeSpanOf[V any](r *RunStateOf[V], i, n, shift int, move func(V) V) {
+	if r.Pending == 0 {
+		r.out, r.outMoved = i, shift != 0
+		if shift != 0 {
+			r.out = len(r.tail)
+		}
+	}
 	if shift != 0 {
-		el.v = p.moveValue(el.v, shift, uint32(gen))
-		*el = el.Shifted(shift)
+		for x := i; x < i+n; x++ {
+			el := *r.oldAt(x)
+			el.v = move(el.v)
+			r.tail = append(r.tail, el.Shifted(shift))
+		}
 	}
-	r.taken(i, shift, el)
-	return el.v
+	r.Pending += n
+}
+
+// handOut is run.handOut.
+func (r *RunStateOf[V]) handOut() V {
+	var v V
+	if r.outMoved {
+		v = r.tail[r.out].v
+	} else {
+		v = r.oldAt(r.out).v
+	}
+	r.out++
+	r.Pending--
+	return v
+}
+
+// runTakeSpan is run.takeSpan: it moves the old elements old[i:i+n] of r, their values made in the
+// generation gen, by shift, as documentMove moves the value of a memo entry.
+func (p *Parser) runTakeSpan(r *RunState, i, n, shift, gen int) {
+	takeSpanOf(r, i, n, shift, func(v *sxirvalue.Node) *sxirvalue.Node { return p.moveValue(v, shift, uint32(gen)) })
 }
 
 // runAdd is run.add.

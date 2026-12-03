@@ -38,7 +38,7 @@ func (p *TParser) ResumeFinish(r *TRunState) {
 	clear(r.mid)
 	clear(r.post)
 	clear(r.tail)
-	r.win, r.old = nil, valueimpl.Parts[runElemOf[any], ExpID]{}
+	r.win, r.sumN, r.old = nil, 0, valueimpl.Parts[runElemOf[any], ExpID]{}
 	p.tfreeRuns = append(p.tfreeRuns, r)
 }
 
@@ -55,15 +55,10 @@ func (p *TParser) runTakeLast(r *TRunState, at, gen int) bool {
 	return takeLast(p.tlastRuns, r, at, gen)
 }
 
-// runTake is run.take: it moves the old element i of r by shift, its value by copy (TMove).
-func (p *TParser) runTake(r *TRunState, i, shift, _ int) any {
-	el := r.takeAt(i, shift)
-	if shift != 0 {
-		el.v = p.tmove(el.v, shift)
-		*el = el.Shifted(shift)
-	}
-	r.taken(i, shift, el)
-	return el.v
+// runTakeSpan is run.takeSpan: it moves the old elements old[i:i+n] of r by shift, their values by
+// copy (TMove).
+func (p *TParser) runTakeSpan(r *TRunState, i, n, shift, _ int) {
+	takeSpanOf(r, i, n, shift, func(v any) any { return p.tmove(v, shift) })
 }
 
 // runAdd is run.add.

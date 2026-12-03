@@ -105,6 +105,8 @@ type RunState struct {
 	// The run is Old[:K], then the new elements Mid, then Old[J:J+T] (the elements after the edit,
 	// moved), then the new elements Post.
 	K, J, T int
+	// Pending is the number of elements that a replay queued and handOut has not returned.
+	Pending int
 	// The search for the old element to resync at resumes at Seek; the run resyncs at none before
 	// Barred (runResync).
 	Seek, Barred            int
@@ -114,16 +116,21 @@ type RunState struct {
 	Key                     RunKey
 	Old                     RunParts // the run that this one takes over
 	Mid, Post               []RunElem
-	// The elements of Old[J:J+T] as the run took them, when the edit moved them (runTake): they are
+	// The elements of Old[J:J+T] as the run took them, when the edit moved them (runTakeSpan): they are
 	// the elements of the record after Mid. Where the edit did not move them (EditDelta is 0), the
 	// record shares them with Old.
 	tail []RunElem
+	// The elements that a replay queued are Old[out:out+Pending], or, when the edit moved them
+	// (outMoved), tail[out:out+Pending].
+	out      int
+	outMoved bool
 	// The leaf of Old that holds the element read last, so that the reads of consecutive elements are
-	// reads of a slice: win holds the elements from the index winBase on, owned when it is a copy that
-	// the run may change and otherwise the shared leaf of the tree.
-	win              []RunElem
-	winBase          int
-	winOwn           bool
+	// reads of a slice: win holds the elements from the index winBase on, which the run does not change.
+	win     []RunElem
+	winBase int
+	// The summary of the span Old[sumAt:sumAt+sumN], when sumN > 0: the four reads of a replay share it.
+	sumAt, sumN      int
+	sum              valueimpl.PartSummary[ExpID]
 	rec0, seedReads0 int
 	reached0         int // the insertion sites reached at the start (MissingTokenState.Reached)
 	gamma0, log0     int // for RunOpenGrowthsOnly: the growths open and the reads logged at the start
@@ -163,14 +170,15 @@ func (p *Parser) runTakeLast(r *RunState, at, gen int) bool {
 	return true
 }
 
-// oldAt returns the old element i of r, as of the edits that r took up to now. The element lies in
-// the leaf of the old run that the last read found, so that the reads of consecutive elements cost an
-// index; the pointer is valid until a read of an element in another leaf.
+// oldAt returns the old element i of r, as the parse that recorded it saw it. The element lies in the
+// leaf of the old run that the last read found, so that the reads of consecutive elements cost an
+// index; the pointer is valid until a read of an element in another leaf, and the caller does not
+// change it.
 func (r *RunState) oldAt(i int) *RunElem {
 	if j := i - r.winBase; j >= 0 && j < len(r.win) {
 		return &r.win[j]
 	}
-	r.win, r.winBase, r.winOwn = r.Old.Window(i)
+	r.win, r.winBase, _ = r.Old.Window(i)
 	return &r.win[i-r.winBase]
 }
 
@@ -185,22 +193,53 @@ func (r *RunState) oldSeek(from, at int) int {
 // oldBar is run.oldBar.
 func (r *RunState) oldBar(from, limit int) int { return r.Old.FirstFromBelow(from, limit) }
 
-// runTake is run.take: it moves the old element i of r by shift, its value made in the generation gen.
-func (p *Parser) runTake(r *RunState, i, shift, gen int) *value.Node {
-	el := r.oldAt(i)
-	if shift != 0 {
-		if !r.winOwn {
-			// The leaf is shared with the old record: change a copy of it.
-			r.win, r.winOwn = slices.Clone(r.win), true
-			el = &r.win[i-r.winBase]
+// oldPast is run.oldPast.
+func (r *RunState) oldPast(from, limit int) int {
+	if i := r.Old.FirstExaminedPast(from, limit); i >= 0 {
+		return i
+	}
+	return r.Old.Len()
+}
+
+// spanSummary returns the summary of the n old elements of r from i.
+func (r *RunState) spanSummary(i, n int) *valueimpl.PartSummary[ExpID] {
+	if r.sumN != n || r.sumAt != i {
+		r.sumAt, r.sumN, r.sum = i, n, r.Old.Range(i, n)
+	}
+	return &r.sum
+}
+
+// runTakeSpan is run.takeSpan: it queues the old elements Old[i:i+n] of r, moved by shift, their values
+// made in the generation gen. Elements that an edit moved are copies, collected in tail; the old run
+// is not changed.
+func (p *Parser) runTakeSpan(r *RunState, i, n, shift, gen int) {
+	if r.Pending == 0 {
+		r.out, r.outMoved = i, shift != 0
+		if shift != 0 {
+			r.out = len(r.tail)
 		}
-		el.V = p.moveValue(el.V, shift, uint32(gen))
-		*el = el.Shifted(shift)
 	}
-	if shift != 0 && r.J >= 0 && i >= r.J {
-		r.tail = append(r.tail, *el)
+	if shift != 0 {
+		for x := i; x < i+n; x++ {
+			el := *r.oldAt(x)
+			el.V = p.moveValue(el.V, shift, uint32(gen))
+			r.tail = append(r.tail, el.Shifted(shift))
+		}
 	}
-	return el.V
+	r.Pending += n
+}
+
+// handOut is run.handOut.
+func (r *RunState) handOut() *value.Node {
+	var v *value.Node
+	if r.outMoved {
+		v = r.tail[r.out].V
+	} else {
+		v = r.oldAt(r.out).V
+	}
+	r.out++
+	r.Pending--
+	return v
 }
 
 // runAdd is run.add.
@@ -347,5 +386,5 @@ func (p *Parser) ReleaseRunLists(r *RunState) {
 	clear(r.Mid)
 	clear(r.Post)
 	clear(r.tail)
-	r.win, r.Old = nil, RunParts{}
+	r.win, r.sumN, r.Old = nil, 0, RunParts{}
 }

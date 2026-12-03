@@ -784,9 +784,18 @@ func TestDocumentReuseMutantsFail(t *testing.T) {
 	// The printed compositions of the runs: each row breaks one rule of the reuse policy or of the
 	// charges of the runs, which count no event.
 	runPrintedMutants(t, "internal/runtime/state/document_exec.go", []printedMutant{
-		{"reuse charges", []printedEdit{{"\tv := p.runTake(r, i, shift, gen)\n", "\tp.Spend()\n\tv := p.runTake(r, i, shift, gen)\n"}}, "^TestRunOperationsChargeNoEvent$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
-		{"prefix ignores the edit", []printedEdit{{"\tif r.oldAt(r.K).examined > r.EditStart {", "\tif false {"}}, "^TestRunOperationsChargeNoEvent$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
-		{"tail merge skipped", []printedEdit{{"\t\tp.MergeExpected(far, k)\n", ""}}, "^TestRunOperationsChargeNoEvent$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"reuse charges", []printedEdit{{"\t\tat := i + taken\n", "\t\tp.Spend()\n\t\tat := i + taken\n"}}, "^TestRunOperationsChargeNoEvent$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"reuse observes nothing", []printedEdit{{"\t\tp.Poll()\n\t\tat := i + taken\n", "\t\tat := i + taken\n"}}, "^TestRunReplayOfASpanEqualsReplayOfItsElements$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"replay blocks unbounded", []printedEdit{{"if shift != 0 && step > 256 {", "if false {"}}, "^TestRunReplayOfASpanEqualsReplayOfItsElements$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"prefix ignores the edit", []printedEdit{{"\tn = r.oldPast(r.K, r.EditStart) - r.K\n", "\tn = r.Old.Len() - r.K\n"}}, "^TestRunOperationsChargeNoEvent$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"span examines nothing", []printedEdit{{"\t\tp.touch(r.spanSummary(at, step).Examined + shift)\n", ""}}, "^TestRunReplayOfASpanEqualsReplayOfItsElements$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"span keeps no start", []printedEdit{{"\t\tp.lw = Min2(p.lw, r.spanSummary(at, step).From+shift)\n", ""}}, "^TestRunReplayOfASpanEqualsReplayOfItsElements$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"tail merge skipped", []printedEdit{{"\t\t\tp.MergeExpected(far, k)\n", ""}}, "^TestRunReplayOfASpanEqualsReplayOfItsElements$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		// "span merges below the farthest" (the guard far >= Farthest dropped) is equivalent: MergeExpected ignores a far below the
+		// farthest itself.
+		{"span ends early", []printedEdit{{"\tp.Pos = r.oldAt(last).end + shift\n", "\tp.Pos = r.oldAt(i).end + shift\n"}}, "^TestRunReplayOfASpanEqualsReplayOfItsElements$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"span never ends the run", []printedEdit{{"\tr.Done = r.oldAt(last).end == r.oldAt(last).Start ||", "\tr.Done = "}}, "^TestRunReplayOfASpanEqualsReplayOfItsElements$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"replay counts no reuse", []printedEdit{{"\t\tp.Stats.Reused += step\n", ""}}, "^TestRunReplayOfASpanEqualsReplayOfItsElements$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 		{"end merge skipped", []printedEdit{{"\tp.MergeExpected(far, inner)\n\tfrom := p.lw", "\tfrom := p.lw"}}, "^TestDocumentBatchFreshParity$", []string{"."}},
 		{"resync scans nothing", []printedEdit{{"\tif q >= 0 {\n\t\tr.Barred", "\tif false {\n\t\tr.Barred"}}, "^TestBudgetDocumentResyncSearchAndTailCountNothing$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 		// "resync searches from k" sets the search start to 0 just before the clamp to k, so the clamp undoes it
