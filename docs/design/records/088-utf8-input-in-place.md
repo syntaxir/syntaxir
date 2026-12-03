@@ -858,8 +858,11 @@ and `CSV/length-changing/generated`, and `BenchmarkIncremental` with `bytecode/d
 5. **Documents** on every backend: normalized UTF-8 chunks with chunk indexes.
 6. **Reader input**, in sub-steps: (1) the commit-site analysis as an analysis of the executed Core module and the
    linter's report from it; (2) the Flow ops and their lowering; (3) the engine's ops, their load-time rule and its
-   tests; (4) the watermark, then the text arena, the freeing of pages and the run-time floor; engine first, then
-   generated Go and TypeScript; the reader theorem.
+   tests; (4) the watermark, the run-time floor and the observation of reader parses in the engines, whose memo,
+   dense until step 3 gives them pages, is pruned below the watermark as a stream prunes it; (5) the watermark, the
+   text arena, the run-time floor and the observation in generated Go; (6) the same in TypeScript; (7) the reader
+   theorem. Each backend frees the pages of its positional tables below the watermark in the step that gives it
+   paged tables (steps 0b, 3 and 4), or in the sub-step of its watermark when its pages land first.
 7. **Push streams**: the stream core on the iterative VM, resumable bodies in generated Go, message streams in
    every backend, `ParseStream` and `Iterate` rebuilt on the core; the streaming proof extended.
 8. **Specification, guides and the optimization catalog** with each step; G110, G115 and R080 retired from the
