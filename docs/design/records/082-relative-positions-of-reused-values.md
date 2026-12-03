@@ -137,6 +137,12 @@ Shifts are placed by a reuse after an edit, and nowhere else:
 - **A value read from a shifted value by the parse.** An action that reads a member or an element of a shifted value
   receives the member under the same distance ([Runtime Representation](#runtime-representation)).
 
+Wherever the Reuse Model keeps the shift of an entry, a run record or its parts, or a kept result, it keeps a pair: the
+shift of its offsets, in the encoding of the input as [record 088](088-utf8-input-in-place.md) defines them (bytes for
+UTF-8), which moves the keys and examined ranges, and the shift in the position unit, which is the distance that a
+shift places on the value; where offsets are positions, as in the `Bytes` unit over UTF-8, the pair is one value.
+(Amended 2026-12-03, with record 088.)
+
 A parse outside a Document places no shift, so its graph has none.
 
 ### Example
@@ -244,7 +250,8 @@ How Go readers reach nodes is Decision 1. The decided form is a value handle.
 - **The handle.** `value.Node` becomes a comparable value of a pointer to a stored node, a 32-bit distance and a 32-bit
   field index: 16 bytes on 64-bit hosts. Inputs are at most 2³¹ − 1 units long, so a stored position and its resolved
   position both lie in [0, 2³¹ − 1], and their difference, the distance, fits in 32 bits; the summed distance on any
-  path is such a difference. Its zero value is the nil value, tested with `IsNil`.
+  path is such a difference. Its zero value is invalid: it refers to no node and stands where a value is `nil`.
+  `IsValid` reports whether a handle refers to a node. (Amended 2026-12-03.)
 - **Accessors.** `Start` and `End` return the stored range plus the distance. `Elem`, `Elems`, `Field` and `Fields`
   follow the edge and return handles. None of them allocates.
 - **Fields.** `Field(name)` returns a `Node`. A field that holds a node gives that node; a field that holds an `int`, a
@@ -499,8 +506,8 @@ In the list of the operations of runs, "for an iteration after the edit, the mov
 [Nodes and Values](../../../spec/runtime/nodes.md), with Decision 1 A:
 
 - [The Go Type](../../../spec/runtime/nodes.md#the-go-type): the method set on `Node` values instead of pointers,
-  `IsNil`, `Elem`, `Elems`, `Field` and `Fields` with `Node` results, and `Clone` returning `Node`. "A `*Node` is nil
-  where a value is `nil`" becomes "the zero `Node` is the nil value".
+  `IsValid`, `Elem`, `Elems`, `Field` and `Fields` with `Node` results, and `Clone` returning `Node`. "A `*Node` is nil
+  where a value is `nil`" becomes "the zero `Node` is invalid and stands where a value is `nil`".
 - The `Field` and `Fields` rows: "A field value is a `*Node`, an `int`, a `string`, a `bool` or nil" becomes the
   field handles above.
 - The `Clone` row loses the sentence on moved nodes, and gains: "a clone resolves every range and keeps sharing by
@@ -673,7 +680,7 @@ Under [record 080](080-optimization-management.md):
 ### Compatibility and Backend Support
 
 - **Go `Node` API.** With Decision 1 A, every Go caller that holds a `*value.Node` changes to `value.Node`, `n == nil`
-  becomes `n.IsNil()`, a field read changes from a type switch on `any` to a `Node`, and `WalkVisit` has one `Node`.
+  becomes `!n.IsValid()`, a field read changes from a type switch on `any` to a `Node`, and `WalkVisit` has one `Node`.
   Before the first release this is a breaking change like others. The first stage is that break on its own: it changes
   every caller, guide, cookbook recipe, tutorial lesson and example, the playground and the ready-made parsers, with a
   migration section in the Go API documentation that lists the old and new spellings.
