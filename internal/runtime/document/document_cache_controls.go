@@ -26,7 +26,7 @@ func (d *Document) ResetHistory() {
 func (d *Document) historyBytes() uint64 {
 	var n uint64
 	for _, run := range d.runs {
-		n += uint64(unsafe.Sizeof(state.RunRecord{})) + uint64(cap(run.Elems))*uint64(unsafe.Sizeof(state.RunElem{}))
+		n += uint64(unsafe.Sizeof(state.RunRecord{})) + uint64(run.Elems.Len())*uint64(unsafe.Sizeof(state.RunElem{}))
 	}
 	return n + uint64(cap(d.edits))*uint64(unsafe.Sizeof(state.DocEdit{}))
 }
@@ -66,9 +66,9 @@ func (d *Document) CacheStats() runtime.CacheStats {
 		s.EstimatedBytes += t.FirstCallStorage()
 	}
 	for _, run := range d.runs {
-		s.RepetitionElements += len(run.Elems)
+		s.RepetitionElements += run.Elems.Len()
 		s.EstimatedBytes += uint64(unsafe.Sizeof(state.RunRecord{}))
-		s.EstimatedBytes += uint64(cap(run.Elems)) * uint64(unsafe.Sizeof(state.RunElem{}))
+		s.EstimatedBytes += uint64(run.Elems.Len()) * uint64(unsafe.Sizeof(state.RunElem{}))
 	}
 	s.EstimatedBytes += uint64(cap(d.edits)) * uint64(unsafe.Sizeof(state.DocEdit{}))
 	s.EstimatedBytes += uint64(cap(d.kids)) * uint64(unsafe.Sizeof((*value.Node)(nil)))

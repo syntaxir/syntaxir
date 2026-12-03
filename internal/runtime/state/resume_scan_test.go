@@ -23,59 +23,63 @@ func resyncPolls(t *testing.T, r *RunState, at []int) (polls []int, resynced boo
 }
 
 // Looking for the old element after the edit to resync at charges nothing, so its work must be bounded
-// by the old run (spec/runtime/documents.md, "Work of a Document Parse"): over a parse, the search and
-// the scan each pass an old element at most once, however many evaluated elements look again. Here
-// every old element after the edit starts where an evaluated element would, and only the last examined
-// input before the end of the edit, so each look would scan the rest of the old run again.
-func TestRunResyncScansEachOldElementOnce(t *testing.T) {
+// by the old run (spec/runtime/documents.md, "Work of a Document Parse"): the search and the scan are each
+// one search of the tree of parts of the old run, so a look takes at most two steps (budget.poll)
+// however long the old run is and however many evaluated elements look again. Here every old element
+// after the edit starts where an evaluated element would, and only the last examined input before the end
+// of the edit, so each look would scan the rest of the old run again if the scan were not remembered.
+func TestRunResyncStepsDoNotGrowWithTheOldRun(t *testing.T) {
 	t.Parallel()
-	const n = 100
-	run := func() *RunState {
-		r := &RunState{Old: oldRun(n, nil), J: -1, Max: -1, Shiftable: true, EditStart: 0, EditEnd: 1}
-		for i := range r.Old {
-			r.Old[i].Start += 10
-			r.Old[i].From += 10
+	const n = 1000
+	// run returns a run whose old elements start from 10 and are changed by edit.
+	run := func(edit func(old []RunElem)) *RunState {
+		old := oldRun(n, nil)
+		for i := range old {
+			old[i].Start += 10
+			old[i].From += 10
 		}
-		return r
+		if edit != nil {
+			edit(old)
+		}
+		return &RunState{Old: NewRunParts(old), J: -1, Max: -1, Shiftable: true, EditStart: 0, EditEnd: 1}
 	}
 	at := make([]int, n)
 	for i := range at {
 		at[i] = 10 + 2*i
 	}
 
-	// Barred by the last old element: no look resyncs, and the steps of all of them are at most two
-	// for each old element (one search and one scan), not one scan of the rest for each look.
-	r := run()
-	r.Old[n-1].From = 0
+	// Barred by the last old element: no look resyncs. The first look takes a search and a scan; the
+	// scan is remembered, so each later look takes the search only.
+	r := run(func(old []RunElem) { old[n-1].From = 0 })
 	polls, resynced := resyncPolls(t, r, at)
-	total := 0
-	for _, k := range polls {
-		total += k
+	if resynced || len(polls) != n || polls[0] != 2 {
+		t.Fatalf("resynced %t after %d looks, the first with %d steps: %v", resynced, len(polls), polls[0], polls[:3])
 	}
-	if resynced || total > 2*n {
-		t.Fatalf("resynced %t, %d steps over %d looks of an old run of %d elements: %v", resynced, total, len(polls), n, polls)
-	}
-	if polls[0] != n {
-		t.Fatalf("the first look scanned %d old elements, want all %d: %v", polls[0], n, polls)
+	for i, k := range polls[1:] {
+		if k > 1 {
+			t.Fatalf("look %d took %d steps, want the search only", i+1, k)
+		}
 	}
 
-	// Not barred: the first look resyncs at the first old element, after scanning the old run once.
-	r = run()
+	// Not barred: the first look resyncs at the first old element, in a search and a scan.
+	r = run(nil)
 	polls, resynced = resyncPolls(t, r, at)
-	if !resynced || len(polls) != 1 || polls[0] != n || r.J != 0 {
+	if !resynced || len(polls) != 1 || polls[0] != 2 || r.J != 0 {
 		t.Fatalf("resynced %t at %d after the steps %v", resynced, r.J, polls)
 	}
 
 	// Barred in the middle: the looks before the bar fail without a second scan; the first look past
-	// it scans the rest once and resyncs there.
-	r = run()
-	r.Old[n/2].From = 0
+	// it scans once and resyncs there.
+	r = run(func(old []RunElem) { old[n/2].From = 0 })
 	polls, resynced = resyncPolls(t, r, at)
-	total = 0
+	scans := 0
 	for _, k := range polls {
-		total += k
+		if k > 2 {
+			t.Fatalf("a look took %d steps: %v", k, polls)
+		}
+		scans += k - 1
 	}
-	if !resynced || r.J != n/2+1 || total > 2*n {
-		t.Fatalf("resynced %t at %d, %d steps: %v", resynced, r.J, total, polls)
+	if !resynced || r.J != n/2+1 || scans != 2 {
+		t.Fatalf("resynced %t at %d, %d scans: %v", resynced, r.J, scans, polls)
 	}
 }

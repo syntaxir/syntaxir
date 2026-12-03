@@ -53,8 +53,16 @@ type RunKey struct{ Site, start int }
 // RunRecord is a run of a repetition in the parse of the generation gen.
 type RunRecord struct {
 	gen   uint32
-	Elems []RunElem
+	Elems RunParts
 }
+
+// RunParts is the elements of a recorded run: a persistent tree of parts, each of which summarizes
+// its elements (valueimpl.Parts), so that a resumed run shares the parts it keeps and searches the
+// old run without reading it.
+type RunParts = valueimpl.Parts[RunElem, ExpID]
+
+// NewRunParts returns the elements elems as a tree of parts.
+func NewRunParts(elems []RunElem) RunParts { return valueimpl.NewParts[RunElem, ExpID](elems) }
 
 type RunElem struct {
 	Start, end     int
@@ -62,6 +70,26 @@ type RunElem struct {
 	far            int // the position of the expectations exp
 	exp            []ExpID
 	V              *value.Node
+}
+
+// Summarize is the summary of the one element, for the tree of parts (valueimpl.PartElem).
+func (e RunElem) Summarize() valueimpl.PartSummary[ExpID] {
+	s := valueimpl.PartSummary[ExpID]{Count: 1, Start: e.Start, LastStart: e.Start, From: e.From, Examined: e.examined}
+	if len(e.exp) > 0 {
+		s.Far, s.Exp = e.far, e.exp
+	}
+	return s
+}
+
+// Shifted returns the element with its positions moved by delta, and its value as it is
+// (valueimpl.PartElem).
+func (e RunElem) Shifted(delta int) RunElem {
+	e.Start += delta
+	e.end += delta
+	e.From += delta
+	e.examined += delta
+	e.far += delta
+	return e
 }
 
 // RunState is a run of a repetition in progress in a Document parse (ResumeRepeat, and the REPEAT
@@ -84,11 +112,21 @@ type RunState struct {
 	OuterExamined, OuterLow int
 	Mark                    ExpMark
 	Key                     RunKey
-	Old                     []RunElem // the run that this one takes over, updated in place
+	Old                     RunParts // the run that this one takes over
 	Mid, Post               []RunElem
-	rec0, seedReads0        int
-	reached0                int // the insertion sites reached at the start (MissingTokenState.Reached)
-	gamma0, log0            int // for RunOpenGrowthsOnly: the growths open and the reads logged at the start
+	// The elements of Old[J:J+T] as the run took them, when the edit moved them (runTake): they are
+	// the elements of the record after Mid. Where the edit did not move them (EditDelta is 0), the
+	// record shares them with Old.
+	tail []RunElem
+	// The leaf of Old that holds the element read last, so that the reads of consecutive elements are
+	// reads of a slice: win holds the elements from the index winBase on, owned when it is a copy that
+	// the run may change and otherwise the shared leaf of the tree.
+	win              []RunElem
+	winBase          int
+	winOwn           bool
+	rec0, seedReads0 int
+	reached0         int // the insertion sites reached at the start (MissingTokenState.Reached)
+	gamma0, log0     int // for RunOpenGrowthsOnly: the growths open and the reads logged at the start
 }
 
 // RunInit is run.init: it starts the run r of the site at the position, keeping the capacity of its
@@ -97,7 +135,7 @@ func (p *Parser) RunInit(r *RunState, site, min, max int, shiftable bool) {
 	const maxInt = int(^uint(0) >> 1)
 	*r = RunState{Key: RunKey{site, p.Pos}, Min: min, Max: max, Shiftable: shiftable, J: -1,
 		EditStart: maxInt, EditEnd: maxInt, rec0: len(p.Recovered), seedReads0: p.SeedReads,
-		gamma0: len(p.gamma), log0: len(p.seedReadLog), Mid: r.Mid[:0], Post: r.Post[:0]}
+		gamma0: len(p.gamma), log0: len(p.seedReadLog), Mid: r.Mid[:0], Post: r.Post[:0], tail: r.tail[:0]}
 	if p.Missing != nil {
 		r.reached0 = p.Missing.Reached
 	}
@@ -125,16 +163,42 @@ func (p *Parser) runTakeLast(r *RunState, at, gen int) bool {
 	return true
 }
 
+// oldAt returns the old element i of r, as of the edits that r took up to now. The element lies in
+// the leaf of the old run that the last read found, so that the reads of consecutive elements cost an
+// index; the pointer is valid until a read of an element in another leaf.
+func (r *RunState) oldAt(i int) *RunElem {
+	if j := i - r.winBase; j >= 0 && j < len(r.win) {
+		return &r.win[j]
+	}
+	r.win, r.winBase, r.winOwn = r.Old.Window(i)
+	return &r.win[i-r.winBase]
+}
+
+// oldSeek is run.oldSeek.
+func (r *RunState) oldSeek(from, at int) int {
+	if i := r.Old.FirstStartAtLeast(from, at); i >= 0 {
+		return i
+	}
+	return r.Old.Len()
+}
+
+// oldBar is run.oldBar.
+func (r *RunState) oldBar(from, limit int) int { return r.Old.FirstFromBelow(from, limit) }
+
 // runTake is run.take: it moves the old element i of r by shift, its value made in the generation gen.
 func (p *Parser) runTake(r *RunState, i, shift, gen int) *value.Node {
-	el := &r.Old[i]
+	el := r.oldAt(i)
 	if shift != 0 {
+		if !r.winOwn {
+			// The leaf is shared with the old record: change a copy of it.
+			r.win, r.winOwn = slices.Clone(r.win), true
+			el = &r.win[i-r.winBase]
+		}
 		el.V = p.moveValue(el.V, shift, uint32(gen))
-		el.Start += shift
-		el.end += shift
-		el.From += shift
-		el.examined += shift
-		el.far += shift
+		*el = el.Shifted(shift)
+	}
+	if shift != 0 && r.J >= 0 && i >= r.J {
+		r.tail = append(r.tail, *el)
 	}
 	return el.V
 }
@@ -165,13 +229,19 @@ func (p *Parser) reachedInsertionIn(r *RunState) bool {
 	return p.Missing != nil && p.Missing.Reached != r.reached0 && p.tune.RunMut != RunIgnoresInsertions
 }
 
-// runRecord is run.record.
+// runRecord is run.record: the record is the old elements before K, which it shares with the old
+// run, then Mid, the old elements after the edit that the run took, and Post. The old elements
+// after the edit that the edit did not move it shares with the old run too.
 func (p *Parser) runRecord(r *RunState) {
-	var elems []RunElem
-	if r.J < 0 {
-		elems = append(r.Old[:r.K], r.Mid...)
-	} else {
-		elems = append(slices.Replace(r.Old[:r.J+r.T], r.K, r.J, r.Mid...), r.Post...)
+	prefix, _ := r.Old.Split(r.K)
+	elems := valueimpl.JoinParts(prefix, NewRunParts(r.Mid))
+	if r.J >= 0 {
+		tail := NewRunParts(r.tail)
+		if r.EditDelta == 0 {
+			_, rest := r.Old.Split(r.J)
+			tail, _ = rest.Split(r.T)
+		}
+		elems = valueimpl.JoinParts(valueimpl.JoinParts(elems, tail), NewRunParts(r.Post))
 	}
 	p.Runs[r.Key] = &RunRecord{gen: p.Gen, Elems: elems}
 }
@@ -205,7 +275,7 @@ func (p *Parser) ResumeRepeat(rs *RunSite) (*value.Node, bool) {
 	p.RunStart(&r, rs.Id, rs.Min, rs.Max, rs.Shiftable)
 	base := len(p.KidStack)
 	if rs.Build {
-		p.KidStack = slices.Grow(p.KidStack, len(r.Old))
+		p.KidStack = slices.Grow(p.KidStack, r.Old.Len())
 	}
 	var shared *Frame
 	if rs.Projected {
@@ -276,4 +346,6 @@ func (p *Parser) ResumeRepeat(rs *RunSite) (*value.Node, bool) {
 func (p *Parser) ReleaseRunLists(r *RunState) {
 	clear(r.Mid)
 	clear(r.Post)
+	clear(r.tail)
+	r.win, r.Old = nil, RunParts{}
 }

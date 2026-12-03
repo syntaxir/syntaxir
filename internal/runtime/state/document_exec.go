@@ -151,20 +151,20 @@ func (p *Parser) runReuse(r *RunState, i int, shift int, gen int) *sxirvalue.Nod
 	var fm uint64
 	p.Poll()
 	v := p.runTake(r, i, shift, gen)
-	p.touch(r.Old[i].examined)
-	p.lw = Min2(p.lw, r.Old[i].From)
-	k := r.Old[i].exp
-	far := r.Old[i].far
+	p.touch(r.oldAt(i).examined)
+	p.lw = Min2(p.lw, r.oldAt(i).From)
+	k := r.oldAt(i).exp
+	far := r.oldAt(i).far
 	if len(k) > 0 && far >= p.Farthest {
 		fm = p.FreeBegin(true)
 		p.MergeExpected(far, k)
 		p.FreeEnd(fm)
 	}
-	p.Pos = r.Old[i].end
+	p.Pos = r.oldAt(i).end
 	p.Stats.Reused++
 	p.Resumed++
 	r.Count = r.Count + 1
-	r.Done = r.Old[i].end == r.Old[i].Start || r.Max >= 0 && r.Count >= r.Max
+	r.Done = r.oldAt(i).end == r.oldAt(i).Start || r.Max >= 0 && r.Count >= r.Max
 	return v
 }
 
@@ -176,10 +176,10 @@ func (p *Parser) runReuse(r *RunState, i int, shift int, gen int) *sxirvalue.Nod
 //
 // Printed from Exec IR function runPrefix of internal/ir/code/exec/compose, specialized for document, budget.
 func (p *Parser) RunPrefix(r *RunState) (*sxirvalue.Node, bool) {
-	if r.Moved || r.Done || r.K >= len(r.Old) {
+	if r.Moved || r.Done || r.K >= r.Old.Len() {
 		return nil, false
 	}
-	if r.Old[r.K].examined > r.EditStart {
+	if r.oldAt(r.K).examined > r.EditStart {
 		return nil, false
 	}
 	v := p.runReuse(r, r.K, 0, 0)
@@ -194,8 +194,7 @@ func (p *Parser) RunPrefix(r *RunState) (*sxirvalue.Node, bool) {
 //
 // Printed from Exec IR function runResync of internal/ir/code/exec/compose, specialized for document, budget.
 func (p *Parser) RunResync(r *RunState) bool {
-	var q int
-	n := len(r.Old)
+	n := r.Old.Len()
 	if r.J >= 0 || n == 0 || p.Pos-r.EditDelta < r.EditEnd {
 		return false
 	}
@@ -206,25 +205,19 @@ func (p *Parser) RunResync(r *RunState) bool {
 	if r.Seek < r.K {
 		r.Seek = r.K
 	}
-	for {
-		if r.Seek >= n || r.Old[r.Seek].Start >= at {
-			break
-		}
-		p.Poll()
-		r.Seek = r.Seek + 1
-	}
-	if r.Seek == n || r.Old[r.Seek].Start != at {
+	p.Poll()
+	r.Seek = r.oldSeek(r.Seek, at)
+	if r.Seek == n || r.oldAt(r.Seek).Start != at {
 		return false
 	}
 	if r.Seek < r.Barred {
 		return false
 	}
-	for q = r.Seek; q < n; q++ {
-		p.Poll()
-		if r.Old[q].From < r.EditEnd {
-			r.Barred = q + 1
-			return false
-		}
+	p.Poll()
+	q := r.oldBar(r.Seek, r.EditEnd)
+	if q >= 0 {
+		r.Barred = q + 1
+		return false
 	}
 	r.J = r.Seek
 	return true
@@ -237,7 +230,7 @@ func (p *Parser) RunResync(r *RunState) bool {
 // Printed from Exec IR function runTail of internal/ir/code/exec/compose, specialized for document, budget.
 func (p *Parser) RunTail(r *RunState) (*sxirvalue.Node, bool) {
 	i := r.J + r.T
-	if r.J < 0 || i >= len(r.Old) {
+	if r.J < 0 || i >= r.Old.Len() {
 		return nil, false
 	}
 	if !p.RunMore(r) {

@@ -854,9 +854,13 @@ func goRunOp(callee string, a []string, typed bool) (string, bool) {
 	}
 	elem := map[string]string{"oldStart": "start", "oldEnd": "end", "oldFrom": "from", "oldExamined": "examined", "oldFar": "far", "oldKept": "exp"}
 	if f, ok := elem[name]; ok {
-		return a[0] + ".old[" + a[1] + "]." + f, true
+		return a[0] + ".oldAt(" + a[1] + ")." + f, true
 	}
 	switch name {
+	case "oldSeek":
+		return a[0] + ".oldSeek(" + a[1] + ", " + a[2] + ")", true
+	case "oldBar":
+		return a[0] + ".oldBar(" + a[1] + ", " + a[2] + ")", true
 	case "init":
 		return "p.runInit(" + strings.Join(a, ", ") + ")", true
 	case "takeHere":
@@ -869,7 +873,7 @@ func goRunOp(callee string, a []string, typed bool) (string, bool) {
 	case "takeLast":
 		return "p.runTakeLast(" + strings.Join(a, ", ") + ")", true
 	case "oldCount":
-		return "len(" + a[0] + ".old)", true
+		return a[0] + ".old.Len()", true
 	case "take":
 		return "p.runTake(" + strings.Join(a, ", ") + ")", true
 	case "resumed":

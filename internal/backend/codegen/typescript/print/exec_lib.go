@@ -1254,6 +1254,10 @@ func tsRunOp(callee string, a []string) (string, bool) {
 		return "this.runTakeLast(" + strings.Join(a, ", ") + ")", true
 	case "oldCount":
 		return a[0] + ".old.length", true
+	case "oldSeek":
+		return "this.runOldSeek(" + strings.Join(a, ", ") + ")", true
+	case "oldBar":
+		return "this.runOldBar(" + strings.Join(a, ", ") + ")", true
 	case "take":
 		return "this.runTake(" + strings.Join(a, ", ") + ")", true
 	case "resumed":

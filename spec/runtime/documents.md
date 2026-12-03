@@ -549,21 +549,23 @@ items of the grammar for each item it merges. The operations take:
   iterations that it then holds is a power of two, the number that it held
   before;
 - looking for a recorded iteration after the edit, before an iteration after the
-  edit is evaluated: one step for each recorded iteration that it passes.
-  Scanning recorded iterations charges nothing; each recorded iteration is
-  scanned at most once per parse, by the search for the iteration that starts
-  where the next one would, and at most once more by the check that it and the
-  iterations after it examined only input after the edit, since the search
-  resumes where it last stopped and an iteration that fails the check bars every
-  later look up to it; when it passes them all the run reuses them;
+  edit is evaluated: one step for the search for the iteration that starts where
+  the next one would, and at most one for the check that it and the iterations
+  after it examined only input after the edit. Neither charges a unit: each
+  searches the summaries of the record, so its work is logarithmic in the
+  number of recorded iterations, which the parse before charged. The search
+  resumes where it last stopped, and an iteration that fails the check bars
+  every later look up to it, so that no recorded iteration is passed by more
+  than one of them in a parse; when the check passes, the run reuses the
+  iterations after it;
 - keeping the values of the iterations that it reuses: one step for each, and
   growing the stack of values as any parse does;
 - recording the run when it ends: one step for each iteration, and nothing for a
   run too short to record.
 
-A reuse, and each recorded iteration that the look for an iteration after the
-edit passes, counts toward the interval at which the parse observes its context
-and its memory limit ([Checks and
+A reuse, and the search and the check of the look for an iteration after the
+edit, each count as a step toward the interval at which the parse observes its
+context and its memory limit ([Checks and
 Interruptions](parsing.md#checks-and-interruptions)), as a unit does,
 without charging it.
 

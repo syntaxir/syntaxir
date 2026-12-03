@@ -121,7 +121,7 @@ func checkParts(t *testing.T, p ptree, want []pelem) {
 			t.Fatalf("At(%d) = %+v, want %+v", i, e, w)
 		}
 	}
-	if got := p.Summary(); !sumEqual(got, modelSummary(want)) {
+	if got := p.top.sum; !sumEqual(got, modelSummary(want)) {
 		t.Fatalf("Summary %+v, want %+v", got, modelSummary(want))
 	}
 	if len(want) == 0 {
@@ -402,5 +402,56 @@ func TestPartsPanics(t *testing.T) {
 			}()
 			f()
 		}()
+	}
+}
+
+// TestPartsWindow checks that the window of an index is the leaf that holds it, with the shifts of
+// the parts above applied, and that it is the leaf itself, not a copy, only where no shift applies.
+func TestPartsWindow(t *testing.T) {
+	rng := rand.New(rand.NewPCG(7, 8))
+	want := randElems(rng, 0, 0, 700)
+	p := NewParts[pelem, int](want)
+	check := func(p ptree, want []pelem, shifted bool) {
+		t.Helper()
+		covered := 0
+		for i := 0; i < len(want); {
+			win, base, owned := p.Window(i)
+			if base > i || i >= base+len(win) || len(win) == 0 || len(win) > chunkMax {
+				t.Fatalf("Window(%d) is %d elements from %d", i, len(win), base)
+			}
+			for j, e := range win {
+				if e.id != want[base+j].id || e.start != want[base+j].start || e.far != want[base+j].far {
+					t.Fatalf("Window(%d)[%d] = %+v, want %+v", i, j, e, want[base+j])
+				}
+			}
+			if owned != shifted {
+				t.Fatalf("Window(%d) owned %v, want %v", i, owned, shifted)
+			}
+			covered += len(win)
+			i = base + len(win)
+		}
+		if covered != len(want) {
+			t.Fatalf("the windows cover %d of %d elements", covered, len(want))
+		}
+	}
+	check(p, want, false)
+	moved := slices.Clone(want)
+	for i := range moved {
+		moved[i] = moved[i].Shifted(5)
+	}
+	check(p.Shift(5), moved, true)
+	l, r := p.Split(300)
+	r = r.Shift(-3)
+	mixed := slices.Clone(want)
+	for i := 300; i < len(mixed); i++ {
+		mixed[i] = mixed[i].Shifted(-3)
+	}
+	joined := JoinParts(l, r)
+	checkParts(t, joined, mixed)
+	for i := range mixed {
+		win, base, _ := joined.Window(i)
+		if e := win[i-base]; e.id != mixed[i].id || e.start != mixed[i].start {
+			t.Fatalf("Window(%d) of a join holds %+v, want %+v", i, e, mixed[i])
+		}
 	}
 }

@@ -33,10 +33,10 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // Protocol44 is declared because the library implements protocol version 44. Version 44 records the
 // runs of the repetitions of a Document as trees of parts, which valueimpl declares (Parts), and
 // summarizes each part, so that a resumed run reads one path of the tree where it read every
-// element. Version 43 reads the
-// elements of a node only through the methods of the representation, which can hold them as a
-// chunked list; a parser of version 42 reads the elements of a node as a flat slice, so the library
-// implements no version before 43.
+// element.
+// Version 43 reads the elements of a node only through the methods of the representation, which can
+// hold them as a chunked list; a parser of version 42 reads the elements of a node as a flat slice,
+// so the library implements no version before 43.
 // Version 42 adds Span and
 // OpUnused to the Operators Rule lines of the tables: the operator of a span-valued operator line is
 // the match node of its range, which the library builds when it applies the operator, while the

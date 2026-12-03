@@ -785,13 +785,20 @@ func TestDocumentReuseMutantsFail(t *testing.T) {
 	// charges of the runs, which count no event.
 	runPrintedMutants(t, "internal/runtime/state/document_exec.go", []printedMutant{
 		{"reuse charges", []printedEdit{{"\tv := p.runTake(r, i, shift, gen)\n", "\tp.Spend()\n\tv := p.runTake(r, i, shift, gen)\n"}}, "^TestRunOperationsChargeNoEvent$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
-		{"prefix ignores the edit", []printedEdit{{"\tif r.Old[r.K].examined > r.EditStart {", "\tif false {"}}, "^TestRunOperationsChargeNoEvent$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"prefix ignores the edit", []printedEdit{{"\tif r.oldAt(r.K).examined > r.EditStart {", "\tif false {"}}, "^TestRunOperationsChargeNoEvent$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 		{"tail merge skipped", []printedEdit{{"\t\tp.MergeExpected(far, k)\n", ""}}, "^TestRunOperationsChargeNoEvent$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 		{"end merge skipped", []printedEdit{{"\tp.MergeExpected(far, inner)\n\tfrom := p.lw", "\tfrom := p.lw"}}, "^TestDocumentBatchFreshParity$", []string{"."}},
-		{"resync scans nothing", []printedEdit{{"\t\tif r.Old[q].From < r.EditEnd {", "\t\tif false {"}}, "^TestBudgetDocumentResyncSearchAndTailCountNothing$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
-		{"resync rescans", []printedEdit{{"\tif r.Seek < r.Barred {\n\t\treturn false\n\t}\n", ""}}, "^TestRunResyncScansEachOldElementOnce$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
-		{"resync searches from k", []printedEdit{{"\tif r.Seek < r.K {", "\tr.Seek = 0\n\tif r.Seek < r.K {"}}, "^TestRunResyncScansEachOldElementOnce$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
-		{"take of the parse before kept", []printedEdit{{"\tp.runTakeLast(r, at, last)", "\tp.runTakeLast(r, at, last)\n\tif r.Old != nil {\n\t\tp.LastRuns[RunKey{r.Key.Site, at}] = &RunRecord{gen: uint32(last), Elems: r.Old}\n\t}"}}, "^TestRunOperationsChargeNoEvent$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"resync scans nothing", []printedEdit{{"\tif q >= 0 {\n\t\tr.Barred", "\tif false {\n\t\tr.Barred"}}, "^TestBudgetDocumentResyncSearchAndTailCountNothing$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		// "resync searches from k" sets the search start to 0 just before the clamp to k, so the clamp undoes it
+		// and the mutant is equivalent since the search is logarithmic and no longer a count of steps; the
+		// mutant that removes the clamp is the one that matters: the run is Old[:k], the new elements, then
+		// Old[j:], so the element resynced at is never before k.
+		{"resync searches from zero", []printedEdit{{"\tif r.Seek < r.K {\n\t\tr.Seek = r.K\n\t}\n", ""}}, "^TestBudgetDocumentResyncSearchAndTailCountNothing$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"resync seeks one past the target", []printedEdit{{"r.Seek = r.oldSeek(r.Seek, at)", "r.Seek = r.oldSeek(r.Seek, at+1)"}}, "^TestRunResyncStepsDoNotGrowWithTheOldRun$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"resync seeks the element before the target", []printedEdit{{"r.Seek = r.oldSeek(r.Seek, at)\n", "r.Seek = r.oldSeek(r.Seek, at)\n\tif r.Seek > 0 {\n\t\tr.Seek--\n\t}\n"}}, "^TestRunResyncStepsDoNotGrowWithTheOldRun$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"resync ignores the bar", []printedEdit{{"q := r.oldBar(r.Seek, r.EditEnd)", "q := -1"}}, "^TestRunResyncStepsDoNotGrowWithTheOldRun$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"resync rescans", []printedEdit{{"\tif r.Seek < r.Barred {\n\t\treturn false\n\t}\n", ""}}, "^TestRunResyncStepsDoNotGrowWithTheOldRun$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"take of the parse before kept", []printedEdit{{"\tp.runTakeLast(r, at, last)", "\tp.runTakeLast(r, at, last)\n\tif r.Old.Len() > 0 {\n\t\tp.LastRuns[RunKey{r.Key.Site, at}] = &RunRecord{gen: uint32(last), Elems: r.Old}\n\t}"}}, "^TestRunOperationsChargeNoEvent$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 	})
 	runPrintedMutants(t, "internal/runtime/state/call_exec.go", []printedMutant{
 		{"lookup no advance", []printedEdit{{"if found && e.Vgen != p.Gen && !p.AdvanceEntry(e, p.Edits[:p.Gen]) {", "if false {"}}, "^TestBudgetDocumentReuseCancellationAndFreshRetry$", []string{"syntaxir.dev/sxir/internal/runtime/document"}},
