@@ -964,6 +964,11 @@ is measured against the one before, so that each gain is measured alone. The fie
   committed paths nest several such expressions at one position, against the same grammar with one level, with
   `reader-commits` on and off, for the time per byte of a reader parse and of a string parse and the most anchors
   held, so that the decision on `reader-commits` knows whether one anchor per position is worth recording instead.
+  (Amended 2026-12-03, for the owner's review: the anchors must sit on the top rule's committed path, since a rule
+  called in a repetition runs as if under an optional and condition 2 refuses what an item that can fail follows.
+  Measured with nesting depths 1, 4 and 16, the anchors held grow with the depth (4, 10, 34) while the window stays
+  at 3 units, and the time of a reader parse grows by 1.2% from depth 1 to 16, near the spread of the runs
+  ([log 172](../../optimizations/logs/172-the-reader-commits-setting.md)); one anchor per expression stays.)
 - **Push streams.** For each chunking, the elements, messages, errors and units equal the one-chunk parse; a
   goroutine count before and after feeds shows none held; feeds of one byte at a time keep the total work linear
   (the doubling ratio of units and of time per byte). Messages that exceed their own `Input` and `Compute` fail the
