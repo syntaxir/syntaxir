@@ -618,9 +618,9 @@ The ISA and the module format change, with new versions of both and of the libra
   read at the callee's start after the callee has committed past it: the memo entry that the call stores there when it
   returns, and in generated parsers the conversion of the start of the callee's node. The release bounds the anchors:
   a callee that fails returns from paths that run no `UNANCHOR` of their own, so the call releases what they recorded.
-- A scan that is a commit site keeps its iterations as instructions and commits with a guarded `COMMITIF` at the end
-  of each, once it has reached its minimum and, for a hot scan site, its first `T` characters (Analysed module); no
-  fused scan instruction carries a commit.
+- `SCAN` takes the same commit operand: a scan that is a commit site commits at the end of each chunk of at most `B`
+  units that it scans, once it has reached its minimum and, for a hot scan site, its first `T` characters (Analysed
+  module), as a `COMMIT` there would.
 - A repetition that is a scan site and a commit site keeps the count of its walk, which the lookup of its start already
   uses. `SCANHOT` writes, at the start of a walk in a committed frame, the walk's threshold: `T` if the site is hot and
   0 otherwise. The `MINREACHED` that guards the site's `COMMIT` also compares the count with the threshold, so the
@@ -632,7 +632,8 @@ The ISA and the module format change, with new versions of both and of the libra
   value-building walks keep. `SCANHOT` always writes the threshold, 0 in a frame that is not committed, and a
   `MINREACHED` whose only user an inlining pass dropped is dropped with it, so the threshold and the guard are written
   on every path to their reads, as the load-time rule that a body writes each register before it reads it requires
-  ([Bytecode](../../../spec/bytecode/README.md)); the validator needs no new rule for them.
+  ([Bytecode](../../../spec/bytecode/README.md)); the validator needs no new rule. A `SCAN` with a commit operand tests
+  the same itself, since it makes the lookup.
 - An op under both the guard of the call that committed its frame and a guard of its own reads one register: the
   call's guard decides the frame's committed bit when the call is made, so the callee's op tests the bit and its own
   guard; where a pass inlines the call, the two sets of counters are in one body, and the compiler writes one
@@ -644,39 +645,42 @@ In the Flow IR the ops are `flow.commit`, `flow.minReached`, `flow.scanHot`, `fl
 committed flag and guard on the call operations; `flowlower` emits them where the analysis of the Core module (Analysed
 module) marks a site, a committed call or a choice. An outlined body runs in its caller's frame and keeps the frame's
 bit. A pass that inlines a call keeps the ops sound, which is part of the obligation of every pass that inlines: if the
-call was committed, every commit-carrying op of the inlined body, a `COMMIT` and the committed flag of a call, and its
-`ANCHOR` and `UNANCHOR` become guarded by the call's guard as well as their own; otherwise the `COMMIT`, `SCANHOT`,
-`ANCHOR` and `UNANCHOR` are dropped and the call loses its committed flag. Anchors are therefore recorded only on committed paths, and their number stays bounded by the depth
+call was committed, every commit-carrying op of the inlined body, a `COMMIT`, the commit operand of a `SCAN` and the
+committed flag of a call, and its `ANCHOR` and `UNANCHOR` become guarded by the call's guard as well as their own;
+otherwise the `COMMIT`, `SCANHOT`, `ANCHOR` and `UNANCHOR` are dropped, the `SCAN` loses its commit operand and the call
+its committed flag. Anchors are therefore recorded only on committed paths, and their number stays bounded by the depth
 of those paths.
 
-Load-time validation applies the rule of `EMITSTREAM` to an unguarded `COMMIT` and to an unguarded committed call
-(`CALL` or `CALLJUMP` with the flag), whose callee may commit: on no path from them does a `RESET`, `SETPOS`, `RESTORE`
-or `RESETMISSING` read a register that held a mark, a position, a number of recovered errors or of insertions when
-they ran, unless an anchor keeps it. A register is kept when, on every path to the commit, it was saved while an
-anchor was held that is still held at the commit: a static dataflow over each body, which carries per path the
-anchors held and, per register, the anchors held since it was saved, and takes the intersection where paths merge.
-An anchor is held from the `ANCHOR` that writes its count register until an `UNANCHOR` releases it or an anchor
-recorded before it, or its register is written again. The validator does not relate the saved position to the
-anchor's: a module that moves the position below a held anchor before it saves a mark there, or reads past the kept
-offsets of a choice's anchor, is answered by the run-time floor with the error of invalid bytecode, as a stream parse
-that reads a text below its commit point is ([Positions and Text](../../../spec/runtime/streaming.md#positions-and-text)).
-A runtime rejects a module that breaks the rule when it loads it. The rule is checked per body; a committed path
-across calls holds because each committed call obeys it in its caller.
+Load-time validation applies the rule of `EMITSTREAM` to an unguarded `COMMIT`, to a `SCAN` with an unguarded commit
+operand and to an unguarded committed call (`CALL` or `CALLJUMP` with the flag), whose callee may commit: on no path
+from them does a `RESET`, `SETPOS`, `RESTORE` or `RESETMISSING` read a register that held a mark, a position, a number
+of recovered errors or of insertions when they ran, unless an anchor keeps it. A register is kept when, on every path to
+the commit, it was saved while an anchor was held that is still held at the commit: a static dataflow over each body,
+which carries per path the anchors held and, per register, the anchors held since it was saved, and takes the
+intersection where paths merge. An anchor is held from the `ANCHOR` that writes its count register until an `UNANCHOR`
+releases it or an anchor recorded before it, or its register is written again. The validator does not relate the saved
+position to the anchor's: a module that moves the position below a held anchor before it saves a mark there, or reads
+past the kept offsets of a choice's anchor, is answered by the run-time floor with the error of invalid bytecode, as a
+stream parse that reads a text below its commit point is ([Positions and
+Text](../../../spec/runtime/streaming.md#positions-and-text)). A runtime rejects a module that breaks the rule when it
+loads it. The rule is checked per body; a committed path across calls holds because each committed call obeys it in its
+caller.
 
 (Amended 2026-12-03: the first version exempted a mark that an `ANCHOR` recorded, but an `ANCHOR` records a position,
 not a mark; the exemption is now the anchors held since a register was saved. The guarded forms are their own
-instructions, `COMMITIF`, `CALLIF` and `CALLJUMPIF`, the conjunction of a guard is a `MINREACHED` and a chain of
-`MINREACHEDAND`, and a scan site commits at the end of each iteration, as the Flow lowering emits it, with no commit
-operand on a fused scan.)
+instructions, `COMMITIF`, `CALLIF` and `CALLJUMPIF`, and the conjunction of a guard is a `MINREACHED` and a chain of
+`MINREACHEDAND`. A `SCAN` with a commit operand is `SCANCLASSCOMMIT`, which compares its count with its minimum, the
+threshold of its walk and the end of its chunk, and is unguarded only with no minimum at no scan site; with the guard
+of the repetitions around it, it is `SCANCLASSCOMMITIF`. `B` is a number of characters, `ScanCommitSpan`.)
 
 A guarded form has paths on which the repetition fails below its minimum and resets to its start: those
 are the paths on which the guard was false when it ran, and on them it did nothing. Proving at load that the guard
 was true on every path that resets would need the validator to relate counters to marks, an analysis of counts that
 the validator does not do for any other instruction and that only `#repeat` with a minimum of 2 or more would use.
-The validator therefore checks of a guarded form, a `COMMITIF`, a `CALLIF` or a `CALLJUMPIF`, only that a `MINREACHED`
-or `MINREACHEDAND` wrote its guard last on every path to it, and leaves the rest to the run-time floor: a crafted
-module whose guard is wrong, like one whose later alternative reads past its anchor, ends the parse with the error of
-invalid bytecode and never reads out of range.
+The validator therefore checks of a guarded form, a `COMMITIF`, a `SCAN` commit operand (`SCANCLASSCOMMITIF`), a
+`CALLIF` or a `CALLJUMPIF`, only that a `MINREACHED` or `MINREACHEDAND` wrote its guard last on every path to it, and
+leaves the rest to the run-time floor: a crafted module whose guard is wrong, like one whose later alternative reads
+past its anchor, ends the parse with the error of invalid bytecode and never reads out of range.
 A guard that the compiler writes is right by condition 2 and, at a scan site, by the threshold of `SCANHOT`. A crafted
 module whose scan site commits before its lookup at `T` makes `SCANREACH` look up a start below the base, which the
 floor answers with the error of invalid bytecode; a module that the compiler wrote never does, by the corollary of the
@@ -750,8 +754,9 @@ as the others in `spec/proofs/` do.
   with their limits, lines and memory, and `ParseStream` and `Iterate` as forms of the same stream.
 - [Documents](../../../spec/runtime/documents.md): that chunks hold normalized UTF-8, which only the storage changes.
 - [Bytecode](../../../spec/bytecode/README.md): the advance with two lengths, `COMMIT`, `COMMITIF`, `MINREACHED`,
-  `MINREACHEDAND`, `SCANHOT`, `ANCHOR`, `UNANCHOR`, the committed calls `CALLIF` and `CALLJUMPIF` and the committed
-  flag of `CALL` and `CALLJUMP`, their load-time rule and the run-time floor,
+  `MINREACHEDAND`, `SCANHOT`, `ANCHOR`, `UNANCHOR`, the commit operand of `SCAN` (`SCANCLASSCOMMIT` and
+  `SCANCLASSCOMMITIF`), the committed calls `CALLIF` and `CALLJUMPIF` and the committed flag of `CALL` and `CALLJUMP`,
+  their load-time rule and the run-time floor,
   and the ISA, module and library protocol versions.
 - [Generated Parsers](../../../spec/runtime/generated-parsers.md): the reader, push and message entry points of
   generated Go and TypeScript.
