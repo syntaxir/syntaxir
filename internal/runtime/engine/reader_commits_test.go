@@ -196,7 +196,10 @@ func TestReaderCommitPoints(t *testing.T) {
 			for _, b := range []Backend{Closure, Bytecode, BytecodeIterative} {
 				for _, u := range []sxirinput.PositionUnit{sxirinput.Bytes, sxirinput.CodePoints} {
 					o := ParseOptions{Backend: b, Unit: u}
-					point, anchors := commitState(t, prog, in, o, true)
+					point, anchors, err := commitState(t, prog, in, o, true)
+					if err != nil {
+						t.Fatalf("%s/%s reader parse of %q: %v", b, u, in, err)
+					}
 					if b == Closure {
 						if point != 0 || anchors != 1 {
 							t.Errorf("%s/%s reader parse of %q: commit point %d and %d anchors, want 0 and 1", b, u, in, point, anchors)
@@ -204,8 +207,8 @@ func TestReaderCommitPoints(t *testing.T) {
 					} else if point <= 0 || anchors != 1 {
 						t.Errorf("%s/%s reader parse of %q: commit point %d and %d anchors, want a commit point and 1", b, u, in, point, anchors)
 					}
-					if point, anchors := commitState(t, prog, in, o, false); point != 0 || anchors != 0 {
-						t.Errorf("%s/%s string parse of %q: commit point %d and %d anchors, want none", b, u, in, point, anchors)
+					if point, anchors, err := commitState(t, prog, in, o, false); err != nil || point != 0 || anchors != 0 {
+						t.Errorf("%s/%s string parse of %q: commit point %d and %d anchors (%v), want none", b, u, in, point, anchors, err)
 					}
 				}
 			}
@@ -215,8 +218,8 @@ func TestReaderCommitPoints(t *testing.T) {
 
 // commitState parses in with the rule main as a reader of chunks (reader) or as a string, as
 // ParseReaderWith and ParseWith do, and returns the commit point that the parse marked and the
-// number of anchors it held at its end.
-func commitState(t *testing.T, prog *Program, in string, o ParseOptions, reader bool) (point, anchors int) {
+// number of anchors it held at its end, with the error of the parse.
+func commitState(t *testing.T, prog *Program, in string, o ParseOptions, reader bool) (point, anchors int, err error) {
 	t.Helper()
 	src := source{text: in}
 	if reader {
@@ -237,42 +240,42 @@ func commitState(t *testing.T, prog *Program, in string, o ParseOptions, reader 
 	p.MaxDepth, _ = state.DepthLimit(o, o.Backend)
 	p.DeferMemo = true
 	p.SetTuning(o.Tune)
-	if _, err := active.Run(p, o.Backend, prog.ResolveStart("main")); err != nil {
-		t.Fatalf("%s/%s parse of %q: %v", o.Backend, o.Unit, in, err)
-	}
-	return p.CommitPoint, len(p.Anchors)
+	_, err = active.Run(p, o.Backend, prog.ResolveStart("main"))
+	return p.CommitPoint, len(p.Anchors), err
 }
 
 // readerCommitPointCases are inputs with the exact commit point that a reader parse on a VM marks:
-// the furthest end of an iteration of a commit site that ran in a committed frame. The calls of rule
-// r whose choices share their first rule are not committed; the last alternative's call is, and a
-// memo answers it when the first alternative already called r at the same position.
+// the furthest end of an iteration of a commit site that ran in a committed frame, also where the
+// parse fails (fails). The calls of rule r whose choices share their first rule are not committed;
+// the last alternative's call is, and a memo answers it when earlier alternatives already called r
+// at the same position twice, since a parse memoizes a rule at a position from its second call there.
 var readerCommitPointCases = []struct {
 	name, src string
 	tune      state.Tuning
 	in        string
 	point     int
+	fails     bool
 }{
-	{"sequence", "rule main = \"<\" xs:item* \">\"\nrule item = [a-z]", state.Tuning{}, "<ab>", 3},
-	{"star", "rule main = xs:item* \"!\"\nrule item = [a-z] [0-9]?", state.Tuning{}, "a1bc2!", 5},
-	{"bounded below the minimum", "rule main = xs:(item #repeat(2, 5)) \"!\"\nrule item = [a-z] [0-9]?", state.Tuning{}, "a!", 0},
-	{"bounded at the minimum", "rule main = xs:(item #repeat(2, 5)) \"!\"\nrule item = [a-z] [0-9]?", state.Tuning{}, "a1b!", 3},
+	{"sequence", "rule main = \"<\" xs:item* \">\"\nrule item = [a-z]", state.Tuning{}, "<ab>", 3, false},
+	{"star", "rule main = xs:item* \"!\"\nrule item = [a-z] [0-9]?", state.Tuning{}, "a1bc2!", 5, false},
+	{"bounded below the minimum", "rule main = xs:(item #repeat(2, 5)) \"!\"\nrule item = [a-z] [0-9]?", state.Tuning{}, "a!", 0, true},
+	{"bounded at the minimum", "rule main = xs:(item #repeat(2, 5)) \"!\"\nrule item = [a-z] [0-9]?", state.Tuning{}, "a1b!", 3, false},
 	// The frame of main stays committed after the committed call of r, whose own site commits at
 	// 1 and 2: main's site commits at 4 and 5.
 	{"commit after a committed call", "rule main = r xs:item* \"!\"\nrule r = ys:y* \";\"\nrule y = \"y\"\nrule item = [0-9]",
-		state.Tuning{}, "yy;12!", 5},
-	// The second call of r is committed and answered by the memo: its body does not run, so the
+		state.Tuning{}, "yy;12!", 5, false},
+	// The third call of r is committed and answered by the memo: its body does not run, so the
 	// committed flag that the call set must not reach the body of u, which the call in the first
 	// alternative of the inner choice runs in a frame that is not committed. The last call of u
 	// matches no z.
 	{"memo-answered committed call, then a call not committed",
-		"rule main = (r \"x\" / r (u \"1\" / \"zzz.2\")) \"#\" u\nrule r = ys:y* \";\"\nrule u = zs:z* \".\"\nrule y = \"y\"\nrule z = \"z\"",
-		state.Tuning{}, "yy;zzz.2#.", 0},
+		"rule main = (r \"x\" / r \"w\" / r (u \"1\" / \"zzz.2\")) \"#\" u\nrule r = ys:y* \";\"\nrule u = zs:z* \".\"\nrule y = \"y\"\nrule z = \"z\"",
+		state.Tuning{}, "yy;zzz.2#.", 0, false},
 	// The scan site in r turns hot on the walks that the first two alternatives repeat; the
 	// committed walk after "#" then commits only from its first ScanHotSpan characters on: not at
 	// all over 15, and at its end over 16. The iteration of main commits at 21.
-	{"hot scan below the threshold", hotScanGrammar, state.Tuning{}, hotScanInput(15), 21},
-	{"hot scan at the threshold", hotScanGrammar, state.Tuning{}, hotScanInput(16), 22 + 16},
+	{"hot scan below the threshold", hotScanGrammar, state.Tuning{}, hotScanInput(15), 21, false},
+	{"hot scan at the threshold", hotScanGrammar, state.Tuning{}, hotScanInput(16), 22 + 16, false},
 }
 
 // hotScanGrammar has a scan site in r that alternatives restart, so that it turns hot, and that a
@@ -296,11 +299,13 @@ func TestReaderCommitPointExact(t *testing.T) {
 			for _, b := range []Backend{Bytecode, BytecodeIterative} {
 				for _, u := range []sxirinput.PositionUnit{sxirinput.Bytes, sxirinput.CodePoints} {
 					o := ParseOptions{Backend: b, Unit: u, Tune: c.tune}
-					if point, _ := commitState(t, prog, c.in, o, true); point != c.point {
-						t.Errorf("%s/%s reader parse of %q: commit point %d, want %d", b, u, c.in, point, c.point)
+					point, _, err := commitState(t, prog, c.in, o, true)
+					if point != c.point || (err != nil) != c.fails {
+						t.Errorf("%s/%s reader parse of %q: commit point %d (%v), want %d (fails %t)", b, u, c.in, point, err, c.point, c.fails)
 					}
-					if point, _ := commitState(t, prog, c.in, o, false); point != 0 {
-						t.Errorf("%s/%s string parse of %q: commit point %d, want 0", b, u, c.in, point)
+					point, _, err = commitState(t, prog, c.in, o, false)
+					if point != 0 || (err != nil) != c.fails {
+						t.Errorf("%s/%s string parse of %q: commit point %d (%v), want 0 (fails %t)", b, u, c.in, point, err, c.fails)
 					}
 				}
 			}
