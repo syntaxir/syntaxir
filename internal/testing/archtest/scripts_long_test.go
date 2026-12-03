@@ -1470,7 +1470,10 @@ func countedPowerProbe(t *testing.T, env []string) ([]string, func(source string
 		b, _ := os.ReadFile(file + ".n")
 		return len(b)
 	}
-	return append(env, "SXIR_POWER_CMD=printf x >> '"+file+".n'; cat '"+file+"'"), set, reads
+	// The probe counts a read after it has read the file: a test that waits for the count to change the
+	// power would otherwise change it between the count and the read, and the check it waited for would
+	// see the new power. Its exit status is that of the read.
+	return append(env, "SXIR_POWER_CMD=cat '"+file+"'; s=$?; printf x >> '"+file+".n'; exit $s"), set, reads
 }
 
 // runBenchlock runs benchlock.sh to its end and returns its exit status and its standard error.
