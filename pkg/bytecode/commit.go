@@ -1,5 +1,7 @@
 package bytecode
 
+import "slices"
+
 // RestoreAcrossCommit returns the first instruction of f, in instruction order, that may restore
 // the parse to a state saved before a commit that ran since: a RESET, SETPOS, RESTORE or
 // RESETMISSING that reads, on some path, a register that held a mark, a position, a number of
@@ -14,7 +16,9 @@ package bytecode
 // saved while an ANCHOR was held that is still held at the commit. An ANCHOR is held from where it
 // writes its count register until an UNANCHOR releases it, or an anchor recorded before it, or the
 // register is written again; the parse keeps the input from a held anchor on, so a reset to an
-// anchored register reads input that the parse kept. The validator does not relate the saved
+// anchored register reads input that the parse kept. The register stays anchored only while one of
+// those anchors is held: once the last is released, a reset to it may restore a state saved before
+// the commit. The validator does not relate the saved
 // position to the anchor's: a module that moves the position below a held anchor before it saves a
 // mark there is answered at run time by the floor of the parse, which ends it with the error of
 // invalid bytecode. The guarded commits (COMMITIF, CALLIF and CALLJUMPIF) have the paths on which
@@ -62,12 +66,13 @@ func (f *Flow) RestoreAcrossCommit() (pc int, ok bool) {
 	// anchor, the anchors held when it was recorded (outer).
 	saved := make([]uint64, n*words)
 	stale := make([]uint64, n*words)
+	kept := make([]uint64, n*words)
 	held := make([]uint64, n*kw)
 	under := make([]uint64, n*regs*kw)
 	outer := make([]uint64, n*k*kw)
 	reached := make([]bool, n)
 	queued := make([]bool, n)
-	sv, st := make([]uint64, words), make([]uint64, words)
+	sv, st, kp := make([]uint64, words), make([]uint64, words), make([]uint64, words)
 	hd, un, ou := make([]uint64, kw), make([]uint64, regs*kw), make([]uint64, k*kw)
 	gone := make([]uint64, kw)
 	has := func(set []uint64, r int) bool { return set[r/64]&(1<<(r%64)) != 0 }
@@ -89,13 +94,14 @@ func (f *Flow) RestoreAcrossCommit() (pc int, ok bool) {
 	reached[0], queued[0] = true, true
 	work := []int{0}
 	flow := func(to int) {
-		s, t := saved[to*words:(to+1)*words], stale[to*words:(to+1)*words]
+		s, t, kt := saved[to*words:(to+1)*words], stale[to*words:(to+1)*words], kept[to*words:(to+1)*words]
 		h, u, o := held[to*kw:(to+1)*kw], under[to*regs*kw:(to+1)*regs*kw], outer[to*k*kw:(to+1)*k*kw]
 		changed := !reached[to]
 		if !reached[to] {
 			reached[to] = true
 			copy(s, sv)
 			copy(t, st)
+			copy(kt, kp)
 			copy(h, hd)
 			copy(u, un)
 			copy(o, ou)
@@ -113,6 +119,7 @@ func (f *Flow) RestoreAcrossCommit() (pc int, ok bool) {
 			}
 			merge(s, sv, false)
 			merge(t, st, false)
+			merge(kt, kp, false)
 			merge(h, hd, true)
 			merge(u, un, true)
 			merge(o, ou, false)
@@ -123,6 +130,8 @@ func (f *Flow) RestoreAcrossCommit() (pc int, ok bool) {
 		}
 	}
 	// release ends the anchors of gone: they are no longer held, and no register is held under them.
+	// A register that a commit left to the anchors that it was saved under is stale once none of
+	// them is held.
 	release := func() {
 		for i := range hd {
 			hd[i] &^= gone[i]
@@ -135,6 +144,10 @@ func (f *Flow) RestoreAcrossCommit() (pc int, ok bool) {
 			for i := range u {
 				u[i] &^= gone[i]
 			}
+			if has(kp, r) && !anchored(u, hd) {
+				put(kp, r, false)
+				put(st, r, true)
+			}
 		}
 	}
 	// clobber records that the register d no longer holds what it held: no saved state, and, if it
@@ -142,6 +155,7 @@ func (f *Flow) RestoreAcrossCommit() (pc int, ok bool) {
 	clobber := func(d int) {
 		put(sv, d, false)
 		put(st, d, false)
+		put(kp, d, false)
 		if k == 0 {
 			return
 		}
@@ -159,6 +173,7 @@ func (f *Flow) RestoreAcrossCommit() (pc int, ok bool) {
 		in := &f.Code[pc]
 		copy(sv, saved[pc*words:(pc+1)*words])
 		copy(st, stale[pc*words:(pc+1)*words])
+		copy(kp, kept[pc*words:(pc+1)*words])
 		copy(hd, held[pc*kw:(pc+1)*kw])
 		copy(un, under[pc*regs*kw:(pc+1)*regs*kw])
 		copy(ou, outer[pc*k*kw:(pc+1)*k*kw])
@@ -168,9 +183,14 @@ func (f *Flow) RestoreAcrossCommit() (pc int, ok bool) {
 				st[i] |= sv[i]
 			}
 		case readerCommit(in):
-			// A register saved under an anchor that is still held stays fresh.
+			// A register saved under an anchor that is still held stays fresh while one of those
+			// anchors is held (kept).
 			for r := 0; r < regs; r++ {
-				if has(sv, r) && !anchored(un[r*kw:(r+1)*kw], hd) {
+				switch {
+				case !has(sv, r) || has(st, r):
+				case anchored(un[r*kw:(r+1)*kw], hd):
+					put(kp, r, true)
+				default:
 					put(st, r, true)
 				}
 			}
@@ -185,7 +205,7 @@ func (f *Flow) RestoreAcrossCommit() (pc int, ok bool) {
 				}
 			}
 		case FlowMove, FlowMarkPos, FlowAdd, FlowSub:
-			s, t := false, false
+			s, t, kt := false, false, false
 			u := make([]uint64, kw)
 			all(u)
 			for _, a := range in.Args {
@@ -196,11 +216,16 @@ func (f *Flow) RestoreAcrossCommit() (pc int, ok bool) {
 					}
 				}
 				t = t || has(st, a)
+				kt = kt || has(kp, a)
 			}
 			if d := in.Dst[0]; d >= 0 {
 				clobber(d)
 				put(sv, d, s)
-				put(st, d, t)
+				// A copy of a register that an anchor kept across a commit is kept while an anchor
+				// that every argument was saved under is held.
+				lost := kt && !anchored(u, hd)
+				put(st, d, t || lost)
+				put(kp, d, kt && !t && !lost)
 				if k > 0 {
 					copy(un[d*kw:(d+1)*kw], u)
 				}
@@ -288,19 +313,30 @@ func readerCommit(in *FlowInstr) bool {
 // reached its minimum is not checked: a module whose guard is wrong is answered by the floor of the
 // parse at run time, with the error of invalid bytecode.
 func (f *Flow) UnguardedCommit() (pc int, ok bool) {
+	return f.notWrittenBy(func(op FlowOp) bool {
+		return op == FlowCommitIf || op == FlowCallIf || op == FlowCallJumpIf
+	}, func(op FlowOp) bool { return op == FlowMinReached || op == FlowMinReachedAnd })
+}
+
+// UnheldRelease returns the first UNANCHOR of f, in instruction order, whose register an ANCHOR did
+// not write last on every path to it. ok is false if there is none. A loaded module has no such
+// instruction (ValidateModule): an UNANCHOR releases only the anchors recorded since an ANCHOR of
+// its own body, in the frame that recorded them, never those of a caller.
+func (f *Flow) UnheldRelease() (pc int, ok bool) {
+	return f.notWrittenBy(func(op FlowOp) bool { return op == FlowUnanchor },
+		func(op FlowOp) bool { return op == FlowAnchor })
+}
+
+// notWrittenBy returns the first reached instruction of f, in instruction order, whose operation
+// reads reports and whose register Args[0] an instruction whose operation writes reports did not
+// write last on every path to it.
+func (f *Flow) notWrittenBy(reads, writes func(FlowOp) bool) (pc int, ok bool) {
 	n := len(f.Code)
-	guarded := false
-	for i := range f.Code {
-		switch f.Code[i].Op {
-		case FlowCommitIf, FlowCallIf, FlowCallJumpIf:
-			guarded = true
-		}
-	}
-	if !guarded {
+	if !slices.ContainsFunc(f.Code, func(in FlowInstr) bool { return reads(in.Op) }) {
 		return 0, false
 	}
 	words := (f.Regs + 63) / 64
-	// For each reached instruction, the registers that a MINREACHED wrote last on every path to it.
+	// For each reached instruction, the registers that a writer wrote last on every path to it.
 	written := make([]uint64, n*words)
 	reached := make([]bool, n)
 	queued := make([]bool, n)
@@ -335,7 +371,7 @@ func (f *Flow) UnguardedCommit() (pc int, ok bool) {
 			if d < 0 {
 				continue
 			}
-			if in.Op == FlowMinReached || in.Op == FlowMinReachedAnd {
+			if writes(in.Op) {
 				cur[d/64] |= 1 << (d % 64)
 			} else {
 				cur[d/64] &^= 1 << (d % 64)
@@ -350,15 +386,12 @@ func (f *Flow) UnguardedCommit() (pc int, ok bool) {
 	}
 	for pc := range f.Code {
 		in := &f.Code[pc]
-		if !reached[pc] {
+		if !reached[pc] || !reads(in.Op) {
 			continue
 		}
-		switch in.Op {
-		case FlowCommitIf, FlowCallIf, FlowCallJumpIf:
-			w := written[pc*words : (pc+1)*words]
-			if g := in.Args[0]; w[g/64]&(1<<(g%64)) == 0 {
-				return pc, true
-			}
+		w := written[pc*words : (pc+1)*words]
+		if g := in.Args[0]; w[g/64]&(1<<(g%64)) == 0 {
+			return pc, true
 		}
 	}
 	return 0, false
