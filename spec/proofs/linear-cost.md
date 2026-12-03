@@ -14892,7 +14892,14 @@ theorem covers such a parse.
    the call of `e`, so the definition puts `e` in the set for that call, which
    nests at one end. The rule then nests, the call of `R` that the
    continuation reaches after an operand is not shared, and the condition
-   excludes the grammar.
+   excludes the grammar. Fourth, *Units that cannot fail* shows that what
+   follows a part that loses the longest match to a longer part of its round
+   examines again none of what that part examined up to its own end. A part
+   with a lookahead can examine input beyond its end, and the longer part
+   need not end past what that lookahead examined; the step must bound what
+   the parser examines again of that input, or exclude such parts from the
+   units that cannot fail. This concerns every unit of an Operators Rule
+   whose part has such a lookahead, whatever its `skip` scans.
 4. **Contexts of growths in Lemma 5.** Lemma 5 bounds the evaluations that a
    step of a growth makes in its context outside the growths that it nests
    (*Calls in a context of growths*), shows that condition 5 makes the reads
