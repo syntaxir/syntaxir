@@ -387,7 +387,7 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 				p.MarkCommitPoint()
 			}
 		case bytecode.FlowMinReached:
-			fr.set(in.Dst[0], fr.committed && regs[in.Args[0]].(int) >= regs[in.Args[1]].(int))
+			fr.set(in.Dst[0], regs[in.Args[0]].(int) >= regs[in.Args[1]].(int))
 		case bytecode.FlowMinReachedAnd:
 			fr.set(in.Dst[0], regs[in.Args[0]].(bool) && regs[in.Args[1]].(int) >= regs[in.Args[2]].(int))
 		case bytecode.FlowScanHot:

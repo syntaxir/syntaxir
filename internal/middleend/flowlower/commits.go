@@ -16,8 +16,8 @@ import (
 // the guard of its own path. Each expression on a committed path begins with flow.anchor and, where
 // it matches, ends with flow.unanchor; where it fails, the expression around it that goes on (an
 // optional, a repetition or a choice) or the call of the frame releases its anchor with its own, so the
-// anchors recorded at any time are bounded by the depth of the committed paths. Every operation does
-// nothing in a frame that is not committed.
+// anchors recorded at any time are bounded by the depth of the committed paths. Every operation but
+// flow.minReached, a pure comparison, does nothing in a frame that is not committed.
 
 // commitsOn reports whether the lowering emits the operations of commit points.
 func (l *lowerer) commitsOn() bool { return l.opts.Commits != nil }

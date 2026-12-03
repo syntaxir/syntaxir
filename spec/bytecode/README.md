@@ -492,7 +492,7 @@ other instructions does, a test of the input that leaves the block when it fails
 | 111 | `TRIVIAGUARDJUMP` | 0 | 0 | `TRIVIAGUARD` of the immediate, continuing at the target where it skips. |
 | 112 | `COMMIT` | 0 | 0 | `flow.commit` without a guard: in a committed frame, the position becomes the commit point of the parse. |
 | 113 | `COMMITIF` | 0 | 1 | `flow.commit` with the guard of the boolean argument, which a `MINREACHED` or `MINREACHEDAND` wrote. |
-| 114 | `MINREACHED` | 1 | 2 | `flow.minReached` of one pair: whether the frame is committed and the integer first argument, a count, is at least the integer second, its least value. |
+| 114 | `MINREACHED` | 1 | 2 | `flow.minReached` of one pair: whether the integer first argument, a count, is at least the integer second, its least value. |
 | 115 | `MINREACHEDAND` | 1 | 3 | A further pair of `flow.minReached`: the boolean first argument, which a `MINREACHED` or `MINREACHEDAND` wrote, and whether the integer second argument is at least the integer third. |
 | 116 | `SCANHOT` | 1 | 0 | `flow.scanHot` of the scan site of the immediate. |
 | 117 | `ANCHOR` | 1 | 1 | `flow.anchor` of the integer argument with the input after it that the immediate keeps: the number of anchors before it into the destination. |
