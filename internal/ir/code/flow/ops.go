@@ -468,7 +468,7 @@ the input that the later alternatives of a choice read from it (Keep), and retur
 it; in a frame that is not committed it records nothing and returns that number. A commit point keeps what the
 anchors keep: their positions and the memo entries at them, and the kept input of a choice.`}), "the input a choice keeps (Keep)", immOf[prim.Keep]())
 	op(&code.Op{Name: OpUnanchor, Params: []code.Param{P("n", i)}, Writes: []string{State},
-		Contract: "Releases the anchors recorded after the first n, where n is the result of a flow.anchor that the expression began with."})
+		Contract: "Releases, in a committed frame, the anchors recorded after the first n, where n is the result of the flow.anchor that the expression began with; in a frame that is not committed it does nothing."})
 
 	// The runs of the repetitions that a Document parse resumes (spec/runtime/documents.md#reuse-model),
 	// each the composition of the same name with the prefix run (spec/exec-ir/compositions.md#repetition-runs).
