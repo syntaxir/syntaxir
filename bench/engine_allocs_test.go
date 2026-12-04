@@ -27,17 +27,19 @@ var allocKinds = []struct {
 // the largest ratio, in thousandths, of the objects that a run on it allocates for more input to
 // those that the same kind of run of the generated Go parser allocates for the same input
 // (engineAllocIncrement), on every kind of run (allocKinds). The bound is relative to the generated
-// parser, not absolute: the generated parser's own metrics bound what it allocates. The VMs share
-// the values and the parser state of the generated parser's runtime and keep their registers in
-// banks that a run reuses, so they allocate about what it allocates for each piece of input: their
-// ratio was 950 to 1252 on the parses of the workloads and at most 1150 on the recognitions that
-// allocate more than engineAllocSlack, and a VM that boxed a value per instruction allocated
-// hundreds of times more.
+// parser, not absolute: the generated parser's own metrics bound what it allocates. The engines
+// share the values and the parser state of the generated parser's runtime, and the VMs keep their
+// registers in banks that a run reuses, so each allocates about what it allocates for each piece of
+// input: the ratio was 950 to 1252 on the parses of the workloads and at most 1150 on the
+// recognitions that allocate more than engineAllocSlack, while a VM that boxed a value per
+// instruction allocated hundreds of times more, and a closure engine that allocated the read of each
+// guarded choice over a hundred times more.
 var boundedEngines = []struct {
 	name string
 	b    engine.Backend
 	max  int64
 }{
+	{"closure", engine.Closure, 1500},
 	{"bytecode", engine.Bytecode, 1500},
 	{"iterative", engine.BytecodeIterative, 1500},
 }
