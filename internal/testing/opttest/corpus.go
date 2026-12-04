@@ -35,6 +35,12 @@ func Corpus() []codegentest.Case {
 		codegentest.EqualUnitsCases()[0],
 		// The calculator as an Operators Rule: its operator lines are single literals, so they are span-valued.
 		codegentest.EqualUnitsCases()[1],
+		// Nodes over long multi-byte text, past an ASCII prefix and around an invalid byte: the conversions
+		// of their offsets to positions in code points, at the frontier of the parse and past the blocks
+		// that the position index builds ahead.
+		codegentest.Case{Name: "multibyte positions", Src: multibytePositions, Inputs: []string{"", "é",
+			strings.Repeat("ab ", 50) + strings.Repeat("日本 é,", 1500), strings.Repeat("𝄞x;", 2000),
+			strings.Repeat("é ", 3000) + "\xff" + strings.Repeat("a ", 100)}},
 		codegentest.Case{Name: "capture frames", Src: captureFrames, Inputs: []string{"", "a=1;", "a=1+2*3; b=(1+2)*c,d,e;", "x=1;", "a=1+;b=2;", "a=((1);c=d;", "a=b,c", "日=1;", "a=1;\xff", "𝄞=1; a=b,c;"}},
 	)
 	return cases
@@ -58,6 +64,11 @@ rule expr = #operators {
 rule atom = d:[0-9]+ #atomic / "(" e:expr ")" / l:list
 rule list = l:list "," x:name / x:name
 rule name = [a-z]+ #atomic
+`
+
+const multibytePositions = `rule main = (w:word / s:sep)* $$
+rule word = [^ ,;\n]+
+rule sep = [ ,;\n]
 `
 
 // manyMemoizedRules returns a grammar of n rules that the parse memoizes, each called at two places, so

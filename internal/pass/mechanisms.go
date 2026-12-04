@@ -132,6 +132,12 @@ var mechanisms = []Mechanism{
 		Scope: "Records of Document snapshots", Full: Engines},
 	{ID: "R160", Title: "Relative Snapshot Position Overlays", Page: "R160-relative-snapshot-position-overlays.md",
 		Scope: "Document snapshots, when the tag is on", Partial: Engines, Experiment: "sxir_snapshot_position_overlays"},
+	{ID: "R200", Title: "ASCII-Prefix Positions", Page: "R200-ascii-prefix-positions.md",
+		Scope: "Positions of offsets in the ASCII prefix of a code-point input", Partial: GeneratedGo},
+	{ID: "R210", Title: "Position Index Build-Ahead", Page: "R210-position-index-build-ahead.md",
+		Scope: "Building the index of positions of a code-point input", Partial: GeneratedGo},
+	{ID: "R220", Title: "Position Cursor", Page: "R220-position-cursor.md",
+		Scope: "Positions of offsets less than a block after the last conversion, in valid UTF-8", Partial: GeneratedGo},
 }
 
 var referenceControls = []ReferenceControl{
@@ -153,6 +159,9 @@ var referenceControls = []ReferenceControl{
 	{Mechanism: "R080", Tag: "sxir_reference_lazy_offsets", Backends: Engines, Witnesses: []string{"capture frames"}, Record: 165},
 	{Mechanism: "R030", Tag: "sxir_reference_sparse_memo", Backends: Engines, Witnesses: []string{"many memoized rules"}, Record: 87},
 	{Mechanism: "R060", Tag: "sxir_reference_document_pieces", Backends: Engines, Witnesses: []string{"document moves", "document moves bytes", "document unit before"}, Record: 93},
+	{Mechanism: "R200", Tag: "sxir_reference_ascii_positions", Backends: GeneratedGo, Witnesses: []string{"multibyte positions", "capture frames", "typed text fields"}, Record: 176},
+	{Mechanism: "R210", Tag: "sxir_reference_index_ahead", Backends: GeneratedGo, Witnesses: []string{"multibyte positions"}, Record: 176},
+	{Mechanism: "R220", Tag: "sxir_reference_position_cursor", Backends: GeneratedGo, Witnesses: []string{"multibyte positions", "capture frames"}, Record: 176},
 	{Mechanism: "R130", Tag: "sxir_snapshot_sharing_reference", Backends: Engines, Witnesses: []string{"document moves", "document pinned", "document lag moved"}, Record: 97},
 	{Mechanism: "R140", Tag: "sxir_snapshot_child_chunks_reference", Backends: Engines, Witnesses: []string{"document runs", "document moves"}, Record: 99},
 }

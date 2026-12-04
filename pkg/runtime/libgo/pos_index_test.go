@@ -19,8 +19,10 @@ func boundaries(s string) (offs []int) {
 }
 
 // checkIndex checks every conversion of a fresh index of s, and its inverse, against a decoding from
-// the start, in the order order gives (forward, backward or random), so that the index is built in
-// different steps; and validity of every range of boundaries against utf8.ValidString.
+// the start, in the order order gives (forward, backward, random, or frontier: forward, each boundary
+// again after the one before it, as the nodes of a tree convert their ends at the frontier of a parse),
+// so that the index is built in different steps and its cursor moves forward, stays and moves back;
+// and validity of every range of boundaries against utf8.ValidString.
 func checkIndex(t *testing.T, s string, order string, rng *rand.Rand) {
 	t.Helper()
 	offs := boundaries(s)
@@ -35,6 +37,11 @@ func checkIndex(t *testing.T, s string, order string, rng *rand.Rand) {
 		}
 	case "random":
 		rng.Shuffle(len(idx), func(i, j int) { idx[i], idx[j] = idx[j], idx[i] })
+	case "frontier":
+		idx = idx[:0]
+		for i := range offs {
+			idx = append(idx, i, max(i-1, 0), i, i)
+		}
 	}
 	var x posIndex
 	x.reset(s)
@@ -89,8 +96,34 @@ func TestPosIndex(t *testing.T) {
 		cases = append(cases, b.String())
 	}
 	for _, s := range cases {
-		for _, order := range []string{"forward", "backward", "random"} {
+		for _, order := range []string{"forward", "backward", "random", "frontier"} {
 			checkIndex(t, s, order, rng)
+		}
+	}
+}
+
+// TestLeadBytes checks the word-at-a-time count of the bytes that are not continuation bytes against a
+// count byte by byte, on every length and alignment of random bytes.
+func TestLeadBytes(t *testing.T) {
+	rng := rand.New(rand.NewPCG(3, 4))
+	b := make([]byte, 80)
+	for range 200 {
+		for i := range b {
+			b[i] = byte(rng.Uint32())
+		}
+		s := string(b)
+		for i := 0; i <= len(s); i++ {
+			for j := i; j <= len(s); j++ {
+				want := 0
+				for _, c := range []byte(s[i:j]) {
+					if c&0xC0 != 0x80 {
+						want++
+					}
+				}
+				if got := leadBytes(s[i:j]); got != want {
+					t.Fatalf("leadBytes(%q) = %d, want %d", s[i:j], got, want)
+				}
+			}
 		}
 	}
 }

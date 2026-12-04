@@ -2093,17 +2093,29 @@ func (p *Parser) position(off int) int {
 	if off < p.posFast {
 		return off
 	}
+	if posCursor && off == p.idx.curOff {
+		return p.idx.curPos
+	}
 	return p.positionSlow(off)
 }
 
 // At returns the position of the offset off as the field of a node holds it: position, which inlines
-// into its caller for an offset in the ASCII prefix of the input.
+// into its caller for an offset in the ASCII prefix of the input and for the offset that the last
+// conversion converted (posIndex.curOff), where a node starts that follows the one before it.
 func (p *Parser) At(off int) int32 {
 	if off < p.posFast {
 		return int32(off)
 	}
-	return int32(p.positionSlow(off))
+	if posCursor && off == p.idx.curOff {
+		return int32(p.idx.curPos)
+	}
+	return p.atSlow(off)
 }
+
+// atSlow is At past its fast paths, kept out of line so that At inlines.
+//
+//go:noinline
+func (p *Parser) atSlow(off int) int32 { return int32(p.positionSlow(off)) }
 
 func (p *Parser) positionSlow(off int) int {
 	if p.Stream != nil {

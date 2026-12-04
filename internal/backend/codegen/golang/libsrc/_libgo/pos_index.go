@@ -1,6 +1,7 @@
 package libgo
 
 import (
+	"math/bits"
 	"sort"
 	"unicode/utf8"
 )
@@ -15,10 +16,6 @@ import (
 const (
 	posBlockBits = 6
 	posBlock     = 1 << posBlockBits
-	// posAhead is the number of blocks that the index builds ahead of the block a conversion needs,
-	// so that the conversions of a parse that builds a tree, most of them at its frontier, build the
-	// index in steps of posAhead blocks instead of one call per block.
-	posAhead = 64
 )
 
 // The flags of a block of the index.
@@ -47,13 +44,21 @@ type posIndex struct {
 	next  int
 	chars int
 	// ascii is the end of the blocks at the start of the input that are all ASCII, len(src)+1 once
-	// the whole input is built and ASCII: every offset below it is its own position.
+	// the whole input is built and ASCII: every offset below it is its own position. It stays 0
+	// without the ASCII prefix (posASCIIPrefix).
 	ascii int
+	// curOff and curPos are the offset and the position of the last conversion in a block of valid
+	// UTF-8 (posCursor): a conversion at or after curOff and less than a block past it counts the
+	// characters from there instead of from the start of its block. A parse that builds a tree
+	// converts mostly at its frontier, so that most of its conversions count a few bytes, and a
+	// node that starts where the one before it ended takes the position of that end as it is.
+	curOff, curPos int
 }
 
 // reset makes x the index of src, built for no block, keeping its storage.
 func (x *posIndex) reset(src string) {
 	x.src, x.counts, x.flags, x.next, x.chars, x.ascii = src, x.counts[:0], x.flags[:0], 0, 0, 0
+	x.curOff, x.curPos = 0, 0
 }
 
 // release drops the input and the storage of x if it is large.
@@ -108,11 +113,11 @@ func (x *posIndex) build(off int) {
 			}
 		}
 		x.flags = append(x.flags, flags|uint8(skip)<<posSkipShift)
-		if flags == posASCII && x.ascii == start {
+		if posASCIIPrefix && flags == posASCII && x.ascii == start {
 			x.ascii = end
 		}
 	}
-	if len(x.counts) == nblocks && x.ascii == len(s) {
+	if posASCIIPrefix && len(x.counts) == nblocks && x.ascii == len(s) {
 		x.ascii = len(s) + 1
 	}
 }
@@ -135,6 +140,26 @@ func asciiRun(s string) bool {
 	return true
 }
 
+// leadBytes returns the number of bytes of s that are not UTF-8 continuation bytes (0x80–0xBF), a word
+// at a time: in valid UTF-8, the number of characters that start in s.
+func leadBytes(s string) int {
+	n := len(s)
+	i := 0
+	for ; i+8 <= len(s); i += 8 {
+		w := uint64(s[i]) | uint64(s[i+1])<<8 | uint64(s[i+2])<<16 | uint64(s[i+3])<<24 |
+			uint64(s[i+4])<<32 | uint64(s[i+5])<<40 | uint64(s[i+6])<<48 | uint64(s[i+7])<<56
+		// A continuation byte has its high bit set and the bit below it clear; the shift moves
+		// each byte's bit 6 to its bit 7, and the mask drops the bits that cross into the next byte.
+		n -= bits.OnesCount64(w &^ (w << 1) & 0x8080808080808080)
+	}
+	for ; i < len(s); i++ {
+		if s[i]&0xC0 == 0x80 {
+			n--
+		}
+	}
+	return n
+}
+
 // position returns the position of the offset off, a character boundary of the input or its end.
 func (x *posIndex) position(off int) int {
 	if off < x.ascii {
@@ -148,26 +173,32 @@ func (x *posIndex) position(off int) int {
 		x.build(off)
 	}
 	b := off >> posBlockBits
+	f := x.flags[b]
+	if posCursor && f&posInvalid == 0 && off >= x.curOff && off-x.curOff < posBlock &&
+		x.flags[x.curOff>>posBlockBits]&posInvalid == 0 {
+		// The blocks of the cursor and of off, the same or adjacent, hold valid UTF-8 only, so
+		// the characters between them are the lead bytes between them.
+		n := x.curPos + leadBytes(x.src[x.curOff:off])
+		x.curOff, x.curPos = off, n
+		return n
+	}
 	start := b << posBlockBits
 	n := int(x.counts[b])
-	f := x.flags[b]
 	switch {
 	case f&posASCII != 0:
-		return n + off - start
+		n += off - start
 	case f&posInvalid == 0:
 		// In valid UTF-8 every byte that is not a continuation byte starts a character; the bytes
 		// before the block's first boundary are continuation bytes.
-		for _, c := range []byte(x.src[start:off]) {
-			if c&0xC0 != 0x80 {
-				n++
-			}
+		n += leadBytes(x.src[start:off])
+	default:
+		for i := start + int(f>>posSkipShift); i < off; n++ {
+			_, size := utf8.DecodeRuneInString(x.src[i:])
+			i += size
 		}
 		return n
 	}
-	for i := start + int(f>>posSkipShift); i < off; n++ {
-		_, size := utf8.DecodeRuneInString(x.src[i:])
-		i += size
-	}
+	x.curOff, x.curPos = off, n
 	return n
 }
 
