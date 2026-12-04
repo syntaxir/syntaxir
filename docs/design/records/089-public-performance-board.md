@@ -176,7 +176,7 @@ The board page has these sections, in this order.
 |:--|:--|:--|:--|
 | Run | Which run are these numbers from? | The board version (its board commit), date, SyntaxIR commit, machine, toolchain, method (rounds, interval, A/A noise) and settings | Links to the board commit, its raw results and the method |
 | Who is fastest? | Among parsers that produce the same output, who parses fastest, and with how much memory? | For one chosen grammar and input size: one card per output class, each with throughput bars (MB/s, higher is faster) on one shared linear axis from 0; a scatter of throughput against allocated bytes, both absolute, log–log | Per class: throughput, time per parse with its 95% interval, the comparison with the class's fastest as text, allocated bytes, allocations |
-| Which other tools can we compare, and on what? | Where is a comparison possible today? | A grammar-by-tool matrix with these states: equivalent grammar; measured, equivalence not checked (the existing wedge grammars until they pass Decision 6); not yet measured (waiting for publication, Decision 10); grammar not written yet; no equivalent grammar | How a new grammar is made fair (Decision 6) |
+| Which other tools can we compare, and on what? | Where is a comparison possible today? | A grammar-by-tool matrix with these states: equivalent grammar; measured, equivalence not checked (the existing wedge grammars until they pass Decision 6); not yet measured (waiting for publication, Decision 10); grammar not written yet; no equivalent grammar. (Amended 2026-12-05: and reference, a standard-library parser of a related language or of another output, whose rows are reference rows; Decision 6.) | How a new grammar is made fair (Decision 6) |
 | Does it stay fast as files get bigger? | On ordinary input, does throughput hold as the input grows? | One card per grammar, all entrants with an equivalent grammar overlaid: throughput against input size, log axes; a marker where an entrant was stopped or killed; under each chart, in words, what doubling the input costs ("2× input → 2.0× time") with a verdict, proportional or grows faster (noisy or undetermined where Decision 7 says so) | Fitted slopes per grammar and entrant for time, allocated bytes and peak memory; the input shape of each grammar and the source, licence and hash of real inputs |
 | Can a hostile input blow it up, and does it stop safely? | Summary of the hostile-inputs page | Per tool, the hostile cases by growth class and by outcome (Decision 4) | A link to the hostile-inputs page |
 | Does SyntaxIR keep its own promise? | Summary of the promise section | The number of controls that hold their predicted class | A link to the promise section of the hostile-inputs page |
@@ -310,6 +310,18 @@ Other tools' grammars start with ANTLR, for which community grammars of Python a
 trees are syntax trees. tree-sitter is ranked with SyntaxIR in the syntax-tree class. pigeon and participle carry "no
 equivalent grammar" on the large grammars until writing one is worth it. All of this waits for the publication
 condition (Decision 10).
+
+(Amended 2026-12-05.) The Go standard library is the language's reference implementation rather than a grammar
+written for the board, so its cells have their own evidence rule. On JSON and CSV, a public conformance corpus of
+valid and invalid inputs (JSONTestSuite's parsing files; an RFC 4180 edge set of the harness) is run through each
+standard-library parser of the grammar and SyntaxIR's generated Go parser, and their accept and reject are compared
+per case. The cell is equivalent with that check as its evidence: the board publishes the corpus with its source,
+revision and licence, the count of cases decided alike, and every case decided differently, which the cell and the
+rows of those parsers show. A difference is shown, not hidden by dropping the cell. On Go, where no such corpus is
+at hand, the evidence is that go/parser accepts every workload input. A standard-library parser of a related
+language or of another output (encoding/xml's tokens; go/parser on arithmetic, which parses Go expressions) is in
+the state "reference": its rows are reference rows without a rank (Decision 5.4), and it is not an equivalent
+grammar.
 
 Upstream grammars are used where they exist and meet these conditions; each tool's version, grammar source and
 configuration are pinned and published. A case of the hostile corpus counts for a tool only with the same
