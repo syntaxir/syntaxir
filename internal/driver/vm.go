@@ -17,7 +17,6 @@ import (
 	"syntaxir.dev/sxir/internal/middleend/flowpass"
 	"syntaxir.dev/sxir/internal/middleend/flowplan"
 	"syntaxir.dev/sxir/internal/middleend/flowplan/plandata"
-	"syntaxir.dev/sxir/internal/pass"
 	"syntaxir.dev/sxir/internal/pass/pipe"
 	"syntaxir.dev/sxir/pkg/grammar/ast"
 )
@@ -52,7 +51,7 @@ import (
 // the compilation decides (origin), and which of the two modules of the program it builds. The module
 // of a target with document serves the parses that observe or memoize every rule call (state.CallPreserving):
 // Documents, traced and profiled parses. The module of any other target serves the parses that do
-// not (state.Inlined), and is lowered as an ordinary parser where OrdinaryModules is on and its
+// not (state.Inlined), and is lowered as an ordinary parser where vmlower.OrdinaryModules is on and its
 // decision applies (ordinary).
 type vmTarget struct {
 	prog     *frontend.Result
@@ -64,28 +63,10 @@ type vmTarget struct {
 	ordinary bool
 }
 
-// OrdinaryModules is the parameter of the decision of vm-tables, which lowers the VM module of the
-// parses outside Documents that observe no rule call as an ordinary parser: without the examined input of a
-// Document and the runs of its repetitions (lowerdata.Options.Document and Resume). Its one site is
-// OrdinaryModule.
-const OrdinaryModules = "ordinary-modules"
-
-// OrdinaryModule is the site of OrdinaryModules: the module of the ordinary parses of the program.
-type OrdinaryModule struct{}
-
-func init() {
-	pass.Register(
-		pass.Flag{Name: OrdinaryModules, Kind: pass.KindBackend, Default: 1, Doc: "lower the module of the parses outside Documents that observe no rule call without the examined input and the resumed runs of Documents (VMs)",
-			Tradeoff:  "A second module, built when a Document or a traced parse first runs, against the instructions of the resumed runs in every repetition of an ordinary parse",
-			Mechanism: "G260", Record: 174, Backends: pass.On(pass.BackendRecursiveVM, pass.BackendIterativeVM),
-			Witnesses: []string{"capture frames", "recovery"}},
-	)
-}
-
 // decide decides the module of t under the settings of x: an ordinary module if t serves the ordinary
-// parses and OrdinaryModules is on with its decision applying.
+// parses and vmlower.OrdinaryModules is on with its decision applying.
 func (t *vmTarget) decide(x pipe.SplitCtx) {
-	t.ordinary = !t.document && x.Value(OrdinaryModules) != 0 && x.Allow(OrdinaryModules, OrdinaryModule{})
+	t.ordinary = !t.document && x.Value(vmlower.OrdinaryModules) != 0 && x.Allow(vmlower.OrdinaryModules, vmlower.OrdinaryModule{})
 }
 
 // Backend returns the name of the VM backend.
@@ -139,7 +120,7 @@ func vmTargetOf(x pipe.SplitCtx, split string) (*vmTarget, error) {
 // planned from (vmTarget.cores).
 var vmTables = pipe.RegisterSplit(programIR, tableIR, corepass.IR, plandata.CoresIR, &pipe.Split[*Program, common.TableSource, *core.Module, *plandata.Cores]{
 	Name: "vm-tables", Labels: []string{vmTable}, Features: []pipe.FeatureID{codegen.TargetFeature.ID()},
-	Params: []string{OrdinaryModules}, Patterns: []string{OrdinaryModules},
+	Params: []string{vmlower.OrdinaryModules}, Patterns: []string{vmlower.OrdinaryModules},
 	Parts: func(x pipe.SplitCtx, _ *Program) ([]common.TableSource, []string, error) {
 		t, err := vmTargetOf(x, "vm-tables")
 		if err != nil {

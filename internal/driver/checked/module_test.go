@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"syntaxir.dev/sxir/internal/driver"
+	"syntaxir.dev/sxir/internal/backend/vmlower"
 	"syntaxir.dev/sxir/internal/frontend/check"
 	"syntaxir.dev/sxir/internal/pass"
 	"syntaxir.dev/sxir/internal/runtime/engine"
@@ -72,7 +72,7 @@ rule item = [a-z]+ ","`
 		}
 		return false
 	}
-	off, err := pass.Settings{}.Without(driver.OrdinaryModules)
+	off, err := pass.Settings{}.Without(vmlower.OrdinaryModules)
 	if err != nil {
 		t.Fatal(err)
 	}
