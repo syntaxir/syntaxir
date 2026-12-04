@@ -1196,6 +1196,9 @@ func validateFlow(m *Module, slots int, f *Flow) error {
 	if regs := f.Unassigned(); len(regs) > 0 {
 		return fmt.Errorf("register %d may be read before it is written", regs[0])
 	}
+	if _, err := f.Types(); err != nil {
+		return err
+	}
 	if pc, ok := f.RestoreAcrossCommit(); ok {
 		return fmt.Errorf("%v at %d may restore a state saved before an EMITSTREAM", f.Code[pc].Op, pc)
 	}
