@@ -210,6 +210,16 @@ func workloadMetrics(t *testing.T, w *workload) []metrics.Metric {
 	ms = append(ms,
 		metrics.New(doubling(uf, uh, len(full), len(half)), ceiling(linearDoublingMax), "doubling-units", w.name),
 		metrics.New(doubling(af, ah, len(full), len(half)), ceiling(linearDoublingMax), "doubling-allocs", w.name, "generated-go"))
+	// D2: the objects that a parse on each VM allocates for the second half of the input, against
+	// those of the generated parser (vmAllocIncrement), which TestVMAllocations bounds on every landing.
+	for _, r := range rs {
+		if r.name != "engine-bytecode" && r.name != "engine-iterative" {
+			continue
+		}
+		vf, _ := allocs(t, w, r.name+"/parse", func() (bool, error) { return r.run(full) })
+		vh, _ := allocs(t, w, r.name+"/parse", func() (bool, error) { return r.run(half) })
+		ms = append(ms, metrics.New(vmAllocIncrement(vf, vh, af, ah), ceiling(vmAllocIncrementMax), "vm-alloc-increment", w.name, r.name))
+	}
 	// D5: the growth curve of the allocations of a typed ParseValue at a quarter, half and all of the
 	// input. A count that grows with the logarithm of the input adds about the same allocations at each
 	// doubling, so the ratio of its increments is about 1000; a linear one doubles them, about 2000.
