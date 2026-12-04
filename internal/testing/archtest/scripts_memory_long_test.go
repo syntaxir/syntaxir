@@ -46,6 +46,75 @@ func TestQueueScriptsMemoryLease(t *testing.T) {
 	}
 }
 
+// A heavy test slot job waits for the memory lease with nothing held: a long job that holds the lease
+// leaves the slot to a light job, and the heavy job runs after the lease is free. The heavy job is
+// listed by queue-status.sh while it waits.
+func TestHeavySlotJobWaitsForTheLeaseWithoutTheSlot(t *testing.T) {
+	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
+	needTools(t)
+	state := t.TempDir()
+	env := append(heavyEnv(t, state), "BENCHLOCK_SHARED=3", "TESTSLOT_N=1")
+	work, run := overlapWork(t)
+	hold := filepath.Join(run, "hold")
+	h := benchlockClass(t, append(env, "WORK_HOLD="+hold), "shared", "h", work, run, "h")
+	for begin := time.Now(); ; time.Sleep(20 * time.Millisecond) {
+		if m, _ := filepath.Glob(filepath.Join(run, "live.*")); len(m) > 0 {
+			break
+		}
+		if time.Since(begin) > 20*time.Second {
+			_ = h.Process.Kill()
+			t.Fatal("the lease holder did not start")
+		}
+	}
+	heavy := exec.Command("bash", scriptPath(t, "testslot.sh"), work, run, "heavy", "0")
+	heavy.Env = env
+	if err := heavy.Start(); err != nil {
+		t.Fatal(err)
+	}
+	for begin := time.Now(); ; time.Sleep(50 * time.Millisecond) {
+		if m, _ := filepath.Glob(filepath.Join(state, "slots", "leasewait", "*")); len(m) == 1 {
+			break
+		}
+		if time.Since(begin) > 20*time.Second {
+			_ = heavy.Process.Kill()
+			_ = h.Process.Kill()
+			t.Fatal("the heavy slot job never waited for the lease")
+		}
+	}
+	if held, _ := filepath.Glob(filepath.Join(state, "slots", "[0-9]*")); len(held) != 0 {
+		t.Errorf("the waiting heavy job holds a slot: %v", held)
+	}
+	if out, _ := runIn(t, ".", env, "bash", scriptPath(t, "queue-status.sh")); !strings.Contains(out, "waiting for the memory lease to be idle") {
+		t.Errorf("queue-status.sh does not list the waiting heavy job:\n%s", out)
+	}
+	// A light job takes the free slot while the lease is held.
+	light := exec.Command("bash", scriptPath(t, "testslot.sh"), work, run, "light", "0")
+	light.Env = append(env, "SXIR_MEM_CLASS=light")
+	if err := light.Run(); err != nil {
+		t.Fatalf("the light job did not run beside the lease holder: %v", err)
+	}
+	ev := events(t, run)
+	if j := strings.Join(ev, " "); !strings.Contains(j, "end light") || strings.Contains(j, "end h") {
+		t.Errorf("the light job did not finish while the lease was held: %v", ev)
+	}
+	if strings.Contains(strings.Join(ev, " "), "start heavy") {
+		t.Errorf("the heavy job ran while the lease was held: %v", ev)
+	}
+	write(t, hold, "", 0o644)
+	if err := h.Wait(); err != nil {
+		t.Fatalf("the lease holder: %v", err)
+	}
+	if err := heavy.Wait(); err != nil {
+		t.Fatalf("the heavy job: %v", err)
+	}
+	if !before(events(t, run), "end h", "start heavy") {
+		t.Errorf("the heavy job did not start after the lease holder ended: %v", events(t, run))
+	}
+	if left, _ := filepath.Glob(filepath.Join(state, "slots", "leasewait", "*")); len(left) != 0 {
+		t.Errorf("the wait marker stays: %v", left)
+	}
+}
+
 // A job that waits for the memory lease is in state memwait; benchstop.sh stops it, and it leaves
 // no record in the lease queue.
 func TestBenchstopStopsAMemoryWaiter(t *testing.T) {

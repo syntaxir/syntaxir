@@ -8,8 +8,10 @@
 # so with only their waiters queued the queue stays stuck until a current benchlock.sh runs.
 # The test slots follow: the slots held out of the shared count (slots/count), and the testslot.sh
 # waiters in rank order (slots/queue, first served first; a record whose waiter is gone is shown as
-# gone and is not a failure, the next claim removes it), and testslot-stalls.log, which counts as
-# stalls do.
+# gone and is not a failure, the next claim removes it), the heavy testslot.sh jobs that wait for an
+# idle memory lease without a slot (slots/leasewait), a SLOT HOLDER line when a slot holder waits for the
+# lease (the order of an earlier testslot.sh: its slot sits idle), and testslot-stalls.log, which counts
+# as stalls do.
 # Then memory, under SXIR_MEM_DIR (default $SXIR_AGENT_STATE/mem): the lease holder and its waiters in
 # rank order (a record whose wrapper is gone is shown as gone and is not a failure; the next taker
 # removes it), the entries of memguard's ledger (test binaries, and each job's other processes) with
@@ -81,6 +83,13 @@ for f in "$D"/slots/queue/[0-9]*; do
   if [ -n "${wpid:-}" ] && kill -0 "$wpid" 2>/dev/null && [ "$(sxir_lstart "$wpid")" = "${wstart:-}" ]; then w=waiting; else w=gone; fi
   echo "  slot waiter ${f##*/} pid ${wpid:-}: $w"
 done
+for f in "$D"/slots/leasewait/[0-9]*; do
+  [ -f "$f" ] || continue
+  read -r wpid wstart < "$f" || true
+  if [ -n "${wpid:-}" ] && kill -0 "$wpid" 2>/dev/null && [ "$(sxir_lstart "$wpid")" = "${wstart:-}" ]; then
+    echo "  heavy test job pid ${wpid}: waiting for the memory lease to be idle, holds no slot"
+  fi
+done
 M=${SXIR_MEM_DIR:-$D/mem}
 lease_state() { if [ -n "${1:-}" ] && sxir_holder_alive "$1" "${2:-}"; then echo live; else echo gone; fi; }
 if [ -f "$M/lease/holder" ]; then
@@ -93,6 +102,17 @@ for f in "$M"/lease/queue/[0-9]*; do
   [ -f "$f" ] || continue
   read -r lp lt lst < "$f" || true
   echo "  lease waiter ${f##*/} ${lt:-} pid ${lp:-}: $(lease_state "${lp:-}" "${lst:-}" | sed 's/live/waiting/')"
+done
+# A slot holder that also waits for the lease (the order of an earlier testslot.sh) keeps the slot idle.
+for e in "$D"/slots/[0-9]*; do
+  [ -d "$e" ] || continue
+  hp=$(cat "$e/pid" 2>/dev/null || true)
+  [ -n "$hp" ] || continue
+  for f in "$M"/lease/queue/[0-9]*; do
+    [ -f "$f" ] || continue
+    read -r lp _ < "$f" || true
+    [ "${lp:-}" = "$hp" ] && echo "  SLOT HOLDER pid $hp WAITS FOR THE MEMORY LEASE: slot ${e##*/} sits idle behind the lease holder"
+  done
 done
 for f in "$M"/bins/[0-9]*; do
   case $f in *.tmp) continue ;; esac

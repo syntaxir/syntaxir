@@ -9,7 +9,7 @@ into four classes, and every queued job and every gate run within the memory bud
 | Run | How |
 |:--|:--|
 | Docs, spec, site and skill checks (`cd site && go test -count=1 ./...`, the site build and check), `go vet`, deterministic count or charge probes that measure no time | Directly, throttled: `nice -n 15 env GOMAXPROCS=4 ...`. Never queue them. |
-| Targeted package tests while developing | Throttled through the test slots: `.agents/scripts/testslot.sh nice -n 15 env GOMAXPROCS=4 go test -p 2 -run '<tests>' -short <pkgs>` |
+| Targeted package tests while developing | Throttled through the test slots: `SXIR_MEM_CLASS=light .agents/scripts/testslot.sh nice -n 15 env GOMAXPROCS=4 go test -p 2 -run '<tests>' -short <pkgs>` (light skips the memory lease, so a long gate that holds it does not hold the run back; a run of whole packages stays heavy) |
 | Whole packages of the large test suites (engine, codegen and complexity tests), the root suite, `-tags sxir_long`, `go generate ./internal/backend/... ./internal/runtime/state/sharedsrc ./bench ./internal/frontend/parser ./spec/language/... ./internal/optcatalog`, `hack/test-alpha-parsers.sh`, `hack/test-reference-tags.sh`, the engine and full gates, and any other heavy run that measures no time | Only through the queue, in its shared class: `BENCHLOCK_CLASS=shared .agents/scripts/benchlock.sh <tag> zsh -f -c 'cd <worktree> && ...'` (`run-gate.sh` and `alpha-check.sh` do this) |
 | Benchmarks, A/B runs, profiles and any other timed run | Only in a measurement window that the leader declares with the owner, through the queue, exclusive (the default): `.agents/scripts/benchlock.sh <tag> zsh -f -c 'cd <worktree> && ...'` |
 
@@ -82,13 +82,34 @@ includes compressed memory: plain RSS misses it, and it was what grew.
   the budget unseen. A process that has ended counts zero.
 - One heavy job at a time. A heavy job holds the memory lease while its command runs, whatever
   its run class, so that two gates do not each plan their parallelism (`N`) with the whole
-  budget. The lease is taken after the job's slot or lock and its holder waits for nothing else,
-  so it cannot deadlock; waiters are served in arrival order (`lease/` under `SXIR_MEM_DIR`). A
-  `benchlock.sh` job that waits for it shows `state=memwait`, and `benchstop.sh` stops it there
-  too. A job inside a job uses the outer lease. Jobs are heavy by default, `testslot.sh` jobs
+  budget. The lease holder waits for nothing else, and a job that waits for the lease holds neither a
+  slot nor a window claim, so no cycle can form (below); waiters are served in arrival order
+  (`lease/` under `SXIR_MEM_DIR`). A
+  `benchlock.sh` job that waits for it (after it took the class lock) shows `state=memwait`, and
+  `benchstop.sh` stops it there too. A heavy `testslot.sh` job does not wait for the lease with a
+  slot: it waits with nothing held until the lease is idle (no holder, no waiter; `queue-status.sh`
+  lists it), then takes its slot ticket and a slot and asks for the lease once. If another job took
+  it first, it gives the slot back and waits again. A long gate that holds the lease therefore
+  leaves the slot to light jobs, instead of idling behind a slot holder that waits for the lease. A job inside a job uses the outer lease. Jobs are heavy by default, `testslot.sh` jobs
   included, since a slot job may be a whole package suite whose size the script cannot tell;
   targeted runs of a few tests may set `SXIR_MEM_CLASS=light` and skip the lease, and still
   count in the sum.
+- Why this cannot deadlock. Four things can be waited for: the class lock, a test slot (claims
+  also wait for a window and for a first exclusive job), the memory lease, and a window. A job that
+  waits holds only these: a `benchlock.sh` job holds the class lock while it waits for the lease and
+  a `testslot.sh` job holds nothing while it waits, and holds a slot only for the one request for
+  the lease, which it gives up when the lease is not its. The lease holder and a running job wait
+  for nothing. So a job that waits for the lease waits for a holder that runs and ends, a job that
+  waits for a slot waits for a holder that runs and ends (a slot holder either has the lease or needs
+  none), and the class lock is held by jobs that wait only for the lease or for the slots to drain,
+  which end. The tempting order for heavy slot jobs, lease before slot, does not hold up: a job
+  that holds the lease while it waits for a slot is held back by a window or a first exclusive job,
+  and that exclusive job (or the timed run in the window) needs the lease, so each waits for the
+  other until the window expires. Taking the slot first and the lease afterwards, as before the
+  change, has no cycle but idles the slot behind a long gate. The order here (wait for an idle lease
+  with nothing held, then slot, then one request for the lease) keeps both properties. The cost: a
+  heavy slot job starts only when no benchlock.sh job waits for the lease, so queued gates go before
+  targeted heavy runs (light runs are not affected).
 - Timed (exclusive) jobs are guarded and counted like the others, but get no `GOMEMLIMIT` (a timed
   run measures the product's own GC; a timed job nested inside a guarded binary drops the outer
   `GOMEMLIMIT`), and poll less: each binary every 250 ms with its descendants listed every 5 s,

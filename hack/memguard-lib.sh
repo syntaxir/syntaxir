@@ -9,7 +9,9 @@
 # SXIR_MEM_BUDGET_GB. A heavy job (SXIR_MEM_CLASS=heavy, the default) also holds the memory lease while
 # its command runs: one heavy job at a time on the machine, whatever its run class, so that two gates
 # do not each plan their parallelism with the whole budget. The lease is taken last, after the job's
-# own slot or lock, and its holder waits for nothing else, so it cannot deadlock. A light job
+# own lock (benchlock.sh) or together with its slot (testslot.sh, which waits for an idle lease holding
+# nothing, then takes a slot and asks for the lease once), and its holder waits for nothing else, so
+# it cannot deadlock (machine-load.md). A light job
 # (SXIR_MEM_CLASS=light, a targeted run of a few tests) does not take it, but is guarded and counted
 # like any other. A job inside a job that holds the lease (SXIR_MEM_LEASE) uses the outer lease.
 # Waiters are served in ticket order.
