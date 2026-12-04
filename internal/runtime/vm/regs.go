@@ -1,0 +1,271 @@
+package vm
+
+import (
+	"slices"
+	"unsafe"
+
+	"syntaxir.dev/sxir/internal/runtime/state"
+	"syntaxir.dev/sxir/pkg/bytecode"
+	"syntaxir.dev/sxir/pkg/runtime/value"
+)
+
+// The registers of a Flow body live in banks, one for each type of storage (bytecode.FlowType): a
+// register has a slot in the bank of each type that it holds somewhere in the body (xflow), so that
+// no value is boxed to be stored.
+const (
+	bankWord  = iota // int, bool (0 or 1) and rune
+	bankNode         // node
+	bankVals         // vals
+	bankText         // text
+	bankMark         // mark
+	bankXMark        // expmark
+	bankExps         // expids
+	bankFrame        // frame
+	bankError        // error
+	bankRun          // run
+	numBanks
+)
+
+// bankOf returns the bank of the registers of type t, or -1 for the null value, which has none.
+func bankOf(t bytecode.FlowType) int {
+	switch t {
+	case bytecode.FlowTInt, bytecode.FlowTBool, bytecode.FlowTRune:
+		return bankWord
+	case bytecode.FlowTNode:
+		return bankNode
+	case bytecode.FlowTVals:
+		return bankVals
+	case bytecode.FlowTText:
+		return bankText
+	case bytecode.FlowTMark:
+		return bankMark
+	case bytecode.FlowTExpMark:
+		return bankXMark
+	case bytecode.FlowTExpIDs:
+		return bankExps
+	case bytecode.FlowTFrame:
+		return bankFrame
+	case bytecode.FlowTError:
+		return bankError
+	case bytecode.FlowTRun:
+		return bankRun
+	}
+	return -1
+}
+
+// MinRegChunkBytes is the least number of bytes of a chunk of a bank. The first chunk of each bank,
+// which a Document keeps between parses, holds at most MinRegChunkBytes bytes or the slots of the
+// largest Flow body of the module in the bank, whichever is more.
+const MinRegChunkBytes = 4 << 10
+
+// bank is a stack of the slots of one type of the register files of the Flow bodies that a VM runs,
+// in either model, one above the other as the calls nest, so that a call takes its slots without
+// allocating them. It is a list of chunks that never move: a file stays where it is while the calls
+// it makes push theirs, and while it runs, whatever the primitives it calls do to the stack
+// (Machine.ClearInactive).
+type bank[T any] struct {
+	chunks [][]T
+	cur    int // the chunk the next file is taken from
+	top    int // the first free slot of the chunk cur
+	high   int // the slots of the chunk cur from top below high may hold values (clearInactive)
+}
+
+// bankTop is the top of a bank, which release returns to.
+type bankTop struct{ cur, top int32 }
+
+func (b *bank[T]) mark() bankTop { return bankTop{int32(b.cur), int32(b.top)} }
+
+// push returns a file of n slots above the files in use. The slots hold what the last files there
+// held: a body reads no register before it writes it (bytecode.Flow.Unassigned).
+func (b *bank[T]) push(n int) []T {
+	if len(b.chunks) == 0 || b.top+n > len(b.chunks[b.cur]) {
+		b.next(n)
+	}
+	f := b.chunks[b.cur][b.top : b.top+n : b.top+n]
+	b.top += n
+	b.high = max(b.high, b.top)
+	return f
+}
+
+// next moves to a chunk that holds n slots.
+func (b *bank[T]) next(n int) {
+	if len(b.chunks) > 0 {
+		b.cur++
+	}
+	for b.cur < len(b.chunks) && len(b.chunks[b.cur]) < n {
+		b.chunks = slices.Delete(b.chunks, b.cur, b.cur+1) // too small for this file
+	}
+	if b.cur == len(b.chunks) {
+		b.chunks = append(b.chunks, make([]T, max(n, MinRegChunkBytes/int(unsafe.Sizeof(*new(T))))))
+	}
+	b.top, b.high = 0, len(b.chunks[b.cur]) // a chunk taken again may hold the values of earlier files
+}
+
+// release returns the bank to the mark m, taken before the files above it were pushed.
+func (b *bank[T]) release(m bankTop) {
+	if int(m.cur) != b.cur {
+		b.high = len(b.chunks[m.cur]) // the files of chunk m.cur above m.top are unknown
+	}
+	b.cur, b.top = int(m.cur), int(m.top)
+}
+
+// clearInactive clears the slots above the files in use, so that they keep no value of a finished
+// call alive, and lets go of the chunks above the chunk in use.
+func (b *bank[T]) clearInactive() {
+	if len(b.chunks) == 0 {
+		return
+	}
+	clear(b.chunks[b.cur][b.top:b.high])
+	b.high = b.top
+	clear(b.chunks[b.cur+1:])
+	b.chunks = b.chunks[:b.cur+1]
+}
+
+// drop empties the bank for the next parse. It keeps the first chunk, cleared so that it keeps no
+// value alive, and lets the others go, so that a parse whose calls nested deeply leaves no large
+// stack behind.
+func (b *bank[T]) drop() {
+	if len(b.chunks) > 0 {
+		clear(b.chunks[0])
+		clear(b.chunks[1:])
+		b.chunks = b.chunks[:1]
+	}
+	b.cur, b.top, b.high = 0, 0, 0
+}
+
+// bytes returns the bytes the bank holds.
+func (b *bank[T]) bytes() uint64 {
+	var n int
+	for _, c := range b.chunks {
+		n += len(c)
+	}
+	return uint64(n) * uint64(unsafe.Sizeof(*new(T)))
+}
+
+// held returns the number of slots of the first chunk that hold a value other than the zero value.
+func (b *bank[T]) held(zero func(*T) bool) int {
+	n := 0
+	if len(b.chunks) > 0 {
+		for i := range b.chunks[0] {
+			if !zero(&b.chunks[0][i]) {
+				n++
+			}
+		}
+	}
+	return n
+}
+
+// regFiles holds the banks of the register files of the running Flow bodies.
+type regFiles struct {
+	words  bank[int]
+	nodes  bank[*value.Node]
+	vals   bank[[]*value.Node]
+	texts  bank[string]
+	marks  bank[state.Mark]
+	xmarks bank[state.ExpMark]
+	exps   bank[[]state.ExpID]
+	frames bank[*state.Frame]
+	errs   bank[*value.SyntaxError]
+	runs   bank[*state.RunState]
+}
+
+// regMark is the top of every bank of a regFiles, which release returns to.
+type regMark [numBanks]bankTop
+
+func (s *regFiles) mark() regMark {
+	return regMark{
+		s.words.mark(), s.nodes.mark(), s.vals.mark(), s.texts.mark(), s.marks.mark(),
+		s.xmarks.mark(), s.exps.mark(), s.frames.mark(), s.errs.mark(), s.runs.mark(),
+	}
+}
+
+// push takes the register file of the body xf for the run fr, its slots in the banks it uses.
+func (s *regFiles) push(fr *flowRun, xf *xflow) {
+	for _, u := range xf.uses {
+		switch u.bank {
+		case bankWord:
+			fr.w = s.words.push(u.n)
+		case bankNode:
+			fr.n = s.nodes.push(u.n)
+		case bankVals:
+			fr.v = s.vals.push(u.n)
+		case bankText:
+			fr.t = s.texts.push(u.n)
+		case bankMark:
+			fr.m = s.marks.push(u.n)
+		case bankXMark:
+			fr.x = s.xmarks.push(u.n)
+		case bankExps:
+			fr.e = s.exps.push(u.n)
+		case bankFrame:
+			fr.f = s.frames.push(u.n)
+		case bankError:
+			fr.y = s.errs.push(u.n)
+		case bankRun:
+			fr.u = s.runs.push(u.n)
+		}
+	}
+}
+
+// release returns the banks to the mark m, taken before the files above it were pushed.
+func (s *regFiles) release(m *regMark) {
+	s.words.release(m[bankWord])
+	s.nodes.release(m[bankNode])
+	s.vals.release(m[bankVals])
+	s.texts.release(m[bankText])
+	s.marks.release(m[bankMark])
+	s.xmarks.release(m[bankXMark])
+	s.exps.release(m[bankExps])
+	s.frames.release(m[bankFrame])
+	s.errs.release(m[bankError])
+	s.runs.release(m[bankRun])
+}
+
+// clearInactive clears the slots above the files in use and lets go of the chunks above those in
+// use (bank.clearInactive).
+func (s *regFiles) clearInactive() {
+	s.words.clearInactive()
+	s.nodes.clearInactive()
+	s.vals.clearInactive()
+	s.texts.clearInactive()
+	s.marks.clearInactive()
+	s.xmarks.clearInactive()
+	s.exps.clearInactive()
+	s.frames.clearInactive()
+	s.errs.clearInactive()
+	s.runs.clearInactive()
+}
+
+// drop empties the banks for the next parse, keeping the first chunk of each (bank.drop).
+func (s *regFiles) drop() {
+	s.words.drop()
+	s.nodes.drop()
+	s.vals.drop()
+	s.texts.drop()
+	s.marks.drop()
+	s.xmarks.drop()
+	s.exps.drop()
+	s.frames.drop()
+	s.errs.drop()
+	s.runs.drop()
+}
+
+// bytes returns the bytes the banks hold.
+func (s *regFiles) bytes() uint64 {
+	return s.words.bytes() + s.nodes.bytes() + s.vals.bytes() + s.texts.bytes() + s.marks.bytes() +
+		s.xmarks.bytes() + s.exps.bytes() + s.frames.bytes() + s.errs.bytes() + s.runs.bytes()
+}
+
+// held returns the number of slots of the first chunks of the banks that hold a value that keeps
+// memory alive: any but the zero value, in every bank but that of the words, which hold none.
+func (s *regFiles) held() int {
+	return s.nodes.held(func(v **value.Node) bool { return *v == nil }) +
+		s.vals.held(func(v *[]*value.Node) bool { return *v == nil }) +
+		s.texts.held(func(v *string) bool { return *v == "" }) +
+		s.marks.held(func(v *state.Mark) bool { return *v == state.Mark{} }) +
+		s.xmarks.held(func(v *state.ExpMark) bool { return *v == state.ExpMark{} }) +
+		s.exps.held(func(v *[]state.ExpID) bool { return *v == nil }) +
+		s.frames.held(func(v **state.Frame) bool { return *v == nil }) +
+		s.errs.held(func(v **value.SyntaxError) bool { return *v == nil }) +
+		s.runs.held(func(v **state.RunState) bool { return *v == nil })
+}

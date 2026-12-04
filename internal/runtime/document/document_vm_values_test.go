@@ -5,7 +5,6 @@ import (
 	"runtime"
 	"strings"
 	"testing"
-	"unsafe"
 	"weak"
 
 	"syntaxir.dev/sxir/internal/driver/entry"
@@ -106,13 +105,11 @@ rule line = [a-z / "é" / "😀"]+ #atomic "\n"`)
 					if got, want := resultJSON(n, err), resultJSON(prog.ParseWith("main", doc.Text(), opts)); got != want {
 						t.Fatal("reused document differs from fresh parsing")
 					}
-					if len(documentVMValues(doc)) != 0 {
+					if r := documentVMValues(doc); r != nil && r.InUse() != 0 {
 						t.Fatal("completed parse retained an active VM stack")
 					}
-					for _, v := range documentVMValues(doc)[:cap(documentVMValues(doc))] {
-						if v != nil {
-							t.Fatal("VM scratch retained a result or transient value")
-						}
+					if r := documentVMValues(doc); r != nil && r.Held() != 0 {
+						t.Fatal("VM scratch retained a result or transient value")
 					}
 					return n
 				}
@@ -125,14 +122,14 @@ rule line = [a-z / "é" / "😀"]+ #atomic "\n"`)
 				for i, child := range retained {
 					before[i] = resultJSON(child, nil)
 				}
-				var backing *any
+				var backing *vm.Registers
 				if document.ReuseDocumentVMValues && backend != Closure {
 					// The registers hold the frames of the running bodies, which the grammar bounds,
 					// not the elements of the list.
-					if c, bound := cap(documentVMValues(doc)), keptRegisterBound(prog.Module()); c == 0 || c > bound {
-						t.Fatalf("large parse kept %d registers, want 1 to %d", c, bound)
+					if c, bound := documentVMValues(doc).Bytes(), keptRegisterBound(prog.Module()); c == 0 || c > bound {
+						t.Fatalf("large parse kept %d bytes of registers, want 1 to %d", c, bound)
 					}
-					backing = &documentVMValues(doc)[:cap(documentVMValues(doc))][0]
+					backing = documentVMValues(doc)
 				} else if documentVMValues(doc) != nil {
 					t.Fatal("closure or reference parse retained VM value storage")
 				}
@@ -145,7 +142,7 @@ rule line = [a-z / "é" / "😀"]+ #atomic "\n"`)
 					t.Fatal(err)
 				}
 				check()
-				if backing != nil && &documentVMValues(doc)[:cap(documentVMValues(doc))][0] != backing {
+				if backing != nil && !documentVMValues(doc).Same(backing) {
 					t.Fatal("same-sized reparse replaced the reusable VM stack")
 				}
 				if err := doc.Edit(doc.Input().Loaded()-1, doc.Input().Loaded(), "!"); err != nil {
@@ -158,7 +155,7 @@ rule line = [a-z / "é" / "😀"]+ #atomic "\n"`)
 				}
 				check()
 				if backing != nil {
-					dirty := documentVMValues(doc)[:cap(documentVMValues(doc))]
+					dirty := documentVMValues(doc)
 					doc.SetDefaultTrace(func(e TraceEvent) {
 						if e.Kind == TraceExit && e.Rule == "line" && !e.Memo && e.Matched {
 							panic("stop after writing values")
@@ -178,10 +175,8 @@ rule line = [a-z / "é" / "😀"]+ #atomic "\n"`)
 					if documentVMValues(doc) != nil || doc.Stats().Evaluated == 0 {
 						t.Fatal("dirty-stack abort did not discard reusable state")
 					}
-					for _, v := range dirty {
-						if v != nil {
-							t.Fatal("dirty-stack interruption retained a value")
-						}
+					if dirty.Held() != 0 {
+						t.Fatal("dirty-stack interruption retained a value")
 					}
 					doc.SetDefaultTrace(nil)
 					check()
@@ -190,7 +185,7 @@ rule line = [a-z / "é" / "😀"]+ #atomic "\n"`)
 					t.Fatal(err)
 				}
 				check() // A small parse after a large one must not expose old values.
-				if cap(documentVMValues(doc)) >= 5000 {
+				if r := documentVMValues(doc); r != nil && r.Bytes() > keptRegisterBound(prog.Module()) {
 					t.Fatal("small document retained the large input's VM stack")
 				}
 				for i, child := range retained {
@@ -271,17 +266,21 @@ func benchmarkDocumentVMValuesShrink(b *testing.B, edit bool) {
 						b.Fatalf("small input valid=%t: %v", valid, err)
 					}
 				}
-				b.ReportMetric(float64(cap(documentVMValues(doc)))*float64(unsafe.Sizeof(any(nil))), "stack-bytes")
+				var n uint64
+				if r := documentVMValues(doc); r != nil {
+					n = r.Bytes()
+				}
+				b.ReportMetric(float64(n), "stack-bytes")
 			})
 		}
 	}
 }
 
-// keptRegisterBound returns the most registers that a Document keeps between parses of the module
-// m: the first chunk of the register stack, which holds vm.MinRegChunk registers or the registers
-// of the largest Flow body of m, whichever is more.
-func keptRegisterBound(m *bytecode.Module) int {
-	n := vm.MinRegChunk
+// keptRegisterBound returns the most bytes of registers that a Document keeps between parses of
+// the module m: the first chunk of each bank of registers (vm.KeptRegisterBytes for the largest Flow
+// body of m).
+func keptRegisterBound(m *bytecode.Module) uint64 {
+	n := 0
 	add := func(f *bytecode.Flow) {
 		if f != nil {
 			n = max(n, f.Regs)
@@ -305,12 +304,12 @@ func keptRegisterBound(m *bytecode.Module) int {
 			}
 		}
 	}
-	return n
+	return vm.KeptRegisterBytes(n)
 }
 
-// documentVMValues returns the first chunk of the VM register stack that the Document d keeps for its
-// next parse, with the length that running bodies use of it, or nil.
-func documentVMValues(d *document.Document) []any {
+// documentVMValues returns a view of the first chunks of the VM registers that the Document d keeps
+// for its next parse, or nil.
+func documentVMValues(d *document.Document) *vm.Registers {
 	if mc, ok := d.Machine().(*vm.Machine); ok {
 		return mc.Registers()
 	}
@@ -342,10 +341,8 @@ func TestDocumentVMValueStorageForEmptyInput(t *testing.T) {
 					if err != nil || n == nil || nodes.D(n).Len() != 2048 {
 						t.Fatalf("empty sequence: %v, %v", n, err)
 					}
-					for _, v := range documentVMValues(doc)[:cap(documentVMValues(doc))] {
-						if v != nil {
-							t.Fatal("empty input retained a value in the VM registers")
-						}
+					if r := documentVMValues(doc); r != nil && r.Held() != 0 {
+						t.Fatal("empty input retained a value in the VM registers")
 					}
 					if got, want := resultJSON(n, err), resultJSON(prog.ParseWith("main", "", opts)); got != want {
 						t.Fatal("discarded stack changed the nullable sequence")

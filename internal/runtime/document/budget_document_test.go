@@ -189,7 +189,7 @@ func TestBudgetDocumentPreRunPreservesOversizedValues(t *testing.T) {
 			}
 			// A large parse followed by a short replacement can leave this
 			// cleared storage for the next parse's capacity policy to trim.
-			d.SetMachine(vm.NewMachine(make([]any, 0, 2048)))
+			d.SetMachine(vm.NewMachine(2048))
 			before := *d
 			o := d.ParseDefaults()
 			o.Context = newPollingContext(2) // admission succeeds; pre-run cancels
@@ -198,10 +198,8 @@ func TestBudgetDocumentPreRunPreservesOversizedValues(t *testing.T) {
 				t.Fatalf("node=%v error=%v", n, err)
 			}
 			budgetDocumentAssertPreserved(t, d, before)
-			for i, v := range documentVMValues(d)[:cap(documentVMValues(d))] {
-				if v != nil {
-					t.Fatalf("scratch slot %d changed", i)
-				}
+			if n := documentVMValues(d).Held(); n != 0 {
+				t.Fatalf("%d scratch slots changed", n)
 			}
 			budgetDocumentAssertRetry(t, d)
 		}
@@ -219,7 +217,7 @@ func budgetDocumentAssertPreserved(t *testing.T, d *document.Document, before do
 	t.Helper()
 	if d.Memo() != before.Memo() || fmt.Sprintf("%p", d.Runs()) != fmt.Sprintf("%p", before.Runs()) ||
 		fmt.Sprintf("%p", d.Kids()) != fmt.Sprintf("%p", before.Kids()) ||
-		fmt.Sprintf("%p", documentVMValues(d)) != fmt.Sprintf("%p", documentVMValues(&before)) || !reflect.DeepEqual(*d, before) {
+		!sameVMValues(documentVMValues(d), documentVMValues(&before)) || !reflect.DeepEqual(*d, before) {
 		t.Fatal("pre-execution interruption changed Document state or retained storage")
 	}
 }
@@ -295,4 +293,13 @@ func TestBudgetDocumentPreservesVMFaultAttribution(t *testing.T) {
 			budgetDocumentAssertAborted(t, d)
 		}
 	}
+}
+
+// sameVMValues reports whether a and b, views of the registers that Documents keep, are both
+// missing or view the same storage.
+func sameVMValues(a, b *vm.Registers) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return a.Same(b)
 }

@@ -39,8 +39,8 @@ type ivmMachine struct {
 	Machine
 	pool    framePool                  // frames of the iterative-model VM
 	attempt state.OperatorsRuleAttempt // result of the longestFrame that just finished
-	flows   []*bytecode.Flow           // the Flow bodies of the program (Program.flows)
-	streams []*bytecode.Flow           // the stream bodies of the program (Program.streams)
+	flows   []*xflow                   // the Flow bodies of the program (Program.flows)
+	streams []*xflow                   // the stream bodies of the program (Program.streams)
 }
 
 // ivmMachineOf returns the iterative-model VM state of the parse that p runs, making it on first
@@ -55,7 +55,7 @@ func ivmMachineOf(p *state.Parser) *ivmMachine {
 }
 
 // newIVMMachine makes the iterative-model VM state of the parse that p runs. It takes over the
-// register stack of the VM state that p has, which a Document may have kept. The first rule body of
+// register files of the VM state that p has, which a Document may have kept. The first rule body of
 // a parse makes it, before any body holds the VM state that it replaces.
 func newIVMMachine(p *state.Parser) *ivmMachine {
 	im := &ivmMachine{}
@@ -228,7 +228,7 @@ func (f *operatorsRuleCallFrame) next(mc *ivmMachine, vm *Program, res iresult) 
 }
 
 // ruleFlow returns the Flow body that a call of r runs, as Program.ruleFlow does.
-func (mc *ivmMachine) ruleFlow(r *state.Rule) *bytecode.Flow {
+func (mc *ivmMachine) ruleFlow(r *state.Rule) *xflow {
 	if f := mc.streams[r.ID]; f != nil && mc.p.StreamsIn(r.ID, r.Rec) {
 		return f
 	}
@@ -236,13 +236,13 @@ func (mc *ivmMachine) ruleFlow(r *state.Rule) *bytecode.Flow {
 }
 
 // flowFrame returns a frame that runs the Flow body f of r, with its registers pushed on the
-// register stack of the machine, as the recursive model pushes them. The frames of the VM stack nest
+// register files of the machine, as the recursive model pushes them. The frames of the VM stack nest
 // as the calls of the recursive model do, so the frame returns the stack to its mark when it is
 // popped (releaseFrame), and the memory count holds the registers as it does for the recursive model.
-func (mc *ivmMachine) flowFrame(r *state.Rule, f *bytecode.Flow) *flowFrame {
+func (mc *ivmMachine) flowFrame(r *state.Rule, xf *xflow) *flowFrame {
 	ff := reuse(&mc.p.MemKept, &mc.pool.flows)
-	mark := mc.regs.mark()
-	*ff = flowFrame{r: r, mark: mark, run: flowRun{f: f, regs: mc.regs.push(f.Regs)}}
+	*ff = flowFrame{r: r, mark: mc.regs.mark(), run: flowRun{xf: xf}}
+	mc.regs.push(&ff.run, xf)
 	return ff
 }
 
@@ -251,7 +251,7 @@ func (mc *ivmMachine) flowFrame(r *state.Rule, f *bytecode.Flow) *flowFrame {
 type flowFrame struct {
 	r       *state.Rule
 	run     flowRun
-	mark    regMark // the top of the register stack below the registers of run
+	mark    regMark // the tops of the banks of registers below the registers of run
 	started bool
 	call    bool      // a plain call of r: run the end of InvokePlain (plain) when the body finishes
 	plain   plainCall // call: the state saved by the call
@@ -265,17 +265,17 @@ func (f *flowFrame) next(mc *ivmMachine, vm *Program, res iresult) (iframe, ires
 	f.started = true
 	for vm.runFlow(p, &f.run) {
 		x := f.run.call()
-		if x.Left && vm.inlined {
+		if x.flag && vm.inlined {
 			// The left call of a step rule, answered in place where the growth in progress allows
 			// (state.Parser.LeftAnswerDirect).
-			if v, ok, answered := p.LeftAnswerDirect(vm.rules[x.Rule]); answered {
+			if v, ok, answered := p.LeftAnswerDirect(vm.rules[x.x[0]]); answered {
 				f.run.resume(v, ok)
 				continue
 			}
 		}
-		return mc.ruleCallFrame(vm, x.Rule, x.Level), iresult{}, false
+		return mc.ruleCallFrame(vm, int(x.x[0]), int(x.x[1])), iresult{}, false
 	}
-	v, ok := f.run.v, f.run.ok
+	v, ok := f.run.res, f.run.ok
 	if f.call {
 		v = f.plain.end(p, f.r, v, ok)
 	}
@@ -378,7 +378,7 @@ func (mc *ivmMachine) releaseFrame(f iframe) {
 	case *nudFrame:
 		mc.pool.nuds = append(mc.pool.nuds, f)
 	case *flowFrame:
-		mc.regs.release(f.mark)
+		mc.regs.release(&f.mark)
 		*f = flowFrame{} // keeps neither the registers nor the result
 		mc.pool.flows = append(mc.pool.flows, f)
 	case *operatorsRuleFrame:

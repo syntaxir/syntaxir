@@ -44,28 +44,28 @@ type Program struct {
 	step []bool
 	// inlined reports that the program runs the inlined family (state.Inlined).
 	inlined bool
-	// flows holds, by rule ID, the Flow body of the rule (Module.Flows), nil for a rule whose body is
-	// the expression of its Operators Rule.
-	flows []*bytecode.Flow
+	// flows holds, by rule ID, the decoded Flow body of the rule (Module.Flows), nil for a rule whose
+	// body is the expression of its Operators Rule.
+	flows []*xflow
 	// streams holds, by rule ID, the stream body of the rule (Module.Streams), which a call that
 	// delivers the elements of the rule's #stream repetition (state.Parser.StreamsIn) runs in place of
 	// its body; nil for a rule without one.
-	streams []*bytecode.Flow
+	streams []*xflow
 	// lines holds the Flow body of each line and skip of the Operators Rules, which the iterative
 	// model runs: state.OperatorsRuleLine.Entry and state.OperatorsRule.SkipEntry index it.
-	lines []*bytecode.Flow
+	lines []*xflow
 }
 
-// addLine adds the Flow body f of a line or skip to vm.lines and returns its index.
-func (vm *Program) addLine(f *bytecode.Flow) int {
-	vm.lines = append(vm.lines, f)
+// addLine adds the decoded Flow body xf of a line or skip to vm.lines and returns its index.
+func (vm *Program) addLine(xf *xflow) int {
+	vm.lines = append(vm.lines, xf)
 	return len(vm.lines) - 1
 }
 
-// lineMatcher returns a matcher that runs the Flow body f of a line or skip with the recursive
-// model.
-func (vm *Program) lineMatcher(f *bytecode.Flow) state.Matcher {
-	return func(p *state.Parser) (*value.Node, bool) { return execFlow(vm, p, f) }
+// lineMatcher returns a matcher that runs the decoded Flow body xf of a line or skip with the
+// recursive model.
+func (vm *Program) lineMatcher(xf *xflow) state.Matcher {
+	return func(p *state.Parser) (*value.Node, bool) { return execFlow(vm, p, xf) }
 }
 
 // vmBodies returns the body of the rule r in vm. Each driver of the VM passes its own to
@@ -201,13 +201,13 @@ func buildVMProgram(m *bytecode.Module, actionExprs []*state.ActionProgram, f st
 	}
 	vm.nseen = program.NumberSeen(statics)
 	program.NumberLeaders(statics)
-	vm.flows = make([]*bytecode.Flow, len(vm.rules))
+	vm.flows = make([]*xflow, len(vm.rules))
 	for i, f := range m.Flows {
-		vm.flows[i] = f
+		vm.flows[i] = decodeFlow(vm, f)
 	}
-	vm.streams = make([]*bytecode.Flow, len(vm.rules))
+	vm.streams = make([]*xflow, len(vm.rules))
 	for i, f := range m.Streams {
-		vm.streams[i] = f
+		vm.streams[i] = decodeFlow(vm, f)
 	}
 	vm.direct = make([]bool, len(vm.rules))
 	vm.step = make([]bool, len(vm.rules))
@@ -230,7 +230,7 @@ func buildVMProgram(m *bytecode.Module, actionExprs []*state.ActionProgram, f st
 // ruleFlow returns the Flow body that a call of r runs in p: its stream body if the call delivers the
 // elements of its #stream repetition, otherwise its Flow body; nil for a rule whose body is the
 // expression of its Operators Rule.
-func (vm *Program) ruleFlow(p *state.Parser, r *state.Rule) *bytecode.Flow {
+func (vm *Program) ruleFlow(p *state.Parser, r *state.Rule) *xflow {
 	if f := vm.streams[r.ID]; f != nil && p.StreamsIn(r.ID, r.Rec) {
 		return f
 	}
@@ -260,7 +260,8 @@ func (vm *Program) scope(ids []int, fresh bool) *program.Scope {
 // expression, which the shape of the line makes the value of the line: the scope value of an operand
 // line, the single of an operator line.
 func (vm *Program) line(l *bytecode.LineInfo) *state.OperatorsRuleLine {
-	pl := &state.OperatorsRuleLine{Scope: vm.scope(l.Scope, l.FreshFrame), M: vm.lineMatcher(l.Flow), Entry: vm.addLine(l.Flow), Span: l.Span, OpUnused: l.OpUnused}
+	xf := decodeFlow(vm, l.Flow)
+	pl := &state.OperatorsRuleLine{Scope: vm.scope(l.Scope, l.FreshFrame), M: vm.lineMatcher(xf), Entry: vm.addLine(xf), Span: l.Span, OpUnused: l.OpUnused}
 	x := l.Shape
 	pl.Single, pl.Shape = program.SingleMode(x.Mode), flowShaper(x)
 	if x.Tuple {
@@ -283,8 +284,9 @@ func (vm *Program) line(l *bytecode.LineInfo) *state.OperatorsRuleLine {
 func (vm *Program) operatorsRule(pi *bytecode.OperatorsRuleInfo) *state.OperatorsRule {
 	pr := &state.OperatorsRule{SkipEntry: -1}
 	if pi.SkipFlow != nil {
-		pr.SkipEntry = vm.addLine(pi.SkipFlow)
-		pr.Skip = vm.lineMatcher(pi.SkipFlow)
+		xf := decodeFlow(vm, pi.SkipFlow)
+		pr.SkipEntry = vm.addLine(xf)
+		pr.Skip = vm.lineMatcher(xf)
 	}
 	for i := range pi.Operands {
 		pr.Operands = append(pr.Operands, vm.line(&pi.Operands[i]))
@@ -312,7 +314,7 @@ func (vm *Program) operatorsRule(pi *bytecode.OperatorsRuleInfo) *state.Operator
 // points driver at it.
 type Machine struct {
 	p      *state.Parser
-	regs   regStack // the register files of the running Flow bodies
+	regs   regFiles // the register files of the running Flow bodies
 	driver vmDriverState
 }
 
@@ -343,7 +345,7 @@ func (mc *Machine) ClearInactive() { mc.regs.clearInactive() }
 
 func (mc *Machine) Attach(p *state.Parser) { mc.p = p }
 
-// Keep keeps the first chunk of the register stack, cleared, whose registers a Document reuses
+// Keep keeps the first chunk of each bank of registers, cleared, whose slots a Document reuses
 // (reuseDocumentVMValues), and the reset driver state. The chunk holds the registers of the
 // largest body of the grammar at least, which does not grow with the input, so n does not bound it.
 func (mc *Machine) Keep(n int, clearUsed bool) {
@@ -362,32 +364,107 @@ func (mc *Machine) Release() {
 	*mc = Machine{regs: mc.regs, driver: mc.driver}
 }
 
-// RetainedBytes returns the bytes of the register stack, all of which the state keeps.
+// RetainedBytes returns the bytes of the banks of registers, all of which the state keeps.
 func (mc *Machine) RetainedBytes() uint64 { return mc.regs.bytes() }
 
 func (mc *Machine) StackBytes() uint64 { return mc.regs.bytes() }
 
-// NewMachine returns VM state whose register stack starts with the chunk regs (its whole capacity),
-// as a Document keeps it between parses.
-func NewMachine(regs []any) *Machine {
+// NewMachine returns VM state whose banks of registers start with a first chunk of n slots each,
+// as a Document keeps them between parses.
+func NewMachine(n int) *Machine {
 	mc := &Machine{}
-	if cap(regs) > 0 {
-		mc.regs.chunks = [][]any{regs[:cap(regs)]}
+	if n > 0 {
+		mc.regs.words.chunks = [][]int{make([]int, n)}
+		mc.regs.nodes.chunks = [][]*value.Node{make([]*value.Node, n)}
+		mc.regs.vals.chunks = [][][]*value.Node{make([][]*value.Node, n)}
+		mc.regs.texts.chunks = [][]string{make([]string, n)}
+		mc.regs.marks.chunks = [][]state.Mark{make([]state.Mark, n)}
+		mc.regs.xmarks.chunks = [][]state.ExpMark{make([]state.ExpMark, n)}
+		mc.regs.exps.chunks = [][][]state.ExpID{make([][]state.ExpID, n)}
+		mc.regs.frames.chunks = [][]*state.Frame{make([]*state.Frame, n)}
+		mc.regs.errs.chunks = [][]*value.SyntaxError{make([]*value.SyntaxError, n)}
+		mc.regs.runs.chunks = [][]*state.RunState{make([]*state.RunState, n)}
 	}
 	return mc
 }
 
-// Registers returns the first chunk of the register stack of mc, not a copy, with the length that
-// the running Flow bodies use of it; nil if there is none.
-func (mc *Machine) Registers() []any {
-	if len(mc.regs.chunks) == 0 {
-		return nil
+// Registers returns a view of the first chunks of the banks of registers of mc, which a Document
+// keeps between parses: the chunks themselves, not copies.
+func (mc *Machine) Registers() *Registers {
+	r := &Registers{f: mc.regs}
+	keepFirst(&r.f.words, &r.inUse)
+	keepFirst(&r.f.nodes, &r.inUse)
+	keepFirst(&r.f.vals, &r.inUse)
+	keepFirst(&r.f.texts, &r.inUse)
+	keepFirst(&r.f.marks, &r.inUse)
+	keepFirst(&r.f.xmarks, &r.inUse)
+	keepFirst(&r.f.exps, &r.inUse)
+	keepFirst(&r.f.frames, &r.inUse)
+	keepFirst(&r.f.errs, &r.inUse)
+	keepFirst(&r.f.runs, &r.inUse)
+	return r
+}
+
+// keepFirst keeps only the first chunk of b and adds the slots of it in use to inUse.
+func keepFirst[T any](b *bank[T], inUse *int) {
+	if len(b.chunks) == 0 {
+		return
 	}
-	n := len(mc.regs.chunks[0])
-	if mc.regs.cur == 0 {
-		n = mc.regs.top
+	b.chunks = b.chunks[:1]
+	if b.cur == 0 {
+		*inUse += b.top
+	} else {
+		*inUse += len(b.chunks[0])
 	}
-	return mc.regs.chunks[0][:n]
+}
+
+// Registers is a view of the first chunks of the banks of registers of a Machine (Machine.Registers).
+type Registers struct {
+	f     regFiles
+	inUse int
+}
+
+// InUse returns the number of slots of the chunks that the running Flow bodies use.
+func (r *Registers) InUse() int { return r.inUse }
+
+// Held returns the number of slots of the chunks that hold a value that keeps memory alive: any
+// value but zero, outside the bank of the words.
+func (r *Registers) Held() int { return r.f.held() }
+
+// Bytes returns the bytes of the chunks.
+func (r *Registers) Bytes() uint64 { return r.f.bytes() }
+
+// Same reports whether r and o view the same chunks.
+func (r *Registers) Same(o *Registers) bool {
+	return sameFirst(&r.f.words, &o.f.words) && sameFirst(&r.f.nodes, &o.f.nodes) && sameFirst(&r.f.vals, &o.f.vals) &&
+		sameFirst(&r.f.texts, &o.f.texts) && sameFirst(&r.f.marks, &o.f.marks) && sameFirst(&r.f.xmarks, &o.f.xmarks) &&
+		sameFirst(&r.f.exps, &o.f.exps) && sameFirst(&r.f.frames, &o.f.frames) && sameFirst(&r.f.errs, &o.f.errs) &&
+		sameFirst(&r.f.runs, &o.f.runs)
+}
+
+func sameFirst[T any](a, b *bank[T]) bool {
+	if len(a.chunks) == 0 || len(b.chunks) == 0 {
+		return len(a.chunks) == len(b.chunks)
+	}
+	return len(a.chunks[0]) == len(b.chunks[0]) && (len(a.chunks[0]) == 0 || &a.chunks[0][0] == &b.chunks[0][0])
+}
+
+// KeptRegisterBytes returns the most bytes of registers that a Machine keeps between parses
+// (Machine.Keep) of a module whose largest Flow body has regs registers: the first chunk of each
+// bank, which holds MinRegChunkBytes or the slots of that body in the bank, whichever is more.
+func KeptRegisterBytes(regs int) uint64 {
+	var f regFiles
+	n := regs + 1 // a body has at most one slot for each register and the slot of discarded values in a bank
+	var b uint64
+	b += keptBytes(&f.words, n) + keptBytes(&f.nodes, n) + keptBytes(&f.vals, n) + keptBytes(&f.texts, n) +
+		keptBytes(&f.marks, n) + keptBytes(&f.xmarks, n) + keptBytes(&f.exps, n) + keptBytes(&f.frames, n) +
+		keptBytes(&f.errs, n) + keptBytes(&f.runs, n)
+	return b
+}
+
+func keptBytes[T any](b *bank[T], n int) uint64 {
+	b.push(n)
+	return b.bytes()
 }
 
 // Parser returns the parser that mc serves, or nil when it serves none.

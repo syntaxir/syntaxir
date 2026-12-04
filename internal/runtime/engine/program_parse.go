@@ -307,6 +307,29 @@ func (prog *Program) prepareVM(b Backend, f state.Family) (*vm.Program, error) {
 	return v.vm, nil
 }
 
+// DamageVMLiterals prepares the VM programs of prog and makes every literal instruction of them name
+// a literal past the string table, as a corrupted module that escaped the checks of a loaded file
+// would, so that a VM parse faults when it runs one (vm.Program.DamageLiterals); restore undoes it.
+// It is exported for the tests of the engine and of package document, which check how a fault of
+// the VM is reported.
+func (prog *Program) DamageVMLiterals() (restore func(), err error) {
+	var undo []func()
+	for _, b := range []Backend{Bytecode, BytecodeIterative} {
+		for _, f := range []state.Family{state.Inlined, state.CallPreserving} {
+			v, err := prog.prepareVM(b, f)
+			if err != nil {
+				return nil, err
+			}
+			undo = append(undo, v.DamageLiterals())
+		}
+	}
+	return func() {
+		for _, u := range undo {
+			u()
+		}
+	}, nil
+}
+
 // vmFor returns the VM program of the VM backend b in the family f, which rule has prepared.
 func (prog *Program) vmFor(b Backend, f state.Family) *vm.Program { return prog.vms[vmIndex(b)][f].vm }
 

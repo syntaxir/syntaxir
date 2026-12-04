@@ -27,11 +27,11 @@ func TestStreamStorageCommitReferences(t *testing.T) {
 	p.Trail[0] = state.Undo{F: root, Old: live}
 	p.Trail[2] = state.Undo{F: &state.Frame{Vals: []*value.Node{dead}}, Old: dead}
 	p.Trail = p.Trail[:1]
-	regs := &machineOf(p).regs
+	regs := &machineOf(p).regs.nodes
 	active := regs.push(1)
 	active[0] = live
 	mark := regs.mark()
-	copy(regs.push(2), []any{dead, dead}) // the registers of a finished call
+	copy(regs.push(2), []*value.Node{dead, dead}) // the registers of a finished call
 	regs.release(mark)
 	p.Commit(1023)
 	if len(p.Trail) != 0 || p.Memo.Base != 0 || active[0] != live || root.Vals[0] != live {
