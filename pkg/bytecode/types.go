@@ -212,11 +212,11 @@ func flowInstrTypes(in *FlowInstr, regs []FlowType) (args, dst []FlowType, err e
 	case FlowConst:
 		switch in.Imm.(type) {
 		case nil:
-			return nil, []FlowType{FlowTNull}, nil
+			return []FlowType{}, []FlowType{FlowTNull}, nil
 		case bool:
-			return nil, []FlowType{FlowTBool}, nil
+			return []FlowType{}, []FlowType{FlowTBool}, nil
 		case int:
-			return nil, []FlowType{FlowTInt}, nil
+			return []FlowType{}, []FlowType{FlowTInt}, nil
 		}
 		return nil, nil, fmt.Errorf("a constant of type %T", in.Imm)
 	case FlowMove:
