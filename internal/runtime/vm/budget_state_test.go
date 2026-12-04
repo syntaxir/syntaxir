@@ -93,7 +93,13 @@ func TestBudgetResetAndVMRestoreChargeNothing(t *testing.T) {
 				}
 			} else {
 				err := catchFatal(t, func() {
-					runFlowBody(t, p, []any{m, 4, 0, nil, true},
+					set := func(fr *flowRun) { fr.m[fr.xf.slots[0][bankMark]] = m }
+					runFlowFrom(t, p, 5, 1, set, // from the CONSTs, with the mark m
+						bytecode.FlowInstr{Op: bytecode.FlowMark, Dst: []int{0}},
+						bytecode.FlowInstr{Op: bytecode.FlowConst, Dst: []int{1}, Imm: 4},
+						bytecode.FlowInstr{Op: bytecode.FlowConst, Dst: []int{2}, Imm: 0},
+						bytecode.FlowInstr{Op: bytecode.FlowConst, Dst: []int{3}},
+						bytecode.FlowInstr{Op: bytecode.FlowConst, Dst: []int{4}, Imm: true},
 						bytecode.FlowInstr{Op: bytecode.FlowReset, Args: []int{0}},
 						bytecode.FlowInstr{Op: bytecode.FlowRestore, Args: []int{1, 2}},
 						bytecode.FlowInstr{Op: bytecode.FlowReturn, Args: []int{3, 4}},
@@ -145,15 +151,15 @@ func TestBudgetDocumentRunStateClearCountsNothing(t *testing.T) {
 	interruptAt(p.Control, 1)
 	mc := machineOf(p)
 	at := mc.regs.mark()
-	mc.regs.push(1)[0] = r // the register file of a body that finished the run
-	mc.regs.release(at)
+	mc.regs.runs.push(1)[0] = r // the register file of a body that finished the run
+	mc.regs.release(&at)
 	if err := catchFatal(t, func() { mc.Keep(0, false) }); err != nil {
 		t.Fatalf("clear = %v, want no interruption", err)
 	}
 	held := false
-	for _, c := range mc.regs.chunks {
+	for _, c := range mc.regs.runs.chunks {
 		for _, v := range c {
-			held = held || v == any(r)
+			held = held || v == r
 		}
 	}
 	if p.Control.Used != 0 || held || r.Mid[128].V != marker || r.Post[0].V != marker || value.D(marker).Text != "retained" {
