@@ -10,7 +10,9 @@ import "slices"
 // writes the zero value of a local at the start of the body only where some path reads it unwritten.
 //
 // An instruction continues at the next one unless it is JUMP or RETURN, and at its target if its
-// operation has one (FlowShape.Target). The operations, registers and targets must be in range.
+// operation has one (FlowShape.Target). It writes its destinations before it continues at the next
+// instruction, and only the first FlowOp.TargetWrites of them before it continues at its target.
+// The operations, registers and targets must be in range.
 func (f *Flow) Unassigned() []int {
 	n := len(f.Code)
 	if n == 0 {
@@ -24,8 +26,8 @@ func (f *Flow) Unassigned() []int {
 	queued := make([]bool, n)
 	reached[0], queued[0] = true, true
 	work := []int{0}
-	out := make([]uint64, words)
-	flow := func(to int) {
+	out, at := make([]uint64, words), make([]uint64, words)
+	flow := func(to int, out []uint64) {
 		set := in[to*words : (to+1)*words]
 		changed := false
 		if !reached[to] {
@@ -49,16 +51,24 @@ func (f *Flow) Unassigned() []int {
 		queued[pc] = false
 		ins := &f.Code[pc]
 		copy(out, in[pc*words:(pc+1)*words])
-		for _, d := range ins.Dst {
+		copy(at, out)
+		jumps := 0
+		if s, _ := ins.Op.Shape(); s.Target {
+			jumps = ins.Op.TargetWrites()
+		}
+		for i, d := range ins.Dst {
 			if d >= 0 {
 				out[d/64] |= 1 << (d % 64)
+				if i < jumps {
+					at[d/64] |= 1 << (d % 64)
+				}
 			}
 		}
 		if !ins.Op.Ends() && pc+1 < n {
-			flow(pc + 1)
+			flow(pc+1, out)
 		}
 		if s, _ := ins.Op.Shape(); s.Target {
-			flow(ins.Target)
+			flow(ins.Target, at)
 		}
 	}
 	var bad []int

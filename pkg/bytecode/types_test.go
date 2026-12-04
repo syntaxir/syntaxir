@@ -207,3 +207,54 @@ func TestFlowTypesRejects(t *testing.T) {
 		}
 	}
 }
+
+// TestFlowNodeMatchFailureWritesNoNode checks that MATCHCLASSNODE and MATCHLITNODE leave at their
+// target only the destinations they write when they do not match (FlowOp.TargetWrites): a body that
+// reads the position or the node of the match after the jump of a failed match reads registers that
+// no path to there wrote, which Flow.Unassigned and Flow.Types find and ValidateModule rejects. The
+// same body that reads them after a match is accepted.
+func TestFlowNodeMatchFailureWritesNoNode(t *testing.T) {
+	classNode := bytecode.FlowInstr{Op: bytecode.FlowMatchClassNode, Dst: []int{0, 1, 2, 3, 4}, Target: 2,
+		Imm: bytecode.FlowClassTestOf{Class: 0, Expect: bytecode.FlowExpectOf{Exp: bytecode.FixedExps + 2}}}
+	litNode := bytecode.FlowInstr{Op: bytecode.FlowMatchLitNode, Dst: []int{3, 5, 1, 4}, Target: 2,
+		Imm: bytecode.FlowLitNodeOf{Lit: bytecode.FlowLitOf{Str: 0, Exp: bytecode.FixedExps}, Text: 0}}
+	for _, c := range []struct {
+		name  string
+		match bytecode.FlowInstr
+		// unset are the registers that the failure edge leaves unwritten and the body reads there.
+		unset []int
+	}{{"MATCHCLASSNODE", classNode, []int{3, 4}}, {"MATCHLITNODE", litNode, []int{4}}} {
+		for _, onFailure := range []bool{true, false} {
+			code := []bytecode.FlowInstr{c.match, {Op: bytecode.FlowReturnFail}, {Op: bytecode.FlowSetPos, Args: []int{3}}, {Op: bytecode.FlowReturnOk, Args: []int{4}}}
+			if !onFailure {
+				// The match continues at the next instruction, which reads its position and node;
+				// the failure returns.
+				code = []bytecode.FlowInstr{c.match, {Op: bytecode.FlowSetPos, Args: []int{3}}, {Op: bytecode.FlowReturnOk, Args: []int{4}}}
+				code[0].Target = 3
+				code = append(code, bytecode.FlowInstr{Op: bytecode.FlowReturnFail})
+			}
+			f := &bytecode.Flow{Regs: 6, Code: code}
+			m := flowModule()
+			m.Flows[0] = f
+			err := bytecode.ValidateModule(m, noFieldTypes)
+			if !onFailure {
+				if got := f.Unassigned(); len(got) != 0 {
+					t.Errorf("%s read after a match: Unassigned() = %v, want none", c.name, got)
+				}
+				if err != nil {
+					t.Errorf("%s read after a match: ValidateModule: %v", c.name, err)
+				}
+				continue
+			}
+			if got := f.Unassigned(); !slices.Equal(got, c.unset) {
+				t.Errorf("%s read after a failure: Unassigned() = %v, want %v", c.name, got, c.unset)
+			}
+			if _, err := f.Types(); err == nil || !strings.Contains(err.Error(), "holds unset") {
+				t.Errorf("%s read after a failure: Types() error %v, want a read of an unset register", c.name, err)
+			}
+			if err == nil {
+				t.Errorf("%s read after a failure: ValidateModule accepted the body", c.name)
+			}
+		}
+	}
+}

@@ -100,7 +100,8 @@ type FlowTyping struct {
 // as its operation's type, or as any type that may be null when it holds the null value. MOVE reads
 // any type. EQ and NE read two integers or characters, two bools, or two values of one of the types
 // node, text, frame, error and run (the null value matching any). LT and LE read two integers or
-// characters.
+// characters. An instruction that continues at its target leaves there only the types of the
+// destinations it writes before it does (FlowOp.TargetWrites).
 //
 // The operations, registers and targets must be in range, as ValidateModule checks before it calls
 // Types.
@@ -115,8 +116,8 @@ func (f *Flow) Types() (*FlowTyping, error) {
 	queued := make([]bool, n)
 	reached[0], queued[0] = true, true // every register starts unset
 	work := []int{0}
-	out := make([]FlowType, nr)
-	flow := func(to int) {
+	out, at := make([]FlowType, nr), make([]FlowType, nr)
+	flow := func(to int, out []FlowType) {
 		set := in[to*nr : (to+1)*nr]
 		changed := false
 		if !reached[to] {
@@ -144,17 +145,25 @@ func (f *Flow) Types() (*FlowTyping, error) {
 		if err != nil {
 			return nil, fmt.Errorf("%v at %d: %w", ins.Op, pc, err)
 		}
+		copy(at, out)
+		jumps := 0
+		if s, _ := ins.Op.Shape(); s.Target {
+			jumps = ins.Op.TargetWrites()
+		}
 		for i, d := range ins.Dst {
 			if d >= 0 {
 				out[d] = dst[i]
+				if i < jumps {
+					at[d] = dst[i]
+				}
 			}
 		}
 		ty.Args[pc], ty.Dst[pc] = args, dst
 		if !ins.Op.Ends() && pc+1 < n {
-			flow(pc + 1)
+			flow(pc+1, out)
 		}
 		if s, _ := ins.Op.Shape(); s.Target {
-			flow(ins.Target)
+			flow(ins.Target, at)
 		}
 	}
 	for pc := range f.Code {
