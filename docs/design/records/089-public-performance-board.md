@@ -241,7 +241,8 @@ marker below, never a number from elsewhere.
    tokens instead of a tree) is shown in that class as a reference row with no rank number, and its badge says what it
    leaves out.
 5. **Ties within the noise.** A difference inside the A/A spread of either row is shown as a tie.
-6. **Equivalent grammars.** Another tool appears on a grammar only with a grammar of its own that meets Decision 6.
+6. **Equivalent grammars.** Another tool appears on a grammar only with a grammar of its own that meets Decision 6,
+   except the existing wedge rows, shown without a rank as "equivalence not checked" until they pass it (Decision 10).
    Where it has none, the view lists it with one of the explicit markers: "no equivalent grammar" or "grammar not
    written yet". A tool is never silently dropped.
 7. **Absolute values, one unit per chart.** Ratios between entrants never form a bar or a headline.
