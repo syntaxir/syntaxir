@@ -19,7 +19,13 @@ func flowBody(vm *Program, xf *xflow) func(p *state.Parser, min int) (*value.Nod
 
 // execFlow runs the decoded Flow body xf in p with the recursive model.
 func execFlow(vm *Program, p *state.Parser, xf *xflow) (*value.Node, bool) {
-	regs := &machineOf(p).regs
+	return vm.execFlowIn(p, &machineOf(p).regs, xf)
+}
+
+// execFlowIn runs the decoded Flow body xf in p with the recursive model, its registers on regs, the
+// register files of the parse. The call of a plain rule with a Flow body runs that body directly,
+// with the steps of state.Parser.CallPlain around it (callPlainFlow), as the iterative model does.
+func (vm *Program) execFlowIn(p *state.Parser, regs *regFiles, xf *xflow) (*value.Node, bool) {
 	fr := flowRun{xf: xf}
 	regs.push(&fr, xf)
 	for {
@@ -32,7 +38,12 @@ func execFlow(vm *Program, p *state.Parser, xf *xflow) (*value.Node, bool) {
 		var ok bool
 		switch rule := int(x.x[0]); {
 		case vm.direct[rule]:
-			v, ok = p.CallPlain(vm.rules[rule], int(x.x[1]))
+			r := vm.rules[rule]
+			if f := vm.ruleFlow(p, r); f != nil {
+				v, ok = vm.callPlainFlow(p, regs, r, f)
+			} else {
+				v, ok = p.CallPlain(r, int(x.x[1]))
+			}
 		case x.flag && vm.inlined:
 			v, ok = p.LeftAnswer(vm.rules[rule])
 		case vm.step[rule] && x.x[1] == 0:
@@ -42,6 +53,72 @@ func execFlow(vm *Program, p *state.Parser, xf *xflow) (*value.Node, bool) {
 		}
 		fr.resume(v, ok)
 	}
+}
+
+// callPlainFlow is state.Parser.CallPlain of the plain rule r whose call runs the Flow body xf: the
+// unit of the call, then the steps of state.Parser.InvokePlain around the body.
+func (vm *Program) callPlainFlow(p *state.Parser, regs *regFiles, r *state.Rule, xf *xflow) (*value.Node, bool) {
+	p.Spend()
+	start, rec, trail, missing := p.Pos, len(p.Recovered), len(p.Trail), p.MissingLen
+	prevEnv, prevCut := p.Env, p.Cut
+	p.Cut = false
+	if r.Rec {
+		p.Enter()
+	}
+	p.Stats.Evaluated++
+	v, ok := vm.execFlowIn(p, regs, xf)
+	if r.Rec {
+		p.Depth--
+	}
+	p.Cut = prevCut
+	p.Trail = p.Trail[:state.Min2(trail, len(p.Trail))]
+	if ok {
+		v = p.Finish(r, state.EmptyFrame, v, start)
+	} else {
+		p.Pos = start
+		p.Recovered = p.Recovered[:rec]
+		p.ResetMissing(missing)
+	}
+	p.Env = prevEnv
+	return v, ok
+}
+
+// plainCall is the state of an unmemoized call of a rule without captures, whose steps
+// (state.Parser.InvokePlain) the frame of the iterative model that runs the rule's Flow body does:
+// begin before the body and end after it.
+type plainCall struct {
+	inv     state.InvokeState // the state saved by the call
+	rec     int               // recovered errors before the call
+	missing int               // insertions on the path before the call
+}
+
+// begin does the start of InvokePlain for a call of r.
+func (c *plainCall) begin(p *state.Parser, r *state.Rule) {
+	*c = plainCall{inv: state.InvokeState{PrevEnv: p.Env, PrevCut: p.Cut, Trail: len(p.Trail), Start: p.Pos}, rec: len(p.Recovered), missing: p.MissingLen}
+	p.Cut = false
+	if r.Rec {
+		p.Enter()
+	}
+	p.Stats.Evaluated++
+}
+
+// end does the end of InvokePlain for a call of r whose body returned v and ok, and returns the
+// call's value.
+func (c *plainCall) end(p *state.Parser, r *state.Rule, v *value.Node, ok bool) *value.Node {
+	if r.Rec {
+		p.Depth--
+	}
+	p.Cut = c.inv.PrevCut
+	p.Trail = p.Trail[:state.Min2(c.inv.Trail, len(p.Trail))]
+	if ok {
+		v = p.Finish(r, state.EmptyFrame, v, c.inv.Start)
+	} else {
+		p.Pos = c.inv.Start
+		p.Recovered = p.Recovered[:c.rec]
+		p.ResetMissing(c.missing)
+	}
+	p.Env = c.inv.PrevEnv
+	return v
 }
 
 // flowRun is a run of a decoded Flow body: its register file, a file of slots in each bank the

@@ -103,43 +103,6 @@ func (mc *ivmMachine) iterate(vm *Program, root iframe) iresult {
 	}
 }
 
-// plainCall is the state of an unmemoized call of a rule without captures whose steps
-// (InvokePlain) the frame that runs the rule's body does: begin before the body and end after it.
-type plainCall struct {
-	inv     state.InvokeState // the state saved by the call
-	rec     int               // recovered errors before the call
-	missing int               // insertions on the path before the call
-}
-
-// begin does the start of InvokePlain for a call of r.
-func (c *plainCall) begin(p *state.Parser, r *state.Rule) {
-	*c = plainCall{inv: state.InvokeState{PrevEnv: p.Env, PrevCut: p.Cut, Trail: len(p.Trail), Start: p.Pos}, rec: len(p.Recovered), missing: p.MissingLen}
-	p.Cut = false
-	if r.Rec {
-		p.Enter()
-	}
-	p.Stats.Evaluated++
-}
-
-// end does the end of InvokePlain for a call of r whose body returned v and ok, and returns the
-// call's value.
-func (c *plainCall) end(p *state.Parser, r *state.Rule, v *value.Node, ok bool) *value.Node {
-	if r.Rec {
-		p.Depth--
-	}
-	p.Cut = c.inv.PrevCut
-	p.Trail = p.Trail[:state.Min2(c.inv.Trail, len(p.Trail))]
-	if ok {
-		v = p.Finish(r, state.EmptyFrame, v, c.inv.Start)
-	} else {
-		p.Pos = c.inv.Start
-		p.Recovered = p.Recovered[:c.rec]
-		p.ResetMissing(c.missing)
-	}
-	p.Env = c.inv.PrevEnv
-	return v
-}
-
 // ruleCallFrame returns the frame that runs the call of the rule of ID rule at the binding level
 // min that a CALL of a Flow body makes.
 func (mc *ivmMachine) ruleCallFrame(vm *Program, rule, min int) iframe {
