@@ -123,6 +123,12 @@ The classification criteria, applied to each of the 89 mechanisms in the appendi
 A mechanism that is split by the criteria (a representation that is a design, with a separable choice on top of it) is
 split into a design section and an optimization with a narrower scope.
 
+A representation of data in a backend (the layout of its registers, stacks, tables or frames) is an implementation
+design, not a mechanism, even when an older representation existed: the older one is a former design, not the plain
+form of an optimization, and the backend keeps no second representation as a control. A choice a parser can make
+either way on top of the representation is still split off as an optimization. (Amended 2026-12-04: the typed
+register banks of the VMs settled the rule, see [VM Programs](../implementation/vm-programs.md).)
+
 ### Registry Metadata
 
 The flag gains these fields; the existing ones (name, kind, description, count, speed default, changes output) stay.
@@ -587,8 +593,8 @@ an operand stack and a stack of choice entries. The VMs now run the Flow bodies 
 the decoder keeps in banks of their types ([VM Programs](../implementation/vm-programs.md)); the load checks the
 types of every body. The position chunks and the compact entries have no code left, and are retired. The
 predecoded match data is part of the program the VMs run and of what the shared literal matcher reads, criterion 2.
-Typed registers are the representation of the VMs, not a mechanism with a plain form: a VM with registers of an
-interface type would box the positions it writes, which no maintained form of the same contract does.)
+The typed register banks are the representation of data in the VMs, so by the rule under the criteria they are an
+implementation design with no control, although the VMs once kept their values on an operand stack.)
 
 ### The Run of Criterion 1
 

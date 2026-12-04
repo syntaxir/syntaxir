@@ -35,15 +35,18 @@ ends, in both models: the recursive VM runs a body until its next call and resum
 keeps the run in its frame. A bank is a list of chunks that never move, so a file stays where it is while the calls it
 makes push theirs and while a stream clears the inactive slots under it. A slot keeps the value of the last file that
 used it until a write replaces it; a body reads no register before it writes it ([Load-Time
-Validation](../../../spec/bytecode/README.md#load-time-validation)). The first chunk of each bank is at least 4 KiB
-and holds the largest body of the program; a parse that nests deeper adds chunks, which the end of the parse lets
-go. A Document keeps the first chunks between parses ([Document VM value
+Validation](../../../spec/bytecode/README.md#load-time-validation)). A bank takes its first chunk when a parse
+first uses it, sized for the body that takes it and at least 4 KiB, so it holds at most 4 KiB or the slots of the
+largest body of the program in the bank, whichever is more. A file that does not fit above the files in use, because
+the calls nest deeper or the body is larger, takes a new chunk, which the end of the parse lets go. A Document keeps
+the first chunks between parses ([Document VM value
 stack](../../optimizations/mechanisms/A100-document-vm-value-stack.md)).
 
 Decoding changes no result: the units, the errors and the expectations of a parse are those of the Flow function, as
 on every backend. The memory count of a parse holds the chunks of the banks it takes into use, as working stacks by
-their capacity ([Memory Limit](../../../spec/runtime/parsing.md#memory-limit)); counts depend on the backend, and a
-small parse on a VM counts at least the first chunk of each bank its bodies use.
+their capacity ([Memory Limit](../../../spec/runtime/parsing.md#memory-limit)); counts depend on the backend. A small
+parse on a VM counts at least 4 KiB for each bank its bodies use, up to about 40 KiB for the ten banks, however short
+its input.
 
 ## Scope
 
@@ -54,9 +57,11 @@ parsers keep their values in variables of their host language, typed by the same
 
 A VM that kept its registers as values of an interface type would box every integer it writes, a position on almost
 every instruction. That is a different representation of the program, not the plain form of a construct, and no other
-mechanism has its typed form as an option. The literal matcher of the parser state takes runes and bytes, so a VM
-without them would convert each literal on each match. A150 and M110 named techniques of earlier VMs, an operand stack
-whose positions were boxed in chunks and a stack of choice entries, which the register VMs no longer have.
+mechanism has its typed form as an option. [Record 080](../records/080-optimization-management.md) counts a
+representation of data in a backend as an implementation design even when an older representation existed, so the banks
+have no control. The literal matcher of the parser state takes runes and bytes, so a VM without them would convert each
+literal on each match. A150 and M110 named techniques of earlier VMs, an operand stack whose positions were boxed in
+chunks and a stack of choice entries, which the register VMs no longer have.
 
 ## Evidence
 
