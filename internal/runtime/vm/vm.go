@@ -346,8 +346,9 @@ func (mc *Machine) ClearInactive() { mc.regs.clearInactive() }
 func (mc *Machine) Attach(p *state.Parser) { mc.p = p }
 
 // Keep keeps the first chunk of each bank of registers, cleared, whose slots a Document reuses
-// (reuseDocumentVMValues), and the reset driver state. The chunk holds the registers of the
-// largest body of the grammar at least, which does not grow with the input, so n does not bound it.
+// (reuseDocumentVMValues), and the reset driver state. The chunk holds at most MinRegChunkBytes or
+// the slots of the largest body of the grammar in the bank, whichever is more (KeptRegisterBytes),
+// which does not grow with the input, so n does not bound it.
 func (mc *Machine) Keep(n int, clearUsed bool) {
 	if mc.driver != nil {
 		mc.driver.reset()
@@ -451,7 +452,8 @@ func sameFirst[T any](a, b *bank[T]) bool {
 
 // KeptRegisterBytes returns the most bytes of registers that a Machine keeps between parses
 // (Machine.Keep) of a module whose largest Flow body has regs registers: the first chunk of each
-// bank, which holds MinRegChunkBytes or the slots of that body in the bank, whichever is more.
+// bank, which is sized for the first body that takes it and is no larger than MinRegChunkBytes or
+// the slots of that largest body in the bank, whichever is more.
 func KeptRegisterBytes(regs int) uint64 {
 	var f regFiles
 	n := regs + 1 // a body has at most one slot for each register and the slot of discarded values in a bank

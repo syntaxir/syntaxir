@@ -54,8 +54,9 @@ func bankOf(t bytecode.FlowType) int {
 }
 
 // MinRegChunkBytes is the least number of bytes of a chunk of a bank. The first chunk of each bank,
-// which a Document keeps between parses, holds at most MinRegChunkBytes bytes or the slots of the
-// largest Flow body of the module in the bank, whichever is more.
+// which a Document keeps between parses, is sized for the body that first takes it, so it holds at
+// most MinRegChunkBytes bytes or the slots of the largest Flow body of the module in the bank,
+// whichever is more.
 const MinRegChunkBytes = 4 << 10
 
 // bank is a stack of the slots of one type of the register files of the Flow bodies that a VM runs,
