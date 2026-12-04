@@ -182,7 +182,7 @@ The board page has these sections, in this order.
 | Does SyntaxIR keep its own promise? | Summary of the promise section | The number of controls that hold their predicted class | A link to the promise section of the hostile-inputs page |
 | How quick is one small parse, and one edit? | What does a short input, the first parse of a process, and an edit cost? | Range plots per entrant: median and 99th percentile of a warm parse of a short input (µs); the first parse in a fresh process (ms); an edit and reparse in a large document (ms): SyntaxIR's Documents beside tools with an incremental reparse of their own, such as tree-sitter's, which is directly comparable on the terms of Decision 6, and tools without one shown as full reparses | The values per entrant |
 | How much do you ship? | What does the parser cost in source, program size and download? | Per grammar and tool: generated source (KB), program size (MB), gzipped TypeScript (KB), with SyntaxIR's speed and size profiles side by side | The values; which tools generate nothing (participle's grammar is struct tags) |
-| How these numbers are made | Can I trust and rerun them? | The method in a few sentences | The full method, the rerun command, and a link to the project's performance goals |
+| How these numbers are made | Can I trust and rerun them? | The method in a few sentences, with the continuation rule of the rounds (Decision 5) | The full method, the rerun command, and a link to the project's performance goals |
 
 Every chart has one unit. Groups of bars in one unit that sit together share one axis (the same range and ticks), in
 clearly separate cards; a chart that cannot share an axis with its neighbours (latencies in µs and ms; profiles that
@@ -229,10 +229,16 @@ marker below, never a number from elsewhere.
    bytes and allocations, sizes) come from the deterministic part of that same capture (Decision 9). Numbers from
    different runs are never mixed on a page, and a rerun of noisy rows never replaces rows of a board version.
 2. **A valid run.** The timed parts pass the timed method: not rejected by their A/A geomean, measured on mains power
-   under the exclusive lock in a window, not with `-force`, at least 20 rounds for every timed value, on a clean
-   checkout of a commit of SyntaxIR's `main`. A noisy row is shown as noisy and gets no rank. The single runs of the
-   hostile part (Decision 7) are not timed values: they are labelled as single runs and never ranked or cited as
-   timed medians.
+   under the exclusive lock in a window, not with `-force`, on a clean checkout of a commit of SyntaxIR's `main`, in
+   the rounds of the continuation rule for every timed value. A noisy row is shown as noisy and gets no rank. The
+   single runs of the hostile part (Decision 7) are not timed values: they are labelled as single runs and never
+   ranked or cited as timed medians.
+   - **Continuation rule.** Every timed value takes at least 6 interleaved rounds with the A/A control arm. It takes
+     more rounds, up to 20, while its interval is wider than 1% of its median, its A/A ratio exceeds the A/A limit,
+     or, in a ranked contest, its interval overlaps a neighbour's where the A/A rule does not already make the two a
+     tie. A value that reaches 20 rounds is shown as measured: noisy if its A/A ratio exceeds the limit, otherwise
+     with its interval. The rule is fixed before the run, recorded in the provenance with the rounds each value
+     took, and stated in the method view.
 3. **Safe defaults.** The headline value of each SyntaxIR entrant is the default configuration: compute limits on,
    spans on, the default position unit. Faster configurations (limits off, Bytes, other profiles) appear only as
    labelled variants.
