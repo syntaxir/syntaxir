@@ -46,7 +46,7 @@ rule ws = [ ]*`, strings.Repeat(strings.Repeat(" ", 40)+"a", 20), []string{" ", 
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			prog := mustCompile(t, c.grammar)
-			m := prog.Module()
+			m := prog.DocumentModule()
 			starts := 0
 			for _, f := range m.Flows {
 				for _, in := range f.Code {

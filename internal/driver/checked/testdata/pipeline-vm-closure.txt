@@ -11,7 +11,7 @@ pipeline program -> []output {
     branch vm {
       with target=vm {
         with reach=none {
-          each vm-tables {
+          each vm-tables[ordinary-modules] {
             shared core-config {
               elaborate![plain-calls,empty-scopes,direct-left-calls,operator-terminals]
               slot core-passes {
