@@ -1176,9 +1176,12 @@ func validateFlow(m *Module, slots int, f *Flow) error {
 		if len(in.Dst) != s.Dst || len(in.Args) != s.Args {
 			return fmt.Errorf("%v at %d with %d destinations and %d arguments", in.Op, pc, len(in.Dst), len(in.Args))
 		}
-		for _, d := range in.Dst {
+		for i, d := range in.Dst {
 			if d < -1 || d >= f.Regs {
 				return fmt.Errorf("register %d out of range at %d", d, pc)
+			}
+			if d >= 0 && slices.Contains(in.Dst[:i], d) {
+				return fmt.Errorf("register %d is two destinations at %d", d, pc)
 			}
 		}
 		for _, a := range in.Args {

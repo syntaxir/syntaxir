@@ -3,6 +3,7 @@ package bytecode_test
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -41,8 +42,9 @@ func TestFlowShapesTyped(t *testing.T) {
 }
 
 // TestEmittedFlowsAreWellTyped checks that every Flow body the compiler emits for the test grammars
-// and the grammars of testdata/grammars reads each register as the type that every path leaves in
-// it (Flow.Types), so that the loader accepts it, and that the corpus exercises the joins of the
+// and the grammars of testdata/grammars names distinct destinations in each instruction and reads
+// each register as the type that every path leaves in it (Flow.Types), so that the loader accepts
+// it, and that the corpus exercises the joins of the
 // null value with each handle type a register holds.
 func TestEmittedFlowsAreWellTyped(t *testing.T) {
 	t.Parallel()
@@ -66,6 +68,13 @@ func TestEmittedFlowsAreWellTyped(t *testing.T) {
 		m := enginetest.MustCompile(t, src).Module()
 		for what, f := range moduleFlows(m) {
 			bodies++
+			for pc, in := range f.Code {
+				for i, d := range in.Dst {
+					if d >= 0 && slices.Contains(in.Dst[:i], d) {
+						t.Errorf("%s: %s: %v at %d names register %d twice", name, what, in.Op, pc, d)
+					}
+				}
+			}
 			ty, err := f.Types()
 			if err != nil {
 				t.Errorf("%s: %s: %v", name, what, err)
@@ -116,6 +125,11 @@ func TestFlowTypes(t *testing.T) {
 	for pc, w := range want {
 		if got := ty.Args[pc]; !equalTypes(got, w) {
 			t.Errorf("arguments of %d: %v, want %v", pc, got, w)
+		}
+	}
+	for pc, a := range ty.Args {
+		if a == nil {
+			t.Errorf("no argument types of %d, which a path reaches", pc)
 		}
 	}
 	if got := ty.Dst[3]; !equalTypes(got, []bytecode.FlowType{bytecode.FlowTNode}) {

@@ -339,6 +339,7 @@ func TestFlowBodyValidation(t *testing.T) {
 		{"destination", func(m *bytecode.Module, f *bytecode.Flow) { f.Code[0].Dst[0] = 8 }, "register 8 out of range"},
 		{"discarded argument", func(m *bytecode.Module, f *bytecode.Flow) { f.Code[15].Args[0] = -1 }, "register -1 out of range"},
 		{"destination below -1", func(m *bytecode.Module, f *bytecode.Flow) { f.Code[6].Dst[1] = -2 }, "register -2 out of range"},
+		{"destination twice", func(m *bytecode.Module, f *bytecode.Flow) { f.Code[6].Dst[1] = 5 }, "register 5 is two destinations at 6"},
 		{"target", func(m *bytecode.Module, f *bytecode.Flow) { f.Code[13].Target = len(f.Code) }, "invalid jump"},
 		{"target of no jump", func(m *bytecode.Module, f *bytecode.Flow) { f.Code[15].Target = 1 }, "invalid jump"},
 		{"arguments", func(m *bytecode.Module, f *bytecode.Flow) { f.Code[18].Args = f.Code[18].Args[:1] }, "RETURN at 18 with 0 destinations and 1 arguments"},
