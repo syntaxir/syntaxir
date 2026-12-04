@@ -121,6 +121,12 @@ includes compressed memory: plain RSS misses it, and it was what grew.
   cannot starve a heavy slot job: it is passed only while a window or an exclusive job holds the
   slots, or by three waiters while a light job holds the slot. The cost: a heavy slot job does not
   run while a gate holds the lease, and a gate queued before it runs first.
+- Every job on one queue must use the same version of the queue scripts (`testslot.sh`,
+  `hack/memguard-lib.sh`). An older `testslot.sh` takes the slot before its lease ticket and cannot
+  pass a deferred record, so with a newer heavy job's ticket ahead of it the two deadlock: the older job
+  holds the only slot and waits for the lease, and the newer job has the lease's turn but no slot to
+  claim. Lanes that have not rebased start queued jobs from a shared copy of the current scripts
+  (`wt/slot-tools`) until they do.
 - Timed (exclusive) jobs are guarded and counted like the others, but get no `GOMEMLIMIT` (a timed
   run measures the product's own GC; a timed job nested inside a guarded binary drops the outer
   `GOMEMLIMIT`), and poll less: each binary every 250 ms with its descendants listed every 5 s,
