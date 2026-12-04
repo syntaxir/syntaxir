@@ -37,12 +37,11 @@ type Program struct {
 	recOnce sync.Once
 	rec     *Program // program that builds no tree (recognizer)
 	recErr  error
-	// vmActions holds the programs of the module's action expressions, which both VMs run; a loaded program has
-	// them from the checks of its file.
-	vmActionsOnce sync.Once
-	vmActions     []*state.ActionProgram
-	vmActionsErr  error
-	// vms holds the VM programs of the module, prepared on first use, by VM (vmIndex) and family
+	// modules holds the module of each family (state.Family) with the programs of its action
+	// expressions, which both VMs run (moduleActions); a loaded program has its one module in both,
+	// with the programs from the checks of its file.
+	modules [2]familyActions
+	// vms holds the VM programs of the modules, prepared on first use, by VM (vmIndex) and family
 	// (state.Family).
 	vms [2][2]familyVM
 	// loaded reports that the program was loaded from a compiled grammar, whose module serves the
@@ -174,33 +173,59 @@ func (prog *Program) DefaultStart() string { return prog.DefaultStartRule }
 // of a start rule, or empty for the default start rule.
 func (prog *Program) CheckStart(name string) error { return prog.Runtime().CheckStart(name) }
 
-// Module returns the bytecode module of the program: the module of a program loaded from a
-// compiled grammar, or the compilation of a program compiled from a grammar (Source.Module), which
-// the source makes once and reuses. It panics on an internal error.
-func (prog *Program) Module() *bytecode.Module {
+// Module returns the bytecode module of the ordinary parses of the program, those of the Inlined
+// family: the module of a program loaded from a compiled grammar, or the compilation of a program
+// compiled from a grammar (Source.Module), which the source makes once and reuses. It panics on an
+// internal error.
+func (prog *Program) Module() *bytecode.Module { return prog.familyModule(state.Inlined) }
+
+// DocumentModule returns the bytecode module of the Documents and the observed parses of the
+// program, those of the CallPreserving family: the module of a program loaded from a compiled
+// grammar, which serves the parses of its mode only (checkMode), or the compilation of a program
+// compiled from a grammar for Documents (Source.DocumentModule). It panics on an internal error.
+func (prog *Program) DocumentModule() *bytecode.Module {
+	return prog.familyModule(state.CallPreserving)
+}
+
+// familyModule returns the bytecode module that the parses of the family f run (Module,
+// DocumentModule). It panics on an internal error.
+func (prog *Program) familyModule(f state.Family) *bytecode.Module {
 	if prog.src == nil {
 		return prog.Bytecode
 	}
-	m, err := prog.src.Module()
+	build := prog.src.Module
+	if f == state.CallPreserving {
+		build = prog.src.DocumentModule
+	}
+	m, err := build()
 	if err != nil {
 		panic(err)
 	}
 	return m
 }
 
-// moduleActions returns the module m (Module) and the programs of its action expressions, loading them once for
-// both VMs.
-func (prog *Program) moduleActions() (*bytecode.Module, []*state.ActionProgram, error) {
-	m := prog.Module()
-	prog.vmActionsOnce.Do(func() {
-		prog.vmActions, prog.vmActionsErr = vm.LoadActions(m)
-		if prog.vmActionsErr != nil {
+// familyActions are the programs of the action expressions of the module of a family, loaded once
+// for both VMs.
+type familyActions struct {
+	once    sync.Once
+	actions []*state.ActionProgram
+	err     error
+}
+
+// moduleActions returns the module m of the family f (familyModule) and the programs of its action
+// expressions, loading them once for both VMs.
+func (prog *Program) moduleActions(f state.Family) (*bytecode.Module, []*state.ActionProgram, error) {
+	m := prog.familyModule(f)
+	fm := &prog.modules[f]
+	fm.once.Do(func() {
+		fm.actions, fm.err = vm.LoadActions(m)
+		if fm.err != nil {
 			// A loaded file's action expressions were checked when it was loaded; a compiled module's are the
 			// compiler's.
-			prog.vmActionsErr = fmt.Errorf("internal error: %w", prog.vmActionsErr)
+			fm.err = fmt.Errorf("internal error: %w", fm.err)
 		}
 	})
-	return m, prog.vmActions, prog.vmActionsErr
+	return m, fm.actions, fm.err
 }
 
 // RuleType returns the type of the value of the rule name: its declared type, or the inferred

@@ -59,6 +59,7 @@ A backend cell is `✓` where the mechanism acts on every parser of the backend,
 | [G220](mechanisms/G220-outlined-typescript-nodes.md) | Outlined TypeScript Nodes | Large and repeated nodes of TypeScript Node and recognizer tables | — | — | — | — | — | — | Partial | `outline` |
 | [G240](mechanisms/G240-typescript-exec-forms.md) | Compact TypeScript Exec Forms | Expectation merges and tested calls in TypeScript | — | — | — | — | — | — | Partial | `ts-merged-records`, `ts-tested-inits` |
 | [G250](mechanisms/G250-used-library-features.md) | Library of the Used Features | Generated parsers with an embedded library | — | — | — | Partial | Partial | Partial | Partial | `used-features` |
+| [G260](mechanisms/G260-ordinary-vm-modules.md) | Ordinary VM Modules | The parses of the VMs outside Documents that observe no rule call | — | ✓ | ✓ | — | — | — | — | `ordinary-modules` |
 | [M010](mechanisms/M010-first-character-dispatch.md) | First-Character Dispatch | Choices whose alternatives have known first characters | Partial | Partial | Partial | Partial | Partial | Partial | Partial | `dispatch`, `guards`, `trivia-guards`, `guarded-classes` |
 | [M020](mechanisms/M020-character-class-tests.md) | Character-Class Tests | Character classes in the engines | ✓ | ✓ | ✓ | — | — | — | — | `class-forms`, `sxir_reference_class_masks` (reference) |
 | [M030](mechanisms/M030-literal-matching.md) | Literal Matching | Literals over loaded input in the engine | ✓ | ✓ | ✓ | — | — | — | — | `sxir_reference_literals` (reference) |
@@ -116,6 +117,7 @@ The settings are the same-source controls of the optimizations: the flags of `-o
 | `ts-tested-inits` | G240 | exec pass | adopted (speed, memory, size) | TypeScript | [143](logs/143-compact-typescript-exec-forms.md) |
 | `class-forms` | M020 | backend | adopted (speed, memory, size) | closure | [156](logs/156-the-class-forms-setting.md) |
 | `fused-fields` | A320 | backend | adopted (speed, memory, size) | closure, recursive VM, iterative VM | [179](logs/179-the-fused-fields-setting.md) |
+| `ordinary-modules` | G260 | backend | adopted (speed, memory, size) | recursive VM, iterative VM | [174](logs/174-the-ordinary-modules-setting.md) |
 | `text-captures` | M200 | backend | adopted (speed, memory, size) | typed Go | [173](logs/173-the-text-captures-setting.md) |
 | `typed-direct-rules` | A060 | backend | adopted (speed, memory, size) | typed Go | [160](logs/160-the-typed-direct-rules-setting.md) |
 | `direct-reads` | M080 | printer | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go | [152](logs/152-the-direct-reads-setting.md) |

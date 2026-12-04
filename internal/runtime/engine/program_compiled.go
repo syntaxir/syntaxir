@@ -187,10 +187,14 @@ func encodeCompiled(start string, mode CompiledMode, m, ins *bytecode.Module) []
 }
 
 // modeModule returns the module of prog that serves the parses of mode: its own for a loaded
-// program, which is in that mode (Marshal), and its recognizer's for recognize mode.
+// program, which is in that mode (Marshal), the module of the ordinary parses for parse mode, that
+// of Documents for document mode, and its recognizer's for recognize mode.
 func (prog *Program) modeModule(mode CompiledMode) (*bytecode.Module, error) {
-	if prog.loaded || mode != CompiledRecognize {
+	switch {
+	case prog.loaded || mode == CompiledParse:
 		return prog.Module(), nil
+	case mode == CompiledDocument:
+		return prog.DocumentModule(), nil
 	}
 	rec, err := prog.Recognizer()
 	if err != nil {
@@ -301,7 +305,9 @@ func loadModule(m *bytecode.Module, mode CompiledMode) (*Program, error) {
 		return nil, fmt.Errorf("invalid compiled grammar: %w", err)
 	}
 	prog := moduleProgram(m)
-	prog.vmActionsOnce.Do(func() { prog.vmActions = actionExprs })
+	for f := range prog.modules {
+		prog.modules[f].once.Do(func() { prog.modules[f].actions = actionExprs })
+	}
 	prog.loaded, prog.mode = true, mode
 	return prog, nil
 }

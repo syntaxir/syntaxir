@@ -484,9 +484,9 @@ func TestCompiledUnmarkedCycleRejected(t *testing.T) {
 }
 
 // TestCompiledStepFreeCycleRejected checks that a module whose Flow body has a cycle that no step
-// bounds does not load. A corrupted module whose first conditional jump of main went back to the start
-// of the body, before its first STEP, made a parse run forever: no limit stops a cycle that neither
-// charges nor reaches a call. The same module loads and parses with the jump as compiled.
+// bounds does not load. A corrupted module whose loop of main jumped back past its STEP instead of
+// to it made a parse run forever: no limit stops a cycle that steps over no STEP, even one that
+// reaches a call. The same module loads and parses with the jump as compiled.
 func TestCompiledStepFreeCycleRejected(t *testing.T) {
 	t.Parallel()
 	for _, corrupt := range []bool{false, true} {
@@ -497,18 +497,20 @@ func TestCompiledStepFreeCycleRejected(t *testing.T) {
 		if f == nil {
 			t.Fatal("main has no Flow body")
 		}
-		jump := slices.IndexFunc(f.Code, func(in bytecode.FlowInstr) bool { return in.Op == bytecode.FlowJumpFalse })
 		step := slices.IndexFunc(f.Code, func(in bytecode.FlowInstr) bool { return in.Op == bytecode.FlowStep })
-		if jump < 0 || step >= 0 && step < jump {
-			t.Fatalf("main has no JUMPFALSE before its first STEP\n%s", m.Disassemble())
+		jump := slices.IndexFunc(f.Code, func(in bytecode.FlowInstr) bool {
+			return in.Op == bytecode.FlowJumpFalse && in.Target == step
+		})
+		if step < 0 || jump < 0 {
+			t.Fatalf("main has no JUMPFALSE back to its first STEP\n%s", m.Disassemble())
 		}
 		if corrupt {
-			f.Code[jump].Target = 0
+			f.Code[jump].Target = step + 1
 		}
 		loaded, start, err := LoadProgram(marshalWithTrailing(prog, "main", nil))
 		if corrupt {
 			if err == nil || !strings.Contains(err.Error(), "is on a cycle that no step bounds") {
-				t.Fatalf("JUMPFALSE at %d back to 0: got %v, want a rejection", jump, err)
+				t.Fatalf("JUMPFALSE at %d back past the STEP: got %v, want a rejection", jump, err)
 			}
 			continue
 		}
