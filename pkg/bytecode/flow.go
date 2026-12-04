@@ -586,6 +586,19 @@ func (o FlowOp) Shape() (s FlowShape, ok bool) {
 	return FlowShapes[o], true
 }
 
+// TargetWrites returns the number of destinations, the first ones, that an instruction of o
+// writes before it continues at its target, for an operation that has a target: MATCHCLASSNODE
+// and MATCHLITNODE write their last destinations only when they match and continue at the next
+// instruction; every other operation writes all its destinations on both edges.
+func (o FlowOp) TargetWrites() int {
+	switch o {
+	case FlowMatchClassNode, FlowMatchLitNode:
+		return 3
+	}
+	s, _ := o.Shape()
+	return s.Dst
+}
+
 // Ends reports whether an instruction of o never continues at the next instruction: a JUMP or a
 // return.
 func (o FlowOp) Ends() bool {
