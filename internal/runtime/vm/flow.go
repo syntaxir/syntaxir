@@ -95,95 +95,95 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 		r := &in.r
 		switch in.op {
 		case opConstW:
-			w[r[0]] = in.k
+			*at(w, r[0]) = in.k
 		case opNop:
 		case opMoveW:
-			w[r[0]] = w[r[1]]
+			*at(w, r[0]) = *at(w, r[1])
 		case opMoveN:
-			n[r[0]] = n[r[1]]
+			*at(n, r[0]) = *at(n, r[1])
 		case opMoveV:
-			vs[r[0]] = vs[r[1]]
+			*at(vs, r[0]) = *at(vs, r[1])
 		case opMoveT:
-			t[r[0]] = t[r[1]]
+			*at(t, r[0]) = *at(t, r[1])
 		case opMoveM:
-			m[r[0]] = m[r[1]]
+			*at(m, r[0]) = *at(m, r[1])
 		case opMoveX:
-			xm[r[0]] = xm[r[1]]
+			*at(xm, r[0]) = *at(xm, r[1])
 		case opMoveE:
-			e[r[0]] = e[r[1]]
+			*at(e, r[0]) = *at(e, r[1])
 		case opMoveF:
-			f[r[0]] = f[r[1]]
+			*at(f, r[0]) = *at(f, r[1])
 		case opMoveY:
-			fr.y[r[0]] = fr.y[r[1]]
+			*at(fr.y, r[0]) = *at(fr.y, r[1])
 		case opMoveU:
-			fr.u[r[0]] = fr.u[r[1]]
+			*at(fr.u, r[0]) = *at(fr.u, r[1])
 		case opZeroW:
-			w[r[0]] = 0
+			*at(w, r[0]) = 0
 		case opZeroN:
-			n[r[0]] = nil
+			*at(n, r[0]) = nil
 		case opZeroV:
-			vs[r[0]] = nil
+			*at(vs, r[0]) = nil
 		case opZeroT:
-			t[r[0]] = ""
+			*at(t, r[0]) = ""
 		case opZeroM:
-			m[r[0]] = state.Mark{}
+			*at(m, r[0]) = state.Mark{}
 		case opZeroX:
-			xm[r[0]] = state.ExpMark{}
+			*at(xm, r[0]) = state.ExpMark{}
 		case opZeroE:
-			e[r[0]] = nil
+			*at(e, r[0]) = nil
 		case opZeroF:
-			f[r[0]] = nil
+			*at(f, r[0]) = nil
 		case opZeroY:
-			fr.y[r[0]] = nil
+			*at(fr.y, r[0]) = nil
 		case opZeroU:
-			fr.u[r[0]] = nil
+			*at(fr.u, r[0]) = nil
 		case opEqW:
-			w[r[0]] = b2i((w[r[1]] == w[r[2]]) != in.flag)
+			*at(w, r[0]) = b2i((*at(w, r[1]) == *at(w, r[2])) != in.flag)
 		case opEqN:
-			w[r[0]] = b2i((n[r[1]] == n[r[2]]) != in.flag)
+			*at(w, r[0]) = b2i((*at(n, r[1]) == *at(n, r[2])) != in.flag)
 		case opEqT:
-			w[r[0]] = b2i((t[r[1]] == t[r[2]]) != in.flag)
+			*at(w, r[0]) = b2i((*at(t, r[1]) == *at(t, r[2])) != in.flag)
 		case opEqF:
-			w[r[0]] = b2i((f[r[1]] == f[r[2]]) != in.flag)
+			*at(w, r[0]) = b2i((*at(f, r[1]) == *at(f, r[2])) != in.flag)
 		case opEqY:
-			w[r[0]] = b2i((fr.y[r[1]] == fr.y[r[2]]) != in.flag)
+			*at(w, r[0]) = b2i((*at(fr.y, r[1]) == *at(fr.y, r[2])) != in.flag)
 		case opEqU:
-			w[r[0]] = b2i((fr.u[r[1]] == fr.u[r[2]]) != in.flag)
+			*at(w, r[0]) = b2i((*at(fr.u, r[1]) == *at(fr.u, r[2])) != in.flag)
 		case opLtW:
-			w[r[0]] = b2i(w[r[1]] < w[r[2]])
+			*at(w, r[0]) = b2i(*at(w, r[1]) < *at(w, r[2]))
 		case opLeW:
-			w[r[0]] = b2i(w[r[1]] <= w[r[2]])
+			*at(w, r[0]) = b2i(*at(w, r[1]) <= *at(w, r[2]))
 		case opTrap:
 			panic(fmt.Sprintf("internal error: vm: %v at an instruction that no path reaches", in.src.Op))
 		case bytecode.FlowNot:
-			w[r[0]] = 1 - w[r[1]]
+			*at(w, r[0]) = 1 - *at(w, r[1])
 		case bytecode.FlowPos:
-			w[r[0]] = p.Pos
+			*at(w, r[0]) = p.Pos
 		case bytecode.FlowSetPos:
-			p.Pos = w[r[0]]
+			p.Pos = *at(w, r[0])
 		case bytecode.FlowCut:
-			w[r[0]] = b2i(p.Cut)
+			*at(w, r[0]) = b2i(p.Cut)
 		case bytecode.FlowSetCut:
-			p.Cut = w[r[0]] != 0
+			p.Cut = *at(w, r[0]) != 0
 		case bytecode.FlowJump:
 			pc = int(in.target)
 		case bytecode.FlowJumpFalse:
-			if w[r[0]] == 0 {
+			if *at(w, r[0]) == 0 {
 				pc = int(in.target)
 			}
 		case bytecode.FlowJumpTrue:
-			if w[r[0]] != 0 {
+			if *at(w, r[0]) != 0 {
 				pc = int(in.target)
 			}
 		case bytecode.FlowMatchClass:
 			ch, size, ok := p.Peek()
-			w[r[0]], w[r[1]], w[r[2]] = int(ch), size, b2i(ok)
+			*at(w, r[0]), *at(w, r[1]), *at(w, r[2]) = int(ch), size, b2i(ok)
 			if !ok || !vm.has(p, in.x[0], ch) {
 				p.Expect(p.Pos, state.ExpID(in.x[1]))
 				pc = int(in.target)
 			}
 		case bytecode.FlowGuardJump:
-			if vm.guardFails(p, in.x[0], in.k, rune(w[r[0]]), w[r[1]] != 0) {
+			if vm.guardFails(p, in.x[0], in.k, rune(*at(w, r[0])), *at(w, r[1]) != 0) {
 				p.Expect(p.Pos, state.ExpID(in.x[1]))
 				pc = int(in.target)
 			}
@@ -203,15 +203,15 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 			}
 		case bytecode.FlowMatchLitJump:
 			ok := vm.flowMatchLit(p, in.x[0], in.x[1], in.flag)
-			w[r[1]] = b2i(ok)
+			*at(w, r[1]) = b2i(ok)
 			if !ok {
 				pc = int(in.target)
 			}
 		case bytecode.FlowReturn:
-			fr.res, fr.ok = n[r[0]], w[r[1]] != 0
+			fr.res, fr.ok = *at(n, r[0]), *at(w, r[1]) != 0
 			return false
 		case bytecode.FlowReturnOk:
-			fr.res, fr.ok = n[r[0]], true
+			fr.res, fr.ok = *at(n, r[0]), true
 			return false
 		case bytecode.FlowReturnFail:
 			fr.res, fr.ok = nil, false
@@ -219,66 +219,66 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 		case bytecode.FlowScanClass:
 			vm.scanClass(p, w, in, 0, -1, 0)
 		case bytecode.FlowScanClassCount:
-			vm.scanClass(p, w, in, w[r[4]], -1, 0)
+			vm.scanClass(p, w, in, *at(w, r[4]), -1, 0)
 		case bytecode.FlowScanClassAt:
-			vm.scanClass(p, w, in, w[r[5]], w[r[4]], int(in.x[2]))
+			vm.scanClass(p, w, in, *at(w, r[5]), *at(w, r[4]), int(in.x[2]))
 		case bytecode.FlowMatchClassNode:
 			ch, size, ok := p.Peek()
-			w[r[0]], w[r[1]], w[r[2]] = int(ch), size, b2i(ok)
+			*at(w, r[0]), *at(w, r[1]), *at(w, r[2]) = int(ch), size, b2i(ok)
 			if !ok || !vm.has(p, in.x[0], ch) {
 				p.Expect(p.Pos, state.ExpID(in.x[1]))
 				pc = int(in.target)
 				break
 			}
 			start := p.Pos
-			w[r[3]] = start
+			*at(w, r[3]) = start
 			p.Advance(size)
-			n[r[4]] = newTerminal(p, start, p.Text(start, p.Pos))
+			*at(n, r[4]) = newTerminal(p, start, p.Text(start, p.Pos))
 		case bytecode.FlowMatchLitNode:
 			start := p.Pos
-			w[r[0]] = start
+			*at(w, r[0]) = start
 			ok := vm.flowMatchLit(p, in.x[0], in.x[1], in.flag)
-			w[r[2]] = b2i(ok)
+			*at(w, r[2]) = b2i(ok)
 			if !ok {
 				pc = int(in.target)
 				break
 			}
-			n[r[3]] = newTerminal(p, start, vm.m.Strings[in.x[2]])
+			*at(n, r[3]) = newTerminal(p, start, vm.m.Strings[in.x[2]])
 		case bytecode.FlowMark:
-			m[r[0]] = p.Mark()
+			*at(m, r[0]) = p.Mark()
 		case bytecode.FlowReset:
-			p.Reset(m[r[0]])
+			p.Reset(*at(m, r[0]))
 		case bytecode.FlowPeek:
 			ch, size, ok := p.Peek()
-			w[r[0]], w[r[1]], w[r[2]] = int(ch), size, b2i(ok)
+			*at(w, r[0]), *at(w, r[1]), *at(w, r[2]) = int(ch), size, b2i(ok)
 		case bytecode.FlowGuard:
-			w[r[0]] = b2i(vm.guardFails(p, in.x[0], in.k, rune(w[r[1]]), w[r[2]] != 0))
+			*at(w, r[0]) = b2i(vm.guardFails(p, in.x[0], in.k, rune(*at(w, r[1])), *at(w, r[2]) != 0))
 		case bytecode.FlowGuardLit:
-			w[r[0]] = b2i(litGuardFails(p, in.x[0], in.flag, in.k))
+			*at(w, r[0]) = b2i(litGuardFails(p, in.x[0], in.flag, in.k))
 		case bytecode.FlowTriviaGuard:
-			w[r[0]] = b2i(vm.triviaSkips(p, &vm.trivia[in.k]))
+			*at(w, r[0]) = b2i(vm.triviaSkips(p, &vm.trivia[in.k]))
 		case bytecode.FlowExpect:
-			p.Expect(w[r[0]], state.ExpID(in.x[0]))
+			p.Expect(*at(w, r[0]), state.ExpID(in.x[0]))
 		case bytecode.FlowCall, bytecode.FlowCallJump:
 			fr.pc = pc - 1
 			return true
 		case bytecode.FlowUnfresh:
-			if v := n[r[0]]; v != nil {
+			if v := *at(n, r[0]); v != nil {
 				nodes.D(v).Fresh = false
 			}
 		case bytecode.FlowAdd:
-			w[r[0]] = w[r[1]] + w[r[2]]
+			*at(w, r[0]) = *at(w, r[1]) + *at(w, r[2])
 		case bytecode.FlowSub:
-			w[r[0]] = w[r[1]] - w[r[2]]
+			*at(w, r[0]) = *at(w, r[1]) - *at(w, r[2])
 		case bytecode.FlowStep:
 			// The step of a loop iteration is no event (spec/runtime/parsing.md#compute-units) and
 			// counts nothing: the counter of the machine checks itself at each event it counts. The
 			// step requires the position to have advanced past the one of the loop's last step,
 			// which bounds the loop by the input whatever the limits (bytecode.FlowStep).
-			if last := w[r[1]]; p.Pos <= last {
+			if last := *at(w, r[1]); p.Pos <= last {
 				noProgress(p, int(fr.xf.srcPC(pc-1)), last)
 			}
-			w[r[0]] = p.Pos
+			*at(w, r[0]) = p.Pos
 		case bytecode.FlowSilent:
 			// Enters or leaves a lookahead that records no expectations (flow.silent).
 			if in.x[0] > 0 {
@@ -289,108 +289,108 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 				p.Silent--
 			}
 		case bytecode.FlowAdvance:
-			p.Advance(w[r[0]])
+			p.Advance(*at(w, r[0]))
 		case bytecode.FlowInClass:
-			w[r[0]] = b2i(vm.has(p, int32(in.k), rune(w[r[1]])))
+			*at(w, r[0]) = b2i(vm.has(p, int32(in.k), rune(*at(w, r[1]))))
 		case bytecode.FlowAtAnchor:
-			w[r[0]] = b2i(atAnchor(p, in.k))
+			*at(w, r[0]) = b2i(atAnchor(p, in.k))
 		case bytecode.FlowMatchLit:
-			w[r[1]] = b2i(vm.flowMatchLit(p, in.x[0], in.x[1], in.flag))
+			*at(w, r[1]) = b2i(vm.flowMatchLit(p, in.x[0], in.x[1], in.flag))
 		case bytecode.FlowIsolate:
-			xm[r[0]] = p.Isolate(p.Pos)
+			*at(xm, r[0]) = p.Isolate(p.Pos)
 		case bytecode.FlowUnisolate:
-			w[r[0]], e[r[1]] = p.Unisolate(xm[r[2]])
+			*at(w, r[0]), *at(e, r[1]) = p.Unisolate(*at(xm, r[2]))
 		case bytecode.FlowMergeExpected:
-			p.MergeExpected(w[r[0]], e[r[1]])
+			p.MergeExpected(*at(w, r[0]), *at(e, r[1]))
 		case bytecode.FlowMergeRenamed:
-			p.MergeExpected(w[r[0]], state.RenamedExpected(p, e[r[1]], state.ExpID(in.x[0])))
+			p.MergeExpected(*at(w, r[0]), state.RenamedExpected(p, *at(e, r[1]), state.ExpID(in.x[0])))
 		case bytecode.FlowTextValue:
-			n[r[0]] = p.TextValue(vm.rules[in.k], w[r[1]])
+			*at(n, r[0]) = p.TextValue(vm.rules[in.k], *at(w, r[1]))
 		case bytecode.FlowNewTerminal:
-			n[r[0]] = newTerminal(p, w[r[1]], t[r[2]])
+			*at(n, r[0]) = newTerminal(p, *at(w, r[1]), *at(t, r[2]))
 		case bytecode.FlowNewSeq, bytecode.FlowNewList:
 			kind := valueimpl.SeqKind
 			if in.op == bytecode.FlowNewList {
 				kind = valueimpl.ListKind
 			}
-			nd := nodes.Data{Kind: kind, Start: int32(w[r[1]]), End: int32(p.Pos), Fresh: true}
-			nd.InitElems(vs[r[2]])
-			n[r[0]] = p.NewNode(nd)
+			nd := nodes.Data{Kind: kind, Start: int32(*at(w, r[1])), End: int32(p.Pos), Fresh: true}
+			nd.InitElems(*at(vs, r[2]))
+			*at(n, r[0]) = p.NewNode(nd)
 		case bytecode.FlowNewVals:
-			vs[r[0]] = p.Nodes(in.k)[:0]
+			*at(vs, r[0]) = p.Nodes(in.k)[:0]
 		case bytecode.FlowAppend:
-			vs[r[0]] = append(vs[r[1]], n[r[2]])
+			*at(vs, r[0]) = append(*at(vs, r[1]), *at(n, r[2]))
 		case bytecode.FlowSpread:
-			vs[r[0]] = nodes.D(n[r[2]]).AppendElems(vs[r[1]])
+			*at(vs, r[0]) = nodes.D(*at(n, r[2])).AppendElems(*at(vs, r[1]))
 		case bytecode.FlowText:
-			t[r[0]] = p.Text(w[r[1]], p.Pos)
+			*at(t, r[0]) = p.Text(*at(w, r[1]), p.Pos)
 		case bytecode.FlowLiteralText:
-			t[r[0]] = p.LiteralText(w[r[1]], vm.literals[in.k])
+			*at(t, r[0]) = p.LiteralText(*at(w, r[1]), vm.literals[in.k])
 		case bytecode.FlowStr:
 			// A string constant keeps its bytes: it is no matching text (nodes.LiteralValue).
-			t[r[0]] = vm.m.Strings[in.k]
+			*at(t, r[0]) = vm.m.Strings[in.k]
 		case bytecode.FlowKidsLen:
-			w[r[0]] = len(p.KidStack)
+			*at(w, r[0]) = len(p.KidStack)
 		case bytecode.FlowKids:
-			vs[r[0]] = p.Kids(w[r[1]])
+			*at(vs, r[0]) = p.Kids(*at(w, r[1]))
 		case bytecode.FlowDropKids:
-			p.TruncateKids(w[r[0]])
+			p.TruncateKids(*at(w, r[0]))
 		case bytecode.FlowPushKid:
 			// As a framed body of the Go library pushes a value, uncharged.
-			p.KidStack = append(p.KidStack, n[r[0]])
+			p.KidStack = append(p.KidStack, *at(n, r[0]))
 		case bytecode.FlowShapeSingle:
 			x := &vm.shapes[in.k]
-			v, start := n[r[2]], w[r[3]]
+			v, start := *at(n, r[2]), *at(w, r[3])
 			switch x.Mode {
 			case int(program.SinglePass):
 				e, ok := flowShaper(x).OneFlat(v)
 				if !ok {
 					e = flowShaper(x).One(v)
 				}
-				n[r[0]], w[r[1]] = e, 1
+				*at(n, r[0]), *at(w, r[1]) = e, 1
 			case int(program.SingleTuple):
-				n[r[0]], w[r[1]] = flowShapeTuple(p, x, v, start), 1
+				*at(n, r[0]), *at(w, r[1]) = flowShapeTuple(p, x, v, start), 1
 			default:
-				n[r[0]], w[r[1]] = nil, 0
+				*at(n, r[0]), *at(w, r[1]) = nil, 0
 			}
 		case bytecode.FlowScopeValue:
 			x := &vm.shapes[in.k]
-			v, start := n[r[1]], w[r[2]]
+			v, start := *at(n, r[1]), *at(w, r[2])
 			if x.Tuple {
-				n[r[0]] = flowShapeTuple(p, x, v, start)
+				*at(n, r[0]) = flowShapeTuple(p, x, v, start)
 			} else {
 				e, ok := flowShaper(x).OneFlat(v)
 				if !ok {
 					e = flowShaper(x).One(v)
 				}
-				n[r[0]] = e
+				*at(n, r[0]) = e
 			}
 		case bytecode.FlowSetCapture:
-			p.SetCapture(flowSlot(p, p.Frame, in.k), n[r[0]])
+			p.SetCapture(flowSlot(p, p.Frame, in.k), *at(n, r[0]))
 		case bytecode.FlowMarkPos:
-			w[r[0]] = m[r[1]].Pos
+			*at(w, r[0]) = (*at(m, r[1])).Pos
 		case bytecode.FlowFrame:
-			f[r[0]] = p.Frame
+			*at(f, r[0]) = p.Frame
 		case bytecode.FlowNewFrame:
-			f[r[0]] = p.ScopeFrame(vm.scopeOf[in.k])
+			*at(f, r[0]) = p.ScopeFrame(vm.scopeOf[in.k])
 		case bytecode.FlowSetFrame:
-			p.Frame = f[r[0]]
+			p.Frame = *at(f, r[0])
 		case bytecode.FlowClearVals:
-			clear(f[r[0]].Vals)
+			clear((*at(f, r[0])).Vals)
 		case bytecode.FlowFrameVal:
-			fv := f[r[1]]
-			n[r[0]] = fv.Vals[flowSlot(p, fv, in.k)]
+			fv := *at(f, r[1])
+			*at(n, r[0]) = fv.Vals[flowSlot(p, fv, in.k)]
 		case bytecode.FlowAttachFrame:
-			sc, fv := vm.scopeOf[in.k], f[r[3]]
+			sc, fv := vm.scopeOf[in.k], *at(f, r[3])
 			if len(sc.Names) != len(fv.Vals) {
 				p.Fail("vm: a scope of %d names attached from a frame of %d slots", len(sc.Names), len(fv.Vals))
 			}
-			n[r[0]] = p.AttachCaptures(n[r[1]], sc, fv, w[r[2]], p.Pos)
+			*at(n, r[0]) = p.AttachCaptures(*at(n, r[1]), sc, fv, *at(w, r[2]), p.Pos)
 		case bytecode.FlowShapeCapture:
 			// As the Go library's ShapeCapture: ShapeSingle, or the unit node of the range, which
 			// charges a unit for the value (spec/runtime/parsing.md#cost).
 			x := &vm.shapes[in.k]
-			v, start := n[r[1]], w[r[2]]
+			v, start := *at(n, r[1]), *at(w, r[2])
 			switch x.Mode {
 			case int(program.SinglePass):
 				if e, ok := flowShaper(x).OneFlat(v); ok {
@@ -403,9 +403,9 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 			default:
 				v = p.NewNode(nodes.Data{Kind: valueimpl.SeqKind, Start: int32(start), End: int32(p.Pos), Fresh: true})
 			}
-			n[r[0]] = v
+			*at(n, r[0]) = v
 		case bytecode.FlowRunHot:
-			w[r[0]] = b2i(p.RunHot(in.k))
+			*at(w, r[0]) = b2i(p.RunHot(in.k))
 		case bytecode.FlowRunBegin:
 			if in.flag {
 				p.SkipBeginList(int(in.x[0]), in.k != 0)
@@ -413,98 +413,98 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 				p.SkipBegin(int(in.x[0]), in.k != 0)
 			}
 		case bytecode.FlowRunWalked:
-			p.RunWalked(in.k, w[r[0]])
+			p.RunWalked(in.k, *at(w, r[0]))
 		case bytecode.FlowSkipVisit:
 			p.SkipVisit()
 		case bytecode.FlowSkipHit:
-			w[r[0]] = b2i(p.SkipHit())
+			*at(w, r[0]) = b2i(p.SkipHit())
 		case bytecode.FlowSkipValue:
-			p.SkipValue(n[r[0]])
+			p.SkipValue(*at(n, r[0]))
 		case bytecode.FlowSkipEnd:
 			p.SkipEndDrop()
 		case bytecode.FlowSkipKids:
-			vs[r[0]] = p.SkipKids()
+			*at(vs, r[0]) = p.SkipKids()
 		case bytecode.FlowScanReach:
-			w[r[0]] = p.ScanReach(in.k, w[r[1]], w[r[2]])
+			*at(w, r[0]) = p.ScanReach(in.k, *at(w, r[1]), *at(w, r[2]))
 		case bytecode.FlowScanEnd:
-			p.ScanEnd(in.k, w[r[0]], w[r[1]])
+			p.ScanEnd(in.k, *at(w, r[0]), *at(w, r[1]))
 		case bytecode.FlowScanReachAt:
-			c := w[r[2]]
+			c := *at(w, r[2])
 			if c == p.Tuning().ScanHotSpan() {
-				c = p.ScanReach(in.k, w[r[1]], c)
+				c = p.ScanReach(in.k, *at(w, r[1]), c)
 			}
-			w[r[0]] = c
+			*at(w, r[0]) = c
 		case bytecode.FlowScanEndAt:
-			if c := w[r[1]]; c >= p.Tuning().ScanHotSpan() {
-				p.ScanEnd(in.k, w[r[0]], c)
+			if c := *at(w, r[1]); c >= p.Tuning().ScanHotSpan() {
+				p.ScanEnd(in.k, *at(w, r[0]), c)
 			}
 		case bytecode.FlowScanKids:
-			vs[r[0]] = p.ScanKids(in.k, w[r[1]], w[r[2]], w[r[3]])
+			*at(vs, r[0]) = p.ScanKids(in.k, *at(w, r[1]), *at(w, r[2]), *at(w, r[3]))
 		case bytecode.FlowPred:
 			// Evaluates the predicate's action expression in the current frame.
-			w[r[0]] = b2i(vm.predicate(p, in.k))
+			*at(w, r[0]) = b2i(vm.predicate(p, in.k))
 		case bytecode.FlowBind:
 			// Evaluates the bound action expression in the current frame.
-			w[r[0]] = b2i(vm.bind(p, int(in.x[0]), int(in.x[1])))
+			*at(w, r[0]) = b2i(vm.bind(p, int(in.x[0]), int(in.x[1])))
 		case bytecode.FlowKeep:
 			// Keeps the expectations of a failed recovery body beyond their scope.
-			e[r[0]] = p.Keep(e[r[1]])
+			*at(e, r[0]) = p.Keep(*at(e, r[1]))
 		case bytecode.FlowMakeError:
-			fr.y[r[0]] = p.RecoveryError(w[r[1]], e[r[2]])
+			*at(fr.y, r[0]) = p.RecoveryError(*at(w, r[1]), *at(e, r[2]))
 		case bytecode.FlowAppendError:
-			p.PushRecovered(fr.y[r[0]])
+			p.PushRecovered(*at(fr.y, r[0]))
 		case bytecode.FlowNewErrorNode:
-			n[r[0]] = errorNode(p, w[r[1]], fr.y[r[2]])
+			*at(n, r[0]) = errorNode(p, *at(w, r[1]), *at(fr.y, r[2]))
 		case bytecode.FlowRecLen:
-			w[r[0]] = len(p.Recovered)
+			*at(w, r[0]) = len(p.Recovered)
 		case bytecode.FlowInserting:
-			w[r[0]] = b2i(p.Inserting())
+			*at(w, r[0]) = b2i(p.Inserting())
 		case bytecode.FlowInsertMissing:
-			se, ok := p.InsertMissingAt(int(in.x[0]), e[r[2]])
-			fr.y[r[0]], w[r[1]] = se, b2i(ok)
+			se, ok := p.InsertMissingAt(int(in.x[0]), *at(e, r[2]))
+			*at(fr.y, r[0]), *at(w, r[1]) = se, b2i(ok)
 		case bytecode.FlowNewMissingNode:
-			n[r[0]] = p.MissingNode(w[r[1]], vm.m.Strings[in.x[1]], fr.y[r[2]])
+			*at(n, r[0]) = p.MissingNode(*at(w, r[1]), vm.m.Strings[in.x[1]], *at(fr.y, r[2]))
 		case bytecode.FlowMissingScope:
-			w[r[0]] = int(p.EnterMissingScope(state.ExpID(in.x[0])))
+			*at(w, r[0]) = int(p.EnterMissingScope(state.ExpID(in.x[0])))
 		case bytecode.FlowMissingScopeEnd:
-			p.LeaveMissingScope(state.ExpID(w[r[0]]))
+			p.LeaveMissingScope(state.ExpID(*at(w, r[0])))
 		case bytecode.FlowMissingLen:
-			w[r[0]] = p.MissingLen
+			*at(w, r[0]) = p.MissingLen
 		case bytecode.FlowResetMissing:
-			p.ResetMissing(w[r[0]])
+			p.ResetMissing(*at(w, r[0]))
 		case bytecode.FlowRestore:
 			// As the Go library's Restore.
-			p.Pos = w[r[0]]
-			p.Recovered = p.Recovered[:w[r[1]]]
+			p.Pos = *at(w, r[0])
+			p.Recovered = p.Recovered[:*at(w, r[1])]
 		case bytecode.FlowStreamOn:
 			rule := vm.rules[in.k]
-			w[r[0]] = b2i(p.StreamsIn(rule.ID, rule.Rec))
+			*at(w, r[0]) = b2i(p.StreamsIn(rule.ID, rule.Rec))
 		case bytecode.FlowStreamStart:
 			// Begins the chunks of a #stream repetition.
 			if state.StreamPrefixIsolation {
 				p.StartStreamChunks()
 			}
 		case bytecode.FlowEmitStream:
-			p.EmitStream(n[r[0]], p.Pos)
+			p.EmitStream(*at(n, r[0]), p.Pos)
 		case bytecode.FlowResumeOn:
-			w[r[0]] = b2i(p.Runs != nil && p.Silent == 0)
+			*at(w, r[0]) = b2i(p.Runs != nil && p.Silent == 0)
 		case bytecode.FlowResumeStart:
 			// A run lives until its repetition ends, which may be after nested calls that start runs
 			// of their own, so each has its own state.
 			run := &state.RunState{}
 			p.RunStart(run, int(in.x[0]), int(in.x[1]), int(in.x[2]), in.flag)
-			fr.u[r[0]] = run
+			*at(fr.u, r[0]) = run
 		case bytecode.FlowResumeMore:
-			w[r[0]] = b2i(p.RunMore(fr.u[r[1]]))
+			*at(w, r[0]) = b2i(p.RunMore(*at(fr.u, r[1])))
 		case bytecode.FlowResumeNext:
-			v, ok := p.RunNext(fr.u[r[2]])
-			n[r[0]], w[r[1]] = v, b2i(ok)
+			v, ok := p.RunNext(*at(fr.u, r[2]))
+			*at(n, r[0]), *at(w, r[1]) = v, b2i(ok)
 		case bytecode.FlowResumeBegin:
-			p.RunBegin(fr.u[r[0]])
+			p.RunBegin(*at(fr.u, r[0]))
 		case bytecode.FlowResumeEnd:
-			p.RunEnd(fr.u[r[0]], w[r[1]] != 0, n[r[2]])
+			p.RunEnd(*at(fr.u, r[0]), *at(w, r[1]) != 0, *at(n, r[2]))
 		case bytecode.FlowResumeFinish:
-			p.RunFinish(fr.u[r[0]])
+			p.RunFinish(*at(fr.u, r[0]))
 		default:
 			panic(fmt.Sprintf("internal error: vm: flow operation %d", in.op))
 		}

@@ -750,3 +750,85 @@ func TestCompiledPreviousFormat(t *testing.T) {
 		}
 	}
 }
+
+// TestCompiledRegisterOutOfRangeRejected checks that a loaded module whose Flow body names a register
+// outside its frame, or reads a register as a type it does not hold there, fails to load. The VMs
+// index the register files of a body without bounds checks on the ground that no operand of a
+// loaded body can name a slot past its file, so such a module must never reach a parse.
+func TestCompiledRegisterOutOfRangeRejected(t *testing.T) {
+	t.Parallel()
+	const src = "rule main = item* $$\nrule item = [a-z]+ \",\"?\n"
+	for _, c := range []struct {
+		name   string
+		mutate func(f *bytecode.Flow) bool
+	}{
+		{"an argument past the frame", func(f *bytecode.Flow) bool {
+			for i := range f.Code {
+				if len(f.Code[i].Args) > 0 {
+					f.Code[i].Args[0] = f.Regs
+					return true
+				}
+			}
+			return false
+		}},
+		{"a negative argument", func(f *bytecode.Flow) bool {
+			for i := range f.Code {
+				if len(f.Code[i].Args) > 0 {
+					f.Code[i].Args[0] = -2
+					return true
+				}
+			}
+			return false
+		}},
+		{"a destination past the frame", func(f *bytecode.Flow) bool {
+			for i := range f.Code {
+				if len(f.Code[i].Dst) > 0 {
+					f.Code[i].Dst[0] = f.Regs + 7
+					return true
+				}
+			}
+			return false
+		}},
+		{"a frame smaller than its registers", func(f *bytecode.Flow) bool {
+			f.Regs--
+			return f.Regs >= 0
+		}},
+		{"a node read from a register of integers", func(f *bytecode.Flow) bool {
+			ty, err := f.Types()
+			if err != nil {
+				return false
+			}
+			ints := -1
+			for r, h := range ty.Holds {
+				if h.Has(bytecode.FlowTInt) && !h.Has(bytecode.FlowTNode) && !h.Has(bytecode.FlowTNull) {
+					ints = r
+				}
+			}
+			for pc := range f.Code {
+				for i, at := range ty.Args[pc] {
+					if at == bytecode.FlowTNode && ints >= 0 && f.Code[pc].Op != bytecode.FlowMove {
+						f.Code[pc].Args[i] = ints
+						return true
+					}
+				}
+			}
+			return false
+		}},
+	} {
+		prog := mustCompile(t, src)
+		m := prog.Module()
+		main := slices.IndexFunc(m.Rules, func(r bytecode.RuleInfo) bool { return m.Strings[r.Name] == "main" })
+		if main < 0 || m.Flows[main] == nil {
+			t.Fatal("main has no Flow body")
+		}
+		if !c.mutate(m.Flows[main]) {
+			t.Fatalf("%s: main has no instruction to mutate\n%s", c.name, m.Disassemble())
+		}
+		loaded, _, err := LoadProgram(marshalWithTrailing(prog, "main", nil))
+		if err == nil || loaded != nil {
+			t.Errorf("%s: LoadProgram = %v, %v; want a load error", c.name, loaded != nil, err)
+		} else {
+			t.Logf("%s: %v", c.name, err)
+		}
+	}
+}
