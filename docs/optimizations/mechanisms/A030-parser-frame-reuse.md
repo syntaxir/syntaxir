@@ -46,6 +46,6 @@ plainCallFrame`](../../../internal/runtime/vm/ivm.go).
 The [comparison policy](../../design/records/024-optimization-mechanism-controls.md)
 distinguishes same-source controls, historical changes and full checkpoints.
 
-Related mechanisms: [M050](M050-plain-rule-calls.md), [M110](M110-compact-vm-backtracking-state.md), [A170](A170-operators-attempt-scratch.md).
+Related mechanisms: [M050](M050-plain-rule-calls.md), [A170](A170-operators-attempt-scratch.md).
 
 [Optimization Catalog](../README.md)

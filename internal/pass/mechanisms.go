@@ -24,8 +24,6 @@ var mechanisms = []Mechanism{
 		Scope: "Token text, subject to the input representation", Full: Engines | On(BackendGoNode, BackendTypedGo, BackendTypeScript)},
 	{ID: "A140", Title: "Construction Tracking Release", Page: "A140-construction-tracking-release.md",
 		Scope: "Construction of values", Full: Engines | On(BackendGoNode, BackendTypedGo, BackendTypeScript)},
-	{ID: "A150", Title: "VM Position Chunks", Page: "A150-vm-position-chunks.md",
-		Scope: "Positions of the VMs", Full: On(BackendRecursiveVM, BackendIterativeVM)},
 	{ID: "A160", Title: "Whole-Input Scratch Pooling", Page: "A160-whole-input-scratch-pooling.md",
 		Scope: "Scratch of a whole-input parse in Go", Full: Engines | GeneratedGo},
 	{ID: "A170", Title: "Operators Rule Attempt Scratch", Page: "A170-operators-attempt-scratch.md",
@@ -88,16 +86,12 @@ var mechanisms = []Mechanism{
 		Scope: "Calls of rules that are neither captured nor memoized", Partial: Engines | Generated},
 	{ID: "M060", Title: "Left-Recursion Growth State", Page: "M060-left-recursion-growth.md",
 		Scope: "Left-recursion seed growth in Go", Full: Engines | GeneratedGo},
-	{ID: "M070", Title: "Predecoded VM Match Data", Page: "M070-vm-predecoded-match-data.md",
-		Scope: "Literals and classes of VM programs", Full: On(BackendRecursiveVM, BackendIterativeVM)},
 	{ID: "M080", Title: "Direct Code-Point Access", Page: "M080-direct-code-point-access.md",
 		Scope: "Direct generated Go bodies over code points", Partial: GeneratedGo},
 	{ID: "M090", Title: "Diagnostic Line Index", Page: "M090-diagnostic-line-index.md",
 		Scope: "Lines and columns of diagnostics", Full: Engines | Generated},
 	{ID: "M100", Title: "Absent Expectation Filter", Page: "M100-absent-expectation-filter.md",
 		Scope: "Expectation sets of the Go backends", Partial: Engines | GeneratedGo},
-	{ID: "M110", Title: "Compact VM Backtracking State", Page: "M110-compact-vm-backtracking-state.md",
-		Scope: "Backtracking state of the VMs", Full: On(BackendRecursiveVM, BackendIterativeVM)},
 	{ID: "M120", Title: "Unboxed Text Comparisons", Page: "M120-unboxed-text-comparisons.md",
 		Scope: "Comparisons of text", Partial: Engines | Generated},
 	{ID: "M130", Title: "Short Literal Comparisons", Page: "M130-short-literal-comparisons.md",
@@ -172,9 +166,10 @@ var removedFlags = []Removed{
 var unclassified = []string{}
 
 var former = []string{
-	"A010", "A050", "A090", "A110",
+	"A010", "A050", "A090", "A110", "A150",
 	"E010", "E020", "E030", "E040", "E050",
 	"G030", "G040", "G050", "G060", "G080", "G085", "G090", "G100", "G120", "G125", "G140", "G150", "G160",
 	"G170", "G180", "G190", "G200", "G210",
+	"M070", "M110",
 	"R010", "R020", "R040", "R050", "R100", "R110", "R120", "R170", "R180",
 }

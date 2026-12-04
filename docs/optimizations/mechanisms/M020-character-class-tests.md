@@ -69,6 +69,6 @@ emission`](../../../internal/backend/codegen/typescript/print/generator.go).
 The [comparison policy](../../design/records/024-optimization-mechanism-controls.md)
 distinguishes same-source controls, historical changes and full checkpoints.
 
-Related mechanisms: [M070](M070-vm-predecoded-match-data.md), [M040](M040-character-scan-loops.md), [M080](M080-direct-code-point-access.md).
+Related mechanisms: [M040](M040-character-scan-loops.md), [M080](M080-direct-code-point-access.md).
 
 [Optimization Catalog](../README.md)
