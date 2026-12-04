@@ -120,7 +120,7 @@ The settings are the same-source controls of the optimizations: the flags of `-o
 | `class-forms` | M020 | backend | adopted (speed, memory, size) | closure | [156](logs/156-the-class-forms-setting.md) |
 | `typed-direct-rules` | A060 | backend | adopted (speed, memory, size) | typed Go | [160](logs/160-the-typed-direct-rules-setting.md) |
 | `direct-reads` | M080 | printer | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go | [152](logs/152-the-direct-reads-setting.md) |
-| `lazy-input-count` | G230 | printer | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go | [171](logs/171-the-lazy-input-count-setting.md) |
+| `lazy-input-count` | G230 | printer | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go | [175](logs/175-the-lazy-input-count-setting.md) |
 | `literal-sharing` | G130 | printer | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go | [136](logs/136-measured-effect-of-the-generation-flags.md) |
 | `method-sharing` | G010 | printer | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go, TypeScript | [136](logs/136-measured-effect-of-the-generation-flags.md) |
 | `ts-literal-sharing` | G130 | printer | opt-in | TypeScript | [136](logs/136-measured-effect-of-the-generation-flags.md) |
@@ -149,7 +149,7 @@ A reference control is a build tag that builds the parser without the mechanism,
 | `sxir_reference_stream_stack` | A240 | recursive VM, iterative VM | [089](logs/089-isolate-stream-prefixes-and-batch-scratch-cleanup.md) |
 | `sxir_reference_input_preparation` | G110 | closure, recursive VM, iterative VM, TypeScript | [040](logs/040-one-pass-to-prepare-code-point-input-in-generated-parsers.md) |
 | `sxir_reference_ascii_preparation` | G115 | closure, recursive VM, iterative VM | [167](logs/167-ascii-code-point-preparation.md) |
-| `sxir_reference_eager_input_count` | G230 | closure, recursive VM, iterative VM | [171](logs/171-the-lazy-input-count-setting.md) |
+| `sxir_reference_eager_input_count` | G230 | closure, recursive VM, iterative VM | [175](logs/175-the-lazy-input-count-setting.md) |
 | `sxir_reference_class_masks` | M020 | recursive VM, iterative VM | [156](logs/156-the-class-forms-setting.md) |
 | `sxir_reference_literals` | M030 | closure, recursive VM, iterative VM | [032](logs/032-matching-literals-against-loaded-input-in-one-loop.md) |
 | `sxir_reference_expectation_filter` | M100 | closure, recursive VM, iterative VM, Go Node, Go recognizer, typed Go | [075](logs/075-exclude-absent-expectations-before-scanning.md) |
