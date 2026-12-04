@@ -21,11 +21,11 @@ func TestFuseRuns(t *testing.T) {
 			t.Errorf("fuse(%v) begins with %d, want %d", f.ops, code[0].op, f.op)
 		}
 	}
-	code := []xins{{op: opConstW}, {op: bytecode.FlowScanClassAt}, {op: bytecode.FlowScanEndAt}}
+	code := []xins{{op: bytecode.FlowPos}, {op: bytecode.FlowMarkPos}, {op: opEqW}, {op: bytecode.FlowJumpFalse}}
 	fuse(code)
-	if code[0].op != opConstWScanAtEnd || code[1].op != opScanAtEnd || code[2].op != bytecode.FlowScanEndAt {
-		t.Errorf("fuse of CONST, SCANCLASSAT, SCANENDAT = %d %d %d, want %d %d %d", code[0].op, code[1].op, code[2].op,
-			opConstWScanAtEnd, opScanAtEnd, bytecode.FlowScanEndAt)
+	if code[0].op != opPosMarkPosEqWJumpFalse || code[1].op != bytecode.FlowMarkPos || code[2].op != opEqWJumpFalse || code[3].op != bytecode.FlowJumpFalse {
+		t.Errorf("fuse of POS, MARKPOS, EQW, JUMPFALSE = %d %d %d %d, want %d %d %d %d", code[0].op, code[1].op, code[2].op, code[3].op,
+			opPosMarkPosEqWJumpFalse, bytecode.FlowMarkPos, opEqWJumpFalse, bytecode.FlowJumpFalse)
 	}
 }
 

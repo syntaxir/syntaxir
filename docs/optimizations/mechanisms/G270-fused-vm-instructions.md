@@ -41,9 +41,10 @@ a mark or a reset. No other backend dispatches on instructions.
 ## Controls and Measurements
 
 The reference build tag decodes each instruction of a module to one VM instruction. The engine's
-fusion test also decodes the fused instructions of the testdata grammars back within one build and
-compares the trees, errors, expectations and units of their corpora; the reference transcript
-compares the witnesses of both builds.
+fusion test also decodes the fused instructions of the testdata grammars and of the example grammars
+of the bench workloads back within one build and compares the trees, errors, expectations and units
+of their inputs, and it fails unless the parses it compares run every kind of fused run; the
+reference transcript compares the witnesses of both builds.
 
 ## Evidence and Implementation
 

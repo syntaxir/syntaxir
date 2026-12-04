@@ -235,32 +235,12 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 			b := &code[pc]
 			pc++
 			*at(w, b.r[0]) = *at(w, b.r[1]) + *at(w, b.r[2])
-		case opConstWScanAtEnd:
-			*at(w, r[0]) = in.k
-			b, c := &code[pc], &code[pc+1]
-			pc += 2
-			vm.scanClass(p, w, b, *at(w, b.r[5]), *at(w, b.r[4]), int(b.x[2]))
-			if n := *at(w, c.r[1]); n >= p.Tuning().ScanHotSpan() {
-				p.ScanEnd(c.k, *at(w, c.r[0]), n)
-			}
 		case opScanAtEnd:
 			vm.scanClass(p, w, in, *at(w, r[5]), *at(w, r[4]), int(in.x[2]))
 			c := &code[pc]
 			pc++
 			if n := *at(w, c.r[1]); n >= p.Tuning().ScanHotSpan() {
 				p.ScanEnd(c.k, *at(w, c.r[0]), n)
-			}
-		case opGuardLitJump2:
-			if litGuardFails(p, in.x[0], in.flag, in.k) {
-				p.Expect(p.Pos, state.ExpID(in.x[1]))
-				pc = int(in.target)
-				break
-			}
-			b := &code[pc]
-			pc++
-			if litGuardFails(p, b.x[0], b.flag, b.k) {
-				p.Expect(p.Pos, state.ExpID(b.x[1]))
-				pc = int(b.target)
 			}
 		case opMarkGuardLitJump:
 			*at(m, r[0]) = p.Mark()
@@ -341,16 +321,16 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 			b := &code[pc]
 			pc++
 			p.Advance(*at(w, b.r[0]))
-		case opPosCall:
+		case opPosCallJump:
 			// The CALL stays the instruction that fr is suspended at (flowRun.call).
 			*at(w, r[0]) = p.Pos
 			fr.pc = pc
 			return true
-		case opMarkCall:
+		case opMarkCallJump:
 			*at(m, r[0]) = p.Mark()
 			fr.pc = pc
 			return true
-		case opResetCall:
+		case opResetCallJump:
 			p.Reset(*at(m, r[0]))
 			fr.pc = pc
 			return true
@@ -700,7 +680,7 @@ func (vm *Program) scanClass(p *state.Parser, w []int, in *xins, n, start, site 
 		if !ok || !vm.has(p, in.x[0], ch) {
 			p.Expect(p.Pos, state.ExpID(in.x[1]))
 			w[in.r[0]], w[in.r[1]], w[in.r[2]] = int(ch), size, b2i(ok)
-			if in.op != bytecode.FlowScanClass {
+			if in.src.Op != bytecode.FlowScanClass {
 				w[in.r[3]] = n
 			}
 			return
