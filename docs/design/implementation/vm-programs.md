@@ -36,17 +36,18 @@ keeps the run in its frame. A bank is a list of chunks that never move, so a fil
 makes push theirs and while a stream clears the inactive slots under it. A slot keeps the value of the last file that
 used it until a write replaces it; a body reads no register before it writes it ([Load-Time
 Validation](../../../spec/bytecode/README.md#load-time-validation)). A bank takes its first chunk when a parse
-first uses it, sized for the body that takes it and at least 4 KiB, so it holds at most 4 KiB or the slots of the
-largest body of the program in the bank, whichever is more. A file that does not fit above the files in use, because
-the calls nest deeper or the body is larger, takes a new chunk, which the end of the parse lets go. A Document keeps
-the first chunks between parses ([Document VM value
+first uses it, sized for the body that takes it: it holds the slots of that body or as many slots as fit in 4 KiB
+(`MinRegChunkBytes` divided by the size of a slot, rounded down), whichever is more, so it holds at most 4 KiB or
+the slots of the largest body of the program in the bank, whichever is more. A file that does not fit above the
+files in use, because the calls nest deeper or the body is larger, takes a new chunk, which the end of the parse
+lets go. A Document keeps the first chunks between parses ([Document VM value
 stack](../../optimizations/mechanisms/A100-document-vm-value-stack.md)).
 
 Decoding changes no result: the units, the errors and the expectations of a parse are those of the Flow function, as
 on every backend. The memory count of a parse holds the chunks of the banks it takes into use, as working stacks by
 their capacity ([Memory Limit](../../../spec/runtime/parsing.md#memory-limit)); counts depend on the backend. A small
-parse on a VM counts at least 4 KiB for each bank its bodies use, up to about 40 KiB for the ten banks, however short
-its input.
+parse on a VM counts, for each bank its bodies use, the whole slots that fit in 4 KiB (4,080 bytes for a slot of
+24 bytes), up to about 40 KiB for the ten banks, however short its input.
 
 ## Scope
 

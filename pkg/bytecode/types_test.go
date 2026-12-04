@@ -212,7 +212,8 @@ func TestFlowTypesRejects(t *testing.T) {
 // target only the destinations they write when they do not match (FlowOp.TargetWrites): a body that
 // reads the position or the node of the match after the jump of a failed match reads registers that
 // no path to there wrote, which Flow.Unassigned and Flow.Types find and ValidateModule rejects. The
-// same body that reads them after a match is accepted.
+// same body that reads them after a match is accepted, and so is a body that reads whether the match
+// matched after the jump of a failed match.
 func TestFlowNodeMatchFailureWritesNoNode(t *testing.T) {
 	classNode := bytecode.FlowInstr{Op: bytecode.FlowMatchClassNode, Dst: []int{0, 1, 2, 3, 4}, Target: 2,
 		Imm: bytecode.FlowClassTestOf{Class: 0, Expect: bytecode.FlowExpectOf{Exp: bytecode.FixedExps + 2}}}
@@ -255,6 +256,22 @@ func TestFlowNodeMatchFailureWritesNoNode(t *testing.T) {
 			if err == nil {
 				t.Errorf("%s read after a failure: ValidateModule accepted the body", c.name)
 			}
+		}
+		// The failure edge writes the first destinations, the last of them whether the match
+		// matched: a body that reads it after the jump of a failed match is accepted.
+		code := []bytecode.FlowInstr{c.match, {Op: bytecode.FlowReturnFail},
+			{Op: bytecode.FlowJumpTrue, Args: []int{c.match.Dst[2]}, Target: 3}, {Op: bytecode.FlowReturnFail}}
+		f := &bytecode.Flow{Regs: 6, Code: code}
+		m := flowModule()
+		m.Flows[0] = f
+		if got := f.Unassigned(); len(got) != 0 {
+			t.Errorf("%s matched flag read after a failure: Unassigned() = %v, want none", c.name, got)
+		}
+		if _, err := f.Types(); err != nil {
+			t.Errorf("%s matched flag read after a failure: Types(): %v", c.name, err)
+		}
+		if err := bytecode.ValidateModule(m, noFieldTypes); err != nil {
+			t.Errorf("%s matched flag read after a failure: ValidateModule: %v", c.name, err)
 		}
 	}
 }

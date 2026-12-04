@@ -119,42 +119,103 @@ func TestFlowKeepCopies(t *testing.T) {
 	}
 }
 
-// TestFlowNullEqualsNilNode checks EQ and NE of the null value with a node register: the null value
-// of a node is the null node (spec/bytecode/README.md#register-types), so it equals a node register
-// that holds no node and differs from one that holds a node, in either order of the arguments.
-func TestFlowNullEqualsNilNode(t *testing.T) {
-	for _, tc := range []struct {
-		name string
-		node *value.Node
-		eq   bool
-	}{
-		{"no node", nil, true},
-		{"a node", &value.Node{}, false},
-	} {
-		p := stateBudgetParser(runtime.Limits{})
-		// The MATCHCLASSNODE gives register 4 the type of nodes on its match path, which set fills.
-		set := func(fr *flowRun) { fr.n[fr.xf.slots[4][bankNode]] = tc.node }
-		fr := runFlowFrom(t, p, 10, 1, set,
-			bytecode.FlowInstr{Op: bytecode.FlowMatchClassNode, Dst: []int{0, 1, 2, 3, 4}, Target: 6, Imm: bytecode.FlowClassTestOf{}},
-			flowConst(5, nil),
-			bytecode.FlowInstr{Op: bytecode.FlowEq, Dst: []int{6}, Args: []int{5, 4}},
-			bytecode.FlowInstr{Op: bytecode.FlowEq, Dst: []int{7}, Args: []int{4, 5}},
-			bytecode.FlowInstr{Op: bytecode.FlowNe, Dst: []int{8}, Args: []int{5, 4}},
-			bytecode.FlowInstr{Op: bytecode.FlowNe, Dst: []int{9}, Args: []int{4, 5}},
-			bytecode.FlowInstr{Op: bytecode.FlowReturnFail},
-		)
-		for _, c := range []struct {
-			what string
-			reg  int
-			want bool
-		}{
-			{"EQ null, node", 6, tc.eq},
-			{"EQ node, null", 7, tc.eq},
-			{"NE null, node", 8, !tc.eq},
-			{"NE node, null", 9, !tc.eq},
-		} {
-			if got := fr.word(c.reg) != 0; got != c.want {
-				t.Errorf("%s: %s = %v, want %v", tc.name, c.what, got, c.want)
+// TestFlowNullEqualsNilValue checks EQ and NE of the null value with a register of each type that
+// holds the null value (spec/bytecode/README.md#register-types): the null value equals a register
+// that holds the null value of its type and differs from one that holds a value, in either order
+// of the arguments. The null value's register holds a value of the type before the CONST of the
+// null value runs, so a CONST that left the register's slot as it was would show.
+func TestFlowNullEqualsNilValue(t *testing.T) {
+	type bankCase struct {
+		bank   string
+		typing []bytecode.FlowInstr // the instructions that give register 4 the type, which do not run
+		b      int                  // the bank of the type
+		set    func(fr *flowRun, s int32, value bool)
+	}
+	banks := []bankCase{
+		{"node", []bytecode.FlowInstr{
+			{Op: bytecode.FlowMatchClassNode, Dst: []int{0, 1, 2, 3, 4}, Target: -1, Imm: bytecode.FlowClassTestOf{}},
+		}, bankNode, func(fr *flowRun, s int32, v bool) {
+			fr.n[s] = nil
+			if v {
+				fr.n[s] = &value.Node{}
+			}
+		}},
+		{"text", []bytecode.FlowInstr{
+			{Op: bytecode.FlowStr, Dst: []int{4}, Imm: 0},
+		}, bankText, func(fr *flowRun, s int32, v bool) {
+			fr.t[s] = ""
+			if v {
+				fr.t[s] = "x"
+			}
+		}},
+		{"frame", []bytecode.FlowInstr{
+			{Op: bytecode.FlowFrame, Dst: []int{4}},
+		}, bankFrame, func(fr *flowRun, s int32, v bool) {
+			fr.f[s] = nil
+			if v {
+				fr.f[s] = &state.Frame{}
+			}
+		}},
+		{"error", []bytecode.FlowInstr{
+			{Op: bytecode.FlowIsolate, Dst: []int{1}},
+			{Op: bytecode.FlowUnisolate, Dst: []int{2, 3}, Args: []int{1}},
+			{Op: bytecode.FlowMakeError, Dst: []int{4}, Args: []int{2, 3}},
+		}, bankError, func(fr *flowRun, s int32, v bool) {
+			fr.y[s] = nil
+			if v {
+				fr.y[s] = &value.SyntaxError{}
+			}
+		}},
+		{"run", []bytecode.FlowInstr{
+			{Op: bytecode.FlowResumeStart, Dst: []int{4}, Imm: bytecode.FlowResumeOf{}},
+		}, bankRun, func(fr *flowRun, s int32, v bool) {
+			fr.u[s] = nil
+			if v {
+				fr.u[s] = &state.RunState{}
+			}
+		}},
+	}
+	for _, bc := range banks {
+		for _, tc := range []struct {
+			name  string
+			value bool
+		}{{"null", false}, {"a value", true}} {
+			code := append(append([]bytecode.FlowInstr{}, bc.typing...),
+				flowConst(5, nil),
+				bytecode.FlowInstr{Op: bytecode.FlowEq, Dst: []int{6}, Args: []int{5, 4}},
+				bytecode.FlowInstr{Op: bytecode.FlowEq, Dst: []int{7}, Args: []int{4, 5}},
+				bytecode.FlowInstr{Op: bytecode.FlowNe, Dst: []int{8}, Args: []int{5, 4}},
+				bytecode.FlowInstr{Op: bytecode.FlowNe, Dst: []int{9}, Args: []int{4, 5}},
+				bytecode.FlowInstr{Op: bytecode.FlowReturnFail},
+			)
+			for i := range bc.typing {
+				if code[i].Target < 0 {
+					code[i].Target = len(code) - 1 // the failure path skips the comparisons
+				}
+			}
+			p := stateBudgetParser(runtime.Limits{})
+			fr := runFlowFrom(t, p, 10, len(bc.typing), func(fr *flowRun) {
+				s4, s5 := fr.xf.slots[4][bc.b], fr.xf.slots[5][bc.b]
+				if s4 < 0 || s5 < 0 {
+					t.Fatalf("%s: registers 4 and 5 have the slots %d and %d in the bank", bc.bank, s4, s5)
+				}
+				bc.set(fr, s4, tc.value)
+				bc.set(fr, s5, true)
+			}, code...)
+			eq := !tc.value
+			for _, c := range []struct {
+				what string
+				reg  int
+				want bool
+			}{
+				{"EQ null, register", 6, eq},
+				{"EQ register, null", 7, eq},
+				{"NE null, register", 8, !eq},
+				{"NE register, null", 9, !eq},
+			} {
+				if got := fr.word(c.reg) != 0; got != c.want {
+					t.Errorf("%s holding %s: %s = %v, want %v", bc.bank, tc.name, c.what, got, c.want)
+				}
 			}
 		}
 	}
