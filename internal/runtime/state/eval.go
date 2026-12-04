@@ -44,8 +44,7 @@ func (p *Parser) runAction(r *Rule, f *Frame, locals *Local, start, end int) *va
 
 func (p *Parser) ActionResult(ctx *EvalCtx, act Evaluator, where string) *value.Node {
 	v, err := act(ctx)
-	n, ok := v.(*value.Node)
-	if err == nil && n != nil {
+	if n, _ := v.(*value.Node); err == nil && n != nil {
 		for _, c := range p.Created[ctx.Cbase:] {
 			if c == n {
 				nodes.D(n).Start, nodes.D(n).End = int32(ctx.Start), int32(ctx.End)
@@ -57,12 +56,20 @@ func (p *Parser) ActionResult(ctx *EvalCtx, act Evaluator, where string) *value.
 	if err != nil {
 		p.FailAction(where, err)
 	}
+	return p.ActionValue(v, ctx.Start, ctx.End)
+}
+
+// ActionValue returns the value v that an action over the input from start to end returned, as the
+// rule's value: nil, a node or a value other than a node, which travels boxed with that range. It
+// makes nothing else: the nodes that the action made were finished before.
+func (p *Parser) ActionValue(v any, start, end int) *value.Node {
 	if v == nil {
 		return nil
 	}
+	n, ok := v.(*value.Node)
 	if !ok {
 		// A value other than a node travels boxed, with the range of the action's input.
-		return p.NewNode(nodes.Data{Kind: valueimpl.BoxKind, Box: v, Start: int32(ctx.Start), End: int32(ctx.End)})
+		return p.NewNode(nodes.Data{Kind: valueimpl.BoxKind, Box: v, Start: int32(start), End: int32(end)})
 	}
 	if n != nil {
 		// The value of an action is final: a node it returns from the rule body (=> $1) is not
@@ -70,6 +77,17 @@ func (p *Parser) ActionResult(ctx *EvalCtx, act Evaluator, where string) *value.
 		nodes.D(n).Fresh = false
 	}
 	return n
+}
+
+// SetAction makes the action program t the action of r. A program that only returns one capture of
+// the frame (=> $x) has no effect but its result, and that result is what Finish reads from the
+// frame when ActionDirect holds: no context, register or step of the program is observable.
+func (r *Rule) SetAction(t *ActionProgram) {
+	r.Act = t.Eval
+	r.actCapture = 0
+	if slot, ok := t.capturedSlot(); ok {
+		r.actCapture = slot + 1
+	}
 }
 
 // DropCreated releases tracking references without changing the created values.

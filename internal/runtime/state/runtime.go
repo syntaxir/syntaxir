@@ -442,8 +442,11 @@ type Rule struct {
 	// NodeKinds and OpKinds are the kinds of nodeType and opNodeType.
 	NodeKinds, OpKinds *nodes.NodeTypeKinds
 	OperatorsRule      *OperatorsRule
-	// Act evaluates the action (nil if there is no action).
+	// Act evaluates the action (nil if there is no action). SetAction sets it from an action program.
 	Act Evaluator
+	// actCapture is one more than the capture slot that the action returns when the action is that
+	// capture (=> $x, ActionProgram.capturedSlot), and 0 otherwise.
+	actCapture int32
 	// Value makes the rule's value from the value of its body, for a rule without an action.
 	Value func(p *Parser, v *value.Node, start int) *value.Node
 	// InitVals are the initial values of vars, in the same order (nil when vars is empty).
@@ -844,13 +847,18 @@ func (p *Parser) Finish(r *Rule, f *Frame, v *value.Node, start int) *value.Node
 		return nil
 	}
 	if r.Act != nil {
-		var locals *Local
-		if r.OperatorsRule != nil {
-			// The whole-rule action of an Operators Rule sees the folded value as $value.
-			p.oplocals[0] = Local{Name: program.OperatorsRuleValue, Val: NodeOrNil(v)}
-			locals = &p.oplocals[0]
+		if ActionDirect && r.actCapture != 0 {
+			// The action is a capture: its value is what evaluating the program returns (ActionResult).
+			v = p.ActionValue(nodes.UnboxNode(f.Vals[r.actCapture-1]), start, p.Pos)
+		} else {
+			var locals *Local
+			if r.OperatorsRule != nil {
+				// The whole-rule action of an Operators Rule sees the folded value as $value.
+				p.oplocals[0] = Local{Name: program.OperatorsRuleValue, Val: NodeOrNil(v)}
+				locals = &p.oplocals[0]
+			}
+			v = p.runAction(r, f, locals, start, p.Pos)
 		}
-		v = p.runAction(r, f, locals, start, p.Pos)
 		if r.NodeKinds != nil {
 			v = p.convertResult(r, v)
 		}

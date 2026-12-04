@@ -74,7 +74,7 @@ func (b *Builder) ruleBody(sr *program.Rule, cr *ir.Rule, m state.Matcher) error
 		if err != nil {
 			return err
 		}
-		r.Act = t.Eval
+		r.SetAction(t)
 	}
 	return nil
 }
@@ -118,7 +118,7 @@ func (b *Builder) operatorsRule(sr *program.Rule, cr *ir.Rule, o *ir.OperatorsRu
 		if err != nil {
 			return err
 		}
-		r.Act = t.Eval
+		r.SetAction(t)
 	}
 	return nil
 }

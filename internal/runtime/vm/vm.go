@@ -188,7 +188,7 @@ func buildVMProgram(m *bytecode.Module, actionExprs []*state.ActionProgram, f st
 			}
 		}
 		if ri.Action >= 0 {
-			r.Act = vm.actionExprs[ri.Action].Eval
+			r.SetAction(vm.actionExprs[ri.Action])
 		}
 		vm.rules = append(vm.rules, r)
 		if _, twin := vm.byName[r.Name]; !twin { // value-free twins follow the original rules

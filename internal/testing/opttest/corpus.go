@@ -37,6 +37,7 @@ func Corpus() []codegentest.Case {
 		codegentest.EqualUnitsCases()[1],
 		// Captures read only as text that call string rules: the typed parser holds the ranges of their matches.
 		codegentest.Case{Name: "text captures", Src: codegentest.TextCaptures, Inputs: codegentest.TextCaptureInputs},
+		codegentest.Case{Name: "capture actions", Src: captureActions, Inputs: []string{"", "ab;", "ab! cd;", "? ?cd", "=a+b", "abc; de; ?x =a+b+c", "ab", "a;\xff"}},
 		codegentest.Case{Name: "capture frames", Src: captureFrames, Inputs: []string{"", "a=1;", "a=1+2*3; b=(1+2)*c,d,e;", "x=1;", "a=1+;b=2;", "a=((1);c=d;", "a=b,c", "日=1;", "a=1;\xff", "𝄞=1; a=b,c;"}},
 	)
 	return cases
@@ -46,6 +47,24 @@ func Corpus() []codegentest.Case {
 // and beyond ASCII, so that each is a class match of its own.
 const classForms = `rule main = (t / -" ")* $$
 rule t = [a-c] [0-9_] [^a-z0-9 ] [a-cf-hé日-本]
+`
+
+// captureActions is a grammar whose rule actions return one of their captures (=> $x): a node, a value
+// that travels boxed and is boxed again with the range of the action's input, and an absent capture;
+// the whole-rule action of its Operators Rule reads $value, which is not a capture, and stays evaluated.
+const captureActions = `rule main = (i:item -" "*)* $$
+rule item = sized / bang / query / sum
+rule sized = n:size ";" => $n
+rule bang = w:word "!" => $w
+rule query = "?" o:opt => $o
+rule sum = "=" e:expr => $e
+rule size = w:word => len($w)
+rule opt = x:word? => $x
+rule expr = #operators {
+    operand word
+    level { infix left "+" }
+} => $value
+rule word = [a-z]+ #atomic
 `
 
 // captureFrames is a grammar whose rules keep captures where a parse backtracks over them: in

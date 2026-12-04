@@ -48,6 +48,20 @@ func (t *ActionProgram) Eval(c *EvalCtx) (any, error) {
 	return v, err
 }
 
+// capturedSlot reports whether t only returns the capture in a slot of the frame, with its box
+// opened (TCap, then TRet of its register), and returns the slot. Such a program counts nothing,
+// makes nothing and cannot fail.
+func (t *ActionProgram) capturedSlot() (int32, bool) {
+	if len(t.Code) != 2 {
+		return 0, false
+	}
+	c, r := t.Code[0], t.Code[1]
+	if c.Op != TCap || r.Op != TRet || r.A != c.Dst || c.A < 0 {
+		return 0, false
+	}
+	return c.A, true
+}
+
 func b2i(b bool) int {
 	if b {
 		return 1

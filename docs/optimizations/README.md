@@ -48,6 +48,7 @@ A backend cell is `✓` where the mechanism acts on every parser of the backend,
 | [A260](mechanisms/A260-typed-list-slabs.md) | Typed List Slabs | Typed Go output | — | — | — | — | — | ✓ | — | `typed-list-slabs` |
 | [A270](mechanisms/A270-shared-empty-capture-frame.md) | Shared Empty Capture Frame | Scopes without captures | Partial | Partial | Partial | Partial | Partial | Partial | Partial | `empty-scopes` |
 | [A280](mechanisms/A280-typed-chunk-growth.md) | Typed Chunk Growth | Typed Go output | — | — | — | — | — | ✓ | — | `typed-chunk-growth` |
+| [A310](mechanisms/A310-direct-capture-actions.md) | Direct Capture Actions | Rule actions that return one of their captures | ✓ | ✓ | ✓ | — | — | — | — | `sxir_reference_action_direct` (reference) |
 | [E060](mechanisms/E060-concat-input-fusion.md) | Concat Input Fusion | Eligible inputs of concat | Partial | Partial | Partial | Partial | Partial | Partial | Partial | `concat-fusion` |
 | [G010](mechanisms/G010-generated-helper-sharing.md) | Generated Helper Sharing | Generated parsers with exactly equal bodies | — | — | — | Partial | Partial | Partial | Partial | `method-sharing` |
 | [G020](mechanisms/G020-lazy-backend-preparation.md) | Lazy Backend Preparation | The engine's recognizer and VM setup on first use | Partial | Partial | Partial | — | — | — | — | none yet |
@@ -140,6 +141,7 @@ A reference control is a build tag that builds the parser without the mechanism,
 | `sxir_reference_node_frames` | A080 | Go Node, Go recognizer | [092](logs/092-reuse-generated-node-capture-scratch.md) |
 | `sxir_reference_document_vm_values` | A100 | recursive VM, iterative VM | [086](logs/086-reuse-document-vm-values.md) |
 | `sxir_reference_scratch_pools` | A160 | closure, recursive VM, iterative VM, Go Node, Go recognizer, typed Go | [057](logs/057-pooling-the-scratch-memory-of-whole-input-parses.md) |
+| `sxir_reference_action_direct` | A310 | closure, recursive VM, iterative VM | [178](logs/178-direct-capture-actions.md) |
 | `sxir_reference_stream_frames` | A200 | closure, recursive VM, iterative VM | [085](logs/085-reuse-stream-capture-frames.md) |
 | `sxir_reference_stream_text` | A210 | closure, recursive VM, iterative VM | [088](logs/088-share-bounded-stream-text-snapshots.md) |
 | `sxir_reference_stream_prefix` | A220 | closure, recursive VM, iterative VM | [089](logs/089-isolate-stream-prefixes-and-batch-scratch-cleanup.md) |
