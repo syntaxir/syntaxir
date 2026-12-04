@@ -64,7 +64,7 @@ func shortEntries(w *workload) []shortEntry {
 		es = append(es, shortEntry{"ParseValue", w.ast})
 	}
 	if w.rec != nil {
-		es = append(es, shortEntry{"Recognize", w.rec})
+		es = append(es, shortEntry{"Recognize", func(s string) error { return w.rec(s) }})
 	}
 	if w.std != nil {
 		es = append(es, shortEntry{w.stdName, w.std})
