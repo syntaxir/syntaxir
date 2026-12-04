@@ -117,6 +117,11 @@ on the reference machine replaces them.
   point, a grammar) once in every arm, each run a fresh process, with the order of the arms rotated by round and unit, so
   that drift of the machine falls on every arm alike. `-rounds` sets the rounds: 10 by default, at least 20 for a
   landing claim.
+- **Rounds of the board.** The board's parts (Go, generation, TypeScript and wedge) run with `-continuation`, which
+  decides the rounds of every value instead of a fixed `-rounds`: at least 6 interleaved rounds, with the control arm
+  kept, and more, up to 20, while the 95% interval of the value's median is wider than 1% of the median, its A/A ratio
+  is more than 1.5% from 1, or its interval overlaps that of a ranked neighbour that the A/A rule does not already tie.
+  Each value states the rounds it took, and the provenance records the rule.
 - **Statistics.** A row reports the median of its runs and the distribution-free 95% confidence interval of the median
   (order statistics, as benchstat computes it). A/B rows report the ratio head/base, the 95% interval of the ratio
   (the shift of log times that inverts the Mann-Whitney test) and the Mann-Whitney p-value. The results are in the
