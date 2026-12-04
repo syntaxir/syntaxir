@@ -13,10 +13,11 @@ its file:
 
 - The load rejects a Flow body that names a register outside its frame or reads a register as a
   type that it does not hold there.
-- The decoder gives a register a slot in a bank only for a type that the register holds, numbering
-  the slots of each bank from zero to the bank's count for the body. It finds the slot of each
-  operand by a checked index and stops with an internal error if an operand would name a register
-  with no slot of its type, so a module that a compiler built with such a body stops at decoding.
+- The decoder first checks that each instruction has the registers of its operation and that each
+  register is within the frame. It gives a register a slot in a bank only for a type that the
+  register holds, numbering the slots of each bank from zero to the bank's count for the body, and
+  stops with an internal error if an operand would name a register with no slot of its type. So a
+  module that a compiler built with a body that a load would reject stops at decoding.
 - A run of the body takes a file of that many slots of each bank before its first instruction.
 
 The interpreters now index the slots of the register files without the check. Indexes of the
@@ -30,17 +31,20 @@ the VM is built, not by a setting of a compiled module.
 
 ```sh
 go test -run 'TestCompiledRegisterOutOfRangeRejected' ./internal/runtime/engine
+go test -run 'TestDecodeRegisterCounts' ./internal/runtime/vm
 go test -race -gcflags=all=-d=checkptr ./internal/runtime/vm
 go test -race -gcflags=all=-d=checkptr -tags sxir_reference_vm_unchecked_registers ./internal/runtime/vm
 go build -gcflags='syntaxir.dev/sxir/internal/runtime/vm=-d=ssa/check_bce/debug=1' ./internal/runtime/vm
 hack/test-reference-tags.sh sxir_reference_vm_unchecked_registers
 ```
 
-The first command loads modules whose main body names an argument or a destination past its frame
-or below -1, has a frame smaller than its registers, or reads a node from a register of integers,
-and expects a load error and no parse. The next two run the VM tests with the race detector and the
-pointer checks of unsafe arithmetic in both builds. The fourth lists the bounds checks that the
-compiler keeps, and the last compares the transcripts of the witnesses of both builds.
+The first command loads modules whose main body names an argument or a destination past its frame or
+below -1, has a frame smaller than its registers, or reads a node from a register of integers, and
+expects a load error and no parse. The second decodes bodies with registers that are not those of
+their operations or outside the frame, and expects the decoder to stop. The next two run the VM
+tests with the race detector and the pointer checks of unsafe arithmetic in both builds. The fifth
+lists the bounds checks that the compiler keeps, and the last compares the transcripts of the
+witnesses of both builds.
 
 ## Axes Measured
 
