@@ -63,15 +63,15 @@ func TestTrainLandDeletesTheLandedBranches(t *testing.T) {
 		return err == nil
 	}
 
-	la := lane("a", "feat/a", "docs/a.md")
+	la := lane("a", "feat/a", "a.txt")
 	// Lane b pushed an older attempt that never landed, then the branch that lands.
-	lb := lane("b", "feat/b-old", "docs/old.md")
+	lb := lane("b", "feat/b-old", "old.txt")
 	mustRun(t, lb, env, "git", "checkout", "-q", "-b", "feat/b", "origin/main")
-	commit(t, lb, env, "docs/b.md")
+	commit(t, lb, env, "b.txt")
 	mustRun(t, lb, env, "bash", filepath.Join(lb, ".agents", "scripts", "push-branch.sh"))
-	lc := lane("c", "feat/c", "docs/c.md")
+	lc := lane("c", "feat/c", "c.txt")
 	write(t, filepath.Join(lc, "notes.txt"), "untracked", 0o644)
-	lane("d", "feat/d", "docs/d.md")
+	lane("d", "feat/d", "d.txt")
 
 	if got := mustRun(t, w, env, "cat", filepath.Join(state, "pushed", "b")); !strings.Contains(got, "feat/b-old ") || !strings.Contains(got, "feat/b ") {
 		t.Fatalf("push-branch.sh did not record the branches of lane b:\n%s", got)
@@ -120,7 +120,7 @@ func TestTrainLandDeletesTheLandedBranches(t *testing.T) {
 		t.Errorf("lane d, which is not in the train, was touched\n%s", out)
 	}
 	// main holds the landed commits.
-	if got := mustRun(t, w, env, "git", "--git-dir", remote, "log", "--format=%s", "main"); strings.Count(got, "Add docs/") != 3 {
+	if got := mustRun(t, w, env, "git", "--git-dir", remote, "log", "--format=%s", "main"); strings.Count(got, "Add ") != 3 {
 		t.Errorf("main does not hold the three landed commits:\n%s", got)
 	}
 }
