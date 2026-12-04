@@ -160,7 +160,7 @@ func TestBoardWords(t *testing.T) {
 			}
 		}
 	}
-	for _, w := range []string{"single run", "from single runs", "exact", "polynomial, degree 2.0", "undetermined", "exponential", "6 rounds</span>", "20 rounds</span>", "of 20 rounds", "The other tools face the same input."} {
+	for _, w := range []string{"single run", "from single runs", "exact", "polynomial, degree 2.0", "undetermined", "exponential", "6 rounds</span>", "20 rounds</span>", "of 20 rounds", "The other tools face the same input.", "a parse of at most " + singleAbove, "longer than " + singleAbove} {
 		if !strings.Contains(both, w) {
 			t.Errorf("the pages do not show %q", w)
 		}
