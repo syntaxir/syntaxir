@@ -156,8 +156,8 @@ no separate action-free grammar is written.
 
 Page-wide controls filter and group the entrants by any badge and distinguish them in the charts by any badge; they
 stay reachable from anywhere on the page and state what is ranked together. The page opens grouped by output class.
-Filters hide rows; they never change ranks, ties or comparisons, which the board data computes over every entrant of
-a class (Decision 9).
+Filters hide rows; they never change ranks, ties or comparisons, which the board data computes over the headline
+entrants of a class (Decision 5), whatever the filters show (Decision 9); labelled variants appear unranked beside them.
 
 Variations are defined by the board's own table of configurations, not by a tool's self-description, and each
 entrant's configuration and version are published with it.
@@ -176,7 +176,7 @@ The board page has these sections, in this order.
 |:--|:--|:--|:--|
 | Run | Which run are these numbers from? | The board version (its board commit), date, SyntaxIR commit, machine, toolchain, method (rounds, interval, A/A noise) and settings | Links to the board commit, its raw results and the method |
 | Who is fastest? | Among parsers that produce the same output, who parses fastest, and with how much memory? | For one chosen grammar and input size: one card per output class, each with throughput bars (MB/s, higher is faster) on one shared linear axis from 0; a scatter of throughput against allocated bytes, both absolute, log–log | Per class: throughput, time per parse with its 95% interval, the comparison with the class's fastest as text, allocated bytes, allocations |
-| Which other tools can we compare, and on what? | Where is a comparison possible today? | A grammar-by-tool matrix with these states: equivalent grammar; not yet measured (waiting for publication, Decision 10); grammar not written yet; no equivalent grammar | How a new grammar is made fair (Decision 6) |
+| Which other tools can we compare, and on what? | Where is a comparison possible today? | A grammar-by-tool matrix with these states: equivalent grammar; measured, equivalence not checked (the existing wedge grammars until they pass Decision 6); not yet measured (waiting for publication, Decision 10); grammar not written yet; no equivalent grammar | How a new grammar is made fair (Decision 6) |
 | Does it stay fast as files get bigger? | On ordinary input, does throughput hold as the input grows? | One card per grammar, all entrants with an equivalent grammar overlaid: throughput against input size, log axes; a marker where an entrant was stopped or killed; under each chart, in words, what doubling the input costs ("2× input → 2.0× time") with a verdict, proportional or grows faster | Fitted slopes per grammar and entrant for time, allocated bytes and peak memory; the input shape of each grammar and the source, licence and hash of real inputs |
 | Can a hostile input blow it up, and does it stop safely? | Summary of the hostile-inputs page | Per tool, the hostile cases by growth class and by outcome (Decision 4) | A link to the hostile-inputs page |
 | Does SyntaxIR keep its own promise? | Summary of the promise section | The number of controls that hold their predicted class | A link to the promise section of the hostile-inputs page |
@@ -234,10 +234,12 @@ marker below, never a number from elsewhere.
 3. **Safe defaults.** The headline value of each SyntaxIR entrant is the default configuration: compute limits on,
    spans on, the default position unit. Faster configurations (limits off, Bytes, other profiles) appear only as
    labelled variants.
-4. **Ranking within an output class.** Ranks and the comparison with the fastest are computed only among entrants of
-   one output class on the same grammar and input. A standard-library parser
-   whose output differs from its class (no positions, tokens instead of a tree) is shown in that class as a reference
-   row with no rank number, and its badge says what it leaves out.
+4. **Ranking within an output class.** Ranks and the comparison with the fastest are computed only among the headline
+   entrants of one output class on the same grammar and input: SyntaxIR's default configurations and the other tools'
+   entrants. A labelled variant is shown beside them with its comparison with the fastest and no rank number, so a
+   non-default build never takes a rank. A standard-library parser whose output differs from its class (no positions,
+   tokens instead of a tree) is shown in that class as a reference row with no rank number, and its badge says what it
+   leaves out.
 5. **Ties within the noise.** A difference inside the A/A spread of either row is shown as a tie.
 6. **Equivalent grammars.** Another tool appears on a grammar only with a grammar of its own that meets Decision 6.
    Where it has none, the view lists it with one of the explicit markers: "no equivalent grammar" or "grammar not
@@ -416,12 +418,11 @@ flowchart LR
   nothing for it; it never rewrites the branch.
 - **Pin.** For the board, the main repository holds only the code that draws the pages and the pin. `pin` writes
   `site/benchmarks.json`, which names the repository, the board commit by its full 40-digit hexadecimal SHA-1 and the
-  SHA-256 of that commit's manifest,
-  copies the commit's `figures.json` to `site/figures.json`, the figures that the prose of the documents quotes, so
-  that the site tests check every quote offline, and updates the quoted figures, in one commit. The copy is not a data
-  source for the board. The main repository holds no measurement data. Publication can run `pin` against a SyntaxIR
-  checkout in the same step, so that publishing a capture also prepares its pin commit, which is then reviewed and
-  landed like any other commit of the main repository.
+  SHA-256 of that commit's manifest, copies the commit's `figures.json` to `site/figures.json`, the figures that the
+  prose of the documents quotes, so that the site tests check every quote offline, and updates the quoted figures, in
+  one commit. The copy is not a data source for the board. The main repository holds no measurement data.
+  Publication can run `pin` against a SyntaxIR checkout in the same step, so that publishing a capture also prepares
+  its pin commit, which is then reviewed and landed like any other commit of the main repository.
 - **Site build.** A build downloads `manifest.json` of the pinned commit and checks it against the pinned digest. It
   refuses a manifest that lists an absolute path, a path with a `..` element or the same path twice, or that lacks
   `board.json`, `RESULTS.md` or `figures.json`. It then downloads from that commit exactly the paths the manifest
@@ -467,7 +468,9 @@ targets in the Credibility column of [Strategy](../../strategy.md), and the owne
 
 The first board includes the existing wedge benchmarks, measured again with the existing harness since no wedge numbers
 are released yet; that is the extent of other tools' results before the publication condition. Every new result of
-another tool waits for it.
+another tool waits for it. The wedge rows carry their actual equivalence state: until a wedge grammar passes the checks
+of Decision 6, its cell of the coverage matrix and its rows say "equivalence not checked", and the board does not
+present them as equivalent grammars.
 
 ### 11. Versioning and Retention
 
