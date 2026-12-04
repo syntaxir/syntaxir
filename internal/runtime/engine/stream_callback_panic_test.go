@@ -5,8 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"maps"
-	"slices"
 	"strings"
 	"testing"
 
@@ -14,7 +12,6 @@ import (
 	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/internal/testing/statetest"
-	"syntaxir.dev/sxir/pkg/bytecode"
 	"syntaxir.dev/sxir/pkg/runtime/input"
 	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
 )
@@ -209,37 +206,14 @@ func TestStreamKeepsCallerBufferedReader(t *testing.T) {
 	}
 }
 
-// corruptVMLiteral points the literal of every literal instruction of the Flow and stream bodies of the module
-// of prog past the string table, bypassing the saved-module validator, so the VM faults when it runs
-// one. It returns a function that restores the instructions.
+// corruptVMLiteral makes every literal instruction of the VM programs of prog name a literal past the
+// string table, bypassing the saved-module validator, so the VM faults when it runs one
+// (Program.DamageVMLiterals). It returns a function that restores the instructions.
 func corruptVMLiteral(t *testing.T, prog *Program) (restore func()) {
 	t.Helper()
-	m := prog.Module()
-	var undo []func()
-	for _, f := range append(slices.Collect(maps.Values(m.Streams)), slices.Collect(maps.Values(m.Flows))...) {
-		if f == nil {
-			continue
-		}
-		for i, in := range f.Code {
-			switch x := in.Imm.(type) {
-			case bytecode.FlowLitOf:
-				x.Str = len(m.Strings)
-				f.Code[i].Imm = x
-			case bytecode.FlowLitNodeOf:
-				x.Lit.Str = len(m.Strings)
-				f.Code[i].Imm = x
-			default:
-				continue
-			}
-			undo = append(undo, func() { f.Code[i] = in })
-		}
+	restore, err := prog.DamageVMLiterals()
+	if err != nil {
+		t.Fatal(err)
 	}
-	if len(undo) == 0 {
-		t.Fatal("module has no literal instruction")
-	}
-	return func() {
-		for _, u := range undo {
-			u()
-		}
-	}
+	return restore
 }

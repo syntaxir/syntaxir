@@ -2,8 +2,6 @@ package vm
 
 import (
 	"fmt"
-	"slices"
-	"unsafe"
 
 	"syntaxir.dev/sxir/internal/runtime/nodes"
 	"syntaxir.dev/sxir/internal/runtime/program"
@@ -13,392 +11,277 @@ import (
 	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
-// flowBody returns the body of rule r run from its Flow form f (bytecode.Flow) with the recursive
-// model: each call of a rule is a host call of the parser, and a rule called directly is called
-// plainly.
-func flowBody(vm *Program, f *bytecode.Flow) func(p *state.Parser, min int) (*value.Node, bool) {
-	return func(p *state.Parser, min int) (*value.Node, bool) { return execFlow(vm, p, f) }
+// flowBody returns the body of rule r run from its decoded Flow body xf with the recursive model:
+// each call of a rule is a host call of the parser, and a rule called directly is called plainly.
+func flowBody(vm *Program, xf *xflow) func(p *state.Parser, min int) (*value.Node, bool) {
+	return func(p *state.Parser, min int) (*value.Node, bool) { return execFlow(vm, p, xf) }
 }
 
-// execFlow runs the Flow body f in p with the recursive model.
-func execFlow(vm *Program, p *state.Parser, f *bytecode.Flow) (*value.Node, bool) {
+// execFlow runs the decoded Flow body xf in p with the recursive model.
+func execFlow(vm *Program, p *state.Parser, xf *xflow) (*value.Node, bool) {
 	regs := &machineOf(p).regs
 	mark := regs.mark()
-	fr := flowRun{f: f, regs: regs.push(f.Regs)}
+	fr := flowRun{xf: xf}
+	regs.push(&fr, xf)
 	for {
 		if !vm.runFlow(p, &fr) {
-			regs.release(mark)
-			return fr.v, fr.ok
+			regs.release(&mark)
+			return fr.res, fr.ok
 		}
 		x := fr.call()
 		var v *value.Node
 		var ok bool
-		switch r := vm.rules[x.Rule]; {
-		case vm.direct[x.Rule]:
-			v, ok = p.CallPlain(r, x.Level)
-		case x.Left && vm.inlined:
-			v, ok = p.LeftAnswer(r)
-		case vm.step[x.Rule] && x.Level == 0:
-			v, ok = p.StepCall(r)
+		switch rule := int(x.x[0]); {
+		case vm.direct[rule]:
+			v, ok = p.CallPlain(vm.rules[rule], int(x.x[1]))
+		case x.flag && vm.inlined:
+			v, ok = p.LeftAnswer(vm.rules[rule])
+		case vm.step[rule] && x.x[1] == 0:
+			v, ok = p.StepCall(vm.rules[rule])
 		default:
-			v, ok = p.Call(r, x.Level)
+			v, ok = p.Call(vm.rules[rule], int(x.x[1]))
 		}
 		fr.resume(v, ok)
 	}
 }
 
-// regStack holds the register files of the Flow bodies that a VM runs, in either model, one above the
-// other as the calls nest, so that a call takes its registers without allocating them. It is a list of
-// chunks that never move: a register file stays where it is while the calls it makes push theirs.
-type regStack struct {
-	chunks [][]any
-	cur    int // the chunk the next file is taken from
-	top    int // the first free register of the chunk cur
-	high   int // the registers of the chunk cur from top below high may hold values (clearInactive)
-	steps  stepStack
-}
-
-// regMark is the top of a regStack, which release returns to.
-type regMark struct{ cur, top, stepCur, stepTop int }
-
-// MinRegChunk is the least number of registers of a chunk of a regStack. The first chunk, which a
-// Document keeps between parses, holds at most MinRegChunk registers or the registers of the largest
-// Flow body of the module, whichever is more.
-const MinRegChunk = 1024
-
-func (s *regStack) mark() regMark { return regMark{s.cur, s.top, s.steps.cur, s.steps.top} }
-
-// push returns a register file of n registers above the files in use. The registers hold what the
-// last files there held: a body reads no register before it writes it (bytecode.Flow.Unassigned).
-func (s *regStack) push(n int) []any {
-	if len(s.chunks) == 0 || s.top+n > len(s.chunks[s.cur]) {
-		if len(s.chunks) > 0 {
-			s.cur++
-		}
-		for s.cur < len(s.chunks) && len(s.chunks[s.cur]) < n {
-			s.chunks = slices.Delete(s.chunks, s.cur, s.cur+1) // too small for this file
-		}
-		if s.cur == len(s.chunks) {
-			s.chunks = append(s.chunks, make([]any, max(n, MinRegChunk)))
-		}
-		s.top, s.high = 0, len(s.chunks[s.cur]) // a chunk taken again may hold the values of earlier files
-	}
-	regs := s.chunks[s.cur][s.top : s.top+n : s.top+n]
-	s.top += n
-	s.high = max(s.high, s.top)
-	return regs
-}
-
-// release returns the stack to the mark m, taken before the files above it were pushed.
-func (s *regStack) release(m regMark) {
-	if m.cur != s.cur {
-		s.high = len(s.chunks[m.cur]) // the files of chunk m.cur above m.top are unknown
-	}
-	s.cur, s.top = m.cur, m.top
-	s.steps.cur, s.steps.top = m.stepCur, m.stepTop
-}
-
-// clearInactive clears the registers above the files in use, so that they keep no value of a
-// finished call alive, and lets go of the chunks above the chunk in use.
-func (s *regStack) clearInactive() {
-	if len(s.chunks) == 0 {
-		return
-	}
-	clear(s.chunks[s.cur][s.top:s.high])
-	s.high = s.top
-	clear(s.chunks[s.cur+1:])
-	s.chunks = s.chunks[:s.cur+1]
-}
-
-// drop empties the stack for the next parse. It keeps the first chunk, cleared so that it keeps no
-// value alive, and lets the others go, so that a parse whose calls nested deeply leaves no large
-// stack behind.
-func (s *regStack) drop() {
-	if len(s.chunks) > 0 {
-		clear(s.chunks[0])
-		clear(s.chunks[1:])
-		s.chunks = s.chunks[:1]
-	}
-	s.cur, s.top, s.high = 0, 0, 0
-	s.steps.drop()
-}
-
-// bytes returns the bytes the stack holds.
-func (s *regStack) bytes() uint64 {
-	var n int
-	for _, c := range s.chunks {
-		n += len(c)
-	}
-	return uint64(n)*uint64(unsafe.Sizeof(any(nil))) + s.steps.bytes()
-}
-
-// stepStack holds the positions of the last steps (bytecode.FlowStep) of the loops of the running
-// Flow bodies that step, beside their register files, as ints, so that a step stores its position
-// without allocating it. A body takes a file of len(regs) positions, indexed by register, at its
-// first step; a file is a part of a chunk that never moves, as in regStack.
-type stepStack struct {
-	chunks [][]int
-	cur    int // the chunk the next file is taken from
-	top    int // the first free position of the chunk cur
-}
-
-// push returns a file of n positions above the files in use.
-func (s *stepStack) push(n int) []int {
-	if len(s.chunks) == 0 || s.top+n > len(s.chunks[s.cur]) {
-		if len(s.chunks) > 0 {
-			s.cur++
-		}
-		for s.cur < len(s.chunks) && len(s.chunks[s.cur]) < n {
-			s.chunks = slices.Delete(s.chunks, s.cur, s.cur+1) // too small for this file
-		}
-		if s.cur == len(s.chunks) {
-			s.chunks = append(s.chunks, make([]int, max(n, MinRegChunk)))
-		}
-		s.top = 0
-	}
-	f := s.chunks[s.cur][s.top : s.top+n : s.top+n]
-	s.top += n
-	return f
-}
-
-// drop empties the stack for the next parse, keeping its first chunk.
-func (s *stepStack) drop() {
-	if len(s.chunks) > 0 {
-		clear(s.chunks[1:])
-		s.chunks = s.chunks[:1]
-	}
-	s.cur, s.top = 0, 0
-}
-
-// bytes returns the bytes the stack holds.
-func (s *stepStack) bytes() uint64 {
-	var n int
-	for _, c := range s.chunks {
-		n += len(c)
-	}
-	return uint64(n) * uint64(unsafe.Sizeof(0))
-}
-
-// flowRun is a run of a Flow body: its registers and the instruction it is at. A run that reaches a
-// CALL suspends there, so that a driver can run the call (with host recursion in the recursive
-// model, as a frame of its own in the iterative model) and resume it with the result. When the body
-// returns, v and ok hold its result.
+// flowRun is a run of a decoded Flow body: its register file, a file of slots in each bank the
+// body uses (regFiles), and the instruction it is at. A run that reaches a CALL suspends there, so
+// that a driver can run the call (with host recursion in the recursive model, as a frame of its own
+// in the iterative model) and resume it with the result. When the body returns, res and ok hold its
+// result.
 type flowRun struct {
-	f    *bytecode.Flow
-	regs []any
-	// steps holds, by register, the position of the last step of each loop of the body that has
-	// stepped, from the run's first step on (stepStack); nil before it.
-	steps []int
-	pc    int
-	v     *value.Node
-	ok    bool
+	xf  *xflow
+	w   []int
+	n   []*value.Node
+	v   [][]*value.Node
+	t   []string
+	m   []state.Mark
+	x   []state.ExpMark
+	e   [][]state.ExpID
+	f   []*state.Frame
+	y   []*value.SyntaxError
+	u   []*state.RunState
+	pc  int
+	res *value.Node
+	ok  bool
 }
 
-// call returns the immediate of the CALL or CALLJUMP that fr is suspended at.
-func (fr *flowRun) call() bytecode.FlowCallOf {
-	return fr.f.Code[fr.pc].Imm.(bytecode.FlowCallOf)
-}
+// call returns the CALL or CALLJUMP that fr is suspended at.
+func (fr *flowRun) call() *xins { return &fr.xf.code[fr.pc] }
 
 // resume stores the result of the CALL or CALLJUMP that fr is suspended at and continues after it,
 // or at the target of a CALLJUMP whose call failed.
 func (fr *flowRun) resume(v *value.Node, ok bool) {
-	in := &fr.f.Code[fr.pc]
-	fr.set(in.Dst[0], v)
-	fr.set(in.Dst[1], ok)
-	if !ok && in.Op == bytecode.FlowCallJump {
-		fr.pc = in.Target
+	in := &fr.xf.code[fr.pc]
+	fr.n[in.r[0]] = v
+	fr.w[in.r[1]] = b2i(ok)
+	if !ok && in.op == bytecode.FlowCallJump {
+		fr.pc = int(in.target)
 		return
 	}
 	fr.pc++
 }
 
-func (fr *flowRun) set(d int, v any) {
-	if d >= 0 {
-		fr.regs[d] = v
-	}
-}
-
-// runFlow runs the Flow body of fr on the parser p until it returns, with its result in fr, or
-// reaches a CALL, which it reports. Each operation calls the parser's primitive that the Go form
+// runFlow runs the decoded Flow body of fr on the parser p until it returns, with its result in fr,
+// or reaches a CALL, which it reports. Each operation calls the parser's primitive that the Go form
 // of the same operation calls, so that results and charges agree.
 func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
-	f, regs := fr.f, fr.regs
-	for pc := fr.pc; pc < len(f.Code); {
-		in := &f.Code[pc]
+	code := fr.xf.code
+	w, n, vs, t, m, xm, e, f := fr.w, fr.n, fr.v, fr.t, fr.m, fr.x, fr.e, fr.f
+	for pc := fr.pc; ; {
+		in := &code[pc]
 		pc++
-		switch in.Op {
-		case bytecode.FlowConst:
-			fr.set(in.Dst[0], in.Imm)
-		case bytecode.FlowMove:
-			fr.set(in.Dst[0], regs[in.Args[0]])
+		r := &in.r
+		switch in.op {
+		case opConstW:
+			w[r[0]] = in.k
+		case opNop:
+		case opMoveW:
+			w[r[0]] = w[r[1]]
+		case opMoveN:
+			n[r[0]] = n[r[1]]
+		case opMoveV:
+			vs[r[0]] = vs[r[1]]
+		case opMoveT:
+			t[r[0]] = t[r[1]]
+		case opMoveM:
+			m[r[0]] = m[r[1]]
+		case opMoveX:
+			xm[r[0]] = xm[r[1]]
+		case opMoveE:
+			e[r[0]] = e[r[1]]
+		case opMoveF:
+			f[r[0]] = f[r[1]]
+		case opMoveY:
+			fr.y[r[0]] = fr.y[r[1]]
+		case opMoveU:
+			fr.u[r[0]] = fr.u[r[1]]
+		case opZeroW:
+			w[r[0]] = 0
+		case opZeroN:
+			n[r[0]] = nil
+		case opZeroV:
+			vs[r[0]] = nil
+		case opZeroT:
+			t[r[0]] = ""
+		case opZeroM:
+			m[r[0]] = state.Mark{}
+		case opZeroX:
+			xm[r[0]] = state.ExpMark{}
+		case opZeroE:
+			e[r[0]] = nil
+		case opZeroF:
+			f[r[0]] = nil
+		case opZeroY:
+			fr.y[r[0]] = nil
+		case opZeroU:
+			fr.u[r[0]] = nil
+		case opEqW:
+			w[r[0]] = b2i((w[r[1]] == w[r[2]]) != in.flag)
+		case opEqN:
+			w[r[0]] = b2i((n[r[1]] == n[r[2]]) != in.flag)
+		case opEqT:
+			w[r[0]] = b2i((t[r[1]] == t[r[2]]) != in.flag)
+		case opEqF:
+			w[r[0]] = b2i((f[r[1]] == f[r[2]]) != in.flag)
+		case opEqY:
+			w[r[0]] = b2i((fr.y[r[1]] == fr.y[r[2]]) != in.flag)
+		case opEqU:
+			w[r[0]] = b2i((fr.u[r[1]] == fr.u[r[2]]) != in.flag)
+		case opLtW:
+			w[r[0]] = b2i(w[r[1]] < w[r[2]])
+		case opLeW:
+			w[r[0]] = b2i(w[r[1]] <= w[r[2]])
+		case opTrap:
+			panic(fmt.Sprintf("internal error: vm: %v at an instruction that no path reaches", in.src.Op))
 		case bytecode.FlowNot:
-			fr.set(in.Dst[0], !regs[in.Args[0]].(bool))
+			w[r[0]] = 1 - w[r[1]]
 		case bytecode.FlowPos:
-			fr.set(in.Dst[0], p.Pos)
+			w[r[0]] = p.Pos
 		case bytecode.FlowSetPos:
-			p.Pos = regs[in.Args[0]].(int)
+			p.Pos = w[r[0]]
 		case bytecode.FlowCut:
-			fr.set(in.Dst[0], p.Cut)
+			w[r[0]] = b2i(p.Cut)
 		case bytecode.FlowSetCut:
-			p.Cut = regs[in.Args[0]].(bool)
+			p.Cut = w[r[0]] != 0
 		case bytecode.FlowJump:
-			pc = in.Target
+			pc = int(in.target)
 		case bytecode.FlowJumpFalse:
-			if !regs[in.Args[0]].(bool) {
-				pc = in.Target
+			if w[r[0]] == 0 {
+				pc = int(in.target)
 			}
 		case bytecode.FlowJumpTrue:
-			if regs[in.Args[0]].(bool) {
-				pc = in.Target
+			if w[r[0]] != 0 {
+				pc = int(in.target)
 			}
 		case bytecode.FlowMatchClass:
-			x := in.Imm.(bytecode.FlowClassTestOf)
 			ch, size, ok := p.Peek()
-			fr.set(in.Dst[0], ch)
-			fr.set(in.Dst[1], size)
-			fr.set(in.Dst[2], ok)
-			if !ok || !vm.has(p, int32(x.Class), ch) {
-				expect(p, x.Expect)
-				pc = in.Target
+			w[r[0]], w[r[1]], w[r[2]] = int(ch), size, b2i(ok)
+			if !ok || !vm.has(p, in.x[0], ch) {
+				p.Expect(p.Pos, state.ExpID(in.x[1]))
+				pc = int(in.target)
 			}
 		case bytecode.FlowGuardJump:
-			x := in.Imm.(bytecode.FlowGuardTestOf)
-			if vm.guardFails(p, x.Guard, regs[in.Args[0]].(rune), regs[in.Args[1]].(bool)) {
-				expect(p, x.Expect)
-				pc = in.Target
+			if vm.guardFails(p, in.x[0], in.k, rune(w[r[0]]), w[r[1]] != 0) {
+				p.Expect(p.Pos, state.ExpID(in.x[1]))
+				pc = int(in.target)
 			}
 		case bytecode.FlowGuardLitJump:
-			x := in.Imm.(bytecode.FlowLitGuardTestOf)
-			if litGuardFails(p, x.Guard) {
-				expect(p, x.Expect)
-				pc = in.Target
+			if litGuardFails(p, in.x[0], in.flag, in.k) {
+				p.Expect(p.Pos, state.ExpID(in.x[1]))
+				pc = int(in.target)
 			}
 		case bytecode.FlowTriviaGuardJump:
-			if vm.triviaSkips(p, in.Imm.(bytecode.FlowTriviaOf)) {
-				pc = in.Target
+			if vm.triviaSkips(p, in.src.Imm.(bytecode.FlowTriviaOf)) {
+				pc = int(in.target)
 			}
 		case bytecode.FlowAssertJump:
-			x := in.Imm.(bytecode.FlowAnchorTestOf)
-			if !atAnchor(p, x.Anchor) {
-				expect(p, x.Expect)
-				pc = in.Target
+			if !atAnchor(p, int(in.x[0])) {
+				p.Expect(p.Pos, state.ExpID(in.x[1]))
+				pc = int(in.target)
 			}
 		case bytecode.FlowMatchLitJump:
-			ok := vm.flowMatchLit(p, in.Imm.(bytecode.FlowLitOf))
-			fr.set(in.Dst[0], nil)
-			fr.set(in.Dst[1], ok)
+			ok := vm.flowMatchLit(p, in.x[0], in.x[1], in.flag)
+			w[r[1]] = b2i(ok)
 			if !ok {
-				pc = in.Target
+				pc = int(in.target)
 			}
 		case bytecode.FlowReturn:
-			fr.v, fr.ok = asNode(regs[in.Args[0]]), regs[in.Args[1]].(bool)
-			fr.pc = len(f.Code)
+			fr.res, fr.ok = n[r[0]], w[r[1]] != 0
 			return false
 		case bytecode.FlowReturnOk:
-			fr.v, fr.ok = asNode(regs[in.Args[0]]), true
-			fr.pc = len(f.Code)
+			fr.res, fr.ok = n[r[0]], true
 			return false
 		case bytecode.FlowReturnFail:
-			fr.v, fr.ok = nil, false
-			fr.pc = len(f.Code)
+			fr.res, fr.ok = nil, false
 			return false
 		case bytecode.FlowScanClass:
-			vm.scanClass(p, fr, in, in.Imm.(bytecode.FlowClassTestOf), 0, -1, 0)
+			vm.scanClass(p, w, in, 0, -1, 0)
 		case bytecode.FlowScanClassCount:
-			vm.scanClass(p, fr, in, in.Imm.(bytecode.FlowClassTestOf), regs[in.Args[0]].(int), -1, 0)
+			vm.scanClass(p, w, in, w[r[4]], -1, 0)
 		case bytecode.FlowScanClassAt:
-			x := in.Imm.(bytecode.FlowScanClassOf)
-			vm.scanClass(p, fr, in, x.Test, regs[in.Args[1]].(int), regs[in.Args[0]].(int), x.Site)
+			vm.scanClass(p, w, in, w[r[5]], w[r[4]], int(in.x[2]))
 		case bytecode.FlowMatchClassNode:
-			x := in.Imm.(bytecode.FlowClassTestOf)
 			ch, size, ok := p.Peek()
-			fr.set(in.Dst[0], ch)
-			fr.set(in.Dst[1], size)
-			fr.set(in.Dst[2], ok)
-			if !ok || !vm.has(p, int32(x.Class), ch) {
-				expect(p, x.Expect)
-				pc = in.Target
+			w[r[0]], w[r[1]], w[r[2]] = int(ch), size, b2i(ok)
+			if !ok || !vm.has(p, in.x[0], ch) {
+				p.Expect(p.Pos, state.ExpID(in.x[1]))
+				pc = int(in.target)
 				break
 			}
 			start := p.Pos
-			fr.set(in.Dst[3], start)
+			w[r[3]] = start
 			p.Advance(size)
-			fr.set(in.Dst[4], newTerminal(p, start, p.Text(start, p.Pos)))
+			n[r[4]] = newTerminal(p, start, p.Text(start, p.Pos))
 		case bytecode.FlowMatchLitNode:
-			x := in.Imm.(bytecode.FlowLitNodeOf)
 			start := p.Pos
-			fr.set(in.Dst[0], start)
-			ok := vm.flowMatchLit(p, x.Lit)
-			fr.set(in.Dst[1], nil)
-			fr.set(in.Dst[2], ok)
+			w[r[0]] = start
+			ok := vm.flowMatchLit(p, in.x[0], in.x[1], in.flag)
+			w[r[2]] = b2i(ok)
 			if !ok {
-				pc = in.Target
+				pc = int(in.target)
 				break
 			}
-			fr.set(in.Dst[3], newTerminal(p, start, vm.m.Strings[x.Text]))
+			n[r[3]] = newTerminal(p, start, vm.m.Strings[in.x[2]])
 		case bytecode.FlowMark:
-			fr.set(in.Dst[0], p.Mark())
+			m[r[0]] = p.Mark()
 		case bytecode.FlowReset:
-			p.Reset(regs[in.Args[0]].(state.Mark))
+			p.Reset(m[r[0]])
 		case bytecode.FlowPeek:
 			ch, size, ok := p.Peek()
-			fr.set(in.Dst[0], ch)
-			fr.set(in.Dst[1], size)
-			fr.set(in.Dst[2], ok)
+			w[r[0]], w[r[1]], w[r[2]] = int(ch), size, b2i(ok)
 		case bytecode.FlowGuard:
-			fr.set(in.Dst[0], vm.guardFails(p, in.Imm.(bytecode.FlowGuardOf), regs[in.Args[0]].(rune), regs[in.Args[1]].(bool)))
+			w[r[0]] = b2i(vm.guardFails(p, in.x[0], in.k, rune(w[r[1]]), w[r[2]] != 0))
 		case bytecode.FlowGuardLit:
-			fr.set(in.Dst[0], litGuardFails(p, in.Imm.(bytecode.FlowLitGuardOf)))
+			w[r[0]] = b2i(litGuardFails(p, in.x[0], in.flag, in.k))
 		case bytecode.FlowTriviaGuard:
-			fr.set(in.Dst[0], vm.triviaSkips(p, in.Imm.(bytecode.FlowTriviaOf)))
+			w[r[0]] = b2i(vm.triviaSkips(p, in.src.Imm.(bytecode.FlowTriviaOf)))
 		case bytecode.FlowExpect:
-			p.Expect(regs[in.Args[0]].(int), expID(in.Imm.(bytecode.FlowExpectOf)))
+			p.Expect(w[r[0]], state.ExpID(in.x[0]))
 		case bytecode.FlowCall, bytecode.FlowCallJump:
 			fr.pc = pc - 1
 			return true
 		case bytecode.FlowUnfresh:
-			if n := asNode(regs[in.Args[0]]); n != nil {
-				nodes.D(n).Fresh = false
+			if v := n[r[0]]; v != nil {
+				nodes.D(v).Fresh = false
 			}
 		case bytecode.FlowAdd:
-			fr.set(in.Dst[0], regs[in.Args[0]].(int)+regs[in.Args[1]].(int))
+			w[r[0]] = w[r[1]] + w[r[2]]
 		case bytecode.FlowSub:
-			fr.set(in.Dst[0], regs[in.Args[0]].(int)-regs[in.Args[1]].(int))
-		case bytecode.FlowEq:
-			fr.set(in.Dst[0], flowEqual(regs[in.Args[0]], regs[in.Args[1]]))
-		case bytecode.FlowNe:
-			fr.set(in.Dst[0], !flowEqual(regs[in.Args[0]], regs[in.Args[1]]))
-		case bytecode.FlowLt:
-			fr.set(in.Dst[0], flowInt(regs[in.Args[0]]) < flowInt(regs[in.Args[1]]))
-		case bytecode.FlowLe:
-			fr.set(in.Dst[0], flowInt(regs[in.Args[0]]) <= flowInt(regs[in.Args[1]]))
+			w[r[0]] = w[r[1]] - w[r[2]]
 		case bytecode.FlowStep:
 			// The step of a loop iteration is no event (spec/runtime/parsing.md#compute-units) and
 			// counts nothing: the counter of the machine checks itself at each event it counts. The
 			// step requires the position to have advanced past the one of the loop's last step,
 			// which bounds the loop by the input whatever the limits (bytecode.FlowStep).
-			// The register holds the int that the loop's entry sets, or stepped after a step, which
-			// keeps the position in steps.
-			last, ok := regs[in.Args[0]].(int)
-			if !ok {
-				if regs[in.Args[0]] != stepped || fr.steps == nil {
-					noMeasure(p, pc-1, in.Args[0])
-				}
-				last = fr.steps[in.Args[0]]
+			if last := w[r[1]]; p.Pos <= last {
+				noProgress(p, int(fr.xf.srcPC(pc-1)), last)
 			}
-			if p.Pos <= last {
-				noProgress(p, pc-1, last)
-			}
-			if d := in.Dst[0]; d >= 0 {
-				if fr.steps == nil {
-					fr.steps = machineOf(p).regs.steps.push(len(regs))
-				}
-				fr.steps[d] = p.Pos
-				regs[d] = stepped
-			}
+			w[r[0]] = p.Pos
 		case bytecode.FlowSilent:
 			// Enters or leaves a lookahead that records no expectations (flow.silent).
-			x := in.Imm.(bytecode.FlowSilenceOf)
+			x := in.src.Imm.(bytecode.FlowSilenceOf)
 			if x.Delta > 0 {
 				p.Silent++
 				p.LookBegin(x.Site)
@@ -407,115 +290,106 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 				p.Silent--
 			}
 		case bytecode.FlowAdvance:
-			p.Advance(regs[in.Args[0]].(int))
+			p.Advance(w[r[0]])
 		case bytecode.FlowInClass:
-			fr.set(in.Dst[0], vm.has(p, int32(in.Imm.(int)), regs[in.Args[0]].(rune)))
+			w[r[0]] = b2i(vm.has(p, int32(in.k), rune(w[r[1]])))
 		case bytecode.FlowAtAnchor:
-			fr.set(in.Dst[0], atAnchor(p, in.Imm.(int)))
+			w[r[0]] = b2i(atAnchor(p, in.k))
 		case bytecode.FlowMatchLit:
-			fr.set(in.Dst[0], nil)
-			fr.set(in.Dst[1], vm.flowMatchLit(p, in.Imm.(bytecode.FlowLitOf)))
+			w[r[1]] = b2i(vm.flowMatchLit(p, in.x[0], in.x[1], in.flag))
 		case bytecode.FlowIsolate:
-			fr.set(in.Dst[0], p.Isolate(p.Pos))
+			xm[r[0]] = p.Isolate(p.Pos)
 		case bytecode.FlowUnisolate:
-			far, inner := p.Unisolate(regs[in.Args[0]].(state.ExpMark))
-			fr.set(in.Dst[0], far)
-			fr.set(in.Dst[1], inner)
+			w[r[0]], e[r[1]] = p.Unisolate(xm[r[2]])
 		case bytecode.FlowMergeExpected:
-			exps, _ := regs[in.Args[1]].([]state.ExpID)
-			p.MergeExpected(regs[in.Args[0]].(int), exps)
+			p.MergeExpected(w[r[0]], e[r[1]])
 		case bytecode.FlowMergeRenamed:
-			exps, _ := regs[in.Args[1]].([]state.ExpID)
-			p.MergeExpected(regs[in.Args[0]].(int), state.RenamedExpected(p, exps, expID(in.Imm.(bytecode.FlowExpectOf))))
+			p.MergeExpected(w[r[0]], state.RenamedExpected(p, e[r[1]], state.ExpID(in.x[0])))
 		case bytecode.FlowNewTerminal:
-			text, _ := regs[in.Args[1]].(string)
-			fr.set(in.Dst[0], newTerminal(p, regs[in.Args[0]].(int), text))
+			n[r[0]] = newTerminal(p, w[r[1]], t[r[2]])
 		case bytecode.FlowNewSeq, bytecode.FlowNewList:
 			kind := valueimpl.SeqKind
-			if in.Op == bytecode.FlowNewList {
+			if in.op == bytecode.FlowNewList {
 				kind = valueimpl.ListKind
 			}
-			nd := nodes.Data{Kind: kind, Start: int32(regs[in.Args[0]].(int)), End: int32(p.Pos), Fresh: true}
-			nd.InitElems(flowVals(regs[in.Args[1]]))
-			fr.set(in.Dst[0], p.NewNode(nd))
+			nd := nodes.Data{Kind: kind, Start: int32(w[r[1]]), End: int32(p.Pos), Fresh: true}
+			nd.InitElems(vs[r[2]])
+			n[r[0]] = p.NewNode(nd)
 		case bytecode.FlowNewVals:
-			fr.set(in.Dst[0], p.Nodes(in.Imm.(int))[:0])
+			vs[r[0]] = p.Nodes(in.k)[:0]
 		case bytecode.FlowAppend:
-			fr.set(in.Dst[0], append(flowVals(regs[in.Args[0]]), asNode(regs[in.Args[1]])))
+			vs[r[0]] = append(vs[r[1]], n[r[2]])
 		case bytecode.FlowSpread:
-			fr.set(in.Dst[0], nodes.D(asNode(regs[in.Args[1]])).AppendElems(flowVals(regs[in.Args[0]])))
+			vs[r[0]] = nodes.D(n[r[2]]).AppendElems(vs[r[1]])
 		case bytecode.FlowText:
-			fr.set(in.Dst[0], p.Text(regs[in.Args[0]].(int), p.Pos))
+			t[r[0]] = p.Text(w[r[1]], p.Pos)
 		case bytecode.FlowLiteralText:
-			fr.set(in.Dst[0], p.LiteralText(regs[in.Args[0]].(int), vm.literals[in.Imm.(int)]))
+			t[r[0]] = p.LiteralText(w[r[1]], vm.literals[in.k])
 		case bytecode.FlowStr:
 			// A string constant keeps its bytes: it is no matching text (nodes.LiteralValue).
-			fr.set(in.Dst[0], vm.m.Strings[in.Imm.(int)])
+			t[r[0]] = vm.m.Strings[in.k]
 		case bytecode.FlowKidsLen:
-			fr.set(in.Dst[0], len(p.KidStack))
+			w[r[0]] = len(p.KidStack)
 		case bytecode.FlowKids:
-			fr.set(in.Dst[0], p.Kids(regs[in.Args[0]].(int)))
+			vs[r[0]] = p.Kids(w[r[1]])
 		case bytecode.FlowDropKids:
-			p.TruncateKids(regs[in.Args[0]].(int))
+			p.TruncateKids(w[r[0]])
 		case bytecode.FlowPushKid:
 			// As a framed body of the Go library pushes a value, uncharged.
-			p.KidStack = append(p.KidStack, asNode(regs[in.Args[0]]))
+			p.KidStack = append(p.KidStack, n[r[0]])
 		case bytecode.FlowShapeSingle:
-			x := in.Imm.(bytecode.FlowShapeOf)
-			v, start := asNode(regs[in.Args[0]]), regs[in.Args[1]].(int)
+			x := in.src.Imm.(bytecode.FlowShapeOf)
+			v, start := n[r[2]], w[r[3]]
 			switch x.Mode {
 			case int(program.SinglePass):
 				e, ok := flowShaper(x).OneFlat(v)
 				if !ok {
 					e = flowShaper(x).One(v)
 				}
-				fr.set(in.Dst[0], e)
-				fr.set(in.Dst[1], true)
+				n[r[0]], w[r[1]] = e, 1
 			case int(program.SingleTuple):
-				fr.set(in.Dst[0], flowShapeTuple(p, x, v, start))
-				fr.set(in.Dst[1], true)
+				n[r[0]], w[r[1]] = flowShapeTuple(p, x, v, start), 1
 			default:
-				fr.set(in.Dst[0], nil)
-				fr.set(in.Dst[1], false)
+				n[r[0]], w[r[1]] = nil, 0
 			}
 		case bytecode.FlowScopeValue:
-			x := in.Imm.(bytecode.FlowShapeOf)
-			v, start := asNode(regs[in.Args[0]]), regs[in.Args[1]].(int)
+			x := in.src.Imm.(bytecode.FlowShapeOf)
+			v, start := n[r[1]], w[r[2]]
 			if x.Tuple {
-				fr.set(in.Dst[0], flowShapeTuple(p, x, v, start))
+				n[r[0]] = flowShapeTuple(p, x, v, start)
 			} else {
 				e, ok := flowShaper(x).OneFlat(v)
 				if !ok {
 					e = flowShaper(x).One(v)
 				}
-				fr.set(in.Dst[0], e)
+				n[r[0]] = e
 			}
 		case bytecode.FlowSetCapture:
-			p.SetCapture(flowSlot(p, p.Frame, in.Imm.(int)), asNode(regs[in.Args[0]]))
+			p.SetCapture(flowSlot(p, p.Frame, in.k), n[r[0]])
 		case bytecode.FlowMarkPos:
-			fr.set(in.Dst[0], regs[in.Args[0]].(state.Mark).Pos)
+			w[r[0]] = m[r[1]].Pos
 		case bytecode.FlowFrame:
-			fr.set(in.Dst[0], p.Frame)
+			f[r[0]] = p.Frame
 		case bytecode.FlowNewFrame:
-			fr.set(in.Dst[0], p.ScopeFrame(vm.scopeOf[in.Imm.(int)]))
+			f[r[0]] = p.ScopeFrame(vm.scopeOf[in.k])
 		case bytecode.FlowSetFrame:
-			p.Frame = regs[in.Args[0]].(*state.Frame)
+			p.Frame = f[r[0]]
 		case bytecode.FlowClearVals:
-			clear(regs[in.Args[0]].(*state.Frame).Vals)
+			clear(f[r[0]].Vals)
 		case bytecode.FlowFrameVal:
-			f := regs[in.Args[0]].(*state.Frame)
-			fr.set(in.Dst[0], f.Vals[flowSlot(p, f, in.Imm.(int))])
+			fv := f[r[1]]
+			n[r[0]] = fv.Vals[flowSlot(p, fv, in.k)]
 		case bytecode.FlowAttachFrame:
-			sc, f := vm.scopeOf[in.Imm.(int)], regs[in.Args[2]].(*state.Frame)
-			if len(sc.Names) != len(f.Vals) {
-				p.Fail("vm: a scope of %d names attached from a frame of %d slots", len(sc.Names), len(f.Vals))
+			sc, fv := vm.scopeOf[in.k], f[r[3]]
+			if len(sc.Names) != len(fv.Vals) {
+				p.Fail("vm: a scope of %d names attached from a frame of %d slots", len(sc.Names), len(fv.Vals))
 			}
-			fr.set(in.Dst[0], p.AttachCaptures(asNode(regs[in.Args[0]]), sc, f, regs[in.Args[1]].(int), p.Pos))
+			n[r[0]] = p.AttachCaptures(n[r[1]], sc, fv, w[r[2]], p.Pos)
 		case bytecode.FlowShapeCapture:
 			// As the Go library's ShapeCapture: ShapeSingle, or the unit node of the range, which
 			// charges a unit for the value (spec/runtime/parsing.md#cost).
-			x := in.Imm.(bytecode.FlowShapeOf)
-			v, start := asNode(regs[in.Args[0]]), regs[in.Args[1]].(int)
+			x := in.src.Imm.(bytecode.FlowShapeOf)
+			v, start := n[r[1]], w[r[2]]
 			switch x.Mode {
 			case int(program.SinglePass):
 				if e, ok := flowShaper(x).OneFlat(v); ok {
@@ -528,122 +402,124 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 			default:
 				v = p.NewNode(nodes.Data{Kind: valueimpl.SeqKind, Start: int32(start), End: int32(p.Pos), Fresh: true})
 			}
-			fr.set(in.Dst[0], v)
+			n[r[0]] = v
 		case bytecode.FlowRunHot:
-			fr.set(in.Dst[0], p.RunHot(in.Imm.(int)))
+			w[r[0]] = b2i(p.RunHot(in.k))
 		case bytecode.FlowRunBegin:
-			x := in.Imm.(bytecode.FlowRunWalkOf)
+			x := in.src.Imm.(bytecode.FlowRunWalkOf)
 			if x.Build {
 				p.SkipBeginList(x.Site, x.KeyEnv)
 			} else {
 				p.SkipBegin(x.Site, x.KeyEnv)
 			}
 		case bytecode.FlowRunWalked:
-			p.RunWalked(in.Imm.(int), regs[in.Args[0]].(int))
+			p.RunWalked(in.k, w[r[0]])
 		case bytecode.FlowSkipVisit:
 			p.SkipVisit()
 		case bytecode.FlowSkipHit:
-			fr.set(in.Dst[0], p.SkipHit())
+			w[r[0]] = b2i(p.SkipHit())
 		case bytecode.FlowSkipValue:
-			p.SkipValue(asNode(regs[in.Args[0]]))
+			p.SkipValue(n[r[0]])
 		case bytecode.FlowSkipEnd:
 			p.SkipEndDrop()
 		case bytecode.FlowSkipKids:
-			fr.set(in.Dst[0], p.SkipKids())
+			vs[r[0]] = p.SkipKids()
 		case bytecode.FlowScanReach:
-			fr.set(in.Dst[0], p.ScanReach(in.Imm.(int), regs[in.Args[0]].(int), regs[in.Args[1]].(int)))
+			w[r[0]] = p.ScanReach(in.k, w[r[1]], w[r[2]])
 		case bytecode.FlowScanEnd:
-			p.ScanEnd(in.Imm.(int), regs[in.Args[0]].(int), regs[in.Args[1]].(int))
+			p.ScanEnd(in.k, w[r[0]], w[r[1]])
 		case bytecode.FlowScanReachAt:
-			n := regs[in.Args[1]].(int)
-			if n == p.Tuning().ScanHotSpan() {
-				n = p.ScanReach(in.Imm.(int), regs[in.Args[0]].(int), n)
+			c := w[r[2]]
+			if c == p.Tuning().ScanHotSpan() {
+				c = p.ScanReach(in.k, w[r[1]], c)
 			}
-			fr.set(in.Dst[0], n)
+			w[r[0]] = c
 		case bytecode.FlowScanEndAt:
-			if n := regs[in.Args[1]].(int); n >= p.Tuning().ScanHotSpan() {
-				p.ScanEnd(in.Imm.(int), regs[in.Args[0]].(int), n)
+			if c := w[r[1]]; c >= p.Tuning().ScanHotSpan() {
+				p.ScanEnd(in.k, w[r[0]], c)
 			}
 		case bytecode.FlowScanKids:
-			fr.set(in.Dst[0], p.ScanKids(in.Imm.(int), regs[in.Args[0]].(int), regs[in.Args[1]].(int), regs[in.Args[2]].(int)))
+			vs[r[0]] = p.ScanKids(in.k, w[r[1]], w[r[2]], w[r[3]])
 		case bytecode.FlowPred:
 			// Evaluates the predicate's action expression in the current frame.
-			fr.set(in.Dst[0], vm.predicate(p, in.Imm.(int)))
+			w[r[0]] = b2i(vm.predicate(p, in.k))
 		case bytecode.FlowBind:
 			// Evaluates the bound action expression in the current frame.
-			x := in.Imm.(bytecode.FlowBindOf)
-			fr.set(in.Dst[0], vm.bind(p, x.Var, x.Action))
+			x := in.src.Imm.(bytecode.FlowBindOf)
+			w[r[0]] = b2i(vm.bind(p, x.Var, x.Action))
 		case bytecode.FlowKeep:
 			// Keeps the expectations of a failed recovery body beyond their scope.
-			exps, _ := regs[in.Args[0]].([]state.ExpID)
-			fr.set(in.Dst[0], p.Keep(exps))
+			e[r[0]] = p.Keep(e[r[1]])
 		case bytecode.FlowMakeError:
-			exps, _ := regs[in.Args[1]].([]state.ExpID)
-			fr.set(in.Dst[0], p.RecoveryError(regs[in.Args[0]].(int), exps))
+			fr.y[r[0]] = p.RecoveryError(w[r[1]], e[r[2]])
 		case bytecode.FlowAppendError:
-			p.PushRecovered(regs[in.Args[0]].(*value.SyntaxError))
+			p.PushRecovered(fr.y[r[0]])
 		case bytecode.FlowNewErrorNode:
-			fr.set(in.Dst[0], errorNode(p, regs[in.Args[0]].(int), regs[in.Args[1]].(*value.SyntaxError)))
+			n[r[0]] = errorNode(p, w[r[1]], fr.y[r[2]])
 		case bytecode.FlowRecLen:
-			fr.set(in.Dst[0], len(p.Recovered))
+			w[r[0]] = len(p.Recovered)
 		case bytecode.FlowInserting:
-			fr.set(in.Dst[0], p.Inserting())
+			w[r[0]] = b2i(p.Inserting())
 		case bytecode.FlowInsertMissing:
-			exps, _ := regs[in.Args[0]].([]state.ExpID)
-			e, ok := p.InsertMissingAt(in.Imm.(bytecode.FlowInsertionOf).Site, exps)
-			fr.set(in.Dst[0], e)
-			fr.set(in.Dst[1], ok)
+			se, ok := p.InsertMissingAt(in.src.Imm.(bytecode.FlowInsertionOf).Site, e[r[2]])
+			fr.y[r[0]], w[r[1]] = se, b2i(ok)
 		case bytecode.FlowNewMissingNode:
-			x := in.Imm.(bytecode.FlowInsertionOf)
-			fr.set(in.Dst[0], p.MissingNode(regs[in.Args[0]].(int), vm.m.Strings[x.Text], regs[in.Args[1]].(*value.SyntaxError)))
+			x := in.src.Imm.(bytecode.FlowInsertionOf)
+			n[r[0]] = p.MissingNode(w[r[1]], vm.m.Strings[x.Text], fr.y[r[2]])
 		case bytecode.FlowMissingScope:
-			fr.set(in.Dst[0], int(p.EnterMissingScope(expID(in.Imm.(bytecode.FlowExpectOf)))))
+			w[r[0]] = int(p.EnterMissingScope(state.ExpID(in.x[0])))
 		case bytecode.FlowMissingScopeEnd:
-			p.LeaveMissingScope(state.ExpID(regs[in.Args[0]].(int)))
+			p.LeaveMissingScope(state.ExpID(w[r[0]]))
 		case bytecode.FlowMissingLen:
-			fr.set(in.Dst[0], p.MissingLen)
+			w[r[0]] = p.MissingLen
 		case bytecode.FlowResetMissing:
-			p.ResetMissing(regs[in.Args[0]].(int))
+			p.ResetMissing(w[r[0]])
 		case bytecode.FlowRestore:
 			// As the Go library's Restore.
-			p.Pos = regs[in.Args[0]].(int)
-			p.Recovered = p.Recovered[:regs[in.Args[1]].(int)]
+			p.Pos = w[r[0]]
+			p.Recovered = p.Recovered[:w[r[1]]]
 		case bytecode.FlowStreamOn:
-			r := vm.rules[in.Imm.(int)]
-			fr.set(in.Dst[0], p.StreamsIn(r.ID, r.Rec))
+			rule := vm.rules[in.k]
+			w[r[0]] = b2i(p.StreamsIn(rule.ID, rule.Rec))
 		case bytecode.FlowStreamStart:
 			// Begins the chunks of a #stream repetition.
 			if state.StreamPrefixIsolation {
 				p.StartStreamChunks()
 			}
 		case bytecode.FlowEmitStream:
-			p.EmitStream(asNode(regs[in.Args[0]]), p.Pos)
+			p.EmitStream(n[r[0]], p.Pos)
 		case bytecode.FlowResumeOn:
-			fr.set(in.Dst[0], p.Runs != nil && p.Silent == 0)
+			w[r[0]] = b2i(p.Runs != nil && p.Silent == 0)
 		case bytecode.FlowResumeStart:
 			// A run lives until its repetition ends, which may be after nested calls that start runs
 			// of their own, so each has its own state.
-			x, r := in.Imm.(bytecode.FlowResumeOf), &state.RunState{}
-			p.RunStart(r, x.Site, x.Min, x.Max, x.Shiftable)
-			fr.set(in.Dst[0], r)
+			x, run := in.src.Imm.(bytecode.FlowResumeOf), &state.RunState{}
+			p.RunStart(run, x.Site, x.Min, x.Max, x.Shiftable)
+			fr.u[r[0]] = run
 		case bytecode.FlowResumeMore:
-			fr.set(in.Dst[0], p.RunMore(regs[in.Args[0]].(*state.RunState)))
+			w[r[0]] = b2i(p.RunMore(fr.u[r[1]]))
 		case bytecode.FlowResumeNext:
-			v, ok := p.RunNext(regs[in.Args[0]].(*state.RunState))
-			fr.set(in.Dst[0], v)
-			fr.set(in.Dst[1], ok)
+			v, ok := p.RunNext(fr.u[r[2]])
+			n[r[0]], w[r[1]] = v, b2i(ok)
 		case bytecode.FlowResumeBegin:
-			p.RunBegin(regs[in.Args[0]].(*state.RunState))
+			p.RunBegin(fr.u[r[0]])
 		case bytecode.FlowResumeEnd:
-			p.RunEnd(regs[in.Args[0]].(*state.RunState), regs[in.Args[1]].(bool), asNode(regs[in.Args[2]]))
+			p.RunEnd(fr.u[r[0]], w[r[1]] != 0, n[r[2]])
 		case bytecode.FlowResumeFinish:
-			p.RunFinish(regs[in.Args[0]].(*state.RunState))
+			p.RunFinish(fr.u[r[0]])
 		default:
-			panic(fmt.Sprintf("internal error: vm: flow operation %d", in.Op))
+			panic(fmt.Sprintf("internal error: vm: flow operation %d", in.op))
 		}
 	}
-	// A loaded body ends with JUMP or RETURN (bytecode.ValidateModule), so it never gets here.
-	panic("internal error: vm: a Flow body ran past its end")
+}
+
+// srcPC returns the instruction of the body that the decoded instruction i was decoded from.
+func (xf *xflow) srcPC(i int) int {
+	pc := 0
+	for pc+1 < len(xf.pcs) && int(xf.pcs[pc+1]) <= i {
+		pc++
+	}
+	return pc
 }
 
 // noProgress ends the parse with the error of invalid bytecode: the step at pc found the position
@@ -653,15 +529,6 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 //go:noinline
 func noProgress(p *state.Parser, pc, last int) {
 	p.Fail("invalid bytecode: STEP at %d: the position %d is not past %d, the position of the loop's last step", pc, p.Pos, last)
-}
-
-// stepped is the value of a register of a loop that has stepped: its run keeps the position of the
-// step in flowRun.steps.
-var stepped any = new(struct{ stepped bool })
-
-//go:noinline
-func noMeasure(p *state.Parser, pc, r int) {
-	p.Fail("invalid bytecode: STEP at %d: register %d holds no position of a step", pc, r)
 }
 
 // expID returns the parser's ID of the expectation x.
@@ -681,22 +548,20 @@ func newTerminal(p *state.Parser, start int, text string) *value.Node {
 // expect records the expectation x at the position (flow.expect).
 func expect(p *state.Parser, x bytecode.FlowExpectOf) { p.Expect(p.Pos, expID(x)) }
 
-// scanClass runs the repetition of the class test x of a SCANCLASS, SCANCLASSCOUNT or SCANCLASSAT
-// in: each character is tested as FlowMatchClass tests it, and one in the class is passed as
-// FlowAdvance passes it and counted from n; a walk of the scan site site,
-// begun at start, reaches as FlowScanReachAt does when the count is the scan hot span. The peek of
-// the test that ends it goes to the first three destinations, the count to the fourth if there is
-// one.
-func (vm *Program) scanClass(p *state.Parser, fr *flowRun, in *bytecode.FlowInstr, x bytecode.FlowClassTestOf, n, start, site int) {
+// scanClass runs the repetition of the class test of the decoded SCANCLASS, SCANCLASSCOUNT or
+// SCANCLASSAT in (the class in.x[0], the expectation in.x[1]): each character is tested as
+// FlowMatchClass tests it, and one in the class is passed as FlowAdvance passes it and counted from
+// n; a walk of the scan site site, begun at start, reaches as FlowScanReachAt does when the count is
+// the scan hot span. The peek of the test that ends it goes to the first three destinations, the
+// count to the fourth if there is one.
+func (vm *Program) scanClass(p *state.Parser, w []int, in *xins, n, start, site int) {
 	for {
 		ch, size, ok := p.Peek()
-		if !ok || !vm.has(p, int32(x.Class), ch) {
-			expect(p, x.Expect)
-			fr.set(in.Dst[0], ch)
-			fr.set(in.Dst[1], size)
-			fr.set(in.Dst[2], ok)
-			if len(in.Dst) > 3 {
-				fr.set(in.Dst[3], n)
+		if !ok || !vm.has(p, in.x[0], ch) {
+			p.Expect(p.Pos, state.ExpID(in.x[1]))
+			w[in.r[0]], w[in.r[1]], w[in.r[2]] = int(ch), size, b2i(ok)
+			if in.op != bytecode.FlowScanClass {
+				w[in.r[3]] = n
 			}
 			return
 		}
@@ -708,11 +573,12 @@ func (vm *Program) scanClass(p *state.Parser, fr *flowRun, in *bytecode.FlowInst
 	}
 }
 
-// guardFails reports whether the guard g of a class fails for the character ch, read if ok
-// (flow.guardFails): the character is not in the class and the alternative would not nest too deep.
-func (vm *Program) guardFails(p *state.Parser, g bytecode.FlowGuardOf, ch rune, ok bool) bool {
-	hit := ok && vm.has(p, int32(g.Class), ch)
-	return !hit && p.Depth+g.Depth <= p.MaxDepth
+// guardFails reports whether the guard of the class class that adds the depth depth fails for the
+// character ch, read if ok (flow.guardFails): the character is not in the class and the alternative
+// would not nest too deep.
+func (vm *Program) guardFails(p *state.Parser, class int32, depth int, ch rune, ok bool) bool {
+	hit := ok && vm.has(p, class, ch)
+	return !hit && p.Depth+depth <= p.MaxDepth
 }
 
 // triviaSkips reports whether the guard through trivia x skips its alternative, and then makes the
@@ -789,12 +655,13 @@ func (vm *Program) triviaSkips(p *state.Parser, x bytecode.FlowTriviaOf) bool {
 	return true
 }
 
-// litGuardFails reports whether the guard g of a literal fails (flow.guardLitFails): the input at the
-// position does not begin with the literal's first character, compared as the literal compares it
-// (state.Parser.MatchChar), and the alternative would not nest too deep.
-func litGuardFails(p *state.Parser, g bytecode.FlowLitGuardOf) bool {
-	_, hit := p.MatchChar(g.Rune, g.Fold)
-	return !hit && p.Depth+g.Depth <= p.MaxDepth
+// litGuardFails reports whether the guard of a literal whose first character is ch, folded if fold,
+// that adds the depth depth fails (flow.guardLitFails): the input at the position does not begin
+// with the character, compared as the literal compares it (state.Parser.MatchChar), and the
+// alternative would not nest too deep.
+func litGuardFails(p *state.Parser, ch rune, fold bool, depth int) bool {
+	_, hit := p.MatchChar(ch, fold)
+	return !hit && p.Depth+depth <= p.MaxDepth
 }
 
 // atAnchor reports whether the position is at the anchor of an immediate (flow.atAnchor).
@@ -810,18 +677,19 @@ func atAnchor(p *state.Parser, anchor int) bool {
 	return p.AtLineEnd()
 }
 
-// flowMatchLit matches the literal of x at the position and reports whether it matched (flow.matchLit):
-// a failure records the literal's expectation and leaves the position where it was.
-func (vm *Program) flowMatchLit(p *state.Parser, x bytecode.FlowLitOf) bool {
+// flowMatchLit matches the literal str, an index of the string table, case-folded if fold, at the
+// position and reports whether it matched (flow.matchLit): a failure records the literal's
+// expectation exp and leaves the position where it was.
+func (vm *Program) flowMatchLit(p *state.Parser, str, exp int32, fold bool) bool {
 	start := p.Pos
 	var ok bool
-	if x.Fold {
-		ok = p.MatchLiteralFold(vm.runes[x.Str])
+	if fold {
+		ok = p.MatchLiteralFold(vm.runes[str])
 	} else {
-		ok = p.MatchLiteral(vm.runes[x.Str], vm.bytes[x.Str])
+		ok = p.MatchLiteral(vm.runes[str], vm.bytes[str])
 	}
 	if !ok {
-		p.Expect(start, state.ExpID(x.Exp))
+		p.Expect(start, state.ExpID(exp))
 		p.Pos = start
 	}
 	return ok
@@ -835,40 +703,6 @@ func flowSlot(p *state.Parser, f *state.Frame, slot int) int {
 		p.Fail("vm: capture slot %d of a frame of %d slots", slot, len(f.Vals))
 	}
 	return slot
-}
-
-// asNode returns the node held in a register, nil for the null value.
-func asNode(v any) *value.Node {
-	n, _ := v.(*value.Node)
-	return n
-}
-
-// flowInt returns the integer that a register holds: an int or a character.
-func flowInt(v any) int {
-	if r, ok := v.(rune); ok {
-		return int(r)
-	}
-	return v.(int)
-}
-
-// flowEqual reports whether two registers hold equal values; an int and a character compare as
-// integers.
-func flowEqual(a, b any) bool {
-	switch a.(type) {
-	case int, rune:
-		switch b.(type) {
-		case int, rune:
-			return flowInt(a) == flowInt(b)
-		}
-	}
-	return a == b
-}
-
-// flowVals returns the list of values that a register holds; a register of a list never set holds
-// nil.
-func flowVals(v any) []*value.Node {
-	vs, _ := v.([]*value.Node)
-	return vs
 }
 
 func flowShaper(x bytecode.FlowShapeOf) program.Shaper {
