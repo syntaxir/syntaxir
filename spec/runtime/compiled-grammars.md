@@ -21,8 +21,12 @@ schema. The mode is chosen when the grammar is saved and recorded in the file.
 | `recognize` | `vm.CompiledRecognize` | `Parse` and `ParsePrefix` with `Recognize` and without `WithTrace` or `WithProfile`; `sxir parse -recognize` |
 | `document` | `vm.CompiledDocument` | `NewDocument`; `Parse`, `ParsePrefix`, `ParseStream` and `Iterate` with `WithTrace` or `WithProfile` and without `Recognize`; `sxir trace`, `sxir profile` and `sxir explain` |
 
-A parse-mode and a document-mode file of the same grammar MAY hold the same
-module; a recognize-mode file holds the module of the grammar's recognizer. A
+A parse-mode file holds the module of the grammar for the parses of its mode,
+which MAY leave out what only Documents and traced or profiled parses run: the
+record of how far a parse examined the input and the reuse of the runs of
+repetitions. A document-mode file holds the module of the grammar for the
+parses of its mode, which MAY also be the parse-mode module. A recognize-mode file holds
+the module of the grammar's recognizer. A
 file of a grammar with [`#missing`](../language/pragmas.md#missing) also holds
 the module of its mode that the parses inserting missing tokens run, so a loaded
 parser inserts them as the parser it was saved from does.

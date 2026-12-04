@@ -57,6 +57,9 @@ func TestLoadedVariablesMatch(t *testing.T) {
 					saved = rec
 				}
 				m := saved.Module()
+				if mode == CompiledDocument {
+					m = saved.DocumentModule()
+				}
 				m.Vars = append([]bytecode.VarInfo(nil), m.Vars...)
 				tc.mutate(m)
 				data, err := p.Marshal("main", mode)

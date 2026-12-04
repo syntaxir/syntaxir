@@ -18,12 +18,21 @@ import (
 // instead of back to the start of the loop: the next element then restores, when a choice or a
 // recovery backtracks, the state the previous element saved before it was emitted. A jump back is a
 // jump from past the STEP to an instruction between the STREAMSTART and the STEP, where a Document
-// parse reuses the elements of the previous parse.
+// parse reuses the elements of the previous parse. Both modules of the program, that of the ordinary
+// parses and that of Documents, are changed, so that every mode saves the change.
 func skipStreamRemark(t *testing.T, src string) *Program {
 	t.Helper()
-	jumps := func(op bytecode.FlowOp) bool { sh, _ := op.Shape(); return sh.Target }
 	p := mustCompile(t, src)
-	m := p.Module()
+	for _, m := range []*bytecode.Module{p.Module(), p.DocumentModule()} {
+		skipStreamRemarkIn(t, src, m)
+	}
+	return p
+}
+
+// skipStreamRemarkIn retargets the jumps of the stream body of the module m of src (skipStreamRemark).
+func skipStreamRemarkIn(t *testing.T, src string, m *bytecode.Module) {
+	t.Helper()
+	jumps := func(op bytecode.FlowOp) bool { sh, _ := op.Shape(); return sh.Target }
 	if len(m.Streams) != 1 {
 		t.Fatalf("%s: %d stream bodies, want 1", src, len(m.Streams))
 	}
@@ -53,7 +62,6 @@ func skipStreamRemark(t *testing.T, src string) *Program {
 			t.Fatalf("%s: stream body shape changed (step %d, past %d, %d loop backs):\n%s", src, step, past, back, m.Disassemble())
 		}
 	}
-	return p
 }
 
 // TestCompiledStreamCommitRejected checks that a compiled grammar loads only if no path of a stream

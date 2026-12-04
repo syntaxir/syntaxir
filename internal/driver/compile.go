@@ -415,12 +415,12 @@ func decide(p *Program, t Target, withOrigin bool) (target, error) {
 		}
 		return target{t: t, target: tsbackend.NewTarget(prog, p.derived, start, opts, t.TSHooks)}, nil
 	case result.VM:
-		if err := runTimeGen(t); err != nil {
+		if err := runTimeGen(t, true); err != nil {
 			return target{}, err
 		}
-		return target{t: t, target: &vmTarget{prog: p.prog, role: p.role, origin: withOrigin}}, nil
+		return target{t: t, target: &vmTarget{prog: p.prog, role: p.role, origin: withOrigin, document: t.Gen.Document}}, nil
 	case result.Closure:
-		if err := runTimeGen(t); err != nil {
+		if err := runTimeGen(t, false); err != nil {
 			return target{}, err
 		}
 		return target{t: t, target: &closureTarget{prog: p.prog, origin: withOrigin}}, nil
@@ -429,10 +429,14 @@ func decide(p *Program, t Target, withOrigin bool) (target, error) {
 }
 
 // runTimeGen reports an option of the target t of a run-time backend, which generates no code, that
-// only a generating backend reads: its options are those that Program and the call hold.
-func runTimeGen(t Target) error {
+// only a generating backend reads: its options are those that Program and the call hold. document
+// allows Document, which selects the VM module that serves Documents (vmTarget.document).
+func runTimeGen(t Target, document bool) error {
 	g := t.Gen
 	g.SourceInfo, g.DefaultValue, g.LeftRecursionBindings, g.Debug = false, false, false, common.Debug{}
+	if document {
+		g.Document = false
+	}
 	g.Start, g.Optimize, g.Opt, g.NoOpt = "", "", nil, nil
 	if !reflect.DeepEqual(g, common.GenOptions{}) {
 		return fmt.Errorf("target %s: Gen sets an option of a generating backend", t.Backend)

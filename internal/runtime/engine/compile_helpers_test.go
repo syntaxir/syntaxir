@@ -97,11 +97,15 @@ func (p *Program) SchemaSource(start string) (schemaexport.Source, error) {
 	return checked.Of(sp, pass.Settings{}).Schema(), nil
 }
 
-// lazyModule returns the bytecode module that p holds: for a program compiled from a grammar, the
-// module that its compiler side has built on first use (checked.Source.Module), or nil before that.
+// lazyModule returns a bytecode module that p holds: for a program compiled from a grammar, a
+// module that its compiler side has built on first use (checked.Source.BuiltModule for the ordinary
+// parses, BuiltDocumentModule for Documents and observed parses), or nil before either.
 func lazyModule(p *Program) *bytecode.Module {
 	if s, ok := p.src.(*checked.Source); ok {
-		return s.BuiltModule()
+		if m := s.BuiltModule(); m != nil {
+			return m
+		}
+		return s.BuiltDocumentModule()
 	}
 	return p.Bytecode
 }
