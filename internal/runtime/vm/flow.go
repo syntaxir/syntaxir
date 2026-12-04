@@ -84,17 +84,17 @@ func (vm *Program) callPlainFlow(p *state.Parser, regs *regFiles, r *state.Rule,
 }
 
 // plainCall is the state of an unmemoized call of a rule without captures, whose steps
-// (state.Parser.InvokePlain) the frame of the iterative model that runs the rule's Flow body does:
-// begin before the body and end after it.
+// (state.Parser.InvokePlain) the iterative model does around the rule's body: begin before the body
+// and end after it.
 type plainCall struct {
-	inv     state.InvokeState // the state saved by the call
-	rec     int               // recovered errors before the call
-	missing int               // insertions on the path before the call
+	env                        *state.Env // the environment before the call
+	cut                        bool       // the cut before the call
+	trail, start, rec, missing int        // the undo trail, position, recovered errors and insertions before the call
 }
 
 // begin does the start of InvokePlain for a call of r.
 func (c *plainCall) begin(p *state.Parser, r *state.Rule) {
-	*c = plainCall{inv: state.InvokeState{PrevEnv: p.Env, PrevCut: p.Cut, Trail: len(p.Trail), Start: p.Pos}, rec: len(p.Recovered), missing: p.MissingLen}
+	*c = plainCall{env: p.Env, cut: p.Cut, trail: len(p.Trail), start: p.Pos, rec: len(p.Recovered), missing: p.MissingLen}
 	p.Cut = false
 	if r.Rec {
 		p.Enter()
@@ -108,16 +108,16 @@ func (c *plainCall) end(p *state.Parser, r *state.Rule, v *value.Node, ok bool) 
 	if r.Rec {
 		p.Depth--
 	}
-	p.Cut = c.inv.PrevCut
-	p.Trail = p.Trail[:state.Min2(c.inv.Trail, len(p.Trail))]
+	p.Cut = c.cut
+	p.Trail = p.Trail[:state.Min2(c.trail, len(p.Trail))]
 	if ok {
-		v = p.Finish(r, state.EmptyFrame, v, c.inv.Start)
+		v = p.Finish(r, state.EmptyFrame, v, c.start)
 	} else {
-		p.Pos = c.inv.Start
+		p.Pos = c.start
 		p.Recovered = p.Recovered[:c.rec]
 		p.ResetMissing(c.missing)
 	}
-	p.Env = c.inv.PrevEnv
+	p.Env = c.env
 	return v
 }
 

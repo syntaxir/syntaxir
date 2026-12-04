@@ -323,6 +323,9 @@ type vmDriverState interface {
 	// reset drops the state of the last parse. Machine keeps the driver state for the next
 	// parse only through keep, which resets it.
 	reset()
+	// clearInactive clears the state above the frames in use, which may still refer to finished
+	// calls (Machine.ClearInactive).
+	clearInactive()
 }
 
 // machineOf returns the VM state of the parse that p runs, making it on first use.
@@ -339,9 +342,14 @@ func machineOf(p *state.Parser) *Machine {
 func (mc *Machine) SplitChunks() {}
 
 // ClearInactive clears the registers above those of the running Flow bodies, which may still hold
-// the values of finished calls. It charges nothing: the registers are no item of the cost
+// the values of finished calls, and the state of the driver above its frames in use. It charges nothing: the registers are no item of the cost
 // (spec/runtime/parsing.md#cost), and the backends must charge the same units.
-func (mc *Machine) ClearInactive() { mc.regs.clearInactive() }
+func (mc *Machine) ClearInactive() {
+	mc.regs.clearInactive()
+	if mc.driver != nil {
+		mc.driver.clearInactive()
+	}
+}
 
 func (mc *Machine) Attach(p *state.Parser) { mc.p = p }
 

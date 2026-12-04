@@ -48,6 +48,13 @@ the first file of that chunk, and the bank keeps, for each chunk above the first
 was taken. A call therefore keeps no mark of the banks, and its start and end touch only the banks its body uses. A
 parse that a fault ends leaves its files pushed, and the end of the parse drops them with the chunks above the first.
 
+**Runs of the iterative VM.** The iterative VM keeps the run of each Flow body on a stack of runs of its own, in
+chunks that never move, beside the stack of its other frames, where a run takes an empty element. A run stays where it
+is while the primitives its body calls run nested iterations, so the run is resumed in place; its start writes only
+the fields it sets, its end clears only its result, and its slot keeps the rest until the next run at that depth or a
+stream commit clears it. The first chunk holds 8 runs and each next one twice as many, up to 128; the memory count
+holds each chunk with two slots of the frame stack for each of its runs.
+
 Decoding changes no result: the units, the errors and the expectations of a parse are those of the Flow function, as
 on every backend. The memory count of a parse holds the chunks of the banks it takes into use, as working stacks by
 their capacity ([Memory Limit](../../../spec/runtime/parsing.md#memory-limit)); counts depend on the backend. A small

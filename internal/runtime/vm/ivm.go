@@ -32,12 +32,14 @@ func iterateBody(vm *Program, r *state.Rule) func(p *state.Parser, min int) (*va
 // determined by the grammar (not by the input).
 
 // ivmMachine is the state of the iterative-model VM for one parse: the VM state it runs Flow bodies
-// with, the pool of its frames and the result of the last longest match. It is the driver state
+// with, the stack of the runs of its Flow bodies, the pool of its other frames and the result of the
+// last longest match. It is the driver state
 // of the VM (Machine.driver): the parser's backend state is the embedded Machine, whose
 // driver points back here.
 type ivmMachine struct {
 	Machine
 	pool    framePool                  // frames of the iterative-model VM
+	runs    runStack                   // the runs of Flow bodies on the VM stack
 	attempt state.OperatorsRuleAttempt // result of the longestFrame that just finished
 	flows   []*xflow                   // the Flow bodies of the program (Program.flows)
 	streams []*xflow                   // the stream bodies of the program (Program.streams)
@@ -68,8 +70,12 @@ func newIVMMachine(p *state.Parser) *ivmMachine {
 }
 
 func (im *ivmMachine) reset() {
-	im.pool, im.attempt = framePool{}, state.OperatorsRuleAttempt{}
+	im.pool, im.runs, im.attempt = framePool{}, runStack{}, state.OperatorsRuleAttempt{}
 }
+
+// clearInactive clears the runs above those in use, which may still refer to the registers of
+// finished calls (Machine.ClearInactive).
+func (im *ivmMachine) clearInactive() { im.runs.clearInactive() }
 
 // iresult is the result of running a child.
 type iresult struct {
@@ -79,6 +85,9 @@ type iresult struct {
 
 // iframe is an element of the VM stack. next receives the child's result res (empty on the first
 // call) and either returns the next child to run, or sets done and returns its own result.
+//
+// The nil iframe stands for the run of a Flow body, the innermost of ivmMachine.runs: runs nest as
+// the elements of the VM stack do, so the innermost nil element of the stack is the innermost run.
 type iframe interface {
 	next(mc *ivmMachine, vm *Program, res iresult) (child iframe, out iresult, done bool)
 }
@@ -88,13 +97,25 @@ func (mc *ivmMachine) iterate(vm *Program, root iframe) iresult {
 	stack := []iframe{root}
 	var res iresult
 	for {
-		child, out, done := stack[len(stack)-1].next(mc, vm, res)
+		var child iframe
+		var out iresult
+		var done bool
+		top := stack[len(stack)-1]
+		if top == nil {
+			child, out, done = mc.nextRun(vm, res)
+		} else {
+			child, out, done = top.next(mc, vm, res)
+		}
 		if !done {
 			stack = append(stack, child)
 			res = iresult{}
 			continue
 		}
-		mc.releaseFrame(stack[len(stack)-1])
+		if top == nil {
+			mc.popRun()
+		} else {
+			mc.releaseFrame(top)
+		}
 		stack = stack[:len(stack)-1]
 		if len(stack) == 0 {
 			return out
@@ -149,14 +170,15 @@ func (mc *ivmMachine) callChild(r *state.Rule, min int) iframe {
 }
 
 // plainCallFrame starts an unmemoized call of a rule without captures (the start of InvokePlain)
-// and returns the frame that runs its body.
+// and returns the frame that runs its body: nil for the run of its Flow body, which it puts on the
+// stack of runs.
 func (mc *ivmMachine) plainCallFrame(r *state.Rule, min int) iframe {
 	p := mc.p
 	if f := mc.ruleFlow(r); f != nil {
-		ff := mc.flowFrame(r, f)
+		ff := mc.pushRun(r, f)
 		ff.call = true
 		ff.plain.begin(p, r)
-		return ff
+		return nil
 	}
 	f := reuse(&p.MemKept, &mc.pool.operatorsRuleCalls)
 	*f = operatorsRuleCallFrame{r: r, min: min}
@@ -164,11 +186,13 @@ func (mc *ivmMachine) plainCallFrame(r *state.Rule, min int) iframe {
 	return f
 }
 
-// ruleBodyFrame returns the frame that runs the body of r: its Flow body if it has one, otherwise
-// the expression of its Operators Rule.
+// ruleBodyFrame returns the frame that runs the body of r: nil for the run of its Flow body, which
+// it puts on the stack of runs, if it has one, otherwise the frame of the expression of its
+// Operators Rule.
 func (mc *ivmMachine) ruleBodyFrame(r *state.Rule, min int) iframe {
 	if f := mc.ruleFlow(r); f != nil {
-		return mc.flowFrame(r, f)
+		mc.pushRun(r, f)
+		return nil
 	}
 	return mc.operatorsRuleEntryFrame(r, min)
 }
@@ -198,34 +222,47 @@ func (mc *ivmMachine) ruleFlow(r *state.Rule) *xflow {
 	return mc.flows[r.ID]
 }
 
-// flowFrame returns a frame that runs the Flow body f of r, with its registers pushed on the
-// register files of the machine, as the recursive model pushes them. The frames of the VM stack nest
-// as the calls of the recursive model do, so the frame releases its registers, on top of the banks,
-// when it is popped (releaseFrame), and the memory count holds the registers as it does for the
-// recursive model.
-func (mc *ivmMachine) flowFrame(r *state.Rule, xf *xflow) *flowFrame {
-	ff := reuse(&mc.p.MemKept, &mc.pool.flows)
-	*ff = flowFrame{r: r, run: flowRun{xf: xf}}
-	mc.regs.push(&ff.run, xf)
-	return ff
+// pushRun puts a run of the Flow body xf of r on the stack of runs and returns it; the caller puts
+// its nil element on the VM stack. Its registers are pushed on the register files of the machine
+// when it first runs (nextRun), as the recursive model pushes them, and released, on top of the
+// banks, when it is popped (popRun): the runs nest as the calls of the recursive model do. The
+// memory count holds the registers as it does for the recursive model.
+func (mc *ivmMachine) pushRun(r *state.Rule, xf *xflow) *flowFrame {
+	f := mc.runs.push(&mc.p.MemKept)
+	f.r, f.run.xf, f.run.pc, f.started, f.call = r, xf, 0, false, false
+	return f
 }
 
-// flowFrame runs the Flow body of a rule. A CALL of the body suspends it: the frame returns the
-// frame of the call, and resumes the body with the call's result.
+// popRun pops the innermost run, which has finished, and releases its registers. The run keeps the
+// rule, the body, its register files and the state saved by a plain call until a run reuses its
+// slot or a stream clears it (runStack.clearInactive); the registers themselves, which may hold
+// values of the parse, are in the banks, and the result is not kept.
+func (mc *ivmMachine) popRun() {
+	mc.regs.release(mc.runs.last().run.xf)
+	mc.runs.pop()
+}
+
+// flowFrame is a run of the Flow body of a rule, or of a line or skip of an Operators Rule, on the
+// stack of runs (ivmMachine.runs). A CALL of the body suspends it: the run returns the frame of the
+// call, and resumes the body with the call's result.
 type flowFrame struct {
 	r       *state.Rule
 	run     flowRun
-	started bool
+	started bool      // the registers are pushed
 	call    bool      // a plain call of r: run the end of InvokePlain (plain) when the body finishes
 	plain   plainCall // call: the state saved by the call
 }
 
-func (f *flowFrame) next(mc *ivmMachine, vm *Program, res iresult) (iframe, iresult, bool) {
+// nextRun runs the innermost run of a Flow body (the nil iframe) as iframe.next runs a frame.
+func (mc *ivmMachine) nextRun(vm *Program, res iresult) (iframe, iresult, bool) {
 	p := mc.p
+	f := mc.runs.last()
 	if f.started {
 		f.run.resume(res.v, res.ok)
+	} else {
+		f.started = true
+		mc.regs.push(&f.run, f.run.xf)
 	}
-	f.started = true
 	for vm.runFlow(p, &f.run) {
 		x := f.run.call()
 		if x.flag && vm.inlined {
@@ -239,16 +276,88 @@ func (f *flowFrame) next(mc *ivmMachine, vm *Program, res iresult) (iframe, ires
 		return mc.ruleCallFrame(vm, int(x.x[0]), int(x.x[1])), iresult{}, false
 	}
 	v, ok := f.run.res, f.run.ok
+	f.run.res = nil
 	if f.call {
 		v = f.plain.end(p, f.r, v, ok)
 	}
 	return nil, iresult{v: v, ok: ok}, true
 }
 
-// lineFrame returns the frame that runs the line or skip of an Operators Rule whose Flow body is the
-// entry i of Program.lines.
+// runStack is the stack of the runs of Flow bodies of the iterative model: a list of chunks that
+// never move, so that a run stays where it is while the primitives that its body calls run nested
+// iterations, which push runs of their own. The first chunk holds minRunChunk runs, and each next one
+// twice the runs of the one below, up to maxRunChunk.
+type runStack struct {
+	chunks [][]flowFrame
+	c      []flowFrame // the chunk in use, chunks[cur]
+	cur    int         // the chunk in use
+	top    int         // the first free run of the chunk in use
+}
+
+// The least and the most runs of a chunk of a runStack.
+const (
+	minRunChunk = 8
+	maxRunChunk = 128
+)
+
+// push returns a free run above the runs in use, holding what the last run there held. A new chunk
+// is counted in the memory counter mem, with two slots of the VM stack for each run, which bound the
+// capacity of that stack as reuse bounds it for the other frames.
+func (s *runStack) push(mem *uint64) *flowFrame {
+	if s.top == len(s.c) {
+		s.next(mem)
+	}
+	s.top++
+	return &s.c[s.top-1]
+}
+
+// next moves to the chunk above the chunk in use, if there is one, making it if needed.
+//
+//go:noinline
+func (s *runStack) next(mem *uint64) {
+	if len(s.chunks) > 0 {
+		s.cur++
+	}
+	if s.cur == len(s.chunks) {
+		n := minRunChunk
+		if s.cur > 0 {
+			n = min(2*len(s.chunks[s.cur-1]), maxRunChunk)
+		}
+		s.chunks = append(s.chunks, make([]flowFrame, n))
+		*mem += uint64(n) * (uint64(unsafe.Sizeof(flowFrame{})) + 2*uint64(unsafe.Sizeof(iframe(nil))))
+	}
+	s.c, s.top = s.chunks[s.cur], 0
+}
+
+// last returns the innermost run.
+func (s *runStack) last() *flowFrame { return &s.c[s.top-1] }
+
+// pop pops the innermost run.
+func (s *runStack) pop() {
+	if s.top--; s.top == 0 && s.cur > 0 {
+		s.cur--
+		s.c = s.chunks[s.cur]
+		s.top = len(s.c)
+	}
+}
+
+// clearInactive clears the runs above those in use. It keeps their chunks, which the memory count
+// holds for the rest of the parse.
+func (s *runStack) clearInactive() {
+	if len(s.chunks) == 0 {
+		return
+	}
+	clear(s.c[s.top:])
+	for _, c := range s.chunks[s.cur+1:] {
+		clear(c)
+	}
+}
+
+// lineFrame puts the run of the line or skip of an Operators Rule whose Flow body is the entry i of
+// Program.lines on the VM stack, and returns its nil element.
 func (mc *ivmMachine) lineFrame(vm *Program, i int) iframe {
-	return mc.flowFrame(nil, vm.lines[i])
+	mc.pushRun(nil, vm.lines[i])
+	return nil
 }
 
 // Frames are reused after being popped, so pushing a frame does not allocate in steady state.
@@ -259,7 +368,6 @@ type framePool struct {
 	nuds               []*nudFrame
 	operatorsRules     []*operatorsRuleFrame
 	operatorsRuleCalls []*operatorsRuleCallFrame
-	flows              []*flowFrame
 }
 
 // reuse pops a frame from a free list, or allocates one. A new frame is charged to the memory
@@ -340,10 +448,6 @@ func (mc *ivmMachine) releaseFrame(f iframe) {
 		mc.pool.longests = append(mc.pool.longests, f)
 	case *nudFrame:
 		mc.pool.nuds = append(mc.pool.nuds, f)
-	case *flowFrame:
-		mc.regs.release(f.run.xf)
-		*f = flowFrame{} // keeps neither the registers nor the result
-		mc.pool.flows = append(mc.pool.flows, f)
 	case *operatorsRuleFrame:
 		mc.p.Depth--
 		if f.entry {
