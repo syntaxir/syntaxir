@@ -119,6 +119,47 @@ func TestFlowKeepCopies(t *testing.T) {
 	}
 }
 
+// TestFlowNullEqualsNilNode checks EQ and NE of the null value with a node register: the null value
+// of a node is the null node (spec/bytecode/README.md#register-types), so it equals a node register
+// that holds no node and differs from one that holds a node, in either order of the arguments.
+func TestFlowNullEqualsNilNode(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		node *value.Node
+		eq   bool
+	}{
+		{"no node", nil, true},
+		{"a node", &value.Node{}, false},
+	} {
+		p := stateBudgetParser(runtime.Limits{})
+		// The MATCHCLASSNODE gives register 4 the type of nodes on its match path, which set fills.
+		set := func(fr *flowRun) { fr.n[fr.xf.slots[4][bankNode]] = tc.node }
+		fr := runFlowFrom(t, p, 10, 1, set,
+			bytecode.FlowInstr{Op: bytecode.FlowMatchClassNode, Dst: []int{0, 1, 2, 3, 4}, Target: 6, Imm: bytecode.FlowClassTestOf{}},
+			flowConst(5, nil),
+			bytecode.FlowInstr{Op: bytecode.FlowEq, Dst: []int{6}, Args: []int{5, 4}},
+			bytecode.FlowInstr{Op: bytecode.FlowEq, Dst: []int{7}, Args: []int{4, 5}},
+			bytecode.FlowInstr{Op: bytecode.FlowNe, Dst: []int{8}, Args: []int{5, 4}},
+			bytecode.FlowInstr{Op: bytecode.FlowNe, Dst: []int{9}, Args: []int{4, 5}},
+			bytecode.FlowInstr{Op: bytecode.FlowReturnFail},
+		)
+		for _, c := range []struct {
+			what string
+			reg  int
+			want bool
+		}{
+			{"EQ null, node", 6, tc.eq},
+			{"EQ node, null", 7, tc.eq},
+			{"NE null, node", 8, !tc.eq},
+			{"NE node, null", 9, !tc.eq},
+		} {
+			if got := fr.word(c.reg) != 0; got != c.want {
+				t.Errorf("%s: %s = %v, want %v", tc.name, c.what, got, c.want)
+			}
+		}
+	}
+}
+
 // stepLoop returns the body of a loop that moves the position by by at each iteration until it
 // reaches end, and then returns, with a step at the top of each iteration (instruction 5) when step
 // is set and a MOVE of another register in its place otherwise: register 0 is the loop's progress
