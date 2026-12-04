@@ -42,6 +42,12 @@ the calls nest deeper or the body is larger, takes a new chunk, which the end of
 the first chunks between parses ([Document VM value
 stack](../../optimizations/mechanisms/A100-document-vm-value-stack.md)).
 
+**Calls touch only their banks.** Calls end in the reverse order of their starts, so a file is released by its size
+alone, which the decoder records for each bank of the body: the file lies below the top of the chunk in use, or it is
+the first file of that chunk, and the bank keeps, for each chunk above the first, the top of the chunk below when it
+was taken. A call therefore keeps no mark of the banks, and its start and end touch only the banks its body uses. A
+parse that a fault ends leaves its files pushed, and the end of the parse drops them with the chunks above the first.
+
 Decoding changes no result: the units, the errors and the expectations of a parse are those of the Flow function, as
 on every backend. The memory count of a parse holds the chunks of the banks it takes into use, as working stacks by
 their capacity ([Memory Limit](../../../spec/runtime/parsing.md#memory-limit)); counts depend on the backend. A small

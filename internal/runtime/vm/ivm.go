@@ -237,11 +237,12 @@ func (mc *ivmMachine) ruleFlow(r *state.Rule) *xflow {
 
 // flowFrame returns a frame that runs the Flow body f of r, with its registers pushed on the
 // register files of the machine, as the recursive model pushes them. The frames of the VM stack nest
-// as the calls of the recursive model do, so the frame returns the stack to its mark when it is
-// popped (releaseFrame), and the memory count holds the registers as it does for the recursive model.
+// as the calls of the recursive model do, so the frame releases its registers, on top of the banks,
+// when it is popped (releaseFrame), and the memory count holds the registers as it does for the
+// recursive model.
 func (mc *ivmMachine) flowFrame(r *state.Rule, xf *xflow) *flowFrame {
 	ff := reuse(&mc.p.MemKept, &mc.pool.flows)
-	*ff = flowFrame{r: r, mark: mc.regs.mark(), run: flowRun{xf: xf}}
+	*ff = flowFrame{r: r, run: flowRun{xf: xf}}
 	mc.regs.push(&ff.run, xf)
 	return ff
 }
@@ -251,7 +252,6 @@ func (mc *ivmMachine) flowFrame(r *state.Rule, xf *xflow) *flowFrame {
 type flowFrame struct {
 	r       *state.Rule
 	run     flowRun
-	mark    regMark // the tops of the banks of registers below the registers of run
 	started bool
 	call    bool      // a plain call of r: run the end of InvokePlain (plain) when the body finishes
 	plain   plainCall // call: the state saved by the call
@@ -378,7 +378,7 @@ func (mc *ivmMachine) releaseFrame(f iframe) {
 	case *nudFrame:
 		mc.pool.nuds = append(mc.pool.nuds, f)
 	case *flowFrame:
-		mc.regs.release(&f.mark)
+		mc.regs.release(f.run.xf)
 		*f = flowFrame{} // keeps neither the registers nor the result
 		mc.pool.flows = append(mc.pool.flows, f)
 	case *operatorsRuleFrame:

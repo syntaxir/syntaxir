@@ -189,8 +189,7 @@ func stepLoop(step bool, by, end int) []bytecode.FlowInstr {
 // the run or nil; it releases the registers the run takes.
 func runStepLoop(p *state.Parser, xf *xflow) (err error) {
 	mc := machineOf(p)
-	mark := mc.regs.mark()
-	defer mc.regs.release(&mark)
+	defer mc.regs.release(xf)
 	defer func() {
 		if x := recover(); x != nil {
 			f, ok := x.(state.Fatal)

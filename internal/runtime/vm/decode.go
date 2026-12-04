@@ -13,18 +13,14 @@ import (
 // operation and its immediate decoded.
 type xflow struct {
 	code []xins
-	uses []bankUse // the banks the body uses and the number of its slots in each
-	src  *bytecode.Flow
+	// n holds, by bank, the number of slots of the body's register file in the bank: 0 in a bank
+	// the body does not use.
+	n   [numBanks]int32
+	src *bytecode.Flow
 	// pcs holds, by instruction of the body, the index of its first decoded instruction.
 	pcs []int32
 	// slots holds, by register and bank, the slot of the register in the bank, or -1.
 	slots [][numBanks]int32
-}
-
-// bankUse is the number of slots n of a body in the bank bank.
-type bankUse struct {
-	bank uint8
-	n    int
 }
 
 // xins is a decoded instruction. r holds the slots of the destinations and then of the arguments,
@@ -162,11 +158,7 @@ func decodeFlow(vm *Program, f *bytecode.Flow) *xflow {
 			x.target = xf.pcs[x.src.Target]
 		}
 	}
-	for b, n := range next {
-		if n > 0 {
-			xf.uses = append(xf.uses, bankUse{bank: uint8(b), n: int(n)})
-		}
-	}
+	xf.n = next
 	return xf
 }
 

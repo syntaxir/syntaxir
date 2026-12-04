@@ -375,16 +375,16 @@ func (mc *Machine) StackBytes() uint64 { return mc.regs.bytes() }
 func NewMachine(n int) *Machine {
 	mc := &Machine{}
 	if n > 0 {
-		mc.regs.words.chunks = [][]int{make([]int, n)}
-		mc.regs.nodes.chunks = [][]*value.Node{make([]*value.Node, n)}
-		mc.regs.vals.chunks = [][][]*value.Node{make([][]*value.Node, n)}
-		mc.regs.texts.chunks = [][]string{make([]string, n)}
-		mc.regs.marks.chunks = [][]state.Mark{make([]state.Mark, n)}
-		mc.regs.xmarks.chunks = [][]state.ExpMark{make([]state.ExpMark, n)}
-		mc.regs.exps.chunks = [][][]state.ExpID{make([][]state.ExpID, n)}
-		mc.regs.frames.chunks = [][]*state.Frame{make([]*state.Frame, n)}
-		mc.regs.errs.chunks = [][]*value.SyntaxError{make([]*value.SyntaxError, n)}
-		mc.regs.runs.chunks = [][]*state.RunState{make([]*state.RunState, n)}
+		mc.regs.words.start(n)
+		mc.regs.nodes.start(n)
+		mc.regs.vals.start(n)
+		mc.regs.texts.start(n)
+		mc.regs.marks.start(n)
+		mc.regs.xmarks.start(n)
+		mc.regs.exps.start(n)
+		mc.regs.frames.start(n)
+		mc.regs.errs.start(n)
+		mc.regs.runs.start(n)
 	}
 	return mc
 }

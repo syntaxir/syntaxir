@@ -57,14 +57,14 @@ func TestBudgetStreamRegisterClear(t *testing.T) {
 	p := &state.Parser{Input: state.Input{Unit: input.Bytes, Eof: true, Bs: []byte("aaaa"), BaseLine: 1, BaseCol: 1, Lines: []int{0}, Control: state.NewBudgetControl(nil, runtime.Limits{Compute: 1})}, Memo: state.NewMemoTable()}
 	regs := &machineOf(p).regs.nodes
 	live := regs.push(2)
-	mark := regs.mark()
 	chunk := MinRegChunkBytes / int(unsafe.Sizeof(node))
 	for _, file := range [][]*value.Node{regs.push(chunk - 2), regs.push(3)} { // the second takes a chunk of its own
 		for i := range file {
 			file[i] = node
 		}
 	}
-	regs.release(mark)
+	regs.release(3)
+	regs.release(chunk - 2)
 	live[0], live[1] = node, node
 	before := p.Control.Used
 	machineOf(p).ClearInactive()

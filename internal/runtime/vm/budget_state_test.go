@@ -150,9 +150,8 @@ func TestBudgetDocumentRunStateClearCountsNothing(t *testing.T) {
 	p := stateBudgetParser(runtime.Limits{Compute: 1})
 	interruptAt(p.Control, 1)
 	mc := machineOf(p)
-	at := mc.regs.mark()
 	mc.regs.runs.push(1)[0] = r // the register file of a body that finished the run
-	mc.regs.release(&at)
+	mc.regs.runs.release(1)
 	if err := catchFatal(t, func() { mc.Keep(0, false) }); err != nil {
 		t.Fatalf("clear = %v, want no interruption", err)
 	}
