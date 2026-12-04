@@ -160,10 +160,13 @@ func TestBoardWords(t *testing.T) {
 			}
 		}
 	}
-	for _, w := range []string{"single run", "from single runs", "exact", "polynomial, degree 2.0", "undetermined", "exponential", "6 rounds</span>", "20 rounds</span>", "of 20 rounds", "6 to 20 rounds", "The other tools face the same input."} {
+	for _, w := range []string{"single run", "from single runs", "exact", "polynomial, degree 2.0", "undetermined", "exponential", "6 rounds</span>", "20 rounds</span>", "of 20 rounds", "The other tools face the same input."} {
 		if !strings.Contains(both, w) {
 			t.Errorf("the pages do not show %q", w)
 		}
+	}
+	if rule := fixtureVersion(t).Board.Method.Rounds; rule == "" || !strings.Contains(boardHTML, strings.TrimSpace(rule)) {
+		t.Errorf("the method does not state the rounds rule %q", rule)
 	}
 }
 
@@ -339,31 +342,7 @@ func TestBoardConformance(t *testing.T) {
 	if check == nil || len(check.Differences) == 0 {
 		t.Fatal("the fixture has no conformance check with a difference")
 	}
-	// A reference cell: the framework of a reference entrant, on a grammar where it has a row.
-	var ref *entrantView
 	view, err := newBoardView(v)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, e := range view.Entrants.List {
-		if e.Reference {
-			ref = e
-		}
-	}
-	var grammar string
-	for _, c := range v.Board.Leaderboard {
-		for _, r := range c.Rows {
-			if r.Entrant == ref.ID {
-				grammar = c.Grammar
-			}
-		}
-	}
-	for i, c := range v.Board.Coverage {
-		if c.Grammar == grammar && view.Entrants.get(ref.ID).Framework == frameworkName(v.Board, c.Framework) {
-			v.Board.Coverage[i].State = board.CoverageReference
-		}
-	}
-	view, err = newBoardView(v)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -390,8 +369,36 @@ func TestBoardConformance(t *testing.T) {
 	if !strings.Contains(html, "<code>"+d.Case+"</code>") {
 		t.Errorf("the case %s is not listed", d.Case)
 	}
-	if !strings.Contains(html, `cov-reference">`+coverageLabels[board.CoverageReference]+`</span><span class="cov-leaves"> (`+ref.Name+": "+ref.LeavesOut+")") {
-		t.Errorf("the reference cell does not say what %s leaves out", ref.ID)
+	// The reference cells, and what their entrants leave out where those have rows on the grammar.
+	refs := 0
+	for _, c := range v.Board.Coverage {
+		if c.State != board.CoverageReference {
+			continue
+		}
+		refs++
+		want := `cov-reference">` + coverageLabels[board.CoverageReference] + `</span>`
+		if text := view.referenceText(c.Grammar, frameworkName(v.Board, c.Framework)); text != "" {
+			want += `<span class="cov-leaves"> (` + template_escape(text) + ")"
+		}
+		if !strings.Contains(html, want) {
+			t.Errorf("the reference cell of %s on %s is not shown as %s", c.Framework, c.Grammar, want)
+		}
+	}
+	if refs == 0 {
+		t.Error("the fixture has no reference cell")
+	}
+	// What a framework's reference entrants leave out, on a grammar where they have rows.
+	for _, e := range view.Entrants.List {
+		if !e.Reference {
+			continue
+		}
+		for _, c := range v.Board.Leaderboard {
+			for _, r := range c.Rows {
+				if r.Entrant == e.ID && !strings.Contains(view.referenceText(c.Grammar, e.Framework), e.Name+": "+e.LeavesOut) {
+					t.Errorf("the reference text of %s on %s lacks what %s leaves out", e.Framework, c.Grammar, e.ID)
+				}
+			}
+		}
 	}
 }
 

@@ -67,7 +67,9 @@ func newBoardView(v *boardVersion) (*boardView, error) {
 	view.Promise = p
 	view.Latency = view.latency()
 	view.Sizes = view.sizes()
-	view.Method = newMethodView(b)
+	if view.Method, err = newMethodView(b); err != nil {
+		return nil, err
+	}
 	return view, nil
 }
 
@@ -673,9 +675,7 @@ func (v *boardView) sizes() []*sizeCard {
 // Method.
 
 type methodView struct {
-	MinRounds      int
-	MaxRounds      int
-	MaxWidth       string
+	Rounds         template.HTML // the continuation rule, as the board states it
 	Confidence     string
 	AALimit        string
 	Bounds         []methodBound
@@ -685,16 +685,20 @@ type methodView struct {
 
 type methodBound struct{ Measure, Bound string }
 
-func newMethodView(b *board.Board) *methodView {
+func newMethodView(b *board.Board) (*methodView, error) {
 	m := b.Method
-	mv := &methodView{MinRounds: m.MinRounds, MaxRounds: m.MaxRounds, MaxWidth: percentLabel(m.MaxWidth), Confidence: percentLabel(m.Confidence), AALimit: percentLabel(m.AALimit),
+	rounds, err := markdownHTML(m.Rounds)
+	if err != nil {
+		return nil, fmt.Errorf("board.json: the rounds rule: %w", err)
+	}
+	mv := &methodView{Rounds: rounds, Confidence: percentLabel(m.Confidence), AALimit: percentLabel(m.AALimit),
 		EditBound: fmt.Sprintf("%.2f", m.EditBound), ComplexityBand: fmt.Sprintf("%.3g", m.ComplexityBand)}
 	for _, k := range measureOrder {
 		if x, ok := m.Bounds[k]; ok {
 			mv.Bounds = append(mv.Bounds, methodBound{measureNames[k], fmt.Sprintf("%.2f", x)})
 		}
 	}
-	return mv
+	return mv, nil
 }
 
 // markdownHTML renders a Markdown fragment of the board, such as the quoted proof status.
