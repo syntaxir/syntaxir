@@ -21,8 +21,10 @@ as any type finds the zero of that type. Each bank has one sink slot for the dis
 **Decoded instructions.** Each instruction names the slots it reads and writes. A polymorphic operation (`CONST`,
 `MOVE`, `EQ`, `NE`, `LT`, `LE`) becomes the operation of the bank of its types, and an instruction no path reaches
 becomes a trap. Every immediate is decoded, into the instruction or, where it does not fit (the terms of a guard
-through trivia, the shape of a value), into a table of the program that the instruction indexes, so that running an
-instruction asserts no type. The decoded instruction keeps the instruction of the module for its position in
+through trivia, the shape of a value, the counts of a resumed repetition), into a table of the program that the
+instruction indexes, so that running an instruction asserts no type. An immediate held in the instruction fits its 32
+bits: a loaded module bounds it by a table or by its instructions, and the decoder stops on one that does not fit
+rather than truncate it. The decoded instruction keeps the instruction of the module for its position in
 diagnostics. Jump targets are indexes of decoded instructions.
 
 **Fused instructions.** After decoding, the first instruction of a frequent run of two to four instructions becomes one

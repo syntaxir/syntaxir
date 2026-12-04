@@ -54,11 +54,13 @@ type Program struct {
 	// lines holds the Flow body of each line and skip of the Operators Rules, which the iterative
 	// model runs: state.OperatorsRuleLine.Entry and state.OperatorsRule.SkipEntry index it.
 	lines []*xflow
-	// trivia and shapes hold the immediates of the decoded TRIVIAGUARD, TRIVIAGUARDJUMP, SHAPESINGLE,
-	// SCOPEVALUE and SHAPECAPTURE instructions, which index them, so that running one reads its
-	// immediate without asserting its type.
-	trivia []bytecode.FlowTriviaOf
-	shapes []bytecode.FlowShapeOf
+	// trivia, shapes and resumes hold the immediates of the decoded TRIVIAGUARD, TRIVIAGUARDJUMP,
+	// SHAPESINGLE, SCOPEVALUE, SHAPECAPTURE and RESUMESTART instructions, which index them, so that
+	// running one reads its immediate without asserting its type; the counts of a resumed repetition
+	// keep their full range.
+	trivia  []bytecode.FlowTriviaOf
+	shapes  []bytecode.FlowShapeOf
+	resumes []bytecode.FlowResumeOf
 }
 
 // addLine adds the decoded Flow body xf of a line or skip to vm.lines and returns its index.

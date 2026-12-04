@@ -630,7 +630,8 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 			// A run lives until its repetition ends, which may be after nested calls that start runs
 			// of their own, so each has its own state.
 			run := &state.RunState{}
-			p.RunStart(run, int(in.x[0]), int(in.x[1]), int(in.x[2]), in.flag)
+			s := &vm.resumes[in.k]
+			p.RunStart(run, s.Site, s.Min, s.Max, s.Shiftable)
 			*at(fr.u, r[0]) = run
 		case bytecode.FlowResumeMore:
 			*at(w, r[0]) = b2i(p.RunMore(*at(fr.u, r[1])))
