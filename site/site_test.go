@@ -1017,6 +1017,7 @@ func checkCanonicalPages(t *testing.T, out string) (int, []string) {
 		sitemap[html.UnescapeString(m[1])] = true
 	}
 	listed := map[string]bool{}
+	checked := map[string]bool{} // the pages checked, by their path in out
 	pages := 0
 	err = filepath.WalkDir(out, func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() || filepath.Base(p) != "index.html" {
@@ -1037,6 +1038,7 @@ func checkCanonicalPages(t *testing.T, out string) (int, []string) {
 			return nil
 		}
 		pages++
+		checked[rel] = true
 		canonical := html.UnescapeString(m[1])
 		if !strings.HasPrefix(canonical, "https://") || !strings.HasSuffix(canonical, "/") {
 			problem("%s: canonical %q is not an absolute https URL ending in a slash", rel, canonical)
@@ -1058,6 +1060,13 @@ func checkCanonicalPages(t *testing.T, out string) (int, []string) {
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+	// The board's pages are documents too, though they are not prose: a change to their markup must
+	// not drop them from the check.
+	for _, bp := range boardPages {
+		if !checked[bp.URL+"index.html"] {
+			problem("%sindex.html: the board's page was not checked", bp.URL)
+		}
 	}
 	for loc := range sitemap {
 		if !listed[loc] && loc != "https://syntaxir.dev/" && !strings.HasPrefix(loc, "https://syntaxir.dev/playground") {

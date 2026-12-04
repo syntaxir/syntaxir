@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"maps"
 	"net/http"
 	"net/http/httptest"
@@ -75,6 +76,8 @@ type boardCommit struct {
 	files    map[string][]byte // every file but the manifest
 	manifest []byte
 	pin      benchPin
+	// The measured commits that the manifest names.
+	syntaxir, harness board.Commit
 }
 
 // newBoardCommit makes a board commit of the fixture with the manifest that the harness writes.
@@ -112,6 +115,7 @@ func (c *boardCommit) remanifest(t *testing.T, syntaxir, harness board.Commit) {
 			t.Fatal(err)
 		}
 	}
+	c.syntaxir, c.harness = syntaxir, harness
 	m, err := board.NewManifest(dir, syntaxir, harness)
 	if err != nil {
 		t.Fatal(err)
@@ -120,6 +124,25 @@ func (c *boardCommit) remanifest(t *testing.T, syntaxir, harness board.Commit) {
 		t.Fatal(err)
 	}
 	c.pin = benchPin{Repository: board.PinRepository, Commit: strings.Repeat("e", 40), ManifestSHA256: board.Digest(c.manifest)}
+}
+
+// declare rewrites the manifest to declare the sizes of the paths, and pins it, so that a test of
+// the size limits needs no large data.
+func (c *boardCommit) declare(t *testing.T, sizes map[string]int64) {
+	t.Helper()
+	m, err := board.DecodeManifest(c.manifest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, f := range m.Files {
+		if n, ok := sizes[f.Path]; ok {
+			m.Files[i].Bytes = n
+		}
+	}
+	if c.manifest, err = board.Encode(m); err != nil {
+		t.Fatal(err)
+	}
+	c.pin.ManifestSHA256 = board.Digest(c.manifest)
 }
 
 // serve serves the commit's files and its manifest, and counts the requests of each path.
@@ -197,6 +220,21 @@ func TestFetchBoardRefuses(t *testing.T) {
 			c.files["board.json"] = []byte(strings.Replace(string(c.files["board.json"]), `"schema": 1`, `"schema": 2`, 1))
 			c.remanifest(t, board.Commit{Repository: "https://github.com/syntaxir/syntaxir", Commit: "0123456789abcdef0123456789abcdef01234567"}, board.Commit{Repository: "https://github.com/syntaxir/bench", Commit: "89abcdef0123456789abcdef0123456789abcdef"})
 		}},
+		{"a file over the limit of one file", "results/go.txt has 67108865 bytes, more than the build downloads", func(t *testing.T, c *boardCommit) {
+			c.declare(t, map[string]int64{"results/go.txt": boardFileLimit + 1})
+		}},
+		{"files over the limit of all files", "its files have", func(t *testing.T, c *boardCommit) {
+			// Each within the limit of one file, together over the total.
+			for i := 0; int64(len(c.files))*boardFileLimit <= boardTotalLimit; i++ {
+				c.files[fmt.Sprintf("results/extra-%d.txt", i)] = []byte("x")
+			}
+			c.remanifest(t, c.syntaxir, c.harness)
+			sizes := map[string]int64{}
+			for p := range c.files {
+				sizes[p] = boardFileLimit
+			}
+			c.declare(t, sizes)
+		}},
 		{"a manifest of another capture", "manifest names", func(t *testing.T, c *boardCommit) {
 			c.remanifest(t, board.Commit{Repository: "https://github.com/syntaxir/syntaxir", Commit: strings.Repeat("1", 40)}, board.Commit{Repository: "https://github.com/syntaxir/bench", Commit: "89abcdef0123456789abcdef0123456789abcdef"})
 		}},
@@ -204,10 +242,13 @@ func TestFetchBoardRefuses(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			c := newBoardCommit(t)
 			tc.change(t, c)
-			base, _ := c.serve(t)
+			base, requests := c.serve(t)
 			_, err := fetchBoard(c.pin, base)
 			if err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Errorf("err = %v, want one that mentions %q", err, tc.want)
+			}
+			if strings.Contains(tc.name, "over the limit") && len(requests) != 1 {
+				t.Errorf("requests %v: a manifest over the limits must be refused before any file is downloaded", requests)
 			}
 		})
 	}
