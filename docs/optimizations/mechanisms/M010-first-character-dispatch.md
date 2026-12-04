@@ -26,7 +26,11 @@ retain ordinary matching. A rejected alternative records the expectation its
 first terminal would have produced. The next character is examined, so a
 Document edit can invalidate the result. Depth-limit behavior also constrains
 skipped calls. The VMs encode guards in `GUARD` instructions; generated parsers
-emit equivalent tests. A guard examines the next character without advancing, so
+emit equivalent tests. The closure backend keeps each guard as data (the first
+character of a literal, or the test of a class) that one method tests, so the read
+of the next character that the guards of a choice share stays in the frame of the
+choice: a guard held as a function value makes that read escape, one allocation
+for each evaluation of a guarded choice. A guard examines the next character without advancing, so
 it counts no compute unit. A skip must leave the compute units as the
 evaluation would, so under limit controls an alternative whose evaluation calls
 rules before its first terminal is skipped only where the skip can count those

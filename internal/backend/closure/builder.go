@@ -239,7 +239,7 @@ func (b *Builder) choice(alts []*ir.Alt, ms []state.Matcher, build bool) state.M
 				guards[i].calls = append(guards[i].calls, b.rule(id))
 			}
 		}
-		guarded = guarded || guards[i].admits != nil
+		guarded = guarded || guards[i].on
 	}
 	// The guards through trivia skip only in the inlined family, which runs no Document and no
 	// observed parse.
@@ -260,7 +260,7 @@ func (b *Builder) choice(alts []*ir.Alt, ms []state.Matcher, build bool) state.M
 			m0 := p.Mark()
 			var read state.ChoiceRead
 			for i, m := range ms {
-				if g := &guards[i]; g.admits != nil && p.Missing == nil {
+				if g := &guards[i]; g.on && p.Missing == nil {
 					if !g.admits(p, &read) && p.Depth+g.depth <= p.MaxDepth && p.SkipGuarded(g.calls, g.exact) {
 						p.Expect(p.Pos, g.desc) // what the alternative would record
 						continue
@@ -310,9 +310,15 @@ func (b *Builder) choice(alts []*ir.Alt, ms []state.Matcher, build bool) state.M
 // firstGuard tells when an alternative of a choice can be skipped (the guard of the alternative in
 // Core IR).
 type firstGuard struct {
-	// admits reports whether the next character, which the guards of the choice read through read,
-	// can begin the alternative; nil if the alternative cannot be skipped.
-	admits func(*state.Parser, *state.ChoiceRead) bool
+	// on says whether the alternative has a guard and can be skipped; admits tests only a guard
+	// that is on.
+	on bool
+	// lit says whether the alternative begins with a literal, whose first character r0 the guard
+	// compares as the literal does, folded with fold; otherwise accept tests the decoded character.
+	lit    bool
+	fold   bool
+	r0     rune
+	accept func(*state.Parser, rune) bool
 	desc   state.ExpID
 	depth  int
 	// calls are the calls that the evaluation of the alternative makes before it fails at its first
@@ -320,6 +326,18 @@ type firstGuard struct {
 	// limit controls makes their effects (state.Parser.SkipGuarded).
 	calls []*state.Rule
 	exact bool
+}
+
+// admits reports whether the next character, which the guards of the choice read through read, can
+// begin the alternative. It is a method on the guard's data, not a function value, so that read
+// stays in the frame of the choice: a read passed to a function value escapes, one allocation for
+// every evaluation of a guarded choice.
+func (g *firstGuard) admits(p *state.Parser, read *state.ChoiceRead) bool {
+	if g.lit {
+		return read.Literal(p, g.r0, g.fold)
+	}
+	ch, ok := read.Char(p)
+	return ok && g.accept(p, ch)
 }
 
 // guard returns the test of the next character that the alternative guarded by f needs. The guard
@@ -330,14 +348,9 @@ func (b *Builder) guard(f *ir.First) firstGuard {
 	case f == nil:
 		return firstGuard{}
 	case f.Lit:
-		r0, fold := f.Rune, f.Fold
-		return firstGuard{admits: func(p *state.Parser, read *state.ChoiceRead) bool { return read.Literal(p, r0, fold) }, desc: b.desc(f.Exp), depth: f.Depth}
+		return firstGuard{on: true, lit: true, r0: f.Rune, fold: f.Fold, desc: b.desc(f.Exp), depth: f.Depth}
 	}
-	accept := b.accept(f.Class)
-	return firstGuard{admits: func(p *state.Parser, read *state.ChoiceRead) bool {
-		ch, ok := read.Char(p)
-		return ok && accept(p, ch)
-	}, desc: b.desc(f.Exp), depth: f.Depth}
+	return firstGuard{on: true, accept: b.accept(f.Class), desc: b.desc(f.Exp), depth: f.Depth}
 }
 
 // triviaGuard is the guard of an alternative through leading trivia (ir.Alt.Trivia).
