@@ -177,7 +177,7 @@ The board page has these sections, in this order.
 | Run | Which run are these numbers from? | The board version (its board commit), date, SyntaxIR commit, machine, toolchain, method (rounds, interval, A/A noise) and settings | Links to the board commit, its raw results and the method |
 | Who is fastest? | Among parsers that produce the same output, who parses fastest, and with how much memory? | For one chosen grammar and input size: one card per output class, each with throughput bars (MB/s, higher is faster) on one shared linear axis from 0; a scatter of throughput against allocated bytes, both absolute, log–log | Per class: throughput, time per parse with its 95% interval, the comparison with the class's fastest as text, allocated bytes, allocations |
 | Which other tools can we compare, and on what? | Where is a comparison possible today? | A grammar-by-tool matrix with these states: equivalent grammar; measured, equivalence not checked (the existing wedge grammars until they pass Decision 6); not yet measured (waiting for publication, Decision 10); grammar not written yet; no equivalent grammar | How a new grammar is made fair (Decision 6) |
-| Does it stay fast as files get bigger? | On ordinary input, does throughput hold as the input grows? | One card per grammar, all entrants with an equivalent grammar overlaid: throughput against input size, log axes; a marker where an entrant was stopped or killed; under each chart, in words, what doubling the input costs ("2× input → 2.0× time") with a verdict, proportional or grows faster | Fitted slopes per grammar and entrant for time, allocated bytes and peak memory; the input shape of each grammar and the source, licence and hash of real inputs |
+| Does it stay fast as files get bigger? | On ordinary input, does throughput hold as the input grows? | One card per grammar, all entrants with an equivalent grammar overlaid: throughput against input size, log axes; a marker where an entrant was stopped or killed; under each chart, in words, what doubling the input costs ("2× input → 2.0× time") with a verdict, proportional or grows faster (noisy or undetermined where Decision 7 says so) | Fitted slopes per grammar and entrant for time, allocated bytes and peak memory; the input shape of each grammar and the source, licence and hash of real inputs |
 | Can a hostile input blow it up, and does it stop safely? | Summary of the hostile-inputs page | Per tool, the hostile cases by growth class and by outcome (Decision 4) | A link to the hostile-inputs page |
 | Does SyntaxIR keep its own promise? | Summary of the promise section | The number of controls that hold their predicted class | A link to the promise section of the hostile-inputs page |
 | How quick is one small parse, and one edit? | What does a short input, the first parse of a process, and an edit cost? | Range plots per entrant: median and 99th percentile of a warm parse of a short input (µs); the first parse in a fresh process (ms); an edit and reparse in a large document (ms): SyntaxIR's Documents beside tools with an incremental reparse of their own, such as tree-sitter's, which is directly comparable on the terms of Decision 6, and tools without one shown as full reparses | The values per entrant |
@@ -339,9 +339,13 @@ differential check per case.
   by a bound on the slope: 1.10 for time and peak memory, 1.05 for compute units and allocated bytes, and 0.10 for
   the cost of an edit against the document's size. The worst single doubling is shown in the detail against the
   ceilings of the complexity tests, and the method section states how the fitted slope differs from those tests'
-  band on a doubling ratio (2^1.15 for a linear cost).
+  band on a doubling ratio (2^1.15 for a linear cost). (Amended 2026-12-05: a fit with fewer than two positive
+  increments has no slope, and its verdict is "undetermined" instead; this happens when a series ends at a stop or a
+  cap within its first rungs. Only a fit with a slope is called proportional, grows faster or noisy.)
 - **Memory.** Allocated bytes (exact, with the collector off) are the main memory measure; peak RSS of a fresh process
-  is shown beside it as a value of the named machine.
+  is shown beside it as a value of the named machine. (Amended 2026-12-05: on a scaling rung that the timed method
+  measures, each run parses once and then repeats the parse for a fixed time, so its peak RSS is the warm process's
+  peak over the first parse and its repeats; a single run's peak is that of one parse. The method section says so.)
 - **Machine independence.** Compute units, allocated bytes and allocation counts are the same on every machine with
   one toolchain and target; times and peak memory belong to the named machine. The page says which is which.
 - **Outcomes of a hostile case**, recorded separately from growth; each run has exactly one:
