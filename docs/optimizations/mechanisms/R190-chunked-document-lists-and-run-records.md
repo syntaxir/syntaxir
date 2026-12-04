@@ -46,6 +46,8 @@ VMs and the generated Go parsers (Go Node and typed Go) take the tree of the old
 only: they hand out each value of a span one at a time and record no list, so taking their spans whole
 needs operations in the Flow IR and the bytecode, which are a later stage of the same record. The
 registry marks the closure engine as having the mechanism in full and the other four as in part.
+The TypeScript library is a later stage: `lib.ts` replays each span element by element and has no control,
+so the registry marks TypeScript with a dash.
 
 ## Controls and Measurements
 
@@ -54,8 +56,8 @@ same API and results, searched and copied in linear work; the closure engine gat
 resumed repetition one at a time into a flat list; and a replayed span takes one step for each reused
 element, in the engine and in the Go library, as the replay of single elements did. The two builds
 therefore compute the same parts, spans, units and results, and differ in the representation, the work
-and the observation steps. The reference-tag transcript compares them on the witnesses `document runs`
-and `document moves`, and the tests of `Parts` and of the replay run on both forms, with the
+and the observation steps. The reference-tag transcript compares them on the witnesses `document runs`,
+`document runs same length` and `document runs moved`, and the tests of `Parts` and of the replay run on both forms, with the
 expectations that depend on the steps chosen by the form.
 
 ## Evidence and Implementation

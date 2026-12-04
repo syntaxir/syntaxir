@@ -566,12 +566,13 @@ items of the grammar for each item it merges. The operations take:
   than one of them in a parse; when the check passes, the run reuses the
   iterations after it;
 - keeping the values of the iterations that it reuses: one step for each, and
-  growing the stack of values as any parse does. The reference engine joins the
+  growing the stack of values as any parse does. The closure engine joins the
   values of a span that the edit did not move to the list of the repetition
   whole, in steps that are logarithmic in the number of values, and takes one
   step for each value that the edit moved or that was evaluated;
-- recording the run when it ends: one step for each iteration, and nothing for a
-  run too short to record.
+- recording the run when it ends: one step for each iteration that the parse evaluated or
+  that the edit moved, steps logarithmic in the number of iterations for the
+  spans that it took whole, and nothing for a run too short to record.
 
 Each step of a replay, and the search and the check of the look for an iteration
 after the edit, counts toward the interval at which the parse observes its

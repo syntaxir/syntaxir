@@ -84,11 +84,33 @@ CSV by the allocation profile, and a version that kept the state of the old run 
 of fewer elements than a Document records keeps a flat list, as before (a chunked list for every run added 400,000
 allocations to the closure engine on CSV). What remains is the record of the runs of at least 16 elements. The generated Go
 parsers, which record those runs in a tree, add 6,000 to 500 allocations and +0.02% to +0.6% of bytes.
-The per-edit counts of the generated parsers were not measured.
+The per-edit counts follow below.
+
+An edit and its reparse, measured at 1,000, 2,000 and 4,000 lines of CSV (`TestDocumentEditAllocationsAreLogarithmic`,
+objects of an insertion and the removal of one digit near the start, so that every later element moves; exact counts,
+`internal/bench/allocs`):
+
+| Row | Base | A version that copies each moved element into the record | Moved spans shared |
+|:--|:--|:--|:--|
+| closure, same length | 78, 78, 78 | 338, 408, 408 | 276, 346, 346 |
+| closure, length-changing | 76, 76, 76 | 586, 868, 1,390 | 306, 407, 469 |
+| generated Go, same length | 70, 70, 70 | 258, 294, 294 | 196, 232, 232 |
+| generated Go, length-changing | 130, 130, 134 | 372, 514, 780 | 260, 358, 482 |
+
+The version in the middle column copied every moved old element into the record of the new run and rebuilt the
+record and the list of the elements after the edit; its length-changing edits grew with the text after the edit. In the
+last column a span that the edit moves shares the old tree and the old list: the tree is shifted at its root, a value that
+moving changes (a node of an empty range, a typed value) is kept in a short list beside the take, and the list
+splices the old chunks. The growth of the last column is that of the trees, a level for each doubling. The bound of the
+test is 128 more objects for each doubling and the same growth from 2x to 4x as from 1x to 2x (a linear cost doubles
+it); the VMs, whose objects grow with the document on the base too, and the typed length-changing edits, whose
+values are copied by design (record 082, Decision 3), are not held to it. The test also fails on the middle column and
+passes only for the last: its negative control is a run of the same test on that version, and a parse of the whole
+text, which it flags on every row.
 
 | Axis | Workloads | Result |
 |:--|:--|:--|
-| Results, units | Corpus and Document sessions `document runs`, `document moves` | Identical with the tag and without |
+| Results, units | Corpus and Document sessions `document runs`, `document runs same length`, `document runs moved` | Identical with the tag and without |
 | Observation steps | The replay tests, on both builds | Differ as the form says: a span or a block of 256 is one step, and the tag takes a step for each element |
 | Memory counted by the parse | Randomized sequences of nodes against the flat count | Equal |
 | Time | — | Not measured; a window times the change |
