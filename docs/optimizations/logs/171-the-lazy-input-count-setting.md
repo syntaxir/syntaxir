@@ -1,6 +1,6 @@
 # 171. The Lazy-Input-Count Setting
 
-- **Status**: Adopted
+- **Status**: Implemented
 - **Date**: 2026-12-01
 - **Mechanisms**: [G230](../mechanisms/G230-lazy-input-count.md)
 - **Flags**: `lazy-input-count`
@@ -48,9 +48,11 @@ the reader witness.
 | Axis | Workloads | Result |
 |:--|:--|:--|
 | Compute units, results | The library test and the flag-parity corpus | Equal with the setting on and off |
-| Time | — | MEASUREMENT PENDING |
+| Time | — | Not measured: it waits for a timing window on the reference machine |
 
 ## Decision
 
-Adopted in every profile. The setting keeps the decision and the error of every parse and removes a
-pass over the input from the parses that end within the budget of the bound.
+On in every profile until a timing window measures it. The setting keeps the decision and the error
+of every parse and removes a pass over the input from the parses that end within the budget of the
+bound, so it is on by default without a measurement of time; the decision to adopt it, or to turn it
+off where the count it defers costs more than the pass it saves, waits for that measurement.
