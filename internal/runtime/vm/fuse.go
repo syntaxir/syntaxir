@@ -15,9 +15,7 @@ const (
 	opPosConstW                                                 // POS, CONSTW
 	opPosRecLen                                                 // POS, RECLEN
 	opConstWAdd                                                 // CONSTW, ADD
-	opConstWScanAtEnd                                           // CONSTW, SCANCLASSAT, SCANENDAT
 	opScanAtEnd                                                 // SCANCLASSAT, SCANENDAT
-	opGuardLitJump2                                             // GUARDLITJUMP, GUARDLITJUMP
 	opMarkGuardLitJump                                          // MARK, GUARDLITJUMP
 	opPeekGuardJump                                             // PEEK, GUARDJUMP
 	opEqWJumpFalse                                              // EQW, JUMPFALSE
@@ -28,40 +26,37 @@ const (
 	opPosMarkPos                                                // POS, MARKPOS
 	opMarkMatchLitJump                                          // MARK, MATCHLITJUMP
 	opMatchClassAdvance                                         // MATCHCLASS, ADVANCE
-	opPosCall                                                   // POS, CALL or CALLJUMP
-	opMarkCall                                                  // MARK, CALL or CALLJUMP
-	opResetCall                                                 // RESET, CALL or CALLJUMP
+	opPosCallJump                                               // POS, CALLJUMP
+	opMarkCallJump                                              // MARK, CALLJUMP
+	opResetCallJump                                             // RESET, CALLJUMP
 )
 
 // fusions are the runs of decoded operations that a fused operation covers, longest first where
-// one run begins another.
+// one run begins another. Each run has a fused operation of its own and a name, by which the tests
+// find that every kind is fused and run.
 var fusions = []struct {
-	ops []bytecode.FlowOp
-	op  bytecode.FlowOp
+	name string
+	ops  []bytecode.FlowOp
+	op   bytecode.FlowOp
 }{
-	{[]bytecode.FlowOp{opZeroN, bytecode.FlowReturnOk}, opZeroNReturnOk},
-	{[]bytecode.FlowOp{bytecode.FlowPos, bytecode.FlowMarkPos, opEqW, bytecode.FlowJumpFalse}, opPosMarkPosEqWJumpFalse},
-	{[]bytecode.FlowOp{bytecode.FlowPos, bytecode.FlowMarkPos}, opPosMarkPos},
-	{[]bytecode.FlowOp{bytecode.FlowPos, opConstW}, opPosConstW},
-	{[]bytecode.FlowOp{bytecode.FlowPos, bytecode.FlowCall}, opPosCall},
-	{[]bytecode.FlowOp{bytecode.FlowPos, bytecode.FlowCallJump}, opPosCall},
-	{[]bytecode.FlowOp{bytecode.FlowMark, bytecode.FlowCall}, opMarkCall},
-	{[]bytecode.FlowOp{bytecode.FlowMark, bytecode.FlowCallJump}, opMarkCall},
-	{[]bytecode.FlowOp{bytecode.FlowReset, bytecode.FlowCall}, opResetCall},
-	{[]bytecode.FlowOp{bytecode.FlowReset, bytecode.FlowCallJump}, opResetCall},
-	{[]bytecode.FlowOp{bytecode.FlowMark, bytecode.FlowMatchLitJump}, opMarkMatchLitJump},
-	{[]bytecode.FlowOp{bytecode.FlowMatchClass, bytecode.FlowAdvance}, opMatchClassAdvance},
-	{[]bytecode.FlowOp{opLtW, bytecode.FlowJumpFalse}, opLtWJumpFalse},
-	{[]bytecode.FlowOp{opLtW, bytecode.FlowJumpTrue}, opLtWJumpTrue},
-	{[]bytecode.FlowOp{bytecode.FlowPos, bytecode.FlowRecLen}, opPosRecLen},
-	{[]bytecode.FlowOp{opConstW, bytecode.FlowScanClassAt, bytecode.FlowScanEndAt}, opConstWScanAtEnd},
-	{[]bytecode.FlowOp{opConstW, bytecode.FlowAdd}, opConstWAdd},
-	{[]bytecode.FlowOp{bytecode.FlowScanClassAt, bytecode.FlowScanEndAt}, opScanAtEnd},
-	{[]bytecode.FlowOp{bytecode.FlowGuardLitJump, bytecode.FlowGuardLitJump}, opGuardLitJump2},
-	{[]bytecode.FlowOp{bytecode.FlowMark, bytecode.FlowGuardLitJump}, opMarkGuardLitJump},
-	{[]bytecode.FlowOp{bytecode.FlowPeek, bytecode.FlowGuardJump}, opPeekGuardJump},
-	{[]bytecode.FlowOp{opEqW, bytecode.FlowJumpFalse}, opEqWJumpFalse},
-	{[]bytecode.FlowOp{opEqW, bytecode.FlowJumpTrue}, opEqWJumpTrue},
+	{"ZeroNReturnOk", []bytecode.FlowOp{opZeroN, bytecode.FlowReturnOk}, opZeroNReturnOk},
+	{"PosMarkPosEqWJumpFalse", []bytecode.FlowOp{bytecode.FlowPos, bytecode.FlowMarkPos, opEqW, bytecode.FlowJumpFalse}, opPosMarkPosEqWJumpFalse},
+	{"PosMarkPos", []bytecode.FlowOp{bytecode.FlowPos, bytecode.FlowMarkPos}, opPosMarkPos},
+	{"PosConstW", []bytecode.FlowOp{bytecode.FlowPos, opConstW}, opPosConstW},
+	{"PosCallJump", []bytecode.FlowOp{bytecode.FlowPos, bytecode.FlowCallJump}, opPosCallJump},
+	{"MarkCallJump", []bytecode.FlowOp{bytecode.FlowMark, bytecode.FlowCallJump}, opMarkCallJump},
+	{"ResetCallJump", []bytecode.FlowOp{bytecode.FlowReset, bytecode.FlowCallJump}, opResetCallJump},
+	{"MarkMatchLitJump", []bytecode.FlowOp{bytecode.FlowMark, bytecode.FlowMatchLitJump}, opMarkMatchLitJump},
+	{"MatchClassAdvance", []bytecode.FlowOp{bytecode.FlowMatchClass, bytecode.FlowAdvance}, opMatchClassAdvance},
+	{"LtWJumpFalse", []bytecode.FlowOp{opLtW, bytecode.FlowJumpFalse}, opLtWJumpFalse},
+	{"LtWJumpTrue", []bytecode.FlowOp{opLtW, bytecode.FlowJumpTrue}, opLtWJumpTrue},
+	{"PosRecLen", []bytecode.FlowOp{bytecode.FlowPos, bytecode.FlowRecLen}, opPosRecLen},
+	{"ConstWAdd", []bytecode.FlowOp{opConstW, bytecode.FlowAdd}, opConstWAdd},
+	{"ScanAtEnd", []bytecode.FlowOp{bytecode.FlowScanClassAt, bytecode.FlowScanEndAt}, opScanAtEnd},
+	{"MarkGuardLitJump", []bytecode.FlowOp{bytecode.FlowMark, bytecode.FlowGuardLitJump}, opMarkGuardLitJump},
+	{"PeekGuardJump", []bytecode.FlowOp{bytecode.FlowPeek, bytecode.FlowGuardJump}, opPeekGuardJump},
+	{"EqWJumpFalse", []bytecode.FlowOp{opEqW, bytecode.FlowJumpFalse}, opEqWJumpFalse},
+	{"EqWJumpTrue", []bytecode.FlowOp{opEqW, bytecode.FlowJumpTrue}, opEqWJumpTrue},
 }
 
 // fuse gives each decoded instruction of code that begins a run of fusions the fused operation of
@@ -89,16 +84,25 @@ func fuse(code []xins) {
 	}
 }
 
-// Unfuse decodes every fused instruction of vm back to the first instruction of its run, which leaves
-// the instructions that follow to run from their own places, as the reference build decodes them,
-// and returns the function that fuses them again and the number of instructions it decoded back. It is exported for the tests of the engine, which
-// pin the parses of the fused decode to those of the decode with one VM instruction per Flow
-// instruction.
-func (vm *Program) Unfuse() (refuse func(), n int) {
-	first := map[bytecode.FlowOp]bytecode.FlowOp{}
-	for _, f := range fusions {
-		first[f.op] = f.ops[0]
+// FusionKinds returns the names of the kinds of fused runs, one for each fused operation. It is
+// exported for the tests of the engine (Program.Unfuse, Program.TrapFusion).
+func FusionKinds() []string {
+	names := make([]string, len(fusions))
+	for i, f := range fusions {
+		names[i] = f.name
 	}
+	return names
+}
+
+// rewriteFused gives every fused instruction of vm the operation that op returns for its kind, and
+// returns the function that restores the fused operations and the number of instructions of each
+// kind that it rewrote.
+func (vm *Program) rewriteFused(op func(kind int) (bytecode.FlowOp, bool)) (restore func(), counts map[string]int) {
+	kind := map[bytecode.FlowOp]int{}
+	for i, f := range fusions {
+		kind[f.op] = i
+	}
+	counts = map[string]int{}
 	var undo []func()
 	for _, xf := range slices.Concat(vm.flows, vm.streams, vm.lines) {
 		if xf == nil {
@@ -106,16 +110,40 @@ func (vm *Program) Unfuse() (refuse func(), n int) {
 		}
 		for i := range xf.code {
 			x := &xf.code[i]
-			if op, ok := first[x.op]; ok {
-				fused := x.op
-				x.op = op
-				undo = append(undo, func() { x.op = fused })
+			k, ok := kind[x.op]
+			if !ok {
+				continue
 			}
+			to, ok := op(k)
+			if !ok {
+				continue
+			}
+			fused := x.op
+			x.op = to
+			counts[fusions[k].name]++
+			undo = append(undo, func() { x.op = fused })
 		}
 	}
 	return func() {
 		for _, u := range undo {
 			u()
 		}
-	}, len(undo)
+	}, counts
+}
+
+// Unfuse decodes every fused instruction of vm back to the first instruction of its run, which
+// leaves the instructions that follow to run from their own places, as the reference build decodes
+// them. It returns the function that fuses them again and the number of instructions of each kind
+// (FusionKinds) that it decoded back. It is exported for the tests of the engine, which pin the
+// parses of the fused decode to those of the decode with one VM instruction per Flow instruction.
+func (vm *Program) Unfuse() (refuse func(), counts map[string]int) {
+	return vm.rewriteFused(func(k int) (bytecode.FlowOp, bool) { return fusions[k].ops[0], true })
+}
+
+// TrapFusion makes every fused instruction of the kind named kind (FusionKinds) a trap, which
+// panics when a parse runs it, and returns the function that restores them. It is exported for the
+// tests of the engine, which check by it that the parses they compare run each kind.
+func (vm *Program) TrapFusion(kind string) (restore func()) {
+	restore, _ = vm.rewriteFused(func(k int) (bytecode.FlowOp, bool) { return opTrap, fusions[k].name == kind })
+	return restore
 }

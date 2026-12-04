@@ -31,10 +31,13 @@ go test -tags sxir_reference_vm_fusion ./internal/runtime/vm ./internal/runtime/
 hack/test-reference-tags.sh sxir_reference_vm_fusion
 ```
 
-The first command decodes the fused instructions of the testdata grammars back within one build
-and compares the trees, errors, expectations and units of both VM models on their corpora, and
-checks the fused operations of single runs, with a jump into one. The second runs the tests of the
-VMs without fusion. The third compares the transcripts of the witnesses of both builds.
+The first command decodes the fused instructions of the testdata grammars and of the example
+grammars of the bench workloads back within one build, compares the trees, errors, expectations
+and units of both VM models on their inputs, and fails unless every kind of fused run is fused and
+run by some parse that it compares, which it finds by making the instructions of each kind traps
+in turn. It also checks the fused operations of single runs, with a jump into one. The second runs
+the tests of the VMs without fusion. The third compares the transcripts of the witnesses of both
+builds.
 
 ## Axes Measured
 
@@ -60,4 +63,4 @@ reference build.
 ## Decision
 
 Adopted on both VMs. The fused operations keep the units, results, errors and expectations of
-the unfused body, which the pin test compares within one build on the testdata corpora.
+the unfused body, which the pin test compares within one build for every kind of fused run.
