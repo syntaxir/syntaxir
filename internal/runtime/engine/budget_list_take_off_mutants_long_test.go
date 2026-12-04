@@ -19,7 +19,7 @@ func TestRepetitionListTakeOffMutants(t *testing.T) {
 	})
 	t.Run("vm", func(t *testing.T) {
 		runPrintedMutants(t, "internal/runtime/vm/flow.go", []printedMutant{{"a repetition's list charges the take-off",
-			[]printedEdit{{"\t\tcase bytecode.FlowKids:\n", "\t\tcase bytecode.FlowKids:\n\t\t\tp.SpendN(uint64(2 * (len(p.KidStack) - regs[in.Args[0]].(int))))\n"}},
+			[]printedEdit{{"\t\tcase bytecode.FlowKids:\n", "\t\tcase bytecode.FlowKids:\n\t\t\tp.SpendN(uint64(2 * (len(p.KidStack) - w[r[1]])))\n"}},
 			tests, []string{"."}}})
 	})
 	t.Run("run site", func(t *testing.T) {
