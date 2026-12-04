@@ -292,7 +292,7 @@ func vmIndex(b Backend) int {
 // prepareVM returns the VM program of the VM backend b (Bytecode or BytecodeIterative) in the family
 // f, preparing it on first use.
 func (prog *Program) prepareVM(b Backend, f state.Family) (*vm.Program, error) {
-	m, actionExprs, err := prog.moduleActions()
+	m, actionExprs, err := prog.moduleActions(f)
 	if err != nil {
 		return nil, err
 	}

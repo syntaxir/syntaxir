@@ -74,6 +74,8 @@ var mechanisms = []Mechanism{
 		Scope: "Expectation merges and tested calls in TypeScript", Partial: On(BackendTypeScript)},
 	{ID: "G250", Title: "Library of the Used Features", Page: "G250-used-library-features.md",
 		Scope: "Generated parsers with an embedded library", Partial: Generated},
+	{ID: "G260", Title: "Ordinary VM Modules", Page: "G260-ordinary-vm-modules.md",
+		Scope: "The parses of the VMs outside Documents that observe no rule call", Full: On(BackendRecursiveVM, BackendIterativeVM)},
 	{ID: "M010", Title: "First-Character Dispatch", Page: "M010-first-character-dispatch.md",
 		Scope: "Choices whose alternatives have known first characters", Partial: Engines | Generated},
 	{ID: "M020", Title: "Character-Class Tests", Page: "M020-character-class-tests.md",

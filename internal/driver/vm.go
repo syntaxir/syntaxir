@@ -17,6 +17,7 @@ import (
 	"syntaxir.dev/sxir/internal/middleend/flowpass"
 	"syntaxir.dev/sxir/internal/middleend/flowplan"
 	"syntaxir.dev/sxir/internal/middleend/flowplan/plandata"
+	"syntaxir.dev/sxir/internal/pass"
 	"syntaxir.dev/sxir/internal/pass/pipe"
 	"syntaxir.dev/sxir/pkg/grammar/ast"
 )
@@ -47,12 +48,44 @@ import (
 // joins it with the program into vm-input, which vmlower! lowers to the bytecode module.
 
 // vmTarget is a VM target as its splits read it (codegen.TargetFeature): the checked program whose
-// bytecode it builds, the role of that program, and whether its Core module records the origin map, as
-// the compilation decides (origin).
+// bytecode it builds, the role of that program, whether its Core module records the origin map, as
+// the compilation decides (origin), and which of the two modules of the program it builds. The module
+// of a target with document serves the parses that observe or memoize every rule call (state.CallPreserving):
+// Documents, traced and profiled parses. The module of any other target serves the parses that do
+// not (state.Inlined), and is lowered as an ordinary parser where OrdinaryModules is on and its
+// decision applies (ordinary).
 type vmTarget struct {
-	prog   *frontend.Result
-	role   Role
-	origin bool
+	prog     *frontend.Result
+	role     Role
+	origin   bool
+	document bool
+	// ordinary is the decision of vm-tables for the module (vmTarget.decide): whether it is lowered
+	// for the ordinary parses only.
+	ordinary bool
+}
+
+// OrdinaryModules is the parameter of the decision of vm-tables, which lowers the VM module of the
+// parses outside Documents that observe no rule call as an ordinary parser: without the examined input of a
+// Document and the runs of its repetitions (lowerdata.Options.Document and Resume). Its one site is
+// OrdinaryModule.
+const OrdinaryModules = "ordinary-modules"
+
+// OrdinaryModule is the site of OrdinaryModules: the module of the ordinary parses of the program.
+type OrdinaryModule struct{}
+
+func init() {
+	pass.Register(
+		pass.Flag{Name: OrdinaryModules, Kind: pass.KindBackend, Default: 1, Doc: "lower the module of the parses outside Documents that observe no rule call without the examined input and the resumed runs of Documents (VMs)",
+			Tradeoff:  "A second module, built when a Document or a traced parse first runs, against the instructions of the resumed runs in every repetition of an ordinary parse",
+			Mechanism: "G260", Record: 174, Backends: pass.On(pass.BackendRecursiveVM, pass.BackendIterativeVM),
+			Witnesses: []string{"capture frames", "recovery"}},
+	)
+}
+
+// decide decides the module of t under the settings of x: an ordinary module if t serves the ordinary
+// parses and OrdinaryModules is on with its decision applying.
+func (t *vmTarget) decide(x pipe.SplitCtx) {
+	t.ordinary = !t.document && x.Value(OrdinaryModules) != 0 && x.Allow(OrdinaryModules, OrdinaryModule{})
 }
 
 // Backend returns the name of the VM backend.
@@ -64,7 +97,7 @@ const vmTable = "rules"
 // vmTableConfig is the table of a VM target, which is the Node table of a generated Go parser with
 // Documents that counts the reference variant of logical compute units, so that the VM runs the same
 // functions: the same Core IR and lowering options, values and logical units, lowered for Document
-// parses, which resume runs. Its guards are those whose skip makes no call (lowerdata.GuardsEvent):
+// parses, which resume runs, unless the module is ordinary (vmTarget.tableConfig). Its guards are those whose skip makes no call (lowerdata.GuardsEvent):
 // the VM does not make the effects of skipped calls (flow.skippedCalls), so it tries an alternative
 // whose evaluation calls rules, and every call counts where it happens. Its #missing sites lower as
 // their literals, so that the parses without insertion pay nothing for them (vmTarget.tableConfig). Its
@@ -75,11 +108,18 @@ var vmTableConfig = plandata.TableConfig{Values: true, Logical: true, Guards: lo
 
 // tableConfig is the table of the VM target: vmTableConfig, except for the insertion program and its
 // recognizer, which only parses inserting missing tokens run. They lower the #missing sites with
-// their insertions and keep no guard (lowerdata.GuardsNone).
+// their insertions and keep no guard (lowerdata.GuardsNone). An ordinary module (vmTarget.ordinary)
+// is lowered as the Node table of a generated Go parser without Documents: it neither records the
+// examined input nor resumes runs, which no parse that runs it does, and its guards are taken by
+// every parse that runs it, as no such parse memoizes the transient rules that only Documents
+// memoize (lowerdata.Guard.Outside).
 func (t *vmTarget) tableConfig() plandata.TableConfig {
 	c := vmTableConfig
 	if t.role == Insertion || t.role == InsertionRecognizer {
 		c.Inserts, c.Guards = true, lowerdata.GuardsNone
+	}
+	if t.ordinary {
+		c.Document, c.Resume = false, false
 	}
 	return c
 }
@@ -99,11 +139,13 @@ func vmTargetOf(x pipe.SplitCtx, split string) (*vmTarget, error) {
 // planned from (vmTarget.cores).
 var vmTables = pipe.RegisterSplit(programIR, tableIR, corepass.IR, plandata.CoresIR, &pipe.Split[*Program, common.TableSource, *core.Module, *plandata.Cores]{
 	Name: "vm-tables", Labels: []string{vmTable}, Features: []pipe.FeatureID{codegen.TargetFeature.ID()},
+	Params: []string{OrdinaryModules}, Patterns: []string{OrdinaryModules},
 	Parts: func(x pipe.SplitCtx, _ *Program) ([]common.TableSource, []string, error) {
 		t, err := vmTargetOf(x, "vm-tables")
 		if err != nil {
 			return nil, nil, err
 		}
+		t.decide(x)
 		return []common.TableSource{{Build: flowplan.TableBuild(t.prog, t.tableConfig()), Key: "program", Origin: t.origin}}, []string{vmTable}, nil
 	},
 	Join: func(x pipe.SplitCtx, _ *Program, mods []*core.Module) (*plandata.Cores, error) {

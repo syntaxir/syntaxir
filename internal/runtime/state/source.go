@@ -22,8 +22,12 @@ var ParserSource func(p runtime.Parser) (src Source, start string, ok bool)
 type Source interface {
 	// Runtime returns the run-time program that the parses run.
 	Runtime() *program.Program
-	// Module compiles the program to a bytecode module, once.
+	// Module compiles the program to the bytecode module of the parses of the Inlined family, once,
+	// and DocumentModule to that of the CallPreserving family: Documents and observed parses. The
+	// first may leave out what only the second runs, the examined input and the resumed runs of a
+	// Document.
 	Module() (*bytecode.Module, error)
+	DocumentModule() (*bytecode.Module, error)
 	// Core builds the representation that the closure families are built from, polling ctx (nil
 	// for none): a context that ends returns a BuildCancelled with its error, and a panic of a
 	// method of ctx unwinds as ContextPanic.

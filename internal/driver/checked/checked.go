@@ -53,9 +53,9 @@ type Options struct {
 
 // Source is the compiler side of a checked program (state.Source). It holds the checked program
 // with the settings that its backends build it with, and what the backends build from them, which
-// the checked program does not keep: the bytecode module, made once under moduleOnce, with the
-// internal error of its compilation, if any, kept beside it so that every parse that runs this
-// source reports it.
+// the checked program does not keep: the bytecode modules of the ordinary parses and of Documents,
+// each made once, with the internal error of its compilation, if any, kept beside it so that every
+// parse that runs this source reports it.
 type Source struct {
 	prog     *frontend.Result
 	settings pass.Settings
@@ -70,6 +70,12 @@ type Source struct {
 	moduleErr  error
 	// built is module once Module has made it, for BuiltModule.
 	built atomic.Pointer[bytecode.Module]
+	// document is the module of DocumentModule, made once under documentOnce, and builtDocument
+	// it once made, for BuiltDocumentModule.
+	documentOnce  sync.Once
+	document      *bytecode.Module
+	documentErr   error
+	builtDocument atomic.Pointer[bytecode.Module]
 
 	// debug are the debugging settings that the backends build under (Options.Debug); Prepare
 	// keeps only their verification and bisection limit once the build of the call has written
@@ -192,9 +198,9 @@ func (s *Source) Starts() []string { return slices.Clone(s.Runtime().StartRules)
 // rule.
 func (s *Source) DefaultStart() string { return s.Runtime().DefaultStartRule }
 
-// Module builds the bytecode module of the program once, with the VM target of the driver under the
-// settings of the program and a background context: the bytecode has no parse whose context it runs
-// under, and its build is not cancelled.
+// Module builds the bytecode module of the ordinary parses of the program once, with the VM target of
+// the driver under the settings of the program and a background context: the bytecode has no parse
+// whose context it runs under, and its build is not cancelled.
 func (s *Source) Module() (*bytecode.Module, error) {
 	s.moduleOnce.Do(func() {
 		outs, err := s.build(context.Background(), result.VM, s.debug)
@@ -207,6 +213,28 @@ func (s *Source) Module() (*bytecode.Module, error) {
 	})
 	return s.module, s.moduleErr
 }
+
+// DocumentModule builds the bytecode module of the Documents and the observed parses of the program
+// once, as Module builds the module of the ordinary parses, with the VM target that serves Documents
+// (common.GenOptions.Document). It writes none of the debugging output of the program, which belongs
+// to the module of the ordinary parses (Prepare), and builds under its verification and bisection
+// limit.
+func (s *Source) DocumentModule() (*bytecode.Module, error) {
+	s.documentOnce.Do(func() {
+		outs, err := s.compile(context.Background(), quiet(s.debug), driver.Target{Backend: result.VM, Gen: common.GenOptions{Document: true}})
+		if err != nil {
+			s.documentErr = err
+			return
+		}
+		s.document = outs[0].(*vmlower.Bytecode).Module
+		s.builtDocument.Store(s.document)
+	})
+	return s.document, s.documentErr
+}
+
+// BuiltDocumentModule returns the module that DocumentModule has made, or nil before it has, as
+// BuiltModule does for Module.
+func (s *Source) BuiltDocumentModule() *bytecode.Module { return s.builtDocument.Load() }
 
 // BuiltModule returns the module that Module has made, or nil before it has: it builds nothing,
 // so a caller observes whether a program is still cold.
@@ -249,7 +277,12 @@ func (s *Source) build(ctx context.Context, b result.Backend, d common.Debug) ([
 			return nil, err
 		}
 	}
-	return driver.Compile(ctx, s.Program(), driver.Options{Settings: s.settings, Debug: d}, driver.Target{Backend: b})
+	return s.compile(ctx, d, driver.Target{Backend: b})
+}
+
+// compile compiles the program of s for the target t under its settings and the debugging settings d.
+func (s *Source) compile(ctx context.Context, d common.Debug, t driver.Target) ([]driver.Output, error) {
+	return driver.Compile(ctx, s.Program(), driver.Options{Settings: s.settings, Debug: d}, t)
 }
 
 // quiet returns the debugging settings d without what they write: a build again under them makes
