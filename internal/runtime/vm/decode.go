@@ -81,6 +81,25 @@ const (
 // decodeFlow decodes the Flow body f, which must be well typed (bytecode.Flow.Types), as a loaded
 // module is.
 func decodeFlow(vm *Program, f *bytecode.Flow) *xflow {
+	// The interpreter reads the registers of an instruction by the counts of its operation and
+	// indexes their slots without bounds checks, so an instruction with other counts or a register
+	// outside the frame, which a loaded module cannot have, stops the decoding.
+	for pc := range f.Code {
+		in := &f.Code[pc]
+		if s, ok := in.Op.Shape(); !ok || len(in.Dst) != s.Dst || len(in.Args) != s.Args {
+			panic(fmt.Sprintf("internal error: vm: %v at %d with %d destinations and %d arguments", in.Op, pc, len(in.Dst), len(in.Args)))
+		}
+		for _, r := range in.Dst {
+			if r < -1 || r >= f.Regs {
+				panic(fmt.Sprintf("internal error: vm: %v at %d writes register %d of a frame of %d", in.Op, pc, r, f.Regs))
+			}
+		}
+		for _, r := range in.Args {
+			if r < 0 || r >= f.Regs {
+				panic(fmt.Sprintf("internal error: vm: %v at %d reads register %d of a frame of %d", in.Op, pc, r, f.Regs))
+			}
+		}
+	}
 	ty, err := f.Types()
 	if err != nil {
 		panic(fmt.Sprintf("internal error: vm: a Flow body that is not well typed: %v", err))
@@ -220,36 +239,36 @@ func (vm *Program) decodeImm(x *xins, in *bytecode.FlowInstr, args []bytecode.Fl
 		x.op = opLeW
 	case bytecode.FlowMatchClass, bytecode.FlowMatchClassNode, bytecode.FlowScanClass, bytecode.FlowScanClassCount:
 		t := in.Imm.(bytecode.FlowClassTestOf)
-		x.x[0], x.x[1] = int32(t.Class), int32(expID(t.Expect))
+		x.x[0], x.x[1] = imm32(t.Class), imm32(expID(t.Expect))
 	case bytecode.FlowScanClassAt:
 		t := in.Imm.(bytecode.FlowScanClassOf)
-		x.x[0], x.x[1], x.x[2] = int32(t.Test.Class), int32(expID(t.Test.Expect)), int32(t.Site)
+		x.x[0], x.x[1], x.x[2] = imm32(t.Test.Class), imm32(expID(t.Test.Expect)), imm32(t.Site)
 	case bytecode.FlowGuard:
 		g := in.Imm.(bytecode.FlowGuardOf)
-		x.x[0], x.k = int32(g.Class), g.Depth
+		x.x[0], x.k = imm32(g.Class), g.Depth
 	case bytecode.FlowGuardJump:
 		t := in.Imm.(bytecode.FlowGuardTestOf)
-		x.x[0], x.k, x.x[1] = int32(t.Guard.Class), t.Guard.Depth, int32(expID(t.Expect))
+		x.x[0], x.k, x.x[1] = imm32(t.Guard.Class), t.Guard.Depth, imm32(expID(t.Expect))
 	case bytecode.FlowGuardLit:
 		g := in.Imm.(bytecode.FlowLitGuardOf)
 		x.x[0], x.flag, x.k = g.Rune, g.Fold, g.Depth
 	case bytecode.FlowGuardLitJump:
 		t := in.Imm.(bytecode.FlowLitGuardTestOf)
-		x.x[0], x.flag, x.k, x.x[1] = t.Guard.Rune, t.Guard.Fold, t.Guard.Depth, int32(expID(t.Expect))
+		x.x[0], x.flag, x.k, x.x[1] = t.Guard.Rune, t.Guard.Fold, t.Guard.Depth, imm32(expID(t.Expect))
 	case bytecode.FlowAssertJump:
 		t := in.Imm.(bytecode.FlowAnchorTestOf)
-		x.x[0], x.x[1] = int32(t.Anchor), int32(expID(t.Expect))
+		x.x[0], x.x[1] = imm32(t.Anchor), imm32(expID(t.Expect))
 	case bytecode.FlowExpect, bytecode.FlowMergeRenamed, bytecode.FlowMissingScope:
-		x.x[0] = int32(expID(in.Imm.(bytecode.FlowExpectOf)))
+		x.x[0] = imm32(expID(in.Imm.(bytecode.FlowExpectOf)))
 	case bytecode.FlowMatchLit, bytecode.FlowMatchLitJump:
 		l := in.Imm.(bytecode.FlowLitOf)
-		x.x[0], x.x[1], x.flag = int32(l.Str), int32(l.Exp), l.Fold
+		x.x[0], x.x[1], x.flag = imm32(l.Str), imm32(l.Exp), l.Fold
 	case bytecode.FlowMatchLitNode:
 		l := in.Imm.(bytecode.FlowLitNodeOf)
-		x.x[0], x.x[1], x.flag, x.x[2] = int32(l.Lit.Str), int32(l.Lit.Exp), l.Lit.Fold, int32(l.Text)
+		x.x[0], x.x[1], x.flag, x.x[2] = imm32(l.Lit.Str), imm32(l.Lit.Exp), l.Lit.Fold, imm32(l.Text)
 	case bytecode.FlowCall, bytecode.FlowCallJump:
 		c := in.Imm.(bytecode.FlowCallOf)
-		x.x[0], x.x[1], x.flag = int32(c.Rule), int32(c.Level), c.Left
+		x.x[0], x.x[1], x.flag = imm32(c.Rule), imm32(c.Level), c.Left
 	case bytecode.FlowNewVals, bytecode.FlowInClass, bytecode.FlowAtAnchor, bytecode.FlowLiteralText,
 		bytecode.FlowStr, bytecode.FlowSetCapture, bytecode.FlowNewFrame, bytecode.FlowFrameVal,
 		bytecode.FlowAttachFrame, bytecode.FlowRunHot, bytecode.FlowRunWalked, bytecode.FlowScanReach,
@@ -264,26 +283,38 @@ func (vm *Program) decodeImm(x *xins, in *bytecode.FlowInstr, args []bytecode.Fl
 		vm.shapes = append(vm.shapes, in.Imm.(bytecode.FlowShapeOf))
 	case bytecode.FlowSilent:
 		s := in.Imm.(bytecode.FlowSilenceOf)
-		x.x[0], x.x[1], x.flag = int32(s.Delta), int32(s.Site), s.Ok
+		x.x[0], x.x[1], x.flag = imm32(s.Delta), imm32(s.Site), s.Ok
 	case bytecode.FlowRunBegin:
 		s := in.Imm.(bytecode.FlowRunWalkOf)
-		x.x[0], x.flag, x.k = int32(s.Site), s.Build, b2i(s.KeyEnv)
+		x.x[0], x.flag, x.k = imm32(s.Site), s.Build, b2i(s.KeyEnv)
 	case bytecode.FlowBind:
 		b := in.Imm.(bytecode.FlowBindOf)
-		x.x[0], x.x[1] = int32(b.Var), int32(b.Action)
+		x.x[0], x.x[1] = imm32(b.Var), imm32(b.Action)
 	case bytecode.FlowInsertMissing, bytecode.FlowNewMissingNode:
 		s := in.Imm.(bytecode.FlowInsertionOf)
-		x.x[0], x.x[1] = int32(s.Site), int32(s.Text)
+		x.x[0], x.x[1] = imm32(s.Site), imm32(s.Text)
 	case bytecode.FlowResumeStart:
 		s := in.Imm.(bytecode.FlowResumeOf)
-		x.x[0], x.x[1], x.x[2], x.flag = int32(s.Site), int32(s.Min), int32(s.Max), s.Shiftable
+		x.k = len(vm.resumes)
+		vm.resumes = append(vm.resumes, s)
 	}
+}
+
+// imm32 returns the immediate v of a decoded instruction as the int32 that the instruction holds.
+// A loaded module reads such an immediate as an int32 and bounds it by a table of the module or by
+// the number of its instructions, so it fits; the decoder stops rather than truncate one that does
+// not.
+func imm32[T ~int | ~int32](v T) int32 {
+	if int64(v) != int64(int32(v)) {
+		panic(fmt.Sprintf("internal error: vm: immediate %d out of the range of int32", v))
+	}
+	return int32(v)
 }
 
 // mustSlot returns the slot s of register r, which an operand of the instruction at pc names. Every
 // slot comes from the count of its bank (decodeFlow), so it is below the number of slots that each
-// run of the body takes in the bank, and decodeFlow finds it with a checked index by register, which
-// stops at a register outside the frame; a register that the types of the body give no slot in the
+// run of the body takes in the bank, after decodeFlow has checked that every register is within the
+// frame and that each instruction has the registers of its operation; a register that the types of the body give no slot in the
 // bank of an operand would make it -1, which the load check of the types rules out
 // (bytecode.Flow.Types). The interpreter indexes the register files without bounds checks (at) on
 // this ground, so the decoder stops rather than decode such an operand.

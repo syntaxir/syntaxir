@@ -22,16 +22,18 @@ construction:
 - The load rejects a module whose Flow body names a register outside its frame or reads a register
   as a type that it does not hold there ([Load-Time
   Validation](../../../spec/bytecode/README.md#load-time-validation)).
-- The decoder gives a register a slot in a bank only for a type that the register holds in the body,
-  numbering the slots of each bank from zero to the bank's count for the body. It finds the slot of
-  an operand in a table indexed by register with a checked index, and stops with an internal error
-  if an operand would name a register with no slot of its type.
+- The decoder first checks that each instruction has the registers of its operation and that each
+  register is within the frame, and stops with an internal error otherwise. It gives a register a
+  slot in a bank only for a type that the register holds in the body, numbering the slots of each
+  bank from zero to the bank's count for the body, and stops with an internal error if an operand
+  would name a register with no slot of its type.
 - A run of the body takes a file of that count of slots of each bank it uses before its first
   instruction, and keeps it until the run ends.
 
 So every slot that an instruction reads or writes is within the file of its run. The decoder holds
-the bound on its own: a body that names a register outside its frame, which a loaded module cannot
-have, stops the decoding of a module that a compiler built rather than run.
+the bound on its own: a body that a loaded module cannot have, with a register outside its frame or
+with registers that are not those of its operation, stops the decoding of a module that a compiler
+built rather than run.
 
 ## Scope
 
