@@ -54,6 +54,11 @@ type Program struct {
 	// lines holds the Flow body of each line and skip of the Operators Rules, which the iterative
 	// model runs: state.OperatorsRuleLine.Entry and state.OperatorsRule.SkipEntry index it.
 	lines []*xflow
+	// trivia and shapes hold the immediates of the decoded TRIVIAGUARD, TRIVIAGUARDJUMP, SHAPESINGLE,
+	// SCOPEVALUE and SHAPECAPTURE instructions, which index them, so that running one reads its
+	// immediate without asserting its type.
+	trivia []bytecode.FlowTriviaOf
+	shapes []bytecode.FlowShapeOf
 }
 
 // addLine adds the decoded Flow body xf of a line or skip to vm.lines and returns its index.
@@ -177,9 +182,9 @@ func buildVMProgram(m *bytecode.Module, actionExprs []*state.ActionProgram, f st
 			r.Value = func(_ *state.Parser, v *value.Node, _ int) *value.Node { return v }
 		case x.Tuple:
 			x := *x
-			r.Value = func(p *state.Parser, v *value.Node, start int) *value.Node { return flowShapeTuple(p, x, v, start) }
+			r.Value = func(p *state.Parser, v *value.Node, start int) *value.Node { return flowShapeTuple(p, &x, v, start) }
 		default:
-			sh := flowShaper(*x)
+			sh := flowShaper(x)
 			r.Value = func(_ *state.Parser, v *value.Node, _ int) *value.Node {
 				if x, ok := sh.OneFlat(v); ok {
 					return x
@@ -263,11 +268,11 @@ func (vm *Program) line(l *bytecode.LineInfo) *state.OperatorsRuleLine {
 	xf := decodeFlow(vm, l.Flow)
 	pl := &state.OperatorsRuleLine{Scope: vm.scope(l.Scope, l.FreshFrame), M: vm.lineMatcher(xf), Entry: vm.addLine(xf), Span: l.Span, OpUnused: l.OpUnused}
 	x := l.Shape
-	pl.Single, pl.Shape = program.SingleMode(x.Mode), flowShaper(x)
+	pl.Single, pl.Shape = program.SingleMode(x.Mode), flowShaper(&x)
 	if x.Tuple {
-		pl.Value = func(p *state.Parser, v *value.Node, start int) *value.Node { return flowShapeTuple(p, x, v, start) }
+		pl.Value = func(p *state.Parser, v *value.Node, start int) *value.Node { return flowShapeTuple(p, &x, v, start) }
 	} else {
-		sh := flowShaper(x)
+		sh := flowShaper(&x)
 		pl.Value = func(_ *state.Parser, v *value.Node, _ int) *value.Node {
 			if x, ok := sh.OneFlat(v); ok {
 				return x
