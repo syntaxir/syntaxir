@@ -684,7 +684,7 @@ func (p *Parser) streamRead() {
 		s.bs = append(s.bs, held...)
 		_, _ = s.reader.Discard(k)
 	}
-	if s.ascii == s.base+from {
+	if posASCIIPrefix && s.ascii == s.base+from {
 		i := from
 		for i < len(s.bs) && s.bs[i] < utf8.RuneSelf {
 			i++
