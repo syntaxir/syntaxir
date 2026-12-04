@@ -613,7 +613,7 @@ The ISA and the module format change, with new versions of both and of the libra
 - A call carries a committed flag in its immediate, and `CALLIF` and `CALLJUMPIF`, the guarded forms of `CALL` and
   `CALLJUMP`, take a guard register: the callee's frame is committed when the caller's frame is, the flag is set and
   the guard, if any, holds.
-- (Amendment for the owner's review.) A committed call itself records the anchor at its callee's start, the start of
+- (Amended 2026-12-03.) A committed call itself records the anchor at its callee's start, the start of
   the committed frame, and when it returns it releases every anchor that the callee recorded. The anchor keeps what is
   read at the callee's start after the callee has committed past it: the memo entry that the call stores there when it
   returns, and in generated parsers the conversion of the start of the callee's node. The release bounds the anchors:
@@ -964,7 +964,7 @@ is measured against the one before, so that each gain is measured alone. The fie
   committed paths nest several such expressions at one position, against the same grammar with one level, with
   `reader-commits` on and off, for the time per byte of a reader parse and of a string parse and the most anchors
   held, so that the decision on `reader-commits` knows whether one anchor per position is worth recording instead.
-  (Amended 2026-12-03, for the owner's review: the anchors must sit on the top rule's committed path, since a rule
+  (Amended 2026-12-03: the anchors must sit on the top rule's committed path, since a rule
   called in a repetition runs as if under an optional and condition 2 refuses what an item that can fail follows.
   Measured with nesting depths 1, 4 and 16, the anchors held grow with the depth (4, 10, 34) while the window stays
   at 3 units, and the time of a reader parse grows by 1.2% from depth 1 to 16, near the spread of the runs
