@@ -25,6 +25,13 @@ through trivia, the shape of a value), into a table of the program that the inst
 instruction asserts no type. The decoded instruction keeps the instruction of the module for its position in
 diagnostics. Jump targets are indexes of decoded instructions.
 
+**Register access.** The interpreters read and write the slots of the banks without bounds checks ([unchecked VM
+register access](../../optimizations/mechanisms/G280-unchecked-vm-register-access.md)). The load keeps every register
+operand of a body within its frame and checks that a register holds the type that each instruction reads from it
+([Load-Time Validation](../../../spec/bytecode/README.md#load-time-validation)). The decoder numbers the slots of
+each bank from zero up to the bank's count for the body, and a run of the body takes that many slots of the bank
+before its first instruction.
+
 **Match data.** The program holds the string table as runes and as bytes, which the literal matcher of the shared
 parser state reads ([literal matching](../../optimizations/mechanisms/M030-literal-matching.md)), and the ASCII
 membership of each class ([character-class tests](../../optimizations/mechanisms/M020-character-class-tests.md)).
