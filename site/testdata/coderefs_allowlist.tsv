@@ -426,10 +426,6 @@ docs/optimizations/mechanisms/A140-construction-tracking-release.md	gofile	inter
 docs/optimizations/mechanisms/A140-construction-tracking-release.md	gofile	internal/runtime/vm/vm.go	1
 docs/optimizations/mechanisms/A140-construction-tracking-release.md	gofile	pkg/runtime/libgo/lib.go	1
 docs/optimizations/mechanisms/A140-construction-tracking-release.md	gofile	pkg/runtime/libgo/typed.go	1
-docs/optimizations/mechanisms/A150-vm-position-chunks.md	codelink	internal/runtime/vm/ivm.go	1
-docs/optimizations/mechanisms/A150-vm-position-chunks.md	codelink	internal/runtime/vm/vm.go	2
-docs/optimizations/mechanisms/A150-vm-position-chunks.md	gofile	internal/runtime/vm/ivm.go	1
-docs/optimizations/mechanisms/A150-vm-position-chunks.md	gofile	internal/runtime/vm/vm.go	2
 docs/optimizations/mechanisms/A160-whole-input-scratch-pooling.md	codelink	internal/runtime/state/input.go	1
 docs/optimizations/mechanisms/A160-whole-input-scratch-pooling.md	codelink	internal/runtime/state/runtime.go	1
 docs/optimizations/mechanisms/A160-whole-input-scratch-pooling.md	codelink	pkg/runtime/libgo/lib.go	1
@@ -576,11 +572,6 @@ docs/optimizations/mechanisms/M060-left-recursion-growth.md	gofile	pkg/runtime/l
 docs/optimizations/mechanisms/M060-left-recursion-growth.md	gofile	pkg/runtime/libgo/typed.go	1
 docs/optimizations/mechanisms/M060-left-recursion-growth.md	unexport	growState	1
 docs/optimizations/mechanisms/M060-left-recursion-growth.md	unexport	memoTable	1
-docs/optimizations/mechanisms/M070-vm-predecoded-match-data.md	codelink	internal/runtime/vm/ivm.go	1
-docs/optimizations/mechanisms/M070-vm-predecoded-match-data.md	codelink	internal/runtime/vm/vm.go	1
-docs/optimizations/mechanisms/M070-vm-predecoded-match-data.md	gofile	internal/runtime/vm/ivm.go	1
-docs/optimizations/mechanisms/M070-vm-predecoded-match-data.md	gofile	internal/runtime/vm/vm.go	1
-docs/optimizations/mechanisms/M070-vm-predecoded-match-data.md	unexport	buildVMProgram	1
 docs/optimizations/mechanisms/M080-direct-code-point-access.md	codelink	internal/middleend/flowlower/lower.go	1
 docs/optimizations/mechanisms/M080-direct-code-point-access.md	codelink	pkg/runtime/libgo/lib.go	1
 docs/optimizations/mechanisms/M080-direct-code-point-access.md	gofile	internal/middleend/flowlower/lower.go	1
@@ -596,10 +587,6 @@ docs/optimizations/mechanisms/M100-absent-expectation-filter.md	codelink	pkg/run
 docs/optimizations/mechanisms/M100-absent-expectation-filter.md	gofile	internal/runtime/state/runtime.go	1
 docs/optimizations/mechanisms/M100-absent-expectation-filter.md	gofile	internal/runtime/vm/vm.go	1
 docs/optimizations/mechanisms/M100-absent-expectation-filter.md	gofile	pkg/runtime/libgo/lib.go	1
-docs/optimizations/mechanisms/M110-compact-vm-backtracking-state.md	codelink	internal/runtime/vm/ivm.go	1
-docs/optimizations/mechanisms/M110-compact-vm-backtracking-state.md	codelink	internal/runtime/vm/vm.go	1
-docs/optimizations/mechanisms/M110-compact-vm-backtracking-state.md	gofile	internal/runtime/vm/ivm.go	1
-docs/optimizations/mechanisms/M110-compact-vm-backtracking-state.md	gofile	internal/runtime/vm/vm.go	1
 docs/optimizations/mechanisms/M120-unboxed-text-comparisons.md	codelink	internal/runtime/state/eval.go	1
 docs/optimizations/mechanisms/M120-unboxed-text-comparisons.md	codelink	internal/runtime/vm/vm.go	1
 docs/optimizations/mechanisms/M120-unboxed-text-comparisons.md	gofile	internal/runtime/state/eval.go	1

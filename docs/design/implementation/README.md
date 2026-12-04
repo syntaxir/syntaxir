@@ -21,6 +21,7 @@ Several of these pages were mechanisms of the optimization catalog; the catalog 
 | [Skip-Run Records](skip-run-records.md) | Shared walks of skip expressions, run sites and scan sites |
 | [Document Repetition Records](document-repetition-records.md) | Resuming the runs of long repetitions after an edit |
 | [Bounded Stream Storage](stream-storage.md) | The window of input and memo that a stream keeps |
+| [VM Programs](vm-programs.md) | Flow bodies decoded for the VMs, with registers in banks of their types |
 | [Value-Free Twins](value-free-twins.md) | Rules that match as their rule does and build no value, and the calls that evaluate them |
 | [Projected Repetitions](projected-repetitions.md) | Repetitions that gather one field of their elements for the action |
 | [Recognition Lowering](recognition-lowering.md) | The program of a recognition, which builds only the values predicates read |

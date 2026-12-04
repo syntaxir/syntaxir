@@ -15,7 +15,7 @@ Each stable ID uses a category letter and a three-digit number: `E` (value elisi
 The registry of optimizations in the compiler is the source of this index ([design record 080](../design/records/080-optimization-management.md)). The tables between the generated markers are written by `go generate ./internal/optcatalog` from the registry, the profiles and the records, and a test fails when they differ. Each mechanism is classified either as an optimization, which has a control and is listed under Optimization Mechanisms, or as an [implementation design](../design/implementation/README.md), which has no control and is described in the design pages; [Former Mechanism IDs](#former-mechanism-ids) maps the IDs that left the index.
 
 <!-- generated:counts -->
-Unclassified mechanisms: 0. Experiment mechanisms, off by default: 1. Optimization mechanisms without a control: 17. Optimization mechanisms with backends that no control reaches: 4. All are 0 at a release.
+Unclassified mechanisms: 0. Experiment mechanisms, off by default: 1. Optimization mechanisms without a control: 14. Optimization mechanisms with backends that no control reaches: 4. All are 0 at a release.
 <!-- /generated:counts -->
 
 ### Optimization Mechanisms
@@ -34,7 +34,6 @@ A backend cell is `✓` where the mechanism acts on every parser of the backend,
 | [A100](mechanisms/A100-document-vm-value-stack.md) | Document VM Value Stack | Document parses of the VMs | — | ✓ | ✓ | — | — | — | — | `sxir_reference_document_vm_values` (reference) |
 | [A120](mechanisms/A120-source-token-text.md) | Source Token Text | Token text, subject to the input representation | ✓ | ✓ | ✓ | ✓ | — | ✓ | ✓ | none yet |
 | [A140](mechanisms/A140-construction-tracking-release.md) | Construction Tracking Release | Construction of values | ✓ | ✓ | ✓ | ✓ | — | ✓ | ✓ | none yet |
-| [A150](mechanisms/A150-vm-position-chunks.md) | VM Position Chunks | Positions of the VMs | — | ✓ | ✓ | — | — | — | — | none yet |
 | [A160](mechanisms/A160-whole-input-scratch-pooling.md) | Whole-Input Scratch Pooling | Scratch of a whole-input parse in Go | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | `sxir_reference_scratch_pools` (reference) |
 | [A170](mechanisms/A170-operators-attempt-scratch.md) | Operators Rule Attempt Scratch | Operators Rule attempts in Go | Partial | Partial | Partial | Partial | Partial | Partial | — | none yet |
 | [A180](mechanisms/A180-typed-frame-reuse.md) | Typed Frame Reuse | Capture frames of typed Go | — | — | — | — | — | ✓ | — | none yet |
@@ -64,11 +63,9 @@ A backend cell is `✓` where the mechanism acts on every parser of the backend,
 | [M040](mechanisms/M040-character-scan-loops.md) | Character Scan Loops | Value-free repetitions of a class or of any character | Partial | Partial | Partial | Partial | Partial | Partial | Partial | `scans` |
 | [M050](mechanisms/M050-plain-rule-calls.md) | Plain Rule Calls | Calls of rules that are neither captured nor memoized | Partial | Partial | Partial | Partial | Partial | Partial | Partial | `plain-calls` |
 | [M060](mechanisms/M060-left-recursion-growth.md) | Left-Recursion Growth State | Left-recursion seed growth in Go | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | none yet |
-| [M070](mechanisms/M070-vm-predecoded-match-data.md) | Predecoded VM Match Data | Literals and classes of VM programs | — | ✓ | ✓ | — | — | — | — | none yet |
 | [M080](mechanisms/M080-direct-code-point-access.md) | Direct Code-Point Access | Direct generated Go bodies over code points | — | — | — | Partial | Partial | Partial | — | `direct-reads` |
 | [M090](mechanisms/M090-diagnostic-line-index.md) | Diagnostic Line Index | Lines and columns of diagnostics | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | none yet |
 | [M100](mechanisms/M100-absent-expectation-filter.md) | Absent Expectation Filter | Expectation sets of the Go backends | Partial | Partial | Partial | Partial | Partial | Partial | — | `sxir_reference_expectation_filter` (reference) |
-| [M110](mechanisms/M110-compact-vm-backtracking-state.md) | Compact VM Backtracking State | Backtracking state of the VMs | — | ✓ | ✓ | — | — | — | — | none yet |
 | [M120](mechanisms/M120-unboxed-text-comparisons.md) | Unboxed Text Comparisons | Comparisons of text | Partial | Partial | Partial | Partial | Partial | Partial | Partial | `field-compare` |
 | [M130](mechanisms/M130-short-literal-comparisons.md) | Short Literal Comparisons | Short literals of generated Go | — | — | — | Partial | Partial | Partial | — | `inline-literals` |
 | [M140](mechanisms/M140-terminal-programs.md) | Terminal Programs | Lean typed Go; value-free choices of at least 16 literals and classes | — | — | — | — | — | Partial | — | `terminals` |
@@ -169,6 +166,7 @@ An ID that is no longer a mechanism stays reserved and is never reused. An imple
 | A050 | [Bounded Stream Storage](../design/implementation/stream-storage.md) | The stream contract bounds what a stream keeps by its window: it discards the input and memo entries before what it delivered, and its Memory count bounds the window, not the length of the input |
 | A090 | [094. Generation-Only Typed-Output Liveness Cleanup](logs/094-generated-typed-output-liveness.md) | Rejected attempt; no code remains |
 | A110 | [Expectation Sets](../design/implementation/expectation-sets.md) | The memo entries, recovery state and diagnostics of every backend store expectations as these IDs and stack windows; a parser without them would need another representation of expectations |
+| A150 | [VM Programs](../design/implementation/vm-programs.md) | Retired: the VMs have no operand stack and no position cells; a position is an integer in a register of a typed bank |
 | E010 | [Value-Free Twins](../design/implementation/value-free-twins.md) | The specification decides which calls of a rule body evaluate value-free twins, and twins have memo entries of their own, so building the value of a body that its action leaves unused changes compute units |
 | E020 | [Value-Free Twins](../design/implementation/value-free-twins.md) | The specification makes a twin a rule of its own, with its own memo entries and its own call unit; compute units and memo identities depend on it |
 | E030 | [Value-Free Twins](../design/implementation/value-free-twins.md) | The specification decides which calls of an Operators Rule operand line evaluate value-free twins, and twins have memo entries of their own, so building the value of a line that its action leaves unused changes compute units |
@@ -192,6 +190,8 @@ An ID that is no longer a mechanism stays reserved and is never reused. An imple
 | G190 | [Typed Go Printing](../design/implementation/typed-go-printing.md) | Part of the only typed Go printing route: framed bodies of rules that recover |
 | G200 | [Typed Go Printing](../design/implementation/typed-go-printing.md) | Part of the only typed Go printing route: the capture layouts of flat rules |
 | G210 | [TypeScript Printing](../design/implementation/typescript-printing.md) | The only route by which TypeScript rules are printed; a rule that Flow IR does not print fails generation, and there is no second printer |
+| M070 | [VM Programs](../design/implementation/vm-programs.md) | Literal strings as runes and bytes and the decoded immediates are what the interpreter and the shared literal matcher read; a VM without them would need another representation of its programs |
+| M110 | [VM Programs](../design/implementation/vm-programs.md) | Retired: the VMs have no stack of choice and repetition entries; a mark of the parser state is a value in a register |
 | R010 | [Memo Chains](../design/implementation/memo-chains.md) | The memo structure that the complexity bounds rely on; every backend's memo, its keys and the Document reuse are built on it |
 | R020 | [Deferred Memoization](../design/implementation/deferred-memoization.md) | The specification fixes exactly which first evaluations leave no result, the same on every backend, because the compute units depend on which calls the memo answers |
 | R040 | [Memo Entry Retirement](../design/implementation/memo-entry-retirement.md) | The stream contract bounds a stream's memory by its window, which needs the storage of dropped entries returned, and Documents report retired entries in their statistics |

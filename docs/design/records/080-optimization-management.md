@@ -497,7 +497,6 @@ row names it as the starting point.
 | A100 | Document VM value stack | Reference: `sxir_reference_document_vm_values` (recursive and iterative VM) |
 | A120 | Source token text | None yet |
 | A140 | Construction tracking release | None yet |
-| A150 | VM position chunks | None yet |
 | A160 | Whole-input scratch pooling | Reference: `sxir_reference_scratch_pools` (engine, Go Node, recognizer and typed Go) |
 | A170 | Operators Rule attempt scratch | None yet |
 | A180 | Typed frame reuse | None yet |
@@ -515,11 +514,9 @@ row names it as the starting point.
 | M030 | Literal matching | Reference: `sxir_reference_literals` (engine) |
 | M050 | Plain rule calls | None yet; the memo policy is unchanged and the call wrapper is no unit |
 | M060 | Left-recursion growth state | None yet |
-| M070 | Predecoded VM match data | None yet |
 | M080 | Direct code-point access | None yet |
 | M090 | Diagnostic line index | None yet |
 | M100 | Absent expectation filter | Reference: `sxir_reference_expectation_filter` (engine and generated Go) |
-| M110 | Compact VM backtracking state | None yet |
 | M120 | Unboxed text comparisons | `field-compare` (typed Go); none yet on the other backends |
 | R030 | Sparse seen-position storage | `sparse-memo` (TypeScript); reference `sxir_reference_sparse_memo` (engine); none yet in generated Go |
 | R060 | Chunked Document input | Reference: `sxir_reference_document_pieces` (engine); none yet in generated Go |
@@ -561,6 +558,7 @@ row names it as the starting point.
 | G090 | Variable read components | 1, by reading the code: the result per rule is the sorted set of variables reachable through calls, which the per-rule search it replaced computes too. That search no longer exists, so there is no other code path to switch and a byte-identity run would have nothing to compare | [Variable Read Components](../implementation/variable-read-components.md) |
 | G120 | LSP position checkpoints | 1, by the dependency graph: the generation path imports no language server package | [LSP Position Checkpoints](../implementation/lsp-position-checkpoints.md) |
 | G125 | Bounded lint prefixes | 1, by the dependency graph: the generation path imports no lint package | [Lint Prefix Bounds](../implementation/lint-prefix-bounds.md) |
+| M070 | Predecoded VM match data | 2: the literal matcher of the parser state reads literals as runes and bytes, and the VMs run decoded bodies (amended 2026-12-04, see below) | [VM Programs](../implementation/vm-programs.md) |
 
 (Amended 2026-11-29: E010, E030 and E050 were first classified as optimizations, on the grounds that building a
 body's Node is no unit and that the compile option without projections is the plain form. But a body or a line that builds the value its action leaves unused calls the valued rules where it
@@ -581,6 +579,16 @@ language server package.
 | G080 | Equal capture type reuse | Its separate step is gone; the join of types removes equal types as part of its definition | [Capture Types](../implementation/capture-types.md) |
 | G085 | Action-free positional items | Its code is gone, and the language has no positional items: `$` followed by digits is a token the parser rejects | [Capture Types](../implementation/capture-types.md) |
 | A090 | Typed output liveness cleanup | Rejected, never adopted, and no code remains | Record 094, status Rejected, in the catalog's rejected table |
+| A150 | VM position chunks | Its code is gone: the VMs have no operand stack, and a position is an integer in a typed register (amended 2026-12-04, see below) | [VM Programs](../implementation/vm-programs.md) |
+| M110 | Compact VM backtracking state | Its code is gone: the VMs have no stack of choice entries, and a mark is a value in a register (amended 2026-12-04, see below) | [VM Programs](../implementation/vm-programs.md) |
+
+(Amended 2026-12-04: A150, M070 and M110 were classified as optimizations of the VMs that ran an instruction set with
+an operand stack and a stack of choice entries. The VMs now run the Flow bodies of the module over registers that
+the decoder keeps in banks of their types ([VM Programs](../implementation/vm-programs.md)); the load checks the
+types of every body. The position chunks and the compact entries have no code left, and are retired. The
+predecoded match data is part of the program the VMs run and of what the shared literal matcher reads, criterion 2.
+Typed registers are the representation of the VMs, not a mechanism with a plain form: a VM with registers of an
+interface type would box the positions it writes, which no maintained form of the same contract does.)
 
 ### The Run of Criterion 1
 
