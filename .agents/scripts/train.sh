@@ -19,7 +19,10 @@
 #   land: refuses unless a completed gate marker names this exact tip and covers every level the
 #   stack needs, origin/main has not moved since the stack, and the history is linear; pushes without force, then appends
 #   `LANDED train-<name> <date>: main <old>..<new>` to landing-train.md. Pushing main is the
-#   integrator's act: run it only with the owner's standing permission for main.
+#   integrator's act: run it only with the owner's standing permission for main. It then checks
+#   with `git ls-remote` that origin's main is the tip, and runs land-cleanup.sh: every lane that
+#   has a candidate in the train loses its pushed branches (origin and local) and its worktree,
+#   when each commit of them is in main; what it cannot verify is bundled and listed.
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 # shellcheck source=lib.sh
@@ -61,6 +64,7 @@ case $cmd in
     mkdir -p "$sxir_state/wt" "$sxir_state/gates"
     git worktree add -q --detach "$wt" "$base"
     echo "$base" > "$sxir_state/gates/train-$name.base"
+    : > "$sxir_state/gates/train-$name.revs"
     for r in "$@"; do
       case $r in *..*) revs=$(git rev-list --reverse "$r") ;; *) revs=$(git rev-parse "$r^{commit}") ;; esac
       for c in $revs; do
@@ -71,6 +75,8 @@ case $cmd in
         fi
         echo "picked $(git rev-parse --short "$c") $(git log -1 --format=%s "$c")"
       done
+      # The tip of the candidate: land-cleanup.sh finds the lane that pushed it.
+      echo "${c:-}" >> "$sxir_state/gates/train-$name.revs"
     done
     echo "train-$name: $(git -C "$wt" rev-parse --short HEAD) on $(git rev-parse --short "$base")"
     ;;
@@ -108,6 +114,11 @@ case $cmd in
     line="LANDED train-$name $(date +%F): main $(git rev-parse --short "$base")..$(git rev-parse --short "$tip")"
     printf '%s\n' "$line" >> "$sxir_state/landing-train.md"
     echo "$line"
+    # Check the push by asking origin, in a command of its own (never through a pipe).
+    remote_main=$(git -C "$wt" ls-remote origin refs/heads/main)
+    remote_main=${remote_main%%[[:space:]]*}
+    [ "$remote_main" = "$tip" ] || die "origin's main is $remote_main, not the landed tip $tip: no branch is deleted"
+    "$here/land-cleanup.sh" "$name" || echo "train: the branch cleanup failed; fix the cause and run land-cleanup.sh $name" >&2
     ;;
   *) usage ;;
 esac

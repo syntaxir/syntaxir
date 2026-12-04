@@ -283,7 +283,7 @@ func TestTrainLandRequiresACompletedGate(t *testing.T) {
 	mustRun(t, tmp, env, "git", "init", "-q", "--bare", "-b", "main", remote)
 	w := filepath.Join(tmp, "w")
 	mustRun(t, tmp, env, "git", "clone", "-q", remote, w)
-	for _, name := range []string{"lib.sh", "benchlock.sh", "testslot.sh", "run-gate.sh", "train.sh"} {
+	for _, name := range []string{"lib.sh", "benchlock.sh", "testslot.sh", "run-gate.sh", "train.sh", "land-cleanup.sh"} {
 		b, err := os.ReadFile(filepath.Join(root, ".agents", "scripts", name))
 		if err != nil {
 			t.Fatal(err)

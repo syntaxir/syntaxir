@@ -41,6 +41,12 @@
   is an ancestor of `origin/main`, or when `git cherry` shows every commit on main. Check this
   for each branch before deleting it. Never delete a branch with unlanded work, such as
   paused or declined research, without a decision; bundle it first when a decision clears it.
+  `train.sh land` does this for the lanes of the train (`land-cleanup.sh`): `push-branch.sh`
+  records your branches in `$SXIR_AGENT_STATE/pushed/<lane>`, so push through it, and name your
+  worktree after your lane. What it cannot verify, it bundles into
+  `$SXIR_AGENT_STATE/archive/branches-<date>/` and lists in `landing-cleanup-pending.md`;
+  the leader reads that list after each train. Branches older than this record, or pushed
+  without `push-branch.sh`, are cleaned by hand with the same test.
 
 ## Issues
 

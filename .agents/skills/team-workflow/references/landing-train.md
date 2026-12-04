@@ -58,8 +58,10 @@ Format: READY <branch> <sha> base <sha> | <scope, Refs #N> | <checks run, each w
   step).
 - On a pass: `train.sh land <name>` pushes main without force and appends the LANDED line; then regenerate and push alpha-parsers when the
   protocol or generated output changed (generated files only, never force), run the backlog
-  close step, and delete the landed branches on origin and locally, with their worktrees,
-  after checking each one is integrated (see [lanes and worktrees](lanes-and-worktrees.md)).
+  close step. `train.sh land` has already deleted the landed branches on origin and locally,
+  with their worktrees, after checking each one is integrated (`land-cleanup.sh`; see
+  [lanes and worktrees](lanes-and-worktrees.md)); read `landing-cleanup-pending.md` for
+  the branches it kept (bundled in the archive) and decide each with the owner.
 - On a failure: bisect with targeted checks. Send the failure to the owning lane, or fold
   a small fix into its owning commit with the lane's agreement.
 - Trains run about twice a day and take every READY item with a go. After every train, list

@@ -199,6 +199,19 @@ suites run only on demand: start [the CI workflow](../.github/workflows/ci.yml) 
 complement the local checks and replace none of them. Timing benchmarks never run there, because shared runners give no
 stable timings.
 
+## Branches After a Landing
+
+A landing leaves nothing behind. `.agents/scripts/push-branch.sh` records each branch it pushes in
+`$SXIR_AGENT_STATE/pushed/<lane>`, and `.agents/scripts/train.sh land` ends by asking origin
+(`git ls-remote`) whether `main` is the landed tip. Then `land-cleanup.sh` takes the lanes that have
+a candidate in the train and deletes every branch they pushed, on origin and locally, and the lane's
+worktree. A branch counts as integrated only when `git cherry origin/main <ref>` shows no commit that
+`main` lacks, for its remote and its local ref alike, because landings are rebased and re-signed and
+a merge test would miss them. A branch that fails the test is written to a verified git bundle in
+`$SXIR_AGENT_STATE/archive/branches-<date>/`, listed in `landing-cleanup-pending.md` and left in
+place for the leader. A worktree with uncommitted or untracked files is never removed. Run
+`land-cleanup.sh --dry-run <train>` to see what a train's cleanup would do.
+
 ## Adding an Optimization
 
 An optimization is a flag of the [pass registry](design/pass-pipeline.md#the-registry). To add one:

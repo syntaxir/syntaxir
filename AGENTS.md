@@ -65,7 +65,7 @@ less 4), timed runs included, and runs at nice 10.
 - Alpha-parsers check: `.agents/scripts/alpha-check.sh [-c]`
 - Before and for a push: `hack/check-commits.sh [base]`, `.agents/scripts/push-branch.sh [branch...]`
 - Submit to the landing train: `.agents/scripts/ready.sh [--base REV] "<scope>" "<checks>"`
-- Integrator: `.agents/scripts/train.sh stack|gate|land <name>`
+- Integrator: `.agents/scripts/train.sh stack|gate|land <name>` (`land` also deletes the landed branches and worktrees: `land-cleanup.sh`)
 
 ## Git and backlog
 

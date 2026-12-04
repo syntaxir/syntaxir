@@ -9,6 +9,8 @@
 # before sourcing this file. Layout:
 #   landing-train.md   the live queue of candidates
 #   wt/<name>/         worktrees
+#   pushed/<lane>      the branches a lane pushed (push-branch.sh), read by land-cleanup.sh
+#   archive/branches-<date>/ bundles of branches that were not integrated; landing-cleanup-pending.md lists them
 #   runs/ slots/ (with queue/ and .seq) testslot-stalls.log benchlock/ benchlock.lock benchlock.seq benchlock-stalls.log   run queue (written by the scripts only)
 #   window window.log window-expired/   the measurement window (benchwindow.sh): while it is open, the
 #                      test slots and the shared jobs wait, so that a timed run has the machine alone
