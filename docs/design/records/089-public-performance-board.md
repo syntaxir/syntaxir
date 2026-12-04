@@ -229,8 +229,10 @@ marker below, never a number from elsewhere.
    bytes and allocations, sizes) come from the deterministic part of that same capture (Decision 9). Numbers from
    different runs are never mixed on a page, and a rerun of noisy rows never replaces rows of a board version.
 2. **A valid run.** The timed parts pass the timed method: not rejected by their A/A geomean, measured on mains power
-   under the exclusive lock in a window, not with `-force`, at least 20 rounds, on a clean checkout of a commit of
-   SyntaxIR's `main`. A noisy row is shown as noisy and gets no rank.
+   under the exclusive lock in a window, not with `-force`, at least 20 rounds for every timed value, on a clean
+   checkout of a commit of SyntaxIR's `main`. A noisy row is shown as noisy and gets no rank. The single runs of the
+   hostile part (Decision 7) are not timed values: they are labelled as single runs and never ranked or cited as
+   timed medians.
 3. **Safe defaults.** The headline value of each SyntaxIR entrant is the default configuration: compute limits on,
    spans on, the default position unit. Faster configurations (limits off, Bytes, other profiles) appear only as
    labelled variants.
@@ -324,8 +326,9 @@ differential check per case.
 - **Growth slope** is the least-squares slope of the logarithm of the increments of cost, c(2n) − c(n), against the
   logarithm of n, over the doublings of the ladder. An increment cancels any cost that does not depend on the input,
   as the doubling ratios of the deterministic metrics do, so no fixed part is estimated. 1.00 is proportional. An
-  increment within the noise of its two points makes the slope of a timed measure noisy, and the view says so. The
-  worst single doubling, the largest ratio of consecutive increments, is shown in the detail.
+  increment within the noise of its two points makes the slope of a timed measure noisy, and the view says so. A
+  slope that uses a single run of the hostile part has no noise estimate for that point and says that it rests on
+  single runs. The worst single doubling, the largest ratio of consecutive increments, is shown in the detail.
 - **Verdict.** Under each scaling chart the board states the doubling in words and "proportional" or "grows faster"
   by a bound on the slope: 1.10 for time and peak memory, 1.05 for compute units and allocated bytes, and 0.10 for
   the cost of an edit against the document's size. The worst single doubling is shown in the detail against the
@@ -343,6 +346,11 @@ differential check per case.
     cap; time and memory at the cap are recorded;
   - *crash*: the process ends abnormally by itself before either cap: a panic, a stack overflow, an out-of-memory
     failure or kill by the system, or a signal.
+- **Hostile measurement.** The hostile part first runs an outcome sweep, one run per rung of each case's ladder,
+  which records every run's outcome and its time and peak memory at its end. It then measures by the timed method
+  the rungs that completed within 1 s in the sweep. A rung above 1 s, and a run that ended at a stop or a cap, is a
+  single run: it is shown with no interval and no A/A ratio, labelled as a single run, and never ranked or cited as a
+  timed median; a growth class or fit that rests on single runs says so.
 - **External caps** apply to every entrant alike, enforced by the harness per process: 10 s of wall time, 4 GB of
   memory, and inputs up to 64 MB, which keeps every runaway within the machine's memory budget for one heavy job.
 - **Cancellation latency** is measured in runs of its own: the time from cancelling the parse's context to the parse
@@ -410,7 +418,8 @@ flowchart LR
   there, by tested code in syntaxir/bench; the site computes none and only draws what the file states. The file carries
   a schema version.
 - **Publication.** Publishing a capture checks that the capture meets Decision 5 (one SyntaxIR commit, no rejected or
-  invalid part, at least 20 rounds, clean checkouts of SyntaxIR and the harness), that its power verdict is valid,
+  invalid part, the rounds of every timed value, clean checkouts of SyntaxIR and the harness), that its power verdict
+  is valid,
   that `board.json`, `RESULTS.md` and `figures.json` are generated from exactly the capture's raw files, that the
   measured SyntaxIR commit is on `main` of its remote, and that the harness commit is pushed. A valid capture then
   becomes one signed commit of the `board` branch of syntaxir/bench (Decision 11): those three files, the raw result
@@ -436,9 +445,9 @@ flowchart LR
   harness with `-main` set to SyntaxIR's repository and `-head` to that commit, and the parts and grammars of the view.
   The raw files are in the board commit. Exact measures reproduce on any machine with the stated toolchain and target;
   times reproduce only on a machine of the same kind.
-- **Qualifying runs.** Only a full capture of every board part at one SyntaxIR commit, with every part valid and at
-  least 20 rounds, becomes a board version (Decision 5). Rejected: exact measures or sizes from another commit; reruns
-  of noisy rows replacing rows, which stay local evidence.
+- **Qualifying runs.** Only a full capture of every board part at one SyntaxIR commit, with every part valid and
+  every timed value measured in the rounds of Decision 5, becomes a board version. Rejected: exact measures or sizes
+  from another commit; reruns of noisy rows replacing rows, which stay local evidence.
 
 - **Rejected:** board data committed to the main repository, which puts measurement churn in its history and in
   generated-file checks; fetching board data in the reader's browser at view time, which needs cross-origin access
