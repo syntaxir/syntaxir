@@ -1,6 +1,7 @@
 # 089. A Public Performance Board
 
-- **Status**: Proposed
+- **Status**: Accepted (2026-12-05: the owner decided to build it, with the board data on a branch of
+  syntaxir/bench, Decisions 9 and 11)
 - **Author**: @ornew
 - **Date**: 2026-12-04
 
@@ -21,9 +22,10 @@ are those questions, in that order, each answered first by a chart in absolute u
    hostile inputs, the publication condition for other tools, and claims that say exactly what the specification
    says (Decisions 5 to 8);
 3. how a benchmark run becomes the board: a run on the reference machine writes result files with their provenance
-   in syntaxir/bench, the harness renders board data from them, each valid capture replaces a provisional board and
-   each SyntaxIR release keeps one, and the site build downloads the board, checks its digests and draws it. The main
-   repository holds no measurement data, only the pins and the code that draws the pages (Decisions 9 to 12).
+   in syntaxir/bench, the harness renders board data from them, each valid capture becomes one signed commit of the
+   `board` branch of syntaxir/bench, which keeps every capture, and the site build downloads the commit that the main
+   repository pins, checks every file against its manifest and draws it. The main repository holds no measurement
+   data, only the pin and the code that draws the pages (Decisions 9 to 12).
 
 Visual design is not part of this record: colours, decoration, spacing and the details of narrow layouts belong to
 the site implementation, fitted to the site's style. The record fixes what each view shows and the rules that make
@@ -172,7 +174,7 @@ The board page has these sections, in this order.
 
 | Section | Question it answers | First view | Detail |
 |:--|:--|:--|:--|
-| Run | Which run are these numbers from? | The board version (provisional or kept), date, SyntaxIR commit, machine, toolchain, method (rounds, interval, A/A noise) and settings | Links to the board's assets, its raw results and the method |
+| Run | Which run are these numbers from? | The board version (its board commit), date, SyntaxIR commit, machine, toolchain, method (rounds, interval, A/A noise) and settings | Links to the board commit, its raw results and the method |
 | Who is fastest? | Among parsers that produce the same output, who parses fastest, and with how much memory? | For one chosen grammar and input size: one card per output class, each with throughput bars (MB/s, higher is faster) on one shared linear axis from 0; a scatter of throughput against allocated bytes, both absolute, log–log | Per class: throughput, time per parse with its 95% interval, the comparison with the class's fastest as text, allocated bytes, allocations |
 | Which other tools can we compare, and on what? | Where is a comparison possible today? | A grammar-by-tool matrix with these states: equivalent grammar; not yet measured (waiting for publication, Decision 10); grammar not written yet; no equivalent grammar | How a new grammar is made fair (Decision 6) |
 | Does it stay fast as files get bigger? | On ordinary input, does throughput hold as the input grows? | One card per grammar, all entrants with an equivalent grammar overlaid: throughput against input size, log axes; a marker where an entrant was stopped or killed; under each chart, in words, what doubling the input costs ("2× input → 2.0× time") with a verdict, proportional or grows faster | Fitted slopes per grammar and entrant for time, allocated bytes and peak memory; the input shape of each grammar and the source, licence and hash of real inputs |
@@ -381,11 +383,9 @@ differential check per case.
 flowchart LR
   A["Reference machine<br/>window + exclusive lock"] -->|"cmd/timed, all board parts,<br/>one SyntaxIR commit"| B["results/ in syntaxir/bench<br/>raw files + provenance headers"]
   B -->|render| C["board.json, RESULTS.md,<br/>figures.json, manifest"]
-  C -->|"publish (checks validity)"| D["Provisional board<br/>(replaced by each valid capture)"]
-  C -->|"at a SyntaxIR release"| K["Kept board<br/>results-&lt;version&gt;"]
-  D -->|"site build of main: downloads,<br/>checks the manifest's digests"| F["Board pages,<br/>drawn at build time"]
-  K -->|"pin: tag + SHA-256"| E["site/benchmarks.json"]
-  E -->|"build of a release's docs;<br/>quoted figures"| F
+  C -->|"publish (checks validity)"| D["One signed commit<br/>of the board branch"]
+  D -->|"pin: commit + manifest SHA-256,<br/>quoted figures"| E["site/benchmarks.json<br/>in SyntaxIR"]
+  E -->|"site build: downloads the pinned commit,<br/>checks every file against the manifest"| F["Board pages,<br/>drawn at build time"]
 ```
 
 - **Who runs it.** A maintainer with the owner's authorization for a measurement window, on the reference machine,
@@ -406,29 +406,31 @@ flowchart LR
   spread, noise flag, outcome and verdict of each point. All statistics, ranks, ties, verdicts and markers are computed
   there, by tested code in syntaxir/bench; the site computes none and only draws what the file states. The file carries
   a schema version.
-- **Publication.** Publishing a capture as the provisional board checks that the capture meets Decision 5 (one commit,
-  no rejected or invalid part, enough rounds, a clean SyntaxIR checkout), that its power verdict is valid, that
-  `board.json`, `RESULTS.md` and `figures.json` are generated from exactly the capture's raw files, that the measured
-  SyntaxIR commit is on `main` of its remote, and that the harness commit is clean and pushed. A valid capture then
-  replaces the provisional board: those three files and an archive of the raw result files, plus a manifest, are the
-  assets of one GitHub pre-release of syntaxir/bench under a fixed tag, overwritten by each valid capture. The
-  manifest is uploaded last; it records the SyntaxIR and harness commits and the SHA-256 of every other asset
-  (Decision 11). The checks that `release` makes today on the bench repository's tree (clean, with `results/`
-  committed on its `main`) apply only to kept boards, whose raw files are committed.
-- **Pin.** For the board, the main repository holds only the code that draws the pages. It also keeps, as today,
-  `site/benchmarks.json` and `site/figures.json`: `pin` records a kept board's tag and the SHA-256 of its assets and
-  copies its `figures.json`, the figures that the prose of the documents quotes, so that the site tests check every
-  quote offline. The copy is not a data source for the board. The main repository holds no measurement data.
-- **Site build.** A build of `main` downloads the provisional board's manifest and assets from that pre-release,
-  checks every asset against the manifest's digest and the schema version, fails on any mismatch rather than drawing
-  unchecked data, and draws the pages at build time; the Run section states the manifest's digest and commits. A
-  build of a SyntaxIR release's documents draws the kept board that its `site/benchmarks.json` pins, checked against
-  the pinned digests. A build with `-benchmarks=false`, for builds without network access, draws the pages' frames
-  with a link to the board. The site supports one schema version per commit.
+- **Publication.** Publishing a capture checks that the capture meets Decision 5 (one SyntaxIR commit, no rejected or
+  invalid part, at least 20 rounds, clean checkouts of SyntaxIR and the harness), that its power verdict is valid,
+  that `board.json`, `RESULTS.md` and `figures.json` are generated from exactly the capture's raw files, that the
+  measured SyntaxIR commit is on `main` of its remote, and that the harness commit is pushed. A valid capture then
+  becomes one signed commit of the `board` branch of syntaxir/bench (Decision 11): those three files, the raw result
+  files and a manifest. The manifest records the schema version of `board.json`, the SyntaxIR and harness commits,
+  and the SHA-256 of every other file of the commit. Publication refuses a capture that fails any check and writes
+  nothing for it; it never rewrites the branch.
+- **Pin.** For the board, the main repository holds only the code that draws the pages and the pin. `pin` writes
+  `site/benchmarks.json`, which names the repository, the board commit and the SHA-256 of that commit's manifest,
+  copies the commit's `figures.json` to `site/figures.json`, the figures that the prose of the documents quotes, so
+  that the site tests check every quote offline, and updates the quoted figures, in one commit. The copy is not a data
+  source for the board. The main repository holds no measurement data. Publication can run `pin` against a SyntaxIR
+  checkout in the same step, so that publishing a capture also prepares its pin commit, which is then reviewed and
+  landed like any other commit of the main repository.
+- **Site build.** A build downloads the manifest of the pinned commit, checks it against the pinned digest, downloads
+  every file the manifest lists from that commit, checks each against the manifest's digest and `board.json` against
+  the schema version, fails on any mismatch rather than drawing unchecked data, and draws the pages at build time;
+  the Run section states the board commit, the manifest's digest and the measured commits. The pinned digest makes
+  the check independent of how the files are downloaded. A build with `-benchmarks=false`, for builds without network
+  access, draws the pages' frames with a link to the board. The site supports one schema version per commit.
 - **Reproduction.** Every view states the SyntaxIR commit, the harness commit and the command that reruns it: the
   harness with `-main` set to SyntaxIR's repository and `-head` to that commit, and the parts and grammars of the view.
-  The raw files are in the board's archive. Exact measures reproduce on any machine with the stated toolchain and
-  target; times reproduce only on a machine of the same kind.
+  The raw files are in the board commit. Exact measures reproduce on any machine with the stated toolchain and target;
+  times reproduce only on a machine of the same kind.
 - **Qualifying runs.** Only a full capture of every board part at one SyntaxIR commit, with every part valid and at
   least 20 rounds, becomes a board version (Decision 5). Rejected: exact measures or sizes from another commit; reruns
   of noisy rows replacing rows, which stay local evidence.
@@ -437,8 +439,9 @@ flowchart LR
   generated-file checks; fetching board data in the reader's browser at view time, which needs cross-origin access
   and draws charts that the site's link and page checks never see; a board site built from the bench repository,
   which would split the site's navigation, search and link checks; a statistics step in the site, which would put
-  method code in two repositories. Which results a commit describes is stated by the kept board that a release's
-  documentation pins; the provisional board on the site of `main` states its own capture.
+  method code in two repositories; a site build that follows the branch's latest commit instead of a pin, which
+  would let the published pages change without a reviewed commit of the main repository and make a build depend on
+  when it runs.
 
 ### 10. Staged Publication
 
@@ -446,13 +449,12 @@ The board's views are published in stages; each stage needs its own precondition
 
 | Stage | Views | Needs |
 |:--|:--|:--|
-| 1 | Run; the coverage matrix, with "not yet measured" for the tools that wait; the leaderboard of SyntaxIR's entrants, the standard library's reference rows and the existing wedge benchmarks (pigeon, participle on calculator, filter and JSON, typed values); SyntaxIR's sizes; method | A valid timed capture on the reference machine, all parts at one commit |
-| 2 | Scaling, the hostile-inputs page and latency for SyntaxIR and, where an equivalent exists, the standard library; the promise section | Size ladders for time and peak memory; the hostile corpus with outcome recording; the random-grammar check. Units and allocated bytes are deterministic and can fill their views before the timed ladders exist |
-| 3 | History across kept boards on the same reference machine | Two or more kept boards on one machine class |
-| 4 | Every new result of another tool, on every view: other tools' sizes, pigeon and participle on the size ladders, the hostile corpus and latency, and new tools and grammars, among them tree-sitter and ANTLR in the syntax-tree class and tree-sitter's incremental reparse beside SyntaxIR's Documents | The cross-tool publication condition, equivalent grammars by Decision 6 |
+| 1 | The first board, for SyntaxIR and, where an equivalent exists, the standard library: Run; the coverage matrix; the leaderboard of SyntaxIR's entrants, the standard library's reference rows and the existing wedge benchmarks (pigeon, participle on calculator, filter and JSON, typed values); scaling; the hostile-inputs page with the outcome of every run; latency (short input, first parse, Document edit); SyntaxIR's sizes; the promise section; method | A valid timed capture on the reference machine with every part of these views at one commit: size ladders for time and peak memory, the hostile corpus with outcome recording under the external caps, the latency parts, the deterministic part and the random-grammar check |
+| 2 | Comparison across board versions on the same reference machine | Two or more board versions of one machine class in a schema version that the site reads |
+| 3 | Every new result of another tool, on every view: other tools' sizes, pigeon and participle on the size ladders, the hostile corpus and latency, and new tools and grammars, among them tree-sitter and ANTLR in the syntax-tree class and tree-sitter's incremental reparse beside SyntaxIR's Documents | The cross-tool publication condition, equivalent grammars by Decision 6 |
 
 Until a stage is published, its frame shows the explicit marker of its state, so the page never implies that a missing
-tool or view does not exist. The publication condition limits other tools' new results; it does not hold back
+tool or view does not exist: on the first board, every view lists the other tools of stage 3 as "not yet measured". The publication condition limits other tools' new results; it does not hold back
 SyntaxIR's own views, including those that show where SyntaxIR loses. The standard library is the reference SyntaxIR
 is measured against, not a competitor, so its rows go with SyntaxIR's.
 
@@ -464,44 +466,47 @@ released yet; that is the extent of other tools' results before the publication 
 
 ### 11. Versioning and Retention
 
-- **Provisional board.** Every valid full capture is a new board version. It replaces the one provisional board,
-  stored as the assets of one GitHub pre-release of syntaxir/bench under a fixed tag, which each valid capture
-  overwrites in place; the site of `main` shows the latest one at its next build, with no commit to the main
-  repository. A superseded provisional board is not kept: its assets are replaced, and its raw result files live only
-  in the archive asset that the next capture replaces. Captures that become provisional boards are not committed to
-  the bench repository's `results/`, so their raw rows leave no history there.
-- **Kept board.** For each SyntaxIR release, a capture is kept as the board of that release, tagged
-  `results-<version>`. The measured commit is the parent of the pin commit: `pin` writes the kept board's tag, digests
-  and quoted figures into the main repository in one commit, and the SyntaxIR release is tagged on that pin commit,
-  which differs from the measured commit only by what `pin` writes. Until the SyntaxIR release is published, the kept
-  board's assets may be replaced by a later valid capture of the same commit, and the pin is then redone; after it,
-  the board is not changed. Its raw result files are committed to the bench repository's `results/` at the commit the
-  tag names, as today, and its pin makes the release's documents show it.
-- **Quoted figures.** The prose of the main repository quotes the figures of a kept board, and each quote names and
-  links the kept board it comes from. Between SyntaxIR releases, `pin` may keep a capture for quoting, tagged
-  `results-vN`; it is a kept board like a release's, with its raw files committed to the bench repository's
-  `results/`, and its pinned digest never changes under the main repository.
-- **No immutable releases.** The provisional pre-release does not freeze assets; integrity rests on the manifest's
-  digests, which every build checks, and on the pins of kept boards.
-- `results-v1` and `results-v2` predate the timed method and limits-on measurement and are not board versions; they
-  stay until a kept board replaces their pin.
-- The board's schema version changes only with a site change that draws it; kept boards stay readable through their
-  raw files and `RESULTS.md`.
+- **Board versions.** Every valid capture is a new board version: one signed commit of the orphan branch `board` of
+  syntaxir/bench, which shares no history with the repository's `main`. The commit's tree holds that capture only, at
+  fixed paths: `board.json`, `RESULTS.md`, `figures.json`, the raw result files under `results/`, and `manifest.json`.
+  Its parent is the previous board version, so the branch's history is the list of every published capture, in
+  order, each retrievable by its commit.
+- **Append only.** Publication adds a commit on top of the branch and pushes it as a fast-forward; the branch is never
+  force-pushed, rewritten or pruned, so a pinned commit stays available and its digests never change. A capture that
+  fails a check of Decision 9 never becomes a commit.
+- **What the site shows.** The site shows the board version that `site/benchmarks.json` pins. A new capture appears on
+  the site of `main` with the pin commit that names it, a reviewed commit of the main repository; the documents of a
+  SyntaxIR release show the board version pinned at its release commit.
+- **Release boards.** For each SyntaxIR release, a board version measured at the release's code is pinned: the
+  measured commit is the parent of the pin commit, which differs from it only by what `pin` writes, and the SyntaxIR
+  release is tagged on that pin commit. The board commit then carries a signed tag `results-<version>` in
+  syntaxir/bench, so a release's board is found by name. Until the SyntaxIR release is published, a later valid
+  capture of the same commit may be pinned instead, and the pin is then redone.
+- **Quoted figures.** The prose of the main repository quotes the figures of the pinned board version, the one the
+  pages draw, so the pages, the results page and the quotes always state one capture.
+- `results-v1` and `results-v2`, the GitHub releases of `release`, predate the timed method and limits-on measurement
+  and are not board versions; the first pinned board version replaces their pin, and the board branch replaces the
+  release assets as the way results reach the site.
+- The board's schema version changes only with a site change that draws it. Board versions of an older schema stay
+  readable through their `RESULTS.md` and raw files; a comparison across board versions (stage 2 of Decision 10)
+  reads only versions of a schema version the site supports.
 
-- **Rejected:** a board version per milestone, which would leave the site behind the code between milestones; a kept
-  release for every capture, which retains provisional numbers that no reader needs once superseded; committing every
-  capture's raw rows to the bench repository, which grows its history with numbers that are not kept; a Cloudflare R2
-  bucket for the provisional board, which adds a second account and credential to the pipeline and a store outside the
-  repositories' visibility; a branch of the bench repository for it, which keeps every replacement in its history.
+- **Adopted** because a branch keeps every capture with its provenance, so later views can compare captures; the
+  commit SHA names the data exactly, and signed commits record who published each capture.
+- **Rejected:** one GitHub pre-release under a fixed tag whose assets each valid capture overwrites, which keeps no
+  history and leaves mutable assets whose integrity rests only on a manifest stored beside them; a GitHub release
+  per capture, which spreads the history over release assets that the repository's history does not order; committing
+  captures to the bench repository's `main`, which mixes measurement data with the harness's history; a Cloudflare R2
+  bucket, which adds a second account and credential to the pipeline and a store outside the repositories'
+  visibility; a board version per milestone, which would leave the site behind the code between milestones.
 
 ### 12. Relation to the Benchmark Results Page
 
 The board is a new section of the site. The existing benchmark results page keeps rendering a `RESULTS.md`, that of
 the same board the pages draw, as the full tables of every measured row; the board links to it for detail and the
-results page links to the board for the reader questions. On the site of `main`, the board and the results page show
-the provisional board, while the prose quotes figures of a kept board: the results page and the board's Run section
-state which kept board the quoted figures come from, with a link, and each quote names its kept board, so figures of
-two captures never appear together unlabelled.
+results page links to the board for the reader questions. The board, the results page and the figures that the prose
+quotes all come from the one pinned board version, and the results page states its board commit as the Run section
+does.
 
 - **Rejected:** the board replacing the results page, which would drop the full tables of every measured row.
 
@@ -514,20 +519,21 @@ two captures never appear together unlabelled.
 | Exact compute units, allocated bytes and allocations | In the main repository's `bench/metrics`, as a landing gate whose reports are not kept | A deterministic part of the harness in the board's capture, written to `results/` |
 | Hostile-input corpus across tools with growth and outcome per case | No (the complexity controls cover SyntaxIR in exact units, three sizes each) | The corpus, its families and generators, external caps, outcome classification, cancellation latency |
 | `render` of `RESULTS.md`, `figures.json` | Yes | `board.json` with its schema |
-| `release`, `pin`, `site/benchmarks.json` | Yes, for two assets of a release kept in the bench repository's history | The provisional board replaced by each capture, with its manifest and raw-file archive; kept boards per SyntaxIR release; the one-run check of Decision 5 |
+| `release`, `pin`, `site/benchmarks.json` | Yes, for two assets of a GitHub release of the bench repository | Publication of each valid capture as a signed commit of the `board` branch with its raw files and manifest; the one-run check of Decision 5; a pin of a board commit and its manifest digest; tags of release boards |
 | Site rendering of the results page from the pinned release | Yes | The board and hostile-inputs pages drawn from `board.json`, with the page-wide badge controls |
-| Quoted figures in the documents | `<!-- fig:NAME -->` markers checked by a site test against `site/figures.json` of one pinned release | Each quote names and links the kept board it comes from: the quote markers carry the board, and the site test checks each quote against that board's figures |
+| Quoted figures in the documents | `<!-- fig:NAME -->` markers checked by a site test against `site/figures.json` of one pinned release | The same markers, checked against the `figures.json` of the pinned board version |
 | Coverage of grammars by tools | No | The coverage matrix and its states, recorded with the equivalence evidence |
 | Short-input, first-parse and Document edit-latency benchmarks | In `bench`, no timed results yet | Timed results; other tools' equivalents |
 | Real-source inputs for Python, DuckDB SQL and TypeScript | Hand-written fragments repeated | Redistributable sources in the bench repository; others by reference, fetched and hash-checked by the harness |
 
 ## Consequences
 
-- syntaxir/bench gains the ladder, hostile and deterministic parts, the board renderer and schema, the publication of
-  provisional and kept boards, and the stricter check. Its README and `RESULTS.md` describe them.
-- The site gains the two pages and their renderer, and a build of `main` reads the provisional board; a valid capture
-  is followed by a site build to show it. [Website Maintenance](../../site.md) documents both channels and the offline
-  build.
+- syntaxir/bench gains the ladder, hostile, latency and deterministic parts, the board renderer and schema, the
+  `board` branch with publication to it, and the stricter check. Its README and `RESULTS.md` describe them.
+- The site gains the two pages and their renderer, and its build reads the pinned board commit; a valid capture is
+  shown on the site after its pin commit lands on `main`. [Website Maintenance](../../site.md) documents the pin and
+  the offline build.
+- The board branch grows by one capture per published board version and is never pruned.
 - [Performance](../../performance.md) gains the measures and verdicts of Decision 7 and links the board.
 - The first board version needs a full timed capture on the reference machine; until then the board shows its frames
   and no numbers.
