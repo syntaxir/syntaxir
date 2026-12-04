@@ -28,8 +28,9 @@ type bankUse struct {
 }
 
 // xins is a decoded instruction. r holds the slots of the destinations and then of the arguments,
-// in the order of the instruction; the immediate is in x, k and flag as each operation says, and
-// src is the instruction it was decoded from, whose immediate the operations that run rarely read.
+// in the order of the instruction; the immediate is in x, k and flag as each operation says, k
+// indexing a table of the program for the immediates that do not fit (Program.trivia and
+// Program.shapes), and src is the instruction it was decoded from, which only diagnostics read.
 type xins struct {
 	op     bytecode.FlowOp
 	flag   bool
@@ -252,6 +253,27 @@ func (vm *Program) decodeImm(x *xins, in *bytecode.FlowInstr, args []bytecode.Fl
 		bytecode.FlowScanEnd, bytecode.FlowScanReachAt, bytecode.FlowScanEndAt, bytecode.FlowScanKids,
 		bytecode.FlowPred, bytecode.FlowStreamOn, bytecode.FlowTextValue:
 		x.k = in.Imm.(int)
+	case bytecode.FlowTriviaGuard, bytecode.FlowTriviaGuardJump:
+		x.k = len(vm.trivia)
+		vm.trivia = append(vm.trivia, in.Imm.(bytecode.FlowTriviaOf))
+	case bytecode.FlowShapeSingle, bytecode.FlowScopeValue, bytecode.FlowShapeCapture:
+		x.k = len(vm.shapes)
+		vm.shapes = append(vm.shapes, in.Imm.(bytecode.FlowShapeOf))
+	case bytecode.FlowSilent:
+		s := in.Imm.(bytecode.FlowSilenceOf)
+		x.x[0], x.x[1], x.flag = int32(s.Delta), int32(s.Site), s.Ok
+	case bytecode.FlowRunBegin:
+		s := in.Imm.(bytecode.FlowRunWalkOf)
+		x.x[0], x.flag, x.k = int32(s.Site), s.Build, b2i(s.KeyEnv)
+	case bytecode.FlowBind:
+		b := in.Imm.(bytecode.FlowBindOf)
+		x.x[0], x.x[1] = int32(b.Var), int32(b.Action)
+	case bytecode.FlowInsertMissing, bytecode.FlowNewMissingNode:
+		s := in.Imm.(bytecode.FlowInsertionOf)
+		x.x[0], x.x[1] = int32(s.Site), int32(s.Text)
+	case bytecode.FlowResumeStart:
+		s := in.Imm.(bytecode.FlowResumeOf)
+		x.x[0], x.x[1], x.x[2], x.flag = int32(s.Site), int32(s.Min), int32(s.Max), s.Shiftable
 	}
 }
 
