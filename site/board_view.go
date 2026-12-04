@@ -1,0 +1,708 @@
+package main
+
+// The view model of the performance board's two pages (record 089, Decisions 3 and 4): what each
+// section draws, built from a validated board.json. It formats and places values; every statistic,
+// rank, tie, verdict, growth class, outcome and marker is taken from the board as it stands.
+
+import (
+	"fmt"
+	"html/template"
+	"math"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/ornew/zerosite/render"
+
+	"github.com/syntaxir/bench/board"
+)
+
+// boardVersion is a verified board version: the pin that names it and the board it holds.
+type boardVersion struct {
+	Repository     string // https://github.com/<owner>/<name>
+	Commit         string // the board commit, full SHA-1
+	ManifestSHA256 string
+	Board          *board.Board
+}
+
+// TreeURL is the board commit's tree on GitHub, ResultsURL its raw result files.
+func (v *boardVersion) TreeURL() string    { return v.Repository + "/tree/" + v.Commit }
+func (v *boardVersion) ResultsURL() string { return v.Repository + "/tree/" + v.Commit + "/results" }
+
+// boardView is the data of both pages' templates.
+type boardView struct {
+	Version  *boardVersion // nil in a build without the board data
+	Pin      benchPin      // the pin, for the frames' link to the board
+	Entrants *entrantSet
+	Root     string // relative URL of the site root from the page
+
+	Run      *runView
+	Contests []*contestGroup
+	Coverage *coverageView
+	Scaling  []*scalingCard
+	Hostile  *hostileView
+	Promise  *promiseView
+	Latency  []*latencyCard
+	Sizes    []*sizeCard
+	Method   *methodView
+	Grammars map[string]board.Grammar
+}
+
+// newBoardView builds the view of a verified board version.
+func newBoardView(v *boardVersion) (*boardView, error) {
+	b := v.Board
+	view := &boardView{Version: v, Entrants: newEntrantSet(b), Grammars: map[string]board.Grammar{}}
+	for _, g := range b.Grammars {
+		view.Grammars[g.ID] = g
+	}
+	view.Run = newRunView(v)
+	view.Contests = view.contests()
+	view.Coverage = view.coverage()
+	view.Scaling = view.scaling()
+	view.Hostile = view.hostile()
+	p, err := view.promise()
+	if err != nil {
+		return nil, err
+	}
+	view.Promise = p
+	view.Latency = view.latency()
+	view.Sizes = view.sizes()
+	view.Method = newMethodView(b)
+	return view, nil
+}
+
+// grammarName returns a grammar's display name.
+func (v *boardView) grammarName(id string) string {
+	if g, ok := v.Grammars[id]; ok {
+		return g.Name
+	}
+	return id
+}
+
+// Run section.
+
+type runView struct {
+	BoardCommit, BoardShort, BoardURL, Manifest string
+	SyntaxIR, SyntaxIRShort, SyntaxIRURL        string
+	Harness, HarnessShort, HarnessURL           string
+	Window                                      string
+	Machine                                     board.Machine
+	Memory                                      string
+	Toolchains                                  board.Toolchain
+	Env                                         []string
+	Parts                                       []partView
+	Rerun                                       string
+	ResultsURL                                  string
+}
+
+type partView struct {
+	Name, Rounds, AA string
+	Timed            bool
+}
+
+func newRunView(v *boardVersion) *runView {
+	r := v.Board.Run
+	rv := &runView{
+		BoardCommit: v.Commit, BoardShort: v.Commit[:12], BoardURL: v.TreeURL(), Manifest: v.ManifestSHA256,
+		SyntaxIR: r.SyntaxIR.Commit, SyntaxIRShort: r.SyntaxIR.Commit[:12], SyntaxIRURL: r.SyntaxIR.Repository + "/commit/" + r.SyntaxIR.Commit,
+		Harness: r.Harness.Commit, HarnessShort: r.Harness.Commit[:12], HarnessURL: r.Harness.Repository + "/commit/" + r.Harness.Commit,
+		Window: r.WindowStart + " – " + r.WindowEnd, Machine: r.Machine, Toolchains: r.Toolchains, Env: r.Env,
+		Rerun: r.Rerun, ResultsURL: v.ResultsURL(),
+		Memory: groupThousands(strconv.FormatInt(r.Machine.MemoryBytes>>30, 10)) + " GiB",
+	}
+	for _, p := range r.Parts {
+		pv := partView{Name: p.Name, Timed: p.Timed, Rounds: "–", AA: "–"}
+		if p.Timed {
+			pv.Rounds = strconv.Itoa(p.Rounds)
+			pv.AA = fmt.Sprintf("%.3f", p.AAGeomean)
+		}
+		rv.Parts = append(rv.Parts, pv)
+	}
+	return rv
+}
+
+// Who is fastest.
+
+// contestGroup is the leaderboard of one grammar and input: one card per output class on one shared
+// throughput axis, the scatter of throughput against allocated bytes, and the detail tables.
+type contestGroup struct {
+	ID      string // "fastest-json-262144"
+	Title   string // "JSON, 256 KB"
+	Input   string
+	Axis    axis
+	Cards   []*contestCard
+	Scatter *scatterChart
+}
+
+type contestCard struct {
+	Class       string
+	Description string
+	Rows        []*contestRow
+}
+
+// contestRow is one entrant's bar and table row.
+type contestRow struct {
+	Entrant  *entrantView
+	Status   string // "#1", "#2 (tie)", or why it has no rank
+	Ranked   bool
+	Variant  bool // a labelled variant or reference row: drawn unranked beside the ranked rows
+	Versus   string
+	Through  cellValue
+	Time     cellValue
+	Alloc    cellValue
+	Allocs   cellValue
+	AA       string
+	HasBar   bool
+	Width    string // the bar's end, a percentage of the axis
+	Lo, Hi   string // the interval's ends
+	HasRange bool
+	Checks   []*checkView // the conformance checks of the entrant on the grammar
+
+	bps board.Value // the throughput that places the bar
+}
+
+func (v *boardView) contests() []*contestGroup {
+	var groups []*contestGroup
+	byKey := map[string]*contestGroup{}
+	for _, c := range v.Version.Board.Leaderboard {
+		key := fmt.Sprintf("%s-%d", c.Grammar, c.InputBytes)
+		g := byKey[key]
+		if g == nil {
+			name := c.InputName
+			if name == "" {
+				name = inputSize(c.InputBytes)
+			}
+			g = &contestGroup{ID: "fastest-" + key, Title: v.grammarName(c.Grammar) + ", " + name, Input: name}
+			byKey[key] = g
+			groups = append(groups, g)
+		}
+		card := &contestCard{Class: classLabels[c.OutputClass], Description: classDescriptions[c.OutputClass]}
+		for _, r := range c.Rows {
+			row := v.contestRow(r)
+			row.Checks = v.checksOf(c.Grammar, r.Entrant)
+			card.Rows = append(card.Rows, row)
+		}
+		g.Cards = append(g.Cards, card)
+	}
+	// One linear axis from 0 per grammar and input, shared by its cards (record 089, Decision 3).
+	for key, g := range byKey {
+		max := 0.0
+		for _, c := range v.Version.Board.Leaderboard {
+			if fmt.Sprintf("%s-%d", c.Grammar, c.InputBytes) != key {
+				continue
+			}
+			for _, r := range c.Rows {
+				for _, x := range []*float64{r.BytesPerSecond.Value, r.BytesPerSecond.Hi} {
+					if x != nil {
+						max = math.Max(max, *x)
+					}
+				}
+			}
+		}
+		g.Axis = linearAxis(max, unitMBps)
+		for _, card := range g.Cards {
+			for _, r := range card.Rows {
+				r.place(g.Axis)
+			}
+		}
+		g.Scatter = v.scatter(key)
+	}
+	for _, g := range groups {
+		slices.SortStableFunc(g.Cards, func(a, b *contestCard) int {
+			return slices.Index(classOrderLabels(), a.Class) - slices.Index(classOrderLabels(), b.Class)
+		})
+	}
+	return groups
+}
+
+func classOrderLabels() []string {
+	var out []string
+	for _, c := range classOrder {
+		out = append(out, classLabels[c])
+	}
+	return out
+}
+
+func (v *boardView) contestRow(r board.Row) *contestRow {
+	e := v.Entrants.get(r.Entrant)
+	row := &contestRow{
+		Entrant: e, Versus: r.VersusFastest,
+		Through: valueText(r.BytesPerSecond, unitMBps),
+		Alloc:   valueText(r.AllocBytes, bytesUnitOf(r.AllocBytes)),
+		Allocs:  valueText(r.Allocs, unitCount),
+		AA:      "–",
+		bps:     r.BytesPerSecond,
+	}
+	row.Time = valueText(r.TimeNs, durationUnitOf(r.TimeNs))
+	if r.TimeNs.AA != nil {
+		row.AA = fmt.Sprintf("%.3f", *r.TimeNs.AA)
+	}
+	if r.Rank != nil {
+		row.Ranked = true
+		row.Status = "#" + strconv.Itoa(*r.Rank)
+		if r.Tie {
+			row.Status += " (tie)"
+		}
+	} else {
+		row.Status = unrankedLabels[r.Unranked]
+		if r.Unranked == board.UnrankedReference && e.LeavesOut != "" {
+			row.Status = "reference row, not ranked: " + e.LeavesOut
+		}
+		if r.Unranked == board.UnrankedMarked {
+			row.Status = markerLabel(r.TimeNs.Marker)
+		}
+		row.Variant = true
+	}
+	return row
+}
+
+func (r *contestRow) place(a axis) {
+	x := r.bps
+	if x.Value == nil {
+		return
+	}
+	r.HasBar = true
+	r.Width = a.pct(*x.Value)
+	if x.Lo != nil && x.Hi != nil {
+		r.HasRange = true
+		r.Lo, r.Hi = a.pct(*x.Lo), a.pct(*x.Hi)
+	}
+}
+
+func durationUnitOf(x board.Value) unit {
+	if x.Value == nil {
+		return unitNs
+	}
+	return durationUnit(*x.Value)
+}
+
+func bytesUnitOf(x board.Value) unit {
+	if x.Value == nil {
+		return unitKB
+	}
+	return bytesUnit(*x.Value)
+}
+
+// scatterChart is throughput against allocated bytes, log–log, one mark per row with both values.
+type scatterChart struct {
+	Plot    plot
+	Points  []scatterPoint
+	Omitted []string // entrants without both values, named under the chart
+}
+
+type scatterPoint struct {
+	Entrant *entrantView
+	Class   string // the output class, which the mark's shape shows
+	Shape   string
+	point
+}
+
+// classShapes are the marks of the output classes in the scatter.
+var classShapes = map[string]string{
+	classLabels[board.ClassMatching]:    "square",
+	classLabels[board.ClassSyntaxTree]:  "diamond",
+	classLabels[board.ClassTypedValues]: "circle",
+}
+
+func (v *boardView) scatter(key string) *scatterChart {
+	var xs, ys span
+	type mark struct {
+		row   board.Row
+		class board.OutputClass
+	}
+	var marks []mark
+	var omitted []string
+	for _, c := range v.Version.Board.Leaderboard {
+		if fmt.Sprintf("%s-%d", c.Grammar, c.InputBytes) != key {
+			continue
+		}
+		for _, r := range c.Rows {
+			if r.AllocBytes.Value == nil || r.BytesPerSecond.Value == nil || *r.AllocBytes.Value <= 0 {
+				omitted = append(omitted, v.Entrants.get(r.Entrant).Name)
+				continue
+			}
+			xs.add(*r.AllocBytes.Value)
+			ys.add(*r.BytesPerSecond.Value)
+			marks = append(marks, mark{r, c.OutputClass})
+		}
+	}
+	xmax := 1.0
+	if xs.ok {
+		xmax = xs.max
+	}
+	p := plot{X: xs.logAxisOf(bytesUnit(xmax)), Y: ys.logAxisOf(unitMBps), Top: plotTop, Height: plotHeight}
+	s := &scatterChart{Plot: p, Omitted: omitted}
+	for _, m := range marks {
+		e := v.Entrants.get(m.row.Entrant)
+		cls := classLabels[m.class]
+		title := fmt.Sprintf("%s (%s): %s, %s allocated", e.Name, cls, unitMBps.format(*m.row.BytesPerSecond.Value), fmtBytes(*m.row.AllocBytes.Value))
+		s.Points = append(s.Points, scatterPoint{Entrant: e, Class: cls, Shape: classShapes[cls], point: p.at(*m.row.AllocBytes.Value, *m.row.BytesPerSecond.Value, title)})
+	}
+	return s
+}
+
+// Coverage.
+
+type coverageView struct {
+	Frameworks []board.Framework
+	Rows       []coverageRow
+	States     []coverageState
+}
+
+type coverageRow struct {
+	Grammar string
+	Cells   []coverageCell
+}
+
+type coverageCell struct {
+	Framework string
+	State     string // CSS class suffix
+	Label     string
+	Evidence  string
+	LeavesOut string // of a reference cell: what its entrants leave out
+	Checks    []*checkView
+}
+
+type coverageState struct{ State, Label string }
+
+func (v *boardView) coverage() *coverageView {
+	b := v.Version.Board
+	cv := &coverageView{Frameworks: b.Frameworks}
+	cell := map[[2]string]board.Coverage{}
+	for _, c := range b.Coverage {
+		cell[[2]string{c.Grammar, c.Framework}] = c
+	}
+	for _, g := range b.Grammars {
+		row := coverageRow{Grammar: g.Name}
+		for _, f := range b.Frameworks {
+			c := cell[[2]string{g.ID, f.ID}]
+			cc := coverageCell{Framework: f.Name, State: string(c.State), Label: coverageLabels[c.State], Evidence: c.Evidence}
+			if c.State == board.CoverageReference {
+				cc.LeavesOut = v.referenceText(g.ID, f.Name)
+			}
+			for _, ch := range c.Checks {
+				cc.Checks = append(cc.Checks, v.checkView(ch))
+			}
+			row.Cells = append(row.Cells, cc)
+		}
+		cv.Rows = append(cv.Rows, row)
+	}
+	for _, s := range []board.CoverageState{board.CoverageEquivalent, board.CoverageUnchecked, board.CoverageReference, board.CoverageNotYetMeasured, board.CoverageNotWritten, board.CoverageNoEquivalent} {
+		cv.States = append(cv.States, coverageState{string(s), coverageLabels[s]})
+	}
+	return cv
+}
+
+// Scaling.
+
+type scalingCard struct {
+	ID         string
+	Grammar    string
+	InputShape string
+	Sources    []board.InputSource
+	Charts     []*seriesChart // one per measure, throughput first
+	Fits       []fitRow
+	Absent     []absentSeries
+}
+
+type absentSeries struct {
+	Entrant *entrantView
+	Marker  string
+}
+
+// seriesChart is a log–log chart of one measure against input size, one line per entrant.
+type seriesChart struct {
+	Measure string
+	Unit    string
+	Plot    plot
+	Series  []*seriesLine
+	Guides  []guide
+	Note    string
+}
+
+type seriesLine struct {
+	Entrant  *entrantView // nil for a line that is not an entrant's, such as a promise control
+	Label    string
+	Points   []point
+	Segments []segment
+	End      *endMark // where the line ends because the run did not complete
+	Doubling string
+	Verdict  string
+	VClass   string // the verdict's key, a CSS class suffix
+	Single   bool
+}
+
+// endMark is the glyph at the end of a line whose last run did not complete.
+type endMark struct {
+	point
+	Outcome string // CSS class suffix
+	Icon    string
+	Label   string
+}
+
+type fitRow struct {
+	Entrant  *entrantView
+	Measure  string
+	Slope    string
+	Noisy    bool
+	Bound    string
+	Verdict  string
+	Doubling string
+	Worst    string
+	VClass   string
+	Single   bool // the slope uses a value of one run
+}
+
+func (v *boardView) scaling() []*scalingCard {
+	var cards []*scalingCard
+	for _, sc := range v.Version.Board.Scaling {
+		g := v.Grammars[sc.Grammar]
+		card := &scalingCard{ID: "scaling-" + sc.Grammar, Grammar: g.Name, InputShape: g.InputShape, Sources: g.Sources}
+		for _, m := range measureOrder {
+			var xs, ys span
+			type fitOf struct {
+				e   *entrantView
+				fit board.Fit
+			}
+			var fits []fitOf
+			for _, s := range sc.Series {
+				for _, f := range s.Fits {
+					if f.Measure != m {
+						continue
+					}
+					fits = append(fits, fitOf{v.Entrants.get(s.Entrant), f})
+					for _, p := range f.Points {
+						xs.add(float64(p.InputBytes))
+						ys.addValue(p.Value)
+					}
+				}
+			}
+			if len(fits) == 0 {
+				continue
+			}
+			ymax := 1.0
+			if ys.ok {
+				ymax = ys.max
+			}
+			u := measureUnit(m, ymax)
+			p := plot{X: inputAxis(xs), Y: ys.logAxisOf(u), Top: plotTop, Height: plotHeight}
+			ch := &seriesChart{Measure: measureNames[m], Unit: u.Name, Plot: p}
+			for _, f := range fits {
+				sl := &seriesLine{Entrant: f.e, Label: f.e.Name, Doubling: f.fit.Doubling, Verdict: verdictLabels[f.fit.Verdict], VClass: f.fit.Verdict, Single: f.fit.FromSingleRuns}
+				for _, pt := range f.fit.Points {
+					if pt.Value.Value == nil {
+						continue
+					}
+					mk := p.at(float64(pt.InputBytes), *pt.Value.Value, fmt.Sprintf("%s at %s: %s", f.e.Name, inputSize(pt.InputBytes), u.format(*pt.Value.Value)))
+					mk.Single = pt.Value.Kind == board.KindSingle
+					sl.Points = append(sl.Points, mk)
+					if pt.Outcome != "" && pt.Outcome != board.OutcomeCompletes {
+						sl.End = &endMark{point: mk, Outcome: string(pt.Outcome), Icon: outcomeIcons[pt.Outcome], Label: outcomeLabels[pt.Outcome]}
+					}
+				}
+				sl.Segments = line(sl.Points)
+				ch.Series = append(ch.Series, sl)
+				card.Fits = append(card.Fits, fitRow{
+					Entrant: f.e, Measure: measureNames[m], Slope: slopeText(f.fit.Slope), Noisy: f.fit.SlopeNoisy,
+					Bound: fmt.Sprintf("%.2f", f.fit.Bound), Verdict: verdictLabels[f.fit.Verdict], Doubling: f.fit.Doubling,
+					Worst: worstText(f.fit), VClass: f.fit.Verdict, Single: f.fit.FromSingleRuns,
+				})
+			}
+			// The bound of the verdict, drawn from the first point of the first line: for throughput
+			// the slowest fall that still counts as proportional, n^(1−bound); for a cost, n^bound.
+			if first := firstPoint(fits[0].fit); first != nil {
+				k := fits[0].fit.Bound
+				label := fmt.Sprintf("bound, slope %.2f", k)
+				if m == board.MeasureThroughput {
+					k = 1 - k
+					label = fmt.Sprintf("slowest proportional fall (slope %.2f)", fits[0].fit.Bound)
+				}
+				ch.Guides = append(ch.Guides, p.powerGuide(float64(first.InputBytes), *first.Value.Value, k, label))
+			}
+			card.Charts = append(card.Charts, ch)
+		}
+		for _, s := range sc.Series {
+			if s.Marker != "" {
+				card.Absent = append(card.Absent, absentSeries{v.Entrants.get(s.Entrant), markerLabel(s.Marker)})
+			}
+		}
+		cards = append(cards, card)
+	}
+	return cards
+}
+
+func firstPoint(f board.Fit) *board.Point {
+	for i := range f.Points {
+		if f.Points[i].Value.Value != nil {
+			return &f.Points[i]
+		}
+	}
+	return nil
+}
+
+func worstText(f board.Fit) string {
+	if f.WorstDoubling == nil {
+		return "–"
+	}
+	return fmt.Sprintf("%.2f× from %s", *f.WorstDoubling, inputSize(f.WorstDoublingFromBytes))
+}
+
+// inputAxis is the logarithmic axis of input sizes, labelled in binary units.
+func inputAxis(xs span) axis {
+	a := xs.logAxisOf(unitB)
+	if !xs.ok {
+		return a
+	}
+	// Ticks at the powers of two that the ladders double through, at most eight.
+	lo := math.Floor(math.Log2(xs.min))
+	hi := math.Ceil(math.Log2(xs.max))
+	if hi <= lo {
+		hi = lo + 1
+	}
+	a = axis{Log: true, Min: math.Pow(2, lo), Max: math.Pow(2, hi), Unit: unitB}
+	step := math.Max(1, math.Ceil((hi-lo)/8))
+	for e := lo; e <= hi; e += step {
+		x := math.Pow(2, e)
+		a.Ticks = append(a.Ticks, tick{Pos: a.pct(x), Frac: a.frac(x), Label: inputSize(int64(x))})
+	}
+	return a
+}
+
+// Latency.
+
+type latencyCard struct {
+	Kind, Title, Question, Unit string
+	Axis                        axis
+	Rows                        []*latencyRow
+}
+
+type latencyRow struct {
+	Entrant  *entrantView
+	Label    string // grammar, input or document, edit kind
+	Median   cellValue
+	P99      cellValue
+	HasMed   bool
+	MedPos   string
+	HasP99   bool
+	P99Pos   string
+	Full     bool
+	Original board.Latency
+}
+
+func (v *boardView) latency() []*latencyCard {
+	var cards []*latencyCard
+	for _, k := range latencyKinds {
+		card := &latencyCard{Kind: k.Kind, Title: k.Title, Question: k.Question, Unit: k.Unit.Name}
+		var s span
+		for _, l := range v.Version.Board.Latency {
+			if l.Kind != k.Kind {
+				continue
+			}
+			s.addValue(l.MedianNs)
+			s.addValue(l.P99Ns)
+			label := v.grammarName(l.Grammar)
+			switch {
+			case l.Kind == "edit":
+				label += fmt.Sprintf(", %s lines, %s edit", groupThousands(strconv.Itoa(l.DocumentLines)), strings.ReplaceAll(l.EditKind, "-", " "))
+			case l.InputBytes > 0:
+				label += ", " + inputSize(l.InputBytes)
+			}
+			card.Rows = append(card.Rows, &latencyRow{Entrant: v.Entrants.get(l.Entrant), Label: label, Median: valueText(l.MedianNs, k.Unit), P99: valueText(l.P99Ns, k.Unit), Full: l.FullReparse, Original: l})
+		}
+		card.Axis = s.logAxisOf(k.Unit)
+		for _, r := range card.Rows {
+			if x := r.Original.MedianNs.Value; x != nil {
+				r.HasMed, r.MedPos = true, card.Axis.pct(*x)
+			}
+			if x := r.Original.P99Ns.Value; x != nil {
+				r.HasP99, r.P99Pos = true, card.Axis.pct(*x)
+			}
+		}
+		cards = append(cards, card)
+	}
+	return cards
+}
+
+// Sizes.
+
+type sizeCard struct {
+	Title, Unit string
+	Axis        axis
+	Rows        []*sizeRow
+}
+
+type sizeRow struct {
+	Entrant *entrantView
+	Grammar string
+	Value   cellValue
+	Has     bool
+	Pos     string
+}
+
+func (v *boardView) sizes() []*sizeCard {
+	kinds := []struct {
+		title string
+		u     unit
+		get   func(board.Size) board.Value
+	}{
+		{"Generated source", unitKB, func(s board.Size) board.Value { return s.GeneratedSourceBytes }},
+		{"Program size", unitMB, func(s board.Size) board.Value { return s.ProgramBytes }},
+		{"Gzipped TypeScript", unitKB, func(s board.Size) board.Value { return s.GzipBytes }},
+	}
+	var cards []*sizeCard
+	for _, k := range kinds {
+		card := &sizeCard{Title: k.title, Unit: k.u.Name}
+		var s span
+		for _, sz := range v.Version.Board.Sizes {
+			s.addValue(k.get(sz))
+		}
+		card.Axis = s.logAxisOf(k.u)
+		for _, sz := range v.Version.Board.Sizes {
+			x := k.get(sz)
+			r := &sizeRow{Entrant: v.Entrants.get(sz.Entrant), Grammar: v.grammarName(sz.Grammar), Value: valueText(x, k.u)}
+			if x.Value != nil {
+				r.Has, r.Pos = true, card.Axis.pct(*x.Value)
+			}
+			card.Rows = append(card.Rows, r)
+		}
+		cards = append(cards, card)
+	}
+	return cards
+}
+
+// Method.
+
+type methodView struct {
+	MinRounds      int
+	MaxRounds      int
+	MaxWidth       string
+	Confidence     string
+	AALimit        string
+	Bounds         []methodBound
+	EditBound      string
+	ComplexityBand string
+}
+
+type methodBound struct{ Measure, Bound string }
+
+func newMethodView(b *board.Board) *methodView {
+	m := b.Method
+	mv := &methodView{MinRounds: m.MinRounds, MaxRounds: m.MaxRounds, MaxWidth: percentLabel(m.MaxWidth), Confidence: percentLabel(m.Confidence), AALimit: percentLabel(m.AALimit),
+		EditBound: fmt.Sprintf("%.2f", m.EditBound), ComplexityBand: fmt.Sprintf("%.3g", m.ComplexityBand)}
+	for _, k := range measureOrder {
+		if x, ok := m.Bounds[k]; ok {
+			mv.Bounds = append(mv.Bounds, methodBound{measureNames[k], fmt.Sprintf("%.2f", x)})
+		}
+	}
+	return mv
+}
+
+// markdownHTML renders a Markdown fragment of the board, such as the quoted proof status.
+func markdownHTML(src string) (template.HTML, error) {
+	d := render.Parse([]byte(src), render.Options{})
+	body, err := d.Render(nil)
+	if err != nil {
+		return "", err
+	}
+	return template.HTML(body), nil
+}

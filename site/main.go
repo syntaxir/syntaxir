@@ -41,7 +41,7 @@ func main() {
 	flag.BoolVar(&cfg.Wasm, "wasm", true, "include the playground's WebAssembly binary")
 	flag.StringVar(&cfg.WasmSource, "wasm-source", "release", "where the playground's binary comes from: release (the release pinned by site/playground-wasm.json) or build (from source)")
 	flag.StringVar(&cfg.WasmMode, "wasm-mode", "go", "playground WASM binaries: go or dual (Go and TinyGo; needs -wasm-source=build)")
-	flag.BoolVar(&cfg.Benchmarks, "benchmarks", true, "render the benchmark results of the release pinned by site/benchmarks.json (false: link to the release)")
+	flag.BoolVar(&cfg.Benchmarks, "benchmarks", true, "draw the performance board and the benchmark results of the board commit pinned by site/benchmarks.json (false: their frames, linking to the commit)")
 	flag.BoolVar(&cfg.Check, "check", true, "fail if a generated page links to a missing page or anchor")
 	flag.StringVar(&cfg.GitHub, "github", "https://github.com/syntaxir/syntaxir", "repository URL for links to source files")
 	flag.StringVar(&cfg.Ref, "ref", "main", "branch or tag for links to source files")

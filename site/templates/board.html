@@ -1,0 +1,408 @@
+{{/* The performance board's two pages (record 089, Decisions 3 and 4), drawn at build time from the
+pinned board version (site/board.go). Charts are SVG without a viewBox: x positions are percentages
+and y positions pixels, so charts fill any width while their text keeps its size. Every mark of an
+entrant carries data-entrant, which the toolbar (assets/board.js) filters, groups and colours by the
+badges of the legend. Without the board data (a build with -benchmarks=false) each section draws its
+frame and links to the pinned board version. */}}
+
+{{define "value"}}{{if .Marker}}<span class="marker">{{.Text}}</span>{{else}}<span class="num">{{.Text}}</span>{{with .Interval}} <span class="ci" title="95% interval of the median{{with $.Rounds}} of {{.}} rounds{{end}}">{{.}}</span>{{end}}{{if .Noisy}} <span class="flag flag-noisy">noisy</span>{{end}}{{if .Single}} <span class="flag flag-single" title="One run, not repeated: no interval">single run</span>{{end}}{{if .Exact}} <span class="flag flag-exact" title="The same on every machine with this toolchain and target">exact</span>{{end}}{{end}}{{end}}
+
+{{/* value-detail is a value of a detail table, with the rounds of a timed value. */}}
+{{define "value-detail"}}{{template "value" .}}{{with .Rounds}} <span class="rounds">{{.}} rounds</span>{{end}}{{end}}
+
+{{define "swatch"}}<span class="swatch {{.Colour}}" aria-hidden="true"></span>{{end}}
+
+{{define "entrant"}}{{template "swatch" .}}<span class="entrant-name">{{.Name}}</span> <span class="badge">{{.Runtime}}</span>{{if not .Headline}} <span class="badge badge-variant">labelled variant</span>{{end}}{{end}}
+
+{{define "frame"}}<p class="frame-note">This build does not draw the board data. The pinned board version is commit <a href="{{.Pin.Repository}}/tree/{{.Pin.Commit}}"><code>{{printf "%.12s" .Pin.Commit}}</code></a> of <a href="{{.Pin.Repository}}">syntaxir/bench</a>, whose <code>RESULTS.md</code> holds every number.</p>{{end}}
+
+{{define "xaxis"}}{{range .Ticks}}<line class="tick" x1="{{.Pos}}" x2="{{.Pos}}" y1="0" y2="100%"></line>{{end}}{{end}}
+
+{{define "xy"}}<figure class="chart xy-chart">
+  <figcaption><span class="chart-title">{{.Measure}}</span>{{with .Unit}} <span class="chart-unit">({{.}}, logarithmic)</span>{{end}}{{with .Note}} <span class="chart-note">{{.}}</span>{{end}}</figcaption>
+  <svg class="xy" width="100%" height="{{.Plot.SVGHeight}}" role="img" aria-label="{{.Measure}} against input size, logarithmic axes">
+    <g class="grid">{{range .Plot.YTicks}}
+      <line x1="0%" x2="100%" y1="{{.Y}}" y2="{{.Y}}"></line><text class="ytick" x="0%" y="{{.Y}}" dy="-3">{{.Label}}</text>{{end}}{{range .Plot.X.Ticks}}
+      <line x1="{{.Pos}}" x2="{{.Pos}}" y1="{{$.Plot.TopY}}" y2="{{$.Plot.Bottom}}"></line><text class="xtick" text-anchor="{{.Anchor}}" x="{{.Pos}}" y="{{$.Plot.LabelY}}">{{.Label}}</text>{{end}}
+    </g>
+    <text class="axis-title" x="50%" y="{{.Plot.TitleY}}">input size</text>
+    {{range .Guides}}<g class="guide"><line x1="{{.Segment.X1}}" y1="{{.Segment.Y1}}" x2="{{.Segment.X2}}" y2="{{.Segment.Y2}}"></line><text x="{{.LabelX}}" y="{{.LabelY}}" dy="-4">{{.Label}}</text></g>
+    {{end}}{{range .Series}}<g class="series{{with .Entrant}} {{.Colour}}{{else}} c-control{{end}}"{{with .Entrant}} data-entrant="{{.ID}}"{{end}}>
+      <title>{{.Label}}</title>{{range .Segments}}
+      <line x1="{{.X1}}" y1="{{.Y1}}" x2="{{.X2}}" y2="{{.Y2}}"></line>{{end}}{{range .Points}}
+      <circle class="pt{{if .Single}} pt-single{{end}}" cx="{{.X}}" cy="{{.Y}}" r="4"><title>{{.Title}}{{if .Single}} (single run){{end}}</title></circle>{{end}}{{with .End}}
+      <text class="end o-{{.Outcome}}" x="{{.X}}" y="{{.Y}}" dy="-9"><title>{{.Label}}</title>{{.Icon}}</text>{{end}}
+    </g>
+    {{end}}
+  </svg>
+  <ul class="series-keys">{{range .Series}}
+    <li{{with .Entrant}} data-entrant="{{.ID}}"{{end}}>{{with .Entrant}}{{template "swatch" .}}{{else}}<span class="swatch c-control" aria-hidden="true"></span>{{end}}<span>{{.Label}}</span>{{with .Doubling}}: <span class="doubling">{{.}}</span>{{end}}{{if .Verdict}} <span class="verdict verdict-{{.VClass}}">{{.Verdict}}</span>{{end}}{{if .Single}} <span class="flag flag-single">from single runs</span>{{end}}{{with .End}} <span class="end-key o-{{.Outcome}}">{{.Icon}} {{.Label}}</span>{{end}}</li>{{end}}
+  </ul>
+</figure>{{end}}
+
+{{define "dotaxis"}}<div class="dot-axis" aria-hidden="true"><svg width="100%" height="18">{{range .Major}}<text class="xtick" text-anchor="{{.Anchor}}" x="{{.Pos}}" y="13">{{.Label}}</text>{{end}}</svg></div>{{end}}
+
+{{define "scatter"}}<figure class="chart xy-chart">
+    <figcaption><span class="chart-title">Throughput against allocated bytes</span> <span class="chart-unit">(MB/s against {{.Plot.X.Unit.Name}} per parse, logarithmic)</span> <span class="chart-note">Up is faster, left allocates less. Shape is the output class: ● typed values, ◆ syntax tree, ■ matching only.</span></figcaption>
+    <svg class="xy" width="100%" height="{{.Plot.SVGHeight}}" role="img" aria-label="Throughput against allocated bytes per parse, logarithmic axes">
+      <g class="grid">{{range .Plot.YTicks}}
+        <line x1="0%" x2="100%" y1="{{.Y}}" y2="{{.Y}}"></line><text class="ytick" x="0%" y="{{.Y}}" dy="-3">{{.Label}}</text>{{end}}{{range .Plot.X.Ticks}}
+        <line x1="{{.Pos}}" x2="{{.Pos}}" y1="{{$.Plot.TopY}}" y2="{{$.Plot.Bottom}}"></line><text class="xtick" text-anchor="{{.Anchor}}" x="{{.Pos}}" y="{{$.Plot.LabelY}}">{{.Label}}</text>{{end}}
+      </g>
+      <text class="axis-title" x="50%" y="{{.Plot.TitleY}}">allocated bytes per parse</text>
+      {{range .Points}}<g class="series {{.Entrant.Colour}}" data-entrant="{{.Entrant.ID}}"><text class="shape shape-{{.Shape}}" x="{{.X}}" y="{{.Y}}" dy="5">{{if eq .Shape "square"}}■{{else if eq .Shape "diamond"}}◆{{else}}●{{end}}<title>{{.Title}}</title></text></g>
+      {{end}}
+    </svg>
+    {{with .Omitted}}<p class="chart-note">Not in the scatter, without both values: {{range $i, $n := .}}{{if $i}}; {{end}}{{$n}}{{end}}.</p>{{end}}
+  </figure>{{end}}
+
+{{define "toolbar"}}<div class="board-bar" id="board-bar">
+  <nav class="board-switch" aria-label="Board pages">
+    <a href="{{.Root}}board/"{{if eq .Page "board"}} aria-current="page"{{end}}>Board</a>
+    <a href="{{.Root}}board/hostile/"{{if eq .Page "hostile"}} aria-current="page"{{end}}>Hostile inputs</a>
+  </nav>
+  <nav class="board-sections" aria-label="Sections">{{range .Sections}}<a href="#{{.ID}}">{{.Nav}}</a>{{end}}</nav>
+  <details class="board-panel" id="board-panel">
+    <summary>Legend and filters</summary>
+    <div class="board-panel-body">
+      {{if .Version}}<form class="board-controls" id="board-controls" hidden>
+        <p class="controls-note">Filters hide rows and marks. Ranks, ties and comparisons are those of the board data: computed over the headline entrants of each output class, whatever is shown.</p>
+        <div class="control-row">
+          <label>Group by <select name="group"><option value="">none</option>{{range .Entrants.Dims}}<option value="{{.Key}}">{{.Name}}</option>{{end}}</select></label>
+          <label>Colour by <select name="colour">{{range .Entrants.Dims}}<option value="{{.Key}}"{{if eq .Key "framework"}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>
+          <button type="reset" class="button small">Show all</button>
+        </div>
+        {{range .Entrants.Dims}}<fieldset class="filter" data-dim="{{.Key}}"><legend>{{.Name}}</legend>{{$key := .Key}}{{range .Values}}<label class="chip"><input type="checkbox" name="f-{{$key}}" value="{{.}}" checked> {{.}}</label>{{end}}</fieldset>
+        {{end}}
+      </form>
+      <div class="legend">
+        <h2 class="legend-title">Entrants</h2>
+        <ul class="legend-entrants" id="board-entrants">{{range .Entrants.List}}
+          <li class="legend-entrant" data-entrant="{{.ID}}"{{range .Badges}} data-b-{{.Key}}="{{.Value}}"{{end}}>{{template "entrant" .}} <span class="badge">{{.Class}}</span>{{if .Reference}} <span class="badge badge-reference">reference: {{.LeavesOut}}</span>{{end}}{{if not .Published}} <span class="badge">waits for publication</span>{{end}}</li>{{end}}
+        </ul>
+        <h2 class="legend-title">Marks</h2>
+        <ul class="legend-marks">
+          <li><span class="end-key o-completes">✓</span> completes</li>
+          <li><span class="end-key o-controlled-stop">■</span> controlled stop: the tool's own limit</li>
+          <li><span class="end-key o-runaway">▲</span> runaway: killed at an external cap</li>
+          <li><span class="end-key o-crash">✕</span> crash</li>
+          <li><svg width="14" height="14" aria-hidden="true"><circle class="legend-pt" cx="7" cy="7" r="4"></circle></svg> median of repeated rounds; <svg width="14" height="14" aria-hidden="true"><circle class="legend-pt pt-single" cx="7" cy="7" r="4"></circle></svg> single run</li>
+          <li><span class="ci">1.00–1.10</span> 95% interval of the median</li>
+          <li><a href="{{.Root}}board/#glossary">Glossary</a></li>
+        </ul>
+      </div>{{else}}{{template "frame" .}}{{end}}
+    </div>
+  </details>
+</div>{{end}}
+
+{{define "section-head"}}<h2 id="{{.ID}}">{{.Title}}</h2>
+<p class="question">{{.Question}}</p>{{end}}
+
+{{define "run"}}{{with .Run}}<dl class="run-facts">
+  <div><dt>Board version</dt><dd><a href="{{.BoardURL}}"><code>{{.BoardShort}}</code></a></dd></div>
+  <div><dt>Window</dt><dd>{{.Window}}</dd></div>
+  <div><dt>SyntaxIR</dt><dd><a href="{{.SyntaxIRURL}}"><code>{{.SyntaxIRShort}}</code></a></dd></div>
+  <div><dt>Harness</dt><dd><a href="{{.HarnessURL}}"><code>{{.HarnessShort}}</code></a></dd></div>
+  <div><dt>Machine</dt><dd>{{.Machine.Model}}, {{.Machine.CPU}}, {{.Machine.Cores}} cores, {{.Memory}}, {{.Machine.OS}}</dd></div>
+  <div><dt>Power</dt><dd>{{.Machine.Power}}</dd></div>
+  <div><dt>Toolchains</dt><dd>{{.Toolchains.Go}}{{with .Toolchains.Node}}, Node {{.}}{{end}}</dd></div>
+  <div><dt>Environment</dt><dd>{{range $i, $e := .Env}}{{if $i}}, {{end}}<code>{{$e}}</code>{{end}}</dd></div>
+</dl>
+<details class="detail">
+  <summary>Parts, digests and the command to rerun</summary>
+  <table class="board-table">
+    <thead><tr><th>Part</th><th>Timed</th><th>Rounds</th><th>A/A geomean</th></tr></thead>
+    <tbody>{{range .Parts}}<tr><td data-label="Part"><code>{{.Name}}</code></td><td data-label="Timed">{{if .Timed}}yes{{else}}no, exact{{end}}</td><td data-label="Rounds">{{.Rounds}}</td><td data-label="A/A geomean">{{.AA}}</td></tr>{{end}}</tbody>
+  </table>
+  <p>Board commit <code class="wrap">{{.BoardCommit}}</code>; manifest SHA-256 <code class="wrap">{{.Manifest}}</code>; SyntaxIR <code class="wrap">{{.SyntaxIR}}</code>; harness <code class="wrap">{{.Harness}}</code>. <a href="{{.ResultsURL}}">The raw result files</a> are in the board commit.</p>
+  <pre class="command"><code>{{.Rerun}}</code></pre>
+</details>{{end}}{{end}}
+
+{{/* check is a conformance check: its corpus and agreement, its differences grouped by verdicts, and
+   each case with the two tools' messages. */}}
+{{define "check"}}<div class="check"><p class="check-head"><a href="{{.Source}}">{{.Corpus}}</a> at <code>{{.Revision}}</code> ({{.Licence}}): {{.Summary}}.</p>
+{{range .Groups}}<details class="check-group"><summary>{{.Text}}</summary><ul class="check-cases">{{range .Cases}}<li><code>{{.Case}}</code>{{with .EntrantMessage}}<br>{{$.EntrantName}}: {{.}}{{end}}{{with .AgainstMessage}}<br>{{$.AgainstName}}: {{.}}{{end}}</li>{{end}}</ul></details>{{end}}</div>{{end}}
+
+{{define "check-note"}}<p class="row-note">{{.Corpus}}: {{.Summary}}{{range .Groups}}; {{.Text}}{{end}}. <a href="#coverage">Cases</a></p>{{end}}
+
+{{/* promise-counts splits the controls by predicted class, the promised bounds apart from the estimates. */}}
+{{define "promise-counts"}}{{with .ByClass}}<ul class="promise-counts">{{range .}}<li><span class="num">{{.Held}}</span> of <span class="num">{{.Total}}</span> {{.Class}}{{if .Promise}} <span class="flag flag-promise">promise</span>{{else}} <span class="flag">estimate</span>{{end}}</li>{{end}}</ul>{{end}}{{end}}
+
+{{define "contest-row"}}<li class="bar-row" data-entrant="{{.Entrant.ID}}">
+  <div class="bar-label">{{template "entrant" .Entrant}} <span class="status{{if .Ranked}} status-ranked{{end}}">{{.Status}}</span> <span class="bar-value">{{template "value" .Through}}</span></div>{{range .Checks}}
+  {{template "check-note" .}}{{end}}
+  {{if .HasBar}}<svg class="bar-svg" width="100%" height="16" aria-hidden="true"><rect class="bar {{.Entrant.Colour}}{{if .Variant}} bar-unranked{{end}}{{if .Through.Noisy}} bar-noisy{{end}}" x="0" y="2" width="{{.Width}}" height="12"></rect>{{if .HasRange}}<line class="whisker" x1="{{.Lo}}" x2="{{.Hi}}" y1="8" y2="8"></line>{{end}}</svg>{{end}}
+</li>{{end}}
+
+{{define "fastest"}}{{if .Contests}}<div class="contest-picker" id="contest-picker" hidden><span>Grammar and input:</span>{{range $i, $g := .Contests}}<button type="button" class="chip" data-contest="{{$g.ID}}" aria-pressed="{{if eq $i 0}}true{{else}}false{{end}}">{{$g.Title}}</button>{{end}}</div>{{end}}
+{{range .Contests}}{{$g := .}}<div class="contest" id="{{.ID}}" data-contest-group="{{.ID}}">
+  <h3>{{.Title}}</h3>
+  <p class="chart-note">Throughput in MB/s (10<sup>6</sup> bytes per second) of the median time, higher is faster. Every card below shares this one linear axis from 0. Ranks are within each output class.</p>
+  <div class="cards">{{range .Cards}}
+    <section class="card contest-card">
+      <h4>{{.Class}}</h4>
+      <p class="card-sub">{{.Description}}</p>
+      <ol class="bars" data-groupable>{{range .Rows}}{{template "contest-row" .}}{{end}}</ol>
+      {{template "dotaxis" $g.Axis}}
+    </section>{{end}}
+  </div>
+  {{with .Scatter}}{{template "scatter" .}}{{end}}
+  <details class="detail">
+    <summary>Times, intervals and allocations</summary>
+    {{range .Cards}}<h4>{{.Class}}</h4>
+    <table class="board-table">
+      <thead><tr><th>Entrant</th><th>Rank</th><th>Throughput</th><th>Time per parse</th><th>Against the fastest</th><th>Allocated</th><th>Allocations</th><th>A/A</th></tr></thead>
+      <tbody data-groupable>{{range .Rows}}<tr data-entrant="{{.Entrant.ID}}">
+        <td data-label="Entrant">{{template "entrant" .Entrant}}</td>
+        <td data-label="Rank">{{.Status}}</td>
+        <td data-label="Throughput">{{template "value-detail" .Through}}</td>
+        <td data-label="Time per parse">{{template "value-detail" .Time}}</td>
+        <td data-label="Against the fastest">{{with .Versus}}{{.}}{{else}}–{{end}}</td>
+        <td data-label="Allocated">{{template "value" .Alloc}}</td>
+        <td data-label="Allocations">{{template "value" .Allocs}}</td>
+        <td data-label="A/A">{{.AA}}</td>
+      </tr>{{end}}</tbody>
+    </table>{{end}}
+  </details>
+</div>
+{{else}}<p class="frame-note">Not yet measured.</p>{{end}}{{end}}
+
+{{define "coverage"}}{{with .Coverage}}<div class="table-scroll-free">
+<table class="board-table coverage">
+  <thead><tr><th>Grammar</th>{{range .Frameworks}}<th>{{.Name}}</th>{{end}}</tr></thead>
+  <tbody>{{range .Rows}}<tr>
+    <th scope="row" data-label="Grammar">{{.Grammar}}</th>{{range .Cells}}
+    <td data-label="{{.Framework}}"><span class="cov cov-{{.State}}">{{.Label}}</span>{{with .LeavesOut}}<span class="cov-leaves"> ({{.}})</span>{{end}}{{with .Evidence}} <a href="{{.}}">evidence</a>{{end}}{{range .Checks}}{{template "check" .}}{{end}}</td>{{end}}
+  </tr>{{end}}</tbody>
+</table></div>
+<details class="detail">
+  <summary>How a grammar for another tool counts as equivalent</summary>
+  <p>A grammar for another tool counts as equivalent when it is written by hand in that tool's own idiom, a differential corpus of valid and invalid inputs shows that it accepts and rejects what SyntaxIR's grammar does, its output is of the class it is ranked in, and it runs on the same inputs, size ladders, caps and noise procedure as every other entrant. For the syntax-tree class, every timed parse includes one walk that visits every node and reads its kind and span, for every tool alike. The grammars measured by the existing harness show "measured, equivalence not checked" and get no rank until they pass these checks.</p>
+</details>{{end}}{{end}}
+
+{{define "scaling"}}{{range .Scaling}}<section class="card scaling-card" id="{{.ID}}">
+  <h3>{{.Grammar}}</h3>
+  <p class="card-sub">{{.InputShape}}</p>
+  {{range $i, $c := .Charts}}{{if eq $i 0}}{{template "xy" $c}}{{end}}{{end}}
+  {{if gt (len .Charts) 1}}<details class="detail"><summary>The other measures</summary>{{range $i, $c := .Charts}}{{if $i}}{{template "xy" $c}}{{end}}{{end}}</details>{{end}}
+  {{with .Absent}}<ul class="absent">{{range .}}<li data-entrant="{{.Entrant.ID}}">{{template "entrant" .Entrant}}: <span class="marker">{{.Marker}}</span></li>{{end}}</ul>{{end}}
+  <details class="detail">
+    <summary>Fitted slopes and the inputs</summary>
+    <table class="board-table">
+      <thead><tr><th>Entrant</th><th>Measure</th><th>Slope</th><th>Bound</th><th>Verdict</th><th>Doubling</th><th>Worst doubling</th></tr></thead>
+      <tbody data-groupable>{{range .Fits}}<tr data-entrant="{{.Entrant.ID}}">
+        <td data-label="Entrant">{{template "entrant" .Entrant}}</td><td data-label="Measure">{{.Measure}}</td>
+        <td data-label="Slope">{{.Slope}}{{if .Noisy}} <span class="flag flag-noisy">noisy</span>{{end}}</td><td data-label="Bound">{{.Bound}}</td>
+        <td data-label="Verdict"><span class="verdict verdict-{{.VClass}}">{{.Verdict}}</span>{{if .Single}} <span class="flag flag-single">from single runs</span>{{end}}</td>
+        <td data-label="Doubling">{{.Doubling}}</td><td data-label="Worst doubling">{{.Worst}}</td>
+      </tr>{{end}}</tbody>
+    </table>
+    <ul class="sources">{{range .Sources}}<li>{{.Kind}}{{with .Seed}}, seed {{.}}{{end}}{{with .URL}}, <a href="{{.}}">{{.}}</a>{{end}}{{with .Version}} at {{.}}{{end}}{{with .Licence}}, licence {{.}}{{end}}{{with .SHA256}}, SHA-256 <code class="wrap">{{.}}</code>{{end}}{{if not .Reproducible}} <span class="marker">not reproducible</span>{{end}}</li>{{end}}</ul>
+  </details>
+</section>
+{{else}}<p class="frame-note">Not yet measured.</p>{{end}}{{end}}
+
+{{define "tools"}}{{with .Hostile.Tools}}<div class="card tool-chart">
+  <p class="chart-note">Per entrant, one bar of its cases by growth class in time and one by outcome, on one axis of case counts.</p>
+  <ul class="tool-rows" data-groupable>{{range .Rows}}<li class="tool-row" data-entrant="{{.Entrant.ID}}">
+    <div class="bar-label">{{template "entrant" .Entrant}}</div>
+    <div class="stack-line"><span class="stack-name">growth</span><svg class="stack" width="100%" height="16" role="img" aria-label="Cases by growth class: {{range $i, $s := .Growth}}{{if $i}}, {{end}}{{$s.Cases}} {{$s.Label}}{{end}}">{{range .Growth}}{{if .Cases}}<rect class="seg {{.Class}}" x="{{.X}}" y="2" width="{{.W}}" height="12"><title>{{.Cases}} {{.Label}}</title></rect>{{end}}{{end}}</svg></div>
+    <div class="stack-line"><span class="stack-name">outcome</span><svg class="stack" width="100%" height="16" role="img" aria-label="Cases by outcome: {{range $i, $s := .Outcome}}{{if $i}}, {{end}}{{$s.Cases}} {{$s.Label}}{{end}}">{{range .Outcome}}{{if .Cases}}<rect class="seg {{.Class}}" x="{{.X}}" y="2" width="{{.W}}" height="12"><title>{{.Cases}} {{.Label}}</title></rect>{{end}}{{end}}</svg></div>
+    <p class="stack-text">{{range $i, $s := .Growth}}{{if $i}}, {{end}}{{$s.Cases}} {{$s.Label}}{{end}}. {{range $i, $s := .Outcome}}{{if $i}}, {{end}}<span class="end-key {{$s.Class}}">{{$s.Icon}}</span> {{$s.Cases}} {{$s.Label}}{{end}}.</p>
+  </li>{{end}}</ul>
+  {{template "dotaxis" .Axis}}
+  <ul class="seg-keys"><li><span class="seg-key g-linear"></span> linear</li><li><span class="seg-key g-polynomial"></span> polynomial</li><li><span class="seg-key g-exponential"></span> exponential</li><li><span class="seg-key g-undetermined"></span> undetermined</li><li><span class="seg-key o-completes"></span> completes</li><li><span class="seg-key o-controlled-stop"></span> controlled stop</li><li><span class="seg-key o-runaway"></span> runaway</li><li><span class="seg-key o-crash"></span> crash</li></ul>
+</div>{{end}}{{end}}
+
+{{define "cell"}}{{if .Marker}}<span class="marker">– {{.Marker}}</span>{{else}}<span class="end-key o-{{.Outcome}}">{{.Icon}}</span> {{.Label}}<br><span class="cell-growth">time: {{.Time}}</span><br><span class="cell-growth">memory: {{.Memory}}</span>{{end}}{{end}}
+
+{{define "defs"}}<svg class="board-defs" width="0" height="0" aria-hidden="true" focusable="false"><defs>
+  <pattern id="board-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect class="pat-bg" width="6" height="6"></rect><line class="pat-noisy" x1="0" y1="0" x2="0" y2="6"></line></pattern>
+  <pattern id="board-runaway" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect class="pat-bg" width="5" height="5"></rect><line class="pat-runaway" x1="0" y1="0" x2="0" y2="5"></line></pattern>
+  <pattern id="board-crash" width="5" height="5" patternUnits="userSpaceOnUse"><rect class="pat-bg" width="5" height="5"></rect><path class="pat-crash" d="M0 0L5 5M5 0L0 5"></path></pattern>
+  <pattern id="board-dots" width="4" height="4" patternUnits="userSpaceOnUse"><rect class="pat-bg" width="4" height="4"></rect><circle class="pat-dot" cx="2" cy="2" r="0.9"></circle></pattern>
+</defs></svg>{{end}}
+
+{{define "board-page"}}<div class="board" data-board>
+<header class="board-head">
+  <p class="kicker">Performance board</p>
+  <h1>How fast SyntaxIR parses, and with what</h1>
+  <p class="lead">Every number on this page comes from one pinned benchmark capture that you can rerun. Parsers are compared only with parsers that produce the same kind of output, at their safe defaults: compute limits on, spans on. Losses are shown as plainly as wins. The <a href="{{.Root}}docs/benchmarks/">benchmark results</a> list every measured row of the same capture.</p>
+</header>
+{{template "defs"}}
+{{template "toolbar" .}}
+
+<section class="board-section" aria-labelledby="run">{{template "section-head" (index .SectionMap "run")}}
+{{if .Version}}{{template "run" .}}{{else}}{{template "frame" .}}{{end}}</section>
+
+<section class="board-section" aria-labelledby="fastest">{{template "section-head" (index .SectionMap "fastest")}}
+{{if .Version}}{{template "fastest" .}}{{else}}{{template "frame" .}}{{end}}</section>
+
+<section class="board-section" aria-labelledby="coverage">{{template "section-head" (index .SectionMap "coverage")}}
+{{if .Version}}{{template "coverage" .}}{{else}}{{template "frame" .}}{{end}}</section>
+
+<section class="board-section" aria-labelledby="scaling">{{template "section-head" (index .SectionMap "scaling")}}
+{{if .Version}}<p class="chart-note">One card per grammar, every entrant with an equivalent grammar overlaid. A flat throughput line is proportional; a falling one slows down as the input grows. The dashed line is the slowest fall that still counts as proportional.</p>
+{{template "scaling" .}}{{else}}{{template "frame" .}}{{end}}</section>
+
+<section class="board-section" aria-labelledby="hostile-summary">{{template "section-head" (index .SectionMap "hostile-summary")}}
+{{if .Version}}<p>{{with .Hostile.Caps}}Every hostile run is capped at {{.Wall}} of wall time and {{.Memory}} of memory, with inputs up to {{.Input}}.{{end}} <a href="{{.Root}}board/hostile/">The hostile-inputs page</a> has every case, the cost to stop and the latency of a cancellation.</p>
+{{template "tools" .}}{{else}}{{template "frame" .}}{{end}}</section>
+
+<section class="board-section" aria-labelledby="promise-summary">{{template "section-head" (index .SectionMap "promise-summary")}}
+{{if .Version}}{{with .Promise}}<p class="headline-number"><span class="num">{{.Held}}</span> of <span class="num">{{.Total}}</span> complexity controls hold their predicted class, in exact compute units.</p>
+{{template "promise-counts" .}}{{end}}
+<p><a href="{{.Root}}board/hostile/#promise">What SyntaxIR promises, in the words of its specification, and the measurements that check it.</a></p>{{else}}{{template "frame" .}}{{end}}</section>
+
+<section class="board-section" aria-labelledby="latency">{{template "section-head" (index .SectionMap "latency")}}
+{{if .Version}}<p class="chart-note">Each card has an axis of its own: a warm parse of a short input takes microseconds, a first parse or an edit milliseconds. A dot is the median, the bar runs to the 99th percentile.</p>
+<div class="cards">{{range .Latency}}<section class="card">
+  <h3>{{.Title}}</h3>
+  <p class="card-sub">{{.Question}} In {{.Unit}}, logarithmic.</p>
+  {{if .Rows}}<ul class="dots" data-groupable>{{range .Rows}}<li class="dot-row" data-entrant="{{.Entrant.ID}}">
+    <div class="bar-label">{{template "entrant" .Entrant}} <span class="dot-sub">{{.Label}}{{if .Full}}, full reparse{{end}}</span> <span class="bar-value">median {{template "value" .Median}}; p99 {{template "value" .P99}}</span></div>
+    {{if .HasMed}}<svg class="dot-svg" width="100%" height="16" aria-hidden="true">{{if .HasP99}}<line class="range {{.Entrant.Colour}}" x1="{{.MedPos}}" x2="{{.P99Pos}}" y1="8" y2="8"></line><line class="p99 {{.Entrant.Colour}}" x1="{{.P99Pos}}" x2="{{.P99Pos}}" y1="2" y2="14"></line>{{end}}<circle class="dot {{.Entrant.Colour}}" cx="{{.MedPos}}" cy="8" r="5"></circle></svg>{{end}}
+  </li>{{end}}</ul>
+  {{template "dotaxis" .Axis}}{{else}}<p class="frame-note">Not yet measured.</p>{{end}}
+</section>{{end}}</div>{{else}}{{template "frame" .}}{{end}}</section>
+
+<section class="board-section" aria-labelledby="sizes">{{template "section-head" (index .SectionMap "sizes")}}
+{{if .Version}}<p class="chart-note">Sizes are exact: the same on every machine with the stated toolchain and target. Each card has an axis of its own, logarithmic, because the sizes differ by orders of magnitude.</p>
+<div class="cards">{{range .Sizes}}<section class="card">
+  <h3>{{.Title}}</h3>
+  <p class="card-sub">In {{.Unit}}, logarithmic.</p>
+  <ul class="dots" data-groupable>{{range .Rows}}<li class="dot-row" data-entrant="{{.Entrant.ID}}">
+    <div class="bar-label">{{template "entrant" .Entrant}} <span class="dot-sub">{{.Grammar}}</span> <span class="bar-value">{{template "value" .Value}}</span></div>
+    {{if .Has}}<svg class="dot-svg" width="100%" height="16" aria-hidden="true"><circle class="dot {{.Entrant.Colour}}" cx="{{.Pos}}" cy="8" r="5"></circle></svg>{{end}}
+  </li>{{end}}</ul>
+  {{template "dotaxis" .Axis}}
+</section>{{end}}</div>{{else}}{{template "frame" .}}{{end}}</section>
+
+<section class="board-section" aria-labelledby="method">{{template "section-head" (index .SectionMap "method")}}
+<p>Times are the median of interleaved, rotated rounds of the measured build and a byte-identical control, the A/A control{{with .Method}}: {{.MinRounds}} to {{.MaxRounds}} rounds, with the {{.Confidence}} interval of the median. Each timed value takes more than {{.MinRounds}} rounds only while its interval is wider than {{.MaxWidth}} of its median, its A/A ratio exceeds the A/A limit of {{.AALimit}}, or its interval overlaps that of a ranked neighbour that the A/A rule does not already tie; each value's detail states its rounds{{end}}. A part whose control differs from the measured build by more than the A/A limit is rejected; a row beyond it is shown as noisy and gets no rank, and two rows within the A/A spread of either are tied. Timing runs only on the reference machine, under an exclusive lock in a declared window, on mains power. Compute units, allocated bytes, allocations and sizes are exact: the same on every machine with one toolchain and target. Times and peak memory belong to the named machine.</p>
+<p>A growth slope is the least-squares slope of the logarithm of the increments of cost between doublings of the input against the logarithm of its size; 1.00 is proportional, and an increment cancels any cost that does not depend on the input. The verdict compares the slope with a bound{{with .Method}}: {{range $i, $b := .Bounds}}{{if $i}}, {{end}}{{$b.Bound}} for {{$b.Measure}}{{end}}, and {{.EditBound}} for the cost of an edit against the document's size{{end}}. The complexity tests of the repository bound one doubling ratio instead{{with .Method}}, at {{.ComplexityBand}} for a linear cost{{end}}, so the fitted slope and those tests can disagree on a single noisy doubling.</p>
+<p>Read the <a href="{{.Root}}docs/performance/#timed-measurement-method">timed measurement method</a> and the project's <a href="{{.Root}}docs/strategy/">performance goals</a>. {{if .Version}}{{with .Run}}To rerun the capture:{{end}}{{end}}</p>
+{{if .Version}}<pre class="command"><code>{{.Run.Rerun}}</code></pre>{{end}}
+</section>
+
+<section class="board-section" aria-labelledby="glossary">{{template "section-head" (index .SectionMap "glossary")}}
+<dl class="glossary">
+  <dt>Entrant</dt><dd>One way of parsing: a framework, in one language and runtime, in one variation, producing one output class.</dd>
+  <dt>Output class</dt><dd>What a parse's result contains. Matching only: acceptance or rejection and possibly a position. Syntax tree: a concrete syntax tree with the span and kind of every node. Typed values: values shaped by user code or by the grammar's actions. Ranks are computed only within one class.</dd>
+  <dt>Labelled variant</dt><dd>A non-default configuration, such as SyntaxIR with compute limits off; shown beside the ranked rows with its comparison with the fastest, never with a rank.</dd>
+  <dt>Reference row</dt><dd>A standard-library parser whose output differs from its class, shown without a rank; its badge says what it leaves out.</dd>
+  <dt>Throughput</dt><dd>Input bytes per second of the median time, in MB/s (10<sup>6</sup> bytes per second).</dd>
+  <dt>Interval, rounds</dt><dd>The 95% interval of the median of a value's timed rounds. A value takes between the method's least and most rounds, more only while its interval or A/A ratio is too wide to settle it, so values differ in their rounds.</dd>
+  <dt>A/A ratio, noisy</dt><dd>The median of the control build over that of the measured build, which are the same bytes; a row beyond the A/A limit is noisy, shown but never ranked or cited.</dd>
+  <dt>Single run</dt><dd>The value of one run, not repeated: a hostile run that took longer than the timed rounds allow, or the run that ended at a stop or a cap. It has no interval.</dd>
+  <dt>Growth slope, verdict</dt><dd>How a cost grows with the input, fitted over the doublings of a size ladder; "proportional" when the slope is within its bound, "grows faster" when it is above, "undetermined" when fewer than two of the increments are positive, so that no slope can be fitted.</dd>
+  <dt>Completes, controlled stop, runaway, crash</dt><dd>How a hostile run ends: with a result or an ordinary syntax error; with an error from the tool's own limit that names the position; killed by the harness at the wall-clock or memory cap; or abnormally by itself.</dd>
+  <dt>Compute units</dt><dd>SyntaxIR's exact measure of parsing cost, the one its promise bounds; the same on every machine. Other tools have none, so units appear only in the promise section.</dd>
+  <dt>Markers</dt><dd>Where a value is absent, the board says why: not yet measured (waiting for its stage of publication), not measured, no equivalent grammar, grammar not written yet, not reproducible, does not honour cancellation, generates nothing.</dd>
+</dl>
+</section>
+</div>{{end}}
+
+{{define "hostile-page"}}<div class="board" data-board>
+<header class="board-head">
+  <p class="kicker">Performance board</p>
+  <h1>Hostile inputs</h1>
+  <p class="lead">Can an input blow a parser up, and does it stop safely? Every tool runs the same hostile cases under the same external caps, SyntaxIR first. SyntaxIR's own promise follows, marked as SyntaxIR only.{{if .Version}}{{with .Hostile.Caps}} Every run is capped at {{.Wall}} of wall time and {{.Memory}} of memory, with inputs up to {{.Input}}.{{end}}{{end}}</p>
+</header>
+{{template "defs"}}
+{{template "toolbar" .}}
+
+<section class="board-section" aria-labelledby="per-tool">{{template "section-head" (index .SectionMap "per-tool")}}
+{{if .Version}}{{template "tools" .}}
+<h3>Every case</h3>
+<p class="chart-note">Each cell is the outcome of the case's ladder and the growth of time and memory; "–" where the tool has no equivalent grammar or has not been measured.</p>
+{{range .Hostile.Families}}<section class="family" id="family-{{.ID}}">
+  <h4>{{.Name}}</h4>
+  <p class="card-sub">{{.Description}} Targets: {{range $i, $t := .Targets}}{{if $i}}, {{end}}{{$t}}{{end}}. <a href="{{.Reproduce}}">Grammars and input generator</a>.</p>
+  {{range .Cases}}<div class="case-block">
+    <p class="case-head"><code>{{.ID}}</code> on {{.Grammar}}, input <code>{{.Generator}}</code>, {{.Sizes}}; SyntaxIR classifies it {{.Classification}}{{if .Outside}}, outside the conditions for linear cost{{end}}.</p>{{with .OtherTools}}
+    <p class="case-other">Other tools: {{.}}</p>{{end}}
+    <ul class="case-cells" data-groupable>{{range .Cells}}<li class="case-cell" data-entrant="{{.Entrant.ID}}"><div class="bar-label">{{template "entrant" .Entrant}}</div><div>{{template "cell" .}}</div></li>{{end}}</ul>
+  </div>{{end}}
+</section>{{end}}{{else}}{{template "frame" .}}{{end}}</section>
+
+<section class="board-section" aria-labelledby="stopping">{{template "section-head" (index .SectionMap "stopping")}}
+{{if .Version}}{{range .Hostile.Stops}}{{$g := .}}<section class="card">
+  <h3><code>{{.Case}}</code> at {{.Input}}</h3>
+  <p class="card-sub">Time and peak memory at the end of the run: at the stop for a controlled stop, at the cap for a runaway. Logarithmic; the dashed line is the cap.</p>
+  <h4>Time at the end, in {{.Time.Unit.Name}}</h4>
+  <ul class="dots" data-groupable>{{range .Rows}}<li class="dot-row" data-entrant="{{.Entrant.ID}}">
+    <div class="bar-label">{{template "entrant" .Entrant}} <span class="end-key o-{{.Outcome}}">{{.Icon}}</span> {{.Label}} <span class="bar-value">{{template "value" .Time}}</span></div>
+    <svg class="dot-svg" width="100%" height="16" aria-hidden="true"><line class="cap" x1="{{$g.CapTime}}" x2="{{$g.CapTime}}" y1="0" y2="16"></line>{{if .HasT}}<circle class="dot {{.Entrant.Colour}}" cx="{{.TimePos}}" cy="8" r="5"></circle>{{end}}</svg>
+  </li>{{end}}</ul>
+  {{template "dotaxis" .Time}}
+  <h4>Peak memory at the end, in {{.Memory.Unit.Name}}</h4>
+  <ul class="dots" data-groupable>{{range .Rows}}<li class="dot-row" data-entrant="{{.Entrant.ID}}">
+    <div class="bar-label">{{template "entrant" .Entrant}} <span class="end-key o-{{.Outcome}}">{{.Icon}}</span> {{.Label}} <span class="bar-value">{{template "value" .Memory}}</span></div>
+    <svg class="dot-svg" width="100%" height="16" aria-hidden="true"><line class="cap" x1="{{$g.CapM}}" x2="{{$g.CapM}}" y1="0" y2="16"></line>{{if .HasM}}<circle class="dot {{.Entrant.Colour}}" cx="{{.MemPos}}" cy="8" r="5"></circle>{{end}}</svg>
+  </li>{{end}}</ul>
+  {{template "dotaxis" .Memory}}
+  <h4>How each run ended</h4>
+  <ul class="stop-messages" data-groupable>{{range .Rows}}<li data-entrant="{{.Entrant.ID}}">{{template "entrant" .Entrant}}: <span class="end-key o-{{.Outcome}}">{{.Icon}}</span> {{.Label}}{{with .Message}} <code class="wrap">{{.}}</code>{{end}}</li>{{end}}</ul>
+</section>{{else}}<p class="frame-note">Not yet measured.</p>{{end}}
+<h3 id="cancellation">The latency of a cancellation</h3>
+<p class="chart-note">From cancelling the parse's context to the parse returning, logarithmic. A tool that takes no context, or does not return before the cap, does not honour cancellation.</p>
+{{with .Hostile.Cancel}}<ul class="dots" data-groupable>{{range .Rows}}<li class="dot-row" data-entrant="{{.Entrant.ID}}">
+  <div class="bar-label">{{template "entrant" .Entrant}} <span class="dot-sub"><code>{{.Case}}</code></span> <span class="bar-value">{{template "value" .Value}}</span></div>
+  {{if .Has}}<svg class="dot-svg" width="100%" height="16" aria-hidden="true"><circle class="dot {{.Entrant.Colour}}" cx="{{.Pos}}" cy="8" r="5"></circle></svg>{{end}}
+</li>{{end}}</ul>
+{{template "dotaxis" .Axis}}{{end}}{{else}}{{template "frame" .}}{{end}}</section>
+
+<section class="board-section" aria-labelledby="per-case">{{template "section-head" (index .SectionMap "per-case")}}
+{{if .Version}}{{range .Hostile.Cases}}<section class="card" id="{{.ID}}">
+  <h3><code>{{.Title}}</code> <span class="card-sub">{{.Family}}</span></h3>
+  <div class="pair">{{template "xy" .Time}}{{template "xy" .Memory}}</div>
+  {{with .Without}}<p class="chart-note">Without runs: {{range $i, $w := .}}{{if $i}}; {{end}}{{$w}}{{end}}.</p>{{end}}
+</section>{{end}}{{else}}{{template "frame" .}}{{end}}</section>
+
+<section class="board-section" aria-labelledby="syntaxir-losses">{{template "section-head" (index .SectionMap "syntaxir-losses")}}
+{{if .Version}}{{with .Hostile.Losses}}<p>Every hostile case on every SyntaxIR entrant: the default build, which stops by its limits, and the labelled variants, among them the build with limits off, which shows what the limits prevent. A case outside the conditions for linear cost has no promise; a case whose class is not Linear but whose measured growth is linear is one where the classifier is pessimistic.</p>
+<table class="board-table">
+  <thead><tr><th>Case</th><th>Class</th>{{range .Columns}}<th>{{.Name}}</th>{{end}}</tr></thead>
+  <tbody>{{range .Rows}}<tr>
+    <th scope="row" data-label="Case"><code>{{.Case}}</code> <span class="card-sub">{{.Family}}</span></th>
+    <td data-label="Class">{{.Classification}}{{if .Outside}}, outside the conditions{{end}}</td>{{range .Cells}}
+    <td data-label="{{.Entrant.Name}}" data-entrant="{{.Entrant.ID}}">{{template "cell" .}}</td>{{end}}
+  </tr>{{end}}</tbody>
+</table>{{end}}{{else}}{{template "frame" .}}{{end}}</section>
+
+<section class="board-section syntaxir-only" aria-labelledby="promise">{{template "section-head" (index .SectionMap "promise")}}
+<p class="syntaxir-only-note">SyntaxIR only. Other tools have no compute units.</p>
+{{if .Version}}{{with .Promise}}<p>The <a href="{{.Source}}">classification of the specification</a> at the measured commit sorts every grammar into these classes. Only the first two are promises; they bound the cost in compute units, not time, and the conditions that place a grammar in them are sufficient, not necessary. The compute limit stops what no promise bounds. Nothing here states or implies linear time for every grammar.</p>
+<table class="board-table">
+  <thead><tr><th>Class</th><th>Promise</th></tr></thead>
+  <tbody>{{range .Classes}}<tr><th scope="row" data-label="Class">{{.Class}}</th><td data-label="Promise">{{.Promise}}</td></tr>{{end}}</tbody>
+</table>
+<div class="proof-status">
+  <h3>Proof status</h3>
+  {{.ProofStatus}}
+  <p class="card-sub">Quoted from <a href="{{.ProofSource}}">Linear Cost</a> at the measured commit. Until its open steps close, the promise rests on the checks below.</p>
+</div>
+<h3>The controls</h3>
+<p class="headline-number"><span class="num">{{.Held}}</span> of <span class="num">{{.Total}}</span> controls hold their predicted class.</p>
+{{template "promise-counts" .}}
+<div class="promise-definition">{{.Definition}}</div>
+<p class="card-sub">A control predicted Unknown has no bound and is not counted.</p>
+{{template "xy" .Chart}}
+<table class="board-table">
+  <thead><tr><th>Set</th><th>Grammar</th><th>Predicted</th><th>Measured</th><th>Holds</th></tr></thead>
+  <tbody>{{range .Controls}}<tr><td data-label="Set">{{.Set}}</td><td data-label="Grammar">{{.Grammar}}</td><td data-label="Predicted">{{.Predicted}}</td><td data-label="Measured">{{.Measured}}</td><td data-label="Holds">{{if .Fails}}<strong>{{.Holds}}</strong>{{else}}{{.Holds}}{{end}}</td></tr>{{end}}</tbody>
+</table>
+<h3>Random grammars</h3>
+{{with .Random}}<p>Of {{.Grammars}} grammars generated from seed {{.Seed}}, the classifier calls {{.Linear}} Linear, and {{.Held}} of those measure within the bound.{{with .Failures}} The others: {{range $i, $f := .}}{{if $i}}, {{end}}<code>{{$f}}</code>{{end}}.{{end}}</p>{{end}}
+<h3>The classifier against the hostile cases</h3>
+<table class="board-table">
+  <thead><tr><th>Case</th><th>Entrant</th><th>Classified</th><th>Measured in compute units</th></tr></thead>
+  <tbody>{{range .Classified}}<tr><td data-label="Case"><code>{{.Case}}</code></td><td data-label="Entrant">{{.Entrant}}</td><td data-label="Classified">{{.Classification}}{{if .Outside}}, outside the conditions{{end}}</td><td data-label="Measured">{{.Units}}</td></tr>{{end}}</tbody>
+</table>
+<h3>The worst slopes</h3>
+<table class="board-table">
+  <thead><tr><th>Case set</th><th>Measure</th><th>Slope</th><th>Case</th></tr></thead>
+  <tbody>{{range .Worst}}<tr><td data-label="Case set">{{.Set}}</td><td data-label="Measure">{{.Measure}}</td><td data-label="Slope">{{.Slope}}</td><td data-label="Case"><code>{{.Case}}</code></td></tr>{{end}}</tbody>
+</table>{{end}}{{else}}{{template "frame" .}}{{end}}</section>
+</div>{{end}}

@@ -1028,8 +1028,8 @@ func checkCanonicalPages(t *testing.T, out string) (int, []string) {
 		}
 		rel, _ := filepath.Rel(out, p)
 		rel = filepath.ToSlash(rel)
-		if !strings.Contains(string(page), `<article class="prose">`) {
-			return nil // the landing page and the playground are not documents
+		if !strings.Contains(string(page), `<article class="prose">`) && !strings.Contains(string(page), `<body class="kind-board">`) {
+			return nil // the landing page, the playground and redirects are not documents; the board's pages are
 		}
 		m := canonicalTagRe.FindStringSubmatch(string(page))
 		if m == nil {

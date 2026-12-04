@@ -28,7 +28,7 @@ and validation are handled by ZeroSite. The project-specific flags are:
 | `-wasm` | `true` | Include the playground's WebAssembly binary. Without it, the pages are built but the playground cannot run |
 | `-wasm-source` | `release` | Where the binary comes from. `release` downloads the release that `site/playground-wasm.json` pins and verifies it (see [the playground release](#the-playground-release)); `build` compiles it from the working tree, to try playground changes before a release |
 | `-wasm-mode` | `go` | `go` builds the standard Playground binary; `dual` builds both Go and TinyGo binaries and requires `-wasm-source=build`. Dual mode requires TinyGo and Binaryen's `wasm-opt` on `PATH`; the TinyGo distribution does not include `wasm-opt`, so install Binaryen separately. The build fails if either tool is missing or compilation fails; there is no automatic fallback |
-| `-benchmarks` | `true` | Render the benchmark results page from the `RESULTS.md` of the [syntaxir/bench](https://github.com/syntaxir/bench) release that `site/benchmarks.json` pins, after checking its SHA-256 digest. Without it, the page of `docs/benchmarks.md` only points to the release, for builds without network access |
+| `-benchmarks` | `true` | Draw the performance board (`/board/`, `/board/hostile/`) and the benchmark results page from the board version of [syntaxir/bench](https://github.com/syntaxir/bench) that `site/benchmarks.json` pins (see [the board pin](#the-board-pin)). Without it, for builds without network access, the board's pages are their frames, with the same sections and anchors, and the results page only links to the pinned commit |
 | `-check` | `true` | Fail if a page links to a missing page, file or anchor |
 | `-previous-site` | Empty locally; `https://syntaxir.dev` in Workers Builds of `main` | Import the published current WASM/runtime pair to retain it for one deploy; requires `-wasm` |
 | `-deploy-url` | Empty | Record this immutable deploy root for the next build's asset downloads |
@@ -261,13 +261,35 @@ formula that KaTeX rejects keeps its source. The delimiter rules and the deviati
 ZeroSite's Markdown math chapter, `spec/markdown-math.md`. To upgrade KaTeX, update the ZeroSite version in `site/go.mod`.
 
 
+## The Board Pin
+
+The performance board's data is not in this repository. Each valid benchmark capture is a board
+version, one commit of the `board` branch of [syntaxir/bench](https://github.com/syntaxir/bench) that
+holds `board.json`, `RESULTS.md`, `figures.json`, the raw result files and `manifest.json`, the
+SHA-256 digest and size of every other file. [`site/benchmarks.json`](../site/benchmarks.json) pins one
+version by the repository, the full commit and the SHA-256 digest of its manifest; the package
+`github.com/syntaxir/bench/board`, which the site module requires, defines the pin, the manifest and
+the board data, and validates each.
+
+A build with `-benchmarks` downloads the manifest of the pinned commit and refuses it unless it
+matches the pinned digest and the package accepts it. It then downloads exactly the files the manifest lists, checks each against its size and digest, refuses
+a file over 64 MiB or a total over 512 MiB, and decodes `board.json` with the package, which refuses
+another schema version and board data whose measured commits differ from the manifest's. It also
+requires `site/figures.json` to equal the commit's `figures.json`, so
+that the quoted figures are those of the board the pages draw. Any mismatch fails the build; nothing
+unchecked is drawn. The pages are drawn at build time: the site formats and draws the board's values
+and computes none of them. The board version changes only with a commit of this repository that moves
+the pin, written by `go run ./cmd/timed pin` of syntaxir/bench.
+
 ## Tests
 
 | Test | What it checks |
 |:--|:--|
 | `go test ./cmd/playground` | The API natively (it has no build tags), and `TestWasmSmoke`: it builds `sxir.wasm` and the `sxir` command, and runs [`cmd/playground/testdata/smoke.mjs`](../cmd/playground/testdata/smoke.mjs) in Node, which compares every example of [`cmd/playground/examples.txt`](../cmd/playground/examples.txt) with the command: JSON, S-expression, errors, `-recognize`, every backend, byte positions, `sxir fmt` and `sxir gen -types`. It fails when `node` is not installed (`SKIP_NODE=1` skips it) and is skipped in `-short` mode |
 | `cd site && go test ./...` | Builds the whole site and checks that every Markdown file of `docs/` and `spec/` became a page, that the generated pages and the search index are complete, that no page needs inline scripts or styles, and that every internal link and anchor resolves. It compiles the playground's binary from source (`-wasm-source=build`), so it
-needs no network; the download and verification of a release, and the 25 MiB limit, are tested separately. It also enforces the documentation rules of the
+needs no network; the download and verification of a release, and the 25 MiB limit, are tested separately. The board's
+pages are drawn from the fixture of `github.com/syntaxir/bench/board` (`site/testdata/board/`), served as a local board
+commit, and the download of a board version is tested against a local server. It also enforces the documentation rules of the
 [style sheet](documentation-style.md): the directions in which pages may link (`TestDocumentLinkDirections`) and the
 capitalization of headings (`TestHeadingTitleCase`), and the tags and prompts of code blocks (`TestCodeFenceLanguages`,
 `TestNoCommandPrompts`), and runs the examples of the tutorial, the guides, the cookbook and the README

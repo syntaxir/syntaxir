@@ -11,7 +11,9 @@
     "spec/**/*.md",
     "examples/README.md",
     "reference/**/*.md",
-    "playground/README.md"
+    "playground/README.md",
+    "board/README.md",
+    "board/hostile/README.md"
   ],
   "exclude": [
     "**/TEMPLATE.md",
@@ -605,11 +607,15 @@
           "title": "Performance",
           "match": [
             "docs/performance.md",
+            "board/README.md",
+            "board/hostile/README.md",
             "docs/benchmarks.md",
             "docs/optimizations/README.md"
           ],
           "first": [
             "docs/performance.md",
+            "board/README.md",
+            "board/hostile/README.md",
             "docs/benchmarks.md",
             "docs/optimizations/README.md"
           ]

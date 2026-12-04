@@ -1,0 +1,444 @@
+package main
+
+// Formatting and chart geometry of the performance board. The board's data (board.json) carries every
+// statistic, rank and verdict; this file only turns numbers into text in one unit per chart and into
+// positions on an axis. Charts are SVG without a viewBox: x positions are percentages of the chart's
+// width and y positions are pixels of its fixed height, so a chart fills any width while its text and
+// marks keep their size, and no page needs a style attribute.
+
+import (
+	"fmt"
+	"math"
+	"strconv"
+	"strings"
+
+	"github.com/syntaxir/bench/board"
+)
+
+// unit formats the values of one chart or column: every value of a chart is in the same unit.
+type unit struct {
+	Name   string  // shown on the axis: "MB/s", "µs"
+	Scale  float64 // the value in the unit is the raw value divided by Scale
+	family string  // "time" or "bytes": a tick of a logarithmic axis takes the unit of the family that suits it
+}
+
+var (
+	unitMBps  = unit{"MB/s", 1e6, ""}
+	unitNs    = unit{"ns", 1, "time"}
+	unitMicro = unit{"µs", 1e3, "time"}
+	unitMilli = unit{"ms", 1e6, "time"}
+	unitSec   = unit{"s", 1e9, "time"}
+	unitB     = unit{"B", 1, "bytes"}
+	unitKB    = unit{"kB", 1e3, "bytes"}
+	unitMB    = unit{"MB", 1e6, "bytes"}
+	unitGB    = unit{"GB", 1e9, "bytes"}
+	unitCount = unit{"", 1, ""}
+	unitCases = unit{"cases", 1, ""}
+	unitUnits = unit{"compute units", 1, ""}
+)
+
+// format returns v in the unit with three significant digits, and the unit's name.
+func (u unit) format(v float64) string {
+	s := sig3(v / u.Scale)
+	if u.Name == "" || u == unitCases || u == unitUnits {
+		return s
+	}
+	return s + " " + u.Name
+}
+
+// tickLabel returns the label of a tick at v: the number without trailing zeros, in the unit of the
+// family that suits v ("100 ns", "1 µs" on one axis), with the unit's name.
+func (u unit) tickLabel(v float64) string {
+	switch u.family {
+	case "time":
+		u = durationUnit(v)
+	case "bytes":
+		u = bytesUnit(v)
+	}
+	s := compact(v / u.Scale)
+	if u.Name == "" || u == unitCases || u == unitUnits {
+		return s
+	}
+	return s + " " + u.Name
+}
+
+// compact is sig3 without the trailing zeros of a fraction: 1.00 → 1, 0.0100 → 0.01.
+func compact(x float64) string {
+	s := sig3(x)
+	if strings.Contains(s, ".") && !strings.ContainsAny(s, "eE") {
+		s = strings.TrimSuffix(strings.TrimRight(s, "0"), ".")
+	}
+	return s
+}
+
+// sig3 formats x with three significant digits, without an exponent below 10^15.
+func sig3(x float64) string {
+	a := math.Abs(x)
+	switch {
+	case a == 0:
+		return "0"
+	case a >= 1e15:
+		return strconv.FormatFloat(x, 'g', 3, 64)
+	case a >= 100:
+		return groupThousands(strconv.FormatFloat(math.Round(x), 'f', 0, 64))
+	case a >= 10:
+		return strconv.FormatFloat(x, 'f', 1, 64)
+	case a >= 1:
+		return strconv.FormatFloat(x, 'f', 2, 64)
+	}
+	// Below 1: three significant digits.
+	d := 2 - int(math.Floor(math.Log10(a)))
+	return strconv.FormatFloat(x, 'f', d, 64)
+}
+
+// groupThousands separates the thousands of an integer's digits with commas.
+func groupThousands(s string) string {
+	neg := strings.HasPrefix(s, "-")
+	s = strings.TrimPrefix(s, "-")
+	var b strings.Builder
+	for i, r := range s {
+		if i > 0 && (len(s)-i)%3 == 0 {
+			b.WriteByte(',')
+		}
+		b.WriteRune(r)
+	}
+	if neg {
+		return "-" + b.String()
+	}
+	return b.String()
+}
+
+// durationUnit is the unit in which a duration of about ns nanoseconds reads best.
+func durationUnit(ns float64) unit {
+	switch {
+	case ns >= 1e9:
+		return unitSec
+	case ns >= 1e6:
+		return unitMilli
+	case ns >= 1e3:
+		return unitMicro
+	}
+	return unitNs
+}
+
+// bytesUnit is the decimal unit in which a size of about b bytes reads best.
+func bytesUnit(b float64) unit {
+	switch {
+	case b >= 1e9:
+		return unitGB
+	case b >= 1e6:
+		return unitMB
+	case b >= 1e3:
+		return unitKB
+	}
+	return unitB
+}
+
+// fmtDuration and fmtBytes format one value in the unit that suits it, for text outside a chart.
+func fmtDuration(ns float64) string { return durationUnit(ns).format(ns) }
+func fmtBytes(b float64) string     { return bytesUnit(b).format(b) }
+
+// inputSize names an input size in binary units, as the ladders double from 1 KB: "256 KB".
+func inputSize(b int64) string {
+	switch {
+	case b >= 1<<30 && b%(1<<30) == 0:
+		return strconv.FormatInt(b>>30, 10) + " GB"
+	case b >= 1<<20 && b%(1<<20) == 0:
+		return strconv.FormatInt(b>>20, 10) + " MB"
+	case b >= 1<<10 && b%(1<<10) == 0:
+		return strconv.FormatInt(b>>10, 10) + " KB"
+	}
+	return groupThousands(strconv.FormatInt(b, 10)) + " B"
+}
+
+// markerLabels are the words of the markers of record 089 for a value that is absent.
+var markerLabels = map[board.Marker]string{
+	board.MarkerNotYetMeasured:   "not yet measured",
+	board.MarkerNotMeasured:      "not measured",
+	board.MarkerNoEquivalent:     "no equivalent grammar",
+	board.MarkerNotWritten:       "grammar not written yet",
+	board.MarkerNotReproducible:  "not reproducible",
+	board.MarkerNotHonoured:      "does not honour cancellation",
+	board.MarkerGeneratesNothing: "generates nothing",
+}
+
+// markerLabel returns the words of a marker. The board is validated before it is drawn, so every
+// marker has words; a new marker is a schema change, and a test checks that every one has them.
+func markerLabel(m board.Marker) string { return markerLabels[m] }
+
+// cellValue is a Value as a table shows it: the number in the unit, with its interval and noise, or
+// the marker's words.
+type cellValue struct {
+	Text     string // the number in the unit, or the marker's words
+	Interval string // "3.80–3.98 ms", for a timed value with an interval
+	Noisy    bool
+	Marker   bool
+	Exact    bool // machine-independent
+	Single   bool // one run, not repeated: no interval, never a timed median
+	Rounds   int  // the rounds of a timed value, which the continuation rule ends for each value
+}
+
+// valueText formats a Value in u.
+func valueText(x board.Value, u unit) cellValue {
+	if x.Value == nil {
+		return cellValue{Text: markerLabel(x.Marker), Marker: true}
+	}
+	c := cellValue{Text: u.format(*x.Value), Noisy: x.Noisy, Exact: x.Kind == board.KindExact, Single: x.Kind == board.KindSingle, Rounds: x.Rounds}
+	if x.Lo != nil && x.Hi != nil {
+		c.Interval = sig3(*x.Lo/u.Scale) + "–" + u.format(*x.Hi)
+	}
+	return c
+}
+
+// axis maps values to percentages of a chart's width (or fractions of its height).
+type axis struct {
+	Log      bool
+	Min, Max float64
+	Unit     unit
+	Ticks    []tick
+}
+
+// tick is a labelled position on an axis.
+type tick struct {
+	Pos   string // percentage of the width, "37.5%"
+	Frac  float64
+	Label string
+	Minor bool // 2 or 5 times a decade on a logarithmic axis
+}
+
+// Anchor is the end of an x tick's label that sits at the tick: the labels at the ends of the axis
+// stay inside the chart.
+func (t tick) Anchor() string {
+	switch {
+	case t.Frac <= 0.001:
+		return "start"
+	case t.Frac >= 0.999:
+		return "end"
+	}
+	return "middle"
+}
+
+// Major are the ticks without the minor ones, for the narrow axes of dot charts.
+func (a axis) Major() []tick {
+	var out []tick
+	for _, t := range a.Ticks {
+		if !t.Minor {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
+// frac returns the position of v on the axis, from 0 to 1, clamped to the axis.
+func (a axis) frac(v float64) float64 {
+	var f float64
+	if a.Log {
+		if v <= 0 {
+			return 0
+		}
+		f = (math.Log10(v) - math.Log10(a.Min)) / (math.Log10(a.Max) - math.Log10(a.Min))
+	} else {
+		f = (v - a.Min) / (a.Max - a.Min)
+	}
+	return math.Max(0, math.Min(1, f))
+}
+
+// pct returns the position of v as a percentage of the width.
+func (a axis) pct(v float64) string { return pctOf(a.frac(v)) }
+
+func pctOf(f float64) string { return strconv.FormatFloat(f*100, 'f', 2, 64) + "%" }
+
+// linearAxis is an axis from 0 to a round value at or above max, with about five ticks.
+func linearAxis(max float64, u unit) axis {
+	if max <= 0 {
+		max = u.Scale
+	}
+	step := niceStep(max / u.Scale / 5)
+	top := math.Ceil(max/u.Scale/step) * step
+	a := axis{Min: 0, Max: top * u.Scale, Unit: u}
+	for v := 0.0; v <= top+step/2; v += step {
+		raw := v * u.Scale
+		a.Ticks = append(a.Ticks, tick{Pos: a.pct(raw), Frac: a.frac(raw), Label: compact(v)})
+	}
+	return a
+}
+
+// niceStep is the smallest of 1, 2 and 5 times a power of ten at or above x.
+func niceStep(x float64) float64 {
+	p := math.Pow(10, math.Floor(math.Log10(x)))
+	for _, m := range []float64{1, 2, 5, 10} {
+		if m*p >= x {
+			return m * p
+		}
+	}
+	return 10 * p
+}
+
+// logAxis is a logarithmic axis over whole decades that cover [min, max]; its ticks are the decades,
+// and 2 and 5 times them when the axis spans fewer than three decades.
+func logAxis(min, max float64, u unit) axis {
+	if min <= 0 || max <= 0 {
+		min, max = 1, 10
+	}
+	lo := math.Floor(math.Log10(min))
+	hi := math.Ceil(math.Log10(max))
+	if hi <= lo {
+		hi = lo + 1
+	}
+	a := axis{Log: true, Min: math.Pow(10, lo), Max: math.Pow(10, hi), Unit: u}
+	for e := lo; e <= hi; e++ {
+		d := math.Pow(10, e)
+		mults := []float64{1}
+		if hi-lo < 3 && e < hi {
+			mults = []float64{1, 2, 5}
+		}
+		for _, m := range mults {
+			v := m * d
+			a.Ticks = append(a.Ticks, tick{Pos: a.pct(v), Frac: a.frac(v), Label: u.tickLabel(v), Minor: m != 1})
+		}
+	}
+	return a
+}
+
+// span is the range of the positive values given, for a logarithmic axis.
+type span struct {
+	min, max float64
+	ok       bool
+}
+
+func (s *span) add(v float64) {
+	if v <= 0 || math.IsNaN(v) || math.IsInf(v, 0) {
+		return
+	}
+	if !s.ok {
+		s.min, s.max, s.ok = v, v, true
+		return
+	}
+	s.min = math.Min(s.min, v)
+	s.max = math.Max(s.max, v)
+}
+
+func (s *span) addValue(x board.Value) {
+	if x.Value != nil {
+		s.add(*x.Value)
+	}
+	if x.Lo != nil {
+		s.add(*x.Lo)
+	}
+	if x.Hi != nil {
+		s.add(*x.Hi)
+	}
+}
+
+// logAxisOf is the logarithmic axis of the span, or a one-decade placeholder when it is empty.
+func (s span) logAxisOf(u unit) axis {
+	if !s.ok {
+		return logAxis(u.Scale, 10*u.Scale, u)
+	}
+	return logAxis(s.min, s.max, u)
+}
+
+// plot is the geometry of an x–y chart: the x axis spans the width, the y axis the plot's height
+// from Top to Top+Height pixels, growing upwards.
+type plot struct {
+	X, Y   axis
+	Top    float64
+	Height float64
+}
+
+// The fixed geometry of x–y charts, in pixels: the plot area and the room for the x labels below it.
+const (
+	plotTop    = 12
+	plotHeight = 220
+	plotBottom = 44 // room for the x tick labels and the axis title
+)
+
+// SVGHeight is the height of the chart's SVG element.
+func (p plot) SVGHeight() int { return int(p.Top + p.Height + plotBottom) }
+
+// y returns the pixel position of v on the y axis.
+func (p plot) y(v float64) string {
+	return strconv.FormatFloat(p.Top+p.Height*(1-p.Y.frac(v)), 'f', 1, 64)
+}
+
+// YTicks are the y ticks with their pixel positions.
+func (p plot) YTicks() []ytick {
+	var out []ytick
+	for _, t := range p.Y.Ticks {
+		out = append(out, ytick{Y: strconv.FormatFloat(p.Top+p.Height*(1-t.Frac), 'f', 1, 64), Label: t.Label})
+	}
+	return out
+}
+
+// Bottom is the pixel position of the x axis; LabelY that of the x tick labels; TitleY that of the
+// axis title.
+func (p plot) Bottom() string { return strconv.FormatFloat(p.Top+p.Height, 'f', 1, 64) }
+func (p plot) LabelY() string { return strconv.FormatFloat(p.Top+p.Height+16, 'f', 1, 64) }
+func (p plot) TitleY() string { return strconv.FormatFloat(p.Top+p.Height+36, 'f', 1, 64) }
+func (p plot) TopY() string   { return strconv.FormatFloat(p.Top, 'f', 1, 64) }
+
+type ytick struct{ Y, Label string }
+
+// point is a mark of an x–y chart.
+type point struct {
+	X, Y   string
+	Title  string // the values, for the mark's tooltip and the chart's text alternative
+	Single bool   // a value of one run, drawn hollow
+}
+
+// segment is a line between two marks.
+type segment struct{ X1, Y1, X2, Y2 string }
+
+// at returns the mark of (x, y) on the plot.
+func (p plot) at(x, y float64, title string) point {
+	return point{X: p.X.pct(x), Y: p.y(y), Title: title}
+}
+
+// line joins consecutive points.
+func line(pts []point) []segment {
+	var s []segment
+	for i := 1; i < len(pts); i++ {
+		s = append(s, segment{pts[i-1].X, pts[i-1].Y, pts[i].X, pts[i].Y})
+	}
+	return s
+}
+
+// guide is a labelled reference line across a plot: a slope or a cap.
+type guide struct {
+	Segment segment
+	Label   string
+	LabelX  string
+	LabelY  string
+}
+
+// powerGuide is the line y = y0 · (x/x0)^k across the plot's x range, clipped to its y range by the
+// SVG's overflow, labelled at its right end.
+func (p plot) powerGuide(x0, y0, k float64, label string) guide {
+	x1 := p.X.Max
+	y1 := y0 * math.Pow(x1/x0, k)
+	a, b := p.at(x0, y0, ""), p.at(x1, y1, "")
+	ly := b.Y
+	if f := p.Y.frac(y1); f >= 1 {
+		ly = strconv.FormatFloat(p.Top+10, 'f', 1, 64)
+	}
+	return guide{Segment: segment{a.X, a.Y, b.X, b.Y}, Label: label, LabelX: "99%", LabelY: ly}
+}
+
+// capGuide is a horizontal line at the value y.
+func (p plot) capGuide(y float64, label string) guide {
+	yy := p.y(y)
+	return guide{Segment: segment{"0%", yy, "100%", yy}, Label: label, LabelX: "99%", LabelY: yy}
+}
+
+// percentLabel formats a fraction of the A/A limit or a confidence: 0.015 → "1.5%".
+func percentLabel(f float64) string {
+	return strings.TrimSuffix(strings.TrimRight(strconv.FormatFloat(f*100, 'f', 2, 64), "0"), ".") + "%"
+}
+
+// slopeText formats a fitted slope.
+func slopeText(s *float64) string {
+	if s == nil {
+		return "–"
+	}
+	return fmt.Sprintf("%.2f", *s)
+}
