@@ -117,8 +117,12 @@ type RunState struct {
 	Mark                    ExpMark
 	Key                     RunKey
 	// list is the list of this run's values, which ResumeRepeat sets before it finishes the run.
-	list      *valueimpl.Chunked[value.Node]
-	Mid, Post []RunElem
+	list *valueimpl.Chunked[value.Node]
+	// The new elements of the run are in the parser's stack of run elements (Parser.runElems): Mid is
+	// runElems[base:base+nMid] and Post runElems[base+nMid:top]. nMid is set by the first Post element, which
+	// ends Mid.
+	base, nMid, top int
+	post            bool
 	// old is what the run keeps of the run that it takes over; it is nil until the run takes one over, so
 	// that a run with no old run, such as every run of a first parse, is no larger than it needs to be.
 	old              *runOld
@@ -181,7 +185,7 @@ func (p *Parser) RunInit(r *RunState, site, min, max int, shiftable bool) {
 	const maxInt = int(^uint(0) >> 1)
 	*r = RunState{Key: RunKey{site, p.Pos}, Min: min, Max: max, Shiftable: shiftable, J: -1,
 		EditStart: maxInt, EditEnd: maxInt, rec0: len(p.Recovered), seedReads0: p.SeedReads,
-		gamma0: len(p.gamma), log0: len(p.seedReadLog), Mid: r.Mid[:0], Post: r.Post[:0], old: r.old}
+		gamma0: len(p.gamma), log0: len(p.seedReadLog), base: len(p.runElems), top: len(p.runElems), old: r.old}
 	if r.old != nil {
 		*r.old = runOld{tail: r.old.tail[:0]}
 	}
@@ -297,10 +301,47 @@ func (r *RunState) handOut() *value.Node {
 // runAdd is run.add.
 func (p *Parser) runAdd(r *RunState, after bool, start, end, from, examined, far int, exp []ExpID, v *value.Node) {
 	el := RunElem{Start: start, end: end, From: from, examined: examined, far: far, exp: exp, V: v}
-	if after {
-		r.Post = append(r.Post, el)
-	} else {
-		r.Mid = append(r.Mid, el)
+	if after && !r.post {
+		r.post, r.nMid = true, r.top-r.base
+	}
+	// The stack above the run's own top holds nothing live: a run that began and ended above it has
+	// been recorded, or abandoned without a finish.
+	p.runElems = append(p.runElems[:r.top], el)
+	r.top++
+}
+
+// runMid returns the new elements of r before the elements after the edit (valid until the run adds one).
+func (p *Parser) runMid(r *RunState) []RunElem {
+	if !r.post {
+		return p.runElems[r.base:r.top]
+	}
+	return p.runElems[r.base : r.base+r.nMid]
+}
+
+// runPost returns the new elements of r after the elements after the edit.
+func (p *Parser) runPost(r *RunState) []RunElem {
+	if !r.post {
+		return nil
+	}
+	return p.runElems[r.base+r.nMid : r.top]
+}
+
+// ElemMark is the top of the stack of run elements when r started: dropping from it drops the new elements
+// of r and of the runs that started after it.
+func (r *RunState) ElemMark() RunMark { return RunMark(r.base) }
+
+// RunMark is the top of the stack of run elements, which RunRelease returns to.
+type RunMark int
+
+// RunMark returns the top of the stack of run elements: every run that starts after it is finished with by
+// RunRelease(m), whether it ended or was abandoned.
+func (p *Parser) RunMark() RunMark { return RunMark(len(p.runElems)) }
+
+// RunRelease drops the new elements of the runs that started since the mark, and the values they hold.
+func (p *Parser) RunRelease(m RunMark) {
+	if int(m) < len(p.runElems) {
+		clear(p.runElems[m:])
+		p.runElems = p.runElems[:m]
 	}
 }
 
@@ -326,14 +367,14 @@ func (p *Parser) reachedInsertionIn(r *RunState) bool {
 func (p *Parser) runRecord(r *RunState) {
 	old := r.oldParts()
 	prefix, _ := old.Split(r.K)
-	elems := valueimpl.JoinParts(prefix, NewRunParts(r.Mid))
+	elems := valueimpl.JoinParts(prefix, NewRunParts(p.runMid(r)))
 	if r.J >= 0 {
 		tail := NewRunParts(r.old.tail)
 		if r.EditDelta == 0 {
 			_, rest := old.Split(r.J)
 			tail, _ = rest.Split(r.T)
 		}
-		elems = valueimpl.JoinParts(valueimpl.JoinParts(elems, tail), NewRunParts(r.Post))
+		elems = valueimpl.JoinParts(valueimpl.JoinParts(elems, tail), NewRunParts(p.runPost(r)))
 	}
 	p.Runs[r.Key] = &RunRecord{gen: p.Gen, Elems: elems, List: r.list}
 }
@@ -371,6 +412,8 @@ func (p *Parser) readSeedIn(r *RunState) bool {
 func (p *Parser) ResumeRepeat(rs *RunSite) (*value.Node, bool) {
 	start := p.Pos
 	var r RunState
+	mark := p.RunMark()
+	defer p.RunRelease(mark)
 	p.RunStart(&r, rs.Id, rs.Min, rs.Max, rs.Shiftable)
 	var list runList
 	list.begin(p)
@@ -456,15 +499,4 @@ func (p *Parser) runQueue(r *RunState) bool {
 		return false
 	}
 	return p.RunTail(r)
-}
-
-// ReleaseRunLists clears the element lists of a finished run for reuse.
-func (p *Parser) ReleaseRunLists(r *RunState) {
-	clear(r.Mid)
-	clear(r.Post)
-	if o := r.old; o != nil {
-		clear(o.tail)
-		*o = runOld{tail: o.tail[:0]}
-	}
-	r.list = nil
 }

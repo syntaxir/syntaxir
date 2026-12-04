@@ -147,9 +147,11 @@ type Parser struct {
 	Backend BackendState
 
 	// Chunks of nodes and child slices (alloc.go), and the stack that collects repetition children
-	NodeSlab  []value.Node
-	PtrSlab   []*value.Node
-	KidStack  []*value.Node
+	NodeSlab []value.Node
+	PtrSlab  []*value.Node
+	KidStack []*value.Node
+	// runElems is the stack of the new elements of the repetition runs that have not ended (resume.go).
+	runElems  []RunElem
 	FrameSlab []Frame
 	fieldSlab []valueimpl.NodeField
 	// Document edits: gen is the number of edits made before this parse, and edits records them

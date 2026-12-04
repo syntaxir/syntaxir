@@ -17,6 +17,15 @@ as the repetition as written: its records hold the projected value of each eleme
 the elements a reparse reuses nor its units. Several edits without a parse between them, an aborted parse and a reset
 or rollover of the edit log invalidate the saved runs. The VMs find the run sites of their bytecode from the module.
 
+The new elements of a run that has not ended are kept on one stack of the parse, which the runs and the runs nested in
+their elements share; a run does not own a list of them. A run holds the place on the stack where its elements begin
+and end, and drops them when the call that started it ends, whether the run ended, failed or was abandoned by a cut:
+the repetition of the closure engine and the body of a VM. The VMs take the state of a run from a stack of states that
+sits beside the registers of their bodies and is released with them. A run that a Document does not record therefore
+allocates nothing, and a recorded run allocates the one copy of its elements that goes into the tree. The stack doubles
+when it is full, so the objects that the runs of a first parse allocate for their elements and states grow with the
+logarithm of the input, not with the number of runs.
+
 Only an edit advances the generation of the runs. A parse without an edit since the last parse keeps the map of runs
 of that parse, and a rebuilt repetition can replace a record in it; a parse after an edit makes the next map. No record
 and no map is copied when nothing changed.

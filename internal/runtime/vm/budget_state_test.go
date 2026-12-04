@@ -141,15 +141,18 @@ func TestBudgetDocumentRunStateClearCountsNothing(t *testing.T) {
 	p.Runs = map[state.RunKey]*state.RunRecord{{Site: 1}: {Elems: state.NewRunParts([]state.RunElem{{V: marker}})}}
 	r := &state.RunState{}
 	p.RunStart(r, 1, 0, -1, true) // takes the record over as the old run
-	r.Mid, r.Post = make([]state.RunElem, 129), []state.RunElem{{V: marker}}
-	for i := range r.Mid {
-		r.Mid[i].V = marker
+	for i := 0; i < 129; i++ {
+		p.RunBegin(r)
+		p.RunEnd(r, true, marker) // the new elements of the run, on the parser's stack of run elements
 	}
+	r.J = r.K
+	p.RunBegin(r)
+	p.RunEnd(r, true, marker) // and one after the old elements
 	interruptAt(p.Control, 1)
 	mc := machineOf(p)
 	at := mc.regs.mark()
 	mc.regs.push(1)[0] = r // the register file of a body that finished the run
-	mc.regs.release(at)
+	mc.regs.release(p, at)
 	if err := catchFatal(t, func() { mc.Keep(0, false) }); err != nil {
 		t.Fatalf("clear = %v, want no interruption", err)
 	}
@@ -159,7 +162,10 @@ func TestBudgetDocumentRunStateClearCountsNothing(t *testing.T) {
 			held = held || v == any(r)
 		}
 	}
-	if p.Control.Used != 0 || held || r.Mid[128].V != marker || r.Post[0].V != marker || value.D(marker).Text != "retained" {
+	p.SetTuning(state.Tuning{MinRec: 1})
+	p.RunFinish(r) // records the run: its elements are as the run added them
+	rec := p.Runs[r.Key].Elems
+	if p.Control.Used != 0 || held || rec.Len() != r.K+130 || rec.At(r.K+128).V != marker || rec.At(r.K+129).V != marker || value.D(marker).Text != "retained" {
 		t.Fatalf("clear used %d units, kept the run %t or changed its lists", p.Control.Used, held)
 	}
 }

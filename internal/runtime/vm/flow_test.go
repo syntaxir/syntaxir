@@ -112,7 +112,7 @@ func stepLoop(step bool) []bytecode.FlowInstr {
 func runStepLoop(p *state.Parser, code []bytecode.FlowInstr, measure any, by, end int) (err error) {
 	mc := machineOf(p)
 	mark := mc.regs.mark()
-	defer mc.regs.release(mark)
+	defer mc.regs.release(p, mark)
 	defer func() {
 		if x := recover(); x != nil {
 			f, ok := x.(state.Fatal)

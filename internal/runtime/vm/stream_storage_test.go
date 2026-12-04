@@ -32,7 +32,7 @@ func TestStreamStorageCommitReferences(t *testing.T) {
 	active[0] = live
 	mark := regs.mark()
 	copy(regs.push(2), []any{dead, dead}) // the registers of a finished call
-	regs.release(mark)
+	regs.release(p, mark)
 	p.Commit(1023)
 	if len(p.Trail) != 0 || p.Memo.Base != 0 || active[0] != live || root.Vals[0] != live {
 		t.Fatal("early commit damaged live state or pruned too soon")

@@ -378,7 +378,7 @@ func (mc *ivmMachine) releaseFrame(f iframe) {
 	case *nudFrame:
 		mc.pool.nuds = append(mc.pool.nuds, f)
 	case *flowFrame:
-		mc.regs.release(f.mark)
+		mc.regs.release(mc.p, f.mark)
 		*f = flowFrame{} // keeps neither the registers nor the result
 		mc.pool.flows = append(mc.pool.flows, f)
 	case *operatorsRuleFrame:

@@ -27,7 +27,7 @@ func execFlow(vm *Program, p *state.Parser, f *bytecode.Flow) (*value.Node, bool
 	fr := flowRun{f: f, regs: regs.push(f.Regs)}
 	for {
 		if !vm.runFlow(p, &fr) {
-			regs.release(mark)
+			regs.release(p, mark)
 			return fr.v, fr.ok
 		}
 		x := fr.call()
@@ -56,17 +56,60 @@ type regStack struct {
 	top    int // the first free register of the chunk cur
 	high   int // the registers of the chunk cur from top below high may hold values (clearInactive)
 	steps  stepStack
+	// runs holds the states of the repetition runs that the running bodies have started, one above the other
+	// as the stack holds their registers, so that a run takes its state without allocating it.
+	runs runSlab
+}
+
+// runSlab is a stack of run states in chunks that never move, so that a pointer to a state stays valid
+// while the runs above it start and end. A state that is taken again keeps what a run keeps for the
+// next one (state.RunState.old).
+type runSlab struct {
+	chunks [][]state.RunState
+	n      int // the states in use: the state i is chunks[i/runChunk][i%runChunk]
+}
+
+const runChunk = 32
+
+// take returns the state above those in use.
+func (s *runSlab) take() *state.RunState {
+	if s.n/runChunk == len(s.chunks) {
+		s.chunks = append(s.chunks, make([]state.RunState, runChunk))
+	}
+	r := &s.chunks[s.n/runChunk][s.n%runChunk]
+	s.n++
+	return r
+}
+
+// after returns the first state taken since the stack held n states, or nil if none was.
+func (s *runSlab) after(n int) *state.RunState {
+	if s.n == n {
+		return nil
+	}
+	return &s.chunks[n/runChunk][n%runChunk]
+}
+
+// drop lets go of what the states keep, and of the chunks but the first, for the next parse.
+func (s *runSlab) drop() {
+	if len(s.chunks) > 0 {
+		clear(s.chunks[0])
+		clear(s.chunks[1:])
+		s.chunks = s.chunks[:1]
+	}
+	s.n = 0
 }
 
 // regMark is the top of a regStack, which release returns to.
-type regMark struct{ cur, top, stepCur, stepTop int }
+type regMark struct{ cur, top, stepCur, stepTop, run int }
 
 // MinRegChunk is the least number of registers of a chunk of a regStack. The first chunk, which a
 // Document keeps between parses, holds at most MinRegChunk registers or the registers of the largest
 // Flow body of the module, whichever is more.
 const MinRegChunk = 1024
 
-func (s *regStack) mark() regMark { return regMark{s.cur, s.top, s.steps.cur, s.steps.top} }
+func (s *regStack) mark() regMark {
+	return regMark{s.cur, s.top, s.steps.cur, s.steps.top, s.runs.n}
+}
 
 // push returns a register file of n registers above the files in use. The registers hold what the
 // last files there held: a body reads no register before it writes it (bytecode.Flow.Unassigned).
@@ -90,12 +133,18 @@ func (s *regStack) push(n int) []any {
 }
 
 // release returns the stack to the mark m, taken before the files above it were pushed.
-func (s *regStack) release(m regMark) {
+func (s *regStack) release(p *state.Parser, m regMark) {
 	if m.cur != s.cur {
 		s.high = len(s.chunks[m.cur]) // the files of chunk m.cur above m.top are unknown
 	}
+	// The runs that the bodies above the mark started, ended or not, have nothing more to record: their new
+	// elements are dropped, from those of the first of them.
+	if first := s.runs.after(m.run); first != nil {
+		p.RunRelease(first.ElemMark())
+	}
 	s.cur, s.top = m.cur, m.top
 	s.steps.cur, s.steps.top = m.stepCur, m.stepTop
+	s.runs.n = m.run
 }
 
 // clearInactive clears the registers above the files in use, so that they keep no value of a
@@ -121,6 +170,7 @@ func (s *regStack) drop() {
 	}
 	s.cur, s.top, s.high = 0, 0, 0
 	s.steps.drop()
+	s.runs.drop()
 }
 
 // bytes returns the bytes the stack holds.
@@ -623,7 +673,7 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 		case bytecode.FlowResumeStart:
 			// A run lives until its repetition ends, which may be after nested calls that start runs
 			// of their own, so each has its own state.
-			x, r := in.Imm.(bytecode.FlowResumeOf), &state.RunState{}
+			x, r := in.Imm.(bytecode.FlowResumeOf), machineOf(p).regs.runs.take()
 			p.RunStart(r, x.Site, x.Min, x.Max, x.Shiftable)
 			fr.set(in.Dst[0], r)
 		case bytecode.FlowResumeMore:

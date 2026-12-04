@@ -32,6 +32,21 @@ func NamePresent(leaders []*program.Rule) (sets, mem [2]uint64) {
 	return sets, mem
 }
 
+// SeedRunElems puts the elements mid and post on the stack of run elements as the new elements of r,
+// where a run that added them would have: mid first, then post.
+func (p *Parser) SeedRunElems(r *RunState, mid, post []RunElem) {
+	r.base = len(p.runElems)
+	p.runElems = append(append(p.runElems, mid...), post...)
+	r.nMid, r.post, r.top = len(mid), len(post) > 0, len(p.runElems)
+}
+
+// RunMidLen is the number of new elements of r before the elements after the edit, and RunMidAt the exp of
+// the element i of them.
+func (p *Parser) RunMidLen(r *RunState) int { return len(p.runMid(r)) }
+
+// RunMidExp returns the expectations of the new element i of r.
+func (p *Parser) RunMidExp(r *RunState, i int) []ExpID { return p.runMid(r)[i].exp }
+
 // RunWithOld returns r with the old run parts, as takeover of a record of them makes it.
 func RunWithOld(r RunState, parts RunParts) RunState {
 	r.takeOver(&RunRecord{Elems: parts})

@@ -61,7 +61,7 @@ func TestBudgetStreamRegisterClear(t *testing.T) {
 			file[i] = node
 		}
 	}
-	regs.release(mark)
+	regs.release(p, mark)
 	live[0], live[1] = node, node
 	before := p.Control.Used
 	machineOf(p).ClearInactive()

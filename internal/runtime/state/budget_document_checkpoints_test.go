@@ -89,8 +89,9 @@ func TestBudgetDocumentRunPublicationCountsNothing(t *testing.T) {
 		old[i].Start = i
 	}
 	mid[0].Start = 900
-	r := state.RunWithOld(state.RunState{Key: state.RunKey{Site: 1}, K: 128, J: -1, Mid: mid, Count: 129}, state.NewRunParts(old))
+	r := state.RunWithOld(state.RunState{Key: state.RunKey{Site: 1}, K: 128, J: -1, Count: 129}, state.NewRunParts(old))
 	p := statetest.NewBudgetParser(runtime.Limits{Compute: 1})
+	p.SeedRunElems(&r, mid, nil)
 	p.Runs = map[state.RunKey]*state.RunRecord{r.Key: {Elems: state.NewRunParts(old)}}
 	p.RunFinish(&r)
 	if p.Control.Used != 0 || p.Runs[r.Key].Elems.Len() != 129 || p.Runs[r.Key].Elems.At(128).Start != 900 {
@@ -120,8 +121,9 @@ func TestBudgetDocumentRunAssemblyMatchesOrdinarySplice(t *testing.T) {
 		for i := range old {
 			old[i].Start = i
 		}
-		r := state.RunWithOld(state.RunState{Key: state.RunKey{Site: 1}, K: 2, J: 4, T: 3, Mid: []state.RunElem{{Start: 900}}, Post: []state.RunElem{{Start: 901}, {Start: 902}}, Count: 8}, state.NewRunParts(old))
+		r := state.RunWithOld(state.RunState{Key: state.RunKey{Site: 1}, K: 2, J: 4, T: 3, Count: 8}, state.NewRunParts(old))
 		p := &state.Parser{Runs: map[state.RunKey]*state.RunRecord{}}
+		p.SeedRunElems(&r, []state.RunElem{{Start: 900}}, []state.RunElem{{Start: 901}, {Start: 902}})
 		p.SetTuning(state.Tuning{MinRec: 1}) // Keep the splice fixture small, independent of the recording heuristic.
 		if controlled {
 			p.Control = state.NewBudgetControl(nil, runtime.Limits{Compute: 8})

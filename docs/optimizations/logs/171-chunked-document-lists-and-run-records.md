@@ -93,6 +93,31 @@ The per-edit counts of the generated parsers were not measured.
 | Memory counted by the parse | Randomized sequences of nodes against the flat count | Equal |
 | Time | — | Not measured; a window times the change |
 
+**The storage of the new elements of a run.** A run took the slices of its new elements and, in the VMs, its own state from the
+heap, so a first parse allocated for every run, and nearly every run is short and recorded nowhere. The elements now live on one
+stack of the parse and the VMs' run states on a stack beside their registers (see the design of the Document repetition
+records). The objects that the allocation profile attributes to the code that adds an element to a run, starts one, or takes the
+state of one, go from 3,011, 6,013 and 12,015 at 1,000, 2,000 and 4,000 lines of a three-item repetition on every
+line to 11, 13 and 15 on the closure engine and 13, 15 and 17 on the VMs (a test holds that they grow at most with the
+logarithm of the input), and the 14,001 run states that a VM allocated for CSV at 2,000 lines are gone. A first parse of a Document at 1,000,
+2,000 and 4,000 lines, objects, before and after:
+
+| Grammar | Backend | Base | Now |
+|:--|:--|:--|:--|
+| three-item lines | closure | 3,265, 6,482, 12,903 | 265, 482, 903 |
+| three-item lines | recursive VM | 48,793, 98,946, 199,239 | 44,793, 90,946, 183,239 |
+| CSV | closure | 11,599, 23,188, 46,267 | 7,299, 14,528, 28,975 |
+| CSV | recursive VM | 80,943, 162,908, 326,387 | 69,644, 140,249, 281,096 |
+| CSV | iterative VM | 80,956, 162,921, 326,400 | 69,657, 140,262, 281,109 |
+| Minilang | closure | 45,028, 90,075, 180,235 | 37,507, 74,929, 149,744 |
+| Minilang | recursive VM | 198,351, 398,154, 799,101 | 184,054, 369,456, 741,506 |
+| Minilang | iterative VM | 198,435, 398,238, 799,185 | 184,138, 369,540, 741,590 |
+
+The generated Go Node parsers allocate 260, 444 and 801 on CSV and 505, 897 and 1,683 on Minilang, unchanged. What the engines
+still allocate for each line is not the storage of runs: on the closure engine it is the read state of each guarded choice, and in the
+VMs the values boxed into the registers of the bodies. The memory counted for the iterative VM grows by 8 bytes a frame, the size of the run mark that its
+frames keep.
+
 ## Decision
 
 Implemented, on in the default build. It is not marked Adopted: the VMs and the generated parsers pay a small
