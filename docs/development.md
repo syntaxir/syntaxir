@@ -209,8 +209,14 @@ worktree. A branch counts as integrated only when `git cherry origin/main <ref>`
 `main` lacks, for its remote and its local ref alike, because landings are rebased and re-signed and
 a merge test would miss them. A branch that fails the test is written to a verified git bundle in
 `$SXIR_AGENT_STATE/archive/branches-<date>/`, listed in `landing-cleanup-pending.md` and left in
-place for the leader. A worktree with uncommitted or untracked files is never removed. Run
-`land-cleanup.sh --dry-run <train>` to see what a train's cleanup would do.
+place for the leader. A squash landing is not recognised: the squashed commit has a patch-id of its
+own, so the branches of a squash-landed lane are bundled, kept and listed, and the leader removes
+them by hand. Only the lane's own worktree is removed, and only when it is clean and its HEAD is in
+`main` or in a ref that stays; a branch that another worktree has checked out stays, with that worktree
+named. The remote branch is deleted with a lease on the verified tip. A delete that fails keeps the
+branch and the lane's record, and `land` ends non-zero after `main` is pushed, with the reason on
+stderr; run `land-cleanup.sh <train>` again once it is fixed. Run `land-cleanup.sh --dry-run <train>`
+to see what a train's cleanup would do.
 
 ## Adding an Optimization
 

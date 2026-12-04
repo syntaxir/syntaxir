@@ -118,7 +118,8 @@ case $cmd in
     remote_main=$(git -C "$wt" ls-remote origin refs/heads/main)
     remote_main=${remote_main%%[[:space:]]*}
     [ "$remote_main" = "$tip" ] || die "origin's main is $remote_main, not the landed tip $tip: no branch is deleted"
-    "$here/land-cleanup.sh" "$name" || echo "train: the branch cleanup failed; fix the cause and run land-cleanup.sh $name" >&2
+    # Main is landed by now; a cleanup that failed ends the run non-zero, so that nobody reads it as done.
+    "$here/land-cleanup.sh" "$name" || { echo "train: main is landed, but the branch cleanup failed; fix the cause and run land-cleanup.sh $name" >&2; exit 1; }
     ;;
   *) usage ;;
 esac
