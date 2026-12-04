@@ -134,14 +134,15 @@ type runOld struct {
 	// (RunRecord.List).
 	Parts RunParts
 	List  *valueimpl.Chunked[value.Node]
-	// The elements of Parts[J:J+T] as the run took them, when the edit moved them (runTakeSpan): they are
-	// the elements of the record after Mid. Where the edit did not move them (EditDelta is 0), the
-	// record shares them with Parts.
-	tail []RunElem
-	// The elements that a replay queued are Parts[out:out+Pending], or, when the edit moved them
-	// (outMoved), tail[out:out+Pending].
-	out      int
-	outMoved bool
+	// The elements that a replay queued are Parts[out:out+Pending]. The elements of Parts[J:J+T] that the
+	// edit moved are the elements of the record after Mid, which shares them with Parts under one shift
+	// (runRecord); only the values that moving an element changed are kept apart, in moved, in the order of
+	// the elements: moving a value in place returns the same node, except a node that starts where it ends,
+	// which it copies (moveValue).
+	out   int
+	moved []movedValue
+	// nextMoved is the first entry of moved at or after the element out.
+	nextMoved int
 	// The leaf of Parts that holds the element read last, so that the reads of consecutive elements are
 	// reads of a slice: win holds the elements from the index winBase on, which the run does not change.
 	win     []RunElem
@@ -149,6 +150,12 @@ type runOld struct {
 	// The summary of the span Parts[sumAt:sumAt+sumN], when sumN > 0: the four reads of a replay share it.
 	sumAt, sumN int
 	sum         valueimpl.PartSummary[ExpID]
+}
+
+// movedValue is the value of the old element at that moving it past an edit changed (runOld.moved).
+type movedValue struct {
+	at int
+	v  *value.Node
 }
 
 // OldLen is the number of elements of the old run that r took over, 0 if it has none (run.oldCount).
@@ -183,7 +190,7 @@ func (p *Parser) RunInit(r *RunState, site, min, max int, shiftable bool) {
 		EditStart: maxInt, EditEnd: maxInt, rec0: len(p.Recovered), seedReads0: p.SeedReads,
 		gamma0: len(p.gamma), log0: len(p.seedReadLog), Mid: r.Mid[:0], Post: r.Post[:0], old: r.old}
 	if r.old != nil {
-		*r.old = runOld{tail: r.old.tail[:0]}
+		*r.old = runOld{moved: r.old.moved[:0]}
 	}
 	if p.Missing != nil {
 		r.reached0 = p.Missing.Reached
@@ -254,8 +261,9 @@ func (r *RunState) spanSummary(i, n int) *valueimpl.PartSummary[ExpID] {
 }
 
 // runTakeSpan is run.takeSpan: it queues the old elements Old[i:i+n] of r, moved by shift, their values
-// made in the generation gen. Elements that an edit moved are copies, collected in tail; the old run
-// is not changed.
+// made in the generation gen. The old run is not changed, and the span is not copied: the record that the
+// run makes shares it under one shift (runRecord), and the list of the run joins the span of the old list
+// (takeQueued). A value that moving it changed is kept in moved.
 func (p *Parser) runTakeSpan(r *RunState, i, n, shift, gen int) {
 	if FlatDocumentRuns {
 		// The reference build takes a step for each reused element; the printed replay observed one.
@@ -265,29 +273,33 @@ func (p *Parser) runTakeSpan(r *RunState, i, n, shift, gen int) {
 	}
 	o := r.old
 	if r.Pending == 0 {
-		o.out, o.outMoved = i, shift != 0
-		if shift != 0 {
-			o.out = len(o.tail)
-		}
+		o.out = i
 	}
 	if shift != 0 {
 		for x := i; x < i+n; x++ {
-			el := *r.oldAt(x)
-			el.V = p.moveValue(el.V, shift, uint32(gen))
-			o.tail = append(o.tail, el.Shifted(shift))
+			v := r.oldAt(x).V
+			if nv := p.moveValue(v, shift, uint32(gen)); nv != v {
+				o.moved = append(o.moved, movedValue{x, nv})
+			}
 		}
 	}
 	r.Pending += n
 }
 
+// movedFrom returns the index in moved of the first changed value at an element from index at on.
+func (o *runOld) movedFrom(at int) int {
+	for o.nextMoved < len(o.moved) && o.moved[o.nextMoved].at < at {
+		o.nextMoved++
+	}
+	return o.nextMoved
+}
+
 // handOut is run.handOut.
 func (r *RunState) handOut() *value.Node {
-	var v *value.Node
 	o := r.old
-	if o.outMoved {
-		v = o.tail[o.out].V
-	} else {
-		v = r.oldAt(o.out).V
+	v := r.oldAt(o.out).V
+	if j := o.movedFrom(o.out); j < len(o.moved) && o.moved[j].at == o.out {
+		v = o.moved[j].v
 	}
 	o.out++
 	r.Pending--
@@ -321,21 +333,58 @@ func (p *Parser) reachedInsertionIn(r *RunState) bool {
 }
 
 // runRecord is run.record: the record is the old elements before K, which it shares with the old
-// run, then Mid, the old elements after the edit that the run took, and Post. The old elements
-// after the edit that the edit did not move it shares with the old run too.
+// run, then Mid, the old elements after the edit that the run took, and Post. The old elements after
+// the edit that the run took it shares with the old run too, as one span under the shift of the edit
+// (valueimpl.Parts.Shift), whatever the edit's change in length: it copies none, except the elements whose
+// value moving changed (runOld.moved).
 func (p *Parser) runRecord(r *RunState) {
 	old := r.oldParts()
 	prefix, _ := old.Split(r.K)
 	elems := valueimpl.JoinParts(prefix, NewRunParts(r.Mid))
 	if r.J >= 0 {
-		tail := NewRunParts(r.old.tail)
-		if r.EditDelta == 0 {
-			_, rest := old.Split(r.J)
-			tail, _ = rest.Split(r.T)
-		}
-		elems = valueimpl.JoinParts(valueimpl.JoinParts(elems, tail), NewRunParts(r.Post))
+		elems = valueimpl.JoinParts(valueimpl.JoinParts(elems, r.movedTail()), NewRunParts(r.Post))
 	}
 	p.Runs[r.Key] = &RunRecord{gen: p.Gen, Elems: elems, List: r.list}
+}
+
+// movedDense is how many changed values among the elements of a span make a copy of the span cheaper than
+// a splice for each: more than one in movedDense. A run of typed values changes every one it moves.
+const movedDense = 8
+
+// movedTail returns the old elements Parts[J:J+T] that r took, as the record keeps them: a span of the old
+// run under the shift of the edit, with the elements whose value moving changed replaced by the same element
+// with the changed value.
+func (r *RunState) movedTail() RunParts {
+	o := r.old
+	_, rest := o.Parts.Split(r.J)
+	tail, _ := rest.Split(r.T)
+	if r.EditDelta != 0 {
+		tail = tail.Shift(r.EditDelta)
+	}
+	changed := o.moved
+	if len(changed) == 0 {
+		return tail
+	}
+	if len(changed)*movedDense > r.T {
+		elems := make([]RunElem, 0, r.T)
+		for _, el := range tail.All() {
+			elems = append(elems, el)
+		}
+		for _, m := range changed {
+			elems[m.at-r.J].V = m.v
+		}
+		return NewRunParts(elems)
+	}
+	// A splice for each, which replaces one element by one: tail[:i], the element, tail[i+1:].
+	for k := range changed {
+		i := changed[k].at - r.J
+		head, rest := tail.Split(i)
+		el, rest := rest.Split(1)
+		e := el.At(0)
+		e.V = changed[k].v
+		tail = valueimpl.JoinParts(valueimpl.JoinParts(head, NewRunParts([]RunElem{e})), rest)
+	}
+	return tail
 }
 
 // RunOpenGrowthsOnly records a run that read only seeds of growths that started and ended within it.
@@ -463,8 +512,8 @@ func (p *Parser) ReleaseRunLists(r *RunState) {
 	clear(r.Mid)
 	clear(r.Post)
 	if o := r.old; o != nil {
-		clear(o.tail)
-		*o = runOld{tail: o.tail[:0]}
+		clear(o.moved)
+		*o = runOld{moved: o.moved[:0]}
 	}
 	r.list = nil
 }

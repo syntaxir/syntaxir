@@ -156,3 +156,28 @@ func TestChargeNodesCountsAsNodes(t *testing.T) {
 		}
 	}
 }
+
+// TestGiveCountsAChunkedListAsTheFlatList holds the call of chargeNodes in give to the length of the list:
+// the memory a parser counts after giving a node a spilled list of n values, and the chunks it takes, are
+// those of the flat slice of n values (Nodes), for lengths on both sides of the largest slice that comes
+// from a chunk. A count of one value fewer or more would move the memory limit of a Document.
+func TestGiveCountsAChunkedListAsTheFlatList(t *testing.T) {
+	t.Parallel()
+	for _, n := range []int{minRecordedLen, 40, 300, PtrChunk/4 - 1, PtrChunk / 4, PtrChunk/4 + 1, PtrChunk + 3} {
+		vals := make([]*value.Node, n)
+		for i := range vals {
+			vals[i] = nodes.Ptr(nodes.Data{Start: int32(i), End: int32(i)})
+		}
+		flat, chunked := docParser(), docParser()
+		flat.Nodes(n)
+		r := &RunState{list: valueimpl.NewChunked(vals)}
+		var l runList
+		l.spilled = true
+		nd := nodes.Data{Kind: valueimpl.ListKind}
+		l.give(chunked, &nd, r)
+		if flat.MemUsed != chunked.MemUsed || len(flat.PtrSlab) != len(chunked.PtrSlab) || flat.NodeChunks != chunked.NodeChunks {
+			t.Fatalf("%d values: Nodes counts %d bytes, %d left, %d chunks; give counts %d, %d, %d",
+				n, flat.MemUsed, len(flat.PtrSlab), flat.NodeChunks, chunked.MemUsed, len(chunked.PtrSlab), chunked.NodeChunks)
+		}
+	}
+}

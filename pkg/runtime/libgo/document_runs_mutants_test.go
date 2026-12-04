@@ -23,11 +23,11 @@ var runMutants = []goMutant{
 	{"the reused prefix exceeds the maximum", "call_exec.go", "runPrefix", "if r.Max >= 0 && n > r.Max-r.Count {", "if false {"},
 	{"the reused tail does not move", "call_exec.go", "runTail", "p.runReplay(r, i, n, r.EditDelta,", "p.runReplay(r, i, n, 0,"},
 	{"a run resyncs at an old element that starts elsewhere", "call_exec.go", "runResync", "r.Seek == n || r.oldAt(r.Seek).start != at", "r.Seek == n"},
-	{"a moved element keeps the positions of its value", "document_runs.go", "", "func(v *sxirvalue.Node) *sxirvalue.Node { return p.moveValue(v, shift, uint32(gen)) }", "func(v *sxirvalue.Node) *sxirvalue.Node { return v }"},
-	{"a moved element keeps its positions", "document_runs.go", "", "r.tail = append(r.tail, el.Shifted(shift))", "r.tail = append(r.tail, el)"},
-	{"a moved element is handed out from the old run", "document_runs.go", "", "r.out, r.outMoved = i, shift != 0\n", "r.out, r.outMoved = i, false\n"},
-	{"the record loses the elements that the edit moved", "document_runs.go", "", "tail := valueimpl.NewParts[runElemOf[V], ExpID](r.tail)", "tail := valueimpl.NewParts[runElemOf[V], ExpID](nil)"},
-	{"the record shares the elements that the edit moved", "document_runs.go", "", "if r.EditDelta == 0 {", "if true {"},
+	{"a moved element keeps the positions of its value", "document_runs.go", "", "nv := p.moveValue(v, shift, uint32(gen))", "nv := v"},
+	{"a moved element keeps its positions", "document_runs.go", "", "tail = tail.Shift(r.EditDelta)", "_ = tail"},
+	{"a moved element is handed out from the old run", "document_runs.go", "", "j < len(r.moved) && r.moved[j].at == r.out {", "j < len(r.moved) && r.moved[j].at != r.out {"},
+	{"the record loses the elements that the edit moved", "document_runs.go", "", "valueimpl.JoinParts(elems, movedTailOf(r))", "valueimpl.JoinParts(elems, valueimpl.NewParts[runElemOf[V], ExpID](nil))"},
+	{"the record keeps the old values of the elements that moving changed", "document_runs.go", "", "if len(r.moved) == 0 {", "if true {"},
 	{"the record keeps no old elements before the edit", "document_runs.go", "", "prefix, _ := r.old.Split(r.K)", "prefix, _ := r.old.Split(0)"},
 	{"the elements after the edit are recorded before the old ones", "document_runs.go", "runAdd", "r.add(after,", "r.add(false,"},
 }
@@ -61,7 +61,7 @@ func TestDocumentRunMutants(t *testing.T) {
 				overlay = mutatedLib(t, m.file, "func (p *Parser) ", m.fn, m.old, m.new)
 			}
 			// -vet=off: the verdict reads what the tests report, and vet would only analyze the mutated code again.
-			out, err := goTestLib(overlay, "-count=1", "-vet=off", "-run", "^(TestDocument(ResumesRuns|ResumedRunObservesCancellation|RunResyncsOnlyAtElementStarts|RecordsRunsInTextOrder)|TestRunReplayOfASpanMatchesItsElements|TestRunPrefixAndTailReplayAtMostTheMaximum)$").CombinedOutput()
+			out, err := goTestLib(overlay, "-count=1", "-vet=off", "-run", "^(TestDocument(ResumesRuns|ResumedRunObservesCancellation|RunResyncsOnlyAtElementStarts|RecordsRunsInTextOrder)|TestRunReplayOfASpanMatchesItsElements|TestTypedMoveSharing|TestRunPrefixAndTailReplayAtMostTheMaximum)$").CombinedOutput()
 			if err == nil {
 				t.Fatalf("the run tests pass with the mutant %q:\n%s", m.name, out)
 			}

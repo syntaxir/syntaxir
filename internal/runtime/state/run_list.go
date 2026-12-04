@@ -70,23 +70,37 @@ func (l *runList) close(_ *Parser, r *RunState) {
 }
 
 // takeQueued adds the values of the elements that a replay queued in r to the list, if build, and
-// hands them all out (the next replay starts its own queue). The values that the edit did not move are the span of the old run's list, and
-// are joined whole; copies that it moved, which runTakeSpan collected, are appended.
+// hands them all out (the next replay starts its own queue). They are the span of the old run's list,
+// joined whole, with the values that moving the elements changed (runOld.moved) replaced.
 func (l *runList) takeQueued(_ *Parser, r *RunState, build bool) {
 	n, o := r.Pending, r.old
 	if build {
+		// The old run recorded this list (RunRecord.List): the same site records it on every parse.
+		_, rest := o.List.Split(o.out)
+		span, _ := rest.Split(n)
+		j, k := o.movedFrom(o.out), o.movedFrom(o.out+n)
 		switch {
-		case o.outMoved:
-			for _, el := range o.tail[o.out : o.out+n] {
-				l.add(nil, el.V)
+		case j == k:
+			l.flush()
+			l.acc = valueimpl.Join(l.acc, span)
+		case (k-j)*movedDense > n:
+			for i, v := range span.All() {
+				if j < k && o.moved[j].at == o.out+i {
+					v = o.moved[j].v
+					j++
+				}
+				l.add(nil, v)
 			}
 		default:
-			// The old run recorded this list (RunRecord.List): the same site records it on every parse.
+			for _, m := range o.moved[j:k] {
+				span = span.With(m.at-o.out, m.v)
+			}
 			l.flush()
-			_, rest := o.List.Split(o.out)
-			span, _ := rest.Split(n)
 			l.acc = valueimpl.Join(l.acc, span)
 		}
+		o.out += n
+	} else {
+		o.out += n
 	}
 	r.Pending = 0
 }

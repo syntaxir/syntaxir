@@ -423,8 +423,11 @@ type partTest[X comparable] func(s *PartSummary[X], limit int) bool
 // find returns the index, from on, of the first element of n that satisfies test, or -1.
 func findPart[E PartElem[E, X], X comparable](n *partNode[E, X], from, limit int, test partTest[X]) int {
 	if n.kids == nil {
+		// One summary for the leaf: the test is called through a func value, so the address of a summary
+		// declared in the loop would be one allocation for each element searched.
+		var s PartSummary[X]
 		for i := max(from, 0); i < len(n.elems); i++ {
-			s := n.elems[i].Summarize()
+			s = n.elems[i].Summarize()
 			if test(&s, limit) {
 				return i
 			}

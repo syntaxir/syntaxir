@@ -33,7 +33,9 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // Protocol44 is declared because the library implements protocol version 44. Version 44 records the
 // runs of the repetitions of a Document as trees of parts, which valueimpl declares (Parts), and
 // summarizes each part, so that a resumed run reads one path of the tree where it read every
-// element.
+// element. A resumed run replays the old elements by spans, RunStateOf.Pending counts the elements
+// of a span that it has taken and not yet handed out, and a span that the edit moved shares the old
+// tree and list, shifted at its root, with the values that moving changed kept apart.
 // Version 43 reads the elements of a node only through the methods of the representation, which can
 // hold them as a chunked list; a parser of version 42 reads the elements of a node as a flat slice,
 // so the library implements no version before 43.

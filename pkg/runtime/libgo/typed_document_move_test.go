@@ -75,6 +75,8 @@ func TestTypedMoveSharing(t *testing.T) {
 	run := &TRunState{old: valueimpl.NewParts[runElemOf[any], ExpID]([]runElemOf[any]{{start: 1, end: 4, v: list}})}
 	p.runTakeSpan(run, 0, 1, shift, 0)
 	element := run.handOut()
+	run.J, run.T, run.EditDelta = 0, 1, shift
+	recorded := movedTailOf(run).At(0)
 
 	cp, cl, cm := entries[0].val.(*movePair), entries[1].val.(*TSeq), entries[2].val.(*TMatch)
 	switch {
@@ -87,8 +89,8 @@ func TestTypedMoveSharing(t *testing.T) {
 	case cp.Name != &cm.TNode:
 		t.Error("the public form of the string node is not the TNode of its copy")
 	}
-	if !cp.equalSpan(5, 9) || cl.Start != 6 || cl.End != 9 || cm.Start != 6 || cm.End != 7 || run.tail[0].start != 6 {
-		t.Errorf("moved positions: pair %v, list %v, node %v, element %d", cp.Span, cl.Span, cm.Span, run.tail[0].start)
+	if !cp.equalSpan(5, 9) || cl.Start != 6 || cl.End != 9 || cm.Start != 6 || cm.End != 7 || recorded.start != 6 || recorded.v != cl {
+		t.Errorf("moved positions: pair %v, list %v, node %v, element %d", cp.Span, cl.Span, cm.Span, recorded.start)
 	}
 	if run.oldAt(0).start != 1 || run.oldAt(0).v != list {
 		t.Error("the take changed the old run")
