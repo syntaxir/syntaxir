@@ -314,10 +314,10 @@ func imm32[T ~int | ~int32](v T) int32 {
 // mustSlot returns the slot s of register r, which an operand of the instruction at pc names. Every
 // slot comes from the count of its bank (decodeFlow), so it is below the number of slots that each
 // run of the body takes in the bank, after decodeFlow has checked that every register is within the
-// frame and that each instruction has the registers of its operation; a register that the types of the body give no slot in the
-// bank of an operand would make it -1, which the load check of the types rules out
-// (bytecode.Flow.Types). The interpreter indexes the register files without bounds checks (at) on
-// this ground, so the decoder stops rather than decode such an operand.
+// frame and that each instruction has the registers of its operation; a register that the types of
+// the body give no slot in the bank of an operand would make it -1, which the load check of the
+// types rules out (bytecode.Flow.Types). The interpreter indexes the register files without bounds
+// checks (at) on this ground, so the decoder stops rather than decode such an operand.
 func mustSlot(s int32, pc, r int) int32 {
 	if s < 0 {
 		panic(fmt.Sprintf("internal error: vm: register %d at %d has no slot of the type of its operand", r, pc))

@@ -35,8 +35,10 @@ rest of it unrun. Units, results, errors and expectations are those of the unfus
 The decoded Flow bodies of the recursive and the iterative VM, in every parse kind: the runs that
 the decoder lists, of positions and marks, constants and arithmetic, scans and their end tests,
 literal guards and matches, comparisons with the conditional jumps after them, a class match with
-the advance after it, the return after the zeroing of a register, and the calls after a position,
-a mark or a reset. No other backend dispatches on instructions.
+the advance after it, the return after the zeroing of a register, and the calls that branch on their
+result (CALLJUMP) after a position, a mark or a reset. The list holds only runs that the parses of
+the testdata grammars and of the bench workloads take; a run that none of them took, as a CALL that
+does not branch after a position, is not fused. No other backend dispatches on instructions.
 
 ## Controls and Measurements
 

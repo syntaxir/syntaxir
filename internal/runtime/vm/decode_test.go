@@ -32,8 +32,8 @@ func TestDecodeImmediateRanges(t *testing.T) {
 }
 
 // TestDecodeRegisterCounts checks that the decoder stops on an instruction whose registers are not
-// those of its operation or not within the frame, which a loaded module cannot have, rather than leave
-// the interpreter to read a slot outside the register file.
+// those of its operation or not within the frame, which a loaded module cannot have, rather than
+// leave the interpreter to read a slot outside the register file.
 func TestDecodeRegisterCounts(t *testing.T) {
 	for _, in := range []bytecode.FlowInstr{
 		{Op: bytecode.FlowPos},
