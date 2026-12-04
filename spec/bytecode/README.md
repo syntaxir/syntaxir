@@ -347,127 +347,153 @@ elements, each with a slot for each name of a scope of the scope table. `flow.de
 nothing to the state. A capture slot of an immediate is below the number of slots of the largest frame the body can run
 with, the rule's or one that its `NEWFRAME` makes; a slot past the frame it indexes when the body runs fails the parse.
 
-Each operation has a code, the code a module file stores, and fixed numbers of destination registers (D) and argument
-registers (A); `JUMP`, `JUMPFALSE` and the instructions from `JUMPTRUE` to `CALLJUMP` also have a target. The
+Each operation has a code, the code a module file stores, and fixed destination registers (D) and argument registers
+(A), listed in order by the type of each ([Register Types](#register-types)), – for none; `JUMP`, `JUMPFALSE` and the instructions from `JUMPTRUE` to `CALLJUMP` also have a target. The
 instructions from `MATCHCLASS` to `CALLJUMP` and from `RETURNOK` on are superinstructions: each does in one instruction what a sequence of
 other instructions does, a test of the input that leaves the block when it fails or a return of a constant success.
 
 | Code | Instruction | D | A | Behavior |
 |:--|:--|:--|:--|:--|
-| 0 | `CONST` | 1 | 0 | The destination is the immediate: a boolean, an integer, or the null value. |
-| 1 | `MOVE` | 1 | 1 | The destination is the argument. |
-| 2 | `NOT` | 1 | 1 | The destination is the negation of the boolean argument. |
-| 3 | `POS` | 1 | 0 | The destination is the position. |
-| 4 | `SETPOS` | 0 | 1 | The position is the integer argument. |
-| 5 | `JUMP` | 0 | 0 | Continue at the target. |
-| 6 | `JUMPFALSE` | 0 | 1 | Continue at the target when the boolean argument is false. |
-| 7 | `RETURN` | 0 | 2 | Return the value of the first argument with the success of the second. |
-| 8 | `MARK` | 1 | 0 | `flow.markState`. |
-| 9 | `RESET` | 0 | 1 | `flow.reset`. |
-| 10 | `PEEK` | 3 | 0 | `flow.peek`: the character, its width and whether there is one. |
-| 11 | `GUARD` | 1 | 2 | `flow.guardFails` for the guard of a class of the immediate, given the character and whether there is one: a class of the character class table and the depth of calls the guard adds. |
-| 12 | `EXPECT` | 0 | 1 | `flow.expect` of the expectation of the immediate at the position of the argument. |
-| 13 | `UNFRESH` | 0 | 1 | `flow.unfresh`. |
-| 14 | `CALL` | 2 | 0 | `flow.callRule` of the rule of the immediate at its binding level: the value and the success. |
-| 15 | `ADD` | 1 | 2 | The destination is the sum of the integer arguments. |
-| 16 | `SUB` | 1 | 2 | The destination is the first integer argument minus the second. |
-| 17 | `EQ` | 1 | 2 | The destination is whether the arguments are equal; an integer and a character compare as integers. |
-| 18 | `NE` | 1 | 2 | The destination is whether the arguments differ. |
-| 19 | `LT` | 1 | 2 | The destination is whether the first integer or character argument is less than the second. |
-| 20 | `LE` | 1 | 2 | The destination is whether the first integer or character argument is at most the second. |
-| 21 | `STEP` | 1 | 1 | `flow.step` of the loop whose register is both the argument and the destination: the argument holds the position of the loop's last step, or -1 before its first; if the position is not past it, the parse ends with an error of invalid bytecode, and otherwise the destination becomes the position. |
-| 22 | `SILENT` | 0 | 0 | `flow.silent` of the lookahead of the immediate: entering (1) or leaving (-1) it, its site, the Core IR site of the lookahead, or -1 for a lookahead that is no observation, and on leaving whether its expression matched. |
-| 23 | `ADVANCE` | 0 | 1 | `flow.advance` by the integer argument. |
-| 24 | `INCLASS` | 1 | 1 | `flow.inClass` of the class of the immediate, an index of the character class table, for the character argument. |
-| 25 | `ATANCHOR` | 1 | 0 | `flow.atAnchor` and `flow.atEnd` of the anchor of the immediate: 0 the beginning of the input, 1 its end, 2 the beginning of a line, 3 the end of a line. |
-| 26 | `MATCHLIT` | 2 | 0 | `flow.matchLit` of the literal of the immediate: the null value and whether it matched. |
-| 27 | `ISOLATE` | 1 | 0 | `flow.isolate`. |
-| 28 | `UNISOLATE` | 2 | 1 | `flow.unisolate`: the farthest failure and the expectations. |
-| 29 | `MERGEEXPECTED` | 0 | 2 | `flow.mergeExpected` of the expectations of the second argument at the position of the first. |
-| 30 | `NEWTERMINAL` | 1 | 2 | `flow.newTerminalNode` from the integer first argument to the position, with the text of the second. |
-| 31 | `NEWSEQ` | 1 | 2 | `flow.newBranchNode` of a sequence from the integer first argument to the position, with the list of values of the second as its children. |
-| 32 | `NEWLIST` | 1 | 2 | `flow.newBranchNode` of a list, as `NEWSEQ`. |
-| 33 | `NEWVALS` | 1 | 0 | `flow.newVals` with room for the immediate, a count. |
-| 34 | `APPEND` | 1 | 2 | `flow.append` of the value of the second argument to the list of the first. |
-| 35 | `SPREAD` | 1 | 2 | `flow.append` of the children of the node of the second argument to the list of the first (Spread). |
-| 36 | `TEXT` | 1 | 1 | `flow.text` from the integer argument to the position. |
-| 37 | `LITERALTEXT` | 1 | 1 | `flow.literalText` of the literal of the immediate, a string index, matched from the integer argument. |
-| 38 | `STR` | 1 | 0 | `flow.str` of the string of the immediate, a string index, with its bytes as the string table holds them. |
-| 39 | `KIDSLEN` | 1 | 0 | `flow.kidsLen`. |
-| 40 | `KIDS` | 1 | 1 | `flow.kids` above the integer argument. |
-| 41 | `DROPKIDS` | 0 | 1 | `flow.dropKids` to the integer argument. |
-| 42 | `PUSHKID` | 0 | 1 | `flow.pushKid` of the argument, as the body of a rule frame pushes it, counting nothing. |
-| 43 | `SHAPESINGLE` | 2 | 2 | `flow.shapeSingle` of the shape of the immediate for the value of the first argument matched from the integer second: the value and whether there is one. |
-| 44 | `SCOPEVALUE` | 1 | 2 | `flow.scopeValue` of the shape of the immediate for the value of the first argument matched from the integer second. |
-| 45 | `SETCAPTURE` | 0 | 1 | `flow.setCapture` of the slot of the immediate in the current frame to the argument, recorded on the capture trail. |
-| 46 | `MARKPOS` | 1 | 1 | `flow.markPos`: the position of the mark argument. |
-| 47 | `FRAME` | 1 | 0 | `flow.frame`: the current frame. |
-| 48 | `NEWFRAME` | 1 | 0 | `flow.newFrame` of the scope of the immediate, an index of the scope table: a frame with a slot for each of its names, a fresh one for a fresh scope ([Body Evaluation](#body-evaluation)). |
-| 49 | `SETFRAME` | 0 | 1 | `flow.setFrame`: the frame argument becomes the current frame. |
-| 50 | `CLEARVALS` | 0 | 1 | `flow.clearVals` of the frame argument. |
-| 51 | `FRAMEVAL` | 1 | 1 | `flow.frameVal`: the value of the slot of the immediate of the frame argument. |
-| 52 | `ATTACHFRAME` | 1 | 3 | `flow.attachFrame` of the values of the frame of the third argument, as the fields named by the scope of the immediate, to the value of the first argument matched from the integer second. The scope has a name for each slot of the frame. |
-| 53 | `SHAPECAPTURE` | 1 | 2 | `flow.shapeCapture` of the shape of the immediate for the value of the first argument matched from the integer second. |
-| 54 | `RUNHOT` | 1 | 0 | `flow.runHot` of the run site of the immediate. |
-| 55 | `RUNBEGIN` | 0 | 0 | `flow.runBegin` of the walk of the immediate: its run site, whether its iterations have values and whether its records are keyed by the variables of the site's run key. It is also `flow.skipBegin` of a skip-run site, whose iterations have no values and whose records are keyed by the variables as `SKIPREPEAT` keys them; skip-run sites and run sites share one numbering. |
-| 56 | `RUNWALKED` | 0 | 1 | `flow.runWalked` of the run site of the immediate, for the walk that began at the integer argument. |
-| 57 | `SKIPVISIT` | 0 | 0 | `flow.skipVisit`. |
-| 58 | `SKIPHIT` | 1 | 0 | `flow.skipHit`. |
-| 59 | `SKIPVALUE` | 0 | 1 | `flow.skipValue` of the argument. |
-| 60 | `SKIPEND` | 0 | 0 | `flow.skipEnd`. |
-| 61 | `SKIPKIDS` | 1 | 0 | `flow.skipKids`. |
-| 62 | `SCANREACH` | 1 | 2 | `flow.scanReach` of the scan site of the immediate for the walk that began at the integer first argument and matched the integer second characters. |
-| 63 | `SCANEND` | 0 | 2 | `flow.scanEnd` of the scan site of the immediate, as `SCANREACH`. |
-| 64 | `SCANKIDS` | 1 | 3 | `flow.scanKids` of the scan site of the immediate for the walk that began at the integer first argument, gathered its elements from the height of the integer second and matched the integer third characters. |
-| 65 | `PRED` | 1 | 0 | `flow.pred` of a framed body: whether the predicate whose action expression is the immediate holds, evaluated in the current frame ([Action Code](#action-code)). |
-| 66 | `BIND` | 1 | 0 | `flow.bind` of a framed body: binds the variable of the immediate to the value of its action expression, evaluated in the current frame ([Action Code](#action-code)), and the destination is whether the evaluation succeeded. The value is not checked: the compiler has proved it assignable to the declared type of the variable, and a variable holds any value, so a module that binds another cannot break memory safety. The rule's entry restores the variables when the call ends ([Body Evaluation](#body-evaluation)). |
-| 67 | `CUT` | 1 | 0 | The destination is the cut flag of the rule call the body runs in (the register `flow.cut`), which the rule's entry clears on entry and restores when the call ends. |
-| 68 | `SETCUT` | 0 | 1 | The cut flag of the rule call the body runs in is the boolean argument. |
-| 69 | `KEEP` | 1 | 1 | `flow.keep`: the expectations of the argument, kept beyond the scope that recorded them, as those of a failed `#recover` body are kept while its skip runs. |
-| 70 | `MAKEERROR` | 1 | 2 | `flow.makeError`: the syntax error at the integer first argument with the expectations of the second. |
-| 71 | `APPENDERROR` | 0 | 1 | `flow.appendError`: appends the syntax error of the argument to the recovered errors. |
-| 72 | `NEWERRORNODE` | 1 | 2 | `flow.newErrorNode`: the error node of the syntax error of the second argument, from the integer first argument to the position: its text is the text of that range and its `message` field is the string form of the syntax error. |
-| 73 | `RECLEN` | 1 | 0 | `flow.recLen`: the number of recovered errors. |
-| 74 | `RESTORE` | 0 | 2 | `flow.restore`: the position is the integer first argument, and the recovered errors after the first integer second argument are dropped. |
-| 75 | `GUARDLIT` | 1 | 0 | `flow.guardLitFails` for the guard of a literal of the immediate: the first character of the literal, whether it is case-folded, and the depth of calls the guard adds. It compares the character with the input at the position as the literal does, in bytes up to the first byte that differs. |
-| 76 | `JUMPTRUE` | 0 | 1 | Continue at the target when the boolean argument is true. |
-| 77 | `MATCHCLASS` | 3 | 0 | `PEEK` into the destinations; if there is no character or it is not in the class of the immediate, `EXPECT` of the immediate's expectation at the position and continue at the target. |
-| 78 | `GUARDJUMP` | 0 | 2 | `GUARD` of the guard of the immediate for the arguments; if it fails, `EXPECT` of the immediate's expectation at the position and continue at the target. |
-| 79 | `GUARDLITJUMP` | 0 | 0 | `GUARDLIT` of the guard of the immediate; if it fails, `EXPECT` of the immediate's expectation at the position and continue at the target. |
-| 80 | `ASSERTJUMP` | 0 | 0 | `ATANCHOR` of the anchor of the immediate; if the position is not at it, `EXPECT` of the immediate's expectation at the position and continue at the target. |
-| 81 | `MATCHLITJUMP` | 2 | 0 | `MATCHLIT` of the literal of the immediate into the destinations; continue at the target if it did not match. |
-| 82 | `CALLJUMP` | 2 | 0 | `CALL` of the rule of the immediate into the destinations; continue at the target if the call failed. In the iterative model it suspends the body as `CALL` does. |
-| 83 | `STREAMON` | 1 | 0 | `flow.streamOn`: whether the call of the rule of the immediate delivers the elements of its `#stream` repetition: the parse is a stream parse with a consumer, the rule is its start rule, and, if the rule is recursive, the call is its top call. |
-| 84 | `STREAMSTART` | 0 | 0 | `flow.streamStart`: the repetition that delivers the elements is about to run; the elements' values are allocated apart from those of the input before it. |
-| 85 | `EMITSTREAM` | 0 | 1 | `flow.emitStream`: the element of the argument, a node or the null value, is passed to the consumer (no longer fresh) and the input up to the position is committed, as `NEXT` with mode 2 does. |
-| 86 | `RESUMEON` | 1 | 0 | `flow.resumeOn`: whether the repetitions resume their runs: the parse is a Document's, outside lookaheads and the evaluation of a skip expression. |
-| 87 | `RESUMESTART` | 1 | 0 | `flow.resumeStart`: starts the run of the repetition of the immediate at the position, with the record of the run that it takes over ([Reuse Model](../runtime/documents.md#reuse-model)); the destination is the run. |
-| 88 | `RESUMEMORE` | 1 | 1 | `flow.resumeMore`: whether the run of the argument may take another element. |
-| 89 | `RESUMENEXT` | 2 | 1 | `flow.resumeNext`: reuses the next element of the run of the argument that its record holds, replaying what evaluating it did; the destinations are its value and true, or the null value and false when the repetition evaluates its element instead. A reuse counts no unit and polls the budget controls. |
-| 90 | `RESUMEBEGIN` | 0 | 1 | `flow.resumeBegin`: starts evaluating an element of the run of the argument. |
-| 91 | `RESUMEEND` | 0 | 3 | `flow.resumeEnd`: ends evaluating the element of the run of the first argument, with the success of the boolean second and the value of the third, and records the element if it matched. |
-| 92 | `RESUMEFINISH` | 0 | 1 | `flow.resumeFinish`: records the run of the argument of a repetition that matched. |
-| 93 | `MERGERENAMED` | 0 | 2 | `flow.mergeRenamed` of the expectations of the second argument at the position of the first, each that is no message renamed to the expectation of the immediate (`@diagnostic`). |
-| 94 | `SCANREACHAT` | 1 | 2 | When the integer second argument, the count of a walk of the scan site of the immediate that began at the integer first argument, is the scan hot span of the parse, `SCANREACH`; otherwise the destination is the count. It stands for the test `count == ScanHotSpan` around `flow.scanReach`, with the span of the parse, which is `ScanHotSpan` (16) but in tests that lower it. |
-| 95 | `SCANENDAT` | 0 | 2 | When the integer second argument, the count of a value-free walk of the scan site of the immediate that began at the integer first argument, is at least the scan hot span of the parse, `SCANEND`; otherwise nothing. It stands for the test `ScanHotSpan-1 < count` around `flow.scanEnd`. |
-| 96 | `RETURNOK` | 0 | 1 | `RETURN` of the argument with success: what `CONST` of true into a register and `RETURN` of the argument and that register do. |
-| 97 | `RETURNFAIL` | 0 | 0 | `RETURN` of failure: what `CONST` of the null value and of false into two registers and `RETURN` of them do. |
-| 98 | `SCANCLASS` | 3 | 0 | A repetition of a character of the class of the immediate that keeps no value: `MATCHCLASS` of the immediate into the destinations, which ends the repetition with the character that is not in the class; otherwise `ADVANCE` of the character's size and again. It is the loop that steps (`STEP`) before each `MATCHCLASS`, a register of its own holding the position of the last step: every pass but the last moves past a character, so the step's check holds and the repetition ends. |
-| 99 | `SCANCLASSCOUNT` | 4 | 1 | `SCANCLASS` that counts: the fourth destination is the integer argument plus one for each character the repetition moved past, as `CONST` of 1 and `ADD` after each `ADVANCE` do. |
-| 100 | `SCANCLASSAT` | 4 | 2 | `SCANCLASSCOUNT` of the count in the second argument for a walk of the scan site of the immediate that began at the integer first argument: after each `ADD`, `SCANREACHAT` of the site sets the count. The immediate is the class test, as for `MATCHCLASS`, and the site. |
-| 101 | `MATCHCLASSNODE` | 5 | 0 | `MATCHCLASS` of the immediate into the first three destinations, continuing at the target if the character is not in the class; otherwise `POS` into the fourth destination, `ADVANCE` of the character's size, and `NEWTERMINAL` into the fifth of the fourth and of the `TEXT` from it. |
-| 102 | `MATCHLITNODE` | 4 | 0 | `POS` into the first destination, then `MATCHLITJUMP` of the literal of the immediate into the second and third, continuing at the target if it did not match; otherwise `NEWTERMINAL` into the fourth of the first and of the `STR` of the immediate's string. |
-| 103 | `INSERTING` | 1 | 0 | `flow.inserting`. |
-| 104 | `INSERTMISSING` | 2 | 1 | `flow.insertMissing` of the `#missing` site and literal text of the immediate with the expectations of the argument: the syntax error into the first destination and whether it inserted into the second. |
-| 105 | `NEWMISSINGNODE` | 1 | 2 | `flow.newMissingNode` at the integer first argument of the insertion whose error is the second, with the literal text of the immediate. |
-| 106 | `MISSINGSCOPE` | 1 | 0 | `flow.missingScope` of the expectation of the immediate: the label entered before into the destination. |
-| 107 | `MISSINGSCOPEEND` | 0 | 1 | `flow.missingScopeEnd` of the argument. |
-| 108 | `MISSINGLEN` | 1 | 0 | `flow.missingLen`. |
-| 109 | `RESETMISSING` | 0 | 1 | `flow.resetMissing` of the argument. |
-| 110 | `TRIVIAGUARD` | 1 | 0 | `flow.triviaSkips` of the guard through trivia of the immediate: whether it skips its alternative into the destination. Only a parse that observes and memoizes no call and inserts no missing tokens takes it. |
-| 111 | `TRIVIAGUARDJUMP` | 0 | 0 | `TRIVIAGUARD` of the immediate, continuing at the target where it skips. |
+| 0 | `CONST` | T | – | The destination is the immediate: a boolean, an integer, or the null value. |
+| 1 | `MOVE` | T | T | The destination is the argument. |
+| 2 | `NOT` | bool | bool | The destination is the negation of the boolean argument. |
+| 3 | `POS` | int | – | The destination is the position. |
+| 4 | `SETPOS` | – | int | The position is the integer argument. |
+| 5 | `JUMP` | – | – | Continue at the target. |
+| 6 | `JUMPFALSE` | – | bool | Continue at the target when the boolean argument is false. |
+| 7 | `RETURN` | – | node, bool | Return the value of the first argument with the success of the second. |
+| 8 | `MARK` | mark | – | `flow.markState`. |
+| 9 | `RESET` | – | mark | `flow.reset`. |
+| 10 | `PEEK` | rune, int, bool | – | `flow.peek`: the character, its width and whether there is one. |
+| 11 | `GUARD` | bool | rune, bool | `flow.guardFails` for the guard of a class of the immediate, given the character and whether there is one: a class of the character class table and the depth of calls the guard adds. |
+| 12 | `EXPECT` | – | int | `flow.expect` of the expectation of the immediate at the position of the argument. |
+| 13 | `UNFRESH` | – | node | `flow.unfresh`. |
+| 14 | `CALL` | node, bool | – | `flow.callRule` of the rule of the immediate at its binding level: the value and the success. |
+| 15 | `ADD` | int | int, int | The destination is the sum of the integer arguments. |
+| 16 | `SUB` | int | int, int | The destination is the first integer argument minus the second. |
+| 17 | `EQ` | bool | T, T | The destination is whether the arguments are equal; an integer and a character compare as integers. |
+| 18 | `NE` | bool | T, T | The destination is whether the arguments differ. |
+| 19 | `LT` | bool | T, T | The destination is whether the first integer or character argument is less than the second. |
+| 20 | `LE` | bool | T, T | The destination is whether the first integer or character argument is at most the second. |
+| 21 | `STEP` | int | int | `flow.step` of the loop whose register is both the argument and the destination: the argument holds the position of the loop's last step, or -1 before its first; if the position is not past it, the parse ends with an error of invalid bytecode, and otherwise the destination becomes the position. |
+| 22 | `SILENT` | – | – | `flow.silent` of the lookahead of the immediate: entering (1) or leaving (-1) it, its site, the Core IR site of the lookahead, or -1 for a lookahead that is no observation, and on leaving whether its expression matched. |
+| 23 | `ADVANCE` | – | int | `flow.advance` by the integer argument. |
+| 24 | `INCLASS` | bool | rune | `flow.inClass` of the class of the immediate, an index of the character class table, for the character argument. |
+| 25 | `ATANCHOR` | bool | – | `flow.atAnchor` and `flow.atEnd` of the anchor of the immediate: 0 the beginning of the input, 1 its end, 2 the beginning of a line, 3 the end of a line. |
+| 26 | `MATCHLIT` | null, bool | – | `flow.matchLit` of the literal of the immediate: the null value and whether it matched. |
+| 27 | `ISOLATE` | expmark | – | `flow.isolate`. |
+| 28 | `UNISOLATE` | int, expids | expmark | `flow.unisolate`: the farthest failure and the expectations. |
+| 29 | `MERGEEXPECTED` | – | int, expids | `flow.mergeExpected` of the expectations of the second argument at the position of the first. |
+| 30 | `NEWTERMINAL` | node | int, text | `flow.newTerminalNode` from the integer first argument to the position, with the text of the second. |
+| 31 | `NEWSEQ` | node | int, vals | `flow.newBranchNode` of a sequence from the integer first argument to the position, with the list of values of the second as its children. |
+| 32 | `NEWLIST` | node | int, vals | `flow.newBranchNode` of a list, as `NEWSEQ`. |
+| 33 | `NEWVALS` | vals | – | `flow.newVals` with room for the immediate, a count. |
+| 34 | `APPEND` | vals | vals, node | `flow.append` of the value of the second argument to the list of the first. |
+| 35 | `SPREAD` | vals | vals, node | `flow.append` of the children of the node of the second argument to the list of the first (Spread). |
+| 36 | `TEXT` | text | int | `flow.text` from the integer argument to the position. |
+| 37 | `LITERALTEXT` | text | int | `flow.literalText` of the literal of the immediate, a string index, matched from the integer argument. |
+| 38 | `STR` | text | – | `flow.str` of the string of the immediate, a string index, with its bytes as the string table holds them. |
+| 39 | `KIDSLEN` | int | – | `flow.kidsLen`. |
+| 40 | `KIDS` | vals | int | `flow.kids` above the integer argument. |
+| 41 | `DROPKIDS` | – | int | `flow.dropKids` to the integer argument. |
+| 42 | `PUSHKID` | – | node | `flow.pushKid` of the argument, as the body of a rule frame pushes it, counting nothing. |
+| 43 | `SHAPESINGLE` | node, bool | node, int | `flow.shapeSingle` of the shape of the immediate for the value of the first argument matched from the integer second: the value and whether there is one. |
+| 44 | `SCOPEVALUE` | node | node, int | `flow.scopeValue` of the shape of the immediate for the value of the first argument matched from the integer second. |
+| 45 | `SETCAPTURE` | – | node | `flow.setCapture` of the slot of the immediate in the current frame to the argument, recorded on the capture trail. |
+| 46 | `MARKPOS` | int | mark | `flow.markPos`: the position of the mark argument. |
+| 47 | `FRAME` | frame | – | `flow.frame`: the current frame. |
+| 48 | `NEWFRAME` | frame | – | `flow.newFrame` of the scope of the immediate, an index of the scope table: a frame with a slot for each of its names, a fresh one for a fresh scope ([Body Evaluation](#body-evaluation)). |
+| 49 | `SETFRAME` | – | frame | `flow.setFrame`: the frame argument becomes the current frame. |
+| 50 | `CLEARVALS` | – | frame | `flow.clearVals` of the frame argument. |
+| 51 | `FRAMEVAL` | node | frame | `flow.frameVal`: the value of the slot of the immediate of the frame argument. |
+| 52 | `ATTACHFRAME` | node | node, int, frame | `flow.attachFrame` of the values of the frame of the third argument, as the fields named by the scope of the immediate, to the value of the first argument matched from the integer second. The scope has a name for each slot of the frame. |
+| 53 | `SHAPECAPTURE` | node | node, int | `flow.shapeCapture` of the shape of the immediate for the value of the first argument matched from the integer second. |
+| 54 | `RUNHOT` | bool | – | `flow.runHot` of the run site of the immediate. |
+| 55 | `RUNBEGIN` | – | – | `flow.runBegin` of the walk of the immediate: its run site, whether its iterations have values and whether its records are keyed by the variables of the site's run key. It is also `flow.skipBegin` of a skip-run site, whose iterations have no values and whose records are keyed by the variables as `SKIPREPEAT` keys them; skip-run sites and run sites share one numbering. |
+| 56 | `RUNWALKED` | – | int | `flow.runWalked` of the run site of the immediate, for the walk that began at the integer argument. |
+| 57 | `SKIPVISIT` | – | – | `flow.skipVisit`. |
+| 58 | `SKIPHIT` | bool | – | `flow.skipHit`. |
+| 59 | `SKIPVALUE` | – | node | `flow.skipValue` of the argument. |
+| 60 | `SKIPEND` | – | – | `flow.skipEnd`. |
+| 61 | `SKIPKIDS` | vals | – | `flow.skipKids`. |
+| 62 | `SCANREACH` | int | int, int | `flow.scanReach` of the scan site of the immediate for the walk that began at the integer first argument and matched the integer second characters. |
+| 63 | `SCANEND` | – | int, int | `flow.scanEnd` of the scan site of the immediate, as `SCANREACH`. |
+| 64 | `SCANKIDS` | vals | int, int, int | `flow.scanKids` of the scan site of the immediate for the walk that began at the integer first argument, gathered its elements from the height of the integer second and matched the integer third characters. |
+| 65 | `PRED` | bool | – | `flow.pred` of a framed body: whether the predicate whose action expression is the immediate holds, evaluated in the current frame ([Action Code](#action-code)). |
+| 66 | `BIND` | bool | – | `flow.bind` of a framed body: binds the variable of the immediate to the value of its action expression, evaluated in the current frame ([Action Code](#action-code)), and the destination is whether the evaluation succeeded. The value is not checked: the compiler has proved it assignable to the declared type of the variable, and a variable holds any value, so a module that binds another cannot break memory safety. The rule's entry restores the variables when the call ends ([Body Evaluation](#body-evaluation)). |
+| 67 | `CUT` | bool | – | The destination is the cut flag of the rule call the body runs in (the register `flow.cut`), which the rule's entry clears on entry and restores when the call ends. |
+| 68 | `SETCUT` | – | bool | The cut flag of the rule call the body runs in is the boolean argument. |
+| 69 | `KEEP` | expids | expids | `flow.keep`: the expectations of the argument, kept beyond the scope that recorded them, as those of a failed `#recover` body are kept while its skip runs. |
+| 70 | `MAKEERROR` | error | int, expids | `flow.makeError`: the syntax error at the integer first argument with the expectations of the second. |
+| 71 | `APPENDERROR` | – | error | `flow.appendError`: appends the syntax error of the argument to the recovered errors. |
+| 72 | `NEWERRORNODE` | node | int, error | `flow.newErrorNode`: the error node of the syntax error of the second argument, from the integer first argument to the position: its text is the text of that range and its `message` field is the string form of the syntax error. |
+| 73 | `RECLEN` | int | – | `flow.recLen`: the number of recovered errors. |
+| 74 | `RESTORE` | – | int, int | `flow.restore`: the position is the integer first argument, and the recovered errors after the first integer second argument are dropped. |
+| 75 | `GUARDLIT` | bool | – | `flow.guardLitFails` for the guard of a literal of the immediate: the first character of the literal, whether it is case-folded, and the depth of calls the guard adds. It compares the character with the input at the position as the literal does, in bytes up to the first byte that differs. |
+| 76 | `JUMPTRUE` | – | bool | Continue at the target when the boolean argument is true. |
+| 77 | `MATCHCLASS` | rune, int, bool | – | `PEEK` into the destinations; if there is no character or it is not in the class of the immediate, `EXPECT` of the immediate's expectation at the position and continue at the target. |
+| 78 | `GUARDJUMP` | – | rune, bool | `GUARD` of the guard of the immediate for the arguments; if it fails, `EXPECT` of the immediate's expectation at the position and continue at the target. |
+| 79 | `GUARDLITJUMP` | – | – | `GUARDLIT` of the guard of the immediate; if it fails, `EXPECT` of the immediate's expectation at the position and continue at the target. |
+| 80 | `ASSERTJUMP` | – | – | `ATANCHOR` of the anchor of the immediate; if the position is not at it, `EXPECT` of the immediate's expectation at the position and continue at the target. |
+| 81 | `MATCHLITJUMP` | null, bool | – | `MATCHLIT` of the literal of the immediate into the destinations; continue at the target if it did not match. |
+| 82 | `CALLJUMP` | node, bool | – | `CALL` of the rule of the immediate into the destinations; continue at the target if the call failed. In the iterative model it suspends the body as `CALL` does. |
+| 83 | `STREAMON` | bool | – | `flow.streamOn`: whether the call of the rule of the immediate delivers the elements of its `#stream` repetition: the parse is a stream parse with a consumer, the rule is its start rule, and, if the rule is recursive, the call is its top call. |
+| 84 | `STREAMSTART` | – | – | `flow.streamStart`: the repetition that delivers the elements is about to run; the elements' values are allocated apart from those of the input before it. |
+| 85 | `EMITSTREAM` | – | node | `flow.emitStream`: the element of the argument, a node or the null value, is passed to the consumer (no longer fresh) and the input up to the position is committed, as `NEXT` with mode 2 does. |
+| 86 | `RESUMEON` | bool | – | `flow.resumeOn`: whether the repetitions resume their runs: the parse is a Document's, outside lookaheads and the evaluation of a skip expression. |
+| 87 | `RESUMESTART` | run | – | `flow.resumeStart`: starts the run of the repetition of the immediate at the position, with the record of the run that it takes over ([Reuse Model](../runtime/documents.md#reuse-model)); the destination is the run. |
+| 88 | `RESUMEMORE` | bool | run | `flow.resumeMore`: whether the run of the argument may take another element. |
+| 89 | `RESUMENEXT` | node, bool | run | `flow.resumeNext`: reuses the next element of the run of the argument that its record holds, replaying what evaluating it did; the destinations are its value and true, or the null value and false when the repetition evaluates its element instead. A reuse counts no unit and polls the budget controls. |
+| 90 | `RESUMEBEGIN` | – | run | `flow.resumeBegin`: starts evaluating an element of the run of the argument. |
+| 91 | `RESUMEEND` | – | run, bool, node | `flow.resumeEnd`: ends evaluating the element of the run of the first argument, with the success of the boolean second and the value of the third, and records the element if it matched. |
+| 92 | `RESUMEFINISH` | – | run | `flow.resumeFinish`: records the run of the argument of a repetition that matched. |
+| 93 | `MERGERENAMED` | – | int, expids | `flow.mergeRenamed` of the expectations of the second argument at the position of the first, each that is no message renamed to the expectation of the immediate (`@diagnostic`). |
+| 94 | `SCANREACHAT` | int | int, int | When the integer second argument, the count of a walk of the scan site of the immediate that began at the integer first argument, is the scan hot span of the parse, `SCANREACH`; otherwise the destination is the count. It stands for the test `count == ScanHotSpan` around `flow.scanReach`, with the span of the parse, which is `ScanHotSpan` (16) but in tests that lower it. |
+| 95 | `SCANENDAT` | – | int, int | When the integer second argument, the count of a value-free walk of the scan site of the immediate that began at the integer first argument, is at least the scan hot span of the parse, `SCANEND`; otherwise nothing. It stands for the test `ScanHotSpan-1 < count` around `flow.scanEnd`. |
+| 96 | `RETURNOK` | – | node | `RETURN` of the argument with success: what `CONST` of true into a register and `RETURN` of the argument and that register do. |
+| 97 | `RETURNFAIL` | – | – | `RETURN` of failure: what `CONST` of the null value and of false into two registers and `RETURN` of them do. |
+| 98 | `SCANCLASS` | rune, int, bool | – | A repetition of a character of the class of the immediate that keeps no value: `MATCHCLASS` of the immediate into the destinations, which ends the repetition with the character that is not in the class; otherwise `ADVANCE` of the character's size and again. It is the loop that steps (`STEP`) before each `MATCHCLASS`, a register of its own holding the position of the last step: every pass but the last moves past a character, so the step's check holds and the repetition ends. |
+| 99 | `SCANCLASSCOUNT` | rune, int, bool, int | int | `SCANCLASS` that counts: the fourth destination is the integer argument plus one for each character the repetition moved past, as `CONST` of 1 and `ADD` after each `ADVANCE` do. |
+| 100 | `SCANCLASSAT` | rune, int, bool, int | int, int | `SCANCLASSCOUNT` of the count in the second argument for a walk of the scan site of the immediate that began at the integer first argument: after each `ADD`, `SCANREACHAT` of the site sets the count. The immediate is the class test, as for `MATCHCLASS`, and the site. |
+| 101 | `MATCHCLASSNODE` | rune, int, bool, int, node | – | `MATCHCLASS` of the immediate into the first three destinations, continuing at the target if the character is not in the class; otherwise `POS` into the fourth destination, `ADVANCE` of the character's size, and `NEWTERMINAL` into the fifth of the fourth and of the `TEXT` from it. |
+| 102 | `MATCHLITNODE` | int, null, bool, node | – | `POS` into the first destination, then `MATCHLITJUMP` of the literal of the immediate into the second and third, continuing at the target if it did not match; otherwise `NEWTERMINAL` into the fourth of the first and of the `STR` of the immediate's string. |
+| 103 | `INSERTING` | bool | – | `flow.inserting`. |
+| 104 | `INSERTMISSING` | error, bool | expids | `flow.insertMissing` of the `#missing` site and literal text of the immediate with the expectations of the argument: the syntax error into the first destination and whether it inserted into the second. |
+| 105 | `NEWMISSINGNODE` | node | int, error | `flow.newMissingNode` at the integer first argument of the insertion whose error is the second, with the literal text of the immediate. |
+| 106 | `MISSINGSCOPE` | int | – | `flow.missingScope` of the expectation of the immediate: the label entered before into the destination. |
+| 107 | `MISSINGSCOPEEND` | – | int | `flow.missingScopeEnd` of the argument. |
+| 108 | `MISSINGLEN` | int | – | `flow.missingLen`. |
+| 109 | `RESETMISSING` | – | int | `flow.resetMissing` of the argument. |
+| 110 | `TRIVIAGUARD` | bool | – | `flow.triviaSkips` of the guard through trivia of the immediate: whether it skips its alternative into the destination. Only a parse that observes and memoizes no call and inserts no missing tokens takes it. |
+| 111 | `TRIVIAGUARDJUMP` | – | – | `TRIVIAGUARD` of the immediate, continuing at the target where it skips. |
 
 A destination of -1 discards the value.
+
+### Register Types
+
+A register holds, at each instruction, a value of one type: `int` (an integer: a position, a count, a length, an
+expectation label), `bool`, `rune` (a character), `node` (a value of the parse, or the null value), `text` (a string),
+`vals` (a list of values being gathered), `mark` (`flow.markState`), `expmark` (`flow.isolate`), `expids` (a list of
+expectations), `frame` (a capture frame), `error` (a syntax error) or `run` (a resumed run of a repetition). The null
+value has the type `null`: it is a value of every type but `int` and `bool`, the zero of that type (the null node, the
+empty list, the character 0). These types refine the grammar-code types of the Flow function: its values split into
+nodes and texts by the operations that make them.
+
+An instruction writes to each destination a value of the type the table gives it, and reads each argument as the type
+the table gives it, which a register of that type or of the null value matches. The table's `T` marks the polymorphic
+operations: `CONST` writes the type of its immediate, `bool`, `int` or `null`; `MOVE` writes the type its argument
+holds, which may be any; `EQ` and `NE` read two values of `int` or `rune` (which compare as integers), two of `bool`,
+or two of one of the types `node`, `text`, `frame`, `error` and `run`, where `null` matches any of them (texts compare
+by content, the others by identity); `LT` and `LE` read two values of `int` or `rune`.
+
+A body is well typed: on every path from its first instruction to an instruction, each register that the instruction
+reads holds a value its operation reads there. A path leaves in a register the type of the last instruction that
+wrote it, and where paths meet, the register holds the type they agree on; a type that may be null and `null` agree on
+that type, and any other two types leave the register holding no type, which no instruction may read. The paths are
+those of the cycles ([Flow Bodies](#flow-bodies)): an instruction continues at the next one unless it is `JUMP` or a
+return, and at its target if it has one, whatever the registers hold. A register may hold values of different types at
+different instructions. A runtime rejects a module with a body that is not well typed when it loads it
+([Load-Time Validation](#load-time-validation)), so that it may keep each register in storage of its type.
 
 An instruction named after an operation of the [Flow dialect](../flow-ir/operations.md) does what the operation does
 and counts the [compute units](../runtime/parsing.md#compute-units) that its contract names for a function lowered with
@@ -551,7 +577,7 @@ On load, a runtime checks the following and rejects the file if any check fails:
 - A named node type has no fields, and its underlying node type is a type text, parsed as the type of a cast is, of the form `node[T]`.
 - Action code satisfies the checks of [Action Code](#action-code).
 - The line and column of a cast are not negative. The type text of a cast parses as a field type naming only declared types, `error`, `missing`, `node[T]`, tuple types `(T, ...)`, `int`, `string`, `bool` and `nil`. These type texts are resolved types, which contain no `&` or `_|_`, and no `_` other than the argument of `node[_]`.
-- Every Flow body, a stream body among them, belongs to a rule of the rule table, or to a skip or a line of the Operators Rule table, and ends with `JUMP` or a return. Each of its instructions has a known operation with the registers, target and immediate the operation fixes; every register is within the frame (a destination may be -1), every target is an instruction of the body, no reachable instruction may read a register before the body writes it, no instruction may restore a state saved before an `EMITSTREAM` that has run since ([Flow Bodies](#flow-bodies)), every cycle of the instructions passes through a `STEP` whose register no other instruction of the cycle writes, or reuses the elements of a run it does not start ([Flow Bodies](#flow-bodies)), and the classes, expectations and rules of the immediates are in range (the character of a guard of a literal is a Unicode scalar value, not an upper-case ASCII letter when case-folded), with depths and binding levels not negative; a literal is a string of the string table, a `#missing` site is positive, an anchor is 0 to 3, a lookahead enters (1) or leaves (-1) with a site not below -1, and only on leaving says whether it matched, a scope is an entry of the scope table, and a capture slot is not negative and below the number of names of the scope of its rule or line (none for a skip) or of a scope of a `NEWFRAME` of the body, a run site is from 1 to the number of instructions of the module's Flow bodies, and a scan site from 1 to three times that number plus two, a resumed repetition of `RESUMESTART` is numbered from 1 with a least count not negative and a most count of -1 or not below the least, and an action expression or a variable is an entry of the action expression or variable table.
+- Every Flow body, a stream body among them, belongs to a rule of the rule table, or to a skip or a line of the Operators Rule table, and ends with `JUMP` or a return. Each of its instructions has a known operation with the registers, target and immediate the operation fixes; every register is within the frame (a destination may be -1), every target is an instruction of the body, no reachable instruction may read a register before the body writes it, the body is well typed ([Register Types](#register-types)), no instruction may restore a state saved before an `EMITSTREAM` that has run since ([Flow Bodies](#flow-bodies)), every cycle of the instructions passes through a `STEP` whose register no other instruction of the cycle writes, or reuses the elements of a run it does not start ([Flow Bodies](#flow-bodies)), and the classes, expectations and rules of the immediates are in range (the character of a guard of a literal is a Unicode scalar value, not an upper-case ASCII letter when case-folded), with depths and binding levels not negative; a literal is a string of the string table, a `#missing` site is positive, an anchor is 0 to 3, a lookahead enters (1) or leaves (-1) with a site not below -1, and only on leaving says whether it matched, a scope is an entry of the scope table, and a capture slot is not negative and below the number of names of the scope of its rule or line (none for a skip) or of a scope of a `NEWFRAME` of the body, a run site is from 1 to the number of instructions of the module's Flow bodies, and a scan site from 1 to three times that number plus two, a resumed repetition of `RESUMESTART` is numbered from 1 with a least count not negative and a most count of -1 or not below the least, and an action expression or a variable is an entry of the action expression or variable table.
 - Every rule on a cycle of calls is marked recursive (`Rec`), so that every unbounded nesting of calls counts against the nesting limit. The cycles are those of a graph that over-approximates the calls a run can make: a rule leads to the rules that the `CALL` and `CALLJUMP` instructions of its Flow body, of its stream body and of the Flow bodies of the lines and skip of its Operators Rule call. A rule is on a cycle when the graph leads from the rule back to it. A rule may be marked without being on a cycle.
 
-A runtime does not verify that registers hold what an instruction reads, and it trusts the mode as it trusts the module's types: it checks that the mode byte names a mode, not that the module is the one a compiler writes for that mode. A file whose mode does not match its module MAY return wrong results without an error, such as no value from a parse. Runtime errors caused by invalid code are reported as parse errors. A run of a Flow body ends ([Flow Bodies](#flow-bodies)), but the termination of action code is not guaranteed, so load files only from trusted sources.
+A runtime does not verify when it loads a module that the registers of action code hold what an instruction reads ([Action Code](#action-code)), and it trusts the mode as it trusts the module's types: it checks that the mode byte names a mode, not that the module is the one a compiler writes for that mode. A file whose mode does not match its module MAY return wrong results without an error, such as no value from a parse. Runtime errors caused by invalid code are reported as parse errors. A run of a Flow body ends ([Flow Bodies](#flow-bodies)), but the termination of action code is not guaranteed, so load files only from trusted sources.

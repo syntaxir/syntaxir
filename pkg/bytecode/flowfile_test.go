@@ -534,9 +534,9 @@ func TestFlowBodyDisassembly(t *testing.T) {
 }
 
 // TestSpecFlowOperations checks that the instruction table of Flow Bodies in spec/bytecode/README.md
-// gives each operation the code, name and numbers of registers of its shape: a module stores the
+// gives each operation the code, name and types of the registers of its shape: a module stores the
 // codes and reads as many registers as the shape says, so a change to either changes the file
-// format.
+// format, and the loader checks the types (Flow.Types).
 func TestSpecFlowOperations(t *testing.T) {
 	t.Parallel()
 	data, err := os.ReadFile("../../spec/bytecode/README.md")
@@ -548,17 +548,33 @@ func TestSpecFlowOperations(t *testing.T) {
 		t.Fatal("spec/bytecode/README.md has no Flow Bodies section")
 	}
 	sec, _, _ = strings.Cut(sec, "\n## ")
-	rows := regexp.MustCompile("(?m)^\\| (\\d+) \\| `([A-Z]+)` \\| (\\d+) \\| (\\d+) \\|").FindAllStringSubmatch(sec, -1)
+	rows := regexp.MustCompile("(?m)^\\| (\\d+) \\| `([A-Z]+)` \\| ([^|]+) \\| ([^|]+) \\|").FindAllStringSubmatch(sec, -1)
 	if len(rows) != len(bytecode.FlowShapes) {
 		t.Fatalf("the specification lists %d operations; the runtime has %d", len(rows), len(bytecode.FlowShapes))
 	}
+	// types returns the types of a shape as the table lists them; the polymorphic registers are T.
+	types := func(ts []bytecode.FlowType, n int, poly bool) string {
+		out := make([]string, n)
+		for i := range out {
+			out[i] = "T"
+			if i < len(ts) && (!poly || ts[i] == bytecode.FlowTBool) {
+				out[i] = ts[i].String()
+			}
+		}
+		if n == 0 {
+			return "–"
+		}
+		return strings.Join(out, ", ")
+	}
 	for _, r := range rows {
 		code, _ := strconv.Atoi(r[1])
-		d, _ := strconv.Atoi(r[3])
-		a, _ := strconv.Atoi(r[4])
 		s, ok := bytecode.FlowOp(code).Shape()
-		if !ok || s.Name != r[2] || s.Dst != d || s.Args != a {
-			t.Errorf("the specification has %s as code %d with %d destinations and %d arguments; the runtime has %+v", r[2], code, d, a, s)
+		if !ok || s.Name != r[2] {
+			t.Errorf("the specification has %s as code %d; the runtime has %+v", r[2], code, s)
+			continue
+		}
+		if d, a := types(s.DstTypes, s.Dst, s.Poly), types(s.ArgTypes, s.Args, s.Poly); r[3] != d || r[4] != a {
+			t.Errorf("the specification has %s with destinations %q and arguments %q; the runtime has %q and %q", r[2], r[3], r[4], d, a)
 		}
 	}
 }
