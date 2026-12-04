@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -107,8 +108,16 @@ func TestShortInputs(t *testing.T) {
 	}
 }
 
+// shortSamples is the number of parses that BenchmarkShort times one by one for its percentiles.
+const shortSamples = 10_000
+
 // BenchmarkShort parses the short inputs of every workload with the generated parser's entry points
-// and the standard library parser, steady state: the parser's pooled state is warm.
+// and the standard library parser, steady state: the parser's pooled state is warm. ns/op is the
+// mean of the benchmark loop. p50-ns/op and p99-ns/op are the median and the 99th percentile of
+// shortSamples further parses, each timed alone after the loop, so that the clock reads that they
+// need stay out of the mean. A single parse of a short input takes about as long as a few ticks of
+// the clock on some machines (about 42 ns per tick on Apple silicon), so the percentiles are
+// quantized to its resolution.
 func BenchmarkShort(b *testing.B) {
 	for _, w := range shortWorkloads() {
 		for _, s := range shortSizes {
@@ -125,6 +134,17 @@ func BenchmarkShort(b *testing.B) {
 							b.Fatal(err)
 						}
 					}
+					lat := make([]time.Duration, shortSamples)
+					for i := range lat {
+						start := time.Now()
+						if err := e.run(in); err != nil {
+							b.Fatal(err)
+						}
+						lat[i] = time.Since(start)
+					}
+					slices.Sort(lat)
+					b.ReportMetric(float64(percentile(lat, 50)), "p50-ns/op")
+					b.ReportMetric(float64(percentile(lat, 99)), "p99-ns/op")
 				})
 			}
 		}
