@@ -1,3 +1,3 @@
 board-fixture.json is a copy of board/testdata/board-fixture.json of github.com/syntaxir/bench at
-commit 0ebc9be2d374ac2807190a2f818ca74600e926e9, the version that site/go.mod requires. Copy it
+commit 900693da9f00daca120643bd634d62e30081c116, the version that site/go.mod requires. Copy it
 again from the required version when the requirement changes.

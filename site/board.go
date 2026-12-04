@@ -41,11 +41,6 @@ var hostileSections = []boardSection{
 	{"promise", "Promise", "What does SyntaxIR promise, and is it kept?", "What exactly is promised, and do the measurements agree?"},
 }
 
-// singleAbove is the longest parse of a hostile run that the timed rounds repeat: TimedLimit of the
-// package github.com/syntaxir/bench/freshproc, which the board does not state. A longer run, or one
-// that does not complete, is a single run.
-const singleAbove = "1 s"
-
 // boardPage is the data of a board page's template.
 type boardPage struct {
 	*boardView
@@ -54,9 +49,6 @@ type boardPage struct {
 	Sections   []boardSection
 	SectionMap map[string]boardSection
 }
-
-// SingleAbove is the longest parse of a hostile run that is timed, for the method and the glossary.
-func (boardPage) SingleAbove() string { return singleAbove }
 
 // The board's pages: their site paths, generated sources and titles.
 var boardPages = []struct {

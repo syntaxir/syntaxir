@@ -62,6 +62,9 @@ func (u unit) tickLabel(v float64) string {
 	return s + " " + u.Name
 }
 
+// compactDuration is a duration in the unit that suits it, without trailing zeros: "1 s".
+func compactDuration(ns float64) string { return unitNs.tickLabel(ns) }
+
 // compact is sig3 without the trailing zeros of a fraction: 1.00 → 1, 0.0100 → 0.01.
 func compact(x float64) string {
 	s := sig3(x)
