@@ -12,7 +12,7 @@ SyntaxIR's site shows one page of benchmark results today: the `RESULTS.md` of a
 backends of SyntaxIR compare with each other, not the questions that a reader choosing a parser asks: who is fastest
 for the output I need, does it stay fast as my files grow, what does a hostile input do to it, and what do I ship.
 
-This record proposes a **performance board**: two site pages, the board and the hostile-inputs page, whose sections
+This record specifies a **performance board**: two site pages, the board and the hostile-inputs page, whose sections
 are those questions, in that order, each answered first by a chart in absolute units and then by a table. It states:
 
 1. what the board shows and in what order: the pages, the sections as reader questions, the chart and the table of
@@ -415,17 +415,20 @@ flowchart LR
   and the SHA-256 of every other file of the commit. Publication refuses a capture that fails any check and writes
   nothing for it; it never rewrites the branch.
 - **Pin.** For the board, the main repository holds only the code that draws the pages and the pin. `pin` writes
-  `site/benchmarks.json`, which names the repository, the board commit and the SHA-256 of that commit's manifest,
+  `site/benchmarks.json`, which names the repository, the board commit by its full 40-digit hexadecimal SHA-1 and the
+  SHA-256 of that commit's manifest,
   copies the commit's `figures.json` to `site/figures.json`, the figures that the prose of the documents quotes, so
   that the site tests check every quote offline, and updates the quoted figures, in one commit. The copy is not a data
   source for the board. The main repository holds no measurement data. Publication can run `pin` against a SyntaxIR
   checkout in the same step, so that publishing a capture also prepares its pin commit, which is then reviewed and
   landed like any other commit of the main repository.
-- **Site build.** A build downloads the manifest of the pinned commit, checks it against the pinned digest, downloads
-  every file the manifest lists from that commit, checks each against the manifest's digest and `board.json` against
-  the schema version, fails on any mismatch rather than drawing unchecked data, and draws the pages at build time;
-  the Run section states the board commit, the manifest's digest and the measured commits. The pinned digest makes
-  the check independent of how the files are downloaded. A build with `-benchmarks=false`, for builds without network
+- **Site build.** A build downloads `manifest.json` of the pinned commit and checks it against the pinned digest. It
+  refuses a manifest that lists an absolute path, a path with a `..` element or the same path twice, or that lacks
+  `board.json`, `RESULTS.md` or `figures.json`. It then downloads from that commit exactly the paths the manifest
+  lists, and nothing it omits, checks each file against the manifest's digest and `board.json` against the schema
+  version, fails on any mismatch rather than drawing unchecked data, and draws the pages at build time; the Run
+  section states the board commit, the manifest's digest and the measured commits. The pinned digest makes the check
+  independent of how the files are downloaded. A build with `-benchmarks=false`, for builds without network
   access, draws the pages' frames with a link to the board. The site supports one schema version per commit.
 - **Reproduction.** Every view states the SyntaxIR commit, the harness commit and the command that reruns it: the
   harness with `-main` set to SyntaxIR's repository and `-head` to that commit, and the parts and grammars of the view.
@@ -449,20 +452,22 @@ The board's views are published in stages; each stage needs its own precondition
 
 | Stage | Views | Needs |
 |:--|:--|:--|
-| 1 | The first board, for SyntaxIR and, where an equivalent exists, the standard library: Run; the coverage matrix; the leaderboard of SyntaxIR's entrants, the standard library's reference rows and the existing wedge benchmarks (pigeon, participle on calculator, filter and JSON, typed values); scaling; the hostile-inputs page with the outcome of every run; latency (short input, first parse, Document edit); SyntaxIR's sizes; the promise section; method | A valid timed capture on the reference machine with every part of these views at one commit: size ladders for time and peak memory, the hostile corpus with outcome recording under the external caps, the latency parts, the deterministic part and the random-grammar check |
+| 1 | The first board, for SyntaxIR and, where an equivalent exists, the standard library: Run; the coverage matrix; the leaderboard of SyntaxIR's entrants, the standard library's reference rows and the existing wedge benchmarks (pigeon, participle on calculator, filter and JSON, typed values), as the existing harness measures them; scaling; the hostile-inputs page with the outcome of every run; latency (short input, first parse, Document edit); SyntaxIR's sizes; the promise section; method | A valid timed capture on the reference machine with every part of these views at one commit: size ladders for time and peak memory, the hostile corpus with outcome recording under the external caps, the latency parts, the deterministic part and the random-grammar check |
 | 2 | Comparison across board versions on the same reference machine | Two or more board versions of one machine class in a schema version that the site reads |
 | 3 | Every new result of another tool, on every view: other tools' sizes, pigeon and participle on the size ladders, the hostile corpus and latency, and new tools and grammars, among them tree-sitter and ANTLR in the syntax-tree class and tree-sitter's incremental reparse beside SyntaxIR's Documents | The cross-tool publication condition, equivalent grammars by Decision 6 |
 
 Until a stage is published, its frame shows the explicit marker of its state, so the page never implies that a missing
-tool or view does not exist: on the first board, every view lists the other tools of stage 3 as "not yet measured". The publication condition limits other tools' new results; it does not hold back
-SyntaxIR's own views, including those that show where SyntaxIR loses. The standard library is the reference SyntaxIR
-is measured against, not a competitor, so its rows go with SyntaxIR's.
+tool or view does not exist: on the first board, every view lists the results of stage 3 as "not yet measured". The
+publication condition limits other tools' new results; it does not hold back SyntaxIR's own views, including those
+that show where SyntaxIR loses. The standard library is the reference SyntaxIR is measured against, not a competitor,
+so its rows go with SyntaxIR's.
 
 The **cross-tool publication condition** is met when SyntaxIR's rows against the Go standard library meet their
 targets in the Credibility column of [Strategy](../../strategy.md), and the owner then gives an explicit go-ahead.
 
-The first board measures the existing wedge benchmarks again with the existing harness, since no wedge numbers are
-released yet; that is the extent of other tools' results before the publication condition.
+The first board includes the existing wedge benchmarks, measured again with the existing harness since no wedge numbers
+are released yet; that is the extent of other tools' results before the publication condition. Every new result of
+another tool waits for it.
 
 ### 11. Versioning and Retention
 
@@ -479,9 +484,11 @@ released yet; that is the extent of other tools' results before the publication 
   SyntaxIR release show the board version pinned at its release commit.
 - **Release boards.** For each SyntaxIR release, a board version measured at the release's code is pinned: the
   measured commit is the parent of the pin commit, which differs from it only by what `pin` writes, and the SyntaxIR
-  release is tagged on that pin commit. The board commit then carries a signed tag `results-<version>` in
-  syntaxir/bench, so a release's board is found by name. Until the SyntaxIR release is published, a later valid
-  capture of the same commit may be pinned instead, and the pin is then redone.
+  release is tagged on that pin commit. Until the SyntaxIR release is published, a later valid capture of the same
+  commit may be pinned instead, and the pin is then redone. When the release is published, the board commit it pins
+  gets a signed tag `board-<SyntaxIR version>` in syntaxir/bench (for example `board-v0.4.0`), so a release's board is
+  found by name; the tag is never moved. The `board-` prefix keeps these tags apart from the `results-vN` tags of the
+  earlier GitHub releases.
 - **Quoted figures.** The prose of the main repository quotes the figures of the pinned board version, the one the
   pages draw, so the pages, the results page and the quotes always state one capture.
 - `results-v1` and `results-v2`, the GitHub releases of `release`, predate the timed method and limits-on measurement
