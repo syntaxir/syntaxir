@@ -317,7 +317,10 @@ valid and invalid inputs (JSONTestSuite's parsing files; an RFC 4180 edge set of
 standard-library parser of the grammar and SyntaxIR's generated Go parser, and their accept and reject are compared
 per case. The cell is equivalent with that check as its evidence: the board publishes the corpus with its source,
 revision and licence, the count of cases decided alike, and every case decided differently, which the cell and the
-rows of those parsers show. A difference is shown, not hidden by dropping the cell. On Go, where no such corpus is
+rows of those parsers show. A difference is shown, not hidden by dropping the cell. Differences on cases that the
+language leaves to the implementation (JSONTestSuite's i_ files) keep the cell equivalent; a difference on a case
+that the corpus decides, one that must be accepted or must be rejected, fails the check, and the parser is then
+shown as a reference, unranked, with its differences. On Go, where no such corpus is
 at hand, the evidence is that go/parser accepts every workload input. A standard-library parser of a related
 language or of another output (encoding/xml's tokens; go/parser on arithmetic, which parses Go expressions) is in
 the state "reference": its rows are reference rows without a rank (Decision 5.4), and it is not an equivalent
