@@ -38,9 +38,9 @@ type workload struct {
 	grammar string                 // path of a grammar in examples/
 	input   func(scale int) string // input of 1/scale of the full size (benchmarks use 1)
 	// gen parses with the generated parser (in byte positions if bytes is set), and rec recognizes
-	// with it.
+	// with it under the options.
 	gen func(input string, bytes bool) error
-	rec func(input string) error
+	rec func(input string, opts ...sxirruntime.ParseOption) error
 	// run parses with the generated parser under the options and reports whether it returned a
 	// tree.
 	run func(input string, opts ...sxirruntime.ParseOption) (bool, error)
@@ -68,7 +68,7 @@ var workloads = []workload{
 			n, err := gjson.Parse(s, o...)
 			return n != nil, err
 		},
-		rec:     func(s string) error { return gjson.Recognize(s) },
+		rec:     func(s string, o ...sxirruntime.ParseOption) error { return gjson.Recognize(s, o...) },
 		ast:     func(s string) error { return genErr(gjson.ParseValue(s)) },
 		stdName: "encoding_json", std: func(s string) error {
 			var v any
@@ -87,7 +87,7 @@ var workloads = []workload{
 			n, err := gcsv.Parse(s, o...)
 			return n != nil, err
 		},
-		rec:     func(s string) error { return gcsv.Recognize(s) },
+		rec:     func(s string, o ...sxirruntime.ParseOption) error { return gcsv.Recognize(s, o...) },
 		ast:     func(s string) error { return genErr(gcsv.ParseValue(s)) },
 		stdName: "encoding_csv", std: func(s string) error {
 			r := csv.NewReader(strings.NewReader(s))
@@ -108,7 +108,7 @@ var workloads = []workload{
 			n, err := gxml.Parse(s, o...)
 			return n != nil, err
 		},
-		rec:     func(s string) error { return gxml.Recognize(s) },
+		rec:     func(s string, o ...sxirruntime.ParseOption) error { return gxml.Recognize(s, o...) },
 		ast:     func(s string) error { return genErr(gxml.ParseValue(s)) },
 		stdName: "encoding_xml", std: func(s string) error {
 			d := xml.NewDecoder(strings.NewReader(s))
@@ -133,7 +133,7 @@ var workloads = []workload{
 			n, err := gcalc.Parse(s, o...)
 			return n != nil, err
 		},
-		rec:     func(s string) error { return gcalc.Recognize(s) },
+		rec:     func(s string, o ...sxirruntime.ParseOption) error { return gcalc.Recognize(s, o...) },
 		ast:     func(s string) error { return genErr(gcalc.ParseValue(s)) },
 		stdName: "go_parser", std: func(s string) error { return genErr(parser.ParseExpr(s)) },
 	},
@@ -149,7 +149,7 @@ var workloads = []workload{
 			n, err := gcalclr.Parse(s, o...)
 			return n != nil, err
 		},
-		rec:     func(s string) error { return gcalclr.Recognize(s) },
+		rec:     func(s string, o ...sxirruntime.ParseOption) error { return gcalclr.Recognize(s, o...) },
 		ast:     func(s string) error { return genErr(gcalclr.ParseValue(s)) },
 		stdName: "go_parser", std: func(s string) error { return genErr(parser.ParseExpr(s)) },
 	},
@@ -165,7 +165,7 @@ var workloads = []workload{
 			n, err := gminilang.Parse(s, o...)
 			return n != nil, err
 		},
-		rec: func(s string) error { return gminilang.Recognize(s) },
+		rec: func(s string, o ...sxirruntime.ParseOption) error { return gminilang.Recognize(s, o...) },
 		ast: func(s string) error { return genErr(gminilang.ParseValue(s)) },
 	},
 	{
@@ -185,7 +185,7 @@ var workloads = []workload{
 			n, err := gminilang.Parse(s, o...)
 			return n != nil, err
 		},
-		rec: func(s string) error { return gminilang.Recognize(s) },
+		rec: func(s string, o ...sxirruntime.ParseOption) error { return gminilang.Recognize(s, o...) },
 		ast: func(s string) error {
 			if v, _ := gminilang.ParseValue(s); v == nil {
 				return io.ErrUnexpectedEOF
@@ -205,7 +205,7 @@ var workloads = []workload{
 			n, err := goutline.Parse(s, o...)
 			return n != nil, err
 		},
-		rec: func(s string) error { return goutline.Recognize(s) },
+		rec: func(s string, o ...sxirruntime.ParseOption) error { return goutline.Recognize(s, o...) },
 		ast: func(s string) error { return genErr(goutline.ParseValue(s)) },
 	},
 }
