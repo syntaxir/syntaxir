@@ -163,6 +163,9 @@ func decodeFlow(vm *Program, f *bytecode.Flow) *xflow {
 			x.target = xf.pcs[x.src.Target]
 		}
 	}
+	if fuseInstructions {
+		fuse(xf.code)
+	}
 	for b, n := range next {
 		if n > 0 {
 			xf.uses = append(xf.uses, bankUse{bank: uint8(b), n: int(n)})

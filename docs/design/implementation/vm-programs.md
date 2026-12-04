@@ -25,6 +25,11 @@ through trivia, the shape of a value), into a table of the program that the inst
 instruction asserts no type. The decoded instruction keeps the instruction of the module for its position in
 diagnostics. Jump targets are indexes of decoded instructions.
 
+**Fused instructions.** After decoding, the first instruction of a frequent run of two to four instructions becomes one
+operation that does the work of the whole run ([fused VM
+instructions](../../optimizations/mechanisms/G270-fused-vm-instructions.md)). The other instructions of the run stay in
+place, so a jump into the run runs them one by one, and the fused operation reads their operands and targets there.
+
 **Register access.** The interpreters read and write the slots of the banks without bounds checks ([unchecked VM
 register access](../../optimizations/mechanisms/G280-unchecked-vm-register-access.md)). The load keeps every register
 operand of a body within its frame and checks that a register holds the type that each instruction reads from it
