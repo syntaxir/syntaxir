@@ -56,8 +56,8 @@
 # off the slot meanwhile) and takes the lease at once. If it finds no slot it yields the turn, so that
 # the waiter behind it is not held up by a slot or a window, and keeps its place: it can be passed at
 # most three times for a busy slot. A long gate that holds the lease therefore leaves the slot to light
-# jobs, and a stream of lease waiters cannot starve the heavy job. The holder of both waits for nothing, and a waiter holds nothing,
-# so no job waits for a resource that another waits for (machine-load.md). When memory stopped the job,
+# jobs, and a stream of lease waiters cannot starve the heavy job. The holder of both waits for
+# nothing, and a waiter holds nothing, so no job waits for a resource that another waits for (machine-load.md). When memory stopped the job,
 # the reason is the last line of its output and the exit status is 76. The job keeps -p times GOMAXPROCS
 # within the CPU budget (SXIR_CPU_BUDGET, default the CPUs less 4) and runs its command at nice 10
 # (SXIR_CPU_NICE).
@@ -178,11 +178,12 @@ turn_pending() {
 }
 # claim_once takes a slot when one is free; it returns 1 when it must be retried. With norank set (a
 # heavy job at its turn) it neither waits behind the ranked waiters nor leaves the slot to a job at
-# its turn, and gate says afterwards whether a window or an exclusive job held the claim back.
+# its turn, and gate says afterwards why a claim failed: 1 a window or an exclusive job held it back,
+# 2 another claimer held the claim lock (no verdict on the slots), 0 otherwise (no slot was free).
 claim_once() {
   gate=0
   exec 9>> "$D/.lock"
-  try_flock || { exec 9>&-; return 1; }
+  try_flock || { exec 9>&-; gate=2; return 1; }
   # A measurement window or a first exclusive job holds every claim, ranked or not.
   if sxir_window_live || sxir_exclusive_first; then gate=1; exec 9>&-; return 1; fi
   # A heavy job whose turn for the lease has come claims the slot first (see turn_pending).
@@ -235,7 +236,7 @@ if mg_lease_needed; then
       norank=1
       for _ in 1 2 3; do
         if claim_once; then got=1; break; fi
-        [ "$gate" = 0 ] || break
+        [ "$gate" != 1 ] || break
         sleep 0.1
       done
       norank=
@@ -246,7 +247,8 @@ if mg_lease_needed; then
         fi
         rm -f "$mine/pid" "$mine.start"; rmdir "$mine" 2>/dev/null || true; mine=
       else
-        if [ "$gate" = 1 ]; then mg_lease_yield gate; else mg_lease_yield busy; fi
+        # Only a verdict on the slots counts: lock contention is retried at the next round, with no pass spent.
+        case "$gate" in 1) mg_lease_yield gate ;; 0) mg_lease_yield busy ;; esac
       fi
     else
       rm -f "$lw.turn"

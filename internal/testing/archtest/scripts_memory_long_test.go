@@ -159,7 +159,8 @@ func TestHeavySlotJobKeepsItsPlaceInTheLeaseOrder(t *testing.T) {
 	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
 	needTools(t)
 	state := t.TempDir()
-	env := append(heavyEnv(t, state), "BENCHLOCK_SHARED=3", "TESTSLOT_N=1")
+	// The holder and the three stream jobs all pass the class lock, so each of them can wait for the lease.
+	env := append(heavyEnv(t, state), "BENCHLOCK_SHARED=4", "TESTSLOT_N=1")
 	work, run := overlapWork(t)
 	hold := filepath.Join(run, "hold")
 	h := startHolder(t, env, work, run, hold)
