@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"maps"
 	"net/http"
@@ -234,6 +235,32 @@ func TestFetchBoardRefuses(t *testing.T) {
 				sizes[p] = boardFileLimit
 			}
 			c.declare(t, sizes)
+		}},
+		{"a rank for a framework that the board does not rank", "does not rank", func(t *testing.T, c *boardCommit) {
+			var b board.Board
+			if err := json.Unmarshal(c.files["board.json"], &b); err != nil {
+				t.Fatal(err)
+			}
+			ranked := false
+			for i := range b.Leaderboard {
+				for j, r := range b.Leaderboard[i].Rows {
+					if !ranked && strings.HasPrefix(r.Entrant, "pigeon/") {
+						one := 1
+						b.Leaderboard[i].Rows[j].Rank, b.Leaderboard[i].Rows[j].Unranked = &one, ""
+						b.Leaderboard[i].Rows[j].VersusFastest = "fastest"
+						ranked = true
+					}
+				}
+			}
+			if !ranked {
+				t.Fatal("the fixture has no pigeon row")
+			}
+			data, err := board.Encode(&b)
+			if err != nil {
+				t.Fatal(err)
+			}
+			c.files["board.json"] = data
+			c.remanifest(t, c.syntaxir, c.harness)
 		}},
 		{"a manifest of another capture", "manifest names", func(t *testing.T, c *boardCommit) {
 			c.remanifest(t, board.Commit{Repository: "https://github.com/syntaxir/syntaxir", Commit: strings.Repeat("1", 40)}, board.Commit{Repository: "https://github.com/syntaxir/bench", Commit: "89abcdef0123456789abcdef0123456789abcdef"})
