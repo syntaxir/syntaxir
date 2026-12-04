@@ -141,8 +141,28 @@ of chunks knows only at its end ([Default Limits](#default-limits)):
 A read error other than the end of the input ends the parse with that error
 when the parse needs the input after it; a source with a size that ends
 before `size` bytes fails with an error that wraps `io.ErrUnexpectedEOF`, and a
-negative size is an error. A reader parse keeps the input that it has read
-until it ends; the [memory limit](#memory-limit) counts it.
+negative size is an error.
+
+A reader parse, with a size or of chunks, may drop the input that it has read
+below a **commit point**: a position before which no evaluation of the parse
+reads the input again, which the compiler finds in the grammar and marks in the
+[bytecode](../bytecode/README.md#flow-bodies) under the [optimization
+setting](optimization-settings.md) `reader-commits`. The parse then holds a
+window of its input from the unit before its latest commit point, with what the
+anchors of the evaluations that may still reset below it keep. Commit points
+change only the memory that the parse holds: its outcome, values, ranges, texts,
+errors, compute units and the decisions of the other limits are those of the
+reader parse that keeps all the input it has read, and the [memory
+limit](#memory-limit) counts the input that the parse holds, so that it may
+admit a parse that the reader parse which keeps its input exceeds. Dropped input
+is visible only to observation: a trace source
+([Observability](observability.md)) answers the text of a range that starts
+below the window as empty, and its lines and columns stay exact, since an
+observed reader parse keeps the line starts of the input it drops. A module that
+reads, resets to, memoizes at or takes the text of a position below the window,
+other than what the anchors keep, which a module that the compiler wrote never
+does, ends the parse with the error of invalid bytecode. A parse that drops
+nothing keeps all the input that it has read until it ends.
 
 ## Results
 

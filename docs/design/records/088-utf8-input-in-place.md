@@ -702,8 +702,8 @@ no such switch exists. Per mechanism:
 | Text arena | Implementation design | A text that references a window which the parse drops is not a form of the same parser |
 | Paged positional tables | Optimization: setting `paged-memo` in generated Go and TypeScript, reference control `sxir_reference_flat_memo_slots` in the engines | Separable: dense slots keyed by offset are correct, and in a reader parse they free nothing. The embedded libraries leave out the other form at generation; the engines share one memo for every grammar, where a choice per parser would add an indirect call to each memo access |
 
-**Cost of commit sites on strings.** A string parse and a reader parse with a size run the same bodies as a reader
-of chunks, and no frame of theirs is committed, so every commit op they run does nothing. Two forms bound what they
+**Cost of commit sites on strings.** A string parse runs the same bodies as a reader parse, with a size or of chunks,
+and no frame of it is committed, so every commit op it runs does nothing. Two forms bound what they
 pay; the record chooses between them by measurement, as record 080 requires, and the default is the faster one on the
 string workloads that does not lose on readers:
 
@@ -712,8 +712,8 @@ string workloads that does not lose on readers:
   iteration of a commit site, and `MINREACHED`, `SCANHOT`, `ANCHOR` and `UNANCHOR` a branch on the same bit. A committed
   call passes the bit and costs a branch. Generated Go prints these as tests of a field of the parser, which the
   compiler keeps in a register in the loops it can.
-- **A program for readers of chunks.** The compiler lowers the bodies of the rules that can run in a committed frame
-  twice, with and without the ops, and only the entry points of a reader of chunks call the bodies with them. A string
+- **A program for reader parses.** The compiler lowers the bodies of the rules that can run in a committed frame
+  twice, with and without the ops, and only the entry points of a reader parse call the bodies with them. A string
   parse pays nothing at run time; the cost is the size of the duplicated bodies, with the outlined functions and the
   cold paths that are reachable from them (generated Go source and binary, and the Flow bodies of a bytecode module),
   which `size <parser> go-source` measures, and for the engines the module carries both sets.

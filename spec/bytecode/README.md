@@ -318,7 +318,7 @@ mark, a position, a number of recovered errors or a number of insertions (writte
 `MISSINGLEN`, or by a `MOVE`, `MARKPOS`, `ADD` or `SUB` of one). The rule holds whatever takes the path back, a choice, a loop or a recovery, and a runtime rejects a
 module that breaks it when it loads it ([Load-Time Validation](#load-time-validation)).
 
-A parse from a reader of chunks has commit points ([Reader Input](../runtime/parsing.md#reader-input)). The frame of
+A reader parse, with a size or of chunks, has commit points ([Reader Input](../runtime/parsing.md#reader-input)). The frame of
 its top call is committed, and a committed call, a `CALL`, `CALLJUMP`, `CALLIF` or `CALLJUMPIF` whose immediate is
 marked committed, runs its callee in a committed frame when the caller's frame is committed and its guard, if it has
 one, holds; its callee is a rule with a Flow body, not the expression of an Operators Rule. Every other frame, and
