@@ -72,7 +72,7 @@ func reachFrom(parser *Parser, document bool, plain func(table string, id int) b
 				return core.EnterWrapper
 			}
 			return core.EnterSlot
-		})
+		}, nil) // the TypeScript tables hold the values of text captures (lowerdata.Options.Node)
 	}
 	return l, nil
 }

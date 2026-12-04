@@ -87,6 +87,7 @@ or a suffix copy, and nothing else.
 | `flow.isolate` |  | expmark |  | Begins an expectation scope at the position and returns its mark. |
 | `flow.unisolate` | m expmark | int, expids |  | Ends the expectation scope m. Its results are the farthest failure inside it and its expectations. It charges nothing, as `exp.unisolate` (the [Exec operations](../exec-ir/operations.md)): each expectation was charged when it was recorded, and a merge of them charges each again. |
 | `flow.text` | start int | value |  | Returns the input from start to the position. |
+| `flow.textOf` | start int, end int | value |  | Returns the input from start to end, the range of a match of the parse. |
 | `flow.literalText` | start int | value | `chars` | Returns the text of the literal matched from start, which differs from the literal where it holds the replacement character. Where it differs it takes the input from start to the position, charged as flow.text charges it. |
 | `flow.str` |  | value | `chars` | Returns the string constant. |
 | `flow.newMatch` | start int, text value | value |  | Returns a match value from start to the position with the text. |

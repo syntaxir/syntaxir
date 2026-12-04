@@ -105,6 +105,9 @@ func (g *Generator) actionTarget(s *check.Scope, locals map[string]string) *Targ
 			case action.OpActionRead:
 				x := c.Imm.(action.Read)
 				return g.leaf(x.Name, x.Kind == action.ReadVar, s, locals)
+			case action.OpActionReadText:
+				// The argument of a text slot is the text of its range (flow.textOf), a string.
+				return g.caps[c.Imm.(action.Read).Name]
 			case action.OpActionName:
 				return strconv.Quote(c.Imm.(string))
 			case action.OpActionField:
@@ -195,7 +198,7 @@ func (g *Generator) actionTarget(s *check.Scope, locals map[string]string) *Targ
 		Name: actionConstName,
 		Pure: func(c *code.Call) bool {
 			switch c.Callee {
-			case action.OpActionConst, action.OpActionName, action.OpActionField, action.OpActionFromStr, "val.fromBool",
+			case action.OpActionConst, action.OpActionName, action.OpActionField, action.OpActionFromStr, "val.fromBool", action.OpActionReadText,
 				"val.unbox", "seq.len", action.OpActionOperand, action.OpActionTextIn:
 				return true
 			}

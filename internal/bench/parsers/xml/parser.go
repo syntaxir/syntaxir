@@ -14623,12 +14623,12 @@ func u55(p *rt.TParser) (any, bool) {
 }
 
 func i55(p *rt.TParser) (any, bool) {
-	var start, x5, x6, x8, x14, x29 int
-	var v, k1, v3, k4, k9, v12, v13, k15, x16, k17, x18, v25, v27 any
+	var start, x5, x6, x8, x14, x17, x18, x19, x20, x28, x30 int
+	var v, k1, v3, k4, k9, v12, v13, k15, x16, v27 any
 	var c *rt.TActCtx
 	var ok bool
-	var x28 rt.ExpMark
-	var x30 []rt.ExpID
+	var x29 rt.ExpMark
+	var x31 []rt.ExpID
 	start = p.Pos
 	p.Enter()
 	if p.Pos < len(p.In) && p.In[p.Pos] == 60 {
@@ -14671,86 +14671,87 @@ func i55(p *rt.TParser) (any, bool) {
 	}
 	x14 = p.Pos
 	x16 = k15
-	x18 = k17
+	x19 = x17
+	x20 = x18
 	if !p.HasCharOrdinary(47, false) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 70)
-		goto L20
+		goto L22
 	}
 	if p.Pos+2 <= len(p.In) && p.In[p.Pos] == 47 && p.In[p.Pos+1] == 62 {
 		p.Pos += 2
 		p.Units += 2
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit115, "/>", 70, false); !ok {
-		goto L21
+		goto L23
 	}
-	goto L19
-L21:
+	goto L21
+L23:
 	p.Pos = x14
 	k15 = x16
-	k17 = x18
-L20:
+	x17 = x19
+	x18 = x20
+L22:
 	if !p.HasCharOrdinary(62, false) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 28)
-		goto L22
+		goto L24
 	}
 	if p.Pos < len(p.In) && p.In[p.Pos] == 62 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit31, ">", 28, false); !ok {
-		goto L23
+		goto L25
 	}
-	if v25, ok = s60(p); !ok {
-		goto L23
+	if v27, ok = s60(p); !ok {
+		goto L25
 	}
-	k15 = v25
+	k15 = v27
 	if p.Pos+2 <= len(p.In) && p.In[p.Pos] == 60 && p.In[p.Pos+1] == 47 {
 		p.Pos += 2
 		p.Units += 2
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit116, "</", 71, false); !ok {
-		goto L23
+		goto L25
 	}
-	if v27, ok = s69(p); !ok {
-		goto L23
+	x28 = p.Pos
+	if _, ok = s77(p); !ok {
+		goto L25
 	}
-	k17 = v27
-	x28 = p.Isolate(p.Pos)
+	x17 = x28
+	x18 = p.Pos
+	x29 = p.Isolate(p.Pos)
 	if !p.Predicate(func(c *rt.TActCtx) (any, any) {
-		ts1, tf1 := c.P.ActionText(k17)
+		ts1, tf1 := c.P.ActionText(k1)
 		if tf1 != nil {
 			return nil, tf1
 		}
-		ts2, tf2 := c.P.ActionText(k1)
-		if tf2 != nil {
-			return nil, tf2
-		}
-		return any(c.P.TextEqualLogical(ts1, ts2)), nil
+		return any(c.P.TextEqualLogical(p.Text(x17, x18), ts1)), nil
 	}) {
-		goto L31
+		goto L32
 	}
-	x29, x30 = p.Unisolate(x28)
-	p.MergeExpected(x29, x30)
-	goto L32
-L31:
-	x29, x30 = p.Unisolate(x28)
-	p.Expect(x29, rt.MsgBit|72)
-	goto L23
+	x30, x31 = p.Unisolate(x29)
+	p.MergeExpected(x30, x31)
+	goto L33
 L32:
+	x30, x31 = p.Unisolate(x29)
+	p.Expect(x30, rt.MsgBit|72)
+	goto L25
+L33:
 	if _, ok = s74(p); !ok {
-		goto L23
+		goto L25
 	}
 	if p.Pos < len(p.In) && p.In[p.Pos] == 62 {
 		p.Pos++
 		p.Units += 1
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit31, ">", 28, false); !ok {
-		goto L23
+		goto L25
 	}
-	goto L19
-L23:
+	goto L21
+L25:
 	p.Pos = x14
 	k15 = x16
-	k17 = x18
-L22:
+	x17 = x19
+	x18 = x20
+L24:
 	goto fail
-L19:
+L21:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "element"
 	{

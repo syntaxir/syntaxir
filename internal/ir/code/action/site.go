@@ -58,10 +58,12 @@ type Site struct {
 }
 
 // Membership is the fact of an action expression text($x) == "a" || ...: the read of the capture or
-// local and the distinct literals, in the order written.
+// local and the distinct literals, in the order written. Text says that the capture sets a text slot,
+// whose text action.readText reads.
 type Membership struct {
 	Read Read
 	Lits []string
+	Text bool
 }
 
 // StructLit is the fact of a struct literal that the lowering made of its fields: the local that

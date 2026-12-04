@@ -205,10 +205,19 @@ func CheckCanonical(g, normalized *ast.Grammar, starts []string, defaultStart st
 		w.compileRule(r)
 	}
 	// Value-free twins can be assembled the same way if the original rules have no errors. New twins
-	// may be added during assembly.
-	for i := 0; i < len(prog.Twins) && len(c.errs) == 0; i++ {
-		control.Poll()
-		w.compileRule(prog.Twins[i])
+	// may be added during assembly. The twins that only text captures call come after all the others,
+	// so that they renumber none of them.
+	i := 0
+	compileTwins := func() {
+		for ; i < len(prog.Twins) && len(c.errs) == 0; i++ {
+			control.Poll()
+			w.compileRule(prog.Twins[i])
+		}
+	}
+	compileTwins()
+	if len(c.errs) == 0 {
+		c.markTextCaptures(control)
+		compileTwins()
 	}
 	control.Check()
 	if len(c.errs) > 0 {

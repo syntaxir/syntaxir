@@ -76,7 +76,7 @@ rule	126	scope=1:0c7b38256d
 rule	128	guard=2:d226f55ba0
 rule	130	guard=5:cd6bde0036
 rule	131	guard=2:783f99755c
-rule	132	guard=10:85eb114e88
+rule	132	guard=10:6fdcad48a2
 rule	133	guard=2:e796f21e1b
 rule	136	guard=5:4f79cd57bc
 rule	140	guard=2:b87f03a4d5
@@ -352,6 +352,8 @@ rule	572	guard=6:656d8c698a scan=2:ea88026603
 rule	573	guard=4:331095b182
 rule	574	guard=4:79faef46c0
 rule	575	guard=3:cced38b29f
+rule	576	guard=6:d944e03211
+rule	577	guard=10:44a3916b1f
 grammar	lean observable,controlled document	"grammars/typescript"
 rule	0	guard=2:326a16ed75
 rule	1	scope=1:3de35417b9
@@ -702,3 +704,5 @@ rule	572	guard=6:656d8c698a scan=2:ea88026603
 rule	573	guard=4:331095b182
 rule	574	guard=4:79faef46c0
 rule	575	guard=3:cced38b29f
+rule	576	guard=6:d944e03211
+rule	577	guard=10:b632a63a37

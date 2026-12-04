@@ -77,6 +77,7 @@ A backend cell is `✓` where the mechanism acts on every parser of the backend,
 | [M170](mechanisms/M170-placeholder-expectation-advance.md) | Placeholder Expectation Advance | Failures past the farthest position in parses without expectations | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | `sxir_reference_expect_advance` (reference) |
 | [M180](mechanisms/M180-direct-left-recursion-steps.md) | Direct Left-Recursion Steps | Step rules of a left-recursion leader whose body is a choice | Partial | Partial | Partial | Partial | Partial | Partial | Partial | `direct-left-calls` |
 | [M190](mechanisms/M190-operator-terminals-built-on-application.md) | Operator Terminals Built on Application | Span-valued operator lines of an Operators Rule that builds values | Partial | Partial | Partial | Partial | — | Partial | Partial | `operator-terminals` |
+| [M200](mechanisms/M200-text-captures.md) | Text Captures | Captures read only as text that call a span-valued rule, outside Documents | — | — | — | — | — | Partial | — | `text-captures` |
 | [R030](mechanisms/R030-sparse-seen-position-storage.md) | Sparse Seen-Position Storage | Seen positions of deferred memoization | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | `sparse-memo`, `sxir_reference_sparse_memo` (reference) |
 | [R060](mechanisms/R060-chunked-document-input.md) | Chunked Document Input | Document text | ✓ | ✓ | ✓ | Partial | — | Partial | — | `sxir_reference_document_pieces` (reference) |
 | [R070](mechanisms/R070-document-memo-edits.md) | Document Memo Edits | Document memo edits of the engine | ✓ | ✓ | ✓ | — | — | — | — | none yet |
@@ -115,6 +116,7 @@ The settings are the same-source controls of the optimizations: the flags of `-o
 | `ts-merged-records` | G240 | exec pass | adopted (speed, memory, size) | TypeScript | [143](logs/143-compact-typescript-exec-forms.md) |
 | `ts-tested-inits` | G240 | exec pass | adopted (speed, memory, size) | TypeScript | [143](logs/143-compact-typescript-exec-forms.md) |
 | `class-forms` | M020 | backend | adopted (speed, memory, size) | closure | [156](logs/156-the-class-forms-setting.md) |
+| `text-captures` | M200 | backend | adopted (speed, memory, size) | typed Go | [173](logs/173-the-text-captures-setting.md) |
 | `typed-direct-rules` | A060 | backend | adopted (speed, memory, size) | typed Go | [160](logs/160-the-typed-direct-rules-setting.md) |
 | `direct-reads` | M080 | printer | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go | [152](logs/152-the-direct-reads-setting.md) |
 | `literal-sharing` | G130 | printer | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go | [136](logs/136-measured-effect-of-the-generation-flags.md) |

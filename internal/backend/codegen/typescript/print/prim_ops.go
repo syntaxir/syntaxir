@@ -365,6 +365,10 @@ func (p *tsPrimPrinter) expr(c *code.Call, args func() []string) string {
 		// that stands for invalid input.
 		p.read(c.Args...)
 		return fmt.Sprintf("p.text(%s, p.pos)", args()[0])
+	case prim.OpTextOf:
+		p.read(c.Args...)
+		a := args()
+		return fmt.Sprintf("p.text(%s, %s)", a[0], a[1])
 	case prim.OpStr:
 		return TsString(string(c.Imm.(prim.Chars)))
 	case prim.OpNewTerminalNode:

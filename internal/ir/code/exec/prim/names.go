@@ -82,6 +82,7 @@ const (
 	OpIsolate         = "runtime.isolate"
 	OpUnisolate       = "runtime.unisolate"
 	OpText            = "runtime.text"
+	OpTextOf          = "runtime.textOf"
 	OpLiteralText     = "runtime.literalText"
 	OpStr             = "runtime.str"
 	OpNewMatch        = "runtime.newMatch"
@@ -192,6 +193,7 @@ var imms = map[string]reflect.Type{
 	OpIsolate:         nil,
 	OpUnisolate:       nil,
 	OpText:            nil,
+	OpTextOf:          nil,
 	OpLiteralText:     reflect.TypeFor[Chars](),
 	OpStr:             reflect.TypeFor[Chars](),
 	OpNewMatch:        nil,

@@ -197,6 +197,8 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 		return fmt.Sprintf("p.Unisolate(%s)", args[0])
 	case prim.OpText:
 		return fmt.Sprintf("p.Text(%s, p.Pos)", args[0])
+	case prim.OpTextOf:
+		return fmt.Sprintf("p.Text(%s, %s)", args[0], args[1])
 	case prim.OpLiteralText:
 		return fmt.Sprintf("p.LiteralText(%s, %q)", args[0], string(c.Imm.(prim.Chars)))
 	case prim.OpStr:

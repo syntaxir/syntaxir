@@ -59,6 +59,10 @@ type Options struct {
 	// that each stands for (ir.Capture.Project). A call map($x, (e) => e.$f) of a projected capture
 	// x whose elements stand for f takes the elements of x as they are (action.copyList).
 	Proj map[string]string
+	// Texts are the text slots of the rule of the action expression (ir.Slot.Text) in a table whose
+	// functions hold the range of their matches (lowerdata.Options.TextCaptures), by name: text($x)
+	// of one reads the text of its range (action.readText).
+	Texts map[string]bool
 	// Control, if not nil, is polled once for each action expression lowered (cancel.Control.Poll).
 	Control *cancel.Control
 	// Fuse, if not nil, decides whether the k-th concat call that can be fused, counted from 0 in the
@@ -95,10 +99,10 @@ func lowerFunc(m *code.Module, name string, t ir.ActionExpr, o Options) (*code.F
 		return nil, nil, fmt.Errorf("lower: an action expression that the front end does not build: %s", ir.ActionExprString(t))
 	}
 	datum, failT := code.THandle(exec.Datum), code.THandle(action.Fail)
-	l := &actionLowerer{m: m, visits: o.Visits, proj: o.Proj, control: o.Control, fuse: o.Fuse, params: map[*ir.Lambda][]code.Expr{}}
+	l := &actionLowerer{m: m, visits: o.Visits, proj: o.Proj, texts: o.Texts, control: o.Control, fuse: o.Fuse, params: map[*ir.Lambda][]code.Expr{}}
 	fn := m.AddFunc(name, []code.Param{code.P(CtxParam, code.THandle(action.Act))}, []code.Type{datum, failT}, nil, func(b *code.Builder) {
 		if x, lits, ok := textMembership(t); ok {
-			l.membership = &action.Membership{Read: readOf(x), Lits: lits}
+			l.membership = &action.Membership{Read: readOf(x), Lits: lits, Text: l.textSlot(x)}
 		}
 		b.Return(l.value(b, t), code.Null(failT))
 	})
@@ -259,6 +263,8 @@ type actionLowerer struct {
 	n      int
 	visits bool
 	proj   map[string]string
+	// texts is Options.Texts.
+	texts map[string]bool
 	// control is Options.Control.
 	control *cancel.Control
 	// fuse is Options.Fuse, and concats the number of concat calls that can be fused that the lowering
@@ -340,8 +346,8 @@ func (l *actionLowerer) value(b *code.Builder, t ir.ActionExpr) code.Expr {
 			if lx, ok := textArg(t.L); ok {
 				if rx, ok := textArg(t.R); ok {
 					// Two texts compare as strings, without making a value of either.
-					ls := l.fallible(b, "ts", code.C("text", l.value(b, lx)))
-					rs := l.fallible(b, "ts", code.C("text", l.value(b, rx)))
+					ls := l.text(b, lx)
+					rs := l.text(b, rx)
 					var eq code.Expr = code.C(action.OpActionTextEqual, ls, rs)
 					if t.Op == "!=" {
 						eq = code.Not(eq)
@@ -409,11 +415,11 @@ func (l *actionLowerer) value(b *code.Builder, t ir.ActionExpr) code.Expr {
 			})
 			return code.L(acc)
 		}
-		x := l.value(b, t.Args[0])
-		if t.Func == "len" {
-			return l.fallible(b, "tv", code.C("length", x))
+		if t.Func == "text" {
+			return code.C(action.OpActionFromStr, l.text(b, t.Args[0]))
 		}
-		return code.C(action.OpActionFromStr, l.fallible(b, "ts", code.C("text", x)))
+		x := l.value(b, t.Args[0])
+		return l.fallible(b, "tv", code.C("length", x))
 	case *ir.Convert:
 		x := l.value(b, t.X)
 		return l.fallible(b, "tv", code.C("convert", imm(action.OpActionNodeType, t.NodeType), x))
@@ -592,6 +598,21 @@ func (l *actionLowerer) call(b *code.Builder, f *ir.Lambda, args ...code.Expr) c
 	v := b.Let(l.local("tv"), body)
 	delete(l.params, f)
 	return v
+}
+
+// text returns the text of the value of t, as text(t) takes it: the text of the range of a text slot
+// (action.readText), or the text of the value.
+func (l *actionLowerer) text(b *code.Builder, t ir.ActionExpr) code.Expr {
+	if l.textSlot(t) {
+		return imm(action.OpActionReadText, readOf(t))
+	}
+	return l.fallible(b, "ts", code.C("text", l.value(b, t)))
+}
+
+// textSlot reports whether t reads a text slot (Options.Texts).
+func (l *actionLowerer) textSlot(t ir.ActionExpr) bool {
+	s, ok := t.(*ir.SlotRef)
+	return ok && l.texts[s.Name]
 }
 
 // projected reports whether the map call t is map($x, (e) => e.$f) of a projected capture x (Proj)

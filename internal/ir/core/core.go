@@ -104,6 +104,11 @@ type Slot struct {
 	// Type is the checked type of the captured value, or nil if the capture has no value type
 	// (a capture that never builds one, as in a value-free twin).
 	Type Type
+	// Text marks a text slot of a rule's own scope: every capture that sets it is a text capture
+	// (Capture.Text), so that a function may hold the range of the match in the slot, which the rule's
+	// actions and predicates read only as its text. It is a fact of the program, which no setting
+	// changes; the backend chooses the text slots that its functions hold as ranges.
+	Text bool
 }
 
 // SlotNames returns the names of the slots, in order.

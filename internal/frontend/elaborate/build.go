@@ -234,6 +234,10 @@ type coreBuilder struct {
 	// scoped is the number of the repetitions of the current rule with a scope of its own built so
 	// far, which numbers their sites (ScopeSite).
 	scoped int
+	// texts holds the text captures of each name of the current rule (textCapture), which the end of
+	// the rule decides (textSlots); a name in textOff has a capture that cannot be one.
+	texts   map[string][]*core.Capture
+	textOff map[string]bool
 	// missing numbers the #missing attributes (core.Missing.Site).
 	missing map[*ast.Attribute]int
 	// streaming reports that the repetition being built delivers stream elements (core.Stream).
@@ -334,6 +338,42 @@ func (s *coreScope) lookup(name string) (int, bool) {
 	return 0, false
 }
 
+// textCapture marks the capture n built from e a text capture (core.Capture.Text) if the rule being
+// built has e among its text captures and the value of n is not wanted; textSlots decides it with
+// the other captures of its name.
+func (b *coreBuilder) textCapture(n *core.Capture, e *ast.Capture, build bool) {
+	if !b.cur.TextCaptures[e] {
+		return
+	}
+	c, ok := n.Body.(*core.Call)
+	if !ok || b.in.Rules[c.Rule].Twin == nil || build {
+		b.textOff[e.Name] = true
+		return
+	}
+	n.Text, n.Twin = true, b.in.Rules[c.Rule].Twin.ID
+	b.texts[e.Name] = append(b.texts[e.Name], n)
+}
+
+// textSlots decides the text captures of the current rule by name, whose slots of the scope slots of
+// the rule they set: the captures of a name all of whose captures are text captures stay text captures
+// and their slot is a text slot (core.Slot.Text); the others build their nodes. Whether a function
+// holds a text slot as a range is the backend's choice (lowerdata.Options.TextSlot).
+func (b *coreBuilder) textSlots(slots []core.Slot) {
+	for i := range slots {
+		caps := b.texts[slots[i].Name]
+		if len(caps) == 0 {
+			continue
+		}
+		if !b.textOff[slots[i].Name] {
+			slots[i].Text = true
+			continue
+		}
+		for _, n := range caps {
+			n.Text, n.Twin = false, 0
+		}
+	}
+}
+
 // allows reports whether the site of the optimization named param gets it (Decide).
 func (b *coreBuilder) allows(param string, site any) bool {
 	return b.decide == nil || b.decide(param, site)
@@ -351,7 +391,7 @@ func (b *coreBuilder) freshFrame(names []string, part string) bool {
 func (b *coreBuilder) valueFree(r *Rule) bool { return r.ValueUnused }
 
 func (b *coreBuilder) rule(r *Rule) (*core.Rule, error) {
-	b.cur, b.scoped = r, 0
+	b.cur, b.scoped, b.texts, b.textOff = r, 0, map[string][]*core.Capture{}, map[string]bool{}
 	lean := b.valueFree(r)
 	cr := &core.Rule{ID: r.ID, Name: r.Name, Where: r.WhereName(), Want: !lean}
 	if b.rec != nil && !r.Novalue {
@@ -420,6 +460,7 @@ func (b *coreBuilder) rule(r *Rule) (*core.Rule, error) {
 		cr.Finish.Kind = core.FinishScope
 	}
 	cr.Scope = s.slots()
+	b.textSlots(cr.Scope)
 	cr.FreshFrame = !plain && b.freshFrame(s.names, "")
 	return cr, nil
 }
@@ -699,6 +740,7 @@ func (b *coreBuilder) node(e ast.Expr, s *coreScope, build bool) (core.Node, err
 				return nil, err
 			}
 			n.Body = x
+			b.textCapture(n, e, build)
 		}
 		return b.set(n, e, build), nil
 	case *ast.Cut:

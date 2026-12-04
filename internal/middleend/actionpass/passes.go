@@ -58,12 +58,19 @@ var TextDispatch = pipe.New(pipe.Def[Unit, Unit]{
 		dispatch := code.Stmts(f, func(b *code.Builder) {
 			b.If(code.C(action.OpActionUncontrolled), func(b *code.Builder) {
 				k := nm.Next()
-				r := b.LetN([]string{action.LocalName("ts", k), action.LocalName("tf", k)},
-					code.C("text", &code.Call{Callee: action.OpActionRead, Imm: x.Read}))
-				b.If(code.Bin("!=", r[1], code.Null(failT)), func(b *code.Builder) {
-					b.Return(code.Null(code.THandle(exec.Datum)), r[1])
-				})
-				var in code.Expr = &code.Call{Callee: action.OpActionTextIn, Args: []code.Expr{r[0]}, Imm: x.Lits}
+				var text code.Expr
+				if x.Text {
+					// The text of a text slot is the input of its range, which no read fails.
+					text = b.Let(action.LocalName("ts", k), &code.Call{Callee: action.OpActionReadText, Imm: x.Read})
+				} else {
+					r := b.LetN([]string{action.LocalName("ts", k), action.LocalName("tf", k)},
+						code.C("text", &code.Call{Callee: action.OpActionRead, Imm: x.Read}))
+					b.If(code.Bin("!=", r[1], code.Null(failT)), func(b *code.Builder) {
+						b.Return(code.Null(code.THandle(exec.Datum)), r[1])
+					})
+					text = r[0]
+				}
+				var in code.Expr = &code.Call{Callee: action.OpActionTextIn, Args: []code.Expr{text}, Imm: x.Lits}
 				if len(x.Lits) > 1 {
 					// A target may print the binding as one switch; one literal stays an equality.
 					in = b.Let(action.LocalName("tin", nm.Next()), in)

@@ -128,6 +128,22 @@ type Options struct {
 	// the next character cannot begin it, making what its Guard says. Every other alternative is tried.
 	// Empty, no alternative is guarded.
 	Guarded map[*core.Alt]Guard
+	// Texts holds the text slots of the rules of the module that the backend chose to hold as ranges
+	// (TextSlot). Empty, every text capture builds the value of its rule.
+	Texts map[TextSlot]bool
+}
+
+// TextSlot is a text slot (core.Slot.Text) of a rule of a module: the rule's ID and the index of the
+// slot in the rule's scope.
+type TextSlot struct{ Rule, Slot int }
+
+// TextSlot reports whether the function of the rule lowered with the options holds the text slot slot
+// of the rule as the range of its match, calling the value-free twin of the rule of each capture that
+// sets it (core.Capture.Twin): a slot that the backend chose (Texts), in a typed function (not Node,
+// whose runtime holds nodes in its slots) of an ordinary parse. A Document parse memoizes the rule and
+// not its twin, and an observed or traced one reports the calls it makes, so those call the rule.
+func (o Options) TextSlot(rule, slot int) bool {
+	return o.Texts[TextSlot{rule, slot}] && !o.Node && !o.Document && !o.Traced && !o.Observe
 }
 
 // Guard is what the skip of an alternative that keeps its guard makes (Options.Guarded).

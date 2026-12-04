@@ -998,6 +998,7 @@ scan	3	1
 scan	4	2
 grammar	lean,logical,controlled document	"nested captured repetitions"
 scan	4	1
+scan	5	1
 scope	1	4	r
 scope	2	5	c
 grammar	lean,logical	"nested left recursion"
@@ -1197,6 +1198,7 @@ scan	1	1
 scope	0	3	b
 grammar	lean,logical,controlled document	"recognizer action over a projected repetition"
 scan	5	1
+scan	7	1
 scope	2	7	a
 grammar	lean,logical,controlled document	"records"
 scan	2	4

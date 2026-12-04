@@ -638,8 +638,35 @@ hold:
 
 The value of `x` is then the list of the values that `f` takes in the
 elements, which is what the calls of `map` return, and the element builds no
-value of its own. Which of the two a call evaluates therefore depends only on
-the constructs around the call, on the action of its rule or of its operand
+value of its own.
+
+A **text capture** is a capture `x:a` of a call of a rule `a`, without a level
+restriction, in the body of a rule that has an action, is neither an Operators
+Rule nor a left-recursion leader and has no `#recover`, in a grammar without
+`#stream`, when all of these hold:
+
+- The capture is reached from the body through sequences, choices, optionals,
+  parentheses, positive lookaheads and expressions whose only attributes are
+  `@error`, `@diagnostic` and `#ignorecase`.
+- The action and the predicates of the rule outside its inline actions read
+  `$x` only as the argument of calls `text($x)`, every capture named `x` in the
+  rule is a text capture, and the expression around the capture does not use
+  its value.
+- The rule `a` has a twin, is not memoized in an ordinary parse (the first
+  exception below), is not a leader, has no `#missing` in its body or in a rule
+  that it reaches, has no declared type or a named type of `node[string]`, and
+  its body is a literal, a class, `.`, an `#atomic` without a capture, a choice
+  of such expressions, or such an expression with `#ignorecase`.
+
+The value of `a` is then a string node of exactly its match, whose text is
+the input of the match's range. In an ordinary parse that is not observed, the
+call of a text capture may evaluate the twin of `a` instead of `a`: the
+capture then holds the range of the match, whose input `text` returns as it
+returns the text of the node, and its twin makes the same calls, compute units and
+expectations as `a`, which neither parse memoizes. The setting
+`text-captures` of the typed Go backend decides it; a parse of a Document and
+an observed parse evaluate `a`. Apart from text captures, which of the two a call evaluates depends only
+on the constructs around the call, on the action of its rule or of its operand
 line, and on which of the two the body is evaluated for, and no optimization
 setting changes it. A rule and
 its value-free twin count as two rules, with memo entries of their own: an entry

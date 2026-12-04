@@ -21,6 +21,7 @@ const Operand = "Operand"
 const (
 	OpActionConst        = "action.const"
 	OpActionRead         = "action.read"
+	OpActionReadText     = "action.readText"
 	OpActionName         = "action.name"
 	OpActionField        = "action.field"
 	OpActionNodeType     = "action.nodeType"
@@ -108,7 +109,7 @@ type New struct {
 func (n New) String() string { return n.Type }
 
 var immTypes = map[string]reflect.Type{
-	OpActionConst: reflect.TypeFor[Const](), OpActionRead: reflect.TypeFor[Read](), OpActionName: reflect.TypeFor[string](),
+	OpActionConst: reflect.TypeFor[Const](), OpActionRead: reflect.TypeFor[Read](), OpActionReadText: reflect.TypeFor[Read](), OpActionName: reflect.TypeFor[string](),
 	OpActionField: reflect.TypeFor[Field](), OpActionNodeType: reflect.TypeFor[string](), OpActionCastType: reflect.TypeFor[Cast](),
 	OpActionCastError: reflect.TypeFor[Cast](), OpActionStruct: reflect.TypeFor[New](), OpActionSetField: reflect.TypeFor[string](),
 	OpActionFieldOperand: reflect.TypeFor[string](), OpActionCompare: reflect.TypeFor[string](), OpActionTextIn: reflect.TypeFor[[]string](),
@@ -129,6 +130,8 @@ func DeclareLeaves(m *code.Module) {
 		Contract: "Returns the constant in Imm."})
 	op(&code.Op{Name: OpActionRead, ImmType: immTypes[OpActionRead], Results: []code.Type{datum}, Reads: reads, Imm: "the capture, local or variable (Read)",
 		Contract: "Returns the value of the capture, the local or the variable in Imm, as the target reads a leaf of an action."})
+	op(&code.Op{Name: OpActionReadText, ImmType: immTypes[OpActionReadText], Results: []code.Type{str}, Reads: reads, Imm: "the capture (Read)",
+		Contract: "Returns the text of the capture in Imm, which sets a text slot (core.Slot.Text): the target holds the range of the match in the slot and reads the input of the range, without a value, as text reads the value it stands for."})
 	op(&code.Op{Name: OpActionName, ImmType: immTypes[OpActionName], Results: []code.Type{code.THandle(Name)}, Imm: "the name (a string)",
 		Contract: "Returns the name in Imm."})
 	op(&code.Op{Name: OpActionField, ImmType: immTypes[OpActionField], Results: []code.Type{code.THandle(Name)}, Imm: "the member and the name it reads (Field)",

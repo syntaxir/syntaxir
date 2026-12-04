@@ -219,6 +219,9 @@ func (p *printer) node(n Node, d int) {
 		if n.Project != "" {
 			p.b.WriteString(" project=" + n.Project)
 		}
+		if n.Text {
+			fmt.Fprintf(&p.b, " text=%d", n.Twin)
+		}
 	case *Pred:
 		p.line(d, "pred %s", ActionExprString(n.Action))
 	case *BindNode:

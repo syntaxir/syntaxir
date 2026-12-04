@@ -35,6 +35,8 @@ func Corpus() []codegentest.Case {
 		codegentest.EqualUnitsCases()[0],
 		// The calculator as an Operators Rule: its operator lines are single literals, so they are span-valued.
 		codegentest.EqualUnitsCases()[1],
+		// Captures read only as text that call string rules: the typed parser holds the ranges of their matches.
+		codegentest.Case{Name: "text captures", Src: codegentest.TextCaptures, Inputs: codegentest.TextCaptureInputs},
 		codegentest.Case{Name: "capture frames", Src: captureFrames, Inputs: []string{"", "a=1;", "a=1+2*3; b=(1+2)*c,d,e;", "x=1;", "a=1+;b=2;", "a=((1);c=d;", "a=b,c", "日=1;", "a=1;\xff", "𝄞=1; a=b,c;"}},
 	)
 	return cases

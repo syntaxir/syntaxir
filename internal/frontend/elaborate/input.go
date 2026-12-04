@@ -81,6 +81,9 @@ type Rule struct {
 	Twin *Rule
 	// PredCaps is nil for an ordinary rule.
 	PredCaps PredCaps
+	// TextCaptures holds the text captures of the rule's body (check.Rule.TextCaptures), which the
+	// build marks by the name of their slot (core.Capture.Text, core.Slot.Text).
+	TextCaptures map[*ast.Capture]bool
 	// Projections returns the projected repetition captures of the rule (capture name to the field
 	// it fills); it is not called if the module builds no projection.
 	Projections func() map[string]string

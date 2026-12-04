@@ -182,6 +182,14 @@ func lowerFlat(m *core.Module, sites *core.ActionSites, tb *tables, r *core.Rule
 	})
 	l.regions = corepass.TerminalRegions(r)
 	s := newScope(r.Scope)
+	for i := range r.Scope {
+		if opts.TextSlot(r.ID, i) {
+			if s.texts == nil {
+				s.texts = make([]bool, len(r.Scope))
+			}
+			s.texts[i] = true
+		}
+	}
 	body := l.node(r.Body, s, r.Want, l.at.Fail)
 	if !l.dead {
 		l.finish(r, s, body)
@@ -379,10 +387,16 @@ func (l *lowerer) module(value code.Expr) (*code.Module, error) {
 type scope struct {
 	slots []core.Slot
 	vars  []string
+	// spans holds the variables of the start and the end of the range of each text slot that the
+	// function holds as a range (textSlot), or "" for the others.
+	spans [][2]string
+	// texts reports the slots that the function holds as ranges (lowerdata.Options.TextSlot): only the
+	// scope of the rule of a flat function has them.
+	texts []bool
 }
 
 func newScope(slots []core.Slot) *scope {
-	return &scope{slots: slots, vars: make([]string, len(slots))}
+	return &scope{slots: slots, vars: make([]string, len(slots)), spans: make([][2]string, len(slots))}
 }
 
 func (l *lowerer) emit(s code.Stmt) {
@@ -510,10 +524,41 @@ func (l *lowerer) step() {
 
 // capVar returns the variable of the slot of s, making it at its first use.
 func (l *lowerer) capVar(s *scope, slot int) string {
+	if l.textSlot(s, slot) {
+		panic(fmt.Sprintf("flowlower: the variable of the text slot %s", s.slots[slot].Name))
+	}
 	if s.vars[slot] == "" {
 		s.vars[slot] = l.decl("k", prim.TypeValue)
 	}
 	return s.vars[slot]
+}
+
+// textSlot reports whether the function holds the slot of s as the range of its match: a text slot of
+// the rule of a flat function that its options choose (lowerdata.Options.TextSlot). The reach of the
+// plan follows the same calls (core.Module.Reach).
+func (l *lowerer) textSlot(s *scope, slot int) bool {
+	return s.texts != nil && s.texts[slot]
+}
+
+// spanVars returns the variables of the start and the end of the range of the text slot of s. A
+// variable of grammar code starts at zero, so that a slot that no capture set reads as the empty text,
+// as text reads the null value.
+func (l *lowerer) spanVars(s *scope, slot int) [2]string {
+	if s.spans[slot][0] == "" {
+		s.spans[slot] = [2]string{l.decl("x", prim.TypeInt), l.decl("x", prim.TypeInt)}
+	}
+	return s.spans[slot]
+}
+
+// slotVars declares the variables of every slot of s.
+func (l *lowerer) slotVars(s *scope) {
+	for i := range s.slots {
+		if l.textSlot(s, i) {
+			l.spanVars(s, i)
+		} else {
+			l.capVar(s, i)
+		}
+	}
 }
 
 // mark is the state a backtracking point restores: in a framed function, the mark state of the
@@ -567,6 +612,14 @@ func (l *lowerer) mark(s *scope, n core.Node, saves bool) mark {
 	}
 	if saves {
 		for _, slot := range eff.Slots {
+			if l.textSlot(s, slot) {
+				for _, k := range l.spanVars(s, slot) {
+					sv := l.decl("x", prim.TypeInt)
+					l.set(sv, use(k))
+					m.saves = append(m.saves, [2]string{k, sv})
+				}
+				continue
+			}
 			k := l.capVar(s, slot)
 			sv := l.decl("x", prim.TypeValue)
 			l.set(sv, use(k))
@@ -700,15 +753,7 @@ func (l *lowerer) node(n core.Node, s *scope, build bool, fail string) code.Expr
 		l.failIf(nil, code.Not(use(ok)), fail, do(flow.OpExpect, prim.Expectation{Exp: 0}, pos()))
 		return l.single(size, build)
 	case *core.Call:
-		ok := l.ok()
-		rc := call(flow.OpCallRule, prim.RuleCall{Rule: n.Rule, Level: n.Level, Left: n.Left})
-		if !build {
-			l.failIf(&code.Set{Dst: []code.Place{{}, {Name: ok}}, Values: []code.Expr{rc}}, code.Not(use(ok)), fail)
-			return null()
-		}
-		v := l.decl("v", prim.TypeValue)
-		l.failIf(&code.Set{Dst: []code.Place{{Name: v}, {Name: ok}}, Values: []code.Expr{rc}}, code.Not(use(ok)), fail)
-		return use(v)
+		return l.callRule(prim.RuleCall{Rule: n.Rule, Level: n.Level, Left: n.Left}, build, fail)
 	case *core.Seq:
 		return l.seq(n, s, build, fail)
 	case *core.Choice:
@@ -819,6 +864,10 @@ func (l *lowerer) node(n core.Node, s *scope, build bool, fail string) code.Expr
 	case *core.Capture:
 		if l.frame {
 			return l.frameCapture(n, s, build, fail)
+		}
+		if l.textSlot(s, n.Slot) {
+			l.textCapture(n, s, fail)
+			return null()
 		}
 		k := l.capVar(s, n.Slot)
 		var v code.Expr
@@ -1735,7 +1784,11 @@ func (l *lowerer) actionCaps(t core.ActionExpr, s *scope) (prim.Capture, []code.
 	}
 	core.WalkActionExpr(t, func(t core.ActionExpr) {
 		if r, ok := t.(*core.SlotRef); ok {
-			l.capVar(s, r.Slot)
+			if l.textSlot(s, r.Slot) {
+				l.spanVars(s, r.Slot)
+			} else {
+				l.capVar(s, r.Slot)
+			}
 		}
 	})
 	if len(s.vars) == 0 {
@@ -1756,7 +1809,10 @@ func capArgs(t core.ActionExpr, s *scope) []code.Expr {
 	})
 	out := make([]code.Expr, len(s.vars))
 	for k, v := range s.vars {
-		if read[k] && v != "" {
+		if sp := s.spans[k]; read[k] && sp[0] != "" {
+			// The text of the range of a text slot (textSlot), which an action reads only as text.
+			out[k] = call(flow.OpTextOf, nil, use(sp[0]), use(sp[1]))
+		} else if read[k] && v != "" {
 			out[k] = use(v)
 		} else {
 			out[k] = null()
@@ -1821,7 +1877,7 @@ func (l *lowerer) finish(r *core.Rule, s *scope, body code.Expr) {
 	case core.FinishNone:
 		l.set(f.Result, null())
 	case core.FinishAction:
-		l.scopeVals(s)
+		l.slotVars(s)
 		c := prim.Capture{Names: core.SlotNames(s.slots)}
 		args := append([]code.Expr{use(f.Ctx)}, capArgs(r.Finish.Action, s)...)
 		l.set(f.Ctx, call(flow.OpUseCtx, nil, use(f.Start)))
@@ -1860,6 +1916,33 @@ func (l *lowerer) finish(r *core.Rule, s *scope, body code.Expr) {
 		}
 		l.set(f.Result, call(flow.OpConvertResult, prim.Conversion{Rule: r.ID, Owned: owned != nil}, args...))
 	}
+}
+
+// callRule lowers the call rc of a rule, keeping its value if build.
+func (l *lowerer) callRule(rc prim.RuleCall, build bool, fail string) code.Expr {
+	ok := l.ok()
+	c := call(flow.OpCallRule, rc)
+	if !build {
+		l.failIf(&code.Set{Dst: []code.Place{{}, {Name: ok}}, Values: []code.Expr{c}}, code.Not(use(ok)), fail)
+		return null()
+	}
+	v := l.decl("v", prim.TypeValue)
+	l.failIf(&code.Set{Dst: []code.Place{{Name: v}, {Name: ok}}, Values: []code.Expr{c}}, code.Not(use(ok)), fail)
+	return use(v)
+}
+
+// textCapture lowers the text capture n, which sets a text slot of s that the function holds as a
+// range (textSlot): it calls the value-free twin of the rule, which matches the same input with the
+// same calls, units and expectations, and sets the range of the slot to the match. A text capture
+// wants no value (core.Verify).
+func (l *lowerer) textCapture(n *core.Capture, s *scope, fail string) {
+	start := l.decl("x", prim.TypeInt)
+	l.set(start, pos())
+	l.guarded = nil // a guard is the first node of its alternative's, never a call's
+	l.callRule(prim.RuleCall{Rule: n.Twin}, false, fail)
+	sp := l.spanVars(s, n.Slot)
+	l.set(sp[0], use(start))
+	l.set(sp[1], pos())
 }
 
 // frameCapture lowers a capture in a framed function: it sets the slot of the current frame.

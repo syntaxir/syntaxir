@@ -17,7 +17,11 @@ import (
 //   - an OperatorsRule is the whole body of its rule; a Stream is at the top of a rule body:
 //     the body, an item of its body sequence or the body of a capture that is one of these, or
 //     the body of labels at one of these places;
-//   - every Capture and SlotRef names a slot of its enclosing scope, by index and name;
+//   - every Capture and SlotRef names a slot of its enclosing scope, by index and name; a text
+//     capture calls a rule whose twin it names, wants no value, and sets a text slot (Slot.Text), which every
+//     capture that sets it is; text slots are slots of the scope of a rule that is not a leader and
+//     has no Operators Rule or Recover, and an action expression reads one only as the argument of
+//     text;
 //   - the bodies of negative lookaheads, Text, Drop and the skip expressions of Recover write no
 //     capture of the enclosing scope and want no value; the body of a positive lookahead wants a
 //     value only where it captures;
@@ -79,6 +83,9 @@ func Verify(m *Module) error {
 		v.rule = r
 		v.top = topNodes(r.Body)
 		if err := v.scope(r.Scope, r.FreshFrame); err != nil {
+			return fmt.Errorf("rule %s: %w", r.Name, err)
+		}
+		if err := textSlots(r); err != nil {
 			return fmt.Errorf("rule %s: %w", r.Name, err)
 		}
 		if err := v.actionExpr(r.Finish.Action, r.Scope); err != nil {
@@ -218,14 +225,56 @@ func (v *verifier) scope(scope []Slot, fresh bool) error {
 	return nil
 }
 
+// innerScope checks a scope of a part of a rule, as scope does; it has no text slot.
+func (v *verifier) innerScope(scope []Slot, fresh bool) error {
+	for _, s := range scope {
+		if s.Text {
+			return fmt.Errorf("slot %s of an inner scope is a text slot", s.Name)
+		}
+	}
+	return v.scope(scope, fresh)
+}
+
+// textSlots checks that a rule with a text slot can hold its captures in variables of its function:
+// it is not a leader and has no Operators Rule or Recover.
+func textSlots(r *Rule) error {
+	text := false
+	for _, s := range r.Scope {
+		text = text || s.Text
+	}
+	if !text {
+		return nil
+	}
+	if r.Policy.Leader {
+		return fmt.Errorf("a leader has a text slot")
+	}
+	var err error
+	Walk(r.Body, func(n Node) {
+		switch n.(type) {
+		case *OperatorsRule, *Recover, *Nest:
+			err = fmt.Errorf("a rule with a text slot has %T", n)
+		}
+	})
+	return err
+}
+
 func (v *verifier) actionExpr(t ActionExpr, scope []Slot) error {
 	var err error
+	texts := map[*SlotRef]bool{}
 	WalkActionExpr(t, func(x ActionExpr) {
 		if err != nil {
 			return
 		}
+		if b, ok := x.(*Builtin); ok && b.Func == "text" && len(b.Args) == 1 {
+			if s, ok := b.Args[0].(*SlotRef); ok {
+				texts[s] = true
+			}
+		}
 		if s, ok := x.(*SlotRef); ok {
 			err = slotErr(scope, s.Slot, s.Name)
+			if err == nil && scope[s.Slot].Text && !texts[s] {
+				err = fmt.Errorf("text slot %s read other than as the argument of text", s.Name)
+			}
 		}
 		if _, lambda := x.(*Lambda); v.m.Typed && !lambda && TypeOf(x) == nil {
 			err = fmt.Errorf("action expression %s has no type", ActionExprString(x))
@@ -273,7 +322,7 @@ func (v *verifier) node(n Node, scope []Slot) error {
 			return fmt.Errorf("repetition without a scope of its own marks its frames fresh")
 		}
 		if n.Scope != nil {
-			if err := v.scope(n.Scope, n.FreshFrame); err != nil {
+			if err := v.innerScope(n.Scope, n.FreshFrame); err != nil {
 				return err
 			}
 			return v.node(n.Body, n.Scope)
@@ -326,7 +375,7 @@ func (v *verifier) node(n Node, scope []Slot) error {
 			if l.OpUnused && (!l.Span || l.Action == nil) {
 				return fmt.Errorf("a line that is not span-valued or has no action leaves its operator unused")
 			}
-			if err := v.scope(l.Scope, l.FreshFrame); err != nil {
+			if err := v.innerScope(l.Scope, l.FreshFrame); err != nil {
 				return err
 			}
 			if err := v.node(l.Body, l.Scope); err != nil {
@@ -353,6 +402,15 @@ func (v *verifier) node(n Node, scope []Slot) error {
 	case *Capture:
 		if err := slotErr(scope, n.Slot, n.Name); err != nil {
 			return err
+		}
+		if err := v.textCapture(n); err != nil {
+			return err
+		}
+		if n.Text && n.Attrs().Want {
+			return fmt.Errorf("text capture %s wants a value", n.Name)
+		}
+		if n.Text != scope[n.Slot].Text {
+			return fmt.Errorf("capture %s with text %t sets a slot with text %t", n.Name, n.Text, scope[n.Slot].Text)
 		}
 	case *Pred:
 		if err := v.actionExpr(n.Action, scope); err != nil {
@@ -466,6 +524,25 @@ func (v *verifier) guard(a *Alt) error {
 }
 
 func (v *verifier) FirstString(f *First) string { return FirstString(v.m, f) }
+
+// textCapture checks a text capture (Capture.Text): its body calls a rule whose twin is Twin, and it
+// gathers no projection.
+func (v *verifier) textCapture(n *Capture) error {
+	if !n.Text {
+		if n.Twin != 0 {
+			return fmt.Errorf("capture %s names twin %d but is no text capture", n.Name, n.Twin)
+		}
+		return nil
+	}
+	c, ok := n.Body.(*Call)
+	if !ok || n.Project != "" {
+		return fmt.Errorf("text capture %s does not call a rule", n.Name)
+	}
+	if c.Rule < 0 || c.Rule >= len(v.m.Rules) || v.m.Rules[c.Rule] == nil || v.m.Rules[c.Rule].Twin == nil || v.m.Rules[c.Rule].Twin.ID != n.Twin {
+		return fmt.Errorf("text capture %s: rule %d has no twin %d", n.Name, c.Rule, n.Twin)
+	}
+	return nil
+}
 
 // noCapture reports an error if n writes a capture of its enclosing scope.
 func noCapture(n Node, where string) error {

@@ -32,7 +32,7 @@ func (r *Result) CoreInput() *elaborate.Input {
 	for i, r := range all {
 		br := &elaborate.Rule{ID: r.ID, Name: r.Name, Where: r.Where, Def: r.Def, Body: r.BodyExpr(), Action: r.Action, NodeType: r.NodeType,
 			Memo: r.Memo, Transient: r.Transient, PlainOK: r.PlainOK, Rec: r.Rec, Leader: r.Leader, Splice: r.Splice, Novalue: r.Novalue,
-			ValueUnused: r.ValueUnused, Seen: r.Seen, Vars: r.Vars, Missing: r.Missing}
+			ValueUnused: r.ValueUnused, Seen: r.Seen, Vars: r.Vars, Missing: r.Missing, TextCaptures: r.TextCaptures}
 		if r.PredCaps != nil {
 			br.PredCaps = r.PredCaps
 		}

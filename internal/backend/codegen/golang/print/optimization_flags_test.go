@@ -89,6 +89,7 @@ var optimizationTests = map[string]string{
 	"direct-left-calls":      "TestOptimizationDisabledUnits",
 	"operator-terminals":     "TestOperatorTerminalsUnits",
 	"trivia-guards":          "TestOptimizationDisabledUnits",
+	"text-captures":          "TestTextCapturesUnits",
 	"concat-fusion":          "",
 	"class-forms":            "TestBuildSettingsKeepTheEngines (internal/testing/opttest)",
 	"typed-direct-rules":     "",
@@ -257,7 +258,7 @@ func TestRegistryOfTheGenerators(t *testing.T) {
 		"concat-fusion", "field-compare", "text-dispatch",
 		"class-runs", "class-tables", "guarded-classes", "inline-literals", "terminals",
 		"ts-merged-records", "ts-tested-inits",
-		"class-forms", "typed-direct-rules",
+		"class-forms", "text-captures", "typed-direct-rules",
 		"direct-reads", "literal-sharing", "method-sharing", "ts-literal-sharing", "used-features",
 		"sparse-memo", "typed-chunk-growth", "typed-list-slabs", "typed-object-slabs", "typed-output-bootstrap",
 	}

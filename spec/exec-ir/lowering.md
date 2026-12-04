@@ -138,6 +138,7 @@ immediate operand of the type that the table names:
 |:--|:--|:--|
 | `action.const` | the constant | Returns the constant. |
 | `action.read` | the capture, local or variable | Returns its value. |
+| `action.readText` | the capture | Returns the text of a capture whose slot holds the range of its match (a text slot of a function that keeps the text of its text captures), as `text` returns the text of the value it stands for. |
 | `action.name` | a name | Returns the name, an operand of `member`, `push` and `pushItems`. |
 | `action.field` | a member and the name it reads | Returns the name of the field or the capture that the member reads, an operand of `member`. A target whose comparison of names charges less for the same string data than for equal bytes cuts it from the name of the member, so that the charge does not depend on whether equal literals share their data. |
 | `action.nodeType` | the name of a named node type | Returns the node type, an operand of `convert`. |

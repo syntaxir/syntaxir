@@ -75,6 +75,11 @@ type Rule struct {
 	// IR decides whether a body whose value an action leaves unused runs value-free (core.Rule.Want),
 	// and every backend reads that decision. Captures build values either way.
 	ValueUnused bool
+	// TextCaptures holds the captures of the rule's body that the rule reads only as their text and
+	// that call a rule whose value is a string node of exactly its match (text_captures.go), whose
+	// twins the program has. It is a fact of the rule; the build of the Core IR decides each of them
+	// (core.Capture.Text).
+	TextCaptures map[*ast.Capture]bool
 }
 
 // BodyExpr returns the expression the rule's body matches.

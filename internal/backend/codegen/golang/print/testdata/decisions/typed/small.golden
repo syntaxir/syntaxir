@@ -287,6 +287,7 @@ guard	2	6	1	0	0	"\"~\""	43
 guard	2	7	0	0	0	""	0
 scan	10	1
 scan	11	1
+scan	14	1
 scope	7	3	n
 grammar	lean,lean observable,logical,controlled document,lean boxed	"alias constructors"
 grammar	lean,lean observable,logical,controlled document,lean boxed	"alias singleton unions"
@@ -892,6 +893,7 @@ scan	3	1
 scan	4	2
 grammar	lean,lean observable,logical,controlled document,lean boxed	"nested captured repetitions"
 scan	4	1
+scan	5	1
 scope	1	4	r
 scope	2	5	c
 grammar	lean,logical,lean boxed	"nested left recursion"
@@ -1091,6 +1093,7 @@ scan	1	1
 scope	0	3	a,b
 grammar	lean,lean observable,logical,controlled document,lean boxed	"recognizer action over a projected repetition"
 scan	5	1
+scan	7	1
 scope	2	7	a
 grammar	lean,lean observable,logical,controlled document,lean boxed	"records"
 scan	2	4
@@ -1264,6 +1267,7 @@ guard	3	2	1	1	0	"\"<\""	60
 guard	3	3	0	0	0	""	0
 scan	7	1
 scan	8	2
+scan	9	1
 scope	0	11	n
 scope	0	4	t
 scope	4	13	k
@@ -1276,6 +1280,7 @@ guard	3	2	1	1	0	"\"<\""	60
 guard	3	3	0	0	0	""	0
 scan	7	1
 scan	8	2
+scan	9	1
 scope	0	11	n
 scope	0	4	t
 scope	4	13	k

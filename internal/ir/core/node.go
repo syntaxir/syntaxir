@@ -316,6 +316,18 @@ type Capture struct {
 	// Project, if not "", is the field of the elements of Body, a repetition, gathered instead of
 	// its values.
 	Project string
+	// Text marks a text capture: the rule reads the capture only as its text, and Body is a call of
+	// a rule whose value is a string node of exactly its match, whose value-free twin is the rule
+	// Twin. Outside Documents and stream parses, a lowering may call the twin instead and hold the
+	// range of the match in the capture's text slot (Slot.Text), whose text text reads as it reads
+	// the node's: the calls, units and expectations are the same. A lowering that keeps Body builds
+	// the node. A text capture wants no value, and no setting changes the mark: the backend chooses
+	// the slots it holds as ranges (the setting text-captures of typed Go). The call graph
+	// (Module.Calls) holds the call of the rule; the reach of a table that calls the twin follows the
+	// twin (Module.Reach, TextTwin).
+	Text bool
+	// Twin is the ID of the twin that a text capture may call; 0 unless Text.
+	Twin int
 }
 
 // Pred is a Predicate Action: it fails unless the action expression is true.

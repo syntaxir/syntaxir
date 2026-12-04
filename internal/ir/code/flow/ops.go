@@ -174,6 +174,7 @@ const (
 	OpIsolate         = "flow.isolate"
 	OpUnisolate       = "flow.unisolate"
 	OpText            = "flow.text"
+	OpTextOf          = "flow.textOf"
 	OpLiteralText     = "flow.literalText"
 	OpStr             = "flow.str"
 	OpNewMatch        = "flow.newMatch"
@@ -538,6 +539,8 @@ and the key of a memoized rule, as the composition call does (spec/runtime/parsi
 		Requires: "m is the innermost scope that has not ended."})
 	op(&code.Op{Name: OpText, NoReturn: true, Params: []code.Param{P("start", i)}, Results: []code.Type{value}, Reads: pos, Cost: plus(unit, QText),
 		Contract: "Returns the input from start to the position. In a stream parse it charges at most a unit and the length of its result, and elsewhere at most a unit (spec/runtime/parsing.md#cost).", Laws: []string{pure}})
+	op(&code.Op{Name: OpTextOf, NoReturn: true, Params: []code.Param{P("start", i), P("end", i)}, Results: []code.Type{value}, Reads: []string{State}, Cost: plus(unit, QText),
+		Contract: "Returns the input from start to end, the range of a match of the parse, charged as flow.text charges it (spec/runtime/parsing.md#cost).", Laws: []string{pure}})
 	withImm(op(&code.Op{Name: OpLiteralText, NoReturn: true, Params: []code.Param{P("start", i)}, Results: []code.Type{value}, Reads: pos, Cost: plus(unit, QText),
 		Contract: "Returns the text of the literal matched from start, which differs from the literal where it holds the replacement character. Where it differs it takes the input from start to the position, charged as flow.text charges it.", Laws: []string{pure}}),
 		"the literal's text (Chars)", immOf[prim.Chars]())
