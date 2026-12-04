@@ -235,12 +235,12 @@ keeps none.
 
 ### Commit Points
 
-A parse from a reader of chunks may drop the input below a commit point ([Reader Input](../runtime/parsing.md#reader-input)).
+A reader parse, with a size or of chunks, may drop the input below a commit point ([Reader Input](../runtime/parsing.md#reader-input)).
 The option Commits holds the commit points of the table's module: the analysis of the commit sites, the committed calls
 and the anchors, which runs on the table's own Core module after the Core passes, since the twins and forms of the
 tables of one program differ. Without it the functions have none of the operations below. Each operation tests first
 whether the frame it runs in is committed and does nothing in a frame that is not, so every parse runs the same
-functions and only a parse from a reader of chunks commits; a parse of a string pays a test for each.
+functions and only a reader parse commits; a parse of a string pays a test for each.
 
 - A **commit site** commits at the end of each iteration that advanced, after the test of a scan site at its hot span
   (`flow.scanReach`): `flow.commit`, guarded by `flow.minReached` over the counts of the repetitions with a minimum of 2
