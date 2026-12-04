@@ -7,8 +7,8 @@
 
 | Control | Kind | Default | Profiles | State | Backends | Record |
 |:--|:--|:--|:--|:--|:--|:--|
-| `lazy-input-count` | setting (printer) | on | speed on, memory on, size on | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go | [171](../logs/171-the-lazy-input-count-setting.md) |
-| `sxir_reference_eager_input_count` | reference build tag | — | — | — | closure, recursive VM, iterative VM | [171](../logs/171-the-lazy-input-count-setting.md) |
+| `lazy-input-count` | setting (printer) | on | speed on, memory on, size on | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go | [175](../logs/175-the-lazy-input-count-setting.md) |
+| `sxir_reference_eager_input_count` | reference build tag | — | — | — | closure, recursive VM, iterative VM | [175](../logs/175-the-lazy-input-count-setting.md) |
 <!-- /generated:facts -->
 
 The default compute budget of a parse depends on the length of its input in its position unit. A
@@ -43,11 +43,11 @@ furthest position that the parse demands.
 `lazy-input-count` off makes the parser declare that it counts the code points of its input before
 the parse and starts with the exact default budget. The decision is one for the parser. The engines
 take no settings from the pipeline; their reference build `sxir_reference_eager_input_count` counts a
-source with a size before the parse. Record 171 holds the measurements.
+source with a size before the parse. Record 175 holds the measurements.
 
 ## Evidence and Implementation
 
-Record [171](../logs/171-the-lazy-input-count-setting.md) introduces the setting. The design is
+Record [175](../logs/175-the-lazy-input-count-setting.md) introduces the setting. The design is
 [design record 088](../../design/records/088-utf8-input-in-place.md).
 
 The Go printer declares the eager count in the parser's grammar; the counter of logical units in the

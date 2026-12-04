@@ -158,7 +158,7 @@ var referenceControls = []ReferenceControl{
 	{Mechanism: "A240", Tag: "sxir_reference_stream_stack", Backends: On(BackendRecursiveVM, BackendIterativeVM), Witnesses: []string{"stream records", "stream start action"}, Record: 89},
 	{Mechanism: "G110", Tag: "sxir_reference_input_preparation", Backends: Engines | On(BackendTypeScript), Witnesses: []string{"capture frames", "guards", "literals", "typed text fields"}, Record: 40},
 	{Mechanism: "G115", Tag: "sxir_reference_ascii_preparation", Backends: Engines, Witnesses: []string{"capture frames", "typed text fields"}, Record: 167},
-	{Mechanism: "G230", Tag: "sxir_reference_eager_input_count", Backends: Engines, Witnesses: []string{"reader costly records"}, Record: 171},
+	{Mechanism: "G230", Tag: "sxir_reference_eager_input_count", Backends: Engines, Witnesses: []string{"reader costly records"}, Record: 175},
 	{Mechanism: "G270", Tag: "sxir_reference_vm_fusion", Backends: On(BackendRecursiveVM, BackendIterativeVM), Witnesses: []string{"capture frames", "class forms", "many memoized rules", "outlined keywords"}, Record: 180},
 	{Mechanism: "G280", Tag: "sxir_reference_vm_unchecked_registers", Backends: On(BackendRecursiveVM, BackendIterativeVM), Witnesses: []string{"capture frames", "class forms", "many memoized rules", "outlined keywords"}, Record: 181},
 	{Mechanism: "M020", Tag: "sxir_reference_class_masks", Backends: On(BackendRecursiveVM, BackendIterativeVM), Witnesses: []string{"class forms"}, Record: 156},

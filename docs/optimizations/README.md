@@ -129,7 +129,7 @@ The settings are the same-source controls of the optimizations: the flags of `-o
 | `ordinary-modules` | G260 | backend | adopted (speed, memory, size) | recursive VM, iterative VM | [174](logs/174-the-ordinary-modules-setting.md) |
 | `typed-direct-rules` | A060 | backend | adopted (speed, memory, size) | typed Go | [160](logs/160-the-typed-direct-rules-setting.md) |
 | `direct-reads` | M080 | printer | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go | [152](logs/152-the-direct-reads-setting.md) |
-| `lazy-input-count` | G230 | printer | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go | [171](logs/171-the-lazy-input-count-setting.md) |
+| `lazy-input-count` | G230 | printer | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go | [175](logs/175-the-lazy-input-count-setting.md) |
 | `literal-sharing` | G130 | printer | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go | [136](logs/136-measured-effect-of-the-generation-flags.md) |
 | `method-sharing` | G010 | printer | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go, TypeScript | [136](logs/136-measured-effect-of-the-generation-flags.md) |
 | `spanless-values` | A300 | printer | opt-in | typed Go | [177](logs/177-spanless-typed-values.md) |
@@ -162,7 +162,7 @@ A reference control is a build tag that builds the parser without the mechanism,
 | `sxir_reference_stream_stack` | A240 | recursive VM, iterative VM | [089](logs/089-isolate-stream-prefixes-and-batch-scratch-cleanup.md) |
 | `sxir_reference_input_preparation` | G110 | closure, recursive VM, iterative VM, TypeScript | [040](logs/040-one-pass-to-prepare-code-point-input-in-generated-parsers.md) |
 | `sxir_reference_ascii_preparation` | G115 | closure, recursive VM, iterative VM | [167](logs/167-ascii-code-point-preparation.md) |
-| `sxir_reference_eager_input_count` | G230 | closure, recursive VM, iterative VM | [171](logs/171-the-lazy-input-count-setting.md) |
+| `sxir_reference_eager_input_count` | G230 | closure, recursive VM, iterative VM | [175](logs/175-the-lazy-input-count-setting.md) |
 | `sxir_reference_vm_fusion` | G270 | recursive VM, iterative VM | [180](logs/180-fused-vm-instructions.md) |
 | `sxir_reference_vm_unchecked_registers` | G280 | recursive VM, iterative VM | [181](logs/181-unchecked-vm-register-access.md) |
 | `sxir_reference_class_masks` | M020 | recursive VM, iterative VM | [156](logs/156-the-class-forms-setting.md) |
