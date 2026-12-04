@@ -142,13 +142,13 @@ func decodeFlow(vm *Program, f *bytecode.Flow) *xflow {
 			case d < 0:
 				x.r[i] = sink(b)
 			default:
-				x.r[i] = slot[d][b]
+				x.r[i] = mustSlot(slot[d][b], pc, d)
 			}
 		}
 		for i, a := range in.Args {
 			x.r[len(in.Dst)+i] = -1 // the null value of a MOVE, which reads nothing
 			if b := bankOf(args[i]); b >= 0 {
-				x.r[len(in.Dst)+i] = slot[a][b]
+				x.r[len(in.Dst)+i] = mustSlot(slot[a][b], pc, a)
 			}
 		}
 		vm.decodeImm(&x, in, args)
@@ -275,6 +275,20 @@ func (vm *Program) decodeImm(x *xins, in *bytecode.FlowInstr, args []bytecode.Fl
 		s := in.Imm.(bytecode.FlowResumeOf)
 		x.x[0], x.x[1], x.x[2], x.flag = int32(s.Site), int32(s.Min), int32(s.Max), s.Shiftable
 	}
+}
+
+// mustSlot returns the slot s of register r, which an operand of the instruction at pc names. Every
+// slot comes from the count of its bank (decodeFlow), so it is below the number of slots that each
+// run of the body takes in the bank, and decodeFlow finds it with a checked index by register, which
+// stops at a register outside the frame; a register that the types of the body give no slot in the
+// bank of an operand would make it -1, which the load check of the types rules out
+// (bytecode.Flow.Types). The interpreter indexes the register files without bounds checks (at) on
+// this ground, so the decoder stops rather than decode such an operand.
+func mustSlot(s int32, pc, r int) int32 {
+	if s < 0 {
+		panic(fmt.Sprintf("internal error: vm: register %d at %d has no slot of the type of its operand", r, pc))
+	}
+	return s
 }
 
 func b2i(b bool) int {
