@@ -36,6 +36,7 @@ func Build(prog *program.Program, c *check.Checker, mod *Module, f state.Family)
 		}
 	}
 	b.family = f
+	b.fusedFields = mod.FusedFields
 	if len(b.static) != len(m.Rules) {
 		return nil, fmt.Errorf("internal error: %d rules in Core IR, %d in the program", len(m.Rules), len(b.static))
 	}

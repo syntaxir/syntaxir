@@ -54,6 +54,8 @@ var mechanisms = []Mechanism{
 		Scope: "Typed Go output", Full: On(BackendTypedGo)},
 	{ID: "A310", Title: "Direct Capture Actions", Page: "A310-direct-capture-actions.md",
 		Scope: "Rule actions that return one of their captures", Full: Engines},
+	{ID: "A320", Title: "Struct-Literal Field Lowering", Page: "A320-struct-literal-field-lowering.md",
+		Scope: "Fields of struct literals in action programs", Full: Engines},
 	{ID: "E060", Title: "Concat Input Fusion", Page: "E060-concat-input-fusion.md",
 		Scope: "Eligible inputs of concat", Partial: Engines | Generated},
 	{ID: "G010", Title: "Generated Helper Sharing", Page: "G010-generated-helper-sharing.md",

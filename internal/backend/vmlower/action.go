@@ -28,6 +28,8 @@ type ActionEnv struct {
 	Vars    *check.VarTable
 	// Scope holds the capture slots of the frame the action expression reads.
 	Scope *program.Scope
+	// FusedFields sets a field of a struct literal and covers its value in one instruction (TField).
+	FusedFields bool
 }
 
 // The register files.
@@ -129,7 +131,7 @@ func (c *actionCompiler) emit(in state.ActionInstr) int {
 	code := c.prog.Code
 	k := len(code)
 	switch {
-	case in.Op == state.TCover && in.Dst == in.C && k >= 1 && code[k-1].Op == state.TSetField &&
+	case c.env.FusedFields && in.Op == state.TCover && in.Dst == in.C && k >= 1 && code[k-1].Op == state.TSetField &&
 		code[k-1].A == in.A && code[k-1].B == in.B && !c.jumpsTo(int32(k)):
 		// A field of a struct literal: the field and the cover of its value, in one instruction. No
 		// jump goes to the cover, which follows the field at once.

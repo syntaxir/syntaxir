@@ -34,7 +34,7 @@ const (
 	// KindExecPass is a pass over Exec IR.
 	KindExecPass
 	// KindBackend is a choice of the step that makes a backend's parser from the IR in a form of its
-	// own: the closure builder, the decision of the tables of a Go parser, and the Go printer where
+	// own: the closure builder, the bytecode lowering, the decision of the tables of a Go parser, and the Go printer where
 	// the choice is the same one.
 	KindBackend
 	// KindPrinter is a choice of what the Go and TypeScript printers emit: the form of an action expression of an

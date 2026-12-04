@@ -32,14 +32,17 @@ func TestActionDeclareKeepsTheFile(t *testing.T) {
 // TestActionEmitFuses checks the instructions the action expression compiler fuses as it emits them: the field of a
 // struct and the cover of its value become FIELD, which counts no unit (a step before them stays), and a move just before a return
 // becomes the return of its source unless a jump goes to the return, whose other paths need the
-// move.
+// move. With FusedFields off the field and the cover stay two instructions.
 func TestActionEmitFuses(t *testing.T) {
-	emit := func(code ...state.ActionInstr) []state.ActionInstr {
-		c := &actionCompiler{prog: &state.ActionProgram{}}
+	emitIn := func(env ActionEnv, code ...state.ActionInstr) []state.ActionInstr {
+		c := &actionCompiler{env: env, prog: &state.ActionProgram{}}
 		for _, in := range code {
 			c.emit(in)
 		}
 		return c.prog.Code
+	}
+	emit := func(code ...state.ActionInstr) []state.ActionInstr {
+		return emitIn(ActionEnv{FusedFields: true}, code...)
 	}
 	step := state.ActionInstr{Op: state.TStep}
 	set := state.ActionInstr{Op: state.TSetField, A: 1, C: 2}
@@ -66,5 +69,9 @@ func TestActionEmitFuses(t *testing.T) {
 		if got := emit(c.code...); !slices.Equal(got, c.want) {
 			t.Errorf("%s: emitted %v, want %v", c.name, got, c.want)
 		}
+	}
+	field := []state.ActionInstr{set, {Op: state.TCover, A: 1, Dst: 3, C: 3}}
+	if got := emitIn(ActionEnv{}, field...); !slices.Equal(got, field) {
+		t.Errorf("field with fused fields off: emitted %v, want %v", got, field)
 	}
 }

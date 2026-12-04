@@ -19,7 +19,7 @@ func (b *Builder) actionProgram(i int) (*state.ActionProgram, error) {
 	if f == nil {
 		return nil, fmt.Errorf("internal error: the Action module has no function of the action site %d", i)
 	}
-	prog, err := vmlower.ActionProgram(b.actions, f, vmlower.ActionEnv{Checker: b.checker, Vars: b.checker.Vars, Scope: b.scope})
+	prog, err := vmlower.ActionProgram(b.actions, f, vmlower.ActionEnv{Checker: b.checker, Vars: b.checker.Vars, Scope: b.scope, FusedFields: b.fusedFields})
 	if err != nil {
 		return nil, fmt.Errorf("internal error: %w", err)
 	}

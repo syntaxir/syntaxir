@@ -24,13 +24,13 @@ import (
 // whose skip and lines run theirs. It returns the module and the number of matches of each pattern
 // of statements of the selection table by name, which depends only on the bodies. A failure is an internal
 // error: the grammar checked, so its table builds and every function of it has a Flow body.
-func compile(in Input) (*bytecode.Module, map[string]int, error) {
+func compile(in Input, fusedFields bool) (*bytecode.Module, map[string]int, error) {
 	actions := in.Table.IR.Actions.Module()
 	if actions == nil {
 		return nil, nil, fmt.Errorf("internal error: the table of the bytecode module has no Action module")
 	}
 	funcs, _ := action.SiteFuncs(actions)
-	c := &compiler{in: in, core: in.Table.IR.M, sites: ir.ActionSitesOf(in.Table.IR.M), actions: actions, funcs: funcs,
+	c := &compiler{in: in, fusedFields: fusedFields, core: in.Table.IR.M, sites: ir.ActionSitesOf(in.Table.IR.M), actions: actions, funcs: funcs,
 		tab:  prim.TablesOf(in.Table.Module.Module()),
 		m:    &bytecode.Module{SourceInfo: in.Run.RecordsSourceInfo, DefaultValue: in.Run.MakesDefaultValue},
 		strs: map[string]int{}, counts: map[string]int{}}
@@ -97,7 +97,7 @@ func (c *compiler) actionCode(s actionSite) (bytecode.Action, error) {
 	if f == nil {
 		return bytecode.Action{}, fmt.Errorf("internal error: the Action module has no function of the action site %d", s.site)
 	}
-	tp, err := ActionProgram(c.actions, f, ActionEnv{Checker: c.in.Elab.Checker(), Vars: c.in.Elab.Checker().Vars, Scope: scopeOf(s.scope)})
+	tp, err := ActionProgram(c.actions, f, ActionEnv{Checker: c.in.Elab.Checker(), Vars: c.in.Elab.Checker().Vars, Scope: scopeOf(s.scope), FusedFields: c.fusedFields})
 	if err != nil {
 		return bytecode.Action{}, fmt.Errorf("internal error: %w", err)
 	}
@@ -111,8 +111,10 @@ func (c *compiler) actionCode(s actionSite) (bytecode.Action, error) {
 // compiler builds a bytecode module (Compile): m is the module it fills and strs indexes the
 // module's string table.
 type compiler struct {
-	in   Input
-	core *ir.Module
+	in Input
+	// fusedFields is the parameter FusedFields of the lowering.
+	fusedFields bool
+	core        *ir.Module
 	// sites numbers the action sites of core, which the operations of predicates and bindings name.
 	sites *ir.ActionSites
 	// actions is the Action module of the table, and funcs its function of each site by number.

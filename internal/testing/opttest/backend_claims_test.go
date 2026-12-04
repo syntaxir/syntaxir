@@ -72,7 +72,7 @@ func observable(t *testing.T, g *ast.Grammar, b pass.Backend, set map[string]int
 			if a := m.Actions.Module(); a != nil {
 				code.PrintFuncs(&actions, a)
 			}
-			return ir.Print(m.Core, true) + actions.String() + fmt.Sprintf("class forms %v\n", m.ClassForms)
+			return ir.Print(m.Core, true) + actions.String() + fmt.Sprintf("class forms %v\nfused fields %v\n", m.ClassForms, m.FusedFields)
 		}
 		m, err := src.Module()
 		if err != nil {

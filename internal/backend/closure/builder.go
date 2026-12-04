@@ -26,6 +26,8 @@ type Builder struct {
 	sites   *ir.ActionSites
 	actions *code.Module
 	funcs   map[int]*code.Func
+	// fusedFields lowers the action programs with vmlower.ActionEnv.FusedFields.
+	fusedFields bool
 	// family is the rule set being built, which decides how the call sites call plain rules.
 	family state.Family
 	// static holds the static rules of the program, by ID: the rules and then their twins.

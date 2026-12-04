@@ -49,6 +49,7 @@ A backend cell is `✓` where the mechanism acts on every parser of the backend,
 | [A270](mechanisms/A270-shared-empty-capture-frame.md) | Shared Empty Capture Frame | Scopes without captures | Partial | Partial | Partial | Partial | Partial | Partial | Partial | `empty-scopes` |
 | [A280](mechanisms/A280-typed-chunk-growth.md) | Typed Chunk Growth | Typed Go output | — | — | — | — | — | ✓ | — | `typed-chunk-growth` |
 | [A310](mechanisms/A310-direct-capture-actions.md) | Direct Capture Actions | Rule actions that return one of their captures | ✓ | ✓ | ✓ | — | — | — | — | `sxir_reference_action_direct` (reference) |
+| [A320](mechanisms/A320-struct-literal-field-lowering.md) | Struct-Literal Field Lowering | Fields of struct literals in action programs | ✓ | ✓ | ✓ | — | — | — | — | `fused-fields` |
 | [E060](mechanisms/E060-concat-input-fusion.md) | Concat Input Fusion | Eligible inputs of concat | Partial | Partial | Partial | Partial | Partial | Partial | Partial | `concat-fusion` |
 | [G010](mechanisms/G010-generated-helper-sharing.md) | Generated Helper Sharing | Generated parsers with exactly equal bodies | — | — | — | Partial | Partial | Partial | Partial | `method-sharing` |
 | [G020](mechanisms/G020-lazy-backend-preparation.md) | Lazy Backend Preparation | The engine's recognizer and VM setup on first use | Partial | Partial | Partial | — | — | — | — | none yet |
@@ -117,6 +118,7 @@ The settings are the same-source controls of the optimizations: the flags of `-o
 | `ts-merged-records` | G240 | exec pass | adopted (speed, memory, size) | TypeScript | [143](logs/143-compact-typescript-exec-forms.md) |
 | `ts-tested-inits` | G240 | exec pass | adopted (speed, memory, size) | TypeScript | [143](logs/143-compact-typescript-exec-forms.md) |
 | `class-forms` | M020 | backend | adopted (speed, memory, size) | closure | [156](logs/156-the-class-forms-setting.md) |
+| `fused-fields` | A320 | backend | adopted (speed, memory, size) | closure, recursive VM, iterative VM | [179](logs/179-the-fused-fields-setting.md) |
 | `text-captures` | M200 | backend | adopted (speed, memory, size) | typed Go | [173](logs/173-the-text-captures-setting.md) |
 | `typed-direct-rules` | A060 | backend | adopted (speed, memory, size) | typed Go | [160](logs/160-the-typed-direct-rules-setting.md) |
 | `direct-reads` | M080 | printer | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go | [152](logs/152-the-direct-reads-setting.md) |

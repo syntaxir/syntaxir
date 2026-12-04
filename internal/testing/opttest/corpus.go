@@ -38,6 +38,7 @@ func Corpus() []codegentest.Case {
 		// Captures read only as text that call string rules: the typed parser holds the ranges of their matches.
 		codegentest.Case{Name: "text captures", Src: codegentest.TextCaptures, Inputs: codegentest.TextCaptureInputs},
 		codegentest.Case{Name: "capture actions", Src: captureActions, Inputs: []string{"", "ab;", "ab! cd;", "? ?cd", "=a+b", "abc; de; ?x =a+b+c", "ab", "a;\xff"}},
+		codegentest.Case{Name: "struct literals", Src: structLiterals, Inputs: []string{"", "a=b;", "a=;", "a=b; c=; d=e;", "a=b", "=b;", "a=b;\xff"}},
 		codegentest.Case{Name: "capture frames", Src: captureFrames, Inputs: []string{"", "a=1;", "a=1+2*3; b=(1+2)*c,d,e;", "x=1;", "a=1+;b=2;", "a=((1);c=d;", "a=b,c", "日=1;", "a=1;\xff", "𝄞=1; a=b,c;"}},
 	)
 	return cases
@@ -64,6 +65,14 @@ rule expr = #operators {
     operand word
     level { infix left "+" }
 } => $value
+rule word = [a-z]+ #atomic
+`
+
+// structLiterals is a grammar whose actions build struct literals: each field is set and its value
+// covered, a node and an absent one.
+const structLiterals = `type Pair = { Key node[string]; Value *node[string] }
+rule main = (p:pair -" "*)* $$
+rule pair Pair = k:word "=" v:word? ";" => Pair{Key: $k, Value: $v}
 rule word = [a-z]+ #atomic
 `
 

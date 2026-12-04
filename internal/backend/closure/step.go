@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 
+	"syntaxir.dev/sxir/internal/backend/vmlower"
 	"syntaxir.dev/sxir/internal/driver/result"
 	"syntaxir.dev/sxir/internal/ir/code"
 	ir "syntaxir.dev/sxir/internal/ir/core"
@@ -53,7 +54,7 @@ type ClassSite int
 // read (Build).
 var Core = pipe.New(pipe.Def[Input, result.Output]{
 	Decl: pipe.Decl{Name: CoreName, Required: true, Obligation: "The module is the optimized Core module of the program, without a cancel control, with its Action module.",
-		Params: []string{ClassForms}, Patterns: []string{ClassForms}},
+		Params: []string{ClassForms, vmlower.FusedFields}, Patterns: []string{ClassForms}},
 	In: InputIR, Out: result.IR,
 	Run: func(c *pipe.Ctx[Input], in Input) (result.Output, pass.PreservedSet, error) {
 		if in.Actions.Module() == nil {
@@ -65,7 +66,7 @@ var Core = pipe.New(pipe.Def[Input, result.Output]{
 		for i := range forms {
 			forms[i] = c.Value(ClassForms) != 0 && c.Allow(ClassForms, ClassSite(i))
 		}
-		return &Module{Core: &m, Actions: in.Actions, ClassForms: forms}, pass.PreserveNone(), nil
+		return &Module{Core: &m, Actions: in.Actions, ClassForms: forms, FusedFields: c.Value(vmlower.FusedFields) != 0}, pass.PreserveNone(), nil
 	},
 })
 
@@ -78,6 +79,9 @@ type Module struct {
 	// ClassForms says for each class of Core (ir.Module.Classes), by index, whether the closures test
 	// it in its specialized forms (ClassAccept) or by a walk of its ranges (ClassWalk).
 	ClassForms []bool
+	// FusedFields is the parameter vmlower.FusedFields of the step, with which the builds lower the
+	// action programs (vmlower.ActionEnv).
+	FusedFields bool
 }
 
 // Backend returns result.Closure.
