@@ -27,6 +27,13 @@ const workloadManifestVersion = 1
 // relative to the root of the checkout, paths of inputs relative to the manifest's directory.
 type workloadManifest struct {
 	Version int `json:"version"`
+	// Go are the workloads of the Go benchmarks of this package (BenchmarkParse and the benchmarks
+	// that share its table), by the name of their rows, with the full-size input of each.
+	Go []goWorkloadSpec `json:"go"`
+	// DocumentLines is the size in lines of the documents of BenchmarkDocumentEdit; Documents are
+	// those documents, by the name of their rows, as each benchmark opens it before its edits.
+	DocumentLines int            `json:"documentLines"`
+	Documents     []documentSpec `json:"documents"`
 	// TS are the workloads measured on the generated TypeScript parsers, with the inputs of the Go
 	// benchmarks of the same name.
 	TS []tsWorkloadSpec `json:"ts"`
@@ -54,6 +61,21 @@ type settingSpec struct {
 	// Go says whether the flag reaches the generated Go parsers and keeps their output, so that a
 	// timing of them measures it.
 	Go bool `json:"go"`
+}
+
+type goWorkloadSpec struct {
+	Name    string `json:"name"`
+	Grammar string `json:"grammar"`
+	Input   string `json:"input"`
+	// Partial says that the input has syntax errors that the parse recovers from: the benchmark
+	// counts a parse that returns a tree as successful.
+	Partial bool `json:"partial,omitempty"`
+}
+
+type documentSpec struct {
+	Name    string `json:"name"`
+	Grammar string `json:"grammar"`
+	Input   string `json:"input"`
 }
 
 type tsWorkloadSpec struct {
@@ -91,13 +113,27 @@ var tsWorkloads = []struct {
 
 // exportWorkloads writes the manifest and its inputs into dir, with root the root of the checkout.
 func exportWorkloads(root, dir string) (*workloadManifest, error) {
-	m := &workloadManifest{Version: workloadManifestVersion}
+	m := &workloadManifest{Version: workloadManifestVersion, DocumentLines: documentLines}
 	write := func(rel, data string) error {
 		path := filepath.Join(dir, filepath.FromSlash(rel))
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 			return err
 		}
 		return os.WriteFile(path, []byte(data), 0o644)
+	}
+	for _, w := range workloads {
+		rel := "go/" + w.name + ".txt"
+		if err := write(rel, w.input(1)); err != nil {
+			return nil, err
+		}
+		m.Go = append(m.Go, goWorkloadSpec{Name: w.name, Grammar: strings.TrimPrefix(w.grammar, "../"), Input: rel, Partial: w.partial})
+	}
+	for _, g := range docGrammars {
+		rel := "document/" + g.name + ".txt"
+		if err := write(rel, g.input(documentLines)); err != nil {
+			return nil, err
+		}
+		m.Documents = append(m.Documents, documentSpec{Name: g.name, Grammar: strings.TrimPrefix(g.grammar, "../"), Input: rel})
 	}
 	for _, w := range tsWorkloads {
 		rel := "ts/" + w.name + ".txt"
@@ -178,6 +214,18 @@ func TestExportWorkloads(t *testing.T) {
 		t.Fatal(err)
 	}
 	var grammars, files []string
+	if len(m.Go) != len(workloads) {
+		t.Errorf("%d Go workloads, the benchmarks have %d", len(m.Go), len(workloads))
+	}
+	for _, w := range m.Go {
+		grammars, files = append(grammars, w.Grammar), append(files, w.Input)
+	}
+	if len(m.Documents) != len(docGrammars) {
+		t.Errorf("%d documents, the edit benchmarks have %d", len(m.Documents), len(docGrammars))
+	}
+	for _, d := range m.Documents {
+		grammars, files = append(grammars, d.Grammar), append(files, d.Input)
+	}
 	for _, w := range m.TS {
 		grammars, files = append(grammars, w.Grammar), append(files, w.Input)
 	}
