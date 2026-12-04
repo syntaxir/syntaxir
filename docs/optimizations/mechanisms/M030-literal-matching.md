@@ -54,6 +54,6 @@ Source owners: [`parser.matchLiteral`](../../../internal/runtime/state/input.go)
 The [comparison policy](../../design/records/024-optimization-mechanism-controls.md)
 distinguishes same-source controls, historical changes and full checkpoints.
 
-Related mechanisms: [M070](M070-vm-predecoded-match-data.md), [M120](M120-unboxed-text-comparisons.md), [M130](M130-short-literal-comparisons.md).
+Related mechanisms: [M120](M120-unboxed-text-comparisons.md), [M130](M130-short-literal-comparisons.md).
 
 [Optimization Catalog](../README.md)

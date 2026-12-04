@@ -57,6 +57,6 @@ context`](../../../internal/backend/codegen/typescript/lib/lib.ts).
 The [comparison policy](../../design/records/024-optimization-mechanism-controls.md)
 distinguishes same-source controls, historical changes and full checkpoints.
 
-Related mechanisms: [A190](A190-evaluation-context-reuse.md), [A150](A150-vm-position-chunks.md).
+Related mechanisms: [A190](A190-evaluation-context-reuse.md).
 
 [Optimization Catalog](../README.md)

@@ -45,8 +45,6 @@ and rule`](../../../internal/runtime/engine/program_parse.go).
 The [comparison policy](../../design/records/024-optimization-mechanism-controls.md)
 distinguishes same-source controls, historical changes and full checkpoints.
 
-Related mechanisms: [M070](M070-vm-predecoded-match-data.md).
-
-Related designs: [Recognition Lowering](../../design/implementation/recognition-lowering.md).
+Related designs: [Recognition Lowering](../../design/implementation/recognition-lowering.md), [VM Programs](../../design/implementation/vm-programs.md).
 
 [Optimization Catalog](../README.md)
