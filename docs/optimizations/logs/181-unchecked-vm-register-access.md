@@ -46,7 +46,7 @@ compiler keeps, and the last compares the transcripts of the witnesses of both b
 
 | Axis | Workloads | Result |
 |:--|:--|:--|
-| Bounds checks | The interpreter of the Flow bodies (`flow.go`) | 288 in the reference build, 63 with the mechanism; the rest index tables of the program and the parser state |
+| Bounds checks | The interpreter of the Flow bodies (`flow.go`) | 288 in the reference build, 63 with the mechanism; the rest index tables of the program and the parser state. With the fused operations of [G270](../mechanisms/G270-fused-vm-instructions.md), 353 and 69 |
 | Results, units | The witnesses and the tests of the VMs | Identical in both builds |
 | Time | — | Not measured. Parse time needs a measurement window, which times the reference build |
 

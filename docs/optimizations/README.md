@@ -61,6 +61,7 @@ A backend cell is `✓` where the mechanism acts on every parser of the backend,
 | [G240](mechanisms/G240-typescript-exec-forms.md) | Compact TypeScript Exec Forms | Expectation merges and tested calls in TypeScript | — | — | — | — | — | — | Partial | `ts-merged-records`, `ts-tested-inits` |
 | [G250](mechanisms/G250-used-library-features.md) | Library of the Used Features | Generated parsers with an embedded library | — | — | — | Partial | Partial | Partial | Partial | `used-features` |
 | [G260](mechanisms/G260-ordinary-vm-modules.md) | Ordinary VM Modules | The parses of the VMs outside Documents that observe no rule call | — | ✓ | ✓ | — | — | — | — | `ordinary-modules` |
+| [G270](mechanisms/G270-fused-vm-instructions.md) | Fused VM Instructions | Frequent runs of instructions in the decoded Flow bodies of the VMs | — | Partial | Partial | — | — | — | — | `sxir_reference_vm_fusion` (reference) |
 | [G280](mechanisms/G280-unchecked-vm-register-access.md) | Unchecked VM Register Access | Register operands of the instructions of the VMs | — | ✓ | ✓ | — | — | — | — | `sxir_reference_vm_unchecked_registers` (reference) |
 | [M010](mechanisms/M010-first-character-dispatch.md) | First-Character Dispatch | Choices whose alternatives have known first characters | Partial | Partial | Partial | Partial | Partial | Partial | Partial | `dispatch`, `guards`, `trivia-guards`, `guarded-classes` |
 | [M020](mechanisms/M020-character-class-tests.md) | Character-Class Tests | Character classes in the engines | ✓ | ✓ | ✓ | — | — | — | — | `class-forms`, `sxir_reference_class_masks` (reference) |
@@ -151,6 +152,7 @@ A reference control is a build tag that builds the parser without the mechanism,
 | `sxir_reference_stream_stack` | A240 | recursive VM, iterative VM | [089](logs/089-isolate-stream-prefixes-and-batch-scratch-cleanup.md) |
 | `sxir_reference_input_preparation` | G110 | closure, recursive VM, iterative VM, Go Node, Go recognizer, typed Go, TypeScript | [040](logs/040-one-pass-to-prepare-code-point-input-in-generated-parsers.md) |
 | `sxir_reference_ascii_preparation` | G115 | closure, recursive VM, iterative VM, Go Node, Go recognizer, typed Go | [167](logs/167-ascii-code-point-preparation.md) |
+| `sxir_reference_vm_fusion` | G270 | recursive VM, iterative VM | [180](logs/180-fused-vm-instructions.md) |
 | `sxir_reference_vm_unchecked_registers` | G280 | recursive VM, iterative VM | [181](logs/181-unchecked-vm-register-access.md) |
 | `sxir_reference_class_masks` | M020 | recursive VM, iterative VM | [156](logs/156-the-class-forms-setting.md) |
 | `sxir_reference_literals` | M030 | closure, recursive VM, iterative VM | [032](logs/032-matching-literals-against-loaded-input-in-one-loop.md) |

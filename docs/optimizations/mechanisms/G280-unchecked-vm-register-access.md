@@ -53,4 +53,6 @@ interpreter keeps with and without the mechanism.
 Source owners: the decoder and the interpreter of `internal/runtime/vm`, and the Flow body checks of
 `pkg/bytecode`.
 
+Related mechanisms: [G270](G270-fused-vm-instructions.md).
+
 [Optimization Catalog](../README.md)
