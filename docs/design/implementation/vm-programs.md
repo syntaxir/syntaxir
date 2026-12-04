@@ -20,10 +20,10 @@ as any type finds the zero of that type. Each bank has one sink slot for the dis
 
 **Decoded instructions.** Each instruction names the slots it reads and writes. A polymorphic operation (`CONST`,
 `MOVE`, `EQ`, `NE`, `LT`, `LE`) becomes the operation of the bank of its types, and an instruction no path reaches
-becomes a trap. The immediates that run on every evaluation (class, expectation and literal indexes, guard depths,
-call targets) are decoded into the instruction; the others are read from the instruction of the module, which the
-decoded one keeps for them and for the instruction's position in diagnostics. Jump targets are indexes of decoded
-instructions.
+becomes a trap. Every immediate is decoded, into the instruction or, where it does not fit (the terms of a guard
+through trivia, the shape of a value), into a table of the program that the instruction indexes, so that running an
+instruction asserts no type. The decoded instruction keeps the instruction of the module for its position in
+diagnostics. Jump targets are indexes of decoded instructions.
 
 **Match data.** The program holds the string table as runes and as bytes, which the literal matcher of the shared
 parser state reads ([literal matching](../../optimizations/mechanisms/M030-literal-matching.md)), and the ASCII

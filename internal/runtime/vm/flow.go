@@ -193,7 +193,7 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 				pc = int(in.target)
 			}
 		case bytecode.FlowTriviaGuardJump:
-			if vm.triviaSkips(p, in.src.Imm.(bytecode.FlowTriviaOf)) {
+			if vm.triviaSkips(p, &vm.trivia[in.k]) {
 				pc = int(in.target)
 			}
 		case bytecode.FlowAssertJump:
@@ -256,7 +256,7 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 		case bytecode.FlowGuardLit:
 			w[r[0]] = b2i(litGuardFails(p, in.x[0], in.flag, in.k))
 		case bytecode.FlowTriviaGuard:
-			w[r[0]] = b2i(vm.triviaSkips(p, in.src.Imm.(bytecode.FlowTriviaOf)))
+			w[r[0]] = b2i(vm.triviaSkips(p, &vm.trivia[in.k]))
 		case bytecode.FlowExpect:
 			p.Expect(w[r[0]], state.ExpID(in.x[0]))
 		case bytecode.FlowCall, bytecode.FlowCallJump:
@@ -281,12 +281,11 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 			w[r[0]] = p.Pos
 		case bytecode.FlowSilent:
 			// Enters or leaves a lookahead that records no expectations (flow.silent).
-			x := in.src.Imm.(bytecode.FlowSilenceOf)
-			if x.Delta > 0 {
+			if in.x[0] > 0 {
 				p.Silent++
-				p.LookBegin(x.Site)
+				p.LookBegin(int(in.x[1]))
 			} else {
-				p.LookEnd(x.Ok)
+				p.LookEnd(in.flag)
 				p.Silent--
 			}
 		case bytecode.FlowAdvance:
@@ -340,7 +339,7 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 			// As a framed body of the Go library pushes a value, uncharged.
 			p.KidStack = append(p.KidStack, n[r[0]])
 		case bytecode.FlowShapeSingle:
-			x := in.src.Imm.(bytecode.FlowShapeOf)
+			x := &vm.shapes[in.k]
 			v, start := n[r[2]], w[r[3]]
 			switch x.Mode {
 			case int(program.SinglePass):
@@ -355,7 +354,7 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 				n[r[0]], w[r[1]] = nil, 0
 			}
 		case bytecode.FlowScopeValue:
-			x := in.src.Imm.(bytecode.FlowShapeOf)
+			x := &vm.shapes[in.k]
 			v, start := n[r[1]], w[r[2]]
 			if x.Tuple {
 				n[r[0]] = flowShapeTuple(p, x, v, start)
@@ -392,7 +391,7 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 		case bytecode.FlowShapeCapture:
 			// As the Go library's ShapeCapture: ShapeSingle, or the unit node of the range, which
 			// charges a unit for the value (spec/runtime/parsing.md#cost).
-			x := in.src.Imm.(bytecode.FlowShapeOf)
+			x := &vm.shapes[in.k]
 			v, start := n[r[1]], w[r[2]]
 			switch x.Mode {
 			case int(program.SinglePass):
@@ -410,11 +409,10 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 		case bytecode.FlowRunHot:
 			w[r[0]] = b2i(p.RunHot(in.k))
 		case bytecode.FlowRunBegin:
-			x := in.src.Imm.(bytecode.FlowRunWalkOf)
-			if x.Build {
-				p.SkipBeginList(x.Site, x.KeyEnv)
+			if in.flag {
+				p.SkipBeginList(int(in.x[0]), in.k != 0)
 			} else {
-				p.SkipBegin(x.Site, x.KeyEnv)
+				p.SkipBegin(int(in.x[0]), in.k != 0)
 			}
 		case bytecode.FlowRunWalked:
 			p.RunWalked(in.k, w[r[0]])
@@ -449,8 +447,7 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 			w[r[0]] = b2i(vm.predicate(p, in.k))
 		case bytecode.FlowBind:
 			// Evaluates the bound action expression in the current frame.
-			x := in.src.Imm.(bytecode.FlowBindOf)
-			w[r[0]] = b2i(vm.bind(p, x.Var, x.Action))
+			w[r[0]] = b2i(vm.bind(p, int(in.x[0]), int(in.x[1])))
 		case bytecode.FlowKeep:
 			// Keeps the expectations of a failed recovery body beyond their scope.
 			e[r[0]] = p.Keep(e[r[1]])
@@ -465,11 +462,10 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 		case bytecode.FlowInserting:
 			w[r[0]] = b2i(p.Inserting())
 		case bytecode.FlowInsertMissing:
-			se, ok := p.InsertMissingAt(in.src.Imm.(bytecode.FlowInsertionOf).Site, e[r[2]])
+			se, ok := p.InsertMissingAt(int(in.x[0]), e[r[2]])
 			fr.y[r[0]], w[r[1]] = se, b2i(ok)
 		case bytecode.FlowNewMissingNode:
-			x := in.src.Imm.(bytecode.FlowInsertionOf)
-			n[r[0]] = p.MissingNode(w[r[1]], vm.m.Strings[x.Text], fr.y[r[2]])
+			n[r[0]] = p.MissingNode(w[r[1]], vm.m.Strings[in.x[1]], fr.y[r[2]])
 		case bytecode.FlowMissingScope:
 			w[r[0]] = int(p.EnterMissingScope(state.ExpID(in.x[0])))
 		case bytecode.FlowMissingScopeEnd:
@@ -498,8 +494,8 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 		case bytecode.FlowResumeStart:
 			// A run lives until its repetition ends, which may be after nested calls that start runs
 			// of their own, so each has its own state.
-			x, run := in.src.Imm.(bytecode.FlowResumeOf), &state.RunState{}
-			p.RunStart(run, x.Site, x.Min, x.Max, x.Shiftable)
+			run := &state.RunState{}
+			p.RunStart(run, int(in.x[0]), int(in.x[1]), int(in.x[2]), in.flag)
 			fr.u[r[0]] = run
 		case bytecode.FlowResumeMore:
 			w[r[0]] = b2i(p.RunMore(fr.u[r[1]]))
@@ -596,7 +592,7 @@ func (vm *Program) guardFails(p *state.Parser, class int32, depth int, ch rune, 
 // the hot span of scan sites at a scan site is walked as FlowScanReachAt and FlowScanEndAt walk it,
 // with the records and the state of the site; a shorter run touches no state of the site, so
 // counting its position units is its walk.
-func (vm *Program) triviaSkips(p *state.Parser, x bytecode.FlowTriviaOf) bool {
+func (vm *Program) triviaSkips(p *state.Parser, x *bytecode.FlowTriviaOf) bool {
 	if !vm.inlined || p.Inserting() || p.Depth+x.Depth > p.MaxDepth {
 		return false
 	}
@@ -711,13 +707,13 @@ func flowSlot(p *state.Parser, f *state.Frame, slot int) int {
 	return slot
 }
 
-func flowShaper(x bytecode.FlowShapeOf) program.Shaper {
+func flowShaper(x *bytecode.FlowShapeOf) program.Shaper {
 	return program.Shaper{Elems: x.Elems, Shared: x.Shared, K: x.K}
 }
 
 // flowShapeTuple returns the tuple node of the result v of a match from start, as the Go library's
 // shapeTuple does.
-func flowShapeTuple(p *state.Parser, x bytecode.FlowShapeOf, v *value.Node, start int) *value.Node {
+func flowShapeTuple(p *state.Parser, x *bytecode.FlowShapeOf, v *value.Node, start int) *value.Node {
 	if x.Elems && !(x.Shared && v != nil) {
 		return v
 	}
