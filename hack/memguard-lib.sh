@@ -75,13 +75,36 @@ mg_lease_ticket() {
   mg_lease_rec=$d/queue/$name
 }
 
-# mg_lease_try, under the flock on lease/.lock, makes this waiter the holder when the holder is gone
-# and this waiter's record is the first live one; records of dead waiters are removed. It returns 1
-# when it must be retried, with the holder ("pid job") in mg_lease_holder when one runs. It sets the
-# script's state, so it must not run in a subshell.
+# mg_lease_defer_ticket takes a ticket for a job that holds nothing while it waits (a heavy testslot.sh
+# job, which must hold a test slot together with the lease or not at all). Its record sits in the queue
+# in arrival order, with a file lease/defer/<record> "<stamp> <reason> <passes>". Another waiter may
+# pass it for one turn when the job could not take a slot at its latest turn, at most 5 seconds ago
+# (mg_lease_yield): always when a window or an exclusive job held the slots back (reason gate, which
+# the waiter ahead may be waiting for), and at most three times when a job held the slot (reason
+# busy), after which the deferred job is served first.
+mg_lease_defer_ticket() {
+  local d=$SXIR_MEM_DIR/lease
+  mg_lease_ticket
+  mkdir -p "$d/defer" || mg_die "cannot create $d/defer"
+  echo "0 busy 0" > "$d/defer/${mg_lease_rec##*/}"
+}
+
+# mg_lease_yield REASON (gate or busy): the deferred job had its turn and could not take a slot.
+mg_lease_yield() {
+  local df=$SXIR_MEM_DIR/lease/defer/${mg_lease_rec##*/} s r n
+  read -r s r n < "$df" 2>/dev/null || n=0
+  echo "$(date +%s) $1 ${n:-0}" > "$df.$$" && mv -f "$df.$$" "$df"
+}
+
+# mg_lease_try [peek], under the flock on lease/.lock, makes this waiter the holder when the holder is
+# gone and this waiter's record is the first live one, not counting the deferred records that may be
+# passed (mg_lease_defer_ticket); records of dead waiters are removed. With "peek" it only tells whether
+# that is so. It returns 1 when it must be retried, with the holder ("pid job") in mg_lease_holder when
+# one runs. It sets the script's state, so it must not run in a subshell.
 mg_lease_try() {
-  local d=$SXIR_MEM_DIR/lease f p t st rc=1
+  local d=$SXIR_MEM_DIR/lease f p t st df ds dr dn rc=1 peek=${1:-} now skipped=()
   mg_lease_holder=
+  now=$(date +%s)
   exec 7>> "$d/.lock"
   perl -e 'use Fcntl ":flock"; open(my $f, ">&=", 7) or exit 2; flock($f, LOCK_EX) or exit 2' \
     || { exec 7>&-; mg_die "cannot take lease/.lock"; }
@@ -100,11 +123,29 @@ mg_lease_try() {
     read -r p t st < "$f" || true
     if [ -n "${p:-}" ] && mg_alive "$p" "${st:-}"; then
       if [ "$f" = "$mg_lease_rec" ]; then
-        mv -f "$f" "$d/holder" && mg_lease_rec= && mg_lease_held=1 && rc=0
+        if [ -n "$peek" ]; then
+          rc=0
+        elif mv -f "$f" "$d/holder"; then
+          rm -f "$d/defer/${f##*/}"
+          mg_lease_rec= mg_lease_held=1 rc=0
+          for df in ${skipped[@]+"${skipped[@]}"}; do
+            read -r ds dr dn < "$df" || continue
+            echo "$ds $dr $((${dn:-0} + 1))" > "$df.$$" && mv -f "$df.$$" "$df"
+          done
+        fi
+        break
+      fi
+      df=$d/defer/${f##*/}
+      if [ -f "$df" ]; then
+        read -r ds dr dn < "$df" || true
+        if [ -n "${ds:-}" ] && [ $((now - ds)) -le 5 ] && { [ "${dr:-}" = gate ] || [ "${dn:-3}" -lt 3 ]; }; then
+          skipped+=("$df")
+          continue
+        fi
       fi
       break
     fi
-    rm -f "$f"
+    rm -f "$f" "$d/defer/${f##*/}"
   done
   exec 7>&-
   return "$rc"
@@ -113,7 +154,7 @@ mg_lease_try() {
 # mg_lease_release gives the lease back (or drops the waiter's record).
 mg_lease_release() {
   local d=$SXIR_MEM_DIR/lease p
-  [ -z "$mg_lease_rec" ] || rm -f "$mg_lease_rec"
+  [ -z "$mg_lease_rec" ] || rm -f "$mg_lease_rec" "$d/defer/${mg_lease_rec##*/}"
   mg_lease_rec=
   if [ -n "$mg_lease_held" ]; then
     read -r p _ < "$d/holder" 2>/dev/null || true

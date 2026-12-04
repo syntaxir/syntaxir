@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -112,6 +113,135 @@ func TestHeavySlotJobWaitsForTheLeaseWithoutTheSlot(t *testing.T) {
 	}
 	if left, _ := filepath.Glob(filepath.Join(state, "slots", "leasewait", "*")); len(left) != 0 {
 		t.Errorf("the wait marker stays: %v", left)
+	}
+}
+
+// waitEvent returns once the work commands' event log has the event, and fails after a timeout.
+func waitWorkEvent(t *testing.T, run, event string, kill ...*exec.Cmd) {
+	t.Helper()
+	for begin := time.Now(); time.Since(begin) < 40*time.Second; time.Sleep(50 * time.Millisecond) {
+		b, _ := os.ReadFile(filepath.Join(run, "events"))
+		if slices.Contains(strings.Split(string(b), "\n"), event) {
+			return
+		}
+	}
+	for _, c := range kill {
+		_ = c.Process.Kill()
+	}
+	t.Fatalf("the event %q never came", event)
+}
+
+// waitMemwait returns once the benchlock.sh job of the tag waits for the memory lease.
+func waitMemwait(t *testing.T, state, tag string) {
+	t.Helper()
+	for begin := time.Now(); time.Since(begin) < 20*time.Second; time.Sleep(20 * time.Millisecond) {
+		m, _ := filepath.Glob(filepath.Join(state, "runs", tag+".*"))
+		for _, f := range m {
+			if b, _ := os.ReadFile(f); strings.HasPrefix(string(b), "state=memwait") {
+				return
+			}
+		}
+	}
+	t.Fatalf("%s never waited for the memory lease", tag)
+}
+
+// startHolder starts a shared benchlock.sh job h that holds the memory lease until hold exists.
+func startHolder(t *testing.T, env []string, work, run, hold string) *exec.Cmd {
+	t.Helper()
+	h := benchlockClass(t, append(slices.Clone(env), "WORK_HOLD="+hold), "shared", "h", work, run, "h")
+	waitWorkEvent(t, run, "start h", h)
+	return h
+}
+
+// A heavy test slot job keeps its place in the lease's order: lease waiters that arrive after it do
+// not pass it, however many there are, and it runs first when the lease is released.
+func TestHeavySlotJobKeepsItsPlaceInTheLeaseOrder(t *testing.T) {
+	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
+	needTools(t)
+	state := t.TempDir()
+	env := append(heavyEnv(t, state), "BENCHLOCK_SHARED=3", "TESTSLOT_N=1")
+	work, run := overlapWork(t)
+	hold := filepath.Join(run, "hold")
+	h := startHolder(t, env, work, run, hold)
+	heavy := exec.Command("bash", scriptPath(t, "testslot.sh"), work, run, "heavy", "0")
+	heavy.Env = env
+	if err := heavy.Start(); err != nil {
+		t.Fatal(err)
+	}
+	for begin := time.Now(); ; time.Sleep(50 * time.Millisecond) {
+		if m, _ := filepath.Glob(filepath.Join(state, "mem", "lease", "queue", "*")); len(m) == 1 {
+			break
+		}
+		if time.Since(begin) > 20*time.Second {
+			t.Fatal("the heavy job took no ticket")
+		}
+	}
+	// A stream of lease waiters behind it.
+	var stream []*exec.Cmd
+	for _, tag := range []string{"w1", "w2", "w3"} {
+		stream = append(stream, benchlockClass(t, env, "shared", tag, work, run, tag))
+		waitMemwait(t, state, tag)
+	}
+	write(t, hold, "", 0o644)
+	for _, c := range append([]*exec.Cmd{h, heavy}, stream...) {
+		if code := waitExit(t, c); code != 0 {
+			t.Fatalf("a job exited %d", code)
+		}
+	}
+	ev := events(t, run)
+	for _, w := range []string{"start w1", "start w2", "start w3"} {
+		if !before(ev, "start heavy", w) {
+			t.Errorf("%s came before the heavy job that was queued ahead of it: %v", w, ev)
+		}
+	}
+}
+
+// A heavy test slot job that finds the slot busy at its turn yields: the lease waiter behind it runs
+// meanwhile, the heavy job holds nothing while it waits, and it runs when the slot is free again.
+func TestHeavySlotJobYieldsTheTurnWhileTheSlotIsBusy(t *testing.T) {
+	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
+	needTools(t)
+	state := t.TempDir()
+	env := append(heavyEnv(t, state), "BENCHLOCK_SHARED=3", "TESTSLOT_N=1")
+	work, run := overlapWork(t)
+	hold, holdLight := filepath.Join(run, "hold"), filepath.Join(run, "holdlight")
+	h := startHolder(t, env, work, run, hold)
+	// A light job holds the only slot until holdLight exists.
+	light := exec.Command("bash", scriptPath(t, "testslot.sh"), work, run, "light", "0")
+	light.Env = append(slices.Clone(env), "SXIR_MEM_CLASS=light", "WORK_HOLD="+holdLight)
+	if err := light.Start(); err != nil {
+		t.Fatal(err)
+	}
+	waitWorkEvent(t, run, "start light", light, h)
+	heavy := exec.Command("bash", scriptPath(t, "testslot.sh"), work, run, "heavy", "0")
+	heavy.Env = env
+	if err := heavy.Start(); err != nil {
+		t.Fatal(err)
+	}
+	for begin := time.Now(); ; time.Sleep(50 * time.Millisecond) {
+		if m, _ := filepath.Glob(filepath.Join(state, "mem", "lease", "queue", "*")); len(m) == 1 {
+			break
+		}
+		if time.Since(begin) > 20*time.Second {
+			t.Fatal("the heavy job took no ticket")
+		}
+	}
+	w := benchlockClass(t, env, "shared", "w1", work, run, "w1")
+	waitMemwait(t, state, "w1")
+	write(t, hold, "", 0o644)
+	// The heavy job has its turn, finds the slot busy and yields; w1 takes the lease.
+	waitWorkEvent(t, run, "end w1", heavy, light, w)
+	if b, _ := os.ReadFile(filepath.Join(run, "events")); strings.Contains(string(b), "start heavy") {
+		t.Errorf("the heavy job ran while the light job held the slot:\n%s", b)
+	}
+	write(t, holdLight, "", 0o644)
+	for _, c := range []*exec.Cmd{h, light, w, heavy} {
+		if code := waitExit(t, c); code != 0 {
+			t.Fatalf("a job exited %d", code)
+		}
+	}
+	if !before(events(t, run), "end w1", "start heavy") {
+		t.Errorf("the heavy job did not run after w1: %v", events(t, run))
 	}
 }
 

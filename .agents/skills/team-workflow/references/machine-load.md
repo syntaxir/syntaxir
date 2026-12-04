@@ -87,29 +87,40 @@ includes compressed memory: plain RSS misses it, and it was what grew.
   (`lease/` under `SXIR_MEM_DIR`). A
   `benchlock.sh` job that waits for it (after it took the class lock) shows `state=memwait`, and
   `benchstop.sh` stops it there too. A heavy `testslot.sh` job does not wait for the lease with a
-  slot: it waits with nothing held until the lease is idle (no holder, no waiter; `queue-status.sh`
-  lists it), then takes its slot ticket and a slot and asks for the lease once. If another job took
-  it first, it gives the slot back and waits again. A long gate that holds the lease therefore
-  leaves the slot to light jobs, instead of idling behind a slot holder that waits for the lease. A job inside a job uses the outer lease. Jobs are heavy by default, `testslot.sh` jobs
+  slot: it takes a deferred ticket in the lease queue and waits holding nothing (`queue-status.sh`
+  lists it). When the lease is free and the job's record is the first, it is the job's turn: it
+  claims a slot without waiting and takes the lease at once. A long gate that holds the lease
+  therefore leaves the slot to light jobs, instead of idling behind a slot holder that waits for the
+  lease. "Why this cannot deadlock and is fair" below gives the argument. A job inside a job uses the outer lease. Jobs are heavy by default, `testslot.sh` jobs
   included, since a slot job may be a whole package suite whose size the script cannot tell;
   targeted runs of a few tests may set `SXIR_MEM_CLASS=light` and skip the lease, and still
   count in the sum.
-- Why this cannot deadlock. Four things can be waited for: the class lock, a test slot (claims
+- Why this cannot deadlock and is fair. What a job can wait for: the class lock, a test slot (claims
   also wait for a window and for a first exclusive job), the memory lease, and a window. A job that
-  waits holds only these: a `benchlock.sh` job holds the class lock while it waits for the lease and
-  a `testslot.sh` job holds nothing while it waits, and holds a slot only for the one request for
-  the lease, which it gives up when the lease is not its. The lease holder and a running job wait
-  for nothing. So a job that waits for the lease waits for a holder that runs and ends, a job that
-  waits for a slot waits for a holder that runs and ends (a slot holder either has the lease or needs
-  none), and the class lock is held by jobs that wait only for the lease or for the slots to drain,
-  which end. The tempting order for heavy slot jobs, lease before slot, does not hold up: a job
-  that holds the lease while it waits for a slot is held back by a window or a first exclusive job,
-  and that exclusive job (or the timed run in the window) needs the lease, so each waits for the
-  other until the window expires. Taking the slot first and the lease afterwards, as before the
-  change, has no cycle but idles the slot behind a long gate. The order here (wait for an idle lease
-  with nothing held, then slot, then one request for the lease) keeps both properties. The cost: a
-  heavy slot job starts only when no benchlock.sh job waits for the lease, so queued gates go before
-  targeted heavy runs (light runs are not affected).
+  waits holds only these: a `benchlock.sh` job holds the class lock while it waits for the lease, and a
+  heavy `testslot.sh` job holds nothing while it waits; it holds a slot only for the one request for
+  the lease at its turn, and gives it back at once when that fails. The lease holder and a running
+  job wait for nothing, and a slot is released before the lease. So a job that waits for the lease
+  waits for a holder that runs and ends or for waiters ahead of it, a job that waits for a slot waits
+  for a holder that runs and ends (a slot holder has the lease or needs none), and the class lock is
+  held by jobs that wait only for the lease or for the slots to drain. The tempting order for heavy
+  slot jobs, lease before slot, does not hold up: a job that holds the lease while it waits for a
+  slot is held back by a window or a first exclusive job, and that exclusive job (or the timed run
+  in the window) needs the lease, so each would wait for the other until the window expires. Taking
+  the slot first and the lease afterwards, as before the change, has no cycle but idles the slot
+  behind a long gate.
+  The deferred ticket keeps the order fair. The heavy job's record sits in the lease queue in
+  arrival order, so later lease waiters do not pass it. At its turn it claims a slot without waiting
+  (`slots/leasewait/<pid>.turn` makes the other claims leave the slot to it for that moment). If it
+  finds none, it yields: a waiter behind it may take the lease then (the record says why the job
+  yielded and when). A window or an exclusive job that held the claims back (reason gate) lets the
+  waiters pass without limit, since the waiter ahead may be that exclusive job and a cycle would
+  follow otherwise; a busy slot lets them pass at most three times, after which the lease waits
+  for the heavy job, which waits only for the light job that holds the slot and ends. Further
+  light jobs do not take the slot while the heavy job has its turn. So a stream of lease waiters
+  cannot starve a heavy slot job: it is passed only while a window or an exclusive job holds the
+  slots, or by three waiters while a light job holds the slot. The cost: a heavy slot job does not
+  run while a gate holds the lease, and a gate queued before it runs first.
 - Timed (exclusive) jobs are guarded and counted like the others, but get no `GOMEMLIMIT` (a timed
   run measures the product's own GC; a timed job nested inside a guarded binary drops the outer
   `GOMEMLIMIT`), and poll less: each binary every 250 ms with its descendants listed every 5 s,
