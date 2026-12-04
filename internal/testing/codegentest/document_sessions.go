@@ -108,6 +108,15 @@ rule num = [0-9]+ #atomic`, Text: "a=1;b=?;c=3;",
 	// after it, the elements after it, moved; a parse of the same text takes the run over.
 	{Name: "runs", Grammar: documentListGrammar, Text: strings.Repeat("ab,12,", 15) + "c",
 		Steps: []DocumentStep{parse, edit(6, 6, "x,"), parse, edit(0, 0, "q,"), parse, edit(19, 21, "7"), parse, parse}},
+	// Edits of one length inside the run, each followed by a reparse of the record that the one before
+	// left: the elements after an edit are shared with the old run unmoved, and their record is read
+	// again by the next parse.
+	{Name: "runs same length", Grammar: documentListGrammar, Text: strings.Repeat("ab,12,", 15) + "c",
+		Steps: []DocumentStep{parse, edit(3, 4, "9"), parse, edit(21, 22, "8"), parse, edit(0, 1, "z"), parse, parse}},
+	// Edits that change the length inside the run, so that the elements after each of them move, and
+	// a second reparse over the shifted record.
+	{Name: "runs moved", Grammar: documentListGrammar, Text: strings.Repeat("ab,12,", 15) + "c",
+		Steps: []DocumentStep{parse, edit(3, 4, "987"), parse, edit(0, 0, "q,"), parse, edit(40, 42, "x"), parse, edit(1, 2, ""), parse, parse}},
 	{Name: "log full", Grammar: documentListGrammar, Text: "a,12,bc,3,d", Long: true,
 		Steps: []DocumentStep{parse, {Start: 10, End: 11, Text: "d", Times: 1<<16 - 1}, parse, edit(10, 11, "d"), parse, parse}},
 }
