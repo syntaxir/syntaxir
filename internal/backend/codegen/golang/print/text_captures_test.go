@@ -37,10 +37,10 @@ func TestTextCapturesUnits(t *testing.T) {
 	})
 	t.Run("types", func(t *testing.T) {
 		t.Parallel()
-		for _, m := range codegentest.GeneratedTypesMismatches(t, goBin, cases, codegentest.ConvertRoute(), nil) {
+		for _, m := range codegentest.GeneratedTypesMismatches(t, goBin, cases, codegentest.ConvertRoute(), nil, len(cases)) {
 			t.Error(m)
 		}
-		for _, m := range codegentest.GeneratedTypesInsertionMismatches(t, goBin, cases, codegentest.ConvertRoute(), 2) {
+		for _, m := range codegentest.GeneratedTypesInsertionMismatches(t, goBin, cases, codegentest.ConvertRoute(), 2, len(cases)) {
 			t.Error(m)
 		}
 	})

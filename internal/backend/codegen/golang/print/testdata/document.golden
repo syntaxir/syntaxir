@@ -226,8 +226,8 @@ corpus/0/testdata/typed/element_scope_recover.sxir	afb15b7c39c16694eacf6e50
 corpus/0/testdata/typed/errlist.sxir	97a38cde9a658fc678608e48
 corpus/0/testdata/typed/errlist2.sxir	9242e35400934613cdd0df1f
 corpus/0/testdata/typed/fields.sxir	91d6e39fc94bfa26c9fbe1c1
-corpus/0/testdata/typed/mix.sxir	953c4f0ae5902e4095e1ea57
-corpus/0/testdata/typed/mixf.sxir	c4c0c09389c8b952468412bc
+corpus/0/testdata/typed/mix.sxir	07e934207d95cb732c9f2182
+corpus/0/testdata/typed/mixf.sxir	68644706e1462f75edc85611
 corpus/0/testdata/typed/operators_rule1.sxir	02aac896ddb80e26e0f15724
 corpus/0/testdata/typed/operators_rule1f.sxir	93a492d4a2cc75e3e37f4661
 corpus/0/testdata/typed/order.sxir	61e2f234ca3dec4deff850c0
@@ -594,8 +594,8 @@ corpus/1/testdata/typed/element_scope_recover.sxir	afb15b7c39c16694eacf6e50
 corpus/1/testdata/typed/errlist.sxir	97a38cde9a658fc678608e48
 corpus/1/testdata/typed/errlist2.sxir	9242e35400934613cdd0df1f
 corpus/1/testdata/typed/fields.sxir	91d6e39fc94bfa26c9fbe1c1
-corpus/1/testdata/typed/mix.sxir	953c4f0ae5902e4095e1ea57
-corpus/1/testdata/typed/mixf.sxir	c4c0c09389c8b952468412bc
+corpus/1/testdata/typed/mix.sxir	07e934207d95cb732c9f2182
+corpus/1/testdata/typed/mixf.sxir	68644706e1462f75edc85611
 corpus/1/testdata/typed/operators_rule1.sxir	02aac896ddb80e26e0f15724
 corpus/1/testdata/typed/operators_rule1f.sxir	93a492d4a2cc75e3e37f4661
 corpus/1/testdata/typed/order.sxir	61e2f234ca3dec4deff850c0
