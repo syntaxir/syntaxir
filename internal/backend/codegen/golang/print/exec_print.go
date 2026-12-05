@@ -387,12 +387,15 @@ func (p *execPrinter) block(b *code.Block) {
 		}
 		p.scope = append(p.scope, fr)
 		p.w("{\n")
+		open := !p.dead
 		p.stmts(inner)
-		p.w("}\n")
-		p.scope = p.scope[:len(p.scope)-1]
-		if fr.used {
-			p.w("%s:\n", fr.goName)
+		if open {
+			// The braces close even when the block's end is unreachable.
+			p.always("}\n")
 		}
+		p.scope = p.scope[:len(p.scope)-1]
+		// A jump to the label makes the point after the braces reachable, even when their end is not.
+		p.end(fr)
 		return
 	}
 	p.stmts(b)

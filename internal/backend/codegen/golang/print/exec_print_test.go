@@ -137,6 +137,8 @@ func TestPrintedForms(t *testing.T) {
 			"} else if s == 0 {\n", "// a comment\n"},
 		"special_x_extra": {"// Printed from Exec IR function special_x_extra of printtest, specialized for extra.\n"},
 		"wrap":            {"i + int32(1)", "w&uint64(240) | uint64(15) ^ w&uint64(255)&uint64(60)"},
+		"deadend":         {"\t{\n\t\tbx := p.newBox(4)\n\t\treturn p.get(bx)\n\t}\n"},
+		"deadexit":        {"\t\tgoto dz\n", "\t\treturn p.get(bx)\n\t}\ndz:\n\tp.note(9)\n"},
 		"constants":       {"return int32(-2147483648), uint32(4294967295), uint64(18446744073709551614), -2147483648, uint32(4294967295), -1, false\n"},
 	}
 	for name, wants := range checks {

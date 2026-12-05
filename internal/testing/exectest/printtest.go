@@ -139,6 +139,23 @@ func Build() *Module {
 		note(b, L("sum"))
 		b.Return(L("sum"))
 	})
+	// Braced blocks whose end cannot be reached: one that only returns, and one that a jump leaves to
+	// its label, after which the function goes on.
+	m.AddFunc("deadend", nil, []Type{TInt}, nil, func(b *Builder) {
+		b.Block("", func(b *Builder) {
+			b.Let("bx", C("box.new", Int(4)))
+			b.Return(C("box.get", L("bx")))
+		})
+	})
+	m.AddFunc("deadexit", nil, []Type{TInt}, nil, func(b *Builder) {
+		b.Block("dz", func(b *Builder) {
+			b.Let("bx", C("box.new", Int(3)))
+			b.If(C("log.flag", BoolC(true)), func(b *Builder) { b.Exit("dz") })
+			b.Return(C("box.get", L("bx")))
+		})
+		note(b, Int(9))
+		b.Return(Int(1))
+	})
 	// Loop clauses (Post also after a Continue), an If with Init, an assignment of several places
 	// from one call with a register and a discarded result, and a function with two results.
 	m.AddFunc("pair", []Param{P("x", TInt)}, []Type{TInt, TInt}, nil, func(b *Builder) {
