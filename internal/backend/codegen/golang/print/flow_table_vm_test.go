@@ -21,11 +21,15 @@ import (
 	"syntaxir.dev/sxir/pkg/grammar/ast"
 )
 
-// TestFlowTableFollowsGoNodeTable checks that the Node table the bytecode VM runs from Flow IR
-// (the table of the VM pipeline of the driver, vmlowertest.Input) is the one a generated Go Document runs when it counts the reference
-// variant of logical compute units, whose guards skip no call (lowerdata.GuardsEvent), as the VM's do:
-// a Go Document counts compute units in the functions of its Node table, and the guards that its
-// default variant keeps over calls (lowerdata.GuardsExact) are the one difference between the variants.
+// TestFlowTableFollowsGoNodeTable checks that the Node tables the bytecode VM runs from Flow IR (the
+// tables of the VM pipeline of the driver) are those that a generated Go parser runs when it counts
+// the reference variant of logical compute units, whose guards skip no call (lowerdata.GuardsEvent),
+// as the VM's do: the table of the module of Documents (vmlowertest.DocumentInput) is the Node table
+// of a Go parser with Documents, and the table of the module of the ordinary parses
+// (vmlowertest.Input), which ordinary-modules lowers without Documents, is the Node table of a Go
+// parser without them. A Go parser counts compute units in the functions of its Node table, and the
+// guards that its default variant keeps over calls (lowerdata.GuardsExact) are the one difference
+// between the variants.
 // It pairs the functions of the two tables by name, which the plan of a table gives each
 // function from its key (a rule's body, its stream body, a skip or line of an Operators Rule, or a
 // node the lowering outlines), and compares each pair in full: the text of the function after the
@@ -45,62 +49,79 @@ func TestFlowTableFollowsGoNodeTable(t *testing.T) {
 		t.Fatalf("no grammars: %v", err)
 	}
 	for _, path := range paths {
-		t.Run(filepath.Base(filepath.Dir(path)), func(t *testing.T) {
-			t.Parallel()
-			src, err := os.ReadFile(path)
-			if err != nil {
-				t.Fatal(err)
+		for _, document := range []bool{true, false} {
+			name := filepath.Base(filepath.Dir(path)) + "/ordinary"
+			if document {
+				name = filepath.Base(filepath.Dir(path)) + "/document"
 			}
-			g, err := parseTest(string(src))
-			if err != nil {
-				t.Fatal(err)
-			}
-			printed, gen, prog, lowered := goNodeTable(t, g)
-			if gen == nil || len(printed) == 0 || len(lowered) == 0 {
-				t.Fatal("the Node table prints no rule from Flow IR")
-			}
-			ft := vmlowertest.Input(t, prog, pass.Settings{}).Table
-			mod := ft.Module.Module()
-			goRules := map[int]bool{} // the rules of which the Go generator lowered a function
-			for _, f := range lowered {
-				goRules[f.rule] = true
-			}
-			vm := map[string]bool{}
-			compared, absent := 0, 0
-			for i, s := range ft.Plan.Funcs {
-				k, fn := s.Key, mod.Funcs[i]
-				vm[fn.Name] = true
-				got := loweredFunc{rule: k.Rule, text: code.FuncStringIn(mod, fn), flat: !flow.AttrsOf(fn).Frame}
-				want, ok := lowered[fn.Name]
-				switch {
-				case ok && want != got:
-					t.Errorf("%s: the VM's function (flat %v) differs from the one Go lowered (flat %v):\nVM:\n%s\nGo:\n%s", fn.Name, got.flat, want.flat, got.text, want.text)
-				case ok:
-					compared++
-				case !goRules[k.Rule] || k.Use == plandata.StreamBody:
-					absent++ // a pruned rule, or a stream body of a rule that is not the start of ParseStream
-				default:
-					t.Errorf("%s (%+v): in the VM's table, not in the Go table, whose rule %d Go lowers", fn.Name, k, k.Rule)
-				}
-			}
-			for name := range lowered {
-				if !vm[name] {
-					t.Errorf("%s: the Go table runs it, the VM's table lacks it", name)
-				}
-			}
-			for id, printedFlat := range printed {
-				i, ok := ft.Index(plandata.Key{Use: plandata.RuleBody, Rule: id})
-				if !ok {
-					t.Errorf("rule %d: printed from Flow IR in Go, no body in the VM's table", id)
-					continue
-				}
-				if fn := mod.Funcs[i]; flow.AttrsOf(fn).Frame == printedFlat {
-					t.Errorf("rule %s: the VM runs the flat function %v, Go prints the flat function %v", fn.Name, !printedFlat, printedFlat)
-				}
-			}
-			t.Logf("%d functions agree; %d of the VM's table are not in the Go table", compared, absent)
-		})
+			t.Run(name, func(t *testing.T) {
+				t.Parallel()
+				followsGoNodeTable(t, path, document)
+			})
+		}
 	}
+}
+
+// followsGoNodeTable compares the Node table of the VM module of Documents, or of the ordinary
+// parses, of the grammar at path with that of the Go parser with Documents, or without them
+// (TestFlowTableFollowsGoNodeTable).
+func followsGoNodeTable(t *testing.T, path string, document bool) {
+	src, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g, err := parseTest(string(src))
+	if err != nil {
+		t.Fatal(err)
+	}
+	printed, gen, prog, lowered := goNodeTable(t, g, document)
+	if gen == nil || len(printed) == 0 || len(lowered) == 0 {
+		t.Fatal("the Node table prints no rule from Flow IR")
+	}
+	input := vmlowertest.Input
+	if document {
+		input = vmlowertest.DocumentInput
+	}
+	ft := input(t, prog, pass.Settings{}).Table
+	mod := ft.Module.Module()
+	goRules := map[int]bool{} // the rules of which the Go generator lowered a function
+	for _, f := range lowered {
+		goRules[f.rule] = true
+	}
+	vm := map[string]bool{}
+	compared, absent := 0, 0
+	for i, s := range ft.Plan.Funcs {
+		k, fn := s.Key, mod.Funcs[i]
+		vm[fn.Name] = true
+		got := loweredFunc{rule: k.Rule, text: code.FuncStringIn(mod, fn), flat: !flow.AttrsOf(fn).Frame}
+		want, ok := lowered[fn.Name]
+		switch {
+		case ok && want != got:
+			t.Errorf("%s: the VM's function (flat %v) differs from the one Go lowered (flat %v):\nVM:\n%s\nGo:\n%s", fn.Name, got.flat, want.flat, got.text, want.text)
+		case ok:
+			compared++
+		case !goRules[k.Rule] || k.Use == plandata.StreamBody:
+			absent++ // a pruned rule, or a stream body of a rule that is not the start of ParseStream
+		default:
+			t.Errorf("%s (%+v): in the VM's table, not in the Go table, whose rule %d Go lowers", fn.Name, k, k.Rule)
+		}
+	}
+	for name := range lowered {
+		if !vm[name] {
+			t.Errorf("%s: the Go table runs it, the VM's table lacks it", name)
+		}
+	}
+	for id, printedFlat := range printed {
+		i, ok := ft.Index(plandata.Key{Use: plandata.RuleBody, Rule: id})
+		if !ok {
+			t.Errorf("rule %d: printed from Flow IR in Go, no body in the VM's table", id)
+			continue
+		}
+		if fn := mod.Funcs[i]; flow.AttrsOf(fn).Frame == printedFlat {
+			t.Errorf("rule %s: the VM runs the flat function %v, Go prints the flat function %v", fn.Name, !printedFlat, printedFlat)
+		}
+	}
+	t.Logf("%d functions agree; %d of the VM's table are not in the Go table", compared, absent)
 }
 
 // loweredFunc is a Flow function as text, the rule it belongs to, and whether it is a flat function
@@ -111,11 +132,11 @@ type loweredFunc struct {
 	flat bool
 }
 
-// goNodeTable generates the Go parser of g with budget controls and Documents, and returns the
+// goNodeTable generates the Go parser of g with budget controls, and with Documents if document, and returns the
 // route of each rule the Node table prints from Flow IR (true for the flat route), the generator of
 // the Node table, and the Flow functions that the Node table lowered, by name. A name lowered twice
 // with different functions fails the test.
-func goNodeTable(t *testing.T, g *ast.Grammar) (routes map[int]bool, gen *print.Generator, prog *frontend.Result, funcs map[string]loweredFunc) {
+func goNodeTable(t *testing.T, g *ast.Grammar, document bool) (routes map[int]bool, gen *print.Generator, prog *frontend.Result, funcs map[string]loweredFunc) {
 	t.Helper()
 	var mu sync.Mutex
 	var conflict []string
@@ -134,7 +155,7 @@ func goNodeTable(t *testing.T, g *ast.Grammar) (routes map[int]bool, gen *print.
 			}
 		},
 	}
-	opts := common.GenOptions{Package: "p", Module: "example.com/p", Document: true, LogicalVariant: "event", NoOpt: []string{flowpass.PassInlineLiterals}}
+	opts := common.GenOptions{Package: "p", Module: "example.com/p", Document: document, LogicalVariant: "event", NoOpt: []string{flowpass.PassInlineLiterals}}
 	record := finished("rules", func(m *code.Module, fn *code.Func) {
 		a := flow.AttrsOf(fn)
 		f := loweredFunc{rule: a.Rule, text: code.FuncStringIn(m, fn), flat: !a.Frame}
