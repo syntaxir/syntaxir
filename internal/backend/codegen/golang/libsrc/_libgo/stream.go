@@ -998,8 +998,20 @@ func (p *Parser) streamAtLineStart() bool {
 	return i >= s.base && i < s.loaded() && s.bs[i-s.base] == '\n'
 }
 
+// streamAtEnd is AtEnd on a stream. In code points the test examines the character at the position,
+// whose slot is decided only by its bytes up to the first that completes it or makes it invalid
+// (spec/runtime/documents.md, Slots), so it reads the character whole, as decodeChar does: the examined
+// end that a stream reports then never claims input that the reader has not delivered.
 func (p *Parser) streamAtEnd() bool {
-	return !p.streamFill(p.Pos + 1)
+	if !p.streamFill(p.Pos + 1) {
+		return true
+	}
+	if s := p.Stream; p.unit == sxirinput.CodePoints && p.Pos >= s.base {
+		for !s.eof && !utf8.FullRune(s.bs[p.Pos-s.base:]) {
+			p.streamMore()
+		}
+	}
+	return false
 }
 
 // rangeText is node.rangeText: the input of the range [start, end) of positions of a node. In a stream
