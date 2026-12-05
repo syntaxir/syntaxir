@@ -10,15 +10,21 @@
 | `sxir_reference_stream_frames` | reference build tag | — | — | — | closure, recursive VM, iterative VM | [085](../logs/085-reuse-stream-capture-frames.md) |
 <!-- /generated:facts -->
 
-An emitted stream element no longer needs its completed frame structs. Rewinding
-their slab prefix reuses storage for the next element.
+An emitted stream element no longer needs its capture frames. Each commit gives
+them back to the parse's capture-frame stack, so the next element takes the same
+storage.
 
 ## Mechanism and Invariants
 
-Commit clears dead frames while preserving the live top-level frame. Capture
-value arrays, nodes and child/field slices remain separately owned and are never
-reused through this operation. Root-search protection handles roots that reside
-in sealed or later slabs. A nil callback retains ordinary collected repetition
+The engine keeps capture frames on one stack per parse, and every call gives back
+the frames it took when it ends. The frames that a `#stream` repetition takes
+for its elements belong to the start rule's call, which lasts the whole stream;
+the commit rewinds the stack to its top when the repetition began, clearing the
+slots of the frames given back, so the frames of the start rule and of what
+encloses the repetition stay. Results copy their captures and never keep a frame,
+and the commit truncates the trail, so no undo entry names a frame given back.
+Nodes and child and field slices are owned separately and are never reused
+through this operation. A nil callback keeps ordinary collected repetition
 behavior.
 
 ## Scope
@@ -30,8 +36,9 @@ storage to the JavaScript garbage collector.
 
 ## Controls and Measurements
 
-The build tag selects the former allocation route without a runtime selector. It is independent of the text
-and prefix cleanup controls.
+The build tag leaves the frames of the delivered elements taken until the start
+rule's call ends, without a runtime selector. It is independent of the text and
+prefix cleanup controls.
 
 ## Evidence and Implementation
 
@@ -43,9 +50,8 @@ clear broad speedup or removal of input/capture-value copying.
 
 Evidence records: [085](../logs/085-reuse-stream-capture-frames.md).
 
-Source owners: [`stream frame
-allocation/commit`](../../../internal/runtime/state/runtime.go), [`frame reuse
-selection`](../../../internal/runtime/state/stream_frame_scratch.go).
+Source owner: the engine's state package, which keeps the capture-frame stack
+and the commit.
 
 The [comparison policy](../../design/records/024-optimization-mechanism-controls.md)
 distinguishes same-source controls, historical changes and full checkpoints.

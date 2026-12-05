@@ -183,30 +183,37 @@ func TestStreamFrameScratchClearsDeadFrames(t *testing.T) {
 	if !state.StreamFrameScratch {
 		t.Skip("reference build does not reuse capture frames")
 	}
+	if state.FramePoison {
+		t.Skip("the poisoning build reuses no frame storage")
+	}
 	p := state.NewParser(&mustCompile(t, `rule main = "a"`).sharedProgram, "a", sxirinput.CodePoints, false)
 	root := p.NewFrame(1)
 	root.Vals[0] = nodes.Ptr(nodes.Data{Text: "live root"})
 	p.Frame = root
+	top := p.FrameTop()
 	dead := p.NewFrame(1)
 	dead.Vals[0] = nodes.Ptr(nodes.Data{Text: "previous element"})
-	p.ResetStreamFrames()
-	if nodes.D(root.Vals[0]).Text != "live root" || dead.Vals != nil {
+	p.RewindFrames(top)
+	if nodes.D(root.Vals[0]).Text != "live root" || dead.Vals[0] != nil {
 		t.Fatal("commit lost the live root or retained a dead capture frame")
 	}
 	if next := p.NewFrame(1); next != dead || next.Vals[0] != nil {
-		t.Fatal("next element did not reuse the cleared frame with fresh child storage")
+		t.Fatal("next element did not reuse the cleared frame")
 	}
-	// The root can remain in an older chunk after a large element. The current
-	// chunk is then entirely dead, while the older live root must survive.
+	// A large element takes frames and slots from more than one chunk; giving them back clears
+	// every slot and keeps the root.
+	var large []*state.Frame
 	for range state.NodeChunk + 7 {
-		p.NewFrame(1).Vals[0] = nodes.Ptr(nodes.Data{Text: "large element"})
+		f := p.NewFrame(3)
+		f.Vals[2] = nodes.Ptr(nodes.Data{Text: "large element"})
+		large = append(large, f)
 	}
-	p.ResetStreamFrames()
-	if len(p.FrameSlab) != 0 || cap(p.FrameSlab) != state.NodeChunk || nodes.D(root.Vals[0]).Text != "live root" {
+	p.RewindFrames(top)
+	if p.FramesTaken() != 1 || nodes.D(root.Vals[0]).Text != "live root" {
 		t.Fatal("large element prevented scratch reuse or damaged the older root")
 	}
-	for _, f := range p.FrameSlab[:cap(p.FrameSlab)] {
-		if f.Vals != nil {
+	for _, f := range large {
+		if f.Vals[2] != nil {
 			t.Fatal("dead frame retains the large element")
 		}
 	}

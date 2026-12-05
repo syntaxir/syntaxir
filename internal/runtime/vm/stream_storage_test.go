@@ -23,6 +23,7 @@ func TestStreamStorageCommitReferences(t *testing.T) {
 	root := p.NewFrame(1)
 	root.Vals[0] = live
 	p.Frame = root
+	p.MarkStreamFrames()
 	p.Trail = make([]state.Undo, 3)
 	p.Trail[0] = state.Undo{F: root, Old: live}
 	p.Trail[2] = state.Undo{F: &state.Frame{Vals: []*value.Node{dead}}, Old: dead}

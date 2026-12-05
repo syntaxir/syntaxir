@@ -224,6 +224,7 @@ func (p *Parser) ResumeRepeat(rs *RunSite) (*value.Node, bool) {
 		var f *Frame
 		switch {
 		case rs.Projected:
+			LiveFrame(shared)
 			clear(shared.Vals)
 			p.Frame = shared
 		case rs.OwnScope:

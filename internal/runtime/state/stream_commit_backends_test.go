@@ -96,13 +96,20 @@ func TestStreamCommitBoundsTheErrorScratch(t *testing.T) {
 func TestStreamCommitDiscardsAndReleasesUnderAnyLimit(t *testing.T) {
 	t.Parallel()
 	p := &state.Parser{Input: state.Input{Unit: sxirinput.Bytes, Eof: true, Bs: []byte(strings.Repeat("a", 256)), BaseLine: 1, BaseCol: 1, Lines: []int{0},
-		Control: state.NewBudgetControl(nil, runtime.Limits{Compute: 1})}, Memo: state.NewMemoTable(), FrameSlab: make([]state.Frame, 3)}
-	p.Frame = &p.FrameSlab[1]
+		Control: state.NewBudgetControl(nil, runtime.Limits{Compute: 1})}, Memo: state.NewMemoTable()}
+	p.NewFrame(1)
+	p.Frame = p.NewFrame(1)
+	p.MarkStreamFrames()
+	p.NewFrame(1)
 	got := statetest.CatchPanic(func() { p.Commit(130) })
-	// The frame in use is the second of the scratch, so the release keeps it and the one before it. The
-	// reference build keeps no frame scratch, which the release leaves alone.
-	if got != nil || p.Base != 129 || state.StreamFrameScratch && len(p.FrameSlab) != 2 || p.Control.Used != 0 {
-		t.Fatalf("interruption=%v base=%d frames=%d used=%d", got, p.Base, len(p.FrameSlab), p.Control.Used)
+	// The repetition began with two frames taken, so the release gives back the third. The reference
+	// build gives back no frame at a commit.
+	want := 2
+	if !state.StreamFrameScratch {
+		want = 3
+	}
+	if got != nil || p.Base != 129 || p.FramesTaken() != want || p.Control.Used != 0 {
+		t.Fatalf("interruption=%v base=%d frames=%d used=%d", got, p.Base, p.FramesTaken(), p.Control.Used)
 	}
 }
 
@@ -151,22 +158,26 @@ rule item = "ab" #recover(skip=[^a]+)`)
 func TestStreamCommitCountsNoUnits(t *testing.T) {
 	t.Parallel()
 	budget := func() *state.BudgetControl { return state.NewBudgetControl(nil, runtime.Limits{Compute: 1 << 20}) }
-	t.Run("the frames are scanned and cleared", func(t *testing.T) {
-		// The frame in use lies outside the scratch, so the scan finds nothing and the clear visits
-		// every frame.
-		slab := make([]state.Frame, 4)
-		for i := range slab {
-			slab[i].Vals = make([]*value.Node, 1)
+	t.Run("the frames are given back and cleared", func(t *testing.T) {
+		// The repetition began with no frame taken, so the release gives back every frame and clears
+		// its slots.
+		p := &state.Parser{Input: state.Input{Control: budget()}, Memo: state.NewMemoTable(), Frame: &state.Frame{}}
+		p.MarkStreamFrames()
+		node := &value.Node{}
+		for range 4 {
+			p.NewFrame(1).Vals[0] = node
 		}
-		p := &state.Parser{Input: state.Input{Control: budget()}, Memo: state.NewMemoTable(), FrameSlab: slab, Frame: &state.Frame{}}
 		p.Commit(1)
 		if p.Control.Used != 0 {
 			t.Fatalf("used=%d, want 0", p.Control.Used)
 		}
 		if state.StreamFrameScratch {
-			for i := range slab {
-				if slab[i].Vals != nil {
-					t.Fatalf("frame %d of the scratch was not cleared", i)
+			if p.FramesTaken() != 0 {
+				t.Fatalf("%d frames stay taken", p.FramesTaken())
+			}
+			for i := range 4 {
+				if f := p.NewFrame(1); f.Vals[0] != nil {
+					t.Fatalf("frame %d was not cleared", i)
 				}
 			}
 		}

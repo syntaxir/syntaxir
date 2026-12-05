@@ -534,9 +534,12 @@ func (b *Builder) capture(n *ir.Capture, m state.Matcher, build bool) state.Matc
 }
 
 // attachMade returns v, matched from start, with the captures of the slots of the frame f that the
-// writes on the trail from trail made attached, by the names of the scope s.
+// writes on the trail from trail made attached, by the names of the scope s. The frame that collects
+// them is given back once the value holds them.
 func attachMade(p *state.Parser, v *value.Node, f *state.Frame, trail int, slots []int, s *program.Scope, start int) *value.Node {
-	made := &state.Frame{Vals: make([]*value.Node, len(slots))}
+	state.LiveFrame(f)
+	top := p.FrameTop()
+	made := p.NewFrame(len(slots))
 	for _, u := range p.Trail[trail:] {
 		if u.F != f {
 			continue
@@ -545,7 +548,9 @@ func attachMade(p *state.Parser, v *value.Node, f *state.Frame, trail int, slots
 			made.Vals[i] = f.Vals[u.Slot]
 		}
 	}
-	return p.AttachCaptures(v, s, made, start, p.Pos)
+	v = p.AttachCaptures(v, s, made, start, p.Pos)
+	p.RewindFrames(top)
+	return v
 }
 
 func (b *Builder) cut() state.Matcher {
@@ -854,8 +859,11 @@ func (b *Builder) repeat(n *ir.Repeat, m state.Matcher, elemScope *program.Scope
 		}
 		start := p.Pos
 		base := len(p.KidStack) // collect the element values
-		if state.StreamPrefixIsolation && stream && p.StreamsIn(inID, inRec) {
-			p.StartStreamChunks()
+		if stream && p.StreamsIn(inID, inRec) {
+			p.MarkStreamFrames()
+			if state.StreamPrefixIsolation {
+				p.StartStreamChunks()
+			}
 		}
 		count := 0
 		for n := 0; max < 0 || n < max; n++ {
@@ -936,6 +944,7 @@ func (b *Builder) projectRepeat(rep *ir.Repeat, m state.Matcher, slot, n int) st
 		f := p.NewFrame(n)
 		count := 0
 		for i := 0; max < 0 || i < max; i++ {
+			state.LiveFrame(f)
 			clear(f.Vals)
 			m0 := p.Mark()
 			prevCut, prevFrame := p.Cut, p.Frame

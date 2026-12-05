@@ -76,9 +76,10 @@ func (c *BudgetControl) AttachMemory(p *Parser) {
 	}
 	c.memP = p
 	p.MemUsed, p.MemKept = 0, 0
-	p.NodeSlab, p.PtrSlab, p.fieldSlab, p.FrameSlab = nil, nil, nil, nil
+	p.NodeSlab, p.PtrSlab, p.fieldSlab = nil, nil, nil
 	if p.Scratch != nil {
 		p.KidStack = nil
+		p.frameStack = frameStack{}
 	}
 }
 
@@ -105,14 +106,14 @@ func (c *BudgetControl) MemoryUsed() uint64 {
 
 // heldBytes returns the bytes of the storage measured from its state: the decoded or buffered input
 // and the table of line starts by their lengths, a stream's read buffer, the working stacks by
-// their capacity, the context tables and skip-run records by the counts they keep, and the state
+// their capacity (the capture-frame stack among them), the context tables and skip-run records by the counts they keep, and the state
 // of missing-token insertion, and the maps of moved nodes and shifts of a Document parse.
 func (p *Parser) heldBytes() uint64 {
 	n := uint64(len(p.In))*4 + uint64(len(p.Offs))*4 + uint64(len(p.Bs)) + uint64(cap(p.Lines))*intBytes
 	if p.Reader != nil {
 		n += uint64(p.Reader.Size())
 	}
-	n += uint64(cap(p.KidStack))*ptrBytes + p.actionExprs.bytes()
+	n += uint64(cap(p.KidStack))*ptrBytes + p.actionExprs.bytes() + p.frameStack.bytes
 	n += uint64(cap(p.Trail))*uint64(unsafe.Sizeof(Undo{})) + uint64(cap(p.Recovered))*recEntryBytes
 	n += uint64(cap(p.Created))*ptrBytes + uint64(cap(p.Exp))*expIDBytes
 	n += uint64(cap(p.gamma))*uint64(unsafe.Sizeof(growRec{})) + uint64(cap(p.seedReadLog))*intBytes

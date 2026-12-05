@@ -373,8 +373,10 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 		case bytecode.FlowNewFrame:
 			f[r[0]] = p.ScopeFrame(vm.scopeOf[in.k])
 		case bytecode.FlowSetFrame:
+			state.LiveFrame(f[r[0]])
 			p.Frame = f[r[0]]
 		case bytecode.FlowClearVals:
+			state.LiveFrame(f[r[0]])
 			clear(f[r[0]].Vals)
 		case bytecode.FlowFrameVal:
 			fv := f[r[1]]
@@ -482,7 +484,8 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 			rule := vm.rules[in.k]
 			w[r[0]] = b2i(p.StreamsIn(rule.ID, rule.Rec))
 		case bytecode.FlowStreamStart:
-			// Begins the chunks of a #stream repetition.
+			// Begins the capture frames and the chunks of a #stream repetition.
+			p.MarkStreamFrames()
 			if state.StreamPrefixIsolation {
 				p.StartStreamChunks()
 			}
@@ -699,6 +702,7 @@ func (vm *Program) flowMatchLit(p *state.Parser, str, exp int32, fold bool) bool
 // if f has no such slot: a loaded body names slots of the frames it may run with
 // (bytecode.ValidateModule), but which frame is current is known only when it runs.
 func flowSlot(p *state.Parser, f *state.Frame, slot int) int {
+	state.LiveFrame(f)
 	if slot >= len(f.Vals) {
 		p.Fail("vm: capture slot %d of a frame of %d slots", slot, len(f.Vals))
 	}

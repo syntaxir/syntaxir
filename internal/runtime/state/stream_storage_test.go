@@ -23,7 +23,7 @@ func TestStreamPrefixStorageIsolation(t *testing.T) {
 	p.Frame = root
 	prefix := p.NewNode(nodes.Data{Text: "prefix"})
 	root.Vals[0] = prefix
-	if p.NodeSlab != nil || p.PtrSlab != nil || p.FrameSlab != nil {
+	if p.NodeSlab != nil || p.PtrSlab != nil {
 		t.Fatal("prefix wasted or shared a bulk allocation")
 	}
 	p.StartStreamChunks()

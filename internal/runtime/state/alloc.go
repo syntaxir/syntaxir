@@ -31,8 +31,8 @@ func (p *Parser) splitChunks() {
 		}
 		p.NodeSlab, p.PtrSlab, p.fieldSlab = nil, nil, nil
 		// The chunks let go of hold the elements delivered so far: their bytes are returned,
-		// except those of the chunks kept (the expectation chunk in use and the frame scratch
-		// here, the backend's in SplitChunks).
+		// except those of the chunks kept (the expectation chunk in use here, the backend's in
+		// SplitChunks). The capture-frame stack is a working stack, counted by its capacity.
 		p.MemUsed = uint64(cap(p.Arena)) * expIDBytes
 		if p.Control != nil {
 			// The text snapshot in use stays held; the values before it were delivered.
@@ -43,11 +43,6 @@ func (p *Parser) splitChunks() {
 		}
 		if p.Backend != nil {
 			p.Backend.SplitChunks()
-		}
-		if !StreamFrameScratch {
-			p.FrameSlab = nil
-		} else {
-			p.MemUsed += uint64(cap(p.FrameSlab)) * frameBytes
 		}
 		p.NodeChunks = 0
 		if p.Control != nil && p.Control.Limits.Memory != 0 {
@@ -212,51 +207,8 @@ func (p *Parser) ScopeFrame(s *program.Scope) *Frame {
 	return p.slotFrame(n)
 }
 
-// slotFrame allocates a capture frame with n slots from a chunk.
-func (p *Parser) slotFrame(n int) *Frame {
-	var f *Frame
-	if StreamFrameScratch {
-		// Keep the used prefix so commits can clear and rewind it without
-		// an extra buffer pointer in every parser.
-		if len(p.FrameSlab) == cap(p.FrameSlab) {
-			if p.PrivatePrefixAlloc() {
-				return &Frame{Vals: make([]*value.Node, n)}
-			}
-			p.FrameSlab = make([]Frame, 0, NodeChunk)
-			p.MemUsed += NodeChunk * frameBytes
-		}
-		p.FrameSlab = p.FrameSlab[:len(p.FrameSlab)+1]
-		f = &p.FrameSlab[len(p.FrameSlab)-1]
-	} else {
-		if len(p.FrameSlab) == 0 {
-			if p.PrivatePrefixAlloc() {
-				return &Frame{Vals: make([]*value.Node, n)}
-			}
-			p.FrameSlab = make([]Frame, NodeChunk)
-			p.MemUsed += NodeChunk * frameBytes
-		}
-		f = &p.FrameSlab[0]
-		p.FrameSlab = p.FrameSlab[1:]
-	}
-	f.Vals = p.Nodes(n)
-	return f
-}
-
-// ResetStreamFrames reuses capture-frame storage after an emitted element.
-// The top-level frame stays live across the commit; nested calls and element
-// scopes have finished. Results copy captures and never retain frame structs.
-// Child-pointer storage remains immutable and follows the usual chunk split.
-func (p *Parser) ResetStreamFrames() {
-	keep := 0
-	for i := range p.FrameSlab {
-		if &p.FrameSlab[i] == p.Frame {
-			keep = i + 1
-			break
-		}
-	}
-	clear(p.FrameSlab[keep:])
-	p.FrameSlab = p.FrameSlab[:keep]
-}
+// slotFrame takes a capture frame with n slots from the capture-frame stack (frame_stack.go).
+func (p *Parser) slotFrame(n int) *Frame { return p.frameStack.push(n) }
 
 // UseCtx places the evaluation context for actions and predicates in a single area owned by
 // the parser and returns it. Evaluations never nest, and no reference to the context survives
@@ -308,8 +260,4 @@ func (p *Parser) StartStreamChunks() {
 		p.MemKept -= min(p.MemKept, p.MemUsed)
 	}
 	p.NodeChunks = 0
-	if StreamFrameScratch {
-		p.ResetStreamFrames()
-	}
-	p.FrameSlab = nil
 }

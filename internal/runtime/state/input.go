@@ -300,6 +300,8 @@ type scratch struct {
 	memo  MemoTable
 	kids  []*value.Node
 	cold  []runCold
+	// frames is the capture-frame stack, with no frame taken.
+	frames frameStack
 }
 
 // MaxScratch is the size, in elements, beyond which a buffer is not kept for later parses.
@@ -315,7 +317,7 @@ func AcquirePooledParser(prog *SharedProgram) *Parser {
 	if sc == nil {
 		sc = &scratch{}
 	}
-	p := &Parser{Prog: prog, Memo: &sc.memo, MaxDepth: DefaultMaxDepth, KidStack: sc.kids[:0], runCold: sc.cold}
+	p := &Parser{Prog: prog, Memo: &sc.memo, MaxDepth: DefaultMaxDepth, KidStack: sc.kids[:0], runCold: sc.cold, frameStack: sc.frames}
 	p.Scratch = sc
 	return p
 }
@@ -351,6 +353,13 @@ func (p *Parser) ReleaseScratch() {
 		sc.cold = p.runCold
 	} else {
 		sc.cold = nil
+	}
+	if p.frameStack.bytes <= MaxScratch*ptrBytes {
+		// A parse that ended early (a limit, a stopped stream) leaves frames taken.
+		p.frameStack.reset()
+		sc.frames = p.frameStack
+	} else {
+		sc.frames = frameStack{}
 	}
 	if !sc.memo.Reset() {
 		sc.memo = MemoTable{}

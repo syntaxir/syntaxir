@@ -2,5 +2,6 @@
 
 package state
 
-// The reference build retains the original per-chunk frame allocation.
+// The reference build gives back no capture frame at a commit: the frames of the delivered elements
+// stay taken until the start rule's call ends.
 const StreamFrameScratch = false
