@@ -117,6 +117,15 @@ rule num = [0-9]+ #atomic`, Text: "a=1;b=?;c=3;",
 	// a second reparse over the shifted record.
 	{Name: "runs moved", Grammar: documentListGrammar, Text: strings.Repeat("ab,12,", 15) + "c",
 		Steps: []DocumentStep{parse, edit(3, 4, "987"), parse, edit(0, 0, "q,"), parse, edit(40, 42, "x"), parse, edit(1, 2, ""), parse, parse}},
+	// An edit that deletes input shifts the record of the run by a negative delta, and the run of a
+	// left-recursive rule is taken over by the parse that made it: the elements after the edit must be
+	// found as reused, not evaluated again, and the parses after it of the same generation reuse the
+	// result. The counts are the same on every backend and in the reference build.
+	{Name: "runs deleted", Grammar: `@start
+rule main = list $$
+rule list = list ";" item / item ("," item)*
+rule item = [a-z]+ #atomic`, Text: "abc" + strings.Repeat(",xy", 60),
+		Steps: []DocumentStep{parse, edit(1, 2, ""), parse, parse, edit(40, 43, ""), parse, edit(0, 0, "q"), parse}},
 	{Name: "log full", Grammar: documentListGrammar, Text: "a,12,bc,3,d", Long: true,
 		Steps: []DocumentStep{parse, {Start: 10, End: 11, Text: "d", Times: 1<<16 - 1}, parse, edit(10, 11, "d"), parse, parse}},
 }
