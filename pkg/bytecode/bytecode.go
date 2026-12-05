@@ -34,6 +34,12 @@ type Module struct {
 	// DefaultValue reports that value actions were dropped for default values
 	// (compiler.WithDefaultValue).
 	DefaultValue bool
+	// Document reports that the module is lowered for the parses that observe or memoize every rule
+	// call, Documents and traced or profiled parses: its bodies record how far each call examines
+	// the input, and the repetitions that a Document resumes run with the operations of their runs
+	// (FlowResumeOn and the others of a run). Those parses run only a module that has it; the other
+	// parses run a module with or without it.
+	Document bool
 	// RunKeys holds the keys of the run sites that are not free of the environment, by increasing
 	// site.
 	RunKeys []RunKeyInfo
@@ -233,4 +239,4 @@ const (
 // ISAVersion is the instruction set of the value model, the only one supported. Earlier
 // versions built the previous syntax trees, so their files are not loaded and need to be
 // compiled again.
-const ISAVersion = 46
+const ISAVersion = 48

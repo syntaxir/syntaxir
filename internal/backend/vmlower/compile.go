@@ -31,8 +31,9 @@ func compile(in Input, fusedFields bool) (*bytecode.Module, map[string]int, erro
 	}
 	funcs, _ := action.SiteFuncs(actions)
 	c := &compiler{in: in, fusedFields: fusedFields, core: in.Table.IR.M, sites: ir.ActionSitesOf(in.Table.IR.M), actions: actions, funcs: funcs,
-		tab:  prim.TablesOf(in.Table.Module.Module()),
-		m:    &bytecode.Module{SourceInfo: in.Run.RecordsSourceInfo, DefaultValue: in.Run.MakesDefaultValue},
+		tab: prim.TablesOf(in.Table.Module.Module()),
+		m: &bytecode.Module{SourceInfo: in.Run.RecordsSourceInfo, DefaultValue: in.Run.MakesDefaultValue,
+			Document: in.Table.IR.Opts.Document && in.Table.IR.Opts.Resume},
 		strs: map[string]int{}, counts: map[string]int{}}
 	c.compile()
 	if c.err != nil {

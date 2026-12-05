@@ -216,11 +216,22 @@ func (s *Source) Module() (*bytecode.Module, error) {
 
 // DocumentModule builds the bytecode module of the Documents and the observed parses of the program
 // once, as Module builds the module of the ordinary parses, with the VM target that serves Documents
-// (common.GenOptions.Document). It writes none of the debugging output of the program, which belongs
-// to the module of the ordinary parses (Prepare), and builds under its verification and bisection
-// limit.
+// (common.GenOptions.Document). Where the module of the ordinary parses is lowered for Documents
+// (bytecode.Module.Document), as it is without vmlower.OrdinaryModules, it is that module, which
+// Module builds: the settings turn the setting off, or Module has built a module that its
+// bisection left lowered for Documents. Otherwise it writes none of the debugging output of the
+// program, which belongs to the module of the ordinary parses (Prepare), and builds under its
+// verification and bisection limit.
 func (s *Source) DocumentModule() (*bytecode.Module, error) {
 	s.documentOnce.Do(func() {
+		if b := s.BuiltModule(); b != nil && b.Document || !s.settings.On(vmlower.OrdinaryModules) {
+			m, err := s.Module()
+			s.document, s.documentErr = m, err
+			if err == nil {
+				s.builtDocument.Store(m)
+			}
+			return
+		}
 		outs, err := s.compile(context.Background(), quiet(s.debug), driver.Target{Backend: result.VM, Gen: common.GenOptions{Document: true}})
 		if err != nil {
 			s.documentErr = err

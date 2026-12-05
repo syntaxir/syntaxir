@@ -20,7 +20,8 @@ func TestBudgetSetupReferenceAdmission(t *testing.T) {
 			for _, api := range []string{"batch", "document", "stream"} {
 				prog := mustCompile(t, codegentest.Records)
 				if omitted {
-					prog = moduleProgram(prog.Module())
+					// The module of Documents serves every parse, Documents and traced parses included.
+					prog = moduleProgram(prog.DocumentModule())
 				}
 				ctx, cancel := context.WithCancel(context.Background())
 				cancel()

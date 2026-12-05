@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"sync"
@@ -213,9 +214,14 @@ type familyActions struct {
 }
 
 // moduleActions returns the module m of the family f (familyModule) and the programs of its action
-// expressions, loading them once for both VMs.
+// expressions, loading them once for both VMs. The parses of the CallPreserving family, Documents and
+// traced or profiled parses, run only a module lowered for them (bytecode.Module.Document): a module
+// of the family without it is an internal error.
 func (prog *Program) moduleActions(f state.Family) (*bytecode.Module, []*state.ActionProgram, error) {
 	m := prog.familyModule(f)
+	if f == state.CallPreserving && !m.Document {
+		return nil, nil, errors.New("internal error: the module of Documents and observed parses is not lowered for them")
+	}
 	fm := &prog.modules[f]
 	fm.once.Do(func() {
 		fm.actions, fm.err = vm.LoadActions(m)
