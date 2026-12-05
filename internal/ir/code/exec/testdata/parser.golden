@@ -2363,6 +2363,26 @@ op missing.mark() int
   contract:
     // Returns a mark of the missing-token record, for missing.reset.
 
+op missing.activation() int
+  component recovered
+  reads recovered
+  features missing
+  cost <= 0
+  contract:
+    // Returns the start of the innermost activation of an Operators Rule, which missing.setActivation
+    // set: the activation that a #missing site of a line of the rule inserts for. It is 0 outside the
+    // missing-token mode.
+
+op missing.setActivation(start int)
+  component recovered
+  writes recovered
+  features missing
+  noreturn
+  cost <= 0
+  contract:
+    // Sets the start of the innermost activation of an Operators Rule, which missing.activation returns, to
+    // start, in the missing-token mode; does nothing outside it.
+
 op missing.newest() int
   component recovered
   reads recovered

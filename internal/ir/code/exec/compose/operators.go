@@ -319,13 +319,25 @@ position, with the captures of each candidate in its frame.`
 		parse := m.AddFunc(parseName, []Param{P("r", rule), P("min", TInt)}, results, feats, func(b *Builder) {
 			b.Let("outer", C("opr.carry"))
 			b.Do("opr.clearCarry")
-			b.LetN([]string{"v", "ok"}, C(levelName, r, L("min")))
-			b.Do("opr.setCarry", L("outer"))
-			b.Return(L("v"), L("ok"))
+			b.IfElse(F(exec.Missing), func(b *Builder) {
+				// The #missing sites of the lines insert for the activation, which begins here.
+				act := b.Let("act", C("missing.activation"))
+				b.Do("missing.setActivation", R(exec.Pos))
+				b.LetN([]string{"v", "ok"}, C(levelName, r, L("min")))
+				b.Do("missing.setActivation", act)
+				b.Do("opr.setCarry", L("outer"))
+				b.Return(L("v"), L("ok"))
+			}, func(b *Builder) {
+				b.LetN([]string{"v", "ok"}, C(levelName, r, L("min")))
+				b.Do("opr.setCarry", L("outer"))
+				b.Return(L("v"), L("ok"))
+			})
 		})
 		parse.Doc = parseName + ` parses an expression of the Operators Rule r with operators that bind tighter than
 min, as the body of r: an activation of its own, which begins with an empty carry and gives the carry of
-its caller back when it returns, so that no carry passes into or out of it.`
+its caller back when it returns, so that no carry passes into or out of it. In the missing-token mode
+the activation also begins at the position for the #missing sites of the lines, and gives the
+activation of its caller back when it returns.`
 		level := m.AddFunc(levelName, []Param{P("r", rule), P("min", TInt)}, results, feats, func(b *Builder) {
 			b.Do("depth.enter")
 			b.LetN([]string{"v", "ok"}, C(exprName, r, L("min")))
@@ -600,13 +612,21 @@ set it ends the expression, and otherwise the loop goes on.`, func(b *Builder) {
 	})
 
 	// The activation of an Operators Rule on the iterative VM, around the expression of its body.
-	split("activationBegin", nil, []Type{carry}, `activationBegin begins an activation of an Operators Rule, before the
-expression of its body: it returns the carry of the caller, which the caller passes to activationEnd
-when the expression ends, and empties it, as operatorsParse does.`, func(b *Builder) {
+	split("activationBegin", nil, []Type{carry, TInt}, `activationBegin begins an activation of an Operators Rule, before the
+expression of its body: it returns the carry of the caller and the start of the caller's activation,
+which the caller passes to activationEnd when the expression ends, and empties the carry and begins
+the activation at the position, as operatorsParse does.`, func(b *Builder) {
 		b.Let("outer", C("opr.carry"))
 		b.Do("opr.clearCarry")
-		b.Return(L("outer"))
+		b.IfElse(F(exec.Missing), func(b *Builder) {
+			act := b.Let("act", C("missing.activation"))
+			b.Do("missing.setActivation", R(exec.Pos))
+			b.Return(L("outer"), act)
+		}, func(b *Builder) { b.Return(L("outer"), Int(0)) })
 	})
-	split("activationEnd", []Param{P("outer", carry)}, nil, `activationEnd ends the activation that activationBegin began,
-giving back the carry outer of the caller.`, func(b *Builder) { b.Do("opr.setCarry", L("outer")) })
+	split("activationEnd", []Param{P("outer", carry), P("act", TInt)}, nil, `activationEnd ends the activation that activationBegin began,
+giving back the carry outer and the activation act of the caller.`, func(b *Builder) {
+		b.Do("opr.setCarry", L("outer"))
+		b.If(F(exec.Missing), func(b *Builder) { b.Do("missing.setActivation", L("act")) })
+	})
 }

@@ -56,7 +56,7 @@ func (m *missingMachine) Observe(component string) []string {
 	}
 	out := []string{}
 	for _, e := range m.p.Missing.Path {
-		out = append(out, fmt.Sprintf("site %d at %d error %d", e.Site.ID, e.Site.Pos, e.Err.Pos))
+		out = append(out, fmt.Sprintf("site %d for %d at %d error %d", e.Site.ID, e.Site.Act, e.Site.Pos, e.Err.Pos))
 	}
 	return out
 }
@@ -76,6 +76,11 @@ func (m *missingMachine) Call(o *code.Op, args []any) (res []any) {
 	case "missing.reset":
 		p.confMissingReset(int(args[0].(int64)))
 		return nil
+	case "missing.activation":
+		return []any{int64(p.MissingActivation())}
+	case "missing.setActivation":
+		p.SetMissingActivation(int(args[0].(int64)))
+		return nil
 	case "missing.replay":
 		p.confMissingReplay(args[0].(*MemoEntry))
 		return nil
@@ -87,8 +92,8 @@ func (m *missingMachine) Call(o *code.Op, args []any) (res []any) {
 	}
 	switch o.Name {
 	case conform.MissingInsertOp:
-		e := args[2].(*value.SyntaxError)
-		if !p.InsertMissing(MissingTokenEvent{Site: MissingTokenSite{int(args[0].(int64)), int(args[1].(int64))}, Err: e}) {
+		e := args[3].(*value.SyntaxError)
+		if !p.InsertMissing(MissingTokenEvent{Site: MissingTokenSite{int(args[0].(int64)), int(args[1].(int64)), int(args[2].(int64))}, Err: e}) {
 			return []any{false}
 		}
 		p.PushRecovered(e)

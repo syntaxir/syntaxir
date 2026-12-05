@@ -265,7 +265,7 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 	case prim.OpInsertMissing:
 		// Under logical units the syntax error of an insertion is an event of one compute unit, which
 		// the operation that builds it counts (flow.insertMissing).
-		return fmt.Sprintf("p.%s(%d, %s)", g.pickLogical("InsertMissing"), c.Imm.(prim.Insertion).Site, args[0])
+		return fmt.Sprintf("p.%s(%d, %s, %s)", g.pickLogical("InsertMissing"), c.Imm.(prim.Insertion).Site, args[0], args[1])
 	case prim.OpNewMissingNode:
 		return fmt.Sprintf("p.NewMissingNode(%s, %q, %s)", args[0], c.Imm.(prim.Insertion).Lit.Text, args[1])
 	case prim.OpMissingValue:
@@ -276,6 +276,8 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 		return fmt.Sprintf("p.MissingScopeEnd(%s)", args[0])
 	case prim.OpMissingLen:
 		return "p.MissingLen()"
+	case prim.OpMissingActivation:
+		return "p.MissingActivation()"
 	case prim.OpResetMissing:
 		return fmt.Sprintf("p.ResetMissing(%s)", args[0])
 	case prim.OpErrorValue:

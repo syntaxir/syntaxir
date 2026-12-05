@@ -352,6 +352,9 @@ func init() {
 		{Op: flowpkg.OpMissingLen, Sel: func(s *flowSel, c *code.Call, dst []int) error {
 			return s.op(bytecode.FlowMissingLen, c, dst, nil)
 		}},
+		{Op: flowpkg.OpMissingActivation, Sel: func(s *flowSel, c *code.Call, dst []int) error {
+			return s.op(bytecode.FlowMissingActivation, c, dst, nil)
+		}},
 		{Op: flowpkg.OpResetMissing, Sel: func(s *flowSel, c *code.Call, dst []int) error {
 			return s.op(bytecode.FlowResetMissing, c, dst, nil)
 		}},

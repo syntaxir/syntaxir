@@ -132,9 +132,13 @@ func LowerOutline(m *core.Module, r *core.Rule, n core.Node, slots []core.Slot, 
 	return verified(lowerFunc(m, core.ActionSitesOf(m), newTables(m), lowerdata.Func{Form: lowerdata.Outline, Rule: r, Name: name, Body: n, Slots: slots, Build: build}, opts))
 }
 
-func lowerFrameBody(m *core.Module, sites *core.ActionSites, tb *tables, r *core.Rule, n core.Node, slots []core.Slot, build, stream bool, name string, opts lowerdata.Options) (*code.Module, error) {
+func lowerFrameBody(m *core.Module, sites *core.ActionSites, tb *tables, r *core.Rule, n core.Node, slots []core.Slot, build, stream, outline bool, name string, opts lowerdata.Options) (*code.Module, error) {
 	if !FramedBody(n) {
 		return nil, fmt.Errorf("a body of rule %s is not lowered to a framed function", r.Name)
+	}
+	if outline && opts.Inserts && HasMissing(n) {
+		// An outlined node runs where the body of its rule is, not where the activation began.
+		return nil, fmt.Errorf("internal error: an outlined node of rule %s has a #missing site", r.Name)
 	}
 	l := newLowerer(m, sites, tb, opts, name, &flow.Attrs{Rule: r.ID, Frame: true, Node: opts.Node, Document: opts.Document,
 		Traced: opts.Traced, Suspend: opts.Suspend, Binds: n.Attrs().Eff.Set&core.EffBind != 0})
@@ -150,6 +154,17 @@ func lowerFrameBody(m *core.Module, sites *core.ActionSites, tb *tables, r *core
 		l.at.Cut = l.decl("cut", prim.TypeBool)
 		l.set(l.at.Cut, code.R(prim.Cut))
 		l.cut = l.at.Cut
+	}
+	if opts.Inserts && HasMissing(n) {
+		// The #missing sites insert for the activation of the rule: a line of an Operators Rule runs
+		// inside the activation that the rule's runtime began, and any other framed body, the body of a
+		// leader or of a rule that recovers, begins where its activation does.
+		l.act = l.decl("act", prim.TypeInt)
+		if _, ok := r.Body.(*core.OperatorsRule); ok {
+			l.set(l.act, call(flow.OpMissingActivation, nil))
+		} else {
+			l.set(l.act, pos())
+		}
 	}
 	v := l.node(n, newScope(slots), build, l.at.Fail)
 	if l.dead {
@@ -181,6 +196,8 @@ func lowerFlat(m *core.Module, sites *core.ActionSites, tb *tables, r *core.Rule
 		}
 	})
 	l.regions = corepass.TerminalRegions(r)
+	// The #missing sites insert for the activation of the rule, which begins at its entry.
+	l.act = l.at.Start
 	s := newScope(r.Scope)
 	for i := range r.Scope {
 		if opts.TextRange(r.Scope[i]) {
@@ -200,6 +217,9 @@ func lowerFlat(m *core.Module, sites *core.ActionSites, tb *tables, r *core.Rule
 type lowerer struct {
 	// top is the root of a framed function, which stays in it.
 	top core.Node
+	// act is the local that holds the start of the activation of the rule, which the #missing sites
+	// insert for (flow.insertMissing), in a function that lowers them.
+	act string
 	m   *core.Module
 	// sites numbers the action sites of m, which the operations of predicates, bindings and actions
 	// name.
@@ -1003,7 +1023,7 @@ func (l *lowerer) missing(n *core.Missing, s *scope, build bool, fail string) co
 	l.emit(&code.Set{Dst: []code.Place{{Name: far}, {Name: exps}}, Values: []code.Expr{call(flow.OpUnisolate, nil, use(mk))}})
 	l.setPos(use(start))
 	err, ok := l.decl("x", prim.TypeError), l.decl("x", prim.TypeBool)
-	l.emit(&code.Set{Dst: []code.Place{{Name: err}, {Name: ok}}, Values: []code.Expr{call(flow.OpInsertMissing, insertion(n), use(exps))}})
+	l.emit(&code.Set{Dst: []code.Place{{Name: err}, {Name: ok}}, Values: []code.Expr{call(flow.OpInsertMissing, insertion(n), use(l.act), use(exps))}})
 	l.failIf(nil, code.Not(use(ok)), fail, do(flow.OpMergeExpected, nil, use(far), use(exps)))
 	if build {
 		l.set(v, l.missingValue(insertion(n), use(start), use(err)))
@@ -2277,6 +2297,18 @@ func (l *lowerer) observedSkip(a core.Node) (prim.ObservedSkip, bool) {
 func (l *lowerer) outlines(n core.Node) bool {
 	return l.opts.Outlined[n] && n != l.top && !l.opts.Observe && l.streaming == nil &&
 		(l.frame && len(l.carried) == 0 || noCaptures(n))
+}
+
+// HasMissing reports whether the node n has a #missing site. In a lowering that inserts, such a node
+// is not outlined: its function holds the start of the activation that the sites insert for.
+func HasMissing(n core.Node) bool {
+	found := false
+	core.Walk(n, func(n core.Node) {
+		if _, ok := n.(*core.Missing); ok {
+			found = true
+		}
+	})
+	return found
 }
 
 // noCaptures reports whether the node n neither sets nor reads captures, so that a function of its own

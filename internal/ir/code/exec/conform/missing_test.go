@@ -134,11 +134,11 @@ func TestMissingPrecondition(t *testing.T) {
 	if !m.Allows(reset, []any{int64(0)}) || m.Allows(reset, []any{int64(1)}) {
 		t.Error("the model allows a mark beyond the tokens or refuses one that holds")
 	}
-	missingCall(m, MissingInsertOp, int64(0), int64(0), &ref.Err{ID: 1})
+	missingCall(m, MissingInsertOp, int64(0), int64(0), int64(0), &ref.Err{ID: 1})
 	if !m.Allows(reset, []any{int64(1)}) {
 		t.Error("the model refuses the mark of a token that was inserted")
 	}
-	if ref.New(MissingConfig(false)).Allows(missingModule.Op(MissingInsertOp), []any{int64(0), int64(0), &ref.Err{}}) {
+	if ref.New(MissingConfig(false)).Allows(missingModule.Op(MissingInsertOp), []any{int64(0), int64(0), int64(0), &ref.Err{}}) {
 		t.Error("the model allows inserting a token outside the mode")
 	}
 }

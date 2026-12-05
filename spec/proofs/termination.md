@@ -70,7 +70,8 @@ analyses.
 - **(E6) Insertion.** In a parse with missing-token insertion, a `#missing`
   literal that fails may insert its text, consuming no input. An insertion does
   not change the progress of a repetition or of a growth, and each site inserts
-  at most once at a position on the current path
+  at most once at a position for each activation of its rule on the current
+  path, an activation being identified by the position where it began
   ([`#missing`](../language/pragmas.md#missing)).
 - **(E7) Calls.** A call evaluates the body of the rule at the current position,
   in a scope of its own: the bindings that the body makes end with the call

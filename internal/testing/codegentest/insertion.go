@@ -59,6 +59,9 @@ func InsertionCorpus() []Case {
 		Case{Name: "an action after an insertion", Src: "type R = { N int }\nrule main = \";\" #missing => R{N: 1/0}", Inputs: []string{"", ";"}},
 		Case{Name: "right recursion through an insertion", Src: "rule main = e $$\nrule e = \";\" #missing e / \"x\"", Inputs: []string{"x", ";x", ""}},
 		Case{Name: "retained results with insertions", Src: "rule main = e $$\nrule e = \";\" #missing e / \"x\" \";\" #missing", Inputs: []string{"x", "x;", ";x", ""}},
+		Case{Name: "nested activations of one rule", Src: "rule main = list $$\nrule list = \"[\" (list / [0-9])* \"]\" #missing", Inputs: []string{"[[1", "[[[", "[1[2", "[[1]", "[", "[]]"}},
+		Case{Name: "nested activations of an Operators Rule", Src: ops(`"<" e? ">" #missing / "a"`, `postfix "!"`), Inputs: []string{"<<a", "<<a!", "<<", "<a>!", "<a>>"}},
+		Case{Name: "activations that begin at one position", Src: "rule main = x \"a\"? x $$\nrule x = \"b\"? \"]\" #missing", Inputs: []string{"", "b", "ab", "]", "]]"}},
 		Case{Name: "a missing field", Src: "type P = { M missing }\nrule main = \"a\" m:(\";\" #missing) $$ => P{M: $m.(_).(missing)}", Inputs: []string{"a", "a;"}},
 	)
 }

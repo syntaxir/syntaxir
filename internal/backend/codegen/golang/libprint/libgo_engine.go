@@ -528,6 +528,10 @@ func engineTarget() *print.Target {
 			return "p.missingMark()"
 		case "missing.newest":
 			return "p.NewestMissing()"
+		case "missing.activation":
+			return "p.MissingActivation()"
+		case "missing.setActivation":
+			return "p.SetMissingActivation(" + a[0] + ")"
 		case "missing.reset":
 			return fmt.Sprintf("if p.Missing != nil {\np.ResetMissing(%s)\n}", a[0])
 		case "missing.replay", "missing.replayResult":

@@ -8,9 +8,11 @@ import (
 )
 
 // The reference model of the missing-token mode (the operations of component recovered with the
-// feature missing): the tokens inserted so far, in order, each at a site of the grammar and a
-// position with the error it recovered, and the tokens that a memo entry's call inserted. A token
-// is inserted at most once at a site and position, until missing.reset removes it.
+// feature missing): the tokens inserted so far, in order, each at a site of the grammar, for the
+// activation of its rule that began at a position, and at a position, with the error it recovered,
+// and the tokens that a memo entry's call inserted. A token is inserted at most once at a site for an
+// activation and a position, until missing.reset removes it; the start of the innermost activation
+// of an Operators Rule is what missing.activation returns.
 
 // Names of the operations that conformance cases use to insert a token and to record the tokens that
 // a call inserted. They are not operations of the parser VM: the grammar's code makes them.
@@ -19,10 +21,11 @@ const (
 	MissingSeedOp   = "test.missingSeed"
 )
 
-// missingToken is a token inserted at a site and position, with the error it recovered.
+// missingToken is a token inserted at a site, for the activation that began at act, and at a position,
+// with the error it recovered.
 type missingToken struct {
-	site, pos int64
-	err       *Err
+	site, act, pos int64
+	err            *Err
 	// event is the identity of the recording of the token on the path (missing.newest), given when it is
 	// installed: a token recorded again is a new event.
 	event int64
@@ -31,10 +34,15 @@ type missingToken struct {
 // missingState is the state of the missing-token mode.
 type missingState struct {
 	path      []missingToken
-	installed map[[2]int64]bool
+	installed map[[3]int64]bool
 	// events counts the events recorded on the path, the identity of the last one.
 	events int64
+	// activation is the start of the innermost activation of an Operators Rule (missing.activation).
+	activation int64
 }
+
+// key is the identity of the token t: its site, activation and position.
+func (t missingToken) key() [3]int64 { return [3]int64{t.site, t.act, t.pos} }
 
 // allowsMissing reports whether a call of an operation of the missing-token mode meets its
 // precondition.
@@ -67,6 +75,13 @@ func (m *Model) callMissing(o *code.Op, args []any) ([]any, bool) {
 		return []any{m.cfg.Missing && int(i) < len(m.cfg.MissingRules) && m.cfg.MissingRules[i]}, true
 	case "missing.mark":
 		return []any{int64(len(s.path))}, true
+	case "missing.activation":
+		return []any{s.activation}, true
+	case "missing.setActivation":
+		if m.cfg.Missing {
+			s.activation = args[0].(int64)
+		}
+		return nil, true
 	case "missing.newest":
 		if len(s.path) == 0 {
 			return []any{int64(0)}, true
@@ -84,7 +99,7 @@ func (m *Model) callMissing(o *code.Op, args []any) ([]any, bool) {
 		m.replayMissing(r.seed, r.errs)
 		return nil, true
 	case MissingInsertOp:
-		return []any{m.insertMissing(missingToken{site: args[0].(int64), pos: args[1].(int64), err: args[2].(*Err)})}, true
+		return []any{m.insertMissing(missingToken{site: args[0].(int64), act: args[1].(int64), pos: args[2].(int64), err: args[3].(*Err)})}, true
 	case MissingSeedOp:
 		e := args[0].(*Entry)
 		e.seed = slices.Clone(s.path[args[1].(int64):])
@@ -93,11 +108,11 @@ func (m *Model) callMissing(o *code.Op, args []any) ([]any, bool) {
 	return nil, false
 }
 
-// insertMissing inserts the token t and records its error, unless a token is at its site and
-// position, and reports whether it inserted it.
+// insertMissing inserts the token t and records its error, unless a token is at its site for its
+// activation and position, and reports whether it inserted it.
 func (m *Model) insertMissing(t missingToken) bool {
 	s := &m.missing
-	if s.installed[[2]int64{t.site, t.pos}] {
+	if s.installed[t.key()] {
 		return false
 	}
 	s.install(t)
@@ -112,16 +127,16 @@ func (m *Model) resetMissing(mark int64) {
 		return
 	}
 	for _, t := range s.path[mark:] {
-		delete(s.installed, [2]int64{t.site, t.pos})
+		delete(s.installed, t.key())
 	}
 	s.path = s.path[:mark]
 }
 
 func (s *missingState) install(t missingToken) {
 	if s.installed == nil {
-		s.installed = map[[2]int64]bool{}
+		s.installed = map[[3]int64]bool{}
 	}
-	s.installed[[2]int64{t.site, t.pos}] = true
+	s.installed[t.key()] = true
 	s.events++
 	t.event = s.events
 	s.path = append(s.path, t)
@@ -146,7 +161,7 @@ func (m *Model) observeMissing() []string {
 	}
 	out := []string{}
 	for _, t := range m.missing.path {
-		out = append(out, fmt.Sprintf("site %d at %d error %d", t.site, t.pos, t.err.ID))
+		out = append(out, fmt.Sprintf("site %d for %d at %d error %d", t.site, t.act, t.pos, t.err.ID))
 	}
 	return out
 }
@@ -158,7 +173,7 @@ func (m *Model) replayMissing(tokens []missingToken, errs any) {
 	s := &m.missing
 	dup := map[*Err]bool{}
 	for _, t := range tokens {
-		if s.installed[[2]int64{t.site, t.pos}] {
+		if s.installed[t.key()] {
 			dup[t.err] = true
 		} else {
 			s.install(t)
@@ -208,9 +223,9 @@ func (m *Model) errsQuantity(o *code.Op, args []any) int64 {
 // repeats reports whether recording the tokens again finds one of them present: inserted before, or
 // earlier among them.
 func (s *missingState) repeats(tokens []missingToken) bool {
-	seen := map[[2]int64]bool{}
+	seen := map[[3]int64]bool{}
 	for _, t := range tokens {
-		k := [2]int64{t.site, t.pos}
+		k := t.key()
 		if s.installed[k] || seen[k] {
 			return true
 		}
@@ -242,9 +257,10 @@ func (m *Model) tokensQuantity(o *code.Op, args []any) int64 {
 		if !m.cfg.Missing || e.OK {
 			return 0
 		}
-		n, seen := int64(0), map[[2]int64]bool{}
+		// The evaluation is an activation of the rule, which begins at the position before the call.
+		n, seen, act := int64(0), map[[3]int64]bool{}, m.regs["pos"].(int64)
 		for _, t := range e.Missing {
-			k := [2]int64{t.Site, t.Pos}
+			k := [3]int64{t.Site, act, t.Pos}
 			if !m.missing.installed[k] && !seen[k] {
 				n++
 			}

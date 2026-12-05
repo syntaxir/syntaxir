@@ -27,7 +27,8 @@ var streamInsertionLimits = []int{0, 1, 2, 64}
 // TestGeneratedStreamsInsertMissingTokens checks that a generated stream parse with a missing-token
 // limit inserts what the engine's stream parse does, on the incremental insertion corpus, in both
 // units, at several limits, observed and not: the same elements delivered, the same error and the
-// same compute units, and trace events when observed.
+// same compute units, and trace events when observed. The generated parse reads its input one byte at a
+// time, so that it waits for input inside the activations of its rules, between the insertions they make.
 // The stream rule repeats the start rule of each case, so that an element that inserts follows one
 // that does not and the limit spans elements. With a library that gives each element a limit of its
 // own, some parse must differ.
@@ -144,6 +145,7 @@ import (
 	"io"
 	"os"
 	"strings"
+	"testing/iotest"
 
 	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 	"syntaxir.dev/sxir/pkg/runtime/instrument"
@@ -190,7 +192,7 @@ func main() {
 		if v.Observed {
 			opts = append(opts, sxirruntime.WithTrace(func(instrument.TraceEvent) { res.Traced = true }))
 		}
-		if err := parsers[v.Case](strings.NewReader(string(v.Input)), emit, v.Bytes, v.Limit, &res.Units, opts...); err != nil {
+		if err := parsers[v.Case](iotest.OneByteReader(strings.NewReader(string(v.Input))), emit, v.Bytes, v.Limit, &res.Units, opts...); err != nil {
 			res.Err = err.Error()
 		}
 		b, _ := json.Marshal(res)

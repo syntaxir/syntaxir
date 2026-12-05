@@ -12,26 +12,31 @@ import (
 // The missing-token mode (spec/language/pragmas.md#missing): a parse with a positive limit of missing
 // tokens (WithMissingTokens) of a grammar with #missing inserts the literal of a #missing site where it
 // does not match, as a recovered error. The insertions on the current path of the parse are a path that
-// backtracking shortens (ResetMissing); the attempts they took stay taken. A site inserts at most once at
-// a position on the path, so that a repetition or a left-recursive growth cannot insert forever.
+// backtracking shortens (ResetMissing); the attempts they took stay taken. A site inserts at most once for
+// an activation of its rule and a position on the path, so that a repetition or a left-recursive growth
+// cannot insert forever, while nested activations of a rule, which begin at different positions, each
+// insert for themselves.
 //
 // The results of a rule that can insert (Rule.Missing) depend on the insertions before them, so the
 // missing-token mode evaluates them again at every call instead of reusing them from the memo or from a
 // context of left recursion. Only the seed of a growing leader is reused, as the growth adopted it, with
 // the insertions that it made (missingSeed), which a reuse records again (replayMissing).
 
-// missingToken is an insertion: the site of the grammar that inserted, the position, and the syntax error
-// it recovered.
+// missingToken is an insertion: the site of the grammar that inserted, the start of the activation of its
+// rule that it inserted for, the position, and the syntax error it recovered.
 type missingToken struct {
-	site, pos int
-	err       *sxirvalue.SyntaxError
+	site, act, pos int
+	err            *sxirvalue.SyntaxError
 	// id identifies the recording of the insertion on the path (newestMissing): installMissing gives each
 	// recording a new one, also of an insertion that a match or a seed records again.
 	id int
 }
 
-// missingSite is a site at a position, which inserts at most once on the path.
-type missingSite struct{ site, pos int }
+// missingSite is a site for an activation and at a position, which inserts at most once on the path.
+type missingSite struct{ site, act, pos int }
+
+// key returns the identity of the insertion t.
+func (t *missingToken) key() missingSite { return missingSite{t.site, t.act, t.pos} }
 
 // missingState is the state of a parse in the missing-token mode.
 type missingState struct {
@@ -50,6 +55,31 @@ type missingState struct {
 	seedBytes uint64
 	// events counts the insertions recorded on the path: the id of the last one.
 	events int
+	// activation is the start of the innermost activation of an Operators Rule, which the #missing sites
+	// of its lines insert for (missingActivation).
+	activation int
+}
+
+// MissingActivation returns the start of the innermost activation of an Operators Rule, which the
+// #missing sites of its lines insert for, 0 outside the missing-token mode (flow.activation).
+//
+// MissingActivation is for generated parsers; not a stable API.
+func (p *Parser) MissingActivation() int { return p.missingActivation() }
+
+// missingActivation is MissingActivation (missing.activation).
+func (p *Parser) missingActivation() int {
+	if !p.inserting() {
+		return 0
+	}
+	return p.missing.activation
+}
+
+// setMissingActivation begins the activation of an Operators Rule at start, or gives that of the caller
+// back, in the missing-token mode (missing.setActivation).
+func (p *Parser) setMissingActivation(start int) {
+	if p.inserting() {
+		p.missing.activation = start
+	}
 }
 
 // missingTokenBytes is the size of an insertion, for the memory limit.
@@ -139,17 +169,17 @@ func (p *Parser) ResetMissing(n int) {
 		return
 	}
 	for _, t := range s.path[n:] {
-		delete(s.installed, missingSite{t.site, t.pos})
+		delete(s.installed, t.key())
 	}
 	clear(s.path[n:])
 	s.path = s.path[:n]
 }
 
 // install puts the insertion t on the path, taking an attempt of the limit if charge is set, and reports
-// false, changing nothing, if its site inserted at its position on the path.
+// false, changing nothing, if its site inserted for the activation at its position on the path.
 func (p *Parser) installMissing(t missingToken, charge bool) bool {
 	s := p.missing
-	k := missingSite{t.site, t.pos}
+	k := t.key()
 	if s.installed[k] {
 		return false
 	}
@@ -169,34 +199,35 @@ func (p *Parser) installMissing(t missingToken, charge bool) bool {
 	return true
 }
 
-// InsertMissing inserts the literal of the #missing site where it did not match, at the position, with
-// the expectations exps of the failed match: in the missing-token mode, outside a lookahead, where the
-// site has not inserted at the position on the path, it builds the syntax error of the insertion (with
+// InsertMissing inserts the literal of the #missing site where it did not match, at the position, for
+// the activation of its rule that began at act, with the expectations exps of the failed match: in the
+// missing-token mode, outside a lookahead, where the site has not inserted for the activation at the
+// position on the path, it builds the syntax error of the insertion (with
 // the message of the @error label that MissingScope entered in place of exps, in a parse that records
 // expectations), takes an attempt of the limit, which ends the parse with a MissingTokenLimitError where
 // none remains, puts the insertion on the path, records the error as recovered and returns it and true.
 // Otherwise it returns false and changes nothing.
 //
 // InsertMissing is for generated parsers; not a stable API.
-func (p *Parser) InsertMissing(site int, exps []ExpID) (*sxirvalue.SyntaxError, bool) {
-	return p.insertMissing(site, exps, false)
+func (p *Parser) InsertMissing(site, act int, exps []ExpID) (*sxirvalue.SyntaxError, bool) {
+	return p.insertMissing(site, act, exps, false)
 }
 
 // InsertMissingLogical is InsertMissing that counts the syntax error it builds, an event of one compute
 // unit, and checks the counter first (flow.insertMissing).
 //
 // InsertMissingLogical is for generated parsers; not a stable API.
-func (p *Parser) InsertMissingLogical(site int, exps []ExpID) (*sxirvalue.SyntaxError, bool) {
-	return p.insertMissing(site, exps, true)
+func (p *Parser) InsertMissingLogical(site, act int, exps []ExpID) (*sxirvalue.SyntaxError, bool) {
+	return p.insertMissing(site, act, exps, true)
 }
 
 // insertMissing is InsertMissing, which counts the error it builds if logical is set.
-func (p *Parser) insertMissing(site int, exps []ExpID, logical bool) (*sxirvalue.SyntaxError, bool) {
+func (p *Parser) insertMissing(site, act int, exps []ExpID, logical bool) (*sxirvalue.SyntaxError, bool) {
 	if !p.inserting() || p.Silent > 0 {
 		return nil, false
 	}
 	p.missing.reached++
-	if p.missing.installed[missingSite{site, p.Pos}] {
+	if p.missing.installed[missingSite{site, act, p.Pos}] {
 		return nil, false
 	}
 	if logical {
@@ -206,7 +237,7 @@ func (p *Parser) insertMissing(site int, exps []ExpID, logical bool) (*sxirvalue
 		exps = []ExpID{p.missing.label}
 	}
 	e := p.MakeError(p.Pos, exps)
-	p.installMissing(missingToken{site: site, pos: p.Pos, err: e}, true)
+	p.installMissing(missingToken{site: site, act: act, pos: p.Pos, err: e}, true)
 	p.PushRecovered(e)
 	return e, true
 }

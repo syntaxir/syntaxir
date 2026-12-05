@@ -6,15 +6,22 @@ import sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
 
 // OperatorsRuleParse parses an expression of the Operators Rule r with operators that bind tighter than
 // min, as the body of r: an activation of its own, which begins with an empty carry and gives the carry of
-// its caller back when it returns, so that no carry passes into or out of it.
+// its caller back when it returns, so that no carry passes into or out of it. In the missing-token mode
+// the activation also begins at the position for the #missing sites of the lines, and gives the
+// activation of its caller back when it returns.
 //
 // Printed from Exec IR function operatorsParse of internal/ir/code/exec/compose, specialized for missing, units.
 func (p *Parser) OperatorsRuleParse(r *Rule, min int) (*sxirvalue.Node, bool) {
 	outer := p.carry
 	p.carry = operatorsRuleCarry{}
-	v, ok := p.operatorsRuleLevel(r, min)
-	p.carry = outer
-	return v, ok
+	{
+		act := p.missingActivation()
+		p.setMissingActivation(p.Pos)
+		v, ok := p.operatorsRuleLevel(r, min)
+		p.setMissingActivation(act)
+		p.carry = outer
+		return v, ok
+	}
 }
 
 // operatorsRuleLevel parses an expression of the Operators Rule r with operators that bind tighter than
@@ -290,15 +297,22 @@ func (p *Parser) Reset(m Mark) {
 
 // OperatorsRuleParse parses an expression of the Operators Rule r with operators that bind tighter than
 // min, as the body of r: an activation of its own, which begins with an empty carry and gives the carry of
-// its caller back when it returns, so that no carry passes into or out of it.
+// its caller back when it returns, so that no carry passes into or out of it. In the missing-token mode
+// the activation also begins at the position for the #missing sites of the lines, and gives the
+// activation of its caller back when it returns.
 //
 // Printed from Exec IR function operatorsParseTyped of internal/ir/code/exec/compose, specialized for missing, typed, units.
 func (p *TParser) OperatorsRuleParse(r *TRule, min int) (any, bool) {
 	outer := p.tcarry
 	p.tcarry = toperatorsRuleCarry{}
-	v, ok := p.operatorsRuleLevel(r, min)
-	p.tcarry = outer
-	return v, ok
+	{
+		act := p.missingActivation()
+		p.setMissingActivation(p.Pos)
+		v, ok := p.operatorsRuleLevel(r, min)
+		p.setMissingActivation(act)
+		p.tcarry = outer
+		return v, ok
+	}
 }
 
 // operatorsRuleLevel parses an expression of the Operators Rule r with operators that bind tighter than

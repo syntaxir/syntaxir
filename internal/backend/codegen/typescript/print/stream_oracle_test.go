@@ -61,16 +61,20 @@ func interruptionText(kind string, limit, used, requested uint64) string {
 	return fmt.Sprintf("interrupted: %s limit %d, used %d, requested %d", kind, limit, used, requested)
 }
 
-// diagnosticJSON is the JSON of a recovered error that a diagnostic callback receives.
+// diagnosticJSON is the JSON of a recovered error that a diagnostic callback receives, as JSON.stringify
+// writes it in the harness: without the escapes of <, > and & that json.Marshal adds.
 func diagnosticJSON(e *value.SyntaxError) string {
-	data, _ := json.Marshal(struct {
+	var b strings.Builder
+	enc := json.NewEncoder(&b)
+	enc.SetEscapeHTML(false)
+	enc.Encode(struct {
 		Pos      int      `json:"pos"`
 		Line     int      `json:"line"`
 		Col      int      `json:"col"`
 		Expected []string `json:"expected"`
 		Messages []string `json:"messages"`
 	}{e.Pos, e.Line, e.Col, append([]string{}, e.Expected...), append([]string{}, e.Messages...)})
-	return string(data)
+	return strings.TrimSuffix(b.String(), "\n")
 }
 
 // engineStream returns the outcome of the engine's stream parse of in from the rule main of the

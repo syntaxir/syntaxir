@@ -113,7 +113,7 @@ func tsPrimPure(c *code.Call) bool {
 	switch c.Callee {
 	case prim.OpEnv, prim.OpFrame, prim.OpRecLen, prim.OpKidsLen, prim.OpNewVals, prim.OpStr, prim.OpMarkPos,
 		prim.OpFrameVal, prim.OpInClass, prim.OpGuardFails, prim.OpResumeOn, prim.OpResumeMore, prim.OpInDocument,
-		prim.OpMissingLen:
+		prim.OpMissingLen, prim.OpMissingActivation:
 		return true
 	}
 	return false
@@ -357,6 +357,8 @@ func (p *tsPrimPrinter) expr(c *code.Call, args func() []string) string {
 		return fmt.Sprintf("p.missingScope(msgBit | %d)", p.desc(c.Imm.(prim.ExpID)))
 	case prim.OpMissingLen:
 		return "p.missingLen()"
+	case prim.OpMissingActivation:
+		return "p.missingActivation()"
 	case prim.OpNewErrorNode:
 		a := args()
 		return p.counted(fmt.Sprintf("new Node(\"error\", \"\", %s, p.pos, \"\", noNodes, [{ name: \"message\", value: %s!.message }], true, true)", a[0], a[1]), "nodeBytes + arrayBytes(1) + objectBytes(2)")
@@ -536,7 +538,7 @@ func (p *tsPrimPrinter) setText(s *code.Set, expr func(code.Expr) string, stmt b
 		// inserted. Under logical units the error is an event of one compute unit, which the
 		// operation that builds it counts (flow.insertMissing).
 		p.read(c.Args...)
-		x := fmt.Sprintf("p.insertMissing(%d, %s, %t)", c.Imm.(prim.Insertion).Site, expr(c.Args[0]), p.g.Logical)
+		x := fmt.Sprintf("p.insertMissing(%d, %s, %s, %t)", c.Imm.(prim.Insertion).Site, expr(c.Args[0]), expr(c.Args[1]), p.g.Logical)
 		ev, ov := local(s.Dst[0]), local(s.Dst[1])
 		errRead, okRead := p.isRead(ev), p.isRead(ov)
 		switch {

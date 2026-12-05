@@ -10,7 +10,10 @@ import (
 	"syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
-type MissingTokenSite struct{ ID, Pos int }
+// MissingTokenSite is the identity of an insertion: the #missing site ID, the start Act of the rule
+// activation that the site belongs to, and the position Pos. A site inserts at most once for an
+// activation and position on the current path (spec/language/pragmas.md#missing).
+type MissingTokenSite struct{ ID, Act, Pos int }
 type MissingTokenEvent struct {
 	Site MissingTokenSite
 	Err  *value.SyntaxError
@@ -35,6 +38,43 @@ type MissingTokenState struct {
 	seedBytes uint64
 	// events counts the events recorded on the path: the id of the last one.
 	events int
+	// activation is the start of the innermost rule activation that sets it: an Operators Rule's,
+	// whose lines read it (MissingActivation), and in the closure backend any rule whose body has a
+	// #missing site (MissingActivationScope).
+	activation int
+}
+
+// MissingActivation returns the start of the innermost activation that SetMissingActivation began, 0
+// without the missing-token mode (missing.activation).
+func (p *Parser) MissingActivation() int {
+	if p.Missing == nil {
+		return 0
+	}
+	return p.Missing.activation
+}
+
+// SetMissingActivation sets the start of the innermost activation to start, in the missing-token mode
+// (missing.setActivation).
+func (p *Parser) SetMissingActivation(start int) {
+	if p.Missing != nil {
+		p.Missing.activation = start
+	}
+}
+
+// MissingActivationScope runs the body m of a rule with #missing sites as an activation that begins at
+// the position, so that its sites insert for it (InsertMissingAt). It is emitted only for such rules of
+// grammars using the feature.
+func MissingActivationScope(m Matcher) Matcher {
+	return func(p *Parser) (*value.Node, bool) {
+		if p.Missing == nil {
+			return m(p)
+		}
+		prev := p.Missing.activation
+		p.Missing.activation = p.Pos
+		v, ok := m(p)
+		p.Missing.activation = prev
+		return v, ok
+	}
 }
 
 // NewestMissing returns the id of the newest insertion event of the path, 0 for an empty path or
@@ -234,18 +274,19 @@ func (p *Parser) LeaveMissingScope(prev ExpID) {
 }
 
 // InsertMissingAt inserts the literal of the #missing site at the position, where it did not
-// match with the expectations exp (flow.insertMissing). In a parse that inserts missing tokens,
-// outside a lookahead, where the site has not inserted at the position on the current path, it
+// match with the expectations exp, for the activation of its rule that began at act
+// (flow.insertMissing). In a parse that inserts missing tokens, outside a lookahead, where the site
+// has not inserted for the activation at the position on the current path, it
 // builds the syntax error of the insertion with exp, or with the label that EnterMissingScope
 // entered, which counts and checks a compute unit; takes an attempt, which ends the parse with a
 // MissingTokenLimitError where none remains; puts the insertion on the path; records the error as
 // a recovered error; and returns it and true. Otherwise it returns false and changes nothing.
-func (p *Parser) InsertMissingAt(site int, exp []ExpID) (*value.SyntaxError, bool) {
+func (p *Parser) InsertMissingAt(site, act int, exp []ExpID) (*value.SyntaxError, bool) {
 	if p.Missing == nil || p.Silent > 0 {
 		return nil, false
 	}
 	p.Missing.Reached++
-	key := MissingTokenSite{site, p.Pos}
+	key := MissingTokenSite{site, act, p.Pos}
 	if p.Missing.installed[key] {
 		return nil, false
 	}
@@ -266,7 +307,8 @@ func (p *Parser) MissingNode(start int, expected string, e *value.SyntaxError) *
 }
 
 // MissingLiteral preserves the entire ordinary literal match before trying an
-// insertion. Its stable compile-time site is independent of invocation state.
+// insertion. Its stable compile-time site is independent of invocation state; the activation it
+// inserts for is the one that MissingActivationScope began around the body of its rule.
 func MissingLiteral(literal Matcher, site int, expected string, build bool) Matcher {
 	return func(p *Parser) (*value.Node, bool) {
 		if p.Missing == nil || p.Silent > 0 {
@@ -279,7 +321,7 @@ func MissingLiteral(literal Matcher, site int, expected string, build bool) Matc
 			return v, true
 		}
 		p.Reset(m0)
-		e, ok := p.InsertMissingAt(site, exp)
+		e, ok := p.InsertMissingAt(site, p.Missing.activation, exp)
 		if !ok {
 			p.MergeExpected(far, exp)
 			return nil, false

@@ -58,7 +58,7 @@ var Outlining = pipe.New(pipe.Def[*plandata.Cores, *plandata.Cores]{
 			ir, ok := tables[u.IR]
 			if !ok {
 				ir = u.IR
-				if chosen := outlineNodes(u.IR.M, u.IR.Values, cancel.New(x.Context())); len(chosen) > 0 {
+				if chosen := outlineNodes(u.IR.M, u.IR.Values, u.IR.Opts.Inserts, cancel.New(x.Context())); len(chosen) > 0 {
 					outlined := *u.IR
 					outlined.Opts.Outlined = chosen
 					ir = &outlined
@@ -84,10 +84,11 @@ const (
 )
 
 // outlineNodes returns the nodes of the module m that run as functions of their own: a node that is
-// Outlinable is chosen if it has at least outlineLarge Core nodes, or if build is set and
+// Outlinable, and has no #missing site if inserts is set (flowlower.HasMissing), is chosen if it has at
+// least outlineLarge Core nodes, or if build is set and
 // its structure occurs at least twice where its function would not already be a shared body. It polls
 // control, which may be nil, for each node it visits, in every round.
-func outlineNodes(m *core.Module, build bool, control *cancel.Control) map[core.Node]bool {
+func outlineNodes(m *core.Module, build, inserts bool, control *cancel.Control) map[core.Node]bool {
 	type info struct {
 		n    core.Node
 		size int
@@ -125,7 +126,7 @@ func outlineNodes(m *core.Module, build bool, control *cancel.Control) map[core.
 		}
 	}
 	chosen := map[core.Node]bool{}
-	candidate := func(in *info) bool { return flowlower.Outlinable(in.n) }
+	candidate := func(in *info) bool { return flowlower.Outlinable(in.n) && !(inserts && flowlower.HasMissing(in.n)) }
 	var dup map[string]bool
 	if build {
 		count := map[string]int{}

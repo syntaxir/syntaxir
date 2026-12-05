@@ -26,9 +26,9 @@ var oprForms = []oprForm{
 		return ok
 	}},
 	{"split", splitLongest, splitTrivia, func(p *Parser, r *Rule, min int) bool {
-		outer := p.ActivationBegin()
+		outer, act := p.ActivationBegin()
 		_, ok := splitExpr(p, r, min)
-		p.ActivationEnd(outer)
+		p.ActivationEnd(outer, act)
 		return ok
 	}},
 }

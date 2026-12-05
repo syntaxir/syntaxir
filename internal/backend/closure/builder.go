@@ -70,6 +70,11 @@ func (b *Builder) ruleBody(sr *program.Rule, cr *ir.Rule, m state.Matcher) error
 	} else {
 		r.Value = scopeValueOf(cr.Finish.Shape)
 	}
+	if hasMissing(cr.Body) {
+		// An insertion is identified by its site, the start of the activation of the rule that
+		// encloses it and its position (spec/language/pragmas.md#missing).
+		m = state.MissingActivationScope(m)
+	}
 	r.Body = func(p *state.Parser, _ int) (*value.Node, bool) { return m(p) }
 	if cr.Finish.Kind == ir.FinishAction {
 		t, err := b.actionProgram(b.sites.OfRule(cr.ID))
@@ -1109,4 +1114,15 @@ func foldedRunes(rs []rune) []rune {
 		out[i] = state.FoldASCIIRune(r)
 	}
 	return out
+}
+
+// hasMissing reports whether the node n contains a #missing literal.
+func hasMissing(n ir.Node) bool {
+	found := false
+	ir.Walk(n, func(n ir.Node) {
+		if _, ok := n.(*ir.Missing); ok {
+			found = true
+		}
+	})
+	return found
 }

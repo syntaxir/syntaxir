@@ -1,0 +1,189 @@
+package engine
+
+import (
+	"errors"
+	"math/rand"
+	"slices"
+	"strings"
+	"testing"
+
+	"syntaxir.dev/sxir/internal/testing/codegentest"
+	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
+	"syntaxir.dev/sxir/pkg/runtime/value"
+)
+
+// nestedClosers is a grammar of nested constructs whose closing literals insert: lists, calls and
+// groups, which nest through rule calls, and, inside a group, an Operators Rule whose operand line
+// nests through a call of the rule itself.
+const nestedClosers = `rule main = item* $$
+rule item = list / call / group / [0-9]
+rule list = "[" item* "]" #missing
+rule call = [a-z] "(" item* ")" #missing
+rule group = "{" e? "}" #missing
+rule e = #operators {
+    operand "<" e? ">" #missing / item
+    level { postfix "!" }
+}`
+
+// nestedGen builds well-formed inputs of nestedClosers.
+type nestedGen struct {
+	r     *rand.Rand
+	depth int
+}
+
+func (g *nestedGen) items(b *strings.Builder, depth int) {
+	for n := g.r.Intn(3); n > 0; n-- {
+		g.item(b, depth)
+	}
+}
+
+func (g *nestedGen) item(b *strings.Builder, depth int) {
+	k := g.r.Intn(4)
+	if depth >= g.depth {
+		k = 3
+	}
+	switch k {
+	case 0:
+		b.WriteString("[")
+		g.items(b, depth+1)
+		b.WriteString("]")
+	case 1:
+		b.WriteByte(byte('a' + g.r.Intn(26)))
+		b.WriteString("(")
+		g.items(b, depth+1)
+		b.WriteString(")")
+	case 2:
+		b.WriteString("{")
+		if g.r.Intn(3) > 0 {
+			g.expr(b, depth+1)
+		}
+		b.WriteString("}")
+	default:
+		b.WriteByte(byte('0' + g.r.Intn(10)))
+	}
+}
+
+func (g *nestedGen) expr(b *strings.Builder, depth int) {
+	if depth < g.depth && g.r.Intn(2) == 0 {
+		b.WriteString("<")
+		if g.r.Intn(3) > 0 {
+			g.expr(b, depth+1)
+		}
+		b.WriteString(">")
+	} else {
+		g.item(b, depth)
+	}
+	for n := g.r.Intn(3); n > 0; n-- {
+		b.WriteString("!")
+	}
+}
+
+// unclosed returns the closing literals of the constructs that the prefix of a well-formed input of
+// nestedClosers leaves open, innermost first.
+func unclosed(prefix string) []string {
+	closer := map[byte]string{'[': "]", '(': ")", '{': "}", '<': ">"}
+	var open []string
+	for i := 0; i < len(prefix); i++ {
+		if c, ok := closer[prefix[i]]; ok {
+			open = append(open, c)
+		} else if strings.IndexByte("])}>", prefix[i]) >= 0 {
+			open = open[:len(open)-1]
+		}
+	}
+	slices.Reverse(open)
+	return open
+}
+
+// TestNestedUnclosedInsertion checks that a parse inserts the closing literal of every construct that
+// the input leaves open, also where nested activations of one rule end at the same position: an
+// insertion is identified by its site, the start of the activation of its rule and its position, so
+// that the site inserts once for each activation (spec/language/pragmas.md#missing). The inputs are
+// seeded random prefixes of well-formed inputs, which end where any construct is open, at any depth;
+// every backend inserts the same tokens, in both position units.
+func TestNestedUnclosedInsertion(t *testing.T) {
+	t.Parallel()
+	prog := mustCompile(t, nestedClosers)
+	g := &nestedGen{r: rand.New(rand.NewSource(1)), depth: 6}
+	inputs := []string{"[[1", "[[[", "f(g(h(", "{<<1!", "[f({<", "{<[", "[1[2[3"}
+	for len(inputs) < 200 {
+		var b strings.Builder
+		g.items(&b, 0)
+		s := b.String()
+		if s == "" {
+			continue
+		}
+		// A prefix that ends in the name of a call leaves no construct to close: the call needs its
+		// parenthesis, which does not insert.
+		inputs = append(inputs, strings.TrimRight(s[:g.r.Intn(len(s)+1)], "abcdefghijklmnopqrstuvwxyz"))
+	}
+	for _, in := range inputs {
+		want := unclosed(in)
+		for _, u := range []sxirinput.PositionUnit{sxirinput.CodePoints, sxirinput.Bytes} {
+			var closure string
+			for _, b := range append([]Backend{Closure}, vmBackends...) {
+				n, err := prog.ParseWith("main", in, ParseOptions{Backend: b, Unit: u, Expectations: true, MissingTokens: 1000})
+				got := codegentest.ResultJSON(n, err)
+				if b == Closure {
+					closure = got
+				} else if got != closure {
+					t.Errorf("input %q (%v): %v differs from the closure engine\n closure %s\n %v %s", in, u, b, closure, b, got)
+					continue
+				}
+				if n == nil {
+					t.Errorf("input %q (%v) %v: no tree (%v); want insertions of %q", in, u, b, err, want)
+					continue
+				}
+				var recovered value.SyntaxErrors
+				if len(want) == 0 {
+					if err != nil {
+						t.Errorf("input %q (%v) %v: %v; want no insertion", in, u, b, err)
+					}
+					continue
+				}
+				if !errors.As(err, &recovered) || len(recovered) != len(want) {
+					t.Errorf("input %q (%v) %v: recovered %v; want insertions of %q", in, u, b, err, want)
+					continue
+				}
+				for i, e := range recovered {
+					if e.Pos != len(in) || !slices.Contains(e.Expected, `"`+want[i]+`"`) {
+						t.Errorf("input %q (%v) %v: insertion %d is %v at %d; want %q at the end", in, u, b, i, e, e.Pos, want[i])
+					}
+				}
+			}
+		}
+	}
+}
+
+// TestInsertionOncePerActivation is the negative control of TestNestedUnclosedInsertion: within one
+// activation a site still inserts at most once at a position, and two activations of a rule that begin
+// at the same position are one activation for the identity, on every backend. So a growth over an inserted
+// seed inserts once, and a second call of a rule at the position where the first inserted inserts nothing.
+func TestInsertionOncePerActivation(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name, src, in string
+		inserts       int // -1: the parse fails
+	}{
+		// Each step of the growth runs the body again for the activation of the seed, which inserted.
+		{"a growth over an inserted seed", "rule main = e $$\nrule e = e \"x\" / \";\" #missing", "xx", 1},
+		{"a repetition", `rule main = "a" (";" #missing)* $$`, "a", 1},
+		{"calls that begin at one position", "rule main = x x $$\nrule x = \"]\" #missing", "", -1},
+		{"calls that begin at one position, one matching", "rule main = x x $$\nrule x = \"]\" #missing", "]", 1},
+		{"calls that begin at different positions", "rule main = x \"a\"? x $$\nrule x = \"b\"? \"]\" #missing", "ab", 2},
+		{"calls that begin at different positions and end at one", "rule main = x \"a\"? x $$\nrule x = \"b\"? \"]\" #missing", "b", 2},
+	} {
+		prog := mustCompile(t, c.src)
+		for _, b := range append([]Backend{Closure}, vmBackends...) {
+			n, err := prog.ParseWith("main", c.in, ParseOptions{Backend: b, Expectations: true, MissingTokens: 64})
+			var recovered value.SyntaxErrors
+			switch {
+			case c.inserts < 0:
+				if n != nil {
+					t.Errorf("%s %v: input %q parsed (%v)", c.name, b, c.in, err)
+				}
+			case n == nil || !errors.As(err, &recovered) || len(recovered) != c.inserts:
+				t.Errorf("%s %v: input %q: %v; want %d insertions", c.name, b, c.in, err, c.inserts)
+			}
+		}
+	}
+}

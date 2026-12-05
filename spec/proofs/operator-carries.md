@@ -22,7 +22,7 @@ and expected items are those of the [Memoization proof](memoization.md#setting).
 recorded on the current candidate path ([`#missing`](../language/pragmas.md#missing)), in the order in which they
 were recorded. Each recording of an insertion on the path is an **event** of its own: an insertion by a literal, the
 application of an attempt that holds insertions, a reused result that records its insertions again, and the
-installation of the insertions of a growing seed each record new events, even of a literal site and position that an earlier, removed event held. Events are added only at
+installation of the insertions of a growing seed each record new events, even of a literal site, activation and position that an earlier, removed event held. Events are added only at
 the end of the path, and backtracking removes them only from the end; an event once removed is never on the path
 again. The **newest event** is the last event of the path, or none when the path is empty. In a parse that inserts no
 tokens the path is always empty.
@@ -36,8 +36,8 @@ the end, after $e$. So the path is $S\,e$ at both times. $\square$
 **State.** The **state** of an evaluation is the state of the invariant (I1) of the Memoization proof (its
 position, the values of the variables, the captures, the lookahead state, and the open growths with their current
 results), together with its **nesting**, the number of nested evaluations that count against the [nesting
-limit](../runtime/parsing.md#limits) around it, and the insertion path. Two states are the same when these are;
-two insertion paths are the same when their events hold the same literal sites and positions in the same order, and
+limit](../runtime/parsing.md#limits) around it, the start of the activation that its `#missing` literals insert for, and the insertion path. Two states are the same when these are;
+two insertion paths are the same when their events hold the same literal sites, activations and positions in the same order, and
 the identity of the events enters only the carry.
 
 **Levels and rounds.** Take an evaluation $E$ of an Operators Rule expression, and its levels, heads and rounds, as
@@ -104,7 +104,7 @@ the range absorbs a range that it already contains. $\square$
 Let two evaluations $x_1$ and $x_2$ of one expression in one parse begin in the same state, except that the nesting
 of $x_2$ may be shallower, and let each call inside $x_2$ be answered as its counterpart inside $x_1$, the call that
 the same steps reach, was answered: from an entry or a record with the same outcome, or by evaluating it. Then $x_1$
-and $x_2$ have the same outcome, with values that agree, record events with the same sites and positions, or abort with the same run-time
+and $x_2$ have the same outcome, with values that agree, record events with the same sites, activations and positions, or abort with the same run-time
 error, and no call inside $x_2$ is deeper than its counterpart.
 
 *Proof.* By induction on the steps of the evaluation, as the language chapters define them. Each step reads the
@@ -113,7 +113,7 @@ input at the position, the state, and the outcomes of the steps and calls before
 function of those: an action or a predicate reads the values and the captures, which are equal or agree (the
 Memoization proof, *Actions on agreeing values*); a lookahead runs in a lookahead state of its own; a call of a leader
 at the position of an open growth reads its current result, which is part of the state; and a literal that may
-insert its text inserts it exactly when it does not match and no event of the path holds its site and position, and
+insert its text inserts it exactly when it does not match and no event of the path holds its site, its activation and its position, and
 then records a new event at the end of the path. The nesting decides only whether the nesting limit stops the parse,
 and the budget of missing tokens only whether a `MissingTokenLimitError` does, both outside the setting. A call
 inside $x_2$ starts in the state of its counterpart, by the induction, and is answered the same way by assumption, so
@@ -151,7 +151,7 @@ evaluated and stored, finds that entry or record at $r_2$, which the parse does 
 $q$ with the same open growths, and is answered from it. A call whose counterpart was evaluated without storing its
 outcome is evaluated at $r_2$ too, since whether an outcome is stored depends only on its rule, its key, the
 growths that it read and the outcome itself, which are the same, so no entry for it can have been stored in between. Lemma 2 then gives each
-evaluation at $r_2$ the outcome that it had at $r_1$, with the same value up to agreeing nodes and events with the same sites and positions,
+evaluation at $r_2$ the outcome that it had at $r_1$, with the same value up to agreeing nodes and events with the same sites, activations and positions,
 and the evaluations at $r_2$ store only what the evaluations at $r_1$ stored. The selection of the longest match, a
 function of those outcomes and of the order of declaration, selects the same part. A part that failed after passing
 a cut fails the same way. No call inside $r_2$ is deeper than its counterpart inside $r_1$, so if $r_1$ stayed within
@@ -189,7 +189,7 @@ a round that evaluates elsewhere replaces the carry, a right operand saves and r
 a backtrack before $q$ clears it, so $r_1$ is a round of $E$ at $q$ with no backtrack before $q$ since, at a nesting
 no shallower than $r_2$'s, with the newest event and the environment of $r_2$. The matches of $r_1$ and $r_2$ in
 $\mathcal{P}_0$ are rounds of one evaluation in the same relation, since the steps between them are matched and add
-and remove events with the same sites and positions at the same places, so the newest event of $\mathcal{P}_0$ is
+and remove events with the same sites, activations and positions at the same places, so the newest event of $\mathcal{P}_0$ is
 also the same at both; they make and undo assignments at the same places too, so the environment of
 $\mathcal{P}_0$ is also the same at both. By Lemma 3 the match of $r_2$ computes the carried settled outcome and stores nothing new, so
 it makes the same checks with the same result, and the entries and records stay the same. What it would record, the

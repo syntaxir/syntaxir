@@ -66,7 +66,7 @@ func lowerFunc(m *core.Module, sites *core.ActionSites, tb *tables, f lowerdata.
 	case lowerdata.Flat:
 		return lowerFlat(m, sites, tb, f.Rule, f.Name, opts)
 	case lowerdata.Frame, lowerdata.Outline:
-		return lowerFrameBody(m, sites, tb, f.Rule, f.Body, f.Slots, f.Build, f.Stream, f.Name, opts)
+		return lowerFrameBody(m, sites, tb, f.Rule, f.Body, f.Slots, f.Build, f.Stream, f.Form == lowerdata.Outline, f.Name, opts)
 	}
 	return nil, fmt.Errorf("rule %s: no lowering of the form %d", f.Rule.Name, f.Form)
 }

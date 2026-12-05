@@ -240,8 +240,26 @@ no source text is invented. An enclosing `@error` labels the insertion diagnosti
 `message` above; nested labels use the outermost applicable explicit label. Ordinary successful
 consuming recovery keeps its existing label behavior.
 
-Insertion succeeds at most once per literal site and position on the current
-candidate path. Backtracking removes inserted values and diagnostics, but does
+Insertion succeeds at most once per literal site, activation and position on
+the current candidate path. The activation is the evaluation of the rule whose
+body holds the literal, identified by the position where it began: each call
+of the rule that the memo does not answer and each step of a growth of a
+left-recursive rule; the lines of an Operators Rule insert for the activation
+of the rule whose expression they parse. So nested activations of one rule each
+insert at the same position: with `rule list = "[" (list / [0-9])* "]" #missing`,
+the input `[[1` inserts both closing brackets at its end, one for each list.
+Within one activation a site still inserts at most once at a position, so an
+insertion cannot repeat forever where a repetition or a growth takes no input.
+The identity holds the position where the activation began, not the call: two
+activations of a rule that begin at the same position are one activation for it.
+With `rule main = x x $$` and `rule x = "]" #missing`, the empty input fails: the
+first `x` inserts `]` at 0, and the second `x`, which begins at 0 as well, cannot
+insert there again. The input `]` parses with one insertion. This keeps the
+identity a function of positions alone, so a memo answer or a replayed seed
+inserts what the evaluation it stands for inserted, and the identities at a
+position stay finite, so a nullable repetition or growth that calls the rule
+again cannot insert forever.
+Backtracking removes inserted values and diagnostics, but does
 not refund attempted insertions. Installing events from a growing LR seed also
 costs attempts unless already installed on the path. Returning a selected seed
 can exhaust the budget. A selected Operators Rule candidate restores its already

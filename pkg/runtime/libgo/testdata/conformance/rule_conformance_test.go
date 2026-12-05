@@ -106,7 +106,7 @@ func (m *ruleMachine) evaluate(index int64, p *Parser, level int) (*sxirvalue.No
 	for _, id := range e.Errs {
 		m.rtMachine.Call(ruleOps.Op("rec.push"), []any{m.Err(id)})
 	}
-	m.insertScripted(p, e)
+	m.insertScripted(p, e, start)
 	if e.Touch > 0 {
 		p.confDocTouch(start + int(e.Touch))
 	}
@@ -122,15 +122,15 @@ func (m *ruleMachine) evaluate(index int64, p *Parser, level int) (*sxirvalue.No
 
 // insertScripted inserts the missing tokens of the evaluation e in a parse in the missing-token mode, as
 // the grammar's code of a missing-token literal does, which charges nothing of the body's script: each
-// token whose site has not inserted at its position on the path is put on the path, with its error
-// recovered.
-func (m *rtMachine) insertScripted(p *Parser, e ref.Eval) {
+// token whose site has not inserted for the activation that began at act at its position on the path
+// is put on the path, with its error recovered.
+func (m *rtMachine) insertScripted(p *Parser, e ref.Eval, act int) {
 	if !p.inserting() {
 		return
 	}
 	for _, t := range e.Missing {
 		err := m.Err(t.Err).(*sxirvalue.SyntaxError)
-		if p.installMissing(missingToken{site: int(t.Site), pos: int(t.Pos), err: err}, true) {
+		if p.installMissing(missingToken{site: int(t.Site), act: act, pos: int(t.Pos), err: err}, true) {
 			p.PushRecovered(err)
 		}
 	}

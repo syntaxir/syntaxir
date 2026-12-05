@@ -67,6 +67,15 @@ the parse runs in the missing-token mode and the rule or a rule it calls can ins
 	m.AddOp(&code.Op{Name: "missing.mark", Component: Rec, Results: []code.Type{code.TInt},
 		Reads: []string{Rec}, Features: miss,
 		Contract: `Returns a mark of the missing-token record, for missing.reset.`})
+	m.AddOp(&code.Op{Name: "missing.activation", Component: Rec, Results: []code.Type{code.TInt},
+		Reads: []string{Rec}, Features: miss,
+		Contract: `Returns the start of the innermost activation of an Operators Rule, which missing.setActivation
+set: the activation that a #missing site of a line of the rule inserts for. It is 0 outside the
+missing-token mode.`})
+	m.AddOp(&code.Op{Name: "missing.setActivation", NoReturn: true, Component: Rec, Params: []code.Param{code.P("start", code.TInt)},
+		Writes: []string{Rec}, Features: miss,
+		Contract: `Sets the start of the innermost activation of an Operators Rule, which missing.activation returns, to
+start, in the missing-token mode; does nothing outside it.`})
 	m.AddOp(&code.Op{Name: "missing.newest", Component: Rec, Results: []code.Type{code.TInt},
 		Reads: []string{Rec}, Features: miss,
 		Contract: `Returns the identity of the newest insertion event of the path, 0 when the path is empty. Each

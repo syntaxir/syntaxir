@@ -45,8 +45,9 @@ type Eval struct {
 	Captures []int64
 }
 
-// MissingInsert is a missing token that an evaluation of a body inserts at a site and a position, with
-// the error with the identifier Err; nothing if a token is there.
+// MissingInsert is a missing token that an evaluation of a body inserts at a site and a position, for
+// the activation that the evaluation is, with the error with the identifier Err; nothing if a token is
+// there.
 type MissingInsert struct{ Site, Pos, Err int64 }
 
 // BodyRef is the model's handle of the invocation of a rule's body that a generated call passes
@@ -194,7 +195,8 @@ func (m *Model) evaluate(index, level int64, count bool) (any, bool) {
 			panic(code.Interrupt{Reason: "nesting"})
 		}
 	}
-	m.perform(e, start, nil)
+	// The evaluation of a body is an activation of its rule, which begins at start.
+	m.perform(e, start, start, nil)
 	if rec {
 		m.depth--
 	}
@@ -205,10 +207,11 @@ func (m *Model) evaluate(index, level int64, count bool) (any, bool) {
 }
 
 // perform does what the evaluation e that starts at start does, after the nesting level of its rule:
-// it charges, records errors, inserts missing tokens, extends the examined input, sets the captures
-// with capture, if it is not nil, and moves the position. Without capture the model does not keep the
-// captures: the frame of a rule's body is the implementation's own.
-func (m *Model) perform(e Eval, start int64, capture func()) {
+// it charges, records errors, inserts missing tokens for the activation of its rule that began at act,
+// extends the examined input, sets the captures with capture, if it is not nil, and moves the
+// position. Without capture the model does not keep the captures: the frame of a rule's body is the
+// implementation's own.
+func (m *Model) perform(e Eval, start, act int64, capture func()) {
 	// The suite adds what the implementation charged to the model's units after the call.
 	if m.Exceeds(e.Charge) {
 		panic(code.Interrupt{Reason: "limit"})
@@ -218,7 +221,7 @@ func (m *Model) perform(e Eval, start int64, capture func()) {
 	}
 	if m.cfg.Missing {
 		for _, t := range e.Missing {
-			m.insertMissing(missingToken{site: t.Site, pos: t.Pos, err: &Err{ID: t.Err}})
+			m.insertMissing(missingToken{site: t.Site, act: act, pos: t.Pos, err: &Err{ID: t.Err}})
 		}
 	}
 	if e.Touch > 0 && m.cfg.Document {

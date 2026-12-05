@@ -124,7 +124,7 @@ func (m *typedRuleMachine) evaluate(index int64, p *TParser, level int) (any, bo
 	for _, id := range e.Errs {
 		m.rtMachine.Call(ruleOps.Op("rec.push"), []any{m.Err(id)})
 	}
-	m.insertScripted(p.Parser, e)
+	m.insertScripted(p.Parser, e, start)
 	if e.Touch > 0 {
 		p.confDocTouch(start + int(e.Touch))
 	}

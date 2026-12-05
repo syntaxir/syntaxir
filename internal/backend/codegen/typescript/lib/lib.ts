@@ -946,19 +946,22 @@ export class MissingTokenLimitError extends Error {
 }
 
 // MissingToken is an insertion of the missing-token mode: the site of the grammar that inserted, the
-// position, and the syntax error it recovered.
+// start act of the activation of its rule that it inserted for, the position, and the syntax error it
+// recovered.
 export interface MissingToken {
   readonly site: number;
+  readonly act: number;
   readonly pos: number;
   readonly err: SyntaxError;
 }
 
 // missingTokenBytes is the size of an insertion on the path, for the memory limit.
-const missingTokenBytes = 8 + objectBytes(3);
+const missingTokenBytes = 8 + objectBytes(4);
 
-// missingSiteKey is the key of a site at a position, which inserts at most once on the path.
-function missingSiteKey(site: number, pos: number): string {
-  return site + "," + pos;
+// missingSiteKey is the key of a site for an activation and at a position, which inserts at most once
+// on the path.
+function missingSiteKey(site: number, act: number, pos: number): string {
+  return site + "," + act + "," + pos;
 }
 
 // MissingState is the state of a parse in the missing-token mode (Parser.missing).
@@ -983,6 +986,9 @@ export interface MissingState {
   label: number;
   // seedBytes counts the bytes of the insertions that seeds hold (missingSeedOf), for the memory limit.
   seedBytes: number;
+  // activation is the start of the innermost activation of an Operators Rule, which the #missing sites
+  // of its lines insert for (missingActivation).
+  activation: number;
 }
 
 /**
@@ -4887,7 +4893,7 @@ export class Parser {
   // startMissing sets up the missing-token mode of a parse with the limit limit.
   startMissing(limit: number): void {
     if ((usedFeatures & featureMissing) !== 0 && limit > 0 && this.g.hasMissing) {
-      this.missing = { limit, attempts: 0, reached: 0, path: [], installed: new Set(), ids: [], events: 0, label: 0, seedBytes: 0 };
+      this.missing = { limit, attempts: 0, reached: 0, path: [], installed: new Set(), ids: [], events: 0, label: 0, seedBytes: 0, activation: 0 };
     }
     void limit;
   }
@@ -4915,7 +4921,7 @@ export class Parser {
     }
     for (let i = n; i < s.path.length; i++) {
       const t = s.path[i]!;
-      s.installed.delete(missingSiteKey(t.site, t.pos));
+      s.installed.delete(missingSiteKey(t.site, t.act, t.pos));
     }
     s.path.length = n;
     s.ids.length = n;
@@ -4928,11 +4934,28 @@ export class Parser {
     return s === null || s.ids.length === 0 ? 0 : s.ids[s.ids.length - 1]!;
   }
 
+  // missingActivation returns the start of the innermost activation of an Operators Rule, 0 outside
+  // the missing-token mode (missing.activation, flow.missingActivation).
+  missingActivation(): number {
+    const s = this.missing;
+    return s === null ? 0 : s.activation;
+  }
+
+  // setMissingActivation begins the activation of an Operators Rule at start, or gives that of the
+  // caller back, in the missing-token mode (missing.setActivation).
+  setMissingActivation(start: number): void {
+    const s = this.missing;
+    if (s !== null) {
+      s.activation = start;
+    }
+  }
+
   // installMissing puts the insertion t on the path, taking an attempt of the limit if charge is set,
-  // and reports false, changing nothing, if its site inserted at its position on the path.
+  // and reports false, changing nothing, if its site inserted for its activation at its position on the
+  // path.
   installMissing(t: MissingToken, charge: boolean): boolean {
     const s = this.missing!;
-    const k = missingSiteKey(t.site, t.pos);
+    const k = missingSiteKey(t.site, t.act, t.pos);
     if (s.installed.has(k)) {
       return false;
     }
@@ -4948,21 +4971,22 @@ export class Parser {
     return true;
   }
 
-  // insertMissing inserts the literal of the #missing site where it did not match, at the position,
-  // with the expectations exps of the failed match (flow.insertMissing): in the missing-token mode,
-  // outside a lookahead, where the site has not inserted at the position on the path, it builds the
+  // insertMissing inserts the literal of the #missing site where it did not match, at the position, for
+  // the activation of its rule that began at act, with the expectations exps of the failed match
+  // (flow.insertMissing): in the missing-token mode, outside a lookahead, where the site has not
+  // inserted for the activation at the position on the path, it builds the
   // syntax error of the insertion (with the message of the @error label that missingScope entered in
   // place of exps, in a parse that records expectations), counting it as an event of one compute unit
   // if logical is set, takes an attempt of the limit, which ends the parse with a
   // MissingTokenLimitError where none remains, puts the insertion on the path, records the error as
   // recovered and returns it. Otherwise it returns null and changes nothing.
-  insertMissing(site: number, exps: number[], logical: boolean): SyntaxError | null {
+  insertMissing(site: number, act: number, exps: number[], logical: boolean): SyntaxError | null {
     const s = this.missing;
     if (s === null || this.silent > 0) {
       return null;
     }
     s.reached++;
-    if (s.installed.has(missingSiteKey(site, this.pos))) {
+    if (s.installed.has(missingSiteKey(site, act, this.pos))) {
       return null;
     }
     if (logical) {
@@ -4972,7 +4996,7 @@ export class Parser {
       exps = [s.label];
     }
     const e = this.recoveredError(this.pos, exps);
-    this.installMissing({ site, pos: this.pos, err: e }, true);
+    this.installMissing({ site, act, pos: this.pos, err: e }, true);
     this.recovered.push(e);
     return e;
   }

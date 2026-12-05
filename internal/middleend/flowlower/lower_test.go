@@ -167,7 +167,7 @@ func r() {
             }
             x14, x15 = flow.unisolate(x13)
             $pos = x12
-            x18, x19 = flow.insertMissing([site 1 "a"], x15)
+            x18, x19 = flow.insertMissing([site 1 "a"], start, x15)
             if !x19 {
               flow.mergeExpected(x14, x15)
               exit L10

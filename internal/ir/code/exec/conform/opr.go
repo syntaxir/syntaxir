@@ -74,7 +74,7 @@ var (
 // to record and drop errors; the implementation provides them besides OprOps.
 var (
 	OprMissingOps        = []string{"opr.attemptMissing", "opr.replay"}
-	OprMissingSupportOps = []string{"missing.mark", "missing.newest", "missing.reset", MissingInsertOp, "rec.mark", "rec.truncate", "rec.add"}
+	OprMissingSupportOps = []string{"missing.mark", "missing.newest", "missing.reset", "missing.activation", "missing.setActivation", MissingInsertOp, "rec.mark", "rec.truncate", "rec.add"}
 )
 
 // OprRecordOps are the operations of the records of the split forms of the loop: for each field, the
@@ -917,7 +917,7 @@ func OprCases() []Case {
 		cs = append(cs, Case{Module: m, Func: m.AddFunc(name, nil, nil, []string{"budget", "stream", "document", exec.Missing}, body), Config: cfg})
 	}
 	insert := func(site, pos, err int64) code.Expr {
-		return code.C(MissingInsertOp, i(site), i(pos), code.C(ErrOp, i(err)))
+		return code.C(MissingInsertOp, i(site), i(0), i(pos), code.C(ErrOp, i(err)))
 	}
 	mark := code.C("missing.mark")
 	addMissing("opr_attempt_missing", true, func(b *code.Builder) {
@@ -1232,8 +1232,8 @@ func RandomOpr(name string, rng *rand.Rand, opNames []string, n int, cfg ref.Con
 			case "missing.reset":
 				tokenMark(0)
 			case MissingInsertOp:
-				// Sites and positions from small domains, so that tokens repeat.
-				for k := range 2 {
+				// Sites, activations and positions from small domains, so that tokens repeat.
+				for k := range 3 {
 					x := rng.Int64N(3)
 					args[k], exprs[k] = x, code.Int(x)
 				}
@@ -1294,8 +1294,8 @@ func RandomOpr(name string, rng *rand.Rand, opNames []string, n int, cfg ref.Con
 				tokens = rng.IntN(3)
 			}
 			for range tokens {
-				site, pos, e := rng.Int64N(3), rng.Int64N(3), rng.Int64N(20)
-				call(MissingInsertOp, []any{site, pos, &ref.Err{ID: e}}, []code.Expr{code.Int(site), code.Int(pos), code.C(ErrOp, code.Int(e))})
+				site, act, pos, e := rng.Int64N(3), rng.Int64N(2), rng.Int64N(3), rng.Int64N(20)
+				call(MissingInsertOp, []any{site, act, pos, &ref.Err{ID: e}}, []code.Expr{code.Int(site), code.Int(act), code.Int(pos), code.C(ErrOp, code.Int(e))})
 			}
 			if rng.IntN(2) == 0 {
 				e := rng.Int64N(20)
@@ -1458,6 +1458,11 @@ func RandomOpr(name string, rng *rand.Rand, opNames []string, n int, cfg ref.Con
 			// was kept at, after the newest insertion event, asking for the failure recorded with it.
 			if saved || slices.Contains([]string{"opr.keep", "opr.setCarry", "opr.clearCarry", "opr.recordFailure", "opr.backtrack"}, o.Name) && rng.IntN(2) == 0 {
 				setPos(keptPos)
+				// A cut failure recorded since the carry was kept is the one taking replaces.
+				if rng.IntN(2) == 0 {
+					f := rng.IntN(2) == 0
+					call("opr.setCutFailed", []any{f}, []code.Expr{code.BoolC(f)})
+				}
 				n, ne := newest()
 				call("opr.canTake", []any{n}, []code.Expr{ne})
 				call("opr.take", []any{n}, []code.Expr{ne})

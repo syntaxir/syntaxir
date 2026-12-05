@@ -75,8 +75,16 @@ grammar migration for a preexisting user type named Missing and deterministic ge
 
 ### Progress, Rollback and Caches
 
-Maintain a rollback-aware ledger keyed by insertion site identity and absolute position on the current candidate
-path. A second insertion at the same site and position fails ordinarily. Marks, choice resets and Operators Rule candidate
+Maintain a rollback-aware ledger keyed by insertion site identity, rule activation and absolute position on the
+current candidate path. A second insertion at the same site, activation and position fails ordinarily. (Amended
+2026-12-05: the key first held the site and the position alone, so of nested activations of one rule that end at
+the same position, as the lists of `[[1` with an inserted `]`, only the innermost could insert, and the outer
+construct failed. An activation is identified by the position where it began: a rule call that the memo does not
+answer, a step of a growth, or the expression of an Operators Rule for its lines. Two activations of a rule
+that begin at the same position share the identity: with `main = x x $$` and `x = "]" #missing`, the empty input
+fails, since the second `x` begins at 0 where the first inserted. Positions alone identify an activation so that a
+memo answer or a replayed seed reproduces the insertions of the evaluation it stands for, and so that the key stays
+finite at each position: a nullable repetition or growth that calls the rule again still cannot insert forever.) Marks, choice resets and Operators Rule candidate
 restoration undo ledger additions and diagnostics together with captures; cut retains its existing choice scope.
 Lookahead always disables insertion, including callees, so recovery cannot make a negative lookahead unexpectedly
 fail or leak a Missing value into a capture made by a positive lookahead.

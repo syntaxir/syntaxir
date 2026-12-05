@@ -9,15 +9,22 @@ import (
 
 // OperatorsRuleParse parses an expression of the Operators Rule r with operators that bind tighter than
 // min, as the body of r: an activation of its own, which begins with an empty carry and gives the carry of
-// its caller back when it returns, so that no carry passes into or out of it.
+// its caller back when it returns, so that no carry passes into or out of it. In the missing-token mode
+// the activation also begins at the position for the #missing sites of the lines, and gives the
+// activation of its caller back when it returns.
 //
 // Printed from Exec IR function operatorsParse of internal/ir/code/exec/compose, specialized for units, missing.
 func (p *Parser) OperatorsRuleParse(r *Rule, min int) (*sxirvalue.Node, bool) {
 	outer := p.carry
 	p.carry = OperatorsRuleCarry{}
-	v, ok := p.operatorsRuleLevel(r, min)
-	p.carry = outer
-	return v, ok
+	{
+		act := p.MissingActivation()
+		p.SetMissingActivation(p.Pos)
+		v, ok := p.operatorsRuleLevel(r, min)
+		p.SetMissingActivation(act)
+		p.carry = outer
+		return v, ok
+	}
 }
 
 // operatorsRuleLevel parses an expression of the Operators Rule r with operators that bind tighter than
@@ -615,20 +622,26 @@ func (p *Parser) ExprRhs(r *Rule, st *ExprState, rhs *sxirvalue.Node, rok bool) 
 }
 
 // ActivationBegin begins an activation of an Operators Rule, before the
-// expression of its body: it returns the carry of the caller, which the caller passes to activationEnd
-// when the expression ends, and empties it, as operatorsParse does.
+// expression of its body: it returns the carry of the caller and the start of the caller's activation,
+// which the caller passes to activationEnd when the expression ends, and empties the carry and begins
+// the activation at the position, as operatorsParse does.
 //
 // Printed from Exec IR function activationBegin of internal/ir/code/exec/compose, specialized for units, missing.
-func (p *Parser) ActivationBegin() OperatorsRuleCarry {
+func (p *Parser) ActivationBegin() (OperatorsRuleCarry, int) {
 	outer := p.carry
 	p.carry = OperatorsRuleCarry{}
-	return outer
+	{
+		act := p.MissingActivation()
+		p.SetMissingActivation(p.Pos)
+		return outer, act
+	}
 }
 
 // ActivationEnd ends the activation that activationBegin began,
-// giving back the carry outer of the caller.
+// giving back the carry outer and the activation act of the caller.
 //
 // Printed from Exec IR function activationEnd of internal/ir/code/exec/compose, specialized for units, missing.
-func (p *Parser) ActivationEnd(outer OperatorsRuleCarry) {
+func (p *Parser) ActivationEnd(outer OperatorsRuleCarry, act int) {
 	p.carry = outer
+	p.SetMissingActivation(act)
 }

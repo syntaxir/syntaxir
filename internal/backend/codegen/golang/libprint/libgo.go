@@ -498,6 +498,10 @@ func goTarget(s goSpec) *print.Target {
 			return "p.MissingLen()"
 		case "missing.newest":
 			return "p.newestMissing()"
+		case "missing.activation":
+			return "p.missingActivation()"
+		case "missing.setActivation":
+			return "p.setMissingActivation(" + a[0] + ")"
 		case "missing.reset":
 			return "p.ResetMissing(" + a[0] + ")"
 		case "missing.replayResult":

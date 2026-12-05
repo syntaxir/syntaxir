@@ -1,4 +1,4 @@
-protocol 48
+protocol 49
 const BaseString untyped int = 0
 const ExpFar ExpID = 536870912
 const IdAny ExpID = 0
@@ -186,8 +186,8 @@ method (*Parser) FreshFrame() *CaptureFrame
 method (*Parser) HasChar(rune, bool) bool
 method (*Parser) HasCharOrdinary(rune, bool) bool
 method (*Parser) HasCharTraced(rune, bool) bool
-method (*Parser) InsertMissing(int, []ExpID) (*syntaxir.dev/sxir/pkg/runtime/value.SyntaxError, bool)
-method (*Parser) InsertMissingLogical(int, []ExpID) (*syntaxir.dev/sxir/pkg/runtime/value.SyntaxError, bool)
+method (*Parser) InsertMissing(int, int, []ExpID) (*syntaxir.dev/sxir/pkg/runtime/value.SyntaxError, bool)
+method (*Parser) InsertMissingLogical(int, int, []ExpID) (*syntaxir.dev/sxir/pkg/runtime/value.SyntaxError, bool)
 method (*Parser) InvokePlain(*Rule, int) (*syntaxir.dev/sxir/pkg/runtime/value.Node, bool)
 method (*Parser) Isolate(int) ExpMark
 method (*Parser) Keep([]ExpID) []ExpID
@@ -214,6 +214,7 @@ method (*Parser) MatchLiteralLogical([]rune, string, ExpID, bool) (*syntaxir.dev
 method (*Parser) MatchLiteralOrdinary([]rune, string, ExpID, bool) (*syntaxir.dev/sxir/pkg/runtime/value.Node, bool)
 method (*Parser) MatchLiteralTraced([]rune, string, ExpID, bool) (*syntaxir.dev/sxir/pkg/runtime/value.Node, bool)
 method (*Parser) MergeExpected(int, []ExpID)
+method (*Parser) MissingActivation() int
 method (*Parser) MissingLen() int
 method (*Parser) MissingScope(ExpID) int
 method (*Parser) MissingScopeEnd(int)

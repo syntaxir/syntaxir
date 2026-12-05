@@ -461,14 +461,14 @@ func (m *Model) callOpr(o *code.Op, args []any) ([]any, bool) {
 		r := m.oprRule(i)
 		e := scriptAt(m.cfg.Oprs[i].Trivia, r.trivia)
 		r.trivia++
-		m.perform(e, m.regs["pos"].(int64), nil)
+		m.perform(e, m.regs["pos"].(int64), m.missing.activation, nil)
 		return []any{e.OK}, true
 	case "opr.match":
 		l := args[0].(*OprLine)
 		e := scriptAt(l.spec.Expr, l.evals)
 		l.evals++
 		start := m.regs["pos"].(int64)
-		m.perform(e.Eval, start, func() {
+		m.perform(e.Eval, start, m.missing.activation, func() {
 			for _, k := range e.Captures {
 				// A capture is a fresh node; its range is not what a case reads.
 				m.frameSet(k, &OprValue{start: start, end: start, rule: -1, fresh: true})

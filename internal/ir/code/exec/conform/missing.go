@@ -9,9 +9,10 @@ import (
 	"syntaxir.dev/sxir/internal/ir/code/exec/ref"
 )
 
-// MissingInsertOp inserts a missing token at a site and a position, as the grammar's code of a
-// missing-token literal does: it records the token and its error, once for each site and position, and
-// returns whether the token was new. It is not an operation of the parser VM.
+// MissingInsertOp inserts a missing token at a site, for the activation of its rule that began at a
+// position, and at a position, as the grammar's code of a missing-token literal does: it records the
+// token and its error, once for each site, activation and position, and returns whether the token was
+// new. It is not an operation of the parser VM.
 const MissingInsertOp = ref.MissingInsertOp
 
 // MissingSeedOp records the tokens inserted after a mark as those that the call of an entry inserted,
@@ -21,6 +22,7 @@ const MissingSeedOp = ref.MissingSeedOp
 // MissingOps are the operations of the missing-token mode, with those its cases need to make the tokens
 // and the entries of calls and the errors they recovered.
 var MissingOps = []string{"missing.active", "missing.recompute", "missing.mark", "missing.newest", "missing.reset", "missing.replay",
+	"missing.activation", "missing.setActivation",
 	MissingInsertOp, MissingSeedOp, "rec.mark", "rec.push", "rec.truncate", "rec.since", "memo.store"}
 
 // MissingRules is the number of rules that the cases of the missing-token mode name.
@@ -37,9 +39,9 @@ func MissingConfig(missing bool) ref.Config {
 func MissingModule() *code.Module {
 	m := Module()
 	m.AddOp(&code.Op{Name: MissingInsertOp, Component: exec.Rec,
-		Params:  []code.Param{code.P("site", code.TInt), code.P("pos", code.TInt), code.P("e", code.THandle(exec.Err))},
+		Params:  []code.Param{code.P("site", code.TInt), code.P("act", code.TInt), code.P("pos", code.TInt), code.P("e", code.THandle(exec.Err))},
 		Results: []code.Type{code.TBool}, Writes: []string{exec.Rec}, Features: []string{exec.Missing},
-		Contract: "Inserts a missing token at the site and the position with the error e, unless one is there."})
+		Contract: "Inserts a missing token at the site, for the activation that began at act, and at the position with the error e, unless one is there."})
 	m.AddOp(&code.Op{Name: MissingSeedOp, Component: exec.Rec,
 		Params: []code.Param{code.P("e", code.THandle(exec.Entry)), code.P("mark", code.TInt)}, Writes: []string{exec.Rec},
 		Features: []string{exec.Missing},
@@ -65,9 +67,11 @@ func MissingCases() []Case {
 		cs = append(cs, Case{Module: m, Func: m.AddFunc(name, nil, nil, missingFeatures, body), Config: MissingConfig(missing)})
 	}
 	rule := func(i int64) code.Expr { return code.C(RuleOp, code.Int(i)) }
-	insert := func(b *code.Builder, site, pos, err int64) code.Expr {
-		return code.C(MissingInsertOp, code.Int(site), code.Int(pos), code.C(ErrOp, code.Int(err)))
+	// insertFor inserts for the activation that began at act; insert, for the one that began at 0.
+	insertFor := func(b *code.Builder, site, act, pos, err int64) code.Expr {
+		return code.C(MissingInsertOp, code.Int(site), code.Int(act), code.Int(pos), code.C(ErrOp, code.Int(err)))
 	}
+	insert := func(b *code.Builder, site, pos, err int64) code.Expr { return insertFor(b, site, 0, pos, err) }
 	mark := code.C("missing.mark")
 
 	add("missing_off", false, func(b *code.Builder) {
@@ -101,6 +105,27 @@ func MissingCases() []Case {
 		b.Assert(code.Eq(mark, code.Int(2)), "resetting to the mark that holds removes nothing")
 		b.Do("missing.reset", code.Int(0))
 		b.Assert(code.Eq(mark, code.Int(0)), "and to the start removes them all")
+	})
+
+	add("missing_activations", true, func(b *code.Builder) {
+		b.Assert(insertFor(b, 1, 0, 5, 11), "a token is new for its activation")
+		b.Assert(code.Not(insertFor(b, 1, 0, 5, 12)), "not again for the same activation, site and position")
+		b.Assert(insertFor(b, 1, 3, 5, 13), "but new for an activation that began elsewhere")
+		b.Assert(code.Not(insertFor(b, 1, 3, 5, 14)), "and then not again for that one")
+		b.Assert(code.Eq(mark, code.Int(2)), "the mark counts the tokens of both activations")
+		b.Do("missing.reset", code.Int(1))
+		b.Assert(insertFor(b, 1, 3, 5, 15), "a removed token of an activation may be inserted again")
+		b.Assert(code.Not(insertFor(b, 1, 0, 5, 16)), "one of another activation that stays may not")
+		b.Assert(code.Eq(code.C("missing.activation"), code.Int(0)), "no activation of an Operators Rule began")
+		b.Do("missing.setActivation", code.Int(4))
+		b.Assert(code.Eq(code.C("missing.activation"), code.Int(4)), "the activation that began is the innermost")
+		b.Do("missing.setActivation", code.Int(0))
+		b.Assert(code.Eq(code.C("missing.activation"), code.Int(0)), "and the outer one is back after it ends")
+	})
+
+	add("missing_activation_off", false, func(b *code.Builder) {
+		b.Do("missing.setActivation", code.Int(4))
+		b.Assert(code.Eq(code.C("missing.activation"), code.Int(0)), "an ordinary parse keeps no activation")
 	})
 
 	add("missing_newest", true, func(b *code.Builder) {
@@ -202,7 +227,7 @@ func RandomMissing(name string, rng *rand.Rand, n int, missing bool) Case {
 			var exprs []code.Expr
 			intArg := func(v int64) { args = append(args, v); exprs = append(exprs, code.Int(v)) }
 			v := fmt.Sprintf("x%d", calls)
-			switch rng.IntN(10) {
+			switch rng.IntN(11) {
 			case 0:
 				o = m.Op("missing.active")
 			case 1:
@@ -220,6 +245,7 @@ func RandomMissing(name string, rng *rand.Rand, n int, missing bool) Case {
 			case 4, 5:
 				o = m.Op(MissingInsertOp)
 				intArg(rng.Int64N(3))
+				intArg(rng.Int64N(2))
 				intArg(rng.Int64N(3))
 				e := rng.Int64N(50)
 				args, exprs = append(args, &ref.Err{ID: e}), append(exprs, code.C(ErrOp, code.Int(e)))
@@ -255,6 +281,13 @@ func RandomMissing(name string, rng *rand.Rand, n int, missing bool) Case {
 				}
 				o = m.Op("rec.truncate")
 				intArg(rng.Int64N(mirror.Entries() + 1))
+			case 10:
+				// The activation that the sites of an Operators Rule's lines insert for.
+				o = m.Op("missing.activation")
+				if rng.IntN(2) == 0 {
+					o = m.Op("missing.setActivation")
+					intArg(rng.Int64N(3))
+				}
 			}
 			if !mirror.Allows(o, args) {
 				continue

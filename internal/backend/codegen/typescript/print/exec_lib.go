@@ -771,6 +771,10 @@ var tsTarget = &Target{
 			return "this.backtrackCarry(" + a[0] + ")"
 		case "missing.newest":
 			return "this.newestMissing()"
+		case "missing.activation":
+			return "this.missingActivation()"
+		case "missing.setActivation":
+			return "this.setMissingActivation(" + a[0] + ")"
 		case "units.count":
 			if k, ok := c.Args[0].(*code.Const); ok && k.Value == uint64(1) {
 				return "this.units++"

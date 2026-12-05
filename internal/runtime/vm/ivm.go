@@ -345,9 +345,9 @@ func (mc *ivmMachine) operatorsRuleFrame(r *state.Rule, min int) *operatorsRuleF
 // operatorsRuleEntryFrame returns the frame of the expression of the body of r, an activation of its
 // own (operatorsParse): it begins with an empty carry, and its release gives the carry of the caller back.
 func (mc *ivmMachine) operatorsRuleEntryFrame(r *state.Rule, min int) *operatorsRuleFrame {
-	outer := mc.p.ActivationBegin()
+	outer, act := mc.p.ActivationBegin()
 	f := mc.operatorsRuleFrame(r, min)
-	f.entry, f.outer = true, outer
+	f.entry, f.outer, f.outerAct = true, outer, act
 	return f
 }
 
@@ -385,7 +385,7 @@ func (mc *ivmMachine) releaseFrame(f iframe) {
 	case *operatorsRuleFrame:
 		mc.p.Depth--
 		if f.entry {
-			mc.p.ActivationEnd(f.outer)
+			mc.p.ActivationEnd(f.outer, f.outerAct)
 		}
 		mc.pool.operatorsRules = append(mc.pool.operatorsRules, f)
 	case *operatorsRuleCallFrame:
@@ -598,10 +598,11 @@ type operatorsRuleFrame struct {
 	st    state.ExprState
 	// took reports that the iteration of the loop took its match from the carry (ExprLoop).
 	took bool
-	// entry reports that the frame is an activation of its own, which gives the carry outer of its
-	// caller back when it is released.
-	entry bool
-	outer state.OperatorsRuleCarry
+	// entry reports that the frame is an activation of its own, which gives the carry outer and the
+	// missing activation outerAct of its caller back when it is released.
+	entry    bool
+	outer    state.OperatorsRuleCarry
+	outerAct int
 }
 
 const (

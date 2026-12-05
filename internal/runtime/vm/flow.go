@@ -580,8 +580,10 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 		case bytecode.FlowInserting:
 			*at(w, r[0]) = b2i(p.Inserting())
 		case bytecode.FlowInsertMissing:
-			se, ok := p.InsertMissingAt(int(in.x[0]), *at(e, r[2]))
+			se, ok := p.InsertMissingAt(int(in.x[0]), *at(w, r[2]), *at(e, r[3]))
 			*at(fr.y, r[0]), *at(w, r[1]) = se, b2i(ok)
+		case bytecode.FlowMissingActivation:
+			*at(w, r[0]) = p.MissingActivation()
 		case bytecode.FlowNewMissingNode:
 			*at(n, r[0]) = p.MissingNode(*at(w, r[1]), vm.m.Strings[in.x[1]], *at(fr.y, r[2]))
 		case bytecode.FlowMissingScope:

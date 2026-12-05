@@ -58,7 +58,7 @@ var printed = map[string]bool{
 	prim.OpPred: true, prim.OpBind: true, prim.OpInDocument: true, prim.OpStreamOn: true,
 	// The missing-token mode of the tables of the insertion program.
 	prim.OpInsertMissing: true, prim.OpNewMissingNode: true, prim.OpMissingScope: true,
-	prim.OpMissingScopeEnd: true, prim.OpMissingLen: true, prim.OpResetMissing: true,
+	prim.OpMissingScopeEnd: true, prim.OpMissingLen: true, prim.OpResetMissing: true, prim.OpMissingActivation: true,
 	// The operations of the TypeScript passes.
 	MergeOp: true, FailedOp: true,
 }
