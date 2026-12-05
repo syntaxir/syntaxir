@@ -1,10 +1,11 @@
 package libgo
 
 // scratchKeepBytes bounds the scratch that a parser keeps for later parses when its parse ends: the
-// memo slots and entries, the record of first calls, capture frames, working stacks and decoded input
-// that the next parse reuses instead of allocating. The end of a parse clears what it keeps, so the
-// bound also bounds the work between the end of the parse, a cancellation included, and its return,
-// whatever the parse used: at the memory bandwidth of a current machine, well under a millisecond.
+// memo slots and entries, the record of first calls, capture frames, working stacks, expectation
+// buffers and decoded input that the next parse reuses instead of allocating. The end of a parse
+// clears what it keeps, so the bound also bounds the work between the end of the parse, a
+// cancellation included, and its return, whatever the parse used: at the memory bandwidth of a
+// current machine, well under a millisecond.
 const scratchKeepBytes = 16 << 20
 
 // keepBudget is what remains of scratchKeepBytes while a parser decides what it keeps. Each buffer

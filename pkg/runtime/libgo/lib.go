@@ -851,8 +851,8 @@ func parseResolvedSpend(r *Rule, input string, o parseOptions) (n *sxirvalue.Nod
 var ppool sync.Pool
 
 // release ends the parse's observation, clears the parser and returns it to ppool, keeping of its
-// memo storage, capture scratch, construction stacks and decoded input what fits the scratch budget
-// (keepBudget), in that order.
+// memo storage, capture scratch, construction stacks, expectation buffers and decoded input what fits
+// the scratch budget (keepBudget), in that order.
 func (p *Parser) release() {
 	p.Observation.release()
 	if !scratchPools {
@@ -867,11 +867,13 @@ func (p *Parser) release() {
 	kids := keepStack(&b, p.KidStack, ptrBytes)
 	trail := keepStack(&b, p.Trail, uint64(unsafe.Sizeof(undo{})))
 	saved := keepStack(&b, p.saved, ptrBytes)
+	exp := keepFlat(&b, p.exp, expIDBytes)
+	arena := keepFlat(&b, p.arena, expIDBytes)
 	in, offs := p.In[:0], p.offs[:0]
 	if !b.keep(uint64(cap(in))*uint64(unsafe.Sizeof(rune(0))) + uint64(cap(offs))*uint64(unsafe.Sizeof(int32(0)))) {
 		in, offs = nil, nil // no pointers, so nothing to clear
 	}
-	*p = Parser{In: in, offs: offs, exp: p.exp[:0], arena: p.arena[:0], KidStack: kids,
+	*p = Parser{In: in, offs: offs, exp: exp, arena: arena, KidStack: kids,
 		Trail: trail, saved: saved, memo: memo, captureScratch: frames}
 	ppool.Put(p)
 }
@@ -884,6 +886,15 @@ func keepStack[T any](b *keepBudget, s []T, size uint64) []T {
 		return nil
 	}
 	clear(s[:cap(s)])
+	return s[:0]
+}
+
+// keepFlat returns the empty buffer of pointer-free elements of size bytes that the next parse starts
+// with: s, which needs no clearing, if it fits the budget b, and nil otherwise.
+func keepFlat[T any](b *keepBudget, s []T, size uint64) []T {
+	if !b.keep(uint64(cap(s)) * size) {
+		return nil
+	}
 	return s[:0]
 }
 
