@@ -573,9 +573,12 @@ items of the grammar for each item it merges. The operations take:
   few values that moving replaces by copies, those of empty ranges, replace
   their old ones in the shared list. It takes one step for each value that was
   evaluated;
-- recording the run when it ends: one step for each iteration that the parse evaluated or
-  that the edit moved, steps logarithmic in the number of iterations for the
-  spans that it took whole, and nothing for a run too short to record.
+- recording the run when it ends: steps logarithmic in the number of iterations
+  for each span that it took whole, moved or not, and one step for each
+  iteration that the parse evaluated; and, for the values that moving replaced
+  by copies, one step for each of them, or one step for each moved iteration
+  when they are more than one in eight of the moved iterations. Nothing for a
+  run too short to record.
 
 Each step of a replay, and the search and the check of the look for an iteration
 after the edit, counts toward the interval at which the parse observes its
