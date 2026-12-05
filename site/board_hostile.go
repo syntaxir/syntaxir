@@ -69,6 +69,7 @@ type hostileCell struct {
 	Outcome string // CSS class suffix
 	Icon    string
 	Label   string
+	Message string // what an unexpected end did, from the run that ended so
 	Time    string
 	Memory  string
 }
@@ -243,6 +244,13 @@ func cellView(e *entrantView, c board.Cell) *hostileCell {
 		return hc
 	}
 	hc.Outcome, hc.Icon, hc.Label = string(c.Outcome), outcomeIcons[c.Outcome], outcomeLabels[c.Outcome]
+	if c.Outcome == board.OutcomeUnexpectedEnd {
+		for _, r := range c.Runs {
+			if r.Outcome == board.OutcomeUnexpectedEnd {
+				hc.Message = r.Message
+			}
+		}
+	}
 	hc.Time = growthLabel(c.TimeGrowth)
 	hc.Memory = growthLabel(c.MemoryGrowth)
 	return hc
@@ -399,11 +407,11 @@ func (v *boardView) caseCharts(c board.Case, f board.Family, columns []*entrantV
 				if x.Value == nil {
 					continue
 				}
-				mk := p.at(float64(r.InputBytes), *x.Value, fmt.Sprintf("%s at %s: %s, %s", e.Name, inputSize(r.InputBytes), u.format(*x.Value), outcomeLabels[r.Outcome]))
+				mk := p.at(float64(r.InputBytes), *x.Value, fmt.Sprintf("%s at %s: %s, %s", e.Name, inputSize(r.InputBytes), u.format(*x.Value), endLabel(r.Outcome, r.Message)))
 				mk.Single = x.Kind == board.KindSingle
 				sl.Points = append(sl.Points, mk)
 				if r.Outcome != board.OutcomeCompletes {
-					sl.End = &endMark{point: mk, Outcome: string(r.Outcome), Icon: outcomeIcons[r.Outcome], Label: outcomeLabels[r.Outcome]}
+					sl.End = &endMark{point: mk, Outcome: string(r.Outcome), Icon: outcomeIcons[r.Outcome], Label: endLabel(r.Outcome, r.Message)}
 				}
 			}
 			sl.Segments = line(sl.Points)

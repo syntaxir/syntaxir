@@ -36,7 +36,7 @@ frame and links to the pinned board version. */}}
     {{end}}
   </svg>
   <ul class="series-keys">{{range .Series}}
-    <li{{with .Entrant}} data-entrant="{{.ID}}"{{end}}>{{with .Entrant}}{{template "swatch" .}}{{else}}<span class="swatch c-control" aria-hidden="true"></span>{{end}}<span>{{.Label}}</span>{{with .Doubling}}: <span class="doubling">{{.}}</span>{{end}}{{if .Verdict}} <span class="verdict verdict-{{.VClass}}">{{.Verdict}}</span>{{end}}{{if .Single}} <span class="flag flag-single">from single runs</span>{{end}}{{with .End}} <span class="end-key o-{{.Outcome}}">{{.Icon}} {{.Label}}</span>{{end}}</li>{{end}}
+    <li{{with .Entrant}} data-entrant="{{.ID}}"{{end}}>{{with .Entrant}}{{template "swatch" .}}{{else}}<span class="swatch c-control" aria-hidden="true"></span>{{end}}<span>{{.Label}}</span>{{with .Doubling}}: <span class="doubling">{{.}}</span>{{end}}{{if .Verdict}} <span class="verdict verdict-{{.VClass}}">{{.Verdict}}</span>{{end}}{{if .Single}} <span class="flag flag-single">from single runs</span>{{end}}{{with .End}} <span class="end-key o-{{.Outcome}}">{{.Icon}} {{.Label}}</span>{{end}}{{if .Apart}} <span class="apart">(not in the fit)</span>{{end}}</li>{{end}}
   </ul>
 </figure>{{end}}
 
@@ -83,6 +83,7 @@ frame and links to the pinned board version. */}}
         <h2 class="legend-title">Marks</h2>
         <ul class="legend-marks">
           <li><span class="end-key o-completes">✓</span> completes</li>
+          <li><span class="end-key o-unexpected-end">◆</span> unexpected end: a valid input rejected or an invalid one accepted</li>
           <li><span class="end-key o-controlled-stop">■</span> controlled stop: the tool's own limit</li>
           <li><span class="end-key o-runaway">▲</span> runaway: killed at an external cap</li>
           <li><span class="end-key o-crash">✕</span> crash</li>
@@ -211,14 +212,15 @@ frame and links to the pinned board version. */}}
     <p class="stack-text">{{range $i, $s := .Growth}}{{if $i}}, {{end}}{{$s.Cases}} {{$s.Label}}{{end}}. {{range $i, $s := .Outcome}}{{if $i}}, {{end}}<span class="end-key {{$s.Class}}">{{$s.Icon}}</span> {{$s.Cases}} {{$s.Label}}{{end}}.</p>
   </li>{{end}}</ul>
   {{template "dotaxis" .Axis}}
-  <ul class="seg-keys"><li><span class="seg-key g-linear"></span> linear</li><li><span class="seg-key g-polynomial"></span> polynomial</li><li><span class="seg-key g-exponential"></span> exponential</li><li><span class="seg-key g-undetermined"></span> undetermined</li><li><span class="seg-key o-completes"></span> completes</li><li><span class="seg-key o-controlled-stop"></span> controlled stop</li><li><span class="seg-key o-runaway"></span> runaway</li><li><span class="seg-key o-crash"></span> crash</li></ul>
+  <ul class="seg-keys"><li><span class="seg-key g-linear"></span> linear</li><li><span class="seg-key g-polynomial"></span> polynomial</li><li><span class="seg-key g-exponential"></span> exponential</li><li><span class="seg-key g-undetermined"></span> undetermined</li><li><span class="seg-key o-completes"></span> completes</li><li><span class="seg-key o-unexpected-end"></span> unexpected end</li><li><span class="seg-key o-controlled-stop"></span> controlled stop</li><li><span class="seg-key o-runaway"></span> runaway</li><li><span class="seg-key o-crash"></span> crash</li></ul>
 </div>{{end}}{{end}}
 
-{{define "cell"}}{{if .Marker}}<span class="marker">– {{.Marker}}</span>{{else}}<span class="end-key o-{{.Outcome}}">{{.Icon}}</span> {{.Label}}<br><span class="cell-growth">time: {{.Time}}</span><br><span class="cell-growth">memory: {{.Memory}}</span>{{end}}{{end}}
+{{define "cell"}}{{if .Marker}}<span class="marker">– {{.Marker}}</span>{{else}}<span class="end-key o-{{.Outcome}}">{{.Icon}}</span> {{.Label}}{{with .Message}} <code class="wrap">{{.}}</code>{{end}}<br><span class="cell-growth">time: {{.Time}}</span><br><span class="cell-growth">memory: {{.Memory}}</span>{{end}}{{end}}
 
 {{define "defs"}}<svg class="board-defs" width="0" height="0" aria-hidden="true" focusable="false"><defs>
   <pattern id="board-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect class="pat-bg" width="6" height="6"></rect><line class="pat-noisy" x1="0" y1="0" x2="0" y2="6"></line></pattern>
   <pattern id="board-runaway" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect class="pat-bg" width="5" height="5"></rect><line class="pat-runaway" x1="0" y1="0" x2="0" y2="5"></line></pattern>
+  <pattern id="board-unexpected" width="4" height="4" patternUnits="userSpaceOnUse"><rect class="pat-bg" width="4" height="4"></rect><line class="pat-unexpected" x1="0" y1="1" x2="4" y2="1"></line></pattern>
   <pattern id="board-crash" width="5" height="5" patternUnits="userSpaceOnUse"><rect class="pat-bg" width="5" height="5"></rect><path class="pat-crash" d="M0 0L5 5M5 0L0 5"></path></pattern>
   <pattern id="board-dots" width="4" height="4" patternUnits="userSpaceOnUse"><rect class="pat-bg" width="4" height="4"></rect><circle class="pat-dot" cx="2" cy="2" r="0.9"></circle></pattern>
 </defs></svg>{{end}}
@@ -298,9 +300,9 @@ frame and links to the pinned board version. */}}
   <dt>Throughput</dt><dd>Input bytes per second of the median time, in MB/s (10<sup>6</sup> bytes per second).</dd>
   <dt>Interval, rounds</dt><dd>The 95% interval of the median of a value's timed rounds. A value takes between the method's least and most rounds, more only while its interval or A/A ratio is too wide to settle it, so values differ in their rounds.</dd>
   <dt>A/A ratio, noisy</dt><dd>The median of the control build over that of the measured build, which are the same bytes; a row beyond the A/A limit is noisy, shown but never ranked or cited.</dd>
-  <dt>Single run</dt><dd>The value of one run, not repeated: a hostile run whose parse took longer than {{with $.Method}}{{.SingleAbove}}{{else}}the timed rounds allow{{end}}, or that did not complete, ending at a stop, a cap or a crash. It has no interval and is never ranked.</dd>
+  <dt>Single run</dt><dd>The value of one run, not repeated: a hostile run whose parse took longer than {{with $.Method}}{{.SingleAbove}}{{else}}the timed rounds allow{{end}}, or that did not complete, ending unexpectedly, at a stop, at a cap or in a crash. It has no interval and is never ranked.</dd>
   <dt>Growth slope, verdict</dt><dd>How a cost grows with the input, fitted over the doublings of a size ladder; "proportional" when the slope is within its bound, "grows faster" when it is above, "undetermined" when fewer than two of the increments are positive, so that no slope can be fitted.</dd>
-  <dt>Completes, controlled stop, runaway, crash</dt><dd>How a hostile run ends: with a result or an ordinary syntax error; with an error from the tool's own limit that names the position; killed by the harness at the wall-clock or memory cap; or abnormally by itself.</dd>
+  <dt>Completes, unexpected end, controlled stop, runaway, crash</dt><dd>How a hostile or scaling run ends: with the end its input calls for, a result or an ordinary syntax error; with a valid input rejected or an invalid one accepted, a single run that is never timed or ranked and that no slope uses; with an error from the tool's own limit that names the position; killed by the harness at the wall-clock or memory cap; or abnormally by itself.</dd>
   <dt>Compute units</dt><dd>SyntaxIR's exact measure of parsing cost, the one its promise bounds; the same on every machine. Other tools have none, so units appear only in the promise section.</dd>
   <dt>Markers</dt><dd>Where a value is absent, the board says why: not yet measured (waiting for its stage of publication), not measured, no equivalent grammar, grammar not written yet, not reproducible, does not honour cancellation, generates nothing.</dd>
 </dl>

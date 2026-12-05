@@ -934,6 +934,52 @@
           ]
         },
         {
+          "entrant": "syntaxir/ts/generated",
+          "fits": [
+            {
+              "measure": "throughput",
+              "points": [
+                {
+                  "inputBytes": 1024,
+                  "value": {
+                    "value": 20000000,
+                    "kind": "timed",
+                    "lo": 19800000,
+                    "hi": 20200000,
+                    "aa": 1,
+                    "rounds": 6
+                  },
+                  "sweepNs": 1000000
+                },
+                {
+                  "inputBytes": 2048,
+                  "value": {
+                    "value": 22000000,
+                    "kind": "timed",
+                    "lo": 21800000,
+                    "hi": 22200000,
+                    "aa": 1,
+                    "rounds": 6
+                  },
+                  "sweepNs": 1000000
+                },
+                {
+                  "inputBytes": 4096,
+                  "value": {
+                    "value": 25000000,
+                    "kind": "single"
+                  },
+                  "outcome": "unexpected-end",
+                  "message": "rejected a valid input: 1:4090: unexpected end of input"
+                }
+              ],
+              "bound": 1.1,
+              "verdict": "undetermined",
+              "doubling": "too few increments of time to fit a slope"
+            }
+          ]
+        },
+        {
           "entrant": "pigeon/go",
           "marker": "not-yet-measured"
         }
@@ -1365,12 +1411,48 @@
       {
         "case": "json-deep",
         "entrant": "go-stdlib/json-valid",
-        "marker": "not-yet-measured",
+        "runs": [
+          {
+            "inputBytes": 1024,
+            "outcome": "completes",
+            "timeNs": {
+              "value": 3000,
+              "kind": "timed",
+              "lo": 2940,
+              "hi": 3060,
+              "aa": 1,
+              "rounds": 6
+            },
+            "peakBytes": {
+              "value": 5000000,
+              "kind": "timed",
+              "lo": 4950000,
+              "hi": 5050000,
+              "aa": 1,
+              "rounds": 6
+            },
+            "sweepNs": 3000
+          },
+          {
+            "inputBytes": 2048,
+            "outcome": "unexpected-end",
+            "timeNs": {
+              "value": 4000,
+              "kind": "single"
+            },
+            "peakBytes": {
+              "value": 5000000,
+              "kind": "single"
+            },
+            "message": "rejected a valid input: exceeded max nesting depth"
+          }
+        ],
+        "outcome": "unexpected-end",
         "timeGrowth": {
-          "class": ""
+          "class": "undetermined"
         },
         "memoryGrowth": {
-          "class": ""
+          "class": "undetermined"
         }
       },
       {
@@ -1453,6 +1535,10 @@
             "cases": 1
           },
           {
+            "class": "unexpected-end",
+            "cases": 0
+          },
+          {
             "class": "controlled-stop",
             "cases": 1
           },
@@ -1488,6 +1574,10 @@
             "cases": 0
           },
           {
+            "class": "unexpected-end",
+            "cases": 0
+          },
+          {
             "class": "controlled-stop",
             "cases": 0
           },
@@ -1512,6 +1602,41 @@
         "byOutcome": [
           {
             "class": "completes",
+            "cases": 1
+          },
+          {
+            "class": "unexpected-end",
+            "cases": 0
+          },
+          {
+            "class": "controlled-stop",
+            "cases": 0
+          },
+          {
+            "class": "runaway",
+            "cases": 0
+          },
+          {
+            "class": "crash",
+            "cases": 0
+          }
+        ]
+      },
+      {
+        "entrant": "go-stdlib/json-valid",
+        "byGrowth": [
+          {
+            "class": "undetermined",
+            "cases": 1
+          }
+        ],
+        "byOutcome": [
+          {
+            "class": "completes",
+            "cases": 0
+          },
+          {
+            "class": "unexpected-end",
             "cases": 1
           },
           {

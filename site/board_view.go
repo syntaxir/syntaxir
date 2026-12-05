@@ -428,6 +428,7 @@ type seriesLine struct {
 	Points   []point
 	Segments []segment
 	End      *endMark // where the line ends because the run did not complete
+	Apart    bool     // the end is outside the line: an unexpected end, which no slope uses
 	Doubling string
 	Verdict  string
 	VClass   string // the verdict's key, a CSS class suffix
@@ -495,14 +496,25 @@ func (v *boardView) scaling() []*scalingCard {
 					if pt.Value.Value == nil {
 						continue
 					}
-					mk := p.at(float64(pt.InputBytes), *pt.Value.Value, fmt.Sprintf("%s at %s: %s", f.e.Name, inputSize(pt.InputBytes), u.format(*pt.Value.Value)))
+					title := fmt.Sprintf("%s at %s: %s", f.e.Name, inputSize(pt.InputBytes), u.format(*pt.Value.Value))
+					if pt.Outcome != "" && pt.Outcome != board.OutcomeCompletes {
+						title += ", " + endLabel(pt.Outcome, pt.Message)
+					}
+					mk := p.at(float64(pt.InputBytes), *pt.Value.Value, title)
 					mk.Single = pt.Value.Kind == board.KindSingle
 					sl.Points = append(sl.Points, mk)
 					if pt.Outcome != "" && pt.Outcome != board.OutcomeCompletes {
-						sl.End = &endMark{point: mk, Outcome: string(pt.Outcome), Icon: outcomeIcons[pt.Outcome], Label: outcomeLabels[pt.Outcome]}
+						sl.End = &endMark{point: mk, Outcome: string(pt.Outcome), Icon: outcomeIcons[pt.Outcome], Label: endLabel(pt.Outcome, pt.Message)}
 					}
 				}
-				sl.Segments = line(sl.Points)
+				// A point that ended unexpectedly is the series' last, and no slope uses it: it is
+				// drawn labelled, apart from the line through the points the fit uses.
+				fitted := sl.Points
+				if sl.End != nil && sl.End.Outcome == string(board.OutcomeUnexpectedEnd) {
+					fitted = fitted[:len(fitted)-1]
+					sl.Apart = true
+				}
+				sl.Segments = line(fitted)
 				ch.Series = append(ch.Series, sl)
 				card.Fits = append(card.Fits, fitRow{
 					Entrant: f.e, Measure: measureNames[m], Slope: slopeText(f.fit.Slope), Noisy: f.fit.SlopeNoisy,

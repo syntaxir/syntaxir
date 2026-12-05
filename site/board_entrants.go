@@ -179,6 +179,7 @@ var coverageLabels = map[board.CoverageState]string{
 // outcome is told by its glyph and pattern, never by the entrant's colour.
 var outcomeLabels = map[board.Outcome]string{
 	board.OutcomeCompletes:      "completes",
+	board.OutcomeUnexpectedEnd:  "unexpected end",
 	board.OutcomeControlledStop: "controlled stop",
 	board.OutcomeRunaway:        "runaway",
 	board.OutcomeCrash:          "crash",
@@ -186,13 +187,14 @@ var outcomeLabels = map[board.Outcome]string{
 
 var outcomeIcons = map[board.Outcome]string{
 	board.OutcomeCompletes:      "✓",
+	board.OutcomeUnexpectedEnd:  "◆",
 	board.OutcomeControlledStop: "■",
 	board.OutcomeRunaway:        "▲",
 	board.OutcomeCrash:          "✕",
 }
 
 // outcomeOrder is the order of the outcome segments.
-var outcomeOrder = []board.Outcome{board.OutcomeCompletes, board.OutcomeControlledStop, board.OutcomeRunaway, board.OutcomeCrash}
+var outcomeOrder = []board.Outcome{board.OutcomeCompletes, board.OutcomeUnexpectedEnd, board.OutcomeControlledStop, board.OutcomeRunaway, board.OutcomeCrash}
 
 // growthLabel says a growth class in words: "linear", "polynomial, degree 2.0", with "from single
 // runs" when the class rests on a value of one run.
@@ -256,4 +258,13 @@ var latencyKinds = []struct {
 	{"short", "A short input, warm", "Median and 99th percentile of a warm parse of a short input.", unitMicro},
 	{"first-parse", "The first parse of a process", "The first parse in a fresh process, median over processes.", unitMilli},
 	{"edit", "One edit in a large document", "An edit and reparse in a large document; tools without an incremental reparse of their own are shown as full reparses.", unitMilli},
+}
+
+// endLabel is the words of a run's end: its outcome, and what the run said or did when it has a
+// message, such as "unexpected end: rejected a valid input: 1:4090: unexpected end of input".
+func endLabel(o board.Outcome, message string) string {
+	if message == "" {
+		return outcomeLabels[o]
+	}
+	return outcomeLabels[o] + ": " + message
 }

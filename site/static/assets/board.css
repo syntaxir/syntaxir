@@ -86,6 +86,7 @@
 .pat-bg { fill: var(--bg); }
 .pat-noisy { stroke: var(--ink-muted); stroke-width: 2; }
 .pat-runaway { stroke: var(--warn); stroke-width: 2; }
+.pat-unexpected { stroke: var(--ink); stroke-width: 1.5; }
 .pat-crash { stroke: var(--error); stroke-width: 1.5; }
 .pat-dot { fill: var(--ink-muted); }
 .num { font-variant-numeric: tabular-nums; }
@@ -118,12 +119,14 @@ code.wrap { overflow-wrap: anywhere; word-break: break-all; }
 .g-exponential { fill: light-dark(#2d3550, #c9d0e3); background: light-dark(#2d3550, #c9d0e3); }
 .g-undetermined { fill: url(#board-dots); background: repeating-radial-gradient(circle, var(--ink-muted) 0 1px, transparent 1px 4px); }
 .o-completes { fill: var(--ok); color: var(--ok); }
+.o-unexpected-end { fill: url(#board-unexpected); color: var(--ink); }
 .o-controlled-stop { fill: var(--accent); color: var(--accent); }
 .o-runaway { fill: url(#board-runaway); color: var(--warn); }
 .o-crash { fill: url(#board-crash); color: var(--error); }
 .seg-keys { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--ink-muted); }
 .seg-key { display: inline-block; width: 14px; height: 10px; border-radius: 2px; vertical-align: middle; }
 .seg-key.o-completes { background: var(--ok); }
+.seg-key.o-unexpected-end { background: repeating-linear-gradient(0deg, var(--ink) 0 2px, transparent 2px 4px); border: 1px solid var(--ink); }
 .seg-key.o-controlled-stop { background: var(--accent); }
 .seg-key.o-runaway { background: repeating-linear-gradient(45deg, var(--warn) 0 2px, transparent 2px 5px); border: 1px solid var(--warn); }
 .seg-key.o-crash { background: repeating-linear-gradient(45deg, var(--error) 0 2px, transparent 2px 4px), repeating-linear-gradient(-45deg, var(--error) 0 2px, transparent 2px 4px); border: 1px solid var(--error); }
@@ -147,11 +150,13 @@ code.wrap { overflow-wrap: anywhere; word-break: break-all; }
 .series .pt-single, .legend-pt.pt-single { fill: var(--bg); stroke: var(--c, var(--ink)); stroke-width: 2; }
 .legend-pt { fill: var(--ink); }
 .series .end { text-anchor: middle; font-size: 14px; font-weight: 700; paint-order: stroke; stroke: var(--bg); stroke-width: 3px; }
+.series .end.o-unexpected-end { fill: var(--ink); }
 .series .end.o-runaway { fill: var(--warn); }
 .series .end.o-crash { fill: var(--error); }
 .series .shape { fill: var(--c); text-anchor: middle; font-size: 15px; paint-order: stroke; stroke: var(--bg); stroke-width: 2px; }
 .series-keys { display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
 .doubling { font-variant-numeric: tabular-nums; }
+.apart { color: var(--ink-muted); }
 
 /* Tables: details under the charts; cards on phones. */
 .detail > summary { cursor: pointer; font-size: 14px; font-weight: 600; color: var(--link); padding: 4px 0; }

@@ -550,3 +550,91 @@ func seriesFits(c board.ScalingCard) []board.Fit {
 	}
 	return out
 }
+
+// TestBoardUnexpectedEnd requires a scaling series that ends unexpectedly to show its last point
+// labelled with what the run did and apart from the line through the points its fit uses, while a
+// series that ends at a cap keeps its last point on the line; a hostile cell that ends unexpectedly
+// to say what its run did; and every outcome of a tool's summary, the unexpected end included, to
+// be drawn.
+func TestBoardUnexpectedEnd(t *testing.T) {
+	v := fixtureVersion(t)
+	view, err := newBoardView(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	boardHTML, hostileHTML := renderPages(t, v)
+	series := map[[3]string]*seriesLine{}
+	for i, sc := range v.Board.Scaling {
+		for _, ch := range view.Scaling[i].Charts {
+			for _, sl := range ch.Series {
+				series[[3]string{sc.Grammar, sl.Entrant.ID, ch.Measure}] = sl
+			}
+		}
+	}
+	apart, onLine := 0, 0
+	for _, sc := range v.Board.Scaling {
+		for _, s := range sc.Series {
+			for _, f := range s.Fits {
+				last := f.Points[len(f.Points)-1]
+				if last.Outcome == "" || last.Outcome == board.OutcomeCompletes {
+					continue
+				}
+				sl := series[[3]string{sc.Grammar, s.Entrant, measureNames[f.Measure]}]
+				if sl == nil || sl.End == nil {
+					t.Errorf("%s %s %s: no end mark", sc.Grammar, s.Entrant, f.Measure)
+					continue
+				}
+				label := endLabel(last.Outcome, last.Message)
+				if sl.End.Label != label || !strings.Contains(boardHTML, template_escape(sl.End.Icon+" "+label)) {
+					t.Errorf("%s %s %s: the end is labelled %q, want %q on the board", sc.Grammar, s.Entrant, f.Measure, sl.End.Label, label)
+				}
+				// The line joins the points before the last; the last is on it only when it is fitted.
+				want := len(sl.Points) - 1
+				if last.Outcome == board.OutcomeUnexpectedEnd {
+					apart++
+					want--
+					if !sl.Apart || last.Message == "" {
+						t.Errorf("%s %s %s: an unexpected end is not drawn apart with its message", sc.Grammar, s.Entrant, f.Measure)
+					}
+				} else {
+					onLine++
+					if sl.Apart {
+						t.Errorf("%s %s %s: a %s end is drawn apart from the line", sc.Grammar, s.Entrant, f.Measure, last.Outcome)
+					}
+				}
+				if len(sl.Segments) != want {
+					t.Errorf("%s %s %s: %d segments, want %d", sc.Grammar, s.Entrant, f.Measure, len(sl.Segments), want)
+				}
+			}
+		}
+	}
+	if apart == 0 || onLine == 0 {
+		t.Errorf("the fixture has %d series that end unexpectedly and %d that end otherwise, want both", apart, onLine)
+	}
+	if got := strings.Count(boardHTML, `<span class="apart">`); got != apart {
+		t.Errorf("%d series are marked as not in the fit, want %d", got, apart)
+	}
+	cells := 0
+	for _, c := range v.Board.Hostile.Cells {
+		if c.Outcome != board.OutcomeUnexpectedEnd {
+			continue
+		}
+		for _, r := range c.Runs {
+			if r.Outcome == board.OutcomeUnexpectedEnd {
+				cells++
+				if !strings.Contains(hostileHTML, outcomeLabels[r.Outcome]+` <code class="wrap">`+template_escape(r.Message)+`</code>`) {
+					t.Errorf("cell %s/%s does not say what its run did: %q", c.Case, c.Entrant, r.Message)
+				}
+			}
+		}
+	}
+	if cells == 0 {
+		t.Error("the fixture has no hostile cell that ends unexpectedly")
+	}
+	for i, s := range v.Board.Hostile.Summary {
+		row := view.Hostile.Tools.Rows[i]
+		if len(row.Outcome) != len(s.ByOutcome) || len(s.ByOutcome) != len(outcomeOrder) {
+			t.Errorf("%s: %d outcomes drawn of %d, with %d known", s.Entrant, len(row.Outcome), len(s.ByOutcome), len(outcomeOrder))
+		}
+	}
+}
