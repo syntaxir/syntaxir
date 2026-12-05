@@ -97,7 +97,7 @@ have that type, though it inserts nothing.
 |:--|:--|
 | `int`, `string`, `bool` | the same |
 | struct type `T` | `*T`: the same fields, plus an embedded `Span` (`input.Span` of package `runtime/input`, the range [Start, End) in the parse's position unit) |
-| `node[T]`: what a literal, class, `.`, `#atomic` or an action-free rule matches | `*TNode[T']`: `Span` and `Value`, with `T'` the Go type of `T`; `*TNode[string]` for text |
+| `node[T]`: what a literal, class, `.`, `#atomic` or an action-free rule matches | `*TNode[T']`: `Value` and `Span`, in that order, with `T'` the Go type of `T`; `*TNode[string]` for text |
 | tuple `(A, B, ...)` | `TupleN[A', B', ...]`: the fields `E0`, `E1`, ... |
 | unit `()` | `Unit` |
 | `error` (left by `#recover`) | `*Error`: `Span` and `Message`; in a grammar with `#missing`, `ErrorValue` |
@@ -119,6 +119,16 @@ have that type, though it inserts nothing.
   with one of these names is an error. A field named like a field or method of `Span` or like a method of the typed
   values (`Start`, `End`, `Range`, `TName`, ...) gets a trailing underscore, so `Start` and `End` always read the
   span.
+- **Values without spans.** Generated with `-opt spanless-values`, the values a parser returns carry no input range:
+  a struct has no embedded `Span`, a node is a `TNode[T]` with only its `Value`, and the tuple and list nodes keep
+  their range. `Error` and `Missing` keep theirs. Actions are unchanged: `.Start`, `.End` and `text()` read ranges as
+  before, and the parser keeps a range only where an action can read one. A value that needs its position says so in the
+  grammar (`Pos int = $x.Start`). The option is off by default and chosen at generation time; the values equal those of
+  the ordinary parser with the ranges removed. See [Values Without Spans](../../spec/runtime/generated-parsers.md#values-without-spans).
+- **Field order of `TNode`.** `TNode[T]` declares `Value` before `Span`, so a span-free node is a prefix of it. A program
+  that builds a `TNode` with an unkeyed literal must use keyed fields or the new order, and the JSON encoding of a node
+  lists `Value` before `Start` and `End`. Parsers generated before this order must be regenerated: the library protocol
+  changed, so a mismatched parser fails to build.
 - **Aliases.** Every declared alias is exported, including chained, scalar, optional, list and node aliases. Node
   joins with the same normalized representation share one generated interface; additional names are Go aliases
   to it. Aliases preserve assignment compatibility and add no new runtime value kind. Regenerate existing parsers

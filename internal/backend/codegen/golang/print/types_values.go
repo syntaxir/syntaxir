@@ -149,7 +149,7 @@ func (t *TypedGen) nodeHelpers(b *strings.Builder, done *int) bool {
 			}
 			b.WriteString("\treturn out\n")
 		case types.NodeTy:
-			fmt.Fprintf(b, "\tn := astNode(v)\n\tif n == nil || n.Type() == \"error\" {\n\t\treturn nil\n\t}\n\tout := &%s{Span: Span{Start: int(D(n).Start), End: int(D(n).End)}}\n", g[1:])
+			fmt.Fprintf(b, "\tn := astNode(v)\n\tif n == nil || n.Type() == \"error\" {\n\t\treturn nil\n\t}\n\tout := &%s{%s}\n", g[1:], t.rangeLit("Span{Start: int(D(n).Start), End: int(D(n).End)}"))
 			switch value := x.Value.(type) {
 			case types.BasicTy:
 				if value == types.TyString {
@@ -204,6 +204,12 @@ func (t *TypedGen) typedHelpers(b *strings.Builder, done *int) bool {
 				// A string node of a named node type is its own public value (tmatchAs): the type is declared as
 				// struct{ TNode[string] } in the types package, which the schema constant ties to this parser.
 				g := t.ref(x.Name)
+				if t.spanless() {
+					// The cell is a TMatchV, or a TMatch whose range the public form leaves out (TMatchView); a value
+					// that TBack made from a public node is a TMatchV in either.
+					fmt.Fprintf(b, "\tswitch x := v.(type) {\n\tcase *TMatchV:\n\t\tif x.Nt == %[1]s {\n\t\t\treturn TMatchAsV[%[2]s](%[3]s, x)\n\t\t}\n\tcase *TMatch:\n\t\tif x.Nt == %[1]s {\n\t\t\treturn TMatchView[%[2]s](x)\n\t\t}\n\t}\n\treturn nil\n", t.G.nodeTypeID(x.Name), g, hooksName)
+					break
+				}
 				fmt.Fprintf(b, "\tx, _ := v.(*TMatch)\n\tif x == nil || x.Nt != %s {\n\t\treturn nil\n\t}\n\treturn TMatchAs[%s](x)\n", t.G.nodeTypeID(x.Name), g)
 				break
 			}
@@ -215,7 +221,7 @@ func (t *TypedGen) typedHelpers(b *strings.Builder, done *int) bool {
 				fmt.Fprintf(b, "\tu := %s\n\tif u == nil {\n\t\treturn nil\n\t}\n\tout := astNew(&a.t%s)\n\tout.TNode = *u\n\tif a.named == nil {\n\t\ta.named = map[any]any{}\n\t}\n\ta.named[x] = out\n\treturn out\n", t.dconv(x.Underlying(), "v", "a"), x.Name)
 				break
 			}
-			fmt.Fprintf(b, "\tswitch x := v.(type) {\n\tcase *TSeq:\n\t\tif x.Typ == TypeTupleValue || x.Typ == TypeListValue {\n\t\t\treturn nil\n\t\t}\n\t\tout := &%s{Span: x.Span}\n", g[1:])
+			fmt.Fprintf(b, "\tswitch x := v.(type) {\n\tcase *TSeq:\n\t\tif x.Typ == TypeTupleValue || x.Typ == TypeListValue {\n\t\t\treturn nil\n\t\t}\n\t\tout := &%s{%s}\n", g[1:], t.rangeLit("x.Span"))
 			switch value := x.Value.(type) {
 			case types.TupleTy, types.ListTy:
 				fmt.Fprintf(b, "\t\tout.Value = %s\n", t.dconv(value, "x", "a"))
@@ -228,7 +234,7 @@ func (t *TypedGen) typedHelpers(b *strings.Builder, done *int) bool {
 			if t.missing() {
 				recovered = "*TError, *TMissing"
 			}
-			fmt.Fprintf(b, "\t\treturn out\n\tcase %s:\n\t\treturn nil\n\tcase TVal:\n\t\tif x.TStruct() {\n\t\t\treturn nil\n\t\t}\n\t\ts, e := x.TSpan()\n\t\ttext, _ := x.TText()\n\t\t_ = text\n\t\tout := &%s{Span: Span{Start: s, End: e}}\n", recovered, g[1:])
+			fmt.Fprintf(b, "\t\treturn out\n\tcase %s:\n\t\treturn nil\n\tcase TVal:\n\t\tif x.TStruct() {\n\t\t\treturn nil\n\t\t}\n\t\ts, e := x.TSpan()\n\t\t_, _ = s, e\n\t\ttext, _ := x.TText()\n\t\t_ = text\n\t\tout := &%s{%s}\n", recovered, g[1:], t.rangeLit("Span{Start: s, End: e}"))
 			fmt.Fprintf(b, "\t\tout.Value = %s\n\t\treturn out\n\t}\n\treturn nil\n", t.dconv(x.Value, "text", "a"))
 		}
 		b.WriteString("}\n\n")

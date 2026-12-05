@@ -128,6 +128,9 @@ type Params struct {
 	// DirectReads reads the next character of a code-point input in place, from the decoded input,
 	// with the library's read as the fallback; off, every read is the library's (DirectReads).
 	DirectReads bool
+	// SpanlessValues prints the typed values without input ranges (SpanlessValues of the registry): no Span on
+	// a struct, no range on a node; Error and Missing keep theirs. It acts on typed output only.
+	SpanlessValues bool
 	// Control, if not nil, is the control of the printing step (cancel.New of the context of the step), which the
 	// printers of the grammar's code poll (Target.Control).
 	Control *cancel.Control
@@ -396,7 +399,7 @@ func ParseRule(name, input string, opts ...ParseOption) (*Node, error) {
 		}
 		out.WriteString(typed.parser)
 		out.WriteString("\n")
-		typesBody = typesPreamble(prog.MissingType) + typed.types
+		typesBody = typesPreamble(prog.MissingType, genGo.params.SpanlessValues, genGo.rangedNodes()) + typed.types
 	}
 	if rec != nil && opts.TypedOnly {
 		// The recognizer grammar shares sxirGrammar by copying, so Share follows the expectation table,
@@ -520,6 +523,10 @@ type Generator struct {
 	// params are the parameters of the printing (Params), whose common part is common.Generator.Params.
 	params              Params
 	directTypedDocument bool
+	// rangeDemand, for a grammar generated with spanless-values, says which rules build string nodes that keep
+	// their range while the parse runs (TMatch, whose public form is a TView of it) and which build them without
+	// one (TMatchV); see common.RangeDemand. Nil otherwise.
+	rangeDemand *common.RangeDemand
 	// reads counts the reads that the printer decided (directRead), which number the sites of DirectReads.
 	reads int
 	// varNames names the package variables that hold the tables of the parser (classes, class steps,
@@ -1713,6 +1720,14 @@ func (g *Generator) atLineStart() string {
 // parser generated without budget controls and without Documents has no controlled form of its
 // bodies, so they call the Ordinary form of the method.
 func (g *Generator) helper(name string) string {
+	if name == "NewMatch" && g.cellsV(g.Cur) {
+		// The string node of a parser without ranges, which no action reads the range of.
+		name = "NewMatchV"
+		if g.Ordinary {
+			name = "NewMatchOrdinaryV"
+		}
+		return name
+	}
 	if g.Logical && logicalHelperName(name) {
 		return name + "Logical"
 	}
@@ -1887,3 +1902,18 @@ func (d *Document) CacheStats() CacheStats { return d.doc.CacheStats() }
 func (d *Document) ResetHistory() { d.doc.ResetHistory() }
 
 `
+
+// cellsV reports that the string nodes that the rule r builds have no range (TMatchV): the parser is generated
+// with spanless-values and no action reads the range of one of them or lets one escape to a read.
+func (g *Generator) cellsV(r *common.Rule) bool {
+	return g.rangeDemand != nil && (r == nil || !g.rangeDemand.KeepsRanges(r))
+}
+
+// rangedNodes reports that the actions of the parser may read the range of a node, so that every node it
+// hands out is the view of one that keeps its range (rt.TPubHooks.Ranged).
+func (g *Generator) rangedNodes() bool { return g.rangeDemand != nil && g.rangeDemand.Reads() }
+
+// moveV reports that a typed Document moves no string node: every string node of the parser has no range (no
+// action of the grammar reads one), so the move of a node is the node. Otherwise the public nodes that a move
+// reaches are views of nodes that keep their range (see common.RangeDemand), and the move copies them.
+func (g *Generator) moveV() bool { return g.rangeDemand != nil && !g.rangeDemand.Reads() }

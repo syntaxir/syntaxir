@@ -83,6 +83,9 @@ func (g *Generator) typedEntries(start *common.Rule, direct func(*common.Rule) b
 		return typedEntries{}, err
 	}
 	e := typedEntries{starts: map[int]bool{}, rules: map[int]bool{}}
+	if g.params.SpanlessValues {
+		g.rangeDemand = common.NewRangeDemand(g.Prog)
+	}
 	decided := map[int]bool{}
 	isDirect := func(r *common.Rule) bool {
 		if d, ok := decided[r.ID]; ok {
@@ -540,6 +543,19 @@ func (t *TypedGen) checkTypesNames() error {
 // its missing values are a Missing.
 func (t *TypedGen) missing() bool { return t.G.Prog.MissingType }
 
+// rangeLit returns the field of a composite literal of a node or a struct type that gives it the
+// range r ("Span: r"), and nothing for a parser without ranges.
+func (t *TypedGen) rangeLit(r string) string {
+	if t.spanless() {
+		return ""
+	}
+	return "Span: " + r
+}
+
+// spanless reports whether the typed values have no ranges: no Span on a struct and none on a node
+// (Params.SpanlessValues). Error and Missing keep theirs.
+func (t *TypedGen) spanless() bool { return t.G.params.SpanlessValues }
+
 // ref returns the name of the type of the grammar (or the alias, or the struct of a join) with the
 // Go name name, as the code being written refers to it.
 func (t *TypedGen) ref(name string) string {
@@ -794,7 +810,10 @@ func (t *TypedGen) conv(x types.Ty, v string) string {
 func (t *TypedGen) decls(b *strings.Builder) {
 	for _, name := range t.structs {
 		fmt.Fprintf(b, "// %s is the struct type %s.\n", name, name)
-		fmt.Fprintf(b, "type %s struct {\n\t%s.Span\n", name, runtimeAliases["input"])
+		fmt.Fprintf(b, "type %s struct {\n", name)
+		if !t.spanless() {
+			fmt.Fprintf(b, "\t%s.Span\n", runtimeAliases["input"])
+		}
 		for _, f := range t.Info.Fields[name] {
 			fmt.Fprintf(b, "\t%s %s\n", t.fieldGo(f.Name), t.goType(f.T))
 		}
@@ -908,6 +927,11 @@ func (t *TypedGen) joinKindCases(b *strings.Builder, u types.JoinTy, conv func(t
 // each type, and the elements of lists, in chunks, as the parser does nodes.
 func (t *TypedGen) converters(b *strings.Builder) {
 	span := "Span"
+	// nodeRange is the range of a node in a composite literal of TNode, which a parser without ranges leaves out.
+	nodeRange := fmt.Sprintf("Span: %s{Start: int(D(n).Start), End: int(D(n).End)}, ", span)
+	if t.spanless() {
+		nodeRange = ""
+	}
 	// notNode is the condition that a value of type error, in a grammar with #missing also a missing
 	// value, is no node.
 	notNode := ""
@@ -927,7 +951,7 @@ func (a *astConv) toMatch(n *Node) *TNode[string] {
 		if v, ok := a.values[n]; ok { return v.(*TNode[string]) }
 	}
 	v := astNew(&a.match)
-	*v = TNode[string]{Span: %[1]s{Start: int(D(n).Start), End: int(D(n).End)}, Value: D(n).Text}
+	*v = TNode[string]{%[3]sValue: D(n).Text}
 	if !named {
 		a.remember(n, v)
 	}
@@ -944,7 +968,7 @@ func (a *astConv) toNode(n *Node) *TNode[any] {
 	if v, ok := a.values[n]; ok {
 		if v, ok := v.(*TNode[any]); ok { return v }
 	}
-	v := &TNode[any]{Span: %[1]s{Start: int(D(n).Start), End: int(D(n).End)}}
+	v := &TNode[any]{%[3]s}
 	if !D(n).Kind.IsNodeType() {
 		a.remember(n, v) // as toMatch
 	}
@@ -979,7 +1003,7 @@ func (a *astConv) toError(n *Node) *Error {
 	return v
 }
 
-`, span, notNode)
+`, span, notNode, nodeRange)
 	if t.missing() {
 		fmt.Fprintf(b, `func (a *astConv) toMissing(n *Node) *Missing {
 	a.step()
@@ -1023,7 +1047,11 @@ func (a *astConv) toErrorValue(n *Node) ErrorValue {
 		fmt.Fprintf(b, "func (a *astConv) %[4]s(n *Node) *%[1]s {\n\ta.step()\n\tif n == nil || n.Type() != %[2]q {\n\t\treturn nil\n\t}\n\tif v, ok := a.values[n]; ok { return v.(*%[1]s) }\n\tu := %[3]s\n\tif u == nil {\n\t\treturn nil\n\t}\n\tv := &%[1]s{%[5]s: *u}\n\ta.remember(n, v)\n\treturn v\n}\n\n", t.ref(name), name, t.conv(n.Underlying(), "BaseNode(n)"), convName(name), embeddedName(t.goType(n.Underlying())))
 	}
 	for _, name := range t.structs {
-		fmt.Fprintf(b, "func (a *astConv) %[4]s(n *Node) *%[1]s {\n\ta.step()\n\tif n == nil || n.Type() != %[2]q {\n\t\treturn nil\n\t}\n\tif v, ok := a.values[n]; ok { return v.(*%[1]s) }\n\tv := astNew(&a.t%[5]s)\n\ta.remember(n, v)\n\tv.%[3]s = %[3]s{Start: int(D(n).Start), End: int(D(n).End)}\n", t.ref(name), name, span, convName(name), name)
+		structSpan := fmt.Sprintf("\tv.%[1]s = %[1]s{Start: int(D(n).Start), End: int(D(n).End)}\n", span)
+		if t.spanless() {
+			structSpan = ""
+		}
+		fmt.Fprintf(b, "func (a *astConv) %[4]s(n *Node) *%[1]s {\n\ta.step()\n\tif n == nil || n.Type() != %[2]q {\n\t\treturn nil\n\t}\n\tif v, ok := a.values[n]; ok { return v.(*%[1]s) }\n\tv := astNew(&a.t%[5]s)\n\ta.remember(n, v)\n%[6]s", t.ref(name), name, span, convName(name), name, structSpan)
 		if len(t.Info.Fields[name]) > 0 {
 			// Fields are set in the order the action set them; look each one up.
 			for _, f := range t.Info.Fields[name] {
@@ -1436,7 +1464,11 @@ func (t *TypedGen) valueMethods(b *strings.Builder) {
 	for _, name := range t.structs {
 		g := name
 		fmt.Fprintf(b, "func (v *%[1]s) TName() string { return %[2]q }\nfunc (v *%[1]s) TText() (string, bool) { return \"\", false }\n", g, name)
-		fmt.Fprintf(b, "func (v *%[1]s) TSpan() (int, int) { return v.Start, v.End }\nfunc (v *%[1]s) TSetSpan(start, end int) { v.Start, v.End = start, end }\n", g)
+		if t.spanless() {
+			fmt.Fprintf(b, "func (v *%[1]s) TSpan() (int, int) { return 0, 0 }\nfunc (v *%[1]s) TSetSpan(start, end int) {}\n", g)
+		} else {
+			fmt.Fprintf(b, "func (v *%[1]s) TSpan() (int, int) { return v.Start, v.End }\nfunc (v *%[1]s) TSetSpan(start, end int) { v.Start, v.End = start, end }\n", g)
+		}
 		fmt.Fprintf(b, "func (v *%[1]s) TKids() []any { return nil }\nfunc (v *%[1]s) TStruct() bool { return true }\n", g)
 		fmt.Fprintf(b, "func (v *%[1]s) TFresh() bool { return false }\nfunc (v *%[1]s) TSetFresh(bool) {}\n", g)
 		fmt.Fprintf(b, "func (v *%s) TField(name string) (any, bool) {\n\tswitch name {\n", g)
@@ -1605,6 +1637,9 @@ func (t *TypedGen) dconv(x types.Ty, v, a string) string {
 		case x.Value == types.TyTop || x.Value == types.TyAny:
 			return t.tpubNode(v, a)
 		case x.Value == types.TyString && len(x.Caps) == 0:
+			if t.spanless() {
+				return "(*TNode[string])(TPubMatchV(" + hooksName + ", " + v + "))"
+			}
 			return "(*TNode[string])(TPubMatch(" + v + "))"
 		}
 		return t.vdconvHelper(x) + "(" + a + ", " + v + ")"
@@ -1660,6 +1695,12 @@ func (t *TypedGen) tpub(v, a string) string {
 
 // tpubNode is tpub for the library's tpubNode.
 func (t *TypedGen) tpubNode(v, a string) string {
+	if t.spanless() {
+		if len(t.NodeTypes) == 0 {
+			return "(*TNode[any])(TPubNodeVIn(" + hooksName + ", nil, " + v + "))"
+		}
+		return "(*TNode[any])(TPubNodeVIn(" + hooksName + ", " + a + ", " + v + "))"
+	}
 	if len(t.NodeTypes) == 0 {
 		return "(*TNode[any])(TPubNodeIn(" + hooksName + ", nil, " + v + "))"
 	}
@@ -1708,7 +1749,11 @@ func (t *TypedGen) typedLib(b *strings.Builder) {
 			fmt.Fprintf(&cons, "\tv.%s = %s\n", t.fieldGo(f.Name), t.dconv(f.T, fmt.Sprintf("f%d", i), "a"))
 		}
 		cons.WriteString(t.rangeStatements(name))
-		fmt.Fprintf(&cons, "\tif final {\n\t\tv.%[1]s = %[1]s{Start: c.Start, End: c.End}\n\t\treturn v\n\t}\n\treturn c.MadeOf(v", span)
+		if t.spanless() {
+			cons.WriteString("\tif final {\n\t\treturn v\n\t}\n\treturn c.MadeOf(v")
+		} else {
+			fmt.Fprintf(&cons, "\tif final {\n\t\tv.%[1]s = %[1]s{Start: c.Start, End: c.End}\n\t\treturn v\n\t}\n\treturn c.MadeOf(v", span)
+		}
 		for i := range fields {
 			fmt.Fprintf(&cons, ", f%d", i)
 		}

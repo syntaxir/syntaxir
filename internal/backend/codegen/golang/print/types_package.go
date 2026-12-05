@@ -26,15 +26,22 @@ const typesPackageName = "types"
 // builds. A grammar whose values may have the type missing (missing, check.Model.MissingType) also
 // has the missing values, Missing, and ErrorValue, the type of its values of type error, which are
 // an Error or a Missing.
-func typesPreamble(missing bool) string {
+func typesPreamble(missing, spanless, ranged bool) string {
 	var b strings.Builder
-	b.WriteString(`// TNode is a node whose Value has type T: a string node (TNode[string]) holds the text a
+	nodeName, nodeNote := "TNode", ""
+	if spanless {
+		// A parser generated with spanless-values: its nodes carry no range (rt.TValue).
+		nodeName, nodeNote = "TValue", " The nodes of this package carry no range of the input."
+	}
+	nodeType := "rt." + nodeName + "[T]"
+	fmt.Fprintf(&b, `// TNode is a node whose Value has type T: a string node (TNode[string]) holds the text a
 // literal, a character class, ., a #atomic or _ matched, and a tuple or list node holds its
 // elements. A node of a statically unknown value is a TNode[any] whose Value is a string, or a
-// []any of the elements of a tuple or list.
-type TNode[T any] rt.TNode[T]
+// []any of the elements of a tuple or list.%s
+type TNode[T any] %s
 
-// Error is input skipped by error recovery (#recover): the range of the skipped input and the message
+`, nodeNote, nodeType)
+	b.WriteString(`// Error is input skipped by error recovery (#recover): the range of the skipped input and the message
 // of the error that recovery replaced.
 type Error struct {
 	sxirinput.Span
@@ -63,31 +70,43 @@ func (*Missing) isErrorValue() {}
 	b.WriteString(`// SXIRHooks makes the values of the types of this package from those the typed library builds, and
 // back. It is for generated parsers.
 var SXIRHooks = &rt.TPubHooks{
-	Match: func(m *rt.TNode[string]) any { return (*TNode[string])(m) },
 	Error: func(e *rt.TErrorValue) any { return (*Error)(e) },
 `)
+	if spanless {
+		b.WriteString(`	Match:  func(m *rt.TNode[string]) any { return (*TNode[string])(rt.TView(m)) },
+	MatchV: func(m *rt.TValue[string]) any { return (*TNode[string])(m) },
+	NodeV:  func(n *rt.TValue[any]) any { return (*TNode[any])(n) },
+`)
+		if ranged {
+			// The actions may read the range of a node: every node is the view of one that keeps it.
+			b.WriteString("\tRanged: true,\n")
+		}
+	} else {
+		b.WriteString(`	Match: func(m *rt.TNode[string]) any { return (*TNode[string])(m) },
+	Node:  func(n *rt.TNode[any]) any { return (*TNode[any])(n) },
+`)
+	}
 	if missing {
 		b.WriteString("\tMissing: func(m *rt.TMissingValue) any { return (*Missing)(m) },\n")
 	}
-	b.WriteString(`	Node:  func(n *rt.TNode[any]) any { return (*TNode[any])(n) },
-	Back: func(v any) any {
+	fmt.Fprintf(&b, `	Back: func(v any) any {
 		switch x := v.(type) {
 		case *TNode[string]:
-			return (*rt.TNode[string])(x)
+			return (*rt.%[1]s[string])(x)
 		case *Error:
 			return (*rt.TErrorValue)(x)
-`)
+`, nodeName)
 	if missing {
 		b.WriteString("\t\tcase *Missing:\n\t\t\treturn (*rt.TMissingValue)(x)\n")
 	}
-	b.WriteString(`		case *TNode[any]:
-			return (*rt.TNode[any])(x)
+	fmt.Fprintf(&b, `		case *TNode[any]:
+			return (*rt.%s[any])(x)
 		}
 		return v
 	},
 }
 
-`)
+`, nodeName)
 	return b.String()
 }
 

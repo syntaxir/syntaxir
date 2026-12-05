@@ -282,8 +282,8 @@ Details:
   `sxir`): the generated code imports the packages of `syntaxir.dev/sxir/pkg/runtime` with either `-lib` mode, and with `-lib import` also
   `syntaxir.dev/sxir/pkg/runtime/libgo`. Both refer to the library protocol they were generated for, so a mismatched
   version fails the build on that line instead of misbehaving. With `-lib import`, `parser.go` declares
-  `const _ = rt.Protocol43`, and a library that does not implement the protocol fails with
-  `undefined: rt.Protocol43`. The embedded copy declares `const _ = valueimpl.Protocol43`, and a `pkg/runtime/value/impl` package that does
+  `const _ = rt.Protocol44`, and a library that does not implement the protocol fails with
+  `undefined: rt.Protocol44`. The embedded copy declares `const _ = valueimpl.Protocol43`, and a `pkg/runtime/value/impl` package that does
   not serve the node representation of that protocol fails with `undefined: valueimpl.Protocol43`. Regenerate the
   parser with the `sxir` of the required version, or require a version of `syntaxir.dev/sxir` that implements the
   protocol.
@@ -358,6 +358,7 @@ table changes output yet:
 | `direct-reads` | printer | on | Read the next character of a code-point input in place, with the library's read as the fallback (Go). A read inlined into the body against a call of the library's read: faster parsing, a larger binary |
 | `literal-sharing` | printer | on | Emit one table for equal literals (Go; TypeScript also needs ts-literal-sharing). Smaller source against an indirection to the table |
 | `method-sharing` | printer | on | Emit one helper for generated bodies that are exactly equal (Go and TypeScript). Code against calls: smaller source, with a call where a body was |
+| `spanless-values` | printer | off | Return typed values without input ranges: no Span on structs and no range on string and value nodes; list and tuple nodes, Error and Missing keep theirs (typed Go). Smaller retained and allocated typed output (16 bytes less per struct and per string or value node; list and tuple nodes keep their range) against an API without positions: a position must be stated in the grammar. It changes output. It is an opt-in: turn it on with `-opt spanless-values` |
 | `ts-literal-sharing` | printer | off | Share literal tables in TypeScript parsers. Smaller code against speed: a small cold parse measured about 1.5 times slower. It is an opt-in: turn it on with `-opt ts-literal-sharing` |
 | `used-features` | printer | on | Leave out the library code of the features that the grammar and the options rule out, and the declarations of the embedded library that the parser does not name (with -lib embed). The features are such as left recursion, recovery, Operators Rules, streams or Documents; `-lib only` writes the whole library. Off, the parser carries every feature; what a parse returns and charges is the same either way. Smaller source and binary, at no cost on average; single TypeScript workloads move by about 3% either way, as the JavaScript engine inlines the smaller library differently |
 | `sparse-memo` | storage | on | Keep the first-call table of large TypeScript parsers sparse. Memory in proportion to the positions visited against a page lookup per check |
