@@ -867,35 +867,35 @@ func (p *TParser) run(r *TRule, input string, o parseOptions, ext any) (v any, e
 // consumed by the parse itself (typed values come from the generated code's chunks, ext).
 var tpool sync.Pool
 
-// recycle ends the parse's observation and clears the parser for the next parse, keeping its
-// scratch memory.
+// recycle ends the parse's observation and clears the parser for the next parse, keeping of its
+// scratch memory what fits the scratch budget (keepBudget): the memo, the arenas, the record of
+// first calls, the working stacks and the decoded input, in that order.
 func (p *TParser) recycle() {
 	q := p.Parser
 	q.Observation.release()
+	b := newKeepBudget()
+	memoSlots := keepStack(&b, p.memoSlots, ptrBytes)
+	p.memoSlab.reset(&b)
+	p.nodes.reset(&b)
+	p.vals.reset(&b)
+	p.frames.reset(&b)
+	p.fields.reset(&b)
 	memo := memoTable{firstCalls: q.memo.firstCalls}
-	// Retain useful sparse pages for large inputs, capped at 32 MiB of backing
-	// storage. The next small parse trims this cache when it finishes.
-	memo.reset(max(1<<20, min(q.n, 4<<20)))
+	memo.firstCalls.reset(&b)
+	trail := keepStack(&b, p.Trail, uint64(unsafe.Sizeof(tundo{})))
+	kids := keepStack(&b, p.KidStack, anyBytes)
+	saved := keepStack(&b, p.saved, anyBytes)
+	free := p.free
+	for i := range free {
+		free[i] = keepStack(&b, free[i], ptrBytes) // the frames are the arena's: none outlives it
+	}
 	in, offs := q.In[:0], q.offs[:0]
-	if cap(in) > 1<<20 { // do not keep the buffers of a large input for every later parse
-		in, offs = nil, nil
+	if !b.keep(uint64(cap(in))*uint64(unsafe.Sizeof(rune(0))) + uint64(cap(offs))*uint64(unsafe.Sizeof(int32(0)))) {
+		in, offs = nil, nil // no pointers, so nothing to clear
 	}
 	*q = Parser{In: in, offs: offs, exp: q.exp[:0], arena: q.arena[:0]}
 	q.memo = memo
-	p.nodes.reset()
-	p.vals.reset()
-	p.frames.reset()
-	p.fields.reset()
-	p.memoSlab.reset()
-	clear(p.Trail[:cap(p.Trail)])
-	clear(p.KidStack)
-	clear(p.saved[:cap(p.saved)])
-	clear(p.memoSlots)
-	free := p.free
-	for i := range free {
-		free[i] = free[i][:0]
-	}
-	*p = TParser{Parser: q, Trail: p.Trail[:0], KidStack: p.KidStack[:0], saved: p.saved[:0], memoSlots: p.memoSlots[:0],
+	*p = TParser{Parser: q, Trail: trail, KidStack: kids, saved: saved, memoSlots: memoSlots,
 		nodes: p.nodes, vals: p.vals, frames: p.frames, fields: p.fields, memoSlab: p.memoSlab, free: free}
 }
 
@@ -931,10 +931,21 @@ func (a *tarena[T]) slice(n int) []T {
 
 func (a *tarena[T]) one() *T { return &a.slice(1)[0] }
 
-func (a *tarena[T]) reset() {
-	for i := 0; i <= a.ci && i < len(a.chunks); i++ {
-		clear(a.chunks[i])
+// reset empties the arena for the next parse. It keeps the leading chunks that fit the budget b after
+// their directory, decided before any clearing (keepBudget), and clears of them only those the parse reached; the
+// other chunks are dropped uncleared.
+func (a *tarena[T]) reset(b *keepBudget) {
+	var zero T
+	if !b.keep(uint64(cap(a.chunks)) * uint64(unsafe.Sizeof(a.chunks[:0]))) {
+		*a = tarena[T]{}
+		return
 	}
+	k := b.chunks(len(a.chunks), tchunk*uint64(unsafe.Sizeof(zero)))
+	for _, c := range a.chunks[:min(k, a.ci+1)] {
+		clear(c)
+	}
+	clear(a.chunks[k:cap(a.chunks)])
+	a.chunks = a.chunks[:k]
 	a.ci, a.off, a.large = 0, 0, 0
 }
 

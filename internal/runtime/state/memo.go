@@ -1,6 +1,9 @@
 package state
 
-import "slices"
+import (
+	"slices"
+	"unsafe"
+)
 
 // MemoTable is the memo table ((rule, position, binding level) → result). It keeps a linked
 // list of entries per position. Positions are offsets from the start of the input; entries at
@@ -182,6 +185,9 @@ func (t *MemoTable) Len() int {
 }
 
 // Alloc returns a new entry.
+// memoChunkEntries is the number of entries of a chunk of the memo table.
+const memoChunkEntries = 256
+
 func (t *MemoTable) Alloc() *MemoEntry {
 	if e := t.Free; e != nil {
 		t.Free = e.Next
@@ -192,7 +198,7 @@ func (t *MemoTable) Alloc() *MemoEntry {
 		if t.used < len(t.Chunks) {
 			t.slab = t.Chunks[t.used]
 		} else {
-			t.slab = make([]MemoEntry, 256)
+			t.slab = make([]MemoEntry, memoChunkEntries)
 			t.Chunks = append(t.Chunks, t.slab)
 		}
 		t.used++
@@ -218,20 +224,28 @@ func (t *MemoTable) Retire(e *MemoEntry) {
 	t.Free = e
 }
 
-// Reset empties the table for another parse, keeping its memory, and reports whether that was
-// worth keeping (it is not when its entries are very many). The record of first calls keeps the
-// storage within MaxScratch words (firstCalls.reset).
-func (t *MemoTable) Reset() bool {
-	if cap(t.Slots) > MaxScratch || len(t.Chunks)*256 > MaxScratch {
-		return false
+// Reset empties the table for another parse, keeping of its storage what fits the budget b: the
+// slots and the leading entry chunks after their directory, cleared only where the parse used them, and the record of first
+// calls within what remains (firstCalls.reset). What does not fit is dropped uncleared.
+func (t *MemoTable) Reset(b *KeepBudget) {
+	slots := t.Slots
+	if b.keep(uint64(cap(slots)) * ptrBytes) {
+		clear(slots) // the positions this parse reached; the rest is clear already
+		slots = slots[:0]
+	} else {
+		slots = nil
 	}
-	clear(t.Slots)
-	for _, c := range t.Chunks[:t.used] {
-		clear(c)
+	var chunks [][]MemoEntry
+	if b.keep(uint64(cap(t.Chunks)) * uint64(unsafe.Sizeof(chunks))) {
+		k := b.chunks(len(t.Chunks), memoChunkEntries*memoBytes)
+		for _, c := range t.Chunks[:min(k, t.used)] {
+			clear(c) // the chunks past used were cleared when an earlier parse released them
+		}
+		clear(t.Chunks[k:])
+		chunks = t.Chunks[:k]
 	}
-	t.firstCalls.reset(MaxScratch)
-	*t = MemoTable{Slots: t.Slots[:0], Chunks: t.Chunks, firstCalls: t.firstCalls}
-	return true
+	t.firstCalls.reset(b)
+	*t = MemoTable{Slots: slots, Chunks: chunks, firstCalls: t.firstCalls}
 }
 
 // Prune discards the entries at positions before pos.

@@ -8,6 +8,7 @@ import (
 	"math"
 	"slices"
 	"unicode/utf8"
+	"unsafe"
 
 	"syntaxir.dev/sxir/internal/runtime/limits"
 	"syntaxir.dev/sxir/pkg/runtime"
@@ -302,8 +303,15 @@ type scratch struct {
 	cold  []runCold
 }
 
-// MaxScratch is the size, in elements, beyond which a buffer is not kept for later parses.
-const MaxScratch = 1 << 22
+// KeepBudget is the budget of the scratch that a parser keeps for later parses when its parse ends
+// (keepBudget): MemoTable.Reset takes one.
+type KeepBudget = keepBudget
+
+// NewKeepBudget returns the whole budget of a parser that ends its parse.
+func NewKeepBudget() *KeepBudget {
+	b := newKeepBudget()
+	return &b
+}
 
 // AcquirePooledParser separates scratch acquisition from input initialization,
 // so a caller can arm release before controlled decoding can interrupt.
@@ -331,31 +339,48 @@ func (p *Parser) ReleaseScratch() {
 	if !ScratchPools {
 		return
 	}
-	if cap(p.In) > cap(sc.runes) && cap(p.In) <= MaxScratch {
-		sc.runes = p.In[:0]
-	}
-	if p.Offs != nil && cap(p.Offs) > cap(sc.offs) && cap(p.Offs) <= MaxScratch {
-		sc.offs = p.Offs[:0]
-	}
-	if cap(p.Bs) > cap(sc.bytes) && cap(p.Bs) <= MaxScratch {
-		sc.bytes = p.Bs[:0]
-	}
-	if cap(p.KidStack) <= MaxScratch {
-		clear(p.KidStack[:cap(p.KidStack)])
-		sc.kids = p.KidStack[:0]
-	} else {
-		sc.kids = nil
-	}
-	if cap(p.runCold) <= MaxScratch {
-		clear(p.runCold)
+	// What the parser keeps fits the budget, decided before it is cleared (keepBudget): the memo, the
+	// working stacks, then the decoded input, which holds no pointers.
+	b := newKeepBudget()
+	sc.memo.Reset(&b)
+	sc.kids = keepStack(&b, p.KidStack, ptrBytes)
+	sc.cold = nil
+	if b.keep(uint64(cap(p.runCold)) * uint64(unsafe.Sizeof(runCold{}))) {
+		clear(p.runCold) // a table by site, which keeps its length
 		sc.cold = p.runCold
+	}
+	sc.runes = keepLarger(&b, p.In, sc.runes, uint64(unsafe.Sizeof(rune(0))))
+	if p.Offs != nil {
+		sc.offs = keepLarger(&b, p.Offs, sc.offs, uint64(unsafe.Sizeof(int32(0))))
 	} else {
-		sc.cold = nil
+		sc.offs = keepLarger(&b, sc.offs, nil, uint64(unsafe.Sizeof(int32(0))))
 	}
-	if !sc.memo.Reset() {
-		sc.memo = MemoTable{}
-	}
+	sc.bytes = keepLarger(&b, p.Bs, sc.bytes, 1)
 	p.Prog.scratch.Put(sc)
+}
+
+// keepStack returns the empty stack that the next parse starts with: s cleared over its capacity,
+// whose earlier elements a parse may have left there, if it fits the budget b with elements of size
+// bytes, and nil otherwise.
+func keepStack[T any](b *keepBudget, s []T, size uint64) []T {
+	if !b.keep(uint64(cap(s)) * size) {
+		return nil
+	}
+	clear(s[:cap(s)])
+	return s[:0]
+}
+
+// keepLarger returns the empty buffer of pointer-free elements of size bytes that the next parse
+// starts with: the larger of used, the parse's, and kept, the one kept before, if it fits the budget
+// b, and nil otherwise.
+func keepLarger[T any](b *keepBudget, used, kept []T, size uint64) []T {
+	if cap(used) > cap(kept) {
+		kept = used
+	}
+	if !b.keep(uint64(cap(kept)) * size) {
+		return nil
+	}
+	return kept[:0]
 }
 
 // ReleaseBatchScratch finishes a whole-input invocation. Saved trace events

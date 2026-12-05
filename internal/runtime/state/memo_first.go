@@ -183,34 +183,26 @@ func (f *firstCalls) chargedBytes() uint64 {
 		uint64(len(f.pages))*uint64(unsafe.Sizeof(seenRulePages{}))
 }
 
-// reset empties the record for another parse, keeping its storage within limit words: the parts of
-// the sparse record beyond it, its directories and complete arena chunks, are dropped, and so is a
-// bit set of more than a million words. The lengths that chargedBytes counts start from zero.
-func (f *firstCalls) reset(limit int) {
-	clear(f.seen)
-	f.seen = f.seen[:0]
-	if cap(f.seen) > 1<<20 {
+// reset empties the record for another parse, keeping of its storage what fits the budget b: the
+// bit set, the call counters and the sparse record (its directories and complete arena chunks) are
+// each kept whole or dropped, decided before they are cleared (keepBudget), and a kept one is cleared
+// only where the parse used it. The lengths that chargedBytes counts start from zero.
+func (f *firstCalls) reset(b *keepBudget) {
+	if b.keep(uint64(cap(f.seen)) * 8) {
+		clear(f.seen)
+		f.seen = f.seen[:0]
+	} else {
 		f.seen = nil
 	}
-	clear(f.calls)
-	f.calls = f.calls[:0]
+	if b.keep(uint64(cap(f.calls)) * uint64(unsafe.Sizeof(seenCalls{}))) {
+		clear(f.calls)
+		f.calls = f.calls[:0]
+	} else {
+		f.calls = nil
+	}
 	f.pageBytes = 0
 	f.stride, f.sparse = 0, false
-	if cap(f.pages) > limit/5 || len(f.bitPages.chunks) > limit/(64*16) || cap(f.bitPages.chunks) > limit {
-		f.pages, f.bitPages = nil, seenPageArena{}
-		return
-	}
-	words := 5*cap(f.pages) + len(f.bitPages.chunks)*64*16 + cap(f.bitPages.chunks)
-	if words <= limit {
-		for _, dir := range f.pages[:cap(f.pages)] {
-			if cap(dir.pages) > limit-words {
-				words = limit + 1
-				break
-			}
-			words += cap(dir.pages)
-		}
-	}
-	if words > limit {
+	if !b.keep(f.sparseBytes()) {
 		f.pages, f.bitPages = nil, seenPageArena{}
 		return
 	}
@@ -222,6 +214,16 @@ func (f *firstCalls) reset(limit int) {
 	}
 	f.pages = f.pages[:0]
 	f.bitPages.reset()
+}
+
+// sparseBytes returns the bytes of the backing of the sparse record: the directory table, the
+// directories and the arena of pages, by their capacity.
+func (f *firstCalls) sparseBytes() uint64 {
+	n := uint64(cap(f.pages)) * uint64(unsafe.Sizeof(seenRulePages{}))
+	for _, dir := range f.pages[:cap(f.pages)] {
+		n += uint64(cap(dir.pages)) * ptrBytes
+	}
+	return n + uint64(cap(f.bitPages.chunks))*ptrBytes + uint64(len(f.bitPages.chunks))*uint64(unsafe.Sizeof([64][16]uint64{}))
 }
 
 // seenPageArena batches stable bit pages without one allocation per page.

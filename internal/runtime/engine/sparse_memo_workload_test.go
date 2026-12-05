@@ -128,10 +128,8 @@ func BenchmarkSparseMemoTypeScript(b *testing.B) {
 						}
 						storage := p.Memo.FirstCallStorage()
 						b.ReportMetric(float64(storage), "seen-storage-B")
-						if !p.Memo.Reset() {
-							storage = 0
-						}
-						b.ReportMetric(float64(storage), "seen-retained-B")
+						p.Memo.Reset(state.NewKeepBudget())
+						b.ReportMetric(float64(p.Memo.FirstCallStorage()), "seen-retained-B")
 					})
 				}
 			}

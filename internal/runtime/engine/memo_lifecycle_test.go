@@ -103,8 +103,9 @@ func TestMemoPruneKeepsActiveSeed(t *testing.T) {
 	if next := table.Alloc(); next == seed || next.Node != nil || next.Env != nil || next.Expected != nil {
 		t.Fatal("allocation reused an active seed or retained a retired result")
 	}
-	if !table.Reset() {
-		t.Fatal("small memo could not reset")
+	table.Reset(state.NewKeepBudget())
+	if len(table.Chunks) == 0 {
+		t.Fatal("small memo was not kept")
 	}
 	if next := table.Alloc(); next.Node != nil || next.Next != nil {
 		t.Fatal("reset left stale slab/free-list references")
