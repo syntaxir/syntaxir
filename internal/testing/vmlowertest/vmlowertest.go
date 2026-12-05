@@ -7,6 +7,7 @@ import (
 	"sync"
 	"testing"
 
+	"syntaxir.dev/sxir/internal/backend/codegen/common"
 	"syntaxir.dev/sxir/internal/backend/vmlower"
 	"syntaxir.dev/sxir/internal/driver"
 	"syntaxir.dev/sxir/internal/driver/result"
@@ -22,10 +23,24 @@ import (
 )
 
 // Input returns the input of the bytecode lowering of prog, the parser program of its grammar, at
-// the settings s: the table that the VM target of the driver lowers, which an observer of the
-// compilation keeps as flowlower makes it, with its module as flow-finish ends it. The compilation
-// runs to its end, so a program whose lowering fails fails the test.
+// the settings s: the table that the VM target of the driver lowers for the module of the ordinary
+// parses, which an observer of the compilation keeps as flowlower makes it, with its module as
+// flow-finish ends it. The compilation runs to its end, so a program whose lowering fails fails the
+// test.
 func Input(tb testing.TB, prog *frontend.Result, s pass.Settings) vmlower.Input {
+	tb.Helper()
+	return input(tb, prog, s, driver.Target{Backend: result.VM})
+}
+
+// DocumentInput is Input for the module of Documents and the observed parses, which the VM target
+// that serves Documents lowers (common.GenOptions.Document).
+func DocumentInput(tb testing.TB, prog *frontend.Result, s pass.Settings) vmlower.Input {
+	tb.Helper()
+	return input(tb, prog, s, driver.Target{Backend: result.VM, Gen: common.GenOptions{Document: true}})
+}
+
+// input returns the input of the bytecode lowering of prog at the settings s for the VM target t.
+func input(tb testing.TB, prog *frontend.Result, s pass.Settings, t driver.Target) vmlower.Input {
 	tb.Helper()
 	var mu sync.Mutex
 	var table *plandata.Table[code.Flow]
@@ -44,17 +59,17 @@ func Input(tb testing.TB, prog *frontend.Result, s pass.Settings) vmlower.Input 
 		}
 	}}
 	p := driver.ProgramOf(prog, driver.Parser, prog.Opts)
-	if _, err := driver.Compile(context.Background(), p, driver.Options{Settings: s, Observers: []pipe.Observer{watch}}, driver.Target{Backend: result.VM}); err != nil {
+	if _, err := driver.Compile(context.Background(), p, driver.Options{Settings: s, Observers: []pipe.Observer{watch}}, t); err != nil {
 		tb.Fatal(err)
 	}
 	if table == nil || module.Module() == nil {
 		tb.Fatal("the VM pipeline lowered no table")
 	}
-	t, err := table.With(module)
+	withModule, err := table.With(module)
 	if err != nil {
 		tb.Fatal(err)
 	}
-	return vmlower.Input{Run: prog.Runtime(), Elab: prog, Table: t}
+	return vmlower.Input{Run: prog.Runtime(), Elab: prog, Table: withModule}
 }
 
 // Lower runs the bytecode lowering (vmlower.Lowering) on in, as the VM pipeline ends, and returns the
