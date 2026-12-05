@@ -110,7 +110,7 @@ text, which it flags on every row.
 
 | Axis | Workloads | Result |
 |:--|:--|:--|
-| Results, units | Corpus and Document sessions `document runs`, `document runs same length`, `document runs moved` | Identical with the tag and without |
+| Results, units | Corpus and Document sessions `document runs`, `document runs same length`, `document runs moved`, `document runs deleted` | Identical with the tag and without |
 | Observation steps | The replay tests, on both builds | Differ as the form says: a span or a block of 256 is one step, and the tag takes a step for each element |
 | Memory counted by the parse | Randomized sequences of nodes against the flat count | Equal |
 | Time | — | Not measured; a window times the change |

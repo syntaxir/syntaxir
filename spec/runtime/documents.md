@@ -567,9 +567,12 @@ items of the grammar for each item it merges. The operations take:
   iterations after it;
 - keeping the values of the iterations that it reuses: one step for each, and
   growing the stack of values as any parse does. The closure engine joins the
-  values of a span that the edit did not move to the list of the repetition
-  whole, in steps that are logarithmic in the number of values, and takes one
-  step for each value that the edit moved or that was evaluated;
+  values of a span whole, in steps that are logarithmic in the number of
+  values, whether or not the edit moved the span: the values of a moved span
+  are moved in place (their positions follow the shift of the span), and the
+  few values that moving replaces by copies, those of empty ranges, replace
+  their old ones in the shared list. It takes one step for each value that was
+  evaluated;
 - recording the run when it ends: one step for each iteration that the parse evaluated or
   that the edit moved, steps logarithmic in the number of iterations for the
   spans that it took whole, and nothing for a run too short to record.

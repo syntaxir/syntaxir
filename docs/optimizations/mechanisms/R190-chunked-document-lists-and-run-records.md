@@ -32,8 +32,11 @@ and not on each reused element. The totals of the resumed and reused elements ar
 
 The values of the run are kept in `valueimpl.Chunked`, a persistent chunked list with `Split`, `Join`
 and `With`, and a builder. The record of a run carries it (`RunRecord.List`); the resume takes a
-reused span of the old list whole, with one `Split` and one `Join`, and appends one copy for each
-moved element and one value for each evaluated element. The node list of the repetition is then
+reused span of the old list whole, with one `Split` and one `Join`, also when the edit moved it: the
+new record shares the old tree of the moved span, shifted at its root, and the old list shares its
+chunks. Only the values that moving replaces by copies (nodes of an empty range, and every value of a
+typed Document) are kept beside the take and replace their old ones, one splice for each or one
+rebuild when they are many. One value is appended for each evaluated element. The node list of the repetition is then
 the chunked list, and its memory count stays that of the flat list of the same length, since tree
 nodes and summaries count nothing ([design record 081](../../design/records/081-incremental-list-actions.md)).
 A run that a Document does not record, one of fewer elements than a record holds, keeps a flat list as
@@ -57,7 +60,7 @@ resumed repetition one at a time into a flat list; and a replayed span takes one
 element, in the engine and in the Go library, as the replay of single elements did. The two builds
 therefore compute the same parts, spans, units and results, and differ in the representation, the work
 and the observation steps. The reference-tag transcript compares them on the witnesses `document runs`,
-`document runs same length` and `document runs moved`, and the tests of `Parts` and of the replay run on both forms, with the
+`document runs same length`, `document runs moved` and `document runs deleted`, and the tests of `Parts` and of the replay run on both forms, with the
 expectations that depend on the steps chosen by the form.
 
 ## Evidence and Implementation
