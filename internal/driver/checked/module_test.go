@@ -56,8 +56,9 @@ func TestModuleErrorSharedByPrograms(t *testing.T) {
 
 // TestOrdinaryModules checks the two modules of a source: the module of the ordinary parses runs no
 // operation of a resumed run where ordinary-modules is on, the module of Documents runs them, and
-// with the setting off both hold them. Each is built once, and parse mode saves the first,
-// document mode the second.
+// with the setting off the module of Documents is the module of the ordinary parses, which holds
+// them. Only a module that holds them is marked as lowered for Documents. Each is built once, and
+// parse mode saves the first, document mode the second.
 func TestOrdinaryModules(t *testing.T) {
 	t.Parallel()
 	const src = `rule main = item* !.
@@ -98,6 +99,12 @@ rule item = [a-z]+ ","`
 		}
 		if !resumes(d) {
 			t.Errorf("%s: the module of Documents resumes no run", c.name)
+		}
+		if m.Document == c.ordinary || !d.Document {
+			t.Errorf("%s: the modules are marked as lowered for Documents: %v and %v, want %v and true", c.name, m.Document, d.Document, !c.ordinary)
+		}
+		if same := d == m; same == c.ordinary {
+			t.Errorf("%s: the module of Documents is the module of the ordinary parses: %v, want %v", c.name, same, !c.ordinary)
 		}
 		prog := engine.New(s)
 		for mode, want := range map[engine.CompiledMode]*bytecode.Module{engine.CompiledParse: m, engine.CompiledDocument: d} {

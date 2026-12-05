@@ -295,10 +295,14 @@ func LoadProgram(data []byte) (*Program, string, error) {
 }
 
 // loadModule returns the program of the module m, of a compiled grammar in mode, after validating
-// it.
+// it. The module of a document-mode file is lowered for Documents (bytecode.Module.Document), which
+// are the parses of its mode.
 func loadModule(m *bytecode.Module, mode CompiledMode) (*Program, error) {
 	if err := program.ValidateModule(m); err != nil {
 		return nil, fmt.Errorf("invalid compiled grammar: %w", err)
+	}
+	if mode == CompiledDocument && !m.Document {
+		return nil, errors.New("invalid compiled grammar: the module of a document-mode file is not lowered for Documents")
 	}
 	actionExprs, err := vm.LoadActions(m)
 	if err != nil {

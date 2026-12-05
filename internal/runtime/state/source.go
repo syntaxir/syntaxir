@@ -25,7 +25,7 @@ type Source interface {
 	// Module compiles the program to the bytecode module of the parses of the Inlined family, once,
 	// and DocumentModule to that of the CallPreserving family: Documents and observed parses. The
 	// first may leave out what only the second runs, the examined input and the resumed runs of a
-	// Document.
+	// Document; the second is lowered for them (bytecode.Module.Document).
 	Module() (*bytecode.Module, error)
 	DocumentModule() (*bytecode.Module, error)
 	// Core builds the representation that the closure families are built from, polling ctx (nil

@@ -49,12 +49,13 @@ func (r *setupCountingReader) Read(p []byte) (int, error) {
 }
 
 // setupProgram compiles src; with moduleOnly it returns a program built from the compiled module
-// alone, without the grammar, which runs only on the bytecode backends.
+// of Documents alone, without the grammar, which runs only on the bytecode backends and serves
+// every parse, Documents and traced parses included.
 func setupProgram(t *testing.T, src string, moduleOnly bool) *Program {
 	t.Helper()
 	p := mustCompile(t, src)
 	if moduleOnly {
-		return moduleProgram(p.Module())
+		return moduleProgram(p.DocumentModule())
 	}
 	return p
 }

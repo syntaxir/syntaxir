@@ -26,9 +26,15 @@ first use from the same Core IR and plan. The module of the parses outside Docum
 rule call (the inlined family) is lowered as the Node table of a generated Go parser without Documents;
 the module of Documents and traced or profiled parses (the call-preserving family) is lowered for
 Documents as before. Each VM program runs the module of its family, and a compiled grammar saves
-the ordinary module in parse and recognize mode and the Document module in document mode. The file
-format and the instruction set do not change: a module saved before in parse mode, which holds the
-instructions of resumed runs, loads and runs as before.
+the ordinary module in parse and recognize mode and the Document module in document mode.
+
+A module records whether it is lowered for Documents (the Documents item of the module format), so
+that the contract of the two modules can be checked at load and at run: the loader refuses a
+document-mode file whose module or insertion module is not marked, and a Document or a traced or
+profiled parse that would run an unmarked module ends with an internal error. A module of another
+mode may be marked, as every module is with the setting off. The new item moves the instruction set
+to version 48. With the setting off, the module of Documents is the module of the ordinary parses,
+built once.
 
 ## Reproduction
 
@@ -36,6 +42,9 @@ instructions of resumed runs, loads and runs as before.
 go test -run 'TestBackendClaims|TestEqualUnits' ./internal/testing/opttest
 go test ./internal/driver/... ./internal/runtime/engine ./internal/runtime/document
 ```
+
+The engine also checks that a Document and a traced parse take only the module of Documents, and
+that a document-mode file with an unmarked module does not load.
 
 The backend-claims test checks that turning the setting off changes the VM modules of its
 witnesses and nothing that they parse, recognize or charge. The engine tests compare the results,
