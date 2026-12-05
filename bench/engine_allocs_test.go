@@ -30,10 +30,8 @@ var allocKinds = []struct {
 // parser, not absolute: the generated parser's own metrics bound what it allocates. The engines
 // share the values and the parser state of the generated parser's runtime, and the VMs keep their
 // registers in banks that a run reuses, so each allocates about what it allocates for each piece of
-// input: the ratio was 950 to 1252 on the parses of the workloads and at most 1150 on the
-// recognitions that allocate more than engineAllocSlack, while a VM that boxed a value per
-// instruction allocated hundreds of times more, and a closure engine that allocated the read of each
-// guarded choice over a hundred times more.
+// input. The bound fails an engine that allocates for each instruction, each character or each
+// evaluation of an expression, which allocates many times what the generated parser does.
 var boundedEngines = []struct {
 	name string
 	b    engine.Backend
