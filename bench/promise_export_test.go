@@ -7,6 +7,7 @@ import (
 	"runtime"
 	"strconv"
 	"testing"
+	"time"
 
 	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/internal/testing/complexitytest"
@@ -46,8 +47,9 @@ type promiseControl struct {
 // promiseBackend is the series of one control on one backend.
 type promiseBackend struct {
 	Backend string `json:"backend"`
-	// Sizes are the input sizes n, 2n, 4n of the control, and Units the compute units of each
-	// parse; Capped marks a parse that the cap stopped, whose units are a lower bound.
+	// Sizes are the input sizes n, 2n, 4n of the control, and Units the exact compute units of each
+	// parse: the smallest compute limit under which it finishes, searched to the unit. Capped marks a
+	// parse that the cap stopped, whose units are the cap, a lower bound.
 	Sizes  []int     `json:"sizes"`
 	Units  []uint64  `json:"units"`
 	Capped []bool    `json:"capped"`
@@ -74,10 +76,11 @@ type promiseRandom struct {
 }
 
 // TestExportPromise writes promise.json into the directory SXIR_PROMISE_OUT for the performance
-// board, measuring every complexity control at its full sizes on every backend and the slope gate on
-// SXIR_PROMISE_GRAMMARS random grammars (default 5000, those of the long tier). A control that
-// misses its order or a false class found is published as measured, not failed here: the tests of
-// complexitytest hold them.
+// board, measuring the exact compute units of every complexity control at its full sizes on every
+// backend (complexitytest.ExactSteps, not the bisection of the tests, which stops within 0.4%), and
+// the slope gate on SXIR_PROMISE_GRAMMARS random grammars (default 5000, those of the long tier). A
+// control that misses its order or a false class found is published as measured, not failed here:
+// the tests of complexitytest hold them.
 func TestExportPromise(t *testing.T) {
 	out := os.Getenv("SXIR_PROMISE_OUT")
 	if out == "" {
@@ -95,6 +98,7 @@ func TestExportPromise(t *testing.T) {
 		grammars = n
 	}
 	exp := promiseExport{Schema: 1, Controls: []promiseControl{}}
+	start := time.Now()
 	for _, c := range complexitytest.Controls() {
 		class, err := complexitytest.ClassOf(c.Source)
 		if err != nil {
@@ -113,9 +117,13 @@ func TestExportPromise(t *testing.T) {
 			pc.InputBytes = append(pc.InputBytes, len(c.Input(n)))
 		}
 		for _, b := range complexitytest.Backends {
-			s, err := complexitytest.Measure(p, c.Input, c.Sizes, b, complexitytest.Cap)
-			if err != nil {
-				t.Fatalf("%s on %s: %v", c.Name, complexitytest.BackendName(b), err)
+			s := complexitytest.Series{Sizes: c.Sizes}
+			for _, n := range c.Sizes {
+				cost, err := complexitytest.ExactSteps(p, c.Input(n), b, complexitytest.Cap)
+				if err != nil {
+					t.Fatalf("%s on %s at %d: %v", c.Name, complexitytest.BackendName(b), n, err)
+				}
+				s.Costs = append(s.Costs, cost)
 			}
 			pb := promiseBackend{Backend: complexitytest.BackendName(b), Sizes: s.Sizes, Slopes: s.Slopes(),
 				Measured: complexitytest.Classify(s).String()}
@@ -127,6 +135,7 @@ func TestExportPromise(t *testing.T) {
 		}
 		exp.Controls = append(exp.Controls, pc)
 	}
+	t.Logf("controls measured in %v", time.Since(start).Round(time.Millisecond))
 	rep := complexitytest.SlopeGate(complexitytest.SlopeSeeds(grammars), complexitytest.SlopeInputs, runtime.GOMAXPROCS(0))
 	exp.Random = promiseRandom{Seeds: len(rep.Seeds), Generated: grammars, Inputs: rep.Inputs, Compiled: rep.Compiled, Classes: rep.Classes,
 		Checked: rep.Checked, Passed: rep.Passed, Linear: rep.Linear, LinearPassed: rep.LinearPassed,
