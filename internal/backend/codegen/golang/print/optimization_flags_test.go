@@ -93,6 +93,7 @@ var optimizationTests = map[string]string{
 	"concat-fusion":          "",
 	"class-forms":            "TestBuildSettingsKeepTheEngines (internal/testing/opttest)",
 	"fused-fields":           "TestBuildSettingsKeepTheEngines (internal/testing/opttest)",
+	"ordinary-modules":       "TestBuildSettingsKeepTheEngines (internal/testing/opttest)",
 	"typed-direct-rules":     "",
 	"direct-reads":           "",
 	"method-sharing":         "TestGeneratedUnsharedParsersMatchEngine",
@@ -259,7 +260,7 @@ func TestRegistryOfTheGenerators(t *testing.T) {
 		"concat-fusion", "field-compare", "text-dispatch",
 		"class-runs", "class-tables", "guarded-classes", "inline-literals", "terminals",
 		"ts-merged-records", "ts-tested-inits",
-		"class-forms", "fused-fields", "text-captures", "typed-direct-rules",
+		"class-forms", "fused-fields", "ordinary-modules", "text-captures", "typed-direct-rules",
 		"direct-reads", "literal-sharing", "method-sharing", "ts-literal-sharing", "used-features",
 		"sparse-memo", "typed-chunk-growth", "typed-list-slabs", "typed-object-slabs", "typed-output-bootstrap",
 	}
