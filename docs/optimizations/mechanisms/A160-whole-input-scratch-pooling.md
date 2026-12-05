@@ -18,12 +18,12 @@ buffers that no returned result references.
 Engine Programs and generated Go runtimes acquire/release cleared scratch
 through `sync.Pool`. Result Node/list/field storage is detached from pooled
 scratch; token strings may still retain source text. What a parser keeps fits
-one keep budget of 16 MiB: at the end of a parse it decides
-each buffer, in order of benefit, before clearing anything, keeps a buffer whole
-or the leading chunks of a chunked one, clears only the part of a kept buffer
-that the parse used, and drops the rest uncleared for the collector. The work
-between the end of a parse, a cancellation included, and its return is therefore
-bounded by the budget, not by what the parse used. Recognition may use another engine Program
+one keep budget of 16 MiB: at the end of a parse it decides each buffer, in
+order of benefit, before clearing anything, keeps a buffer whole or the leading
+chunks of a chunked one, clears only the part of a kept buffer that the parse
+used, and drops the rest uncleared for the collector. The work between the end
+of a parse, a cancellation included, and its return is therefore bounded by the
+budget, not by what the parse used. Recognition may use another engine Program
 pool or a generated shared pool with rule-table counters reset. A pool may be
 cleared by GC and is not persistent result ownership.
 

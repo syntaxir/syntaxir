@@ -53,7 +53,7 @@ A parse has two limits and one separate option:
 |:--|:--|:--|:--|
 | Cost budget | `Limits.Budget` through `WithLimits` | `LimitError`, kind `LimitBudget` | `max(2^20, 1024 · n)` |
 | Input length | `Limits.MaxInput` through `WithLimits` | `LimitError`, kind `LimitInput` | `Unlimited` |
-| Nesting depth | `WithMaxDepth(int)` | a plain error, `nesting too deep: more than N nested recursive rule calls` | 100,000; 10,000,000 on the iterative VM; the generated default from `sxir gen -max-depth` |
+| Nesting depth | `WithMaxDepth(int)` | a plain error, `nesting too deep: more than N nested recursive rule calls` | 100,000 on every backend; the generated default from `sxir gen -max-depth` |
 
 The same three controls exist in generated Go (package-local `WithLimits`, `WithMaxDepth`) and generated TypeScript
 (the `budget`, `maxInput` and `maxDepth` options, `ParseInterruptionError` with kinds `"budget-limit"` and
