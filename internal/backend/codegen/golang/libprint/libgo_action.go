@@ -283,7 +283,7 @@ func goValueOp(callee string, a []string, typed bool) (string, bool) {
 		return "D(" + a[0] + ").Terminal", true
 	case "node.width":
 		if typed {
-			return "tnodeWidth(" + a[0] + ")", true
+			return "p.tnodeWidth(" + a[0] + ")", true
 		}
 		return fmt.Sprintf("any(int(D(%[1]s).End - D(%[1]s).Start))", a[0]), true
 	case "node.count":

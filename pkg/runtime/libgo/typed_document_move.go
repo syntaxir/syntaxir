@@ -93,6 +93,8 @@ func (m *TMove) Value(v any) any {
 	switch x := v.(type) {
 	case *TMatch:
 		return m.match(x)
+	case *TMatchV:
+		return x // holds no position
 	case *TError:
 		return m.error(x)
 	case *TMissing:
@@ -141,6 +143,12 @@ func TMoveMatch[N any](m *TMove, n *N) *N {
 	}
 	return (*N)(unsafe.Pointer(&m.matchOf((*TNode[string])(unsafe.Pointer(n))).TNode))
 }
+
+// TMoveMatchV is TMoveMatch for a parser whose string nodes hold no range (TMatchV): the node does not
+// move, so its move is itself.
+//
+// TMoveMatchV is for generated parsers; not a stable API.
+func TMoveMatchV[N any](m *TMove, n *N) *N { return n }
 
 func (m *TMove) error(x *TError) *TError {
 	c := m.errorOf(&x.TErrorValue)

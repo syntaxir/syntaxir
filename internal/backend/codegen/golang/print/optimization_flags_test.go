@@ -111,7 +111,9 @@ var optimizationTests = map[string]string{
 // test of the contract it changes. Such an optimization is not in optimizationTests: a parser
 // generated without it is the ordinary one, and a parser generated with it is not compared with the
 // engine as the ordinary one is.
-var outputFlagTests = map[string]string{}
+var outputFlagTests = map[string]string{
+	"spanless-values": "TestSpanlessValues",
+}
 
 // flagTestProblems returns what is wrong with the tests that the flags name: an optimization without
 // a test of its disabled form (or, if it changes the output, of its changed contract), an output
@@ -231,7 +233,8 @@ func TestOutputChangingFlagChecks(t *testing.T) {
 	if got := flagTestProblems(flags, optimizationTests, outputFlagTests); !has(got, "fake-output changes the output and names no test") {
 		t.Errorf("no contract test: %v", got)
 	}
-	contract := map[string]string{"fake-output": "TestFakeOutputContract"}
+	contract := maps.Clone(outputFlagTests)
+	contract["fake-output"] = "TestFakeOutputContract"
 	if got := flagTestProblems(flags, optimizationTests, contract); len(got) != 0 {
 		t.Errorf("with a contract test: %v, want none", got)
 	}
@@ -259,7 +262,7 @@ func TestRegistryOfTheGenerators(t *testing.T) {
 		"class-runs", "class-tables", "guarded-classes", "inline-literals", "terminals",
 		"ts-merged-records", "ts-tested-inits",
 		"class-forms", "fused-fields", "typed-direct-rules",
-		"direct-reads", "literal-sharing", "method-sharing", "ts-literal-sharing", "used-features",
+		"direct-reads", "literal-sharing", "method-sharing", "spanless-values", "ts-literal-sharing", "used-features",
 		"sparse-memo", "typed-chunk-growth", "typed-list-slabs", "typed-object-slabs", "typed-output-bootstrap",
 	}
 	if got := pass.Names(); !slices.Equal(got, want) {

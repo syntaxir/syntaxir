@@ -28096,6 +28096,6 @@ fail:
 	return nil, false
 }
 
-const _ = types.SXIRSchema_eab920e581fbb899
+const _ = types.SXIRSchema_ff4ca313f402d7c0
 
-const _ = rt.Protocol43
+const _ = rt.Protocol44

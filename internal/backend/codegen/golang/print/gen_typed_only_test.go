@@ -49,7 +49,7 @@ func testGeneratedTypedOnlyConvertedEntries(t *testing.T) {
 	if out["full"] != out["only"] {
 		t.Errorf("the typed-only parser differs from the full one:\n%s", codegentest.FirstTranscriptDifference(out["full"], out["only"]))
 	}
-	if !strings.Contains(out["only"], `"Names":[{"Start":0,"End":3,"Value":[`) || !strings.Contains(out["only"], "syntax error") {
+	if !strings.Contains(out["only"], `"Names":[{"Value":[`) || !strings.Contains(out["only"], "syntax error") {
 		t.Errorf("the transcript has neither a value nor a syntax error: %.300s", out["only"])
 	}
 	if out["mutated"] == out["only"] {

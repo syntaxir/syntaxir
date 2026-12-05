@@ -52,6 +52,15 @@ func (t *TypedGen) documentCopy(b *strings.Builder, result types.Ty, move bool) 
 		recv, helpers, prefix, pointer = "typedDocumentMove", &t.mhelpers, "mv", "typedDocumentMovePointer"
 		span = func(v string) string { return "c.M.Span(" + v + ".Span)" }
 	}
+	// spanLit is the field of a composite literal that copies the range of v, and spanAssign the statement
+	// that does, which a parser without ranges leaves out.
+	spanLit := func(v string) string { return t.rangeLit(span(v)) }
+	spanAssign := func(v string) string {
+		if t.spanless() {
+			return ""
+		}
+		return "out.Span = " + span(v)
+	}
 	var clone func(types.Ty, string) string
 	clone = func(x types.Ty, value string) string {
 		switch x := x.(type) {
@@ -132,7 +141,11 @@ func (t *TypedGen) documentCopy(b *strings.Builder, result types.Ty, move bool) 
 	for _, terminal := range terminals {
 		if move {
 			// The TMove copies them, sharing each copy with the copy of the value's own form.
-			fmt.Fprintf(&methods, "func (c *typedDocumentMove) to%[1]s(v *%[2]s) *%[2]s { return TMove%[1]s(c.M, v) }\n", terminal.name, terminal.goType)
+			move := "TMove" + terminal.name
+			if terminal.name == "Match" && t.G.moveV() {
+				move = "TMoveMatchV" // the cell holds no range to move
+			}
+			fmt.Fprintf(&methods, "func (c *typedDocumentMove) to%[1]s(v *%[2]s) *%[2]s { return %[3]s(c.M, v) }\n", terminal.name, terminal.goType, move)
 			continue
 		}
 		fmt.Fprintf(&methods, `func (c *typedDocumentClone) to%[1]s(v *%[3]s) *%[3]s {
@@ -179,9 +192,9 @@ func (t *TypedGen) documentCopy(b *strings.Builder, result types.Ty, move bool) 
  if v == nil { return nil }
  if old, ok := c.seen%[4]s[v]; ok { return old }
  out := astNew(&c.t%[4]s)
- out.Span = %[2]s
+ %[2]s
 %[5]s if c.seen%[4]s == nil { c.seen%[4]s = make(map[*%[1]s]*%[1]s) }; c.seen%[4]s[v] = out
-`, t.ref(name), span("v"), convName(name), name, copyRanges(t, name, move), recv)
+`, t.ref(name), spanAssign("v"), convName(name), name, copyRanges(t, name, move), recv)
 		target := &methods
 		if deferred {
 			methods.WriteString(" c.Tasks = append(c.Tasks, TypedDocumentCloneTask{Source: v, Target: out})\n return out\n}\n")
@@ -251,7 +264,7 @@ func (t *TypedGen) documentCopy(b *strings.Builder, result types.Ty, move bool) 
 func (c *%[1]s) toNode(v *TNode[any]) *TNode[any] {
  if v == nil { return nil }
  if old, ok := c.Values[v]; ok { return old.(*TNode[any]) }
- out := &TNode[any]{Span: %[2]s}
+ out := &TNode[any]{%[2]s}
  c.Remember(v, out)
  if elems, ok := v.Value.([]any); ok { out.Value = c.toElems(elems) } else { out.Value = v.Value }
  return out
@@ -261,7 +274,7 @@ func (c *%[1]s) toElems(v []any) []any {
  for i, x := range v { out[i] = c.toOpen(x) }
  return out
 }
-`, recv, span("v"))
+`, recv, spanLit("v"))
 	// The helpers of value-model types and the list cloners (more may be added while writing them).
 	written := 0
 	for i := 0; ; i++ {
@@ -284,7 +297,11 @@ func (c *%[1]s) toElems(v []any) []any {
 				if x.Name != "" && move && x.Value == types.TyString {
 					// A string node of a named node type is a string node of the typed library seen as
 					// its type (TMatchAs), which the TMove copies.
-					methods.WriteString(" return TMoveMatch(c.M, v)\n")
+					if t.G.moveV() {
+						methods.WriteString(" return TMoveMatchV(c.M, v)\n")
+					} else {
+						methods.WriteString(" return TMoveMatch(c.M, v)\n")
+					}
 					break
 				}
 				if x.Name != "" {
@@ -292,7 +309,7 @@ func (c *%[1]s) toElems(v []any) []any {
 					fmt.Fprintf(&methods, " if v == nil { return nil }\n if old, ok := c.Values[v]; ok { return old.(%s) }\n out := &%s{}\n c.Remember(v, out)\n if u := %s; u != nil { out.TNode = *u }\n return out\n", g, g[1:], clone(x.Underlying(), "&v.TNode"))
 					break
 				}
-				fmt.Fprintf(&methods, " if v == nil { return nil }\n if old, ok := c.Values[v]; ok { return old.(%s) }\n out := &%s{Span: %s}\n c.Remember(v, out)\n out.Value = %s\n return out\n", g, g[1:], span("v"), clone(x.Value, "v.Value"))
+				fmt.Fprintf(&methods, " if v == nil { return nil }\n if old, ok := c.Values[v]; ok { return old.(%s) }\n out := &%s{%s}\n c.Remember(v, out)\n out.Value = %s\n return out\n", g, g[1:], spanLit("v"), clone(x.Value, "v.Value"))
 			}
 			methods.WriteString("}\n")
 		}

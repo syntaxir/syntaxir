@@ -920,6 +920,7 @@ func (v *ValueInference) member(x Ty, m *ast.FieldAccess) Ty {
 	x = v.Expand(x)
 	if x == TyAny || x == TyBottom {
 		v.noteMember(m, x == TyBottom)
+		v.noteMayReadNode(m, x == TyAny)
 		return x
 	}
 	switch m.Name {
@@ -941,6 +942,10 @@ func (v *ValueInference) member(x Ty, m *ast.FieldAccess) Ty {
 		return v.captureAccess(x, name, m)
 	}
 	alts := v.alts(x)
+	v.noteMayReadNode(m, slices.ContainsFunc(alts, func(a Ty) bool {
+		_, node := a.(NodeTy)
+		return node || a == TyAny
+	}))
 	v.noteMember(m, !slices.ContainsFunc(alts, func(a Ty) bool {
 		_, node := a.(NodeTy)
 		return !node && a != TyErr && a != TyMissing && a != TyBottom
@@ -1035,6 +1040,15 @@ func (v *ValueInference) noteMember(m *ast.FieldAccess, nodeOnly bool) {
 		return
 	}
 	v.nodeMembers[m] = nodeOnly
+}
+
+// noteMayReadNode records, for the member access m, that its receiver may be a node or of unknown type (it is
+// never cleared, also not while the checker is quiet: an access typed several times reads a node if any typing
+// does).
+func (v *ValueInference) noteMayReadNode(m *ast.FieldAccess, may bool) {
+	if v.rec != nil && may {
+		v.rec.MayReadNode[m] = true
+	}
 }
 
 // captureAccess returns the type of x.$name: every argument of x must be a node that captures
