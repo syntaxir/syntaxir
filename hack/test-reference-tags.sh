@@ -52,7 +52,7 @@ done
 # (hack/memguard.sh share), so that together they stay within it.
 jobs=${TAG_JOBS:-4}
 case $jobs in '' | *[!0-9]* | 0) echo "test-reference-tags: TAG_JOBS must be a positive integer, not '$jobs'" >&2; exit 2 ;; esac
-ntags=$(echo $tags | wc -w)
+ntags=$(echo $tags | wc -w | tr -d ' ')
 [ "$ntags" -ge "$jobs" ] || jobs=$ntags
 share=
 if [ -n "${SXIR_CPU_BUDGET:-}" ] && [ "$jobs" -gt 1 ]; then
