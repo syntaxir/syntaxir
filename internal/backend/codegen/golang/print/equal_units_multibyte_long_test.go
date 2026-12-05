@@ -14,8 +14,10 @@ import (
 
 // TestEqualUnitsMultiByteMutants checks that the multi-byte case of the units corpus reaches each
 // site of a generated Go parser that counts the input it advances over in place: a parser whose
-// site counts the bytes of a range instead of its characters, or compares a span of bytes with a hot
-// span of characters, must disagree with the engine on that case.
+// site counts the bytes of a range instead of its characters must disagree with the engine on that
+// case, in its parse or its recognition. A site that only an optimization prints is generated with
+// it. The places that no generated parser's units can show, the read that no generator prints and
+// the hot spans of the walks, are held by the library's own tests (TestUnitsCharactersMutantsFail).
 func TestEqualUnitsMultiByteMutants(t *testing.T) {
 	t.Parallel()
 	codegentest.NeedsBudgetControls(t)
@@ -30,16 +32,19 @@ func TestEqualUnitsMultiByteMutants(t *testing.T) {
 		t.Fatal("the units corpus has no multi-byte case")
 	}
 	bytesIn := "p.Units += uint64(p.Pos - start)"
-	// Each library mutant replaces old by new once in the body of the function fn of the file.
-	lib := []struct{ file, fn, old, new string }{
-		{"units.go", "MatchLiteralLogical", "p.Units += p.unitsIn(start, p.Pos)", bytesIn},
-		{"units.go", "MatchLiteralFoldLogical", "p.Units += p.unitsIn(start, p.Pos)", bytesIn},
-		{"units.go", "MatchAnyLogical", "p.Units += p.unitsIn(start, p.Pos)", bytesIn},
-		{"units.go", "ClassSkipLogical", "p.Units += p.unitsIn(start, p.Pos)", bytesIn},
-		{"units.go", "skipTerminalL", "p.Units += p.unitsIn(start, p.Pos)", bytesIn},
-		{"units.go", "SkipRunUnits", "p.unitsIn(from, p.Pos)", "uint64(p.Pos - from)"},
-		{"scan_sites.go", "scanWalked", "p.position(min(p.Pos, c.end))-p.position(start)", "min(p.Pos, c.end)-start"},
-		{"skip_walks.go", "walked", "p.position(min(p.Pos, c.end))-p.position(start)", "min(p.Pos, c.end)-start"},
+	// Each library mutant replaces old by new once in the body of the function fn of the file; opt
+	// turns on the optimization that prints the call of the site.
+	classTables := map[string]int{"class-tables": 1}
+	lib := []struct {
+		file, fn, old, new string
+		opt                map[string]int
+	}{
+		{"units.go", "MatchLiteralLogical", "p.Units += p.unitsIn(start, p.Pos)", bytesIn, nil},
+		{"units.go", "MatchLiteralFoldLogical", "p.Units += p.unitsIn(start, p.Pos)", bytesIn, nil},
+		{"units.go", "ClassSkipLogical", "p.Units += p.unitsIn(start, p.Pos)", bytesIn, classTables},
+		{"units.go", "ClassesSkipLogical", "p.Units += p.unitsIn(start, p.Pos)", bytesIn, nil},
+		{"units.go", "skipTerminalL", "p.Units += p.unitsIn(start, p.Pos)", bytesIn, nil},
+		{"units.go", "SkipRunUnits", "p.unitsIn(from, p.Pos)", "uint64(p.Pos - from)", nil},
 	}
 	for _, m := range lib {
 		t.Run(m.fn, func(t *testing.T) {
@@ -59,7 +64,7 @@ func TestEqualUnitsMultiByteMutants(t *testing.T) {
 			if !applied {
 				t.Fatalf("the library has no %s", m.file)
 			}
-			if len(codegentest.GeneratedParsersUnitsMismatchesWithLib(t, goBin, dir, cases, common.GenOptions{}, nil)) == 0 {
+			if len(codegentest.GeneratedParsersUnitsMismatchesWithLib(t, goBin, dir, cases, common.GenOptions{Opt: m.opt}, nil)) == 0 {
 				t.Errorf("a parser whose %s counts bytes agrees with the engine on the multi-byte case", m.fn)
 			}
 		})

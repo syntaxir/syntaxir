@@ -78,16 +78,20 @@ rule ws = [ ]*
 `, Inputs: hotRuns("e", "a", "c", "x")},
 		// Input in place: characters of one to four bytes and invalid bytes, in literals, classes, any
 		// character, case-folded literals and trivia, whose units are characters in code points and
-		// bytes in Bytes, at a scan site whose hot span counts characters.
-		{Name: "multi-byte input", Src: `rule main = (ws "é" "x" / ws "日本語です" / ws "Ünïcödé" #ignorecase / ws "ß" #ignorecase / ws word / ws num / ws "→" . / ws "«" [^»]* "»" / ws kw)* ws $$
+		// bytes in Bytes, at a scan site whose hot span counts characters. The discarded choice of op
+		// is matched as one terminal program and the discarded classes after "#" as one run, in the
+		// typed parse of generated Go.
+		{Name: "multi-byte input", Src: `rule main = (ws "é" "x" / ws "日本語です" / ws "Ünïcödé" #ignorecase / ws "ß" #ignorecase / ws word / ws num / ws "→" . / ws "«" [^»]* "»" / ws kw / ws -op / ws "#" -([α-ω] [à-ÿ] [0-9]))* ws $$
 rule kw = ("αβγ" / "αβδ") [0-9]
 rule word = [a-zà-ÿ]+
 rule num = [0-9]+ ("," [0-9]+)*
 rule ws = [ \u3000\t]*
+rule op = "→→" / "←" / "⇒" / "≤" / "≥" / "≠" / "∧" / "∨" / "¬" / "∀" / "∃" / "∈" / "∉" / "⊂" / [α-ω] "′"? / "😀" / "§"
 `, Inputs: append([]string{"", "é", "éx", "é x", "日本語です", "日本語", "ÜNÏCÖDÉ", "ünïcödé ß SS ss", "→é", "→\xff", "→",
 			"«a日\xffb»", "«»", "«", "αβγ1 αβδ2", "αβδ", "àbcÿ ab1,2", "\xff", "a\xffb", "\xef\xbf\xbd", "é\xff→x",
-			"\u3000\u3000é", "𝄞", "→𝄞", "«𝄞\xf0\x9d»", "x\xe6\x97", "\xc0\xaf"},
-			multiByteRuns("é", "x", "→𝄞")...)},
+			"\u3000\u3000é", "𝄞", "→𝄞", "«𝄞\xf0\x9d»", "x\xe6\x97", "\xc0\xaf",
+			"→→ ≤≥≠ ∀∃", "α′β 😀§", "⊂\xff", "≤\u3000⇒", "#αé5 #ωÿ0", "#αé", "#αa5", "#\xff"},
+			multiByteRuns("é", "x", "→𝄞", "≤")...)},
 		{Name: "trivia beside lookaheads", Src: `rule main = (&(ws "x") ws "a" / &(ws "y") ws "b" / ws "c" / ws "d" / ws "f" / &(ws "e") ws "e")* ws $$
 rule ws = [ ]*
 `, Inputs: hotRuns("e", "f", "a", "b", "z")},
