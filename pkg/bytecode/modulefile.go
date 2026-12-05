@@ -41,6 +41,7 @@ func (w *Encoder) WriteModule(m *Module) {
 	w.Uint(len(m.Strings))
 	w.Bool(m.SourceInfo)
 	w.Bool(m.DefaultValue)
+	w.Bool(m.Document)
 	w.Uint(len(m.Classes))
 	for _, c := range m.Classes {
 		w.Bool(c.Negated)
@@ -487,6 +488,7 @@ func (r *Decoder) ReadModule() *Module {
 	m.Strings = r.Strs[:n]
 	m.SourceInfo = r.Bool()
 	m.DefaultValue = r.Bool()
+	m.Document = r.Bool()
 	n = r.Count()
 	m.Classes = sized[Class](r, n, 1)
 	for i := 0; i < n && r.Err == nil; i++ {

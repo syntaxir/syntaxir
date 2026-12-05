@@ -25,8 +25,11 @@ A parse-mode file holds the module of the grammar for the parses of its mode,
 which MAY leave out what only Documents and traced or profiled parses run: the
 record of how far a parse examined the input and the reuse of the runs of
 repetitions. A document-mode file holds the module of the grammar for the
-parses of its mode, which MAY also be the parse-mode module. A recognize-mode file holds
-the module of the grammar's recognizer. A
+parses of its mode, which MUST hold what the parse-mode module may leave out and
+is marked as lowered for Documents
+([File Format](../bytecode/README.md#file-format), module item 4); it MAY also
+be the parse-mode module when that module holds it and is marked. A recognize-mode
+file holds the module of the grammar's recognizer. A
 file of a grammar with [`#missing`](../language/pragmas.md#missing) also holds
 the module of its mode that the parses inserting missing tokens run, so a loaded
 parser inserts them as the parser it was saved from does.
@@ -103,7 +106,7 @@ version.
 | Number | Current value | Meaning |
 |:--|--:|:--|
 | Format version | 10 | The outer frame of the file: its header, the order of its sections, and when the insertion part exists (exactly when a rule uses `#missing`). A runtime loads only version 10 and refuses any other version |
-| Instruction-set version | 47 | The encoding of the module's contents, its action code included. Every module declares it |
+| Instruction-set version | 48 | The encoding of the module's contents, its action code included. Every module declares it |
 
 - A runtime refuses a file of another format version with
   `unsupported compiled grammar version N (want 10): compile the grammar again`.
@@ -124,7 +127,8 @@ version.
 Loading checks the magic number, the format version, a CRC-32 checksum, the mode,
 the instruction-set version and the structure of the module (every index is in
 range, every jump targets an instruction of its body, the start rule is a start
-rule of the module, the file holds an insertion module exactly when a rule uses
+rule of the module, the modules of a document-mode file are marked as lowered for
+Documents, the file holds an insertion module exactly when a rule uses
 `#missing`, and that module inserts and has the module's start rules, and no
 bytes trail the module), and that the file is in the canonical encoding: an
 integer longer than its shortest encoding, a string table with a string twice,
