@@ -8,7 +8,7 @@ import (
 )
 
 // MatchAnyLogical counts the character it advances over as one unit in code points, whatever its
-// size, and its byte in Bytes. No generator prints a call of it, so no generated parser reaches it.
+// size, and as its bytes in Bytes. No generator prints a call of it, so no generated parser reaches it.
 func TestMatchAnyLogicalCountsCharacters(t *testing.T) {
 	for _, c := range []struct {
 		unit  sxirinput.PositionUnit
@@ -19,7 +19,7 @@ func TestMatchAnyLogicalCountsCharacters(t *testing.T) {
 		{sxirinput.CodePoints, "é", 1},
 		{sxirinput.CodePoints, "😀", 1},
 		{sxirinput.CodePoints, "\xff", 1},
-		{sxirinput.Bytes, "é", 1},
+		{sxirinput.Bytes, "é", 2},
 	} {
 		p := &Parser{Expectations: true}
 		p.setSource(c.in, c.unit)
