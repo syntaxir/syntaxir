@@ -219,6 +219,7 @@ func Clip(s string, at int) string {
 	if len(s) <= 300 {
 		return s
 	}
+	at = min(at, len(s))
 	from := max(0, at-100)
 	to := min(len(s), at+200)
 	return fmt.Sprintf("...(%d bytes)...%s...(%d bytes)", from, s[from:to], len(s)-to)
