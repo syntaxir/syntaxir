@@ -9,7 +9,7 @@ into four classes, and every queued job and every gate run within the memory bud
 | Run | How |
 |:--|:--|
 | Docs, spec, site and skill checks (`cd site && go test -count=1 ./...`, the site build and check), `go vet`, deterministic count or charge probes that measure no time | Directly, throttled: `nice -n 15 env GOMAXPROCS=4 ...`. Never queue them. |
-| Targeted package tests while developing | Throttled through the test slots: `SXIR_MEM_CLASS=light .agents/scripts/testslot.sh go test -run '<tests>' -short <pkgs>`. The wrapper sets `-p` and `GOMAXPROCS` from the job's CPU share, so the command names neither (a command that sets `GOMAXPROCS`, or a `-p` above its share, is refused). Light reserves `SXIR_MEM_LIGHT_GB` (default 4 GiB) and runs beside the other jobs that fit; a heavy run reserves the whole budget unless its command has a history, so it runs alone then |
+| Targeted package tests while developing | Throttled through the test slots: `SXIR_MEM_CLASS=light .agents/scripts/testslot.sh go test -run '<tests>' -short <pkgs>`. The wrapper sets `-p` and `GOMAXPROCS` from the job's CPU share, so the command names neither: a go command that names `GOMAXPROCS` or `-p` is refused before it queues. Light reserves `SXIR_MEM_LIGHT_GB` (default 4 GiB) and runs beside the other jobs that fit; a heavy run reserves the whole budget unless its command has a history, so it runs alone then |
 | Whole packages of the large test suites (engine, codegen and complexity tests), the root suite, `-tags sxir_long`, `go generate ./internal/backend/... ./internal/runtime/state/sharedsrc ./bench ./internal/frontend/parser ./spec/language/... ./internal/optcatalog`, `hack/test-alpha-parsers.sh`, `hack/test-reference-tags.sh`, the engine and full gates, and any other heavy run that measures no time | Only through the queue, in its shared class: `BENCHLOCK_CLASS=shared .agents/scripts/benchlock.sh <tag> zsh -f -c 'cd <worktree> && ...'` (`run-gate.sh` and `alpha-check.sh` do this) |
 | Benchmarks, A/B runs, profiles and any other timed run | Only in a measurement window that the leader declares with the owner, through the queue, exclusive (the default): `.agents/scripts/benchlock.sh <tag> zsh -f -c 'cd <worktree> && ...'` |
 
@@ -158,36 +158,21 @@ Every job of the scripts and every `hack/gate.sh` run also stays within a CPU bu
 `SXIR_CPU_BUDGET` (default the number of CPUs less 4: 14 of 18 on the M5 Max), so that queued tests,
 gates and timed runs never take the machine to 100% and it stays usable. The CPU share of a job does
 not depend on its memory. A job's maximum is set by its class: a heavy job and a gate 12 threads (3
-binaries of `GOMAXPROCS` 4), a light job 4 threads, a timed or whole-budget job the whole budget. At
+binaries of `GOMAXPROCS` 4), a light job 4 threads, and a timed (exclusive) job or a rerun alone the
+whole CPU budget. At
 admission the job gets its maximum, or the threads that are free when that is less, and it is admitted
 only with at least 2 threads free (1 when the budget is 1), together with its memory; a job that gets
 too few threads waits, and takes the barrier like one that does not fit in memory. The share is the
 job's `SXIR_CPU_BUDGET`. `hack/memguard.sh` keeps `-p` times each binary's `GOMAXPROCS` within the
 share: `-p` is at most the share over `SXIR_CPU_PER_TEST` (default 4; 3 binaries at once on the M5 Max)
 besides its memory bound, and `GOMAXPROCS` is the share over `-p`, or lower when the caller set it lower.
-The scripts refuse a command that sets `GOMAXPROCS` in its words (`env GOMAXPROCS=4 go test`), and a
-command whose `-p` or `-parallel` times `GOMAXPROCS` is over the share: the wrapper's `GOFLAGS` and
-`GOMAXPROCS` are the job's only settings. A command run directly (the throttled checks of the table above)
-has no share and may set them. A test's
-`-parallel` follows `GOMAXPROCS`, and the compilers that go starts run at most `-p` at a time.
-Timed (exclusive) jobs are capped too: `-p 1`, so that one binary runs at a time, with `GOMAXPROCS`
-at the whole budget, so their benchmark names end in `-14` on the M5 Max; benchmarks that set
-`GOMAXPROCS=1` themselves are unchanged.
-
-Parts of a job that run at the same time split its budget (`hack/memguard.sh share N`): the steps of
-a `hack/gate.sh` group (the long tier beside alpha-parsers and the reference tags) each get the
-budget over the number of steps, and the tags of `hack/test-reference-tags.sh` that run at once split
-their step's share again; within a part, `-p` and `GOMAXPROCS` follow the same rule, and the parts'
-threads together stay within the whole's. Splitting keeps the overlap of the steps, whose busy phases
-differ, where running them one after another would leave the budget idle while a step waits. A test
-binary's share is its `GOMAXPROCS`: memguard starts it with `-p=1` in `GOFLAGS` and that share as its
-`SXIR_CPU_BUDGET`, so a test that runs `go build`, `go test` or `go run` (generated parsers, whose
-`GOFLAGS` internal/testing/codegentest builds from the binary's own, and the gate tests) builds one
-package at a time within it. That holds per go command: a test binary whose parallel tests
-each run a go command can keep up to `GOMAXPROCS` of them busy at once, each with `GOMAXPROCS`
-threads, so up to its square. bench/metrics' settings part runs `GOMAXPROCS(0)`/2 workers, each
-building its probe with `-p 1` and its share of the threads; the generation in the process runs
-beside those builds, so the part can keep up to about twice `GOMAXPROCS` busy.
+The scripts refuse a go command that names `GOMAXPROCS` (`env GOMAXPROCS=4 go test`) or a `-p` flag
+(`go test -p 2`) before the job queues, from the words alone, so the same command gets the same answer on
+an idle machine and a busy one. Other programs are not read (`mkdir -p` passes), and `-parallel` is a
+test flag, not a thread count, so it passes. A command that starts with a shell (`zsh -f -c '...'`) passes
+one string and is not inspected: its go command, if it sets `GOMAXPROCS` or `-p`, is not refused. The
+documented forms (the table above) name neither, so the wrapper's `GOFLAGS` and `GOMAXPROCS` are the job's
+only settings. A command run directly (the throttled checks of the table above) has no share and may set them.
 
 What stays outside the cap: `go test -cpu` above the budget; a command that sets its own
 `GOMAXPROCS` above the budget for a child process (spec/language's scale test runs twice the CPU

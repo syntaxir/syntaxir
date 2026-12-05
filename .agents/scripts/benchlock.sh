@@ -318,10 +318,8 @@ on_term() {
   if [ -n "$child" ]; then kill -TERM -- "-$child" 2>/dev/null || true; fi
 }
 trap on_term TERM INT HUP
-# The job is admitted: its wiring takes the share that its reservation got (SXIR_CPU_BUDGET), and the command's
-# -p must stay within it. A command that does not fit its share gives the lock back and is refused.
+# The job is admitted: its wiring takes the share that its reservation got (SXIR_CPU_BUDGET).
 if [ "$class" = exclusive ]; then mg_setup "$tag" timed; else mg_setup "$tag"; fi
-mg_check_parallel "$@" || { rm -f "$rec"; with_flock release || true; exit 2; }
 if [ "$class" = exclusive ]; then
   export SXIR_BENCHLOCK="$tag $$"
   mkdir -p "$P"

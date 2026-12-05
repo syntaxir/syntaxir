@@ -191,10 +191,42 @@ func TestReserveRemovesStaleBarriers(t *testing.T) {
 	}
 }
 
-// TestQueueScriptsRefuseACommandThatSetsItsCPUShare checks that the queue scripts refuse, before they run it,
-// a command that sets GOMAXPROCS in its words, and one whose -p times GOMAXPROCS is over the job's share; and
-// that benchlock.sh rejects an empty owner tag.
-func TestQueueScriptsRefuseACommandThatSetsItsCPUShare(t *testing.T) {
+// TestRefuseDecidesFromTheWordsBeforeQueuing checks mg_refuse_env_words: a go command that names GOMAXPROCS
+// or -p is refused, whatever the load; a go command with -parallel, and any other program, such as mkdir -p,
+// passes unread.
+func TestRefuseDecidesFromTheWordsBeforeQueuing(t *testing.T) {
+	needTools(t)
+	cases := []struct {
+		name string
+		argv []string
+		pass bool
+	}{
+		{"mkdir -p passes", []string{"mkdir", "-p", "/x"}, true},
+		{"go test -parallel passes", []string{"go", "test", "-parallel", "8", "./x"}, true},
+		{"go test -p is refused", []string{"go", "test", "-p", "2", "./x"}, false},
+		{"go test -p=2 is refused", []string{"go", "test", "-p=2", "./x"}, false},
+		{"env GOMAXPROCS before go is refused", []string{"env", "GOMAXPROCS=4", "go", "test", "./x"}, false},
+		{"nice and env before go, GOMAXPROCS refused", []string{"nice", "-n", "15", "env", "GOMAXPROCS=4", "go", "test", "./x"}, false},
+		{"GOMAXPROCS assignment before go is refused", []string{"GOMAXPROCS=4", "go", "test", "./x"}, false},
+		{"a shell string is not inspected", []string{"zsh", "-f", "-c", "go test -p 2 ./x"}, true},
+	}
+	for _, c := range cases {
+		script := `source "$1"; shift; mg_refuse_env_words "$@" && echo passed`
+		args := append([]string{"-c", script, "bash", filepath.Join(moduleRoot, "hack", "memguard-lib.sh")}, c.argv...)
+		out, err := runIn(t, ".", inheritedEnv(), "bash", args...)
+		passed := err == nil && strings.Contains(out, "passed")
+		if passed != c.pass {
+			t.Errorf("%s: passed=%v (err %v): %s", c.name, passed, err, out)
+		}
+		if !c.pass && (err == nil || err.(*exec.ExitError).ExitCode() != 2) {
+			t.Errorf("%s: want exit 2, got %v", c.name, err)
+		}
+	}
+}
+
+// TestQueueScriptsRefuseBeforeQueuing checks that the queue scripts refuse a go command that names GOMAXPROCS
+// or -p with exit 2 and a reason, and that they run a command with other words, such as mkdir -p.
+func TestQueueScriptsRefuseBeforeQueuing(t *testing.T) {
 	needTools(t)
 	cases := []struct {
 		name   string
@@ -202,10 +234,10 @@ func TestQueueScriptsRefuseACommandThatSetsItsCPUShare(t *testing.T) {
 		args   []string
 		want   string
 	}{
-		{"testslot GOMAXPROCS word", "testslot.sh", []string{"env", "GOMAXPROCS=4", "bash", "-c", "true"}, "GOMAXPROCS"},
-		{"benchlock GOMAXPROCS word", "benchlock.sh", []string{"m", "env", "GOMAXPROCS=4", "bash", "-c", "true"}, "GOMAXPROCS"},
-		{"testslot -p over the share", "testslot.sh", []string{"bash", "-c", "true", "-p", "99"}, "CPU share"},
-		{"benchlock -p over the share", "benchlock.sh", []string{"m", "bash", "-c", "true", "-p", "99"}, "CPU share"},
+		{"testslot GOMAXPROCS word", "testslot.sh", []string{"env", "GOMAXPROCS=4", "go", "test"}, "GOMAXPROCS"},
+		{"benchlock GOMAXPROCS word", "benchlock.sh", []string{"m", "env", "GOMAXPROCS=4", "go", "test"}, "GOMAXPROCS"},
+		{"testslot go -p", "testslot.sh", []string{"go", "test", "-p", "2"}, "-p"},
+		{"benchlock go -p", "benchlock.sh", []string{"m", "go", "test", "-p", "2"}, "-p"},
 		{"benchlock empty owner tag", "benchlock.sh", []string{"", "bash", "-c", "true"}, "tag is empty"},
 	}
 	for _, c := range cases {
@@ -216,5 +248,18 @@ func TestQueueScriptsRefuseACommandThatSetsItsCPUShare(t *testing.T) {
 		if err == nil || !strings.Contains(out, c.want) {
 			t.Errorf("%s: want a refusal naming %q, got err=%v: %s", c.name, c.want, err, out)
 		}
+		if err != nil && err.(*exec.ExitError).ExitCode() != 2 {
+			t.Errorf("%s: want exit 2, got %v", c.name, err)
+		}
+	}
+	// mkdir -p is not a go command: the queue runs it.
+	state := t.TempDir()
+	dir := filepath.Join(t.TempDir(), "made", "deep")
+	env := append(scriptEnv(t, state), "TESTSLOT_N=1")
+	if out, err := runIn(t, ".", env, "bash", scriptPath(t, "testslot.sh"), "mkdir", "-p", dir); err != nil {
+		t.Fatalf("testslot.sh mkdir -p: %v: %s", err, out)
+	}
+	if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
+		t.Errorf("testslot.sh did not run mkdir -p: %v", err)
 	}
 }

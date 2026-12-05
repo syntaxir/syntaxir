@@ -78,31 +78,29 @@ mg_setup() {
   export SXIR_MEM_JOB=$mg_job
 }
 
-# mg_refuse_env_words ARGS...: a command may not set GOMAXPROCS in its words (env GOMAXPROCS=4 go test): the
-# job's wiring sets it from the share, and a word would override the share. Exits 2 before the job queues.
+# mg_refuse_env_words ARGS...: decided from the words alone, before the job queues, so that the same command
+# gets the same answer on an idle machine and a busy one. A go command that names GOMAXPROCS (as a word before
+# go, or env GOMAXPROCS=4 go test) or a -p flag (go test -p 2, -p=2) is refused with exit 2: the job's wiring
+# sets both from its CPU share, and a word would override it. Only the words of a go invocation are read: the
+# prefix of env, nice and NAME=value assignments before `go`; any other program (mkdir -p) passes unread. A
+# command that starts with a shell (zsh -f -c '...') passes one string and is not inspected.
 mg_refuse_env_words() {
   local w
   for w in "$@"; do
     case $w in
       GOMAXPROCS=*) echo "${0##*/}: the command sets $w: GOMAXPROCS is set from the job's CPU share (machine-load.md); remove it" >&2; exit 2 ;;
+      go) break ;;
+      env | nice | -* | [0-9]* | *=*) ;;
+      *) return 0 ;;
     esac
   done
-}
-
-# mg_check_parallel ARGS...: after the job's wiring, -p (or -parallel) N of the command must keep N times
-# GOMAXPROCS within the job's share (SXIR_CPU_BUDGET). A larger N would run more threads than it reserved.
-# It returns 1 with the reason on stderr; the caller gives its reservation back.
-mg_check_parallel() {
-  local w n= prev= gmp=${GOMAXPROCS:-1}
+  # Reached only when the words start a go command (the loop above broke at go).
+  local seen=0
   for w in "$@"; do
-    case $prev in -p | -parallel) n=$w ;; esac
-    case $w in -p=* | -parallel=*) n=${w#*=} ;; esac
-    prev=$w
-    if [ -n "$n" ]; then
-      case $n in '' | *[!0-9]* | 0) echo "${0##*/}: the command's -p or -parallel is not a positive integer: '$n'" >&2; return 1 ;; esac
-      [ $((n * gmp)) -le "${SXIR_CPU_BUDGET:-0}" ] || { echo "${0##*/}: the command's -p $n with GOMAXPROCS $gmp is over the job's CPU share of ${SXIR_CPU_BUDGET:-0} threads (machine-load.md); lower -p" >&2; return 1; }
-      n=
-    fi
+    [ "$seen" = 1 ] || { [ "$w" = go ] && seen=1; continue; }
+    case $w in
+      -p | -p=*) echo "${0##*/}: the command sets $w: the job's -p is set from its CPU share (machine-load.md); remove it" >&2; exit 2 ;;
+    esac
   done
 }
 

@@ -52,8 +52,8 @@
 # (hack/memguard.sh env) at its reservation: its test binaries and the rest of the job (under a watch) count in
 # the budget, SXIR_MEM_BUDGET_GB (default 32). A job that passes its reservation is stopped (the peak goes into
 # the history) and reruns alone, with the whole budget; a stop for the budget itself, or a rerun that fails,
-# exits 76 with the reason as the last line of its output. The command may not set GOMAXPROCS, and its -p
-# times GOMAXPROCS must stay within the share; the command runs at nice 10 (SXIR_CPU_NICE).
+# exits 76 with the reason as the last line of its output. A go command that names GOMAXPROCS or -p
+# is refused before it queues (mg_refuse_env_words); the command runs at nice 10 (SXIR_CPU_NICE).
 # State: $SXIR_AGENT_STATE/slots, testslot-stalls.log, window and runs/, and SXIR_MEM_DIR (default
 # $SXIR_AGENT_STATE/mem).
 set -euo pipefail
@@ -222,7 +222,6 @@ until claim_once; do
   [ -z "$term" ] || exit 143
 done
 mg_setup testslot
-mg_check_parallel "$@"
 # The job's reservation (or the outer one) goes to the command's environment, not to this shell.
 reserved=${outer_reserved:-$mg_job $$}
 # Job control gives the command a process group of its own as it is forked, so a signal sent to
