@@ -44,6 +44,7 @@ func TestEqualUnitsMultiByteMutants(t *testing.T) {
 		{"units.go", "ClassSkipLogical", "p.Units += p.unitsIn(start, p.Pos)", bytesIn, classTables},
 		{"units.go", "ClassesSkipLogical", "p.Units += p.unitsIn(start, p.Pos)", bytesIn, nil},
 		{"units.go", "skipTerminalL", "p.Units += p.unitsIn(start, p.Pos)", bytesIn, nil},
+		{"units.go", "skipTerminalL", "if ok {\n\t\t\tp.Units += p.unitsIn(start, p.Pos)", "if ok {\n\t\t\t" + bytesIn, nil},
 		{"units.go", "SkipRunUnits", "p.unitsIn(from, p.Pos)", "uint64(p.Pos - from)", nil},
 	}
 	for _, m := range lib {
