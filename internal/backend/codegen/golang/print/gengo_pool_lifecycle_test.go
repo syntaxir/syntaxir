@@ -115,7 +115,9 @@ func TestUntypedPoolRetention(t *testing.T) {
 		retry string
 		retryStart int32
 	}{
-		{"code points", CodePoints, strings.Repeat("é", (1<<20)+1), 1<<20 + 1, "ééb", 2},
+		// Over 4M code points: the decoded input and its offsets each exceed the 16 MiB that a
+		// parser keeps of its scratch, so the release drops them.
+		{"code points", CodePoints, strings.Repeat("é", (1<<22)+1), 1<<22 + 1, "ééb", 2},
 		{"bytes with invalid UTF-8", Bytes, strings.Repeat("é", 1<<19) + "\xff", 1<<20 + 1, "\xffb", 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

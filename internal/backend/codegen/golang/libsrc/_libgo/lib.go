@@ -850,38 +850,65 @@ func parseResolvedSpend(r *Rule, input string, o parseOptions) (n *sxirvalue.Nod
 // capture frames and slots are private scratch, and node text slices the input string.
 var ppool sync.Pool
 
-// release ends the parse's observation, clears the parser and returns it to ppool, keeping decoded
-// input, memo storage, capture scratch and construction stacks within their retention bounds.
+// release ends the parse's observation, clears the parser and returns it to ppool, keeping of its
+// memo storage, capture scratch, construction stacks and decoded input what fits the scratch budget
+// (keepBudget), in that order.
 func (p *Parser) release() {
 	p.Observation.release()
 	if !scratchPools {
 		return
 	}
-	m := &p.memo
-	discardMemo := cap(m.slots) > 1<<20 || len(m.chunks) > 1<<12 || cap(m.seen) > 1<<20
-	clear(m.slots)
-	for _, c := range m.chunks[:m.used] {
-		clear(c)
-	}
-	m.reset(1 << 20)
-	clear(p.KidStack[:cap(p.KidStack)])
-	clear(p.Trail[:cap(p.Trail)])
-	clear(p.saved[:cap(p.saved)])
+	b := newKeepBudget()
+	memo := p.memo.keep(&b)
 	frames := p.captureScratch
 	if nodeFrameScratch && (frames.frames != nil || frames.slots != nil) {
-		frames.reset()
+		frames.reset(&b)
 	}
+	kids := keepStack(&b, p.KidStack, ptrBytes)
+	trail := keepStack(&b, p.Trail, uint64(unsafe.Sizeof(undo{})))
+	saved := keepStack(&b, p.saved, ptrBytes)
 	in, offs := p.In[:0], p.offs[:0]
-	if cap(in) > 1<<20 { // do not keep the buffers of a large input for every later parse
-		in, offs = nil, nil
+	if !b.keep(uint64(cap(in))*uint64(unsafe.Sizeof(rune(0))) + uint64(cap(offs))*uint64(unsafe.Sizeof(int32(0)))) {
+		in, offs = nil, nil // no pointers, so nothing to clear
 	}
-	memo := memoTable{slots: m.slots[:0], chunks: m.chunks, firstCalls: m.firstCalls}
-	if discardMemo {
-		memo = memoTable{}
-	}
-	*p = Parser{In: in, offs: offs, exp: p.exp[:0], arena: p.arena[:0], KidStack: p.KidStack[:0],
-		Trail: p.Trail[:0], saved: p.saved[:0], memo: memo, captureScratch: frames}
+	*p = Parser{In: in, offs: offs, exp: p.exp[:0], arena: p.arena[:0], KidStack: kids,
+		Trail: trail, saved: saved, memo: memo, captureScratch: frames}
 	ppool.Put(p)
+}
+
+// keepStack returns the empty stack that the next parse starts with: s cleared over its capacity,
+// whose earlier elements a parse may have left there, if it fits the budget b with elements of size
+// bytes, and nil otherwise.
+func keepStack[T any](b *keepBudget, s []T, size uint64) []T {
+	if !b.keep(uint64(cap(s)) * size) {
+		return nil
+	}
+	clear(s[:cap(s)])
+	return s[:0]
+}
+
+// keep returns the empty table that the next parse starts with: the slots and the leading entry
+// chunks after their directory that fit the budget b, cleared only where this parse used them, and the record of first
+// calls within what remains (firstCalls.reset). What does not fit is dropped uncleared.
+func (m *memoTable) keep(b *keepBudget) memoTable {
+	slots := m.slots
+	if b.keep(uint64(cap(slots)) * ptrBytes) {
+		clear(slots) // the positions this parse reached; the rest is clear already
+		slots = slots[:0]
+	} else {
+		slots = nil
+	}
+	var chunks [][]memoEntry
+	if b.keep(uint64(cap(m.chunks)) * uint64(unsafe.Sizeof(chunks))) {
+		k := b.chunks(len(m.chunks), memoChunkEntries*memoEntryBytes)
+		for _, c := range m.chunks[:min(k, m.used)] {
+			clear(c) // the chunks past used were cleared when an earlier parse released them
+		}
+		clear(m.chunks[k:])
+		chunks = m.chunks[:k]
+	}
+	m.firstCalls.reset(b)
+	return memoTable{slots: slots, chunks: chunks, firstCalls: m.firstCalls}
 }
 
 // --- Parser state ---
@@ -1517,6 +1544,9 @@ func (p *Parser) keyValues(slots []int) []any {
 	return vals
 }
 
+// memoChunkEntries is the number of entries of a chunk of the memo table.
+const memoChunkEntries = 256
+
 func (t *memoTable) alloc() *memoEntry {
 	if e := t.free; e != nil {
 		t.free, e.next = e.next, nil
@@ -1526,7 +1556,7 @@ func (t *memoTable) alloc() *memoEntry {
 		if t.used < len(t.chunks) {
 			t.slab = t.chunks[t.used]
 		} else {
-			t.slab = make([]memoEntry, 256)
+			t.slab = make([]memoEntry, memoChunkEntries)
 			t.chunks = append(t.chunks, t.slab)
 		}
 		t.used++
@@ -1761,8 +1791,6 @@ type frameScratch struct {
 	large uint64
 }
 
-const frameScratchLimit = 1 << 20 // native words of complete reusable backing
-
 func (a *frameScratch) alloc(n int) *CaptureFrame {
 	if n > ptrChunk/4 {
 		// Large individual scopes are exact allocations, never pooled.
@@ -1787,29 +1815,30 @@ func (a *frameScratch) alloc(n int) *CaptureFrame {
 	return f
 }
 
-// reset clears the complete pointer-bearing backing before reuse or discard.
-// Count three native words per frame slice header and nine for the arena state,
-// plus whole chunks and directory capacity, including their unused elements.
-func (a *frameScratch) reset() {
-	for _, chunk := range a.frames {
-		clear(chunk[:])
+// reset empties the scratch for the next parse. It keeps the leading chunks of frames and of slots
+// that fit the budget b after their directories, decided before any clearing (keepBudget), and clears
+// of them only those the parse reached (a stream's rewind clears what it gives back); the other
+// chunks are dropped uncleared. The frames allocated on their own are never kept.
+func (a *frameScratch) reset(b *keepBudget) {
+	usedFrames, usedSlots := 0, 0
+	if a.frameN > 0 {
+		usedFrames, usedSlots = (a.frameN+nodeChunk-1)/nodeChunk, min(a.slotCI+1, len(a.slots))
 	}
-	for _, chunk := range a.slots {
-		clear(chunk[:])
-	}
-	clear(a.frames[len(a.frames):cap(a.frames)])
-	clear(a.slots[len(a.slots):cap(a.slots)])
-	if len(a.frames) > frameScratchLimit/(3*nodeChunk) || len(a.slots) > frameScratchLimit/ptrChunk ||
-		cap(a.frames) > frameScratchLimit || cap(a.slots) > frameScratchLimit {
+	if !b.keep(uint64(cap(a.frames)+cap(a.slots)) * ptrBytes) {
 		*a = frameScratch{}
 		return
 	}
-	words := 9 + 3*nodeChunk*len(a.frames) + ptrChunk*len(a.slots) + cap(a.frames) + cap(a.slots)
-	if words > frameScratchLimit {
-		*a = frameScratch{}
-		return
+	kf := b.chunks(len(a.frames), nodeChunk*frameBytes)
+	ks := b.chunks(len(a.slots), ptrChunk*ptrBytes)
+	for _, c := range a.frames[:min(kf, usedFrames)] {
+		clear(c[:])
 	}
-	a.frameN, a.slotCI, a.slotOff, a.large = 0, 0, 0, 0
+	for _, c := range a.slots[:min(ks, usedSlots)] {
+		clear(c[:])
+	}
+	clear(a.frames[kf:cap(a.frames)])
+	clear(a.slots[ks:cap(a.slots)])
+	*a = frameScratch{frames: a.frames[:kf], slots: a.slots[:ks]}
 }
 
 type undo struct {

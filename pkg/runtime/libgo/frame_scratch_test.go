@@ -57,7 +57,7 @@ func TestNodeFrameScratchChunkStability(t *testing.T) {
 	if D(first.Vals[0]).Text != "first" || len(p.captureScratch.frames) != 4 || len(p.captureScratch.slots) < 2 {
 		t.Fatal("growing directories invalidated live frames")
 	}
-	p.captureScratch.reset()
+	p.captureScratch.reset(fullKeep())
 	if got := p.NewFrame(7); got != first || got.Vals[0] != nil {
 		t.Fatal("reset did not reuse a cleared frame")
 	}
@@ -99,41 +99,41 @@ func TestNodeFrameScratchReleaseOwnership(t *testing.T) {
 	// Use the arena directly: release returned p to its pool.
 	a := p.captureScratch
 	a.alloc(2).Vals[0] = nodeOfData(&Data{Text: "replacement"})
-	defer a.reset()
+	defer a.reset(fullKeep())
 	after, err := json.Marshal(result)
 	if err != nil || string(before) != string(after) || D(captured).Text != "é" {
 		t.Fatal("scratch reuse changed a retained Node")
 	}
 }
 
-func TestNodeFrameScratchCompleteBackingBound(t *testing.T) {
+// The scratch keeps the leading chunks that fit the keep budget after its directories, clearing them
+// where the parse used them, and drops the others uncleared; directories over the budget drop it all.
+func TestNodeFrameScratchKeepBudget(t *testing.T) {
 	needsFrameScratch(t)
-	for _, extra := range []int{0, 1} {
-		frameChunk, slotChunk := new([nodeChunk]CaptureFrame), new([ptrChunk]*sxirvalue.Node)
-		f := make([]*[nodeChunk]CaptureFrame, 1)
-		f[0] = frameChunk
-		// The combined complete backing is exactly at or one word above the cap.
-		s := make([]*[ptrChunk]*sxirvalue.Node, 1, frameScratchLimit-9-3*nodeChunk-ptrChunk-cap(f)+extra)
-		s[0] = slotChunk
-		a := frameScratch{frames: f, slots: s, frameN: 1, slotOff: 1}
-		frameChunk[0].Vals = slotChunk[:1]
-		slotChunk[0] = nodeOfData(&Data{Text: "old"})
-		a.reset()
-		if frameChunk[0].Vals != nil || slotChunk[0] != nil {
-			t.Fatal("discard or reuse retained old values")
-		}
-		if extra == 0 && (len(a.frames) != 1 || len(a.slots) != 1) {
-			t.Fatal("scratch at its combined budget was discarded")
-		}
-		if extra == 1 && (a.frames != nil || a.slots != nil) {
-			t.Fatal("scratch above its combined budget was retained")
-		}
+	frameChunk := new([nodeChunk]CaptureFrame)
+	// The chunks are held apart from the directories, whose dropped entries reset clears.
+	kept, dropped := new([ptrChunk]*sxirvalue.Node), new([ptrChunk]*sxirvalue.Node)
+	a := frameScratch{frames: []*[nodeChunk]CaptureFrame{frameChunk}, slots: []*[ptrChunk]*sxirvalue.Node{kept, dropped}, frameN: 1, slotCI: 1, slotOff: 1}
+	frameChunk[0].Vals = dropped[:1]
+	kept[0] = nodeOfData(&Data{Text: "old"})
+	dropped[0] = nodeOfData(&Data{Text: "dropped"})
+	// Room for the directories, the frame chunk and one slot chunk.
+	b := keepBudget{left: uint64(cap(a.frames)+cap(a.slots))*ptrBytes + nodeChunk*frameBytes + ptrChunk*ptrBytes}
+	a.reset(&b)
+	if len(a.frames) != 1 || len(a.slots) != 1 || b.left != 0 {
+		t.Fatalf("kept %d frame and %d slot chunks with %d bytes left, not what fits", len(a.frames), len(a.slots), b.left)
+	}
+	if frameChunk[0].Vals != nil || kept[0] != nil {
+		t.Fatal("a kept chunk that the parse used was not cleared")
+	}
+	if dropped[0] == nil {
+		t.Fatal("a dropped chunk was cleared")
 	}
 	for _, a := range []frameScratch{
-		{frames: make([]*[nodeChunk]CaptureFrame, 0, frameScratchLimit+1)},
-		{slots: make([]*[ptrChunk]*sxirvalue.Node, 0, frameScratchLimit+1)},
+		{frames: make([]*[nodeChunk]CaptureFrame, 0, scratchKeepBytes/ptrBytes+1)},
+		{slots: make([]*[ptrChunk]*sxirvalue.Node, 0, scratchKeepBytes/ptrBytes+1)},
 	} {
-		a.reset()
+		a.reset(fullKeep())
 		if a.frames != nil || a.slots != nil {
 			t.Fatal("oversized unused directory retained")
 		}

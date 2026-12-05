@@ -59,7 +59,7 @@ func TestAdaptiveMemoCounters(t *testing.T) {
 			if !p.FirstCall(r) || p.FirstCall(r) || p.memo.calls[0].eager {
 				t.Fatal("fresh then repeated calls became eager after rescaling")
 			}
-			p.memo.reset(1 << 20)
+			p.memo.reset(fullKeep())
 			p.memo.stride, p.memo.sparse = 1, mode == "sparse"
 			if !p.FirstCall(r) || p.memo.calls[0].eager {
 				t.Fatal("reset retained adaptive state or seen bits")

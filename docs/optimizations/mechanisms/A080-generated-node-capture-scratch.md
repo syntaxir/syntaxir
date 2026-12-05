@@ -18,11 +18,13 @@ arenas reduce repeated scratch allocation.
 ## Mechanism and Invariants
 
 Frame and slot arenas are stable and append-only during a parse; individual
-frames are never recycled at ordinary rule return. Recycle clears backing
-storage, directory tails and undo/saved references. Reusable backing has a
-combined bound of `1<<20` native words; unusually large scopes use exact
-unretained allocations. Published Nodes remain in independent result slabs. The
-limit bounds retained reusable scratch, not peak parsing memory.
+frames are never recycled at ordinary rule return. At the end of a parse the
+arenas keep their leading chunks within the parser's scratch keep budget
+([A160](A160-whole-input-scratch-pooling.md)), clear only the kept chunks that
+the parse used, and drop the others uncleared; undo and saved references are
+cleared. Unusually large scopes use exact unretained allocations. Published Nodes
+remain in independent result slabs. The budget bounds retained reusable scratch,
+not peak parsing memory.
 
 ## Scope
 
