@@ -44,7 +44,7 @@ func TestGenOptimize(t *testing.T) {
 		want string
 	}{
 		{[]string{"-optimize", "nosuch"}, `-optimize: unknown optimization profile "nosuch" (valid: speed, memory, size)`},
-		{[]string{"-no-opt", "nosuch"}, `-no-opt: unknown optimization "nosuch" (valid: direct-left-calls, empty-scopes, operator-terminals, plain-calls, dispatch, guards, outline, scans, trivia-guards,`},
+		{[]string{"-no-opt", "nosuch"}, `-no-opt: unknown optimization "nosuch" (valid: direct-left-calls, empty-scopes, operator-terminals, plain-calls, dispatch, guards, outline, reader-commits, scans, trivia-guards,`},
 		{[]string{"-no-opt", "guards,nosuch"}, `unknown optimization "nosuch"`},
 		{[]string{"-print-after", "nosuch"}, `-print-after: unknown pass or step "nosuch" to print after (valid: elaborate, guards, scans, trivia-guards, actionlower, text-dispatch, field-compare, go-struct-call, go-list-fields, go-in-place, action-finish, dispatch, outline, plan, flowlower, terminals,`},
 	} {
@@ -178,7 +178,7 @@ func TestGenOpt(t *testing.T) {
 		args []string
 		want string
 	}{
-		{[]string{"-opt", "nosuch"}, `-opt: unknown optimization "nosuch" (valid: direct-left-calls, empty-scopes, operator-terminals, plain-calls, dispatch, guards, outline, scans, trivia-guards,`},
+		{[]string{"-opt", "nosuch"}, `-opt: unknown optimization "nosuch" (valid: direct-left-calls, empty-scopes, operator-terminals, plain-calls, dispatch, guards, outline, reader-commits, scans, trivia-guards,`},
 		{[]string{"-opt", "guards,nosuch=2"}, `-opt: unknown optimization "nosuch"`},
 		{[]string{"-opt", "class-tables=x"}, `-opt:`},
 		{[]string{"-opt", "guards=2"}, `-opt: optimization guards does not take the value 2`},

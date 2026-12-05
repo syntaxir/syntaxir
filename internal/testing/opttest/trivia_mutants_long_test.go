@@ -74,8 +74,8 @@ func TestTriviaGuardMutantsFail(t *testing.T) {
 				{"expectations at the position", []triviaEdit{
 					{"emit(primDo(flow.OpExpect, prim.Expectation{Exp: scan.Exp}, code.R(prim.Pos)))", "emit(primDo(flow.OpExpect, prim.Expectation{Exp: scan.Exp}, code.L(start)))"},
 					{"prim.Expectation{Exp: g.Terms[i].Exp}, code.R(prim.Pos)))", "prim.Expectation{Exp: g.Terms[i].Exp}, code.L(start)))"}}},
-				{"units of the calls only", []triviaEdit{{"code.Add(code.Int(int64(g.Calls)), code.Bin(\"-\", code.R(prim.Pos), code.L(start)))", "code.Int(int64(g.Calls))"}}},
-				{"one unit too many", []triviaEdit{{"code.Add(code.Int(int64(g.Calls)), code.Bin(\"-\", code.R(prim.Pos), code.L(start)))", "code.Add(code.Int(int64(g.Calls)+1), code.Bin(\"-\", code.R(prim.Pos), code.L(start)))"}}},
+				{"units of the calls only", []triviaEdit{{"emit(primDo(flow.OpSkipUnits, nil, code.Int(int64(g.Calls)), code.L(start)))", "emit(primDo(flow.OpSkipUnits, nil, code.Int(int64(g.Calls)), code.R(prim.Pos)))"}}},
+				{"one unit too many", []triviaEdit{{"emit(primDo(flow.OpSkipUnits, nil, code.Int(int64(g.Calls)), code.L(start)))", "emit(primDo(flow.OpSkipUnits, nil, code.Int(int64(g.Calls)+1), code.L(start)))"}}},
 				{"literal terms compared exactly", []triviaEdit{{"\t\tt := g.Terms[i]\n\t\tvar fails code.Expr\n", "\t\tt := g.Terms[i]\n\t\tt.Fold = false\n\t\tvar fails code.Expr\n"}}},
 				{"the first term alone", []triviaEdit{{"\t\temit(&code.If{Cond: code.Not(fails), Then: back()})\n", "\t\tif i == 0 {\n\t\t\temit(&code.If{Cond: code.Not(fails), Then: back()})\n\t\t}\n"}}},
 				{"the scan site ignored", []triviaEdit{{"\tif count != \"\" {\n\t\t// A run of a scan site", "\tif false && count != \"\" {\n\t\t// A run of a scan site"}}},

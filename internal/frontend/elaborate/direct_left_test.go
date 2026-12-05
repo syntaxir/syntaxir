@@ -21,6 +21,7 @@ func TestDecideSteps(t *testing.T) {
 		"ignorecase trivia terminal":        nil,
 		"long trivia chain":                 nil,
 		"trivia at a hot scan site":         nil,
+		"multi-byte input":                  nil,
 		"trivia beside lookaheads":          nil,
 		"trivia beside negative lookaheads": nil,
 		"trivia in the alternative":         nil,
