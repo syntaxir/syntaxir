@@ -260,7 +260,7 @@ func TSEdits(t testing.TB, edits [][2]string) (mutate func(string) string, check
 }
 
 var (
-	goUnitsLine = regexp.MustCompile(`(?s)^(.*) units: (\d+)/(\d+)$`)
+	goUnitsLine = regexp.MustCompile(`(?s)^(.*) units: (\d+)/(\d+) recognize units: (\d+)$`)
 	tsUnitsLine = regexp.MustCompile(`^(\d+)/(\d+|-)$`)
 )
 
