@@ -3168,7 +3168,7 @@ differently has a defect, not a permitted variation.
 `Memory` bounds the storage a parse takes into use, in bytes. The count is
 the element count of each buffer the parser takes into use times the size of
 its element type, and for a map the size of its keys and values: node, list,
-field and capture chunks, memo entries, slots, first-call sets and hash
+field and capture chunks or a stack of capture frames, memo entries, slots, first-call sets and hash
 indexes, typed values, the decoded input and its line table, a stream's
 buffers, the working stacks by their capacity, the records of left recursion,
 context memoization, skipped runs, missing-token insertion and Document
@@ -3179,7 +3179,10 @@ grammar and other state shared by every parse of it; values handed to the
 caller, such as the elements a stream delivers, after they are handed over;
 trace and observation output, which goes to the caller's sink; and what the
 allocator adds beyond the logical size, such as size-class rounding and map
-overhead. Storage abandoned by backtracking is not returned; a stream
+overhead. Storage abandoned by backtracking is not returned. A parser that
+keeps its capture frames on a stack, to which each call gives back the frames
+it took when it ends, counts that stack by its capacity, as the other working
+stacks: the frames it reuses are counted once. A stream
 returns the storage of the elements it has delivered, so the count of a stream
 bounds its window, not its length. Recovered errors are the exception: a stream
 retains them for its result unless a diagnostic limit keeps only the latest
