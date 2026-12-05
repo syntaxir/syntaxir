@@ -684,3 +684,63 @@ func TestWatchStopsTheJobOfAGoneWrapper(t *testing.T) {
 		t.Fatalf("watch: status %d after %v, output %q, report %q", r.status, r.took, r.out, why)
 	}
 }
+
+// A binary that passes the job's reservation (SXIR_MEM_CAP_GB) is stopped although the machine's
+// budget holds it: the stop names the reservation, so that a wrapper can run its job alone.
+func TestExecStopsABinaryOverItsReservation(t *testing.T) {
+	dir := t.TempDir()
+	r := execHog(t, dir, "1", 512, "SXIR_MEM_CAP_GB=0.25")
+	if r.status != 1 || !strings.Contains(r.out, "memory reservation exceeded") || strings.Contains(r.out, "memory budget exceeded") {
+		t.Fatalf("status %d, want 1 with the reservation reason:\n%s", r.status, r.out)
+	}
+	ev, _ := os.ReadFile(filepath.Join(dir, "events.log"))
+	if !strings.Contains(string(ev), "memory reservation exceeded") {
+		t.Errorf("events.log: %q", ev)
+	}
+}
+
+// Within its reservation a binary runs to its end, and GOMEMLIMIT is the reservation's share.
+func TestExecRunsWithinItsReservation(t *testing.T) {
+	r := execHog(t, t.TempDir(), "1", 64, "SXIR_MEM_CAP_GB=0.25", "SXIR_MEM_PROCS=2")
+	if r.status != 0 {
+		t.Fatalf("status %d, want 0:\n%s", r.status, r.out)
+	}
+	if !strings.Contains(r.out, "GOMEMLIMIT=134217728") {
+		t.Errorf("GOMEMLIMIT is not the reservation's share (128 MiB of 0.25 GB over 2 binaries):\n%s", r.out)
+	}
+}
+
+// The watch stops a job whose processes pass its reservation, when the machine has room, with the
+// reservation as the reason.
+func TestWatchStopsTheJobOverItsReservation(t *testing.T) {
+	dir := t.TempDir()
+	self, _ := os.Executable()
+	job := exec.Command("sh", "-c", `"$0" & "$0"; wait`, self)
+	job.Env = append(os.Environ(), "MEMGUARD_TEST_HOG=256", "MEMGUARD_TEST_HOLD=30s")
+	job.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	if err := job.Start(); err != nil {
+		t.Fatal(err)
+	}
+	report := filepath.Join(dir, "report")
+	w := memguard(t, dir, "4", []string{"SXIR_MEM_CAP_GB=0.25"}, "watch", strconv.Itoa(job.Process.Pid), report, strconv.Itoa(os.Getpid()))
+	var out bytes.Buffer
+	w.Stdout, w.Stderr = &out, &out
+	begin := time.Now()
+	if err := w.Start(); err != nil {
+		t.Fatal(err)
+	}
+	finish(t, w, &out, begin)
+	job.Wait()
+	why, _ := os.ReadFile(report)
+	if !strings.Contains(string(why), "memory reservation exceeded") {
+		t.Fatalf("watch report %q, want the reservation reason", why)
+	}
+}
+
+// A reservation above the budget is refused: the guard never runs a job with more than the machine has.
+func TestExecRefusesAReservationAboveTheBudget(t *testing.T) {
+	r := execHog(t, t.TempDir(), "1", 8, "SXIR_MEM_CAP_GB=2")
+	if r.status != 125 || !strings.Contains(r.out, "SXIR_MEM_CAP_GB") {
+		t.Fatalf("status %d, want 125 naming SXIR_MEM_CAP_GB:\n%s", r.status, r.out)
+	}
+}

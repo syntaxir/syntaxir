@@ -56,18 +56,20 @@
 # a Mac, probe=none) runs unchecked, without a lead: benchlock-power.log notes it, and its readings
 # are kept. Shared jobs measure no time and are not checked.
 #
-# Memory (hack/memguard-lib.sh, machine-load.md): the command runs with memguard wired in
-# (hack/memguard.sh env), so its test binaries and the rest of the job (under a watch) count in the
-# machine's memory budget, SXIR_MEM_BUDGET_GB (default 32), and are stopped when they push it over. An
-# exclusive job is guarded and counted without the GOMEMLIMIT that memguard sets for the others, so that
-# a timed run measures the product's own GC, and its guards poll less often. Every job, exclusive ones
-# included, keeps -p times GOMAXPROCS within the CPU budget (SXIR_CPU_BUDGET, default the CPUs less 4;
-# an exclusive job runs -p 1 with GOMAXPROCS at the budget) and runs its command at nice 10
-# (SXIR_CPU_NICE). Once admitted (and past the power lead), a heavy job (the
-# default; SXIR_MEM_CLASS=light for a targeted run of a few tests) waits for the memory lease, its
-# record in state=memwait: one heavy job on the machine at a time, whatever its class, so two shared
-# gates never run together. benchstop.sh stops a job that waits there as it stops a queued one. When
-# memory stopped the job, the reason is the last line of its output and the exit status is 76.
+# Memory (hack/memguard-lib.sh, machine-load.md): the command runs with memguard wired in (hack/memguard.sh
+# env), so its test binaries and the rest of the job (under a watch) count in the machine's memory budget,
+# SXIR_MEM_BUDGET_GB (default 32). Admission takes a reservation with the queue slot or lock: the peak that
+# the command reached before (its history, keyed by mg_key), with a margin, or the whole budget when it has
+# no history (a light run, SXIR_MEM_CLASS=light, reserves SXIR_MEM_LIGHT_GB). Shared jobs run together while
+# their reservations fit; an exclusive (timed) job needs the whole budget, so it runs alone. A job whose
+# reservation fits none of that waits holding nothing, and takes the barrier when it is first in line, so
+# that no later job starves it. The reservation is the command's memory cap: when the command passes it, its
+# peak goes to the history and the job reruns alone (SXIR_MEM_ALONE=1), with the whole budget. An exclusive
+# job is guarded and counted without the GOMEMLIMIT that memguard sets for the others, so that a timed run
+# measures the product's own GC, and its guards poll less often. Every job, exclusive ones included, keeps
+# -p times GOMAXPROCS within its CPU share of SXIR_CPU_BUDGET (default the CPUs less 4; an exclusive job runs
+# -p 1 with GOMAXPROCS at the budget) and runs its command at nice 10 (SXIR_CPU_NICE). When memory stopped
+# the job for good, the reason is the last line of its output and the exit status is 76.
 #
 # Deadlock freedom: every waiter is ranked by the key (start, seq). seq is a counter handed out
 # under flock, so no two waiters share a key and exactly one live waiter is first; all waiters
@@ -78,7 +80,11 @@
 set -euo pipefail
 # shellcheck source=lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+args0=("$@")
 [ $# -ge 2 ] || { echo "usage: [BENCHLOCK_CLASS=shared] benchlock.sh <owner-tag> <command...>" >&2; exit 2; }
+# SXIR_MEM_ALONE=1 is set by a rerun of this job alone (below): its reservation is the whole budget. It is
+# read before it is unset, so that the rerun check at the end sees it.
+alone0=${SXIR_MEM_ALONE:-}
 D=$sxir_state
 L=$D/benchlock
 S=$L/shared
@@ -93,6 +99,9 @@ if [ "$class" = exclusive ] && [ -n "${SXIR_IN_TESTSLOT:-}" ]; then
 fi
 k=$(sxir_shared_slots)
 tag=$1; shift
+[ -n "$tag" ] || { echo "benchlock.sh: the owner tag is empty; name the job (the usage is benchlock.sh <owner-tag> <command...>)" >&2; exit 2; }
+mg_tag=$tag
+mg_refuse_env_words "$@" || exit 2
 P=$D/power
 plog=$D/benchlock-power.log
 ppoll=${BENCHLOCK_POWER_POLL:-30}
@@ -114,7 +123,15 @@ power_ok() {
   esac
 }
 command -v perl >/dev/null 2>&1 || { echo "benchlock.sh: perl is required for the ticket and is not installed" >&2; exit 127; }
-if [ "$class" = exclusive ]; then mg_setup "$tag" timed; else mg_setup "$tag"; fi
+# The memory reservation is planned before the queue: an exclusive run needs the whole budget (it runs
+# alone); a shared run reserves its command's history (mg_class is alone on a rerun, SXIR_MEM_ALONE=1).
+# The wiring (mg_setup) waits for the admission, which gives the job its CPU share.
+if [ "$class" = exclusive ]; then
+  mg_plan "$(mg_key "$@")" exclusive
+else
+  mg_plan "$(mg_key "$@")" "$(mg_class)"
+fi
+unset SXIR_MEM_ALONE
 if [ "$class" = exclusive ]; then
   floor=$(sxir_power_floor)
   case $ppoll in '' | *[!0-9]* | 0) echo "benchlock.sh: BENCHLOCK_POWER_POLL must be a positive number of seconds, not '$ppoll'" >&2; exit 2 ;; esac
@@ -193,7 +210,9 @@ admit() {
   scan
   if [ "$class" = exclusive ]; then
     [ "$(sxir_slots_held)" = 0 ] || return 1
-    { [ "$ahead" = 0 ] || [ "$stalled" = 1 ]; } && mkdir "$L" 2>/dev/null || return 1
+    { [ "$ahead" = 0 ] || [ "$stalled" = 1 ]; } || return 1
+    mkdir "$L" 2>/dev/null || return 1
+    if ! mem_admit; then rmdir "$L"; return 1; fi
     echo "$tag $$" > "$L/owner"
     return 0
   fi
@@ -202,14 +221,19 @@ admit() {
     { { [ "$ahead_x" = 0 ] && [ "$ahead" -lt "$k" ]; } || [ "$stalled" = 1 ]; } || return 1
     mkdir "$L" 2>/dev/null || return 1
     mkdir "$S" || { rmdir "$L"; return 1; }
+    if ! mem_admit; then rmdir "$S"; rmdir "$L"; return 1; fi
   elif [ -d "$S" ] && [ ! -f "$L/owner" ]; then
     h=$(find "$S" -mindepth 1 -maxdepth 1 -type f | wc -l)
     [ "$ahead_x" = 0 ] && [ $((ahead + h)) -lt "$k" ] || return 1
+    mem_admit || return 1
   else
     return 1
   fi
   echo "$tag $$ $(sxir_lstart $$)" > "$S/$tag.$$"
 }
+# mem_admit takes this job's memory reservation (memguard-lib.sh mg_res_try) as the queue admits it, so
+# that a waiting job holds nothing. A job inside a reserved job (SXIR_MEM_RESERVED) keeps the outer one.
+mem_admit() { [ -n "${SXIR_MEM_RESERVED:-}" ] || mg_res_try; }
 # release frees this job's hold; the last shared holder removes benchlock/. A stray file in
 # benchlock/ keeps it from going: release reports that on stderr and in benchlock-stalls.log, which
 # queue-status.sh shows, and returns 1. It never changes the command's exit status.
@@ -228,6 +252,9 @@ release() {
   printf '%s\n' "$msg" >> "$D/benchlock-stalls.log"
   return 1
 }
+# A waiter holds nothing; benchstop.sh stops it with TERM, and the EXIT trap gives back its barrier.
+trap 'mg_res_release' EXIT
+trap 'exit 143' TERM INT HUP
 free=0
 # The lock counts as free for the stall backstop only when nothing legitimate holds this job back:
 # not the lock, not the test slots an exclusive job waits for (its own, or the first exclusive job's
@@ -273,19 +300,6 @@ if [ "$class" = exclusive ] && [ "$plead" -gt 0 ]; then
       ;;
   esac
 fi
-# The memory lease, taken last: its holder waits for nothing else.
-if mg_lease_needed; then
-  printf '%s\n' "${recline/state=queued/state=memwait}" > "$rec"
-  trap 'mg_lease_release; rm -f "$rec"; with_flock release || true; exit 143' TERM INT HUP
-  mg_lease_ticket
-  said=
-  until mg_lease_try; do
-    if [ -z "$said" ]; then echo "benchlock.sh: $tag waits for the memory lease (one heavy job at a time), held by ${mg_lease_holder:-a waiter ahead}" >&2; said=1; fi
-    sleep 1
-  done
-  trap - TERM INT HUP
-  export SXIR_MEM_LEASE="$mg_job $$"
-fi
 term=
 child=
 sampler=
@@ -297,13 +311,17 @@ stop_sampler() {
   wait "$sampler" 2>/dev/null || true
   sampler=
 }
-trap 'stop_sampler; mg_lease_release' EXIT
+trap 'stop_sampler; mg_res_release' EXIT
 # shellcheck disable=SC2329  # runs from the trap
 on_term() {
   term=1
   if [ -n "$child" ]; then kill -TERM -- "-$child" 2>/dev/null || true; fi
 }
 trap on_term TERM INT HUP
+# The job is admitted: its wiring takes the share that its reservation got (SXIR_CPU_BUDGET), and the command's
+# -p must stay within it. A command that does not fit its share gives the lock back and is refused.
+if [ "$class" = exclusive ]; then mg_setup "$tag" timed; else mg_setup "$tag"; fi
+mg_check_parallel "$@" || { rm -f "$rec"; with_flock release || true; exit 2; }
 if [ "$class" = exclusive ]; then
   export SXIR_BENCHLOCK="$tag $$"
   mkdir -p "$P"
@@ -328,8 +346,10 @@ if [ "$class" = exclusive ]; then
 else
   unset SXIR_BENCHLOCK SXIR_POWER_LOG SXIR_POWER_START
 fi
+# The command gets this job's reservation (SXIR_MEM_RESERVED): a job it starts keeps it rather than reserving again.
+reserved=${SXIR_MEM_RESERVED:-$mg_job $$}
 set -m
-nice -n "$mg_nice" "$@" < /dev/null &
+SXIR_MEM_RESERVED="$reserved" nice -n "$mg_nice" "$@" < /dev/null &
 child=$!
 set +m
 printf '%s\n' "state=running seq=$seq class=$class tag=$tag wrapper=$$ pgid=$child cwd=$PWD start=$(date +%FT%T) cmd=$*" > "$rec"
@@ -360,9 +380,15 @@ done
 if [ "$reaped" = 0 ]; then wait "$child" && rc=0 || rc=$?; fi
 mg_finish "$rc"
 rc=$mg_rc
-mg_lease_release
+mg_res_release
 rm -f "$rec"
 with_flock release || true
+if [ "$class" = shared ] && [ "$mg_reserve_stop" = 1 ] && [ -z "$alone0" ] && [ -z "$term" ] && [ -z "${SXIR_MEM_RESERVED:-}" ]; then
+  # The command passed its reservation: its peak is in the history now. It reruns alone with the whole
+  # budget, as a new queue entry of this script (SXIR_MEM_ALONE=1), and the rerun's status is the job's.
+  echo "benchlock.sh: $tag passed its reservation of $mg_cap_gb GB and was stopped (its peak is in the history): it reruns alone, with the whole budget" >&2
+  SXIR_MEM_ALONE=1 exec "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/benchlock.sh" "${args0[@]}"
+fi
 if [ "$class" = exclusive ]; then
   stop_sampler
   printf '%s %s\n' "$(date +%FT%T)" "$(sxir_power)" >> "$powerlog"

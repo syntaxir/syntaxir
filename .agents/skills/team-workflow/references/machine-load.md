@@ -9,7 +9,7 @@ into four classes, and every queued job and every gate run within the memory bud
 | Run | How |
 |:--|:--|
 | Docs, spec, site and skill checks (`cd site && go test -count=1 ./...`, the site build and check), `go vet`, deterministic count or charge probes that measure no time | Directly, throttled: `nice -n 15 env GOMAXPROCS=4 ...`. Never queue them. |
-| Targeted package tests while developing | Throttled through the test slots: `SXIR_MEM_CLASS=light .agents/scripts/testslot.sh nice -n 15 env GOMAXPROCS=4 go test -p 2 -run '<tests>' -short <pkgs>` (light skips the memory lease, so a long gate that holds it does not hold the run back; a run of whole packages stays heavy) |
+| Targeted package tests while developing | Throttled through the test slots: `SXIR_MEM_CLASS=light .agents/scripts/testslot.sh go test -run '<tests>' -short <pkgs>`. The wrapper sets `-p` and `GOMAXPROCS` from the job's CPU share, so the command names neither (a command that sets `GOMAXPROCS`, or a `-p` above its share, is refused). Light reserves `SXIR_MEM_LIGHT_GB` (default 4 GiB) and runs beside the other jobs that fit; a heavy run reserves the whole budget unless its command has a history, so it runs alone then |
 | Whole packages of the large test suites (engine, codegen and complexity tests), the root suite, `-tags sxir_long`, `go generate ./internal/backend/... ./internal/runtime/state/sharedsrc ./bench ./internal/frontend/parser ./spec/language/... ./internal/optcatalog`, `hack/test-alpha-parsers.sh`, `hack/test-reference-tags.sh`, the engine and full gates, and any other heavy run that measures no time | Only through the queue, in its shared class: `BENCHLOCK_CLASS=shared .agents/scripts/benchlock.sh <tag> zsh -f -c 'cd <worktree> && ...'` (`run-gate.sh` and `alpha-check.sh` do this) |
 | Benchmarks, A/B runs, profiles and any other timed run | Only in a measurement window that the leader declares with the owner, through the queue, exclusive (the default): `.agents/scripts/benchlock.sh <tag> zsh -f -c 'cd <worktree> && ...'` |
 
@@ -35,7 +35,7 @@ scripts enforce the budget themselves with `hack/memguard.sh`, `hack/memguard-li
 includes compressed memory: plain RSS misses it, and it was what grew.
 
 - One ledger for the machine. Every guarded test binary and every job writes what it measures to
-  one ledger under `SXIR_MEM_DIR` (default `$SXIR_AGENT_STATE/mem`; the lease, the reports and
+  one ledger under `SXIR_MEM_DIR` (default `$SXIR_AGENT_STATE/mem`; the reservations, the reports and
   `events.log` live there too), each byte counted once: a test binary's entry counts the binary
   and its children (node, tsc), at least a reserve of an eighth of the budget (at most 1 GiB)
   while it is small, and a job's entry counts the rest of the job: the go command, compilers,
@@ -80,53 +80,50 @@ includes compressed memory: plain RSS misses it, and it was what grew.
   exception is a process that runs a set-id program (`ps`, `top`) or is another user's process:
   macOS lets only root read it, so it is not measured, and its memory can take the machine past
   the budget unseen. A process that has ended counts zero.
-- One heavy job at a time. A heavy job holds the memory lease while its command runs, whatever
-  its run class, so that two gates do not each plan their parallelism (`N`) with the whole
-  budget. The lease holder waits for nothing else, and a job that waits for the lease holds neither a
-  slot nor a window claim, so no cycle can form (below); waiters are served in arrival order
-  (`lease/` under `SXIR_MEM_DIR`). A
-  `benchlock.sh` job that waits for it (after it took the class lock) shows `state=memwait`, and
-  `benchstop.sh` stops it there too. A heavy `testslot.sh` job does not wait for the lease with a
-  slot: it takes a deferred ticket in the lease queue and waits holding nothing (`queue-status.sh`
-  lists it). When the lease is free and the job's record is the first, it is the job's turn: it
-  claims a slot without waiting and takes the lease at once. A long gate that holds the lease
-  therefore leaves the slot to light jobs, instead of idling behind a slot holder that waits for the
-  lease. "Why this cannot deadlock and is fair" below gives the argument. A job inside a job uses the outer lease. Jobs are heavy by default, `testslot.sh` jobs
-  included, since a slot job may be a whole package suite whose size the script cannot tell;
-  targeted runs of a few tests may set `SXIR_MEM_CLASS=light` and skip the lease, and still
-  count in the sum.
-- Why this cannot deadlock and is fair. What a job can wait for: the class lock, a test slot (claims
-  also wait for a window and for a first exclusive job), the memory lease, and a window. A job that
-  waits holds only these: a `benchlock.sh` job holds the class lock while it waits for the lease, and a
-  heavy `testslot.sh` job holds nothing while it waits; it holds a slot only for the one request for
-  the lease at its turn, and gives it back at once when that fails. The lease holder and a running
-  job wait for nothing, and a slot is released before the lease. So a job that waits for the lease
-  waits for a holder that runs and ends or for waiters ahead of it, a job that waits for a slot waits
-  for a holder that runs and ends (a slot holder has the lease or needs none), and the class lock is
-  held by jobs that wait only for the lease or for the slots to drain. The tempting order for heavy
-  slot jobs, lease before slot, does not hold up: a job that holds the lease while it waits for a
-  slot is held back by a window or a first exclusive job, and that exclusive job (or the timed run
-  in the window) needs the lease, so each would wait for the other until the window expires. Taking
-  the slot first and the lease afterwards, as before the change, has no cycle but idles the slot
-  behind a long gate.
-  The deferred ticket keeps the order fair. The heavy job's record sits in the lease queue in
-  arrival order, so later lease waiters do not pass it. At its turn it claims a slot without waiting
-  (`slots/leasewait/<pid>.turn` makes the other claims leave the slot to it for that moment). If it
-  finds none, it yields: a waiter behind it may take the lease then (the record says why the job
-  yielded and when). A window or an exclusive job that held the claims back (reason gate) lets the
-  waiters pass without limit, since the waiter ahead may be that exclusive job and a cycle would
-  follow otherwise; a busy slot lets them pass at most three times, after which the lease waits
-  for the heavy job, which waits only for the light job that holds the slot and ends. Further
-  light jobs do not take the slot while the heavy job has its turn. So a stream of lease waiters
-  cannot starve a heavy slot job: it is passed only while a window or an exclusive job holds the
-  slots, or by three waiters while a light job holds the slot. The cost: a heavy slot job does not
-  run while a gate holds the lease, and a gate queued before it runs first.
-- Every job on one queue must use the same version of the queue scripts (`testslot.sh`,
-  `hack/memguard-lib.sh`). An older `testslot.sh` takes the slot before its lease ticket and cannot
-  pass a deferred record, so with a newer heavy job's ticket ahead of it the two deadlock: the older job
-  holds the only slot and waits for the lease, and the newer job has the lease's turn but no slot to
-  claim. Lanes that have not rebased start queued jobs from a shared copy of the current scripts
-  (`wt/slot-tools`) until they do.
+- Memory reservations: a job runs when its reservation fits. Before its command runs, a job reserves
+  memory together with its queue entry: a `testslot.sh` slot or the `benchlock.sh` class lock is taken
+  with the reservation, atomically, under the reservation lock (`reserve/.lock`). Jobs run together while
+  their memory reservations sum within `SXIR_MEM_BUDGET_GB` and their CPU shares within `SXIR_CPU_BUDGET`.
+  A job waits, holding nothing, until both fit. The memory reservation is the peak that the command
+  reached before (its history under `reserve/history/`, keyed by `mg_key` in `hack/memguard-lib.sh`: the
+  command as typed, with the worktree paths written as `WT` and the output options' values dropped), plus
+  a quarter and 256 MiB, at most the budget. A command without history reserves the whole budget, so it
+  runs alone, or `SXIR_MEM_LIGHT_GB` (default 4) when `SXIR_MEM_CLASS=light`. The live reservations are
+  `reserve/holders/<pid>`, one line each (pid, bytes, threads, tag, class, start); `queue-status.sh` lists them.
+  To forget a command's history (after a change that makes its peak lower, or to plan it whole-budget
+  again), delete `reserve/history/<sha1>` where `<sha1>` is `printf '%s' '<key>' | shasum | cut -c1-40`
+  for the key, or delete the whole `reserve/history/` directory; the next run of the command then reserves
+  the whole budget and records its peak again. The history otherwise only grows.
+- The cap and the rerun alone. A job's reservation is its memory cap (`SXIR_MEM_CAP_GB`). A command
+  that passes it is stopped by its guard or watch with `memory reservation exceeded`; its peak goes
+  into the history, and the wrapper reruns the job alone (`SXIR_MEM_ALONE=1`) with the whole budget,
+  where the command may pass. This holds for `testslot.sh`, `benchlock.sh` (shared jobs) and a direct
+  `hack/gate.sh` run through `mg_run`. A command that passes the whole budget fails as before (exit 76),
+  and a stop at the whole budget is not rerun.
+- Waiting holds nothing, and a big job is not starved. A job that does not fit waits with nothing
+  held. When a job that is first in line (its turn in its queue is due) does not fit, in memory or in
+  threads, it takes the barrier (`reserve/barrier`): no other job reserves while the barrier is held, so
+  the holders run to their end and the room grows. The barrier goes when its job reserves or ends, and a
+  barrier of a dead job is removed. A timed (exclusive) job needs the whole budget and ignores the
+  barrier; it waits only for the test slots to drain, as before. A heavy job first in line holds the
+  barrier, so later light jobs wait behind it until it has run: the rule guards the heavy job against
+  starvation.
+- Why this cannot deadlock. A waiting job holds nothing, so a wait points only at running holders,
+  which run to their end without waiting for memory, at the barrier job, which waits only for holders,
+  or at queue order (windows, a first exclusive job, a slot holder that runs to its end). No job that
+  waits holds anything that another waits for, so no cycle can form. The barrier makes the order
+  fair: once a job is first in line, no later job passes it while it waits for room, so a stream of
+  small jobs cannot starve a big one. The cost: a small job that would fit waits behind a big job
+  that does not, until the big job has run. A job inside a reserved job (`SXIR_MEM_RESERVED`) keeps
+  the outer reservation.
+- Rollout and old jobs. Every job on one queue must use the same version of the queue scripts
+  (`testslot.sh`, `benchlock.sh`, `hack/memguard-lib.sh`). A job of an older version takes its slot
+  or class lock without a reservation, so its memory is not counted in the reservations: a newer
+  job can then start beside it and the two can together exceed the reservation budget. The machine-wide
+  guard (the ledger and its stops at `SXIR_MEM_BUDGET_GB`) still counts and stops the old job's memory,
+  but not before the reservations have over-committed. So the shared copy `wt/slot-tools` is switched
+  only when `queue-status.sh` shows no job of the old version queued or running. Lanes rebase before they
+  queue.
 - Timed (exclusive) jobs are guarded and counted like the others, but get no `GOMEMLIMIT` (a timed
   run measures the product's own GC; a timed job nested inside a guarded binary drops the outer
   `GOMEMLIMIT`), and poll less: each binary every 250 ms with its descendants listed every 5 s,
@@ -137,11 +134,11 @@ package as failed, and 125 when it cannot start guarding one. A job of `testslot
 `benchlock.sh` or a direct `hack/gate.sh` run exits 76 when its watch stopped it, when its watch
 failed, or when it failed and `events.log` records a stop of one of its test binaries; the
 reason is the last line of its output (the gate log for `run-gate.sh`). A command that runs
-memguard without these wrappers sees the 1. Each job's id (`<tag>.<pid>.<start second>`)
-names it in `events.log`, so that a later job with the same pid is not mistaken for it.
+memguard without these wrappers sees the 1. Each job's id (`<tag>.<pid>.<start second>.<random>`, with `.alone` for a rerun alone)
+names it in `events.log`, so that a later job with the same pid, or the rerun of a job, is not mistaken for it.
 
 Every job prints its memory peak at its end; `SXIR_MEM_REPORT=1` also prints each test binary's
-own peak as the kernel kept it, for measuring a test. `queue-status.sh` shows the lease and the
+own peak as the kernel kept it, for measuring a test. `queue-status.sh` shows the reservations, the barrier and the
 ledger's entries with their footprints, and the last stops from `events.log`. A stop is a
 finding: report the test and its peak instead of raising the budget.
 
@@ -159,13 +156,22 @@ checks of the table above), are outside the ledger.
 
 Every job of the scripts and every `hack/gate.sh` run also stays within a CPU budget,
 `SXIR_CPU_BUDGET` (default the number of CPUs less 4: 14 of 18 on the M5 Max), so that queued tests,
-gates and timed runs never take the machine to 100% and it stays usable. `hack/memguard.sh` keeps
-`-p` times each binary's `GOMAXPROCS` within the budget: `-p` is at most the budget over
-`SXIR_CPU_PER_TEST` (default 4; 3 binaries at once on the M5 Max) besides its memory bound, and
-`GOMAXPROCS` is the budget over `-p` (4), or lower when the caller set it lower. A test's
+gates and timed runs never take the machine to 100% and it stays usable. The CPU share of a job does
+not depend on its memory. A job's maximum is set by its class: a heavy job and a gate 12 threads (3
+binaries of `GOMAXPROCS` 4), a light job 4 threads, a timed or whole-budget job the whole budget. At
+admission the job gets its maximum, or the threads that are free when that is less, and it is admitted
+only with at least 2 threads free (1 when the budget is 1), together with its memory; a job that gets
+too few threads waits, and takes the barrier like one that does not fit in memory. The share is the
+job's `SXIR_CPU_BUDGET`. `hack/memguard.sh` keeps `-p` times each binary's `GOMAXPROCS` within the
+share: `-p` is at most the share over `SXIR_CPU_PER_TEST` (default 4; 3 binaries at once on the M5 Max)
+besides its memory bound, and `GOMAXPROCS` is the share over `-p`, or lower when the caller set it lower.
+The scripts refuse a command that sets `GOMAXPROCS` in its words (`env GOMAXPROCS=4 go test`), and a
+command whose `-p` or `-parallel` times `GOMAXPROCS` is over the share: the wrapper's `GOFLAGS` and
+`GOMAXPROCS` are the job's only settings. A command run directly (the throttled checks of the table above)
+has no share and may set them. A test's
 `-parallel` follows `GOMAXPROCS`, and the compilers that go starts run at most `-p` at a time.
 Timed (exclusive) jobs are capped too: `-p 1`, so that one binary runs at a time, with `GOMAXPROCS`
-at the budget, so their benchmark names end in `-14` on the M5 Max; benchmarks that set
+at the whole budget, so their benchmark names end in `-14` on the M5 Max; benchmarks that set
 `GOMAXPROCS=1` themselves are unchanged.
 
 Parts of a job that run at the same time split its budget (`hack/memguard.sh share N`): the steps of
@@ -210,12 +216,12 @@ own `GOMAXPROCS` matters more than how many run at once.
 
 ## The queue
 
-- `.agents/scripts/benchlock.sh <tag> <command...>` waits for the heavy-run lock and then runs
+- `.agents/scripts/benchlock.sh <tag> <command...>` waits for the class lock and then runs
   the command in its own process group. Its record is `runs/<tag>.<pid>`; waiters of both
   classes are served in (`start=`, `seq=`) order. An exclusive job (the default) runs alone. A
   shared job (`BENCHLOCK_CLASS=shared`) runs beside up to K-1 other shared jobs and never beside
-  an exclusive one; K is `BENCHLOCK_SHARED`, default one per six cores between 1 and 3. Heavy
-  jobs also hold the memory lease, so of the shared jobs only light ones run together. A queued
+  an exclusive one; K is `BENCHLOCK_SHARED`, default one per six cores between 1 and 3. Every job
+  also reserves memory (below), so shared jobs run together while their reservations fit. A queued
   exclusive job holds back the shared jobs queued after it, so it is not starved. The rule:
   every heavy run that measures no time is shared; only timed runs (benchmarks, A/B runs,
   profiles) are exclusive. A

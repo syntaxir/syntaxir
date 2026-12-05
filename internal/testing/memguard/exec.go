@@ -116,7 +116,7 @@ func runExec(bin string, args []string) int {
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 	cmd.Env = append(childEnv(os.Environ()), activeEnv+"=1", "TMPDIR="+tmp)
 	if c.soft && os.Getenv("GOMEMLIMIT") == "" {
-		cmd.Env = append(cmd.Env, "GOMEMLIMIT="+strconv.FormatUint(c.budget/uint64(c.procs), 10), softEnv+"=1")
+		cmd.Env = append(cmd.Env, "GOMEMLIMIT="+strconv.FormatUint(c.cap/uint64(c.procs), 10), softEnv+"=1")
 	}
 	if err := cmd.Start(); err != nil {
 		fmt.Fprintf(os.Stderr, "memguard: %v\n", err)
@@ -151,8 +151,8 @@ func runExec(bin string, args []string) int {
 		}
 		me.fp = fp
 		me.peak = max(me.peak, fp, own)
-		if me.fp > c.budget {
-			return fmt.Sprintf("memory budget exceeded: %s GB > %s GB (this test binary and its children)", gb(me.fp), gb(c.budget))
+		if me.fp > c.cap {
+			return overCap(c, me.fp, "this test binary and its children")
 		}
 		if err := l.update(me.owner, ps, func(others []entry) error {
 			me.at = time.Now().UnixMilli()

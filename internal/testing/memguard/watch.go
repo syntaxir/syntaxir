@@ -109,8 +109,8 @@ func runWatch(pgid int, report string, wrapper int) int {
 			v := decide(me, others, c.budget)
 			why := fmt.Sprintf("memory budget exceeded: %s GB > %s GB (the guarded work of the machine, %d entries", gb(v.total), gb(c.budget), v.n)
 			switch {
-			case whole > c.budget:
-				stop = fmt.Sprintf("memory budget exceeded: %s GB > %s GB (the job and its processes)", gb(whole), gb(c.budget))
+			case whole > c.cap:
+				stop = overCap(c, whole, "the job and its processes")
 			case v.stopSelf:
 				stop = fmt.Sprintf("%s; the job's processes besides its test binaries hold %s GB, the largest)", why, gb(me.fp))
 			case v.orphan != nil:

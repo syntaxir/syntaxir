@@ -1,25 +1,28 @@
-#!/usr/bin/env bash
-# The memory budget of a job; source it, do not run it. testslot.sh and benchlock.sh (through
-# .agents/scripts/lib.sh) and hack/gate.sh use it, so that every queued job and every gate run is
-# guarded the same way (see .agents/skills/team-workflow/references/machine-load.md).
+# The memory budget of a job (see machine-load.md); source it, do not run it. testslot.sh and benchlock.sh
+# (through .agents/scripts/lib.sh) and hack/gate.sh use it, so that every queued job and every gate run is
+# guarded the same way.
 #
-# A job runs with hack/memguard.sh's environment: its test binaries start through memguard (go test
-# -exec), and a watch (memguard watch) guards its process group. Guards and watches write what they
-# measure to one ledger, SXIR_MEM_DIR/bins, so the machine's guarded work stays within
-# SXIR_MEM_BUDGET_GB. A heavy job (SXIR_MEM_CLASS=heavy, the default) also holds the memory lease while
-# its command runs: one heavy job at a time on the machine, whatever its run class, so that two gates
-# do not each plan their parallelism with the whole budget. The lease is taken last, after the job's
-# own lock (benchlock.sh) or together with its slot (testslot.sh, which waits in the lease queue holding
-# nothing, claims a slot at its turn and takes the lease at once), and its holder waits for nothing
-# else, so it cannot deadlock (machine-load.md). A light job
-# (SXIR_MEM_CLASS=light, a targeted run of a few tests) does not take it, but is guarded and counted
-# like any other. A job inside a job that holds the lease (SXIR_MEM_LEASE) uses the outer lease.
-# Waiters are served in ticket order.
+# A job runs with hack/memguard.sh's environment: its test binaries start through memguard (go test -exec),
+# and a watch (memguard watch) guards its process group. Guards and watches write what they measure to one
+# ledger, SXIR_MEM_DIR/bins, so the machine's guarded work stays within SXIR_MEM_BUDGET_GB.
 #
-# State, under SXIR_MEM_DIR (hack/memguard.sh: $SXIR_AGENT_STATE/mem by default): lease/holder
-# ("pid tag start"), lease/queue/<seq>.<pid> (the same fields), lease/.seq, lease/.lock (flock),
-# reports/<job> (the watch's reason and peak), events.log (one line per stop), bin/ (memguard
-# builds), bins/ (the ledger).
+# Reservations (mg_plan, mg_res_try): before it runs, a job reserves memory and CPU threads. The memory
+# reservation is the peak that the job's command reached before (the history of its command, keyed by
+# mg_key), with a margin; a command without history reserves the whole budget (heavy) or SXIR_MEM_LIGHT_GB
+# (light). The CPU share is independent of the memory: the class maximum (heavy and gate 12 threads, light 4,
+# alone the whole CPU budget), or the threads free at admission when fewer are free, and at least 2 (1 when
+# the CPU budget is 1). A job is admitted when its memory reservation fits the budget and its share is at
+# least that minimum; the threads it gets are recorded with it. The reservation is the job's cap
+# (SXIR_MEM_CAP_GB): a job that passes it is stopped and reruns alone with the whole budget, and its peak is
+# kept in the history. Admission is atomic with the job's queue slot or lock, so a waiting job holds nothing;
+# a job that does not fit, in memory or in threads, takes the barrier, and no other job is admitted until it
+# has run (no starvation). A job inside a reserved job (SXIR_MEM_RESERVED) keeps the outer reservation.
+#
+# State, under SXIR_MEM_DIR (hack/memguard.sh: $SXIR_AGENT_STATE/mem by default): reserve/holders/<pid>, one
+# line per reserved job; reserve/barrier, the job that waits first for room; reserve/history/<sha1 of the
+# command key>, "<peak bytes> <key>" (delete the file to forget a command's history); reserve/.lock (flock,
+# fd 8); reports/<job> (the watch's reason and peak); events.log (one line per stop); bin/ (memguard builds);
+# bins/ (the ledger).
 
 mg_die() { echo "${0##*/}: $*" >&2; exit 1; }
 
@@ -36,131 +39,234 @@ mg_job=
 mg_nice=
 mg_watch=
 mg_report=
-mg_lease_rec=
-mg_lease_held=
-mg_lease_holder=
 mg_rc=
+mg_key=
+mg_plan_class=
+mg_res_bytes=
+mg_res_budget=
+mg_res_why=
+mg_cpu=
+mg_cpu_max=
+mg_cpu_total=
+mg_dir=
+mg_cap_gb=
+mg_tag=
+mg_reserve_stop=
 
-# mg_setup TAG [timed] wires memguard and the CPU budget into the environment (hack/memguard.sh env,
-# from the checkout of this file) for the job TAG, and sets mg_nice, the nice(1) increment that the job's
-# command runs with (SXIR_CPU_NICE, default 10), so that interactive use keeps its priority. The job's id adds the pid and the start second, so that a later job that
-# reuses the pid is told apart in events.log. It stops the script when that fails: a job never runs
-# unguarded.
+# mg_setup TAG [timed] wires memguard and the CPU budget into the environment (hack/memguard.sh env) for the
+# job TAG, with the job's reservation (mg_plan) as its SXIR_MEM_CAP_GB and its admitted share (mg_res_try) as
+# SXIR_CPU_BUDGET. It runs after the job is admitted, since the share is known then. A job inside a reserved
+# job (SXIR_MEM_RESERVED) keeps the outer reservation. It sets mg_nice, the nice(1) increment of the job's
+# command (SXIR_CPU_NICE, default 10), and the job's id, which adds the pid, the start second, a random part
+# and, for a rerun alone, "alone", so that a later job that reuses the pid, or the rerun of this one, is told
+# apart in events.log. The environment of the shell that wired it before is the one memguard.sh sees, so a
+# second wiring (after a rerun alone) starts from the caller's GOFLAGS and GOMAXPROCS. It stops the script
+# when wiring fails: a job never runs unguarded.
 mg_setup() {
-  local out
-  out=$("$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/memguard.sh" env ${2:+"$2"}) \
+  local out cap=()
+  if [ -z "${mg_saved:-}" ]; then mg_goflags0=${GOFLAGS:-}; mg_gomaxprocs0=${GOMAXPROCS:-}; mg_saved=1; fi
+  if [ -z "${SXIR_MEM_RESERVED:-}" ]; then
+    [ -n "${mg_cap_gb:-}" ] && [ -n "${mg_cpu:-}" ] || mg_die "internal: the job $1 is set up before its reservation is admitted"
+    cap=(SXIR_CPU_BUDGET="$mg_cpu" SXIR_MEM_CAP_GB="$mg_cap_gb")
+  fi
+  out=$(env GOFLAGS="$mg_goflags0" GOMAXPROCS="$mg_gomaxprocs0" ${cap[@]+"${cap[@]}"} "$(mg_hack_dir)/memguard.sh" env ${2:+"$2"}) \
     || mg_die "the memory guard could not be set up (hack/memguard.sh env failed above); the job does not run unguarded"
   eval "$out"
   mg_nice=${SXIR_CPU_NICE:-10}
   case $mg_nice in '' | *[!0-9]*) mg_die "SXIR_CPU_NICE must be a nice(1) increment from 0 to 20, not '$mg_nice'" ;; esac
-  mg_job=$1.$$.$(date +%s)
+  mg_job=$1.$$.$(date +%s).$RANDOM${SXIR_MEM_ALONE:+.alone}
   export SXIR_MEM_JOB=$mg_job
 }
 
-# mg_lease_needed: this job takes the memory lease: it is heavy and no outer job holds the lease.
-mg_lease_needed() {
+# mg_refuse_env_words ARGS...: a command may not set GOMAXPROCS in its words (env GOMAXPROCS=4 go test): the
+# job's wiring sets it from the share, and a word would override the share. Exits 2 before the job queues.
+mg_refuse_env_words() {
+  local w
+  for w in "$@"; do
+    case $w in
+      GOMAXPROCS=*) echo "${0##*/}: the command sets $w: GOMAXPROCS is set from the job's CPU share (machine-load.md); remove it" >&2; exit 2 ;;
+    esac
+  done
+}
+
+# mg_check_parallel ARGS...: after the job's wiring, -p (or -parallel) N of the command must keep N times
+# GOMAXPROCS within the job's share (SXIR_CPU_BUDGET). A larger N would run more threads than it reserved.
+# It returns 1 with the reason on stderr; the caller gives its reservation back.
+mg_check_parallel() {
+  local w n= prev= gmp=${GOMAXPROCS:-1}
+  for w in "$@"; do
+    case $prev in -p | -parallel) n=$w ;; esac
+    case $w in -p=* | -parallel=*) n=${w#*=} ;; esac
+    prev=$w
+    if [ -n "$n" ]; then
+      case $n in '' | *[!0-9]* | 0) echo "${0##*/}: the command's -p or -parallel is not a positive integer: '$n'" >&2; return 1 ;; esac
+      [ $((n * gmp)) -le "${SXIR_CPU_BUDGET:-0}" ] || { echo "${0##*/}: the command's -p $n with GOMAXPROCS $gmp is over the job's CPU share of ${SXIR_CPU_BUDGET:-0} threads (machine-load.md); lower -p" >&2; return 1; }
+      n=
+    fi
+  done
+}
+
+# mg_hack_dir prints the directory of this file's hack/ (where memguard.sh is).
+mg_hack_dir() { cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P; }
+
+# mg_key ARGS...: the identity of a command for its reservation history. The words are taken as typed,
+# with the paths of this repository's worktrees replaced by WT, so that every lane shares the history of a
+# command, and the values of the options that name an output (--base, --summary, -o and the profiles)
+# dropped, since they do not change what runs. Commands that differ in packages, tags, -run or -p have
+# their own history: a command without history reserves the whole budget (memguard.sh plan).
+mg_key() {
+  local s w
+  s="$*"
+  while IFS= read -r w; do
+    [ -n "$w" ] && s=${s//"$w"/WT}
+  done < <(git worktree list --porcelain 2>/dev/null | sed -n 's/^worktree //p')
+  printf '%s\n' "$s" | sed -E 's/(^| )(--base|--summary|-o|-coverprofile|-cpuprofile|-memprofile|-trace) +[^ ]+/\1\2 OUT/g'
+}
+
+# mg_plan KEY CLASS: plans the reservation of a job of CLASS (heavy, light, alone or exclusive: a timed run,
+# which runs alone) of the command KEY. It sets mg_res_bytes and mg_res_budget (bytes), mg_cpu_max (the
+# class maximum of threads) and mg_cpu_total (the machine's CPU budget), mg_cap_gb (the reservation in GiB,
+# for SXIR_MEM_CAP_GB), mg_key, and mg_plan_class. The policy is hack/memguard.sh plan. The job's share,
+# mg_cpu, is set by mg_res_try when the job is admitted.
+mg_plan() {
+  local out kv
+  local pc=$2
+  mg_key=$1; mg_plan_class=$2
+  case $2 in heavy | light | alone) ;; exclusive) pc=alone ;; *) mg_die "internal: a job of class $2" ;; esac
+  out=$(SXIR_CPU_BUDGET=${mg_cpu_total:-${SXIR_CPU_BUDGET:-}} "$(mg_hack_dir)/memguard.sh" plan "$1" "$pc") \
+    || mg_die "cannot plan the reservation of $1 (hack/memguard.sh plan failed above)"
+  for kv in $out; do
+    case $kv in
+      res=*) mg_res_bytes=${kv#res=} ;;
+      cpumax=*) mg_cpu_max=${kv#cpumax=} ;;
+      total=*) mg_cpu_total=${kv#total=} ;;
+      budget=*) mg_res_budget=${kv#budget=} ;;
+      dir=*) mg_dir=${kv#dir=} ;;
+    esac
+  done
+  case "$mg_res_bytes$mg_cpu_max$mg_cpu_total$mg_res_budget" in *[!0-9]*) mg_die "cannot read the reservation of $1: '$out'" ;; esac
+  # The ledger directory is known from the plan, so that admission (which reads the reservations there) can
+  # run before the wiring (mg_setup) gives the command its environment.
+  [ -n "${mg_dir:-}" ] || mg_die "cannot read the ledger directory of the plan: '$out'"
+  export SXIR_MEM_DIR=$mg_dir
+  # %.17g keeps the binary fraction of the GiB value exact, so SXIR_MEM_CAP_GB reads back the planned bytes.
+  mg_cap_gb=$(awk -v r="$mg_res_bytes" 'BEGIN { printf "%.17g", r / 2^30 }')
+}
+
+# mg_res_lock and mg_res_unlock hold the reservation lock (flock on reserve/.lock, fd 8). A caller takes
+# it once: a second lock on fd 8 would release the first.
+mg_res_lock() {
+  local d=$SXIR_MEM_DIR/reserve
+  mkdir -p "$d/holders" "$d/history" || mg_die "cannot create $d"
+  exec 8>> "$d/.lock" || mg_die "cannot open $d/.lock"
+  perl -e 'use Fcntl ":flock"; open(my $f, ">&=", 8) or exit 2; flock($f, LOCK_EX) or exit 2' \
+    || { exec 8>&-; mg_die "cannot take $d/.lock"; }
+}
+mg_res_unlock() { exec 8>&-; }
+
+# mg_res_try makes the reservation of this job: the planned memory (mg_res_bytes) when the live reservations
+# leave room for it under the budget, and a CPU share (mg_cpu) of the threads that are free, at most the class
+# maximum (mg_cpu_max), and at least 2 (1 when the CPU budget is 1). It returns 0 when the job holds the
+# reservation (reserve/holders/<pid>: "<pid> <bytes> <threads> <tag> <class> <start>"), and 1 when it must
+# wait, with the reason in mg_res_why. Memory and threads are checked together: a job that fits in memory
+# but not in threads waits too.
+#
+# The barrier is the order that keeps a big job from starving: when a job that could start (its turn in its
+# queue is due) does not fit, it takes the barrier (reserve/barrier, "<pid> <start>"), and no other job
+# reserves until the barrier goes: the holders run to their end and the room grows. A barrier of a dead job
+# is removed. An exclusive job (a timed run) does not wait for a barrier: it needs the machine alone, and
+# the test slots it waits for stay closed while it is queued.
+#
+# Lock order: a job's queue lock (the claim flock of testslot.sh, benchlock.lock) is taken before the
+# reservation lock, and nothing that waits is taken while the reservation lock is held. A waiter holds
+# nothing, so the waits point only at the holders, which run to their end, and at the barrier, which is
+# first in its queue: no cycle.
+mg_res_try() {
+  local d=$SXIR_MEM_DIR/reserve f p st r c tg cl used=0 cpus=0 bp bs other=0 n=$$ free want need
+  mg_res_lock
+  for f in "$d"/holders/*; do
+    [ -f "$f" ] || continue
+    read -r p r c tg cl st < "$f" || true
+    if [ -n "${p:-}" ] && mg_alive "$p" "${st:-}"; then
+      used=$((used + r)); cpus=$((cpus + c))
+    else
+      rm -f "$f"
+    fi
+  done
+  bp= bs=
+  { read -r bp bs < "$d/barrier"; } 2>/dev/null || true
+  if [ -n "${bp:-}" ] && [ "$bp" != "$n" ] && mg_alive "$bp" "${bs:-}"; then other=1
+  elif [ -n "${bp:-}" ] && [ "$bp" != "$n" ]; then rm -f "$d/barrier"
+  fi
+  free=$((mg_cpu_total - cpus))
+  want=$mg_cpu_max; [ "$want" -le "$free" ] || want=$free
+  need=2; [ "$mg_cpu_total" -ge 2 ] || need=1
+  if [ "$other" = 1 ] && [ "$mg_plan_class" != exclusive ]; then
+    mg_res_why="a job that waits for memory or threads is first in line (its reservation comes before this one)"
+  elif [ $((used + mg_res_bytes)) -le "$mg_res_budget" ] && [ "$want" -ge "$need" ]; then
+    mg_cpu=$want
+    printf '%s %s %s %s %s %s\n' "$n" "$mg_res_bytes" "$mg_cpu" "${mg_tag// /_}" "$mg_plan_class" "$(mg_lstart "$n")" > "$d/holders/.$n.tmp" \
+      && mv -f "$d/holders/.$n.tmp" "$d/holders/$n" || mg_die "cannot write the reservation"
+    [ "${bp:-}" != "$n" ] || rm -f "$d/barrier"
+    mg_res_unlock
+    return 0
+  else
+    if [ $((used + mg_res_bytes)) -gt "$mg_res_budget" ]; then
+      mg_res_why=$(awk -v u="$used" -v b="$mg_res_budget" -v r="$mg_res_bytes" 'BEGIN { printf "the reservations hold %.2f GB of the %.2f GB budget, and this job reserves %.2f GB", u / 2^30, b / 2^30, r / 2^30 }')
+    else
+      mg_res_why="the reservations hold $cpus of the $mg_cpu_total CPU threads, leaving $free, and this job needs at least $need"
+    fi
+    if [ "$other" = 0 ]; then printf '%s %s\n' "$n" "$(mg_lstart "$n")" > "$d/barrier"; fi
+  fi
+  mg_res_unlock
+  return 1
+}
+
+# mg_res_wait waits, with nothing held, until mg_res_try makes the reservation (a job that is not queued
+# in a queue of its own, as a direct gate run).
+mg_res_wait() {
+  local said=
+  until mg_res_try; do
+    if [ -z "$said" ]; then echo "${0##*/}: waits for memory: $mg_res_why" >&2; said=1; fi
+    sleep 1
+  done
+}
+
+# mg_res_release drops this job's reservation and its barrier. A job that holds none is a no-op.
+mg_res_release() {
+  local d=${SXIR_MEM_DIR:-}/reserve p
+  [ -n "${SXIR_MEM_DIR:-}" ] && [ -d "$d" ] || return 0
+  mg_res_lock
+  rm -f "$d/holders/$$"
+  p=$(awk '{ print $1; exit }' "$d/barrier" 2>/dev/null || true)
+  [ "${p:-}" != "$$" ] || rm -f "$d/barrier"
+  mg_res_unlock
+}
+
+# mg_history_note KEY BYTES: the peak of KEY is at least BYTES (reserve/history/<sha1 of KEY>). The history
+# only grows: a job's peak is what its reservation next time is planned from (hack/memguard.sh plan).
+mg_history_note() {
+  local f old=0 tmp
+  [ -n "${2:-}" ] && [ "$2" -gt 0 ] 2>/dev/null || return 0
+  f=$SXIR_MEM_DIR/reserve/history/$(printf '%s' "$1" | shasum | cut -c1-40)
+  mg_res_lock
+  if [ -f "$f" ]; then read -r old _ < "$f" || true; fi
+  if [ "$2" -gt "${old:-0}" ]; then
+    tmp=$f.$$
+    printf '%s %s\n' "$2" "$1" > "$tmp" && mv -f "$tmp" "$f"
+  fi
+  mg_res_unlock
+}
+
+# mg_class prints the class of a job that is not timed: SXIR_MEM_CLASS, heavy by default; light for a
+# targeted run of a few tests (the reservation of an unknown light command is SXIR_MEM_LIGHT_GB).
+mg_class() {
+  # A rerun alone (SXIR_MEM_ALONE, set by the wrapper that the command's reservation stopped) plans the whole budget.
+  [ -z "${SXIR_MEM_ALONE:-}" ] || { echo alone; return 0; }
   case ${SXIR_MEM_CLASS:-heavy} in
-    heavy) [ -z "${SXIR_MEM_LEASE:-}" ] ;;
-    light) return 1 ;;
+    heavy | light) echo "${SXIR_MEM_CLASS:-heavy}" ;;
     *) mg_die "SXIR_MEM_CLASS must be heavy or light, not '$SXIR_MEM_CLASS'" ;;
   esac
-}
-
-# mg_lease_ticket takes a ticket and writes this waiter's record in one step.
-mg_lease_ticket() {
-  local d=$SXIR_MEM_DIR/lease name
-  mkdir -p "$d/queue" || mg_die "cannot create $d/queue"
-  name=$(perl -e 'use Fcntl qw(:flock); my ($sf, $qd, $pid, $rec) = @ARGV; open(my $f, "+>>", $sf) or die "seq: $!\n"; flock($f, LOCK_EX) or die; seek($f, 0, 0); my $n = <$f> // 0; $n = int($n) + 1; truncate($f, 0); print $f "$n\n"; my $name = sprintf("%012d.%d", $n, $pid); open(my $r, ">", "$qd/.new.$name") or die "record: $!\n"; print $r "$rec\n"; close $r; rename("$qd/.new.$name", "$qd/$name") or die "record: $!\n"; close $f; print $name' \
-    "$d/.seq" "$d/queue" "$$" "$$ $mg_job $(mg_lstart $$)") || mg_die "cannot take a memory lease ticket"
-  mg_lease_rec=$d/queue/$name
-}
-
-# mg_lease_defer_ticket takes a ticket for a job that holds nothing while it waits (a heavy testslot.sh
-# job, which must hold a test slot together with the lease or not at all). Its record sits in the queue
-# in arrival order, with a file lease/defer/<record> "<stamp> <reason> <passes>". Another waiter may
-# pass it for one turn when the job could not take a slot at its latest turn, at most 5 seconds ago
-# (mg_lease_yield): always when a window or an exclusive job held the slots back (reason gate, which
-# the waiter ahead may be waiting for), and at most three times when a job held the slot (reason
-# busy), after which the deferred job is served first.
-mg_lease_defer_ticket() {
-  local d=$SXIR_MEM_DIR/lease
-  mg_lease_ticket
-  mkdir -p "$d/defer" || mg_die "cannot create $d/defer"
-  echo "0 busy 0" > "$d/defer/${mg_lease_rec##*/}"
-}
-
-# mg_lease_yield REASON (gate or busy): the deferred job had its turn and could not take a slot.
-mg_lease_yield() {
-  local df=$SXIR_MEM_DIR/lease/defer/${mg_lease_rec##*/} s r n
-  read -r s r n < "$df" 2>/dev/null || n=0
-  echo "$(date +%s) $1 ${n:-0}" > "$df.$$" && mv -f "$df.$$" "$df"
-}
-
-# mg_lease_try [peek], under the flock on lease/.lock, makes this waiter the holder when the holder is
-# gone and this waiter's record is the first live one, not counting the deferred records that may be
-# passed (mg_lease_defer_ticket); records of dead waiters are removed. With "peek" it only tells whether
-# that is so. It returns 1 when it must be retried, with the holder ("pid job") in mg_lease_holder when
-# one runs. It sets the script's state, so it must not run in a subshell.
-mg_lease_try() {
-  local d=$SXIR_MEM_DIR/lease f p t st df ds dr dn rc=1 peek=${1:-} now skipped=()
-  mg_lease_holder=
-  now=$(date +%s)
-  exec 7>> "$d/.lock"
-  perl -e 'use Fcntl ":flock"; open(my $f, ">&=", 7) or exit 2; flock($f, LOCK_EX) or exit 2' \
-    || { exec 7>&-; mg_die "cannot take lease/.lock"; }
-  [ -f "$mg_lease_rec" ] || echo "$$ $mg_job $(mg_lstart $$)" > "$mg_lease_rec"
-  if [ -f "$d/holder" ]; then
-    read -r p t st < "$d/holder" || true
-    if [ -n "${p:-}" ] && mg_alive "$p" "${st:-}"; then
-      mg_lease_holder="$p ${t:-}"
-      exec 7>&-
-      return 1
-    fi
-    rm -f "$d/holder"
-  fi
-  for f in "$d/queue"/[0-9]*; do
-    [ -f "$f" ] || continue
-    read -r p t st < "$f" || true
-    if [ -n "${p:-}" ] && mg_alive "$p" "${st:-}"; then
-      if [ "$f" = "$mg_lease_rec" ]; then
-        if [ -n "$peek" ]; then
-          rc=0
-        elif mv -f "$f" "$d/holder"; then
-          rm -f "$d/defer/${f##*/}"
-          mg_lease_rec= mg_lease_held=1 rc=0
-          for df in ${skipped[@]+"${skipped[@]}"}; do
-            read -r ds dr dn < "$df" || continue
-            echo "$ds $dr $((${dn:-0} + 1))" > "$df.$$" && mv -f "$df.$$" "$df"
-          done
-        fi
-        break
-      fi
-      df=$d/defer/${f##*/}
-      if [ -f "$df" ]; then
-        read -r ds dr dn < "$df" || true
-        if [ -n "${ds:-}" ] && [ $((now - ds)) -le 5 ] && { [ "${dr:-}" = gate ] || [ "${dn:-3}" -lt 3 ]; }; then
-          skipped+=("$df")
-          continue
-        fi
-      fi
-      break
-    fi
-    rm -f "$f" "$d/defer/${f##*/}"
-  done
-  exec 7>&-
-  return "$rc"
-}
-
-# mg_lease_release gives the lease back (or drops the waiter's record).
-mg_lease_release() {
-  local d=$SXIR_MEM_DIR/lease p
-  [ -z "$mg_lease_rec" ] || rm -f "$mg_lease_rec" "$d/defer/${mg_lease_rec##*/}"
-  mg_lease_rec=
-  if [ -n "$mg_lease_held" ]; then
-    read -r p _ < "$d/holder" 2>/dev/null || true
-    [ "${p:-}" != "$$" ] || rm -f "$d/holder"
-    mg_lease_held=
-  fi
 }
 
 # mg_watch_start PGID starts the watch of the job whose process group is PGID, for this script, which
@@ -177,8 +283,11 @@ mg_watch_start() {
 # or 76 when memory stopped the job: the watch stopped its group, the watch itself failed, or the job
 # failed and memguard stopped one of its test binaries (which exits 1, so go test reports a failure)
 # or found that it could not measure. The reason is on stderr as the last lines of the job's output.
+# A stop for the job's reservation sets mg_reserve_stop: the wrapper reruns the job alone. The job's peak
+# goes into its command's history (mg_history_note), whatever the stop, since it is a lower bound of the peak.
 mg_finish() {
   local rc=$1 wrc=0 why= ev= peak= st
+  mg_reserve_stop=
   # A watch that still runs is ended here, and its status then says nothing; a watch that ended
   # before the job did (a zombie counts as ended) left the job unwatched, and its status counts.
   if [ -n "$mg_watch" ]; then
@@ -197,8 +306,10 @@ mg_finish() {
   why=$(cat "$mg_report" 2>/dev/null || true)
   if [ "$wrc" != 0 ] && [ -z "$why" ]; then why="the memory watch failed with status $wrc"; fi
   ev=$(grep -F " job=$mg_job " "$SXIR_MEM_DIR/events.log" 2>/dev/null || true)
-  [ -z "$peak" ] || echo "${0##*/}: $mg_job: memory peak $(awk -v b="$peak" 'BEGIN { printf "%.2f", b / 2^30 }') GB of the $SXIR_MEM_BUDGET_GB GB budget" >&2
+  [ -z "$peak" ] || echo "${0##*/}: $mg_job: memory peak $(awk -v b="$peak" 'BEGIN { printf "%.2f", b / 2^30 }') GB, reserved $(awk -v b="$mg_res_bytes" 'BEGIN { printf "%.2f", b / 2^30 }') GB of the $SXIR_MEM_BUDGET_GB GB budget" >&2
   rm -f "$mg_report" "$mg_report.peak"
+  [ -z "$peak" ] || mg_history_note "$mg_key" "$peak"
+  case "$why$ev" in *"memory reservation exceeded"*) mg_reserve_stop=1 ;; esac
   if [ -n "$why" ]; then
     echo "${0##*/}: $mg_job FAILED: $why (stopped by the memory watch; exit 76)" >&2
     mg_rc=76; return 0
@@ -210,36 +321,43 @@ mg_finish() {
   fi
 }
 
-# mg_run TAG CMD... runs CMD as a guarded job outside the queue scripts (a direct hack/gate.sh run):
-# the memory lease when the job is heavy, CMD at mg_nice in a process group of its own, the watch, and
-# the status of mg_finish, which it exits with.
+# mg_run TAG CMD... runs CMD as a guarded job outside the queue scripts (a direct hack/gate.sh run): it
+# plans and makes its reservation (mg_res_wait), runs CMD at mg_nice in a process group of its own under a
+# watch, and exits with the status of mg_finish. A stop for the job's reservation (mg_reserve_stop) reruns
+# CMD alone (SXIR_MEM_ALONE=1, the whole budget), as testslot.sh does, unless the job is itself a rerun or
+# runs inside a reserved job. The rerun gives up the reservation first and plans again.
 mg_run() {
-  local tag=$1 child rc=0 said=
+  local tag=$1 child rc=0 outer=${SXIR_MEM_RESERVED:-} alone0=${SXIR_MEM_ALONE:-}
   shift
-  mg_setup "$tag"
-  if mg_lease_needed; then
-    trap 'mg_lease_release; exit 143' TERM INT HUP
-    mg_lease_ticket
-    until mg_lease_try; do
-      if [ -z "$said" ]; then echo "${0##*/}: waiting for the memory lease (one heavy job at a time), held by ${mg_lease_holder:-a waiter ahead}" >&2; said=1; fi
-      sleep 1
-    done
-    export SXIR_MEM_LEASE="$mg_job $$"
-  fi
-  set -m
-  nice -n "$mg_nice" "$@" &
-  child=$!
-  set +m
-  # shellcheck disable=SC2064  # the child's pid is fixed now
-  trap "kill -TERM -- -$child 2>/dev/null || true" TERM INT HUP
-  mg_watch_start "$child"
+  mg_tag=$tag
   while :; do
-    wait "$child" && rc=0 || rc=$?
-    # wait returns early (status > 128) when a trapped signal arrives; the child still runs then.
-    kill -0 "$child" 2>/dev/null || break
+    mg_plan "$(mg_key "$@")" "$(mg_class)"
+    mg_res_wait
+    mg_setup "$tag"
+    trap 'mg_res_release; exit 143' TERM INT HUP
+    export SXIR_MEM_RESERVED="$mg_job $$"
+    set -m
+    nice -n "$mg_nice" "$@" &
+    child=$!
+    set +m
+    # shellcheck disable=SC2064  # the child's pid is fixed now
+    trap "kill -TERM -- -$child 2>/dev/null || true" TERM INT HUP
+    mg_watch_start "$child"
+    while :; do
+      wait "$child" && rc=0 || rc=$?
+      # wait returns early (status > 128) when a trapped signal arrives; the child still runs then.
+      kill -0 "$child" 2>/dev/null || break
+    done
+    trap - TERM INT HUP
+    mg_finish "$rc"
+    mg_res_release
+    unset SXIR_MEM_RESERVED
+    if [ "$mg_reserve_stop" = 1 ] && [ -z "$alone0" ] && [ -z "$outer" ]; then
+      echo "${0##*/}: $mg_job passed its reservation of $mg_cap_gb GB and was stopped (its peak is in the history): it reruns alone, with the whole budget" >&2
+      SXIR_MEM_ALONE=1 alone0=1
+      continue
+    fi
+    break
   done
-  trap - TERM INT HUP
-  mg_finish "$rc"
-  mg_lease_release
   exit "$mg_rc"
 }

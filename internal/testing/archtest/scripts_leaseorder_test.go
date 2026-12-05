@@ -11,30 +11,30 @@ import (
 	"time"
 )
 
-// A heavy test slot job waits for the memory lease without the slot: while a long job holds the
-// lease, a light job that arrives after the heavy one still gets the only slot and runs, and the
-// heavy job runs once the lease is free. The lease holder is a fake: a live process that the lease
-// record names, so that the test needs no long job. With the slot taken before the lease, the heavy
-// job would sit on the only slot and the light job would wait behind the holder.
-func TestHeavySlotJobLeavesTheSlotToALightJobWhileItWaitsForTheLease(t *testing.T) {
+// A heavy test slot job waits for memory without the slot, and once it is first in line it holds the room:
+// a light job that would fit beside the holder arrives after it and waits behind it, and the heavy job runs
+// first when the holder is gone. The holder is a fake: a live process with the reservation record that
+// memguard-lib.sh reads (reserve/holders/<pid>), so that the test needs no long job.
+func TestHeavySlotJobHoldsTheRoomAgainstALightJobWhileItWaitsForMemory(t *testing.T) {
 	needTools(t)
 	state := t.TempDir()
-	env := append(scriptEnv(t, state), "TESTSLOT_N=1", "SXIR_MEM_CLASS=heavy")
+	env := append(scriptEnv(t, state), "TESTSLOT_N=1", "SXIR_MEM_BUDGET_GB=32")
 	run := t.TempDir()
 	work := filepath.Join(run, "work.sh")
 	write(t, work, "#!/usr/bin/env bash\necho \"start $2\" >> \"$1/events\"\nsleep 0.2\necho \"end $2\" >> \"$1/events\"\n", 0o755)
 
-	// The fake holder, with the record the lease script reads: "pid job".
+	// The fake holder reserves 4 GiB and 2 threads: a heavy job (the whole budget) does not fit beside it,
+	// a light one (4 GiB by default) does.
 	holder := exec.Command("sleep", "300")
 	if err := holder.Start(); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = holder.Process.Kill(); _, _ = holder.Process.Wait() })
-	lease := filepath.Join(state, "mem", "lease")
-	if err := os.MkdirAll(filepath.Join(lease, "queue"), 0o755); err != nil {
+	reserve := filepath.Join(state, "mem", "reserve")
+	if err := os.MkdirAll(filepath.Join(reserve, "holders"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	write(t, filepath.Join(lease, "holder"), fmt.Sprintf("%d fake\n", holder.Process.Pid), 0o644)
+	write(t, filepath.Join(reserve, "holders", fmt.Sprint(holder.Process.Pid)), fmt.Sprintf("%d 4294967296 2 fake shared\n", holder.Process.Pid), 0o644)
 
 	start := func(tag string, extra ...string) *exec.Cmd {
 		c := exec.Command("bash", scriptPath(t, "testslot.sh"), work, run, tag)
@@ -45,41 +45,43 @@ func TestHeavySlotJobLeavesTheSlotToALightJobWhileItWaitsForTheLease(t *testing.
 		t.Cleanup(func() { _ = c.Process.Kill() })
 		return c
 	}
-	heavy := start("heavy")
-	// The heavy job has its place in the lease queue before the light job starts.
+	heavy := start("heavy", "SXIR_MEM_CLASS=heavy")
 	for begin := time.Now(); ; time.Sleep(20 * time.Millisecond) {
-		if m, _ := filepath.Glob(filepath.Join(lease, "queue", "*")); len(m) == 1 {
+		if _, err := os.Stat(filepath.Join(reserve, "barrier")); err == nil {
 			break
 		}
 		if time.Since(begin) > 20*time.Second {
-			t.Fatal("the heavy job took no ticket")
+			t.Fatal("the heavy job never took the barrier")
 		}
 	}
 	light := start("light", "SXIR_MEM_CLASS=light")
-	if code := leaseWait(t, light); code != 0 {
-		t.Fatalf("the light job exited %d", code)
+	time.Sleep(1500 * time.Millisecond)
+	if ev := jobEvents(t, run); slices.Contains(ev, "start light") || slices.Contains(ev, "start heavy") {
+		t.Fatalf("a job ran while the holder reserved the room the heavy job waits for: %v", ev)
 	}
-	ev := leaseEvents(t, run)
-	if !slices.Contains(ev, "end light") || slices.Contains(ev, "start heavy") {
-		t.Fatalf("the light job did not run first while the lease was held: %v", ev)
-	}
-
-	// The lease is free: the heavy job runs.
+	// The holder is gone: the heavy job runs first, then the light one.
 	_ = holder.Process.Kill()
 	_, _ = holder.Process.Wait()
-	if code := leaseWait(t, heavy); code != 0 {
+	if code := jobWait(t, heavy); code != 0 {
 		t.Fatalf("the heavy job exited %d", code)
 	}
-	if ev := leaseEvents(t, run); !(slices.Index(ev, "end light") >= 0 && slices.Index(ev, "end light") < slices.Index(ev, "start heavy")) || !slices.Contains(ev, "end heavy") {
-		t.Errorf("the heavy job did not run after the light job: %v", ev)
+	if code := jobWait(t, light); code != 0 {
+		t.Fatalf("the light job exited %d", code)
 	}
-	if b, _ := os.ReadFile(filepath.Join(state, "mem", "lease", "holder")); strings.TrimSpace(string(b)) != "" {
-		t.Errorf("the lease is still held: %q", b)
+	ev := jobEvents(t, run)
+	if slices.Index(ev, "end heavy") < 0 || slices.Index(ev, "end heavy") > slices.Index(ev, "start light") {
+		t.Errorf("the light job passed the heavy job that was first in line: %v", ev)
+	}
+	if left, _ := filepath.Glob(filepath.Join(reserve, "holders", "[0-9]*")); len(left) != 0 {
+		t.Errorf("reservations stay after the jobs ended: %v", left)
+	}
+	if _, err := os.Stat(filepath.Join(reserve, "barrier")); err == nil {
+		t.Errorf("the barrier stays after the heavy job ran")
 	}
 }
 
-// leaseWait waits up to a minute for a started command and returns its exit status.
-func leaseWait(t *testing.T, c *exec.Cmd) int {
+// jobWait waits up to a minute for a started command and returns its exit status.
+func jobWait(t *testing.T, c *exec.Cmd) int {
 	t.Helper()
 	done := make(chan error, 1)
 	go func() { done <- c.Wait() }()
@@ -98,8 +100,8 @@ func leaseWait(t *testing.T, c *exec.Cmd) int {
 	}
 }
 
-// leaseEvents reads the start and end events of the work command, in order.
-func leaseEvents(t *testing.T, run string) []string {
+// jobEvents reads the start and end events of the work command, in order.
+func jobEvents(t *testing.T, run string) []string {
 	t.Helper()
 	b, _ := os.ReadFile(filepath.Join(run, "events"))
 	return strings.Split(strings.TrimSpace(string(b)), "\n")

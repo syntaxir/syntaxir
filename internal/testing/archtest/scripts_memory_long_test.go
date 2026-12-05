@@ -3,11 +3,15 @@
 package archtest
 
 import (
+	"crypto/sha1"
+	"encoding/hex"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -15,108 +19,49 @@ import (
 	"syntaxir.dev/sxir/internal/testing/mutanttest"
 )
 
-// The memory budget of the queue scripts (lib.sh, hack/memguard.sh).
+// The memory budget of the queue scripts (lib.sh, hack/memguard-lib.sh): every job reserves memory
+// before it runs, and runs beside the others while the reservations fit.
 
-// heavyEnv is scriptEnv with heavy jobs, which take the memory lease.
+// heavyEnv is scriptEnv with heavy jobs: a command without a history reserves the whole budget.
 func heavyEnv(t *testing.T, state string) []string {
 	return append(scriptEnv(t, state), "SXIR_MEM_CLASS=heavy")
 }
 
-// Heavy jobs run one at a time whatever their class: two shared jobs, though K lets them run
-// together, and a test slot job beside a shared job.
-func TestQueueScriptsMemoryLease(t *testing.T) {
-	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
-	needTools(t)
-	state := t.TempDir()
-	env := append(heavyEnv(t, state), "BENCHLOCK_SHARED=3", "TESTSLOT_N=1")
-	work, run := overlapWork(t)
-	a := benchlockClass(t, env, "shared", "a", work, run, "a")
-	b := benchlockClass(t, env, "shared", "b", work, run, "b")
-	waitConcurrency(t, "two heavy shared jobs", run, 2, 1, a, b)
+// reserveDir is the reservation directory of the memory directory mem.
+func reserveDir(mem string) string { return filepath.Join(mem, "reserve") }
 
-	work, run = overlapWork(t)
-	s := startQueued(t, env, run, scriptPath(t, "benchlock.sh"), "s", work, run, "s")
-	slot := exec.Command("bash", scriptPath(t, "testslot.sh"), work, run, "t")
-	slot.Env = env
-	if err := slot.Start(); err != nil {
-		t.Fatal(err)
+// reservations returns the tags of the live reservations (reserve/holders), one per holder.
+func reservations(t *testing.T, mem string) []string {
+	t.Helper()
+	var tags []string
+	m, _ := filepath.Glob(filepath.Join(reserveDir(mem), "holders", "[0-9]*"))
+	for _, f := range m {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			continue
+		}
+		if fields := strings.Fields(string(b)); len(fields) >= 4 {
+			tags = append(tags, fields[3])
+		}
 	}
-	waitConcurrency(t, "a heavy test slot job beside a heavy shared job", run, 2, 1, s, slot)
-	if left, _ := filepath.Glob(filepath.Join(state, "mem", "lease", "holder")); len(left) != 0 {
-		t.Errorf("the lease is still held after the jobs ended")
-	}
+	return tags
 }
 
-// A heavy test slot job waits for the memory lease with nothing held: a long job that holds the lease
-// leaves the slot to a light job, and the heavy job runs after the lease is free. The heavy job is
-// listed by queue-status.sh while it waits.
-func TestHeavySlotJobWaitsForTheLeaseWithoutTheSlot(t *testing.T) {
-	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
-	needTools(t)
-	state := t.TempDir()
-	env := append(heavyEnv(t, state), "BENCHLOCK_SHARED=3", "TESTSLOT_N=1")
-	work, run := overlapWork(t)
-	hold := filepath.Join(run, "hold")
-	h := benchlockClass(t, append(env, "WORK_HOLD="+hold), "shared", "h", work, run, "h")
-	for begin := time.Now(); ; time.Sleep(20 * time.Millisecond) {
-		if m, _ := filepath.Glob(filepath.Join(run, "live.*")); len(m) > 0 {
-			break
-		}
-		if time.Since(begin) > 20*time.Second {
-			_ = h.Process.Kill()
-			t.Fatal("the lease holder did not start")
+// waitPath returns once path exists and fails after a timeout, killing the commands.
+func waitPath(t *testing.T, what, path string, kill ...*exec.Cmd) {
+	t.Helper()
+	for begin := time.Now(); time.Since(begin) < 20*time.Second; time.Sleep(20 * time.Millisecond) {
+		if _, err := os.Stat(path); err == nil {
+			return
 		}
 	}
-	heavy := exec.Command("bash", scriptPath(t, "testslot.sh"), work, run, "heavy", "0")
-	heavy.Env = env
-	if err := heavy.Start(); err != nil {
-		t.Fatal(err)
+	for _, c := range kill {
+		_ = c.Process.Kill()
 	}
-	for begin := time.Now(); ; time.Sleep(50 * time.Millisecond) {
-		if m, _ := filepath.Glob(filepath.Join(state, "slots", "leasewait", "*")); len(m) == 1 {
-			break
-		}
-		if time.Since(begin) > 20*time.Second {
-			_ = heavy.Process.Kill()
-			_ = h.Process.Kill()
-			t.Fatal("the heavy slot job never waited for the lease")
-		}
-	}
-	if held, _ := filepath.Glob(filepath.Join(state, "slots", "[0-9]*")); len(held) != 0 {
-		t.Errorf("the waiting heavy job holds a slot: %v", held)
-	}
-	if out, _ := runIn(t, ".", env, "bash", scriptPath(t, "queue-status.sh")); !strings.Contains(out, "waiting for the memory lease to be idle") {
-		t.Errorf("queue-status.sh does not list the waiting heavy job:\n%s", out)
-	}
-	// A light job takes the free slot while the lease is held.
-	light := exec.Command("bash", scriptPath(t, "testslot.sh"), work, run, "light", "0")
-	light.Env = append(env, "SXIR_MEM_CLASS=light")
-	if err := light.Run(); err != nil {
-		t.Fatalf("the light job did not run beside the lease holder: %v", err)
-	}
-	ev := events(t, run)
-	if j := strings.Join(ev, " "); !strings.Contains(j, "end light") || strings.Contains(j, "end h") {
-		t.Errorf("the light job did not finish while the lease was held: %v", ev)
-	}
-	if strings.Contains(strings.Join(ev, " "), "start heavy") {
-		t.Errorf("the heavy job ran while the lease was held: %v", ev)
-	}
-	write(t, hold, "", 0o644)
-	if err := h.Wait(); err != nil {
-		t.Fatalf("the lease holder: %v", err)
-	}
-	if err := heavy.Wait(); err != nil {
-		t.Fatalf("the heavy job: %v", err)
-	}
-	if !before(events(t, run), "end h", "start heavy") {
-		t.Errorf("the heavy job did not start after the lease holder ended: %v", events(t, run))
-	}
-	if left, _ := filepath.Glob(filepath.Join(state, "slots", "leasewait", "*")); len(left) != 0 {
-		t.Errorf("the wait marker stays: %v", left)
-	}
+	t.Fatalf("%s never came (%s)", what, path)
 }
 
-// waitEvent returns once the work commands' event log has the event, and fails after a timeout.
+// waitWorkEvent returns once the work commands' event log has the event, and fails after a timeout.
 func waitWorkEvent(t *testing.T, run, event string, kill ...*exec.Cmd) {
 	t.Helper()
 	for begin := time.Now(); time.Since(begin) < 40*time.Second; time.Sleep(50 * time.Millisecond) {
@@ -131,21 +76,7 @@ func waitWorkEvent(t *testing.T, run, event string, kill ...*exec.Cmd) {
 	t.Fatalf("the event %q never came", event)
 }
 
-// waitMemwait returns once the benchlock.sh job of the tag waits for the memory lease.
-func waitMemwait(t *testing.T, state, tag string) {
-	t.Helper()
-	for begin := time.Now(); time.Since(begin) < 20*time.Second; time.Sleep(20 * time.Millisecond) {
-		m, _ := filepath.Glob(filepath.Join(state, "runs", tag+".*"))
-		for _, f := range m {
-			if b, _ := os.ReadFile(f); strings.HasPrefix(string(b), "state=memwait") {
-				return
-			}
-		}
-	}
-	t.Fatalf("%s never waited for the memory lease", tag)
-}
-
-// startHolder starts a shared benchlock.sh job h that holds the memory lease until hold exists.
+// startHolder starts a shared benchlock.sh job h that runs until hold exists.
 func startHolder(t *testing.T, env []string, work, run, hold string) *exec.Cmd {
 	t.Helper()
 	h := benchlockClass(t, append(slices.Clone(env), "WORK_HOLD="+hold), "shared", "h", work, run, "h")
@@ -153,35 +84,116 @@ func startHolder(t *testing.T, env []string, work, run, hold string) *exec.Cmd {
 	return h
 }
 
-// A heavy test slot job keeps its place in the lease's order: lease waiters that arrive after it do
-// not pass it, however many there are, and it runs first when the lease is released.
-func TestHeavySlotJobKeepsItsPlaceInTheLeaseOrder(t *testing.T) {
+// Light jobs reserve SXIR_MEM_LIGHT_GB each and run together while the reservations fit. A heavy job
+// reserves the whole budget, so it runs only after both light jobs ended.
+func TestQueueScriptsReservationsRunTogether(t *testing.T) {
 	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
 	needTools(t)
 	state := t.TempDir()
-	// The holder and the three stream jobs all pass the class lock, so each of them can wait for the lease.
-	env := append(heavyEnv(t, state), "BENCHLOCK_SHARED=4", "TESTSLOT_N=1")
+	env := append(scriptEnv(t, state), "BENCHLOCK_SHARED=3", "TESTSLOT_N=1", "WORK_RENDEZVOUS=2")
+	work, run := overlapWork(t)
+	a := benchlockClass(t, env, "shared", "a", work, run, "a")
+	b := benchlockClass(t, env, "shared", "b", work, run, "b")
+	waitWorkEvent(t, run, "start a", a)
+	waitWorkEvent(t, run, "start b", b)
+	heavy := benchlockClass(t, append(slices.Clone(env), "SXIR_MEM_CLASS=heavy", "WORK_RENDEZVOUS="), "shared", "h", work, run, "h")
+	waitConcurrency(t, "two light jobs and a heavy one", run, 3, 2, a, b, heavy)
+	ev := events(t, run)
+	for _, l := range []string{"end a", "end b"} {
+		if !before(ev, l, "start h") {
+			t.Errorf("the heavy job started before %s: %v", l, ev)
+		}
+	}
+	if left := reservations(t, filepath.Join(state, "mem")); len(left) != 0 {
+		t.Errorf("reservations are still held after the jobs ended: %v", left)
+	}
+}
+
+// A heavy test slot job waits for memory with nothing held: it takes no slot while it waits, and once it is
+// first in line it takes the barrier, so a light job that would fit beside the holder does not pass it.
+// queue-status.sh shows the holder's reservation and the barrier.
+func TestHeavySlotJobWaitsForMemoryWithoutTheSlot(t *testing.T) {
+	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
+	needTools(t)
+	state := t.TempDir()
+	mem := filepath.Join(state, "mem")
+	env := append(scriptEnv(t, state), "BENCHLOCK_SHARED=3", "TESTSLOT_N=1")
+	work, run := overlapWork(t)
+	hold := filepath.Join(run, "hold")
+	h := startHolder(t, env, work, run, hold)
+	heavyEnvs := append(slices.Clone(env), "SXIR_MEM_CLASS=heavy")
+	heavy := exec.Command("bash", scriptPath(t, "testslot.sh"), work, run, "heavy", "0")
+	heavy.Env = heavyEnvs
+	if err := heavy.Start(); err != nil {
+		t.Fatal(err)
+	}
+	waitPath(t, "the barrier of the heavy job", filepath.Join(reserveDir(mem), "barrier"), heavy, h)
+	// The barrier is written inside the reservation attempt, just before the job gives its slot back: allow
+	// that moment, and fail only when the slot stays held.
+	for begin := time.Now(); ; time.Sleep(50 * time.Millisecond) {
+		held, _ := filepath.Glob(filepath.Join(state, "slots", "[0-9]*"))
+		if len(held) == 0 {
+			break
+		}
+		if time.Since(begin) > 3*time.Second {
+			t.Errorf("the waiting heavy job holds a slot: %v", held)
+			break
+		}
+	}
+	out, _ := runIn(t, ".", env, "bash", scriptPath(t, "queue-status.sh"))
+	if !strings.Contains(out, "barrier:") || !strings.Contains(out, "reserved h ") {
+		t.Errorf("queue-status.sh does not show the reservation of the holder and the barrier:\n%s", out)
+	}
+	// A light job would fit beside the holder, but the heavy job is first in line: it waits behind the barrier.
+	light := exec.Command("bash", scriptPath(t, "testslot.sh"), work, run, "light", "0")
+	light.Env = append(slices.Clone(env), "SXIR_MEM_CLASS=light")
+	if err := light.Start(); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(1500 * time.Millisecond)
+	if strings.Contains(strings.Join(events(t, run), " "), "start light") {
+		t.Errorf("the light job passed the heavy job that is first in line: %v", events(t, run))
+	}
+	write(t, hold, "", 0o644)
+	for _, c := range []*exec.Cmd{h, heavy, light} {
+		if code := waitExit(t, c); code != 0 {
+			t.Fatalf("a job exited %d: %v", code, events(t, run))
+		}
+	}
+	ev := events(t, run)
+	if !before(ev, "end h", "start heavy") || !before(ev, "start heavy", "start light") {
+		t.Errorf("the order is not holder, heavy, light: %v", ev)
+	}
+	if _, err := os.Stat(filepath.Join(reserveDir(mem), "barrier")); err == nil {
+		t.Errorf("the barrier stays after the heavy job ran")
+	}
+}
+
+// A heavy test slot job keeps its place in the memory order: jobs that arrive after it do not pass it while
+// it waits for the holder, however many there are, and it runs first when the holder ends.
+func TestHeavySlotJobKeepsItsPlaceInTheMemoryOrder(t *testing.T) {
+	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
+	needTools(t)
+	state := t.TempDir()
+	mem := filepath.Join(state, "mem")
+	env := append(scriptEnv(t, state), "BENCHLOCK_SHARED=4", "TESTSLOT_N=1")
 	work, run := overlapWork(t)
 	hold := filepath.Join(run, "hold")
 	h := startHolder(t, env, work, run, hold)
 	heavy := exec.Command("bash", scriptPath(t, "testslot.sh"), work, run, "heavy", "0")
-	heavy.Env = env
+	heavy.Env = append(slices.Clone(env), "SXIR_MEM_CLASS=heavy")
 	if err := heavy.Start(); err != nil {
 		t.Fatal(err)
 	}
-	for begin := time.Now(); ; time.Sleep(50 * time.Millisecond) {
-		if m, _ := filepath.Glob(filepath.Join(state, "mem", "lease", "queue", "*")); len(m) == 1 {
-			break
-		}
-		if time.Since(begin) > 20*time.Second {
-			t.Fatal("the heavy job took no ticket")
-		}
-	}
-	// A stream of lease waiters behind it.
+	waitPath(t, "the barrier of the heavy job", filepath.Join(reserveDir(mem), "barrier"), heavy, h)
 	var stream []*exec.Cmd
 	for _, tag := range []string{"w1", "w2", "w3"} {
 		stream = append(stream, benchlockClass(t, env, "shared", tag, work, run, tag))
-		waitMemwait(t, state, tag)
+		waitQueued(t, state, tag)
+	}
+	time.Sleep(1500 * time.Millisecond)
+	if j := strings.Join(events(t, run), " "); strings.Contains(j, "start w") {
+		t.Errorf("a light job passed the heavy job that is first in line: %v", events(t, run))
 	}
 	write(t, hold, "", 0o644)
 	for _, c := range append([]*exec.Cmd{h, heavy}, stream...) {
@@ -197,46 +209,36 @@ func TestHeavySlotJobKeepsItsPlaceInTheLeaseOrder(t *testing.T) {
 	}
 }
 
-// A heavy test slot job that finds the slot busy at its turn yields: the lease waiter behind it runs
-// meanwhile, the heavy job holds nothing while it waits, and it runs when the slot is free again.
+// A heavy test slot job that finds the slot busy at its turn holds nothing: a shared job that fits beside
+// the slot's job runs meanwhile, and the heavy job runs once the slot and the memory are free.
 func TestHeavySlotJobYieldsTheTurnWhileTheSlotIsBusy(t *testing.T) {
 	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
 	needTools(t)
 	state := t.TempDir()
-	env := append(heavyEnv(t, state), "BENCHLOCK_SHARED=3", "TESTSLOT_N=1")
+	env := append(scriptEnv(t, state), "BENCHLOCK_SHARED=3", "TESTSLOT_N=1")
 	work, run := overlapWork(t)
-	hold, holdLight := filepath.Join(run, "hold"), filepath.Join(run, "holdlight")
-	h := startHolder(t, env, work, run, hold)
+	holdLight := filepath.Join(run, "holdlight")
 	// A light job holds the only slot until holdLight exists.
 	light := exec.Command("bash", scriptPath(t, "testslot.sh"), work, run, "light", "0")
 	light.Env = append(slices.Clone(env), "SXIR_MEM_CLASS=light", "WORK_HOLD="+holdLight)
 	if err := light.Start(); err != nil {
 		t.Fatal(err)
 	}
-	waitWorkEvent(t, run, "start light", light, h)
+	waitWorkEvent(t, run, "start light", light)
 	heavy := exec.Command("bash", scriptPath(t, "testslot.sh"), work, run, "heavy", "0")
-	heavy.Env = env
+	heavy.Env = append(slices.Clone(env), "SXIR_MEM_CLASS=heavy")
 	if err := heavy.Start(); err != nil {
 		t.Fatal(err)
 	}
-	for begin := time.Now(); ; time.Sleep(50 * time.Millisecond) {
-		if m, _ := filepath.Glob(filepath.Join(state, "mem", "lease", "queue", "*")); len(m) == 1 {
-			break
-		}
-		if time.Since(begin) > 20*time.Second {
-			t.Fatal("the heavy job took no ticket")
-		}
-	}
+	time.Sleep(500 * time.Millisecond)
 	w := benchlockClass(t, env, "shared", "w1", work, run, "w1")
-	waitMemwait(t, state, "w1")
-	write(t, hold, "", 0o644)
-	// The heavy job has its turn, finds the slot busy and yields; w1 takes the lease.
+	// The heavy job finds the slot busy and yields; w1 fits beside the light job and runs.
 	waitWorkEvent(t, run, "end w1", heavy, light, w)
-	if b, _ := os.ReadFile(filepath.Join(run, "events")); strings.Contains(string(b), "start heavy") {
-		t.Errorf("the heavy job ran while the light job held the slot:\n%s", b)
+	if strings.Contains(strings.Join(events(t, run), " "), "start heavy") {
+		t.Errorf("the heavy job ran while the light job held the slot: %v", events(t, run))
 	}
 	write(t, holdLight, "", 0o644)
-	for _, c := range []*exec.Cmd{h, light, w, heavy} {
+	for _, c := range []*exec.Cmd{light, w, heavy} {
 		if code := waitExit(t, c); code != 0 {
 			t.Fatalf("a job exited %d", code)
 		}
@@ -246,51 +248,83 @@ func TestHeavySlotJobYieldsTheTurnWhileTheSlotIsBusy(t *testing.T) {
 	}
 }
 
-// A job that waits for the memory lease is in state memwait; benchstop.sh stops it, and it leaves
-// no record in the lease queue.
+// A job that waits for memory holds nothing: benchstop.sh stops it, and it leaves no reservation and no barrier.
 func TestBenchstopStopsAMemoryWaiter(t *testing.T) {
 	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
 	needTools(t)
 	state := t.TempDir()
+	mem := filepath.Join(state, "mem")
 	env := append(heavyEnv(t, state), "BENCHLOCK_SHARED=3")
 	work, run := overlapWork(t)
 	hold := filepath.Join(run, "hold")
-	// Both jobs are shared, so that only the lease, not the class lock, holds the second back.
-	h := benchlockClass(t, append(env, "WORK_HOLD="+hold), "shared", "h", work, run, "h")
-	for begin := time.Now(); ; time.Sleep(20 * time.Millisecond) {
-		if m, _ := filepath.Glob(filepath.Join(run, "live.*")); len(m) > 0 {
-			break
-		}
-		if time.Since(begin) > 20*time.Second {
-			_ = h.Process.Kill()
-			t.Fatal("the holder did not start")
-		}
-	}
+	// The holder reserves the whole budget, so the second heavy job waits for memory.
+	h := benchlockClass(t, append(slices.Clone(env), "WORK_HOLD="+hold), "shared", "h", work, run, "h")
+	waitWorkEvent(t, run, "start h", h)
 	w := benchlockClass(t, env, "shared", "w", work, run, "w")
-	for begin := time.Now(); ; time.Sleep(50 * time.Millisecond) {
-		m, _ := filepath.Glob(filepath.Join(state, "runs", "w.*"))
-		if len(m) == 1 {
-			if b, _ := os.ReadFile(m[0]); strings.HasPrefix(string(b), "state=memwait") {
-				break
-			}
-		}
-		if time.Since(begin) > 20*time.Second {
-			t.Fatal("the second heavy job never waited for the memory lease")
-		}
-	}
+	waitPath(t, "the barrier of the second job", filepath.Join(reserveDir(mem), "barrier"), w, h)
 	mustRun(t, ".", env, "bash", scriptPath(t, "benchstop.sh"), "w")
 	if code := waitExit(t, w); code != 143 {
 		t.Errorf("the stopped waiter exited %d, want 143", code)
+	}
+	if _, err := os.Stat(filepath.Join(reserveDir(mem), "barrier")); err == nil {
+		t.Errorf("the barrier of the stopped waiter stays")
 	}
 	write(t, hold, "", 0o644)
 	if err := h.Wait(); err != nil {
 		t.Fatalf("the holder: %v", err)
 	}
-	if q, _ := filepath.Glob(filepath.Join(state, "mem", "lease", "queue", "*")); len(q) != 0 {
-		t.Errorf("the lease queue keeps %v", q)
+	if left := reservations(t, mem); len(left) != 0 {
+		t.Errorf("reservations stay after the jobs ended: %v", left)
 	}
 	if ev := events(t, run); strings.Contains(strings.Join(ev, " "), "start w") {
 		t.Errorf("the stopped waiter ran: %v", ev)
+	}
+}
+
+// A command that passes its reservation is stopped by the watch; its peak goes to the history, and the job
+// reruns alone with the whole budget, where the same command fits.
+func TestQueueScriptsReservationStopRerunsAlone(t *testing.T) {
+	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
+	needTools(t)
+	const cmd = `perl -e '$x = "a" x 300_000_000; sleep 3'`
+	key := "bash -c " + cmd
+	sum := sha1.Sum([]byte(key))
+	for _, script := range []string{"benchlock.sh", "testslot.sh"} {
+		state := t.TempDir()
+		mem := t.TempDir()
+		// The history says the command peaked at 1 MiB, so its reservation is about 256 MiB of the 1 GiB budget;
+		// the command itself peaks at about 0.56 GiB, which the whole budget holds.
+		if err := os.MkdirAll(filepath.Join(reserveDir(mem), "history"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		hist := filepath.Join(reserveDir(mem), "history", hex.EncodeToString(sum[:])[:40])
+		write(t, hist, fmt.Sprintf("%d %s\n", 1<<20, key), 0o644)
+		env := append(scriptEnv(t, state), "SXIR_MEM_BUDGET_GB=1", "SXIR_MEM_DIR="+mem, "BENCHLOCK_CLASS=shared", "TESTSLOT_N=1")
+		args := []string{scriptPath(t, script)}
+		if script == "benchlock.sh" {
+			args = append(args, "m")
+		}
+		args = append(args, "bash", "-c", cmd)
+		out, err := runIn(t, ".", env, "bash", args...)
+		if err != nil {
+			t.Fatalf("%s: the rerun alone failed: %v\n%s", script, err, out)
+		}
+		if !strings.Contains(out, "reruns alone") || !strings.Contains(out, "memory reservation exceeded") {
+			t.Errorf("%s: the stop for the reservation and the rerun are not reported:\n%s", script, out)
+		}
+		b, _ := os.ReadFile(hist)
+		// The history is "<peak bytes> <key>": the peak is read as an integer, not compared as text.
+		fields := strings.Fields(string(b))
+		peak, err := 0, error(nil)
+		if len(fields) > 0 {
+			peak, err = strconv.Atoi(fields[0])
+		}
+		if len(fields) == 0 || err != nil || peak <= 200<<20 {
+			t.Errorf("%s: the history did not take the peak of the command: %q", script, b)
+		}
+		if left := reservations(t, mem); len(left) != 0 {
+			t.Errorf("%s: reservations stay after the job: %v", script, left)
+		}
 	}
 }
 
@@ -332,5 +366,139 @@ func TestQueueScriptsMemoryStop(t *testing.T) {
 		if ev, _ := os.ReadFile(filepath.Join(mem, "events.log")); !strings.Contains(string(ev), "memory budget exceeded") {
 			t.Errorf("%s in %s: events.log %q", c.name, c.script, ev)
 		}
+	}
+}
+
+// A timed (exclusive) run holds the machine alone: a reserved test slot job and a shared job wait while it
+// runs, and start when it ends.
+func TestExclusiveRunHoldsReservedJobsBack(t *testing.T) {
+	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
+	needTools(t)
+	state := t.TempDir()
+	env := append(scriptEnv(t, state), "BENCHLOCK_SHARED=3", "TESTSLOT_N=1")
+	work, run := overlapWork(t)
+	hold := filepath.Join(run, "hold")
+	e := exec.Command("bash", scriptPath(t, "benchlock.sh"), "e", work, run, "e", "0")
+	e.Env = append(slices.Clone(env), "WORK_HOLD="+hold)
+	if err := e.Start(); err != nil {
+		t.Fatal(err)
+	}
+	waitWorkEvent(t, run, "start e", e)
+	slot := exec.Command("bash", scriptPath(t, "testslot.sh"), work, run, "t", "0")
+	slot.Env = append(slices.Clone(env), "SXIR_MEM_CLASS=light")
+	if err := slot.Start(); err != nil {
+		t.Fatal(err)
+	}
+	shared := benchlockClass(t, env, "shared", "s", work, run, "s", "0")
+	time.Sleep(1500 * time.Millisecond)
+	if j := strings.Join(events(t, run), " "); strings.Contains(j, "start t") || strings.Contains(j, "start s") {
+		t.Fatalf("a reserved job started while the exclusive run held the machine: %v", events(t, run))
+	}
+	write(t, hold, "", 0o644)
+	for _, c := range []*exec.Cmd{e, slot, shared} {
+		if code := waitExit(t, c); code != 0 {
+			t.Fatalf("a job exited %d: %v", code, events(t, run))
+		}
+	}
+	ev := events(t, run)
+	if !before(ev, "end e", "start t") || !before(ev, "end e", "start s") {
+		t.Errorf("a reserved job started before the exclusive run ended: %v", ev)
+	}
+}
+
+// An exclusive run waits for the running reservations to drain, and no shared job is admitted meanwhile:
+// a shared job queued behind the exclusive run waits for it too.
+func TestExclusiveRunDrainsReservationsWithoutNewAdmissions(t *testing.T) {
+	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
+	needTools(t)
+	state := t.TempDir()
+	env := append(scriptEnv(t, state), "BENCHLOCK_SHARED=3", "TESTSLOT_N=1")
+	work, run := overlapWork(t)
+	hold := filepath.Join(run, "hold")
+	s1 := benchlockClass(t, append(slices.Clone(env), "WORK_HOLD="+hold), "shared", "s1", work, run, "s1", "0")
+	waitWorkEvent(t, run, "start s1", s1)
+	e := exec.Command("bash", scriptPath(t, "benchlock.sh"), "e", work, run, "e", "0")
+	e.Env = slices.Clone(env)
+	if err := e.Start(); err != nil {
+		t.Fatal(err)
+	}
+	waitQueued(t, state, "e")
+	s2 := benchlockClass(t, env, "shared", "s2", work, run, "s2", "0")
+	waitQueued(t, state, "s2")
+	time.Sleep(1500 * time.Millisecond)
+	if j := strings.Join(events(t, run), " "); strings.Contains(j, "start e") || strings.Contains(j, "start s2") {
+		t.Fatalf("a job was admitted while a reservation still ran: %v", events(t, run))
+	}
+	write(t, hold, "", 0o644)
+	for _, c := range []*exec.Cmd{s1, e, s2} {
+		if code := waitExit(t, c); code != 0 {
+			t.Fatalf("a job exited %d: %v", code, events(t, run))
+		}
+	}
+	ev := events(t, run)
+	if !before(ev, "end s1", "start e") || !before(ev, "end e", "start s2") {
+		t.Errorf("the order is not s1, exclusive, s2: %v", ev)
+	}
+}
+
+// A test slot job waits while a measurement window is open, and starts after it.
+func TestReservedJobWaitsForAnOpenWindow(t *testing.T) {
+	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
+	needTools(t)
+	state := t.TempDir()
+	env := append(scriptEnv(t, state), "TESTSLOT_N=1", "SXIR_MEM_CLASS=light")
+	work, run := overlapWork(t)
+	writeWindow(t, state, time.Now().Add(4*time.Second))
+	slot := exec.Command("bash", scriptPath(t, "testslot.sh"), work, run, "t", "0")
+	slot.Env = env
+	if err := slot.Start(); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(1500 * time.Millisecond)
+	// No events file yet means the job has not started: the window holds it back.
+	if b, _ := os.ReadFile(filepath.Join(run, "events")); strings.Contains(string(b), "start t") {
+		t.Fatalf("a test slot job started while the window was open: %s", b)
+	}
+	if code := waitExit(t, slot); code != 0 {
+		t.Fatalf("the test slot job exited %d", code)
+	}
+}
+
+// A direct gate run (hack/memguard-lib.sh mg_run, as hack/gate.sh runs without a queue) that passes its
+// reservation is stopped, its peak goes to the history, and it reruns alone with the whole budget, as the
+// queue scripts do.
+func TestDirectGateRunReservationStopRerunsAlone(t *testing.T) {
+	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
+	needTools(t)
+	const cmd = `perl -e '$x = "a" x 300_000_000; sleep 3'`
+	key := "bash -c " + cmd
+	sum := sha1.Sum([]byte(key))
+	state := t.TempDir()
+	mem := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(reserveDir(mem), "history"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	hist := filepath.Join(reserveDir(mem), "history", hex.EncodeToString(sum[:])[:40])
+	write(t, hist, fmt.Sprintf("%d %s\n", 1<<20, key), 0o644)
+	env := append(scriptEnv(t, state), "SXIR_MEM_BUDGET_GB=1", "SXIR_MEM_DIR="+mem)
+	lib := filepath.Join(moduleRoot, "hack", "memguard-lib.sh")
+	out, err := runIn(t, ".", env, "bash", "-c", `source "$1"; shift; mg_run gate "$@"`, "bash", lib, "bash", "-c", cmd)
+	if err != nil {
+		t.Fatalf("the direct run did not rerun alone: %v\n%s", err, out)
+	}
+	if !strings.Contains(out, "reruns alone") || !strings.Contains(out, "memory reservation exceeded") {
+		t.Errorf("the stop for the reservation and the rerun are not reported:\n%s", out)
+	}
+	b, _ := os.ReadFile(hist)
+	fields := strings.Fields(string(b))
+	peak, err := 0, error(nil)
+	if len(fields) > 0 {
+		peak, err = strconv.Atoi(fields[0])
+	}
+	if len(fields) == 0 || err != nil || peak <= 200<<20 {
+		t.Errorf("the history did not take the peak of the command: %q", b)
+	}
+	if left := reservations(t, mem); len(left) != 0 {
+		t.Errorf("reservations stay after the run: %v", left)
 	}
 }

@@ -4,6 +4,8 @@
 #	hack/memguard.sh env [timed]   build memguard and print the exports that wire it, for eval
 #	hack/memguard.sh build         build memguard and print its path
 #	hack/memguard.sh share N       print the exports for one of N parts of a wired job that run at once
+#	hack/memguard.sh plan KEY CLASS
+#	                               print the reservation of a job of the command KEY (see plan below)
 #
 # env prints shell exports that make every go test and go run of the environment start its binaries
 # through memguard (GOFLAGS -exec), which admits a binary only when the machine's guarded work (the
@@ -18,7 +20,9 @@
 # already (a nested call) is printed unchanged, except that a nested timed job drops the GOMEMLIMIT
 # that the outer guard set. Settings:
 #   SXIR_MEM_BUDGET_GB    the budget in GiB (default 32)
-#   SXIR_MEM_DIR          the memory directory of the machine: the ledger, the lease and the stops
+#   SXIR_MEM_CAP_GB       the job's reservation in GiB, at most the budget (default the budget): the job's
+#                         own work is stopped above it, and its binaries and GOMEMLIMIT are planned within it
+#   SXIR_MEM_DIR          the memory directory of the machine: the ledger, the reservations and the stops
 #                         (default $SXIR_AGENT_STATE/mem, or ${TMPDIR:-/tmp}/sxir-mem-<uid> without
 #                         SXIR_AGENT_STATE)
 #   SXIR_MEM_BUILD_DIR    where memguard is built (default $SXIR_MEM_DIR/bin)
@@ -43,7 +47,7 @@ set -euo pipefail
 die() { echo "memguard.sh: $*" >&2; exit 1; }
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
 mode=${1:-}
-case $mode in env | build | share) ;; *) sed -n '2,/^set -/p' "$0" | sed '$d; s/^# \{0,1\}//; s/^#//' >&2; exit 2 ;; esac
+case $mode in env | build | share | plan) ;; *) sed -n '2,/^set -/p' "$0" | sed '$d; s/^# \{0,1\}//; s/^#//' >&2; exit 2 ;; esac
 q() { case $2 in *\'*) die "$1 holds a quote: '$2'" ;; esac; printf "export %s='%s'\n" "$1" "$2"; }
 if [ "$mode" = share ]; then
 	n=${2:-}
@@ -77,6 +81,10 @@ fi
 budget=${SXIR_MEM_BUDGET_GB:-32}
 case $budget in '' | *[!0-9.]* | *.*.* | .*) die "SXIR_MEM_BUDGET_GB must be a positive number of GiB, not '$budget'" ;; esac
 awk -v b="$budget" 'BEGIN { exit !(b > 0) }' || die "SXIR_MEM_BUDGET_GB must be positive, not '$budget'"
+# The job's reservation (cap) is at most the budget: the binaries of a job are planned within it.
+cap=${SXIR_MEM_CAP_GB:-$budget}
+case $cap in '' | *[!0-9.]* | *.*.* | .*) die "SXIR_MEM_CAP_GB must be a positive number of GiB, not '$cap'" ;; esac
+awk -v b="$budget" -v c="$cap" 'BEGIN { exit !(c > 0 && c <= b) }' || die "SXIR_MEM_CAP_GB must be positive and at most SXIR_MEM_BUDGET_GB ($budget), not '$cap'"
 if [ -n "${SXIR_MEM_DIR:-}" ]; then
 	dir=$SXIR_MEM_DIR
 elif [ -n "${SXIR_AGENT_STATE:-}" ]; then
@@ -90,6 +98,53 @@ build=${SXIR_MEM_BUILD_DIR:-$dir/bin}
 case $build in /*) ;; *) die "SXIR_MEM_BUILD_DIR must be an absolute path, not '$build'" ;; esac
 case $build in *[[:space:]\']*) die "the build directory '$build' must not hold spaces or quotes: GOFLAGS splits at spaces" ;; esac
 mkdir -p "$dir" "$build" || die "cannot create $dir and $build"
+
+# plan KEY CLASS prints the reservation of a job of the command KEY (hack/memguard-lib.sh mg_key), in the
+# form "res=<bytes> cpumax=<threads> total=<threads> budget=<bytes> dir=<ledger>", which the scripts read. The reservation
+# history of KEY is SXIR_MEM_DIR/reserve/history/<sha1 of KEY>: "<peak bytes> <key>", written by the jobs
+# (mg_history_note). CLASS is heavy (the default), light (SXIR_MEM_CLASS=light) or alone (a job that must run
+# alone: a timed run, or a job that a reservation stop reruns).
+#   known:   res = peak * 5/4 + 256 MiB, at most the budget. The 5/4 covers the watch's one-second
+#            sampling and the run-to-run variation of a command; the 256 MiB covers the process start-up
+#            of a small job. A job that passes its reservation is stopped and reruns alone.
+#   unknown: heavy reserves the whole budget, so the job runs alone and is safe for any command;
+#            light reserves SXIR_MEM_LIGHT_GB (default 4 GiB) and runs beside the jobs that fit.
+#   alone:   the whole budget.
+# cpumax is the most threads the job may take (its class maximum, at most the total CPU budget): heavy 12
+# (3 binaries of GOMAXPROCS 4), light 4, alone the total. The memory reservation does not decide the CPUs:
+# mg_res_try gives a job min(cpumax, the free threads), and admits it only with at least 2 free threads.
+if [ "$mode" = plan ]; then
+	key=${2-}; class=${3:-heavy}
+	case $class in heavy | light | alone) ;; *) die "plan takes the class heavy, light or alone, not '$class'" ;; esac
+	ncpu=$(getconf _NPROCESSORS_ONLN 2>/dev/null) || die "cannot read the number of CPUs"
+	total=${SXIR_CPU_BUDGET:-$((ncpu - 4))}
+	case $total in '' | *[!0-9-]*) die "SXIR_CPU_BUDGET must be a positive integer, not '$total'" ;; esac
+	[ "$total" -ge 1 ] || total=1
+	[ "$total" -le "$ncpu" ] || total=$ncpu
+	light_gb=${SXIR_MEM_LIGHT_GB:-4}
+	case $light_gb in '' | *[!0-9.]* | *.*.* | .*) die "SXIR_MEM_LIGHT_GB must be a positive number of GiB, not '$light_gb'" ;; esac
+	peak=
+	if [ "$class" != alone ] && [ -n "$key" ]; then
+		hist=$dir/reserve/history/$(printf '%s' "$key" | shasum | cut -c1-40)
+		if [ -f "$hist" ]; then peak=$(awk 'NR == 1 { print $1; exit }' "$hist"); fi
+		case $peak in '' | *[!0-9]*) peak= ;; esac
+	fi
+	# The memory reservation is planned from the budget alone. The CPU maximum is a class limit: a heavy job
+	# (and a gate) runs at most 3 binaries of GOMAXPROCS 4; a light job 4 threads; an alone job the whole
+	# CPU budget. The share it gets is chosen at admission, from the CPUs that are free then.
+	read -r res cpumax <<< "$(awk -v B="$budget" -v P="$peak" -v L="$light_gb" -v C="$class" -v T="$total" 'BEGIN {
+		gib = 2 ^ 30; b = int(B * gib)
+		if (C == "alone") r = b
+		else if (P != "") { r = int(P * 5 / 4) + 256 * 2 ^ 20; if (r > b) r = b }
+		else if (C == "light") { r = int(L * gib); if (r > b) r = b }
+		else r = b
+		m = C == "alone" ? T : (C == "light" ? 4 : 12); if (m > T) m = T
+		printf "%d %d", r, m
+	}')"
+	# %.17g prints a binary fraction of GiB exactly, so that SXIR_MEM_CAP_GB reads back the same bytes.
+	printf 'res=%s cpumax=%s total=%s budget=%s dir=%s\n' "$res" "$cpumax" "$total" "$(awk -v B="$budget" 'BEGIN { printf "%d", B * 2 ^ 30 }')" "$dir"
+	exit 0
+fi
 
 src=$root/internal/testing/memguard
 [ -d "$src" ] || die "$src is missing"
@@ -122,6 +177,7 @@ case " $flags " in
 	q GOFLAGS "$flags"
 	q SXIR_MEM_DIR "$dir"
 	q SXIR_MEM_BUDGET_GB "$budget"
+	q SXIR_MEM_CAP_GB "${SXIR_MEM_CAP_GB:-$budget}"
 	q SXIR_MEM_PROCS "${SXIR_MEM_PROCS:-1}"
 	q SXIR_MEM_SOFT "${SXIR_MEM_SOFT:-1}"
 	q SXIR_MEM_BIN "${SXIR_MEM_BIN:-$bin}"
@@ -153,7 +209,7 @@ else
 	if [ -z "$procs" ]; then
 		per=${SXIR_MEM_PER_TEST_GB:-4}
 		case $per in '' | *[!0-9]* | 0) die "SXIR_MEM_PER_TEST_GB must be a positive integer, not '$per'" ;; esac
-		procs=$(awk -v b="$budget" -v p="$per" 'BEGIN { n = int(b / p); print (n < 1 ? 1 : n) }')
+		procs=$(awk -v b="$cap" -v p="$per" 'BEGIN { n = int(b / p); print (n < 1 ? 1 : n) }')
 		byc=$((cpu / cpu_per)); [ "$byc" -ge 1 ] || byc=1
 		[ "$byc" -ge "$procs" ] || procs=$byc
 	fi
@@ -168,6 +224,7 @@ q GOMAXPROCS "$gmp"
 q SXIR_CPU_BUDGET "$cpu"
 q SXIR_MEM_DIR "$dir"
 q SXIR_MEM_BUDGET_GB "$budget"
+q SXIR_MEM_CAP_GB "$cap"
 q SXIR_MEM_PROCS "$procs"
 q SXIR_MEM_SOFT "$soft"
 q SXIR_MEM_BIN "$bin"

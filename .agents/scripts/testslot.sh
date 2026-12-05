@@ -43,25 +43,18 @@
 # window opens run to their end; the exclusive job waits for them (benchlock.sh). The command runs
 # with SXIR_IN_TESTSLOT=1, so that an exclusive benchlock.sh inside it, which would wait for its own
 # slot to drain, refuses at once.
-# Memory (hack/memguard-lib.sh, machine-load.md): the command runs with memguard wired in
-# (hack/memguard.sh env), so its test binaries and the rest of the job (under a watch) count in the
-# machine's memory budget, SXIR_MEM_BUDGET_GB (default 32), and are stopped when they push it over.
-# A heavy job also holds the memory lease while its command runs: one heavy job on the machine at a
-# time, whatever its class. A job is heavy by default, since the command may be a whole package suite
-# whose size the script cannot tell; SXIR_MEM_CLASS=light, for a targeted run of a few tests, skips the
-# lease and is still counted. A heavy job never holds the slot while it waits for the lease: it takes
-# a deferred ticket in the lease queue (hack/memguard-lib.sh) and waits holding nothing
-# (slots/leasewait/<pid>, shown by queue-status.sh). When the lease is free and its record is the first,
-# it is the job's turn: it claims a slot without waiting (slots/leasewait/<pid>.turn keeps other claims
-# off the slot meanwhile) and takes the lease at once. If it finds no slot it yields the turn, so that
-# the waiter behind it is not held up by a slot or a window, and keeps its place: it can be passed at
-# most three times for a busy slot. A long gate that holds the lease therefore leaves the slot to light
-# jobs, and a stream of lease waiters cannot starve the heavy job. The holder of both waits for
-# nothing, and a waiter holds nothing, so no job waits for a resource that another waits for (machine-load.md). When memory stopped the job,
-# the reason is the last line of its output and the exit status is 76. The job keeps -p times GOMAXPROCS
-# within the CPU budget (SXIR_CPU_BUDGET, default the CPUs less 4) and runs its command at nice 10
-# (SXIR_CPU_NICE).
-# State: $SXIR_AGENT_STATE/slots (with leasewait/), testslot-stalls.log, window and runs/, and SXIR_MEM_DIR (default
+# Memory and CPU (hack/memguard-lib.sh, machine-load.md): the job reserves memory and CPU threads in the same
+# admission as its slot (mg_res_try, under the claim lock), so a waiter holds nothing and a slot holder never
+# waits for memory. The memory reservation is the peak of the command's history with a margin, the whole budget
+# for a command without history (heavy), or SXIR_MEM_LIGHT_GB (light: SXIR_MEM_CLASS=light). The CPU share is
+# the class maximum or the threads free at admission, at least 2. A job that does not fit gives its slot back
+# and takes the barrier, so that no job is admitted ahead of it. The command runs with memguard wired in
+# (hack/memguard.sh env) at its reservation: its test binaries and the rest of the job (under a watch) count in
+# the budget, SXIR_MEM_BUDGET_GB (default 32). A job that passes its reservation is stopped (the peak goes into
+# the history) and reruns alone, with the whole budget; a stop for the budget itself, or a rerun that fails,
+# exits 76 with the reason as the last line of its output. The command may not set GOMAXPROCS, and its -p
+# times GOMAXPROCS must stay within the share; the command runs at nice 10 (SXIR_CPU_NICE).
+# State: $SXIR_AGENT_STATE/slots, testslot-stalls.log, window and runs/, and SXIR_MEM_DIR (default
 # $SXIR_AGENT_STATE/mem).
 set -euo pipefail
 # shellcheck source=lib.sh
@@ -91,11 +84,12 @@ if [ -n "${TESTSLOT_N:-}" ] && [ "$TESTSLOT_N" != "$n" ]; then
   echo "testslot.sh: TESTSLOT_N=$TESTSLOT_N differs from the slot count $n that every caller shares ($D/count); unset TESTSLOT_N or set it to $n" >&2
   exit 2
 fi
+# A job that runs inside a reserved job (SXIR_MEM_RESERVED from its outer wrapper) uses that reservation.
+outer_reserved=${SXIR_MEM_RESERVED:-}
+# SXIR_MEM_ALONE=1 is set by a rerun of this job alone (below): its reservation is the whole budget.
+alone_run=${SXIR_MEM_ALONE:-}
 mine=
 rec=
-lw=
-norank=
-gate=0
 child=
 term=
 me="$$ $(sxir_lstart $$)"
@@ -106,15 +100,16 @@ ticket() {
   name=$(perl -e 'use Fcntl qw(:flock); my ($sf, $qd, $pid, $rec) = @ARGV; open(my $f, "+>>", $sf) or die "seq: $!\n"; flock($f, LOCK_EX) or die; seek($f, 0, 0); my $n = <$f> // 0; $n = int($n) + 1; truncate($f, 0); print $f "$n\n"; my $name = sprintf("%012d.%d", $n, $pid); open(my $r, ">", "$qd/.new.$name") or die "record: $!\n"; print $r "$rec\n"; close $r; rename("$qd/.new.$name", "$qd/$name") or die "record: $!\n"; close $f; print $name' "$D/.seq" "$Q" "$$" "$me") || { echo "testslot.sh: cannot allocate a ticket" >&2; exit 125; }
   rec=$Q/$name
 }
+# release gives back the job's reservation, its slot and its waiter's record. It runs on every exit, and
+# before a rerun alone.
 # shellcheck disable=SC2329  # runs from the traps
 release() {
-  [ -z "$lw" ] || rm -f "$lw" "$lw.turn"
+  mg_res_release
   [ -z "$rec" ] || rm -f "$rec"
+  rec=
   if [ -n "$mine" ]; then
     rm -f "$mine/pid" "$mine.start"; rmdir "$mine" 2>/dev/null || true; mine=
   fi
-  # The slot first, then the lease: a job at its turn finds the slot free the moment the lease is.
-  mg_lease_release
 }
 trap release EXIT
 # shellcheck disable=SC2329  # runs from the trap
@@ -162,35 +157,17 @@ try_flock() {
   return "$rc"
 }
 
-# turn_pending: a heavy job of this version has its turn for the lease and is claiming a slot (its
-# slots/leasewait/<pid>.turn was written in the last 3 seconds), so the other claims leave the slot to it.
-turn_pending() {
-  local f t p now
-  now=$(date +%s)
-  for f in "$D"/leasewait/*.turn; do
-    [ -f "$f" ] || continue
-    p=${f##*/}; p=${p%.turn}
-    [ "$p" != "$$" ] || continue
-    read -r t < "$f" || continue
-    if [ -n "${t:-}" ] && [ $((now - t)) -le 3 ] && kill -0 "$p" 2>/dev/null; then return 0; fi
-  done
-  return 1
-}
-# claim_once takes a slot when one is free; it returns 1 when it must be retried. With norank set (a
-# heavy job at its turn) it neither waits behind the ranked waiters nor leaves the slot to a job at
-# its turn, and gate says afterwards why a claim failed: 1 a window or an exclusive job held it back,
-# 2 another claimer held the claim lock (no verdict on the slots), 0 otherwise (no slot was free).
+# claim_once takes a slot and the job's reservation together when both are free; it returns 1 when it
+# must be retried. A slot taken for a job that does not fit is given back at once, with the barrier taken
+# (mg_res_try), so the holder of a slot never waits for memory.
 claim_once() {
-  gate=0
   exec 9>> "$D/.lock"
-  try_flock || { exec 9>&-; gate=2; return 1; }
+  try_flock || { exec 9>&-; return 1; }
   # A measurement window or a first exclusive job holds every claim, ranked or not.
-  if sxir_window_live || sxir_exclusive_first; then gate=1; exec 9>&-; return 1; fi
-  # A heavy job whose turn for the lease has come claims the slot first (see turn_pending).
-  if [ -z "$norank" ] && turn_pending; then exec 9>&-; return 1; fi
+  if sxir_window_live || sxir_exclusive_first; then exec 9>&-; return 1; fi
   # Ranking applies to the waiters of this version: a waiter that is not first leaves a free slot
   # to the first, and counts how long it has seen one free (see the backstop in the header).
-  if [ -z "$norank" ] && [ "$free" -lt "$stall" ] && ! first_waiter; then
+  if [ "$free" -lt "$stall" ] && ! first_waiter; then
     if slot_free; then free=$((free + 1)); else free=0; fi
     exec 9>&-
     return 1
@@ -208,6 +185,11 @@ claim_once() {
     done
     rm -f "$D/.mutex/owner"; rmdir "$D/.mutex" 2>/dev/null || true
   fi
+  if [ -n "$mine" ] && [ -z "$outer_reserved" ] && ! mg_res_try; then
+    rm -f "$mine/pid" "$mine.start"; rmdir "$mine" 2>/dev/null || true; mine=
+    exec 9>&-
+    return 1
+  fi
   if [ -n "$mine" ]; then
     if [ "$free" -ge "$stall" ]; then
       printf '%s stall: slot free %ss, %s took %s of %s ahead of the queue: %s\n' "$(date +%FT%T)" "$free" "$$" "${mine##*/}" "$n" \
@@ -218,61 +200,14 @@ claim_once() {
   exec 9>&-
   [ -n "$mine" ]
 }
-mg_setup testslot
-if mg_lease_needed; then
-  # A heavy job: a deferred ticket in the lease queue, holding nothing; see the header.
-  mkdir -p "$D/leasewait"
-  lw=$D/leasewait/$$
-  echo "$me" > "$lw"
-  mg_lease_defer_ticket
-  echo "testslot.sh: waiting for the memory lease (one heavy job at a time) without a slot" >&2
-  free=0
-  while :; do
-    [ -z "$term" ] || exit 143
-    if mg_lease_try peek; then
-      # The turn: claim a slot without waiting, then the lease at once.
-      date +%s > "$lw.turn"
-      got=
-      norank=1
-      for _ in 1 2 3; do
-        if claim_once; then got=1; break; fi
-        [ "$gate" != 1 ] || break
-        sleep 0.1
-      done
-      norank=
-      if [ -n "$got" ]; then
-        if mg_lease_try; then
-          export SXIR_MEM_LEASE="$mg_job $$"
-          break
-        fi
-        rm -f "$mine/pid" "$mine.start"; rmdir "$mine" 2>/dev/null || true; mine=
-      else
-        # Only a verdict on the slots counts: lock contention is retried at the next round, with no pass spent.
-        case "$gate" in 1) mg_lease_yield gate ;; 0) mg_lease_yield busy ;; esac
-      fi
-    else
-      rm -f "$lw.turn"
-    fi
-    sleep 1
-  done
-  rm -f "$lw" "$lw.turn"; lw=
-else
-  free=0
-  ticket
-  until claim_once; do
-    [ -z "$term" ] || exit 143
-    sleep 1
-    [ -z "$term" ] || exit 143
-  done
-fi
-# Job control gives the command a process group of its own as it is forked, so a signal sent to
-# the group from here on cannot miss it. A signal that came earlier is replayed below.
-set -m
-SXIR_IN_TESTSLOT=1 nice -n "$mg_nice" "$@" < /dev/null &
-child=$!
-set +m
-if [ -n "$term" ]; then kill -TERM -- "-$child" 2>/dev/null || true; fi
-mg_watch_start "$child"
+# The reservation and the slot are planned for this command; a rerun alone plans the whole budget. The
+# wiring (mg_setup) waits for the admission, which gives the job its CPU share.
+mg_refuse_env_words "$@"
+key=$(mg_key "$@")
+mg_tag=testslot
+mg_plan "$key" "$(mg_class)"
+unset SXIR_MEM_ALONE
+free=0
 # child_gone: the command's leader has exited (a zombie counts: it only waits to be reaped).
 child_gone() {
   local st
@@ -280,6 +215,24 @@ child_gone() {
   st=$(ps -o stat= -p "$1" 2>/dev/null | tr -d ' ') || true
   [ "${st#Z}" != "$st" ]
 }
+ticket
+until claim_once; do
+  [ -z "$term" ] || exit 143
+  sleep 1
+  [ -z "$term" ] || exit 143
+done
+mg_setup testslot
+mg_check_parallel "$@"
+# The job's reservation (or the outer one) goes to the command's environment, not to this shell.
+reserved=${outer_reserved:-$mg_job $$}
+# Job control gives the command a process group of its own as it is forked, so a signal sent to
+# the group from here on cannot miss it. A signal that came earlier is replayed below.
+set -m
+SXIR_IN_TESTSLOT=1 SXIR_MEM_RESERVED="$reserved" nice -n "$mg_nice" "$@" < /dev/null &
+child=$!
+set +m
+if [ -n "$term" ]; then kill -TERM -- "-$child" 2>/dev/null || true; fi
+mg_watch_start "$child"
 # A TERM can reach the command's group while the forked shell still runs this script's handler,
 # before it has reset its traps: the signal is then lost. So once TERM was received, repeat it
 # until the group leader is gone, and kill the group if it ignores TERM for five seconds.
@@ -298,5 +251,13 @@ done
 if [ "$reaped" = 0 ]; then wait "$child" && rc=0 || rc=$?; fi
 child=
 mg_finish "$rc"
+if [ "$mg_reserve_stop" = 1 ] && [ -z "$alone_run" ] && [ -z "$term" ] && [ -z "$outer_reserved" ]; then
+  # The job passed its reservation: its peak is in the history now. It reruns alone with the whole budget,
+  # in this script again (SXIR_MEM_ALONE=1), which gives up the slot and the reservation first.
+  echo "testslot.sh: $mg_job passed its reservation of $mg_cap_gb GB and was stopped (its peak is in the history): it reruns alone, with the whole budget" >&2
+  release
+  SXIR_MEM_ALONE=1 exec "$(dirname "${BASH_SOURCE[0]}")/testslot.sh" "$@"
+fi
+release
 [ "$mg_rc" = 76 ] || [ -z "$term" ] || exit 143
 exit "$mg_rc"

@@ -3,14 +3,14 @@
 # Runs hack/gate.sh (levels docs, code, engine, full, all; see its header) in the worktree, in the run
 # class its heaviest level needs, logs to $SXIR_AGENT_STATE/gates/<tag>.log, and prints the per-step
 # summary with the exit status. The gate stops at the first failing step.
-#   docs   directly, as a light job (nice 15; no memory lease)
+#   docs   directly, as a light job (nice 15; a light memory reservation)
 #   code   through testslot.sh
 #   engine, full, all   through benchlock.sh under <tag>, in its shared class: never beside an exclusive
 #                  (timed) run
 # Every gate is guarded for memory and counts in the machine's budget (SXIR_MEM_BUDGET_GB, default 32; see
-# machine-load.md). Every gate but docs is a heavy job: it holds the memory lease while it runs, so no two of
-# them, nor a gate and a heavy test slot job, run together; the docs gate is a light job of its own. A gate that memory stopped exits 76,
-# with the reason at the end of the log. The gate runs at nice 15 within the CPU budget (SXIR_CPU_BUDGET:
+# machine-load.md). A gate reserves its memory (the history of its command, or the whole budget when it has
+# none) and runs beside the other jobs while the reservations fit: a gate and a test slot job run together
+# when they fit. A gate that memory stopped exits 76, with the reason at the end of the log. The gate runs at nice 15 within the CPU budget (SXIR_CPU_BUDGET:
 # -p times GOMAXPROCS; see machine-load.md).
 # Defaults: worktree = the current one, tag = the worktree directory name, base = origin/main.
 # Commit before running: the gate looks at base..HEAD. Exit status: the gate's.

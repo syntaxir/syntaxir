@@ -21,6 +21,8 @@
 //	SXIR_MEM_DIR         the machine's memory directory (required): bins/ is the ledger, with one
 //	                     entry per guard and per watch, events.log has one line per stop.
 //	SXIR_MEM_BUDGET_GB   the budget in GiB (required).
+//	SXIR_MEM_CAP_GB      the job's reservation in GiB, at most the budget (default the budget). A stop past
+//	                     a cap below the budget says "memory reservation exceeded", which the wrapper reruns alone.
 //	SXIR_MEM_PROCS       how many test binaries the job runs at once; the GOMEMLIMIT of each is
 //	                     the budget divided by it (default 1).
 //	SXIR_MEM_SOFT        0 leaves GOMEMLIMIT alone (timed runs measure the product's own GC).
@@ -161,7 +163,8 @@ func gb(b uint64) string { return strconv.FormatFloat(float64(b)/gib, 'f', 2, 64
 // config is the environment of memguard.
 type config struct {
 	dir    string
-	budget uint64
+	budget uint64 // the machine's budget: the ledger's sum stays within it
+	cap    uint64 // the job's reservation (SXIR_MEM_CAP_GB, at most the budget): the job's own work stays within it
 	procs  int
 	soft   bool
 	job    string
@@ -177,12 +180,30 @@ func loadConfig() config {
 		fatalf("SXIR_MEM_BUDGET_GB must be a positive number of GiB, not %q", os.Getenv("SXIR_MEM_BUDGET_GB"))
 	}
 	c.budget = uint64(g * gib)
+	c.cap = c.budget
+	if s := os.Getenv("SXIR_MEM_CAP_GB"); s != "" {
+		r, err := strconv.ParseFloat(s, 64)
+		if err != nil || r <= 0 || r > g {
+			fatalf("SXIR_MEM_CAP_GB must be a positive number of GiB, at most SXIR_MEM_BUDGET_GB (%s), not %q", os.Getenv("SXIR_MEM_BUDGET_GB"), s)
+		}
+		c.cap = uint64(r * gib)
+	}
 	if s := os.Getenv("SXIR_MEM_PROCS"); s != "" {
 		if c.procs, err = strconv.Atoi(s); err != nil || c.procs < 1 {
 			fatalf("SXIR_MEM_PROCS must be a positive integer, not %q", s)
 		}
 	}
 	return c
+}
+
+// overCap is the reason of a guard whose work passed its share: the job's reservation when the job
+// reserved less than the budget, else the machine budget. The reservation stop is the one a wrapper
+// answers by running the job alone (hack/memguard-lib.sh).
+func overCap(c config, have uint64, who string) string {
+	if c.cap < c.budget {
+		return fmt.Sprintf("memory reservation exceeded: %s GB > %s GB reserved for the job (%s)", gb(have), gb(c.cap), who)
+	}
+	return fmt.Sprintf("memory budget exceeded: %s GB > %s GB (%s)", gb(have), gb(c.budget), who)
 }
 
 // envInt reads a positive integer setting with a default.
