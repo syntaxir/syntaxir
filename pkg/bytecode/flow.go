@@ -260,8 +260,9 @@ const (
 	// of its #stream repetition: the parse is a stream parse with a callback, the rule is its start
 	// rule, and the call is its top call if the rule is recursive (flow.streamOn).
 	FlowStreamOn
-	// FlowStreamStart begins the stream: the repetition that delivers its elements is about to run, and
-	// the nodes of the elements are allocated apart from those of the prefix (flow.streamStart).
+	// FlowStreamStart begins the stream: the repetition that delivers its elements is about to run, the
+	// nodes of the elements are allocated apart from those of the prefix, and each commit gives back the
+	// capture frames taken after it (flow.streamStart).
 	FlowStreamStart
 	// FlowEmitStream delivers the element Args[0], a node or nil for a value-free repetition, to the
 	// callback of the stream parse, which has consumed the input up to the position, and commits it

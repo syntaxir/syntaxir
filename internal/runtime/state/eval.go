@@ -43,6 +43,7 @@ func (p *Parser) runAction(r *Rule, f *Frame, locals *Local, start, end int) *va
 }
 
 func (p *Parser) ActionResult(ctx *EvalCtx, act Evaluator, where string) *value.Node {
+	LiveFrame(ctx.Frame)
 	v, err := act(ctx)
 	if n, _ := v.(*value.Node); err == nil && n != nil {
 		for _, c := range p.Created[ctx.Cbase:] {

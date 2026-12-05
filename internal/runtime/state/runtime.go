@@ -150,8 +150,11 @@ type Parser struct {
 	NodeSlab  []value.Node
 	PtrSlab   []*value.Node
 	KidStack  []*value.Node
-	FrameSlab []Frame
 	fieldSlab []valueimpl.NodeField
+	// frameStack holds the capture frames (frame_stack.go); streamFrames is its top when a #stream
+	// repetition began, to which each commit rewinds it.
+	frameStack   frameStack
+	streamFrames FrameMark
 	// Document edits: gen is the number of edits made before this parse, and edits records them
 	// (see moveResult). moved holds the copies made by MoveEmpty.
 	Gen    uint32
@@ -332,9 +335,11 @@ func (p *Parser) ReportedStats() runtime.ParseStats {
 	return s
 }
 
-// Frame holds the capture values for each rule body or repetition element.
+// Frame holds the capture values for each rule body or repetition element. The frames of a parse are
+// on its capture-frame stack (frame_stack.go).
 type Frame struct {
-	Vals []*value.Node
+	state frameState // empty outside the build that poisons frames given back
+	Vals  []*value.Node
 }
 
 // EmptyFrame is the frame for scopes without captures (shared because it is never written to).
@@ -396,6 +401,7 @@ func (p *Parser) DropRecovered(m Mark) {
 }
 
 func (p *Parser) SetCapture(slot int, v *value.Node) {
+	LiveFrame(p.Frame)
 	p.Trail = append(p.Trail, Undo{F: p.Frame, Slot: slot, Old: p.Frame.Vals[slot]})
 	p.Frame.Vals[slot] = v
 }
@@ -778,11 +784,12 @@ func (p *Parser) invoke(r *Rule, min int) (*value.Node, bool) {
 }
 
 // InvokePlain is an unmemoized call of a rule without captures: invoke with the steps of
-// InvokeBegin and InvokeEnd inlined, minus the capture frame (the body never writes one, so the
-// caller's stays current), and with the failure handling of call.
+// InvokeBegin and InvokeEnd inlined, minus the capture frame of the rule (the body never writes one,
+// so the caller's stays current), and with the failure handling of call. It gives back the frames
+// that its body took, as InvokeEnd does.
 func (p *Parser) InvokePlain(r *Rule, min int) (*value.Node, bool) {
 	start, rec, trail, missing := p.Pos, len(p.Recovered), len(p.Trail), p.missingMark()
-	prevEnv, prevCut := p.Env, p.Cut
+	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
 	p.Cut = false
 	if r.Rec {
 		p.Enter()
@@ -803,11 +810,13 @@ func (p *Parser) InvokePlain(r *Rule, min int) (*value.Node, bool) {
 			p.ResetMissing(missing)
 		}
 	}
+	p.RewindFrames(frames)
 	p.Env = prevEnv
 	return v, ok
 }
 
-// InvokeState is the state saved during a body evaluation.
+// InvokeState is the state saved during a body evaluation. Frames is the top of the capture-frame
+// stack before the call took its frame: the call gives back the frames taken since when it ends.
 type InvokeState struct {
 	f         *Frame
 	prevFrame *Frame
@@ -815,10 +824,12 @@ type InvokeState struct {
 	PrevCut   bool
 	Trail     int
 	Start     int
+	Frames    FrameMark
 }
 
 func (p *Parser) InvokeBegin(r *Rule) InvokeState {
-	st := InvokeState{f: p.ScopeFrame(r.Scope), prevFrame: p.Frame, PrevEnv: p.Env, PrevCut: p.Cut, Trail: len(p.Trail), Start: p.Pos}
+	frames := p.FrameTop()
+	st := InvokeState{f: p.ScopeFrame(r.Scope), prevFrame: p.Frame, PrevEnv: p.Env, PrevCut: p.Cut, Trail: len(p.Trail), Start: p.Pos, Frames: frames}
 	p.Frame, p.Cut = st.f, false
 	if r.Rec {
 		p.Enter()
@@ -834,8 +845,11 @@ func (p *Parser) InvokeEnd(r *Rule, st *InvokeState, v *value.Node, ok bool) (*v
 	p.Frame, p.Cut = st.prevFrame, st.PrevCut
 	p.Trail = p.Trail[:Min2(st.Trail, len(p.Trail))]
 	if ok {
+		LiveFrame(st.f)
 		v = p.Finish(r, st.f, v, st.Start)
 	}
+	// The value holds copies of the captures it keeps: every frame the call took is dead.
+	p.RewindFrames(st.Frames)
 	p.Env = st.PrevEnv
 	return v, ok
 }
@@ -922,6 +936,7 @@ func (p *Parser) convertResult(r *Rule, v *value.Node) *value.Node {
 // the cost (spec/runtime/parsing.md#cost), and the slots and names of a scope, and so the fields
 // that it looks at, are a constant of the grammar.
 func (p *Parser) AttachCaptures(v *value.Node, s *program.Scope, f *Frame, start, end int) *value.Node {
+	LiveFrame(f)
 	found := false
 	wrap := v == nil || !nodes.D(v).Fresh
 	for _, c := range f.Vals {

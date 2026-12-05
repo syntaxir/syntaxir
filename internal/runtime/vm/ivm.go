@@ -113,7 +113,7 @@ type plainCall struct {
 
 // begin does the start of InvokePlain for a call of r.
 func (c *plainCall) begin(p *state.Parser, r *state.Rule) {
-	*c = plainCall{inv: state.InvokeState{PrevEnv: p.Env, PrevCut: p.Cut, Trail: len(p.Trail), Start: p.Pos}, rec: len(p.Recovered), missing: p.MissingLen}
+	*c = plainCall{inv: state.InvokeState{PrevEnv: p.Env, PrevCut: p.Cut, Trail: len(p.Trail), Start: p.Pos, Frames: p.FrameTop()}, rec: len(p.Recovered), missing: p.MissingLen}
 	p.Cut = false
 	if r.Rec {
 		p.Enter()
@@ -136,6 +136,7 @@ func (c *plainCall) end(p *state.Parser, r *state.Rule, v *value.Node, ok bool) 
 		p.Recovered = p.Recovered[:c.rec]
 		p.ResetMissing(c.missing)
 	}
+	p.RewindFrames(c.inv.Frames)
 	p.Env = c.inv.PrevEnv
 	return v
 }

@@ -296,6 +296,8 @@ type scratch struct {
 	memo  MemoTable
 	kids  []*value.Node
 	cold  []runCold
+	// frames is the capture-frame stack, with no frame taken.
+	frames frameStack
 }
 
 // KeepBudget is the budget of the scratch that a parser keeps for later parses when its parse ends
@@ -318,7 +320,7 @@ func AcquirePooledParser(prog *SharedProgram) *Parser {
 	if sc == nil {
 		sc = &scratch{}
 	}
-	p := &Parser{Prog: prog, Memo: &sc.memo, MaxDepth: DefaultMaxDepth, KidStack: sc.kids[:0], runCold: sc.cold}
+	p := &Parser{Prog: prog, Memo: &sc.memo, MaxDepth: DefaultMaxDepth, KidStack: sc.kids[:0], runCold: sc.cold, frameStack: sc.frames}
 	p.Scratch = sc
 	return p
 }
@@ -343,6 +345,13 @@ func (p *Parser) ReleaseScratch() {
 	if b.keep(uint64(cap(p.runCold)) * uint64(unsafe.Sizeof(runCold{}))) {
 		clear(p.runCold) // a table by site, which keeps its length
 		sc.cold = p.runCold
+	}
+	// The capture-frame stack is a working stack: a parse that ended early (a limit, a stopped
+	// stream) leaves frames taken, which reset gives back.
+	sc.frames = frameStack{}
+	if b.keep(uint64(p.frameStack.bytes)) {
+		p.frameStack.reset()
+		sc.frames = p.frameStack
 	}
 	sc.runes = keepLarger(&b, p.In, sc.runes, uint64(unsafe.Sizeof(rune(0))))
 	if p.Offs != nil {

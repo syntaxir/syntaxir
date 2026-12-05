@@ -126,6 +126,10 @@ type carryAt struct {
 func (p *Parser) CanTakeCarry(newest int) bool {
 	c := &p.carry
 	can := c.valid && c.carryAt == (carryAt{p.Pos, newest, p.Env}) && p.Depth <= c.Depth
+	if FramePoison && can {
+		// The frame of the carried outcome belongs to the call of the activation that kept it.
+		LiveFrame(c.A.Frame)
+	}
 	if CarryShadow {
 		if can {
 			p.shadowTake()
@@ -235,6 +239,7 @@ func (p *Parser) convertOperator(r *Rule, v *value.Node) *value.Node {
 
 // OperatorsRuleBuild builds the value of an operator application.
 func (p *Parser) OperatorsRuleBuild(r *Rule, a *OperatorsRuleAttempt, lhs, rhs *value.Node) *value.Node {
+	LiveFrame(a.Frame)
 	if r.Novalue {
 		return nil
 	}

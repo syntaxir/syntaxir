@@ -453,10 +453,10 @@ func TestOperatorsLoopMutantsFail(t *testing.T) {
 //     compiler rejects #recover around a #stream repetition, so what can roll back further is a
 //     failure of the start rule, after which nothing is reported. A panic in its place passes the
 //     tests of the engine.
-//   - Splitting the chunks before the frames are reset in streamRelease: the split charges nothing
-//     and reads only the capacity of the scratch, which the reset keeps, so the charges, the memory
-//     counts and what stays referenced end the same, and an interruption between them leaves state
-//     that nothing reads (the proof's Lemma 5).
+//   - Splitting the chunks before the frames are given back in streamRelease: the split neither
+//     reads nor charges the capture-frame stack, whose capacity the rewind keeps, so the charges,
+//     the memory counts and what stays referenced end the same, and an interruption between them
+//     leaves state that nothing reads (the proof's Lemma 5).
 //   - Releasing before the discard, or settling the recovered errors before the pruning: the steps of
 //     a commit count no compute units and observe nothing, so no interruption falls between them, and
 //     each changes state that the other does not read.
@@ -569,8 +569,8 @@ func TestStreamCommitMutantsFail(t *testing.T) {
 			[]printedEdit{{"if err := p.ReportRecovered(); err != nil {\n\t\tpanic(Fatal{Err: err})\n\t}", "_ = p.ReportRecovered()"}},
 			"^TestStreamDiagnosticCallbackWithoutElementReceiverStopsBeforeLaterRead$", inCore},
 		{"the trail stays", []printedEdit{{"\tp.Trail = p.Trail[:0]\n", ""}}, storage, vm},
-		{"the frames stay", []printedEdit{{"\tif StreamFrameScratch {\n\t\tp.ResetStreamFrames()\n\t}\n", ""}}, "^TestStreamCommitDiscardsAndReleasesUnderAnyLimit$", inCore},
-		{"the chunks stay", []printedEdit{{"\tp.splitChunks()\n", ""}}, "^TestParseStreamMemoryIsBounded$", here},
+		{"the frames stay", []printedEdit{{"\tif StreamFrameScratch {\n\t\t// Only the frames taken before the repetition began are live at an element boundary.\n\t\tp.RewindFrames(p.streamFrames)\n\t}\n", ""}}, "^TestStreamCommitDiscardsAndReleasesUnderAnyLimit$", inCore},
+		{"the chunks stay", []printedEdit{{"\tp.splitChunks()\n", ""}}, held, here},
 		{"the inactive trail stays",
 			[]printedEdit{{"\tif StreamUndoCleanup {\n\t\tclear(p.Trail[:cap(p.Trail)])\n\t}\n", ""}}, storage, vm},
 		{"the inactive stack stays",
@@ -585,8 +585,6 @@ func TestStreamCommitMutantsFail(t *testing.T) {
 			[]printedEdit{{"\t\tp.EmitCall = false\n", ""}}, "^TestStreamDiagnosticCallbackMarkEndsWithIt$", inCore},
 		{"cancellation in the last diagnostic is not observed",
 			[]printedEdit{{"\t\tp.DiagnosticTail.Add(original)\n\t}\n\tif BudgetControlsEnabled {\n\t\tp.Control.Check()\n\t}\n", "\t\tp.DiagnosticTail.Add(original)\n\t}\n"}}, ends, inCore},
-		{"the frames are dropped without clearing",
-			[]printedEdit{{"\tif StreamFrameScratch {\n\t\tp.ResetStreamFrames()\n\t}\n", "\tif StreamFrameScratch {\n\t\tp.FrameSlab = p.FrameSlab[:0]\n\t}\n"}}, charges, inCore},
 		{"the settled errors stay in the scratch", []printedEdit{{"\t\tclear(p.Recovered[:cap(p.Recovered)])\n", ""}}, scratch, inCore},
 		{"the settled errors stay recorded", []printedEdit{{"\t\tp.Recovered = p.Recovered[:0]\n", ""}}, scratch, inCore},
 		{"the settled errors of a large scratch stay", []printedEdit{{"\t\tp.Recovered = nil\n", ""}}, scratch, inCore},
@@ -894,4 +892,20 @@ func runPrintedMutantsFlags(t *testing.T, path string, over map[string]string, f
 			}
 		})
 	}
+}
+
+// TestCaptureFrameMutantsFail binds the capture-frame stack (internal/runtime/state/frame_stack.go):
+// the frames given back are cleared, and no frame is given back while a carry can still name it.
+func TestCaptureFrameMutantsFail(t *testing.T) {
+	runPrintedMutants(t, "internal/runtime/state/frame_stack.go", []printedMutant{
+		{"the frames are given back without clearing", []printedEdit{{"\t\tclear(s.slots[c][lo:hi])\n", "\t\t_, _ = lo, hi\n"}}, "^TestStreamCommitCountsNoUnits$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+	})
+	// The carry of an activation outlives the levels that kept it, so a level that gave back the
+	// frames of its operator parts would leave the carry a dead frame, which the poisoning build
+	// catches where the level around it takes the carry.
+	runPrintedMutantsFlags(t, "internal/runtime/state/operators_exec.go", nil, "-tags=sxir_frame_poison", []printedMutant{
+		{"a level gives back the frames of its operator parts",
+			[]printedEdit{{"\tv, ok := p.operatorsRuleExpr(r, min)\n\tp.Depth--\n", "\ttop := p.FrameTop()\n\tv, ok := p.operatorsRuleExpr(r, min)\n\tp.RewindFrames(top)\n\tp.Depth--\n"}},
+			"^TestOperatorsCarryKeepsItsFrame$", []string{"."}},
+	})
 }

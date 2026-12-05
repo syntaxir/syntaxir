@@ -7,6 +7,7 @@ package state
 func (p *Parser) UndoCaptures(from int) {
 	for i := len(p.Trail) - 1; i >= from; i-- {
 		u := p.Trail[i]
+		LiveFrame(u.F)
 		u.F.Vals[u.Slot] = u.Old
 	}
 }

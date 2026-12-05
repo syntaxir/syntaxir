@@ -22,7 +22,8 @@ func (p *Parser) streamReport() {
 func (p *Parser) streamRelease() {
 	p.Trail = p.Trail[:0]
 	if StreamFrameScratch {
-		p.ResetStreamFrames()
+		// Only the frames taken before the repetition began are live at an element boundary.
+		p.RewindFrames(p.streamFrames)
 	}
 	p.splitChunks()
 }

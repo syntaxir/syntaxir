@@ -455,10 +455,6 @@ docs/optimizations/mechanisms/A190-evaluation-context-reuse.md	gofile	internal/r
 docs/optimizations/mechanisms/A190-evaluation-context-reuse.md	gofile	pkg/runtime/libgo/lib.go	1
 docs/optimizations/mechanisms/A190-evaluation-context-reuse.md	gofile	pkg/runtime/libgo/typed.go	1
 docs/optimizations/mechanisms/A190-evaluation-context-reuse.md	unexport	useCtx	3
-docs/optimizations/mechanisms/A200-stream-capture-frame-reuse.md	codelink	internal/runtime/state/runtime.go	1
-docs/optimizations/mechanisms/A200-stream-capture-frame-reuse.md	codelink	internal/runtime/state/stream_frame_scratch.go	1
-docs/optimizations/mechanisms/A200-stream-capture-frame-reuse.md	gofile	internal/runtime/state/runtime.go	1
-docs/optimizations/mechanisms/A200-stream-capture-frame-reuse.md	gofile	internal/runtime/state/stream_frame_scratch.go	1
 docs/optimizations/mechanisms/A210-bounded-stream-text-snapshots.md	codelink	internal/runtime/state/input.go	1
 docs/optimizations/mechanisms/A210-bounded-stream-text-snapshots.md	codelink	internal/runtime/state/stream_text_snapshots.go	1
 docs/optimizations/mechanisms/A210-bounded-stream-text-snapshots.md	codelink	internal/runtime/state/stream_text_snapshots_reference.go	1

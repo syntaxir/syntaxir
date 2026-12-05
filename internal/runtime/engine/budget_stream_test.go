@@ -355,16 +355,20 @@ func TestBudgetStreamCompactionChunks(t *testing.T) {
 
 func TestBudgetStreamCommitReservations(t *testing.T) {
 	t.Parallel()
-	// The frame scan and suffix clear of a commit are no event: they count nothing, so they complete
-	// under a limit of one unit, and neither touches a Node already delivered to the caller.
+	// Giving back the capture frames of the delivered elements at a commit is no event: it counts
+	// nothing, so it completes under a limit of one unit, and it does not touch a Node already
+	// delivered to the caller.
 	node := nodes.Ptr(nodes.Data{Text: "delivered"})
-	p := &state.Parser{Input: state.Input{Control: state.NewBudgetControl(nil, runtime.Limits{Compute: 1})}, FrameSlab: make([]state.Frame, 258)}
-	p.Frame = &p.FrameSlab[0]
-	p.FrameSlab[1].Vals = []*value.Node{node}
-	if got := statetest.CatchPanic(func() { p.ResetStreamFrames() }); got != nil {
+	p := &state.Parser{Input: state.Input{Control: state.NewBudgetControl(nil, runtime.Limits{Compute: 1})}}
+	p.Frame = p.NewFrame(1)
+	top := p.FrameTop()
+	for range 1000 {
+		p.NewFrame(1).Vals[0] = node
+	}
+	if got := statetest.CatchPanic(func() { p.RewindFrames(top) }); got != nil {
 		t.Fatalf("frame reset=%v", got)
 	}
-	if len(p.FrameSlab) != 1 || p.Control.Used != 0 || nodes.D(node).Text != "delivered" {
+	if p.FramesTaken() != 1 || p.Control.Used != 0 || nodes.D(node).Text != "delivered" {
 		t.Fatal("frame reset changed ownership or counted")
 	}
 
@@ -423,6 +427,9 @@ func TestBudgetStreamCommitAfterDelivery(t *testing.T) {
 		var saved TraceEvent
 		armed, checked := false, false
 		end := 0
+		// The capture frames taken when the first record is called: the commit gives back those of
+		// the elements it delivers, so the call of the next record begins with as many.
+		firstFrames := -1
 		o.Trace = func(e TraceEvent) {
 			if state.TraceParser(saved) == nil {
 				saved = e
@@ -434,13 +441,12 @@ func TestBudgetStreamCommitAfterDelivery(t *testing.T) {
 				if p.Memo.Base != end || p.Base != end-1 || cap(p.Trail) != 129 || len(p.Trail) != 0 {
 					t.Errorf("after the commit: memo floor=%d base=%d trail=%d/%d, want floor %d and base %d", p.Memo.Base, p.Base, len(p.Trail), cap(p.Trail), end, end-1)
 				}
-				if state.StreamFrameScratch {
-					for i := range p.FrameSlab {
-						if &p.FrameSlab[i] == p.Frame && i+1 != len(p.FrameSlab) {
-							t.Errorf("the commit kept %d frames after the one in use", len(p.FrameSlab)-i-1)
-						}
-					}
+				if state.StreamFrameScratch && p.FramesTaken() != firstFrames {
+					t.Errorf("the call of the next record began with %d capture frames taken, the first with %d", p.FramesTaken(), firstFrames)
 				}
+			}
+			if firstFrames < 0 && e.Kind == TraceEnter && e.Rule == "record" {
+				firstFrames = state.TraceParser(e).FramesTaken()
 			}
 		}
 		var node *value.Node
