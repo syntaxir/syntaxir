@@ -112,6 +112,8 @@ func TestCompiledDocumentModeNeedsDocumentModule(t *testing.T) {
 	}{
 		{"a document-mode file with the modules of Documents", CompiledDocument, withMissing.DocumentModule(), ins.DocumentModule()},
 		{"a parse-mode file with the module of Documents", CompiledParse, p.DocumentModule(), nil},
+		{"a parse-mode file with the module of the ordinary parses", CompiledParse, p.Module(), nil},
+		{"a recognize-mode file with the module of Documents", CompiledRecognize, p.DocumentModule(), nil},
 	} {
 		if _, _, err := LoadProgram(encodeCompiled("main", good.mode, good.m, good.part)); err != nil {
 			t.Errorf("%s: %v", good.name, err)

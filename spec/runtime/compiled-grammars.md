@@ -26,10 +26,11 @@ which MAY leave out what only Documents and traced or profiled parses run: the
 record of how far a parse examined the input and the reuse of the runs of
 repetitions. A document-mode file holds the module of the grammar for the
 parses of its mode, which MUST hold what the parse-mode module may leave out and
-is marked as lowered for Documents
+MUST be marked as lowered for Documents
 ([File Format](../bytecode/README.md#file-format), module item 4); it MAY also
 be the parse-mode module when that module holds it and is marked. A recognize-mode
-file holds the module of the grammar's recognizer. A
+file holds the module of the grammar's recognizer. A parse-mode or recognize-mode
+file MAY hold a marked module, which its parses run as any other. A
 file of a grammar with [`#missing`](../language/pragmas.md#missing) also holds
 the module of its mode that the parses inserting missing tokens run, so a loaded
 parser inserts them as the parser it was saved from does.
