@@ -29,6 +29,7 @@ var runMutants = []goMutant{
 	{"the record loses the elements that the edit moved", "document_runs.go", "", "valueimpl.JoinParts(elems, movedTailOf(r))", "valueimpl.JoinParts(elems, valueimpl.NewParts[runElemOf[V], ExpID](nil))"},
 	{"the record keeps the old values of the elements that moving changed", "document_runs.go", "", "if len(r.moved) == 0 {", "if true {"},
 	{"the record keeps no old elements before the edit", "document_runs.go", "", "prefix, _ := r.old.Split(r.K)", "prefix, _ := r.old.Split(0)"},
+	{"a take of a moved span moves no value", "document_runs.go", "", "	if shift != 0 {\n		for x := i; x < i+n; x++ {", "	if shift == 0 {\n		for x := i; x < i+n; x++ {"},
 	{"the elements after the edit are recorded before the old ones", "document_runs.go", "runAdd", "r.add(after,", "r.add(false,"},
 }
 
