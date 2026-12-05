@@ -240,7 +240,7 @@ func GeneratedParsersOutputs(t *testing.T, goBin string, cases []Case, opts comm
 // GeneratedParsersUnitsMismatches is GeneratedParsersMismatches that also compares the compute units of
 // each parse with the engine's: the parsers are generated with types (opts.Types), and the node parse
 // (Parse) and the typed parse (ParseValue) of each input must each count the units of the engine's
-// parse. The parsers must be generated with limit controls, which the option of the report needs
+// parse, and its recognition (Recognize) those of the engine's recognition. The parsers must be generated with limit controls, which the option of the report needs
 // (NeedsBudgetControls); opts.Document is not supported.
 func GeneratedParsersUnitsMismatches(t *testing.T, goBin string, cases []Case, opts common.GenOptions, mutate func([]byte) []byte) []string {
 	t.Helper()
@@ -263,7 +263,9 @@ func GeneratedParsersUnitsMismatchesWithLib(t *testing.T, goBin, lib string, cas
 // generatedParsersOutputs is GeneratedParsersOutputs, with packages that carry their own copy of
 // the library if embed is set, and otherwise import the copy of the library in the module
 // directory lib. With units, each line ends with the compute units of the node parse and of the typed
-// parse, "units: N/M", which the engine's line gives as those of its parse (GeneratedParsersUnitsMismatches);
+// parse, "units: N/M", which the engine's line gives as those of its parse, and with those of the
+// recognition, "recognize units: R", which the engine's line gives as those of its recognition
+// (GeneratedParsersUnitsMismatches);
 // without types, of the node parse alone. Every parse has the limit of missing tokens missing.
 func generatedParsersOutputs(t *testing.T, goBin, lib string, cases []Case, opts common.GenOptions, mutate func([]byte) []byte, embed, units bool, missing int) (got, want []string) {
 	t.Helper()
@@ -354,7 +356,7 @@ func generatedParsersOutputs(t *testing.T, goBin, lib string, cases []Case, opts
 		fmt.Fprintf(&recognizers, "\tfunc(s string, b bool) error { u := g%d.CodePoints; if b { u = g%d.Bytes }; return g%d.Recognize(s, g%[3]d.WithUnit(u)%[4]s) },\n", i, i, i, missingOpt)
 		if units && !opts.Types {
 			// The units of the node parse alone, which the engine's line repeats.
-			fmt.Fprintf(&counters, "\tfunc(s string, b bool) string { u := g%d.CodePoints; if b { u = g%d.Bytes }; var n uint64; g%d.Parse(s, g%[3]d.WithUnit(u), sxirruntime.WithComputeReport(&n)%[4]s); return fmt.Sprintf(\" units: %%d/%%d\", n, n) },\n", i, i, i, missingOpt)
+			fmt.Fprintf(&counters, "\tfunc(s string, b bool) string { u := g%d.CodePoints; if b { u = g%d.Bytes }; var n uint64; g%d.Parse(s, g%[3]d.WithUnit(u), sxirruntime.WithComputeReport(&n)%[4]s); var r uint64; g%[3]d.Recognize(s, g%[3]d.WithUnit(u), sxirruntime.WithComputeReport(&r)%[4]s); return fmt.Sprintf(\" units: %%d/%%d recognize units: %%d\", n, n, r) },\n", i, i, i, missingOpt)
 		} else if units {
 			// The units of the node parse and of the typed parse of the input, and of its stream parse,
 			// read one byte at a time, for a stream grammar.
@@ -363,7 +365,7 @@ func generatedParsersOutputs(t *testing.T, goBin, lib string, cases []Case, opts
 				anyStream = true
 				stream = fmt.Sprintf("var st uint64; g%d.ParseStream(iotest.OneByteReader(strings.NewReader(s)), nil, g%[1]d.WithUnit(u), sxirruntime.WithComputeReport(&st)); out += fmt.Sprintf(\" stream: %%d\", st); ", i)
 			}
-			fmt.Fprintf(&counters, "\tfunc(s string, b bool) string { u := g%d.CodePoints; if b { u = g%d.Bytes }; var n, v uint64; g%d.Parse(s, g%[3]d.WithUnit(u), sxirruntime.WithComputeReport(&n)%[5]s); g%[3]d.ParseValue(s, g%[3]d.WithUnit(u), sxirruntime.WithComputeReport(&v)%[5]s); out := fmt.Sprintf(\" units: %%d/%%d\", n, v); %[4]sreturn out },\n", i, i, i, stream, missingOpt)
+			fmt.Fprintf(&counters, "\tfunc(s string, b bool) string { u := g%d.CodePoints; if b { u = g%d.Bytes }; var n, v uint64; g%d.Parse(s, g%[3]d.WithUnit(u), sxirruntime.WithComputeReport(&n)%[5]s); g%[3]d.ParseValue(s, g%[3]d.WithUnit(u), sxirruntime.WithComputeReport(&v)%[5]s); var r uint64; g%[3]d.Recognize(s, g%[3]d.WithUnit(u), sxirruntime.WithComputeReport(&r)%[5]s); out := fmt.Sprintf(\" units: %%d/%%d recognize units: %%d\", n, v, r); %[4]sreturn out },\n", i, i, i, stream, missingOpt)
 		} else {
 			counters.WriteString("\tfunc(string, bool) string { return \"\" },\n")
 		}
@@ -388,10 +390,14 @@ func generatedParsersOutputs(t *testing.T, goBin, lib string, cases []Case, opts
 				}
 				n, err := prog(in, bytes, false, missing, report)
 				out := ResultJSON(n, err) + " views: " + strconv.Quote(NodeViews(n))
-				_, err = prog(in, bytes, true, missing, nil)
+				var recognized uint64
+				if units {
+					report = &recognized
+				}
+				_, err = prog(in, bytes, true, missing, report)
 				out += " recognize: " + strconv.Quote(fmt.Sprint(err))
 				if units {
-					out += fmt.Sprintf(" units: %d/%d", used, used)
+					out += fmt.Sprintf(" units: %d/%d recognize units: %d", used, used, recognized)
 				}
 				if refStream != nil {
 					var st uint64
