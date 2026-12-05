@@ -274,7 +274,7 @@ units; 0, the default, selects max(2^20, 1024 times the input length).
 default, sets no bound. -max-input bounds the length of the input in the
 position unit; 0, the default, sets no bound.
 -max-depth bounds the nesting of recursive rule calls; 0, the default, selects
-100000, or 10000000 for bytecode-iterative. Each also takes the word unlimited,
+100000 on every backend. Each also takes the word unlimited,
 which disables the limit; an unlimited depth needs bytecode-iterative. A parse
 that reaches a limit prints the message of the limit error and exits with
 status 1, like any other failure.

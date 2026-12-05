@@ -2870,8 +2870,7 @@ an Operators Rule; chains of left-associative operators do not nest. When the
 limit is exceeded, the parse fails with a run-time error and no value. In the
 reference implementation the error is a `LimitError` of kind `LimitDepth`, whose
 message is `nesting too deep: more than N nested recursive rule calls`; the default
-limit is 100,000 (10,000,000 for the iterative bytecode VM), and the Go API changes
-it with `Limits.Depth`. `Unlimited` disables the limit on the iterative bytecode VM
+limit is 100,000 on every backend, and the Go API changes it with `Limits.Depth`. `Unlimited` disables the limit on the iterative bytecode VM
 only, whose call stack is on the heap; on a backend that nests rule calls on the
 host stack it is an option error. Every backend reaches the limit at the same
 nesting of the same input.
@@ -3029,7 +3028,7 @@ error.
 | `Compute` | the [compute units](#compute-units) of the parse | `max(2^20, 1024 * n)` |
 | `Memory` | the storage the parse takes into use, in bytes ([Memory Limit](#memory-limit)) | `Unlimited` |
 | `Input` | the length of the input | `2^31−1`, the longest input of any parse |
-| `Depth` | the nesting of recursive rule calls ([Limits](#limits)) | 100,000; 10,000,000 on the iterative bytecode VM; the generated default |
+| `Depth` | the nesting of recursive rule calls ([Limits](#limits)) | 100,000; the generated default |
 
 Here `n` is the length of the input in the position unit of the parse: bytes
 for `Bytes`, code points for `CodePoints`. `Input` has no smaller default

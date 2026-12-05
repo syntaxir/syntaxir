@@ -89,8 +89,9 @@ rule d = [0-9]+`)
 	}
 }
 
-// The iterative VM runs input far deeper than a recursive backend could on the stack, and the
-// recursive backends stop at their limit with an error, not a crash.
+// With the default limits every backend, the iterative VM included, stops input nested deeper than
+// DefaultMaxDepth with an error, not a crash, at the same nesting; with a larger Depth the iterative
+// VM runs input far deeper than a recursive backend could on the stack.
 func TestMaxDepthDeepInput(t *testing.T) {
 	t.Parallel()
 	prog := mustCompile(t, `rule main = nest $$
@@ -98,13 +99,22 @@ rule nest = "(" nest ")" / leaf
 rule leaf = "x"`)
 	const n = 3 * DefaultMaxDepth
 	in := strings.Repeat("(", n) + "x" + strings.Repeat(")", n)
-	for _, b := range []Backend{Closure, Bytecode} {
-		if _, err := prog.ParseWith("main", in, ParseOptions{Backend: b}); err == nil || !strings.Contains(err.Error(), "nesting too deep") {
-			t.Errorf("%v: got %v, want a nesting error", b, err)
+	for _, b := range []Backend{Closure, Bytecode, BytecodeIterative} {
+		_, err := prog.ParseWith("main", in, ParseOptions{Backend: b})
+		var le *runtime.LimitError
+		if !errors.As(err, &le) || le.Kind != runtime.LimitDepth || le.Limit != DefaultMaxDepth {
+			t.Errorf("%v: got %v, want a nesting error at the default %d", b, err, DefaultMaxDepth)
 		}
 	}
-	if _, err := prog.ParseWith("main", in, ParseOptions{Backend: BytecodeIterative}); err != nil {
-		t.Errorf("iterative: %v", err)
+	// One level within the default parses on every backend.
+	at := in[n-(DefaultMaxDepth-1) : n+1+DefaultMaxDepth-1]
+	for _, b := range []Backend{Closure, Bytecode, BytecodeIterative} {
+		if _, err := prog.ParseWith("main", at, ParseOptions{Backend: b}); err != nil {
+			t.Errorf("%v at the default nesting: %v", b, err)
+		}
+	}
+	if _, err := prog.ParseWith("main", in, ParseOptions{Backend: BytecodeIterative, Limits: runtime.Limits{Depth: n + 1}}); err != nil {
+		t.Errorf("iterative with a larger Depth: %v", err)
 	}
 }
 
@@ -116,7 +126,7 @@ func TestUnlimitedDepth(t *testing.T) {
 	prog := mustCompile(t, `rule main = nest $$
 rule nest = "(" nest ")" / leaf
 rule leaf = "x"`)
-	const n = 2 * DefaultMaxDepthIterative / 1000
+	const n = DefaultMaxDepth / 5
 	in := strings.Repeat("(", n) + "x" + strings.Repeat(")", n)
 	unlimited := runtime.Limits{Depth: runtime.Unlimited}
 	if _, err := prog.ParseWith("main", in, ParseOptions{Backend: BytecodeIterative, Limits: unlimited}); err != nil {

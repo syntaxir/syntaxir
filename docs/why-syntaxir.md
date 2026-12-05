@@ -168,7 +168,7 @@ Status is per backend. "Engine" covers the closure backend and the two bytecode 
 | Streaming (`#stream`) | Shipped | Shipped (`-stream`) | Shipped (`-stream`, a push stream) |
 | Recovery with `#recover` | Shipped | Shipped | Shipped |
 | Missing-literal insertion (`#missing`) | Opt-in, on every backend, in whole-input parses, streams and `Document`s | Opt-in, in whole-input parses, streams and `Document`, typed values included | Opt-in, in whole-input parses, streams and `Document`, typed values included |
-| Nesting limit, on by default | 100,000 calls (iterative VM: 10,000,000) | 100,000 calls, `-max-depth` | 100,000 calls; on Node's default stack, a few hundred to a few thousand calls (an error, not a crash) |
+| Nesting limit, on by default | 100,000 calls (iterative VM: larger on request) | 100,000 calls, `-max-depth` | 100,000 calls; on Node's default stack, a few hundred to a few thousand calls (an error, not a crash) |
 | Cancellation and compute limits, on by default | Shipped | Shipped (`-no-limits` opts out) | Shipped (`-no-limits` opts out) |
 | Tracing and profiling | Shipped | Shipped (`-observability`) | Batch parsers (`-observability`) |
 | Output schema and structural queries | Go API, programmatic patterns | Not available | Not available |
