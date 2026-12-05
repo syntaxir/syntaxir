@@ -466,6 +466,7 @@ other instructions does, a test of the input that leaves the block when it fails
 | 109 | `RESETMISSING` | – | int | `flow.resetMissing` of the argument. |
 | 110 | `TRIVIAGUARD` | bool | – | `flow.triviaSkips` of the guard through trivia of the immediate: whether it skips its alternative into the destination. Only a parse that observes and memoizes no call and inserts no missing tokens takes it. |
 | 111 | `TRIVIAGUARDJUMP` | – | – | `TRIVIAGUARD` of the immediate, continuing at the target where it skips. |
+| 112 | `TEXTVALUE` | node | int | `flow.textValue` of the rule of the immediate, an index of the rule table, from the integer argument to the position. |
 
 A destination of -1 discards the value. The other destinations of an instruction are distinct registers.
 
@@ -524,7 +525,7 @@ A compiled grammar uses container version 10. It stores one execution-only compi
 | Magic | `SXC\x00` (4 bytes) |
 | Version | 1 byte: 10. A loader refuses any other value. |
 | Mode | 1 byte: 0 parse, 1 recognize, 2 document. The module serves the operations of this mode only. A parse-mode or document-mode module is the module of the grammar; a recognize-mode module is the module of its recognizer. A loader refuses any other value. |
-| Instruction-set version | Unsigned integer for this module: 46. Every module uses this version, whatever instructions it contains; a runtime rejects a module of another version and asks for the grammar to be compiled again. |
+| Instruction-set version | Unsigned integer for this module: 47. Every module uses this version, whatever instructions it contains; a runtime rejects a module of another version and asks for the grammar to be compiled again. |
 | String table | Count, then each string (byte length and UTF-8 bytes), all unsigned. The module's string table is a prefix of this table. |
 | Start rule | String index, unsigned: the start rule the saved parser uses. It is a start rule of the module, or the empty string for the module's default start rule. |
 | Module | See below |

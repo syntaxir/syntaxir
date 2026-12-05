@@ -309,9 +309,8 @@ func (d *Decision) module(mods []*core.Module, table string) *core.Module {
 // that the planning plans. Every table but the Node table of a typed-only parser, whose rows the
 // typed table shares, leaves out the rules that the plan does not reach unless the options keep them
 // (common.GenOptions.KeepUnreachable); the expectation table is numbered from the Node and
-// recognizer tables with every rule. The typed tables hold as ranges the text slots that text
-// chooses (TextCaptures), which it is asked about in the order of the tables and of their rules.
-func (d *Decision) Cores(mods []*core.Module, text func(TextSlotSite) bool) *plandata.Cores {
+// recognizer tables with every rule.
+func (d *Decision) Cores(mods []*core.Module) *plandata.Cores {
 	c := &plandata.Cores{}
 	for _, name := range d.Prog.StartRules {
 		c.Roots = append(c.Roots, plandata.Entry{Table: "rules", ID: d.Prog.ByName[name].ID})
@@ -360,7 +359,7 @@ func (d *Decision) Cores(mods []*core.Module, text func(TextSlotSite) bool) *pla
 	nodes := print.NoNodeRules(d.Opts)
 	for i, s := range d.specs {
 		all := append(append([]*common.Rule(nil), s.prog.RuleList...), s.prog.Twins...)
-		u := plandata.Unit{Label: s.name, Table: s.table, IR: d.tableIR(s, mods[i], text), Rules: make([]*plandata.Rule, len(all)),
+		u := plandata.Unit{Label: s.name, Table: s.table, IR: d.tableIR(s, mods[i]), Rules: make([]*plandata.Rule, len(all)),
 			Prune:       !d.Opts.KeepUnreachable && !(nodes && s.table == "rules"),
 			NoOperators: nodes && s.table == "rules",
 			Typed:       typedTable(s.table), Frames: framesOf(s.table),
@@ -386,21 +385,21 @@ func (d *Decision) Cores(mods []*core.Module, text func(TextSlotSite) bool) *pla
 }
 
 // tableIR returns the table whose Core IR after the Core passes is m, with the lowering options of the
-// table s: a typed table holds as ranges the text slots that text chooses.
-func (d *Decision) tableIR(s tableSpec, m *core.Module, text func(TextSlotSite) bool) *plandata.TableIR {
+// table s: a typed table holds its text slots as ranges (lowerdata.Options.TextRanges).
+func (d *Decision) tableIR(s tableSpec, m *core.Module) *plandata.TableIR {
 	o := d.Opts
 	examined := o.Document || s.traced
 	if s.table == "trules" {
 		// Node is false: a function lowered with the options of one runtime is never printed for the other.
 		// A typed Document parse resumes the runs of its repetitions, as a Node one does.
 		return &plandata.TableIR{M: m, Values: true, Opts: lowerdata.Options{Logical: o.LogicalUnits(), Guards: d.guards, Recovers: flowlower.Recovers(m), Observe: s.traced, Document: examined,
-			Resume: o.Document, Traced: s.traced, Texts: textSlots(m, text)}}
+			Resume: o.Document, Traced: s.traced, TextRanges: true}}
 	}
 	if s.table == "insTrules" {
 		// The typed table of the insertion program lowers the #missing sites with their insertions and
 		// keeps no guard, as the Node table of the program does (insRules).
 		return &plandata.TableIR{M: m, Values: true, Opts: lowerdata.Options{Logical: o.LogicalUnits(), Guards: lowerdata.GuardsNone, Recovers: flowlower.Recovers(m),
-			Inserts: flowlower.Inserts(m), Observe: s.traced, Document: examined, Resume: o.Document, Traced: s.traced, Texts: textSlots(m, text)}}
+			Inserts: flowlower.Inserts(m), Observe: s.traced, Document: examined, Resume: o.Document, Traced: s.traced, TextRanges: true}}
 	}
 	if s.table == "insRules" || s.table == "insRecRules" {
 		// The tables of the insertion program, which only parses inserting missing tokens run: they
@@ -415,25 +414,6 @@ func (d *Decision) tableIR(s tableSpec, m *core.Module, text func(TextSlotSite) 
 		// examined input (Document) but keeps no runs (lowerdata.Options.Resume). Its #missing sites
 		// lower as their literals, so that the parses without insertion pay nothing for them.
 		Resume: o.Document, Traced: s.traced})
-}
-
-// textSlots returns the text slots (core.Slot.Text) of the rules of m that text chooses.
-func textSlots(m *core.Module, text func(TextSlotSite) bool) map[lowerdata.TextSlot]bool {
-	var out map[lowerdata.TextSlot]bool
-	for _, r := range m.Rules {
-		if r == nil {
-			continue
-		}
-		for i, sl := range r.Scope {
-			if sl.Text && text(TextSlotSite{r.Name, sl.Name}) {
-				if out == nil {
-					out = map[lowerdata.TextSlot]bool{}
-				}
-				out[lowerdata.TextSlot{Rule: r.ID, Slot: i}] = true
-			}
-		}
-	}
-	return out
 }
 
 // printingParams are the parameters of print-go, each also a pattern: the decisions of its sites.

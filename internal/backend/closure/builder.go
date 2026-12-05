@@ -479,6 +479,19 @@ func (b *Builder) atomic(m state.Matcher, build bool) state.Matcher {
 	}
 }
 
+// textValue returns the matcher of a text capture's body m, a call of the value-free twin of the rule
+// of, whose value is the value of that rule built from the match (state.Parser.TextValue).
+func (b *Builder) textValue(of int, m state.Matcher) state.Matcher {
+	r := b.rule(of)
+	return func(p *state.Parser) (*value.Node, bool) {
+		start := p.Pos
+		if _, ok := m(p); !ok {
+			return nil, false
+		}
+		return p.TextValue(r, start), true
+	}
+}
+
 func (b *Builder) discard(m state.Matcher) state.Matcher {
 	return func(p *state.Parser) (*value.Node, bool) {
 		_, ok := m(p)
@@ -488,7 +501,7 @@ func (b *Builder) discard(m state.Matcher) state.Matcher {
 
 func (b *Builder) capture(n *ir.Capture, m state.Matcher, build bool) state.Matcher {
 	slot := n.Slot
-	if n.Project == "" {
+	if n.Project == "" && !n.Text {
 		m = captureMatcher(n.Body.Attrs().Shape, m)
 	}
 	// A captured sequence carries the captures made inside it (spec/language/actions.md): those whose

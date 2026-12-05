@@ -350,26 +350,25 @@ func (b *coreBuilder) textCapture(n *core.Capture, e *ast.Capture, build bool) {
 		b.textOff[e.Name] = true
 		return
 	}
-	n.Text, n.Twin = true, b.in.Rules[c.Rule].Twin.ID
 	b.texts[e.Name] = append(b.texts[e.Name], n)
 }
 
 // textSlots decides the text captures of the current rule by name, whose slots of the scope slots of
-// the rule they set: the captures of a name all of whose captures are text captures stay text captures
-// and their slot is a text slot (core.Slot.Text); the others build their nodes. Whether a function
-// holds a text slot as a range is the backend's choice (lowerdata.Options.TextSlot).
+// the rule they set: the captures of a name all of whose captures are text captures become text
+// captures, which call the twin of the rule they call and build its value from the match, and their
+// slot is a text slot (core.Slot.Text); the others call the rule.
 func (b *coreBuilder) textSlots(slots []core.Slot) {
 	for i := range slots {
 		caps := b.texts[slots[i].Name]
-		if len(caps) == 0 {
+		if len(caps) == 0 || b.textOff[slots[i].Name] {
 			continue
 		}
-		if !b.textOff[slots[i].Name] {
-			slots[i].Text = true
-			continue
-		}
+		slots[i].Text = true
 		for _, n := range caps {
-			n.Text, n.Twin = false, 0
+			c := n.Body.(*core.Call)
+			n.Text, n.Of = true, c.Rule
+			c.Rule = b.in.Rules[c.Rule].Twin.ID
+			c.Attrs().Want = false
 		}
 	}
 }

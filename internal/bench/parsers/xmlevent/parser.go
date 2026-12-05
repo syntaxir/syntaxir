@@ -4314,7 +4314,7 @@ fail:
 
 func e117(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 	var ok bool
-	var x3, x4, x24 int
+	var x3, x4, x21, x24 int
 	var v2, v11, v12, v20, v22 *sxirvalue.Node
 	var x5, x6 *rt.CaptureFrame
 	var x8, x13 rt.Mark
@@ -4398,9 +4398,11 @@ L15:
 	} else if _, ok = p.MatchLiteralLogical(lit116, "</", 70, false); !ok {
 		goto L18
 	}
-	if v22, ok = r69(p); !ok {
+	x21 = p.Pos
+	if _, ok = r77(p); !ok {
 		goto L18
 	}
+	v22 = p.Finish(rules[69], rt.EmptyFrame, p.NewTerminalOrdinary(x21, p.Text(x21, p.Pos)), x21)
 	p.SetCapture(3, v22)
 	x23 = p.Isolate(p.Pos)
 	if !p.Predicate(func(c *rt.ActCtx) (any, any) {

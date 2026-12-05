@@ -52,7 +52,7 @@ var printed = map[string]bool{
 	prim.OpInClass: true, prim.OpAtAnchor: true, prim.OpAtEnd: true, prim.OpCallRule: true, prim.OpCallOutline: true,
 	prim.OpIsolate: true, prim.OpUnisolate: true, prim.OpKeep: true, prim.OpMakeError: true,
 	prim.OpNewErrorNode: true, prim.OpText: true, prim.OpTextOf: true, prim.OpLiteralText: true, prim.OpStr: true,
-	prim.OpNewTerminalNode: true, prim.OpNewBranchNode: true, prim.OpNewVals: true, prim.OpKids: true,
+	prim.OpNewTerminalNode: true, prim.OpTextValue: true, prim.OpNewBranchNode: true, prim.OpNewVals: true, prim.OpKids: true,
 	prim.OpShapeSingle: true, prim.OpShapeCapture: true, prim.OpScopeValue: true, prim.OpAttachFrame: true,
 	prim.OpMarkState: true, prim.OpMarkPos: true, prim.OpNewFrame: true, prim.OpFrameVal: true,
 	prim.OpPred: true, prim.OpBind: true, prim.OpInDocument: true, prim.OpStreamOn: true,

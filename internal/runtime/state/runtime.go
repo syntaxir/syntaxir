@@ -891,6 +891,14 @@ func (p *Parser) Finish(r *Rule, f *Frame, v *value.Node, start int) *value.Node
 	return v
 }
 
+// TextValue returns the value of rule r that the rule's end (Finish) makes from a fresh terminal of
+// the input from start to the position: the value of a text capture, whose call evaluated the rule's
+// value-free twin (spec/runtime/parsing.md, Evaluations of Rules; flow.textValue).
+func (p *Parser) TextValue(r *Rule, start int) *value.Node {
+	v := p.NewNode(nodes.Data{Kind: valueimpl.MatchKind, Start: int32(start), End: int32(p.Pos), Text: p.Text(start, p.Pos), Terminal: true, Fresh: true})
+	return p.Finish(r, EmptyFrame, v, start)
+}
+
 // StreamTop reports whether the call of r that ends is the top call of the start rule of a stream
 // parse, whose value the parse does not build: a stream returns no tree, so it neither runs the
 // rule's action nor converts its value. A recursive rule has left its nesting level when its call

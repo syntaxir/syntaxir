@@ -370,6 +370,9 @@ func init() {
 		{Op: flowpkg.OpNewErrorNode, Sel: func(s *flowSel, c *code.Call, dst []int) error {
 			return s.op(bytecode.FlowNewErrorNode, c, dst, nil)
 		}},
+		{Op: flowpkg.OpTextValue, Sel: func(s *flowSel, c *code.Call, dst []int) error {
+			return s.op(bytecode.FlowTextValue, c, dst, int(c.Imm.(prim.RuleOf)))
+		}},
 		{Op: flowpkg.OpStreamOn, Sel: func(s *flowSel, c *code.Call, dst []int) error {
 			return s.op(bytecode.FlowStreamOn, c, dst, s.rule)
 		}},

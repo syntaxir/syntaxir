@@ -180,6 +180,7 @@ const (
 	OpNewMatch        = "flow.newMatch"
 	OpNewNode         = "flow.newNode"
 	OpNewTerminalNode = "flow.newTerminalNode"
+	OpTextValue       = "flow.textValue"
 	OpNewBranchNode   = "flow.newBranchNode"
 	OpNewVals         = "flow.newVals"
 	OpKids            = "flow.kids"
@@ -553,6 +554,9 @@ and the key of a memoized rule, as the composition call does (spec/runtime/parsi
 		"whether the node is a list (List)", immOf[prim.List]())
 	op(&code.Op{Name: OpNewTerminalNode, Params: []code.Param{P("start", i), P("text", value)}, Results: []code.Type{value}, Reads: pos, Writes: []string{State},
 		Contract: "Returns a terminal of the Node runtime from start to the position, with the text."})
+	withImm(op(&code.Op{Name: OpTextValue, NoReturn: true, Params: []code.Param{P("start", i)}, Results: []code.Type{value}, Reads: pos, Writes: []string{State}, Cost: plus(value1, QText),
+		Contract: "Returns the value of the rule in the Node runtime that the rule's end makes from a fresh terminal of the input from start to the position: the value of a text capture, whose call evaluated the rule's value-free twin (spec/runtime/parsing.md#evaluations-of-rules). It charges what flow.text charges."}),
+		"the rule (RuleOf)", immOf[prim.RuleOf]())
 	withImm(op(&code.Op{Name: OpNewBranchNode, Params: []code.Param{P("start", i), P("kids", vals)}, Results: []code.Type{value}, Reads: pos, Writes: []string{State},
 		Contract: "Returns a branch of the Node runtime from start to the position: a sequence, or with List a list, of the children kids."}),
 		"whether the node is a list (List)", immOf[prim.List]())

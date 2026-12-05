@@ -305,6 +305,8 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 			p.MergeExpected(w[r[0]], e[r[1]])
 		case bytecode.FlowMergeRenamed:
 			p.MergeExpected(w[r[0]], state.RenamedExpected(p, e[r[1]], state.ExpID(in.x[0])))
+		case bytecode.FlowTextValue:
+			n[r[0]] = p.TextValue(vm.rules[in.k], w[r[1]])
 		case bytecode.FlowNewTerminal:
 			n[r[0]] = newTerminal(p, w[r[1]], t[r[2]])
 		case bytecode.FlowNewSeq, bytecode.FlowNewList:

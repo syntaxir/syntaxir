@@ -110,7 +110,7 @@ func (p *Program) Reached(roots []Entry) map[Entry]bool {
 				return core.EnterWrapper
 			}
 			return core.EnterSlot
-		}, p.Cores.textCalls(t.Name))
+		})
 		for id, e := range entries {
 			if e&core.EnterSlot != 0 {
 				reach[Entry{Table: t.Name, ID: id}] = true
@@ -121,31 +121,6 @@ func (p *Program) Reached(roots []Entry) map[Entry]bool {
 		}
 	}
 	return reach
-}
-
-// textCalls returns the rules that the text captures of the table call in the functions of its units,
-// by the rule and the text slot that they set (lowerdata.Options.TextSlot).
-func (c *Cores) textCalls(table string) func(rule, slot int) core.TextCalls {
-	var units []Unit
-	for _, u := range c.Units {
-		if u.Table == table {
-			units = append(units, u)
-		}
-	}
-	return func(rule, slot int) core.TextCalls {
-		var text core.TextCalls
-		for _, u := range units {
-			if u.IR.Opts.TextSlot(rule, slot) {
-				text |= core.TextTwin
-			} else {
-				text |= core.TextRule
-			}
-		}
-		if text == 0 {
-			return core.TextRule
-		}
-		return text
-	}
 }
 
 // ReachFeature is the reach of the plan of a program when the compilation gives it, the reach of the

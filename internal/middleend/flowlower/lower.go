@@ -183,7 +183,7 @@ func lowerFlat(m *core.Module, sites *core.ActionSites, tb *tables, r *core.Rule
 	l.regions = corepass.TerminalRegions(r)
 	s := newScope(r.Scope)
 	for i := range r.Scope {
-		if opts.TextSlot(r.ID, i) {
+		if opts.TextRange(r.Scope[i]) {
 			if s.texts == nil {
 				s.texts = make([]bool, len(r.Scope))
 			}
@@ -390,7 +390,7 @@ type scope struct {
 	// spans holds the variables of the start and the end of the range of each text slot that the
 	// function holds as a range (textSlot), or "" for the others.
 	spans [][2]string
-	// texts reports the slots that the function holds as ranges (lowerdata.Options.TextSlot): only the
+	// texts reports the slots that the function holds as ranges (lowerdata.Options.TextRange): only the
 	// scope of the rule of a flat function has them.
 	texts []bool
 }
@@ -534,8 +534,7 @@ func (l *lowerer) capVar(s *scope, slot int) string {
 }
 
 // textSlot reports whether the function holds the slot of s as the range of its match: a text slot of
-// the rule of a flat function that its options choose (lowerdata.Options.TextSlot). The reach of the
-// plan follows the same calls (core.Module.Reach).
+// the rule of a flat function that its options hold so (lowerdata.Options.TextRange).
 func (l *lowerer) textSlot(s *scope, slot int) bool {
 	return s.texts != nil && s.texts[slot]
 }
@@ -880,7 +879,7 @@ func (l *lowerer) node(n core.Node, s *scope, build bool, fail string) code.Expr
 			if carries(n) {
 				c = l.carryBegin(n, s)
 			}
-			v = l.shapeOne(n.Body, l.node(n.Body, s, true, fail), use(start), true)
+			v = l.captured(n, s, use(start), fail)
 			if c != nil {
 				v = l.carryEnd(c, v, use(start))
 			}
@@ -1939,10 +1938,32 @@ func (l *lowerer) textCapture(n *core.Capture, s *scope, fail string) {
 	start := l.decl("x", prim.TypeInt)
 	l.set(start, pos())
 	l.guarded = nil // a guard is the first node of its alternative's, never a call's
-	l.callRule(prim.RuleCall{Rule: n.Twin}, false, fail)
+	l.callRule(prim.RuleCall{Rule: n.Body.(*core.Call).Rule}, false, fail)
 	sp := l.spanVars(s, n.Slot)
 	l.set(sp[0], use(start))
 	l.set(sp[1], pos())
+}
+
+// captured lowers the body of the capture n, which matches from start, and returns the value that the
+// capture holds: the value of its body, or for a text capture the value of the rule it reads
+// (core.Capture.Of), which it builds from the match of the twin that it calls as the rule's end
+// builds it from the string node of the match: in the Node runtime with flow.textValue, and in the
+// typed runtime as the match converted in place to the rule's node type.
+func (l *lowerer) captured(n *core.Capture, s *scope, start code.Expr, fail string) code.Expr {
+	if !n.Text {
+		return l.shapeOne(n.Body, l.node(n.Body, s, true, fail), start, true)
+	}
+	l.node(n.Body, s, false, fail)
+	v := l.decl("v", prim.TypeValue)
+	if l.opts.Node {
+		l.set(v, call(flow.OpTextValue, prim.RuleOf(n.Of), start))
+		return l.shapeOne(n.Body, use(v), start, true)
+	}
+	l.set(v, call(flow.OpNewMatch, nil, start, call(flow.OpText, nil, start)))
+	if l.m.Rules[n.Of].Finish.NodeType != "" {
+		l.set(v, call(flow.OpConvertResult, prim.Conversion{Rule: n.Of, Owned: true}, use(v), use(v)))
+	}
+	return l.shapeOne(n.Body, use(v), start, true)
 }
 
 // frameCapture lowers a capture in a framed function: it sets the slot of the current frame.
@@ -1957,7 +1978,7 @@ func (l *lowerer) frameCapture(n *core.Capture, s *scope, build bool, fail strin
 		if carries(n) {
 			c = l.carryBegin(n, s)
 		}
-		v = l.shapeOne(n.Body, l.node(n.Body, s, true, fail), use(start), true)
+		v = l.captured(n, s, use(start), fail)
 		if c != nil {
 			v = l.carryEnd(c, v, use(start))
 		}

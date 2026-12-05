@@ -12,11 +12,11 @@ import (
 // n:name {text($n) == "xml"} => T{Name: text($n)} reads the capture n only as its text. When the
 // rule that the capture calls makes a string node of exactly its match, the text of the capture is the
 // input of the match's range, and the value-free twin of that rule matches the same input with the
-// same calls, units and expectations: a parse may call the twin and hold the range of the match
-// instead of the node.
-// The facts below find those captures (Rule.TextCaptures) and make the twins of the rules they call,
-// whatever the settings; the build of the Core IR marks them (core.Capture.Text), and the typed Go
-// backend chooses the slots that its functions hold as ranges (the setting text-captures).
+// same calls, units and expectations: every parse calls the twin and builds the capture's value from
+// the match (spec/runtime/parsing.md, Evaluations of Rules).
+// The facts below find those captures (Rule.TextCaptures) and make the twins of the rules they call;
+// the build of the Core IR marks them (core.Capture.Text), and a backend's functions may hold the
+// range of the match instead of the value where only the text is read (core.Slot.Text).
 
 // markTextCaptures sets the text captures of each rule of the program (Rule.TextCaptures) and makes
 // the twins of the rules they call. A program with a #stream repetition has none: a stream parse

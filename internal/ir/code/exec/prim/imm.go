@@ -105,6 +105,9 @@ type Attach struct {
 // code between the mark and its reset may change.
 type StateMark struct{ Env, Trail, Rec, Missing bool }
 
+// RuleOf is the immediate of textValue: the rule whose value it builds.
+type RuleOf int
+
 // Conversion is the immediate of convertResult: the rule, and whether the fresh node of the
 // body is passed to convert in place.
 type Conversion struct {

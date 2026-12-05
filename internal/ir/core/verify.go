@@ -525,21 +525,21 @@ func (v *verifier) guard(a *Alt) error {
 
 func (v *verifier) FirstString(f *First) string { return FirstString(v.m, f) }
 
-// textCapture checks a text capture (Capture.Text): its body calls a rule whose twin is Twin, and it
-// gathers no projection.
+// textCapture checks a text capture (Capture.Text): its body calls, without a level restriction, the
+// value-free twin of the rule Of, whose value it builds, and it gathers no projection.
 func (v *verifier) textCapture(n *Capture) error {
 	if !n.Text {
-		if n.Twin != 0 {
-			return fmt.Errorf("capture %s names twin %d but is no text capture", n.Name, n.Twin)
+		if n.Of != 0 {
+			return fmt.Errorf("capture %s names rule %d but is no text capture", n.Name, n.Of)
 		}
 		return nil
 	}
 	c, ok := n.Body.(*Call)
-	if !ok || n.Project != "" {
+	if !ok || n.Project != "" || c.Level != 0 {
 		return fmt.Errorf("text capture %s does not call a rule", n.Name)
 	}
-	if c.Rule < 0 || c.Rule >= len(v.m.Rules) || v.m.Rules[c.Rule] == nil || v.m.Rules[c.Rule].Twin == nil || v.m.Rules[c.Rule].Twin.ID != n.Twin {
-		return fmt.Errorf("text capture %s: rule %d has no twin %d", n.Name, c.Rule, n.Twin)
+	if n.Of < 0 || n.Of >= len(v.m.Rules) || v.m.Rules[n.Of] == nil || v.m.Rules[n.Of].Twin == nil || v.m.Rules[n.Of].Twin.ID != c.Rule {
+		return fmt.Errorf("text capture %s: rule %d is not the twin of rule %d", n.Name, c.Rule, n.Of)
 	}
 	return nil
 }

@@ -59,9 +59,9 @@ type Options struct {
 	// that each stands for (ir.Capture.Project). A call map($x, (e) => e.$f) of a projected capture
 	// x whose elements stand for f takes the elements of x as they are (action.copyList).
 	Proj map[string]string
-	// Texts are the text slots of the rule of the action expression (ir.Slot.Text) in a table whose
-	// functions hold the range of their matches (lowerdata.Options.TextCaptures), by name: text($x)
-	// of one reads the text of its range (action.readText).
+	// Texts are the text slots of the rule of the action expression (ir.Slot.Text) that its function
+	// holds as the range of their matches (lowerdata.Options.TextRange), by name: text($x) of one
+	// reads the text of its range (action.readText).
 	Texts map[string]bool
 	// Control, if not nil, is polled once for each action expression lowered (cancel.Control.Poll).
 	Control *cancel.Control

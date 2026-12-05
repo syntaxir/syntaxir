@@ -592,7 +592,8 @@ rule has one, and every other call evaluates the rule. Whether the value of a
 call is used is decided by the innermost of the following constructs that
 contain the call in its rule body:
 
-- A capture uses the value of what it captures, so its calls' values are used.
+- A capture uses the value of what it captures, so its calls' values are used,
+  except the call of a text capture (below), whose value is not used.
 - A discard, a negative lookahead, an `#atomic`, a positive lookahead that
   contains no capture, the `skip` of a `#recover`, the `skip` line of an
   Operators Rule and the element of a projected repetition (below) use no
@@ -659,16 +660,14 @@ Rule nor a left-recursion leader and has no `#recover`, in a grammar without
   of such expressions, or such an expression with `#ignorecase`.
 
 The value of `a` is then a string node of exactly its match, whose text is
-the input of the match's range. In an ordinary parse that is not observed, the
-call of a text capture may evaluate the twin of `a` instead of `a`: the
-capture then holds the range of the match, whose input `text` returns as it
-returns the text of the node, and its twin makes the same calls, compute units and
-expectations as `a`, which neither parse memoizes. The setting
-`text-captures` of the typed Go backend decides it; a parse of a Document and
-an observed parse evaluate `a`. Apart from text captures, which of the two a call evaluates depends only
-on the constructs around the call, on the action of its rule or of its operand
-line, and on which of the two the body is evaluated for, and no optimization
-setting changes it. A rule and
+the input of the match's range. The call of a text capture evaluates the twin
+of `a` in every parse, and the value of the capture is the value of `a` built
+from the match: the string node of the match, of the type of `a`. The twin
+makes the same calls, compute units and expectations as `a` would, so only the
+memo entries that the call uses differ, as for any call of a twin. Which of the
+two a call evaluates depends only on the constructs around the call, on the
+action of its rule or of its operand line, and on which of the two the body is
+evaluated for, and no optimization setting changes it. A rule and
 its value-free twin count as two rules, with memo entries of their own: an entry
 of one answers no call of the other. The twin is memoized exactly when its rule
 is, as the exceptions below decide for the rule, even where the twin is called

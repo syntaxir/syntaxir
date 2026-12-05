@@ -198,6 +198,9 @@ func (b *Builder) node(n ir.Node) state.Matcher {
 	case *ir.Drop:
 		return b.discard(b.node(n.Body))
 	case *ir.Capture:
+		if n.Text {
+			return b.capture(n, b.textValue(n.Of, b.node(n.Body)), want)
+		}
 		if n.Project == "" {
 			return b.capture(n, b.node(n.Body), want)
 		}

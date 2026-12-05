@@ -207,6 +207,9 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 		return fmt.Sprintf("p.%s(%s, p.Pos, %s, true)", g.helper("NewMatch"), args[0], args[1])
 	case prim.OpNewTerminalNode:
 		return fmt.Sprintf("p.%s(%s, %s)", g.helper("NewTerminal"), args[0], args[1])
+	case prim.OpTextValue:
+		// The rule's end (Finish) of a fresh terminal of the match, as the rule's own call makes it.
+		return fmt.Sprintf("p.Finish(%s[%d], %s, p.%s(%s, p.Text(%s, p.Pos)), %s)", g.tableVar(), int(c.Imm.(prim.RuleOf)), g.frameVar(), g.helper("NewTerminal"), args[0], args[0], args[0])
 	case prim.OpNewBranchNode:
 		kind := "SeqKind"
 		if c.Imm.(prim.List) {

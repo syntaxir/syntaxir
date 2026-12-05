@@ -250,7 +250,7 @@ func (vm *Program) decodeImm(x *xins, in *bytecode.FlowInstr, args []bytecode.Fl
 		bytecode.FlowStr, bytecode.FlowSetCapture, bytecode.FlowNewFrame, bytecode.FlowFrameVal,
 		bytecode.FlowAttachFrame, bytecode.FlowRunHot, bytecode.FlowRunWalked, bytecode.FlowScanReach,
 		bytecode.FlowScanEnd, bytecode.FlowScanReachAt, bytecode.FlowScanEndAt, bytecode.FlowScanKids,
-		bytecode.FlowPred, bytecode.FlowStreamOn:
+		bytecode.FlowPred, bytecode.FlowStreamOn, bytecode.FlowTextValue:
 		x.k = in.Imm.(int)
 	}
 }

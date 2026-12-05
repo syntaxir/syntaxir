@@ -220,7 +220,7 @@ func (p *printer) node(n Node, d int) {
 			p.b.WriteString(" project=" + n.Project)
 		}
 		if n.Text {
-			fmt.Fprintf(&p.b, " text=%d", n.Twin)
+			fmt.Fprintf(&p.b, " text=%d", n.Of)
 		}
 	case *Pred:
 		p.line(d, "pred %s", ActionExprString(n.Action))

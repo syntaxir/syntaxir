@@ -24,6 +24,7 @@ Several of these pages were mechanisms of the optimization catalog; the catalog 
 | [VM Programs](vm-programs.md) | Flow bodies decoded for the VMs, with registers in banks of their types |
 | [Value-Free Twins](value-free-twins.md) | Rules that match as their rule does and build no value, and the calls that evaluate them |
 | [Projected Repetitions](projected-repetitions.md) | Repetitions that gather one field of their elements for the action |
+| [Text Captures](text-captures.md) | Captures read only as text, which call the value-free twin of the rule they capture |
 | [Recognition Lowering](recognition-lowering.md) | The program of a recognition, which builds only the values predicates read |
 | [Typed Go Printing](typed-go-printing.md) | Flat rules and framed bodies of typed Go, with Go locals for captures |
 | [Go Node Bodies](go-node-bodies.md) | Direct and framed bodies of generated Go Node parsers |

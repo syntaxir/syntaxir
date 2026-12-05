@@ -88,6 +88,7 @@ const (
 	OpNewMatch        = "runtime.newMatch"
 	OpNewNode         = "runtime.newNode"
 	OpNewTerminalNode = "runtime.newTerminalNode"
+	OpTextValue       = "runtime.textValue"
 	OpNewBranchNode   = "runtime.newBranchNode"
 	OpNewVals         = "runtime.newVals"
 	OpKids            = "runtime.kids"
@@ -199,6 +200,7 @@ var imms = map[string]reflect.Type{
 	OpNewMatch:        nil,
 	OpNewNode:         reflect.TypeFor[List](),
 	OpNewTerminalNode: nil,
+	OpTextValue:       reflect.TypeFor[RuleOf](),
 	OpNewBranchNode:   reflect.TypeFor[List](),
 	OpNewVals:         reflect.TypeFor[Room](),
 	OpKids:            nil,

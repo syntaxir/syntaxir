@@ -40,12 +40,10 @@ import (
 
 // goTables is the split go-tables. It splits the program for the Go target of the scope it runs
 // in (codegen.TargetFeature), whose parser it decides: the typed entry points of a rule build its
-// values directly where gobackend.TypedDirectRules is on and its decision at the rule applies, and the
-// typed tables hold a text slot as a range where gobackend.TextCaptures is on and its decision at the
-// slot applies.
+// values directly where gobackend.TypedDirectRules is on and its decision at the rule applies.
 var goTables = pipe.RegisterSplit(programIR, tableIR, corepass.IR, plandata.CoresIR, &pipe.Split[*Program, common.TableSource, *core.Module, *plandata.Cores]{
 	Name: "go-tables", Labels: gobackend.TableLabels, Features: []pipe.FeatureID{codegen.TargetFeature.ID()},
-	Params: []string{gobackend.TypedDirectRules, gobackend.TextCaptures}, Patterns: []string{gobackend.TypedDirectRules, gobackend.TextCaptures},
+	Params: []string{gobackend.TypedDirectRules}, Patterns: []string{gobackend.TypedDirectRules},
 	Parts: func(x pipe.SplitCtx, _ *Program) ([]common.TableSource, []string, error) {
 		t, err := goTarget(x)
 		if err != nil {
@@ -68,18 +66,7 @@ var goTables = pipe.RegisterSplit(programIR, tableIR, corepass.IR, plandata.Core
 		if err != nil {
 			return nil, err
 		}
-		// The typed tables of the program and of its insertion program have the same text slots, so each
-		// slot is asked about once.
-		on := x.Value(gobackend.TextCaptures) != 0
-		texts := map[gobackend.TextSlotSite]bool{}
-		return d.Cores(mods, func(s gobackend.TextSlotSite) bool {
-			a, ok := texts[s]
-			if !ok {
-				a = on && x.Allow(gobackend.TextCaptures, s)
-				texts[s] = a
-			}
-			return a
-		}), nil
+		return d.Cores(mods), nil
 	},
 })
 

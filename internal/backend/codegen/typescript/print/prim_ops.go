@@ -371,6 +371,9 @@ func (p *tsPrimPrinter) expr(c *code.Call, args func() []string) string {
 		return fmt.Sprintf("p.text(%s, %s)", a[0], a[1])
 	case prim.OpStr:
 		return TsString(string(c.Imm.(prim.Chars)))
+	case prim.OpTextValue:
+		p.read(c.Args...)
+		return fmt.Sprintf("p.textValue(%s, %s)", g.ruleVar(g.RuleOf(int(c.Imm.(prim.RuleOf)))), args()[0])
 	case prim.OpNewTerminalNode:
 		a := args()
 		return p.counted(fmt.Sprintf("new Node(\"string\", \"\", %s, p.pos, %s, noNodes, noFields, true, true)", a[0], a[1]), "nodeBytes")

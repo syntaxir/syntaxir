@@ -7,7 +7,7 @@ target go typed-only=false recognize-only=false no-limits=false logical-variant=
 pipeline program -> output {
   with target=go {
     with reach=none {
-      each go-tables[typed-direct-rules,text-captures] {
+      each go-tables[typed-direct-rules] {
         shared core-config {
           elaborate![plain-calls,empty-scopes,direct-left-calls,operator-terminals]
           slot core-passes {

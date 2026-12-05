@@ -108,6 +108,16 @@ rule num = [0-9]+ #atomic`, Text: "a=1;b=?;c=3;",
 	// after it, the elements after it, moved; a parse of the same text takes the run over.
 	{Name: "runs", Grammar: documentListGrammar, Text: strings.Repeat("ab,12,", 15) + "c",
 		Steps: []DocumentStep{parse, edit(6, 6, "x,"), parse, edit(0, 0, "q,"), parse, edit(19, 21, "7"), parse, parse}},
+	// The captures k and v of pair are text captures (spec/runtime/parsing.md, Evaluations of Rules),
+	// whose calls evaluate the twin of name, which a Document memoizes with entries of its own beside
+	// those of name; tag reads e as a node, so its call evaluates name. The last edit makes a
+	// predicate fail.
+	{Name: "text captures", Grammar: `@start
+rule main = (pair / tag)* $$
+rule pair = k:name "=" v:name ";" {text($k) != text($v)} => text($k) + "=" + text($v)
+rule tag = "<" t:name ">" e:name "." => $e
+rule name = ([a-z]+) #atomic`, Text: "a=b;cd=ef;<x>y.g=h;",
+		Steps: []DocumentStep{parse, edit(0, 0, "q"), parse, edit(5, 6, "zz"), parse, edit(0, 1, ""), parse, edit(2, 3, "a"), parse}},
 	{Name: "log full", Grammar: documentListGrammar, Text: "a,12,bc,3,d", Long: true,
 		Steps: []DocumentStep{parse, {Start: 10, End: 11, Text: "d", Times: 1<<16 - 1}, parse, edit(10, 11, "d"), parse, parse}},
 }

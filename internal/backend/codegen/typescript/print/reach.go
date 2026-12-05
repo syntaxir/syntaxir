@@ -72,7 +72,7 @@ func reachFrom(parser *Parser, document bool, plain func(table string, id int) b
 				return core.EnterWrapper
 			}
 			return core.EnterSlot
-		}, nil) // the TypeScript tables hold the values of text captures (lowerdata.Options.Node)
+		})
 	}
 	return l, nil
 }
@@ -133,9 +133,42 @@ func callsPlain(r *common.Rule, plain, document bool) bool {
 	return !document && plain && !operatorsRule
 }
 
-// pruned reports whether the rule r of the current table is left out.
+// pruned reports whether the rule r of the current table is left out: nothing enters it, and no
+// text capture builds its value (valueOnly).
 func (g *Generator) pruned(r *common.Rule) bool {
-	return g.live != nil && g.live.reach[g.Table][r.ID] == 0
+	return g.live != nil && g.live.reach[g.Table][r.ID] == 0 && !g.valueRow(r)
+}
+
+// valueOnly reports whether the rule r of the current table has its constant only for the text
+// captures that build its value (valueRow): nothing enters it, so it has no body.
+func (g *Generator) valueOnly(r *common.Rule) bool {
+	return g.live != nil && g.live.reach[g.Table][r.ID] == 0 && g.valueRow(r)
+}
+
+// valueRow reports whether a text capture of a rule of the current table that a parse can enter
+// builds the value of the rule r (core.Capture.Of): the capture calls the twin of r and finishes
+// the value with r's constant (flow.textValue), so the constant is declared even where nothing
+// enters r.
+func (g *Generator) valueRow(r *common.Rule) bool {
+	rows, ok := g.valueRows[g.Table]
+	if !ok {
+		rows = map[int]bool{}
+		for id, cr := range g.tables.Table(g.Table).IR.M.Rules {
+			if cr == nil || g.live.reach[g.Table][id] == 0 {
+				continue
+			}
+			core.Walk(cr.Body, func(n core.Node) {
+				if c, ok := n.(*core.Capture); ok && c.Text {
+					rows[c.Of] = true
+				}
+			})
+		}
+		if g.valueRows == nil {
+			g.valueRows = map[string]map[int]bool{}
+		}
+		g.valueRows[g.Table] = rows
+	}
+	return rows[r.ID]
 }
 
 // slotReached reports whether something enters the rule r through its constant (and so its body

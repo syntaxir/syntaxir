@@ -26,20 +26,6 @@ type TypedEntry string
 // SiteLabel names the site by its rule.
 func (e TypedEntry) SiteLabel() string { return string(e) }
 
-// TextCaptures is the parameter of the choice of the text slots (core.Slot.Text) that the typed
-// functions of a Go parser hold as ranges, which the split of its tables declares: on, the typed
-// functions of an ordinary parse call the value-free twin of the rule of each text capture that sets
-// such a slot and keep the range of its match (lowerdata.Options.TextSlot); off, the capture builds
-// the rule's string node. Each text slot is one site, a TextSlotSite.
-const TextCaptures = "text-captures"
-
-// TextSlotSite is a site of TextCaptures: a text slot, by the name of its rule and of the captures
-// that set it, which names the site in the label of the decision, such as "element/$e".
-type TextSlotSite struct{ Rule, Name string }
-
-// SiteLabel names the site by its rule and its captures.
-func (s TextSlotSite) SiteLabel() string { return s.Rule + "/$" + s.Name }
-
 func init() {
 	pass.Register(
 		pass.Flag{Name: TypedObjectSlabs, Kind: pass.KindStorage, Default: 1, Doc: "allocate typed objects in slabs (typed Go)",
@@ -62,10 +48,6 @@ func init() {
 			Tradeoff:  "A typed table beside the Node rules against a Node tree and a conversion walk of it: far fewer allocations, more memory retained by the values; a typed-only parser is smaller with it",
 			Mechanism: "A060", Record: 160, Backends: pass.On(pass.BackendTypedGo),
 			Witnesses: []string{"guards"}},
-		pass.Flag{Name: TextCaptures, Kind: pass.KindBackend, Default: 1, Doc: "hold the range of the match of a capture that the rule reads only as text, calling the value-free twin of the string rule it calls, outside Documents (typed Go)",
-			Tradeoff:  "The range of the match kept in two integer variables and read as text by the action, against the string node that the called rule builds for each match",
-			Mechanism: "M200", Record: 173, Backends: pass.On(pass.BackendTypedGo),
-			Witnesses: []string{"text captures"}},
 		pass.Flag{Name: print.DirectReads, Kind: pass.KindPrinter, Default: 1, Doc: "read the next character of a code-point input in place, with the library's read as the fallback (Go)",
 			Tradeoff:  "A read inlined into the body against a call of the library's read: faster parsing, a larger binary",
 			Mechanism: "M080", Record: 152, Backends: pass.GeneratedGo,

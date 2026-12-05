@@ -65,7 +65,7 @@ var Lowering = pipe.New(pipe.Def[*plandata.TableIR, code.At[code.Action]]{
 	Run: func(c *pipe.Ctx[*plandata.TableIR], t *plandata.TableIR) (code.At[code.Action], pass.PreservedSet, error) {
 		on := c.Value(ConcatFusion) != 0
 		fuse := func(s ConcatSite) bool { return on && c.Allow(ConcatFusion, s) }
-		u, n, err := lowerTable(t.M, t.Opts.Logical, t.Opts.TextSlot, fuse, cancel.New(c.Context()))
+		u, n, err := lowerTable(t.M, t.Opts.Logical, t.Opts.TextRange, fuse, cancel.New(c.Context()))
 		if err != nil {
 			return code.At[code.Action]{}, pass.PreserveNone(), err
 		}
@@ -78,11 +78,11 @@ var Lowering = pipe.New(pipe.Def[*plandata.TableIR, code.At[code.Action]]{
 func SiteFunc(i int) string { return "site" + strconv.Itoa(i) }
 
 // lowerTable lowers the action expressions of the sites of the Core module m into a new Action
-// module, counting the visits of loop elements if visits (Options.Visits), reading as ranges the text
-// slots of the rules that texts names by the rule's ID and the slot's index (Options.Texts) and fusing the concat calls that fuse fuses
+// module, counting the visits of loop elements if visits (Options.Visits), reading as ranges the
+// slots of the rules that ranges names (lowerdata.Options.TextRange, Options.Texts) and fusing the concat calls that fuse fuses
 // (ConcatFusion), and returns it with the number of sites. It polls control, which may be nil, for
 // each site and each action expression.
-func lowerTable(m *ir.Module, visits bool, texts func(rule, slot int) bool, fuse func(ConcatSite) bool, control *cancel.Control) (code.At[code.Action], int, error) {
+func lowerTable(m *ir.Module, visits bool, ranges func(ir.Slot) bool, fuse func(ConcatSite) bool, control *cancel.Control) (code.At[code.Action], int, error) {
 	mod, err := actionModule()
 	if err != nil {
 		return code.At[code.Action]{}, 0, err
@@ -98,7 +98,7 @@ func lowerTable(m *ir.Module, visits bool, texts func(rule, slot int) bool, fuse
 			proj[s.Rule] = p
 		}
 		rule, site := m.Rules[s.Rule].Name, i
-		ts := textSlots(m.Rules[s.Rule], texts)
+		ts := textSlots(m.Rules[s.Rule], ranges)
 		o := Options{Visits: visits, Proj: p, Texts: ts, Control: control, Fuse: func(k int) bool { return fuse(ConcatSite{rule, site, k}) }}
 		f, l, err := lowerFunc(mod, SiteFunc(i), s.Action, o)
 		if err != nil {
@@ -137,12 +137,11 @@ func dialects(m *code.Module) []string {
 	return out
 }
 
-// textSlots returns the names of the text slots of the rule r (ir.Slot.Text) that texts names, or nil
-// if there are none.
-func textSlots(r *ir.Rule, texts func(rule, slot int) bool) map[string]bool {
+// textSlots returns the names of the slots of the rule r that ranges names, or nil if there are none.
+func textSlots(r *ir.Rule, ranges func(ir.Slot) bool) map[string]bool {
 	var out map[string]bool
-	for i, s := range r.Scope {
-		if s.Text && texts(r.ID, i) {
+	for _, s := range r.Scope {
+		if ranges(s) {
 			if out == nil {
 				out = map[string]bool{}
 			}

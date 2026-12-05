@@ -77,8 +77,8 @@ type Rule struct {
 	ValueUnused bool
 	// TextCaptures holds the captures of the rule's body that the rule reads only as their text and
 	// that call a rule whose value is a string node of exactly its match (text_captures.go), whose
-	// twins the program has. It is a fact of the rule; the build of the Core IR decides each of them
-	// (core.Capture.Text).
+	// twins the program has. It is a fact of the rule; the build of the Core IR makes those whose names
+	// have only such captures text captures (core.Capture.Text).
 	TextCaptures map[*ast.Capture]bool
 }
 

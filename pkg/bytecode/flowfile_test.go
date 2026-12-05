@@ -119,6 +119,7 @@ func flowModule() *bytecode.Module {
 		{Op: bytecode.FlowMergeRenamed, Args: []int{1, 6}, Imm: bytecode.FlowExpectOf{Exp: bytecode.FixedExps + 1}},
 		{Op: bytecode.FlowTriviaGuard, Dst: []int{2}, Imm: triviaOf()},
 		{Op: bytecode.FlowTriviaGuardJump, Target: 17, Imm: triviaOf()},
+		{Op: bytecode.FlowTextValue, Dst: []int{2}, Args: []int{0}, Imm: 1},
 		{Op: bytecode.FlowReturn, Args: []int{0, 3}},
 	}}
 	return &bytecode.Module{

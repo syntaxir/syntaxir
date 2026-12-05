@@ -6064,6 +6064,14 @@ export class Parser {
     return v;
   }
 
+  // textValue returns the value of rule r that the rule's end makes from a fresh terminal of the
+  // input from start to the position: the value of a text capture, whose call evaluated the rule's
+  // value-free twin (flow.textValue).
+  textValue(r: Rule, start: number): Node | null {
+    const v = this.counted(new Node("string", "", start, this.pos, this.text(start, this.pos), noNodes, noFields, true, true), nodeBytes);
+    return this.finish(r, emptyFrame, v, start);
+  }
+
   // convertResult converts v, the value of rule r, to the rule's named node type.
   convertResult(r: Rule, v: Node | null): Node {
     const u = unboxNode(v);

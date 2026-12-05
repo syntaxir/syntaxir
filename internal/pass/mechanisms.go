@@ -108,8 +108,6 @@ var mechanisms = []Mechanism{
 		Scope: "Step rules of a left-recursion leader whose body is a choice", Partial: Engines | Generated},
 	{ID: "M190", Title: "Operator Terminals Built on Application", Page: "M190-operator-terminals-built-on-application.md",
 		Scope: "Span-valued operator lines of an Operators Rule that builds values", Partial: Engines | On(BackendGoNode, BackendTypedGo, BackendTypeScript)},
-	{ID: "M200", Title: "Text Captures", Page: "M200-text-captures.md",
-		Scope: "Captures read only as text that call a span-valued rule, outside Documents", Partial: On(BackendTypedGo)},
 	{ID: "R030", Title: "Sparse Seen-Position Storage", Page: "R030-sparse-seen-position-storage.md",
 		Scope: "Seen positions of deferred memoization", Full: Engines | Generated},
 	{ID: "R060", Title: "Chunked Document Input", Page: "R060-chunked-document-input.md",
@@ -170,6 +168,6 @@ var former = []string{
 	"E010", "E020", "E030", "E040", "E050",
 	"G030", "G040", "G050", "G060", "G080", "G085", "G090", "G100", "G120", "G125", "G140", "G150", "G160",
 	"G170", "G180", "G190", "G200", "G210",
-	"M070", "M110",
+	"M070", "M110", "M200",
 	"R010", "R020", "R040", "R050", "R100", "R110", "R120", "R170", "R180",
 }

@@ -421,6 +421,8 @@ type Generator struct {
 	reachErr error
 	// printed holds, for each table, the rules that the printed code of each rule calls (by ID).
 	printed map[string]map[int][]int
+	// valueRows holds, by table, the rules whose constants text captures read (valueRow).
+	valueRows map[string]map[int]bool
 	// startType and startRepr are, with types, the TypeScript type of the start rule's value and the
 	// recipe that converts it (typedTS).
 	startType string
@@ -561,6 +563,9 @@ func (g *Generator) rules() {
 	for _, r := range all {
 		s := check.NewScope()
 		scopes[r] = s
+		if g.valueOnly(r) {
+			continue // a constant without a body
+		}
 		if _, ok := r.Def.Expr.(*ast.OperatorsRule); !ok {
 			g.Cur = r
 			if call, ok := g.ruleBodyCall(r, s); ok {

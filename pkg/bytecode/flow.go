@@ -373,6 +373,10 @@ const (
 	// FlowTriviaGuardJump tests the guard through trivia of the immediate FlowTriviaOf as
 	// FlowTriviaGuard does, and continues at the target where it skips.
 	FlowTriviaGuardJump
+	// FlowTextValue sets Dst[0] to the value of the rule of the immediate that the rule's end makes
+	// from a fresh terminal of the input from the int Args[0] to the position: the value of a text
+	// capture, whose call evaluated the rule's value-free twin (flow.textValue).
+	FlowTextValue
 )
 
 // FlowImm is the kind of immediate of an operation.
@@ -576,6 +580,7 @@ var FlowShapes = [...]FlowShape{
 	FlowResetMissing:    {Name: "RESETMISSING", Args: 1, ArgTypes: []FlowType{ti}},
 	FlowTriviaGuard:     {Name: "TRIVIAGUARD", Dst: 1, Imm: FlowImmTrivia, DstTypes: []FlowType{tb}},
 	FlowTriviaGuardJump: {Name: "TRIVIAGUARDJUMP", Target: true, Imm: FlowImmTrivia},
+	FlowTextValue:       {Name: "TEXTVALUE", Dst: 1, Args: 1, Imm: FlowImmRule, DstTypes: []FlowType{tn}, ArgTypes: []FlowType{ti}},
 }
 
 // Shape returns the shape of o; ok is false for an operation that does not exist.
