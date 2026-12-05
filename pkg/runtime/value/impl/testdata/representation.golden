@@ -49,6 +49,7 @@ func leafEntry[E PartElem[E, X], X comparable](elems []E) partEntry[E, X]
 func leafParts[E PartElem[E, X], X comparable](elems []E) Parts[E, X]
 func mergeParts[E PartElem[E, X], X comparable](x partEntry[E, X], y partEntry[E, X]) []partEntry[E, X]
 func merge[N any](x *chunkNode[N], y *chunkNode[N]) []*chunkNode[N]
+func moveLimit(limit int, offset int) int
 func newInner[N any](kids []*chunkNode[N]) *chunkNode[N]
 func newLeaf[N any](elems []*N) *chunkNode[N]
 func ofKids[N any](kids []*chunkNode[N], height int) *Chunked[N]

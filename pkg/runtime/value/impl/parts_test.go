@@ -2,6 +2,7 @@ package valueimpl
 
 import (
 	"fmt"
+	"math"
 	"math/rand/v2"
 	"slices"
 	"testing"
@@ -408,5 +409,49 @@ func TestPartsRange(t *testing.T) {
 			}()
 			p.Range(bad[0], bad[1])
 		}()
+	}
+}
+
+// TestPartsSearchesKeepTheUnboundedLimit searches trees that were shifted by negative and by positive
+// deltas, on the root and in parts below it, with the limits that stand for no position (the largest
+// and the least int, which a run uses for an edit that has not happened). The limit is moved into the
+// frame of each node on the way down, and it must stay unbounded there, not wrap around.
+func TestPartsSearchesKeepTheUnboundedLimit(t *testing.T) {
+	rng := rand.New(rand.NewPCG(3, 4))
+	for _, delta := range []int{-1, -7, -100000, 1, 9, 100000} {
+		want := randElems(rng, 0, 100, 700)
+		p := NewParts[pelem, int](want)
+		// Parts of different frames: the middle shifted, the whole shifted again.
+		l, rest := p.Split(200)
+		m, r := rest.Split(300)
+		p = JoinParts(JoinParts(l, m.Shift(delta)), r).Shift(-delta - 3)
+		shifted := slices.Clone(want)
+		for i := range shifted {
+			if i >= 200 && i < 500 {
+				shifted[i] = shifted[i].Shifted(delta)
+			}
+			shifted[i] = shifted[i].Shifted(-delta - 3)
+		}
+		checkParts(t, p, shifted)
+		for _, from := range []int{0, 1, 250, 499, 699} {
+			if got := p.FirstExaminedPast(from, math.MaxInt); got != -1 {
+				t.Fatalf("delta %d: FirstExaminedPast(%d, MaxInt) = %d, want -1", delta, from, got)
+			}
+			if got := p.FirstStartAtLeast(from, math.MaxInt); got != -1 {
+				t.Fatalf("delta %d: FirstStartAtLeast(%d, MaxInt) = %d, want -1", delta, from, got)
+			}
+			if got := p.FirstFromBelow(from, math.MaxInt); got != from {
+				t.Fatalf("delta %d: FirstFromBelow(%d, MaxInt) = %d, want %d", delta, from, got, from)
+			}
+			if got := p.FirstExaminedPast(from, math.MinInt); got != from {
+				t.Fatalf("delta %d: FirstExaminedPast(%d, MinInt) = %d, want %d", delta, from, got, from)
+			}
+			if got := p.FirstFromBelow(from, math.MinInt); got != -1 {
+				t.Fatalf("delta %d: FirstFromBelow(%d, MinInt) = %d, want -1", delta, from, got)
+			}
+			if got := p.FirstStartAtLeast(from, math.MinInt); got != from {
+				t.Fatalf("delta %d: FirstStartAtLeast(%d, MinInt) = %d, want %d", delta, from, got, from)
+			}
+		}
 	}
 }

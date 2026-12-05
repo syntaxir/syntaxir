@@ -2,7 +2,10 @@
 
 package valueimpl
 
-import "iter"
+import (
+	"iter"
+	"math"
+)
 
 // Parts is a persistent tree of the elements of a recorded run of a repetition in a Document: the
 // positions, the input examined and the expectations that each element of the run recorded, in
@@ -438,7 +441,7 @@ func findPart[E PartElem[E, X], X comparable](n *partNode[E, X], from, limit int
 	for _, k := range n.kids {
 		next := base + k.sum.Count
 		if next > from && test(&k.sum, limit) {
-			if r := findPart(k.node, from-base, limit-k.offset, test); r >= 0 {
+			if r := findPart(k.node, from-base, moveLimit(limit, k.offset), test); r >= 0 {
 				return base + r
 			}
 		}
@@ -447,11 +450,25 @@ func findPart[E PartElem[E, X], X comparable](n *partNode[E, X], from, limit int
 	return -1
 }
 
+// moveLimit returns limit in the frame of a node whose entry has the offset: limit - offset, saturating.
+// A limit of the largest int means no position (every examined input lies before it), and a record
+// that an edit that deletes input shifted by a negative offset must keep that meaning, not wrap
+// around it.
+func moveLimit(limit, offset int) int {
+	switch {
+	case offset < 0 && limit > math.MaxInt+offset:
+		return math.MaxInt
+	case offset > 0 && limit < math.MinInt+offset:
+		return math.MinInt
+	}
+	return limit - offset
+}
+
 func (p Parts[E, X]) find(from, limit int, test partTest[X]) int {
 	if p.top.node == nil || from >= p.Len() {
 		return -1
 	}
-	return findPart(p.top.node, from, limit-p.top.offset, test)
+	return findPart(p.top.node, from, moveLimit(limit, p.top.offset), test)
 }
 
 // FirstExaminedPast returns the index of the first element from from on that examined input
