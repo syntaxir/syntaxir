@@ -241,7 +241,8 @@ func TestDocumentConcurrentIsolation(t *testing.T){var wg sync.WaitGroup;for ran
 `
 
 // observedLib returns a copy of the library that calls ProbeHook when an invocation starts
-// observing and ExaminedHook with the examined end each memo entry keeps or reuses.
+// observing and ExaminedHook with the examined end each memo entry keeps or reuses. The entries hold
+// offsets, and the hook reports them as positions, as the exit event of the trace does.
 func observedLib(t *testing.T) string {
 	t.Helper()
 	replace := func(src, old, new string, count int) string {
@@ -267,14 +268,14 @@ func observedLib(t *testing.T) string {
 			// The node runtime's hit is the one that moves the entry in a Document (documentMove); the typed
 			// runtime's is the one that moves its value (typedMove).
 			hits := []string{"p.documentMove(e)) && !p.insertsRule(r) {\n\t\tp.Observation.memoHit()\n\t\tif p.track {\n\t\t\t", "typedMove(e) && !p.insertsRule(r.Rule) {\n\t\tp.Observation.memoHit()\n\t\t"}
-			keep := "ExaminedHook(r.Name, start, min, p.docExamined, false); "
+			keep := "ExaminedHook(r.Name, p.position(start), min, p.position(p.docExamined), false); "
 			for _, old := range stores {
 				at := strings.Index(old, "entry.")
 				src = replace(src, old, old[:at]+keep+old[at:], 1)
 			}
 			for _, before := range hits {
 				old := before + "p.documentTouch(int(e.examined))\n"
-				src = replace(src, old, old+"ExaminedHook(r.Name, start, min, int(e.examined), true)\n", 1)
+				src = replace(src, old, old+"ExaminedHook(r.Name, p.position(start), min, p.position(int(e.examined)), true)\n", 1)
 			}
 		}
 		return src
