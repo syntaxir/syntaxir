@@ -2,6 +2,7 @@ package archtest
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -278,5 +279,49 @@ exit 0
 	}
 	if got := mustRun(t, w, env, "git", "--git-dir", r.remote, "log", "--format=%s", "main"); !strings.Contains(got, "Add k.txt") {
 		t.Errorf("main does not hold the landed commit:\n%s", got)
+	}
+}
+
+// A git that fails where the cleanup asks it to decide something never lets a branch go: a failing
+// `git cherry` leaves the branch unverified (bundled and listed), and a failing `git worktree list`,
+// which could hide a worktree that has the branch checked out, keeps the branch and fails the run.
+// The failure is injected by a git in front of the real one on PATH.
+func TestLandCleanupFailsClosedWhenGitFails(t *testing.T) {
+	realGit, err := exec.LookPath("git")
+	if err != nil {
+		t.Skip("no git")
+	}
+	for _, c := range []struct {
+		fail    string // what the injected git refuses
+		wantErr bool   // land ends non-zero
+		want    string
+	}{
+		{"cherry", false, "UNVERIFIED feat/m"},
+		{"worktree list", true, "FAILED to list the worktrees"},
+	} {
+		t.Run(c.fail, func(t *testing.T) {
+			r := newLandRepo(t)
+			lm := r.lane("m", "feat/m", "m.txt")
+			shim := t.TempDir()
+			write(t, filepath.Join(shim, "git"), `#!/bin/sh
+case "$1" in
+cherry) [ "$SHIM_FAIL" = cherry ] && { echo "fatal: injected" >&2; exit 128; } ;;
+worktree) [ "$SHIM_FAIL" = "worktree list" ] && [ "$2" = list ] && { echo "fatal: injected" >&2; exit 128; } ;;
+esac
+exec `+realGit+` "$@"
+`, 0o755)
+			r.stackAndGate("t1", "feat/m")
+			r.env = append(r.env, "PATH="+shim+string(os.PathListSeparator)+os.Getenv("PATH"), "SHIM_FAIL="+c.fail)
+			out, err := r.train("", "land", "t1")
+			if (err != nil) != c.wantErr {
+				t.Fatalf("land: error %v, want error %v\n%s", err, c.wantErr, out)
+			}
+			if !strings.Contains(out, c.want) {
+				t.Errorf("the output does not say %q:\n%s", c.want, out)
+			}
+			if !r.remoteHas("feat/m") || !r.localHas("feat/m") || !r.exists(lm) {
+				t.Errorf("a branch or worktree of lane m was deleted although git failed\n%s", out)
+			}
+		})
 	}
 }

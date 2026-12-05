@@ -21,7 +21,8 @@
 #   The remote branch is deleted only if it still has the tip that was verified (a lease), and the
 #   local one only if it still has the verified tip. A delete that fails keeps the branch and the
 #   lane's record, is reported on stderr and makes the run exit 1; so does a branch whose integration
-#   cannot be decided (any git error counts as not integrated).
+#   cannot be decided (any git error counts as not integrated). A failure of `git worktree list`
+#   keeps the branch the same way: it could be checked out where the run cannot see.
 #   --dry-run only prints what would happen.
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
@@ -49,9 +50,11 @@ integrated() {
   out=$(git cherry origin/main "$1" 2>/dev/null) || return 1
   ! printf '%s\n' "$out" | grep -q '^+'
 }
-# worktree_of BRANCH prints the path of every worktree that has BRANCH checked out.
+# worktree_of BRANCH LIST prints the path of every worktree that has BRANCH checked out, from LIST, the
+# output of `git worktree list --porcelain`, which the caller takes first and checks: an empty answer
+# of a failed command would read as "checked out nowhere" and let the branch go.
 worktree_of() {
-  git worktree list --porcelain | awk -v r="refs/heads/$1" '/^worktree /{w=substr($0,10)} $1=="branch" && $2==r {print w}'
+  printf '%s\n' "$2" | awk -v r="refs/heads/$1" '/^worktree /{w=substr($0,10)} $1=="branch" && $2==r {print w}'
 }
 # head_kept W: the HEAD of worktree W is in origin/main or in a branch, remote branch or tag. Anything
 # git cannot tell counts as not kept.
@@ -115,12 +118,16 @@ for rec in "$sxir_state"/pushed/*; do
     if [ "$ok" = 1 ]; then
       if [ -n "$lr" ]; then
         # Only this lane's own worktree goes with the branch; another worktree on it keeps the branch.
+        if ! wl=$(git worktree list --porcelain); then
+          echo "FAILED to list the worktrees; $b stays" >&2
+          fail=1; echo "$b $sha" >> "$keep"; continue
+        fi
         others=
         mine=0
         while read -r w; do
           [ -n "$w" ] || continue
           if [ "$w" = "$own" ]; then mine=1; else others="$others $w"; fi
-        done <<< "$(worktree_of "$b")"
+        done <<< "$(worktree_of "$b" "$wl")"
         if [ -n "$others" ]; then
           echo "kept   $b (checked out in$others, which is not the worktree of lane $lane)"
           echo "$b $sha" >> "$keep"; continue
