@@ -142,15 +142,19 @@ Its slow path also observes cancellation and, with a finite memory cap, checks m
 size of its element type. They are counted when the storage is taken into use, and returned when the parser releases
 storage at a point it controls:
 
-- *Counted*: every chunk a slab or arena takes into use for the parse (nodes, child lists, field lists, capture frames,
-  memo entries, typed values and `tarena` chunks), allocations that bypass a slab (lists longer than a quarter of
+- *Counted*: every chunk a slab or arena takes into use for the parse (nodes, child lists, field lists, the capture
+  frames of generated Go, memo entries, typed values and `tarena` chunks), allocations that bypass a slab (lists longer than a quarter of
   a chunk), the memo slot array, first-call bit sets and the hash indexes of long memo chains, the decoded input in
   `CodePoints` (rune array and offset table) and the line table, the strings that actions concatenate and the text
-  copied out of the input, the working stacks (`KidStack`, the trail, the expectation arena, the iterative VM's call
-  stack) by their capacity, a stream's buffers, the records of left recursion and context memoization (growths,
+  copied out of the input, the working stacks (`KidStack`, the trail, the expectation arena, the engine's capture-frame
+  stack, the iterative VM's call stack) by their capacity, a stream's buffers, the records of left recursion and context memoization (growths,
   dependency frames, lookahead records, seed reads, context tables), the skip-run tables, the missing-token state,
   the variable environments a rebind copies, the syntax errors the parse builds, and a Document parse's maps of moved
   nodes and shifts. A map counts the size of its keys and values.
+
+  *Amendment (2026-12-04, owner decision):* the engine keeps capture frames on one stack per parse, to which each
+  call gives back the frames it took when it ends, so they are a working stack counted by its capacity, not chunks
+  taken anew; the frames it reuses are counted once. Generated Go keeps its capture scratch and its count.
 - *Returned*: a stream's commit, for the storage it no longer holds: the variable environments of the elements it
   delivered, the memo slots it prunes, and, with a diagnostic limit, the recovered errors it hands to the diagnostic
   tail. The nodes, lists, copied text and concatenated strings of the delivered elements are returned when the memo
@@ -398,7 +402,7 @@ inside the branch that takes a new chunk or allocates a list too large for one:
   and `NewBranchOrdinary` (256 × 104 bytes); `Nodes(n)`, its pointer slab refill (1,024 × 8 bytes) and its large-list
   path (n × 8); `fields(n)`, its slab refill (256 × 32 bytes) and its large-list path (n × 32); the capture frame slab;
   and the typed match slab of `NewMatch`;
-- the engine (`internal/runtime/state/alloc.go`, `memo.go`, `runtime.go`): the pointer, field and frame slabs and
+- the engine (`internal/runtime/state/alloc.go`, `memo.go`, `runtime.go`): the pointer and field slabs and
   their large-list paths, the expectation arena, and, in `MemoTable.MemBytes`, the memo slot array by its logical
   length and the first-call tables and pages;
 - both: the run of a left-recursive growth and its observed lookaheads, when they grow.
@@ -424,8 +428,8 @@ when the limit is checked, and costs nothing between checks:
 - the typed arenas (`tarena`), from their chunk index, offset and an element count of large allocations, and the
   typed-value chunks (`Chunk[T]`), from an element count that the generated `tslabs` sums in `MemoryBytes`;
 - the decoded input and a stream's buffers by their length, and the working stacks (`KidStack`, the trail, the
-  expectation stacks and arena, the left-recursion and lookahead records, the line table, the iterative VM's call
-  stack) by their capacity;
+  expectation stacks and arena, the engine's capture-frame stack, the left-recursion and lookahead records, the line
+  table, the iterative VM's call stack) by their capacity;
 - the context-memo working state (dependency frames, dependencies, lookahead records, the observation guard, the
   seed-read log, the kept seed results and the list of context tables) by capacity, and the context tables by their
   counters;
