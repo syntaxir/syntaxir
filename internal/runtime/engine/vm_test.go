@@ -66,7 +66,7 @@ func TestBackendsMatchOnStream(t *testing.T) {
 }
 
 // TestIterativeDeepNesting checks that the iterative model uses hardly any host stack even on
-// deeply nested input.
+// deeply nested input, with a nesting limit raised above the default as such input needs.
 func TestIterativeDeepNesting(t *testing.T) {
 	prog := mustCompile(t, `rule main = e $$
 rule e = "(" e ")" / x
@@ -81,14 +81,15 @@ rule x = #operators {
 		strings.Repeat("x^", depth) + "x",
 		strings.Repeat("-", depth) + "x",
 	}
+	opts := ParseOptions{Expectations: true, Backend: BytecodeIterative, Limits: runtime.Limits{Depth: 4 * depth}}
 	prev := debug.SetMaxStack(1 << 20) // too small for the recursive model
 	defer debug.SetMaxStack(prev)
 	for _, in := range inputs {
-		n, err := prog.ParseWith("main", in, ParseOptions{Expectations: true, Backend: BytecodeIterative})
+		n, err := prog.ParseWith("main", in, opts)
 		if err != nil || int(nodes.D(n).End) != len(in) {
 			t.Errorf("input %.10q...: %v", in, err)
 		}
-		if _, err := prog.ParseWith("main", in[:len(in)-1], ParseOptions{Expectations: true, Backend: BytecodeIterative}); err == nil && in[len(in)-1] == ')' {
+		if _, err := prog.ParseWith("main", in[:len(in)-1], opts); err == nil && in[len(in)-1] == ')' {
 			t.Errorf("input %.10q...: expected an error", in)
 		}
 	}

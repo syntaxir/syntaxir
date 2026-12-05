@@ -128,7 +128,7 @@ but they are the same on every run of the same parse.
 ## Bounding the Nesting Depth
 
 `Limits.Depth` bounds the nesting of recursive rule calls. Unlike the other limits it is always on: zero selects
-100,000, or 10,000,000 for the iterative VM (`Iterative`), and a deeper parse fails with a `*runtime.LimitError` of kind
+100,000 on every backend, and a deeper parse fails with a `*runtime.LimitError` of kind
 `runtime.LimitDepth`. It needs no control, so setting it alone keeps the fastest form of the parse:
 
 ```go

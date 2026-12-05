@@ -205,7 +205,7 @@ Unlike the cumulative measures, it is a level: it rises on entry and falls on re
 | `Compute` | cost units | `max(2^20, 1024 · n)`, or the classifier's `c_G · (n + 1) + k` once that default lands | no compute bound |
 | `Memory` | bytes | `Unlimited` | no memory bound |
 | `Input` | position units | `Unlimited` | no input bound |
-| `Depth` | counted entries | the backend's default (100,000; 10,000,000 on the iterative VM; the generated default) | no depth bound, on the iterative VM only; an option error elsewhere ([decision 6](#decisions)) |
+| `Depth` | counted entries | 100,000 on every backend, or the generated default ([decision 13](#decisions)) | no depth bound, on the iterative VM only; an option error elsewhere ([decision 6](#decisions)) |
 
 `Memory` has no finite default because compute already bounds memory for every parse with a budget. A second default
 cap would add a failure mode without adding a guarantee that callers who do not ask for one need. The zero and
@@ -952,6 +952,14 @@ the prototype leaves out, in particular the decoded input, at 8 bytes per input 
     Replacing the whole `Limits` with the last option was rejected because a later option that sets one measure would
     silently reset the others to their defaults. A sentinel that resets a field to its default was rejected as an
     extra value with no use that a fresh option list does not serve.
+13. **`Depth` defaults to 100,000 on every backend.** *(Amendment, 2026-12-05: the iterative VM first defaulted to
+    10,000,000.)* A default bounds what a parse of untrusted input can hold, and on the iterative VM the call stack is
+    heap: each active level keeps its frames and registers, about 1.6 KB per counted call on nested JSON arrays, so
+    10,000,000 levels let a 20 MB input hold about 16 GB before the stop. With one default, a parse with the default
+    limits stops at the same nesting of the same input on every backend. The iterative VM keeps what sets it apart: a
+    larger `Depth` or `Unlimited` when the caller asks, which `Memory` can then bound. Keeping 10,000,000 and shrinking
+    the frames was rejected as the fix: halving them still leaves gigabytes at that depth. A default derived from a
+    memory target was rejected because it would still differ from the other backends and its factor is a guess.
 
 ## Limitations and Open Questions
 

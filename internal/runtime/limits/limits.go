@@ -9,12 +9,10 @@ import (
 	"syntaxir.dev/sxir/pkg/runtime"
 )
 
-// Default limits on call nesting depth. Backends that run recursively use the host stack, so
-// their limit is smaller.
-const (
-	DefaultMaxDepth          = 100_000
-	DefaultMaxDepthIterative = 10_000_000
-)
+// DefaultMaxDepth is the default limit on call nesting depth, the same on every backend, so that a
+// parse with the default limits stops at the same nesting of the same input wherever it runs. The
+// iterative VM, whose call stack is on the heap, takes a larger Depth or Unlimited when one is set.
+const DefaultMaxDepth = 100_000
 
 // MaxInput is the length of the longest input of any parse, in its position unit: the largest
 // int32, so that every position fits an int32. It is the default of the Input limit, and a larger

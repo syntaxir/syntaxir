@@ -66,18 +66,19 @@ reference parser keeps the grammar AST and closures for each rule. All three ins
 
 Recursive grammars (parentheses, nested arrays, nested blocks) use recursive rule calls that nest as deep as the input. The
 reference and recursive bytecode backends use the Go stack for those calls. To keep runaway input from exhausting
-memory, a parse fails with an error once calls of recursive rules nest deeper than a limit: **100,000 by default,
-10,000,000 for the iterative VM**. `Limits.Depth` changes it. A rule is recursive when it is on a cycle of the
+memory, a parse fails with an error once calls of recursive rules nest deeper than a limit: **100,000 by default on
+every backend**. `Limits.Depth` changes it; the iterative VM, whose call stack is on the heap, takes a larger limit or
+`runtime.Unlimited`, which bounds the nesting only by memory. A rule is recursive when it is on a cycle of the
 call graph, directly or through other rules. Only entries of recursive rules count; a rule that is on no cycle,
 such as `main` below or a helper for whitespace, can sit on the stack only a bounded number of times and does not.
 This is the grammar `rule main = nested $$` with `rule nested = "(" nested ")" / "x"` (one counted call per level
 of parentheses, plus the innermost one):
 
-| Input (parentheses around `x`) | Reference | Bytecode | Iterative |
-|:--|:--|:--|:--|
-| 50,000 deep | ok | ok | ok |
-| 200,000 deep | `nesting too deep: more than 100000 nested recursive rule calls` | same error | ok |
-| 1,000,000 deep | same error | same error | ok |
+| Input (parentheses around `x`) | Reference | Bytecode | Iterative | Iterative, `Depth: 2_000_000` |
+|:--|:--|:--|:--|:--|
+| 50,000 deep | ok | ok | ok | ok |
+| 200,000 deep | `nesting too deep: more than 100000 nested recursive rule calls` | same error | same error | ok |
+| 1,000,000 deep | same error | same error | same error | ok |
 
 ```go
 n, err := p.(*vm.Parser).Iterative().Parse(input, runtime.WithLimits(runtime.Limits{Depth: 100}))
@@ -101,6 +102,9 @@ Two things to know:
   `Depth: 1_000_000`, but 1,000,000 levels with `Depth: 2_000_000` on the recursive bytecode backend crashed. If you
   need depth beyond the default, use the iterative VM rather than raising the limit. Only the iterative VM
   accepts `Depth: runtime.Unlimited`; the other backends reject it as an option error.
+- **Raising the limit on the iterative VM costs heap instead.** Each active level keeps its frames and registers, in
+  the order of a kilobyte or two per counted call (about 1.6 KB on nested JSON arrays), so a limit of millions lets an
+  input of a few megabytes hold gigabytes. Pair a raised limit with `Limits.Memory` when the input is untrusted.
 
 Generated parsers have the same default of 100,000. The `MaxDepth` field of `compiler.GoConfig` or `sxir gen -max-depth` sets a
 generated default; generated Go `Limits.Depth` and TypeScript options-aware entry points override it per invocation

@@ -21,8 +21,7 @@ const (
 	Bytecode          = state.Bytecode
 	BytecodeIterative = state.BytecodeIterative
 
-	DefaultMaxDepth          = state.DefaultMaxDepth
-	DefaultMaxDepthIterative = state.DefaultMaxDepthIterative
+	DefaultMaxDepth = state.DefaultMaxDepth
 
 	TraceEnter = state.TraceEnter
 	TraceExit  = state.TraceExit

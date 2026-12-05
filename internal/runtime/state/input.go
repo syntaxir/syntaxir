@@ -81,15 +81,12 @@ func (o ParseOptions) Traced() bool {
 	return o.Trace != nil || len(o.Profiles) > 0
 }
 
-// Default limits on call nesting depth. Backends that run recursively use the host stack, so
-// their limit is smaller.
-const (
-	DefaultMaxDepth          = limits.DefaultMaxDepth
-	DefaultMaxDepthIterative = limits.DefaultMaxDepthIterative
-)
+// DefaultMaxDepth is the default limit on call nesting depth, on every backend
+// (limits.DefaultMaxDepth).
+const DefaultMaxDepth = limits.DefaultMaxDepth
 
 // DepthLimit returns the rule call nesting limit that the options set for backend b: the Depth
-// limit, or the default of b for zero. Unlimited is accepted only by BytecodeIterative, whose call
+// limit, or DefaultMaxDepth for zero. Unlimited is accepted only by BytecodeIterative, whose call
 // stack is on the heap; the other backends nest calls on the goroutine stack, which would
 // overflow first.
 func DepthLimit(o ParseOptions, b Backend) (int, error) {
@@ -100,8 +97,6 @@ func DepthLimit(o ParseOptions, b Backend) (int, error) {
 		return math.MaxInt, nil
 	case d > 0:
 		return int(d), nil
-	case b == BytecodeIterative:
-		return DefaultMaxDepthIterative, nil
 	}
 	return DefaultMaxDepth, nil
 }
