@@ -65,8 +65,9 @@ type Target struct {
 // forms of the passes, so the VM runs the operations that the lowering wrote; it charges what a
 // target that prints the forms charges, since each form keeps the charges of what it replaces:
 //   - Terminals, ClassRuns and ClassTables apply to typed rules only, which the VM does not run.
-//   - GuardedClasses applies to functions without budget controls only; the VM's Node table has
-//     them.
+//   - GuardedClasses: the VM matches the class of a guarded alternative with its own peek and
+//     test, as it does in the functions of Documents and traced parses, where the pass does not
+//     apply.
 //   - InlineLiterals: no instruction compares a literal in place. hasLit charges what matchLit
 //     charges for the match it reads and nothing for a miss, after which matchLit runs.
 var Bytecode = Target{Terminals: false, ClassRuns: false, ClassTables: false, GuardedClasses: false, InlineLiterals: false}

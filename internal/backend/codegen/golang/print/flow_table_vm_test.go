@@ -40,9 +40,9 @@ import (
 // the Go generator prunes the rules that no entry point of the parser reaches, so it lowers no
 // function of such a rule, and it plans a stream body only for the start rule of ParseStream, where
 // the VM, whose one module serves every start rule, plans one for each rule with a #stream
-// repetition. The parser is generated without inline-literals, the one Flow pass of the Go target
-// that applies to the Node table of a Document: the VM's target (flowpass.Bytecode) prints
-// none of the forms.
+// repetition. The parser is generated without the two Flow passes of the Go target that apply to its
+// Node table, whose forms the VM's target (flowpass.Bytecode) does not print: inline-literals, and
+// guarded-classes, which applies to the functions of the ordinary form only.
 func TestFlowTableFollowsGoNodeTable(t *testing.T) {
 	paths, err := filepath.Glob("../../../../../testdata/grammars/*/*.sxir")
 	if err != nil || len(paths) == 0 {
@@ -155,7 +155,7 @@ func goNodeTable(t *testing.T, g *ast.Grammar, document bool) (routes map[int]bo
 			}
 		},
 	}
-	opts := common.GenOptions{Package: "p", Module: "example.com/p", Document: document, LogicalVariant: "event", NoOpt: []string{flowpass.PassInlineLiterals}}
+	opts := common.GenOptions{Package: "p", Module: "example.com/p", Document: document, LogicalVariant: "event", NoOpt: []string{flowpass.PassInlineLiterals, flowpass.PassGuardedClasses}}
 	record := finished("rules", func(m *code.Module, fn *code.Func) {
 		a := flow.AttrsOf(fn)
 		f := loweredFunc{rule: a.Rule, text: code.FuncStringIn(m, fn), flat: !a.Frame}
