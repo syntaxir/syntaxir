@@ -49,10 +49,8 @@ instructions that the mechanism removes on the benchmark workloads.
 
 Evidence records: [178](../logs/178-direct-capture-actions.md).
 
-Source owners: [`Rule.SetAction` and
-`Parser.ActionValue`](../../../internal/runtime/state/eval.go),
-[`Rule.Finish`](../../../internal/runtime/state/runtime.go),
-[`ActionProgram.capturedSlot`](../../../internal/runtime/state/action_run.go).
+Source owners: the engine state package, which sets, finishes and runs the
+actions of rules.
 
 The [comparison policy](../../design/records/024-optimization-mechanism-controls.md)
 distinguishes same-source controls, historical changes and full checkpoints.

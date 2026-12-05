@@ -10,7 +10,7 @@
 
 An action that builds a struct literal sets each field and covers its value,
 so that the struct's range grows over the field. The lowering of the action
-expressions (`vmlower.ActionProgram`), which makes the action programs of the
+expressions in the VM lowering package, which makes the action programs of the
 closure engine and both VMs, already emitted the two as one instruction,
 `TField`, in place of `TSetField` followed by `TCover`. That choice of
 instructions had no control, so its effect could not be compared or bisected

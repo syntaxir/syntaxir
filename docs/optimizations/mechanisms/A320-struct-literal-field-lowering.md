@@ -28,7 +28,7 @@ unchanged; only the number of instructions differs.
 ## Scope
 
 The action programs of the closure engine and both VMs, which the same lowering
-makes (`vmlower.ActionProgram`). The generated parsers print struct literals as
+in the VM lowering package makes. The generated parsers print struct literals as
 code and are not affected.
 
 ## Controls and Measurements
@@ -44,8 +44,8 @@ off on the benchmark workloads.
 
 Evidence records: [179](../logs/179-the-fused-fields-setting.md).
 
-Source owners: [`actionCompiler.emit`](../../../internal/backend/vmlower/action.go),
-[`TField`](../../../internal/runtime/state/action_run.go).
+Source owners: the VM lowering package, which emits the fused instruction, and
+the engine state package, which runs it.
 
 The [comparison policy](../../design/records/024-optimization-mechanism-controls.md)
 distinguishes same-source controls, historical changes and full checkpoints.
