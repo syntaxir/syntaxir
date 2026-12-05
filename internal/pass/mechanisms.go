@@ -50,6 +50,8 @@ var mechanisms = []Mechanism{
 		Scope: "Scopes without captures", Partial: Engines | Generated},
 	{ID: "A280", Title: "Typed Chunk Growth", Page: "A280-typed-chunk-growth.md",
 		Scope: "Typed Go output", Full: On(BackendTypedGo)},
+	{ID: "A300", Title: "Spanless Typed Values", Page: "A300-spanless-typed-values.md",
+		Scope: "Typed Go output", Full: On(BackendTypedGo)},
 	{ID: "A310", Title: "Direct Capture Actions", Page: "A310-direct-capture-actions.md",
 		Scope: "Rule actions that return one of their captures", Full: Engines},
 	{ID: "A320", Title: "Struct-Literal Field Lowering", Page: "A320-struct-literal-field-lowering.md",

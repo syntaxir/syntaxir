@@ -1053,7 +1053,7 @@ func (p *TParser) ActionLength(x any) (any, any) {
 			if int(tshape(n)) == 3 {
 				return any(0), nil
 			}
-			return tnodeWidth(n), nil
+			return p.tnodeWidth(n), nil
 		}
 		return any(len(n.TKids())), nil
 	}

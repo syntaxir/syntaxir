@@ -731,15 +731,15 @@ func main() {
 	typed := got[len(got)-3:]
 	for i, want := range []string{
 		`{"Value":[` +
-			`{"Start":0,"End":9,"Fn":{"Start":0,"End":1,"Text":"f"},"Args":[{"Start":2,"End":3,"Text":"1"},{"Start":4,"End":5,"Text":"x"}],"Span_":{"Start":6,"End":7,"Value":"!"},"N":2,"Opt":{"Start":7,"End":8,"Value":"?"},"Rows":[[]],"Ok":true},` +
-			`{"Start":9,"End":13,"Value":[{"Start":9,"End":10,"Value":"["},{"Start":10,"End":11,"Text":"3"},{"Start":11,"End":12,"Value":"]"},{"Start":12,"End":13,"Value":";"}]},` +
+			`{"Start":0,"End":9,"Fn":{"Start":0,"End":1,"Text":"f"},"Args":[{"Start":2,"End":3,"Text":"1"},{"Start":4,"End":5,"Text":"x"}],"Span_":{"Value":"!","Start":6,"End":7},"N":2,"Opt":{"Value":"?","Start":7,"End":8},"Rows":[[]],"Ok":true},` +
+			`{"Value":[{"Value":"[","Start":9,"End":10},{"Start":10,"End":11,"Text":"3"},{"Value":"]","Start":11,"End":12},{"Value":";","Start":12,"End":13}],"Start":9,"End":13},` +
 			`{"Start":13,"End":15,"Text":"zz"}],"Type":"[]types.Node","Err":"<nil>"}`,
 		`{"Value":[` +
 			`{"Start":0,"End":1,"Text":"f"},` +
 			`{"Start":1,"End":6,"Message":"1:2: syntax error: expected \"[\", [0-9], [a-z]"},` +
 			`{"Start":6,"End":7,"Text":"g"},` +
 			`{"Start":7,"End":10,"Message":"1:8: syntax error: expected \"[\", [0-9], [a-z]"}],"Type":"[]types.Node","Err":"1:2: syntax error: expected \"[\", [0-9], [a-z]\n1:8: syntax error: expected \"[\", [0-9], [a-z]"}`,
-		`{"Value":[{"Start":0,"End":5,"Fn":{"Start":0,"End":1,"Text":"f"},"Args":[{"Start":2,"End":3,"Text":"a"}],"Span_":{"Start":4,"End":4,"Value":""},"N":1,"Opt":null,"Rows":[[]],"Ok":true}],"Type":"[]types.Node","Err":"<nil>"}`,
+		`{"Value":[{"Start":0,"End":5,"Fn":{"Start":0,"End":1,"Text":"f"},"Args":[{"Start":2,"End":3,"Text":"a"}],"Span_":{"Value":"","Start":4,"End":4},"N":1,"Opt":null,"Rows":[[]],"Ok":true}],"Type":"[]types.Node","Err":"<nil>"}`,
 	} {
 		var b strings.Builder
 		enc := json.NewEncoder(&b)

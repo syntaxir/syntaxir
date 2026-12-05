@@ -34,6 +34,7 @@ const (
 	frameBytes     = uint64(unsafe.Sizeof(CaptureFrame{}))
 	memoEntryBytes = uint64(unsafe.Sizeof(memoEntry{}))
 	matchBytes     = uint64(unsafe.Sizeof(TMatch{}))
+	matchVBytes    = uint64(unsafe.Sizeof(TMatchV{}))
 	sdepBytes      = uint64(unsafe.Sizeof(sdep{}))
 	growKeyBytes   = uint64(unsafe.Sizeof(growKey{}))
 	runStepBytes   = uint64(unsafe.Sizeof(runStep{}))

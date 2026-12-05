@@ -1,4 +1,4 @@
-protocol 43
+protocol 44
 const BaseString untyped int = 0
 const ExpFar ExpID = 536870912
 const IdAny ExpID = 0
@@ -87,8 +87,11 @@ func TDeref[T any](*T) any
 func TFreshNode(any) any
 func TKid([]any, int) any
 func TListOf([]any) any
+func TMatchAsV[N any](*TMatchV) *N
 func TMatchAs[N any](*TMatch) *N
+func TMatchView[N any](*TMatch) *N
 func TMoveError[E any](*TMove, *E) *E
+func TMoveMatchV[N any](*TMove, *N) *N
 func TMoveMatch[N any](*TMove, *N) *N
 func TMoveMissing[M any](*TMove, *M) *M
 func TParseResolved[T any](*TRule, string, parseOptions, any, func(any) T) (T, error)
@@ -98,11 +101,15 @@ func TPub(*TPubHooks, any) any
 func TPubError(any) *TErrorValue
 func TPubIn(*TPubHooks, any, any) any
 func TPubMatch(any) *TNode[string]
+func TPubMatchV(any) *TValue[string]
 func TPubMissing(any) *TMissingValue
 func TPubNode(*TPubHooks, any) *TNode[any]
 func TPubNodeIn(*TPubHooks, any, any) *TNode[any]
+func TPubNodeV(*TPubHooks, any) *TValue[any]
+func TPubNodeVIn(*TPubHooks, any, any) *TValue[any]
 func TRegisterNodeType(string, func(any, TVal) any) uint16
 func TSetNodeType(any, uint16) any
+func TView[T any](*TNode[T]) *TValue[T]
 func TraceRule(*Rule) *Rule
 func TraceRules([]*Rule) []*Rule
 func TraceTRules([]*TRule) []*TRule
@@ -301,6 +308,15 @@ method (*TMatch) TName() string
 method (*TMatch) TSetFresh(bool)
 method (*TMatch) TStruct() bool
 method (*TMatch) TText() (string, bool)
+method (*TMatchV) TField(string) (any, bool)
+method (*TMatchV) TFresh() bool
+method (*TMatchV) TKids() []any
+method (*TMatchV) TName() string
+method (*TMatchV) TSetFresh(bool)
+method (*TMatchV) TSetSpan(int, int)
+method (*TMatchV) TSpan() (int, int)
+method (*TMatchV) TStruct() bool
+method (*TMatchV) TText() (string, bool)
 method (*TMissing) TField(string) (any, bool)
 method (*TMissing) TFresh() bool
 method (*TMissing) TKids() []any
@@ -366,6 +382,8 @@ method (*TParser) MatchLiteralOrdinary([]rune, string, ExpID, bool) (any, bool)
 method (*TParser) NewFrame(int) *TCaptureFrame
 method (*TParser) NewMatch(int, int, string, bool) *TMatch
 method (*TParser) NewMatchOrdinary(int, int, string, bool) *TMatch
+method (*TParser) NewMatchOrdinaryV(int, int, string, bool) *TMatchV
+method (*TParser) NewMatchV(int, int, string, bool) *TMatchV
 method (*TParser) NewNode(string, int, int, []any) *TSeq
 method (*TParser) NewNodeOrdinary(string, int, int, []any) *TSeq
 method (*TParser) NewVals(int) []any
@@ -483,21 +501,23 @@ type TCaptureFrame struct{Vals []any}
 type TError struct{TErrorValue}
 type TErrorValue struct{syntaxir.dev/sxir/pkg/runtime/input.Span; Message string}
 type TMatch struct{TNode[string]; Nt uint16}
+type TMatchV struct{TValue[string]; Nt uint16}
 type TMissing struct{TMissingValue}
 type TMissingValue struct{syntaxir.dev/sxir/pkg/runtime/input.Span; Expected string; Message string}
 type TMove struct{Shift int}
 type TMover interface{TMoveForget(); TMoveStruct(*TMove, TVal) TVal}
-type TNode[T any] struct{syntaxir.dev/sxir/pkg/runtime/input.Span; Value T}
+type TNode[T any] struct{Value T; syntaxir.dev/sxir/pkg/runtime/input.Span}
 type TOperand struct{V any; Str string; IsStr bool}
 type TOperatorsRule struct{Skip tmatcher; Operands []*TOperatorsRuleLine; Prefix []*TOperatorsRuleOp; Led []*TOperatorsRuleOp}
 type TOperatorsRuleLine struct{Scope []string; FreshFrame bool; Span bool; OpUnused bool; M tmatcher; Action func(*TActCtx) (any, any); Value Shaper}
 type TOperatorsRuleOp struct{Id int; Kind string; Assoc string; Level int; Line *TOperatorsRuleLine}
 type TParser struct{*Parser; Ext any; Where string; Frame *TCaptureFrame; Trail []tundo; Created []TVal; KidStack []any; TypedDocument *typedDocumentState}
-type TPubHooks struct{Match func(*TNode[string]) any; Error func(*TErrorValue) any; Missing func(*TMissingValue) any; Node func(*TNode[any]) any; Back func(any) any}
+type TPubHooks struct{Match func(*TNode[string]) any; MatchV func(*TValue[string]) any; NodeV func(*TValue[any]) any; Ranged bool; Error func(*TErrorValue) any; Missing func(*TMissingValue) any; Node func(*TNode[any]) any; Back func(any) any}
 type TRule struct{*Rule; Body func(*TParser, int) (any, bool); Action func(*TActCtx) (any, any); OperatorsRule *TOperatorsRule; Entry func(*TParser) (any, bool); Nt uint16; OpNt uint16}
 type TRunState = RunStateOf[any]
 type TSeq struct{syntaxir.dev/sxir/pkg/runtime/input.Span; Typ string; Kids []any}
 type TVal interface{TField(string) (any, bool); TFresh() bool; TKids() []any; TName() string; TSetFresh(bool); TSetSpan(int, int); TSpan() (int, int); TStruct() bool; TText() (string, bool)}
+type TValue[T any] struct{Value T}
 type TerminalProgram struct{Code []uint16; Classes []*Class; Literals []TerminalText}
 type TerminalText struct{Runes []rune; Text string}
 type TypedDocumentCloneBase struct{Control *BudgetControl; Values map[any]any; Slices map[DocumentSliceKey]any; Tasks []TypedDocumentCloneTask}

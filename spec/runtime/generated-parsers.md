@@ -217,9 +217,9 @@ The mapping of types is:
 | Grammar type | Go type |
 |:--|:--|
 | `int`, `string`, `bool` | The same |
-| Struct type `T` | `*T` with the same fields and an embedded `Span`, which is `input.Span{Start, End int}` of package `runtime/input`: the range [Start, End) of the input in the parse's position unit |
-| `node[T]` | `*TNode[T']`, with `Span` and `Value` of the Go type `T'` of `T`: `*TNode[string]` for a string node, whose `Value` is the text, and `*TNode[any]` for `node[_]` |
-| Named node type `N = node[T]` | `*N`, a struct type `N` that embeds `TNode[T']`, with `T'` the Go type of `T`, so that its `Span` and `Value` are those of the node; `TNode[any]` for `node[_]` |
+| Struct type `T` | `*T` with the same fields and an embedded `Span`, which is `input.Span{Start, End int}` of package `runtime/input`: the range [Start, End) of the input in the parse's position unit (none without positions: see [Values Without Spans](#values-without-spans)) |
+| `node[T]` | `*TNode[T']`, with `Span` (not without positions) and `Value` of the Go type `T'` of `T`: `*TNode[string]` for a string node, whose `Value` is the text, and `*TNode[any]` for `node[_]` |
+| Named node type `N = node[T]` | `*N`, a struct type `N` that embeds `TNode[T']`, with `T'` the Go type of `T`, so that its `Span` (not without positions) and `Value` are those of the node; `TNode[any]` for `node[_]` |
 | Tuple `(A, B, ...)` | `TupleN[A', B', ...]` with the fields `E0`, `E1`, ...; `Unit` for `()` |
 | `error` (from `#recover`) | `*Error`, a type of the types package with `Span` and `Message`; in a grammar with `#missing`, `ErrorValue` |
 | `missing` (from `#missing`) | `*Missing`, a type of the types package with `Span`, `Expected` and `Message` |
@@ -232,7 +232,7 @@ The mapping of types is:
 | `_`, joins with basic members, with unnamed node members of one kind, or with members of different shapes, a value that closes a cycle of rules | `any`, holding the converted value |
 | Alias `Alias ~ T` | A Go alias to the value type of `T` |
 
-- `TNode[T]` is `struct { Span; Value T }`; `TupleN` is `struct { E0 E0; ...; En En }`
+- `TNode[T]` is `struct { Value T; Span }` (`struct { Value T }`, the library's `TValue`, without positions); `TupleN` is `struct { E0 E0; ...; En En }`
   and `Unit` is `struct{}`. A missing element of a tuple is `nil`. A list node's `Value` is a slice.
 - A struct field that the constructor did not set holds the zero value of its Go type: `nil` for a
   pointer, a slice or an interface, `0`, `""` or `false` for a scalar, and for a tuple the tuple of
@@ -263,6 +263,35 @@ The mapping of types is:
 - A generator MAY build typed values directly instead of converting the tree
   that `Parse` returns when every value has a Go type of its own; the result is the
   same either way.
+
+### Values Without Spans
+
+A parser is generated with positions in its typed values by default. The generation option `spanless-values`
+(a registered optimization that changes the output; see [Optimization Settings](optimization-settings.md)) generates
+the typed values of the parser without them, as one choice for the whole parser and not for single types, for the use
+of a parser that reads only values (configuration, data extraction):
+
+- A struct type `T` has the same fields and no `Span`; `*T` carries no range.
+- `TNode[T']` is `struct { Value T' }`, and so is every node type that embeds it: a node has no range.
+- `*Error` and `*Missing` keep their `Span`: a position is what they are for.
+- A struct field named `Start`, `End`, `Range` or `Span` is renamed as it is with positions, so that the same grammar has
+  the same field names with and without them.
+- The grammar is the same language with the same values and errors. Actions run as they do with positions, and `len` and
+  `text` give the same results; what a value of a struct or a node type holds is the same except the range. A position
+  that a user needs is stated in the grammar, as an ordinary field: `Pos int` with the action `$x.Start`, which an action
+  reads from a tuple node, a list node or a recovered value as it does with positions.
+- The option changes the generated types and so the API of the parser; it has no effect on `Parse`, `Recognize` or the
+  Node tree, which keep their ranges, nor on the errors and their positions.
+- Every grammar generates with the option, and its actions read ranges as they do with positions: `.Start` and `.End`
+  of a node, whether a string node, a tuple node or a list node, give the range that the input gave it. A parser whose
+  actions may read the range of a node (`.Start` or `.End` of one, or `text` of a tuple or list node) keeps it while
+  the parse runs, also for a node that an action reads back from a field of a value, and leaves it out of the values
+  it returns; one whose actions never do builds string nodes without a range. The value is the same either way.
+- A parser generated with the option and one without it share one library, so a program may hold both.
+- The `TNode` of the types package has the layout of `struct { Value T; Span }` with positions and of
+  `struct { Value T }` without them. The `Value` comes first, so the field order of `TNode` is `Value`, `Span`.
+- A typed `Document` returns span-free values the same way: reuse and edits do not depend on positions in the values.
+
 
 Typed TypeScript output (`-types`) exports an interface for every struct
 and alias and the functions `parseValue` and `parseValueWithOptions`, which parse the

@@ -31,12 +31,26 @@ import (
 //
 // TNode is for generated parsers; not a stable API.
 type TNode[T any] struct {
-	sxirinput.Span
 	Value T
+	sxirinput.Span
 }
 
 func (n *TNode[T]) TSpan() (int, int)       { return n.Start, n.End }
 func (n *TNode[T]) TSetSpan(start, end int) { n.Start, n.End = start, end }
+
+// TValue is a TNode without its range: the nodes of a parser generated with spanless-values. Its
+// Value comes first, as TNode's does, so that a *TNode[T] seen as a *TValue[T] (TView) is the node of
+// the same value without the range that its cell keeps.
+//
+// TValue is for generated parsers; not a stable API.
+type TValue[T any] struct {
+	Value T
+}
+
+// TView returns the node n without its range, which is n's own first field.
+//
+// TView is for generated parsers; not a stable API.
+func TView[T any](n *TNode[T]) *TValue[T] { return (*TValue[T])(unsafe.Pointer(n)) }
 
 // TErrorValue is the data of the input that error recovery (#recover) skipped: its range and the
 // message. The types package of a parser declares the type of the same fields that users see
@@ -74,6 +88,16 @@ func (m *TMissingValue) TSetSpan(start, end int) { m.Start, m.End = start, end }
 // TMatch is for generated parsers; not a stable API.
 type TMatch struct {
 	TNode[string]
+	fresh bool
+	Nt    uint16
+}
+
+// TMatchV is TMatch without a range: the string node of a parser whose values have none and whose
+// actions never read the range of a string node (spanless-values). Its range reads as empty.
+//
+// TMatchV is for generated parsers; not a stable API.
+type TMatchV struct {
+	TValue[string]
 	fresh bool
 	Nt    uint16
 }
@@ -165,6 +189,11 @@ func TPubIn(h *TPubHooks, a any, v any) any {
 			return tnodeTypeOf(x.Nt).pub(a, x)
 		}
 		return h.Match(&x.TNode)
+	case *TMatchV:
+		if x.Nt != 0 {
+			return tnodeTypeOf(x.Nt).pub(a, x)
+		}
+		return h.MatchV(&x.TValue)
 	case *TError:
 		return h.Error(&x.TErrorValue)
 	case *TMissing:
@@ -187,7 +216,13 @@ func TPubIn(h *TPubHooks, a any, v any) any {
 //
 // TPubHooks is for generated parsers; not a stable API.
 type TPubHooks struct {
-	Match   func(*TNode[string]) any
+	Match  func(*TNode[string]) any
+	MatchV func(*TValue[string]) any // a parser without ranges: Match is not called
+	NodeV  func(*TValue[any]) any    // a parser without ranges: Node is not called
+	// Ranged is set for a parser without ranges in its values whose actions may read the range of a node: every
+	// node that it hands out is the TView of a TNode (a cell, or a TNode[any] made for the value), so that TBack
+	// can return the node with the range that its cell keeps.
+	Ranged  bool
 	Error   func(*TErrorValue) any
 	Missing func(*TMissingValue) any
 	Node    func(*TNode[any]) any
@@ -201,7 +236,13 @@ func tpubElems(h *TPubHooks, a any, x *TSeq) any {
 	if x.Typ == TypeTupleValue || x.Typ == TypeListValue {
 		return elems
 	}
-	return h.Node(&TNode[any]{x.Span, elems})
+	if h.NodeV != nil {
+		if h.Ranged {
+			return h.NodeV(TView(&TNode[any]{elems, x.Span}))
+		}
+		return h.NodeV(&TValue[any]{elems})
+	}
+	return h.Node(&TNode[any]{elems, x.Span})
 }
 
 // tpubKids returns the public forms of the elements of x.
@@ -225,10 +266,42 @@ func TPubNode(h *TPubHooks, v any) *TNode[any] { return TPubNodeIn(h, nil, v) }
 func TPubNodeIn(h *TPubHooks, a any, v any) *TNode[any] {
 	switch x := v.(type) {
 	case *TMatch:
-		return &TNode[any]{x.Span, x.Value}
+		return &TNode[any]{x.Value, x.Span}
+	case *TMatchV:
+		return &TNode[any]{Value: x.Value}
 	case *TSeq:
 		if x.Typ != TypeTupleValue && x.Typ != TypeListValue {
-			return &TNode[any]{x.Span, tpubKids(h, a, x)}
+			return &TNode[any]{tpubKids(h, a, x), x.Span}
+		}
+	}
+	return nil
+}
+
+// TPubNodeV is TPubNode for a parser without ranges: the node has none.
+//
+// TPubNodeV is for generated parsers; not a stable API.
+func TPubNodeV(h *TPubHooks, v any) *TValue[any] { return TPubNodeVIn(h, nil, v) }
+
+// TPubNodeVIn is TPubNodeV with the chunks a (see TPubIn).
+//
+// TPubNodeVIn is for generated parsers; not a stable API.
+func TPubNodeVIn(h *TPubHooks, a any, v any) *TValue[any] {
+	// node returns the node of value with the range sp as a node without it: the view of a TNode[any] that
+	// keeps the range, in a parser whose actions may read the range of a node (TPubHooks.Ranged).
+	node := func(value any, sp sxirinput.Span) *TValue[any] {
+		if h.Ranged {
+			return TView(&TNode[any]{value, sp})
+		}
+		return &TValue[any]{value}
+	}
+	switch x := v.(type) {
+	case *TMatch:
+		return node(x.Value, x.Span)
+	case *TMatchV:
+		return node(x.Value, sxirinput.Span{})
+	case *TSeq:
+		if x.Typ != TypeTupleValue && x.Typ != TypeListValue {
+			return node(tpubKids(h, a, x), x.Span)
 		}
 	}
 	return nil
@@ -246,10 +319,40 @@ func TMatchAs[N any](x *TMatch) *N {
 	return (*N)(unsafe.Pointer(&x.TNode))
 }
 
+// TMatchAsV is TMatchAs for the string node of a parser without ranges: N has the layout of
+// TValue[string].
+//
+// TMatchAsV is for generated parsers; not a stable API.
+func TMatchAsV[N any](x *TMatchV) *N {
+	return (*N)(unsafe.Pointer(&x.TValue))
+}
+
+// TMatchView is TMatchAs for a parser whose values have no ranges but whose actions read the range of a
+// string node: the cell is a TMatch, and N, which has the layout of TValue[string], is the view of its
+// node without the range (TView).
+//
+// TMatchView is for generated parsers; not a stable API.
+func TMatchView[N any](x *TMatch) *N {
+	return (*N)(unsafe.Pointer(&x.TNode))
+}
+
 // TPubMatch is for generated parsers; not a stable API.
 func TPubMatch(v any) *TNode[string] {
 	if x, ok := v.(*TMatch); ok {
 		return &x.TNode
+	}
+	return nil
+}
+
+// TPubMatchV is TPubMatch for a parser without ranges.
+//
+// TPubMatchV is for generated parsers; not a stable API.
+func TPubMatchV(v any) *TValue[string] {
+	switch x := v.(type) {
+	case *TMatchV:
+		return &x.TValue
+	case *TMatch:
+		return TView(&x.TNode)
 	}
 	return nil
 }
@@ -304,12 +407,26 @@ func (m *TMatch) TField(string) (any, bool) { return nil, true }
 func (m *TMatch) TStruct() bool             { return false }
 func (m *TMatch) TFresh() bool              { return m.fresh }
 func (m *TMatch) TSetFresh(f bool)          { m.fresh = f }
-func (e *TError) TName() string             { return "error" }
-func (e *TError) TText() (string, bool)     { return e.Message, true }
-func (e *TError) TKids() []any              { return nil }
-func (e *TError) TStruct() bool             { return false }
-func (e *TError) TFresh() bool              { return e.fresh }
-func (e *TError) TSetFresh(f bool)          { e.fresh = f }
+func (m *TMatchV) TName() string {
+	if m.Nt != 0 {
+		return tnodeTypeOf(m.Nt).name
+	}
+	return "string"
+}
+func (m *TMatchV) TText() (string, bool)     { return m.Value, true }
+func (m *TMatchV) TKids() []any              { return nil }
+func (m *TMatchV) TField(string) (any, bool) { return nil, true }
+func (m *TMatchV) TStruct() bool             { return false }
+func (m *TMatchV) TFresh() bool              { return m.fresh }
+func (m *TMatchV) TSetFresh(f bool)          { m.fresh = f }
+func (m *TMatchV) TSpan() (int, int)         { return 0, 0 }
+func (m *TMatchV) TSetSpan(int, int)         {}
+func (e *TError) TName() string              { return "error" }
+func (e *TError) TText() (string, bool)      { return e.Message, true }
+func (e *TError) TKids() []any               { return nil }
+func (e *TError) TStruct() bool              { return false }
+func (e *TError) TFresh() bool               { return e.fresh }
+func (e *TError) TSetFresh(f bool)           { e.fresh = f }
 func (e *TError) TField(name string) (any, bool) {
 	if name == "message" {
 		return e.Message, true
@@ -660,6 +777,15 @@ func TBack(h *TPubHooks, v any) any {
 			return nil
 		}
 		return &TMatch{TNode: *x}
+	case *TValue[string]:
+		if x == nil {
+			return nil
+		}
+		if h.Ranged {
+			// The node is the view of a cell that keeps its range (TPubHooks.Ranged).
+			return &TMatch{TNode: *(*TNode[string])(unsafe.Pointer(x))}
+		}
+		return &TMatchV{TValue: *x}
 	case *TErrorValue:
 		if x == nil {
 			return nil
@@ -670,13 +796,27 @@ func TBack(h *TPubHooks, v any) any {
 			return nil
 		}
 		return &TMissing{TMissingValue: *x}
+	case *TValue[any]:
+		if x == nil {
+			return nil
+		}
+		if h.Ranged {
+			return TBack(h, (*TNode[any])(unsafe.Pointer(x)))
+		}
+		switch y := x.Value.(type) {
+		case string:
+			return &TMatchV{TValue: TValue[string]{y}}
+		case []any:
+			return &TSeq{Typ: "tuple", Kids: tbackAll(h, y)}
+		}
+		return nil
 	case *TNode[any]:
 		if x == nil {
 			return nil
 		}
 		switch y := x.Value.(type) {
 		case string:
-			return &TMatch{TNode: TNode[string]{x.Span, y}}
+			return &TMatch{TNode: TNode[string]{y, x.Span}}
 		case []any:
 			return &TSeq{Span: x.Span, Typ: "tuple", Kids: tbackAll(h, y)}
 		}
@@ -952,7 +1092,8 @@ type TParser struct {
 	ac         TActCtx
 	saved      []any
 	matches    []TMatch // returned in values, so not kept for the next parse
-	matchTotal int      // the cells of the match chunks of the parse (chunkRatio)
+	matchesV   []TMatchV
+	matchTotal int // the cells of the match chunks of the parse (chunkRatio)
 	// Scratch memory, kept for the next parse (recycle).
 	nodes     tarena[TSeq]
 	vals      tarena[any]
@@ -1071,6 +1212,20 @@ func (p *TParser) NewMatch(start, end int, text string, fresh bool) *TMatch {
 	return m
 }
 
+// NewMatchV is NewMatch for a parser whose values have no ranges.
+func (p *TParser) NewMatchV(start, end int, text string, fresh bool) *TMatchV {
+	if len(p.matchesV) == 0 {
+		n := max(nodeChunk, p.matchTotal/chunkRatio&^p.g.FixedMatchChunks)
+		p.matchTotal += n
+		p.matchesV = make([]TMatchV, n)
+		p.memUsed += uint64(n) * matchVBytes
+	}
+	m := &p.matchesV[0]
+	p.matchesV = p.matchesV[1:]
+	*m = TMatchV{TValue: TValue[string]{text}, fresh: fresh}
+	return m
+}
+
 func (p *TParser) NewNodeOrdinary(typ string, start, end int, kids []any) *TSeq {
 	n := p.nodes.one()
 	*n = TSeq{Span: sxirinput.Span{Start: start, End: end}, Typ: typ, Kids: kids, fresh: true}
@@ -1086,6 +1241,11 @@ func (p *TParser) NewMatchOrdinary(start, end int, text string, fresh bool) *TMa
 	p.matches = p.matches[1:]
 	*m = TMatch{TNode: TNode[string]{Span: sxirinput.Span{Start: start, End: end}, Value: text}, fresh: fresh}
 	return m
+}
+
+// NewMatchOrdinaryV is NewMatchOrdinary for a parser whose values have no ranges.
+func (p *TParser) NewMatchOrdinaryV(start, end int, text string, fresh bool) *TMatchV {
+	return p.NewMatchV(start, end, text, fresh)
 }
 
 // NewVals returns a value list of length and capacity n.
@@ -1597,6 +1757,10 @@ func TFreshNode(v any) any {
 		if x.fresh {
 			return x
 		}
+	case *TMatchV:
+		if x.fresh {
+			return x
+		}
 	case *TSeq:
 		if x.fresh && (x.Typ == "tuple" || x.Typ == "list") {
 			return x
@@ -1615,6 +1779,9 @@ func (p *TParser) TConvertResultOwned(r *TRule, v, body any) any {
 		case *TMatch:
 			x.Nt = r.Nt
 			return x
+		case *TMatchV:
+			x.Nt = r.Nt
+			return x
 		case *TSeq:
 			x.nt = r.Nt
 			return x
@@ -1627,6 +1794,8 @@ func (p *TParser) TConvertResultOwned(r *TRule, v, body any) any {
 func tnamed(n TVal) bool {
 	switch x := n.(type) {
 	case *TMatch:
+		return x.Nt != 0
+	case *TMatchV:
 		return x.Nt != 0
 	case *TSeq:
 		return x.nt != 0
@@ -1649,7 +1818,7 @@ func (p *TParser) tconvert(nt uint16, v any) (any, bool) {
 // tuple or list node, of a named node type or not.
 func tnodeHasBase(n TVal) bool {
 	switch x := n.(type) {
-	case *TMatch:
+	case *TMatch, *TMatchV:
 		return true
 	case *TSeq:
 		return x.Typ == "tuple" || x.Typ == "list"
@@ -1661,11 +1830,17 @@ func tnodeHasBase(n TVal) bool {
 // node, as a node of the named node type nt: a copy of n with the same range and content, or n
 // itself if it already has the type.
 func (p *TParser) tretype(n TVal, nt uint16) any {
-	if x, ok := n.(*TMatch); ok {
+	switch x := n.(type) {
+	case *TMatch:
 		if x.Nt == nt {
 			return x
 		}
 		return &TMatch{TNode: x.TNode, Nt: nt}
+	case *TMatchV:
+		if x.Nt == nt {
+			return x
+		}
+		return &TMatchV{TValue: x.TValue, Nt: nt}
 	}
 	x := n.(*TSeq)
 	if x.nt == nt {
@@ -1697,6 +1872,8 @@ func (p *TParser) TConvertResult(r *TRule, v any) any {
 func TSetNodeType(v any, nt uint16) any {
 	switch x := v.(type) {
 	case *TMatch:
+		x.Nt = nt
+	case *TMatchV:
 		x.Nt = nt
 	case *TSeq:
 		x.nt = nt

@@ -59,6 +59,7 @@ func tv1(a *tslabs, v any) *types.TNode[types.Tuple2[*types.TNode[[]*types.TNode
 			return nil
 		}
 		s, e := x.TSpan()
+		_, _ = s, e
 		text, _ := x.TText()
 		_ = text
 		out := &types.TNode[types.Tuple2[*types.TNode[[]*types.TNode[types.Tuple1[*types.TNode[string]]]], *types.TNode[types.Tuple2[*types.TNode[string], *types.TNode[[]*types.TNode[types.Tuple1[*types.TNode[string]]]]]]]]{Span: sxirinput.Span{Start: s, End: e}}
@@ -97,6 +98,7 @@ func tv3(a *tslabs, v any) *types.TNode[[]*types.TNode[types.Tuple1[*types.TNode
 			return nil
 		}
 		s, e := x.TSpan()
+		_, _ = s, e
 		text, _ := x.TText()
 		_ = text
 		out := &types.TNode[[]*types.TNode[types.Tuple1[*types.TNode[string]]]]{Span: sxirinput.Span{Start: s, End: e}}
@@ -123,6 +125,7 @@ func tv4(a *tslabs, v any) *types.TNode[types.Tuple2[*types.TNode[string], *type
 			return nil
 		}
 		s, e := x.TSpan()
+		_, _ = s, e
 		text, _ := x.TText()
 		_ = text
 		out := &types.TNode[types.Tuple2[*types.TNode[string], *types.TNode[[]*types.TNode[types.Tuple1[*types.TNode[string]]]]]]{Span: sxirinput.Span{Start: s, End: e}}
@@ -183,6 +186,7 @@ func tv7(a *tslabs, v any) *types.TNode[types.Tuple1[*types.TNode[string]]] {
 			return nil
 		}
 		s, e := x.TSpan()
+		_, _ = s, e
 		text, _ := x.TText()
 		_ = text
 		out := &types.TNode[types.Tuple1[*types.TNode[string]]]{Span: sxirinput.Span{Start: s, End: e}}
@@ -1136,6 +1140,6 @@ func s13(p *rt.TParser) (any, bool) {
 	return v, true
 }
 
-const _ = types.SXIRSchema_8ed7e2c96bc03587
+const _ = types.SXIRSchema_5ab17af1a12656fc
 
-const _ = rt.Protocol43
+const _ = rt.Protocol44

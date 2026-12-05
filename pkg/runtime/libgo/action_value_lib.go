@@ -1,6 +1,9 @@
 package libgo
 
 import (
+	"unicode/utf8"
+
+	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
 	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
 	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
@@ -103,7 +106,16 @@ func tnodeHasText(n TVal) bool {
 }
 
 // tnodeWidth is the operation node.width in the typed library.
-func tnodeWidth(n TVal) any {
+//
+// A string node of a parser without ranges (TMatchV) has none: its width is that of its text, which is
+// the input it covers, in the position unit, and counts nothing, as the width of a range does not.
+func (p *TParser) tnodeWidth(n TVal) any {
+	if m, ok := n.(*TMatchV); ok {
+		if p.unit == sxirinput.Bytes {
+			return len(m.Value)
+		}
+		return utf8.RuneCountInString(m.Value)
+	}
 	start, end := n.TSpan()
 	return end - start
 }

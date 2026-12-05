@@ -11,6 +11,7 @@ const (
 	TypedListSlabs       = "typed-list-slabs"
 	TypedOutputBootstrap = "typed-output-bootstrap"
 	TypedChunkGrowth     = "typed-chunk-growth"
+	SpanlessValues       = "spanless-values"
 )
 
 // TypedDirectRules is the parameter of the decision of a Go parser (Target.Decide), which the split
@@ -66,6 +67,10 @@ func init() {
 			Tradeoff:  "The range of the match kept in two integer variables and read as text by the action, against the string node that the called rule builds for each match",
 			Mechanism: "M200", Record: 173, Backends: pass.On(pass.BackendTypedGo),
 			Witnesses: []string{"text captures"}},
+		pass.Flag{Name: SpanlessValues, Kind: pass.KindPrinter, Default: 0, ChangesOutput: true, Doc: "return typed values without input ranges: no Span on structs and no range on nodes; Error and Missing keep theirs (typed Go)",
+			Tradeoff:  "Smaller retained and allocated typed output (16 bytes less per struct and per node) against an API without positions: a position must be stated in the grammar",
+			Mechanism: "A300", Record: 177, Backends: pass.On(pass.BackendTypedGo),
+			Witnesses: []string{"guards"}},
 		pass.Flag{Name: print.DirectReads, Kind: pass.KindPrinter, Default: 1, Doc: "read the next character of a code-point input in place, with the library's read as the fallback (Go)",
 			Tradeoff:  "A read inlined into the body against a call of the library's read: faster parsing, a larger binary",
 			Mechanism: "M080", Record: 152, Backends: pass.GeneratedGo,

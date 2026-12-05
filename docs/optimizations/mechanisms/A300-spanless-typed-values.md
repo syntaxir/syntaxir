@@ -1,0 +1,41 @@
+<!-- generated:facts -->
+# A300: Spanless Typed Values
+
+- **Classification**: optimization ([design record 080](../../design/records/080-optimization-management.md))
+- **Path scope**: Typed Go output
+- **Every parser of**: typed Go
+
+| Control | Kind | Default | Profiles | State | Backends | Record |
+|:--|:--|:--|:--|:--|:--|:--|
+| `spanless-values` | setting (printer) | off | speed off, memory off, size off | opt-in | typed Go | [177](../logs/177-spanless-typed-values.md) |
+<!-- /generated:facts -->
+
+The typed values a parser returns carry no input range on their nodes and structs. The parser keeps a range only
+where an action can read one, so the string nodes it builds are half the size and the result retains less memory.
+
+## Mechanism and Invariants
+
+The library has the string cells `TMatch` (with its range) and `TMatchV` (without) and the nodes `TNode` and
+`TValue`, which is `TNode` without its range and a layout prefix of it. A parser generated with the setting calls
+the constructors of `TMatchV` in each rule whose nodes no action can reach a range read with (`common.RangeDemand`), and the types package declares its
+`TNode` as `TValue`. Invariants: the values returned equal those of the parser without the setting with the ranges
+erased, for every grammar; `Error` and `Missing` keep their `Span`; every node that a parser with `Ranged` hooks hands
+out is the view of a node that keeps its range.
+
+## Scope
+
+Typed Go output, direct and converting, batch and Document. The Node tree, the recognizer and TypeScript are
+unchanged.
+
+## Controls and Measurements
+
+Off (the default) generates the ordinary parser. The generator test `TestSpanlessValues` builds the parsers of
+several grammars with and without it, with the Node conversion, and compares their values and Documents under random
+edits with the ranges erased; [record 177](../logs/177-spanless-typed-values.md) has the bytes.
+
+## Evidence and Implementation
+
+`pkg/runtime/libgo/typed.go` (cells, nodes, hooks), `internal/backend/codegen/golang/print` (the demand analysis in
+`types.go`, the declarations, constructors and converters).
+
+[Optimization Catalog](../README.md)
