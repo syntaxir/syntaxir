@@ -132,6 +132,7 @@ var layout = []place{
 	{pkg: "internal/driver/tooling", target: "internal/driver/tooling"},
 
 	// Analysis and the grammar LSP.
+	{pkg: "internal/analysis/commitsites", target: "internal/analysis/commitsites"},
 	{pkg: "internal/analysis/complexity", target: "internal/analysis/complexity"},
 	{pkg: "internal/analysis/lint", target: "internal/analysis/lint"},
 	// The base protocol (JSON-RPC framing) and the LSP message types; sxirls keeps the server.
