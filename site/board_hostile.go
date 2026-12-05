@@ -129,13 +129,23 @@ type lossRow struct {
 func (v *boardView) hostile() *hostileView {
 	b := v.Version.Board
 	h := b.Hostile
-	hv := &hostileView{
-		Caps:    capsView{Wall: fmtDuration(float64(h.Caps.WallNs)), Memory: fmtBytes(float64(h.Caps.MemoryBytes)), Input: inputSize(h.Caps.InputBytes)},
-		Columns: v.Entrants.List,
-	}
 	cells := map[[2]string]board.Cell{}
+	onPage := map[string]bool{}
 	for _, c := range h.Cells {
 		cells[[2]string{c.Case, c.Entrant}] = c
+		onPage[c.Entrant] = true
+	}
+	// The page's entrants are those of its cells, in the board's order: an entrant of the
+	// leaderboard alone, such as a reference parser of one grammar, has no column here.
+	var columns []*entrantView
+	for _, e := range v.Entrants.List {
+		if onPage[e.ID] {
+			columns = append(columns, e)
+		}
+	}
+	hv := &hostileView{
+		Caps:    capsView{Wall: fmtDuration(float64(h.Caps.WallNs)), Memory: fmtBytes(float64(h.Caps.MemoryBytes)), Input: inputSize(h.Caps.InputBytes)},
+		Columns: columns,
 	}
 	cases := map[string]board.Case{}
 	for _, c := range h.Cases {
@@ -155,7 +165,7 @@ func (v *boardView) hostile() *hostileView {
 				continue
 			}
 			row := &caseRow{ID: c.ID, Grammar: v.grammarName(c.Grammar), Generator: c.Generator, Classification: c.Classification, Outside: c.OutsideConditions, Sizes: sizesText(c.SizesBytes), OtherTools: c.OtherTools}
-			for _, e := range v.Entrants.List {
+			for _, e := range columns {
 				row.Cells = append(row.Cells, cellView(e, cells[[2]string{c.ID, e.ID}]))
 			}
 			fv.Cases = append(fv.Cases, row)
@@ -167,11 +177,11 @@ func (v *boardView) hostile() *hostileView {
 	hv.Cancel = v.cancellation(h)
 
 	for _, c := range h.Cases {
-		hv.Cases = append(hv.Cases, v.caseCharts(c, families[c.Family], cells, h.Caps))
+		hv.Cases = append(hv.Cases, v.caseCharts(c, families[c.Family], columns, cells, h.Caps))
 	}
 
 	l := &lossesView{}
-	for _, e := range v.Entrants.List {
+	for _, e := range columns {
 		if e.Attr("framework") == v.syntaxirName() {
 			l.Columns = append(l.Columns, e)
 		}
@@ -356,11 +366,11 @@ func (v *boardView) cancellation(h board.Hostile) *cancelCard {
 	return cc
 }
 
-func (v *boardView) caseCharts(c board.Case, f board.Family, cells map[[2]string]board.Cell, caps board.Caps) *caseCharts {
+func (v *boardView) caseCharts(c board.Case, f board.Family, columns []*entrantView, cells map[[2]string]board.Cell, caps board.Caps) *caseCharts {
 	cv := &caseCharts{ID: "case-" + c.ID, Title: c.ID, Family: f.Name}
 	var xs, ts, ms span
 	var withRuns []board.Cell
-	for _, e := range v.Entrants.List {
+	for _, e := range columns {
 		cell := cells[[2]string{c.ID, e.ID}]
 		if cell.Marker != "" {
 			cv.Without = append(cv.Without, e.Name+": "+markerLabel(cell.Marker))

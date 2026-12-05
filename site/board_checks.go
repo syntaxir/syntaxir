@@ -107,8 +107,9 @@ func (v *boardView) checksOf(grammar, id string) []*checkView {
 	return out
 }
 
-// referenceText is what the reference entrants of a framework leave out on a grammar: the
-// LeavesOut of each that has a leaderboard row on it, "; "-joined.
+// referenceText is what the reference rows of a framework leave out on a grammar: the LeavesOut
+// of each, by entrant and "; "-joined. Being a reference is a property of an entrant on a grammar,
+// so only the rows on this grammar count.
 func (v *boardView) referenceText(grammar, framework string) string {
 	seen := map[string]bool{}
 	var out []string
@@ -118,11 +119,11 @@ func (v *boardView) referenceText(grammar, framework string) string {
 		}
 		for _, r := range c.Rows {
 			e := v.Entrants.get(r.Entrant)
-			if e == nil || !e.Reference || e.Framework != framework || seen[e.ID] {
+			if e == nil || r.LeavesOut == "" || e.Framework != framework || seen[e.ID] {
 				continue
 			}
 			seen[e.ID] = true
-			out = append(out, e.Name+": "+e.LeavesOut)
+			out = append(out, e.Name+": "+r.LeavesOut)
 		}
 	}
 	return strings.Join(out, "; ")

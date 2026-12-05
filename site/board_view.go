@@ -247,8 +247,8 @@ func (v *boardView) contestRow(r board.Row) *contestRow {
 		}
 	} else {
 		row.Status = unrankedLabels[r.Unranked]
-		if r.Unranked == board.UnrankedReference && e.LeavesOut != "" {
-			row.Status = "reference row, not ranked: " + e.LeavesOut
+		if r.Unranked == board.UnrankedReference && r.LeavesOut != "" {
+			row.Status = "reference row, not ranked: " + r.LeavesOut
 		}
 		if r.Unranked == board.UnrankedMarked {
 			row.Status = markerLabel(r.TimeNs.Marker)
@@ -677,6 +677,7 @@ func (v *boardView) sizes() []*sizeCard {
 type methodView struct {
 	Rounds         template.HTML // the continuation rule, as the board states it
 	SingleAbove    string        // the longest parse of a hostile run that is timed: "1 s"
+	PeakMemory     template.HTML // what a peak-memory value covers, as the board states it
 	Confidence     string
 	AALimit        string
 	Bounds         []methodBound
@@ -692,7 +693,11 @@ func newMethodView(b *board.Board) (*methodView, error) {
 	if err != nil {
 		return nil, fmt.Errorf("board.json: the rounds rule: %w", err)
 	}
-	mv := &methodView{Rounds: rounds, SingleAbove: compactDuration(float64(m.SingleAboveNs)), Confidence: percentLabel(m.Confidence), AALimit: percentLabel(m.AALimit),
+	peak, err := markdownHTML(m.PeakMemory)
+	if err != nil {
+		return nil, fmt.Errorf("board.json: the peak-memory statement: %w", err)
+	}
+	mv := &methodView{Rounds: rounds, PeakMemory: peak, SingleAbove: compactDuration(float64(m.SingleAboveNs)), Confidence: percentLabel(m.Confidence), AALimit: percentLabel(m.AALimit),
 		EditBound: fmt.Sprintf("%.2f", m.EditBound), ComplexityBand: fmt.Sprintf("%.3g", m.ComplexityBand)}
 	for _, k := range measureOrder {
 		if x, ok := m.Bounds[k]; ok {

@@ -50,8 +50,6 @@ type entrantView struct {
 	Variation string
 	Class     string
 	Headline  bool
-	Reference bool
-	LeavesOut string
 	Published bool
 	Config    string
 	Reproduce string
@@ -100,7 +98,7 @@ func newEntrantSet(b *board.Board) *entrantSet {
 		f := frameworks[e.Framework]
 		v := &entrantView{
 			ID: e.ID, Framework: f.Name, Runtime: e.Runtime, Variation: e.Variation.Label,
-			Class: classLabels[e.OutputClass], Headline: e.Headline, Reference: e.Reference, LeavesOut: e.LeavesOut,
+			Class: classLabels[e.OutputClass], Headline: e.Headline,
 			Published: f.Published, Config: e.Configuration, Reproduce: e.Reproduce,
 		}
 		v.Name = f.Name

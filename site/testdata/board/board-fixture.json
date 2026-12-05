@@ -74,7 +74,7 @@
       "version": "v1.3.0",
       "url": "https://github.com/mna/pigeon",
       "reference": false,
-      "published": true
+      "published": false
     },
     {
       "id": "tree-sitter",
@@ -100,7 +100,6 @@
       },
       "outputClass": "typed-values",
       "headline": true,
-      "reference": false,
       "configuration": "sxir gen -optimize speed",
       "reproduce": "go run ./cmd/timed -parts go -bench Parse/JSON/generated"
     },
@@ -118,7 +117,6 @@
       },
       "outputClass": "typed-values",
       "headline": false,
-      "reference": false,
       "configuration": "sxir gen -optimize speed -limits=off",
       "reproduce": "go run ./cmd/timed -parts go"
     },
@@ -138,7 +136,6 @@
       },
       "outputClass": "syntax-tree",
       "headline": true,
-      "reference": false,
       "configuration": "sxir gen -default-value -source-info",
       "reproduce": "go run ./cmd/timed -parts go"
     },
@@ -155,7 +152,6 @@
       },
       "outputClass": "matching",
       "headline": true,
-      "reference": false,
       "configuration": "Recognize",
       "reproduce": "go run ./cmd/timed -parts go"
     },
@@ -172,7 +168,6 @@
       },
       "outputClass": "typed-values",
       "headline": true,
-      "reference": false,
       "configuration": "sxir gen -lang ts",
       "reproduce": "go run ./cmd/timed -parts ts"
     },
@@ -186,9 +181,20 @@
       },
       "outputClass": "typed-values",
       "headline": true,
-      "reference": true,
-      "leavesOut": "no positions",
       "configuration": "json.Unmarshal into any",
+      "reproduce": "go run ./cmd/timed -parts go"
+    },
+    {
+      "id": "go-stdlib/go-parser",
+      "framework": "go-stdlib",
+      "language": "go",
+      "runtime": "Go",
+      "variation": {
+        "label": "go/parser ParseExpr"
+      },
+      "outputClass": "typed-values",
+      "headline": true,
+      "configuration": "parser.ParseExpr",
       "reproduce": "go run ./cmd/timed -parts go"
     },
     {
@@ -201,7 +207,6 @@
       },
       "outputClass": "matching",
       "headline": true,
-      "reference": false,
       "configuration": "json.Valid",
       "reproduce": "go run ./cmd/timed -parts go"
     },
@@ -216,7 +221,6 @@
       },
       "outputClass": "typed-values",
       "headline": true,
-      "reference": false,
       "configuration": "pigeon v1.3.0, no options",
       "reproduce": "go run ./cmd/timed -parts wedge"
     },
@@ -231,7 +235,6 @@
       },
       "outputClass": "syntax-tree",
       "headline": true,
-      "reference": false,
       "configuration": "",
       "reproduce": ""
     }
@@ -371,6 +374,35 @@
       "outputClass": "typed-values",
       "rows": [
         {
+          "entrant": "go-stdlib/encoding-json",
+          "timeNs": {
+            "value": 3500000,
+            "kind": "timed",
+            "lo": 3490000,
+            "hi": 3520000,
+            "aa": 1,
+            "rounds": 6
+          },
+          "bytesPerSecond": {
+            "value": 74900000,
+            "kind": "timed",
+            "lo": 74500000,
+            "hi": 75100000,
+            "aa": 1,
+            "rounds": 6
+          },
+          "allocBytes": {
+            "value": 2190000,
+            "kind": "exact"
+          },
+          "allocs": {
+            "value": 53340,
+            "kind": "exact"
+          },
+          "rank": 1,
+          "versusFastest": "fastest"
+        },
+        {
           "entrant": "syntaxir/go/generated",
           "timeNs": {
             "value": 3890000,
@@ -396,36 +428,8 @@
             "value": 260,
             "kind": "exact"
           },
-          "rank": 1,
-          "versusFastest": "fastest"
-        },
-        {
-          "entrant": "pigeon/go",
-          "timeNs": {
-            "value": 40100000,
-            "kind": "timed",
-            "lo": 39800000,
-            "hi": 40500000,
-            "aa": 0.997,
-            "rounds": 6
-          },
-          "bytesPerSecond": {
-            "value": 6540000,
-            "kind": "timed",
-            "lo": 6470000,
-            "hi": 6590000,
-            "aa": 0.997,
-            "rounds": 6
-          },
-          "allocBytes": {
-            "value": 51200000,
-            "kind": "exact"
-          },
-          "allocs": {
-            "value": 812000,
-            "kind": "exact"
-          },
-          "unranked": "equivalence-not-checked"
+          "rank": 2,
+          "versusFastest": "1.11× the fastest's time"
         },
         {
           "entrant": "syntaxir/go/generated/limits-off",
@@ -454,35 +458,7 @@
             "kind": "exact"
           },
           "unranked": "variant",
-          "versusFastest": "0.95× the fastest's time"
-        },
-        {
-          "entrant": "go-stdlib/encoding-json",
-          "timeNs": {
-            "value": 3500000,
-            "kind": "timed",
-            "lo": 3490000,
-            "hi": 3520000,
-            "aa": 1,
-            "rounds": 6
-          },
-          "bytesPerSecond": {
-            "value": 74900000,
-            "kind": "timed",
-            "lo": 74500000,
-            "hi": 75100000,
-            "aa": 1,
-            "rounds": 6
-          },
-          "allocBytes": {
-            "value": 2190000,
-            "kind": "exact"
-          },
-          "allocs": {
-            "value": 53340,
-            "kind": "exact"
-          },
-          "unranked": "reference"
+          "versusFastest": "1.06× the fastest's time"
         },
         {
           "entrant": "syntaxir/ts/generated",
@@ -510,6 +486,22 @@
             "marker": "not-measured"
           },
           "unranked": "noisy"
+        },
+        {
+          "entrant": "pigeon/go",
+          "timeNs": {
+            "marker": "not-yet-measured"
+          },
+          "bytesPerSecond": {
+            "marker": "not-yet-measured"
+          },
+          "allocBytes": {
+            "marker": "not-yet-measured"
+          },
+          "allocs": {
+            "marker": "not-yet-measured"
+          },
+          "unranked": "marked"
         }
       ]
     },
@@ -616,6 +608,72 @@
             "marker": "not-yet-measured"
           },
           "unranked": "marked"
+        }
+      ]
+    },
+    {
+      "grammar": "calc",
+      "inputBytes": 65536,
+      "inputName": "64 KB",
+      "outputClass": "typed-values",
+      "rows": [
+        {
+          "entrant": "syntaxir/go/generated",
+          "timeNs": {
+            "value": 1200000,
+            "kind": "timed",
+            "lo": 1190000,
+            "hi": 1210000,
+            "aa": 1.001,
+            "rounds": 6
+          },
+          "bytesPerSecond": {
+            "value": 54600000,
+            "kind": "timed",
+            "lo": 54200000,
+            "hi": 55100000,
+            "aa": 1.001,
+            "rounds": 6
+          },
+          "allocBytes": {
+            "value": 900000,
+            "kind": "exact"
+          },
+          "allocs": {
+            "value": 120,
+            "kind": "exact"
+          },
+          "rank": 1,
+          "versusFastest": "fastest"
+        },
+        {
+          "entrant": "go-stdlib/go-parser",
+          "timeNs": {
+            "value": 2100000,
+            "kind": "timed",
+            "lo": 2080000,
+            "hi": 2120000,
+            "aa": 1,
+            "rounds": 6
+          },
+          "bytesPerSecond": {
+            "value": 31200000,
+            "kind": "timed",
+            "lo": 30900000,
+            "hi": 31500000,
+            "aa": 1,
+            "rounds": 6
+          },
+          "allocBytes": {
+            "value": 3400000,
+            "kind": "exact"
+          },
+          "allocs": {
+            "value": 41000,
+            "kind": "exact"
+          },
+          "unranked": "reference",
+          "leavesOut": "a Go expression's syntax tree, not the calculator's values"
         }
       ]
     }
@@ -726,7 +784,19 @@
                   "sweepNs": 1000000
                 },
                 {
-                  "inputBytes": 32768,
+                  "inputBytes": 2048,
+                  "value": {
+                    "value": 9500000,
+                    "kind": "timed",
+                    "lo": 8500000,
+                    "hi": 10500000,
+                    "aa": 1,
+                    "rounds": 6
+                  },
+                  "sweepNs": 1000000
+                },
+                {
+                  "inputBytes": 4096,
                   "value": {
                     "value": 11000000,
                     "kind": "timed",
@@ -738,6 +808,7 @@
                   "sweepNs": 1000000
                 }
               ],
+              "slope": 1.2,
               "slopeNoisy": true,
               "bound": 1.1,
               "verdict": "noisy",
@@ -765,6 +836,36 @@
               "bound": 1.05,
               "verdict": "proportional",
               "doubling": "2× input → 2.0× allocated bytes"
+            },
+            {
+              "measure": "units",
+              "points": [
+                {
+                  "inputBytes": 1024,
+                  "value": {
+                    "value": 5000,
+                    "kind": "exact"
+                  }
+                },
+                {
+                  "inputBytes": 2048,
+                  "value": {
+                    "value": 5000,
+                    "kind": "exact"
+                  }
+                },
+                {
+                  "inputBytes": 4096,
+                  "value": {
+                    "value": 5000,
+                    "kind": "exact"
+                  }
+                }
+              ],
+              "slopeNoisy": true,
+              "bound": 1.05,
+              "verdict": "undetermined",
+              "doubling": "too few increments of compute units to fit a slope"
             }
           ]
         },
@@ -1763,16 +1864,30 @@
       }
     },
     {
+      "grammar": "json",
+      "entrant": "syntaxir/go/vm-recursive/recognize",
+      "generatedSourceBytes": {
+        "marker": "generates-nothing"
+      },
+      "programBytes": {
+        "value": 2900000,
+        "kind": "exact"
+      },
+      "gzipBytes": {
+        "marker": "not-measured"
+      }
+    },
+    {
       "grammar": "calc",
       "entrant": "pigeon/go",
       "generatedSourceBytes": {
-        "marker": "generates-nothing"
+        "marker": "not-yet-measured"
       },
       "programBytes": {
         "marker": "not-yet-measured"
       },
       "gzipBytes": {
-        "marker": "not-measured"
+        "marker": "not-yet-measured"
       }
     }
   ],
@@ -1792,6 +1907,7 @@
     "editBound": 0.1,
     "complexityBand": 2.2191,
     "promiseHolds": "A control holds its predicted class when its growth stays within the predicted bound.",
+    "peakMemory": "Peak memory is the peak resident set of the measuring process, over the first parse and its warm repeats for a timed scaling rung.",
     "singleAboveNs": 1000000000,
     "rounds": "Every timed value takes at least 6 rounds and at most 20."
   }

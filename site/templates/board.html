@@ -78,7 +78,7 @@ frame and links to the pinned board version. */}}
       <div class="legend">
         <h2 class="legend-title">Entrants</h2>
         <ul class="legend-entrants" id="board-entrants">{{range .Entrants.List}}
-          <li class="legend-entrant" data-entrant="{{.ID}}"{{range .Badges}} data-b-{{.Key}}="{{.Value}}"{{end}}>{{template "entrant" .}} <span class="badge">{{.Class}}</span>{{if .Reference}} <span class="badge badge-reference">reference: {{.LeavesOut}}</span>{{end}}{{if not .Published}} <span class="badge">waits for publication</span>{{end}}</li>{{end}}
+          <li class="legend-entrant" data-entrant="{{.ID}}"{{range .Badges}} data-b-{{.Key}}="{{.Value}}"{{end}}>{{template "entrant" .}} <span class="badge">{{.Class}}</span>{{if not .Published}} <span class="badge">waits for publication</span>{{end}}</li>{{end}}
         </ul>
         <h2 class="legend-title">Marks</h2>
         <ul class="legend-marks">
@@ -281,6 +281,7 @@ frame and links to the pinned board version. */}}
 <section class="board-section" aria-labelledby="method">{{template "section-head" (index .SectionMap "method")}}
 <p>Times are the median of interleaved, rotated rounds of the measured build and a byte-identical control, the A/A control{{with .Method}}, with the {{.Confidence}} interval of the median, and an A/A limit of {{.AALimit}}{{end}}. Each value's detail states the rounds it took.</p>
 {{with .Method}}<div class="method-rounds">{{.Rounds}}</div>{{end}}
+{{with .Method}}<div class="method-peak">{{.PeakMemory}}</div>{{end}}
 {{with .Method}}<p>A hostile run is timed only when it completes with a parse of at most {{.SingleAbove}} in the sweep. Every other hostile run is a single run: it is labelled, has no interval and is never ranked.</p>{{end}}
 <p>A part whose control differs from the measured build by more than the A/A limit is rejected; a row beyond it is shown as noisy and gets no rank, and two rows within the A/A spread of either are tied. Timing runs only on the reference machine, under an exclusive lock in a declared window, on mains power. Compute units, allocated bytes, allocations and sizes are exact: the same on every machine with one toolchain and target. Times and peak memory belong to the named machine.</p>
 <p>A growth slope is the least-squares slope of the logarithm of the increments of cost between doublings of the input against the logarithm of its size; 1.00 is proportional, and an increment cancels any cost that does not depend on the input. The verdict compares the slope with a bound{{with .Method}}: {{range $i, $b := .Bounds}}{{if $i}}, {{end}}{{$b.Bound}} for {{$b.Measure}}{{end}}, and {{.EditBound}} for the cost of an edit against the document's size{{end}}. The complexity tests of the repository bound one doubling ratio instead{{with .Method}}, at {{.ComplexityBand}} for a linear cost{{end}}, so the fitted slope and those tests can disagree on a single noisy doubling.</p>
@@ -293,7 +294,7 @@ frame and links to the pinned board version. */}}
   <dt>Entrant</dt><dd>One way of parsing: a framework, in one language and runtime, in one variation, producing one output class.</dd>
   <dt>Output class</dt><dd>What a parse's result contains. Matching only: acceptance or rejection and possibly a position. Syntax tree: a concrete syntax tree with the span and kind of every node. Typed values: values shaped by user code or by the grammar's actions. Ranks are computed only within one class.</dd>
   <dt>Labelled variant</dt><dd>A non-default configuration, such as SyntaxIR with compute limits off; shown beside the ranked rows with its comparison with the fastest, never with a rank.</dd>
-  <dt>Reference row</dt><dd>A standard-library parser whose output differs from its class, shown without a rank; its badge says what it leaves out.</dd>
+  <dt>Reference row</dt><dd>A row of an entrant that is a reference on that grammar, such as a parser for a related language or one whose output differs from the class; shown without a rank, its status says what it leaves out on that grammar. The same entrant can be ranked on another grammar.</dd>
   <dt>Throughput</dt><dd>Input bytes per second of the median time, in MB/s (10<sup>6</sup> bytes per second).</dd>
   <dt>Interval, rounds</dt><dd>The 95% interval of the median of a value's timed rounds. A value takes between the method's least and most rounds, more only while its interval or A/A ratio is too wide to settle it, so values differ in their rounds.</dd>
   <dt>A/A ratio, noisy</dt><dd>The median of the control build over that of the measured build, which are the same bytes; a row beyond the A/A limit is noisy, shown but never ranked or cited.</dd>

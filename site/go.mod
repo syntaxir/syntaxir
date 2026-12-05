@@ -4,7 +4,7 @@ go 1.27.1
 
 require (
 	github.com/ornew/zerosite v0.0.0-20261101031539-8aecf3262b18
-	github.com/syntaxir/bench v0.0.0-20261204232031-b766128e6f82
+	github.com/syntaxir/bench v0.0.0-20261205025647-2543050cb67f
 	github.com/yuin/goldmark v1.8.2
 )
 

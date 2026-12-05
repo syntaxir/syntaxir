@@ -65,7 +65,6 @@
 .entrant-name { font-weight: 600; }
 .badge { display: inline-block; font-size: 12px; padding: 0 6px; border-radius: 4px; background: var(--surface-sunken); color: var(--ink-muted); white-space: nowrap; }
 .badge-variant { border: 1px dashed var(--line-strong); }
-.badge-reference { border: 1px solid var(--line-strong); }
 .status { font-size: 13px; color: var(--ink-muted); }
 .status-ranked { font-weight: 700; color: var(--ink); }
 .marker { color: var(--ink-muted); font-style: italic; }

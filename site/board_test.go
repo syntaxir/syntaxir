@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -34,7 +35,13 @@ func fixtureVersion(t *testing.T) *boardVersion {
 
 func renderFixturePages(t *testing.T) (boardHTML, hostileHTML string) {
 	t.Helper()
-	view, err := newBoardView(fixtureVersion(t))
+	return renderPages(t, fixtureVersion(t))
+}
+
+// renderPages draws both pages of a board version, such as one constructed from the fixture.
+func renderPages(t *testing.T, v *boardVersion) (boardHTML, hostileHTML string) {
+	t.Helper()
+	view, err := newBoardView(v)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -130,10 +137,24 @@ func TestBoardWords(t *testing.T) {
 			t.Errorf("reason %s has no words", u)
 		}
 	}
-	for _, w := range []string{"labelled variant, not ranked", "reference row, not ranked: no positions", "noisy, not ranked", "equivalence not checked, not ranked"} {
+	for _, w := range []string{"labelled variant, not ranked", "noisy, not ranked"} {
 		if !strings.Contains(boardHTML, w) {
 			t.Errorf("the board does not show %q", w)
 		}
+	}
+	refs := 0
+	for _, c := range fixtureVersion(t).Board.Leaderboard {
+		for _, r := range c.Rows {
+			if r.Unranked == board.UnrankedReference {
+				refs++
+				if w := "reference row, not ranked: " + template_escape(r.LeavesOut); !strings.Contains(boardHTML, w) {
+					t.Errorf("the board does not show %q", w)
+				}
+			}
+		}
+	}
+	if refs == 0 {
+		t.Error("the fixture has no reference row")
 	}
 	for _, s := range []board.CoverageState{board.CoverageEquivalent, board.CoverageUnchecked, board.CoverageNotYetMeasured, board.CoverageNotWritten, board.CoverageNoEquivalent} {
 		if coverageLabels[s] == "" || !strings.Contains(boardHTML, `cov-`+string(s)+`">`+coverageLabels[s]) {
@@ -167,6 +188,9 @@ func TestBoardWords(t *testing.T) {
 	}
 	if rule := fixtureVersion(t).Board.Method.Rounds; rule == "" || !strings.Contains(boardHTML, strings.TrimSpace(rule)) {
 		t.Errorf("the method does not state the rounds rule %q", rule)
+	}
+	if peak := fixtureVersion(t).Board.Method.PeakMemory; peak == "" || !strings.Contains(boardHTML, `<div class="method-peak"><p>`+strings.TrimSpace(peak)) {
+		t.Errorf("the method does not state what peak memory covers: %q", peak)
 	}
 }
 
@@ -387,18 +411,126 @@ func TestBoardConformance(t *testing.T) {
 	if refs == 0 {
 		t.Error("the fixture has no reference cell")
 	}
-	// What a framework's reference entrants leave out, on a grammar where they have rows.
-	for _, e := range view.Entrants.List {
-		if !e.Reference {
-			continue
+	// What a framework's reference rows leave out on their grammar, and nothing on another grammar
+	// from a row that is a reference only there.
+	for _, c := range v.Board.Leaderboard {
+		for _, r := range c.Rows {
+			e := view.Entrants.get(r.Entrant)
+			text := view.referenceText(c.Grammar, e.Framework)
+			if r.LeavesOut != "" && !strings.Contains(text, e.Name+": "+r.LeavesOut) {
+				t.Errorf("the reference text of %s on %s lacks what %s leaves out", e.Framework, c.Grammar, e.ID)
+			}
+			if r.LeavesOut == "" && strings.Contains(text, e.Name+": ") && !referenceOn(v.Board, c.Grammar, r.Entrant) {
+				t.Errorf("the reference text of %s on %s names %s, which is no reference there", e.Framework, c.Grammar, e.ID)
+			}
 		}
-		for _, c := range v.Board.Leaderboard {
+	}
+}
+
+// referenceOn reports whether an entrant has a reference row on a grammar.
+func referenceOn(b *board.Board, grammar, entrant string) bool {
+	for _, c := range b.Leaderboard {
+		for _, r := range c.Rows {
+			if c.Grammar == grammar && r.Entrant == entrant && r.LeavesOut != "" {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// TestBoardMarkedRows requires a row without a time, such as a tool not yet measured, to show its
+// marker and no number or bar, unranked and where the data places it: after every measured row.
+func TestBoardMarkedRows(t *testing.T) {
+	v := fixtureVersion(t)
+	view, err := newBoardView(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	boardHTML, _ := renderPages(t, v)
+	marked := 0
+	for _, g := range view.Contests {
+		for _, c := range g.Cards {
+			measured := true
 			for _, r := range c.Rows {
-				if r.Entrant == e.ID && !strings.Contains(view.referenceText(c.Grammar, e.Framework), e.Name+": "+e.LeavesOut) {
-					t.Errorf("the reference text of %s on %s lacks what %s leaves out", e.Framework, c.Grammar, e.ID)
+				if !r.Time.Marker {
+					if !measured {
+						t.Errorf("%s: the measured row %s follows a marked row", g.Title, r.Entrant.ID)
+					}
+					continue
+				}
+				measured = false
+				marked++
+				if r.Ranked || r.HasBar {
+					t.Errorf("%s: the marked row %s is ranked or has a bar", g.Title, r.Entrant.ID)
 				}
 			}
 		}
+	}
+	for _, c := range v.Board.Leaderboard {
+		for _, r := range c.Rows {
+			if r.Unranked != board.UnrankedMarked {
+				continue
+			}
+			for _, open := range []string{`<li class="bar-row" data-entrant="` + r.Entrant + `">`, `<tr data-entrant="` + r.Entrant + `">`} {
+				i := strings.Index(boardHTML, open)
+				if i < 0 {
+					t.Errorf("the marked row %s is not drawn as %s", r.Entrant, open)
+					continue
+				}
+				end := strings.Index(boardHTML[i:], "</"+open[1:3])
+				el := boardHTML[i : i+end]
+				if !strings.Contains(el, `<span class="marker">`+markerLabel(r.TimeNs.Marker)) || strings.Contains(el, `class="num"`) {
+					t.Errorf("the marked row %s shows a number or lacks its marker: %s", r.Entrant, el)
+				}
+			}
+		}
+	}
+	if marked == 0 {
+		t.Error("the fixture has no marked row")
+	}
+}
+
+// TestBoardUncheckedRow draws a row whose grammar's equivalence is not checked, which current
+// boards do not have, on a valid board constructed from the fixture: the standard library's JSON
+// row, its cell unchecked and SyntaxIR first.
+func TestBoardUncheckedRow(t *testing.T) {
+	v := fixtureVersion(t)
+	b := v.Board
+	const grammar, entrant = "json", "go-stdlib/encoding-json"
+	found := false
+	for i := range b.Leaderboard {
+		c := &b.Leaderboard[i]
+		if c.Grammar != grammar || !slices.ContainsFunc(c.Rows, func(r board.Row) bool { return r.Entrant == entrant }) {
+			continue
+		}
+		for j := range c.Rows {
+			r := &c.Rows[j]
+			if r.Rank == nil {
+				continue
+			}
+			if r.Entrant == entrant {
+				r.Rank, r.Unranked, found = nil, board.UnrankedUnchecked, true
+			} else {
+				*r.Rank--
+			}
+		}
+	}
+	for i := range b.Coverage {
+		if c := &b.Coverage[i]; c.Grammar == grammar && c.Framework == "go-stdlib" {
+			c.State, c.Checks = board.CoverageUnchecked, nil
+		}
+	}
+	if !found {
+		t.Fatalf("the fixture has no ranked %s row on %s", entrant, grammar)
+	}
+	if err := b.Validate(); err != nil {
+		t.Fatalf("the constructed board is not valid: %v", err)
+	}
+	boardHTML, _ := renderPages(t, v)
+	want := `<td data-label="Rank">` + unrankedLabels[board.UnrankedUnchecked] + `</td>`
+	if !strings.Contains(boardHTML, want) {
+		t.Errorf("the board does not show %q", want)
 	}
 }
 
