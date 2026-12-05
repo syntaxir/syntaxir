@@ -79,16 +79,18 @@ mg_setup() {
 }
 
 # mg_refuse_env_words ARGS...: decided from the words alone, before the job queues, so that the same command
-# gets the same answer on an idle machine and a busy one. A go command that names GOMAXPROCS (as a word before
-# go, or env GOMAXPROCS=4 go test) or a -p flag (go test -p 2, -p=2) is refused with exit 2: the job's wiring
-# sets both from its CPU share, and a word would override it. Only the words of a go invocation are read: the
-# prefix of env, nice and NAME=value assignments before `go`; any other program (mkdir -p) passes unread. A
-# command that starts with a shell (zsh -f -c '...') passes one string and is not inspected.
+# gets the same answer on an idle machine and a busy one. A go command that names GOMAXPROCS or GOFLAGS (as a
+# word before go, or env GOMAXPROCS=4 go test) or a -p flag (go test -p 2, -p=2) is refused with exit 2: the
+# job's wiring sets all three from its CPU share and the memguard flags, and a word would override them. Only
+# the words of a go invocation are read, and not those after -args, which belong to the test binary: the prefix
+# of env, nice and NAME=value assignments before `go`; any other program (mkdir -p) passes unread. A command
+# that starts with a shell (zsh -f -c '...') passes one string and is not inspected.
 mg_refuse_env_words() {
   local w
   for w in "$@"; do
     case $w in
       GOMAXPROCS=*) echo "${0##*/}: the command sets $w: GOMAXPROCS is set from the job's CPU share (machine-load.md); remove it" >&2; exit 2 ;;
+      GOFLAGS=*) echo "${0##*/}: the command sets $w: GOFLAGS carries the job's memguard flags and -p (machine-load.md); remove it" >&2; exit 2 ;;
       go) break ;;
       env | nice | -* | [0-9]* | *=*) ;;
       *) return 0 ;;
@@ -99,6 +101,7 @@ mg_refuse_env_words() {
   for w in "$@"; do
     [ "$seen" = 1 ] || { [ "$w" = go ] && seen=1; continue; }
     case $w in
+      -args) break ;;
       -p | -p=*) echo "${0##*/}: the command sets $w: the job's -p is set from its CPU share (machine-load.md); remove it" >&2; exit 2 ;;
     esac
   done

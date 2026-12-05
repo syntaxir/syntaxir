@@ -209,6 +209,9 @@ func TestRefuseDecidesFromTheWordsBeforeQueuing(t *testing.T) {
 		{"nice and env before go, GOMAXPROCS refused", []string{"nice", "-n", "15", "env", "GOMAXPROCS=4", "go", "test", "./x"}, false},
 		{"GOMAXPROCS assignment before go is refused", []string{"GOMAXPROCS=4", "go", "test", "./x"}, false},
 		{"a shell string is not inspected", []string{"zsh", "-f", "-c", "go test -p 2 ./x"}, true},
+		{"-p after -args belongs to the test binary", []string{"go", "test", "./x", "-args", "-p", "3"}, true},
+		{"GOFLAGS word before go is refused", []string{"GOFLAGS=-x", "go", "test", "./x"}, false},
+		{"env GOFLAGS before go is refused", []string{"env", "GOFLAGS=-x", "go", "test", "./x"}, false},
 	}
 	for _, c := range cases {
 		script := `source "$1"; shift; mg_refuse_env_words "$@" && echo passed`

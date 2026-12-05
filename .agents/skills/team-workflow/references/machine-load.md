@@ -166,13 +166,33 @@ too few threads waits, and takes the barrier like one that does not fit in memor
 job's `SXIR_CPU_BUDGET`. `hack/memguard.sh` keeps `-p` times each binary's `GOMAXPROCS` within the
 share: `-p` is at most the share over `SXIR_CPU_PER_TEST` (default 4; 3 binaries at once on the M5 Max)
 besides its memory bound, and `GOMAXPROCS` is the share over `-p`, or lower when the caller set it lower.
-The scripts refuse a go command that names `GOMAXPROCS` (`env GOMAXPROCS=4 go test`) or a `-p` flag
-(`go test -p 2`) before the job queues, from the words alone, so the same command gets the same answer on
-an idle machine and a busy one. Other programs are not read (`mkdir -p` passes), and `-parallel` is a
-test flag, not a thread count, so it passes. A command that starts with a shell (`zsh -f -c '...'`) passes
-one string and is not inspected: its go command, if it sets `GOMAXPROCS` or `-p`, is not refused. The
-documented forms (the table above) name neither, so the wrapper's `GOFLAGS` and `GOMAXPROCS` are the job's
-only settings. A command run directly (the throttled checks of the table above) has no share and may set them.
+The scripts refuse a go command that names `GOMAXPROCS` or `GOFLAGS` (`env GOMAXPROCS=4 go test`,
+`GOFLAGS=-x go test`) or a `-p` flag (`go test -p 2`) before the job queues, from the words alone, so the
+same command gets the same answer on an idle machine and a busy one. Words after `-args` belong to the test
+binary and are not read. Other programs are not read (`mkdir -p` passes), and `-parallel` is a test flag, not
+a thread count, so it passes. A command that starts with a shell (`zsh -f -c '...'`) passes one string and
+is not inspected: its go command, if it sets `GOMAXPROCS` or `-p`, is not refused. The documented forms
+name neither, so the wrapper's `GOFLAGS` and `GOMAXPROCS` are the job's only settings. A command run
+directly (the throttled checks of the table above) has no share and may set them. A test's
+`-parallel` follows `GOMAXPROCS`, and the compilers that go starts run at most `-p` at a time.
+Timed (exclusive) jobs are capped too: `-p 1`, so that one binary runs at a time, with `GOMAXPROCS`
+at the whole budget, so their benchmark names end in `-14` on the M5 Max; benchmarks that set
+`GOMAXPROCS=1` themselves are unchanged.
+
+Parts of a job that run at the same time split its budget (`hack/memguard.sh share N`): the steps of
+a `hack/gate.sh` group (the long tier beside alpha-parsers and the reference tags) each get the
+budget over the number of steps, and the tags of `hack/test-reference-tags.sh` that run at once split
+their step's share again; within a part, `-p` and `GOMAXPROCS` follow the same rule, and the parts'
+threads together stay within the whole's. Splitting keeps the overlap of the steps, whose busy phases
+differ, where running them one after another would leave the budget idle while a step waits. A test
+binary's share is its `GOMAXPROCS`: memguard starts it with `-p=1` in `GOFLAGS` and that share as its
+`SXIR_CPU_BUDGET`, so a test that runs `go build`, `go test` or `go run` (generated parsers, whose
+`GOFLAGS` internal/testing/codegentest builds from the binary's own, and the gate tests) builds one
+package at a time within it. That holds per go command: a test binary whose parallel tests
+each run a go command can keep up to `GOMAXPROCS` of them busy at once, each with `GOMAXPROCS`
+threads, so up to its square. bench/metrics' settings part runs `GOMAXPROCS(0)`/2 workers, each
+building its probe with `-p 1` and its share of the threads; the generation in the process runs
+beside those builds, so the part can keep up to about twice `GOMAXPROCS` busy.
 
 What stays outside the cap: `go test -cpu` above the budget; a command that sets its own
 `GOMAXPROCS` above the budget for a child process (spec/language's scale test runs twice the CPU
