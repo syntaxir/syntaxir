@@ -142,7 +142,7 @@ func tv5(a *tslabs, v any) types.Tuple2[*types.TNode[string], *types.TNode[[]*ty
 	if x == nil {
 		return out
 	}
-	out.E0 = (*types.TNode[string])(rt.TPubMatch(rt.TKid(x.Kids, 0)))
+	out.E0 = (*types.TNode[string])(rt.TPubMatch(a, rt.TKid(x.Kids, 0)))
 	out.E1 = tv3(a, rt.TKid(x.Kids, 1))
 	return out
 }
@@ -203,18 +203,36 @@ func tv8(a *tslabs, v any) types.Tuple1[*types.TNode[string]] {
 	if x == nil {
 		return out
 	}
-	out.E0 = (*types.TNode[string])(rt.TPubMatch(rt.TKid(x.Kids, 0)))
+	out.E0 = (*types.TNode[string])(rt.TPubMatch(a, rt.TKid(x.Kids, 0)))
 	return out
 }
 
 type tslabs struct {
-	control  *rt.BudgetControl
-	result   bool
-	steps    uint64
-	tl0Chunk rt.Chunk[*types.TNode[types.Tuple1[*types.TNode[string]]]]
+	control   *rt.BudgetControl
+	result    bool
+	steps     uint64
+	pubMatch  rt.Chunk[rt.TNode[string]]
+	pubMatchV rt.Chunk[rt.TValue[string]]
+	tl0Chunk  rt.Chunk[*types.TNode[types.Tuple1[*types.TNode[string]]]]
 }
 
 func (a *tslabs) SetBudgetControl(c *rt.BudgetControl) { a.control = c }
+
+var _ rt.TPubStore = (*tslabs)(nil)
+
+func (a *tslabs) TAllocMatch() *rt.TNode[string] {
+	if a == nil {
+		return new(rt.TNode[string])
+	}
+	return rt.Alloc(&a.pubMatch)
+}
+
+func (a *tslabs) TAllocMatchValue() *rt.TValue[string] {
+	if a == nil {
+		return new(rt.TValue[string])
+	}
+	return rt.Alloc(&a.pubMatchV)
+}
 
 func (a *tslabs) spend() {
 	if a.control == nil || !a.result {
@@ -226,7 +244,9 @@ func (a *tslabs) spend() {
 	}
 }
 
-func (a *tslabs) MemoryBytes() uint64 { return a.tl0Chunk.MemoryBytes() }
+func (a *tslabs) MemoryBytes() uint64 {
+	return a.pubMatch.MemoryBytes() + a.pubMatchV.MemoryBytes() + a.tl0Chunk.MemoryBytes()
+}
 
 // ParseValue parses the input like Parse and returns the result as typed values. If the parse recovered
 // from errors, the result is returned together with SyntaxErrors; an Error node where a struct
@@ -1142,4 +1162,4 @@ func s13(p *rt.TParser) (any, bool) {
 
 const _ = types.SXIRSchema_5ab17af1a12656fc
 
-const _ = rt.Protocol49
+const _ = rt.Protocol50

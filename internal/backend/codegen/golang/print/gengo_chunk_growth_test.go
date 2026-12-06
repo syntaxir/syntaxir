@@ -70,8 +70,8 @@ rule item = t:"a" => Item{Text: text($t)}`)
 }
 
 // With typed-chunk-growth off a typed parser keeps its chunks at their fixed size: it prints the local
-// chunk helper that stops at the fixed limit and tells the library to keep the match chunks fixed. With
-// it on (the default) it uses the library's chunks and leaves the grammar's match chunks growing.
+// chunk helper that stops at the fixed limit, which also holds the string nodes that publication hands
+// to the result. With it on (the default) it uses the library's chunks for them too.
 func TestTypedChunkGrowthControl(t *testing.T) {
 	codegentest.EachMode(t, testTypedChunkGrowthControl)
 }
@@ -93,12 +93,14 @@ rule item = t:"a" => Item{Text: text($t)}`)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if s := string(on); strings.Contains(s, "sxirGrammar.FixedMatchChunks = -1") || strings.Contains(s, "astChunk") {
-			t.Errorf("conversion %v: the default parser keeps its chunks fixed or prints local chunk helpers", conv)
+		// Direct construction publishes string nodes from the parse's chunks; conversion builds them from
+		// the Nodes in its own chunks.
+		if s := string(on); strings.Contains(s, "astChunk") || !conv && !strings.Contains(s, "rt.Alloc(&a.pubMatch)") {
+			t.Errorf("conversion %v: the default parser prints local chunk helpers or publishes string nodes outside the library's chunks", conv)
 		}
 		s := string(off)
-		if !strings.Contains(s, "sxirGrammar.FixedMatchChunks = -1") {
-			t.Errorf("conversion %v: the parser without typed-chunk-growth lets the match chunks grow", conv)
+		if !conv && !strings.Contains(s, "astNew(&a.pubMatch)") {
+			t.Errorf("conversion %v: the parser without typed-chunk-growth publishes string nodes outside its fixed chunks", conv)
 		}
 		if !strings.Contains(s, "s.next = min(size*2, limit)") || strings.Contains(s, "astChunkRatio") {
 			t.Errorf("conversion %v: the parser without typed-chunk-growth prints growing chunk helpers", conv)

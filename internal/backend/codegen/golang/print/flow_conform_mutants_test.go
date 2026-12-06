@@ -26,10 +26,10 @@ type flowConformMutant struct {
 // show the checks catch a broken library.
 var flowConformMutants = []flowConformMutant{
 	{name: "a match that starts one code point late", op: flow.OpNewMatch, file: "typed.go",
-		from: "TNode: TNode[string]{Span: sxirinput.Span{Start: start, End: end}, Value: text}", to: "TNode: TNode[string]{Span: sxirinput.Span{Start: start + 1, End: end}, Value: text}",
+		from: "TMatch{Value: text, start: int32(start), end: int32(end), fresh: fresh}", to: "TMatch{Value: text, start: int32(start + 1), end: int32(end), fresh: fresh}",
 		cases: []string{"typed"}},
 	{name: "a match whose text differs", op: flow.OpNewMatch, file: "typed.go",
-		from: "TNode: TNode[string]{Span: sxirinput.Span{Start: start, End: end}, Value: text}", to: `TNode: TNode[string]{Span: sxirinput.Span{Start: start, End: end}, Value: text + "?"}`,
+		from: "TMatch{Value: text, start: int32(start), end: int32(end), fresh: fresh}", to: `TMatch{Value: text + "?", start: int32(start), end: int32(end), fresh: fresh}`,
 		cases: []string{"typed"}},
 	{name: "a terminal that starts one code point late", op: flow.OpNewTerminalNode, file: "lib.go",
 		from: "Start: int32(start), End: int32(p.Pos), Text: text, Terminal: true", to: "Start: int32(start) + 1, End: int32(p.Pos), Text: text, Terminal: true",

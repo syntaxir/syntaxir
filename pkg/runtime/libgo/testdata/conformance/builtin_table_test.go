@@ -50,9 +50,9 @@ func typedBuiltinFixture(controlled bool) (*TActCtx, map[string]any) {
 		conformUnits(p, 0)
 	}
 	c := &TActCtx{P: &TParser{Parser: p}}
-	text := &TMatch{TNode: TNode[string]{Span: sxirinput.Span{Start: 2, End: 4}, Value: "xyz"}}
+	text := &TMatch{Value: "xyz", start: 2, end: 4}
 	return c, map[string]any{
-		conform.BuiltinTyped:  &TMatch{TNode: text.TNode, Nt: builtinOtherNt},
+		conform.BuiltinTyped:  &TMatch{Value: text.Value, start: text.start, end: text.end, Nt: builtinOtherNt},
 		conform.BuiltinBox:    1,
 		conform.MemberNil:     nil,
 		conform.MemberInt:     1,

@@ -90,15 +90,33 @@ func tl0(a *tslabs, v any) []*types.Line {
 }
 
 type tslabs struct {
-	control  *rt.BudgetControl
-	result   bool
-	steps    uint64
-	tDoc     rt.Chunk[types.Doc]
-	tLine    rt.Chunk[types.Line]
-	tl0Chunk rt.Chunk[*types.Line]
+	control   *rt.BudgetControl
+	result    bool
+	steps     uint64
+	tDoc      rt.Chunk[types.Doc]
+	tLine     rt.Chunk[types.Line]
+	pubMatch  rt.Chunk[rt.TNode[string]]
+	pubMatchV rt.Chunk[rt.TValue[string]]
+	tl0Chunk  rt.Chunk[*types.Line]
 }
 
 func (a *tslabs) SetBudgetControl(c *rt.BudgetControl) { a.control = c }
+
+var _ rt.TPubStore = (*tslabs)(nil)
+
+func (a *tslabs) TAllocMatch() *rt.TNode[string] {
+	if a == nil {
+		return new(rt.TNode[string])
+	}
+	return rt.Alloc(&a.pubMatch)
+}
+
+func (a *tslabs) TAllocMatchValue() *rt.TValue[string] {
+	if a == nil {
+		return new(rt.TValue[string])
+	}
+	return rt.Alloc(&a.pubMatchV)
+}
 
 func (a *tslabs) spend() {
 	if a.control == nil || !a.result {
@@ -111,7 +129,7 @@ func (a *tslabs) spend() {
 }
 
 func (a *tslabs) MemoryBytes() uint64 {
-	return a.tDoc.MemoryBytes() + a.tLine.MemoryBytes() + a.tl0Chunk.MemoryBytes()
+	return a.pubMatch.MemoryBytes() + a.pubMatchV.MemoryBytes() + a.tDoc.MemoryBytes() + a.tLine.MemoryBytes() + a.tl0Chunk.MemoryBytes()
 }
 
 // ParseValue parses the input like Parse and returns the result as typed values. If the parse recovered
@@ -963,4 +981,4 @@ fail:
 
 const _ = types.SXIRSchema_7f3fdd28d75b3b96
 
-const _ = rt.Protocol49
+const _ = rt.Protocol50

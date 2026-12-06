@@ -80,26 +80,102 @@ type TMissingValue struct {
 func (m *TMissingValue) TSpan() (int, int)       { return m.Start, m.End }
 func (m *TMissingValue) TSetSpan(start, end int) { m.Start, m.End = start, end }
 
-// TMatch and TError are a string node and an Error while the typed library handles them: whether
-// the value is fresh (see Data.Fresh) is part of the state of the parse, not of the result. The
-// result holds pointers to the embedded TNode[string] and Error (TPub). A string node of a named
-// node type has nt, the type's registered index (TRegisterNodeType; 0 for a plain string node).
+// TMatch is a match cell: a string node while the parse works on it, its text, its range, whether
+// it is fresh (see Data.Fresh), the index of its named node type (TRegisterNodeType; 0 for a plain
+// string node) and its published node. Match cells are scratch of the parse: an ordinary parse takes
+// them from an arena of the pooled parser, which the next parse reuses. The result never holds a
+// cell. Publication (TPubIn, TMatchAs, TPubMatch) hands the result a copy of the cell's node, made
+// on the first publication from the per-parse storage of the generated code (TPubStore) and
+// remembered in the cell, so a match handed to the result twice is one value there. The positions
+// are 32 bits: the input of every parse is at most 2^31-1 units.
 //
 // TMatch is for generated parsers; not a stable API.
 type TMatch struct {
-	TNode[string]
-	fresh bool
-	Nt    uint16
+	Value      string
+	start, end int32
+	fresh      bool
+	Nt         uint16
+	pub        *TNode[string] // the published node, nil until the first publication
 }
 
-// TMatchV is TMatch without a range: the string node of a parser whose values have none and whose
-// actions never read the range of a string node (spanless-values). Its range reads as empty.
+func (m *TMatch) TSpan() (int, int) { return int(m.start), int(m.end) }
+
+// TSetSpan sets the range of m, and of its published node if it has one, so that the order of
+// publication and the end of the rule that made m does not matter.
+func (m *TMatch) TSetSpan(start, end int) {
+	m.start, m.end = int32(start), int32(end)
+	if m.pub != nil {
+		m.pub.Start, m.pub.End = start, end
+	}
+}
+
+// span returns the range of m.
+func (m *TMatch) span() sxirinput.Span { return sxirinput.Span{Start: int(m.start), End: int(m.end)} }
+
+// TMatchV is TMatch without a range: the match cell of a parser whose values have none and whose
+// actions never read the range of a string node (spanless-values). Its range reads as empty. Its
+// published node is a TValue[string], or, for a parser with Ranged hooks, the view of a TNode[string]
+// with an empty range.
 //
 // TMatchV is for generated parsers; not a stable API.
 type TMatchV struct {
 	TValue[string]
 	fresh bool
 	Nt    uint16
+	pub   *TValue[string]
+}
+
+// TPubStore is the storage of the nodes that publication hands to the result of a parse: the
+// generated code's chunks of the parse (tslabs), under the storage settings of its struct values.
+//
+// TPubStore is for generated parsers; not a stable API.
+type TPubStore interface {
+	TAllocMatch() *TNode[string]
+	TAllocMatchValue() *TValue[string]
+}
+
+// publish returns the node of m that the result holds, made from the storage a (a TPubStore, or nil
+// for a node allocated by itself) on the first publication.
+func (m *TMatch) publish(a any) *TNode[string] {
+	if m.pub == nil {
+		var n *TNode[string]
+		if s, ok := a.(TPubStore); ok {
+			n = s.TAllocMatch()
+		} else {
+			n = new(TNode[string])
+		}
+		*n = TNode[string]{m.Value, m.span()}
+		m.pub = n
+	}
+	return m.pub
+}
+
+// publish returns the node of m that the result holds (see TMatch.publish): for Ranged hooks, the
+// view of a node with an empty range.
+func (m *TMatchV) publish(a any, ranged bool) *TValue[string] {
+	if m.pub == nil {
+		s, _ := a.(TPubStore)
+		if ranged {
+			var n *TNode[string]
+			if s != nil {
+				n = s.TAllocMatch()
+			} else {
+				n = new(TNode[string])
+			}
+			*n = TNode[string]{Value: m.Value}
+			m.pub = TView(n)
+		} else {
+			var n *TValue[string]
+			if s != nil {
+				n = s.TAllocMatchValue()
+			} else {
+				n = new(TValue[string])
+			}
+			*n = m.TValue
+			m.pub = n
+		}
+	}
+	return m.pub
 }
 
 // tnodeType is a registered named node type: its name, and pub, which returns the public form of
@@ -188,12 +264,12 @@ func TPubIn(h *TPubHooks, a any, v any) any {
 		if x.Nt != 0 {
 			return tnodeTypeOf(x.Nt).pub(a, x)
 		}
-		return h.Match(&x.TNode)
+		return h.Match(x.publish(a))
 	case *TMatchV:
 		if x.Nt != 0 {
 			return tnodeTypeOf(x.Nt).pub(a, x)
 		}
-		return h.MatchV(&x.TValue)
+		return h.MatchV(x.publish(a, h.Ranged))
 	case *TError:
 		return h.Error(&x.TErrorValue)
 	case *TMissing:
@@ -266,7 +342,7 @@ func TPubNode(h *TPubHooks, v any) *TNode[any] { return TPubNodeIn(h, nil, v) }
 func TPubNodeIn(h *TPubHooks, a any, v any) *TNode[any] {
 	switch x := v.(type) {
 	case *TMatch:
-		return &TNode[any]{x.Value, x.Span}
+		return &TNode[any]{x.Value, x.span()}
 	case *TMatchV:
 		return &TNode[any]{Value: x.Value}
 	case *TSeq:
@@ -296,7 +372,7 @@ func TPubNodeVIn(h *TPubHooks, a any, v any) *TValue[any] {
 	}
 	switch x := v.(type) {
 	case *TMatch:
-		return node(x.Value, x.Span)
+		return node(x.Value, x.span())
 	case *TMatchV:
 		return node(x.Value, sxirinput.Span{})
 	case *TSeq:
@@ -310,13 +386,13 @@ func TPubNodeVIn(h *TPubHooks, a any, v any) *TValue[any] {
 // TMatchAs returns the public form of x, a string node of a named node type whose Go type N is
 // struct{ TNode[string] }: N has the layout of TNode[string] (the types package declares it so, and the
 // parser package refers to the schema constant of the types package it was generated with, so a parser
-// and a types package of different schemas do not compile together), so the public value is x's own
-// TNode seen as an N. A node so publishes as one
-// value wherever it appears, as a plain string node does, without allocating or remembering it.
+// and a types package of different schemas do not compile together), so the public value is x's
+// published node, made from the storage a (TPubStore), seen as an N: a value of the named type. A node
+// so publishes as one value wherever it appears, as a plain string node does.
 //
 // TMatchAs is for generated parsers; not a stable API.
-func TMatchAs[N any](x *TMatch) *N {
-	return (*N)(unsafe.Pointer(&x.TNode))
+func TMatchAs[N any](a any, x *TMatch) *N {
+	return (*N)(unsafe.Pointer(x.publish(a)))
 }
 
 // TMatchAsV is TMatchAs for the string node of a parser without ranges: N has the layout of
@@ -325,11 +401,8 @@ func TMatchAs[N any](x *TMatch) *N {
 // generates no such cell where an action can reach a range, so this keeps the invariant if it ever happens.
 //
 // TMatchAsV is for generated parsers; not a stable API.
-func TMatchAsV[N any](h *TPubHooks, x *TMatchV) *N {
-	if h.Ranged {
-		return TMatchView[N](&TMatch{TNode: TNode[string]{Value: x.Value}, Nt: x.Nt})
-	}
-	return (*N)(unsafe.Pointer(&x.TValue))
+func TMatchAsV[N any](h *TPubHooks, a any, x *TMatchV) *N {
+	return (*N)(unsafe.Pointer(x.publish(a, h.Ranged)))
 }
 
 // TMatchView is TMatchAs for a parser whose values have no ranges but whose actions read the range of a
@@ -337,14 +410,16 @@ func TMatchAsV[N any](h *TPubHooks, x *TMatchV) *N {
 // node without the range (TView).
 //
 // TMatchView is for generated parsers; not a stable API.
-func TMatchView[N any](x *TMatch) *N {
-	return (*N)(unsafe.Pointer(&x.TNode))
+func TMatchView[N any](a any, x *TMatch) *N {
+	return (*N)(unsafe.Pointer(x.publish(a)))
 }
 
+// TPubMatch returns the published node of v, a plain string node, from the storage a (TPubStore).
+//
 // TPubMatch is for generated parsers; not a stable API.
-func TPubMatch(v any) *TNode[string] {
+func TPubMatch(a any, v any) *TNode[string] {
 	if x, ok := v.(*TMatch); ok {
-		return &x.TNode
+		return x.publish(a)
 	}
 	return nil
 }
@@ -353,15 +428,12 @@ func TPubMatch(v any) *TNode[string] {
 // node that keeps its range (see TMatchAsV).
 //
 // TPubMatchV is for generated parsers; not a stable API.
-func TPubMatchV(h *TPubHooks, v any) *TValue[string] {
+func TPubMatchV(h *TPubHooks, a any, v any) *TValue[string] {
 	switch x := v.(type) {
 	case *TMatchV:
-		if h.Ranged {
-			return TView(&TNode[string]{Value: x.Value})
-		}
-		return &x.TValue
+		return x.publish(a, h.Ranged)
 	case *TMatch:
-		return TView(&x.TNode)
+		return TView(x.publish(a))
 	}
 	return nil
 }
@@ -785,16 +857,17 @@ func TBack(h *TPubHooks, v any) any {
 		if x == nil {
 			return nil
 		}
-		return &TMatch{TNode: *x}
+		return &TMatch{Value: x.Value, start: int32(x.Start), end: int32(x.End), pub: x}
 	case *TValue[string]:
 		if x == nil {
 			return nil
 		}
 		if h.Ranged {
 			// The node is the view of a cell that keeps its range (TPubHooks.Ranged).
-			return &TMatch{TNode: *(*TNode[string])(unsafe.Pointer(x))}
+			n := (*TNode[string])(unsafe.Pointer(x))
+			return &TMatch{Value: n.Value, start: int32(n.Start), end: int32(n.End), pub: n}
 		}
-		return &TMatchV{TValue: *x}
+		return &TMatchV{TValue: *x, pub: x}
 	case *TErrorValue:
 		if x == nil {
 			return nil
@@ -825,7 +898,7 @@ func TBack(h *TPubHooks, v any) any {
 		}
 		switch y := x.Value.(type) {
 		case string:
-			return &TMatch{TNode: TNode[string]{y, x.Span}}
+			return &TMatch{Value: y, start: int32(x.Start), end: int32(x.End)}
 		case []any:
 			return &TSeq{Span: x.Span, Typ: "tuple", Kids: tbackAll(h, y)}
 		}
@@ -1029,6 +1102,8 @@ func (p *TParser) recycle() {
 	p.vals.reset(&b)
 	p.frames.reset(&b)
 	p.fields.reset(&b)
+	p.matches.reset(&b)
+	p.matchesV.reset(&b)
 	memo := memoTable{firstCalls: q.memo.firstCalls}
 	memo.firstCalls.reset(&b)
 	trail := keepStack(&b, p.Trail, uint64(unsafe.Sizeof(tundo{})))
@@ -1047,57 +1122,84 @@ func (p *TParser) recycle() {
 	*q = Parser{In: in, offs: offs, exp: exp, arena: arena}
 	q.memo = memo
 	*p = TParser{Parser: q, Trail: trail, KidStack: kids, saved: saved, memoSlots: memoSlots,
-		nodes: p.nodes, vals: p.vals, frames: p.frames, fields: p.fields, memoSlab: p.memoSlab, free: free}
+		nodes: p.nodes, vals: p.vals, frames: p.frames, fields: p.fields, memoSlab: p.memoSlab, matches: p.matches, matchesV: p.matchesV, free: free}
 }
 
-// tarena allocates values of type T in chunks that are kept from one parse to the next (tpool):
-// reset clears what was used and starts again at the first chunk.
-type tarena[T any] struct {
+// arena allocates values of type T in chunks that are kept from one parse to the next (tpool):
+// reset clears what was used and starts again at the first chunk. S sizes the chunks (chunkSizes).
+type arena[T any, S chunkSizes] struct {
 	chunks [][]T
 	ci     int // the chunk in use
 	off    int // the next free element in it
+	before int // the elements of the chunks before the one in use
 	// large counts the elements of the slices allocated on their own (bytes).
 	large int
 }
 
+// chunkSizes gives the size of an arena's next chunk from the elements of the chunks before it. The size
+// depends only on the chunk's place in the arena, so a chunk kept from an earlier parse has the size the
+// parse would have given it, and the Memory count of a parse does not depend on what the parser did before.
+type chunkSizes interface{ size(before int) int }
+
+// tarena is an arena whose chunks hold tchunk values each.
+type tarena[T any] = arena[T, fixedChunks]
+
+// cellArena is an arena of match cells. Its first chunk is nodeChunk cells, and the chunks after it grow
+// with the cells before them (chunkLimit): a small parse counts one small chunk, and a large one allocates
+// logarithmically many.
+type cellArena[T any] = arena[T, growingChunks]
+
+type fixedChunks struct{}
+
+func (fixedChunks) size(int) int { return tchunk }
+
+type growingChunks struct{}
+
+func (growingChunks) size(before int) int { return chunkLimit(nodeChunk, before) }
+
 const tchunk = 512
 
 // slice returns n zero elements (capacity n).
-func (a *tarena[T]) slice(n int) []T {
+func (a *arena[T, S]) slice(n int) []T {
 	if n > tchunk/4 {
 		a.large += n
 		return make([]T, n)
 	}
 	if a.ci < len(a.chunks) && a.off+n > len(a.chunks[a.ci]) {
+		a.before += len(a.chunks[a.ci])
 		a.ci++
 		a.off = 0
 	}
 	if a.ci == len(a.chunks) {
-		a.chunks = append(a.chunks, make([]T, tchunk))
+		var s S
+		a.chunks = append(a.chunks, make([]T, max(n, s.size(a.before))))
 	}
 	s := a.chunks[a.ci][a.off : a.off+n : a.off+n]
 	a.off += n
 	return s
 }
 
-func (a *tarena[T]) one() *T { return &a.slice(1)[0] }
+func (a *arena[T, S]) one() *T { return &a.slice(1)[0] }
 
 // reset empties the arena for the next parse. It keeps the leading chunks that fit the budget b after
 // their directory, decided before any clearing (keepBudget), and clears of them only those the parse reached; the
 // other chunks are dropped uncleared.
-func (a *tarena[T]) reset(b *keepBudget) {
+func (a *arena[T, S]) reset(b *keepBudget) {
 	var zero T
 	if !b.keep(uint64(cap(a.chunks)) * uint64(unsafe.Sizeof(a.chunks[:0]))) {
-		*a = tarena[T]{}
+		*a = arena[T, S]{}
 		return
 	}
-	k := b.chunks(len(a.chunks), tchunk*uint64(unsafe.Sizeof(zero)))
+	k := 0
+	for k < len(a.chunks) && b.keep(uint64(len(a.chunks[k]))*uint64(unsafe.Sizeof(zero))) {
+		k++
+	}
 	for _, c := range a.chunks[:min(k, a.ci+1)] {
 		clear(c)
 	}
 	clear(a.chunks[k:cap(a.chunks)])
 	a.chunks = a.chunks[:k]
-	a.ci, a.off, a.large = 0, 0, 0
+	a.ci, a.off, a.before, a.large = 0, 0, 0, 0
 }
 
 // TParser is the parser state of the typed library.
@@ -1105,24 +1207,23 @@ func (a *tarena[T]) reset(b *keepBudget) {
 // TParser is for generated parsers; not a stable API.
 type TParser struct {
 	*Parser
-	Ext        any    // the generated code's allocation chunks
-	Where      string // the rule whose action is being evaluated
-	Frame      *TCaptureFrame
-	Trail      []tundo
-	Created    []TVal // struct values made by the action being evaluated
-	KidStack   []any
-	ac         TActCtx
-	saved      []any
-	matches    []TMatch // returned in values, so not kept for the next parse
-	matchesV   []TMatchV
-	matchTotal int // the cells of the match chunks of the parse (chunkRatio)
+	Ext      any    // the generated code's allocation chunks
+	Where    string // the rule whose action is being evaluated
+	Frame    *TCaptureFrame
+	Trail    []tundo
+	Created  []TVal // struct values made by the action being evaluated
+	KidStack []any
+	ac       TActCtx
+	saved    []any
 	// Scratch memory, kept for the next parse (recycle).
 	nodes     tarena[TSeq]
 	vals      tarena[any]
 	frames    tarena[TCaptureFrame]
 	fields    tarena[tfield]
 	memoSlab  tarena[tmemoEntry]
-	memoSlots []*tmemoEntry // memo entries by position (chains)
+	matches   cellArena[TMatch]  // the match cells: scratch, the result holds their published nodes
+	matchesV  cellArena[TMatchV] // the match cells of a parser whose values have no ranges
+	memoSlots []*tmemoEntry      // memo entries by position (chains)
 	// memoIndexes are the hash indexes of the positions whose chain is longer than a lookup walks
 	// (memoScan). They belong to one parse: a typed Document keeps its chains, not its indexes.
 	memoIndexes map[int]memoIndex[tmemoEntry]
@@ -1213,37 +1314,17 @@ func (p *TParser) NewNode(typ string, start, end int, kids []any) *TSeq {
 	return n
 }
 
-// newMatchChunk makes the next chunk of match cells: nodeChunk of them, or more once the chunks hold
-// chunkRatio times as many (chunkRatio), unless the grammar keeps its chunks fixed (FixedMatchChunks),
-// whose mask clears the growth without a test.
-func (p *TParser) newMatchChunk() []TMatch {
-	n := max(nodeChunk, p.matchTotal/chunkRatio&^p.g.FixedMatchChunks)
-	p.matchTotal += n
-	return make([]TMatch, n)
-}
-
-// NewMatch returns a match that the parse builds. It charges nothing, as NewNode.
+// NewMatch returns a match cell that the parse builds, from the parser's arena of cells. It charges
+// nothing, as NewNode.
 func (p *TParser) NewMatch(start, end int, text string, fresh bool) *TMatch {
-	if len(p.matches) == 0 {
-		p.matches = p.newMatchChunk()
-		p.memUsed += uint64(len(p.matches)) * matchBytes
-	}
-	m := &p.matches[0]
-	p.matches = p.matches[1:]
-	*m = TMatch{TNode: TNode[string]{Span: sxirinput.Span{Start: start, End: end}, Value: text}, fresh: fresh}
+	m := p.matches.one()
+	*m = TMatch{Value: text, start: int32(start), end: int32(end), fresh: fresh}
 	return m
 }
 
 // NewMatchV is NewMatch for a parser whose values have no ranges.
 func (p *TParser) NewMatchV(start, end int, text string, fresh bool) *TMatchV {
-	if len(p.matchesV) == 0 {
-		n := max(nodeChunk, p.matchTotal/chunkRatio&^p.g.FixedMatchChunks)
-		p.matchTotal += n
-		p.matchesV = make([]TMatchV, n)
-		p.memUsed += uint64(n) * matchVBytes
-	}
-	m := &p.matchesV[0]
-	p.matchesV = p.matchesV[1:]
+	m := p.matchesV.one()
 	*m = TMatchV{TValue: TValue[string]{text}, fresh: fresh}
 	return m
 }
@@ -1255,13 +1336,8 @@ func (p *TParser) NewNodeOrdinary(typ string, start, end int, kids []any) *TSeq 
 }
 
 func (p *TParser) NewMatchOrdinary(start, end int, text string, fresh bool) *TMatch {
-	if len(p.matches) == 0 {
-		p.matches = p.newMatchChunk()
-		p.memUsed += uint64(len(p.matches)) * matchBytes
-	}
-	m := &p.matches[0]
-	p.matches = p.matches[1:]
-	*m = TMatch{TNode: TNode[string]{Span: sxirinput.Span{Start: start, End: end}, Value: text}, fresh: fresh}
+	m := p.matches.one()
+	*m = TMatch{Value: text, start: int32(start), end: int32(end), fresh: fresh}
 	return m
 }
 
@@ -1857,7 +1933,7 @@ func (p *TParser) tretype(n TVal, nt uint16) any {
 		if x.Nt == nt {
 			return x
 		}
-		return &TMatch{TNode: x.TNode, Nt: nt}
+		return &TMatch{Value: x.Value, start: x.start, end: x.end, Nt: nt}
 	case *TMatchV:
 		if x.Nt == nt {
 			return x

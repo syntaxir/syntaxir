@@ -3,6 +3,7 @@ package libgo
 import (
 	"errors"
 	"testing"
+	"unsafe"
 
 	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 	"syntaxir.dev/sxir/pkg/runtime/value/impl"
@@ -91,39 +92,84 @@ func TestChunkMemoryIsChargedAndLimited(t *testing.T) {
 	}
 }
 
-// Match chunks grow the same way unless the grammar keeps them fixed (FixedMatchChunks), and the memory
-// they charge is their real size, from NewMatch and from NewMatchOrdinary, which the bodies of a
-// generated parser without Documents call also under a memory limit.
-func TestMatchChunksGrow(t *testing.T) {
+// Match cells are parse scratch in the parser's arena: NewMatch and NewMatchOrdinary, which the bodies
+// of a generated parser without Documents call also under a memory limit, charge nothing to the memory
+// used, and the held bytes count the arena chunks the cells occupy.
+func TestMatchCellsInArena(t *testing.T) {
 	for _, ordinary := range []bool{false, true} {
-		for _, fixed := range []bool{false, true} {
-			mask := 0
-			if fixed {
-				mask = -1
+		p := &TParser{Parser: &Parser{g: &grammar{}}}
+		const n = 100000
+		cells := map[*TMatch]bool{}
+		for range n {
+			var m *TMatch
+			if ordinary {
+				m = p.NewMatchOrdinary(0, 0, "", false)
+			} else {
+				m = p.NewMatch(0, 0, "", false)
 			}
-			p := &TParser{Parser: &Parser{g: &grammar{FixedMatchChunks: mask}}}
-			const n = 100000
-			chunks := 0
-			for range n {
-				if len(p.matches) == 0 {
-					chunks++
-				}
-				if ordinary {
-					p.NewMatchOrdinary(0, 0, "", false)
-				} else {
-					p.NewMatch(0, 0, "", false)
-				}
-			}
-			switch {
-			case fixed && chunks != (n+nodeChunk-1)/nodeChunk:
-				t.Errorf("ordinary %v, fixed: %d match chunks for %d matches, want %d of %d", ordinary, chunks, n, (n+nodeChunk-1)/nodeChunk, nodeChunk)
-			case !fixed && (chunks < 50 || chunks > 150):
-				t.Errorf("ordinary %v: %d match chunks for %d matches, want 50 to 150", ordinary, chunks, n)
-			}
-			if p.matchTotal < n || uint64(p.matchTotal)*matchBytes != p.memUsed {
-				t.Errorf("ordinary %v, fixed %v: matchTotal %d, memUsed %d bytes: the memory charged is not the size of the chunks", ordinary, fixed, p.matchTotal, p.memUsed)
-			}
+			cells[m] = true
 		}
+		if len(cells) != n {
+			t.Errorf("ordinary %v: %d distinct cells for %d matches", ordinary, len(cells), n)
+		}
+		if p.memUsed != 0 {
+			t.Errorf("ordinary %v: match cells charged %d bytes to the memory used, want 0", ordinary, p.memUsed)
+		}
+		// The chunks start at nodeChunk cells and grow with the cells before them (chunkLimit), so the
+		// arena counts the capacity of the chunks it took and no more.
+		var want, before int
+		for i, c := range p.matches.chunks {
+			if size := max(nodeChunk, before/chunkRatio); len(c) != size {
+				t.Errorf("ordinary %v: chunk %d holds %d cells after %d, want %d", ordinary, i, len(c), before, size)
+			}
+			before += len(c)
+			want += len(c)
+		}
+		if want < n || want-n >= len(p.matches.chunks[len(p.matches.chunks)-1]) {
+			t.Errorf("ordinary %v: %d cells in %d chunks for %d matches", ordinary, want, len(p.matches.chunks), n)
+		}
+		if bytes := uint64(want) * uint64(unsafe.Sizeof(TMatch{})); p.matches.bytes() != bytes || p.heldBytes() < bytes {
+			t.Errorf("ordinary %v: arena %d bytes, held %d bytes, want %d bytes", ordinary, p.matches.bytes(), p.heldBytes(), bytes)
+		}
+	}
+}
+
+// The first chunk of match cells is nodeChunk cells, so a small parse counts one such chunk, and a pooled
+// parser that kept the chunks of a larger parse counts only the chunks the next parse uses.
+func TestMatchCellsFirstChunk(t *testing.T) {
+	cell := uint64(unsafe.Sizeof(TMatch{}))
+	p := &TParser{Parser: &Parser{g: &grammar{}}}
+	p.NewMatch(0, 1, "a", false)
+	if got, want := p.matches.bytes(), nodeChunk*cell; got != want {
+		t.Fatalf("one cell: arena %d bytes, want %d", got, want)
+	}
+	for range 50000 {
+		p.NewMatch(0, 1, "a", false)
+	}
+	large := p.matches.bytes()
+	sizes := make([]int, len(p.matches.chunks))
+	for i, c := range p.matches.chunks {
+		sizes[i] = len(c)
+	}
+	b := newKeepBudget()
+	p.matches.reset(&b)
+	if len(p.matches.chunks) == 0 {
+		t.Fatal("the reset kept no chunk")
+	}
+	for i, c := range p.matches.chunks {
+		if len(c) != sizes[i] {
+			t.Errorf("kept chunk %d holds %d cells, want %d", i, len(c), sizes[i])
+		}
+	}
+	p.NewMatch(0, 1, "a", false)
+	if got, want := p.matches.bytes(), nodeChunk*cell; got != want || got >= large {
+		t.Errorf("one cell after a larger parse: arena %d bytes, want %d", got, want)
+	}
+	for range 50000 {
+		p.NewMatch(0, 1, "a", false)
+	}
+	if got := p.matches.bytes(); got != large {
+		t.Errorf("the same parse again: arena %d bytes, want %d", got, large)
 	}
 }
 

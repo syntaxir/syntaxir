@@ -11,14 +11,16 @@
 <!-- /generated:facts -->
 
 The slabs of typed objects ([A250](A250-typed-object-slabs.md)), of typed lists
-([A260](A260-typed-list-slabs.md)) and the chunks of the match cells of a typed parse stop at a fixed size
-without this mechanism, so their number, and the allocations of a typed `ParseValue`, grow linearly with the
+([A260](A260-typed-list-slabs.md)), which also hold the string nodes published to the result
+([scratch match cells](../../design/implementation/scratch-match-cells.md)), stop at a fixed size without this mechanism, so their number, and the allocations of a typed `ParseValue`, grow linearly with the
 output. With it they keep growing with the values their owner has handed out, and their number grows with the
 logarithm of the output.
+The arena of match cells, parse scratch that a pooled parser keeps, grows by the same ratio from a 256-cell first
+chunk whatever the setting, since the result holds none of its chunks.
 
 ## Mechanism and Invariants
 
-A slab may reach the larger of its fixed limit (256 cells, 1,024 list elements, 256 match cells) and 1/32 of
+A slab may reach the larger of its fixed limit (256 cells, 1,024 list elements) and 1/32 of
 the values its owner had allocated before it; each slab is still at most twice the one before it. An owner
 counts every value it hands out, including the bootstrap values of [A070](A070-typed-output-bootstrap.md) and
 the lists above the small-list limit, which are allocated on their own: a large list therefore raises the size
@@ -33,14 +35,13 @@ unused tail of the last slab is at most the larger of the fixed limit and 1/33 o
 
 Generated Go typed output, with the library imported or embedded, in both direct construction and Node
 conversion. Where object or list slabs are off ([A250](A250-typed-object-slabs.md),
-[A260](A260-typed-list-slabs.md)) it acts only on the slabs that remain and on the match chunks. Ordinary
+[A260](A260-typed-list-slabs.md)) it acts only on the slabs that remain. Ordinary
 Node parses, the engine backends and TypeScript are unchanged.
 
 ## Controls and Measurements
 
-With the setting off, every slab and match chunk stays at its fixed limit: the parser prints the local chunk
-helpers with the fixed limit and sets a mask in the grammar that clears the growth of the library's match chunks
-without a test.
+With the setting off, every slab stays at its fixed limit: the parser prints the local chunk helpers with the fixed
+limit, which also hold its published string nodes.
 
 ## Evidence and Implementation
 

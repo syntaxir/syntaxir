@@ -51,7 +51,7 @@ func tinit() {
 func tmk_Item(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tItem)
-	v.Text = (*types.TNode[string])(rt.TPubMatch(f0))
+	v.Text = (*types.TNode[string])(rt.TPubMatch(a, f0))
 	v.Children = tl0(a, f1)
 	if final {
 		v.Span = sxirinput.Span{Start: c.Start, End: c.End}
@@ -88,14 +88,32 @@ func tv1(a *tslabs, v any) []*types.Item {
 }
 
 type tslabs struct {
-	control  *rt.BudgetControl
-	result   bool
-	steps    uint64
-	tItem    rt.Chunk[types.Item]
-	tl0Chunk rt.Chunk[*types.Item]
+	control   *rt.BudgetControl
+	result    bool
+	steps     uint64
+	tItem     rt.Chunk[types.Item]
+	pubMatch  rt.Chunk[rt.TNode[string]]
+	pubMatchV rt.Chunk[rt.TValue[string]]
+	tl0Chunk  rt.Chunk[*types.Item]
 }
 
 func (a *tslabs) SetBudgetControl(c *rt.BudgetControl) { a.control = c }
+
+var _ rt.TPubStore = (*tslabs)(nil)
+
+func (a *tslabs) TAllocMatch() *rt.TNode[string] {
+	if a == nil {
+		return new(rt.TNode[string])
+	}
+	return rt.Alloc(&a.pubMatch)
+}
+
+func (a *tslabs) TAllocMatchValue() *rt.TValue[string] {
+	if a == nil {
+		return new(rt.TValue[string])
+	}
+	return rt.Alloc(&a.pubMatchV)
+}
 
 func (a *tslabs) spend() {
 	if a.control == nil || !a.result {
@@ -107,7 +125,9 @@ func (a *tslabs) spend() {
 	}
 }
 
-func (a *tslabs) MemoryBytes() uint64 { return a.tItem.MemoryBytes() + a.tl0Chunk.MemoryBytes() }
+func (a *tslabs) MemoryBytes() uint64 {
+	return a.pubMatch.MemoryBytes() + a.pubMatchV.MemoryBytes() + a.tItem.MemoryBytes() + a.tl0Chunk.MemoryBytes()
+}
 
 // ParseValue parses the input like Parse and returns the result as typed values. If the parse recovered
 // from errors, the result is returned together with SyntaxErrors; an Error node where a struct
@@ -1671,4 +1691,4 @@ fail:
 
 const _ = types.SXIRSchema_2468c80cbc1a0865
 
-const _ = rt.Protocol49
+const _ = rt.Protocol50

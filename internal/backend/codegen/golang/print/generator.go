@@ -123,7 +123,7 @@ type Params struct {
 	common.Params
 	// TypedObjectSlabs and TypedListSlabs allocate typed objects and lists in slabs,
 	// TypedOutputBootstrap sizes the first slab of the typed output from the input, and
-	// TypedChunkGrowth lets the slabs and the match chunks grow with the values allocated before them.
+	// TypedChunkGrowth lets the slabs grow with the values allocated before them.
 	TypedObjectSlabs, TypedListSlabs, TypedOutputBootstrap, TypedChunkGrowth bool
 	// DirectReads reads the next character of a code-point input in place, from the decoded input,
 	// with the library's read as the fallback; off, every read is the library's (DirectReads).
@@ -298,9 +298,6 @@ func printTables(p *Parser, params Params, t *execdata.Tables, h Hooks) (files [
 	}
 	if prog.Run.HasMissing {
 		genGo.Init.WriteString("\tsxirGrammar.HasMissing = true\n")
-	}
-	if opts.Types && !params.TypedChunkGrowth {
-		genGo.Init.WriteString("\tsxirGrammar.FixedMatchChunks = -1\n")
 	}
 	if t := prog.Vars; t != nil {
 		var names, vals []string

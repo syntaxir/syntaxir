@@ -207,10 +207,10 @@ func (t *TypedGen) typedHelpers(b *strings.Builder, done *int) bool {
 				if t.spanless() {
 					// The cell is a TMatchV, or a TMatch whose range the public form leaves out (TMatchView); a value
 					// that TBack made from a public node is a TMatchV in either.
-					fmt.Fprintf(b, "\tswitch x := v.(type) {\n\tcase *TMatchV:\n\t\tif x.Nt == %[1]s {\n\t\t\treturn TMatchAsV[%[2]s](%[3]s, x)\n\t\t}\n\tcase *TMatch:\n\t\tif x.Nt == %[1]s {\n\t\t\treturn TMatchView[%[2]s](x)\n\t\t}\n\t}\n\treturn nil\n", t.G.nodeTypeID(x.Name), g, hooksName)
+					fmt.Fprintf(b, "\tswitch x := v.(type) {\n\tcase *TMatchV:\n\t\tif x.Nt == %[1]s {\n\t\t\treturn TMatchAsV[%[2]s](%[3]s, a, x)\n\t\t}\n\tcase *TMatch:\n\t\tif x.Nt == %[1]s {\n\t\t\treturn TMatchView[%[2]s](a, x)\n\t\t}\n\t}\n\treturn nil\n", t.G.nodeTypeID(x.Name), g, hooksName)
 					break
 				}
-				fmt.Fprintf(b, "\tx, _ := v.(*TMatch)\n\tif x == nil || x.Nt != %s {\n\t\treturn nil\n\t}\n\treturn TMatchAs[%s](x)\n", t.G.nodeTypeID(x.Name), g)
+				fmt.Fprintf(b, "\tx, _ := v.(*TMatch)\n\tif x == nil || x.Nt != %s {\n\t\treturn nil\n\t}\n\treturn TMatchAs[%s](a, x)\n", t.G.nodeTypeID(x.Name), g)
 				break
 			}
 			if x.Name != "" {

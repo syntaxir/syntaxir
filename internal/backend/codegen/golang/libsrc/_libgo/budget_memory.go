@@ -33,8 +33,6 @@ const (
 	nodeBytes      = uint64(unsafe.Sizeof(Data{}))
 	frameBytes     = uint64(unsafe.Sizeof(CaptureFrame{}))
 	memoEntryBytes = uint64(unsafe.Sizeof(memoEntry{}))
-	matchBytes     = uint64(unsafe.Sizeof(TMatch{}))
-	matchVBytes    = uint64(unsafe.Sizeof(TMatchV{}))
 	sdepBytes      = uint64(unsafe.Sizeof(sdep{}))
 	growKeyBytes   = uint64(unsafe.Sizeof(growKey{}))
 	runStepBytes   = uint64(unsafe.Sizeof(runStep{}))
@@ -84,7 +82,7 @@ func (c *BudgetControl) attachTypedMemory(p *TParser, ext any) {
 	c.attachMemory(p.Parser)
 	c.memT = p
 	c.memExt, _ = ext.(memoryCounter)
-	p.matches, p.Trail, p.KidStack, p.saved = nil, nil, nil, nil
+	p.Trail, p.KidStack, p.saved = nil, nil, nil
 }
 
 // checkMemory fails the parse when the memory count exceeds the limit.
@@ -179,6 +177,7 @@ func (p *Parser) heldBytes() uint64 {
 // heldBytes returns the bytes of the typed parser's arenas in use and of its stacks.
 func (p *TParser) heldBytes() uint64 {
 	n := p.nodes.bytes() + p.vals.bytes() + p.frames.bytes() + p.fields.bytes() + p.memoSlab.bytes() + p.memoIndexBytes
+	n += p.matches.bytes() + p.matchesV.bytes()
 	n += uint64(cap(p.KidStack)+cap(p.saved)) * anyBytes
 	n += uint64(cap(p.Created)) * uint64(unsafe.Sizeof(TVal(nil)))
 	n += uint64(cap(p.Trail)) * uint64(unsafe.Sizeof(tundo{}))
@@ -186,12 +185,12 @@ func (p *TParser) heldBytes() uint64 {
 }
 
 // bytes returns the bytes of the chunks of a in use and of its large allocations.
-func (a *tarena[T]) bytes() uint64 {
-	chunks := a.ci
+func (a *arena[T, S]) bytes() uint64 {
+	n := a.large + a.before
 	if a.off > 0 {
-		chunks++
+		n += len(a.chunks[a.ci])
 	}
-	return uint64(a.large+chunks*tchunk) * uint64(unsafe.Sizeof(*new(T)))
+	return uint64(n) * uint64(unsafe.Sizeof(*new(T)))
 }
 
 // retainedBytes estimates the bytes a typed Document keeps for later parses: its memo slots, the

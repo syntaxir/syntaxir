@@ -1638,9 +1638,9 @@ func (t *TypedGen) dconv(x types.Ty, v, a string) string {
 			return t.tpubNode(v, a)
 		case x.Value == types.TyString && len(x.Caps) == 0:
 			if t.spanless() {
-				return "(*TNode[string])(TPubMatchV(" + hooksName + ", " + v + "))"
+				return "(*TNode[string])(TPubMatchV(" + hooksName + ", " + a + ", " + v + "))"
 			}
-			return "(*TNode[string])(TPubMatch(" + v + "))"
+			return "(*TNode[string])(TPubMatch(" + a + ", " + v + "))"
 		}
 		return t.vdconvHelper(x) + "(" + a + ", " + v + ")"
 	case types.RecordTy:
@@ -1684,25 +1684,17 @@ func (t *TypedGen) dconv(x types.Ty, v, a string) string {
 }
 
 // tpub returns a Go expression converting v, a value of the typed library, into its public form
-// (the library's tpub). With named node types, the public forms of their nodes are made from the
-// chunks a and remembered there (tpubIn), so that a node converts to one value everywhere.
+// (the library's tpub), with the chunks a: the published string nodes are made from them (TPubStore),
+// and with named node types the public forms of their nodes are made from them and remembered there
+// (tpubIn), so that a node converts to one value everywhere.
 func (t *TypedGen) tpub(v, a string) string {
-	if len(t.NodeTypes) == 0 {
-		return "TPubIn(" + hooksName + ", nil, " + v + ")"
-	}
 	return "TPubIn(" + hooksName + ", " + a + ", " + v + ")"
 }
 
 // tpubNode is tpub for the library's tpubNode.
 func (t *TypedGen) tpubNode(v, a string) string {
 	if t.spanless() {
-		if len(t.NodeTypes) == 0 {
-			return "(*TNode[any])(TPubNodeVIn(" + hooksName + ", nil, " + v + "))"
-		}
 		return "(*TNode[any])(TPubNodeVIn(" + hooksName + ", " + a + ", " + v + "))"
-	}
-	if len(t.NodeTypes) == 0 {
-		return "(*TNode[any])(TPubNodeIn(" + hooksName + ", nil, " + v + "))"
 	}
 	return "(*TNode[any])(TPubNodeIn(" + hooksName + ", " + a + ", " + v + "))"
 }
@@ -1781,6 +1773,11 @@ func (t *TypedGen) typedLib(b *strings.Builder) {
 	for _, name := range t.structs {
 		fmt.Fprintf(b, "\tt%s astChunk[%s]\n", name, t.ref(name))
 	}
+	// The string nodes that publication hands to the result (TPubStore): the match cells of the
+	// parse are scratch of the parser, so the result holds these copies of their nodes.
+	// They are the library's nodes: the types package's TNode is the library's TValue in a parser without
+	// ranges.
+	fmt.Fprintf(b, "\tpubMatch astChunk[%[1]s.TNode[string]]\n\tpubMatchV astChunk[%[1]s.TValue[string]]\n", libAlias)
 	// The public forms of tuple and list nodes of named node types are made from chunks and
 	// remembered by their values; string nodes are their own public forms (tmatchAs).
 	var remembered []string
@@ -1801,13 +1798,15 @@ func (t *TypedGen) typedLib(b *strings.Builder) {
 	if t.G.directTypedDocument {
 		b.WriteString("\t// move copies the struct values that edits moved in a typed Document parse.\n\tmove typedDocumentMove\n")
 	}
-	b.WriteString("}\n\nfunc (a *tslabs) SetBudgetControl(c *BudgetControl) { a.control = c }\n// spend is a step of a conversion. A step during the parse is no event of logical units, whose checks\n// observe the memory limit; in the conversion of the result it observes the memory limit every 256 steps.\nfunc (a *tslabs) spend() {\n\tif a.control == nil || !a.result {\n\t\treturn\n\t}\n\ta.steps++\n\tif a.steps%256 == 0 {\n\t\ta.control.Check()\n\t}\n}\n\n")
+	b.WriteString("}\n\nfunc (a *tslabs) SetBudgetControl(c *BudgetControl) { a.control = c }\n\n")
+	fmt.Fprintf(b, "// tslabs is the storage of the string nodes that publication hands to the result.\nvar _ TPubStore = (*tslabs)(nil)\n\n// TAllocMatch and TAllocMatchValue allocate the published string nodes of the parse; a nil a allocates\n// each by itself.\nfunc (a *tslabs) TAllocMatch() *%[1]s.TNode[string] {\n\tif a == nil {\n\t\treturn new(%[1]s.TNode[string])\n\t}\n\treturn astNew(&a.pubMatch)\n}\n\nfunc (a *tslabs) TAllocMatchValue() *%[1]s.TValue[string] {\n\tif a == nil {\n\t\treturn new(%[1]s.TValue[string])\n\t}\n\treturn astNew(&a.pubMatchV)\n}\n\n", libAlias)
+	b.WriteString("// spend is a step of a conversion. A step during the parse is no event of logical units, whose checks\n// observe the memory limit; in the conversion of the result it observes the memory limit every 256 steps.\nfunc (a *tslabs) spend() {\n\tif a.control == nil || !a.result {\n\t\treturn\n\t}\n\ta.steps++\n\tif a.steps%256 == 0 {\n\t\ta.control.Check()\n\t}\n}\n\n")
 	// MemoryBytes sums the chunks for the memory limit, which reads it at its checks. The local
 	// chunk helpers of the measurement references do not count, and their values are not charged.
 	if !t.G.chunksInLib {
 		return
 	}
-	var chunks []string
+	chunks := []string{"a.pubMatch.MemoryBytes()", "a.pubMatchV.MemoryBytes()"}
 	for _, name := range t.structs {
 		chunks = append(chunks, "a.t"+name+".MemoryBytes()")
 	}
@@ -1819,9 +1818,6 @@ func (t *TypedGen) typedLib(b *strings.Builder) {
 	}
 	if t.G.directTypedDocument {
 		chunks = append(chunks, "a.move.MemoryBytes()")
-	}
-	if len(chunks) == 0 {
-		chunks = []string{"0"}
 	}
 	b.WriteString("// MemoryBytes returns the bytes of the typed values allocated from the chunks.\nfunc (a *tslabs) MemoryBytes() uint64 { return " + strings.Join(chunks, " + ") + " }\n\n")
 }

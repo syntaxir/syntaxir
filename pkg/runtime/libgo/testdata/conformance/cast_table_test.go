@@ -75,7 +75,7 @@ func nodeCastValue(c *ActCtx, v conform.CastValue) any {
 // typedCastValue builds a value of the table in the typed library.
 func typedCastValue(v conform.CastValue) any {
 	text := func() *TMatch {
-		return &TMatch{TNode: TNode[string]{Span: sxirinput.Span{Start: 2, End: 4}, Value: "xyz"}}
+		return &TMatch{Value: "xyz", start: 2, end: 4}
 	}
 	elems := func() []any {
 		var out []any

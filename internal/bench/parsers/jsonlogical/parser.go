@@ -135,7 +135,7 @@ func tv0(a *tslabs, v any) *types.Bool {
 	if x == nil || x.Nt != types.SXIRNodeTypes[1] {
 		return nil
 	}
-	return rt.TMatchAs[types.Bool](x)
+	return rt.TMatchAs[types.Bool](a, x)
 }
 
 func tv1(a *tslabs, v any) *types.Null {
@@ -144,7 +144,7 @@ func tv1(a *tslabs, v any) *types.Null {
 	if x == nil || x.Nt != types.SXIRNodeTypes[2] {
 		return nil
 	}
-	return rt.TMatchAs[types.Null](x)
+	return rt.TMatchAs[types.Null](a, x)
 }
 
 func tv2(a *tslabs, v any) *types.Number {
@@ -153,7 +153,7 @@ func tv2(a *tslabs, v any) *types.Number {
 	if x == nil || x.Nt != types.SXIRNodeTypes[3] {
 		return nil
 	}
-	return rt.TMatchAs[types.Number](x)
+	return rt.TMatchAs[types.Number](a, x)
 }
 
 func tv3(a *tslabs, v any) *types.String {
@@ -162,21 +162,39 @@ func tv3(a *tslabs, v any) *types.String {
 	if x == nil || x.Nt != types.SXIRNodeTypes[4] {
 		return nil
 	}
-	return rt.TMatchAs[types.String](x)
+	return rt.TMatchAs[types.String](a, x)
 }
 
 type tslabs struct {
-	control  *rt.BudgetControl
-	result   bool
-	steps    uint64
-	tArray   rt.Chunk[types.Array]
-	tMember  rt.Chunk[types.Member]
-	tObject  rt.Chunk[types.Object]
-	tl0Chunk rt.Chunk[types.Value]
-	tl1Chunk rt.Chunk[*types.Member]
+	control   *rt.BudgetControl
+	result    bool
+	steps     uint64
+	tArray    rt.Chunk[types.Array]
+	tMember   rt.Chunk[types.Member]
+	tObject   rt.Chunk[types.Object]
+	pubMatch  rt.Chunk[rt.TNode[string]]
+	pubMatchV rt.Chunk[rt.TValue[string]]
+	tl0Chunk  rt.Chunk[types.Value]
+	tl1Chunk  rt.Chunk[*types.Member]
 }
 
 func (a *tslabs) SetBudgetControl(c *rt.BudgetControl) { a.control = c }
+
+var _ rt.TPubStore = (*tslabs)(nil)
+
+func (a *tslabs) TAllocMatch() *rt.TNode[string] {
+	if a == nil {
+		return new(rt.TNode[string])
+	}
+	return rt.Alloc(&a.pubMatch)
+}
+
+func (a *tslabs) TAllocMatchValue() *rt.TValue[string] {
+	if a == nil {
+		return new(rt.TValue[string])
+	}
+	return rt.Alloc(&a.pubMatchV)
+}
 
 func (a *tslabs) spend() {
 	if a.control == nil || !a.result {
@@ -189,7 +207,7 @@ func (a *tslabs) spend() {
 }
 
 func (a *tslabs) MemoryBytes() uint64 {
-	return a.tArray.MemoryBytes() + a.tMember.MemoryBytes() + a.tObject.MemoryBytes() + a.tl0Chunk.MemoryBytes() + a.tl1Chunk.MemoryBytes()
+	return a.pubMatch.MemoryBytes() + a.pubMatchV.MemoryBytes() + a.tArray.MemoryBytes() + a.tMember.MemoryBytes() + a.tObject.MemoryBytes() + a.tl0Chunk.MemoryBytes() + a.tl1Chunk.MemoryBytes()
 }
 
 // ParseValue parses the input like Parse and returns the result as typed values. If the parse recovered
@@ -2347,4 +2365,4 @@ fail:
 
 const _ = types.SXIRSchema_aa1ab631a7f15af6
 
-const _ = rt.Protocol49
+const _ = rt.Protocol50

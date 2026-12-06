@@ -63,7 +63,7 @@ func TestTypedMoveSharing(t *testing.T) {
 	p := &TParser{Parser: &Parser{g: &grammar{}}, mover: mover}
 	m := p.NewMatch(1, 2, "a", true)
 	list := p.NewNode("List", 1, 4, []any{m, m})
-	pair := &movePair{sxirinput.Span{Start: 0, End: 4}, &m.TNode, list}
+	pair := &movePair{sxirinput.Span{Start: 0, End: 4}, m.publish(nil), list}
 	const shift = 5
 	entries := []*tmemoEntry{{val: pair, shift: shift}, {val: list, shift: shift}, {val: m, shift: shift}, {val: list, shift: shift}}
 	for _, e := range entries {
@@ -82,13 +82,13 @@ func TestTypedMoveSharing(t *testing.T) {
 		t.Error("the list has more than one copy in the parse")
 	case cl.Kids[0] != cm || cl.Kids[1] != cm:
 		t.Error("the string node of the list has more than one copy in the parse")
-	case cp.Name != &cm.TNode:
-		t.Error("the public form of the string node is not the TNode of its copy")
+	case cm.pub == nil || cp.Name != cm.pub:
+		t.Error("the public form of the string node is not the published node of its copy")
 	}
-	if !cp.equalSpan(5, 9) || cl.Start != 6 || cl.End != 9 || cm.Start != 6 || cm.End != 7 || run.old[0].start != 6 {
-		t.Errorf("moved positions: pair %v, list %v, node %v, element %d", cp.Span, cl.Span, cm.Span, run.old[0].start)
+	if !cp.equalSpan(5, 9) || cl.Start != 6 || cl.End != 9 || cm.start != 6 || cm.end != 7 || cp.Name.Start != 6 || cp.Name.End != 7 || run.old[0].start != 6 {
+		t.Errorf("moved positions: pair %v, list %v, node %v, published %v, element %d", cp.Span, cl.Span, cm.span(), cp.Name.Span, run.old[0].start)
 	}
-	if !pair.equalSpan(0, 4) || list.Start != 1 || m.Start != 1 || pair.Name != &m.TNode || list.Kids[0] != m {
+	if !pair.equalSpan(0, 4) || list.Start != 1 || m.start != 1 || pair.Name != m.pub || m.pub.Start != 1 || list.Kids[0] != m {
 		t.Error("a move changed the original values")
 	}
 	if mover.forgets != 0 {

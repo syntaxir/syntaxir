@@ -10,7 +10,9 @@
 | `typed-object-slabs` | setting (storage) | on | speed on, memory off, size on | adopted (speed, size) | typed Go | [136](../logs/136-measured-effect-of-the-generation-flags.md) |
 <!-- /generated:facts -->
 
-After small-result bootstrap allocations, typed struct and terminal cells use
+After small-result bootstrap allocations, typed struct objects and the string
+nodes published to the result
+([scratch match cells](../../design/implementation/scratch-match-cells.md)) use
 chunks to amortize per-object allocation.
 
 ## Mechanism and Invariants

@@ -129,7 +129,7 @@ func tmk_Binary(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tBinary)
 	v.Left = rt.TAs[types.Expr](rt.TPubIn(types.SXIRHooks, a, f0))
-	v.Op = (*types.TNode[string])(rt.TPubMatch(f1))
+	v.Op = (*types.TNode[string])(rt.TPubMatch(a, f1))
 	v.Right = rt.TAs[types.Expr](rt.TPubIn(types.SXIRHooks, a, f2))
 	if final {
 		v.Span = sxirinput.Span{Start: c.Start, End: c.End}
@@ -272,7 +272,7 @@ func tmk_Return(c *rt.TActCtx, final bool, f0 any) any {
 func tmk_Unary(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tUnary)
-	v.Op = (*types.TNode[string])(rt.TPubMatch(f0))
+	v.Op = (*types.TNode[string])(rt.TPubMatch(a, f0))
 	v.X = rt.TAs[types.Expr](rt.TPubIn(types.SXIRHooks, a, f1))
 	if final {
 		v.Span = sxirinput.Span{Start: c.Start, End: c.End}
@@ -350,7 +350,7 @@ func tv0(a *tslabs, v any) *types.Bool {
 	if x == nil || x.Nt != types.SXIRNodeTypes[1] {
 		return nil
 	}
-	return rt.TMatchAs[types.Bool](x)
+	return rt.TMatchAs[types.Bool](a, x)
 }
 
 func tv1(a *tslabs, v any) *types.Ident {
@@ -359,7 +359,7 @@ func tv1(a *tslabs, v any) *types.Ident {
 	if x == nil || x.Nt != types.SXIRNodeTypes[2] {
 		return nil
 	}
-	return rt.TMatchAs[types.Ident](x)
+	return rt.TMatchAs[types.Ident](a, x)
 }
 
 func tv2(a *tslabs, v any) *types.Number {
@@ -368,7 +368,7 @@ func tv2(a *tslabs, v any) *types.Number {
 	if x == nil || x.Nt != types.SXIRNodeTypes[3] {
 		return nil
 	}
-	return rt.TMatchAs[types.Number](x)
+	return rt.TMatchAs[types.Number](a, x)
 }
 
 func tv3(a *tslabs, v any) *types.String {
@@ -377,7 +377,7 @@ func tv3(a *tslabs, v any) *types.String {
 	if x == nil || x.Nt != types.SXIRNodeTypes[4] {
 		return nil
 	}
-	return rt.TMatchAs[types.String](x)
+	return rt.TMatchAs[types.String](a, x)
 }
 
 type tslabs struct {
@@ -400,6 +400,8 @@ type tslabs struct {
 	tReturn   rt.Chunk[types.Return]
 	tUnary    rt.Chunk[types.Unary]
 	tWhile    rt.Chunk[types.While]
+	pubMatch  rt.Chunk[rt.TNode[string]]
+	pubMatchV rt.Chunk[rt.TValue[string]]
 	tl0Chunk  rt.Chunk[types.Expr]
 	tl1Chunk  rt.Chunk[types.Stmt]
 	tl2Chunk  rt.Chunk[*types.Ident]
@@ -407,6 +409,22 @@ type tslabs struct {
 }
 
 func (a *tslabs) SetBudgetControl(c *rt.BudgetControl) { a.control = c }
+
+var _ rt.TPubStore = (*tslabs)(nil)
+
+func (a *tslabs) TAllocMatch() *rt.TNode[string] {
+	if a == nil {
+		return new(rt.TNode[string])
+	}
+	return rt.Alloc(&a.pubMatch)
+}
+
+func (a *tslabs) TAllocMatchValue() *rt.TValue[string] {
+	if a == nil {
+		return new(rt.TValue[string])
+	}
+	return rt.Alloc(&a.pubMatchV)
+}
 
 func (a *tslabs) spend() {
 	if a.control == nil || !a.result {
@@ -419,7 +437,7 @@ func (a *tslabs) spend() {
 }
 
 func (a *tslabs) MemoryBytes() uint64 {
-	return a.tArrayLit.MemoryBytes() + a.tAssign.MemoryBytes() + a.tBinary.MemoryBytes() + a.tBlock.MemoryBytes() + a.tCall.MemoryBytes() + a.tCond.MemoryBytes() + a.tExprStmt.MemoryBytes() + a.tFunc.MemoryBytes() + a.tIf.MemoryBytes() + a.tIndex.MemoryBytes() + a.tLet.MemoryBytes() + a.tMember.MemoryBytes() + a.tProgram.MemoryBytes() + a.tReturn.MemoryBytes() + a.tUnary.MemoryBytes() + a.tWhile.MemoryBytes() + a.tl0Chunk.MemoryBytes() + a.tl1Chunk.MemoryBytes() + a.tl2Chunk.MemoryBytes() + a.move.MemoryBytes()
+	return a.pubMatch.MemoryBytes() + a.pubMatchV.MemoryBytes() + a.tArrayLit.MemoryBytes() + a.tAssign.MemoryBytes() + a.tBinary.MemoryBytes() + a.tBlock.MemoryBytes() + a.tCall.MemoryBytes() + a.tCond.MemoryBytes() + a.tExprStmt.MemoryBytes() + a.tFunc.MemoryBytes() + a.tIf.MemoryBytes() + a.tIndex.MemoryBytes() + a.tLet.MemoryBytes() + a.tMember.MemoryBytes() + a.tProgram.MemoryBytes() + a.tReturn.MemoryBytes() + a.tUnary.MemoryBytes() + a.tWhile.MemoryBytes() + a.tl0Chunk.MemoryBytes() + a.tl1Chunk.MemoryBytes() + a.tl2Chunk.MemoryBytes() + a.move.MemoryBytes()
 }
 
 type typedDocumentClone struct {
@@ -7960,4 +7978,4 @@ fail:
 
 const _ = types.SXIRSchema_e938708adf359396
 
-const _ = rt.Protocol49
+const _ = rt.Protocol50

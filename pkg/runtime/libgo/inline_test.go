@@ -43,6 +43,8 @@ var hotInline = []string{
 	"(*Node).Type",
 	"(*TMatch).TFresh",
 	"(*TMatch).TKids",
+	"(*TMatch).TSetSpan",
+	"(*TMatch).TSpan",
 	"(*TMatch).TSetFresh",
 	"(*TMatch).TStruct",
 	"(*TMatch).TText",

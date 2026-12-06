@@ -14,7 +14,7 @@ import (
 // value with its positions moved, and the entry or the element keeps the copy. The copies preserve
 // the sharing of the values that a parse moves: a value that the parse reaches twice, within one
 // reused value or through two of them, is copied once, also where it is reached in its own form and
-// in its public form (a *TMatch in a list and its TNode in a struct field), as a Node Document moves
+// in its public form (a *TMatch in a list and its published node in a struct field), as a Node Document moves
 // a shared node once. Every move of one value in a parse has the same shift: the results that share
 // it lie around it, between the same edits. Moving a value is work of the Document that a parse from
 // scratch does not do, and counts no unit.
@@ -27,7 +27,8 @@ import (
 type TMove struct {
 	Shift   int
 	p       *TParser
-	matches map[*TNode[string]]*TMatch
+	matches map[*TMatch]*TMatch
+	pubs    map[*TNode[string]]*TNode[string]
 	errors  map[*TErrorValue]*TError
 	missing map[*TMissingValue]*TMissing
 	seqs    map[*TSeq]*TSeq
@@ -112,28 +113,48 @@ func (m *TMove) Value(v any) any {
 	panic(fmt.Sprintf("internal error: a typed Document cannot move a value of type %T", v))
 }
 
-// match returns the moved copy of the string node x, which its TNode shares wherever it is reached.
+// match returns the moved copy of the match cell x, made once in the parse. The copy links to the
+// moved copy of x's published node (pubOf), so a node that a cell and a struct value share stays one
+// node after the move.
 func (m *TMove) match(x *TMatch) *TMatch {
-	c := m.matchOf(&x.TNode)
-	c.fresh, c.Nt = x.fresh, x.Nt
-	return c
-}
-
-// matchOf returns the moved copy of the string node whose TNode is n.
-func (m *TMove) matchOf(n *TNode[string]) *TMatch {
-	if c, ok := m.matches[n]; ok {
+	if c, ok := m.matches[x]; ok {
 		return c
 	}
-	c := m.p.NewMatch(n.Start+m.Shift, n.End+m.Shift, n.Value, false)
-	if m.matches == nil {
-		m.matches = map[*TNode[string]]*TMatch{}
+	start, end := x.TSpan()
+	c := m.p.NewMatch(start+m.Shift, end+m.Shift, x.Value, x.fresh)
+	c.Nt = x.Nt
+	if x.pub != nil {
+		c.pub = m.pubOf(x.pub)
 	}
-	m.matches[n] = c
+	if m.matches == nil {
+		m.matches = map[*TMatch]*TMatch{}
+	}
+	m.matches[x] = c
 	return c
 }
 
-// TMoveMatch returns the moved copy of the public form n of a string node (nil for nil): the TNode of
-// the copy of the node it belongs to, seen as an N. N has the layout of TNode[string]: it is the types
+// pubOf returns the moved copy of the published string node n, made once in the parse from the
+// storage of the parse's published nodes (TPubStore).
+func (m *TMove) pubOf(n *TNode[string]) *TNode[string] {
+	if c, ok := m.pubs[n]; ok {
+		return c
+	}
+	var c *TNode[string]
+	if s, ok := m.p.Ext.(TPubStore); ok {
+		c = s.TAllocMatch()
+	} else {
+		c = new(TNode[string])
+	}
+	*c = TNode[string]{n.Value, m.Span(n.Span)}
+	if m.pubs == nil {
+		m.pubs = map[*TNode[string]]*TNode[string]{}
+	}
+	m.pubs[n] = c
+	return c
+}
+
+// TMoveMatch returns the moved copy of the public form n of a string node (nil for nil): the moved copy
+// of the published node (pubOf), seen as an N. N has the layout of TNode[string]: it is the types
 // package's TNode[string] or a named node type of string nodes (see TMatchAs).
 //
 // TMoveMatch is for generated parsers; not a stable API.
@@ -141,7 +162,7 @@ func TMoveMatch[N any](m *TMove, n *N) *N {
 	if n == nil {
 		return nil
 	}
-	return (*N)(unsafe.Pointer(&m.matchOf((*TNode[string])(unsafe.Pointer(n))).TNode))
+	return (*N)(unsafe.Pointer(m.pubOf((*TNode[string])(unsafe.Pointer(n)))))
 }
 
 // TMoveMatchV is TMoveMatch for a parser whose string nodes hold no range (TMatchV): the node does not

@@ -126,17 +126,35 @@ func tl0(a *tslabs, v any) []any {
 
 func tv4(a *tslabs, v any) any {
 	a.spend()
-	return rt.TPubIn(types.SXIRHooks, nil, v)
+	return rt.TPubIn(types.SXIRHooks, a, v)
 }
 
 type tslabs struct {
-	control  *rt.BudgetControl
-	result   bool
-	steps    uint64
-	tl0Chunk rt.Chunk[any]
+	control   *rt.BudgetControl
+	result    bool
+	steps     uint64
+	pubMatch  rt.Chunk[rt.TNode[string]]
+	pubMatchV rt.Chunk[rt.TValue[string]]
+	tl0Chunk  rt.Chunk[any]
 }
 
 func (a *tslabs) SetBudgetControl(c *rt.BudgetControl) { a.control = c }
+
+var _ rt.TPubStore = (*tslabs)(nil)
+
+func (a *tslabs) TAllocMatch() *rt.TNode[string] {
+	if a == nil {
+		return new(rt.TNode[string])
+	}
+	return rt.Alloc(&a.pubMatch)
+}
+
+func (a *tslabs) TAllocMatchValue() *rt.TValue[string] {
+	if a == nil {
+		return new(rt.TValue[string])
+	}
+	return rt.Alloc(&a.pubMatchV)
+}
 
 func (a *tslabs) spend() {
 	if a.control == nil || !a.result {
@@ -148,7 +166,9 @@ func (a *tslabs) spend() {
 	}
 }
 
-func (a *tslabs) MemoryBytes() uint64 { return a.tl0Chunk.MemoryBytes() }
+func (a *tslabs) MemoryBytes() uint64 {
+	return a.pubMatch.MemoryBytes() + a.pubMatchV.MemoryBytes() + a.tl0Chunk.MemoryBytes()
+}
 
 // ParseValue parses the input like Parse and returns the result as typed values. If the parse recovered
 // from errors, the result is returned together with SyntaxErrors; an Error node where a struct
@@ -765,4 +785,4 @@ func s4(p *rt.TParser) (any, bool) {
 
 const _ = types.SXIRSchema_7c4c06bf7fb97a35
 
-const _ = rt.Protocol49
+const _ = rt.Protocol50

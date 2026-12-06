@@ -30,11 +30,18 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // valueimpl's testdata/representation.golden records), valueimpl replaces its constant with the one of
 // that version, and the library refers to the new constant.
 
-// Protocol49 is declared because the library implements protocol version 49. Version 49 identifies
-// an insertion of a missing token by the start of the activation of its rule as well as its site and
-// position: InsertMissing and InsertMissingLogical take the activation, which generated code passes,
-// and MissingActivation returns that of the innermost Operators Rule. A parser of an earlier version
-// inserts without it, so the library implements no version before 49.
+// Protocol50 is declared because the library implements protocol version 50. Version 50 makes the
+// match cells (TMatch, TMatchV) scratch of the parser, which the result never holds: TMatch keeps its
+// range as 32-bit positions read through TSpan and set through TSetSpan, and embeds no TNode; the
+// string nodes that publication hands to the result are copies made from the storage of the
+// generated code (TPubStore), so TPubMatch, TPubMatchV, TMatchAs, TMatchAsV and TMatchView take that
+// storage; and the grammar loses FixedMatchChunks, as the library keeps no match chunks of its own.
+// Generated code that reads the range of a cell as fields no longer compiles, so the library
+// implements no version before 50.
+// Version 49 identifies an insertion of a missing token by the start of the activation of its rule
+// as well as its site and position: InsertMissing and InsertMissingLogical take the activation, which
+// generated code passes, and MissingActivation returns that of the innermost Operators Rule. A parser
+// of an earlier version inserts without it, so the library implements no version before 49.
 // Version 48 keeps the capture frames of the node library on a stack of the parse, to which every
 // call gives back the frames it took when it ends: Parser gained FrameTop and RewindFrames, and the
 // type FrameMark of their mark, through which the plain calls that generated code prints give back the
@@ -61,7 +68,7 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // OpenFrame and FreshFrame, which generated code calls for such a scope. The flags of a RuleSpec
 // widened to 16 bits for RuleFreshFrame, so the rule table of a parser of an earlier version does
 // not fit NewRules.
-const Protocol49 = 49
+const Protocol50 = 50
 
 // The node representation of protocol version 43, which value/impl must serve.
 const _ = valueimpl.Protocol43

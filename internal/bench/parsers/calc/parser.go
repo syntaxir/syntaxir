@@ -67,7 +67,7 @@ func tmk_Binary(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tBinary)
 	v.Left = rt.TAs[types.Expr](rt.TPubIn(types.SXIRHooks, a, f0))
-	v.Op = (*types.TNode[string])(rt.TPubMatch(f1))
+	v.Op = (*types.TNode[string])(rt.TPubMatch(a, f1))
 	v.Right = rt.TAs[types.Expr](rt.TPubIn(types.SXIRHooks, a, f2))
 	if final {
 		v.Span = sxirinput.Span{Start: c.Start, End: c.End}
@@ -79,7 +79,7 @@ func tmk_Binary(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any) any {
 func tmk_Unary(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tUnary)
-	v.Op = (*types.TNode[string])(rt.TPubMatch(f0))
+	v.Op = (*types.TNode[string])(rt.TPubMatch(a, f0))
 	v.X = rt.TAs[types.Expr](rt.TPubIn(types.SXIRHooks, a, f1))
 	if final {
 		v.Span = sxirinput.Span{Start: c.Start, End: c.End}
@@ -94,18 +94,36 @@ func tv0(a *tslabs, v any) *types.Number {
 	if x == nil || x.Nt != types.SXIRNodeTypes[1] {
 		return nil
 	}
-	return rt.TMatchAs[types.Number](x)
+	return rt.TMatchAs[types.Number](a, x)
 }
 
 type tslabs struct {
-	control *rt.BudgetControl
-	result  bool
-	steps   uint64
-	tBinary rt.Chunk[types.Binary]
-	tUnary  rt.Chunk[types.Unary]
+	control   *rt.BudgetControl
+	result    bool
+	steps     uint64
+	tBinary   rt.Chunk[types.Binary]
+	tUnary    rt.Chunk[types.Unary]
+	pubMatch  rt.Chunk[rt.TNode[string]]
+	pubMatchV rt.Chunk[rt.TValue[string]]
 }
 
 func (a *tslabs) SetBudgetControl(c *rt.BudgetControl) { a.control = c }
+
+var _ rt.TPubStore = (*tslabs)(nil)
+
+func (a *tslabs) TAllocMatch() *rt.TNode[string] {
+	if a == nil {
+		return new(rt.TNode[string])
+	}
+	return rt.Alloc(&a.pubMatch)
+}
+
+func (a *tslabs) TAllocMatchValue() *rt.TValue[string] {
+	if a == nil {
+		return new(rt.TValue[string])
+	}
+	return rt.Alloc(&a.pubMatchV)
+}
 
 func (a *tslabs) spend() {
 	if a.control == nil || !a.result {
@@ -117,7 +135,9 @@ func (a *tslabs) spend() {
 	}
 }
 
-func (a *tslabs) MemoryBytes() uint64 { return a.tBinary.MemoryBytes() + a.tUnary.MemoryBytes() }
+func (a *tslabs) MemoryBytes() uint64 {
+	return a.pubMatch.MemoryBytes() + a.pubMatchV.MemoryBytes() + a.tBinary.MemoryBytes() + a.tUnary.MemoryBytes()
+}
 
 // ParseValue parses the input like Parse and returns the result as typed values. If the parse recovered
 // from errors, the result is returned together with SyntaxErrors; an Error node where a struct
@@ -1198,4 +1218,4 @@ func s4(p *rt.TParser) (any, bool) {
 
 const _ = types.SXIRSchema_0fda6438ed7aedd2
 
-const _ = rt.Protocol49
+const _ = rt.Protocol50

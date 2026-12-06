@@ -1,4 +1,4 @@
-protocol 49
+protocol 50
 const BaseString untyped int = 0
 const ExpFar ExpID = 536870912
 const IdAny ExpID = 0
@@ -87,9 +87,9 @@ func TDeref[T any](*T) any
 func TFreshNode(any) any
 func TKid([]any, int) any
 func TListOf([]any) any
-func TMatchAsV[N any](*TPubHooks, *TMatchV) *N
-func TMatchAs[N any](*TMatch) *N
-func TMatchView[N any](*TMatch) *N
+func TMatchAsV[N any](*TPubHooks, any, *TMatchV) *N
+func TMatchAs[N any](any, *TMatch) *N
+func TMatchView[N any](any, *TMatch) *N
 func TMoveError[E any](*TMove, *E) *E
 func TMoveMatchV[N any](*TMove, *N) *N
 func TMoveMatch[N any](*TMove, *N) *N
@@ -100,8 +100,8 @@ func TPtr[T any](*T) any
 func TPub(*TPubHooks, any) any
 func TPubError(any) *TErrorValue
 func TPubIn(*TPubHooks, any, any) any
-func TPubMatch(any) *TNode[string]
-func TPubMatchV(*TPubHooks, any) *TValue[string]
+func TPubMatch(any, any) *TNode[string]
+func TPubMatchV(*TPubHooks, any, any) *TValue[string]
 func TPubMissing(any) *TMissingValue
 func TPubNode(*TPubHooks, any) *TNode[any]
 func TPubNodeIn(*TPubHooks, any, any) *TNode[any]
@@ -309,6 +309,8 @@ method (*TMatch) TFresh() bool
 method (*TMatch) TKids() []any
 method (*TMatch) TName() string
 method (*TMatch) TSetFresh(bool)
+method (*TMatch) TSetSpan(int, int)
+method (*TMatch) TSpan() (int, int)
 method (*TMatch) TStruct() bool
 method (*TMatch) TText() (string, bool)
 method (*TMatchV) TField(string) (any, bool)
@@ -504,7 +506,7 @@ type TActCtx struct{P *TParser; F *TCaptureFrame; Start int; End int; Cbase int;
 type TCaptureFrame struct{Vals []any}
 type TError struct{TErrorValue}
 type TErrorValue struct{syntaxir.dev/sxir/pkg/runtime/input.Span; Message string}
-type TMatch struct{TNode[string]; Nt uint16}
+type TMatch struct{Value string; Nt uint16}
 type TMatchV struct{TValue[string]; Nt uint16}
 type TMissing struct{TMissingValue}
 type TMissingValue struct{syntaxir.dev/sxir/pkg/runtime/input.Span; Expected string; Message string}
@@ -517,6 +519,7 @@ type TOperatorsRuleLine struct{Scope []string; FreshFrame bool; Span bool; OpUnu
 type TOperatorsRuleOp struct{Id int; Kind string; Assoc string; Level int; Line *TOperatorsRuleLine}
 type TParser struct{*Parser; Ext any; Where string; Frame *TCaptureFrame; Trail []tundo; Created []TVal; KidStack []any; TypedDocument *typedDocumentState}
 type TPubHooks struct{Match func(*TNode[string]) any; MatchV func(*TValue[string]) any; NodeV func(*TValue[any]) any; Ranged bool; Error func(*TErrorValue) any; Missing func(*TMissingValue) any; Node func(*TNode[any]) any; Back func(any) any}
+type TPubStore interface{TAllocMatch() *TNode[string]; TAllocMatchValue() *TValue[string]}
 type TRule struct{*Rule; Body func(*TParser, int) (any, bool); Action func(*TActCtx) (any, any); OperatorsRule *TOperatorsRule; Entry func(*TParser) (any, bool); Nt uint16; OpNt uint16}
 type TRunState = RunStateOf[any]
 type TSeq struct{syntaxir.dev/sxir/pkg/runtime/input.Span; Typ string; Kids []any}
@@ -528,7 +531,7 @@ type TypedDocumentCloneBase struct{Control *BudgetControl; Values map[any]any; S
 type TypedDocumentCloneTask struct{Source any; Target any}
 type budgetControlSetter interface{SetBudgetControl(*BudgetControl)}
 type documentState struct{}
-type grammar struct{Starts []string; DefaultStart string; Descs []string; Expectations bool; StructFields map[string]*structFields; TypeKinds map[string]*syntaxir.dev/sxir/pkg/runtime/value/impl.Kind; NodeTypes map[string]*nodeTypeKinds; SourceInfo bool; Observable bool; NoBudgetControls bool; HasMissing bool; FixedMatchChunks int}
+type grammar struct{Starts []string; DefaultStart string; Descs []string; Expectations bool; StructFields map[string]*structFields; TypeKinds map[string]*syntaxir.dev/sxir/pkg/runtime/value/impl.Kind; NodeTypes map[string]*nodeTypeKinds; SourceInfo bool; Observable bool; NoBudgetControls bool; HasMissing bool}
 type matcher = func(*Parser) (*syntaxir.dev/sxir/pkg/runtime/value.Node, bool)
 type nodeTypeKinds [3]*syntaxir.dev/sxir/pkg/runtime/value/impl.Kind
 type observation struct{}
