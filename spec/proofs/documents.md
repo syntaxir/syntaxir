@@ -327,7 +327,8 @@ $P$ is a parse of a Document of the engine, on any of its three backends, of
 its current text $t$ of length $n$, with $\hat{n} = n + 1$. Its **events** and
 **units** are those of [Compute Units](../runtime/parsing.md#compute-units); $U$
 is its total, the units that it counts from the start of `Parse` to its outcome
-or interruption, and $U_0$ is as in
+or interruption, and $U_0$ is the total of an ordinary parse of $t$ from
+scratch, neither a Document nor a stream parse, as in
 [Bound of a Document Parse](../runtime/documents.md#bound-of-a-document-parse).
 A **unit of work** is a step of
 [Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse) or a
@@ -557,7 +558,7 @@ Let $P$ complete without missing-token insertion. Then
 $D \le c \cdot U_0$ for a constant $c$.
 
 *Proof.* By the theorem above, $P$ returns the recovered errors of a parse
-of $t$ from scratch, and by
+of $t$ from scratch, the ordinary parse of $U_0$ among them, and by
 [Lemma 16 of the linear cost proof](linear-cost.md#lemma-16-errors-of-an-outcome)
 those errors, counted as often as they occur, number at most
 $D_\varepsilon (2 (q - p) - 1)$, where the start call matches from $p$ to $q$ and
@@ -611,14 +612,12 @@ that needs it.
   counted at least as much in the parse from scratch where the two walks start
   at one position. No example is known in which $U$ exceeds $U_0$. A proof needs
   a simulation of the parse from scratch by $P$ that bounds these effects, or a
-  rule of the specification that excludes them.
-- **The parse from scratch of $U_0$.** A Document parse stores the result of
-  every evaluation of a memoized rule, while an ordinary parse may leave the
-  first evaluation at a position without a result
-  ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)), so the
-  first parse of a Document can count fewer units than an ordinary parse of its
-  text. $U_0$ is to be fixed as the total of one of the two before item 1 can
-  be proved.
+  rule of the specification that excludes them. This holds of the first parse
+  of a Document too. It stores every evaluation and memoizes the transient
+  rules, where the ordinary parse defers the first memoization of a rule at a
+  position ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)),
+  which makes it count less, but it also compares the growing results of left
+  recursion with their examined ranges, which can make it reuse less.
 - **$R \le c \cdot U_0$.** Shown by item 3 only where the parse from scratch
   evaluates each iteration that $P$ reuses or copies it as a suffix copy; where
   a record of its own lets the parse from scratch take an iteration in another

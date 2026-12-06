@@ -590,8 +590,8 @@ targets that the implementation does not yet meet; the end of this section
 lists where it exceeds them.
 
 Let P be a parse of a Document, t the text that it parses and n the length of
-t. Let U₀ be the total ([Compute Units](parsing.md#compute-units)) of a parse of
-t from scratch with the grammar, the start rule, the position unit, the
+t. Let U₀ be the total ([Compute Units](parsing.md#compute-units)) of an ordinary
+parse of t from scratch, neither a Document nor a stream parse, with the grammar, the start rule, the position unit, the
 expectation mode and the missing-token limit of the Document, run with no
 compute, memory or nesting limit; it is the same on every backend. Let U be the
 total of P. The **work** of P is its compute units together with the units of

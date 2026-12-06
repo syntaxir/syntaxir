@@ -4,8 +4,6 @@ package document_test
 
 import (
 	"errors"
-	"fmt"
-	"os"
 	"testing"
 
 	. "syntaxir.dev/sxir/internal/runtime/engine"
@@ -14,12 +12,11 @@ import (
 	"syntaxir.dev/sxir/pkg/runtime/value"
 )
 
-// knownDocumentCountDivergences lists the grammars of documentCountCases whose Document parse does
-// not yet count against the default limit what a parse from scratch counts; a change that fixes one
-// removes it, and a new divergence fails the test.
-var knownDocumentCountDivergences = map[string]bool{
-	"literal": true, "class repetition": true, "repeat or class": true, "rules": true, "left recursion": true, "recovery": true,
-}
+// documentCountsBelowFresh lists the grammars of documentCountCases whose first Document parse counts
+// fewer units than an ordinary parse of the same text from scratch: the ordinary parse defers the first
+// memoization of a rule at a position and evaluates the rule again at the next call there, while a
+// Document stores every evaluation. Every other grammar counts the same total in both.
+var documentCountsBelowFresh = map[string]bool{"left recursion": true, "deferred memoization": true}
 
 var documentCountCases = []struct{ name, grammar, input string }{
 	{"literal", "rule main = \"abcd\"+", "abcdabcd"},
@@ -28,12 +25,15 @@ var documentCountCases = []struct{ name, grammar, input string }{
 	{"rules", "rule main = item (\",\" item)* $$\nrule item = word / num\nrule word = [a-z]+\nrule num = [0-9]+", "ab,12,c"},
 	{"left recursion", "rule main = expr $$\nrule expr = expr \"+\" term / term\nrule term = [0-9]+", "1+2+3"},
 	{"recovery", `rule main = ("a" @error("need a") #recover(skip=.))* $$`, "aab"},
+	{"deferred memoization", "rule main = (r \"x\" / r \"y\") $$\nrule r = s \"!\"\nrule s = \"a\"*", "aaaa!y"},
 }
 
 // TestChargeDocumentDefaultCount compares the units that the first parse of a Document counts against
-// the default limit, read from the budget control when the parse has ended, with the units of a parse
-// of the same text from scratch (the smallest explicit limit under which it does not fail on the
-// limit): spec/runtime/parsing.md requires them to be equal.
+// the default limit, read from the budget control when the parse has ended, with the units of an ordinary
+// parse of the same text from scratch (the smallest explicit limit under which it does not fail on the
+// limit): spec/runtime/parsing.md requires the first at most the second. The test also pins which grammars
+// count strictly less (documentCountsBelowFresh), so that a change to the store policy of either parse
+// shows here.
 func TestChargeDocumentDefaultCount(t *testing.T) {
 	if !state.BudgetControlsEnabled {
 		t.Skip("built without budget controls")
@@ -63,14 +63,13 @@ func TestChargeDocumentDefaultCount(t *testing.T) {
 			}); errors.Is(err, runtime.ErrLimit) {
 				t.Fatalf("%s %v: %v", c.name, b, err)
 			}
-			if counted == fresh {
-				continue
-			}
-			msg := fmt.Sprintf("%s %v: a Document counts %d against the default limit, a parse from scratch %d", c.name, b, counted, fresh)
-			if os.Getenv("SXIR_CHARGE_INVENTORY") != "" || knownDocumentCountDivergences[c.name] {
-				t.Log("DIVERGENCE " + msg)
-			} else {
-				t.Error(msg)
+			switch below := documentCountsBelowFresh[c.name]; {
+			case counted > fresh:
+				t.Errorf("%s %v: a Document counts %d against the default limit, more than the %d of a parse from scratch", c.name, b, counted, fresh)
+			case below && counted == fresh:
+				t.Errorf("%s %v: a Document counts the %d units of a parse from scratch, expected fewer", c.name, b, counted)
+			case !below && counted < fresh:
+				t.Errorf("%s %v: a Document counts %d against the default limit, fewer than the %d of a parse from scratch", c.name, b, counted, fresh)
 			}
 		}
 	}

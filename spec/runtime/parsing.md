@@ -525,8 +525,12 @@ except in a parse with missing-token insertion, which records the errors of
 every reused result one by one; the syntax errors that it builds are events,
 which bound them.
 
-The first parse of a [Document](documents.md) has the total of a parse of its
-text from scratch. A later parse counts the events it performs: a result that
+The first parse of a [Document](documents.md) counts at most the total of an
+ordinary parse of its text from scratch, and can count less: an ordinary parse
+may leave the first evaluation of a memoized rule at a position without a result
+([Evaluations of Rules](#evaluations-of-rules)) and evaluates the rule again at
+the next call there, while a Document stores the result of every evaluation and
+also memoizes the transient rules, so it answers such calls from its memo. A later parse counts the events it performs: a result that
 it reuses from an earlier parse counts as a call, and its key if the rule is
 memoized, and a result that it evaluates again counts its evaluation. What a
 later parse reuses is therefore part of its total, and [Documents](documents.md)
@@ -536,7 +540,7 @@ the Document retains from earlier parses, is not an event;
 [Work of a Document Parse](documents.md#work-of-a-document-parse) bounds it,
 and [Bound of a Document Parse](documents.md#bound-of-a-document-parse) states
 the bound that the whole of a Document parse is to meet: a constant times the
-total of a parse of its text from scratch.
+total of an ordinary parse of its text from scratch.
 The [memory limit](#memory-limit) caps the storage a parse takes into use in
 bytes.
 
