@@ -1000,7 +1000,7 @@ type TParser struct {
 	fields    tarena[tfield]
 	memoSlab  tarena[tmemoEntry]
 	matchSlab tarena[TMatch] // the match cells of the parse, scratch: the result holds published copies
-	memoSlots []*tmemoEntry // memo entries by position (chains)
+	memoSlots []*tmemoEntry  // memo entries by position (chains)
 	// memoIndexes are the hash indexes of the positions whose chain is longer than a lookup walks
 	// (memoScan). They belong to one parse: a typed Document keeps its chains, not its indexes.
 	memoIndexes map[int]memoIndex[tmemoEntry]

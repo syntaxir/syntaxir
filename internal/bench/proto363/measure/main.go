@@ -11,7 +11,6 @@ import (
 	"unsafe"
 
 	"syntaxir.dev/sxir/internal/bench/probe"
-	rt "syntaxir.dev/sxir/pkg/runtime/libgo"
 	cel "syntaxir.dev/sxir/internal/bench/proto363/parsers/cel"
 	csv "syntaxir.dev/sxir/internal/bench/proto363/parsers/csv"
 	cue "syntaxir.dev/sxir/internal/bench/proto363/parsers/cue"
@@ -23,20 +22,21 @@ import (
 	xml "syntaxir.dev/sxir/internal/bench/proto363/parsers/xml"
 	xmlnotc "syntaxir.dev/sxir/internal/bench/proto363/parsers/xmlnotc"
 	yaml "syntaxir.dev/sxir/internal/bench/proto363/parsers/yaml"
+	rt "syntaxir.dev/sxir/pkg/runtime/libgo"
 )
 
 var parsers = map[string]func(string) (any, error){
-	"cel": func(s string) (any, error) { return cel.ParseValue(s) },
-	"csv": func(s string) (any, error) { return csv.ParseValue(s) },
-	"cue": func(s string) (any, error) { return cue.ParseValue(s) },
-	"duckdb": func(s string) (any, error) { return duckdb.ParseValue(s) },
-	"golang": func(s string) (any, error) { return golang.ParseValue(s) },
-	"json": func(s string) (any, error) { return json.ParseValue(s) },
-	"python": func(s string) (any, error) { return python.ParseValue(s) },
+	"cel":        func(s string) (any, error) { return cel.ParseValue(s) },
+	"csv":        func(s string) (any, error) { return csv.ParseValue(s) },
+	"cue":        func(s string) (any, error) { return cue.ParseValue(s) },
+	"duckdb":     func(s string) (any, error) { return duckdb.ParseValue(s) },
+	"golang":     func(s string) (any, error) { return golang.ParseValue(s) },
+	"json":       func(s string) (any, error) { return json.ParseValue(s) },
+	"python":     func(s string) (any, error) { return python.ParseValue(s) },
 	"typescript": func(s string) (any, error) { return typescript.ParseValue(s) },
-	"xml": func(s string) (any, error) { return xml.ParseValue(s) },
-	"xmlnotc": func(s string) (any, error) { return xmlnotc.ParseValue(s) },
-	"yaml": func(s string) (any, error) { return yaml.ParseValue(s) },
+	"xml":        func(s string) (any, error) { return xml.ParseValue(s) },
+	"xmlnotc":    func(s string) (any, error) { return xmlnotc.ParseValue(s) },
+	"yaml":       func(s string) (any, error) { return yaml.ParseValue(s) },
 }
 
 type cell struct {
@@ -73,7 +73,7 @@ func walk(v reflect.Value, seen map[uintptr]bool) {
 
 type tot struct {
 	inputs, failed, chunks, capacity, used, live, dead, pinnedDead, tail, freeCells, deadMemo, deadPub, liveUnpub, multi int
-	deadBy, liveBy map[string]int
+	deadBy, liveBy                                                                                                       map[string]int
 }
 
 func measure(parse func(string) (any, error), in string, t *tot) {
