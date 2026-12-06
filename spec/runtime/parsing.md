@@ -1633,9 +1633,7 @@ The conditions below use these action expressions.
   values that actions build from a value that the view reshapes
   ([Cost View](../proofs/cost-view.md); Lemma 18 of the
   [linear cost proof](../proofs/linear-cost.md) covers those values and the
-  run-time errors of the actions that build them, apart from the size degrees
-  of an element taken by index from a reshaped capture, step 7 of its
-  [open steps](../proofs/linear-cost.md#open-steps)),
+  run-time errors of the actions that build them),
   with the memoized rules and the left-recursion cycles of the grammar as
   written.
 - A **unit** is an expression after whose failure the parser continues at the
