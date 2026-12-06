@@ -48,7 +48,10 @@ for the [cost view](#setting) that the classifier reads, and the
 as written, except for the values that actions build from values that the view
 reshapes and the run-time errors of those actions, which Lemma 18 covers apart
 from the size degrees of an element taken by index from a reshaped capture,
-step 7 of [Open Steps](#open-steps). Lemma 6 is proved given the count
+step 7 of [Open Steps](#open-steps). Lemma 18 proves its claims 1 to 4; claim 5
+is argued from the proofs of Lemmas 6, 7 and 11, which it reuses for the values
+of the written grammar, and claim 6 rests on Lemma 6, so on step 1 as well.
+Lemma 6 is proved given the count
 of activations of Lemma 4 (step 1 of [Open Steps](#open-steps)). The theorem is
 proved from the others, so the promise of the class Linear rests on Lemmas 4 and
 5, which are outlines, on Lemma 6, which is proved given step 1, on step 3, for
@@ -2947,7 +2950,9 @@ earlier unit back to the last one that starts at or before its own start. A
 unit that starts after the unit before it starts at the end of one of the
 shared calls of that unit, at or before $p$, as the paragraph before the claim
 shows outside the exception of the restarts, which the hypothesis on growth
-steps here excludes. The claim does not bound the run. Three things stay open.
+steps here excludes; and a unit that starts at the start of the unit before it
+either starts after that unit ends or encloses it, since, as that paragraph
+says, a unit that does not start after the unit before it encloses it. The claim does not bound the run. Three things stay open.
 The length of the chain of minimum units: each is an abandoned unit that holds
 all the earlier units of the run, and its start is the start of no earlier
 unit, but the chain is not shown to be shorter than a constant, since the units
@@ -13922,8 +13927,18 @@ that the values of the calls inside $m$ satisfy the claim before $x$ does:
 - *Extra leaves.* `nil` and empty lists, which the rewrites of [Rewrites That
   Change Values](cost-view.md#rewrites-that-change-values) produce where $V$
   has no element: the trailing `nil` of `(X?)*` under N10, the second, empty
-  list of `X* X*` under N9, and the empty lists of the iterations of N10 and
-  N11 that their inner repetition ends at once. Each has constant size.
+  list of `X* X*` under N9, the empty lists of the iterations of N10 and
+  N11 that their inner repetition ends at once, and the `nil` element that a
+  choice keeps in $G$ where N2, N3 or K4 leave it no alternative with a value
+  in $V$. Each has constant size.
+- *Arity.* Splicing changes the number of elements of a tuple without adding
+  a leaf: a sequence-shaped alternative that the choice of one alternative
+  leaves, or an expression whose recovery V1 drops, adds its elements to the
+  sequence around it in $V$ but is one element of that sequence in $G$, and N1
+  and N6 replace a tuple of one element by the element. This regroups the
+  leaves under at most a constant number of further internal nodes, which the
+  next item counts, and it changes which value `$x[i]` names: that belongs to
+  the element taken by index, *Elements of reshaped captures* below.
 - *Internal nodes.* The tuples of sequences and the lists of repetitions that
   $G$ evaluates inside $m$, outside the calls. Each is the value of a
   successful evaluation of an expression of the body inside $m$. Every
@@ -14286,11 +14301,9 @@ memo entry answers a call and the body is not evaluated; the call costs its unit
 in the parse from scratch, and the entry costs the replay of its recovered errors, which the
 evaluation it replaces would have built at a unit each. A call pays its key whether or not it
 looks the key up, so the deferral of the memoization of a rule does not change the count. A first
-parse of a Document counts at most what the parse from scratch counts, and can count less: the
-parse from scratch may leave the first evaluation of a memoized rule at a position without a
-result and evaluate the rule again at the next call there, while a Document stores the result of
-every evaluation and also memoizes the transient rules, so it answers such calls from its memo;
-its work beyond that count is the Document work. A parse after edits
+parse of a Document has the total of the parse from scratch, since the units are defined by the
+evaluation that [Cost](../runtime/parsing.md#cost) describes and not by the work that an
+implementation does, and its work beyond that total is the Document work. A parse after edits
 evaluates a call again where an entry lagged behind by more than 128 edits. This holds for the
 three backends of the engine and for generated Go, whose Documents memoize the same rules as a
 parse from scratch and also store the results of the transient rules. So a Document parse under

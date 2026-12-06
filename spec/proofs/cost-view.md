@@ -20,7 +20,9 @@ the written grammar makes again, Lemma 3 compares one rewrite at a time, Lemma 4
 shows that the written grammar calls no rule in a state in which the view does
 not, and the theorem adds them up with the memo. The values that actions build
 from a value that a rewrite reshapes, and the run-time errors of those actions,
-are not covered: [Scope](#scope) states what is left open.
+are not covered here; [Scope](#scope) states how Lemma 18 of the Linear Cost
+proof covers them, apart from the size degrees of an element taken by index
+from a reshaped capture.
 
 ## Setting
 
