@@ -407,8 +407,13 @@ func (k *classifier) growthOf(t core.ActionExpr, env growthEnv, tc actionCtx) (g
 			s := l.S.plus(r.S)
 			return sized(s), lc.plus(rc).plus(s)
 		default:
-			// An element taken by an index, which is an int and adds nothing to its size.
+			// An element taken by an index, which is an int and adds nothing to its size. Where the
+			// view can reshape the value, the element of the grammar as written can be a whole
+			// component of it instead, which only the size of the whole value bounds.
 			l, lc := k.growthOf(t.L, env, tc)
+			if reshapedIndexOn && k.reshapedValue(t.L, tc) {
+				return sized(l.S), lc.plus(costOf(t.R))
+			}
 			return l.elem(), lc.plus(costOf(t.R))
 		}
 	case *core.Builtin:

@@ -651,6 +651,31 @@ rule main = xs:(x:"a"+ ";")* => len(map($xs, (e) => foldl(0, e.$x, (a, f) => a +
 	{"folds", "fold over a capture at the top, control", `@start
 rule main = x:"a"* => foldl(0, $x, (a, e) => a + 1)
 `, ClassLinear, 0, -1},
+	// An index takes a member of the node that a match builds: $x[0] of x:(R #cut) is the whole
+	// value of R, here n lists of n characters each, and the maps take about n^2 steps (20603,
+	// 81203 and 322403 units for 100, 200 and 400 of each character on the reference parser).
+	{"indexes", "map over a member of a node taken by an index", `@start
+rule main = x:(R #cut) => len(map($x[0], (e) => len(map(e, (f) => 1))))
+rule R = l:"b"* ";" y:"a"* => map($l, (q) => $y)
+`, ClassPoly, 2, -1},
+	// The view drops the cuts that end the alternatives, so that x is the value of R or R2 there
+	// and a one-member node in the grammar as written: an index takes an element of the value of R
+	// in the view and the whole value in the grammar, with the same units as above.
+	{"indexes", "map over a member of a node that the view reshapes", `@start
+rule main = x:(R #cut / R2 #cut) => len(map($x[0], (e) => len(map(e, (f) => 1))))
+rule R = l:"b"* ";" y:"a"* => map($l, (q) => $y)
+rule R2 = l:"c"* ";" y:"a"* => map($l, (q) => $y)
+`, ClassPoly, 2, -1},
+	{"indexes", "map over the value of a rule, control", `@start
+rule main = x:R => len(map($x, (e) => len(map(e, (f) => 1))))
+rule R = l:"b"* ";" y:"a"* => map($l, (q) => $y)
+`, ClassPoly, 2, -1},
+	// An index into a value that the view does not reshape takes an element of it, whose parts
+	// are own and add up to at most the input.
+	{"indexes", "map over an element of the value of a rule, control", `@start
+rule main = x:R => len(map($x[0], (e) => len(map(e.$as, (f) => 1))))
+rule R = l:"b"* ";" ys:(as:"a"+ ",")* => map($l, (q) => $ys)
+`, ClassLinear, 0, -1},
 }
 
 // TestClassifierSoundness checks the class of each grammar in classifierSoundnessCases.
@@ -737,6 +762,11 @@ var classifierSoundnessMutants = []struct {
 	// Either rule alone rejects the dropped result behind a predicate: without both, condition 5
 	// misses the alternative that drops the result and no source is around the call of R.
 	{"leadingPass+leaderSource", []string{"growing/dropped result behind a predicate"}, ClassLinear},
+	// An element of a node taken as an element of its members.
+	{"tupleElem", []string{"indexes/map over a member of a node taken by an index"}, ClassLinear},
+	// An element taken by an index from a value that the view reshapes, taken as an element of the
+	// value of the view.
+	{"reshapedIndex", []string{"indexes/map over a member of a node that the view reshapes"}, ClassLinear},
 	// A fold whose steps cost less than degree 3 counted without the lambdas around it.
 	{"foldRuns", []string{
 		"folds/fold over a capture inside a map",
@@ -766,6 +796,10 @@ func setSoundnessHooks(hook string, on bool) {
 		operandValuesOn = on
 	case "foldRuns":
 		foldRunsOn = on
+	case "tupleElem":
+		tupleElemOn = on
+	case "reshapedIndex":
+		reshapedIndexOn = on
 	case "leadingPass+leaderSource":
 		leadingPassOn, leaderSourceOn = on, on
 	default:
