@@ -525,8 +525,12 @@ except in a parse with missing-token insertion, which records the errors of
 every reused result one by one; the syntax errors that it builds are events,
 which bound them.
 
-The first parse of a [Document](documents.md) has the total of a parse of its
-text from scratch. A later parse counts the events it performs: a result that
+The first parse of a [Document](documents.md) counts at most the total of a
+parse of its text from scratch, and can count less: a Document stores the
+result of every first evaluation of a memoized rule, where an ordinary parse
+leaves the first results at new positions out of the memo
+([Evaluations of Rules](#evaluations-of-rules)), so a repeated call that the
+ordinary parse evaluates again is a call and a key in the Document. A later parse counts the events it performs: a result that
 it reuses from an earlier parse counts as a call, and its key if the rule is
 memoized, and a result that it evaluates again counts its evaluation. What a
 later parse reuses is therefore part of its total, and [Documents](documents.md)
@@ -3094,8 +3098,8 @@ into reads. A parser generated without limit controls spends no budget and
 accepts only a zero `Compute` and `Unlimited`.
 
 For a `Document`, `n` is the length of the text at each `Parse`. The first
-parse of a `Document` counts the total of a parse of its text from scratch,
-and a later parse counts the events that it performs
+parse of a `Document` counts at most the total of a parse of its text from
+scratch, and a later parse counts the events that it performs
 ([Compute Units](#compute-units)); an explicit `Compute` limit and the default
 count the same events. A result that a later parse reuses counts as a call,
 and its key if the rule is memoized, where the parse from scratch counts at
