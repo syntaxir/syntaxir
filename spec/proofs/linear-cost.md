@@ -1,6 +1,6 @@
 # Linear Cost
 
-Arata Furukawa · Last revised 2026-12-03
+Arata Furukawa · Last revised 2026-12-06
 
 This proof shows that the [Conditions for Linear Cost](../runtime/parsing.md#conditions-for-linear-cost)
 bound the [cost](../runtime/parsing.md#cost) of every parse whose records
@@ -46,14 +46,16 @@ Lemmas 13 and 15 are proved
 for the [cost view](#setting) that the classifier reads, and the
 [Cost View](cost-view.md) proof transfers every bound on the view to the grammar
 as written, except for the values that actions build from values that the view
-reshapes and the run-time errors of those actions, step 7 of
-[Open Steps](#open-steps). Lemma 6 is proved given the count
+reshapes and the run-time errors of those actions, which Lemma 18 covers apart
+from the size degrees of an element taken by index from a reshaped capture,
+step 7 of [Open Steps](#open-steps). Lemma 6 is proved given the count
 of activations of Lemma 4 (step 1 of [Open Steps](#open-steps)). The theorem is
 proved from the others, so the promise of the class Linear rests on Lemmas 4 and
 5, which are outlines, on Lemma 6, which is proved given step 1, on step 3, for
 the restarts of the activations of the operators of an Operators Rule and the
 continuations of its units, and, for the
-values that actions build from reshaped values, on step 7. Lemma 12
+values that actions build from an element taken by index from a reshaped
+capture, on step 7. Lemma 12
 and its corollary add what a [Document](../runtime/documents.md) parse charges
 beyond the cost: they are proved given the same counts, step 3 and the bounds of
 [Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse), in
@@ -141,8 +143,11 @@ on every input, which is the condition of the cost view. So a bound on the parse
 of the view is a bound on the parse of the grammar. The [Cost View](cost-view.md)
 proof shows that condition for every rewrite that the view applies, with explicit
 constants, except for the values that actions build from a value that a rewrite
-reshapes and the run-time errors of those actions, which step 7 of
-[Open Steps](#open-steps) leaves open.
+reshapes and the run-time errors of those actions. Lemma 18 covers those: the
+errors only end the parse early, and the judgments that the classifier makes on
+the captures of the view hold of the values of the written grammar, apart from
+the size degrees of an element taken by index from a reshaped capture, which
+step 7 of [Open Steps](#open-steps) leaves open.
 
 **Cost.** By [Cost](../runtime/parsing.md#cost), the cost of a parse is
 $C = C_{\mathrm{body}} + C_{\mathrm{in}} + C_{\mathrm{it}} + C_{\mathrm{val}}$:
@@ -2840,6 +2845,68 @@ step of a growth around that unit, at the position of the growth; a unit
 that does not start after it encloses it and starts at or before its start.
 So the start can move forward and back, and the changes are not shown to be
 a constant number in a run.
+
+**Starts below the minimum.** Let the rule $r$ of the consecutive links $i$
+to $k$ of $\sigma$ at $q$ call no rule, read no variable, not be memoized at
+its calls and not be a scan-only rule, let $s_l$ be the position where $w_l$
+starts, at the end of its seed for a step of a growth after the first, and let
+none of the frames that a link leaves (*Leaf links after other shared calls*)
+and no body evaluation that the parser leaves or starts from the end of $w_i$
+to $e'_k$ be a growth step. Let $i \le j \le l < k$ with
+$s_{l+1} < \min_{j \le m \le l} s_m$. Then $w_{l+1}$ encloses each of $w_j,
+\ldots, w_l$.
+
+*Proof.* Let $\mu = \min_{j \le m \le l} s_m$. For each link $m$, the
+paragraph *No return before the start of the units* of the proof of *Leaf
+links with one unit start* shows, with $s_m$ in place of $\tau$ and using of
+the hypotheses only those on the link $m$ stated here, that from the end of
+$w_m$ to the start of $\alpha_m$ the parser starts no evaluation before $s_m$;
+and an evaluation that the parser starts while $w_m$ is in progress lies
+inside $w_m$ and starts at $s_m$ or later. Every time $t$ from the start of
+$w_j$ to the start of $\alpha_l$ is one of these. Let $m$ be the greatest index
+in $j, \ldots, l$ whose unit has started at $t$; there is one, since $w_j$
+has. If $w_m$ has not ended at $t$, $t$ lies in it. Otherwise $t$ is after the
+end of $w_m$, and before the start of $\alpha_m$: if $m < l$, the unit
+$w_{m+1}$ contains $e_{m+1} = e'_m$, which contains $\alpha_m$, so $w_{m+1}$
+started before $\alpha_m$, and it has not started at $t$ by the choice of $m$;
+if $m = l$, $t$ is before $\alpha_l$ by its range. So from the start of $w_j$
+to the start of $\alpha_l$ the parser starts no evaluation before $\mu$.
+
+$w_{l+1}$ starts at $s_{l+1} < \mu$, and it contains $e'_l$, which contains
+$\alpha_l$, so it was started before $\alpha_l$, and so before $w_j$ started.
+It is in progress when $\alpha_l$ starts. For $j \le m \le l$, $w_m$ is in
+progress when $\alpha_{m-1}$, which lies in it, starts, and that is at or
+after the start of $w_j$, since $\alpha_{m-1}$ starts no earlier than
+$\alpha_{j-1}$, which lies in $w_j$, and before $\alpha_l$. So $w_m$ and
+$w_{l+1}$ are both in progress at that time, and one contains the other. If
+$w_m$ contained $w_{l+1}$, it would start at or before $s_{l+1}$, which is
+less than $s_m$. So $w_{l+1}$ encloses $w_m$, and is not $w_m$, since they
+start at different positions. $\square$
+
+As in the proof of *Leaf links with one unit start*, every link of the run
+evaluates $r$ at one position $p$, since $r$ calls no rule. So along the run
+the units that start before every earlier unit of the run since the link $i$,
+the **minimum units**, form a chain, each enclosing the
+one before it and every unit between them, all enclosing $w_i$ and starting
+at strictly decreasing positions; each is abandoned, as every unit is. A unit
+that starts before the unit just before it encloses that unit and every
+earlier unit back to the last one that starts at or before its own start. A
+unit that starts after the unit before it starts at the end of one of the
+shared calls of that unit, at or before $p$, as the paragraph before the claim
+shows outside the exception of the restarts, which the hypothesis on growth
+steps here excludes. The claim does not bound the run. Three things stay open.
+The length of the chain of minimum units: each is an abandoned unit that holds
+all the earlier units of the run, and its start is the start of no earlier
+unit, but the chain is not shown to be shorter than a constant, since the units
+lie on the path of the evaluations in progress at the start of $w_i$, whose
+length the input bounds, not the grammar. The number of forward moves between
+two minimum units: each lands on the end of a shared call of the unit before
+it, at or before $p$, and the next minimum unit, if there is one, encloses
+them. And the frames that the
+links between them leave: they end at the different positions
+$\tau_0, \ldots, \tau_{x-1}$ of part 1 of *Leaf links after other shared
+calls*, while *Nesting at one end* and part 2 of that claim compare frames
+left at one position.
 
 **Outer links across runs.** Let $l < l'$ be leaf links of $\sigma$ at $q$
 whose shared call is the first, both at one position $p$, so that $w_l$ and
@@ -13648,6 +13715,283 @@ scanning source inside the body of a region rule, such as `(!"*/" .)*` in an unc
 stays a scanning source, so the input that a failed comment examined is still counted against the
 units around it.
 
+## Lemma 18 (Reshaped Values)
+
+The lemmas above are proved on the [cost view](#setting) $V$ of the grammar
+$G$ as written, and the [Cost View](cost-view.md) proof transfers their bound
+to $G$ for $C'_G$, the cost less the values that actions build from
+[reshaped](cost-view.md#rewrites-that-change-values) values, on the inputs on
+which no such action stops a parse with a run-time error. This lemma covers
+those actions and their errors, apart from one judgment that it names.
+
+Let $\Omega$ be the least set of the actions of $G$ that holds every action
+that reads a reshaped value and every action that reads a value that an action
+of $\Omega$ built, through captures, members, the values of rules and the reads
+of variables, as [Conditions for Linear
+Cost](../runtime/parsing.md#conditions-for-linear-cost) lets a value pass
+outward and **holds** defines it. An inline action counts through the action
+of its hidden rule. Let $G^{\mathrm{nil}}$ be $G$ with the expression of each
+action of $\Omega$ replaced by `nil`, so that the action builds `nil` and
+copies nothing, and $V^{\mathrm{nil}}$ the view $V$ with the same replacement.
+Let $C^{\Omega}_G$ be the part of $C_G$ that the evaluations of the actions of
+$\Omega$ charge, an evaluation that stops with a run-time error charging what
+it did before it stopped.
+
+**Claims.** Let the rules that the start rule reaches satisfy conditions 1 to
+5 on $V$.
+
+1. *No predicate reads $\Omega$.* No predicate and no binding of $G$ reads, in
+   any evaluation, a reshaped value or a value that an action of $\Omega$
+   built.
+2. *Same steps.* A parse of $G$ and the parse of $G^{\mathrm{nil}}$ of the
+   same input make the same evaluations, in the same states, with the same
+   matches and failures, and differ only in the values that the actions of
+   $\Omega$ build and in what holds them, until the parse of $G$ evaluates an
+   action of $\Omega$ that stops with a run-time error, where it ends. So
+   $C_G \le C_{G^{\mathrm{nil}}} + C^{\Omega}_G$.
+3. *The view of $G^{\mathrm{nil}}$.* $V^{\mathrm{nil}}$ is the cost view of
+   $G^{\mathrm{nil}}$, and the rules that the start rule reaches satisfy
+   conditions 1 to 5 on it. So the [Cost View](cost-view.md#theorem-cost-view)
+   theorem bounds $C_{G^{\mathrm{nil}}}$ by $3A \cdot C_{V^{\mathrm{nil}}}$ on
+   every input, with no exception for run-time errors, and the theorem of
+   this proof bounds $C_{V^{\mathrm{nil}}}$.
+4. *One evaluation for each.* Every evaluation of an action that the parse of
+   $G$ makes in the own cost of a keyed evaluation, a growth run or the start
+   ([Own cost](cost-view.md#setting)) is an evaluation of the same action, over
+   captures with the same matches, that the parse of $V$ makes in the own cost
+   of one with the same key or state, and distinct evaluations of $G$ in one
+   own cost are distinct in $V$.
+5. *The judgments on captures.* For every capture of a rule and every
+   evaluation of it, the value that $G$ gives it satisfies each judgment that
+   the classifier makes on the corresponding capture of $V$ and that condition
+   4 and the size degrees read, up to a constant factor of the grammar, except
+   the shape of an element taken by index from a capture whose value a rewrite
+   reshapes (*Elements of reshaped captures* below).
+6. Given 5 for the actions of $\Omega$, $C^{\Omega}_G$ is at most a constant
+   times the bound of Lemma 6 on the parse of $V$, and the bound of the
+   theorem holds for $C_G$ with a constant that also depends on $A$.
+
+*Proof of 1.* By Lemma 1 of the [Cost View](cost-view.md#lemma-1-context)
+proof, a predicate observes a value only by naming a read capture of its rule,
+and a variable that holds a captured value was bound by a binding that names a
+read capture. Fix a read capture $c$, and let $W$ be the expressions inside $c$
+and in the bodies of the rules that are value-read
+([Cost View](../runtime/parsing.md#cost-view)): a rule called in a value position
+inside $c$ is value-read, and so is a rule called in a value position in the
+body of a value-read rule. A value passes outward only through value positions,
+so every value that $c$ holds is the value of an expression of $W$ or is built
+by an action of a rule of $W$, an inline action inside $c$ counting as the
+action of its hidden rule, which is called in a value position inside $c$. The
+expressions of $W$ are not free of value conditions, so no rewrite that changes
+a value applies to them (the conditions of [Rewrites That Change
+Values](cost-view.md#rewrites-that-change-values)), and no value of $W$ is
+reshaped. An action of a rule of $W$ reads the captures of its rule, which are
+in $W$, the members of their nodes, which name captures of rules called in value
+positions inside them and so in $W$, and variables. By induction on the stage at
+which an action enters the least set $\Omega$, no action of a rule of $W$ is in
+$\Omega$: one that enters first reads a reshaped value, which no value of $W$
+is, and one that enters later reads a value that an earlier action of $\Omega$
+built, through its captures, which would make that action one of a rule of $W$,
+or through a variable, whose binding names a read capture and so is covered by
+the same argument with that capture at an earlier stage. So $c$ holds no
+reshaped value and no value of $\Omega$, and neither does a binding that names
+it. $\square$
+
+*Proof of 2.* By [Types and Errors](../language/actions.md#types-and-errors),
+an action changes no state of the parse other than through its value and a
+run-time error, which ends the parse, unlike a run-time error in a predicate,
+which makes the predicate fail. Which evaluations the parse makes, their
+states, matches and failures, depend on the values only through the
+predicates and bindings that read them, and by 1 none reads a value that
+differs between $G$ and $G^{\mathrm{nil}}$: the actions outside $\Omega$ read
+no value of $\Omega$ and no reshaped value, by the least set, and build the
+same values in both. The memo stores the result of an evaluation with its
+value, and a call that the memo answers in one parse is answered in the other,
+since the keys, the states and the entries other than their values agree. So
+the two parses agree up to the first run-time error of an action of $\Omega$
+in $G$, after which $G$ makes no step. Every unit of $C_G$ up to that point
+that is not charged by an action of $\Omega$, $C^{\Omega}_G$, is a unit of
+$C_{G^{\mathrm{nil}}}$. $\square$
+
+*Proof of 3.* The conditions of the rewrites of [Cost
+View](../runtime/parsing.md#cost-view) read the expressions of the bodies, the
+predicates and their captures, the calls and whether a rule has an action, but
+not what an action computes: a splice rule and a cheap rule are defined by
+having no action, and `=> nil` is an action. So the same rewrites apply to the
+bodies of $G^{\mathrm{nil}}$ in the same order, and the view of
+$G^{\mathrm{nil}}$ is $V^{\mathrm{nil}}$. Each of conditions 1 to 5 states a
+requirement on every binding, scanning source, copying operation or leader of
+a set that the grammar fixes; the replacement removes copying operations, and
+with them scanning sources, and adds none, and changes no binding, since by 1
+no binding reads a value of $\Omega$. So a requirement that holds on $V$ holds
+on $V^{\mathrm{nil}}$. No action of $G^{\mathrm{nil}}$ reads a reshaped value,
+since the actions outside $\Omega$ do not, so the Cost View theorem applies to
+$G^{\mathrm{nil}}$ with $C'_{G^{\mathrm{nil}}} = C_{G^{\mathrm{nil}}}$ on every
+input. $\square$
+
+*Proof of 4.* By Lemma 3 of the [Cost View](cost-view.md#lemma-3-one-rewrite)
+proof, for every state in which $G_i$ evaluates the replaced expression $e$,
+$e'$ in $G_{i+1}$ has the same match or failure and captures, and the
+evaluations that $e$ makes there and $e'$ does not are evaluations again of
+expressions evaluated again cheaply, of the kind of its Lemma 2, or make no
+call. An expression evaluated again cheaply contains no inline action and calls
+only cheap rules, which are memoized, so that their bodies are keyed
+evaluations with own costs of their own, or have no action. So every
+evaluation of an action in an own cost of $G_i$ is one that $G_{i+1}$ makes in
+the same own cost, at the same state, over captures with the same matches, and
+by induction along $G_0, \ldots, G_m$ one that $V$ makes. The own cost of a
+keyed evaluation, a growth run or the start is a function of its key or state
+(the proof of the Cost View theorem), and by *Keys of the view* there the parse
+of $V$ makes one with each key of the parse of $G$. $\square$
+
+*Proof of 5.* Fix a capture $x$ of a rule body and an evaluation of it in a
+parse of $G$, with match $m$, and the evaluation that the parse of $V$ makes of
+it in the corresponding own cost (4), with the same match. The value $v_G$ in
+$G$ and $v_V$ in $V$ are built by the forms of
+[Values](../language/parser-expressions.md#values-and-the-concrete-syntax-tree)
+from the following, by induction on the order in which evaluations end, so
+that the values of the calls inside $m$ satisfy the claim before $x$ does:
+
+- *The same leaves.* The text and nodes of subranges of $m$, the values of
+  calls, and the captures in positive lookaheads. A rewrite adds no call and no
+  capture, and the calls that it removes never give a value to the expression
+  around them: N2 drops alternatives that are never evaluated, N3 an
+  alternative that fails wherever it is evaluated, K4 a sequence that never
+  matches, N4 the items after a bottom, and V1 a recovery whose skip never
+  runs; the left factoring and N3 evaluate a prefix again with the result of
+  its first evaluation (Lemma 2 of the Cost View proof). So each call value
+  that $v_G$ holds is the value, in $G$, of a call that $x$ in $V$ holds, at the
+  same position and with the same key, and each capture in a positive
+  lookahead that $v_G$ holds is one that $v_V$ holds. In particular, the calls
+  that the parse of $G$ makes inside $x$ follow edges of the call graph of $V$,
+  so a call that $v_G$ holds is on a recursion with the rule of $x$ only if
+  the classifier, reading $V$, sees that call on that recursion.
+- *Extra leaves.* `nil` and empty lists, which the rewrites of [Rewrites That
+  Change Values](cost-view.md#rewrites-that-change-values) produce where $V$
+  has no element: the trailing `nil` of `(X?)*` under N10, the second, empty
+  list of `X* X*` under N9, and the empty lists of the iterations of N10 and
+  N11 that their inner repetition ends at once. Each has constant size.
+- *Internal nodes.* The tuples of sequences and the lists of repetitions that
+  $G$ evaluates inside $m$, outside the calls. Each is the value of a
+  successful evaluation of an expression of the body inside $m$. Every
+  iteration of a repetition but its last consumes input, outside the calls
+  that it makes or inside one, and the iterations of one repetition in
+  distinct evaluations of it are disjoint, so by induction on the nesting of
+  the repetitions of the body, an expression at nesting depth $d$ succeeds
+  inside $m$ at most $(d + 1)(u + k + 1)$ times, where $u$ is the input that $m$
+  consumes outside the calls that it makes and $k$ the number of those calls.
+  So the internal nodes of $v_G$ outside the calls, and its extra leaves, are
+  at most $|B|^2 (u + k + 1)$, with $|B|$ the size of the body.
+
+From these:
+
+- *Boundedness.* When the classifier finds $v_V$ bounded in size, a capture of
+  an expression whose matches are bounded in length, or of a repetition with
+  an upper bound, the matches of $x$ in $G$ are the same and so bounded, and
+  $v_G$, built from a bounded number of leaves of bounded size and internal
+  nodes, is bounded too. A bounded list of $V$ is a bounded list of $G$ by the
+  same count, since a repetition with an upper bound is kept by every rewrite
+  and N10, which joins repetitions, applies only to unbounded ones.
+- *What a value holds and includes.* The values of calls on a recursion with
+  the rule, the fold accumulators, the captures in positive lookaheads and the
+  values of variables that $v_G$ holds or includes are among those that
+  $v_V$ does, by the same leaves; the classifier reads them from the captures
+  and calls inside $x$, which are those of $V$. So every judgment of condition
+  4 on what a copy of $x$ copies, and the cases *Outside lambdas* of Lemma 6,
+  hold of $v_G$.
+- *Own values.* An own capture of $V$ has an own value in $G$: its leaves are
+  own (the calls by induction), its extra leaves have constant size, and its
+  internal nodes outside the calls are at most a constant times $|m| + 1$, so
+  the size of $v_G$ is at most a constant times $|m| + 1$ plus the own values of
+  the calls, as *Own values* in Lemma 7 counts them.
+- *Sizes.* The inductions of *Own values* and *Size degrees above 1* in
+  Lemma 7 bound a value one level at a time: the value of a match apart from
+  the values of the calls on its recursion that it holds, with the calls
+  outside the recursion inside its own span and bounded by the induction on
+  components. In $G$ such a level has the leaves of the level of $V$, and
+  besides them at most $|B|^2 (u + k + 1)$ internal nodes and extra leaves of
+  constant size, by the item above, where $u + k$ is at most the own span plus
+  the calls on the recursion that it makes, which the count $N_{\mathcal{S}}$
+  of those inductions already counts. So the inductions go through for $G$
+  with larger constants, and every size degree $d \ge 1$ that the classifier
+  gives a capture of $V$ bounds its value in $G$. *Top sizes* in Lemma 11 is
+  proved for every grammar whose copying operations satisfy condition 4 as the
+  item on what a value holds gives it, so it holds of $G$. The number of
+  elements of $v_G$, when it is a list, is at most that of $v_V$ plus one: N10
+  makes a list of the iterations of the outer repetition, at most two, or for
+  `(X?)*` the elements of $V$ and a trailing `nil`, and N9 and N11 make tuples,
+  not lists.
+- *Elements.* The classifier reads the elements of a capture of a repetition,
+  the parameter of a lambda over it, as the values of the body of the
+  repetition. Under N10, $G$ has as elements the lists of the inner runs:
+  disjoint parts of the list of $V$, each own when the elements of $V$ are own,
+  since the inner runs are disjoint matches. So the sums of *Inside lambdas over
+  lists that are not bounded* in Lemma 6 hold for $G$: the sizes of the
+  elements of a list add up, in $G$, to at most the size of the list of $V$
+  plus its number of elements, which is the sum that the classifier bounds by
+  the size degree of the list, and an own list of $V$ has own, disjoint
+  elements in $G$. The number of elements, which the degree leaves out for
+  own lists, is at most that of $V$ plus one. A list that is not a capture of a
+  repetition has no elements that the classifier reads from a body, and its
+  judgments are those of the values that it is built from.
+- *Members.* A member `$x.$y` names a capture of the rule whose node $x$
+  holds, which every rewrite keeps, so it is covered by the induction.
+
+*Elements of reshaped captures.* The classifier gives an element taken by
+index, `$x[i]`, a size that it does not bound, which is sound for $G$, but it
+gives it the shape of an element of the value of $x$ in $V$ for the size
+degrees: for a capture of a repetition, the shape of its body. When a rewrite
+reshapes the value of $x$ into a tuple, $G$'s `$x[i]` is a whole component of
+that tuple instead: under N9, `x:("a"* "a"*)` makes `$x[1]` the second list in
+$G$ and a character in $V$; under N1, N6 or the choice of one alternative,
+`x:(r #cut)` makes `$x[0]` the value of `r` in $G$ and an element of that value
+in $V$; and so under N11, V1 and the left factoring. A size degree of a lambda
+over `$x[i]` and of the sums of Lemma 6 that read it is then computed from a
+shape that can be smaller than that of the value of $G$. This judgment is not
+shown sound, and the claim excepts it. It closes if the classifier gives an
+element taken by index from a capture whose value a rewrite reshapes the shape
+of the whole capture, which bounds every component of it by the items above,
+or if the view keeps the shape of every value that an action reads by index.
+$\square$
+
+*Proof of 6.* Split $C_G$ by 2 into $C_{G^{\mathrm{nil}}}$, bounded by 3 and
+the theorem, and $C^{\Omega}_G$. An evaluation of an action of $\Omega$ in $G$
+that stops with a run-time error charges no more than the same operations
+would up to that point, so it suffices to bound the evaluations as if each ran
+to its end. By 4, they lie in own costs that are functions of their keys, at
+most three keyed evaluations and two growth runs with one key in $G$ (the
+proof of the Cost View theorem), and each corresponds to an evaluation of the
+same action that $V$ makes, at most once each in one own cost. The proof of
+Lemma 6 bounds one such evaluation in $V$ by a constant times $\rho + L$ for
+each copying operation that is a scanning source in $V$, and by a constant
+times $L + 1$ otherwise; it reads the values that the operation reads only
+through condition 4, *Top sizes* and *Sizes in the read input* of Lemma 11, the
+own values and the size degrees, and the boundedness of the lists of Lemma 7.
+By 5 each of these holds of the values of $G$ with a larger constant, outside
+the excepted judgment. An operation whose operand is bounded in $V$ is bounded
+in $G$, and so of constant cost in both. The read input is the same: the own
+spans of the same evaluations, since the matches and the calls on the
+recursion are the same. The iterations of the repetitions of those
+evaluations in $G$ are at most $A$ times those in $V$, by *One rewrite in every
+evaluation* of the Cost View proof applied to iterations, which are units of
+the own cost. So $\rho$ in $G$ is at most $A$ times $\rho$ in $V$, and the
+evaluation in $G$ costs at most a constant times what the proof of Lemma 6
+charges to its evaluation in $V$. Summing with the multiplicity three,
+$C^{\Omega}_G$ is at most a constant times the sum that Lemma 6 bounds for the
+parse of $V$, and with 3 the bound of the theorem holds for $C_G$. $\square$
+
+The same argument bounds the compute units of each backend, with the factor
+$u_b$ of the [Cost View](cost-view.md#theorem-cost-view) theorem, since a
+backend charges for each unit of the cost at most $u_b$ units.
+
+What this leaves of step 7 of [Open Steps](#open-steps) is the excepted
+judgment of 5: the size degrees of an element taken by index from a capture
+whose value a rewrite reshapes. The judgments of condition 4 on what a copy
+holds, on boundedness and on own values are sound for $G$, so a grammar that
+the excepted judgment misclassifies needs a lambda or a sum of Lemma 6 whose
+list or whose read value is such an element and whose degree in $G$ exceeds
+the one that the classifier computes from the element of $V$ beyond 1.
+
 ## Theorem (Linear Cost)
 
 When every rule that the start rule reaches satisfies conditions 1 to 5, every
@@ -13686,9 +14030,9 @@ The theorem rests on Lemmas 4 and 5, which are outlines, on Lemma 6,
 which is proved given step 1 of [Open Steps](#open-steps), on step 3, for the
 restarts of the activations of the operators of an Operators Rule and the
 continuations of its units, on which the
-count of Lemma 4 rests, and, for the values that actions build from reshaped
-values, on step 7. It takes as a hypothesis the order of the bounds that
-*Order* after Lemma 17 states, and it leaves the parts that step 8 lists. So
+count of Lemma 4 rests, and, for the values that actions build from an element
+taken by index from a reshaped capture, on step 7, which Lemma 18 leaves. It
+takes as a hypothesis the order of the bounds that *Order* after Lemma 17 states, and it leaves the parts that step 8 lists. So
 the promises of the classes Linear and Linear Given an Environment Bound
 rest on these too.
 
@@ -14457,7 +14801,8 @@ A new condition enters the proof in one of two ways.
 The outlines leave steps 1, 3, 4 and 6 to be made precise, step 2 lists what
 Lemma 5 proves of the continuations of growing units, step 5 states how
 Lemma 11 bounds the values of variables, step 7 is the part of the
-condition of the cost view that the [Cost View](cost-view.md) proof leaves open,
+condition of the cost view that the [Cost View](cost-view.md) proof and
+Lemma 18 leave open,
 and step 8 lists what the records leave.
 
 Step 1 concerns only the *Sources without records* of Lemma 17, among them
@@ -14732,7 +15077,19 @@ theorem covers such a parse.
    changes along a run: a unit can start at the end of a shared call of the
    unit before it, at the position of a growth around that unit in the
    exception of the restarts, or enclose that unit and start before it, so
-   the start can move forward and back.
+   the start can move forward and back. *Starts below the minimum* shows that
+   a unit that starts before every unit since some link of the run encloses
+   them all, so that the units that set a new minimum form a chain of nested
+   abandoned units with decreasing starts. Open are the length of that chain,
+   which the evaluations in progress bound but not the grammar, the number of
+   forward moves between two of its units, and the frames that the links
+   between them leave at the different ends of the shared calls, which
+   *Nesting at one end* does not compare. A search for a counterexample
+   would take families such as `main = C r "z" / C r "w"` with `r = [ ]*`
+   and a memoized `C` whose abandoned inner attempts reach the position of the
+   scan, nested to a depth that grows with the input, and look for a grammar
+   that the classifier accepts as Linear and whose measured compute grows
+   faster than the input.
    *Nesting at one end* shows that evaluations of a call that nest without a
    bound and end at one position, through restarts as well, make the call
    nest at one end, which keeps the call of `R` in that grammar from being
@@ -15083,29 +15440,25 @@ theorem covers such a parse.
    pieces of an edited text, which can copy the whole text in each parse after
    an edit. The memory that a Document keeps between parses is not a cost, and
    this proof does not bound it.
-7. **Values built from reshaped values.** The [Cost View](cost-view.md) proof
-   bounds the cost of the written grammar by a constant times that of its view,
-   except for the values that actions build from a reshaped value: the value of
-   an expression that a rewrite replaces where it changes that value, or a value
-   that includes one through a capture, a sequence, a choice or the value of a
-   rule. The rewrites that change a value are listed in
-   [Rewrites That Change Values](cost-view.md#rewrites-that-change-values):
-   N9, N10, N11, the left factoring of N12, the replacement of `!X X` by `_|_`
-   (N12), the drop of every alternative with a value of a choice that keeps one
-   without (N2, N3), the replacement of a sequence of one item, or of a choice
-   of one alternative, by its item, which N1, N6 and the drop of the other
-   alternatives make, and the drop by V1 of a recovery that makes its
-   expression one element. They preserve what the expression
-   matches and its recorded outcome, not its value, and the view applies them
-   only where no predicate reads such a value; an action of the written grammar
-   can still read one, and then reads another shape than the classifier sees in
-   the view: `x:("a"* "a"*) => concat($x[0], …)` copies a list where the view
-   has an element, and `len($x)` of `x:("abc" #cut / "z")` counts one element
-   where the view has three characters. Prove that the values which actions
-   build from a value that one of these rewrites reshapes, and the run-time
-   errors of those actions, stay within a constant factor of what the
-   classifier bounds on the view (or make the view keep the shape of every
-   value that an action reads).
+7. **Elements of reshaped captures.** Lemma 18 covers the values that actions
+   build from a value that a rewrite of [Rewrites That Change
+   Values](cost-view.md#rewrites-that-change-values) reshapes, and the
+   run-time errors of those actions, except one judgment: the classifier gives
+   an element taken by index, `$x[i]`, the shape of an element of the value of
+   `x` in the view, while in the written grammar, when a rewrite reshapes that
+   value into a tuple, `$x[i]` is a whole component of the tuple:
+   `x:("a"* "a"*)` makes `$x[1]` a list in the grammar and a character in the
+   view, and `x:(r #cut)` makes `$x[0]` the value of `r` in the grammar and an
+   element of it in the view. The size degrees of the lambdas and sums of
+   Lemma 6 that read such an element are computed from that shape. Prove that
+   they bound the written grammar, or make the classifier give such an element
+   the shape of the whole capture, which bounds every component by Lemma 18,
+   or make the view keep the shape of every value that an action reads by
+   index. A search for a counterexample would take actions that map or fold
+   over `$x[i]` of a capture that N9, N11, the choice of one alternative or the
+   left factoring reshapes, inside a lambda over another list that is not
+   bounded, and look for a grammar that the classifier accepts as Linear and
+   whose measured compute grows faster than the input.
 8. **What the records leave.** The theorem assumes that the records are
    exact, (R1) of the [Setting](#setting). Eight parts follow; all but
    the second are open. First, (R2) and (R3) are shown only for the sites
