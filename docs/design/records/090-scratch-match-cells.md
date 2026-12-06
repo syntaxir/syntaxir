@@ -64,7 +64,7 @@ the commands are on the branch `perf/match-publication-prototype` (commit `9748d
 | `json` (2) | 31,110 | 31,110 | 0 | 0 | 0 | 0 |
 | `csv` (2) | 30,019 | 30,019 | 0 | 0 | 0 | 0 |
 | `xml` (3) | 31,132 | 31,131 | 1 | 0 | 1 | 1 |
-| `xml`, `text-captures` off (3) | 40,129 | 31,131 | 8,998 | 0 | 1 | 8,998 (359 KB) |
+| `xml`, without text captures (3) | 40,129 | 31,131 | 8,998 | 0 | 1 | 8,998 (359 KB) |
 | `python`, repeated (3) | 178,714 | 52,238 | 126,476 | 52,699 | 0 | 126,476 (5,059 KB) |
 | `typescript`, repeated (2) | 136,099 | 97,372 | 38,727 | 19,338 | 3 | 38,727 (1,549 KB) |
 | `duckdb`, repeated (2) | 163,962 | 50,656 | 113,306 | 21,488 | 0 | 113,306 (4,532 KB) |
@@ -76,9 +76,9 @@ that the result reaches went through one of the conversions above, on every inpu
 
 The table shows four things.
 
-- **XML no longer has the problem that record 160 measured.** The setting `text-captures`
-  ([M200](../../optimizations/mechanisms/M200-text-captures.md)) reads the end-tag name as a range. That name was the
-  source of every dead cell. With the setting off, the same inputs build 8,998 dead cells of the rule `name` again.
+- **XML no longer has the problem that record 160 measured.** [Text captures](../implementation/text-captures.md)
+  read the end-tag name as a range. That name was the source of every dead cell. At the measured base a setting could
+  still turn them off, and without them the same inputs build 8,998 dead cells of the rule `name` again.
 - **The language grammars have it at a larger scale.** The result reaches 7 to 72% of the cells. A dead cell is
   almost never one that was handed to the result: no more than 3 of the 38,727 to 133,116 dead cells of each grammar
   except `yaml` (2,573 of 332,793, under 1%). Those few went into struct objects or lists that the result does not
@@ -299,7 +299,7 @@ node, and a link check for each publication.
 2. The Go printer: the chunk owner of published nodes in the per-parse chunks of the generated code. The generated
    converters pass it to the library's publication. The storage settings apply to it.
 3. Typed Documents: moves of cells and published nodes as above.
-4. Docs: the implementation design page of typed Go printing, the prose of A250, A280 and M200, and the guide's note
+4. Docs: the implementation design page of typed Go printing, the prose of A250 and A280, the design page of text captures, and the guide's note
    on retained memory if it names match chunks.
 5. Measurement: the deterministic metrics, and a timed window of the typed workloads against the base with the
    criterion of the Goals.
