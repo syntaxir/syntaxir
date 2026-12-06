@@ -77,6 +77,43 @@ type TMatch struct {
 	TNode[string]
 	fresh bool
 	Nt    uint16
+	// pub is the copy of the match that the result holds, made when the match is first handed to the
+	// result (publish).
+	pub *TNode[string]
+}
+
+// TSetSpan sets the range of x, and of its published copy if it has one.
+func (x *TMatch) TSetSpan(start, end int) {
+	x.Start, x.End = start, end
+	if x.pub != nil {
+		DebugRespanAfterPublish++
+		x.pub.Start, x.pub.End = start, end
+	}
+}
+
+// DebugRespanAfterPublish counts the ranges set after a publication (a measurement hook).
+var DebugRespanAfterPublish int
+
+// protoOut holds the published string nodes of the parse in progress. The prototype keeps it in a
+// package variable, so it is correct for one parse at a time only; the design keeps it in the generated
+// code's chunks of the parse.
+var protoOut *Chunk[TNode[string]]
+
+// publish returns the copy of x that the result holds, making it on the first publication, so a match
+// handed to the result twice is one value there.
+func (x *TMatch) publish() *TNode[string] {
+	if DebugPublish != nil {
+		DebugPublish(x)
+	}
+	if x.pub == nil {
+		if protoOut == nil {
+			protoOut = &Chunk[TNode[string]]{}
+		}
+		c := Alloc(protoOut)
+		*c = x.TNode
+		x.pub = c
+	}
+	return x.pub
 }
 
 // tnodeType is a registered named node type: its name, and pub, which returns the public form of
@@ -165,10 +202,7 @@ func TPubIn(h *TPubHooks, a any, v any) any {
 		if x.Nt != 0 {
 			return tnodeTypeOf(x.Nt).pub(a, x)
 		}
-		if DebugPublish != nil {
-			DebugPublish(x)
-		}
-		return h.Match(&x.TNode)
+		return h.Match(x.publish())
 	case *TError:
 		return h.Error(&x.TErrorValue)
 	case *TMissing:
@@ -247,19 +281,13 @@ func TPubNodeIn(h *TPubHooks, a any, v any) *TNode[any] {
 //
 // TMatchAs is for generated parsers; not a stable API.
 func TMatchAs[N any](x *TMatch) *N {
-	if DebugPublish != nil {
-		DebugPublish(x)
-	}
-	return (*N)(unsafe.Pointer(&x.TNode))
+	return (*N)(unsafe.Pointer(x.publish()))
 }
 
 // TPubMatch is for generated parsers; not a stable API.
 func TPubMatch(v any) *TNode[string] {
 	if x, ok := v.(*TMatch); ok {
-		if DebugPublish != nil {
-			DebugPublish(x)
-		}
-		return &x.TNode
+		return x.publish()
 	}
 	return nil
 }
@@ -790,6 +818,7 @@ func TParseResolved[T any](r *TRule, input string, o parseOptions, ext any, conv
 		p.recycle()
 		tpool.Put(p)
 	}()
+	protoOut = &Chunk[TNode[string]]{}
 	p.setControl(o.control)
 	o.control.attachTypedMemory(p, ext)
 	p.Observation = newObservation(&o.observe, &p.Silent, nil)
@@ -897,6 +926,7 @@ func (p *TParser) recycle() {
 	p.frames.reset()
 	p.fields.reset()
 	p.memoSlab.reset()
+	p.matchSlab.reset()
 	clear(p.Trail[:cap(p.Trail)])
 	clear(p.KidStack)
 	clear(p.saved[:cap(p.saved)])
@@ -906,7 +936,7 @@ func (p *TParser) recycle() {
 		free[i] = free[i][:0]
 	}
 	*p = TParser{Parser: q, Trail: p.Trail[:0], KidStack: p.KidStack[:0], saved: p.saved[:0], memoSlots: p.memoSlots[:0],
-		nodes: p.nodes, vals: p.vals, frames: p.frames, fields: p.fields, memoSlab: p.memoSlab, free: free}
+		nodes: p.nodes, vals: p.vals, frames: p.frames, fields: p.fields, memoSlab: p.memoSlab, matchSlab: p.matchSlab, free: free}
 }
 
 // tarena allocates values of type T in chunks that are kept from one parse to the next (tpool):
@@ -969,6 +999,7 @@ type TParser struct {
 	frames    tarena[TCaptureFrame]
 	fields    tarena[tfield]
 	memoSlab  tarena[tmemoEntry]
+	matchSlab tarena[TMatch] // the match cells of the parse, scratch: the result holds published copies
 	memoSlots []*tmemoEntry // memo entries by position (chains)
 	// memoIndexes are the hash indexes of the positions whose chain is longer than a lookup walks
 	// (memoScan). They belong to one parse: a typed Document keeps its chains, not its indexes.
@@ -1084,12 +1115,7 @@ var (
 
 // NewMatch returns a match that the parse builds. It charges nothing, as NewNode.
 func (p *TParser) NewMatch(start, end int, text string, fresh bool) *TMatch {
-	if len(p.matches) == 0 {
-		p.matches = p.newMatchChunk()
-		p.memUsed += uint64(len(p.matches)) * matchBytes
-	}
-	m := &p.matches[0]
-	p.matches = p.matches[1:]
+	m := p.matchSlab.one()
 	*m = TMatch{TNode: TNode[string]{Span: sxirinput.Span{Start: start, End: end}, Value: text}, fresh: fresh}
 	if DebugMatchSite != nil {
 		pc, _, _, _ := goruntime.Caller(1)
@@ -1105,12 +1131,7 @@ func (p *TParser) NewNodeOrdinary(typ string, start, end int, kids []any) *TSeq 
 }
 
 func (p *TParser) NewMatchOrdinary(start, end int, text string, fresh bool) *TMatch {
-	if len(p.matches) == 0 {
-		p.matches = p.newMatchChunk()
-		p.memUsed += uint64(len(p.matches)) * matchBytes
-	}
-	m := &p.matches[0]
-	p.matches = p.matches[1:]
+	m := p.matchSlab.one()
 	*m = TMatch{TNode: TNode[string]{Span: sxirinput.Span{Start: start, End: end}, Value: text}, fresh: fresh}
 	if DebugMatchSite != nil {
 		pc, _, _, _ := goruntime.Caller(1)

@@ -10,6 +10,7 @@
 #   (cd internal/bench/proto363/alloc && go run . json csv xml python typescript duckdb cue yaml)
 #   (cd internal/bench/proto363/alloc && MEM=1 go run . json csv xml yaml)
 #   (cd internal/bench/proto363/alloc && DUMP=1 go run . json csv xml python typescript duckdb cue yaml)
+#   (cd internal/bench/proto363/alloc && UNITS=1 go run . json csv xml yaml)
 set -eu
 out=internal/bench/proto363/parsers
 mod=syntaxir.dev/sxir/$out

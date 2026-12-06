@@ -2,19 +2,20 @@
 package main
 
 import (
-	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"os"
 	"runtime"
 	"strings"
+	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
+	rt "syntaxir.dev/sxir/pkg/runtime/libgo"
 
 	"syntaxir.dev/sxir/internal/bench/inputs"
-	"syntaxir.dev/sxir/internal/bench/probe"
 	bcsv "syntaxir.dev/sxir/internal/bench/parsers/csv"
 	bjson "syntaxir.dev/sxir/internal/bench/parsers/json"
 	bxml "syntaxir.dev/sxir/internal/bench/parsers/xml"
+	"syntaxir.dev/sxir/internal/bench/probe"
 	cue "syntaxir.dev/sxir/internal/bench/proto363/parsers/cue"
 	duckdb "syntaxir.dev/sxir/internal/bench/proto363/parsers/duckdb"
 	python "syntaxir.dev/sxir/internal/bench/proto363/parsers/python"
@@ -77,6 +78,12 @@ func measure(name, label string, parse func(string) (any, error), in string) {
 		parse(in)
 	}
 	runtime.ReadMemStats(&a)
+	if os.Getenv("UNITS") != "" {
+		var u uint64
+		err := limited[name](in, sxirruntime.WithComputeReport(&u))
+		fmt.Printf("%-10s %-16s units %d err %v\n", name, label, u, err != nil)
+		return
+	}
 	if os.Getenv("MEM") != "" {
 		fmt.Printf("%-10s %-16s memory count %9d B\n", name, label, memCount(limited[name], in))
 		return
@@ -95,6 +102,11 @@ func measure(name, label string, parse func(string) (any, error), in string) {
 }
 
 func main() {
+	defer func() {
+		if os.Getenv("DUMP") != "" {
+			fmt.Println("ranges set after a publication:", rt.DebugRespanAfterPublish)
+		}
+	}()
 	for _, n := range os.Args[1:] {
 		switch n {
 		case "json":
