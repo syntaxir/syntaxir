@@ -98,9 +98,10 @@ SyntaxIR checkout through its public surface (the `sxir` command, `go test` of `
 runs the Go benchmarks (`go`), the generation and run-time compile benchmarks (`gen`), the generated TypeScript parsers
 under Node (`ts`), the ten language grammars of its `cmd/profilematrix` with their peak RSS, GC share and compile time
 (`matrix`) and the cross-tool wedge (`wedge`), records the sizes of the generated parsers (`size`), saves the raw
-results in that repository and renders its `RESULTS.md` and the figures that the guides quote. A release of those
-results, pinned by `site/benchmarks.json`, is [benchmarks.md](benchmarks.md); `go run ./cmd/timed pin` moves the pin,
-the copy of the figures in `site/figures.json` and the quoted figures in one change.
+results of a capture in a directory of its own. The performance board is built from a capture and published as a
+board version, with the figures that the guides quote computed from the board; `site/benchmarks.json` pins one
+version, and `go run ./cmd/timed pin` moves the pin, the copy of the figures in `site/figures.json` and the quoted
+figures in one change, after it checks that the version gives every figure that a document quotes.
 
 ### Timed Measurement Method
 
@@ -163,16 +164,16 @@ on the reference machine replaces them.
 
 ```bash
 # In a checkout of syntaxir/bench, with this repository at ../syntaxir:
-# the full capture in a measurement window, and the results document
+# the full capture in a measurement window, into the capture directory capture/
 ../syntaxir/.agents/scripts/benchwindow.sh open -m 180 "full benchmark capture"
-../syntaxir/.agents/scripts/benchlock.sh report go run ./cmd/timed -main ../syntaxir -rounds 20
+../syntaxir/.agents/scripts/benchlock.sh report go run ./cmd/timed -main ../syntaxir -dir capture -rounds 20
 ../syntaxir/.agents/scripts/benchwindow.sh close
 
-# A change against its base, Go benchmarks only; the verdicts are in results/results-compare.txt
-../syntaxir/.agents/scripts/benchlock.sh ab go run ./cmd/timed -main ../syntaxir -parts go -base origin/main -rounds 20
+# A change against its base, Go benchmarks only; the verdicts are in ab/results-compare.txt
+../syntaxir/.agents/scripts/benchlock.sh ab go run ./cmd/timed -main ../syntaxir -dir ab -parts go -base origin/main -rounds 20
 
 # Only the sizes, which measure no time and need no window
-go run ./cmd/timed -main ../syntaxir -parts size
+go run ./cmd/timed -main ../syntaxir -dir capture -parts size
 
 # In this repository: a single workload, with CPU and allocation profiles
 go test ./bench -run '^$' -bench 'BenchmarkParse/JSON/closure/codepoints' -benchtime 20x \
@@ -203,7 +204,7 @@ Saved benchmark rows used by the report must contain a positive iteration count 
 `ns/op` value plus finite, nonnegative `B/op` and `allocs/op` values. Zero allocation values are valid; a missing metric
 is not treated as zero. Repeated rows for one benchmark must use the same metric set, and all benchmarks used by one
 report must have the same number of samples. The sample count may be one for a complete single-run report. The
-TypeScript results (`results/results-ts.txt` of syntaxir/bench) carry only the time and throughput of each run; their samples are counted
+TypeScript results (`results-ts.txt` of a capture) carry only the time and throughput of each run; their samples are counted
 separately from the Go results.
 
 Notes:

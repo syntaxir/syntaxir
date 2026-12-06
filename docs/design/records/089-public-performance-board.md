@@ -256,10 +256,13 @@ marker below, never a number from elsewhere.
        time.
      - *A/A sample.* Every ranked value runs in the control arm, so its A/A ratio and tie rule hold as stated. Of the
        unranked values, a quarter of each stratum runs in the control arm, chosen evenly over the stratum's sorted
-       order: the rows of one top-level Go benchmark, or the rungs of one fresh-process entrant. The sample still
+       order: the rows of one top-level Go benchmark, the rows of the TypeScript part (all under `BenchmarkTS`, one
+       stratum), or the rungs of one fresh-process entrant. The sample still
        estimates the stratum's noise for the part's A/A geomean, which is taken over the values with the control. A
        value without the control has no A/A ratio of its own, takes no "noisy" marker, and supports no claim against
-       another revision.
+       another revision. (Amended 2026-12-06: head runs a Go benchmark's rows with the control in processes apart
+       from its rows without it, the same processes as control runs, so that a row's process holds the same other
+       rows in both arms; otherwise their heap, caches and code would bias head against control.)
 3. **Safe defaults.** The headline value of each SyntaxIR entrant is the default configuration: compute limits on,
    spans on, the default position unit. Faster configurations (limits off, Bytes, other profiles) appear only as
    labelled variants.
@@ -386,6 +389,9 @@ differential check per case.
   collector lets the heap grow to about twice what it kept live, so a warm run can reach twice the sweep's peak; in the
   first capture a rung of 2.4 GB in the sweep reached the 4 GB cap warm. A scaling rung is timed only when its sweep
   peak is at most half the memory cap; a larger one is a single run.)
+  (Amended 2026-12-06: until the deterministic part measures them with the collector off, a leaderboard row's
+  allocated bytes and allocations are its benchmark's `B/op` and `allocs/op` with the collector on, the median over
+  its head rounds, which vary by a fraction of a percent; a TypeScript row has none and is marked not yet measured.)
 - **Machine independence.** Compute units, allocated bytes and allocation counts are the same on every machine with
   one toolchain and target; times and peak memory belong to the named machine. The page says which is which.
 - **Outcomes of a hostile case**, recorded separately from growth; each run has exactly one:
@@ -404,11 +410,16 @@ differential check per case.
   (Amended 2026-12-06.) A parse below 10 ms in a fresh process is dominated by the cold state of the process: in
   the first capture those rungs varied by 3% to 21% from run to run and none settled within 20 rounds. The hostile page
   compares outcomes and growth, which single runs show; the timed value of a sub-10 ms rung added no claim.
+  (Amended 2026-12-06.) Every single rung of the hostile and scaling pages says why it is one: it ended without
+  completing, its sweep parse was slower than 1 s or, on the hostile corpus, faster than 10 ms, or, on a scaling
+  ladder, its sweep peak was above half the memory cap. The method section states these limits and the preparing
+  parse below, and the board's validator checks each reason against the rung's values.
 - **Parser preparation.** (Amended 2026-12-06.) A run of one parse first parses the empty input with the case's
   options, untimed, and records that time beside the run. A SyntaxIR parser builds the program of its backend on its
   first parse, about 90 ms for the Go grammar on the VMs, so the first capture's single runs timed the build with the
   parse, and its small Go-grammar rungs on the VMs measured the build. The time of a run is that of the parse; the
-  first parse of a process, which includes the build, is the latency board's first-parse value.
+  first parse of a process, which includes the build, is the latency board's first-parse value. A single run's time is
+  thus the second parse of its process, and the build's time is recorded as `prepareNs`.
 - **External caps** apply to every entrant alike, enforced by the harness per process: 10 s of wall time, 4 GB of
   memory, and inputs up to 64 MB, which keeps every runaway within the machine's memory budget for one heavy job.
 - **Cancellation latency** is measured in runs of its own: the time from cancelling the parse's context to the parse
