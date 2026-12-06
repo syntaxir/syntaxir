@@ -2,6 +2,7 @@ package libgo
 
 import (
 	"fmt"
+	goruntime "runtime"
 	"sync"
 	"sync/atomic"
 	"unsafe"
@@ -164,6 +165,9 @@ func TPubIn(h *TPubHooks, a any, v any) any {
 		if x.Nt != 0 {
 			return tnodeTypeOf(x.Nt).pub(a, x)
 		}
+		if DebugPublish != nil {
+			DebugPublish(x)
+		}
 		return h.Match(&x.TNode)
 	case *TError:
 		return h.Error(&x.TErrorValue)
@@ -243,12 +247,18 @@ func TPubNodeIn(h *TPubHooks, a any, v any) *TNode[any] {
 //
 // TMatchAs is for generated parsers; not a stable API.
 func TMatchAs[N any](x *TMatch) *N {
+	if DebugPublish != nil {
+		DebugPublish(x)
+	}
 	return (*N)(unsafe.Pointer(&x.TNode))
 }
 
 // TPubMatch is for generated parsers; not a stable API.
 func TPubMatch(v any) *TNode[string] {
 	if x, ok := v.(*TMatch); ok {
+		if DebugPublish != nil {
+			DebugPublish(x)
+		}
 		return &x.TNode
 	}
 	return nil
@@ -1056,8 +1066,21 @@ func (p *TParser) NewNode(typ string, start, end int, kids []any) *TSeq {
 func (p *TParser) newMatchChunk() []TMatch {
 	n := max(nodeChunk, p.matchTotal/chunkRatio&^p.g.FixedMatchChunks)
 	p.matchTotal += n
-	return make([]TMatch, n)
+	c := make([]TMatch, n)
+	if DebugMatchChunk != nil {
+		DebugMatchChunk(c)
+	}
+	return c
 }
+
+// Measurement hooks of the match-publication prototype (not for landing): a chunk of match cells made, a match
+// cell made by its caller, a value stored in the memo, and a match published.
+var (
+	DebugMatchChunk func([]TMatch)
+	DebugMatchSite  func(*TMatch, uintptr)
+	DebugMemoPut    func(any)
+	DebugPublish    func(*TMatch)
+)
 
 // NewMatch returns a match that the parse builds. It charges nothing, as NewNode.
 func (p *TParser) NewMatch(start, end int, text string, fresh bool) *TMatch {
@@ -1068,6 +1091,10 @@ func (p *TParser) NewMatch(start, end int, text string, fresh bool) *TMatch {
 	m := &p.matches[0]
 	p.matches = p.matches[1:]
 	*m = TMatch{TNode: TNode[string]{Span: sxirinput.Span{Start: start, End: end}, Value: text}, fresh: fresh}
+	if DebugMatchSite != nil {
+		pc, _, _, _ := goruntime.Caller(1)
+		DebugMatchSite(m, pc)
+	}
 	return m
 }
 
@@ -1085,6 +1112,10 @@ func (p *TParser) NewMatchOrdinary(start, end int, text string, fresh bool) *TMa
 	m := &p.matches[0]
 	p.matches = p.matches[1:]
 	*m = TMatch{TNode: TNode[string]{Span: sxirinput.Span{Start: start, End: end}, Value: text}, fresh: fresh}
+	if DebugMatchSite != nil {
+		pc, _, _, _ := goruntime.Caller(1)
+		DebugMatchSite(m, pc)
+	}
 	return m
 }
 
@@ -1273,6 +1304,9 @@ func releaseTEntry(e *tmemoEntry) { *e = tmemoEntry{} }
 // memoPut stores e under the key, unless the join with the entry stored there keeps that entry
 // (joinStored), and returns the entry it keeps.
 func (p *TParser) memoPut(rule, pos, min int, env []any, docOnly bool, e *tmemoEntry) *tmemoEntry {
+	if DebugMemoPut != nil {
+		DebugMemoPut(e.val)
+	}
 	if p.memoControlled() {
 		return p.memoPutControlled(rule, pos, min, env, docOnly, e)
 	}
