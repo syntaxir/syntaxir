@@ -1,6 +1,6 @@
 # Cost View
 
-Arata Furukawa · Last revised 2026-11-10
+Arata Furukawa · Last revised 2026-12-06
 
 The classifier decides the [Conditions for Linear Cost](../runtime/parsing.md#conditions-for-linear-cost)
 on the [cost view](../runtime/parsing.md#cost-view) of the rule bodies, and the
@@ -168,17 +168,16 @@ $G$ and three characters in the view. It can build values of other sizes, and
 stop the parse with a run-time error where the view does not, or the reverse.
 The theorem therefore bounds $C'_G$, the cost $C_G$ less the values that such
 actions build, on inputs on which no action that reads a reshaped value stops
-either parse with a run-time error. Step 7 of the [open
-steps](linear-cost.md#open-steps) states what remains: prove that the values
-which actions build from a value that a rewrite of [Rewrites That Change
-Values](#rewrites-that-change-values) reshapes (a sequence of one item or a
-choice of one alternative replaced by its item under N1, N6 or the drop of the
-other alternatives, a choice that loses its last alternatives with a value under
-N2 or N3, a recovery dropped by V1, N9, N10, N11, `!X X` replaced by `_|_` under
-N12, or the left factoring of N12), and the run-time errors of those actions, stay within a
-constant factor of what the classifier bounds on the view (or make the view keep
-the shape of every value that an action reads). Predicates are covered: by Lemma
-1 none reads a reshaped value.
+either parse with a run-time error. [Lemma 18](linear-cost.md#lemma-18-reshaped-values)
+of the Linear Cost proof covers the rest: no predicate reads a value that such
+an action builds, so the parse of $G$ makes the steps of $G$ with those actions
+replaced by `nil` until a run-time error of one of them ends it, and the
+theorem applies to that grammar on every input; the values that the actions
+build are bounded by the judgments that the classifier makes on the captures
+of the view, which hold of the values of $G$, except the size degrees of an
+element taken by index from a capture whose value a rewrite reshapes, which
+step 7 of the [open steps](linear-cost.md#open-steps) leaves. Predicates are
+covered here: by Lemma 1 none reads a reshaped value.
 
 ## Lemma 1 (Context)
 

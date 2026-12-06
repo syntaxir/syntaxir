@@ -14233,7 +14233,11 @@ memo entry answers a call and the body is not evaluated; the call costs its unit
 in the parse from scratch, and the entry costs the replay of its recovered errors, which the
 evaluation it replaces would have built at a unit each. A call pays its key whether or not it
 looks the key up, so the deferral of the memoization of a rule does not change the count. A first
-parse of a Document is the parse from scratch plus the Document work, and a parse after edits
+parse of a Document counts at most what the parse from scratch counts, and can count less: the
+parse from scratch may leave the first evaluation of a memoized rule at a position without a
+result and evaluate the rule again at the next call there, while a Document stores the result of
+every evaluation and also memoizes the transient rules, so it answers such calls from its memo;
+its work beyond that count is the Document work. A parse after edits
 evaluates a call again where an entry lagged behind by more than 128 edits. This holds for the
 three backends of the engine and for generated Go, whose Documents memoize the same rules as a
 parse from scratch and also store the results of the transient rules. So a Document parse under
