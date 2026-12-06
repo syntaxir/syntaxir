@@ -842,12 +842,8 @@ func (k *classifier) foldDegrees(call *core.Builtin, lam *core.Lambda, tc action
 	}
 	init := shapeDegs(k.valueShape(call.Args[0], tc))
 	ld := shapeDegs(k.valueShape(call.Args[1], tc))
-	// The number of elements of a list that the classifier does not bound by a constant has
-	// degree at least 1, and the size of a list is at least its number of elements.
-	n := ld[2]
-	if !k.sizeOf(call.Args[1], tc, listSize).bounded() {
-		n = max(1, n)
-	}
+	// The size of a list is at least its number of elements.
+	n := k.foldSteps(call, tc)
 	l := listDeg{n: n, s: max(ld[0], n), m: ld[1]}
 	exp, deg = growthOrder(rows, l, init)
 	if exp {
@@ -867,13 +863,21 @@ func (k *classifier) doubles(call *core.Builtin, lam *core.Lambda, tc actionCtx)
 	return exp
 }
 
+// foldRunsOn makes the check of a fold add the evaluations of the lambdas around it to the cost of
+// its steps whatever that cost, as condition 4 requires. It is on by default; the variable is a test
+// hook, whose off setting is the classifier that added them only to steps costing a polynomial of
+// degree 3 or more, and checked no fold with an int accumulator, which classified a fold that
+// takes a constant step over the input once for each element of another list as Linear.
+var foldRunsOn = true
+
 // checkFoldGrowth reports a fold whose accumulator can grow exponentially with its steps, though no
 // single copying operation copies it twice, as by duplicating the elements of a list and joining
-// them, and a fold over a list that is not bounded whose steps cost a polynomial of degree 3 or more
-// in all, times the evaluations of the lambdas around it.
+// them, and a fold over a list that is not bounded whose steps cost a polynomial of degree 2 or
+// more in all, times the evaluations of the lambdas around it. Every step costs at least a
+// constant, so the steps of a fold with an int accumulator cost at least their number.
 func (k *classifier) checkFoldGrowth(call *core.Builtin, lam *core.Lambda, tc actionCtx) {
 	exp, _, d, ok := k.foldDegrees(call, lam, tc)
-	if !ok {
+	if !ok && !foldRunsOn {
 		return
 	}
 	pos := k.actionPos(call)
@@ -882,16 +886,77 @@ func (k *classifier) checkFoldGrowth(call *core.Builtin, lam *core.Lambda, tc ac
 			degreeText(ClassExp, 0), k.showAction(call), at(tc.rule, pos), lam.Params[0])
 		return
 	}
-	if d < 3 || len(call.Args) < 2 || k.sizeOf(call.Args[1], tc, listSize).bounded() {
+	if len(call.Args) < 2 || k.sizeOf(call.Args[1], tc, listSize).bounded() {
 		return
 	}
+	if !ok {
+		// The accumulator is an int: the steps cost a constant each, beyond the copies in the
+		// lambda, which the walk of its body checks.
+		d = k.foldSteps(call, tc)
+	}
 	// The fold runs once for each evaluation of the lambdas around it.
-	d = addDeg(d, k.foldRuns(call.Args[1], tc))
+	runs := k.foldRuns(call.Args[1], tc)
+	if foldRunsOn {
+		// A cost of degree 2 in a fold that no lambda repeats is reported by the copies that make
+		// it, as the copy of the accumulator on each step.
+		if runs == 0 && d < 3 || addDeg(d, runs) < 2 {
+			return
+		}
+	} else if d < 3 {
+		return
+	}
+	steps := d
+	d = addDeg(d, runs)
 	if d >= unknownDeg {
 		k.reason(tc.rule, pos, "the steps of %s at %s build values from a value whose size the classifier does not bound",
 			k.showAction(call), at(tc.rule, pos))
 		return
 	}
-	k.cause(CauseSelfGrowingValue, ClassPoly, d, tc.rule, pos, "%s: the steps of %s at %s build values that grow with the steps, the input and its accumulator %s",
-		degreeText(ClassPoly, d), k.showAction(call), at(tc.rule, pos), lam.Params[0])
+	what := "build values that grow with the steps, the input and its accumulator " + lam.Params[0]
+	if steps < 3 {
+		what = "run once for each evaluation of the lambdas around it"
+	}
+	k.cause(CauseSelfGrowingValue, ClassPoly, d, tc.rule, pos, "%s: the steps of %s at %s %s",
+		degreeText(ClassPoly, d), k.showAction(call), at(tc.rule, pos), what)
+}
+
+// foldSteps returns the degree of the number of steps of the fold call, the number of elements of
+// its list: the degree of the shape of the list, and at least 1 when the classifier does not bound
+// the list by a constant, unless the list is built from fold accumulators alone. The shape of an
+// accumulator is the bound of the step matrix of its fold over all its steps, and the step matrix
+// bounds the action expressions that read it by the same forms, so a fold over an accumulator that
+// keeps a constant number of elements takes a constant number of steps.
+func (k *classifier) foldSteps(call *core.Builtin, tc actionCtx) int {
+	n := shapeDegs(k.valueShape(call.Args[1], tc))[2]
+	if !k.sizeOf(call.Args[1], tc, listSize).bounded() && !readsOnlyAccumulators(call.Args[1], tc) {
+		n = max(1, n)
+	}
+	return n
+}
+
+// readsOnlyAccumulators reports whether t reads a fold accumulator of tc and nothing else but the
+// parameters of the lambdas inside it.
+func readsOnlyAccumulators(t core.ActionExpr, tc actionCtx) bool {
+	inner := map[string]bool{}
+	only, acc := true, false
+	core.WalkActionExpr(t, func(x core.ActionExpr) {
+		switch x := x.(type) {
+		case *core.Lambda:
+			for _, p := range x.Params {
+				inner[p] = true
+			}
+		case *core.VarRef:
+			only = false
+		}
+		name, param, ok := capRef(x)
+		if !ok {
+			return
+		}
+		if p, isParam := tc.params[name]; isParam && (param || tc.lambda) && p.acc {
+			acc = true
+		} else if !param || !inner[name] {
+			only = false
+		}
+	})
+	return only && acc
 }
