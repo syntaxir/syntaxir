@@ -785,6 +785,7 @@ reason 1:123 in main: other unknown degree=0: concat(s, l) at 1:123 in rule main
 # control Fold joining elements once
 class polynomial degree=2 witnessed=0 combinations=1
 memoized: 
+cause 1:68 in main: self-growing value polynomial degree=2: the cost can grow as n^2: the steps of foldl(list(), map(acc, (e) => list(e)... at 1:68 in rule main run once for each evaluation of the lambdas around it
 cause 1:82 in main: self-growing value polynomial degree=2: the cost can grow as n^2: map(acc, (e) => list(e)) at 1:82 in rule main copies the fold accumulator acc
 cause 1:118 in main: self-growing value polynomial degree=2: the cost can grow as n^2: concat(s, l) at 1:118 in rule main copies elements whose sizes add up to more than the input
 cause 1:118 in main: self-growing value polynomial degree=2: the cost can grow as n^2: concat(s, l) at 1:118 in rule main copies the fold accumulator acc
@@ -803,11 +804,13 @@ cause 1:120 in main: self-growing value polynomial degree=2: the cost can grow a
 # control Fold inside a map over the same list
 class polynomial degree=3 witnessed=0 combinations=1
 memoized: 
+cause 1:38 in main: self-growing value polynomial degree=3: the cost can grow as n^3: the steps of foldl("", $b, (s, l) => s + text(l)) at 1:38 in rule main run once for each evaluation of the lambdas around it
 cause 1:64 in main: self-growing value polynomial degree=2: the cost can grow as n^2: s + text(l) at 1:64 in rule main copies elements whose sizes add up to more than the input
 cause 1:64 in main: self-growing value polynomial degree=3: the cost can grow as n^3: s + text(l) at 1:64 in rule main copies the fold accumulator s
 # control Fold over a capture in a lookahead of each element
 class unknown degree=0 witnessed=3 combinations=1
 memoized: 
+cause 1:48 in main: self-growing value polynomial degree=3: the cost can grow as n^3: the steps of foldl("", it.$c, (s, l) => s + text(l)) at 1:48 in rule main run once for each evaluation of the lambdas around it
 cause 1:77 in main: self-growing value polynomial degree=2: the cost can grow as n^2: s + text(l) at 1:77 in rule main copies elements whose sizes add up to more than the input
 cause 1:77 in main: self-growing value polynomial degree=3: the cost can grow as n^3: s + text(l) at 1:77 in rule main copies the fold accumulator s
 cause 2:17 in item: lookahead scan polynomial degree=2: the cost can grow as n^2: after the lookahead at 2:13 in rule item fails, what follows the lookahead &c:"x"* can start again inside the input that the repetition "x"* at 2:17 in rule item examined; this repeats in the repetition item* at 1:19 in rule main

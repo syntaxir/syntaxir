@@ -2496,7 +2496,8 @@ bound by these conditions, and has to say so.
    the sizes of their elements add up to the size of the list, by the size
    degrees of the three quantities of the list. The classifier bounds the
    cost of one step by such action expressions as well, where an action expression may multiply
-   quantities: a comparison of values
+   quantities: a step costs at least a constant, whatever the type of the
+   first parameter, a comparison of values
    that are not ints and `len` of a string examine their operands, and a fold
    inside the lambda copies its own first parameter on each of its steps. A
    fold inside the lambda of a call over a list that is not bounded runs once
@@ -2789,8 +2790,10 @@ reason:
   the powers of the element, for the sum over the steps. A fold inside
   lambdas over lists that are not bounded adds to either degree the size
   degrees of the numbers of elements of those lists, as condition 4
-  describes, so that `map($b, (y) => foldl("", $b, (s, l) => s + text(l)))`
-  gives 3. A copying operation in such a lambda whose copies of elements add
+  describes, and gives the sum when it is 2 or more, so that
+  `map($b, (y) => foldl("", $b, (s, l) => s + text(l)))` gives 3 and
+  `map($b, (y) => foldl(0, $b, (s, l) => s + 1))`, whose steps each cost a
+  constant, gives 2. A copying operation in such a lambda whose copies of elements add
   up to more than linear size gives the degree of their sum, as condition 4
   describes, so that `map(map($b, (q) => text($b)), (y) => y + "x")` gives
   2.
