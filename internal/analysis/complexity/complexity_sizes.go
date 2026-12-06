@@ -166,8 +166,21 @@ func (k *classifier) exprShape(n core.Node, rule string) growthShape {
 			out = out.join(k.exprShape(y, rule))
 		}
 	})
+	if tupleElemOn {
+		// An element of the node, as an index takes it, is one of its members, a whole value of a
+		// call, capture or repetition in it, which the shape of the node bounds, and not an element
+		// of one.
+		whole := out
+		out.El = &whole
+	}
 	return out
 }
+
+// tupleElemOn makes an element of a node that a match builds take the shape of the node. It is on
+// by default; the variable is a test hook, whose off setting is the classifier that gave it the
+// shape of an element of the members of the node, which is smaller than a member when the member
+// is a list, as in $x[0] of x:(R #cut) with R a rule whose value is a list of lists.
+var tupleElemOn = true
 
 // ruleShape bounds the value of a call of the rule name. The rules of a recursion whose values are
 // not own are bounded together: what one level of the recursion adds, with the values of the calls

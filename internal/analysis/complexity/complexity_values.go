@@ -61,6 +61,9 @@ type param struct {
 	// of a bounded list has an elem that is never bounded, since it is anything that the list can
 	// hold, so large tells whether what the list reads is bounded.
 	large bool
+	// reshaped is set when a value of the parameter can include a value that the view reshapes
+	// (reshapedValue).
+	reshaped bool
 }
 
 // binding is a binding of a variable in a predicate: its node, in the context of the walk.
@@ -417,6 +420,7 @@ func (k *classifier) lambdaCtx(call *core.Builtin, i int, lam *core.Lambda, tc a
 	for j, n := range lam.Params {
 		p := param{}
 		if fold && j == 0 {
+			p.reshaped = k.reshapedValue(call, tc)
 			p.acc = !bounded
 			p.runs = runs
 			p.elem = init
@@ -425,6 +429,7 @@ func (k *classifier) lambdaCtx(call *core.Builtin, i int, lam *core.Lambda, tc a
 			p.shape = acc
 		} else {
 			p.elem, p.elems, p.large = elem, elems, large
+			p.reshaped = listArg != nil && k.reshapedValue(listArg, tc)
 			p.look = listArg != nil && k.inLook(listArg, tc)
 			p.shape = listShape.elem()
 			if !bounded {

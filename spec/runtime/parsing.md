@@ -2466,7 +2466,12 @@ bound by these conditions, and has to say so.
    elements. A list, a tuple or a
    struct adds the quantities of its items, and `+` and `concat` add those of
    their operands; an element taken by `[]` is at most the largest element,
-   whatever its index; a member is at most the value it is taken from; a
+   whatever its index, where an element of the node that a match builds is
+   one of its members, a whole value of a capture, call or repetition in it,
+   and an element of a value that the [cost view](#cost-view) can reshape, as
+   when it drops the cut of `x:(R #cut / S #cut)` and leaves `x` the value
+   of `R` or `S` instead of a node of one member, is at most the whole value,
+   since the view does not keep its members; a member is at most the value it is taken from; a
    `filter` counts as its whole list, since it can keep every element; a
    `map` holds, for each element of its list, the value of its lambda for that
    element, so a part of the lambda that does not depend on the element counts
