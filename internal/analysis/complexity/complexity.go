@@ -385,6 +385,11 @@ type classifier struct {
 	scanOnlyRules   map[string]bool                   // the rules for which scanOnly holds, once computed
 	again           map[*core.Repeat]*core.Repeat     // the rest of each repetition (againOf)
 	captures        map[string]map[string][]core.Node // the captured nodes by rule and name
+	// reshapedRules, reshapedCaps and reshapedFields are the rules, the captures by rule and the
+	// capture names whose values the view can reshape (computeReshaped).
+	reshapedRules  map[string]bool
+	reshapedCaps   map[string]map[string]bool
+	reshapedFields map[string]bool
 
 	scanRun     map[*core.Repeat]int  // the longest run before each repetition (computeBoundedScans)
 	scanCounted map[*core.Repeat]bool // the repetitions with a constant number of evaluations at a position
@@ -580,6 +585,7 @@ func (k *classifier) collect() {
 			k.collectCaptures(r.Name)
 		}
 	}
+	k.computeReshaped()
 	for _, r := range k.rules {
 		if k.reach[r.Name] {
 			k.walkRule(r)
