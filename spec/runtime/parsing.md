@@ -1628,9 +1628,11 @@ The conditions below use these action expressions.
   [cost view](#cost-view) of the rule bodies, a rewriting that keeps
   what they match and keeps their cost within a constant factor, apart from the
   values that actions build from a value that the view reshapes
-  ([Cost View](../proofs/cost-view.md); those values, and the run-time errors of
-  the actions that build them, are step 7 of the
-  [open steps of the linear cost proof](../proofs/linear-cost.md#open-steps)),
+  ([Cost View](../proofs/cost-view.md); Lemma 18 of the
+  [linear cost proof](../proofs/linear-cost.md) covers those values and the
+  run-time errors of the actions that build them, apart from the size degrees
+  of an element taken by index from a reshaped capture, step 7 of its
+  [open steps](../proofs/linear-cost.md#open-steps)),
   with the memoized rules and the left-recursion cycles of the grammar as
   written.
 - A **unit** is an expression after whose failure the parser continues at the
