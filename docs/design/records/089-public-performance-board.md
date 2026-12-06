@@ -1,7 +1,9 @@
 # 089. A Public Performance Board
 
 - **Status**: Accepted (2026-12-05: the owner decided to build it, with the board data on a branch of
-  syntaxir/bench, Decisions 9 and 11)
+  syntaxir/bench, Decisions 9 and 11; amended 2026-12-06 after the first full capture: the futility stop, the
+  A/A sample and row-level rounds of Decision 5, the 10 ms floor of the hostile timing in Decision 7, and the board
+  in place of the results page, Decision 12)
 - **Author**: @ornew
 - **Date**: 2026-12-04
 
@@ -239,6 +241,25 @@ marker below, never a number from elsewhere.
      tie. A value that reaches 20 rounds is shown as measured: noisy if its A/A ratio exceeds the limit, otherwise
      with its interval. The rule is fixed before the run, recorded in the provenance with the rounds each value
      took, and stated in the method view.
+
+     (Amended 2026-12-06, from the first full capture.) A timed value is one row: a Go benchmark row, a
+     TypeScript entry point on a workload, or a fresh-process rung of one entrant. A benchmark process runs, in each
+     round, only its rows that still take one, so a settled row stops costing rounds while a slower row of the same
+     benchmark continues.
+     - *Futility stop.* A value whose interval is still wider than 3% of its median at round 6 stops there and is
+       shown as measured with its interval. With 20 rounds the 95% interval of the median spans the 6th to the 15th
+       order statistic, about 1.2 standard deviations of the sample, so a width of 1% is reachable within 20 rounds
+       only when the run-to-run spread is below about 0.85% of the median. In the first capture, rows of the
+       ranked Go benchmarks had a median robust spread of 0.44% (6% of them above 0.85%), while the hostile rungs
+       under 1 ms had 9% to 21% and those between 1 and 10 ms had 3% to 7%: all of those took 20 rounds and stayed
+       wider than 1%. An interval wider than 3% after 6 rounds marks such a value; the rounds after it only cost
+       time.
+     - *A/A sample.* Every ranked value runs in the control arm, so its A/A ratio and tie rule hold as stated. Of the
+       unranked values, a quarter of each stratum runs in the control arm, chosen evenly over the stratum's sorted
+       order: the rows of one top-level Go benchmark, or the rungs of one fresh-process entrant. The sample still
+       estimates the stratum's noise for the part's A/A geomean, which is taken over the values with the control. A
+       value without the control has no A/A ratio of its own, takes no "noisy" marker, and supports no claim against
+       another revision.
 3. **Safe defaults.** The headline value of each SyntaxIR entrant is the default configuration: compute limits on,
    spans on, the default position unit. Faster configurations (limits off, Bytes, other profiles) appear only as
    labelled variants.
@@ -373,9 +394,12 @@ differential check per case.
     failure or kill by the system, or a signal.
 - **Hostile measurement.** The hostile part first runs an outcome sweep, one run per rung of each case's ladder,
   which records every run's outcome and its time and peak memory at its end. It then measures by the timed method
-  the rungs that completed within 1 s in the sweep. A rung above 1 s, and a run that ended at a stop or a cap, is a
-  single run: it is shown with no interval and no A/A ratio, labelled as a single run, and never ranked or cited as a
+  the rungs that completed within 1 s in the sweep, and no less than 10 ms (amended 2026-12-06). A rung above 1 s or
+  below 10 ms, and a run that ended at a stop or a cap, is a single run: it is shown with no interval and no A/A ratio, labelled as a single run, and never ranked or cited as a
   timed median; a growth class or fit that rests on single runs says so.
+  (Amended 2026-12-06.) A fresh process below 10 ms is dominated by process start and teardown: in the first
+  capture those rungs varied by 3% to 21% from run to run and none settled within 20 rounds. The hostile page
+  compares outcomes and growth, which single runs show; the timed value of a sub-10 ms rung added no claim.
 - **External caps** apply to every entrant alike, enforced by the harness per process: 10 s of wall time, 4 GB of
   memory, and inputs up to 64 MB, which keeps every runaway within the machine's memory budget for one heavy job.
 - **Cancellation latency** is measured in runs of its own: the time from cancelling the parse's context to the parse
@@ -418,7 +442,7 @@ differential check per case.
 ```mermaid
 flowchart LR
   A["Reference machine<br/>window + exclusive lock"] -->|"cmd/timed, all board parts,<br/>one SyntaxIR commit"| B["results/ in syntaxir/bench<br/>raw files + provenance headers"]
-  B -->|render| C["board.json, RESULTS.md,<br/>figures.json, manifest"]
+  B -->|"board build"| C["board.json,<br/>figures.json, manifest"]
   C -->|"publish (checks validity)"| D["One signed commit<br/>of the board branch"]
   D -->|"pin: commit + manifest SHA-256,<br/>quoted figures"| E["site/benchmarks.json<br/>in SyntaxIR"]
   E -->|"site build: downloads the pinned commit,<br/>checks every file against the manifest"| F["Board pages,<br/>drawn at build time"]
@@ -436,7 +460,9 @@ flowchart LR
   It writes them to `results/` with the same provenance. It needs no window, but a board version takes it from the
   capture of its run, so its toolchain and commit are those of the times beside it. The main repository's
   `bench/metrics` stays the landing gate and is not a source of board data.
-- **Board data.** `render` writes a versioned `board.json` from `results/` alongside `RESULTS.md` and `figures.json`:
+- **Board data.** `render` writes a versioned `board.json` from `results/` alongside `RESULTS.md` and `figures.json`
+  (amended 2026-12-06: `board build` writes `board.json` from the capture and computes `figures.json` from
+  `board.json`; there is no `RESULTS.md`, Decision 12):
   the run and its provenance; the entrants with their badges, versions, configurations and reproduction commands; the
   coverage of every grammar and tool with its marker; and every series a view draws, with the median, interval, A/A
   spread, noise flag, outcome and verdict of each point. All statistics, ranks, ties, verdicts and markers are computed
@@ -445,7 +471,7 @@ flowchart LR
 - **Publication.** Publishing a capture checks that the capture meets Decision 5 (one SyntaxIR commit, no rejected or
   invalid part, the rounds of every timed value, clean checkouts of SyntaxIR and the harness), that its power verdict
   is valid,
-  that `board.json`, `RESULTS.md` and `figures.json` are generated from exactly the capture's raw files, that the
+  that `board.json` and `figures.json` are generated from exactly the capture's raw files, that the
   measured SyntaxIR commit is on `main` of its remote, and that the harness commit is pushed. A valid capture then
   becomes one signed commit of the `board` branch of syntaxir/bench (Decision 11): those three files, the raw result
   files and a manifest. The manifest records the schema version of `board.json`, the SyntaxIR and harness commits,
@@ -460,7 +486,7 @@ flowchart LR
   its pin commit, which is then reviewed and landed like any other commit of the main repository.
 - **Site build.** A build downloads `manifest.json` of the pinned commit and checks it against the pinned digest. It
   refuses a manifest that lists an absolute path, a path with a `..` element or the same path twice, or that lacks
-  `board.json`, `RESULTS.md` or `figures.json`. It then downloads from that commit exactly the paths the manifest
+  `board.json` or `figures.json`. It then downloads from that commit exactly the paths the manifest
   lists, and nothing it omits, checks each file against the manifest's digest and `board.json` against the schema
   version, fails on any mismatch rather than drawing unchecked data, and draws the pages at build time; the Run
   section states the board commit, the manifest's digest and the measured commits. The pinned digest makes the check
@@ -511,7 +537,8 @@ present them as equivalent grammars.
 
 - **Board versions.** Every valid capture is a new board version: one signed commit of the orphan branch `board` of
   syntaxir/bench, which shares no history with the repository's `main`. The commit's tree holds that capture only, at
-  fixed paths: `board.json`, `RESULTS.md`, `figures.json`, the raw result files under `results/`, and `manifest.json`.
+  fixed paths: `board.json`, `figures.json`, the raw result files under `results/`, and `manifest.json` (amended
+  2026-12-06: no `RESULTS.md`, Decision 12).
   Its parent is the previous board version, so the branch's history is the list of every published capture, in
   order, each retrievable by its commit.
 - **Append only.** Publication adds a commit on top of the branch and pushes it as a fast-forward; the branch is never
@@ -528,12 +555,13 @@ present them as equivalent grammars.
   found by name; the tag is never moved. The `board-` prefix keeps these tags apart from the `results-vN` tags of the
   earlier GitHub releases.
 - **Quoted figures.** The prose of the main repository quotes the figures of the pinned board version, the one the
-  pages draw, so the pages, the results page and the quotes always state one capture.
+  pages draw, so the pages and the quotes always state one capture. Each figure is computed from the rows of
+  `board.json`; a figure over rows that the board does not show has no source and is not quoted.
 - `results-v1` and `results-v2`, the GitHub releases of `release`, predate the timed method and limits-on measurement
   and are not board versions; the first pinned board version replaces their pin, and the board branch replaces the
-  release assets as the way results reach the site.
+  release assets as the way results reach the site. The harness no longer makes such releases.
 - The board's schema version changes only with a site change that draws it. Board versions of an older schema stay
-  readable through their `RESULTS.md` and raw files; a comparison across board versions (stage 2 of Decision 10)
+  readable through their raw files; a comparison across board versions (stage 2 of Decision 10)
   reads only versions of a schema version the site supports.
 
 - **Adopted** because a branch keeps every capture with its provenance, so later views can compare captures; the
@@ -547,13 +575,32 @@ present them as equivalent grammars.
 
 ### 12. Relation to the Benchmark Results Page
 
-The board is a new section of the site. The existing benchmark results page keeps rendering a `RESULTS.md`, that of
-the same board the pages draw, as the full tables of every measured row; the board links to it for detail and the
-results page links to the board for the reader questions. The board, the results page and the figures that the prose
-quotes all come from the one pinned board version, and the results page states its board commit as the Run section
-does.
+(Amended 2026-12-06; the decision as first accepted kept `RESULTS.md` as the full tables of every measured row.)
 
-- **Rejected:** the board replacing the results page, which would drop the full tables of every measured row.
+The board replaces the benchmark results page. A board version has no `RESULTS.md`, and the harness renders none
+and commits no results to the bench repository's `main`. The timed parts measure only the rows that a board view
+shows: of SyntaxIR's `bench` package, `BenchmarkParse`, `BenchmarkRecognize` and `BenchmarkDocumentEdit`. The
+short-input and first-parse latencies come from the smallest rung of the scaling ladders, which every entrant runs,
+and the cost of the compute limits is shown by the limits-off variants. The other benchmarks of the `bench` package
+(streaming, the control modes, the logical units, the adoption paths and the rest) remain SyntaxIR's own development
+measurements, run with `go test -bench` and `benchstat` as `docs/performance.md` describes; no board view and no
+quoted figure rests on them.
+
+Each part of the old results page has one replacement:
+
+| Use | Replacement |
+|:--|:--|
+| The full tables of every measured row | The board pages, and the capture's raw files under `results/` of the pinned board commit |
+| `figures.json` for the quoted figures | Computed from `board.json` by `board build`; the figures over rows the board does not show are retired, and the documents that quoted them state the comparison without a number |
+| The site's results page `docs/benchmarks.md` | A page that links to the board and to the pinned board commit's raw files |
+| `go run ./cmd/timed render`, `release` and the `results-vN` releases | `board build`, `board publish` and `pin` of a board commit |
+
+- **Adopted** because a second rendering of the same capture duplicated the board's numbers in another layout, kept
+  rows that no reader question asks about, and timed them in every capture: under the continuation rule the go part's
+  other benchmarks took about two thirds of its time. Raw files keep every measured value for a reader who wants it.
+- **Rejected:** keeping `RESULTS.md` beside `board.json` in each board version, which keeps the duplicate layout and
+  the cost of timing rows no view shows; keeping the whole `bench` package in the capture at a fixed 6 rounds without
+  the control, which still costs about 2,000 s a capture for numbers no view draws.
 
 ## What Is New and What Exists
 
@@ -563,7 +610,7 @@ does.
 | Timed method, provenance headers, power and window checks | Yes | Tool versions, configurations, input hashes and licences in the headers |
 | Exact compute units, allocated bytes and allocations | In the main repository's `bench/metrics`, as a landing gate whose reports are not kept | A deterministic part of the harness in the board's capture, written to `results/` |
 | Hostile-input corpus across tools with growth and outcome per case | No (the complexity controls cover SyntaxIR in exact units, three sizes each) | The corpus, its families and generators, external caps, outcome classification, cancellation latency |
-| `render` of `RESULTS.md`, `figures.json` | Yes | `board.json` with its schema |
+| `render` of `RESULTS.md`, `figures.json` | Yes | `board.json` with its schema, and `figures.json` computed from it; `RESULTS.md` retired (Decision 12) |
 | `release`, `pin`, `site/benchmarks.json` | Yes, for two assets of a GitHub release of the bench repository | Publication of each valid capture as a signed commit of the `board` branch with its raw files and manifest; the one-run check of Decision 5; a pin of a board commit and its manifest digest; tags of release boards |
 | Site rendering of the results page from the pinned release | Yes | The board and hostile-inputs pages drawn from `board.json`, with the page-wide badge controls |
 | Quoted figures in the documents | `<!-- fig:NAME -->` markers checked by a site test against `site/figures.json` of one pinned release | The same markers, checked against the `figures.json` of the pinned board version |
@@ -574,7 +621,7 @@ does.
 ## Consequences
 
 - syntaxir/bench gains the ladder, hostile, latency and deterministic parts, the board renderer and schema, the
-  `board` branch with publication to it, and the stricter check. Its README and `RESULTS.md` describe them.
+  `board` branch with publication to it, and the stricter check. Its README describes them.
 - The site gains the two pages and their renderer, and its build reads the pinned board commit; a valid capture is
   shown on the site after its pin commit lands on `main`. [Website Maintenance](../../site.md) documents the pin and
   the offline build.
