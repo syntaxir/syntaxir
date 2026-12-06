@@ -413,16 +413,18 @@ drop or double one charge in each pass show that the test catches it.
 ### Documents
 
 The first parse of a `Document` counts at most the total of an ordinary parse of its text from scratch. (Amended
-2026-12-06: the record said "exactly". An ordinary parse defers the first memoization of a rule at a position and
-evaluates the rule again at the next call there ([Memo Policy](#memo-policy)), while a `Document` stores every
+2026-12-06: the record said "exactly". An ordinary parse may defer the first memoization of a rule at a position and
+evaluate the rule again at the next call there
+([Evaluations of Rules](../../../spec/runtime/parsing.md#evaluations-of-rules)), while a `Document` stores every
 evaluation and also memoizes the transient rules, so its first parse can count less; the total of the ordinary parse is
-the U₀ of [Bound of a Document Parse](../../../spec/runtime/documents.md#bound-of-a-document-parse).) A later parse counts the
-events it performs: a reused result is one call, and its key is counted if the rule is memoized. The work of the
-`Document` itself (pending edits, moves, chain steps and copies of diagnostics) is not an event. It stays bounded by
-[Work of a Document Parse](../../../spec/runtime/documents.md#work-of-a-document-parse), and no `Compute` limit counts it,
-on any backend, except that the generated TypeScript runtime still counts it under an explicit limit until it leaves that work out. An explicit `Compute` limit and
-the default count the same events, so a reparse under the default limit succeeds whenever a parse of the same text
-from scratch does. The proof target is that a reparse never counts more than the parse from scratch.
+the U₀ of [Bound of a Document Parse](../../../spec/runtime/documents.md#bound-of-a-document-parse).) A later parse
+counts the events it performs: a reused result is one call, and its key is counted if the rule is memoized. The work of
+the `Document` itself (pending edits, moves, chain steps and copies of diagnostics) is not an event. It stays bounded by
+[Work of a Document Parse](../../../spec/runtime/documents.md#work-of-a-document-parse), and no `Compute` limit counts
+it, on any backend, except that the generated TypeScript runtime still counts it under an explicit limit until it leaves
+that work out. An explicit `Compute` limit and the default count the same events, so a reparse under the default limit
+succeeds whenever a parse of the same text from scratch does. The proof target is that a reparse never counts more than
+the parse from scratch.
 
 What a reparse reuses decides what it counts: a reused result counts one call and its key, and a result that is not
 reused counts its evaluation. The reuse policy of a `Document` (which results of earlier parses it keeps, which it
@@ -564,8 +566,8 @@ The parts of the earlier plan that have not landed are re-judged under the event
   reparse of such a grammar keeps the total of the parse from scratch, and a mutant that skips without the entries
   of transient calls fails it.
 - **Documents.** The first parse counts the same total on every backend, at most that of the ordinary parse from
-  scratch (amended 2026-12-06: the record said it equals it; see [Documents](#documents)). A reparse never exceeds the parse from
-  scratch on the edit fuzz corpus.
+  scratch (amended 2026-12-06: the record said it equals it; see [Documents](#documents)). A reparse never exceeds the
+  parse from scratch on the edit fuzz corpus.
 - **Streams.** Deliveries before an interruption are identical on every backend. Under the default limit, a sweep of
   input chunk sizes gives the same decision, and a mutant that drops the demand check fails it. The sweep includes
   literals and fused scans that cross 1024 units with totals near 2^20, and a mutant that merges the checks of such a

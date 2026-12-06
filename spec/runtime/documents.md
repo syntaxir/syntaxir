@@ -589,15 +589,16 @@ conditions under which they hold. The items marked (not implemented) are
 targets that the implementation does not yet meet; the end of this section
 lists where it exceeds them.
 
-Let P be a parse of a Document, t the text that it parses and n the length of
-t. Let U₀ be the total ([Compute Units](parsing.md#compute-units)) of an ordinary
-parse of t from scratch, neither a Document nor a stream parse, with the grammar, the start rule, the position unit, the
-expectation mode and the missing-token limit of the Document, run with no
-compute, memory or nesting limit; it is the same on every backend. Let U be the
-total of P. The **work** of P is its compute units together with the units of
-work of [Work of a Document Parse](#work-of-a-document-parse) that it does from
-the start of `Parse` to its outcome, the publication of its diagnostics
-included. Let:
+Let P be a parse of a Document, t the text that it parses and n the length of t.
+Let U₀ be the total ([Compute Units](parsing.md#compute-units)) of an ordinary
+parse of t from scratch, neither a Document nor a stream parse, with the
+grammar, the start rule, the position unit, the expectation mode and the
+missing-token limit of the Document, run with no compute, memory or nesting
+limit; it is the same on every backend. Let U be the total of P. The **work** of
+P is its compute units together with the units of work of
+[Work of a Document Parse](#work-of-a-document-parse) that it does from the
+start of `Parse` to its outcome, the publication of its diagnostics included.
+Let:
 
 - J be the length of the text that P copies to make constant the texts that
   cross the pieces of its text ([Cost](parsing.md#cost)): at most a constant
