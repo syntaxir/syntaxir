@@ -26,7 +26,9 @@ var documentCountCases = []struct{ name, grammar, input string }{
 	{"rules", "rule main = item (\",\" item)* $$\nrule item = word / num\nrule word = [a-z]+\nrule num = [0-9]+", "ab,12,c"},
 	{"left recursion", "rule main = expr $$\nrule expr = expr \"+\" term / term\nrule term = [0-9]+", "1+2+3"},
 	{"recovery", `rule main = ("a" @error("need a") #recover(skip=.))* $$`, "aab"},
-	{"deferred memoization", "rule main = (r \"x\" / r \"y\") $$\nrule r = s \"!\"\nrule s = \"a\"*", "aaaa!y"},
+	// r calls only a leader, which every parse memoizes at once, so that r's second call evaluates r's
+	// body again only where the first call stored no result.
+	{"deferred memoization", "rule main = (r \"x\" / r \"y\") $$\nrule r = e \"!\"\nrule e = e \"a\" / \"a\"", "aaaa!y"},
 	{"transient rule", "rule main = (w \"x\" / w \"y\") $$\nrule w = \"a\"*", "aaaay"},
 }
 
