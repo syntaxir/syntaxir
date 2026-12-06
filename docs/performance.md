@@ -172,8 +172,8 @@ on the reference machine replaces them.
 # A change against its base, Go benchmarks only; the verdicts are in ab/results-compare.txt
 ../syntaxir/.agents/scripts/benchlock.sh ab go run ./cmd/timed -main ../syntaxir -dir ab -parts go -base origin/main -rounds 20
 
-# Only the sizes, which measure no time and need no window
-go run ./cmd/timed -main ../syntaxir -dir capture -parts size
+# Only the sizes and the allocation counts, which measure no time and need no window
+go run ./cmd/timed -main ../syntaxir -dir capture -parts size,alloc
 
 # In this repository: a single workload, with CPU and allocation profiles
 go test ./bench -run '^$' -bench 'BenchmarkParse/JSON/closure/codepoints' -benchtime 20x \

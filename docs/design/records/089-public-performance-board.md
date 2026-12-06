@@ -389,9 +389,6 @@ differential check per case.
   collector lets the heap grow to about twice what it kept live, so a warm run can reach twice the sweep's peak; in the
   first capture a rung of 2.4 GB in the sweep reached the 4 GB cap warm. A scaling rung is timed only when its sweep
   peak is at most half the memory cap; a larger one is a single run.)
-  (Amended 2026-12-06: until the deterministic part measures them with the collector off, a leaderboard row's
-  allocated bytes and allocations are its benchmark's `B/op` and `allocs/op` with the collector on, the median over
-  its head rounds, which vary by a fraction of a percent; a TypeScript row has none and is marked not yet measured.)
 - **Machine independence.** Compute units, allocated bytes and allocation counts are the same on every machine with
   one toolchain and target; times and peak memory belong to the named machine. The page says which is which.
 - **Outcomes of a hostile case**, recorded separately from growth; each run has exactly one:
