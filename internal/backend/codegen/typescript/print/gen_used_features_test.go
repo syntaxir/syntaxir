@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -14,6 +13,7 @@ import (
 
 	"syntaxir.dev/sxir/internal/backend/codegen"
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
+	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/internal/testing/compiletest"
 	"syntaxir.dev/sxir/internal/testing/tooltest"
@@ -197,7 +197,7 @@ func TestTSWorkerMainDrainsSlowReader(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "spent.mjs"), []byte(harness), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.Command(node, "spent.mjs", "unused.json")
+	cmd := childexec.Command(node, "spent.mjs", "unused.json")
 	cmd.Dir = dir
 	out, err := cmd.StdoutPipe()
 	if err != nil {

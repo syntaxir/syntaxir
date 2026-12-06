@@ -3,13 +3,13 @@ package bench
 import (
 	"encoding/json"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
 	gensrc "syntaxir.dev/sxir/internal/driver/generate"
 	"syntaxir.dev/sxir/internal/frontend/parser"
+	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/tooltest"
 )
 
@@ -67,12 +67,12 @@ await import("./consumer.ts");
 				}
 			}
 			args := []string{"--target", "es2022", "--module", "es2022", "--lib", "es2022", "--strict", "--noUnusedLocals", "--noUnusedParameters", "--noImplicitReturns", "--noFallthroughCasesInSwitch", "--noImplicitOverride", "--exactOptionalPropertyTypes", "--noUncheckedIndexedAccess", "--noPropertyAccessFromIndexSignature", "--erasableSyntaxOnly", "--verbatimModuleSyntax", "--allowImportingTsExtensions", "--declaration", "--emitDeclarationOnly", "--outDir", "declarations", "parser.ts", "consumer.ts"}
-			cmd := exec.Command(tsc, args...)
+			cmd := childexec.Command(tsc, args...)
 			cmd.Dir = dir
 			if out, err := cmd.CombinedOutput(); err != nil {
 				t.Fatalf("strict TypeScript consumer: %v\n%s", err, out)
 			}
-			cmd = exec.Command(node, "runner.mjs")
+			cmd = childexec.Command(node, "runner.mjs")
 			cmd.Dir = dir
 			if out, err := cmd.CombinedOutput(); err != nil {
 				t.Fatalf("full-corpus TypeScript parity: %v\n%s", err, out)

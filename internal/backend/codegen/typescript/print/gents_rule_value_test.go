@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"reflect"
 	"regexp"
@@ -13,6 +12,7 @@ import (
 	"testing"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
+	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/internal/testing/tooltest"
 )
@@ -98,7 +98,7 @@ func checkRuleValueCase(t *testing.T, node, tsc string, c codegentest.Case, miss
 		t.Fatal(err)
 	}
 	args := append(append([]string{}, strictTSArgs...), "parser.ts", "consumer.ts")
-	cmd := exec.Command(tsc, args...)
+	cmd := childexec.Command(tsc, args...)
 	cmd.Dir = tsDir
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("strict TypeScript consumer: %v\n%s", err, out)
@@ -266,7 +266,7 @@ export const dynamic: unknown = p.parseRuleValue(sum === null ? "a" : "sum", "a"
 	if err := os.WriteFile(filepath.Join(dir, "consumer.ts"), []byte(consumer), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.Command(tsc, append(append([]string{}, strictTSArgs...), "parser.ts", "consumer.ts")...)
+	cmd := childexec.Command(tsc, append(append([]string{}, strictTSArgs...), "parser.ts", "consumer.ts")...)
 	cmd.Dir = dir
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("strict TypeScript narrowing consumer: %v\n%s", err, out)
@@ -317,7 +317,7 @@ func tsStringList(xs []string) string {
 // turn on their feature witnesses, and returns the file that it writes for the package pkg.
 func runGoTranscript(t *testing.T, dir, pkg string) string {
 	t.Helper()
-	cmd := exec.Command("go", "test", "-count=1", "-run", "TestTranscript", "./...")
+	cmd := childexec.Command("go", "test", "-count=1", "-run", "TestTranscript", "./...")
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), codegentest.GoFlagsEnv, "GOTOOLCHAIN=local", "TRANSCRIPT_DIR="+dir)
 	if out, err := cmd.CombinedOutput(); err != nil {

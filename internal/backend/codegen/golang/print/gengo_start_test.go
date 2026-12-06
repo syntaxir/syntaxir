@@ -3,7 +3,6 @@ package print_test
 import (
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -11,6 +10,7 @@ import (
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
 	"syntaxir.dev/sxir/internal/frontend/parser"
+	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 )
 
@@ -127,7 +127,7 @@ func testGeneratedGoStartRules(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			cmd := exec.Command(goBin, "run", ".")
+			cmd := childexec.Command(goBin, "run", ".")
 			cmd.Dir = dir
 			cmd.Env = append(os.Environ(), codegentest.GoFlagsEnv, "GOTOOLCHAIN=local")
 			var stderr strings.Builder

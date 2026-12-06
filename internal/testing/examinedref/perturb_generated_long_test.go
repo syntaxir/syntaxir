@@ -6,13 +6,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
+	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/internal/testing/compiletest"
 	"syntaxir.dev/sxir/internal/testing/enginetest"
@@ -336,7 +336,7 @@ func runPerturbProbes(t *testing.T, cases []codegentest.Case) []perturbProbeRepo
 		t.Fatal(err)
 	}
 	write("jobs.json", data)
-	cmd := exec.Command(filepath.Join(runtime.GOROOT(), "bin", "go"), "run", ".", "jobs.json")
+	cmd := childexec.Command(filepath.Join(runtime.GOROOT(), "bin", "go"), "run", ".", "jobs.json")
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), codegentest.GoFlagsEnv, "GOTOOLCHAIN=local")
 	var stderr strings.Builder

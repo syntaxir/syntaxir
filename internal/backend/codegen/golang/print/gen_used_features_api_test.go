@@ -18,6 +18,7 @@ import (
 
 	"syntaxir.dev/sxir/internal/backend/codegen"
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
+	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/internal/testing/compiletest"
 	"syntaxir.dev/sxir/pkg/grammar/ast"
@@ -110,7 +111,7 @@ func subtract(a, b []string) []string {
 // exported fields of structs and the elements of composite types, as "type.method signature".
 func userMethods(t *testing.T, goBin, dir, pkg string) []string {
 	t.Helper()
-	cmd := exec.Command(goBin, "list", "-export", "-deps", "-f", "{{.ImportPath}}={{.Export}}", pkg)
+	cmd := childexec.Command(goBin, "list", "-export", "-deps", "-f", "{{.ImportPath}}={{.Export}}", pkg)
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), codegentest.GoFlagsEnv, "GOTOOLCHAIN=local", "GOWORK=off")
 	out, err := cmd.Output()

@@ -17,6 +17,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"syntaxir.dev/sxir/internal/testing/childexec"
 )
 
 // nodePoolWorker is the script of the workers of the node pool.
@@ -186,7 +188,8 @@ func (p *nodePoolState) start(node string) (*nodeWorker, error) {
 	}
 	dir := p.dir
 	p.mu.Unlock()
-	cmd := exec.Command(node, "--disable-warning=ExperimentalWarning", filepath.Join(dir, "worker.mjs"))
+	// A worker waits between scripts: it holds a slot of childexec for each script it runs (run), not while it lives.
+	cmd := childexec.Worker(node, "--disable-warning=ExperimentalWarning", filepath.Join(dir, "worker.mjs"))
 	cmd.Dir = dir
 	in, err := cmd.StdinPipe()
 	if err != nil {
@@ -204,7 +207,7 @@ func (p *nodePoolState) start(node string) (*nodeWorker, error) {
 }
 
 type nodeWorker struct {
-	cmd  *exec.Cmd
+	cmd  *childexec.Cmd
 	in   io.WriteCloser
 	out  *bufio.Reader
 	jobs int
@@ -213,6 +216,7 @@ type nodeWorker struct {
 var nodeJobIDs atomic.Uint64
 
 func (w *nodeWorker) run(timeout, backstop time.Duration, dir, script string, args []string) (NodeResult, error) {
+	defer childexec.Acquire()()
 	w.jobs++
 	id := nodeJobIDs.Add(1)
 	line, err := json.Marshal(map[string]any{"id": id, "dir": dir, "script": script, "drainMs": NodeDrainTimeout.Milliseconds(), "args": append([]string{}, args...)})

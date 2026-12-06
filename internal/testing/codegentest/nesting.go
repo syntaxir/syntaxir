@@ -4,12 +4,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
+	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/compiletest"
 )
 
@@ -95,7 +95,7 @@ func main() {
 		t.Fatal(err)
 	}
 	write("runs.json", string(data))
-	cmd := exec.Command(goBin, "run", ".", "runs.json")
+	cmd := childexec.Command(goBin, "run", ".", "runs.json")
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), GoFlagsEnv, "GOTOOLCHAIN=local")
 	out, err := cmd.CombinedOutput()
@@ -173,7 +173,7 @@ console.log(lines.join("\n"));
 `, len(variants)))
 	ctx, cancel := ChildContext(t, 0)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, node, "nesting.mjs", "runs.json")
+	cmd := childexec.CommandContext(ctx, node, "nesting.mjs", "runs.json")
 	cmd.Dir = dir
 	cmd.WaitDelay = ChildWaitDelay
 	out, err := cmd.CombinedOutput()

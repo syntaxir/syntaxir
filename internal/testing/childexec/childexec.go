@@ -1,0 +1,197 @@
+// Package childexec runs the go and node child processes of tests, within a limit on how many run at
+// once in a test binary.
+//
+// A test that builds a generated program runs a go command, and a test of the TypeScript backend runs
+// node or tsc; each such child takes memory of its own, beside the test binary, and the parallel tests
+// of a package would otherwise run as many of them as they run tests. Every go, node and tsc child of a
+// test is made by Command or CommandContext (internal/testing/archtest checks it), and holds one slot
+// while it runs: at most Slots children run at once in the binary. A go child also builds one package
+// at a time (GOFLAGS -p=1), so that a slot is one compile and the children of a binary take at most
+// Slots times the memory of one compile.
+//
+// The number of slots is SXIR_TEST_CHILD_BUILDS when it is set. Otherwise, in a binary that the memory
+// guard runs (hack/memguard.sh), it is the binary's memory share (the GOMEMLIMIT that the guard set) over
+// ChildBytes, at least 1; and in a binary that no guard runs, GOMAXPROCS, as many as the parallel tests.
+package childexec
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strconv"
+	"strings"
+	"sync"
+	"testing"
+)
+
+// SlotsEnv is the environment variable that sets the number of slots.
+const SlotsEnv = "SXIR_TEST_CHILD_BUILDS"
+
+// ChildBytes is the memory planned for one child: a go command that compiles one large generated
+// package, or a node or tsc process.
+const ChildBytes = 3 << 30
+
+// guardSoftEnv marks a GOMEMLIMIT that the memory guard set (internal/testing/memguard).
+const guardSoftEnv = "SXIR_MEM_GOMEMLIMIT_SET"
+
+var (
+	slotsOnce sync.Once
+	slots     chan struct{}
+	slotsN    int
+	slotsWhy  string
+	shown     sync.Once
+)
+
+// Slots returns the number of children of go, node or tsc that may run at once in the binary, and how
+// it was chosen.
+func Slots() (int, string) {
+	slotsOnce.Do(func() {
+		slotsN, slotsWhy = plan(os.Getenv)
+		slots = make(chan struct{}, slotsN)
+	})
+	return slotsN, slotsWhy
+}
+
+// plan chooses the number of slots from the environment that getenv reads.
+func plan(getenv func(string) string) (int, string) {
+	if v := getenv(SlotsEnv); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n > 0 {
+			return n, SlotsEnv + "=" + v
+		}
+		panic(fmt.Sprintf("childexec: %s must be a positive integer, not %q", SlotsEnv, v))
+	}
+	if getenv(guardSoftEnv) == "1" {
+		if share, err := strconv.ParseUint(getenv("GOMEMLIMIT"), 10, 64); err == nil {
+			return max(1, int(share/ChildBytes)), fmt.Sprintf("the memory share of the binary, %d MiB, at %d MiB a child", share>>20, uint64(ChildBytes)>>20)
+		}
+	}
+	return runtime.GOMAXPROCS(0), "GOMAXPROCS, with no memory guard"
+}
+
+// acquire takes a slot, and prints the number of slots once in a verbose run.
+func acquire() {
+	n, why := Slots()
+	shown.Do(func() {
+		if testing.Testing() && testing.Verbose() {
+			fmt.Printf("childexec: at most %d go, node or tsc children at once (%s)\n", n, why)
+		}
+	})
+	slots <- struct{}{}
+}
+
+func releaseSlot() { <-slots }
+
+// Cmd is a child of a test: an exec.Cmd whose Run, Output, CombinedOutput and Start hold a slot while
+// the child runs. Set its fields as those of an exec.Cmd; run it only through its own methods.
+type Cmd struct {
+	*exec.Cmd
+	held   bool
+	worker bool
+}
+
+// Command returns the child that runs name with args, as exec.Command does.
+func Command(name string, args ...string) *Cmd {
+	return &Cmd{Cmd: exec.Command(name, args...)}
+}
+
+// CommandContext returns the child that runs name with args under ctx, as exec.CommandContext does.
+func CommandContext(ctx context.Context, name string, args ...string) *Cmd {
+	return &Cmd{Cmd: exec.CommandContext(ctx, name, args...)}
+}
+
+// Worker returns a long-lived child that serves the jobs of a pool or of a session, such as a node process
+// that runs one script after another: its Start and Wait hold no slot, since it waits between jobs, and
+// a caller that hands it a job that builds or runs a program holds a slot for the job with Acquire.
+func Worker(name string, args ...string) *Cmd {
+	return &Cmd{Cmd: exec.Command(name, args...), worker: true}
+}
+
+// Acquire takes a slot for a job of a Worker, and returns the function that gives it back.
+func Acquire() (release func()) {
+	acquire()
+	return sync.OnceFunc(releaseSlot)
+}
+
+// prepare gives a go child the GOFLAGS -p=1: one package built at a time.
+func (c *Cmd) prepare() {
+	if filepath.Base(c.Path) != "go" && filepath.Base(c.Args[0]) != "go" {
+		return
+	}
+	env := c.Env
+	if env == nil {
+		env = os.Environ()
+	}
+	flags := ""
+	for _, kv := range env {
+		if v, ok := strings.CutPrefix(kv, "GOFLAGS="); ok {
+			flags = v // the last one counts
+		}
+	}
+	c.Env = append(env, "GOFLAGS="+OneBuild(flags))
+}
+
+// OneBuild returns goflags, a GOFLAGS value, with its -p flags replaced by -p=1.
+func OneBuild(goflags string) string {
+	var out []string
+	for _, f := range strings.Fields(goflags) {
+		if f == "-p" || strings.HasPrefix(f, "-p=") || strings.HasPrefix(f, "--p=") {
+			continue
+		}
+		out = append(out, f)
+	}
+	return strings.Join(append(out, "-p=1"), " ")
+}
+
+// Run starts the child and waits for it, holding a slot (a Worker holds none).
+func (c *Cmd) Run() error {
+	if err := c.Start(); err != nil {
+		return err
+	}
+	return c.Wait()
+}
+
+// Output runs the child and returns its standard output, holding a slot, as exec.Cmd.Output does.
+func (c *Cmd) Output() ([]byte, error) {
+	c.prepare()
+	acquire()
+	defer releaseSlot()
+	return c.Cmd.Output()
+}
+
+// CombinedOutput runs the child and returns its standard output and error, holding a slot, as
+// exec.Cmd.CombinedOutput does.
+func (c *Cmd) CombinedOutput() ([]byte, error) {
+	c.prepare()
+	acquire()
+	defer releaseSlot()
+	return c.Cmd.CombinedOutput()
+}
+
+// Start takes a slot and starts the child; Wait gives the slot back. A child that fails to start gives it
+// back at once. A Worker starts without a slot.
+func (c *Cmd) Start() error {
+	c.prepare()
+	if c.worker {
+		return c.Cmd.Start()
+	}
+	acquire()
+	if err := c.Cmd.Start(); err != nil {
+		releaseSlot()
+		return err
+	}
+	c.held = true
+	return nil
+}
+
+// Wait waits for the child that Start started, as exec.Cmd.Wait does, and gives back its slot.
+func (c *Cmd) Wait() error {
+	err := c.Cmd.Wait()
+	if c.held {
+		c.held = false
+		releaseSlot()
+	}
+	return err
+}

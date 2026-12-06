@@ -3,7 +3,6 @@ package compiler_test
 import (
 	"bytes"
 	"os"
-	"os/exec"
 	"path"
 	"path/filepath"
 	"regexp"
@@ -13,6 +12,7 @@ import (
 	"testing"
 
 	igen "syntaxir.dev/sxir/internal/backend/codegen/common"
+	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/pkg/compiler"
 	"syntaxir.dev/sxir/pkg/grammar"
@@ -107,7 +107,7 @@ func protocolBuild(t *testing.T, files, libFiles []compiler.File, lib string, va
 		write(lib+"/"+path.Base(f.Path), f.Content)
 	}
 	write("p/go.mod", []byte("module example.com/proto\n\ngo 1.27.1\n\nrequire syntaxir.dev/sxir v0.0.0\n\nreplace syntaxir.dev/sxir => ../sxir\n"))
-	cmd := exec.Command("go", "build", "./...")
+	cmd := childexec.Command("go", "build", "./...")
 	cmd.Dir = filepath.Join(dir, "p")
 	cmd.Env = append(os.Environ(), "GOTOOLCHAIN=local", codegentest.GoFlagsEnv, "GOWORK=off")
 	out, err := cmd.CombinedOutput()

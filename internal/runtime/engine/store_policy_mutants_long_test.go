@@ -6,12 +6,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
 
+	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/mutanttest"
 )
 
@@ -95,7 +95,7 @@ func TestMemoStorePolicyMutantsFail(t *testing.T) {
 				t.Fatal(err)
 			}
 			// -vet=off: the verdict reads what the tests report, and vet would only analyze the mutated code again.
-			cmd := exec.Command("go", "test", "-count=1", "-vet=off", "-overlay", ov, "-run", "^"+m.test+"$", ".")
+			cmd := childexec.Command("go", "test", "-count=1", "-vet=off", "-overlay", ov, "-run", "^"+m.test+"$", ".")
 			// The tests run in this module, which resolves without -mod=mod (TestMain).
 			cmd.Env = append(os.Environ(), "GOFLAGS=-trimpath")
 			out, err := cmd.CombinedOutput()

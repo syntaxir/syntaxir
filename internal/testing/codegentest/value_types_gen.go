@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"maps"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"reflect"
 	"slices"
@@ -16,6 +15,7 @@ import (
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
 	"syntaxir.dev/sxir/internal/frontend/check"
+	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/compiletest"
 )
 
@@ -214,7 +214,7 @@ func main() {
 `)
 	data, _ := json.Marshal(jobs)
 	write("jobs.json", string(data))
-	cmd := exec.Command(goBin, "run", CorpusGCFlags, ".", "jobs.json")
+	cmd := childexec.Command(goBin, "run", CorpusGCFlags, ".", "jobs.json")
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), GoFlagsEnv, "GOTOOLCHAIN=local")
 	out, err := cmd.Output()
@@ -293,7 +293,7 @@ func TSValueTypesMismatches(t *testing.T, node string, cases []Case, opts common
 	}
 	data, _ := json.Marshal(ts)
 	write("jobs.json", string(data))
-	cmd := exec.Command(node, "harness.mjs", "jobs.json", "out.jsonl")
+	cmd := childexec.Command(node, "harness.mjs", "jobs.json", "out.jsonl")
 	cmd.Dir = dir
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("node: %v\n%s", err, out)

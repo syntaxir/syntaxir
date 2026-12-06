@@ -105,6 +105,15 @@ only while the reservations fit. It bounds the binaries that run at once by memo
 guard cannot measure or cannot be set up, the gate stops instead of running unguarded. A process that runs a set-id
 program, such as `ps`, or is another user's process is not measured: macOS lets only root read it.
 
+A test that builds or runs a generated program starts its go, node or tsc child through `internal/testing/childexec`
+(an architecture test refuses any other way), which bounds how many such children run at once in one test binary:
+`SXIR_TEST_CHILD_BUILDS` when it is set, else the binary's memory share over 3 GiB (at least 1), else, outside the
+guard, `GOMAXPROCS`. A go child builds one package at a time, so a binary's children take at most that many compiles;
+`go test -v` prints the number chosen. The gate runs each shard of the longest package with two such children
+(`GATE_SHARD_CHILD_BUILDS`), and an engine, full or all gate reserves 15 GiB (`SXIR_GATE_RESERVE_GB` in
+`.agents/scripts/run-gate.sh`) instead of its history, so that two gates fit the default budget; a gate that passes
+it reruns alone.
+
 The gate also stays within a CPU budget, `SXIR_CPU_BUDGET` (default the number of CPUs less 4), so that it never takes
 the machine to 100%: go runs at most the budget over `SXIR_CPU_PER_TEST` (default 4) test binaries at once, each binary's
 `GOMAXPROCS` (and so its `-parallel`) is the budget over that number, the steps that run at the same time (the long

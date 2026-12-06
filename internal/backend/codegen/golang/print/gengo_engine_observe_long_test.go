@@ -5,12 +5,12 @@ package print_test
 import (
 	"encoding/json"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
 
+	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/internal/testing/mutanttest"
 )
@@ -262,7 +262,7 @@ func runSourceMutants(t *testing.T, mutants []engineObservationMutant) {
 			}
 			for _, r := range m.runs {
 				// -vet=off: the verdict reads what the tests report, and vet would only analyze the mutated code again.
-				cmd := exec.Command(filepath.Join(runtime.GOROOT(), "bin", "go"), "test", "-count=1", "-vet=off", "-overlay="+overlayFile, "-run", "^"+r.test+"$", r.pkg)
+				cmd := childexec.Command(filepath.Join(runtime.GOROOT(), "bin", "go"), "test", "-count=1", "-vet=off", "-overlay="+overlayFile, "-run", "^"+r.test+"$", r.pkg)
 				cmd.Dir = root
 				// The tests run in the module itself, as go test runs them here.
 				cmd.Env = append(os.Environ(), "GOTOOLCHAIN=local", "GOFLAGS=")

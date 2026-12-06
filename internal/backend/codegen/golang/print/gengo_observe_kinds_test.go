@@ -2,11 +2,11 @@ package print_test
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
+	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 )
 
@@ -70,7 +70,7 @@ rule second = "b"`
 		codegentest.GeneratePackageIn(t, dir, "kindsfixture", f.pkg, g, opts)
 		write(f.pkg+"/kinds_test.go", "package "+f.pkg+"\n"+observationKindsConsumerHead+f.entries+observationKindsConsumerTail)
 	}
-	cmd := exec.Command("go", "test", "-p", "4", "-count=1", "./...")
+	cmd := childexec.Command("go", "test", "-p", "4", "-count=1", "./...")
 	cmd.Dir = dir
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("generated observation kinds: %v\n%s", err, out)

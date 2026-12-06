@@ -27,6 +27,7 @@ import (
 	"syntaxir.dev/sxir/internal/frontend/parser"
 	"syntaxir.dev/sxir/internal/runtime/engine"
 	"syntaxir.dev/sxir/internal/runtime/state"
+	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/complexitytest"
 	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 	"syntaxir.dev/sxir/pkg/runtime/instrument"
@@ -282,7 +283,7 @@ console.log(JSON.stringify({ units: report.units, tree: r.node !== null, error: 
 				t.Fatal(err)
 			}
 		}
-		cmd := exec.Command(node, "units.mjs")
+		cmd := childexec.Command(node, "units.mjs")
 		cmd.Dir = dir
 		out, err := cmd.Output()
 		if err != nil {

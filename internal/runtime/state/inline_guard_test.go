@@ -1,9 +1,10 @@
 package state
 
 import (
-	"os/exec"
 	"strings"
 	"testing"
+
+	"syntaxir.dev/sxir/internal/testing/childexec"
 )
 
 // TestStrictHotHelpersInline keeps the helpers that every parse runs inlinable. They sit at or near
@@ -18,7 +19,7 @@ func TestStrictHotHelpersInline(t *testing.T) {
 	if testing.Short() {
 		t.Skip("runs the compiler")
 	}
-	out, err := exec.Command("go", "build", "-gcflags=-m=2", "-o", "/dev/null", ".").CombinedOutput()
+	out, err := childexec.Command("go", "build", "-gcflags=-m=2", "-o", "/dev/null", ".").CombinedOutput()
 	if err != nil {
 		t.Fatalf("go build: %v\n%s", err, out)
 	}

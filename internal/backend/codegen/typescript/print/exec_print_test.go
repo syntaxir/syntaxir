@@ -3,13 +3,13 @@ package print
 import (
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	ir "syntaxir.dev/sxir/internal/ir/code"
+	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/exectest"
 	"syntaxir.dev/sxir/internal/testing/tooltest"
 )
@@ -93,7 +93,7 @@ func TestPrintedFunctionsRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	tsc := tooltest.RequireTSC(t)
-	cmd := exec.Command(tsc, "--noEmit", "--target", "es2020", "--lib", "es2020", "--strict",
+	cmd := childexec.Command(tsc, "--noEmit", "--target", "es2020", "--lib", "es2020", "--strict",
 		"--noUnusedLocals", "--noUnusedParameters", "--noImplicitReturns", "--allowUnreachableCode", "false",
 		"--allowUnusedLabels", "false", "--erasableSyntaxOnly", "main.ts")
 	cmd.Dir = dir

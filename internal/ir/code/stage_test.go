@@ -2,9 +2,10 @@ package code
 
 import (
 	"errors"
-	"os/exec"
 	"strings"
 	"testing"
+
+	"syntaxir.dev/sxir/internal/testing/childexec"
 )
 
 func TestWithChecksTheStage(t *testing.T) {
@@ -37,7 +38,7 @@ func TestNoLoweringDoesNotCompile(t *testing.T) {
 	if testing.Short() {
 		t.Skip("runs the go command")
 	}
-	cmd := exec.Command("go", "build", "./testdata/nolowering")
+	cmd := childexec.Command("go", "build", "./testdata/nolowering")
 	out, err := cmd.CombinedOutput()
 	if err == nil {
 		t.Fatal("a pipeline of Exec passes after Flow passes without a lowering compiles")

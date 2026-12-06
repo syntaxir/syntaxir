@@ -2,12 +2,12 @@ package codegentest
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
+	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/compiletest"
 )
 
@@ -61,7 +61,7 @@ func OrdinaryOnlyPackage(t *testing.T, dir, pkg, src string, opts common.GenOpti
 func RunTranscripts(t *testing.T, dir string, pkgs ...string) map[string]string {
 	t.Helper()
 	out := map[string]string{}
-	cmd := exec.Command("go", "test", "-count=1", "-run", "TestTranscript", "./...")
+	cmd := childexec.Command("go", "test", "-count=1", "-run", "TestTranscript", "./...")
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "TRANSCRIPT_DIR="+dir)
 	if res, err := cmd.CombinedOutput(); err != nil {

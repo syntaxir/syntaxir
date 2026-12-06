@@ -16,6 +16,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"syntaxir.dev/sxir/internal/testing/childexec"
 )
 
 // A Mutant is one broken variant of source files and the tests that must fail with it.
@@ -225,8 +227,8 @@ func (b *Batch) environ() []string {
 	return os.Environ()
 }
 
-func (b *Batch) goCmd(args ...string) *exec.Cmd {
-	cmd := exec.Command("go", args...)
+func (b *Batch) goCmd(args ...string) *childexec.Cmd {
+	cmd := childexec.Command("go", args...)
 	cmd.Dir = b.dir
 	cmd.Env = b.environ()
 	return cmd

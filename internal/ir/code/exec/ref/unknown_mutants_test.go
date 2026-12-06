@@ -3,11 +3,11 @@ package ref
 import (
 	"encoding/json"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/mutanttest"
 )
 
@@ -100,7 +100,7 @@ func runMutants(t *testing.T, mutants []struct{ name, file, old, new string }, r
 				t.Fatal(err)
 			}
 			// -vet=off: the verdict reads what the tests report, and vet would only analyze the mutated code again.
-			cmd := exec.Command("go", "test", "-count=1", "-vet=off", "-overlay", ov, "-run", run, ".")
+			cmd := childexec.Command("go", "test", "-count=1", "-vet=off", "-overlay", ov, "-run", run, ".")
 			cmd.Dir = dir
 			out, err := cmd.CombinedOutput()
 			if err == nil {

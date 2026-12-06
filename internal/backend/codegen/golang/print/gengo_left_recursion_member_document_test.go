@@ -4,13 +4,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
+	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 )
 
@@ -124,7 +124,7 @@ func runMemberDocuments(t *testing.T, cases []codegentest.Case, rt string) (map[
 	if err := os.WriteFile(filepath.Join(dir, "inputs.json"), data, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.Command(goBin, "run", ".", "inputs.json")
+	cmd := childexec.Command(goBin, "run", ".", "inputs.json")
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), codegentest.GoFlagsEnv, "GOTOOLCHAIN=local")
 	out, err := cmd.CombinedOutput()

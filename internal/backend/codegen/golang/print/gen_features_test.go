@@ -3,7 +3,6 @@ package print_test
 import (
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -11,6 +10,7 @@ import (
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
 	"syntaxir.dev/sxir/internal/backend/codegen/golang/print"
+	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/internal/testing/compiletest"
 )
@@ -110,7 +110,7 @@ func TestFeatureWitness(t *testing.T) {
 			})
 		}
 	}
-	cmd := exec.Command("go", "test", "-count=1", "./...")
+	cmd := childexec.Command("go", "test", "-count=1", "./...")
 	cmd.Dir = dir
 	out, _ := cmd.CombinedOutput()
 	results := map[string]string{}

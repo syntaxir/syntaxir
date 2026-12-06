@@ -2,11 +2,11 @@ package main
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/tooltest"
 )
 
@@ -23,12 +23,12 @@ func TestWasmSmoke(t *testing.T) {
 	wasm := filepath.Join(dir, "sxir.wasm")
 	cli := filepath.Join(dir, "sxir")
 
-	build := exec.Command(goTool, "build", "-o", wasm, ".")
+	build := childexec.Command(goTool, "build", "-o", wasm, ".")
 	build.Env = append(os.Environ(), "GOOS=js", "GOARCH=wasm")
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("building sxir.wasm: %v\n%s", err, out)
 	}
-	if out, err := exec.Command(goTool, "build", "-o", cli, "../sxir").CombinedOutput(); err != nil {
+	if out, err := childexec.Command(goTool, "build", "-o", cli, "../sxir").CombinedOutput(); err != nil {
 		t.Fatalf("building sxir: %v\n%s", err, out)
 	}
 	wasmExec := filepath.Join(goEnv(t, "GOROOT"), "lib", "wasm", "wasm_exec.js")
@@ -39,7 +39,7 @@ func TestWasmSmoke(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.Command(node, "testdata/smoke.mjs", "--wasm", wasm, "--wasm-exec", wasmExec, "--cli", cli, "--repo", repo)
+	cmd := childexec.Command(node, "testdata/smoke.mjs", "--wasm", wasm, "--wasm-exec", wasmExec, "--cli", cli, "--repo", repo)
 	out, err := cmd.CombinedOutput()
 	t.Logf("%s", out)
 	if err != nil {
@@ -49,7 +49,7 @@ func TestWasmSmoke(t *testing.T) {
 
 func goEnv(t *testing.T, name string) string {
 	t.Helper()
-	out, err := exec.Command("go", "env", name).Output()
+	out, err := childexec.Command("go", "env", name).Output()
 	if err != nil {
 		t.Fatalf("go env %s: %v", name, err)
 	}

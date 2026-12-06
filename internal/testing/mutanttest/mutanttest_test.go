@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"syntaxir.dev/sxir/internal/testing/childexec"
 )
 
 // isolateGit keeps git from reading the user's global and system configuration for the rest of the test. A
@@ -212,7 +214,7 @@ func runnerTagSets() ([][]string, error) {
 // goList runs go list with the build tags tags and the arguments args, from the module root. A pattern that
 // matches no package is an error that names it.
 func goList(tags []string, args ...string) (string, error) {
-	cmd := exec.Command("go", append([]string{"list", "-tags", strings.Join(tags, ",")}, args...)...)
+	cmd := childexec.Command("go", append([]string{"list", "-tags", strings.Join(tags, ",")}, args...)...)
 	cmd.Env = gitEnv()
 	var stderr strings.Builder
 	cmd.Stderr = &stderr

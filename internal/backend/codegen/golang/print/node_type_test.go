@@ -3,13 +3,13 @@ package print_test
 import (
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
+	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 )
 
@@ -115,7 +115,7 @@ func runGeneratedNamedNodeProgram(t *testing.T, src, body, want string) {
 			t.Fatal(err)
 		}
 	}
-	cmd := exec.Command(goBin, "run", ".")
+	cmd := childexec.Command(goBin, "run", ".")
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), codegentest.GoFlagsEnv, "GOTOOLCHAIN=local")
 	var stderr strings.Builder
@@ -405,7 +405,7 @@ rule a A = [a-zé] #atomic`, []string{"()abcd", "(()(()))abcd", "((é))éaéa", 
 		test = strings.ReplaceAll(test, "INPUTS", fmt.Sprintf("%#v", c.inputs))
 		write(pkg+"/parser_test.go", test)
 	}
-	cmd := exec.Command("go", "test", "./...")
+	cmd := childexec.Command("go", "test", "./...")
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "GOTOOLCHAIN=local", codegentest.GoFlagsEnv)
 	if out, err := cmd.CombinedOutput(); err != nil {

@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"syntaxir.dev/sxir/internal/testing/childexec"
 )
 
 // TestNeovimClient edits a grammar through Neovim's built-in client, with the synchronous and the
@@ -24,7 +26,7 @@ func TestNeovimClient(t *testing.T) {
 		t.Fatal(err)
 	}
 	sxirBin := filepath.Join(t.TempDir(), "sxir")
-	build := exec.Command("go", "build", "-o", sxirBin, "../../../cmd/sxir")
+	build := childexec.Command("go", "build", "-o", sxirBin, "../../../cmd/sxir")
 	build.Env = append(os.Environ(), "GOFLAGS="+os.Getenv("GOFLAGS"))
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build sxir: %v\n%s", err, out)

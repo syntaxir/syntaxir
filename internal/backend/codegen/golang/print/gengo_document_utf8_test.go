@@ -2,11 +2,11 @@ package print_test
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
+	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 )
 
@@ -128,7 +128,7 @@ var _ = json.Marshal
 					t.Fatal(err)
 				}
 			}
-			cmd := exec.Command("go", "test", "./...")
+			cmd := childexec.Command("go", "test", "./...")
 			cmd.Dir = dir
 			if out, err := cmd.CombinedOutput(); err != nil {
 				t.Fatalf("%v\n%s", err, out)

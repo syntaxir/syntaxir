@@ -3,11 +3,11 @@ package print_test
 import (
 	"bytes"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
+	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 )
 
@@ -53,7 +53,7 @@ rule row Row = "let" " " #cut key:[a-z]+ #atomic ":" value:[0-9]+ #atomic ";" / 
 		}
 		// Emit deterministic values and errors separately from go test's timing
 		// line, which differs between otherwise equivalent binaries.
-		cmd := exec.Command("go", "test", "-count=1", "-run", "^TestCutWorkload$", "-v")
+		cmd := childexec.Command("go", "test", "-count=1", "-run", "^TestCutWorkload$", "-v")
 		cmd.Dir = path
 		out, err := cmd.CombinedOutput()
 		if err != nil {

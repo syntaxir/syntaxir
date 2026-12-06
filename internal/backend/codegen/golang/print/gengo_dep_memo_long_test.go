@@ -16,6 +16,7 @@ import (
 
 	"syntaxir.dev/sxir/internal/backend/codegen"
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
+	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 )
 
@@ -258,7 +259,7 @@ func main() {
 	// is the program itself.
 	buildCtx, cancelBuild := codegentest.ChildContext(t, 0)
 	defer cancelBuild()
-	build := exec.CommandContext(buildCtx, goBin, "build", "-o", "depmemo.bin", ".")
+	build := childexec.CommandContext(buildCtx, goBin, "build", "-o", "depmemo.bin", ".")
 	build.Dir = dir
 	build.Env = append(os.Environ(), "GOFLAGS="+flags, "GOTOOLCHAIN=local")
 	build.WaitDelay = codegentest.ChildWaitDelay

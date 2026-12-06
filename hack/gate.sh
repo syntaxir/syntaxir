@@ -124,6 +124,9 @@ export GATE_HEAVY='syntaxir.dev/sxir/internal/backend/codegen/golang/print synta
 # invocations, each with the top-level tests (Test, Fuzz and Example functions, from go test -list) of one shard, beside a
 # third invocation for the other packages; only when it is affected. The sharding fails closed: when the list fails, is
 # empty or the shards do not add up to it, the package runs unsharded with the others. A failed shard fails the step.
+# A shard runs at most GATE_SHARD_CHILD_BUILDS (default 2) go or node children at once (SXIR_TEST_CHILD_BUILDS,
+# internal/testing/childexec): its tests compile generated parsers, one package per child, so that a shard stays
+# near its own memory plus two compiles, about 6 GB; the other binaries plan theirs from their memory share.
 affected_cmd() {
 	local tpl
 	IFS= read -r -d '' tpl <<'EOS' || true
@@ -157,7 +160,7 @@ if [ "$shards" -gt 1 ] && printf "%s\n" "$pkgs" | grep -Fxq "$shardpkg"; then
 			k=0
 			while [ "$k" -lt "$shards" ]; do
 				re="^($(paste -sd"|" "$d/part.$k"))\$"
-				( go test -count=1 $args -run "$re" "$shardpkg" >"$d/out.$k" 2>&1; echo $? >"$d/rc.$k" ) &
+				( SXIR_TEST_CHILD_BUILDS=${GATE_SHARD_CHILD_BUILDS:-2} go test -count=1 $args -run "$re" "$shardpkg" >"$d/out.$k" 2>&1; echo $? >"$d/rc.$k" ) &
 				k=$((k + 1))
 			done
 			po=

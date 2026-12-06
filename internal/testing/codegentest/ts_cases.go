@@ -2,10 +2,11 @@ package codegentest
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
+
+	"syntaxir.dev/sxir/internal/testing/childexec"
 )
 
 // TSCCase is one TypeScript case of a batch: the directory it is checked in, and its files relative to that
@@ -57,7 +58,7 @@ func RunTSCCases(tsc string, flags []string, cases []TSCCase) []TSCRun {
 				files = append(files, filepath.Join(cases[i].Dir, f))
 			}
 		}
-		cmd := exec.Command(tsc, append(append([]string{}, flags...), files...)...)
+		cmd := childexec.Command(tsc, append(append([]string{}, flags...), files...)...)
 		cmd.Dir = cases[batch[0]].Dir
 		batchPassed = cmd.Run() == nil
 	}
@@ -65,7 +66,7 @@ func RunTSCCases(tsc string, flags []string, cases []TSCCase) []TSCRun {
 		if batchPassed && inBatch[i] {
 			continue
 		}
-		cmd := exec.Command(tsc, append(append([]string{}, flags...), c.Files...)...)
+		cmd := childexec.Command(tsc, append(append([]string{}, flags...), c.Files...)...)
 		cmd.Dir = c.Dir
 		runs[i].Out, runs[i].Err = cmd.CombinedOutput()
 	}

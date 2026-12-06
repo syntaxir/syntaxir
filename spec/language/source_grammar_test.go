@@ -17,6 +17,7 @@ import (
 	"syntaxir.dev/sxir/internal/frontend/parser"
 	"syntaxir.dev/sxir/internal/runtime/engine"
 	syntaxfmt "syntaxir.dev/sxir/internal/syntax/fmt"
+	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/internal/testing/enginetest"
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
@@ -485,7 +486,7 @@ func TestSource(t *testing.T){
 	if err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.Command(goBin, "test", "-count=1", "-timeout=3m", "./...")
+	cmd := childexec.Command(goBin, "test", "-count=1", "-timeout=3m", "./...")
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "GOWORK=off", "GOFLAGS="+os.Getenv("GOFLAGS"))
 	if output, err := cmd.CombinedOutput(); err != nil {

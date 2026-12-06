@@ -2,7 +2,6 @@ package print_test
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -12,6 +11,7 @@ import (
 	"syntaxir.dev/sxir/internal/backend/codegen/typescript/print"
 	"syntaxir.dev/sxir/internal/driver"
 	"syntaxir.dev/sxir/internal/driver/generate"
+	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/internal/testing/tooltest"
 	"syntaxir.dev/sxir/pkg/grammar/ast"
@@ -83,7 +83,7 @@ process.stdout.write("ok\n");
 		if err := os.WriteFile(filepath.Join(dir, "consumer.ts"), []byte(consumer), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		cmd := exec.Command(tsc, append(append([]string{"--noEmit", "--allowImportingTsExtensions"}, tsStrictFlags...), append(entries, "consumer.ts")...)...)
+		cmd := childexec.Command(tsc, append(append([]string{"--noEmit", "--allowImportingTsExtensions"}, tsStrictFlags...), append(entries, "consumer.ts")...)...)
 		cmd.Dir = dir
 		if out, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("tsc: %v\n%s", err, out)
@@ -93,7 +93,7 @@ process.stdout.write("ok\n");
 			t.Fatalf("node: %v\n%s", err, out)
 		}
 		// A project that compiles to JavaScript emits .js specifiers with the documented settings.
-		cmd = exec.Command(tsc, append(append([]string{"--rewriteRelativeImportExtensions", "--outDir", "out"}, tsStrictFlags...), append(entries, "consumer.ts")...)...)
+		cmd = childexec.Command(tsc, append(append([]string{"--rewriteRelativeImportExtensions", "--outDir", "out"}, tsStrictFlags...), append(entries, "consumer.ts")...)...)
 		cmd.Dir = dir
 		if out, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("tsc emit: %v\n%s", err, out)
@@ -160,7 +160,7 @@ process.stdout.write("ok\n");
 		}
 		dir := t.TempDir()
 		writeTSFiles(t, dir, only)
-		cmd := exec.Command(tsc, append(append([]string{"--noEmit"}, tsStrictFlags...), "lib.ts")...)
+		cmd := childexec.Command(tsc, append(append([]string{"--noEmit"}, tsStrictFlags...), "lib.ts")...)
 		cmd.Dir = dir
 		if out, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("tsc: %v\n%s", err, out)
@@ -217,7 +217,7 @@ func runTSSplit(t *testing.T, src string, opts common.GenOptions, consumer strin
 	if err := os.WriteFile(filepath.Join(dir, "consumer.ts"), []byte(consumer), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.Command(tsc, append(append([]string{"--noEmit", "--allowImportingTsExtensions"}, tsStrictFlags...), "parser.ts", "consumer.ts")...)
+	cmd := childexec.Command(tsc, append(append([]string{"--noEmit", "--allowImportingTsExtensions"}, tsStrictFlags...), "parser.ts", "consumer.ts")...)
 	cmd.Dir = dir
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("tsc: %v\n%s", err, out)

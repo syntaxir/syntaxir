@@ -14,7 +14,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -25,6 +24,7 @@ import (
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
 	"syntaxir.dev/sxir/internal/pass"
 	"syntaxir.dev/sxir/internal/runtime/engine"
+	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/internal/testing/compiletest"
 	"syntaxir.dev/sxir/internal/testing/enginetest"
@@ -109,7 +109,7 @@ func Configuration(t testing.TB) string {
 	goflags := slices.DeleteFunc(strings.Fields(os.Getenv("GOFLAGS")), func(f string) bool { return strings.HasPrefix(f, "-mod=") })
 	var lines []string
 	for _, dir := range []string{moduleRoot(t), codegentest.LibCopy()} {
-		cmd := exec.Command(goBin(), "list", "-deps", "-f", "{{.ImportPath}}|{{.Dir}}|{{join .GoFiles \" \"}}", "./...")
+		cmd := childexec.Command(goBin(), "list", "-deps", "-f", "{{.ImportPath}}|{{.Dir}}|{{join .GoFiles \" \"}}", "./...")
 		cmd.Dir = dir
 		cmd.Env = append(os.Environ(), "GOTOOLCHAIN=local", "GOFLAGS="+strings.Join(goflags, " "))
 		var stderr strings.Builder
@@ -466,7 +466,7 @@ func main() {
 	if err := os.WriteFile(filepath.Join(dir, "main.go"), []byte(main), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.Command(goBin(), "run", ".")
+	cmd := childexec.Command(goBin(), "run", ".")
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), codegentest.GoFlagsEnv, "GOTOOLCHAIN=local")
 	out, err := cmd.CombinedOutput()
@@ -482,7 +482,7 @@ func goBin() string { return filepath.Join(runtime.GOROOT(), "bin", "go") }
 // moduleRoot returns the root of this module.
 func moduleRoot(t testing.TB) string {
 	t.Helper()
-	out, err := exec.Command(goBin(), "env", "GOMOD").Output()
+	out, err := childexec.Command(goBin(), "env", "GOMOD").Output()
 	if err != nil {
 		t.Fatal(err)
 	}

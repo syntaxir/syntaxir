@@ -94,6 +94,9 @@ includes compressed memory: plain RSS misses it, and it was what grew.
   again), delete `reserve/history/<sha1>` where `<sha1>` is `printf '%s' '<key>' | shasum | cut -c1-40`
   for the key, or delete the whole `reserve/history/` directory; the next run of the command then reserves
   the whole budget and records its peak again. The history otherwise only grows.
+  A job may declare its reservation instead (`SXIR_MEM_RESERVE_GB`, GiB): `run-gate.sh` declares
+  `SXIR_GATE_RESERVE_GB` (default 15) for an engine, full or all gate, whose test binaries bound their go and
+  node children (`internal/testing/childexec`), so that two gates run together; the history does not count then.
 - The cap and the rerun alone. A job's reservation is its memory cap (`SXIR_MEM_CAP_GB`). A command
   that passes it is stopped by its guard or watch with `memory reservation exceeded`; its peak goes
   into the history, and the wrapper reruns the job alone (`SXIR_MEM_ALONE=1`) with the whole budget,

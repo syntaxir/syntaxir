@@ -5,7 +5,6 @@ package engine
 import (
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -15,6 +14,7 @@ import (
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
 	gobackend "syntaxir.dev/sxir/internal/backend/codegen/golang"
 	"syntaxir.dev/sxir/internal/pass"
+	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/internal/testing/tooltest"
 	"syntaxir.dev/sxir/pkg/runtime/input"
@@ -346,7 +346,7 @@ func generatedGoCharges(t *testing.T, cases []chargeCase, refs []chargeRef, noOp
 		wg.Go(func() {
 			sem <- struct{}{}
 			defer func() { <-sem }()
-			cmd := exec.Command("go", "test", "-count=1", "-run", "TestCharges", "-v", "./"+fmt.Sprintf("p%d", k))
+			cmd := childexec.Command("go", "test", "-count=1", "-run", "TestCharges", "-v", "./"+fmt.Sprintf("p%d", k))
 			cmd.Dir = dir
 			out, err := cmd.CombinedOutput()
 			outs[k], errs[k] = string(out), err

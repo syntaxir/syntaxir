@@ -26,6 +26,8 @@
 #                         (default $SXIR_AGENT_STATE/mem, or ${TMPDIR:-/tmp}/sxir-mem-<uid> without
 #                         SXIR_AGENT_STATE)
 #   SXIR_MEM_BUILD_DIR    where memguard is built (default $SXIR_MEM_DIR/bin)
+#   SXIR_MEM_RESERVE_GB   the reservation that plan gives a job that is not alone, in GiB, in place of its
+#                         history or class default (run-gate.sh declares it for a heavy gate)
 #   SXIR_MEM_PER_TEST_GB  the memory one test binary is planned with (default 4): go runs at most
 #                         budget / this binaries at once
 #   SXIR_MEM_PROCS        overrides that count (the -p and the GOMEMLIMIT share)
@@ -110,6 +112,10 @@ mkdir -p "$dir" "$build" || die "cannot create $dir and $build"
 #   unknown: heavy reserves the whole budget, so the job runs alone and is safe for any command;
 #            light reserves SXIR_MEM_LIGHT_GB (default 4 GiB) and runs beside the jobs that fit.
 #   alone:   the whole budget.
+#   declared: SXIR_MEM_RESERVE_GB, when it is set and the job is not alone, in place of the above, at most
+#            the budget: a job whose memory is bounded by design (a gate, whose test binaries bound their
+#            children) declares that bound, and a history from before the bound does not count. A job that
+#            passes it is stopped and reruns alone, as with any reservation.
 # cpumax is the most threads the job may take (its class maximum, at most the total CPU budget): heavy 12
 # (3 binaries of GOMAXPROCS 4), light 4, alone the total. The memory reservation does not decide the CPUs:
 # mg_res_try gives a job min(cpumax, the free threads), and admits it only with at least 2 free threads.
@@ -122,6 +128,8 @@ if [ "$mode" = plan ]; then
 	[ "$total" -ge 1 ] || total=1
 	[ "$total" -le "$ncpu" ] || total=$ncpu
 	light_gb=${SXIR_MEM_LIGHT_GB:-4}
+	declared=${SXIR_MEM_RESERVE_GB:-}
+	case $declared in '' ) ;; *[!0-9.]* | *.*.* | .*) die "SXIR_MEM_RESERVE_GB must be a positive number of GiB, not '$declared'" ;; esac
 	case $light_gb in '' | *[!0-9.]* | *.*.* | .*) die "SXIR_MEM_LIGHT_GB must be a positive number of GiB, not '$light_gb'" ;; esac
 	peak=
 	if [ "$class" != alone ] && [ -n "$key" ]; then
@@ -132,9 +140,10 @@ if [ "$mode" = plan ]; then
 	# The memory reservation is planned from the budget alone. The CPU maximum is a class limit: a heavy job
 	# (and a gate) runs at most 3 binaries of GOMAXPROCS 4; a light job 4 threads; an alone job the whole
 	# CPU budget. The share it gets is chosen at admission, from the CPUs that are free then.
-	read -r res cpumax <<< "$(awk -v B="$budget" -v P="$peak" -v L="$light_gb" -v C="$class" -v T="$total" 'BEGIN {
+	read -r res cpumax <<< "$(awk -v B="$budget" -v P="$peak" -v L="$light_gb" -v D="$declared" -v C="$class" -v T="$total" 'BEGIN {
 		gib = 2 ^ 30; b = int(B * gib)
 		if (C == "alone") r = b
+		else if (D != "") { r = int(D * gib); if (r > b || r <= 0) r = b }
 		else if (P != "") { r = int(P * 5 / 4) + 256 * 2 ^ 20; if (r > b) r = b }
 		else if (C == "light") { r = int(L * gib); if (r > b) r = b }
 		else r = b

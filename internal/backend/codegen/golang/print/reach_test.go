@@ -5,7 +5,6 @@ import (
 	goparser "go/parser"
 	"go/token"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"runtime"
@@ -15,6 +14,7 @@ import (
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
 	"syntaxir.dev/sxir/internal/backend/codegen/golang/print"
 	"syntaxir.dev/sxir/internal/frontend/parser"
+	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 )
 
@@ -251,7 +251,7 @@ func runReach(t *testing.T, src string, opts common.GenOptions, hook func(*print
 	}
 	main := strings.NewReplacer("INPUTS", "[]string{"+strings.Join(inputs, ", ")+"}", "RECOGNIZE", recognize, "RULES", rules.String(), "STREAM", stream).Replace(reachDriver)
 	write("main.go", main)
-	cmd := exec.Command(goBin, "run", "-trimpath", ".")
+	cmd := childexec.Command(goBin, "run", "-trimpath", ".")
 	cmd.Dir = dir
 	out, err := cmd.CombinedOutput()
 	if err != nil {

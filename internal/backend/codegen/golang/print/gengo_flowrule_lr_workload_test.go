@@ -3,11 +3,11 @@ package print_test
 import (
 	"bytes"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
+	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 )
 
@@ -87,7 +87,7 @@ func testGeneratedTypedBodyWorkload(t *testing.T, src, fixture, dir, marker stri
 				t.Fatal(err)
 			}
 		}
-		cmd := exec.Command("go", "test", "-count=1", "-run", "^Test.*Workload$", "-v")
+		cmd := childexec.Command("go", "test", "-count=1", "-run", "^Test.*Workload$", "-v")
 		cmd.Dir = path
 		out, err := cmd.CombinedOutput()
 		if err != nil {

@@ -8,12 +8,12 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
+	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/internal/testing/compiletest"
 	"syntaxir.dev/sxir/internal/testing/examinedref"
@@ -136,7 +136,7 @@ func TestTSPerturbation(t *testing.T) {
 			document: strings.Contains(string(code), "export function createDocument(")}
 	}
 
-	cmd := exec.Command(node, "--stack-size=65500", "main.mjs")
+	cmd := childexec.Command(node, "--stack-size=65500", "main.mjs")
 	cmd.Dir = dir
 	var stderr strings.Builder
 	cmd.Stderr = &stderr

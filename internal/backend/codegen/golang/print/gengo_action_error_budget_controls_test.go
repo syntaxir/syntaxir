@@ -3,12 +3,12 @@ package print_test
 import (
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
+	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 )
 
@@ -64,7 +64,7 @@ func TestGeneratedGoActionErrorBudget(t *testing.T) {
 			}
 		}
 	}
-	cmd := exec.Command("go", "test", "-count=1", "./...")
+	cmd := childexec.Command("go", "test", "-count=1", "./...")
 	cmd.Dir = dir
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("generated action-error accounting: %v\n%s", err, out)

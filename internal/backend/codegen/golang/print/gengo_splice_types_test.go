@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -12,6 +11,7 @@ import (
 	"testing"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
+	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 )
 
@@ -105,7 +105,7 @@ func testGeneratedRecursiveSpliceTypesKeepTheTree(t *testing.T) {
 		inputs = append(inputs, c.Inputs)
 	}
 	in, _ := json.Marshal(inputs)
-	cmd := exec.Command("go", "run", "-trimpath", ".")
+	cmd := childexec.Command("go", "run", "-trimpath", ".")
 	cmd.Dir = dir
 	cmd.Stdin = strings.NewReader(string(in))
 	var stderr strings.Builder

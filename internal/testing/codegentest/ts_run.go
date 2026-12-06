@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"maps"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"runtime"
@@ -22,6 +21,7 @@ import (
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
 	"syntaxir.dev/sxir/internal/backend/codegen/typescript/print"
 	"syntaxir.dev/sxir/internal/frontend/check"
+	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/compiletest"
 	"syntaxir.dev/sxir/internal/testing/tooltest"
 	"syntaxir.dev/sxir/pkg/grammar/ast"
@@ -531,7 +531,7 @@ func tsParsersShard(t *testing.T, root, node string, cases []Case, opts common.G
 	if cmp.values {
 		args = append(args, "values")
 	}
-	cmd := exec.Command(node, args...)
+	cmd := childexec.Command(node, args...)
 	cmd.Dir = dir
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("node: %v\n%s", err, out)
@@ -711,7 +711,7 @@ func TSOutputsWithin(t *testing.T, node string, cases []Case, bundles [][]byte, 
 	write("inputs.json", string(data))
 	ctx, cancel := ChildContext(t, limit)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, node, "harness.mjs", "inputs.json", "out.jsonl")
+	cmd := childexec.CommandContext(ctx, node, "harness.mjs", "inputs.json", "out.jsonl")
 	cmd.Dir = dir
 	cmd.WaitDelay = ChildWaitDelay
 	start := time.Now()
@@ -798,7 +798,7 @@ func RunTSC(t *testing.T, tsc, dir string, flags, files []string, labels map[str
 			defer wg.Done()
 			sem <- struct{}{}
 			defer func() { <-sem }()
-			cmd := exec.Command(tsc, append(append([]string{}, flags...), batch...)...)
+			cmd := childexec.Command(tsc, append(append([]string{}, flags...), batch...)...)
 			cmd.Dir = dir
 			if out, err := cmd.CombinedOutput(); err != nil {
 				msgs[i] = fmt.Sprintf("tsc (%s to %s): %v\n%s", batch[0], batch[len(batch)-1], err, withCases(out, dir, batch, labels))

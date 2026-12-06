@@ -3,7 +3,6 @@ package print_test
 import (
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -11,6 +10,7 @@ import (
 
 	"syntaxir.dev/sxir/internal/backend/codegen"
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
+	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 )
 
@@ -51,7 +51,7 @@ rule predicate Word = t:(!("a"* "é") "a"* "b") #atomic => Word{Text: text($t)}`
 			}
 		}
 	}
-	cmd := exec.Command("go", "test", "-count=1", "./...")
+	cmd := childexec.Command("go", "test", "-count=1", "./...")
 	cmd.Dir = dir
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("generated budget controls: %v\n%s", err, out)
@@ -253,7 +253,7 @@ rule leaf Leaf = t:("é") #atomic => Leaf{Text: text($t)}`)
 	if err := os.WriteFile(filepath.Join(dir, pkg, "conversion_test.go"), []byte(fixture), 0644); err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.Command("go", "test", "-count=1", "./...")
+	cmd := childexec.Command("go", "test", "-count=1", "./...")
 	cmd.Dir = dir
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("generated conversion spend: %v\n%s", err, out)
@@ -373,7 +373,7 @@ rule main Limits = t:("é") #atomic => Limits{Text: text($t)}`)
 			}
 		}
 	}
-	cmd := exec.Command("go", "test", "-count=1", "./...")
+	cmd := childexec.Command("go", "test", "-count=1", "./...")
 	cmd.Dir = dir
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("budget-control name collision: %v\n%s", err, out)
@@ -431,7 +431,7 @@ rule letter Word = t:("é") #atomic => Word{Text: text($t)}`)
 			t.Fatal(err)
 		}
 	}
-	cmd := exec.Command("go", "test", "-count=1", "./...")
+	cmd := childexec.Command("go", "test", "-count=1", "./...")
 	cmd.Dir = dir
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("typed nil publication: %v\n%s", err, out)
@@ -519,7 +519,7 @@ rule leaf Word = t:("é") #atomic => Word{Text: text($t)}`)
 			t.Fatal(err)
 		}
 	}
-	cmd := exec.Command("go", "test", "-count=1", "./...")
+	cmd := childexec.Command("go", "test", "-count=1", "./...")
 	cmd.Dir = dir
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("legacy nil controls: %v\n%s", err, out)
@@ -585,7 +585,7 @@ rule recurse = "a" recurse?`, "aa", "Depth: 1"},
 					t.Fatal(err)
 				}
 			}
-			cmd := exec.Command("go", "test", "-count=1", "./...")
+			cmd := childexec.Command("go", "test", "-count=1", "./...")
 			cmd.Dir = dir
 			if out, err := cmd.CombinedOutput(); err != nil {
 				t.Fatalf("ordinary nil errors: %v\n%s", err, out)

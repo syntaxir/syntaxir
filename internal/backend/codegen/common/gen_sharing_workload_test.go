@@ -2,12 +2,12 @@ package common_test
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
+	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/internal/testing/tooltest"
 )
@@ -71,7 +71,7 @@ func testGeneratedSharingWorkloads(t *testing.T) {
 						t.Fatal(err)
 					}
 				}
-				cmd := exec.Command("go", "test", "-run", "^TestSharingResults$", "-count=1", "-v")
+				cmd := childexec.Command("go", "test", "-run", "^TestSharingResults$", "-count=1", "-v")
 				cmd.Dir = path
 				out, err := cmd.CombinedOutput()
 				if err != nil {
@@ -102,7 +102,7 @@ func testGeneratedSharingWorkloads(t *testing.T) {
 						t.Fatal(err)
 					}
 				}
-				cmd = exec.Command(node, "measure.mjs", "--check")
+				cmd = childexec.Command(node, "measure.mjs", "--check")
 				cmd.Dir = path
 				out, err = cmd.CombinedOutput()
 				if err != nil {

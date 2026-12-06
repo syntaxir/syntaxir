@@ -3,12 +3,12 @@ package print_test
 import (
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
+	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 )
 
@@ -137,7 +137,7 @@ func TestGeneratedGoTypedParseChargesWhatParseCharges(t *testing.T) {
 			pkgs = append(pkgs, "./"+pkg)
 		}
 	}
-	cmd := exec.Command("go", append([]string{"test", "-count=1"}, pkgs...)...)
+	cmd := childexec.Command("go", append([]string{"test", "-count=1"}, pkgs...)...)
 	cmd.Dir = dir
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("typed charges: %v\n%s", err, codegentest.Clip(string(out), 0))

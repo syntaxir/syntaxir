@@ -2,11 +2,11 @@ package print_test
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
+	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 )
 
@@ -92,7 +92,7 @@ func sharingPackages(t *testing.T, tests map[string]string) {
 	for name, text := range tests {
 		write(name, text)
 	}
-	cmd := exec.Command("go", "test", "-count=1", "-v", "./...")
+	cmd := childexec.Command("go", "test", "-count=1", "-v", "./...")
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "GOTOOLCHAIN=local", codegentest.GoFlagsEnv)
 	out, err := cmd.CombinedOutput()

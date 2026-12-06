@@ -2,12 +2,12 @@ package print_test
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
+	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 )
 
@@ -89,7 +89,7 @@ func TestExamined(t *testing.T) {
 			parse = "ParseValue"
 		}
 		write(route+"/examined_test.go", strings.NewReplacer("PACKAGE", route, "PARSE", parse).Replace(consumer))
-		cmd := exec.Command("go", "test", "-trimpath", "-count=1", "-v", "./"+route)
+		cmd := childexec.Command("go", "test", "-trimpath", "-count=1", "-v", "./"+route)
 		cmd.Dir = dir
 		out, err := cmd.CombinedOutput()
 		if err != nil {

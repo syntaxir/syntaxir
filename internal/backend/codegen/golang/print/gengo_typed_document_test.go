@@ -2,12 +2,12 @@ package print_test
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
+	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 )
 
@@ -86,7 +86,7 @@ func TestTypedDocumentConversionBudget(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	cmd := exec.Command("go", "test", "./...")
+	cmd := childexec.Command("go", "test", "./...")
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "GOTOOLCHAIN=local", codegentest.GoFlagsEnv)
 	if out, err := cmd.CombinedOutput(); err != nil {
@@ -156,7 +156,7 @@ func TestNilAndRecovery(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "typed_document_test.go"), []byte(consumer), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.Command("go", "test", "./...")
+	cmd := childexec.Command("go", "test", "./...")
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "GOTOOLCHAIN=local", codegentest.GoFlagsEnv)
 	if out, err := cmd.CombinedOutput(); err != nil {
@@ -221,7 +221,7 @@ func anysF(xs []First) []any { out := []any{}; for _, x := range xs { out = appe
 			t.Fatal(err)
 		}
 	}
-	cmd := exec.Command("go", "test", "./...")
+	cmd := childexec.Command("go", "test", "./...")
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "GOTOOLCHAIN=local", codegentest.GoFlagsEnv)
 	if out, err := cmd.CombinedOutput(); err != nil {
@@ -276,7 +276,7 @@ func TestCollision(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	cmd := exec.Command("go", "test", "./...")
+	cmd := childexec.Command("go", "test", "./...")
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "GOTOOLCHAIN=local", codegentest.GoFlagsEnv)
 	if out, err := cmd.CombinedOutput(); err != nil {
@@ -333,7 +333,7 @@ func TestCollision(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	cmd := exec.Command("go", "test", "./...")
+	cmd := childexec.Command("go", "test", "./...")
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "GOTOOLCHAIN=local", codegentest.GoFlagsEnv)
 	if out, err := cmd.CombinedOutput(); err != nil {

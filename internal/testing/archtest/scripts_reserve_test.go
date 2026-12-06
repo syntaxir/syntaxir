@@ -17,7 +17,7 @@ import (
 
 // reservePlan runs hack/memguard.sh plan for a command with the given history (peak bytes, or none) and
 // returns the res and budget values it prints.
-func reservePlan(t *testing.T, key, class string, history string) map[string]string {
+func reservePlan(t *testing.T, key, class, history, declared string) map[string]string {
 	t.Helper()
 	needTools(t)
 	mem := t.TempDir()
@@ -25,6 +25,9 @@ func reservePlan(t *testing.T, key, class string, history string) map[string]str
 		return strings.HasPrefix(kv, "SXIR_MEM") || strings.HasPrefix(kv, "SXIR_CPU")
 	})
 	base = append(base, "SXIR_MEM_DIR="+mem, "SXIR_MEM_BUILD_DIR="+memDir(t), "SXIR_CPU_BUDGET=14", "SXIR_MEM_BUDGET_GB=32")
+	if declared != "" {
+		base = append(base, "SXIR_MEM_RESERVE_GB="+declared)
+	}
 	if history != "" {
 		sum := sha1.Sum([]byte(key))
 		hist := filepath.Join(mem, "reserve", "history", hex.EncodeToString(sum[:])[:40])
@@ -61,9 +64,34 @@ func TestMemguardPlanReservesTheHistory(t *testing.T) {
 		{"history above the budget", "heavy", fmt.Sprint(40 * gib), budget},
 	}
 	for _, c := range cases {
-		got := reservePlan(t, key, c.class, c.history)
+		got := reservePlan(t, key, c.class, c.history, "")
 		if got["res"] != c.res || got["budget"] != budget {
 			t.Errorf("%s: res=%s budget=%s, want res=%s budget=%s", c.name, got["res"], got["budget"], c.res, budget)
+		}
+	}
+}
+
+// TestMemguardPlanDeclared checks a declared reservation (SXIR_MEM_RESERVE_GB): it replaces the history and
+// the class default of a job that is not alone, at most the budget, and an alone job still reserves the
+// whole budget.
+func TestMemguardPlanDeclared(t *testing.T) {
+	const gib = 1 << 30
+	const key = "hack/gate.sh engine"
+	budget := fmt.Sprint(32 * gib)
+	cases := []struct {
+		name, class, history, declared, res string
+	}{
+		{"heavy without history", "heavy", "", "15", fmt.Sprint(15 * gib)},
+		{"heavy with a larger history", "heavy", fmt.Sprint(30 * gib), "15", fmt.Sprint(15 * gib)},
+		{"heavy with a smaller history", "heavy", fmt.Sprint(1 * gib), "15", fmt.Sprint(15 * gib)},
+		{"a fraction of a GiB", "light", "", "1.5", fmt.Sprint(3 * gib / 2)},
+		{"above the budget", "heavy", "", "40", budget},
+		{"alone", "alone", "", "15", budget},
+	}
+	for _, c := range cases {
+		got := reservePlan(t, key, c.class, c.history, c.declared)
+		if got["res"] != c.res {
+			t.Errorf("%s: res=%s, want %s", c.name, got["res"], c.res)
 		}
 	}
 }

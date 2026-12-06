@@ -4,13 +4,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
 	"syntaxir.dev/sxir/internal/runtime/engine"
+	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/internal/testing/tooltest"
 	"syntaxir.dev/sxir/pkg/runtime/input"
@@ -174,7 +174,7 @@ func runTSAgreeProbes(t *testing.T, node string, cases []codegentest.Case) []agr
 	data, _ := json.Marshal(inputs)
 	write("inputs.json", data)
 	write("main.mjs", []byte(strings.ReplaceAll(tsAgreeConsumer, "MAXDEPTH", fmt.Sprint(agreeMaxDepth))))
-	cmd := exec.Command(node, "--stack-size=65500", "main.mjs", "inputs.json")
+	cmd := childexec.Command(node, "--stack-size=65500", "main.mjs", "inputs.json")
 	cmd.Dir = dir
 	var stderr strings.Builder
 	cmd.Stderr = &stderr

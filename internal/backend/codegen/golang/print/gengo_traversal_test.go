@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -13,6 +12,7 @@ import (
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
 	"syntaxir.dev/sxir/internal/runtime/nodes"
+	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/pkg/runtime/input"
 	sxirrt "syntaxir.dev/sxir/pkg/runtime/libgo"
@@ -158,7 +158,7 @@ func testGeneratedTreeTraversal(t *testing.T) {
 }
 `)
 	write("tree/tree_test.go", []byte(consumer.String()))
-	cmd := exec.Command("go", "test", "-count=1", "./...")
+	cmd := childexec.Command("go", "test", "-count=1", "./...")
 	cmd.Dir = dir
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("generated tree checks: %v\n%s", err, out)
@@ -211,7 +211,7 @@ func TestBothWalkAPIs(t *testing.T) {
  if span,ok:=SpanOf(typed);!ok||span.Start!=0||span.End!=1 {t.Fatal(span,ok)}
 }
 `))
-	cmd := exec.Command("go", "test", "-count=1", "./...")
+	cmd := childexec.Command("go", "test", "-count=1", "./...")
 	cmd.Dir = dir
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("DuckDB walk compatibility: %v\n%s", err, out)

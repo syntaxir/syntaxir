@@ -3,12 +3,12 @@ package libgo_test
 import (
 	"encoding/json"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/golang/libprint"
+	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 )
 
@@ -103,8 +103,8 @@ func libOverlay(t *testing.T, mutate func(name, src string) string) string {
 
 // goTestLib returns the command that runs go test with args on the library package under the
 // overlay of libOverlay.
-func goTestLib(overlay string, args ...string) *exec.Cmd {
-	cmd := exec.Command("go", append(append([]string{"test", "-overlay=" + overlay}, args...), "./pkg/runtime/libgo")...)
+func goTestLib(overlay string, args ...string) *childexec.Cmd {
+	cmd := childexec.Command("go", append(append([]string{"test", "-overlay=" + overlay}, args...), "./pkg/runtime/libgo")...)
 	cmd.Dir = codegentest.ModuleRoot()
 	cmd.Env = append(os.Environ(), "GOTOOLCHAIN=local", "GOWORK=off", "GOFLAGS=-trimpath")
 	return cmd

@@ -17,6 +17,7 @@ import (
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
 	gensrc "syntaxir.dev/sxir/internal/driver/generate"
 	"syntaxir.dev/sxir/internal/runtime/engine"
+	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/enginetest"
 )
 
@@ -380,7 +381,7 @@ func generatedSteps(t, top *testing.T, name, path string, inputs []string, lenie
 		write("go.mod", []byte("module triage\n\ngo 1.27.1\n\nrequire syntaxir.dev/sxir v0.0.0\n\nreplace syntaxir.dev/sxir => "+root+"\n"))
 		write("main.go", []byte(generatedDriverMain))
 		out := filepath.Join(dir, "driver")
-		cmd := exec.Command("go", "build", "-o", out, ".")
+		cmd := childexec.Command("go", "build", "-o", out, ".")
 		cmd.Dir = dir
 		cmd.Env = append(os.Environ(), "GOFLAGS="+os.Getenv("GOFLAGS"))
 		if msg, err := cmd.CombinedOutput(); err != nil {

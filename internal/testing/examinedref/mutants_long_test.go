@@ -5,11 +5,12 @@ package examinedref_test
 import (
 	"encoding/json"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
+
+	"syntaxir.dev/sxir/internal/testing/childexec"
 )
 
 // referenceMutant breaks one rule of the reference or of its comparison: in file, it replaces the
@@ -160,7 +161,7 @@ func runMutantTests(dir, overlay, pattern string) ([]byte, error) {
 	if overlay != "" {
 		args = append(args, "-overlay", overlay)
 	}
-	cmd := exec.Command(filepath.Join(runtime.GOROOT(), "bin", "go"), append(args, ".")...)
+	cmd := childexec.Command(filepath.Join(runtime.GOROOT(), "bin", "go"), append(args, ".")...)
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), shapesOnly+"=1", "GOTOOLCHAIN=local")
 	return cmd.CombinedOutput()

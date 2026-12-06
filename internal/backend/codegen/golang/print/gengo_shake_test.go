@@ -3,7 +3,6 @@ package print_test
 import (
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"runtime"
@@ -13,6 +12,7 @@ import (
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
 	"syntaxir.dev/sxir/internal/backend/codegen/golang/print"
 	"syntaxir.dev/sxir/internal/frontend/parser"
+	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 )
 
@@ -242,7 +242,7 @@ func main() {
 	}
 }
 `))
-				cmd := exec.Command(goBin, "run", "-trimpath", ".")
+				cmd := childexec.Command(goBin, "run", "-trimpath", ".")
 				cmd.Dir = dir
 				out, err := cmd.CombinedOutput()
 				if err != nil {

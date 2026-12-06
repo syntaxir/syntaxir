@@ -3,7 +3,6 @@ package print_test
 import (
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -12,6 +11,7 @@ import (
 	"testing"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
+	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/internal/testing/enginetest"
 	"syntaxir.dev/sxir/internal/testing/examinedref"
@@ -236,7 +236,7 @@ func runDocumentEnter(t *testing.T, g *ast.Grammar, patch func(string) (string, 
 		}
 		write(filepath.Join(dir, form.pkg, "enter_test.go"), fmt.Appendf(nil, documentEnterProgram, form.pkg, parse, !form.typed))
 	}
-	cmd := exec.Command("go", "test", "-count=1", "-v", "-run", "TestEnter", "./...")
+	cmd := childexec.Command("go", "test", "-count=1", "-v", "-run", "TestEnter", "./...")
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "GOTOOLCHAIN=local", codegentest.GoFlagsEnv)
 	out, err := cmd.CombinedOutput()

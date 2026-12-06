@@ -2,7 +2,6 @@ package print_test
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"runtime"
@@ -10,6 +9,7 @@ import (
 	"testing"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
+	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 )
 
@@ -52,7 +52,7 @@ func schemaTiePair(t *testing.T, root, name, src string) {
 func schemaTieBuild(t *testing.T, root string) (string, error) {
 	t.Helper()
 	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
-	cmd := exec.Command(goBin, "build", "-trimpath", "./...")
+	cmd := childexec.Command(goBin, "build", "-trimpath", "./...")
 	cmd.Dir = root
 	cmd.Env = append(os.Environ(), "GOWORK=off", "GOFLAGS="+codegentest.WitnessTags)
 	out, err := cmd.CombinedOutput()

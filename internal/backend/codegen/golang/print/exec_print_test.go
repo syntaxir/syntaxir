@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -12,6 +11,7 @@ import (
 	"time"
 
 	ir "syntaxir.dev/sxir/internal/ir/code"
+	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/exectest"
 )
 
@@ -91,7 +91,7 @@ func TestPrintedFunctionsRun(t *testing.T) {
 	}
 	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
 	env := append(os.Environ(), "GOTOOLCHAIN=local", "GOFLAGS=-trimpath", "GO111MODULE=on")
-	vet := exec.Command(goBin, "vet", "main.go")
+	vet := childexec.Command(goBin, "vet", "main.go")
 	vet.Dir, vet.Env = dir, env
 	if out, err := vet.CombinedOutput(); err != nil {
 		t.Fatalf("go vet: %v\n%s\n%s", err, out, numbered(program(t, m)))
@@ -99,7 +99,7 @@ func TestPrintedFunctionsRun(t *testing.T) {
 	// A printed loop that does not end as the interpreter's does must fail, not hang.
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
-	run := exec.CommandContext(ctx, goBin, "run", "main.go")
+	run := childexec.CommandContext(ctx, goBin, "run", "main.go")
 	run.Dir, run.Env = dir, env
 	out, err := run.Output()
 	if err != nil {

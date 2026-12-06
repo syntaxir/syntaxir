@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"syntaxir.dev/sxir/internal/ir/code/exec/ref"
+	"syntaxir.dev/sxir/internal/testing/childexec"
 )
 
 //go:embed harness.ts
@@ -234,10 +235,11 @@ func StartSources(t testing.TB, node string, src Sources) *Session {
 			t.Fatal(err)
 		}
 	}
-	cmd := exec.Command(node, "harness.ts")
+	// The harness serves the requests of the test until it ends; it holds no slot of childexec while it waits.
+	cmd := childexec.Worker(node, "harness.ts")
 	cmd.Dir = dir
-	ownGroup(cmd)
-	s := &Session{t: t, cmd: cmd, stderr: &bytes.Buffer{}}
+	ownGroup(cmd.Cmd)
+	s := &Session{t: t, cmd: cmd.Cmd, stderr: &bytes.Buffer{}}
 	cmd.Stderr = s.stderr
 	in, err := cmd.StdinPipe()
 	if err != nil {

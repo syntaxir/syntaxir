@@ -12,11 +12,12 @@ import (
 	"io"
 	"maps"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+
+	"syntaxir.dev/sxir/internal/testing/childexec"
 )
 
 // The stage of the printers (record 074, Printers Take Exec-Stage Units): the import rules keep the
@@ -88,7 +89,7 @@ type listedPackage struct {
 // listPackages returns the packages pkgs and their dependencies, by import path, from go list in the
 // module root.
 func listPackages(pkgs ...string) (map[string]listedPackage, error) {
-	cmd := exec.Command("go", append([]string{"list", "-export", "-deps", "-f", "{{.ImportPath}}\t{{.Export}}\t{{.Dir}}\t{{join .GoFiles \",\"}}"}, pkgs...)...)
+	cmd := childexec.Command("go", append([]string{"list", "-export", "-deps", "-f", "{{.ImportPath}}\t{{.Export}}\t{{.Dir}}\t{{join .GoFiles \",\"}}"}, pkgs...)...)
 	cmd.Dir = moduleRoot
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr

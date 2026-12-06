@@ -13,6 +13,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"syntaxir.dev/sxir/internal/testing/childexec"
 )
 
 // The tests below run the repository scripts (hack/check-commits.sh, .agents/scripts) against a
@@ -156,7 +158,7 @@ func TestMain(m *testing.M) {
 
 func runIn(t *testing.T, dir string, env []string, name string, args ...string) (string, error) {
 	t.Helper()
-	cmd := exec.Command(name, args...)
+	cmd := childexec.Command(name, args...)
 	cmd.Dir = dir
 	cmd.Env = env
 	out, err := cmd.CombinedOutput()

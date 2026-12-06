@@ -3,7 +3,6 @@ package codegentest
 import (
 	"encoding/json"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -11,6 +10,7 @@ import (
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
 	"syntaxir.dev/sxir/internal/frontend/parser"
+	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/pkg/grammar/ast"
 )
 
@@ -224,7 +224,7 @@ func RunDocumentSessionGo(t *testing.T, s DocumentSession) string {
 			t.Fatal(err)
 		}
 	}
-	cmd := exec.Command("go", "run", "./main")
+	cmd := childexec.Command("go", "run", "./main")
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "GOTOOLCHAIN=local")
 	out, err := cmd.CombinedOutput()
@@ -421,7 +421,7 @@ func RunTypedDocumentSessionGo(t *testing.T, s DocumentSession, convert bool) st
 	if err := os.WriteFile(filepath.Join(dir, "main", "main.go"), []byte(strings.Replace(typedDocumentSessionGo, "SCRIPT", strconv.Quote(s.Script()), 1)), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.Command("go", "run", "./main")
+	cmd := childexec.Command("go", "run", "./main")
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "GOTOOLCHAIN=local")
 	out, err := cmd.CombinedOutput()

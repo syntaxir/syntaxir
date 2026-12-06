@@ -3,10 +3,10 @@ package lib
 import (
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"testing"
 
+	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/tooltest"
 )
 
@@ -100,7 +100,7 @@ func TestUnitsChecksAgreeWithEachUnit(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	cmd := exec.Command(node, "checks.mjs")
+	cmd := childexec.Command(node, "checks.mjs")
 	cmd.Dir = dir
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("%v\n%s", err, out)

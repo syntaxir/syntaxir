@@ -2,7 +2,6 @@ package language_test
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -11,6 +10,7 @@ import (
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
 	gensrc "syntaxir.dev/sxir/internal/driver/generate"
 	"syntaxir.dev/sxir/internal/runtime/engine"
+	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/internal/testing/enginetest"
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
@@ -167,7 +167,7 @@ func TestOwners(t *testing.T){
 			t.Fatal(err)
 		}
 	}
-	cmd := exec.Command("go", "test", "-timeout=3m", "./...")
+	cmd := childexec.Command("go", "test", "-timeout=3m", "./...")
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "GOWORK=off", "GOFLAGS="+os.Getenv("GOFLAGS"))
 	if out, err := cmd.CombinedOutput(); err != nil {

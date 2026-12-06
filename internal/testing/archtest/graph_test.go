@@ -9,12 +9,13 @@ import (
 	"io"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
 	"sync"
+
+	"syntaxir.dev/sxir/internal/testing/childexec"
 )
 
 // modulePath is the path of the module whose graph the test checks.
@@ -108,7 +109,7 @@ func loadGraph(root, tags string) (*graph, error) {
 		args = append(args, "-tags", tags)
 	}
 	args = append(args, "./...")
-	cmd := exec.Command("go", args...)
+	cmd := childexec.Command("go", args...)
 	cmd.Dir = root
 	// The workspace adds the site module, whose packages are not part of this module's layout.
 	cmd.Env = append(repoEnv(), "GOWORK=off")

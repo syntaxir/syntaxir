@@ -2,11 +2,11 @@ package libgo_test
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"testing"
 
+	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 )
 
@@ -53,7 +53,7 @@ func TestHotPathHooksInline(t *testing.T) {
 	if testing.Short() {
 		t.Skip("runs the compiler")
 	}
-	cmd := exec.Command("go", "build", "-gcflags=-m=2", ".", "../value")
+	cmd := childexec.Command("go", "build", "-gcflags=-m=2", ".", "../value")
 	cmd.Dir = filepath.Join(codegentest.ModuleRoot(), "pkg", "runtime", "libgo")
 	cmd.Env = append(os.Environ(), "GOFLAGS="+os.Getenv("GOFLAGS"))
 	out, err := cmd.CombinedOutput()

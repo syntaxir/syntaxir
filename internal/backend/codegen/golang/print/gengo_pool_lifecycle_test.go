@@ -2,11 +2,11 @@ package print_test
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
+	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 )
 
@@ -51,7 +51,7 @@ rule repeated A = t:((x:"b") #repeat(2) #cut) => A{Text: text($t)}`)
 				t.Fatal(err)
 			}
 		}
-		cmd := exec.Command("go", "test", "-count=1", "-run", "^TestTypedPool")
+		cmd := childexec.Command("go", "test", "-count=1", "-run", "^TestTypedPool")
 		cmd.Dir = dir
 		if out, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("generated typed pool: %v\n%s", err, out)
@@ -90,7 +90,7 @@ rule small A = ("b") #atomic`)
 			t.Fatal(err)
 		}
 	}
-	cmd := exec.Command("go", "test", "-count=1", "-run", "^TestUntypedPoolRetention$")
+	cmd := childexec.Command("go", "test", "-count=1", "-run", "^TestUntypedPoolRetention$")
 	cmd.Dir = dir
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("generated untyped pool: %v\n%s", err, out)
