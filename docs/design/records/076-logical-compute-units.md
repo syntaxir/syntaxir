@@ -412,7 +412,11 @@ drop or double one charge in each pass show that the test catches it.
 
 ### Documents
 
-The first parse of a `Document` has the total of a parse of its text from scratch, exactly. A later parse counts the
+The first parse of a `Document` counts at most the total of an ordinary parse of its text from scratch. (Amended
+2026-12-06: the record said "exactly". An ordinary parse defers the first memoization of a rule at a position and
+evaluates the rule again at the next call there ([Memo Policy](#memo-policy)), while a `Document` stores every
+evaluation and also memoizes the transient rules, so its first parse can count less; the total of the ordinary parse is
+the U₀ of [Bound of a Document Parse](../../../spec/runtime/documents.md#bound-of-a-document-parse).) A later parse counts the
 events it performs: a reused result is one call, and its key is counted if the rule is memoized. The work of the
 `Document` itself (pending edits, moves, chain steps and copies of diagnostics) is not an event. It stays bounded by
 [Work of a Document Parse](../../../spec/runtime/documents.md#work-of-a-document-parse), and no `Compute` limit counts it,
@@ -493,7 +497,8 @@ The parts of the earlier plan that have not landed are re-judged under the event
 - **The first parse of a `Document` on the closure backend and on the bytecode machines.** These disagree today; on
   one measured case the bytecode machines charge more, by the length of the input. The event table defines that parse
   as the parse from scratch, so the disagreement is a defect for the conformance suites to remove. Its cause is not
-  established.
+  established. (Amended 2026-12-06: the first parse counts at most the ordinary parse from scratch, as
+  [Documents](#documents) says; the backends still count the same total for it.)
 - **Comparison of strings in a binding.** The earlier ruling charged one unit plus the bytes compared up to the first
   difference. Under the event table, a comparison charges the length of the shorter operand. That number is known
   from the lengths in constant time, needs no comparison loop that reports where the strings differ, and bounds the
@@ -558,7 +563,8 @@ The parts of the earlier plan that have not landed are re-judged under the event
   The same holds for transient rules outside a `Document`. Once `Document` parses count logical units, a `Document`
   reparse of such a grammar keeps the total of the parse from scratch, and a mutant that skips without the entries
   of transient calls fails it.
-- **Documents.** The first parse equals the parse from scratch on every backend. A reparse never exceeds the parse from
+- **Documents.** The first parse counts the same total on every backend, at most that of the ordinary parse from
+  scratch (amended 2026-12-06: the record said it equals it; see [Documents](#documents)). A reparse never exceeds the parse from
   scratch on the edit fuzz corpus.
 - **Streams.** Deliveries before an interruption are identical on every backend. Under the default limit, a sweep of
   input chunk sizes gives the same decision, and a mutant that drops the demand check fails it. The sweep includes
