@@ -1,6 +1,8 @@
 package childexec
 
 import (
+	"context"
+	"errors"
 	"os"
 	"strings"
 	"sync"
@@ -127,5 +129,41 @@ func TestGoChildBuildsOnePackage(t *testing.T) {
 	}
 	if got := strings.TrimSpace(string(out)); got != "-trimpath -p=1" {
 		t.Errorf("the go child has GOFLAGS %q, want -trimpath -p=1", got)
+	}
+}
+
+// TestBoundStartsWithTheSlot checks that the bound of CommandWithin and Elapsed start once the child holds
+// its slot: with every slot held for longer than the bound, a child that runs within its bound is not
+// stopped and its Elapsed leaves out the wait; a child that passes its bound is stopped with the cause.
+func TestBoundStartsWithTheSlot(t *testing.T) {
+	errBound := errors.New("the bound")
+	n, _ := Slots()
+	var held []func()
+	for range n {
+		held = append(held, Acquire())
+	}
+	const wait = 600 * time.Millisecond
+	time.AfterFunc(wait, func() {
+		for _, release := range held {
+			release()
+		}
+	})
+	start := time.Now()
+	cmd := CommandWithin(context.Background(), 400*time.Millisecond, errBound, "sleep", "0.1")
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("a child within its bound, after a wait for its slot longer than the bound: %v (%v) %s", err, context.Cause(cmd.Context()), out)
+	}
+	if total := time.Since(start); total < wait {
+		t.Fatalf("the child ran after %v, before the slots were given back at %v", total, wait)
+	}
+	if e := cmd.Elapsed(); e < 100*time.Millisecond || e >= wait {
+		t.Errorf("Elapsed = %v, want the child's run of 0.1 s without the wait of %v", e, wait)
+	}
+	over := CommandWithin(context.Background(), 100*time.Millisecond, errBound, "sleep", "5")
+	if err := over.Run(); err == nil || !errors.Is(context.Cause(over.Context()), errBound) {
+		t.Errorf("a child past its bound: %v, cause %v; want it stopped with the bound's cause", err, context.Cause(over.Context()))
+	}
+	if e := over.Elapsed(); e >= 5*time.Second {
+		t.Errorf("a child stopped at its bound ran %v", e)
 	}
 }

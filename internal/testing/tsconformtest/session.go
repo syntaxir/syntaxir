@@ -276,6 +276,8 @@ func (s *Session) Run(req Request) (Response, error) {
 	if err != nil {
 		return Response{}, err
 	}
+	// The harness waits between requests without a slot of childexec (Worker); a request holds one.
+	defer childexec.Acquire()()
 	watchdog := time.AfterFunc(runTimeout, func() {
 		s.t.Errorf("node did not answer in %v; its process group is killed", runTimeout)
 		killGroup(s.cmd)

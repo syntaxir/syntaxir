@@ -12,6 +12,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"syntaxir.dev/sxir/internal/testing/childexec"
 )
 
 // A descendant that is listed and then runs a set-user-ID program (a shell that runs top, or ps)
@@ -32,7 +34,7 @@ func TestSumFootprintSkipsADescendantThatRunsASetIDProgram(t *testing.T) {
 	if script == "" {
 		t.Skip("neither /usr/bin/top nor /bin/ps is set-user-ID here: the skip of set-id descendants in sumFootprint is untested")
 	}
-	sh := exec.Command("/bin/sh", "-c", script)
+	sh := childexec.Command("/bin/sh", "-c", script)
 	in, err := sh.StdinPipe()
 	if err != nil {
 		t.Fatal(err)

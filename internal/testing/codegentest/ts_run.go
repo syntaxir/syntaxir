@@ -709,17 +709,18 @@ func TSOutputsWithin(t *testing.T, node string, cases []Case, bundles [][]byte, 
 	}
 	data, _ := json.Marshal(inputs)
 	write("inputs.json", string(data))
-	ctx, cancel := ChildContext(t, limit)
+	// The bound starts once the child holds its slot of childexec, so that neither it nor elapsed counts
+	// the wait for one.
+	ctx, cancel := ChildContext(t, 0)
 	defer cancel()
-	cmd := childexec.CommandContext(ctx, node, "harness.mjs", "inputs.json", "out.jsonl")
+	cmd := childexec.CommandWithin(ctx, limit, ErrChildBound, node, "harness.mjs", "inputs.json", "out.jsonl")
 	cmd.Dir = dir
 	cmd.WaitDelay = ChildWaitDelay
-	start := time.Now()
 	runOut, runErr := cmd.CombinedOutput()
-	elapsed := time.Since(start)
-	stopped := runErr != nil && ChildStoppedAtBound(ctx)
+	elapsed := cmd.Elapsed()
+	stopped := runErr != nil && ChildStoppedAtBound(cmd.Context())
 	if runErr != nil && !stopped {
-		if ctx.Err() != nil {
+		if cmd.Context().Err() != nil {
 			t.Fatalf("node: stopped by the test's deadline, not at its bound (%v); raise -timeout\n%s", limit, runOut)
 		}
 		t.Fatalf("node: %v\n%s", runErr, runOut)

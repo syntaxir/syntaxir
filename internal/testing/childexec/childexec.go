@@ -1,11 +1,12 @@
-// Package childexec runs the go and node child processes of tests, within a limit on how many run at
-// once in a test binary.
+// Package childexec runs the child processes of tests, within a limit on how many run at once in a
+// test binary.
 //
 // A test that builds a generated program runs a go command, and a test of the TypeScript backend runs
 // node or tsc; each such child takes memory of its own, beside the test binary, and the parallel tests
 // of a package would otherwise run as many of them as they run tests. Every go, node and tsc child of a
-// test is made by Command or CommandContext (internal/testing/archtest checks it), and holds one slot
-// while it runs: at most Slots children run at once in the binary. A go child also builds one package
+// test is made by Command, CommandContext or CommandWithin (internal/testing/archtest checks it), and
+// holds one slot while it runs: at most Slots children run at once in the binary. Other children made
+// here, such as git, hold a slot as well; they are few and brief. A go child also builds one package
 // at a time (GOFLAGS -p=1), so that a slot is one compile and the children of a binary take at most
 // Slots times the memory of one compile.
 //
@@ -25,6 +26,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 )
 
 // SlotsEnv is the environment variable that sets the number of slots.
@@ -90,6 +92,15 @@ type Cmd struct {
 	*exec.Cmd
 	held   bool
 	worker bool
+	// The bound of CommandWithin: limit from the moment the child holds its slot, after which ctx ends
+	// with cause.
+	limit  time.Duration
+	cause  error
+	ctx    context.Context
+	cancel context.CancelCauseFunc
+	timer  *time.Timer
+	// began and ended are when the child took its slot and when it gave it back (Elapsed).
+	began, ended time.Time
 }
 
 // Command returns the child that runs name with args, as exec.Command does.
@@ -100,6 +111,40 @@ func Command(name string, args ...string) *Cmd {
 // CommandContext returns the child that runs name with args under ctx, as exec.CommandContext does.
 func CommandContext(ctx context.Context, name string, args ...string) *Cmd {
 	return &Cmd{Cmd: exec.CommandContext(ctx, name, args...)}
+}
+
+// CommandWithin returns the child that runs name with args under ctx, as CommandContext does, and that
+// is also killed limit after it takes its slot, when Context ends with cause. The wait for the slot does
+// not count against limit, so a bound measures the child's own run, as does Elapsed.
+func CommandWithin(ctx context.Context, limit time.Duration, cause error, name string, args ...string) *Cmd {
+	inner, cancel := context.WithCancelCause(ctx)
+	return &Cmd{Cmd: exec.CommandContext(inner, name, args...), limit: limit, cause: cause, ctx: inner, cancel: cancel}
+}
+
+// Context returns the context of a child of CommandWithin: it ends with the cause of CommandWithin when
+// the child passed its bound, and when ctx ends.
+func (c *Cmd) Context() context.Context { return c.ctx }
+
+// Elapsed returns how long the child held its slot: from the slot taken to the child's end, without the
+// wait for the slot.
+func (c *Cmd) Elapsed() time.Duration { return c.ended.Sub(c.began) }
+
+// begin takes a slot for the child and starts its bound.
+func (c *Cmd) begin() {
+	acquire()
+	c.began = time.Now()
+	if c.limit > 0 {
+		c.timer = time.AfterFunc(c.limit, func() { c.cancel(c.cause) })
+	}
+}
+
+// finish stops the child's bound and gives back its slot.
+func (c *Cmd) finish() {
+	c.ended = time.Now()
+	if c.timer != nil {
+		c.timer.Stop()
+	}
+	releaseSlot()
 }
 
 // Worker returns a long-lived child that serves the jobs of a pool or of a session, such as a node process
@@ -156,8 +201,8 @@ func (c *Cmd) Run() error {
 // Output runs the child and returns its standard output, holding a slot, as exec.Cmd.Output does.
 func (c *Cmd) Output() ([]byte, error) {
 	c.prepare()
-	acquire()
-	defer releaseSlot()
+	c.begin()
+	defer c.finish()
 	return c.Cmd.Output()
 }
 
@@ -165,8 +210,8 @@ func (c *Cmd) Output() ([]byte, error) {
 // exec.Cmd.CombinedOutput does.
 func (c *Cmd) CombinedOutput() ([]byte, error) {
 	c.prepare()
-	acquire()
-	defer releaseSlot()
+	c.begin()
+	defer c.finish()
 	return c.Cmd.CombinedOutput()
 }
 
@@ -177,9 +222,9 @@ func (c *Cmd) Start() error {
 	if c.worker {
 		return c.Cmd.Start()
 	}
-	acquire()
+	c.begin()
 	if err := c.Cmd.Start(); err != nil {
-		releaseSlot()
+		c.finish()
 		return err
 	}
 	c.held = true
@@ -191,7 +236,7 @@ func (c *Cmd) Wait() error {
 	err := c.Cmd.Wait()
 	if c.held {
 		c.held = false
-		releaseSlot()
+		c.finish()
 	}
 	return err
 }
