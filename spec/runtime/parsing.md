@@ -530,8 +530,9 @@ ordinary parse of its text from scratch, and can count less: an ordinary parse
 may leave the first evaluation of a memoized rule at a position without a result
 ([Evaluations of Rules](#evaluations-of-rules)) and evaluates the rule again at
 the next call there, while a Document stores the result of every evaluation and
-also memoizes the transient rules, so it answers such calls from its memo. A later parse counts the events it performs: a result that
-it reuses from an earlier parse counts as a call, and its key if the rule is
+also memoizes the transient rules that carry a memo, so it answers such calls
+from its memo. A later parse counts the events it performs: a result that it
+reuses from an earlier parse counts as a call, and its key if the rule is
 memoized, and a result that it evaluates again counts its evaluation. What a
 later parse reuses is therefore part of its total, and [Documents](documents.md)
 states it. The work of the Document itself, applying pending edits to the memo

@@ -14,9 +14,10 @@ import (
 
 // documentCountsBelowFresh lists the grammars of documentCountCases whose first Document parse counts
 // fewer units than an ordinary parse of the same text from scratch: the ordinary parse defers the first
-// memoization of a rule at a position and evaluates the rule again at the next call there, while a
-// Document stores every evaluation. Every other grammar counts the same total in both.
-var documentCountsBelowFresh = map[string]bool{"left recursion": true, "deferred memoization": true}
+// memoization of a rule at a position and evaluates the rule again at the next call there, and it
+// memoizes no transient rule, while a Document stores every evaluation and memoizes the transient rules
+// too. Every other grammar counts the same total in both.
+var documentCountsBelowFresh = map[string]bool{"left recursion": true, "deferred memoization": true, "transient rule": true}
 
 var documentCountCases = []struct{ name, grammar, input string }{
 	{"literal", "rule main = \"abcd\"+", "abcdabcd"},
@@ -26,6 +27,7 @@ var documentCountCases = []struct{ name, grammar, input string }{
 	{"left recursion", "rule main = expr $$\nrule expr = expr \"+\" term / term\nrule term = [0-9]+", "1+2+3"},
 	{"recovery", `rule main = ("a" @error("need a") #recover(skip=.))* $$`, "aab"},
 	{"deferred memoization", "rule main = (r \"x\" / r \"y\") $$\nrule r = s \"!\"\nrule s = \"a\"*", "aaaa!y"},
+	{"transient rule", "rule main = (w \"x\" / w \"y\") $$\nrule w = \"a\"*", "aaaay"},
 }
 
 // TestChargeDocumentDefaultCount compares the units that the first parse of a Document counts against

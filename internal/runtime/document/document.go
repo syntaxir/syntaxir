@@ -244,8 +244,12 @@ func (d *Document) checkOptions(o state.ParseOptions) error {
 // Mandatory cleanup is unbudgeted, so interruption cannot abort it.
 func (d *Document) finishParse(p *state.Parser) {
 	d.stats = p.ReportedStats()
+	// Let go of the nodes, even on a trace panic. Every truncation of the stack clears the slots
+	// it drops (state.Parser.TruncateKids and the functions beside it), so only the slots still on
+	// it hold nodes: clearing them costs what this parse pushed, not the capacity that earlier
+	// parses left (spec/runtime/documents.md#work-of-a-document-parse).
+	clear(p.KidStack)
 	d.kids = p.KidStack[:0]
-	clear(d.kids[:cap(d.kids)]) // let go of the nodes, even on a trace panic
 	if reuseDocumentVMValues {
 		d.machine = p.Backend
 		if d.machine != nil {
@@ -268,7 +272,6 @@ func (d *Document) finishParse(p *state.Parser) {
 }
 
 func (d *Document) invalidateParseState() {
-	clear(d.kids[:cap(d.kids)])
 	if d.machine != nil {
 		d.machine.Release()
 	}
