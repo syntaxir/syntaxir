@@ -11,18 +11,27 @@
 | `sxir_reference_node_frames` | reference build tag | — | — | — | Go Node, Go recognizer | [092](../logs/092-reuse-generated-node-capture-scratch.md) |
 <!-- /generated:facts -->
 
-Generated Node parsing creates temporary capture frames and slot arrays that
-need to live through parsing but not with the returned result. Separate reusable
-arenas reduce repeated scratch allocation.
+Generated Node parsing takes capture frames and slot arrays that live while
+their call runs but not with the returned result. A stack of reusable chunks,
+which the parser keeps for its next parse, reduces repeated scratch allocation.
 
 ## Mechanism and Invariants
 
-Frame and slot arenas are stable and append-only during a parse; individual
-frames are never recycled at ordinary rule return. At the end of a parse the
-arenas keep their leading chunks within the parser's scratch keep budget
-([A160](A160-whole-input-scratch-pooling.md)), clear only the kept chunks that
-the parse used, and drop the others uncleared; undo and saved references are
-cleared. Unusually large scopes use exact unretained allocations. Published Nodes
+The library keeps the capture frames of a parse on one stack, as the engines
+do, and every call gives back the frames it took when it ends, whether it
+matched or not: the rule invocation, the plain invocation and the plain calls
+that generated code prints. A frame is dead by then: the value copies the
+captures it keeps, the call cuts the trail back to where it began, and an
+Operators Rule's carry ends with its activation. Giving frames back clears them
+and their slots, so the next call takes the same storage and the stack keeps no
+value of an earlier frame alive. Chunks never move while a frame is live; a
+frame of more slots than a chunk takes a chunk of its own, which a later larger
+frame may replace once nothing above the top lives in it. The memory count holds
+the stack by its capacity, and a parse with a finite memory limit starts from an
+empty stack. At the end of a parse the stack keeps its leading chunks within the
+parser's scratch keep budget ([A160](A160-whole-input-scratch-pooling.md)) and
+drops the others uncleared; a parse that ended early clears the kept chunks up
+to the top it left, and undo and saved references are cleared. Published Nodes
 remain in independent result slabs. The budget bounds retained reusable scratch,
 not peak parsing memory.
 
@@ -35,9 +44,9 @@ execution and TypeScript retain their separate allocators.
 ## Controls and Measurements
 
 The build tag `sxir_reference_node_frames` builds the Go library of generated parsers with the former
-allocator: each parse takes its capture frames from a slab of its own, and the parser keeps no frame
-scratch for its next parse. The default and reference builds parse the same generated source, so the
-comparison is same-source; the reference keeps the parser field of the scratch, unused.
+allocator: each parse takes its capture frames from a slab of its own, gives none back, and the parser keeps
+no frame scratch for its next parse. The default and reference builds parse the same generated source, so the
+comparison is same-source; in the reference build the marks and rewinds of the calls do nothing.
 
 ## Evidence and Implementation
 
@@ -46,7 +55,9 @@ historical parent and lower allocation volume. An initial full XML sample is
 slower despite 15–17% fewer allocated bytes; later same-source rechecks favor
 scratch medians, with some ranges including parity. A field-layout control is
 inconclusive. These scoped observations support reusable scratch while retaining
-GC-sensitive uncertainty, rather than a general speed claim.
+GC-sensitive uncertainty, rather than a general speed claim. Record 092 measured
+append-only scratch, which kept every frame until the parse returned; giving
+frames back at the end of each call has no measurement of its own yet.
 
 Evidence records: [092](../logs/092-reuse-generated-node-capture-scratch.md).
 

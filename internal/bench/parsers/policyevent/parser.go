@@ -453,7 +453,7 @@ func e12(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 func r1(p *rt.Parser) (*sxirvalue.Node, bool) {
 	p.Units++
 	start, trail := p.Pos, len(p.Trail)
-	prevEnv, prevCut := p.Env, p.Cut
+	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
 	p.Cut = false
 	v, ok := e6(p, 0)
 	p.Cut = prevCut
@@ -464,13 +464,14 @@ func r1(p *rt.Parser) (*sxirvalue.Node, bool) {
 		p.Pos = start
 	}
 	p.Env = prevEnv
+	p.RewindFrames(frames)
 	return v, ok
 }
 
 func r2(p *rt.Parser) (*sxirvalue.Node, bool) {
 	p.Units++
 	start, trail := p.Pos, len(p.Trail)
-	prevEnv, prevCut := p.Env, p.Cut
+	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
 	p.Cut = false
 	v, ok := e9(p, 0)
 	p.Cut = prevCut
@@ -481,13 +482,14 @@ func r2(p *rt.Parser) (*sxirvalue.Node, bool) {
 		p.Pos = start
 	}
 	p.Env = prevEnv
+	p.RewindFrames(frames)
 	return v, ok
 }
 
 func r4(p *rt.Parser) (*sxirvalue.Node, bool) {
 	p.Units++
 	start, trail := p.Pos, len(p.Trail)
-	prevEnv, prevCut := p.Env, p.Cut
+	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
 	p.Cut = false
 	v, ok := e12(p, 0)
 	p.Cut = prevCut
@@ -498,6 +500,7 @@ func r4(p *rt.Parser) (*sxirvalue.Node, bool) {
 		p.Pos = start
 	}
 	p.Env = prevEnv
+	p.RewindFrames(frames)
 	return v, ok
 }
 
@@ -762,4 +765,4 @@ func s4(p *rt.TParser) (any, bool) {
 
 const _ = types.SXIRSchema_7c4c06bf7fb97a35
 
-const _ = rt.Protocol44
+const _ = rt.Protocol48

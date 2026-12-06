@@ -2760,7 +2760,7 @@ fail:
 func r20(p *rt.Parser) (*sxirvalue.Node, bool) {
 	p.Units++
 	start, rec, trail := p.Pos, len(p.Recovered), len(p.Trail)
-	prevEnv, prevCut := p.Env, p.Cut
+	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
 	p.Cut = false
 	v, ok := e29(p, 0)
 	p.Cut = prevCut
@@ -2771,13 +2771,14 @@ func r20(p *rt.Parser) (*sxirvalue.Node, bool) {
 		p.Restore(start, rec)
 	}
 	p.Env = prevEnv
+	p.RewindFrames(frames)
 	return v, ok
 }
 
 func r22(p *rt.Parser) (*sxirvalue.Node, bool) {
 	p.Units++
 	start, rec, trail := p.Pos, len(p.Recovered), len(p.Trail)
-	prevEnv, prevCut := p.Env, p.Cut
+	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
 	p.Cut = false
 	v, ok := e33(p, 0)
 	p.Cut = prevCut
@@ -2788,13 +2789,14 @@ func r22(p *rt.Parser) (*sxirvalue.Node, bool) {
 		p.Restore(start, rec)
 	}
 	p.Env = prevEnv
+	p.RewindFrames(frames)
 	return v, ok
 }
 
 func r23(p *rt.Parser) (*sxirvalue.Node, bool) {
 	p.Units++
 	start, rec, trail := p.Pos, len(p.Recovered), len(p.Trail)
-	prevEnv, prevCut := p.Env, p.Cut
+	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
 	p.Cut = false
 	v, ok := e36(p, 0)
 	p.Cut = prevCut
@@ -2805,13 +2807,14 @@ func r23(p *rt.Parser) (*sxirvalue.Node, bool) {
 		p.Restore(start, rec)
 	}
 	p.Env = prevEnv
+	p.RewindFrames(frames)
 	return v, ok
 }
 
 func r30(p *rt.Parser) (*sxirvalue.Node, bool) {
 	p.Units++
 	start, rec, trail := p.Pos, len(p.Recovered), len(p.Trail)
-	prevEnv, prevCut := p.Env, p.Cut
+	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
 	p.Cut = false
 	v, ok := e40(p, 0)
 	p.Cut = prevCut
@@ -2822,6 +2825,7 @@ func r30(p *rt.Parser) (*sxirvalue.Node, bool) {
 		p.Restore(start, rec)
 	}
 	p.Env = prevEnv
+	p.RewindFrames(frames)
 	return v, ok
 }
 
@@ -3683,7 +3687,7 @@ func q3(p *rt.Parser) (*sxirvalue.Node, bool) {
 		p.PollUnits()
 	}
 	start, rec, trail := p.Pos, len(p.Recovered), len(p.Trail)
-	prevEnv, prevCut := p.Env, p.Cut
+	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
 	p.Cut = false
 	p.Enter()
 	v, ok := e94(p, 0)
@@ -3696,6 +3700,7 @@ func q3(p *rt.Parser) (*sxirvalue.Node, bool) {
 		p.Restore(start, rec)
 	}
 	p.Env = prevEnv
+	p.RewindFrames(frames)
 	return v, ok
 }
 
@@ -7542,4 +7547,4 @@ fail:
 
 const _ = types.SXIRSchema_e938708adf359396
 
-const _ = rt.Protocol44
+const _ = rt.Protocol48

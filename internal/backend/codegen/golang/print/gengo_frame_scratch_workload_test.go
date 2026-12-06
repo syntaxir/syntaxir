@@ -118,7 +118,7 @@ const captureCase = CAPTURE_CASE
 func frameJSON(n *Node,err error)string {out:=map[string]any{"node":n};if err!=nil {out["err"]=err.Error()};b,_:=json.Marshal(out);return string(b)}
 func frameCleared(t *testing.T,p *sxirrt.Parser) {
  t.Helper()
- if p.X_captureScratch.X_frameN!=0 || p.X_captureScratch.X_slotCI!=0 || p.X_captureScratch.X_slotOff!=0 {t.Fatal("scratch cursor survived release")}
+ if p.X_captureScratch.X_top!=(sxirrt.FrameMark{}) {t.Fatal("scratch top survived release")}
  for _,chunk:=range p.X_captureScratch.X_frames {for _,f:=range chunk {if f.Vals!=nil {t.Fatal("released frame retains values")}}}
  for _,chunk:=range p.X_captureScratch.X_slots {for _,v:=range chunk {if v!=nil {t.Fatal("released slot retains values")}}}
  for _,u:=range p.Trail[:cap(p.Trail)] {if u.X_f!=nil || u.X_old!=nil {t.Fatal("released trail retains frame or value")}}

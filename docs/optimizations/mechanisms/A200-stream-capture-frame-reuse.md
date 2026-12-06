@@ -29,10 +29,11 @@ behavior.
 
 ## Scope
 
-Engine streaming in closure and both VMs. Generated Go streams reuse
-their own capture frames in the runtime library, which this control does not
-select; generated TypeScript streams keep no frame slabs and leave their
-storage to the JavaScript garbage collector.
+Engine streaming in closure and both VMs. Generated Go streams give back the
+frames of their delivered elements at each commit in the same way, on the frame
+stack of the runtime library (A080), which this control does not select;
+generated TypeScript streams keep no frame slabs and leave their storage to the
+JavaScript garbage collector.
 
 ## Controls and Measurements
 

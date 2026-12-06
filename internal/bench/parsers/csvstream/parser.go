@@ -491,7 +491,7 @@ L3:
 func r2(p *rt.Parser) (*sxirvalue.Node, bool) {
 	p.Units++
 	start, trail := p.Pos, len(p.Trail)
-	prevEnv, prevCut := p.Env, p.Cut
+	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
 	p.Cut = false
 	v, ok := e10(p, 0)
 	p.Cut = prevCut
@@ -502,6 +502,7 @@ func r2(p *rt.Parser) (*sxirvalue.Node, bool) {
 		p.Pos = start
 	}
 	p.Env = prevEnv
+	p.RewindFrames(frames)
 	return v, ok
 }
 
@@ -630,4 +631,4 @@ fail:
 
 var streamRule *rt.Rule
 
-const _ = rt.Protocol44
+const _ = rt.Protocol48

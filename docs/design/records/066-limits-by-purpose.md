@@ -155,6 +155,10 @@ storage at a point it controls:
   *Amendment (2026-12-04, owner decision):* the engine keeps capture frames on one stack per parse, to which each
   call gives back the frames it took when it ends, so they are a working stack counted by its capacity, not chunks
   taken anew; the frames it reuses are counted once. Generated Go keeps its capture scratch and its count.
+
+  *Amendment (2026-12-05, owner decision):* generated Go Node parsers and recognizers keep their capture frames on
+  such a stack too, counted by its capacity from its chunks, in place of the count of the frames, the slot chunk index
+  and the large frames that the state-derived counts below describe.
 - *Returned*: a stream's commit, for the storage it no longer holds: the variable environments of the elements it
   delivered, the memo slots it prunes, and, with a diagnostic limit, the recovered errors it hands to the diagnostic
   tail. The nodes, lists, copied text and concatenated strings of the delivered elements are returned when the memo

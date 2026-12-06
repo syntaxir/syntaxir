@@ -1,4 +1,4 @@
-protocol 44
+protocol 48
 const BaseString untyped int = 0
 const ExpFar ExpID = 536870912
 const IdAny ExpID = 0
@@ -181,6 +181,7 @@ method (*Parser) ExaminedEnd(int) int
 method (*Parser) Expect(int, ExpID)
 method (*Parser) Finish(*Rule, *CaptureFrame, *syntaxir.dev/sxir/pkg/runtime/value.Node, int) *syntaxir.dev/sxir/pkg/runtime/value.Node
 method (*Parser) FirstCall(*Rule) bool
+method (*Parser) FrameTop() FrameMark
 method (*Parser) FreshFrame() *CaptureFrame
 method (*Parser) HasChar(rune, bool) bool
 method (*Parser) HasCharOrdinary(rune, bool) bool
@@ -248,6 +249,7 @@ method (*Parser) ResumeMore(*RunState) bool
 method (*Parser) ResumeNext(*RunState) (*syntaxir.dev/sxir/pkg/runtime/value.Node, bool)
 method (*Parser) ResumeOn() bool
 method (*Parser) ResumeStart(int, int, int, bool) *RunState
+method (*Parser) RewindFrames(FrameMark)
 method (*Parser) RunBegin(int, bool, bool)
 method (*Parser) RunHot(int) bool
 method (*Parser) RunWalked(int, int)
@@ -484,6 +486,7 @@ type Env struct{}
 type ExpID int32
 type ExpMark struct{}
 type FieldType struct{Kind byte; Name string; Elem *FieldType; Alts []*FieldType; Text string}
+type FrameMark struct{}
 type Mark struct{Pos int; Trail int}
 type OperatorsRule struct{Skip matcher; Operands []*OperatorsRuleLine; Prefix []*OperatorsRuleOp; Led []*OperatorsRuleOp}
 type OperatorsRuleLine struct{Scope []string; FreshFrame bool; Span bool; OpUnused bool; M matcher; Action func(*ActCtx) (any, any); Value Shaper}

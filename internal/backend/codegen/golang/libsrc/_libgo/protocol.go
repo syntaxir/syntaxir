@@ -30,6 +30,14 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // valueimpl's testdata/representation.golden records), valueimpl replaces its constant with the one of
 // that version, and the library refers to the new constant.
 
+// Protocol48 is declared because the library implements protocol version 48. Version 48 keeps the
+// capture frames of the node library on a stack of the parse, to which every call gives back the
+// frames it took when it ends: Parser gained FrameTop and RewindFrames, and the type FrameMark of their
+// mark, through which the plain calls that generated code prints give back the frames of their bodies.
+// The library still serves a parser of version 44, whose plain calls leave the frames of their bodies
+// to the call that encloses them.
+const Protocol48 = 48
+
 // Protocol44 is declared because the library implements protocol version 44. Version 44 reorders the
 // fields of TNode to Value then Span, so that TValue, the node without its range, is a layout prefix
 // of it, and adds the span-free cells and views of the generation option spanless-values: TValue,

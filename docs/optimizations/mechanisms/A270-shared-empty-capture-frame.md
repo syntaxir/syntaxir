@@ -38,11 +38,12 @@ of its own. The rule table of a compiled module, the scope table entries of its
 the generated code of an unmarked scope is unchanged. Bisection asks about each
 such scope, labeled by its rule and part (`rule`, `rule/lineN`, `rule/repeatN`).
 Record 161 lists where the mark is read while a parser runs and measures the
-setting within each profile. The engines take their frames from a stack that
-reuses the frames of ended calls, so there the setting trades the frames a parse
-holds at once and the work of taking and clearing them, not allocations;
-in generated parsers, whose frames are not reused, it still trades the frame
-storage of each evaluation.
+setting within each profile. The engines and generated Go Node parsers and
+recognizers take their frames from a stack that reuses the frames of ended
+calls, so there the setting trades the frames a parse holds at once and the
+work of taking and clearing them, not allocations; in typed Go, which reuses
+only frames with slots, and in TypeScript, it still trades the frame storage of
+each evaluation.
 
 ## Evidence and Implementation
 

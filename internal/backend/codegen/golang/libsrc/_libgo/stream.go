@@ -46,10 +46,10 @@ type streamInput struct {
 	// memoBase is the position of memo.slots[0], the floor of the memo: the
 	// entries before it were discarded.
 	memoBase int
-	// scratch is the capture scratch in use when the #stream repetition
-	// started. Frames allocated after it belong to committed elements and
-	// are reused.
-	scratch frameScratchMark
+	// scratch is the top of the capture-frame stack when the #stream
+	// repetition started. Frames taken after it belong to committed elements
+	// and are given back at each commit.
+	scratch FrameMark
 	// nodeChunks counts the node chunks started since the last split.
 	nodeChunks int
 	// diagnostic receives the committed recovered errors; p.diagnosed counts
@@ -75,29 +75,6 @@ type streamTextSnapshot struct {
 	base, end int
 	source    string
 	offsets   []int32
-}
-
-// frameScratchMark is the allocation state of a frameScratch.
-type frameScratchMark struct{ frameN, slotCI, slotOff int }
-
-// rewind clears and reuses the frames and slots allocated after m.
-func (a *frameScratch) rewind(m frameScratchMark) {
-	for i := m.frameN; i < a.frameN; i++ {
-		a.frames[i/nodeChunk][i%nodeChunk] = CaptureFrame{}
-	}
-	for ci := m.slotCI; ci <= a.slotCI && ci < len(a.slots); ci++ {
-		lo, hi := 0, ptrChunk
-		if ci == m.slotCI {
-			lo = m.slotOff
-		}
-		if ci == a.slotCI {
-			hi = a.slotOff
-		}
-		if lo < hi {
-			clear(a.slots[ci][lo:hi])
-		}
-	}
-	a.frameN, a.slotCI, a.slotOff = m.frameN, m.slotCI, m.slotOff
 }
 
 // unitsReader is the reader of a stream whose parse counts logical compute units and observes a
@@ -213,8 +190,7 @@ func RunParseStreamWithBudget(r *Rule, reader io.Reader, emit func(*sxirvalue.No
 // use; elements allocate their nodes from chunks of their own.
 func (p *Parser) StreamStart() {
 	if nodeFrameScratch {
-		a := &p.captureScratch
-		p.Stream.scratch = frameScratchMark{a.frameN, a.slotCI, a.slotOff}
+		p.Stream.scratch = p.FrameTop()
 	} else {
 		p.frameSlab = nil
 	}
@@ -268,11 +244,9 @@ func (p *Parser) streamRelease() {
 	s := p.Stream
 	p.Trail = p.Trail[:0]
 	// Capture frames are referenced only by active calls, and the elements'
-	// calls have returned, so the frames allocated since the repetition
-	// started can be reused.
-	if nodeFrameScratch {
-		p.captureScratch.rewind(s.scratch)
-	}
+	// calls have returned, so the frames taken since the repetition started
+	// are given back.
+	p.RewindFrames(s.scratch)
 	// A chunk stays alive while anything in it is referenced and keeps alive
 	// what its objects point to, so chunks shared by consecutive elements
 	// would chain every emitted element to the parser. New chunks start once

@@ -1501,9 +1501,9 @@ func (g *Generator) plainCall(r *common.Rule, body string) {
 	}
 	fmt.Fprintf(&g.Methods, "// %s, called as by invokePlain\nfunc %s(p *%s) (%s, bool) {\n%s", r.Name, name, g.recv(), g.valType(), g.callUnit("p", r))
 	g.Methods.WriteString("\t" + g.saveRec(", trail") + " := " + g.saveRecValues(", len(p.Trail)") + "\n")
-	g.Methods.WriteString(`	prevEnv, prevCut := p.Env, p.Cut
-	p.Cut = false
-` + enterRec(r))
+	// A node body takes its frames from the parse's capture-frame stack and gives them back when the
+	// call ends, as invokePlain does; the typed parser's frames are its own (FreeFrame).
+	g.Methods.WriteString(g.pick("\tprevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()\n", "\tprevEnv, prevCut := p.Env, p.Cut\n") + "\tp.Cut = false\n" + enterRec(r))
 	fmt.Fprintf(&g.Methods, "\tv, ok := %s(p, 0)\n", body)
 	g.Methods.WriteString(leaveRec(r) + "\tp.Cut = prevCut\n" + g.pick("\tp.Trail = p.Trail[:trail]\n", "\tp.DropTrail(trail)\n") + "\tif ok {\n")
 	if r.Novalue {
@@ -1512,11 +1512,7 @@ func (g *Generator) plainCall(r *common.Rule, body string) {
 		fmt.Fprintf(&g.Methods, "\t\tv = p.Finish(%s[%d], %s, v, start)\n", g.tableVar(), r.ID, g.frameVar())
 	}
 	g.Methods.WriteString("\t} else {\n\t\t" + g.restoreRec("start", "rec") + "\n\t}\n")
-	g.Methods.WriteString(`	p.Env = prevEnv
-	return v, ok
-}
-
-`)
+	g.Methods.WriteString("\tp.Env = prevEnv\n" + g.pick("\tp.RewindFrames(frames)\n", "") + "\treturn v, ok\n}\n\n")
 }
 
 // enterRec returns the statement that counts the entry of the rule r against the nesting limit: only

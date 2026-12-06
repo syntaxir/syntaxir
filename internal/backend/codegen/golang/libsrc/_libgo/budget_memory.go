@@ -72,7 +72,7 @@ func (c *BudgetControl) attachMemory(p *Parser) {
 	p.memUsed, p.memKept = 0, 0
 	p.nodeSlab, p.ptrSlab, p.fieldSlab, p.frameSlab = nil, nil, nil, nil
 	p.KidStack, p.Trail, p.saved, p.exp, p.arena = nil, nil, nil, nil, nil
-	p.captureScratch.large = 0
+	p.captureScratch = frameScratch{}
 }
 
 // attachTypedMemory is attachMemory for a typed parse, whose values come from the arenas of p and
@@ -120,14 +120,10 @@ func (t *memoTable) chargedBytes() uint64 {
 	return t.memBytes + t.firstCalls.chargedBytes() + t.indexBytes + uint64(t.used)*256*memoEntryBytes
 }
 
-// bytes returns the bytes of the capture scratch in use: the chunks of frames and slots the
-// allocation state has reached, and the large frames allocated on their own.
+// bytes returns the bytes of the capture-frame stack, counted by its capacity: its frame and slot
+// chunks, whether in use or kept for the next frames.
 func (a *frameScratch) bytes() uint64 {
-	if a.frameN == 0 {
-		return a.large
-	}
-	frames := uint64((a.frameN+nodeChunk-1)/nodeChunk) * nodeChunk * frameBytes
-	return a.large + frames + uint64(a.slotCI+1)*ptrChunk*ptrBytes
+	return uint64(len(a.frames))*nodeChunk*frameBytes + uint64(a.slotWords)*ptrBytes
 }
 
 // heldBytes returns the bytes of the storage measured from its state: the decoded input, a

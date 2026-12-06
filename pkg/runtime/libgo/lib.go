@@ -1789,67 +1789,150 @@ func (p *Parser) slotFrame(n int) *CaptureFrame {
 	return f
 }
 
-// frameScratch keeps stable capture frames and slots until the parse returns.
-// Neither array can be reached through a returned Node's children or fields.
-// Append-only allocation also preserves retained OperatorsRule attempts and undo marks.
+// frameScratch is the capture-frame stack of a parse, which the parser keeps for its next parse. A
+// frame is taken when a rule's body, a repetition element with captures of its own or an operator
+// part begins, and every frame that a call took is dead once the call has built its value: the value
+// copies the captures it keeps (Finish, AttachCaptures, the rule's action), the call cuts the trail
+// back to where it began, so no undo entry names such a frame, and nothing else that outlives the
+// call holds a frame. The call therefore gives back, when it ends, the frames taken since it began
+// (invoke, invokePlainBody and the printed plain calls, through FrameTop and RewindFrames), whether it
+// matched or not, and the next call takes the same storage. A failed operator part is given back with
+// the call of its Operators Rule; the carry of an activation never outlives it, since the activation
+// gives the carry of its caller back when it ends. A #stream repetition gives back, at each commit,
+// the frames of the elements it has delivered (streamRelease).
+//
+// Frames and their slots are in chunks that never move, so a frame's address and its slots stay
+// valid until it is given back. The frames and slots above the top are clear: giving frames back
+// clears them, so a new frame starts with no captures and the scratch keeps no value of an earlier
+// frame alive. Neither chunk can be reached through a returned Node's children or fields. The memory
+// count holds the chunks by their capacity, as it holds the other working stacks (bytes).
 type frameScratch struct {
-	frames  []*[nodeChunk]CaptureFrame
-	slots   []*[ptrChunk]*sxirvalue.Node
-	frameN  int
-	slotCI  int
-	slotOff int
-	// large counts the bytes of the frames allocated on their own (bytes).
-	large uint64
+	frames []*[nodeChunk]CaptureFrame
+	// slots holds chunks of ptrChunk slots, or of the slots of one frame that needs more.
+	slots [][]*sxirvalue.Node
+	top   FrameMark
+	// slotWords is the number of slots in the chunks of slots.
+	slotWords int
 }
 
-func (a *frameScratch) alloc(n int) *CaptureFrame {
-	if n > ptrChunk/4 {
-		// Large individual scopes are exact allocations, never pooled.
-		a.large += frameBytes + uint64(n)*ptrBytes
-		return &CaptureFrame{Vals: make([]*sxirvalue.Node, n)}
+// FrameMark is for generated parsers; not a stable API. It is the top of the capture-frame stack at a
+// point of the parse: the number of frames taken, and the chunk and offset of the next free slot.
+type FrameMark struct{ frames, chunk, slot int }
+
+// FrameTop is for generated parsers; not a stable API. It returns the top of the capture-frame stack,
+// for RewindFrames. The reference build (sxir_reference_node_frames), whose frames come from a slab of
+// the parse, has no stack: its mark is zero, and RewindFrames does nothing.
+func (p *Parser) FrameTop() FrameMark {
+	if !nodeFrameScratch {
+		return FrameMark{}
 	}
-	ci := a.frameN / nodeChunk
+	return p.captureScratch.top
+}
+
+// RewindFrames is for generated parsers; not a stable API. It gives back the capture frames taken
+// since m, which must be dead.
+func (p *Parser) RewindFrames(m FrameMark) {
+	if nodeFrameScratch && m.frames < p.captureScratch.top.frames {
+		p.captureScratch.rewind(m)
+	}
+}
+
+// alloc takes a frame of n slots.
+func (a *frameScratch) alloc(n int) *CaptureFrame {
+	i := a.top.frames
+	ci := i / nodeChunk
 	if ci == len(a.frames) {
 		a.frames = append(a.frames, new([nodeChunk]CaptureFrame))
 	}
-	f := &a.frames[ci][a.frameN%nodeChunk]
-	a.frameN++
-	if a.slotOff+n > ptrChunk {
-		a.slotCI++
-		a.slotOff = 0
+	f := &a.frames[ci][i%nodeChunk]
+	a.top.frames++
+	if t := a.top; n == 0 {
+		f.Vals = nil
+	} else if t.chunk < len(a.slots) && t.slot+n <= len(a.slots[t.chunk]) {
+		f.Vals = a.slots[t.chunk][t.slot : t.slot+n : t.slot+n]
+		a.top.slot += n
+	} else {
+		f.Vals = a.nextChunk(n)
 	}
-	if a.slotCI == len(a.slots) {
-		a.slots = append(a.slots, new([ptrChunk]*sxirvalue.Node))
-	}
-	f.Vals = a.slots[a.slotCI][a.slotOff : a.slotOff+n : a.slotOff+n]
-	a.slotOff += n
 	return f
 }
 
+// nextChunk takes n slots from the start of the next chunk, which it adds, or replaces when it has
+// fewer than n slots (the chunks above the top hold no live frame).
+func (a *frameScratch) nextChunk(n int) []*sxirvalue.Node {
+	if a.top.chunk < len(a.slots) && a.top.slot > 0 {
+		a.top.chunk++
+	}
+	c := a.top.chunk
+	size := max(ptrChunk, n)
+	switch {
+	case c == len(a.slots):
+		a.slots = append(a.slots, make([]*sxirvalue.Node, size))
+		a.slotWords += size
+	case len(a.slots[c]) < n:
+		a.slotWords += size - len(a.slots[c])
+		a.slots[c] = make([]*sxirvalue.Node, size)
+	}
+	a.top.slot = n
+	return a.slots[c][:n:n]
+}
+
+// rewind gives back the frames taken since m, clearing them and their slots.
+func (a *frameScratch) rewind(m FrameMark) {
+	t := a.top
+	for i := m.frames; i < t.frames; i++ {
+		a.frames[i/nodeChunk][i%nodeChunk].Vals = nil
+	}
+	for c := m.chunk; c <= t.chunk && c < len(a.slots); c++ {
+		lo, hi := 0, len(a.slots[c])
+		if c == m.chunk {
+			lo = m.slot
+		}
+		if c == t.chunk {
+			hi = t.slot
+		}
+		if lo < hi {
+			clear(a.slots[c][lo:hi])
+		}
+	}
+	a.top = m
+}
+
+// sliceBytes is the size of a slice header, an entry of the directory of slot chunks.
+const sliceBytes = uint64(unsafe.Sizeof([]*sxirvalue.Node(nil)))
+
 // reset empties the scratch for the next parse. It keeps the leading chunks of frames and of slots
-// that fit the budget b after their directories, decided before any clearing (keepBudget), and clears
-// of them only those the parse reached (a stream's rewind clears what it gives back); the other
-// chunks are dropped uncleared. The frames allocated on their own are never kept.
+// that fit the budget b after their directories, decided before any clearing (keepBudget), and the
+// other chunks are dropped uncleared. Every call gives its frames back cleared, so after a parse that
+// returned the stack is empty and nothing is left to clear; a parse that ended in a panic gave back
+// no frames, and reset clears the kept chunks up to the top it left.
 func (a *frameScratch) reset(b *keepBudget) {
 	usedFrames, usedSlots := 0, 0
-	if a.frameN > 0 {
-		usedFrames, usedSlots = (a.frameN+nodeChunk-1)/nodeChunk, min(a.slotCI+1, len(a.slots))
+	if a.top.frames > 0 {
+		usedFrames, usedSlots = (a.top.frames+nodeChunk-1)/nodeChunk, min(a.top.chunk+1, len(a.slots))
 	}
-	if !b.keep(uint64(cap(a.frames)+cap(a.slots)) * ptrBytes) {
+	if !b.keep(uint64(cap(a.frames))*ptrBytes + uint64(cap(a.slots))*sliceBytes) {
 		*a = frameScratch{}
 		return
 	}
 	kf := b.chunks(len(a.frames), nodeChunk*frameBytes)
-	ks := b.chunks(len(a.slots), ptrChunk*ptrBytes)
+	ks, words := 0, 0
+	for _, c := range a.slots {
+		if !b.keep(uint64(len(c)) * ptrBytes) {
+			break
+		}
+		ks++
+		words += len(c)
+	}
 	for _, c := range a.frames[:min(kf, usedFrames)] {
 		clear(c[:])
 	}
 	for _, c := range a.slots[:min(ks, usedSlots)] {
-		clear(c[:])
+		clear(c)
 	}
 	clear(a.frames[kf:cap(a.frames)])
 	clear(a.slots[ks:cap(a.slots)])
-	*a = frameScratch{frames: a.frames[:kf], slots: a.slots[:ks]}
+	*a = frameScratch{frames: a.frames[:kf], slots: a.slots[:ks], slotWords: words}
 }
 
 type undo struct {
@@ -2474,6 +2557,7 @@ func (p *Parser) invoke(r *Rule, min int) (*sxirvalue.Node, bool) {
 	if p.Document != nil || p.Observation != nil {
 		p.evaluating()
 	}
+	frames := p.FrameTop()
 	f := p.OpenFrame(len(r.Scope), r.FreshFrame)
 	prevFrame, prevEnv, prevCut, trail := p.Frame, p.Env, p.Cut, len(p.Trail)
 	p.Frame, p.Cut = f, false
@@ -2491,6 +2575,7 @@ func (p *Parser) invoke(r *Rule, min int) (*sxirvalue.Node, bool) {
 		v = p.Finish(r, f, v, start)
 	}
 	p.Env = prevEnv
+	p.RewindFrames(frames)
 	return v, ok
 }
 
@@ -2511,7 +2596,7 @@ func (p *Parser) invokePlainBody(r *Rule, min int) (*sxirvalue.Node, bool) {
 		p.evaluating()
 	}
 	start, rec, trail, mm := p.Pos, len(p.Recovered), len(p.Trail), p.MissingLen()
-	prevEnv, prevCut := p.Env, p.Cut
+	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
 	p.Cut = false
 	if r.Rec {
 		p.Enter()
@@ -2530,6 +2615,7 @@ func (p *Parser) invokePlainBody(r *Rule, min int) (*sxirvalue.Node, bool) {
 		p.ResetMissing(mm)
 	}
 	p.Env = prevEnv
+	p.RewindFrames(frames)
 	return v, ok
 }
 
