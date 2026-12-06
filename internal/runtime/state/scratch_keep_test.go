@@ -92,3 +92,75 @@ func TestKeepStackBudget(t *testing.T) {
 		}
 	}
 }
+
+// releasedFrames runs ReleaseScratch on a pooled parser that took frames of the slot counts in sizes,
+// each slot holding a node, and decoded input of runes code points, and leaves every frame taken, as a
+// parse that a limit stopped does. It returns the scratch the parser kept and the slot chunks that the
+// stack held.
+func releasedFrames(t *testing.T, sizes []int, runes int) (*scratch, [][]*value.Node) {
+	t.Helper()
+	if !ScratchPools {
+		t.Skip("the reference build keeps no scratch")
+	}
+	p := AcquirePooledParser(&SharedProgram{})
+	sc := p.Scratch
+	node := &value.Node{}
+	for _, n := range sizes {
+		f := p.slotFrame(n)
+		for i := range f.Vals {
+			f.Vals[i] = node
+		}
+	}
+	if p.FramesTaken() != len(sizes) {
+		t.Fatalf("took %d frames, want %d", p.FramesTaken(), len(sizes))
+	}
+	p.In = make([]rune, runes)
+	slots := p.frameStack.slots
+	p.ReleaseScratch()
+	return sc, slots
+}
+
+// TestReleaseScratchFramesBudget checks that the capture-frame stack a parser keeps is charged to the
+// keep budget, decided before it is reset: a stack that fits is kept with every frame given back and
+// every slot cleared, a stack beyond the budget is dropped, and the frames are charged ahead of the
+// decoded input.
+func TestReleaseScratchFramesBudget(t *testing.T) {
+	t.Run("kept", func(t *testing.T) {
+		sc, slots := releasedFrames(t, []int{3, 0, 600, 2}, 0)
+		if sc.frames.top != (FrameMark{}) || sc.frames.bytes == 0 || len(sc.frames.slots) != len(slots) {
+			t.Fatalf("kept top %+v, %d bytes, %d slot chunks, want an empty stack of %d chunks", sc.frames.top, sc.frames.bytes, len(sc.frames.slots), len(slots))
+		}
+		for c, s := range slots {
+			for i, v := range s {
+				if v != nil {
+					t.Fatalf("the kept stack holds a node in chunk %d slot %d", c, i)
+				}
+			}
+		}
+	})
+	t.Run("dropped", func(t *testing.T) {
+		// One frame whose slots alone exceed the budget.
+		n := int(scratchKeepBytes/ptrBytes) + 1
+		sc, slots := releasedFrames(t, []int{n}, 0)
+		if sc.frames.bytes != 0 || sc.frames.slots != nil || sc.frames.frames != nil {
+			t.Fatalf("kept a stack of %d bytes beyond the budget of %d", sc.frames.bytes, scratchKeepBytes)
+		}
+		// Dropped uncleared: nothing refers to it once the parser is gone.
+		if slots[0][0] == nil {
+			t.Fatal("the dropped stack was cleared")
+		}
+	})
+	t.Run("before the input", func(t *testing.T) {
+		// Frames of half the budget, then input of more than the other half: the frames are kept and
+		// the input, which alone fits, is not.
+		half := int(scratchKeepBytes / 2 / ptrBytes)
+		runes := int(scratchKeepBytes/2/uint64(unsafe.Sizeof(rune(0)))) + 1
+		sc, _ := releasedFrames(t, []int{half}, runes)
+		if sc.frames.bytes == 0 {
+			t.Fatal("dropped frames that fit the budget")
+		}
+		if sc.runes != nil {
+			t.Fatalf("kept %d runes of input beside %d bytes of frames, beyond the budget of %d", cap(sc.runes), sc.frames.bytes, scratchKeepBytes)
+		}
+	})
+}
