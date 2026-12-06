@@ -33,7 +33,7 @@ competitors, it is checked against the versions listed under [Sources](#sources)
 | If you need | Consider | Because |
 |:--|:--|:--|
 | An expression, filter or policy language that CEL or Expr can already express | cel-go or Expr (`expr-lang/expr`) | No grammar to write or maintain. CEL states that it evaluates in linear time without macros, and Expr states that its programs always terminate |
-| The highest throughput for one fixed format in Go | The standard library or a hand-written parser | On SyntaxIR's benchmarks, Go's hand-written parsers are faster on every comparable workload today: <!-- fig:typed-vs-std-short -->1.1–5.4×<!-- /fig --> for typed values, <!-- fig:tree-vs-std-short -->1.6–6.8×<!-- /fig --> for trees, <!-- fig:recognize-vs-valid -->8.05×<!-- /fig --> for recognition and <!-- fig:stream-vs-std -->11.5×<!-- /fig --> for streaming (engine, not generated Go) |
+| The highest throughput for one fixed format in Go | The standard library or a hand-written parser | On SyntaxIR's benchmarks, Go's hand-written parsers are faster on every comparable workload today: <!-- fig:typed-vs-std-short -->1.1–5.4×<!-- /fig --> for typed values, <!-- fig:tree-vs-std-short -->1.6–6.8×<!-- /fig --> for trees, <!-- fig:recognize-vs-valid -->8.05×<!-- /fig --> for recognition, and streaming on the engine is slower too |
 | A small Go grammar whose types are the grammar | participle | The grammar is struct tags on your Go types, with no generated parser |
 | An existing grammar for a mainstream language, or many target languages | ANTLR 4 | A large grammar library, ten runtime targets (the Go runtime is pure Go) and automatic error recovery |
 | A parser for a language you own (a DSL, configuration, query or policy language), with typed values, declared recovery and no cgo | SyntaxIR | One grammar gives typed values in Go or TypeScript, `#recover`, a default depth cap and a generated parser that needs no engine. Compute limits are on by default (`-no-limits` opts out); set them per call |
@@ -211,7 +211,6 @@ generated Go `Parse` takes 1.30–1.47× as long on JSON and XML.
 | Trees: generated Go `Parse` ÷ standard library, the five workloads above ([analysis](performance.md#where-syntaxir-stands)) | <!-- fig:tree-vs-std -->1.62–6.76×<!-- /fig --> |
 | Typed values: generated Go `ParseValue` ÷ standard library, the five workloads above | <!-- fig:typed-vs-std -->1.11–5.42×<!-- /fig --> |
 | Recognition: generated Go `Recognize` on JSON (<!-- fig:recognize-generated-json-time -->2.53 ms<!-- /fig -->, zero allocations) ÷ `json.Valid` (<!-- fig:json-valid-time -->314 µs<!-- /fig -->) | <!-- fig:recognize-vs-valid -->8.05×<!-- /fig --> |
-| Streaming: 50,000 CSV records on the closure backend (<!-- fig:stream-closure-time -->78.5 ms<!-- /fig -->) ÷ an `encoding/csv` read loop (<!-- fig:stream-std-time -->6.82 ms<!-- /fig -->) | <!-- fig:stream-vs-std -->11.5×<!-- /fig --> |
 | Allocated bytes, typed `ParseValue` ÷ standard library (JSON, XML) | <!-- fig:typed-vs-std-memory-json-xml -->1.18×, 1.25×<!-- /fig --> |
 | Allocations, JSON: typed `ParseValue` against `encoding/json` | 260 against 53,000 |
 | Compute limits on ÷ off, generated Go `Parse` (JSON and XML, generated without `-no-limits`) | 1.30–1.47× |

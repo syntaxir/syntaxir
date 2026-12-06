@@ -68,7 +68,7 @@ not narrow what SyntaxIR is for.
 | Go teams that own a DSL, configuration, query or policy language | Typed values, good errors, bounded cost, plain `go build` | Hand-written parsers, goyacc, pigeon, pointlander/peg, participle, ANTLR Go runtime; embedding CEL (cel-go) or Expr where an expression language fits | Low to medium: a grammar rewrite per language | Partial fit: typed generated Go, declared recovery, a default depth cap, stdlib only. Compute limits must be generated in and enabled (1.30–1.47× slower on generated Go); no memory or input-size cap; no grammar classifier |
 | Go developer tools for a custom language (linters, formatters, servers) | Incremental trees that tolerate errors, in pure Go | tree-sitter through cgo, gotreesitter, gpeg, hand-written | Medium: tree-sitter grammars and queries are reusable assets | Partial: engine `Document` and declared recovery, `#missing` included, ship; an unclosed construct with no `#recover` or `#missing` path yields no tree. There is no language server for user grammars and no UTF-16 position map |
 | The same parser in a Go backend and in TypeScript | Identical results on both sides | ANTLR (Go, JavaScript and TypeScript targets), tree-sitter (Go binding or gotreesitter, plus `web-tree-sitter`), two hand-written parsers | Medium | Partial: positions are not UTF-16, and nesting is limited by Node's stack |
-| Stream and log processing of grammar-defined record formats | Bounded memory, throughput | Hand-written scanners, format-specific decoders | Low | Partial: memory is bounded; CSV streaming is <!-- fig:stream-vs-std -->11.5×<!-- /fig --> slower than `encoding/csv` |
+| Stream and log processing of grammar-defined record formats | Bounded memory, throughput | Hand-written scanners, format-specific decoders | Low | Partial: memory is bounded; CSV streaming is slower than an `encoding/csv` read loop (`BenchmarkStream` of the `bench` package; not on the performance board) |
 | Editors needing highlighting for many languages | Grammar corpus, queries, editor embedding | tree-sitter, gotreesitter, Lezer, TextMate grammars | High: corpora, queries and editor integrations | Weak: no highlighting output, no corpus |
 | TypeScript DSLs with full IDE support | Typed AST, scoping, LSP | Langium, Chevrotain | High: Langium also generates the semantic layer | Weak: TypeScript output has no `Document` and no language server |
 | Compilers of large programming languages | Best diagnostics and speed for one language | Hand-written front ends (Roslyn, rust-analyzer, `go/parser`) | Very high | Weak: ten ready-made parsers prove expressiveness, but generated Go is slower than `go/parser` |
@@ -200,7 +200,7 @@ Checked against cel-go 0.30.0 and Expr 1.17.8.
 
 - **Moat.** Speed and control. The Go compiler left yacc in Go 1.6, and `go/parser`, `encoding/json` and
   `encoding/csv` are hand-written. On SyntaxIR's own workloads they are faster than generated Go: <!-- fig:typed-vs-std-short -->1.1–5.4×<!-- /fig --> for typed
-  values, <!-- fig:tree-vs-std-short -->1.6–6.8×<!-- /fig --> for trees, <!-- fig:recognize-vs-valid -->8.05×<!-- /fig --> for recognition and <!-- fig:stream-vs-std -->11.5×<!-- /fig --> for streaming (engine, not generated Go). The JSON
+  values, <!-- fig:tree-vs-std-short -->1.6–6.8×<!-- /fig --> for trees, <!-- fig:recognize-vs-valid -->8.05×<!-- /fig --> for recognition, and streaming on the engine is slower too. The JSON
   baseline is `encoding/json` `Unmarshal` into `any`, as built by Go 1.27.1; a `jsontext` baseline is not measured. Language models now make a small hand-written
   recursive-descent parser cheap to produce.
 - **Difference.** From a grammar, SyntaxIR returns positions and rule names or typed values, recovers, reparses
@@ -406,10 +406,10 @@ have no maintained same-source control, so their contribution cannot be re-measu
 | Typed `ParseValue` time ÷ standard library (CSV, two arithmetic workloads) | 3.10×, 3.36×, 5.41× |
 | Generated `Parse` time ÷ standard library (five comparable workloads) | <!-- fig:tree-vs-std -->1.62–6.76×<!-- /fig --> |
 | Generated `Recognize` time ÷ `json.Valid` (JSON) | <!-- fig:recognize-vs-valid -->8.05×<!-- /fig --> |
-| Streaming, closure backend ÷ `encoding/csv` read loop (50,000 records) | <!-- fig:stream-vs-std -->11.5×<!-- /fig --> |
+| Streaming, closure backend ÷ `encoding/csv` read loop (50,000 records) | Slower than the read loop; `BenchmarkStream` of the `bench` package, not on the performance board |
 | Typed `ParseValue` allocated bytes ÷ standard library (JSON, XML) | <!-- fig:typed-vs-std-memory-json-xml -->1.18×, 1.25×<!-- /fig --> |
 | Generated Go with finite compute limits ÷ without (`Parse`; JSON and XML, generated without `-no-limits`) | 1.30–1.47× |
-| Engine backends with a context or limits active ÷ inactive | <!-- fig:engine-controls -->1.45–1.79×<!-- /fig --> |
+| Engine backends with a context or limits active ÷ inactive | `BenchmarkBudgetControlModes` of the `bench` package; the performance board shows the limits as the cost of the default against the `-no-limits` variant |
 | Allocations per parse: generated `Recognize`; typed `ParseValue` ÷ standard library (JSON, CSV, XML) | 0 on JSON, CSV and Operators Rule arithmetic, 74–1,700 on the other workloads; 260, 184, 263 against 53 k, 10 k, 80 k |
 | Generated TypeScript `parse` ÷ generated Go `Parse` (seven workloads) | <!-- fig:typescript-vs-go -->2.53–4.19×<!-- /fig --> |
 | `Document` one-character edit and reparse (Minilang, 89 KB; engine backends) | 116–133 µs |
@@ -537,8 +537,8 @@ for untrusted input; the goals below make it so.
     linear cost ([Time and Memory](../spec/runtime/parsing.md#time-and-memory)).
   - The nesting depth is capped by default.
   - The compute limit (`Compute`) and context cancellation are on by default. Generated parsers carry them
-    unless generated with `-no-limits`. They cost 1.30–1.47× on generated Go `Parse` and <!-- fig:engine-controls -->1.45–1.79×<!-- /fig --> on the engine
-    backends.
+    unless generated with `-no-limits`. They cost 1.30–1.47× on generated Go `Parse`; on the engine backends `BenchmarkBudgetControlModes` of the
+    `bench` package measures their cost.
   - For a given artifact, input and options, the counts are deterministic. With `Compute` set, a parse stops once
     its spent budget exceeds it, whatever its class of growth.
   - Cancellation follows the caller's clock, and a blocked reader or callback cannot be interrupted.
