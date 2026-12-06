@@ -12424,10 +12424,16 @@ maps the same list again for each element. When the list is own and the lambdas
 read only its elements, the degree leaves out the number of its elements, and
 those are own captures of a repetition, distinct parts of the read input, so the
 sum is at most a constant times $\rho$ as well. A list built from the values of
-variables adds at most a constant times $L$. A fold over such a list costs, by
-the sums after the proof of Lemma 7, at most a constant times $\rho^d$ with $d$
-the degree of its cost, which the class Linear admits only when it is at most 1;
-then each term of its cost is a constant or the size of the element of the step,
+variables adds at most a constant times $L$. A fold over such a list runs once
+for each evaluation of the lambdas around it, so its steps over all those
+evaluations cost, by the sums after the proof of Lemma 7, at most a constant
+times $\rho^d$, with $d$ the degree of its cost plus the size degrees of the
+numbers of elements of the lists of those lambdas that condition 4 adds. Each
+step costs at least a constant, whatever the type of the first parameter, an int
+included, so the degree of the cost is at least that of the number of steps,
+and the class Linear admits the fold only when $d$ is at most 1: a fold over a
+capture of the input inside a lambda over another list that is not bounded has
+$d = 2$, though each of its steps costs a constant. Then each term of its cost is a constant or the size of the element of the step,
 since a term that reads a quantity of the first parameter has degree at least 2
 there, every quantity having degree at least 1 and the number of steps of a list
 that is not bounded degree at least 1, so its steps cost at most a constant
