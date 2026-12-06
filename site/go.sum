@@ -1,7 +1,7 @@
 github.com/ornew/zerosite v0.0.0-20261101031539-8aecf3262b18 h1:aUKV3EA5Opqrmp889u4a/SVUm/+/nvYFRu6d+WUd/gU=
 github.com/ornew/zerosite v0.0.0-20261101031539-8aecf3262b18/go.mod h1:1wUBUT0XIhOCubRRpEO9TLu0XE3X4t/CwA0QzgvVu0c=
-github.com/syntaxir/bench v0.0.0-20261205030906-2da6d6e87517 h1:cat27bkrYjbZD8nwTXKPTIYM5XTS6LqlrgGqZDphm+s=
-github.com/syntaxir/bench v0.0.0-20261205030906-2da6d6e87517/go.mod h1:nX4TqBYwv2qXqc4hNRpaE9og6hlzxLbNUD8af2k2OzY=
+github.com/syntaxir/bench v0.0.0-20261206102406-a015766d4124 h1:6dfPLeFWCYGV6yYFPB1um82gv7hMj6QPCVyZcUpxdYM=
+github.com/syntaxir/bench v0.0.0-20261206102406-a015766d4124/go.mod h1:nX4TqBYwv2qXqc4hNRpaE9og6hlzxLbNUD8af2k2OzY=
 github.com/yuin/goldmark v1.8.2 h1:kEGpgqJXdgbkhcOgBxkC0X0PmoPG1ZyoZ117rDVp4zE=
 github.com/yuin/goldmark v1.8.2/go.mod h1:ip/1k0VRfGynBgxOz0yCqHrbZXhcjxyuS66Brc7iBKg=
 gopkg.in/check.v1 v0.0.0-20161208181325-20d25e280405 h1:yhCVgyC4o1eVCa2tZl7eS0r+SDo693bJlVdllGtEeKM=

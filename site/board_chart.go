@@ -387,6 +387,7 @@ type point struct {
 	X, Y   string
 	Title  string // the values, for the mark's tooltip and the chart's text alternative
 	Single bool   // a value of one run, drawn hollow
+	Why    string // why the rung is a single run, in words: "its sweep parse took longer than 1 s"
 }
 
 // segment is a line between two marks.

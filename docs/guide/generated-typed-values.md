@@ -144,7 +144,7 @@ have that type, though it inserts nothing.
   outline grammar alike; the Operators Rule calculator is about as fast). Otherwise
   `ParseValue` runs `Parse` and converts the tree, which takes <!-- fig:converted-vs-parse-time -->0.95×<!-- /fig --> the time of `Parse` and <!-- fig:converted-vs-parse-memory -->0.28–0.30×<!-- /fig --> the
   memory (minilang and the recovery grammar). The figures are those of the
-  [benchmark results](../benchmarks.md#typed-values-parsevalue-of-sxir-gen--types). The
+  pinned [benchmark results](../benchmarks.md). The
   [design record](../design/records/012-typed-values.md) explains both. The types, their conversions and the typed rules add about
   as much code to `parser.go` as the parser itself.
 

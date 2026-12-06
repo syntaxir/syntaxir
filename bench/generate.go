@@ -2,7 +2,7 @@
 //
 //	go test ./bench -bench . -benchmem
 //
-// The timed results of these benchmarks, which docs/benchmarks.md shows, are measured by the harness of
+// The timed results of these benchmarks, which the performance board draws, are measured by the harness of
 // https://github.com/syntaxir/bench, which runs them through go test.
 //
 // The generated parsers that the benchmarks run are in internal/bench/parsers, written by sxir gen;

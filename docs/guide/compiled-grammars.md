@@ -491,6 +491,6 @@ SyntaxIR source            not a compiled SyntaxIR grammar
 
 - [Running parsers](running-parsers.md): the Go API, backends, position units and the `sxir` command.
 - [Code generation](code-generation.md): the other way to skip compiling at run time.
-- [Benchmarks](../benchmarks.md#preparation-time-until-a-grammar-is-ready-to-use) and
-  [performance notes](../performance.md#where-syntaxir-stands): preparation times and sizes.
+- [Performance board](https://syntaxir.dev/board/#latency) and
+  [performance notes](../performance.md#where-syntaxir-stands): the first parse of a process, and sizes.
 - [bytecode.md](../../spec/bytecode/README.md#file-format): the file format, and [design record 009](../design/records/009-compiled-grammar-format.md).

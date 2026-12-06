@@ -2,16 +2,16 @@ package main
 
 // The benchmark results of SyntaxIR are measured in the repository https://github.com/syntaxir/bench,
 // which publishes every valid capture as one signed commit of its board branch: board.json (the
-// data of the performance board), RESULTS.md (every measured row), figures.json (the figures that
-// the documents of this repository quote), the raw result files and manifest.json, the SHA-256 and
-// size of every other file of the commit (record 089, Decisions 9 and 11). site/benchmarks.json pins
+// data of the performance board, its single source), figures.json (the figures that the documents
+// of this repository quote, generated from board.json), the raw result files and manifest.json, the
+// SHA-256 and size of every other file of the commit (record 089, Decisions 9 and 11). site/benchmarks.json pins
 // one board commit and the SHA-256 of its manifest, and site/figures.json copies the commit's
 // figures.json; go run ./cmd/timed pin of the bench repository writes the pin, the figures and the
 // quotes in one change.
 //
 // The build downloads the pinned manifest, checks it against the pinned digest, downloads exactly
-// the files it lists and checks each against it, then draws the board's pages from board.json and
-// renders RESULTS.md as the page of docs/benchmarks.md. A test checks every quoted figure
+// the files it lists and checks each against it, then draws the board's pages from board.json.
+// docs/benchmarks.md is an ordinary document that links to the board and the board commit. A test checks every quoted figure
 // (<!-- fig:NAME -->...<!-- /fig -->) against site/figures.json offline; the build checks that
 // site/figures.json is the pinned figures.json. The format of every file and its validation are those
 // of the package github.com/syntaxir/bench/board, which the harness writes them with.
@@ -20,29 +20,24 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"html"
 	"io/fs"
 	"net/http"
 	"net/url"
 	"os"
-	"path"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"sync"
 	"time"
 
-	"github.com/ornew/zerosite/render"
 	"github.com/ornew/zerosite/sitegen"
 	"github.com/syntaxir/bench/board"
-	"github.com/yuin/goldmark/ast"
 )
 
 // Repository paths of the benchmark results.
 const (
 	benchPinFile     = "site/benchmarks.json"
 	benchFiguresFile = "site/figures.json"
-	benchmarksSource = "docs/benchmarks.md" // the source path of the results page
 )
 
 // Limits of a board commit's download: one file, and all files together.
@@ -76,7 +71,6 @@ func rawURL(p benchPin) string {
 // boardDownload is a verified board commit: the board version and the files the site reads.
 type boardDownload struct {
 	Version *boardVersion
-	Results []byte // RESULTS.md
 	Figures []byte // figures.json
 }
 
@@ -162,7 +156,6 @@ func fetchBoard(pin benchPin, base string) (*boardDownload, error) {
 	}
 	return &boardDownload{
 		Version: &boardVersion{Repository: pin.Repository, Commit: pin.Commit, ManifestSHA256: pin.ManifestSHA256, Board: b},
-		Results: byPath["RESULTS.md"],
 		Figures: byPath["figures.json"],
 	}, nil
 }
@@ -178,22 +171,6 @@ func checkFigures(repo string, pin benchPin, figures []byte) error {
 	}
 	return nil
 }
-
-// benchmarksMarkdown returns the Markdown of the results page from the board commit's RESULTS.md,
-// whose relative links name files of the board commit.
-func benchmarksMarkdown(pin benchPin, results []byte) []byte {
-	base := pin.Repository + "/blob/" + pin.Commit + "/"
-	return markdownLink.ReplaceAllFunc(results, func(m []byte) []byte {
-		target := string(markdownLink.FindSubmatch(m)[1])
-		if strings.Contains(target, "://") || strings.HasPrefix(target, "#") || strings.HasPrefix(target, "/") || strings.HasPrefix(target, "mailto:") {
-			return m
-		}
-		return []byte("](" + base + target + ")")
-	})
-}
-
-// markdownLink matches the target of an inline Markdown link.
-var markdownLink = regexp.MustCompile(`\]\(([^)\s]+)\)`)
 
 // figureMarker matches a quoted figure of a document.
 var figureMarker = regexp.MustCompile(`<!-- fig:([a-z0-9-]+) -->(.*?)<!-- /fig -->`)
@@ -252,13 +229,10 @@ func staleFigures(repo string, figures map[string]string) ([]string, error) {
 	return stale, nil
 }
 
-// addBenchmarks adds the board's two pages and renders, as the page of docs/benchmarks.md, the
-// RESULTS.md of the pinned board commit, when the build renders the benchmarks. Without them
-// (-benchmarks=false), the board's pages draw their frames with a link to the pinned commit, and
-// docs/benchmarks.md shows its own text, which names the bench repository and the pin: the sections
-// of the results are then unknown, so that build checks no link to a section of the results page
-// (here for the links of the sources, and in withoutResultsSections for those of the output), and
-// the build that renders the results checks them all.
+// addBenchmarks adds the board's two pages. When the build draws the board (-benchmarks, the
+// default), it downloads the pinned board commit, checks site/figures.json against the commit's
+// figures.json and draws the pages from its board.json; without the network (-benchmarks=false),
+// the pages draw their frames with a link to the pinned commit.
 func (s *Site) addBenchmarks(ctx *sitegen.Context, mapped map[*sitegen.Page]*Page) error {
 	pin, err := readBenchPin(s.cfg.Repo)
 	if s.cfg.benchPin != nil {
@@ -267,19 +241,7 @@ func (s *Site) addBenchmarks(ctx *sitegen.Context, mapped map[*sitegen.Page]*Pag
 	if err != nil {
 		return err
 	}
-	var q *sitegen.Page
-	for _, page := range ctx.Pages {
-		if page.Source == benchmarksSource {
-			q = page
-		}
-	}
-	if q == nil {
-		return fmt.Errorf("%s is not a page of the site", benchmarksSource)
-	}
 	if !s.cfg.Benchmarks {
-		for _, a := range benchmarksAnchorsLinked(ctx.Pages) {
-			q.Anchors[a] = true
-		}
 		return s.addBoardPages(ctx, mapped, pin, nil)
 	}
 	dl, err := fetchBoard(pin, s.cfg.benchURL)
@@ -289,93 +251,5 @@ func (s *Site) addBenchmarks(ctx *sitegen.Context, mapped map[*sitegen.Page]*Pag
 	if err := checkFigures(s.cfg.Repo, pin, dl.Figures); err != nil {
 		return err
 	}
-	d, body, err := renderBenchmarks(pin, dl.Results)
-	if err != nil {
-		return err
-	}
-	p := mapped[q]
-	p.TOC = d.TOC(2, 3)
-	p.SourceURL = pin.Repository + "/blob/" + pin.Commit + "/RESULTS.md"
-	q.RenderedHTML = []byte(body)
-	q.Headings = nil
-	for _, h := range d.Headings {
-		q.Headings = append(q.Headings, sitegen.Heading{ID: h.ID, Title: h.Text, Level: h.Level})
-	}
-	q.Anchors = map[string]bool{}
-	for _, m := range generatedAnchor.FindAllStringSubmatch(body, -1) {
-		q.Anchors[html.UnescapeString(m[1])] = true
-	}
 	return s.addBoardPages(ctx, mapped, pin, dl.Version)
-}
-
-// renderBenchmarks renders the results page from the board commit's RESULTS.md with the Markdown
-// options of site/config.json, so that the page gets the heading ids, alerts, heading links and
-// formulas of a document of the repository. A note under the title names the board commit, as the
-// board's Run section does, and links to the board (record 089, Decision 12).
-func renderBenchmarks(pin benchPin, results []byte) (*render.Document, string, error) {
-	d := render.Parse(benchmarksMarkdown(pin, results), render.Options{RawHTML: true, AlignAttributes: true, Alerts: true, HeadingLinks: true, Math: true})
-	body, err := d.Render(nil)
-	if err != nil {
-		return nil, "", fmt.Errorf("RESULTS.md of board commit %.12s: %w", pin.Commit, err)
-	}
-	note := fmt.Sprintf(`<p class="board-version-note">Board version <a href="%s/tree/%s"><code>%.12s</code></a> of syntaxir/bench, the capture that the <a href="../../board/">performance board</a> draws.</p>`, html.EscapeString(pin.Repository), pin.Commit, pin.Commit)
-	if i := strings.Index(body, "</h1>"); i >= 0 {
-		body = body[:i+5] + "\n" + note + body[i+5:]
-	} else {
-		body = note + "\n" + body
-	}
-	return d, body, nil
-}
-
-// generatedAnchor matches the id of an element of rendered HTML, as sitegen finds the anchors of a
-// generated page.
-var generatedAnchor = regexp.MustCompile(`(?:^|[\s<])id="([^"]+)"`)
-
-// benchmarksAnchorLink matches a link to a section of the results page.
-var benchmarksAnchorLink = regexp.MustCompile(`(?:^|/)benchmarks\.md#(.+)$`)
-
-// benchmarksAnchorsLinked returns the sections of the results page that the links of the pages'
-// Markdown, the links that the site checks, name.
-func benchmarksAnchorsLinked(pages []*sitegen.Page) []string {
-	var anchors []string
-	for _, page := range pages {
-		if page.Document == nil {
-			continue
-		}
-		ast.Walk(page.Document, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
-			if l, ok := n.(*ast.Link); ok && entering {
-				if m := benchmarksAnchorLink.FindStringSubmatch(string(l.Destination)); m != nil {
-					anchors = append(anchors, m[1])
-				}
-			}
-			return ast.WalkContinue, nil
-		})
-	}
-	return anchors
-}
-
-// missingAnchor matches the report of the output's link check for a link to a missing section.
-var missingAnchor = regexp.MustCompile(`^(\S+): link (\S+)#\S* to a missing anchor$`)
-
-// withoutResultsSections drops, from the problems of the output's link check, the links to a
-// section of the results page, which a build without the board data cannot check.
-func withoutResultsSections(problems []string, results *Page) []string {
-	if results == nil {
-		return problems
-	}
-	page := results.URL + "index.html"
-	var kept []string
-	for _, p := range problems {
-		if m := missingAnchor.FindStringSubmatch(p); m != nil {
-			target := m[2]
-			if target == "" || strings.HasSuffix(target, "/") {
-				target += "index.html"
-			}
-			if path.Join(path.Dir(m[1]), target) == page {
-				continue
-			}
-		}
-		kept = append(kept, p)
-	}
-	return kept
 }

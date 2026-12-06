@@ -13,10 +13,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/ornew/zerosite/sitegen"
 	"github.com/syntaxir/bench/board"
-	"github.com/yuin/goldmark"
-	"github.com/yuin/goldmark/text"
 )
 
 // TestBenchPin requires the pin of the repository to be valid. The build checks that
@@ -94,7 +91,6 @@ func newBoardCommit(t *testing.T) *boardCommit {
 	}
 	c := &boardCommit{files: map[string][]byte{
 		"board.json":          data,
-		"RESULTS.md":          []byte("# Benchmark Results\n\n## Run\n\nSee [raw](results/go.txt).\n"),
 		"figures.json":        []byte(`{"figures": {"a": "1.00×"}}` + "\n"),
 		"results/go.txt":      []byte("raw\n"),
 		"results/hostile.txt": []byte("raw hostile\n"),
@@ -182,13 +178,13 @@ func TestFetchBoard(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(dl.Results) != string(c.files["RESULTS.md"]) || string(dl.Figures) != string(c.files["figures.json"]) {
+	if string(dl.Figures) != string(c.files["figures.json"]) {
 		t.Errorf("the downloaded files differ from the commit's")
 	}
 	if dl.Version.Commit != c.pin.Commit || dl.Version.Board == nil {
 		t.Errorf("version %+v", dl.Version)
 	}
-	want := map[string]int{board.ManifestName: 1, "board.json": 1, "RESULTS.md": 1, "figures.json": 1, "results/go.txt": 1, "results/hostile.txt": 1}
+	want := map[string]int{board.ManifestName: 1, "board.json": 1, "figures.json": 1, "results/go.txt": 1, "results/hostile.txt": 1}
 	if !maps.Equal(requests, want) {
 		t.Errorf("requests %v, want each listed file once and nothing else: %v", requests, want)
 	}
@@ -214,7 +210,7 @@ func TestFetchBoardRefuses(t *testing.T) {
 			delete(c.files, "results/hostile.txt")
 		}},
 		{"an invalid manifest", "manifest", func(t *testing.T, c *boardCommit) {
-			c.manifest = []byte(strings.Replace(string(c.manifest), `"path": "RESULTS.md"`, `"path": "../RESULTS.md"`, 1))
+			c.manifest = []byte(strings.Replace(string(c.manifest), `"path": "figures.json"`, `"path": "../figures.json"`, 1))
 			c.pin.ManifestSHA256 = board.Digest(c.manifest)
 		}},
 		{"a board.json that does not validate", "board.json", func(t *testing.T, c *boardCommit) {
@@ -327,91 +323,5 @@ func TestReadBenchPin(t *testing.T) {
 				t.Errorf("readBenchPin: err = %v, want ok %v", err, tc.ok)
 			}
 		})
-	}
-}
-
-func TestBenchmarksMarkdown(t *testing.T) {
-	pin := benchPin{Repository: "https://github.com/syntaxir/bench", Commit: strings.Repeat("a", 40)}
-	got := string(benchmarksMarkdown(pin, []byte("See [raw](results/results.txt), [doc](https://example.com/a.md) and [here](#run).\n")))
-	want := "See [raw](https://github.com/syntaxir/bench/blob/" + strings.Repeat("a", 40) + "/results/results.txt), [doc](https://example.com/a.md) and [here](#run).\n"
-	if got != want {
-		t.Errorf("results page:\n%s\nwant:\n%s", got, want)
-	}
-}
-
-func TestWithoutResultsSections(t *testing.T) {
-	results := &Page{URL: "docs/benchmarks/"}
-	problems := []string{
-		"docs/guide/typescript/index.html: link ../../benchmarks/#generated-parser-size to a missing anchor",
-		"docs/documentation-style/index.html: link ../benchmarks/#figures-quoted-elsewhere to a missing anchor",
-		"docs/guide/typescript/index.html: link ../../performance/#gone to a missing anchor",
-		"docs/guide/typescript/index.html: link to missing ../../benchmarks/",
-	}
-	got := withoutResultsSections(problems, results)
-	if !slices.Equal(got, problems[2:]) {
-		t.Errorf("kept:\n%s\nwant the last two", strings.Join(got, "\n"))
-	}
-}
-
-// TestRenderBenchmarks requires the results page to carry the ids of the repository's documents,
-// which the links of the documents to its sections name.
-func TestRenderBenchmarks(t *testing.T) {
-	pin := benchPin{Repository: "https://github.com/syntaxir/bench", Commit: strings.Repeat("a", 40)}
-	results := "# Benchmark Results\n\n## Results\n\n### Typed Values (`ParseValue` of `sxir gen -types`)\n\n## Figures Quoted Elsewhere\n\nSee [raw](results/results.txt).\n"
-	d, body, err := renderBenchmarks(pin, []byte(results))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, id := range []string{"results", "typed-values-parsevalue-of-sxir-gen--types", "figures-quoted-elsewhere"} {
-		if !strings.Contains(body, ` id="`+id+`"`) {
-			t.Errorf("the page has no id %q:\n%s", id, body)
-		}
-	}
-	if toc := d.TOC(2, 3); len(toc) != 3 || toc[1].Level != 3 {
-		t.Errorf("table of contents %v, want the three sections", toc)
-	}
-	if !strings.Contains(body, `href="https://github.com/syntaxir/bench/blob/`+strings.Repeat("a", 40)+`/results/results.txt"`) {
-		t.Errorf("the link to the raw results does not name the board commit:\n%s", body)
-	}
-	if !strings.Contains(body, `<p class="board-version-note">Board version <a href="https://github.com/syntaxir/bench/tree/`+strings.Repeat("a", 40)+`"><code>aaaaaaaaaaaa</code></a>`) {
-		t.Errorf("the page does not state its board commit:\n%s", body)
-	}
-}
-
-// TestWithoutResultsSectionsOfCheckLinks runs the output's link check on a small site, so that a
-// change of the wording of its reports, which withoutResultsSections reads, fails here.
-func TestWithoutResultsSectionsOfCheckLinks(t *testing.T) {
-	out := t.TempDir()
-	put := func(path, text string) {
-		full := filepath.Join(out, filepath.FromSlash(path))
-		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(full, []byte(text), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	put("docs/benchmarks/index.html", `<h1 id="benchmark-results">Benchmark Results</h1>`)
-	put("docs/performance/index.html", `<h2 id="method">Method</h2>`)
-	put("docs/guide/x/index.html", `<a href="../../benchmarks/#generated-parser-size">sizes</a> <a href="../../performance/#gone">gone</a> <a href="../../benchmarks/#benchmark-results">top</a>`)
-	problems := checkLinks(out)
-	if len(problems) != 2 {
-		t.Fatalf("checkLinks = %q, want the two links to missing sections", problems)
-	}
-	got := withoutResultsSections(problems, &Page{URL: "docs/benchmarks/"})
-	want := []string{"docs/guide/x/index.html: link ../../performance/#gone to a missing anchor"}
-	if !slices.Equal(got, want) {
-		t.Errorf("withoutResultsSections = %q, want %q", got, want)
-	}
-}
-
-// TestBenchmarksAnchorsLinked reads the sections from the links of the pages' Markdown, not from
-// the text around them.
-func TestBenchmarksAnchorsLinked(t *testing.T) {
-	src := []byte("See [sizes](../benchmarks.md#generated-parser-size), [top](benchmarks.md), [other](performance.md#run) and `benchmarks.md#not-a-link`.\n")
-	doc := goldmark.New().Parser().Parse(text.NewReader(src))
-	got := benchmarksAnchorsLinked([]*sitegen.Page{{Document: doc}, {}})
-	if want := []string{"generated-parser-size"}; !slices.Equal(got, want) {
-		t.Errorf("anchors %q, want %q", got, want)
 	}
 }

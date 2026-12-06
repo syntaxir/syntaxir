@@ -409,6 +409,9 @@ func (v *boardView) caseCharts(c board.Case, f board.Family, columns []*entrantV
 				}
 				mk := p.at(float64(r.InputBytes), *x.Value, fmt.Sprintf("%s at %s: %s, %s", e.Name, inputSize(r.InputBytes), u.format(*x.Value), endLabel(r.Outcome, r.Message)))
 				mk.Single = x.Kind == board.KindSingle
+				if mk.Single {
+					mk.Why = v.singleWhy(r.Single)
+				}
 				sl.Points = append(sl.Points, mk)
 				if r.Outcome != board.OutcomeCompletes {
 					sl.End = &endMark{point: mk, Outcome: string(r.Outcome), Icon: outcomeIcons[r.Outcome], Label: endLabel(r.Outcome, r.Message)}

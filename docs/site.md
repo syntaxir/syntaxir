@@ -28,7 +28,7 @@ and validation are handled by ZeroSite. The project-specific flags are:
 | `-wasm` | `true` | Include the playground's WebAssembly binary. Without it, the pages are built but the playground cannot run |
 | `-wasm-source` | `release` | Where the binary comes from. `release` downloads the release that `site/playground-wasm.json` pins and verifies it (see [the playground release](#the-playground-release)); `build` compiles it from the working tree, to try playground changes before a release |
 | `-wasm-mode` | `go` | `go` builds the standard Playground binary; `dual` builds both Go and TinyGo binaries and requires `-wasm-source=build`. Dual mode requires TinyGo and Binaryen's `wasm-opt` on `PATH`; the TinyGo distribution does not include `wasm-opt`, so install Binaryen separately. The build fails if either tool is missing or compilation fails; there is no automatic fallback |
-| `-benchmarks` | `true` | Draw the performance board (`/board/`, `/board/hostile/`) and the benchmark results page from the board version of [syntaxir/bench](https://github.com/syntaxir/bench) that `site/benchmarks.json` pins (see [the board pin](#the-board-pin)). Without it, for builds without network access, the board's pages are their frames, with the same sections and anchors, and the results page only links to the pinned commit |
+| `-benchmarks` | `true` | Download the board version of [syntaxir/bench](https://github.com/syntaxir/bench) that `site/benchmarks.json` pins and draw the performance board (`/board/`, `/board/hostile/`) from it (see [the board pin](#the-board-pin)). Without it, for builds without network access, the board's pages are their frames, with the same sections and anchors and a link to the pinned commit |
 | `-check` | `true` | Fail if a page links to a missing page, file or anchor |
 | `-previous-site` | Empty locally; `https://syntaxir.dev` in Workers Builds of `main` | Import the published current WASM/runtime pair to retain it for one deploy; requires `-wasm` |
 | `-deploy-url` | Empty | Record this immutable deploy root for the next build's asset downloads |
@@ -265,8 +265,8 @@ ZeroSite's Markdown math chapter, `spec/markdown-math.md`. To upgrade KaTeX, upd
 
 The performance board's data is not in this repository. Each valid benchmark capture is a board
 version, one commit of the `board` branch of [syntaxir/bench](https://github.com/syntaxir/bench) that
-holds `board.json`, `RESULTS.md`, `figures.json`, the raw result files and `manifest.json`, the
-SHA-256 digest and size of every other file. [`site/benchmarks.json`](../site/benchmarks.json) pins one
+holds `board.json`, the single source of the results; `figures.json`, generated from it; the raw
+result files; and `manifest.json`, the SHA-256 digest and size of every other file. [`site/benchmarks.json`](../site/benchmarks.json) pins one
 version by the repository, the full commit and the SHA-256 digest of its manifest; the package
 `github.com/syntaxir/bench/board`, which the site module requires, defines the pin, the manifest and
 the board data, and validates each.
@@ -278,7 +278,8 @@ another schema version and board data whose measured commits differ from the man
 requires `site/figures.json` to equal the commit's `figures.json`, so
 that the quoted figures are those of the board the pages draw. Any mismatch fails the build; nothing
 unchecked is drawn. The pages are drawn at build time: the site formats and draws the board's values
-and computes none of them. The board version changes only with a commit of this repository that moves
+and computes none of them. [`docs/benchmarks.md`](benchmarks.md) is an ordinary document that links to
+the board and its pinned commit. The board version changes only with a commit of this repository that moves
 the pin, written by `go run ./cmd/timed pin` of syntaxir/bench.
 
 ## Tests

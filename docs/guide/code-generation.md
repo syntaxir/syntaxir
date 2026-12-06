@@ -297,8 +297,8 @@ code that builds untyped trees, which is most of the source of a large grammar. 
 errors: `-typed-only` needs `-types` and has no `-document` or `-stream`, which build untyped trees, and `-recognize-only`
 has nothing else. Both are off by default: a grammar with `-types` keeps `Parse` and `ParseRule` beside the typed entry points until `-typed-only` is given, in Go and in TypeScript. The TypeScript flag leaves out only the entry points, not the code that builds untyped trees (see [TypeScript](typescript.md#the-command)). The sizes below are the kilobytes of the generated `parser.go` (with `-nodoc -lib import`) of
 six language grammars. With `-lib embed`, the parser also carries a copy of the library that keeps only the code the
-parser can run; [Generated Parser Size](../benchmarks.md#generated-parser-size) gives the size of that copy and of the
-whole library for the grammars of the repository.
+parser can run. The [performance board](https://syntaxir.dev/board/#sizes) gives the generated source, program
+and download sizes of the parsers it measures.
 
 | Grammar | `-types` | `-types -recognize` | `-types -typed-only` | `-types -typed-only -recognize` | `-recognize-only` |
 |:--|--:|--:|--:|--:|--:|

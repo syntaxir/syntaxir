@@ -20,8 +20,9 @@ description: Maintain SyntaxIR user documentation, contracts, design records and
   site workflows. `docs/performance.md` and `docs/optimizations/` hold method,
   applicability and evidence: records in `docs/optimizations/logs/` (template
   `000-template.md` there), and mechanism pages whose facts region is generated
-  from the registry; edit only their prose sections (performance skill). The site renders `docs/benchmarks.md` from the
-  syntaxir/bench release that `site/benchmarks.json` pins; quoted figures come from `site/figures.json`.
+  from the registry; edit only their prose sections (performance skill). The site draws the performance board from the
+  syntaxir/bench board version that `site/benchmarks.json` pins; `docs/benchmarks.md` links to it, and quoted
+  figures come from `site/figures.json`.
 - Design pages (`docs/design/`) describe only the target architecture; migration plans live in the issue tracker.
   They contain no code: no code listings, signatures or code blocks. Public API names are allowed, as the style guide's
   Code References rule states; internal code is named only at the level of packages (no internal functions, types,

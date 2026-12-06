@@ -1,8 +1,8 @@
 package main
 
 import (
+	"bytes"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -181,7 +181,7 @@ func TestBoardWords(t *testing.T) {
 			}
 		}
 	}
-	for _, w := range []string{"single run", "from single runs", "exact", "polynomial, degree 2.0", "undetermined", "exponential", "6 rounds</span>", "20 rounds</span>", "of 20 rounds", "The other tools face the same input.", "a parse of at most 1 s in the sweep", "longer than 1 s"} {
+	for _, w := range []string{"single run", "from single runs", "exact", "polynomial, degree 2.0", "undetermined", "exponential", "6 rounds</span>", "20 rounds</span>", "of 20 rounds", "The other tools face the same input.", "a parse of at least 10 ms and at most 1 s in the sweep", "less than 10 ms or longer than 1 s"} {
 		if !strings.Contains(both, w) {
 			t.Errorf("the pages do not show %q", w)
 		}
@@ -247,8 +247,6 @@ func TestBoardEntrantMarks(t *testing.T) {
 	}
 }
 
-var resultsSectionLink = regexp.MustCompile(`benchmarks\.md#([a-z0-9-]+)`)
-
 // buildFixtureSite builds the site with the board of the fixture, served as a board commit whose
 // figures.json is the repository's site/figures.json, and returns the output directory.
 func buildFixtureSite(t *testing.T, benchmarks bool) string {
@@ -259,22 +257,6 @@ func buildFixtureSite(t *testing.T, benchmarks bool) string {
 		t.Fatal(err)
 	}
 	c.files["figures.json"] = figures
-	// RESULTS.md with a section for every link of the documents to one.
-	results := "# Benchmark Results\n\n"
-	err = filepath.WalkDir("../docs", func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() || !strings.HasSuffix(p, ".md") {
-			return err
-		}
-		data, err := os.ReadFile(p)
-		for _, m := range resultsSectionLink.FindAllStringSubmatch(string(data), -1) {
-			results += "## " + m[1] + "\n\n"
-		}
-		return err
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	c.files["RESULTS.md"] = []byte(results)
 	b, _ := board.Decode(c.files["board.json"])
 	c.remanifest(t, b.Run.SyntaxIR, b.Run.Harness)
 	base, _ := c.serve(t)
@@ -287,8 +269,8 @@ func buildFixtureSite(t *testing.T, benchmarks bool) string {
 }
 
 // TestBuildBoard builds the site with the board of the fixture, and without the board data, and
-// requires both to have the board's pages with the same anchors and the results page to name the
-// board commit.
+// requires both to have the board's pages with the same anchors and docs/benchmarks.md as the
+// repository's own document.
 func TestBuildBoard(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds the site twice")
@@ -313,12 +295,17 @@ func TestBuildBoard(t *testing.T) {
 			t.Errorf("%s does not load the board's script", page)
 		}
 	}
-	results, err := os.ReadFile(filepath.Join(with, "docs/benchmarks/index.html"))
+	// docs/benchmarks.md is the repository's own document in both builds, linking to the board.
+	a, err := os.ReadFile(filepath.Join(with, "docs/benchmarks/index.html"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(results), `class="board-version-note"`) {
-		t.Errorf("the results page does not name its board commit")
+	b, err := os.ReadFile(filepath.Join(without, "docs/benchmarks/index.html"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(a, b) || !strings.Contains(string(a), `href="https://syntaxir.dev/board/#run"`) {
+		t.Errorf("docs/benchmarks/ differs between the builds or does not link to the board's run section")
 	}
 }
 
@@ -638,3 +625,115 @@ func TestBoardUnexpectedEnd(t *testing.T) {
 		}
 	}
 }
+
+// TestBoardNoControl requires an unranked timed value that ran without the A/A control, which the
+// fixture has, to say "no control" in its A/A cell and keep its own reason for no rank, neither a
+// tie nor noisy, while a value with the control keeps its ratio.
+func TestBoardNoControl(t *testing.T) {
+	v := fixtureVersion(t)
+	var row, with *board.Row
+	for i := range v.Board.Leaderboard {
+		c := &v.Board.Leaderboard[i]
+		for j := range c.Rows {
+			r := &c.Rows[j]
+			switch {
+			case row == nil && r.Unranked == board.UnrankedVariant && r.TimeNs.Kind == board.KindTimed && r.TimeNs.AA == nil:
+				row = r
+			case with == nil && r.Rank != nil && r.TimeNs.AA != nil:
+				with = r
+			}
+		}
+	}
+	if row == nil || with == nil {
+		t.Fatal("the fixture has no timed variant row without the control, or no ranked row")
+	}
+	view, err := newBoardView(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := 0
+	for _, g := range view.Contests {
+		for _, c := range g.Cards {
+			for _, r := range c.Rows {
+				switch r.Entrant.ID {
+				case row.Entrant:
+					seen++
+					if r.AA != noControl || r.Status != unrankedLabels[board.UnrankedVariant] {
+						t.Errorf("%s %s: A/A %q, status %q; want %q and the variant's status", g.Title, r.Entrant.ID, r.AA, r.Status, noControl)
+					}
+				case with.Entrant:
+					if r.AA == noControl || r.AA == "–" {
+						t.Errorf("%s %s: a value with the control shows %q", g.Title, r.Entrant.ID, r.AA)
+					}
+				}
+			}
+		}
+	}
+	if seen == 0 {
+		t.Fatalf("the row of %s is not drawn", row.Entrant)
+	}
+	boardHTML, _ := renderPages(t, v)
+	if !strings.Contains(boardHTML, `<td data-label="A/A">`+noControl+`</td>`) {
+		t.Errorf("the board does not show %q in an A/A cell", noControl)
+	}
+}
+
+// TestBoardSingleReasons requires every single run of a chart to say why its rung was not timed,
+// in words with the method's limits, and the method to state what a run times.
+func TestBoardSingleReasons(t *testing.T) {
+	v := fixtureVersion(t)
+	view, err := newBoardView(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	boardHTML, hostileHTML := renderPages(t, v)
+	for _, r := range []board.SingleReason{board.SingleEnded, board.SingleSlow, board.SingleFast, board.SingleWarmPeak} {
+		if view.singleWhy(r) == "" {
+			t.Errorf("reason %s has no words", r)
+		}
+	}
+	seen := map[board.SingleReason]bool{}
+	for _, sc := range v.Board.Scaling {
+		for _, s := range sc.Series {
+			for _, f := range s.Fits {
+				for _, p := range f.Points {
+					if p.Single != "" {
+						seen[p.Single] = true
+						if w := "(single run: " + view.singleWhy(p.Single) + ")"; !strings.Contains(boardHTML, w) {
+							t.Errorf("the board does not say %q", w)
+						}
+					}
+				}
+			}
+		}
+	}
+	for _, c := range v.Board.Hostile.Cells {
+		for _, r := range c.Runs {
+			if r.Single != "" {
+				seen[r.Single] = true
+				if w := "(single run: " + view.singleWhy(r.Single) + ")"; !strings.Contains(hostileHTML, w) {
+					t.Errorf("the hostile page does not say %q", w)
+				}
+			}
+		}
+	}
+	if len(seen) < 4 {
+		t.Errorf("the fixture gives the reasons %v, want all four", seen)
+	}
+	// A timed mark is no single run; the fixture has timed marks.
+	if len(timedMark.FindAllString(boardHTML, -1)) == 0 {
+		t.Error("the board has no timed mark")
+	}
+	for _, m := range timedMark.FindAllStringSubmatch(boardHTML+hostileHTML, -1) {
+		if strings.Contains(m[1], "single run") {
+			t.Errorf("a timed mark says it is a single run: %s", m[1])
+		}
+	}
+	runs, err := markdownHTML(v.Board.Method.Runs)
+	if err != nil || strings.TrimSpace(string(runs)) == "" || !strings.Contains(boardHTML, `<div class="method-runs">`+string(runs)) {
+		t.Errorf("the method does not state what a run times: %q", v.Board.Method.Runs)
+	}
+}
+
+// timedMark matches a mark of a chart that is not a single run, with its title.
+var timedMark = regexp.MustCompile(`<circle class="pt" [^>]*>(<title>[^<]*</title>)`)

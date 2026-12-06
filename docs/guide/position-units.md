@@ -57,8 +57,7 @@ Choosing:
 
 The units differ by a few percent: generated parsers run 3–8% faster with code points, which decode the input once,
 while the closure engine streams faster with bytes, and code points cost about 8 bytes of memory per input character.
-The [position unit measurement](../performance.md#position-unit-measurement) has the figures, and the
-[benchmarks](../benchmarks.md#parsing-time-position-unit-bytes) compare the backends in bytes.
+The [position unit measurement](../performance.md#position-unit-measurement) has the figures.
 The CLI flag is `-unit codepoints|bytes`.
 
 ## Related Topics

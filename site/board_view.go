@@ -225,6 +225,9 @@ func classOrderLabels() []string {
 	return out
 }
 
+// noControl stands for the A/A ratio of a timed value that did not run the control arm.
+const noControl = "no control"
+
 func (v *boardView) contestRow(r board.Row) *contestRow {
 	e := v.Entrants.get(r.Entrant)
 	row := &contestRow{
@@ -238,6 +241,9 @@ func (v *boardView) contestRow(r board.Row) *contestRow {
 	row.Time = valueText(r.TimeNs, durationUnitOf(r.TimeNs))
 	if r.TimeNs.AA != nil {
 		row.AA = fmt.Sprintf("%.3f", *r.TimeNs.AA)
+	} else if r.TimeNs.Kind == board.KindTimed {
+		// An unranked timed value outside the control's sample: neither a tie nor noisy.
+		row.AA = noControl
 	}
 	if r.Rank != nil {
 		row.Ranked = true
@@ -502,6 +508,9 @@ func (v *boardView) scaling() []*scalingCard {
 					}
 					mk := p.at(float64(pt.InputBytes), *pt.Value.Value, title)
 					mk.Single = pt.Value.Kind == board.KindSingle
+					if mk.Single {
+						mk.Why = v.singleWhy(pt.Single)
+					}
 					sl.Points = append(sl.Points, mk)
 					if pt.Outcome != "" && pt.Outcome != board.OutcomeCompletes {
 						sl.End = &endMark{point: mk, Outcome: string(pt.Outcome), Icon: outcomeIcons[pt.Outcome], Label: endLabel(pt.Outcome, pt.Message)}
@@ -689,7 +698,10 @@ func (v *boardView) sizes() []*sizeCard {
 type methodView struct {
 	Rounds         template.HTML // the continuation rule, as the board states it
 	SingleAbove    string        // the longest parse of a hostile run that is timed: "1 s"
+	SingleBelow    string        // the shortest parse of a hostile run that is timed: "10 ms"
 	PeakMemory     template.HTML // what a peak-memory value covers, as the board states it
+	Runs           template.HTML // what a run times, as the board states it
+	WarmPeak       string        // the largest sweep peak of a scaling rung that is timed: "2 GB"
 	Confidence     string
 	AALimit        string
 	Bounds         []methodBound
@@ -709,7 +721,11 @@ func newMethodView(b *board.Board) (*methodView, error) {
 	if err != nil {
 		return nil, fmt.Errorf("board.json: the peak-memory statement: %w", err)
 	}
-	mv := &methodView{Rounds: rounds, PeakMemory: peak, SingleAbove: compactDuration(float64(m.SingleAboveNs)), Confidence: percentLabel(m.Confidence), AALimit: percentLabel(m.AALimit),
+	runs, err := markdownHTML(m.Runs)
+	if err != nil {
+		return nil, fmt.Errorf("board.json: the statement of what a run times: %w", err)
+	}
+	mv := &methodView{Rounds: rounds, PeakMemory: peak, Runs: runs, WarmPeak: fmtBytes(float64(m.WarmPeakBytes)), SingleAbove: compactDuration(float64(m.SingleAboveNs)), SingleBelow: compactDuration(float64(m.SingleBelowNs)), Confidence: percentLabel(m.Confidence), AALimit: percentLabel(m.AALimit),
 		EditBound: fmt.Sprintf("%.2f", m.EditBound), ComplexityBand: fmt.Sprintf("%.3g", m.ComplexityBand)}
 	for _, k := range measureOrder {
 		if x, ok := m.Bounds[k]; ok {
@@ -727,4 +743,21 @@ func markdownHTML(src string) (template.HTML, error) {
 		return "", err
 	}
 	return template.HTML(body), nil
+}
+
+// singleWhy says, in words with the method's limits, why a rung is its sweep's single run, or ""
+// when the board gives no reason.
+func (v *boardView) singleWhy(r board.SingleReason) string {
+	m := v.Version.Board.Method
+	switch r {
+	case board.SingleEnded:
+		return "the run did not complete"
+	case board.SingleSlow:
+		return "its sweep parse took longer than " + compactDuration(float64(m.SingleAboveNs))
+	case board.SingleFast:
+		return "its sweep parse took less than " + compactDuration(float64(m.SingleBelowNs))
+	case board.SingleWarmPeak:
+		return "its sweep peak was above " + fmtBytes(float64(m.WarmPeakBytes)) + ", half the memory cap, which warm repeats could pass"
+	}
+	return ""
 }

@@ -34,7 +34,7 @@ type Config struct {
 	Ref          string // branch or tag for those links
 	PreviousSite string // published site whose current WASM/runtime pair should be retained
 	DeployURL    string // immutable URL of this deploy, recorded in the asset manifest
-	Benchmarks   bool   // draw the board and the results of the board commit site/benchmarks.json pins (else their frames, linking to it)
+	Benchmarks   bool   // download the board commit site/benchmarks.json pins and draw the board (else its frames, linking to the commit)
 
 	releaseURL string    // replaces the download URL of the pinned release, for tests
 	benchURL   string    // replaces the download URL of the pinned board commit, for tests

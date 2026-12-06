@@ -641,7 +641,8 @@ in strict TypeScript builds.
 
 - **Size.** `parser.ts` grows with the grammar. The whole `lib.ts`, which `-lib only` writes, is the same for every
   grammar; the copy written next to a parser keeps only the code that the parser can run.
-  [Generated Parser Size](../benchmarks.md#generated-parser-size) lists both for the grammars of the repository.
+  The [performance board](https://syntaxir.dev/board/#sizes) gives the generated source and download sizes of
+  the parsers it measures.
   Minified and compressed by a bundler, they are a fraction of that.
 - **Speed.** On Node.js 24 (Apple M-series), the JSON grammar parses a 262 KB document in about <!-- fig:typescript-json-parse-time -->24 ms<!-- /fig --> in code points,
   once the code is warm. That is fine for editors and tools, but no match for `JSON.parse`: use a

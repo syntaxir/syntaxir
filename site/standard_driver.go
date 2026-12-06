@@ -301,9 +301,6 @@ func Build(cfg Config) (Stats, error) {
 	if cfg.Check {
 		ext.Validate = func(stage string) error {
 			problems := checkLinks(stage)
-			if !cfg.Benchmarks {
-				problems = withoutResultsSections(problems, s.bySrc[benchmarksSource])
-			}
 			if len(problems) > 0 {
 				return fmt.Errorf("site has %d problems:\n  %s", len(problems), strings.Join(problems, "\n  "))
 			}
