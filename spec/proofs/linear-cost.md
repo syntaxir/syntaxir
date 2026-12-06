@@ -13793,7 +13793,7 @@ it did before it stopped.
 **Claims.** Let the rules that the start rule reaches satisfy conditions 1 to
 5 on $V$.
 
-1. *No predicate reads $\Omega$.* No predicate and no binding of $G$ reads, in
+1. *No predicate reads the values of these actions.* No predicate and no binding of $G$ reads, in
    any evaluation, a reshaped value or a value that an action of $\Omega$
    built.
 2. *Same steps.* A parse of $G$ and the parse of $G^{\mathrm{nil}}$ of the
@@ -13802,7 +13802,7 @@ it did before it stopped.
    $\Omega$ build and in what holds them, until the parse of $G$ evaluates an
    action of $\Omega$ that stops with a run-time error, where it ends. So
    $C_G \le C_{G^{\mathrm{nil}}} + C^{\Omega}_G$.
-3. *The view of $G^{\mathrm{nil}}$.* $V^{\mathrm{nil}}$ is the cost view of
+3. *The view with nil actions.* $V^{\mathrm{nil}}$ is the cost view of
    $G^{\mathrm{nil}}$, and the rules that the start rule reaches satisfy
    conditions 1 to 5 on it. So the [Cost View](cost-view.md#theorem-cost-view)
    theorem bounds $C_{G^{\mathrm{nil}}}$ by $3A \cdot C_{V^{\mathrm{nil}}}$ on
