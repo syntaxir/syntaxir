@@ -675,6 +675,34 @@ rule main = (("a" "b")+ / [ab])* $$
 	{"cuts", "cut in an option of the element, control", `@start
 rule main = ((("a" #cut "b")? "c")+ / [abc])* $$
 `, ClassLinear, -1, -1},
+	// A fold runs its steps once for each evaluation of the lambdas around it, and each step costs
+	// at least a constant, whatever its accumulator: a fold over the input inside a lambda over
+	// another list that is not bounded takes about n^2 steps. A fold does not copy its list, so
+	// the copies of outside values do not report it.
+	{"folds", "fold over a capture inside a map", `@start
+rule main = l:"b"* ";" x:"a"* => len(map($l, (q) => foldl(0, $x, (a, e) => a + 1)))
+`, ClassPoly, 2, -1},
+	{"folds", "fold over a capture inside a fold", `@start
+rule main = l:"b"* ";" x:"a"* => foldl(0, $l, (s, q) => s + foldl(0, $x, (a, e) => a + 1))
+`, ClassPoly, 2, -1},
+	{"folds", "fold over an element of a reshaped capture inside a map", `@start
+rule main = l:"b"* ";" x:("a"* "a"*) => len(map($l, (q) => foldl(0, $x[0], (a, e) => a + 1)))
+`, ClassPoly, 2, -1},
+	{"folds", "fold over an element of a reshaped capture inside a fold", `@start
+rule main = l:"b"* ";" x:("a"* "a"*) => foldl(0, $l, (s, q) => s + foldl(0, $x[0], (a, e) => a + 1))
+`, ClassPoly, 2, -1},
+	// Controls: a fold over a bounded list runs a constant number of steps in each evaluation of
+	// the lambda around it, and a fold over the own elements of the list of that lambda takes as
+	// many steps in all as the elements have parts.
+	{"folds", "fold over a bounded list inside a map, control", `@start
+rule main = l:"b"* => len(map($l, (q) => foldl(0, list(1, 2), (a, e) => a + 1)))
+`, ClassLinear, 0, -1},
+	{"folds", "fold over the own element of a map, control", `@start
+rule main = xs:(x:"a"+ ";")* => len(map($xs, (e) => foldl(0, e.$x, (a, f) => a + 1)))
+`, ClassLinear, 0, -1},
+	{"folds", "fold over a capture at the top, control", `@start
+rule main = x:"a"* => foldl(0, $x, (a, e) => a + 1)
+`, ClassLinear, 0, -1},
 }
 
 // TestClassifierSoundness checks the class of each grammar in classifierSoundnessCases.
@@ -768,6 +796,13 @@ var classifierSoundnessMutants = []struct {
 		"cuts/cut that commits a repetition in a called rule",
 		"cuts/cut that commits a repetition after a literal",
 	}, ClassLinear},
+	// A fold whose steps cost less than degree 3 counted without the lambdas around it.
+	{"foldRuns", []string{
+		"folds/fold over a capture inside a map",
+		"folds/fold over a capture inside a fold",
+		"folds/fold over an element of a reshaped capture inside a map",
+		"folds/fold over an element of a reshaped capture inside a fold",
+	}, ClassLinear},
 }
 
 // setSoundnessHooks sets the test hooks that classifierSoundnessMutants name; the hooks are
@@ -792,6 +827,8 @@ func setSoundnessHooks(hook string, on bool) {
 		cutRepeatOn = on
 	case "cutOption":
 		cutOptionOn = on
+	case "foldRuns":
+		foldRunsOn = on
 	case "leadingPass+leaderSource":
 		leadingPassOn, leaderSourceOn = on, on
 	default:
