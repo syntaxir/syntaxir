@@ -6,9 +6,11 @@ Arata Furukawa · Last revised 2026-12-06
 Variables](#free-variables), which is unproved in full. The confluence of the
 [Normalization](#normalization) is not proved. The condition of its [cost
 view](../runtime/parsing.md#cost-view), that the written grammar costs at most
-a constant factor more than the view, is proved in [Cost View](cost-view.md),
-except for the values that actions build from a value that the view reshapes
-and their run-time errors.
+a constant factor more than the view, is proved in [Cost View](cost-view.md);
+the values that actions build from a value that the view reshapes, and their
+run-time errors, are covered by Lemma 18 of [Linear Cost](linear-cost.md),
+apart from the size degrees of an element taken by index from a reshaped
+capture.
 
 This document states the equivalences ("laws") that hold between Rule
 Expressions of SyntaxIR grammars, such as `X* X*` and `X*`, and a rewrite
