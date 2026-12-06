@@ -14253,10 +14253,13 @@ scratch does: it evaluates the same bodies on the same input in the same order, 
 memo entry answers a call and the body is not evaluated; the call costs its unit and its key, as
 in the parse from scratch, and the entry costs the replay of its recovered errors, which the
 evaluation it replaces would have built at a unit each. A call pays its key whether or not it
-looks the key up, so the deferral of the memoization of a rule does not change the count. A first
-parse of a Document has the total of the parse from scratch, since the units are defined by the
-evaluation that [Cost](../runtime/parsing.md#cost) describes and not by the work that an
-implementation does, and its work beyond that total is the Document work. A parse after edits
+looks the key up. A first parse of a Document counts at most the total of the parse from scratch,
+since the units are defined by the evaluation that [Cost](../runtime/parsing.md#cost) describes
+and not by the work that an implementation does, and it can count less: a Document stores the
+result of every first evaluation of a memoized rule, where the parse from scratch defers it
+([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)), so a repeated call that the
+parse from scratch evaluates again is answered by the memo, a call and its key. Its work beyond
+its units is the Document work. A parse after edits
 evaluates a call again where an entry lagged behind by more than 128 edits. This holds for the
 three backends of the engine and for generated Go, whose Documents memoize the same rules as a
 parse from scratch and also store the results of the transient rules. So a Document parse under
