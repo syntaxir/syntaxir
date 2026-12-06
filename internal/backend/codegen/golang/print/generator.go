@@ -1906,8 +1906,17 @@ func (d *Document) ResetHistory() { d.doc.ResetHistory() }
 // cellsV reports that the string nodes that the rule r builds have no range (TMatchV): the parser is generated
 // with spanless-values and no action reads the range of one of them or lets one escape to a read.
 func (g *Generator) cellsV(r *common.Rule) bool {
-	return g.rangeDemand != nil && (r == nil || !g.rangeDemand.KeepsRanges(r))
+	v := g.rangeDemand != nil && (r == nil || !g.rangeDemand.KeepsRanges(r))
+	if cellsVProbe != nil && g.rangeDemand != nil && r != nil {
+		return cellsVProbe(r, v, g.rangeDemand.KeepsRanges(r))
+	}
+	return v
 }
+
+// cellsVProbe is set by tests only. It sees every decision of cellsV for a rule, with whether the range demand
+// says that the rule keeps ranges, and returns the decision the printer takes, so that a test can check that
+// every rule with cells without ranges is one that no action reads (see TestSpanlessCellsFollowDemand).
+var cellsVProbe func(r *common.Rule, v, keeps bool) bool
 
 // rangedNodes reports that the actions of the parser may read the range of a node, so that every node it
 // hands out is the view of one that keeps its range (rt.TPubHooks.Ranged).

@@ -22,8 +22,8 @@ the same node without its range, since `Value` comes first. The library has the 
 builds, `TMatch` (a `TNode[string]` with its parse state) and `TMatchV` (a `TValue[string]` with it), and the
 generated parser calls the constructors of the one it has. The types package declares its `TNode` as the library's
 `TValue` and its hooks make public values from either cell. One library therefore serves a parser with ranges and
-a parser without them, in one program. Tuple and list nodes, which the parse builds and does not return, keep their
-range as before.
+a parser without them, in one program. Tuple and list nodes keep their range while the parse runs, as before (an
+action may read it), and are returned without it like every other node.
 
 The language does not change: an action reads `.Start`, `.End` and `text` of any node as it does with ranges, and
 `len` of a string node, which was the width of its range, is the length of its text in the position unit (the
@@ -85,6 +85,17 @@ The typed values of every corpus grammar with the setting equal those without it
 input of the matrix, and a typed `Document` after random edits returns the same values as without the setting.
 A grammar that reads the range of a node generates and returns the same values, with its cells keeping the ranges
 while the parse runs. A node that an action reads back from a field gets the range it had.
+
+A parser with ranged hooks (some action reads a range) that also has `TMatchV` cells, which a rule that keeps no range
+builds, pays for the guarantee that every node it hands out is the view of a node that keeps its range: publishing
+a `TMatchV` allocates one extra cell of the size of a `TMatch` (a `TNode` for the value form), and a node published
+twice gets two distinct pointers, so a user must not compare node pointers for identity. A parser with no read and a
+parser with only full cells pay nothing. The cost is in publication, not in the parse.
+
+The empty range of such a view is never read: the range demand analysis marks a rule that builds `TMatchV` cells as
+one whose nodes no action reads, and a test compares the cells that the printer builds for each rule of the
+spanless cases with the analysis (a rule with cells without a range must be one the analysis says keeps none), with a
+mutation that forces a rule whose range is read to such cells and must be caught.
 
 ## Decision and Limits
 
