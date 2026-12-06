@@ -64,7 +64,7 @@ rule l = l "b" / "b"
 			cases[i].Inputs = append(cases[i].Inputs, b.String())
 		}
 	}
-	return append(cases, guardedClassCases()...)
+	return append(cases, codegentest.GuardedClassCases()...)
 }
 
 // optimizationTests says for each registered optimization the test that shows a parser generated

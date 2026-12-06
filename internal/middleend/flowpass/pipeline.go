@@ -61,16 +61,15 @@ type Target struct {
 }
 
 // Bytecode is the target of the bytecode VM, which runs the Flow functions of the Node table with an
-// instruction for each Flow operation (spec/bytecode/README.md, Flow Bodies). It prints none of the
-// forms of the passes, so the VM runs the operations that the lowering wrote; it charges what a
-// target that prints the forms charges, since each form keeps the charges of what it replaces:
+// instruction for each Flow operation (spec/bytecode/README.md, Flow Bodies). Of the forms of the
+// passes it prints only those made of such operations; it charges what a target that prints every
+// form charges, since each form keeps the charges of what it replaces:
 //   - Terminals, ClassRuns and ClassTables apply to typed rules only, which the VM does not run.
-//   - GuardedClasses: the VM matches the class of a guarded alternative with its own peek and
-//     test, as it does in the functions of Documents and traced parses, where the pass does not
-//     apply.
+//   - GuardedClasses: its form is a peek that keeps the size of the character and an advance by
+//     that size, which the VM runs in the functions of its ordinary module (ordinary-modules).
 //   - InlineLiterals: no instruction compares a literal in place. hasLit charges what matchLit
 //     charges for the match it reads and nothing for a miss, after which matchLit runs.
-var Bytecode = Target{Terminals: false, ClassRuns: false, ClassTables: false, GuardedClasses: false, InlineLiterals: false}
+var Bytecode = Target{Terminals: false, ClassRuns: false, ClassTables: false, GuardedClasses: true, InlineLiterals: false}
 
 // String returns the forms that t prints, by the names of the passes that make them, for the text
 // form of the feature.

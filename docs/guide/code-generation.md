@@ -347,7 +347,7 @@ table changes output yet:
 | `text-dispatch` | action pass | on | A predicate that compares the text of a capture with literals tests them at once when the parse runs without limit controls. One test of the literals against a chain of comparisons, and the text is computed once |
 | `class-runs` | flow pass | on | Consecutive classes of a value-free sequence run as one (lean typed Go). One run against one test and call per class |
 | `class-tables` | flow pass | off | Match a class of at least this many ranges through a membership table (lean typed Go). `-opt class-tables=5` is the measured choice, and 0 turns the tables off. Table data against code: about 3% smaller source, and about 1% slower parsing on the language grammars (3.7% on TypeScript). It is on in the `size` profile |
-| `guarded-classes` | flow pass | on | A leading class of a guarded alternative consumes the character its guard read (ordinary Go parsers). Saves a second read and test of that character |
+| `guarded-classes` | flow pass | on | A leading class of a guarded alternative consumes the character its guard read (ordinary Go parsers and VM modules). Saves a second read and test of that character |
 | `inline-literals` | flow pass | 4 | Compare literals of at most this many code points in place first; 0 turns it off. Code against calls: faster, with more code |
 | `terminals` | flow pass | on | Value-free choices of many literals and classes run as one program (lean typed Go). Data against code: the choice becomes a table in the parser instead of nested alternatives |
 | `ts-merged-records` | exec pass | on | The end of an expectation record and the merge of its expectations are one call (TypeScript). Saves a copy of the expectations and a local per merge |

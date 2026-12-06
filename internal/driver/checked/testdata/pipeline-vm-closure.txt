@@ -43,7 +43,7 @@ pipeline program -> []output {
             with table-config {
               flowlower!
               within module@flow {
-                with flow-target= {
+                with flow-target=guarded-classes {
                   func funcs@flow {
                     slot flow-passes {
                       terminals
