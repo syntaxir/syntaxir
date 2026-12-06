@@ -1,6 +1,6 @@
 # Documents
 
-Arata Furukawa · Last revised 2026-12-01
+Arata Furukawa · Last revised 2026-12-06
 
 This proof shows that a parse of a [Document](../runtime/documents.md) after
 any sequence of edits returns what a parse of the current text from scratch
@@ -9,7 +9,9 @@ of results: memo entries, which it keeps, shifts or drops at each edit, and the
 recorded runs of repetitions, which it resumes. The proof extends the induction
 of the [memoization proof](memoization.md) to both: the memo entries are sound
 for the current text, and a resumed run records what evaluating its iterations
-records.
+records. [Cost of a Document Parse](#cost-of-a-document-parse) then bounds what
+such a parse evaluates again and the work that it does beyond its compute
+units.
 
 ## Setting
 
@@ -293,3 +295,347 @@ memo. $\square$
 The statistics of a parse, the identity of nodes and whether nodes returned
 earlier are moved in place are not part of the outcome
 ([Parsing](../runtime/documents.md#parsing)).
+
+## Cost of a Document Parse
+
+[Bound of a Document Parse](../runtime/documents.md#bound-of-a-document-parse)
+states three bounds on a parse $P$ of a Document: its units $U$ are at most the
+units $U_0$ of a parse of its text from scratch (item 1), its work is at most
+$c \cdot (U_0 + J)$ (item 2), and its work is at most
+$c \cdot (U + M + R + D + J)$ (item 3), where $J$, $M$, $R$ and $D$ are the
+copied text, the moved size, the reused recorded iterations and the published
+recovered errors defined there. That section marks items 2 and 3 as not
+implemented and lists the work by which the implementation exceeds them, and it
+marks item 1 as argued, not proved. The lemmas below prove what the
+specification and the implementation of the engine support today:
+
+- which calls $P$ evaluates again, in terms of the edits and the examined
+  ranges of the entries that earlier parses left (Lemma 5);
+- item 3, with the work that the specification lists as exceeding it kept as
+  separate terms, which are zero where it does not apply (Lemma 6);
+- the bound $D \le c \cdot U_0$ of item 3 for a parse without missing-token
+  insertion (Lemma 7);
+- item 2 given item 1 and the bounds on $M$ and $R$ that item 3 sets as
+  targets (Corollary).
+
+[Open Parts](#open-parts) lists what remains: item 1, the bounds on $M$ and $R$,
+and the terms of Lemma 6 that grow with what the Document retains.
+
+## Setting of the Cost
+
+$P$ is a parse of a Document of the engine, on any of its three backends, of
+its current text $t$ of length $n$, with $\hat{n} = n + 1$. Its **events** and
+**units** are those of [Compute Units](../runtime/parsing.md#compute-units); $U$
+is its total, the units that it counts from the start of `Parse` to its outcome
+or interruption, and $U_0$ is as in
+[Bound of a Document Parse](../runtime/documents.md#bound-of-a-document-parse).
+A **unit of work** is a step of
+[Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse) or a
+step that the parse makes for an event. The **work** of $P$ is its units
+together with the units of work of that section that it does, as
+[Bound of a Document Parse](../runtime/documents.md#bound-of-a-document-parse)
+defines it. A **constant** depends only on the grammar and the backend.
+
+The proofs rest on these assumptions, each a rule of the specification that the
+lemmas take as given for the backend:
+
+- **(W1) Work per event.** Apart from the work of a Document, every piece of
+  work of a parse is at most a constant for each event, as the list that begins
+  "Every other piece of work" in
+  [Compute Units](../runtime/parsing.md#compute-units) states. In particular a
+  rule body is evaluated only after a call or a step of a growth, each of which
+  is an event of one unit, and an evaluation of a body evaluates at most a
+  constant number of expressions outside the iterations of its repetitions.
+- **(W2) Document work.** The work of a Document does at most what each bound
+  of [Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse)
+  allows, for the operation that the bound names.
+- **(W3) Copied text.** The work of making texts constant is $J$
+  ([Cost](../runtime/parsing.md#cost)).
+
+(W1) and (W2) are the specification's; that the engine meets them is the
+conformance of its packages: `internal/runtime/state` applies the pending
+edits of an entry and refuses an entry that lags (`AdvanceEntry`), walks,
+indexes and probes the chains of the memo, moves reused values (`MoveTree`
+and the functions beside it) and resumes recorded runs (`ResumeRepeat`), and
+`internal/runtime/document` keeps the edit log, drops it at 65,536 edits and
+clears the reuse state of a parse that does not complete (`finishParse`). The
+proofs below cite the rules, not the code.
+
+## Lemma 5 (Calls Evaluated Again)
+
+Let $P$ be a parse of the Document, and let $\varepsilon$ be an entry of its
+memo at its start, with the key position $p$ and the recorded range $[l, h)$ on
+the text of the parse $P'$ that stored it or last found it. Let
+$e_1, \dots, e_k$ be the edits since $P'$, edit $e_i$ replacing $[a_i, b_i)$ and
+changing the length by $\delta_i$, with no batch, no `ResetHistory`, no drop of
+the log and no parse that did not complete among them, and let $P$ not drop
+what the Document retains for its memory limit
+([Parsing](../runtime/documents.md#parsing)). Let $P$ make, outside every
+context of growths, a call whose key is that of $\varepsilon$ with $p$ moved by
+the edits, in a lookahead state that $\varepsilon$ answers. Then $P$ answers the
+call from $\varepsilon$, or from an entry that a store of $P$ put in its place,
+unless one of the following holds:
+
+1. **An edit reaches it.** For some $i$, with $[l_i, h_i)$ the range of
+   $\varepsilon$ moved by $e_1, \dots, e_{i-1}$: $h_i > a_i$, and either
+   $l_i < b_i$ or the evaluation of $\varepsilon$ was not position-free (it read a
+   position or its outcome has recovered errors).
+2. **It lags.** $k > 128$.
+3. **A transient rule misses it.** Its rule is one that only a Document
+   memoizes, and the call differs from $\varepsilon$ in the assignment that
+   bound a string variable of its key, or the lookup passes 32 entries of the
+   chain that do not lag before it reaches $\varepsilon$
+   ([Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse)).
+
+So the calls that $P$ evaluates are the calls whose key no earlier completed
+parse since the last drop of the memo stored, the calls made in contexts of
+growths that no entry answers there, and the calls whose entries fall under
+1, 2 or 3. A call that the memo answers counts one unit and its key if an
+ordinary parse memoizes its rule, and an evaluated call counts the events of
+its evaluation ([Reuse](../runtime/documents.md#reuse)).
+
+*Proof.* By (E) and Lemma 2, $\varepsilon$ is kept through edit $e_i$ exactly
+when $h_i \le a_i$, or $l_i \ge b_i$ and its evaluation was position-free, and it
+is then sound for the text after $e_i$; otherwise it is dropped and no lookup
+returns it. Edits apply to an entry in order, at once or when a lookup finds
+it, with the same result. By the rule on lag in
+[Reuse](../runtime/documents.md#reuse), a lookup treats an entry as absent
+exactly when it lags behind by more than 128 edits, counted from the parse that
+stored it or last found it, which is case 2. The log is dropped only at the
+edit that finds 65,536 edits in it, and the memo only at a batch,
+`ResetHistory`, a parse that does not complete or the memory limit
+([Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse),
+[Reuse Model](../runtime/documents.md#reuse-model)), which the statement
+excludes. By [Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)
+one entry of each key of a rule that an ordinary parse memoizes answers a call,
+and a store never narrows the calls that the entry of its key answers, so where
+a store of $P$ replaced $\varepsilon$ before the call, the entry that replaced it
+answers the call. A lookup of such a rule finds the entry of its key in the
+chain of its position, through the index once the chain holds more than 32
+entries that do not lag; a lookup of a transient rule compares at most 32 such
+entries and its string variables by the assignments that bound them
+([Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse)),
+which is case 3. Outside every context of growths a lookup does not look at the
+leaders that an entry records, so these are all the ways in which the call can
+miss $\varepsilon$. The units are those of
+[Reuse](../runtime/documents.md#reuse). $\square$
+
+For one edit $[a, b)$ by $\delta$ after $P'$, case 1 reads: $P$ evaluates again
+the calls whose entries examined a slot at or after $a$ and a slot before $b$,
+that is the calls whose ranges meet $[a, b)$, those at positions strictly
+inside it with an empty range among them, and for an insertion ($a = b$) the
+calls whose ranges hold slots on both sides of $a$; and the calls at or after
+$b$ whose evaluations read a position or recovered an error, whatever $\delta$
+is. The range of an evaluation contains the ranges of the calls within it, and
+an evaluation is position-free only if they are, so the entry of every call
+that reaches one of these is dropped too. This is the list of item 3 of the
+bound, which the lemma makes exact for the entries that earlier parses
+left. It bounds which calls are evaluated again, not how many: an entry whose
+range covers the edit, such as that of the start rule, is always evaluated
+again, and the units of that evaluation depend on the calls within it that
+kept entries answer.
+
+Results kept in a context of growths never reach a later parse
+([Reuse Model](../runtime/documents.md#reuse-model)), so a call in a context
+of growths is answered only by an entry stored outside every context that
+records every leader of the context, or by a result that $P$ itself keeps
+there ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)).
+
+## Lemma 6 (Work Beyond the Units)
+
+Let $P$ be a parse of a Document of the engine, in either position unit, with
+or without the recording of expectations and with or without missing-token
+insertion, made by `Parse` without change notifications, that completes, ends
+in a syntax error or a run-time error of an action, or is interrupted, its work
+counted up to its outcome or interruption. The capture of a `Snapshot` and the
+comparison of change notifications lie outside the bounds
+([Bound of a Document Parse](../runtime/documents.md#bound-of-a-document-parse)).
+Let $X_{\text{chain}}$ be the work of removing the lagging entries that its
+lookups and stores meet, of building and probing the indexes of chains and of
+the walks of its stores beyond the first 32 entries of a chain; $X_{\text{move}}$
+the units of its moves beyond two for each distinct node that they visit or copy
+and for each child and field of it; $X_{\text{search}}$ the steps of the searches
+in the recorded runs of the previous parse for the iteration at which a run
+resumes after the edit; and $X_{\text{slots}}$ the work of growing the slots of
+its memo table. Then the work of $P$ is at most
+
+$$c \cdot (U + M + R + D + J) + X_{\text{chain}} + X_{\text{move}} + X_{\text{search}} + X_{\text{slots}}$$
+
+for a constant $c$. The four terms are the work that the list after "Until the
+bounds are implemented" in
+[Bound of a Document Parse](../runtime/documents.md#bound-of-a-document-parse)
+names, apart from the generated TypeScript runtime, which the lemma does not
+cover; each is zero where its work does not arise.
+
+*Proof.* Let $A$ be the number of calls of $P$ and of the steps of its growths,
+and $I$ the number of iterations of repetitions that $P$ evaluates, as opposed to
+the recorded iterations that it reuses. Each call and each step is an event of
+one unit, so $A \le U$.
+
+*Iterations.* Each evaluated iteration but the last of its repetition advances
+the position. Charge it to the first step of its own body evaluation, outside
+the calls within it, by which it advances: a terminal, which counts at least
+one unit; a call, which counts one; a recorded iteration of a resumed run,
+which is one of the $R$ reused iterations; or a walk of a run site, a skip run
+or a scan site that takes a record and so ends. A step of a body evaluation
+lies inside at most a constant number of iterations of that evaluation, those
+of the repetitions around it in the body, by (W1), so each unit and each reused
+iteration is charged at most a constant number of times; a walk ends its
+repetition, so at most one is charged for each entry of a repetition. The last
+iterations come one for each entry of a repetition too. Count the entries by
+the depth of the repetition among the repetitions around it in its body, which
+is at most a constant $d$ of the grammar. A body evaluation enters at most a
+constant number of repetitions of depth 1, so they have at most $c \cdot A$
+entries; an iteration of a repetition of depth $j$ enters at most a constant
+number of repetitions of depth $j + 1$; and the iterations of the repetitions of
+depth $j$ number at most the charged units and reused iterations plus twice
+their entries. By induction on $j \le d$, $I \le c \cdot (U + R + A) \le c \cdot (U + R)$.
+
+*Events and their work.* By (W1) the work of the parse other than that of the
+Document is at most a constant for each event, and the evaluations of bodies,
+the retries, the entries of lookaheads and the examinations of the input are
+at most a constant for each body evaluation and each iteration, so at most
+$c \cdot (U + R)$.
+
+*Edits applied.* A lookup or a store applies at most 128 edits to the entry it
+finds, one unit each, by (W2) and the rule on lag. There is at most one lookup
+and one store for each call and step, so these come to at most $256\,A$.
+
+*Chains.* A lookup compares at most 32 entries that do not lag, and a store
+walks as its lookup does; a comparison costs at most a constant plus the
+length of the key of the call, which the call counts as units when an ordinary
+parse memoizes its rule, and a constant for each variable of a transient rule.
+So these come to at most $c \cdot U$. The rest of the work on chains is
+$X_{\text{chain}}$.
+
+*Moves.* By (W2) a move does at most two units for each node it visits, an
+empty node counted once for each reference by which it reaches it, and for each
+child and field of those nodes, plus one unit for each edit it replays; and no
+node that does not start where it ends is moved twice in a parse. So the moves
+do at most $2M$ units for the distinct nodes, and the units beyond them, for the
+copies of an empty node reached by several references and for the replayed
+edits, are $X_{\text{move}}$.
+
+*Runs.* By (W2) an attempt to reuse a recorded iteration takes one step and,
+when it reuses one, the merge of its expected items and the move of its value,
+which the moves above count; a merge takes at most one plus the number of
+distinct expected items of the grammar for each item, and an iteration records
+at most that number of items, so a constant. Keeping the value of a reused
+iteration takes one step. Ending an evaluated iteration takes a constant, and
+the doubling of the list of the new iterations of a run adds up to less than
+twice their number. Recording a run takes one step for each of its iterations,
+evaluated or reused. An attempt that fails is followed by an evaluated
+iteration or ends the repetition, so the attempts number at most the reused
+and evaluated iterations plus one for each entry of a repetition. So the runs
+come to at most
+$c \cdot (I + R + A) \le c \cdot (U + R)$, apart from the searches for the
+iteration after the edit, $X_{\text{search}}$, and the growth of the stack of
+values, which grows as any parse grows it and is work of (W1).
+
+*Decoding.* In `Bytes` positions, decoding a character does at most three units
+of work beyond the examination of the input that the parse makes for it, so at
+most three for each examination, which the events above bound.
+
+*Diagnostics and texts.* Publishing the recovered errors copies each error, its
+expected items and its messages; an error lists each expected item and each
+message at most once ([Syntax Errors](../runtime/parsing.md#syntax-errors)), so
+the copies come to at most $c \cdot D$. Making texts constant takes $J$ by (W3).
+
+*Slots.* The growth of the slots is $X_{\text{slots}}$.
+
+*Interruption.* A parse that does not complete drops its memo entries and runs
+([Interruption](../runtime/documents.md#interruption)). The engine replaces the
+table and the records of the Document by empty ones and clears the stack of
+repetition values to its capacity; the replacement is a constant, and the
+clearing of the stack is covered under Open Parts.
+
+Summing the terms gives the bound. $\square$
+
+## Lemma 7 (Published Errors)
+
+Let $P$ complete without missing-token insertion. Then
+$D \le c \cdot U_0$ for a constant $c$.
+
+*Proof.* By the theorem above, $P$ returns the recovered errors of a parse
+of $t$ from scratch, and by
+[Lemma 16 of the linear cost proof](linear-cost.md#lemma-16-errors-of-an-outcome)
+those errors, counted as often as they occur, number at most
+$D_\varepsilon (2 (q - p) - 1)$, where the start call matches from $p$ to $q$ and
+$D_\varepsilon$ depends only on the grammar. By the part *Matched input* of the
+proof of that lemma, each of the $q - p$ position units that the parse from
+scratch matches is one that a terminal of that parse advances over, which
+[Compute Units](../runtime/parsing.md#compute-units) counts as one unit; a
+record of a skip run, a run site or a scan site that the parse takes was made
+by a walk of the same parse that advanced over it. So $q - p \le U_0$. Each error
+lists at most the distinct expected items of the grammar, a constant, so $D$,
+the errors with their expected items, is at most a constant times $U_0$. The
+lemma uses none of the conditions for linear cost. $\square$
+
+In the missing-token mode an insertion records an error over no input and
+Lemma 16 does not hold, so $D$ is not bounded by $U_0$; item 2 keeps $D$ as a
+term there.
+
+## Corollary (Work of a Document Parse)
+
+Let $P$ satisfy Lemma 6. Then its work is at most
+$c \cdot (U + M + R + D + J)$ wherever $X_{\text{chain}}$, $X_{\text{move}}$,
+$X_{\text{search}}$ and $X_{\text{slots}}$ are each at most a constant times
+$U + M + R$, which is item 3. If in addition $U \le U_0$ (item 1),
+$M \le c \cdot U_0$ and $R \le c \cdot U_0$, then without missing-token insertion
+the work is at most $c \cdot (U_0 + J)$, which is item 2, and with insertion at
+most $c \cdot (U_0 + D + J)$.
+
+*Proof.* Lemma 6 under the hypothesis on its four terms gives item 3.
+Substituting the hypotheses and Lemma 7 for $D$ without insertion gives item 2.
+$\square$
+
+## Open Parts
+
+The cost of a Document parse is not proved in full. These parts are open, each
+named by the item of
+[Bound of a Document Parse](../runtime/documents.md#bound-of-a-document-parse)
+that needs it.
+
+- **Item 1, $U \le U_0$.** No lemma shows it. Lemma 5 shows which calls $P$
+  evaluates again, and each call that a kept entry answers counts at most what
+  its evaluation counts. But how often $P$ evaluates a call also depends on
+  state that $P$ builds during the parse and that differs from that of the
+  parse from scratch: the entries that it stores, the records of run sites and
+  scan sites, which a site keeps only once its walks in the same parse have
+  turned it hot ([Run Sites](../runtime/parsing.md#run-sites)), and the results
+  kept in contexts of growths, which a Document compares together with their
+  examined ranges ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)).
+  A walk inside a call that a kept entry answers in $P$ does not count toward
+  turning its site hot, so a later walk of that site may be evaluated in $P$
+  where the parse from scratch takes a record, though the walk that $P$ skipped
+  counted at least as much in the parse from scratch where the two walks start
+  at one position. No example is known in which $U$ exceeds $U_0$. A proof needs
+  a simulation of the parse from scratch by $P$ that bounds these effects, or a
+  rule of the specification that excludes them.
+- **The parse from scratch of $U_0$.** A Document parse stores the result of
+  every evaluation of a memoized rule, while an ordinary parse may leave the
+  first evaluation at a position without a result
+  ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)), so the
+  first parse of a Document can count fewer units than an ordinary parse of its
+  text. $U_0$ is to be fixed as the total of one of the two before item 1 can
+  be proved.
+- **$R \le c \cdot U_0$.** Shown by item 3 only where the parse from scratch
+  evaluates each iteration that $P$ reuses or copies it as a suffix copy; where
+  a record of its own lets the parse from scratch take an iteration in another
+  way, it is argued, not proved.
+- **$M \le c \cdot U_0$.** Not implemented: a length-changing edit moves every
+  later value that $P$ reuses.
+- **The four terms of Lemma 6.** $X_{\text{chain}}$ grows with the entries that
+  earlier texts left at a position, $X_{\text{move}}$ with the length of the edit
+  log and the references to empty nodes, $X_{\text{search}}$ with the recorded
+  iterations of the previous parse, and $X_{\text{slots}}$ with the length of the
+  memo table: by [Lemma 12 of the linear cost proof](linear-cost.md#lemma-12-document-units)
+  it is at most $2 (\hat{n} + G)$, where $G$ is the gap that deletions leave, and
+  the $\hat{n}$ there is not bounded by $U$, so item 3 needs a bound on the growth
+  in one parse that the list of the specification does not name.
+- **The clearing of the stack of values.** At the end of each parse the engine
+  clears the whole capacity of its stack of repetition values, which grows with
+  the longest stack of an earlier parse.
+- **Other backends.** The generated Go and TypeScript Documents are outside
+  Lemma 6: they resume no run, and the TypeScript runtime copies a reused value
+  at each reuse.
