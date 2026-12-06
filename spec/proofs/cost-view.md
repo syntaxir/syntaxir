@@ -21,8 +21,7 @@ shows that the written grammar calls no rule in a state in which the view does
 not, and the theorem adds them up with the memo. The values that actions build
 from a value that a rewrite reshapes, and the run-time errors of those actions,
 are not covered here; [Scope](#scope) states how Lemma 18 of the Linear Cost
-proof covers them, apart from the size degrees of an element taken by index
-from a reshaped capture.
+proof covers them.
 
 ## Setting
 
@@ -176,9 +175,8 @@ an action builds, so the parse of $G$ makes the steps of $G$ with those actions
 replaced by `nil` until a run-time error of one of them ends it, and the
 theorem applies to that grammar on every input; the values that the actions
 build are bounded by the judgments that the classifier makes on the captures
-of the view, which hold of the values of $G$, except the size degrees of an
-element taken by index from a capture whose value a rewrite reshapes, which
-step 7 of the [open steps](linear-cost.md#open-steps) leaves. Predicates are
+of the view, which hold of the values of $G$, the size degrees of an element
+taken by index from a capture whose value a rewrite reshapes included. Predicates are
 covered here: by Lemma 1 none reads a reshaped value.
 
 ## Lemma 1 (Context)

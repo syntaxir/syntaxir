@@ -8,9 +8,7 @@ Variables](#free-variables), which is unproved in full. The confluence of the
 view](../runtime/parsing.md#cost-view), that the written grammar costs at most
 a constant factor more than the view, is proved in [Cost View](cost-view.md);
 the values that actions build from a value that the view reshapes, and their
-run-time errors, are covered by Lemma 18 of [Linear Cost](linear-cost.md),
-apart from the size degrees of an element taken by index from a reshaped
-capture.
+run-time errors, are covered by Lemma 18 of [Linear Cost](linear-cost.md).
 
 This document states the equivalences ("laws") that hold between Rule
 Expressions of SyntaxIR grammars, such as `X* X*` and `X*`, and a rewrite
@@ -617,9 +615,7 @@ applies the rules of both levels except N7 and N13, under these further
 conditions, which give that bound for each rule that
 the view applies ([Cost View](cost-view.md)); the values that actions build from
 a value that a rewrite reshapes, and their run-time errors, are covered by
-[Lemma 18](linear-cost.md#lemma-18-reshaped-values) of the linear cost proof,
-apart from the size degrees of an element taken by index from a reshaped
-capture, step 7 of its [open steps](linear-cost.md#open-steps). The
+[Lemma 18](linear-cost.md#lemma-18-reshaped-values) of the linear cost proof. The
 rewrites that reshape a value are N9, N10, N11, the left factoring of N12, the
 replacement of `!X X` by `_|_` (N12), the drop of every alternative with a value
 of a choice that keeps one without (N2, N3), the replacement of a sequence of

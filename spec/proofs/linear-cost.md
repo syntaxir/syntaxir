@@ -46,9 +46,8 @@ Lemmas 13 and 15 are proved
 for the [cost view](#setting) that the classifier reads, and the
 [Cost View](cost-view.md) proof transfers every bound on the view to the grammar
 as written, except for the values that actions build from values that the view
-reshapes and the run-time errors of those actions, which Lemma 18 covers apart
-from the size degrees of an element taken by index from a reshaped capture,
-step 7 of [Open Steps](#open-steps). Lemma 18 proves its claims 1 to 4; claim 5
+reshapes and the run-time errors of those actions, which Lemma 18 covers,
+step 7 of [Open Steps](#open-steps) included. Lemma 18 proves its claims 1 to 4; claim 5
 is argued from the proofs of Lemmas 6, 7 and 11, which it reuses for the values
 of the written grammar, and claim 6 rests on Lemma 6, so on step 1 as well.
 Lemma 6 is proved given the count
@@ -56,9 +55,7 @@ of activations of Lemma 4 (step 1 of [Open Steps](#open-steps)). The theorem is
 proved from the others, so the promise of the class Linear rests on Lemmas 4 and
 5, which are outlines, on Lemma 6, which is proved given step 1, on step 3, for
 the restarts of the activations of the operators of an Operators Rule and the
-continuations of its units, and, for the
-values that actions build from an element taken by index from a reshaped
-capture, on step 7. Lemma 12
+continuations of its units. Lemma 12
 and its corollary add what a [Document](../runtime/documents.md) parse charges
 beyond the cost: they are proved given the same counts, step 3 and the bounds of
 [Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse), in
@@ -148,9 +145,9 @@ proof shows that condition for every rewrite that the view applies, with explici
 constants, except for the values that actions build from a value that a rewrite
 reshapes and the run-time errors of those actions. Lemma 18 covers those: the
 errors only end the parse early, and the judgments that the classifier makes on
-the captures of the view hold of the values of the written grammar, apart from
-the size degrees of an element taken by index from a reshaped capture, which
-step 7 of [Open Steps](#open-steps) leaves open.
+the captures of the view hold of the values of the written grammar, the size
+degrees of an element taken by index from a reshaped capture included (step 7
+of [Open Steps](#open-steps)).
 
 **Cost.** By [Cost](../runtime/parsing.md#cost), the cost of a parse is
 $C = C_{\mathrm{body}} + C_{\mathrm{in}} + C_{\mathrm{it}} + C_{\mathrm{val}}$:
@@ -12548,7 +12545,10 @@ a sum of terms $c \, q \, n^a Y_j^b$, with $c$ a constant and $q$ a quantity
 of the values that it is built from, or 1: a list, a tuple, `+` and `concat`
 hold their operands, and a concatenation is no larger than the sum of its
 operands; an element taken by an index, which is an int, is at most the
-largest element; a member is at most its value, or, for a field that was never set,
+largest element, where the elements of the node that a match builds are its
+members, each a whole value of a capture, call or repetition in it, and an
+element of a value that the view can reshape is at most the whole value (*Elements of
+reshaped captures* in Lemma 18); a member is at most its value, or, for a field that was never set,
 a zero value, which is a term with $q = 1$ (see below); a `filter` holds at most its
 list; a `map` holds one value of its lambda, plus one, for each element of its
 list, and a term $\alpha E_i + \beta$ of the lambda in the size $E_i$ of the
@@ -13733,7 +13733,7 @@ $G$ as written, and the [Cost View](cost-view.md) proof transfers their bound
 to $G$ for $C'_G$, the cost less the values that actions build from
 [reshaped](cost-view.md#rewrites-that-change-values) values, on the inputs on
 which no such action stops a parse with a run-time error. This lemma covers
-those actions and their errors, apart from one judgment that it names.
+those actions and their errors.
 
 Let $\Omega$ be the least set of the actions of $G$ that holds every action
 that reads a reshaped value and every action that reads a value that an action
@@ -13775,9 +13775,9 @@ it did before it stopped.
 5. *The judgments on captures.* For every capture of a rule and every
    evaluation of it, the value that $G$ gives it satisfies each judgment that
    the classifier makes on the corresponding capture of $V$ and that condition
-   4 and the size degrees read, up to a constant factor of the grammar, except
-   the shape of an element taken by index from a capture whose value a rewrite
-   reshapes (*Elements of reshaped captures* below).
+   4 and the size degrees read, up to a constant factor of the grammar, the
+   shape of an element taken by index from a capture whose value a rewrite
+   reshapes included (*Elements of reshaped captures* below).
 6. Given 5 for the actions of $\Omega$, $C^{\Omega}_G$ is at most a constant
    times the bound of Lemma 6 on the parse of $V$, and the bound of the
    theorem holds for $C_G$ with a constant that also depends on $A$.
@@ -13959,20 +13959,49 @@ From these:
   holds, which every rewrite keeps, so it is covered by the induction.
 
 *Elements of reshaped captures.* The classifier gives an element taken by
-index, `$x[i]`, a size that it does not bound, which is sound for $G$, but it
-gives it the shape of an element of the value of $x$ in $V$ for the size
-degrees: for a capture of a repetition, the shape of its body. When a rewrite
-reshapes the value of $x$ into a tuple, $G$'s `$x[i]` is a whole component of
-that tuple instead: under N9, `x:("a"* "a"*)` makes `$x[1]` the second list in
-$G$ and a character in $V$; under N1, N6 or the choice of one alternative,
-`x:(r #cut)` makes `$x[0]` the value of `r` in $G$ and an element of that value
-in $V$; and so under N11, V1 and the left factoring. A size degree of a lambda
-over `$x[i]` and of the sums of Lemma 6 that read it is then computed from a
-shape that can be smaller than that of the value of $G$. This judgment is not
-shown sound, and the claim excepts it. It closes if the classifier gives an
-element taken by index from a capture whose value a rewrite reshapes the shape
-of the whole capture, which bounds every component of it by the items above,
-or if the view keeps the shape of every value that an action reads by index.
+index, `$x[i]`, a size that it does not bound, which is sound for $G$. For its
+shape it distinguishes the values that the view can reshape. When a rewrite
+reshapes the value of $x$, $G$'s `$x[i]` can be a whole component where the
+view has an element: under N9, `x:("a"* "a"*)` makes `$x[1]` the second list in
+$G$ and a character in $V$; under N6, `x:(R #cut / S #cut)` makes `$x[0]` the
+value of `R` in $G$, a node of one member there, and an element of that value
+in $V$; and so under N1, N11, V1, the choice of one alternative and the left
+factoring. So the classifier gives an element taken by index from a value that
+the view can reshape the shape of the whole value: its size bounds the size of
+the element, its number of elements and its largest element.
+
+*The values that the view can reshape.* A value is reshaped when it is the
+value of an expression that a rewrite replaces where it changes that value, or
+includes one (*Rewrites That Change Values* in
+[Cost View](cost-view.md#rewrites-that-change-values)). The view never changes
+a node of the grammar: a node whose parts change is copied. So a rewrite
+inside a capture leaves the expression of the capture in $V$ another node than
+in $G$, and a rewrite inside a rule leaves its body another node. The
+classifier counts as reshaped every rule whose body the view rewrites and every
+rule that calls one, every capture whose expressions in $V$ are not those of
+$G$ or call such a rule, and, in an action of a rule, every action expression
+that reads such a capture, an operand value of such an Operators Rule, a member
+named as such a capture, or a lambda parameter of a list or a fold that reads
+one; a parameter of the fold whose steps the step matrix follows counts when
+the view reshapes any value. A value includes a reshaped value only through
+the expressions and calls inside the match that gives it and the action
+expressions that read them, and a variable holds none, by claim 1. So every
+value that includes a reshaped value is counted, and the count can only
+overstate, since it also counts the rewrites that keep a value.
+
+*Soundness.* Let $t$ be the action expression indexed. By the items above and
+by induction on the action expressions inside $t$, which are not themselves
+taken by index from a counted value or are covered by the same induction, the
+size that the classifier gives $t$ in $V$ bounds, up to a constant factor, the
+size of its value in $G$, with $n^d$ for size degree $d$. The element that $G$
+takes by index, a component of a tuple or an element of a list, is a part of
+that value, so its size, its number of elements and the size of each of its
+elements are each at most the size of the value. These are the three
+quantities that the classifier gives it, so the shape is sound for $G$, and so
+are the sizes of an element taken from it in turn. An element taken by index
+from a value that the view does not reshape is the same value in $G$ and in
+$V$, and the items above bound it. So the judgments of claim 5 hold for every
+element taken by index, and claim 5 holds without exception.
 $\square$
 
 *Proof of 6.* Split $C_G$ by 2 into $C_{G^{\mathrm{nil}}}$, bounded by 3 and
@@ -13988,8 +14017,7 @@ each copying operation that is a scanning source in $V$, and by a constant
 times $L + 1$ otherwise; it reads the values that the operation reads only
 through condition 4, *Top sizes* and *Sizes in the read input* of Lemma 11, the
 own values and the size degrees, and the boundedness of the lists of Lemma 7.
-By 5 each of these holds of the values of $G$ with a larger constant, outside
-the excepted judgment. An operation whose operand is bounded in $V$ is bounded
+By 5 each of these holds of the values of $G$ with a larger constant. An operation whose operand is bounded in $V$ is bounded
 in $G$, and so of constant cost in both. The read input is the same: the own
 spans of the same evaluations, since the matches and the calls on the
 recursion are the same. The iterations of the repetitions of those
@@ -14004,14 +14032,6 @@ parse of $V$, and with 3 the bound of the theorem holds for $C_G$. $\square$
 The same argument bounds the compute units of each backend, with the factor
 $u_b$ of the [Cost View](cost-view.md#theorem-cost-view) theorem, since a
 backend charges for each unit of the cost at most $u_b$ units.
-
-What this leaves of step 7 of [Open Steps](#open-steps) is the excepted
-judgment of 5: the size degrees of an element taken by index from a capture
-whose value a rewrite reshapes. The judgments of condition 4 on what a copy
-holds, on boundedness and on own values are sound for $G$, so a grammar that
-the excepted judgment misclassifies needs a lambda or a sum of Lemma 6 whose
-list or whose read value is such an element and whose degree in $G$ exceeds
-the one that the classifier computes from the element of $V$ beyond 1.
 
 ## Theorem (Linear Cost)
 
@@ -14051,8 +14071,7 @@ The theorem rests on Lemmas 4 and 5, which are outlines, on Lemma 6,
 which is proved given step 1 of [Open Steps](#open-steps), on step 3, for the
 restarts of the activations of the operators of an Operators Rule and the
 continuations of its units, on which the
-count of Lemma 4 rests, and, for the values that actions build from an element
-taken by index from a reshaped capture, on step 7, which Lemma 18 leaves. It
+count of Lemma 4 rests. It
 takes as a hypothesis the order of the bounds that *Order* after Lemma 17 states, and it leaves the parts that step 8 lists. So
 the promises of the classes Linear and Linear Given an Environment Bound
 rest on these too.
@@ -14826,10 +14845,8 @@ A new condition enters the proof in one of two ways.
 
 The outlines leave steps 1, 3, 4 and 6 to be made precise, step 2 lists what
 Lemma 5 proves of the continuations of growing units, step 5 states how
-Lemma 11 bounds the values of variables, step 7 is the part of the
-condition of the cost view that the [Cost View](cost-view.md) proof and
-Lemma 18 leave open,
-and step 8 lists what the records leave.
+Lemma 11 bounds the values of variables, step 7 states how Lemma 18 covers
+the elements of reshaped captures, and step 8 lists what the records leave.
 
 Step 1 concerns only the *Sources without records* of Lemma 17, among them
 the candidate sites that are no recorded sites of the parse: for the
@@ -15466,25 +15483,16 @@ theorem covers such a parse.
    pieces of an edited text, which can copy the whole text in each parse after
    an edit. The memory that a Document keeps between parses is not a cost, and
    this proof does not bound it.
-7. **Elements of reshaped captures.** Lemma 18 covers the values that actions
-   build from a value that a rewrite of [Rewrites That Change
+7. **Elements of reshaped captures.** Proved. Lemma 18 covers the values
+   that actions build from a value that a rewrite of [Rewrites That Change
    Values](cost-view.md#rewrites-that-change-values) reshapes, and the
-   run-time errors of those actions, except one judgment: the classifier gives
-   an element taken by index, `$x[i]`, the shape of an element of the value of
-   `x` in the view, while in the written grammar, when a rewrite reshapes that
-   value into a tuple, `$x[i]` is a whole component of the tuple:
-   `x:("a"* "a"*)` makes `$x[1]` a list in the grammar and a character in the
-   view, and `x:(r #cut)` makes `$x[0]` the value of `r` in the grammar and an
-   element of it in the view. The size degrees of the lambdas and sums of
-   Lemma 6 that read such an element are computed from that shape. Prove that
-   they bound the written grammar, or make the classifier give such an element
-   the shape of the whole capture, which bounds every component by Lemma 18,
-   or make the view keep the shape of every value that an action reads by
-   index. A search for a counterexample would take actions that map or fold
-   over `$x[i]` of a capture that N9, N11, the choice of one alternative or the
-   left factoring reshapes, inside a lambda over another list that is not
-   bounded, and look for a grammar that the classifier accepts as Linear and
-   whose measured compute grows faster than the input.
+   run-time errors of those actions. An element taken by index, `$x[i]`, from
+   such a value can be a whole component of a tuple in the written grammar
+   where the view has an element: `x:("a"* "a"*)` makes `$x[1]` a list in the
+   grammar and a character in the view. The classifier gives an element taken
+   by index from a value that the view can reshape the shape of the whole
+   value, and *Elements of reshaped captures* in Lemma 18 shows that this
+   shape bounds the element of the written grammar.
 8. **What the records leave.** The theorem assumes that the records are
    exact, (R1) of the [Setting](#setting). Eight parts follow; all but
    the second are open. First, (R2) and (R3) are shown only for the sites
