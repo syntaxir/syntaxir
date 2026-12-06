@@ -1,6 +1,6 @@
 # 090. Scratch Match Cells and Published String Nodes
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Author**: @ornew
 - **Date**: 2026-12-06
 
@@ -13,14 +13,15 @@ nearly every cell that the parse built, including the cells of matches that it d
 state in each cell that it holds. On the language grammars the parse builds 1.4 to 15 times as many cells as the result
 holds. A Python input of 256 KiB keeps about 1.7 MB of such dead cells, and a YAML one about 2.9 MB.
 
-This record proposes that match cells become parse scratch, as the typed library's tuple and list nodes already are.
+In this design match cells are parse scratch, as the typed library's tuple and list nodes already are.
 When a match is first handed to the result, the result gets a 32-byte copy of its string node from storage of its
 own, and the cell remembers the copy, so a match handed out twice is one value in the result. The result then holds
 exactly the string nodes it reaches, at 32 bytes each, whatever made the other cells dead. A prototype keeps the
 results and compute units of the base. It reduces the heap that a result keeps by 11 to 52% and the bytes that a
 pooled parse allocates by 9 to 54%. It costs one copy for each string node in the result. On the inputs whose
 matches nearly all reach the result (JSON, CSV, XML), that copy makes the `Memory` count grow by 8 to 18% and a cold
-parse allocate 7 to 19% more. Two questions in [Decisions Needed](#decisions-needed) need the owner.
+parse allocate 7 to 19% more. The owner adopted the design for every profile, under the landing rule in
+[Decisions](#decisions).
 
 ## Motivation
 
@@ -266,7 +267,7 @@ node, and a link check for each publication.
   build published nodes in place, and the others scratch cells. This saves the copy where it is not needed, but it
   needs an analysis of where values go, and mixed sites such as `identifierName` of `typescript` fit neither class.
   The nodes built in place also need the parse state, so they stay 40 bytes unless the value model changes as in
-  the alternative above. It is a possible refinement if the timed window shows a loss on the match-heavy inputs
+  the alternative above. It is the follow-up if the timed window shows a loss on the match-heavy inputs
   (Decision 2).
 - **Remove the causes one by one.** Text captures removed the XML case. Inline text captures, value-free forms of
   memoized rules and others would remove more, but the owner rejected memo entries shared between a rule and its
@@ -305,36 +306,36 @@ node, and a link check for each publication.
 
 Steps 1 to 3 land together, because publication changes the library and the generated code at once.
 
-## Decisions Needed
+## Decisions
 
-### 1. Accept the Copy on Match-Heavy Inputs
+The owner decided both questions on 2026-12-06.
+
+### 1. The Copy on Match-Heavy Inputs
 
 Publication adds a 32-byte copy for each string node of the result while the cell still exists. On inputs whose
 matches all reach the result, the `Memory` count grows by about 8 to 18% and the bytes of a cold parse by 7 to 19%
 (`xml`, `json` and `csv`, with 40-byte cells). The retained heap and the pooled bytes fall on every input.
 
-- **Recommended: adopt it for every profile.** The result holds what it reaches, and nothing else, on every grammar.
-  The losses are bounded by 32 bytes per published node, and the gains grow with the share of dead cells: up to half
-  the retained heap on the language grammars.
-- Adopt it only in the `memory` profile, and keep cells in the result in the others. That needs both forms of the
-  library and of the generated code, which the 2026-12-04 decision on representations rules out. It would also
-  leave the default with the dead cells.
-- Do not adopt it, and remove the causes one by one instead. The memo-held and dropped values stay kept.
+**Decision: adopt the design for every profile.** The result holds what it reaches, and nothing else, on every
+grammar. The losses are bounded by 32 bytes per published node, and the gains grow with the share of dead cells: up
+to half the retained heap on the language grammars. Keeping cells in the result in some profiles would need both
+forms of the library and of the generated code, which the 2026-12-04 decision on representations rules out, and
+removing the causes alone would leave the memo-held and dropped values kept. Removing the individual causes of dead
+cells is still worth doing beside the design, because it saves the parse the work of building those cells.
 
 ### 2. The Rule If the Timed Window Shows a Loss
 
 Parse time is not measured yet. The copy and the arena may cost time on `json`, `csv` and `xml`, where nothing is
 dead.
 
-- **Recommended: land the design if retained heap and pooled bytes fall beyond the spread and time stays within it.
-  If time is slower beyond the spread on the match-heavy inputs, add the static placement of the alternatives above
-  as a follow-up record, rather than giving up the design.**
-- Land it whatever the time, since retained memory is the goal of this work.
-- Make time within the spread a hard condition with no follow-up, and keep the chunks otherwise.
+**Decision: land the design if retained heap and pooled bytes fall beyond the spread and time stays within it.** If
+time is slower beyond the spread on `json`, `csv` or `xml`, the static placement of the alternatives above follows as
+a record of its own, and the design is not given up. Landing whatever the time, and keeping the chunks unless time
+stays within the spread, were rejected.
 
 ## Limitations and Open Questions
 
 The prototype is not the design. It keeps 64-bit ranges, holds the chunk of published nodes in a package variable,
 and does not adapt typed Documents or regenerate the embedded copy of the library. Its figures support the record,
 but they are not the figures of the landing. The time cost is unknown until the timed window. The causes of dead
-cells stay, and so does the work of building them. Removing them saves that work and stays worth doing.
+cells stay, and so does the work of building them (Decision 1).
