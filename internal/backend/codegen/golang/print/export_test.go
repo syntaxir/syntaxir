@@ -140,3 +140,6 @@ func LibUnitNames(opts common.GenOptions) ([]string, error) {
 	}
 	return out, nil
 }
+
+// SetCellsVProbe sets the probe on the printer's choice of string cells without a range (nil removes it).
+func SetCellsVProbe(f func(r *common.Rule, v, keeps bool) bool) { cellsVProbe = f }

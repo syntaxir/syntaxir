@@ -120,9 +120,9 @@ have that type, though it inserts nothing.
   values (`Start`, `End`, `Range`, `TName`, ...) gets a trailing underscore, so `Start` and `End` always read the
   span.
 - **Values without spans.** Generated with `-opt spanless-values`, the values a parser returns carry no input range:
-  a struct has no embedded `Span`, a node is a `TNode[T]` with only its `Value`, and the tuple and list nodes keep
-  their range. `Error` and `Missing` keep theirs. Actions are unchanged: `.Start`, `.End` and `text()` read ranges as
-  before, and the parser keeps a range only where an action can read one. A value that needs its position says so in the
+  a struct has no embedded `Span`, a node is a `TNode[T]` with only its `Value`, and the tuple and list nodes have
+  none either: they keep their range only while the parse runs. `Error` and `Missing` keep theirs. Actions are
+  unchanged: `.Start`, `.End` and `text()` read ranges as before, and the parser keeps a range only where an action can read one. A value that needs its position says so in the
   grammar (`Pos int = $x.Start`). The option is off by default and chosen at generation time; the values equal those of
   the ordinary parser with the ranges removed. See [Values Without Spans](../../spec/runtime/generated-parsers.md#values-without-spans).
 - **Field order of `TNode`.** `TNode[T]` declares `Value` before `Span`, so a span-free node is a prefix of it. A program
