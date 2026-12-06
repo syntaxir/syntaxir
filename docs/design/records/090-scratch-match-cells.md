@@ -9,8 +9,8 @@
 A typed `ParseValue` of a generated Go parser builds every string node in a match cell: the node (range and text,
 32 bytes) and the parse state that the typed library keeps with it, 40 bytes in all. The cells come from chunks, and
 the result points into them. A chunk stays reachable while the result reaches any cell in it. So the result keeps
-every cell that the parse built, including the cells of matches that it does not hold, and 8 bytes of parse state in
-each cell that it holds. On the language grammars the parse builds 1.4 to 15 times as many cells as the result
+nearly every cell that the parse built, including the cells of matches that it does not hold, and 8 bytes of parse
+state in each cell that it holds. On the language grammars the parse builds 1.4 to 15 times as many cells as the result
 holds. A Python input of 256 KiB keeps about 1.7 MB of such dead cells, and a YAML one about 2.9 MB.
 
 This record proposes that match cells become parse scratch, as the typed library's tuple and list nodes already are.
@@ -89,7 +89,7 @@ The table shows four things.
   - `plain_node` of `yaml` captures an inline `#atomic` that its action reads only as text. Text captures cover
     calls, not inline groups.
   - `ws` of `cue` and of `duckdb` builds whitespace nodes into rule values that the actions drop.
-  - `indentation` of `python` builds captures that the consuming action reads as counts.
+  - `indentation` of `python` builds captures that the predicates of its callers read only through their lengths.
   - `identifierName` of `typescript` is a mixed site: 65,262 of its cells reach the result and 18,126 do not.
 - **The parse state of live cells is the second cost.** It is 8 bytes in every cell that the result reaches: 248 KB
   for `json`, 249 KB for `xml`, 240 KB for `csv` and 778 KB for the two repeated `typescript` inputs.
@@ -142,8 +142,8 @@ settings as the struct objects.
 **Publication** is the conversion that hands a string node to the result: a field, a list element, the result
 itself, or the public form of an open value. The first publication of a cell allocates a published node, copies the
 node into it and records the link. A later publication of the same cell returns the same node. So the identity within
-a result is that of today: the repeated `yaml` inputs publish 11,845 cells more than once, and each of them is one value in
-the result, as now.
+a result is that of today: the repeated `yaml` inputs publish 11,845 cells more than once, and each of them is one
+value in the result, as now.
 
 Nothing else hands a match to the result: the conversions above are the only functions that turn a typed value into
 a public one, and the measurement found every reached cell published. The tests below pin that invariant.
@@ -193,8 +193,8 @@ states that counts depend on the generated artifact, so its text does not change
 bytes for each published node, less the unused tail of today's match chunks, because the cells are still built:
 publication adds storage and removes none during the parse. With 40-byte cells this is about +995 KB (+15%) for the
 `json` input, +961 KB (+18%) for `csv` and +996 KB (+8%) for `xml`. The prototype's 48-byte cells add 8 bytes per
-cell more (+18%, +23%, +10%, and +1 to +3% for `yaml`). The arena's chunks should start no larger than today's first
-match chunk, so the count of a small parse does not grow.
+cell more (+18%, +23%, +10%, and +1 to +3% for `yaml`). The arena's first chunk should be no larger than today's first
+match chunk, so a small parse counts that chunk as today, and its few published nodes beside it.
 
 ### Control
 
@@ -337,5 +337,4 @@ dead.
 The prototype is not the design. It keeps 64-bit ranges, holds the chunk of published nodes in a package variable,
 and does not adapt typed Documents or regenerate the embedded copy of the library. Its figures support the record,
 but they are not the figures of the landing. The time cost is unknown until the timed window. The causes of dead
-cells stay, and so does the work of building them. Removing them is separate work that this design makes cheaper to
-skip, not unnecessary.
+cells stay, and so does the work of building them. Removing them saves that work and stays worth doing.
