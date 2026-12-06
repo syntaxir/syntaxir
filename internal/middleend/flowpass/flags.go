@@ -11,7 +11,7 @@ func init() {
 			Witnesses: []string{"terminals"}},
 		pass.Flag{Name: PassGuardedClasses, Kind: pass.KindFlowPass, Default: 1, Doc: "a leading class of a guarded alternative consumes the character its guard read (ordinary Go parsers and VM modules)",
 			Tradeoff:  "Saves a second read and test of that character",
-			Mechanism: "M010", Record: 136, Backends: pass.GeneratedGo | pass.On(pass.BackendRecursiveVM, pass.BackendIterativeVM),
+			Mechanism: "M010", Record: 182, Backends: pass.GeneratedGo | pass.On(pass.BackendRecursiveVM, pass.BackendIterativeVM),
 			Witnesses: []string{"outlined keywords"}},
 		pass.Flag{Name: PassClassRuns, Kind: pass.KindFlowPass, Default: 1, Doc: "consecutive classes of a value-free sequence run as one (lean typed Go)",
 			Tradeoff:  "One run against one test and call per class",

@@ -10,7 +10,7 @@
 | `dispatch` | setting (pass) | on | speed on, memory on, size on | adopted (speed, memory, size) | recursive VM, iterative VM, Go Node, Go recognizer, typed Go, TypeScript | [141](../logs/141-dispatch-of-kept-guards.md) |
 | `guards` | setting (pass) | on | speed on, memory on, size on | adopted (speed, memory, size) | closure, recursive VM, iterative VM, Go Node, Go recognizer, typed Go, TypeScript | [136](../logs/136-measured-effect-of-the-generation-flags.md) |
 | `trivia-guards` | setting (pass) | on | speed on, memory on, size on | adopted (speed, memory, size) | closure, recursive VM, iterative VM, Go Node, Go recognizer, typed Go, TypeScript | [169](../logs/169-the-trivia-guards-setting.md) |
-| `guarded-classes` | setting (flow pass) | on | speed on, memory on, size on | adopted (speed, memory, size) | recursive VM, iterative VM, Go Node, Go recognizer, typed Go | [136](../logs/136-measured-effect-of-the-generation-flags.md) |
+| `guarded-classes` | setting (flow pass) | on | speed on, memory on, size on | adopted (speed, memory, size) | recursive VM, iterative VM, Go Node, Go recognizer, typed Go | [182](../logs/182-guarded-classes-in-vm-modules.md) |
 <!-- /generated:facts -->
 
 An ordered choice may call several rules that cannot begin with the next input
@@ -56,7 +56,7 @@ reference. Old bytecode without `GUARD` is compatibility input, not a current-so
 ## Evidence and Implementation
 
 A leading class of a guarded alternative consumes the character its guard read in
-ordinary generated Go parsers (record 112). The flags are measured in record 136:
+ordinary generated Go parsers (record 112) and in the ordinary modules of the VMs (record 182). The flags are measured in record 136:
 with guards off, parse time is 1.091 times that of the default over the ten
 language grammars and `parser.go` is 0.917 times its size.
 
@@ -71,7 +71,8 @@ Evidence records:
 [050](../logs/050-first-character-dispatch-in-the-closure-backend.md),
 [051](../logs/051-first-character-dispatch-in-the-vms-instruction-set-3.md),
 [112](../logs/112-guarded-first-classes.md),
-[136](../logs/136-measured-effect-of-the-generation-flags.md).
+[136](../logs/136-measured-effect-of-the-generation-flags.md),
+[182](../logs/182-guarded-classes-in-vm-modules.md).
 
 Source owners: [`Guards pass`](../../../internal/middleend/corepass/passes.go), the
 `guarded-classes` Flow pass,

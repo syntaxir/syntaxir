@@ -321,6 +321,16 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 			b := &code[pc]
 			pc++
 			p.Advance(*at(w, b.r[0]))
+		case opPosAdvanceTextNewTerminal:
+			*at(w, r[0]) = p.Pos
+			b, c, d := &code[pc], &code[pc+1], &code[pc+2]
+			pc += 3
+			p.Advance(*at(w, b.r[0]))
+			*at(t, c.r[0]) = p.Text(*at(w, c.r[1]), p.Pos)
+			*at(n, d.r[0]) = newTerminal(p, *at(w, d.r[1]), *at(t, d.r[2]))
+		case opAdvanceJump:
+			p.Advance(*at(w, r[0]))
+			pc = int(code[pc].target)
 		case opPosCallJump:
 			// The CALL stays the instruction that fr is suspended at (flowRun.call).
 			*at(w, r[0]) = p.Pos

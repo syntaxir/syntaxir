@@ -35,8 +35,9 @@ rest of it unrun. Units, results, errors and expectations are those of the unfus
 The decoded Flow bodies of the recursive and the iterative VM, in every parse kind: the runs that
 the decoder lists, of positions and marks, constants and arithmetic, scans and their end tests,
 literal guards and matches, comparisons with the conditional jumps after them, a class match with
-the advance after it, the return after the zeroing of a register, and the calls that branch on their
-result (CALLJUMP) after a position, a mark or a reset. The list holds only runs that the parses of
+the advance after it, the advance by a guard's size with the jump or the terminal node after it
+(M010, `guarded-classes`), the return after the zeroing of a register, and the calls that branch on
+their result (CALLJUMP) after a position, a mark or a reset. The list holds only runs that the parses of
 the testdata grammars and of the bench workloads take; a run that none of them took, as a CALL that
 does not branch after a position, is not fused. No other backend dispatches on instructions.
 
@@ -51,7 +52,7 @@ reference transcript compares the witnesses of both builds.
 ## Evidence and Implementation
 
 Record [180](../logs/180-fused-vm-instructions.md) reports the dispatches per byte with and without
-fusion.
+fusion, and record [182](../logs/182-guarded-classes-in-vm-modules.md) the runs of guarded classes.
 
 Source owners: the decoder and the interpreter of `internal/runtime/vm`.
 

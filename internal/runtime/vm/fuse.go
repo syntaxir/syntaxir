@@ -11,24 +11,26 @@ import (
 // operations do, with one dispatch. The other instructions of the run stay in place with their own
 // operations, so that a jump to one of them runs it and what follows as before.
 const (
-	opZeroNReturnOk          bytecode.FlowOp = opLeW + 1 + iota // ZERON, RETURNOK
-	opPosConstW                                                 // POS, CONSTW
-	opPosRecLen                                                 // POS, RECLEN
-	opConstWAdd                                                 // CONSTW, ADD
-	opScanAtEnd                                                 // SCANCLASSAT, SCANENDAT
-	opMarkGuardLitJump                                          // MARK, GUARDLITJUMP
-	opPeekGuardJump                                             // PEEK, GUARDJUMP
-	opEqWJumpFalse                                              // EQW, JUMPFALSE
-	opEqWJumpTrue                                               // EQW, JUMPTRUE
-	opLtWJumpFalse                                              // LTW, JUMPFALSE
-	opLtWJumpTrue                                               // LTW, JUMPTRUE
-	opPosMarkPosEqWJumpFalse                                    // POS, MARKPOS, EQW, JUMPFALSE
-	opPosMarkPos                                                // POS, MARKPOS
-	opMarkMatchLitJump                                          // MARK, MATCHLITJUMP
-	opMatchClassAdvance                                         // MATCHCLASS, ADVANCE
-	opPosCallJump                                               // POS, CALLJUMP
-	opMarkCallJump                                              // MARK, CALLJUMP
-	opResetCallJump                                             // RESET, CALLJUMP
+	opZeroNReturnOk             bytecode.FlowOp = opLeW + 1 + iota // ZERON, RETURNOK
+	opPosConstW                                                    // POS, CONSTW
+	opPosRecLen                                                    // POS, RECLEN
+	opConstWAdd                                                    // CONSTW, ADD
+	opScanAtEnd                                                    // SCANCLASSAT, SCANENDAT
+	opMarkGuardLitJump                                             // MARK, GUARDLITJUMP
+	opPeekGuardJump                                                // PEEK, GUARDJUMP
+	opEqWJumpFalse                                                 // EQW, JUMPFALSE
+	opEqWJumpTrue                                                  // EQW, JUMPTRUE
+	opLtWJumpFalse                                                 // LTW, JUMPFALSE
+	opLtWJumpTrue                                                  // LTW, JUMPTRUE
+	opPosMarkPosEqWJumpFalse                                       // POS, MARKPOS, EQW, JUMPFALSE
+	opPosMarkPos                                                   // POS, MARKPOS
+	opMarkMatchLitJump                                             // MARK, MATCHLITJUMP
+	opMatchClassAdvance                                            // MATCHCLASS, ADVANCE
+	opPosCallJump                                                  // POS, CALLJUMP
+	opMarkCallJump                                                 // MARK, CALLJUMP
+	opResetCallJump                                                // RESET, CALLJUMP
+	opPosAdvanceTextNewTerminal                                    // POS, ADVANCE, TEXT, NEWTERMINAL
+	opAdvanceJump                                                  // ADVANCE, JUMP
 )
 
 // fusions are the runs of decoded operations that a fused operation covers, longest first where
@@ -48,6 +50,8 @@ var fusions = []struct {
 	{"ResetCallJump", []bytecode.FlowOp{bytecode.FlowReset, bytecode.FlowCallJump}, opResetCallJump},
 	{"MarkMatchLitJump", []bytecode.FlowOp{bytecode.FlowMark, bytecode.FlowMatchLitJump}, opMarkMatchLitJump},
 	{"MatchClassAdvance", []bytecode.FlowOp{bytecode.FlowMatchClass, bytecode.FlowAdvance}, opMatchClassAdvance},
+	{"PosAdvanceTextNewTerminal", []bytecode.FlowOp{bytecode.FlowPos, bytecode.FlowAdvance, bytecode.FlowText, bytecode.FlowNewTerminal}, opPosAdvanceTextNewTerminal},
+	{"AdvanceJump", []bytecode.FlowOp{bytecode.FlowAdvance, bytecode.FlowJump}, opAdvanceJump},
 	{"LtWJumpFalse", []bytecode.FlowOp{opLtW, bytecode.FlowJumpFalse}, opLtWJumpFalse},
 	{"LtWJumpTrue", []bytecode.FlowOp{opLtW, bytecode.FlowJumpTrue}, opLtWJumpTrue},
 	{"PosRecLen", []bytecode.FlowOp{bytecode.FlowPos, bytecode.FlowRecLen}, opPosRecLen},
