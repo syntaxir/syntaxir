@@ -382,6 +382,10 @@ differential check per case.
   is shown beside it as a value of the named machine. (Amended 2026-12-05: on a scaling rung that the timed method
   measures, each run parses once and then repeats the parse for a fixed time, so its peak RSS is the warm process's
   peak over the first parse and its repeats; a single run's peak is that of one parse. The method section says so.)
+  (Amended 2026-12-06: a warm run holds the previous parse's garbage while the next parse builds its own, and the
+  collector lets the heap grow to about twice what it kept live, so a warm run can reach twice the sweep's peak; in the
+  first capture a rung of 2.4 GB in the sweep reached the 4 GB cap warm. A scaling rung is timed only when its sweep
+  peak is at most half the memory cap; a larger one is a single run.)
 - **Machine independence.** Compute units, allocated bytes and allocation counts are the same on every machine with
   one toolchain and target; times and peak memory belong to the named machine. The page says which is which.
 - **Outcomes of a hostile case**, recorded separately from growth; each run has exactly one:
@@ -397,9 +401,14 @@ differential check per case.
   the rungs that completed within 1 s in the sweep, and no less than 10 ms (amended 2026-12-06). A rung above 1 s or
   below 10 ms, and a run that ended at a stop or a cap, is a single run: it is shown with no interval and no A/A ratio, labelled as a single run, and never ranked or cited as a
   timed median; a growth class or fit that rests on single runs says so.
-  (Amended 2026-12-06.) A fresh process below 10 ms is dominated by process start and teardown: in the first
-  capture those rungs varied by 3% to 21% from run to run and none settled within 20 rounds. The hostile page
+  (Amended 2026-12-06.) A parse below 10 ms in a fresh process is dominated by the cold state of the process: in
+  the first capture those rungs varied by 3% to 21% from run to run and none settled within 20 rounds. The hostile page
   compares outcomes and growth, which single runs show; the timed value of a sub-10 ms rung added no claim.
+- **Parser preparation.** (Amended 2026-12-06.) A run of one parse first parses the empty input with the case's
+  options, untimed, and records that time beside the run. A SyntaxIR parser builds the program of its backend on its
+  first parse, about 90 ms for the Go grammar on the VMs, so the first capture's single runs timed the build with the
+  parse, and its small Go-grammar rungs on the VMs measured the build. The time of a run is that of the parse; the
+  first parse of a process, which includes the build, is the latency board's first-parse value.
 - **External caps** apply to every entrant alike, enforced by the harness per process: 10 s of wall time, 4 GB of
   memory, and inputs up to 64 MB, which keeps every runaway within the machine's memory budget for one heavy job.
 - **Cancellation latency** is measured in runs of its own: the time from cancelling the parse's context to the parse
