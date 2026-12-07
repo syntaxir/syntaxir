@@ -2499,7 +2499,16 @@ bound by these conditions, and has to say so.
    that value on each step. The quantities start from those of the initial
    value, by their size degrees; the steps are the elements of the list, and
    the sizes of their elements add up to the size of the list, by the size
-   degrees of the three quantities of the list. The classifier bounds the
+   degrees of the three quantities of the list. A list that is not bounded
+   counts at least as many steps as the input has characters, except a list
+   built only from the first parameters of the folds around it and the
+   parameters of lambdas inside it, as `acc` and `map(acc, (e) => e)` are,
+   whose number of elements those folds bound over all their steps as above:
+   a fold over an accumulator that keeps a constant number of elements takes
+   a constant number of steps, and one over an accumulator that keeps the
+   elements of a capture as many as that capture has, so that
+   `foldl(map($x, (z) => 0), $l, (acc, q) => map(acc, (f) => foldl(0, acc, (a, g) => a + 1)))`
+   costs about n^3. The classifier bounds the
    cost of one step by such action expressions as well, where an action expression may multiply
    quantities: a step costs at least a constant, whatever the type of the
    first parameter, a comparison of values

@@ -141,6 +141,9 @@ func (k *classifier) exprShape(n core.Node, rule string) growthShape {
 		return out
 	case *core.Repeat:
 		el := k.exprShape(x.Body, rule)
+		if x.Scope != nil {
+			el = scopeShape(x.Body, x.Scope, el)
+		}
 		if x.Max >= 0 {
 			return growthShape{S: constLin(x.Max + 1).plus(el.S.times(constLin(x.Max))), N: constLin(x.Max), El: &el}
 		}
@@ -175,6 +178,30 @@ func (k *classifier) exprShape(n core.Node, rule string) growthShape {
 	}
 	return out
 }
+
+// scopeShape bounds the value of a scope (a rule body without an action, a repetition element with
+// a scope of its own or an Operators Rule line without an action) with the capture slots slots,
+// whose body has the value s. A scope that has captures is the node of its tuple: when its body is
+// no sequence, which makes that tuple itself, as x:R is not, the language wraps the one value in a
+// tuple of one element ([Capture] in spec/language/parser-expressions.md), so that an index takes
+// the whole value and not an element of it. A slot that holds no element, as a capture in a
+// positive lookahead does, wraps nothing; counting it as one wraps a value whose shape bounds the
+// value that the scope has.
+func scopeShape(body core.Node, slots []core.Slot, s growthShape) growthShape {
+	if _, seq := body.(*core.Seq); !wrappedTupleOn || seq || len(slots) == 0 {
+		return s
+	}
+	out := ownShape.join(s)
+	whole := out
+	out.El = &whole
+	return out
+}
+
+// wrappedTupleOn makes the value of a scope that the language wraps in a tuple of one element
+// take the shape of that tuple. It is on by default; the variable is a test hook, whose off
+// setting is the classifier that took the wrapped value for the value of the scope, so that an
+// index took an element of the wrapped value, as in $y[0] of y:S with S = x:R.
+var wrappedTupleOn = true
 
 // tupleElemOn makes an element of a node that a match builds take the shape of the node. It is on
 // by default; the variable is a test hook, whose off setting is the classifier that gave it the
@@ -261,7 +288,7 @@ func (k *classifier) levelShape(r *core.Rule) growthShape {
 			if l.Action != nil {
 				out = out.join(k.valueShape(l.Action, actionCtx{rule: r.Name}))
 			} else {
-				out = out.join(k.exprShape(l.Body, r.Name))
+				out = out.join(scopeShape(l.Body, l.Scope, k.exprShape(l.Body, r.Name)))
 			}
 		}
 		return out
@@ -269,7 +296,12 @@ func (k *classifier) levelShape(r *core.Rule) growthShape {
 	if a := k.ruleAction(r.Name); a != nil {
 		return k.valueShape(a, actionCtx{rule: r.Name})
 	}
-	return k.exprShape(k.ruleBody(r.Name), r.Name)
+	body := k.ruleBody(r.Name)
+	s := k.exprShape(body, r.Name)
+	if r.Finish.Kind == core.FinishScope {
+		return scopeShape(body, r.Scope, s)
+	}
+	return s
 }
 
 // recOnce reports whether the value of each of the rules of a recursion holds the value of each
