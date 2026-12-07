@@ -102,6 +102,11 @@ func (m *TMatch) TSpan() (int, int) { return int(m.start), int(m.end) }
 
 // TSetSpan sets the range of m, and of its published node if it has one, so that the order of
 // publication and the end of the rule that made m does not matter.
+//
+// The published node may be one that an earlier result holds: a cell of a typed Document's memo entry
+// keeps its node from parse to parse. The library therefore respans only the values that a rule made
+// (the structs it records in Created and the sequences of ActionHull), never a match cell after its
+// rule returned; a change that respans cells must first give such a cell a node of its own.
 func (m *TMatch) TSetSpan(start, end int) {
 	m.start, m.end = int32(start), int32(end)
 	if m.pub != nil {

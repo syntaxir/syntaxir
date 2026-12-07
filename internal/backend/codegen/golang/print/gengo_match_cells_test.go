@@ -13,8 +13,12 @@ import (
 )
 
 // TestGeneratedMatchCellsScratch is the proof that a typed result keeps none of the match cells of its
-// parse: a result that holds one string node of a parse that built many keeps a heap that does not grow
-// with them, under every storage setting, and a match published into two fields is one node.
+// parse: a result that holds one string node of a parse whose memo entries held many cells, of the
+// alternatives that failed after them, keeps a heap that does not grow with them, under every storage
+// setting. A match published into two fields is one node, and so is the match that a call stores in the
+// memo and the memo hit of a later call at its position, published into two fields. word and space call
+// a rule, so that they are not transient and the parse memoizes them: the first call of such a rule at a
+// position evaluates it, the second evaluates it again and stores it, and the third hits.
 func TestGeneratedMatchCellsScratch(t *testing.T) {
 	t.Parallel()
 	codegentest.EachMode(t, testGeneratedMatchCellsScratch)
@@ -24,9 +28,16 @@ func testGeneratedMatchCellsScratch(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds generated code")
 	}
-	g, err := parseTest(`type Root = { Count int; Last node[string]; Again node[string] }
-rule main Root = items:item* last:mark "!" $$ => Root{Count: len($items), Last: $last, Again: $last}
-rule item node[string] = x:[a-z] #atomic => $x
+	g, err := parseTest(`type Root = { Last node[string]; Again node[string]; Stored node[string]; Hit node[string] }
+rule main Root = entry* space stored:space hit:space last:mark "!" $$ => Root{Last: $last, Again: $last, Stored: $stored, Hit: $hit}
+rule entry node[string] = assign / call / end
+rule assign node[string] = n:word "=" => $n
+rule call node[string] = n:word "(" => $n
+rule end node[string] = n:word ";" => $n
+rule word node[string] = x:letters => $x
+rule letters node[string] = x:[a-z]+ #atomic => $x
+rule space node[string] = x:blanks => $x
+rule blanks node[string] = x:[ ]* #atomic => $x
 rule mark node[string] = x:[A-Z] #atomic => $x`)
 	if err != nil {
 		t.Fatal(err)
@@ -77,8 +88,8 @@ func heap() uint64 {
 }
 
 func TestMatchCells(t *testing.T) {
-	const n = 1 << 18
-	input := strings.Repeat("a", n) + "Z!"
+	const n = 1 << 17
+	input := strings.Repeat("a;", n) + "Z!"
 	if _, err := ParseValue(input); err != nil { // warm the package's state
 		t.Fatal(err)
 	}
@@ -88,17 +99,23 @@ func TestMatchCells(t *testing.T) {
 		t.Fatal(err)
 	}
 	retained := int64(heap()) - int64(before)
-	if v.Count != n || v.Last == nil || v.Last.Value != "Z" || v.Last.Start != n || v.Last.End != n+1 {
-		t.Fatalf("result: count %d, last %+v", v.Count, v.Last)
+	if v.Last == nil || v.Last.Value != "Z" || v.Last.Start != 2*n || v.Last.End != 2*n+1 || v.Hit == nil || v.Hit.Start != 2*n || v.Hit.End != 2*n {
+		t.Fatalf("result: last %+v, hit %+v", v.Last, v.Hit)
 	}
 	if !converted && v.Again != v.Last {
 		t.Error("a match published into two fields is two nodes")
 	}
-	// The cells of the n matches take 40 bytes each; a result that kept the chunk of its last match would
-	// keep at least 1/33 of them, about 320 KB, under typed chunk growth. The bound leaves room for the
-	// few kilobytes the runtime's own state varies by between two snapshots of a loaded machine.
+	if !converted && v.Hit != v.Stored {
+		t.Error("a memo hit and the call that stored it, published into two fields, are two nodes")
+	}
+	// Each entry evaluates its word in assign, which fails at ";", again in call, which stores it in the
+	// memo and fails at "(", and takes it from the memo in end; the memo entries hold the cells to the end
+	// of the parse, and the cells of the n words take 40 bytes each. A result that kept the chunk of its
+	// last match would keep at least 1/33 of them, about 160 KB, under typed chunk growth. The bound
+	// leaves room for the few kilobytes the runtime's own state varies by between two snapshots of a
+	// loaded machine.
 	if retained > 64<<10 {
-		t.Errorf("the result keeps %d bytes of a parse of %d matches", retained, n+1)
+		t.Errorf("the result keeps %d bytes of a parse of %d memo-held matches", retained, n)
 	}
 	runtime.KeepAlive(v)
 }

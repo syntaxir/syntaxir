@@ -21,17 +21,21 @@ values and has no control: this log compares it with the commit before it.
 
 ```sh
 go test -run 'TestMatchPublicationIdentity|TestMatchRangeAfterPublication|TestDeadMatchCellsUnreachable|TestMatchCellsInArena|TestMatchCellsFirstChunk|TestTypedMove' ./pkg/runtime/libgo
-go test -race -run TestTypedParsesConcurrent ./pkg/runtime/libgo
+go test -race -run 'TestTypedParsesConcurrent|TestTypedResultsOutliveTheParser' ./pkg/runtime/libgo
 go test -run 'TestGeneratedMatchCellsScratch|TestTypedChunkGrowthControl|TestGeneratedTypedOutputRetentionFixture' ./internal/backend/codegen/golang/print
 ```
 
 The first set checks that a cell publishes once and as a copy, that a range set after the publication reaches the
 published node in a batch parse and on the moved copy of a Document parse, that the arena chunk of the cells is
-collected while the published nodes stay reachable, and that the cells count as arena storage from a first chunk of
-256 cells, whatever an earlier parse of a pooled parser used. The race run parses JSON, XML and CSV on eight goroutines
-at once and compares each result with a parse alone. The second set builds a
-typed parser under every storage setting, in direct construction and in conversion, and checks that a result holding
-one string node of a parse of 2^18 matches keeps at most 64 KB, and that a match published into two fields is one
+collected while the published nodes stay reachable, and that the cells count as arena storage from a first chunk of 256
+cells, whatever an earlier parse of a pooled parser used. The race run parses JSON, XML and CSV on eight goroutines at
+once and compares each result with a parse alone; it also checks every string node of a result against its range of the
+input, and a deep copy of the result against the result after the parser has parsed other inputs, which a library whose
+published nodes were the cells themselves fails. The second set builds a typed parser under every storage setting, in
+direct construction and in conversion. On a grammar whose memo entries hold the cell of a word for an alternative that
+fails after it, as the `python` grammar does for its identifiers, it checks that a result holding one string node of a
+parse of 2^17 such cells keeps at most 64 KB, that a match published into two fields is one node, and that the match
+that a call stores in the memo and the memo hit of a later call at its position, published into two fields, are one
 node.
 
 ## Results
@@ -61,3 +65,9 @@ bytes of a parse without a pooled parser grow by the published nodes, about 32 b
 (+15%, +18% and +8%). The allocations of such a parse grow by the chunks of published nodes, which start small; with a
 pooled parser, whose arena of cells needs no allocation, a memory profile of ten JSON parses counts 216 allocations per
 parse against 209 before. Parse time is not measured here.
+
+The forms of the generated code that print local chunk helpers instead of the library's, the measurement references
+of the storage settings, count no typed value toward `Memory`, as before; their published nodes follow that rule, and
+the cells are still counted as arena storage, as the match chunks were. On the JSON input their count is 5,746,312
+bytes with `typed-object-slabs` off, as before, and with `typed-chunk-growth` off, against 5,728,072 before, where the
+fixed 256-cell match chunks left a smaller unused tail than the growing chunks of the arena.

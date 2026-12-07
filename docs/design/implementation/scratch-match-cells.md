@@ -9,22 +9,23 @@ the matches it receives.
 
 ## Design and Invariants
 
-**Cells.** A match cell (`TMatch`, or `TMatchV` for a parser whose values have no ranges) holds the text, the range as
-two 32-bit positions, the index of its named node type, the fresh flag of the parse and a link to its published node.
-The positions fit in 32 bits because the input of every parse is at most 2^31−1 units. A cell is 40 bytes. Cells come
-from an arena of the typed parser, a chunked allocator of one generic type that the parser also uses for its tuple and
-list nodes. The arena's chunks of cells start at 256 cells and grow with the cells before them, by the ratio of
-[typed chunk growth](../../optimizations/mechanisms/A280-typed-chunk-growth.md), whatever that setting: a small parse
+**Cells.** A match cell holds the text, the range as two 32-bit positions, the index of its named node type, the fresh
+flag of the parse and a link to its published node; a parser whose values have no ranges uses a form of the cell without
+the range. The positions fit in 32 bits because the input of every parse is at most 2^31−1 units. A cell is 40 bytes.
+Cells come from an arena of the typed parser, a chunked allocator of one generic type that the parser also uses for its
+tuple and list nodes. The arena's chunks of cells start at 256 cells and grow with the cells before them, by the ratio
+of [typed chunk growth](../../optimizations/mechanisms/A280-typed-chunk-growth.md), whatever that setting: a small parse
 counts one 256-cell chunk, and a large one allocates logarithmically many chunks. The size of a chunk depends only on
 its place in the arena. A pooled parser keeps its arena chunks for the next parse within the budget that it keeps for
 all its arenas, so the cells of a parse cost no allocation once the pool is warm.
 
 **Publication.** Publication is the conversion that hands a string node to the result: a field of a struct, a list
 element, the result itself, or the public form of an open value. It is the only way a match reaches the result. The
-first publication of a cell allocates a published node, a `TNode[string]` of 32 bytes (or a `TValue[string]` of 16
-bytes without ranges), copies the text and the range into it and records the link in the cell. Every later publication
-of the cell returns the same node, so a match handed to the result twice is one pointer there, and two matches are
-two pointers. A node of a named string node type is the published node seen as that type.
+first publication of a cell allocates a published node, the public string node of 32 bytes (or, for a parser whose
+values have no ranges, the string value without a range, of 16 bytes), copies the text and the range into it and records
+the link in the cell. Every later publication of the cell returns the same node, so a match handed to the result twice
+is one pointer there, and two matches are two pointers. A node of a named string node type is the published node seen as
+that type.
 
 **Ranges.** The range of a cell may change until its rule returns. Setting the range of a cell that has a published
 node also sets the range of the node, so the order of publication and of the end of the rule does not matter.
