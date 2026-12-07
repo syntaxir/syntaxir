@@ -1634,8 +1634,11 @@ means, directly or through the rules that the part calls, transitively.
 (b) Case (a) rests on "cannot fail after a source" being conservative for every
 construct that can undo input that a source examined: a choice whose alternative
 fails after a source, a negative lookahead around a source, a `#recover` and a
-`#missing`, a call of a rule that can fail after a source, and a call of a rule
-of a cycle, which is a scanning source that can fail, growths included
+`#missing`, a repetition whose element has a `#cut` that commits it and can fail,
+which fails as a whole when a later iteration fails after passing that `#cut`
+([Cut](../language/parser-expressions.md#cut)), a call of a rule that can fail
+after a source, and a call of a rule of a cycle, which is a scanning source that
+can fail, growths included
 ([Conditions for Linear Cost](../runtime/parsing.md#conditions-for-linear-cost),
 condition 2). Each of these makes the part one that can fail after a source, so a
 part that cannot fail after a source contains none of them outside a repetition or

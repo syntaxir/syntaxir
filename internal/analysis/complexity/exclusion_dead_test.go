@@ -40,11 +40,16 @@ func TestDeadUnitRejected(t *testing.T) {
 	}
 }
 
-// TestDeadUnitVariants checks grammars near deadWitness. A unit that can succeed ends the growth in
-// its first step, and a unit that never succeeds outside a growth parts from a continuation that
-// can go on at the point where it fails. The variant whose repetition has no cut stays rejected:
-// the steps of the growth evaluate it again as they do the cut one, and the classifier rejects the
-// unit that can succeed and fails at "c" in the same place.
+// TestDeadUnitVariants checks grammars near deadWitness. A unit that never succeeds outside a
+// growth parts from a continuation that can go on at the point where it fails. The variant whose
+// repetition has no cut stays rejected: the steps of the growth evaluate it again as they do the
+// cut one, and the classifier rejects the unit that can succeed and fails at "c" in the same place.
+//
+// The unit that can succeed ends the growth in its first step, so its parse is linear, but the
+// classifier rejects it: the cut commits the repetition, so the alternative "a" W can fail after
+// W scanned (condition 2), and the classifier does not tell that the later alternative E "x"
+// starts no growth there. This is a known loss of precision; the alternative was accepted before
+// only because the repetition was taken to never fail.
 func TestDeadUnitVariants(t *testing.T) {
 	defer restoreExclusionDefaults()
 	restoreExclusionDefaults()
@@ -53,7 +58,7 @@ func TestDeadUnitVariants(t *testing.T) {
 		name, e, w string
 		want       ComplexityClass
 	}{
-		{"can succeed", `"a" W / E "x"`, cutW, ClassLinear},
+		{"can succeed", `"a" W / E "x"`, cutW, ClassPoly},
 		{"no growth", `"a" W !"b" "b" / "a" W "y"`, cutW, ClassLinear},
 		{"no cut", `"a" W !"b" "b" / E "x" / "a" W "y"`, "rule W = \"ab\"*\n", ClassPoly},
 		{"no cut, can succeed", `"a" W "c" / E "x" / "a" W "y"`, "rule W = \"ab\"*\n", ClassPoly},

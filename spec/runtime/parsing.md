@@ -2314,10 +2314,14 @@ bound by these conditions, and has to say so.
    fail after one of its scanning sources has examined input is committing. A
    unit can fail after a source when something that can fail is evaluated
    after the source: a later element of a sequence that contains the source, a
-   later required iteration of a repetition that contains it, or a negative
-   lookahead around it, in the unit or in the body of a rule that it calls. A
-   source that is a copying operation in a predicate can make the predicate
-   itself fail. A unit that
+   later required iteration of a repetition that contains it, a later
+   iteration of a repetition that contains it, or that is it, whose element has
+   a `#cut` that commits the repetition and can fail, since an iteration that
+   fails after passing that `#cut` fails the repetition instead of ending it
+   ([Cut](../language/parser-expressions.md#cut)), as in `("a" #cut "b")+`, or a
+   negative lookahead around it, in the unit or in the body of a rule that it
+   calls. A source that is a copying operation in a predicate can make the
+   predicate itself fail. A unit that
    fails only before its sources have examined input, such as an iteration of
    `([^"]+ / "\"\"")*`, gives back to its continuation no more input than its
    parts before the sources examined, which the other conditions bound as for

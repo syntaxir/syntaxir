@@ -623,6 +623,39 @@ rule main = a:"x"* ";" b:(y:"y"+ ",") #repeat(,2) => len(map($b, (z) => len(map(
 	{"copies", "element of a bounded fold's list joined to each element of its accumulator", `@start
 rule main = a:"x"* ";" b:(y:"y"+ ",") #repeat(,2) => len(foldl(map($a, (q) => text(q)), $b, (acc, z) => map(acc, (e) => e + text(z))))
 `, ClassUnknown, 2, -1},
+	// A #cut in the element of a repetition commits the repetition: an iteration that fails after
+	// it fails the whole repetition, after the earlier iterations scanned. On (ab)^n a, the minimal
+	// units of the first grammar are 40803, 161603 and 643203 for n = 200, 400 and 800, on the
+	// closure backend and the bytecode VM alike; the others grow alike (z5 on a(ba)^n b).
+	{"cuts", "cut that commits a repetition", `@start
+rule main = (("a" #cut "b")+ / [ab])* $$
+`, ClassPoly, 2, -1},
+	{"cuts", "cut that commits a repetition without a minimum", `@start
+rule main = (([ab] #cut "b")* / [ab])* $$
+`, ClassPoly, 2, -1},
+	{"cuts", "cut that commits a repetition in a called rule", `@start
+rule main = (R / [ab])* $$
+rule R = ("a" #cut "b")+
+`, ClassPoly, 2, -1},
+	{"cuts", "cut that commits a repetition after a literal", `@start
+rule main = (R / [ab])* $$
+rule R = "a" (("b" #cut "a")+ / "c")
+`, ClassPoly, 2, -1},
+	// Controls: a cut after a scan in the element, and a loose cut in an option after a scan, were
+	// flagged before; a repetition without a cut, and one whose cut is in an option of its element,
+	// which commits only that option, stay Linear.
+	{"cuts", "cut after a scan in the element of a repetition, control", `@start
+rule main = (("a" "b"* #cut "c")+ / [ab])* $$
+`, ClassPoly, 3, -1},
+	{"cuts", "loose cut in an option after a scan, control", `@start
+rule main = (([a-z]* #cut "!")? / [ab])* $$
+`, ClassPoly, 2, -1},
+	{"cuts", "repetition without a cut, control", `@start
+rule main = (("a" "b")+ / [ab])* $$
+`, ClassLinear, -1, -1},
+	{"cuts", "cut in an option of the element, control", `@start
+rule main = ((("a" #cut "b")? "c")+ / [abc])* $$
+`, ClassLinear, -1, -1},
 }
 
 // TestClassifierSoundness checks the class of each grammar in classifierSoundnessCases.
@@ -709,6 +742,13 @@ var classifierSoundnessMutants = []struct {
 	// Either rule alone rejects the dropped result behind a predicate: without both, condition 5
 	// misses the alternative that drops the result and no source is around the call of R.
 	{"leadingPass+leaderSource", []string{"growing/dropped result behind a predicate"}, ClassLinear},
+	// A repetition that a cut in its element commits, counted as one that only ends.
+	{"cutRepeat", []string{
+		"cuts/cut that commits a repetition",
+		"cuts/cut that commits a repetition without a minimum",
+		"cuts/cut that commits a repetition in a called rule",
+		"cuts/cut that commits a repetition after a literal",
+	}, ClassLinear},
 }
 
 // setSoundnessHooks sets the test hooks that classifierSoundnessMutants name; the hooks are
@@ -729,6 +769,8 @@ func setSoundnessHooks(hook string, on bool) {
 		pandSourceOn = on
 	case "operandValues":
 		operandValuesOn = on
+	case "cutRepeat":
+		cutRepeatOn = on
 	case "leadingPass+leaderSource":
 		leadingPassOn, leaderSourceOn = on, on
 	default:

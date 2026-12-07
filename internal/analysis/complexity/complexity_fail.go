@@ -77,7 +77,17 @@ func (k *classifier) failsAfterSource(n core.Node) bool {
 		}
 		return false
 	case *core.Repeat:
-		if x.Min == 0 || x.Max == 0 {
+		if x.Max == 0 {
+			return false
+		}
+		// A loose cut in the element commits the repetition: an iteration that fails after passing
+		// it fails the whole repetition instead of ending it, after the earlier iterations ran
+		// (spec/language/parser-expressions.md, "Cut"). The fact is that of Succeeds, which counts
+		// such a repetition as one that can fail.
+		if cutRepeatOn && k.looseCutOf(x.Body) && !k.succeedsOf(x.Body) && k.containsSource(x) {
+			return true
+		}
+		if x.Min == 0 {
 			return false
 		}
 		// A repetition ends at its first empty iteration, so one with a minimum above one can
@@ -119,6 +129,11 @@ func (k *classifier) failsAfterSource(n core.Node) bool {
 	}
 	return k.containsSource(n)
 }
+
+// cutRepeatOn counts a repetition whose element has a loose cut and can fail as one that fails
+// after its sources (failsAfterSource). It is on by default; the variable is a test hook, whose
+// off setting classified quadratic grammars such as (("a" #cut "b")+ / [ab])* Linear.
+var cutRepeatOn = true
 
 // unitFailsAfterSource reports whether the unit can fail after a scanning source inside it
 // examined input. Lookaheads are abandoned whether they match or not, and the units of an Operators
