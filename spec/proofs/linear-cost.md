@@ -1830,17 +1830,16 @@ $E'$ of the expression, the body of $R$, which a call of $R$ at $q$ inside
 $\alpha$ starts. On the path from $\alpha$ down to that call every evaluation
 starts at $q$ and every item before the path in a sequence ends at $q$, so
 matches nothing, and the same holds in $E'$ from its start down to $\alpha'$.
-The operators of an Operators Rule are a scanning source, which condition 3
-counts as evaluated where its expression starts, at the start of the body of
-$R$, even when its head consumes input first; if $R$ were on a left-recursion
-cycle, every step of a growth of the cycle would evaluate them at the position
-where the cycle grows, outside the left calls and outside every call of a rule
-off the cycle, which condition 3 excludes, as it excludes an Operators Rule as
-the body of any rule of a cycle
-([Conditions for Linear
+The operators of an Operators Rule with operator parts are a scanning source,
+which condition 3 counts as evaluated where its expression starts, at the start
+of the body of $R$, even when its head consumes input first; if $R$ were on a
+left-recursion cycle, every step of a growth of the cycle would evaluate them
+at the position where the cycle grows, outside the left calls and outside every
+call of a rule off the cycle, which condition 3 excludes, as it excludes an
+Operators Rule as the body of any rule of a cycle ([Conditions for Linear
 Cost](../runtime/parsing.md#conditions-for-linear-cost)). So $R$ is on no
-left-recursion
-cycle, and no call of $R$ can run before the body of $R$ consumes input. The
+left-recursion cycle, and no call of $R$ can run before the body of $R$
+consumes input. The
 call of $R$ at $q$ lies in a try of $\alpha$, in a part, its `skip`, or the
 head of the right operand of an infix try whose round consumed nothing. The
 head of a level evaluates the same parts of the grammar as the head of the top
@@ -4930,7 +4929,9 @@ steps*): a step, dropped or kept, of another growth at the position, a unit
 in the body of another leader $T$ whose path down to the read of the seed
 makes its first left call of a leader to $T$ at another binding level than
 that of its growth, and a unit in a growth of the same leader at another
-binding level. Those steps and units are not shown to be excluded.
+binding level. Those steps and units are not shown to be excluded, apart
+from those at another binding level, which do not arise under condition 3,
+where every growth is at no binding level (*Calls in a context of growths*).
 The claims above leave out the links between which the parser leaves or
 starts a growth step at the position, and so do not use this case.
 
@@ -5503,7 +5504,9 @@ $\mathcal{R}$, which stores no result. Let $A'$ be the evaluation of $A$ in
 a step of $G$, inside the evaluation $X'$ of the rule of $X$ that the step
 reaches at $p$ through left calls, and let $\beta'$ lie in $A'$. Let the part
 of the body of that rule that the evaluation of $A$ follows make no left call
-of the cycle, and let the rule be no Operators Rule. Then $A'$ reads at each
+of the cycle. The rule is on the cycle, since the step reaches it at $p$
+through left calls, so its body is no Operators Rule (condition 3). Then $A'$
+reads at each
 place the values of the variables and captures that $A$ reads there. Every
 variable that $A$ reads is read by a rule of the cycle, so no binding of it
 runs, in a body of the cycle, before a call into the cycle that runs before
@@ -5523,8 +5526,10 @@ Operators Rule applies, the calls inside the body carrying their own
 Calls](../language/operators-rule.md#level-restricted-calls)). Without these
 hypotheses $A'$ can branch otherwise than $A$: a capture before $A$ can hold
 a growing result, as `c` does in `r = &(c:L) ({len($c) > 1} s "!" / L)` with
-`L = r "x" / "a"`, and an Operators Rule can be called at another binding
-level in $X'$ than in $X$; those cases are not shown. By the
+`L = r "x" / "a"`, a case that is not shown. An Operators Rule called at
+another binding level in $X'$ than in $X$ does not arise: by condition 3 the
+rule of $X$ is no Operators Rule, and every growth of its cycle is at no
+binding level (*Calls in a context of growths*). By the
 [condition](../runtime/parsing.md#conditions-for-linear-cost), $A$ makes no
 left call of the cycle of $G$ and evaluates its scanning sources only inside
 calls that are memoized at the call and read no variable. A call inside $A'$
@@ -5554,7 +5559,7 @@ entered alternative** when it is such a $\beta'$: it lies in an evaluation
 $A'$, in a step of a growth $G$ that a path that enters the growth again
 starts, of the alternative $A$ that the path leaves out of condition 2, and
 the part of the body of the rule of $A$ before $A$ makes no left call of the
-cycle, and that rule is no Operators Rule. This does not reach an activation that
+cycle. This does not reach an activation that
 the path leads to elsewhere in the steps of $G$, in a part of the bodies of
 the cycle before a left call or after a read of the growing result, nor the
 activations that a dropped step at the position of its growth leads to:
@@ -10269,7 +10274,15 @@ at a level at which it grows at $p$ already, since the left call reads that
 growth, whatever the values of the variables
 ([Growths of Left Recursion](../runtime/parsing.md#growths-of-left-recursion)).
 So the growths at $p$ that enclose one another have distinct pairs of a leader
-and a binding level. In a parse with insertion, the engine also tells apart
+and a binding level. Under condition 3 the binding levels add nothing here: a
+call has a binding level only when it is a level-restricted call, which
+targets a rule whose body is an Operators Rule ([Level-Restricted
+Calls](../language/operators-rule.md#level-restricted-calls)), and
+condition 3 keeps every such rule off the cycles. So every growth of a cycle
+is at no binding level, a left call of the leader of a growth is at its
+level, and the pairs are the leaders alone; the cases of this lemma at
+another binding level, as the left call above that starts a growth of its
+own, do not arise. In a parse with insertion, the engine also tells apart
 the growth of a leader that contains `#missing` called inside a lookahead,
 where insertion is disabled, which has a seed of its own; so a pair occurs
 there at most twice among the growths that enclose one another, and the
@@ -10600,9 +10613,10 @@ included, and the activations. The bounded scans are counted by Lemma 13.
 The claims that take the hypothesis on kept steps, *Growths inside a step*
 and through it *Results that do not include the seed*, *Failures at the
 position of the growth*, *Reuse in a context*, *Suffix copies in every
-parse* and *Growths at many positions*, take it for growths of two leaders,
-or of one leader at two binding levels, that nest at one position: for the
-leaders of a cycle with more than one leader, which reach another leader
+parse* and *Growths at many positions*, take it for growths of two leaders
+that nest at one position, since every growth is at no binding level
+(*Calls in a context of growths*): for the leaders of a cycle with more than
+one leader, which reach another leader
 through a call in the body of another rule and so contain a scanning source.
 For $G$, *Results that do not include the seed*
 holds by part 1 without them, and *Failures at the position of the growth*
@@ -10653,7 +10667,11 @@ claims of this lemma that rest on them hold apart from them:
    the steps of the outer growth whose nested step reaches it, unless those
    steps are a constant number.
 
-The first two bear on every claim that applies *Steps that begin anew*:
+The cases of the first two at another binding level do not arise under
+condition 3, where every growth is at no binding level (*Calls in a context of
+growths*); the
+rest stay open. The first two bear on every claim that applies *Steps that
+begin anew*:
 *Growths inside a step*, which takes the hypothesis on kept steps as a
 premise and uses the claim for a nested growth, and through it *Results
 that do not include the seed*, *Failures at the position of the growth*,
@@ -15079,7 +15097,10 @@ of the links, runs, frames and heads of step 1 is
 needed. Where step 1 speaks of a source, of a scan or of a rule that calls
 no rule, it means a source without records and its rule; where it leaves out
 a parse without records of scan sites, that case stays open, since the
-theorem covers such a parse.
+theorem covers such a parse. Where a step below lists a unit or a growth
+at another binding level, the case does not arise in a grammar that meets
+condition 3, where every growth is at no binding level (*Calls in a context of
+growths*).
 
 1. **Counting the activations of the sources without records in Lemma 4.** The claims of Lemma 4 reduce the scanned
    cost to the activations, show that the successful activations of a source
@@ -15131,8 +15152,8 @@ theorem covers such a parse.
    those of the parse, and Lemma 5 must count those that are counterparts of
    activations of the parse; this is not shown, apart from those of an
    entered alternative (the remark after *Earlier calls in the reference
-   parse*, under its hypotheses: no left call of the cycle before the alternative in
-   its rule, which is no Operators Rule),
+   parse*, under its hypothesis: no left call of the cycle before the
+   alternative in its rule),
    which *Links to heads* and *Activations held by heads* place, as those
    with a reference link, outside the heads, outside cases (a) and (b) of
    the covered keys on the path to the call $z^\circ$ of that claim; those
