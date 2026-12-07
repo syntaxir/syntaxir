@@ -260,7 +260,8 @@ How Go readers reach nodes is Decision 1. The decided form is a value handle.
   A scalar in a field is stored inline and has no range of its own, so the handle reports the holding node's range. A scalar element of a list is different: it is a stored `KindValue` node with its own range, the build
   range or element range of [Value and Range Details](../../../spec/language/actions.md#value-and-range-details), and
   `Elem` returns its handle like any node's. An absent field and a nil field give the zero value. `Fields` yields name
-  and `Node` pairs.
+  and `Node` pairs. A scalar field handle reads as a stored `KindValue` node holding the same scalar: `Kind`
+  is `KindValue`, `Type` and `Rule` are those of such a node, `Len` is 0 and `Text` is empty. (Amended 2026-12-07.)
 - **Why not `any`.** A 16-byte handle in an interface value allocates at every read, so the accessors return `Node`.
   A caller that stores a handle in an interface pays that allocation itself.
 - **Identity.** Handles are equal exactly when they are the same node by the rule of identity. A handle is a valid map
