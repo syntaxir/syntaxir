@@ -2705,7 +2705,11 @@ the parse, as for the [default](#default-limits) of `Compute`; the bound holds
 for both position units. The bound is on the units of Cost as that section
 defines them; a backend that charges other units for the same parse can report
 `Used` above it. The budget is reported with the classification and is
-not applied: it never changes the default of `Compute` or any limit. No other class has a
+not applied: it never changes the default of `Compute` or any limit. A Linear
+grammar has no budget where the derivation cannot bound a count by constants of
+the grammar: an action that builds or reads a value whose size it cannot bound by
+the input that the action reads, a cycle of calls between rules that are not
+memoized, or a count that passes what a counter holds. No other class has a
 budget, because no constant of the grammar bounds its cost.
 
 | Class | Promise |
