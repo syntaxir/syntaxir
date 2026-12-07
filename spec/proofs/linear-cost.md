@@ -1558,9 +1558,13 @@ the selection, to a part that matches longer or as long and declared first, or a
 a prefix or postfix part that matches nothing, the round goes on after the same
 evaluation of the `skip` with the part that wins, from the end of its match, which
 is no earlier than the end of the lost one, or with the `operand` items after a
-prefix part when no part wins. A part that cannot fail after a source and does not
+prefix part when no part wins. The input that the lost part matched is not read
+again: the round goes on from the end of the winner's match, which is at or after
+the end of the lost one. A part that cannot fail after a source and does not
 overrun examines beyond its match only what ends its sources and the tries that
-fail before a source examined input, a constant, so they examine again no more;
+fail before a source examined input, such as the prefix of a failing iteration
+before its sources, which costs a constant by the argument of
+[Lemma 1](#lemma-1-local-cost), so they examine again no more;
 otherwise it examined no input beyond the `skip` and the part of that round, and
 the parser goes on as after a refusal.
 

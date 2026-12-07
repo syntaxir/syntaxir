@@ -2350,9 +2350,11 @@ bound by these conditions, and has to say so.
    after a prefix part that matches nothing, when no other prefix part
    matches, with the `operand` items. What the part examined there again is
    only what its sources examined beyond its own match, a constant unless
-   the part **overruns**: it, or a rule that it calls, has a positive
-   lookahead that contains a scanning source, or a repetition or option whose
-   expression can fail after a scanning source. So `postfix "a" &("b" [a-z]*)`
+   the part **overruns**: the part, directly or through the rules that it
+   calls, transitively, has a positive lookahead that reaches a scanning
+   source, in its expression or through a call (as `&r` does when `r` scans),
+   or a repetition or option whose expression can fail after a scanning
+   source. So `postfix "a" &("b" [a-z]*)`
    overruns, and its lookahead scans the rest of `abab…` again in each round
    that `postfix "ab"` wins, while `postfix "-"* "!"?` does not. Such a unit is
    checked against the continuation that follows a refusal, what follows the

@@ -68,7 +68,8 @@ func (k *classifier) operatorFailure(u *unit, conts []contSpec) (checked []contS
 
 // overruns reports whether n, in itself or in a rule that it calls, can examine input through a
 // scanning source beyond the end of its match by more than a constant, when it cannot fail after a
-// source: a positive lookahead that contains a source, which matches nothing, and a repetition or
+// source: a positive lookahead that reaches a source, in its expression or through a call as &r
+// does when r scans, which matches nothing, and a repetition or
 // an option whose expression can fail after a source, whose last try is undone. Everything else
 // that n evaluates either fails before its sources examined input, ends its match where its
 // sources stopped, or fails n after a source (failsAfterSource).
