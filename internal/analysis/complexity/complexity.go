@@ -411,6 +411,9 @@ type classifier struct {
 	// copying operation that is a scanning source: the action runs where an evaluation of the
 	// body, or of an operand or operator part, ends.
 	actionSource map[string]bool
+	// committingWord is the length of the longest word by which a unit has been found committing
+	// (excludedByWord), c_W of the proof: the derived budget counts it for each growth.
+	committingWord int
 
 	causes, reasons, env []ComplexityCause
 

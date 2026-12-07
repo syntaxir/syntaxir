@@ -161,7 +161,7 @@ func TestLintClassifyBudgetOnlyForLinear(t *testing.T) {
 	}
 	linear := writeFile(t, "l.sxir", "@start\nrule main = (a / \"a\")* $$\nrule a = \"a\" \"c\"\n")
 	out, err = runCLI(t, "", "lint", "-g", linear, "-classify", "-f", "json")
-	if err != nil || !strings.Contains(out, "\"perUnit\": 14") || !strings.Contains(out, "\"fixed\": 16") {
+	if err != nil || !strings.Contains(out, "\"perUnit\": 49") || !strings.Contains(out, "\"fixed\": 51") {
 		t.Errorf("linear json: %q %v", out, err)
 	}
 }
@@ -203,7 +203,7 @@ func TestLintClassify(t *testing.T) {
 	// unknown shows its first reasons and how many more there are, and no finding.
 	linear := writeFile(t, "l.sxir", "@start\nrule main = (a / \"a\")* $$\nrule a = \"a\" \"c\"\n")
 	out, err = runCLI(t, "", "lint", "-g", linear, "-classify")
-	if want := linear + ": the cost from start rule main is linear\n" + linearBudget(14, 16); out != want || err != nil {
+	if want := linear + ": the cost from start rule main is linear\n" + linearBudget(49, 51); out != want || err != nil {
 		t.Errorf("linear: got %q %v, want %q", out, err, want)
 	}
 	// A linear class with variables with finite values shows the bound on K.
