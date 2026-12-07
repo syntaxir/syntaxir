@@ -12294,54 +12294,130 @@ follows, each step being one body evaluation of its leader.
    lookahead state. So for one leader, binding level and combination of the
    values of the variables that it reads, the steps of the outer growths
    number at most $4\hat{n}$ plus their successful growth activations. These
-   are activations of the scanning source at the call that starts the growth,
-   counted as the iterations of a repetition at that place are: at most two
-   direct in one body evaluation at each position beyond the first $c_W$
-   positions of the growth, one in each lookahead state, and at most $c_W$
-   for each growth before them.
-2. A growth of a leader $R$ that a step of a growth of a leader $S$ starts at
-   the position $p$ of that growth takes, by *Growths inside a step*, at most
-   three steps more than the length by which its result passes the end of the
-   seed of the step (the second kind), at most two steps more than the length
-   of one of a constant number of results (the third kind), or the steps of
-   an earlier growth of $R$ in the context again (the first kind). Summed
-   over the steps of a growth of $S$ that takes $t$ steps, consumes $\ell$
-   units and whose growth activations consume $\ell_a \le \ell$ of them, the
-   growths of $R$ of the second kind that the steps keep take at most
-   $3t + \ell_a$ steps, and those of the third kind that they keep lie in at
-   most a constant number of steps of $S$ (*Results that do not include the
-   seed*), at most $\ell + 2$ steps in each; a growth of $R$ whose result a
-   step can throw away is an activation of the scanning source at its call,
-   counted as in part 1. A growth of the first kind that the parse takes
-   again in full is one of the second or the third kind (*Reuse in a
-   context*).
+   are activations of the scanning source at the call that starts the growth.
+   At a position $q$, those whose growth starts at or before $q - c_W$ are at
+   most two direct in one body evaluation, one in each lookahead state, and
+   the first of each form the sequences of *Repeats*, apart from the
+   following, each counted elsewhere:
+   - those whose growth starts after $q - c_W$, at most $c_W$ for each
+     growth;
+   - those of second outer growths, at most those of the first outer growths
+     at $q$ (*Second outer growths*), with the activations that a path that
+     enters the growth again repeats (case 5), which that claim places among
+     the activations of second outer growths, also in the first step of the
+     growth that the path enters;
+   - those that a dropped step at the position of its growth leads to, which
+     *Dropped steps* and *Restarts of growth activations* charge to the
+     activations that the dropped step evaluates at that position;
+   - those for which the second case of *Repeats inside a growth* holds, in
+     one of the constant number of steps that the claims at the position of
+     the growth leave out or at most a constant after that position, at most
+     a constant for each step of the family (*Repeats inside a family*);
+   - those of part 3 of *Growths at many positions*, at most a constant times
+     $K\hat{n}$ apart from the former.
+
+   The activations of the sequences that memoized evaluations own are those
+   of *Activations held by heads*, and the others lie in the family regions
+   of outer growths (*Families of growths* to *Families in every parse*).
+   These counts are those of steps 1 and 4 of the Open Steps and are
+   conditional on their open parts.
+2. Let a growth of a leader $S$ at $p$ take $t$ steps and consume $\ell$
+   units, of which its growth activations consume $\ell_a \le \ell$. Let the
+   values of the variables not change in it and in the growths of other
+   leaders that its steps start at $p$, and let the kept steps of these
+   growths meet the hypothesis of *Steps that begin anew* on kept steps;
+   under condition 5 their reads are plain (*Plain reads*). Outside an
+   Operators Rule, a step of $S$ starts at most $c_5$ growths at $p$ that no
+   other of them nests (*Calls in a context of growths*). Then, apart from
+   parts 1 and 2 of *Open parts of the kept steps*, the growths of a leader
+   $R$ that the steps of $S$ start at $p$ take the following steps:
+   - in the first step of $S$, at most two steps more than the length of
+     their result, at most $c_5(\ell + 2)$ for the growths whose result the
+     step keeps;
+   - in a later step, by *Growths inside a step*, at most three steps more
+     than the length by which the result passes the end of the seed of the
+     step (the second kind), at most two steps more than the length of one of
+     a constant number of results (the third kind), or the steps of an
+     earlier growth of $R$ in the context again (the first kind). The growths
+     of the second kind that the steps keep take at most
+     $3t + \ell_a + 2c_5$ steps: a step whose seed is not empty keeps at most
+     one of them, and the second step of a growth whose first result is empty
+     can keep up to $c_5$, all but the last with an empty result, as two
+     left calls `R R` in sequence can. Those of the third
+     kind that the steps keep lie in at most a constant number of steps of
+     $S$ (*Results that do not include the seed*), at most $c_5(\ell + 2)$
+     steps in each. A growth of the first kind that the parse takes again in
+     full is one of the second or the third kind (*Reuse in a context*);
+   - a growth whose result the step can throw away, in any step, takes at
+     most two steps more than the steps that make its result longer, which
+     are activations of the scanning source at its call in the family region
+     of the outer growth (*Families of growths*), counted with the
+     activations there (*Repeats inside a family* to *Families in every
+     parse*); the two more add at most $2c_5 t$ steps.
+
    The growths nested at $p$ are at most as deep as the cycle has pairs of a
-   leader and a binding level (*Calls in a context of growths*), so the steps
-   at depth $j$ are bounded by applying this to the steps at depth $j - 1$.
-3. In one step, the body of a rule $Q$ of the cycle other than a leader is
-   evaluated at most once for each chain of left calls from the body of the
-   leader of the step to $Q$ through rules other than leaders, outside the
-   growths that the step starts at $p$ (*Calls in a context of growths*). A
-   parse that answers calls in a context evaluates fewer.
+   leader and a binding level, twice as deep in a parse with missing-token
+   insertion, which is outside the classes (*Calls in a context of
+   growths*), so the steps at depth $j$ are bounded by applying this to the
+   steps at depth $j - 1$. Inside the body of an Operators Rule of the
+   cycle, which can make a call at $p$ in more than one of its tries there,
+   *Calls in a context of growths* gives no $c_5$, and neither does this
+   claim; that case and the steps outside the other hypotheses above are open
+   parts of steps 1 and 4 of the Open Steps.
+3. Outside an Operators Rule, in one step, the body of a rule $Q$ of the
+   cycle other than a leader is evaluated at most once for each chain of
+   left calls from the body of the leader of the step to $Q$ through rules
+   other than leaders, outside the growths that the step starts at $p$
+   (*Calls in a context of growths*). A chain is one of call places, not of
+   rules: in `rule S = Q "a" / Q "b" / "x"` with `rule Q = S "c" / "d"`, the
+   two calls of $Q$ are two chains, and a step of $S$ that reaches the second
+   alternative evaluates the body of $Q$ twice at $p$ unless the parse answers
+   the second call. A parse that answers calls in a context evaluates fewer.
+   Missing-token insertion changes only the depth of the nested growths of
+   part 2, not this count, which leaves them out.
 
 *Proof.* Part 1 is part 1 of *Growths at many positions*, with the keys of
-*Families of growths* and the count of *Direct growth activations*. Part 2
-sums the kinds of *Growths inside a step*: a growth of the second kind whose
-result a step keeps passes the end of the seed by at most what that step adds
-to the result of $S$ (condition 5), and those additions are the consumptions
-of the growth activations of $S$, which add up to $\ell_a$, with three steps for
-each of the $t$ steps; a step that keeps a result of the third kind has a
-result that does not include the seed, and the growth of $R$ takes at most two
-steps more than the length of that result, which is at most $\ell$. Part 3 is the tree of *Calls in a context of growths*,
-whose calls at $p$ through rules other than leaders follow such chains, each
-chain shorter than the number of rules. $\square$
+*Families of growths* and the count and the exceptions of *Direct growth
+activations*. In part 2, a growth takes at most two steps more than the
+length of its result, since each step after the first, apart from the last,
+gives a longer result ([Evaluations of
+Rules](../runtime/parsing.md#evaluations-of-rules)),
+and the calls at $p$ that a step makes outside the growths that it starts
+form the tree of *Calls in a context of growths*, of at most $c_5$ nodes, so
+it starts at most $c_5$ growths at $p$ that no other nests. In the first
+step of $S$ the growing result of $S$ is the failure that starts the growth,
+and a growth of $R$ whose result the step
+keeps has a result inside that of the step, at most $\ell$ units long. In a
+later step, the kinds are those of *Growths inside a step*, whose hypotheses
+part 2 states. Two growths that a step starts at $p$, neither nested in the
+other, follow one another in the result of the step when the step keeps
+both, so all but the last have an empty result, and a growth with an empty
+result takes at most two steps. A growth of the second kind includes the
+growing result of $S$, so its result is not empty when the seed is not, and
+then the step keeps at most one; only the second step of a growth whose
+first result is empty has an empty seed. The last one passes the end of the
+seed by at most what its step adds to the result of $S$ (condition 5), and
+those additions are the consumptions of the growth activations of $S$, which
+add up to $\ell_a$, with three steps for each of the $t$ steps. A step that
+keeps a result of the third kind has a result that does not include the
+seed, and each such growth takes at most two steps more than the length of
+its result, which is at most $\ell$. A growth whose result the step can throw
+away is the case of the last paragraph of *Growths inside a step*: its call
+is a scanning source, and the steps that make its result longer are its
+activations; its call is made at $p$ while the growth of $S$ is in progress,
+so they lie in the family region of the outer growth that contains it. Part
+3 is the tree of *Calls in a context of growths*, whose calls at $p$ through
+rules other than leaders follow such chains of call places, each of fewer
+than $|\text{rules}|$ calls, outside an Operators Rule, which that claim
+leaves out. $\square$
 
 For a single leader with no other leader at $p$, part 1 makes the steps at
 one position and lookahead state at most two, plus the successful growth
-activations there: in `rule e = f "q" / e "x" / ""` called as `e e "y"` on
-`xy` repeated, the growth at the `x` takes three steps (the seed `""`, the
-`x`, and the step that does not grow), and the growth at the `y` two, five
-steps for two positions in each lookahead state.
+activations there: with `rule e = f "q" / e "x" / ""` and `rule f = "f"`,
+called as `(e e "y")*` on `xy` repeated, the growth at the `x` takes three
+steps (the seed `""`, the `x`, and the step that does not grow), and the
+growth at the `y` two, five steps for two positions, all in one lookahead
+state, since the parse evaluates no lookahead.
 
 **Second outer growths.** The outer growths of a key are at most two, the
 first in lookahead state $1$ and the second in state $0$. They read no growth
@@ -15469,7 +15545,12 @@ theorem covers such a parse.
    reads, a constant number of combinations. The claims that use these
    bounds, *Results that do not include the seed*, *Failures at the
    position of the growth*, *Suffix copies in every parse* and *Growths at
-   many positions* among them, are conditional on the same parts. It also relates two activations at one position whose innermost
+   many positions* among them, are conditional on the same parts. The bound
+   $c_5$ of *Calls in a context of growths*, and with it the steps of the
+   nested growths in *Steps of the growths of a cycle*, holds outside an
+   Operators Rule: for the body of an Operators Rule of the cycle, which can
+   make a call at the position of the growth in more than one of its tries
+   there, the calls that it makes there are not counted. It also relates two activations at one position whose innermost
    common evaluation is a growth, which the restarts of Lemma 4 leave out, as
    the restarts relate the others, unless the later one lies in a part that a
    step evaluates at the position of the growth without reading a growing
