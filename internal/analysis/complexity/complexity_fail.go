@@ -94,7 +94,9 @@ func (k *classifier) failsAfterSource(n core.Node) bool {
 		// fail after an iteration ran a source even when its expression always succeeds.
 		return k.failsAfterSource(x.Body) || x.Min > 1 && k.containsSource(x.Body) && !k.succeedsOf(x)
 	case *core.Opt:
-		return false
+		// A loose cut in the expression commits the optional expression as it does a repetition:
+		// an expression that fails after passing it fails the option instead of matching nothing.
+		return cutOptionOn && k.looseCutOf(x.Body) && !k.succeedsOf(x.Body) && k.containsSource(x)
 	case *core.Look:
 		if x.Neg {
 			return k.containsSource(x.Body)
@@ -134,6 +136,14 @@ func (k *classifier) failsAfterSource(n core.Node) bool {
 // after its sources (failsAfterSource). It is on by default; the variable is a test hook, whose
 // off setting classified quadratic grammars such as (("a" #cut "b")+ / [ab])* Linear.
 var cutRepeatOn = true
+
+// cutOptionOn counts an optional expression that has a loose cut and can fail as one that fails
+// after its sources (failsAfterSource), as cutRepeatOn does a repetition. It is on by default; the
+// variable is a test hook. No grammar is known whose class depends on it: the unit of the option
+// is checked against what follows a failure that its cut commits, which flags the grammars that
+// it would, such as (("x" ([abx]* #cut "c")?) / [abx])*. It keeps the fact sound for every reader
+// of failsAfterSource without resting on that check.
+var cutOptionOn = true
 
 // unitFailsAfterSource reports whether the unit can fail after a scanning source inside it
 // examined input. Lookaheads are abandoned whether they match or not, and the units of an Operators

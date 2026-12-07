@@ -1635,7 +1635,8 @@ means, directly or through the rules that the part calls, transitively.
 construct that can undo input that a source examined: a choice whose alternative
 fails after a source, a negative lookahead around a source, a `#recover` and a
 `#missing`, a repetition whose element has a `#cut` that commits it and can fail,
-which fails as a whole when a later iteration fails after passing that `#cut`
+which fails as a whole when a later iteration fails after passing that `#cut`, and
+an optional expression that a `#cut` commits alike
 ([Cut](../language/parser-expressions.md#cut)), a call of a rule that can fail
 after a source, and a call of a rule of a cycle, which is a scanning source that
 can fail, growths included

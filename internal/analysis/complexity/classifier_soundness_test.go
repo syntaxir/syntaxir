@@ -650,6 +650,15 @@ rule main = (("a" "b"* #cut "c")+ / [ab])* $$
 	{"cuts", "loose cut in an option after a scan, control", `@start
 rule main = (([a-z]* #cut "!")? / [ab])* $$
 `, ClassPoly, 2, -1},
+	// An optional expression that a cut commits fails as such a repetition does; these grammars
+	// are flagged with or without the rule of failsAfterSource for options (cutOptionOn).
+	{"cuts", "cut that commits an option after a literal, control", `@start
+rule main = (("x" ([abx]* #cut "c")?) / [abx])* $$
+`, ClassPoly, -1, -1},
+	{"cuts", "cut that commits an option in a called rule, control", `@start
+rule main = ("x" R / [abx])* $$
+rule R = ([abx]* #cut "c")?
+`, ClassPoly, -1, -1},
 	{"cuts", "repetition without a cut, control", `@start
 rule main = (("a" "b")+ / [ab])* $$
 `, ClassLinear, -1, -1},
@@ -771,6 +780,8 @@ func setSoundnessHooks(hook string, on bool) {
 		operandValuesOn = on
 	case "cutRepeat":
 		cutRepeatOn = on
+	case "cutOption":
+		cutOptionOn = on
 	case "leadingPass+leaderSource":
 		leadingPassOn, leaderSourceOn = on, on
 	default:

@@ -2318,7 +2318,10 @@ bound by these conditions, and has to say so.
    iteration of a repetition that contains it, or that is it, whose element has
    a `#cut` that commits the repetition and can fail, since an iteration that
    fails after passing that `#cut` fails the repetition instead of ending it
-   ([Cut](../language/parser-expressions.md#cut)), as in `("a" #cut "b")+`, or a
+   ([Cut](../language/parser-expressions.md#cut)), as in `("a" #cut "b")+`, an
+   optional expression that contains it and whose expression has a `#cut` that
+   commits the option and can fail, which then fails instead of matching
+   nothing, as in `([ab]* #cut "c")?`, or a
    negative lookahead around it, in the unit or in the body of a rule that it
    calls. A source that is a copying operation in a predicate can make the
    predicate itself fail. A unit that

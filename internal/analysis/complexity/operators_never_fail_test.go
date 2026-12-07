@@ -356,16 +356,22 @@ rule E = #operators {
 }
 
 // TestOperatorsEmptyPrefixChecked pins that the operand items after a prefix part that matches
-// nothing need no check of the part's unit: the lookahead through which the part overruns is
-// checked against what follows it in the part and then the part's right operand, which parses the
-// same operand items at the same position, and is not committing against them.
+// nothing need no check of the part's unit: the lookahead, option or repetition through which the
+// part overruns, in the part or in a rule that it calls, is checked against what follows it in the
+// part and then the part's right operand, which parses the same operand items at the same
+// position, and is not committing against them.
 func TestOperatorsEmptyPrefixChecked(t *testing.T) {
-	const src = `@start
-rule main = e $$
-rule e = #operators { operand "x"; level { infix left ""; prefix &("b" [a-z]*) } }
-`
-	if got := classOf(t, src); got == complexity.ClassLinear {
-		t.Errorf("classified linear")
+	for _, c := range []struct{ name, part, rules string }{
+		{"lookahead", `&("b" [a-z]*)`, ""},
+		{"option", `("b" [a-z]* "!")?`, ""},
+		{"repetition", `("b" [a-z]* "!")*`, ""},
+		{"called rule", `R`, "rule R = (\"b\" [a-z]* \"!\")?\n"},
+	} {
+		src := "@start\nrule main = e $$\nrule e = #operators { operand \"x\"; level { infix left \"\"; prefix " +
+			c.part + " } }\n" + c.rules
+		if got := classOf(t, src); got == complexity.ClassLinear {
+			t.Errorf("%s: classified linear", c.name)
+		}
 	}
 }
 
