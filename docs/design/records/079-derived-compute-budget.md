@@ -63,7 +63,9 @@ one-character input. The second term, 2, is the two events that no position carr
 and the final syntax error of a failed parse (the first and the eighth rows of the table of record 076).
 
 `B(r)` is the events of one evaluation of the body of `r` at one position, each part counted as often as one
-evaluation of the body evaluates it there (its multiplicity, below):
+evaluation of the body evaluates it there (its multiplicity, below). The parts are those of the rule bodies of the
+grammar, not of the cost view on which the classification decides: the laws of the view keep what a parse matches, not
+the units it counts.
 
 | Part of the body | Events |
 | --- | --- |
@@ -71,11 +73,12 @@ evaluation of the body evaluates it there (its multiplicity, below):
 | A literal | its length in bytes, and 1 for the syntax error that a failed match can build; the empty literal, which always matches, 0 |
 | A character, a class or `.` | 4, and 1 for the error; a run of classes counts this for each class |
 | A capture | 0: the values that the parse builds are free |
-| A predicate, an inline action, the action of a line of an Operators Rule | 1 |
+| A predicate, an inline action, the action of a line of an Operators Rule | the units of the values that it builds and of its operations on values ([Values of Actions](#values-of-actions)) |
+| A repetition that is a run site | 1 for each variable of its key, and 1 more for each variable for each iteration of its body when its element binds a variable of the key; and 1 for each iteration of its body, for the suffix copies |
 | A recovery | 2: the syntax error that it builds, and the same error as one of the `P` errors that Lemma 14 charges once more at a take. Its skip expression is part of the body and counts as any other part |
 | In a grammar with a recovery: a call | 1 more, for the list of recovered errors that the call may record when it reuses a result (the `A` of Lemma 14) |
 | In a grammar with a recovery: the body of a rule | 1 more for the take at the store that ends its evaluation, and for an Operators Rule 1 more for each evaluation of each line (the `S` of Lemma 14) |
-| The action of the rule | 1, once |
+| The action of the rule | the units of its values, once |
 
 The multiplicity of a part is 1 outside every scanning source. The body of a repetition other than an option counts 2
 times its repetition, for the iterations of one activation cover each position at most twice; nested repetitions
@@ -105,6 +108,44 @@ binding levels at which a place calls `r` (the start rule is called at none, whi
 
 A cycle of calls between rules that are not memoized, which the proof excludes, leaves the bound absent.
 
+The iterations of a run site are counted as the parse without records evaluates them: the classification does not
+count on the records of run sites, so these iterations include those that a walk takes from a record, of which a
+suffix copy copies at most one element each. A classification that counts on the records leaves the bound absent, for a
+walk can then copy a suffix of any length for each iteration that it evaluates.
+
+### Values of Actions
+
+An action, a predicate or a binding counts the units of its values ([Compute
+Units](../../../spec/runtime/parsing.md#compute-units)): 1 for each element of a list and each byte of a string that an
+operation builds (a tuple and a list of `k` expressions count `k`, `concat` the elements of its result, `+` on strings
+the bytes of its result), 1 for each element that `map`, `filter`, `foldl` and `foldr` visit, the bytes of the shorter
+operand of a comparison of strings, the bytes of a string whose `len` is taken, and in a grammar with `#stream` the length
+of the result of each `text`. Structs, conversions, casts, members, arithmetic, literals, captures and `text` outside a
+stream count nothing.
+
+The derivation gives each value a size and each operation a cost of the form `c + sum over d of a_d * rho_d`. By Lemma
+6, `rho` of an evaluation of an operation is one more than its read input (the own spans of the evaluations that it
+reads) plus the iterations of their repetitions; `rho_d` is `rho` over the evaluations that a chain of at most `d`
+calls on the recursion of the rule reaches, so `rho_0` is that of the evaluation itself. A capture of a match has the
+span of the match as its bytes; a capture of a repetition has `rho_0` elements, and the sizes of its elements add up to
+`c * rho_0 + sum over d of a_d * (rho_0 + rho_d)`; a call off the recursion of the rule has the sizes of the value of
+the callee in `rho_0`, and a call on it shifts them one level deeper. A lambda passed to `map`, `filter`, `foldl` or
+`foldr` is analysed once with its parameters as symbols, and its cost is summed over the elements; a `foldl` or `foldr`
+whose step reads the size of its accumulator, other than by keeping it as a part of its result, has no bound. A size
+that is not a constant is unbounded for a capture inside a positive lookahead, whose input the parse examines again,
+and for a capture that an action reads from inside a repetition that does not enclose the capture, which reads the
+same capture at each iteration.
+
+An operation is a scanning source over its read input, so it counts as the body of a repetition at its place: one
+evaluation of an operation of cost `c + sum over d of a_d * rho_d` counts
+
+`c + sum over d of a_d * (1 + (d + 1) * budgetCover)`
+
+times the multiplicity of its place and `E` of its rule, where the `1` is the `+ 1` of `rho` and each of the `d + 1`
+evaluations that read the same input counts it `budgetCover` times. An operation whose cost reads a size with no bound,
+a variable that is not a capture or a parameter, or a construct the analysis does not know leaves the bound absent:
+the derivation fails closed.
+
 Every constant comes from a lemma of [the proof](../../../spec/proofs/linear-cost.md) and is to be confirmed by it:
 
 | Constant | Value | Lemma |
@@ -115,7 +156,8 @@ Every constant comes from a lemma of [the proof](../../../spec/proofs/linear-cos
 | Growths of a cycle | 2 for each binding level, with a step for each rule of the cycle, plus one | Lemma 5 |
 | Evaluations of a rule that is not memoized | the evaluations of the places that call it, the activations of the scanning sources of the caller that enclose a place included | Lemma 10 |
 | The memo key | 1 per variable, a constant for a grammar with no string variable | Lemma 2 and record 076 |
-| A value that an action builds | at most linear in the spans of the captures it reads, counted 1 per action | Lemma 6 |
+| A value that an action builds | `rho` of each evaluation, weighed `1 + (d + 1) * budgetCover` at depth `d` (Values of Actions) | Lemma 6 |
+| Iterations of a run site | `budgetCover` per evaluation of the repetition, as without records, each copied at most once | Lemma 9 and the records condition |
 | The width of a class | 4 | the UTF-8 encoding |
 | Units of the recovered errors | at most `P + A + S`: the errors built, the lists recorded and the takes | Lemma 14 |
 
@@ -128,7 +170,7 @@ that passes what a counter holds makes the bound absent, not wrong.
 
 `sxir lint -classify` prints a line `budget: at most c * n + k compute units for an input of n position units`, and its
 JSON output has a member `budget` with `perUnit` and `fixed`. `lint.Classification.Budget` carries the same two numbers.
-All three are absent for a class other than Linear. They state that the bound is derived and is not the default.
+All three are absent for a class other than Linear and for a Linear grammar whose bound the derivation cannot give. They state that the bound is derived and is not the default.
 
 ### The Default
 
@@ -170,6 +212,12 @@ The measured soundness of the bound (below) stays as a test after the switch.
 
 - The derivation has unit tests for each part of the table, with the memo key term checked against a grammar with and
   without a variable.
+- Each term of the derivation has a switch that leaves it out, and a test that fails without it. For the variants of a
+  memoized rule, the caller cover of a rule that is not memoized, the values of actions and the texts of a stream, a
+  grammar's parses count more units on every backend of the engine than the derivation without the term allows, and
+  stay within the bound with it. The engine evaluates the parts of an Operators Rule and copies the suffixes of run
+  sites fewer times than the bound allows, so for those two terms the test checks that the term raises the bound and
+  that the parses stay within it.
 - The bound is at least the measured units of the Linear grammars of the logical-unit corpus on generated Go, in the
   units of record 076 (the benchmark package's soundness test): valid, truncated and damaged inputs, at several sizes, in both
   position units, for `Parse` and `ParseValue`. XML (unknown), chain (polynomial) and keyed (linear-env) have no budget.
@@ -179,11 +227,11 @@ The measured soundness of the bound (below) stays as a test after the switch.
 
   | Grammar | Bound | Inputs | Largest measured / bound |
   | --- | --- | --- | --- |
-  | JSON | `1803 * n + 1805` | 68 | 0.007 |
+  | JSON | `2006 * n + 2008` | 68 | 0.006 |
   | policy | `102 * n + 104` | 5 | 0.029 |
-  | recover | `343 * n + 345` | 53 | 0.023 |
+  | recover | `355 * n + 357` | 53 | 0.022 |
 
-  The bound is 34 to 143 times the largest count. A bound with half the constants still holds on this corpus, so the
+  The bound is 34 to about 170 times the largest count. A bound with half the constants still holds on this corpus, so the
   mutant divides them by 256 and must be exceeded by some parse of each grammar; this also fails a derivation that grows
   looser than that.
 - The lint package's test of missing-token insertion classifies the grammar above as Linear, checks that the units

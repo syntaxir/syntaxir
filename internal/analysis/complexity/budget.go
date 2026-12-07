@@ -84,6 +84,10 @@ const (
 	// attempt of an Operators Rule (the S of P + A + S in Lemma 14). A line of an Operators Rule
 	// stores at each of its attempts, so each evaluation of a line counts one more.
 	budgetRecoverTake = 1
+	// budgetRunSuffixCopy is the units of the suffix copy of a walk of a run site for each iteration
+	// that the walk takes from a record: one for each element copied (Compute Units in
+	// spec/runtime/parsing.md).
+	budgetRunSuffixCopy = 1
 )
 
 // The evaluations of the parts of an Operators Rule in one evaluation of its body at one position
@@ -126,16 +130,23 @@ func lineEvals(o *core.OperatorsRule, l *core.OpLine) (body, action uint64) {
 }
 
 // The switches of the derivation, each on by default. Each variable is a test hook, whose off
-// setting is the derivation that left the count out and so was below the units of a parse:
+// setting is the derivation that leaves the count out:
 // budgetOperatorActivationsOn counts the parts of an Operators Rule for each activation of its
 // operators (lineEvals) and off once for each evaluation of the body; budgetVariantsOn counts the
 // evaluations of a memoized rule for each variant and binding level (Lemma 3) and off two in all;
 // budgetCallerCoverOn counts a place that calls a rule that is not memoized as often as the body
-// of the caller evaluates it, its scanning sources included (Lemma 10), and off once.
+// of the caller evaluates it, its scanning sources included (Lemma 10), and off once;
+// budgetValuesOn counts the units of the values that actions build by their sizes
+// (budget_values.go), and off 1 for each evaluation of an action; budgetRunSitesOn counts the keys
+// and the suffix copies of the walks of run sites, and off nothing for them; budgetStreamTextOn
+// counts a text in a grammar with #stream by the length of its result, and off nothing.
 var (
 	budgetOperatorActivationsOn = true
 	budgetVariantsOn            = true
 	budgetCallerCoverOn         = true
+	budgetValuesOn              = true
+	budgetRunSitesOn            = true
+	budgetStreamTextOn          = true
 )
 
 // sat is arithmetic on counts that saturates at the largest count and records that it did: a count
@@ -163,8 +174,8 @@ func (s *sat) mul(a, b uint64) uint64 {
 // outside the scanning sources, and the cover of Lemma 4 inside them). The parts of a repetition
 // other than an option count budgetCover times those of the repetition, and the lines of an
 // Operators Rule as lineEvals gives. action is called for each action expression that the body
-// evaluates, of a predicate, a binding or a line, with its multiplicity and the node that holds it,
-// the Operators Rule for a line.
+// evaluates, of a predicate, a binding or a line, with its multiplicity and its place: the predicate
+// or binding, or the body of the line.
 func budgetWalk(s *sat, n core.Node, f uint64, visit func(core.Node, uint64), action func(core.ActionExpr, core.Node, uint64)) {
 	if n == nil {
 		return
@@ -176,7 +187,7 @@ func budgetWalk(s *sat, n core.Node, f uint64, visit func(core.Node, uint64), ac
 			body, act := lineEvals(x, l)
 			budgetWalk(s, l.Body, s.mul(f, body), visit, action)
 			if l.Action != nil {
-				action(l.Action, x, s.mul(f, act))
+				action(l.Action, l.Body, s.mul(f, act))
 			}
 		}
 		return
@@ -199,7 +210,9 @@ func budgetWalk(s *sat, n core.Node, f uint64, visit func(core.Node, uint64), ac
 // derived: for a grammar that is not of the class Linear (the other classes depend on what no
 // constant of the grammar gives), or when a count passes what a counter holds.
 func (k *classifier) deriveBudget(c *Complexity) *Budget {
-	if c.Class != ClassLinear {
+	// The counts below are those of a parse without the records of run sites; they bound the parse
+	// with records only while the classification does not count on the records.
+	if c.Class != ClassLinear || runSitesOn {
 		return nil
 	}
 	var s sat
@@ -215,8 +228,9 @@ func (k *classifier) deriveBudget(c *Complexity) *Budget {
 	// levels gives the binding levels at which each rule is called, the start rule at none.
 	sites := map[string]map[string]uint64{}
 	levels := map[string]map[int]bool{k.start: {0: true}}
-	for _, r := range k.rules {
-		if !k.reach[r.Name] {
+	rules := k.facts.source.Module.Rules
+	for _, r := range rules {
+		if r == nil || !k.reach[r.Name] {
 			continue
 		}
 		budgetWalk(&s, r.Body, 1, func(n core.Node, f uint64) {
@@ -224,7 +238,7 @@ func (k *classifier) deriveBudget(c *Complexity) *Budget {
 			if !ok {
 				return
 			}
-			callee := k.rules[call.Rule].Name
+			callee := rules[call.Rule].Name
 			if sites[callee] == nil {
 				sites[callee] = map[string]uint64{}
 			}
@@ -281,15 +295,18 @@ func (k *classifier) deriveBudget(c *Complexity) *Budget {
 	}
 	recovers := k.hasRecover()
 	var total uint64
-	for _, r := range k.rules {
-		if !k.reach[r.Name] {
+	bounded := true
+	for _, r := range rules {
+		if r == nil || !k.reach[r.Name] {
 			continue
 		}
-		total = s.add(total, s.mul(evalsOf(r.Name, map[string]bool{}), k.bodyEvents(&s, r, recovers)))
+		events, ok := k.bodyEvents(&s, r, recovers)
+		bounded = bounded && ok
+		total = s.add(total, s.mul(evalsOf(r.Name, map[string]bool{}), events))
 	}
 	per := s.mul(total, uint64(max(c.Combinations, 1)))
 	fixed := s.add(per, budgetEntry)
-	if s.over || unmemoizedCycle {
+	if s.over || unmemoizedCycle || !bounded {
 		return nil
 	}
 	return &Budget{PerUnit: per, Fixed: fixed, Combinations: max(c.Combinations, 1)}
@@ -300,11 +317,12 @@ func (k *classifier) deriveBudget(c *Complexity) *Budget {
 // no #stream in its body and is on no left-recursion cycle (Evaluations of Rules in
 // spec/runtime/parsing.md), and one otherwise.
 func (k *classifier) variants(name string) uint64 {
-	if k.ruleAction(name) != nil || k.an.Cyclic[name] || isOperators(k.ruleBody(name)) {
+	body := k.facts.source.Module.Rules[k.ruleIDs[name]].Body
+	if k.ruleAction(name) != nil || k.an.Cyclic[name] || isOperators(body) {
 		return 1
 	}
 	stream := false
-	core.Walk(k.ruleBody(name), func(n core.Node) {
+	core.Walk(body, func(n core.Node) {
 		if _, ok := n.(*core.Stream); ok {
 			stream = true
 		}
@@ -319,8 +337,8 @@ func (k *classifier) variants(name string) uint64 {
 // a parse record errors, so only then do the takes of recovered errors (Lemma 14) add units.
 func (k *classifier) hasRecover() bool {
 	found := false
-	for _, r := range k.rules {
-		if k.reach[r.Name] {
+	for _, r := range k.facts.source.Module.Rules {
+		if r != nil && k.reach[r.Name] {
 			core.Walk(r.Body, func(n core.Node) {
 				if _, ok := n.(*core.Recover); ok {
 					found = true
@@ -334,16 +352,21 @@ func (k *classifier) hasRecover() bool {
 // bodyEvents returns the events of one evaluation of the body of r at one position, as the
 // units of record 076 count them, each times its multiplicity (budgetWalk): a call and the key of
 // a call that the memo answers, the advance of a terminal, a syntax error that a terminal or a
-// recovery can build, and the units of the values that the actions, predicates and bindings build
-// and of the operations on values that they make. With recovers, the entries of recovered errors
-// that the calls and the stores take count too (budgetRecoverList, budgetRecoverTake).
-func (k *classifier) bodyEvents(s *sat, r *core.Rule, recovers bool) uint64 {
+// recovery can build, the key and the suffix copies of the walks of a run site, and the units of the
+// values that the actions, predicates and bindings build and of the operations on values that they
+// make (budget_values.go). With recovers, the entries of recovered errors that the calls and the
+// stores take count too (budgetRecoverList, budgetRecoverTake). It returns false when an action has
+// no bound.
+func (k *classifier) bodyEvents(s *sat, r *core.Rule, recovers bool) (uint64, bool) {
 	var total uint64
+	bounded := true
 	addTimes := func(units, f uint64) { total = s.add(total, s.mul(units, f)) }
+	rules := k.facts.source.Module.Rules
+	sites := k.compilerSites()
 	visit := func(n core.Node, f uint64) {
 		switch x := n.(type) {
 		case *core.Call:
-			name := k.rules[x.Rule].Name
+			name := rules[x.Rule].Name
 			units := uint64(1)
 			if k.memoWithoutInsertion[name] {
 				units += uint64(len(k.vars[name]))
@@ -373,6 +396,24 @@ func (k *classifier) bodyEvents(s *sat, r *core.Rule, recovers bool) uint64 {
 			addTimes(units, f)
 		case *core.ClassRun:
 			addTimes(s.mul(uint64(len(x.Classes)), budgetClassWidth+1), f)
+		case *core.Repeat:
+			if site := sites.Run[x]; site != 0 && budgetRunSitesOn {
+				iterations := s.mul(f, budgetCover)
+				// A walk counts its key once when it starts, or at each lookup when its element binds
+				// a variable of the key: at most once more for each iteration. The Linear class has no
+				// string variable, so a key counts 1 for each variable.
+				if key, ok := sites.RunKeys[site]; ok && len(key.Vars) > 0 {
+					addTimes(uint64(len(key.Vars)), f)
+					if len(key.Bind) > 0 {
+						addTimes(uint64(len(key.Vars)), iterations)
+					}
+				}
+				// A walk that takes a record copies the recorded suffix, at most one element for each
+				// iteration that it takes from the record instead of evaluating it. The classification
+				// does not count on the records (runSitesOn), so the iterations counted here are
+				// those of the parse without records, which include the ones a copy replaces.
+				addTimes(budgetRunSuffixCopy, iterations)
+			}
 		case *core.OperatorsRule:
 			if recovers {
 				for _, l := range x.Lines() {
@@ -382,17 +423,22 @@ func (k *classifier) bodyEvents(s *sat, r *core.Rule, recovers bool) uint64 {
 			}
 		}
 	}
-	budgetWalk(s, r.Body, 1, visit, func(t core.ActionExpr, _ core.Node, f uint64) {
-		addTimes(k.actionUnits(t), f)
-	})
-	if a := k.ruleAction(r.Name); a != nil {
-		addTimes(k.actionUnits(a), 1)
+	action := func(t core.ActionExpr, place core.Node, f uint64) {
+		units, ok := k.actionCost(t, r, place)
+		if !ok && budgetValuesOn {
+			bounded = false
+		}
+		if !budgetValuesOn {
+			units = 1
+		}
+		addTimes(units, f)
+	}
+	budgetWalk(s, r.Body, 1, visit, action)
+	if a := r.Finish.Action; r.Finish.Kind == core.FinishAction && a != nil {
+		action(a, r.Body, 1)
 	}
 	if recovers {
 		addTimes(budgetRecoverTake, 1)
 	}
-	return total
+	return total, bounded
 }
-
-// actionUnits returns the units of one evaluation of the action expression t.
-func (k *classifier) actionUnits(core.ActionExpr) uint64 { return 1 }

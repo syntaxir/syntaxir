@@ -24,3 +24,27 @@ func SetBudgetCallerCover(on bool) func() {
 	budgetCallerCoverOn = on
 	return func() { budgetCallerCoverOn = true }
 }
+
+// SetBudgetValues sets whether the derived budget counts the values that actions build by their
+// sizes (budgetValuesOn), and returns a function that restores the default. The off setting is
+// the mutant that counted 1 for each evaluation of an action.
+func SetBudgetValues(on bool) func() {
+	budgetValuesOn = on
+	return func() { budgetValuesOn = true }
+}
+
+// SetBudgetRunSites sets whether the derived budget counts the keys and the suffix copies of the
+// walks of run sites (budgetRunSitesOn), and returns a function that restores the default. The
+// off setting is the mutant that counted nothing for them.
+func SetBudgetRunSites(on bool) func() {
+	budgetRunSitesOn = on
+	return func() { budgetRunSitesOn = true }
+}
+
+// SetBudgetStreamText sets whether the derived budget counts a text in a grammar with #stream by
+// the length of its result (budgetStreamTextOn), and returns a function that restores the
+// default. The off setting is the mutant that counted texts as free, as outside a stream.
+func SetBudgetStreamText(on bool) func() {
+	budgetStreamTextOn = on
+	return func() { budgetStreamTextOn = true }
+}
