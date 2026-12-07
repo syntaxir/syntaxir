@@ -142,23 +142,23 @@ Its slow path also observes cancellation and, with a finite memory cap, checks m
 size of its element type. They are counted when the storage is taken into use, and returned when the parser releases
 storage at a point it controls:
 
-- *Counted*: every chunk a slab or arena takes into use for the parse (nodes, child lists, field lists, the capture
-  frames of generated Go, memo entries, typed values and `tarena` chunks), allocations that bypass a slab (lists longer than a quarter of
-  a chunk), the memo slot array, first-call bit sets and the hash indexes of long memo chains, the decoded input in
-  `CodePoints` (rune array and offset table) and the line table, the strings that actions concatenate and the text
-  copied out of the input, the working stacks (`KidStack`, the trail, the expectation arena, the engine's capture-frame
-  stack, the iterative VM's call stack) by their capacity, a stream's buffers, the records of left recursion and context memoization (growths,
+- *Counted*: every chunk a slab or arena takes into use for the parse (nodes, child lists, field lists, memo entries,
+  typed values and `tarena` chunks), allocations that bypass a slab (lists longer than a quarter of a chunk), the memo
+  slot array, first-call bit sets and the hash indexes of long memo chains, the decoded input in `CodePoints` (rune
+  array and offset table) and the line table, the strings that actions concatenate and the text copied out of the
+  input, the working stacks (`KidStack`, the trail, the expectation arena, the capture-frame stacks of the engine and
+  of generated Go, the iterative VM's call stack) by their capacity, a stream's buffers, the records of left recursion and context memoization (growths,
   dependency frames, lookahead records, seed reads, context tables), the skip-run tables, the missing-token state,
   the variable environments a rebind copies, the syntax errors the parse builds, and a Document parse's maps of moved
   nodes and shifts. A map counts the size of its keys and values.
 
   *Amendment (2026-12-04, owner decision):* the engine keeps capture frames on one stack per parse, to which each
   call gives back the frames it took when it ends, so they are a working stack counted by its capacity, not chunks
-  taken anew; the frames it reuses are counted once. Generated Go keeps its capture scratch and its count.
+  taken anew; the frames it reuses are counted once. The next amendment moves generated Go onto such a stack too.
 
   *Amendment (2026-12-05, owner decision):* generated Go Node parsers and recognizers keep their capture frames on
   such a stack too, counted by its capacity from its chunks, in place of the count of the frames, the slot chunk index
-  and the large frames that the state-derived counts below describe.
+  and the large frames that the state-derived counts used to describe.
 - *Returned*: a stream's commit, for the storage it no longer holds: the variable environments of the elements it
   delivered, the memo slots it prunes, and, with a diagnostic limit, the recovered errors it hands to the diagnostic
   tail. The nodes, lists, copied text and concatenated strings of the delivered elements are returned when the memo
@@ -428,12 +428,11 @@ when the limit is checked, and costs nothing between checks:
 
 - memo entry chunks, from the chunk index that `memoTable.alloc` keeps (`used` × 256 × 128 bytes), and the engine's
   node chunks, from `NodeChunks`, and first-call bit set, from its length;
-- the capture scratch of generated Go, from its frame count, slot chunk index and large frames;
 - the typed arenas (`tarena`), from their chunk index, offset and an element count of large allocations, and the
   typed-value chunks (`Chunk[T]`), from an element count that the generated `tslabs` sums in `MemoryBytes`;
 - the decoded input and a stream's buffers by their length, and the working stacks (`KidStack`, the trail, the
-  expectation stacks and arena, the engine's capture-frame stack, the left-recursion and lookahead records, the line
-  table, the iterative VM's call stack) by their capacity;
+  expectation stacks and arena, the capture-frame stacks of the engine and of generated Go, the left-recursion and
+  lookahead records, the line table, the iterative VM's call stack) by their capacity;
 - the context-memo working state (dependency frames, dependencies, lookahead records, the observation guard, the
   seed-read log, the kept seed results and the list of context tables) by capacity, and the context tables by their
   counters;
