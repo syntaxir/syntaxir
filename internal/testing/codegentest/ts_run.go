@@ -720,7 +720,7 @@ func TSOutputsWithin(t *testing.T, node string, cases []Case, bundles [][]byte, 
 	elapsed := cmd.Elapsed()
 	stopped := runErr != nil && ChildStoppedAtBound(cmd.Context())
 	if runErr != nil && !stopped {
-		if cmd.Context().Err() != nil {
+		if ctx.Err() != nil {
 			t.Fatalf("node: stopped by the test's deadline, not at its bound (%v); raise -timeout\n%s", limit, runOut)
 		}
 		t.Fatalf("node: %v\n%s", runErr, runOut)

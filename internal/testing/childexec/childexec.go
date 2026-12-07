@@ -73,15 +73,21 @@ func plan(getenv func(string) string) (int, string) {
 	return runtime.GOMAXPROCS(0), "GOMAXPROCS, with no memory guard"
 }
 
-// acquire takes a slot, and prints the number of slots once in a verbose run.
-func acquire() {
+// acquire takes a slot, waiting until one is free or ctx ends, and prints the number of slots once in a
+// verbose run. It returns the error of ctx, and takes no slot, when ctx ends first.
+func acquire(ctx context.Context) error {
 	n, why := Slots()
 	shown.Do(func() {
 		if testing.Testing() && testing.Verbose() {
-			fmt.Printf("childexec: at most %d go, node or tsc children at once (%s)\n", n, why)
+			fmt.Printf("childexec: at most %d children at once (%s)\n", n, why)
 		}
 	})
-	slots <- struct{}{}
+	select {
+	case slots <- struct{}{}:
+		return nil
+	case <-ctx.Done():
+		return context.Cause(ctx)
+	}
 }
 
 func releaseSlot() { <-slots }
@@ -99,18 +105,20 @@ type Cmd struct {
 	ctx    context.Context
 	cancel context.CancelCauseFunc
 	timer  *time.Timer
+	// wait is the context of the wait for a slot: that of CommandContext or CommandWithin, or none.
+	wait context.Context
 	// began and ended are when the child took its slot and when it gave it back (Elapsed).
 	began, ended time.Time
 }
 
 // Command returns the child that runs name with args, as exec.Command does.
 func Command(name string, args ...string) *Cmd {
-	return &Cmd{Cmd: exec.Command(name, args...)}
+	return &Cmd{Cmd: exec.Command(name, args...), wait: context.Background()}
 }
 
 // CommandContext returns the child that runs name with args under ctx, as exec.CommandContext does.
 func CommandContext(ctx context.Context, name string, args ...string) *Cmd {
-	return &Cmd{Cmd: exec.CommandContext(ctx, name, args...)}
+	return &Cmd{Cmd: exec.CommandContext(ctx, name, args...), wait: ctx}
 }
 
 // CommandWithin returns the child that runs name with args under ctx, as CommandContext does, and that
@@ -118,7 +126,7 @@ func CommandContext(ctx context.Context, name string, args ...string) *Cmd {
 // not count against limit, so a bound measures the child's own run, as does Elapsed.
 func CommandWithin(ctx context.Context, limit time.Duration, cause error, name string, args ...string) *Cmd {
 	inner, cancel := context.WithCancelCause(ctx)
-	return &Cmd{Cmd: exec.CommandContext(inner, name, args...), limit: limit, cause: cause, ctx: inner, cancel: cancel}
+	return &Cmd{Cmd: exec.CommandContext(inner, name, args...), limit: limit, cause: cause, ctx: inner, cancel: cancel, wait: ctx}
 }
 
 // Context returns the context of a child of CommandWithin: it ends with the cause of CommandWithin when
@@ -129,20 +137,28 @@ func (c *Cmd) Context() context.Context { return c.ctx }
 // wait for the slot.
 func (c *Cmd) Elapsed() time.Duration { return c.ended.Sub(c.began) }
 
-// begin takes a slot for the child and starts its bound.
-func (c *Cmd) begin() {
-	acquire()
+// begin takes a slot for the child and starts its bound. It fails, taking no slot, when the child's
+// context ends during the wait.
+func (c *Cmd) begin() error {
+	if err := acquire(c.wait); err != nil {
+		return err
+	}
 	c.began = time.Now()
 	if c.limit > 0 {
 		c.timer = time.AfterFunc(c.limit, func() { c.cancel(c.cause) })
 	}
+	return nil
 }
 
-// finish stops the child's bound and gives back its slot.
+// finish stops the child's bound, releases the context of CommandWithin (whose cause stays that of the
+// bound if the bound ended it) and gives back its slot.
 func (c *Cmd) finish() {
 	c.ended = time.Now()
 	if c.timer != nil {
 		c.timer.Stop()
+	}
+	if c.cancel != nil {
+		c.cancel(nil)
 	}
 	releaseSlot()
 }
@@ -156,7 +172,7 @@ func Worker(name string, args ...string) *Cmd {
 
 // Acquire takes a slot for a job of a Worker, and returns the function that gives it back.
 func Acquire() (release func()) {
-	acquire()
+	acquire(context.Background())
 	return sync.OnceFunc(releaseSlot)
 }
 
@@ -201,7 +217,9 @@ func (c *Cmd) Run() error {
 // Output runs the child and returns its standard output, holding a slot, as exec.Cmd.Output does.
 func (c *Cmd) Output() ([]byte, error) {
 	c.prepare()
-	c.begin()
+	if err := c.begin(); err != nil {
+		return nil, err
+	}
 	defer c.finish()
 	return c.Cmd.Output()
 }
@@ -210,7 +228,9 @@ func (c *Cmd) Output() ([]byte, error) {
 // exec.Cmd.CombinedOutput does.
 func (c *Cmd) CombinedOutput() ([]byte, error) {
 	c.prepare()
-	c.begin()
+	if err := c.begin(); err != nil {
+		return nil, err
+	}
 	defer c.finish()
 	return c.Cmd.CombinedOutput()
 }
@@ -222,7 +242,9 @@ func (c *Cmd) Start() error {
 	if c.worker {
 		return c.Cmd.Start()
 	}
-	c.begin()
+	if err := c.begin(); err != nil {
+		return err
+	}
 	if err := c.Cmd.Start(); err != nil {
 		c.finish()
 		return err

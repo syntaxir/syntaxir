@@ -167,3 +167,39 @@ func TestBoundStartsWithTheSlot(t *testing.T) {
 		t.Errorf("a child stopped at its bound ran %v", e)
 	}
 }
+
+// TestWaitEndsWithTheContext checks that a child whose context ends while it waits for a slot fails with
+// the context's cause, without a slot and without running.
+func TestWaitEndsWithTheContext(t *testing.T) {
+	n, _ := Slots()
+	var held []func()
+	for range n {
+		held = append(held, Acquire())
+	}
+	defer func() {
+		for _, release := range held {
+			release()
+		}
+	}()
+	errGone := errors.New("the test gave up")
+	ctx, cancel := context.WithTimeoutCause(context.Background(), 100*time.Millisecond, errGone)
+	defer cancel()
+	marker := t.TempDir() + "/ran"
+	for name, run := range map[string]func() error{
+		"Run": CommandContext(ctx, "touch", marker).Run,
+		"Output": func() error {
+			_, err := CommandWithin(ctx, time.Minute, errors.New("bound"), "touch", marker).Output()
+			return err
+		},
+	} {
+		if err := run(); !errors.Is(err, errGone) {
+			t.Errorf("%s with every slot held past its context: %v, want the context's cause", name, err)
+		}
+	}
+	if len(slots) != n {
+		t.Errorf("%d slots held, want the test's %d", len(slots), n)
+	}
+	if _, err := os.Stat(marker); err == nil {
+		t.Error("a child whose context ended during the wait ran")
+	}
+}
