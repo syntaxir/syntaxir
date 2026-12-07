@@ -916,7 +916,7 @@ func TestStreamOracleMutants(t *testing.T) {
 		// A zero limit retains every error.
 		{"zero limit", "if (limit > 0) p.tail = new DiagnosticTail(limit);", "if (limit >= 0) p.tail = new DiagnosticTail(limit);"},
 		// The reports start again with the record that a commit empties.
-		{"settle", "this.recovered.length = 0;\n    this.diagnosed = 0;", "this.recovered.length = 0;"},
+		{"settle", "truncate(this.recovered, 0);\n    this.diagnosed = 0;", "truncate(this.recovered, 0);"},
 		// The recovered errors after the last element are reported before the result.
 		{"final report", "const err = p.reportRecovered();\n        if (err !== null) return this.end(null, err);", ""},
 		// The default compute limit rises with the demanded input.

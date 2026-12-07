@@ -57,7 +57,7 @@ func TestTypeScriptConformanceRuleDetectsMutants(t *testing.T) {
 	// fresh: no operation of the rules reads them, so no case of this family can tell.
 	mutants := []tsMutant{
 		{name: "an invocation keeps the nesting level of a rule on a cycle", sig: "invoke(r: Rule, min: number", old: "this.depth--;", new: ""},
-		{name: "a plain failure keeps the errors it recovered", sig: "invokePlainBody(r: Rule", old: "this.recovered.length = rec;", new: ""},
+		{name: "a plain failure keeps the errors it recovered", sig: "invokePlainBody(r: Rule", old: "truncate(this.recovered, rec);", new: ""},
 		{name: "a plain failure leaves the position where the body stopped", sig: "invokePlainBody(r: Rule", old: "this.pos = start;", new: ""},
 		{name: "a plain invocation does not check the nesting limit", sig: "invokePlainBody(r: Rule", old: "if (++this.depth > this.maxDepth) {", new: "if (++this.depth < 0) {"},
 	}
