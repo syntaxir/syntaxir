@@ -412,7 +412,10 @@ drop or double one charge in each pass show that the test catches it.
 
 ### Documents
 
-The first parse of a `Document` has the total of a parse of its text from scratch, exactly. A later parse counts the
+The first parse of a `Document` has the total of a parse of its text from scratch, exactly. (Amended 2026-12-07: the
+first parse counts at most that total, as [Compute Units](../../../spec/runtime/parsing.md#compute-units) states; a
+`Document` stores every first result, which a parse from scratch need not, so its first parse can reuse a result that
+the parse from scratch evaluates again.) A later parse counts the
 events it performs: a reused result is one call, and its key is counted if the rule is memoized. The work of the
 `Document` itself (pending edits, moves, chain steps and copies of diagnostics) is not an event. It stays bounded by
 [Work of a Document Parse](../../../spec/runtime/documents.md#work-of-a-document-parse), and no `Compute` limit counts it,
@@ -558,7 +561,8 @@ The parts of the earlier plan that have not landed are re-judged under the event
   The same holds for transient rules outside a `Document`. Once `Document` parses count logical units, a `Document`
   reparse of such a grammar keeps the total of the parse from scratch, and a mutant that skips without the entries
   of transient calls fails it.
-- **Documents.** The first parse equals the parse from scratch on every backend. A reparse never exceeds the parse from
+- **Documents.** The first parse equals the parse from scratch on every backend (amended 2026-12-07: it counts at most
+  the parse from scratch, as in [Documents](#documents) above). A reparse never exceeds the parse from
   scratch on the edit fuzz corpus.
 - **Streams.** Deliveries before an interruption are identical on every backend. Under the default limit, a sweep of
   input chunk sizes gives the same decision, and a mutant that drops the demand check fails it. The sweep includes
