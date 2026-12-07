@@ -185,10 +185,17 @@ func GeneratedParsersMismatchesWithLib(t *testing.T, goBin, lib string, cases []
 // GeneratedTypesInsertionMismatches.
 func GeneratedParsersInsertionMismatches(t *testing.T, goBin string, cases []Case, opts common.GenOptions, missing int, mutate func([]byte) []byte) []string {
 	t.Helper()
+	return GeneratedParsersInsertionMismatchesWithLib(t, goBin, LibCopy(), cases, opts, missing, mutate)
+}
+
+// GeneratedParsersInsertionMismatchesWithLib is GeneratedParsersInsertionMismatches with the parsers
+// built against the copy of the library in the module directory lib (LibCopyWith, LibFramePoison).
+func GeneratedParsersInsertionMismatchesWithLib(t *testing.T, goBin, lib string, cases []Case, opts common.GenOptions, missing int, mutate func([]byte) []byte) []string {
+	t.Helper()
 	if opts.Document {
 		t.Fatal("parses with missing tokens are compared on parses from scratch")
 	}
-	got, want := generatedParsersOutputs(t, goBin, LibCopy(), cases, opts, mutate, false, FixtureBudgetControls(t), missing)
+	got, want := generatedParsersOutputs(t, goBin, lib, cases, opts, mutate, false, FixtureBudgetControls(t), missing)
 	return outputMismatches(cases, got, want)
 }
 

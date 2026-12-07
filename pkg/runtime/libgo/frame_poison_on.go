@@ -1,0 +1,75 @@
+//go:build sxir_frame_poison
+
+package libgo
+
+import (
+	"fmt"
+
+	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
+)
+
+// framePoison is set in the test build sxir_frame_poison, as in the engine. It proves that the capture
+// frames given back to the stack (frameScratch) are dead: the stack keeps its bookkeeping, and so its
+// capacity and the memory count, as the default build does, but each frame it hands out is storage of
+// its own that no later frame reuses. Giving a frame back marks it dead and fills its slots with
+// poisonNode. The readers and writers of frames in the library check them (liveFrame), so a use after
+// the frame was given back panics, and a value read through slots kept past it is poisonNode, which no
+// parse builds. A mark above the top of the stack panics too (RewindFrames).
+const framePoison = true
+
+// poisonNode fills the slots of the frames given back in the poisoning build.
+var poisonNode = new(sxirvalue.Node)
+
+// framePoisonState holds, in the poisoning build, the frame handed out for each frame taken, by
+// index, and the frames given back.
+type framePoisonState struct {
+	taken []*CaptureFrame
+	dead  map[*CaptureFrame]bool
+}
+
+func (a *frameScratch) poisonAlloc(i, n int) *CaptureFrame {
+	f := &CaptureFrame{}
+	if n > 0 {
+		f.Vals = make([]*sxirvalue.Node, n)
+	}
+	if s := &a.poison; i < len(s.taken) {
+		s.taken[i] = f
+	} else {
+		s.taken = append(s.taken, f)
+	}
+	return f
+}
+
+func (a *frameScratch) poisonRewind(from int) {
+	s := &a.poison
+	if s.dead == nil {
+		s.dead = map[*CaptureFrame]bool{}
+	}
+	for i := from; i < a.top.frames; i++ {
+		f := s.taken[i]
+		s.dead[f] = true
+		for j := range f.Vals {
+			f.Vals[j] = poisonNode
+		}
+		s.taken[i] = nil
+	}
+}
+
+func frameMisnested(m, top int) {
+	panic(fmt.Sprintf("sxir_frame_poison: frames rewound to %d above the top %d", m, top))
+}
+
+// liveFrame panics when the frame f has been given back, or holds a value of one given back.
+func (p *Parser) liveFrame(f *CaptureFrame) {
+	if f == nil {
+		return
+	}
+	if p.captureScratch.poison.dead[f] {
+		panic("sxir_frame_poison: a capture frame is used after it was given back")
+	}
+	for _, v := range f.Vals {
+		if v == poisonNode {
+			panic("sxir_frame_poison: a capture frame holds a value of a frame given back")
+		}
+	}
+}

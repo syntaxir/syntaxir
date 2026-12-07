@@ -9,7 +9,7 @@ import (
 // TestFrameStackRewind checks that the frames taken after a mark are given back cleared, that the
 // next frames take the same storage, and that the memory count holds the stack by its capacity.
 func TestFrameStackRewind(t *testing.T) {
-	needsFrameScratch(t)
+	needsFrameReuse(t)
 	p := &Parser{}
 	outer := p.NewFrame(2)
 	outer.Vals[1] = nodeOfData(&Data{Text: "outer"})
@@ -61,7 +61,7 @@ func TestFrameStackRewind(t *testing.T) {
 // TestFrameStackLargeFrames checks that a frame of more slots than a chunk takes a chunk of its own,
 // which the frames taken after the stack was rewound below it reuse, and which the count holds once.
 func TestFrameStackLargeFrames(t *testing.T) {
-	needsFrameScratch(t)
+	needsFrameReuse(t)
 	p := &Parser{}
 	small := p.NewFrame(1)
 	m := p.FrameTop()

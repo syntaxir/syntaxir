@@ -606,6 +606,7 @@ func (p *Parser) pushKid(v *sxirvalue.Node) { p.KidStack = append(p.KidStack, v)
 func (p *Parser) undoCaptures(from int) {
 	for i := len(p.Trail) - 1; i >= from; i-- {
 		u := p.Trail[i]
+		p.liveFrame(u.f)
 		u.f.Vals[u.slot] = u.old
 	}
 }

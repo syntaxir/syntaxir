@@ -212,6 +212,36 @@ func LibCopyWith(t testing.TB, patch func(name, src string) string, extra map[st
 	return dir
 }
 
+// LibFramePoison returns a copy of the library like LibCopy whose capture frames are poisoned as in
+// its test build sxir_frame_poison (pkg/runtime/libgo, framePoison), without the tag: every frame
+// is storage of its own, a frame given back is marked dead and its slots hold a value no parse
+// builds, and the library panics where it uses such a frame or reads such a value. Generated parsers
+// built against it fail where a frame is used after the call that took it gave it back, which the
+// reuse of the default build can hide. patch, if not nil, changes the source of the files of the
+// library package further (LibCopyWith).
+func LibFramePoison(t testing.TB, patch func(name, src string) string) string {
+	t.Helper()
+	const on, off = "frame_poison_on.go", "frame_poison_off.go"
+	for name, tag := range map[string]string{on: "//go:build sxir_frame_poison\n", off: "//go:build !sxir_frame_poison\n"} {
+		data, err := os.ReadFile(filepath.Join(moduleRoot(), "pkg", "runtime", "libgo", name))
+		if err != nil || !strings.HasPrefix(string(data), tag) {
+			t.Fatalf("pkg/runtime/libgo/%s does not begin with %q: %v", name, tag, err)
+		}
+	}
+	return LibCopyWith(t, func(name, src string) string {
+		switch name {
+		case on:
+			src = strings.TrimPrefix(src, "//go:build sxir_frame_poison\n")
+		case off:
+			src = "package libgo\n"
+		}
+		if patch != nil {
+			src = patch(name, src)
+		}
+		return src
+	}, nil)
+}
+
 // LibRunHotSpan returns a copy of the library like LibCopy whose run sites turn hot at span instead
 // of at the constant RunHotSpan of the charge model, for the tests that run the hot path of
 // generated parsers on short inputs. It changes the model, so only results, not charges, may be

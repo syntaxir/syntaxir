@@ -1811,6 +1811,8 @@ type frameScratch struct {
 	// slots holds chunks of ptrChunk slots, or of the slots of one frame that needs more.
 	slots [][]*sxirvalue.Node
 	top   FrameMark
+	// poison is the state of the build that poisons the frames given back (framePoison).
+	poison framePoisonState
 	// slotWords is the number of slots in the chunks of slots.
 	slotWords int
 }
@@ -1830,10 +1832,16 @@ func (p *Parser) FrameTop() FrameMark {
 }
 
 // RewindFrames is for generated parsers; not a stable API. It gives back the capture frames taken
-// since m, which must be dead.
+// since m, which must be dead. A mark above the top gives nothing back; the poisoning build
+// (framePoison) panics there, as a mark that a call kept past the frames given back below it.
 func (p *Parser) RewindFrames(m FrameMark) {
-	if nodeFrameScratch && m.frames < p.captureScratch.top.frames {
+	if !nodeFrameScratch {
+		return
+	}
+	if top := p.captureScratch.top.frames; m.frames < top {
 		p.captureScratch.rewind(m)
+	} else if framePoison && m.frames > top {
+		frameMisnested(m.frames, top)
 	}
 }
 
@@ -1853,6 +1861,9 @@ func (a *frameScratch) alloc(n int) *CaptureFrame {
 		a.top.slot += n
 	} else {
 		f.Vals = a.nextChunk(n)
+	}
+	if framePoison {
+		return a.poisonAlloc(i, n)
 	}
 	return f
 }
@@ -1894,6 +1905,9 @@ func (a *frameScratch) rewind(m FrameMark) {
 		if lo < hi {
 			clear(a.slots[c][lo:hi])
 		}
+	}
+	if framePoison {
+		a.poisonRewind(m.frames)
 	}
 	a.top = m
 }
@@ -2112,6 +2126,7 @@ func (p *Parser) Mark() Mark {
 }
 
 func (p *Parser) SetCapture(slot int, v *sxirvalue.Node) {
+	p.liveFrame(p.Frame)
 	p.Trail = append(p.Trail, undo{f: p.Frame, slot: slot, old: p.Frame.Vals[slot]})
 	p.Frame.Vals[slot] = v
 }
@@ -2730,6 +2745,7 @@ func (p *Parser) finishValue(r *Rule, f *CaptureFrame, v *sxirvalue.Node, start 
 // nodes that the parse builds are not an item of the cost (spec/runtime/parsing.md#cost), and the
 // slots and names of a scope, and so the fields that it looks at, are a constant of the grammar.
 func (p *Parser) AttachCaptures(v *sxirvalue.Node, names []string, f *CaptureFrame, start, end int) *sxirvalue.Node {
+	p.liveFrame(f)
 	found := false
 	wrap := v == nil || !D(v).Fresh
 	for _, c := range f.Vals {
@@ -3267,6 +3283,7 @@ type ActCtx struct {
 // Evaluations never nest, and no reference to the context survives one (function values
 // cannot be stored in fields or variables), so one context per parser can be reused.
 func (p *Parser) useCtx(c ActCtx) *ActCtx {
+	p.liveFrame(c.f)
 	p.ac = c
 	return &p.ac
 }

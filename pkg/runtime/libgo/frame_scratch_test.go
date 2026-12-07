@@ -44,7 +44,7 @@ func TestNodeFrameScratchBoundaries(t *testing.T) {
 }
 
 func TestNodeFrameScratchChunkStability(t *testing.T) {
-	needsFrameScratch(t)
+	needsFrameReuse(t)
 	p := &Parser{}
 	var first *CaptureFrame
 	for i := 0; i < nodeChunk*3+1; i++ {
@@ -145,5 +145,15 @@ func needsFrameScratch(t *testing.T) {
 	t.Helper()
 	if !nodeFrameScratch {
 		t.Skip("the reference build (sxir_reference_node_frames) takes capture frames from a slab of each parse")
+	}
+}
+
+// needsFrameReuse skips a test of how the stack reuses the storage of the frames given back, which the
+// poisoning build (sxir_frame_poison) does not: each frame it hands out is storage of its own.
+func needsFrameReuse(t *testing.T) {
+	t.Helper()
+	needsFrameScratch(t)
+	if framePoison {
+		t.Skip("the poisoning build (sxir_frame_poison) hands out storage of its own for each frame")
 	}
 }

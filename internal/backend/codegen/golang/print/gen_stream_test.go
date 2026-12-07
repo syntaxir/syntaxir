@@ -356,6 +356,12 @@ func testGeneratedStreamMatchesEngine(t *testing.T) {
 }
 
 func testGeneratedStreams(t *testing.T, goBin string, cases []codegentest.Case, opts common.GenOptions) {
+	testGeneratedStreamsWithLib(t, goBin, codegentest.LibCopy(), cases, opts)
+}
+
+// testGeneratedStreamsWithLib is testGeneratedStreams with the parsers built against the copy of the
+// library in the module directory lib (codegentest.LibCopyWith).
+func testGeneratedStreamsWithLib(t *testing.T, goBin, lib string, cases []codegentest.Case, opts common.GenOptions) {
 	dir := t.TempDir()
 	write := func(name, content string) {
 		path := filepath.Join(dir, name)
@@ -364,7 +370,7 @@ func testGeneratedStreams(t *testing.T, goBin string, cases []codegentest.Case, 
 			t.Fatal(err)
 		}
 	}
-	write("go.mod", codegentest.GoMod("streamtest"))
+	write("go.mod", codegentest.GoModAt("streamtest", lib))
 	var imports, parsers strings.Builder
 	var runs []streamRun
 	var want []string

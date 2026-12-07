@@ -48,6 +48,15 @@ allocator: each parse takes its capture frames from a slab of its own, gives non
 no frame scratch for its next parse. The default and reference builds parse the same generated source, so the
 comparison is same-source; in the reference build the marks and rewinds of the calls do nothing.
 
+The test build `sxir_frame_poison` checks that the frames given back are dead, as it does for the engines: each
+frame is storage of its own, a frame given back is marked dead and its slots hold a value that no parse builds,
+and the library panics where it uses such a frame, reads such a value or rewinds to a mark above the top of
+the stack. The tests of the generated parsers build them against a copy of the library with the poisoning on
+and compare them with the engine where frames stay live across calls: an Operators Rule's carry and its failed
+operator parts, left recursion, recovery, missing tokens, actions that read captures after calls, and a
+stream's commits beside the calls' own rewinds. A negative control gives a call's frames back before its value
+is built, which the reuse of the default build can hide, and requires the poisoned parsers to fail.
+
 ## Evidence and Implementation
 
 Record 092 measures capture-heavy Node parsing medians around 0.86–0.95 of its
