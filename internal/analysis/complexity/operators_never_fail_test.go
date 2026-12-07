@@ -327,6 +327,48 @@ rule e = #operators { operand "x"; level { postfix "a" &("b" [a-z]*); postfix "c
 	}
 }
 
+// TestOperatorsSkipOverrunChecked pins that a skip that examines input beyond its own match is no
+// gap of the exemption of a scan in the skip: an option of the skip that fails after a scan, here
+// after a call of the Operators Rule itself or after [a-z]*, is a unit of its own, which is checked
+// against what follows the skip, the operator parts included, and is not committing against them.
+// The exemption concerns only the unit of an operator part, which the other parts of its round
+// follow after the same evaluation of the skip.
+func TestOperatorsSkipOverrunChecked(t *testing.T) {
+	for _, src := range []string{`@start
+rule main = E $$
+rule E = #operators {
+    skip ("(" E ")")?
+    operand "x"
+    level { infix left "+" }
+}
+`, `@start
+rule main = E $$
+rule E = #operators {
+    skip ("(" [a-z]* ")")?
+    operand ""
+    level { postfix "a"; postfix "(" }
+}
+`} {
+		if got := classOf(t, src); got == complexity.ClassLinear {
+			t.Errorf("classified linear:\n%s", src)
+		}
+	}
+}
+
+// TestOperatorsEmptyPrefixChecked pins that the operand items after a prefix part that matches
+// nothing need no check of the part's unit: the lookahead through which the part overruns is
+// checked against what follows it in the part and then the part's right operand, which parses the
+// same operand items at the same position, and is not committing against them.
+func TestOperatorsEmptyPrefixChecked(t *testing.T) {
+	const src = `@start
+rule main = e $$
+rule e = #operators { operand "x"; level { infix left ""; prefix &("b" [a-z]*) } }
+`
+	if got := classOf(t, src); got == complexity.ClassLinear {
+		t.Errorf("classified linear")
+	}
+}
+
 // TestOperatorsSelectionKnownLoss pins a known loss of precision of the selection check, so that a
 // later gain shows here. The lookahead of the part "a" scans only the "a"s after a "b", and the
 // next round needs a "b" after its own "a", where that scan stopped, so the scans do not overlap:
