@@ -12483,7 +12483,19 @@ step costs at least a constant, whatever the type of the first parameter, an int
 included, so the degree of the cost is at least that of the number of steps,
 and the class Linear admits the fold only when $d$ is at most 1: a fold over a
 capture of the input inside a lambda over another list that is not bounded has
-$d = 2$, though each of its steps costs a constant. Then each term of its cost is a constant or the size of the element of the step,
+$d = 2$, though each of its steps costs a constant. The number of steps of a
+fold is the number of elements of its list, of degree at least 1 when the list
+is not bounded, except for a list built only from the first parameters of the
+folds around it and the parameters of lambdas inside it, as `acc` and
+`map(acc, (e) => e)` are: the classifier takes its number of elements from the
+bound that the step matrix of those folds gives it over all their steps (Lemma
+7), whose degree can be 0. That bound holds at every step of those folds, so at
+every run of the inner fold, and the sum over the runs above holds with it in
+place of the number of elements; with an accumulator that keeps the $n$
+elements of a capture, as in
+`foldl(map($x, (z) => 0), $l, (acc, q) => map(acc, (f) => foldl(0, acc, (a, g) => a + 1)))`,
+it gives the inner fold degree 1 and the whole degree 3. For any other fold
+whose list is not bounded, each term of its cost is a constant or the size of the element of the step,
 since a term that reads a quantity of the first parameter has degree at least 2
 there, every quantity having degree at least 1 and the number of steps of a list
 that is not bounded degree at least 1, so its steps cost at most a constant
@@ -12599,8 +12611,12 @@ of the values that it is built from, or 1: a list, a tuple, `+` and `concat`
 hold their operands, and a concatenation is no larger than the sum of its
 operands; an element taken by an index, which is an int, is at most the
 largest element, where the elements of the node that a match builds are its
-members, each a whole value of a capture, call or repetition in it, and an
-element of a value that the view can reshape is at most the whole value (*Elements of
+members, each a whole value of a capture, call or repetition in it, the
+elements of the tuple of one element in which a scope with captures whose body
+is no sequence wraps its value, a rule body without an action such as `x:R` or
+a repetition element such as the element of `(x:R)*`
+([Capture](../language/parser-expressions.md#capture)), are that whole value,
+and an element of a value that the view can reshape is at most the whole value (*Elements of
 reshaped captures* in Lemma 18); a member is at most its value, or, for a field that was never set,
 a zero value, which is a term with $q = 1$ (see below); a `filter` holds at most its
 list; a `map` holds one value of its lambda, plus one, for each element of its
@@ -14021,7 +14037,15 @@ value of `R` in $G$, a node of one member there, and an element of that value
 in $V$; and so under N1, N11, V1, the choice of one alternative and the left
 factoring. So the classifier gives an element taken by index from a value that
 the view can reshape the shape of the whole value: its size bounds the size of
-the element, its number of elements and its largest element.
+the element, its number of elements and its largest element. The same holds,
+in $G$ and in $V$ alike, of a value that the language wraps in a tuple of one
+element, the value of a scope with captures whose body is no sequence, such as
+the value of `S = x:R` or an iteration of `(x:R)*`
+([Capture](../language/parser-expressions.md#capture)): `$y[0]` of `y:S` is
+the whole value of `R`, not an element of it, and the classifier gives such a
+scope the shape of a node whose element is the whole value. A rewrite that
+makes the body of such a scope a sequence, or no sequence, reshapes its value,
+which the classifier counts as above.
 
 *The values that the view can reshape.* A value is reshaped when it is the
 value of an expression that a rewrite replaces where it changes that value, or
@@ -15536,7 +15560,8 @@ theorem covers such a parse.
    pieces of an edited text, which can copy the whole text in each parse after
    an edit. The memory that a Document keeps between parses is not a cost, and
    this proof does not bound it.
-7. **Elements of reshaped captures.** Proved. Lemma 18 covers the values
+7. **Elements of reshaped captures.** Argued, as claim 5 of Lemma 18 is, of
+   which it is a part. Lemma 18 covers the values
    that actions build from a value that a rewrite of [Rewrites That Change
    Values](cost-view.md#rewrites-that-change-values) reshapes, and the
    run-time errors of those actions. An element taken by index, `$x[i]`, from
