@@ -10,6 +10,9 @@
 | `ts-guarded-lengths` | setting (printer) | on | speed on, memory on, size on | adopted (speed, memory, size) | TypeScript | [184](../logs/184-guarded-typescript-stack-truncation.md) |
 <!-- /generated:facts -->
 
+A generated TypeScript parser shortens its stacks only when they are longer, because V8 runs every store to an
+array's length in its runtime, even one that keeps the length.
+
 ## Mechanism and Invariants
 
 V8 runs every store to the length of an array in its runtime, even a store that keeps the length. A TypeScript

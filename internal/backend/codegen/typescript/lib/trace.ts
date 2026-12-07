@@ -91,7 +91,7 @@ export class Observation {
     this.scope = null;
     this.parser = null;
     this.rules = null;
-    this.stack.length = 0;
+    truncate(this.stack, 0);
   }
 
   private selected(rule: string): boolean {

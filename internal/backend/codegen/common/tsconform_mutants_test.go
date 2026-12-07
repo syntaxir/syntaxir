@@ -59,7 +59,7 @@ func TestTypeScriptConformanceExecDetectsMutants(t *testing.T) {
 		{name: "the units of a key leave out its strings", sig: "keyUnits(r: Rule)", old: "n += utf8Len(v);", new: "n += 0;", suite: 1, charges: true},
 		{name: "a key counts its reads", sig: "keyValues(slots: number[]", old: "vals[i] = envGet(this.env!, slots[i]!, this.envDepth);", new: "this.units++;\n      vals[i] = envGet(this.env!, slots[i]!, this.envDepth);", suite: 1, charges: true},
 		// The recovered errors.
-		{name: "since leaves the entries in place", sig: "recSince(rec: number", old: "this.recovered.length = rec;", new: "", suite: 2},
+		{name: "since leaves the entries in place", sig: "recSince(rec: number", old: "truncate(this.recovered, rec);", new: "", suite: 2},
 		{name: "since counts the entries it copies", sig: "recSince(rec: number", old: "const l = new ErrList(this.recovered.slice(rec));", new: "this.units += end - rec;\n    const l = new ErrList(this.recovered.slice(rec));", suite: 2, charges: true},
 		{name: "add records nothing", sig: "recAdd(errs: Errs", old: "this.recovered.push(errs);", new: "", suite: 2},
 	}

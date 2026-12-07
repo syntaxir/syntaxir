@@ -128,7 +128,7 @@ export class ProfileRecorder {
     this.scope = null;
     this.lastTime = null;
     this.paused = null;
-    this.frames.length = 0;
+    truncate(this.frames, 0);
     this.seen.clear();
     this.open.clear();
   }
