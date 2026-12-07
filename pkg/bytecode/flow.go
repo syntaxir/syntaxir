@@ -382,6 +382,43 @@ const (
 	// FlowMissingActivation sets Dst[0] to the start of the innermost activation of an Operators Rule
 	// (flow.missingActivation).
 	FlowMissingActivation
+
+	// The operations of the commit points of a reader parse. A frame of a parse is committed when the
+	// parse reads a reader in chunks and the frame is that of its top call, or the frame of a committed
+	// call made in a committed frame whose guard, if any, held. In a frame that is not committed each of
+	// them does nothing but write its destination.
+
+	// FlowCommit marks a commit point: in a committed frame, the position becomes the parse's commit
+	// point (flow.commit).
+	FlowCommit
+	// FlowCommitIf marks a commit point as FlowCommit does when the bool Args[0], the guard that a
+	// FlowMinReached wrote, holds (flow.commit with a guard).
+	FlowCommitIf
+	// FlowMinReached sets Dst[0] to whether the frame is committed and the int Args[0], the count of a
+	// repetition, has reached the int Args[1], its minimum or the threshold of a scan site's walk
+	// (flow.minReached with one pair).
+	FlowMinReached
+	// FlowMinReachedAnd sets Dst[0] to the bool Args[0] and whether the int Args[1] has reached the
+	// int Args[2]: a further pair of flow.minReached.
+	FlowMinReachedAnd
+	// FlowScanHot sets Dst[0] to the threshold of the walk of the scan site of the immediate that
+	// begins: the scan hot span if the frame is committed and the site is hot, and 0 otherwise
+	// (flow.scanHot).
+	FlowScanHot
+	// FlowAnchor sets Dst[0] to the number of anchors of the parse and, in a committed frame, records
+	// an anchor at the int Args[0], the start of an expression on a committed path, keeping the
+	// offsets of the immediate FlowKeepOf after it (flow.anchor).
+	FlowAnchor
+	// FlowUnanchor releases the anchors recorded since the FlowAnchor that wrote the int Args[0]
+	// (flow.unanchor).
+	FlowUnanchor
+	// FlowCallIf calls the rule of the immediate FlowCallOf, a committed call, as FlowCall does, with
+	// the callee's frame committed only if the bool Args[0], its guard, holds (flow.callRule with a
+	// guard).
+	FlowCallIf
+	// FlowCallJumpIf calls as FlowCallIf does, with its results in Dst[0] and Dst[1], and continues
+	// at Target if the call fails.
+	FlowCallJumpIf
 )
 
 // FlowImm is the kind of immediate of an operation.
@@ -451,6 +488,8 @@ const (
 	FlowImmInsertion
 	// FlowImmTrivia is a FlowTriviaOf.
 	FlowImmTrivia
+	// FlowImmKeep is a FlowKeepOf.
+	FlowImmKeep
 )
 
 // FlowShape is what the instructions of an operation hold: the number of destination and argument
@@ -587,6 +626,15 @@ var FlowShapes = [...]FlowShape{
 	FlowTriviaGuardJump:   {Name: "TRIVIAGUARDJUMP", Target: true, Imm: FlowImmTrivia},
 	FlowTextValue:         {Name: "TEXTVALUE", Dst: 1, Args: 1, Imm: FlowImmRule, DstTypes: []FlowType{tn}, ArgTypes: []FlowType{ti}},
 	FlowMissingActivation: {Name: "MISSINGACTIVATION", Dst: 1, DstTypes: []FlowType{ti}},
+	FlowCommit:            {Name: "COMMIT"},
+	FlowCommitIf:          {Name: "COMMITIF", Args: 1, ArgTypes: []FlowType{tb}},
+	FlowMinReached:        {Name: "MINREACHED", Dst: 1, Args: 2, DstTypes: []FlowType{tb}, ArgTypes: []FlowType{ti, ti}},
+	FlowMinReachedAnd:     {Name: "MINREACHEDAND", Dst: 1, Args: 3, DstTypes: []FlowType{tb}, ArgTypes: []FlowType{tb, ti, ti}},
+	FlowScanHot:           {Name: "SCANHOT", Dst: 1, Imm: FlowImmScanSite, DstTypes: []FlowType{ti}},
+	FlowAnchor:            {Name: "ANCHOR", Dst: 1, Args: 1, Imm: FlowImmKeep, DstTypes: []FlowType{ti}, ArgTypes: []FlowType{ti}},
+	FlowUnanchor:          {Name: "UNANCHOR", Args: 1, ArgTypes: []FlowType{ti}},
+	FlowCallIf:            {Name: "CALLIF", Dst: 2, Args: 1, Imm: FlowImmCall, DstTypes: []FlowType{tn, tb}, ArgTypes: []FlowType{tb}},
+	FlowCallJumpIf:        {Name: "CALLJUMPIF", Dst: 2, Args: 1, Target: true, Imm: FlowImmCall, DstTypes: []FlowType{tn, tb}, ArgTypes: []FlowType{tb}},
 }
 
 // Shape returns the shape of o; ok is false for an operation that does not exist.
@@ -615,6 +663,16 @@ func (o FlowOp) TargetWrites() int {
 func (o FlowOp) Ends() bool {
 	switch o {
 	case FlowJump, FlowReturn, FlowReturnOk, FlowReturnFail:
+		return true
+	}
+	return false
+}
+
+// Calls reports an operation that calls a rule: FlowCall, FlowCallJump, FlowCallIf and
+// FlowCallJumpIf, whose immediate is a FlowCallOf.
+func (o FlowOp) Calls() bool {
+	switch o {
+	case FlowCall, FlowCallJump, FlowCallIf, FlowCallJumpIf:
 		return true
 	}
 	return false
@@ -780,6 +838,13 @@ type FlowTriviaTerm struct {
 	Expect FlowExpectOf
 }
 
+// FlowKeepOf is the immediate of FlowAnchor: the offsets after the anchor that the later alternatives
+// of a choice read before they fail, in bytes and in UTF-16 units, which the anchor keeps with its
+// start; 0 for an anchor that is no choice's.
+type FlowKeepOf struct {
+	UTF8, UTF16 int
+}
+
 // FlowAnchorTestOf is the immediate of FlowAssertJump: the anchor, as the immediate of FlowAtAnchor,
 // and the expectation recorded when the position is not at it.
 type FlowAnchorTestOf struct {
@@ -787,13 +852,17 @@ type FlowAnchorTestOf struct {
 	Expect FlowExpectOf
 }
 
-// FlowCallOf is the immediate of FlowCall and FlowCallJump: the rule's index and the binding level it
-// is called at, and whether the call is the left call of a leader at the start of the body of one of
-// its step rules (RuleInfo.Step), which a parse may answer from the growth of the leader in progress
-// at the position without looking it up, with the events of the call protocol.
+// FlowCallOf is the immediate of FlowCall, FlowCallJump, FlowCallIf and FlowCallJumpIf: the rule's
+// index and the binding level it is called at, and whether the call is the left call of a leader at
+// the start of the body of one of its step rules (RuleInfo.Step), which a parse may answer from the
+// growth of the leader in progress at the position without looking it up, with the events of the
+// call protocol.
 type FlowCallOf struct {
 	Rule, Level int
 	Left        bool
+	// Commit marks a committed call: the callee's frame is committed when the caller's is and the
+	// guard of a FlowCallIf or FlowCallJumpIf, if any, holds.
+	Commit bool
 }
 
 // FixedExps is the number of fixed expectations at the start of the parser's expectation table (any

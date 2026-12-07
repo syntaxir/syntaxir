@@ -21,14 +21,14 @@ func flowBody(vm *Program, xf *xflow) func(p *state.Parser, min int) (*value.Nod
 func execFlow(vm *Program, p *state.Parser, xf *xflow) (*value.Node, bool) {
 	regs := &machineOf(p).regs
 	mark := regs.mark()
-	fr := flowRun{xf: xf}
+	fr := flowRun{xf: xf, committed: p.TakeCommitCall()}
 	regs.push(&fr, xf)
 	for {
 		if !vm.runFlow(p, &fr) {
 			regs.release(&mark)
 			return fr.res, fr.ok
 		}
-		x := fr.call()
+		x := fr.call(p)
 		var v *value.Node
 		var ok bool
 		switch rule := int(x.x[0]); {
@@ -41,7 +41,7 @@ func execFlow(vm *Program, p *state.Parser, xf *xflow) (*value.Node, bool) {
 		default:
 			v, ok = p.Call(vm.rules[rule], int(x.x[1]))
 		}
-		fr.resume(v, ok)
+		fr.resume(p, v, ok)
 	}
 }
 
@@ -65,18 +65,50 @@ type flowRun struct {
 	pc  int
 	res *value.Node
 	ok  bool
+	// committed reports that the body runs in a committed frame (state.Parser.TakeCommitCall).
+	committed bool
+	// anchors is the number of anchors of the parse before the committed call that the run is
+	// suspended at anchored its callee's start, which the call releases when it returns; -1 when the
+	// call runs its callee in a frame that is not committed. It is an int32 so that it shares the
+	// word of ok and committed: the frames of the iterative model are charged by their size, and the
+	// parses without commit points pay nothing for it.
+	anchors int32
 }
 
-// call returns the CALL or CALLJUMP that fr is suspended at.
-func (fr *flowRun) call() *xins { return &fr.xf.code[fr.pc] }
-
-// resume stores the result of the CALL or CALLJUMP that fr is suspended at and continues after it,
-// or at the target of a CALLJUMP whose call failed.
-func (fr *flowRun) resume(v *value.Node, ok bool) {
+// call returns the call that fr is suspended at. A committed call made in a committed frame whose
+// guard, if any, holds runs its callee in a committed frame: call anchors the callee's start and sets
+// the frame of the next body that starts as committed.
+func (fr *flowRun) call(p *state.Parser) *xins {
 	in := &fr.xf.code[fr.pc]
+	fr.anchors = -1
+	if in.x[2] != 0 && fr.committed {
+		fr.commitCall(p, in)
+	}
+	return in
+}
+
+// commitCall anchors the start of the callee of the committed call in, made in a committed frame,
+// and runs the callee in a committed frame when the guard of a CALLIF or CALLJUMPIF holds.
+func (fr *flowRun) commitCall(p *state.Parser, in *xins) {
+	if (in.op == bytecode.FlowCallIf || in.op == bytecode.FlowCallJumpIf) && fr.w[in.r[2]] == 0 {
+		return
+	}
+	fr.anchors = int32(p.Anchor(p.Pos, 0))
+	p.SetCommitCall(true)
+}
+
+// resume stores the result of the call that fr is suspended at and continues after it, or at the
+// target of a CALLJUMP or CALLJUMPIF whose call failed. A committed callee's frame ends with the
+// call: resume releases the anchors that it recorded.
+func (fr *flowRun) resume(p *state.Parser, v *value.Node, ok bool) {
+	in := &fr.xf.code[fr.pc]
+	if fr.anchors >= 0 {
+		p.SetCommitCall(false)
+		p.Unanchor(int(fr.anchors))
+	}
 	fr.n[in.r[0]] = v
 	fr.w[in.r[1]] = b2i(ok)
-	if !ok && in.op == bytecode.FlowCallJump {
+	if !ok && (in.op == bytecode.FlowCallJump || in.op == bytecode.FlowCallJumpIf) {
 		fr.pc = int(in.target)
 		return
 	}
@@ -377,9 +409,34 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 			*at(w, r[0]) = b2i(vm.triviaSkips(p, &vm.trivia[in.k]))
 		case bytecode.FlowExpect:
 			p.Expect(*at(w, r[0]), state.ExpID(in.x[0]))
-		case bytecode.FlowCall, bytecode.FlowCallJump:
+		case bytecode.FlowCall, bytecode.FlowCallJump, bytecode.FlowCallIf, bytecode.FlowCallJumpIf:
 			fr.pc = pc - 1
 			return true
+		case bytecode.FlowCommit:
+			if fr.committed {
+				p.MarkCommitPoint()
+			}
+		case bytecode.FlowCommitIf:
+			if fr.committed && *at(w, r[0]) != 0 {
+				p.MarkCommitPoint()
+			}
+		case bytecode.FlowMinReached:
+			*at(w, r[0]) = b2i(fr.committed && *at(w, r[1]) >= *at(w, r[2]))
+		case bytecode.FlowMinReachedAnd:
+			*at(w, r[0]) = b2i(*at(w, r[1]) != 0 && *at(w, r[2]) >= *at(w, r[3]))
+		case bytecode.FlowScanHot:
+			t := 0
+			if fr.committed && p.ScanHot(in.k) {
+				t = p.Tuning().ScanHotSpan()
+			}
+			*at(w, r[0]) = t
+		case bytecode.FlowAnchor:
+			*at(w, r[0]) = len(p.Anchors)
+			if fr.committed {
+				p.Anchor(*at(w, r[1]), in.k)
+			}
+		case bytecode.FlowUnanchor:
+			p.Unanchor(*at(w, r[0]))
 		case bytecode.FlowUnfresh:
 			if v := *at(n, r[0]); v != nil {
 				nodes.D(v).Fresh = false

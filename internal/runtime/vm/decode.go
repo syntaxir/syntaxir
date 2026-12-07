@@ -266,14 +266,16 @@ func (vm *Program) decodeImm(x *xins, in *bytecode.FlowInstr, args []bytecode.Fl
 	case bytecode.FlowMatchLitNode:
 		l := in.Imm.(bytecode.FlowLitNodeOf)
 		x.x[0], x.x[1], x.flag, x.x[2] = imm32(l.Lit.Str), imm32(l.Lit.Exp), l.Lit.Fold, imm32(l.Text)
-	case bytecode.FlowCall, bytecode.FlowCallJump:
+	case bytecode.FlowCall, bytecode.FlowCallJump, bytecode.FlowCallIf, bytecode.FlowCallJumpIf:
 		c := in.Imm.(bytecode.FlowCallOf)
-		x.x[0], x.x[1], x.flag = imm32(c.Rule), imm32(c.Level), c.Left
+		x.x[0], x.x[1], x.flag, x.x[2] = imm32(c.Rule), imm32(c.Level), c.Left, int32(b2i(c.Commit))
+	case bytecode.FlowAnchor:
+		x.k = in.Imm.(bytecode.FlowKeepOf).UTF8
 	case bytecode.FlowNewVals, bytecode.FlowInClass, bytecode.FlowAtAnchor, bytecode.FlowLiteralText,
 		bytecode.FlowStr, bytecode.FlowSetCapture, bytecode.FlowNewFrame, bytecode.FlowFrameVal,
 		bytecode.FlowAttachFrame, bytecode.FlowRunHot, bytecode.FlowRunWalked, bytecode.FlowScanReach,
 		bytecode.FlowScanEnd, bytecode.FlowScanReachAt, bytecode.FlowScanEndAt, bytecode.FlowScanKids,
-		bytecode.FlowPred, bytecode.FlowStreamOn, bytecode.FlowTextValue:
+		bytecode.FlowPred, bytecode.FlowStreamOn, bytecode.FlowTextValue, bytecode.FlowScanHot:
 		x.k = in.Imm.(int)
 	case bytecode.FlowTriviaGuard, bytecode.FlowTriviaGuardJump:
 		x.k = len(vm.trivia)

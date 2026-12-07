@@ -120,6 +120,16 @@ func flowModule() *bytecode.Module {
 		{Op: bytecode.FlowTriviaGuard, Dst: []int{2}, Imm: triviaOf()},
 		{Op: bytecode.FlowTriviaGuardJump, Target: 17, Imm: triviaOf()},
 		{Op: bytecode.FlowTextValue, Dst: []int{2}, Args: []int{0}, Imm: 1},
+		{Op: bytecode.FlowMinReached, Dst: []int{2}, Args: []int{1, 1}},
+		{Op: bytecode.FlowMinReachedAnd, Dst: []int{2}, Args: []int{2, 1, 1}},
+		{Op: bytecode.FlowCommit},
+		{Op: bytecode.FlowCommitIf, Args: []int{2}},
+		{Op: bytecode.FlowScanHot, Dst: []int{1}, Imm: 5},
+		{Op: bytecode.FlowAnchor, Dst: []int{1}, Args: []int{1}, Imm: bytecode.FlowKeepOf{UTF8: 4, UTF16: 2}},
+		{Op: bytecode.FlowUnanchor, Args: []int{1}},
+		{Op: bytecode.FlowCall, Dst: []int{0, 7}, Imm: bytecode.FlowCallOf{Rule: 0, Commit: true}},
+		{Op: bytecode.FlowCallIf, Dst: []int{0, 7}, Args: []int{2}, Imm: bytecode.FlowCallOf{Rule: 0, Level: 2, Commit: true}},
+		{Op: bytecode.FlowCallJumpIf, Dst: []int{0, 7}, Args: []int{2}, Target: 17, Imm: bytecode.FlowCallOf{Rule: 0, Commit: true}},
 		{Op: bytecode.FlowReturn, Args: []int{0, 3}},
 	}}
 	return &bytecode.Module{
@@ -442,6 +452,16 @@ func TestFlowBodyValidation(t *testing.T) {
 		{"trivia term expectation", editTrivia(func(x *bytecode.FlowTriviaOf) { x.Terms[1].Expect.Exp = bytecode.FixedExps + 3 }), "expectation 8 out of range"},
 		{"trivia kind", func(m *bytecode.Module, f *bytecode.Flow) { f.Code[triviaAt(f)].Imm = bytecode.FlowGuardOf{} }, "invalid immediate"},
 		{"trivia jump kind", func(m *bytecode.Module, f *bytecode.Flow) { f.Code[triviaAt(f)+1].Imm = nil }, "invalid immediate"},
+		{"kept offsets", func(m *bytecode.Module, f *bytecode.Flow) {
+			f.Code[triviaAt(f)+8].Imm = bytecode.FlowKeepOf{UTF8: -1}
+		}, "invalid kept offsets -1 and 0"},
+		{"kept offsets kind", func(m *bytecode.Module, f *bytecode.Flow) { f.Code[triviaAt(f)+8].Imm = 4 }, "invalid immediate"},
+		{"guarded call not committed", func(m *bytecode.Module, f *bytecode.Flow) {
+			f.Code[triviaAt(f)+11].Imm = bytecode.FlowCallOf{Rule: 0}
+		}, "CALLIF at 109 guards a call that is not committed"},
+		{"guarded call jump not committed", func(m *bytecode.Module, f *bytecode.Flow) {
+			f.Code[triviaAt(f)+12].Imm = bytecode.FlowCallOf{Rule: 0}
+		}, "CALLJUMPIF at 110 guards a call that is not committed"},
 	} {
 		m := flowModule()
 		c.edit(m, m.Flows[1])
@@ -528,6 +548,16 @@ func TestFlowBodyDisassembly(t *testing.T) {
 		"    93  RESUMENEXT r0,r2 = r4\n",
 		"    95  RESUMEEND  r4 r2 r0\n",
 		"    97  MERGERENAMED r1 r6 ",
+		"   101  MINREACHED r2 = r1 r1\n",
+		"   102  MINREACHEDAND r2 = r2 r1 r1\n",
+		"   103  COMMIT     \n",
+		"   104  COMMITIF   r2\n",
+		"   105  SCANHOT    r1 = site=5\n",
+		"   106  ANCHOR     r1 = r1 keep=4 utf16=2\n",
+		"   107  UNANCHOR   r1\n",
+		"   108  CALL       r0,r7 = a level=0 commit\n",
+		"   109  CALLIF     r0,r7 = r2 a level=2 commit\n",
+		"   110  CALLJUMPIF r0,r7 = r2 -> 17 a level=0 commit\n",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("disassembly has no %q:\n%s", want, got)

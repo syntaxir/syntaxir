@@ -86,7 +86,7 @@ func TestCompiledStreamCommitRejected(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, _, err := LoadProgram(data); err == nil || !strings.Contains(err.Error(), "before an EMITSTREAM") {
+			if _, _, err := LoadProgram(data); err == nil || !strings.Contains(err.Error(), "saved before a commit") {
 				t.Errorf("%s %s mode: restore across a commit loaded: %v", src, mode, err)
 			}
 		}

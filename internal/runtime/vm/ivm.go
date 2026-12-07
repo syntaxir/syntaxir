@@ -242,7 +242,7 @@ func (mc *ivmMachine) ruleFlow(r *state.Rule) *xflow {
 // popped (releaseFrame), and the memory count holds the registers as it does for the recursive model.
 func (mc *ivmMachine) flowFrame(r *state.Rule, xf *xflow) *flowFrame {
 	ff := reuse(&mc.p.MemKept, &mc.pool.flows)
-	*ff = flowFrame{r: r, mark: mc.regs.mark(), run: flowRun{xf: xf}}
+	*ff = flowFrame{r: r, mark: mc.regs.mark(), run: flowRun{xf: xf, committed: mc.p.TakeCommitCall()}}
 	mc.regs.push(&ff.run, xf)
 	return ff
 }
@@ -261,16 +261,16 @@ type flowFrame struct {
 func (f *flowFrame) next(mc *ivmMachine, vm *Program, res iresult) (iframe, iresult, bool) {
 	p := mc.p
 	if f.started {
-		f.run.resume(res.v, res.ok)
+		f.run.resume(p, res.v, res.ok)
 	}
 	f.started = true
 	for vm.runFlow(p, &f.run) {
-		x := f.run.call()
+		x := f.run.call(p)
 		if x.flag && vm.inlined {
 			// The left call of a step rule, answered in place where the growth in progress allows
 			// (state.Parser.LeftAnswerDirect).
 			if v, ok, answered := p.LeftAnswerDirect(vm.rules[x.x[0]]); answered {
-				f.run.resume(v, ok)
+				f.run.resume(p, v, ok)
 				continue
 			}
 		}
