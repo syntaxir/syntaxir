@@ -8,29 +8,29 @@ func TestBudgetDerivation(t *testing.T) {
 		per       uint64
 	}{
 		// "ab" counts its two bytes and an error, "c" one byte and an error; the start rule is
-		// evaluated twice at a position (Lemma 3).
-		{"literals", "@start\nrule main = \"ab\" \"c\" $$\n", 10},
+		// evaluated once, by the entry call (Lemma 10).
+		{"literals", "@start\nrule main = \"ab\" \"c\" $$\n", 5},
 		// A class counts four units and an error; the repetition covers each position twice.
-		{"repetition", "@start\nrule main = [a-z]* $$\n", 20},
-		// a is not memoized, so its two call sites evaluate it twice each: main costs 2 * 2 for its
-		// two calls and a costs 4 * 2 for its literal (Lemma 10).
-		{"transient rule", "@start\nrule main = a a $$\nrule a = \"x\"\n", 12},
+		{"repetition", "@start\nrule main = [a-z]* $$\n", 10},
+		// a is not memoized, so its two call sites evaluate it twice: main costs 2 for its two calls
+		// and a costs 2 * 2 for its literal (Lemma 10).
+		{"transient rule", "@start\nrule main = a a $$\nrule a = \"x\"\n", 6},
 		// e is in a cycle of one rule, so it is evaluated 2 * (1 + 1) times: 4 * 7 for its call and
-		// three literals, and 2 * 1 for the call of e in main (Lemma 5).
-		{"left recursion", "@start\nrule main = e $$\nrule e = e \"+\" \"a\" / \"a\"\n", 30},
-		// The inner repetition counts its body twice, and the outer one its body twice, the inner
-		// repetition's body included: 2 + 2 + 2 + 2 + 2.
-		{"nested repetitions", "@start\nrule main = (\"a\" \"b\"*)* $$\n", 20},
-		// Two captures, two literals and the action: 1 + 2 + 1 + 2 + 1, evaluated twice.
+		// three literals, and 1 for the call of e in main (Lemma 5).
+		{"left recursion", "@start\nrule main = e $$\nrule e = e \"+\" \"a\" / \"a\"\n", 29},
+		// The outer repetition counts its body twice, and the inner one its body twice for each of
+		// those: "a" 2 * 2 and "b" 2 * 4.
+		{"nested repetitions", "@start\nrule main = (\"a\" \"b\"*)* $$\n", 12},
 		// "a" and ";" count 2 each, the recovery 2 (the error built, and the error charged again at a
 		// take, Lemma 14), its skip a class under a repetition (4 + 1, twice) and ";" (2), and the
-		// take at the store that ends the evaluation 1: 2 + 2 + 2 + 10 + 2 + 1, evaluated twice.
-		{"recovery", "@start\nrule main = (\"a\" \";\") #recover(skip=[^;]* \";\") $$\n", 38},
+		// take at the store that ends the evaluation 1: 2 + 2 + 2 + 10 + 2 + 1.
+		{"recovery", "@start\nrule main = (\"a\" \";\") #recover(skip=[^;]* \";\") $$\n", 19},
 		// With a recovery, a call adds 1 for the list that it may record: main is 2 for the call and 1
-		// for the take, evaluated twice; a is "x" 2, the recovery 2, its skip 12 and the take 1,
-		// evaluated twice, as main evaluates it twice and calls it once (Lemma 10): 6 + 34.
-		{"recovery with a call", "@start\nrule main = a $$\nrule a = (\"x\" #recover(skip=[^;]* \";\"))\n", 40},
-		{"captures and action", "@start\nrule main = x:\"a\" y:\"b\" => x\n", 14},
+		// for the take; a, evaluated once as main calls it once (Lemma 10), is "x" 2, the recovery 2,
+		// its skip 12 and the take 1: 3 + 17.
+		{"recovery with a call", "@start\nrule main = a $$\nrule a = (\"x\" #recover(skip=[^;]* \";\"))\n", 20},
+		// The captures count nothing: the literals 2 + 2 and the action 1.
+		{"captures and action", "@start\nrule main = x:\"a\" y:\"b\" => x\n", 5},
 	} {
 		got := classifySource(t, c.src)
 		if got.Class != ClassLinear {
@@ -58,11 +58,12 @@ func TestBudgetOnlyForLinear(t *testing.T) {
 }
 
 // TestBudgetCombinations checks that the bound includes K, the number of combinations of the
-// values of the variables with finite values.
+// values of the variables with finite values: main counts its predicate and its call, and a, which
+// it calls once, its predicate and its literal, 5 for each of the K = 2 combinations.
 func TestBudgetCombinations(t *testing.T) {
 	got := classifySource(t, "var v int = 0\n@start\nrule main = {v := 1} a $$\nrule a = {v == 1} \"x\"\n")
 	if got.Class != ClassLinear || got.Budget == nil || got.Combinations != 2 || got.Budget.Combinations != 2 ||
-		got.Budget.PerUnit != 20 || got.Budget.Fixed != 22 {
+		got.Budget.PerUnit != 10 || got.Budget.Fixed != 12 {
 		t.Errorf("class %v, K %d, budget %+v", got.Class, got.Combinations, got.Budget)
 	}
 }
@@ -80,8 +81,9 @@ func TestBudgetUnits(t *testing.T) {
 // TestBudgetMemoKey checks the term of the memo key: a rule that reads a variable and that the
 // memo answers adds one unit for each call of it, besides the two predicates that read and bind
 // the variable. Both grammars have one start rule that calls a twice, and a that calls b; a is
-// memoized because it has a call and two call sites. Per unit of K the key adds
-// 2 sites * 2 evaluations of main = 4, the predicate in main 1 * 2 = 2 and the one in a 1 * 2 = 2.
+// memoized because it has a call and two call sites, and evaluated 3 times for each of its two
+// variants (Lemma 3). Per unit of K the key adds 1 at each of the 2 sites in main, which is
+// evaluated once, the predicate in main 1 and the one in a 1 * 6.
 func TestBudgetMemoKey(t *testing.T) {
 	plain := classifySource(t, "@start\nrule main = a \"1\" a \"2\" $$\nrule a = b\nrule b = \"x\"\n")
 	keyed := classifySource(t, "var v int = 0\n@start\nrule main = {v := 1} a \"1\" a \"2\" $$\nrule a = {v == 1} b\nrule b = \"x\"\n")
@@ -91,7 +93,7 @@ func TestBudgetMemoKey(t *testing.T) {
 	if !plain.Memoized["a"] || !keyed.Memoized["a"] {
 		t.Fatalf("a is not memoized: %v %v", plain.Memoized, keyed.Memoized)
 	}
-	if want := plain.Budget.PerUnit + 8; keyed.Budget.PerUnit != want*uint64(keyed.Combinations) {
+	if want := plain.Budget.PerUnit + 9; keyed.Budget.PerUnit != want*uint64(keyed.Combinations) {
 		t.Errorf("keyed per unit %d with K = %d, want %d times K (plain %d)", keyed.Budget.PerUnit, keyed.Combinations, want, plain.Budget.PerUnit)
 	}
 }

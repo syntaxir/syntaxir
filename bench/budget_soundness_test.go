@@ -117,9 +117,9 @@ func TestBudgetSound(t *testing.T) {
 
 // budgetMutantDivisor is the factor by which TestBudgetSoundMutant shrinks the bound. The bound is
 // conservative (design record 079, Limitations): on this corpus a bound with half the constants still
-// holds, so the mutant divides them by 64, and the test also fails a derivation that has grown
-// looser than that.
-const budgetMutantDivisor = 64
+// holds, and the largest ratio of measured units to the bound is 1/143 (JSON), so the mutant divides
+// them by 256, and the test also fails a derivation that has grown looser than that.
+const budgetMutantDivisor = 256
 
 // TestBudgetSoundMutant checks that the soundness test can fail, and that the bound is within
 // budgetMutantDivisor of the units that the corpus counts: a bound with its constants divided by

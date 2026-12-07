@@ -335,6 +335,9 @@ type classifier struct {
 	scc       map[string]int // the strongly connected component of the call graph
 	recursive map[string]bool
 	memo      map[string]bool
+	// memoWithoutInsertion are the rules that a parse without token insertion memoizes, which the
+	// derived budget counts by (ruleFacts).
+	memoWithoutInsertion map[string]bool
 	// members are the rules of left-recursion cycles, other than leaders, that are memoized at a
 	// call outside the growths of their cycle at its position; outside are those calls.
 	members map[string]bool
@@ -452,6 +455,7 @@ func newClassifierOf(g *ast.Grammar, view *View, rf *ruleFacts, start string, co
 	k.an, k.facts = rf.an, rf
 	k.vars = rf.vars
 	k.memo, k.members = maps.Clone(rf.memo), rf.members
+	k.memoWithoutInsertion = maps.Clone(rf.memoWithoutInsertion)
 	k.outside = map[core.Node]bool{}
 	for _, r := range rules {
 		k.calls[r.Name] = k.callsOf(k.ruleBody(r.Name))
@@ -472,6 +476,7 @@ func newClassifierOf(g *ast.Grammar, view *View, rf *ruleFacts, start string, co
 		for _, r := range rules {
 			if k.isTrivia(r.Name) {
 				k.memo[r.Name] = true
+				k.memoWithoutInsertion[r.Name] = true
 			}
 		}
 	}
