@@ -438,6 +438,14 @@ func tsOpTable(code int) string {
 	return "[" + strings.Join(q, ", ") + "]"
 }
 
+// tsTruncate prints the truncation of the array a to n elements, with the library's truncate, which
+// stores the length only when the array is longer: V8 runs every store to an array's length in its
+// runtime, even one that keeps the length (see the head of lib.ts). The library of the setting
+// ts-guarded-lengths off stores the length bare.
+func tsTruncate(a, n string) string {
+	return fmt.Sprintf("truncate(%s, %s);", a, n)
+}
+
 // tsMemberKind returns the methods that classify a member name by action.MemberKinds: memberKind returns
 // its kind, and memberName the name of the field or capture that a member of that kind reads.
 func tsMemberKind() (kind, name string) {
@@ -661,8 +669,6 @@ var tsTarget = &Target{
 			return "this.newFrame(" + a[0] + ")"
 		case "frame.trail":
 			return "this.trail.length"
-		case "frame.drop":
-			return "this.trail.length = " + a[0]
 		case "frame.slots":
 			return a[0] + ".length"
 		case "env.scope":
@@ -813,8 +819,6 @@ var tsTarget = &Target{
 			return "this.memoKey(" + a[0] + ")"
 		case "rec.mark":
 			return "this.recovered.length"
-		case "rec.truncate":
-			return "this.recovered.length = " + a[0]
 		case "rec.since":
 			return "this.recSince(" + a[0] + ")"
 		case "rec.none":
@@ -991,9 +995,13 @@ var tsTarget = &Target{
 			// The parser of a library without the missing-token mode has no insertion (tsMissingTarget).
 			return tsFrameMark(decl, dst[0], "0"), true
 		case "frame.undo":
-			return fmt.Sprintf("for (let t = this.trail.length - 1; t >= %s; t--) {\n  const u = this.trail[t]!;\n  u.f[u.slot] = u.old;\n}\nthis.trail.length = %[1]s;", a[0]), true
+			return fmt.Sprintf("for (let t = this.trail.length - 1; t >= %s; t--) {\n  const u = this.trail[t]!;\n  u.f[u.slot] = u.old;\n}\n%s", a[0], tsTruncate("this.trail", a[0])), true
+		case "frame.drop":
+			return tsTruncate("this.trail", a[0]), true
+		case "rec.truncate":
+			return tsTruncate("this.recovered", a[0]), true
 		case "frame.save":
-			return fmt.Sprintf("this.saved.length = 0;\nfor (const x of %s) {\n  this.saved.push(x);\n}", a[0]), true
+			return fmt.Sprintf("%s\nfor (const x of %s) {\n  this.saved.push(x);\n}", tsTruncate("this.saved", "0"), a[0]), true
 		case "frame.restore":
 			return fmt.Sprintf("for (let t = 0; t < %s.length; t++) {\n  %[1]s[t] = this.saved[t]!;\n}", a[0]), true
 		case "opr.take":

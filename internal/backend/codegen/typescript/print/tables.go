@@ -41,6 +41,8 @@ type Params struct {
 	common.Params
 	// SparseMemo keeps the first-call table of a large parser sparse (useSparseMemo).
 	SparseMemo bool
+	// GuardedLengths prints and assembles truncate with a guard (ts-guarded-lengths); off, with the bare store.
+	GuardedLengths bool
 	// Control, if not nil, is the control of the printing step (cancel.New of the context of the step), which the
 	// printers of the grammar's code poll (BodyTarget.Control, Target.Control).
 	Control *cancel.Control
@@ -53,7 +55,7 @@ type Params struct {
 func Print(p *Parser, params Params, tables *execdata.Tables, given bool, hooks *Hooks) (result.Output, error) {
 	live := liveOf(tables.Plan)
 	tsg := newGenerator(p.Prog, p.Opts, live)
-	tsg.Params, tsg.sparseMemo, tsg.tables, tsg.control = params.Params, params.SparseMemo, tables, params.Control
+	tsg.Params, tsg.sparseMemo, tsg.guardedLengths, tsg.tables, tsg.control = params.Params, params.SparseMemo, params.GuardedLengths, tables, params.Control
 	if err := tsg.generate(p); err != nil {
 		return nil, err
 	}

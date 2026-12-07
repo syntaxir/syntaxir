@@ -10,8 +10,22 @@
 //
 // The code uses only erasable TypeScript syntax (no enums, namespaces or parameter properties), so
 // runtimes that strip types can run it directly, and only the ES2020 library (BigInt).
+//
+// A stack is truncated with truncate, never by a bare store: V8 runs every store to the length of
+// an array in its runtime, even one that keeps the length, at several times the cost of the
+// comparison that truncate makes first. The parse truncates its stacks at every backtracking point
+// and rule return, where they mostly have the length already. The setting ts-guarded-lengths
+// (mechanism G300) off assembles truncate with the bare store, as the reference form.
 
 // --- Library ---
+
+/**
+ * @internal Truncates the array a to n elements, storing its length only if a is longer (see the head of
+ * this file). The generator replaces the guard with a bare store when ts-guarded-lengths is off.
+ */
+export function truncate<T>(a: T[], n: number): void {
+  if (a.length > n) a.length = n;
+}
 
 /**
  * A value of an action, a predicate or a node field: a node, an int, a string, a bool or null. An int
@@ -439,7 +453,7 @@ export function print(v: Value, write: (v: Value, out: (string | Pending)[]) => 
       b.push(x);
       continue;
     }
-    parts.length = 0;
+    truncate(parts, 0);
     write(x.v, parts);
     for (let i = parts.length - 1; i >= 0; i--) {
       stack.push(parts[i]!);
@@ -3901,7 +3915,7 @@ export class Parser {
   kids(base: number): (Node | null)[] {
     this.allocValue(arrayBytes(this.kidStack.length - base));
     const ks = this.kidStack.slice(base);
-    this.kidStack.length = base;
+    truncate(this.kidStack, base);
     return ks;
   }
 
@@ -3913,14 +3927,12 @@ export class Parser {
 
   // dropKids pops kidStack[base:].
   dropKids(base: number): void {
-    this.kidStack.length = base;
+    truncate(this.kidStack, base);
   }
 
   // dropAbove pops values[base:].
   dropAbove(values: unknown[], base: number): void {
-    if (values.length > base) {
-      values.length = base;
-    }
+    truncate(values, base);
   }
 
   // reset returns to a mark: the position, variables, recovered errors and captures (undoing the
@@ -4056,7 +4068,7 @@ export class Parser {
     this.expTop = from;
     this.expBase = this.isoStack[mk + 1]!;
     this.farthest = this.isoStack[mk]!;
-    this.isoStack.length = mk;
+    truncate(this.isoStack, mk);
     return far;
   }
 
@@ -4069,7 +4081,7 @@ export class Parser {
     this.expTop = from;
     this.expBase = this.isoStack[mk + 1]!;
     this.farthest = this.isoStack[mk]!;
-    this.isoStack.length = mk;
+    truncate(this.isoStack, mk);
     this.mergeExpected(far, from, to);
   }
 
@@ -4279,7 +4291,7 @@ export class Parser {
     w.key = key;
     w.build = build;
     w.placed = false;
-    w.visits.length = 0;
+    truncate(w.visits, 0);
     w.recording = false;
     w.prev = -1;
     w.open = false;
@@ -4424,7 +4436,7 @@ export class Parser {
   skipEnd(): void {
     this.walkEnd();
     const w = this.walk();
-    w.vals.length = 0;
+    truncate(w.vals, 0);
     w.buf = null;
     w.hit = null;
     this.skipN--;
@@ -4449,7 +4461,7 @@ export class Parser {
       this.allocValue(arrayBytes(n));
       kids = w.vals.slice();
     }
-    w.vals.length = 0;
+    truncate(w.vals, 0);
     w.buf = null;
     w.hit = null;
     this.skipN--;
@@ -4494,7 +4506,7 @@ export class Parser {
       this.skipPut(v.pos, v.key, r);
       next = r;
     }
-    vs.length = 0;
+    truncate(vs, 0);
   }
 
   // skipLink sets the elements and errors of the record r of the visit v: the elements of the walk
@@ -4746,7 +4758,7 @@ export class Parser {
     const v = this.invoke(r, 0);
     if (v === undefined) {
       this.pos = start;
-      this.recovered.length = rec;
+      truncate(this.recovered, rec);
     }
     return v;
   }
@@ -4803,10 +4815,10 @@ export class Parser {
           this.growIsolate(g);
           const v = this.invoke(r, min);
           if (v === undefined) {
-            this.recovered.length = rec;
+            truncate(this.recovered, rec);
           }
           const s = this.growKeepStep(g, v, v !== undefined, this.recSince(rec));
-          this.recovered.length = rec;
+          truncate(this.recovered, rec);
           if (!this.growGrew(g, s)) {
             break;
           }
@@ -4819,11 +4831,11 @@ export class Parser {
             break;
           }
           this.growAdopt(g, v, this.recSince(rec));
-          this.recovered.length = rec;
+          truncate(this.recovered, rec);
         }
       }
       const best = this.growEnd(g);
-      this.recovered.length = rec;
+      truncate(this.recovered, rec);
       this.recAdd(best!.errs);
       bv = best!.node;
       bok = best!.ok;
@@ -4851,7 +4863,7 @@ export class Parser {
     }
     const l = new ErrList(this.recovered.slice(rec));
     this.chargeHeld(errListBytes(l));
-    this.recovered.length = rec;
+    truncate(this.recovered, rec);
     this.recovered.push(l);
     return l;
   }
@@ -4917,8 +4929,8 @@ export class Parser {
       const t = s.path[i]!;
       s.installed.delete(missingSiteKey(t.site, t.pos));
     }
-    s.path.length = n;
-    s.ids.length = n;
+    truncate(s.path, n);
+    truncate(s.ids, n);
   }
 
   // newestMissing returns the id of the newest insertion on the path, 0 for an empty path or outside
@@ -5836,7 +5848,7 @@ export class Parser {
     this.recordJumps(g);
     this.dropTable(g.gi);
     const best = this.gamma[g.gi]!.seed;
-    this.gamma.length = g.gi;
+    truncate(this.gamma, g.gi);
     if (g.gi === 0 && this.interned.size > 0) {
       this.interned.clear();
     }
@@ -5887,7 +5899,7 @@ export class Parser {
         js.push(acc);
       }
     }
-    g.run.length = 0;
+    truncate(g.run, 0);
   }
 
   // jumpShadowed reports whether findJump never returns the jump j after the jumps js: one of them
@@ -7377,7 +7389,7 @@ export class StreamParser extends Parser {
   // streamRelease is stream.release: the calls of the committed elements have returned, and no later
   // backtracking reaches the trail entries they made.
   streamRelease(): void {
-    this.trail.length = 0;
+    truncate(this.trail, 0);
     // The values built since the last release belong to the elements delivered since: a stream hands
     // them over, but a memo entry or skip record that a prune keeps may still reference them, so the
     // count keeps them until a prune discards every holder stored by now (releaseRetired).
@@ -7445,7 +7457,7 @@ export class StreamParser extends Parser {
   // and retained by the tail, and no active call restores a longer prefix of them (the start rule's call
   // saved an empty one), so the record forgets them. Memo entries keep their own lists.
   streamSettleErrors(): void {
-    this.recovered.length = 0;
+    truncate(this.recovered, 0);
     this.diagnosed = 0;
     // The tail counts the errors it retains, and only memo entries and skip records may still hold
     // the originals, until the next prune recounts them (recountMemoHeld).
@@ -7894,7 +7906,7 @@ export function trackedLayer<B extends ParserClass>(Base: B) {
       v = this.invoke(r, min);
       if (v === undefined) {
         this.pos = start;
-        this.recovered.length = rec;
+        truncate(this.recovered, rec);
       }
       return v;
     }
@@ -8265,8 +8277,8 @@ export class DocumentParser extends TrackedParser {
   override resumeFinish(r: RunState): void {
     this.runFinish(r);
     r.old = noRunElems;
-    r.mid.length = 0;
-    r.post.length = 0;
+    truncate(r.mid, 0);
+    truncate(r.post, 0);
     this.freeRuns.push(r);
   }
 
@@ -8296,8 +8308,8 @@ export class DocumentParser extends TrackedParser {
     r.site = site;
     r.start = this.pos;
     r.old = noRunElems;
-    r.mid.length = 0;
-    r.post.length = 0;
+    truncate(r.mid, 0);
+    truncate(r.post, 0);
     r.rec0 = this.recovered.length;
     r.seedReads0 = this.seedReads;
     r.reached0 = this.missingReached();
@@ -8520,7 +8532,7 @@ export class Actx {
       n.fresh = false; // the value of an action is final (see the engine's actionResult)
       return n;
     } finally {
-      this.p.created.length = this.cbase;
+      truncate(this.p.created, this.cbase);
     }
   }
 

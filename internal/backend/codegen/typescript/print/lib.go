@@ -25,6 +25,13 @@ var libModules = []struct{ file, heading string }{
 	{"profile.ts", "Profiling"},
 }
 
+// guardedBody is the body of the library's truncate and bareBody its reference form, which the library of
+// the setting ts-guarded-lengths off has: every truncation of a stack stores the length.
+const (
+	guardedBody = "if (a.length > n) a.length = n;"
+	bareBody    = "a.length = n;"
+)
+
 // tsExportDecl matches an exported declaration of the library.
 var tsExportDecl = regexp.MustCompile(`(?m)^export (?:abstract )?(function|class|const|let|interface|type) ([\p{L}\p{N}_$]+)`)
 
@@ -51,6 +58,8 @@ type libKey struct {
 	fsys     fs.FS
 	features common.FeatureSet
 	methods  string
+	// bare reports the reference form of truncate (guardedBody).
+	bare bool
 }
 
 // libCache memoizes the assembled library of each key, as print keys its library cache: only a source
@@ -62,7 +71,7 @@ var libCache struct {
 
 // loadLib assembles the library of fsys for parsers with the features fs from lib, the compositions
 // specialized for them (LibraryRequests), once per key (libKey).
-func loadLib(fsys fs.FS, features common.FeatureSet, lib *library.Library) (*tsLib, error) {
+func loadLib(fsys fs.FS, features common.FeatureSet, lib *library.Library, bare bool) (*tsLib, error) {
 	if fsys == nil {
 		return nil, fmt.Errorf("TypeScript generation needs the library source: set GenOptions.TSLib")
 	}
@@ -76,7 +85,7 @@ func loadLib(fsys fs.FS, features common.FeatureSet, lib *library.Library) (*tsL
 	}
 	k := reflect.TypeOf(fsys).Kind()
 	cacheable := k == reflect.String || k == reflect.Pointer
-	lk := libKey{fsys, features, key.String()}
+	lk := libKey{fsys, features, key.String(), bare}
 	libCache.mu.Lock()
 	defer libCache.mu.Unlock()
 	if cacheable {
@@ -84,7 +93,7 @@ func loadLib(fsys fs.FS, features common.FeatureSet, lib *library.Library) (*tsL
 			return lib, nil
 		}
 	}
-	out, err := assembleLib(fsys, features, ms)
+	out, err := assembleLib(fsys, features, ms, bare)
 	if err != nil {
 		return nil, err
 	}
@@ -100,7 +109,7 @@ func loadLib(fsys fs.FS, features common.FeatureSet, lib *library.Library) (*tsL
 // assembleLib returns the generated lib.ts of the library in fsys for parsers with the features fs:
 // lib.ts after its marker, with the printed methods ms substituted, followed by libModules, narrowed
 // to fs (narrowLib) unless fs has every feature, and the exported names of the result.
-func assembleLib(fsys fs.FS, features common.FeatureSet, ms []tsMethod) (*tsLib, error) {
+func assembleLib(fsys fs.FS, features common.FeatureSet, ms []tsMethod, bare bool) (*tsLib, error) {
 	read := func(name string) (string, error) {
 		data, err := fs.ReadFile(fsys, name)
 		return string(data), err
@@ -110,6 +119,12 @@ func assembleLib(fsys fs.FS, features common.FeatureSet, ms []tsMethod) (*tsLib,
 		return nil, err
 	}
 	src = substituteMethods(src, ms)
+	if bare {
+		if !strings.Contains(src, guardedBody) {
+			return nil, fmt.Errorf("the TypeScript library's truncate has no body %q", guardedBody)
+		}
+		src = strings.Replace(src, guardedBody, bareBody, 1)
+	}
 	i := strings.Index(src, tsLibMarker)
 	if i < 0 {
 		return nil, fmt.Errorf("the TypeScript library's %s has no marker %q", tsLibFileName, strings.TrimSpace(tsLibMarker))
@@ -149,7 +164,7 @@ func assembleLib(fsys fs.FS, features common.FeatureSet, ms []tsMethod) (*tsLib,
 // LibText returns the text of the generated lib.ts of the library in fsys, with the compositions of
 // lib specialized for every feature (LibraryRequests of common.AllFeatures).
 func LibText(fsys fs.FS, lib *library.Library) (string, error) {
-	out, err := loadLib(fsys, common.FeatureSet(common.AllFeatures), lib)
+	out, err := loadLib(fsys, common.FeatureSet(common.AllFeatures), lib, false)
 	if err != nil {
 		return "", err
 	}

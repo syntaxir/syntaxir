@@ -74,6 +74,8 @@ var mechanisms = []Mechanism{
 		Scope: "Expectation merges and tested calls in TypeScript", Partial: On(BackendTypeScript)},
 	{ID: "G250", Title: "Library of the Used Features", Page: "G250-used-library-features.md",
 		Scope: "Generated parsers with an embedded library", Partial: Generated},
+	{ID: "G300", Title: "Guarded TypeScript Stack Truncation", Page: "G300-guarded-typescript-stack-truncation.md",
+		Scope: "Truncations of the trail, recovered errors and other stacks of a TypeScript parse", Partial: On(BackendTypeScript)},
 	{ID: "M010", Title: "First-Character Dispatch", Page: "M010-first-character-dispatch.md",
 		Scope: "Choices whose alternatives have known first characters", Partial: Engines | Generated},
 	{ID: "M020", Title: "Character-Class Tests", Page: "M020-character-class-tests.md",

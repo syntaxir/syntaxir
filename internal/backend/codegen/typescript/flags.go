@@ -8,6 +8,8 @@ const (
 	// codegen.LiteralSharing.
 	TSLiteralSharing = "ts-literal-sharing"
 	SparseMemo       = "sparse-memo"
+	// GuardedLengths truncates the stacks of a parse with a guarded store of their length.
+	GuardedLengths = "ts-guarded-lengths"
 )
 
 func init() {
@@ -20,5 +22,9 @@ func init() {
 			Tradeoff:  "Memory in proportion to the positions visited against a page lookup per check",
 			Mechanism: "R030", Record: 136, Backends: pass.On(pass.BackendTypeScript),
 			Witnesses: []string{"many memoized rules"}},
+		pass.Flag{Name: GuardedLengths, Kind: pass.KindPrinter, Default: 1, Doc: "truncate the stacks of a TypeScript parse by storing their length only when they are longer",
+			Tradeoff:  "A comparison per truncation against a store that V8 runs in its runtime even when the length is unchanged",
+			Mechanism: "G300", Record: 184, Backends: pass.On(pass.BackendTypeScript),
+			Witnesses: []string{"recovery", "capture frames"}},
 	)
 }

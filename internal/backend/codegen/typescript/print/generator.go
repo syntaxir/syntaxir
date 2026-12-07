@@ -286,7 +286,7 @@ export function recognizeWithOptions(input: string | Uint8Array, options?: %[1]s
 	}
 	features := common.FeatureSet(tsg.tables.Library.Features)
 	shake := tsg.Params.UsedFeatures && opts.Lib != common.LibImport && tsg.Params.Decide(common.UsedFeatures, common.LibraryShaking)
-	return tsFiles(opts, features, prog.Run.HasMissing, shake, tsg.tables.Library, out.String(), types)
+	return tsFiles(opts, features, prog.Run.HasMissing, shake, tsg.tables.Library, !tsg.guardedLengths, out.String(), types)
 }
 
 // useSparseMemo reports whether the parser keeps the representation selector of its first-call table:
@@ -402,6 +402,8 @@ type Generator struct {
 	optionsType string
 	// sparseMemo is the parameter SparseMemo of the printing (Params).
 	sparseMemo bool
+	// guardedLengths is the parameter GuardedLengths of the printing (Params).
+	guardedLengths bool
 	// control is the control of the printing (Params.Control).
 	control *cancel.Control
 	// live holds the rules that a parse can enter (reach.go).
