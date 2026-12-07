@@ -282,9 +282,10 @@ Details:
   `sxir`): the generated code imports the packages of `syntaxir.dev/sxir/pkg/runtime` with either `-lib` mode, and with `-lib import` also
   `syntaxir.dev/sxir/pkg/runtime/libgo`. Both refer to the library protocol they were generated for, so a mismatched
   version fails the build on that line instead of misbehaving. With `-lib import`, `parser.go` declares
-  `const _ = rt.Protocol52`, and a library that does not implement the protocol fails with
-  `undefined: rt.Protocol52`. The embedded copy declares `const _ = valueimpl.Protocol43`, and a `pkg/runtime/value/impl` package that does
-  not serve the node representation of that protocol fails with `undefined: valueimpl.Protocol43`. Regenerate the
+  `const _ = rt.ProtocolN`, where N is the protocol version it was generated for, and a library that does not
+  implement the protocol fails with `undefined: rt.ProtocolN`. The embedded copy declares `const _ = valueimpl.ProtocolM`,
+  where M is the version that introduced the node representation it uses, and a `pkg/runtime/value/impl` package that
+  does not serve that representation fails with `undefined: valueimpl.ProtocolM`. Regenerate the
   parser with the `sxir` of the required version, or require a version of `syntaxir.dev/sxir` that implements the
   protocol.
 

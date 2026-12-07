@@ -209,22 +209,19 @@ not match.
 
 ## Migrating From Node Pointers
 
-Earlier versions returned nodes as `*value.Node` pointers and field values as `any`. A `value.Node` is now a handle
-that you pass by value:
+Code written against node pointers changes spelling as follows:
 
-| Before | Now |
+| Node pointer API | Handle API |
 |:--|:--|
 | `*value.Node` | `value.Node` |
 | `n == nil`, `n != nil` | `!n.IsValid()`, `n.IsValid()` |
 | `n.Field("Key").(*value.Node)` | `n.Field("Key")` |
 | `n.Field("Count").(int)` | `n.Field("Count").Value().(int)` |
 | `for name, v := range n.Fields()` with a type switch on `v` | `for name, c := range n.Fields()`, where `c` is a `Node` |
-| `WalkVisit.Value` and `WalkVisit.Node` | `WalkVisit.Node`, a `Node` that is the zero `Node` for nil |
-| `WalkListElement` edges into a `[]any` field | A Go slice in a field is a leaf of the walk |
+| `WalkVisit.Value` and `WalkVisit.Node` | `WalkVisit.Node`, which is the zero `Node` for nil |
 | `func(n *value.Node) error` for `ParseStream` | `func(n value.Node) error` |
 
-Handles compare equal exactly when they refer to the same node, so they work as map keys as pointers did. A handle in
-an `any`, such as an argument of `fmt.Println`, is stored in the interface; comparing it with a pointer is always false.
+A handle in an `any`, such as an argument of `fmt.Println`, compares equal only to another `Node`, never to a pointer.
 
 ## Typed Values
 
