@@ -1771,10 +1771,8 @@ The conditions below use these action expressions.
     what follows the Operators Rule expression), and what follows the
     Operators Rule expression. For a unit that cannot fail (condition 2 below),
     what follows the Operators Rule expression and, when its operator part
-    can examine input beyond its match through a scanning source (condition
-    2), the other operator parts of its round, each followed by what the rule
-    tries after it, and for a prefix operator part that can match nothing the
-    `operand` items too. A later `operand` item that succeeds through
+    overruns (condition 2), the other operator parts of its round, each
+    followed by what the rule tries after it. A later `operand` item that succeeds through
     the memo answer of a call that the failed one made ends where that call
     ended, so what follows it there is part of the continuation, as for the
     later alternatives of a choice. The Operators Rule **nests** when it has a prefix
@@ -2346,9 +2344,13 @@ bound by these conditions, and has to say so.
    ([Operators Rule](../language/operators-rule.md)). The other operator parts
    of the round share its evaluation of the `skip`, and after a refusal the
    parser does not fall back to another operator part. After a loss the round
-   goes on after the match of the part that wins, which is no shorter, or
-   after a prefix part that matches nothing, when no other prefix part
-   matches, with the `operand` items. What the part examined there again is
+   goes on after the match of the part that wins, which is no shorter. When no
+   part wins, after a prefix part that matches nothing the head goes on with
+   the `operand` items at the same position, which follow the part's
+   expression there as its right operand would, and after a postfix part that
+   matches nothing the level ends, which is the continuation that follows a
+   refusal.
+   What the part examined after a loss again is
    only what its sources examined beyond its own match, a constant unless
    the part **overruns**: the part, directly or through the rules that it
    calls, transitively, has a positive lookahead that reaches a scanning
@@ -2361,11 +2363,14 @@ bound by these conditions, and has to say so.
    Operators Rule expression, which includes the rounds of an enclosing
    evaluation of the rule when the rule nests through a call; when its
    operator part overruns, also against each other operator part of the
-   round, followed by what the rule tries after that part, and, for a prefix
-   part that can match nothing, against the `operand` items; and not at all
+   round, followed by what the rule tries after that part; and not at all
    when neither its `skip` nor its operator part contains a scanning source.
    A `skip` with a scanning source adds no other operator part: the round
-   evaluates it once, before each of them.
+   evaluates it once, before each of them. The `operand` items after a prefix
+   part that matches nothing need no check of the part's unit: the units in
+   the part through which it overruns, a lookahead, repetition or option, are
+   checked against what follows them in the part and then the part's right
+   operand, which parses the `operand` items at the same position.
    A unit that contains a scanning source and can evaluate a left call before
    it examines the input, and that is not an alternative of a choice, fails
    this condition,

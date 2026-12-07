@@ -1551,8 +1551,9 @@ condition 2), whatever the `skip` before it contains. Then an unfailing unit fai
 only before its right operand starts, and what the parser evaluates after it
 examines again only what follows a refusal and, when its part overruns
 ([Conditions for Linear Cost](../runtime/parsing.md#conditions-for-linear-cost),
-condition 2), the other parts of the round and, after a prefix part, the `operand`
-items: if its part matches, is selected and its level does not refuse it, it
+condition 2), the other parts of the round and, after a prefix part that matches
+nothing, the `operand` items, against which the units in the part through which it
+overruns are checked (case (c) below): if its part matches, is selected and its level does not refuse it, it
 succeeds, and a unit that succeeds is not restarted; if its part matches and loses
 the selection, to a part that matches longer or as long and declared first, or as
 a prefix or postfix part that matches nothing, the round goes on after the same
@@ -1594,37 +1595,71 @@ a `#cut` skips nothing and fails no round. Separately, an `operand` item before
 the one that always succeeds that commits the choice with a `#cut` is excluded by
 the definition. So every evaluation
 succeeds. A part that is not postfix therefore has a right operand that succeeds,
-and an unfailing unit fails only when its part does not match, when another
-part of the round matches longer and is selected, or when its level refuses it.
-Its right operand has not been started by then, so it has examined
-only what the `skip` and the part examined in the round, or in the head for a
-prefix part, where the `skip` is evaluated once and each part of the rule at most
-once (*Operators Rules* above). A part that does not match fails before a source
-in it examined input, since it cannot fail after one. What the parser evaluates
-after the unit is then one of three things. The other parts of the same round or
-head, and the `operand` items after the prefix parts of a head, are evaluated
-after the same evaluation of the `skip` and start where it ended, so within the
-round they examine none of the input that the `skip` examined before where it
-ended, and of what the part examined only what it examined before its sources,
-which the other conditions bound as for a unit without a scanning source. Or
-another part of the round matches longer and is selected: the unit's part was
-evaluated once in the round, as every part is, and is not evaluated again, and
-the selected part ends past the end of the unit's part, where the rest of the
-level goes on, so what follows examines again none of what the `skip` and the
-unit's part examined up to that end. Or the level ends, when the round selects no part or
-the level refuses the part: the enclosing levels take the settled outcome of its
-round from the carry, which examines nothing (*Levels that end at one
-position*), and what follows the rule goes on. The operator parts after a refusal
-are not a continuation, since the parser does not fall back to a shorter
-candidate. The continuations that can examine again the input of a source of the
-unit, in the `skip` or in the part, are therefore those that follow a refusal,
-what follows the rule. When the rule nests through a call, as in an `operand`
-item `"(" E` of the rule `E`, they include the rounds of the enclosing evaluation
-of the expression at the position where the inner one ended: a carry does not
-pass out of a call, so those rounds evaluate the `skip` there again, and
-condition 2 checks the unit against them. When neither the `skip` nor the part
-contains a scanning source, the unit examines no source before it ends, so
-condition 2 has nothing to check for it. $\square$
+and an unfailing unit ends without being applied only before its right operand
+starts: its part does not match; its level refuses it; or its part matches and
+loses the selection, to another part of the round that matches longer, or as long
+and is declared first, or because a prefix or postfix part that matches nothing is
+no candidate. A part that does not match fails before a source in it examined
+input, since it cannot fail after one. What the parser evaluates after the unit
+is then one of these.
+
+The other parts of the same round or head, and the `operand` items after the
+prefix parts of a head, are evaluated after the same evaluation of the `skip` and
+start where it ended, so within the round they examine none of the input that the
+`skip` examined before where it ended; the `skip` is evaluated once in the round,
+and each part of the rule at most once (*Operators Rules* above).
+
+If the level refuses the part, or the round selects no part after a postfix part,
+the level ends: the enclosing levels take the settled outcome of its round from
+the carry, which examines nothing (*Levels that end at one position*), and what
+follows the rule goes on. The operator parts after a refusal are not a
+continuation, since the parser does not fall back to a shorter candidate. These
+are the continuations that follow a refusal, what follows the rule. When the rule
+nests through a call, as in an `operand` item `"(" E` of the rule `E`, they
+include the rounds of the enclosing evaluation of the expression at the position
+where the inner one ended: a carry does not pass out of a call, so those rounds
+evaluate the `skip` there again, and condition 2 checks the unit against them.
+
+If the part loses the selection, the round goes on after the match of the part
+that wins, from its end, which is at or after the end of the lost part's match;
+the lost part is not evaluated again in the round. So what follows reads again
+none of the input that the lost part matched, and of what its sources examined
+only what lies beyond the end of its match. Three cases bound that input.
+
+(a) A part that does not overrun examines at most a constant beyond its match. It
+cannot fail after a source, so each source in it either ends its match where it
+stopped, after examining the one character that ends it, or is followed only by
+tries that fail before a source examined input, such as the items of a failing
+iteration before its sources, whose cost is a constant by the argument of
+[Lemma 1](#lemma-1-local-cost). Lookaheads examine beyond the match without
+consuming it, but a positive lookahead that reaches a source, and a repetition or
+an option whose expression can fail after a source, are exactly what overrunning
+means, directly or through the rules that the part calls, transitively.
+
+(b) Case (a) rests on "cannot fail after a source" being conservative for every
+construct that can undo input that a source examined: a choice whose alternative
+fails after a source, a negative lookahead around a source, a `#recover` and a
+`#missing`, a call of a rule that can fail after a source, and a call of a rule
+of a cycle, which is a scanning source that can fail, growths included
+([Conditions for Linear Cost](../runtime/parsing.md#conditions-for-linear-cost),
+condition 2). Each of these makes the part one that can fail after a source, so a
+part that cannot fail after a source contains none of them outside a repetition or
+option whose expression can fail after a source, which overruns, or a lookahead,
+which a positive lookahead that reaches a source makes overrun and a negative one
+around a source makes fail after it.
+
+(c) A part that overruns is checked by condition 2 against the other parts of its
+round, each followed by what the rule tries after it, which are the continuations
+of a loss to a part that wins. After a prefix part that matches nothing and no
+part that wins, the head goes on with the `operand` items at the same position;
+they follow the part's expression there as its right operand would, so the units
+through which the part overruns, its lookaheads, repetitions and options, which
+condition 2 checks against what follows them in the part and then the right
+operand, are checked against those items already, and the unit of the part needs
+no check against them.
+
+When neither the `skip` nor the part contains a scanning source, the unit examines
+no source before it ends, so condition 2 has nothing to check for it. $\square$
 
 *Open question.* Two hypotheses are used by the proof but no grammar is known to
 need them: that no `operand` item before the total one has a `#cut` that commits the

@@ -46,20 +46,18 @@ func (k *classifier) operatorFailure(u *unit, conts []contSpec) (checked []contS
 	// A part with a source of its own can match and still be abandoned: another part that matches
 	// longer, or as long and declared first, wins the selection (spec/language/operators-rule.md,
 	// "Operator selection"), and a prefix or postfix part that matches nothing is no candidate. The
-	// round then goes on with the part that wins, after its match, or after a prefix part that
-	// matches nothing and no other prefix part, with the operand items. The match of the abandoned
-	// part is no longer than that of the winner, and a part that cannot fail after a source examines
-	// beyond its own match no more than a constant unless it overruns (overruns): only then can the
-	// parts of the round and the operand items examine again what its sources examined, so only then
-	// are they continuations of the unit. The skip alone does not make them so: it is evaluated
-	// once for the round, before every part.
+	// round then goes on after the match of the part that wins, which is no shorter, and a part that
+	// cannot fail after a source examines beyond its own match no more than a constant unless it
+	// overruns (overruns): only then can the parts of the round examine again what its sources
+	// examined, so only then are they continuations of the unit. When no part wins, the level ends
+	// after a postfix part that matches nothing, the continuation marked refused, and the head goes
+	// on with the operand items after a prefix part that matches nothing; those items need no check
+	// here, since the units through which the part overruns are checked against what follows them
+	// in the part and then its right operand, which parses the same operand items at the same
+	// position. The skip alone adds no part: it is evaluated once for the round, before every part.
 	lost := nfOn.selectionLoss && k.containsSource(p.Line.Body) && (!nfOn.overrunGate || k.overruns(p.Line.Body))
-	empty := p.Kind != ast.Infix && k.nullableOf(p.Line.Body)
 	for _, cs := range conts {
-		switch {
-		case cs.refused,
-			lost && cs.sibling,
-			lost && !cs.sibling && empty && p.Kind == ast.Prefix:
+		if cs.refused || lost && cs.sibling {
 			checked = append(checked, cs)
 		}
 	}
