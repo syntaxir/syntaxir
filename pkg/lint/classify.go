@@ -96,8 +96,9 @@ type Classification struct {
 	// values of the variables that memoized rules read at one position.
 	Combinations int
 	// Budget is the bound on the compute units of a parse that the classification derives, for the
-	// class Linear only, and nil for any other class. It is reported and is not applied as a
-	// default limit.
+	// class Linear only, and nil for any other class and for a Linear grammar whose bound the
+	// derivation cannot give (an action whose values it cannot bound by the input they read). It is
+	// reported and is not applied as a default limit.
 	Budget *Budget
 }
 

@@ -338,6 +338,9 @@ type classifier struct {
 	// memoWithoutInsertion are the rules that a parse without token insertion memoizes, which the
 	// derived budget counts by (ruleFacts).
 	memoWithoutInsertion map[string]bool
+	// budgetValues is the analysis of the sizes of values for the derived budget, made when it is
+	// first needed.
+	budgetValues *valueAnalysis
 	// members are the rules of left-recursion cycles, other than leaders, that are memoized at a
 	// call outside the growths of their cycle at its position; outside are those calls.
 	members map[string]bool
