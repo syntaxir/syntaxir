@@ -228,7 +228,8 @@ marker below, never a number from elsewhere.
 
 1. **One capture.** Every number of a board version comes from one run: one SyntaxIR commit, one harness commit,
    one machine, one measurement window, all board parts in one capture. The exact measures (compute units, allocated
-   bytes and allocations, sizes) come from the deterministic part of that same capture (Decision 9). Numbers from
+   bytes and allocations, sizes) come from the deterministic part of that same capture (Decision 9). (Amended
+   2026-12-07: allocated bytes and allocations are counted, not exact; Decision 7, Memory.) Numbers from
    different runs are never mixed on a page, and a rerun of noisy rows never replaces rows of a board version.
 2. **A valid run.** The timed parts pass the timed method: not rejected by their A/A geomean, measured on mains power
    under the exclusive lock in a window, not with `-force`, on a clean checkout of a commit of SyntaxIR's `main`, in
@@ -389,8 +390,21 @@ differential check per case.
   collector lets the heap grow to about twice what it kept live, so a warm run can reach twice the sweep's peak; in the
   first capture a rung of 2.4 GB in the sweep reached the 4 GB cap warm. A scaling rung is timed only when its sweep
   peak is at most half the memory cap; a larger one is a single run.)
+  (Amended 2026-12-07: allocated bytes and allocations are counted, not exact. With the collector off and no
+  collection during the measurement, two processes of one build and input still count slightly differently: by
+  about one allocation and 160 B in encoding/json, and by 16 to 32 B in SyntaxIR, where maps grow differently under
+  their per-process random seeds; no setting of the toolchain fixes either. The board gives these values a kind of
+  their own, counted, beside timed, single and exact, and the method section states the observed spread. Each row and
+  rung is counted once, in a process of its own; a tenth of them, chosen by a hash, are counted twice, and the two
+  counts agree when bytes and allocations are each within 1e-4 of the larger or the allocations within 2. Counts that
+  do not agree fail the capture. Compute units and sizes stay exact. A rung's count comes from a count run beside the
+  sweep's run, which keeps the collector on so that its time, peak and outcome are unchanged; a count during which
+  the collector ran is not clean, and a scaling series' allocated bytes end before its first rung without a clean
+  count.)
 - **Machine independence.** Compute units, allocated bytes and allocation counts are the same on every machine with
   one toolchain and target; times and peak memory belong to the named machine. The page says which is which.
+  (Amended 2026-12-07: allocated bytes and allocations do not depend on the machine but vary slightly between
+  processes; see Memory.)
 - **Outcomes of a hostile case**, recorded separately from growth; each run has exactly one:
   - *completes*: the tool returns a result (success or an ordinary syntax error) before either external cap;
   - *controlled stop*: the tool returns an error from its own limit (compute, depth, memory) before either cap, a
@@ -474,7 +488,9 @@ flowchart LR
 - **Deterministic part.** A new part of the harness measures the exact measures in the same capture, through the
   public surface: allocated bytes and allocations of each Go entrant with the collector off, and the exact compute
   units of each SyntaxIR entrant (`WithComputeReport`), at every point of the size ladders and of the hostile corpus.
-  It writes them to `results/` with the same provenance. It needs no window, but a board version takes it from the
+  (Amended 2026-12-07: the allocation counts are counted, not exact, as Decision 7, Memory, says; the hostile corpus
+  records them in its sweep's raw results without a board field.) It writes them to `results/` with the same
+  provenance. It needs no window, but a board version takes it from the
   capture of its run, so its toolchain and commit are those of the times beside it. The main repository's
   `bench/metrics` stays the landing gate and is not a source of board data.
 - **Board data.** `render` writes a versioned `board.json` from `results/` alongside `RESULTS.md` and `figures.json`
