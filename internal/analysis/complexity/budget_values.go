@@ -26,10 +26,12 @@ import (
 // leaves the budget absent.
 //
 // An operation is a scanning source over its read input (Lemma 6), so the derivation counts it as the
-// body of a repetition at its place: the terms of ρ_d count budgetCover times for each evaluation of
-// the operation, and once more for each of the d evaluations around it that read the same input. One
-// evaluation of an operation of cost c + Σ_d a_d·ρ_d at its place counts
-// c + Σ_d a_d·(1 + (d + 1)·budgetCover) (valueCost.units).
+// body of a repetition at its place: the terms of ρ_d count once for each evaluation of the operation
+// and, for it and each of the d evaluations around it that read the same input, the activations of
+// a scanning source, budgetSourceActivations for each position and budgetSourceRestarts for each
+// evaluation. m evaluations at one position of an operation of cost c + Σ_d a_d·ρ_d at its place
+// count c·m + Σ_d a_d·(m + (d + 1)·(budgetSourceActivations + budgetSourceRestarts·m))
+// (valueCost.units).
 
 // sizeTerm is a size or a cost: c + Σ_d rho[d]·ρ_d + Σ_p par[p]·p, where p are the sizes of the
 // parameters of the lambdas that enclose the expression (paramSize). inf marks a size with no bound.
@@ -304,14 +306,17 @@ func (s *shape) elem() *shape {
 
 func (s *shape) field(name string) *shape {
 	switch {
-	case s == nil:
-		return nil
-	case s.top:
+	case s == nil, s.top:
 		return topShape
 	case s.sym != nil:
 		return s.symPart("F:" + name)
 	}
-	return s.fields[name]
+	// A struct that the analysis built holds every field of its type; a field that a shape does
+	// not hold is not known to be empty.
+	if f, ok := s.fields[name]; ok {
+		return f
+	}
+	return topShape
 }
 
 // joinShape is a shape at least both a and b.
@@ -330,12 +335,12 @@ func joinShape(a, b *shape) *shape {
 		return materialize(a, b)
 	}
 	out := &shape{N: joinSize(a.N, b.N), T: joinSize(a.T, b.T), el: joinShape(a.el, b.el)}
-	for name, f := range a.fields {
-		out.setField(name, joinShape(f, b.fields[name]))
+	for name := range a.fields {
+		out.setField(name, joinShape(a.field(name), b.field(name)))
 	}
-	for name, f := range b.fields {
+	for name := range b.fields {
 		if _, ok := a.fields[name]; !ok {
-			out.setField(name, f)
+			out.setField(name, topShape)
 		}
 	}
 	return out
@@ -383,24 +388,19 @@ func mapShape(s *shape, f func(sizeTerm) sizeTerm) *shape {
 // valueCost is the cost of an operation or an expression, and its validity.
 type valueCost struct{ sizeTerm }
 
-// units returns the units at the place of the operation for one of its evaluations, by the counting
-// of ρ above, and false if the cost has no bound.
-func (v valueCost) units() (uint64, bool) {
+// units returns the units at the place of the operation as a count of its evaluations at one
+// position, by the counting of ρ above, and false if the cost has no bound.
+func (v valueCost) units() (budgetCount, bool) {
 	if v.inf || len(v.par) > 0 {
-		return 0, false
+		return budgetCount{}, false
 	}
-	total := v.c
+	var s sat
+	total := budgetCount{0, v.c}
 	for d, a := range v.rho {
-		w := uint64(1 + (d+1)*budgetCover)
-		x, ok := satMul(a, w)
-		if !ok {
-			return 0, false
-		}
-		if total, ok = satAdd(total, x); !ok {
-			return 0, false
-		}
+		reads := s.plus(once, s.scale(uint64(d+1), budgetActivations))
+		total = s.plus(total, s.scale(a, reads))
 	}
-	return total, true
+	return total, !s.over
 }
 
 // valueAnalysis computes the shapes of the values of rules and the costs of action expressions over
@@ -750,12 +750,12 @@ func sumShape(a, b *shape) *shape {
 		return topShape
 	}
 	out := &shape{N: addSize(a.N, b.N), T: addSize(a.T, b.T), el: sumShape(a.el, b.el)}
-	for name, f := range a.fields {
-		out.setField(name, sumShape(f, b.fields[name]))
+	for name := range a.fields {
+		out.setField(name, sumShape(a.field(name), b.field(name)))
 	}
-	for name, f := range b.fields {
+	for name := range b.fields {
 		if _, ok := a.fields[name]; !ok {
-			out.setField(name, f)
+			out.setField(name, topShape)
 		}
 	}
 	return out
@@ -925,11 +925,21 @@ func (v *valueAnalysis) expr1(t core.ActionExpr, ctx *exprCtx) (*shape, sizeTerm
 	case *core.Member:
 		s, cost := v.expr(x.X, ctx)
 		if x.Field == "" {
-			return nil, cost
+			// A node member. Value is the value of the node, of the shape that the analysis gives
+			// the node; the others are positions, scalars that expr makes empty, or values that the
+			// analysis does not follow.
+			if x.Name == "Value" && s != nil {
+				return s, cost
+			}
+			return topShape, cost
 		}
 		return s.field(x.Field), cost
 	case *core.New:
+		// The fields not given hold their zero values, which are empty.
 		out := &shape{}
+		for _, name := range x.Declared {
+			out.setField(name, nil)
+		}
 		var cost sizeTerm
 		for _, f := range x.Fields {
 			s, c := v.expr(f.Value, ctx)
@@ -1206,7 +1216,7 @@ func (v *valueAnalysis) foldShape(init, body *shape, lam *core.Lambda, ls *shape
 
 // actionCost returns the units of one evaluation of the action expression t at its place, and false
 // when they have no bound.
-func (k *classifier) actionCost(t core.ActionExpr, r *core.Rule, place core.Node) (uint64, bool) {
+func (k *classifier) actionCost(t core.ActionExpr, r *core.Rule, place core.Node) (budgetCount, bool) {
 	_, cost := k.values().expr(t, &exprCtx{rule: r, place: place})
 	return valueCost{cost}.units()
 }

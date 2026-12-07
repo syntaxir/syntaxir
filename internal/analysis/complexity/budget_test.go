@@ -10,26 +10,35 @@ func TestBudgetDerivation(t *testing.T) {
 		// "ab" counts its two bytes and an error, "c" one byte and an error; the start rule is
 		// evaluated once, by the entry call (Lemma 10).
 		{"literals", "@start\nrule main = \"ab\" \"c\" $$\n", 5},
-		// A class counts four units and an error; the repetition covers each position twice.
-		{"repetition", "@start\nrule main = [a-z]* $$\n", 10},
+		// A class counts four units and an error; the repetition, evaluated once for each position,
+		// counts 6 activations for each position and 1 for each evaluation (Lemma 4).
+		{"repetition", "@start\nrule main = [a-z]* $$\n", 5 * (6 + 1)},
 		// a is not memoized, so its two call sites evaluate it twice: main costs 2 for its two calls
 		// and a costs 2 * 2 for its literal (Lemma 10).
 		{"transient rule", "@start\nrule main = a a $$\nrule a = \"x\"\n", 6},
-		// e is in a cycle of one rule, so it is evaluated 2 * (1 + 1) times: 4 * 7 for its call and
-		// three literals, and 1 for the call of e in main (Lemma 5).
-		{"left recursion", "@start\nrule main = e $$\nrule e = e \"+\" \"a\" / \"a\"\n", 29},
-		// The outer repetition counts its body twice, and the inner one its body twice for each of
-		// those: "a" 2 * 2 and "b" 2 * 4. The inner repetition is a run site, restarted by the outer
-		// one, whose suffix copies count 1 for each of its 4 iterations.
-		{"nested repetitions", "@start\nrule main = (\"a\" \"b\"*)* $$\n", 16},
+		// e leads a cycle of one rule, with a growth at each position in each of the 2 lookahead
+		// states: 2 steps for each growth, and its growth activations as those of a scanning source
+		// evaluated once for each growth, 6 + 2. Each of the 12 evaluations counts its call and three
+		// literals, 7, and main 1 for its call of e (Lemma 5).
+		{"left recursion", "@start\nrule main = e $$\nrule e = e \"+\" \"a\" / \"a\"\n", (2*2+6+2)*7 + 1},
+		// An Operators Rule without a skip, of one level, evaluated once at each position: the
+		// operand line is evaluated in each of the 13 + 39 * 6 = 247 heads, its "a" 2 units, and the
+		// infix line in each of the 246 + 247 = 493 rounds, its "+" 2 units; e is not memoized and
+		// main calls it once.
+		{"operators", "@start\nrule main = e $$\nrule e = #operators { operand \"a\"; level add { infix left \"+\" } }\n", 1 + 247*2 + 493*2},
+		// The outer repetition, evaluated once at each position, counts 6 + 1 = 7 iterations, and the
+		// inner one, evaluated in each of those, 6 + 7 = 13: "a" 2 * 7 and "b" 2 * 13. The inner
+		// repetition is a run site, restarted by the outer one, whose suffix copies count 1 for each
+		// of its 13 iterations.
+		{"nested repetitions", "@start\nrule main = (\"a\" \"b\"*)* $$\n", 2*7 + 2*13 + 13},
 		// "a" and ";" count 2 each, the recovery 2 (the error built, and the error charged again at a
-		// take, Lemma 14), its skip a class under a repetition (4 + 1, twice) and ";" (2), and the
-		// take at the store that ends the evaluation 1: 2 + 2 + 2 + 10 + 2 + 1.
-		{"recovery", "@start\nrule main = (\"a\" \";\") #recover(skip=[^;]* \";\") $$\n", 19},
+		// take, Lemma 14), its skip a class under a repetition (4 + 1, 6 + 1 times) and ";" (2), and the
+		// take at the store that ends the evaluation 1: 2 + 2 + 2 + 5 * 7 + 2 + 1.
+		{"recovery", "@start\nrule main = (\"a\" \";\") #recover(skip=[^;]* \";\") $$\n", 2 + 2 + 2 + 5*7 + 2 + 1},
 		// With a recovery, a call adds 1 for the list that it may record: main is 2 for the call and 1
 		// for the take; a, evaluated once as main calls it once (Lemma 10), is "x" 2, the recovery 2,
-		// its skip 12 and the take 1: 3 + 17.
-		{"recovery with a call", "@start\nrule main = a $$\nrule a = (\"x\" #recover(skip=[^;]* \";\"))\n", 20},
+		// its skip 5 * 7 + 2 and the take 1: 3 + 42.
+		{"recovery with a call", "@start\nrule main = a $$\nrule a = (\"x\" #recover(skip=[^;]* \";\"))\n", 3 + 2 + 2 + 5*7 + 2 + 1},
 		// The captures count nothing, nor does the action, which reads one and builds nothing: the
 		// literals 2 + 2.
 		{"captures and action", "@start\nrule main = x:\"a\" y:\"b\" => $x\n", 4},
