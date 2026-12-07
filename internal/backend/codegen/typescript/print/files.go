@@ -101,7 +101,7 @@ func substituteMethods(src string, ms []tsMethod) string {
 // compositions specialized for fs (specialized, which must hold the requests of LibraryRequests), for a
 // grammar with #missing if missing. With shake, the library a LibEmbed parser carries keeps only what
 // the parser's files name (shakeLib).
-func tsFiles(opts common.GenOptions, fs common.FeatureSet, missing, shake bool, specialized *library.Library, body, types string) ([]common.GeneratedFile, error) {
+func tsFiles(opts common.GenOptions, fs common.FeatureSet, missing, shake bool, specialized *library.Library, bare bool, body, types string) ([]common.GeneratedFile, error) {
 	want, err := LibraryRequests(fs)
 	if err != nil {
 		return nil, err
@@ -117,7 +117,7 @@ func tsFiles(opts common.GenOptions, fs common.FeatureSet, missing, shake bool, 
 	}) {
 		return nil, fmt.Errorf("internal error: the TypeScript library is not specialized for the features of the parser")
 	}
-	lib, err := loadLib(opts.TSLib, fs, specialized)
+	lib, err := loadLib(opts.TSLib, fs, specialized, bare)
 	if err != nil {
 		return nil, err
 	}

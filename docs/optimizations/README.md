@@ -63,6 +63,7 @@ A backend cell is `✓` where the mechanism acts on every parser of the backend,
 | [G260](mechanisms/G260-ordinary-vm-modules.md) | Ordinary VM Modules | The parses of the VMs outside Documents that observe no rule call | — | ✓ | ✓ | — | — | — | — | `ordinary-modules` |
 | [G270](mechanisms/G270-fused-vm-instructions.md) | Fused VM Instructions | Frequent runs of instructions in the decoded Flow bodies of the VMs | — | Partial | Partial | — | — | — | — | `sxir_reference_vm_fusion` (reference) |
 | [G280](mechanisms/G280-unchecked-vm-register-access.md) | Unchecked VM Register Access | Register operands of the instructions of the VMs | — | ✓ | ✓ | — | — | — | — | `sxir_reference_vm_unchecked_registers` (reference) |
+| [G300](mechanisms/G300-guarded-typescript-stack-truncation.md) | Guarded TypeScript Stack Truncation | Truncations of the trail, recovered errors and other stacks of a TypeScript parse | — | — | — | — | — | — | Partial | `ts-guarded-lengths` |
 | [M010](mechanisms/M010-first-character-dispatch.md) | First-Character Dispatch | Choices whose alternatives have known first characters | Partial | Partial | Partial | Partial | Partial | Partial | Partial | `dispatch`, `guards`, `trivia-guards`, `guarded-classes` |
 | [M020](mechanisms/M020-character-class-tests.md) | Character-Class Tests | Character classes in the engines | ✓ | ✓ | ✓ | — | — | — | — | `class-forms`, `sxir_reference_class_masks` (reference) |
 | [M030](mechanisms/M030-literal-matching.md) | Literal Matching | Literals over loaded input in the engine | ✓ | ✓ | ✓ | — | — | — | — | `sxir_reference_literals` (reference) |
@@ -125,6 +126,7 @@ The settings are the same-source controls of the optimizations: the flags of `-o
 | `literal-sharing` | G130 | printer | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go | [136](logs/136-measured-effect-of-the-generation-flags.md) |
 | `method-sharing` | G010 | printer | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go, TypeScript | [136](logs/136-measured-effect-of-the-generation-flags.md) |
 | `spanless-values` | A300 | printer | opt-in | typed Go | [177](logs/177-spanless-typed-values.md) |
+| `ts-guarded-lengths` | G300 | printer | adopted (speed, memory, size) | TypeScript | [184](logs/184-guarded-typescript-stack-truncation.md) |
 | `ts-literal-sharing` | G130 | printer | opt-in | TypeScript | [136](logs/136-measured-effect-of-the-generation-flags.md) |
 | `used-features` | G250 | printer | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go, TypeScript | [144](logs/144-library-of-the-used-features.md) |
 | `sparse-memo` | R030 | storage | adopted (speed, memory, size) | TypeScript | [136](logs/136-measured-effect-of-the-generation-flags.md) |
