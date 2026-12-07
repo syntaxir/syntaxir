@@ -89,7 +89,8 @@ includes compressed memory: plain RSS misses it, and it was what grew.
   command as typed, with the worktree paths written as `WT` and the output options' values dropped), plus
   a quarter and 256 MiB, at most the budget. A heavy command without history reserves the typical peak
   of its kind with the same margin, at least `SXIR_MEM_DEFAULT_FLOOR_GB` (default 4): the
-  `SXIR_MEM_DEFAULT_PCT` percentile (default 90) of the peaks in the history of the gates, or of the other
+  `SXIR_MEM_DEFAULT_PCT` percentile (default 90) of the peaks of the heavy commands in the history (the
+  history records each command's class; light and timed runs do not count), of the gates or of the other
   commands, and the whole budget while the history holds fewer than `SXIR_MEM_DEFAULT_SAMPLES` (default 5)
   of its kind. A light one reserves `SXIR_MEM_LIGHT_GB` (default 4). A default that is too small costs a
   rerun alone, never the budget, and the job's peak becomes its history. The live reservations are
@@ -108,15 +109,20 @@ includes compressed memory: plain RSS misses it, and it was what grew.
   `hack/gate.sh` run through `mg_run`. A command that passes the whole budget fails as before (exit 76),
   and a stop at the whole budget is not rerun.
 - Waiting holds nothing, and a big job is not starved. A job that does not fit waits with nothing
-  held. When a job that is first in line (its turn in its queue is due) does not fit, in memory or in
-  threads, it takes the barrier (`reserve/barrier`). A later job that fits beside the reservations passes
-  it, at most `SXIR_MEM_BARRIER_BYPASS` times (default 4) for that barrier (`reserve/barrier.bypassed`
-  counts them), so that small jobs keep the idle slots busy; after that, no other job reserves while the
-  barrier is held, so the holders run to their end and the room grows. The barrier's wait is bounded:
-  the holders at its arrival and at most that many jobs that passed it each run to their end, and then
-  its room is free. The barrier goes when its job reserves or ends, and a barrier of a dead job is
-  removed. A timed (exclusive) job needs the whole budget and ignores the barrier without counting as a
-  pass; it waits only for the test slots to drain, as before.
+  held. When a job that is first in line in its own queue (its turn is due) does not fit, in memory or in
+  threads, it joins the memory waiters at that first refusal (`reserve/waiters/`, numbered in arrival
+  order across every queue: test slots, `benchlock.sh` and direct gate runs alike). The oldest live waiter
+  holds the barrier (`reserve/barrier`, with its class and its passes in `reserve/barrier.state`), however
+  seldom its queue polls, and no later waiter takes it. While a heavy or light job holds the barrier, a
+  later job that fits beside the reservations passes it, at most `SXIR_MEM_BARRIER_BYPASS` times (default
+  4) for that barrier, so that small jobs keep the idle slots busy; after that, no other job reserves
+  until the barrier's job does, so the holders run to their end and the room grows. No job passes the
+  barrier of a job that must run alone: a rerun alone, or a timed (exclusive) run, which must start on
+  time. The barrier's wait is bounded: the holders at its arrival and at most that many jobs that passed
+  it each run to their end, and then its room is free. A waiter that reserves, ends or dies leaves the
+  order, and the next one holds the barrier. A timed (exclusive) job needs the whole budget and ignores
+  the barrier without counting as a pass; it waits only for the test slots to drain, as before.
+  `queue-status.sh` lists the waiters in order.
 - Why this cannot deadlock. A waiting job holds nothing, so a wait points only at running holders,
   which run to their end without waiting for memory, at the barrier job, which waits only for holders,
   or at queue order (windows, a first exclusive job, a slot holder that runs to its end). No job that

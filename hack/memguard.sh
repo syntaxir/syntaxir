@@ -103,17 +103,18 @@ mkdir -p "$dir" "$build" || die "cannot create $dir and $build"
 
 # plan KEY CLASS prints the reservation of a job of the command KEY (hack/memguard-lib.sh mg_key), in the
 # form "res=<bytes> cpumax=<threads> total=<threads> budget=<bytes> dir=<ledger>", which the scripts read. The reservation
-# history of KEY is SXIR_MEM_DIR/reserve/history/<sha1 of KEY>: "<peak bytes> <key>", written by the jobs
-# (mg_history_note). CLASS is heavy (the default), light (SXIR_MEM_CLASS=light) or alone (a job that must run
+# history of KEY is SXIR_MEM_DIR/reserve/history/<sha1 of KEY>: "<peak bytes> <key>", then "class <class>"
+# (the class of the command whose peak it is; older histories have none), written by the jobs (mg_history_note). CLASS is heavy (the default), light (SXIR_MEM_CLASS=light) or alone (a job that must run
 # alone: a timed run, or a job that a reservation stop reruns).
 #   known:   res = peak * 5/4 + 256 MiB, at most the budget. The 5/4 covers the watch's one-second
 #            sampling and the run-to-run variation of a command; the 256 MiB covers the process start-up
 #            of a small job. A job that passes its reservation is stopped and reruns alone.
 #   unknown: heavy reserves the typical peak of its kind of command with the same margin, at least
 #            SXIR_MEM_DEFAULT_FLOOR_GB (default 4 GiB): the SXIR_MEM_DEFAULT_PCT percentile (default 90) of
-#            the peaks in the history of the gates (a key that runs hack/gate.sh) or of the other commands,
-#            when the history holds at least SXIR_MEM_DEFAULT_SAMPLES (default 5) of that kind, and the whole
-#            budget when it holds fewer. A job that passes the default is stopped and reruns alone, as with
+#            the peaks of the heavy commands in the history (light runs of a few tests and timed runs do
+#            not count, nor histories without a class), of the gates (a key that runs hack/gate.sh) or of
+#            the other commands, when the history holds at least SXIR_MEM_DEFAULT_SAMPLES (default 5) of
+#            that kind, and the whole budget when it holds fewer. A job that passes the default is stopped and reruns alone, as with
 #            any reservation, and its peak becomes its history, so the default risks a rerun, never the
 #            budget. light reserves SXIR_MEM_LIGHT_GB (default 4 GiB) and runs beside the jobs that fit.
 #   alone:   the whole budget.
@@ -143,8 +144,9 @@ if [ "$mode" = plan ]; then
 		case $peak in '' | *[!0-9]*) peak= ;; esac
 	fi
 	# The default of a heavy command without history: the SXIR_MEM_DEFAULT_PCT percentile (nearest rank) of
-	# the peaks in the history of the commands of its kind, a gate (hack/gate.sh) or any other command, when
-	# the history holds at least SXIR_MEM_DEFAULT_SAMPLES of them; empty otherwise.
+	# the peaks of the heavy commands of its kind in the history, a gate (hack/gate.sh) or any other command,
+	# when the history holds at least SXIR_MEM_DEFAULT_SAMPLES of them; empty otherwise. The history files
+	# are the 40-digit names; a "<name>.<pid>" is a history being written.
 	pct=${SXIR_MEM_DEFAULT_PCT:-90}
 	case $pct in '' | *[!0-9]* | 0) die "SXIR_MEM_DEFAULT_PCT must be an integer from 1 to 100, not '$pct'" ;; esac
 	[ "$pct" -le 100 ] || die "SXIR_MEM_DEFAULT_PCT must be an integer from 1 to 100, not '$pct'"
@@ -154,7 +156,7 @@ if [ "$mode" = plan ]; then
 	case $floor_gb in '' | *[!0-9.]* | *.*.* | .*) die "SXIR_MEM_DEFAULT_FLOOR_GB must be a positive number of GiB, not '$floor_gb'" ;; esac
 	typical=
 	if [ "$class" = heavy ] && [ -z "$peak" ] && [ -d "$dir/reserve/history" ]; then
-		typical=$(find "$dir/reserve/history" -type f -name '[0-9a-f]*' -exec awk 'FNR == 1' {} + 2>/dev/null | awk -v K="$key" -v Q="$pct" -v S="$samples" '
+		typical=$(find "$dir/reserve/history" -type f -name '[0-9a-f]*' ! -name '*.*' -exec awk 'FNR == 1 { l = $0 } FNR == 2 && $1 == "class" && $2 == "heavy" { print l }' {} + 2>/dev/null | awk -v K="$key" -v Q="$pct" -v S="$samples" '
 			function kind(k) { return k ~ /gate\.sh( |$)/ ? "gate" : "other" }
 			BEGIN { want = kind(K) }
 			$1 ~ /^[0-9]+$/ { k = $0; sub(/^[0-9]+ /, "", k); if (kind(k) == want) v[n++] = $1 + 0 }

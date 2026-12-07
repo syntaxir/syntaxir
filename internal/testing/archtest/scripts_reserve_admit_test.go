@@ -1,6 +1,7 @@
 package archtest
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -48,7 +49,8 @@ type admitParams struct {
 	budget                   string // bytes
 	max, total               string // threads: the class maximum and the CPU budget
 	barrierPid, barrierStart string
-	// ownBarrier writes the barrier as the job's own before it tries, as for a job that waits first in line.
+	// ownBarrier records the job as the oldest memory waiter before it tries, with 3 passes of its barrier, as
+	// for a job that waits first in line.
 	ownBarrier bool
 	env        []string // extra environment, KEY=VALUE
 }
@@ -58,9 +60,22 @@ type admitParams struct {
 func admit(t *testing.T, mem string, p admitParams) string {
 	t.Helper()
 	needTools(t)
+	out := admitOut(mem, p)
+	if strings.HasPrefix(out, "error: ") {
+		t.Fatal(out)
+	}
+	return out
+}
+
+// admitOut is admit without a test, for jobs that try at once: an error comes back as "error: <...>".
+func admitOut(mem string, p admitParams) string {
 	script := `set -u
 source "$1"
-if [ -n "${P_OWN:-}" ]; then mkdir -p "$SXIR_MEM_DIR/reserve" && printf '%s %s\n' $$ "$(mg_lstart $$)" > "$SXIR_MEM_DIR/reserve/barrier"; fi
+if [ -n "${P_OWN:-}" ]; then
+  mkdir -p "$SXIR_MEM_DIR/reserve/waiters"
+  printf '%s 1 %s %s\n' $$ "$P_CLASS" "$(mg_lstart $$)" > "$SXIR_MEM_DIR/reserve/waiters/$$"
+  printf '%s %s 3\n' $$ "$P_CLASS" > "$SXIR_MEM_DIR/reserve/barrier.state"
+fi
 mg_tag=probe mg_plan_class=$P_CLASS mg_res_bytes=$P_RES mg_res_budget=$P_BUDGET mg_cpu_max=$P_MAX mg_cpu_total=$P_TOTAL
 if mg_res_try; then echo "admitted cpu=$mg_cpu"; else echo "refused: $mg_res_why"; fi`
 	env := slices.DeleteFunc(inheritedEnv(), func(kv string) bool { return strings.HasPrefix(kv, "SXIR_MEM_BARRIER_BYPASS=") })
@@ -70,11 +85,13 @@ if mg_res_try; then echo "admitted cpu=$mg_cpu"; else echo "refused: $mg_res_why
 		env = append(env, "P_OWN=1")
 	}
 	env = append(env, p.env...)
-	out, err := runIn(t, ".", env, "bash", "-c", script, "bash", filepath.Join(moduleRoot, "hack", "memguard-lib.sh"))
+	cmd := exec.Command("bash", "-c", script, "bash", filepath.Join(moduleRoot, "hack", "memguard-lib.sh"))
+	cmd.Env = env
+	out, err := cmd.CombinedOutput()
 	if err != nil {
-		t.Fatalf("mg_res_try: %v: %s", err, out)
+		return fmt.Sprintf("error: mg_res_try: %v: %s", err, out)
 	}
-	return strings.TrimSpace(out)
+	return strings.TrimSpace(string(out))
 }
 
 // hold writes a reservation of a live job with the given threads (reserve/holders/<pid>).
@@ -138,6 +155,9 @@ func TestReserveWaitsForMemoryAndTakesTheBarrier(t *testing.T) {
 	if err != nil || len(strings.Fields(string(b))) < 2 || strings.Fields(string(b))[0] == pid {
 		t.Fatalf("the refused job takes the barrier: %q, %v", b, err)
 	}
+	if got, want := barrierState(mem), strings.Fields(string(b))[0]+" heavy 0"; got != want {
+		t.Errorf("the state of the barrier is %q, want %q", got, want)
+	}
 	// The barrier belongs to a live waiter (the refused job's shell has ended, so its barrier is stale); another
 	// job with room for memory must wait behind that barrier.
 	waiter, wstart := liveJob(t)
@@ -158,28 +178,66 @@ func TestReserveWaitsForMemoryAndTakesTheBarrier(t *testing.T) {
 	}
 }
 
-// TestReserveBoundsThePassesOfTheBarrier checks the bounded bypass: while a live job waits first in line, jobs
-// that fit beside the reservations pass it, and reserve/barrier.bypassed counts the passes for the barrier's
+// barrierOf records a live job of the given class as the memory waiter of arrival 1
+// (reserve/waiters/<pid>), so that it holds the barrier, as mg_res_try records a job at its first refusal;
+// an empty class writes reserve/barrier alone, as an older copy of memguard-lib.sh does.
+func barrierOf(t *testing.T, mem, pid, start, class string) {
+	t.Helper()
+	waiterOf(t, mem, pid, start, class, 1)
+}
+
+// waiterOf records a live job of the given class as a memory waiter of the given arrival; an empty class
+// writes reserve/barrier alone, as an older copy of memguard-lib.sh does.
+func waiterOf(t *testing.T, mem, pid, start, class string, arrival int) {
+	t.Helper()
+	if class == "" {
+		write(t, filepath.Join(mem, "reserve", "barrier"), pid+" "+start+"\n", 0o644)
+		return
+	}
+	write(t, filepath.Join(mem, "reserve", "waiters", pid), fmt.Sprintf("%s %d %s %s\n", pid, arrival, class, start), 0o644)
+	if b, _ := os.ReadFile(filepath.Join(mem, "reserve", "arrival")); len(strings.TrimSpace(string(b))) == 0 || arrival > atoi(strings.TrimSpace(string(b))) {
+		write(t, filepath.Join(mem, "reserve", "arrival"), fmt.Sprintf("%d\n", arrival), 0o644)
+	}
+}
+
+func atoi(s string) int {
+	n, _ := strconv.Atoi(s)
+	return n
+}
+
+// barrierPid reads the pid of reserve/barrier.
+func barrierPid(mem string) string {
+	b, _ := os.ReadFile(filepath.Join(mem, "reserve", "barrier"))
+	if f := strings.Fields(string(b)); len(f) > 0 {
+		return f[0]
+	}
+	return ""
+}
+
+// barrierState reads reserve/barrier.state.
+func barrierState(mem string) string {
+	b, _ := os.ReadFile(filepath.Join(mem, "reserve", "barrier.state"))
+	return strings.TrimSpace(string(b))
+}
+
+// TestReserveBoundsThePassesOfTheBarrier checks the bounded bypass: while a live heavy job waits first in line,
+// jobs that fit beside the reservations pass it, and reserve/barrier.state counts the passes for the barrier's
 // pid; after SXIR_MEM_BARRIER_BYPASS passes (default 4) a job that fits waits too. An exclusive job ignores the
-// barrier and does not count, a new barrier starts at zero, and the barrier's own job keeps the count while it
-// waits and removes it with the barrier when it reserves.
+// barrier and does not count, a barrier of an older copy (no state of its pid) lets no job pass, and the
+// barrier's own job keeps its passes while it waits and passes the barrier on when it reserves.
 func TestReserveBoundsThePassesOfTheBarrier(t *testing.T) {
 	mem := t.TempDir()
 	pid, start := liveJob(t)
 	hold(t, mem, pid, start, strconv.Itoa(4*gbytes), "2", "heavy")
 	waiter, wstart := liveJob(t)
-	write(t, filepath.Join(mem, "reserve", "barrier"), waiter+" "+wstart+"\n", 0o644)
-	passes := func() string {
-		b, _ := os.ReadFile(filepath.Join(mem, "reserve", "barrier.bypassed"))
-		return strings.TrimSpace(string(b))
-	}
+	barrierOf(t, mem, waiter, wstart, "heavy")
 	small := admitParams{class: "light", res: strconv.Itoa(gbytes), budget: strconv.Itoa(32 * gbytes), max: "4", total: "14"}
 	for i := 1; i <= 4; i++ {
 		if got := admit(t, mem, small); !strings.HasPrefix(got, "admitted") {
 			t.Fatalf("pass %d of a job that fits: got %q", i, got)
 		}
-		if got, want := passes(), waiter+" "+strconv.Itoa(i); got != want {
-			t.Errorf("after pass %d the count is %q, want %q", i, got, want)
+		if got, want := barrierState(mem), waiter+" heavy "+strconv.Itoa(i); got != want {
+			t.Errorf("after pass %d the state is %q, want %q", i, got, want)
 		}
 	}
 	if got := admit(t, mem, small); !strings.HasPrefix(got, "refused:") || !strings.Contains(got, "passed it already") {
@@ -187,11 +245,11 @@ func TestReserveBoundsThePassesOfTheBarrier(t *testing.T) {
 	}
 	// A job that does not fit waits and does not count.
 	huge := admitParams{class: "heavy", res: strconv.Itoa(30 * gbytes), budget: strconv.Itoa(32 * gbytes), max: "12", total: "14"}
-	if got := admit(t, mem, huge); !strings.HasPrefix(got, "refused:") {
+	if got := admit(t, mem, huge); !strings.HasPrefix(got, "refused:") || !strings.Contains(got, "does not fit") {
 		t.Errorf("a job that does not fit: got %q", got)
 	}
-	if got, want := passes(), waiter+" 4"; got != want {
-		t.Errorf("the count after refusals is %q, want %q", got, want)
+	if got, want := barrierState(mem), waiter+" heavy 4"; got != want {
+		t.Errorf("the state after refusals is %q, want %q", got, want)
 	}
 	// A larger limit lets the next job pass and count.
 	more := small
@@ -199,47 +257,178 @@ func TestReserveBoundsThePassesOfTheBarrier(t *testing.T) {
 	if got := admit(t, mem, more); !strings.HasPrefix(got, "admitted") {
 		t.Errorf("a job under SXIR_MEM_BARRIER_BYPASS=5: got %q", got)
 	}
-	if got, want := passes(), waiter+" 5"; got != want {
-		t.Errorf("the count after a fifth pass is %q, want %q", got, want)
-	}
-	// A new barrier starts at zero: the count of another pid does not hold it.
-	waiter2, wstart2 := liveJob(t)
-	write(t, filepath.Join(mem, "reserve", "barrier"), waiter2+" "+wstart2+"\n", 0o644)
-	if got := admit(t, mem, small); !strings.HasPrefix(got, "admitted") {
-		t.Errorf("the first job past a new barrier: got %q", got)
-	}
-	if got, want := passes(), waiter2+" 1"; got != want {
-		t.Errorf("the count of a new barrier is %q, want %q", got, want)
+	if got, want := barrierState(mem), waiter+" heavy 5"; got != want {
+		t.Errorf("the state after a fifth pass is %q, want %q", got, want)
 	}
 	// An exclusive job ignores the barrier and does not count.
 	excl := admitParams{class: "exclusive", res: strconv.Itoa(16 * gbytes), budget: strconv.Itoa(32 * gbytes), max: "12", total: "14"}
 	if got := admit(t, mem, excl); !strings.HasPrefix(got, "admitted") {
 		t.Errorf("an exclusive job that fits: got %q", got)
 	}
-	if got, want := passes(), waiter2+" 1"; got != want {
-		t.Errorf("the count after an exclusive job is %q, want %q", got, want)
+	if got, want := barrierState(mem), waiter+" heavy 5"; got != want {
+		t.Errorf("the state after an exclusive job is %q, want %q", got, want)
+	}
+	// A barrier that an older copy wrote (no state and no waiter record of its pid) holds even before the
+	// oldest waiter, and lets no job pass.
+	waiter2, wstart2 := liveJob(t)
+	write(t, filepath.Join(mem, "reserve", "barrier"), waiter2+" "+wstart2+"\n", 0o644)
+	if got := admit(t, mem, small); !strings.HasPrefix(got, "refused:") || !strings.Contains(got, "first in line") {
+		t.Errorf("a job behind a barrier without its state: got %q", got)
 	}
 
-	// The barrier's own job keeps the barrier and its count while it waits, and removes both when it reserves.
+	// The barrier's own job keeps the barrier and its passes while it waits, and when it reserves, no waiter
+	// is left and both go.
 	own := t.TempDir()
 	hold(t, own, pid, start, strconv.Itoa(30*gbytes), "2", "heavy")
-	write(t, filepath.Join(own, "reserve", "barrier.bypassed"), "x 3\n", 0o644)
 	self := admitParams{class: "heavy", res: strconv.Itoa(4 * gbytes), budget: strconv.Itoa(32 * gbytes), max: "12", total: "14", ownBarrier: true}
 	if got := admit(t, own, self); !strings.HasPrefix(got, "refused:") || !strings.Contains(got, "GB budget") {
 		t.Errorf("the barrier's own job over the budget: got %q", got)
 	}
-	if b, err := os.ReadFile(filepath.Join(own, "reserve", "barrier.bypassed")); err != nil || strings.TrimSpace(string(b)) != "x 3" {
-		t.Errorf("the barrier's own job changed the count: %q, %v", b, err)
+	if got, bp := barrierState(own), barrierPid(own); bp == "" || got != bp+" heavy 3" {
+		t.Errorf("the barrier's own job changed the state: %q (barrier %q)", got, bp)
 	}
 	fits := self
 	fits.res = strconv.Itoa(1 * gbytes)
 	if got := admit(t, own, fits); !strings.HasPrefix(got, "admitted") {
 		t.Errorf("the barrier's own job that fits: got %q", got)
 	}
-	for _, f := range []string{"barrier", "barrier.bypassed"} {
+	for _, f := range []string{"barrier", "barrier.state"} {
 		if _, err := os.Stat(filepath.Join(own, "reserve", f)); !os.IsNotExist(err) {
 			t.Errorf("reserve/%s stays after the barrier's job reserved: %v", f, err)
 		}
+	}
+}
+
+// TestReserveLetsNoJobPassABarrierThatRunsAlone checks that the barrier of a job that must run alone (a rerun
+// alone, or a timed run) lets no job pass, however few passed it, and that a job that takes the barrier
+// records its class with no passes.
+func TestReserveLetsNoJobPassABarrierThatRunsAlone(t *testing.T) {
+	pid, start := liveJob(t)
+	small := admitParams{class: "light", res: strconv.Itoa(gbytes), budget: strconv.Itoa(32 * gbytes), max: "4", total: "14"}
+	for _, class := range []string{"alone", "exclusive"} {
+		mem := t.TempDir()
+		hold(t, mem, pid, start, strconv.Itoa(4*gbytes), "2", "heavy")
+		waiter, wstart := liveJob(t)
+		barrierOf(t, mem, waiter, wstart, class)
+		if got := admit(t, mem, small); !strings.HasPrefix(got, "refused:") || !strings.Contains(got, "must run alone") {
+			t.Errorf("a job behind the barrier of a %s job: got %q", class, got)
+		}
+		if got, want := barrierState(mem), waiter+" "+class+" 0"; got != want {
+			t.Errorf("the state of a %s barrier after a refusal is %q, want %q", class, got, want)
+		}
+	}
+	for _, class := range []string{"heavy", "light", "alone", "exclusive"} {
+		mem := t.TempDir()
+		hold(t, mem, pid, start, strconv.Itoa(31*gbytes), "2", "heavy")
+		p := admitParams{class: class, res: strconv.Itoa(4 * gbytes), budget: strconv.Itoa(32 * gbytes), max: "4", total: "14"}
+		if got := admit(t, mem, p); !strings.HasPrefix(got, "refused:") {
+			t.Fatalf("a %s job over the budget: got %q", class, got)
+		}
+		b, _ := os.ReadFile(filepath.Join(mem, "reserve", "barrier"))
+		f := strings.Fields(string(b))
+		if len(f) < 2 {
+			t.Fatalf("a refused %s job takes no barrier: %q", class, b)
+		}
+		if got, want := barrierState(mem), f[0]+" "+class+" 0"; got != want {
+			t.Errorf("the state of the barrier of a %s job is %q, want %q", class, got, want)
+		}
+	}
+}
+
+// TestReserveCountsConcurrentPassesExactly checks that jobs that try at once pass a barrier no more often than
+// SXIR_MEM_BARRIER_BYPASS allows: the reservation lock orders them, and the count is exact.
+func TestReserveCountsConcurrentPassesExactly(t *testing.T) {
+	mem := t.TempDir()
+	waiter, wstart := liveJob(t)
+	barrierOf(t, mem, waiter, wstart, "heavy")
+	p := admitParams{class: "light", res: strconv.Itoa(gbytes), budget: strconv.Itoa(32 * gbytes), max: "2", total: "40"}
+	const jobs = 10
+	results := make(chan string, jobs)
+	for range jobs {
+		go func() { results <- admitOut(mem, p) }()
+	}
+	admitted := 0
+	for range jobs {
+		got := <-results
+		switch {
+		case strings.HasPrefix(got, "admitted"):
+			admitted++
+		case strings.HasPrefix(got, "refused:") && strings.Contains(got, "passed it already"):
+		default:
+			t.Errorf("a concurrent job: got %q", got)
+		}
+	}
+	if admitted != 4 {
+		t.Errorf("%d of %d concurrent jobs passed the barrier, want 4", admitted, jobs)
+	}
+	if got, want := barrierState(mem), waiter+" heavy 4"; got != want {
+		t.Errorf("the state after concurrent passes is %q, want %q", got, want)
+	}
+}
+
+// TestReserveOrdersTheWaitersOfEveryQueueByArrival checks the one order of the memory waiters: the oldest
+// live waiter holds the barrier, whichever queue it came from and however seldom it polls; a later job that
+// is refused takes the next arrival and does not take the barrier; when the oldest waiter goes, the next one
+// holds the barrier with no passes; and a job that reserves leaves the order.
+func TestReserveOrdersTheWaitersOfEveryQueueByArrival(t *testing.T) {
+	mem := t.TempDir()
+	pid, start := liveJob(t)
+	hold(t, mem, pid, start, strconv.Itoa(31*gbytes), "2", "heavy")
+	first, fstart := liveJob(t) // a benchlock.sh job that polls seldom
+	waiterOf(t, mem, first, fstart, "heavy", 7)
+	big := admitParams{class: "heavy", res: strconv.Itoa(4 * gbytes), budget: strconv.Itoa(32 * gbytes), max: "12", total: "14"}
+	if got := admit(t, mem, big); !strings.HasPrefix(got, "refused:") || !strings.Contains(got, "first in line") {
+		t.Errorf("a later job: got %q", got)
+	}
+	if got := barrierPid(mem); got != first {
+		t.Errorf("the barrier is %q after a later job was refused, want the first waiter %s", got, first)
+	}
+	if got, want := barrierState(mem), first+" heavy 0"; got != want {
+		t.Errorf("the state is %q, want %q", got, want)
+	}
+	// The refused job took the next arrival.
+	w, _ := filepath.Glob(filepath.Join(mem, "reserve", "waiters", "*"))
+	later := ""
+	for _, f := range w {
+		if b, _ := os.ReadFile(f); strings.Fields(string(b))[0] != first {
+			later = strings.Fields(string(b))[0]
+			if got := strings.Fields(string(b))[1]; got != "8" {
+				t.Errorf("the later job's arrival is %s, want 8", got)
+			}
+		}
+	}
+	if later == "" {
+		t.Fatalf("the refused job is not a waiter: %v", w)
+	}
+	// A live later waiter, and the first one leaves: the later one holds the barrier with no passes.
+	second, sstart := liveJob(t)
+	waiterOf(t, mem, second, sstart, "light", 9)
+	write(t, filepath.Join(mem, "reserve", "barrier.state"), first+" heavy 2\n", 0o644)
+	if err := os.Remove(filepath.Join(mem, "reserve", "waiters", first)); err != nil {
+		t.Fatal(err)
+	}
+	if got := admit(t, mem, big); !strings.HasPrefix(got, "refused:") {
+		t.Errorf("a job after the first waiter left: got %q", got)
+	}
+	if got := barrierPid(mem); got != second {
+		t.Errorf("the barrier is %q, want the next live waiter %s (the refused job of arrival 8 has ended)", got, second)
+	}
+	if got, want := barrierState(mem), second+" light 0"; got != want {
+		t.Errorf("the state of the next barrier is %q, want %q", got, want)
+	}
+	// The holder goes; the next live waiter's own job reserves and leaves no barrier behind.
+	own := t.TempDir()
+	self := admitParams{class: "light", res: strconv.Itoa(gbytes), budget: strconv.Itoa(32 * gbytes), max: "4", total: "14", ownBarrier: true}
+	if got := admit(t, own, self); !strings.HasPrefix(got, "admitted") {
+		t.Errorf("the barrier's job that fits: got %q", got)
+	}
+	for _, f := range []string{"barrier", "barrier.state"} {
+		if _, err := os.Stat(filepath.Join(own, "reserve", f)); !os.IsNotExist(err) {
+			t.Errorf("reserve/%s stays after the last waiter reserved: %v", f, err)
+		}
+	}
+	if m, _ := filepath.Glob(filepath.Join(own, "reserve", "waiters", "*")); len(m) != 0 {
+		t.Errorf("the waiter that reserved stays in the order: %v", m)
 	}
 }
 

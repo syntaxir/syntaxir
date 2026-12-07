@@ -19,19 +19,25 @@ import (
 // declared reservation (SXIR_MEM_RESERVE_GB in GiB, or none), and returns the res and budget values it prints.
 func reservePlan(t *testing.T, key, class, history, declared string) map[string]string {
 	t.Helper()
-	var others map[string]string
+	var files map[string]string
 	if history != "" {
-		others = map[string]string{key: history}
+		files = map[string]string{historyName(key): history + " " + key + "\n"}
 	}
 	var env []string
 	if declared != "" {
 		env = append(env, "SXIR_MEM_RESERVE_GB="+declared)
 	}
-	return reservePlanWith(t, key, class, others, env...)
+	return reservePlanWith(t, key, class, files, env...)
 }
 
-// reservePlanWith runs hack/memguard.sh plan for a command with a history of the given commands (key to peak
-// bytes) and extra environment (KEY=VALUE), and returns the values it prints.
+// historyName is the name of the history file of a command key (hack/memguard-lib.sh mg_history_note).
+func historyName(key string) string {
+	sum := sha1.Sum([]byte(key))
+	return hex.EncodeToString(sum[:])[:40]
+}
+
+// reservePlanWith runs hack/memguard.sh plan for a command with the given history files (name to content)
+// and extra environment (KEY=VALUE), and returns the values it prints.
 func reservePlanWith(t *testing.T, key, class string, history map[string]string, env ...string) map[string]string {
 	t.Helper()
 	needTools(t)
@@ -41,10 +47,8 @@ func reservePlanWith(t *testing.T, key, class string, history map[string]string,
 	})
 	base = append(base, "SXIR_MEM_DIR="+mem, "SXIR_MEM_BUILD_DIR="+memDir(t), "SXIR_CPU_BUDGET=14", "SXIR_MEM_BUDGET_GB=32")
 	base = append(base, env...)
-	for k, peak := range history {
-		sum := sha1.Sum([]byte(k))
-		hist := filepath.Join(mem, "reserve", "history", hex.EncodeToString(sum[:])[:40])
-		write(t, hist, peak+" "+k+"\n", 0o644)
+	for name, content := range history {
+		write(t, filepath.Join(mem, "reserve", "history", name), content, 0o644)
 	}
 	out, err := runIn(t, ".", base, filepath.Join(moduleRoot, "hack", "memguard.sh"), "plan", key, class)
 	if err != nil {
@@ -111,10 +115,12 @@ func TestMemguardPlanDeclared(t *testing.T) {
 }
 
 // TestMemguardPlanDefaultsToTheTypicalPeak checks the reservation of a heavy command without history: the
-// SXIR_MEM_DEFAULT_PCT percentile (nearest rank, default 90) of the peaks of the commands of its kind (a gate,
-// a key that runs hack/gate.sh, or any other command) with the margin, at least SXIR_MEM_DEFAULT_FLOOR_GB
-// (default 4 GiB) and at most the budget; the whole budget when the history holds fewer than
-// SXIR_MEM_DEFAULT_SAMPLES (default 5) peaks of its kind. A light command keeps SXIR_MEM_LIGHT_GB.
+// SXIR_MEM_DEFAULT_PCT percentile (nearest rank, default 90) of the peaks of the heavy commands of its kind (a
+// gate, a key that runs hack/gate.sh, or any other command) with the margin, at least
+// SXIR_MEM_DEFAULT_FLOOR_GB (default 4 GiB) and at most the budget; the whole budget when the history holds
+// fewer than SXIR_MEM_DEFAULT_SAMPLES (default 5) such peaks. Histories of light or timed commands, histories
+// without a class and history files being written ("<name>.<pid>") do not count. A light command keeps
+// SXIR_MEM_LIGHT_GB.
 func TestMemguardPlanDefaultsToTheTypicalPeak(t *testing.T) {
 	const gib = 1 << 30
 	const mib = 1 << 20
@@ -122,18 +128,24 @@ func TestMemguardPlanDefaultsToTheTypicalPeak(t *testing.T) {
 	const gateKey = "hack/gate.sh --base OUT code"
 	budget := fmt.Sprint(32 * gib)
 	margin := func(peak int) string { return fmt.Sprint(peak*5/4 + 256*mib) }
-	// peaks returns a history of n commands of the given kind with the given peaks.
-	peaks := func(kind string, ps ...int) map[string]string {
+	// classed returns history files of commands of the given kind ("gate" or "other") and class (none for a
+	// history without a class line) with the given peaks; the keys are named by prefix.
+	classed := func(kind, class, prefix string, ps ...int) map[string]string {
 		h := map[string]string{}
 		for i, p := range ps {
-			k := fmt.Sprintf("go test ./internal/p%d", i)
+			k := fmt.Sprintf("go test ./internal/%s%d", prefix, i)
 			if kind == "gate" {
-				k = fmt.Sprintf("hack/gate.sh --base OUT code%d", i)
+				k = fmt.Sprintf("hack/gate.sh --base OUT %s%d", prefix, i)
 			}
-			h[k] = fmt.Sprint(p)
+			c := fmt.Sprintf("%d %s\n", p, k)
+			if class != "" {
+				c += "class " + class + "\n"
+			}
+			h[historyName(k)] = c
 		}
 		return h
 	}
+	peaks := func(kind string, ps ...int) map[string]string { return classed(kind, "heavy", "p", ps...) }
 	merge := func(a, b map[string]string) map[string]string {
 		m := map[string]string{}
 		for k, v := range a {
@@ -164,6 +176,13 @@ func TestMemguardPlanDefaultsToTheTypicalPeak(t *testing.T) {
 		{"a command counts only the other commands", key, "heavy", merge(peaks("gate", 20*gib, 20*gib, 20*gib, 20*gib, 20*gib), peaks("other", 4*gib, 4*gib, 4*gib, 4*gib, 4*gib)), nil, margin(4 * gib)},
 		{"a gate counts only the gates", gateKey, "heavy", merge(peaks("gate", 8*gib, 8*gib, 8*gib, 8*gib, 8*gib), oneToTen), nil, margin(8 * gib)},
 		{"a gate without gate peaks: the budget", gateKey, "heavy", oneToTen, nil, budget},
+		{"light histories do not count", key, "heavy", merge(classed("other", "light", "l", 20*gib, 20*gib, 20*gib, 20*gib, 20*gib, 20*gib), peaks("other", 8*gib, 8*gib, 8*gib, 8*gib, 8*gib)), nil, margin(8 * gib)},
+		{"light histories alone: too few, the budget", key, "heavy", classed("other", "light", "l", 1*gib, 1*gib, 1*gib, 1*gib, 1*gib), nil, budget},
+		{"timed histories do not count", key, "heavy", classed("other", "exclusive", "x", 1*gib, 1*gib, 1*gib, 1*gib, 1*gib), nil, budget},
+		{"histories without a class do not count", key, "heavy", classed("other", "", "u", 1*gib, 1*gib, 1*gib, 1*gib, 1*gib), nil, budget},
+		{"a history being written does not count", key, "heavy",
+			merge(peaks("other", 4*gib, 4*gib, 4*gib, 4*gib, 4*gib), map[string]string{historyName("go test ./internal/w") + ".123": fmt.Sprintf("%d go test ./internal/w\nclass heavy\n", 30*gib)}),
+			[]string{"SXIR_MEM_DEFAULT_PCT=100"}, margin(4 * gib)},
 		{"light keeps SXIR_MEM_LIGHT_GB", key, "light", oneToTen, nil, fmt.Sprint(4 * gib)},
 		{"alone keeps the budget", key, "alone", oneToTen, nil, budget},
 	}
@@ -172,6 +191,49 @@ func TestMemguardPlanDefaultsToTheTypicalPeak(t *testing.T) {
 		if got["res"] != c.res || got["budget"] != budget {
 			t.Errorf("%s: res=%s budget=%s, want res=%s budget=%s", c.name, got["res"], got["budget"], c.res, budget)
 		}
+	}
+}
+
+// TestMemguardHistoryRecordsTheClass checks the class line of mg_history_note: the class of the command whose
+// peak the history holds, kept while the peak stays, replaced with the peak, and added to a history that has
+// none (written by an older copy) without changing its peak.
+func TestMemguardHistoryRecordsTheClass(t *testing.T) {
+	needTools(t)
+	mem := t.TempDir()
+	base := append(inheritedEnv(), "SXIR_MEM_DIR="+mem)
+	read := func(key string) string {
+		b, _ := os.ReadFile(filepath.Join(mem, "reserve", "history", historyName(key)))
+		return string(b)
+	}
+	note := func(args string) {
+		t.Helper()
+		if out, err := runIn(t, ".", base, "bash", "-c", `source "$1"; `+args, "bash", filepath.Join(moduleRoot, "hack", "memguard-lib.sh")); err != nil {
+			t.Fatalf("%s: %v: %s", args, err, out)
+		}
+	}
+	note(`mg_history_note "key a" 100 heavy`)
+	if got, want := read("key a"), "100 key a\nclass heavy\n"; got != want {
+		t.Errorf("a first note: %q, want %q", got, want)
+	}
+	note(`mg_history_note "key a" 50 light`)
+	if got, want := read("key a"), "100 key a\nclass heavy\n"; got != want {
+		t.Errorf("a lower peak of another class: %q, want %q", got, want)
+	}
+	note(`mg_history_note "key a" 200`)
+	if got, want := read("key a"), "200 key a\nclass heavy\n"; got != want {
+		t.Errorf("a higher peak without a class: %q, want %q", got, want)
+	}
+	note(`mg_history_note "key a" 300 light`)
+	if got, want := read("key a"), "300 key a\nclass light\n"; got != want {
+		t.Errorf("a higher peak of another class: %q, want %q", got, want)
+	}
+	write(t, filepath.Join(mem, "reserve", "history", historyName("key b")), "500 key b\n", 0o644)
+	note(`mg_history_note "key b" 100 heavy`)
+	if got, want := read("key b"), "500 key b\nclass heavy\n"; got != want {
+		t.Errorf("a history without a class: %q, want %q", got, want)
+	}
+	if m, _ := filepath.Glob(filepath.Join(mem, "reserve", "history", "*.*")); len(m) != 0 {
+		t.Errorf("temporary history files stay: %v", m)
 	}
 }
 

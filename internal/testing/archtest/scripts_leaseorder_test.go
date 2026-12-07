@@ -82,6 +82,169 @@ func TestHeavySlotJobHoldsTheRoomAgainstALightJobWhileItWaitsForMemory(t *testin
 	}
 }
 
+// A heavy test slot job that waits first in line lets at most SXIR_MEM_BARRIER_BYPASS light jobs that fit
+// beside the holder pass it, end to end through testslot.sh: the first four run to their end while it waits,
+// the fifth waits behind it, queue-status.sh shows the passes, and when the holder is gone the heavy job runs
+// before the fifth. The holder is a fake, as in TestHeavySlotJobHoldsTheRoomAgainstALightJobWhileItWaitsForMemory.
+func TestLightJobsPassAWaitingHeavyJobAtMostTheBypassLimit(t *testing.T) {
+	needTools(t)
+	state := t.TempDir()
+	env := append(scriptEnv(t, state), "TESTSLOT_N=1", "SXIR_MEM_BUDGET_GB=32", "SXIR_MEM_BARRIER_BYPASS=4")
+	run := t.TempDir()
+	work := filepath.Join(run, "work.sh")
+	write(t, work, "#!/usr/bin/env bash\necho \"start $2\" >> \"$1/events\"\nsleep 0.2\necho \"end $2\" >> \"$1/events\"\n", 0o755)
+	holder := exec.Command("sleep", "300")
+	if err := holder.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = holder.Process.Kill(); _, _ = holder.Process.Wait() })
+	reserve := filepath.Join(state, "mem", "reserve")
+	if err := os.MkdirAll(filepath.Join(reserve, "holders"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(reserve, "holders", fmt.Sprint(holder.Process.Pid)), fmt.Sprintf("%d 4294967296 2 fake shared\n", holder.Process.Pid), 0o644)
+
+	start := func(tag string, extra ...string) *exec.Cmd {
+		c := exec.Command("bash", scriptPath(t, "testslot.sh"), work, run, tag)
+		c.Env = append(slices.Clone(env), extra...)
+		if err := c.Start(); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = c.Process.Kill() })
+		return c
+	}
+	heavy := start("heavy", "SXIR_MEM_CLASS=heavy")
+	for begin := time.Now(); ; time.Sleep(20 * time.Millisecond) {
+		if _, err := os.Stat(filepath.Join(reserve, "barrier")); err == nil {
+			break
+		}
+		if time.Since(begin) > 20*time.Second {
+			t.Fatal("the heavy job never took the barrier")
+		}
+	}
+	for i := 1; i <= 4; i++ {
+		tag := fmt.Sprintf("light%d", i)
+		if code := jobWait(t, start(tag, "SXIR_MEM_CLASS=light")); code != 0 {
+			t.Fatalf("%s exited %d", tag, code)
+		}
+		if ev := jobEvents(t, run); !slices.Contains(ev, "end "+tag) {
+			t.Fatalf("%s did not run past the waiting heavy job: %v", tag, ev)
+		}
+	}
+	fifth := start("light5", "SXIR_MEM_CLASS=light")
+	time.Sleep(1500 * time.Millisecond)
+	if ev := jobEvents(t, run); slices.Contains(ev, "start light5") || slices.Contains(ev, "start heavy") {
+		t.Fatalf("a job ran after four passed the waiting heavy job: %v", ev)
+	}
+	out, _ := runIn(t, ".", env, "bash", scriptPath(t, "queue-status.sh"))
+	if !strings.Contains(out, "heavy, passed by 4 of at most 4 jobs") {
+		t.Errorf("queue-status.sh does not show the four passes of the barrier:\n%s", out)
+	}
+	_ = holder.Process.Kill()
+	_, _ = holder.Process.Wait()
+	if code := jobWait(t, heavy); code != 0 {
+		t.Fatalf("the heavy job exited %d", code)
+	}
+	if code := jobWait(t, fifth); code != 0 {
+		t.Fatalf("the fifth light job exited %d", code)
+	}
+	ev := jobEvents(t, run)
+	if slices.Index(ev, "end heavy") < 0 || slices.Index(ev, "end heavy") > slices.Index(ev, "start light5") {
+		t.Errorf("the fifth light job passed the heavy job: %v", ev)
+	}
+	for _, f := range []string{"barrier", "barrier.state"} {
+		if _, err := os.Stat(filepath.Join(reserve, f)); err == nil {
+			t.Errorf("reserve/%s stays after the heavy job ran", f)
+		}
+	}
+	// Each job's peak went into the history with the class of its command.
+	hist, _ := filepath.Glob(filepath.Join(reserve, "history", "*"))
+	if len(hist) == 0 {
+		t.Errorf("the jobs left no history")
+	}
+	for _, h := range hist {
+		b, _ := os.ReadFile(h)
+		if l := strings.Split(string(b), "\n"); len(l) < 2 || (l[1] != "class light" && l[1] != "class heavy") {
+			t.Errorf("the history %s has no class of its command: %q", filepath.Base(h), b)
+		}
+	}
+}
+
+// The memory waiters of both queues are served in the order of their arrival: a benchlock.sh shared job that
+// polls seldom and was refused before a later test slot job gets the barrier when the job ahead of it
+// reserves, and runs before the later test slot job, which polls every second. Before one order across the
+// queues, the test slot job, refused first after the barrier went, took it and starved the shared queue.
+func TestASharedJobThatArrivedFirstRunsBeforeALaterTestSlotJob(t *testing.T) {
+	needTools(t)
+	state := t.TempDir()
+	env := append(scriptEnv(t, state), "TESTSLOT_N=1", "SXIR_MEM_BUDGET_GB=32", "SXIR_MEM_BARRIER_BYPASS=0")
+	run := t.TempDir()
+	work := filepath.Join(run, "work.sh")
+	write(t, work, "#!/usr/bin/env bash\necho \"start $2\" >> \"$1/events\"\nsleep 0.2\necho \"end $2\" >> \"$1/events\"\n", 0o755)
+	holder := exec.Command("sleep", "300")
+	if err := holder.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = holder.Process.Kill(); _, _ = holder.Process.Wait() })
+	reserve := filepath.Join(state, "mem", "reserve")
+	if err := os.MkdirAll(filepath.Join(reserve, "holders"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(reserve, "holders", fmt.Sprint(holder.Process.Pid)), fmt.Sprintf("%d 4294967296 2 fake shared\n", holder.Process.Pid), 0o644)
+	started := func(c *exec.Cmd) *exec.Cmd {
+		if err := c.Start(); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = c.Process.Kill() })
+		return c
+	}
+	slot := func(tag string) *exec.Cmd {
+		c := exec.Command("bash", scriptPath(t, "testslot.sh"), work, run, tag)
+		c.Env = append(slices.Clone(env), "SXIR_MEM_CLASS=heavy")
+		return started(c)
+	}
+	waiters := func(n int) {
+		t.Helper()
+		for begin := time.Now(); ; time.Sleep(20 * time.Millisecond) {
+			if m, _ := filepath.Glob(filepath.Join(reserve, "waiters", "[0-9]*")); len(m) >= n {
+				return
+			}
+			if time.Since(begin) > 30*time.Second {
+				t.Fatalf("fewer than %d memory waiters", n)
+			}
+		}
+	}
+	barrier := func() string {
+		b, _ := os.ReadFile(filepath.Join(reserve, "barrier"))
+		if f := strings.Fields(string(b)); len(f) > 0 {
+			return f[0]
+		}
+		return ""
+	}
+	t1 := slot("t1")
+	waiters(1)
+	shared := exec.Command("bash", scriptPath(t, "benchlock.sh"), "b", work, run, "b")
+	shared.Env = append(slices.Clone(env), "BENCHLOCK_CLASS=shared", "BENCHLOCK_POLL=4", "SXIR_MEM_CLASS=heavy")
+	started(shared)
+	waiters(2)
+	if got := barrier(); got != fmt.Sprint(t1.Process.Pid) {
+		t.Errorf("the barrier is %q, want the first test slot job %d", got, t1.Process.Pid)
+	}
+	t2 := slot("t2")
+	time.Sleep(1500 * time.Millisecond)
+	_ = holder.Process.Kill()
+	_, _ = holder.Process.Wait()
+	for _, c := range []*exec.Cmd{t1, shared, t2} {
+		if code := jobWait(t, c); code != 0 {
+			t.Fatalf("a job exited %d: %v", code, jobEvents(t, run))
+		}
+	}
+	ev := jobEvents(t, run)
+	if i, j, k := slices.Index(ev, "end t1"), slices.Index(ev, "end b"), slices.Index(ev, "start t2"); i < 0 || j < 0 || k < 0 || i > j || j > k {
+		t.Errorf("the order is not t1, the shared job, t2: %v", ev)
+	}
+}
+
 // jobWait waits up to a minute for a started command and returns its exit status.
 func jobWait(t *testing.T, c *exec.Cmd) int {
 	t.Helper()

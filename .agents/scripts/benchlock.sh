@@ -64,7 +64,7 @@
 # SXIR_MEM_LIGHT_GB). Shared jobs run together while their reservations fit; an exclusive (timed) job needs
 # the whole budget, so it runs alone. A job whose reservation fits none of that waits holding nothing, and
 # takes the barrier when it is first in line, which at most SXIR_MEM_BARRIER_BYPASS later jobs that fit may
-# pass, so that no later job starves it. The reservation is the command's memory cap: when the command
+# pass (none when it runs alone, as a timed job does), so that no later job starves it. The reservation is the command's memory cap: when the command
 # passes it, its peak goes to the history and the job reruns alone (SXIR_MEM_ALONE=1), with the whole
 # budget. An exclusive job is guarded and counted without the GOMEMLIMIT that memguard sets for the others,
 # so that a timed run measures the product's own GC, and its guards poll less often. Every job, exclusive
