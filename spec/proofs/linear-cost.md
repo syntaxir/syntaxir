@@ -1866,7 +1866,12 @@ is not closing. Or $\tau$ applies its operator and $L$ stands after $q$: a
 prefix or a postfix try consumes its part, and an infix try that is not the
 last round of its level applied its operator and consumed input, since one
 that consumes none ends the level. In the first two cases an evaluation on the
-path from $c_1$ to $\alpha$ fails. In the third, if none on that path were
+path from $c_1$ to $\alpha$ fails: the unit of $\tau$ or $L$, which lie below
+$N$, since neither holds $\alpha'$: $L$ stands at $q$ before its round at $q$,
+so its head consumed input before $q$ or ended at $q$ after consuming input, and
+its only try at $q$ is $\tau$, whose tries at $q$ are those of $\alpha$; an
+activation of another evaluation of the expression inside them at $q$ would
+be nested. In the third, if none on that path were
 abandoned, the input that $L$ consumes up to its position after $\tau$, which
 ends after $q$, would lie inside the input that $c_1$ consumes, which ends at
 or before $q$. So $w$ exists, it contains $\tau$ and so $\alpha$, and its
@@ -15167,7 +15172,7 @@ theorem covers such a parse.
    place. Condition 2 as stated checks a unit that cannot fail only against
    what follows a refusal, and the classifier classifies as linear the rule
    `e = #operators { operand ""; level { postfix "a" &("b" [a-z]*); postfix "ab" } }`
-   called as `e $$`, whose cost grows as $n^2$ on `abab`…. A unit whose only
+   called as `e $$`, whose cost grows as $n^2$ on the input `ab` repeated. A unit whose only
    scanning source is in its `skip` needs no such check, since the parts of a
    round share the `skip`. Once condition 2 and the classifier check those
    units, this step is proved.
