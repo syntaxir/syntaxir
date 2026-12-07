@@ -51,8 +51,8 @@ reshapes and the run-time errors of those actions, step 7 of
 of activations of Lemma 4 (step 1 of [Open Steps](#open-steps)). The theorem is
 proved from the others, so the promise of the class Linear rests on Lemmas 4 and
 5, which are outlines, on Lemma 6, which is proved given step 1, on step 3, for
-the restarts of the activations of the operators of an Operators Rule and the
-continuations of its units, and, for the
+the check that condition 2 makes of a unit of an Operators Rule that cannot fail
+against the parts that its round can select in its place, and, for the
 values that actions build from reshaped values, on step 7. Lemma 12
 and its corollary add what a [Document](../runtime/documents.md) parse charges
 beyond the cost: they are proved given the same counts, step 3 and the bounds of
@@ -105,10 +105,10 @@ memoized, and, in a Document parse or through results kept in a context of
 growths, for the links that the comparison leaves out. For the operators of
 an Operators Rule, it counts every operator tried, in activations that group
 the tries at one position, and bounds those that do not succeed and the levels
-by those that succeed; that the restarts hold of these activations, and that
-the parse evaluates after an abandoned unit of the rule only the
-continuations that the definition lists, is step 3 of
-[Open Steps](#open-steps). Lemma 5 proves the
+by those that succeed, bounds the activations nested inside another at their
+position, shows that the restarts hold of the others, and that the parse
+evaluates after an abandoned unit of the rule only the continuations that the
+definition lists, given the check of step 3 of [Open Steps](#open-steps). Lemma 5 proves the
 bound on the sources that a growth step evaluates at fixed offsets after the
 position where it grows.
 
@@ -772,12 +772,12 @@ sources enclose $\tau$ than enclose $x$, and the hypothesis gives
 $N(\tau) \le c' \Phi$ for the place $\tau$, with a constant $c'$.
 Each evaluation of a scanning source has at most one
 activation that does not succeed, its last, or, for the operators of an
-Operators Rule, at most one plus three for each of its activations that
+Operators Rule, at most four plus twelve for each of its activations that
 succeeds (*Activations that do not succeed* in Lemma 4), so the activations
-of $\tau$ that do not succeed number at most $N(\tau)$ plus three times those
-that succeed. If $\tau$ is no recorded site, its activations
+of $\tau$ that do not succeed number at most $4 N(\tau)$ plus twelve times
+those that succeed. If $\tau$ is no recorded site, its activations
 that succeed are counted in $A_u$, so
-$N(x) \le c_1 (4 A_u + 2 N(\tau)) \le c_1 (4 + 2 c') \Phi$. If $\tau$ is a
+$N(x) \le c_1 (13 A_u + 5 N(\tau)) \le c_1 (13 + 5 c') \Phi$. If $\tau$ is a
 recorded site, its activations are the iterations of its recorded walks, at
 most $c_\tau \Phi$ by the hypothesis for the site $\tau$, and the
 iterations of the walks at which a Document resumes a run, of which those
@@ -1196,16 +1196,20 @@ over-approximates where it cannot be exact
 ([Classification](../runtime/parsing.md#classification)), checks every unit that
 it cannot show to be unable to fail after a source.
 
-**Restarts.** An activation **succeeds** when it consumes input: its iteration,
-the outer try of an activation of the operators of an Operators Rule
-(*Operators Rules* below), or its skip expression consumes input. An
+**Restarts.** An activation **succeeds** when it consumes input: its iteration
+or its skip expression consumes input, or the outer try of an activation of the
+operators of an Operators Rule consumes input and is not closing (*Operators
+Rules* below). An
 evaluation is **abandoned** when it fails, when it is the expression of a
-lookahead, or when it is the step of a growth whose result the growth drops. Let
+lookahead, when it is the step of a growth whose result the growth drops, or
+when it is a unit of an Operators Rule that its round does not select or its
+level refuses (*Restarts of the operators* below). Let
 $\alpha$ and $\alpha'$ be successful activations of one scanning source that
 start at one position $q$, with $\alpha$ evaluated first, and let the innermost
-evaluation $N$ that contains both not be a growth, and let the source be no
-operators of an Operators Rule, for which step 3 of
-[Open Steps](#open-steps) leaves this claim open. Then $\alpha'$ is not inside
+evaluation $N$ that contains both not be a growth, and, when the source is the
+operators of an Operators Rule, let neither activation be nested
+(*Nested activations of the operators* below); *Restarts of the operators* below proves the claim for that
+source. Then $\alpha'$ is not inside
 $\alpha$, and on the path from $N$ down to $\alpha$ there is a first abandoned
 evaluation $w$ below $N$. Either $w$ is a dropped step of a growth whose seed
 ends at a position $e \le q$, which *Dropped steps* below treats, or $w$ is an
@@ -1476,30 +1480,69 @@ parts make, it evaluates its at most three tries, without their right
 operands, and the head and the last round of each right operand of its tries,
 which evaluate each part of the rule at most once. An evaluation of the
 expression evaluates outside its activations only the head and the last
-round of its top level. The activation **succeeds** when its outer try
-consumes input. These are the activations of the Operators Rules in the claims of
-this lemma. An activation that does not succeed holds no other try, and the
-right operand of its outer try holds none: nothing in the outer try consumes
-input, so a try in that right operand would be at its position, and the tries
-at that position inside it consume input.
+round of its top level. An outer try is **closing** when it is the try of an
+infix part that is the last round of its level and its level succeeds: its
+right operand failed, with no failure after a cut, or the level applied its
+operator without consuming input. The activation **succeeds** when its outer
+try consumes input and is not closing. These are the activations of the
+Operators Rules in the claims of this lemma. An activation whose outer try
+consumes no input holds no other try, and the right operand of its outer try
+holds none: nothing in the outer try consumes input, so a try in that right
+operand would be at its position, and the tries at that position inside it
+consume input. A closing activation can consume input, in a part of its round
+that loses the selection or in a right operand that fails, but it leaves its
+level where its round started: it is the last activation of its level, as an
+iteration that consumes no input is the last of its repetition.
 
 **Activations of the operators that do not succeed.** Let an evaluation of an
 Operators Rule expression hold $s$ activations of the operators of the rule
-that succeed. Then at most $1 + 3s$ of its activations do not succeed, and it
-makes at most $1 + 6s$ tries and has at most $2 + 6s$ levels.
+that succeed. Then at most $4 + 12s$ of its activations do not succeed, and it
+makes at most $12 + 39s$ tries and has at most $13 + 39s$ levels.
 
-*Proof.* Let $\alpha$ be an activation that does not succeed, with outer try
-$\tau$ in a level $L$. $\tau$ consumes no input, so it is the try of an infix
-part whose round consumed nothing; either its right operand fails, which ends
-$L$ or fails the expression, or it applies its operator without consuming
-input, which ends $L$. So each level holds at most one outer try of an
-activation that does not succeed. $L$ is a top level, of which there is one,
-or the right operand of a try $\rho$. The right operand of the outer try of an
-activation that does not succeed holds no try, so $\rho$ is a try of an
-activation that succeeds, which holds at most three tries. So the
-activations that do not succeed number at most $1 + 3s$, the tries at most
-$3s + 1 + 3s$, and the levels, one more than the tries with a right operand,
-at most $2 + 6s$. $\square$
+*Proof.* Let $\tau$ be the outer try of an activation that does not succeed,
+in a level $L$ at $q$. If $\tau$ consumes no input, it is the try of an infix
+part whose round consumed nothing: a prefix or a postfix part that is selected
+matches input. Its right operand then consumes nothing either, and either
+fails, which ends $L$ or, after a cut, fails it, or succeeds at $q$, and $L$
+applies the operator without consuming input, which ends $L$. Otherwise
+$\tau$ is closing. Either way $\tau$ is the last round of $L$, so each level
+holds at most one outer try of an activation that does not succeed.
+
+Let $L$ hold the closing outer try $\tau$ at $q$, and let $L$ be the right
+operand of a try $\rho$ of an activation $\beta$ at $q_\beta$; then $\beta$
+succeeds. $\rho$ contains $\tau$, and no try at $q$ does, so $\rho$ lies
+before $q$, at $q_\beta < q$. $L$ succeeds at $q$, so $\rho$ applies its
+operator and its level stands at $q$ after it. Its part $P$, the one that the
+round of $\tau$ selected, passed no cut that the failure of a right operand
+would turn into a failure of $L$, or applied without consuming input, so the
+last rounds of the levels that end at $q$ after $L$ take the carry of that round
+and end their levels with success (2 of *Levels that end at one position*
+below). If $\rho$ is the outer try of $\beta$, its level makes a round at $q$
+after $\rho$, so $\rho$ is not its last round and consumed input: $\beta$
+succeeds. If $\rho$ is one of the tries at $q_\beta$ inside the outer try
+$\rho_0$ of $\beta$, then $\rho$ is the try of the head of the right operand
+$L_0$ of $\rho_0$ or of a round of it at $q_\beta$ (*Tries at one position*),
+so $L_0$ applies $\rho$, stands at $q$ after it and ends there with success.
+So $\rho_0$ applies its operator and its level stands at $q > q_\beta$
+after it and makes a further round: $\rho_0$ is not its last round, consumed
+input and is not closing, and $\beta$ succeeds.
+
+Let $L$ hold an outer try $\tau$ at $q$ that consumes no input, and let $L$ be
+the right operand of a try $\rho$ of an activation $\beta$ that does not
+succeed. The right operand of an outer try that consumes no input holds no
+try, so $\beta$ is closing, and $q_\beta < q$ as above. If $L$ succeeded,
+the argument above, with $\tau$ in place of the closing try, makes $\beta$
+succeed. So $L$ failed, after a cut, and $\rho$ is one of the at most three
+tries of $\beta$.
+
+So the levels that hold an outer try of an activation that does not succeed
+are the top level, the at most $3s$ right operands of the tries of the
+activations that succeed, which give at most $1 + 3s$ closing activations,
+and at most three right operands of the tries of each closing activation: at
+most $1 + 3s + 3(1 + 3s) = 4 + 12s$ in all. An activation holds at most three
+tries, so the tries number at most $3(s + 4 + 12s) = 12 + 39s$, and the
+levels, one more than the tries with a right operand, at most $13 + 39s$.
+$\square$
 
 So the levels that fail, which *Levels that end at one position* below does
 not bound by the operators applied, are bounded by the activations that
@@ -1527,10 +1570,13 @@ operator contains that source at a new position, as a call of a rule of a cycle
 after input is. The `skip` of an Operators Rule is a scanning source unless it
 is a reused skip, and its first call is shared with that of a body that is the
 Operators Rule, as [Conditions for Linear
-Cost](../runtime/parsing.md#conditions-for-linear-cost) states. That the
-restarts above and the claims on direct activations and links that rest on
-them hold of the activations of the operators is step 3 of
-[Open Steps](#open-steps).
+Cost](../runtime/parsing.md#conditions-for-linear-cost) states. *Nested
+activations of the operators* below bounds the activations of the operators
+that lie inside another one at their position, and *Restarts of the
+operators* and *Continuations of the units of an Operators Rule* show that the
+restarts above hold of the others, so the claims on direct activations and
+links that rest on the restarts hold of them as of the activations of any
+other source.
 
 **Units that cannot fail.** Call an Operators Rule *sure* when an `operand` item
 always succeeds and no `operand` item before it has a `#cut` that commits the
@@ -1542,12 +1588,14 @@ cannot match nothing. Then no evaluation of the expression fails, and so no righ
 operand of a part. A unit of such a rule, an operator part with its right operand,
 whose part cannot fail after a source in it, is an **unfailing unit**
 ([Conditions for Linear Cost](../runtime/parsing.md#conditions-for-linear-cost),
-condition 2), whatever the `skip` before it contains. Then an unfailing unit fails
-only before its right operand starts, and what the parser evaluates after it
-examines again only what follows a refusal: if its part matches and its level does
+condition 2), whatever the `skip` before it contains. Then an unfailing unit is
+abandoned only before its right operand starts, and what the parser evaluates after
+it examines again only what follows a refusal and, when its part holds a scanning
+source, the parts that its round selects in its place, each followed by what the
+rule tries after it: if its part matches, the round selects it and its level does
 not refuse it, it succeeds, and a unit that succeeds is not restarted; otherwise it
 examined no input beyond the `skip` and the part of that round, and the parser goes
-on as after a refusal.
+on as after a refusal or with the part selected in its place.
 
 *Proof.* Induction on the number of characters from the position of a level to
 the end of the input, with the lengths of the evaluations of the same position
@@ -1591,15 +1639,24 @@ which the other conditions bound as for a unit without a scanning source. Or
 another part of the round matches longer and is selected: the unit's part was
 evaluated once in the round, as every part is, and is not evaluated again, and
 the selected part ends past the end of the unit's part, where the rest of the
-level goes on, so what follows examines again none of what the `skip` and the
-unit's part examined up to that end. Or the level ends, when the round selects no part or
+level goes on, so what follows examines again none of what the `skip` examined
+and none of what the unit's part matched. It can examine again what a source
+of the part examined beyond the end of its match, as one in a lookahead does:
+with `operand ""` and the postfix parts `"a" &("b" [a-z]*)` and `"ab"`, the
+first part scans the rest of the input in every round and loses to the second,
+whose next round starts inside that scan, a cost of about $n^2$. So when the
+part holds a scanning source, the parts that can be selected in its place are
+continuations of the unit, and condition 2 checks it against them (step 3 of
+[Open Steps](#open-steps)); when only the `skip` does, what the part examined is
+bounded as for a unit without a scanning source. Or the level ends, when the round selects no part or
 the level refuses the part: the enclosing levels take the settled outcome of its
 round from the carry, which examines nothing (*Levels that end at one
 position*), and what follows the rule goes on. The operator parts after a refusal
 are not a continuation, since the parser does not fall back to a shorter
 candidate. The continuations that can examine again the input of a source of the
 unit, in the `skip` or in the part, are therefore those that follow a refusal,
-what follows the rule. When the rule nests through a call, as in an `operand`
+what follows the rule, and, for a source in the part, the parts that its round
+can select in its place. When the rule nests through a call, as in an `operand`
 item `"(" E` of the rule `E`, they include the rounds of the enclosing evaluation
 of the expression at the position where the inner one ended: a carry does not
 pass out of a call, so those rounds evaluate the `skip` there again, and
@@ -1696,12 +1753,234 @@ operators that do not succeed* bounds the tries by the activations of the
 operators that succeed, which consume input, and the evaluations of the
 expression.
 
+**Units of a round.** In the claims that follow, a unit of an Operators Rule,
+an operator part with its right operand, is read from the start of its round,
+or of the head for a prefix part, with the `skip` in front, as condition 2
+reads it ([Conditions for Linear
+Cost](../runtime/parsing.md#conditions-for-linear-cost)): the parts of a round
+share one evaluation of the `skip`, which this proof places in the evaluation
+of the unit that the round selects, or of its first operator part when it
+selects none, and which the other units of the round share as a unit shares a
+call with its continuation. A unit of a round that the round does not select,
+because another part matches longer or, at equal length, is declared first,
+and a unit that the level refuses, are abandoned, though their parts matched:
+the parser goes on without their matches, as after a failure. So an
+Operators Rule goes back to a position only to the start of a unit that it
+abandons: to the end of the `skip` of a round for the next operator part, to
+the start of a round, or of the head, when its level ends there or falls back
+from a prefix part to the `operand` items, and to the start of an `operand`
+item for the next one. Every other evaluation of the rule goes on at the end
+of the one before it, as in a sequence: the head and the rounds that apply an
+operator, each at the end of the one before, and the right operand of a part
+at the end of the part.
+
+**Nested activations of the operators.** An activation of the operators of an
+Operators Rule is **nested** when it lies inside another activation of the
+operators of the same rule at its position. Let the Operators Rule be the body
+of $R$, and let the activation $\alpha'$ at $q$ lie inside the activation
+$\alpha$ at $q$. Then $\alpha$ is not nested, $R$ is on no left-recursion
+cycle, and $\alpha'$ is the activation of the prefix try of the head of the top
+level of a body evaluation $E'$ of $R$ at $q$, which a call at $q$ starts from
+the `skip` or an infix or postfix part of the round of the outer try of
+$\alpha$. Such an activation succeeds, and no activation is nested in it. So
+each body evaluation of $R$ holds at most one nested activation, and the nested
+activations number at most the body evaluations of the rules whose bodies are
+Operators Rules.
+
+*Proof.* Every evaluation from $\alpha$ down to $\alpha'$ starts at $q$, since
+it lies in $\alpha$ and contains $\alpha'$. The tries at $q$ of one evaluation
+of the expression that lie inside the outer try of $\alpha$ are the tries of
+$\alpha$ (*Tries at one position*), so $\alpha'$ lies in another evaluation
+$E'$ of the expression, the body of $R$, which a call of $R$ at $q$ inside
+$\alpha$ starts. On the path from $\alpha$ down to that call every evaluation
+starts at $q$ and every item before the path in a sequence ends at $q$, so
+matches nothing, and the same holds in $E'$ from its start down to $\alpha'$.
+The operators of an Operators Rule with operator parts are a scanning source,
+evaluated at the start of the body of $R$; if $R$ were on a left-recursion
+cycle, every step of a growth of the cycle would evaluate them at the position
+where the cycle grows, outside the left calls and outside every call of a rule
+off the cycle, which condition 3 excludes. So $R$ is on no left-recursion
+cycle, and no call of $R$ can run before the body of $R$ consumes input. The
+call of $R$ at $q$ lies in a try of $\alpha$, in a part, its `skip`, or the
+head of the right operand of an infix try whose round consumed nothing. The
+head of a level evaluates the same parts of the grammar as the head of the top
+level of $R$, which the body evaluates at its start: a call in the `skip` or a
+prefix part of a head, or in an `operand` item, that the path reaches without
+consuming input would be such a call. So the call lies in the `skip` or in an
+infix or postfix part of a round at $q$. If an `operand` item of $R$ could match
+without consuming input, the body of $R$ would reach that round at its start
+with its head matching nothing, and that call again would run before the body
+consumes input. So no `operand` item can, every head consumes input, and the
+rounds of a level start after the start of the level. The inner tries of
+$\alpha$ are the try of the head of a right operand at $q$, a prefix try, or a
+try of a round of such a right operand at $q$, which would need a head that
+consumes nothing; so the call lies in the round of the outer try of $\alpha$.
+In $E'$, the tries at $q$ are the try of the head of its top level, a prefix
+try, which consumes the input that its part matches and is not closing; the
+rounds of the top level start after the head and the right operand of the
+prefix try after its part. So $\alpha'$ is that activation, and it succeeds.
+A further activation nested in $\alpha'$ would need a call of $R$ at $q$ from
+the `skip` or the prefix part of a head, which is excluded above, so no
+activation is nested in $\alpha'$, and $\alpha$, which holds $\alpha'$, is not
+nested either, by the same argument applied to an activation around it.
+
+Each nested activation is the activation of the head prefix try of the body
+evaluation $E'$ that holds it, so each body evaluation holds at most one.
+$\square$
+
+So the claims on the restarts count the activations of the operators that are
+not nested, and the nested ones add at most the body evaluations of the rules
+with an Operators Rule body. Lemma 3 counts those of a memoized rule among the
+$B$ body evaluations of memoized rules. A rule $R$ that the parse does not
+memoize and that holds a nested activation calls a rule, so it is called from
+one place, and Lemma 10 bounds its body evaluations along the chain of the
+rules that call it from one place, which ends at a memoized rule or the start
+rule, from the body evaluations and activations of the rules of that chain
+above $R$. The chain has no repetition, so none of those rules is $R$, and
+by induction on the length of that chain the activations nested in their
+bodies are bounded first: the count of the nested activations rests on no
+count of themselves.
+
+**Restarts of the operators.** The claim *Restarts* holds when the scanning
+source is the operators $\sigma$ of an Operators Rule, the body of $R$, for
+successful activations $\alpha$ and $\alpha'$ at $q$ that are not nested, with
+the abandoned evaluations and the units of *Units of a round*. The evaluation
+$w$ is then the expression of a lookahead, a dropped step, or a unit of which
+condition 2 checks the scanning source that holds $\alpha$ or leads to it:
+the operators of $R$ themselves, through a call, or the right operand of an
+operator part of the same evaluation of the expression, which applies the
+operator of the outer try of $\alpha$ or can apply a prefix operator.
+
+*Proof.* $\alpha'$ is not inside $\alpha$, since it is not nested, and $\alpha$
+is evaluated first, so $\alpha$ is not inside $\alpha'$. Let $N$, $c_1$ and
+$c_2$ be as in the proof of *Restarts*. If $N$ goes on to $c_2$ at a position
+other than the end of $c_1$, $c_1$ is abandoned: for an Operators Rule this is
+*Units of a round*, and for the other constructs the proof of *Restarts*.
+Otherwise $c_2$ starts at or after the end of $c_1$, so
+$q \ge \mathrm{end}(c_1)$. Let $\tau$ be the outer try of $\alpha$, in the level
+$L$ of the evaluation $E$ of the expression. $\alpha$ succeeds, so $\tau$
+consumes input and is not closing, and one of three things holds. $\tau$ is a
+prefix try whose right operand fails, so its unit fails. Or $\tau$ is the last
+round of $L$, an infix try, and $L$ fails, by a failure after a cut, since $\tau$
+is not closing. Or $\tau$ applies its operator and $L$ stands after $q$: a
+prefix or a postfix try consumes its part, and an infix try that is not the
+last round of its level applied its operator and consumed input, since one
+that consumes none ends the level. In the first two cases an evaluation on the
+path from $c_1$ to $\alpha$ fails. In the third, if none on that path were
+abandoned, the input that $L$ consumes up to its position after $\tau$, which
+ends after $q$, would lie inside the input that $c_1$ consumes, which ends at
+or before $q$. So $w$ exists, it contains $\tau$ and so $\alpha$, and its
+parent goes on after it, so it is a unit, the expression of a lookahead or a
+dropped step; it starts at some $s \le q$.
+
+The rest of the proof of *Restarts*, up to the last paragraph, uses of the
+constructs only that the parser goes back to a position only through the
+failure of an evaluation, to the start of an abandoned evaluation inside the
+one that goes back, or to the position of a growth for its next step. For an
+Operators Rule this is *Units of a round*: the positions to which it goes back
+are the starts of units that it abandons, inside the expression, after the
+shared `skip` for the next part of a round. So that part of the proof holds as
+it stands, and from the end of $w$ to the start of $\alpha'$ the parser starts
+no evaluation before $s$ outside the exception.
+
+Let $w$ be a unit, or the expression of a lookahead, that holds the
+evaluation $E$, through a call. It then contains a call that leads to
+$\sigma$, and failed or was abandoned after $\alpha$ succeeded. If it is the
+expression of a lookahead, or a unit other than one of an Operators Rule,
+condition 2 makes it committing, as in *Restarts*. A unit of an Operators Rule
+is checked by condition 2 whether or not it can fail after a source, unless it
+cannot fail (*Units that cannot fail*); such a unit is abandoned only when its
+part does not match, before a source in the part examines input, when the
+round selects another part or when its level refuses it, all before its right
+operand starts. If the call that starts $E$ lies in its part, the part holds a
+scanning source, and condition 2 checks the unit against the parts that its
+round can select in its place and against what follows a refusal (step 3 of
+[Open Steps](#open-steps)). If it lies in the `skip`, the unit holds that
+`skip` as the unit that its round selects, which its level refuses, or as the
+first one of a round that selects none (*Units of a round*); the parser then
+evaluates the remaining parts of the round after the shared `skip`, which
+examine none of its input again, and then what follows a refusal, against
+which condition 2 checks the unit whatever its `skip` contains. Those are what
+the parser evaluates after it (*Continuations of the units of an Operators
+Rule* below), so it is committing.
+
+Otherwise $w$ lies inside $E$ and contains $\tau$, so it is the unit of a try
+$\rho$ of $E$ that is $\tau$ or holds $\tau$ in its right operand. If
+$\rho = \tau$, its unit is abandoned, so by the three cases above $\tau$ is a
+prefix try whose right operand fails: in the second case $L$ fails, and $w$,
+whose parent goes on, lies above it. The right operand of a prefix part
+applies prefix operators at its start, unrestricted by binding levels
+([Parsing Rules](../language/operators-rule.md#parsing-rules)), so it can apply
+an operator, and the unit contains a scanning source
+([Conditions for Linear Cost](../runtime/parsing.md#conditions-for-linear-cost),
+scanning sources). If $\rho \ne \tau$, the level $L$ lies in the right operand
+of $\rho$ and selected the part of $\tau$ and did not refuse it, so the right
+operand of $\rho$ can apply that operator and the unit of $\rho$ contains a
+scanning source. In both cases the right operand of $\rho$ started, so the
+unit is not one that the round does not select or the level refuses: it
+failed, after its right operand started, and condition 2 checks it in every
+case but that of a unit that cannot fail, which fails only before its right
+operand starts. So $w$ is committing. $\square$
+
+The arguments that rest on *Restarts*, *Direct activations* and *Repeats*
+below among them, use of $w$ that it is checked against the continuation that
+the parser evaluates from its start, and of the Operators Rules that this
+continuation is the one that the definition lists, which the next claim
+shows.
+
+**Continuations of the units of an Operators Rule.** Let $w$ be an evaluation
+of a unit of an Operators Rule, an `operand` item other than the last or an
+operator part with its right operand read as in *Units of a round*, that is
+abandoned while its parent goes on, in the level $L$ of the evaluation $E$ of
+the expression. Then, up to the end of $E$, what the parser evaluates after $w$
+is one of the continuations that [Conditions for Linear
+Cost](../runtime/parsing.md#conditions-for-linear-cost) lists for the unit: the
+later `operand` items, or the other operator parts of the round, each followed
+by what the rule tries after it, the right operand of an infix or prefix part,
+then the operator parts that the rule tries after an operand, then what
+follows the Operators Rule expression; or what follows the Operators Rule
+expression, through the end of the body of the rule and every call of it. For
+a unit that cannot fail, the other operator parts of the round are a
+continuation only when they are selected in its place.
+
+*Proof.* The parent of $w$ goes on, so the failure of $w$ is no failure after a
+cut: a part that fails after passing a cut fails the expression of its own
+level, which ends neither the round nor the level with success ([Parsing
+Rules](../language/operators-rule.md#parsing-rules)), and an `operand` item
+that fails after passing a cut fails the whole expression. So the level goes
+on after $w$ as its parsing rules say. After an `operand` item it evaluates
+the next one at the same position, then the rounds of $L$ from where that
+item ends. After a prefix unit of a head, it evaluates the other prefix parts
+that the head has not yet evaluated, each once, then the right operand of the
+selected one, or the `operand` items. After a unit of a round, it evaluates the
+other parts of the round that it has not yet evaluated, after the shared
+`skip`, then the right operand of the selected part and the later rounds of
+$L$, or, when the round selects no part, refuses the part or the right operand
+of the selected part fails, it ends $L$ at the start of the round. These are
+the later `operand` items and the other operator parts, each followed by what
+the rule tries after it. When $L$ ends, the enclosing levels of $E$ that end
+at the same position take the carry of its last round and evaluate nothing
+(2 of *Levels that end at one position*); an enclosing level that goes on
+makes its rounds after the end of the right operand that $L$ ends, as the
+operator parts that the rule tries after an operand; and when the top level
+ends, $E$ ends, and the parser evaluates what follows the Operators Rule
+expression. Where the rule nests through a call, the enclosing evaluation of
+the expression evaluates its rounds after that call, which is what follows the
+Operators Rule expression through that call. A unit that cannot fail is
+abandoned only when its part does not match, which happens before a source in
+the part examines input, when another part is selected in its place, or when
+its level refuses it (*Units that cannot fail*). In the first case the parser
+goes on with the other parts as after any part that does not match, and none
+of the input that a source of the part examined is involved; in the second the
+other parts of the round are those selected in its place; in the third the
+level ends, and the parser evaluates what follows a refusal. $\square$
+
 What remains is to count the activations. Each evaluation of a scanning source
 other than the operators of an Operators Rule has at most one activation that
 does not succeed, its last: an iteration that consumes no input ends its
 repetition, and an evaluation of a skip expression is one activation. An
 evaluation of an Operators Rule expression with $s$ activations of its
-operators that succeed has at most $1 + 3s$ that do not, by *Activations of the
+operators that succeed has at most $4 + 12s$ that do not, by *Activations of the
 operators that do not succeed*. The evaluations of a source are made by the body
 evaluations and the activations of the sources that enclose it, a constant
 number of times by each, so the activations that do not succeed are bounded by
@@ -1727,9 +2006,9 @@ scanning source $\sigma$ that succeed and that do not, in all the body
 evaluations of the rule whose body holds $\sigma$; an activation inside a call
 belongs to the body of the callee. Each evaluation of $\sigma$ has at most one
 activation that does not succeed, its last, or, for the operators of an
-Operators Rule, at most one plus three for each activation in it that
-succeeds, as above, so $f(\sigma)$ is at most the number of evaluations of
-$\sigma$ plus $3 s(\sigma)$. An evaluation of $\sigma$ lies either
+Operators Rule, at most four plus twelve for each activation in it that
+succeeds, as above, so $f(\sigma)$ is at most four times the number of
+evaluations of $\sigma$ plus $12 s(\sigma)$. An evaluation of $\sigma$ lies either
 outside every other source of the body, where it is made at most a constant
 number of times in one body evaluation, by the argument of Lemma 1, or inside
 an activation of the innermost source $\sigma'$ of the body that encloses it,
@@ -1744,8 +2023,8 @@ evaluation, since an Operators Rule is the whole body of its rule
 growth evaluate no part of a body inside their activations, so $\sigma'$ is a
 repetition, the operators of an Operators Rule or a skip expression. So for a
 constant $c$,
-$f(\sigma) \le c\,(E(Q) + s(\sigma') + f(\sigma')) + 3 s(\sigma)$, or
-$f(\sigma) \le c\,E(Q) + 3 s(\sigma)$ when no source encloses $\sigma$. The
+$f(\sigma) \le c\,(E(Q) + s(\sigma') + f(\sigma')) + 12 s(\sigma)$, or
+$f(\sigma) \le c\,E(Q) + 12 s(\sigma)$ when no source encloses $\sigma$. The
 sources of a body nest to a depth that is a constant of the grammar, so
 unfolding the inequality along the sources that enclose $\sigma$ gives
 $f(\sigma) \le c' (E(Q) + \sum_{\sigma'} s(\sigma'))$ over $\sigma$ and those
@@ -1780,7 +2059,7 @@ use three things of it.
 
 1. That each evaluation of a scanning source has at most one activation
    that does not succeed, its last, or, for the operators of an Operators
-   Rule, at most one plus three for each activation in it that succeeds.
+   Rule, at most four plus twelve for each activation in it that succeeds.
    This is 7 of *Restarts in a parse that keeps records*, which shows it of
    a walk that takes a record; a record answers whole iterations of a
    walk, and an evaluation of an Operators Rule expression that the parse
@@ -1832,7 +2111,8 @@ count of the evaluations in a context of growths, and with the second bound
 gives $A_s$. It rests on no bound of Lemma 5, so Lemma 5 uses it, applied to
 the growths at calls as scanning sources, for the growth activations that
 memoized evaluations own (*Growths at many positions*). Last, this claim bounds the evaluations of the rules that are not
-memoized and $A_f$.
+memoized and $A_f$, and with them *Nested activations of the operators* bounds
+the activations of the operators nested inside another at their position.
 
 The claims from here to *Nothing in a memoized link is a head* concern the
 scanning sources other than bounded scans, whose activations Lemma 13 counts.
@@ -13684,8 +13964,8 @@ records.
 
 The theorem rests on Lemmas 4 and 5, which are outlines, on Lemma 6,
 which is proved given step 1 of [Open Steps](#open-steps), on step 3, for the
-restarts of the activations of the operators of an Operators Rule and the
-continuations of its units, on which the
+check that condition 2 makes of a unit of an Operators Rule that cannot fail
+against the parts that its round can select in its place, on which the
 count of Lemma 4 rests, and, for the values that actions build from reshaped
 values, on step 7. It takes as a hypothesis the order of the bounds that
 *Order* after Lemma 17 states, and it leaves the parts that step 8 lists. So
@@ -14454,7 +14734,8 @@ A new condition enters the proof in one of two ways.
 
 ## Open Steps
 
-The outlines leave steps 1, 3, 4 and 6 to be made precise, step 2 lists what
+The outlines leave steps 1, 4 and 6 to be made precise, step 3 states the
+check of condition 2 on which the claims on the Operators Rules rest, step 2 lists what
 Lemma 5 proves of the continuations of growing units, step 5 states how
 Lemma 11 bounds the values of variables, step 7 is the part of the
 condition of the cost view that the [Cost View](cost-view.md) proof leaves open,
@@ -14854,52 +15135,42 @@ theorem covers such a parse.
    in a rule of the cycle that is not a leader and is committing through a
    shared call that reads the growing result or at which the removal
    stops.
-3. **Operators Rules.** *Operators Rules* in Lemma 4 makes every operator
-   tried a part of an activation, groups the tries at one position, bounds
-   the activations that do not succeed, the tries and the levels of an
+3. **Operators Rules.** Proved given a check that condition 2 does not make.
+   *Operators Rules* in Lemma 4 makes every operator tried a part of an
+   activation, groups the tries at one position, bounds the activations that
+   do not succeed, the closing ones among them, the tries and the levels of an
    evaluation of the expression by those that succeed, and so places every
    evaluation of a part of the rule in an activation or in the head or the
-   last round of a top level; Lemmas 2, 10 and 17 and *Activations that do
-   not succeed* rest on that. What is open is *Restarts* and what rests on it
-   for these activations. First, $\alpha'$ can lie inside $\alpha$: an infix
-   or postfix part that begins with a call that parses the rule again
-   evaluates, inside the try at $q$, a head whose prefix try is at $q$, and
-   that call is no left call when no operand of the rule can match nothing.
-   The step must bound such activations at $q$ inside one activation, or
-   exclude them. Second, the activation that succeeds need not leave a
-   committing unit on the path to it: its outer try can consume input only in
-   a part that it abandons and then apply its operator without consuming
-   input, and a try whose right operand cannot apply an operator is a unit
-   with no scanning source, which condition 2 does not check. The step must
-   show that the restarts at $q$ of those activations are bounded otherwise,
-   or narrow the activations that the restarts count, keeping the count of
-   those that do not succeed. Third, *Nesting at one end* takes the
-   continuation $\kappa$ of an abandoned unit
-   to be what the parser evaluates after it, and for a unit of an Operators
-   Rule it applies the continuations that the definition lists: the later
-   operands, the operator parts that the rule tries after them and what
-   follows the rule. The step must show, for every unit of an Operators Rule,
-   that the parse of the rule evaluates, after an operand or an operator part
-   that it abandons, nothing beyond those continuations, as *Restarts* does
-   for the other constructs, with the failures after a cut that fail the
-   whole expression ([Parsing
-   Rules](../language/operators-rule.md#parsing-rules)); the restarts
-   through a later operand are then those that the definition counts. In an
-   Operators Rule `e` with the
-   operands `"(" e R "x"`, `"(" e` and `"."`, called as `e R` with
-   `R = [ ]*`, the first operand fails at each level after scanning the
-   spaces and the second ends where the inner operand ended; the two share
-   the call of `e`, so the definition puts `e` in the set for that call, which
-   nests at one end. The rule then nests, the call of `R` that the
-   continuation reaches after an operand is not shared, and the condition
-   excludes the grammar. Fourth, *Units that cannot fail* shows that what
-   follows a part that loses the longest match to a longer part of its round
-   examines again none of what that part examined up to its own end. A part
-   with a lookahead can examine input beyond its end, and the longer part
-   need not end past what that lookahead examined; the step must bound what
-   the parser examines again of that input, or exclude such parts from the
-   units that cannot fail. This concerns every unit of an Operators Rule
-   whose part has such a lookahead, whatever its `skip` scans.
+   last round of a top level; Lemmas 2, 10 and 17 and *Activations that do not
+   succeed* rest on that. *Nested activations of the operators* shows that an
+   activation inside another at its position is the prefix try of a body
+   evaluation of the rule that a call from the `skip` or an infix or postfix
+   part of the outer round starts, with no deeper nesting, and bounds those
+   activations by the others and the body evaluations of memoized rules.
+   *Restarts of the operators* proves *Restarts* for the activations that are
+   not nested, with the units of a round read from its start, the `skip`
+   included, and a unit that its round does not select or its level refuses
+   abandoned: an activation that succeeds leaves on the path to it a unit that
+   holds the evaluation of the expression, or the unit of a prefix try or of
+   a try whose right operand applies its operator, which holds a scanning
+   source; a closing activation, which consumes input only in a part that loses
+   the selection or a right operand that fails, does not succeed.
+   *Continuations of the units of an Operators Rule* shows that after an
+   abandoned unit the parser evaluates only the continuations that the
+   definition lists, since a failure after a cut fails the expression of its
+   own level and so the parent of the unit. What stays open is the check that
+   these claims and *Units that cannot fail* use: a unit that cannot fail
+   whose operator part holds a scanning source is abandoned when another part
+   of its round is selected in its place, and what follows can examine again
+   what a lookahead of the part examined beyond its match, so condition 2 must
+   check such a unit against the parts that its round can select in its
+   place. Condition 2 as stated checks a unit that cannot fail only against
+   what follows a refusal, and the classifier classifies as linear the rule
+   `e = #operators { operand ""; level { postfix "a" &("b" [a-z]*); postfix "ab" } }`
+   called as `e $$`, whose cost grows as $n^2$ on `abab`…. A unit whose only
+   scanning source is in its `skip` needs no such check, since the parts of a
+   round share the `skip`. Once condition 2 and the classifier check those
+   units, this step is proved.
 4. **Contexts of growths in Lemma 5.** Lemma 5 bounds the evaluations that a
    step of a growth makes in its context outside the growths that it nests
    (*Calls in a context of growths*), shows that condition 5 makes the reads
