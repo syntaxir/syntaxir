@@ -2717,7 +2717,12 @@ the input that the action reads, a cycle of calls between rules that are not
 memoized, a left-recursion cycle with more than one pair of a leader and a
 binding level, or a count that passes what a counter holds. The constants of the
 derivation come from the [linear-cost proof](../proofs/linear-cost.md), which
-does not yet prove all of them, so the budget stays a report. No other class has a
+does not yet prove all of them, so the budget stays a report. In particular the
+proof states no constant for the activations of two kinds of scanning source: a
+repetition or an Operators Rule in a rule that calls no rule and is not memoized
+at its calls, and a bounded scan. The derivation counts them as it counts the
+others, and a budget that counts one of them is marked as conditional on these
+unproved counts. No other class has a
 budget, because no constant of the grammar bounds its cost.
 
 | Class | Promise |
