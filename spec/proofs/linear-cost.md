@@ -1830,11 +1830,16 @@ $E'$ of the expression, the body of $R$, which a call of $R$ at $q$ inside
 $\alpha$ starts. On the path from $\alpha$ down to that call every evaluation
 starts at $q$ and every item before the path in a sequence ends at $q$, so
 matches nothing, and the same holds in $E'$ from its start down to $\alpha'$.
-The operators of an Operators Rule with operator parts are a scanning source,
-evaluated at the start of the body of $R$; if $R$ were on a left-recursion
+The operators of an Operators Rule are a scanning source, which condition 3
+counts as evaluated where its expression starts, at the start of the body of
+$R$, even when its head consumes input first; if $R$ were on a left-recursion
 cycle, every step of a growth of the cycle would evaluate them at the position
 where the cycle grows, outside the left calls and outside every call of a rule
-off the cycle, which condition 3 excludes. So $R$ is on no left-recursion
+off the cycle, which condition 3 excludes, as it excludes an Operators Rule as
+the body of any rule of a cycle
+([Conditions for Linear
+Cost](../runtime/parsing.md#conditions-for-linear-cost)). So $R$ is on no
+left-recursion
 cycle, and no call of $R$ can run before the body of $R$ consumes input. The
 call of $R$ at $q$ lies in a try of $\alpha$, in a part, its `skip`, or the
 head of the right operand of an infix try whose round consumed nothing. The
@@ -10214,8 +10219,12 @@ The count after that claim reads such a parse as it states.
 at $p$. Every call at $p$ of a rule of its cycle made while it is in progress
 is made in a step of that growth, or of a growth of another leader that a step
 starts at $p$, through left calls of rules of the cycle from the body of the
-leader of that step. Outside an Operators Rule, a body evaluation at $p$ makes
-each call of its body at $p$ at most once, so a step makes at most a constant
+leader of that step. Under condition 3 no rule of the cycle has an Operators
+Rule as its body ([Conditions for Linear
+Cost](../runtime/parsing.md#conditions-for-linear-cost)), and a body evaluation
+at $p$ outside an Operators
+Rule makes each call of its body at $p$ at most once, so a step makes at most a
+constant
 $c_5$ of evaluations in the context of the growth outside the steps of the
 other growths that it starts at $p$, and those growths are nested at most as
 deep as the cycle has pairs of a leader and a binding level, twice as deep in
@@ -10478,9 +10487,10 @@ cycle with more than one leader (*Calls in a context of growths*). A read at
 $p$ is a call at $p$ of a rule of the cycle, so it is a left call, made in a
 body of the cycle or inside a call of a rule of the cycle at $p$, which is a
 left call too; a body off the cycle evaluated at $p$ makes no call at $p$ of a
-rule of the cycle. A lookahead that reads a growing result, or the `skip` of
-an Operators Rule of the cycle that reads one, therefore makes a left call in
-a body of the cycle, which condition 5 excludes. A cut commits
+rule of the cycle. A lookahead that reads a growing result therefore makes a
+left call in a body of the cycle, which condition 5 excludes; no rule of the
+cycle has an Operators Rule as its body (condition 3), so no `skip` of one
+reads a growing result there. A cut commits
 only the innermost choice, option or repetition around it in its own rule
 ([Cut](../language/parser-expressions.md#cut)). A cut whose committed
 alternative, iteration or option does not hold the read before the cut is
@@ -10593,8 +10603,8 @@ position of the growth*, *Reuse in a context*, *Suffix copies in every
 parse* and *Growths at many positions*, take it for growths of two leaders,
 or of one leader at two binding levels, that nest at one position: for the
 leaders of a cycle with more than one leader, which reach another leader
-through a call in the body of another rule and so contain a scanning source,
-and for an Operators Rule. For $G$, *Results that do not include the seed*
+through a call in the body of another rule and so contain a scanning source.
+For $G$, *Results that do not include the seed*
 holds by part 1 without them, and *Failures at the position of the growth*
 has nothing to bound, since a step of $G$ evaluates no scanning source other
 than a bounded scan, which the conditions do not check. $\square$
@@ -12326,9 +12336,9 @@ follows, each step being one body evaluation of its leader.
    values of the variables not change in it and in the growths of other
    leaders that its steps start at $p$, and let the kept steps of these
    growths meet the hypothesis of *Steps that begin anew* on kept steps;
-   under condition 5 their reads are plain (*Plain reads*). Outside an
-   Operators Rule, a step of $S$ starts at most $c_5$ growths at $p$ that no
-   other of them nests (*Calls in a context of growths*). Then, apart from
+   under condition 5 their reads are plain (*Plain reads*). A step of $S$
+   starts at most $c_5$ growths at $p$ that no other of them nests (*Calls in a
+   context of growths*). Then, apart from
    parts 1 and 2 of *Open parts of the kept steps*, the growths of a leader
    $R$ that the steps of $S$ start at $p$ take the following steps:
    - in the first step of $S$, at most two steps more than the length of
@@ -12359,13 +12369,10 @@ follows, each step being one body evaluation of its leader.
    leader and a binding level, twice as deep in a parse with missing-token
    insertion, which is outside the classes (*Calls in a context of
    growths*), so the steps at depth $j$ are bounded by applying this to the
-   steps at depth $j - 1$. Inside the body of an Operators Rule of the
-   cycle, which can make a call at $p$ in more than one of its tries there,
-   *Calls in a context of growths* gives no $c_5$, and neither does this
-   claim; that case and the steps outside the other hypotheses above are open
+   steps at depth $j - 1$. The steps outside the hypotheses above are open
    parts of steps 1 and 4 of the Open Steps.
-3. Outside an Operators Rule, in one step, the body of a rule $Q$ of the
-   cycle other than a leader is evaluated at most once for each chain of
+3. In one step, the body of a rule $Q$ of the cycle other than a leader is
+evaluated at most once for each chain of
    left calls from the body of the leader of the step to $Q$ through rules
    other than leaders, outside the growths that the step starts at $p$
    (*Calls in a context of growths*). A chain is one of call places, not of
@@ -12408,8 +12415,8 @@ activations; its call is made at $p$ while the growth of $S$ is in progress,
 so they lie in the family region of the outer growth that contains it. Part
 3 is the tree of *Calls in a context of growths*, whose calls at $p$ through
 rules other than leaders follow such chains of call places, each of fewer
-than $|\text{rules}|$ calls, outside an Operators Rule, which that claim
-leaves out. $\square$
+than $|\text{rules}|$ calls, through bodies that condition 3 keeps from
+being Operators Rules. $\square$
 
 For a single leader with no other leader at $p$, part 1 makes the steps at
 one position and lookahead state at most two, plus the successful growth
@@ -15546,11 +15553,9 @@ theorem covers such a parse.
    bounds, *Results that do not include the seed*, *Failures at the
    position of the growth*, *Suffix copies in every parse* and *Growths at
    many positions* among them, are conditional on the same parts. The bound
-   $c_5$ of *Calls in a context of growths*, and with it the steps of the
-   nested growths in *Steps of the growths of a cycle*, holds outside an
-   Operators Rule: for the body of an Operators Rule of the cycle, which can
-   make a call at the position of the growth in more than one of its tries
-   there, the calls that it makes there are not counted. It also relates two activations at one position whose innermost
+   $c_5$ of *Calls in a context of growths* needs the bodies of the cycle to
+   be no Operators Rule, which condition 3 gives, so that restriction leaves
+   nothing open. It also relates two activations at one position whose innermost
    common evaluation is a growth, which the restarts of Lemma 4 leave out, as
    the restarts relate the others, unless the later one lies in a part that a
    step evaluates at the position of the growth without reading a growing
