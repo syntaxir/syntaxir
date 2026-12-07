@@ -98,6 +98,7 @@ var optimizationTests = map[string]string{
 	"method-sharing":         "TestGeneratedUnsharedParsersMatchEngine",
 	"used-features":          "",
 	"literal-sharing":        "TestGeneratedUnsharedParsersMatchEngine",
+	"ts-guarded-lengths":     "TestGuardedLengthsTS (internal/backend/codegen/typescript/print)",
 	"ts-literal-sharing":     "TestGeneratedSharingIdentity (internal/backend/codegen/common)",
 	"typed-object-slabs":     "TestGeneratedTypedOutputRetentionFixture",
 	"typed-list-slabs":       "TestGeneratedTypedOutputRetentionFixture",
@@ -263,7 +264,7 @@ func TestRegistryOfTheGenerators(t *testing.T) {
 		"class-runs", "class-tables", "guarded-classes", "inline-literals", "terminals",
 		"ts-merged-records", "ts-tested-inits",
 		"class-forms", "fused-fields", "ordinary-modules", "typed-direct-rules",
-		"direct-reads", "literal-sharing", "method-sharing", "spanless-values", "ts-literal-sharing", "used-features",
+		"direct-reads", "literal-sharing", "method-sharing", "spanless-values", "ts-guarded-lengths", "ts-literal-sharing", "used-features",
 		"sparse-memo", "typed-chunk-growth", "typed-list-slabs", "typed-object-slabs", "typed-output-bootstrap",
 	}
 	if got := pass.Names(); !slices.Equal(got, want) {
