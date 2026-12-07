@@ -530,10 +530,13 @@ flowchart LR
 - **Reproduction.** Every view states the SyntaxIR commit, the harness commit and the command that reruns it: the
   harness with `-main` set to SyntaxIR's repository and `-head` to that commit, and the parts and grammars of the view.
   The raw files are in the board commit. Exact measures reproduce on any machine with the stated toolchain and target;
-  times reproduce only on a machine of the same kind.
+  times reproduce only on a machine of the same kind. (Amended 2026-12-07: allocated bytes and allocations are
+  counted, not exact: a rerun counts them again, and two counts of one parse agree within max(16, 1%) allocations
+  and max(64 KiB, 1%) bytes, as Decision 7, Memory, states.)
 - **Qualifying runs.** Only a full capture of every board part at one SyntaxIR commit, with every part valid and
   every timed value measured in the rounds of Decision 5, becomes a board version. Rejected: exact measures or sizes
-  from another commit; reruns of noisy rows replacing rows, which stay local evidence.
+  from another commit; reruns of noisy rows replacing rows, which stay local evidence. (Amended 2026-12-07: the
+  allocation counts, which are counted, not exact, also come only from the capture's own commit.)
 
 - **Rejected:** board data committed to the main repository, which puts measurement churn in its history and in
   generated-file checks; fetching board data in the reader's browser at view time, which needs cross-origin access
@@ -643,7 +646,7 @@ Each part of the old results page has one replacement:
 |:--|:--|:--|
 | Harness parts `go`, `gen`, `ts`, `matrix`, `wedge`, `size`, `settings` | Yes | Peak memory and time on size ladders; equivalence and coverage records for other tools |
 | Timed method, provenance headers, power and window checks | Yes | Tool versions, configurations, input hashes and licences in the headers |
-| Exact compute units, allocated bytes and allocations | In the main repository's `bench/metrics`, as a landing gate whose reports are not kept | A deterministic part of the harness in the board's capture, written to `results/` |
+| Exact compute units, allocated bytes and allocations (amended 2026-12-07: the board's allocations are counted, not exact; Decision 7, Memory) | In the main repository's `bench/metrics`, as a landing gate whose reports are not kept | A deterministic part of the harness in the board's capture, written to `results/` |
 | Hostile-input corpus across tools with growth and outcome per case | No (the complexity controls cover SyntaxIR in exact units, three sizes each) | The corpus, its families and generators, external caps, outcome classification, cancellation latency |
 | `render` of `RESULTS.md`, `figures.json` | Yes | `board.json` with its schema, and `figures.json` computed from it; `RESULTS.md` retired (Decision 12) |
 | `release`, `pin`, `site/benchmarks.json` | Yes, for two assets of a GitHub release of the bench repository | Publication of each valid capture as a signed commit of the `board` branch with its raw files and manifest; the one-run check of Decision 5; a pin of a board commit and its manifest digest; tags of release boards |
