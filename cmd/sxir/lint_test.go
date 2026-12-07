@@ -143,9 +143,14 @@ func TestLintList(t *testing.T) {
 	}
 }
 
-// linearBudget is the line of the text output that reports a derived budget.
-func linearBudget(perUnit, fixed int) string {
-	return fmt.Sprintf("\tbudget: at most %d * n + %d compute units for an input of n position units (derived; not applied as the default limit)\n", perUnit, fixed)
+// linearBudget is the line of the text output that reports a derived budget, conditional on
+// unproved counts of scanning sources when unproved is set.
+func linearBudget(perUnit, fixed int, unproved bool) string {
+	derived := "derived"
+	if unproved {
+		derived = "derived; conditional on unproved counts of scanning sources"
+	}
+	return fmt.Sprintf("\tbudget: at most %d * n + %d compute units for an input of n position units (%s; not applied as the default limit)\n", perUnit, fixed, derived)
 }
 
 // TestLintClassifyBudgetOnlyForLinear checks that only a linear class reports a budget, in the
@@ -162,7 +167,7 @@ func TestLintClassifyBudgetOnlyForLinear(t *testing.T) {
 	}
 	linear := writeFile(t, "l.sxir", "@start\nrule main = (a / \"a\")* $$\nrule a = \"a\" \"c\"\n")
 	out, err = runCLI(t, "", "lint", "-g", linear, "-classify", "-f", "json")
-	if err != nil || !strings.Contains(out, "\"perUnit\": 49") || !strings.Contains(out, "\"fixed\": 51") {
+	if err != nil || !strings.Contains(out, "\"perUnit\": 49") || !strings.Contains(out, "\"fixed\": 51") || !strings.Contains(out, "\"unproved\": true") {
 		t.Errorf("linear json: %q %v", out, err)
 	}
 }
@@ -200,17 +205,19 @@ func TestLintClassify(t *testing.T) {
 		t.Errorf("classification without -classify:\n%s", out)
 	}
 
-	// A linear grammar shows its class and the budget that the classification derives; the class
-	// unknown shows its first reasons and how many more there are, and no finding.
+	// A linear grammar shows its class and the budget that the classification derives, here
+	// conditional, as its repetition is a bounded scan; the class unknown shows its first reasons
+	// and how many more there are, and no finding.
 	linear := writeFile(t, "l.sxir", "@start\nrule main = (a / \"a\")* $$\nrule a = \"a\" \"c\"\n")
 	out, err = runCLI(t, "", "lint", "-g", linear, "-classify")
-	if want := linear + ": the cost from start rule main is linear\n" + linearBudget(49, 51); out != want || err != nil {
+	if want := linear + ": the cost from start rule main is linear\n" + linearBudget(49, 51, true); out != want || err != nil {
 		t.Errorf("linear: got %q %v, want %q", out, err, want)
 	}
-	// A linear class with variables with finite values shows the bound on K.
+	// A linear class with variables with finite values shows the bound on K. Its budget has no
+	// scanning source and so no unproved count.
 	counter := writeFile(t, "k.sxir", "var v int\n@start\nrule main = r $$\nrule r = \"#\" {v := v + 1} {v <= 3} r / \"y\" {v >= 0}\n")
 	out, err = runCLI(t, "", "lint", "-g", counter, "-classify")
-	if want := counter + ": the cost from start rule main is linear (K <= 4)\n" + linearBudget(152, 154); out != want || err != nil {
+	if want := counter + ": the cost from start rule main is linear (K <= 4)\n" + linearBudget(152, 154, false); out != want || err != nil {
 		t.Errorf("counter: got %q %v, want %q", out, err, want)
 	}
 	out, _ = runCLI(t, "", "lint", "-g", counter, "-classify", "-f", "json")
@@ -222,8 +229,8 @@ func TestLintClassify(t *testing.T) {
 		c.Budget == nil || c.Budget.PerUnit != 152 || c.Budget.Fixed != 154 {
 		t.Errorf("counter: got %+v\n%s", doc.Classification, out)
 	}
-	if !strings.Contains(out, "\"combinations\": 4") {
-		t.Errorf("counter: no combinations member\n%s", out)
+	if !strings.Contains(out, "\"combinations\": 4") || strings.Contains(out, "unproved") {
+		t.Errorf("counter: no combinations member, or an unproved one\n%s", out)
 	}
 	unknown := writeFile(t, "u.sxir", "@start\nrule main = c $$\nrule a = c \"+\" / \"n\" / \"<\" [a-z]* \">\"\nrule c = \"(\" c \")\" \"y\" / \"(\" c \")\" \"z\" / a\n")
 	out, err = runCLI(t, "", "lint", "-g", unknown, "-classify")
