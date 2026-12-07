@@ -64,6 +64,15 @@ func referenceField(value any) any {
 	switch value := value.(type) {
 	case *valueimpl.Node:
 		return referenceJSON(value)
+	case []any:
+		if value == nil {
+			return []any(nil)
+		}
+		out := make([]any, len(value))
+		for i, item := range value {
+			out[i] = referenceField(item)
+		}
+		return out
 	default:
 		return value
 	}
@@ -72,7 +81,8 @@ func referenceField(value any) any {
 func TestNodeWriteJSONMatchesReferenceShape(t *testing.T) {
 	child := nodeOfData(&Data{Kind: valueimpl.MatchKind, Start: 3, End: 5, Text: "<&>\xff"})
 	record := nodeOfData(&Data{Kind: KindOf("Record", "entry"), Start: 1, End: 8, Fields: valueimpl.Fields{
-		{Name: "z", Value: nodeOfData(dataOf(Data{Kind: valueimpl.ListValueKind}.WithElems([]*valueimpl.Node{
+		{Name: "z", Value: []any{"<tag>", []byte{0, 1, 255}, child}},
+		{Name: "y", Value: nodeOfData(dataOf(Data{Kind: valueimpl.ListValueKind}.WithElems([]*valueimpl.Node{
 			nodeOfData(&Data{Kind: valueimpl.BoxKind, Box: "<tag>"}),
 			nodeOfData(&Data{Kind: valueimpl.BoxKind, Box: []byte{0, 1, 255}}),
 			child,
@@ -332,9 +342,7 @@ func TestNodeJSONSliceIdentityAllowsRepeatedAcyclicEdges(t *testing.T) {
 	}
 }
 
-// A Go slice in a field is a leaf that encoding/json writes, so the writer opens no list of
-// its own for it, and a cycle through the slice is the error that encoding/json reports.
-func TestNodeWriteJSONGoSliceIsLeaf(t *testing.T) {
+func TestNodeWriteJSONSliceIdentityIgnoresCapacity(t *testing.T) {
 	x := make([]any, 1, 2)
 	x[0] = x[:1:1]
 	root := nodeOfData(&Data{Fields: valueimpl.Fields{{Name: "x", Value: x}}})
@@ -342,9 +350,10 @@ func TestNodeWriteJSONGoSliceIsLeaf(t *testing.T) {
 	err := value.NodeOf(root).WriteJSON(&prefix)
 	var cycle *json.UnsupportedValueError
 	if !errors.As(err, &cycle) {
-		t.Fatalf("slice cycle = %v, want UnsupportedValueError", err)
+		t.Fatalf("capacity-limited slice cycle = %v, want UnsupportedValueError", err)
 	}
-	const wantPrefix = `{"type":"","start":0,"end":0,"fields":{"x":`
+	// Reject the first re-entry, before emitting another list delimiter.
+	const wantPrefix = `{"type":"","start":0,"end":0,"fields":{"x":[`
 	if prefix.String() != wantPrefix {
 		t.Fatalf("cycle prefix = %q, want %q", prefix.String(), wantPrefix)
 	}

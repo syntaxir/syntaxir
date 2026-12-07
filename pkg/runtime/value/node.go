@@ -289,24 +289,31 @@ func captureLocations(n Node) []valueimpl.CaptureLocation {
 }
 
 // Clone returns a deep copy of the tree n, with every range resolved. Values shared within the
-// tree, the same node reached by several edges, stay shared in the copy, with their cycles.
+// tree, the same node reached by several edges, stay shared in the copy, with their cycles; so do
+// the []*valueimpl.Node and []any slices in fields that several places hold, which the copy holds
+// once each.
 func (n Node) Clone() Node {
 	if n.field != 0 {
 		// A scalar has no node of its own: its copy is a box of the scalar over its range.
+		c := newCloner()
 		box := new(valueimpl.Node)
-		*box.D() = valueimpl.Data[valueimpl.Node]{Kind: valueimpl.BoxKind, Start: int32(n.Start()), End: int32(n.End()), Box: n.scalar()}
+		*box.D() = valueimpl.Data[valueimpl.Node]{Kind: valueimpl.BoxKind, Start: int32(n.Start()), End: int32(n.End()), Box: c.value(Node{p: n.p, dist: n.dist}, n.scalar())}
 		return NodeOf(box)
 	}
-	c := cloner{nodes: map[Node]*valueimpl.Node{}, chunks: map[chunkRef]*valueimpl.Chunked[valueimpl.Node]{}, slices: map[sliceRef][]*valueimpl.Node{}}
+	c := newCloner()
 	return NodeOf(c.node(n))
 }
 
-// cloner copies a tree once per node, once per chunked list and once per slice of elements that
-// several nodes share, each at the distance it is reached at.
+// cloner copies a tree once per node, once per chunked list and once per slice view, each at the
+// distance it is reached at.
 type cloner struct {
 	nodes  map[Node]*valueimpl.Node
 	chunks map[chunkRef]*valueimpl.Chunked[valueimpl.Node]
-	slices map[sliceRef][]*valueimpl.Node
+	slices map[sliceRef]any
+}
+
+func newCloner() cloner {
+	return cloner{nodes: map[Node]*valueimpl.Node{}, chunks: map[chunkRef]*valueimpl.Chunked[valueimpl.Node]{}, slices: map[sliceRef]any{}}
 }
 
 type chunkRef struct {
@@ -314,9 +321,11 @@ type chunkRef struct {
 	dist int32
 }
 
-// A slice of elements is identified by its first element, length and capacity, and the distance.
+// A slice view is identified by its first element, length and capacity, and the distance it is
+// reached at. The element pointer keeps the backing array alive while cloning. Empty slices
+// without capacity have nothing to share.
 type sliceRef struct {
-	first            **valueimpl.Node
+	first            any
 	length, capacity int
 	dist             int32
 }
@@ -336,14 +345,12 @@ func (c *cloner) node(n Node) *valueimpl.Node {
 	if ch := d.Chunked(); ch != nil {
 		od.SetChunked(c.chunked(n, ch))
 	} else if elems, _ := d.Flat(); elems != nil {
-		od.SetElems(c.elems(n, elems))
+		od.SetElems(c.value(n, elems).([]*valueimpl.Node))
 	}
 	if d.Fields != nil {
 		od.Fields = make(valueimpl.Fields, len(d.Fields))
 		for i, f := range d.Fields {
-			if x, ok := f.Value.(*valueimpl.Node); ok && x != nil {
-				f.Value = c.node(n.at(x))
-			}
+			f.Value = c.value(n, f.Value)
 			od.Fields[i] = f
 		}
 	}
@@ -367,20 +374,53 @@ func (c *cloner) chunked(n Node, ch *valueimpl.Chunked[valueimpl.Node]) *valueim
 	return out
 }
 
-// elems copies the flat elements of n, once for each slice that several nodes share.
-func (c *cloner) elems(n Node, elems []*valueimpl.Node) []*valueimpl.Node {
-	out := make([]*valueimpl.Node, len(elems))
-	if cap(elems) > 0 {
-		key := sliceRef{&elems[:1][0], len(elems), cap(elems), n.dist}
-		if prev, ok := c.slices[key]; ok {
-			return prev
+// value copies the Go value v that the node n holds in its elements or a field: a stored node, a
+// slice of stored nodes or a []any is copied with every range resolved at the distance of n, and
+// other values are kept.
+func (c *cloner) value(n Node, v any) any {
+	switch v := v.(type) {
+	case *valueimpl.Node:
+		if v == nil {
+			return v
 		}
-		c.slices[key] = out // before the elements, which can lead back to it
+		return c.node(n.at(v))
+	case []*valueimpl.Node:
+		if v == nil {
+			return v
+		}
+		out := make([]*valueimpl.Node, len(v))
+		if cap(v) > 0 {
+			key := sliceRef{&v[:1][0], len(v), cap(v), n.dist}
+			if prev, ok := c.slices[key]; ok {
+				return prev
+			}
+			c.slices[key] = out // before the elements, which can lead back to it
+		}
+		for i, e := range v {
+			if e != nil {
+				out[i] = c.node(n.at(e))
+			}
+		}
+		return out
+	case []any:
+		if v == nil {
+			return v
+		}
+		out := make([]any, len(v))
+		if cap(v) > 0 {
+			key := sliceRef{&v[:1][0], len(v), cap(v), n.dist}
+			if prev, ok := c.slices[key]; ok {
+				return prev
+			}
+			c.slices[key] = out
+		}
+		for i, item := range v {
+			out[i] = c.value(n, item)
+		}
+		return out
+	default:
+		return v
 	}
-	for i, e := range elems {
-		out[i] = c.node(n.at(e))
-	}
-	return out
 }
 
 // String renders the value as an S-expression of its shape, without positions, for tests and

@@ -117,7 +117,7 @@ func (n Node) WriteJSON(w io.Writer) error
 | `n.Type()` | The name of the struct type of the node. For other nodes it is the [name of its kind](../language/types.md#node-type-names): `string`, `tuple`, `list`, `error` or `missing` |
 | `n.Rule()` | The rule name with source information, or the empty string |
 | `n.IsTerminal()` | True for a string node and for an error value from `#recover`; false for nil |
-| `n.Clone()` | A deep copy; subtrees shared within the tree stay shared in the copy, and so do the element lists that several nodes hold, cycles included. Values of other Go types in fields stay shared. A `Document` moves the nodes that it reuses after an edit, which changes trees that its earlier parses returned; a clone keeps a tree as it was. A clone resolves every range and keeps sharing by identity |
+| `n.Clone()` | A deep copy; subtrees shared within the tree stay shared in the copy, and so do the element lists that several nodes hold and the lists of nodes and values in fields that several places hold, cycles included. A `Document` moves the nodes that it reuses after an edit, which changes trees that its earlier parses returned; a clone keeps a tree as it was. A clone resolves every range and keeps sharing by identity |
 
 `Start` and `End` delimit the input that the node covers as a half-open range in the
 position unit of the parse. The text of a node that is not a string node is obtained by
@@ -131,7 +131,8 @@ returns the scalar, `Start` and `End` return the range of the holding node, `Typ
 are those of a `KindValue` node, `Len` is 0 and `Text` is empty. A scalar that is an element
 of a list is different: it is a `KindValue` node with its own range, which `Elem` returns like
 any other node. A field that holds a Go value of another type, such as a slice that a program
-stored, gives a `KindValue` handle of that value in the same way.
+stored, gives a `KindValue` handle of that value in the same way. `Value` returns the Go value
+stored in the field itself, not a copy.
 
 #### Identity
 
@@ -140,6 +141,9 @@ added to every range that it and the values it reaches hold. Two `Node` values a
 exactly when they refer to the same stored node at the same distance; the same stored node
 at two distances is two nodes. Two handles of a scalar in a field are equal when they refer
 to the same field of the same node at the same distance. A `Node` is a valid map key.
+`value.NodeOf`, `value.NodeAt` and `value.StoredOf` convert between handles and stored nodes
+for the runtime packages and generated parsers; they are an unstable bridge, not part of the
+stable API.
 
 ### Traversal
 
@@ -148,23 +152,30 @@ receives a `WalkVisit` and returns a `WalkAction` and an error.
 
 | `WalkVisit` member | Meaning |
 |:--|:--|
-| `Node` | The value reached by the current edge: a node, the handle of a scalar in a field, or the zero `Node` for nil |
+| `Node` | The value reached by the current edge: a node, the handle of a scalar or a Go value in a field, a node that the walk makes for an element of a nested `[]any`, or the zero `Node` for nil |
 | `Parent` | The nearest owning node; the zero `Node` for the root |
 | `Depth` | The number of edges from the root |
-| `Edge` | The incoming edge: an element index or a field name |
+| `Edge` | The incoming edge: an element index, a field name or a position in a nested `[]any` |
 
-- The root is visited first. Then the elements of a node are visited in order and its
-  fields in sorted name order.
+- The root is visited first. Then the elements of a node are visited in order, its
+  fields in sorted name order, and elements of a nested `[]any` value in index order.
   The fields are those that `Fields` returns, except captures that are elements: the
   captures of a node parsed without source information are not visited, and a capture
   whose value is an element of the node (one that JSON encodes as a `path`) is visited
   only as that element. An operator node's captures are its operands, so visiting
   them again would make a walk exponential in the nesting of operators.
-  Scalars and nil are visited as leaves, and so is a Go value of another type in a field.
+  Scalar and nil values are visited. Other containers are leaves.
+- An element of a nested `[]any` that is a node is visited as that node, and nil as the
+  zero `Node`. A scalar or nested slice element is visited as a fresh `KindValue` node
+  that the walk makes: its `Value` is the element, its range is the resolved range of the
+  owning node, and its `Parent` is the owning node. Its identity does not persist across
+  walks. Nested `[]any` support is for graphs that a program builds by hand: the values of
+  a parse are nodes, integers, strings, booleans and nil.
 - A shared node or list is visited once for each incoming edge. Only a cycle on
   the active traversal path is an error: `Walk` returns `*value.CycleError`, which
   holds the path of the back edge: its `Path` lists the `value.WalkEdge` of each step from
-  the root, whose `Kind` is `WalkRoot`, `WalkChild` or `WalkField`.
+  the root, whose `Kind` is `WalkRoot`, `WalkChild`, `WalkField` or `WalkListElement`.
+  A nested `[]any` is on the path by the address of its first element and its length.
 - `WalkSkip` omits the descendants of the visit; `WalkStop` ends the walk
   successfully. An error returned by `visit` stops the walk and is returned
   unchanged. A nil callback is an error.
@@ -239,12 +250,12 @@ prints this form by default.
 Nodes cannot be decoded from JSON; the encoding is for inspection and for
 exchanging results with other programs.
 
-`n.WriteJSON(w)` writes the node graph as JSON without recursive traversal, so it
-handles trees that are deeper than the nesting limit of `encoding/json`. The zero
-`Node` writes `null`. Shared edges are encoded separately and an active-path cycle
-is an error. It does not close or flush `w`, and an error MAY leave a prefix
-written. A Go value of another type in a field, such as a slice or a map, is written
-by `encoding/json`, which is outside the iterative depth guarantee. `MarshalJSON`
+`n.WriteJSON(w)` writes the node graph as JSON without recursive node or `[]any`
+traversal, so it handles trees that are deeper than the nesting limit of
+`encoding/json`. The zero `Node` writes `null`. Shared edges are encoded
+separately and an active-path cycle is an error. It does not close or flush `w`,
+and an error MAY leave a prefix written. Maps and other containers delegate to
+`encoding/json`, which is outside the iterative depth guarantee. `MarshalJSON`
 uses the same writer, but wrapping it in `json.Marshal` can still meet the nesting
 limit of that package when it validates the returned bytes. The graph MUST NOT be
 mutated concurrently.

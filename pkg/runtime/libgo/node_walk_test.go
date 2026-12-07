@@ -13,6 +13,58 @@ import (
 func TestWalkEdgeOrderAndSharedParents(t *testing.T) {
 	shared := nodeOfData(&Data{Text: "shared"})
 	left := nodeOfData(dataOf(Data{}.WithElems([]*valueimpl.Node{shared})))
+	right := nodeOfData(&Data{Start: 4, End: 9, Fields: valueimpl.Fields{{Name: "nested", Value: []any{shared, nil, 7}}}})
+	root := nodeOfData(dataOf(Data{Fields: valueimpl.Fields{{Name: "z", Value: false}, {Name: "a", Value: shared}}}.WithElems([]*valueimpl.Node{left, right, nil})))
+	var got []string
+	var parents []sxirvalue.Node
+	var seven []sxirvalue.WalkVisit
+	err := sxirvalue.Walk(sxirvalue.NodeOf(root), func(v sxirvalue.WalkVisit) (sxirvalue.WalkAction, error) {
+		switch v.Edge.Kind {
+		case sxirvalue.WalkRoot:
+			got = append(got, "root")
+		case sxirvalue.WalkChild:
+			got = append(got, "child")
+		case sxirvalue.WalkField:
+			got = append(got, v.Edge.FieldName)
+		case sxirvalue.WalkListElement:
+			got = append(got, "list")
+			if v.Edge.ListIndex == 2 {
+				seven = append(seven, v)
+			}
+		}
+		if v.Node == sxirvalue.NodeOf(shared) {
+			parents = append(parents, v.Parent)
+		}
+		return sxirvalue.WalkContinue, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"root", "child", "child", "child", "nested", "list", "list", "list", "child", "a", "z"}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("visits = %v, want %v", got, want)
+	}
+	if !reflect.DeepEqual(parents, []sxirvalue.Node{sxirvalue.NodeOf(left), sxirvalue.NodeOf(right), sxirvalue.NodeOf(root)}) {
+		t.Fatal("shared edge parents lost")
+	}
+	if D(root).Fields[0].Name != "z" {
+		t.Fatal("walk sorted fields in place")
+	}
+	// A scalar element of a []any is visited as a KindValue node of the element over the range
+	// of the owning node.
+	if len(seven) != 1 {
+		t.Fatalf("visits of the scalar element: %v", seven)
+	}
+	v := seven[0]
+	if n := v.Node; n.Kind() != sxirvalue.KindValue || n.Value() != 7 || n.Start() != 4 || n.End() != 9 || v.Parent != sxirvalue.NodeOf(right) || v.Depth != 3 {
+		t.Fatalf("scalar element visit: %v %v [%d, %d), parent %v, depth %d", n.Kind(), n.Value(), n.Start(), n.End(), v.Parent, v.Depth)
+	}
+}
+
+// The elements of a list value in a field are visited as elements of a node.
+func TestWalkListValueInField(t *testing.T) {
+	shared := nodeOfData(&Data{Text: "shared"})
+	left := nodeOfData(dataOf(Data{}.WithElems([]*valueimpl.Node{shared})))
 	seven := nodeOfData(&Data{Kind: valueimpl.BoxKind, Box: 7})
 	nested := nodeOfData(dataOf(Data{Kind: valueimpl.ListValueKind}.WithElems([]*valueimpl.Node{shared, nil, seven})))
 	right := nodeOfData(&Data{Fields: valueimpl.Fields{{Name: "nested", Value: nested}}})
@@ -56,8 +108,15 @@ func TestWalkCyclesAndControls(t *testing.T) {
 	if !errors.As(err, &cycle) || len(cycle.Path) != 2 || cycle.Path[1].Kind != sxirvalue.WalkChild {
 		t.Fatalf("cycle = %#v, %v", cycle, err)
 	}
-	list := nodeOfData(&Data{Kind: valueimpl.ListValueKind})
-	D(list).SetElems([]*valueimpl.Node{list})
+	listValue := nodeOfData(&Data{Kind: valueimpl.ListValueKind})
+	D(listValue).SetElems([]*valueimpl.Node{listValue})
+	lv := nodeOfData(&Data{Fields: valueimpl.Fields{{Name: "x", Value: listValue}}})
+	err = sxirvalue.Walk(sxirvalue.NodeOf(lv), func(sxirvalue.WalkVisit) (sxirvalue.WalkAction, error) { return sxirvalue.WalkContinue, nil })
+	if !errors.As(err, &cycle) || len(cycle.Path) != 3 {
+		t.Fatalf("list value cycle = %v", err)
+	}
+	list := make([]any, 1)
+	list[0] = list
 	n = nodeOfData(&Data{Fields: valueimpl.Fields{{Name: "x", Value: list}}})
 	err = sxirvalue.Walk(sxirvalue.NodeOf(n), func(sxirvalue.WalkVisit) (sxirvalue.WalkAction, error) { return sxirvalue.WalkContinue, nil })
 	if !errors.As(err, &cycle) || len(cycle.Path) != 3 {
@@ -89,11 +148,12 @@ func TestWalkDeep(t *testing.T) {
 	n := nodeOfData(&Data{})
 	const depth = 20000
 	for i := 0; i < depth; i++ {
-		n = nodeOfData(&Data{Fields: valueimpl.Fields{{Name: "next", Value: n}}})
+		n = nodeOfData(&Data{Fields: valueimpl.Fields{{Name: "next", Value: []any{n}}}})
 	}
 	count := 0
 	if err := sxirvalue.Walk(sxirvalue.NodeOf(n), func(v sxirvalue.WalkVisit) (sxirvalue.WalkAction, error) {
-		if v.Node.IsValid() {
+		// The field handles of the slices are KindValue nodes; count the nodes of the chain.
+		if v.Node.IsValid() && v.Node.Kind() != sxirvalue.KindValue {
 			count++
 		}
 		return sxirvalue.WalkContinue, nil
@@ -141,20 +201,22 @@ func TestCursorBoundariesAndUncontainedChildren(t *testing.T) {
 	}
 }
 
-// A Go slice in a field is not a value of the value model: Walk visits it as a leaf and does not
-// descend into it, even when the slice holds itself.
-func TestWalkGoSliceIsLeaf(t *testing.T) {
+func TestWalkSliceIdentityIgnoresCapacity(t *testing.T) {
 	x := make([]any, 1, 2)
 	x[0] = x[:1:1]
 	root := nodeOfData(&Data{Fields: valueimpl.Fields{{Name: "x", Value: x}}})
-	var edges []sxirvalue.WalkEdge
-	err := sxirvalue.Walk(sxirvalue.NodeOf(root), func(v sxirvalue.WalkVisit) (sxirvalue.WalkAction, error) {
-		edges = append(edges, v.Edge)
+	visits := 0
+	err := sxirvalue.Walk(sxirvalue.NodeOf(root), func(sxirvalue.WalkVisit) (sxirvalue.WalkAction, error) {
+		visits++
 		return sxirvalue.WalkContinue, nil
 	})
-	want := []sxirvalue.WalkEdge{{Kind: sxirvalue.WalkRoot}, {Kind: sxirvalue.WalkField, FieldName: "x"}}
-	if err != nil || !reflect.DeepEqual(edges, want) {
-		t.Fatalf("visits %v, %v; want %v", edges, err, want)
+	var cycle *sxirvalue.CycleError
+	if !errors.As(err, &cycle) {
+		t.Fatalf("capacity-limited slice cycle = %v, want CycleError", err)
+	}
+	want := []sxirvalue.WalkEdge{{Kind: sxirvalue.WalkRoot}, {Kind: sxirvalue.WalkField, FieldName: "x"}, {Kind: sxirvalue.WalkListElement, ListIndex: 0}}
+	if visits != 2 || !reflect.DeepEqual(cycle.Path, want) {
+		t.Fatalf("cycle detected after %d visits at %v, want 2 visits at %v", visits, cycle.Path, want)
 	}
 }
 

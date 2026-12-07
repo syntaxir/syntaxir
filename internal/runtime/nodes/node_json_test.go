@@ -67,6 +67,21 @@ func referenceField(val any) any {
 	switch value := val.(type) {
 	case *valueimpl.Node:
 		return referenceJSON(value)
+	case []*valueimpl.Node:
+		out := make([]any, len(value))
+		for i, item := range value {
+			out[i] = referenceJSON(item)
+		}
+		return out
+	case []any:
+		if value == nil {
+			return []any(nil)
+		}
+		out := make([]any, len(value))
+		for i, item := range value {
+			out[i] = referenceField(item)
+		}
+		return out
 	default:
 		return value
 	}
@@ -80,7 +95,9 @@ func TestNodeWriteJSONMatchesReferenceShape(t *testing.T) {
 		Start: 1,
 		End:   8,
 		Fields: valueimpl.Fields{
-			{Name: "z", Value: nodes.Ptr(nodes.Data{Kind: valueimpl.ListValueKind}.WithElems([]*valueimpl.Node{
+			{Name: "z", Value: []any{"<tag>", []byte{0, 1, 255}, child}},
+			{Name: "w", Value: []*valueimpl.Node{child, nil}},
+			{Name: "y", Value: nodes.Ptr(nodes.Data{Kind: valueimpl.ListValueKind}.WithElems([]*valueimpl.Node{
 				nodes.Ptr(nodes.Data{Kind: valueimpl.BoxKind, Box: "<tag>"}),
 				nodes.Ptr(nodes.Data{Kind: valueimpl.BoxKind, Box: []byte{0, 1, 255}}),
 				child,
@@ -245,6 +262,24 @@ func TestNodeWriteJSONDeepAndStandardLibraryLimit(t *testing.T) {
 	}
 }
 
+// The writer follows a chain of nodes through []any slices in their fields without recursion, and
+// writes the stored nodes in the slices as nodes.
+func TestNodeWriteJSONDeepSliceChain(t *testing.T) {
+	t.Parallel()
+	const depth = 12_000
+	n := nodes.Ptr(nodes.Data{})
+	for range depth {
+		n = nodes.Ptr(nodes.Data{Fields: valueimpl.Fields{{Name: "next", Value: []any{n}}}})
+	}
+	var sink countingWriter
+	if err := sxirvalue.NodeOf(n).WriteJSON(&sink); err != nil {
+		t.Fatal(err)
+	}
+	if sink.n < depth*20 {
+		t.Fatalf("WriteJSON wrote only %d bytes for %d nodes", sink.n, depth)
+	}
+}
+
 type countingWriter struct{ n int }
 
 func (w *countingWriter) Write(p []byte) (int, error) { w.n += len(p); return len(p), nil }
@@ -350,9 +385,7 @@ func TestNodeJSONSliceIdentityAllowsRepeatedAcyclicEdges(t *testing.T) {
 	}
 }
 
-// A Go slice in a field is a leaf that encoding/json writes, so the writer opens no list of
-// its own for it, and a cycle through the slice is the error that encoding/json reports.
-func TestNodeWriteJSONGoSliceIsLeaf(t *testing.T) {
+func TestNodeWriteJSONSliceIdentityIgnoresCapacity(t *testing.T) {
 	t.Parallel()
 	x := make([]any, 1, 2)
 	x[0] = x[:1:1]
@@ -361,9 +394,10 @@ func TestNodeWriteJSONGoSliceIsLeaf(t *testing.T) {
 	err := sxirvalue.NodeOf(root).WriteJSON(&prefix)
 	var cycle *json.UnsupportedValueError
 	if !errors.As(err, &cycle) {
-		t.Fatalf("slice cycle = %v, want UnsupportedValueError", err)
+		t.Fatalf("capacity-limited slice cycle = %v, want UnsupportedValueError", err)
 	}
-	const wantPrefix = `{"type":"","start":0,"end":0,"fields":{"x":`
+	// Reject the first re-entry, before emitting another list delimiter.
+	const wantPrefix = `{"type":"","start":0,"end":0,"fields":{"x":[`
 	if prefix.String() != wantPrefix {
 		t.Fatalf("cycle prefix = %q, want %q", prefix.String(), wantPrefix)
 	}

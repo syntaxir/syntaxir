@@ -20,8 +20,8 @@ import (
 	"syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
-// Exercise the exported APIs against the same hand-built DAG, including nil, a Go slice in a field
-// (a leaf) and a shared value reached through different owning parents.
+// Exercise the exported APIs against the same hand-built DAG, including nil,
+// nested lists and a shared value reached through different owning parents.
 func TestTreeLibParity(t *testing.T) {
 	t.Parallel()
 	leaf := nodes.Ptr(nodes.Data{Kind: valueimpl.MatchKind, Terminal: true, Text: "é<&>", Start: 1, End: 3})
@@ -39,8 +39,8 @@ func TestTreeLibParity(t *testing.T) {
 		t.Fatalf("JSON parity: %s != %s, %v", core, generated, err)
 	}
 	var a, b []string
-	describe := func(depth int, kind uint8, child int, field string, nodeText, parentText string) string {
-		return fmt.Sprintf("%d/%d/%d/%s/%s/%s", depth, kind, child, field, nodeText, parentText)
+	describe := func(depth int, kind uint8, child int, field string, list int, nodeText, parentText string) string {
+		return fmt.Sprintf("%d/%d/%d/%s/%d/%s/%s", depth, kind, child, field, list, nodeText, parentText)
 	}
 	ca := func(v value.WalkVisit) (value.WalkAction, error) {
 		n, p := "", ""
@@ -50,7 +50,7 @@ func TestTreeLibParity(t *testing.T) {
 		if v.Parent.IsValid() {
 			p = v.Parent.Text()
 		}
-		a = append(a, describe(v.Depth, uint8(v.Edge.Kind), v.Edge.ChildIndex, v.Edge.FieldName, n, p))
+		a = append(a, describe(v.Depth, uint8(v.Edge.Kind), v.Edge.ChildIndex, v.Edge.FieldName, v.Edge.ListIndex, n, p))
 		return value.WalkContinue, nil
 	}
 	cb := func(v value.WalkVisit) (value.WalkAction, error) {
@@ -61,7 +61,7 @@ func TestTreeLibParity(t *testing.T) {
 		if v.Parent.IsValid() {
 			p = v.Parent.Text()
 		}
-		b = append(b, describe(v.Depth, uint8(v.Edge.Kind), v.Edge.ChildIndex, v.Edge.FieldName, n, p))
+		b = append(b, describe(v.Depth, uint8(v.Edge.Kind), v.Edge.ChildIndex, v.Edge.FieldName, v.Edge.ListIndex, n, p))
 		return value.WalkContinue, nil
 	}
 	if err := value.Walk(value.NodeOf(root), ca); err != nil {
@@ -112,7 +112,7 @@ func testGeneratedTreeTraversal(t *testing.T) {
 		t.Skip("runs generated code")
 	}
 	var source strings.Builder
-	names := []string{"Walk", "WalkAction", "WalkContinue", "WalkSkip", "WalkStop", "WalkVisit", "WalkEdge", "WalkEdgeKind", "WalkRoot", "WalkChild", "WalkField", "CycleError", "Cursor"}
+	names := []string{"Walk", "WalkAction", "WalkContinue", "WalkSkip", "WalkStop", "WalkVisit", "WalkEdge", "WalkEdgeKind", "WalkRoot", "WalkChild", "WalkField", "WalkListElement", "CycleError", "Cursor"}
 	for _, name := range names {
 		fmt.Fprintf(&source, "type %s = { Value int }\n", name)
 	}

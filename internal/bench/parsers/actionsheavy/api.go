@@ -171,7 +171,9 @@ const WalkSkip = sxirvalue.WalkSkip
 const WalkStop = sxirvalue.WalkStop
 
 // WalkVisit describes a value and its nearest owning node. Node is the value reached by the edge:
-// a node, the handle of a scalar in a field, or the zero Node for nil. Depth counts edges.
+// a node, the handle of a Go value in a field, a KindValue node that the walk makes for a scalar or
+// a slice in a []any, or the zero Node for nil. Parent is the nearest owning node, and the zero
+// Node for the root. Depth counts edges.
 type WalkVisit = sxirvalue.WalkVisit
 
 // WalkEdge identifies an incoming edge. Only its Kind's index or name is meaningful.
@@ -186,10 +188,16 @@ const WalkChild = sxirvalue.WalkChild
 
 const WalkField = sxirvalue.WalkField
 
-// Walk visits the root, then elements in order, then fields in sorted name order. Shared nodes
-// are visited per edge; only cycles on the active path are rejected. Callback errors return
-// unchanged; Stop succeeds; Skip omits the value's descendants. Walk does not change or retain
-// the graph.
+const WalkListElement = sxirvalue.WalkListElement
+
+// Walk visits the root, then elements in order, then fields in sorted name order, then the
+// elements of a []any in a field in index order, recursively. Shared nodes and slices are visited
+// per edge; only cycles on the active path are rejected. Callback errors return unchanged; Stop
+// succeeds; Skip omits the value's descendants. Walk does not change or retain the graph.
+//
+// An element of a []any is visited as the node it holds, the zero Node for nil, or otherwise, for
+// a scalar or a nested slice, a KindValue node that the walk makes: its Value is the element, its
+// range is that of the owning node (Parent), and it is a new node on every walk.
 func Walk(root Node, visit func(WalkVisit) (WalkAction, error)) error {
 	return sxirvalue.Walk(root, visit)
 }

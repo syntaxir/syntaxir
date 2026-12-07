@@ -24,6 +24,7 @@ const (
 	WalkRoot WalkEdgeKind = iota
 	WalkChild
 	WalkField
+	WalkListElement
 )
 
 // WalkEdge identifies an incoming edge. Only its Kind's index or name is meaningful.
@@ -31,10 +32,13 @@ type WalkEdge struct {
 	Kind       WalkEdgeKind
 	ChildIndex int
 	FieldName  string
+	ListIndex  int
 }
 
 // WalkVisit describes a value and its nearest owning node. Node is the value reached by the edge:
-// a node, the handle of a scalar in a field, or the zero Node for nil. Depth counts edges.
+// a node, the handle of a Go value in a field, a KindValue node that the walk makes for a scalar or
+// a slice in a []any, or the zero Node for nil. Parent is the nearest owning node, and the zero
+// Node for the root. Depth counts edges.
 type WalkVisit struct {
 	Node   Node
 	Parent Node
@@ -52,36 +56,61 @@ func (e *CycleError) Error() string {
 type walkTask struct {
 	visit WalkVisit
 	exit  bool
+	// goValue reports that visit.Node stands for a Go value that the graph holds in a field or in
+	// a []any rather than for a node: the handle of a field, or a box that the walk made for an
+	// element of a []any.
+	goValue  bool
+	identity any
 }
 
-// Walk visits the root, then elements in order, then fields in sorted name order. Shared nodes
-// are visited per edge; only cycles on the active path are rejected. Callback errors return
-// unchanged; Stop succeeds; Skip omits the value's descendants. Walk does not change or retain
-// the graph.
+// Walk visits the root, then elements in order, then fields in sorted name order, then the
+// elements of a []any in a field in index order, recursively. Shared nodes and slices are visited
+// per edge; only cycles on the active path are rejected. Callback errors return unchanged; Stop
+// succeeds; Skip omits the value's descendants. Walk does not change or retain the graph.
+//
+// An element of a []any is visited as the node it holds, the zero Node for nil, or otherwise, for
+// a scalar or a nested slice, a KindValue node that the walk makes: its Value is the element, its
+// range is that of the owning node (Parent), and it is a new node on every walk.
 func Walk(root Node, visit func(WalkVisit) (WalkAction, error)) error {
 	if visit == nil {
 		return fmt.Errorf("sxir: nil walk callback")
 	}
+	return walk(root, func(v WalkVisit, _ bool) (WalkAction, error) { return visit(v) })
+}
+
+// walk is Walk with visits that report whether the node stands for a Go value (walkTask.goValue).
+func walk(root Node, visit func(WalkVisit, bool) (WalkAction, error)) error {
 	stack := []walkTask{{visit: WalkVisit{Node: root, Edge: WalkEdge{Kind: WalkRoot}}}}
-	active := make(map[Node]bool)
+	// active holds the nodes and the []any slices (nodeJSONSliceID) on the path to the visit.
+	active := make(map[any]bool)
 	var path []WalkEdge
 	for len(stack) > 0 {
 		t := stack[len(stack)-1]
 		stack = stack[:len(stack)-1]
 		if t.exit {
-			delete(active, t.visit.Node)
+			delete(active, t.identity)
 			path = path[:len(path)-1]
 			continue
 		}
 		v := t.visit
 		x := v.Node
-		// Only a node has edges: a scalar in a field and nil are leaves.
-		inner := x.IsValid() && x.field == 0
-		if inner && active[x] {
+		// A node has edges, and so has a non-empty []any; a scalar and nil are leaves.
+		var identity any
+		var items []any
+		switch {
+		case !x.IsValid():
+		case x.field != 0 || t.goValue:
+			if s, ok := x.Value().([]any); ok && len(s) > 0 {
+				identity, items = sliceIdentity(s), s
+			}
+		default:
+			identity = x
+		}
+		if identity != nil && active[identity] {
 			p := append([]WalkEdge(nil), path...)
 			return &CycleError{Path: append(p, v.Edge)}
 		}
-		action, err := visit(v)
+		action, err := visit(v, x.field != 0 || t.goValue)
 		if err != nil {
 			return err
 		}
@@ -94,12 +123,25 @@ func Walk(root Node, visit func(WalkVisit) (WalkAction, error)) error {
 		default:
 			return fmt.Errorf("sxir: invalid walk action %d", action)
 		}
-		if !inner {
+		if identity == nil {
 			continue
 		}
-		active[x] = true
+		active[identity] = true
 		path = append(path, v.Edge)
-		stack = append(stack, walkTask{exit: true, visit: WalkVisit{Node: x}})
+		stack = append(stack, walkTask{exit: true, identity: identity})
+		if items != nil {
+			// The elements of a []any belong to the node that holds the slice: the node of a field
+			// handle, which may be the root, and otherwise the owner of the enclosing slice.
+			owner := v.Parent
+			if x.field != 0 {
+				owner = Node{p: x.p, dist: x.dist}
+			}
+			for i := len(items) - 1; i >= 0; i-- {
+				n, goValue := walkItem(owner, items[i])
+				stack = append(stack, walkTask{visit: WalkVisit{Node: n, Parent: owner, Depth: v.Depth + 1, Edge: WalkEdge{Kind: WalkListElement, ListIndex: i}}, goValue: goValue})
+			}
+			continue
+		}
 		push := func(n Node, edge WalkEdge) {
 			stack = append(stack, walkTask{visit: WalkVisit{Node: n, Parent: x, Depth: v.Depth + 1, Edge: edge}})
 		}
@@ -112,6 +154,24 @@ func Walk(root Node, visit func(WalkVisit) (WalkAction, error)) error {
 		}
 	}
 	return nil
+}
+
+// walkItem returns the node that Walk visits for the element item of a []any that owner holds: the
+// handle of a stored node, the zero Node for nil, or a new KindValue node of item over the range
+// of owner, which stands for a Go value.
+func walkItem(owner Node, item any) (Node, bool) {
+	switch x := item.(type) {
+	case nil:
+		return Node{}, false
+	case *valueimpl.Node:
+		if x == nil {
+			return Node{}, false
+		}
+		return owner.at(x), false
+	}
+	box := new(valueimpl.Node)
+	*box.D() = valueimpl.Data[valueimpl.Node]{Kind: valueimpl.BoxKind, Start: int32(owner.Start()), End: int32(owner.End()), Box: item}
+	return NodeOf(box), true
 }
 
 // walkFields returns the indexes of the fields that Walk visits, in name order: the fields of a

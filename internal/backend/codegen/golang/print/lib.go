@@ -578,7 +578,7 @@ func apiNames(opts common.GenOptions, inserts bool) []string {
 		"ParseOption", "WithUnit", "WithLimits", "Limits", "LimitKind", "LimitError", "ErrLimit", "LimitCompute", "LimitInput",
 		"LimitDepth", "LimitMemory", "Unlimited",
 		"Cursor", "CycleError", "WalkAction", "WalkContinue", "WalkSkip", "WalkStop", "WalkVisit", "WalkEdge", "WalkEdgeKind",
-		"WalkRoot", "WalkChild", "WalkField", "Walk",
+		"WalkRoot", "WalkChild", "WalkField", "WalkListElement", "Walk",
 	}
 	if inserts {
 		names = append(names, "WithMissingTokens")

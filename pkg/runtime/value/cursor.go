@@ -57,8 +57,8 @@ func (c Cursor) filter(visit func(WalkVisit) (WalkAction, error), matches func(N
 	if visit == nil {
 		return fmt.Errorf("sxir: nil cursor callback")
 	}
-	return Walk(c.Root, func(v WalkVisit) (WalkAction, error) {
-		if v.Node.IsValid() && v.Node.field == 0 && matches(v.Node) {
+	return walk(c.Root, func(v WalkVisit, goValue bool) (WalkAction, error) {
+		if v.Node.IsValid() && !goValue && matches(v.Node) {
 			return visit(v)
 		}
 		return WalkContinue, nil

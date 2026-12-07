@@ -68,7 +68,7 @@ overlap: string [0,1)
 ```
 
 The visit gives you the value reached by the current edge as a `Node` (the zero `Node` for nil, and a `KindValue` node
-for a scalar in a field), its parent, its depth and the incoming edge. Return `value.WalkSkip` to omit the descendants of a visit, `value.WalkStop` to end the walk
+for a scalar in a field or in a nested `[]any`), its parent, its depth and the incoming edge. Return `value.WalkSkip` to omit the descendants of a visit, `value.WalkStop` to end the walk
 successfully, or an error to stop with that error. A node's elements are visited before its fields; with source
 information, a capture that labels an element is visited only as that element, so a walk stays linear in the size of
 the tree however deeply operators nest. A shared node is visited once for each incoming edge, and a cycle

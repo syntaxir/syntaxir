@@ -10,14 +10,17 @@ import (
 )
 
 type nodeJSONFrame struct {
-	// n is the node to write, or, when it is not valid, v is the scalar to write.
+	// n is the node to write, or, when it is not valid, v is the Go value to write, held by the
+	// node owner: a scalar, or a slice whose elements are written in turn.
 	n      Node
 	v      any
+	owner  Node
 	fields valueimpl.Fields
 	caps   []valueimpl.CaptureLocation
 	index  int
 	elems  valueimpl.ElemCursor[valueimpl.Node] // the elements of a node not yet written
 	phase  uint8
+	slice  nodeJSONSliceID
 	// closeSide reports that the value of a capture beside the tuple was written and its object
 	// needs closing.
 	closeSide bool
@@ -47,35 +50,106 @@ func writeJSONRange(out *valueimpl.JSONOutput, n Node, prefix string) error {
 	return out.Number(int32(n.End()))
 }
 
-// jsonFrame returns the frame that writes the field or capture value v of the node n.
-func jsonFrame(n Node, v any) nodeJSONFrame {
-	if x, ok := n.valueOf(v).(Node); ok {
-		return nodeJSONFrame{n: x}
-	}
-	return nodeJSONFrame{v: v}
+type nodeJSONSliceID struct {
+	ptr uintptr
+	len int
 }
 
-// writeJSONValue encodes a node graph without recursive calls through its edges. Scalars are
-// delegated to encoding/json.
+// sliceIdentity identifies the visible part of a non-empty slice by its first element and length;
+// its capacity does not matter.
+func sliceIdentity(value []any) nodeJSONSliceID {
+	return nodeJSONSliceID{ptr: reflect.ValueOf(value).Pointer(), len: len(value)}
+}
+
+// jsonFrame returns the frame that writes the Go value v that the node owner holds in a field, a
+// capture or a slice: a stored node is written as a node at the distance of owner.
+func jsonFrame(owner Node, v any) nodeJSONFrame {
+	if x, ok := owner.valueOf(v).(Node); ok {
+		return nodeJSONFrame{n: x}
+	}
+	return nodeJSONFrame{v: v, owner: owner}
+}
+
+// writeJSONValue encodes a node graph, with the []any and []*valueimpl.Node slices in its fields,
+// without recursive calls through its edges. Other Go values are delegated to encoding/json, which
+// keeps its scalar and custom-marshaler behavior; []byte stays there so that it encodes as base64.
 func writeJSONValue(w io.Writer, root Node) error {
 	out := valueimpl.JSONOutput{W: w, Buf: make([]byte, 0, 512)}
 	stack := []nodeJSONFrame{{n: root}}
 	activeNodes := make(map[Node]struct{})
+	activeSlices := make(map[nodeJSONSliceID]struct{})
 	for len(stack) != 0 {
 		frame := &stack[len(stack)-1]
 		var err error
 		value := frame.n
+		if value.field != 0 {
+			// The handle of a Go value in a field is written as the value its node holds.
+			*frame = jsonFrame(Node{p: value.p, dist: value.dist}, value.scalar())
+			continue
+		}
 		switch {
 		case !value.IsValid():
-			if frame.v == nil {
+			switch v := frame.v.(type) {
+			case nil:
 				err = out.Raw("null")
-			} else {
-				err = out.Encoded(frame.v)
+				stack = stack[:len(stack)-1]
+			case []any:
+				if v == nil {
+					err = out.Raw("null")
+					stack = stack[:len(stack)-1]
+					break
+				}
+				if frame.phase == nodeJSONEnter {
+					id := sliceIdentity(v)
+					if _, ok := activeSlices[id]; ok {
+						err = jsonCycleError(v)
+						break
+					}
+					activeSlices[id] = struct{}{}
+					frame.slice = id
+					frame.phase = nodeJSONSliceItems
+					err = out.Raw("[")
+				} else if frame.index < len(v) {
+					if frame.index != 0 {
+						if err = out.Raw(","); err != nil {
+							break
+						}
+					}
+					item := v[frame.index]
+					frame.index++
+					stack = append(stack, jsonFrame(frame.owner, item))
+				} else {
+					delete(activeSlices, frame.slice)
+					err = out.Raw("]")
+					stack = stack[:len(stack)-1]
+				}
+			case []*valueimpl.Node:
+				// A cycle through such a slice passes a node, which detects it.
+				if v == nil {
+					err = out.Raw("null")
+					stack = stack[:len(stack)-1]
+					break
+				}
+				if frame.phase == nodeJSONEnter {
+					frame.phase = nodeJSONSliceItems
+					err = out.Raw("[")
+				} else if frame.index < len(v) {
+					if frame.index != 0 {
+						if err = out.Raw(","); err != nil {
+							break
+						}
+					}
+					item := v[frame.index]
+					frame.index++
+					stack = append(stack, jsonFrame(frame.owner, item))
+				} else {
+					err = out.Raw("]")
+					stack = stack[:len(stack)-1]
+				}
+			default:
+				err = out.Encoded(v)
+				stack = stack[:len(stack)-1]
 			}
-			stack = stack[:len(stack)-1]
-		case value.field != 0:
-			err = out.Encoded(value.scalar())
-			stack = stack[:len(stack)-1]
 		default:
 			d := value.d()
 			switch frame.phase {
@@ -266,11 +340,11 @@ func jsonCycleError(value any) error {
 	return &json.UnsupportedValueError{Value: reflect.ValueOf(value), Str: fmt.Sprintf("encountered a cycle via %s", t)}
 }
 
-// WriteJSON writes the node graph as JSON without recursive traversal.
-// The zero Node writes null. Shared edges are encoded separately; active-path cycles fail.
-// It does not close or flush w, and an error may leave a prefix written. A Go value of another
-// type in a field, such as a slice or a map, is written by encoding/json, outside the iterative
-// depth guarantee.
+// WriteJSON writes the node graph as JSON without recursive traversal of its nodes and of the
+// []any slices in its fields. The zero Node writes null. Shared edges are encoded separately;
+// active-path cycles fail. It does not close or flush w, and an error may leave a prefix written.
+// Maps and other containers delegate to encoding/json and are outside the iterative depth
+// guarantee.
 // Callers must not mutate reachable values concurrently with this method.
 func (n Node) WriteJSON(w io.Writer) error {
 	return writeJSONValue(w, n)
