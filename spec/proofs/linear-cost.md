@@ -3118,6 +3118,59 @@ to the later evaluation of its link. Without it, the restarts leave open that
 a later step of a growth around the unit starts before $p$ before the next
 activation, as their exception states.
 
+**Calls at one position.** For an expression $x$ of the body of a rule
+that is no Operators Rule, let $d(x)$ be the number of repetitions of that
+body whose maximum is neither $0$ nor $1$ and that enclose $x$, and let
+$c'$ be the largest, over those rules, of $\sum_\pi (d(\pi) + 1)$ over the
+call places $\pi$ of the body, and $c'_e$ the largest of
+$\sum_x (d(x) + 1)$ over all its expressions $x$. Let $I$ be a time
+interval in which the parser starts no evaluation at a position before a
+position $p$, and let $F$ be a body evaluation of such a rule that is in
+progress at the start of $I$ or starts in $I$. Then the evaluations of an
+expression $x$ of the body that $F$ starts at $p$ in $I$, together with the
+one in progress at the start of $I$ if it is at $p$, number at most
+$d(x) + 1$, and at most one when $F$ starts in $I$. So $F$ makes at most
+$c'$ calls at $p$ in $I$, and evaluates at most $c'_e$ expressions of its
+body at $p$ in $I$.
+
+*Proof.* At any time at most one evaluation of each expression of the body
+of $F$ is in progress in $F$, since only the iterations of a repetition
+evaluate one expression again, one after another. For an expression $x$, let
+$a(x)$ be $1$ when an evaluation of $x$ in $F$ is in progress at the start
+of $I$ and $0$ otherwise, and $b(x)$ the number of evaluations of $x$ that
+$F$ starts at $p$ in $I$; an evaluation started in $I$ starts at $p$ or
+later, and one that evaluates $x$ at $p$ starts at or before $p$. For the
+body itself, $a + b \le 1$, and $a = 0$ when $F$ starts in $I$. Let $x$ be a
+part of an expression $y$. An evaluation of $y$ evaluates $x$ at most once
+when $y$ is no repetition: a sequence evaluates each element once, a choice
+each alternative once, an option, a lookahead, a capture, a predicate or a
+binding its expression once, and a `#recover` its expression and its skip
+once each. An evaluation of $x$ in progress at the start of $I$ lies in the
+evaluation of $y$ in progress then, and one started in $I$ lies in an
+evaluation of $y$ in progress at the start of $I$ or started at $p$ in $I$,
+so $a(x) \le a(y)$ and $a(x) + b(x) \le a(y) + b(y)$. When $y$ is a
+repetition, an evaluation of $y$ starts at most one iteration at $p$, since
+an iteration that starts at $p$ either consumes input, and the next starts
+after $p$, or ends the repetition; the evaluation in progress at the start
+of $I$ adds at most the iteration then in progress. So
+$a(x) + b(x) \le a(y) + b(y) + a(y)$, and $a(y) = 0$ when $F$ starts in $I$.
+When $y$ is a repetition with maximum $1$, it evaluates its element at most
+once, as an option does. By induction from the body down to $x$,
+$a(x) + b(x) \le d(x) + 1$, and $a(x) + b(x) \le 1$ when $F$ starts in $I$.
+An evaluation of a call place is one call, at the position where the
+evaluation starts. $\square$
+
+The claim leaves out the body of an Operators Rule, whose levels evaluate
+the `skip`, the operator parts and the `operand` items at a position once
+in each head and each round there (*Operators Rules*). Inside one
+evaluation of the expression, the rounds at one position of the levels
+that end there evaluate them once and take the carry after
+(*Levels that end at one position*), but the number of heads and rounds at
+one position in such an interval, and so the calls that such a body makes
+there, is not stated here; the claims below that use $c'$ or $c'_e$ for a
+frame that is an evaluation of an Operators Rule rest on that number
+(step 1 of [Open Steps](#open-steps)).
+
 **Calls that call no rule.** Let the rule $r$ of the links $i$ to $k$ call no
 rule, read no variable and not be memoized at its calls, let the shared
 call of each link be the first call that its unit and continuation share, and
@@ -3126,7 +3179,11 @@ links, from the end of $w_i$ to $e'_k$, be a growth step or in a context of grow
 hypotheses of *Nesting at one end* on the dropped and the later kept steps
 of the growths on the paths that it meets, and outside its case of a unit
 decided by a negative lookahead on its own side, which *Negative lookaheads
-at one end* treats instead, $k - i$ is at most a constant.
+at one end* treats instead,
+$$k - i < c'\,(|\text{rules}| + |\text{places}| + 3) \sum_{d=0}^{|\text{rules}|} c'^{\,d},$$
+where $|\text{places}|$ is the number of call places of the grammar and $c'$
+is that of *Calls at one position*, when no frame below is an evaluation of
+an Operators Rule.
 
 *Proof.* Since $r$ calls no rule, the evaluation of a call of $r$ that
 contains an activation is the innermost call evaluation that contains it, so
@@ -3170,13 +3227,13 @@ recurs through a cycle of left calls, which passes through a leader ([Growths
 of Left Recursion](../runtime/parsing.md#growths-of-left-recursion)), and a
 call of that leader at $p$ is answered from the memo or by the current result
 of its growth, which starts no frame, or grows it, which starts a growth step,
-which the claim leaves out. By the argument of Lemma 1, and since an
-iteration that starts at $p$ either consumes input or ends its repetition, a
-body evaluation reaches each place of its body at $p$ at most a constant
-number of times, and so makes at most a constant number $c'$ of calls at $p$.
+which the claim leaves out. From the end of $w_i$ to $e'_k$ the parser
+starts no evaluation at a position before $p$ (shown below), so by *Calls
+at one position* each frame makes at most $c'$ calls at $p$ in that time.
 A link that leaves no frame evaluates $r$ again in a frame in progress or one
 started at $p$ inside it, at a later place of its body, so the links between
-two that leave frames are at most a constant. For a link $l$ that leaves
+two that leave frames are among the calls at $p$ counted at the end of the
+proof. For a link $l$ that leaves
 frames, let $Y_l$ be the last frame that it leaves, $\pi_l$ the call place
 through which it leaves $Y_l$, and $Z_l$ the frame of the caller, in which it
 then reaches $e'_l$. The link is **outer** when $Y_l$ starts before $p$, and
@@ -3240,9 +3297,17 @@ places plus one frames take that role, or a frame of the chain at $p$ that
 the parser is in at the end of $w_i$ or returns to after leaving the frames of
 the chain inside it, at most $|\text{rules}| + 2$ frames. Each of those makes
 at most $c'$ calls at $p$, and so does each frame started after the end of
-$w_i$, nested at most $|\text{rules}|$ deep, so the frames started after the
-end of $w_i$ at $p$ are at most a constant. So $k - i$ is at most a
-constant. $\square$
+$w_i$, nested at most $|\text{rules}|$ deep. So the frames that make calls at
+$p$ from the end of $w_i$ to $e'_k$ hang from at most
+$|\text{rules}| + |\text{places}| + 3$ roots, the earlier frames, each with
+at most $\sum_{d=1}^{|\text{rules}|} c'^{\,d}$ frames started after the end of
+$w_i$ below it, and number at most
+$(|\text{rules}| + |\text{places}| + 3) \sum_{d=0}^{|\text{rules}|} c'^{\,d}$.
+The later evaluations $e'_i, \ldots, e'_k$ of the links are distinct calls
+of $r$ at $p$, each made in that time by one of these frames, since $e'_l$
+starts after the end of $w_l$, which contains $\alpha_{l-1}$ and so ends
+no earlier than the end of $w_i$. So $k - i + 1$ is at most $c'$ times that
+number, which is the bound of the claim. $\square$
 
 **Leaf links after other shared calls.** Let the rule $r$ of the links
 $l < l'$ of $\sigma$ at $q$ call no rule, read no variable, not be memoized
@@ -3332,7 +3397,11 @@ end of $w_i$ to $e'_k$ be a growth step. Then,
 under the hypotheses of *Nesting at one end* on the dropped and the later
 kept steps of the growths on the paths that part 2 of *Leaf links after
 other shared calls* meets, and outside its case of a unit decided by a
-negative lookahead on its own side, $k - i$ is at most a constant.
+negative lookahead on its own side,
+$$k - i \le c'_e\,(|\text{rules}| + |\text{places}| + 3) \sum_{d=0}^{|\text{rules}|} c'^{\,d},$$
+with $|\text{places}|$, $c'$ and $c'_e$ as in *Calls that call no rule* and
+*Calls at one position*, when no frame below is an evaluation of an
+Operators Rule.
 
 *Proof.* As in *Calls that call no rule*, $r$ calls no rule, so $e_{l+1} =
 e'_l$ for $i \le l < k$, and every link evaluates $r$ at one position $p \ge
@@ -3397,12 +3466,12 @@ that it leaves, the outer links number at most the call places plus one.
 contains $w_l$. Apart from $w_i$, no unit is a step of a growth: a dropped
 step $w_l$ with $l > i$ starts at $\tau$ and the parser leaves it after the end
 of $w_i$, which the hypothesis excludes. So $w_l$ for $l > i$ is the
-evaluation, at $\tau$, of an expression in the body of $F_l$, and by the
-argument of Lemma 1, since an iteration that starts at $\tau$ either consumes
-input or ends its repetition, a body evaluation reaches each place of its
-body at $\tau$ at most a constant number $c'$ of times. So the units in one
-frame number at most $c'$ times the places of a body, and it remains to bound
-the frames $F_l$.
+evaluation, at $\tau$, of an expression in the body of $F_l$, in progress at
+the end of $w_i$ or started after it, since it contains $e'_{l-1}$. From the
+end of $w_i$ to $e'_k$ the parser starts no evaluation before $\tau$ (shown
+above), so by *Calls at one position* the units in one frame number at most
+$c'_e$, each frame makes at most $c'$ calls at $\tau$ in that time, and it
+remains to bound the frames $F_l$.
 
 A frame $F_l$ that starts before $\tau$ is in $C_<$, since it contains $w_l$,
 which encloses $w_i$ or starts after it, and it is the innermost frame of
@@ -3448,9 +3517,16 @@ the frames of $C_\tau$ outside it make no call in that time, and the callers
 in $C_\tau$ are that frame and the at most $|\text{rules}|$ that end before
 $e'_k$. So the outermost frames hang from at most $|\text{rules}| + 1$
 frames of $C_\tau$ and at most the outer links plus one frames of $C_<$, and each frame
-makes at most $c'$ calls at $\tau$, so these frames number at most a constant.
-So the frames $F_l$ and the units, and with them $k - i$, are at most a
-constant. $\square$
+makes at most $c'$ calls at $\tau$, nested at most $|\text{rules}|$ deep, so
+these frames number at most $(|\text{rules}| + |\text{places}| + 3)
+\sum_{d=1}^{|\text{rules}|} c'^{\,d}$, the outer links being at most
+$|\text{places}| + 1$. With the at most $|\text{rules}|$ frames of $C_\tau$
+that end before $e'_k$, the innermost one that does not and the at most
+$|\text{places}| + 2$ values of the innermost frame of $C_<$, the frames
+$F_l$ number at most $(|\text{rules}| + |\text{places}| + 3)
+\sum_{d=0}^{|\text{rules}|} c'^{\,d}$, and the
+units $w_{i+1}, \ldots, w_k$, which are distinct, at most $c'_e$ times
+that. $\square$
 
 What this leaves open of a run of leaf links whose shared call is not the
 first is the number of times the start of its units changes along the run,
@@ -4228,28 +4304,34 @@ evaluate $r$ at one position $p$, as in the claim above, but without its bound
 on the parser between them. Such a parse keeps the records of run sites too:
 both are kept in every parse but one with missing-token insertion, and neither
 for a repetition that a Document resumes ([Scope](run-sites.md#scope)). Then
-the activations of the links are at most a constant beyond $T$ and
-$c_{\mathrm{hot}}$ for each link. Each repetition without an upper bound in $r$
+each link restarts at most $w(\max(T, c_{\mathrm{hot}}) + 1)$ activations,
+apart from at most $22w$ evaluations of $r$ at $p$, each of which makes the
+activations of the first evaluation of $r$ at $p$ again, where $w$ is the
+number of walks of sites that one evaluation of $r$ makes: the sum, over the
+repetitions without an upper bound in $r$, of the product of the upper
+bounds of the bounded repetitions around each. Each repetition without an upper bound in $r$
 is a scan site or a run site free of the environment with no minimum, whose
 element calls no rule and repeats nothing without a bound. By [Lemma 6 of the
-Run Sites proof](run-sites.md#lemma-6-walks-again-from-one-start), all but a
-constant number of the evaluations of $r$ at $p$ make each walk of a scan site
+Run Sites proof](run-sites.md#lemma-6-walks-again-from-one-start), all but
+$12w$ of the evaluations of $r$ at $p$, three in each of the four modes for
+each walk, make each walk of a scan site
 either in fewer than $T + 1$ iterations or by taking a record after its first
 $T$ iterations, and by [Lemma 7](run-sites.md#lemma-7-run-site-walks-again-from-one-start),
 which rests on [Lemma 1](run-sites.md#lemma-1-exactness) and (R2), make each
 walk of a run site either in at most $c_{\mathrm{hot}}$ iterations or by taking
-the record of its start before its first iteration, without a suffix copy. So
-each of them makes at most $w(\max(T, c_{\mathrm{hot}}) + 1)$ activations, a
-constant number for each iteration of a run site, and a constant number of
-steps for each record, which (R3) bounds for a run site: a constant, which is
+the record of its start before its first iteration, without a suffix copy. Apart from
+$10w$ more evaluations, five in each lookahead state for each walk, each of
+them makes at most $w(\max(T, c_{\mathrm{hot}}) + 1)$ activations, at most
+$c_R$ steps for each iteration of a run site and $c_R$ for each walk,
+which (R3) bounds, and at most $T + 3$ steps for each walk of a scan site
+that takes a record: at most a fixed number, which is
 charged to the call that the link evaluates and Lemma 2 counts; each of the
-others makes the activations of the first evaluation at $p$ again, with the
+others, at most $22w$ in all ([Lemma
+8](run-sites.md#lemma-8-scan-only-rules)), makes the activations of the first evaluation at $p$ again, with the
 excess of Lemma 5 of that proof for the walks of scan sites and that of (R3)
-and the suffix copies for those of run sites
-([Lemma 8](run-sites.md#lemma-8-scan-only-rules)), and there are a constant
-number of them at each position. So the links through the calls of $r$ at one
-position restart a constant number of activations each, plus a constant number
-of whole evaluations at that position, which is what the claim above gives for
+and the suffix copies for those of run sites. So the links through the calls of $r$ at one position restart at most
+$w(\max(T, c_{\mathrm{hot}}) + 1)$ activations each, plus at most $22w$
+whole evaluations at that position, which is what the claim above gives for
 a rule that calls no rule, and the call is shared in the sense of condition 2.
 
 An Operators Rule that nests repeats in the same way: each enclosing level tries
@@ -4655,8 +4737,9 @@ a bounded scan is a scanning source of its own, so no path looks into it,
 and `#recover` and an Operators Rule end a path without deciding. A
 lookahead that a path passes over costs a constant: it has no scanning
 source of its own, and each call in it reaches no scanning source or is
-memoized at the call. Such a memoized call evaluates its body at most a
-constant number of times at a position, and *Owners* gives the activations in it to their owners, not to this
+memoized at the call. Such a memoized call evaluates its body at most
+three times at a position for each key outside contexts of growths (Lemma
+3), and in a context of growths as Lemma 5 counts, and *Owners* gives the activations in it to their owners, not to this
 case. A growth starts only at a call of a rule of a
 left-recursion cycle. Such a call passes no symbol of $A_K$: it is not alike
 with one, since alike calls are calls of rules on no left-recursion cycle,
@@ -7245,7 +7328,7 @@ body and makes there every combination of values that the body makes,
 and the same holds of an iteration that a resumed walk reuses and of one
 that a record which (R1) alone allows answers. The theorem needs only the
 bound by $K$; in the class Linear every such $K$ is at
-most the constant of Lemma 8.
+most the product of the sizes $|S_v|$ of the value sets of Lemma 8.
 
 **Leaf links in a parse that keeps records.** In a parse whose records are
 exact, (R1) of the [Setting](#setting), *Growths around a leaf link*,
@@ -7283,15 +7366,16 @@ Their proofs use the following of the parse.
    walks*), so a record answers none of them, and by (R1) a growth around
    a walk that takes a record has the steps and the results that it has
    when the walk evaluates its iterations.
-4. In *Calls that call no rule*, that a body evaluation reaches each place
-   of its body at $p$ at most a constant number of times. The evaluations
-   that a body evaluation of the parse makes are the counterparts of
-   distinct evaluations of its counterpart in $\mathcal{R}$, at the same
-   positions (*Counterparts*), so it reaches a place at $p$ no more often
-   than its counterpart does, and $\mathcal{R}$, which keeps no record,
-   is a parse of which the argument of that proof holds. The bound $c'$
-   that the argument gives depends on the grammar alone, so one $c'$
-   serves every parse, with records or without.
+4. In *Calls that call no rule* and *Leaf links with one unit start*,
+   *Calls at one position*. Its proof uses that each expression other than
+   a repetition evaluates each of its parts at most once, and that an
+   evaluation of a repetition starts at most one iteration at a position.
+   A walk that takes a record evaluates iterations as a repetition does up
+   to the record and then none, and an iteration that it evaluated and that
+   consumed no input would have ended it (7 of *Restarts in a parse that
+   keeps records*), so both hold of the parse. The bounds $c'$ and $c'_e$
+   depend on the grammar alone, so they serve every parse, with records or
+   without.
 5. Properties of the grammar, applied to what evaluations consume and
    examine: that a unit whose first shared call is the call of the link
    examines no input before it, that the continuation reaches the later
@@ -7877,6 +7961,57 @@ or a call whose corresponding call in the later evaluation is in a smaller
 lookahead state, in a context of growths or of the other variant, and a link
 that meets a result kept in a context of growths can lead into a lookahead that
 the result observed; such a link can lead to an activation held by a head.
+
+**Cover of a source.** Let $\sigma$ be a scanning source, other than a
+bounded scan, of the body of a rule $R$ that calls a rule or is memoized at
+its calls, and let $q$ be a position. Under the hypotheses of *Activations
+held by heads*, and outside what that claim leaves to Lemma 5 and to step 1
+of [Open Steps](#open-steps), at most six successful activations of
+$\sigma$ that memoized evaluations own start at $q$ in the whole parse. So
+the activations of $\sigma$ number at most
+$$6\hat{n} + G(\sigma) + F(\sigma),$$
+where $G(\sigma)$ is the number of successful activations of $\sigma$ that
+growth steps and evaluations in a context of growths own, which Lemma 5
+counts, and $F(\sigma)$ the number of those that do not succeed: at most one
+for each evaluation of $\sigma$, its last, and for the operators of an
+Operators Rule at most $4 + 12s$ for an evaluation of the expression in
+which $s$ activations of the operators succeed.
+
+*Proof.* Under the hypotheses, the successful activations of $\sigma$ at
+$q$ held by heads are at most one, $\alpha_1$ (*Links to heads*), apart from
+those that the claim above leaves to Lemma 5 and to step 1. An activation
+held by a memoized evaluation corresponds to one held by the head of its
+class, and distinct ones to distinct ones (*Replayed activations*), and a
+class has at most six memoized evaluations, three of each variant (Lemma 3),
+the head among them when it is a memoized evaluation. So the activations
+held by memoized evaluations, which are those that they own (*Owners*), are
+at most six. Every activation is owned by a memoized evaluation, a growth
+step or an evaluation in a context of growths (*Owners*), and the positions
+are $\hat{n}$. The activations that do not succeed are counted by
+*Activations of the operators that do not succeed* and *Activations that do
+not succeed*. $\square$
+
+The factor six is the cover of a source across evaluations. Within one body
+evaluation at most one successful activation of $\sigma$ that is direct in
+it starts at a position (*Direct activations*); across all the evaluations
+of the parse at most six do, the three evaluations of each of the two keys
+of a class that Lemma 3 allows, whatever the positions where the
+evaluations that hold them start, their binding levels and the values of
+their variables. A bound derived from the grammar that counts the
+expression of $\sigma$ once for each evaluation of $\sigma$ and six times
+for each position counts these activations, apart from $G(\sigma)$ and what
+the hypotheses leave out. In a parse that keeps records or resumes runs the
+count is of the activations that *Activations held by heads* bounds there,
+and the iterations of the recorded walks are those of Lemma 17.
+
+The claim leaves out a source in a rule that calls no rule and is not
+memoized at its calls, whose activations held by heads are not bounded
+(step 1 of [Open Steps](#open-steps)). In the grammar with `Y1`, `Y2` and
+`Y3` above, the repetition of `ws` has six successful activations at each
+space: three held by the evaluation where the parse begins and one by the
+evaluation of each `Yi`, each of them a head. They are direct in six
+evaluations of `ws`, made at six call places. So the cover of such a source
+across evaluations is not six, and no bound of it by the grammar is shown.
 
 **Iterations at one scan.** Let $\alpha_1, \alpha_2, \ldots$, the units
 $w_i$, the continuations $\kappa_i$ and the links be as in *Repeats*, outside
@@ -15667,7 +15802,9 @@ theorem covers such a parse.
    calls a rule or is memoized at its calls, when its memoized links are of that
    kind, apart from the activations that a dropped step at the position of its growth or a path
    that enters the growth again repeats, which Lemma 5 counts (step 4), and
-   with no count of the evaluations in a context of growths. The activations that
+   with no count of the evaluations in a context of growths: at most six
+   successful activations of a source at a position across all the
+   evaluations of the parse (*Cover of a source*). The activations that
    do not succeed, and the evaluations of the rules that are not memoized,
    follow from the successful ones and the body evaluations of memoized rules
    (*Activations that do not succeed*), so what is open concerns the successful
@@ -15811,7 +15948,13 @@ theorem covers such a parse.
    linked by a leaf link at a position before the scan are not treated. So the outer links do not bound the
    runs, and the count of the
    runs, of the heads that start before the position of the scan and of the
-   activations that one head holds stays open. For the last of these,
+   activations that one head holds stays open. The bounds that *Calls that
+   call no rule* and *Leaf links with one unit start* give, in terms of the
+   number of rules, the call places and the constants $c'$ and $c'_e$ of
+   *Calls at one position*, hold when no frame that they count is an
+   evaluation of an Operators Rule; for such a frame the number of heads and
+   rounds of its levels at the position of the links, and so the calls that
+   it makes there, is not stated. For the last of these,
    *Activations that one evaluation holds* reduces the activations that one
    memoized evaluation holds, outside an Operators Rule and a `#recover`, to
    the iterations of one evaluation of a repetition in its own region that
