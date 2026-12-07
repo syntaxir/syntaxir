@@ -2504,7 +2504,12 @@ bound by these conditions, and has to say so.
    rules of the cycle, at the position where a left-recursive rule grows, in its body or in
    the body of another rule of its cycle, other than inside a call, memoized
    at the call, of a rule that is not on the cycle. Each step of the growth
-   evaluates these bodies again at that position.
+   evaluates these bodies again at that position. The operators that an
+   Operators Rule applies count as evaluated where its expression starts,
+   even when its head consumes input before an operator is tried, and an
+   Operators Rule that is the body of a rule of the cycle counts so even when
+   it has no operator part: no rule of a left-recursion cycle has an
+   Operators Rule as its body.
 4. **Copies.** No copying operation copies a string or list whose size can
    include the size of the value of a call on a recursion with the rule that
    performs the operation, nor a fold accumulator: the first parameter of the
