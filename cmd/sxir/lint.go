@@ -119,6 +119,9 @@ type lintClassification struct {
 type lintBudget struct {
 	PerUnit uint64 `json:"perUnit"`
 	Fixed   uint64 `json:"fixed"`
+	// Unproved reports that the bound counts scanning sources whose activations the proof does not
+	// bound, so that it is conditional on that count.
+	Unproved bool `json:"unproved,omitempty"`
 }
 
 type lintCause struct {
@@ -153,7 +156,7 @@ func lintClassificationOf(c *complexity.Complexity) *lintClassification {
 		out.Combinations = c.Combinations
 	}
 	if c.Budget != nil {
-		out.Budget = &lintBudget{c.Budget.PerUnit, c.Budget.Fixed}
+		out.Budget = &lintBudget{c.Budget.PerUnit, c.Budget.Fixed, c.Budget.Unproved}
 	}
 	return out
 }
@@ -173,7 +176,11 @@ func printClassification(w io.Writer, path, start string, c *lintClassification)
 	}
 	fmt.Fprintf(w, "%s: the cost from start rule %s is %s\n", path, start, class)
 	if b := c.Budget; b != nil {
-		fmt.Fprintf(w, "\tbudget: at most %d * n + %d compute units for an input of n position units (derived; not applied as the default limit)\n", b.PerUnit, b.Fixed)
+		derived := "derived"
+		if b.Unproved {
+			derived = "derived; conditional on unproved counts of scanning sources"
+		}
+		fmt.Fprintf(w, "\tbudget: at most %d * n + %d compute units for an input of n position units (%s; not applied as the default limit)\n", b.PerUnit, b.Fixed, derived)
 	}
 	for _, list := range []struct {
 		what   string

@@ -109,6 +109,10 @@ type Classification struct {
 // bound is a report and is not the default of Limits.Compute.
 type Budget struct {
 	PerUnit, Fixed uint64
+	// Unproved reports that the bound counts a scanning source whose activations the proof of
+	// linear cost does not bound: a source in a rule that calls no rule and is not memoized at its
+	// calls, or a bounded scan. The bound is then conditional on the count that it takes for them.
+	Unproved bool
 }
 
 // Classify classifies the cost of parsing with the grammar g from its start rule start, the
@@ -122,7 +126,7 @@ func Classify(ctx context.Context, g *ast.Grammar, start string) (*Classificatio
 	}
 	var budget *Budget
 	if c.Budget != nil {
-		budget = &Budget{PerUnit: c.Budget.PerUnit, Fixed: c.Budget.Fixed}
+		budget = &Budget{PerUnit: c.Budget.PerUnit, Fixed: c.Budget.Fixed, Unproved: c.Budget.Unproved}
 	}
 	return &Classification{
 		Budget:          budget,

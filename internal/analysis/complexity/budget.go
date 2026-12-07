@@ -22,6 +22,11 @@ type Budget struct {
 	PerUnit, Fixed uint64
 	// Combinations is K of the classification, which the bound includes.
 	Combinations int
+	// Unproved reports that the bound counts a scanning source whose activations the linear-cost
+	// proof does not bound: a source in a rule that calls no rule and is not memoized at its calls,
+	// or a bounded scan. The derivation counts it as any other source, so the bound is conditional
+	// on that count.
+	Unproved bool
 }
 
 // Units returns the bound for an input of n position units, and false if it exceeds what a
@@ -227,10 +232,21 @@ func (s *sat) mul(a, b uint64) uint64 {
 	return a * b
 }
 
+// repeatIterations is the count of the iterations of a repetition with the upper bound max (-1 for
+// none) for each of its evaluations: a repetition without an upper bound is a scanning source,
+// whose iterations are its activations (budgetActivations); one with an upper bound is not, and
+// iterates at most max times in each evaluation.
+func repeatIterations(max int) budgetCount {
+	if max < 0 {
+		return budgetActivations
+	}
+	return budgetCount{0, uint64(max)}
+}
+
 // budgetWalk calls visit for each node of the body n of a rule with its multiplicity f: the number
 // of times it is evaluated at one position, at most, as a count of the evaluations of the body
 // there (Lemma 1 outside the scanning sources, and the cover of Lemma 4 inside them). The parts of
-// a repetition other than an option count budgetActivations for each evaluation of the
+// a repetition other than an option count repeatIterations for each evaluation of the
 // repetition, and the lines of an Operators Rule as lineEvals gives. action is called for each action expression that the body
 // evaluates, of a predicate, a binding or a line, with its multiplicity and its place: the predicate
 // or binding, or the body of the line.
@@ -251,7 +267,7 @@ func budgetWalk(s *sat, n core.Node, f budgetCount, visit func(core.Node, budget
 		return
 	case *core.Repeat:
 		if x.Max != 1 {
-			budgetWalk(s, x.Body, s.times(budgetActivations, f), visit, action)
+			budgetWalk(s, x.Body, s.times(repeatIterations(x.Max), f), visit, action)
 			return
 		}
 	case *core.Pred:
@@ -287,6 +303,13 @@ func (k *classifier) deriveBudget(c *Complexity) *Budget {
 	// levels gives the binding levels at which each rule is called, the start rule at none.
 	sites := map[string]map[string]budgetCount{}
 	levels := map[string]map[int]bool{k.start: {0: true}}
+	// growthPlaces counts, for each left-recursion cycle, the call places of its rules, each a
+	// scanning source that can start a growth of the cycle, and the entry call when the start rule
+	// is on the cycle. It counts the left calls too, which start no growth.
+	growthPlaces := map[int]uint64{}
+	if k.an.Cyclic[k.start] {
+		growthPlaces[k.an.Cycle[k.start]]++
+	}
 	rules := k.facts.source.Module.Rules
 	for _, r := range rules {
 		if r == nil || !k.reach[r.Name] {
@@ -298,6 +321,9 @@ func (k *classifier) deriveBudget(c *Complexity) *Budget {
 				return
 			}
 			callee := rules[call.Rule].Name
+			if k.an.Cyclic[callee] {
+				growthPlaces[k.an.Cycle[callee]]++
+			}
 			if sites[callee] == nil {
 				sites[callee] = map[string]budgetCount{}
 			}
@@ -327,17 +353,22 @@ func (k *classifier) deriveBudget(c *Complexity) *Budget {
 			}
 		}
 	}
-	// growthSteps is the steps of the growths of a leader at one position (Lemma 5, part 1), for g
-	// growths there, at most one in each lookahead state, binding level and combination:
-	// budgetGrowthFixedSteps and the longest committing word for each growth, and the successful
-	// growth activations, counted as the activations of a scanning source evaluated once for each
-	// growth.
-	growthSteps := func(g uint64) uint64 {
+	// growthSteps is the steps of the growths of the leader of the cycle cyc at one position
+	// (Lemma 5, part 1), for g growths there, at most one in each lookahead state, binding level
+	// and combination: budgetGrowthFixedSteps and the longest committing word for each growth, and
+	// the successful growth activations. These are activations of the scanning source at the call
+	// that starts the growth; the derivation counts them as budgetSourceActivations at each
+	// position for each call place of the cycle, as the cover of a source counts the activations
+	// that memoized evaluations own. A call place is its own source and the proof bounds the
+	// activations at one place, so the count sums over the places instead of counting one start
+	// for each key. The proof states this count without an explicit constant, so it is derived,
+	// not proved (record 079).
+	growthSteps := func(cyc int, g uint64) uint64 {
 		perGrowth := uint64(budgetGrowthFixedSteps)
 		if budgetCommittingWordOn {
 			perGrowth = s.add(perGrowth, uint64(k.committingWord))
 		}
-		return s.add(s.mul(perGrowth, g), s.at(budgetActivations, g))
+		return s.add(s.mul(perGrowth, g), s.mul(budgetSourceActivations, growthPlaces[cyc]))
 	}
 	// evals is the number of evaluations of the body of a rule at one position, for each
 	// combination of the values of the variables. A rule that a parse without token insertion
@@ -364,7 +395,7 @@ func (k *classifier) deriveBudget(c *Complexity) *Budget {
 		case k.an.Cyclic[name] && !budgetGrowthStepsOn:
 			v = s.mul(s.mul(2, lv), s.add(1, cycleSize[k.an.Cycle[name]]))
 		case k.an.Leaders[name]:
-			v = growthSteps(s.mul(budgetLookaheadStates, lv))
+			v = growthSteps(k.an.Cycle[name], s.mul(budgetLookaheadStates, lv))
 		case k.memoWithoutInsertion[name] && !budgetVariantsOn:
 			v = 2
 		case k.memoWithoutInsertion[name]:
@@ -387,13 +418,14 @@ func (k *classifier) deriveBudget(c *Complexity) *Budget {
 	}
 	recovers := k.hasRecover()
 	var total uint64
-	bounded := true
+	bounded, unproved := true, false
 	for _, r := range rules {
 		if r == nil || !k.reach[r.Name] {
 			continue
 		}
-		events, ok := k.bodyEvents(&s, r, recovers)
+		events, ok, open := k.bodyEvents(&s, r, recovers)
 		bounded = bounded && ok
+		unproved = unproved || open
 		total = s.add(total, s.at(events, evalsOf(r.Name, map[string]bool{})))
 	}
 	per := s.mul(total, uint64(max(c.Combinations, 1)))
@@ -401,7 +433,30 @@ func (k *classifier) deriveBudget(c *Complexity) *Budget {
 	if s.over || unmemoizedCycle || !bounded {
 		return nil
 	}
-	return &Budget{PerUnit: per, Fixed: fixed, Combinations: max(c.Combinations, 1)}
+	return &Budget{PerUnit: per, Fixed: fixed, Combinations: max(c.Combinations, 1), Unproved: unproved}
+}
+
+// budgetSource reports whether n is a scanning source that the derivation counts by the cover of
+// a source (Lemma 4): a repetition or scan without an upper bound, or the operators of an
+// Operators Rule with operator parts; and whether it is a bounded scan, a repetition without an
+// upper bound that the classification left out of its scanning sources, whose activations the
+// cover does not bound.
+func (k *classifier) budgetSource(n core.Node) (source, boundedScan bool) {
+	switch x := n.(type) {
+	case *core.Repeat:
+		if x.Max >= 0 {
+			return false, false
+		}
+		return true, !k.srcNodes[x]
+	case *core.Scan:
+		if x.Max >= 0 {
+			return false, false
+		}
+		return true, !k.srcNodes[x]
+	case *core.OperatorsRule:
+		return len(x.Ops) > 0, false
+	}
+	return false, false
 }
 
 // variants returns the number of variants of the rule name that a parse can evaluate (Lemma 3):
@@ -448,14 +503,29 @@ func (k *classifier) hasRecover() bool {
 // values that the actions, predicates and bindings build and of the operations on values that they
 // make (budget_values.go). With recovers, the entries of recovered errors that the calls and the
 // stores take count too (budgetRecoverList, budgetRecoverTake). It returns false when an action has
-// no bound.
-func (k *classifier) bodyEvents(s *sat, r *core.Rule, recovers bool) (budgetCount, bool) {
+// no bound, and, as unproved, whether the body holds a scanning source whose activations the proof
+// does not bound (Budget.Unproved): a bounded scan, or any scanning source when r calls no rule and
+// is not memoized at its calls (Lemma 4, Cover of a source).
+func (k *classifier) bodyEvents(s *sat, r *core.Rule, recovers bool) (events budgetCount, bounded, unproved bool) {
 	var total budgetCount
-	bounded := true
+	bounded = true
+	leaf := !k.memoWithoutInsertion[r.Name]
+	core.Walk(r.Body, func(n core.Node) {
+		switch n.(type) {
+		case *core.Call, *core.Nest:
+			leaf = false
+		}
+	})
 	addTimes := func(units uint64, f budgetCount) { total = s.plus(total, s.scale(units, f)) }
 	rules := k.facts.source.Module.Rules
 	sites := k.compilerSites()
 	visit := func(n core.Node, f budgetCount) {
+		switch n.(type) {
+		case *core.Repeat, *core.Scan, *core.OperatorsRule:
+			if source, boundedScan := k.budgetSource(n); source && leaf || boundedScan {
+				unproved = true
+			}
+		}
 		switch x := n.(type) {
 		case *core.Call:
 			name := rules[x.Rule].Name
@@ -482,7 +552,7 @@ func (k *classifier) bodyEvents(s *sat, r *core.Rule, recovers bool) (budgetCoun
 			addTimes(budgetClassWidth+1, f)
 		case *core.Scan:
 			if x.Max != 1 {
-				f = s.times(budgetActivations, f)
+				f = s.times(repeatIterations(x.Max), f)
 			}
 			addTimes(budgetClassWidth+1, f)
 		case *core.ClassRun:
@@ -522,6 +592,10 @@ func (k *classifier) bodyEvents(s *sat, r *core.Rule, recovers bool) (budgetCoun
 		if !budgetValuesOn {
 			units = once
 		}
+		// A part for each position comes only from an operation that is a scanning source.
+		if leaf && units.fixed > 0 {
+			unproved = true
+		}
 		total = s.plus(total, s.times(units, f))
 	}
 	budgetWalk(s, r.Body, once, visit, action)
@@ -531,5 +605,5 @@ func (k *classifier) bodyEvents(s *sat, r *core.Rule, recovers bool) (budgetCoun
 	if recovers {
 		addTimes(budgetRecoverTake, once)
 	}
-	return total, bounded
+	return total, bounded, unproved
 }

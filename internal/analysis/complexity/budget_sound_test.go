@@ -182,6 +182,12 @@ var budgetCountedCases = []budgetSoundCase{
 		"rule e = e \"x\" / \"\"\nrule kw = \"let\" !id\nrule id = [a-z]\n",
 		func(n int) string { return strings.Repeat("xlet;xab.", n/9+1) },
 		complexity.SetBudgetCommittingWord, false, 2 * 3 * 3},
+	// The same with the word "λλλ" of 3 code points and 6 bytes: a word counts its length in bytes,
+	// which is at least its length in code points, so the bound holds for both position units.
+	{"committing words of more bytes than code points", "@start\nrule main = s* $$\nrule s = e \"λλλ\" !id [a-zλ]* \";\" / e !kw [a-zλ]+ \".\"\n" +
+		"rule e = e \"x\" / \"\"\nrule kw = \"λλλ\" !id\nrule id = [a-zλ]\n",
+		func(n int) string { return strings.Repeat("xλλλ;xab.", n/12+1) },
+		complexity.SetBudgetCommittingWord, false, 2 * 6 * 3},
 }
 
 // TestBudgetCountsTerms checks that the bound of each of budgetCountedCases is the bound without

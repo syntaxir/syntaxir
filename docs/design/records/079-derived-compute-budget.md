@@ -82,17 +82,24 @@ the units it counts.
 | In a grammar with a recovery: the body of a rule | 1 more for the take at the store that ends its evaluation, and for an Operators Rule 1 more for each evaluation of each line (the `S` of Lemma 14) |
 | The action of the rule | the units of its values, once |
 
-The multiplicity of a part is `e` outside every scanning source. A scanning source, other than a bounded scan, that is
-evaluated `m` times at one position has at most `6 + m` activations there over all evaluations (Lemma 4, the cover of
-a scanning source): 6 for each position, the 3 evaluations of a memo key in each of the 2 variants, and 1 more for each
-evaluation, plus the growth terms of Lemma 5 that `E` counts. So the body of a repetition other than an option counts
-`6 + m` for a repetition of multiplicity `m`, and nested repetitions add: the body of a repetition inside one evaluated
-`e` times counts `6 + 6 + e`. A line of an Operators Rule counts as often as the evaluations of the body evaluate it
+The multiplicity of a part is `e` outside every scanning source. A scanning source that is evaluated `m` times at one
+position has at most `6 + m` activations there over all evaluations (Lemma 4, the cover of a scanning source): 6 for
+each position, the 3 evaluations of a memo key in each of the 2 variants, and 1 more for each evaluation, its last,
+which does not succeed, plus the growth terms of Lemma 5 that `E` counts. The proof shows this for a source, other than
+a bounded scan, in a rule that calls a rule or is memoized at its calls; the derivation takes the same count for a
+source in a rule that calls no rule and is not memoized at its calls and for a bounded scan, which it reports as
+unproved ([The Report](#the-report)). So the body of a repetition without an upper bound counts `6 + m` for a
+repetition of multiplicity `m`, and nested repetitions add: the body of a repetition inside one evaluated `e` times
+counts `6 + 6 + e`. A repetition with an upper bound `u` is no scanning source and counts its body `u` times for each
+evaluation, `u * m`; an option counts it once. A line of an Operators Rule counts as often as the evaluations of the body evaluate it
 at one position. An evaluation of the expression that holds `s` activations of the operators that succeed makes at
 most `12 + 39 * s` tries and has at most `13 + 39 * s` levels (Lemma 4, Evaluations of the parts of an Operators
 Rule), and the activations that succeed number at most 6 at each position over all evaluations, as those of any
-scanning source; a nested activation lies in its own evaluation of the body, which `E` counts. So `m` evaluations
-count `12 * m + 39 * 6 = 12 * m + 234` tries and `13 * m + 234` levels. A level evaluates its head once (the `skip`,
+scanning source; a nested activation lies in its own evaluation of the body, which `E` counts. The activations that do
+not succeed, the `F` of the cover, are at most `4 + 12 * s` for such an evaluation and are among its `12 + 39 * s`
+tries, so the operators count no `1` for each evaluation besides the tries, and no `39 * m` term: `39` multiplies only
+the activations that succeed, 6 at each position. So `m` evaluations count `12 * m + 39 * 6 = 12 * m + 234` tries and
+`13 * m + 234` levels. A level evaluates its head once (the `skip`,
 each prefix line and the operand lines up to the first that matches) and makes a round for each of its tries and a
 last round, `25 * m + 468` in all, each of which evaluates the `skip` and each infix and postfix line. A try applies
 one operator and evaluates the action of its line once, and the operand that a head matches evaluates the action of
@@ -110,17 +117,25 @@ binding levels at which a place calls `r` (the start rule is called at none, whi
 
 | Rule | Evaluations |
 | --- | --- |
-| The leader of a left-recursion cycle | `(2 + W + 1) * g + 6` with `g = 2 * L(r)` growths at one position, one in each lookahead state and binding level: 2 steps of each outer growth, `W` for the activations before the first `W` positions of a growth, and their successful growth activations as those of a scanning source evaluated once for each growth, `6 + g` |
+| The leader of a left-recursion cycle | `(2 + W) * g + 6 * P` with `g = 2 * L(r)` growths at one position, one in each lookahead state and binding level: 2 steps of each outer growth, `W` for the growth activations that start within `W` positions after the growth, and the other successful growth activations, 6 for each of the `P` places that can start a growth of the cycle |
 | Memoized by a parse without missing-token insertion | `3 * V(r) * L(r)`, where `V(r)` is 2 when the rule can have a value-free twin (it has no action, is not an Operators Rule, has no `#stream` and is on no cycle) and 1 otherwise |
 | Any other, the other rules of a left-recursion cycle included | the sum, over the places in the bodies of its callers that call it, of the multiplicity of the place for `E` of the caller evaluations, and 1 more for the start rule, which the entry call evaluates |
 
 An outer growth with `a` successful growth activations takes at most `a + 2` steps, each of which evaluates the body
 of the leader once, and each key has at most two outer growths, one in each lookahead state. So for one leader, binding
 level and combination the steps number at most `4 * (n + 1)` plus the successful growth activations, which are the
-activations of the scanning source at the call that starts the growth, counted as the iterations of a repetition at
-that place: the derivation counts them as the activations of a scanning source evaluated once for each growth, and `W` times more for each growth, where `W` is
-the length of the longest word by which the classification found a unit committing (condition 2), 0 when it found
-none. A growth can be long and its steps many at one position, so no count for each position holds: the bound is
+activations of the scanning source at the call that starts the growth (Lemma 5, part 1). Those whose growth starts
+within `c_W` positions before them are at most `c_W` for each growth, where `c_W` is the length in bytes of the longest
+word by which the classification found a unit committing (condition 2), 0 when it found none; a length in bytes is at
+least one in code points, so the term holds for both position units. The others the derivation counts as the
+successful activations of a scanning source, 6 at each position, for each place that can start a growth of the cycle:
+every call place of a rule of the cycle and the entry call when the start rule is on it. A call place is its own
+scanning source, and the proof bounds the activations at one place, not those of one key over its places, so the
+derivation sums over the places rather than counting one start for each key; it counts the left calls too, which start
+no growth, and so may count more. This count is the derivation's reading of part 1 and is not proved: the proof states
+it through the sequences of its claim *Repeats* without an explicit constant, and it leaves the activations of second
+outer growths, of dropped steps, of repeats inside a family of growths and of its part 3 to counts that it states
+without constants, conditional on steps 1 and 4 of Open Steps. A growth can be long and its steps many at one position, so no count for each position holds: the bound is
 amortized over the input, and the `+ 1` of `c * (n + 1)` holds the steps that no position carries. The other rules of
 a cycle are not memoized; in one step, one of them is evaluated at most once for each chain of left calls from the body
 of the leader to it through rules other than leaders, and the sum over the places that call it, each weighed by `E` of
@@ -128,7 +143,8 @@ its caller, counts every such chain.
 
 A cycle of calls between rules that are not memoized, which the proof excludes, leaves the bound absent, and so does a
 left-recursion cycle with more than one pair of a leader and a binding level: a cycle with more than one leader, or a
-leader called at more than one binding level. Such a cycle nests growths inside the steps of others; the proof bounds
+leader called at more than one binding level. Under condition 3 every growth is at no binding level, so the check
+leaves the bound absent exactly for a cycle with more than one leader. Such a cycle nests growths inside the steps of others; the proof bounds
 the steps of a nested growth that passes the seed by three times the steps that hold it plus what they consume, but
 counts the growths that a step takes again and those whose results do not include the seed by constants that it does
 not state ([Evaluations of Rules](../../../spec/runtime/parsing.md#evaluations-of-rules)). No grammar of the class
@@ -177,16 +193,16 @@ Every constant comes from a lemma of [the proof](../../../spec/proofs/linear-cos
 | Constant | Value | Lemma | Status |
 | --- | --- | --- | --- |
 | Evaluations of a memoized rule | 3 per variant, binding level and combination | Lemma 3 | proved |
-| Cover of a scanning source | `6 + m` activations at one position for `m` evaluations of the source, over the whole parse, plus the growth terms of Lemma 5; this counts the iterations of a repetition, the activations of the operators that succeed, the growth activations and the input that an operation reads | Lemma 4, the cover of a scanning source | conditional on step 1 of Open Steps for a source, other than a bounded scan, in a rule that calls a rule or is memoized at its calls; unproved for a source in a rule that calls no rule and is not memoized at its calls, for which the proof states no constant, and for a bounded scan, which the claim leaves out; the derivation takes the same count for both |
-| Evaluations of the parts of an Operators Rule | for `s` activations that succeed: `12 + 39 * s` tries and operator actions, `13 + 39 * s` levels, prefix parts, operand items and operand actions, `25 + 78 * s` rounds and infix and postfix parts, `38 + 117 * s` evaluations of the `skip` | Lemma 4, Evaluations of the parts of an Operators Rule | proved; the activations that succeed counted by the cover |
-| Steps of the outer growths of a leader | 2 for each position, lookahead state, binding level and combination, and their successful growth activations | Lemma 5, Steps of the growths of a cycle, part 1 | proved |
-| Successful growth activations | the cover of a source evaluated once for each growth, at the call that starts it, and `W`, the longest committing word, for each growth | Lemma 5, Steps of the growths of a cycle, part 1 | proved but for the cover |
-| Evaluations of the other rules of a cycle in a step | 1 for each chain of left calls from the leader through rules other than leaders | Lemma 5, Steps of the growths of a cycle, part 3 | proved |
+| Cover of a scanning source | `6 + m` activations at one position for `m` evaluations of the source, over the whole parse, plus the growth terms of Lemma 5; this counts the iterations of a repetition, the activations of the operators that succeed and the input that an operation reads | Lemma 4, *Cover of a source* | conditional on step 1 of Open Steps for a source, other than a bounded scan, in a rule that calls a rule or is memoized at its calls; unproved for a source in a rule that calls no rule and is not memoized at its calls, for which the proof states no constant, and for a bounded scan, which the claim leaves out; the derivation takes the same count for both and reports the bound as unproved |
+| Evaluations of the parts of an Operators Rule | for `s` activations that succeed: `12 + 39 * s` tries and operator actions, `13 + 39 * s` levels, prefix parts, operand items and operand actions, `25 + 78 * s` rounds and infix and postfix parts, `38 + 117 * s` evaluations of the `skip`; the activations that do not succeed are among the tries | Lemma 4, Evaluations of the parts of an Operators Rule | proved; the activations that succeed counted by the cover |
+| Steps of the outer growths of a leader | 2 for each position, lookahead state, binding level and combination, and their successful growth activations | Lemma 5, Steps of the growths of a cycle, part 1 | conditional on steps 1 and 4 of Open Steps |
+| Successful growth activations | `c_W`, the longest committing word in bytes, for each growth, and 6 at each position for each place that can start a growth of the cycle | Lemma 5, Steps of the growths of a cycle, part 1 | `c_W` for each growth conditional on steps 1 and 4 of Open Steps; the 6 for each place derived, not proved: the proof gives no explicit constant, and counts second outer growths, dropped steps, repeats inside a family and its part 3 without constants |
+| Evaluations of the other rules of a cycle in a step | 1 for each chain of left calls from the leader through rules other than leaders | Lemma 5, Steps of the growths of a cycle, part 3 | conditional on steps 1 and 4 of Open Steps |
 | Nested growths | none: a cycle with more than one pair of a leader and a binding level has no bound | Lemma 5, Steps of the growths of a cycle, part 2 | the proof does not state the constants of the first and third kinds |
 | Lookahead states | 2 | Evaluations of Rules | specified |
 | Evaluations of a rule that is not memoized | the evaluations of the places that call it, the activations of the scanning sources of the caller that enclose a place included | Lemma 10 | proved |
 | The memo key | 1 per variable, a constant for a grammar with no string variable | Lemma 2 and record 076 | proved |
-| A value that an action builds | `rho` of `m` evaluations, `m + (d + 1) * (6 + m)` at depth `d` (Values of Actions) | Lemma 6 | proved but for the cover |
+| A value that an action builds | `rho` of `m` evaluations, `m + (d + 1) * (6 + m)` at depth `d` (Values of Actions) | Lemma 6 | derived, not proved: Lemma 6 bounds the sizes by a constant times `K(L + 1) * n` given step 1 of Open Steps, without an explicit constant |
 | Iterations of a run site | the cover of the repetition, as without records, each copied at most once | Lemma 9 and the records condition | proved but for the cover |
 | The width of a class | 4 | the UTF-8 encoding | specified |
 | Units of the recovered errors | at most `P + A + S`: the errors built, the lists recorded and the takes | Lemma 14 | proved |
@@ -203,6 +219,10 @@ that passes what a counter holds makes the bound absent, not wrong.
 `sxir lint -classify` prints a line `budget: at most c * n + k compute units for an input of n position units`, and its
 JSON output has a member `budget` with `perUnit` and `fixed`. `lint.Classification.Budget` carries the same two numbers.
 All three are absent for a class other than Linear and for a Linear grammar whose bound the derivation cannot give. They state that the bound is derived and is not the default.
+When the bound counts a scanning source for which the proof states no constant, a source in a rule that calls no rule
+and is not memoized at its calls or a bounded scan, it is also marked as conditional on those counts: the line says
+`derived; conditional on unproved counts of scanning sources`, and the JSON member and `lint.Budget` carry `unproved`.
+Every Linear grammar of the corpus that has a bound has such a source, the three of the table below among them.
 
 ### The Default
 
