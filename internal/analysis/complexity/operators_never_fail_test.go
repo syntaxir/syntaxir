@@ -229,6 +229,11 @@ rule main = e $$
 rule e = #operators { operand ""; level { postfix x; postfix "ab" } }
 rule x = "a" &("b" [a-z]*)
 `, "ab", "", "", func(h *complexity.NeverFailHooks) { h.SelectionLoss = false }},
+	{"a part that loses the selection after a lookahead of a called rule scanned", `@start
+rule main = e $$
+rule e = #operators { operand ""; level { postfix "a" &r; postfix "ab" } }
+rule r = "b" [a-z]*
+`, "ab", "", "", func(h *complexity.NeverFailHooks) { h.SelectionLoss = false }},
 	{"a part that loses the selection after an iteration scanned", `@start
 rule main = e $$
 rule e = #operators { operand ""; level { postfix "a" ("b" [a-z]* "!")*; postfix "ab" } }
@@ -319,6 +324,22 @@ rule e = #operators { operand "x"; level { postfix "a" &("b" [a-z]*); postfix "c
 				t.Errorf("without the overrun gate the grammar is still linear: the pin tests nothing")
 			}
 		})
+	}
+}
+
+// TestOperatorsSelectionKnownLoss pins a known loss of precision of the selection check, so that a
+// later gain shows here. The lookahead of the part "a" scans only the "a"s after a "b", and the
+// next round needs a "b" after its own "a", where that scan stopped, so the scans do not overlap:
+// the minimal units at 200, 400 and 800 characters of abab… are 501, 1001 and 2001. The part
+// overruns and begins as the part "ab" does, and the first characters do not tell the overlap, so
+// the classifier answers Unknown.
+func TestOperatorsSelectionKnownLoss(t *testing.T) {
+	const src = `@start
+rule main = e $$
+rule e = #operators { operand ""; level { postfix "a" &("b" "a"*); postfix "ab" } }
+`
+	if got := classOf(t, src); got != complexity.ClassUnknown {
+		t.Errorf("classified %v, want unknown: if it is linear now, the precision improved; update the pin", got)
 	}
 }
 
