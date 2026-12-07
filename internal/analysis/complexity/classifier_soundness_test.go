@@ -685,6 +685,11 @@ rule main = l:"b"* ";" x:"a"* => len(map($l, (q) => foldl(0, $x, (a, e) => a + 1
 	{"folds", "fold over a capture inside a fold", `@start
 rule main = l:"b"* ";" x:"a"* => foldl(0, $l, (s, q) => s + foldl(0, $x, (a, e) => a + 1))
 `, ClassPoly, 2, -1},
+	// A fold over a fold accumulator takes its steps from the shape of the accumulator, which
+	// keeps n elements here: n steps of the outer fold copy it and fold it n times each.
+	{"folds", "fold over a fold accumulator inside a map in a fold", `@start
+rule main = x:"a"* ";" l:"b"* => foldl(map($x, (z) => 0), $l, (acc, q) => map(acc, (f) => foldl(0, acc, (a, g) => a + 1)))
+`, ClassPoly, 3, -1},
 	{"folds", "fold over an element of a reshaped capture inside a map", `@start
 rule main = l:"b"* ";" x:("a"* "a"*) => len(map($l, (q) => foldl(0, $x[0], (a, e) => a + 1)))
 `, ClassPoly, 2, -1},
@@ -720,6 +725,23 @@ rule R2 = l:"c"* ";" y:"a"* => map($l, (q) => $y)
 `, ClassPoly, 2, -1},
 	{"indexes", "map over the value of a rule, control", `@start
 rule main = x:R => len(map($x, (e) => len(map(e, (f) => 1))))
+rule R = l:"b"* ";" y:"a"* => map($l, (q) => $y)
+`, ClassPoly, 2, -1},
+	// The same control with the sequence of R written in groups, which the view rewrites.
+	{"indexes", "map over the value of a rule written in groups, control", `@start
+rule main = x:R => len(map($x, (e) => len(map(e, (f) => 1))))
+rule R = (l:"b"*) (";") y:"a"* => map($l, (q) => $y)
+`, ClassPoly, 2, -1},
+	// A rule without an action whose body is a capture, and a repetition element that is a
+	// capture, wrap the value in a tuple of one element: an index takes the whole value of R, a
+	// list of n lists of n elements, and not one of its elements.
+	{"indexes", "map over a member of a rule value wrapped in a tuple", `@start
+rule main = y:S => len(map($y[0], (e) => len(map(e, (f) => 1))))
+rule S = x:R
+rule R = l:"b"* ";" y:"a"* => map($l, (q) => $y)
+`, ClassPoly, 2, -1},
+	{"indexes", "map over a member of an iteration wrapped in a tuple", `@start
+rule main = xs:(x:R)* => len(map($xs[0][0], (e) => len(map(e, (f) => 1))))
 rule R = l:"b"* ";" y:"a"* => map($l, (q) => $y)
 `, ClassPoly, 2, -1},
 	// An index into a value that the view does not reshape takes an element of it, whose parts
@@ -823,6 +845,12 @@ var classifierSoundnessMutants = []struct {
 	}, ClassLinear},
 	// An element of a node taken as an element of its members.
 	{"tupleElem", []string{"indexes/map over a member of a node taken by an index"}, ClassLinear},
+	// The value of a scope that the language wraps in a tuple of one element taken as the value it
+	// wraps.
+	{"wrappedTuple", []string{
+		"indexes/map over a member of a rule value wrapped in a tuple",
+		"indexes/map over a member of an iteration wrapped in a tuple",
+	}, ClassLinear},
 	// An element taken by an index from a value that the view reshapes, taken as an element of the
 	// value of the view.
 	{"reshapedIndex", []string{"indexes/map over a member of a node that the view reshapes"}, ClassLinear},
@@ -863,6 +891,8 @@ func setSoundnessHooks(hook string, on bool) {
 		tupleElemOn = on
 	case "reshapedIndex":
 		reshapedIndexOn = on
+	case "wrappedTuple":
+		wrappedTupleOn = on
 	case "leadingPass+leaderSource":
 		leadingPassOn, leaderSourceOn = on, on
 	default:
