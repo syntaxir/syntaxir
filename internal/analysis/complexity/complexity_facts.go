@@ -17,6 +17,9 @@ type ruleFacts struct {
 	// members, the rules of left-recursion cycles that are memoized outside the growths of their
 	// cycle.
 	memo, members map[string]bool
+	// memoWithoutInsertion are the rules whose results a parse without token insertion memoizes:
+	// memo, and the rules that memo leaves out only because they may meet an insertion.
+	memoWithoutInsertion map[string]bool
 	// vars are the variables each rule reads, directly or through its callees, sorted; a rule
 	// that reads none has no entry.
 	vars map[string][]string
@@ -35,7 +38,7 @@ type ruleFacts struct {
 func sourceFacts(src *Source, rules []*ast.RuleDef, control *cancel.Control) *ruleFacts {
 	f := src.Facts
 	an := newRuleAnalysis(control)
-	rf := &ruleFacts{source: src, an: an, memo: map[string]bool{}, members: map[string]bool{}, vars: map[string][]string{},
+	rf := &ruleFacts{source: src, an: an, memo: map[string]bool{}, members: map[string]bool{}, memoWithoutInsertion: map[string]bool{}, vars: map[string][]string{},
 		nullable: map[string]bool{}, declared: map[string]bool{}}
 	set := func(m map[string]bool, name string, v bool) {
 		if v {
@@ -64,6 +67,7 @@ func sourceFacts(src *Source, rules []*ast.RuleDef, control *cancel.Control) *ru
 		// A rule that may meet an insertion is not memoized when insertion is enabled, nor is
 		// a transient rule; a member of a cycle is memoized only outside its growths.
 		rf.memo[name] = r.Leader || !r.Cyclic() && !r.Transient && !r.Missing
+		rf.memoWithoutInsertion[name] = r.Leader || !r.Cyclic() && !r.Transient
 		rf.members[name] = r.Member && !r.Transient && !r.Missing
 	}
 	return rf
