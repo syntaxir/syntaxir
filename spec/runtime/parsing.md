@@ -1766,7 +1766,11 @@ The conditions below use these action expressions.
     part, then the operator parts that the rule tries after an operand, then
     what follows the Operators Rule expression), and what follows the
     Operators Rule expression. For a unit that cannot fail (condition 2 below),
-    only what follows the Operators Rule expression. A later `operand` item that succeeds through
+    what follows the Operators Rule expression and, when its operator part
+    can examine input beyond its match through a scanning source (condition
+    2), the other operator parts of its round, each followed by what the rule
+    tries after it, and for a prefix operator part that can match nothing the
+    `operand` items too. A later `operand` item that succeeds through
     the memo answer of a call that the failed one made ends where that call
     ended, so what follows it there is part of the continuation, as for the
     later alternatives of a choice. The Operators Rule **nests** when it has a prefix
@@ -2327,19 +2331,38 @@ bound by these conditions, and has to say so.
    every `#cut` as an item of its own sequence, outside any choice, option,
    repetition or lookahead of it, only items that always succeed after the
    last `#cut` and, unless it is an infix part, cannot match nothing (a prefix or postfix part that matches
-   nothing after a `#cut` is a cut failure). Such a unit fails only when its
+   nothing after a `#cut` is a cut failure). Such a unit ends without being
+   applied in three ways, all before its right operand is parsed: its
    operator part does not match, before a source in the part has examined
-   input, or when its level refuses the part by its binding level or by the
-   associativity of the part applied last; both happen before the right
-   operand is parsed. The other operator parts of the round share its
-   evaluation of the `skip`, and after a refusal the parser does not fall
-   back to another operator part. It is checked only against the continuation
-   that follows a refusal, what follows the Operators Rule expression, which
-   includes the rounds of an enclosing evaluation of the rule when the rule
-   nests through a call, and not at all when neither its `skip` nor its
-   operator part contains a scanning source. A unit that contains a
-   scanning source and can evaluate a left call before it examines the
-   input, and that is not an alternative of a choice, fails this condition,
+   input; its level refuses the part by its binding level or by the
+   associativity of the part applied last; or its part matches and loses the
+   selection, to another operator part of the round that matches longer, or
+   as long and is declared first, or because a prefix or postfix part that
+   matches nothing is no candidate
+   ([Operators Rule](../language/operators-rule.md)). The other operator parts
+   of the round share its evaluation of the `skip`, and after a refusal the
+   parser does not fall back to another operator part. After a loss the round
+   goes on after the match of the part that wins, which is no shorter, or
+   after a prefix part that matches nothing, when no other prefix part
+   matches, with the `operand` items. What the part examined there again is
+   only what its sources examined beyond its own match, a constant unless
+   the part **overruns**: it, or a rule that it calls, has a positive
+   lookahead that contains a scanning source, or a repetition or option whose
+   expression can fail after a scanning source. So `postfix "a" &("b" [a-z]*)`
+   overruns, and its lookahead scans the rest of `abab…` again in each round
+   that `postfix "ab"` wins, while `postfix "-"* "!"?` does not. Such a unit is
+   checked against the continuation that follows a refusal, what follows the
+   Operators Rule expression, which includes the rounds of an enclosing
+   evaluation of the rule when the rule nests through a call; when its
+   operator part overruns, also against each other operator part of the
+   round, followed by what the rule tries after that part, and, for a prefix
+   part that can match nothing, against the `operand` items; and not at all
+   when neither its `skip` nor its operator part contains a scanning source.
+   A `skip` with a scanning source adds no other operator part: the round
+   evaluates it once, before each of them.
+   A unit that contains a scanning source and can evaluate a left call before
+   it examines the input, and that is not an alternative of a choice, fails
+   this condition,
    as the lookahead `&E` in `E = &E "A" [a-z]* "?" / E [a-z] / "A"` does.
    The checks of growing units are made for alternatives, and after such a
    lookahead succeeds, the unit around it goes on at its start, where it

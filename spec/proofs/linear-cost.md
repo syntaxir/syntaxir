@@ -1544,10 +1544,20 @@ whose part cannot fail after a source in it, is an **unfailing unit**
 ([Conditions for Linear Cost](../runtime/parsing.md#conditions-for-linear-cost),
 condition 2), whatever the `skip` before it contains. Then an unfailing unit fails
 only before its right operand starts, and what the parser evaluates after it
-examines again only what follows a refusal: if its part matches and its level does
-not refuse it, it succeeds, and a unit that succeeds is not restarted; otherwise it
-examined no input beyond the `skip` and the part of that round, and the parser goes
-on as after a refusal.
+examines again only what follows a refusal and, when its part overruns
+([Conditions for Linear Cost](../runtime/parsing.md#conditions-for-linear-cost),
+condition 2), the other parts of the round and, after a prefix part, the `operand`
+items: if its part matches, is selected and its level does not refuse it, it
+succeeds, and a unit that succeeds is not restarted; if its part matches and loses
+the selection, to a part that matches longer or as long and declared first, or as
+a prefix or postfix part that matches nothing, the round goes on after the same
+evaluation of the `skip` with the part that wins, from the end of its match, which
+is no earlier than the end of the lost one, or with the `operand` items after a
+prefix part when no part wins. A part that cannot fail after a source and does not
+overrun examines beyond its match only what ends its sources and the tries that
+fail before a source examined input, a constant, so they examine again no more;
+otherwise it examined no input beyond the `skip` and the part of that round, and
+the parser goes on as after a refusal.
 
 *Proof.* Induction on the number of characters from the position of a level to
 the end of the input, with the lengths of the evaluations of the same position

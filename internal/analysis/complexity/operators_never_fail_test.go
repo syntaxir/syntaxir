@@ -211,6 +211,32 @@ rule E = #operators {
     level p { postfix "!" }
 }
 `, "(", "n", " ", func(h *complexity.NeverFailHooks) { h.SkipGate = false }},
+	// The part "a" with its lookahead matches at each "a" of abab…, its lookahead scans the rest of
+	// the input, and the part "ab" wins the selection: the round abandons the scan and the next
+	// round repeats it. The minimal units at 200, 400 and 800 characters are 10302, 40602 and
+	// 161202. The same holds when the winner is a sequence, when the scan is in a called rule and
+	// when the skip scans too.
+	{"a part that loses the selection after its lookahead scanned", `@start
+rule main = e $$
+rule e = #operators { operand ""; level { postfix "a" &("b" [a-z]*); postfix "ab" } }
+`, "ab", "", "", func(h *complexity.NeverFailHooks) { h.SelectionLoss = false }},
+	{"a part that loses the selection to a sequence", `@start
+rule main = e $$
+rule e = #operators { operand ""; level { postfix "a" &("b" [a-z]*); postfix "a" "b" } }
+`, "ab", "", "", func(h *complexity.NeverFailHooks) { h.SelectionLoss = false }},
+	{"a part that loses the selection after a scan in a called rule", `@start
+rule main = e $$
+rule e = #operators { operand ""; level { postfix x; postfix "ab" } }
+rule x = "a" &("b" [a-z]*)
+`, "ab", "", "", func(h *complexity.NeverFailHooks) { h.SelectionLoss = false }},
+	{"a part that loses the selection after an iteration scanned", `@start
+rule main = e $$
+rule e = #operators { operand ""; level { postfix "a" ("b" [a-z]* "!")*; postfix "ab" } }
+`, "ab", "", "", func(h *complexity.NeverFailHooks) { h.SelectionLoss = false }},
+	{"a part that loses the selection beside a skip that scans", `@start
+rule main = e $$
+rule e = #operators { skip " "*; operand ""; level { postfix "a" &("b" [a-z]*); postfix "ab" } }
+`, "ab", "", "", func(h *complexity.NeverFailHooks) { h.SelectionLoss = false }},
 }
 
 // TestOperatorsNeverFailMutants checks the two conditions of the proof that an Operators Rule
@@ -249,6 +275,50 @@ func TestOperatorsNeverFailPostfixPrecision(t *testing.T) {
 	defer h.Set()()
 	if got := classOf(t, src); got == complexity.ClassLinear {
 		t.Errorf("without the exemption of a postfix part the grammar is still linear: the pin tests nothing")
+	}
+}
+
+// TestOperatorsSelectionPrecision pins the precision of the selection. A part with a source of its
+// own that loses the selection is checked against the other parts of its round only when it can
+// examine input beyond its own match (overruns), and then passes the check against a part that
+// begins with other characters: the part "a" &("b" [a-z]*) scans ahead, but the part "c" never
+// matches where it does. The parts "-"* "!"?, "-"* "("? and ")"? "-"* #cut of the grammars that
+// the scale test runs examine one character past their match at most, so the input that they
+// examine lies in that of the part that wins; with overrunGate off they are checked against the
+// other parts, which begin as they do or after their empty match.
+func TestOperatorsSelectionPrecision(t *testing.T) {
+	disjoint := `@start
+rule main = e $$
+rule e = #operators { operand "x"; level { postfix "a" &("b" [a-z]*); postfix "c" } }
+`
+	if got := classOf(t, disjoint); got != complexity.ClassLinear {
+		t.Fatalf("a part that scans ahead beside a disjoint part: classified %v, want linear", got)
+	}
+	for _, name := range []string{
+		"postfix part needs no right operand",
+		"random search: none infix with a repeated operator after an optional operand",
+		"random search: none infix with optional parts and a cut, two levels",
+	} {
+		t.Run(name, func(t *testing.T) {
+			src := ""
+			for _, g := range neverFailGrammars {
+				if g.name == name {
+					src = g.src
+				}
+			}
+			if src == "" {
+				t.Fatalf("no grammar %q", name)
+			}
+			if got := classOf(t, src); got != complexity.ClassLinear {
+				t.Fatalf("classified %v, want linear", got)
+			}
+			h := complexity.DefaultNeverFail()
+			h.OverrunGate = false
+			defer h.Set()()
+			if got := classOf(t, src); got == complexity.ClassLinear {
+				t.Errorf("without the overrun gate the grammar is still linear: the pin tests nothing")
+			}
+		})
 	}
 }
 
