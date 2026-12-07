@@ -658,8 +658,9 @@ Under [record 080](080-optimization-management.md):
 
 - **The specification part.** The rule of identity, the contract that earlier trees keep their positions (Decision 2),
   the typed view of a Document (Decision 3) and the bound without M are normative and have no setting.
-- **R200, Shifted Document Values.** Shifts, chunk-entry distances, Go handles and TypeScript views are a runtime
-  mechanism.
+- **R230, Shifted Document Values.** Shifts, chunk-entry distances, Go handles and TypeScript views are a runtime
+  mechanism. (Amended 2026-12-07: the ID first written here, R200, was already assigned to another
+  mechanism.)
   - **Classification:** optimization.
   - **Reach:** closure, recursive VM, iterative VM, Go Node, typed Go Document and TypeScript Documents, and the
     engine's snapshots.
@@ -671,8 +672,8 @@ Under [record 080](080-optimization-management.md):
   - **Why no setting:** the form is chosen inside the runtime libraries, and a setting would add a test on the path of
     every reuse.
 - **R090, Moving Document Trees.** With Decision 2 A, in-place moves break the contract that earlier trees keep their
-  positions, so R090 is removed, superseded by R200, and its evidence records stay. With Decision 2 B, R090 stays as
-  the reference control of R200 instead of copies, which is cheaper to run and keeps the memory counts closer.
+  positions, so R090 is removed, superseded by R230, and its evidence records stay. With Decision 2 B, R090 stays as
+  the reference control of R230 instead of copies, which is cheaper to run and keeps the memory counts closer.
 - **R160, Relative Snapshot Position Overlays.** Superseded when the snapshot stage lands: its record takes the status
   Rejected then, with the revisit condition "the snapshot graph no longer freezes the shifts of the live graph", and
   carries the ID.
@@ -715,7 +716,7 @@ Timed, in a measurement window, with the method of [Performance](../../performan
   after prefix and middle edits, indexed `Child(j).End()` reads, and retention windows of 1, 3 and all versions,
   against today's default.
 
-The optimization record of R200 reports these numbers and decides its state.
+The optimization record of R230 reports these numbers and decides its state.
 
 ## Decisions
 
@@ -851,7 +852,7 @@ record; the correction of record 081 lands in record 081's train.
    4, the last backend, since the contract of Decision 2 and the bound without M hold only then.
 6. **Snapshots**: shift records and handles with a distance; the overlay experiment's tag, code and page removed and
    its record closed as superseded.
-7. **The optimization record of R200**, with the counts and the timing of the measurement plan.
+7. **The optimization record of R230**, with the counts and the timing of the measurement plan.
 
 Each stage keeps the comparison of every Document parse with a parse from scratch under random edits, and the edit
 fuzzer.
