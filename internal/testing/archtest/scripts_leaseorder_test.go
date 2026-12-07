@@ -92,7 +92,9 @@ func TestLightJobsPassAWaitingHeavyJobAtMostTheBypassLimit(t *testing.T) {
 	env := append(scriptEnv(t, state), "TESTSLOT_N=1", "SXIR_MEM_BUDGET_GB=32", "SXIR_MEM_BARRIER_BYPASS=4")
 	run := t.TempDir()
 	work := filepath.Join(run, "work.sh")
-	write(t, work, "#!/usr/bin/env bash\necho \"start $2\" >> \"$1/events\"\nsleep 0.2\necho \"end $2\" >> \"$1/events\"\n", 0o755)
+	// The work sleeps 0.2 s, or its third argument: the heavy job runs long enough for its watch to measure a
+	// peak, which goes to its history.
+	write(t, work, "#!/usr/bin/env bash\necho \"start $2\" >> \"$1/events\"\nsleep \"${3:-0.2}\"\necho \"end $2\" >> \"$1/events\"\n", 0o755)
 	holder := exec.Command("sleep", "300")
 	if err := holder.Start(); err != nil {
 		t.Fatal(err)
@@ -105,7 +107,11 @@ func TestLightJobsPassAWaitingHeavyJobAtMostTheBypassLimit(t *testing.T) {
 	write(t, filepath.Join(reserve, "holders", fmt.Sprint(holder.Process.Pid)), fmt.Sprintf("%d 4294967296 2 fake shared\n", holder.Process.Pid), 0o644)
 
 	start := func(tag string, extra ...string) *exec.Cmd {
-		c := exec.Command("bash", scriptPath(t, "testslot.sh"), work, run, tag)
+		args := []string{scriptPath(t, "testslot.sh"), work, run, tag}
+		if tag == "heavy" {
+			args = append(args, "2")
+		}
+		c := exec.Command("bash", args...)
 		c.Env = append(slices.Clone(env), extra...)
 		if err := c.Start(); err != nil {
 			t.Fatal(err)
@@ -157,16 +163,22 @@ func TestLightJobsPassAWaitingHeavyJobAtMostTheBypassLimit(t *testing.T) {
 			t.Errorf("reserve/%s stays after the heavy job ran", f)
 		}
 	}
-	// Each job's peak went into the history with the class of its command.
+	// The peaks went into the history with the class of their command: the heavy job's at least (the light
+	// jobs may end before their watch measures).
 	hist, _ := filepath.Glob(filepath.Join(reserve, "history", "*"))
-	if len(hist) == 0 {
-		t.Errorf("the jobs left no history")
-	}
+	heavyClass := false
 	for _, h := range hist {
 		b, _ := os.ReadFile(h)
-		if l := strings.Split(string(b), "\n"); len(l) < 2 || (l[1] != "class light" && l[1] != "class heavy") {
+		l := strings.Split(string(b), "\n")
+		if len(l) < 2 || (l[1] != "class light" && l[1] != "class heavy") {
 			t.Errorf("the history %s has no class of its command: %q", filepath.Base(h), b)
 		}
+		if len(l) >= 2 && strings.HasSuffix(l[0], " heavy 2") && l[1] == "class heavy" {
+			heavyClass = true
+		}
+	}
+	if !heavyClass {
+		t.Errorf("no history of the heavy job with its class: %v", hist)
 	}
 }
 
