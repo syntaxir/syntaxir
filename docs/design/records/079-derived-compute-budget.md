@@ -62,40 +62,64 @@ memo keys read 280 variables has a large `c` and therefore a large `k`, which is
 one-character input. The second term, 2, is the two events that no position carries: the entry call of the start rule
 and the final syntax error of a failed parse (the first and the eighth rows of the table of record 076).
 
-`B(r)` is the events of one evaluation of the body of `r`:
+`B(r)` is the events of one evaluation of the body of `r` at one position, each part counted as often as one
+evaluation of the body evaluates it there (its multiplicity, below):
 
 | Part of the body | Events |
 | --- | --- |
-| A call of a rule | 1, and 1 more for each variable of the callee's memo key if the callee is memoized |
-| A literal | its length in bytes, and 1 for the syntax error that a failed match can build |
-| A character, a class or `.` | 4, and 1 for the error |
-| A capture, a predicate, an inline action | 1 |
+| A call of a rule, or a call that the compiler inlined | 1, and 1 more for each variable of the callee's memo key if the callee is memoized |
+| A literal | its length in bytes, and 1 for the syntax error that a failed match can build; the empty literal, which always matches, 0 |
+| A character, a class or `.` | 4, and 1 for the error; a run of classes counts this for each class |
+| A capture | 0: the values that the parse builds are free |
+| A predicate, an inline action, the action of a line of an Operators Rule | 1 |
 | A recovery | 2: the syntax error that it builds, and the same error as one of the `P` errors that Lemma 14 charges once more at a take. Its skip expression is part of the body and counts as any other part |
 | In a grammar with a recovery: a call | 1 more, for the list of recovered errors that the call may record when it reuses a result (the `A` of Lemma 14) |
-| In a grammar with a recovery: the body of a rule | 1 more for the take at the store that ends its evaluation, and for an Operators Rule 1 more for each line (the `S` of Lemma 14) |
-| The action of the rule | 1 |
-| Inside a repetition | the events of its body count once more, for the iterations cover each position twice, and once more for each repetition that encloses it |
+| In a grammar with a recovery: the body of a rule | 1 more for the take at the store that ends its evaluation, and for an Operators Rule 1 more for each evaluation of each line (the `S` of Lemma 14) |
+| The action of the rule | 1, once |
 
-`E(r)` is the evaluations of the body of `r` at one position and level, for each combination of the variables:
+The multiplicity of a part is 1 outside every scanning source. The body of a repetition other than an option counts 2
+times its repetition, for the iterations of one activation cover each position at most twice; nested repetitions
+multiply. A line of an Operators Rule counts as often as one evaluation of the body evaluates it at one position:
+each activation of the operators makes at most 3 tries, and the activations cover each position at most twice, so a
+body evaluation makes at most 6 tries at a position. Every level but the top one is the right operand of a try, so the
+levels are 7. A level evaluates its head once (the `skip`, each prefix line and the operand lines up to the first that
+matches) and makes a round for each of its tries and a last round, 13 in all, each of which evaluates the `skip` and
+each infix and postfix line. A try applies one operator and evaluates the action of its line once, and the operand that
+a head matches evaluates the action of its line once:
+
+| Line | Evaluations of the line | Evaluations of its action |
+| --- | --- | --- |
+| The `skip` | 20 (7 heads and 13 rounds) | none |
+| A prefix line | 7 | 6 |
+| An infix or postfix line | 13 | 6 |
+| An operand line | 7 | 7 |
+
+`E(r)` is the evaluations of the body of `r` at one position, for each combination of the variables. With `L(r)` the
+binding levels at which a place calls `r` (the start rule is called at none, which counts as one level):
 
 | Rule | Evaluations |
 | --- | --- |
-| Memoized, or the start rule | 2 |
-| In a left-recursion cycle of `m` rules | `2 * (m + 1)` |
-| Any other | the sum, over its call sites, of the evaluations of the rule that holds the site |
+| In a left-recursion cycle of `m` rules | `2 * L(r) * (m + 1)` |
+| Memoized | `3 * V(r) * L(r)`, where `V(r)` is 2 when the rule can have a value-free twin (it has no action, is not an Operators Rule, has no `#stream` and is on no cycle) and 1 otherwise |
+| Any other | the sum, over the places in the bodies of its callers that call it, of the multiplicity of the place times `E` of the caller, and 1 more for the start rule, which the entry call evaluates |
+
+A cycle of calls between rules that are not memoized, which the proof excludes, leaves the bound absent.
 
 Every constant comes from a lemma of [the proof](../../../spec/proofs/linear-cost.md) and is to be confirmed by it:
 
 | Constant | Value | Lemma |
 | --- | --- | --- |
-| Evaluations of a memoized rule | 2 per combination, so `2K` in all | Lemma 3 |
-| Cover of a repetition | 2: the spans of one scanning construct overlap only at their ends | Lemmas 4 and 13 |
-| Growth steps of a cycle | one for each rule of the cycle, plus one | Lemma 5 |
-| Evaluations of a rule that is not memoized | as often as its call sites in its callers | Lemma 10 |
+| Evaluations of a memoized rule | 3 per variant, binding level and combination | Lemma 3 |
+| Cover of a scanning source | 2: the spans of the iterations of one activation overlap only at their ends, and the activations of the operators of an Operators Rule cover each position at most twice | Lemmas 4, 5 and 13 |
+| Tries of an Operators Rule | 3 in each activation of its operators | Lemma 4, Operators Rules |
+| Growths of a cycle | 2 for each binding level, with a step for each rule of the cycle, plus one | Lemma 5 |
+| Evaluations of a rule that is not memoized | the evaluations of the places that call it, the activations of the scanning sources of the caller that enclose a place included | Lemma 10 |
 | The memo key | 1 per variable, a constant for a grammar with no string variable | Lemma 2 and record 076 |
-| A value that an action builds | at most linear in the spans of the captures it reads, counted 1 per node | Lemma 6 |
+| A value that an action builds | at most linear in the spans of the captures it reads, counted 1 per action | Lemma 6 |
 | The width of a class | 4 | the UTF-8 encoding |
 | Units of the recovered errors | at most `P + A + S`: the errors built, the lists recorded and the takes | Lemma 14 |
+
+The cover constant is named `budgetCover` in the classifier, so that the proof can state the same constant.
 
 The derivation applies to the class Linear only, where there is no string variable and `L = 0` in the theorem. A count
 that passes what a counter holds makes the bound absent, not wrong.
@@ -123,15 +147,15 @@ rule e = t "+" e / t
 rule t = "(" e ")" #missing / "x"
 ```
 
-whose derived bound is `70 * n + 72`, a parse of `d` nested parentheses around `x` with an insertion limit of 1 inserts
+whose derived bound is `73 * n + 75`, a parse of `d` nested parentheses around `x` with an insertion limit of 1 inserts
 no token, and its units double with each level of `d`:
 
 | d | Bound | Units without insertion | Units with insertion |
 | --- | --- | --- | --- |
-| 4 | 702 | 46 | 186 |
-| 8 | 1,262 | 86 | 3,066 |
-| 12 | 1,822 | 126 | 49,146 |
-| 16 | 2,382 | 166 | 786,426 |
+| 4 | 732 | 46 | 186 |
+| 8 | 1,316 | 86 | 3,066 |
+| 12 | 1,900 | 126 | 49,146 |
+| 16 | 2,484 | 166 | 786,426 |
 
 Without insertion a `#missing` literal is an ordinary literal, and the bound covers it.
 The measured soundness of the bound (below) stays as a test after the switch.
@@ -155,12 +179,12 @@ The measured soundness of the bound (below) stays as a test after the switch.
 
   | Grammar | Bound | Inputs | Largest measured / bound |
   | --- | --- | --- | --- |
-  | JSON | `634 * n + 636` | 68 | 0.019 |
-  | policy | `54 * n + 56` | 5 | 0.055 |
-  | recover | `136 * n + 138` | 53 | 0.058 |
+  | JSON | `1803 * n + 1805` | 68 | 0.007 |
+  | policy | `102 * n + 104` | 5 | 0.029 |
+  | recover | `343 * n + 345` | 53 | 0.023 |
 
-  The bound is 17 to 53 times the largest count. A bound with half the constants still holds on this corpus, so the
-  mutant divides them by 64 and must be exceeded by some parse of each grammar; this also fails a derivation that grows
+  The bound is 34 to 143 times the largest count. A bound with half the constants still holds on this corpus, so the
+  mutant divides them by 256 and must be exceeded by some parse of each grammar; this also fails a derivation that grows
   looser than that.
 - The lint package's test of missing-token insertion classifies the grammar above as Linear, checks that the units
   without insertion stay within the bound and that those with insertion grow by at least 15 times for four more levels
@@ -172,5 +196,5 @@ The measured soundness of the bound (below) stays as a test after the switch.
 - The bound is on the units of record 076 and of the [Cost](../../../spec/runtime/parsing.md#cost) section that adopts
   them. A backend that still charges the earlier per-operation units can report `Used` above it; the report is true of
   a backend once it has adopted them, and the measured-soundness test (Validation) is its check on generated Go.
-- The bound is loose: it adds every part of every rule, and takes `2K` for each rule.
+- The bound is loose: it adds every part of every rule, each at the largest multiplicity that the lemmas allow.
 - It holds only if the constants of the table hold. Until the proof confirms them it is a report.
