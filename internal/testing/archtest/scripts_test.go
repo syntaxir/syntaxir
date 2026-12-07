@@ -66,12 +66,15 @@ func scriptEnv(t *testing.T, state string) []string {
 	reapProcesses(t)
 	env := slices.DeleteFunc(inheritedEnv(), func(kv string) bool {
 		return strings.HasPrefix(kv, "SXIR_IN_TESTSLOT=") || strings.HasPrefix(kv, "TESTSLOT_N=") || strings.HasPrefix(kv, "TESTSLOT_STALL=") ||
-			strings.HasPrefix(kv, "SXIR_MEM") || strings.HasPrefix(kv, "GOFLAGS=") || strings.HasPrefix(kv, "GOMEMLIMIT=") ||
+			strings.HasPrefix(kv, "SXIR_MEM") || strings.HasPrefix(kv, "SXIR_CPU") || strings.HasPrefix(kv, "GOFLAGS=") || strings.HasPrefix(kv, "GOMEMLIMIT=") ||
 			strings.HasPrefix(kv, "BENCHLOCK_") || strings.HasPrefix(kv, "SXIR_BENCHLOCK=") || strings.HasPrefix(kv, "SXIR_POWER_")
 	})
 	env = append(env,
 		"SXIR_AGENT_STATE="+state, "BENCHLOCK_POLL=1",
 		"SXIR_MEM_CLASS=light", "SXIR_MEM_BUILD_DIR="+memDir(t),
+		// A fixed CPU budget: the share of the job that runs the tests (a queued go test gets a few threads)
+		// would leave too few threads for the jobs that a test runs side by side.
+		"SXIR_CPU_BUDGET=14",
 		// The power guard of benchlock.sh reads a machine on AC power with a full battery, whatever
 		// the power of the machine that runs the tests; the tests of the guard replace the probe.
 		// SXIR_POWER_CMD counts only with SXIR_POWER_TEST=1 beside it. Timed jobs start without the
