@@ -353,13 +353,11 @@ lemmas take as given for the backend:
 - **(W3) Copied text.** The work of making texts constant is $J$
   ([Cost](../runtime/parsing.md#cost)).
 
-(W1) and (W2) are the specification's; that the engine meets them is the
-conformance of its packages: `internal/runtime/state` applies the pending
-edits of an entry and refuses an entry that lags (`AdvanceEntry`), walks,
-indexes and probes the chains of the memo, moves reused values (`MoveTree`
-and the functions beside it) and resumes recorded runs (`ResumeRepeat`), and
-`internal/runtime/document` keeps the edit log, drops it at 65,536 edits and
-clears the reuse state of a parse that does not complete (`finishParse`). The
+(W1) and (W2) are the specification's; that the engine meets them is its
+conformance: it applies the pending edits of an entry and refuses an entry
+that lags, walks, indexes and probes the chains of the memo, moves reused
+values and resumes recorded runs, keeps the edit log, drops it at 65,536
+edits and clears the reuse state of a parse that does not complete. The
 proofs below cite the rules, not the code.
 
 ## Lemma 5 (Calls Evaluated Again)
@@ -602,8 +600,8 @@ $D \le c$. A parse that ends in a run-time error, an exhausted limit
 included, returns that error and no recovered errors
 ([Results](../runtime/parsing.md#results)), so $D = 0$. A cancelled parse is
 not named by that table; the engine returns only the error of the
-interruption, as it does for an exhausted limit (`parseWithCapture` in
-`internal/runtime/document`), so $D = 0$ there too, which the lemma takes as
+interruption, as it does for an exhausted limit, so $D = 0$ there too,
+which the lemma takes as
 a property of the engine. These cases hold with or without insertion.
 
 A parse that succeeds completes. By the theorem above, $P$ returns the recovered
