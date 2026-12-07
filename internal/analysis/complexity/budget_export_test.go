@@ -48,3 +48,21 @@ func SetBudgetStreamText(on bool) func() {
 	budgetStreamTextOn = on
 	return func() { budgetStreamTextOn = true }
 }
+
+// SetBudgetGrowthSteps sets whether the derived budget counts the steps of growths as Lemma 5
+// amortizes them (budgetGrowthStepsOn), and returns a function that restores the default. The off
+// setting is the mutant that counted two growths for each binding level, with a step for each rule
+// of the cycle and one more.
+func SetBudgetGrowthSteps(on bool) func() {
+	budgetGrowthStepsOn = on
+	return func() { budgetGrowthStepsOn = true }
+}
+
+// SetBudgetCommittingWord sets whether the derived budget counts the longest word by which a unit
+// is committing once for each growth of a leader (budgetCommittingWordOn), and returns a function
+// that restores the default. The off setting is the mutant that counted no growth activations
+// before the first positions of the word.
+func SetBudgetCommittingWord(on bool) func() {
+	budgetCommittingWordOn = on
+	return func() { budgetCommittingWordOn = true }
+}

@@ -38,6 +38,9 @@ func (k *classifier) excludedByWord(u, c []*cont) bool {
 			return false
 		}
 	}
+	for _, w := range words {
+		k.committingWord = max(k.committingWord, len(w.text))
+	}
 	return true
 }
 

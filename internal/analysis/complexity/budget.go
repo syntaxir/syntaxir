@@ -46,23 +46,42 @@ const (
 	// the variables that the rule reads, outside growths (Lemma 3: at most two in each lookahead
 	// state and three in all).
 	budgetMemoEvals = 3
-	// budgetGrowths is the growths of a leader at one position, binding level and combination,
-	// outside contexts of growths: one in each lookahead state, as a growth stores its result
-	// (Lemma 5).
-	budgetGrowths = 2
-	// budgetCover is the cover constant of a scanning source: the activations of one scanning
-	// source, for each evaluation of the body that holds it, number at most budgetCover for each
-	// position of the input (Lemmas 4 and 13: the spans of the iterations of a repetition overlap
-	// only at their ends, so each position lies in at most two of them). The derivation counts
-	// the iterations of a repetition, the activations of the operators of an Operators Rule and
-	// the units of the input that an action reads by it, each budgetCover times for each position
-	// and evaluation, and once more for each scanning source that encloses it. It is the constant
-	// of the cover of Lemmas 4, 5 and 13 that the proof is to make explicit.
-	budgetCover = 2
-	// budgetOperatorTries is the tries of an Operators Rule in one activation of its operators:
-	// the tries at one position, a try and at most two tries at its position inside it (Lemma 4,
-	// Tries at one position).
-	budgetOperatorTries = 3
+	// budgetLookaheadStates is the lookahead states in which a memoized rule or a leader is
+	// evaluated apart at one position: inside a lookahead and outside every one (Evaluations of
+	// Rules in spec/runtime/parsing.md).
+	budgetLookaheadStates = 2
+	// budgetGrowthFixedSteps is the steps of the outer growths of a leader for each position of
+	// the input, in one lookahead state, binding level and combination, apart from their
+	// successful growth activations: each key has at most two outer growths, one in each lookahead
+	// state, and a growth with a successful growth activations takes at most a + 2 steps, so the
+	// steps number at most 4(n + 1) plus the activations (Lemma 5, Steps of the growths of a cycle,
+	// part 1). The successful growth activations are counted as the activations of a scanning
+	// source at the call that starts the growth (budgetActivations, whose evaluations are the
+	// growths), and the longest committing word (committingWord) once more for each growth.
+	budgetGrowthFixedSteps = 2
+	// budgetSourceActivations and budgetSourceRestarts count the activations of a scanning source
+	// over the whole parse, all evaluations of the body that holds it together: at most
+	// budgetSourceActivations for each position of the input, the evaluations of the body for each
+	// key (budgetMemoEvals) in each of its two variants, plus budgetSourceRestarts for each
+	// evaluation of the source, plus the growth terms of Lemma 5 that growthSteps counts (Lemma 4,
+	// the cover of a scanning source). The derivation counts so the iterations of a repetition, the
+	// activations of the operators of an Operators Rule that succeed, the activations of the call
+	// that starts a growth and the units of the input that an operation on values reads. The count
+	// is conditional on step 1 of Open Steps; for a source in a rule that calls no rule and is not
+	// memoized at its calls the proof states no constant, and it leaves bounded scans out; the
+	// derivation takes the same count for both, unproved. The bound stays a report until the proof
+	// settles them.
+	budgetSourceActivations = 6
+	budgetSourceRestarts    = 1
+	// budgetOperatorTriesFixed and budgetOperatorTriesPerSuccess bound the tries of one
+	// evaluation of an Operators Rule expression that holds s activations of its operators that
+	// succeed: at most budgetOperatorTriesFixed + budgetOperatorTriesPerSuccess * s (Lemma 4,
+	// Evaluations of the parts of an Operators Rule: 12 + 39s). budgetOperatorLevelsFixed is the
+	// constant of its levels, at most 13 + 39s. The rounds (25 + 78s), the evaluations of the skip
+	// (38 + 117s) and of each part and action follow from the tries and the levels below.
+	budgetOperatorTriesFixed      = 12
+	budgetOperatorTriesPerSuccess = 39
+	budgetOperatorLevelsFixed     = 13
 	// budgetClassWidth is the position units a character, a class or `.` advances, at most (the
 	// widest UTF-8 encoding).
 	budgetClassWidth = 4
@@ -90,41 +109,75 @@ const (
 	budgetRunSuffixCopy = 1
 )
 
-// The evaluations of the parts of an Operators Rule in one evaluation of its body at one position
-// (Lemma 4, Operators Rules). The tries are budgetOperatorTries for each activation of the
-// operators, and the activations budgetCover for each position. Every level other than the top
-// level is the right operand of a try, so the levels are one more than the tries. A level evaluates
-// its head once: the `skip`, each prefix part and the operands up to the first that matches; and it
-// makes a round for each of its tries and a last round, each of which evaluates the `skip` and each
-// infix and postfix part. A try applies at most one operator, whose action is evaluated once; the
-// operand that a head matches evaluates the action of its line once.
-const (
-	budgetOperatorTriesPerPosition = budgetOperatorTries * budgetCover
-	// budgetOperatorHeads is the heads, one for each level: one more than the tries.
-	budgetOperatorHeads = 1 + budgetOperatorTriesPerPosition
+// The evaluations of the parts of an Operators Rule at one position, for m evaluations of its
+// body there, each as fixed + per * m (Lemma 4, Evaluations of the parts of an Operators Rule):
+// an evaluation with s activations of the operators that succeed makes 12 + 39s tries, and the
+// activations that succeed number at most budgetSourceActivations for each position over all
+// evaluations, as those of any scanning source; a nested activation lies in its own evaluation of
+// the body. A level evaluates its head once: the `skip`, each prefix part and the operands up to
+// the first that matches; and it makes a round for each of its tries and a last round, each of
+// which evaluates the `skip` and each infix and postfix part. A try applies at most one operator,
+// whose action is evaluated once; the operand that a head matches evaluates the action of its
+// line once.
+var (
+	budgetOperatorTries = budgetCount{budgetOperatorTriesPerSuccess * budgetSourceActivations, budgetOperatorTriesFixed}
+	// budgetOperatorHeads is the heads, one for each level.
+	budgetOperatorHeads = budgetCount{budgetOperatorTriesPerSuccess * budgetSourceActivations, budgetOperatorLevelsFixed}
 	// budgetOperatorRounds is the rounds: one for each try and a last round for each level.
-	budgetOperatorRounds = budgetOperatorTriesPerPosition + budgetOperatorHeads
+	budgetOperatorRounds = budgetCount{budgetOperatorTries.fixed + budgetOperatorHeads.fixed, budgetOperatorTries.per + budgetOperatorHeads.per}
 	// budgetOperatorSkips is the evaluations of the `skip`: one in each head and in each round.
-	budgetOperatorSkips = budgetOperatorHeads + budgetOperatorRounds
+	budgetOperatorSkips = budgetCount{budgetOperatorHeads.fixed + budgetOperatorRounds.fixed, budgetOperatorHeads.per + budgetOperatorRounds.per}
 )
+
+// budgetCount is a count at one position as fixed + per * m, for m evaluations of the body of a
+// rule, or of the node that holds what is counted, at that position: the scanning sources add a
+// count for each position that does not grow with the evaluations of their body (Lemma 4).
+type budgetCount struct{ fixed, per uint64 }
+
+// once is the count of one node evaluated once in each evaluation of the body.
+var once = budgetCount{0, 1}
+
+// times returns the count of c inside a node evaluated f times: c.fixed + c.per * m for each of
+// the f.fixed + f.per * e evaluations of that node.
+func (s *sat) times(c, f budgetCount) budgetCount {
+	return budgetCount{s.add(c.fixed, s.mul(c.per, f.fixed)), s.mul(c.per, f.per)}
+}
+
+// scale returns f units for each count of f.
+func (s *sat) scale(units uint64, f budgetCount) budgetCount {
+	return budgetCount{s.mul(units, f.fixed), s.mul(units, f.per)}
+}
+
+// plus returns a + b.
+func (s *sat) plus(a, b budgetCount) budgetCount {
+	return budgetCount{s.add(a.fixed, b.fixed), s.add(a.per, b.per)}
+}
+
+// at returns the count for e evaluations of the body.
+func (s *sat) at(c budgetCount, e uint64) uint64 { return s.add(c.fixed, s.mul(c.per, e)) }
+
+// budgetActivations is the count of the activations of a scanning source for each of its
+// evaluations: budgetSourceActivations for each position and budgetSourceRestarts for each
+// evaluation.
+var budgetActivations = budgetCount{budgetSourceActivations, budgetSourceRestarts}
 
 // lineEvals returns the evaluations of the line l of the Operators Rule o in one evaluation of its
 // body at one position, and those of the action of the line.
-func lineEvals(o *core.OperatorsRule, l *core.OpLine) (body, action uint64) {
+func lineEvals(o *core.OperatorsRule, l *core.OpLine) (body, action budgetCount) {
 	if !budgetOperatorActivationsOn {
-		return 1, 1
+		return once, once
 	}
 	if l == o.Skip {
-		return budgetOperatorSkips, 0
+		return budgetOperatorSkips, budgetCount{}
 	}
 	for _, op := range o.Ops {
 		if op.Line != l {
 			continue
 		}
 		if op.Kind == "prefix" {
-			return budgetOperatorHeads, budgetOperatorTriesPerPosition
+			return budgetOperatorHeads, budgetOperatorTries
 		}
-		return budgetOperatorRounds, budgetOperatorTriesPerPosition
+		return budgetOperatorRounds, budgetOperatorTries
 	}
 	return budgetOperatorHeads, budgetOperatorHeads
 }
@@ -139,7 +192,10 @@ func lineEvals(o *core.OperatorsRule, l *core.OpLine) (body, action uint64) {
 // budgetValuesOn counts the units of the values that actions build by their sizes
 // (budget_values.go), and off 1 for each evaluation of an action; budgetRunSitesOn counts the keys
 // and the suffix copies of the walks of run sites, and off nothing for them; budgetStreamTextOn
-// counts a text in a grammar with #stream by the length of its result, and off nothing.
+// counts a text in a grammar with #stream by the length of its result, and off nothing;
+// budgetGrowthStepsOn counts the steps of growths as Lemma 5 amortizes them, and off two growths
+// for each binding level with a step for each rule of the cycle and one more;
+// budgetCommittingWordOn counts the longest committing word once for each growth, and off nothing.
 var (
 	budgetOperatorActivationsOn = true
 	budgetVariantsOn            = true
@@ -147,6 +203,8 @@ var (
 	budgetValuesOn              = true
 	budgetRunSitesOn            = true
 	budgetStreamTextOn          = true
+	budgetGrowthStepsOn         = true
+	budgetCommittingWordOn      = true
 )
 
 // sat is arithmetic on counts that saturates at the largest count and records that it did: a count
@@ -170,13 +228,13 @@ func (s *sat) mul(a, b uint64) uint64 {
 }
 
 // budgetWalk calls visit for each node of the body n of a rule with its multiplicity f: the number
-// of times it is evaluated, at most, for one evaluation of the body at one position (Lemma 1
-// outside the scanning sources, and the cover of Lemma 4 inside them). The parts of a repetition
-// other than an option count budgetCover times those of the repetition, and the lines of an
-// Operators Rule as lineEvals gives. action is called for each action expression that the body
+// of times it is evaluated at one position, at most, as a count of the evaluations of the body
+// there (Lemma 1 outside the scanning sources, and the cover of Lemma 4 inside them). The parts of
+// a repetition other than an option count budgetActivations for each evaluation of the
+// repetition, and the lines of an Operators Rule as lineEvals gives. action is called for each action expression that the body
 // evaluates, of a predicate, a binding or a line, with its multiplicity and its place: the predicate
 // or binding, or the body of the line.
-func budgetWalk(s *sat, n core.Node, f uint64, visit func(core.Node, uint64), action func(core.ActionExpr, core.Node, uint64)) {
+func budgetWalk(s *sat, n core.Node, f budgetCount, visit func(core.Node, budgetCount), action func(core.ActionExpr, core.Node, budgetCount)) {
 	if n == nil {
 		return
 	}
@@ -185,15 +243,15 @@ func budgetWalk(s *sat, n core.Node, f uint64, visit func(core.Node, uint64), ac
 	case *core.OperatorsRule:
 		for _, l := range x.Lines() {
 			body, act := lineEvals(x, l)
-			budgetWalk(s, l.Body, s.mul(f, body), visit, action)
+			budgetWalk(s, l.Body, s.times(body, f), visit, action)
 			if l.Action != nil {
-				action(l.Action, l.Body, s.mul(f, act))
+				action(l.Action, l.Body, s.times(act, f))
 			}
 		}
 		return
 	case *core.Repeat:
 		if x.Max != 1 {
-			budgetWalk(s, x.Body, s.mul(f, budgetCover), visit, action)
+			budgetWalk(s, x.Body, s.times(budgetActivations, f), visit, action)
 			return
 		}
 	case *core.Pred:
@@ -223,44 +281,76 @@ func (k *classifier) deriveBudget(c *Complexity) *Budget {
 		}
 	}
 	// sites gives, for each callee and caller, the evaluations of the places in the body of the
-	// caller that call the callee, for one evaluation of the body at one position: N(s) of Lemma 10,
+	// caller that call the callee at one position, as a count of the evaluations of the body of the
+	// caller there: N(s) of Lemma 10,
 	// whose term A_Q are the activations of the caller's scanning sources that enclose the place.
 	// levels gives the binding levels at which each rule is called, the start rule at none.
-	sites := map[string]map[string]uint64{}
+	sites := map[string]map[string]budgetCount{}
 	levels := map[string]map[int]bool{k.start: {0: true}}
 	rules := k.facts.source.Module.Rules
 	for _, r := range rules {
 		if r == nil || !k.reach[r.Name] {
 			continue
 		}
-		budgetWalk(&s, r.Body, 1, func(n core.Node, f uint64) {
+		budgetWalk(&s, r.Body, once, func(n core.Node, f budgetCount) {
 			call, ok := n.(*core.Call)
 			if !ok {
 				return
 			}
 			callee := rules[call.Rule].Name
 			if sites[callee] == nil {
-				sites[callee] = map[string]uint64{}
+				sites[callee] = map[string]budgetCount{}
 			}
 			if !budgetCallerCoverOn {
-				f = 1
+				f = once
 			}
-			sites[callee][r.Name] = s.add(sites[callee][r.Name], f)
+			sites[callee][r.Name] = s.plus(sites[callee][r.Name], f)
 			if levels[callee] == nil {
 				levels[callee] = map[int]bool{}
 			}
 			levels[callee][call.Level] = true
-		}, func(core.ActionExpr, core.Node, uint64) {})
+		}, func(core.ActionExpr, core.Node, budgetCount) {})
+	}
+	// A cycle with more than one pair of a leader and a binding level nests growths inside the
+	// steps of others (Lemma 5, part 2), whose growths taken again and whose results that do not
+	// include the seed the proof counts by constants it does not state; the bound is then absent.
+	if budgetGrowthStepsOn {
+		pairs := map[int]int{}
+		for name, cyc := range k.an.Cycle {
+			if k.reach[name] && k.an.Cyclic[name] && k.an.Leaders[name] {
+				pairs[cyc] += max(len(levels[name]), 1)
+			}
+		}
+		for _, n := range pairs {
+			if n > 1 {
+				return nil
+			}
+		}
+	}
+	// growthSteps is the steps of the growths of a leader at one position (Lemma 5, part 1), for g
+	// growths there, at most one in each lookahead state, binding level and combination:
+	// budgetGrowthFixedSteps and the longest committing word for each growth, and the successful
+	// growth activations, counted as the activations of a scanning source evaluated once for each
+	// growth.
+	growthSteps := func(g uint64) uint64 {
+		perGrowth := uint64(budgetGrowthFixedSteps)
+		if budgetCommittingWordOn {
+			perGrowth = s.add(perGrowth, uint64(k.committingWord))
+		}
+		return s.add(s.mul(perGrowth, g), s.at(budgetActivations, g))
 	}
 	// evals is the number of evaluations of the body of a rule at one position, for each
 	// combination of the values of the variables. A rule that a parse without token insertion
 	// memoizes, which is the parse that the bound is of, is evaluated budgetMemoEvals times for
-	// each variant and binding level (Lemma 3). A rule of a left-recursion cycle is
-	// evaluated in the steps of the growths of its cycle: budgetGrowths growths for each binding
-	// level, with a step for each rule of the cycle and one more (Lemma 5). Any other rule is
-	// evaluated once for each evaluation of a place that calls it, and the start rule once more
-	// (Lemma 10). A cycle of calls between rules that are not memoized, which Lemma 10 excludes,
-	// leaves the bound absent.
+	// each variant and binding level (Lemma 3). The leader of a left-recursion cycle is evaluated
+	// once in each step of its growths: growthSteps for each position, lookahead state and binding
+	// level (Lemma 5, part 1). Any other rule, the other rules of a cycle included, which are not
+	// memoized, is evaluated once for each evaluation of a place that calls it, and the start rule
+	// once more (Lemma 10). For a rule of a cycle other than its leader, this sum over the places
+	// that call it bounds the evaluations of Lemma 5, part 3, once in each step of the leader for
+	// each chain of left calls from the body of the leader to the rule through rules other than
+	// leaders: each such chain is a path of places from the leader. A cycle of calls between rules
+	// that are not memoized, which Lemma 10 excludes, leaves the bound absent.
 	evals := map[string]uint64{}
 	unmemoizedCycle := false
 	var evalsOf func(name string, active map[string]bool) uint64
@@ -271,8 +361,10 @@ func (k *classifier) deriveBudget(c *Complexity) *Budget {
 		lv := uint64(max(len(levels[name]), 1))
 		var v uint64
 		switch {
-		case k.an.Cyclic[name]:
-			v = s.mul(s.mul(budgetGrowths, lv), s.add(1, cycleSize[k.an.Cycle[name]]))
+		case k.an.Cyclic[name] && !budgetGrowthStepsOn:
+			v = s.mul(s.mul(2, lv), s.add(1, cycleSize[k.an.Cycle[name]]))
+		case k.an.Leaders[name]:
+			v = growthSteps(s.mul(budgetLookaheadStates, lv))
 		case k.memoWithoutInsertion[name] && !budgetVariantsOn:
 			v = 2
 		case k.memoWithoutInsertion[name]:
@@ -286,7 +378,7 @@ func (k *classifier) deriveBudget(c *Complexity) *Budget {
 			}
 			active[name] = true
 			for caller, n := range sites[name] {
-				v = s.add(v, s.mul(n, evalsOf(caller, active)))
+				v = s.add(v, s.at(n, evalsOf(caller, active)))
 			}
 			delete(active, name)
 		}
@@ -302,7 +394,7 @@ func (k *classifier) deriveBudget(c *Complexity) *Budget {
 		}
 		events, ok := k.bodyEvents(&s, r, recovers)
 		bounded = bounded && ok
-		total = s.add(total, s.mul(evalsOf(r.Name, map[string]bool{}), events))
+		total = s.add(total, s.at(events, evalsOf(r.Name, map[string]bool{})))
 	}
 	per := s.mul(total, uint64(max(c.Combinations, 1)))
 	fixed := s.add(per, budgetEntry)
@@ -357,13 +449,13 @@ func (k *classifier) hasRecover() bool {
 // make (budget_values.go). With recovers, the entries of recovered errors that the calls and the
 // stores take count too (budgetRecoverList, budgetRecoverTake). It returns false when an action has
 // no bound.
-func (k *classifier) bodyEvents(s *sat, r *core.Rule, recovers bool) (uint64, bool) {
-	var total uint64
+func (k *classifier) bodyEvents(s *sat, r *core.Rule, recovers bool) (budgetCount, bool) {
+	var total budgetCount
 	bounded := true
-	addTimes := func(units, f uint64) { total = s.add(total, s.mul(units, f)) }
+	addTimes := func(units uint64, f budgetCount) { total = s.plus(total, s.scale(units, f)) }
 	rules := k.facts.source.Module.Rules
 	sites := k.compilerSites()
-	visit := func(n core.Node, f uint64) {
+	visit := func(n core.Node, f budgetCount) {
 		switch x := n.(type) {
 		case *core.Call:
 			name := rules[x.Rule].Name
@@ -389,16 +481,15 @@ func (k *classifier) bodyEvents(s *sat, r *core.Rule, recovers bool) (uint64, bo
 		case *core.ClassNode, *core.Any:
 			addTimes(budgetClassWidth+1, f)
 		case *core.Scan:
-			units := uint64(budgetClassWidth + 1)
 			if x.Max != 1 {
-				units = s.mul(units, budgetCover)
+				f = s.times(budgetActivations, f)
 			}
-			addTimes(units, f)
+			addTimes(budgetClassWidth+1, f)
 		case *core.ClassRun:
 			addTimes(s.mul(uint64(len(x.Classes)), budgetClassWidth+1), f)
 		case *core.Repeat:
 			if site := sites.Run[x]; site != 0 && budgetRunSitesOn {
-				iterations := s.mul(f, budgetCover)
+				iterations := s.times(budgetActivations, f)
 				// A walk counts its key once when it starts, or at each lookup when its element binds
 				// a variable of the key: at most once more for each iteration. The Linear class has no
 				// string variable, so a key counts 1 for each variable.
@@ -418,27 +509,27 @@ func (k *classifier) bodyEvents(s *sat, r *core.Rule, recovers bool) (uint64, bo
 			if recovers {
 				for _, l := range x.Lines() {
 					body, _ := lineEvals(x, l)
-					addTimes(budgetRecoverTake, s.mul(f, body))
+					addTimes(budgetRecoverTake, s.times(body, f))
 				}
 			}
 		}
 	}
-	action := func(t core.ActionExpr, place core.Node, f uint64) {
+	action := func(t core.ActionExpr, place core.Node, f budgetCount) {
 		units, ok := k.actionCost(t, r, place)
 		if !ok && budgetValuesOn {
 			bounded = false
 		}
 		if !budgetValuesOn {
-			units = 1
+			units = once
 		}
-		addTimes(units, f)
+		total = s.plus(total, s.times(units, f))
 	}
-	budgetWalk(s, r.Body, 1, visit, action)
+	budgetWalk(s, r.Body, once, visit, action)
 	if a := r.Finish.Action; r.Finish.Kind == core.FinishAction && a != nil {
-		action(a, r.Body, 1)
+		action(a, r.Body, once)
 	}
 	if recovers {
-		addTimes(budgetRecoverTake, 1)
+		addTimes(budgetRecoverTake, once)
 	}
 	return total, bounded
 }

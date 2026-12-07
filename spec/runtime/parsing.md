@@ -2709,7 +2709,10 @@ not applied: it never changes the default of `Compute` or any limit. A Linear
 grammar has no budget where the derivation cannot bound a count by constants of
 the grammar: an action that builds or reads a value whose size it cannot bound by
 the input that the action reads, a cycle of calls between rules that are not
-memoized, or a count that passes what a counter holds. No other class has a
+memoized, a left-recursion cycle with more than one pair of a leader and a
+binding level, or a count that passes what a counter holds. The constants of the
+derivation come from the [linear-cost proof](../proofs/linear-cost.md), which
+does not yet prove all of them, so the budget stays a report. No other class has a
 budget, because no constant of the grammar bounds its cost.
 
 | Class | Promise |
