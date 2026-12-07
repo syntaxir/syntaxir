@@ -18,14 +18,16 @@ import (
 //
 // A part that cannot fail after a source in it, whose right operand cannot fail
 // (operatorsNeverFail), ends before its right operand starts: its part does not match, before a
-// source in the part examined input, or its level refuses it. The other parts of the round, and
-// the operand items after the prefix parts of a head, start after the same evaluation of the
-// skip, so they examine again none of its input, whatever the skip scans; only what follows a
-// refusal can, which includes the rounds of an enclosing evaluation of the rule when the rule
-// nests through a call, since a carry does not pass out of a call (spec/proofs/linear-cost.md,
-// "Units that cannot fail"). It returns the continuations to check and whether the check is
-// needed at all: when neither the skip nor the part contains a scanning source, the unit examined
-// no source when it ends, and it is committing.
+// source in the part examined input; its level refuses it; or it matches and loses the selection.
+// The other parts of the round, and the operand items after the prefix parts of a head, start
+// after the same evaluation of the skip, so they examine again none of its input, whatever the
+// skip scans; what follows a refusal can, which includes the rounds of an enclosing evaluation of
+// the rule when the rule nests through a call, since a carry does not pass out of a call
+// (spec/proofs/linear-cost.md, "Units that cannot fail"), and so can the parts that win the
+// selection over a part that has a source of its own (spec/runtime/parsing.md, condition 2). It
+// returns the continuations to check and whether the check is needed at all: when neither the
+// skip nor the part contains a scanning source, the unit examined no source when it ends, and it
+// is committing.
 func (k *classifier) operatorFailure(u *unit, conts []contSpec) (checked []contSpec, needed bool) {
 	p := u.op
 	pr := k.operatorsBody(u.rule)
@@ -41,17 +43,61 @@ func (k *classifier) operatorFailure(u *unit, conts []contSpec) (checked []contS
 	case !skipSource && !k.containsSource(p.Line.Body):
 		return nil, false
 	}
+	// A part with a source of its own can match and still be abandoned: another part that matches
+	// longer, or as long and declared first, wins the selection (spec/language/operators-rule.md,
+	// "Operator selection"), and a prefix or postfix part that matches nothing is no candidate. The
+	// round then goes on with the part that wins, after its match, or after a prefix part that
+	// matches nothing and no other prefix part, with the operand items. The match of the abandoned
+	// part is no longer than that of the winner, and a part that cannot fail after a source examines
+	// beyond its own match no more than a constant unless it overruns (overruns): only then can the
+	// parts of the round and the operand items examine again what its sources examined, so only then
+	// are they continuations of the unit. The skip alone does not make them so: it is evaluated
+	// once for the round, before every part.
+	lost := nfOn.selectionLoss && k.containsSource(p.Line.Body) && (!nfOn.overrunGate || k.overruns(p.Line.Body))
+	empty := p.Kind != ast.Infix && k.nullableOf(p.Line.Body)
 	for _, cs := range conts {
-		if cs.refused {
+		switch {
+		case cs.refused,
+			lost && cs.sibling,
+			lost && !cs.sibling && empty && p.Kind == ast.Prefix:
 			checked = append(checked, cs)
 		}
 	}
 	return checked, true
 }
 
+// overruns reports whether n, in itself or in a rule that it calls, can examine input through a
+// scanning source beyond the end of its match by more than a constant, when it cannot fail after a
+// source: a positive lookahead that contains a source, which matches nothing, and a repetition or
+// an option whose expression can fail after a source, whose last try is undone. Everything else
+// that n evaluates either fails before its sources examined input, ends its match where its
+// sources stopped, or fails n after a source (failsAfterSource).
+func (k *classifier) overruns(n core.Node) bool {
+	found := false
+	check := func(x core.Node) {
+		switch y := x.(type) {
+		case *core.Look:
+			found = found || !y.Neg && k.containsSource(y.Body)
+		case *core.Repeat:
+			found = found || k.failsAfterSource(y.Body)
+		case *core.Opt:
+			found = found || k.failsAfterSource(y.Body)
+		}
+	}
+	walkNodes(n, func(x core.Node) {
+		check(x)
+		if name, ok := k.calledRule(x); ok {
+			for r := range k.reachable(name) {
+				walkNodes(k.ruleBody(r), check)
+			}
+		}
+	})
+	return found
+}
+
 // neverFailSwitches are the conditions of the proof that an Operators Rule cannot fail, and the
-// gate of the skip in operatorFailure and its precision, each on by default. The variable is a test hook: each off
-// setting is a classifier that proves an Operators Rule not to fail, or a unit not to need a
+// gates of the skip and of the selection in operatorFailure and their precision, each on by
+// default. The variable is a test hook: each off setting is a classifier that proves an Operators Rule not to fail, or a unit not to need a
 // check, on a wrong ground, and classifies as Linear a grammar that costs more
 // (TestOperatorsNeverFailMutants, with one control for each).
 //   - selfOperand off counts an operand that calls the rule as one that always succeeds.
@@ -65,10 +111,18 @@ func (k *classifier) operatorFailure(u *unit, conts []contSpec) (checked []contS
 //   - skipFree off requires the part not to fail also after a source in the skip, as if the other
 //     parts of the round evaluated the skip again: a loss of precision, pinned by a grammar that
 //     stays Linear only with it.
-var nfOn = neverFailSwitches{selfOperand: true, cutAfter: true, looseCut: true, emptyCut: true, skipGate: true, postfixFree: true, skipFree: true}
+//   - selectionLoss off checks a part with a source of its own only against what follows a
+//     refusal, as if a part that matches were never abandoned, which classifies quadratic grammars
+//     such as e = #operators { operand ""; level { postfix "a" &("b" [a-z]*); postfix "ab" } }
+//     Linear.
+//   - overrunGate off checks such a part against the other parts also when it cannot examine input
+//     beyond its own match by more than a constant: a loss of precision, pinned by grammars that
+//     stay Linear only with it.
+var nfOn = neverFailSwitches{selfOperand: true, cutAfter: true, looseCut: true, emptyCut: true, skipGate: true, postfixFree: true, skipFree: true, selectionLoss: true, overrunGate: true}
 
 type neverFailSwitches struct {
 	selfOperand, cutAfter, looseCut, emptyCut, skipGate, postfixFree, skipFree bool
+	selectionLoss, overrunGate                                                 bool
 }
 
 // operatorsNeverFail reports a proof that the Operators Rule of rule, evaluated at any position
