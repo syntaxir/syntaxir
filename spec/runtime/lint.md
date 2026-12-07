@@ -55,12 +55,13 @@ linter, identified by a name.
   `witness: file:line:col: message` or `reason: file:line:col: message`, and a
   line `... and N more` for those not shown. The line after
   the class of a `linear` class is `budget: at most c * n + k compute units for
-  an input of n position units`, with the derived constants. With `-f json` the document has a
+  an input of n position units`, with the derived constants, unless the grammar
+  has no budget. With `-f json` the document has a
   member `classification` with `class`, `degree` (for a polynomial class),
   `witnessedDegree` (the witnessed degree of a class unknown, when it has
   polynomial causes),
   `combinations` (the bound N on K of a class `linear`, when it is greater
-  than 1), `budget` (for the class `linear` only: `perUnit` and `fixed`, the
+  than 1), `budget` (for the class `linear` only, when it has a budget: `perUnit` and `fixed`, the
   constants of the [budget](parsing.md#classification) `perUnit * n + fixed`), and
   every witness and reason in `witnesses` and `reasons`, each with `line`,
   `col`, `rule` and `message`.
