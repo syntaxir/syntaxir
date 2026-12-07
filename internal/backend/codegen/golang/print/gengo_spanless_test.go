@@ -3,12 +3,12 @@ package print_test
 import (
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
+	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 )
 
@@ -151,7 +151,7 @@ func TestSpanlessValues(t *testing.T) {
 		inputs := fmt.Sprintf("%#v", c.inputs)
 		write(fmt.Sprintf("c%d/cmp_test.go", i), strings.NewReplacer("INPUTS", inputs, "CASE", fmt.Sprint(i)).Replace(spanlessTest))
 	}
-	cmd := exec.Command("go", "test", "./...")
+	cmd := childexec.Command("go", "test", "./...")
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "GOTOOLCHAIN=local", codegentest.GoFlagsEnv)
 	if out, err := cmd.CombinedOutput(); err != nil {
