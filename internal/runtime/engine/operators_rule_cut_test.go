@@ -24,10 +24,10 @@ func TestOperatorsRulePrefixPartCuts(t *testing.T) {
 					for _, unit := range []sxirinput.PositionUnit{sxirinput.CodePoints, sxirinput.Bytes} {
 						n, err := prog.ParseWith("main", c.Input, ParseOptions{Expectations: true, Backend: backend, Unit: unit})
 						if c.Kind == "" {
-							if n != nil || err == nil || !strings.Contains(err.Error(), "syntax error") {
+							if n.IsValid() || err == nil || !strings.Contains(err.Error(), "syntax error") {
 								t.Fatalf("%v/%v: expected syntax failure, got %v, %v", backend, unit, n, err)
 							}
-						} else if n == nil || n.Type() != c.Kind {
+						} else if !n.IsValid() || n.Type() != c.Kind {
 							t.Fatalf("%v/%v: got %v, %v; want %s", backend, unit, n, err, c.Kind)
 						} else if c.Kind == valueimpl.TypeError {
 							var recovered value.SyntaxErrors
@@ -37,7 +37,7 @@ func TestOperatorsRulePrefixPartCuts(t *testing.T) {
 						} else if err != nil {
 							t.Fatalf("%v/%v: unexpected error: %v", backend, unit, err)
 						}
-						if n != nil && n.Type() == "Prefix" {
+						if n.IsValid() && n.Type() == "Prefix" {
 							if tag := fmt.Sprint(n.Field("Tag")); tag != "1" {
 								t.Fatalf("%v/%v: selected wrong prefix: tag %s", backend, unit, tag)
 							}
@@ -56,8 +56,8 @@ func TestOperatorsRulePrefixPartCuts(t *testing.T) {
 							case "i":
 								wantOp = "a"
 							}
-							op, ok := n.Field("Op").(*value.Node)
-							if !ok || leafText(op) != wantOp {
+							op := n.Field("Op")
+							if !op.IsValid() || leafText(op) != wantOp {
 								t.Fatalf("%v/%v: wrong operator capture: %v; want %q", backend, unit, op, wantOp)
 							}
 						}
@@ -99,16 +99,16 @@ func BenchmarkOperatorsRulePrefixPartCut(b *testing.B) {
 
 // leafText returns the text of the strings in the value of n, in order: the text an operator
 // matched when its line is a sequence.
-func leafText(n *value.Node) string {
-	if n == nil {
+func leafText(n value.Node) string {
+	if !n.IsValid() {
 		return ""
 	}
-	if nodes.ShapeOf(n) == valueimpl.ShapeString {
-		return nodes.D(n).Text
+	if nodes.ShapeOf(nodes.Stored(n)) == valueimpl.ShapeString {
+		return nodes.D(nodes.Stored(n)).Text
 	}
 	var b strings.Builder
-	for _, c := range nodes.D(n).All() {
-		b.WriteString(leafText(c))
+	for _, c := range nodes.D(nodes.Stored(n)).All() {
+		b.WriteString(leafText(value.NodeOf(c)))
 	}
 	return b.String()
 }

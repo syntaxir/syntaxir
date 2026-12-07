@@ -133,9 +133,9 @@ func TestDefaultValueCorpus(t *testing.T) {
 	}
 }
 
-func render(n *value.Node, err error) string {
+func render(n value.Node, err error) string {
 	s := ""
-	if n != nil {
+	if n.IsValid() {
 		s = n.String()
 	}
 	if err != nil {

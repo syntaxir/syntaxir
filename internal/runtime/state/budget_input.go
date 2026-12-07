@@ -3,7 +3,6 @@ package state
 import (
 	"syntaxir.dev/sxir/internal/runtime/nodes"
 	"syntaxir.dev/sxir/pkg/runtime/input"
-	"syntaxir.dev/sxir/pkg/runtime/value"
 	"syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
@@ -85,7 +84,7 @@ func (p *Parser) RangeText(start, end int) string {
 // HeldText is node.heldText: the text that the terminal node n holds, and whether it holds one. In a
 // stream, the text that text takes from a string node is the event that RangeText counts, of the
 // width of the node's range; an error node, whose text is the input of its range, counts there.
-func (p *Parser) HeldText(n *value.Node) (string, bool) {
+func (p *Parser) HeldText(n *valueimpl.Node) (string, bool) {
 	d := nodes.D(n)
 	if d.Terminal && p.Stream && nodes.ShapeOf(n) != valueimpl.ShapeError {
 		p.countUnits(int(d.End - d.Start))

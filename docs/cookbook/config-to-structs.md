@@ -66,35 +66,35 @@ type Config struct {
 }
 
 // text returns the text of a Key, Int, Str or Bool node.
-func text(v *value.Node) string { return v.Text() }
+func text(v value.Node) string { return v.Text() }
 
-func asString(v *value.Node) (string, error) {
+func asString(v value.Node) (string, error) {
 	if v.Type() != "Str" {
 		return "", fmt.Errorf("want a string, got %s", strings.ToLower(v.Type()))
 	}
 	return strconv.Unquote(text(v))
 }
 
-func asInt(v *value.Node) (int, error) {
+func asInt(v value.Node) (int, error) {
 	if v.Type() != "Int" {
 		return 0, fmt.Errorf("want an integer, got %s", strings.ToLower(v.Type()))
 	}
 	return strconv.Atoi(text(v))
 }
 
-func asBool(v *value.Node) (bool, error) {
+func asBool(v value.Node) (bool, error) {
 	if v.Type() != "Bool" {
 		return false, fmt.Errorf("want true or false, got %s", strings.ToLower(v.Type()))
 	}
 	return text(v) == "true", nil
 }
 
-func asStrings(v *value.Node) ([]string, error) {
+func asStrings(v value.Node) ([]string, error) {
 	if v.Type() != "Array" {
 		return nil, fmt.Errorf("want an array, got %s", strings.ToLower(v.Type()))
 	}
 	var out []string
-	for _, item := range v.Field("Items").(*value.Node).Elems() {
+	for _, item := range v.Field("Items").Elems() {
 		s, err := asString(item)
 		if err != nil {
 			return nil, err
@@ -112,9 +112,9 @@ func Load(p runtime.Parser, src string) (Config, error) {
 	if err != nil {
 		return c, err
 	}
-	for _, e := range tree.Field("Entries").(*value.Node).Elems() {
-		key := text(e.Field("Key").(*value.Node))
-		v := e.Field("Value").(*value.Node)
+	for _, e := range tree.Field("Entries").Elems() {
+		key := text(e.Field("Key"))
+		v := e.Field("Value")
 		switch key {
 		case "name":
 			c.Name, err = asString(v)

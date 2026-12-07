@@ -43,7 +43,7 @@ rule item = "ab" @error(message="record") #recover(skip=[^a]+)`, "main")
 					seen = append(seen, e)
 					return nil
 				}))
-				err := p.ParseStream(strings.NewReader(input), func(*value.Node) error {
+				err := p.ParseStream(strings.NewReader(input), func(value.Node) error {
 					events = append(events, "element")
 					return nil
 				}, opts...)
@@ -128,7 +128,7 @@ rule item = "ab" #recover(skip="!")`, "main")
 	stop := errors.New("stop")
 	for _, backend := range []engine.Backend{engine.Closure, engine.Bytecode, engine.BytecodeIterative} {
 		elements := 0
-		err := p.ParseStream(strings.NewReader("!ab"), func(*value.Node) error {
+		err := p.ParseStream(strings.NewReader("!ab"), func(value.Node) error {
 			elements++
 			return nil
 		}, engine.WithBackend(backend), engine.WithDiagnosticLimit(1), engine.WithDiagnosticCallback(func(*value.SyntaxError) error {

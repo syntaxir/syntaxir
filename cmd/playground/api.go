@@ -441,15 +441,15 @@ func runParse(req parseRequest) parseResult {
 	// The input matched if the parse succeeded, possibly after recovering from errors. A start rule
 	// that produces no value (a discarded match) returns a nil node and no error.
 	res.Matched = !isFailure(err)
-	if node != nil {
+	if node.IsValid() {
 		res.Nodes, res.Depth = measureTree(node)
 	}
-	if node != nil && res.Depth > maxTreeDepth {
+	if node.IsValid() && res.Depth > maxTreeDepth {
 		// Encoding the tree recurses once per level, and so does the page that shows it.
 		res.Error = fmt.Sprintf("the tree is nested %d levels deep, more than the %d levels the playground can show", res.Depth, maxTreeDepth)
-		node = nil
+		node = value.Node{}
 	}
-	if node != nil {
+	if node.IsValid() {
 		// Encode exactly like sxir parse: an indented json.Encoder, without the final newline.
 		var b bytes.Buffer
 		enc := json.NewEncoder(&b)
@@ -506,9 +506,9 @@ func convertError(e *value.SyntaxError) syntaxError {
 
 // measureTree returns the number of nodes of the tree n and how deeply they are nested (1 for a
 // single node). It does not recurse, so that it works on trees of any depth.
-func measureTree(n *value.Node) (count, depth int) {
+func measureTree(n value.Node) (count, depth int) {
 	type item struct {
-		n     *value.Node
+		n     value.Node
 		depth int
 	}
 	stack := []item{{n, 1}}
@@ -518,12 +518,13 @@ func measureTree(n *value.Node) (count, depth int) {
 		count++
 		depth = max(depth, it.depth)
 		for _, c := range it.n.Elems() {
-			if c != nil {
+			if c.IsValid() {
 				stack = append(stack, item{c, it.depth + 1})
 			}
 		}
-		for _, v := range it.n.Fields() {
-			if c, ok := v.(*value.Node); ok && c != nil {
+		for _, c := range it.n.Fields() {
+			// A scalar in a field is part of its node, not a node of the tree.
+			if c.IsValid() && c.Kind() != value.KindValue {
 				stack = append(stack, item{c, it.depth + 1})
 			}
 		}

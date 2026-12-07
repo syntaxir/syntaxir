@@ -16,7 +16,7 @@ func Reference(p *Parser) runtime.Parser { return reference{p.OnBackend(Closure)
 // reference is a runtime.Parser that runs p.
 type reference struct{ p *Parser }
 
-func (r reference) Parse(input string, opts ...runtime.ParseOption) (*value.Node, error) {
+func (r reference) Parse(input string, opts ...runtime.ParseOption) (value.Node, error) {
 	return r.p.Parse(input, Use(opts...))
 }
 
@@ -24,7 +24,7 @@ func (r reference) Recognize(input string, opts ...runtime.ParseOption) error {
 	return r.p.Recognize(input, Use(opts...))
 }
 
-func (r reference) ParseReader(rd io.Reader, opts ...runtime.ParseOption) (*value.Node, error) {
+func (r reference) ParseReader(rd io.Reader, opts ...runtime.ParseOption) (value.Node, error) {
 	return r.p.ParseReader(rd, Use(opts...))
 }
 
@@ -32,7 +32,7 @@ func (r reference) RecognizeReader(rd io.Reader, opts ...runtime.ParseOption) er
 	return r.p.RecognizeReader(rd, Use(opts...))
 }
 
-func (r reference) ParseReaderAt(rd io.ReaderAt, size int64, opts ...runtime.ParseOption) (*value.Node, error) {
+func (r reference) ParseReaderAt(rd io.ReaderAt, size int64, opts ...runtime.ParseOption) (value.Node, error) {
 	return r.p.ParseReaderAt(rd, size, Use(opts...))
 }
 
@@ -40,7 +40,7 @@ func (r reference) RecognizeReaderAt(rd io.ReaderAt, size int64, opts ...runtime
 	return r.p.RecognizeReaderAt(rd, size, Use(opts...))
 }
 
-func (r reference) ParseStream(rd io.Reader, emit func(*value.Node) error, opts ...runtime.ParseOption) error {
+func (r reference) ParseStream(rd io.Reader, emit func(value.Node) error, opts ...runtime.ParseOption) error {
 	return r.p.ParseStream(rd, emit, Use(opts...))
 }
 
@@ -65,6 +65,6 @@ func (d referenceDocument) Edit(start, end int, text string) error { return d.d.
 func (d referenceDocument) Stats() runtime.ParseStats              { return d.d.Stats() }
 func (d referenceDocument) CacheStats() runtime.CacheStats         { return d.d.CacheStats() }
 func (d referenceDocument) ResetHistory()                          { d.d.ResetHistory() }
-func (d referenceDocument) Parse(opts ...runtime.ParseOption) (*value.Node, error) {
+func (d referenceDocument) Parse(opts ...runtime.ParseOption) (value.Node, error) {
 	return d.d.Parse(Use(opts...))
 }

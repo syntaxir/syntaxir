@@ -11,19 +11,21 @@ import (
 	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/internal/runtime/vm"
 	"syntaxir.dev/sxir/pkg/runtime/value"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // Parse parses the whole input with the rule start.
 // It also returns a *SyntaxError if only part of the input matched.
 // If errors were recovered with #recover, it returns SyntaxErrors along with the resulting node.
 // If the whole input still did not match after recovery, it returns only the last error.
-func (prog *Program) Parse(start, input string) (*value.Node, error) {
+func (prog *Program) Parse(start, input string) (value.Node, error) {
 	return prog.ParseWith(start, input, ParseOptions{})
 }
 
 // ParseWith parses with options such as the position unit.
-func (prog *Program) ParseWith(start, input string, o ParseOptions) (*value.Node, error) {
-	return prog.parseSource(start, textSource(input), nil, o)
+func (prog *Program) ParseWith(start, input string, o ParseOptions) (value.Node, error) {
+	n, err := prog.parseSource(start, textSource(input), nil, o)
+	return value.NodeOf(n), err
 }
 
 // recognizable reports an error when prog cannot recognize: without the grammar, only the module
@@ -313,7 +315,7 @@ func recoverParse(x any, b Backend, err *error) {
 }
 
 // Run parses the whole input of p with the start rule start.
-func (prog *Program) Run(p *state.Parser, b Backend, start string) (n *value.Node, err error) {
+func (prog *Program) Run(p *state.Parser, b Backend, start string) (n *valueimpl.Node, err error) {
 	p.Aborted = false
 	r, err := prog.rule(b, start, state.FamilyOf(p), p.Control)
 	if err != nil {
@@ -383,12 +385,12 @@ func (prog *Program) Rules() []string {
 // soon as it matches. Passed elements are not retained and the input before them is discarded,
 // so the whole input never has to be held in memory.
 // If emit returns an error, the parse is aborted and that error is returned.
-func (prog *Program) ParseStream(start string, r io.Reader, emit func(*value.Node) error) error {
+func (prog *Program) ParseStream(start string, r io.Reader, emit func(value.Node) error) error {
 	return prog.ParseStreamWith(start, r, emit, ParseOptions{})
 }
 
 // ParseStreamWith parses a stream with options such as the position unit.
-func (prog *Program) ParseStreamWith(start string, r io.Reader, emit func(*value.Node) error, o ParseOptions) (err error) {
+func (prog *Program) ParseStreamWith(start string, r io.Reader, emit func(value.Node) error, o ParseOptions) (err error) {
 	reportCompute(o, nil)
 	// Admission invokes caller-owned Context methods before execution recovery.
 	// Preserve their panic values rather than classifying them as VM faults.
@@ -432,16 +434,19 @@ func (prog *Program) ParseStreamWith(start string, r io.Reader, emit func(*value
 	control.Check()
 	p.MaxDepth, _ = state.DepthLimit(o, o.Backend) // admitParse rejected an invalid limit
 	p.Expectations = o.Expectations
-	p.Emit, p.StreamID = emit, rule.ID
+	if emit != nil {
+		p.Emit = func(n *valueimpl.Node) error { return emit(value.NodeOf(n)) }
+	}
+	p.StreamID = rule.ID
 	p.Diagnostic = o.DiagnosticCallback
 	p.DiagnosticTail.Limit = o.DiagnosticLimit
 	if (p.Diagnostic != nil || o.DiagnosticLimit > 0) && p.Emit == nil {
 		// A diagnostic-only stream still needs element commit boundaries.
-		p.Emit = func(*value.Node) error { return nil }
+		p.Emit = func(*valueimpl.Node) error { return nil }
 	}
 	if p.Missing != nil && o.Tune.MissingMut == state.MissingLimitPerElement {
 		emit := p.Emit
-		p.Emit = func(n *value.Node) error {
+		p.Emit = func(n *valueimpl.Node) error {
 			p.Missing.Attempts = 0
 			return emit(n)
 		}

@@ -2,7 +2,6 @@ package state
 
 import (
 	"syntaxir.dev/sxir/internal/runtime/nodes"
-	"syntaxir.dev/sxir/pkg/runtime/value"
 	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
@@ -33,14 +32,14 @@ const (
 func (p *Parser) PruneSkipRecords(pos int) { p.pruneSkipRecords(pos) }
 
 // recVals are the elements of a record: the nodes of the engine's values.
-type recVals = valSuffix[*value.Node]
+type recVals = valSuffix[*valueimpl.Node]
 
 // valBytes returns the bytes of the buffer of the elements of r unless seen has it, and adds it to
 // seen (recountSkipBytes).
 func (r *skipRecord) valBytes(seen map[any]struct{}) uint64 { return r.vals.bufBytes(seen) }
 
 // skipVals are the elements of a walk: the nodes of the engine's values.
-type skipVals = walkVals[*value.Node]
+type skipVals = walkVals[*valueimpl.Node]
 
 // valBegin resets the elements of the walk that begins.
 func (w *skipWalk) valBegin() {
@@ -60,7 +59,7 @@ func (w *skipWalk) valPlace(p *Parser, hit bool) {
 // valLink sets the elements of the record r of the visit at vi elements: the placed list from there on.
 func (w *skipWalk) valLink(r *skipRecord, vi int) {
 	if i := w.vals.lo + vi; w.vals.placed && i < len(w.vals.buf.a) {
-		r.vals = valSuffix[*value.Node]{w.vals.buf, i} // (an empty suffix keeps nothing alive)
+		r.vals = valSuffix[*valueimpl.Node]{w.vals.buf, i} // (an empty suffix keeps nothing alive)
 	}
 }
 
@@ -172,7 +171,7 @@ func (p *Parser) SkipBeginList(site int, keyEnv bool) { p.skipBegin(site, true, 
 
 // SkipValue adds the value of the iteration that matched. Nodes in records are shared by the lists
 // that reuse them, so a node that the rule that made it may still change is final from here.
-func (p *Parser) SkipValue(v *value.Node) {
+func (p *Parser) SkipValue(v *valueimpl.Node) {
 	w := p.walk()
 	if v != nil {
 		nodes.D(v).Fresh = false
@@ -183,7 +182,7 @@ func (p *Parser) SkipValue(v *value.Node) {
 // SkipEndList ends a walk begun with SkipBeginList as SkipEnd does, and returns the list node of the
 // values of its iterations for the range from start to the current position (SkipKids), or nil if
 // build is false, dropping the gathered values uncharged.
-func (p *Parser) SkipEndList(start int, build bool) *value.Node {
+func (p *Parser) SkipEndList(start int, build bool) *valueimpl.Node {
 	if build {
 		kids := p.SkipKids()
 		nd := nodes.Data{Kind: valueimpl.ListKind, Start: int32(start), End: int32(p.Pos), Fresh: true}
@@ -204,7 +203,7 @@ func (p *Parser) SkipEndDrop() { p.SkipEndList(0, false) }
 // gathers, takes off, copies into records and drops are not an item of the cost
 // (spec/runtime/parsing.md#cost); each is moved a constant number of times for the iteration that
 // gathered it or the record that holds it.
-func (p *Parser) SkipKids() []*value.Node {
+func (p *Parser) SkipKids() []*valueimpl.Node {
 	p.skipEnd()
 	w := p.walk()
 	kids := endVals(p, &w.vals, p.Nodes)

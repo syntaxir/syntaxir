@@ -13,14 +13,15 @@ import (
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
 	"syntaxir.dev/sxir/pkg/runtime/value"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 func TestParseStream(t *testing.T) {
 	t.Parallel()
 	prog := mustCompile(t, codegentest.Records)
 	var got []string
-	err := prog.ParseStream("main", strings.NewReader("#records\na=1\nbc=22\n"), func(n *value.Node) error {
-		got = append(got, fmt.Sprintf("%s [%d,%d)", n, nodes.D(n).Start, nodes.D(n).End))
+	err := prog.ParseStream("main", strings.NewReader("#records\na=1\nbc=22\n"), func(n value.Node) error {
+		got = append(got, fmt.Sprintf("%s [%d,%d)", n, nodes.D(nodes.Stored(n)).Start, nodes.D(nodes.Stored(n)).End))
 		return nil
 	})
 	if err != nil {
@@ -59,8 +60,8 @@ func TestParseStreamIsIncremental(t *testing.T) {
 	emitted := make(chan string, 2)
 	done := make(chan error)
 	go func() {
-		done <- prog.ParseStream("main", pr, func(n *value.Node) error {
-			emitted <- nodes.D(n.Field("k").(*value.Node)).Text
+		done <- prog.ParseStream("main", pr, func(n value.Node) error {
+			emitted <- nodes.D(nodes.Stored(n.Field("k"))).Text
 			return nil
 		})
 	}()
@@ -88,7 +89,7 @@ func TestParseStreamErrorPosition(t *testing.T) {
 	}
 	b.WriteString("abc=x\n")
 	count := 0
-	err := prog.ParseStream("main", strings.NewReader(b.String()), func(*value.Node) error {
+	err := prog.ParseStream("main", strings.NewReader(b.String()), func(value.Node) error {
 		count++
 		return nil
 	})
@@ -106,7 +107,7 @@ func TestParseStreamEmitError(t *testing.T) {
 	prog := mustCompile(t, codegentest.Records)
 	stop := errors.New("stop")
 	count := 0
-	err := prog.ParseStream("main", strings.NewReader("#records\na=1\nb=2\n"), func(*value.Node) error {
+	err := prog.ParseStream("main", strings.NewReader("#records\na=1\nb=2\n"), func(value.Node) error {
 		count++
 		return stop
 	})
@@ -123,7 +124,7 @@ func TestParseStreamDiscardsInput(t *testing.T) {
 	r := &lineReader{header: "#records\n", line: "key=42\n", n: 100000}
 	maxBuf := 0
 	p := state.NewStreamParser(&prog.sharedProgram, r, sxirinput.CodePoints)
-	p.Emit = func(*value.Node) error {
+	p.Emit = func(*valueimpl.Node) error {
 		maxBuf = max(maxBuf, len(p.In))
 		return nil
 	}
@@ -176,7 +177,7 @@ rule val = [0-9]+ #atomic`,
 			const n = 60000
 			var at [2]uint64
 			count := 0
-			err := prog.ParseStreamWith("main", &lineReader{header: header, line: "key=42\n", n: n}, func(*value.Node) error {
+			err := prog.ParseStreamWith("main", &lineReader{header: header, line: "key=42\n", n: n}, func(value.Node) error {
 				count++
 				if count == n/3 || count == n {
 					var ms runtime.MemStats
@@ -207,7 +208,7 @@ func TestParseStreamStartActionNotEvaluated(t *testing.T) {
 	backends := []Backend{Closure, Bytecode, BytecodeIterative}
 	// The reference build counts no units and refuses a report, so there the units are 0 and the
 	// other checks run alone.
-	units := func(prog *Program, in string, emit func(*value.Node) error, b Backend) (uint64, error) {
+	units := func(prog *Program, in string, emit func(value.Node) error, b Backend) (uint64, error) {
 		var u uint64
 		o := ParseOptions{Backend: b}
 		if state.BudgetControlsEnabled {
@@ -216,7 +217,7 @@ func TestParseStreamStartActionNotEvaluated(t *testing.T) {
 		err := prog.ParseStreamWith("main", strings.NewReader(in), emit, o)
 		return u, err
 	}
-	count := func(n *int) func(*value.Node) error { return func(*value.Node) error { *n++; return nil } }
+	count := func(n *int) func(value.Node) error { return func(value.Node) error { *n++; return nil } }
 	// The action takes a text and a length, whose units an evaluation would count.
 	acted := mustCompile(t, `type T = { H string; N int }
 rule main = h:("a" "b") rs:r* #stream "!" => T{H: text($h), N: len($rs)}
@@ -225,7 +226,7 @@ rule r = "x" "y"`)
 rule r = "x" "y"`)
 	for _, in := range []string{"ab" + strings.Repeat("xy", 5000) + "!", "abxy!", "ab!"} {
 		for _, b := range backends {
-			for _, emit := range []func(*value.Node) error{nil, func(*value.Node) error { return nil }} {
+			for _, emit := range []func(value.Node) error{nil, func(value.Node) error { return nil }} {
 				got, err := units(acted, in, emit, b)
 				want, werr := units(plain, in, emit, b)
 				if err != nil || werr != nil || got != want {
@@ -298,7 +299,7 @@ func TestStreamCompileErrors(t *testing.T) {
 		})
 	}
 	prog := mustCompile(t, `rule main = "a"*`)
-	if err := prog.ParseStream("main", strings.NewReader("a"), func(*value.Node) error { return nil }); err == nil || err.Error() != "rule main has no #stream repetition" {
+	if err := prog.ParseStream("main", strings.NewReader("a"), func(value.Node) error { return nil }); err == nil || err.Error() != "rule main has no #stream repetition" {
 		t.Errorf("got %v", err)
 	}
 }
@@ -357,12 +358,12 @@ func TestStreamDivergentReadsRejected(t *testing.T) {
 	} {
 		prog := mustCompile(t, tc.src)
 		batch, err := prog.Parse("main", tc.in)
-		if err != nil || batch == nil {
+		if err != nil || !batch.IsValid() {
 			t.Errorf("%s: ordinary parse: %v", tc.src, err)
 		}
 		for _, backend := range []Backend{Closure, Bytecode, BytecodeIterative} {
 			got := 0
-			err := prog.ParseStreamWith("main", strings.NewReader(tc.in), func(*value.Node) error { got++; return nil }, ParseOptions{Backend: backend})
+			err := prog.ParseStreamWith("main", strings.NewReader(tc.in), func(value.Node) error { got++; return nil }, ParseOptions{Backend: backend})
 			if err != nil || got != tc.want {
 				t.Errorf("%s on %v: %d elements, %v; want %d", tc.src, backend, got, err, tc.want)
 			}
@@ -415,7 +416,7 @@ func TestStreamOutsideLeftRecursion(t *testing.T) {
 		prog := mustCompile(t, tc.src)
 		for _, backend := range []Backend{Closure, Bytecode, BytecodeIterative} {
 			got := 0
-			err := prog.ParseStreamWith("main", strings.NewReader(tc.in), func(*value.Node) error { got++; return nil }, ParseOptions{Backend: backend})
+			err := prog.ParseStreamWith("main", strings.NewReader(tc.in), func(value.Node) error { got++; return nil }, ParseOptions{Backend: backend})
 			if err != nil || got != tc.want {
 				t.Errorf("%s on %v: %d elements, %v; want %d", tc.src, backend, got, err, tc.want)
 			}
@@ -432,7 +433,7 @@ func TestStreamUnderNestedCaptures(t *testing.T) {
 rule item = "a" ";"`)
 	for _, backend := range []Backend{Closure, Bytecode, BytecodeIterative} {
 		got := 0
-		err := prog.ParseStreamWith("main", strings.NewReader("a;a;a;"), func(*value.Node) error { got++; return nil }, ParseOptions{Backend: backend})
+		err := prog.ParseStreamWith("main", strings.NewReader("a;a;a;"), func(value.Node) error { got++; return nil }, ParseOptions{Backend: backend})
 		if err != nil || got != 3 {
 			t.Errorf("%v: %d elements, %v; want 3", backend, got, err)
 		}

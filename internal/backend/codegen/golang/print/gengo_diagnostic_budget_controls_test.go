@@ -121,7 +121,7 @@ func TestRecoveredPublicDiagnostics(t *testing.T){
    if (v!=nil && !reflect.ValueOf(v).IsZero()) || !errors.Is(err,ErrLimit){t.Fatal("partial recovery published",v,err)}
   }
   if retained.String()!=before || message!=diagnostic.Error() || !slices.Equal(diagnostic.Expected,expected){t.Fatal("retained recovery changed")}
-  if n,err:=Parse("é",WithUnit(unit));err!=nil||n==nil{t.Fatal("valid retry",n,err)}
+  if n,err:=Parse("é",WithUnit(unit));err!=nil||!n.IsValid(){t.Fatal("valid retry",n,err)}
  }
 }
 `
@@ -177,7 +177,7 @@ func TestLongRecoveredMessage(t *testing.T){
  for _,unit:=range []PositionUnit{Bytes,CodePoints}{
   retained,err:=Parse("!",WithUnit(unit));var recovered SyntaxErrors
   if !errors.As(err,&recovered)||len(recovered)!=1 || len(recovered[0].Messages)!=1 || recovered[0].Messages[0]!=message{t.Fatal("recovery label changed",err)}
-  want:=recovered[0].Error();captured,ok:=retained.Field("Text").(*Node);if !ok || captured.Kind()!=KindError || captured.Text()!=want{t.Fatalf("recovered message changed: %v",retained)}
+  want:=recovered[0].Error();captured:=retained.Field("Text");if !captured.IsValid() || captured.Kind()!=KindError || captured.Text()!=want{t.Fatalf("recovered message changed: %v",retained)}
   for _,ast:=range []bool{false,true}{
    var v any
    opts:=[]ParseOption{WithUnit(unit),WithLimits(Limits{Compute:256})}

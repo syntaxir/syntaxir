@@ -11,7 +11,7 @@ import (
 	"syntaxir.dev/sxir/internal/ir/code/exec"
 	"syntaxir.dev/sxir/internal/ir/code/exec/conform"
 	"syntaxir.dev/sxir/internal/ir/code/exec/ref"
-	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // The capture frames of the node and the typed library under conformance: every frame operation runs
@@ -83,7 +83,7 @@ func (m *frameMachine) UseRegisters(regs map[string]any) { m.regs = regs }
 
 func (m *frameMachine) Handle(name string) any {
 	if name == conform.OprNodeOp {
-		return new(sxirvalue.Node)
+		return new(valueimpl.Node)
 	}
 	panic("library binding: no handle " + name)
 }

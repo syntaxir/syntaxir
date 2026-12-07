@@ -41,12 +41,12 @@ func main() {
 	if err != nil {
 		panic(err)
 	}
-	err = p.ParseStream(strings.NewReader("#version 2\na=1\nb=2\n"), func(n *value.Node) error {
+	err = p.ParseStream(strings.NewReader("#version 2\na=1\nb=2\n"), func(n value.Node) error {
 		switch n.Type() {
 		case "Header":
-			fmt.Println("header, version", n.Field("Version").(*value.Node).Text())
+			fmt.Println("header, version", n.Field("Version").Text())
 		case "Pair":
-			fmt.Println("pair", n.Field("Key").(*value.Node).Text(), "=", n.Field("Value").(*value.Node).Text())
+			fmt.Println("pair", n.Field("Key").Text(), "=", n.Field("Value").Text())
 		}
 		return nil
 	})

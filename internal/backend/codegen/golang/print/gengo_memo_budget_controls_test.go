@@ -99,11 +99,11 @@ func TestEnvironmentWalksAndAtomicBind(t *testing.T){
 }
 // A call that finds its entry behind 300 others counts its one unit and nothing for the walk.
 func TestNodeMemoLookupWalk(t *testing.T){
- tail:=&sxirrt.X_memoEntry{X_rule:7,X_node:func()*Node{n:=new(Node);sxirrt.D(n).Text="kept";return n}(),X_ok:true}
+ tail:=&sxirrt.X_memoEntry{X_rule:7,X_node:func()*sxirrt.StoredNode{n:=new(sxirrt.StoredNode);sxirrt.D(n).Text="kept";return n}(),X_ok:true}
  head:=tail;for i:=0;i<300;i++{head=&sxirrt.X_memoEntry{X_rule:8,X_next:head}}
  p:=unitsParser(&sxirrt.Parser{},1);p.X_memo.X_slots=[]*sxirrt.X_memoEntry{head}
  r:=&sxirrt.Rule{Id:7,Seen:-1,Memo:true}
- var got *Node
+ var got *sxirrt.StoredNode
  var ok bool
  if err:=catchMemoFatal(func(){got,ok=p.Call(r,0)});err!=nil||!ok||got!=tail.X_node{t.Fatalf("Node memo walk counted: value=%T error=%v",got,err)}
  if p.Units!=1{t.Fatalf("the call counts %d units, want 1",p.Units)}
@@ -127,7 +127,7 @@ func TestMemoKeysAndStorage(t *testing.T){
   p:=unitsParser(&sxirrt.Parser{},1);tp:=&sxirrt.TParser{Parser:p}
   get:=func(key []any)any{if typed{return tp.X_memoGet(7,0,0,key,false)};return p.X_memoGet(7,0,0,key,false)}
   put:=func(key []any)any{if typed{e:=&sxirrt.X_tmemoEntry{};tp.X_memoPut(7,0,0,key,false,e);return e};e:=&sxirrt.X_memoEntry{};p.X_memoPut(7,0,0,key,false,e);return e}
-  var typedNil *Node
+  var typedNil *sxirrt.StoredNode
   entry:=put([]any{typedNil})
   if !reflect.ValueOf(get([]any{nil})).IsNil() || get([]any{typedNil})!=entry{t.Fatal("typed nil key equality changed")}
   empty:=put([]any{})
@@ -218,9 +218,9 @@ func TestSparseFirstCallInterruptionAndRetry(t *testing.T){
 
 func TestPublicEnvironmentParity(t *testing.T){
  for _,unit:=range []PositionUnit{Bytes,CodePoints}{for _,input:=range []string{"a","b","aa","bb","?",""}{
-  base,baseErr:=Parse(input,WithUnit(unit));before:="";if base!=nil{before=base.String()}
+  base,baseErr:=Parse(input,WithUnit(unit));before:="";if base.IsValid(){before=base.String()}
   got,err:=Parse(input,WithUnit(unit),WithLimits(Limits{Compute:100000}))
-  if fmt.Sprint(err)!=fmt.Sprint(baseErr) || (got!=nil && got.String()!=before){t.Fatal("public memo/env changed",input,err,baseErr)}
+  if fmt.Sprint(err)!=fmt.Sprint(baseErr) || (got.IsValid() && got.String()!=before){t.Fatal("public memo/env changed",input,err,baseErr)}
   typed,typedErr:=ParseValue(input,WithUnit(unit));controlled,controlledErr:=ParseValue(input,WithUnit(unit),WithLimits(Limits{Compute:100000}))
   if !reflect.DeepEqual(typed,controlled)||fmt.Sprint(typedErr)!=fmt.Sprint(controlledErr){t.Fatal("typed environment changed")}
  }}

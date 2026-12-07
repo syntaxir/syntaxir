@@ -72,7 +72,7 @@ func TestSnapshotDiagnosticCopyAndNilResult(t *testing.T) {
 	prog := mustCompile(t, `rule main = "x" => nil`)
 	d, _ := prog.NewDocument("main", "x")
 	s, err := d.SnapshotWith(ParseOptions{})
-	if s == nil || err != nil || s.Root().Valid() || s.Materialize() != nil {
+	if s == nil || err != nil || s.Root().Valid() || s.Materialize().IsValid() {
 		t.Fatal("nil parse result")
 	}
 }
@@ -276,7 +276,7 @@ func TestSnapshotUnsupportedLegacyFieldPreservesParseError(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	nodes.D(legacy).Fields = valueimpl.Fields{{Name: "bad", Value: []int{1}}}
+	nodes.D(nodes.Stored(legacy)).Fields = valueimpl.Fields{{Name: "bad", Value: []int{1}}}
 	s, err := d.SnapshotWith(ParseOptions{})
 	var capture *runtime.SnapshotCaptureError
 	if s != nil || !errors.As(err, &capture) || capture.ValueType != reflect.TypeOf([]int{}) || !strings.Contains(capture.Path, "bad") || capture.ParseError != nil {
@@ -285,7 +285,7 @@ func TestSnapshotUnsupportedLegacyFieldPreservesParseError(t *testing.T) {
 	if d.Text() != "x" || d.Version().Sequence() != 1 {
 		t.Fatal("capture failure mutated document")
 	}
-	nodes.D(legacy).Fields = nil
+	nodes.D(nodes.Stored(legacy)).Fields = nil
 	if s, err := d.SnapshotWith(ParseOptions{}); s == nil || err != nil {
 		t.Fatal("retry", err)
 	}
@@ -301,13 +301,13 @@ func TestSnapshotUnsupportedBoxIsRejected(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	nodes.D(legacy).Kind = valueimpl.TupleValueKind
-	nodes.SetNodeElems(legacy, []*value.Node{nodes.NewNode(value.KindValue, 0, 0, "", nil, "", nil, 5)})
+	nodes.D(nodes.Stored(legacy)).Kind = valueimpl.TupleValueKind
+	nodes.SetNodeElems(nodes.Stored(legacy), []*valueimpl.Node{nodes.NewNode(value.KindValue, 0, 0, "", nil, "", nil, 5)})
 	s, err := d.SnapshotWith(ParseOptions{})
 	if err != nil || s.Root().Child(0).Value() != 5 {
 		t.Fatal("boxed int", s, err)
 	}
-	nodes.SetNodeElems(legacy, []*value.Node{nodes.NewNode(value.KindValue, 0, 0, "", nil, "", nil, []int{1})})
+	nodes.SetNodeElems(nodes.Stored(legacy), []*valueimpl.Node{nodes.NewNode(value.KindValue, 0, 0, "", nil, "", nil, []int{1})})
 	s, err = d.SnapshotWith(ParseOptions{})
 	var capture *runtime.SnapshotCaptureError
 	if s != nil || !errors.As(err, &capture) || capture.ValueType != reflect.TypeOf([]int{}) || !strings.Contains(capture.Path, "Children[0]") {

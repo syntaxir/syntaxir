@@ -5,7 +5,6 @@ import (
 
 	"syntaxir.dev/sxir/internal/ir/code/exec/conform"
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
-	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
 	"syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
@@ -27,7 +26,7 @@ func castFieldType(t *conform.CastType) *FieldType {
 
 // nodeCastValue builds a value of the table in the node library.
 func nodeCastValue(c *ActCtx, v conform.CastValue) any {
-	text := func() *sxirvalue.Node {
+	text := func() *valueimpl.Node {
 		return nodeOfData(&Data{Kind: MatchKind, Terminal: true, Text: "xyz", Start: 2, End: 4})
 	}
 	elems := func() []any {
@@ -45,7 +44,7 @@ func nodeCastValue(c *ActCtx, v conform.CastValue) any {
 	case "nil":
 		return nil
 	case "nilnode":
-		return (*sxirvalue.Node)(nil)
+		return (*valueimpl.Node)(nil)
 	case "int":
 		return 1
 	case "string":
@@ -55,9 +54,9 @@ func nodeCastValue(c *ActCtx, v conform.CastValue) any {
 	case "text":
 		return text()
 	case "tuple":
-		return nodeOfData(dataValue(Data{Kind: SeqKind, Start: 2, End: 5}.WithElems([]*sxirvalue.Node{text(), text()})))
+		return nodeOfData(dataValue(Data{Kind: SeqKind, Start: 2, End: 5}.WithElems([]*valueimpl.Node{text(), text()})))
 	case "rep":
-		return nodeOfData(dataValue(Data{Kind: ListKind, Start: 2, End: 5}.WithElems([]*sxirvalue.Node{text(), text()})))
+		return nodeOfData(dataValue(Data{Kind: ListKind, Start: 2, End: 5}.WithElems([]*valueimpl.Node{text(), text()})))
 	case "err":
 		return nodeOfData(&Data{Kind: valueimpl.ErrorKind, Terminal: true, Start: 2, End: 4, Text: "x"})
 	case "struct":

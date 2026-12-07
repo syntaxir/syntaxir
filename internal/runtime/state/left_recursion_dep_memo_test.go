@@ -17,6 +17,7 @@ import (
 	"syntaxir.dev/sxir/internal/testing/enginetest"
 	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 	"syntaxir.dev/sxir/pkg/runtime/instrument"
+	"syntaxir.dev/sxir/pkg/runtime/value"
 )
 
 // depMemoGrammars returns the grammars that the dependency memo tests compare
@@ -333,7 +334,7 @@ func TestEndedByResourceLimit(t *testing.T) {
 	}
 	// The reference build without budget controls rejects a limit, so there the classifier reads
 	// the error that a parse ended by the compute limit returns.
-	res := codegentest.ResultJSON(nil, &sxirruntime.LimitError{Kind: sxirruntime.LimitCompute, Limit: 5, Used: 4, Requested: 2})
+	res := codegentest.ResultJSON(value.Node{}, &sxirruntime.LimitError{Kind: sxirruntime.LimitCompute, Limit: 5, Used: 4, Requested: 2})
 	if state.BudgetControlsEnabled {
 		loop := enginetest.MustCompile(t, "@start\nrule main = \"a\"+")
 		res = codegentest.ResultJSON(loop.ParseWith("", strings.Repeat("a", 100), engine.ParseOptions{Backend: engine.Closure, Limits: sxirruntime.Limits{Compute: 5}}))

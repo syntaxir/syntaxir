@@ -70,8 +70,8 @@ rule header = "#head\n" #atomic`)
 				opts := engine.ParseOptions{Backend: backend, Unit: unit}
 				input := "#head\n" + strings.Repeat("x", 1300)
 				count := 0
-				err := prog.ParseStreamWith("main", strings.NewReader(input), func(n *value.Node) error {
-					if nodes.D(n.Field("x").(*value.Node)).Text != "x" {
+				err := prog.ParseStreamWith("main", strings.NewReader(input), func(n value.Node) error {
+					if n.Field("x").Text() != "x" {
 						t.Fatal("emitted capture changed")
 					}
 					count++
@@ -96,7 +96,7 @@ rule head = head "a" / "a" #atomic`)
 		for _, unit := range []sxirinput.PositionUnit{sxirinput.CodePoints, sxirinput.Bytes} {
 			t.Run(fmt.Sprintf("%s/%s", backend, unit), func(t *testing.T) {
 				count := 0
-				err := prog.ParseStreamWith("main", strings.NewReader("aaxx"), func(*value.Node) error { count++; return nil }, engine.ParseOptions{Backend: backend, Unit: unit})
+				err := prog.ParseStreamWith("main", strings.NewReader("aaxx"), func(value.Node) error { count++; return nil }, engine.ParseOptions{Backend: backend, Unit: unit})
 				if err != nil || count != 2 {
 					t.Fatalf("LR capture lost after stream commits: count=%d, %v", count, err)
 				}

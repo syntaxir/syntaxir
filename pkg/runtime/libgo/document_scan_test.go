@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
-	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
 	"syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
@@ -16,7 +15,7 @@ import (
 // the fourth takes the record (ScanReach) while its rule's memo entry is recorded; hit tells it did.
 func scanDocumentRules(hit *bool) (main, last *Rule) {
 	const site = 1
-	walk := func(p *Parser) (*sxirvalue.Node, bool) {
+	walk := func(p *Parser) (*valueimpl.Node, bool) {
 		start, count := p.Pos, 0
 		for {
 			ch, size, ok := p.Peek()
@@ -41,15 +40,15 @@ func scanDocumentRules(hit *bool) (main, last *Rule) {
 		return p.buildNode(Data{Kind: valueimpl.ListKind, Start: int32(start), End: int32(p.Pos)}), true
 	}
 	plain := &Rule{Id: 1, Name: "plain", Seen: -1}
-	plain.Body = func(p *Parser, _ int) (*sxirvalue.Node, bool) { return walk(p) }
+	plain.Body = func(p *Parser, _ int) (*valueimpl.Node, bool) { return walk(p) }
 	last = &Rule{Id: 2, Name: "last", Memo: true, DocMemo: true, Seen: -1}
-	last.Body = func(p *Parser, _ int) (*sxirvalue.Node, bool) {
+	last.Body = func(p *Parser, _ int) (*valueimpl.Node, bool) {
 		v, ok := walk(p)
 		*hit = p.scanWalk.hit
 		return v, ok
 	}
 	main = &Rule{Id: 0, Name: "main", Memo: true, DocMemo: true, Seen: -1}
-	main.Body = func(p *Parser, _ int) (*sxirvalue.Node, bool) {
+	main.Body = func(p *Parser, _ int) (*valueimpl.Node, bool) {
 		for range 3 {
 			p.Pos = 0
 			if _, ok := p.Call(plain, 0); !ok {

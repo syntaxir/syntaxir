@@ -70,7 +70,7 @@ rule t = t "*" "a" / "a"`, "a*a+a+a*a*a"},
 							panic("interrupt growth")
 						}
 					}
-					var n *value.Node
+					var n value.Node
 					func() {
 						defer func() {
 							if x := recover(); x != nil && (cause != "panic" || x != "interrupt growth") {
@@ -84,11 +84,11 @@ rule t = t "*" "a" / "a"`, "a*a+a+a*a*a"},
 					}
 					switch cause {
 					case "cancel":
-						if n != nil || !errors.Is(err, context.Canceled) {
+						if n.IsValid() || !errors.Is(err, context.Canceled) {
 							t.Fatalf("node=%v err=%v", n, err)
 						}
 					case "steps":
-						if n != nil || !errors.Is(err, runtime.ErrLimit) {
+						if n.IsValid() || !errors.Is(err, runtime.ErrLimit) {
 							t.Fatalf("node=%v err=%v", n, err)
 						}
 					}

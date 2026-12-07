@@ -46,7 +46,7 @@ func TestBudgetStreamDefaultIgnoresChunking(t *testing.T) {
 			for _, size := range []int{1, 7, len(c.text)} {
 				var out []string
 				r := &budgetStreamReader{chunks: chunks(c.text, size)}
-				err := prog.ParseStreamWith("main", r, func(n *value.Node) error { out = append(out, codegentest.ResultJSON(n, nil)); return nil }, o)
+				err := prog.ParseStreamWith("main", r, func(n value.Node) error { out = append(out, codegentest.ResultJSON(n, nil)); return nil }, o)
 				var le *runtime.LimitError
 				if c.exceeds != errors.As(err, &le) {
 					t.Fatalf("%s chunk size %d: error %v", c.name, size, err)

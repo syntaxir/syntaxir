@@ -16,7 +16,7 @@ import (
 
 // capturingDocument is the Document of the document package with the test hook that shows the parser.
 type capturingDocument interface {
-	ParseWithCapture(state.ParseOptions, func(*state.Parser, *value.Node, error) error) (*value.Node, error)
+	ParseWithCapture(state.ParseOptions, func(*state.Parser, value.Node, error) error) (value.Node, error)
 	ParseDefaults() state.ParseOptions
 }
 
@@ -24,7 +24,7 @@ type capturingDocument interface {
 // reserved less the Document units, which no limit counts) and the results it reused.
 func reparseUnits(t *testing.T, d capturingDocument, o state.ParseOptions) (units uint64, reused int) {
 	t.Helper()
-	if _, err := d.ParseWithCapture(o, func(p *state.Parser, n *value.Node, err error) error {
+	if _, err := d.ParseWithCapture(o, func(p *state.Parser, n value.Node, err error) error {
 		if p.Control != nil {
 			units = p.Control.Used - p.Control.Doc
 		}
@@ -154,7 +154,7 @@ func TestDocumentReparseFitsItsCountedUnits(t *testing.T) {
 		o := d.ParseDefaults()
 		o.Limits = runtime.Limits{Compute: compute}
 		var units uint64
-		_, err = d.ParseWithCapture(o, func(p *state.Parser, n *value.Node, err error) error {
+		_, err = d.ParseWithCapture(o, func(p *state.Parser, n value.Node, err error) error {
 			if p.Control != nil {
 				units = p.Control.Used - p.Control.Doc
 			}

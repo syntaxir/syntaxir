@@ -214,7 +214,7 @@ p.Parse(text, runtime.WithUnit(input.Bytes))       // ... or in UTF-8 bytes
 err = p.Recognize(text)                            // check the syntax without building a tree
 json.Marshal(node)                                 // nodes encode with types and positions
 
-err = p.ParseStream(r, func(n *value.Node) error { return nil }) // one #stream element at a time
+err = p.ParseStream(r, func(n value.Node) error { return nil }) // one #stream element at a time
 
 doc, _ := p.NewDocument(text)
 doc.Edit(10, 12, "new text") // replace [10, 12)

@@ -119,7 +119,7 @@ func TestPrefixInsertionAtTheEndOfThePrefix(t *testing.T) {
 				if r != (PrefixResult{}) || !errors.As(err, &one) {
 					t.Errorf("%s: want a syntax failure, got %+v, %v", where, r, err)
 				}
-			case r.Consumed != c.consumed || r.ConsumedBytes != c.consumed || r.Node == nil:
+			case r.Consumed != c.consumed || r.ConsumedBytes != c.consumed || !r.Node.IsValid():
 				t.Errorf("%s: want %d consumed and a node, got %+v, %v", where, c.consumed, r, err)
 			case c.inserted == 0 && err != nil:
 				t.Errorf("%s: want no error, got %v", where, err)

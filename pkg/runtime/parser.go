@@ -17,7 +17,7 @@ type Parser interface {
 	// Parse parses the whole input and returns the value of the start rule. If the input does
 	// not match, it returns a *value.SyntaxError. If the parse recovered from errors with
 	// #recover, it returns both the node and the value.SyntaxErrors.
-	Parse(input string, opts ...ParseOption) (*value.Node, error)
+	Parse(input string, opts ...ParseOption) (value.Node, error)
 	// Recognize decides whether the input matches the grammar without building a tree. It
 	// returns the same success, failure and syntax errors as Parse, recovered errors included.
 	// Predicates, and the actions they read, run; the run-time errors of other actions and
@@ -27,20 +27,20 @@ type Parser interface {
 	// it, and returns what Parse returns for that input. The default compute budget and the Input
 	// limit follow the rule of streams, since the length of the input is known only at its end. A
 	// read error other than io.EOF ends the parse with that error.
-	ParseReader(r io.Reader, opts ...ParseOption) (*value.Node, error)
+	ParseReader(r io.Reader, opts ...ParseOption) (value.Node, error)
 	// RecognizeReader is Recognize of the input that r yields until its end.
 	RecognizeReader(r io.Reader, opts ...ParseOption) error
 	// ParseReaderAt parses the first size bytes of r, reading them as the parse demands them, and
 	// returns what Parse returns for those bytes as a string, limits included. An r that ends
 	// before size bytes fails the parse.
-	ParseReaderAt(r io.ReaderAt, size int64, opts ...ParseOption) (*value.Node, error)
+	ParseReaderAt(r io.ReaderAt, size int64, opts ...ParseOption) (value.Node, error)
 	// RecognizeReaderAt is Recognize of the first size bytes of r.
 	RecognizeReaderAt(r io.ReaderAt, size int64, opts ...ParseOption) error
 	// ParseStream parses input read from r and passes each element of the #stream repetition at
 	// the top level of the start rule to emit as soon as it matches. Emitted elements and the
 	// input before them are not retained. If emit returns an error, parsing stops and ParseStream
 	// returns that error.
-	ParseStream(r io.Reader, emit func(*value.Node) error, opts ...ParseOption) error
+	ParseStream(r io.Reader, emit func(value.Node) error, opts ...ParseOption) error
 	// NewDocument creates a Document for text. opts select its fixed unit and the defaults of
 	// later parses.
 	NewDocument(text string, opts ...ParseOption) (Document, error)
@@ -67,7 +67,7 @@ type Document interface {
 	Edit(start, end int, text string) error
 	// Parse parses the current text. opts apply once over the construction defaults and may
 	// change the context, limits, depth and trace, but not the unit.
-	Parse(opts ...ParseOption) (*value.Node, error)
+	Parse(opts ...ParseOption) (value.Node, error)
 	// Stats returns the evaluation and reuse counts of the last Parse.
 	Stats() ParseStats
 	// CacheStats inspects the retained incremental history without changing it.

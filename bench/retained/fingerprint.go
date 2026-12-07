@@ -13,7 +13,7 @@ import (
 	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
 )
 
-const fingerprintFormat = "cst-value-graph-v2"
+const fingerprintFormat = "cst-value-graph-v3"
 
 type frame string
 
@@ -25,7 +25,7 @@ type field struct {
 // fingerprint visits every public node, field and value without recursively
 // marshaling subtrees. Deterministic node IDs preserve sharing and node cycles.
 // The benchmark corpora produce nodes, acyclic collections and scalar values.
-func fingerprint(root *sxirvalue.Node) (string, error) {
+func fingerprint(root sxirvalue.Node) (string, error) {
 	h := sha256.New()
 	write := func(data []byte) {
 		var size [binary.MaxVarintLen64]byte
@@ -34,7 +34,7 @@ func fingerprint(root *sxirvalue.Node) (string, error) {
 		h.Write(data)
 	}
 	write([]byte(fingerprintFormat))
-	seen := map[*sxirvalue.Node]int{}
+	seen := map[sxirvalue.Node]int{}
 	stack := []any{root}
 	for len(stack) != 0 {
 		i := len(stack) - 1
@@ -45,8 +45,8 @@ func fingerprint(root *sxirvalue.Node) (string, error) {
 		case frame:
 			write([]byte(x))
 			continue
-		case *sxirvalue.Node:
-			if x == nil {
+		case sxirvalue.Node:
+			if !x.IsValid() {
 				write([]byte("nil-node"))
 				continue
 			}

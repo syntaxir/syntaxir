@@ -412,11 +412,11 @@ func testGeneratedStreamsWithLib(t *testing.T, goBin, lib string, cases []codege
 			if err != nil {
 				return err
 			}
-			return drain(it.Next, it.Close, func(n *g%[1]d.Node) error { return emit(n) }, func(err error) bool { return err == g%[1]d.ErrStreamClosed })
+			return drain(it.Next, it.Close, func(n g%[1]d.Node) error { return emit(n) }, func(err error) bool { return err == g%[1]d.ErrStreamClosed })
 		}
-		var e func(*g%[1]d.Node) error
+		var e func(g%[1]d.Node) error
 		if emit != nil {
-			e = func(n *g%[1]d.Node) error { return emit(n) }
+			e = func(n g%[1]d.Node) error { return emit(n) }
 		}
 		return g%[1]d.ParseStream(r, e, opts...)
 	},
@@ -550,9 +550,9 @@ func main() {
 func engineStream(prog *engine.Program, v streamRun) string {
 	r := &chunkReader{s: string(v.Input), chunk: v.Chunk, eofWithData: v.EOFWithData, fail: v.Fail}
 	var res streamResult
-	var emit func(*value.Node) error
+	var emit func(value.Node) error
 	if !v.NilEmit {
-		emit = func(n *value.Node) error {
+		emit = func(n value.Node) error {
 			b, err := json.Marshal(n)
 			if err != nil {
 				panic(err)
@@ -695,9 +695,9 @@ func testGeneratedTypedStreamMatchesBatch(t *testing.T) {
 			return g%[1]d.ParseStreamValue(r, e, opts%[1]d(b)...)
 		},
 		nodes: func(r io.Reader, emit func(any) error, b bool) error {
-			var e func(*g%[1]d.Node) error
+			var e func(g%[1]d.Node) error
 			if emit != nil {
-				e = func(n *g%[1]d.Node) error { return emit(n) }
+				e = func(n g%[1]d.Node) error { return emit(n) }
 			}
 			return g%[1]d.ParseStream(r, e, opts%[1]d(b)...)
 		},
@@ -1120,7 +1120,7 @@ func TestDiagnosticLimitBoundsMemory(t *testing.T) {
 		const n = 100000
 		var at [2]uint64
 		count, diags := 0, 0
-		err := ParseStream(&lineReader{line: "ab;1x;", n: n}, func(*Node) error {
+		err := ParseStream(&lineReader{line: "ab;1x;", n: n}, func(Node) error {
 			count++
 			if count == 2*n/3 || count == 2*n {
 				var ms runtime.MemStats
@@ -1294,7 +1294,7 @@ func TestParseStreamValueBudgetControls(t *testing.T) {
 		return lo
 	}
 	nodes := steps(func(l Limits) error {
-		return ParseStream(strings.NewReader(input), func(*Node) error { return nil }, WithLimits(l))
+		return ParseStream(strings.NewReader(input), func(Node) error { return nil }, WithLimits(l))
 	})
 	values := steps(func(l Limits) error {
 		return ParseStreamValue(strings.NewReader(input), func(StreamValue) error { return nil }, WithLimits(l))
@@ -1333,7 +1333,7 @@ func TestTraceAndProfile(t *testing.T) {
 	var events []sxirinstrument.TraceEvent
 	profile := &sxirinstrument.Profile{}
 	n := 0
-	err := ParseStream(strings.NewReader(input), func(*Node) error { n++; return nil },
+	err := ParseStream(strings.NewReader(input), func(Node) error { n++; return nil },
 		sxirruntime.WithTrace(func(e sxirinstrument.TraceEvent) { events = append(events, e) }), sxirruntime.WithProfile(profile))
 	if err != nil || n != 3 {
 		t.Fatal(err, n)
@@ -1369,7 +1369,7 @@ func TestBudgetControls(t *testing.T) {
 	// the last, past the limit and within the overshoot of the coarse checks.
 	long := strings.Repeat(input, 1000)
 	var total uint64
-	if err := ParseStream(strings.NewReader(long), func(*Node) error { return nil }, sxirruntime.WithComputeReport(&total)); err != nil {
+	if err := ParseStream(strings.NewReader(long), func(Node) error { return nil }, sxirruntime.WithComputeReport(&total)); err != nil {
 		t.Fatal(err)
 	}
 	half := total / 2
@@ -1378,20 +1378,20 @@ func TestBudgetControls(t *testing.T) {
 	}
 	var limit *LimitError
 	n := 0
-	err := ParseStream(strings.NewReader(long), func(*Node) error { n++; return nil }, WithLimits(Limits{Compute: half}))
+	err := ParseStream(strings.NewReader(long), func(Node) error { n++; return nil }, WithLimits(Limits{Compute: half}))
 	if !errors.As(err, &limit) || n == 0 || n >= 3000 || limit.Used <= half || limit.Used > half+2*4096 || limit.Requested != 0 {
 		t.Fatal(err, n)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	n = 0
-	err = ParseStream(strings.NewReader(input), func(*Node) error { n++; cancel(); return nil }, WithContext(ctx))
+	err = ParseStream(strings.NewReader(input), func(Node) error { n++; cancel(); return nil }, WithContext(ctx))
 	if !errors.Is(err, context.Canceled) || n != 1 {
 		t.Fatal(err, n)
 	}
 	// A reader error wins over a cancellation observed after the same Read.
 	ctx, cancel = context.WithCancel(context.Background())
 	failed := errors.New("failed")
-	err = ParseStream(readFunc(func([]byte) (int, error) { cancel(); return 0, failed }), func(*Node) error { return nil }, WithContext(ctx))
+	err = ParseStream(readFunc(func([]byte) (int, error) { cancel(); return 0, failed }), func(Node) error { return nil }, WithContext(ctx))
 	if err != failed {
 		t.Fatal(err)
 	}
@@ -1411,7 +1411,7 @@ func TestCallbackPanic(t *testing.T) {
 			t.Fatal(x)
 		}
 	}()
-	ParseStream(strings.NewReader(input), func(*Node) error { panic(marker{}) })
+	ParseStream(strings.NewReader(input), func(Node) error { panic(marker{}) })
 	t.Fatal("no panic")
 }
 
@@ -1440,7 +1440,7 @@ func TestMemoryIsBounded(t *testing.T) {
 		const n = 60000
 		var at [2]uint64
 		count := 0
-		err := ParseStream(&lineReader{line: "key=42\n", n: n}, func(*Node) error {
+		err := ParseStream(&lineReader{line: "key=42\n", n: n}, func(Node) error {
 			count++
 			if count == n/3 || count == n {
 				var ms runtime.MemStats
@@ -1505,7 +1505,7 @@ func TestMemoryIsBounded(t *testing.T) {
 			if profiled {
 				opts = append(opts, sxirruntime.WithProfile(&sxirinstrument.Profile{}))
 			}
-			err := ParseStream(&listReader{n: n, seed: 1}, func(*Node) error {
+			err := ParseStream(&listReader{n: n, seed: 1}, func(Node) error {
 				count++
 				if count == n/3 || count == n {
 					var ms runtime.MemStats
@@ -1566,7 +1566,7 @@ func TestMemoryIsBounded(t *testing.T) {
 			if profiled {
 				opts = append(opts, sxirruntime.WithProfile(&sxirinstrument.Profile{}))
 			}
-			err := ParseStream(&lineReader{line: "key=42\n", n: n}, func(*Node) error {
+			err := ParseStream(&lineReader{line: "key=42\n", n: n}, func(Node) error {
 				count++
 				if count == n/3 || count == n {
 					var ms runtime.MemStats

@@ -37,7 +37,7 @@ func TestManyVariables(t *testing.T) {
 	}
 	for _, backend := range []Backend{Closure, Bytecode, BytecodeIterative} {
 		n, err := prog.ParseWith("main", "a", ParseOptions{Backend: backend, Limits: l})
-		if err != nil || n == nil {
+		if err != nil || !n.IsValid() {
 			t.Fatalf("%s: %v", backend, err)
 		}
 		if _, err := prog.ParseWith("main", "b", ParseOptions{Backend: backend, Limits: l}); err == nil {

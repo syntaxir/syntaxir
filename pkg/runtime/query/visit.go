@@ -3,8 +3,7 @@ package query
 import (
 	"sort"
 
-	value "syntaxir.dev/sxir/internal/runtime/nodes"
-	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
+	"syntaxir.dev/sxir/pkg/runtime/value"
 	"syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
@@ -13,9 +12,12 @@ import (
 // in preorder per edge: the elements of a tuple, a list or a node's value, then a node's captures
 // that are not elements, by name, and the fields of a struct by name. Boxes are seen through. The
 // walker rejects active-path cycles and charges before discovery.
+//
+// Value is a value.Node for a node, a struct, a tuple or list value or an error value, an int, a
+// string or a bool for a scalar, or nil.
 type graphVisit struct {
 	Value  any
-	parent *sxirvalue.Node
+	parent value.Node
 	path   []Edge
 }
 type visitFrame struct {
@@ -23,17 +25,37 @@ type visitFrame struct {
 	leave bool
 }
 
+// unbox returns what the handle n stands for in a query: the scalar of a box or of a scalar field,
+// nil for the zero Node, and n otherwise.
+func unbox(n value.Node) any {
+	if !n.IsValid() {
+		return nil
+	}
+	if n.Kind() == value.KindValue {
+		return n.Value()
+	}
+	return n
+}
+
+// unboxStored returns what the field or capture value v of the node at distance dist stands for.
+func unboxStored(v any, dist int32) any {
+	if n, ok := v.(*valueimpl.Node); ok {
+		return unbox(value.NodeAt(n, dist))
+	}
+	return v
+}
+
 // visitGraph calls visit for every value reachable from root, in the order graphVisit
 // describes, charging the spend to b.
-func visitGraph(root *sxirvalue.Node, b *budget, visit func(graphVisit) error) error {
-	frames := []visitFrame{{visit: graphVisit{Value: value.UnboxNode(root)}}}
-	nodes := map[*sxirvalue.Node]bool{}
+func visitGraph(root value.Node, b *budget, visit func(graphVisit) error) error {
+	frames := []visitFrame{{visit: graphVisit{Value: unbox(root)}}}
+	active := map[value.Node]bool{}
 	for len(frames) > 0 {
 		f := frames[len(frames)-1]
 		frames = frames[:len(frames)-1]
 		v := f.visit
 		if f.leave {
-			delete(nodes, v.Value.(*sxirvalue.Node))
+			delete(active, v.Value.(value.Node))
 			continue
 		}
 		if err := b.charge(uint64(1 + len(v.path))); err != nil {
@@ -42,17 +64,17 @@ func visitGraph(root *sxirvalue.Node, b *budget, visit func(graphVisit) error) e
 		if _, err := valueCategory(v.Value); err != nil {
 			return err
 		}
-		x, ok := v.Value.(*sxirvalue.Node)
-		if ok && x != nil {
-			if nodes[x] {
+		x, ok := v.Value.(value.Node)
+		if ok {
+			if active[x] {
 				return ErrCycle
 			}
-			nodes[x] = true
+			active[x] = true
 		}
 		if err := visit(v); err != nil {
 			return err
 		}
-		if !ok || x == nil {
+		if !ok {
 			continue
 		}
 		frames = append(frames, visitFrame{visit: v, leave: true})
@@ -60,37 +82,39 @@ func visitGraph(root *sxirvalue.Node, b *budget, visit func(graphVisit) error) e
 			if err := b.charge(uint64(len(v.path) + 1)); err != nil {
 				return err
 			}
-			frames = append(frames, visitFrame{visit: graphVisit{value.UnboxValue(val), x, appendPath(v.path, e)}})
+			frames = append(frames, visitFrame{visit: graphVisit{val, x, appendPath(v.path, e)}})
 			return nil
 		}
-		switch value.ShapeOf(x) {
-		case valueimpl.ShapeStruct:
-			if err := b.charge(uint64(len(value.D(x).Fields))); err != nil {
+		p, dist := value.StoredOf(x)
+		d := p.D()
+		switch x.Kind() {
+		case value.KindStruct:
+			if err := b.charge(uint64(len(d.Fields))); err != nil {
 				return err
 			}
-			fields := append(valueimpl.Fields(nil), value.D(x).Fields...)
+			fields := append(valueimpl.Fields(nil), d.Fields...)
 			sort.SliceStable(fields, func(i, j int) bool { return fields[i].Name < fields[j].Name })
 			for i := len(fields) - 1; i >= 0; i-- {
-				if err := push(fields[i].Value, Edge{Kind: "field", Name: fields[i].Name}); err != nil {
+				if err := push(unboxStored(fields[i].Value, dist), Edge{Kind: "field", Name: fields[i].Name}); err != nil {
 					return err
 				}
 			}
-		case valueimpl.ShapeTuple, valueimpl.ShapeList, valueimpl.ShapeTupleValue, valueimpl.ShapeListValue:
-			if err := b.charge(uint64(value.D(x).Len() + len(value.D(x).Fields))); err != nil {
+		case value.KindTuple, value.KindList, value.KindTupleValue, value.KindListValue:
+			if err := b.charge(uint64(d.Len() + len(d.Fields))); err != nil {
 				return err
 			}
-			if value.ShapeOf(x) == valueimpl.ShapeTuple && len(value.D(x).Fields) > 0 {
-				locations := value.CaptureLocations(x)
+			if x.Kind() == value.KindTuple && len(d.Fields) > 0 {
+				locations := valueimpl.CaptureLocationsOf(p)
 				for i := len(locations) - 1; i >= 0; i-- {
 					if c := locations[i]; c.Side {
-						if err := push(c.Value, Edge{Kind: "capture", Name: c.Name}); err != nil {
+						if err := push(unboxStored(c.Value, dist), Edge{Kind: "capture", Name: c.Name}); err != nil {
 							return err
 						}
 					}
 				}
 			}
-			for i, c := range value.D(x).Backward() {
-				if err := push(c, Edge{Kind: "element", Index: i}); err != nil {
+			for i, c := range d.Backward() {
+				if err := push(unboxStored(c, dist), Edge{Kind: "element", Index: i}); err != nil {
 					return err
 				}
 			}

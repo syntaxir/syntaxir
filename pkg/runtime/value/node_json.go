@@ -10,13 +10,14 @@ import (
 )
 
 type nodeJSONFrame struct {
-	value  any
+	// n is the node to write, or, when it is not valid, v is the scalar to write.
+	n      Node
+	v      any
 	fields valueimpl.Fields
 	caps   []valueimpl.CaptureLocation
 	index  int
-	elems  valueimpl.ElemCursor[Node] // the elements of a node not yet written
+	elems  valueimpl.ElemCursor[valueimpl.Node] // the elements of a node not yet written
 	phase  uint8
-	slice  nodeJSONSliceID
 	// closeSide reports that the value of a capture beside the tuple was written and its object
 	// needs closing.
 	closeSide bool
@@ -33,42 +34,50 @@ const (
 )
 
 // writeJSONRange writes prefix and the members start and end of n.
-func writeJSONRange(out *valueimpl.JSONOutput, n *Node, prefix string) error {
+func writeJSONRange(out *valueimpl.JSONOutput, n Node, prefix string) error {
 	if err := out.Raw(prefix); err != nil {
 		return err
 	}
-	if err := out.Number(n.d.Start); err != nil {
+	if err := out.Number(int32(n.Start())); err != nil {
 		return err
 	}
 	if err := out.Raw(`,"end":`); err != nil {
 		return err
 	}
-	return out.Number(n.d.End)
+	return out.Number(int32(n.End()))
 }
 
-type nodeJSONSliceID struct {
-	ptr uintptr
-	len int
+// jsonFrame returns the frame that writes the field or capture value v of the node n.
+func jsonFrame(n Node, v any) nodeJSONFrame {
+	if x, ok := n.valueOf(v).(Node); ok {
+		return nodeJSONFrame{n: x}
+	}
+	return nodeJSONFrame{v: v}
 }
 
-// writeJSONValue encodes SyntaxIR nodes and []any values without recursive calls through their nested
-// edges. Other values are delegated to encoding/json, preserving its scalar and custom-marshaler
-// behavior. []byte intentionally stays in that fallback so it keeps encoding as base64.
-func writeJSONValue(w io.Writer, value any) error {
+// writeJSONValue encodes a node graph without recursive calls through its edges. Scalars are
+// delegated to encoding/json.
+func writeJSONValue(w io.Writer, root Node) error {
 	out := valueimpl.JSONOutput{W: w, Buf: make([]byte, 0, 512)}
-	stack := []nodeJSONFrame{{value: value}}
-	activeNodes := make(map[*Node]struct{})
-	activeSlices := make(map[nodeJSONSliceID]struct{})
+	stack := []nodeJSONFrame{{n: root}}
+	activeNodes := make(map[Node]struct{})
 	for len(stack) != 0 {
 		frame := &stack[len(stack)-1]
 		var err error
-		switch value := frame.value.(type) {
-		case *Node:
-			if value == nil {
+		value := frame.n
+		switch {
+		case !value.IsValid():
+			if frame.v == nil {
 				err = out.Raw("null")
-				stack = stack[:len(stack)-1]
-				break
+			} else {
+				err = out.Encoded(frame.v)
 			}
+			stack = stack[:len(stack)-1]
+		case value.field != 0:
+			err = out.Encoded(value.scalar())
+			stack = stack[:len(stack)-1]
+		default:
+			d := value.d()
 			switch frame.phase {
 			case nodeJSONEnter:
 				if _, ok := activeNodes[value]; ok {
@@ -76,14 +85,14 @@ func writeJSONValue(w io.Writer, value any) error {
 					break
 				}
 				activeNodes[value] = struct{}{}
-				switch shape := shapeOf(value); shape {
+				switch shape := value.p.Shape(); shape {
 				case valueimpl.ShapeBox:
 					// The box stands for its value.
 					delete(activeNodes, value)
-					stack[len(stack)-1] = nodeJSONFrame{value: value.d.Box}
+					stack[len(stack)-1] = nodeJSONFrame{v: d.Box}
 				case valueimpl.ShapeString, valueimpl.ShapeTuple, valueimpl.ShapeList:
 					prefix := `{"start":`
-					if value.d.Kind.IsNodeType() {
+					if d.Kind.IsNodeType() {
 						// A node of a named node type names its type.
 						if err = out.Raw(`{"type":`); err == nil {
 							err = out.Encoded(value.Type())
@@ -100,22 +109,22 @@ func writeJSONValue(w io.Writer, value any) error {
 						break
 					}
 					if shape == valueimpl.ShapeString {
-						err = out.Encoded(value.d.Text)
+						err = out.Encoded(d.Text)
 						frame.phase = nodeJSONFieldsStart
 						break
 					}
 					err = out.Raw("[")
-					frame.elems = value.d.Cursor()
+					frame.elems = d.Cursor()
 					frame.phase = nodeJSONChildren
 				case valueimpl.ShapeError:
 					if err = writeJSONRange(&out, value, `{"start":`); err != nil {
 						break
 					}
-					msg, _ := value.d.Fields.Get("message")
+					msg, _ := d.Fields.Get("message")
 					if err = out.Raw(`,"error":`); err == nil {
 						err = out.Encoded(msg)
 					}
-					if expected, ok := value.d.Fields.Get("expected"); ok && err == nil {
+					if expected, ok := d.Fields.Get("expected"); ok && err == nil {
 						if err = out.Raw(`,"expected":`); err == nil {
 							err = out.Encoded(expected)
 						}
@@ -123,7 +132,7 @@ func writeJSONValue(w io.Writer, value any) error {
 					frame.phase = nodeJSONExit
 				case valueimpl.ShapeTupleValue, valueimpl.ShapeListValue:
 					err = out.Raw("[")
-					frame.elems = value.d.Cursor()
+					frame.elems = d.Cursor()
 					frame.phase = nodeJSONSliceItems
 				default: // a struct
 					if err = out.Raw(`{"type":`); err == nil {
@@ -135,12 +144,12 @@ func writeJSONValue(w io.Writer, value any) error {
 					if err == nil {
 						err = out.Raw(`,"fields":{`)
 					}
-					frame.fields = value.d.Fields.Sorted()
+					frame.fields = d.Fields.Sorted()
 					frame.index = 0
 					frame.phase = nodeJSONFields
 				}
 			case nodeJSONChildren, nodeJSONSliceItems:
-				if frame.index < value.d.Len() {
+				if frame.index < d.Len() {
 					if frame.index != 0 {
 						if err = out.Raw(","); err != nil {
 							break
@@ -148,7 +157,7 @@ func writeJSONValue(w io.Writer, value any) error {
 					}
 					child, _ := frame.elems.Next()
 					frame.index++
-					stack = append(stack, nodeJSONFrame{value: child})
+					stack = append(stack, nodeJSONFrame{n: value.at(child)})
 					break
 				}
 				if err = out.Raw("]"); err != nil {
@@ -171,7 +180,7 @@ func writeJSONValue(w io.Writer, value any) error {
 					}
 				}
 				frame.phase = nodeJSONExit
-				if !value.d.Labeled || len(value.d.Fields) == 0 {
+				if !d.Labeled || len(d.Fields) == 0 {
 					break
 				}
 				frame.caps = captureLocations(value)
@@ -205,7 +214,7 @@ func writeJSONValue(w io.Writer, value any) error {
 						break
 					}
 					frame.closeSide = true
-					stack = append(stack, nodeJSONFrame{value: c.Value})
+					stack = append(stack, jsonFrame(value, c.Value))
 					break
 				}
 				if err = out.Raw(`:{"path":`); err == nil {
@@ -229,7 +238,7 @@ func writeJSONValue(w io.Writer, value any) error {
 						break
 					}
 					frame.index++
-					stack = append(stack, nodeJSONFrame{value: field.Value})
+					stack = append(stack, jsonFrame(value, field.Value))
 				} else {
 					if err = out.Raw("}"); err != nil {
 						break
@@ -241,39 +250,6 @@ func writeJSONValue(w io.Writer, value any) error {
 				err = out.Raw("}")
 				stack = stack[:len(stack)-1]
 			}
-		case []any:
-			if value == nil {
-				err = out.Raw("null")
-				stack = stack[:len(stack)-1]
-				break
-			}
-			if frame.phase == nodeJSONEnter {
-				id := sliceIdentity(value)
-				if _, ok := activeSlices[id]; ok {
-					err = jsonCycleError(value)
-					break
-				}
-				activeSlices[id] = struct{}{}
-				frame.slice = id
-				frame.phase = nodeJSONSliceItems
-				err = out.Raw("[")
-			} else if frame.index < len(value) {
-				if frame.index != 0 {
-					if err = out.Raw(","); err != nil {
-						break
-					}
-				}
-				item := value[frame.index]
-				frame.index++
-				stack = append(stack, nodeJSONFrame{value: item})
-			} else {
-				delete(activeSlices, frame.slice)
-				err = out.Raw("]")
-				stack = stack[:len(stack)-1]
-			}
-		default:
-			err = out.Encoded(value)
-			stack = stack[:len(stack)-1]
 		}
 		if err != nil {
 			if flushErr := out.Flush(); flushErr != nil {
@@ -290,15 +266,12 @@ func jsonCycleError(value any) error {
 	return &json.UnsupportedValueError{Value: reflect.ValueOf(value), Str: fmt.Sprintf("encountered a cycle via %s", t)}
 }
 
-// WriteJSON writes the live node graph as JSON without recursive Node or []any traversal.
-// A nil receiver writes null. Shared edges are encoded separately; active-path cycles fail.
-// It does not close or flush w, and an error may leave a prefix written. Maps and other
-// containers delegate to encoding/json and are outside the iterative depth guarantee.
+// WriteJSON writes the node graph as JSON without recursive traversal.
+// The zero Node writes null. Shared edges are encoded separately; active-path cycles fail.
+// It does not close or flush w, and an error may leave a prefix written. A Go value of another
+// type in a field, such as a slice or a map, is written by encoding/json, outside the iterative
+// depth guarantee.
 // Callers must not mutate reachable values concurrently with this method.
-func (n *Node) WriteJSON(w io.Writer) error {
+func (n Node) WriteJSON(w io.Writer) error {
 	return writeJSONValue(w, n)
-}
-
-func sliceIdentity(value []any) nodeJSONSliceID {
-	return nodeJSONSliceID{ptr: reflect.ValueOf(value).Pointer(), len: len(value)}
 }

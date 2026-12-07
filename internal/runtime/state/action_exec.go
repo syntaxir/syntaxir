@@ -9,7 +9,6 @@ import (
 
 	"syntaxir.dev/sxir/internal/runtime/nodes"
 	"syntaxir.dev/sxir/internal/runtime/program"
-	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
 	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
@@ -360,7 +359,7 @@ func (p *Parser) actionPushItems(c *EvalCtx, fn string, v any) error {
 // and those of a list or a tuple. Any other value fails.
 //
 // Printed from Exec IR function items of internal/ir/code/exec/compose.
-func (p *Parser) actionItems(fn string, v any) ([]*sxirvalue.Node, error) {
+func (p *Parser) actionItems(fn string, v any) ([]*valueimpl.Node, error) {
 	items, ok := valItems(v)
 	if ok {
 		return items, nil
@@ -373,7 +372,7 @@ func (p *Parser) actionItems(fn string, v any) ([]*sxirvalue.Node, error) {
 // nothing; the loop takes the step (seq.step) before it, so that itemAt stays small enough for a target to inline.
 //
 // Printed from Exec IR function itemAt of internal/ir/code/exec/compose.
-func (p *Parser) actionItemAt(items []*sxirvalue.Node, i int, right bool) any {
+func (p *Parser) actionItemAt(items []*valueimpl.Node, i int, right bool) any {
 	if right {
 		return nodes.UnboxNode(items[len(items)-1-i])
 	}
@@ -457,7 +456,7 @@ func (p *Parser) actionConvert(t *nodes.NodeTypeKinds, x any) (any, error) {
 // whether it had none before, and the first node gives n its range.
 //
 // Printed from Exec IR function cover of internal/ir/code/exec/compose.
-func (p *Parser) actionCover(n *sxirvalue.Node, v any, first bool) bool {
+func (p *Parser) actionCover(n *valueimpl.Node, v any, first bool) bool {
 	k, ok := nodeOf(v)
 	if !ok {
 		return first
@@ -480,7 +479,7 @@ func (p *Parser) actionCover(n *sxirvalue.Node, v any, first bool) bool {
 // (act.span) if no field value is a node, and c records n.
 //
 // Printed from Exec IR function made of internal/ir/code/exec/compose.
-func (p *Parser) actionMade(c *EvalCtx, n *sxirvalue.Node, first bool) {
+func (p *Parser) actionMade(c *EvalCtx, n *valueimpl.Node, first bool) {
 	if first {
 		rs, re := c.span()
 		setSpan(n, rs, re)
@@ -494,7 +493,7 @@ func (p *Parser) actionMade(c *EvalCtx, n *sxirvalue.Node, first bool) {
 // struct that holds one covers it.
 //
 // Printed from Exec IR function hull of internal/ir/code/exec/compose.
-func (p *Parser) actionHull(c *EvalCtx, tuple bool, kids []*sxirvalue.Node) *sxirvalue.Node {
+func (p *Parser) actionHull(c *EvalCtx, tuple bool, kids []*valueimpl.Node) *valueimpl.Node {
 	var j int
 	n := p.NewNodeElems(nodes.Data{Kind: seqKind(tuple)}, kids)
 	rs, _ := c.span()
@@ -524,7 +523,7 @@ func (p *Parser) actionHull(c *EvalCtx, tuple bool, kids []*sxirvalue.Node) *sxi
 // returns the build range before, which act.setSpan restores after the body.
 //
 // Printed from Exec IR function enter of internal/ir/code/exec/compose.
-func (p *Parser) actionEnter(c *EvalCtx, items []*sxirvalue.Node, i int) (int, int) {
+func (p *Parser) actionEnter(c *EvalCtx, items []*valueimpl.Node, i int) (int, int) {
 	rs, re := c.span()
 	es, ee, has := c.elemSpan(items[i])
 	if has {
@@ -622,7 +621,7 @@ func (p *Parser) actionConforms(t *program.FieldType, v any) bool {
 // node has a string, and a tuple node or a list node its elements as value.
 //
 // Printed from Exec IR function valueConforms of internal/ir/code/exec/compose.
-func (p *Parser) actionValueConforms(t *program.FieldType, n *sxirvalue.Node, shape int) bool {
+func (p *Parser) actionValueConforms(t *program.FieldType, n *valueimpl.Node, shape int) bool {
 	var i int
 	kt := int(t.Kind)
 	// A node of a type whose value is a string, a tuple or a list.
@@ -663,7 +662,7 @@ func (p *Parser) actionValueConforms(t *program.FieldType, n *sxirvalue.Node, sh
 // of the list, taking a step (seq.step) for each element it examines; the type _ takes every element, and takes none.
 //
 // Printed from Exec IR function elemsConform of internal/ir/code/exec/compose.
-func (p *Parser) actionElemsConform(t *program.FieldType, items []*sxirvalue.Node) bool {
+func (p *Parser) actionElemsConform(t *program.FieldType, items []*valueimpl.Node) bool {
 	var j int
 	if int(t.Kind) == 95 {
 		return true
@@ -682,7 +681,7 @@ func (p *Parser) actionElemsConform(t *program.FieldType, items []*sxirvalue.Nod
 // as many, and each of its own type, taking a step (seq.step) for each element it examines.
 //
 // Printed from Exec IR function tupleConform of internal/ir/code/exec/compose.
-func (p *Parser) actionTupleConform(t *program.FieldType, items []*sxirvalue.Node) bool {
+func (p *Parser) actionTupleConform(t *program.FieldType, items []*valueimpl.Node) bool {
 	var j int
 	count := len(items)
 	if count != len(t.Alts) {

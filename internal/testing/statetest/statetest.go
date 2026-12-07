@@ -267,7 +267,7 @@ func MemoParser(n int) *state.Parser {
 
 // MemoPrefix puts 320 entries that hold retained in front of the table's first slot, the entries that
 // a growth in progress must release when it stops.
-func MemoPrefix(table *state.MemoTable, retained *value.Node) {
+func MemoPrefix(table *state.MemoTable, retained *valueimpl.Node) {
 	if len(table.Slots) == 0 { // a growth in progress has no entry in the table
 		table.Slots = append(table.Slots, nil)
 	}
@@ -316,12 +316,12 @@ func AtHotSpans(t *testing.T, f func(t *testing.T, tune state.Tuning)) {
 }
 
 // MissingNodes returns the missing-token nodes of a tree, each once, in walk order.
-func MissingNodes(t *testing.T, root *value.Node) []*value.Node {
+func MissingNodes(t *testing.T, root value.Node) []value.Node {
 	t.Helper()
-	var found []*value.Node
-	seen := make(map[*value.Node]bool)
+	var found []value.Node
+	seen := make(map[value.Node]bool)
 	if err := value.Walk(root, func(v value.WalkVisit) (value.WalkAction, error) {
-		if v.Node != nil && v.Node.Type() == valueimpl.TypeMissing && !seen[v.Node] {
+		if v.Node.IsValid() && v.Node.Type() == valueimpl.TypeMissing && !seen[v.Node] {
 			seen[v.Node] = true
 			found = append(found, v.Node)
 		}

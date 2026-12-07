@@ -2,7 +2,7 @@
 
 package state
 
-import sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
+import valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 
 // confCtxEnter runs ctx.enter for the conformance suite.
 // Printed from Exec IR function confCtxEnter of internal/ir/code/exec/compose.
@@ -33,8 +33,8 @@ func (p *Parser) confCtxOk(s *MemoEntry) bool {
 
 // confCtxValue runs ctx.value for the conformance suite.
 // Printed from Exec IR function confCtxValue of internal/ir/code/exec/compose.
-func (p *Parser) confCtxValue(s *MemoEntry) *sxirvalue.Node {
-	var r *sxirvalue.Node
+func (p *Parser) confCtxValue(s *MemoEntry) *valueimpl.Node {
+	var r *valueimpl.Node
 	r = s.Node
 	return r
 }
@@ -140,7 +140,7 @@ func (p *Parser) confMemoSetPresent(e *MemoEntry, c CtxState) CtxState {
 
 // confCtxKeep runs ctx.keep for the conformance suite.
 // Printed from Exec IR function confCtxKeep of internal/ir/code/exec/compose.
-func (p *Parser) confCtxKeep(c CtxState, r *Rule, pos int, min int, key KeyVals, ok bool, end int, silent bool, value *sxirvalue.Node, errs RecEntry, far int, k []ExpID) CtxState {
+func (p *Parser) confCtxKeep(c CtxState, r *Rule, pos int, min int, key KeyVals, ok bool, end int, silent bool, value *valueimpl.Node, errs RecEntry, far int, k []ExpID) CtxState {
 	var e *MemoEntry
 	if r.Leader {
 		e = p.leaderEntry()
@@ -188,7 +188,7 @@ func (p *Parser) confGrowLonger(g GrowState, ok bool) (bool, GrowState) {
 
 // confGrowAdopt runs grow.adopt for the conformance suite.
 // Printed from Exec IR function confGrowAdopt of internal/ir/code/exec/compose.
-func (p *Parser) confGrowAdopt(g GrowState, value *sxirvalue.Node, errs RecEntry) GrowState {
+func (p *Parser) confGrowAdopt(g GrowState, value *valueimpl.Node, errs RecEntry) GrowState {
 	p.growAdopt(&g, value, errs)
 	return g
 }
@@ -210,7 +210,7 @@ func (p *Parser) confGrowIsolate(g GrowState) GrowState {
 
 // confGrowKeepStep runs grow.keepStep for the conformance suite.
 // Printed from Exec IR function confGrowKeepStep of internal/ir/code/exec/compose.
-func (p *Parser) confGrowKeepStep(g GrowState, value *sxirvalue.Node, ok bool, errs RecEntry) (*MemoEntry, GrowState) {
+func (p *Parser) confGrowKeepStep(g GrowState, value *valueimpl.Node, ok bool, errs RecEntry) (*MemoEntry, GrowState) {
 	var r *MemoEntry
 	r = p.growKeepStep(&g, value, ok, errs)
 	return r, g

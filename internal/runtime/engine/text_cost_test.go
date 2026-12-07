@@ -83,7 +83,7 @@ func TestTextCostIsConstantInWholeInputs(t *testing.T) {
 			t.Run(fmt.Sprintf("%v/%s", b, in.name), func(t *testing.T) {
 				t.Parallel()
 				n, err := prog.ParseWith("main", nestedTextInput(2, in.center), ParseOptions{Backend: b, Unit: in.unit})
-				if want := "((" + strings.ToValidUTF8(in.center, "�") + "))"; err != nil || n == nil || n.Value() != any(want) {
+				if want := "((" + strings.ToValidUTF8(in.center, "�") + "))"; err != nil || !n.IsValid() || n.Value() != any(want) {
 					t.Fatalf("value %v, %v; want %q", n, err, want)
 				}
 				assertLinearText(t, []int{1024, 2048, 4096}, func(depth int, budget uint64) error {

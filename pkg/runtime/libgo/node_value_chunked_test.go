@@ -4,7 +4,6 @@ import (
 	"slices"
 	"testing"
 
-	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
 	"syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
@@ -12,7 +11,7 @@ import (
 // its elements, whose chunks later lists share, and that the tuple that a shared splice result
 // becomes holds the same elements flat, since a tuple is never chunked.
 func TestNodeValueKeepsTheTreeOfAChunkedList(t *testing.T) {
-	elems := make([]*sxirvalue.Node, 100)
+	elems := make([]*valueimpl.Node, 100)
 	for i := range elems {
 		elems[i] = nodeOfData(&Data{Kind: valueimpl.MatchKind, Start: int32(i), End: int32(i + 1), Terminal: true})
 	}
@@ -20,7 +19,7 @@ func TestNodeValueKeepsTheTreeOfAChunkedList(t *testing.T) {
 	d.SetChunked(valueimpl.NewChunked(elems))
 	list := nodeOfData(d)
 	var p Parser
-	v, ok := p.nodeValue(list).(*sxirvalue.Node)
+	v, ok := p.nodeValue(list).(*valueimpl.Node)
 	if !ok || D(v).Chunked() == nil || D(v).Chunked() != D(list).Chunked() {
 		t.Fatal("the value of a chunked list does not share its tree")
 	}

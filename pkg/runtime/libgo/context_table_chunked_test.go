@@ -3,7 +3,6 @@ package libgo
 import (
 	"testing"
 
-	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
 	"syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
@@ -11,8 +10,8 @@ import (
 // by their elements: equal elements make equal lists in either form, and one element that differs
 // makes them differ.
 func TestNodesEqualChunkedList(t *testing.T) {
-	leaves := func(n int, last string) []*sxirvalue.Node {
-		out := make([]*sxirvalue.Node, n)
+	leaves := func(n int, last string) []*valueimpl.Node {
+		out := make([]*valueimpl.Node, n)
 		for i := range out {
 			text := "x"
 			if i == n-1 {
@@ -22,7 +21,7 @@ func TestNodesEqualChunkedList(t *testing.T) {
 		}
 		return out
 	}
-	list := func(elems []*sxirvalue.Node, chunked bool) *sxirvalue.Node {
+	list := func(elems []*valueimpl.Node, chunked bool) *valueimpl.Node {
 		d := &Data{Kind: valueimpl.ListKind, End: int32(len(elems))}
 		if chunked {
 			d.SetChunked(valueimpl.NewChunked(elems))
@@ -33,7 +32,7 @@ func TestNodesEqualChunkedList(t *testing.T) {
 	}
 	var p Parser
 	for _, c := range []struct {
-		a, b  *sxirvalue.Node
+		a, b  *valueimpl.Node
 		equal bool
 	}{
 		{list(leaves(100, "x"), true), list(leaves(100, "x"), false), true},

@@ -210,7 +210,7 @@ func generatedStorePolicyCounts(t *testing.T, lib string) []storeCounts {
 		if c.Stream {
 			codegentest.GeneratePackage(t, dir, pkg, mustParse(c.Src), common.GenOptions{Start: c.Start, Stream: true, Observability: true})
 			fmt.Fprintf(&imports, "\t%q\n", "codegentest/"+pkg)
-			fmt.Fprintf(&calls, "\t{ var p sxirinstrument.Profile; _ = %[1]s.ParseStream(strings.NewReader(%[2]s), func(*%[1]s.Node) error { return nil }, sxirruntime.WithProfile(&p)); fmt.Print(evals(p, %[3]q), \" \") }\n\tfmt.Println()\n", pkg, in, c.Rule)
+			fmt.Fprintf(&calls, "\t{ var p sxirinstrument.Profile; _ = %[1]s.ParseStream(strings.NewReader(%[2]s), func(%[1]s.Node) error { return nil }, sxirruntime.WithProfile(&p)); fmt.Print(evals(p, %[3]q), \" \") }\n\tfmt.Println()\n", pkg, in, c.Rule)
 			continue
 		}
 		codegentest.GeneratePackage(t, dir, pkg, mustParse(c.Src), common.GenOptions{Start: c.Start, Types: true, Recognize: true, Observability: true})

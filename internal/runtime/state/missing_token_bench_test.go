@@ -11,7 +11,7 @@ import (
 	"syntaxir.dev/sxir/pkg/runtime/value"
 )
 
-var missingBenchmarkNode *value.Node
+var missingBenchmarkNode value.Node
 var missingBenchmarkError error
 
 // BenchmarkMissingLiteral separates the cost of declaring an insertion site
@@ -44,7 +44,7 @@ func BenchmarkMissingLiteral(b *testing.B) {
 					missingBenchmarkNode, missingBenchmarkError = prog.ParseWith("main", tc.input, o)
 				}
 				b.StopTimer()
-				if missingBenchmarkNode == nil {
+				if !missingBenchmarkNode.IsValid() {
 					b.Fatal("parse returned no tree")
 				}
 				var recovered value.SyntaxErrors

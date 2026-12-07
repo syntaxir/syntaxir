@@ -4,18 +4,17 @@ import (
 	"testing"
 
 	"syntaxir.dev/sxir/internal/runtime/nodes"
-	"syntaxir.dev/sxir/pkg/runtime/value"
 	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 func TestDocumentChangesDirectoryEqualityHasBoundedScratch(t *testing.T) {
-	root := nodes.Ptr(nodes.Data{Kind: valueimpl.KindOf("Root", "main")}.WithElems(make([]*value.Node, 4096)))
+	root := nodes.Ptr(nodes.Data{Kind: valueimpl.KindOf("Root", "main")}.WithElems(make([]*valueimpl.Node, 4096)))
 	for i := range nodes.D(root).Len() {
 		nodes.D(root).SetElem(i, nodes.Ptr(nodes.Data{Kind: valueimpl.KindOf("Leaf", "item"), Start: int32(i), End: int32(i + 1), Text: "a", Terminal: true}))
 	}
 	// Keep aliases and a cycle in the wide graph, not only a flat tree.
 	nodes.D(root).Fields = valueimpl.Fields{{Name: "self", Value: root}, {Name: "alias", Value: nodes.D(root).Elem(0)}}
-	a, b := changeGraphSnapshot(t, root), changeGraphSnapshot(t, root.Clone())
+	a, b := changeGraphSnapshot(t, root), changeGraphSnapshot(t, cloneStored(root))
 	equal := true
 	allocations := testing.AllocsPerRun(10, func() { equal = equal && equalChangeSnapshots(a, b) })
 	if !equal {
@@ -29,14 +28,14 @@ func TestDocumentChangesDirectoryEqualityHasBoundedScratch(t *testing.T) {
 }
 
 func TestDocumentChangesDirectoryEqualityChecksIDEdges(t *testing.T) {
-	leaf := func() *value.Node {
+	leaf := func() *valueimpl.Node {
 		return nodes.Ptr(nodes.Data{Kind: valueimpl.KindOf("Leaf", "item"), Text: "x", Terminal: true})
 	}
 	first, second := leaf(), leaf()
-	root := nodes.Ptr(nodes.Data{Fields: valueimpl.Fields{{Name: "link", Value: first}, {Name: "cycle", Value: nil}}}.WithElems([]*value.Node{first, second, first}))
+	root := nodes.Ptr(nodes.Data{Fields: valueimpl.Fields{{Name: "link", Value: first}, {Name: "cycle", Value: nil}}}.WithElems([]*valueimpl.Node{first, second, first}))
 	nodes.D(root).Fields[1].Value = root
 	a := changeGraphSnapshot(t, root)
-	changed := root.Clone()
+	changed := cloneStored(root)
 	nodes.D(changed).SetElem(2, nodes.D(changed).Elem(1))
 	b := changeGraphSnapshot(t, changed)
 	if a.graph.count() != b.graph.count() {
@@ -45,7 +44,7 @@ func TestDocumentChangesDirectoryEqualityChecksIDEdges(t *testing.T) {
 	if equalChangeSnapshots(a, b) {
 		t.Fatal("equal-sized graphs lost child alias topology")
 	}
-	changed = root.Clone()
+	changed = cloneStored(root)
 	nodes.D(changed).Fields[0].Value = nodes.D(changed).Elem(1)
 	b = changeGraphSnapshot(t, changed)
 	if a.graph.count() != b.graph.count() {
@@ -57,7 +56,7 @@ func TestDocumentChangesDirectoryEqualityChecksIDEdges(t *testing.T) {
 }
 
 func TestDocumentChangesDirectoryEqualitySupportsChunkedChildStorage(t *testing.T) {
-	root := nodes.Ptr(nodes.Data{}.WithElems(make([]*value.Node, snapshotChildChunkSize+1)))
+	root := nodes.Ptr(nodes.Data{}.WithElems(make([]*valueimpl.Node, snapshotChildChunkSize+1)))
 	for i := range nodes.D(root).Len() {
 		nodes.D(root).SetElem(i, nodes.Ptr(nodes.Data{Text: "x", Terminal: true}))
 	}

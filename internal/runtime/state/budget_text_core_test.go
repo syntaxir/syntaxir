@@ -62,7 +62,7 @@ rule piece = .*`
 		for _, b := range []engine.Backend{engine.Closure, engine.Bytecode, engine.BytecodeIterative} {
 			for _, u := range []sxirinput.PositionUnit{sxirinput.Bytes, sxirinput.CodePoints} {
 				retained, err := prog.ParseWith("main", strings.Repeat("oldλ\xff", 90), engine.ParseOptions{Backend: b, Unit: u, Limits: runtime.Limits{Compute: 1 << 50}})
-				if err != nil || retained == nil {
+				if err != nil || !retained.IsValid() {
 					t.Fatalf("retained parse %v/%v: %v", b, u, err)
 				}
 				before, _ := json.Marshal(retained)
@@ -102,14 +102,14 @@ rule piece = .*`
 						// tightened limit stops no parse; the cancellation, which the check after
 						// the trace function observes, stops every parse that sets it.
 						if cancel {
-							if n != nil || !errors.Is(err, context.Canceled) {
+							if n.IsValid() || !errors.Is(err, context.Canceled) {
 								t.Fatalf("%v/%v trace=%t recognition=%t cancel=%t: n=%v err=%v want %v", b, u, traceText, recognize, cancel, n, err, context.Canceled)
 							}
-						} else if err != nil || (!recognize && n == nil) {
+						} else if err != nil || (!recognize && !n.IsValid()) {
 							t.Fatalf("source substring %v: n=%v err=%v", b, n, err)
 						}
 						n, err = prog.ParseWith("main", source, engine.ParseOptions{Backend: b, Unit: u, Recognize: recognize})
-						if err != nil || (!recognize && n == nil) || (recognize && n != nil) {
+						if err != nil || (!recognize && !n.IsValid()) || (recognize && n.IsValid()) {
 							t.Fatalf("%v/%v retry: n=%v err=%v", b, u, n, err)
 						}
 						after, _ := json.Marshal(retained)

@@ -8,6 +8,7 @@ import (
 	"syntaxir.dev/sxir/pkg/runtime"
 	"syntaxir.dev/sxir/pkg/runtime/input"
 	"syntaxir.dev/sxir/pkg/runtime/value"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // Document parses a text that is edited repeatedly. It reuses the memo of the previous parse for
@@ -43,7 +44,7 @@ type Document struct {
 	edits    []state.DocEdit // all edits so far; nodes record how many their positions account for
 	runs     map[state.RunKey]*state.RunRecord
 	runGen   uint32             // edit generation of runs; unchanged parses keep this map
-	kids     []*value.Node      // the parser's stack of repetition values, kept for the next parse
+	kids     []*valueimpl.Node  // the parser's stack of repetition values, kept for the next parse
 	machine  state.BackendState // the backend state of the last parse, cleared and kept for the next one
 	// resumed is the number of repetition elements the last Parse resumed (for tests).
 	resumed int
@@ -65,7 +66,7 @@ type Runner interface {
 	// Shared returns the program part that a parser for this runner reads.
 	Shared() *state.SharedProgram
 	// Run parses p's input from the rule start on backend b.
-	Run(p *state.Parser, b state.Backend, start string) (*value.Node, error)
+	Run(p *state.Parser, b state.Backend, start string) (*valueimpl.Node, error)
 }
 
 // New returns a Document that parses the text in from the rule start
@@ -90,13 +91,19 @@ func (d *Document) Stats() runtime.ParseStats { return d.stats }
 
 // Parse parses the current text. Parser-produced syntax diagnostics belong to
 // this call; returned Nodes can share the Document's mutable graph.
-func (d *Document) Parse() (*value.Node, error) { return d.ParseWith(d.defaults) }
+func (d *Document) Parse() (value.Node, error) { return d.ParseWith(d.defaults) }
 
 // ParseWith parses using fully resolved options. Unit, effective backend and
 // recognition mode must match construction; this method does not merge defaults.
-func (d *Document) ParseWith(o state.ParseOptions) (*value.Node, error) {
+func (d *Document) ParseWith(o state.ParseOptions) (value.Node, error) {
+	n, err := d.parseStored(o)
+	return value.NodeOf(n), err
+}
+
+// parseStored is ParseWith returning the stored value of the parse.
+func (d *Document) parseStored(o state.ParseOptions) (*valueimpl.Node, error) {
 	if d.changes != nil {
-		var n *value.Node
+		var n *valueimpl.Node
 		_, err := d.snapshotWith(o, &n)
 		return n, err
 	}
@@ -105,7 +112,7 @@ func (d *Document) ParseWith(o state.ParseOptions) (*value.Node, error) {
 
 // parseWithCapture keeps parsing and result capture inside one interruption and
 // cleanup boundary. capture uses the same controller as the parser.
-func (d *Document) parseWithCapture(o state.ParseOptions, capture func(*state.Parser, *value.Node, error) error) (n *value.Node, err error) {
+func (d *Document) parseWithCapture(o state.ParseOptions, capture func(*state.Parser, *valueimpl.Node, error) error) (n *valueimpl.Node, err error) {
 	if err := d.checkOptions(o); err != nil {
 		return nil, err
 	}

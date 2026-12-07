@@ -149,7 +149,7 @@ var (
 	// The traced copies, in a build with observability.
 	tracedStreamBodyRef = regexp.MustCompile(`(?m)^\tstreamRuleTraced\.Body = (e\d+)$`)
 	tracedBatchBodyRef  = regexp.MustCompile(`(?m)^\trulesTraced\[\d+\]\.Body = (e\d+)$`)
-	streamMethodRe      = regexp.MustCompile(`(?ms)^func (e\d+)\(p \*rt\.Parser(?:, _ int)?\) \(\*sxirvalue\.Node, bool\) \{\n.*?^\}\n`)
+	streamMethodRe      = regexp.MustCompile(`(?ms)^func (e\d+)\(p \*rt\.Parser(?:, _ int)?\) \(\*rt\.StoredNode, bool\) \{\n.*?^\}\n`)
 	methodRefRe         = regexp.MustCompile(`\be\d+\b`)
 	scopeVarRe          = regexp.MustCompile(`\bscope\d+\b`)
 	// streamStatements are the statements that the stream repetition adds to the batch body.
@@ -234,7 +234,7 @@ import (
 	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
 IMPORTS)
 
-var entries = []func(io.Reader, func(*sxirvalue.Node) error, ...sxirruntime.ParseOption) error{
+var entries = []func(io.Reader, func(sxirvalue.Node) error, ...sxirruntime.ParseOption) error{
 ENTRIES}
 
 func sum(v any) string {
@@ -275,12 +275,12 @@ func main() {
 				var events []sxirinstrument.TraceEvent
 				var elems []any
 				reads := 0
-				emit := func(n *sxirvalue.Node) error { elems = append(elems, [2]any{reads, n}); return nil }
+				emit := func(n sxirvalue.Node) error { elems = append(elems, [2]any{reads, n}); return nil }
 				err := entries[i](&reader{s: in, chunk: chunk, reads: &reads}, emit, sxirruntime.WithTrace(func(e sxirinstrument.TraceEvent) { events = append(events, e) }))
 				var prof sxirinstrument.Profile
 				reads = 0
 				elems2 := 0
-				perr := entries[i](&reader{s: in, chunk: chunk, reads: &reads}, func(*sxirvalue.Node) error { elems2++; return nil }, sxirruntime.WithProfile(&prof))
+				perr := entries[i](&reader{s: in, chunk: chunk, reads: &reads}, func(sxirvalue.Node) error { elems2++; return nil }, sxirruntime.WithProfile(&prof))
 				snap := prof.Snapshot()
 				snap.Time = 0
 				for k := range snap.Rules {

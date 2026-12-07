@@ -16,8 +16,8 @@ import (
 // the matches of the same tree with flat lists, at the same paths, and charges the same: the
 // smallest compute limit that lets it finish is the same.
 func TestStructuralQueryChunkedLists(t *testing.T) {
-	tree := func(chunked bool) *value.Node {
-		elems := []*value.Node{nil}
+	tree := func(chunked bool) *valueimpl.Node {
+		elems := []*valueimpl.Node{nil}
 		for i := range 300 {
 			elems = append(elems, nodes.Ptr(nodes.Data{Kind: valueimpl.KindOf(valueimpl.TypeString, "identifier"), Terminal: true, Text: fmt.Sprint(i)}))
 		}
@@ -33,13 +33,13 @@ func TestStructuralQueryChunkedLists(t *testing.T) {
 		Text string
 		Path []Edge
 	}
-	run := func(q *Query, root *value.Node, opts ...Option) ([]found, error) {
-		ms, err := q.Matches(root, opts...)
+	run := func(q *Query, root *valueimpl.Node, opts ...Option) ([]found, error) {
+		ms, err := q.Matches(value.NodeOf(root), opts...)
 		var out []found
 		for _, m := range ms {
 			for _, c := range m.Captures {
 				text := ""
-				if n, ok := c.Value.(*value.Node); ok {
+				if n, ok := c.Value.(*valueimpl.Node); ok {
 					text = n.Text()
 				}
 				out = append(out, found{text, c.Path})
@@ -64,9 +64,9 @@ func TestStructuralQueryChunkedLists(t *testing.T) {
 		if err != nil || !reflect.DeepEqual(got, want) {
 			t.Fatalf("%+v on chunked lists: %v, %v; want %v", p, got, err, want)
 		}
-		least := func(root *value.Node) uint64 {
+		least := func(root *valueimpl.Node) uint64 {
 			for limit := uint64(1); ; limit++ {
-				if _, err := q.Matches(root, WithLimits(runtime.Limits{Compute: limit})); !errors.Is(err, runtime.ErrLimit) {
+				if _, err := q.Matches(value.NodeOf(root), WithLimits(runtime.Limits{Compute: limit})); !errors.Is(err, runtime.ErrLimit) {
 					return limit
 				}
 			}

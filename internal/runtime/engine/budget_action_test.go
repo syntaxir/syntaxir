@@ -15,13 +15,13 @@ import (
 	"syntaxir.dev/sxir/internal/testing/statetest"
 	"syntaxir.dev/sxir/pkg/runtime"
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
-	"syntaxir.dev/sxir/pkg/runtime/value"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
-func actionBudgetNodes(n int) []*value.Node {
-	items := make([]*value.Node, n)
+func actionBudgetNodes(n int) []*valueimpl.Node {
+	items := make([]*valueimpl.Node, n)
 	for i := range items {
-		items[i] = nodes.Ptr(nodes.Data{Start: int32(i), End: int32(i + 1), Terminal: true, Text: "x"})
+		items[i] = (nodes.Ptr(nodes.Data{Start: int32(i), End: int32(i + 1), Terminal: true, Text: "x"}))
 	}
 	return items
 }
@@ -161,7 +161,7 @@ rule items = [a-z] #atomic*`)
 								state.TraceParser(e).Control = state.NewBudgetControl(nil, runtime.Limits{Compute: 128})
 							}
 						}})
-						if !armed || n != nil || !errors.Is(err, runtime.ErrLimit) {
+						if !armed || n.IsValid() || !errors.Is(err, runtime.ErrLimit) {
 							t.Fatalf("controlled parse: armed=%t node=%v err=%v", armed, n, err)
 						}
 						n, err = prog.ParseWith("main", input, ParseOptions{Backend: backend, Unit: unit})
@@ -200,11 +200,11 @@ rule items = [a-z] #atomic*`)
 						state.TraceParser(e).Control = attempt
 					}
 				}})
-				if !armed || n != nil || !errors.Is(err, context.Canceled) || attempt.Used < 128 {
+				if !armed || n.IsValid() || !errors.Is(err, context.Canceled) || attempt.Used < 128 {
 					t.Fatalf("controlled parse: armed=%t node=%v err=%v, want cancellation and no result", armed, n, err)
 				}
 				n, err = prog.ParseWith("main", "abc", ParseOptions{Backend: backend, Unit: unit})
-				if err != nil || n == nil {
+				if err != nil || !n.IsValid() {
 					t.Fatalf("pooled retry: node=%v err=%v", n, err)
 				}
 			})
@@ -233,7 +233,7 @@ rule items = [a-z]* #atomic`)
 				}
 				armed := false
 				n, err := shortCircuit.ParseWith("main", strings.TrimSuffix(input, "!"), ParseOptions{Backend: backend, Unit: unit, Trace: func(e TraceEvent) { armContext(e, &armed) }})
-				if !armed || err != nil || n == nil {
+				if !armed || err != nil || !n.IsValid() {
 					t.Fatalf("short-circuit parse: armed=%t node=%v err=%v", armed, n, err)
 				}
 
@@ -244,11 +244,11 @@ rule items = [a-z]* #atomic`)
 						state.TraceParser(e).Control = state.NewBudgetControl(nil, runtime.Limits{Compute: 256})
 					}
 				}})
-				if !armed || n != nil || !errors.Is(err, runtime.ErrLimit) {
+				if !armed || n.IsValid() || !errors.Is(err, runtime.ErrLimit) {
 					t.Fatalf("recovery swallowed action interruption: armed=%t node=%v err=%v", armed, n, err)
 				}
 				n, err = recovery.ParseWith("main", input, ParseOptions{Backend: backend, Unit: unit})
-				if err != nil || n == nil {
+				if err != nil || !n.IsValid() {
 					t.Fatalf("recovery retry: node=%v err=%v", n, err)
 				}
 			})

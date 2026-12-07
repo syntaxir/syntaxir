@@ -1,4 +1,4 @@
-protocol 52
+protocol 53
 const BaseString untyped int = 0
 const ExpFar ExpID = 536870912
 const IdAny ExpID = 0
@@ -52,39 +52,39 @@ const TypeTupleValue untyped string = "(tuple)"
 func AllocSlice[T any](*Chunk[T], int) []T
 func Alloc[T any](*Chunk[T]) *T
 func AsTval(any) TVal
-func BaseNode(*syntaxir.dev/sxir/pkg/runtime/value.Node) *syntaxir.dev/sxir/pkg/runtime/value.Node
-func D(*syntaxir.dev/sxir/pkg/runtime/value.Node) *Data
-func DocumentParseConverted[T any](*documentState, parseOptions, func(*syntaxir.dev/sxir/pkg/runtime/value.Node, *BudgetControl, error) T) (T, error)
-func IterateNodes(*grammar, []syntaxir.dev/sxir/pkg/runtime.ParseOption, func(func(*syntaxir.dev/sxir/pkg/runtime/value.Node) error) error) (*syntaxir.dev/sxir/pkg/runtime.StreamIterator, error)
+func BaseNode(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
+func D(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) *Data
+func DocumentParseConverted[T any](*documentState, parseOptions, func(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, *BudgetControl, error) T) (T, error)
+func IterateNodes(*grammar, []syntaxir.dev/sxir/pkg/runtime.ParseOption, func(func(syntaxir.dev/sxir/pkg/runtime/value.Node) error) error) (*syntaxir.dev/sxir/pkg/runtime.StreamIterator, error)
 func IterateStream[T any](*grammar, []syntaxir.dev/sxir/pkg/runtime.ParseOption, func(func(T) error) error) (*StreamPull[T], error)
 func KindOf(string, string) *syntaxir.dev/sxir/pkg/runtime/value/impl.Kind
 func MakeDocument(*Rule, string, []syntaxir.dev/sxir/pkg/runtime.ParseOption) (*Document, error)
 func NewGrammar(int) *grammar
-func NewNode(syntaxir.dev/sxir/pkg/runtime/value.NodeKind, int, int, string, []*syntaxir.dev/sxir/pkg/runtime/value.Node, string, syntaxir.dev/sxir/pkg/runtime/value/impl.Fields, any) *syntaxir.dev/sxir/pkg/runtime/value.Node
+func NewNode(syntaxir.dev/sxir/pkg/runtime/value.NodeKind, int, int, string, []*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, string, syntaxir.dev/sxir/pkg/runtime/value/impl.Fields, any) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 func NewNodeTypeKinds(string) *nodeTypeKinds
 func NewRules[S interface{~struct{Name string; Value *Shaper; Flags uint16; Seen int32; Scope uint16; Vars uint16}}, E interface{~struct{Id int; Where string; NodeType string; OpNodeType string; Cycle int32}}]([]S, [][]string, []E) []*Rule
 func NewTError(int, int, string) *TError
 func NewTMissing(int, string, string) *TMissing
 func NewTRules([]*Rule) []*TRule
-func RawField(*syntaxir.dev/sxir/pkg/runtime/value.Node, string) any
+func RawField(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, string) any
 func ReaderAtInput(io.ReaderAt, int64) ReaderSource
 func ReaderInput(io.Reader) ReaderSource
 func RenamedExpected(*Parser, []ExpID, ExpID) []ExpID
 func ResolveOptions(*grammar, []syntaxir.dev/sxir/pkg/runtime.ParseOption) (parseOptions, error)
-func RunParse(*Rule, string, []syntaxir.dev/sxir/pkg/runtime.ParseOption) (*syntaxir.dev/sxir/pkg/runtime/value.Node, error)
-func RunParseConverted[T any](*Rule, string, parseOptions, func(*syntaxir.dev/sxir/pkg/runtime/value.Node, *BudgetControl, error) T) (T, error)
-func RunParseResolved(*Rule, string, parseOptions) (*syntaxir.dev/sxir/pkg/runtime/value.Node, error)
-func RunParseSource(*Rule, ReaderSource, []syntaxir.dev/sxir/pkg/runtime.ParseOption) (*syntaxir.dev/sxir/pkg/runtime/value.Node, error)
-func RunParseSourceConverted[T any](*Rule, ReaderSource, parseOptions, func(*syntaxir.dev/sxir/pkg/runtime/value.Node, *BudgetControl, error) T) (T, error)
-func RunParseSourceResolved(*Rule, ReaderSource, parseOptions) (*syntaxir.dev/sxir/pkg/runtime/value.Node, error)
-func RunParseStream(*Rule, io.Reader, func(*syntaxir.dev/sxir/pkg/runtime/value.Node) error, []syntaxir.dev/sxir/pkg/runtime.ParseOption) error
-func RunParseStreamWithBudget(*Rule, io.Reader, func(*syntaxir.dev/sxir/pkg/runtime/value.Node, *BudgetControl) error, []syntaxir.dev/sxir/pkg/runtime.ParseOption) error
+func RunParse(*Rule, string, []syntaxir.dev/sxir/pkg/runtime.ParseOption) (syntaxir.dev/sxir/pkg/runtime/value.Node, error)
+func RunParseConverted[T any](*Rule, string, parseOptions, func(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, *BudgetControl, error) T) (T, error)
+func RunParseResolved(*Rule, string, parseOptions) (syntaxir.dev/sxir/pkg/runtime/value.Node, error)
+func RunParseSource(*Rule, ReaderSource, []syntaxir.dev/sxir/pkg/runtime.ParseOption) (syntaxir.dev/sxir/pkg/runtime/value.Node, error)
+func RunParseSourceConverted[T any](*Rule, ReaderSource, parseOptions, func(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, *BudgetControl, error) T) (T, error)
+func RunParseSourceResolved(*Rule, ReaderSource, parseOptions) (syntaxir.dev/sxir/pkg/runtime/value.Node, error)
+func RunParseStream(*Rule, io.Reader, func(syntaxir.dev/sxir/pkg/runtime/value.Node) error, []syntaxir.dev/sxir/pkg/runtime.ParseOption) error
+func RunParseStreamWithBudget(*Rule, io.Reader, func(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, *BudgetControl) error, []syntaxir.dev/sxir/pkg/runtime.ParseOption) error
 func SetInsertion([]*Rule, []*Rule)
 func SetMemoReport(*string)
-func SetNodeElems(*syntaxir.dev/sxir/pkg/runtime/value.Node, []*syntaxir.dev/sxir/pkg/runtime/value.Node)
-func SetNodeField(*syntaxir.dev/sxir/pkg/runtime/value.Node, string, any)
-func SetNodeStart(*syntaxir.dev/sxir/pkg/runtime/value.Node, int)
-func SetNodeText(*syntaxir.dev/sxir/pkg/runtime/value.Node, string)
+func SetNodeElems(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, []*syntaxir.dev/sxir/pkg/runtime/value/impl.Node)
+func SetNodeField(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, string, any)
+func SetNodeStart(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, int)
+func SetNodeText(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, string)
 func SetTInsertion([]*TRule, []*TRule)
 func TAs[T any](any) T
 func TBack(*TPubHooks, any) any
@@ -120,15 +120,15 @@ func TraceRule(*Rule) *Rule
 func TraceRules([]*Rule) []*Rule
 func TraceTRules([]*TRule) []*TRule
 func TypedDocumentParse[T any](*Document, *TRule, parseOptions, budgetControlSetter, TMover, func(any) T) (T, error)
-func UnboxNode(*syntaxir.dev/sxir/pkg/runtime/value.Node) any
+func UnboxNode(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) any
 func UnboxValue(any) any
 method (*ActCtx) ActionCastFailed(any, *FieldType, int, int) any
-method (*ActCtx) ActionSetField(*syntaxir.dev/sxir/pkg/runtime/value.Node, string, any)
+method (*ActCtx) ActionSetField(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, string, any)
 method (*ActCtx) ActionSetSpan(int, int)
-method (*ActCtx) ActionStruct(string, int) *syntaxir.dev/sxir/pkg/runtime/value.Node
+method (*ActCtx) ActionStruct(string, int) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*ActCtx) Cap(int) any
-method (*ActCtx) NewList([]*syntaxir.dev/sxir/pkg/runtime/value.Node) *syntaxir.dev/sxir/pkg/runtime/value.Node
-method (*ActCtx) NewListLogical([]*syntaxir.dev/sxir/pkg/runtime/value.Node) *syntaxir.dev/sxir/pkg/runtime/value.Node
+method (*ActCtx) NewList([]*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
+method (*ActCtx) NewListLogical([]*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*ActCtx) Var(int) any
 method (*BudgetControl) Check()
 method (*Chunk) MemoryBytes() uint64
@@ -137,7 +137,7 @@ method (*Document) BeginParse() error
 method (*Document) CacheStats() syntaxir.dev/sxir/pkg/runtime.CacheStats
 method (*Document) Edit(int, int, string) error
 method (*Document) EndParse()
-method (*Document) Parse(...syntaxir.dev/sxir/pkg/runtime.ParseOption) (*syntaxir.dev/sxir/pkg/runtime/value.Node, error)
+method (*Document) Parse(...syntaxir.dev/sxir/pkg/runtime.ParseOption) (syntaxir.dev/sxir/pkg/runtime/value.Node, error)
 method (*Document) ResetHistory()
 method (*Document) ResolveParseOptions([]syntaxir.dev/sxir/pkg/runtime.ParseOption) (parseOptions, error)
 method (*Document) Stats() syntaxir.dev/sxir/pkg/runtime.ParseStats
@@ -146,23 +146,23 @@ method (*Document) Unit() syntaxir.dev/sxir/pkg/runtime/input.PositionUnit
 method (*Parser) ActionBinary(int, any, any) (any, any)
 method (*Parser) ActionConforms(*FieldType, any) bool
 method (*Parser) ActionConvert(*nodeTypeKinds, any) (any, any)
-method (*Parser) ActionCover(*syntaxir.dev/sxir/pkg/runtime/value.Node, any, bool) bool
-method (*Parser) ActionEnter(*ActCtx, []*syntaxir.dev/sxir/pkg/runtime/value.Node, int) (int, int)
+method (*Parser) ActionCover(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, any, bool) bool
+method (*Parser) ActionEnter(*ActCtx, []*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, int) (int, int)
 method (*Parser) ActionFilterKeep(any) (bool, any)
-method (*Parser) ActionHull(*ActCtx, bool, []*syntaxir.dev/sxir/pkg/runtime/value.Node) *syntaxir.dev/sxir/pkg/runtime/value.Node
-method (*Parser) ActionHullLogical(*ActCtx, bool, []*syntaxir.dev/sxir/pkg/runtime/value.Node) *syntaxir.dev/sxir/pkg/runtime/value.Node
-method (*Parser) ActionItemAt([]*syntaxir.dev/sxir/pkg/runtime/value.Node, int, bool) any
-method (*Parser) ActionItems(string, any) ([]*syntaxir.dev/sxir/pkg/runtime/value.Node, any)
+method (*Parser) ActionHull(*ActCtx, bool, []*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
+method (*Parser) ActionHullLogical(*ActCtx, bool, []*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
+method (*Parser) ActionItemAt([]*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, int, bool) any
+method (*Parser) ActionItems(string, any) ([]*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, any)
 method (*Parser) ActionLength(any) (any, any)
 method (*Parser) ActionLogic(int, any) (bool, any)
-method (*Parser) ActionMade(*ActCtx, *syntaxir.dev/sxir/pkg/runtime/value.Node, bool)
+method (*Parser) ActionMade(*ActCtx, *syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
 method (*Parser) ActionMember(*ActCtx, int, any, string, string) (any, any)
 method (*Parser) ActionNodeType(string) *nodeTypeKinds
 method (*Parser) ActionPush(*ActCtx, string, any) any
 method (*Parser) ActionPushItems(*ActCtx, string, any) any
 method (*Parser) ActionText(any) (string, any)
 method (*Parser) ActionUnary(int, any) (any, any)
-method (*Parser) Anchor(bool, ExpID) (*syntaxir.dev/sxir/pkg/runtime/value.Node, bool)
+method (*Parser) Anchor(bool, ExpID) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
 method (*Parser) At(int) int32
 method (*Parser) AtEnd() bool
 method (*Parser) AtEndOrdinary() bool
@@ -171,18 +171,18 @@ method (*Parser) AtLineEndOrdinary() bool
 method (*Parser) AtLineEndTraced() bool
 method (*Parser) AtLineStart() bool
 method (*Parser) AtLineStartOrdinary() bool
-method (*Parser) AttachCaptures(*syntaxir.dev/sxir/pkg/runtime/value.Node, []string, *CaptureFrame, int, int) *syntaxir.dev/sxir/pkg/runtime/value.Node
+method (*Parser) AttachCaptures(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, []string, *CaptureFrame, int, int) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*Parser) Bind(int, func(*ActCtx) (any, any)) bool
-method (*Parser) Call(*Rule, int) (*syntaxir.dev/sxir/pkg/runtime/value.Node, bool)
-method (*Parser) DiagnosticAttr(matcher, ExpID) (*syntaxir.dev/sxir/pkg/runtime/value.Node, bool)
+method (*Parser) Call(*Rule, int) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
+method (*Parser) DiagnosticAttr(matcher, ExpID) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
 method (*Parser) DropKids(int)
-method (*Parser) EmitStream(*syntaxir.dev/sxir/pkg/runtime/value.Node, int)
+method (*Parser) EmitStream(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, int)
 method (*Parser) Enter()
-method (*Parser) ErrorAttr(matcher, ExpID) (*syntaxir.dev/sxir/pkg/runtime/value.Node, bool)
+method (*Parser) ErrorAttr(matcher, ExpID) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
 method (*Parser) ExaminedBegin() int
 method (*Parser) ExaminedEnd(int) int
 method (*Parser) Expect(int, ExpID)
-method (*Parser) Finish(*Rule, *CaptureFrame, *syntaxir.dev/sxir/pkg/runtime/value.Node, int) *syntaxir.dev/sxir/pkg/runtime/value.Node
+method (*Parser) Finish(*Rule, *CaptureFrame, *syntaxir.dev/sxir/pkg/runtime/value/impl.Node, int) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*Parser) FirstCall(*Rule) bool
 method (*Parser) FrameTop() FrameMark
 method (*Parser) FreshFrame() *CaptureFrame
@@ -191,66 +191,66 @@ method (*Parser) HasCharOrdinary(rune, bool) bool
 method (*Parser) HasCharTraced(rune, bool) bool
 method (*Parser) InsertMissing(int, int, []ExpID) (*syntaxir.dev/sxir/pkg/runtime/value.SyntaxError, bool)
 method (*Parser) InsertMissingLogical(int, int, []ExpID) (*syntaxir.dev/sxir/pkg/runtime/value.SyntaxError, bool)
-method (*Parser) InvokePlain(*Rule, int) (*syntaxir.dev/sxir/pkg/runtime/value.Node, bool)
+method (*Parser) InvokePlain(*Rule, int) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
 method (*Parser) Isolate(int) ExpMark
 method (*Parser) Keep([]ExpID) []ExpID
 method (*Parser) KeyUnits(*Rule)
-method (*Parser) Kids(int) []*syntaxir.dev/sxir/pkg/runtime/value.Node
-method (*Parser) LeftAnswer(*Rule) (*syntaxir.dev/sxir/pkg/runtime/value.Node, bool)
+method (*Parser) Kids(int) []*syntaxir.dev/sxir/pkg/runtime/value/impl.Node
+method (*Parser) LeftAnswer(*Rule) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
 method (*Parser) LiteralText(int, string) string
 method (*Parser) LookBegin(int)
 method (*Parser) LookEnd(bool)
 method (*Parser) MakeError(int, []ExpID) *syntaxir.dev/sxir/pkg/runtime/value.SyntaxError
 method (*Parser) MakeErrorLogical(int, []ExpID) *syntaxir.dev/sxir/pkg/runtime/value.SyntaxError
 method (*Parser) Mark() Mark
-method (*Parser) MatchAny(bool) (*syntaxir.dev/sxir/pkg/runtime/value.Node, bool)
-method (*Parser) MatchAnyLogical(bool) (*syntaxir.dev/sxir/pkg/runtime/value.Node, bool)
-method (*Parser) MatchAnyOrdinary(bool) (*syntaxir.dev/sxir/pkg/runtime/value.Node, bool)
+method (*Parser) MatchAny(bool) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
+method (*Parser) MatchAnyLogical(bool) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
+method (*Parser) MatchAnyOrdinary(bool) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
 method (*Parser) MatchChar(rune, bool) (int, bool)
 method (*Parser) MatchCharTraced(rune, bool) (int, bool)
-method (*Parser) MatchLiteral([]rune, string, ExpID, bool) (*syntaxir.dev/sxir/pkg/runtime/value.Node, bool)
-method (*Parser) MatchLiteralFold([]rune, ExpID, bool) (*syntaxir.dev/sxir/pkg/runtime/value.Node, bool)
-method (*Parser) MatchLiteralFoldLogical([]rune, ExpID, bool) (*syntaxir.dev/sxir/pkg/runtime/value.Node, bool)
-method (*Parser) MatchLiteralFoldOrdinary([]rune, ExpID, bool) (*syntaxir.dev/sxir/pkg/runtime/value.Node, bool)
-method (*Parser) MatchLiteralFoldTraced([]rune, ExpID, bool) (*syntaxir.dev/sxir/pkg/runtime/value.Node, bool)
-method (*Parser) MatchLiteralLogical([]rune, string, ExpID, bool) (*syntaxir.dev/sxir/pkg/runtime/value.Node, bool)
-method (*Parser) MatchLiteralOrdinary([]rune, string, ExpID, bool) (*syntaxir.dev/sxir/pkg/runtime/value.Node, bool)
-method (*Parser) MatchLiteralTraced([]rune, string, ExpID, bool) (*syntaxir.dev/sxir/pkg/runtime/value.Node, bool)
+method (*Parser) MatchLiteral([]rune, string, ExpID, bool) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
+method (*Parser) MatchLiteralFold([]rune, ExpID, bool) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
+method (*Parser) MatchLiteralFoldLogical([]rune, ExpID, bool) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
+method (*Parser) MatchLiteralFoldOrdinary([]rune, ExpID, bool) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
+method (*Parser) MatchLiteralFoldTraced([]rune, ExpID, bool) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
+method (*Parser) MatchLiteralLogical([]rune, string, ExpID, bool) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
+method (*Parser) MatchLiteralOrdinary([]rune, string, ExpID, bool) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
+method (*Parser) MatchLiteralTraced([]rune, string, ExpID, bool) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
 method (*Parser) MergeExpected(int, []ExpID)
 method (*Parser) MissingActivation() int
 method (*Parser) MissingLen() int
 method (*Parser) MissingScope(ExpID) int
 method (*Parser) MissingScopeEnd(int)
-method (*Parser) NewBranch(*syntaxir.dev/sxir/pkg/runtime/value/impl.Kind, int32, int32, []*syntaxir.dev/sxir/pkg/runtime/value.Node) *syntaxir.dev/sxir/pkg/runtime/value.Node
-method (*Parser) NewBranchOrdinary(*syntaxir.dev/sxir/pkg/runtime/value/impl.Kind, int32, int32, []*syntaxir.dev/sxir/pkg/runtime/value.Node) *syntaxir.dev/sxir/pkg/runtime/value.Node
-method (*Parser) NewErrorNode(int, *syntaxir.dev/sxir/pkg/runtime/value.SyntaxError) *syntaxir.dev/sxir/pkg/runtime/value.Node
+method (*Parser) NewBranch(*syntaxir.dev/sxir/pkg/runtime/value/impl.Kind, int32, int32, []*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
+method (*Parser) NewBranchOrdinary(*syntaxir.dev/sxir/pkg/runtime/value/impl.Kind, int32, int32, []*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
+method (*Parser) NewErrorNode(int, *syntaxir.dev/sxir/pkg/runtime/value.SyntaxError) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*Parser) NewFrame(int) *CaptureFrame
-method (*Parser) NewMissingNode(int, string, *syntaxir.dev/sxir/pkg/runtime/value.SyntaxError) *syntaxir.dev/sxir/pkg/runtime/value.Node
-method (*Parser) NewNode(Data) *syntaxir.dev/sxir/pkg/runtime/value.Node
-method (*Parser) NewNodeElems(Data, []*syntaxir.dev/sxir/pkg/runtime/value.Node) *syntaxir.dev/sxir/pkg/runtime/value.Node
-method (*Parser) NewNodeOrdinary(Data) *syntaxir.dev/sxir/pkg/runtime/value.Node
-method (*Parser) NewTerminal(int32, int32, string) *syntaxir.dev/sxir/pkg/runtime/value.Node
-method (*Parser) NewTerminalOrdinary(int32, int32, string) *syntaxir.dev/sxir/pkg/runtime/value.Node
+method (*Parser) NewMissingNode(int, string, *syntaxir.dev/sxir/pkg/runtime/value.SyntaxError) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
+method (*Parser) NewNode(Data) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
+method (*Parser) NewNodeElems(Data, []*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
+method (*Parser) NewNodeOrdinary(Data) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
+method (*Parser) NewTerminal(int32, int32, string) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
+method (*Parser) NewTerminalOrdinary(int32, int32, string) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*Parser) NextOrdinary() (rune, int, bool)
-method (*Parser) Nodes(int) []*syntaxir.dev/sxir/pkg/runtime/value.Node
+method (*Parser) Nodes(int) []*syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*Parser) OpenFrame(int, bool) *CaptureFrame
-method (*Parser) OperatorsRuleParse(*Rule, int) (*syntaxir.dev/sxir/pkg/runtime/value.Node, bool)
+method (*Parser) OperatorsRuleParse(*Rule, int) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
 method (*Parser) Peek() (rune, int, bool)
 method (*Parser) PeekOrdinary() (rune, int, bool)
 method (*Parser) PeekTraced() (rune, int, bool)
 method (*Parser) PollUnits()
 method (*Parser) Predicate(func(*ActCtx) (any, any)) bool
 method (*Parser) PushRecovered(*syntaxir.dev/sxir/pkg/runtime/value.SyntaxError)
-method (*Parser) RecoverAttr(matcher, matcher, bool) (*syntaxir.dev/sxir/pkg/runtime/value.Node, bool)
+method (*Parser) RecoverAttr(matcher, matcher, bool) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
 method (*Parser) Reset(Mark)
 method (*Parser) ResetMissing(int)
 method (*Parser) Restore(int, int)
 method (*Parser) RestoreMissing(int, int, int)
 method (*Parser) ResumeBegin(*RunState)
-method (*Parser) ResumeEnd(*RunState, bool, *syntaxir.dev/sxir/pkg/runtime/value.Node)
+method (*Parser) ResumeEnd(*RunState, bool, *syntaxir.dev/sxir/pkg/runtime/value/impl.Node)
 method (*Parser) ResumeFinish(*RunState)
 method (*Parser) ResumeMore(*RunState) bool
-method (*Parser) ResumeNext(*RunState) (*syntaxir.dev/sxir/pkg/runtime/value.Node, bool)
+method (*Parser) ResumeNext(*RunState) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
 method (*Parser) ResumeOn() bool
 method (*Parser) ResumeStart(int, int, int, bool) *RunState
 method (*Parser) RewindFrames(FrameMark)
@@ -258,24 +258,24 @@ method (*Parser) RunBegin(int, bool, bool)
 method (*Parser) RunHot(int) bool
 method (*Parser) RunWalked(int, int)
 method (*Parser) ScanEnd(int, int, int)
-method (*Parser) ScanKids(int, int, int, int) []*syntaxir.dev/sxir/pkg/runtime/value.Node
+method (*Parser) ScanKids(int, int, int, int) []*syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*Parser) ScanReach(int, int, int) int
-method (*Parser) ScopeValue(Shaper, *syntaxir.dev/sxir/pkg/runtime/value.Node, int) *syntaxir.dev/sxir/pkg/runtime/value.Node
-method (*Parser) SetCapture(int, *syntaxir.dev/sxir/pkg/runtime/value.Node)
-method (*Parser) ShapeCapture(Shaper, *syntaxir.dev/sxir/pkg/runtime/value.Node, int) *syntaxir.dev/sxir/pkg/runtime/value.Node
-method (*Parser) ShapeSingle(Shaper, *syntaxir.dev/sxir/pkg/runtime/value.Node, int) (*syntaxir.dev/sxir/pkg/runtime/value.Node, bool)
-method (*Parser) Single(int, bool) (*syntaxir.dev/sxir/pkg/runtime/value.Node, bool)
+method (*Parser) ScopeValue(Shaper, *syntaxir.dev/sxir/pkg/runtime/value/impl.Node, int) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
+method (*Parser) SetCapture(int, *syntaxir.dev/sxir/pkg/runtime/value/impl.Node)
+method (*Parser) ShapeCapture(Shaper, *syntaxir.dev/sxir/pkg/runtime/value/impl.Node, int) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
+method (*Parser) ShapeSingle(Shaper, *syntaxir.dev/sxir/pkg/runtime/value/impl.Node, int) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
+method (*Parser) Single(int, bool) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
 method (*Parser) SkipBegin(int)
 method (*Parser) SkipCall(*Rule, ExpID)
 method (*Parser) SkipCalls(ExpID, ...*Rule)
 method (*Parser) SkipEnd()
 method (*Parser) SkipHit() bool
-method (*Parser) SkipKids() []*syntaxir.dev/sxir/pkg/runtime/value.Node
+method (*Parser) SkipKids() []*syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*Parser) SkipRunUnits(uint64, int)
 method (*Parser) SkipUnits(uint64)
-method (*Parser) SkipValue(*syntaxir.dev/sxir/pkg/runtime/value.Node)
+method (*Parser) SkipValue(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node)
 method (*Parser) SkipVisit()
-method (*Parser) StepCall(*Rule) (*syntaxir.dev/sxir/pkg/runtime/value.Node, bool)
+method (*Parser) StepCall(*Rule) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
 method (*Parser) StreamStart()
 method (*Parser) StreamsIn(int, bool) bool
 method (*Parser) Text(int, int) string
@@ -480,16 +480,32 @@ method (*syntaxir.dev/sxir/pkg/runtime/value/impl.ElemCursor) Next() (*N, bool)
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Kind) IsNodeType() bool
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Kind) RuleName() string
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Kind) TypeName() string
+method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) D() *syntaxir.dev/sxir/pkg/runtime/value/impl.Data[syntaxir.dev/sxir/pkg/runtime/value/impl.Node]
+method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) Elem(int) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
+method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) Elems() iter.Seq2[int, *syntaxir.dev/sxir/pkg/runtime/value/impl.Node]
+method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) End() int
+method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) Field(string) any
+method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) Fields() iter.Seq2[string, any]
+method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) FieldsVisible() bool
+method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) IsTerminal() bool
+method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) Len() int
+method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) MarshalJSON() ([]byte, error)
+method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) Rule() string
+method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) Shape() syntaxir.dev/sxir/pkg/runtime/value/impl.Shape
+method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) Start() int
+method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) Text() string
+method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) Type() string
+method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) Value() any
 method (syntaxir.dev/sxir/pkg/runtime/value/impl.Data) WithElems([]*N) syntaxir.dev/sxir/pkg/runtime/value/impl.Data[N]
 method (syntaxir.dev/sxir/pkg/runtime/value/impl.Fields) Get(string) (any, bool)
 method (syntaxir.dev/sxir/pkg/runtime/value/impl.Fields) Sorted() syntaxir.dev/sxir/pkg/runtime/value/impl.Fields
 type ActCtx struct{P *Parser; Lhs any; Rhs any; Op any; Value any}
 type BudgetControl struct{}
-type CaptureFrame struct{Vals []*syntaxir.dev/sxir/pkg/runtime/value.Node}
+type CaptureFrame struct{Vals []*syntaxir.dev/sxir/pkg/runtime/value/impl.Node}
 type Chunk[T any] struct{}
 type Class struct{ASCII [2]uint64; Wide []rune; Neg bool}
 type ClassStep struct{C *Class; ID ExpID}
-type Data = syntaxir.dev/sxir/pkg/runtime/value/impl.Data[syntaxir.dev/sxir/pkg/runtime/value.Node]
+type Data = syntaxir.dev/sxir/pkg/runtime/value/impl.Data[syntaxir.dev/sxir/pkg/runtime/value/impl.Node]
 type Document struct{State *documentState}
 type DocumentSliceKey struct{First any; Length int; Capacity int}
 type Env struct{}
@@ -501,14 +517,15 @@ type Mark struct{Pos int; Trail int}
 type OperatorsRule struct{Skip matcher; Operands []*OperatorsRuleLine; Prefix []*OperatorsRuleOp; Led []*OperatorsRuleOp}
 type OperatorsRuleLine struct{Scope []string; FreshFrame bool; Span bool; OpUnused bool; M matcher; Action func(*ActCtx) (any, any); Value Shaper}
 type OperatorsRuleOp struct{Id int; Kind string; Assoc string; Level int; Line *OperatorsRuleLine}
-type Parser struct{Control *BudgetControl; Units uint64; UnitsCheck uint64; Observation *observation; Document *documentState; Src string; WideMask int; Pos int; MaxDepth int; Depth int; Env *Env; Frame *CaptureFrame; Trail []undo; Cut bool; Silent int; Expectations bool; Recovered []recEntry; KidStack []*syntaxir.dev/sxir/pkg/runtime/value.Node; Stream *streamInput}
+type Parser struct{Control *BudgetControl; Units uint64; UnitsCheck uint64; Observation *observation; Document *documentState; Src string; WideMask int; Pos int; MaxDepth int; Depth int; Env *Env; Frame *CaptureFrame; Trail []undo; Cut bool; Silent int; Expectations bool; Recovered []recEntry; KidStack []*syntaxir.dev/sxir/pkg/runtime/value/impl.Node; Stream *streamInput}
 type ReaderSource struct{}
-type Rule struct{Id int; Name string; Scope []string; FreshFrame bool; Body func(*Parser, int) (*syntaxir.dev/sxir/pkg/runtime/value.Node, bool); Action func(*ActCtx) (any, any); Value Shaper; NodeType string; OpNodeType string; Memo bool; Leader bool; Missing bool; Rec bool; Cycle int32; DocMemo bool; Positional bool; Seen int; OperatorsRule *OperatorsRule; Novalue bool; Splice bool; Where string; Vars []string}
+type Rule struct{Id int; Name string; Scope []string; FreshFrame bool; Body func(*Parser, int) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool); Action func(*ActCtx) (any, any); Value Shaper; NodeType string; OpNodeType string; Memo bool; Leader bool; Missing bool; Rec bool; Cycle int32; DocMemo bool; Positional bool; Seen int; OperatorsRule *OperatorsRule; Novalue bool; Splice bool; Where string; Vars []string}
 type RuleExtra struct{Id int; Where string; NodeType string; OpNodeType string; Cycle int32}
 type RuleSpec struct{Name string; Value *Shaper; Flags uint16; Seen int32; Scope uint16; Vars uint16}
-type RunState = RunStateOf[*syntaxir.dev/sxir/pkg/runtime/value.Node]
+type RunState = RunStateOf[*syntaxir.dev/sxir/pkg/runtime/value/impl.Node]
 type RunStateOf[V any] struct{Min int; Max int; Shiftable bool; Done bool; Moved bool; Prefixed bool; Count int; EditStart int; EditEnd int; EditDelta int; EditShift int; K int; J int; T int; Seek int; Barred int; ElemStart int; OuterExamined int; OuterLow int; Mark ExpMark}
 type Shaper struct{Elems bool; K int; Mode singleMode; Tuple bool; Shared bool}
+type StoredNode = syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 type StreamPull[T any] struct{}
 type TActCtx struct{P *TParser; F *TCaptureFrame; Start int; End int; Cbase int; Lhs any; Rhs any; Op any; Value any}
 type TCaptureFrame struct{Vals []any}
@@ -540,20 +557,22 @@ type TypedDocumentCloneTask struct{Source any; Target any}
 type budgetControlSetter interface{SetBudgetControl(*BudgetControl)}
 type documentState struct{}
 type grammar struct{Starts []string; DefaultStart string; Descs []string; Expectations bool; StructFields map[string]*structFields; TypeKinds map[string]*syntaxir.dev/sxir/pkg/runtime/value/impl.Kind; NodeTypes map[string]*nodeTypeKinds; SourceInfo bool; Observable bool; NoBudgetControls bool; HasMissing bool; EagerInputCount bool}
-type matcher = func(*Parser) (*syntaxir.dev/sxir/pkg/runtime/value.Node, bool)
+type matcher = func(*Parser) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
 type nodeTypeKinds [3]*syntaxir.dev/sxir/pkg/runtime/value/impl.Kind
 type observation struct{}
 type parseOptions struct{}
 type recEntry struct{}
 type singleMode uint8
-type streamInput struct{Emit func(*syntaxir.dev/sxir/pkg/runtime/value.Node, *BudgetControl) error}
+type streamInput struct{Emit func(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, *BudgetControl) error}
 type structFields struct{}
 type syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked[N any] struct{}
 type syntaxir.dev/sxir/pkg/runtime/value/impl.Data[N any] struct{Kind *syntaxir.dev/sxir/pkg/runtime/value/impl.Kind; Start int32; End int32; Text string; Fields syntaxir.dev/sxir/pkg/runtime/value/impl.Fields; Fresh bool; Terminal bool; Labeled bool; Mark uint32; Box any}
 type syntaxir.dev/sxir/pkg/runtime/value/impl.ElemCursor[N any] struct{}
 type syntaxir.dev/sxir/pkg/runtime/value/impl.Fields []syntaxir.dev/sxir/pkg/runtime/value/impl.NodeField
 type syntaxir.dev/sxir/pkg/runtime/value/impl.Kind struct{Type string; Rule string; Reserved int; Base int}
+type syntaxir.dev/sxir/pkg/runtime/value/impl.Node struct{}
 type syntaxir.dev/sxir/pkg/runtime/value/impl.NodeField struct{Name string; Value any}
+type syntaxir.dev/sxir/pkg/runtime/value/impl.Shape uint8
 type tmatcher = func(*TParser) (any, bool)
 type tundo struct{}
 type typedDocumentState struct{}

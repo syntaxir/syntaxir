@@ -59,7 +59,7 @@ func TestChargeDocumentDefaultCount(t *testing.T) {
 				t.Fatal(err)
 			}
 			var counted uint64
-			if _, err := d.ParseWithCapture(d.ParseDefaults(), func(p *state.Parser, n *value.Node, err error) error {
+			if _, err := d.ParseWithCapture(d.ParseDefaults(), func(p *state.Parser, n value.Node, err error) error {
 				if p.Control != nil {
 					counted = p.Control.Used - p.Control.Doc
 				}

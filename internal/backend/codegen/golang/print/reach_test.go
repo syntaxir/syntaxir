@@ -232,12 +232,12 @@ func runReach(t *testing.T, src string, opts common.GenOptions, hook func(*print
 			pk := pk
 			fmt.Println(pk, "stream", call(func() string {
 				var out []string
-				emit := func(n *p.Node) error { out = append(out, fmt.Sprint(n)); return nil }
+				emit := func(n p.Node) error { out = append(out, fmt.Sprint(n)); return nil }
 				var err error
 				if pk == "p" {
 					err = p.ParseStream(strings.NewReader(in), emit)
 				} else {
-					err = k.ParseStream(strings.NewReader(in), func(n *k.Node) error { out = append(out, fmt.Sprint(n)); return nil })
+					err = k.ParseStream(strings.NewReader(in), func(n k.Node) error { out = append(out, fmt.Sprint(n)); return nil })
 				}
 				return strings.Join(out, ";") + " " + fmt.Sprint(err)
 			}))

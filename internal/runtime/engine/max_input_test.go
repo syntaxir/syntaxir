@@ -99,7 +99,7 @@ func TestMaxInputStream(t *testing.T) {
 			o.Limits = runtime.Limits{Input: max}
 			var out []string
 			r := &budgetStreamReader{chunks: chunks(text, size)}
-			err := prog.ParseStreamWith("main", r, func(v *value.Node) error { out = append(out, codegentest.ResultJSON(v, nil)); return nil }, o)
+			err := prog.ParseStreamWith("main", r, func(v value.Node) error { out = append(out, codegentest.ResultJSON(v, nil)); return nil }, o)
 			return fmt.Sprint(out), err
 		}
 		for _, max := range []uint64{0, runtime.Unlimited, n, n + 1} {

@@ -21,7 +21,7 @@ import (
 // bytes is set, otherwise in code points, as a recognition (no tree) if recognize is set, and with
 // the limit of missing tokens missing (WithMissingTokens). It returns the tree and the error, and
 // stores the compute units of the parse in *units when units is not nil.
-type ReferenceParse func(input string, bytes, recognize bool, missing int, units *uint64) (*value.Node, error)
+type ReferenceParse func(input string, bytes, recognize bool, missing int, units *uint64) (value.Node, error)
 
 // Reference compiles src with opts for the comparisons of generated parsers with the engine and
 // returns the parse function of its rule main. The test package sets it, as it sets Compile: this
@@ -44,7 +44,7 @@ func refProgram(t *testing.T, src string, opts check.Options) ReferenceParse {
 	}
 	return Reference(t, src, opts)
 }
-func ResultJSON(n *value.Node, err error) string {
+func ResultJSON(n value.Node, err error) string {
 	out := map[string]any{"node": n}
 	if err != nil {
 		out["err"] = err.Error()
@@ -56,27 +56,29 @@ func ResultJSON(n *value.Node, err error) string {
 // NodeViews renders a parse result through the Node API other than JSON: the fields, length and
 // text of every node Walk visits, and the String of the result. NodeViewsSource is the same
 // function for a generated package, whose name replaces PKG.
-func NodeViews(n *value.Node) string {
-	if n == nil {
+func NodeViews(n value.Node) string {
+	if !n.IsValid() {
 		return "nil"
 	}
-	// scalar prints a scalar value and only the presence of any other: printing a node or a list
-	// of nodes inside every visit would print its subtree again.
-	scalar := func(x any) string {
-		switch x.(type) {
-		case nil, string, int, bool:
-			return fmt.Sprint(x)
+	// scalar prints a scalar value and only the presence of any other: printing a node inside
+	// every visit would print its subtree again.
+	scalar := func(x value.Node) string {
+		switch {
+		case !x.IsValid():
+			return "nil"
+		case x.Kind() == value.KindValue:
+			return fmt.Sprint(x.Value())
 		}
 		return "value"
 	}
 	// A node shared by several edges, such as an operand that is also a capture of its
 	// operator, is printed once: walking it again on every edge can take exponential time.
-	seen := map[*value.Node]bool{}
+	seen := map[value.Node]bool{}
 	var b strings.Builder
 	err := value.Walk(n, func(v value.WalkVisit) (value.WalkAction, error) {
-		fmt.Fprintf(&b, "%d %d %d %s %d ", v.Depth, v.Edge.Kind, v.Edge.ChildIndex, v.Edge.FieldName, v.Edge.ListIndex)
-		if v.Node == nil {
-			fmt.Fprintf(&b, "%s;", scalar(v.Value))
+		fmt.Fprintf(&b, "%d %d %d %s ", v.Depth, v.Edge.Kind, v.Edge.ChildIndex, v.Edge.FieldName)
+		if !v.Node.IsValid() || v.Node.Kind() == value.KindValue {
+			fmt.Fprintf(&b, "%s;", scalar(v.Node))
 			return value.WalkContinue, nil
 		}
 		if seen[v.Node] {
@@ -85,7 +87,7 @@ func NodeViews(n *value.Node) string {
 		}
 		seen[v.Node] = true
 		for name, x := range v.Node.Fields() {
-			fmt.Fprintf(&b, "%s=%s=%t,", name, scalar(x), v.Node.Field(name) != nil)
+			fmt.Fprintf(&b, "%s=%s=%t,", name, scalar(x), v.Node.Field(name).IsValid())
 		}
 		if v.Node.Len() == 0 {
 			// The text of a node whose operands are fields spans its subtree: print the
@@ -106,25 +108,29 @@ func NodeViews(n *value.Node) string {
 }
 
 const NodeViewsSource = `func() string {
-	n, _ := n.(*PKG.Node)
-	if n == nil {
+	n, _ := n.(PKG.Node)
+	if !n.IsValid() {
 		return "nil"
 	}
-	// scalar prints a scalar value and only the presence of any other: printing a node or a list
-	// of nodes inside every visit would print its subtree again.
-	scalar := func(x any) string {
-		switch x.(type) {
-		case nil, string, int, bool:
-			return fmt.Sprint(x)
+	// scalar prints a scalar value and only the presence of any other: printing a node inside
+	// every visit would print its subtree again.
+	scalar := func(x PKG.Node) string {
+		switch {
+		case !x.IsValid():
+			return "nil"
+		case x.Kind() == PKG.KindValue:
+			return fmt.Sprint(x.Value())
 		}
 		return "value"
 	}
-	seen := map[*PKG.Node]bool{}
+	// A node shared by several edges, such as an operand that is also a capture of its
+	// operator, is printed once: walking it again on every edge can take exponential time.
+	seen := map[PKG.Node]bool{}
 	var b strings.Builder
 	err := PKG.Walk(n, func(v PKG.WalkVisit) (PKG.WalkAction, error) {
-		fmt.Fprintf(&b, "%d %d %d %s %d ", v.Depth, v.Edge.Kind, v.Edge.ChildIndex, v.Edge.FieldName, v.Edge.ListIndex)
-		if v.Node == nil {
-			fmt.Fprintf(&b, "%s;", scalar(v.Value))
+		fmt.Fprintf(&b, "%d %d %d %s ", v.Depth, v.Edge.Kind, v.Edge.ChildIndex, v.Edge.FieldName)
+		if !v.Node.IsValid() || v.Node.Kind() == PKG.KindValue {
+			fmt.Fprintf(&b, "%s;", scalar(v.Node))
 			return PKG.WalkContinue, nil
 		}
 		if seen[v.Node] {
@@ -133,7 +139,7 @@ const NodeViewsSource = `func() string {
 		}
 		seen[v.Node] = true
 		for name, x := range v.Node.Fields() {
-			fmt.Fprintf(&b, "%s=%s=%t,", name, scalar(x), v.Node.Field(name) != nil)
+			fmt.Fprintf(&b, "%s=%s=%t,", name, scalar(x), v.Node.Field(name).IsValid())
 		}
 		if v.Node.Len() == 0 {
 			// The text of a node whose operands are fields spans its subtree: print the
@@ -576,9 +582,9 @@ func generatedTypesMismatches(t *testing.T, goBin, lib string, cases []Case, ref
 		for _, in := range c.Inputs {
 			n, err := prog(in, false, false, missing, nil)
 			wantErr = append(wantErr, fmt.Sprint(err))
-			accepted = append(accepted, n != nil)
+			accepted = append(accepted, n.IsValid())
 			var val any
-			if n != nil {
+			if n.IsValid() {
 				var err error
 				if val, err = canonicalEngineValue(n); err != nil {
 					t.Fatalf("%s: input %q: %v", c.Name, in, err)
@@ -768,7 +774,7 @@ func main() {
 
 // canonicalEngineValue returns the canonical form of the engine's value n (CanonicalEngine), from
 // its JSON.
-func canonicalEngineValue(n *value.Node) (any, error) {
+func canonicalEngineValue(n value.Node) (any, error) {
 	b, err := json.Marshal(n)
 	if err != nil {
 		return nil, err

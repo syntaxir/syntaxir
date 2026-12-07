@@ -34,7 +34,7 @@ rule item = [a-z]+`)
 					t.Fatalf("options changed output: %v", activeErr)
 				}
 				o.Recognize = true
-				if n, err := p.ParseWith("main", "abc,def", o); n != nil || err != nil {
+				if n, err := p.ParseWith("main", "abc,def", o); n.IsValid() || err != nil {
 					t.Fatalf("recognition options: %v", err)
 				}
 			}

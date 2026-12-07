@@ -37,7 +37,7 @@ import (
 IMPORTS)
 
 type doc struct {
-	parse func() (*sxirvalue.Node, error)
+	parse func() (sxirvalue.Node, error)
 	edit  func(int, int, string) error
 	text  func() string
 	stats func() sxirruntime.ParseStats
@@ -45,7 +45,7 @@ type doc struct {
 
 type entry struct {
 	newDoc func(string) (*doc, error)
-	parse  func(string) (*sxirvalue.Node, error)
+	parse  func(string) (sxirvalue.Node, error)
 }
 
 var entries = []entry{
@@ -226,8 +226,8 @@ func runDocumentProbes(t *testing.T, cases []documentCase, start string, mutate 
 		if err != nil {
 			return nil, err
 		}
-		return &doc{func() (*sxirvalue.Node, error) { return d.Parse() }, d.Edit, d.Text, d.Stats}, nil
-	}, parse: func(s string) (*sxirvalue.Node, error) { return f%[1]d.Parse(s) }},
+		return &doc{func() (sxirvalue.Node, error) { return d.Parse() }, d.Edit, d.Text, d.Stats}, nil
+	}, parse: func(s string) (sxirvalue.Node, error) { return f%[1]d.Parse(s) }},
 `, i)
 	}
 	write("main.go", strings.NewReplacer("IMPORTS", imports.String(), "ENTRIES", entries.String()).Replace(documentProbeMain))

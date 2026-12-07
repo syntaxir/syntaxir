@@ -179,7 +179,7 @@ rule end = ";"?
 rule main = (item ";")* #stream $$
 rule item = [a-z]+
 `, opts: common.GenOptions{Stream: true}, inputs: []string{"ab;c;", "a;b", ""},
-		entries: []string{flowConformParse, "err = ParseStream(strings.NewReader(in), func(*Node) error { return nil }, opts...)"}},
+		entries: []string{flowConformParse, "err = ParseStream(strings.NewReader(in), func(Node) error { return nil }, opts...)"}},
 	// Insertions of missing tokens, which the parses with a limit run on the tables of the insertion
 	// program: under an @error label, backtracked past by an alternative, in a repetition, a lookahead and
 	// left recursion, where w grows only through its insertion and reuses a result whose insertion its

@@ -36,7 +36,7 @@ func batchInputReleaseFixture(t *testing.T, prog *Program, backend Backend, unit
 		opts.Context = ctx
 	}
 	n, err := prog.ParseWith("main", text, opts)
-	if n != nil || err != nil || state.TraceParser(event) == nil {
+	if n.IsValid() || err != nil || state.TraceParser(event) == nil {
 		t.Fatalf("recognition node=%v error=%v event parser=%p", n, err, state.TraceParser(event))
 	}
 	runtime.KeepAlive(text)

@@ -39,7 +39,7 @@ func parseInFamily(prog *Program, b Backend, input string, unit sxirinput.Positi
 	p.DeferMemo = true
 	p.NoPlain = f == state.CallPreserving
 	n, err := prog.Run(p, b, "main")
-	return codegentest.ResultJSON(n, err), p.ReportedStats()
+	return codegentest.ResultJSON(value.NodeOf(n), err), p.ReportedStats()
 }
 
 // TestClosureFamiliesMatchOnCorpus checks that the two closure families give the same results,
@@ -125,7 +125,7 @@ func TestClosureFamiliesBuiltOnFirstUse(t *testing.T) {
 	}
 
 	stream := mustCompile(t, codegentest.Records)
-	if err := stream.ParseStreamWith("main", strings.NewReader("#records\na=1\n"), func(*value.Node) error { return nil }, ParseOptions{Trace: func(TraceEvent) {}}); err != nil && err != io.EOF {
+	if err := stream.ParseStreamWith("main", strings.NewReader("#records\na=1\n"), func(value.Node) error { return nil }, ParseOptions{Trace: func(TraceEvent) {}}); err != nil && err != io.EOF {
 		t.Fatal(err)
 	}
 	if got := built(stream); got != [2]bool{false, true} {
@@ -379,7 +379,7 @@ func TestClosureCoreBuildObservesTheParseContext(t *testing.T) {
 	if want := 2 * len(prog.families); prog.core.pending != want {
 		t.Fatalf("pending = %d after a cancelled build, want %d", prog.core.pending, want)
 	}
-	if n, err := prog.ParseWith("main", "k1ab,k7", ParseOptions{Context: base}); n == nil || err != nil {
+	if n, err := prog.ParseWith("main", "k1ab,k7", ParseOptions{Context: base}); !n.IsValid() || err != nil {
 		t.Fatalf("the parse after the cancelled one: node=%v err=%v", n, err)
 	}
 	for _, q := range []*Program{prog, metered} {
@@ -453,7 +453,7 @@ func TestClosureCoreBuildContextPanic(t *testing.T) {
 	if want := 2 * len(prog.families); prog.core.pending != want {
 		t.Fatalf("pending = %d after a context panic, want %d", prog.core.pending, want)
 	}
-	if n, err := prog.ParseWith("main", "k1ab,k7", ParseOptions{Context: base}); n == nil || err != nil {
+	if n, err := prog.ParseWith("main", "k1ab,k7", ParseOptions{Context: base}); !n.IsValid() || err != nil {
 		t.Fatalf("the parse after the context panic: node=%v err=%v", n, err)
 	}
 }

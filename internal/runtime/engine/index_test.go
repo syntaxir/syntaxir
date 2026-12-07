@@ -43,8 +43,8 @@ rule item = [a-z]`)
 		if err != nil {
 			t.Fatalf("%s: %v", backend, err)
 		}
-		if nodes.D(node).Text != "b" {
-			t.Fatalf("%s: indexed %q", backend, nodes.D(node).Text)
+		if nodes.D(nodes.Stored(node)).Text != "b" {
+			t.Fatalf("%s: indexed %q", backend, nodes.D(nodes.Stored(node)).Text)
 		}
 		_, err = program.ParseWith("main", "a", ParseOptions{Backend: backend})
 		if err == nil || !strings.Contains(err.Error(), "index 1 out of range for 1 elements") {
@@ -77,7 +77,7 @@ func TestIndexValueElements(t *testing.T) {
 				if err != nil {
 					t.Fatalf("%s %q: %v\n%s", backend, input, err, tc.src)
 				}
-				if got := nodes.UnboxNode(node); got != want {
+				if got := nodes.UnboxNode(nodes.Stored(node)); got != want {
 					t.Fatalf("%s %q: got %v, want %d\n%s", backend, input, got, want, tc.src)
 				}
 			}

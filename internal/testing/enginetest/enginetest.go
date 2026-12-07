@@ -134,7 +134,7 @@ func CompileMessage(t testing.TB, src string, opts ...check.Options) string {
 func Reference(t *testing.T, src string, opts check.Options) codegentest.ReferenceParse {
 	t.Helper()
 	prog := CompileBare(t, src, opts)
-	return func(input string, bytes, recognize bool, missing int, units *uint64) (*value.Node, error) {
+	return func(input string, bytes, recognize bool, missing int, units *uint64) (value.Node, error) {
 		unit := sxirinput.CodePoints
 		if bytes {
 			unit = sxirinput.Bytes
@@ -150,14 +150,14 @@ func Reference(t *testing.T, src string, opts check.Options) codegentest.Referen
 func ReferenceTraced(t *testing.T, src string, opts check.Options) (codegentest.TracedParse, codegentest.RuleParse) {
 	t.Helper()
 	prog := CompileBare(t, src, opts)
-	traced := func(input string, missing int, call func(codegentest.RuleCall)) (*value.Node, error) {
+	traced := func(input string, missing int, call func(codegentest.RuleCall)) (value.Node, error) {
 		return prog.ParseWith("main", input, engine.ParseOptions{Unit: sxirinput.Bytes, MissingTokens: missing, Trace: func(e engine.TraceEvent) {
 			if v, ok := state.TraceValue(e); ok {
-				call(codegentest.RuleCall{Rule: e.Rule, Start: e.Pos, End: e.End, Value: v})
+				call(codegentest.RuleCall{Rule: e.Rule, Start: e.Pos, End: e.End, Value: value.NodeOf(v)})
 			}
 		}})
 	}
-	rule := func(r, input string, missing int) (*value.Node, error) {
+	rule := func(r, input string, missing int) (value.Node, error) {
 		return prog.ParseWith(r, input, engine.ParseOptions{Unit: sxirinput.Bytes, Expectations: true, MissingTokens: missing})
 	}
 	return traced, rule

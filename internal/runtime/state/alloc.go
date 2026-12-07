@@ -3,7 +3,6 @@ package state
 import (
 	"syntaxir.dev/sxir/internal/runtime/nodes"
 	"syntaxir.dev/sxir/internal/runtime/program"
-	"syntaxir.dev/sxir/pkg/runtime/value"
 	"syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
@@ -65,15 +64,15 @@ func (p *Parser) PrivatePrefixAlloc() bool {
 }
 
 // NewNode allocates a node with the representation d from a chunk and returns it.
-func (p *Parser) NewNode(d nodes.Data) *value.Node {
+func (p *Parser) NewNode(d nodes.Data) *valueimpl.Node {
 	d.Mark = p.Gen
 	if len(p.NodeSlab) == 0 {
 		if p.PrivatePrefixAlloc() {
-			n := new(value.Node)
+			n := new(valueimpl.Node)
 			*nodes.D(n) = d
 			return n
 		}
-		p.NodeSlab = make([]value.Node, NodeChunk)
+		p.NodeSlab = make([]valueimpl.Node, NodeChunk)
 		p.NodeChunks++
 	}
 	n := &p.NodeSlab[0]
@@ -84,25 +83,25 @@ func (p *Parser) NewNode(d nodes.Data) *value.Node {
 
 // NewNodeElems is NewNode for a tuple or list with the flat elements elems. It gives them to d
 // before d is copied into the node, so that building the node copies its data once.
-func (p *Parser) NewNodeElems(d nodes.Data, elems []*value.Node) *value.Node {
+func (p *Parser) NewNodeElems(d nodes.Data, elems []*valueimpl.Node) *valueimpl.Node {
 	d.InitElems(elems)
 	return p.NewNode(d)
 }
 
 // Nodes allocates a child slice of length n (and capacity n) from a chunk and returns it.
-func (p *Parser) Nodes(n int) []*value.Node {
+func (p *Parser) Nodes(n int) []*valueimpl.Node {
 	if n == 0 {
-		return []*value.Node{}
+		return []*valueimpl.Node{}
 	}
 	if n > PtrChunk/4 {
 		p.MemUsed += uint64(n) * ptrBytes
-		return make([]*value.Node, n)
+		return make([]*valueimpl.Node, n)
 	}
 	if len(p.PtrSlab) < n {
 		if p.PrivatePrefixAlloc() {
-			return make([]*value.Node, n)
+			return make([]*valueimpl.Node, n)
 		}
-		p.PtrSlab = make([]*value.Node, PtrChunk)
+		p.PtrSlab = make([]*valueimpl.Node, PtrChunk)
 		p.MemUsed += PtrChunk * ptrBytes
 	}
 	s := p.PtrSlab[:n:n]
@@ -113,7 +112,7 @@ func (p *Parser) Nodes(n int) []*value.Node {
 // Kids returns p.KidStack[base:] as a child slice and resets the stack to base. It charges nothing:
 // the values that the parse gathers are not an item of the cost, and taking each off is constant work
 // for the evaluation that gathered it (spec/runtime/parsing.md#cost).
-func (p *Parser) Kids(base int) []*value.Node {
+func (p *Parser) Kids(base int) []*valueimpl.Node {
 	n := len(p.KidStack) - base
 	ks := p.Nodes(n)
 	copy(ks, p.KidStack[base:])
@@ -125,7 +124,7 @@ func (p *Parser) Kids(base int) []*value.Node {
 // ElemsAbove is action.elemsAbove (spec/exec-ir/values.md): it returns the elements that an action expression
 // gathered above base as Kids does. Taking them off is no event; the list or the tuple that takes
 // them over counts its elements (hull).
-func (p *Parser) ElemsAbove(base int) []*value.Node {
+func (p *Parser) ElemsAbove(base int) []*valueimpl.Node {
 	return p.Kids(base)
 }
 
@@ -166,7 +165,7 @@ func (p *Parser) fields(n int) valueimpl.Fields {
 // one returns a slice holding only v, for the element list of an action. It is owned by the
 // parser and valid until the next call: the list is read only while the action is evaluated
 // (evaluations never nest), and $0 copies it.
-func (p *Parser) one(v *value.Node) []*value.Node {
+func (p *Parser) one(v *valueimpl.Node) []*valueimpl.Node {
 	p.item[0] = v
 	return p.item[:]
 }

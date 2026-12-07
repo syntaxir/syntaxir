@@ -41,12 +41,12 @@ func main() {
 	var rows int
 	var total float64
 	// sum adds up the third column of a record. The first record is the header.
-	sum := func(rec *value.Node) error {
+	sum := func(rec value.Node) error {
 		rows++
 		if rows == 1 {
 			return nil
 		}
-		fields := rec.Field("Fields").(*value.Node)
+		fields := rec.Field("Fields")
 		if fields.Len() != 3 {
 			return fmt.Errorf("record %d (offset %d): want 3 fields, got %d", rows, rec.Start(), fields.Len())
 		}
@@ -70,7 +70,7 @@ func main() {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}
-		for _, rec := range tree.Field("Records").(*value.Node).Elems() {
+		for _, rec := range tree.Field("Records").Elems() {
 			if err := sum(rec); err != nil {
 				fmt.Fprintln(os.Stderr, err)
 				os.Exit(1)

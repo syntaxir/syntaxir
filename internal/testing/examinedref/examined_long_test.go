@@ -97,7 +97,7 @@ func routes() []route {
 			}, every, examinedref.ReadActions, false},
 			route{name + "/stream", func(p *engine.Parser, in string, u input.PositionUnit) []observedParse {
 				var rec examinedref.Recorder
-				err := p.OnBackend(b).ParseStream(&oneByte{in}, func(*value.Node) error { return nil }, traced(&rec, u)...)
+				err := p.OnBackend(b).ParseStream(&oneByte{in}, func(value.Node) error { return nil }, traced(&rec, u)...)
 				return once(in, &rec, err, false)
 			}, streams, examinedref.EveryAction, true},
 			route{name + "/document", func(p *engine.Parser, in string, u input.PositionUnit) []observedParse {
@@ -110,7 +110,7 @@ func routes() []route {
 			}, every, examinedref.EveryAction, false},
 			route{name + "/stream-insertion", func(p *engine.Parser, in string, u input.PositionUnit) []observedParse {
 				var rec examinedref.Recorder
-				err := p.OnBackend(b).ParseStream(&oneByte{in}, func(*value.Node) error { return nil }, append(traced(&rec, u), insertion...)...)
+				err := p.OnBackend(b).ParseStream(&oneByte{in}, func(value.Node) error { return nil }, append(traced(&rec, u), insertion...)...)
 				return once(in, &rec, err, true)
 			}, streams, examinedref.EveryAction, true},
 			route{name + "/document-insertion", func(p *engine.Parser, in string, u input.PositionUnit) []observedParse {

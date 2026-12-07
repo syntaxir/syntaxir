@@ -7,6 +7,7 @@ import (
 	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/pkg/bytecode"
 	"syntaxir.dev/sxir/pkg/runtime/value"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // The registers of a Flow body live in banks, one for each type of storage (bytecode.FlowType): a
@@ -160,8 +161,8 @@ func (b *bank[T]) held(zero func(*T) bool) int {
 // regFiles holds the banks of the register files of the running Flow bodies.
 type regFiles struct {
 	words  bank[int]
-	nodes  bank[*value.Node]
-	vals   bank[[]*value.Node]
+	nodes  bank[*valueimpl.Node]
+	vals   bank[[]*valueimpl.Node]
 	texts  bank[string]
 	marks  bank[state.Mark]
 	xmarks bank[state.ExpMark]
@@ -261,8 +262,8 @@ func (s *regFiles) bytes() uint64 {
 // held returns the number of slots of the first chunks of the banks that hold a value that keeps
 // memory alive: any but the zero value, in every bank but that of the words, which hold none.
 func (s *regFiles) held() int {
-	return s.nodes.held(func(v **value.Node) bool { return *v == nil }) +
-		s.vals.held(func(v *[]*value.Node) bool { return *v == nil }) +
+	return s.nodes.held(func(v **valueimpl.Node) bool { return *v == nil }) +
+		s.vals.held(func(v *[]*valueimpl.Node) bool { return *v == nil }) +
 		s.texts.held(func(v *string) bool { return *v == "" }) +
 		s.marks.held(func(v *state.Mark) bool { return *v == state.Mark{} }) +
 		s.xmarks.held(func(v *state.ExpMark) bool { return *v == state.ExpMark{} }) +

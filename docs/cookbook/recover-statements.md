@@ -87,8 +87,8 @@ func main() {
 	}
 
 	// The outline: how many statements were read at each level, and where the bad ones are.
-	var outline func(n *value.Node, indent string)
-	outline = func(list *value.Node, indent string) {
+	var outline func(n value.Node, indent string)
+	outline = func(list value.Node, indent string) {
 		for _, n := range list.Elems() {
 			if n.Kind() == value.KindError {
 				fmt.Printf("%sERROR %q\n", indent, strings.TrimSpace(source[n.Start():n.End()]))
@@ -96,14 +96,14 @@ func main() {
 			}
 			switch n.Type() {
 			case "Set":
-				fmt.Printf("%sset %s\n", indent, n.Field("Name").(*value.Node).Text())
+				fmt.Printf("%sset %s\n", indent, n.Field("Name").Text())
 			case "Block":
-				fmt.Printf("%sif %s\n", indent, n.Field("Cond").(*value.Node).Text())
-				outline(n.Field("Body").(*value.Node), indent+"  ")
+				fmt.Printf("%sif %s\n", indent, n.Field("Cond").Text())
+				outline(n.Field("Body"), indent+"  ")
 			}
 		}
 	}
-	outline(root.Field("Body").(*value.Node), "")
+	outline(root.Field("Body"), "")
 }
 ```
 

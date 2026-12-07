@@ -109,7 +109,7 @@ func parseSpend(prog *Program, start, input string, o ParseOptions) (parseBudget
 	if o.Recognize {
 		rp, err := prog.Recognizer()
 		if err != nil {
-			return parseBudgetStats{}, codegentest.ResultJSON(nil, err)
+			return parseBudgetStats{}, codegentest.ResultJSON(value.Node{}, err)
 		}
 		target = rp
 	}
@@ -131,7 +131,7 @@ func parseSpend(prog *Program, start, input string, o ParseOptions) (parseBudget
 	pairs, _, eager := p.Memo.FirstCallRecord()
 	w.firstCalls += pairs
 	w.eager = fmt.Sprint(eager)
-	return w, codegentest.ResultJSON(n, err)
+	return w, codegentest.ResultJSON(value.NodeOf(n), err)
 }
 
 // checkEvents checks that the events of a parse nest and that exits agree with their enters.
@@ -386,8 +386,8 @@ func TestTraceStreamAndDocument(t *testing.T) {
 rule line = [a-z]* #atomic "\n"`)
 	for _, b := range []Backend{Closure, Bytecode, BytecodeIterative} {
 		var lines, traced []string
-		emit := func(dst *[]string) func(*value.Node) error {
-			return func(n *value.Node) error { *dst = append(*dst, n.String()); return nil }
+		emit := func(dst *[]string) func(value.Node) error {
+			return func(n value.Node) error { *dst = append(*dst, n.String()); return nil }
 		}
 		err1 := prog.ParseStreamWith("main", strings.NewReader("ab\ncd\n"), emit(&lines), ParseOptions{Expectations: true, Backend: b})
 		calls := 0
@@ -422,7 +422,7 @@ rule line = [a-z]* #atomic "\n"`)
 		evals, memo = 0, 0
 		n2, _ := d.Parse()
 		plain, _ := prog.ParseWith("main", "xb\ncd\n", ParseOptions{Expectations: true, Backend: b})
-		if n2.String() != plain.String() || n1 == nil {
+		if n2.String() != plain.String() || !n1.IsValid() {
 			t.Errorf("%v: document %v, parse %v", b, n2, plain)
 		}
 		if evals != d.Stats().Evaluated || memo != d.Stats().Reused || memo == 0 {

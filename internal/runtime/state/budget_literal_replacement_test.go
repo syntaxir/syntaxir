@@ -56,7 +56,7 @@ func TestBudgetLiteralReplacementPublicLookahead(t *testing.T) {
 			// below the literal's length.
 			opts.Limits = runtime.Limits{Compute: 256}
 			n, err := prog.ParseWith("main", "b", opts)
-			if (n == nil) != recognize || err != nil {
+			if (!n.IsValid()) != recognize || err != nil {
 				t.Fatalf("%v/recognize=%v node=%v error=%v, want the parse to fit the limit", backend, recognize, n, err)
 			}
 			opts.Limits = runtime.Limits{Compute: 1 << 20}

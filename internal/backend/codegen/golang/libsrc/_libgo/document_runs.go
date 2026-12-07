@@ -4,7 +4,7 @@ import (
 	"slices"
 	"unsafe"
 
-	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // Resuming repetitions in a Document, as the engine does (spec/runtime/documents.md, "Reuse Model").
@@ -40,8 +40,8 @@ type runElemOf[V any] struct {
 }
 
 type (
-	runRecord  = runRecordOf[*sxirvalue.Node]
-	runElem    = runElemOf[*sxirvalue.Node]
+	runRecord  = runRecordOf[*valueimpl.Node]
+	runElem    = runElemOf[*valueimpl.Node]
 	trunRecord = runRecordOf[any]
 )
 
@@ -77,7 +77,7 @@ type RunStateOf[V any] struct {
 //
 // RunState and TRunState are for generated parsers; not a stable API.
 type (
-	RunState  = RunStateOf[*sxirvalue.Node]
+	RunState  = RunStateOf[*valueimpl.Node]
 	TRunState = RunStateOf[any]
 )
 
@@ -159,7 +159,7 @@ func takeLast[V any](last map[runKey]*runRecordOf[V], r *RunStateOf[V], at, gen 
 
 // runTake is run.take: it moves the old element i of r by shift offsets, and its value, made in the
 // generation gen, by valueShift positions, as documentMove moves the value of a memo entry.
-func (p *Parser) runTake(r *RunState, i, shift, valueShift, gen int) *sxirvalue.Node {
+func (p *Parser) runTake(r *RunState, i, shift, valueShift, gen int) *valueimpl.Node {
 	el := &r.old[i]
 	if valueShift != 0 {
 		el.v = p.moveValue(el.v, valueShift, uint32(gen))
@@ -180,7 +180,7 @@ func (el *runElemOf[V]) shift(shift int) {
 }
 
 // runAdd is run.add.
-func (p *Parser) runAdd(r *RunState, after bool, start, end, from, examined, far int, exp []ExpID, v *sxirvalue.Node) {
+func (p *Parser) runAdd(r *RunState, after bool, start, end, from, examined, far int, exp []ExpID, v *valueimpl.Node) {
 	r.add(after, start, end, from, examined, far, exp, v)
 }
 

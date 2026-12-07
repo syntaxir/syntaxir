@@ -102,7 +102,7 @@ func TestBudgetDocumentMovementChargesEdges(t *testing.T) {
 	t.Parallel()
 	child := nodes.Ptr(nodes.Data{Start: 2, End: 3})
 	field := nodes.Ptr(nodes.Data{Start: 4, End: 5})
-	root := nodes.Ptr(nodes.Data{Start: 1, End: 6, Fields: valueimpl.Fields{{Name: "field", Value: field}}}.WithElems([]*value.Node{child}))
+	root := nodes.Ptr(nodes.Data{Start: 1, End: 6, Fields: valueimpl.Fields{{Name: "field", Value: field}}}.WithElems([]*valueimpl.Node{child}))
 	p := statetest.NewBudgetParser(runtime.Limits{Compute: 3})
 	p.Gen = 1
 	if err := statetest.CatchFatal(t, func() { p.MoveTree(root, 10) }); !errors.Is(err, runtime.ErrLimit) {
@@ -139,11 +139,11 @@ func TestBudgetDocumentRunAssemblyMatchesOrdinarySplice(t *testing.T) {
 
 func TestBudgetDocumentGrowthCopyReservation(t *testing.T) {
 	t.Parallel()
-	values := make([]*value.Node, 129)
+	values := make([]*valueimpl.Node, 129)
 	for i := range values {
 		values[i] = nodes.Ptr(nodes.Data{Start: int32(i)})
 	}
-	before := append([]*value.Node(nil), values...)
+	before := append([]*valueimpl.Node(nil), values...)
 	// Growing storage is no event: it counts nothing under a limit below the values it copies.
 	p := statetest.NewBudgetParser(runtime.Limits{Compute: 128})
 	if err := statetest.CatchFatal(t, func() { state.GrowSpend(p, values, 1) }); err != nil || p.Control.Used != 0 {
@@ -163,7 +163,7 @@ func TestBudgetDocumentMovementMapCleanupIsCounted(t *testing.T) {
 	t.Parallel()
 	p := statetest.NewBudgetParser(runtime.Limits{Compute: 1})
 	a, b := nodes.Ptr(nodes.Data{Text: "a"}), nodes.Ptr(nodes.Data{Text: "b"})
-	p.Moved = map[*value.Node]*value.Node{a: a, b: b}
+	p.Moved = map[*valueimpl.Node]*valueimpl.Node{a: a, b: b}
 	p.Shifts = map[uint32]int{1: 3, 2: 4}
 	if err := statetest.CatchFatal(t, func() { p.ClearMovementSpend() }); !errors.Is(err, runtime.ErrLimit) {
 		t.Fatalf("cleanup interruption = %v", err)
@@ -196,17 +196,17 @@ func TestBudgetDocumentShiftReplayAndSharedEmptyGraph(t *testing.T) {
 	}
 	empty := nodes.Ptr(nodes.Data{Start: 0, End: 0})
 	leaf := nodes.Ptr(nodes.Data{Start: 3, End: 4})
-	root := nodes.Ptr(nodes.Data{Start: 0, End: 0, Fields: valueimpl.Fields{{Name: "empty", Value: empty}, {Name: "leaf", Value: leaf}}}.WithElems([]*value.Node{empty, leaf}))
-	clone := root.Clone()
+	root := nodes.Ptr(nodes.Data{Start: 0, End: 0, Fields: valueimpl.Fields{{Name: "empty", Value: empty}, {Name: "leaf", Value: leaf}}}.WithElems([]*valueimpl.Node{empty, leaf}))
+	clone := value.NodeOf(root).Clone()
 	history := codegentest.ResultJSON(clone, nil)
 	p = statetest.NewBudgetParser(runtime.Limits{Compute: 32})
 	p.Gen = 1
-	p.Moved = map[*value.Node]*value.Node{}
+	p.Moved = map[*valueimpl.Node]*valueimpl.Node{}
 	got := p.MoveEmpty(root, 2)
-	if got == root || nodes.D(root).Start != 0 || nodes.D(empty).Start != 0 || nodes.D(got).Elem(0) != nodes.D(got).Fields[0].Value.(*value.Node) {
+	if got == root || nodes.D(root).Start != 0 || nodes.D(empty).Start != 0 || nodes.D(got).Elem(0) != nodes.D(got).Fields[0].Value.(*valueimpl.Node) {
 		t.Fatal("empty shared nodes were mutated or duplicated")
 	}
-	if nodes.D(leaf).Start != 5 || nodes.D(got).Elem(1) != nodes.D(got).Fields[1].Value.(*value.Node) {
+	if nodes.D(leaf).Start != 5 || nodes.D(got).Elem(1) != nodes.D(got).Fields[1].Value.(*valueimpl.Node) {
 		t.Fatal("shared non-empty descendant was moved more than once")
 	}
 	if codegentest.ResultJSON(clone, nil) != history {

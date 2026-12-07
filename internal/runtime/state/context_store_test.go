@@ -34,7 +34,7 @@ func contextStoreGrowth(t *testing.T, prog *engine.Program, s codegentest.Depend
 			o.Limits.Compute = codegentest.ContextStoreBudgetPerUnit * uint64(len(input))
 		}
 		// With missing-token insertion, the parse reports the insertion as an error.
-		if r, err := prog.ParseWith("", input, o); err != nil && (r == nil || o.MissingTokens == 0) {
+		if r, err := prog.ParseWith("", input, o); err != nil && (!r.IsValid() || o.MissingTokens == 0) {
 			if le := (*runtime.LimitError)(nil); limited && errors.As(err, &le) && le.Kind == runtime.LimitCompute {
 				return b, all, true
 			}

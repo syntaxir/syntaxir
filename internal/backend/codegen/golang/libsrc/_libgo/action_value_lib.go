@@ -4,7 +4,6 @@ import (
 	"unicode/utf8"
 
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
-	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
 	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
@@ -43,7 +42,7 @@ func (c *TActCtx) elemSpan(it any) (int, int, bool) {
 }
 
 // elemSpan is the operation seq.span.
-func (c *ActCtx) elemSpan(it *sxirvalue.Node) (int, int, bool) {
+func (c *ActCtx) elemSpan(it *valueimpl.Node) (int, int, bool) {
 	s, e := c.span()
 	return elemSpan(it, s, e)
 }
@@ -60,7 +59,7 @@ func (c *ActCtx) span() (int, int) {
 func (c *ActCtx) setSpan(start, end int) { c.bs, c.be, c.built = start, end, true }
 
 // box is the operation val.box: x in a box with the build range of c.
-func (c *ActCtx) box(x any) *sxirvalue.Node {
+func (c *ActCtx) box(x any) *valueimpl.Node {
 	s, e := c.span()
 	return c.P.NewNode(Data{Kind: valueimpl.BoxKind, Box: x, Start: int32(s), End: int32(e)})
 }
@@ -83,7 +82,7 @@ func (c *ActCtx) ActionSetSpan(start, end int) { c.setSpan(start, end) }
 func (c *TActCtx) ActionSetSpan(start, end int) { c.setSpan(start, end) }
 
 // made is the operation act.made.
-func (c *ActCtx) made(n *sxirvalue.Node) { c.P.created = append(c.P.created, n) }
+func (c *ActCtx) made(n *valueimpl.Node) { c.P.created = append(c.P.created, n) }
 
 // made is the operation act.made in the typed library.
 func (c *TActCtx) made(n TVal) { c.P.Created = append(c.P.Created, n) }

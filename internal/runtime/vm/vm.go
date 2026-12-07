@@ -72,13 +72,13 @@ func (vm *Program) addLine(xf *xflow) int {
 // lineMatcher returns a matcher that runs the decoded Flow body xf of a line or skip with the
 // recursive model.
 func (vm *Program) lineMatcher(xf *xflow) state.Matcher {
-	return func(p *state.Parser) (*value.Node, bool) { return execFlow(vm, p, xf) }
+	return func(p *state.Parser) (*valueimpl.Node, bool) { return execFlow(vm, p, xf) }
 }
 
 // vmBodies returns the body of the rule r in vm. Each driver of the VM passes its own to
 // buildVMProgram, deciding how a body runs the rule's Flow body (Program.flows) or the expression
 // of its Operators Rule: the recursive VM's execBody recurses for each rule call.
-type vmBodies func(vm *Program, r *state.Rule) func(p *state.Parser, min int) (*value.Node, bool)
+type vmBodies func(vm *Program, r *state.Rule) func(p *state.Parser, min int) (*valueimpl.Node, bool)
 
 // New prepares a module for execution with the recursive model, in the family f; action expressions are the
 // programs of its action expressions (LoadActions).
@@ -99,15 +99,15 @@ func (vm *Program) NumSeen() int { return vm.nseen }
 
 // execBody runs a rule body with the recursive model: each call recurses into the Flow body that
 // it runs (Program.ruleFlow), or into the expression of the rule's Operators Rule.
-func execBody(vm *Program, r *state.Rule) func(p *state.Parser, min int) (*value.Node, bool) {
+func execBody(vm *Program, r *state.Rule) func(p *state.Parser, min int) (*valueimpl.Node, bool) {
 	if vm.streams[r.ID] != nil {
 		// Which body a call runs depends on whether it delivers the elements of the stream.
-		return func(p *state.Parser, min int) (*value.Node, bool) { return execFlow(vm, p, vm.ruleFlow(p, r)) }
+		return func(p *state.Parser, min int) (*valueimpl.Node, bool) { return execFlow(vm, p, vm.ruleFlow(p, r)) }
 	}
 	if f := vm.flows[r.ID]; f != nil {
 		return flowBody(vm, f)
 	}
-	return func(p *state.Parser, min int) (*value.Node, bool) { return p.OperatorsRuleParse(r, min) }
+	return func(p *state.Parser, min int) (*valueimpl.Node, bool) { return p.OperatorsRuleParse(r, min) }
 }
 
 // buildVMProgram prepares a module for execution in the family f. bodies makes the rule bodies.
@@ -181,13 +181,15 @@ func buildVMProgram(m *bytecode.Module, actionExprs []*state.ActionProgram, f st
 		r.Kinds = valueimpl.NewRuleKinds(r.Name)
 		switch x := ri.Value; {
 		case x == nil:
-			r.Value = func(_ *state.Parser, v *value.Node, _ int) *value.Node { return v }
+			r.Value = func(_ *state.Parser, v *valueimpl.Node, _ int) *valueimpl.Node { return v }
 		case x.Tuple:
 			x := *x
-			r.Value = func(p *state.Parser, v *value.Node, start int) *value.Node { return flowShapeTuple(p, &x, v, start) }
+			r.Value = func(p *state.Parser, v *valueimpl.Node, start int) *valueimpl.Node {
+				return flowShapeTuple(p, &x, v, start)
+			}
 		default:
 			sh := flowShaper(x)
-			r.Value = func(_ *state.Parser, v *value.Node, _ int) *value.Node {
+			r.Value = func(_ *state.Parser, v *valueimpl.Node, _ int) *valueimpl.Node {
 				if x, ok := sh.OneFlat(v); ok {
 					return x
 				}
@@ -272,10 +274,12 @@ func (vm *Program) line(l *bytecode.LineInfo) *state.OperatorsRuleLine {
 	x := l.Shape
 	pl.Single, pl.Shape = program.SingleMode(x.Mode), flowShaper(&x)
 	if x.Tuple {
-		pl.Value = func(p *state.Parser, v *value.Node, start int) *value.Node { return flowShapeTuple(p, &x, v, start) }
+		pl.Value = func(p *state.Parser, v *valueimpl.Node, start int) *valueimpl.Node {
+			return flowShapeTuple(p, &x, v, start)
+		}
 	} else {
 		sh := flowShaper(&x)
-		pl.Value = func(_ *state.Parser, v *value.Node, _ int) *value.Node {
+		pl.Value = func(_ *state.Parser, v *valueimpl.Node, _ int) *valueimpl.Node {
 			if x, ok := sh.OneFlat(v); ok {
 				return x
 			}
@@ -383,8 +387,8 @@ func NewMachine(n int) *Machine {
 	mc := &Machine{}
 	if n > 0 {
 		mc.regs.words.chunks = [][]int{make([]int, n)}
-		mc.regs.nodes.chunks = [][]*value.Node{make([]*value.Node, n)}
-		mc.regs.vals.chunks = [][][]*value.Node{make([][]*value.Node, n)}
+		mc.regs.nodes.chunks = [][]*valueimpl.Node{make([]*valueimpl.Node, n)}
+		mc.regs.vals.chunks = [][][]*valueimpl.Node{make([][]*valueimpl.Node, n)}
 		mc.regs.texts.chunks = [][]string{make([]string, n)}
 		mc.regs.marks.chunks = [][]state.Mark{make([]state.Mark, n)}
 		mc.regs.xmarks.chunks = [][]state.ExpMark{make([]state.ExpMark, n)}
@@ -481,7 +485,7 @@ func (mc *Machine) Parser() *state.Parser { return mc.p }
 
 // errorNode returns the error node of the recovered error se from start to the position, as the Go
 // library's NewErrorNode builds it.
-func errorNode(p *state.Parser, start int, se *value.SyntaxError) *value.Node {
+func errorNode(p *state.Parser, start int, se *value.SyntaxError) *valueimpl.Node {
 	return p.NewNode(nodes.Data{Kind: valueimpl.ErrorKind, Start: int32(start), End: int32(p.Pos), Fields: valueimpl.Fields{{Name: "message", Value: p.RecoveryErrorText(se)}}, Fresh: true, Terminal: true})
 }
 

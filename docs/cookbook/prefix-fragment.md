@@ -56,7 +56,7 @@ import (
 //go:embed expr.sxir
 var grammarSrc string
 
-func eval(n *value.Node, vars map[string]float64) (float64, error) {
+func eval(n value.Node, vars map[string]float64) (float64, error) {
 	switch n.Type() {
 	case "Num":
 		return strconv.ParseFloat(n.Text(), 64)
@@ -68,15 +68,15 @@ func eval(n *value.Node, vars map[string]float64) (float64, error) {
 		}
 		return v, nil
 	}
-	l, err := eval(n.Field("Left").(*value.Node), vars)
+	l, err := eval(n.Field("Left"), vars)
 	if err != nil {
 		return 0, err
 	}
-	r, err := eval(n.Field("Right").(*value.Node), vars)
+	r, err := eval(n.Field("Right"), vars)
 	if err != nil {
 		return 0, err
 	}
-	switch n.Field("Op").(*value.Node).Text() {
+	switch n.Field("Op").Text() {
 	case "+":
 		return l + r, nil
 	case "-":

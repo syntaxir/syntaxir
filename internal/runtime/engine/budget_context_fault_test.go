@@ -29,14 +29,14 @@ func TestBudgetContextAttributionPreservesVMFaults(t *testing.T) {
 				Backend: backend, Limits: runtime.Limits{Compute: 1 << 20},
 				Trace: func(e TraceEvent) { observed = state.TraceParser(e) },
 			})
-			if n != nil || err == nil || !strings.HasPrefix(err.Error(), "invalid bytecode: ") {
+			if n.IsValid() || err == nil || !strings.HasPrefix(err.Error(), "invalid bytecode: ") {
 				t.Fatalf("VM fault node=%v error=%v", n, err)
 			}
 			if observed == nil || !observed.Aborted || observed.Scratch != nil || observed.Control != nil {
 				t.Fatalf("VM fault cleanup parser=%v", observed)
 			}
 			restore()
-			if n, err := prog.ParseWith("main", "z", ParseOptions{Backend: backend}); n == nil || err != nil {
+			if n, err := prog.ParseWith("main", "z", ParseOptions{Backend: backend}); !n.IsValid() || err != nil {
 				t.Fatalf("restored VM retry node=%v error=%v", n, err)
 			}
 		})
@@ -87,13 +87,13 @@ func TestBudgetContextAccessorInterruptionRemainsFatal(t *testing.T) {
 					},
 				})
 				var limit *runtime.LimitError
-				if n != nil || !accessorEntered || !errors.As(err, &limit) || limit.Kind != runtime.LimitCompute {
+				if n.IsValid() || !accessorEntered || !errors.As(err, &limit) || limit.Kind != runtime.LimitCompute {
 					t.Fatalf("context accessor node=%v entered=%v error=%v", n, accessorEntered, err)
 				}
 				if observed == nil || observed.Scratch != nil || observed.Control != nil {
 					t.Fatalf("context accessor cleanup parser=%v", observed)
 				}
-				if n, err := prog.ParseWith("main", text, ParseOptions{Backend: backend, Unit: unit}); n == nil || err != nil {
+				if n, err := prog.ParseWith("main", text, ParseOptions{Backend: backend, Unit: unit}); !n.IsValid() || err != nil {
 					t.Fatalf("context accessor retry node=%v error=%v", n, err)
 				}
 			})
@@ -142,7 +142,7 @@ func TestBudgetContextNestedAccessorPanicIdentity(t *testing.T) {
 				if observed == nil || observed.Scratch != nil || observed.Control != nil {
 					t.Fatalf("nested context panic cleanup parser=%v", observed)
 				}
-				if n, err := prog.ParseWith("main", text, ParseOptions{Backend: backend, Unit: unit}); n == nil || err != nil {
+				if n, err := prog.ParseWith("main", text, ParseOptions{Backend: backend, Unit: unit}); !n.IsValid() || err != nil {
 					t.Fatalf("nested context panic retry node=%v error=%v", n, err)
 				}
 			})

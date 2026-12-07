@@ -24,7 +24,7 @@ rule row = .+ #atomic`)
 		reader := &statetest.CancelledRefillReader{Cancel: func() {}}
 		o.Limits = runtime.Limits{Compute: 64}
 		emits := 0
-		err := prog.ParseStreamWith("main", reader, func(*value.Node) error { emits++; return nil }, o)
+		err := prog.ParseStreamWith("main", reader, func(value.Node) error { emits++; return nil }, o)
 		if !errors.Is(err, io.ErrNoProgress) || errors.Is(err, runtime.ErrLimit) || reader.Calls != 100 || emits != 0 {
 			t.Fatalf("error=%v calls=%d emits=%d", err, reader.Calls, emits)
 		}

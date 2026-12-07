@@ -64,12 +64,12 @@ rule n Word = t:("(" n ")" / "é") #atomic => Word{Text: text($t)}`)
 		adapter := `func depthParsers(unit PositionUnit, limit *int) depthRoutes {
  if limit != nil { panic("baseline has no invocation override") }
  if unit == Bytes { return depthRoutes{
-  node:func(s string)(*Node,error){return Parse(s,Bytes)},
+  node:func(s string)(Node,error){return Parse(s,Bytes)},
   ast:func(s string)(*Word,error){return ParseValue(s,Bytes)},
   rec:func(s string)error{return Recognize(s,Bytes)},
  } }
  return depthRoutes{
-  node:func(s string)(*Node,error){return Parse(s)},
+  node:func(s string)(Node,error){return Parse(s)},
   ast:func(s string)(*Word,error){return ParseValue(s)},
   rec:func(s string)error{return Recognize(s)},
  }
@@ -80,12 +80,12 @@ rule n Word = t:("(" n ")" / "é") #atomic => Word{Text: text($t)}`)
 			adapter = `func depthParsers(unit PositionUnit, limit *int) depthRoutes {
  if limit==nil {
   if unit==Bytes {return depthRoutes{
-   node:func(s string)(*Node,error){return Parse(s,WithUnit(Bytes))},
+   node:func(s string)(Node,error){return Parse(s,WithUnit(Bytes))},
    ast:func(s string)(*Word,error){return ParseValue(s,WithUnit(Bytes))},
    rec:func(s string)error{return Recognize(s,WithUnit(Bytes))},
   }}
   return depthRoutes{
-   node:func(s string)(*Node,error){return Parse(s)},
+   node:func(s string)(Node,error){return Parse(s)},
    ast:func(s string)(*Word,error){return ParseValue(s)},
    rec:func(s string)error{return Recognize(s)},
   }
@@ -93,7 +93,7 @@ rule n Word = t:("(" n ")" / "é") #atomic => Word{Text: text($t)}`)
  opts:=[]ParseOption{WithLimits(Limits{Depth: uint64(*limit)})}
  if unit==Bytes {opts=append(opts,WithUnit(Bytes))}
  return depthRoutes{
-  node:func(s string)(*Node,error){return Parse(s,opts...)},
+  node:func(s string)(Node,error){return Parse(s,opts...)},
   ast:func(s string)(*Word,error){return ParseValue(s,opts...)},
   rec:func(s string)error{return Recognize(s,opts...)},
  }
@@ -106,11 +106,11 @@ rule n Word = t:("(" n ")" / "é") #atomic => Word{Text: text($t)}`)
 		}
 		bench := `package ` + pkg + `
 import("strings";"testing")
-var depthNode *Node
+var depthNode Node
 var depthValue *Word
 var depthError error
 func depthInput(n int)string{return strings.Repeat("(",n)+"é"+strings.Repeat(")",n)}
-type depthRoutes struct{node func(string)(*Node,error);ast func(string)(*Word,error);rec func(string)error}
+type depthRoutes struct{node func(string)(Node,error);ast func(string)(*Word,error);rec func(string)error}
 type depthCase struct{name,input string;limit *int}
 ` + adapter + `
 func depthCases() []depthCase {

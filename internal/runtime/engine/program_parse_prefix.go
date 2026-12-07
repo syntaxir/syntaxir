@@ -7,7 +7,7 @@ import (
 
 // PrefixResult records the successful cursor independently of the rule's value.
 type PrefixResult struct {
-	Node          *value.Node
+	Node          value.Node
 	Consumed      int
 	ConsumedBytes int
 }
@@ -64,7 +64,7 @@ func (prog *Program) ParsePrefixWith(start, input string, o ParseOptions) (resul
 		control.Check()
 	}
 	if o.Recognize {
-		result.Node = nil
+		result.Node = value.Node{}
 	}
 	result.ConsumedBytes = p.Input.PrefixByteOffset(input, result.Consumed)
 
@@ -98,7 +98,7 @@ func (prog *Program) runPrefix(p *state.Parser, b Backend, start string) (result
 	if !ok {
 		return PrefixResult{}, p.SyntaxError()
 	}
-	result = PrefixResult{Node: v, Consumed: p.Pos}
+	result = PrefixResult{Node: value.NodeOf(v), Consumed: p.Pos}
 	if len(p.Recovered) > 0 {
 		err = value.SyntaxErrors(p.RecoveredErrors())
 	}

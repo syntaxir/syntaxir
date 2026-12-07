@@ -25,18 +25,18 @@ import (
 	"syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
-func undoFixture(p *state.Parser) (*state.Frame, []*sxirvalue.Node) {
+func undoFixture(p *state.Parser) (*state.Frame, []*valueimpl.Node) {
 	old0 := value.Ptr(value.Data{Text: "old-zero", Fields: valueimpl.Fields{{Name: "keep", Value: "zero"}}})
 	first0 := value.Ptr(value.Data{Text: "first-zero"})
 	latest0 := value.Ptr(value.Data{Text: "latest-zero"})
 	old1 := value.Ptr(value.Data{Text: "old-one"})
 	last1 := value.Ptr(value.Data{Text: "last-one"})
-	f := &state.Frame{Vals: []*sxirvalue.Node{latest0, old1}}
+	f := &state.Frame{Vals: []*valueimpl.Node{latest0, old1}}
 	p.Trail = []state.Undo{{F: f, Slot: 0, Old: old0}, {F: f, Slot: 0, Old: first0}, {F: f, Slot: 1, Old: old1}, {F: f, Slot: 1, Old: last1}}
-	return f, []*sxirvalue.Node{old0, first0, old1, last1, latest0}
+	return f, []*valueimpl.Node{old0, first0, old1, last1, latest0}
 }
 
-func assertUndoRestored(t *testing.T, f *state.Frame, nodes []*sxirvalue.Node) {
+func assertUndoRestored(t *testing.T, f *state.Frame, nodes []*valueimpl.Node) {
 	t.Helper()
 	if f.Vals[0] != nodes[0] || f.Vals[1] != nodes[2] {
 		t.Fatalf("restored slots = (%p,%p), want (%p,%p)", f.Vals[0], f.Vals[1], nodes[0], nodes[2])
@@ -69,7 +69,7 @@ func TestBudgetResetRestoresRepeatedCaptureWritesInReverse(t *testing.T) {
 func TestBudgetResetUndoChargesNothing(t *testing.T) {
 	t.Parallel()
 	p := statetest.NewBudgetParser(runtime.Limits{})
-	f := &state.Frame{Vals: make([]*sxirvalue.Node, 257)}
+	f := &state.Frame{Vals: make([]*valueimpl.Node, 257)}
 	for i := range f.Vals {
 		old := value.Ptr(value.Data{Text: "old"})
 		f.Vals[i] = value.Ptr(value.Data{Text: "new"})
@@ -96,7 +96,7 @@ func TestBudgetResetUndoChargesNothing(t *testing.T) {
 func TestBudgetAttachCapturesNilFrameAndFieldOrder(t *testing.T) {
 	t.Parallel()
 	retained := value.Ptr(value.Data{Text: "base", Fields: valueimpl.Fields{{Name: "existing", Value: "kept"}}})
-	allNil := &state.Frame{Vals: make([]*sxirvalue.Node, 320)}
+	allNil := &state.Frame{Vals: make([]*valueimpl.Node, 320)}
 	p := statetest.NewBudgetParser(runtime.Limits{Compute: 100_000})
 	got := p.AttachCaptures(retained, &program.Scope{Names: make([]string, len(allNil.Vals))}, allNil, 2, 9)
 	if got != retained || len(value.D(retained).Fields) != 1 || value.D(retained).Fields[0].Value != "kept" {
@@ -104,7 +104,7 @@ func TestBudgetAttachCapturesNilFrameAndFieldOrder(t *testing.T) {
 	}
 
 	fields := []string{"first", "duplicate", "third", "duplicate", "late_" + strings.Repeat("p", 80)}
-	values := []*sxirvalue.Node{
+	values := []*valueimpl.Node{
 		value.Ptr(value.Data{Text: "first-value"}), value.Ptr(value.Data{Text: "old-duplicate"}), value.Ptr(value.Data{Text: "third-value"}), value.Ptr(value.Data{Text: "new-duplicate"}), value.Ptr(value.Data{Text: "late-value"}),
 	}
 	base := value.Ptr(value.Data{Text: "fresh-body", Fresh: true})
@@ -132,7 +132,7 @@ func TestBudgetAttachCapturesWrapsNonfreshAndSelfCapture(t *testing.T) {
 	prior := valueimpl.Fields{{Name: "prior", Value: "unchanged"}}
 	shared := value.Ptr(value.Data{Text: "shared", Fields: append(valueimpl.Fields(nil), prior...)})
 	p := statetest.NewBudgetParser(runtime.Limits{Compute: 100_000})
-	wrapped := p.AttachCaptures(shared, &program.Scope{Names: []string{"child"}}, &state.Frame{Vals: []*sxirvalue.Node{child}}, 4, 7)
+	wrapped := p.AttachCaptures(shared, &program.Scope{Names: []string{"child"}}, &state.Frame{Vals: []*valueimpl.Node{child}}, 4, 7)
 	if wrapped == shared || value.D(wrapped).Len() != 1 || value.D(wrapped).Elem(0) != shared {
 		t.Fatal("nonfresh node was not wrapped before capture attachment")
 	}
@@ -144,7 +144,7 @@ func TestBudgetAttachCapturesWrapsNonfreshAndSelfCapture(t *testing.T) {
 	}
 
 	self := value.Ptr(value.Data{Text: "self", Fresh: true})
-	got := p.AttachCaptures(self, &program.Scope{Names: []string{"self"}}, &state.Frame{Vals: []*sxirvalue.Node{self}}, 1, 2)
+	got := p.AttachCaptures(self, &program.Scope{Names: []string{"self"}}, &state.Frame{Vals: []*valueimpl.Node{self}}, 1, 2)
 	if got == self || value.D(got).Len() != 1 || value.D(got).Elem(0) != self {
 		t.Fatal("self-capture did not wrap the body node")
 	}
@@ -160,7 +160,7 @@ func TestBudgetAttachCapturesWrapsNonfreshAndSelfCapture(t *testing.T) {
 func TestBudgetAttachCapturesWideScopesChargeNothing(t *testing.T) {
 	t.Parallel()
 	base := value.Ptr(value.Data{Text: "retained", Fields: valueimpl.Fields{{Name: "prior", Value: "kept"}}})
-	wide := &state.Frame{Vals: make([]*sxirvalue.Node, 320)}
+	wide := &state.Frame{Vals: make([]*valueimpl.Node, 320)}
 	p := statetest.NewBudgetParser(runtime.Limits{Compute: 128})
 	if err := statetest.CatchFatal(t, func() { _ = p.AttachCaptures(base, &program.Scope{Names: make([]string, 320)}, wide, 0, 1) }); err != nil {
 		t.Fatalf("all-nil scan = %v, want no error", err)
@@ -174,14 +174,14 @@ func TestBudgetAttachCapturesWideScopesChargeNothing(t *testing.T) {
 
 	const n = 48
 	names := make([]string, n)
-	vals := make([]*sxirvalue.Node, n)
+	vals := make([]*valueimpl.Node, n)
 	for i := range names {
 		names[i] = fmt.Sprintf("capture_%03d_%s", i, strings.Repeat("common_prefix_", 12))
 		vals[i] = value.Ptr(value.Data{Text: fmt.Sprintf("value-%d", i)})
 	}
 	retained := value.Ptr(value.Data{Text: "shared-retained", Fields: valueimpl.Fields{{Name: "existing", Value: "stable"}}})
 	p = statetest.NewBudgetParser(runtime.Limits{Compute: 32})
-	var got *sxirvalue.Node
+	var got *valueimpl.Node
 	if err := statetest.CatchFatal(t, func() { got = p.AttachCaptures(retained, &program.Scope{Names: names}, &state.Frame{Vals: vals}, 3, 9) }); err != nil {
 		t.Fatalf("capture field walk = %v, want no error", err)
 	}
@@ -234,11 +234,11 @@ rule arm = _`
 						state.TraceParser(e).Control.Limits.Compute = state.TraceParser(e).Control.Used + 1
 					}
 				}})
-				if !armed || n != nil || !errors.Is(err, runtime.ErrLimit) || fallback > 1 || observed == nil || observed.Scratch != nil || observed.Control != nil {
-					t.Fatalf("%v/%v recognize=%t: armed=%t returned=%t err=%v fallback=%d", b, u, recognize, armed, n != nil, err, fallback)
+				if !armed || n.IsValid() || !errors.Is(err, runtime.ErrLimit) || fallback > 1 || observed == nil || observed.Scratch != nil || observed.Control != nil {
+					t.Fatalf("%v/%v recognize=%t: armed=%t returned=%t err=%v fallback=%d", b, u, recognize, armed, n.IsValid(), err, fallback)
 				}
 				n, err = prog.ParseWith("main", "a", engine.ParseOptions{Backend: b, Unit: u, Recognize: recognize})
-				if err != nil || (recognize && n != nil) || (!recognize && n == nil) {
+				if err != nil || (recognize && n.IsValid()) || (!recognize && !n.IsValid()) {
 					t.Fatalf("%v/%v retry: %v", b, u, err)
 				}
 			}

@@ -9,7 +9,6 @@ import (
 	"syntaxir.dev/sxir/internal/runtime/nodes"
 	"syntaxir.dev/sxir/internal/testing/compiletest"
 	"syntaxir.dev/sxir/pkg/runtime"
-	"syntaxir.dev/sxir/pkg/runtime/value"
 	"syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
@@ -24,7 +23,7 @@ func engineMemberCanon(x any) string {
 		return conform.MemberCanon("string", x, nil)
 	case bool:
 		return conform.MemberCanon("bool", x, nil)
-	case *value.Node:
+	case *valueimpl.Node:
 		if x == nil {
 			return conform.MemberCanon("nil", nil, nil)
 		}

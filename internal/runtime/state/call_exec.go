@@ -2,7 +2,7 @@
 
 package state
 
-import sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
+import valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 
 // Call calls rule r at binding level min in the engine: unmemoized while its
 // memoization is deferred, and otherwise between the begin and the end of the split call protocol,
@@ -10,8 +10,8 @@ import sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
 // engineCallDoc instead, which is decided by one test of a field that the parse sets once.
 //
 // Printed from Exec IR function engineCall of internal/ir/code/exec/compose, specialized for document, missing, units.
-func (p *Parser) Call(r *Rule, min int) (*sxirvalue.Node, bool) {
-	var v *sxirvalue.Node
+func (p *Parser) Call(r *Rule, min int) (*valueimpl.Node, bool) {
+	var v *valueimpl.Node
 	var ok bool
 	var hit bool
 	var direct bool
@@ -89,8 +89,8 @@ func (p *Parser) FirstCall(r *Rule) bool {
 // not memoize.
 //
 // Printed from Exec IR function engineCallDoc of internal/ir/code/exec/compose, specialized for document, missing, units.
-func (p *Parser) callDoc(r *Rule, min int) (*sxirvalue.Node, bool) {
-	var v *sxirvalue.Node
+func (p *Parser) callDoc(r *Rule, min int) (*valueimpl.Node, bool) {
+	var v *valueimpl.Node
 	var ok bool
 	var hit bool
 	var direct bool
@@ -152,7 +152,7 @@ func (p *Parser) callDoc(r *Rule, min int) (*sxirvalue.Node, bool) {
 // and otherwise saves in st what the end of the call needs.
 //
 // Printed from Exec IR function callBegin of internal/ir/code/exec/compose, specialized for document, missing, units.
-func (p *Parser) CallBegin(r *Rule, min int, st *CallState) (*sxirvalue.Node, bool, bool) {
+func (p *Parser) CallBegin(r *Rule, min int, st *CallState) (*valueimpl.Node, bool, bool) {
 	start := p.Pos
 	env := KeyVals{Missing: p.Missing != nil && r.Missing && p.Silent > 0}
 	if len(r.Vars) > 0 {
@@ -244,7 +244,7 @@ func (p *Parser) CallBegin(r *Rule, min int, st *CallState) (*sxirvalue.Node, bo
 // dependencies send it, and restores the state from before the call.
 //
 // Printed from Exec IR function callEnd of internal/ir/code/exec/compose, specialized for document, missing, units.
-func (p *Parser) CallEnd(r *Rule, st *CallState, v *sxirvalue.Node, ok bool) (*sxirvalue.Node, bool) {
+func (p *Parser) CallEnd(r *Rule, st *CallState, v *valueimpl.Node, ok bool) (*valueimpl.Node, bool) {
 	start := st.start
 	min := st.min
 	env := st.key
@@ -321,8 +321,8 @@ func (p *Parser) CallEnd(r *Rule, st *CallState, v *sxirvalue.Node, ok bool) (*s
 // of its last result in place of the entries recorded since it began.
 //
 // Printed from Exec IR function grow of internal/ir/code/exec/compose, specialized for missing, units.
-func (p *Parser) grow(r *Rule, min int) (*sxirvalue.Node, bool) {
-	var bv *sxirvalue.Node
+func (p *Parser) grow(r *Rule, min int) (*valueimpl.Node, bool) {
+	var bv *valueimpl.Node
 	var bok bool
 	rec := len(p.Recovered)
 	{

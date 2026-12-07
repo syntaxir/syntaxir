@@ -3,6 +3,7 @@ package state
 import (
 	"syntaxir.dev/sxir/pkg/runtime/instrument"
 	"syntaxir.dev/sxir/pkg/runtime/value"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // Tracing reports every rule call of a parse to a function (ParseOptions.Trace). It is built
@@ -49,7 +50,7 @@ func TraceExpectations(e TraceEvent) []ExpID {
 // its caller, whose values are nil, and for a call of the start rule of a stream, whose top call
 // builds no value. It gives tests of the values of rules the values of the calls in their
 // contexts, which TraceEvent does not carry.
-func TraceValue(e TraceEvent) (*value.Node, bool) {
+func TraceValue(e TraceEvent) (*valueimpl.Node, bool) {
 	if t, ok := e.Source().(*Tracer); ok && e.Kind == TraceExit && e.Matched && t.valued {
 		return t.val, true
 	}
@@ -75,7 +76,7 @@ type Tracer struct {
 	rec  int
 	// val is the value of the call of the exit being reported, and valued whether the call
 	// produces a value of its rule (TraceValue).
-	val    *value.Node
+	val    *valueimpl.Node
 	valued bool
 }
 
@@ -209,7 +210,7 @@ func (p *Parser) CloseTrace() {
 }
 
 // tracedCall reports a call of r, runs it with call, and reports its result.
-func (p *Parser) tracedCall(r *Rule, min int) (*value.Node, bool) {
+func (p *Parser) tracedCall(r *Rule, min int) (*valueimpl.Node, bool) {
 	p.TraceEnter(r, min)
 	p.Tr.direct = true
 	v, ok := p.Call(r, min)
@@ -231,7 +232,7 @@ func (p *Parser) TraceEnter(r *Rule, min int) {
 }
 
 // TraceExit reports the end of the innermost call in progress, whose value is v and result ok.
-func (p *Parser) TraceExit(v *value.Node, ok bool) {
+func (p *Parser) TraceExit(v *valueimpl.Node, ok bool) {
 	t := p.Tr
 	c := t.stack[len(t.stack)-1]
 	all := p.Stats.Evaluated - c.evals

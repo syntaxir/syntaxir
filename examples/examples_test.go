@@ -51,7 +51,7 @@ func TestExamples(t *testing.T) {
 				// Print the tree and the errors, including those recovered with #recover.
 				var got string
 				n, err := p.Parse(string(data), engine.WithExpectations())
-				if n != nil {
+				if n.IsValid() {
 					got = n.String()
 				}
 				if err != nil {

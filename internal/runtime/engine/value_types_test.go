@@ -28,10 +28,10 @@ func tracedParses(t *testing.T, src string) (map[string]codegentest.TracedParse,
 		t.Fatal(err)
 	}
 	traced := func(p *Program, b Backend) codegentest.TracedParse {
-		return func(input string, missing int, call func(codegentest.RuleCall)) (*value.Node, error) {
+		return func(input string, missing int, call func(codegentest.RuleCall)) (value.Node, error) {
 			return p.ParseWith("main", input, ParseOptions{Unit: sxirinput.Bytes, Backend: b, MissingTokens: missing, Trace: func(e TraceEvent) {
 				if v, ok := state.TraceValue(e); ok {
-					call(codegentest.RuleCall{Rule: e.Rule, Start: e.Pos, End: e.End, Value: v})
+					call(codegentest.RuleCall{Rule: e.Rule, Start: e.Pos, End: e.End, Value: value.NodeOf(v)})
 				}
 			}})
 		}
@@ -42,7 +42,7 @@ func tracedParses(t *testing.T, src string) (map[string]codegentest.TracedParse,
 		"bytecode iterative": traced(prog, BytecodeIterative),
 		"loaded":             traced(loaded, Default),
 	}
-	rule := func(r, input string, missing int) (*value.Node, error) {
+	rule := func(r, input string, missing int) (value.Node, error) {
 		return prog.ParseWith(r, input, ParseOptions{Unit: sxirinput.Bytes, MissingTokens: missing})
 	}
 	return parses, rule
@@ -89,26 +89,26 @@ rule num = [0-9] => 1`, Inputs: []string{"a1", "ab2"}}
 	for _, m := range []struct {
 		name string
 		// change changes a copy of the value of an evaluation, and reports whether it applies.
-		change func(n *value.Node) bool
+		change func(n value.Node) bool
 	}{
-		{"a capture holds an int", func(n *value.Node) bool {
-			d := nodes.D(n)
+		{"a capture holds an int", func(n value.Node) bool {
+			d := nodes.D(nodes.Stored(n))
 			if n.Kind() != value.KindTuple || len(d.Fields) == 0 {
 				return false
 			}
 			d.Fields[0].Value = one
 			return true
 		}},
-		{"a struct field holds an int", func(n *value.Node) bool {
-			d := nodes.D(n)
+		{"a struct field holds an int", func(n value.Node) bool {
+			d := nodes.D(nodes.Stored(n))
 			if n.Kind() != value.KindStruct {
 				return false
 			}
 			valueimpl.SetField(&d.Fields, "A", one)
 			return true
 		}},
-		{"a struct field holds a list", func(n *value.Node) bool {
-			d := nodes.D(n)
+		{"a struct field holds a list", func(n value.Node) bool {
+			d := nodes.D(nodes.Stored(n))
 			if n.Kind() != value.KindStruct {
 				return false
 			}
@@ -117,9 +117,9 @@ rule num = [0-9] => 1`, Inputs: []string{"a1", "ab2"}}
 		}},
 	} {
 		applied := 0
-		got := codegentest.EngineValueTypeMismatches(t, c, backends, rule, func(n *value.Node) *value.Node {
-			if n == nil {
-				return nil
+		got := codegentest.EngineValueTypeMismatches(t, c, backends, rule, func(n value.Node) value.Node {
+			if !n.IsValid() {
+				return value.Node{}
 			}
 			n = n.Clone()
 			if m.change(n) {

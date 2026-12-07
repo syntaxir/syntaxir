@@ -115,7 +115,7 @@ const frameScratchFixture = `package framefixture
 import sxirrt "syntaxir.dev/sxir/pkg/runtime/libgo"
 import("crypto/sha256";"encoding/json";"fmt";"strings";"sync";"testing")
 const captureCase = CAPTURE_CASE
-func frameJSON(n *Node,err error)string {out:=map[string]any{"node":n};if err!=nil {out["err"]=err.Error()};b,_:=json.Marshal(out);return string(b)}
+func frameJSON(n Node,err error)string {out:=map[string]any{"node":n};if err!=nil {out["err"]=err.Error()};b,_:=json.Marshal(out);return string(b)}
 func frameCleared(t *testing.T,p *sxirrt.Parser) {
  t.Helper()
  if p.X_captureScratch.X_top!=(sxirrt.FrameMark{}) {t.Fatal("scratch top survived release")}
@@ -126,7 +126,7 @@ func frameCleared(t *testing.T,p *sxirrt.Parser) {
 }
 func TestFrameResults(t *testing.T) {
  small,large,invalid:=frameInputs()
- var saved []*Node;var snapshots []string;var savedErrors []error;var errorSnapshots []string
+ var saved []Node;var snapshots []string;var savedErrors []error;var errorSnapshots []string
  for _,unit:=range []PositionUnit{CodePoints,Bytes} {
   for i,input:=range []string{small,large,invalid,""} {
    for pass:=0;pass<3;pass++ {
@@ -135,11 +135,11 @@ func TestFrameResults(t *testing.T) {
     if i==2 && (err==nil || aerr==nil || rerr==nil) {t.Fatal("invalid input accepted")}
     data,jerr:=json.Marshal([]any{n,fmt.Sprint(err),a,fmt.Sprint(aerr),fmt.Sprint(rerr)});if jerr!=nil {t.Fatal(jerr)}
     t.Logf("FRAME_RESULT %d/%d/%d %x",unit,i,pass,sha256.Sum256(data))
-    if n!=nil {saved=append(saved,n);snapshots=append(snapshots,frameJSON(n,nil))}
+    if n.IsValid() {saved=append(saved,n);snapshots=append(snapshots,frameJSON(n,nil))}
     if err!=nil {savedErrors=append(savedErrors,err);errorSnapshots=append(errorSnapshots,fmt.Sprint(err))}
     if captureCase {
      _,err=frameRule("abort","",unit);if err==nil {t.Fatal("action abort accepted")}
-     recovered,recoveryErr:=frameRule("recovering","?",unit);if recovered==nil || recoveryErr==nil {t.Fatal("recovery result missing")}
+     recovered,recoveryErr:=frameRule("recovering","?",unit);if !recovered.IsValid() || recoveryErr==nil {t.Fatal("recovery result missing")}
      saved=append(saved,recovered);snapshots=append(snapshots,frameJSON(recovered,nil));savedErrors=append(savedErrors,recoveryErr);errorSnapshots=append(errorSnapshots,fmt.Sprint(recoveryErr))
     }
     for k,n:=range saved {if frameJSON(n,nil)!=snapshots[k] {t.Fatal("retained result changed")}}
@@ -155,7 +155,7 @@ func TestFrameResults(t *testing.T) {
 }
 func TestFrameAbortCleanup(t *testing.T) {
  var observed *sxirrt.Parser
- r:=&sxirrt.Rule{Name:"abort-test",Seen:-1,Scope:[]string{"x"},Body:func(p *sxirrt.Parser,_ int)(*Node,bool){
+ r:=&sxirrt.Rule{Name:"abort-test",Seen:-1,Scope:[]string{"x"},Body:func(p *sxirrt.Parser,_ int)(*sxirrt.StoredNode,bool){
   observed=p;p.SetCapture(0,p.NewNode(sxirrt.Data{Text:"abandoned"}));p.X_saved=append(p.X_saved,p.Frame.Vals[0]);panic(sxirrt.X_fatal{fmt.Errorf("fixture abort")})
  }}
  g:=sxirrt.NewGrammar(0);g.SetRules([]*sxirrt.Rule{r},0);g.Share(sxirGrammar)
@@ -165,7 +165,7 @@ func TestFrameAbortCleanup(t *testing.T) {
 func TestFrameDepthAbortCleanup(t *testing.T) {
  var observed *sxirrt.Parser
  r:=&sxirrt.Rule{Name:"depth-abort",Rec:true,Seen:-1,Scope:[]string{"x"}}
- r.Body=func(p *sxirrt.Parser,_ int)(*Node,bool){observed=p;p.SetCapture(0,p.NewNode(sxirrt.Data{Text:"abandoned"}));p.Depth=FRAME_DEPTH_LIMIT;return p.Call(r,0)}
+ r.Body=func(p *sxirrt.Parser,_ int)(*sxirrt.StoredNode,bool){observed=p;p.SetCapture(0,p.NewNode(sxirrt.Data{Text:"abandoned"}));p.Depth=FRAME_DEPTH_LIMIT;return p.Call(r,0)}
  g:=sxirrt.NewGrammar(0);g.SetRules([]*sxirrt.Rule{r},0);g.Share(sxirGrammar)
  if _,err:=sxirrt.RunParse(r,"",nil);err==nil || !strings.Contains(err.Error(),"nesting too deep") {t.Fatal("depth abort did not propagate")}
  frameCleared(t,observed)
@@ -187,11 +187,11 @@ func TestFrameConcurrentReuse(t *testing.T) {
 const frameScratchWorkload = `package framefixture
 import("fmt";"strings";"testing")
 INPUTS
-func frameNode(input string,unit PositionUnit)(*Node,error) {if unit==CodePoints {return Parse(input)};return Parse(input, unit)}
+func frameNode(input string,unit PositionUnit)(Node,error) {if unit==CodePoints {return Parse(input)};return Parse(input, unit)}
 func frameValue(input string,unit PositionUnit)(any,error) {if unit==CodePoints {return ParseValue(input)};return ParseValue(input, unit)}
 func frameRecognize(input string,unit PositionUnit)error {if unit==CodePoints {return Recognize(input)};return Recognize(input, unit)}
-func frameRule(name,input string,unit PositionUnit)(*Node,error) {if unit==CodePoints {return ParseRule(name,input)};return ParseRule(name,input, unit)}
-var frameNodeSink *Node
+func frameRule(name,input string,unit PositionUnit)(Node,error) {if unit==CodePoints {return ParseRule(name,input)};return ParseRule(name,input, unit)}
+var frameNodeSink Node
 var frameValueSink any
 var frameErrorSink error
 func BenchmarkNodeFrameScratch(b *testing.B) {

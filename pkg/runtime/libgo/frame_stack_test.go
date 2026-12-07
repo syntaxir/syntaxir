@@ -3,7 +3,7 @@ package libgo
 import (
 	"testing"
 
-	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // TestFrameStackRewind checks that the frames taken after a mark are given back cleared, that the
@@ -100,7 +100,7 @@ func TestInvokeGivesFramesBack(t *testing.T) {
 	p := &Parser{}
 	var nested *Rule
 	maxTaken, failInnermost := 0, false
-	nested = &Rule{Name: "Nested", Scope: []string{"x"}, Body: func(p *Parser, min int) (*sxirvalue.Node, bool) {
+	nested = &Rule{Name: "Nested", Scope: []string{"x"}, Body: func(p *Parser, min int) (*valueimpl.Node, bool) {
 		maxTaken = max(maxTaken, p.FramesTaken())
 		inner := p.NewFrame(3)
 		inner.Vals[2] = nodeOfData(&Data{Text: "inner"})
@@ -138,7 +138,7 @@ func TestInvokeGivesFramesBack(t *testing.T) {
 	for i := 0; i < 4*nodeChunk; i++ {
 		p.Pos = depth - 1
 		p.invoke(nested, 0)
-		p.InvokePlain(&Rule{Name: "Plain", Body: func(p *Parser, _ int) (*sxirvalue.Node, bool) {
+		p.InvokePlain(&Rule{Name: "Plain", Body: func(p *Parser, _ int) (*valueimpl.Node, bool) {
 			p.NewFrame(1)
 			return nil, true
 		}}, 0)

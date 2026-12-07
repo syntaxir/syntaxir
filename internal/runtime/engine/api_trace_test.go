@@ -99,7 +99,7 @@ func TestNilTraceOptions(t *testing.T) {
 		{count, engine.WithTrace(nil), engine.WithProfile(nil)},
 		{engine.WithProfile(nil), count},
 	} {
-		if n, err := p.Parse("abc", opts...); err != nil || n == nil {
+		if n, err := p.Parse("abc", opts...); err != nil || !n.IsValid() {
 			t.Errorf("got %v, %v", n, err)
 		}
 	}
@@ -129,7 +129,7 @@ rule word = [a-z]+ #atomic ";"?`, "main")
 			return err
 		},
 		"ParseStream": func(opts ...engine.ParseOption) error {
-			return p.ParseStream(strings.NewReader(in), func(*value.Node) error { return nil }, opts...)
+			return p.ParseStream(strings.NewReader(in), func(value.Node) error { return nil }, opts...)
 		},
 		"Document": func(opts ...engine.ParseOption) error {
 			d, err := p.NewDocument(in, opts...)

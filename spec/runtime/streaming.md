@@ -41,7 +41,7 @@ the `#stream` repetition of the start rule.
 ### Entry Points
 
 ```go
-func (p *Parser) ParseStream(r io.Reader, emit func(*Node) error, opts ...ParseOption) error
+func (p *Parser) ParseStream(r io.Reader, emit func(Node) error, opts ...ParseOption) error
 func (p *Parser) Iterate(r io.Reader, opts ...ParseOption) (*StreamIterator, error)
 ```
 

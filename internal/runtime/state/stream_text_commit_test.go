@@ -49,7 +49,7 @@ func TestStreamTextCutAtCommit(t *testing.T) {
 					if state.BudgetControlsEnabled { // the reference build counts no units and refuses a report
 						o.ComputeReport = &units
 					}
-					err := prog.ParseStreamWith("main", &streamChunkReader{s: in, size: size}, func(*value.Node) error {
+					err := prog.ParseStreamWith("main", &streamChunkReader{s: in, size: size}, func(value.Node) error {
 						n++
 						return nil
 					}, o)
@@ -99,7 +99,7 @@ rule item = [a-zé]+ ";"
 	units := func(prog *Program, in string, b Backend, unit input.PositionUnit, size int) uint64 {
 		t.Helper()
 		var n uint64
-		err := prog.ParseStreamWith("main", &streamChunkReader{s: in, size: size}, func(*value.Node) error { return nil },
+		err := prog.ParseStreamWith("main", &streamChunkReader{s: in, size: size}, func(value.Node) error { return nil },
 			ParseOptions{Backend: b, Unit: unit, ComputeReport: &n})
 		if err != nil {
 			t.Fatalf("%q (%v, %v, chunks of %d): %v", in, unit, b, size, err)

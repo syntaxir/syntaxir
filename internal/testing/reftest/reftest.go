@@ -267,7 +267,7 @@ func engineResults(t *testing.T, b *strings.Builder, w Witness, name string, be 
 				for _, size := range streamChunks {
 					var spent uint64
 					var elems []string
-					err := prog.ParseStreamWith("main", chunked(in, size), func(n *value.Node) error {
+					err := prog.ParseStreamWith("main", chunked(in, size), func(n value.Node) error {
 						elems = append(elems, n.String())
 						return nil
 					}, engine.ParseOptions{Unit: u.unit, Backend: be, Expectations: true, ComputeReport: &spent})

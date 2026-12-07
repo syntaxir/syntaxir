@@ -63,7 +63,7 @@ func TestOperatorsNullableOperandLeftCalls(t *testing.T) {
 						switch {
 						case want == "error" && err == nil:
 							t.Errorf("%s: %v, want a syntax error", at, n)
-						case want != "error" && (n == nil || c.missing == 0 && err != nil):
+						case want != "error" && (!n.IsValid() || c.missing == 0 && err != nil):
 							// With insertion a tree comes with the syntax errors of its insertions.
 							t.Errorf("%s: %v, %v", at, n, err)
 						case want != "error" && want != "" && n.String() != want:

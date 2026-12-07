@@ -10,6 +10,7 @@ import (
 	"syntaxir.dev/sxir/internal/runtime/state"
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
 	"syntaxir.dev/sxir/pkg/runtime/value"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 const streamStorageGrammar = `rule main = h:"#head\n" #atomic row* #stream $$ {text($h) == "#head\n"}
@@ -55,7 +56,7 @@ func BenchmarkStreamStorageRetainedHeap(b *testing.B) {
 						p := state.NewStreamParser(&prog.sharedProgram, strings.NewReader(text), unit)
 						p.Descs = prog.descs(backend, state.Inlined)
 						count := 0
-						p.Emit = func(n *value.Node) error {
+						p.Emit = func(n *valueimpl.Node) error {
 							count++
 							if count == 200 {
 								runtime.GC()
@@ -111,7 +112,7 @@ func BenchmarkStreamRetentionWorkload(b *testing.B) {
 					b.ReportAllocs()
 					for b.Loop() {
 						got := 0
-						err := prog.ParseStreamWith("main", strings.NewReader(text), func(*value.Node) error { got++; return nil }, ParseOptions{Backend: backend, Unit: unit})
+						err := prog.ParseStreamWith("main", strings.NewReader(text), func(value.Node) error { got++; return nil }, ParseOptions{Backend: backend, Unit: unit})
 						if err != nil || got != count {
 							b.Fatalf("emitted %d of %d: %v", got, count, err)
 						}
@@ -145,9 +146,9 @@ func BenchmarkStreamPrefixSize(b *testing.B) {
 					b.ReportAllocs()
 					for b.Loop() {
 						count := 0
-						var emit func(*value.Node) error
+						var emit func(value.Node) error
 						if !noCallback {
-							emit = func(*value.Node) error { count++; return nil }
+							emit = func(value.Node) error { count++; return nil }
 						}
 						// This fixture retains the wide prefix rather than the simple header.
 						// The input suffix predicate is disabled in this benchmark's grammar.

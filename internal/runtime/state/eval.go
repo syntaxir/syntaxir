@@ -6,7 +6,6 @@ import (
 
 	"syntaxir.dev/sxir/internal/runtime/nodes"
 	"syntaxir.dev/sxir/internal/runtime/program"
-	"syntaxir.dev/sxir/pkg/runtime/value"
 	"syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
@@ -27,25 +26,25 @@ type EvalCtx struct {
 	P          *Parser
 	Scope      *program.Scope
 	Frame      *Frame
-	Items      []*value.Node // elements referenced by $n
-	Start, End int           // range matched by the rule
-	Locals     *Local        // the locals of an OperatorsRule action ($value, $lhs, $rhs, $op)
-	Cbase      int           // start, in p.Created, of the nodes created by this evaluation
+	Items      []*valueimpl.Node // elements referenced by $n
+	Start, End int               // range matched by the rule
+	Locals     *Local            // the locals of an OperatorsRule action ($value, $lhs, $rhs, $op)
+	Cbase      int               // start, in p.Created, of the nodes created by this evaluation
 	// built, bs and be are the build range (span), once setSpan has set it.
 	built  bool
 	bs, be int
 }
 
 // runAction evaluates the rule's action.
-func (p *Parser) runAction(r *Rule, f *Frame, locals *Local, start, end int) *value.Node {
+func (p *Parser) runAction(r *Rule, f *Frame, locals *Local, start, end int) *valueimpl.Node {
 	ctx := p.UseCtx(EvalCtx{P: p, Scope: r.Scope, Frame: f, Locals: locals, Start: start, End: end, Cbase: len(p.Created)})
 	return p.ActionResult(ctx, r.Act, r.WhereName())
 }
 
-func (p *Parser) ActionResult(ctx *EvalCtx, act Evaluator, where string) *value.Node {
+func (p *Parser) ActionResult(ctx *EvalCtx, act Evaluator, where string) *valueimpl.Node {
 	LiveFrame(ctx.Frame)
 	v, err := act(ctx)
-	if n, _ := v.(*value.Node); err == nil && n != nil {
+	if n, _ := v.(*valueimpl.Node); err == nil && n != nil {
 		for _, c := range p.Created[ctx.Cbase:] {
 			if c == n {
 				nodes.D(n).Start, nodes.D(n).End = int32(ctx.Start), int32(ctx.End)
@@ -63,11 +62,11 @@ func (p *Parser) ActionResult(ctx *EvalCtx, act Evaluator, where string) *value.
 // ActionValue returns the value v that an action over the input from start to end returned, as the
 // rule's value: nil, a node or a value other than a node, which travels boxed with that range. It
 // makes nothing else: the nodes that the action made were finished before.
-func (p *Parser) ActionValue(v any, start, end int) *value.Node {
+func (p *Parser) ActionValue(v any, start, end int) *valueimpl.Node {
 	if v == nil {
 		return nil
 	}
-	n, ok := v.(*value.Node)
+	n, ok := v.(*valueimpl.Node)
 	if !ok {
 		// A value other than a node travels boxed, with the range of the action's input.
 		return p.NewNode(nodes.Data{Kind: valueimpl.BoxKind, Box: v, Start: int32(start), End: int32(end)})
@@ -105,7 +104,7 @@ func TypeName(v any) string {
 	switch v := v.(type) {
 	case nil:
 		return "nil"
-	case *value.Node:
+	case *valueimpl.Node:
 		if v == nil {
 			return "nil"
 		}
@@ -135,7 +134,7 @@ func (c *EvalCtx) Member(x any, name string) (any, error) {
 // memberZero is the operation node.zero: the zero value of the declared type of the field name of the
 // struct n, and false if its type declares no such field. Under budget controls it charges for the
 // declared fields it scans, and for the values it makes.
-func (p *Parser) memberZero(c *EvalCtx, n *value.Node, name string) (any, bool) {
+func (p *Parser) memberZero(c *EvalCtx, n *valueimpl.Node, name string) (any, bool) {
 	if !p.HasValueField(p.Prog.Types[n.Type()], name) {
 		return nil, false
 	}
@@ -199,7 +198,7 @@ func (c *EvalCtx) zeroFrom(d string) (any, string, error) {
 
 // NewStruct creates a struct node. Its range covers the ranges of the fields whose values are
 // nodes, or is the rule's range if there are none.
-func (c *EvalCtx) NewStruct(typ string, names []string, vals []any) (*value.Node, error) {
+func (c *EvalCtx) NewStruct(typ string, names []string, vals []any) (*valueimpl.Node, error) {
 	n := c.P.NewNode(nodes.Data{Kind: c.P.Prog.TypeKind(typ), Fields: c.P.fields(len(names))})
 	first := true
 	for i, name := range names {
@@ -211,7 +210,7 @@ func (c *EvalCtx) NewStruct(typ string, names []string, vals []any) (*value.Node
 	return n, nil
 }
 
-func (c *EvalCtx) NewList(items []*value.Node) *value.Node {
+func (c *EvalCtx) NewList(items []*valueimpl.Node) *valueimpl.Node {
 	kids := c.P.Nodes(len(items))
 	copy(kids, items)
 	return c.ListNode(kids)
@@ -219,18 +218,18 @@ func (c *EvalCtx) NewList(items []*value.Node) *value.Node {
 
 // ListNode returns a list value with the child slice kids (which it takes over). Its range,
 // which the value model does not show, covers the elements that are nodes.
-func (c *EvalCtx) ListNode(kids []*value.Node) *value.Node {
+func (c *EvalCtx) ListNode(kids []*valueimpl.Node) *valueimpl.Node {
 	return c.P.actionHull(c, false, kids)
 }
 
 // TupleNode is ListNode for a tuple value.
-func (c *EvalCtx) TupleNode(kids []*value.Node) *value.Node {
+func (c *EvalCtx) TupleNode(kids []*valueimpl.Node) *valueimpl.Node {
 	return c.P.actionHull(c, true, kids)
 }
 
 // ValueListItems returns the items of the list node v that the built-in fn reads: none for nil, and
 // an error for a value that is not a list.
-func (p *Parser) ValueListItems(fn string, v any) ([]*value.Node, error) {
+func (p *Parser) ValueListItems(fn string, v any) ([]*valueimpl.Node, error) {
 	return p.actionItems(fn, v)
 }
 

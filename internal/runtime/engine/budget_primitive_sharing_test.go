@@ -8,12 +8,10 @@ import (
 	"testing"
 
 	checkpkg "syntaxir.dev/sxir/internal/frontend/check"
-	"syntaxir.dev/sxir/internal/runtime/nodes"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/pkg/grammar/ast"
 	"syntaxir.dev/sxir/pkg/runtime"
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
-	"syntaxir.dev/sxir/pkg/runtime/value"
 	"syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
@@ -52,14 +50,14 @@ func TestBudgetPrimitiveASTAliases(t *testing.T) {
 					width = int32(len(tc.text))
 				}
 				for i, name := range []string{"a", "b", "c"} {
-					val, ok := n.Field(name).(*value.Node)
+					val := n.Field(name)
 					text := ""
-					if val != nil && name == "b" {
-						text, _ = val.Field("Text").(string)
-					} else if val != nil && val.IsTerminal() {
-						text = nodes.D(val).Text
+					if val.IsValid() && name == "b" {
+						text, _ = val.Field("Text").Value().(string)
+					} else if val.IsValid() && val.IsTerminal() {
+						text = val.Text()
 					}
-					if !ok || val == nil || text != tc.text || nodes.D(val).Start != int32(i)*width || nodes.D(val).End != int32(i+1)*width {
+					if !val.IsValid() || text != tc.text || int32(val.Start()) != int32(i)*width || int32(val.End()) != int32(i+1)*width {
 						t.Fatalf("unit=%v capture=%s lost value or span: %v", unit, name, val)
 					}
 					// A text struct value carries no rule name.

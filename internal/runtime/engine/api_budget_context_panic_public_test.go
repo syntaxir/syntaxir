@@ -54,7 +54,7 @@ func TestContextErrRuntimePanicIdentityThroughPublicOptions(t *testing.T) {
 			for _, recognize := range []bool{false, true} {
 				t.Run(backend.String()+"/"+unit.String()+"/recognize="+strconv.FormatBool(recognize), func(t *testing.T) {
 					retained, err := p.Parse(literal, engine.WithBackend(backend), engine.WithUnit(unit))
-					if retained == nil || err != nil {
+					if !retained.IsValid() || err != nil {
 						t.Fatalf("baseline node=%v error=%v", retained, err)
 					}
 					snapshot := retained.String()
@@ -76,14 +76,14 @@ func TestContextErrRuntimePanicIdentityThroughPublicOptions(t *testing.T) {
 						opts = append(opts, engine.WithRecognize())
 					}
 
-					var node *value.Node
+					var node value.Node
 					var returnedErr error
 					var got any
 					func() {
 						defer func() { got = recover() }()
 						node, returnedErr = p.Parse(literal, opts...)
 					}()
-					if got != token || node != nil || returnedErr != nil || ctx.calls != 2 || traceEntries != 1 {
+					if got != token || node.IsValid() || returnedErr != nil || ctx.calls != 2 || traceEntries != 1 {
 						t.Fatalf("panic=%#v node=%v error=%v Err calls=%d trace entries=%d", got, node, returnedErr, ctx.calls, traceEntries)
 					}
 
@@ -95,7 +95,7 @@ func TestContextErrRuntimePanicIdentityThroughPublicOptions(t *testing.T) {
 					if retained.String() != snapshot {
 						t.Fatal("panic/retry mutated retained Node")
 					}
-					if retryErr != nil || recognize && retry != nil || !recognize && (retry == nil || retry.String() != snapshot) {
+					if retryErr != nil || recognize && retry.IsValid() || !recognize && (!retry.IsValid() || retry.String() != snapshot) {
 						t.Fatalf("retry node=%v err=%v recognize=%v", retry, retryErr, recognize)
 					}
 				})

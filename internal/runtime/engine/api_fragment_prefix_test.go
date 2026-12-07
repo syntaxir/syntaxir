@@ -41,7 +41,7 @@ rule recoveryThenFailure = ("a" #recover(skip="x")) "!"`, "main")
 				if err != nil {
 					t.Fatal(err)
 				}
-				if !recognize && (r.Node == nil || node == nil || r.Node.String() != node.String()) {
+				if !recognize && (!r.Node.IsValid() || !node.IsValid() || r.Node.String() != node.String()) {
 					t.Fatalf("left-recursive prefix/reference: %v / %v", r.Node, node)
 				}
 				r, err = p.ParsePrefix("cut", "actail", opts...)
@@ -49,7 +49,7 @@ rule recoveryThenFailure = ("a" #recover(skip="x")) "!"`, "main")
 					t.Fatalf("cut failure: %+v %v", r, err)
 				}
 				r, err = p.ParsePrefix("nilaction", "atail", opts...)
-				if err != nil || r.Node != nil || r.Consumed != 1 || r.ConsumedBytes != 1 {
+				if err != nil || r.Node.IsValid() || r.Consumed != 1 || r.ConsumedBytes != 1 {
 					t.Fatalf("nil action: %+v %v", r, err)
 				}
 				r, err = p.ParsePrefix("recoveryThenFailure", "x?tail", opts...)
@@ -92,7 +92,7 @@ rule value = x:"é😀" "!" => $x`, "main")
 					}
 					continue
 				}
-				if err != nil || r.Consumed != 3 || r.ConsumedBytes != 7 || recognize && r.Node != nil {
+				if err != nil || r.Consumed != 3 || r.ConsumedBytes != 7 || recognize && r.Node.IsValid() {
 					t.Fatalf("compiled %s mode %v/recognize=%v: %+v %v", mode, backend, recognize, r, err)
 				}
 				// The module's configured start remains a whole-input parse.

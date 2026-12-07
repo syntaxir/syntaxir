@@ -5,7 +5,7 @@ import (
 
 	"syntaxir.dev/sxir/internal/runtime/limits"
 	"syntaxir.dev/sxir/pkg/runtime"
-	"syntaxir.dev/sxir/pkg/runtime/value"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // Memory is counted in bytes of logical capacity: the element count of a buffer times the size of
@@ -37,7 +37,7 @@ import (
 // Sizes of the elements that the counters charge, of the types that this package defines for
 // itself; the others are in budget_sizes.go.
 const (
-	nodeBytes     = uint64(unsafe.Sizeof(value.Node{}))
+	nodeBytes     = uint64(unsafe.Sizeof(valueimpl.Node{}))
 	frameBytes    = uint64(unsafe.Sizeof(Frame{}))
 	memoBytes     = uint64(unsafe.Sizeof(MemoEntry{}))
 	memoSlotBytes = uint64(unsafe.Sizeof((*MemoEntry)(nil)))

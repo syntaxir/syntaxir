@@ -25,7 +25,7 @@ func TestMissingTokensInsertionOnlyLeftRecursion(t *testing.T) {
 	}
 	for input, ok := range map[string]bool{"y": true, "(yx": true, "((yxx": true, "yx": false, "": false} {
 		n, err := prog.ParseWith("main", input, ParseOptions{})
-		if ok != (err == nil && n != nil) {
+		if ok != (err == nil && n.IsValid()) {
 			t.Fatalf("without insertion, %q: %v %v", input, n, err)
 		}
 	}
@@ -67,7 +67,7 @@ func TestMissingTokensInsertionOnlyLeftRecursion(t *testing.T) {
 func TestMissingTokensInsertionOnlyLeftRecursionLimits(t *testing.T) {
 	t.Parallel()
 	prog := mustCompile(t, statetest.InsertionCycle)
-	render := func(n *value.Node, err error) string {
+	render := func(n value.Node, err error) string {
 		data, jerr := json.Marshal(n)
 		if jerr != nil {
 			t.Fatal(jerr)

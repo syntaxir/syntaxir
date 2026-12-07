@@ -3,6 +3,7 @@ package document
 import (
 	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/pkg/runtime/value"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // The external tests of this package parse with the engine's programs, which import this
@@ -35,8 +36,8 @@ func (d *Document) SetRuns(r map[state.RunKey]*state.RunRecord) {
 	d.runs = r
 }
 func (d *Document) RunGen() uint32                           { return d.runGen }
-func (d *Document) Kids() []*value.Node                      { return d.kids }
-func (d *Document) SetKids(k []*value.Node)                  { d.kids = k }
+func (d *Document) Kids() []*valueimpl.Node                  { return d.kids }
+func (d *Document) SetKids(k []*valueimpl.Node)              { d.kids = k }
 func (d *Document) Machine() state.BackendState              { return d.machine }
 func (d *Document) SetMachine(m state.BackendState)          { d.machine = m }
 func (d *Document) Input() *state.Input                      { return &d.in }
@@ -49,8 +50,9 @@ func (d *Document) Start() string                            { return d.start }
 func (d *Document) Runner() Runner                           { return d.runner }
 func (d *Document) HasPreviousSnapshot() bool                { return d.previousSnapshot.Value() != nil }
 func (d *Document) ChangeBaseline() *Snapshot                { return d.changes.previous }
-func (d *Document) ParseWithCapture(o state.ParseOptions, capture func(*state.Parser, *value.Node, error) error) (*value.Node, error) {
-	return d.parseWithCapture(o, capture)
+func (d *Document) ParseWithCapture(o state.ParseOptions, capture func(*state.Parser, value.Node, error) error) (value.Node, error) {
+	n, err := d.parseWithCapture(o, func(p *state.Parser, n *valueimpl.Node, err error) error { return capture(p, value.NodeOf(n), err) })
+	return value.NodeOf(n), err
 }
 
 // SnapshotRecord identifies one record of a snapshot graph; records compare by identity.

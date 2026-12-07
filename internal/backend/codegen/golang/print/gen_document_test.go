@@ -42,6 +42,7 @@ import (
 	sxirrt "syntaxir.dev/sxir/pkg/runtime/libgo"
 	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 	"syntaxir.dev/sxir/pkg/runtime/value/impl"
+	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
   "context"
   "encoding/json"
   "fmt"
@@ -71,13 +72,13 @@ func TestGeneratedDocumentContract(t *testing.T) {
   first, err := d.Parse()
   if err != nil { t.Fatal(err) }
   clone := first.Clone()
-  if clone == first || sxirrt.D(clone).Elem(0) == sxirrt.D(first).Elem(0) { t.Fatal("clone retained document nodes") }
+  if clone == first || clone.Elem(0) == first.Elem(0) { t.Fatal("clone retained document nodes") }
   if err := d.Edit(2, 2, "a"); err != nil { t.Fatal(err) }
   second, err := d.Parse()
   if err != nil { t.Fatal(err) }
   if d.Stats().Reused == 0 || d.Stats().Evaluated == 0 { t.Fatalf("no rule accounting: %+v", d.Stats()) }
   if st := d.Stats(); st.MemoHits != st.Reused || st.ResumedElements != 0 { t.Fatalf("reuses are not memo hits: %+v", st) }
-  if len(sxirrt.D(sxirrt.D(clone).Elem(0)).MaterializeElems()) != 2 || len(sxirrt.D(sxirrt.D(second).Elem(0)).MaterializeElems()) != 3 { t.Fatal("clone changed after edit") }
+  if clone.Elem(0).Len() != 2 || second.Elem(0).Len() != 3 { t.Fatal("clone changed after edit") }
   before := d.Text()
   if err := d.Edit(-1, 0, "x"); err == nil || d.Text() != before { t.Fatal("invalid edit changed document") }
   if _, err := d.Parse(WithUnit(Bytes)); err == nil { t.Fatal("unit change accepted") }
@@ -95,48 +96,38 @@ func TestGeneratedDocumentByteBoundary(t *testing.T) {
   if err := d.Edit(2, 2, ""); err != nil { t.Fatal(err) }
   if d.Text() != "é" { t.Fatal("no-op edit changed text") }
 }
-func dataNode(d sxirrt.Data) *Node { n := new(Node); *sxirrt.D(n) = d; return n }
+func dataNode(d sxirrt.Data) *sxirrt.StoredNode { n := new(sxirrt.StoredNode); *sxirrt.D(n) = d; return n }
+func stored(n Node) *sxirrt.StoredNode { p, _ := sxirvalue.StoredOf(n); return p }
 func TestGeneratedDocumentCloneSharing(t *testing.T) {
   n := dataNode(sxirrt.Data{Text: "a"})
-  parent := dataNode(sxirrt.Data{Fields: valueimpl.Fields{{Name: "value", Value: []any{n}}}}.WithElems([]*Node{n,n}))
-  copy := parent.Clone()
+  list := dataNode(sxirrt.Data{Kind: valueimpl.ListValueKind}.WithElems([]*sxirrt.StoredNode{n}))
+  parent := dataNode(sxirrt.Data{Fields: valueimpl.Fields{{Name: "value", Value: list}}}.WithElems([]*sxirrt.StoredNode{n,n}))
+  copy := stored(sxirvalue.NodeOf(parent).Clone())
   if sxirrt.D(copy).Elem(0) != sxirrt.D(copy).Elem(1) || sxirrt.D(copy).Elem(0) == n { t.Fatal("shared children not cloned") }
-  value := sxirrt.D(copy).Fields[0].Value.([]any)[0].(*Node)
+  value := sxirrt.D(sxirrt.D(copy).Fields[0].Value.(*sxirrt.StoredNode)).Elem(0)
   if value != sxirrt.D(copy).Elem(0) { t.Fatal("field alias not preserved") }
 }
-func TestGeneratedDocumentCloneCyclicAndSharedSlices(t *testing.T) {
+func TestGeneratedDocumentCloneCyclicAndSharedLists(t *testing.T) {
   child := dataNode(sxirrt.Data{Text: "original"})
   const backingCapacity = 1 << 16
-  values := make([]any, 2, backingCapacity)
-  values[0], values[1] = values, child
-  nodes := make([]*Node, 1, backingCapacity)
+  nodes := make([]*sxirrt.StoredNode, 1, backingCapacity)
   nodes[0] = child
-  emptyValues := make([]any, 0, backingCapacity)
-  emptyNodes := make([]*Node, 0, backingCapacity)
+  list := dataNode(sxirrt.Data{Kind: valueimpl.ListValueKind}.WithElems(nodes))
   root := dataNode(sxirrt.Data{ Fields: valueimpl.Fields{
-    {Name: "first", Value: values}, {Name: "second", Value: values},
-    {Name: "nodes1", Value: nodes}, {Name: "nodes2", Value: nodes},
-    {Name: "emptyValues", Value: emptyValues}, {Name: "emptyNodes", Value: emptyNodes},
+    {Name: "first", Value: list}, {Name: "second", Value: list},
   }}.WithElems(nodes))
-  copy := root.Clone()
-  first := sxirrt.D(copy).Fields[0].Value.([]any)
-  second := sxirrt.D(copy).Fields[1].Value.([]any)
-  if &first[0] == &values[0] || &first[0] != &second[0] { t.Fatal("shared slice was not copied once") }
-  cycle := first[0].([]any)
-  if &cycle[0] != &first[0] { t.Fatal("slice cycle was not preserved") }
-  if first[1].(*Node) != sxirrt.D(copy).Elem(0) || sxirrt.D(copy).Elem(0) == child { t.Fatal("node identity was not preserved") }
-  nodes1 := sxirrt.D(copy).Fields[2].Value.([]*Node)
-  nodes2 := sxirrt.D(copy).Fields[3].Value.([]*Node)
-  if cap(first) != len(first) || cap(nodes1) != len(nodes1) ||
-    cap(sxirrt.D(copy).Fields[4].Value.([]any)) != 0 || cap(sxirrt.D(copy).Fields[5].Value.([]*Node)) != 0 {
-    t.Fatal("clone retained oversized source capacity")
-  }
-  if &nodes1[0] == &nodes[0] || &nodes1[0] != &nodes2[0] || &nodes1[0] != &sxirrt.D(copy).MaterializeElems()[0] || nodes1[0] != sxirrt.D(copy).Elem(0) {
-    t.Fatal("shared node slice was not copied once")
-  }
-  values[1] = nil
+  sxirrt.D(root).Fields = append(sxirrt.D(root).Fields, valueimpl.NodeField{Name: "back", Value: root})
+  copy := stored(sxirvalue.NodeOf(root).Clone())
+  first := sxirrt.D(copy).Fields[0].Value.(*sxirrt.StoredNode)
+  second := sxirrt.D(copy).Fields[1].Value.(*sxirrt.StoredNode)
+  if first == list || first != second { t.Fatal("shared list value was not copied once") }
+  if sxirrt.D(copy).Fields[2].Value.(*sxirrt.StoredNode) != copy { t.Fatal("cycle was not preserved") }
+  if sxirrt.D(first).Elem(0) != sxirrt.D(copy).Elem(0) || sxirrt.D(copy).Elem(0) == child { t.Fatal("node identity was not preserved") }
+  elems1, elems2 := sxirrt.D(first).MaterializeElems(), sxirrt.D(copy).MaterializeElems()
+  if cap(elems2) != len(elems2) { t.Fatal("clone retained oversized source capacity") }
+  if &elems2[0] == &nodes[0] || &elems1[0] != &elems2[0] { t.Fatal("shared element slice was not copied once") }
   nodes[0] = nil
-  if first[1] != sxirrt.D(copy).Elem(0) || nodes1[0] != sxirrt.D(copy).Elem(0) { t.Fatal("clone retained source slice storage") }
+  if sxirrt.D(first).Elem(0) != sxirrt.D(copy).Elem(0) || sxirrt.D(copy).Elem(0) == nil { t.Fatal("clone retained source slice storage") }
 }
 `,
 	} {

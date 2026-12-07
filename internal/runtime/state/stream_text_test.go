@@ -139,15 +139,15 @@ rule row = x:(!"\n" .)+ #atomic "\n"`)
 				if err != nil {
 					t.Fatal(err)
 				}
-				want := nodes.D(whole.Field("rows").(*value.Node)).MaterializeElems()
-				var got []*value.Node
-				err = prog.ParseStreamWith("main", strings.NewReader(text), func(n *value.Node) error { got = append(got, n); return nil }, opts)
+				want := nodes.D(nodes.Stored(whole.Field("rows"))).MaterializeElems()
+				var got []value.Node
+				err = prog.ParseStreamWith("main", strings.NewReader(text), func(n value.Node) error { got = append(got, n); return nil }, opts)
 				if err != nil || len(got) != len(want) {
 					t.Fatalf("rows=%d: %v", len(got), err)
 				}
 				for i, n := range got {
 					a, _ := n.MarshalJSON()
-					b, _ := want[i].MarshalJSON()
+					b, _ := value.NodeOf(want[i]).MarshalJSON()
 					if string(a) != string(b) {
 						t.Fatalf("row %d differs", i)
 					}
@@ -170,15 +170,15 @@ rule row = x:(!"\n" .)+ #atomic "\n"`)
 				if err != nil {
 					t.Fatal(err)
 				}
-				want := nodes.D(whole.Field("rows").(*value.Node)).MaterializeElems()
-				var got []*value.Node
-				err = prog.ParseStreamWith("main", &statetest.OneByteReader{Source: text}, func(n *value.Node) error { got = append(got, n); return nil }, opts)
+				want := nodes.D(nodes.Stored(whole.Field("rows"))).MaterializeElems()
+				var got []value.Node
+				err = prog.ParseStreamWith("main", &statetest.OneByteReader{Source: text}, func(n value.Node) error { got = append(got, n); return nil }, opts)
 				if err != nil || len(got) != len(want) {
 					t.Fatalf("rows=%d: %v", len(got), err)
 				}
 				for i, n := range got {
 					a, _ := n.MarshalJSON()
-					b, _ := want[i].MarshalJSON()
+					b, _ := value.NodeOf(want[i]).MarshalJSON()
 					if string(a) != string(b) {
 						t.Fatalf("row %d differs", i)
 					}

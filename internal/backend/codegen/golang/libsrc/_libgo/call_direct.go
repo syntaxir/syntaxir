@@ -1,6 +1,6 @@
 package libgo
 
-import sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
+import valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 
 // Direct calls of a direct left recursion (design record 083, Mechanism C). A step rule of a leader
 // L (core.Policy.Step) is called only from L's body, and its body begins with the left call of L. In
@@ -22,7 +22,7 @@ func (p *Parser) directCalls() bool {
 // a frame of its own, restoring the position and the recovered errors on failure.
 //
 // StepCall is for generated parsers; not a stable API.
-func (p *Parser) StepCall(r *Rule) (*sxirvalue.Node, bool) {
+func (p *Parser) StepCall(r *Rule) (*valueimpl.Node, bool) {
 	if !p.directCalls() {
 		return p.Call(r, 0)
 	}
@@ -63,7 +63,7 @@ func (p *Parser) leftSeed(r *Rule) (*ctxResult, bool) {
 // its step rules: the answer of leftSeed where it applies, and Call otherwise.
 //
 // LeftAnswer is for generated parsers; not a stable API.
-func (p *Parser) LeftAnswer(r *Rule) (*sxirvalue.Node, bool) {
+func (p *Parser) LeftAnswer(r *Rule) (*valueimpl.Node, bool) {
 	seed, direct := p.leftSeed(r)
 	if !direct {
 		return p.Call(r, 0)

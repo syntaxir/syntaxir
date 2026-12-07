@@ -154,7 +154,7 @@ rule num Num = t:([0-9]) #atomic => Num{$t}`, Inputs: []string{"", "a1", "a1b2"}
 		files = append(files, fmt.Sprintf("ts/g%d/parser.ts", i))
 		fmt.Fprintf(&imports, "g%d \"replay/g%d\"\n", i, i)
 		fmt.Fprintf(&parsers, "func(s string, bytes bool)(any,error){u:=g%d.CodePoints; if bytes {u=g%d.Bytes};return g%d.ParseValue(s,g%d.WithUnit(u))},\n", i, i, i, i)
-		fmt.Fprintf(&failures, "func(s string, bytes bool)bool{u:=g%d.CodePoints; if bytes {u=g%d.Bytes};n,_:=g%d.Parse(s,g%d.WithUnit(u));return n==nil},\n", i, i, i, i)
+		fmt.Fprintf(&failures, "func(s string, bytes bool)bool{u:=g%d.CodePoints; if bytes {u=g%d.Bytes};n,_:=g%d.Parse(s,g%d.WithUnit(u));return !n.IsValid()},\n", i, i, i, i)
 		fmt.Fprintf(&recognizers, "func(s string, bytes bool)error{u:=g%d.CodePoints; if bytes {u=g%d.Bytes};return g%d.Recognize(s,g%d.WithUnit(u))},\n", i, i, i, i)
 		var in []string
 		for _, s := range c.Inputs {

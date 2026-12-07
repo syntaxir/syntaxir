@@ -85,20 +85,20 @@ func TestBudgetDiagnosticBatchFailureAndTraceAccessor(t *testing.T) {
 						if cancel {
 							want = context.Canceled
 						}
-						if !armed || n != nil || !errors.Is(err, want) || accessor != accessorReturned || fallback != 0 || observed == nil || observed.Scratch != nil || observed.Control != nil {
-							t.Fatalf("%v/%v recognize=%t accessor=%t cancel=%t: armed=%t node=%t err=%v returned=%t fallback=%d", b, u, recognize, accessor, cancel, armed, n != nil, err, accessorReturned, fallback)
+						if !armed || n.IsValid() || !errors.Is(err, want) || accessor != accessorReturned || fallback != 0 || observed == nil || observed.Scratch != nil || observed.Control != nil {
+							t.Fatalf("%v/%v recognize=%t accessor=%t cancel=%t: armed=%t node=%t err=%v returned=%t fallback=%d", b, u, recognize, accessor, cancel, armed, n.IsValid(), err, accessorReturned, fallback)
 						}
 						if !accessor && c.Used != at+1 {
 							t.Fatalf("the failed parse counted %d units after main, want the one of its error", c.Used-at)
 						}
 						n, err = active.ParseWith("main", "x", engine.ParseOptions{Expectations: true, Backend: b, Unit: u, Recognize: recognize})
 						if accessor {
-							if err != nil || (recognize && n != nil) || (!recognize && n == nil) {
+							if err != nil || (recognize && n.IsValid()) || (!recognize && !n.IsValid()) {
 								t.Fatalf("accessor fresh retry differs: %v", err)
 							}
 						} else {
 							var syntax *value.SyntaxError
-							if n != nil || !errors.As(err, &syntax) || len(syntax.Expected) != 16 {
+							if n.IsValid() || !errors.As(err, &syntax) || len(syntax.Expected) != 16 {
 								t.Fatalf("failure fresh retry differs: %v", err)
 							}
 						}
@@ -120,7 +120,7 @@ rule bad = "a" @error(message=` + strconv.Quote(message) + `)`
 	for _, b := range []engine.Backend{engine.Closure, engine.Bytecode, engine.BytecodeIterative} {
 		for _, u := range []input.PositionUnit{input.Bytes, input.CodePoints} {
 			retained, retainedErr := prog.ParseWith("main", "x!", engine.ParseOptions{Expectations: true, Backend: b, Unit: u})
-			if retained == nil || retainedErr == nil {
+			if !retained.IsValid() || retainedErr == nil {
 				t.Fatal("recovery setup did not produce node and errors")
 			}
 			beforeNode, _ := json.Marshal(retained)
@@ -145,8 +145,8 @@ rule bad = "a" @error(message=` + strconv.Quote(message) + `)`
 						state.TraceParser(e).Control.Limits.Compute = state.TraceParser(e).Control.Used + room
 					}
 				}})
-				if !armed || n != nil || observed.Scratch != nil || observed.Control != nil {
-					t.Fatalf("recovery interruption fixture/cleanup differs: armed=%t node=%t error=%v fallback=%d", armed, n != nil, err, fallback)
+				if !armed || n.IsValid() || observed.Scratch != nil || observed.Control != nil {
+					t.Fatalf("recovery interruption fixture/cleanup differs: armed=%t node=%t error=%v fallback=%d", armed, n.IsValid(), err, fallback)
 				}
 				if recognize {
 					// Recognition builds no Error node and does no recovery-message copy.
@@ -171,7 +171,7 @@ rule bad = "a" @error(message=` + strconv.Quote(message) + `)`
 							state.TraceParser(e).Control.SinceCheck = 0
 						}
 					}})
-					if !armed || n != nil || !errors.Is(err, context.Canceled) || fallback != 0 || observed.Scratch != nil || observed.Control != nil {
+					if !armed || n.IsValid() || !errors.Is(err, context.Canceled) || fallback != 0 || observed.Scratch != nil || observed.Control != nil {
 						t.Fatalf("recovery message cancellation entered alternative or retained scratch: %v fallback=%d", err, fallback)
 					}
 				}

@@ -11,6 +11,7 @@ import (
 	"syntaxir.dev/sxir/pkg/runtime"
 	"syntaxir.dev/sxir/pkg/runtime/input"
 	"syntaxir.dev/sxir/pkg/runtime/value"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // source is the input of a parse as its admission sees it, which decides how the parse resolves its
@@ -187,21 +188,23 @@ func (s *sizedReader) Read(b []byte) (int, error) {
 // the rule start and the options o. It returns what ParseWith returns for that input, except that
 // its default compute budget and its Input limit follow the rule of a reader of chunks (source). A
 // read error other than io.EOF ends the parse with that error.
-func (prog *Program) ParseReaderWith(start string, r io.Reader, o ParseOptions) (*value.Node, error) {
-	return prog.parseSource(start, chunkSource(), r, o)
+func (prog *Program) ParseReaderWith(start string, r io.Reader, o ParseOptions) (value.Node, error) {
+	n, err := prog.parseSource(start, chunkSource(), r, o)
+	return value.NodeOf(n), err
 }
 
 // ParseReaderAtWith parses the first size bytes of r, read as the parse demands them, with the
 // rule start and the options o. It returns what ParseWith returns for those bytes as a string. A
 // read error ends the parse with that error, and a source shorter than size fails.
-func (prog *Program) ParseReaderAtWith(start string, r io.ReaderAt, size int64, o ParseOptions) (*value.Node, error) {
-	return prog.parseSource(start, sizedSource(r, size), &sizedReader{r: r, size: size}, o)
+func (prog *Program) ParseReaderAtWith(start string, r io.ReaderAt, size int64, o ParseOptions) (value.Node, error) {
+	n, err := prog.parseSource(start, sizedSource(r, size), &sizedReader{r: r, size: size}, o)
+	return value.NodeOf(n), err
 }
 
 // parseSource parses the input of src as ParseWith parses a string: the string of a text source,
 // or else the input that r yields, read as the parse demands it. A reader parse keeps the whole
-// input that it reads.
-func (prog *Program) parseSource(start string, src source, r io.Reader, o ParseOptions) (n *value.Node, err error) {
+// input that it reads. It returns the stored value of the parse.
+func (prog *Program) parseSource(start string, src source, r io.Reader, o ParseOptions) (n *valueimpl.Node, err error) {
 	reportCompute(o, nil)
 	if err := state.ValidateStreamDiagnostics(o, false); err != nil {
 		return nil, err

@@ -30,7 +30,7 @@ func TestBudgetStateOperatorsRuleFrameSnapshotAndRestoration(t *testing.T) {
 			// (spec/runtime/parsing.md#compute-units).
 			p := stateBudgetParser(runtime.Limits{Compute: limit})
 			retained := value.Ptr(value.Data{Text: "retained", Fields: valueimpl.Fields{{Name: "keep", Value: "unchanged"}}})
-			before, _ := json.Marshal(retained)
+			before, _ := json.Marshal(sxirvalue.NodeOf(retained))
 			op := &state.OperatorsRuleOp{Kind: ast.Prefix, Line: &state.OperatorsRuleLine{Scope: &program.Scope{Names: make([]string, 320)}}}
 			outer, old := p.NewFrame(1), value.Ptr(value.Data{Text: "old"})
 			setup := func(f *state.Frame) {
@@ -49,7 +49,7 @@ func TestBudgetStateOperatorsRuleFrameSnapshotAndRestoration(t *testing.T) {
 					f.next(ivmMachineOf(p), nil, iresult{ok: true, v: retained})
 					best = ivmMachineOf(p).attempt
 				} else {
-					op.Line.M = func(p *state.Parser) (*sxirvalue.Node, bool) { setup(p.Frame); return retained, true }
+					op.Line.M = func(p *state.Parser) (*valueimpl.Node, bool) { setup(p.Frame); return retained, true }
 					best = p.Longest([]*state.OperatorsRuleOp{op})
 				}
 			})
@@ -62,7 +62,7 @@ func TestBudgetStateOperatorsRuleFrameSnapshotAndRestoration(t *testing.T) {
 			if p.Control.Used != 0 {
 				t.Fatalf("iterative=%t limit=%d: snapshot and restore used %d units, want none", iterative, limit, p.Control.Used)
 			}
-			after, _ := json.Marshal(retained)
+			after, _ := json.Marshal(sxirvalue.NodeOf(retained))
 			if string(before) != string(after) {
 				t.Fatal("OperatorsRule frame copy changed public node")
 			}

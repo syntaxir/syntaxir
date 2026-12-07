@@ -127,8 +127,8 @@ func RangeCases(cs []RangeCase) []Case {
 // string node as its quoted text, an error value as "error", a struct as its type and its fields by
 // name, and a tuple or a list as its elements, each followed by "@start-end". RangeViewSource is the
 // same function for a generated package, and RangeViewTS for a generated TypeScript parser.
-func RangeView(n *value.Node) string {
-	if n == nil {
+func RangeView(n value.Node) string {
+	if !n.IsValid() {
 		return "nil"
 	}
 	at := fmt.Sprintf("@%d-%d", n.Start(), n.End())
@@ -141,7 +141,7 @@ func RangeView(n *value.Node) string {
 		return "error" + at
 	case value.KindStruct:
 		var names []string
-		fields := map[string]any{}
+		fields := map[string]value.Node{}
 		for name, x := range n.Fields() {
 			names = append(names, name)
 			fields[name] = x
@@ -149,8 +149,9 @@ func RangeView(n *value.Node) string {
 		slices.Sort(names)
 		var parts []string
 		for _, name := range names {
-			s := fmt.Sprint(fields[name])
-			if x, ok := fields[name].(*value.Node); ok {
+			// A scalar field prints as its value alone.
+			s := fmt.Sprint(fields[name].Value())
+			if x := fields[name]; !x.IsValid() || x.Kind() != value.KindValue {
 				s = RangeView(x)
 			}
 			parts = append(parts, name+":"+s)
@@ -165,7 +166,7 @@ func RangeView(n *value.Node) string {
 }
 
 // RangeResult is the line of RangeCase.Want for the result n and the error err of a parse.
-func RangeResult(n *value.Node, err error) string {
+func RangeResult(n value.Node, err error) string {
 	if err != nil {
 		return "error: " + err.Error()
 	}
@@ -175,9 +176,9 @@ func RangeResult(n *value.Node, err error) string {
 // RangeViewSource is RangeView for a generated package, whose name replaces PKG: an expression of
 // type func(any) string.
 const RangeViewSource = `func() func(any) string {
-	var view func(n *PKG.Node) string
-	view = func(n *PKG.Node) string {
-		if n == nil {
+	var view func(n PKG.Node) string
+	view = func(n PKG.Node) string {
+		if !n.IsValid() {
 			return "nil"
 		}
 		at := fmt.Sprintf("@%d-%d", n.Start(), n.End())
@@ -190,7 +191,7 @@ const RangeViewSource = `func() func(any) string {
 			return "error" + at
 		case PKG.KindStruct:
 			var names []string
-			fields := map[string]any{}
+			fields := map[string]PKG.Node{}
 			for name, x := range n.Fields() {
 				names = append(names, name)
 				fields[name] = x
@@ -198,8 +199,8 @@ const RangeViewSource = `func() func(any) string {
 			slices.Sort(names)
 			var parts []string
 			for _, name := range names {
-				s := fmt.Sprint(fields[name])
-				if x, ok := fields[name].(*PKG.Node); ok {
+				s := fmt.Sprint(fields[name].Value())
+				if x := fields[name]; !x.IsValid() || x.Kind() != PKG.KindValue {
 					s = view(x)
 				}
 				parts = append(parts, name+":"+s)
@@ -212,7 +213,7 @@ const RangeViewSource = `func() func(any) string {
 		}
 		return "[" + strings.Join(parts, " ") + "]" + at
 	}
-	return func(x any) string { n, _ := x.(*PKG.Node); return view(n) }
+	return func(x any) string { n, _ := x.(PKG.Node); return view(n) }
 }()`
 
 // RangeViewTS is RangeView for the result of a generated TypeScript parser: a function rangeView of

@@ -10,6 +10,7 @@ import (
 	"syntaxir.dev/sxir/internal/runtime/nodes"
 	"syntaxir.dev/sxir/internal/testing/enginetest"
 	"syntaxir.dev/sxir/pkg/runtime/value"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 func TestFingerprintTerminalFlag(t *testing.T) {
@@ -51,9 +52,9 @@ func TestFingerprintTerminalFlag(t *testing.T) {
 }
 
 func TestFingerprintSharingAndNodeCycles(t *testing.T) {
-	hash := func(n *value.Node) string {
+	hash := func(n *valueimpl.Node) string {
 		t.Helper()
-		h, err := fingerprint(n)
+		h, err := fingerprint(value.NodeOf(n))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -66,9 +67,9 @@ func TestFingerprintSharingAndNodeCycles(t *testing.T) {
 		t.Fatal("fingerprint loses node sharing")
 	}
 	cycle := tupleNode()
-	nodes.SetNodeElems(cycle, []*value.Node{cycle})
+	nodes.SetNodeElems(cycle, []*valueimpl.Node{cycle})
 	copyCycle := tupleNode()
-	nodes.SetNodeElems(copyCycle, []*value.Node{copyCycle})
+	nodes.SetNodeElems(copyCycle, []*valueimpl.Node{copyCycle})
 	if hash(cycle) != hash(copyCycle) {
 		t.Fatal("fingerprint depends on pointer addresses")
 	}
@@ -80,12 +81,12 @@ func TestFingerprintDeepValuesAndCanonicalFields(t *testing.T) {
 	for range 20000 {
 		root = tupleNode(root)
 	}
-	before, err := fingerprint(root)
+	before, err := fingerprint(value.NodeOf(root))
 	if err != nil {
 		t.Fatal(err)
 	}
 	nodes.SetNodeText(leaf, "changed")
-	after, err := fingerprint(root)
+	after, err := fingerprint(value.NodeOf(root))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,11 +99,11 @@ func TestFingerprintDeepValuesAndCanonicalFields(t *testing.T) {
 	add(a, "b", map[string]any{"x": 1, "y": true})
 	add(b, "b", map[string]any{"y": true, "x": 1})
 	add(b, "a", []any{1, "x", nil})
-	x, err := fingerprint(a)
+	x, err := fingerprint(value.NodeOf(a))
 	if err != nil {
 		t.Fatal(err)
 	}
-	y, err := fingerprint(b)
+	y, err := fingerprint(value.NodeOf(b))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,7 +111,7 @@ func TestFingerprintDeepValuesAndCanonicalFields(t *testing.T) {
 		t.Fatal("field or map order changes fingerprint")
 	}
 	nodes.SetNodeField(a, "a", []any{1, "different", nil})
-	z, err := fingerprint(a)
+	z, err := fingerprint(value.NodeOf(a))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -119,14 +120,14 @@ func TestFingerprintDeepValuesAndCanonicalFields(t *testing.T) {
 	}
 }
 
-func stringNode(text string) *value.Node {
+func stringNode(text string) *valueimpl.Node {
 	return nodes.NewNode(value.KindString, 0, len(text), text, nil, "", nil, nil)
 }
 
-func tupleNode(elems ...*value.Node) *value.Node {
+func tupleNode(elems ...*valueimpl.Node) *valueimpl.Node {
 	return nodes.NewNode(value.KindTuple, 0, 0, "", elems, "", nil, nil)
 }
 
-func structNode() *value.Node {
+func structNode() *valueimpl.Node {
 	return nodes.NewNode(value.KindStruct, 0, 0, "", nil, "S", nil, nil)
 }

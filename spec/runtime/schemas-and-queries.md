@@ -215,7 +215,9 @@ matches or an error.
   beside its value, by name, and the fields of a struct by name. A shared value can
   produce several matches.
 - `Matches` returns a list of `query.Match`, each with the list `Captures`. Each `query.Capture` has the `Name` of the
-  capture, the `Category` of the captured value, the value in `Value`, its immediate containing node in `Parent` and an
+  capture, the `Category` of the captured value, the value in `Value` (a `value.Node` for a node, a struct, a tuple or
+  list value or an error value, the `int`, `string` or `bool` of a scalar, which a box or a field holds, or nil), its
+  immediate containing node in `Parent` and an
   owned `Path` relative to the root, a list of `query.Edge` made of `element`, `capture`, `field`
   and `value` edges. The `Kind` of an edge is that name, `Index` is the index of an `element` edge, and `Name` is the
   name of a `capture` or `field` edge. Captured values and parents belong to the input graph. The

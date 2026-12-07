@@ -7,7 +7,7 @@ import (
 	"syntaxir.dev/sxir/internal/ir/code/exec/conform"
 	"syntaxir.dev/sxir/internal/testing/compiletest"
 	"syntaxir.dev/sxir/pkg/runtime/input"
-	"syntaxir.dev/sxir/pkg/runtime/value"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // TestEngineValueItemAtOpensBoxes holds the primitive the loops of the iterating built-ins read their elements
@@ -21,7 +21,7 @@ func TestEngineValueItemAtOpensBoxes(t *testing.T) {
 	c := &EvalCtx{P: p}
 	one, _ := element(c, "list", 1)
 	two, _ := element(c, "list", 2)
-	items := []*value.Node{one, two}
+	items := []*valueimpl.Node{one, two}
 	for _, tc := range []struct {
 		i     int
 		right bool

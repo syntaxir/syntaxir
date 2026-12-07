@@ -152,7 +152,7 @@ func TestDefaultValueKeepsRecovery(t *testing.T) {
 	prog := compileDefault(t, src)
 	n, err := prog.Parse("main", "a;1;b;")
 	var errs value.SyntaxErrors
-	if n == nil || err == nil || !errors.As(err, &errs) || len(errs) != 1 {
+	if !n.IsValid() || err == nil || !errors.As(err, &errs) || len(errs) != 1 {
 		t.Errorf("got %v, %v; want a tree and one recovered error", n, err)
 	}
 }

@@ -4,7 +4,7 @@ package state
 
 import (
 	"syntaxir.dev/sxir/internal/runtime/program"
-	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // OperatorsRuleParse parses an expression of the Operators Rule r with operators that bind tighter than
@@ -14,7 +14,7 @@ import (
 // activation of its caller back when it returns.
 //
 // Printed from Exec IR function operatorsParse of internal/ir/code/exec/compose, specialized for units, missing.
-func (p *Parser) OperatorsRuleParse(r *Rule, min int) (*sxirvalue.Node, bool) {
+func (p *Parser) OperatorsRuleParse(r *Rule, min int) (*valueimpl.Node, bool) {
 	outer := p.carry
 	p.carry = OperatorsRuleCarry{}
 	{
@@ -33,7 +33,7 @@ func (p *Parser) OperatorsRuleParse(r *Rule, min int) (*sxirvalue.Node, bool) {
 // recursive rule.
 //
 // Printed from Exec IR function operatorsLevel of internal/ir/code/exec/compose, specialized for units, missing.
-func (p *Parser) operatorsRuleLevel(r *Rule, min int) (*sxirvalue.Node, bool) {
+func (p *Parser) operatorsRuleLevel(r *Rule, min int) (*valueimpl.Node, bool) {
 	p.Enter()
 	v, ok := p.operatorsRuleExpr(r, min)
 	p.Depth--
@@ -48,7 +48,7 @@ func (p *Parser) operatorsRuleLevel(r *Rule, min int) (*sxirvalue.Node, bool) {
 // ends the loop: its right operand refused it, so it cannot apply to the operator as a whole.
 //
 // Printed from Exec IR function operatorsExpr of internal/ir/code/exec/compose, specialized for units, missing.
-func (p *Parser) operatorsRuleExpr(r *Rule, min int) (*sxirvalue.Node, bool) {
+func (p *Parser) operatorsRuleExpr(r *Rule, min int) (*valueimpl.Node, bool) {
 	var newest int
 	guard := -1
 	if p.afterEmpty {
@@ -153,7 +153,7 @@ func (p *Parser) operatorsRuleExpr(r *Rule, min int) (*sxirvalue.Node, bool) {
 // a cut fails the expression.
 //
 // Printed from Exec IR function operatorsNud of internal/ir/code/exec/compose, specialized for units, missing.
-func (p *Parser) operatorsRuleNud(r *Rule) (*sxirvalue.Node, bool) {
+func (p *Parser) operatorsRuleNud(r *Rule) (*valueimpl.Node, bool) {
 	var i int
 	p.skipTrivia(r)
 	m0 := p.Mark()
@@ -351,7 +351,7 @@ func (p *Parser) LongestNext(st *LongestState) (*OperatorsRuleLine, bool) {
 // pays for a call at every line of every match.
 //
 // Printed from Exec IR function longestStep of internal/ir/code/exec/compose, specialized for units, missing.
-func (p *Parser) LongestStep(st *LongestState, v *sxirvalue.Node, ok bool) (*OperatorsRuleLine, bool) {
+func (p *Parser) LongestStep(st *LongestState, v *valueimpl.Node, ok bool) (*OperatorsRuleLine, bool) {
 	op := st.L[st.I]
 	cut := p.Cut
 	p.Frame = st.PrevFrame
@@ -424,7 +424,7 @@ func (p *Parser) NudPrefix(r *Rule, st *NudState) (int, bool) {
 // returns the result of the start, and otherwise the parse goes on with the operand lines.
 //
 // Printed from Exec IR function nudRhs of internal/ir/code/exec/compose, specialized for units, missing.
-func (p *Parser) NudRhs(r *Rule, st *NudState, rhs *sxirvalue.Node, rok bool) (*sxirvalue.Node, bool, bool) {
+func (p *Parser) NudRhs(r *Rule, st *NudState, rhs *valueimpl.Node, rok bool) (*valueimpl.Node, bool, bool) {
 	if rok {
 		p.nudBound = st.A.Op.Level
 		return p.OperatorsRuleBuild(r, &st.A, nil, rhs), true, true
@@ -463,7 +463,7 @@ func (p *Parser) NudNext(r *Rule, st *NudState) (*OperatorsRuleLine, bool) {
 // result of the start, and otherwise the next line is tried.
 //
 // Printed from Exec IR function nudOperand of internal/ir/code/exec/compose, specialized for units, missing.
-func (p *Parser) NudOperand(r *Rule, st *NudState, v *sxirvalue.Node, ok bool) (*sxirvalue.Node, bool, bool) {
+func (p *Parser) NudOperand(r *Rule, st *NudState, v *valueimpl.Node, ok bool) (*valueimpl.Node, bool, bool) {
 	o := r.OperatorsRule.Operands[st.I]
 	cut := p.Cut
 	p.Frame = st.PrevFrame
@@ -495,7 +495,7 @@ func (p *Parser) ExprBegin(st *ExprState) {
 // follow it.
 //
 // Printed from Exec IR function exprStart of internal/ir/code/exec/compose, specialized for units, missing.
-func (p *Parser) ExprStart(r *Rule, st *ExprState, lhs *sxirvalue.Node, ok bool) (bool, bool) {
+func (p *Parser) ExprStart(r *Rule, st *ExprState, lhs *valueimpl.Node, ok bool) (bool, bool) {
 	if !ok {
 		return true, false
 	}
@@ -587,7 +587,7 @@ func (p *Parser) ExprLed(r *Rule, st *ExprState, took bool) (bool, bool, int) {
 // set it ends the expression, and otherwise the loop goes on.
 //
 // Printed from Exec IR function exprRhs of internal/ir/code/exec/compose, specialized for units, missing.
-func (p *Parser) ExprRhs(r *Rule, st *ExprState, rhs *sxirvalue.Node, rok bool) (bool, bool) {
+func (p *Parser) ExprRhs(r *Rule, st *ExprState, rhs *valueimpl.Node, rok bool) (bool, bool) {
 	op := st.A.Op
 	level := op.Level
 	if !rok {

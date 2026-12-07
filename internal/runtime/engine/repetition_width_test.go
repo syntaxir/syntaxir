@@ -117,8 +117,8 @@ func TestWideRepetitionDocumentsAndStreams(t *testing.T) {
 				for _, unit := range []sxirinput.PositionUnit{sxirinput.CodePoints, sxirinput.Bytes} {
 					opts := ParseOptions{Backend: backend, Unit: unit}
 					count := 0
-					err := p.ParseStreamWith("main", strings.NewReader("éé"), func(n *value.Node) error {
-						if nodes.D(n).Text != "é" {
+					err := p.ParseStreamWith("main", strings.NewReader("éé"), func(n value.Node) error {
+						if nodes.D(nodes.Stored(n)).Text != "é" {
 							t.Errorf("unexpected stream element: %s", codegentest.ResultJSON(n, nil))
 						}
 						count++

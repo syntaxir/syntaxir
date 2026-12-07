@@ -86,7 +86,7 @@ var expectedText = regexp.MustCompile(`syntax error: expected [^"\\]*(\\"[^"\\]*
 
 // dumpNode renders a result without the expectations in the text of recovered errors, whose
 // positions and spans stay.
-func dumpNode(n *value.Node) string {
+func dumpNode(n value.Node) string {
 	return expectedText.ReplaceAllString(codegentest.ResultJSON(n, nil), "syntax error")
 }
 

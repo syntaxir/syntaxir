@@ -170,7 +170,7 @@ func (g *Generator) leanRuleText(d *flatRule) string {
 	var b strings.Builder
 	var vs []dvar
 	if d.succeed {
-		vs = append(vs, dvar{"v", "*Node"})
+		vs = append(vs, dvar{"v", "*StoredNode"})
 	}
 	b.WriteString(varLinesExcept(append(vs, d.vars...), d.dead, d.quiet))
 	b.WriteString(d.body)

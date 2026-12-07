@@ -24,7 +24,7 @@ func runTestRules(started func()) *Rule {
 // of the literals alts.
 func runTestRulesOf(started func(), alts []string, max int) *Rule {
 	item := &Rule{Id: 1, Name: "item", Memo: true, DocMemo: true, Seen: -1}
-	item.Body = func(p *Parser, _ int) (*sxirvalue.Node, bool) {
+	item.Body = func(p *Parser, _ int) (*valueimpl.Node, bool) {
 		start := p.Pos
 		for _, alt := range alts {
 			if _, ok := p.MatchLiteral([]rune(alt), alt, IdAny, true); ok {
@@ -34,12 +34,12 @@ func runTestRulesOf(started func(), alts []string, max int) *Rule {
 		return nil, false
 	}
 	main := &Rule{Id: 0, Name: "main", Memo: true, DocMemo: true, Seen: -1}
-	main.Body = func(p *Parser, _ int) (*sxirvalue.Node, bool) {
+	main.Body = func(p *Parser, _ int) (*valueimpl.Node, bool) {
 		if started != nil {
 			started()
 		}
 		start := p.Pos
-		var children []*sxirvalue.Node
+		var children []*valueimpl.Node
 		on := p.ResumeOn()
 		var r *RunState
 		if on {
@@ -91,7 +91,7 @@ func runTestRulesOf(started func(), alts []string, max int) *Rule {
 
 // parseAsFromScratch parses the Document d after an edit and requires the tree of a parse of its text
 // from scratch with the rule main.
-func parseAsFromScratch(t *testing.T, d *documentState, main *Rule, o parseOptions) *sxirvalue.Node {
+func parseAsFromScratch(t *testing.T, d *documentState, main *Rule, o parseOptions) *valueimpl.Node {
 	t.Helper()
 	got, err := d.parse(o)
 	if err != nil {
@@ -101,8 +101,8 @@ func parseAsFromScratch(t *testing.T, d *documentState, main *Rule, o parseOptio
 	if err != nil {
 		t.Fatal(err)
 	}
-	a, _ := json.Marshal(got)
-	b, _ := json.Marshal(fresh)
+	a, _ := json.Marshal(sxirvalue.NodeOf(got))
+	b, _ := json.Marshal(sxirvalue.NodeOf(fresh))
 	if string(a) != string(b) {
 		t.Fatalf("Document %s, parse from scratch %s", a, b)
 	}
@@ -134,8 +134,8 @@ func TestDocumentResumesRuns(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		a, _ := json.Marshal(got)
-		b, _ := json.Marshal(fresh)
+		a, _ := json.Marshal(sxirvalue.NodeOf(got))
+		b, _ := json.Marshal(sxirvalue.NodeOf(fresh))
 		if string(a) != string(b) {
 			t.Fatalf("edit %+v: Document %s, parse from scratch %s", ed, a, b)
 		}

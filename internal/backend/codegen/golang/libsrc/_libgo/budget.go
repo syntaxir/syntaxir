@@ -10,7 +10,6 @@ import (
 
 	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
-	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
 	"syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
@@ -240,7 +239,7 @@ func (p *Parser) hasLiteralPrefix(text string) bool {
 // RunParseConverted shares admission and counters with a Node-to-typed converter.
 //
 // RunParseConverted is for generated parsers; not a stable API.
-func RunParseConverted[T any](r *Rule, input string, o parseOptions, conv func(*sxirvalue.Node, *BudgetControl, error) T) (res T, err error) {
+func RunParseConverted[T any](r *Rule, input string, o parseOptions, conv func(*valueimpl.Node, *BudgetControl, error) T) (res T, err error) {
 	defer recoverParse(&res, &err)
 	o = prepareText(o, input)
 	n, err := parseConversionInput(r, input, o)
@@ -255,13 +254,13 @@ func RunParseConverted[T any](r *Rule, input string, o parseOptions, conv func(*
 // Ordinary runtime/depth errors retain the configured ParseValue converter's
 // historical nil mapping. Budget interruptions bypass conversion without calling
 // methods on a caller-owned error to classify it.
-func parseConversionInput(r *Rule, input string, o parseOptions) (n *sxirvalue.Node, err error) {
+func parseConversionInput(r *Rule, input string, o parseOptions) (n *valueimpl.Node, err error) {
 	return parseConversion(r, input, nil, o)
 }
 
 // parseConversion is parseConversionInput for the input string, or the input of src if src is not
 // nil (a reader parse); o is prepared for it.
-func parseConversion(r *Rule, input string, src *ReaderSource, o parseOptions) (n *sxirvalue.Node, err error) {
+func parseConversion(r *Rule, input string, src *ReaderSource, o parseOptions) (n *valueimpl.Node, err error) {
 	defer func() {
 		if x := recover(); x != nil {
 			if f, ok := x.(fatal); ok && (o.control == nil || !o.control.interrupted) {
@@ -681,7 +680,7 @@ func (p *Parser) valueField(fs valueimpl.Fields, name string) (any, bool) {
 func (p *Parser) setValueField(fs *valueimpl.Fields, name string, v any) {
 	valueimpl.SetField(fs, name, v)
 }
-func (p *Parser) pushKid(v *sxirvalue.Node) { p.KidStack = append(p.KidStack, v) }
+func (p *Parser) pushKid(v *valueimpl.Node) { p.KidStack = append(p.KidStack, v) }
 
 // undoCaptures is frame.undo, which charges nothing: captures are not an item of the cost.
 func (p *Parser) undoCaptures(from int) {

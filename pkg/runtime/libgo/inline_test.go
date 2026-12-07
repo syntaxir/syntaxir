@@ -36,6 +36,7 @@ var hotInline = []string{
 	"(*Parser).PushRecovered",
 	"(*Parser).Restore",
 	"(*Parser).SetCapture",
+	// The stored node of valueimpl, which a generated parser builds and reads.
 	"(*Node).End",
 	"(*Node).Rule",
 	"(*Node).Start",
@@ -54,7 +55,7 @@ func TestHotPathHooksInline(t *testing.T) {
 	if testing.Short() {
 		t.Skip("runs the compiler")
 	}
-	cmd := childexec.Command("go", "build", "-gcflags=-m=2", ".", "../value")
+	cmd := childexec.Command("go", "build", "-gcflags=-m=2", ".", "../value/impl")
 	cmd.Dir = filepath.Join(codegentest.ModuleRoot(), "pkg", "runtime", "libgo")
 	cmd.Env = append(os.Environ(), "GOFLAGS="+os.Getenv("GOFLAGS"))
 	out, err := cmd.CombinedOutput()

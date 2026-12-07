@@ -17,7 +17,7 @@ import (
 	"syntaxir.dev/sxir/pkg/runtime/value"
 )
 
-func budgetContextNodeJSON(t *testing.T, n *value.Node) []byte {
+func budgetContextNodeJSON(t *testing.T, n value.Node) []byte {
 	t.Helper()
 	b, err := json.Marshal(n)
 	if err != nil {
@@ -66,10 +66,10 @@ func TestBudgetContextErrPanicIdentityBeforeExecution(t *testing.T) {
 						entries++
 					}
 				}
-				var node *value.Node
+				var node value.Node
 				var returnedErr error
 				got := statetest.CatchPanic(func() { node, returnedErr = prog.ParseWith("main", text, opts) })
-				if got != token || node != nil || returnedErr != nil || entries != 0 {
+				if got != token || node.IsValid() || returnedErr != nil || entries != 0 {
 					t.Fatalf("panic=%#v node=%v error=%v trace entries=%d", got, node, returnedErr, entries)
 				}
 				if phase != "Done" && ctx.Calls != ctx.PanicAt {
@@ -79,7 +79,7 @@ func TestBudgetContextErrPanicIdentityBeforeExecution(t *testing.T) {
 				// an ordinal Context call to a specific lazy-setup component.
 				// Phase predicates and direct input tests isolate those boundaries.
 				retry, err := prog.ParseWith("main", text, base)
-				if err != nil || base.Recognize && retry != nil || !base.Recognize && retry == nil {
+				if err != nil || base.Recognize && retry.IsValid() || !base.Recognize && !retry.IsValid() {
 					t.Fatalf("setup/preparation retry node=%v error=%v", retry, err)
 				}
 			})
@@ -100,7 +100,7 @@ rule child = "a"`)
 			ctx := statetest.NewContextErrPanic(token, 2)
 			var observed *state.Parser
 			childCallbacks := 0
-			var node *value.Node
+			var node value.Node
 			var returnedErr error
 			got := statetest.CatchPanic(func() {
 				node, returnedErr = childProg.ParseWith("main", "a", ParseOptions{Backend: backend, Unit: base.Unit, Recognize: base.Recognize, Context: ctx, Limits: sxirruntime.Limits{Compute: 1 << 20}, Trace: func(e TraceEvent) {
@@ -113,7 +113,7 @@ rule child = "a"`)
 					}
 				}})
 			})
-			if got != token || node != nil || returnedErr != nil || ctx.Calls != 2 || childCallbacks != 0 {
+			if got != token || node.IsValid() || returnedErr != nil || ctx.Calls != 2 || childCallbacks != 0 {
 				t.Fatalf("panic=%#v node=%v error=%v Err calls=%d child callback=%d, want panic at child's pre-callback check", got, node, returnedErr, ctx.Calls, childCallbacks)
 			}
 			statetest.AssertReleased(t, observed)
@@ -123,7 +123,7 @@ rule child = "a"`)
 			token := &statetest.ContextPanicToken{Phase: "trace postcheck"}
 			ctx := statetest.NewContextErrPanic(token, 1)
 			var observed *state.Parser
-			var node *value.Node
+			var node value.Node
 			var returnedErr error
 			got := statetest.CatchPanic(func() {
 				node, returnedErr = plainProg.ParseWith("main", "a", ParseOptions{Backend: backend, Unit: base.Unit, Recognize: base.Recognize, Context: ctx, Limits: sxirruntime.Limits{Compute: 1 << 20}, Trace: func(e TraceEvent) {
@@ -133,7 +133,7 @@ rule child = "a"`)
 					}
 				}})
 			})
-			if got != token || node != nil || returnedErr != nil || ctx.Calls != 1 {
+			if got != token || node.IsValid() || returnedErr != nil || ctx.Calls != 1 {
 				t.Fatalf("panic=%#v node=%v error=%v Err calls=%d, want exact panic at callback postcheck", got, node, returnedErr, ctx.Calls)
 			}
 			statetest.AssertReleased(t, observed)
@@ -150,7 +150,7 @@ func TestBudgetContextErrPanicIdentityAtPublicationAndFailedReservation(t *testi
 			token := &statetest.ContextPanicToken{Phase: "publication"}
 			ctx := statetest.NewContextErrPanic(token, 2)
 			var observed *state.Parser
-			var node *value.Node
+			var node value.Node
 			var returnedErr error
 			got := statetest.CatchPanic(func() {
 				node, returnedErr = prog.ParseWith("main", "a", ParseOptions{Backend: backend, Unit: base.Unit, Recognize: base.Recognize, Context: ctx, Limits: sxirruntime.Limits{Compute: 1 << 20}, Trace: func(e TraceEvent) {
@@ -160,7 +160,7 @@ func TestBudgetContextErrPanicIdentityAtPublicationAndFailedReservation(t *testi
 					}
 				}})
 			})
-			if got != token || node != nil || returnedErr != nil || ctx.Calls != 2 {
+			if got != token || node.IsValid() || returnedErr != nil || ctx.Calls != 2 {
 				t.Fatalf("panic=%#v node=%v error=%v Err calls=%d, want final publication panic", got, node, returnedErr, ctx.Calls)
 			}
 			statetest.AssertReleased(t, observed)
@@ -172,7 +172,7 @@ func TestBudgetContextErrPanicIdentityAtPublicationAndFailedReservation(t *testi
 			token := &statetest.ContextPanicToken{Phase: "exceeded limit"}
 			ctx := statetest.NewContextErrPanic(token, 2)
 			var observed *state.Parser
-			var node *value.Node
+			var node value.Node
 			var returnedErr error
 			var limit uint64
 			got := statetest.CatchPanic(func() {
@@ -190,7 +190,7 @@ func TestBudgetContextErrPanicIdentityAtPublicationAndFailedReservation(t *testi
 			// The unit of the input that "a" advances over is counted, and the counter above the
 			// limit stops the parse.
 			var le *sxirruntime.LimitError
-			if got != nil || node != nil || !errors.As(returnedErr, &le) || le.Limit != limit || le.Used != limit+1 || le.Requested != 0 || ctx.Calls != 1 {
+			if got != nil || node.IsValid() || !errors.As(returnedErr, &le) || le.Limit != limit || le.Used != limit+1 || le.Requested != 0 || ctx.Calls != 1 {
 				t.Fatalf("panic=%#v node=%v error=%v Err calls=%d limit=%d, want the limit error and no observation of the context", got, node, returnedErr, ctx.Calls, limit)
 			}
 			statetest.AssertReleased(t, observed)
@@ -206,12 +206,12 @@ func TestBudgetContextErrPanicIdentityAtCountedBudgetAndRetry(t *testing.T) {
 		for _, unit := range []input.PositionUnit{input.Bytes, input.CodePoints} {
 			for _, recognize := range []bool{false, true} {
 				t.Run(backend.String()+"/"+unit.String()+"/recognize="+strconv.FormatBool(recognize), func(t *testing.T) {
-					var retained *value.Node
+					var retained value.Node
 					var retainedJSON []byte
 					if !recognize {
 						var err error
 						retained, err = prog.ParseWith("main", literal, ParseOptions{Backend: backend, Unit: unit})
-						if err != nil || retained == nil {
+						if err != nil || !retained.IsValid() {
 							t.Fatalf("baseline parse node=%v err=%v", retained, err)
 						}
 						retainedJSON = budgetContextNodeJSON(t, retained)
@@ -220,7 +220,7 @@ func TestBudgetContextErrPanicIdentityAtCountedBudgetAndRetry(t *testing.T) {
 					token := &statetest.ContextPanicToken{Phase: "spent budget"}
 					ctx := statetest.NewContextErrPanic(token, 2)
 					var observed *state.Parser
-					var node *value.Node
+					var node value.Node
 					var returnedErr error
 					got := statetest.CatchPanic(func() {
 						node, returnedErr = prog.ParseWith("main", literal, ParseOptions{Backend: backend, Unit: unit, Recognize: recognize, Context: ctx, Limits: sxirruntime.Limits{Compute: 1 << 30}, Trace: func(e TraceEvent) {
@@ -230,7 +230,7 @@ func TestBudgetContextErrPanicIdentityAtCountedBudgetAndRetry(t *testing.T) {
 							}
 						}})
 					})
-					if got != token || node != nil || returnedErr != nil {
+					if got != token || node.IsValid() || returnedErr != nil {
 						t.Fatalf("panic=%#v node=%v error=%v, want exact panic during spent budget", got, node, returnedErr)
 					}
 					// The literal counts the input it advances over at once, so the poll it reaches observes
@@ -248,7 +248,7 @@ func TestBudgetContextErrPanicIdentityAtCountedBudgetAndRetry(t *testing.T) {
 						if err != nil || string(budgetContextNodeJSON(t, retry)) != string(retainedJSON) || string(budgetContextNodeJSON(t, retained)) != string(retainedJSON) {
 							t.Fatalf("panic/retry changed result or retained Node: node=%v err=%v", retry, err)
 						}
-					} else if n, err := prog.ParseWith("main", literal, ParseOptions{Backend: backend, Unit: unit, Recognize: true}); n != nil || err != nil {
+					} else if n, err := prog.ParseWith("main", literal, ParseOptions{Backend: backend, Unit: unit, Recognize: true}); n.IsValid() || err != nil {
 						t.Fatalf("recognition retry node=%v err=%v", n, err)
 					}
 				})
@@ -271,7 +271,7 @@ func TestBudgetContextErrPanicIdentityLoadedASTOmittedProgram(t *testing.T) {
 		for _, unit := range []input.PositionUnit{input.Bytes, input.CodePoints} {
 			t.Run(backend.String()+"/"+unit.String(), func(t *testing.T) {
 				retained, err := prog.ParseWith("main", literal, servedBy(CompiledDocument, ParseOptions{Backend: backend, Unit: unit}))
-				if err != nil || retained == nil {
+				if err != nil || !retained.IsValid() {
 					t.Fatalf("baseline node=%v err=%v", retained, err)
 				}
 				before := budgetContextNodeJSON(t, retained)
@@ -279,7 +279,7 @@ func TestBudgetContextErrPanicIdentityLoadedASTOmittedProgram(t *testing.T) {
 				token := &statetest.ContextPanicToken{Phase: "loaded spent budget"}
 				ctx := statetest.NewContextErrPanic(token, 2)
 				var observed *state.Parser
-				var node *value.Node
+				var node value.Node
 				var returnedErr error
 				got := statetest.CatchPanic(func() {
 					node, returnedErr = prog.ParseWith("main", literal, ParseOptions{Backend: backend, Unit: unit, Context: ctx, Limits: sxirruntime.Limits{Compute: 1 << 30}, Trace: func(e TraceEvent) {
@@ -289,7 +289,7 @@ func TestBudgetContextErrPanicIdentityLoadedASTOmittedProgram(t *testing.T) {
 						}
 					}})
 				})
-				if got != token || node != nil || returnedErr != nil || ctx.Calls != 2 {
+				if got != token || node.IsValid() || returnedErr != nil || ctx.Calls != 2 {
 					t.Fatalf("panic=%#v node=%v error=%v Err calls=%d, want exact loaded-VM panic", got, node, returnedErr, ctx.Calls)
 				}
 				if ctx.Since < state.BudgetCheckInterval || ctx.Since > uint64(len(literal))+1 || ctx.AtPanic < ctx.Since {

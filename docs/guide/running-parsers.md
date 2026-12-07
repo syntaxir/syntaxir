@@ -33,7 +33,7 @@ From a checkout of the repository, `go run ./cmd/sxir ...` is equivalent to `sxi
 ## The Pipeline
 
 ```text
- SyntaxIR source (.sxir) ──grammar.Load──▶ grammar AST ──Compile──▶ runtime.Parser ──Parse──▶ *value.Node
+ SyntaxIR source (.sxir) ──grammar.Load──▶ grammar AST ──Compile──▶ runtime.Parser ──Parse──▶ value.Node
  grammar JSON (.json) ──UnmarshalJSON─▶     ▲                        │  ▲
  grammar package (Go values) ───────────────┘             compiler.Marshal vm.LoadParser
                                                                      ▼  │
@@ -235,7 +235,7 @@ On the command line, `-s` selects the start rule for `parse`, `compile` and `gen
 ## Parsing, Errors and Concurrency
 
 ```go
-func (p Parser) Parse(input string, opts ...ParseOption) (*value.Node, error)
+func (p Parser) Parse(input string, opts ...ParseOption) (value.Node, error)
 ```
 
 `Parse` returns the value of the start rule, or an error. The error types, like the limits, position units and

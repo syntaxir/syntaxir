@@ -70,7 +70,7 @@ reuse.
 | `doc.Parse(opts...)` | Parse the current text using construction defaults plus invocation overrides. Counters reset per call. Results and errors are those of `Parser.Parse`, including recovered `SyntaxErrors`. |
 | `doc.Snapshot(opts...)` | Parse and capture the current revision as an immutable read-only result. Ordinary syntax and recovered errors are stored in the Snapshot; interruption or an option that changes the fixed unit/backend/mode returns no Snapshot. |
 | `snapshot.Root()`, `snapshot.Text()`, `snapshot.Error()` | Read the captured root, exact text and diagnostic for that revision. The Snapshot does not move when the Document changes. |
-| `snapshot.Materialize()` | Make an independent mutable `*Node` graph for existing Node consumers. |
+| `snapshot.Materialize()` | Make an independent `Node` graph for existing Node consumers. |
 | `doc.Stats()` | Last-parse `ParseStats`: `Evaluated` counts rule bodies run; `MemoHits` and `ResumedElements` count the two kinds of reuse, and `Reused` remains their sum. |
 | `doc.CacheStats()` | Read-only, point-in-time reuse-cache counts and an approximate size of its retained backing storage. |
 | `doc.ResetHistory()` | Drop memo, repetition and reusable parser history while preserving current text, version, construction options and last-parse statistics. The next parse starts fresh. |
@@ -138,7 +138,7 @@ error handling.
 
 ## Keeping a Result While Editing
 
-A `Document` reuses and moves `*Node` values on later parses. If a UI
+A `Document` reuses and moves the nodes of earlier results on later parses. If a UI
 must keep the exact tree, text, diagnostics, and revision visible while the
 Document advances, capture them together:
 
@@ -177,15 +177,15 @@ read concurrently while the single-owner Document is edited or parsed.
 | `Start()`, `End()` | The range of the node in the text of the revision |
 | `Len()`, `Value()` | The number of elements of a tuple or list node, counting nil slots, and 0 for other nodes; the value of a node that holds a plain value such as an `int`, or the string of a string node, and `nil` otherwise |
 | `ChildCount()`, `Child(i)` | The elements of a tuple or list node. `ChildCount` includes nil slots, and the handle of a nil slot is the zero handle |
-| `Field(name)` | The value of a struct field and a presence flag, which distinguishes an absent field from a present nil value. A typed nil `*Node` field becomes a zero handle, while an untyped nil remains nil |
+| `Field(name)` | The value of a struct field and a presence flag, which distinguishes an absent field from a present nil value. A field that holds a nil node becomes a zero handle, while an untyped nil remains nil |
 | `Fields()` | An owned slice of the fields, in original order |
 
 The snapshot graph preserves shared nodes and cycles. It freezes only field
-values of dynamic type nil, `int`, `string`, `bool`, or `*value.Node`; an
+values of dynamic type nil, `int`, `string` or `bool`, and nodes; an
 unsupported custom value returns `*runtime.SnapshotCaptureError` and no Snapshot.
 `Materialize` makes an independently mutable graph, preserving identities,
 cycles, nil slots, and nil versus allocated-empty collections. Use it when an
-existing API requires `*Node`; each call creates a separate graph.
+existing API requires a `Node`; each call creates a separate graph.
 
 ## Managing Reuse History
 
@@ -306,7 +306,7 @@ import (
 	"syntaxir.dev/sxir/pkg/runtime/value"
 )
 
-func js(n *value.Node) string {
+func js(n value.Node) string {
 	b, _ := json.Marshal(n)
 	return string(b)
 }

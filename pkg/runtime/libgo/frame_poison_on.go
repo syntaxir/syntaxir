@@ -5,7 +5,7 @@ package libgo
 import (
 	"fmt"
 
-	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // framePoison is set in the test build sxir_frame_poison, as in the engine. It proves that the capture
@@ -23,7 +23,7 @@ import (
 const framePoison = true
 
 // poisonNode fills the slots of the frames given back in the poisoning build.
-var poisonNode = new(sxirvalue.Node)
+var poisonNode = new(valueimpl.Node)
 
 // framePoisonState holds, in the poisoning build, the frame handed out for each frame taken, by
 // index, and the frames given back.
@@ -35,7 +35,7 @@ type framePoisonState struct {
 func (a *frameScratch) poisonAlloc(i, n int) *CaptureFrame {
 	f := &CaptureFrame{}
 	if n > 0 {
-		f.Vals = make([]*sxirvalue.Node, n)
+		f.Vals = make([]*valueimpl.Node, n)
 	}
 	if s := &a.poison; i < len(s.taken) {
 		s.taken[i] = f

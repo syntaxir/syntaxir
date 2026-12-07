@@ -316,7 +316,7 @@ import("testing";p "namedfixture/named")
 func TestSuccessfulNil(t *testing.T) {
  for _,unit:=range []p.PositionUnit{p.CodePoints,p.Bytes} {
   for _,name:=range []string{"nilAny","nilNode","nilUnion"} {
-   n,err:=p.ParseRule(name,"",p.WithUnit(unit));if err!=nil||n!=nil {t.Fatalf("%s generic nil success: %v %v",name,n,err)}
+   n,err:=p.ParseRule(name,"",p.WithUnit(unit));if err!=nil||n.IsValid() {t.Fatalf("%s generic nil success: %v %v",name,n,err)}
    v,err:=p.ParseRuleValue(name,"",p.WithUnit(unit));if name=="nilNode" {if x,ok:=v.(*p.TNode[any]);err!=nil||!ok||x!=nil {t.Fatalf("%s typed nil success: %T %v %v",name,v,v,err)}} else if err!=nil||v!=nil {t.Fatalf("%s typed nil success: %T %v %v",name,v,v,err)}
    v,err=p.ParseRuleValue(name,"é",p.WithUnit(unit));if err!=nil {t.Fatal(err)};if name=="nilNode" {if v==nil {t.Fatalf("%s nonnil result changed: %T %v",name,v,v)}} else {x,ok:=v.(*p.T);if !ok||x.Text!="é" {t.Fatalf("%s nonnil result changed: %T %v",name,v,v)}}
   }

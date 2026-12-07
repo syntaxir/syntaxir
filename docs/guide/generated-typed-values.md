@@ -65,7 +65,7 @@ type Value interface{ isValue() }
 
 ```
 
-and `jsonparser.ParseValue` returns a `types.Value`. A type switch replaces the field lookups and type assertions of `*Node`:
+and `jsonparser.ParseValue` returns a `types.Value`. A type switch replaces the field lookups and kind checks of `Node`:
 
 ```go
 v, err := jsonparser.ParseValue(`{"name": "sxir", "tags": ["peg", "go"], "stars": 42}`)
@@ -164,13 +164,13 @@ have that type, though it inserts nothing.
   zero value: nil pointers and slices retain their dynamic type in `any`, while a nil interface stays
   nil. A successful rule whose value is nil also returns the selected type's zero value, with no error.
   This includes plain nil for `any` and join-interface results; `ParseValue` converts a tree, so its
-  `any` result can hold a nil `*Node`.
+  `any` result can hold a typed nil pointer.
   Recovery and conversion follow `ParseValue`, including `Error` values in joins and nil where
   a struct is expected. Direct typed execution uses the same full grammar guard as
   `ParseValue`; unsupported result or struct-field types and actions that read fields without a plain form other than
   to copy them use Node conversion.
   A rule whose value is an int, string or bool returns that Go type.
-  `ParseRule` continues to return `*Node`, and `ParseValue` continues to use the configured start rule.
+  `ParseRule` continues to return `Node`, and `ParseValue` continues to use the configured start rule.
 
 ## Related Topics
 

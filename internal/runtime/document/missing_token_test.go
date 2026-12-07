@@ -24,7 +24,7 @@ func TestMissingTokensDocumentChangesRejectionPreservesBaseline(t *testing.T) {
 	if baseline == nil {
 		t.Fatal("missing comparison baseline")
 	}
-	if n, err := d.ParseWith(ParseOptions{MissingTokens: 1}); n != nil || err == nil {
+	if n, err := d.ParseWith(ParseOptions{MissingTokens: 1}); n.IsValid() || err == nil {
 		t.Fatal("tracked parse changed the missing-token limit", n, err)
 	}
 	if s, err := d.SnapshotWith(ParseOptions{MissingTokens: 1}); s != nil || err == nil {

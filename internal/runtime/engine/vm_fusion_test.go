@@ -109,7 +109,7 @@ func pinFusion(t *testing.T, c fusionCase) (counts map[string]int, runs map[stri
 		}()
 		n, msg, used := parseChargedOpts(t, prog, in, ParseOptions{Backend: b, Expectations: true})
 		tree := "<nil>"
-		if n != nil {
+		if n.IsValid() {
 			tree = n.String()
 		}
 		return outcome{tree, msg, used}, strings.Contains(msg, "internal error: vm:")

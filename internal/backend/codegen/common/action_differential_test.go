@@ -367,12 +367,12 @@ func testActionConstructorsDetectBrokenTargets(t *testing.T) {
 			if hit {
 				hits++
 				if strings.Contains(m.to, "ActionSetFieldNil") {
-					s += "\nfunc tsfNil(c *rt.ActCtx, n *Node, name string, _ any) { c.ActionSetField(n, name, nil) }\n"
+					s += "\nfunc tsfNil(c *rt.ActCtx, n *rt.StoredNode, name string, _ any) { c.ActionSetField(n, name, nil) }\n"
 					s = strings.ReplaceAll(s, "c.ActionSetFieldNil(", "tsfNil(c, ")
 				}
 				if strings.HasPrefix(m.to, "actionCoverFirst(") {
 					// Each field is covered as if it were the first, so the range is that of the last node.
-					s += "\nfunc actionCoverFirst(p *rt.Parser, n *Node, v any, _ bool) bool { return p.ActionCover(n, v, true) }\n"
+					s += "\nfunc actionCoverFirst(p *rt.Parser, n *rt.StoredNode, v any, _ bool) bool { return p.ActionCover(n, v, true) }\n"
 				}
 			}
 			return []byte(s)
@@ -527,7 +527,7 @@ func testActionIterationsDetectBrokenTargets(t *testing.T) {
 				*hits++
 				s = strings.ReplaceAll(s, "any("+m.from, "any("+m.to)
 				s = strings.ReplaceAll(s, m.from, "newListNoneT(c, ti")
-				s += "\nfunc newListNone(c *rt.ActCtx, _ []*Node) *Node { return c.NewList(nil) }\n" +
+				s += "\nfunc newListNone(c *rt.ActCtx, _ []*rt.StoredNode) *rt.StoredNode { return c.NewList(nil) }\n" +
 					"func newListNoneT(c *rt.TActCtx, _ []any) any { return c.NewList(nil) }\n"
 			}
 			return []byte(s)
@@ -798,7 +798,7 @@ func referenceMismatches(c codegentest.ActionCase, prog *engine.Program, actionE
 			err = nil // the recovered syntax errors are not what the action expression gives; the value, nil among them, is
 		}
 		if c.Kind == codegentest.PredicateAction {
-			held := err == nil && n != nil
+			held := err == nil && n.IsValid()
 			if want := !strings.HasSuffix(in, "b") || ref.Holds(v, msg); held != want {
 				out = append(out, fmt.Sprintf("%s: input %q unit %d backend %d: the engine parses: %v, the reference evaluator: %v (%s)", c.Name, in, unit, b, held, want, msg))
 			}

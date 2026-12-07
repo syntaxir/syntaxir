@@ -16,13 +16,13 @@ import (
 
 func documentTestRules() (*Rule, *Rule) {
 	item := &Rule{Id: 1, Name: "item", Memo: true, DocMemo: true, Seen: -1}
-	item.Body = func(p *Parser, _ int) (*sxirvalue.Node, bool) {
+	item.Body = func(p *Parser, _ int) (*valueimpl.Node, bool) {
 		return p.MatchLiteral([]rune("a"), "a", IdAny, true)
 	}
 	main := &Rule{Id: 0, Name: "main", Memo: true, DocMemo: true, Seen: -1}
-	main.Body = func(p *Parser, _ int) (*sxirvalue.Node, bool) {
+	main.Body = func(p *Parser, _ int) (*valueimpl.Node, bool) {
 		start := p.Pos
-		var children []*sxirvalue.Node
+		var children []*valueimpl.Node
 		for {
 			v, ok := p.Call(item, 0)
 			if !ok {
@@ -71,7 +71,7 @@ func TestPrivateDocumentPrefixReuseAndFreshResult(t *testing.T) {
 // ("Reuse Model" in spec/runtime/documents.md: the examined range covers every slot examined).
 func TestPrivateDocumentExaminedSuffixAndEOF(t *testing.T) {
 	item := &Rule{Id: 1, Name: "item", Memo: true, DocMemo: true, Seen: -1}
-	item.Body = func(p *Parser, _ int) (*sxirvalue.Node, bool) {
+	item.Body = func(p *Parser, _ int) (*valueimpl.Node, bool) {
 		start := p.Pos
 		v, ok := p.MatchLiteral([]rune("a"), "a", IdAny, true)
 		if !ok {
@@ -82,7 +82,7 @@ func TestPrivateDocumentExaminedSuffixAndEOF(t *testing.T) {
 		return v, ok
 	}
 	main := &Rule{Id: 0, Name: "main", Memo: true, DocMemo: true, Seen: -1}
-	main.Body = func(p *Parser, _ int) (*sxirvalue.Node, bool) { return p.Call(item, 0) }
+	main.Body = func(p *Parser, _ int) (*valueimpl.Node, bool) { return p.Call(item, 0) }
 	d := testDocumentState(main, "ab", sxirinput.CodePoints)
 	o := parseOptions{maxDepth: defaultMaxDepth}
 	if _, err := d.parse(o); err == nil { // suffix remains after the rule
@@ -147,7 +147,7 @@ func TestPrivateDocumentInterruptionDiscardsMemo(t *testing.T) {
 	if err := d.edit(2, 2, "a"); err != nil {
 		t.Fatal(err)
 	}
-	main.Body = func(*Parser, int) (*sxirvalue.Node, bool) { panic(fatal{err: sxirruntime.ErrLimit}) }
+	main.Body = func(*Parser, int) (*valueimpl.Node, bool) { panic(fatal{err: sxirruntime.ErrLimit}) }
 	if _, err := d.parse(o); !errors.Is(err, sxirruntime.ErrLimit) {
 		t.Fatalf("interruption = %v", err)
 	}
@@ -158,7 +158,7 @@ func TestPrivateDocumentInterruptionDiscardsMemo(t *testing.T) {
 
 func TestDocumentReturnedRecoveryErrorOwnership(t *testing.T) {
 	r := &Rule{Id: 0, Name: "main", Memo: true, DocMemo: true, Seen: -1}
-	r.Body = func(p *Parser, _ int) (*sxirvalue.Node, bool) {
+	r.Body = func(p *Parser, _ int) (*valueimpl.Node, bool) {
 		p.Pos = 1
 		p.PushRecovered(&sxirvalue.SyntaxError{Line: 1, Col: 1, Expected: []string{"original"}, Messages: []string{"original"}})
 		return p.buildNode(Data{Kind: valueimpl.ErrorKind, End: 1}), true
@@ -188,7 +188,7 @@ func TestDocumentReturnedRecoveryErrorOwnership(t *testing.T) {
 func TestDocumentDiagnosticPublicationBudget(t *testing.T) {
 	calls := 0
 	r := &Rule{Id: 0, Name: "main", Memo: true, DocMemo: true, Seen: -1}
-	r.Body = func(p *Parser, _ int) (*sxirvalue.Node, bool) {
+	r.Body = func(p *Parser, _ int) (*valueimpl.Node, bool) {
 		calls++
 		p.Pos = 1
 		expected := make([]string, 2048)
@@ -239,7 +239,7 @@ func (c *diagnosticCancelContext) Err() error {
 
 func TestDocumentDiagnosticPublicationCancellation(t *testing.T) {
 	r := &Rule{Id: 0, Name: "main", Memo: true, DocMemo: true, Seen: -1}
-	r.Body = func(p *Parser, _ int) (*sxirvalue.Node, bool) {
+	r.Body = func(p *Parser, _ int) (*valueimpl.Node, bool) {
 		p.Pos = 1
 		p.PushRecovered(&sxirvalue.SyntaxError{Expected: make([]string, 2048)})
 		return p.buildNode(Data{Kind: valueimpl.ErrorKind, End: 1}), true
@@ -253,7 +253,7 @@ func TestDocumentDiagnosticPublicationCancellation(t *testing.T) {
 	o := normal
 	o.context = ctx
 	converted := false
-	out, err := DocumentParseConverted(d, o, func(n *sxirvalue.Node, _ *BudgetControl, _ error) *sxirvalue.Node {
+	out, err := DocumentParseConverted(d, o, func(n *valueimpl.Node, _ *BudgetControl, _ error) *valueimpl.Node {
 		converted = true
 		return n
 	})
@@ -293,14 +293,14 @@ func TestDocumentLimitInsideCallThenParseEqualsFresh(t *testing.T) {
 		main, item := documentTestRules()
 		for _, r := range []*Rule{main, item} {
 			body := r.Body
-			r.Body = func(p *Parser, min int) (*sxirvalue.Node, bool) {
+			r.Body = func(p *Parser, min int) (*valueimpl.Node, bool) {
 				p.unitsSized(1)
 				return body(p, min)
 			}
 		}
 		return main
 	}
-	fresh := func() *sxirvalue.Node {
+	fresh := func() *valueimpl.Node {
 		main := rules()
 		n, err := testDocumentState(main, edited, sxirinput.CodePoints).parse(o)
 		if err != nil {
@@ -341,11 +341,11 @@ func TestDocumentLimitInsideCallThenParseEqualsFresh(t *testing.T) {
 }
 
 // documentNodeString lists the kinds and spans of a tree.
-func documentNodeString(n *sxirvalue.Node) string {
+func documentNodeString(n *valueimpl.Node) string {
 	if n == nil {
 		return "nil"
 	}
-	s := fmt.Sprintf("(%v %d-%d", n.Kind(), D(n).Start, D(n).End)
+	s := fmt.Sprintf("(%v %d-%d", sxirvalue.NodeOf(n).Kind(), D(n).Start, D(n).End)
 	for _, c := range D(n).All() {
 		s += " " + documentNodeString(c)
 	}
@@ -358,7 +358,7 @@ func documentNodeString(n *sxirvalue.Node) string {
 func TestCallDocumentRestoresOnPanic(t *testing.T) {
 	for _, memo := range []bool{true, false} {
 		r := &Rule{Id: 0, Name: "main", Memo: memo, DocMemo: memo, Seen: -1}
-		r.Body = func(*Parser, int) (*sxirvalue.Node, bool) { panic(fatal{err: sxirruntime.ErrLimit}) }
+		r.Body = func(*Parser, int) (*valueimpl.Node, bool) { panic(fatal{err: sxirruntime.ErrLimit}) }
 		d := testDocumentState(r, "abc", sxirinput.CodePoints)
 		p := &Parser{unit: d.unit, MaxDepth: defaultMaxDepth}
 		p.setGrammar(d.root.g)
@@ -385,8 +385,8 @@ func TestCallDocumentRestoresOnPanic(t *testing.T) {
 // edits since.
 func TestDocumentMoveReplaysEditsOfSharedNodes(t *testing.T) {
 	shared := nodeOfData(&Data{Kind: valueimpl.MatchKind, Start: 5, End: 6})
-	first := nodeOfData(dataOf(Data{Kind: valueimpl.ListKind, Start: 5, End: 6}.WithElems([]*sxirvalue.Node{shared})))
-	second := nodeOfData(dataOf(Data{Kind: valueimpl.ListKind, Start: 5, End: 6}.WithElems([]*sxirvalue.Node{shared})))
+	first := nodeOfData(dataOf(Data{Kind: valueimpl.ListKind, Start: 5, End: 6}.WithElems([]*valueimpl.Node{shared})))
+	second := nodeOfData(dataOf(Data{Kind: valueimpl.ListKind, Start: 5, End: 6}.WithElems([]*valueimpl.Node{shared})))
 	// Two insertions before the values: the first adds two positions, the second removes them.
 	log := []documentEdit{{start: 0, end: 0, delta: 2, shift: 2, pend: 0}, {start: 0, end: 2, delta: -2, shift: -2, pend: 2}}
 	a := &memoEntry{node: first, shift: 2, shifted: true}
@@ -438,13 +438,13 @@ func TestDocumentMoveGenerationsRestartWithTheLog(t *testing.T) {
 // whose node holds a host value alike, a node that the value holds twice once, and the entry's
 // generation with it.
 func TestDocumentMoveMovesEveryValue(t *testing.T) {
-	leaf := func(box any) *sxirvalue.Node {
+	leaf := func(box any) *valueimpl.Node {
 		return nodeOfData(&Data{Kind: valueimpl.MatchKind, Start: 1, End: 2, Box: box})
 	}
 	// A root of three children, two distinct leaves of which one is held twice, and a field.
-	build := func(box any) (root, a *sxirvalue.Node) {
+	build := func(box any) (root, a *valueimpl.Node) {
 		a, b := leaf(nil), leaf(box)
-		return nodeOfData(dataOf(Data{Kind: valueimpl.ListKind, Start: 1, End: 2, Fields: valueimpl.Fields{{Name: "x", Value: "v"}}}.WithElems([]*sxirvalue.Node{a, b, a}))), a
+		return nodeOfData(dataOf(Data{Kind: valueimpl.ListKind, Start: 1, End: 2, Fields: valueimpl.Fields{{Name: "x", Value: "v"}}}.WithElems([]*valueimpl.Node{a, b, a}))), a
 	}
 	for _, c := range []struct {
 		name string
@@ -463,7 +463,7 @@ func TestDocumentMoveMovesEveryValue(t *testing.T) {
 			if e.shift != 0 || e.shifted || e.ngen != 1 || e.node != root {
 				t.Fatalf("entry shift %d, shifted %v, generation %d", e.shift, e.shifted, e.ngen)
 			}
-			for i, n := range []*sxirvalue.Node{root, a, D(root).Elem(1)} {
+			for i, n := range []*valueimpl.Node{root, a, D(root).Elem(1)} {
 				if D(n).Start != 2 || D(n).End != 3 || D(n).Mark != 1 {
 					t.Fatalf("node %d at [%d,%d) of generation %d, want [2,3) of 1", i, D(n).Start, D(n).End, D(n).Mark)
 				}
@@ -477,20 +477,20 @@ func TestDocumentMoveMovesEveryValue(t *testing.T) {
 // result of the parse before the edit holds the same nodes.
 func TestDocumentMoveKeepsSharedNodesShared(t *testing.T) {
 	item := &Rule{Id: 1, Name: "item", Memo: true, DocMemo: true, Seen: -1}
-	item.Body = func(p *Parser, _ int) (*sxirvalue.Node, bool) {
+	item.Body = func(p *Parser, _ int) (*valueimpl.Node, bool) {
 		return p.MatchLiteral([]rune("a"), "a", IdAny, true)
 	}
 	pair := &Rule{Id: 2, Name: "pair", Memo: true, DocMemo: true, Seen: -1}
-	pair.Body = func(p *Parser, _ int) (*sxirvalue.Node, bool) {
+	pair.Body = func(p *Parser, _ int) (*valueimpl.Node, bool) {
 		start := p.Pos
 		v, ok := p.Call(item, 0)
 		if !ok {
 			return nil, false
 		}
-		return p.buildNode(Data{Kind: valueimpl.ListKind, Start: int32(start), End: int32(p.Pos), Fields: valueimpl.Fields{{Name: "x", Value: v}}}.WithElems([]*sxirvalue.Node{v})), true
+		return p.buildNode(Data{Kind: valueimpl.ListKind, Start: int32(start), End: int32(p.Pos), Fields: valueimpl.Fields{{Name: "x", Value: v}}}.WithElems([]*valueimpl.Node{v})), true
 	}
 	main := &Rule{Id: 0, Name: "main", Memo: true, DocMemo: true, Seen: -1}
-	main.Body = func(p *Parser, _ int) (*sxirvalue.Node, bool) {
+	main.Body = func(p *Parser, _ int) (*valueimpl.Node, bool) {
 		start := p.Pos
 		for {
 			if _, ok := p.MatchLiteral([]rune("b"), "b", IdAny, true); !ok {
@@ -501,7 +501,7 @@ func TestDocumentMoveKeepsSharedNodesShared(t *testing.T) {
 		if !ok || !p.AtEnd() {
 			return nil, false
 		}
-		return p.buildNode(Data{Kind: valueimpl.ListKind, Start: int32(start), End: int32(p.Pos)}.WithElems([]*sxirvalue.Node{v})), true
+		return p.buildNode(Data{Kind: valueimpl.ListKind, Start: int32(start), End: int32(p.Pos)}.WithElems([]*valueimpl.Node{v})), true
 	}
 	d := testDocumentState(main, "ba", sxirinput.CodePoints)
 	o := parseOptions{unit: sxirinput.CodePoints, maxDepth: defaultMaxDepth}
@@ -516,9 +516,9 @@ func TestDocumentMoveKeepsSharedNodesShared(t *testing.T) {
 	if err != nil || d.stats.Reused == 0 {
 		t.Fatalf("the pair is not reused: err %v, stats %+v", err, d.stats)
 	}
-	pairOf := func(root *sxirvalue.Node) (*sxirvalue.Node, *sxirvalue.Node, *sxirvalue.Node) {
+	pairOf := func(root *valueimpl.Node) (*valueimpl.Node, *valueimpl.Node, *valueimpl.Node) {
 		pr := D(root).Elem(0)
-		return pr, D(pr).Elem(0), D(pr).Fields[0].Value.(*sxirvalue.Node)
+		return pr, D(pr).Elem(0), D(pr).Fields[0].Value.(*valueimpl.Node)
 	}
 	pr, child, field := pairOf(second)
 	if child != field {
@@ -538,11 +538,11 @@ func TestDocumentMoveKeepsSharedNodesShared(t *testing.T) {
 // values to the next parse, empty and holding no value, and that ResetHistory drops it.
 func TestDocumentKeepsTheChildStack(t *testing.T) {
 	item := &Rule{Id: 1, Name: "item", Memo: true, DocMemo: true, Seen: -1}
-	item.Body = func(p *Parser, _ int) (*sxirvalue.Node, bool) {
+	item.Body = func(p *Parser, _ int) (*valueimpl.Node, bool) {
 		return p.MatchLiteral([]rune("a"), "a", IdAny, true)
 	}
 	main := &Rule{Id: 0, Name: "main", Memo: true, DocMemo: true, Seen: -1}
-	main.Body = func(p *Parser, _ int) (*sxirvalue.Node, bool) {
+	main.Body = func(p *Parser, _ int) (*valueimpl.Node, bool) {
 		start, base := p.Pos, len(p.KidStack)
 		for {
 			v, ok := p.Call(item, 0)
@@ -595,7 +595,7 @@ func TestDocumentLimitAfterMovesThenEditsEqualsFresh(t *testing.T) {
 		main, item := documentTestRules()
 		for _, r := range []*Rule{main, item} {
 			body := r.Body
-			r.Body = func(p *Parser, min int) (*sxirvalue.Node, bool) {
+			r.Body = func(p *Parser, min int) (*valueimpl.Node, bool) {
 				p.unitsSized(1)
 				return body(p, min)
 			}
@@ -673,8 +673,8 @@ func TestDocumentLimitAfterMovesThenEditsEqualsFresh(t *testing.T) {
 // each at its own positions, and the node itself stays as it was.
 func TestDocumentMoveCopiesEmptyNodesPerMove(t *testing.T) {
 	empty := nodeOfData(&Data{Kind: valueimpl.MatchKind, Start: 3, End: 3})
-	a := nodeOfData(dataOf(Data{Kind: valueimpl.ListKind, Start: 3, End: 3}.WithElems([]*sxirvalue.Node{empty})))
-	b := nodeOfData(dataOf(Data{Kind: valueimpl.ListKind, Start: 3, End: 3}.WithElems([]*sxirvalue.Node{empty})))
+	a := nodeOfData(dataOf(Data{Kind: valueimpl.ListKind, Start: 3, End: 3}.WithElems([]*valueimpl.Node{empty})))
+	b := nodeOfData(dataOf(Data{Kind: valueimpl.ListKind, Start: 3, End: 3}.WithElems([]*valueimpl.Node{empty})))
 	p := &Parser{Document: &documentState{}, edits: []documentEdit{{start: 0, end: 0, delta: 2, shift: 2, pend: 0}}, gen: 1}
 	ea := &memoEntry{node: a, shift: 1, shifted: true}
 	eb := &memoEntry{node: b, shift: 2, shifted: true}
@@ -725,11 +725,11 @@ func TestDocumentCountsTheTrueSizes(t *testing.T) {
 	var during []string
 	parses := 0
 	item := &Rule{Id: 1, Name: "item", Memo: true, DocMemo: true, Seen: -1}
-	item.Body = func(p *Parser, _ int) (*sxirvalue.Node, bool) {
+	item.Body = func(p *Parser, _ int) (*valueimpl.Node, bool) {
 		return p.MatchLiteral([]rune("a"), "a", IdAny, true)
 	}
 	main := &Rule{Id: 0, Name: "main", Memo: true, DocMemo: true, Seen: -1}
-	main.Body = func(p *Parser, _ int) (*sxirvalue.Node, bool) {
+	main.Body = func(p *Parser, _ int) (*valueimpl.Node, bool) {
 		if d := p.Document; d.kids != nil || d.retainedBytes() != d.memo.chargedBytes()+d.historyBytes() {
 			during = append(during, fmt.Sprintf("parse %d: the Document counts a stack of capacity %d", parses, cap(d.kids)))
 		}
@@ -765,7 +765,7 @@ func TestDocumentCountsTheTrueSizes(t *testing.T) {
 		if counted := uint64(m.used) * 256 * memoEntryBytes; m.used == 0 || counted != entries {
 			t.Fatalf("parse %d: %d entry chunks count %d bytes, their size is %d", i, m.used, counted, entries)
 		}
-		if want := uint64(cap(d.kids)) * uint64(unsafe.Sizeof((*sxirvalue.Node)(nil))); d.kidsBytes() != want || want == 0 {
+		if want := uint64(cap(d.kids)) * uint64(unsafe.Sizeof((*valueimpl.Node)(nil))); d.kidsBytes() != want || want == 0 {
 			t.Fatalf("parse %d: the kept stack counts %d bytes, its size is %d", i, d.kidsBytes(), want)
 		}
 		if err := d.edit(0, 0, "a"); err != nil {
@@ -790,14 +790,14 @@ func TestDocumentMoveNodesHoldTheGenerationOfTheirPositions(t *testing.T) {
 	}
 	rules := func() *Rule {
 		item := &Rule{Id: 2, Name: "item", Memo: true, DocMemo: true, Seen: -1}
-		item.Body = func(p *Parser, _ int) (*sxirvalue.Node, bool) { return p.MatchLiteral([]rune("a"), "a", IdAny, true) }
+		item.Body = func(p *Parser, _ int) (*valueimpl.Node, bool) { return p.MatchLiteral([]rune("a"), "a", IdAny, true) }
 		group := &Rule{Id: 1, Name: "group", Memo: true, DocMemo: true, Seen: -1}
-		group.Body = func(p *Parser, _ int) (*sxirvalue.Node, bool) {
+		group.Body = func(p *Parser, _ int) (*valueimpl.Node, bool) {
 			start := p.Pos
 			if !lit(p, "(") {
 				return nil, false
 			}
-			var items []*sxirvalue.Node
+			var items []*valueimpl.Node
 			for {
 				v, ok := p.Call(item, 0)
 				if !ok {
@@ -811,8 +811,8 @@ func TestDocumentMoveNodesHoldTheGenerationOfTheirPositions(t *testing.T) {
 			return p.buildNode(Data{Kind: valueimpl.ListKind, Start: int32(start), End: int32(p.Pos)}.WithElems(items)), true
 		}
 		main := &Rule{Id: 0, Name: "main", Memo: true, DocMemo: true, Seen: -1}
-		main.Body = func(p *Parser, _ int) (*sxirvalue.Node, bool) {
-			var groups []*sxirvalue.Node
+		main.Body = func(p *Parser, _ int) (*valueimpl.Node, bool) {
+			var groups []*valueimpl.Node
 			for {
 				v, ok := p.Call(group, 0)
 				if !ok {
@@ -858,9 +858,9 @@ func TestDocumentMoveNodesHoldTheGenerationOfTheirPositions(t *testing.T) {
 			t.Fatalf("parse of %q: %s, a fresh Document %s", text, got, want)
 		}
 		gen := uint32(len(d.edits))
-		seen := map[*sxirvalue.Node]bool{}
-		var check func(n *sxirvalue.Node)
-		check = func(n *sxirvalue.Node) {
+		seen := map[*valueimpl.Node]bool{}
+		var check func(n *valueimpl.Node)
+		check = func(n *valueimpl.Node) {
 			if n == nil || seen[n] {
 				return
 			}

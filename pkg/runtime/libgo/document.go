@@ -90,16 +90,17 @@ func (d *Document) Edit(start, end int, text string) error {
 
 // Parse parses the current text, applying invocation options after the
 // Document's construction defaults. An invocation cannot change its unit.
-func (d *Document) Parse(opts ...sxirruntime.ParseOption) (*sxirvalue.Node, error) {
+func (d *Document) Parse(opts ...sxirruntime.ParseOption) (sxirvalue.Node, error) {
 	if err := d.BeginParse(); err != nil {
-		return nil, err
+		return sxirvalue.Node{}, err
 	}
 	defer d.EndParse()
 	o, err := d.ResolveParseOptions(opts)
 	if err != nil {
-		return nil, err
+		return sxirvalue.Node{}, err
 	}
-	return d.State.parse(o)
+	n, err := d.State.parse(o)
+	return sxirvalue.NodeOf(n), err
 }
 
 func (d *Document) ResolveParseOptions(opts []sxirruntime.ParseOption) (parseOptions, error) {
@@ -155,7 +156,7 @@ func (d *documentState) retainedBytes() uint64 {
 // kidsBytes returns the bytes of the kept stack of repetition values. A Node parse holds the stack
 // and counts it itself (heldBytes), so its control starts at historyBytes without it.
 func (d *documentState) kidsBytes() uint64 {
-	return uint64(cap(d.kids)) * uint64(unsafe.Sizeof((*sxirvalue.Node)(nil)))
+	return uint64(cap(d.kids)) * uint64(unsafe.Sizeof((*valueimpl.Node)(nil)))
 }
 
 // historyBytes returns what the Document keeps beside the memo table of Node parses: the run
@@ -425,7 +426,7 @@ func (p *Parser) documentMove(e *memoEntry) bool {
 
 // moveValue moves the nodes of the value v of an element of a run, recorded in the generation base,
 // by shift, as documentMove moves the value of a memo entry, and returns it or its copy.
-func (p *Parser) moveValue(v *sxirvalue.Node, shift int, base uint32) *sxirvalue.Node {
+func (p *Parser) moveValue(v *valueimpl.Node, shift int, base uint32) *valueimpl.Node {
 	if v == nil {
 		return nil
 	}
@@ -453,7 +454,7 @@ func (p *Parser) endMove() {
 // the generation of n (Data.Mark). The nodes of a value move together. Those that were current when
 // the value was last current (generation at most moveBase) move by the value's shift; others were
 // moved through another value since, and the edits after that are replayed once per generation.
-func (p *Parser) shiftOf(n *sxirvalue.Node) int {
+func (p *Parser) shiftOf(n *valueimpl.Node) int {
 	if D(n).Mark <= p.moveBase {
 		return p.baseShift
 	}
@@ -474,7 +475,7 @@ func (p *Parser) shiftOf(n *sxirvalue.Node) int {
 }
 
 // moveTree moves the non-empty node n by shift (shiftOf(n)), and its descendants, in place.
-func (p *Parser) moveTree(n *sxirvalue.Node, shift int) {
+func (p *Parser) moveTree(n *valueimpl.Node, shift int) {
 	gen := D(n).Mark
 	D(n).Start += int32(shift)
 	D(n).End += int32(shift)
@@ -489,7 +490,7 @@ func (p *Parser) moveTree(n *sxirvalue.Node, shift int) {
 		p.moveChunked(n, gen, shift)
 	}
 	for i := range D(n).Fields {
-		if c, ok := D(n).Fields[i].Value.(*sxirvalue.Node); ok && c != nil && D(c).Mark < p.gen {
+		if c, ok := D(n).Fields[i].Value.(*valueimpl.Node); ok && c != nil && D(c).Mark < p.gen {
 			D(n).Fields[i].Value = p.moveChild(c, gen, shift)
 		}
 	}
@@ -499,7 +500,7 @@ func (p *Parser) moveTree(n *sxirvalue.Node, shift int) {
 // chunked list shares its chunks with the lists of earlier parses, which keep them: an element
 // that moves as a copy takes a new path to it. It is a function of its own so that the loop over
 // the list's iterator, whose body captures gen and shift, keeps them out of the registers of moveTree.
-func (p *Parser) moveChunked(n *sxirvalue.Node, gen uint32, shift int) {
+func (p *Parser) moveChunked(n *valueimpl.Node, gen uint32, shift int) {
 	list := D(n).Chunked()
 	for i, c := range list.All() {
 		if c != nil && D(c).Mark < p.gen {
@@ -513,7 +514,7 @@ func (p *Parser) moveChunked(n *sxirvalue.Node, gen uint32, shift int) {
 
 // moveChild moves the descendant c of a node of generation gen that moved by shift, and returns it
 // or its copy.
-func (p *Parser) moveChild(c *sxirvalue.Node, gen uint32, shift int) *sxirvalue.Node {
+func (p *Parser) moveChild(c *valueimpl.Node, gen uint32, shift int) *valueimpl.Node {
 	if d := D(c); d.Start != d.End {
 		if d.Mark != gen {
 			shift = p.shiftOf(c)
@@ -539,7 +540,7 @@ func (p *Parser) moveChild(c *sxirvalue.Node, gen uint32, shift int) *sxirvalue.
 // moveEmpty returns a copy of the empty node n moved by shift. Its descendants move with it: empty
 // ones are copied the same way, and non-empty ones (captured in a lookahead) are moved in place.
 // Copies made in the same move are shared.
-func (p *Parser) moveEmpty(n *sxirvalue.Node, shift int) *sxirvalue.Node {
+func (p *Parser) moveEmpty(n *valueimpl.Node, shift int) *valueimpl.Node {
 	if c, ok := p.moved[n]; ok {
 		return c
 	}
@@ -549,7 +550,7 @@ func (p *Parser) moveEmpty(n *sxirvalue.Node, shift int) *sxirvalue.Node {
 	D(c).Start += int32(shift)
 	D(c).End += int32(shift)
 	if p.moved == nil {
-		p.moved = map[*sxirvalue.Node]*sxirvalue.Node{}
+		p.moved = map[*valueimpl.Node]*valueimpl.Node{}
 	}
 	p.moved[n] = c
 	// A flat list is walked by index: ranging over All would allocate its closure and the loop body
@@ -572,7 +573,7 @@ func (p *Parser) moveEmpty(n *sxirvalue.Node, shift int) *sxirvalue.Node {
 	if D(n).Fields != nil {
 		D(c).Fields = p.fields(len(D(n).Fields))
 		for _, f := range D(n).Fields {
-			if k, ok := f.Value.(*sxirvalue.Node); ok {
+			if k, ok := f.Value.(*valueimpl.Node); ok {
 				f.Value = p.moveDescendant(k, D(n).Mark, shift)
 			}
 			D(c).Fields = append(D(c).Fields, f)
@@ -582,7 +583,7 @@ func (p *Parser) moveEmpty(n *sxirvalue.Node, shift int) *sxirvalue.Node {
 }
 
 // moveDescendant moves the descendant c of an empty node of generation gen that moved by shift.
-func (p *Parser) moveDescendant(c *sxirvalue.Node, gen uint32, shift int) *sxirvalue.Node {
+func (p *Parser) moveDescendant(c *valueimpl.Node, gen uint32, shift int) *valueimpl.Node {
 	switch {
 	case c == nil:
 		return nil
@@ -627,15 +628,15 @@ func documentByteBoundary(text string, pos int) error {
 // parse retains completed memo entries after ordinary syntax failures. A
 // panic or budget interruption discards all entries because they may depend on
 // unfinished left-recursion growth or partially evaluated actions.
-func (d *documentState) parse(o parseOptions) (*sxirvalue.Node, error) {
-	return DocumentParseConverted(d, o, func(n *sxirvalue.Node, _ *BudgetControl, _ error) *sxirvalue.Node { return n })
+func (d *documentState) parse(o parseOptions) (*valueimpl.Node, error) {
+	return DocumentParseConverted(d, o, func(n *valueimpl.Node, _ *BudgetControl, _ error) *valueimpl.Node { return n })
 }
 
 // DocumentParseConverted keeps Node parsing and final typed conversion inside
 // the same limit-controlled invocation and memo cleanup boundary.
 //
 // DocumentParseConverted is for generated parsers; not a stable API.
-func DocumentParseConverted[T any](d *documentState, o parseOptions, convert func(*sxirvalue.Node, *BudgetControl, error) T) (res T, err error) {
+func DocumentParseConverted[T any](d *documentState, o parseOptions, convert func(*valueimpl.Node, *BudgetControl, error) T) (res T, err error) {
 	defer recoverParse(&res, &err)
 	if o.unit != d.unit {
 		return res, fmt.Errorf("document parse cannot change unit")
@@ -705,7 +706,7 @@ func DocumentParseConverted[T any](d *documentState, o parseOptions, convert fun
 	if p.units.memo != nil {
 		p.reportMemo(p.memoLines())
 	}
-	var n *sxirvalue.Node
+	var n *valueimpl.Node
 	if ok && p.Pos == p.n {
 		n = v
 		if len(p.Recovered) > 0 {

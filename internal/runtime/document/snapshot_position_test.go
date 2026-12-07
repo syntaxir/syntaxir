@@ -14,6 +14,7 @@ import (
 	"syntaxir.dev/sxir/internal/runtime/nodes"
 	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/pkg/runtime/value"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 func TestSnapshotPositionOverlaysAcrossEdits(t *testing.T) {
@@ -32,7 +33,7 @@ rule item = x:[a-z] => Item{At: $x.Start, Text: text($x)}`,
 				t.Fatal(err)
 			}
 			var versions []*Snapshot
-			var expected []*value.Node
+			var expected []value.Node
 			for _, edit := range []struct {
 				start, end int
 				text       string
@@ -71,23 +72,24 @@ rule item = x:[a-z] => Item{At: $x.Start, Text: text($x)}`,
 	}
 }
 
-func equalSnapshotNodePositions(got document.SnapshotNode, want *value.Node) bool {
-	if !got.Valid() || want == nil {
-		return got.Valid() == (want != nil)
+func equalSnapshotNodePositions(got document.SnapshotNode, want value.Node) bool {
+	if !got.Valid() || !want.IsValid() {
+		return got.Valid() == want.IsValid()
 	}
-	if got.Start() != int32(want.Start()) || got.End() != int32(want.End()) || got.Type() != want.Type() || got.Rule() != want.Rule() || got.ChildCount() != nodes.D(want).Len() {
+	w := nodes.Stored(want)
+	if got.Start() != int32(want.Start()) || got.End() != int32(want.End()) || got.Type() != want.Type() || got.Rule() != want.Rule() || got.ChildCount() != nodes.D(w).Len() {
 		return false
 	}
-	for i, child := range nodes.D(want).All() {
-		if !equalSnapshotNodePositions(got.Child(i), child) {
+	for i, child := range nodes.D(w).All() {
+		if !equalSnapshotNodePositions(got.Child(i), value.NodeOf(child)) {
 			return false
 		}
 	}
-	for _, field := range nodes.D(want).Fields {
-		if child, ok := field.Value.(*value.Node); ok {
+	for _, field := range nodes.D(w).Fields {
+		if child, ok := field.Value.(*valueimpl.Node); ok {
 			v, exists := got.Field(field.Name)
 			handle, valid := v.(document.SnapshotNode)
-			if !exists || !valid || !equalSnapshotNodePositions(handle, child) {
+			if !exists || !valid || !equalSnapshotNodePositions(handle, value.NodeOf(child)) {
 				return false
 			}
 		}

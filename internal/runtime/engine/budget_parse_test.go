@@ -24,7 +24,7 @@ func TestBudgetParsePreCancelledAndValidation(t *testing.T) {
 		calls := 0
 		opts := ParseOptions{Backend: b, Context: ctx, Trace: func(TraceEvent) { calls++ }}
 		n, err := prog.ParseWith("main", "ok", opts)
-		if n != nil || !errors.Is(err, context.Canceled) || calls != 0 {
+		if n.IsValid() || !errors.Is(err, context.Canceled) || calls != 0 {
 			t.Fatalf("%v: node=%v err=%v calls=%d", b, n, err, calls)
 		}
 		_, err = prog.ParseWith("undefined", "ok", opts)
@@ -41,11 +41,11 @@ func TestBudgetParseBudgetAndPoolRetry(t *testing.T) {
 		for _, u := range []sxirinput.PositionUnit{sxirinput.Bytes, sxirinput.CodePoints} {
 			for _, lim := range []runtime.Limits{{Compute: 1}, {Compute: 1}} {
 				n, err := prog.ParseWith("main", strings.Repeat("a", 10000), ParseOptions{Backend: b, Unit: u, Limits: lim})
-				if n != nil || !errors.Is(err, runtime.ErrLimit) {
+				if n.IsValid() || !errors.Is(err, runtime.ErrLimit) {
 					t.Fatalf("%v/%v/%v: node=%v err=%v", b, u, lim, n, err)
 				}
 				n, err = prog.ParseWith("main", "abc", ParseOptions{Backend: b, Unit: u})
-				if n == nil || err != nil {
+				if !n.IsValid() || err != nil {
 					t.Fatalf("%v/%v retry: node=%v err=%v", b, u, n, err)
 				}
 			}
@@ -60,7 +60,7 @@ func TestBudgetParseCancelledFromTraceAndPanicCleanup(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 		var observed *state.Parser
 		n, err := prog.ParseWith("main", "abc", ParseOptions{Backend: b, Context: ctx, Trace: func(e TraceEvent) { observed = state.TraceParser(e); cancel() }})
-		if n != nil || !errors.Is(err, context.Canceled) || observed == nil || observed.Scratch != nil || observed.Control != nil {
+		if n.IsValid() || !errors.Is(err, context.Canceled) || observed == nil || observed.Scratch != nil || observed.Control != nil {
 			t.Fatalf("%v: cancellation/cleanup node=%v err=%v parser=%v", b, n, err, observed)
 		}
 		token := &struct{ label string }{"caller panic"}
@@ -90,7 +90,7 @@ func TestBudgetParseLongLiteralAndScanner(t *testing.T) {
 				}
 			}})
 			cancel()
-			if n != nil || !errors.Is(err, context.Canceled) || calls == 0 {
+			if n.IsValid() || !errors.Is(err, context.Canceled) || calls == 0 {
 				t.Fatalf("%v scanner: node=%v err=%v calls=%d", b, n, err, calls)
 			}
 		}
@@ -104,7 +104,7 @@ func TestBudgetParseRecognitionAndStatefulAdmission(t *testing.T) {
 	cancel()
 	for _, b := range []Backend{Closure, Bytecode, BytecodeIterative} {
 		n, err := prog.ParseWith("main", "abc", ParseOptions{Backend: b, Recognize: true, Context: ctx})
-		if n != nil || !errors.Is(err, context.Canceled) {
+		if n.IsValid() || !errors.Is(err, context.Canceled) {
 			t.Fatalf("%v recognition: node=%v err=%v", b, n, err)
 		}
 	}
@@ -127,7 +127,7 @@ func TestBudgetParseFinalPublicationAndRecovery(t *testing.T) {
 				cancel()
 			}
 		}})
-		if n != nil || !errors.Is(err, context.Canceled) {
+		if n.IsValid() || !errors.Is(err, context.Canceled) {
 			t.Fatalf("%v publish: node=%v err=%v", b, n, err)
 		}
 	}
@@ -137,7 +137,7 @@ rule item = ("a" ";") #recover(skip=[^;]* ";")`)
 	// Each item recovers, so the parse counts far more than the limit; the recovery must not absorb
 	// the interruption.
 	n, err := recovery.ParseWith("main", strings.Repeat("x;", 1000), ParseOptions{Limits: runtime.Limits{Compute: 5}})
-	if n != nil || !errors.Is(err, runtime.ErrLimit) {
+	if n.IsValid() || !errors.Is(err, runtime.ErrLimit) {
 		t.Fatalf("recovery swallowed interruption: node=%v err=%v", n, err)
 	}
 }
@@ -156,7 +156,7 @@ func TestBudgetParseTraceAccessorInterruption(t *testing.T) {
 			}
 			e.LineCol(1)
 		}})
-		if n != nil || !errors.Is(err, runtime.ErrLimit) || observed == nil || observed.Scratch != nil {
+		if n.IsValid() || !errors.Is(err, runtime.ErrLimit) || observed == nil || observed.Scratch != nil {
 			t.Fatalf("%v accessor interruption: node=%v err=%v parser=%v", b, n, err, observed)
 		}
 	}
@@ -178,11 +178,11 @@ rule expr = expr "+" "a" / "a"`)
 				}
 			}
 		}})
-		if n != nil || !errors.Is(err, context.Canceled) {
+		if n.IsValid() || !errors.Is(err, context.Canceled) {
 			t.Fatalf("%v LR: node=%v err=%v", b, n, err)
 		}
 		n, err = prog.ParseWith("main", "a+a+a+a", ParseOptions{Backend: b, Limits: runtime.Limits{Compute: 10000}})
-		if n == nil || err != nil {
+		if !n.IsValid() || err != nil {
 			t.Fatalf("%v LR retry: node=%v err=%v", b, n, err)
 		}
 		nested := false
@@ -196,7 +196,7 @@ rule expr = expr "+" "a" / "a"`)
 				t.Errorf("%v inner: %v", b, inner)
 			}
 		}})
-		if n == nil || err != nil {
+		if !n.IsValid() || err != nil {
 			t.Fatalf("%v independent outer: node=%v err=%v", b, n, err)
 		}
 	}

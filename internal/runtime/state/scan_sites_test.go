@@ -246,10 +246,10 @@ func scanSitesInStreams(t *testing.T, prog *engine.Program, b engine.Backend) {
 		o := engine.ParseOptions{Backend: b, Expectations: true, Tune: state.Tuning{ScanHot: 2, Stats: stats}}
 		off := o
 		off.Tune.SkipOff = true
-		werr := prog.ParseStreamWith("main", strings.NewReader(text), func(n *value.Node) error { want = append(want, skipDump(t, n, nil)); return nil }, off)
+		werr := prog.ParseStreamWith("main", strings.NewReader(text), func(n value.Node) error { want = append(want, skipDump(t, n, nil)); return nil }, off)
 		for _, mk := range []func(io.Reader) io.Reader{iotest.OneByteReader, iotest.HalfReader, iotest.DataErrReader} {
 			var got []string
-			err := prog.ParseStreamWith("main", mk(strings.NewReader(text)), func(n *value.Node) error { got = append(got, skipDump(t, n, nil)); return nil }, o)
+			err := prog.ParseStreamWith("main", mk(strings.NewReader(text)), func(n value.Node) error { got = append(got, skipDump(t, n, nil)); return nil }, o)
 			if (err == nil) != (werr == nil) || strings.Join(got, "|") != strings.Join(want, "|") {
 				t.Fatalf("%s: text %q: got %v (%v), want %v (%v)", b, text, got, err, want, werr)
 			}

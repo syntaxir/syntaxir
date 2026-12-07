@@ -5,7 +5,6 @@ import (
 	"slices"
 	"testing"
 
-	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
 	"syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
@@ -13,14 +12,14 @@ import (
 // a field and no elements (a leaf shortcut that ignored its fields would not move the node of the
 // field), and an empty node.
 type movedList struct {
-	root, earlier *sxirvalue.Node   // earlier holds the list of the root before the move
-	elems         []*sxirvalue.Node // the elements at the start
-	fieldNodes    map[int]*sxirvalue.Node
-	tree          *valueimpl.Chunked[sxirvalue.Node]
+	root, earlier *valueimpl.Node   // earlier holds the list of the root before the move
+	elems         []*valueimpl.Node // the elements at the start
+	fieldNodes    map[int]*valueimpl.Node
+	tree          *valueimpl.Chunked[valueimpl.Node]
 }
 
 func newMovedList(n int, chunked, emptyRoot bool) *movedList {
-	m := &movedList{fieldNodes: map[int]*sxirvalue.Node{}}
+	m := &movedList{fieldNodes: map[int]*valueimpl.Node{}}
 	for i := range n {
 		pos := int32(1 + i)
 		switch i % 3 {
@@ -34,7 +33,7 @@ func newMovedList(n int, chunked, emptyRoot bool) *movedList {
 			m.elems = append(m.elems, nodeOfData(&Data{Kind: valueimpl.MatchKind, Start: pos, End: pos}))
 		}
 	}
-	list := func() *sxirvalue.Node {
+	list := func() *valueimpl.Node {
 		d := &Data{Kind: valueimpl.ListKind, Start: 1, End: int32(n + 1)}
 		if emptyRoot {
 			d.End = 1
@@ -122,7 +121,7 @@ func TestDocumentMoveChunkedList(t *testing.T) {
 func TestDocumentMoveLeafWithFields(t *testing.T) {
 	f := nodeOfData(&Data{Kind: valueimpl.MatchKind, Start: 1, End: 2, Terminal: true})
 	g := nodeOfData(&Data{Kind: valueimpl.SeqKind, Start: 1, End: 2, Fields: valueimpl.Fields{{Name: "f", Value: f}}})
-	root := nodeOfData(dataOf(Data{Kind: valueimpl.ListKind, Start: 1, End: 2}.WithElems([]*sxirvalue.Node{g})))
+	root := nodeOfData(dataOf(Data{Kind: valueimpl.ListKind, Start: 1, End: 2}.WithElems([]*valueimpl.Node{g})))
 	p := &Parser{Document: &documentState{}, edits: []documentEdit{{start: 0, end: 0, delta: 1}}, gen: 1}
 	p.documentMove(&memoEntry{node: root, shift: 1, shifted: true})
 	if D(g).Start != 2 || D(f).Start != 2 || D(f).End != 3 || D(f).Mark != 1 {
@@ -134,8 +133,8 @@ func TestDocumentMoveLeafWithFields(t *testing.T) {
 // move reaches its elements, which a leaf shortcut that ignored them would leave in place.
 func TestDocumentMoveNodeWithElements(t *testing.T) {
 	leaf := nodeOfData(&Data{Kind: valueimpl.MatchKind, Start: 1, End: 2, Terminal: true})
-	g := nodeOfData(dataOf(Data{Kind: valueimpl.ListKind, Start: 1, End: 2}.WithElems([]*sxirvalue.Node{leaf})))
-	root := nodeOfData(dataOf(Data{Kind: valueimpl.ListKind, Start: 1, End: 2}.WithElems([]*sxirvalue.Node{g})))
+	g := nodeOfData(dataOf(Data{Kind: valueimpl.ListKind, Start: 1, End: 2}.WithElems([]*valueimpl.Node{leaf})))
+	root := nodeOfData(dataOf(Data{Kind: valueimpl.ListKind, Start: 1, End: 2}.WithElems([]*valueimpl.Node{g})))
 	p := &Parser{Document: &documentState{}, edits: []documentEdit{{start: 0, end: 0, delta: 1}}, gen: 1}
 	p.documentMove(&memoEntry{node: root, shift: 1, shifted: true})
 	if D(g).Start != 2 || D(leaf).Start != 2 || D(leaf).End != 3 || D(leaf).Mark != 1 {

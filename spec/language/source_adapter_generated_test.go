@@ -53,7 +53,7 @@ func TestGeneratedSourceParserMatchesEngine(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return func(input string, bytes, recognize bool, missing int, units *uint64) (*value.Node, error) {
+		return func(input string, bytes, recognize bool, missing int, units *uint64) (value.Node, error) {
 			unit := sxirinput.CodePoints
 			if bytes {
 				unit = sxirinput.Bytes

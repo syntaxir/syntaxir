@@ -53,14 +53,15 @@ type Edge struct {
 	Index int
 }
 
-// Capture borrows Value and Parent from the graph. Path identifies the edges from the root:
+// Capture borrows Value and Parent from the graph. Value is a value.Node for a node, a struct, a
+// tuple, a list or an error value, the Go value of an int, a string or a bool, or nil. Path identifies the edges from the root:
 // "element" (Index) into a tuple, a list or a node's value, "field" (Name) into a struct or
 // error, "capture" (Name) to a node's capture that is not an element, and "value" from a node to
 // its value. Shared occurrences remain distinct.
 type Capture struct {
 	Name, Category string
 	Value          any
-	Parent         *value.Node
+	Parent         value.Node
 	Path           []Edge
 }
 
@@ -265,7 +266,7 @@ func (b *budget) charge(n uint64) error {
 // therefore charges no input. Cancellation, compute limit exhaustion and cycles (ErrCycle)
 // return an error without partial results. A query with a rule constraint reports
 // ErrNoSourceInfo when the graph has nodes but none records a rule.
-func (q *Query) Matches(root *value.Node, opts ...Option) ([]Match, error) {
+func (q *Query) Matches(root value.Node, opts ...Option) ([]Match, error) {
 	if q == nil {
 		return nil, fmt.Errorf("nil structural query")
 	}
@@ -280,8 +281,8 @@ func (q *Query) Matches(root *value.Node, opts ...Option) ([]Match, error) {
 	results := []Match{}
 	sawNode, sawRule := false, false
 	err := visitGraph(root, b, func(v graphVisit) error {
-		n, ok := v.Value.(*value.Node)
-		if !ok || n == nil {
+		n, ok := v.Value.(value.Node)
+		if !ok {
 			return nil
 		}
 		if category, _ := valueCategory(n); category == "node" {
@@ -328,7 +329,6 @@ func (q *Query) match(v graphVisit, b *budget) ([]Capture, bool, error) {
 		task := tasks[len(tasks)-1]
 		tasks = tasks[:len(tasks)-1]
 		p, v := task.pattern, task.visit
-		v.Value = nodes.UnboxValue(v.Value)
 		category, err := valueCategory(v.Value)
 		if err != nil {
 			return nil, false, err
@@ -336,7 +336,7 @@ func (q *Query) match(v graphVisit, b *budget) ([]Capture, bool, error) {
 		if p.Category != "" && category != p.Category {
 			return nil, false, nil
 		}
-		n, _ := v.Value.(*value.Node)
+		n, _ := v.Value.(value.Node)
 		if p.Type != "" {
 			if p.Type == "error" {
 				if category != "error" {
@@ -353,15 +353,17 @@ func (q *Query) match(v graphVisit, b *budget) ([]Capture, bool, error) {
 			if category != "struct" && category != "error" {
 				return nil, false, nil
 			}
-			if err := b.charge(uint64(len(p.Fields) + len(nodes.D(n).Fields))); err != nil {
+			stored, dist := value.StoredOf(n)
+			if err := b.charge(uint64(len(p.Fields) + len(stored.D().Fields))); err != nil {
 				return nil, false, err
 			}
 			for i := len(p.Fields) - 1; i >= 0; i-- {
 				f := &p.Fields[i]
-				val, ok := nodes.D(n).Fields.Get(f.Name)
+				field, ok := stored.D().Fields.Get(f.Name)
 				if !ok {
 					return nil, false, nil
 				}
+				val := unboxStored(field, dist)
 				if err := b.charge(uint64(len(v.path) + 1)); err != nil {
 					return nil, false, err
 				}
@@ -378,7 +380,7 @@ func (q *Query) match(v graphVisit, b *budget) ([]Capture, bool, error) {
 			tasks = append(tasks, matchTask{p.Value, graphVisit{nodeValue(n), n, appendPath(v.path, Edge{Kind: "value"})}})
 		}
 		if len(p.Elements) > 0 {
-			if !hasElements(n) || nodes.D(n).Len() < len(p.Elements) {
+			if !hasElements(n) || n.Len() < len(p.Elements) {
 				return nil, false, nil
 			}
 			if err := b.charge(uint64(len(p.Elements))); err != nil {
@@ -390,7 +392,7 @@ func (q *Query) match(v graphVisit, b *budget) ([]Capture, bool, error) {
 				if err := b.charge(uint64(len(v.path) + 1)); err != nil {
 					return nil, false, err
 				}
-				tasks = append(tasks, matchTask{&p.Elements[i], graphVisit{nodes.D(n).Elem(i), n, appendPath(v.path, Edge{Kind: "element", Index: i})}})
+				tasks = append(tasks, matchTask{&p.Elements[i], graphVisit{unbox(n.Elem(i)), n, appendPath(v.path, Edge{Kind: "element", Index: i})}})
 			}
 		}
 		if p.Capture != "" {
@@ -404,12 +406,12 @@ func (q *Query) match(v graphVisit, b *budget) ([]Capture, bool, error) {
 }
 
 // hasElements reports whether n is a tuple or list, or a node whose value is one.
-func hasElements(n *value.Node) bool {
-	if n == nil {
+func hasElements(n value.Node) bool {
+	if !n.IsValid() {
 		return false
 	}
-	switch nodes.ShapeOf(n) {
-	case valueimpl.ShapeTuple, valueimpl.ShapeList, valueimpl.ShapeTupleValue, valueimpl.ShapeListValue:
+	switch n.Kind() {
+	case value.KindTuple, value.KindList, value.KindTupleValue, value.KindListValue:
 		return true
 	}
 	return false
@@ -417,18 +419,21 @@ func hasElements(n *value.Node) bool {
 
 // nodeValue returns the value of the node n: its text, or a tuple or list value sharing its
 // elements.
-func nodeValue(n *value.Node) any {
-	switch nodes.ShapeOf(n) {
-	case valueimpl.ShapeTuple:
-		d := nodes.Data{Kind: valueimpl.TupleValueKind, Start: nodes.D(n).Start, End: nodes.D(n).End}
-		d.InitElemsOf(nodes.D(n))
-		return nodes.Ptr(d)
-	case valueimpl.ShapeList:
-		d := nodes.Data{Kind: valueimpl.ListValueKind, Start: nodes.D(n).Start, End: nodes.D(n).End}
-		d.InitElemsOf(nodes.D(n))
-		return nodes.Ptr(d)
+func nodeValue(n value.Node) any {
+	stored, dist := value.StoredOf(n)
+	var kind *valueimpl.Kind
+	switch n.Kind() {
+	case value.KindTuple:
+		kind = valueimpl.TupleValueKind
+	case value.KindList:
+		kind = valueimpl.ListValueKind
+	default:
+		return n.Text()
 	}
-	return nodes.D(n).Text
+	// The value shares the stored elements, which it reaches at the node's distance.
+	d := nodes.Data{Kind: kind, Start: stored.D().Start, End: stored.D().End}
+	d.InitElemsOf(stored.D())
+	return value.NodeAt(nodes.Ptr(d), dist)
 }
 
 func appendPath(path []Edge, e Edge) []Edge {
@@ -443,20 +448,17 @@ func valueCategory(v any) (string, error) {
 	switch v := v.(type) {
 	case nil:
 		return "nil", nil
-	case *value.Node:
-		if v == nil {
-			return "nil", nil
-		}
-		switch nodes.ShapeOf(v) {
-		case valueimpl.ShapeString, valueimpl.ShapeTuple, valueimpl.ShapeList:
+	case value.Node:
+		switch v.Kind() {
+		case value.KindString, value.KindTuple, value.KindList:
 			return "node", nil
-		case valueimpl.ShapeError:
+		case value.KindError:
 			return "error", nil
-		case valueimpl.ShapeTupleValue:
+		case value.KindTupleValue:
 			return "tuple", nil
-		case valueimpl.ShapeListValue:
+		case value.KindListValue:
 			return "list", nil
-		case valueimpl.ShapeStruct:
+		case value.KindStruct:
 			return "struct", nil
 		}
 	case int:

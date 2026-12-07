@@ -6,7 +6,7 @@ import (
 	"unicode/utf8"
 
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
-	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // examinedEndCases are the cases of the tests of the examined end of terminals: the literal a call
@@ -49,11 +49,11 @@ func TestPrivateDocumentLiteralExaminedEnd(t *testing.T) {
 		for _, c := range examinedEndCases {
 			t.Run(fmt.Sprintf("unit %d %q in %q", unit, c.literal, c.input), func(t *testing.T) {
 				lit := &Rule{Id: 1, Name: "lit", Memo: true, DocMemo: true, Seen: -1}
-				lit.Body = func(p *Parser, _ int) (*sxirvalue.Node, bool) {
+				lit.Body = func(p *Parser, _ int) (*valueimpl.Node, bool) {
 					return p.MatchLiteral([]rune(c.literal), c.literal, IdAny, true)
 				}
 				main := &Rule{Id: 0, Name: "main", Memo: true, DocMemo: true, Seen: -1}
-				main.Body = func(p *Parser, _ int) (*sxirvalue.Node, bool) {
+				main.Body = func(p *Parser, _ int) (*valueimpl.Node, bool) {
 					for range c.skip {
 						_, size, _ := p.Peek()
 						p.Pos += size

@@ -5,7 +5,6 @@ package state
 import (
 	"encoding/binary"
 
-	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
 	"syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
@@ -792,7 +791,7 @@ func (p *Parser) canonicalSeed(pos, gp int, g growKey, e *ctxRes) (*ctxRes, uint
 // elemsEqual reports whether the elements of a and b, of equal lengths, are equal in order
 // (nodesEqual). It walks both lists with cursors, each in constant time per element whether the list
 // is flat or chunked, and without the coroutine switch of a pulled iterator.
-func (p *Parser) elemsEqual(a, b *valueimpl.Data[sxirvalue.Node], budget *int) bool {
+func (p *Parser) elemsEqual(a, b *valueimpl.Data[valueimpl.Node], budget *int) bool {
 	ca, cb := a.Cursor(), b.Cursor()
 	for {
 		x, ok := ca.Next()
@@ -812,7 +811,7 @@ func (p *Parser) elemsEqual(a, b *valueimpl.Data[sxirvalue.Node], budget *int) b
 // elements, whether flat or chunked, and fields; a box node equals only itself. Positions are those
 // of the current text: a parse moves the nodes of a reused result before it holds them, so a node's generation
 // (Data.Mark) is no part of its value. Nor is Fresh, which says who may modify a node.
-func (p *Parser) nodesEqual(a, b *sxirvalue.Node, budget *int) bool {
+func (p *Parser) nodesEqual(a, b *valueimpl.Node, budget *int) bool {
 	if a == b {
 		return true
 	}
@@ -849,8 +848,8 @@ func (p *Parser) nodesEqual(a, b *sxirvalue.Node, budget *int) bool {
 		if fa.Name != fb.Name {
 			return false
 		}
-		na, aok := fa.Value.(*sxirvalue.Node)
-		nb, bok := fb.Value.(*sxirvalue.Node)
+		na, aok := fa.Value.(*valueimpl.Node)
+		nb, bok := fb.Value.(*valueimpl.Node)
 		switch {
 		case aok && bok:
 			if !p.nodesEqual(na, nb, budget) {

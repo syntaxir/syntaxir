@@ -2,7 +2,6 @@ package state
 
 import (
 	"syntaxir.dev/sxir/internal/runtime/nodes"
-	"syntaxir.dev/sxir/pkg/runtime/value"
 	"syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
@@ -44,7 +43,7 @@ func (p *Parser) moveResult(e *MemoEntry) {
 		return
 	}
 	if p.Moved == nil {
-		p.Moved = map[*value.Node]*value.Node{}
+		p.Moved = map[*valueimpl.Node]*valueimpl.Node{}
 	}
 	if nodes.D(n).Start == nodes.D(n).End {
 		e.Node = p.MoveEmpty(n, p.baseShift)
@@ -58,7 +57,7 @@ func (p *Parser) moveResult(e *MemoEntry) {
 // since the generation of n (Data.Mark). The nodes of a result move together. Those that were current when the entry's
 // result was last current (gen at most moveBase) move by the entry's shift; others were moved through
 // another result since, and the edits after that are replayed once per generation (shifts).
-func (p *Parser) ShiftOf(n *value.Node) int {
+func (p *Parser) ShiftOf(n *valueimpl.Node) int {
 	if nodes.D(n).Mark <= p.moveBase {
 		return p.baseShift
 	}
@@ -80,7 +79,7 @@ func (p *Parser) ShiftOf(n *value.Node) int {
 }
 
 // MoveTree moves the non-empty node n by shift (ShiftOf(n)), and its descendants, in place.
-func (p *Parser) MoveTree(n *value.Node, shift int) {
+func (p *Parser) MoveTree(n *valueimpl.Node, shift int) {
 	p.Spend()
 	gen := nodes.D(n).Mark
 	nodes.D(n).Start += int32(shift)
@@ -98,7 +97,7 @@ func (p *Parser) MoveTree(n *value.Node, shift int) {
 	}
 	for i := range nodes.D(n).Fields {
 		p.Spend()
-		if c, ok := nodes.D(n).Fields[i].Value.(*value.Node); ok && c != nil && nodes.D(c).Mark < p.Gen {
+		if c, ok := nodes.D(n).Fields[i].Value.(*valueimpl.Node); ok && c != nil && nodes.D(c).Mark < p.Gen {
 			nodes.D(n).Fields[i].Value = p.moveChild(c, gen, shift)
 		}
 	}
@@ -108,7 +107,7 @@ func (p *Parser) MoveTree(n *value.Node, shift int) {
 // chunked list shares its chunks with the lists of earlier parses, which keep them: an element
 // that moves as a copy takes a new path to it. It is a function of its own so that the loop over
 // the list's iterator, whose body captures gen and shift, keeps them out of the registers of MoveTree.
-func (p *Parser) moveChunked(n *value.Node, gen uint32, shift int) {
+func (p *Parser) moveChunked(n *valueimpl.Node, gen uint32, shift int) {
 	list := nodes.D(n).Chunked()
 	for i, c := range list.All() {
 		p.Spend()
@@ -123,7 +122,7 @@ func (p *Parser) moveChunked(n *value.Node, gen uint32, shift int) {
 
 // moveChild moves the descendant c of a node of generation gen that moved by shift, and returns
 // it or its copy.
-func (p *Parser) moveChild(c *value.Node, gen uint32, shift int) *value.Node {
+func (p *Parser) moveChild(c *valueimpl.Node, gen uint32, shift int) *valueimpl.Node {
 	if d := nodes.D(c); d.Start != d.End {
 		if d.Mark != gen {
 			shift = p.ShiftOf(c)
@@ -150,7 +149,7 @@ func (p *Parser) moveChild(c *value.Node, gen uint32, shift int) *value.Node {
 // MoveEmpty returns a copy of the empty node n moved by shift. Its descendants move with it: empty
 // ones are copied the same way, and non-empty ones (captured in a lookahead) are moved in place.
 // Copies made in the same moveResult are shared.
-func (p *Parser) MoveEmpty(n *value.Node, shift int) *value.Node {
+func (p *Parser) MoveEmpty(n *valueimpl.Node, shift int) *valueimpl.Node {
 	p.Spend()
 	if c, ok := p.Moved[n]; ok {
 		return c
@@ -182,7 +181,7 @@ func (p *Parser) MoveEmpty(n *value.Node, shift int) *value.Node {
 		nodes.D(c).Fields = p.fields(len(nodes.D(n).Fields))[:len(nodes.D(n).Fields)]
 		for i, f := range nodes.D(n).Fields {
 			p.Spend()
-			if vn, ok := f.Value.(*value.Node); ok {
+			if vn, ok := f.Value.(*valueimpl.Node); ok {
 				f.Value = p.moveDescendant(vn, nodes.D(n).Mark, shift)
 			}
 			nodes.D(c).Fields[i] = f
@@ -192,7 +191,7 @@ func (p *Parser) MoveEmpty(n *value.Node, shift int) *value.Node {
 }
 
 // moveDescendant moves the descendant c of an empty node of generation gen that moved by shift.
-func (p *Parser) moveDescendant(c *value.Node, gen uint32, shift int) *value.Node {
+func (p *Parser) moveDescendant(c *valueimpl.Node, gen uint32, shift int) *valueimpl.Node {
 	switch {
 	case c == nil:
 		return nil
@@ -206,13 +205,13 @@ func (p *Parser) moveDescendant(c *value.Node, gen uint32, shift int) *value.Nod
 
 // moveValue moves the nodes of the value v of an element recorded in the generation base by
 // shift, as moveResult moves the result of a memo entry, and returns it or its copy.
-func (p *Parser) moveValue(v *value.Node, shift int, base uint32) *value.Node {
+func (p *Parser) moveValue(v *valueimpl.Node, shift int, base uint32) *valueimpl.Node {
 	defer p.FreeEnd(p.FreeBegin(true))
 	if v == nil {
 		return nil
 	}
 	if p.Moved == nil {
-		p.Moved = map[*value.Node]*value.Node{}
+		p.Moved = map[*valueimpl.Node]*valueimpl.Node{}
 	}
 	p.moveBase, p.baseShift = base, shift
 	if nodes.D(v).Start == nodes.D(v).End {

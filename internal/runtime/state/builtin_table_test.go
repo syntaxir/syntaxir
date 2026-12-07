@@ -9,7 +9,6 @@ import (
 	"syntaxir.dev/sxir/internal/testing/compiletest"
 	"syntaxir.dev/sxir/pkg/runtime"
 	"syntaxir.dev/sxir/pkg/runtime/input"
-	"syntaxir.dev/sxir/pkg/runtime/value"
 	"syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
@@ -38,7 +37,7 @@ func TestEngineValueBuiltinTable(t *testing.T) {
 			conform.BuiltinString: "ab",
 			conform.BuiltinBool:   true,
 			conform.BuiltinText:   text,
-			conform.BuiltinNode:   p.NewNode(nodes.Data{Kind: valueimpl.SeqKind, Start: 2, End: 5}.WithElems([]*value.Node{text, text})),
+			conform.BuiltinNode:   p.NewNode(nodes.Data{Kind: valueimpl.SeqKind, Start: 2, End: 5}.WithElems([]*valueimpl.Node{text, text})),
 			conform.MemberList:    c.ListNode(nil),
 			conform.BuiltinFunc:   builtinFunc{},
 			conform.BuiltinTyped:  nodes.NewNodeTypeKinds(conform.BuiltinOther).Retype(text),
@@ -46,7 +45,7 @@ func TestEngineValueBuiltinTable(t *testing.T) {
 		nt := nodes.NewNodeTypeKinds(conform.BuiltinType)
 		one, _ := element(c, "list", 1)
 		two, _ := element(c, "list", 2)
-		vals[conform.BuiltinPair] = c.ListNode([]*value.Node{one, two})
+		vals[conform.BuiltinPair] = c.ListNode([]*valueimpl.Node{one, two})
 		vals[conform.BuiltinBox] = one
 		err := conform.RunBuiltins("engine", func(call, v string) string {
 			var got any
@@ -59,7 +58,7 @@ func TestEngineValueBuiltinTable(t *testing.T) {
 			case conform.CallConvert:
 				got, err = p.Convert(nt, vals[v])
 			default:
-				var items []*value.Node
+				var items []*valueimpl.Node
 				items, err = p.ValueListItems(conform.BuiltinFn(call), vals[v])
 				got = c.ListNode(items)
 			}
@@ -76,7 +75,7 @@ func TestEngineValueBuiltinTable(t *testing.T) {
 
 // element returns v as the composition push makes it an element of a list or a tuple that fn makes, and pops
 // it again: the tables build the elements of their fixtures with it.
-func element(c *EvalCtx, fn string, v any) (*value.Node, error) {
+func element(c *EvalCtx, fn string, v any) (*valueimpl.Node, error) {
 	base := len(c.P.KidStack)
 	if err := c.Push(fn, v); err != nil {
 		return nil, err

@@ -75,7 +75,7 @@ func TestBudgetDocumentDiagnosticPublication(t *testing.T) {
 						}
 					}
 				}
-				var result *value.Node
+				var result value.Node
 				var caught any
 				func() {
 					defer func() { caught = recover() }()
@@ -90,7 +90,7 @@ func TestBudgetDocumentDiagnosticPublication(t *testing.T) {
 					}
 					return
 				}
-				if result != nil || observed == nil || d.Stats().Evaluated != 0 {
+				if result.IsValid() || observed == nil || d.Stats().Evaluated != 0 {
 					t.Fatalf("warm interrupted publication: result=%v observed=%v stats=%+v", result, observed, d.Stats())
 				}
 				switch mode {
@@ -148,7 +148,7 @@ func TestBudgetDocumentFatalSyntaxErrorsRemainUnchanged(t *testing.T) {
 		}
 		n, err := d.ParseWith(o)
 		got, ok := err.(value.SyntaxErrors)
-		if n != nil || !ok || len(got) != 1 || &got[0] != &original[0] {
+		if n.IsValid() || !ok || len(got) != 1 || &got[0] != &original[0] {
 			t.Fatal("fatal context error was mistaken for parser diagnostics")
 		}
 		budgetDocumentAssertAborted(t, d)

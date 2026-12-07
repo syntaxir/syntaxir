@@ -2,7 +2,7 @@
 
 package libgo
 
-import sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
+import valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 
 // EmitStream passes a committed element v of the start rule's #stream repetition to the caller and
 // commits the input before end. The recovered errors committed so far are reported first, so that an
@@ -10,7 +10,7 @@ import sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
 // once emitted: a caller error ends the parse unchanged.
 //
 // Printed from Exec IR function streamEmit of internal/ir/code/exec/compose, specialized for stream, units.
-func (p *Parser) EmitStream(v *sxirvalue.Node, end int) {
+func (p *Parser) EmitStream(v *valueimpl.Node, end int) {
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
 	}

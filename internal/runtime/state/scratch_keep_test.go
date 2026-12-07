@@ -4,13 +4,13 @@ import (
 	"testing"
 	"unsafe"
 
-	"syntaxir.dev/sxir/pkg/runtime/value"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // memoTableOf returns a memo with n full chunks of entries that hold a node, used of them in use, and
 // slots that refer to entries.
-func memoTableOf(n, used int) (*MemoTable, *value.Node) {
-	node := &value.Node{}
+func memoTableOf(n, used int) (*MemoTable, *valueimpl.Node) {
+	node := &valueimpl.Node{}
 	t := &MemoTable{used: used}
 	for range n {
 		c := make([]MemoEntry, memoChunkEntries)
@@ -63,9 +63,9 @@ func TestMemoTableResetBudget(t *testing.T) {
 // TestKeepStackBudget checks that a stack that fits the budget is kept empty and cleared over its
 // capacity, and that one that does not is dropped and left as it was.
 func TestKeepStackBudget(t *testing.T) {
-	marker := &value.Node{}
-	fill := func() []*value.Node {
-		s := make([]*value.Node, 3, 8)
+	marker := &valueimpl.Node{}
+	fill := func() []*valueimpl.Node {
+		s := make([]*valueimpl.Node, 3, 8)
 		for i := range s[:cap(s)] {
 			s[:cap(s)][i] = marker
 		}
@@ -94,21 +94,21 @@ func TestKeepStackBudget(t *testing.T) {
 }
 
 // frameNode is the node releasedFrames stores in every slot of the frames it takes.
-var frameNode = &value.Node{}
+var frameNode = &valueimpl.Node{}
 
 // releasedFrames runs ReleaseScratch on a pooled parser that took frames of the slot counts in sizes,
 // each slot holding frameNode, and decoded input of runes code points, and leaves every frame taken, as
 // a parse that a limit stopped does. It returns the scratch the parser kept, the slot chunks that the
 // stack held, and the slots of each frame taken. The frames' slots are the stack's chunks in the
 // default build; in the poisoning build each frame has storage of its own and the chunks hold nothing.
-func releasedFrames(t *testing.T, sizes []int, runes int) (*scratch, [][]*value.Node, [][]*value.Node) {
+func releasedFrames(t *testing.T, sizes []int, runes int) (*scratch, [][]*valueimpl.Node, [][]*valueimpl.Node) {
 	t.Helper()
 	if !ScratchPools {
 		t.Skip("the reference build keeps no scratch")
 	}
 	p := AcquirePooledParser(&SharedProgram{})
 	sc := p.Scratch
-	var vals [][]*value.Node
+	var vals [][]*valueimpl.Node
 	for _, n := range sizes {
 		f := p.slotFrame(n)
 		for i := range f.Vals {

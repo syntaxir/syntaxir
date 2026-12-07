@@ -76,7 +76,7 @@ func (g *Generator) leaf(name string, variable bool, s *check.Scope, locals map[
 func (g *Generator) actionTarget(s *check.Scope, locals map[string]string) *Target {
 	handles := map[string]string{exec.Datum: "any", action.Fail: "any", action.Str: "string", action.Name: "string",
 		action.Act: "*" + g.ctxType(), action.FType: "*FieldType", action.NodeType: g.pick("*nodeTypeKinds", "uint16"),
-		action.Seq: g.pick("[]*Node", "[]any"), action.Obj: g.pick("*Node", "TVal"), action.Operand: "TOperand"}
+		action.Seq: g.pick("[]*StoredNode", "[]any"), action.Obj: g.pick("*StoredNode", "TVal"), action.Operand: "TOperand"}
 	return &Target{
 		Control: g.params.Control,
 		Handle:  func(name string) string { return handles[name] },

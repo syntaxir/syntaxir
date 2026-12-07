@@ -16,6 +16,7 @@ import (
 	"syntaxir.dev/sxir/pkg/runtime/query"
 	"syntaxir.dev/sxir/pkg/runtime/schema"
 	"syntaxir.dev/sxir/pkg/runtime/value"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 func TestPublicOutputSchema(t *testing.T) {
@@ -141,11 +142,12 @@ func TestPublicStructuralQuerySharedEdgesAndLimits(t *testing.T) {
 	if partial, err := q.Matches(root, query.WithLimits(runtime.Limits{Compute: 1})); partial != nil || !errors.Is(err, runtime.ErrLimit) {
 		t.Fatalf("limited query: %+v, %v", partial, err)
 	}
-	var kids []*value.Node
-	for _, c := range root.Elems() {
+	stored, _ := value.StoredOf(root)
+	var kids []*valueimpl.Node
+	for _, c := range nodes.D(stored).All() {
 		kids = append(kids, c)
 	}
-	nodes.SetNodeElems(root, append(kids, root))
+	nodes.SetNodeElems(stored, append(kids, stored))
 	if partial, err := q.Matches(root); partial != nil || !errors.Is(err, query.ErrCycle) {
 		t.Fatalf("cyclic query: %+v, %v", partial, err)
 	}
@@ -217,6 +219,7 @@ rule main = "a" => Item{Value: nil}`, "main")
 	for name := range root.Fields() {
 		names = append(names, name)
 	}
+	storedRoot, _ := value.StoredOf(root)
 	if len(names) != 1 || names[0] != "Value" {
 		t.Fatalf("unexpected result fields: %v", names)
 	}
@@ -229,10 +232,10 @@ rule main = "a" => Item{Value: nil}`, "main")
 	}
 	check(nilQuery, 1)
 	check(stringQuery, 0)
-	nodes.SetNodeField(root, "Value", "ok")
+	nodes.SetNodeField(storedRoot, "Value", "ok")
 	check(stringQuery, 1)
 	check(nilQuery, 0)
-	nodes.SetNodeField(root, "Value", false)
+	nodes.SetNodeField(storedRoot, "Value", false)
 	check(stringQuery, 0)
 	check(nilQuery, 0)
 }
@@ -271,7 +274,8 @@ rule main = x:"a" => Item{Value: text($x)}`, "main")
 	if err != nil || len(matches) != 1 || len(matches[0].Captures) != 1 || matches[0].Captures[0].Value != "a" {
 		t.Fatalf("scalar alias match: %+v, %v", matches, err)
 	}
-	nodes.SetNodeField(root, "Value", false)
+	storedRoot, _ := value.StoredOf(root)
+	nodes.SetNodeField(storedRoot, "Value", false)
 	matches, err = q.Matches(root)
 	if err != nil || len(matches) != 0 {
 		t.Fatalf("mutated scalar alias match: %+v, %v", matches, err)

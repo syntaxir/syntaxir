@@ -66,7 +66,7 @@ type streamInput struct {
 	// Emit receives the committed elements of the start rule's #stream
 	// repetition with the parse's budget control. Nil collects the repetition
 	// as a batch parse does.
-	Emit func(*sxirvalue.Node, *BudgetControl) error
+	Emit func(*valueimpl.Node, *BudgetControl) error
 	// memoBase is the position of memo.slots[0], the floor of the memo: the
 	// entries before it were discarded.
 	memoBase int
@@ -135,13 +135,13 @@ func (r *unitsReader) Read(dst []byte) (int, error) {
 // committed element of the rule's #stream repetition to emit.
 //
 // RunParseStream is for generated parsers; not a stable API.
-func RunParseStream(r *Rule, reader io.Reader, emit func(*sxirvalue.Node) error, opts []sxirruntime.ParseOption) error {
+func RunParseStream(r *Rule, reader io.Reader, emit func(sxirvalue.Node) error, opts []sxirruntime.ParseOption) error {
 	if witnessFeatures {
 		useFeature(r.g, featureStream)
 	}
-	var e func(*sxirvalue.Node, *BudgetControl) error
+	var e func(*valueimpl.Node, *BudgetControl) error
 	if emit != nil {
-		e = func(n *sxirvalue.Node, _ *BudgetControl) error { return emit(n) }
+		e = func(n *valueimpl.Node, _ *BudgetControl) error { return emit(sxirvalue.NodeOf(n)) }
 	}
 	return RunParseStreamWithBudget(r, reader, e, opts)
 }
@@ -150,7 +150,7 @@ func RunParseStream(r *Rule, reader io.Reader, emit func(*sxirvalue.Node) error,
 // control, so that converting elements to typed values is charged to it.
 //
 // RunParseStreamWithBudget is for generated parsers; not a stable API.
-func RunParseStreamWithBudget(r *Rule, reader io.Reader, emit func(*sxirvalue.Node, *BudgetControl) error, opts []sxirruntime.ParseOption) (err error) {
+func RunParseStreamWithBudget(r *Rule, reader io.Reader, emit func(*valueimpl.Node, *BudgetControl) error, opts []sxirruntime.ParseOption) (err error) {
 	if witnessFeatures {
 		useFeature(r.g, featureStream)
 	}
@@ -160,9 +160,9 @@ func RunParseStreamWithBudget(r *Rule, reader io.Reader, emit func(*sxirvalue.No
 	}
 	if emit == nil && (o.diagnostic != nil || o.diagnosticLimit > 0) {
 		// A diagnostic-only stream still needs element commit boundaries.
-		emit = func(*sxirvalue.Node, *BudgetControl) error { return nil }
+		emit = func(*valueimpl.Node, *BudgetControl) error { return nil }
 	}
-	var n *sxirvalue.Node
+	var n *valueimpl.Node
 	defer recoverParse(&n, &err)
 	o = prepareOptions(o, 0, true)
 	p := &Parser{unit: o.unit, MaxDepth: o.maxDepth, WideMask: unitMask(o.unit)}
@@ -261,7 +261,7 @@ func (p *Parser) streamCheck() {
 
 // streamDeliver passes the element v to the callback of the stream parse; v is final from then on,
 // and a callback error ends the parse unchanged.
-func (p *Parser) streamDeliver(v *sxirvalue.Node) {
+func (p *Parser) streamDeliver(v *valueimpl.Node) {
 	if v != nil {
 		D(v).Fresh = false
 	}
@@ -471,11 +471,11 @@ func IterateStream[T any](g *grammar, opts []sxirruntime.ParseOption, run func(e
 // iterator over the nodes that run passes to emit.
 //
 // IterateNodes is for generated parsers; not a stable API.
-func IterateNodes(g *grammar, opts []sxirruntime.ParseOption, run func(emit func(*sxirvalue.Node) error) error) (*sxirruntime.StreamIterator, error) {
+func IterateNodes(g *grammar, opts []sxirruntime.ParseOption, run func(emit func(sxirvalue.Node) error) error) (*sxirruntime.StreamIterator, error) {
 	if err := validateStream(g, opts); err != nil {
 		return nil, err
 	}
-	return sxirruntime.NewStreamIterator(func(yield func(*sxirvalue.Node) bool) error { return run(emitTo(yield)) }), nil
+	return sxirruntime.NewStreamIterator(func(yield func(sxirvalue.Node) bool) error { return run(emitTo(yield)) }), nil
 }
 
 // validateStream validates the options of a stream entry point of grammar g.
@@ -839,7 +839,7 @@ func (p *Parser) PeekTraced() (rune, int, bool) {
 // MatchLiteralTraced is MatchLiteral in a traced rule body.
 //
 // MatchLiteralTraced is for generated parsers; not a stable API.
-func (p *Parser) MatchLiteralTraced(rs []rune, text string, desc ExpID, build bool) (*sxirvalue.Node, bool) {
+func (p *Parser) MatchLiteralTraced(rs []rune, text string, desc ExpID, build bool) (*valueimpl.Node, bool) {
 	if p.Stream == nil {
 		return p.MatchLiteral(rs, text, desc, build)
 	}
@@ -874,7 +874,7 @@ func (p *Parser) MatchLiteralTraced(rs []rune, text string, desc ExpID, build bo
 }
 
 // matchReplacementLiteralTraced is matchReplacementLiteral on a stream in a traced rule body.
-func (p *Parser) matchReplacementLiteralTraced(rs []rune, text string, desc ExpID, build bool) (*sxirvalue.Node, bool) {
+func (p *Parser) matchReplacementLiteralTraced(rs []rune, text string, desc ExpID, build bool) (*valueimpl.Node, bool) {
 	start := p.Pos
 	if !p.literalHasReplacement(rs) {
 		p.Expect(start, desc)
@@ -898,7 +898,7 @@ func (p *Parser) matchReplacementLiteralTraced(rs []rune, text string, desc ExpI
 // MatchLiteralFoldTraced is MatchLiteralFold in a traced rule body.
 //
 // MatchLiteralFoldTraced is for generated parsers; not a stable API.
-func (p *Parser) MatchLiteralFoldTraced(rs []rune, desc ExpID, build bool) (*sxirvalue.Node, bool) {
+func (p *Parser) MatchLiteralFoldTraced(rs []rune, desc ExpID, build bool) (*valueimpl.Node, bool) {
 	if p.Stream == nil {
 		return p.MatchLiteralFold(rs, desc, build)
 	}
@@ -959,7 +959,7 @@ func (p *Parser) streamByte(i int) (byte, bool) {
 
 // streamMatchLiteral is MatchLiteral on a stream. It reads only as far as the
 // literal matches.
-func (p *Parser) streamMatchLiteral(rs []rune, text string, desc ExpID, build bool) (*sxirvalue.Node, bool) {
+func (p *Parser) streamMatchLiteral(rs []rune, text string, desc ExpID, build bool) (*valueimpl.Node, bool) {
 	start := p.Pos
 	if p.unit == sxirinput.Bytes {
 		for i := 0; i < len(text); i++ {
@@ -1039,7 +1039,7 @@ func (p *Parser) positionText(start, end int) string {
 // heldText is node.heldText: the text that the terminal node n holds, and whether it holds one. In a
 // stream, the text that text takes from a string node is the event that rangeText counts, of the
 // width of the node's range; an error node, whose text is the input of its range, counts there.
-func (p *Parser) heldText(n *sxirvalue.Node) (string, bool) {
+func (p *Parser) heldText(n *valueimpl.Node) (string, bool) {
 	d := D(n)
 	if d.Terminal && p.Stream != nil && !p.Stream.whole && p.units.on && shape(n) != valueimpl.ShapeError {
 		p.unitsSized(int(d.End - d.Start))

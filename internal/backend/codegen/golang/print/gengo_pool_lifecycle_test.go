@@ -101,6 +101,7 @@ const untypedPoolFixture = `package main
 
 import (
 	sxirrt "syntaxir.dev/sxir/pkg/runtime/libgo"
+	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
 	"encoding/json"
 	"strings"
 	"testing"
@@ -129,7 +130,7 @@ func TestUntypedPoolRetention(t *testing.T) {
 			if !ok || p.Pos != p.X_n {
 				t.Fatalf("large parse failed at %d/%d", p.Pos, p.X_n)
 			}
-			before, err := json.Marshal(n)
+			before, err := json.Marshal(sxirvalue.NodeOf(n))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -156,7 +157,7 @@ func TestUntypedPoolRetention(t *testing.T) {
 					}
 				}
 			}
-			after, err := json.Marshal(n)
+			after, err := json.Marshal(sxirvalue.NodeOf(n))
 			if err != nil || string(after) != string(before) {
 				t.Fatalf("release changed returned node: %s / %s (error %v)", before, after, err)
 			}
@@ -165,10 +166,10 @@ func TestUntypedPoolRetention(t *testing.T) {
 				t.Fatal("invalid small input accepted")
 			}
 			got, err := Parse(tc.retry, WithUnit(tc.unit))
-			if err != nil || got == nil || got.Type() != "A" || sxirrt.D(got).Text != "b" || sxirrt.D(got).Start != tc.retryStart || sxirrt.D(got).End != tc.retryStart+1 {
+			if err != nil || !got.IsValid() || got.Type() != "A" || got.Text() != "b" || int32(got.Start()) != tc.retryStart || int32(got.End()) != tc.retryStart+1 {
 				t.Fatalf("small retry: node=%v error=%v", got, err)
 			}
-			after, err = json.Marshal(n)
+			after, err = json.Marshal(sxirvalue.NodeOf(n))
 			if err != nil || string(after) != string(before) {
 				t.Fatalf("later parse changed returned node: %s / %s (error %v)", before, after, err)
 			}

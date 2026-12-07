@@ -10,8 +10,8 @@ import (
 
 const benchmarkRecords = 4096 // 20 KiB UTF-8, 16 Ki code points
 
-var batchWithoutDocumentResult *generatedbatch.Node
-var batchWithDocumentResult *generateddocument.Node
+var batchWithoutDocumentResult generatedbatch.Node
+var batchWithDocumentResult generateddocument.Node
 
 // BenchmarkBatchGenerationFlag compares ordinary batch parsing of the same
 // grammar and input, generated with Document support off/on. The off variant

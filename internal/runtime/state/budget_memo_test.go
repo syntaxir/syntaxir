@@ -119,7 +119,7 @@ func TestBudgetMemoKeyEqualityAndLongChains(t *testing.T) {
 	}
 
 	// slices.Equal semantics distinguish a typed nil from a nil interface and equate nil/empty slices.
-	var typedNil *value.Node
+	var typedNil value.Node
 	table.Slots[0] = &state.MemoEntry{Rule: 9, Pos: 0, Env: []any{typedNil}}
 	if got, ok := p.MemoGet(state.MemoKey{Rule: 9, Pos: 0, Env: []any{nil}}); ok || got != nil {
 		t.Fatalf("typed-nil key matched nil interface: %v, %t", got, ok)
@@ -160,7 +160,7 @@ func TestBudgetMemoParseBudgetPoolRetryAndRetainedResult(t *testing.T) {
 			// every variable (four units each).
 			opts := engine.ParseOptions{Backend: backend, Unit: unit, Limits: runtime.Limits{Compute: runtime.Unlimited}}
 			retained, err := prog.ParseWith("main", input, opts)
-			if err != nil || retained == nil {
+			if err != nil || !retained.IsValid() {
 				t.Fatalf("%v/%v setup parse: node=%v err=%v", backend, unit, retained, err)
 			}
 			before, jsonErr := json.Marshal(retained)
@@ -182,7 +182,7 @@ func TestBudgetMemoParseBudgetPoolRetryAndRetainedResult(t *testing.T) {
 					state.TraceParser(e).Control.Limits.Compute = state.TraceParser(e).Control.Used + 16
 				}
 			}
-			if node, parseErr := prog.ParseWith("main", input, limited); node != nil || !errors.Is(parseErr, runtime.ErrLimit) {
+			if node, parseErr := prog.ParseWith("main", input, limited); node.IsValid() || !errors.Is(parseErr, runtime.ErrLimit) {
 				t.Fatalf("%v/%v limited parse: node=%v err=%v", backend, unit, node, parseErr)
 			}
 			if markerCalls != 0 {
@@ -192,7 +192,7 @@ func TestBudgetMemoParseBudgetPoolRetryAndRetainedResult(t *testing.T) {
 				t.Fatalf("%v/%v limited parse never reached the memoized rule", backend, unit)
 			}
 			retry, err := prog.ParseWith("main", input, opts)
-			if err != nil || retry == nil {
+			if err != nil || !retry.IsValid() {
 				t.Fatalf("%v/%v retry parse: node=%v err=%v", backend, unit, retry, err)
 			}
 			if after, jsonErr := json.Marshal(retained); jsonErr != nil || string(after) != string(before) {
@@ -278,9 +278,9 @@ func TestBudgetMemoChainAndStringKeysChargeNothing(t *testing.T) {
 		t.Fatal("replacement failed")
 	}
 	// Retiring bookkeeping must not clear the old public node or its descendants.
-	retained := nodes.Ptr(nodes.Data{Text: "retained", Fields: valueimpl.Fields{{Name: "value", Value: "unchanged"}}}.WithElems([]*value.Node{nodes.Ptr(nodes.Data{Text: "child"})}))
+	retained := nodes.Ptr(nodes.Data{Text: "retained", Fields: valueimpl.Fields{{Name: "value", Value: "unchanged"}}}.WithElems([]*valueimpl.Node{nodes.Ptr(nodes.Data{Text: "child"})}))
 	table.Slots[0] = &state.MemoEntry{Rule: 1, Node: retained, Env: []any{strings.Repeat("x", 1024)}}
-	before, _ := json.Marshal(retained)
+	before, _ := json.Marshal(value.NodeOf(retained))
 	key := state.MemoKey{Rule: 1, Env: []any{strings.Repeat("x", 1024)}}
 	free("string key comparison", func() {
 		if _, ok := p.MemoGet(key); !ok {
@@ -289,7 +289,7 @@ func TestBudgetMemoChainAndStringKeysChargeNothing(t *testing.T) {
 	})
 	p.Control = state.NewBudgetControl(nil, runtime.Limits{Compute: 1 << 30})
 	p.MemoPut(key, &state.MemoEntry{})
-	after, _ := json.Marshal(retained)
+	after, _ := json.Marshal(value.NodeOf(retained))
 	if string(before) != string(after) {
 		t.Fatal("entry retirement changed public graph")
 	}
@@ -317,8 +317,8 @@ rule atom = "a"`)
 		for _, unit := range []sxirinput.PositionUnit{sxirinput.Bytes, sxirinput.CodePoints} {
 			for _, recognize := range []bool{false, true} {
 				for _, cancel := range []bool{false, true} {
-					retained := nodes.Ptr(nodes.Data{Text: "retained"}.WithElems([]*value.Node{nodes.Ptr(nodes.Data{Text: "child"})}))
-					before, _ := json.Marshal(retained)
+					retained := nodes.Ptr(nodes.Data{Text: "retained"}.WithElems([]*valueimpl.Node{nodes.Ptr(nodes.Data{Text: "child"})}))
+					before, _ := json.Marshal(value.NodeOf(retained))
 					var observed *state.Parser
 					var chunks [][]state.MemoEntry
 					armed := false
@@ -345,7 +345,7 @@ rule atom = "a"`)
 					if cancel {
 						want = context.Canceled
 					}
-					if !armed || n != nil || !errors.Is(err, want) {
+					if !armed || n.IsValid() || !errors.Is(err, want) {
 						t.Fatalf("%v/%v recognize=%v cancel=%v: armed=%v node=%v error=%v", backend, unit, recognize, cancel, armed, n, err)
 					}
 					if exprExits != 1 { // The initial recursive seed call exits before atom enters.
@@ -359,12 +359,12 @@ rule atom = "a"`)
 						// parser instead of clearing it for a later parse.
 						statetest.RequireMemoCleared(t, chunks)
 					}
-					after, _ := json.Marshal(retained)
+					after, _ := json.Marshal(value.NodeOf(retained))
 					if string(after) != string(before) {
 						t.Fatal("batch cleanup changed retained graph")
 					}
 					retry, retryErr := prog.ParseWith("main", "a", engine.ParseOptions{Backend: backend, Unit: unit, Recognize: recognize})
-					if retryErr != nil || (retry == nil) != recognize {
+					if retryErr != nil || (!retry.IsValid()) != recognize {
 						t.Fatalf("retry=%v/%v", retry, retryErr)
 					}
 				}

@@ -2,7 +2,7 @@
 
 package state
 
-import sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
+import valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 
 // AdvanceEntry applies to the memo entry e the edits of log it does not account for yet, and reports
 // whether it is still valid. For each edit, in order, an entry that examined only input before it stays, one
@@ -157,7 +157,7 @@ func (p *Parser) RunMore(r *RunState) bool {
 // expectations, the position and the statistics) and returns its value, for the caller to keep.
 //
 // Printed from Exec IR function runReuse of internal/ir/code/exec/compose, specialized for document, budget.
-func (p *Parser) runReuse(r *RunState, i int, shift int, valueShift int, gen int) *sxirvalue.Node {
+func (p *Parser) runReuse(r *RunState, i int, shift int, valueShift int, gen int) *valueimpl.Node {
 	var fm uint64
 	p.Poll()
 	v := p.runTake(r, i, shift, valueShift, gen)
@@ -185,7 +185,7 @@ func (p *Parser) runReuse(r *RunState, i int, shift int, valueShift int, gen int
 // moved here.
 //
 // Printed from Exec IR function runPrefix of internal/ir/code/exec/compose, specialized for document, budget.
-func (p *Parser) RunPrefix(r *RunState) (*sxirvalue.Node, bool) {
+func (p *Parser) RunPrefix(r *RunState) (*valueimpl.Node, bool) {
 	if r.Moved || r.Done || r.K >= len(r.Old) {
 		return nil, false
 	}
@@ -245,7 +245,7 @@ func (p *Parser) RunResync(r *RunState) bool {
 // take no more elements.
 //
 // Printed from Exec IR function runTail of internal/ir/code/exec/compose, specialized for document, budget.
-func (p *Parser) RunTail(r *RunState) (*sxirvalue.Node, bool) {
+func (p *Parser) RunTail(r *RunState) (*valueimpl.Node, bool) {
 	i := r.J + r.T
 	if r.J < 0 || i >= len(r.Old) {
 		return nil, false
@@ -264,7 +264,7 @@ func (p *Parser) RunTail(r *RunState) (*sxirvalue.Node, bool) {
 // repetition evaluates its next element instead.
 //
 // Printed from Exec IR function runNext of internal/ir/code/exec/compose, specialized for document, budget.
-func (p *Parser) RunNext(r *RunState) (*sxirvalue.Node, bool) {
+func (p *Parser) RunNext(r *RunState) (*valueimpl.Node, bool) {
 	if !r.Prefixed {
 		pv, pok := p.RunPrefix(r)
 		if pok {
@@ -298,7 +298,7 @@ func (p *Parser) RunBegin(r *RunState) {
 // call, and records the element if it matched.
 //
 // Printed from Exec IR function runEnd of internal/ir/code/exec/compose, specialized for document, budget.
-func (p *Parser) RunEnd(r *RunState, ok bool, v *sxirvalue.Node) {
+func (p *Parser) RunEnd(r *RunState, ok bool, v *valueimpl.Node) {
 	var fm uint64
 	var kept []ExpID
 	fm = p.FreeBegin(true)

@@ -98,7 +98,7 @@ rule n Word = t:(("(" n ")" / "é") #recover(skip="?")) #atomic => Word{Text: te
 				}
 			}
 			harness := `package ` + pkg + `
-import("fmt";"strings";"sync";"testing";sxirrt "syntaxir.dev/sxir/pkg/runtime/libgo";sxirruntime "syntaxir.dev/sxir/pkg/runtime")
+import("fmt";"strings";"sync";"testing";sxirruntime "syntaxir.dev/sxir/pkg/runtime")
 func TestLimitsAndReuse(t *testing.T) {
  rows:=[]struct{name,input string;unit PositionUnit;limit int;want,recWant string}{` + rows.String() + `}
  for repeat:=0;repeat<3;repeat++ {for _,c:=range rows {
@@ -115,7 +115,7 @@ func TestLimitsAndReuse(t *testing.T) {
   for _,unit:=range []PositionUnit{CodePoints,Bytes,PositionUnit(99)} {
    opts:=[]ParseOption{WithUnit(Bytes),WithUnit(unit),WithLimits(Limits{Depth: 20})}
    n,err:=Parse(c.input,opts...);wantEnd:=len([]rune(c.input));if unit==Bytes {wantEnd=len(c.input)}
-   if err!=nil || int(sxirrt.D(n).End)!=wantEnd {t.Fatalf("last unit option: %v",err)}
+   if err!=nil || n.End()!=wantEnd {t.Fatalf("last unit option: %v",err)}
    v,err:=ParseValue(c.input,opts...);if err!=nil || v.End!=wantEnd {t.Fatalf("typed last unit option: %v",err)}
   }
  }}
@@ -135,8 +135,8 @@ func TestLimitsAndReuse(t *testing.T) {
 }
 func TestConfiguration(t *testing.T) {
  bad:=WithLimits(Limits{Depth: Unlimited})
- for _,parse:=range []func(string,...ParseOption)(*Node,error){Parse,func(s string,o ...ParseOption)(*Node,error){return ParseRule("missing",s,o...)}} {
-  n,err:=parse("?",bad);if n!=nil || err==nil || !strings.Contains(err.Error(),"unlimited depth") {t.Fatalf("config precedence: %v",err)}
+ for _,parse:=range []func(string,...ParseOption)(Node,error){Parse,func(s string,o ...ParseOption)(Node,error){return ParseRule("missing",s,o...)}} {
+  n,err:=parse("?",bad);if n.IsValid() || err==nil || !strings.Contains(err.Error(),"unlimited depth") {t.Fatalf("config precedence: %v",err)}
  }
  if _,err:=ParseValue("?",bad);err==nil || !strings.Contains(err.Error(),"unlimited depth") {t.Fatal(err)}
  if err:=Recognize("?",bad);err==nil || !strings.Contains(err.Error(),"unlimited depth") {t.Fatal(err)}
@@ -151,8 +151,8 @@ func TestConfiguration(t *testing.T) {
   func(){defer func(){if recover()==nil {t.Error("nil option did not panic")}}();invoke()}()
  }
  // Typed direct and conversion consumers must use the functional signature.
- var node func(string,...ParseOption)(*Node,error)=Parse
- var rule func(string,string,...ParseOption)(*Node,error)=ParseRule
+ var node func(string,...ParseOption)(Node,error)=Parse
+ var rule func(string,string,...ParseOption)(Node,error)=ParseRule
  var rec func(string,...ParseOption)error=Recognize
  var ast func(string,...ParseOption)(*Word,error)=ParseValue
  _,_,_,_=node,rule,rec,ast

@@ -1,6 +1,6 @@
 package libgo
 
-import sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
+import valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 
 // The parts of the skip runs that only the library has: its element types (a Node parse collects
 // nodes, a typed one any values), the examined range of a Document parse, and the entry points of
@@ -16,7 +16,7 @@ const RunHotSpan = 64
 
 // recVals are the elements of a record: nodes in a Node parse, tvals in a typed one.
 type recVals struct {
-	nodes valSuffix[*sxirvalue.Node]
+	nodes valSuffix[*valueimpl.Node]
 	tvals valSuffix[any]
 }
 
@@ -28,7 +28,7 @@ func (r *skipRecord) valBytes(seen map[any]struct{}) uint64 {
 
 // skipVals are the elements of a walk: nodes in a Node parse, tvals in a typed one (typed).
 type skipVals struct {
-	nodes walkVals[*sxirvalue.Node]
+	nodes walkVals[*valueimpl.Node]
 	tvals walkVals[any]
 	typed bool
 }
@@ -62,7 +62,7 @@ func (w *skipWalk) valPlace(p *Parser, hit bool) {
 // valLink sets the elements of the record r of the visit at vi elements: the placed list from there on.
 func (w *skipWalk) valLink(r *skipRecord, vi int) {
 	if i := w.vals.nodes.lo + vi; w.vals.nodes.placed && i < len(w.vals.nodes.buf.a) {
-		r.vals.nodes = valSuffix[*sxirvalue.Node]{w.vals.nodes.buf, i} // (an empty suffix keeps nothing alive)
+		r.vals.nodes = valSuffix[*valueimpl.Node]{w.vals.nodes.buf, i} // (an empty suffix keeps nothing alive)
 	}
 	if i := w.vals.tvals.lo + vi; w.vals.tvals.placed && i < len(w.vals.tvals.buf.a) {
 		r.vals.tvals = valSuffix[any]{w.vals.tvals.buf, i}
@@ -174,7 +174,7 @@ func (p *TParser) RunBegin(site int, build, keyEnv bool) {
 
 // SkipValue adds the value of the iteration that matched. Nodes in records are shared by the lists
 // that reuse them, so a node that the rule that made it may still change is final from here.
-func (p *Parser) SkipValue(v *sxirvalue.Node) {
+func (p *Parser) SkipValue(v *valueimpl.Node) {
 	w := p.walk()
 	if v != nil {
 		D(v).Fresh = false
@@ -196,7 +196,7 @@ func (p *TParser) SkipValue(v any) {
 // with the lists of other walks. Like Kids it charges nothing: the values that the parse gathers,
 // takes off, places in records and drops are not an item of the cost (spec/runtime/parsing.md#cost);
 // each is moved a constant number of times for the iteration that gathered it or the record that holds it.
-func (p *Parser) SkipKids() []*sxirvalue.Node {
+func (p *Parser) SkipKids() []*valueimpl.Node {
 	p.skipEnd()
 	w := p.walk()
 	kids := endVals(p, &w.vals.nodes, p.Nodes)

@@ -54,7 +54,7 @@ link the grammar parser, the front end or the compiler. Generated Go parsers dep
 side and on the standard library, as [Generated Parsers](generated-parsers.md#the-generator) defines.
 
 Every parser returns the types of the runtime side, whatever made it: a parser of `compiler.Compile`, one that
-`vm.LoadParser` loaded and a generated Go parser give nodes as `*value.Node`, syntax errors as `value.SyntaxErrors`
+`vm.LoadParser` loaded and a generated Go parser give nodes as `value.Node` handles, syntax errors as `value.SyntaxErrors`
 and limit errors as `*runtime.LimitError`, so code that handles a result does not depend on where its parser came from.
 
 `pkg/grammar/ast` imports only the standard library, so a program can read, build and write grammar ASTs and their

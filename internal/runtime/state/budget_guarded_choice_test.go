@@ -18,7 +18,6 @@ import (
 	"syntaxir.dev/sxir/pkg/grammar/ast"
 	"syntaxir.dev/sxir/pkg/runtime"
 	"syntaxir.dev/sxir/pkg/runtime/input"
-	"syntaxir.dev/sxir/pkg/runtime/value"
 	"syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
@@ -74,20 +73,20 @@ func budgetGuardedChoiceProgramOf(t *testing.T, choice *ast.Choice, first ast.Ex
 	return prog
 }
 
-func budgetGuardedChoiceSnapshot(n *value.Node) *value.Node {
+func budgetGuardedChoiceSnapshot(n *valueimpl.Node) *valueimpl.Node {
 	if n == nil {
 		return nil
 	}
 	copy := *n
 	if nodes.D(n).MaterializeElems() != nil {
-		nodes.D(&copy).SetElems(make([]*value.Node, nodes.D(n).Len()))
+		nodes.D(&copy).SetElems(make([]*valueimpl.Node, nodes.D(n).Len()))
 		for i, child := range nodes.D(n).All() {
 			nodes.D(&copy).SetElem(i, budgetGuardedChoiceSnapshot(child))
 		}
 	}
 	nodes.D(&copy).Fields = append(valueimpl.Fields(nil), nodes.D(n).Fields...)
 	for i := range nodes.D(&copy).Fields {
-		if child, ok := nodes.D(&copy).Fields[i].Value.(*value.Node); ok {
+		if child, ok := nodes.D(&copy).Fields[i].Value.(*valueimpl.Node); ok {
 			nodes.D(&copy).Fields[i].Value = budgetGuardedChoiceSnapshot(child)
 		}
 	}
@@ -216,10 +215,10 @@ func TestBudgetGuardedChoicePublicParityAndFatalRetry(t *testing.T) {
 						if !reflect.DeepEqual(got, want) || !reflect.DeepEqual(gotErr, wantErr) {
 							t.Fatalf("generous controls changed result: got=%#v/%#v want=%#v/%#v", got, gotErr, want, wantErr)
 						}
-						if text == "z" && (wantErr != nil || !recognize && want == nil || recognize && want != nil) {
+						if text == "z" && (wantErr != nil || !recognize && !want.IsValid() || recognize && want.IsValid()) {
 							t.Fatalf("fixture result node=%v err=%v recognize=%v", want, wantErr, recognize)
 						}
-						if text != "z" && (wantErr == nil || want != nil) {
+						if text != "z" && (wantErr == nil || want.IsValid()) {
 							t.Fatalf("fixture accepted %q: node=%v err=%v", text, want, wantErr)
 						}
 					}
@@ -241,10 +240,10 @@ func budgetGuardedChoiceFatalAndRetry(t *testing.T, prog *engine.Program, backen
 	}
 	t.Run(backend.String()+"/"+unit.String()+"/recognize="+strconv.FormatBool(recognize)+"/"+name, func(t *testing.T) {
 		retained, err := prog.ParseWith("main", "z", engine.ParseOptions{Backend: backend, Unit: unit})
-		if err != nil || retained == nil {
+		if err != nil || !retained.IsValid() {
 			t.Fatalf("baseline parse: node=%v err=%v", retained, err)
 		}
-		snapshot := budgetGuardedChoiceSnapshot(retained)
+		snapshot := budgetGuardedChoiceSnapshot(nodes.Stored(retained))
 
 		var observed *state.Parser
 		fallbackEntries, exits := 0, 0
@@ -271,7 +270,7 @@ func budgetGuardedChoiceFatalAndRetry(t *testing.T, prog *engine.Program, backen
 			},
 		}
 		n, gotErr := prog.ParseWith("main", "z", opts)
-		if n != nil || observed == nil || observed.Scratch != nil || observed.Control != nil {
+		if n.IsValid() || observed == nil || observed.Scratch != nil || observed.Control != nil {
 			t.Fatalf("fatal parse node=%v err=%v parser=%v", n, gotErr, observed)
 		}
 		if cancel {
@@ -287,12 +286,12 @@ func budgetGuardedChoiceFatalAndRetry(t *testing.T, prog *engine.Program, backen
 		if fallbackEntries != 0 || exits != 0 {
 			t.Fatalf("fatal spend entered fallback %d times or emitted %d exits", fallbackEntries, exits)
 		}
-		if !reflect.DeepEqual(retained, snapshot) {
+		if !reflect.DeepEqual(nodes.Stored(retained), snapshot) {
 			t.Fatal("fatal parse mutated a node retained from an earlier successful parse")
 		}
 
 		retry, retryErr := prog.ParseWith("main", "z", engine.ParseOptions{Backend: backend, Unit: unit})
-		if retryErr != nil || !reflect.DeepEqual(retry, snapshot) || !reflect.DeepEqual(retained, snapshot) {
+		if retryErr != nil || !reflect.DeepEqual(nodes.Stored(retry), snapshot) || !reflect.DeepEqual(nodes.Stored(retained), snapshot) {
 			t.Fatalf("pool retry node=%v err=%v; retained=%v", retry, retryErr, retained)
 		}
 	})

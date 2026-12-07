@@ -7,7 +7,6 @@ import (
 	"syntaxir.dev/sxir/internal/runtime/nodes"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
-	"syntaxir.dev/sxir/pkg/runtime/value"
 )
 
 func TestAliasNodeIdentity(t *testing.T) {
@@ -32,10 +31,10 @@ func TestAliasNodeIdentity(t *testing.T) {
 						t.Errorf("%s: got type %s, want %s", unit, n.Type(), wantType)
 					}
 					terminal := n
-					if v, ok := nodes.FieldOf(n, "Value"); ok {
-						terminal, _ = v.(*value.Node)
+					if v := n.Field("Value"); v.IsValid() {
+						terminal = v
 					}
-					if terminal == nil || terminal.Type() != "Num" || nodes.D(terminal).Text != "éé" {
+					if !terminal.IsValid() || terminal.Type() != "Num" || nodes.D(nodes.Stored(terminal)).Text != "éé" {
 						t.Errorf("%s: expected a Num terminal, got %s", unit, codegentest.ResultJSON(terminal, nil))
 					}
 				}

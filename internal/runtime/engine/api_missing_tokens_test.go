@@ -25,7 +25,7 @@ func TestMissingTokensPublicOptions(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, options := range [][]engine.ParseOption{nil, {engine.WithMissingTokens(0)}, {engine.WithMissingTokens(2), engine.WithMissingTokens(0)}} {
-		if n, err := p.Parse("", options...); n != nil || err == nil {
+		if n, err := p.Parse("", options...); n.IsValid() || err == nil {
 			t.Fatal("disabled insertion accepted input", n, err)
 		}
 	}
@@ -37,7 +37,7 @@ func TestMissingTokensPublicOptions(t *testing.T) {
 	}
 	n, err := p.Parse("", engine.WithMissingTokens(-1), engine.WithMissingTokens(2))
 	var recovered value.SyntaxErrors
-	if n == nil || !errors.As(err, &recovered) || len(recovered) != 1 {
+	if !n.IsValid() || !errors.As(err, &recovered) || len(recovered) != 1 {
 		t.Fatal(n, err)
 	}
 	if _, err := p.Parse(";", engine.WithMissingTokens(2), engine.WithMissingTokens(-1)); err == nil || !strings.Contains(err.Error(), "nonnegative") {
@@ -46,10 +46,10 @@ func TestMissingTokensPublicOptions(t *testing.T) {
 	if _, err := p.Parse(";", engine.WithMissingTokens(-1)); err == nil {
 		t.Fatal("invalid limit accepted")
 	}
-	if n, err := p.Parse("", engine.WithRecognize(), engine.WithMissingTokens(2)); n != nil || !errors.As(err, &recovered) {
+	if n, err := p.Parse("", engine.WithRecognize(), engine.WithMissingTokens(2)); n.IsValid() || !errors.As(err, &recovered) {
 		t.Fatal("recognition", n, err)
 	}
-	if n, err := p.Parse(";", engine.WithMissingTokens(2)); n == nil || err != nil {
+	if n, err := p.Parse(";", engine.WithMissingTokens(2)); !n.IsValid() || err != nil {
 		t.Fatal("ordinary match", n, err)
 	}
 }
@@ -67,7 +67,7 @@ func TestMissingTokensConcurrentReentrantAndRetry(t *testing.T) {
 			for j := 0; j < 4; j++ {
 				n, err := p.Parse("", engine.WithMissingTokens(1))
 				var recovered value.SyntaxErrors
-				if n == nil || !errors.As(err, &recovered) || len(recovered) != 1 {
+				if !n.IsValid() || !errors.As(err, &recovered) || len(recovered) != 1 {
 					t.Error(n, err)
 					return
 				}
@@ -83,7 +83,7 @@ func TestMissingTokensConcurrentReentrantAndRetry(t *testing.T) {
 		entered = true
 		n, err := p.Parse("", engine.WithMissingTokens(1))
 		var recovered value.SyntaxErrors
-		if n == nil || !errors.As(err, &recovered) {
+		if !n.IsValid() || !errors.As(err, &recovered) {
 			t.Error("reentrant invocation shared a ledger", err)
 		}
 	}))
@@ -96,7 +96,7 @@ func TestMissingTokensConcurrentReentrantAndRetry(t *testing.T) {
 	if _, err := p.Parse("", engine.WithMissingTokens(1), engine.WithContext(ctx)); !errors.Is(err, context.Canceled) {
 		t.Fatal(err)
 	}
-	if n, err := p.Parse("", engine.WithMissingTokens(1)); n == nil || !errors.As(err, &recovered) {
+	if n, err := p.Parse("", engine.WithMissingTokens(1)); !n.IsValid() || !errors.As(err, &recovered) {
 		t.Fatal("cancelled invocation poisoned retry", n, err)
 	}
 }
@@ -112,7 +112,7 @@ func TestMissingTokensPublicPaths(t *testing.T) {
 	// A parse of the whole input inserts on every backend, as the Closure does.
 	want, wantErr := p.Parse(";", engine.WithMissingTokens(2))
 	for _, backend := range []engine.Backend{engine.Bytecode, engine.BytecodeIterative} {
-		if n, err := p.Parse(";", engine.WithBackend(backend), engine.WithMissingTokens(0)); n == nil || err != nil {
+		if n, err := p.Parse(";", engine.WithBackend(backend), engine.WithMissingTokens(0)); !n.IsValid() || err != nil {
 			t.Fatal(backend, n, err)
 		}
 		n, err := p.Parse(";", engine.WithBackend(backend), engine.WithMissingTokens(2))
@@ -122,7 +122,7 @@ func TestMissingTokensPublicPaths(t *testing.T) {
 	}
 	// Stream parses, iterators and Documents insert as the parse of the whole input does.
 	var streamed []string
-	streamErr := p.ParseStream(strings.NewReader(";"), func(n *value.Node) error {
+	streamErr := p.ParseStream(strings.NewReader(";"), func(n value.Node) error {
 		streamed = append(streamed, fmt.Sprint(n))
 		return nil
 	}, engine.WithMissingTokens(2))
@@ -191,7 +191,7 @@ func TestMissingTokensPublicPaths(t *testing.T) {
 	}
 	// A grammar without #missing has nothing to insert: a limit changes no backend's parse.
 	for _, backend := range []engine.Backend{engine.Closure, engine.Bytecode, engine.BytecodeIterative} {
-		if n, err := strict.Parse(";", engine.WithBackend(backend), engine.WithMissingTokens(1)); n == nil || err != nil {
+		if n, err := strict.Parse(";", engine.WithBackend(backend), engine.WithMissingTokens(1)); !n.IsValid() || err != nil {
 			t.Fatal(backend, "limit on a grammar without #missing", n, err)
 		}
 	}
@@ -200,7 +200,7 @@ func TestMissingTokensPublicPaths(t *testing.T) {
 		t.Fatal(err)
 	}
 	// A Document fixes the limit at construction.
-	if n, err := d.Parse(engine.WithMissingTokens(1)); n != nil || err == nil {
+	if n, err := d.Parse(engine.WithMissingTokens(1)); n.IsValid() || err == nil {
 		t.Fatal("existing Document changed its missing-token limit", n, err)
 	}
 }

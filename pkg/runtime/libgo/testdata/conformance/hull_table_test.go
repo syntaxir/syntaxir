@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"syntaxir.dev/sxir/internal/ir/code/exec/conform"
-	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // The hull table (conform.HullCases) on the composition hull of the node and the typed library (actionHull,
@@ -22,13 +22,13 @@ func TestValueHullTable(t *testing.T) {
 		vals[conform.StructLate] = nodeOfData(&Data{Kind: MatchKind, Terminal: true, Text: "q", Start: 7, End: 9})
 		c.start, c.end = conform.StructRuleStart, conform.StructRuleEnd
 		if err := conform.RunHulls("node", false, func(kind string, elems []string) (string, int) {
-			var n *sxirvalue.Node
+			var n *valueimpl.Node
 			if kind == "tuple" {
 				var args []any
 				for _, e := range elems {
 					args = append(args, vals[e])
 				}
-				n = c.fxTuple(args...).(*sxirvalue.Node)
+				n = c.fxTuple(args...).(*valueimpl.Node)
 			} else {
 				base := len(c.P.KidStack)
 				for _, e := range elems {

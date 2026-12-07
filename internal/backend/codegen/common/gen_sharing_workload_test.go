@@ -132,7 +132,7 @@ func sharingInputs() (string,string,string) {
 }
 func TestSharingResults(t *testing.T) {
  small,large,invalid:=sharingInputs()
- var saved []*Node;var snapshots []string
+ var saved []Node;var snapshots []string
  for _,unit:=range []PositionUnit{CodePoints,Bytes} {
   for i,input:=range []string{small,large,invalid,""} {
    for pass:=0;pass<3;pass++ {
@@ -141,7 +141,7 @@ func TestSharingResults(t *testing.T) {
     if i==2 && (err==nil || aerr==nil || rec==nil) {t.Fatal("invalid input accepted")}
     data,jerr:=json.Marshal([]any{n,fmt.Sprint(err),ast,fmt.Sprint(aerr),fmt.Sprint(rec)});if jerr!=nil {t.Fatal(jerr)}
     t.Logf("SHARING_RESULT %d/%d/%d %x",unit,i,pass,sha256.Sum256(data))
-    if n!=nil {b,_:=json.Marshal(n);saved=append(saved,n);snapshots=append(snapshots,string(b))}
+    if n.IsValid() {b,_:=json.Marshal(n);saved=append(saved,n);snapshots=append(snapshots,string(b))}
     for k,n:=range saved {b,_:=json.Marshal(n);if string(b)!=snapshots[k] {t.Fatal("retained result changed")}}
    }
   }

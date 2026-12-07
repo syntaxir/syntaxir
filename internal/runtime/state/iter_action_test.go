@@ -14,7 +14,7 @@ import (
 	"syntaxir.dev/sxir/internal/testing/compiletest"
 	"syntaxir.dev/sxir/pkg/runtime"
 	"syntaxir.dev/sxir/pkg/runtime/input"
-	"syntaxir.dev/sxir/pkg/runtime/value"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // TestEngineValueIterTable runs the iteration table (conform.IterCases) on the engine's compositions itemAt and
@@ -37,7 +37,7 @@ func TestEngineValueIterTable(t *testing.T) {
 			conform.BuiltinString: "ab",
 			conform.BuiltinBool:   true,
 			conform.MemberList:    c.ListNode(nil),
-			conform.BuiltinPair:   c.ListNode([]*value.Node{one, two}),
+			conform.BuiltinPair:   c.ListNode([]*valueimpl.Node{one, two}),
 		}
 		// The budget-controls reference build charges nothing, so its units are not checked.
 		err := conform.RunIters("engine", false, func(call, v string) (string, int) {

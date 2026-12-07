@@ -52,7 +52,7 @@ func TestGeneratedStreamTextCutAtCommit(t *testing.T) {
 			for _, size := range codegentest.StreamTextCommitChunks {
 				var units uint64
 				n := 0
-				err := prog.ParseStreamWith("main", &textCommitReader{s: in, size: size}, func(*value.Node) error {
+				err := prog.ParseStreamWith("main", &textCommitReader{s: in, size: size}, func(value.Node) error {
 					n++
 					return nil
 				}, engine.ParseOptions{Unit: unit, Expectations: true, ComputeReport: &units})
@@ -140,7 +140,7 @@ func main() {
 			for _, size := range chunks {
 				var units uint64
 				n := 0
-				err := g.ParseStream(&chunkReader{s: in, size: size}, func(*g.Node) error {
+				err := g.ParseStream(&chunkReader{s: in, size: size}, func(g.Node) error {
 					n++
 					return nil
 				}, g.WithUnit(unit), sxirruntime.WithComputeReport(&units))

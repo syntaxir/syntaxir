@@ -12,9 +12,9 @@ import (
 
 // compareSnapshotNode checks that Kind, Len and Value of a snapshot node answer as those of the node
 // it was frozen from, and follows the elements and the node fields of both.
-func compareSnapshotNode(t *testing.T, path string, s SnapshotNode, n *value.Node, kinds map[value.NodeKind]int) {
+func compareSnapshotNode(t *testing.T, path string, s SnapshotNode, n value.Node, kinds map[value.NodeKind]int) {
 	t.Helper()
-	if n == nil {
+	if !n.IsValid() {
 		if s.Valid() || s.Len() != 0 || s.Value() != nil {
 			t.Fatalf("%s: nil node, snapshot %v len %d value %v", path, s.Valid(), s.Len(), s.Value())
 		}
@@ -27,8 +27,8 @@ func compareSnapshotNode(t *testing.T, path string, s SnapshotNode, n *value.Nod
 	for i := range n.Len() {
 		compareSnapshotNode(t, fmt.Sprintf("%s[%d]", path, i), s.Child(i), n.Elem(i), kinds)
 	}
-	for name, fv := range n.Fields() {
-		if c, ok := fv.(*value.Node); ok && n.Kind() == value.KindStruct {
+	for name, c := range n.Fields() {
+		if c.IsValid() && c.Kind() != value.KindValue && n.Kind() == value.KindStruct {
 			sv, _ := s.Field(name)
 			compareSnapshotNode(t, path+"."+name, sv.(SnapshotNode), c, kinds)
 		}

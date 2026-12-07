@@ -42,15 +42,15 @@ func TestPublicStreamIteratorLifecycle(t *testing.T) {
 			if unit == input.Bytes {
 				wantEnd = 2
 			}
-			if err != nil || !ok || first == nil || first.Start() != 0 || first.End() != wantEnd || r.reads == 0 {
+			if err != nil || !ok || !first.IsValid() || first.Start() != 0 || first.End() != wantEnd || r.reads == 0 {
 				t.Fatalf("%s/%s first: node=%v ok=%v err=%v reads=%d", backend, unit, first, ok, err, r.reads)
 			}
 			second, ok, err := it.Next()
-			if err != nil || !ok || second == nil || second.Start() != wantEnd || second.End() != wantEnd+1 {
+			if err != nil || !ok || !second.IsValid() || second.Start() != wantEnd || second.End() != wantEnd+1 {
 				t.Fatalf("%s/%s second: node=%v ok=%v err=%v", backend, unit, second, ok, err)
 			}
 			for range 2 {
-				if n, ok, err := it.Next(); n != nil || ok || err != nil {
+				if n, ok, err := it.Next(); n.IsValid() || ok || err != nil {
 					t.Fatalf("%s/%s terminal result: %v %v %v", backend, unit, n, ok, err)
 				}
 			}
@@ -70,7 +70,7 @@ func TestPublicStreamIteratorLifecycle(t *testing.T) {
 	}
 	early.Close()
 	early.Close()
-	if n, ok, err := early.Next(); n != nil || ok || err != runtime.ErrStreamClosed {
+	if n, ok, err := early.Next(); n.IsValid() || ok || err != runtime.ErrStreamClosed {
 		t.Fatalf("early close: %v %v %v", n, ok, err)
 	}
 
@@ -86,7 +86,7 @@ func TestPublicStreamIteratorLifecycle(t *testing.T) {
 		t.Fatal("missing terminal syntax error")
 	}
 	failing.Close()
-	if n, ok, err := failing.Next(); n != nil || ok || err != terminal {
+	if n, ok, err := failing.Next(); n.IsValid() || ok || err != terminal {
 		t.Fatalf("unstable terminal error: %v %v %v", n, ok, err)
 	}
 }

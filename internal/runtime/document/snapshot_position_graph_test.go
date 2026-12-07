@@ -10,7 +10,7 @@ import (
 	"syntaxir.dev/sxir/internal/runtime/nodes"
 	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/pkg/runtime"
-	"syntaxir.dev/sxir/pkg/runtime/value"
+	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
 	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
@@ -25,7 +25,7 @@ func TestSnapshotPositionOverlayZeroAndOverflow(t *testing.T) {
 	p := &state.Parser{Control: state.NewBudgetControl(nil, runtime.Limits{})}
 	shared := shareSnapshotGraph(p, &previous, next)
 	n := snapshotHandle(&shared, 1)
-	materialized := (&Snapshot{graph: shared}).Materialize()
+	materialized := nodes.Stored((&Snapshot{graph: shared}).Materialize())
 	if shared.at(0) != previous.at(0) || shared.positions == nil || n.Start() != 0 || n.End() != 9 || materialized.Start() != 0 || materialized.End() != 9 || nodes.D(materialized).Mark != 9 {
 		t.Fatal("zero start or current generation was lost during exact re-sharing")
 	}
@@ -41,8 +41,8 @@ func TestSnapshotPositionOverlayZeroAndOverflow(t *testing.T) {
 }
 
 func TestSnapshotPositionOverlayCyclesAndTypedNil(t *testing.T) {
-	root := nodes.Ptr(nodes.Data{Start: 0, End: 128}.WithElems(make([]*value.Node, 128)))
-	nodes.D(root).Fields = valueimpl.Fields{{Name: "self", Value: root}, {Name: "typedNil", Value: (*value.Node)(nil)}, {Name: "scalarPosition", Value: 42}}
+	root := nodes.Ptr(nodes.Data{Start: 0, End: 128}.WithElems(make([]*valueimpl.Node, 128)))
+	nodes.D(root).Fields = valueimpl.Fields{{Name: "self", Value: root}, {Name: "typedNil", Value: (*valueimpl.Node)(nil)}, {Name: "scalarPosition", Value: 42}}
 	for i := range nodes.D(root).Len() {
 		nodes.D(root).SetElem(i, nodes.Ptr(nodes.Data{Start: int32(i), End: int32(i + 1), Mark: 1}))
 	}
@@ -50,7 +50,7 @@ func TestSnapshotPositionOverlayCyclesAndTypedNil(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	shifted := root.Clone()
+	shifted := nodes.Stored(sxirvalue.NodeOf(root).Clone())
 	sd := nodes.D(shifted)
 	sd.Start, sd.End, sd.Mark = 3, 131, 2
 	for _, n := range sd.All() {
@@ -77,7 +77,7 @@ func TestSnapshotPositionOverlayCyclesAndTypedNil(t *testing.T) {
 	if scalar, _ := s.Root().Field("scalarPosition"); scalar != 42 {
 		t.Fatal("scalar action value shifted")
 	}
-	materialized := s.Materialize()
+	materialized := nodes.Stored(s.Materialize())
 	if self, _ := nodes.D(materialized).Fields.Get("self"); self != materialized {
 		t.Fatal("materialized cycle changed")
 	}

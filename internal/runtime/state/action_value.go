@@ -5,7 +5,6 @@ package state
 import (
 	"strings"
 
-	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
 	"syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
@@ -51,11 +50,11 @@ func intIndex(x any, n int) (int, bool) {
 }
 
 // valItems is the operation seq.items in the node library.
-func valItems(x any) ([]*sxirvalue.Node, bool) {
+func valItems(x any) ([]*valueimpl.Node, bool) {
 	switch x := x.(type) {
 	case nil:
 		return nil, true
-	case *sxirvalue.Node:
+	case *valueimpl.Node:
 		if x == nil {
 			return nil, true
 		}
@@ -69,7 +68,7 @@ func valItems(x any) ([]*sxirvalue.Node, bool) {
 // read without materializing a chunked list. It is inlined where the units of the elements are
 // counted, which only need their number.
 func valLen(x any) (int, bool) {
-	n, ok := x.(*sxirvalue.Node)
+	n, ok := x.(*valueimpl.Node)
 	if !ok {
 		return 0, x == nil
 	}
@@ -80,8 +79,8 @@ func valLen(x any) (int, bool) {
 }
 
 // nodeOf is the operation node.of in the node library: x as a node, list, tuple or struct.
-func nodeOf(x any) (*sxirvalue.Node, bool) {
-	n, ok := x.(*sxirvalue.Node)
+func nodeOf(x any) (*valueimpl.Node, bool) {
+	n, ok := x.(*valueimpl.Node)
 	return n, ok && n != nil
 }
 
@@ -96,7 +95,7 @@ func seqKind(tuple bool) *valueimpl.Kind {
 // elemSpan is the operation seq.span in a context whose build range is start and end: an element of a list or
 // a tuple is a node, boxed if it was a scalar, a box adds the build range whatever range it holds, and nil adds
 // no range.
-func elemSpan(it *sxirvalue.Node, start, end int) (int, int, bool) {
+func elemSpan(it *valueimpl.Node, start, end int) (int, int, bool) {
 	if it == nil {
 		return 0, 0, false
 	}
@@ -107,7 +106,7 @@ func elemSpan(it *sxirvalue.Node, start, end int) (int, int, bool) {
 }
 
 // setSpan is the operation node.setSpan.
-func setSpan(n *sxirvalue.Node, start, end int) { D(n).Start, D(n).End = int32(start), int32(end) }
+func setSpan(n *valueimpl.Node, start, end int) { D(n).Start, D(n).End = int32(start), int32(end) }
 
 // strAdd is the operation str.add. Under a budget it charges the bytes of the result and copies them
 // in chunks, charging each.

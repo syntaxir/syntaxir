@@ -26,10 +26,10 @@ func TestDocumentSnapshotPublicContract(t *testing.T) {
 			t.Fatal("snapshot", err)
 		}
 		legacy := s.Materialize()
-		if legacy == nil {
+		if !legacy.IsValid() {
 			t.Fatal("materialize")
 		}
-		nodes.SetNodeStart(legacy, 999)
+		nodes.SetNodeStart(nodes.Stored(legacy), 999)
 		if s.Root().Start() == 999 {
 			t.Fatal("snapshot aliases materialized result")
 		}

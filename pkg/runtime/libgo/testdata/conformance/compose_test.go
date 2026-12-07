@@ -1,6 +1,6 @@
 package libgo
 
-import sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
+import valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 
 // The tables call the compositions that generated parsers print from Exec IR (the Action functions of
 // action_exec.go) through these helpers, which compose them as the lowered action expressions do: a list or a tuple
@@ -56,7 +56,7 @@ func (c *ActCtx) fxMember(x any, name string) any {
 	return fxValue(c.P.ActionMember(c, kind, x, name, field))
 }
 
-func (c *ActCtx) fxItems(fn string, v any) []*sxirvalue.Node { return fxValue(c.P.ActionItems(fn, v)) }
+func (c *ActCtx) fxItems(fn string, v any) []*valueimpl.Node { return fxValue(c.P.ActionItems(fn, v)) }
 
 func (c *ActCtx) fxPushItems(v any) { fxRaise(c.P.ActionPushItems(c, "concat", v)) }
 

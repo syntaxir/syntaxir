@@ -146,7 +146,7 @@ func TestStreamOutsideCapturedSequences(t *testing.T) {
 	prog := mustCompile(t, "rule main = x:(y:item* #stream) $$\nrule item = [0-9]")
 	for _, backend := range []Backend{Closure, Bytecode, BytecodeIterative} {
 		n := 0
-		err := prog.ParseStreamWith("main", strings.NewReader(strings.Repeat("1", 5000)), func(*sxirvalue.Node) error { n++; return nil }, ParseOptions{Backend: backend})
+		err := prog.ParseStreamWith("main", strings.NewReader(strings.Repeat("1", 5000)), func(sxirvalue.Node) error { n++; return nil }, ParseOptions{Backend: backend})
 		if err != nil || n != 5000 {
 			t.Errorf("%s: %d elements, %v; want 5000", backend, n, err)
 		}

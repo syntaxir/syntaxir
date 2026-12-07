@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"reflect"
 
-	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // ConfEvent is a call of a primitive operation. K identifies the call in the generated code; Counting
@@ -197,7 +197,7 @@ func confState(p any) (s confSnap) {
 		if confEmitting != q.Stream {
 			confEmitting = q.Stream
 			orig := q.Stream.Emit
-			q.Stream.Emit = func(v *sxirvalue.Node, c *BudgetControl) error {
+			q.Stream.Emit = func(v *valueimpl.Node, c *BudgetControl) error {
 				confEmits++
 				confEmitLast = confVal(v)
 				return orig(v, c)
@@ -324,7 +324,7 @@ func (p *TParser) ConfNoDrop(int) {}
 // value that is not a node.
 func confFresh(x any) string {
 	switch v := x.(type) {
-	case *sxirvalue.Node:
+	case *valueimpl.Node:
 		if v != nil {
 			return fmt.Sprint(D(v).Fresh)
 		}
@@ -370,7 +370,7 @@ func confVal(x any) any {
 		return fmt.Sprintf("ctx:%d:made:%d", v.Cbase, len(v.P.Created)-v.Cbase)
 	case *ActCtx:
 		return fmt.Sprintf("ctx:%d", v.cbase)
-	case *sxirvalue.Node:
+	case *valueimpl.Node:
 		if v == nil {
 			return nil
 		}

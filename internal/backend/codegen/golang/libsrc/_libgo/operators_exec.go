@@ -2,7 +2,7 @@
 
 package libgo
 
-import sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
+import valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 
 // OperatorsRuleParse parses an expression of the Operators Rule r with operators that bind tighter than
 // min, as the body of r: an activation of its own, which begins with an empty carry and gives the carry of
@@ -11,7 +11,7 @@ import sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
 // activation of its caller back when it returns.
 //
 // Printed from Exec IR function operatorsParse of internal/ir/code/exec/compose, specialized for missing, units.
-func (p *Parser) OperatorsRuleParse(r *Rule, min int) (*sxirvalue.Node, bool) {
+func (p *Parser) OperatorsRuleParse(r *Rule, min int) (*valueimpl.Node, bool) {
 	outer := p.carry
 	p.carry = operatorsRuleCarry{}
 	{
@@ -30,7 +30,7 @@ func (p *Parser) OperatorsRuleParse(r *Rule, min int) (*sxirvalue.Node, bool) {
 // recursive rule.
 //
 // Printed from Exec IR function operatorsLevel of internal/ir/code/exec/compose, specialized for missing, units.
-func (p *Parser) operatorsRuleLevel(r *Rule, min int) (*sxirvalue.Node, bool) {
+func (p *Parser) operatorsRuleLevel(r *Rule, min int) (*valueimpl.Node, bool) {
 	p.Depth++
 	if p.Depth > p.MaxDepth {
 		p.TooDeep()
@@ -48,7 +48,7 @@ func (p *Parser) operatorsRuleLevel(r *Rule, min int) (*sxirvalue.Node, bool) {
 // ends the loop: its right operand refused it, so it cannot apply to the operator as a whole.
 //
 // Printed from Exec IR function operatorsExpr of internal/ir/code/exec/compose, specialized for missing, units.
-func (p *Parser) operatorsRuleExpr(r *Rule, min int) (*sxirvalue.Node, bool) {
+func (p *Parser) operatorsRuleExpr(r *Rule, min int) (*valueimpl.Node, bool) {
 	var newest int
 	guard := -1
 	if p.afterEmpty {
@@ -157,7 +157,7 @@ func (p *Parser) operatorsRuleExpr(r *Rule, min int) (*sxirvalue.Node, bool) {
 // a cut fails the expression.
 //
 // Printed from Exec IR function operatorsNud of internal/ir/code/exec/compose, specialized for missing, units.
-func (p *Parser) operatorsRuleNud(r *Rule) (*sxirvalue.Node, bool) {
+func (p *Parser) operatorsRuleNud(r *Rule) (*valueimpl.Node, bool) {
 	var i int
 	p.skipTrivia(r)
 	m0 := p.Mark()

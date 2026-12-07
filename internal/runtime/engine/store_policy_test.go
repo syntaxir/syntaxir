@@ -27,7 +27,7 @@ func storePolicyRun(t *testing.T, prog *Program, c codegentest.StorePolicyCase, 
 	o := ParseOptions{Backend: b, Recognize: recognize, Profiles: []*instrument.Profile{&pr}}
 	var err error
 	if c.Stream {
-		err = prog.ParseStreamWith(c.Start, strings.NewReader(c.Input), func(*value.Node) error { return nil }, o)
+		err = prog.ParseStreamWith(c.Start, strings.NewReader(c.Input), func(value.Node) error { return nil }, o)
 	} else {
 		_, err = prog.ParseWith(c.Start, c.Input, o)
 	}

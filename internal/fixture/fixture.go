@@ -637,7 +637,7 @@ func runCase(p *engine.Parser, backend string, unit sxirinput.PositionUnit, inpu
 	}
 	node, parseErr := p.Parse(input, options...)
 	actual := Actual{}
-	if node != nil {
+	if node.IsValid() {
 		data, err := json.Marshal(node)
 		if err != nil {
 			return Actual{}, err
@@ -650,12 +650,12 @@ func runCase(p *engine.Parser, backend string, unit sxirinput.PositionUnit, inpu
 	switch {
 	case parseErr == nil:
 		actual.Outcome = Accepted
-		if node == nil {
+		if !node.IsValid() {
 			actual.Node = json.RawMessage("null")
 		}
 	case errors.As(parseErr, &many):
 		actual.Outcome = Recovered
-		if node == nil {
+		if !node.IsValid() {
 			actual.Node = json.RawMessage("null")
 		}
 		for _, e := range many {

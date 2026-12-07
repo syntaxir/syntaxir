@@ -27,7 +27,7 @@ func TestGeneratedBudgetErrorsAreDeterministic(t *testing.T) {
 		{"JSON", map[string]func(string, uint64) string{
 			"Parse": func(in string, b uint64) string {
 				n, err := gjson.Parse(in, gjson.WithLimits(gjson.Limits{Compute: b}))
-				return describe(n != nil, err)
+				return describe(n.IsValid(), err)
 			},
 			"ParseValue": func(in string, b uint64) string {
 				v, err := gjson.ParseValue(in, gjson.WithLimits(gjson.Limits{Compute: b}))
@@ -40,7 +40,7 @@ func TestGeneratedBudgetErrorsAreDeterministic(t *testing.T) {
 		{"CSV", map[string]func(string, uint64) string{
 			"Parse": func(in string, b uint64) string {
 				n, err := gcsv.Parse(in, gcsv.WithLimits(gcsv.Limits{Compute: b}))
-				return describe(n != nil, err)
+				return describe(n.IsValid(), err)
 			},
 			"ParseValue": func(in string, b uint64) string {
 				v, err := gcsv.ParseValue(in, gcsv.WithLimits(gcsv.Limits{Compute: b}))
@@ -50,7 +50,7 @@ func TestGeneratedBudgetErrorsAreDeterministic(t *testing.T) {
 		{"XML", map[string]func(string, uint64) string{
 			"Parse": func(in string, b uint64) string {
 				n, err := gxml.Parse(in, gxml.WithLimits(gxml.Limits{Compute: b}))
-				return describe(n != nil, err)
+				return describe(n.IsValid(), err)
 			},
 			"ParseValue": func(in string, b uint64) string {
 				v, err := gxml.ParseValue(in, gxml.WithLimits(gxml.Limits{Compute: b}))

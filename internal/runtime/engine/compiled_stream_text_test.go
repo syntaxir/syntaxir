@@ -61,7 +61,7 @@ rule item = "a" ";"
 	}
 	stream := func(p *Program, in string, b Backend, r func(string) io.Reader) string {
 		n := 0
-		err := p.ParseStreamWith("main", r(in), func(*value.Node) error { n++; return nil }, ParseOptions{Backend: b})
+		err := p.ParseStreamWith("main", r(in), func(value.Node) error { n++; return nil }, ParseOptions{Backend: b})
 		if err != nil {
 			return err.Error()
 		}

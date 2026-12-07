@@ -78,7 +78,7 @@ func TestStructuralQueryNestedShapesAreSound(t *testing.T) {
 		for _, in := range c.Inputs {
 			// Recovered parses report errors with their trees.
 			root, _ := p.Parse(in, engine.WithMissingTokens(3))
-			if root == nil {
+			if !root.IsValid() {
 				continue
 			}
 			candidates, err := every.Matches(root)
@@ -86,7 +86,8 @@ func TestStructuralQueryNestedShapesAreSound(t *testing.T) {
 				t.Fatal(err)
 			}
 			for _, m := range candidates {
-				n := m.Captures[0].Value.(*value.Node)
+				h := m.Captures[0].Value.(value.Node)
+				n, _ := value.StoredOf(h)
 				pattern := describeQueryValue(n, 3)
 				patterns++
 				if nodes.ShapeOf(n) == valueimpl.ShapeError {
@@ -94,14 +95,14 @@ func TestStructuralQueryNestedShapesAreSound(t *testing.T) {
 				}
 				q, err := query.Compile(pattern, s)
 				if err != nil {
-					t.Errorf("%s %q: pattern of %s rejected: %v", c.Name, in, n, err)
+					t.Errorf("%s %q: pattern of %s rejected: %v", c.Name, in, h, err)
 					continue
 				}
-				if m, err := q.Matches(n); err != nil || len(m) == 0 {
-					t.Errorf("%s %q: pattern of %s does not match it: %v", c.Name, in, n, err)
+				if m, err := q.Matches(h); err != nil || len(m) == 0 {
+					t.Errorf("%s %q: pattern of %s does not match it: %v", c.Name, in, h, err)
 				}
 				if _, err := prepared.Compile(pattern); err != nil {
-					t.Errorf("%s %q: pattern of %s rejected with the prepared schema: %v", c.Name, in, n, err)
+					t.Errorf("%s %q: pattern of %s rejected with the prepared schema: %v", c.Name, in, h, err)
 				}
 			}
 		}
@@ -114,7 +115,7 @@ func TestStructuralQueryNestedShapesAreSound(t *testing.T) {
 // describeQueryValue returns a pattern that matches v, describing it to the given depth.
 func describeQueryValue(v any, depth int) query.Pattern {
 	v = nodes.UnboxValue(v)
-	n, _ := v.(*value.Node)
+	n, _ := v.(*valueimpl.Node)
 	p := query.Pattern{Category: queryCategory(v)}
 	if n == nil || depth == 0 {
 		return p
@@ -156,7 +157,7 @@ func describeQueryValue(v any, depth int) query.Pattern {
 // queryCategory returns the query category of an unboxed value.
 func queryCategory(v any) string {
 	switch v := v.(type) {
-	case *value.Node:
+	case *valueimpl.Node:
 		if v == nil {
 			return "nil"
 		}

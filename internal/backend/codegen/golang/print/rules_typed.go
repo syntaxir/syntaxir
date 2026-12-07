@@ -158,9 +158,9 @@ func (p *primPrinter) goType(t prim.Type) string {
 	if p.untyped() {
 		switch t {
 		case prim.TypeValue:
-			return "*Node"
+			return "*StoredNode"
 		case prim.TypeVals:
-			return "[]*Node"
+			return "[]*StoredNode"
 		case prim.TypeFrame:
 			return "*CaptureFrame"
 		case prim.TypeRun:

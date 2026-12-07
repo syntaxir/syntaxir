@@ -195,7 +195,7 @@ if (isMainThread) {
 // (which fails beyond 10,000 levels, and then resultJSON returns ""): it writes the node with
 // WriteJSON, which keeps its own stack, and checks that it agrees with resultJSON where that
 // succeeds.
-func DeepResultJSON(t *testing.T, n *value.Node, err error) string {
+func DeepResultJSON(t *testing.T, n value.Node, err error) string {
 	var b strings.Builder
 	if err != nil {
 		e, _ := json.Marshal(err.Error())
@@ -501,7 +501,7 @@ func tsParsersShard(t *testing.T, root, node string, cases []Case, opts common.G
 						w.units = fmt.Sprintf("%d/-", used)
 					}
 				}
-				if n != nil {
+				if n.IsValid() {
 					w.str = n.String()
 				}
 				_, err = prog(s, bytes, true, missing, nil)
@@ -509,7 +509,7 @@ func tsParsersShard(t *testing.T, root, node string, cases []Case, opts common.G
 				if valueProg != nil {
 					w.typed, w.structs, w.zeros = true, structs, zeros
 					n, _ := valueProg(s, bytes, false, missing, nil)
-					if w.accepted = n != nil; w.accepted {
+					if w.accepted = n.IsValid(); w.accepted {
 						if w.value, err = canonicalEngineValue(n); err != nil {
 							t.Fatalf("%s: input %q: %v", c.Name, s, err)
 						}

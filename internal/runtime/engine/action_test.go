@@ -9,7 +9,6 @@ import (
 	"syntaxir.dev/sxir/internal/runtime/nodes"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
-	"syntaxir.dev/sxir/pkg/runtime/value"
 )
 
 func TestCaptures(t *testing.T) {
@@ -166,15 +165,15 @@ rule num = -" "* n:[0-9]+ #atomic => $n`)
 	}
 	// The final result has the range of the whole rule; intermediate nodes have the ranges of their
 	// fields.
-	if nodes.D(n).Start != 0 || nodes.D(n).End != 9 {
-		t.Errorf("root [%d,%d)", nodes.D(n).Start, nodes.D(n).End)
+	if nodes.D(nodes.Stored(n)).Start != 0 || nodes.D(nodes.Stored(n)).End != 9 {
+		t.Errorf("root [%d,%d)", nodes.D(nodes.Stored(n)).Start, nodes.D(nodes.Stored(n)).End)
 	}
-	left := n.Field("Left").(*value.Node)
-	if nodes.D(left).Start != 1 || nodes.D(left).End != 7 {
-		t.Errorf("left [%d,%d)", nodes.D(left).Start, nodes.D(left).End)
+	left := n.Field("Left")
+	if nodes.D(nodes.Stored(left)).Start != 1 || nodes.D(nodes.Stored(left)).End != 7 {
+		t.Errorf("left [%d,%d)", nodes.D(nodes.Stored(left)).Start, nodes.D(nodes.Stored(left)).End)
 	}
-	if r := left.Field("Right").(*value.Node); nodes.D(r).Start != 5 || nodes.D(r).End != 7 || nodes.D(r).Text != "22" {
-		t.Errorf("22 at [%d,%d) %q", nodes.D(r).Start, nodes.D(r).End, nodes.D(r).Text)
+	if r := left.Field("Right"); nodes.D(nodes.Stored(r)).Start != 5 || nodes.D(nodes.Stored(r)).End != 7 || nodes.D(nodes.Stored(r)).Text != "22" {
+		t.Errorf("22 at [%d,%d) %q", nodes.D(nodes.Stored(r)).Start, nodes.D(nodes.Stored(r)).End, nodes.D(nodes.Stored(r)).Text)
 	}
 }
 

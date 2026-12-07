@@ -15,7 +15,7 @@ var ErrStreamClosed = errors.New("stream iterator is closed")
 // Close releases parser state but never closes or interrupts its reader.
 // The standard library pull coroutine has no independently scheduled producer.
 type StreamIterator struct {
-	next     func() (*value.Node, bool)
+	next     func() (value.Node, bool)
 	stop     func()
 	terminal bool
 	err      error
@@ -25,19 +25,19 @@ type StreamIterator struct {
 // passes each committed element to yield, and returns the error that ends the parse, or nil; once
 // yield returns false it must stop and return. run starts with the first call of Next. Parsers
 // use it to offer an iterator; programs get one from a parser.
-func NewStreamIterator(run func(yield func(*value.Node) bool) error) *StreamIterator {
+func NewStreamIterator(run func(yield func(value.Node) bool) error) *StreamIterator {
 	it := &StreamIterator{}
-	it.next, it.stop = iter.Pull(func(yield func(*value.Node) bool) {
+	it.next, it.stop = iter.Pull(func(yield func(value.Node) bool) {
 		it.err = run(yield)
 	})
 	return it
 }
 
-// Next returns (node,true,nil), even for a successful discarded nil value.
-// Clean EOF is (nil,false,nil); terminal errors remain stable on later calls.
-func (it *StreamIterator) Next() (n *value.Node, ok bool, err error) {
+// Next returns (node,true,nil), even for a successful discarded nil value, which is the zero Node.
+// Clean EOF is (zero Node,false,nil); terminal errors remain stable on later calls.
+func (it *StreamIterator) Next() (n value.Node, ok bool, err error) {
 	if it.terminal {
-		return nil, false, it.err
+		return value.Node{}, false, it.err
 	}
 	defer func() {
 		if x := recover(); x != nil {
@@ -53,7 +53,7 @@ func (it *StreamIterator) Next() (n *value.Node, ok bool, err error) {
 	}
 	it.terminal = true
 	it.next, it.stop = nil, nil
-	return nil, false, it.err
+	return value.Node{}, false, it.err
 }
 
 // Close abandons unfinished parsing and is idempotent. It cannot interrupt a

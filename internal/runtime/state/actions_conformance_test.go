@@ -10,7 +10,7 @@ import (
 	"syntaxir.dev/sxir/internal/ir/code"
 	"syntaxir.dev/sxir/internal/ir/code/exec/conform"
 	"syntaxir.dev/sxir/internal/ir/code/exec/ref"
-	"syntaxir.dev/sxir/pkg/runtime/value"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // The engine's elements gathered and values made under conformance: every operation runs through its
@@ -22,7 +22,7 @@ type actionStateMachine struct {
 	*engineMachine
 	binder conform.Binder
 	ctx    *EvalCtx
-	ids    map[*value.Node]int64
+	ids    map[*valueimpl.Node]int64
 }
 
 type meteredActionState struct{ *actionStateMachine }
@@ -37,7 +37,7 @@ func newActionStateMachine(cfg ref.Config, controlled bool) conform.Impl {
 	case meteredEngine:
 		em = x.engineMachine
 	}
-	m := &actionStateMachine{engineMachine: em, ctx: &EvalCtx{P: em.p}, ids: map[*value.Node]int64{}}
+	m := &actionStateMachine{engineMachine: em, ctx: &EvalCtx{P: em.p}, ids: map[*valueimpl.Node]int64{}}
 	m.binder = conform.Binder{Methods: confActionStateBindings(m.p), Conv: actionStateConv{}}
 	if controlled {
 		return meteredActionState{m}
@@ -47,8 +47,8 @@ func newActionStateMachine(cfg ref.Config, controlled bool) conform.Impl {
 
 func (m *actionStateMachine) Act() any { return m.ctx }
 
-func (m *actionStateMachine) node(id int64) *value.Node {
-	n := new(value.Node)
+func (m *actionStateMachine) node(id int64) *valueimpl.Node {
+	n := new(valueimpl.Node)
 	m.ids[n] = id
 	return n
 }
@@ -58,7 +58,7 @@ func (m *actionStateMachine) Elem(id int64) any { return m.node(id) }
 func (m *actionStateMachine) Struct(id int64) any { return m.node(id) }
 
 // itemsBox holds the elements of a list, which the harness compares by identity.
-type itemsBox struct{ items []*value.Node }
+type itemsBox struct{ items []*valueimpl.Node }
 
 func (m *actionStateMachine) Items(ids []int64) any {
 	b := &itemsBox{}
@@ -68,7 +68,7 @@ func (m *actionStateMachine) Items(ids []int64) any {
 	return b
 }
 
-func (m *actionStateMachine) list(ns []*value.Node) []int64 {
+func (m *actionStateMachine) list(ns []*valueimpl.Node) []int64 {
 	ids := []int64{}
 	for _, n := range ns {
 		ids = append(ids, m.ids[n])
@@ -102,7 +102,7 @@ func (actionStateConv) ToImpl(arg any, t reflect.Type) (reflect.Value, bool) {
 }
 
 func (actionStateConv) FromImpl(v reflect.Value) (any, bool) {
-	if ns, ok := v.Interface().([]*value.Node); ok {
+	if ns, ok := v.Interface().([]*valueimpl.Node); ok {
 		return &itemsBox{items: ns}, true
 	}
 	return nil, false

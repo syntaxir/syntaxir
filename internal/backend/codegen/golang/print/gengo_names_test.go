@@ -104,8 +104,8 @@ func TestNames(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var node *Node = n // the library's Node
-	if node == nil {
+	var node Node = n // the library's Node
+	if !node.IsValid() {
 		t.Error("no node")
 	}
 	var _ Span // the library's Span

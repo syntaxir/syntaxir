@@ -5,7 +5,6 @@ import (
 
 	"syntaxir.dev/sxir/internal/runtime/nodes"
 	"syntaxir.dev/sxir/internal/runtime/program"
-	"syntaxir.dev/sxir/pkg/runtime/value"
 	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
@@ -41,7 +40,7 @@ func TestOperatorsRuleBuildUnusedOperator(t *testing.T) {
 			}
 			continue
 		}
-		n, _ := op.(*value.Node)
+		n, _ := op.(*valueimpl.Node)
 		if taken != 1 || n == nil || nodes.D(n).Text != "+" || nodes.D(n).Start != 1 || nodes.D(n).End != 2 {
 			t.Errorf("a read operator took %d nodes, and the action saw %v; want one, the string node of \"+\" at 1", taken, op)
 		}

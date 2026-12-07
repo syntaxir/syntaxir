@@ -92,12 +92,12 @@ func main() {
 	}
 
 	var lines, errors, totalMs int
-	count := func(e *value.Node) error {
+	count := func(e value.Node) error {
 		lines++
-		if e.Field("Level").(*value.Node).Text() == "ERROR" {
+		if e.Field("Level").Text() == "ERROR" {
 			errors++
 		}
-		ms, _ := strconv.Atoi(e.Field("Millis").(*value.Node).Text())
+		ms, _ := strconv.Atoi(e.Field("Millis").Text())
 		totalMs += ms
 		return nil
 	}

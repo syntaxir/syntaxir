@@ -164,12 +164,12 @@ func TestComputeReportStreamAndDocument(t *testing.T) {
 	skipWithoutEngineControls(t)
 	csvIn := inputs.CSVInput(40)
 	var gs, es uint64
-	err := gcsvstream.ParseStream(strings.NewReader(csvIn), func(*value.Node) error { return nil }, sxirruntime.WithComputeReport(&gs))
+	err := gcsvstream.ParseStream(strings.NewReader(csvIn), func(value.Node) error { return nil }, sxirruntime.WithComputeReport(&gs))
 	if err != nil {
 		t.Fatal(err)
 	}
 	p := load(t, "../testdata/grammars/csv/csv.sxir")
-	if err := p.ParseStream(strings.NewReader(csvIn), func(*value.Node) error { return nil }, engine.Use(sxirruntime.WithComputeReport(&es))); err != nil {
+	if err := p.ParseStream(strings.NewReader(csvIn), func(value.Node) error { return nil }, engine.Use(sxirruntime.WithComputeReport(&es))); err != nil {
 		t.Fatal(err)
 	}
 	// A stream counts the same logical units on every backend.
@@ -249,10 +249,10 @@ func TestComputeLimitStreamAgreesWithEngine(t *testing.T) {
 	p := load(t, "../testdata/grammars/csv/csv.sxir")
 	streams := map[string]func(r io.Reader, o ...sxirruntime.ParseOption) error{
 		"generated": func(r io.Reader, o ...sxirruntime.ParseOption) error {
-			return gcsvstream.ParseStream(r, func(*value.Node) error { return nil }, o...)
+			return gcsvstream.ParseStream(r, func(value.Node) error { return nil }, o...)
 		},
 		"engine": func(r io.Reader, o ...sxirruntime.ParseOption) error {
-			return p.ParseStream(r, func(*value.Node) error { return nil }, engine.Use(o...))
+			return p.ParseStream(r, func(value.Node) error { return nil }, engine.Use(o...))
 		},
 	}
 	readers := map[string]func() io.Reader{

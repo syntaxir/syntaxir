@@ -42,7 +42,7 @@ type workload struct {
 	gen func(input string, bytes bool) error
 	rec func(input string, opts ...sxirruntime.ParseOption) error
 	// tree parses with the generated parser under the options.
-	tree func(input string, opts ...sxirruntime.ParseOption) (*value.Node, error)
+	tree func(input string, opts ...sxirruntime.ParseOption) (value.Node, error)
 	// ast parses into typed values with the generated parser's ParseValue (nil if not generated).
 	ast func(input string) error
 	// std is the standard library parser to compare with (nil if there is none).
@@ -57,7 +57,7 @@ func genErr[N any](_ N, err error) error { return err }
 // run parses with the generated parser under the options and reports whether it returned a tree.
 func (w *workload) run(input string, opts ...sxirruntime.ParseOption) (bool, error) {
 	n, err := w.tree(input, opts...)
-	return n != nil, err
+	return n.IsValid(), err
 }
 
 var workloads = []workload{
@@ -69,7 +69,7 @@ var workloads = []workload{
 			}
 			return genErr(gjson.Parse(s))
 		},
-		tree:    func(s string, o ...sxirruntime.ParseOption) (*value.Node, error) { return gjson.Parse(s, o...) },
+		tree:    func(s string, o ...sxirruntime.ParseOption) (value.Node, error) { return gjson.Parse(s, o...) },
 		rec:     func(s string, o ...sxirruntime.ParseOption) error { return gjson.Recognize(s, o...) },
 		ast:     func(s string) error { return genErr(gjson.ParseValue(s)) },
 		stdName: "encoding_json", std: func(s string) error {
@@ -86,7 +86,7 @@ var workloads = []workload{
 			}
 			return genErr(gjson.Parse(s))
 		},
-		tree:    func(s string, o ...sxirruntime.ParseOption) (*value.Node, error) { return gjson.Parse(s, o...) },
+		tree:    func(s string, o ...sxirruntime.ParseOption) (value.Node, error) { return gjson.Parse(s, o...) },
 		rec:     func(s string, o ...sxirruntime.ParseOption) error { return gjson.Recognize(s, o...) },
 		ast:     func(s string) error { return genErr(gjson.ParseValue(s)) },
 		stdName: "encoding_json", std: func(s string) error {
@@ -102,7 +102,7 @@ var workloads = []workload{
 			}
 			return genErr(gcsv.Parse(s))
 		},
-		tree:    func(s string, o ...sxirruntime.ParseOption) (*value.Node, error) { return gcsv.Parse(s, o...) },
+		tree:    func(s string, o ...sxirruntime.ParseOption) (value.Node, error) { return gcsv.Parse(s, o...) },
 		rec:     func(s string, o ...sxirruntime.ParseOption) error { return gcsv.Recognize(s, o...) },
 		ast:     func(s string) error { return genErr(gcsv.ParseValue(s)) },
 		stdName: "encoding_csv", std: func(s string) error {
@@ -120,7 +120,7 @@ var workloads = []workload{
 			}
 			return genErr(gxml.Parse(s))
 		},
-		tree:    func(s string, o ...sxirruntime.ParseOption) (*value.Node, error) { return gxml.Parse(s, o...) },
+		tree:    func(s string, o ...sxirruntime.ParseOption) (value.Node, error) { return gxml.Parse(s, o...) },
 		rec:     func(s string, o ...sxirruntime.ParseOption) error { return gxml.Recognize(s, o...) },
 		ast:     func(s string) error { return genErr(gxml.ParseValue(s)) },
 		stdName: "encoding_xml", std: func(s string) error {
@@ -142,7 +142,7 @@ var workloads = []workload{
 			}
 			return genErr(gcalc.Parse(s))
 		},
-		tree:    func(s string, o ...sxirruntime.ParseOption) (*value.Node, error) { return gcalc.Parse(s, o...) },
+		tree:    func(s string, o ...sxirruntime.ParseOption) (value.Node, error) { return gcalc.Parse(s, o...) },
 		rec:     func(s string, o ...sxirruntime.ParseOption) error { return gcalc.Recognize(s, o...) },
 		ast:     func(s string) error { return genErr(gcalc.ParseValue(s)) },
 		stdName: "go_parser", std: func(s string) error { return genErr(parser.ParseExpr(s)) },
@@ -155,7 +155,7 @@ var workloads = []workload{
 			}
 			return genErr(gcalclr.Parse(s))
 		},
-		tree:    func(s string, o ...sxirruntime.ParseOption) (*value.Node, error) { return gcalclr.Parse(s, o...) },
+		tree:    func(s string, o ...sxirruntime.ParseOption) (value.Node, error) { return gcalclr.Parse(s, o...) },
 		rec:     func(s string, o ...sxirruntime.ParseOption) error { return gcalclr.Recognize(s, o...) },
 		ast:     func(s string) error { return genErr(gcalclr.ParseValue(s)) },
 		stdName: "go_parser", std: func(s string) error { return genErr(parser.ParseExpr(s)) },
@@ -168,7 +168,7 @@ var workloads = []workload{
 			}
 			return genErr(gminilang.Parse(s))
 		},
-		tree: func(s string, o ...sxirruntime.ParseOption) (*value.Node, error) { return gminilang.Parse(s, o...) },
+		tree: func(s string, o ...sxirruntime.ParseOption) (value.Node, error) { return gminilang.Parse(s, o...) },
 		rec:  func(s string, o ...sxirruntime.ParseOption) error { return gminilang.Recognize(s, o...) },
 		ast:  func(s string) error { return genErr(gminilang.ParseValue(s)) },
 	},
@@ -180,12 +180,12 @@ var workloads = []workload{
 			if b {
 				u = gminilang.Bytes
 			}
-			if n, _ := gminilang.Parse(s, gminilang.WithUnit(u)); n == nil {
+			if n, _ := gminilang.Parse(s, gminilang.WithUnit(u)); !n.IsValid() {
 				return io.ErrUnexpectedEOF
 			}
 			return nil
 		},
-		tree: func(s string, o ...sxirruntime.ParseOption) (*value.Node, error) { return gminilang.Parse(s, o...) },
+		tree: func(s string, o ...sxirruntime.ParseOption) (value.Node, error) { return gminilang.Parse(s, o...) },
 		rec:  func(s string, o ...sxirruntime.ParseOption) error { return gminilang.Recognize(s, o...) },
 		ast: func(s string) error {
 			if v, _ := gminilang.ParseValue(s); v == nil {
@@ -202,7 +202,7 @@ var workloads = []workload{
 			}
 			return genErr(goutline.Parse(s))
 		},
-		tree: func(s string, o ...sxirruntime.ParseOption) (*value.Node, error) { return goutline.Parse(s, o...) },
+		tree: func(s string, o ...sxirruntime.ParseOption) (value.Node, error) { return goutline.Parse(s, o...) },
 		rec:  func(s string, o ...sxirruntime.ParseOption) error { return goutline.Recognize(s, o...) },
 		ast:  func(s string) error { return genErr(goutline.ParseValue(s)) },
 	},
@@ -240,7 +240,7 @@ func load(tb testing.TB, path string) *engine.Parser {
 
 func parseOK(p *engine.Parser, w *workload, input string, opts ...engine.ParseOption) error {
 	n, err := p.Parse(input, opts...)
-	if w.partial && n != nil {
+	if w.partial && n.IsValid() {
 		return nil
 	}
 	return err
@@ -257,7 +257,7 @@ func TestWorkloads(t *testing.T) {
 			for _, be := range backends {
 				for _, u := range units {
 					n, err := p.Parse(input, engine.WithBackend(be.b), engine.WithUnit(u.u))
-					if err != nil && !(w.partial && n != nil) {
+					if err != nil && !(w.partial && n.IsValid()) {
 						t.Fatalf("%s/%s: %v", be.name, u.name, err)
 					}
 					if u.u == sxirinput.Bytes {
@@ -301,9 +301,9 @@ func TestWorkloads(t *testing.T) {
 func TestGeneratedDocumentAndStream(t *testing.T) {
 	type document interface {
 		Edit(start, end int, text string) error
-		Parse(...sxirruntime.ParseOption) (*value.Node, error)
+		Parse(...sxirruntime.ParseOption) (value.Node, error)
 	}
-	check := func(t *testing.T, input, marker string, newDoc func(string) (document, error), parse func(string, ...sxirruntime.ParseOption) (*value.Node, error)) {
+	check := func(t *testing.T, input, marker string, newDoc func(string) (document, error), parse func(string, ...sxirruntime.ParseOption) (value.Node, error)) {
 		at := utf8.RuneCountInString(input[:strings.Index(input, marker)+len(marker)])
 		doc, err := newDoc(input)
 		if err != nil {
@@ -350,14 +350,14 @@ func TestGeneratedDocumentAndStream(t *testing.T) {
 		input := inputs.CSVInput(500)
 		p := load(t, "../testdata/grammars/csv/csv.sxir")
 		var want, got []string
-		if err := p.ParseStream(strings.NewReader(input), func(n *value.Node) error {
+		if err := p.ParseStream(strings.NewReader(input), func(n value.Node) error {
 			b, err := json.Marshal(n)
 			want = append(want, string(b))
 			return err
 		}); err != nil {
 			t.Fatal(err)
 		}
-		if err := gcsvstream.ParseStream(strings.NewReader(input), func(n *gcsvstream.Node) error {
+		if err := gcsvstream.ParseStream(strings.NewReader(input), func(n gcsvstream.Node) error {
 			b, err := json.Marshal(n)
 			got = append(got, string(b))
 			return err
@@ -432,35 +432,21 @@ func BenchmarkParse(b *testing.B) {
 var walkSink int
 
 // readPositions returns the sum of the start and end of n and of every node below it, reached as
-// value.Walk reaches them (elements, then fields, nested []any included) but without its
-// bookkeeping, so that the reads of the positions dominate.
-func readPositions(n *value.Node) int {
-	if n == nil {
+// value.Walk reaches them (elements, then fields) but without its bookkeeping, so that the reads of
+// the positions dominate. A []any in a field, which only a graph built by hand holds, is read as
+// the handle of its field.
+func readPositions(n value.Node) int {
+	if !n.IsValid() {
 		return 0
 	}
 	sum := n.Start() + n.End()
 	for i, k := 0, n.Len(); i < k; i++ {
 		sum += readPositions(n.Elem(i))
 	}
-	for _, v := range n.Fields() {
-		sum += readFieldPositions(v)
+	for _, f := range n.Fields() {
+		sum += readPositions(f)
 	}
 	return sum
-}
-
-// readFieldPositions is readPositions over the value of a field.
-func readFieldPositions(v any) int {
-	switch v := v.(type) {
-	case *value.Node:
-		return readPositions(v)
-	case []any:
-		sum := 0
-		for _, x := range v {
-			sum += readFieldPositions(x)
-		}
-		return sum
-	}
-	return 0
 }
 
 // BenchmarkWalk walks the tree of each workload, parsed once by the closure engine and once by the
@@ -475,23 +461,23 @@ func BenchmarkWalk(b *testing.B) {
 			input := w.input(1)
 			p := load(b, w.grammar)
 			closure, err := p.Parse(input, engine.WithBackend(engine.Closure))
-			if closure == nil {
+			if !closure.IsValid() {
 				b.Fatal(err)
 			}
 			generated, err := w.tree(input)
-			if generated == nil {
+			if !generated.IsValid() {
 				b.Fatal(err)
 			}
 			for _, t := range []struct {
 				name string
-				root *value.Node
+				root value.Node
 			}{{"closure", closure}, {"generated", generated}} {
 				b.Run(t.name, func(b *testing.B) {
 					b.ReportAllocs()
 					for b.Loop() {
 						sum := 0
 						if err := value.Walk(t.root, func(v value.WalkVisit) (value.WalkAction, error) {
-							if v.Node != nil {
+							if v.Node.IsValid() {
 								sum += v.Node.Start() + v.Node.End()
 							}
 							return value.WalkContinue, nil
@@ -504,7 +490,7 @@ func BenchmarkWalk(b *testing.B) {
 			}
 			for _, t := range []struct {
 				name string
-				root *value.Node
+				root value.Node
 			}{{"closure-direct", closure}, {"generated-direct", generated}} {
 				b.Run(t.name, func(b *testing.B) {
 					b.ReportAllocs()
@@ -703,7 +689,7 @@ func BenchmarkStream(b *testing.B) {
 			b.ReportAllocs()
 			for b.Loop() {
 				n := 0
-				err := p.ParseStream(strings.NewReader(input), func(*value.Node) error { n++; return nil }, engine.WithBackend(be.b))
+				err := p.ParseStream(strings.NewReader(input), func(value.Node) error { n++; return nil }, engine.WithBackend(be.b))
 				if err != nil || n != 50001 {
 					b.Fatalf("%d records: %v", n, err)
 				}
@@ -715,7 +701,7 @@ func BenchmarkStream(b *testing.B) {
 		b.ReportAllocs()
 		for b.Loop() {
 			n := 0
-			err := gcsvstream.ParseStream(strings.NewReader(input), func(*gcsvstream.Node) error { n++; return nil })
+			err := gcsvstream.ParseStream(strings.NewReader(input), func(gcsvstream.Node) error { n++; return nil })
 			if err != nil || n != 50001 {
 				b.Fatalf("%d records: %v", n, err)
 			}

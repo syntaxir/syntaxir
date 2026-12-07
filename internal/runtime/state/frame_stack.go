@@ -1,6 +1,6 @@
 package state
 
-import "syntaxir.dev/sxir/pkg/runtime/value"
+import valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 
 // Capture frames live on a stack of the parse. A frame is taken when a rule's body, a repetition
 // element with captures of its own or an operator part begins, and every frame that a call took is
@@ -34,7 +34,7 @@ const (
 // frameStack is the capture-frame stack of a parse.
 type frameStack struct {
 	frames [][]Frame
-	slots  [][]*value.Node
+	slots  [][]*valueimpl.Node
 	top    FrameMark
 	// bytes is the capacity of the chunks, in bytes.
 	bytes uint64
@@ -89,7 +89,7 @@ func (s *frameStack) push(n int) *Frame {
 
 // nextChunk takes n slots from the start of the next chunk, which it adds, or replaces when it has
 // fewer than n slots (the chunks above the top hold no live frame).
-func (s *frameStack) nextChunk(n int) []*value.Node {
+func (s *frameStack) nextChunk(n int) []*valueimpl.Node {
 	if s.top.chunk < len(s.slots) && s.top.slot > 0 {
 		s.top.chunk++
 	}
@@ -97,11 +97,11 @@ func (s *frameStack) nextChunk(n int) []*value.Node {
 	size := max(slotChunk, n)
 	switch {
 	case c == len(s.slots):
-		s.slots = append(s.slots, make([]*value.Node, size))
+		s.slots = append(s.slots, make([]*valueimpl.Node, size))
 		s.bytes += uint64(size) * ptrBytes
 	case len(s.slots[c]) < n:
 		s.bytes -= uint64(len(s.slots[c])) * ptrBytes
-		s.slots[c] = make([]*value.Node, size)
+		s.slots[c] = make([]*valueimpl.Node, size)
 		s.bytes += uint64(size) * ptrBytes
 	}
 	s.top.slot = n

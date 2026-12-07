@@ -35,7 +35,7 @@ rule inner = "(" inner ")" / "a"`, "main")
 			if err != nil || constructCalls != 1 {
 				t.Fatalf("construction=%v options=%d", err, constructCalls)
 			}
-			if n, err := d.Parse(); n != nil || err == nil {
+			if n, err := d.Parse(); n.IsValid() || err == nil {
 				t.Fatalf("default depth: node=%v error=%v", n, err)
 			}
 			order = nil
@@ -45,7 +45,7 @@ rule inner = "(" inner ")" / "a"`, "main")
 						order = append(order, "invocation")
 					}
 				}))
-			if n == nil || err != nil || parseCalls != 1 || constructCalls != 1 {
+			if !n.IsValid() || err != nil || parseCalls != 1 || constructCalls != 1 {
 				t.Fatalf("override: node=%v error=%v counts=%d/%d", n, err, constructCalls, parseCalls)
 			}
 			if !reflect.DeepEqual(order, []string{"default", "invocation"}) {
@@ -56,7 +56,7 @@ rule inner = "(" inner ")" / "a"`, "main")
 			if err := d.Edit(0, 5, "((a))"); err != nil {
 				t.Fatal(err)
 			}
-			if n, err := d.Parse(); n != nil || err == nil {
+			if n, err := d.Parse(); n.IsValid() || err == nil {
 				t.Fatalf("default changed: node=%v error=%v", n, err)
 			}
 		})
@@ -76,13 +76,13 @@ rule main = "a" $$`, "main")
 			t.Fatal(err)
 		}
 		cancel()
-		if n, err := d.Parse(); n != nil || !errors.Is(err, context.Canceled) {
+		if n, err := d.Parse(); n.IsValid() || !errors.Is(err, context.Canceled) {
 			t.Fatalf("%s defaults: node=%v error=%v", backend, n, err)
 		}
-		if n, err := d.Parse(engine.WithContext(nil), engine.WithLimits(runtime.Limits{})); n == nil || err != nil {
+		if n, err := d.Parse(engine.WithContext(nil), engine.WithLimits(runtime.Limits{})); !n.IsValid() || err != nil {
 			t.Fatalf("%s override: node=%v error=%v", backend, n, err)
 		}
-		if n, err := d.Parse(); n != nil || !errors.Is(err, context.Canceled) {
+		if n, err := d.Parse(); n.IsValid() || !errors.Is(err, context.Canceled) {
 			t.Fatalf("%s defaults mutated: node=%v error=%v", backend, n, err)
 		}
 		ctx, cancel = context.WithCancel(context.Background())
@@ -123,7 +123,7 @@ rule inner = "(" inner ")" / "a"`, "main")
 			if _, err := p.Parse("((a))", b, engine.WithLimits(runtime.Limits{Depth: 1}), engine.WithLimits(runtime.Limits{Compute: runtime.Unlimited})); kind(err) != runtime.LimitDepth {
 				t.Fatalf("a later Compute dropped the Depth: %v", err)
 			}
-			if n, err := p.Parse("((a))", b, engine.WithLimits(runtime.Limits{Depth: 1}), engine.WithLimits(runtime.Limits{Depth: 20})); n == nil || err != nil {
+			if n, err := p.Parse("((a))", b, engine.WithLimits(runtime.Limits{Depth: 1}), engine.WithLimits(runtime.Limits{Depth: 20})); !n.IsValid() || err != nil {
 				t.Fatalf("a later Depth did not override: %v", err)
 			}
 			doc := func(l runtime.Limits) *engine.Document {
@@ -144,7 +144,7 @@ rule inner = "(" inner ")" / "a"`, "main")
 			if _, err := d.Parse(engine.WithLimits(runtime.Limits{Input: runtime.Unlimited, Depth: 20})); kind(err) != runtime.LimitCompute {
 				t.Fatalf("a call Input dropped the default Compute: %v", err)
 			}
-			if n, err := d.Parse(engine.WithLimits(runtime.Limits{Compute: runtime.Unlimited, Input: runtime.Unlimited})); n == nil || err != nil {
+			if n, err := d.Parse(engine.WithLimits(runtime.Limits{Compute: runtime.Unlimited, Input: runtime.Unlimited})); !n.IsValid() || err != nil {
 				t.Fatalf("call limits did not override the defaults: %v", err)
 			}
 			if _, err := d.Parse(engine.WithLimits(runtime.Limits{Compute: runtime.Unlimited})); kind(err) != runtime.LimitInput {

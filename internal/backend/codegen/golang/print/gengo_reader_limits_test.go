@@ -265,7 +265,7 @@ func engineReaderRun(prog *engine.Program, v readerRun) string {
 	elements := 0
 	switch {
 	case v.Stream:
-		err = prog.ParseStreamWith("main", readerOf(v), func(*value.Node) error { elements++; return nil }, o)
+		err = prog.ParseStreamWith("main", readerOf(v), func(value.Node) error { elements++; return nil }, o)
 	case v.At:
 		_, err = prog.ParseReaderAtWith("main", runReaderAt{v.Input, v.FailAt}, v.Size, o)
 	case v.FromString:
@@ -299,7 +299,7 @@ func generatedReaderRuns(t *testing.T, goBin string, runs []readerRun) []string 
 		stream := `return nil, 0, errors.New("no stream")`
 		if g.stream {
 			stream = fmt.Sprintf(`n := 0
-			err := g%d.ParseStream(r, func(*g%[1]d.Node) error { n++; return nil }, opts...)
+			err := g%d.ParseStream(r, func(g%[1]d.Node) error { n++; return nil }, opts...)
 			return nil, n, err`, i)
 		}
 		fmt.Fprintf(&parsers, `	{

@@ -9,6 +9,7 @@ import (
 
 	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // The hand-written Operators Rule loop and reset that the compositions of internal/ir/code/exec/compose
@@ -76,7 +77,7 @@ func (p *Parser) refApply(a *operatorsRuleAttempt) {
 func (p *Parser) refApplyErrors(a *operatorsRuleAttempt) {
 	p.recAdd(a.errs)
 }
-func (p *Parser) refOperatorsRuleParse(r *Rule, min int) (*sxirvalue.Node, bool) {
+func (p *Parser) refOperatorsRuleParse(r *Rule, min int) (*valueimpl.Node, bool) {
 	p.Depth++
 	if p.Depth > p.MaxDepth {
 		p.TooDeep()
@@ -85,7 +86,7 @@ func (p *Parser) refOperatorsRuleParse(r *Rule, min int) (*sxirvalue.Node, bool)
 	p.Depth--
 	return v, ok
 }
-func (p *Parser) refOperatorsRuleExpr(r *Rule, min int) (*sxirvalue.Node, bool) {
+func (p *Parser) refOperatorsRuleExpr(r *Rule, min int) (*valueimpl.Node, bool) {
 	pr := r.OperatorsRule
 	// The right operand of an infix part that consumed no input does not apply an empty infix part
 	// at its start, which would begin the same expression again without end.
@@ -177,7 +178,7 @@ func (p *Parser) refOperatorsRuleExpr(r *Rule, min int) (*sxirvalue.Node, bool) 
 	}
 	return lhs, true
 }
-func (p *Parser) refOperatorsRuleNud(r *Rule) (*sxirvalue.Node, int, bool) {
+func (p *Parser) refOperatorsRuleNud(r *Rule) (*valueimpl.Node, int, bool) {
 	pr := r.OperatorsRule
 	p.refSkipTrivia(pr)
 	m0 := p.Mark()
@@ -220,7 +221,7 @@ type oprTrace struct {
 	in    string
 	envs  []*Env
 	errs  []*sxirvalue.SyntaxError
-	nodes []*sxirvalue.Node
+	nodes []*valueimpl.Node
 	log   []string
 }
 
@@ -237,7 +238,7 @@ func oprLine(rng *rand.Rand, tr *oprTrace, name, lit string, slots int) matcher 
 	recover := rng.Intn(5) == 0
 	env := rng.Intn(5) == 0
 	k := rng.Intn(len(tr.envs))
-	return func(p *Parser) (*sxirvalue.Node, bool) {
+	return func(p *Parser) (*valueimpl.Node, bool) {
 		tr.log = append(tr.log, fmt.Sprintf("%s@%d", name, p.Pos))
 		if !strings.HasPrefix(tr.in[p.Pos:], lit) {
 			return nil, false
@@ -329,7 +330,7 @@ func oprRule(rng *rand.Rand, tr *oprTrace) *Rule {
 		// A skip that needs a "#" after its spaces recovers an error and then fails after
 		// consuming them, so that skipTrivia must reset what it did.
 		hash := rng.Intn(2) == 0
-		pr.Skip = func(p *Parser) (*sxirvalue.Node, bool) {
+		pr.Skip = func(p *Parser) (*valueimpl.Node, bool) {
 			tr.log = append(tr.log, fmt.Sprintf("skip@%d", p.Pos))
 			if p.Pos == len(tr.in) || tr.in[p.Pos] != ' ' {
 				return nil, false
@@ -371,13 +372,13 @@ func TestOperatorsRuleMatchesReference(t *testing.T) {
 			}
 			tr.in = in.String()
 			min := rng.Intn(3)
-			run := func(parseFn func(p *Parser) (*sxirvalue.Node, bool)) string {
+			run := func(parseFn func(p *Parser) (*valueimpl.Node, bool)) string {
 				tr.log = nil
 				p := &Parser{MaxDepth: 12}
 				if controlled {
 					p.setControl(newBudgetControl(sxirruntime.Limits{Memory: 1 << 40}))
 				}
-				var v *sxirvalue.Node
+				var v *valueimpl.Node
 				var ok bool
 				fatalMsg := ""
 				func() {
@@ -405,8 +406,8 @@ func TestOperatorsRuleMatchesReference(t *testing.T) {
 				return fmt.Sprintf("v=%s ok=%v fatal=%q pos=%d errs=%v env=%d trail=%d frame=%v cut=%v depth=%d log=%v",
 					oprShow(UnboxNode(v)), ok, fatalMsg, p.Pos, errs, env, len(p.Trail), p.Frame != nil, p.Cut, p.Depth, tr.log)
 			}
-			got := run(func(p *Parser) (*sxirvalue.Node, bool) { return p.OperatorsRuleParse(r, min) })
-			want := run(func(p *Parser) (*sxirvalue.Node, bool) { return p.refOperatorsRuleParse(r, min) })
+			got := run(func(p *Parser) (*valueimpl.Node, bool) { return p.OperatorsRuleParse(r, min) })
+			want := run(func(p *Parser) (*valueimpl.Node, bool) { return p.refOperatorsRuleParse(r, min) })
 			if got != want {
 				t.Fatalf("controlled %v round %d input %q min %d:\nprinted   %s\nreference %s", controlled, round, tr.in, min, got, want)
 			}

@@ -1,6 +1,6 @@
 package state
 
-import "syntaxir.dev/sxir/pkg/runtime/value"
+import valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 
 // Direct calls of a direct left recursion (design record 083, Mechanism C). A step rule of a leader
 // L (core.Policy.Step) is called only from L's body, and its body begins with the left call of L.
@@ -12,7 +12,7 @@ import "syntaxir.dev/sxir/pkg/runtime/value"
 // StepCall calls the step rule r from the body of its leader at binding level 0, as Call calls a
 // rule that is neither memoized nor a leader in a parse from scratch: one unit, then the body,
 // restoring the position and the recovered errors on failure.
-func (p *Parser) StepCall(r *Rule) (*value.Node, bool) {
+func (p *Parser) StepCall(r *Rule) (*valueimpl.Node, bool) {
 	if p.Missing != nil {
 		return p.Call(r, 0)
 	}
@@ -32,7 +32,7 @@ func (p *Parser) StepCall(r *Rule) (*value.Node, bool) {
 
 // LeftAnswer is the left call of the leader r at binding level 0 at the start of the body of one of
 // its step rules: the answer of LeftAnswerDirect where it applies, and Call otherwise.
-func (p *Parser) LeftAnswer(r *Rule) (*value.Node, bool) {
+func (p *Parser) LeftAnswer(r *Rule) (*valueimpl.Node, bool) {
 	if v, ok, answered := p.LeftAnswerDirect(r); answered {
 		return v, ok
 	}
@@ -46,7 +46,7 @@ func (p *Parser) LeftAnswer(r *Rule) (*value.Node, bool) {
 // key of r, the read of the result, its examined range, and its end, errors and value.
 // LeftAnswerDirect makes those events without the lookup. Otherwise, and in a parse that inserts
 // tokens, it makes none and reports false.
-func (p *Parser) LeftAnswerDirect(r *Rule) (*value.Node, bool, bool) {
+func (p *Parser) LeftAnswerDirect(r *Rule) (*valueimpl.Node, bool, bool) {
 	n := len(p.gamma)
 	if n == 0 || p.Missing != nil {
 		return nil, false, false

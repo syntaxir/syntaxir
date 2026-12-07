@@ -8,7 +8,6 @@ import (
 	"syntaxir.dev/sxir/internal/runtime/program"
 	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/pkg/runtime"
-	"syntaxir.dev/sxir/pkg/runtime/value"
 	"syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
@@ -39,15 +38,15 @@ func stateBudgetParser(lim runtime.Limits) *state.Parser {
 	return &state.Parser{Prog: prog, Input: state.Input{Control: state.NewBudgetControl(nil, lim)}}
 }
 
-func undoFixture(p *state.Parser) (*state.Frame, []*value.Node) {
+func undoFixture(p *state.Parser) (*state.Frame, []*valueimpl.Node) {
 	old0 := nodes.Ptr(nodes.Data{Text: "old-zero", Fields: valueimpl.Fields{{Name: "keep", Value: "zero"}}})
 	first0 := nodes.Ptr(nodes.Data{Text: "first-zero"})
 	latest0 := nodes.Ptr(nodes.Data{Text: "latest-zero"})
 	old1 := nodes.Ptr(nodes.Data{Text: "old-one"})
 	last1 := nodes.Ptr(nodes.Data{Text: "last-one"})
-	f := &state.Frame{Vals: []*value.Node{latest0, old1}}
+	f := &state.Frame{Vals: []*valueimpl.Node{latest0, old1}}
 	p.Trail = []state.Undo{{F: f, Slot: 0, Old: old0}, {F: f, Slot: 0, Old: first0}, {F: f, Slot: 1, Old: old1}, {F: f, Slot: 1, Old: last1}}
-	return f, []*value.Node{old0, first0, old1, last1, latest0}
+	return f, []*valueimpl.Node{old0, first0, old1, last1, latest0}
 }
 
 func diagnosticParser(lim runtime.Limits) *state.Parser {

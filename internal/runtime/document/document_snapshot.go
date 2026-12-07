@@ -273,19 +273,19 @@ func (n SnapshotNode) Fields() []SnapshotField {
 	return out
 }
 
-// Materialize makes an independent mutable graph, preserving sharing, cycles,
+// Materialize makes an independent graph, preserving sharing, cycles,
 // nil child slots, and nil versus allocated-empty slices.
-func (s *Snapshot) Materialize() *sxirvalue.Node {
+func (s *Snapshot) Materialize() sxirvalue.Node {
 	if s.graph.root == 0 {
-		return nil
+		return sxirvalue.Node{}
 	}
-	nodes := make([]*sxirvalue.Node, s.graph.count())
+	nodes := make([]*valueimpl.Node, s.graph.count())
 	for i := range nodes {
 		r := s.graph.at(i)
 		pos := s.graph.position(i, r)
 		nodes[i] = value.Ptr(value.Data{Kind: r.kind, Start: pos.start, End: pos.end, Text: r.text, Fresh: r.fresh, Terminal: r.terminal, Mark: pos.gen})
 	}
-	node := func(id int) *sxirvalue.Node {
+	node := func(id int) *valueimpl.Node {
 		if id == 0 {
 			return nil
 		}
@@ -296,7 +296,7 @@ func (s *Snapshot) Materialize() *sxirvalue.Node {
 		n := nodes[i]
 		if r.childChunked {
 			chunks := s.graph.childChunks[r]
-			elems := make([]*sxirvalue.Node, chunks.length)
+			elems := make([]*valueimpl.Node, chunks.length)
 			for part, ids := range chunks.parts {
 				for j, id := range ids {
 					elems[part*snapshotChildChunkSize+j] = node(id)
@@ -304,7 +304,7 @@ func (s *Snapshot) Materialize() *sxirvalue.Node {
 			}
 			value.D(n).SetElems(elems)
 		} else if r.children != nil {
-			elems := make([]*sxirvalue.Node, len(r.children))
+			elems := make([]*valueimpl.Node, len(r.children))
 			for j, id := range r.children {
 				elems[j] = node(id)
 			}
@@ -322,7 +322,7 @@ func (s *Snapshot) Materialize() *sxirvalue.Node {
 			}
 		}
 	}
-	return node(s.graph.root)
+	return sxirvalue.NodeOf(node(s.graph.root))
 }
 
 // snapshotContext observes actual cancellation without adding a field or a
@@ -356,7 +356,7 @@ func interruptsSnapshot(err error) bool {
 	return errors.As(err, &le) && le.Kind != runtime.LimitDepth || errors.As(err, &me)
 }
 
-func (d *Document) snapshotWith(o state.ParseOptions, legacy **sxirvalue.Node) (*Snapshot, error) {
+func (d *Document) snapshotWith(o state.ParseOptions, legacy **valueimpl.Node) (*Snapshot, error) {
 	if err := d.checkOptions(o); err != nil {
 		return nil, err
 	}
@@ -367,7 +367,7 @@ func (d *Document) snapshotWith(o state.ParseOptions, legacy **sxirvalue.Node) (
 	}
 	var result *Snapshot
 	output := input.OutputUnavailable
-	_, err := d.parseWithCapture(o, func(p *state.Parser, root *sxirvalue.Node, parseErr error) error {
+	_, err := d.parseWithCapture(o, func(p *state.Parser, root *valueimpl.Node, parseErr error) error {
 		if observed != nil && observed.interrupted || interruptsSnapshot(parseErr) {
 			return parseErr
 		}
@@ -472,20 +472,20 @@ type snapshotEdge struct {
 	name  string
 }
 type snapshotFrame struct {
-	node     *sxirvalue.Node
+	node     *valueimpl.Node
 	id, next int
 	edge     snapshotEdge
-	elems    valueimpl.ElemCursor[sxirvalue.Node] // the elements of node not yet visited
+	elems    valueimpl.ElemCursor[valueimpl.Node] // the elements of node not yet visited
 }
 
 // newSnapshotFrame returns the frame of the node n, whose element edges come before its field edges.
-func newSnapshotFrame(n *sxirvalue.Node, id int, edge snapshotEdge) snapshotFrame {
+func newSnapshotFrame(n *valueimpl.Node, id int, edge snapshotEdge) snapshotFrame {
 	return snapshotFrame{node: n, id: id, edge: edge, elems: value.D(n).Cursor()}
 }
 
 // unsupportedBox returns the dynamic type of the value of a box node that a snapshot cannot hold, as
 // it cannot hold a field value of that type, and nil for any other node.
-func unsupportedBox(n *sxirvalue.Node) reflect.Type {
+func unsupportedBox(n *valueimpl.Node) reflect.Type {
 	if n == nil || value.D(n).Kind != valueimpl.BoxKind {
 		return nil
 	}
@@ -499,13 +499,13 @@ func unsupportedBox(n *sxirvalue.Node) reflect.Type {
 // freezeSnapshotGraph registers identities before following their edges. The
 // explicit DFS stack gives deterministic child-then-field rejection paths and
 // supports arbitrary depth and caller-created cycles without recursion.
-func freezeSnapshotGraph(p *state.Parser, root *sxirvalue.Node) (snapshotGraph, *runtime.SnapshotCaptureError) {
+func freezeSnapshotGraph(p *state.Parser, root *valueimpl.Node) (snapshotGraph, *runtime.SnapshotCaptureError) {
 	var g snapshotGraph
 	if root == nil {
 		return g, nil
 	}
-	seen := make(map[*sxirvalue.Node]int)
-	register := func(n *sxirvalue.Node) (int, bool) {
+	seen := make(map[*valueimpl.Node]int)
+	register := func(n *valueimpl.Node) (int, bool) {
 		if n == nil {
 			return 0, false
 		}
@@ -540,7 +540,7 @@ func freezeSnapshotGraph(p *state.Parser, root *sxirvalue.Node) (snapshotGraph, 
 	for len(stack) > 0 {
 		p.Spend()
 		f := &stack[len(stack)-1]
-		var child *sxirvalue.Node
+		var child *valueimpl.Node
 		var edge snapshotEdge
 		if f.next < value.D(f.node).Len() {
 			edge = snapshotEdge{child: true, index: f.next}
@@ -555,7 +555,7 @@ func freezeSnapshotGraph(p *state.Parser, root *sxirvalue.Node) (snapshotGraph, 
 			edge = snapshotEdge{index: i, name: field.Name}
 			var val any
 			switch v := field.Value.(type) {
-			case *sxirvalue.Node:
+			case *valueimpl.Node:
 				child = v
 			case nil, int, string, bool:
 				val = v
@@ -570,7 +570,7 @@ func freezeSnapshotGraph(p *state.Parser, root *sxirvalue.Node) (snapshotGraph, 
 		id, fresh := register(child)
 		if edge.child {
 			g.nodes[f.id-1].children[edge.index] = id
-		} else if _, ok := value.D(f.node).Fields[edge.index].Value.(*sxirvalue.Node); ok {
+		} else if _, ok := value.D(f.node).Fields[edge.index].Value.(*valueimpl.Node); ok {
 			g.nodes[f.id-1].fields[edge.index].Value = snapshotRef(id)
 		}
 		f.next++

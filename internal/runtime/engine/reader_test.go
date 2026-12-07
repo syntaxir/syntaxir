@@ -40,7 +40,7 @@ var readerShapes = []readerShape{
 
 // parseShape parses in read in the shape sh, with the input that a watermark drops overwritten
 // (Tuning.PoisonDropped), so that a read below the floor that the floor misses changes the result.
-func (prog *Program) parseShape(sh readerShape, in string, o ParseOptions) (*value.Node, error) {
+func (prog *Program) parseShape(sh readerShape, in string, o ParseOptions) (value.Node, error) {
 	o.Tune.PoisonDropped = true
 	if sh.chunks == nil {
 		return prog.ParseReaderAtWith("main", strings.NewReader(in), int64(len(in)), o)
@@ -329,7 +329,7 @@ func TestReaderErrorInCharacter(t *testing.T) {
 				}
 				r = &budgetStreamReader{chunks: append([]string(nil), chunks...), err: boom, dataError: withData}
 				elements := 0
-				err := stream.ParseStreamWith("main", r, func(*value.Node) error { elements++; return nil }, o)
+				err := stream.ParseStreamWith("main", r, func(value.Node) error { elements++; return nil }, o)
 				if !errors.Is(err, boom) || elements > 1 {
 					t.Errorf("stream of %q, then the error (with the data %v): %d elements, %v", chunks, withData, elements, err)
 				}

@@ -6,7 +6,6 @@ import (
 
 	"syntaxir.dev/sxir/internal/runtime/nodes"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
-	"syntaxir.dev/sxir/pkg/runtime/value"
 )
 
 func TestOperatorsRuleCST(t *testing.T) {
@@ -37,14 +36,14 @@ func TestOperatorsRulePositions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if nodes.D(n).Start != 1 || nodes.D(n).End != 10 {
-		t.Errorf("root [%d,%d)", nodes.D(n).Start, nodes.D(n).End)
+	if nodes.D(nodes.Stored(n)).Start != 1 || nodes.D(nodes.Stored(n)).End != 10 {
+		t.Errorf("root [%d,%d)", nodes.D(nodes.Stored(n)).Start, nodes.D(nodes.Stored(n)).End)
 	}
-	mul := nodes.D(n).Elem(2)
+	mul := nodes.D(nodes.Stored(n)).Elem(2)
 	if nodes.D(mul).Start != 5 || nodes.D(mul).End != 10 {
 		t.Errorf("mul [%d,%d)", nodes.D(mul).Start, nodes.D(mul).End)
 	}
-	if op := nodes.D(n).Elem(1); nodes.D(op).Start != 3 || nodes.D(op).End != 4 {
+	if op := nodes.D(nodes.Stored(n)).Elem(1); nodes.D(op).Start != 3 || nodes.D(op).End != 4 {
 		t.Errorf("op [%d,%d)", nodes.D(op).Start, nodes.D(op).End)
 	}
 }
@@ -73,11 +72,11 @@ func TestOperatorsRulePositionsWithActions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if nodes.D(n).Start != 0 || nodes.D(n).End != 9 {
-		t.Errorf("root [%d,%d)", nodes.D(n).Start, nodes.D(n).End)
+	if nodes.D(nodes.Stored(n)).Start != 0 || nodes.D(nodes.Stored(n)).End != 9 {
+		t.Errorf("root [%d,%d)", nodes.D(nodes.Stored(n)).Start, nodes.D(nodes.Stored(n)).End)
 	}
-	if l := n.Field("L").(*value.Node); nodes.D(l).Start != 0 || nodes.D(l).End != 5 {
-		t.Errorf("left [%d,%d)", nodes.D(l).Start, nodes.D(l).End)
+	if l := n.Field("L"); nodes.D(nodes.Stored(l)).Start != 0 || nodes.D(nodes.Stored(l)).End != 5 {
+		t.Errorf("left [%d,%d)", nodes.D(nodes.Stored(l)).Start, nodes.D(nodes.Stored(l)).End)
 	}
 }
 
@@ -265,7 +264,7 @@ rule e = #operators {
 			prog := mustCompile(t, frame+"    "+tc.body+"\n}")
 			for _, b := range []Backend{Closure, Bytecode, BytecodeIterative} {
 				n, err := prog.ParseWith("main", tc.input, ParseOptions{Backend: b})
-				if got := n != nil && err == nil; got != tc.accept {
+				if got := n.IsValid() && err == nil; got != tc.accept {
 					t.Errorf("%v: got %v, %v; want accepted %v", b, n, err, tc.accept)
 				}
 			}

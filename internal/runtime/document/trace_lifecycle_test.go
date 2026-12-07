@@ -39,23 +39,23 @@ func TestTraceLifecycleDocumentDetachment(t *testing.T) {
 					if err != nil {
 						t.Fatal(err)
 					}
-					var n *sxirvalue.Node
+					var n sxirvalue.Node
 					got := traceLifecycleRecover(func() { n, err = d.Parse() })
 					switch outcome {
 					case "success":
-						if got != nil || err != nil || n == nil {
+						if got != nil || err != nil || !n.IsValid() {
 							t.Fatalf("node=%v err=%v panic=%v", n, err, got)
 						}
 					case "syntax":
 						var se *sxirvalue.SyntaxError
-						if got != nil || n != nil || !errors.As(err, &se) {
+						if got != nil || n.IsValid() || !errors.As(err, &se) {
 							t.Fatalf("node=%v err=%v panic=%v", n, err, got)
 						}
 						if d.Memo().Len() == 0 {
 							t.Fatal("syntax failure discarded reusable memo")
 						}
 					case "trace-panic":
-						if got != token || n != nil || err != nil {
+						if got != token || n.IsValid() || err != nil {
 							t.Fatalf("node=%v err=%v panic=%v", n, err, got)
 						}
 						if d.Memo().Len() != 0 || d.Runs() != nil || d.Kids() != nil || d.Machine() != nil {
@@ -66,9 +66,9 @@ func TestTraceLifecycleDocumentDetachment(t *testing.T) {
 					if e.Kind != TraceEnter || e.Rule != "main" || e.Depth != 1 || e.Pos != 0 {
 						t.Fatal("saved event metadata changed")
 					}
-					var clone *sxirvalue.Node
+					var clone sxirvalue.Node
 					var before string
-					if n != nil {
+					if n.IsValid() {
 						clone = n.Clone()
 						before = resultJSON(clone, nil)
 						if got, want := resultJSON(n, nil), resultJSON(prog.ParseWith("main", text, ParseOptions{Backend: b, Unit: u})); got != want {
@@ -90,7 +90,7 @@ func TestTraceLifecycleDocumentDetachment(t *testing.T) {
 						t.Fatalf("retry %s; fresh %s", got, want)
 					}
 					assertTraceParserDetached(t, state.TraceParser(e), false)
-					if clone != nil && resultJSON(clone, nil) != before {
+					if clone.IsValid() && resultJSON(clone, nil) != before {
 						t.Fatal("document teardown/retry changed cloned historical result")
 					}
 				})

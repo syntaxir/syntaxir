@@ -9,7 +9,7 @@ import (
 	"syntaxir.dev/sxir/internal/testing/compiletest"
 	"syntaxir.dev/sxir/pkg/runtime"
 	"syntaxir.dev/sxir/pkg/runtime/input"
-	"syntaxir.dev/sxir/pkg/runtime/value"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // TestEngineValuePushTable runs the push table (conform.PushCases) on the engine's compositions push and
@@ -32,7 +32,7 @@ func TestEngineValuePushTable(t *testing.T) {
 			conform.BuiltinString: "ab",
 			conform.BuiltinBool:   true,
 			conform.MemberList:    c.ListNode(nil),
-			conform.BuiltinPair:   c.ListNode([]*value.Node{one, two}),
+			conform.BuiltinPair:   c.ListNode([]*valueimpl.Node{one, two}),
 			conform.BuiltinFunc:   builtinFunc{},
 		}
 		// The engine's pushItems counts no unit: the code of an action counts the elements that

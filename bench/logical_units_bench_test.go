@@ -42,7 +42,7 @@ func BenchmarkLogicalUnits(b *testing.B) {
 		for _, un := range []string{"Bytes", "CodePoints"} {
 			unit := sxirruntime.WithUnit(logicalUnitsOf[un])
 			for i, api := range []string{"Parse", "ParseValue"} {
-				pick := func(n func(string, ...sxirruntime.ParseOption) (*value.Node, error), v func(string, ...sxirruntime.ParseOption) (any, error)) func(string, ...sxirruntime.ParseOption) error {
+				pick := func(n func(string, ...sxirruntime.ParseOption) (value.Node, error), v func(string, ...sxirruntime.ParseOption) (any, error)) func(string, ...sxirruntime.ParseOption) error {
 					if i == 0 {
 						return func(s string, o ...sxirruntime.ParseOption) error { _, err := n(s, o...); return err }
 					}

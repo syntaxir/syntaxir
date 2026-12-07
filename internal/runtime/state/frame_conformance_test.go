@@ -11,7 +11,7 @@ import (
 	"syntaxir.dev/sxir/internal/ir/code/exec"
 	"syntaxir.dev/sxir/internal/ir/code/exec/conform"
 	"syntaxir.dev/sxir/internal/ir/code/exec/ref"
-	"syntaxir.dev/sxir/pkg/runtime/value"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // The engine's capture frames under conformance: every frame operation runs through its binding in
@@ -50,7 +50,7 @@ func (m *frameMachine) UseRegisters(regs map[string]any) { m.regs = regs }
 
 func (m *frameMachine) Handle(name string) any {
 	if name == conform.OprNodeOp {
-		return new(value.Node)
+		return new(valueimpl.Node)
 	}
 	panic("engine binding: no handle " + name)
 }

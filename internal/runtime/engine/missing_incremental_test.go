@@ -159,7 +159,7 @@ func isSyntaxErrors(err error) bool {
 // snapshotJSON renders the text, tree and error of the snapshot s.
 func snapshotJSON(t *testing.T, s interface {
 	Text() string
-	Materialize() *value.Node
+	Materialize() value.Node
 	Error() error
 }) string {
 	t.Helper()
@@ -212,7 +212,7 @@ func TestStreamInsertionMatchesBatch(t *testing.T) {
 func streamInsertionDifference(t *testing.T, prog *Program, in string, o ParseOptions) string {
 	t.Helper()
 	var elements []string
-	streamErr := prog.ParseStreamWith("streamed", strings.NewReader(in), func(n *value.Node) error {
+	streamErr := prog.ParseStreamWith("streamed", strings.NewReader(in), func(n value.Node) error {
 		elements = append(elements, codegentest.ResultJSON(n, nil))
 		return nil
 	}, o)
@@ -228,12 +228,12 @@ func streamInsertionDifference(t *testing.T, prog *Program, in string, o ParseOp
 	if errText(streamErr) != errText(err) {
 		return fmt.Sprintf("stream error %s, batch error %s", errText(streamErr), errText(err))
 	}
-	if whole == nil {
+	if !whole.IsValid() {
 		return ""
 	}
 	var want []string
-	for _, n := range nodes.D(whole.Field("items").(*value.Node)).All() {
-		want = append(want, codegentest.ResultJSON(n, nil))
+	for _, n := range nodes.D(nodes.Stored(whole.Field("items"))).All() {
+		want = append(want, codegentest.ResultJSON(value.NodeOf(n), nil))
 	}
 	if got, want := strings.Join(elements, "\n"), strings.Join(want, "\n"); got != want {
 		return fmt.Sprintf("elements\n %s\nbatch elements\n %s", got, want)

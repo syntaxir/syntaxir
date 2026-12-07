@@ -8,7 +8,6 @@ import (
 
 	. "syntaxir.dev/sxir/internal/runtime/engine"
 	"syntaxir.dev/sxir/internal/runtime/nodes"
-	"syntaxir.dev/sxir/pkg/runtime/value"
 	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
@@ -23,8 +22,9 @@ func TestSnapshotSharingCyclesAndTypedNil(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	nodes.D(legacy).SetElems([]*value.Node{legacy, nil})
-	nodes.D(legacy).Fields = valueimpl.Fields{{Name: "self", Value: legacy}, {Name: "typedNil", Value: (*value.Node)(nil)}, {Name: "int", Value: 7}, {Name: "text", Value: "a"}}
+	stored := nodes.Stored(legacy)
+	nodes.D(stored).SetElems([]*valueimpl.Node{stored, nil})
+	nodes.D(stored).Fields = valueimpl.Fields{{Name: "self", Value: stored}, {Name: "typedNil", Value: (*valueimpl.Node)(nil)}, {Name: "int", Value: 7}, {Name: "text", Value: "a"}}
 	first, err := d.SnapshotWith(ParseOptions{})
 	if err != nil {
 		t.Fatal(err)
@@ -39,11 +39,11 @@ func TestSnapshotSharingCyclesAndTypedNil(t *testing.T) {
 	if v, ok := second.Root().Field("typedNil"); !ok || v != (SnapshotNode{}) {
 		t.Fatal("typed nil")
 	}
-	materialized := second.Materialize()
+	materialized := nodes.Stored(second.Materialize())
 	if nodes.D(materialized).Elem(0) != materialized || nodes.D(materialized).Fields[0].Value != materialized {
 		t.Fatal("materialized cycle")
 	}
-	nodes.D(legacy).Fields[3].Value = "changed"
+	nodes.D(stored).Fields[3].Value = "changed"
 	if first.Root().Fields()[3].Value != "a" || second.Root().Fields()[3].Value != "a" {
 		t.Fatal("legacy mutation reached snapshots")
 	}

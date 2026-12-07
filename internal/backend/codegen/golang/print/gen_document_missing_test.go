@@ -126,7 +126,7 @@ func generatedDocumentInsertionMismatches(t *testing.T, goBin, lib string, cases
 	var names []string
 	var want [][]uint64
 	// A rejected parse returns an error, and a node parse also no tree; a typed value may be a scalar.
-	parseFunc, rejected := "Parse", [2]string{"n", "n != nil || err == nil"}
+	parseFunc, rejected := "Parse", [2]string{"n", "n.IsValid() || err == nil"}
 	if typed {
 		parseFunc, rejected = "ParseValue", [2]string{"_", "err == nil"}
 	}

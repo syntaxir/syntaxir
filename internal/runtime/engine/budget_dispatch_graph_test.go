@@ -60,7 +60,7 @@ rule expr = #operators {
 				// context stops it. A compute limit of one unit need not, as a parse that reuses the whole
 				// result counts only the entry into its start rule.
 				blocked, err := d.ParseWith(ParseOptions{Unit: unit, Context: cancelled})
-				if blocked != nil || !errors.Is(err, context.Canceled) {
+				if blocked.IsValid() || !errors.Is(err, context.Canceled) {
 					t.Fatalf("iteration %d: cached result bypassed admission: %v", i, err)
 				}
 				if err := d.Edit(0, 1, "a"); err != nil {
@@ -82,7 +82,7 @@ func TestBudgetClosureDispatchMetersZeroWidthExpressions(t *testing.T) {
 	for _, unit := range []input.PositionUnit{input.CodePoints, input.Bytes} {
 		opts := ParseOptions{Unit: unit, Recognize: true, Limits: runtime.Limits{Compute: 16}}
 		n, err := prog.ParseWith("main", "", opts)
-		if n != nil || !errors.Is(err, runtime.ErrLimit) {
+		if n.IsValid() || !errors.Is(err, runtime.ErrLimit) {
 			t.Fatalf("zero-width calls bypassed budget: node=%v error=%v", n, err)
 		}
 		if _, err := straight.ParseWith("main", "", opts); err != nil {

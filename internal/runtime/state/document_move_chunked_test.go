@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"syntaxir.dev/sxir/internal/runtime/nodes"
-	"syntaxir.dev/sxir/pkg/runtime/value"
 	"syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
@@ -16,14 +15,14 @@ import (
 // a field and no elements (a leaf shortcut that ignored its fields would not move the node of the
 // field), and an empty node.
 type movedList struct {
-	root, earlier *value.Node   // earlier holds the list of the root before the move
-	elems         []*value.Node // the elements at the start
-	fieldNodes    map[int]*value.Node
-	tree          *valueimpl.Chunked[value.Node]
+	root, earlier *valueimpl.Node   // earlier holds the list of the root before the move
+	elems         []*valueimpl.Node // the elements at the start
+	fieldNodes    map[int]*valueimpl.Node
+	tree          *valueimpl.Chunked[valueimpl.Node]
 }
 
 func newMovedList(n int, chunked, emptyRoot bool) *movedList {
-	m := &movedList{fieldNodes: map[int]*value.Node{}}
+	m := &movedList{fieldNodes: map[int]*valueimpl.Node{}}
 	for i := range n {
 		pos := int32(1 + i)
 		switch i % 3 {
@@ -37,7 +36,7 @@ func newMovedList(n int, chunked, emptyRoot bool) *movedList {
 			m.elems = append(m.elems, nodes.Ptr(nodes.Data{Kind: valueimpl.MatchKind, Start: pos, End: pos}))
 		}
 	}
-	list := func() *value.Node {
+	list := func() *valueimpl.Node {
 		d := nodes.Data{Kind: valueimpl.ListKind, Start: 1, End: int32(n + 1)}
 		if emptyRoot {
 			d.End = 1
@@ -131,7 +130,7 @@ func TestDocMoveLeafWithFields(t *testing.T) {
 	t.Parallel()
 	f := nodes.Ptr(nodes.Data{Start: 1, End: 2})
 	g := nodes.Ptr(nodes.Data{Start: 1, End: 2, Fields: valueimpl.Fields{{Name: "f", Value: f}}})
-	root := nodes.Ptr(nodes.Data{Start: 1, End: 2}.WithElems([]*value.Node{g}))
+	root := nodes.Ptr(nodes.Data{Start: 1, End: 2}.WithElems([]*valueimpl.Node{g}))
 	p := docParser()
 	p.Edits = append(p.Edits, DocEdit{Delta: 1})
 	p.Gen = 1
@@ -146,8 +145,8 @@ func TestDocMoveLeafWithFields(t *testing.T) {
 func TestDocMoveNodeWithElements(t *testing.T) {
 	t.Parallel()
 	leaf := nodes.Ptr(nodes.Data{Start: 1, End: 2})
-	g := nodes.Ptr(nodes.Data{Kind: valueimpl.ListKind, Start: 1, End: 2}.WithElems([]*value.Node{leaf}))
-	root := nodes.Ptr(nodes.Data{Kind: valueimpl.ListKind, Start: 1, End: 2}.WithElems([]*value.Node{g}))
+	g := nodes.Ptr(nodes.Data{Kind: valueimpl.ListKind, Start: 1, End: 2}.WithElems([]*valueimpl.Node{leaf}))
+	root := nodes.Ptr(nodes.Data{Kind: valueimpl.ListKind, Start: 1, End: 2}.WithElems([]*valueimpl.Node{g}))
 	p := docParser()
 	p.Edits = append(p.Edits, DocEdit{Delta: 1})
 	p.Gen = 1

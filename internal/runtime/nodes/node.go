@@ -13,17 +13,17 @@ import (
 )
 
 // Data is the representation of a value.Node.
-type Data = valueimpl.Data[value.Node]
+type Data = valueimpl.Data[valueimpl.Node]
 
 // D returns the representation of n. A value.Node holds its representation as its only field.
-func D(n *value.Node) *Data { return (*Data)(unsafe.Pointer(n)) }
+func D(n *valueimpl.Node) *Data { return (*Data)(unsafe.Pointer(n)) }
 
 // Of returns the node with the representation d.
-func Of(d Data) value.Node { return *(*value.Node)(unsafe.Pointer(&d)) }
+func Of(d Data) valueimpl.Node { return *(*valueimpl.Node)(unsafe.Pointer(&d)) }
 
 // Ptr returns a new node with the representation d.
-func Ptr(d Data) *value.Node {
-	n := new(value.Node)
+func Ptr(d Data) *valueimpl.Node {
+	n := new(valueimpl.Node)
 	*D(n) = d
 	return n
 }
@@ -31,7 +31,7 @@ func Ptr(d Data) *value.Node {
 // IsNode reports whether n is a node of the value model (a string node, a tuple or list node, a
 // node of a named node type, or an error value) rather than a struct, a box or a list or tuple
 // value.
-func IsNode(n *value.Node) bool {
+func IsNode(n *valueimpl.Node) bool {
 	if k := D(n).Kind; k != nil && k.Base >= 0 && k.Base <= valueimpl.BaseMissing {
 		return true
 	}
@@ -40,7 +40,7 @@ func IsNode(n *value.Node) bool {
 
 // UnboxNode returns the value that the carrier n stands for: the box's value for a box, nil for
 // nil, and n otherwise.
-func UnboxNode(n *value.Node) any {
+func UnboxNode(n *valueimpl.Node) any {
 	if n == nil {
 		return nil
 	}
@@ -52,7 +52,7 @@ func UnboxNode(n *value.Node) any {
 
 // UnboxValue is UnboxNode for a value that may be a carrier.
 func UnboxValue(v any) any {
-	if n, ok := v.(*value.Node); ok {
+	if n, ok := v.(*valueimpl.Node); ok {
 		return UnboxNode(n)
 	}
 	return v
@@ -74,8 +74,8 @@ func NewNodeTypeKinds(typ string) *NodeTypeKinds {
 // Convert returns the node of the named node type of ks that the value v converts to: a copy of
 // v with the same range and content, or v itself if it already has the type. It reports false if
 // v is not a string, tuple or list node.
-func (ks *NodeTypeKinds) Convert(v any) (*value.Node, bool) {
-	n, ok := v.(*value.Node)
+func (ks *NodeTypeKinds) Convert(v any) (*valueimpl.Node, bool) {
+	n, ok := v.(*valueimpl.Node)
 	if !ok || n == nil || !HasBase(n) {
 		return nil, false
 	}
@@ -84,14 +84,14 @@ func (ks *NodeTypeKinds) Convert(v any) (*value.Node, bool) {
 
 // HasBase reports whether n is a string, tuple or list node, of a named node type or not: a node that
 // a conversion converts.
-func HasBase(n *value.Node) bool {
+func HasBase(n *valueimpl.Node) bool {
 	k := D(n).Kind
 	return k != nil && k.Base >= 0 && k.Base <= valueimpl.BaseList
 }
 
 // Retype returns n, a string, tuple or list node (HasBase), as a node of the named node type of ks: a
 // copy of n with the same range and content, or n itself if it already has the type.
-func (ks *NodeTypeKinds) Retype(n *value.Node) *value.Node {
+func (ks *NodeTypeKinds) Retype(n *valueimpl.Node) *valueimpl.Node {
 	d := D(n)
 	k := ks[d.Kind.Base]
 	if d.Kind == k {
@@ -112,7 +112,7 @@ func (ks *NodeTypeKinds) Retype(n *value.Node) *value.Node {
 
 // ConvertOwned gives n, a node that nothing else holds, the named node type of ks in place. It
 // reports false if n is not a string, tuple or list node.
-func (ks *NodeTypeKinds) ConvertOwned(n *value.Node) bool {
+func (ks *NodeTypeKinds) ConvertOwned(n *valueimpl.Node) bool {
 	if n == nil || !HasBase(n) {
 		return false
 	}
@@ -121,12 +121,14 @@ func (ks *NodeTypeKinds) ConvertOwned(n *value.Node) bool {
 }
 
 // FieldOf returns the value of the field name of n.
-func FieldOf(n *value.Node, name string) (any, bool) {
+func FieldOf(n *valueimpl.Node, name string) (any, bool) {
 	return D(n).Fields.Get(name)
 }
 
 // ShapeOf returns what n stands for in the value model.
-func ShapeOf(n *value.Node) valueimpl.Shape { return valueimpl.ShapeOfKind(D(n).Kind, D(n).Terminal) }
+func ShapeOf(n *valueimpl.Node) valueimpl.Shape {
+	return valueimpl.ShapeOfKind(D(n).Kind, D(n).Terminal)
+}
 
 // KindOfShape returns the value.NodeKind of a node that has the shape. It agrees with
 // value.Node.Kind, which TestKindOfShape checks.
@@ -182,6 +184,18 @@ func tupleTerm(n int) string {
 
 // CaptureLocations returns the locations of the captures of the tuple node n, in name order (see
 // valueimpl.CaptureLocations).
-func CaptureLocations(n *value.Node) []valueimpl.CaptureLocation {
+func CaptureLocations(n *valueimpl.Node) []valueimpl.CaptureLocation {
 	return valueimpl.CaptureLocations(D(n), D)
+}
+
+// Stored returns the stored node of the handle n, for code that reads the representation of a
+// result: tests and diagnostics. A parse from scratch reaches every node at distance 0; Stored
+// panics on a handle at another distance, whose stored positions are those of another text, and on
+// a handle of a scalar in a field, which has no stored node of its own.
+func Stored(n value.Node) *valueimpl.Node {
+	p, dist := value.StoredOf(n)
+	if dist != 0 {
+		panic("nodes: Stored of a handle at a distance")
+	}
+	return p
 }

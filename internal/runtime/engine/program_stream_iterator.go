@@ -39,8 +39,8 @@ func (prog *Program) Iterate(start string, r io.Reader, o ParseOptions) (it *run
 	if _, _, _, err = prog.admitParse(start, o, optionsFamily(o), true, chunkSource()); err != nil {
 		return nil, err
 	}
-	return runtime.NewStreamIterator(func(yield func(*value.Node) bool) error {
-		return prog.ParseStreamWith(start, r, func(n *value.Node) error {
+	return runtime.NewStreamIterator(func(yield func(value.Node) bool) error {
+		return prog.ParseStreamWith(start, r, func(n value.Node) error {
 			if !yield(n) {
 				return errIteratorStop
 			}

@@ -32,10 +32,10 @@ func budgetClassRanges(n int) []ast.CharRange {
 	return ranges
 }
 
-func budgetClassNode(t *testing.T, p *Program, input string, opts ParseOptions) *value.Node {
+func budgetClassNode(t *testing.T, p *Program, input string, opts ParseOptions) value.Node {
 	t.Helper()
 	n, err := p.ParseWith("main", input, opts)
-	if err != nil || n == nil {
+	if err != nil || !n.IsValid() {
 		t.Fatalf("parse %q: node=%v err=%v", input, n, err)
 	}
 	return n
@@ -65,7 +65,7 @@ func requireClassBudgetLimit(t *testing.T, p *Program, input string, backend Bac
 	t.Helper()
 	var observed *state.Parser
 	n, err := p.ParseWith("main", input, budgetClassBudgetOptions(backend, unit, 0, &observed))
-	if n != nil || !errors.Is(err, runtime.ErrLimit) {
+	if n.IsValid() || !errors.Is(err, runtime.ErrLimit) {
 		t.Fatalf("%v/%v input %q: node=%v err type=%T, want fatal compute limit error", backend, unit, input, n, err)
 	}
 	var limit *runtime.LimitError
@@ -89,13 +89,13 @@ func TestBudgetClassLargeNonASCIIRangesStopAtTheNextUnit(t *testing.T) {
 	for _, backend := range []Backend{Closure, Bytecode, BytecodeIterative} {
 		for _, unit := range []sxirinput.PositionUnit{sxirinput.CodePoints, sxirinput.Bytes} {
 			t.Run(backend.String()+"/"+unit.String(), func(t *testing.T) {
-				if n := budgetClassNode(t, positive, late, ParseOptions{Backend: backend, Unit: unit}); nodes.D(n).Text != late {
-					t.Fatalf("late class hit text=%q, want %q", nodes.D(n).Text, late)
+				if n := budgetClassNode(t, positive, late, ParseOptions{Backend: backend, Unit: unit}); nodes.D(nodes.Stored(n)).Text != late {
+					t.Fatalf("late class hit text=%q, want %q", nodes.D(nodes.Stored(n)).Text, late)
 				}
-				if n := budgetClassNode(t, negative, gap, ParseOptions{Backend: backend, Unit: unit}); nodes.D(n).Text != gap {
-					t.Fatalf("negated class text=%q, want %q", nodes.D(n).Text, gap)
+				if n := budgetClassNode(t, negative, gap, ParseOptions{Backend: backend, Unit: unit}); nodes.D(nodes.Stored(n)).Text != gap {
+					t.Fatalf("negated class text=%q, want %q", nodes.D(nodes.Stored(n)).Text, gap)
 				}
-				if n, err := positive.ParseWith("main", gap, ParseOptions{Backend: backend, Unit: unit}); n != nil || err == nil || errors.Is(err, runtime.ErrLimit) {
+				if n, err := positive.ParseWith("main", gap, ParseOptions{Backend: backend, Unit: unit}); n.IsValid() || err == nil || errors.Is(err, runtime.ErrLimit) {
 					t.Fatalf("unlimited positive miss: node=%v err=%v", n, err)
 				}
 
@@ -141,7 +141,7 @@ func TestBudgetClassRangeCancellationAndPoolRetry(t *testing.T) {
 					},
 				}
 				n, err := p.ParseWith("main", input, opts)
-				if n != nil || !errors.Is(err, context.Canceled) {
+				if n.IsValid() || !errors.Is(err, context.Canceled) {
 					t.Fatalf("node=%v err=%v, want cancellation during the class scan", n, err)
 				}
 				if observed == nil || control == nil || control.Used-startSteps < 128 {
@@ -153,8 +153,8 @@ func TestBudgetClassRangeCancellationAndPoolRetry(t *testing.T) {
 				if observed.Scratch != nil || observed.Control != nil {
 					t.Fatalf("parser retained spend state after interruption: scratch=%v control=%v", observed.Scratch, observed.Control)
 				}
-				if n := budgetClassNode(t, p, input, ParseOptions{Backend: backend, Unit: unit}); nodes.D(n).Len() != count {
-					t.Fatalf("retry elements=%d, want %d", nodes.D(n).Len(), count)
+				if n := budgetClassNode(t, p, input, ParseOptions{Backend: backend, Unit: unit}); nodes.D(nodes.Stored(n)).Len() != count {
+					t.Fatalf("retry elements=%d, want %d", nodes.D(nodes.Stored(n)).Len(), count)
 				}
 			})
 		}
@@ -180,7 +180,7 @@ func TestBudgetClassInterruptionBypassesChoiceAndRecovery(t *testing.T) {
 	// Without an active control, the class miss is recovered and the grammar
 	// completes. The controlled attempt must terminate before recovery/choice.
 	n, err := p.ParseWith("main", gap, ParseOptions{})
-	if n == nil || errors.Is(err, runtime.ErrLimit) {
+	if !n.IsValid() || errors.Is(err, runtime.ErrLimit) {
 		t.Fatalf("uncontrolled recovery baseline: node=%v err=%v", n, err)
 	}
 	for _, backend := range []Backend{Closure, Bytecode, BytecodeIterative} {
@@ -305,7 +305,7 @@ func TestBudgetClassOptimizedRoutes(t *testing.T) {
 						// The event of the exit of main observes the context too, so a guard over one
 						// character is cancelled there, before it has counted a check interval; a scan is
 						// cancelled by the check of the counts of the input it advances over, before its end.
-						if n != nil || !errors.Is(err, context.Canceled) || c == nil {
+						if n.IsValid() || !errors.Is(err, context.Canceled) || c == nil {
 							t.Fatalf("%v/%v: cancellation did not interrupt the parse: node=%v error type=%T", backend, unit, n, err)
 						}
 						if counted := c.Used - start; !tc.scans && counted >= state.BudgetCheckInterval || tc.scans && (counted < 128 || counted >= 2*state.BudgetCheckInterval) {

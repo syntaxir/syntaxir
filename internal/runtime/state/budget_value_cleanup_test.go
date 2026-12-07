@@ -12,7 +12,6 @@ import (
 	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/internal/testing/statetest"
 	"syntaxir.dev/sxir/pkg/runtime"
-	"syntaxir.dev/sxir/pkg/runtime/value"
 	"syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
@@ -22,12 +21,12 @@ import (
 func TestBudgetValueTakeOffChargesNothing(t *testing.T) {
 	t.Parallel()
 	retained := nodes.Ptr(nodes.Data{Text: "retained", Start: 7, End: 9, Fields: valueimpl.Fields{{Name: "value", Value: "unchanged"}}})
-	p := &state.Parser{KidStack: make([]*value.Node, 257)}
+	p := &state.Parser{KidStack: make([]*valueimpl.Node, 257)}
 	for i := range p.KidStack {
 		p.KidStack[i] = retained
 	}
 	p.Control = state.NewBudgetControl(nil, runtime.Limits{Compute: 128})
-	var kids []*value.Node
+	var kids []*valueimpl.Node
 	if err := statetest.CatchFatal(t, func() { kids = p.Kids(0) }); err != nil {
 		t.Fatalf("take-off of 257 values under a limit of 128 = %v, want no error", err)
 	}
@@ -92,7 +91,7 @@ func TestBudgetValueFieldAndEnvironmentWalks(t *testing.T) {
 func TestBudgetValueTrackingCleanupAfterInterruption(t *testing.T) {
 	t.Parallel()
 	retained := nodes.Ptr(nodes.Data{Text: "retained"})
-	p := &state.Parser{Created: make([]*value.Node, 258)}
+	p := &state.Parser{Created: make([]*valueimpl.Node, 258)}
 	for i := range p.Created {
 		p.Created[i] = retained
 	}

@@ -261,7 +261,7 @@ var c struct {
 
 // replay makes the Document and runs the steps up to the parse k, which it parses with the
 // Compute limit compute; the parses before it have no limit.
-func replay(k int, compute uint64) (p.Document, *p.Node, error) {
+func replay(k int, compute uint64) (p.Document, p.Node, error) {
 	unit := p.CodePoints
 	if c.Bytes {
 		unit = p.Bytes
@@ -330,7 +330,7 @@ func main() {
 			}
 		}
 		end := -1
-		if node != nil {
+		if node.IsValid() {
 			end = node.End()
 		}
 		s := d.Stats()

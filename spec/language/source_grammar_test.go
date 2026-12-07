@@ -37,20 +37,20 @@ func sourceGrammar(t *testing.T) (*engine.Parser, string) {
 	return p, string(src)
 }
 
-func sourceField(t *testing.T, n *value.Node, name string) *value.Node {
+func sourceField(t *testing.T, n value.Node, name string) value.Node {
 	t.Helper()
-	if n == nil {
+	if !n.IsValid() {
 		t.Fatalf("nil node for field %s", name)
 	}
-	child, ok := n.Field(name).(*value.Node)
-	if !ok || child == nil {
+	child := n.Field(name)
+	if !child.IsValid() {
 		t.Fatalf("%s.%s is %T, want node", n.Type(), name, n.Field(name))
 	}
 	return child
 }
 
 // sourceText returns the text held by field name of n, a named string node.
-func sourceText(t *testing.T, n *value.Node, name string) string {
+func sourceText(t *testing.T, n value.Node, name string) string {
 	t.Helper()
 	field := sourceField(t, n, name)
 	text := field.Text()
@@ -61,17 +61,17 @@ func sourceText(t *testing.T, n *value.Node, name string) string {
 }
 
 // elems returns the elements of the tuple or list n.
-func elems(n *value.Node) []*value.Node {
-	var out []*value.Node
+func elems(n value.Node) []value.Node {
+	var out []value.Node
 	for _, e := range n.Elems() {
 		out = append(out, e)
 	}
 	return out
 }
 
-func sourceDecls(t *testing.T, n *value.Node) []*value.Node {
+func sourceDecls(t *testing.T, n value.Node) []value.Node {
 	t.Helper()
-	if n == nil || n.Type() != "File" {
+	if !n.IsValid() || n.Type() != "File" {
 		t.Fatalf("source root: %v", n)
 	}
 	return elems(sourceField(t, n, "Decls"))
@@ -158,7 +158,7 @@ rule tuples = "x" => ((), (Foo{},), ( 1 , "a" , ), (2), (1, (2,)))
 			t.Fatal("repeated fields and a trailing comma must remain parseable")
 		}
 		index := sourceField(t, defs[6], "Action")
-		if index.Type() != "BinaryOp" || index.Field("Op") != "[]" || sourceField(t, index, "L").Type() != "BinaryOp" || sourceField(t, index, "R").Type() != "BinaryOp" {
+		if index.Type() != "BinaryOp" || index.Field("Op").Value() != "[]" || sourceField(t, index, "L").Type() != "BinaryOp" || sourceField(t, index, "R").Type() != "BinaryOp" {
 			t.Fatal("index structure lost")
 		}
 		lambda := elems(sourceField(t, sourceField(t, defs[7], "Action"), "Args"))[1]
@@ -177,13 +177,13 @@ rule tuples = "x" => ((), (Foo{},), ( 1 , "a" , ), (2), (1, (2,)))
 			t.Fatal("meet structure lost")
 		}
 		// One type without a comma is a group, and type arguments follow the name directly.
-		var alts []*value.Node
+		var alts []value.Node
 		for u := sourceField(t, defs[10], "Type"); ; u = sourceField(t, u, "L") {
 			if u.Type() != "JoinType" {
-				alts = append([]*value.Node{u}, alts...)
+				alts = append([]value.Node{u}, alts...)
 				break
 			}
-			alts = append([]*value.Node{sourceField(t, u, "R")}, alts...)
+			alts = append([]value.Node{sourceField(t, u, "R")}, alts...)
 		}
 		want := []struct {
 			typ   string
@@ -274,7 +274,7 @@ func TestSourceGrammarTree(t *testing.T) {
 			} else if string(b) != want {
 				t.Fatalf("backend tree differs for %v/%v", unit, backend)
 			}
-			if n.Field("Text") != src {
+			if n.Field("Text").Value() != src {
 				t.Fatal("original source lost")
 			}
 			pkg := sourceField(t, n, "Pkg")
@@ -312,7 +312,7 @@ func TestSourceGrammarTree(t *testing.T) {
 			}
 			ops := sourceField(t, defs[3], "Expr")
 			items := elems(sourceField(t, ops, "Items"))
-			if len(items) != 4 || items[2].Field("Name") != nil || sourceText(t, items[3], "Name") != "named" {
+			if len(items) != 4 || items[2].Field("Name").IsValid() || sourceText(t, items[3], "Name") != "named" {
 				t.Fatal("optional level names lost")
 			}
 			if sourceField(t, defs[3], "Action").Type() != "Constructor" {
@@ -322,7 +322,7 @@ func TestSourceGrammarTree(t *testing.T) {
 				t.Fatal("reserved source name lost")
 			}
 			trailing := elems(sourceField(t, n, "TrailingComments"))
-			if len(trailing) != 1 || trailing[0] == nil {
+			if len(trailing) != 1 || !trailing[0].IsValid() {
 				t.Fatal("trailing comment lost")
 			}
 		}
@@ -415,7 +415,7 @@ func TestSourceGrammarGeneratedGo(t *testing.T) {
 		"package\nrule after = \"ok\"",
 	} {
 		n, parseErr := p.Parse(input)
-		if n == nil {
+		if !n.IsValid() {
 			t.Fatalf("missing source tree: %v", parseErr)
 		}
 		b, err := json.Marshal(n)
@@ -462,7 +462,7 @@ func TestSource(t *testing.T){
   if ast==nil||gotErr!=f.Error{t.Fatalf("fixture %d: typed parse: %v",i,e)}
   if ast.Text!=f.Source||len(ast.Decls)!=f.Decls{t.Fatalf("fixture %d: typed fields lost",i)}
   for _,c:=range ast.Comments{if c==nil{t.Fatalf("fixture %d: nil comment",i)}}
-  decls:=n.Field("Decls").(*Node)
+  decls:=n.Field("Decls")
   for j,d:=range ast.Decls{
    var start,end int
    switch x:=d.(type){
@@ -475,8 +475,8 @@ func TestSource(t *testing.T){
    default:
     continue
    }
-   span,ok:=decls.Elem(j).Field("SourceSpan").(*Node)
-   if !ok||span==nil{t.Fatalf("fixture %d: missing type syntax span",i)}
+   span:=decls.Elem(j).Field("SourceSpan")
+   if !span.IsValid(){t.Fatalf("fixture %d: missing type syntax span",i)}
    if start!=span.Start()||end!=span.End(){t.Fatalf("fixture %d: typed type syntax span differs",i)}
   }
  }
@@ -518,7 +518,7 @@ func TestSourceGrammarTrivia(t *testing.T) {
 			t.Fatalf("expression comment lost: %v", comments)
 		}
 		for _, c := range comments {
-			if c == nil {
+			if !c.IsValid() {
 				t.Fatal("nil in []Comment")
 			}
 		}

@@ -12,7 +12,7 @@ import (
 // NewNode returns a node of kind k with the range [start, end). text is the string of a
 // KindString node, elems the elements of a tuple or list, typ the type name of a KindStruct node,
 // fields its fields (or captures), and value the value of a KindValue node.
-func NewNode(k sxirvalue.NodeKind, start, end int, text string, elems []*sxirvalue.Node, typ string, fields valueimpl.Fields, value any) *sxirvalue.Node {
+func NewNode(k sxirvalue.NodeKind, start, end int, text string, elems []*valueimpl.Node, typ string, fields valueimpl.Fields, value any) *valueimpl.Node {
 	n := Ptr(Data{Start: int32(start), End: int32(end), Text: text, Fields: fields, Box: value}.WithElems(elems))
 	d := D(n)
 	switch k {
@@ -37,17 +37,17 @@ func NewNode(k sxirvalue.NodeKind, start, end int, text string, elems []*sxirval
 }
 
 // SetNodeElems replaces the elements of the tuple or list n, which can make a cycle.
-func SetNodeElems(n *sxirvalue.Node, elems []*sxirvalue.Node) { D(n).SetElems(elems) }
+func SetNodeElems(n *valueimpl.Node, elems []*valueimpl.Node) { D(n).SetElems(elems) }
 
 // SetNodeText replaces the string of the KindString node n.
-func SetNodeText(n *sxirvalue.Node, text string) {
+func SetNodeText(n *valueimpl.Node, text string) {
 	D(n).Text = text
 }
 
 // SetNodeStart replaces the start of the range of n.
-func SetNodeStart(n *sxirvalue.Node, start int) { D(n).Start = int32(start) }
+func SetNodeStart(n *valueimpl.Node, start int) { D(n).Start = int32(start) }
 
 // SetNodeField sets the field name of n to v, adding it if absent.
-func SetNodeField(n *sxirvalue.Node, name string, v any) {
+func SetNodeField(n *valueimpl.Node, name string, v any) {
 	valueimpl.SetField(&D(n).Fields, name, v)
 }

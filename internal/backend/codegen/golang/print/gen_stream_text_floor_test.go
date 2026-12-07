@@ -120,7 +120,7 @@ func main() {
 					var units uint64
 					opts, name = append(opts, sxirruntime.WithComputeReport(&units)), "report"
 				}
-				err := g.ParseStream(&chunkReader{s: in, size: size}, func(*g.Node) error { return nil }, opts...)
+				err := g.ParseStream(&chunkReader{s: in, size: size}, func(g.Node) error { return nil }, opts...)
 				var syntax *g.SyntaxError
 				switch {
 				case errors.As(err, &syntax):

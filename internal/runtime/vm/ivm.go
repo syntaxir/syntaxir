@@ -5,7 +5,7 @@ import (
 
 	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/pkg/bytecode"
-	"syntaxir.dev/sxir/pkg/runtime/value"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // NewIterative prepares a module for execution with the iterative model, in the family f; action expressions
@@ -15,8 +15,8 @@ func NewIterative(m *bytecode.Module, actionExprs []*state.ActionProgram, f stat
 }
 
 // iterateBody runs a rule body with the iterative model: calls push frames instead of recursing.
-func iterateBody(vm *Program, r *state.Rule) func(p *state.Parser, min int) (*value.Node, bool) {
-	return func(p *state.Parser, min int) (*value.Node, bool) {
+func iterateBody(vm *Program, r *state.Rule) func(p *state.Parser, min int) (*valueimpl.Node, bool) {
+	return func(p *state.Parser, min int) (*valueimpl.Node, bool) {
 		mc := ivmMachineOf(p)
 		mc.flows, mc.streams = vm.flows, vm.streams
 		res := mc.iterate(vm, mc.ruleBodyFrame(r, min))
@@ -73,7 +73,7 @@ func (im *ivmMachine) reset() {
 
 // iresult is the result of running a child.
 type iresult struct {
-	v  *value.Node
+	v  *valueimpl.Node
 	ok bool
 }
 
@@ -123,7 +123,7 @@ func (c *plainCall) begin(p *state.Parser, r *state.Rule) {
 
 // end does the end of InvokePlain for a call of r whose body returned v and ok, and returns the
 // call's value.
-func (c *plainCall) end(p *state.Parser, r *state.Rule, v *value.Node, ok bool) *value.Node {
+func (c *plainCall) end(p *state.Parser, r *state.Rule, v *valueimpl.Node, ok bool) *valueimpl.Node {
 	if r.Rec {
 		p.Depth--
 	}
@@ -424,7 +424,7 @@ func (f *callFrame) next(mc *ivmMachine, vm *Program, res iresult) (iframe, ires
 			f.start, f.rec, f.missing = p.Pos, len(p.Recovered), p.MissingLen
 			return f.invoke(mc), iresult{}, false
 		}
-		var v *value.Node
+		var v *valueimpl.Node
 		var ok, hit bool
 		if p.MemoAll {
 			v, ok, hit = p.CallBeginDoc(r, f.min, &f.st)

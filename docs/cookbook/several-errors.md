@@ -87,12 +87,12 @@ func main() {
 	}
 
 	// The tree has the settings that parsed, and an error value where one did not.
-	for _, s := range tree.Field("Settings").(*value.Node).Elems() {
+	for _, s := range tree.Field("Settings").Elems() {
 		if s.Kind() == value.KindError {
 			fmt.Printf("skipped %q\n", src[s.Start():s.End()])
 			continue
 		}
-		fmt.Printf("%s = %s\n", s.Field("Key").(*value.Node).Text(), s.Field("Value").(*value.Node).Text())
+		fmt.Printf("%s = %s\n", s.Field("Key").Text(), s.Field("Value").Text())
 	}
 	if len(errs) > 0 {
 		os.Exit(1)

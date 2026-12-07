@@ -9,7 +9,7 @@ import (
 	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/internal/testing/compiletest"
 	"syntaxir.dev/sxir/pkg/runtime/input"
-	"syntaxir.dev/sxir/pkg/runtime/value"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // Completed calls can leave references beyond slice length. Stream commits
@@ -26,13 +26,13 @@ func TestStreamStorageCommitReferences(t *testing.T) {
 	p.MarkStreamFrames()
 	p.Trail = make([]state.Undo, 3)
 	p.Trail[0] = state.Undo{F: root, Old: live}
-	p.Trail[2] = state.Undo{F: &state.Frame{Vals: []*value.Node{dead}}, Old: dead}
+	p.Trail[2] = state.Undo{F: &state.Frame{Vals: []*valueimpl.Node{dead}}, Old: dead}
 	p.Trail = p.Trail[:1]
 	regs := &machineOf(p).regs.nodes
 	active := regs.push(1)
 	active[0] = live
 	mark := regs.mark()
-	copy(regs.push(2), []*value.Node{dead, dead}) // the registers of a finished call
+	copy(regs.push(2), []*valueimpl.Node{dead, dead}) // the registers of a finished call
 	regs.release(mark)
 	p.Commit(1023)
 	if len(p.Trail) != 0 || p.Memo.Base != 0 || active[0] != live || root.Vals[0] != live {

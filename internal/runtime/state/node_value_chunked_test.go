@@ -8,7 +8,6 @@ import (
 
 	"syntaxir.dev/sxir/internal/runtime/nodes"
 	"syntaxir.dev/sxir/internal/runtime/program"
-	"syntaxir.dev/sxir/pkg/runtime/value"
 	"syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
@@ -17,7 +16,7 @@ import (
 // becomes holds the same elements flat, since a tuple is never chunked.
 func TestNodeValueKeepsTheTreeOfAChunkedList(t *testing.T) {
 	t.Parallel()
-	elems := make([]*value.Node, 100)
+	elems := make([]*valueimpl.Node, 100)
 	for i := range elems {
 		elems[i] = nodes.Ptr(nodes.Data{Kind: valueimpl.MatchKind, Start: int32(i), End: int32(i + 1), Terminal: true})
 	}
@@ -25,7 +24,7 @@ func TestNodeValueKeepsTheTreeOfAChunkedList(t *testing.T) {
 	d.SetChunked(valueimpl.NewChunked(elems))
 	list := nodes.Ptr(d)
 	p := docParser()
-	v, ok := p.nodeValue(list).(*value.Node)
+	v, ok := p.nodeValue(list).(*valueimpl.Node)
 	if !ok || nodes.D(v).Chunked() == nil || nodes.D(v).Chunked() != nodes.D(list).Chunked() {
 		t.Fatal("the value of a chunked list does not share its tree")
 	}

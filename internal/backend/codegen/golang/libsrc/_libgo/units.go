@@ -9,6 +9,7 @@ import (
 
 	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // Logical compute units (design record 076): a parser generated with them (Generator.Logical)
@@ -393,7 +394,7 @@ func (p *Parser) KeyUnits(r *Rule) {
 // examined input, that counts the input it advances over.
 //
 // MatchLiteralLogical is for generated parsers; not a stable API.
-func (p *Parser) MatchLiteralLogical(rs []rune, text string, desc ExpID, build bool) (v *sxirvalue.Node, ok bool) {
+func (p *Parser) MatchLiteralLogical(rs []rune, text string, desc ExpID, build bool) (v *valueimpl.Node, ok bool) {
 	start := p.Pos
 	if p.track {
 		v, ok = p.MatchLiteralTraced(rs, text, desc, build)
@@ -410,7 +411,7 @@ func (p *Parser) MatchLiteralLogical(rs []rune, text string, desc ExpID, build b
 // tracks the examined input, that counts the input it advances over.
 //
 // MatchLiteralFoldLogical is for generated parsers; not a stable API.
-func (p *Parser) MatchLiteralFoldLogical(rs []rune, desc ExpID, build bool) (v *sxirvalue.Node, ok bool) {
+func (p *Parser) MatchLiteralFoldLogical(rs []rune, desc ExpID, build bool) (v *valueimpl.Node, ok bool) {
 	start := p.Pos
 	if p.track {
 		v, ok = p.MatchLiteralFoldTraced(rs, desc, build)
@@ -427,7 +428,7 @@ func (p *Parser) MatchLiteralFoldLogical(rs []rune, desc ExpID, build bool) (v *
 // counts the input it advances over.
 //
 // MatchAnyLogical is for generated parsers; not a stable API.
-func (p *Parser) MatchAnyLogical(build bool) (v *sxirvalue.Node, ok bool) {
+func (p *Parser) MatchAnyLogical(build bool) (v *valueimpl.Node, ok bool) {
 	start := p.Pos
 	if p.track {
 		v, ok = p.MatchAny(build)
@@ -594,7 +595,7 @@ func (p *Parser) MakeErrorLogical(pos int, expected []ExpID) *sxirvalue.SyntaxEr
 // ActionHullLogical is ActionHull that counts one unit for each element of the list or tuple it builds.
 //
 // ActionHullLogical is for generated parsers; not a stable API.
-func (p *Parser) ActionHullLogical(c *ActCtx, tuple bool, kids []*sxirvalue.Node) *sxirvalue.Node {
+func (p *Parser) ActionHullLogical(c *ActCtx, tuple bool, kids []*valueimpl.Node) *valueimpl.Node {
 	p.unitsSized(len(kids))
 	return p.ActionHull(c, tuple, kids)
 }
@@ -617,7 +618,7 @@ func (p *Parser) TextEqualLogical(l, r string) bool {
 // map visits and those of the list it builds.
 //
 // NewListLogical is for generated parsers; not a stable API.
-func (c *ActCtx) NewListLogical(items []*sxirvalue.Node) *sxirvalue.Node {
+func (c *ActCtx) NewListLogical(items []*valueimpl.Node) *valueimpl.Node {
 	c.P.unitsSized(2 * len(items))
 	return c.NewList(items)
 }

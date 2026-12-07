@@ -29,7 +29,7 @@ func batchRetentionParser(t *testing.T, e TraceEvent) *state.Parser {
 	return state.TraceParser(e)
 }
 
-func batchRetentionJSON(t *testing.T, n *value.Node) []byte {
+func batchRetentionJSON(t *testing.T, n value.Node) []byte {
 	t.Helper()
 	b, err := json.Marshal(n)
 	if err != nil {
@@ -59,7 +59,7 @@ rule entry = key:[a-z]+ #atomic ":" value:[0-9]+ #atomic => Entry{Key: text($key
 						if active && !state.BudgetControlsEnabled {
 							t.Skip("active budget controls are unavailable in the reference build")
 						}
-						parseFn := func(input string, wantFailure bool) (*value.Node, error, TraceEvent) {
+						parseFn := func(input string, wantFailure bool) (value.Node, error, TraceEvent) {
 							var retained TraceEvent
 							opts := ParseOptions{Backend: backend, Unit: unit, Recognize: recognize, Trace: func(e TraceEvent) {
 								if e.Kind == TraceEnter && e.Rule == "main" {
@@ -88,20 +88,17 @@ rule entry = key:[a-z]+ #atomic ":" value:[0-9]+ #atomic => Entry{Key: text($key
 
 						good := "!alpha:123?"
 						node, err, event := parseFn(good, false)
-						if err != nil || recognize && node != nil || !recognize && node == nil {
+						if err != nil || recognize && node.IsValid() || !recognize && !node.IsValid() {
 							t.Fatalf("successful parse node=%v err=%v", node, err)
 						}
 						var before []byte
-						if node != nil {
-							if node.Type() != "tuple" || nodes.D(node).Len() != 3 || nodes.D(node).Elem(1).Type() != "Entry" {
+						if node.IsValid() {
+							if node.Type() != "tuple" || nodes.D(nodes.Stored(node)).Len() != 3 || nodes.D(nodes.Stored(node)).Elem(1).Type() != "Entry" {
 								t.Fatalf("unexpected result: %s", batchRetentionJSON(t, node))
 							}
-							entry := nodes.D(node).Elem(1)
-							key, hasKey := nodes.D(entry).Fields.Get("Key")
-							val, hasValue := nodes.D(entry).Fields.Get("Value")
-							count, hasCount := nodes.D(entry).Fields.Get("Count")
-							valueNode, valueIsNode := val.(*value.Node)
-							if nodes.D(nodes.D(node).Elem(0)).Text != "!" || nodes.D(nodes.D(node).Elem(2)).Text != "?" || !hasKey || key != "alpha" || !hasValue || !valueIsNode || valueNode == nil || nodes.D(valueNode).Text != "123" || !hasCount || count != 3 {
+							entry := node.Elem(1)
+							key, val, count := entry.Field("Key"), entry.Field("Value"), entry.Field("Count")
+							if node.Elem(0).Text() != "!" || node.Elem(2).Text() != "?" || !key.IsValid() || key.Value() != "alpha" || !val.IsValid() || val.Text() != "123" || !count.IsValid() || count.Value() != 3 {
 								t.Fatalf("unexpected fields/terminals: %s", batchRetentionJSON(t, node))
 							}
 							before = batchRetentionJSON(t, node)
@@ -113,21 +110,21 @@ rule entry = key:[a-z]+ #atomic ":" value:[0-9]+ #atomic => Entry{Key: text($key
 
 						// A later parse reuses scratch; the caller-owned prior Node stays intact.
 						retry, retryErr, retryEvent := parseFn("!beta:45?", false)
-						if retryErr != nil || recognize && retry != nil || !recognize && (retry == nil || nodes.D(retry).Elem(1).Field("Key") != "beta" || nodes.D(retry).Elem(1).Field("Count") != 2) {
+						if retryErr != nil || recognize && retry.IsValid() || !recognize && (!retry.IsValid() || nodes.D(nodes.Stored(retry)).Elem(1).Field("Key") != "beta" || nodes.D(nodes.Stored(retry)).Elem(1).Field("Count") != 2) {
 							t.Fatalf("retry node=%v err=%v", retry, retryErr)
 						}
 						statetest.AssertTraceParserDetached(t, batchRetentionParser(t, retryEvent), false)
-						if node != nil && !reflect.DeepEqual(batchRetentionJSON(t, node), before) {
+						if node.IsValid() && !reflect.DeepEqual(batchRetentionJSON(t, node), before) {
 							t.Fatal("retry changed the earlier successful Node")
 						}
 
 						failed, failedErr, failedEvent := parseFn("!alpha:?", true)
 						var syntaxErr *value.SyntaxError
-						if failed != nil || !errors.As(failedErr, &syntaxErr) {
+						if failed.IsValid() || !errors.As(failedErr, &syntaxErr) {
 							t.Fatalf("syntax failure node=%v err=%v", failed, failedErr)
 						}
 						statetest.AssertTraceParserDetached(t, batchRetentionParser(t, failedEvent), false)
-						if node != nil && !reflect.DeepEqual(batchRetentionJSON(t, node), before) {
+						if node.IsValid() && !reflect.DeepEqual(batchRetentionJSON(t, node), before) {
 							t.Fatal("syntax failure changed the earlier successful Node")
 						}
 					})
@@ -146,7 +143,7 @@ func TestBudgetBatchTraceCallbackPanicDetachesParserAndPreservesRetry(t *testing
 			t.Run(backend.String()+"/"+unit.String(), func(t *testing.T) {
 				token := &struct{ marker string }{"trace panic"}
 				var observed *state.Parser
-				var node *value.Node
+				var node value.Node
 				var err error
 				got := statetest.CatchPanic(func() {
 					node, err = prog.ParseWith("main", text, ParseOptions{Backend: backend, Unit: unit, Trace: func(e TraceEvent) {
@@ -156,11 +153,11 @@ func TestBudgetBatchTraceCallbackPanicDetachesParserAndPreservesRetry(t *testing
 						}
 					}})
 				})
-				if got != token || node != nil || err != nil {
+				if got != token || node.IsValid() || err != nil {
 					t.Fatalf("panic=%#v node=%v err=%v, want callback panic identity", got, node, err)
 				}
 				statetest.AssertTraceParserDetached(t, observed, true)
-				if n, err := prog.ParseWith("main", text, ParseOptions{Backend: backend, Unit: unit}); n == nil || err != nil {
+				if n, err := prog.ParseWith("main", text, ParseOptions{Backend: backend, Unit: unit}); !n.IsValid() || err != nil {
 					t.Fatalf("retry node=%v err=%v", n, err)
 				}
 			})
@@ -177,7 +174,7 @@ func TestBudgetBatchTraceInterruptionDetachesParser(t *testing.T) {
 				for _, cause := range []string{"cancel", "steps", "context-panic", "publication-panic"} {
 					t.Run(fmt.Sprintf("%s/%s/recognize=%t/%s", backend, unit, recognize, cause), func(t *testing.T) {
 						held, err := prog.ParseWith("main", "aaa", ParseOptions{Backend: backend, Unit: unit})
-						if held == nil || err != nil {
+						if !held.IsValid() || err != nil {
 							t.Fatalf("prior Node=%v err=%v", held, err)
 						}
 						before := batchRetentionJSON(t, held)
@@ -219,10 +216,10 @@ func TestBudgetBatchTraceInterruptionDetachesParser(t *testing.T) {
 								panicCtx.Armed = true
 							}
 						}
-						var node *value.Node
+						var node value.Node
 						var returnedErr error
 						got := statetest.CatchPanic(func() { node, returnedErr = prog.ParseWith("main", strings.Repeat("a", 512), opts) })
-						if node != nil {
+						if node.IsValid() {
 							t.Fatal("interrupted parse published a Node")
 						}
 						switch cause {
@@ -246,7 +243,7 @@ func TestBudgetBatchTraceInterruptionDetachesParser(t *testing.T) {
 							t.Fatal("interruption changed prior Node")
 						}
 						retry, retryErr := prog.ParseWith("main", "aaaa", ParseOptions{Backend: backend, Unit: unit, Recognize: recognize})
-						if retryErr != nil || recognize && retry != nil || !recognize && retry == nil {
+						if retryErr != nil || recognize && retry.IsValid() || !recognize && !retry.IsValid() {
 							t.Fatalf("retry Node=%v err=%v", retry, retryErr)
 						}
 						if !reflect.DeepEqual(batchRetentionJSON(t, held), before) {
@@ -295,7 +292,7 @@ func batchRetentionCaptureEvent(prog *Program, text string, backend Backend, uni
 		opts.Context = ctx
 	}
 	n, err := prog.ParseWith("main", text, opts)
-	if n != nil {
+	if n.IsValid() {
 		return retained, weakCtx, errors.New("recognition returned a Node")
 	}
 	runtime.KeepAlive(ctx)

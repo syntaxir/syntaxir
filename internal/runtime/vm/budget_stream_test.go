@@ -12,7 +12,7 @@ import (
 	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/pkg/runtime"
 	"syntaxir.dev/sxir/pkg/runtime/input"
-	"syntaxir.dev/sxir/pkg/runtime/value"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // TestBudgetStreamDiscardAndStackClearCountNothing checks that discarding the input of a stream and
@@ -59,7 +59,7 @@ func TestBudgetStreamRegisterClear(t *testing.T) {
 	live := regs.push(2)
 	mark := regs.mark()
 	chunk := MinRegChunkBytes / int(unsafe.Sizeof(node))
-	for _, file := range [][]*value.Node{regs.push(chunk - 2), regs.push(3)} { // the second takes a chunk of its own
+	for _, file := range [][]*valueimpl.Node{regs.push(chunk - 2), regs.push(3)} { // the second takes a chunk of its own
 		for i := range file {
 			file[i] = node
 		}
@@ -74,7 +74,7 @@ func TestBudgetStreamRegisterClear(t *testing.T) {
 	if live[0] != node || live[1] != node {
 		t.Fatal("the clear dropped registers in use")
 	}
-	if len(regs.chunks) != 1 || slices.ContainsFunc(regs.chunks[0][2:], func(v *value.Node) bool { return v != nil }) {
+	if len(regs.chunks) != 1 || slices.ContainsFunc(regs.chunks[0][2:], func(v *valueimpl.Node) bool { return v != nil }) {
 		t.Fatalf("%d chunks remain, or the chunk in use holds registers of finished files", len(regs.chunks))
 	}
 }

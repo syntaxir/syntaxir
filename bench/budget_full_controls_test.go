@@ -185,7 +185,7 @@ func TestControlledFullWorkloads(t *testing.T) {
 			p := load(t, w.grammar)
 			check := func(n any, err error) string {
 				t.Helper()
-				if n == nil || reflect.ValueOf(n).Kind() == reflect.Pointer && reflect.ValueOf(n).IsNil() {
+				if x, ok := n.(value.Node); n == nil || ok && !x.IsValid() || reflect.ValueOf(n).Kind() == reflect.Pointer && reflect.ValueOf(n).IsNil() {
 					t.Fatal("full workload did not return a tree")
 				}
 				if err != nil && !w.partial {
@@ -221,7 +221,7 @@ func TestControlledFullWorkloads(t *testing.T) {
 							}
 							recNode, recErr := p.Parse(input, append(active, engine.WithRecognize())...)
 							plainRecNode, plainRecErr := p.Parse(input, append(opts, engine.WithRecognize())...)
-							if recNode != nil || plainRecNode != nil {
+							if recNode.IsValid() || plainRecNode.IsValid() {
 								t.Fatal("recognition returned a tree")
 							}
 							a := fullDiagnostics(t, recErr, w.partial)
@@ -231,7 +231,7 @@ func TestControlledFullWorkloads(t *testing.T) {
 							}
 						}
 						n, err := p.Parse(input, append(opts, engine.WithLimits(runtime.Limits{Compute: 1}))...)
-						if n != nil || !errors.Is(err, runtime.ErrLimit) {
+						if n.IsValid() || !errors.Is(err, runtime.ErrLimit) {
 							t.Fatalf("full-input interruption: %v", err)
 						}
 						retry, retryErr := p.Parse(input, opts...)
@@ -287,7 +287,7 @@ func TestControlledFullWorkloads(t *testing.T) {
 }
 
 func TestFullFingerprintDetectsObservableGraphChanges(t *testing.T) {
-	hash := func(n *value.Node) string {
+	hash := func(n value.Node) string {
 		t.Helper()
 		s, e := fullFingerprint(n)
 		if e != nil {
@@ -295,14 +295,18 @@ func TestFullFingerprintDetectsObservableGraphChanges(t *testing.T) {
 		}
 		return s
 	}
-	str := func(start, end int, text string) *value.Node {
-		return nodes.NewNode(value.KindString, start, end, text, nil, "", nil, nil)
+	str := func(start, end int, text string) value.Node {
+		return value.NodeOf(nodes.NewNode(value.KindString, start, end, text, nil, "", nil, nil))
 	}
-	tuple := func(elems ...*value.Node) *value.Node {
-		return nodes.NewNode(value.KindTuple, 0, 0, "", elems, "", nil, nil)
+	tuple := func(elems ...value.Node) value.Node {
+		stored := make([]*valueimpl.Node, len(elems))
+		for i, e := range elems {
+			stored[i] = nodes.Stored(e)
+		}
+		return value.NodeOf(nodes.NewNode(value.KindTuple, 0, 0, "", stored, "", nil, nil))
 	}
-	object := func(fields ...valueimpl.NodeField) *value.Node {
-		return nodes.NewNode(value.KindStruct, 0, 0, "", nil, "T", valueimpl.Fields(fields), nil)
+	object := func(fields ...valueimpl.NodeField) value.Node {
+		return value.NodeOf(nodes.NewNode(value.KindStruct, 0, 0, "", nil, "T", valueimpl.Fields(fields), nil))
 	}
 	if hash(str(0, 0, "\xff")) == hash(str(0, 0, "\xfe")) {
 		t.Fatal("raw invalid terminal bytes were replaced")
@@ -321,7 +325,7 @@ func TestFullFingerprintDetectsObservableGraphChanges(t *testing.T) {
 	if hash(fields) == hash(reordered) {
 		t.Fatal("field order was discarded")
 	}
-	if hash(tuple()) == hash(nodes.NewNode(value.KindList, 0, 0, "", nil, "", nil, nil)) {
+	if hash(tuple()) == hash(value.NodeOf(nodes.NewNode(value.KindList, 0, 0, "", nil, "", nil, nil))) {
 		t.Fatal("the kind of an empty node was discarded")
 	}
 	shifted := str(1, 2, "x")
@@ -332,13 +336,13 @@ func TestFullFingerprintDetectsObservableGraphChanges(t *testing.T) {
 	if hash(fields) == hash(changed) {
 		t.Fatal("field values were discarded")
 	}
-	if hash(nodes.NewNode(value.KindValue, 0, 0, "", nil, "", nil, 1)) == hash(nodes.NewNode(value.KindValue, 0, 0, "", nil, "", nil, 2)) {
+	if hash(value.NodeOf(nodes.NewNode(value.KindValue, 0, 0, "", nil, "", nil, 1))) == hash(value.NodeOf(nodes.NewNode(value.KindValue, 0, 0, "", nil, "", nil, 2))) {
 		t.Fatal("carried values were discarded")
 	}
 	cycle := tuple()
-	nodes.SetNodeElems(cycle, []*value.Node{cycle})
+	nodes.SetNodeElems(nodes.Stored(cycle), []*valueimpl.Node{nodes.Stored(cycle)})
 	other := tuple()
-	nodes.SetNodeElems(other, []*value.Node{other})
+	nodes.SetNodeElems(nodes.Stored(other), []*valueimpl.Node{nodes.Stored(other)})
 	if hash(cycle) != hash(other) {
 		t.Fatal("equivalent cycles differ")
 	}

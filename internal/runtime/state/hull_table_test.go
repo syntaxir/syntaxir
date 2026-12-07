@@ -10,7 +10,6 @@ import (
 	"syntaxir.dev/sxir/internal/testing/compiletest"
 	"syntaxir.dev/sxir/pkg/runtime"
 	"syntaxir.dev/sxir/pkg/runtime/input"
-	"syntaxir.dev/sxir/pkg/runtime/value"
 	"syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
@@ -31,14 +30,14 @@ func TestEngineValueHullTable(t *testing.T) {
 			conform.MemberInt:     1,
 			conform.BuiltinString: "ab",
 			conform.BuiltinText:   text,
-			conform.BuiltinNode:   p.NewNode(nodes.Data{Kind: valueimpl.SeqKind, Start: 2, End: 5}.WithElems([]*value.Node{text, text})),
+			conform.BuiltinNode:   p.NewNode(nodes.Data{Kind: valueimpl.SeqKind, Start: 2, End: 5}.WithElems([]*valueimpl.Node{text, text})),
 			conform.StructLate:    p.NewNode(nodes.Data{Kind: valueimpl.MatchKind, Terminal: true, Text: "q", Start: 7, End: 9}),
 		}
 		// The engine's actionHull counts no unit: the code of an action counts the elements of a hull
 		// itself (HULL), which the action charge goldens check. So the table's steps, which a target whose
 		// hull charges them checks, are not checked here, and the composition must count nothing.
 		err := conform.RunHulls("engine", false, func(kind string, elems []string) (string, int) {
-			var kids []*value.Node
+			var kids []*valueimpl.Node
 			for _, e := range elems {
 				n, err := element(c, kind, vals[e])
 				if err != nil {
@@ -46,7 +45,7 @@ func TestEngineValueHullTable(t *testing.T) {
 				}
 				kids = append(kids, n)
 			}
-			var n *value.Node
+			var n *valueimpl.Node
 			if kind == "tuple" {
 				n = c.TupleNode(kids)
 			} else {

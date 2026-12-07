@@ -145,7 +145,7 @@ func TestDocumentStatsEngineAndGo(t *testing.T) {
 			show := func() {
 				n, err := d.Parse()
 				end := -1
-				if n != nil {
+				if n.IsValid() {
 					end = n.End()
 				}
 				s := d.Stats()
@@ -213,7 +213,7 @@ rule blank = "\n"`,
 			show := func() {
 				n, err := d.Parse()
 				end := -1
-				if n != nil {
+				if n.IsValid() {
 					end = n.End()
 				}
 				s := d.Stats()
@@ -329,7 +329,7 @@ func main() {
 	show := func() {
 		n, err := d.Parse()
 		end := -1
-		if n != nil {
+		if n.IsValid() {
 			end = n.End()
 		}
 		s := d.Stats()

@@ -91,7 +91,7 @@ func TestCompiledRecognitionRoundTrip(t *testing.T) {
 									wantModeRefused(t, gerr, mode, CompiledRecognize)
 									continue
 								}
-								if got != nil || want != nil || codegentest.ResultJSON(got, gerr) != codegentest.ResultJSON(want, werr) {
+								if got.IsValid() || want.IsValid() || codegentest.ResultJSON(got, gerr) != codegentest.ResultJSON(want, werr) {
 									t.Fatalf("%s mode start=%s unit=%v backend=%v input=%q: got %s want %s", mode, name, unit, backend, input, codegentest.ResultJSON(got, gerr), codegentest.ResultJSON(want, werr))
 								}
 							}
@@ -118,7 +118,7 @@ func TestCompiledRecognitionWithoutBundle(t *testing.T) {
 	}
 	for _, backend := range []Backend{Default, Bytecode, BytecodeIterative} {
 		n, err := loaded.ParseWith("main", "a", ParseOptions{Backend: backend, Recognize: true})
-		if n != nil {
+		if n.IsValid() {
 			t.Fatalf("node=%v", n)
 		}
 		wantModeRefused(t, err, CompiledParse, CompiledRecognize)
@@ -168,11 +168,11 @@ rule second = "é"`)
 		for _, unit := range []sxirinput.PositionUnit{sxirinput.CodePoints, sxirinput.Bytes} {
 			for _, backend := range []Backend{Bytecode, BytecodeIterative} {
 				got, gotErr := recognizing.ParseWith("main", tc.input, ParseOptions{Backend: backend, Unit: unit, Recognize: true})
-				if got != nil || (gotErr == nil) != tc.match {
+				if got.IsValid() || (gotErr == nil) != tc.match {
 					t.Fatalf("recognition %v/%v %q: node=%v err=%v", backend, unit, tc.input, got, gotErr)
 				}
 				noRecognition, noRecognitionErr := parsing.ParseWith("main", tc.input, ParseOptions{Backend: backend, Unit: unit, Recognize: true})
-				if noRecognition != nil {
+				if noRecognition.IsValid() {
 					t.Fatalf("recognition in parse mode %v/%v %q: node=%v", backend, unit, tc.input, noRecognition)
 				}
 				wantModeRefused(t, noRecognitionErr, CompiledParse, CompiledRecognize)
@@ -215,16 +215,16 @@ rule other = "é" $$`)
 			ctx, cancel := context.WithCancel(context.Background())
 			cancel()
 			n, err := p.ParseWith("main", "abc", ParseOptions{Backend: backend, Recognize: true, Context: ctx})
-			if n != nil || !errors.Is(err, context.Canceled) {
+			if n.IsValid() || !errors.Is(err, context.Canceled) {
 				t.Fatalf("cancel node=%v error=%v", n, err)
 			}
 			n, err = p.ParseWith("main", "abc", ParseOptions{Backend: backend, Recognize: true, Limits: runtime.Limits{Compute: 1}})
-			if n != nil || err == nil {
+			if n.IsValid() || err == nil {
 				t.Fatalf("budget node=%v error=%v", n, err)
 			}
 		}
 		n, err := p.ParseWith("main", "abc", ParseOptions{Backend: backend, Recognize: true})
-		if n != nil || err != nil {
+		if n.IsValid() || err != nil {
 			t.Fatalf("retry node=%v error=%v", n, err)
 		}
 	}
@@ -242,7 +242,7 @@ rule other = "é" $$`)
 						prog = p
 					}
 					n, err := prog.ParseWith("other", "é", ParseOptions{Backend: backend, Recognize: recognize})
-					if err != nil || (n == nil) != recognize {
+					if err != nil || (!n.IsValid()) != recognize {
 						t.Errorf("concurrent node=%v error=%v", n, err)
 					}
 				}

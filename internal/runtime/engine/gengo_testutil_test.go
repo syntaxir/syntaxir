@@ -19,7 +19,7 @@ func init() {
 func referenceProgram(t *testing.T, src string, opts checkpkg.Options) codegentest.ReferenceParse {
 	t.Helper()
 	prog := compileBare(t, src, opts)
-	return func(input string, bytes, recognize bool, missing int, units *uint64) (*value.Node, error) {
+	return func(input string, bytes, recognize bool, missing int, units *uint64) (value.Node, error) {
 		unit := sxirinput.CodePoints
 		if bytes {
 			unit = sxirinput.Bytes

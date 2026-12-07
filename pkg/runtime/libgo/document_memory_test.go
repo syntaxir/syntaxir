@@ -7,7 +7,7 @@ import (
 
 	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
-	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // splicedMemo stands for the typed memo of a Document, which keeps the edit log while it holds one.
@@ -242,7 +242,7 @@ func TestDocumentMemoryLimitCountsBothMemos(t *testing.T) {
 			c.slots = append(c.slots, make([]*tmemoEntry, 1000)...)
 		}},
 		{"the edit log", 1000 * 5 * 4, func(d *Document) { d.State.edits = make([]documentEdit, 0, 1000) }},
-		{"the kept child stack", 1000 * 8, func(d *Document) { d.State.kids = make([]*sxirvalue.Node, 0, 1000) }},
+		{"the kept child stack", 1000 * 8, func(d *Document) { d.State.kids = make([]*valueimpl.Node, 0, 1000) }},
 	}
 	d := both(func(*Document) {})
 	want := d.State.memo.chargedBytes() + runBytes(d.State.runs) + d.State.typedMemo.(*typedDocumentState).retainedBytes() + d.State.kidsBytes()

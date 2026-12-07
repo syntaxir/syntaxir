@@ -5,7 +5,7 @@ package state
 import (
 	"fmt"
 
-	"syntaxir.dev/sxir/pkg/runtime/value"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // FramePoison is set in the test build sxir_frame_poison. It proves that the capture frames given back
@@ -17,7 +17,7 @@ import (
 const FramePoison = true
 
 // PoisonNode fills the slots of the frames given back in the poisoning build.
-var PoisonNode = new(value.Node)
+var PoisonNode = new(valueimpl.Node)
 
 // frameState marks a frame that was given back.
 type frameState struct{ dead bool }
@@ -25,7 +25,7 @@ type frameState struct{ dead bool }
 func (s *frameStack) poisonPush(i, n int) *Frame {
 	f := &Frame{}
 	if n > 0 {
-		f.Vals = make([]*value.Node, n)
+		f.Vals = make([]*valueimpl.Node, n)
 	}
 	if i < len(s.poison) {
 		s.poison[i] = f

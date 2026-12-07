@@ -119,7 +119,7 @@ func engineLeastMemory(t *testing.T, src, in string, limit int) uint64 {
 		if limit > 0 {
 			o.DiagnosticLimit, o.DiagnosticLimitSet = limit, true
 		}
-		err := prog.ParseStreamWith("main", strings.NewReader(in), func(*value.Node) error { return nil }, o)
+		err := prog.ParseStreamWith("main", strings.NewReader(in), func(value.Node) error { return nil }, o)
 		var le *runtime.LimitError
 		var se value.SyntaxErrors
 		switch {

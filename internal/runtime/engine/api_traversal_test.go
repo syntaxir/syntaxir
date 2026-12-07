@@ -9,6 +9,7 @@ import (
 	"syntaxir.dev/sxir/internal/runtime/nodes"
 	"syntaxir.dev/sxir/pkg/runtime/input"
 	"syntaxir.dev/sxir/pkg/runtime/value"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 func TestTraversalPublicFacade(t *testing.T) {
@@ -24,7 +25,7 @@ func TestTraversalPublicFacade(t *testing.T) {
 		count := 0
 		callback := func(v value.WalkVisit) (value.WalkAction, error) {
 			count++
-			if v.Depth != 0 || v.Edge.Kind != value.WalkRoot || v.Node != node || v.Parent != nil {
+			if v.Depth != 0 || v.Edge.Kind != value.WalkRoot || v.Node != node || v.Parent.IsValid() {
 				t.Fatal(v)
 			}
 			return value.WalkContinue, nil
@@ -40,7 +41,7 @@ func TestTraversalPublicFacade(t *testing.T) {
 		if err := node.WriteJSON(&output); err != nil || output.Len() == 0 {
 			t.Fatal(err)
 		}
-		nodes.SetNodeElems(node, []*value.Node{node})
+		nodes.SetNodeElems(nodes.Stored(node), []*valueimpl.Node{nodes.Stored(node)})
 		var cycle *value.CycleError
 		if err := value.Walk(node, func(value.WalkVisit) (value.WalkAction, error) { return value.WalkContinue, nil }); !errors.As(err, &cycle) {
 			t.Fatalf("cycle = %v", err)

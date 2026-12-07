@@ -12,6 +12,7 @@ import (
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/pkg/runtime/input"
 	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 func TestActionResultReleasesTracking(t *testing.T) {
@@ -22,21 +23,21 @@ func TestActionResultReleasesTracking(t *testing.T) {
 		err   error
 	}{
 		{"nil", nil, nil},
-		{"typed nil", (*sxirvalue.Node)(nil), nil},
+		{"typed nil", (*valueimpl.Node)(nil), nil},
 		{"node", nodes.Ptr(nodes.Data{Start: 90, End: 91, Fresh: true}), nil},
 		{"error", nil, errors.New("action failed")},
 		{"boxed value", 1, nil},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			prefix := nodes.Ptr(nodes.Data{Text: "keep"})
-			p := &state.Parser{Created: []*sxirvalue.Node{prefix}}
+			p := &state.Parser{Created: []*valueimpl.Node{prefix}}
 			ctx := &state.EvalCtx{P: p, Cbase: 1, Start: 3, End: 4}
 			var panicked any
 			func() {
 				defer func() { panicked = recover() }()
 				n := p.ActionResult(ctx, func(*state.EvalCtx) (any, error) {
 					p.Created = append(p.Created, nodes.Ptr(nodes.Data{Text: "temporary"}))
-					if n, ok := c.value.(*sxirvalue.Node); ok && n != nil {
+					if n, ok := c.value.(*valueimpl.Node); ok && n != nil {
 						p.Created = append(p.Created, n)
 					}
 					return c.value, c.err
@@ -69,7 +70,7 @@ func TestNilActionStreamMemoryIsBounded(t *testing.T) {
 				p := state.NewStreamParser(&prog.sharedProgram, &lineReader{line: "a", n: 60000}, unit)
 				var at [2]uint64
 				count := 0
-				p.Emit = func(n *sxirvalue.Node) error {
+				p.Emit = func(n *valueimpl.Node) error {
 					count++
 					if n != nil || len(p.Created) != 0 {
 						return fmt.Errorf("element %d: node %v, tracking length %d", count, n, len(p.Created))
@@ -118,7 +119,7 @@ func BenchmarkNilActionStream(b *testing.B) {
 			b.ReportAllocs()
 			b.ResetTimer()
 			for i := 0; i < b.N; i++ {
-				if err := prog.ParseStreamWith("main", &lineReader{line: "a", n: 10000}, func(*sxirvalue.Node) error { return nil }, ParseOptions{Backend: backend}); err != nil {
+				if err := prog.ParseStreamWith("main", &lineReader{line: "a", n: 10000}, func(sxirvalue.Node) error { return nil }, ParseOptions{Backend: backend}); err != nil {
 					b.Fatal(err)
 				}
 			}

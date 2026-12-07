@@ -6,6 +6,7 @@ import (
 
 	"syntaxir.dev/sxir/internal/runtime/nodes"
 	"syntaxir.dev/sxir/pkg/runtime/value"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // The engine's names, for its other packages, of the mechanisms it shares with the library of
@@ -65,7 +66,7 @@ func CopySpend[T any](p *Parser, dst, src []T) { copySpend(p, dst, src) }
 func ClearSpend[T any](p *Parser, values []T) { clearSpend(p, values) }
 
 // D returns the representation of the node n (nodes.D), under the name the shared files use.
-func D(n *value.Node) *nodes.Data { return nodes.D(n) }
+func D(n *valueimpl.Node) *nodes.Data { return nodes.D(n) }
 
 // Diagnosed returns how many entries of Recovered the stream has delivered to its diagnostic
 // callback or tail. It is exported only as a hook for tests in other packages.

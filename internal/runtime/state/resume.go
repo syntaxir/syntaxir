@@ -5,7 +5,6 @@ import (
 
 	"syntaxir.dev/sxir/internal/runtime/nodes"
 	"syntaxir.dev/sxir/internal/runtime/program"
-	"syntaxir.dev/sxir/pkg/runtime/value"
 	"syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
@@ -39,7 +38,7 @@ type RunSite struct {
 	Min, Max        int
 	Shiftable       bool // the elements' values contain no position values
 	// Value makes an element's value from the value of the element expression.
-	Value func(p *Parser, v *value.Node, start int) *value.Node
+	Value func(p *Parser, v *valueimpl.Node, start int) *valueimpl.Node
 	// Projected marks a projected repetition: its elements, in their own scope of Frame slots,
 	// share one frame, cleared for each element, and an element's value is that of the capture in
 	// the slot Field; Value and Scope are not used.
@@ -61,7 +60,7 @@ type RunElem struct {
 	From, examined int // the input range [from, examined) the element examined
 	far            int // the position of the expectations exp
 	exp            []ExpID
-	V              *value.Node
+	V              *valueimpl.Node
 }
 
 // RunState is a run of a repetition in progress in a Document parse (ResumeRepeat, and the REPEAT
@@ -128,7 +127,7 @@ func (p *Parser) runTakeLast(r *RunState, at, gen int) bool {
 
 // runTake is run.take: it moves the old element i of r by shift, and its value, made in the generation
 // gen, by valueShift, which is shift since the engine's offsets are its positions.
-func (p *Parser) runTake(r *RunState, i, shift, valueShift, gen int) *value.Node {
+func (p *Parser) runTake(r *RunState, i, shift, valueShift, gen int) *valueimpl.Node {
 	el := &r.Old[i]
 	if valueShift != 0 {
 		el.V = p.moveValue(el.V, valueShift, uint32(gen))
@@ -144,7 +143,7 @@ func (p *Parser) runTake(r *RunState, i, shift, valueShift, gen int) *value.Node
 }
 
 // runAdd is run.add.
-func (p *Parser) runAdd(r *RunState, after bool, start, end, from, examined, far int, exp []ExpID, v *value.Node) {
+func (p *Parser) runAdd(r *RunState, after bool, start, end, from, examined, far int, exp []ExpID, v *valueimpl.Node) {
 	el := RunElem{Start: start, end: end, From: from, examined: examined, far: far, exp: exp, V: v}
 	if after {
 		r.Post = append(r.Post, el)
@@ -203,7 +202,7 @@ func (p *Parser) readSeedIn(r *RunState) bool {
 // from the previous parse when it can (the compositions of run_exec.go). An iteration is no event
 // (spec/runtime/parsing.md#compute-units): what an evaluated element matches and builds counts, and
 // the elements that the run reuses count nothing.
-func (p *Parser) ResumeRepeat(rs *RunSite) (*value.Node, bool) {
+func (p *Parser) ResumeRepeat(rs *RunSite) (*valueimpl.Node, bool) {
 	start := p.Pos
 	var r RunState
 	p.RunStart(&r, rs.Id, rs.Min, rs.Max, rs.Shiftable)

@@ -4,7 +4,7 @@ import (
 	"unsafe"
 
 	"syntaxir.dev/sxir/internal/runtime/nodes"
-	"syntaxir.dev/sxir/pkg/runtime/value"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // actionRegs holds the registers of the action programs that a parser evaluates, in four files (see
@@ -13,13 +13,13 @@ import (
 type actionRegs struct {
 	a []any
 	n []int
-	s [][]*value.Node
+	s [][]*valueimpl.Node
 	t []string
 }
 
 func (r *actionRegs) bytes() uint64 {
 	return uint64(cap(r.a))*anyBytes + uint64(cap(r.n))*intBytes +
-		uint64(cap(r.s))*uint64(unsafe.Sizeof([]*value.Node(nil))) + uint64(cap(r.t))*uint64(unsafe.Sizeof(""))
+		uint64(cap(r.s))*uint64(unsafe.Sizeof([]*valueimpl.Node(nil))) + uint64(cap(r.t))*uint64(unsafe.Sizeof(""))
 }
 
 // growRegs extends s by n registers. The registers above the tops are zero: Eval clears what it
@@ -69,7 +69,7 @@ func b2i(b bool) int {
 	return 0
 }
 
-func (t *ActionProgram) run(c *EvalCtx, a []any, n []int, s [][]*value.Node, ts []string) (any, error) {
+func (t *ActionProgram) run(c *EvalCtx, a []any, n []int, s [][]*valueimpl.Node, ts []string) (any, error) {
 	p := c.P
 	code := t.Code
 	var err error
@@ -200,15 +200,15 @@ func (t *ActionProgram) run(c *EvalCtx, a []any, n []int, s [][]*value.Node, ts 
 			st := &t.Structs[in.A]
 			a[in.Dst] = p.NewNode(nodes.Data{Kind: st.Kind, Fields: p.fields(st.Fields)})
 		case TSetField:
-			p.SetValueField(&nodes.D(a[in.A].(*value.Node)).Fields, t.Names[in.C], a[in.B])
+			p.SetValueField(&nodes.D(a[in.A].(*valueimpl.Node)).Fields, t.Names[in.C], a[in.B])
 		case TField:
-			x := a[in.A].(*value.Node)
+			x := a[in.A].(*valueimpl.Node)
 			p.SetValueField(&nodes.D(x).Fields, t.Names[in.C], a[in.B])
 			n[in.Dst] = b2i(p.actionCover(x, a[in.B], n[in.Dst] != 0))
 		case TCover:
-			n[in.Dst] = b2i(p.actionCover(a[in.A].(*value.Node), a[in.B], n[in.C] != 0))
+			n[in.Dst] = b2i(p.actionCover(a[in.A].(*valueimpl.Node), a[in.B], n[in.C] != 0))
 		case TMade:
-			p.actionMade(c, a[in.A].(*value.Node), n[in.B] != 0)
+			p.actionMade(c, a[in.A].(*valueimpl.Node), n[in.B] != 0)
 		case TJump:
 			pc = int(in.Dst) - 1
 		case TJumpF:

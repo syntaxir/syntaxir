@@ -31,9 +31,9 @@ func TestOperatorInsertionPath(t *testing.T) {
 			n, err := prog.ParseWith("", "x*x", engine.ParseOptions{Backend: b, MissingTokens: 8})
 			res := codegentest.ResultJSON(n, err)
 			switch {
-			case cut && (n != nil || err == nil || !strings.Contains(err.Error(), "1:4")):
+			case cut && (n.IsValid() || err == nil || !strings.Contains(err.Error(), "1:4")):
 				t.Errorf("cut, %v: %s, want a syntax error at 1:4", b, res)
-			case !cut && n == nil:
+			case !cut && !n.IsValid():
 				t.Errorf("no cut, %v: %s, want a tree", b, res)
 			case !cut && (strings.Count(n.String(), "error(") != 2 || !strings.Contains(n.String(), `"+"`)):
 				t.Errorf("no cut, %v: %s, want the inserted \"+\" and \"x\"", b, n)

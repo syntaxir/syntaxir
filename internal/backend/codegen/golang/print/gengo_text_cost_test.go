@@ -99,7 +99,7 @@ func TestTextCostIsConstant(t *testing.T) {
 				}
 				parse := func(depth int, budget uint64) error {
 					text := input(depth)
-					var n *Node
+					var n Node
 					var err error
 					if document {
 						d, derr := NewDocument(text, WithUnit(in.unit))

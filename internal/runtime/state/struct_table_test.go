@@ -10,7 +10,6 @@ import (
 	"syntaxir.dev/sxir/internal/testing/compiletest"
 	"syntaxir.dev/sxir/pkg/runtime"
 	"syntaxir.dev/sxir/pkg/runtime/input"
-	"syntaxir.dev/sxir/pkg/runtime/value"
 	"syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
@@ -32,7 +31,7 @@ func TestEngineValueStructTable(t *testing.T) {
 			conform.MemberInt:     1,
 			conform.BuiltinString: "ab",
 			conform.BuiltinText:   text,
-			conform.BuiltinNode:   p.NewNode(nodes.Data{Kind: valueimpl.SeqKind, Start: 2, End: 5}.WithElems([]*value.Node{text, text})),
+			conform.BuiltinNode:   p.NewNode(nodes.Data{Kind: valueimpl.SeqKind, Start: 2, End: 5}.WithElems([]*valueimpl.Node{text, text})),
 			conform.StructLate:    p.NewNode(nodes.Data{Kind: valueimpl.MatchKind, Terminal: true, Text: "q", Start: 7, End: 9}),
 		}
 		err := conform.RunStructs("engine", func(fields []string) string {
@@ -92,7 +91,7 @@ func TestEngineValueStructTableActionCode(t *testing.T) {
 			conform.MemberInt:     1,
 			conform.BuiltinString: "ab",
 			conform.BuiltinText:   text,
-			conform.BuiltinNode:   nodes.Ptr(nodes.Data{Kind: valueimpl.SeqKind, Start: 2, End: 5}.WithElems([]*value.Node{text, text})),
+			conform.BuiltinNode:   nodes.Ptr(nodes.Data{Kind: valueimpl.SeqKind, Start: 2, End: 5}.WithElems([]*valueimpl.Node{text, text})),
 			conform.StructLate:    nodes.Ptr(nodes.Data{Kind: valueimpl.MatchKind, Terminal: true, Text: "q", Start: 7, End: 9}),
 		}
 		err := conform.RunStructs("engine action code", func(fields []string) string {
@@ -113,7 +112,7 @@ func TestEngineValueStructTableActionCode(t *testing.T) {
 				if err != nil {
 					return "error: " + err.Error()
 				}
-				n := v.(*value.Node)
+				n := v.(*valueimpl.Node)
 				got[k] = fmt.Sprintf("%d-%d", nodes.D(n).Start, nodes.D(n).End)
 				if len(p.Created) == 1 && p.Created[0] == n {
 					got[k] += conform.StructRecorded

@@ -212,7 +212,7 @@ func (r TypedRows) Witnesses(t *testing.T, c Case) []string {
 	for _, in := range c.Inputs {
 		for _, limit := range limits {
 			n, _ := prog(in, false, false, limit, nil)
-			if n == nil {
+			if !n.IsValid() {
 				continue
 			}
 			v, err := canonicalEngineValue(n)

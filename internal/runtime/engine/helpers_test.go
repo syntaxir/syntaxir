@@ -214,14 +214,14 @@ func checkRecognizeTuned(t *testing.T, prog *Program, start, input string, u sxi
 	}
 	for _, b := range []Backend{Closure, Bytecode, BytecodeIterative} {
 		n, err := prog.ParseWith(start, input, ParseOptions{Expectations: true, Unit: u, Backend: b, Recognize: true, Tune: tune})
-		if n != nil || fmt.Sprint(err) != fmt.Sprint(want) {
+		if n.IsValid() || fmt.Sprint(err) != fmt.Sprint(want) {
 			t.Errorf("input %q (unit %v, %v): recognition gives %v, %v; want %v", input, u, b, n, err, want)
 		}
 	}
 }
 
 // toCodePoints converts the positions in a result parsed in bytes to code points.
-func toCodePoints(input string, n *value.Node, err error) (*value.Node, error) {
+func toCodePoints(input string, n value.Node, err error) (value.Node, error) {
 	// Map byte offsets to code point positions (a byte in the middle of a character maps to that
 	// character's position).
 	cp := make([]int, len(input)+1)
@@ -262,9 +262,9 @@ func toCodePoints(input string, n *value.Node, err error) (*value.Node, error) {
 		_, c := lineCol(cp[off+col-1])
 		return fmt.Sprintf("%d:%d%s", line, c, rest)
 	}
-	seen := map[*value.Node]*value.Node{}
-	var conv func(*value.Node) *value.Node
-	conv = func(n *value.Node) *value.Node {
+	seen := map[*valueimpl.Node]*valueimpl.Node{}
+	var conv func(*valueimpl.Node) *valueimpl.Node
+	conv = func(n *valueimpl.Node) *valueimpl.Node {
 		if n == nil {
 			return nil
 		}
@@ -273,18 +273,19 @@ func toCodePoints(input string, n *value.Node, err error) (*value.Node, error) {
 		}
 		c := *n
 		seen[n] = &c
-		nodes.D(&c).Start, nodes.D(&c).End = int32(cp[nodes.D(n).Start]), int32(cp[nodes.D(n).End])
-		if nodes.D(n).MaterializeElems() != nil {
-			nodes.D(&c).SetElems(make([]*value.Node, nodes.D(n).Len()))
-			for i, ch := range nodes.D(n).All() {
+		d := nodes.D(n)
+		nodes.D(&c).Start, nodes.D(&c).End = int32(cp[d.Start]), int32(cp[d.End])
+		if d.MaterializeElems() != nil {
+			nodes.D(&c).SetElems(make([]*valueimpl.Node, d.Len()))
+			for i, ch := range d.All() {
 				nodes.D(&c).SetElem(i, conv(ch))
 			}
 		}
-		if nodes.D(n).Fields != nil {
-			nodes.D(&c).Fields = make(valueimpl.Fields, len(nodes.D(n).Fields))
-			for i, f := range nodes.D(n).Fields {
+		if d.Fields != nil {
+			nodes.D(&c).Fields = make(valueimpl.Fields, len(d.Fields))
+			for i, f := range d.Fields {
 				switch v := f.Value.(type) {
-				case *value.Node:
+				case *valueimpl.Node:
 					f.Value = conv(v)
 				case string:
 					if n.Type() == valueimpl.TypeError && f.Name == "message" {
@@ -312,7 +313,7 @@ func toCodePoints(input string, n *value.Node, err error) (*value.Node, error) {
 		}
 		err = l
 	}
-	return conv(n), err
+	return value.NodeOf(conv(nodes.Stored(n))), err
 }
 
 // inlinedRules returns the rules that the closure backend runs in the inlined family, by ID.

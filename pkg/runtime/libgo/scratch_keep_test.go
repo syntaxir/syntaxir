@@ -4,7 +4,7 @@ import (
 	"testing"
 	"unsafe"
 
-	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // TestKeepStackBudget checks that a stack that fits the budget is kept empty and cleared over its
@@ -43,8 +43,8 @@ func TestKeepStackBudget(t *testing.T) {
 
 // memoTableOf returns a table with n full chunks of entries that hold a node, used of them in use,
 // and slots that refer to entries.
-func memoTableOf(n, used int) (*memoTable, *sxirvalue.Node) {
-	node := &sxirvalue.Node{}
+func memoTableOf(n, used int) (*memoTable, *valueimpl.Node) {
+	node := &valueimpl.Node{}
 	m := &memoTable{used: used}
 	for range n {
 		c := make([]memoEntry, memoChunkEntries)

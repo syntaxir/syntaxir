@@ -16,9 +16,9 @@ import (
 func TestSnapshotChunkedList(t *testing.T) {
 	for _, n := range []int{1, 40, 2000} {
 		t.Run(fmt.Sprint(n), func(t *testing.T) {
-			tree := func(chunked bool) *value.Node {
+			tree := func(chunked bool) *valueimpl.Node {
 				shared := nodes.Ptr(nodes.Data{Kind: valueimpl.KindOf("Leaf", "leaf"), Text: "s", Terminal: true})
-				elems := []*value.Node{shared, nil}
+				elems := []*valueimpl.Node{shared, nil}
 				for i := range n {
 					elems = append(elems, nodes.Ptr(nodes.Data{Kind: valueimpl.KindOf("Leaf", "leaf"), Start: int32(i), End: int32(i + 1), Text: fmt.Sprint(i), Terminal: true}))
 				}
@@ -29,9 +29,9 @@ func TestSnapshotChunkedList(t *testing.T) {
 				} else {
 					nodes.D(list).SetElems(elems)
 				}
-				return nodes.Ptr(nodes.Data{Kind: valueimpl.SeqKind, End: int32(n)}.WithElems([]*value.Node{list, shared}))
+				return nodes.Ptr(nodes.Data{Kind: valueimpl.SeqKind, End: int32(n)}.WithElems([]*valueimpl.Node{list, shared}))
 			}
-			snap := func(root *value.Node) *Snapshot {
+			snap := func(root *valueimpl.Node) *Snapshot {
 				g, err := freezeSnapshotGraph(&state.Parser{}, root)
 				if err != nil {
 					t.Fatal(err)
@@ -51,7 +51,7 @@ func TestSnapshotChunkedList(t *testing.T) {
 			if cl.Child(0) != cl.Child(n+2) || cl.Child(0) != chunked.Root().Child(1) {
 				t.Fatal("the shared element is not shared")
 			}
-			for _, m := range []*value.Node{chunked.Materialize(), chunked.Materialize()} {
+			for _, m := range []value.Node{chunked.Materialize(), chunked.Materialize()} {
 				if got, want := m.String(), flat.Materialize().String(); got != want {
 					t.Fatalf("materialized %.200s, want %.200s", got, want)
 				}

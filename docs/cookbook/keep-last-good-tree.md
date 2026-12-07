@@ -58,7 +58,7 @@ func lineStart(text string, line int) int {
 // Editor keeps a Document and the last tree that parsed.
 type Editor struct {
 	doc  runtime.Document
-	last *value.Node
+	last value.Node
 }
 
 // Apply replaces [start, end) with text and reparses.

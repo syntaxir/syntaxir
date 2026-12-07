@@ -13,12 +13,12 @@ import (
 
 // flowBody returns the body of rule r run from its decoded Flow body xf with the recursive model:
 // each call of a rule is a host call of the parser, and a rule called directly is called plainly.
-func flowBody(vm *Program, xf *xflow) func(p *state.Parser, min int) (*value.Node, bool) {
-	return func(p *state.Parser, min int) (*value.Node, bool) { return execFlow(vm, p, xf) }
+func flowBody(vm *Program, xf *xflow) func(p *state.Parser, min int) (*valueimpl.Node, bool) {
+	return func(p *state.Parser, min int) (*valueimpl.Node, bool) { return execFlow(vm, p, xf) }
 }
 
 // execFlow runs the decoded Flow body xf in p with the recursive model.
-func execFlow(vm *Program, p *state.Parser, xf *xflow) (*value.Node, bool) {
+func execFlow(vm *Program, p *state.Parser, xf *xflow) (*valueimpl.Node, bool) {
 	regs := &machineOf(p).regs
 	mark := regs.mark()
 	fr := flowRun{xf: xf, committed: p.TakeCommitCall()}
@@ -29,7 +29,7 @@ func execFlow(vm *Program, p *state.Parser, xf *xflow) (*value.Node, bool) {
 			return fr.res, fr.ok
 		}
 		x := fr.call(p)
-		var v *value.Node
+		var v *valueimpl.Node
 		var ok bool
 		switch rule := int(x.x[0]); {
 		case vm.direct[rule]:
@@ -54,8 +54,8 @@ func execFlow(vm *Program, p *state.Parser, xf *xflow) (*value.Node, bool) {
 type flowRun struct {
 	xf  *xflow
 	w   []int
-	n   []*value.Node
-	v   [][]*value.Node
+	n   []*valueimpl.Node
+	v   [][]*valueimpl.Node
 	t   []string
 	m   []state.Mark
 	x   []state.ExpMark
@@ -64,7 +64,7 @@ type flowRun struct {
 	y   []*value.SyntaxError
 	u   []*state.RunState
 	pc  int
-	res *value.Node
+	res *valueimpl.Node
 	ok  bool
 	// committed reports that the body runs in a committed frame (state.Parser.TakeCommitCall).
 	committed bool
@@ -101,7 +101,7 @@ func (fr *flowRun) commitCall(p *state.Parser, in *xins) {
 // resume stores the result of the call that fr is suspended at and continues after it, or at the
 // target of a CALLJUMP or CALLJUMPIF whose call failed. The driver ends a committed callee's frame
 // first (endCommitCall), so that resume inlines.
-func (fr *flowRun) resume(v *value.Node, ok bool) {
+func (fr *flowRun) resume(v *valueimpl.Node, ok bool) {
 	in := &fr.xf.code[fr.pc]
 	fr.n[in.r[0]] = v
 	fr.w[in.r[1]] = b2i(ok)
@@ -749,7 +749,7 @@ func expID(x bytecode.FlowExpectOf) state.ExpID {
 }
 
 // newTerminal returns the terminal node of the text from start to the position (flow.newTerminalNode).
-func newTerminal(p *state.Parser, start int, text string) *value.Node {
+func newTerminal(p *state.Parser, start int, text string) *valueimpl.Node {
 	return p.NewNode(nodes.Data{Kind: valueimpl.MatchKind, Start: int32(start), End: int32(p.Pos), Text: text, Terminal: true, Fresh: true})
 }
 
@@ -947,7 +947,7 @@ func flowShaper(x *bytecode.FlowShapeOf) program.Shaper {
 
 // flowShapeTuple returns the tuple node of the result v of a match from start, as the Go library's
 // shapeTuple does.
-func flowShapeTuple(p *state.Parser, x *bytecode.FlowShapeOf, v *value.Node, start int) *value.Node {
+func flowShapeTuple(p *state.Parser, x *bytecode.FlowShapeOf, v *valueimpl.Node, start int) *valueimpl.Node {
 	if x.Elems && !(x.Shared && v != nil) {
 		return v
 	}

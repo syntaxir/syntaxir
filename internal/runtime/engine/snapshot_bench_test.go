@@ -18,7 +18,7 @@ type snapshotLegacyResult struct {
 	version DocumentVersion
 	unit    input.PositionUnit
 	text    string
-	root    *value.Node
+	root    value.Node
 	err     error
 	stats   sxirruntime.ParseStats
 }

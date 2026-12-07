@@ -97,7 +97,7 @@ func engineStream(prog *engine.Program, in string, unit input.PositionUnit, d st
 			return nil
 		}
 	}
-	err := prog.ParseStreamWith("main", strings.NewReader(in), func(n *value.Node) error {
+	err := prog.ParseStreamWith("main", strings.NewReader(in), func(n value.Node) error {
 		data, err := json.Marshal(n)
 		if err != nil {
 			return err

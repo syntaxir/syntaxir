@@ -6,7 +6,7 @@ import (
 
 	"syntaxir.dev/sxir/internal/runtime/nodes"
 	"syntaxir.dev/sxir/pkg/runtime"
-	"syntaxir.dev/sxir/pkg/runtime/value"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // movedKept is the number of copies of empty nodes that moveResult keeps in Parser.Moved for the next
@@ -35,7 +35,7 @@ func wantMovementState(t *testing.T, p *Parser, moved int) {
 func TestClearMovementSpend(t *testing.T) {
 	t.Parallel()
 	fill := func(p *Parser, moved, shifts int) {
-		p.Moved = map[*value.Node]*value.Node{}
+		p.Moved = map[*valueimpl.Node]*valueimpl.Node{}
 		for range moved {
 			n := nodes.Ptr(nodes.Data{})
 			p.Moved[n] = n
@@ -81,7 +81,7 @@ func TestClearMovementSpend(t *testing.T) {
 // size that is kept.
 func TestDocumentMoveWithoutControl(t *testing.T) {
 	t.Parallel()
-	moves := func(empty int) (*Parser, *value.Node, []*value.Node) {
+	moves := func(empty int) (*Parser, *valueimpl.Node, []*valueimpl.Node) {
 		p := &Parser{}
 		for range 3 {
 			p.Edits = append(p.Edits, DocEdit{Delta: 1})
@@ -89,8 +89,8 @@ func TestDocumentMoveWithoutControl(t *testing.T) {
 		p.Gen = 3
 		// A child moved through another result after one edit has a shift of its own to replay.
 		late := nodes.Ptr(nodes.Data{Start: 3, End: 4, Mark: 1})
-		children := []*value.Node{late}
-		var empties []*value.Node
+		children := []*valueimpl.Node{late}
+		var empties []*valueimpl.Node
 		for range empty {
 			c := nodes.Ptr(nodes.Data{Start: 3, End: 3})
 			empties = append(empties, c)

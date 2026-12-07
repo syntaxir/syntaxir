@@ -11,6 +11,7 @@ import (
 	"syntaxir.dev/sxir/pkg/runtime"
 	"syntaxir.dev/sxir/pkg/runtime/input"
 	"syntaxir.dev/sxir/pkg/runtime/value"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // streamPruneWindow is the number of units that a stream commits between two drops of its memo
@@ -44,7 +45,7 @@ func streamCommitStates(t *testing.T, prog *Program, r io.Reader, o ParseOptions
 	observe := func() {
 		states = append(states, streamCommitState{p.TextFloor, p.Memo.Base, control.MemoryUsed()})
 	}
-	p.Emit = func(*value.Node) error {
+	p.Emit = func(*valueimpl.Node) error {
 		observe()
 		return nil
 	}

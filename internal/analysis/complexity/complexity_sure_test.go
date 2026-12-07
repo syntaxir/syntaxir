@@ -117,7 +117,7 @@ func TestSurelyConsumes(t *testing.T) {
 				t.Fatalf("seed %d: %v\n%s%s", seed, err, check, rules)
 			}
 			for _, in := range inputs {
-				if n, _ := p.Parse(in); n == nil {
+				if n, _ := p.Parse(in); !n.IsValid() {
 					t.Fatalf("seed %d: %s stops before a character of [%s] on %q\n%s", seed, r, sure[r], in, rules)
 				}
 			}

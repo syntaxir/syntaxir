@@ -6,12 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	"syntaxir.dev/sxir/internal/runtime/nodes"
 	"syntaxir.dev/sxir/internal/runtime/vm"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/pkg/bytecode"
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
-	"syntaxir.dev/sxir/pkg/runtime/value"
 )
 
 func TestFilterNodeIdentityAndEmptyInput(t *testing.T) {
@@ -23,13 +21,13 @@ func TestFilterNodeIdentityAndEmptyInput(t *testing.T) {
 			if err != nil {
 				t.Fatalf("%s/%s: %v", backend, unit, err)
 			}
-			first := node.Field("First").(*value.Node)
-			kept := node.Field("Kept").(*value.Node)
-			empty := node.Field("Empty").(*value.Node)
-			if nodes.D(kept).Len() != 2 || nodes.D(kept).Elem(0) != first || nodes.D(kept).Elem(1) != first {
+			first := node.Field("First")
+			kept := node.Field("Kept")
+			empty := node.Field("Empty")
+			if kept.Len() != 2 || kept.Elem(0) != first || kept.Elem(1) != first {
 				t.Fatalf("%s/%s: filter changed order or identity", backend, unit)
 			}
-			if empty == nil || nodes.D(empty).Len() != 0 {
+			if !empty.IsValid() || empty.Len() != 0 {
 				t.Fatalf("%s/%s: nil input did not produce an empty list", backend, unit)
 			}
 		}

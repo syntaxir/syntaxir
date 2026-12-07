@@ -67,7 +67,7 @@ rule item = "a"`)
 				if phase == "steps" {
 					want = runtime.ErrLimit
 				}
-				if n != nil || !errors.Is(err, want) {
+				if n.IsValid() || !errors.Is(err, want) {
 					t.Fatalf("node=%v error=%v", n, err)
 				}
 				if phase == "setup" {
@@ -122,7 +122,7 @@ func TestBudgetDocumentConstruction(t *testing.T) {
 			}
 		}
 		for i := 0; i < 2; i++ {
-			if n, err := d.ParseWith(o); n == nil || err != nil {
+			if n, err := d.ParseWith(o); !n.IsValid() || err != nil {
 				t.Fatalf("parse %d: %v", i, err)
 			}
 		}
@@ -159,7 +159,7 @@ func TestBudgetDocumentModeRejectionPreservesState(t *testing.T) {
 			case "recognize":
 				o.Recognize = true
 			}
-			if n, err := d.ParseWith(o); n != nil || err == nil {
+			if n, err := d.ParseWith(o); n.IsValid() || err == nil {
 				t.Fatalf("%s: node=%v error=%v", mode, n, err)
 			}
 			if d.Memo() != memo || d.Stats() != stats {
@@ -169,7 +169,7 @@ func TestBudgetDocumentModeRejectionPreservesState(t *testing.T) {
 		if base.Backend == Closure {
 			o := base
 			o.Backend = Default
-			if n, err := d.ParseWith(o); n == nil || err != nil {
+			if n, err := d.ParseWith(o); !n.IsValid() || err != nil {
 				t.Fatalf("same effective backend: %v", err)
 			}
 		}
@@ -194,7 +194,7 @@ func TestBudgetDocumentPreRunPreservesOversizedValues(t *testing.T) {
 			o := d.ParseDefaults()
 			o.Context = newPollingContext(2) // admission succeeds; pre-run cancels
 			n, err := d.ParseWith(o)
-			if n != nil || !errors.Is(err, context.Canceled) {
+			if n.IsValid() || !errors.Is(err, context.Canceled) {
 				t.Fatalf("node=%v error=%v", n, err)
 			}
 			budgetDocumentAssertPreserved(t, d, before)
@@ -258,9 +258,9 @@ func TestBudgetDocumentCallerPanicAtBoundaries(t *testing.T) {
 				if at == 0 {
 					o.Context = &budgetContextDonePanic{Context: context.Background(), token: token}
 				}
-				var n *value.Node
+				var n value.Node
 				got := budgetContextRecover(func() { n, err = d.ParseWith(o) })
-				if got != token || n != nil {
+				if got != token || n.IsValid() {
 					t.Fatalf("panic=%v node=%v", got, n)
 				}
 				if at > 0 && ctx.calls != at {
@@ -287,7 +287,7 @@ func TestBudgetDocumentPreservesVMFaultAttribution(t *testing.T) {
 			}
 			corruptVMLiteral(t, prog)
 			n, err := d.Parse()
-			if n != nil || err == nil || !strings.HasPrefix(err.Error(), "invalid bytecode:") {
+			if n.IsValid() || err == nil || !strings.HasPrefix(err.Error(), "invalid bytecode:") {
 				t.Fatalf("%s/%s: node=%v error=%v", backend, unit, n, err)
 			}
 			budgetDocumentAssertAborted(t, d)

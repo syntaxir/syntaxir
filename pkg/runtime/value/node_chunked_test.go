@@ -11,45 +11,52 @@ import (
 // chunkedTree builds the same tree twice, with its lists flat and chunked: a tuple holding a list
 // node of n leaves and a struct whose field holds a list value of n leaves and nil, with a leaf
 // shared between the two lists and a field that leads back to the root.
-func chunkedTree(n int, chunked bool) *Node {
-	leaf := func(i int) *Node {
-		return &Node{d: valueimpl.Data[Node]{Kind: valueimpl.KindOf("Leaf", "leaf"), Start: int32(i), End: int32(i + 1), Text: fmt.Sprint(i), Terminal: true}}
+func chunkedTree(n int, chunked bool) Node {
+	leaf := func(i int) *valueimpl.Node {
+		return stored(valueimpl.Data[valueimpl.Node]{Kind: valueimpl.KindOf("Leaf", "leaf"), Start: int32(i), End: int32(i + 1), Text: fmt.Sprint(i), Terminal: true})
 	}
 	shared := leaf(-1)
-	list := func(kind *valueimpl.Kind, withNil bool) *Node {
-		elems := []*Node{shared}
+	list := func(kind *valueimpl.Kind, withNil bool) *valueimpl.Node {
+		elems := []*valueimpl.Node{shared}
 		for i := range n {
 			elems = append(elems, leaf(i))
 		}
 		if withNil {
 			elems = append(elems, nil)
 		}
-		l := &Node{d: valueimpl.Data[Node]{Kind: kind, Start: 0, End: int32(n)}}
+		l := stored(valueimpl.Data[valueimpl.Node]{Kind: kind, Start: 0, End: int32(n)})
 		if chunked {
-			l.d.SetChunked(valueimpl.NewChunked(elems))
+			l.D().SetChunked(valueimpl.NewChunked(elems))
 		} else {
-			l.d.SetElems(elems)
+			l.D().SetElems(elems)
 		}
 		return l
 	}
 	items := list(valueimpl.KindOf(valueimpl.TypeList, "items"), false)
-	s := &Node{d: valueimpl.Data[Node]{Kind: valueimpl.KindOf("S", ""), Start: 0, End: int32(n)}}
-	root := &Node{d: valueimpl.Data[Node]{Kind: valueimpl.KindOf(valueimpl.TypeTuple, "file"), Start: 0, End: int32(n)}}
-	root.d.SetElems([]*Node{items, s})
-	s.d.Fields = valueimpl.Fields{{Name: "xs", Value: list(valueimpl.ListValueKind, true)}, {Name: "n", Value: n}}
-	return root
+	s := stored(valueimpl.Data[valueimpl.Node]{Kind: valueimpl.KindOf("S", ""), Start: 0, End: int32(n)})
+	root := stored(valueimpl.Data[valueimpl.Node]{Kind: valueimpl.KindOf(valueimpl.TypeTuple, "file"), Start: 0, End: int32(n)})
+	root.D().SetElems([]*valueimpl.Node{items, s})
+	s.D().Fields = valueimpl.Fields{{Name: "xs", Value: list(valueimpl.ListValueKind, true)}, {Name: "n", Value: n}}
+	return NodeOf(root)
+}
+
+// stored returns a new stored node with the representation d.
+func stored(d valueimpl.Data[valueimpl.Node]) *valueimpl.Node {
+	n := new(valueimpl.Node)
+	*n.D() = d
+	return n
 }
 
 // walkTrace prints the visits of Walk without the identity of the nodes.
-func walkTrace(t *testing.T, root *Node) string {
+func walkTrace(t *testing.T, root Node) string {
 	t.Helper()
 	var b strings.Builder
 	err := Walk(root, func(v WalkVisit) (WalkAction, error) {
 		typ, n := "nil", 0
-		if v.Node != nil {
+		if v.Node.IsValid() {
 			typ, n = v.Node.Type(), v.Node.Len()
 		}
-		fmt.Fprintf(&b, "%d %d/%d/%s/%d %s %d|", v.Depth, v.Edge.Kind, v.Edge.ChildIndex, v.Edge.FieldName, v.Edge.ListIndex, typ, n)
+		fmt.Fprintf(&b, "%d %d/%d/%s %s %d|", v.Depth, v.Edge.Kind, v.Edge.ChildIndex, v.Edge.FieldName, typ, n)
 		return WalkContinue, nil
 	})
 	if err != nil {
@@ -66,7 +73,7 @@ func TestChunkedListReadsAsFlat(t *testing.T) {
 		t.Run(fmt.Sprint(n), func(t *testing.T) {
 			flat, chunked := chunkedTree(n, false), chunkedTree(n, true)
 			fl, cl := flat.Elem(0), chunked.Elem(0)
-			if n > 0 && cl.d.Chunked() == nil {
+			if n > 0 && cl.p.D().Chunked() == nil {
 				t.Fatal("the list is not chunked")
 			}
 			if fl.Len() != cl.Len() {
@@ -77,18 +84,18 @@ func TestChunkedListReadsAsFlat(t *testing.T) {
 					t.Fatalf("element %d differs", i)
 				}
 			}
-			if cl.Elem(0) != chunked.Elem(1).Field("xs").(*Node).Elem(0) {
+			if cl.Elem(0) != chunked.Elem(1).Field("xs").Elem(0) {
 				t.Fatal("the shared leaf is not shared")
 			}
 			want := []string{flat.String(), mustJSON(t, flat), walkTrace(t, flat)}
 			clone := chunked.Clone()
-			if n > 0 && clone.Elem(0).d.Chunked() == nil {
+			if n > 0 && clone.Elem(0).p.D().Chunked() == nil {
 				t.Fatal("the clone of a chunked list is flat")
 			}
-			if clone.Elem(0).Elem(0) != clone.Elem(1).Field("xs").(*Node).Elem(0) || clone.Elem(0).Elem(0) == cl.Elem(0) {
+			if clone.Elem(0).Elem(0) != clone.Elem(1).Field("xs").Elem(0) || clone.Elem(0).Elem(0) == cl.Elem(0) {
 				t.Fatal("the clone does not share its copy of the shared leaf")
 			}
-			for _, tree := range []*Node{chunked, clone} {
+			for _, tree := range []Node{chunked, clone} {
 				got := []string{tree.String(), mustJSON(t, tree), walkTrace(t, tree)}
 				for i := range want {
 					if got[i] != want[i] {
@@ -100,7 +107,7 @@ func TestChunkedListReadsAsFlat(t *testing.T) {
 	}
 }
 
-func mustJSON(t *testing.T, n *Node) string {
+func mustJSON(t *testing.T, n Node) string {
 	t.Helper()
 	b, err := n.MarshalJSON()
 	if err != nil {

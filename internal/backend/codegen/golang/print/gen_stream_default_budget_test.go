@@ -106,7 +106,7 @@ func TestDefaultBudgetIgnoresChunking(t *testing.T) {
 			for _, size := range []int{1, 7, len(c.text)} {
 				n := 0
 				r := &chunkReader{s: c.text, size: size}
-				err := ParseStream(r, func(*Node) error { n++; return nil }, WithUnit(unit), WithLimits(c.limits))
+				err := ParseStream(r, func(Node) error { n++; return nil }, WithUnit(unit), WithLimits(c.limits))
 				var le *LimitError
 				isLimit := errors.As(err, &le)
 				if isLimit != (c.limit != 0) {
@@ -134,7 +134,7 @@ func TestMaxInputIgnoresChunking(t *testing.T) {
 	for _, unit := range []PositionUnit{CodePoints, Bytes} {
 		for _, max := range []uint64{0, Unlimited, n, n + 1} {
 			for _, size := range []int{1, 7, len(text)} {
-				err := ParseStream(&cleanReader{chunkReader{s: text, size: size}}, func(*Node) error { return nil }, WithUnit(unit), WithLimits(Limits{Input: max}))
+				err := ParseStream(&cleanReader{chunkReader{s: text, size: size}}, func(Node) error { return nil }, WithUnit(unit), WithLimits(Limits{Input: max}))
 				if err != nil {
 					t.Errorf("%d/MaxInput %d/%d: %v", unit, max, size, err)
 				}
@@ -143,7 +143,7 @@ func TestMaxInputIgnoresChunking(t *testing.T) {
 		var want string
 		for _, size := range []int{1, 7, len(text)} {
 			count := 0
-			err := ParseStream(&cleanReader{chunkReader{s: text, size: size}}, func(*Node) error { count++; return nil }, WithUnit(unit), WithLimits(Limits{Input: n - 1}))
+			err := ParseStream(&cleanReader{chunkReader{s: text, size: size}}, func(Node) error { count++; return nil }, WithUnit(unit), WithLimits(Limits{Input: n - 1}))
 			var le *LimitError
 			if !errors.As(err, &le) || le.Kind != LimitInput || le.Limit != n-1 || le.Requested != n {
 				t.Fatalf("%d/%d: error %v", unit, size, err)

@@ -208,7 +208,7 @@ func TestBudgetSetupPreCancelledLeavesColdProgramsUnprepared(t *testing.T) {
 					cancel()
 					traceCalls := 0
 					n, err := p.ParseWith("main", strings.Repeat("a", 8192), ParseOptions{Backend: backend, Recognize: recognize, Context: ctx, Limits: runtime.Limits{Compute: 1}, Trace: func(TraceEvent) { traceCalls++ }})
-					if n != nil || !errors.Is(err, context.Canceled) || traceCalls != 0 {
+					if n.IsValid() || !errors.Is(err, context.Canceled) || traceCalls != 0 {
 						t.Fatalf("ParseWith node=%v err=%v traces=%d", n, err, traceCalls)
 					}
 					assertSetupBackendState(t, p, backend, false)
@@ -233,7 +233,7 @@ func TestBudgetSetupPreCancelledLeavesColdProgramsUnprepared(t *testing.T) {
 					cancel()
 					reader := &setupCountingReader{r: strings.NewReader(text)}
 					emits, traces := 0, 0
-					err = streamProg.ParseStreamWith("main", reader, func(*value.Node) error { emits++; return nil }, ParseOptions{Backend: backend, Context: ctx, Limits: runtime.Limits{Compute: 1}, Trace: func(TraceEvent) { traces++ }})
+					err = streamProg.ParseStreamWith("main", reader, func(value.Node) error { emits++; return nil }, ParseOptions{Backend: backend, Context: ctx, Limits: runtime.Limits{Compute: 1}, Trace: func(TraceEvent) { traces++ }})
 					if !errors.Is(err, context.Canceled) || reader.reads != 0 || emits != 0 || traces != 0 {
 						t.Fatalf("ParseStreamWith err=%v reads=%d emits=%d traces=%d", err, reader.reads, emits, traces)
 					}
@@ -256,11 +256,11 @@ func TestBudgetSetupPostBackendChecksStopBeforePublication(t *testing.T) {
 				gate := newSetupPhaseContext(func() bool { return setupBackendReady(prog, backend) })
 				traceCalls := 0
 				n, err := prog.ParseWith("main", strings.Repeat("a", 8192), ParseOptions{Backend: backend, Context: gate, Limits: runtime.Limits{Compute: 1}, Trace: func(TraceEvent) { traceCalls++ }})
-				if n != nil || !errors.Is(err, context.Canceled) || !gate.triggered || traceCalls != 0 {
+				if n.IsValid() || !errors.Is(err, context.Canceled) || !gate.triggered || traceCalls != 0 {
 					t.Fatalf("ParseWith node=%v err=%v gate=%t traces=%d", n, err, gate.triggered, traceCalls)
 				}
 				assertSetupBackendState(t, prog, backend, true)
-				if p, err := prog.ParseWith("main", "abc", ParseOptions{Backend: backend}); p == nil || err != nil {
+				if p, err := prog.ParseWith("main", "abc", ParseOptions{Backend: backend}); !p.IsValid() || err != nil {
 					t.Fatalf("ParseWith retry node=%v err=%v", p, err)
 				}
 
@@ -279,14 +279,14 @@ func TestBudgetSetupPostBackendChecksStopBeforePublication(t *testing.T) {
 				streamGate := newSetupPhaseContext(func() bool { return setupBackendReady(streamProg, backend) })
 				reader := &setupCountingReader{r: strings.NewReader("#records\na=1\n")}
 				emits, traces := 0, 0
-				err = streamProg.ParseStreamWith("main", reader, func(*value.Node) error { emits++; return nil }, ParseOptions{Backend: backend, Context: streamGate, Limits: runtime.Limits{Compute: 1}, Trace: func(TraceEvent) { traces++ }})
+				err = streamProg.ParseStreamWith("main", reader, func(value.Node) error { emits++; return nil }, ParseOptions{Backend: backend, Context: streamGate, Limits: runtime.Limits{Compute: 1}, Trace: func(TraceEvent) { traces++ }})
 				if !errors.Is(err, context.Canceled) || !streamGate.triggered || reader.reads != 0 || emits != 0 || traces != 0 {
 					t.Fatalf("ParseStreamWith err=%v gate=%t reads=%d emits=%d traces=%d", err, streamGate.triggered, reader.reads, emits, traces)
 				}
 				assertSetupBackendState(t, streamProg, backend, true)
 				reader = &setupCountingReader{r: strings.NewReader("#records\nxy=3\n")}
 				emits = 0
-				if err := streamProg.ParseStreamWith("main", reader, func(*value.Node) error { emits++; return nil }, ParseOptions{Backend: backend}); err != nil || emits != 1 {
+				if err := streamProg.ParseStreamWith("main", reader, func(value.Node) error { emits++; return nil }, ParseOptions{Backend: backend}); err != nil || emits != 1 {
 					t.Fatalf("ParseStreamWith retry err=%v emits=%d", err, emits)
 				}
 			})
@@ -303,13 +303,13 @@ func TestBudgetSetupChecksAfterModuleBeforeVM(t *testing.T) {
 	gate := newSetupPhaseContext(func() bool { return lazyModule(prog) != nil && prog.preparedVM(Bytecode) == nil })
 	traceCalls := 0
 	n, err := prog.ParseWith("main", "a", ParseOptions{Backend: Bytecode, Context: gate, Trace: func(TraceEvent) { traceCalls++ }})
-	if n != nil || !errors.Is(err, context.Canceled) || !gate.triggered || traceCalls != 0 {
+	if n.IsValid() || !errors.Is(err, context.Canceled) || !gate.triggered || traceCalls != 0 {
 		t.Fatalf("ParseWith node=%v err=%v gate=%t traces=%d", n, err, gate.triggered, traceCalls)
 	}
 	if lazyModule(prog) == nil || prog.preparedVM(Bytecode) != nil || prog.preparedVM(BytecodeIterative) != nil {
 		t.Fatalf("post-module boundary state module=%p vm=%p ivm=%p", lazyModule(prog), prog.preparedVM(Bytecode), prog.preparedVM(BytecodeIterative))
 	}
-	if n, err := prog.ParseWith("main", "a", ParseOptions{Backend: Bytecode}); n == nil || err != nil {
+	if n, err := prog.ParseWith("main", "a", ParseOptions{Backend: Bytecode}); !n.IsValid() || err != nil {
 		t.Fatalf("post-module retry node=%v err=%v", n, err)
 	}
 }
@@ -330,7 +330,7 @@ func TestBudgetSetupRecognizerPhaseChecks(t *testing.T) {
 			gate := newSetupPhaseContext(func() bool { return tc.ready(prog) })
 			traceCalls := 0
 			n, err := prog.ParseWith("main", strings.Repeat("a", 8192), ParseOptions{Backend: tc.backend, Recognize: true, Context: gate, Limits: runtime.Limits{Compute: 1}, Trace: func(TraceEvent) { traceCalls++ }})
-			if n != nil || !errors.Is(err, context.Canceled) || !gate.triggered || traceCalls != 0 {
+			if n.IsValid() || !errors.Is(err, context.Canceled) || !gate.triggered || traceCalls != 0 {
 				t.Fatalf("recognition node=%v err=%v gate=%t traces=%d", n, err, gate.triggered, traceCalls)
 			}
 			if prog.rec == nil || traceCalls != 0 || prog.preparedVM(Bytecode) != nil || prog.preparedVM(BytecodeIterative) != nil {
@@ -342,7 +342,7 @@ func TestBudgetSetupRecognizerPhaseChecks(t *testing.T) {
 			if tc.backend == Bytecode && (prog.rec.preparedVM(Bytecode) == nil || prog.rec.preparedVM(BytecodeIterative) != nil) || tc.backend == BytecodeIterative && (prog.rec.preparedVM(BytecodeIterative) == nil || prog.rec.preparedVM(Bytecode) != nil) {
 				t.Fatalf("recognizer backend state vm=%p ivm=%p", prog.rec.preparedVM(Bytecode), prog.rec.preparedVM(BytecodeIterative))
 			}
-			if n, err := prog.ParseWith("main", "a", ParseOptions{Backend: tc.backend, Recognize: true}); err != nil || n != nil {
+			if n, err := prog.ParseWith("main", "a", ParseOptions{Backend: tc.backend, Recognize: true}); err != nil || n.IsValid() {
 				t.Fatalf("recognition retry node=%v err=%v", n, err)
 			}
 		})
@@ -400,7 +400,7 @@ func TestBudgetSetupPostBackendPanicIdentity(t *testing.T) {
 					callbacks := 0
 					reader := &setupCountingReader{r: strings.NewReader("#records\na=1\n")}
 					o := ParseOptions{Backend: backend, Context: gate, Trace: func(TraceEvent) { callbacks++ }}
-					var n *value.Node
+					var n value.Node
 					var d *document.Document
 					var err error
 					got := statetest.CatchPanic(func() {
@@ -410,14 +410,14 @@ func TestBudgetSetupPostBackendPanicIdentity(t *testing.T) {
 						case "document":
 							d, err = prog.NewDocumentWith("main", "#records\na=1\n", o)
 						case "stream":
-							err = prog.ParseStreamWith("main", reader, func(*value.Node) error { callbacks++; return nil }, o)
+							err = prog.ParseStreamWith("main", reader, func(value.Node) error { callbacks++; return nil }, o)
 						}
 					})
-					if got != token || n != nil || d != nil || err != nil || callbacks != 0 || reader.reads != 0 {
+					if got != token || n.IsValid() || d != nil || err != nil || callbacks != 0 || reader.reads != 0 {
 						t.Fatalf("panic=%#v n=%v d=%v err=%v callbacks=%d reads=%d", got, n, d, err, callbacks, reader.reads)
 					}
 					assertSetupBackendState(t, prog, backend, true)
-					if n, err := prog.ParseWith("main", "#records\na=1\n", ParseOptions{Backend: backend}); n == nil || err != nil {
+					if n, err := prog.ParseWith("main", "#records\na=1\n", ParseOptions{Backend: backend}); !n.IsValid() || err != nil {
 						t.Fatalf("clean retry n=%v err=%v", n, err)
 					}
 				})
@@ -443,11 +443,11 @@ func TestBudgetSetupConcurrentColdCalls(t *testing.T) {
 			o := ParseOptions{Backend: []Backend{Closure, Bytecode, BytecodeIterative}[i%3], Unit: []input.PositionUnit{input.Bytes, input.CodePoints}[i%2], Recognize: i%5 == 0, Context: ctx}
 			n, err := prog.ParseWith("main", "abc", o)
 			if aborted {
-				if n != nil || !errors.Is(err, context.Canceled) {
+				if n.IsValid() || !errors.Is(err, context.Canceled) {
 					results <- errors.New("cancelled concurrent call did not return cancellation")
 					return
 				}
-			} else if err != nil || !o.Recognize && n == nil || o.Recognize && n != nil {
+			} else if err != nil || !o.Recognize && !n.IsValid() || o.Recognize && n.IsValid() {
 				results <- errors.New("independent concurrent call failed")
 				return
 			}

@@ -129,7 +129,7 @@ func TestNestedUnclosedInsertion(t *testing.T) {
 					t.Errorf("input %q (%v): %v differs from the closure engine\n closure %s\n %v %s", in, u, b, closure, b, got)
 					continue
 				}
-				if n == nil {
+				if !n.IsValid() {
 					t.Errorf("input %q (%v) %v: no tree (%v); want insertions of %q", in, u, b, err, want)
 					continue
 				}
@@ -178,10 +178,10 @@ func TestInsertionOncePerActivation(t *testing.T) {
 			var recovered value.SyntaxErrors
 			switch {
 			case c.inserts < 0:
-				if n != nil {
+				if n.IsValid() {
 					t.Errorf("%s %v: input %q parsed (%v)", c.name, b, c.in, err)
 				}
-			case n == nil || !errors.As(err, &recovered) || len(recovered) != c.inserts:
+			case !n.IsValid() || !errors.As(err, &recovered) || len(recovered) != c.inserts:
 				t.Errorf("%s %v: input %q: %v; want %d insertions", c.name, b, c.in, err, c.inserts)
 			}
 		}

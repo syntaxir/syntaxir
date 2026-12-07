@@ -2,7 +2,7 @@ package program
 
 import (
 	"syntaxir.dev/sxir/internal/runtime/nodes"
-	"syntaxir.dev/sxir/pkg/runtime/value"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // SingleMode is how a parser takes the value of an expression where it takes one element: an
@@ -26,7 +26,7 @@ type Shaper struct {
 // One returns the one element of the result v. It is not inlined, as a chunked list takes a call
 // to read; the engine, which calls it for every expression of its kind, inlines OneFlat and
 // calls One only when OneFlat reports a chunked list.
-func (s Shaper) One(v *value.Node) *value.Node {
+func (s Shaper) One(v *valueimpl.Node) *valueimpl.Node {
 	if x, ok := s.OneFlat(v); ok {
 		return x
 	}
@@ -39,7 +39,7 @@ func (s Shaper) One(v *value.Node) *value.Node {
 
 // OneFlat is One for a v that holds no chunked list: ok is false when v holds one, and One must
 // read it.
-func (s Shaper) OneFlat(v *value.Node) (_ *value.Node, ok bool) {
+func (s Shaper) OneFlat(v *valueimpl.Node) (_ *valueimpl.Node, ok bool) {
 	if !s.Elems || v == nil {
 		return v, true
 	}

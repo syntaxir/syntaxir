@@ -12,7 +12,7 @@ import (
 // define alike. The sizes of the types each parser defines for itself, such as its nodes, frames and
 // memo entries, are beside its counters.
 const (
-	ptrBytes    = uint64(unsafe.Sizeof((*sxirvalue.Node)(nil)))
+	ptrBytes    = uint64(unsafe.Sizeof((*valueimpl.Node)(nil)))
 	fieldBytes  = uint64(unsafe.Sizeof(valueimpl.NodeField{}))
 	anyBytes    = uint64(unsafe.Sizeof(any(nil)))
 	intBytes    = uint64(unsafe.Sizeof(0))

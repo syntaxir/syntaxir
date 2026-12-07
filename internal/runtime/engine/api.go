@@ -176,7 +176,7 @@ func (p *Parser) options(opts []ParseOption) ParseOptions {
 }
 
 // Parse parses the whole input and returns the value of the start rule.
-func (p *Parser) Parse(input string, opts ...ParseOption) (*value.Node, error) {
+func (p *Parser) Parse(input string, opts ...ParseOption) (value.Node, error) {
 	return p.prog.ParseWith(p.start, input, p.options(opts))
 }
 
@@ -189,7 +189,7 @@ func (p *Parser) Recognize(input string, opts ...ParseOption) error {
 }
 
 // ParseReader parses the input that r yields until its end; see Program.ParseReaderWith.
-func (p *Parser) ParseReader(r io.Reader, opts ...ParseOption) (*value.Node, error) {
+func (p *Parser) ParseReader(r io.Reader, opts ...ParseOption) (value.Node, error) {
 	return p.prog.ParseReaderWith(p.start, r, p.options(opts))
 }
 
@@ -202,7 +202,7 @@ func (p *Parser) RecognizeReader(r io.Reader, opts ...ParseOption) error {
 }
 
 // ParseReaderAt parses the first size bytes of r; see Program.ParseReaderAtWith.
-func (p *Parser) ParseReaderAt(r io.ReaderAt, size int64, opts ...ParseOption) (*value.Node, error) {
+func (p *Parser) ParseReaderAt(r io.ReaderAt, size int64, opts ...ParseOption) (value.Node, error) {
 	return p.prog.ParseReaderAtWith(p.start, r, size, p.options(opts))
 }
 
@@ -216,7 +216,7 @@ func (p *Parser) RecognizeReaderAt(r io.ReaderAt, size int64, opts ...ParseOptio
 
 // ParseStream parses input read from r and passes each element of the #stream repetition at the
 // top level of the start rule to emit.
-func (p *Parser) ParseStream(r io.Reader, emit func(*value.Node) error, opts ...ParseOption) error {
+func (p *Parser) ParseStream(r io.Reader, emit func(value.Node) error, opts ...ParseOption) error {
 	return p.prog.ParseStreamWith(p.start, r, emit, p.options(opts))
 }
 
@@ -340,7 +340,7 @@ func (d *Document) defaults(opts []ParseOption) ParseOptions {
 }
 
 // Parse parses the current text with the construction defaults and opts.
-func (d *Document) Parse(opts ...ParseOption) (*value.Node, error) {
+func (d *Document) Parse(opts ...ParseOption) (value.Node, error) {
 	return d.doc.ParseWith(d.defaults(opts))
 }
 

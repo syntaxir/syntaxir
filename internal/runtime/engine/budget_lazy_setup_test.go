@@ -160,7 +160,7 @@ func TestBudgetLazyClosureContextReentry(t *testing.T) {
 		ctx.Context = parent
 		ctx.run = func() {
 			n, err := prog.ParseWith("main", "a", ParseOptions{Recognize: recognize, Limits: runtime.Limits{Compute: 10000}})
-			if err != nil || !recognize && n == nil {
+			if err != nil || !recognize && !n.IsValid() {
 				t.Fatalf("reentrant parse: %v", err)
 			}
 		}
@@ -182,10 +182,10 @@ func TestBudgetLazyClosureIncompleteInitialization(t *testing.T) {
 		t.Fatal("panic identity changed")
 	}
 	n, err := prog.ParseWith("main", "a", ParseOptions{Limits: runtime.Limits{Compute: 100}})
-	if n != nil || err == nil || !strings.Contains(err.Error(), "initialization did not complete") {
+	if n.IsValid() || err == nil || !strings.Contains(err.Error(), "initialization did not complete") {
 		t.Fatalf("n=%v error=%v", n, err)
 	}
-	if n, err := prog.ParseWith("main", "a", ParseOptions{Limits: runtime.Limits{Compute: runtime.Unlimited}}); n == nil || err != nil {
+	if n, err := prog.ParseWith("main", "a", ParseOptions{Limits: runtime.Limits{Compute: runtime.Unlimited}}); !n.IsValid() || err != nil {
 		t.Fatal("plain graph affected", err)
 	}
 }

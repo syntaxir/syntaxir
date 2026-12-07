@@ -42,7 +42,7 @@ var featureCases = []featureCase{
 	{name: "missing", f: common.FeatureMissing, src: `rule main = "(" [a-z]* ")" #missing ";" #missing $$`,
 		parse: `Parse("(a", WithMissingTokens(2))`},
 	{name: "stream", f: common.FeatureStream, src: codegentest.Records, opts: common.GenOptions{Stream: true},
-		parse: `ParseStream(strings.NewReader("#records\na=1\n"), func(*Node) error { return nil })`},
+		parse: `ParseStream(strings.NewReader("#records\na=1\n"), func(Node) error { return nil })`},
 	{name: "document", f: common.FeatureDocument, src: "rule main = \"a\"+ $$", opts: common.GenOptions{Document: true},
 		parse: `d, err := NewDocument("aa"); if err == nil { d.Parse() }`},
 	{name: "observe", f: common.FeatureObserve, src: "rule main = \"a\"+ $$", opts: common.GenOptions{Observability: true},

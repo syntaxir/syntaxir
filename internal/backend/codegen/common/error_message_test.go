@@ -72,7 +72,7 @@ func valueMessages(t *testing.T, re *regexp.Regexp, text string) []string {
 	return out
 }
 
-func engineMessages(t *testing.T, n *value.Node, err error) errorMessages {
+func engineMessages(t *testing.T, n value.Node, err error) errorMessages {
 	t.Helper()
 	m := errorMessages{Errs: []string{}, Vals: []string{}}
 	var list value.SyntaxErrors
@@ -87,7 +87,7 @@ func engineMessages(t *testing.T, n *value.Node, err error) errorMessages {
 	case err != nil:
 		m.Errs = append(m.Errs, "other "+err.Error())
 	}
-	if n != nil {
+	if n.IsValid() {
 		m.Vals = valueMessages(t, textErrorValue, n.String())
 	}
 	return m

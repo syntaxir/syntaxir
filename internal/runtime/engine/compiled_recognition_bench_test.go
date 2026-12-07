@@ -13,7 +13,7 @@ import (
 
 var compiledRecognitionLoadSink *Program
 var compiledRecognitionSaveSink []byte
-var compiledRecognitionParseNodeSink *value.Node
+var compiledRecognitionParseNodeSink value.Node
 var compiledRecognitionParseErrorSink error
 
 // mustMarshal returns the bytes of a save that cannot fail in a benchmark.

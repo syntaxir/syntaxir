@@ -35,7 +35,7 @@ func TestEngineStreamHighWater(t *testing.T) {
 							tr = append(tr, traceEventOf(e))
 							reads = append(reads, examinedref.Read{Delivered: r.Delivered, EOF: r.EOF})
 						})
-						_ = p.parser.OnBackend(b).ParseStream(r, func(*value.Node) error { return nil }, engine.WithExpectations(), engine.WithUnit(u.unit), trace)
+						_ = p.parser.OnBackend(b).ParseStream(r, func(value.Node) error { return nil }, engine.WithExpectations(), engine.WithUnit(u.unit), trace)
 						parses++
 						if r.EOF {
 							ended++

@@ -10,7 +10,7 @@ import (
 	"syntaxir.dev/sxir/internal/ir/code"
 	"syntaxir.dev/sxir/internal/ir/code/exec/conform"
 	"syntaxir.dev/sxir/internal/ir/code/exec/ref"
-	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // The elements gathered and the values made of the node and the typed library under conformance: every
@@ -75,7 +75,7 @@ func (m *actionStateMachine) Act() any {
 // value returns a new element or struct of the library with the identifier id: a node, or a value of the
 // typed library.
 func (m *actionStateMachine) value(id int64) any {
-	var v any = new(sxirvalue.Node)
+	var v any = new(valueimpl.Node)
 	if m.tp != nil {
 		v = new(TMatch)
 	}
@@ -89,18 +89,18 @@ func (m *actionStateMachine) Struct(id int64) any { return m.value(id) }
 
 // itemsBox holds the elements of a list, which the harness compares by identity.
 type itemsBox struct {
-	nodes []*sxirvalue.Node
+	nodes []*valueimpl.Node
 	vals  []any
 }
 
 func (m *actionStateMachine) Items(ids []int64) any {
-	b := &itemsBox{nodes: []*sxirvalue.Node{}, vals: []any{}}
+	b := &itemsBox{nodes: []*valueimpl.Node{}, vals: []any{}}
 	for _, id := range ids {
 		v := m.value(id)
 		if m.tp != nil {
 			b.vals = append(b.vals, v)
 		} else {
-			b.nodes = append(b.nodes, v.(*sxirvalue.Node))
+			b.nodes = append(b.nodes, v.(*valueimpl.Node))
 		}
 	}
 	return b
@@ -165,7 +165,7 @@ func (actionStateConv) ToImpl(arg any, t reflect.Type) (reflect.Value, bool) {
 
 func (actionStateConv) FromImpl(v reflect.Value) (any, bool) {
 	switch x := v.Interface().(type) {
-	case []*sxirvalue.Node:
+	case []*valueimpl.Node:
 		return &itemsBox{nodes: x}, true
 	case []any:
 		return &itemsBox{vals: x}, true

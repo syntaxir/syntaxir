@@ -185,7 +185,7 @@ inherit its context or compute limits.
 | `snapshot.Text()` | The exact text of the revision |
 | `snapshot.Version()` | The revision token |
 | `snapshot.Error()` | The diagnostic of that revision |
-| `snapshot.Materialize()` | A new independent mutable `*Node` graph. Each call creates a separate graph |
+| `snapshot.Materialize()` | A new independent `Node` graph. Each call creates a separate graph |
 
 `SnapshotNode` is a read-only handle. Its zero value represents a nil node.
 `Kind`, `Len` and `Value` answer as `Node.Kind`, `Node.Len` and `Node.Value` do
@@ -196,14 +196,14 @@ node or the string of a `KindString` node and nil for any other. On the zero
 value `Len` is 0 and `Value` is nil, and `Kind` panics, as `Node.Kind` does not
 accept a nil node.
 `ChildCount` and `Child` address the elements of a tuple or list node, and `ChildCount` includes nil slots. `Field(name)` returns a value and a
-presence flag that distinguishes an absent field from a present nil value; a typed
-nil `*Node` field becomes a zero handle and an untyped nil stays nil. `Fields()`
+presence flag that distinguishes an absent field from a present nil value; a field
+that holds a nil node becomes a zero handle and an untyped nil stays nil. `Fields()`
 returns an owned slice of `SnapshotField` values, each a `Name` and a `Value`, in original order. Handles and snapshots are immutable and
 safe for concurrent reads while the document has one editing and parsing owner.
 
 Freezing preserves shared node identities, cycles, nil child slots and nil versus
 allocated-empty collections. It accepts field values of dynamic type `nil`, `int`,
-`string`, `bool` and `*Node`, including a typed nil `*Node`; a boxed value
+`string`, `bool` and nodes, including a nil node; a boxed value
 may have type `nil`, `int`, `string` or `bool`. Any other dynamic
 type returns no snapshot and a `*SnapshotCaptureError` that contains the
 deterministic path and the `reflect.Type`, without retaining the unsupported

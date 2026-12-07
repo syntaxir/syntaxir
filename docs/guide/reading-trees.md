@@ -1,6 +1,6 @@
 # Reading Trees
 
-A successful parse returns a tree of `*value.Node`. This guide shows how to read that tree from Go: values, positions,
+A successful parse returns a tree of `value.Node` handles. This guide shows how to read that tree from Go: values, positions,
 printing, JSON, reading a whole tree and typed values. [Walking Trees](walking-trees.md) visits and selects nodes
 without writing the recursion, and [Output Schemas and Structural Queries](output-schemas-and-queries.md) describes and
 searches the output of a grammar. How a grammar shapes the tree is the subject of [Shaping Trees](shaping-trees.md);
@@ -32,9 +32,11 @@ A node is an opaque value that stands for what a rule produced, and `node.Kind()
 | `value.KindTupleValue`, `value.KindListValue` | A tuple or a list that an action built, without a range | `Len()`, `Elem(i)`, `Elems()` |
 | `value.KindValue` | Another value that an action built, such as an `int` or a `bool` | `Value()` |
 
-`Elem(i)` returns `nil` for an optional element that did not match. `node.Field(name)` returns the value of a field of a
-struct, or `nil` if the field is absent or the node is `nil`, and ranging over `node.Fields()` yields each field name
-and value in the order the action wrote them. A field value is a `*value.Node`, an `int`, a `string`, a `bool` or `nil`.
+A `value.Node` is a small comparable value that you pass by value. Its zero value stands for `nil` and `IsValid()`
+tells it apart. `Elem(i)` returns the zero `Node` for an optional element that did not match. `node.Field(name)`
+returns the value of a field of a struct, or the zero `Node` if the field is absent or nil, and ranging over
+`node.Fields()` yields each field name and value in the order the action wrote them. A field value is a `Node` too: a
+field that holds an `int`, a `string` or a `bool` gives a `value.KindValue` node whose `Value()` is that scalar.
 `Field` and `Fields` also return the captures of a node, but only when the parser is compiled with source information
 (see [Printing and JSON](#printing-and-json)). `node.IsTerminal()` reports whether a node is a leaf: a string that the input matched, or an error.
 
@@ -42,7 +44,7 @@ The root of the grammar above is the list that `$ps` captured, and its elements 
 
 ```go
 for _, pair := range node.Elems() {
-	key := pair.Field("Key").(*value.Node)
+	key := pair.Field("Key")
 	fmt.Printf("%s %q at %d-%d\n", pair.Type(), key.Text(), key.Start(), key.End())
 }
 
@@ -51,7 +53,7 @@ fmt.Println(first.Field("Value")) // "12"
 for name, v := range first.Fields() {
 	fmt.Println(name, v)
 }
-fmt.Println(first.Field("Nope") == nil) // true
+fmt.Println(first.Field("Nope").IsValid()) // false
 ```
 
 ```text
@@ -60,10 +62,11 @@ Pair "あい" at 8-10
 "12"
 Key "abc"
 Value "12"
-true
+false
 ```
 
-Because a field is an `any`, assert its type: `.(*value.Node)` for nodes and captures, `.(int)` for integers.
+Because a field is a `Node`, no type assertion is needed: read a node field with the accessors of its kind, and a scalar
+with `Value()`, as in `n.Field("Count").Value().(int)`.
 
 `Start()` and `End()` return `int`. They delimit the input a node covers as a half-open range in the position unit of
 the parse. A rule that includes trailing white space covers it: the first `Pair` above ends at 8, after `"; "`. To get
@@ -160,17 +163,17 @@ func main() {
 	dump(n, 0)
 
 	// Struct fields are read by name; a string node carries its text.
-	right := n.Field("Right").(*value.Node)
+	right := n.Field("Right")
 	fmt.Println("right operand:", right.Text(), right.Start(), right.End())
 }
 
-func dump(n *value.Node, depth int) {
+func dump(n value.Node, depth int) {
 	indent := strings.Repeat("  ", depth)
 	switch n.Kind() {
 	case value.KindStruct:
 		fmt.Printf("%s%s [%d,%d)\n", indent, n.Type(), n.Start(), n.End())
-		for name, v := range n.Fields() {
-			if c, ok := v.(*value.Node); ok && c != nil {
+		for name, c := range n.Fields() {
+			if c.IsValid() {
 				fmt.Printf("%s  .%s\n", indent, name)
 				dump(c, depth+2)
 			}
@@ -200,6 +203,25 @@ right operand: 3 8 9
 
 The inner `Bin` covers `1 - 2` and the outer one the whole input, even though the inner node was created inside the
 lambda. A tuple or list node would be visited with `n.Elems()`; an element is `nil` where an optional did not match.
+
+## Migrating From Node Pointers
+
+Earlier versions returned nodes as `*value.Node` pointers and field values as `any`. A `value.Node` is now a handle
+that you pass by value:
+
+| Before | Now |
+|:--|:--|
+| `*value.Node` | `value.Node` |
+| `n == nil`, `n != nil` | `!n.IsValid()`, `n.IsValid()` |
+| `n.Field("Key").(*value.Node)` | `n.Field("Key")` |
+| `n.Field("Count").(int)` | `n.Field("Count").Value().(int)` |
+| `for name, v := range n.Fields()` with a type switch on `v` | `for name, c := range n.Fields()`, where `c` is a `Node` |
+| `WalkVisit.Value` and `WalkVisit.Node` | `WalkVisit.Node`, a `Node` that is the zero `Node` for nil |
+| `WalkListElement` edges into a `[]any` field | A Go slice in a field is a leaf of the walk |
+| `func(n *value.Node) error` for `ParseStream` | `func(n value.Node) error` |
+
+Handles compare equal exactly when they refer to the same node, so they work as map keys as pointers did. A handle in
+an `any`, such as an argument of `fmt.Println`, is stored in the interface; comparing it with a pointer is always false.
 
 ## Typed Values
 

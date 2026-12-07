@@ -205,14 +205,14 @@ func TestBudgetTraceTextInterruptionRetriesPooledParser(t *testing.T) {
 					}
 				},
 			})
-			if !armed || node != nil || !errors.Is(err, context.Canceled) {
+			if !armed || node.IsValid() || !errors.Is(err, context.Canceled) {
 				t.Fatalf("%v/%v trace Text interruption: armed=%t node=%v err=%v", backend, unit, armed, node, err)
 			}
 			if observed == nil || observed.Scratch != nil || observed.Control != nil {
 				t.Fatalf("%v/%v interrupted parser cleanup: %#v", backend, unit, observed)
 			}
 			node, err = prog.ParseWith("main", raw, engine.ParseOptions{Backend: backend, Unit: unit})
-			if err != nil || node == nil {
+			if err != nil || !node.IsValid() {
 				t.Fatalf("%v/%v pooled retry: node=%v err=%v", backend, unit, node, err)
 			}
 		}

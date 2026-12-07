@@ -30,10 +30,9 @@ the current text: the exact bytes in `Bytes`, and in `CodePoints` the text with 
 initial text and of every replacement replaced by U+FFFD, as in the engine's `Document`. Construction options become defaults for later `Parse` calls; per-call options can change
 depth, context and compute limits, but cannot change the unit. An interruption during execution discards memo history so a
 later call can retry. `Document` is single-goroutine, and results can share nodes with later parses. Call
-`tree.Clone()` if an earlier tree must remain detached from the Document. It copies Node graphs, including Node
-values in `[]any` and `[]*Node` fields, while preserving cycles and repeated references to the same slice view.
-Overlapping slice views with different lengths or capacities are copied independently; arbitrary mutable action
-values such as maps remain shared. `ParseStats` counts the rule evaluations (`Evaluated`) and reuses (`Reused`) of the last parse: the memo
+`tree.Clone()` if an earlier tree must remain detached from the Document. It copies Node graphs with every range
+resolved, while preserving cycles and the sharing of nodes and of element lists that several nodes hold; values of
+other Go types that a field holds, such as maps, remain shared. `ParseStats` counts the rule evaluations (`Evaluated`) and reuses (`Reused`) of the last parse: the memo
 results it reused (`MemoHits`) and the elements of long repetitions it resumed (`ResumedElements`), as the
 engine's `Document` counts them. `ParseValue` keeps a typed memo and repetition records of its own, which it reuses
 and resumes as `Parse` does, so its `Stats` and compute units are those of `Parse`.

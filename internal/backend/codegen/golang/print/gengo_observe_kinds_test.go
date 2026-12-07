@@ -52,7 +52,7 @@ rule second = "b"`
 "document":func(o ...ParseOption)error{d,err:=NewDocument(input);if err!=nil{return err};_,err=d.Parse(o...);return err},`,
 			common.GenOptions{Recognize: true, Document: true}},
 		{"stream", "rule main = line* #stream $$\nrule line = &look expr \";\" item \"\\n\"\n" + rules,
-			`"stream":func(o ...ParseOption)error{return ParseStream(strings.NewReader(input+"\n"+input+"\n"),func(*Node)error{return nil},o...)},`,
+			`"stream":func(o ...ParseOption)error{return ParseStream(strings.NewReader(input+"\n"+input+"\n"),func(Node)error{return nil},o...)},`,
 			common.GenOptions{Stream: true}},
 		{"typed", "type W = { Text string }\nrule main W = &look t:(expr \";\" item) #atomic $$ => W{Text: text($t)}\n" + rules,
 			`"value":func(o ...ParseOption)error{_,err:=ParseValue(input,o...);return err},

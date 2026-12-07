@@ -162,11 +162,11 @@ func main() {
 		log.Fatal(err)
 	}
 
-	for _, e := range cfg.Field("Entries").(*value.Node).Elems() {
+	for _, e := range cfg.Field("Entries").Elems() {
 		if e.Field("Key") == nil {
 			continue // an entry that was skipped
 		}
-		fmt.Println("entry:", e.Field("Key").(*value.Node).Text())
+		fmt.Println("entry:", e.Field("Key").Text())
 	}
 }
 ```

@@ -69,7 +69,7 @@ func Highlight(p runtime.Parser, src string) (string, error) {
 		return "", err
 	}
 	var b strings.Builder
-	for _, tok := range tree.Field("Items").(*value.Node).Elems() {
+	for _, tok := range tree.Field("Items").Elems() {
 		text := html.EscapeString(tok.Text())
 		if c, ok := class[tok.Type()]; ok {
 			fmt.Fprintf(&b, `<span class="%s">%s</span>`, c, text)

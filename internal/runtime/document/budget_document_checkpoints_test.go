@@ -56,7 +56,7 @@ rule line = [a-z] #repeat(2) #atomic "\n"`)
 					}
 				}
 				n, err := d.ParseWith(o)
-				if n != nil || !errors.Is(err, context.Canceled) {
+				if n.IsValid() || !errors.Is(err, context.Canceled) {
 					t.Fatalf("node=%v error=%v", n, err)
 				}
 				if stoppedAt < 32 || stoppedAt >= 599 {

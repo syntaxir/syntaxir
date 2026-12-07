@@ -2,7 +2,6 @@ package state
 
 import (
 	"syntaxir.dev/sxir/internal/runtime/nodes"
-	"syntaxir.dev/sxir/pkg/runtime/value"
 	"syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
@@ -69,7 +68,7 @@ func logicalCode(op string) (int, bool) {
 // unboxed is the operation val.unbox: the value that a node pointer stands for: nil for a nil
 // pointer, the value of a box, and otherwise v.
 func unboxed(v any) any {
-	if n, ok := v.(*value.Node); ok {
+	if n, ok := v.(*valueimpl.Node); ok {
 		if n == nil {
 			return nil
 		}
@@ -81,10 +80,10 @@ func unboxed(v any) any {
 }
 
 // made is the operation act.made.
-func (c *EvalCtx) made(n *value.Node) { c.P.Created = append(c.P.Created, n) }
+func (c *EvalCtx) made(n *valueimpl.Node) { c.P.Created = append(c.P.Created, n) }
 
 // isStruct is the operation node.isStruct.
-func (p *Parser) isStruct(n *value.Node) bool {
+func (p *Parser) isStruct(n *valueimpl.Node) bool {
 	return p.Prog.Types[n.Type()] != nil
 }
 
@@ -100,13 +99,13 @@ func (c *EvalCtx) span() (int, int) {
 func (c *EvalCtx) setSpan(start, end int) { c.bs, c.be, c.built = start, end, true }
 
 // elemSpan is the operation seq.span.
-func (c *EvalCtx) elemSpan(it *value.Node) (int, int, bool) {
+func (c *EvalCtx) elemSpan(it *valueimpl.Node) (int, int, bool) {
 	s, e := c.span()
 	return elemSpan(it, s, e)
 }
 
 // box is the operation val.box: x in a box with the build range of c.
-func (c *EvalCtx) box(x any) *value.Node {
+func (c *EvalCtx) box(x any) *valueimpl.Node {
 	s, e := c.span()
 	return c.P.NewNode(nodes.Data{Kind: valueimpl.BoxKind, Box: x, Start: int32(s), End: int32(e)})
 }

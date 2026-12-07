@@ -4,7 +4,6 @@ import (
 	"testing"
 
 	"syntaxir.dev/sxir/internal/runtime/nodes"
-	"syntaxir.dev/sxir/pkg/runtime/value"
 	"syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
@@ -93,7 +92,7 @@ func TestSkipRunsAbortControl(t *testing.T) {
 }
 
 // texts returns the texts of the nodes of the elements es.
-func texts(es []*value.Node) string {
+func texts(es []*valueimpl.Node) string {
 	out := ""
 	for _, e := range es {
 		out += nodes.D(e).Text
@@ -106,15 +105,15 @@ func texts(es []*value.Node) string {
 // otherwise in a copy.
 func TestSkipRunsShareElements(t *testing.T) {
 	p := &Parser{}
-	el := func(s string) []*value.Node {
-		var ns []*value.Node
+	el := func(s string) []*valueimpl.Node {
+		var ns []*valueimpl.Node
 		for _, c := range s {
 			ns = append(ns, p.NewNode(nodes.Data{Kind: valueimpl.MatchKind, Text: string(c)}))
 		}
 		return ns
 	}
-	b0, lo0 := placeVals(p, el("abc"), valSuffix[*value.Node]{}, true)
-	whole, mid := valSuffix[*value.Node]{b0, lo0}, valSuffix[*value.Node]{b0, lo0 + 1}
+	b0, lo0 := placeVals(p, el("abc"), valSuffix[*valueimpl.Node]{}, true)
+	whole, mid := valSuffix[*valueimpl.Node]{b0, lo0}, valSuffix[*valueimpl.Node]{b0, lo0 + 1}
 	if got := texts(whole.slice()); got != "abc" {
 		t.Fatalf("a walk without a record holds %q", got)
 	}
@@ -124,7 +123,7 @@ func TestSkipRunsShareElements(t *testing.T) {
 	if b1 == b0 {
 		t.Fatalf("elements are written before a suffix that is not at the front of its buffer")
 	}
-	if got := texts(valSuffix[*value.Node]{b1, lo1}.slice()); got != "xbc" {
+	if got := texts(valSuffix[*valueimpl.Node]{b1, lo1}.slice()); got != "xbc" {
 		t.Fatalf("the copy holds %q, want xbc", got)
 	}
 	if got := texts(whole.slice()) + texts(mid.slice()); got != "abc"+"bc" {
@@ -132,16 +131,16 @@ func TestSkipRunsShareElements(t *testing.T) {
 	}
 	// The copy has room before its front, which a walk that reaches the front fills in place
 	// once; a second walk to the same suffix copies.
-	front := valSuffix[*value.Node]{b1, lo1}
+	front := valSuffix[*valueimpl.Node]{b1, lo1}
 	b2, lo2 := placeVals(p, el("y"), front, true)
-	if b2 != b1 || texts(valSuffix[*value.Node]{b2, lo2}.slice()) != "yxbc" {
-		t.Fatalf("a walk reaching the front of a buffer does not use its room: %q", texts(valSuffix[*value.Node]{b2, lo2}.slice()))
+	if b2 != b1 || texts(valSuffix[*valueimpl.Node]{b2, lo2}.slice()) != "yxbc" {
+		t.Fatalf("a walk reaching the front of a buffer does not use its room: %q", texts(valSuffix[*valueimpl.Node]{b2, lo2}.slice()))
 	}
 	b3, lo3 := placeVals(p, el("z"), front, true)
-	if b3 == b1 || texts(valSuffix[*value.Node]{b3, lo3}.slice()) != "zxbc" {
-		t.Fatalf("a second walk to the same suffix shares the room: %q", texts(valSuffix[*value.Node]{b3, lo3}.slice()))
+	if b3 == b1 || texts(valSuffix[*valueimpl.Node]{b3, lo3}.slice()) != "zxbc" {
+		t.Fatalf("a second walk to the same suffix shares the room: %q", texts(valSuffix[*valueimpl.Node]{b3, lo3}.slice()))
 	}
-	if got := texts(front.slice()) + texts(valSuffix[*value.Node]{b2, lo2}.slice()); got != "xbc"+"yxbc" {
+	if got := texts(front.slice()) + texts(valSuffix[*valueimpl.Node]{b2, lo2}.slice()); got != "xbc"+"yxbc" {
 		t.Fatalf("placing elements changed an earlier suffix: %q", got)
 	}
 	// No elements of its own: the walk takes the suffix as it is.

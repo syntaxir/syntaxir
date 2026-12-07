@@ -58,7 +58,7 @@ func traceLifecycleDocument(t *testing.T, p *Program, b Backend, u input.Positio
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n, err := d.Parse(); n == nil || err != nil {
+	if n, err := d.Parse(); !n.IsValid() || err != nil {
 		t.Fatalf("parse %v", err)
 	}
 	runtime.KeepAlive(text)
@@ -68,7 +68,7 @@ func traceLifecycleDocument(t *testing.T, p *Program, b Backend, u input.Positio
 }
 
 //go:noinline
-func traceLifecycleStream(t *testing.T, p *Program, b Backend, u input.PositionUnit) (TraceEvent, weak.Pointer[traceLifecycleReader], weak.Pointer[traceLifecycleSentinel], *sxirvalue.Node) {
+func traceLifecycleStream(t *testing.T, p *Program, b Backend, u input.PositionUnit) (TraceEvent, weak.Pointer[traceLifecycleReader], weak.Pointer[traceLifecycleSentinel], sxirvalue.Node) {
 	s := &traceLifecycleSentinel{}
 	s.value[0] = 42
 	r := &traceLifecycleReader{text: "#records\na=1\nbc=22\n"}
@@ -79,9 +79,9 @@ func traceLifecycleStream(t *testing.T, p *Program, b Backend, u input.PositionU
 		t.Fatal("positive control failed")
 	}
 	var e TraceEvent
-	var held *sxirvalue.Node
-	err := p.ParseStreamWith("main", r, func(n *sxirvalue.Node) error {
-		if held == nil {
+	var held sxirvalue.Node
+	err := p.ParseStreamWith("main", r, func(n sxirvalue.Node) error {
+		if !held.IsValid() {
 			held = n
 		}
 		return nil
@@ -93,7 +93,7 @@ func traceLifecycleStream(t *testing.T, p *Program, b Backend, u input.PositionU
 			e = v
 		}
 	}})
-	if err != nil || held == nil {
+	if err != nil || !held.IsValid() {
 		t.Fatalf("stream %v", err)
 	}
 	runtime.KeepAlive(r)
@@ -132,7 +132,7 @@ func TestTraceLifecycleReleasesOwnersAfterGC(t *testing.T) {
 				if sr.Value() != nil {
 					t.Error("stream event retains callback sentinel")
 				}
-				if before != n.String() || nodes.D(n.Field("k").(*sxirvalue.Node)).Text != "a" {
+				if before != n.String() || nodes.D(nodes.Stored(n.Field("k"))).Text != "a" {
 					t.Fatal("emitted node changed")
 				}
 				runtime.KeepAlive(e)

@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
-	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
+	"syntaxir.dev/sxir/pkg/runtime/value"
 	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
@@ -18,9 +18,9 @@ import (
 // whose growth of b at the start of a grows in the context of a's, so that its steps are kept and
 // compared (canonicalSeed). num is memoized by Documents and returns its text; check runs on every
 // result that a body of a or b returns, which is the step result that the comparison reads.
-func stepPositionRules(check func(p *Parser, n *sxirvalue.Node), numEvals *int) *Rule {
+func stepPositionRules(check func(p *Parser, n *valueimpl.Node), numEvals *int) *Rule {
 	num := &Rule{Id: 3, Name: "num", Memo: true, DocMemo: true, Seen: -1}
-	num.Body = func(p *Parser, _ int) (*sxirvalue.Node, bool) {
+	num.Body = func(p *Parser, _ int) (*valueimpl.Node, bool) {
 		*numEvals++
 		start := p.Pos
 		for {
@@ -38,14 +38,14 @@ func stepPositionRules(check func(p *Parser, n *sxirvalue.Node), numEvals *int) 
 	}
 	a := &Rule{Id: 1, Name: "a", Memo: true, Leader: true, Rec: true, Cycle: 1, DocMemo: true, Seen: -1}
 	b := &Rule{Id: 2, Name: "b", Memo: true, Leader: true, Rec: true, Cycle: 1, DocMemo: true, Seen: -1}
-	alt := func(other *Rule, op string) func(p *Parser, _ int) (*sxirvalue.Node, bool) {
-		return func(p *Parser, _ int) (*sxirvalue.Node, bool) {
+	alt := func(other *Rule, op string) func(p *Parser, _ int) (*valueimpl.Node, bool) {
+		return func(p *Parser, _ int) (*valueimpl.Node, bool) {
 			start := p.Pos
 			m := p.Mark()
 			if l, ok := p.Call(other, 0); ok {
 				if _, ok := p.MatchLiteral([]rune(op), op, IdAny, true); ok {
 					if r, ok := p.Call(num, 0); ok {
-						n := p.buildNode(Data{Kind: valueimpl.SeqKind, Start: int32(start), End: int32(p.Pos)}.WithElems([]*sxirvalue.Node{l, r}))
+						n := p.buildNode(Data{Kind: valueimpl.SeqKind, Start: int32(start), End: int32(p.Pos)}.WithElems([]*valueimpl.Node{l, r}))
 						check(p, n)
 						return n, true
 					}
@@ -56,7 +56,7 @@ func stepPositionRules(check func(p *Parser, n *sxirvalue.Node), numEvals *int) 
 			if !ok {
 				return nil, false
 			}
-			n := p.buildNode(Data{Kind: valueimpl.SeqKind, Start: int32(start), End: int32(p.Pos)}.WithElems([]*sxirvalue.Node{r}))
+			n := p.buildNode(Data{Kind: valueimpl.SeqKind, Start: int32(start), End: int32(p.Pos)}.WithElems([]*valueimpl.Node{r}))
 			check(p, n)
 			return n, true
 		}
@@ -65,7 +65,7 @@ func stepPositionRules(check func(p *Parser, n *sxirvalue.Node), numEvals *int) 
 	b.Body = alt(a, "-")
 	numberLeaders([]*Rule{a, b})
 	main := &Rule{Id: 0, Name: "main", Memo: true, DocMemo: true, Seen: -1}
-	main.Body = func(p *Parser, _ int) (*sxirvalue.Node, bool) {
+	main.Body = func(p *Parser, _ int) (*valueimpl.Node, bool) {
 		v, ok := p.Call(a, 0)
 		if !ok || !p.AtEnd() {
 			return nil, false
@@ -78,10 +78,10 @@ func stepPositionRules(check func(p *Parser, n *sxirvalue.Node), numEvals *int) 
 // stalePosition returns a description of the first node of n whose positions do not hold for the
 // current text: the text of a num at its range, and the range of a sequence from its first child's start
 // to its last child's end; "" if there is none.
-func stalePosition(text []rune, n *sxirvalue.Node) string {
+func stalePosition(text []rune, n *valueimpl.Node) string {
 	d := D(n)
 	if d.Start < 0 || d.End < d.Start || int(d.End) > len(text) {
-		return fmt.Sprintf("%v %d-%d outside the text", n.Kind(), d.Start, d.End)
+		return fmt.Sprintf("%v %d-%d outside the text", value.NodeOf(n).Kind(), d.Start, d.End)
 	}
 	if d.Terminal {
 		if got := string(text[d.Start:d.End]); got != d.Text {
@@ -110,7 +110,7 @@ func TestDocumentStepResultsHaveCurrentPositions(t *testing.T) {
 		ctxSteps int
 		numEvals int
 	)
-	check := func(p *Parser, n *sxirvalue.Node) {
+	check := func(p *Parser, n *valueimpl.Node) {
 		if g := len(p.gamma); g >= 2 && p.gamma[g-2].pos == p.gamma[g-1].pos {
 			ctxSteps++
 		}

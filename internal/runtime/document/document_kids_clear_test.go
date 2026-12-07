@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	. "syntaxir.dev/sxir/internal/runtime/engine"
-	"syntaxir.dev/sxir/pkg/runtime/value"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // The end of a parse clears only the part of the stack of repetition values that the parse used, so
@@ -32,8 +32,8 @@ rule item = [a-z] " "`)
 		if err := d.Edit(edit, edit+1, "c"); err != nil {
 			t.Fatal(err)
 		}
-		sentinel := &value.Node{}
-		kids := make([]*value.Node, room)
+		sentinel := &valueimpl.Node{}
+		kids := make([]*valueimpl.Node, room)
 		kids[room-1] = sentinel
 		d.SetKids(kids[:0])
 		if _, err := d.Parse(); err != nil {

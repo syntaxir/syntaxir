@@ -63,7 +63,7 @@ func (p *Parser) Iterative() *Parser { return &Parser{p.p.OnBackend(engine.Bytec
 // Parse parses the whole input and returns the value of the start rule. If the input does not
 // match, it returns a *value.SyntaxError. If the parse recovered from errors with #recover, it
 // returns both the node and the value.SyntaxErrors.
-func (p *Parser) Parse(input string, opts ...runtime.ParseOption) (*value.Node, error) {
+func (p *Parser) Parse(input string, opts ...runtime.ParseOption) (value.Node, error) {
 	return p.p.Parse(input, engine.Use(opts...))
 }
 
@@ -81,7 +81,7 @@ func (p *Parser) Recognize(input string, opts ...runtime.ParseOption) error {
 // default budget is that of the furthest position the parse demands, and the Input limit fails the
 // parse when it demands a unit beyond it. A read error other than io.EOF ends the parse with that
 // error. The parse keeps the input that it reads.
-func (p *Parser) ParseReader(r io.Reader, opts ...runtime.ParseOption) (*value.Node, error) {
+func (p *Parser) ParseReader(r io.Reader, opts ...runtime.ParseOption) (value.Node, error) {
 	return p.p.ParseReader(r, engine.Use(opts...))
 }
 
@@ -95,7 +95,7 @@ func (p *Parser) RecognizeReader(r io.Reader, opts ...runtime.ParseOption) error
 // length of the input, counted over r in code points when a limit needs the count. A read error
 // ends the parse with that error, and an r that ends before size bytes fails. The parse keeps the
 // input that it reads.
-func (p *Parser) ParseReaderAt(r io.ReaderAt, size int64, opts ...runtime.ParseOption) (*value.Node, error) {
+func (p *Parser) ParseReaderAt(r io.ReaderAt, size int64, opts ...runtime.ParseOption) (value.Node, error) {
 	return p.p.ParseReaderAt(r, size, engine.Use(opts...))
 }
 
@@ -116,7 +116,7 @@ func (p *Parser) RecognizeReaderAt(r io.ReaderAt, size int64, opts ...runtime.Pa
 // WithDiagnosticCallback delivers committed recoveries immediately before their elements; its
 // error stops parsing before that element is emitted. Recovered errors are still returned at EOF.
 // WithDiagnosticLimit bounds the retained recovery tail and explicitly marks a truncated result.
-func (p *Parser) ParseStream(r io.Reader, emit func(*value.Node) error, opts ...runtime.ParseOption) error {
+func (p *Parser) ParseStream(r io.Reader, emit func(value.Node) error, opts ...runtime.ParseOption) error {
 	return p.p.ParseStream(r, emit, engine.Use(opts...))
 }
 
@@ -130,7 +130,7 @@ func (p *Parser) Iterate(r io.Reader, opts ...runtime.ParseOption) (*runtime.Str
 // PrefixResult reports a rule's value and successful cursor. Consumption comes
 // from the runtime cursor, even when Node is nil or its span differs.
 type PrefixResult struct {
-	Node          *value.Node
+	Node          value.Node
 	Consumed      int // Selected parser Unit; defaults to CodePoints.
 	ConsumedBytes int // Exact UTF-8 byte endpoint in the supplied input.
 }
@@ -286,7 +286,7 @@ func (s *Snapshot) Stats() runtime.ParseStats { return s.s.Stats() }
 
 // Materialize makes an independent mutable tree, preserving sharing, cycles, nil child slots,
 // and nil versus allocated-empty slices.
-func (s *Snapshot) Materialize() *value.Node { return s.s.Materialize() }
+func (s *Snapshot) Materialize() value.Node { return s.s.Materialize() }
 
 // SnapshotNode is a comparable read-only node handle; its zero value is nil.
 type SnapshotNode struct {
@@ -395,7 +395,7 @@ func (d *Document) Edit(start, end int, text string) error { return d.doc.Edit(s
 // interruption discards reusable state while preserving text for retry.
 // Parser-produced syntax diagnostics belong to that call: mutating them does
 // not affect later parses. Returned Nodes may share the mutable Document graph.
-func (d *Document) Parse(opts ...runtime.ParseOption) (*value.Node, error) {
+func (d *Document) Parse(opts ...runtime.ParseOption) (value.Node, error) {
 	return d.doc.Parse(engine.Use(opts...))
 }
 

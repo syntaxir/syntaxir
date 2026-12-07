@@ -120,7 +120,7 @@ type Parser struct {
 	missingNewest int
 
 	// Emit receives the elements of the #stream repetition when parsing a stream.
-	Emit func(*value.Node) error
+	Emit func(*valueimpl.Node) error
 	// StreamID is the ID of the start rule of a stream parse, the one rule whose #stream repetition
 	// streams.
 	StreamID int
@@ -129,7 +129,7 @@ type Parser struct {
 	Depth    int
 	MaxDepth int
 	// Created holds the struct nodes built by the action being evaluated (from EvalCtx.Cbase).
-	Created []*value.Node
+	Created []*valueimpl.Node
 	// MemoAll requests memoizing transient rules (rule.transient) too (used by Document).
 	MemoAll bool
 	// NoPlain keeps call sites from calling InvokePlain directly for plain rules, which the Core IR's
@@ -149,9 +149,9 @@ type Parser struct {
 	Backend BackendState
 
 	// Chunks of nodes and child slices (alloc.go), and the stack that collects repetition children
-	NodeSlab  []value.Node
-	PtrSlab   []*value.Node
-	KidStack  []*value.Node
+	NodeSlab  []valueimpl.Node
+	PtrSlab   []*valueimpl.Node
+	KidStack  []*valueimpl.Node
 	fieldSlab []valueimpl.NodeField
 	// frameStack holds the capture frames (frame_stack.go); streamFrames is its top when a #stream
 	// repetition began, to which each commit rewinds it.
@@ -161,7 +161,7 @@ type Parser struct {
 	// (see moveResult). moved holds the copies made by MoveEmpty.
 	Gen    uint32
 	Edits  []DocEdit
-	Moved  map[*value.Node]*value.Node
+	Moved  map[*valueimpl.Node]*valueimpl.Node
 	Shifts map[uint32]int // ShiftOf of each generation in the current moveResult
 	// moveBase and baseShift are the generation and the shift of the memo entry being moved.
 	moveBase  uint32
@@ -224,15 +224,15 @@ type Parser struct {
 	// NodeChunks counts the node chunks allocated since the last splitChunks.
 	// A negative count tracks the exact-size prefix budget before #stream.
 	NodeChunks  int
-	ectx        EvalCtx        // area for UseCtx
-	actionExprs actionRegs     // registers of action programs (ActionProgram.Eval)
-	item        [1]*value.Node // the element list of an action whose body is not a sequence (one)
-	oplocals    [3]Local       // $lhs, $rhs and $op of a OperatorsRule operator action
-	Saved       []*value.Node  // captures saved across a reset in longest
-	cutFailed   bool           // a candidate of the last longest match failed after a cut
-	afterEmpty  bool           // the next expression is the right operand of an infix operator that consumed no input
-	nudBound    int            // the binding level above which no operator can follow the last start of an expression
-	shadow      carryShadow    // the checks of the reference build sxir_reference_no_carry
+	ectx        EvalCtx            // area for UseCtx
+	actionExprs actionRegs         // registers of action programs (ActionProgram.Eval)
+	item        [1]*valueimpl.Node // the element list of an action whose body is not a sequence (one)
+	oplocals    [3]Local           // $lhs, $rhs and $op of a OperatorsRule operator action
+	Saved       []*valueimpl.Node  // captures saved across a reset in longest
+	cutFailed   bool               // a candidate of the last longest match failed after a cut
+	afterEmpty  bool               // the next expression is the right operand of an infix operator that consumed no input
+	nudBound    int                // the binding level above which no operator can follow the last start of an expression
+	shadow      carryShadow        // the checks of the reference build sxir_reference_no_carry
 	carry       OperatorsRuleCarry
 }
 
@@ -276,7 +276,7 @@ type MemoKey struct {
 }
 
 type MemoEntry struct {
-	Node     *value.Node
+	Node     *valueimpl.Node
 	End      int
 	Examined int
 	// From is the start of the examined input (detecting a line start may examine the preceding
@@ -341,7 +341,7 @@ func (p *Parser) ReportedStats() runtime.ParseStats {
 // on its capture-frame stack (frame_stack.go).
 type Frame struct {
 	state frameState // empty outside the build that poisons frames given back
-	Vals  []*value.Node
+	Vals  []*valueimpl.Node
 }
 
 // EmptyFrame is the frame for scopes without captures (shared because it is never written to).
@@ -350,7 +350,7 @@ var EmptyFrame = &Frame{}
 type Undo struct {
 	F    *Frame
 	Slot int
-	Old  *value.Node
+	Old  *valueimpl.Node
 }
 
 // Bind rebinds the variable in slot i. Binding the value it has already is a no-op. Saved
@@ -402,7 +402,7 @@ func (p *Parser) DropRecovered(m Mark) {
 	p.Recovered = p.Recovered[:m.Recovered]
 }
 
-func (p *Parser) SetCapture(slot int, v *value.Node) {
+func (p *Parser) SetCapture(slot int, v *valueimpl.Node) {
 	LiveFrame(p.Frame)
 	p.Trail = append(p.Trail, Undo{F: p.Frame, Slot: slot, Old: p.Frame.Vals[slot]})
 	p.Frame.Vals[slot] = v
@@ -456,7 +456,7 @@ type Rule struct {
 	Kinds valueimpl.RuleKinds
 	// Body matches the body of the rule at the current position and returns its node; min is the
 	// binding level of the call (see Call).
-	Body func(p *Parser, min int) (*value.Node, bool)
+	Body func(p *Parser, min int) (*valueimpl.Node, bool)
 	// NodeKinds and OpKinds are the kinds of nodeType and opNodeType.
 	NodeKinds, OpKinds *nodes.NodeTypeKinds
 	OperatorsRule      *OperatorsRule
@@ -466,7 +466,7 @@ type Rule struct {
 	// capture (=> $x, ActionProgram.capturedSlot), and 0 otherwise.
 	actCapture int32
 	// Value makes the rule's value from the value of its body, for a rule without an action.
-	Value func(p *Parser, v *value.Node, start int) *value.Node
+	Value func(p *Parser, v *valueimpl.Node, start int) *valueimpl.Node
 	// InitVals are the initial values of vars, in the same order (nil when vars is empty).
 	InitVals []any
 	// VarSlots are the slots of vars, in the same order (-1 for a name that no variable declares).
@@ -639,7 +639,7 @@ func (p *Parser) growLonger(g *GrowState, ok bool) bool {
 // growAdopt adopts the successful longer step of a growth outside a context, with value v and the
 // errors errs that it recovered, as its seed, and returns to the start of the growth. The caller drops
 // the errors and the missing tokens after the growth's marks.
-func (p *Parser) growAdopt(g *GrowState, v *value.Node, errs RecEntry) {
+func (p *Parser) growAdopt(g *GrowState, v *valueimpl.Node, errs RecEntry) {
 	old := g.Best
 	g.Best = p.entry(g.inCtx)
 	if !g.inCtx {
@@ -658,7 +658,7 @@ func (p *Parser) growAdopt(g *GrowState, v *value.Node, errs RecEntry) {
 // the body's result and the errors errs that it recovered if it succeeded, keeps the result in the
 // table of the context and returns it. It does not change the recovered errors: the printed growth
 // lists the errors of the step with recSince and drops them after the step.
-func (p *Parser) growKeepStep(g *GrowState, v *value.Node, ok bool, errs RecEntry) *MemoEntry {
+func (p *Parser) growKeepStep(g *GrowState, v *valueimpl.Node, ok bool, errs RecEntry) *MemoEntry {
 	ds, st := p.growStepEnd(g)
 	res := new(MemoEntry)
 	*res = MemoEntry{Node: v, Ok: ok, End: p.Pos, Examined: st.examined, From: st.from, Growing: true, silent: st.silent, Gen: p.Gen, Vgen: p.Gen}
@@ -688,7 +688,7 @@ func (p *Parser) setSeed(g *GrowState, e *MemoEntry, id uint64) {
 // GrowEnd finalizes and returns the last result. CallEnd stores it (Parser.grown). It does not change
 // the recovered errors: the printed growth drops the entries after the growth's mark and records the
 // errors of the result.
-func (p *Parser) GrowEnd(r *Rule, g *GrowState) (*value.Node, bool) {
+func (p *Parser) GrowEnd(r *Rule, g *GrowState) (*valueimpl.Node, bool) {
 	if g.ctx && !g.evaluated {
 		// Every step came from the context memo: the call reuses memoized results without evaluating
 		// its body, which its trace reports as a memo hit (Memo=true, Evals=0), and counts the reuse.
@@ -742,7 +742,7 @@ func (p *Parser) GrowNextVM(g *GrowState) bool {
 // GrowStepVM is a step of the iterative VM's growth: it takes the step as the printed growth does, and
 // drops the errors that the step recovered; outside a context, it adopts a longer step with its errors
 // and the tokens it inserted.
-func (p *Parser) GrowStepVM(g *GrowState, v *value.Node, ok bool) {
+func (p *Parser) GrowStepVM(g *GrowState, v *valueimpl.Node, ok bool) {
 	if !g.ctx {
 		if !p.growLonger(g, ok) {
 			g.done = true
@@ -773,7 +773,7 @@ func (p *Parser) GrowStepVM(g *GrowState, v *value.Node, ok bool) {
 // GrowEndVM ends the iterative VM's growth as the printed growth does: GrowEnd, then the entries after
 // the growth's mark are dropped and the errors of the result recorded, as the missing-token mode records
 // them.
-func (p *Parser) GrowEndVM(r *Rule, g *GrowState) (*value.Node, bool) {
+func (p *Parser) GrowEndVM(r *Rule, g *GrowState) (*valueimpl.Node, bool) {
 	v, ok := p.GrowEnd(r, g)
 	best := p.grown
 	p.Recovered = p.Recovered[:g.Rec]
@@ -789,7 +789,7 @@ func (p *Parser) GrowEndVM(r *Rule, g *GrowState) (*value.Node, bool) {
 }
 
 // invoke evaluates the rule body and builds the value with the action or the CST rules.
-func (p *Parser) invoke(r *Rule, min int) (*value.Node, bool) {
+func (p *Parser) invoke(r *Rule, min int) (*valueimpl.Node, bool) {
 	st := p.InvokeBegin(r)
 	v, ok := r.Body(p, min)
 	return p.InvokeEnd(r, &st, v, ok)
@@ -799,7 +799,7 @@ func (p *Parser) invoke(r *Rule, min int) (*value.Node, bool) {
 // InvokeBegin and InvokeEnd inlined, minus the capture frame of the rule (the body never writes one,
 // so the caller's stays current), and with the failure handling of call. It gives back the frames
 // that its body took, as InvokeEnd does.
-func (p *Parser) InvokePlain(r *Rule, min int) (*value.Node, bool) {
+func (p *Parser) InvokePlain(r *Rule, min int) (*valueimpl.Node, bool) {
 	start, rec, trail, missing := p.Pos, len(p.Recovered), len(p.Trail), p.missingMark()
 	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
 	p.Cut = false
@@ -850,7 +850,7 @@ func (p *Parser) InvokeBegin(r *Rule) InvokeState {
 	return st
 }
 
-func (p *Parser) InvokeEnd(r *Rule, st *InvokeState, v *value.Node, ok bool) (*value.Node, bool) {
+func (p *Parser) InvokeEnd(r *Rule, st *InvokeState, v *valueimpl.Node, ok bool) (*valueimpl.Node, bool) {
 	if r.Rec {
 		p.Depth--
 	}
@@ -868,7 +868,7 @@ func (p *Parser) InvokeEnd(r *Rule, st *InvokeState, v *value.Node, ok bool) (*v
 
 // Finish builds the rule's value from the value of the rule body, and converts it to the rule's named node type, if any. A value-free
 // rule is never checked, and neither is the top call of the start rule of a stream (StreamTop).
-func (p *Parser) Finish(r *Rule, f *Frame, v *value.Node, start int) *value.Node {
+func (p *Parser) Finish(r *Rule, f *Frame, v *valueimpl.Node, start int) *valueimpl.Node {
 	if r.Novalue || p.StreamTop(r) {
 		return nil
 	}
@@ -920,7 +920,7 @@ func (p *Parser) Finish(r *Rule, f *Frame, v *value.Node, start int) *value.Node
 // TextValue returns the value of rule r that the rule's end (Finish) makes from a fresh terminal of
 // the input from start to the position: the value of a text capture, whose call evaluated the rule's
 // value-free twin (spec/runtime/parsing.md, Evaluations of Rules; flow.textValue).
-func (p *Parser) TextValue(r *Rule, start int) *value.Node {
+func (p *Parser) TextValue(r *Rule, start int) *valueimpl.Node {
 	v := p.NewNode(nodes.Data{Kind: valueimpl.MatchKind, Start: int32(start), End: int32(p.Pos), Text: p.Text(start, p.Pos), Terminal: true, Fresh: true})
 	return p.Finish(r, EmptyFrame, v, start)
 }
@@ -934,7 +934,7 @@ func (p *Parser) StreamTop(r *Rule) bool {
 }
 
 // convertResult converts v, the value of rule r, to the rule's named node type.
-func (p *Parser) convertResult(r *Rule, v *value.Node) *value.Node {
+func (p *Parser) convertResult(r *Rule, v *valueimpl.Node) *valueimpl.Node {
 	n, ok := r.NodeKinds.Convert(nodes.UnboxNode(v))
 	if !ok {
 		p.Fail("cannot convert %s to %s in result of rule %s", TypeName(nodes.UnboxNode(v)), r.NodeType, r.WhereName())
@@ -947,7 +947,7 @@ func (p *Parser) convertResult(r *Rule, v *value.Node) *value.Node {
 // node first. It charges nothing: captures and the nodes that the parse builds are not an item of
 // the cost (spec/runtime/parsing.md#cost), and the slots and names of a scope, and so the fields
 // that it looks at, are a constant of the grammar.
-func (p *Parser) AttachCaptures(v *value.Node, s *program.Scope, f *Frame, start, end int) *value.Node {
+func (p *Parser) AttachCaptures(v *valueimpl.Node, s *program.Scope, f *Frame, start, end int) *valueimpl.Node {
 	LiveFrame(f)
 	found := false
 	wrap := v == nil || !nodes.D(v).Fresh
@@ -981,7 +981,7 @@ func (p *Parser) AttachCaptures(v *value.Node, s *program.Scope, f *Frame, start
 }
 
 // NodeOrNil converts a nil *Node to an interface nil.
-func NodeOrNil(n *value.Node) any {
+func NodeOrNil(n *valueimpl.Node) any {
 	if n == nil {
 		return nil
 	}
@@ -1051,7 +1051,7 @@ func (p *Parser) MakeError(pos int, expected []ExpID) *value.SyntaxError {
 
 // nodeValue returns the Value of the node n: its text for a string node, and a tuple or list
 // value sharing its elements otherwise.
-func (p *Parser) nodeValue(n *value.Node) any {
+func (p *Parser) nodeValue(n *valueimpl.Node) any {
 	switch {
 	case nodes.D(n).Terminal:
 		return nodes.D(n).Text

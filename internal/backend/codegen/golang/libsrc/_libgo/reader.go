@@ -12,6 +12,7 @@ import (
 	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
 	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
+	"syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // ReaderSource is the input of a reader parse (spec/runtime/parsing.md#reader-input): a reader of
@@ -232,16 +233,24 @@ func sparseInput(n int, src *ReaderSource) bool {
 // RunParseSource parses the input of src with rule r, as RunParse parses a string.
 //
 // RunParseSource is for generated parsers; not a stable API.
-func RunParseSource(r *Rule, src ReaderSource, opts []sxirruntime.ParseOption) (n *sxirvalue.Node, err error) {
+func RunParseSource(r *Rule, src ReaderSource, opts []sxirruntime.ParseOption) (sxirvalue.Node, error) {
 	o, err := ResolveOptions(r.g, opts)
 	if err != nil {
-		return nil, err
+		return sxirvalue.Node{}, err
 	}
 	return RunParseSourceResolved(r, src, o)
 }
 
+// RunParseSourceResolved is RunParseSource with resolved options.
+//
 // RunParseSourceResolved is for generated parsers; not a stable API.
-func RunParseSourceResolved(r *Rule, src ReaderSource, o parseOptions) (n *sxirvalue.Node, err error) {
+func RunParseSourceResolved(r *Rule, src ReaderSource, o parseOptions) (sxirvalue.Node, error) {
+	n, err := runParseSourceResolved(r, src, o)
+	return sxirvalue.NodeOf(n), err
+}
+
+// runParseSourceResolved parses the input of src with rule r and returns its stored value.
+func runParseSourceResolved(r *Rule, src ReaderSource, o parseOptions) (n *valueimpl.Node, err error) {
 	defer recoverParse(&n, &err)
 	o = prepareSource(o, &src)
 	return parseSpend(r, "", &src, o)
@@ -250,7 +259,7 @@ func RunParseSourceResolved(r *Rule, src ReaderSource, o parseOptions) (n *sxirv
 // RunParseSourceConverted is RunParseConverted for the input of src.
 //
 // RunParseSourceConverted is for generated parsers; not a stable API.
-func RunParseSourceConverted[T any](r *Rule, src ReaderSource, o parseOptions, conv func(*sxirvalue.Node, *BudgetControl, error) T) (res T, err error) {
+func RunParseSourceConverted[T any](r *Rule, src ReaderSource, o parseOptions, conv func(*valueimpl.Node, *BudgetControl, error) T) (res T, err error) {
 	defer recoverParse(&res, &err)
 	o = prepareSource(o, &src)
 	n, err := parseConversion(r, "", &src, o)

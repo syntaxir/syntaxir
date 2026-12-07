@@ -121,7 +121,7 @@ func streamWindowGo(t *testing.T, mutate func(name, src string) string) []string
 		pkg := "g" + strconv.Itoa(i)
 		codegentest.GeneratePackageIn(t, dir, "window", pkg, g, common.GenOptions{Start: "main", Stream: true})
 		fmt.Fprintf(&imports, "\t%s \"window/%s\"\n", pkg, pkg)
-		parse := fmt.Sprintf("func(r io.Reader, opts ...sxirruntime.ParseOption) error { return %s.ParseStream(r, func(*%s.Node) error { return nil }, opts...) }", pkg, pkg)
+		parse := fmt.Sprintf("func(r io.Reader, opts ...sxirruntime.ParseOption) error { return %s.ParseStream(r, func(%s.Node) error { return nil }, opts...) }", pkg, pkg)
 		fmt.Fprintf(&cases, "\t{\n\t\tparse := %s\n\t\tshort, p1 := most(parse, %q, %d, %d)\n\t\tlong, p2 := most(parse, %q, %d, %d)\n\t\tfmt.Printf(\"%%s\\t%%d\\t%%d\\t%%s\\n\", %q, short, long, p1+p2)\n\t}\n",
 			parse, c.Line, c.Lines, c.Limit, c.Line, 4*c.Lines, c.Limit, c.Name)
 	}

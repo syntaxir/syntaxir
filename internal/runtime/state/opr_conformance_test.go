@@ -15,7 +15,6 @@ import (
 	"syntaxir.dev/sxir/internal/ir/code/exec/ref"
 	"syntaxir.dev/sxir/internal/runtime/nodes"
 	"syntaxir.dev/sxir/internal/runtime/program"
-	"syntaxir.dev/sxir/pkg/runtime/value"
 	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
@@ -110,7 +109,7 @@ func newOprMachineControlled(cfg ref.Config, controlled bool) conform.Impl {
 		// The value of an operand line is the node of its tuple when the closure backend's scopeValueOf
 		// makes it so (check.ScopeTuple).
 		tuple := s.Shape == ref.OprTuple || s.Shape == ref.OprShared || s.Shape == ref.OprWrap || s.Shape == ref.OprUnit
-		l.Value = func(p *Parser, v *value.Node, start int) *value.Node {
+		l.Value = func(p *Parser, v *valueimpl.Node, start int) *valueimpl.Node {
 			if s.Shape == ref.OprNone || s.Shape == ref.OprSpan {
 				panic("engine binding: an operand line has a value")
 			}
@@ -173,7 +172,7 @@ func newOprMachineControlled(cfg ref.Config, controlled bool) conform.Impl {
 // does the k-th entry, or the last once k passes it, and an empty script fails at once.
 func (m *oprMachine) scripted(script []ref.OprExpr) Matcher {
 	evals := 0
-	return func(p *Parser) (*value.Node, bool) {
+	return func(p *Parser) (*valueimpl.Node, bool) {
 		var e ref.OprExpr
 		if len(script) > 0 {
 			e = script[min(evals, len(script)-1)]
@@ -207,16 +206,16 @@ func (m *oprMachine) scripted(script []ref.OprExpr) Matcher {
 // oprProbe is the action of a line (ref.OprLineSpec): a node of the range of its input whose elements
 // are the locals op, lhs and rhs and whose fields are the captures of its frame.
 func oprProbe(c *EvalCtx) (any, error) {
-	local := func(name string) *value.Node {
+	local := func(name string) *valueimpl.Node {
 		for l := c.Locals; l != nil; l = l.Next {
 			if l.Name == name {
-				v, _ := l.Val.(*value.Node)
+				v, _ := l.Val.(*valueimpl.Node)
 				return v
 			}
 		}
 		return nil
 	}
-	d := nodes.Data{Kind: valueimpl.SeqKind, Start: int32(c.Start), End: int32(c.End)}.WithElems([]*value.Node{local("op"), local("lhs"), local("rhs")})
+	d := nodes.Data{Kind: valueimpl.SeqKind, Start: int32(c.Start), End: int32(c.End)}.WithElems([]*valueimpl.Node{local("op"), local("lhs"), local("rhs")})
 	for k, v := range c.Frame.Vals {
 		if v != nil {
 			valueimpl.SetField(&d.Fields, fmt.Sprint("c", k), v)
@@ -242,7 +241,7 @@ func (m *oprMachine) Handle(name string) any {
 	case conform.OprMarkOp:
 		return &markBox{m.p.Mark()}
 	case conform.OprNodeOp:
-		return new(value.Node)
+		return new(valueimpl.Node)
 	case conform.OprRecordOp("oprLongest"):
 		return &LongestState{}
 	case conform.OprRecordOp("oprNud"):
@@ -310,7 +309,7 @@ func (m *oprMachine) Call(o *code.Op, args []any) []any {
 
 // valueOp takes a value apart (ref.OprValueOps).
 func (m *oprMachine) valueOp(name string, args []any) any {
-	d := nodes.D(args[0].(*value.Node))
+	d := nodes.D(args[0].(*valueimpl.Node))
 	switch name {
 	case ref.OprValueStartOp:
 		return int64(d.Start)
@@ -322,7 +321,7 @@ func (m *oprMachine) valueOp(name string, args []any) any {
 		return nodeOrNil(d.Elem(int(args[1].(int64))))
 	case ref.OprValueFieldOp:
 		v, _ := d.Fields.Get(ref.OprFieldNames[args[1].(int64)])
-		if n, ok := v.(*value.Node); ok {
+		if n, ok := v.(*valueimpl.Node); ok {
 			return nodeOrNil(n)
 		}
 		return v
@@ -350,7 +349,7 @@ func (m *oprMachine) valueOp(name string, args []any) any {
 func oprTypeName(i int) string { return fmt.Sprint("Op", i) }
 
 // nodeOrNil is the handle of a node: the null value, which has one identity, for none.
-func nodeOrNil(n *value.Node) any {
+func nodeOrNil(n *valueimpl.Node) any {
 	if n == nil {
 		return nil
 	}
@@ -407,7 +406,7 @@ func (c oprConv) FromImpl(v reflect.Value) (any, bool) {
 		return &markBox{x}, true
 	case RecEntry:
 		return c.m.handle(x), true
-	case *value.Node:
+	case *valueimpl.Node:
 		return nodeOrNil(x), true
 	}
 	return nil, false

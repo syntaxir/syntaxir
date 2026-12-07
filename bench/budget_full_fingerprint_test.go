@@ -6,25 +6,15 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"iter"
 	"reflect"
 	"sort"
+
+	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
 )
 
-const fullFingerprintFormat = "cst-budget-control-graph-v2"
+const fullFingerprintFormat = "cst-budget-control-graph-v3"
 
 type frame string
-type fullNode interface {
-	Type() string
-	Rule() string
-	IsTerminal() bool
-	Start() int
-	End() int
-	Text() string
-	Len() int
-	Value() any
-	Fields() iter.Seq2[string, any]
-}
 type fullField struct {
 	Name  string
 	Value any
@@ -42,7 +32,7 @@ func fullFingerprint(root any) (string, error) {
 		h.Write(data)
 	}
 	write([]byte(fullFingerprintFormat))
-	seen := map[any]int{}
+	seen := map[sxirvalue.Node]int{}
 	stack := []any{root}
 	for len(stack) != 0 {
 		i := len(stack) - 1
@@ -53,21 +43,14 @@ func fullFingerprint(root any) (string, error) {
 		case frame:
 			write([]byte(x))
 			continue
-		case fullNode:
-			if reflect.ValueOf(x).IsNil() {
+		case sxirvalue.Node:
+			if !x.IsValid() {
 				write([]byte("nil-node"))
 				continue
 			}
 			if id, ok := seen[x]; ok {
 				write([]byte(fmt.Sprintf("node-ref:%d", id)))
 				continue
-			}
-			// Kind and Elem return types of the runtime that built the node, so they are called
-			// through reflection.
-			rv := reflect.ValueOf(x)
-			kind, elem := rv.MethodByName("Kind"), rv.MethodByName("Elem")
-			if !kind.IsValid() || !elem.IsValid() {
-				return "", fmt.Errorf("unsupported node shape %T", x)
 			}
 			id := len(seen)
 			seen[x] = id
@@ -77,7 +60,7 @@ func fullFingerprint(root any) (string, error) {
 				Start, End int
 				Elems      int
 				Terminal   bool
-			}{id, kind.Call(nil)[0].Uint(), x.Start(), x.End(), x.Len(), x.IsTerminal()}
+			}{id, uint64(x.Kind()), x.Start(), x.End(), x.Len(), x.IsTerminal()}
 			data, err := json.Marshal(header)
 			if err != nil {
 				return "", err
@@ -95,7 +78,7 @@ func fullFingerprint(root any) (string, error) {
 				stack = append(stack, fields[i].Value, frame("field:"+fields[i].Name))
 			}
 			for i := x.Len() - 1; i >= 0; i-- {
-				stack = append(stack, elem.Call([]reflect.Value{reflect.ValueOf(i)})[0].Interface())
+				stack = append(stack, x.Elem(i))
 			}
 			if v := x.Value(); v != nil && x.Len() == 0 && x.Text() == "" {
 				stack = append(stack, v, frame("value"))

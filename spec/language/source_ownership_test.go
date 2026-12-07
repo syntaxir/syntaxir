@@ -74,24 +74,24 @@ func manualOwners(t *testing.T, g *ast.Grammar) map[string]ast.SourceInfo {
 	return owners
 }
 
-func canonicalLead(t *testing.T, n *value.Node) sourceast.Lead {
+func canonicalLead(t *testing.T, n value.Node) sourceast.Lead {
 	t.Helper()
-	if n == nil {
+	if !n.IsValid() {
 		return sourceast.Lead{}
 	}
 	var l sourceast.Lead
-	l.Leading, _ = n.Field("Leading").(string)
-	l.HasNext, _ = n.Field("HasNext").(bool)
-	if d, ok := n.Field("Detached").(*value.Node); ok && d != nil {
+	l.Leading, _ = n.Field("Leading").Value().(string)
+	l.HasNext, _ = n.Field("HasNext").Value().(bool)
+	if d := n.Field("Detached"); d.IsValid() {
 		for _, c := range elems(d) {
-			l.Detached = append(l.Detached, c.Field("Text").(string))
+			l.Detached = append(l.Detached, c.Field("Text").Value().(string))
 		}
 	}
 	return l
 }
 
 // canonicalOwners converts the ownership records of the canonical tree.
-func canonicalOwners(t *testing.T, src string, root *value.Node) map[string]ast.SourceInfo {
+func canonicalOwners(t *testing.T, src string, root value.Node) map[string]ast.SourceInfo {
 	t.Helper()
 	positions := sourceast.NewPositions(src)
 	owners := map[string]ast.SourceInfo{}
@@ -102,8 +102,8 @@ func canonicalOwners(t *testing.T, src string, root *value.Node) map[string]ast.
 		"InitField": "InitField", "OperatorsSkip": "OperatorsSkip",
 	}
 	// list converts the statements of one list; an error node owns nothing.
-	list := func(head sourceast.Lead, statements *value.Node) {
-		if statements == nil {
+	list := func(head sourceast.Lead, statements value.Node) {
+		if !statements.IsValid() {
 			return
 		}
 		var items []*sourceast.Item
@@ -128,8 +128,8 @@ func canonicalOwners(t *testing.T, src string, root *value.Node) map[string]ast.
 		}
 		for i, s := range elems(statements) {
 			// A rule with attributes has the position of "rule" for diagnostics.
-			if attrs := s.Field("Attrs"); kind[i] == "RuleDef" && attrs != nil && len(elems(attrs.(*value.Node))) > 0 {
-				attrs := elems(attrs.(*value.Node))
+			if attrs := s.Field("Attrs"); kind[i] == "RuleDef" && attrs.IsValid() && len(elems(attrs)) > 0 {
+				attrs := elems(attrs)
 				off := nextToken([]rune(src), int(attrs[len(attrs)-1].End()))
 				keyword, err := positions.Source(sourceast.Metadata{Start: off, End: off})
 				if err != nil {
@@ -144,31 +144,31 @@ func canonicalOwners(t *testing.T, src string, root *value.Node) map[string]ast.
 			}
 		}
 	}
-	var walk func(*value.Node)
-	walk = func(n *value.Node) {
-		if n == nil {
+	var walk func(value.Node)
+	walk = func(n value.Node) {
+		if !n.IsValid() {
 			return
 		}
 		head := func() sourceast.Lead {
-			h, _ := n.Field("Head").(*value.Node)
+			h := n.Field("Head")
 			return canonicalLead(t, h)
 		}
 		switch n.Type() {
 		case "File":
 			lead := head()
-			if pkg, ok := n.Field("Pkg").(*value.Node); ok && pkg != nil && pkg.Type() == "Pkg" {
+			if pkg := n.Field("Pkg"); pkg.IsValid() && pkg.Type() == "Pkg" {
 				meta := sourceField(t, pkg, "Source")
 				span := sourceField(t, meta, "Span")
-				m := sourceast.Metadata{Start: int(span.Start()), End: int(span.End()), Leading: meta.Field("Leading").(string), Trailing: stringList(meta, "Trailing")}
+				m := sourceast.Metadata{Start: int(span.Start()), End: int(span.End()), Leading: meta.Field("Leading").Value().(string), Trailing: stringList(meta, "Trailing")}
 				for _, c := range elems(sourceField(t, meta, "Detached")) {
-					m.Detached = append(m.Detached, c.Field("Text").(string))
+					m.Detached = append(m.Detached, c.Field("Text").Value().(string))
 				}
 				s, err := positions.Source(m)
 				if err != nil {
 					t.Fatal(err)
 				}
 				// A package clause with attributes has the position of "package" for diagnostics.
-				if attrs, ok := pkg.Field("Attrs").(*value.Node); ok && attrs != nil && len(elems(attrs)) > 0 {
+				if attrs := pkg.Field("Attrs"); attrs.IsValid() && len(elems(attrs)) > 0 {
 					attrs := elems(attrs)
 					off := nextToken([]rune(src), int(attrs[len(attrs)-1].End()))
 					keyword, err := positions.Source(sourceast.Metadata{Start: off, End: off})
@@ -179,7 +179,7 @@ func canonicalOwners(t *testing.T, src string, root *value.Node) map[string]ast.
 				}
 				owners[fmt.Sprintf("Pkg@%d:%d", s.Pos.Line, s.Pos.Col)] = s
 				lead = canonicalLead(t, sourceField(t, meta, "Next"))
-			} else if pkg != nil {
+			} else if pkg.IsValid() {
 				lead = sourceast.Lead{}
 			}
 			list(lead, sourceField(t, n, "Decls"))
@@ -196,9 +196,7 @@ func canonicalOwners(t *testing.T, src string, root *value.Node) map[string]ast.
 			if name == "SourceSpan" || name == "Source" {
 				continue
 			}
-			if c, ok := v.(*value.Node); ok {
-				walk(c)
-			}
+			walk(v)
 		}
 		for _, e := range n.Elems() {
 			walk(e)

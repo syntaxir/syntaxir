@@ -4,16 +4,15 @@ import (
 	"testing"
 
 	"syntaxir.dev/sxir/internal/runtime/nodes"
-	"syntaxir.dev/sxir/pkg/runtime/value"
 	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // canonTree builds the result tree of a growth step over "a+b" at the generation mark: a sum of
 // two terms around an empty node between the first term and the operator, with a field naming the
 // operator. change alters one part of it while its root keeps its kind and its range.
-func canonTree(mark uint32, change string) *value.Node {
+func canonTree(mark uint32, change string) *valueimpl.Node {
 	term := valueimpl.KindOf("Term", "term")
-	at := func(d nodes.Data) *value.Node {
+	at := func(d nodes.Data) *valueimpl.Node {
 		d.Mark = mark
 		return nodes.Ptr(d)
 	}
@@ -25,7 +24,7 @@ func canonTree(mark uint32, change string) *value.Node {
 	if change == "kind" {
 		termKind = valueimpl.KindOf("Other", "term")
 	}
-	children := []*value.Node{
+	children := []*valueimpl.Node{
 		at(nodes.Data{Kind: term, Start: 0, End: 1, Text: "a", Terminal: true}),
 		at(nodes.Data{Kind: valueimpl.MatchKind, Start: 1, End: 1}),
 		at(nodes.Data{Kind: termKind, Start: 2, End: 3, Text: text, Terminal: true}),
@@ -47,7 +46,7 @@ func canonTree(mark uint32, change string) *value.Node {
 }
 
 // remark sets the generation of the node n of a tree and returns the tree.
-func remark(tree, n *value.Node, mark uint32) *value.Node {
+func remark(tree, n *valueimpl.Node, mark uint32) *valueimpl.Node {
 	nodes.D(n).Mark = mark
 	return tree
 }
@@ -61,21 +60,21 @@ func remark(tree, n *value.Node, mark uint32) *value.Node {
 func TestCanonicalSeedComparesByValue(t *testing.T) {
 	t.Parallel()
 	const gen = 3
-	fresh := func() *value.Node { return canonTree(gen, "") }
-	equal := map[string]func() *value.Node{
-		"fresh":                func() *value.Node { return canonTree(gen, "") },
-		"reused without moves": func() *value.Node { return canonTree(1, "") },
-		"old empty node": func() *value.Node {
+	fresh := func() *valueimpl.Node { return canonTree(gen, "") }
+	equal := map[string]func() *valueimpl.Node{
+		"fresh":                func() *valueimpl.Node { return canonTree(gen, "") },
+		"reused without moves": func() *valueimpl.Node { return canonTree(1, "") },
+		"old empty node": func() *valueimpl.Node {
 			tree := canonTree(gen, "")
 			return remark(tree, nodes.D(tree).Elem(1), 1)
 		},
-		"old root": func() *value.Node {
+		"old root": func() *valueimpl.Node {
 			tree := canonTree(gen, "")
 			return remark(tree, tree, 2)
 		},
 	}
 	different := []string{"text", "kind", "range", "children", "nil child", "field"}
-	step := func(n *value.Node) *MemoEntry {
+	step := func(n *valueimpl.Node) *MemoEntry {
 		return &MemoEntry{Ok: true, End: 3, Examined: 4, From: 0, Node: n}
 	}
 	g := growKey{rule: 1}

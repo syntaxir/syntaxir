@@ -10,7 +10,6 @@ import (
 	"syntaxir.dev/sxir/internal/runtime/nodes"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/pkg/grammar/ast"
-	"syntaxir.dev/sxir/pkg/runtime/value"
 )
 
 // Every compiler path accepts a whole-rule action of an Operators Rule, from source and from a
@@ -159,9 +158,9 @@ rule main Wrap = #operators {
 		if err != nil {
 			t.Fatal(err)
 		}
-		folded := n.Field("Value").(*value.Node)
-		if nodes.D(n).Start != 0 || nodes.D(n).End != 5 || nodes.D(folded).Start != 2 || nodes.D(folded).End != 5 {
-			t.Errorf("%v: action node %d-%d, folded value %d-%d; want 0-5 and 2-5", b, nodes.D(n).Start, nodes.D(n).End, nodes.D(folded).Start, nodes.D(folded).End)
+		folded := n.Field("Value")
+		if nodes.D(nodes.Stored(n)).Start != 0 || nodes.D(nodes.Stored(n)).End != 5 || nodes.D(nodes.Stored(folded)).Start != 2 || nodes.D(nodes.Stored(folded)).End != 5 {
+			t.Errorf("%v: action node %d-%d, folded value %d-%d; want 0-5 and 2-5", b, nodes.D(nodes.Stored(n)).Start, nodes.D(nodes.Stored(n)).End, nodes.D(nodes.Stored(folded)).Start, nodes.D(nodes.Stored(folded)).End)
 		}
 	}
 }
@@ -231,10 +230,10 @@ rule main Expr = #operators {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if n.Type() != "Expr" || nodes.D(n).Len() != 3 {
+		if n.Type() != "Expr" || nodes.D(nodes.Stored(n)).Len() != 3 {
 			t.Fatalf("%v: result %s of type %s", b, n, n.Type())
 		}
-		if nodes.D(n).Elem(0).Type() == "Expr" {
+		if nodes.D(nodes.Stored(n)).Elem(0).Type() == "Expr" {
 			t.Errorf("%v: an operand was converted", b)
 		}
 	}
@@ -242,7 +241,7 @@ rule main Expr = #operators {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if inner := nodes.D(n).Elem(0); inner.Type() == "Expr" {
+	if inner := nodes.D(nodes.Stored(n)).Elem(0); inner.Type() == "Expr" {
 		t.Errorf("an intermediate operator node was converted: %s", inner.Type())
 	}
 }

@@ -710,7 +710,7 @@ func runParse(args []string, stdin io.Reader, stdout io.Writer) error {
 		if isFlagSet(fs, "i") {
 			r = strings.NewReader(*input)
 		}
-		return p.ParseStream(r, func(n *value.Node) error {
+		return p.ParseStream(r, func(n value.Node) error {
 			if *format == "sexpr" {
 				_, err := fmt.Fprintln(stdout, n)
 				return err
@@ -734,7 +734,7 @@ func runParse(args []string, stdin io.Reader, stdout io.Writer) error {
 		return nil
 	}
 	node, perr := p.Parse(src, unit, backend, lim.option(), engine.WithExpectations())
-	if node == nil {
+	if !node.IsValid() {
 		return perr
 	}
 	// Print the tree even if the parser recovered from errors, and then

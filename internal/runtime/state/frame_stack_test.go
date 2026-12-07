@@ -3,7 +3,7 @@ package state
 import (
 	"testing"
 
-	"syntaxir.dev/sxir/pkg/runtime/value"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // TestFrameStackRewindsAndCountsCapacity holds the capture-frame stack to its contract: frames taken
@@ -17,10 +17,10 @@ func TestFrameStackRewindsAndCountsCapacity(t *testing.T) {
 		t.Fatal("a new parser holds capture frames")
 	}
 	root := p.slotFrame(2)
-	live := new(value.Node)
+	live := new(valueimpl.Node)
 	root.Vals[1] = live
 	m := p.FrameTop()
-	node := new(value.Node)
+	node := new(valueimpl.Node)
 	var taken []*Frame
 	for i := range frameChunk + 3 {
 		f := p.slotFrame(i % 5)

@@ -76,7 +76,7 @@ func TestBudgetDiagnosticRecoveredLists(t *testing.T) {
 					// The lookup charges nothing: the call paid for its key (budget.chargeKey); the
 					// replay is free.
 					var ok, hit bool
-					var val *value.Node
+					var val *valueimpl.Node
 					run = func() { val, ok, hit = p.CallBegin(r, 0, &state.CallState{}) }
 					completed = func() {
 						assertReplay()
@@ -134,7 +134,7 @@ func TestBudgetDiagnosticRecoveredLists(t *testing.T) {
 					var best state.OperatorsRuleAttempt
 					if name == "OperatorsRule snapshot" {
 						// The operator that the match tries counts nothing (spec/runtime/parsing.md#compute-units).
-						op.Line.M = func(p *state.Parser) (*value.Node, bool) {
+						op.Line.M = func(p *state.Parser) (*valueimpl.Node, bool) {
 							p.Pos = 1
 							pushRecords()
 							return retained, true

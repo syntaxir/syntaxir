@@ -65,7 +65,7 @@ func (p *Parser) SetMissingActivation(start int) {
 // the position, so that its sites insert for it (InsertMissingAt). It is emitted only for such rules of
 // grammars using the feature.
 func MissingActivationScope(m Matcher) Matcher {
-	return func(p *Parser) (*value.Node, bool) {
+	return func(p *Parser) (*valueimpl.Node, bool) {
 		if p.Missing == nil {
 			return m(p)
 		}
@@ -241,7 +241,7 @@ func (p *Parser) restoreMissing(events []MissingTokenEvent, errs RecEntry, charg
 // MissingErrorScope is emitted only for grammars using this feature; ordinary
 // grammars retain the existing errorAttr path, without scope/defer machinery.
 func MissingErrorScope(m Matcher, msg ExpID) Matcher {
-	return func(p *Parser) (*value.Node, bool) {
+	return func(p *Parser) (*valueimpl.Node, bool) {
 		prev := p.EnterMissingScope(msg)
 		defer p.LeaveMissingScope(prev)
 		return m(p)
@@ -301,7 +301,7 @@ func (p *Parser) InsertMissingAt(site, act int, exp []ExpID) (*value.SyntaxError
 
 // MissingNode returns the missing node of the insertion whose error is e at start, for a literal
 // whose text is expected (flow.newMissingNode).
-func (p *Parser) MissingNode(start int, expected string, e *value.SyntaxError) *value.Node {
+func (p *Parser) MissingNode(start int, expected string, e *value.SyntaxError) *valueimpl.Node {
 	return p.NewNode(nodes.Data{Kind: valueimpl.MissingKind, Start: int32(start), End: int32(start),
 		Fields: valueimpl.Fields{{Name: "expected", Value: expected}, {Name: "message", Value: p.RecoveryErrorText(e)}}, Terminal: true, Fresh: true})
 }
@@ -310,7 +310,7 @@ func (p *Parser) MissingNode(start int, expected string, e *value.SyntaxError) *
 // insertion. Its stable compile-time site is independent of invocation state; the activation it
 // inserts for is the one that MissingActivationScope began around the body of its rule.
 func MissingLiteral(literal Matcher, site int, expected string, build bool) Matcher {
-	return func(p *Parser) (*value.Node, bool) {
+	return func(p *Parser) (*valueimpl.Node, bool) {
 		if p.Missing == nil || p.Silent > 0 {
 			return literal(p)
 		}

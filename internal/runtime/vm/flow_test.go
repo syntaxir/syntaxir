@@ -9,6 +9,7 @@ import (
 	"syntaxir.dev/sxir/pkg/bytecode"
 	"syntaxir.dev/sxir/pkg/runtime"
 	"syntaxir.dev/sxir/pkg/runtime/value"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // TestFlowFixedExpectations checks that the expectation IDs of Flow bodies count the fixed
@@ -137,7 +138,7 @@ func TestFlowNullEqualsNilValue(t *testing.T) {
 		}, bankNode, func(fr *flowRun, s int32, v bool) {
 			fr.n[s] = nil
 			if v {
-				fr.n[s] = &value.Node{}
+				fr.n[s] = new(valueimpl.Node)
 			}
 		}},
 		{"text", []bytecode.FlowInstr{

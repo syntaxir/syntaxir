@@ -43,8 +43,10 @@ rule main = "a" => Outer{Inner: Inner{N: 1}}`, "a"},
 			dir := t.TempDir()
 			main := fmt.Sprintf(`package main
 import (
+	"encoding/json"
 	"fmt"
 	sxirrt "syntaxir.dev/sxir/pkg/runtime/libgo"
+	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
 )
 func main() {
     for _, unit := range []PositionUnit{CodePoints, Bytes} {
@@ -56,7 +58,7 @@ func main() {
         if len(p.X_created) != 0 { panic("Node tracking length") }
         for _, n := range p.X_created[:cap(p.X_created)] { if n != nil { panic("Node tracking tail") } }
         // Clearing tracking must preserve the returned result and its fields.
-        if _, err := n.MarshalJSON(); err != nil { panic(err) }
+        if _, err := json.Marshal(sxirvalue.NodeOf(n)); err != nil { panic(err) }
         tp := &sxirrt.TParser{Parser: &sxirrt.Parser{}}
         v, err := tp.X_run(trules[0], %[1]q, sxirrt.X_parseOptions{X_expectations: true, X_unit: unit, X_maxDepth: sxirGrammar.X_maxDepth}, &tslabs{})
         if err != nil || v == nil { panic(fmt.Sprintf("typed parse: %%v", err)) }

@@ -26,9 +26,9 @@ var ordinaryOnlyUntypedInputs = []string{
 }
 
 const ordinaryOnlyShow = `
-func show(n *Node, err error) string {
+func show(n Node, err error) string {
 	s := "<nil>"
-	if n != nil {
+	if n.IsValid() {
 		s = n.String()
 	}
 	return s + " | " + errText(err)
@@ -78,7 +78,7 @@ func TestTranscript(t *testing.T) {
 		n, err := Parse(in, WithLimits(Limits{Depth: 4}))
 		fmt.Fprintf(&b, "depth %q: %s\n", in, show(n, err))
 		var got []string
-		err = ParseStream(strings.NewReader(in), func(n *Node) error { got = append(got, fmt.Sprint(n)); return nil })
+		err = ParseStream(strings.NewReader(in), func(n Node) error { got = append(got, fmt.Sprint(n)); return nil })
 		fmt.Fprintf(&b, "stream %q: %q %s\n", in, got, errText(err))
 		got = nil
 		it, err := Iterate(strings.NewReader(in))

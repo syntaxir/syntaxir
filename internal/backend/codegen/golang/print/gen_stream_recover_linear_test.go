@@ -72,7 +72,7 @@ import (
 func steps(t *testing.T, n int) uint64 {
 	input := strings.Repeat("a", n)
 	finishes := func(limit uint64) bool {
-		err := ParseStream(strings.NewReader(input), func(*Node) error { return nil }, WithLimits(Limits{Compute: limit}))
+		err := ParseStream(strings.NewReader(input), func(Node) error { return nil }, WithLimits(Limits{Compute: limit}))
 		var le *LimitError
 		if errors.As(err, &le) {
 			return false

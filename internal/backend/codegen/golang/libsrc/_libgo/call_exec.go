@@ -2,7 +2,7 @@
 
 package libgo
 
-import sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
+import valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 
 // pendingEditLimit is the number of edits that a memo entry of a Document may lag behind
 // (exec.PendingEditLimit): a lookup treats an entry that lags behind by more edits as absent, as the
@@ -21,8 +21,8 @@ const minRecordedRun = 16
 // nodes an observed parse too (tracked).
 //
 // Printed from Exec IR function call of internal/ir/code/exec/compose, specialized for document, observe, missing, units.
-func (p *Parser) Call(r *Rule, min int) (*sxirvalue.Node, bool) {
-	var v *sxirvalue.Node
+func (p *Parser) Call(r *Rule, min int) (*valueimpl.Node, bool) {
+	var v *valueimpl.Node
 	var ok bool
 	if (p.Observation != nil) || (p.Document != nil) {
 		v, ok = p.callTracked(r, min)
@@ -198,8 +198,8 @@ func (p *TParser) firstCall(r *TRule) bool {
 // of its last result in place of the entries recorded since it began.
 //
 // Printed from Exec IR function grow of internal/ir/code/exec/compose, specialized for missing, units.
-func (p *Parser) grow(r *Rule, min int) (*sxirvalue.Node, bool) {
-	var bv *sxirvalue.Node
+func (p *Parser) grow(r *Rule, min int) (*valueimpl.Node, bool) {
+	var bv *valueimpl.Node
 	var bok bool
 	rec := len(p.Recovered)
 	{
@@ -740,8 +740,8 @@ func (p *TParser) grow(r *TRule, min int) (any, bool) {
 // itself, or the node call of the tracked path without observation.
 //
 // Printed from Exec IR function observed of internal/ir/code/exec/compose, specialized for document, observe.
-func (p *Parser) callObserved(r *Rule, min int) (*sxirvalue.Node, bool) {
-	var v *sxirvalue.Node
+func (p *Parser) callObserved(r *Rule, min int) (*valueimpl.Node, bool) {
+	var v *valueimpl.Node
 	var ok bool
 	p.Observation.Enter(r.Name, p.Pos, min)
 	h := p.ExaminedBegin()
@@ -755,8 +755,8 @@ func (p *Parser) callObserved(r *Rule, min int) (*sxirvalue.Node, bool) {
 // reports the invocation to the observation as observed reports a call.
 //
 // Printed from Exec IR function observedPlain of internal/ir/code/exec/compose, specialized for document, observe.
-func (p *Parser) invokePlainObserved(r *Rule, min int) (*sxirvalue.Node, bool) {
-	var v *sxirvalue.Node
+func (p *Parser) invokePlainObserved(r *Rule, min int) (*valueimpl.Node, bool) {
+	var v *valueimpl.Node
 	var ok bool
 	p.Observation.Enter(r.Name, p.Pos, min)
 	h := p.ExaminedBegin()
@@ -803,7 +803,7 @@ func (p *TParser) invokePlainObserved(r *TRule, min int) (any, bool) {
 // start from otherwise.
 //
 // Printed from Exec IR function document of internal/ir/code/exec/compose, specialized for document, units.
-func (p *Parser) callDocument(r *Rule, min int) (*sxirvalue.Node, bool) {
+func (p *Parser) callDocument(r *Rule, min int) (*valueimpl.Node, bool) {
 	oldExamined, oldLow := p.docExamined, p.docLow
 	p.docExamined, p.docLow = p.Pos, p.Pos
 	defer func() {
@@ -825,8 +825,8 @@ func (p *Parser) callDocument(r *Rule, min int) (*sxirvalue.Node, bool) {
 // position and the recovered errors.
 //
 // Printed from Exec IR function unmemoized of internal/ir/code/exec/compose, specialized for missing.
-func (p *Parser) callUnmemoized(r *Rule, min int) (*sxirvalue.Node, bool) {
-	var v *sxirvalue.Node
+func (p *Parser) callUnmemoized(r *Rule, min int) (*valueimpl.Node, bool) {
+	var v *valueimpl.Node
 	var ok bool
 	start := p.Pos
 	if len(r.Scope) == 0 {
@@ -851,8 +851,8 @@ func (p *Parser) callUnmemoized(r *Rule, min int) (*sxirvalue.Node, bool) {
 // bookkeeping of how far each call examined the input.
 //
 // Printed from Exec IR function memoized of internal/ir/code/exec/compose, specialized for document, observe, missing, units.
-func (p *Parser) callMemo(r *Rule, min int) (*sxirvalue.Node, bool) {
-	var v *sxirvalue.Node
+func (p *Parser) callMemo(r *Rule, min int) (*valueimpl.Node, bool) {
+	var v *valueimpl.Node
 	var ok bool
 	var fm uint64
 	_ = fm
@@ -1005,7 +1005,7 @@ func (p *Parser) callMemo(r *Rule, min int) (*sxirvalue.Node, bool) {
 // call after.
 //
 // Printed from Exec IR function body of internal/ir/code/exec/compose, specialized for document, missing, units.
-func (p *Parser) callBody(r *Rule, min int) (*sxirvalue.Node, bool) {
+func (p *Parser) callBody(r *Rule, min int) (*valueimpl.Node, bool) {
 	p.Units++
 	if r.Rec {
 		if p.Units > p.UnitsCheck {
@@ -1031,7 +1031,7 @@ func (p *Parser) callBody(r *Rule, min int) (*sxirvalue.Node, bool) {
 // and otherwise the call without observation.
 //
 // Printed from Exec IR function tracked of internal/ir/code/exec/compose, specialized for document, observe.
-func (p *Parser) callTracked(r *Rule, min int) (*sxirvalue.Node, bool) {
+func (p *Parser) callTracked(r *Rule, min int) (*valueimpl.Node, bool) {
 	if p.Observation != nil {
 		v, ok := p.callObserved(r, min)
 		return v, ok
@@ -1469,7 +1469,7 @@ func (p *Parser) ResumeMore(r *RunState) bool {
 // expectations, the position and the statistics) and returns its value, for the caller to keep.
 //
 // Printed from Exec IR function runReuse of internal/ir/code/exec/compose, specialized for document, units.
-func (p *Parser) runReuse(r *RunState, i int, shift int, valueShift int, gen int) *sxirvalue.Node {
+func (p *Parser) runReuse(r *RunState, i int, shift int, valueShift int, gen int) *valueimpl.Node {
 	var fm uint64
 	_ = fm
 	p.poll()
@@ -1496,7 +1496,7 @@ func (p *Parser) runReuse(r *RunState, i int, shift int, valueShift int, gen int
 // moved here.
 //
 // Printed from Exec IR function runPrefix of internal/ir/code/exec/compose, specialized for document, units.
-func (p *Parser) runPrefix(r *RunState) (*sxirvalue.Node, bool) {
+func (p *Parser) runPrefix(r *RunState) (*valueimpl.Node, bool) {
 	if r.Moved || r.Done || r.K >= len(r.old) {
 		return nil, false
 	}
@@ -1556,7 +1556,7 @@ func (p *Parser) runResync(r *RunState) bool {
 // take no more elements.
 //
 // Printed from Exec IR function runTail of internal/ir/code/exec/compose, specialized for document, units.
-func (p *Parser) runTail(r *RunState) (*sxirvalue.Node, bool) {
+func (p *Parser) runTail(r *RunState) (*valueimpl.Node, bool) {
 	i := r.J + r.T
 	if r.J < 0 || i >= len(r.old) {
 		return nil, false
@@ -1575,7 +1575,7 @@ func (p *Parser) runTail(r *RunState) (*sxirvalue.Node, bool) {
 // repetition evaluates its next element instead.
 //
 // Printed from Exec IR function runNext of internal/ir/code/exec/compose, specialized for document, units.
-func (p *Parser) ResumeNext(r *RunState) (*sxirvalue.Node, bool) {
+func (p *Parser) ResumeNext(r *RunState) (*valueimpl.Node, bool) {
 	if !r.Prefixed {
 		pv, pok := p.runPrefix(r)
 		if pok {
@@ -1609,7 +1609,7 @@ func (p *Parser) ResumeBegin(r *RunState) {
 // call, and records the element if it matched.
 //
 // Printed from Exec IR function runEnd of internal/ir/code/exec/compose, specialized for document, units.
-func (p *Parser) ResumeEnd(r *RunState, ok bool, v *sxirvalue.Node) {
+func (p *Parser) ResumeEnd(r *RunState, ok bool, v *valueimpl.Node) {
 	var fm uint64
 	_ = fm
 	var kept []ExpID

@@ -23,7 +23,7 @@ type legacyResult struct {
 	version engine.DocumentVersion
 	unit    input.PositionUnit
 	text    string
-	root    *sxirvalue.Node
+	root    sxirvalue.Node
 	err     error
 	stats   sxirruntime.ParseStats
 }

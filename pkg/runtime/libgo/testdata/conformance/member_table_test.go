@@ -5,7 +5,6 @@ import (
 
 	"syntaxir.dev/sxir/internal/ir/code/exec/conform"
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
-	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
 	"syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
@@ -23,7 +22,7 @@ func memberCanon(x any) string {
 		return conform.MemberCanon("string", x, nil)
 	case bool:
 		return conform.MemberCanon("bool", x, nil)
-	case *sxirvalue.Node:
+	case *valueimpl.Node:
 		if x == nil {
 			return conform.MemberCanon("nil", nil, nil)
 		}

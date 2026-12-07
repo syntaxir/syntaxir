@@ -174,7 +174,7 @@ import (
   "strings"
   "testing"
 )
-func dump(n *Node, err error) string {
+func dump(n Node, err error) string {
   b, _ := json.Marshal(n)
   return string(b) + "/" + fmt.Sprint(err)
 }
@@ -283,7 +283,7 @@ import (
   "strings"
   "testing"
 )
-func dump(n *Node, err error) string {
+func dump(n Node, err error) string {
   b, _ := json.Marshal(n)
   return string(b) + "/" + fmt.Sprint(err)
 }

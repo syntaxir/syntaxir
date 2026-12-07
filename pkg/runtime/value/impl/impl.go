@@ -1,6 +1,6 @@
 // Package valueimpl is the implementation of value.Node that the runtime packages, the engine and
-// the generated Go parsers share: the node data, its kinds and
-// fields, and the code that builds and reads them. It is not an API and not stable. Programs use
+// the generated Go parsers share: the stored nodes that value.Node handles refer to, their data,
+// kinds and fields, and the code that builds and reads them. It is not an API and not stable. Programs use
 // the methods of value.Node. Generated code depends on this package through the library protocol
 // version, which its ProtocolN constant names.
 package valueimpl
@@ -10,14 +10,14 @@ import (
 	"sync"
 )
 
-// Protocol43 is declared because this package serves the node representation introduced by
-// protocol version 43 of the Go library of generated parsers (syntaxir.dev/sxir/pkg/runtime/libgo).
+// Protocol53 is declared because this package serves the node representation introduced by
+// protocol version 53 of the Go library of generated parsers (syntaxir.dev/sxir/pkg/runtime/libgo).
 // The package declares exactly this one constant, and the library refers to it, so that a copy of
 // the library embedded in a generated parser builds only against a core that serves its
 // representation. When the representation changes (testdata/representation.golden records it, and
 // a test fails when the two differ), this constant is replaced by the one of the protocol version
 // that makes the change.
-const Protocol43 = 43
+const Protocol53 = 53
 
 // Names of the reserved node types.
 const (
@@ -33,9 +33,8 @@ const (
 	TypeListValue  = "(list)"  // a list value: the Value of a list node, or a list made by an action
 )
 
-// Data is the representation of a node. N is value.Node, which holds a Data as its only field, so
-// that a *value.Node converts to a *Data[value.Node] and back; the parameter breaks the import
-// cycle between the two packages.
+// Data is the representation of a node. N is Node, which holds a Data as its only field, so that a
+// *Node converts to a *Data[Node] and back.
 type Data[N any] struct {
 	// Kind holds the type and rule names (Type, Rule). Nodes share it: names are interned.
 	Kind *Kind

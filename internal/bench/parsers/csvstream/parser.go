@@ -13,7 +13,7 @@ import (
 
 // Parse parses the whole input with the rule main. Options select position units, depth, cancellation and compute limits.
 // If the parse recovered from errors with #recover, it returns the node together with SyntaxErrors.
-func Parse(input string, opts ...sxirruntime.ParseOption) (*sxirvalue.Node, error) {
+func Parse(input string, opts ...sxirruntime.ParseOption) (sxirvalue.Node, error) {
 	return rt.RunParse(rules[0], input, opts)
 }
 
@@ -22,14 +22,14 @@ func Parse(input string, opts ...sxirruntime.ParseOption) (*sxirvalue.Node, erro
 // limit follow the rules of a stream, since the length of the input is known only at its end. A
 // read error other than io.EOF ends the parse with that error. The parse keeps the input that it
 // reads.
-func ParseReader(r io.Reader, opts ...sxirruntime.ParseOption) (*sxirvalue.Node, error) {
+func ParseReader(r io.Reader, opts ...sxirruntime.ParseOption) (sxirvalue.Node, error) {
 	return rt.RunParseSource(rules[0], rt.ReaderInput(r), opts)
 }
 
 // ParseReaderAt is Parse of the first size bytes of r, read as the parse demands them. It returns
 // what Parse returns for those bytes as a string, limits included. A read error ends the parse with
 // that error, and an r that ends before size bytes fails. The parse keeps the input that it reads.
-func ParseReaderAt(r io.ReaderAt, size int64, opts ...sxirruntime.ParseOption) (*sxirvalue.Node, error) {
+func ParseReaderAt(r io.ReaderAt, size int64, opts ...sxirruntime.ParseOption) (sxirvalue.Node, error) {
 	return rt.RunParseSource(rules[0], rt.ReaderAtInput(r, size), opts)
 }
 
@@ -37,7 +37,7 @@ func ParseReaderAt(r io.ReaderAt, size int64, opts ...sxirruntime.ParseOption) (
 // its #stream repetition to emit (nil if the element has no value) without retaining it. Committed
 // elements are final even if the parse fails later. A non-EOF error from r or an error returned by
 // emit ends the parse and is returned unchanged. A nil emit collects the repetition instead.
-func ParseStream(r io.Reader, emit func(*sxirvalue.Node) error, opts ...sxirruntime.ParseOption) error {
+func ParseStream(r io.Reader, emit func(sxirvalue.Node) error, opts ...sxirruntime.ParseOption) error {
 	return rt.RunParseStream(streamRule, r, emit, opts)
 }
 
@@ -45,7 +45,7 @@ func ParseStream(r io.Reader, emit func(*sxirvalue.Node) error, opts ...sxirrunt
 // far as each call to Next needs. Options are validated before it returns; r is first read by Next.
 // The parser's lookahead and buffering may read ahead of the returned elements.
 func Iterate(r io.Reader, opts ...sxirruntime.ParseOption) (*sxirruntime.StreamIterator, error) {
-	return rt.IterateNodes(sxirGrammar, opts, func(emit func(*sxirvalue.Node) error) error { return rt.RunParseStream(streamRule, r, emit, opts) })
+	return rt.IterateNodes(sxirGrammar, opts, func(emit func(sxirvalue.Node) error) error { return rt.RunParseStream(streamRule, r, emit, opts) })
 }
 
 var rules []*rt.Rule
@@ -53,14 +53,14 @@ var sxirGrammar = rt.NewGrammar(100000)
 
 // ParseRule parses the whole input with the start rule name, a rule marked @start; an empty
 // name selects the grammar's default start rule.
-func ParseRule(name, input string, opts ...sxirruntime.ParseOption) (*sxirvalue.Node, error) {
+func ParseRule(name, input string, opts ...sxirruntime.ParseOption) (sxirvalue.Node, error) {
 	o, err := rt.ResolveOptions(sxirGrammar, opts)
 	if err != nil {
-		return nil, err
+		return sxirvalue.Node{}, err
 	}
 	r, err := sxirGrammar.StartRule(name)
 	if err != nil {
-		return nil, err
+		return sxirvalue.Node{}, err
 	}
 	return rt.RunParseResolved(r, input, o)
 }
@@ -175,12 +175,12 @@ func init() {
 	sxirGrammar.DefaultStart = "main"
 }
 
-func e3(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
+func e3(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var x1, x7, x8 int
-	var x2 []*sxirvalue.Node
+	var x2 []*rt.StoredNode
 	var x3, x10 rt.Mark
 	var ok bool
-	var v12, v13, v14, v15 *sxirvalue.Node
+	var v12, v13, v14, v15 *rt.StoredNode
 	x1 = p.Pos
 	x2 = p.Nodes(1)[:0]
 	x3 = p.Mark()
@@ -226,11 +226,11 @@ fail:
 	return nil, false
 }
 
-func e6(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
+func e6(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var x1, x10 rt.Mark
 	var x5, x6 int
 	var ok bool
-	var v4, v13, v14 *sxirvalue.Node
+	var v4, v13, v14 *rt.StoredNode
 	var x7, x8 *rt.CaptureFrame
 	x1 = p.Mark()
 	p.Silent++
@@ -292,12 +292,12 @@ fail:
 	return nil, false
 }
 
-func e10(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
+func e10(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var x1, size, x6, x7, x9, x13, x14, x16, x17, x19, x23, x26, x27 int
 	var x2, x11, x21 rt.Mark
 	var ok, x8, x18 bool
 	var ch rune
-	var v28 *sxirvalue.Node
+	var v28 *rt.StoredNode
 	x1 = p.Pos
 	x2 = p.Mark()
 	if !p.HasCharOrdinary(34, false) && p.Depth <= p.MaxDepth {
@@ -504,7 +504,7 @@ L3:
 	return v28, true
 }
 
-func r2(p *rt.Parser) (*sxirvalue.Node, bool) {
+func r2(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Units++
 	start, trail := p.Pos, len(p.Trail)
 	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
@@ -522,10 +522,10 @@ func r2(p *rt.Parser) (*sxirvalue.Node, bool) {
 	return v, ok
 }
 
-func r4(p *rt.Parser) (*sxirvalue.Node, bool) {
+func r4(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Units++
 	var start, x1, x8 int
-	var v *sxirvalue.Node
+	var v *rt.StoredNode
 	var ok bool
 	start = p.Pos
 	x1 = p.Pos
@@ -584,12 +584,12 @@ fail:
 	return nil, false
 }
 
-func e15(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
+func e15(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var x1, x7, x8 int
-	var x2 []*sxirvalue.Node
+	var x2 []*rt.StoredNode
 	var x3, x10 rt.Mark
 	var ok bool
-	var v12, v13, v14, v15 *sxirvalue.Node
+	var v12, v13, v14, v15 *rt.StoredNode
 	x1 = p.Pos
 	x2 = p.Nodes(1)[:0]
 	x3 = p.Mark()
@@ -647,4 +647,4 @@ fail:
 
 var streamRule *rt.Rule
 
-const _ = rt.Protocol52
+const _ = rt.Protocol53

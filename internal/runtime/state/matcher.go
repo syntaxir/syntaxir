@@ -3,18 +3,17 @@ package state
 import (
 	"syntaxir.dev/sxir/internal/runtime/nodes"
 	"syntaxir.dev/sxir/internal/runtime/program"
-	"syntaxir.dev/sxir/pkg/runtime/value"
 	"syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // Matcher tries to match at the current position and returns the value and whether it
 // succeeded. On failure the position is unspecified; the caller restores it.
-type Matcher func(p *Parser) (*value.Node, bool)
+type Matcher func(p *Parser) (*valueimpl.Node, bool)
 
 // Tracked runs m with a separate record of expectations. It returns the farthest position and
 // the expectations of that separate record (the expectations are valid only until the next
 // recording; see unisolate).
-func Tracked(p *Parser, m Matcher) (v *value.Node, ok bool, far int, expected []ExpID) {
+func Tracked(p *Parser, m Matcher) (v *valueimpl.Node, ok bool, far int, expected []ExpID) {
 	mark := p.Isolate(p.Pos)
 	v, ok = m(p)
 	far, expected = p.Unisolate(mark)
@@ -33,7 +32,7 @@ func RenamedExpected(p *Parser, expected []ExpID, name ExpID) []ExpID {
 }
 
 // ShapeTuple returns the tuple node, shaped by s, of the result v of a match of [start, p.pos).
-func ShapeTuple(p *Parser, s program.Shaper, v *value.Node, start int) *value.Node {
+func ShapeTuple(p *Parser, s program.Shaper, v *valueimpl.Node, start int) *valueimpl.Node {
 	if s.Elems {
 		if s.Shared && v != nil {
 			d := nodes.Data{Kind: valueimpl.SeqKind, Start: nodes.D(v).Start, End: nodes.D(v).End, Fresh: true}
@@ -42,7 +41,7 @@ func ShapeTuple(p *Parser, s program.Shaper, v *value.Node, start int) *value.No
 		}
 		return v
 	}
-	var kids []*value.Node
+	var kids []*valueimpl.Node
 	if s.K == 1 {
 		kids = p.Nodes(1)
 		kids[0] = v
@@ -54,7 +53,7 @@ func ShapeTuple(p *Parser, s program.Shaper, v *value.Node, start int) *value.No
 
 // ShapeSingle returns the value, shaped by s, of the result v where the expression takes one
 // element; ok is false when it has no value.
-func ShapeSingle(p *Parser, s program.Shaper, mode program.SingleMode, v *value.Node, start int) (*value.Node, bool) {
+func ShapeSingle(p *Parser, s program.Shaper, mode program.SingleMode, v *valueimpl.Node, start int) (*valueimpl.Node, bool) {
 	switch mode {
 	case program.SinglePass:
 		if x, ok := s.OneFlat(v); ok {

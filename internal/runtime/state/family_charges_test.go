@@ -52,7 +52,7 @@ func familyCharges(t *testing.T, prog *engine.Program, b engine.Backend, input s
 		with := func(l sxirruntime.Limits) engine.ParseOptions { x := o; x.Limits = l; return x }
 		if stream {
 			out["stream"+suffix] = leastCompute(t, func(l sxirruntime.Limits) error {
-				return prog.ParseStreamWith("main", strings.NewReader(input), func(*value.Node) error { return nil }, with(l))
+				return prog.ParseStreamWith("main", strings.NewReader(input), func(value.Node) error { return nil }, with(l))
 			})
 			continue
 		}

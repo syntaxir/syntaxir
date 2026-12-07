@@ -18,7 +18,7 @@ import (
 	"syntaxir.dev/sxir/pkg/runtime/value"
 )
 
-func requireInsertions(t *testing.T, prog *engine.Program, input string, o engine.ParseOptions, count int) (*value.Node, value.SyntaxErrors) {
+func requireInsertions(t *testing.T, prog *engine.Program, input string, o engine.ParseOptions, count int) (value.Node, value.SyntaxErrors) {
 	t.Helper()
 	n, err := prog.ParseWith("main", input, o)
 	var recovered value.SyntaxErrors
@@ -26,10 +26,10 @@ func requireInsertions(t *testing.T, prog *engine.Program, input string, o engin
 		t.Fatalf("input %q: node=%v, recoveries=%#v, error=%v; want %d insertions", input, n, recovered, err, count)
 	}
 	if o.Recognize {
-		if n != nil {
+		if n.IsValid() {
 			t.Fatal("recognition returned a tree")
 		}
-	} else if n == nil {
+	} else if !n.IsValid() {
 		t.Fatal("recovered parse returned no tree")
 	}
 	return n, recovered
@@ -58,13 +58,13 @@ func TestMissingTokensLiteralAndUnits(t *testing.T) {
 				t.Fatalf("missing nodes: %v", insertions)
 			}
 			m := insertions[0]
-			if nodes.D(m).Start != pos || nodes.D(m).End != pos || nodes.D(m).Text != "" || errs[0].Pos != int(pos) || errs[0].Col != int(pos)+1 {
+			if nodes.D(nodes.Stored(m)).Start != pos || nodes.D(nodes.Stored(m)).End != pos || nodes.D(nodes.Stored(m)).Text != "" || errs[0].Pos != int(pos) || errs[0].Col != int(pos)+1 {
 				t.Fatal("fabricated source range/text or wrong unit", m, errs)
 			}
-			if expected, _ := nodes.D(m).Fields.Get("expected"); expected != ";" {
+			if expected, _ := nodes.D(nodes.Stored(m)).Fields.Get("expected"); expected != ";" {
 				t.Fatal(expected)
 			}
-			if message, _ := nodes.D(m).Fields.Get("message"); message != errs[0].Error() {
+			if message, _ := nodes.D(nodes.Stored(m)).Fields.Get("message"); message != errs[0].Error() {
 				t.Fatal(message, errs[0])
 			}
 			if _, err := prog.ParseWith("main", "é;", o); err != nil {
@@ -77,20 +77,20 @@ func TestMissingTokensLiteralAndUnits(t *testing.T) {
 			}
 			// Strict mode and explicit zero retain the original acceptance set.
 			o.Recognize, o.MissingTokens = false, 0
-			if n, err := prog.ParseWith("main", "é", o); n != nil || err == nil {
+			if n, err := prog.ParseWith("main", "é", o); n.IsValid() || err == nil {
 				t.Fatal("strict mode inserted", n, err)
 			}
 		}
 	}
 	partial := enginetest.MustCompile(t, `rule main = "ab" #missing "a" $$`)
 	n, _ := requireInsertions(t, partial, "a", engine.ParseOptions{Expectations: true, MissingTokens: 2}, 1)
-	if m := statetest.MissingNodes(t, n)[0]; nodes.D(m).Start != 0 || nodes.D(m).End != 0 {
+	if m := statetest.MissingNodes(t, n)[0]; nodes.D(nodes.Stored(m)).Start != 0 || nodes.D(nodes.Stored(m)).End != 0 {
 		t.Fatal("partial prefix was consumed", m)
 	}
 	invalid := enginetest.MustCompile(t, `rule main = . ";" #missing $$`)
 	for _, unit := range []sxirinput.PositionUnit{sxirinput.CodePoints, sxirinput.Bytes} {
 		n, errs := requireInsertions(t, invalid, "\xff", engine.ParseOptions{Expectations: true, Unit: unit, MissingTokens: 2}, 1)
-		if nodes.D(statetest.MissingNodes(t, n)[0]).Start != 1 || errs[0].Pos != 1 {
+		if nodes.D(nodes.Stored(statetest.MissingNodes(t, n)[0])).Start != 1 || errs[0].Pos != 1 {
 			t.Fatal("invalid UTF-8 position")
 		}
 	}
@@ -115,7 +115,7 @@ rule token = ";" #missing`)
 		o.MissingTokens = 1
 		n, err := prog.ParseWith("main", "y", o)
 		var limit *runtime.MissingTokenLimitError
-		if n != nil || !errors.As(err, &limit) || limit.Limit != 1 || limit.Position != 0 {
+		if n.IsValid() || !errors.As(err, &limit) || limit.Limit != 1 || limit.Position != 0 {
 			t.Fatal("rollback refunded budget or reused a completed insertion", n, err)
 		}
 		if _, err := prog.ParseWith("main", ";y", engine.ParseOptions{Expectations: true}); err != nil {
@@ -124,11 +124,11 @@ rule token = ";" #missing`)
 	}
 	captures := enginetest.MustCompile(t, `rule main = (x:(";" #missing) "a" / ";" #missing "b") $$`)
 	n, _ := requireInsertions(t, captures, "b", engine.ParseOptions{Expectations: true, MissingTokens: 2}, 1)
-	if _, ok := nodes.D(n).Fields.Get("x"); ok {
+	if _, ok := nodes.D(nodes.Stored(n)).Fields.Get("x"); ok {
 		t.Fatal("abandoned capture survived")
 	}
 	cut := enginetest.MustCompile(t, `rule main = (";" #missing #cut "x" / "y") $$`)
-	if n, err := cut.ParseWith("main", "y", engine.ParseOptions{Expectations: true, MissingTokens: 2}); n != nil || err == nil {
+	if n, err := cut.ParseWith("main", "y", engine.ParseOptions{Expectations: true, MissingTokens: 2}); n.IsValid() || err == nil {
 		t.Fatal("insertion changed cut scope", n, err)
 	}
 	chain := enginetest.MustCompile(t, `rule main = ";" #missing ")" #missing $$`)
@@ -137,7 +137,7 @@ rule token = ";" #missing`)
 		t.Fatal("diagnostic encounter order", errs)
 	}
 	// A whole-input failure exposes only its final ordinary syntax error.
-	if n, err := chain.ParseWith("main", "x", engine.ParseOptions{Expectations: true, MissingTokens: 2}); n != nil {
+	if n, err := chain.ParseWith("main", "x", engine.ParseOptions{Expectations: true, MissingTokens: 2}); n.IsValid() {
 		t.Fatal(n, err)
 	} else {
 		var ordinary *value.SyntaxError
@@ -168,14 +168,14 @@ rule token = ";" #missing`,
 		}
 	}
 	minimum := enginetest.MustCompile(t, `rule main = (";" #missing) #repeat(2) $$`)
-	if n, err := minimum.ParseWith("main", "", engine.ParseOptions{Expectations: true, MissingTokens: 4}); n != nil || err == nil {
+	if n, err := minimum.ParseWith("main", "", engine.ParseOptions{Expectations: true, MissingTokens: 4}); n.IsValid() || err == nil {
 		t.Fatal("nullable insertion met a two-iteration minimum", n, err)
 	}
 	// Atomic use invokes token's value-free twin. It must share the same site
 	// identity as the later value-producing call at the same position.
 	twins := enginetest.MustCompile(t, `rule main = token #atomic token $$
 rule token = ";" #missing`)
-	if n, err := twins.ParseWith("main", "", engine.ParseOptions{Expectations: true, MissingTokens: 4}); n != nil || err == nil {
+	if n, err := twins.ParseWith("main", "", engine.ParseOptions{Expectations: true, MissingTokens: 4}); n.IsValid() || err == nil {
 		t.Fatal("value-free twin supplied a second insertion site", n, err)
 	}
 }
@@ -316,7 +316,7 @@ rule inner = ";" #missing`)
 	}
 	// The budget must still be spent when completed nested rule results would
 	// otherwise be reused after an alternative restores the same source position.
-	if n, err := dependent.ParseWith("main", "y", engine.ParseOptions{Expectations: true, MissingTokens: 1}); n != nil {
+	if n, err := dependent.ParseWith("main", "y", engine.ParseOptions{Expectations: true, MissingTokens: 1}); n.IsValid() {
 		t.Fatal(n, err)
 	} else {
 		var limit *runtime.MissingTokenLimitError
@@ -328,7 +328,7 @@ rule inner = ";" #missing`)
 	// parse runs its unrelated action, while recognition may skip that action.
 	actions := enginetest.MustCompile(t, `type R = { N int }
 rule main = ";" #missing => R{N: 1/0}`)
-	if n, err := actions.ParseWith("main", "", engine.ParseOptions{Expectations: true, MissingTokens: 2}); n != nil || err == nil {
+	if n, err := actions.ParseWith("main", "", engine.ParseOptions{Expectations: true, MissingTokens: 2}); n.IsValid() || err == nil {
 		t.Fatal("ordinary action was skipped", n, err)
 	}
 	requireInsertions(t, actions, "", engine.ParseOptions{Expectations: true, MissingTokens: 2, Recognize: true}, 1)
@@ -408,7 +408,7 @@ func TestMissingTypeChecked(t *testing.T) {
 	o := engine.ParseOptions{Expectations: true, MissingTokens: 8}
 	inserted := enginetest.MustCompile(t, "type P = { M missing }\nrule main = \"a\" m:(\";\" #missing) $$ => P{M: $m.(_).(missing)}")
 	n, err := inserted.ParseWith("main", "a", o)
-	if n == nil || err == nil || strings.Contains(err.Error(), "cannot") {
+	if !n.IsValid() || err == nil || strings.Contains(err.Error(), "cannot") {
 		t.Fatalf("inserted: %v %v", n, err) // the tree, with the insertion's syntax error
 	}
 	recovered := enginetest.MustCompile(t, "rule main = \"a\" m:inner \"b\" $$ => $m.(_).(missing)\nrule inner = \"c\" #recover(skip=[x-y]*)")

@@ -142,8 +142,8 @@ func main() {
 }
 
 // typedN returns the field N of an engine value of typedLRBindingSource.
-func typedN(n *value.Node) string {
-	if n == nil {
+func typedN(n value.Node) string {
+	if !n.IsValid() {
 		return "<nil>"
 	}
 	return fmt.Sprint(n.Field("N"))

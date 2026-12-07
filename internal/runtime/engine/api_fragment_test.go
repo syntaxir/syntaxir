@@ -35,10 +35,10 @@ rule fatal = v1:"a" => A{N: 1 / (len($v1) - 1)}`, "main")
 					want = 7
 				}
 				r, err := p.ParsePrefix("inner", "é😀!tail", opts...)
-				if err != nil || r.Consumed != want || r.ConsumedBytes != 7 || recognize && r.Node != nil {
+				if err != nil || r.Consumed != want || r.ConsumedBytes != 7 || recognize && r.Node.IsValid() {
 					t.Fatalf("%v/%v/%v: %+v %v", b, unit, recognize, r, err)
 				}
-				if !recognize && (r.Node == nil || int(r.Node.End()) >= r.Consumed) {
+				if !recognize && (!r.Node.IsValid() || int(r.Node.End()) >= r.Consumed) {
 					t.Fatalf("action span must differ: %+v", r)
 				}
 				n, err := p.WithStart("inner")
@@ -54,7 +54,7 @@ rule fatal = v1:"a" => A{N: 1 / (len($v1) - 1)}`, "main")
 				}
 				r, err = p.ParsePrefix("nilvalue", "é😀tail", opts...)
 				// A rule of dropped elements produces the empty tuple.
-				if err != nil || recognize != (r.Node == nil) || !recognize && r.Node.String() != "()" || r.ConsumedBytes != 6 {
+				if err != nil || recognize != (!r.Node.IsValid()) || !recognize && r.Node.String() != "()" || r.ConsumedBytes != 6 {
 					t.Fatalf("discarded: %+v %v", r, err)
 				}
 				r, err = p.ParsePrefix("eof", "é😀", opts...)
@@ -63,12 +63,12 @@ rule fatal = v1:"a" => A{N: 1 / (len($v1) - 1)}`, "main")
 				}
 				for _, name := range []string{"bad", "eof", "undefined", "recoverySuffix"} {
 					r, err = p.ParsePrefix(name, "é😀tail", opts...)
-					if err == nil || r.Node != nil || r.Consumed != 0 || r.ConsumedBytes != 0 {
+					if err == nil || r.Node.IsValid() || r.Consumed != 0 || r.ConsumedBytes != 0 {
 						t.Fatalf("failure %s: %+v %v", name, r, err)
 					}
 				}
 				r, err = p.ParsePrefix("recoverySuffix", "x;tail", opts...)
-				if err == nil || r.Node != nil || r.Consumed != 0 || r.ConsumedBytes != 0 {
+				if err == nil || r.Node.IsValid() || r.Consumed != 0 || r.ConsumedBytes != 0 {
 					t.Fatalf("failure before protected suffix: %+v %v", r, err)
 				}
 				r, err = p.ParsePrefix("recovered", "x;tail", opts...)
@@ -87,12 +87,12 @@ rule fatal = v1:"a" => A{N: 1 / (len($v1) - 1)}`, "main")
 				if !errors.As(refErr, &referenceErrors) || len(referenceErrors) != len(recovered) {
 					t.Fatalf("whole-input recovery reference: %v", refErr)
 				}
-				if !recognize && (node == nil || r.Node == nil || node.String() != r.Node.String()) {
+				if !recognize && (!node.IsValid() || !r.Node.IsValid() || node.String() != r.Node.String()) {
 					t.Fatalf("prefix/reference nodes: %v / %v", r.Node, node)
 				}
 				if !recognize {
 					r, err = p.ParsePrefix("fatal", "atail", opts...)
-					if err == nil || r.Node != nil || r.Consumed != 0 || r.ConsumedBytes != 0 {
+					if err == nil || r.Node.IsValid() || r.Consumed != 0 || r.ConsumedBytes != 0 {
 						t.Fatalf("fatal: %+v %v", r, err)
 					}
 				}

@@ -238,18 +238,16 @@ import (
 )
 
 // errorNodes collects the error values of a tree.
-func errorNodes(n *value.Node, out *[]*value.Node) {
-	if n == nil {
+func errorNodes(n value.Node, out *[]value.Node) {
+	if !n.IsValid() {
 		return
 	}
 	switch n.Kind() {
 	case value.KindError:
 		*out = append(*out, n)
 	case value.KindStruct:
-		for _, v := range n.Fields() {
-			if child, ok := v.(*value.Node); ok {
-				errorNodes(child, out)
-			}
+		for _, child := range n.Fields() {
+			errorNodes(child, out)
 		}
 	case value.KindTuple, value.KindList, value.KindTupleValue, value.KindListValue:
 		for _, child := range n.Elems() {
@@ -289,14 +287,14 @@ func main() {
 			for _, e := range recovered {
 				fmt.Printf("  line %d, column %d (offset %d): %s\n", e.Line, e.Col, e.Pos, e.Message())
 			}
-			var nodes []*value.Node
+			var nodes []value.Node
 			errorNodes(node, &nodes)
 			for _, n := range nodes {
 				fmt.Printf("  error value [%d,%d): %s\n", n.Start(), n.End(), n.Text())
 			}
 		case errors.As(err, &failed):
 			// The parse failed: there is no tree, only the last error.
-			fmt.Printf("failed: %v (node is nil: %v)\n", failed, node == nil)
+			fmt.Printf("failed: %v (node is nil: %v)\n", failed, !node.IsValid())
 			fmt.Printf("  expected=%q messages=%q\n", failed.Expected, failed.Messages)
 		default:
 			fmt.Println("other error:", err) // for example, a runtime error in an action

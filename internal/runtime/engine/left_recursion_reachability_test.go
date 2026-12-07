@@ -127,7 +127,7 @@ rule a = "x" #recover(skip=a) / "y"`, options)
 		for _, backend := range []Backend{Closure, Bytecode, BytecodeIterative} {
 			for _, unit := range []sxirinput.PositionUnit{sxirinput.CodePoints, sxirinput.Bytes} {
 				count := 0
-				err := p.ParseStreamWith("main", strings.NewReader("y\ny\n"), func(*value.Node) error {
+				err := p.ParseStreamWith("main", strings.NewReader("y\ny\n"), func(value.Node) error {
 					count++
 					return nil
 				}, ParseOptions{Backend: backend, Unit: unit, Limits: runtime.Limits{Depth: 20}})

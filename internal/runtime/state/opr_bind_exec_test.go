@@ -4,7 +4,7 @@ package state
 
 import (
 	"syntaxir.dev/sxir/internal/runtime/program"
-	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // confOprLed runs opr.led for the conformance suite.
@@ -129,7 +129,7 @@ func (p *Parser) confOprHasSkip(r *Rule) bool {
 
 // confOprAttempt runs opr.attempt for the conformance suite.
 // Printed from Exec IR function confOprAttempt of internal/ir/code/exec/compose.
-func (p *Parser) confOprAttempt(op *OperatorsRuleOp, f *Frame, v *sxirvalue.Node, start int, cut bool, errs RecEntry) OperatorsRuleAttempt {
+func (p *Parser) confOprAttempt(op *OperatorsRuleOp, f *Frame, v *valueimpl.Node, start int, cut bool, errs RecEntry) OperatorsRuleAttempt {
 	var r OperatorsRuleAttempt
 	r = OperatorsRuleAttempt{Op: op, Frame: f, V: v, Start: start, End: p.Pos, Env: p.Env, Cut: cut, Errs: errs}
 	return r
@@ -296,30 +296,30 @@ func (p *Parser) confOprSkip(r *Rule) bool {
 
 // confOprMatch runs opr.match for the conformance suite.
 // Printed from Exec IR function confOprMatch of internal/ir/code/exec/compose.
-func (p *Parser) confOprMatch(l *OperatorsRuleLine) (*sxirvalue.Node, bool) {
+func (p *Parser) confOprMatch(l *OperatorsRuleLine) (*valueimpl.Node, bool) {
 	r0, r1 := l.M(p)
 	return r0, r1
 }
 
 // confOprLineValue runs opr.lineValue for the conformance suite.
 // Printed from Exec IR function confOprLineValue of internal/ir/code/exec/compose.
-func (p *Parser) confOprLineValue(r *Rule, l *OperatorsRuleLine, f *Frame, v *sxirvalue.Node, start int) *sxirvalue.Node {
-	var res *sxirvalue.Node
+func (p *Parser) confOprLineValue(r *Rule, l *OperatorsRuleLine, f *Frame, v *valueimpl.Node, start int) *valueimpl.Node {
+	var res *valueimpl.Node
 	res = p.LineResult(r, l, f, v, start, nil)
 	return res
 }
 
 // confOprBuild runs opr.build for the conformance suite.
 // Printed from Exec IR function confOprBuild of internal/ir/code/exec/compose.
-func (p *Parser) confOprBuild(r *Rule, a OperatorsRuleAttempt, lhs *sxirvalue.Node, rhs *sxirvalue.Node) *sxirvalue.Node {
-	var res *sxirvalue.Node
+func (p *Parser) confOprBuild(r *Rule, a OperatorsRuleAttempt, lhs *valueimpl.Node, rhs *valueimpl.Node) *valueimpl.Node {
+	var res *valueimpl.Node
 	res = p.OperatorsRuleBuild(r, &a, lhs, rhs)
 	return res
 }
 
 // confOprAttemptMissing runs opr.attemptMissing for the conformance suite.
 // Printed from Exec IR function confOprAttemptMissing of internal/ir/code/exec/compose, specialized for missing.
-func (p *Parser) confOprAttemptMissing(op *OperatorsRuleOp, f *Frame, v *sxirvalue.Node, start int, cut bool, errs RecEntry, mark int) OperatorsRuleAttempt {
+func (p *Parser) confOprAttemptMissing(op *OperatorsRuleOp, f *Frame, v *valueimpl.Node, start int, cut bool, errs RecEntry, mark int) OperatorsRuleAttempt {
 	var r OperatorsRuleAttempt
 	r = OperatorsRuleAttempt{Op: op, Frame: f, V: v, Start: start, End: p.Pos, Env: p.Env, Cut: cut, Errs: errs, missing: p.MissingEvents(mark)}
 	return r
@@ -545,15 +545,15 @@ func (p *Parser) confOprExprSetMin(st *ExprState, x int) {
 
 // confOprExprLhs runs oprExpr.lhs for the conformance suite.
 // Printed from Exec IR function confOprExprLhs of internal/ir/code/exec/compose.
-func (p *Parser) confOprExprLhs(st *ExprState) *sxirvalue.Node {
-	var r *sxirvalue.Node
+func (p *Parser) confOprExprLhs(st *ExprState) *valueimpl.Node {
+	var r *valueimpl.Node
 	r = st.Lhs
 	return r
 }
 
 // confOprExprSetLhs runs oprExpr.setLhs for the conformance suite.
 // Printed from Exec IR function confOprExprSetLhs of internal/ir/code/exec/compose.
-func (p *Parser) confOprExprSetLhs(st *ExprState, x *sxirvalue.Node) {
+func (p *Parser) confOprExprSetLhs(st *ExprState, x *valueimpl.Node) {
 	st.Lhs = x
 }
 

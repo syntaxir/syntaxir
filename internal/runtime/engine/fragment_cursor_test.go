@@ -68,10 +68,10 @@ func TestFragmentCursorMalformedPrefixParity(t *testing.T) {
 					t.Fatalf("consumed-slice reference: %v", err)
 				}
 				if recognize {
-					if prefix.Node != nil || reference != nil {
+					if prefix.Node.IsValid() || reference.IsValid() {
 						t.Fatal("recognition built a node")
 					}
-				} else if prefix.Node == nil || reference == nil || prefix.Node.String() != reference.String() {
+				} else if !prefix.Node.IsValid() || !reference.IsValid() || prefix.Node.String() != reference.String() {
 					t.Fatalf("prefix/reference nodes differ: %v / %v", prefix.Node, reference)
 				}
 				if _, err = prog.ParseWith("main", source, options); err == nil {

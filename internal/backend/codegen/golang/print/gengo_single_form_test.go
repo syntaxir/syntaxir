@@ -135,7 +135,7 @@ func TestGeneratedRuleBodiesHaveOneFormNegativeControls(t *testing.T) {
 	}
 	plain, controlled, doc, controlledDoc := gen(false, false), gen(true, false), gen(false, true), gen(true, true)
 	withBody := func(src []byte, body string) []byte {
-		return append(src[:len(src):len(src)], []byte("\nfunc badBody(p *Parser) (*Node, bool) { "+body+" }\n")...)
+		return append(src[:len(src):len(src)], []byte("\nfunc badBody(p *Parser) (*StoredNode, bool) { "+body+" }\n")...)
 	}
 	for _, c := range []struct {
 		name               string

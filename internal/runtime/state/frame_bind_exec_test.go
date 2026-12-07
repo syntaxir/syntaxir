@@ -2,7 +2,7 @@
 
 package state
 
-import sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
+import valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 
 // confFrameMark runs frame.mark for the conformance suite.
 // Printed from Exec IR function confFrameMark of internal/ir/code/exec/compose.
@@ -83,7 +83,7 @@ func (p *Parser) confFrameOpen(n int, fresh bool) *Frame {
 
 // confFrameSet runs frame.set for the conformance suite.
 // Printed from Exec IR function confFrameSet of internal/ir/code/exec/compose.
-func (p *Parser) confFrameSet(slot int, v *sxirvalue.Node) {
+func (p *Parser) confFrameSet(slot int, v *valueimpl.Node) {
 	p.SetCapture(slot, v)
 }
 

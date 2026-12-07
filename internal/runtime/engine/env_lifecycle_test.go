@@ -12,7 +12,7 @@ import (
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/internal/testing/statetest"
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
-	"syntaxir.dev/sxir/pkg/runtime/value"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 func TestEnvironmentRollback(t *testing.T) {
@@ -37,7 +37,7 @@ func TestBoundStreamMemoryIsBounded(t *testing.T) {
 				p := state.NewStreamParser(&prog.sharedProgram, &lineReader{line: "a", n: 60000}, unit)
 				count := 0
 				var at [2]uint64
-				p.Emit = func(*value.Node) error {
+				p.Emit = func(*valueimpl.Node) error {
 					count++
 					if count == 20000 || count == 60000 {
 						// The environment holds one value for each of the three declared

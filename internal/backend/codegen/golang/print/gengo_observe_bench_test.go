@@ -73,7 +73,7 @@ func TestExportGeneratedTraceBenchmarks(t *testing.T) {
 
 const generatedTraceBenchmark = `package PACKAGE
 import("testing")
-var nodeSink *Node
+var nodeSink Node
 var errorSink error
 const input=INPUT
 func BenchmarkParse(b *testing.B){for _,unit:=range []PositionUnit{CodePoints,Bytes}{name:="CodePoints";if unit==Bytes{name="Bytes"};b.Run(name,func(b *testing.B){opts:=[]ParseOption{WithUnit(unit)};if _,err:=Parse(input,opts...);err!=nil{b.Fatal(err)};b.ReportAllocs();b.SetBytes(int64(len(input)));for b.Loop(){nodeSink,errorSink=Parse(input,opts...);if errorSink!=nil{b.Fatal(errorSink)}}})}}

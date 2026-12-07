@@ -256,7 +256,7 @@ import (
 	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
 IMPORTS)
 
-var _ *sxirvalue.Node
+var _ sxirvalue.Node
 
 type entry struct {
 	name string
@@ -474,7 +474,7 @@ func runAgreeProbes(t *testing.T, cases []codegentest.Case) []agreeReport {
 `, i)
 		if o.Stream {
 			fmt.Fprintf(&entries, `		{"stream", func(in string, u sxirinput.PositionUnit, o ...sxirruntime.ParseOption) error {
-			return f%d.ParseStream(&oneByte{in}, func(*sxirvalue.Node) error { return nil }, append(o, sxirruntime.WithUnit(u))...)
+			return f%d.ParseStream(&oneByte{in}, func(sxirvalue.Node) error { return nil }, append(o, sxirruntime.WithUnit(u))...)
 		}},
 `, i)
 		}
@@ -554,7 +554,7 @@ func engineObservation(t *testing.T, prog *engine.Program, r agreeReport, in str
 	case "parse", "recognize":
 		_, err = prog.ParseWith("main", in, traced)
 	case "stream":
-		err = prog.ParseStreamWith("main", &oneByteReader{in}, func(*value.Node) error { return nil }, traced)
+		err = prog.ParseStreamWith("main", &oneByteReader{in}, func(value.Node) error { return nil }, traced)
 	case "document", "edit":
 		d, derr := prog.NewDocumentWith("main", in, o)
 		if derr != nil {

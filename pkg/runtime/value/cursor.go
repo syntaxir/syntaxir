@@ -10,7 +10,7 @@ import (
 // the parse that populated Root's positions; it is never inferred or converted.
 // Parent spans do not prune traversal. Scalar and list values have no spans.
 type Cursor struct {
-	Root *Node
+	Root Node
 	Unit input.PositionUnit
 }
 
@@ -29,8 +29,9 @@ func (c Cursor) At(position int32, visit func(WalkVisit) (WalkAction, error)) er
 	if err := c.validate(position, position); err != nil {
 		return err
 	}
-	return c.filter(visit, func(n *Node) bool {
-		return n.d.Start == n.d.End && n.d.Start == position || n.d.Start <= position && position < n.d.End
+	return c.filter(visit, func(n Node) bool {
+		s, e := int32(n.Start()), int32(n.End())
+		return s == e && s == position || s <= position && position < e
 	})
 }
 
@@ -40,23 +41,24 @@ func (c Cursor) Range(start, end int32, visit func(WalkVisit) (WalkAction, error
 	if err := c.validate(start, end); err != nil {
 		return err
 	}
-	return c.filter(visit, func(n *Node) bool {
+	return c.filter(visit, func(n Node) bool {
 		if start == end {
 			return false
 		}
-		if n.d.Start == n.d.End {
-			return start <= n.d.Start && n.d.Start < end
+		s, e := int32(n.Start()), int32(n.End())
+		if s == e {
+			return start <= s && s < end
 		}
-		return n.d.Start < end && start < n.d.End
+		return s < end && start < e
 	})
 }
 
-func (c Cursor) filter(visit func(WalkVisit) (WalkAction, error), matches func(*Node) bool) error {
+func (c Cursor) filter(visit func(WalkVisit) (WalkAction, error), matches func(Node) bool) error {
 	if visit == nil {
 		return fmt.Errorf("sxir: nil cursor callback")
 	}
 	return Walk(c.Root, func(v WalkVisit) (WalkAction, error) {
-		if v.Node != nil && matches(v.Node) {
+		if v.Node.IsValid() && v.Node.field == 0 && matches(v.Node) {
 			return visit(v)
 		}
 		return WalkContinue, nil

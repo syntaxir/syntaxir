@@ -32,7 +32,7 @@ rule item = "ab" @error(message="record") #recover(skip=[^a]+)`, "main")
 					e.Messages[0] = "changed"
 					return nil
 				})}
-				err := p.ParseStream(strings.NewReader(input), func(*value.Node) error {
+				err := p.ParseStream(strings.NewReader(input), func(value.Node) error {
 					events = append(events, "element")
 					return nil
 				}, options...)
@@ -56,7 +56,7 @@ rule item = "ab" @error(message="record") #recover(skip=[^a]+)`, "main")
 					stopped = append(stopped, "diagnostic")
 					return stop
 				})}
-				err = p.ParseStream(strings.NewReader(input), func(*value.Node) error {
+				err = p.ParseStream(strings.NewReader(input), func(value.Node) error {
 					stopped = append(stopped, "element")
 					return nil
 				}, abort...)
@@ -68,11 +68,11 @@ rule item = "ab" @error(message="record") #recover(skip=[^a]+)`, "main")
 				if err != nil {
 					t.Fatal(err)
 				}
-				if n, ok, err := it.Next(); n == nil || !ok || err != nil {
+				if n, ok, err := it.Next(); !n.IsValid() || !ok || err != nil {
 					t.Fatalf("iterator first element: node=%v ok=%v err=%v", n, ok, err)
 				}
 				for range 2 {
-					if n, ok, err := it.Next(); n != nil || ok || err != stop {
+					if n, ok, err := it.Next(); n.IsValid() || ok || err != stop {
 						t.Fatalf("iterator callback error: node=%v ok=%v err=%v", n, ok, err)
 					}
 				}

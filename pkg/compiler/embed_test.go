@@ -66,7 +66,7 @@ func TestEmbedded(t *testing.T) {
 		t.Errorf("got %+v", v)
 	}
 	n, err := Parse("ab=1")
-	if err != nil || n == nil {
+	if err != nil || !n.IsValid() {
 		t.Fatal(n, err)
 	}
 	if _, err := Parse("ab"); err == nil {

@@ -13,7 +13,7 @@ import (
 	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
-func changeGraphSnapshot(t *testing.T, root *value.Node) *Snapshot {
+func changeGraphSnapshot(t *testing.T, root *valueimpl.Node) *Snapshot {
 	t.Helper()
 	graph, err := freezeSnapshotGraph(&state.Parser{}, root)
 	if err != nil {
@@ -22,14 +22,17 @@ func changeGraphSnapshot(t *testing.T, root *value.Node) *Snapshot {
 	return &Snapshot{graph: graph}
 }
 
+// cloneStored returns a deep copy of the stored tree n (value.Node.Clone).
+func cloneStored(n *valueimpl.Node) *valueimpl.Node { return nodes.Stored(value.NodeOf(n).Clone()) }
+
 func TestDocumentChangesConservativeGraphEquality(t *testing.T) {
-	leaf := func() *value.Node {
+	leaf := func() *valueimpl.Node {
 		return nodes.Ptr(nodes.Data{Kind: valueimpl.KindOf("Leaf", "leaf"), Start: 1, End: 2, Terminal: true, Text: "x"})
 	}
 	shared := leaf()
-	a := nodes.Ptr(nodes.Data{}.WithElems([]*value.Node{shared, shared, nil}))
-	nodes.D(a).Fields = valueimpl.Fields{{Name: "self", Value: a}, {Name: "nil", Value: (*value.Node)(nil)}, {Name: "value", Value: 4}, {Name: "flag", Value: true}}
-	b := a.Clone()
+	a := nodes.Ptr(nodes.Data{}.WithElems([]*valueimpl.Node{shared, shared, nil}))
+	nodes.D(a).Fields = valueimpl.Fields{{Name: "self", Value: a}, {Name: "nil", Value: (*valueimpl.Node)(nil)}, {Name: "value", Value: 4}, {Name: "flag", Value: true}}
+	b := cloneStored(a)
 	if !equalChangeSnapshots(changeGraphSnapshot(t, a), changeGraphSnapshot(t, b)) {
 		t.Fatal("equal cyclic graph")
 	}
@@ -37,32 +40,32 @@ func TestDocumentChangesConservativeGraphEquality(t *testing.T) {
 	if equalChangeSnapshots(changeGraphSnapshot(t, a), changeGraphSnapshot(t, b)) {
 		t.Fatal("changed alias topology omitted")
 	}
-	b = a.Clone()
+	b = cloneStored(a)
 	nodes.D(nodes.D(b).Elem(0)).Start++
 	if equalChangeSnapshots(changeGraphSnapshot(t, a), changeGraphSnapshot(t, b)) {
 		t.Fatal("position omitted")
 	}
-	b = a.Clone()
+	b = cloneStored(a)
 	nodes.D(b).Fields[2].Value = 5
 	if equalChangeSnapshots(changeGraphSnapshot(t, a), changeGraphSnapshot(t, b)) {
 		t.Fatal("scalar omitted")
 	}
-	b = a.Clone()
+	b = cloneStored(a)
 	nodes.D(b).Fields[1].Value = nil
 	if equalChangeSnapshots(changeGraphSnapshot(t, a), changeGraphSnapshot(t, b)) {
 		t.Fatal("typed nil omitted")
 	}
-	b = a.Clone()
+	b = cloneStored(a)
 	nodes.D(b).Fields[2], nodes.D(b).Fields[3] = nodes.D(b).Fields[3], nodes.D(b).Fields[2]
 	if equalChangeSnapshots(changeGraphSnapshot(t, a), changeGraphSnapshot(t, b)) {
 		t.Fatal("field order omitted")
 	}
-	for _, pair := range [][2]*value.Node{{{}, nodes.Ptr(nodes.Data{}.WithElems([]*value.Node{}))}, {{}, nodes.Ptr(nodes.Data{Fields: valueimpl.Fields{}})}} {
+	for _, pair := range [][2]*valueimpl.Node{{{}, nodes.Ptr(nodes.Data{}.WithElems([]*valueimpl.Node{}))}, {{}, nodes.Ptr(nodes.Data{Fields: valueimpl.Fields{}})}} {
 		if equalChangeSnapshots(changeGraphSnapshot(t, pair[0]), changeGraphSnapshot(t, pair[1])) {
 			t.Fatal("nil versus empty omitted")
 		}
 	}
-	x, y := changeGraphSnapshot(t, a), changeGraphSnapshot(t, a.Clone())
+	x, y := changeGraphSnapshot(t, a), changeGraphSnapshot(t, cloneStored(a))
 	x.parseError = &value.SyntaxError{Pos: 1, Line: 1, Col: 2, Expected: []string{"x"}}
 	y.parseError = &value.SyntaxError{Pos: 2, Line: 1, Col: 2, Expected: []string{"x"}}
 	if equalChangeSnapshots(x, y) {
@@ -75,7 +78,7 @@ func TestDocumentChangesConservativeGraphEquality(t *testing.T) {
 // the invocation that it continues.
 func TestDocumentChangesComparisonObservesCancellation(t *testing.T) {
 	leaf := nodes.Ptr(nodes.Data{Kind: valueimpl.KindOf("Leaf", "leaf"), Terminal: true, Text: strings.Repeat("x", 8192)})
-	a, b := changeGraphSnapshot(t, leaf), changeGraphSnapshot(t, leaf.Clone())
+	a, b := changeGraphSnapshot(t, leaf), changeGraphSnapshot(t, cloneStored(leaf))
 	p := cancelAfter(4096)
 	p.Control.Charge(4096) // The units of the parse and the capture before the comparison.
 	if err := catchFatal(t, func() { equalChangeSnapshotsControlled(p, a, b) }); !errors.Is(err, context.Canceled) {

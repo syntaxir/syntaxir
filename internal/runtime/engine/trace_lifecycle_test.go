@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	value "syntaxir.dev/sxir/internal/runtime/nodes"
 	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/internal/testing/statetest"
@@ -41,11 +40,11 @@ func TestTraceLifecycleStreamDetachment(t *testing.T) {
 					}
 					r := &traceLifecycleClosingReader{Reader: reader}
 					var e TraceEvent
-					var nodes []*sxirvalue.Node
+					var nodes []sxirvalue.Node
 					var snapshots []string
 					err := error(nil)
 					got := statetest.CatchPanic(func() {
-						err = prog.ParseStreamWith("main", r, func(n *sxirvalue.Node) error {
+						err = prog.ParseStreamWith("main", r, func(n sxirvalue.Node) error {
 							nodes = append(nodes, n)
 							snapshots = append(snapshots, codegentest.ResultJSON(n, nil))
 							if outcome == "emit-error" {
@@ -93,10 +92,10 @@ func TestTraceLifecycleStreamDetachment(t *testing.T) {
 					if r.closed {
 						t.Fatal("parser closed caller's reader")
 					}
-					if value.D(nodes[0].Field("k").(*sxirvalue.Node)).Text != "a" || value.D(nodes[0].Field("v").(*sxirvalue.Node)).Text != "1" {
+					if nodes[0].Field("k").Text() != "a" || nodes[0].Field("v").Text() != "1" {
 						t.Fatal("emitted fields changed")
 					}
-					if err := prog.ParseStreamWith("main", strings.NewReader("#records\nxy=3\n"), func(*sxirvalue.Node) error { return nil }, ParseOptions{Backend: b, Unit: u}); err != nil {
+					if err := prog.ParseStreamWith("main", strings.NewReader("#records\nxy=3\n"), func(sxirvalue.Node) error { return nil }, ParseOptions{Backend: b, Unit: u}); err != nil {
 						t.Fatal(err)
 					}
 					for i, n := range nodes {

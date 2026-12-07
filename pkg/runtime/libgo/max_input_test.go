@@ -11,7 +11,7 @@ import (
 
 	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
-	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // unreadableText returns a string of n bytes over a mapping that faults when read, so a check of its
@@ -120,7 +120,7 @@ func TestStreamFillMaxInput(t *testing.T) {
 func TestDocumentParseMaxInput(t *testing.T) {
 	at := unreadableText(t, maxInputUnits+1)
 	node := &Rule{Id: 0, Name: "main", Memo: true, DocMemo: true, Seen: -1}
-	node.Body = func(p *Parser, _ int) (*sxirvalue.Node, bool) {
+	node.Body = func(p *Parser, _ int) (*valueimpl.Node, bool) {
 		p.Pos = p.n
 		return nil, true
 	}
@@ -162,12 +162,12 @@ func TestDocumentParseMaxInput(t *testing.T) {
 func TestDocumentEntryExaminedPastMaxInput(t *testing.T) {
 	text := unreadableText(t, maxInputUnits)
 	scan := &Rule{Id: 1, Name: "scan", Memo: true, DocMemo: true, Seen: -1}
-	scan.Body = func(p *Parser, _ int) (*sxirvalue.Node, bool) {
+	scan.Body = func(p *Parser, _ int) (*valueimpl.Node, bool) {
 		p.Pos = maxInputUnits
 		return p.MatchLiteral([]rune("a"), "a", IdAny, true)
 	}
 	main := &Rule{Id: 0, Name: "main", Memo: true, DocMemo: true, Seen: -1}
-	main.Body = func(p *Parser, _ int) (*sxirvalue.Node, bool) {
+	main.Body = func(p *Parser, _ int) (*valueimpl.Node, bool) {
 		if _, ok := p.Call(scan, 0); ok {
 			t.Error("the literal matched")
 		}

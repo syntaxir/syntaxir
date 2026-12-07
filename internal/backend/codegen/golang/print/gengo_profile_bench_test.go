@@ -88,7 +88,7 @@ func TestExportGeneratedGoProfileBenchmarks(t *testing.T) {
 const generatedGoProfileBenchmark = `package PACKAGE
 import("testing")
 const input=INPUT
-var nodeSink *Node
+var nodeSink Node
 var errorSink error
 var valueSink any
 func benchOperation(b *testing.B,op func(...ParseOption)error, extra ...ParseOption){for _,unit:=range []PositionUnit{CodePoints,Bytes}{name:="CodePoints";if unit==Bytes{name="Bytes"};b.Run(name,func(b *testing.B){opts:=append([]ParseOption{WithUnit(unit)},extra...);if err:=op(opts...);err!=nil{b.Fatal(err)};b.ReportAllocs();b.SetBytes(int64(len(input)));for b.Loop(){errorSink=op(opts...);if errorSink!=nil{b.Fatal(errorSink)}}})}}

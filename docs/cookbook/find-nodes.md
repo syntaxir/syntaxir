@@ -62,8 +62,8 @@ func main() {
 
 	// Every node of one kind, with its depth.
 	err = value.Walk(root, func(v value.WalkVisit) (value.WalkAction, error) {
-		if v.Node != nil && v.Node.Type() == "Call" {
-			name := v.Node.Field("Name").(*value.Node).Text()
+		if v.Node.IsValid() && v.Node.Type() == "Call" {
+			name := v.Node.Field("Name").Text()
 			fmt.Printf("call %-5s [%2d,%2d) depth %d\n", name, v.Node.Start(), v.Node.End(), v.Depth)
 		}
 		return value.WalkContinue, nil
@@ -76,9 +76,9 @@ func main() {
 	// The nodes at a position, outermost first.
 	pos := int32(17) // the 2 in mul(2, x)
 	cursor := value.Cursor{Root: root, Unit: input.CodePoints}
-	var innermostCall, innermost *value.Node
+	var innermostCall, innermost value.Node
 	err = cursor.At(pos, func(v value.WalkVisit) (value.WalkAction, error) {
-		if v.Node != nil {
+		if v.Node.IsValid() {
 			innermost = v.Node
 			if v.Node.Type() == "Call" {
 				innermostCall = v.Node
@@ -91,7 +91,7 @@ func main() {
 		os.Exit(1)
 	}
 	fmt.Printf("at %d: innermost node %s %q, innermost call %s\n", pos, innermost.Type(), innermost.Text(),
-		innermostCall.Field("Name").(*value.Node).Text())
+		innermostCall.Field("Name").Text())
 }
 ```
 

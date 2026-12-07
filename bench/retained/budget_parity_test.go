@@ -47,7 +47,7 @@ func TestCompiledCorpusBudgetParity(t *testing.T) {
 							t.Fatalf("backend=%v unit=%v active=%v: result differs", backend, unit, active)
 						}
 						n, err = p.Parse(input, append(opts, engine.WithRecognize())...)
-						if n != nil || err != nil {
+						if n.IsValid() || err != nil {
 							t.Fatalf("backend=%v unit=%v active=%v: recognition node=%v error=%v", backend, unit, active, n, err)
 						}
 					}

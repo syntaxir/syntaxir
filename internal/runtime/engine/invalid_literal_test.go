@@ -53,11 +53,11 @@ func TestInvalidUTF8LiteralMatching(t *testing.T) {
 						if unit == sxirinput.CodePoints {
 							wantText = string([]rune(tc.input))
 						}
-						if nodes.D(nodes.D(n).Elem(0)).Text != wantText {
-							t.Fatalf("literal text=%q want %q", nodes.D(nodes.D(n).Elem(0)).Text, wantText)
+						if nodes.D(nodes.D(nodes.Stored(n)).Elem(0)).Text != wantText {
+							t.Fatalf("literal text=%q want %q", nodes.D(nodes.D(nodes.Stored(n)).Elem(0)).Text, wantText)
 						}
-						if nodes.D(n).End != int32(wantEnd) {
-							t.Fatalf("end=%d want %d", nodes.D(n).End, wantEnd)
+						if nodes.D(nodes.Stored(n)).End != int32(wantEnd) {
+							t.Fatalf("end=%d want %d", nodes.D(nodes.Stored(n)).End, wantEnd)
 						}
 					}
 				})
@@ -97,14 +97,14 @@ func TestInvalidUTF8LiteralStream(t *testing.T) {
 					}
 					input := strings.Repeat(item, 1100)
 					count := 0
-					err := p.ParseStreamWith("main", strings.NewReader(input), func(n *value.Node) error {
+					err := p.ParseStreamWith("main", strings.NewReader(input), func(n value.Node) error {
 						count++
 						width := utf8.RuneCountInString(item)
 						if unit == sxirinput.Bytes {
 							width = len(item)
 						}
-						if nodes.D(n).Start != int32((count-1)*width) || nodes.D(n).End != int32(count*width) {
-							t.Errorf("element %d range [%d,%d)", count, nodes.D(n).Start, nodes.D(n).End)
+						if nodes.D(nodes.Stored(n)).Start != int32((count-1)*width) || nodes.D(nodes.Stored(n)).End != int32(count*width) {
+							t.Errorf("element %d range [%d,%d)", count, nodes.D(nodes.Stored(n)).Start, nodes.D(nodes.Stored(n)).End)
 						}
 						return nil
 					}, ParseOptions{Backend: backend, Unit: unit})
@@ -128,10 +128,10 @@ rule item = "�" "\n"`)
 					pr, pw := io.Pipe()
 					probe := newBlockProbe(pr)
 					done := make(chan error, 1)
-					emitted := make(chan *value.Node, 1)
+					emitted := make(chan value.Node, 1)
 					go func() {
 						defer pr.Close()
-						done <- prog.ParseStreamWith("main", probe, func(n *value.Node) error { emitted <- n; return nil }, ParseOptions{Backend: backend, Unit: unit})
+						done <- prog.ParseStreamWith("main", probe, func(n value.Node) error { emitted <- n; return nil }, ParseOptions{Backend: backend, Unit: unit})
 					}()
 					t.Cleanup(func() {
 						pw.Close()
@@ -154,8 +154,8 @@ rule item = "�" "\n"`)
 					if unit == sxirinput.CodePoints {
 						width = utf8.RuneCountInString(input)
 					}
-					if nodes.D(n).End != int32(width) {
-						t.Fatalf("end=%d want %d", nodes.D(n).End, width)
+					if nodes.D(nodes.Stored(n)).End != int32(width) {
+						t.Fatalf("end=%d want %d", nodes.D(nodes.Stored(n)).End, width)
 					}
 				})
 			}

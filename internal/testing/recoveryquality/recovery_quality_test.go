@@ -125,8 +125,8 @@ func writeCorpus(t *testing.T, name string, cases []testCase) {
 }
 
 // errorRanges collects the ranges of the error values of a tree.
-func errorRanges(n *value.Node, out *[][2]int, seen map[*value.Node]bool) {
-	if n == nil || seen[n] {
+func errorRanges(n value.Node, out *[][2]int, seen map[value.Node]bool) {
+	if !n.IsValid() || seen[n] {
 		return
 	}
 	seen[n] = true
@@ -134,10 +134,8 @@ func errorRanges(n *value.Node, out *[][2]int, seen map[*value.Node]bool) {
 	case value.KindError:
 		*out = append(*out, [2]int{n.Start(), n.End()})
 	case value.KindStruct:
-		for _, v := range n.Fields() {
-			if c, ok := v.(*value.Node); ok {
-				errorRanges(c, out, seen)
-			}
+		for _, c := range n.Fields() {
+			errorRanges(c, out, seen)
 		}
 	case value.KindTuple, value.KindList, value.KindTupleValue, value.KindListValue:
 		for _, c := range n.Elems() {
@@ -163,9 +161,9 @@ func measure(p *engine.Parser, c testCase) outcome {
 		// The mutation is accepted by the recovering grammar too (it is invalid only for the ready-made one):
 		// there is nothing to repair.
 		return outcome{}
-	case errors.As(err, &recovered) && node != nil:
+	case errors.As(err, &recovered) && node.IsValid():
 		var rs [][2]int
-		errorRanges(node, &rs, map[*value.Node]bool{})
+		errorRanges(node, &rs, map[value.Node]bool{})
 		o := outcome{recovered: true, errors: len(recovered), located: len(rs) > 0}
 		covered := 0
 		for _, r := range rs {

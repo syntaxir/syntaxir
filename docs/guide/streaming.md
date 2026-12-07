@@ -108,9 +108,9 @@ func main() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(2)
 	}
-	err = p.ParseStream(os.Stdin, func(n *value.Node) error {
-		key := n.Field("Key").(*value.Node)
-		value := n.Field("Value").(*value.Node)
+	err = p.ParseStream(os.Stdin, func(n value.Node) error {
+		key := n.Field("Key")
+		value := n.Field("Value")
 		fmt.Printf("[%d,%d) %s = %s\n", n.Start(), n.End(), key.Text(), value.Text())
 		return nil
 	}, runtime.WithExpectations())
@@ -218,7 +218,7 @@ func run(grammarSrc string, chunks ...string) {
 		}
 		pw.Close()
 	}()
-	err = p.ParseStream(pr, func(n *value.Node) error {
+	err = p.ParseStream(pr, func(n value.Node) error {
 		fmt.Printf("%4dms  element [%d,%d)\n", time.Since(start).Milliseconds()/100*100, n.Start(), n.End())
 		return nil
 	})
@@ -358,7 +358,7 @@ func main() {
 	lines := compile(`@start
 rule main =  line* #stream $$
 rule line =  [a-z0-9]+ #atomic "\n" `)
-	print := func(n *value.Node) error {
+	print := func(n value.Node) error {
 		fmt.Printf("  element [%d,%d)\n", n.Start(), n.End())
 		return nil
 	}
@@ -375,7 +375,7 @@ rule line =  [a-z0-9]+ #atomic "\n" `)
 	fmt.Println("callback error:")
 	errEnough := errors.New("enough")
 	seen := 0
-	err = lines.ParseStream(strings.NewReader("a\nb\nc\nd\n"), func(*value.Node) error {
+	err = lines.ParseStream(strings.NewReader("a\nb\nc\nd\n"), func(value.Node) error {
 		if seen++; seen == 2 {
 			return errEnough
 		}
@@ -396,7 +396,7 @@ rule main =  entry* #stream $$
 rule entry =  (name "=" num "\n") #recover(skip=[^\n]* "\n")
 rule name =  [a-z]+ #atomic
 rule num =  [0-9]+ #atomic `)
-	err = entries.ParseStream(strings.NewReader("a=1\nb=x\nc=3\nd\n"), func(n *value.Node) error {
+	err = entries.ParseStream(strings.NewReader("a=1\nb=x\nc=3\nd\n"), func(n value.Node) error {
 		fmt.Printf("  element %v\n", n)
 		return nil
 	}, runtime.WithExpectations())
@@ -557,7 +557,7 @@ func main() {
 		panic(err)
 	}
 	count := 0
-	err = p.ParseStream(&repeat{line: "key=42\n", n: 400000}, func(*value.Node) error {
+	err = p.ParseStream(&repeat{line: "key=42\n", n: 400000}, func(value.Node) error {
 		count++
 		if count%100000 == 0 {
 			var ms goruntime.MemStats

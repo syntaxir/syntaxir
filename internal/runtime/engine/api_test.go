@@ -80,7 +80,7 @@ func TestParseStream(t *testing.T) {
 		t.Fatal(err)
 	}
 	var got []string
-	err = p.ParseStream(strings.NewReader("ab\ncd\n"), func(n *value.Node) error {
+	err = p.ParseStream(strings.NewReader("ab\ncd\n"), func(n value.Node) error {
 		got = append(got, n.String())
 		return nil
 	})
@@ -184,7 +184,7 @@ rule pair = k:[a-z]+ #atomic "=" v:[0-9]+ #atomic => list($k, $v)`, "main")
 	}
 	parseFn := func(q *engine.Parser) error { _, err := q.Parse("a=1"); return err }
 	stream := func(q *engine.Parser) error {
-		return q.ParseStream(strings.NewReader("a=1"), func(*value.Node) error { return nil })
+		return q.ParseStream(strings.NewReader("a=1"), func(value.Node) error { return nil })
 	}
 	prefix := func(q *engine.Parser) error { _, err := q.ParsePrefix("main", "a=1"); return err }
 	iterate := func(opts ...engine.ParseOption) func(q *engine.Parser) error {
@@ -297,7 +297,7 @@ func TestUnits(t *testing.T) {
 	}
 	for unit, want := range map[input.PositionUnit]int{input.CodePoints: 1, input.Bytes: 2} {
 		n, err := p.Parse("éa", engine.WithUnit(unit))
-		if err != nil || n.Field("x").(*value.Node).Start() != want {
+		if err != nil || n.Field("x").Start() != want {
 			t.Errorf("%v: %v %v", unit, n, err)
 		}
 	}
@@ -308,7 +308,7 @@ func TestUnits(t *testing.T) {
 	if err := doc.Edit(2, 3, "b"); err != nil {
 		t.Fatal(err)
 	}
-	if n, err := doc.Parse(); err != nil || n.Field("x").(*value.Node).Text() != "b" {
+	if n, err := doc.Parse(); err != nil || n.Field("x").Text() != "b" {
 		t.Errorf("%v %v", n, err)
 	}
 }
@@ -350,7 +350,7 @@ rule main = k:[a-z]+ #atomic "=" v:[0-9]+ #atomic => Pair{Key: $k, Value: $v}`, 
 	}
 	recognizing := load(engine.CompiledRecognize)
 	for _, backend := range []engine.Backend{engine.Bytecode, engine.BytecodeIterative} {
-		if n, err := recognizing.Parse("abc=12", engine.WithBackend(backend), engine.WithRecognize()); n != nil || err != nil {
+		if n, err := recognizing.Parse("abc=12", engine.WithBackend(backend), engine.WithRecognize()); n.IsValid() || err != nil {
 			t.Errorf("recognition on %v: %v %v", backend, n, err)
 		}
 	}
@@ -374,11 +374,11 @@ rule main = k:[a-z]+ #atomic "=" v:[0-9]+ #atomic => Pair{Key: $k, Value: $v}`, 
 		t.Fatal(err)
 	}
 	for _, b := range []engine.Backend{engine.Closure, engine.Bytecode, engine.BytecodeIterative} {
-		if n, err := p.Parse("abc=12", engine.WithRecognize(), engine.WithBackend(b)); n != nil || err != nil {
+		if n, err := p.Parse("abc=12", engine.WithRecognize(), engine.WithBackend(b)); n.IsValid() || err != nil {
 			t.Errorf("%v: %v %v", b, n, err)
 		}
 		_, want := p.Parse("abc=x")
-		if n, err := p.Parse("abc=x", engine.WithRecognize(), engine.WithBackend(b)); n != nil || err == nil || err.Error() != want.Error() {
+		if n, err := p.Parse("abc=x", engine.WithRecognize(), engine.WithBackend(b)); n.IsValid() || err == nil || err.Error() != want.Error() {
 			t.Errorf("%v: %v %v, want %v", b, n, err, want)
 		}
 	}

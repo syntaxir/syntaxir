@@ -64,28 +64,31 @@ or the ranges.
 
 ### The Go Type
 
-`value.Node` is an opaque type: no field is exported, and no method commits to
-a layout in memory. A `*Node` is nil where a value is `nil`. `Text`, `Len`,
-`Elems`, `Value`, `Field`, `Fields` and `IsTerminal` accept a nil receiver; the
-other methods do not.
+`value.Node` is a handle: a comparable value that refers to a node of a result, which
+programs pass by value. No field is exported, and no method commits to a layout in memory.
+The zero `Node` is invalid and stands where a value is `nil`; `IsValid` reports whether a
+handle refers to a node. `Text`, `Len`, `Elems`, `Value`, `Field`, `Fields`, `IsTerminal`,
+`Clone`, `String` and `WriteJSON` accept the zero `Node`; the other methods do not. Reading
+through a handle does not allocate and does not change the graph.
 
 ```go
-func (n *Node) Kind() NodeKind
-func (n *Node) Start() int
-func (n *Node) End() int
-func (n *Node) Text() string
-func (n *Node) Len() int
-func (n *Node) Elem(i int) *Node
-func (n *Node) Elems() iter.Seq2[int, *Node]
-func (n *Node) Value() any
-func (n *Node) Field(name string) any
-func (n *Node) Fields() iter.Seq2[string, any]
-func (n *Node) Type() string
-func (n *Node) Rule() string
-func (n *Node) IsTerminal() bool
-func (n *Node) Clone() *Node
-func (n *Node) String() string
-func (n *Node) WriteJSON(w io.Writer) error
+func (n Node) IsValid() bool
+func (n Node) Kind() NodeKind
+func (n Node) Start() int
+func (n Node) End() int
+func (n Node) Text() string
+func (n Node) Len() int
+func (n Node) Elem(i int) Node
+func (n Node) Elems() iter.Seq2[int, Node]
+func (n Node) Value() any
+func (n Node) Field(name string) Node
+func (n Node) Fields() iter.Seq2[string, Node]
+func (n Node) Type() string
+func (n Node) Rule() string
+func (n Node) IsTerminal() bool
+func (n Node) Clone() Node
+func (n Node) String() string
+func (n Node) WriteJSON(w io.Writer) error
 ```
 
 `NodeKind` is `value.NodeKind`, with the constants below.
@@ -104,21 +107,39 @@ func (n *Node) WriteJSON(w io.Writer) error
 | Member | Behavior |
 |:--|:--|
 | `n.Start()`, `n.End()` | The range `[start, end)` of the input that the node covers, in the position unit of the parse. A rule that includes trailing white space covers it |
-| `n.Text()` | The string value of a `KindString` node, and the message of a `KindError` node. It is the empty string for other kinds and for nil |
-| `n.Len()` | The number of elements of a tuple or list; 0 for other kinds and for nil |
-| `n.Elem(i)` | The element `i`: a node, or nil for an element that has no value. It panics if `i` is outside `[0, Len())` |
+| `n.Text()` | The string value of a `KindString` node, and the message of a `KindError` node. It is the empty string for other kinds and for the zero `Node` |
+| `n.Len()` | The number of elements of a tuple or list; 0 for other kinds and for the zero `Node` |
+| `n.Elem(i)` | The element `i`: a node, or the zero `Node` for an element that has no value. It panics if `i` is outside `[0, Len())` |
 | `n.Elems()` | The elements in order, as `Elem` returns them |
-| `n.Value()` | The value of a `KindValue` node and the string of a `KindString` node; nil for other kinds and for nil |
-| `n.Field(name)` | The value of the struct field, or, with source information, the capture `name` of a node; nil if there is none or `n` is nil. A field value is a `*Node`, an `int`, a `string`, a `bool` or nil |
-| `n.Fields()` | The fields of a struct in the order that the action wrote them and, with source information, the captures of a node |
+| `n.Value()` | The value of a `KindValue` node and the string of a `KindString` node; nil for other kinds and for the zero `Node` |
+| `n.Field(name)` | The value of the struct field, or, with source information, the capture `name` of a node; the zero `Node` if there is none, if its value is nil, or if `n` is the zero `Node`. A field that holds a node gives that node. A field that holds an `int`, a `string` or a `bool` gives a `KindValue` handle of that scalar, as [Fields Holding Scalars](#fields-holding-scalars) defines |
+| `n.Fields()` | The fields of a struct in the order that the action wrote them and, with source information, the captures of a node, as name and `Node` pairs that `Field` would return |
 | `n.Type()` | The name of the struct type of the node. For other nodes it is the [name of its kind](../language/types.md#node-type-names): `string`, `tuple`, `list`, `error` or `missing` |
 | `n.Rule()` | The rule name with source information, or the empty string |
 | `n.IsTerminal()` | True for a string node and for an error value from `#recover`; false for nil |
-| `n.Clone()` | A deep copy; subtrees shared within the tree stay shared in the copy, and so do the lists of nodes and values in fields that several places hold, cycles included. A `Document` moves the nodes that it reuses after an edit, which changes trees that its earlier parses returned; a clone keeps a tree as it was |
+| `n.Clone()` | A deep copy; subtrees shared within the tree stay shared in the copy, and so do the element lists that several nodes hold, cycles included. Values of other Go types in fields stay shared. A `Document` moves the nodes that it reuses after an edit, which changes trees that its earlier parses returned; a clone keeps a tree as it was. A clone resolves every range and keeps sharing by identity |
 
 `Start` and `End` delimit the input that the node covers as a half-open range in the
 position unit of the parse. The text of a node that is not a string node is obtained by
 slicing the input with its range or with `text(...)` in an action.
+
+#### Fields Holding Scalars
+
+A scalar in a field is stored in the node that holds the field and has no node or range of
+its own. Its handle refers to the holding node and the field: `Kind` is `KindValue`, `Value`
+returns the scalar, `Start` and `End` return the range of the holding node, `Type` and `Rule`
+are those of a `KindValue` node, `Len` is 0 and `Text` is empty. A scalar that is an element
+of a list is different: it is a `KindValue` node with its own range, which `Elem` returns like
+any other node. A field that holds a Go value of another type, such as a slice that a program
+stored, gives a `KindValue` handle of that value in the same way.
+
+#### Identity
+
+A node of a result is a stored node, which a parse builds once, read at a distance that is
+added to every range that it and the values it reaches hold. Two `Node` values are equal
+exactly when they refer to the same stored node at the same distance; the same stored node
+at two distances is two nodes. Two handles of a scalar in a field are equal when they refer
+to the same field of the same node at the same distance. A `Node` is a valid map key.
 
 ### Traversal
 
@@ -127,24 +148,23 @@ receives a `WalkVisit` and returns a `WalkAction` and an error.
 
 | `WalkVisit` member | Meaning |
 |:--|:--|
-| `Value` | The value reached by the current edge; typed nil leaves are retained |
-| `Node` | Non-nil only if the value is a non-nil `*Node` |
-| `Parent` | The nearest owning node |
+| `Node` | The value reached by the current edge: a node, the handle of a scalar in a field, or the zero `Node` for nil |
+| `Parent` | The nearest owning node; the zero `Node` for the root |
 | `Depth` | The number of edges from the root |
-| `Edge` | The incoming edge: an element index, a field name or a position in a nested `[]any` |
+| `Edge` | The incoming edge: an element index or a field name |
 
-- The root is visited first. Then the elements of a node are visited in order, its
-  fields in sorted name order, and elements of a nested `[]any` value in index order.
+- The root is visited first. Then the elements of a node are visited in order and its
+  fields in sorted name order.
   The fields are those that `Fields` returns, except captures that are elements: the
   captures of a node parsed without source information are not visited, and a capture
   whose value is an element of the node (one that JSON encodes as a `path`) is visited
   only as that element. An operator node's captures are its operands, so visiting
   them again would make a walk exponential in the nesting of operators.
-  Scalar and nil values are visited. Other containers are leaves.
+  Scalars and nil are visited as leaves, and so is a Go value of another type in a field.
 - A shared node or list is visited once for each incoming edge. Only a cycle on
   the active traversal path is an error: `Walk` returns `*value.CycleError`, which
   holds the path of the back edge: its `Path` lists the `value.WalkEdge` of each step from
-  the root, whose `Kind` is `WalkRoot`, `WalkChild`, `WalkField` or `WalkListElement`.
+  the root, whose `Kind` is `WalkRoot`, `WalkChild` or `WalkField`.
 - `WalkSkip` omits the descendants of the visit; `WalkStop` ends the walk
   successfully. An error returned by `visit` stops the walk and is returned
   unchanged. A nil callback is an error.
@@ -219,12 +239,12 @@ prints this form by default.
 Nodes cannot be decoded from JSON; the encoding is for inspection and for
 exchanging results with other programs.
 
-`n.WriteJSON(w)` writes the node graph as JSON without recursive node or `[]any`
-traversal, so it handles trees that are deeper than the nesting limit of
-`encoding/json`. A nil receiver writes `null`. Shared edges are encoded
-separately and an active-path cycle is an error. It does not close or flush `w`,
-and an error MAY leave a prefix written. Maps and other containers delegate to
-`encoding/json`, which is outside the iterative depth guarantee. `MarshalJSON`
+`n.WriteJSON(w)` writes the node graph as JSON without recursive traversal, so it
+handles trees that are deeper than the nesting limit of `encoding/json`. The zero
+`Node` writes `null`. Shared edges are encoded separately and an active-path cycle
+is an error. It does not close or flush `w`, and an error MAY leave a prefix
+written. A Go value of another type in a field, such as a slice or a map, is written
+by `encoding/json`, which is outside the iterative depth guarantee. `MarshalJSON`
 uses the same writer, but wrapping it in `json.Marshal` can still meet the nesting
 limit of that package when it validates the returned bytes. The graph MUST NOT be
 mutated concurrently.
@@ -236,7 +256,7 @@ mutated concurrently.
 | `Walk` with a nil callback | Error |
 | A cycle on the active path of `Walk` or `WriteJSON` | `*value.CycleError` (`Walk`) or an error (`WriteJSON`) |
 | `Cursor` with an invalid unit or range | Error |
-| `Field` on a nil node, on a node without source information, or for an absent field | `nil` |
+| `Field` on the zero `Node`, on a node without source information, or for an absent or nil field | The zero `Node` |
 | `Elem` with an index outside the elements | Panic |
 
 ## Compatibility and Support

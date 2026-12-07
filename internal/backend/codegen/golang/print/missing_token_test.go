@@ -256,7 +256,7 @@ func TestMissingTokensTypeOnlyGrammar(t *testing.T) {
 func testMissingTokensTypeOnlyGrammar(t *testing.T) {
 	prog := mustCompile(t, `type Item ~ missing
 rule main = "a"`)
-	if n, err := prog.Parse("main", "a"); n == nil || err != nil {
+	if n, err := prog.Parse("main", "a"); !n.IsValid() || err != nil {
 		t.Fatal(n, err)
 	}
 	if prog.HasMissing {
@@ -274,7 +274,7 @@ rule main = "a"`)
 	if loaded.HasMissing {
 		t.Fatal("the loaded program of a grammar without #missing runs the insertion program")
 	}
-	if n, err := loaded.ParseWith("main", "a", engine.ParseOptions{Backend: engine.Bytecode, MissingTokens: 1}); n == nil || err != nil {
+	if n, err := loaded.ParseWith("main", "a", engine.ParseOptions{Backend: engine.Bytecode, MissingTokens: 1}); !n.IsValid() || err != nil {
 		t.Fatal("loaded", n, err)
 	}
 	if _, err := codegentest.GenerateCode(t, entry.Grammar(prog), common.GenOptions{Package: "example", Start: "main"}); err != nil {

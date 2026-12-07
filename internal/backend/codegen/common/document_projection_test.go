@@ -131,13 +131,13 @@ func documentProjectionEngine(t *testing.T, src string, opts check.Options, b en
 	show := func() {
 		n, err := d.Parse()
 		end := -1
-		if n != nil {
+		if n.IsValid() {
 			end = n.End()
 		}
 		s := d.Stats()
 		resumed += s.ResumedElements
 		tree := "-"
-		if n != nil {
+		if n.IsValid() {
 			tree = n.String()
 		}
 		fmt.Fprintln(&out, s.Evaluated, s.Reused, s.MemoHits, s.ResumedElements, units, end, err != nil, tree)
@@ -214,12 +214,12 @@ func main() {
 		var units uint64
 		n, err := d.Parse(sxirruntime.WithComputeReport(&units))
 		end := -1
-		if n != nil {
+		if n.IsValid() {
 			end = n.End()
 		}
 		s := d.Stats()
 		tree := "-"
-		if n != nil {
+		if n.IsValid() {
 			tree = n.String()
 		}
 		fmt.Println(s.Evaluated, s.Reused, s.MemoHits, s.ResumedElements, units, end, err != nil, tree)

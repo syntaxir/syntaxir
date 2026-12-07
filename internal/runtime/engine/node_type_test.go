@@ -12,7 +12,6 @@ import (
 	"syntaxir.dev/sxir/internal/runtime/program"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/pkg/bytecode"
-	"syntaxir.dev/sxir/pkg/runtime/value"
 )
 
 func TestNamedNodeTypesAcrossBackends(t *testing.T) {
@@ -41,8 +40,8 @@ func TestNamedNodeTypesAcrossBackends(t *testing.T) {
 			t.Errorf("missing %s in %s", want, got)
 		}
 	}
-	items, _ := n.Field("Items").(*value.Node)
-	if items == nil || items.Elem(0).Type() != "Ident" || items.Elem(1).Type() != "Num" {
+	items := n.Field("Items")
+	if !items.IsValid() || items.Elem(0).Type() != "Ident" || items.Elem(1).Type() != "Num" {
 		t.Fatalf("item types: %s", got)
 	}
 }

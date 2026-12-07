@@ -93,8 +93,8 @@ func main() {
 		log.Fatal(err)
 	}
 	input := "host = \"localhost\"\nport = 8080\ndebug = true\n"
-	err = sp.ParseStream(strings.NewReader(input), func(n *value.Node) error {
-		key := n.Field("Key").(*value.Node)
+	err = sp.ParseStream(strings.NewReader(input), func(n value.Node) error {
+		key := n.Field("Key")
 		fmt.Printf("[%d,%d) %s\n", n.Start(), n.End(), key.Text())
 		return nil
 	})
@@ -126,7 +126,7 @@ func main() {
 	}
 	st := doc.Stats()
 	fmt.Println("after the edit: evaluated", st.Evaluated, "reused", st.Reused)
-	fmt.Println(cfg.Field("Entries").(*value.Node).Elem(1).Field("Value").(*value.Node).Text())
+	fmt.Println(cfg.Field("Entries").Elem(1).Field("Value").Text())
 }
 ```
 

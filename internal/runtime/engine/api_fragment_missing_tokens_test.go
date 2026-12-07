@@ -35,7 +35,7 @@ func TestParsePrefixMissingTokenOptionsWithoutMissing(t *testing.T) {
 				traceCalls = 0
 				options := append(append([]engine.ParseOption{}, opts...), limits...)
 				result, err := parser.ParsePrefix("main", "xtail", options...)
-				if err != nil || result.Consumed != 1 || result.ConsumedBytes != 1 || recognize != (result.Node == nil) {
+				if err != nil || result.Consumed != 1 || result.ConsumedBytes != 1 || recognize != (!result.Node.IsValid()) {
 					t.Fatalf("%v/recognize=%v: limits %d returned %+v, %v", backend, recognize, i, result, err)
 				}
 				if i == 0 {
@@ -72,17 +72,17 @@ rule token = "x" ";" #missing`, "main")
 		// Whole-input parsing continues to synthesize the missing semicolon.
 		node, err := parser.Parse("x", opts...)
 		var recovered value.SyntaxErrors
-		if !errors.As(err, &recovered) || len(recovered) != 1 || recognize && node != nil || !recognize && node == nil {
+		if !errors.As(err, &recovered) || len(recovered) != 1 || recognize && node.IsValid() || !recognize && !node.IsValid() {
 			t.Fatalf("whole-input insertion recognize=%v: node=%v error=%v", recognize, node, err)
 		}
 		// The prefix parse inserts the semicolon where it is absent, as the whole-input parse
 		// does, and consumes it where it is present.
 		result, err := parser.ParsePrefix("token", "x", opts...)
-		if !errors.As(err, &recovered) || len(recovered) != 1 || result.Consumed != 1 || recognize != (result.Node == nil) {
+		if !errors.As(err, &recovered) || len(recovered) != 1 || result.Consumed != 1 || recognize != (!result.Node.IsValid()) {
 			t.Fatalf("insertion prefix recognize=%v: %+v %v", recognize, result, err)
 		}
 		result, err = parser.ParsePrefix("token", "x;tail", opts...)
-		if err != nil || result.Consumed != 2 || recognize != (result.Node == nil) {
+		if err != nil || result.Consumed != 2 || recognize != (!result.Node.IsValid()) {
 			t.Fatalf("present literal recognize=%v: %+v %v", recognize, result, err)
 		}
 		// Insertion disabled by omission, an explicit zero or a zero overriding a positive
@@ -101,7 +101,7 @@ rule token = "x" ";" #missing`, "main")
 			if result, err := parser.ParsePrefix("token", "x", options...); !errors.As(err, &one) || result != (engine.PrefixResult{}) {
 				t.Fatalf("disabled insertion, absent literal, recognize=%v: %+v %v", recognize, result, err)
 			}
-			if result, err := parser.ParsePrefix("token", "x;tail", options...); err != nil || result.Consumed != 2 || recognize != (result.Node == nil) {
+			if result, err := parser.ParsePrefix("token", "x;tail", options...); err != nil || result.Consumed != 2 || recognize != (!result.Node.IsValid()) {
 				t.Fatalf("disabled insertion, present literal, recognize=%v: %+v %v", recognize, result, err)
 			}
 		}

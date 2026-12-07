@@ -38,7 +38,7 @@ func parseChargedTuned(t *testing.T, prog *Program, input string, b Backend, tun
 	t.Helper()
 	n, msg, used := parseChargedOpts(t, prog, input, ParseOptions{Backend: b, Tune: tune})
 	tree := "<nil>"
-	if n != nil {
+	if n.IsValid() {
 		tree = n.String()
 	}
 	return tree, msg, used
@@ -46,7 +46,7 @@ func parseChargedTuned(t *testing.T, prog *Program, input string, b Backend, tun
 
 // parseChargedOpts is parseCharged with the options o (of which it reads the backend, the
 // recording of expectations and the test-only settings), returning the tree as a node.
-func parseChargedOpts(t *testing.T, prog *Program, input string, o ParseOptions) (*value.Node, string, uint64) {
+func parseChargedOpts(t *testing.T, prog *Program, input string, o ParseOptions) (value.Node, string, uint64) {
 	t.Helper()
 	start := prog.ResolveStart("")
 	active, _, control, err := prog.admitParse(start, o, optionsFamily(o), false, textSource(input))
@@ -74,7 +74,7 @@ func parseChargedOpts(t *testing.T, prog *Program, input string, o ParseOptions)
 	if control != nil {
 		used = control.Used
 	}
-	return n, msg, used
+	return value.NodeOf(n), msg, used
 }
 
 // jsonFlowPrograms returns the JSON grammar compiled as usual, and the same grammar compiled to a
@@ -458,8 +458,8 @@ rule item X = "x"`,
 func streamElements(t *testing.T, prog *Program, input string, b Backend) (string, string) {
 	t.Helper()
 	var out strings.Builder
-	err := prog.ParseStreamWith(prog.ResolveStart(""), strings.NewReader(input), func(n *value.Node) error {
-		if n == nil {
+	err := prog.ParseStreamWith(prog.ResolveStart(""), strings.NewReader(input), func(n value.Node) error {
+		if !n.IsValid() {
 			out.WriteString("<nil>\n")
 		} else {
 			out.WriteString(n.String() + "\n")

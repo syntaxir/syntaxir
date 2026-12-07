@@ -1,4 +1,4 @@
-protocol 43
+protocol 53
 const BaseError untyped int = 3
 const BaseList untyped int = 2
 const BaseMissing untyped int = 4
@@ -22,7 +22,9 @@ const TypeTupleValue untyped string = "(tuple)"
 const chunkMax untyped int = 32
 const chunkMin untyped int = 16
 const typeBox untyped string = "(box)"
+func CaptureLocationsOf(n *Node) []CaptureLocation
 func CaptureLocations[N any](d *Data[N], rep func(*N) *Data[N]) []CaptureLocation
+func ElementPathOf(n *Node, x *Node) ([]int, bool)
 func ElementPath[N any](d *Data[N], x *N, rep func(*N) *Data[N]) ([]int, bool)
 func Join[N any](a *Chunked[N], b *Chunked[N]) *Chunked[N]
 func KindOf(typ string, rule string) *Kind
@@ -39,6 +41,7 @@ func merge[N any](x *chunkNode[N], y *chunkNode[N]) []*chunkNode[N]
 func newInner[N any](kids []*chunkNode[N]) *chunkNode[N]
 func newLeaf[N any](elems []*N) *chunkNode[N]
 func ofKids[N any](kids []*chunkNode[N], height int) *Chunked[N]
+func rep(n *Node) *Data[Node]
 func rooted[N any](top []*chunkNode[N], height int) *Chunked[N]
 func splitKids[N any](kids []*chunkNode[N]) []*chunkNode[N]
 func split[N any](n *chunkNode[N], height int, i int) (*Chunked[N], *Chunked[N])
@@ -82,6 +85,22 @@ method (*JSONOutput) Raw(s string) error
 method (*Kind) IsNodeType() bool
 method (*Kind) RuleName() string
 method (*Kind) TypeName() string
+method (*Node) D() *Data[Node]
+method (*Node) Elem(i int) *Node
+method (*Node) Elems() iter.Seq2[int, *Node]
+method (*Node) End() int
+method (*Node) Field(name string) any
+method (*Node) Fields() iter.Seq2[string, any]
+method (*Node) FieldsVisible() bool
+method (*Node) IsTerminal() bool
+method (*Node) Len() int
+method (*Node) MarshalJSON() ([]byte, error)
+method (*Node) Rule() string
+method (*Node) Shape() Shape
+method (*Node) Start() int
+method (*Node) Text() string
+method (*Node) Type() string
+method (*Node) Value() any
 method (*RuleKinds) Named(k *Kind, rule string) *Kind
 method (*chunkNode[N]) each(i *int, yield func(int, *N) bool) bool
 method (*chunkNode[N]) eachBackward(i *int, yield func(int, *N) bool) bool
@@ -97,6 +116,7 @@ type ElemCursor[N any] struct{leaf []*N; pos int; path []cursorStep[N]}
 type Fields []NodeField
 type JSONOutput struct{W io.Writer; Buf []byte}
 type Kind struct{Type string; Rule string; Reserved int; Base int}
+type Node struct{d Data[Node]}
 type NodeField struct{Name string; Value any}
 type RuleKinds struct{reserved [8]*Kind}
 type Shape uint8
@@ -111,5 +131,6 @@ var MissingKind *Kind
 var SeqKind *Kind
 var TupleValueKind *Kind
 var baseShapes [8]Shape
+var errStoredJSON error
 var kinds sync.Map
 var reservedTypes [8]string

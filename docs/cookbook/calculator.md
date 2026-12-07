@@ -68,7 +68,7 @@ var funcs = map[string]struct {
 }
 
 // eval evaluates a tree of the grammar with the given values of the variables.
-func eval(n *value.Node, vars map[string]float64) (float64, error) {
+func eval(n value.Node, vars map[string]float64) (float64, error) {
 	switch n.Type() {
 	case "Num":
 		return strconv.ParseFloat(n.Text(), 64)
@@ -80,18 +80,18 @@ func eval(n *value.Node, vars map[string]float64) (float64, error) {
 		}
 		return v, nil
 	case "Neg":
-		x, err := eval(n.Field("X").(*value.Node), vars)
+		x, err := eval(n.Field("X"), vars)
 		return -x, err
 	case "Bin":
-		l, err := eval(n.Field("Left").(*value.Node), vars)
+		l, err := eval(n.Field("Left"), vars)
 		if err != nil {
 			return 0, err
 		}
-		r, err := eval(n.Field("Right").(*value.Node), vars)
+		r, err := eval(n.Field("Right"), vars)
 		if err != nil {
 			return 0, err
 		}
-		switch op := n.Field("Op").(*value.Node).Text(); op {
+		switch op := n.Field("Op").Text(); op {
 		case "+":
 			return l + r, nil
 		case "-":
@@ -109,12 +109,12 @@ func eval(n *value.Node, vars map[string]float64) (float64, error) {
 			return math.Pow(l, r), nil
 		}
 	case "Call":
-		name := n.Field("Fn").(*value.Node).Text()
+		name := n.Field("Fn").Text()
 		fn, ok := funcs[name]
 		if !ok {
 			return 0, fmt.Errorf("undefined function %q", name)
 		}
-		argNodes := n.Field("Args").(*value.Node)
+		argNodes := n.Field("Args")
 		if argNodes.Len() != fn.arity {
 			return 0, fmt.Errorf("%s takes %d arguments, got %d", name, fn.arity, argNodes.Len())
 		}

@@ -114,7 +114,7 @@ func documentSessionEngine(t *testing.T, c codegentest.DocumentSession) string {
 			if n == k {
 				node, err := d.ParseWith(engine.ParseOptions{Unit: unit, Limits: runtime.Limits{Compute: compute}})
 				end := -1
-				if node != nil {
+				if node.IsValid() {
 					end = node.End()
 				}
 				return d.Stats(), end, err

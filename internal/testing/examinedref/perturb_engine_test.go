@@ -91,7 +91,7 @@ var perturbRoutes = []perturbRoute{
 	}, everyGrammar},
 	{"stream", func(p *engine.Parser, b engine.Backend, u input.PositionUnit, _ string, _ int, s string) ([]examinedref.Event, bool) {
 		var tr []examinedref.Event
-		_ = p.OnBackend(b).ParseStream(strings.NewReader(s), func(*value.Node) error { return nil }, append(tracing(&tr, u), engine.WithExpectations())...)
+		_ = p.OnBackend(b).ParseStream(strings.NewReader(s), func(value.Node) error { return nil }, append(tracing(&tr, u), engine.WithExpectations())...)
 		return tr, true
 	}, func(p perturbProgram, _ engine.Backend) bool { return p.stream }},
 	{"document", func(p *engine.Parser, b engine.Backend, u input.PositionUnit, _ string, _ int, s string) ([]examinedref.Event, bool) {

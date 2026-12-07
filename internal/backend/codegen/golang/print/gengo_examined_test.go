@@ -45,7 +45,7 @@ import (
 	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
 IMPORTS)
 
-var _ *sxirvalue.Node
+var _ sxirvalue.Node
 
 type entry struct {
 	name string
@@ -194,7 +194,7 @@ func runExaminedProbes(t *testing.T, cases []codegentest.Case, lib string, mutat
 `, i)
 		if o.Stream {
 			fmt.Fprintf(&entries, `		{"stream", func(in string, o ...sxirruntime.ParseOption) error {
-			return f%d.ParseStream(&oneByte{in}, func(*sxirvalue.Node) error { return nil }, o...)
+			return f%d.ParseStream(&oneByte{in}, func(sxirvalue.Node) error { return nil }, o...)
 		}},
 `, i)
 		}

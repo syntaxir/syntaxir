@@ -13,18 +13,18 @@ import (
 type RuleCall struct {
 	Rule       string
 	Start, End int
-	Value      *value.Node
+	Value      value.Node
 }
 
 // TracedParse parses input from the rule main with the limit of missing tokens missing and
 // positions in bytes, reports every successful evaluation of a rule to call as it exits, the
 // evaluations that the parse discards later and those it answers from a memo among them, and
 // returns the result of the parse.
-type TracedParse func(input string, missing int, call func(RuleCall)) (*value.Node, error)
+type TracedParse func(input string, missing int, call func(RuleCall)) (value.Node, error)
 
 // RuleParse parses input from the rule r with the limit of missing tokens missing and positions in
 // bytes. It returns an error for a rule that cannot start a parse.
-type RuleParse func(r, input string, missing int) (*value.Node, error)
+type RuleParse func(r, input string, missing int) (value.Node, error)
 
 // ValueTypeLimits returns the limits of missing tokens that the checks of the values of c run: none,
 // and one that inserts when the grammar uses #missing.
@@ -52,7 +52,7 @@ type ValueTypeCheck struct {
 // the value in context (an evaluation that read past its end, or under other bindings), and a parse
 // that fails is no mismatch. mutate, when not nil, changes each value before the check, for negative
 // controls.
-func EngineValueTypeMismatches(t *testing.T, c Case, parses map[string]TracedParse, rule RuleParse, mutate func(*value.Node) *value.Node) ValueTypeCheck {
+func EngineValueTypeMismatches(t *testing.T, c Case, parses map[string]TracedParse, rule RuleParse, mutate func(value.Node) value.Node) ValueTypeCheck {
 	t.Helper()
 	vt := ValueTypesOf(t, c)
 	var out ValueTypeCheck
@@ -61,7 +61,7 @@ func EngineValueTypeMismatches(t *testing.T, c Case, parses map[string]TracedPar
 			out.Mismatches = append(out.Mismatches, c.Name+": "+fmt.Sprintf(format, args...))
 		}
 	}
-	check := func(r string, n *value.Node) error {
+	check := func(r string, n value.Node) error {
 		if mutate != nil {
 			n = mutate(n)
 		}
@@ -88,7 +88,7 @@ func EngineValueTypeMismatches(t *testing.T, c Case, parses map[string]TracedPar
 					}
 				})
 				// A parse that recovered from errors returns its value with them.
-				if err == nil || n != nil {
+				if err == nil || n.IsValid() {
 					if err := check("main", n); err != nil {
 						report("%s: input %q, missing tokens %d: the result: %v", backend, in, missing, err)
 					}
@@ -99,7 +99,7 @@ func EngineValueTypeMismatches(t *testing.T, c Case, parses map[string]TracedPar
 	if rule != nil {
 		for _, s := range spans {
 			n, err := rule(s.rule, s.text, s.missing)
-			if err != nil && n == nil {
+			if err != nil && !n.IsValid() {
 				continue
 			}
 			out.RuleParses++

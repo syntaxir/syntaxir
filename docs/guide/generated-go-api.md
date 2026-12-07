@@ -19,11 +19,11 @@ Every generated package has the same small API, spread over `parser.go` and `api
 
 ```go
 // Parse parses the whole input with the start rule. Options select position units and the nested rule-call limit.
-func Parse(input string, opts ...ParseOption) (*Node, error)
+func Parse(input string, opts ...ParseOption) (Node, error)
 
 // ParseRule parses the whole input with the start rule name, a rule marked @start; an empty
 // name selects the grammar's default start rule.
-func ParseRule(name, input string, opts ...ParseOption) (*Node, error)
+func ParseRule(name, input string, opts ...ParseOption) (Node, error)
 
 type ParseOption = runtime.ParseOption // an alias: the options are those of package runtime, and so is each With function below
 func WithUnit(unit PositionUnit) ParseOption
@@ -64,8 +64,8 @@ Compared with the engine's API:
   type the engine returns, and likewise for the errors, limits and traversal, with the embedded library and with
   `-lib import`: a tree from either can be passed where the other is expected, and `errors.As` and `errors.Is` work
   with the types and values of either.
-- **Fields.** As with the engine, a field value is a `*Node`, `int`, `string`, `bool` or `nil`: assert it to
-  `*pairsparser.Node` (as the example does with `Field("Key")`), which is `*value.Node` only with `-lib import`.
+- **Fields.** As with the engine, `Field` returns a `Node`: the node that the field holds, a `KindValue` node whose
+  `Value` is an `int`, `string` or `bool` the field holds, or the zero `Node` for nil.
 - **Errors** carry the same positions and messages. Recovered errors work too, and the error value that a
   `#recover` produces in a typed result has the range of the skipped input (`Span`) and the `Message`.
   With this grammar, `rec.sxir`:
@@ -157,7 +157,7 @@ beside `Parse`, and likewise `RecognizeReader`/`RecognizeReaderAt` and `ParseVal
 read the input as the parse demands it and return what the entry point of strings returns for it; a reader of
 chunks takes the limits of a stream, and a source with a size those of a string
 ([Reader Input](../../spec/runtime/parsing.md#reader-input)).
-With `-typed-only` (`TypedOnly` of `compiler.GoConfig`, which needs `-types`) the package has only `ParseValue` and `ParseRuleValue`, and `Recognize` with `-recognize`: `Parse`, `ParseRule` and the code that builds `*Node` values are not generated, and `-document` and `-stream` are rejected. With `-recognize-only` (`RecognizeOnly`) the package has only `Recognize`; it cannot be combined with `-types`, `-document` or `-stream`. When a typed entry point converts the Node of its rule (an action reads a field of a struct that has no plain Go form, such as a node, other than to copy it into a field of the same type, or a result type has no Go type of its own), the generated package keeps the unexported Node rule functions that conversion runs, so the saving is smaller for such a grammar.
+With `-typed-only` (`TypedOnly` of `compiler.GoConfig`, which needs `-types`) the package has only `ParseValue` and `ParseRuleValue`, and `Recognize` with `-recognize`: `Parse`, `ParseRule` and the code that builds `Node` values are not generated, and `-document` and `-stream` are rejected. With `-recognize-only` (`RecognizeOnly`) the package has only `Recognize`; it cannot be combined with `-types`, `-document` or `-stream`. When a typed entry point converts the Node of its rule (an action reads a field of a struct that has no plain Go form, such as a node, other than to copy it into a field of the same type, or a result type has no Go type of its own), the generated package keeps the unexported Node rule functions that conversion runs, so the saving is smaller for such a grammar.
 No options preserves CodePoints and the generated depth default, normally 100,000. A positive `Limits.Depth`
 overrides that default for one invocation, including typed direct parsing and node conversion. Zero selects the
 generated default. Options apply in order; `Depth: Unlimited` returns a configuration error before matching, actions

@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"syntaxir.dev/sxir/internal/runtime/program"
-	"syntaxir.dev/sxir/pkg/runtime/value"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // TestFramePoisonCatchesUseAfterRewind holds the poisoning build to what it is for: every use of a
@@ -30,7 +30,7 @@ func TestFramePoisonCatchesUseAfterRewind(t *testing.T) {
 		p.Frame = p.slotFrame(1)
 		m := p.FrameTop()
 		f := p.slotFrame(2)
-		f.Vals[0] = new(value.Node)
+		f.Vals[0] = new(valueimpl.Node)
 		p.RewindFrames(m)
 		return p, f
 	}

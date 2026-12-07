@@ -61,7 +61,7 @@ func TestBudgetDocumentInactiveContext(t *testing.T) {
 			t.Fatal(err)
 		}
 		for i := 0; i < 2; i++ {
-			if n, err := d.Parse(); n == nil || err != nil {
+			if n, err := d.Parse(); !n.IsValid() || err != nil {
 				t.Fatalf("inactive parse: node=%v error=%v", n, err)
 			}
 		}

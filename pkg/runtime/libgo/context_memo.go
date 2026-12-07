@@ -3,7 +3,7 @@ package libgo
 import (
 	"reflect"
 
-	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // The dependency memo of left recursion, the same as the engine's (see "Evaluations of Rules" in
@@ -66,7 +66,7 @@ type missingBit = bool
 // from context steps examined what those steps examined, and no more, so an edit next to the leader
 // leaves it as it leaves the engine's.
 type ctxResult struct {
-	node     *sxirvalue.Node
+	node     *valueimpl.Node
 	val      any
 	errs     recEntry
 	expected []ExpID
@@ -404,7 +404,7 @@ func (p *Parser) growLonger(g *growState, ok bool) bool {
 // growAdopt adopts the successful longer step of a growth outside a context, a node or a typed value,
 // with the errors errs that it recovered, as its seed, and returns to the start of the growth. The
 // caller drops the errors after the growth's mark.
-func (p *Parser) growAdopt(g *growState, node *sxirvalue.Node, val any, errs recEntry) {
+func (p *Parser) growAdopt(g *growState, node *valueimpl.Node, val any, errs recEntry) {
 	p.gamma[g.gi].inl = ctxResult{node: node, val: val, ok: true, end: p.Pos, examined: p.examinedNow(), from: p.fromNow(), errs: errs,
 		ins: p.missingSeedOf(g.missing)}
 	p.gamma[g.gi].id = p.nextSeedID()
@@ -415,7 +415,7 @@ func (p *Parser) growAdopt(g *growState, node *sxirvalue.Node, val any, errs rec
 // result, a node or a typed value, and the errors errs that it recovered if it succeeded, keeps the result
 // in the table of the context and returns it. It does not change the recovered errors: the printed growth
 // lists the errors of the step with recSince and drops them after the step.
-func (p *Parser) growKeepStep(g *growState, node *sxirvalue.Node, val any, ok bool, errs recEntry) *ctxResult {
+func (p *Parser) growKeepStep(g *growState, node *valueimpl.Node, val any, ok bool, errs recEntry) *ctxResult {
 	ds, st := p.growStepEnd(g)
 	res := &ctxResult{node: node, val: val, ok: ok, end: p.Pos, examined: st.examined, from: st.from, silent: st.silent}
 	if ok {

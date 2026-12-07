@@ -13,6 +13,7 @@ import (
 	"syntaxir.dev/sxir/pkg/runtime"
 	"syntaxir.dev/sxir/pkg/runtime/libgo"
 	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // attachCase is a value and a capture frame to attach to it: the value is nil, a fresh node of the
@@ -54,14 +55,14 @@ func TestAttachCapturesChargesAsGoLibrary(t *testing.T) {
 
 func engineAttachCharge(c attachCase) uint64 {
 	p := statetest.NewBudgetParser(runtime.Limits{Compute: 1 << 30})
-	var v *sxirvalue.Node
+	var v *valueimpl.Node
 	switch c.value {
 	case "fresh":
 		v = value.Ptr(value.Data{Text: "body", Fresh: true})
 	case "other":
 		v = value.Ptr(value.Data{Text: "other"})
 	}
-	f := &state.Frame{Vals: make([]*sxirvalue.Node, len(c.slots))}
+	f := &state.Frame{Vals: make([]*valueimpl.Node, len(c.slots))}
 	for i, set := range c.slots {
 		if set {
 			f.Vals[i] = value.Ptr(value.Data{Text: "capture"})
@@ -84,11 +85,11 @@ func libgoAttachCharge(t *testing.T, c attachCase) uint64 {
 func libgoLeastLimit(t *testing.T, c *attachCase) uint64 {
 	t.Helper()
 	g := libgo.NewGrammar(100)
-	r := &libgo.Rule{Name: "S", Body: func(p *libgo.Parser, _ int) (*sxirvalue.Node, bool) {
+	r := &libgo.Rule{Name: "S", Body: func(p *libgo.Parser, _ int) (*libgo.StoredNode, bool) {
 		if c == nil {
 			return nil, true
 		}
-		var v *sxirvalue.Node
+		var v *valueimpl.Node
 		switch c.value {
 		case "fresh":
 			v = libgo.NewNode(sxirvalue.KindTuple, 0, 0, "", nil, "", nil, nil)
@@ -96,7 +97,7 @@ func libgoLeastLimit(t *testing.T, c *attachCase) uint64 {
 		case "other":
 			v = libgo.NewNode(sxirvalue.KindString, 0, 0, "other", nil, "", nil, nil)
 		}
-		f := &libgo.CaptureFrame{Vals: make([]*sxirvalue.Node, len(c.slots))}
+		f := &libgo.CaptureFrame{Vals: make([]*valueimpl.Node, len(c.slots))}
 		for i, set := range c.slots {
 			if set {
 				f.Vals[i] = libgo.NewNode(sxirvalue.KindString, 0, 0, "capture", nil, "", nil, nil)

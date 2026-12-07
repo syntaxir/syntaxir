@@ -77,21 +77,21 @@ func separators(src []rune, off int, sep rune, most int) []int {
 	return last
 }
 
-func fieldNode(n *value.Node, name string) *value.Node {
-	c, _ := n.Field(name).(*value.Node)
+func fieldNode(n value.Node, name string) value.Node {
+	c := n.Field(name)
 	return c
 }
 
-func listNodes(n *value.Node, name string) []*value.Node {
+func listNodes(n value.Node, name string) []value.Node {
 	l := fieldNode(n, name)
-	if l == nil {
+	if !l.IsValid() {
 		return nil
 	}
 	return elems(l)
 }
 
 // stringList returns the strings of the list field name of n.
-func stringList(n *value.Node, name string) []string {
+func stringList(n value.Node, name string) []string {
 	var out []string
 	for _, e := range listNodes(n, name) {
 		out = append(out, e.Value().(string))
@@ -99,17 +99,17 @@ func stringList(n *value.Node, name string) []string {
 	return out
 }
 
-func canonicalGaps(t *testing.T, root *value.Node) []sourceast.Gap {
+func canonicalGaps(t *testing.T, root value.Node) []sourceast.Gap {
 	t.Helper()
 	var gaps []sourceast.Gap
 	for _, g := range listNodes(root, "Gaps") {
 		gap := sourceast.Gap{Start: g.Start(), End: g.End()}
 		gap.Trailing = stringList(g, "Trailing")
-		gap.HasTrailing, _ = g.Field("HasTrailing").(bool)
-		gap.Leading, _ = g.Field("Leading").(string)
-		gap.HasNext, _ = g.Field("HasNext").(bool)
+		gap.HasTrailing, _ = g.Field("HasTrailing").Value().(bool)
+		gap.Leading, _ = g.Field("Leading").Value().(string)
+		gap.HasNext, _ = g.Field("HasNext").Value().(bool)
 		for _, c := range listNodes(g, "Detached") {
-			gap.Detached = append(gap.Detached, c.Field("Text").(string))
+			gap.Detached = append(gap.Detached, c.Field("Text").Value().(string))
 		}
 		gaps = append(gaps, gap)
 	}
@@ -135,7 +135,7 @@ func (s *shaper) header(from, to int) { s.headers = append(s.headers, [2]int{fro
 // typeHeader records the gaps of a rule header around the tokens of the result
 // type t, from the offset where the token before it ends: the gaps before its
 // tokens outside its delimiters. It returns where t ends.
-func (s *shaper) typeHeader(t *value.Node, from int) int {
+func (s *shaper) typeHeader(t value.Node, from int) int {
 	switch t.Type() {
 	case "ListType", "OptionalType":
 		s.header(from, t.Start())
@@ -179,7 +179,7 @@ func (s *shaper) add(label string, events ...sourceast.Event) int {
 	return len(s.nodes) - 1
 }
 
-func (s *shaper) span(label string, n *value.Node) int {
+func (s *shaper) span(label string, n value.Node) int {
 	return s.add(label, sourceast.Event{Start: n.Start(), End: n.End()})
 }
 
@@ -201,7 +201,7 @@ func (s *shaper) hide(i int) { s.hidden[i] = true }
 
 // list adds the nodes of the elements of a comma-separated list. The outermost
 // node of an element claims the trailing group after the comma that follows it.
-func (s *shaper) list(n *value.Node, field string, add func(*value.Node)) {
+func (s *shaper) list(n value.Node, field string, add func(value.Node)) {
 	for _, a := range listNodes(n, field) {
 		add(a)
 		s.later(len(s.nodes)-1, separators(s.src, a.End(), ',', 1))
@@ -210,15 +210,15 @@ func (s *shaper) list(n *value.Node, field string, add func(*value.Node)) {
 
 // flatten returns the operands of a chain of binary nodes of one type, which
 // the public AST holds in one node.
-func flatten(n *value.Node, typ string) []*value.Node {
+func flatten(n value.Node, typ string) []value.Node {
 	if n.Type() != typ {
-		return []*value.Node{n}
+		return []value.Node{n}
 	}
 	return append(flatten(fieldNode(n, "L"), typ), fieldNode(n, "R"))
 }
 
 // statement adds the node of a statement or list element with its span.
-func (s *shaper) statement(label string, n *value.Node, sep []int) {
+func (s *shaper) statement(label string, n value.Node, sep []int) {
 	span := sourceField(s.t, n, "SourceSpan")
 	i := s.span(label, span)
 	if label == "FieldInit" {
@@ -228,8 +228,8 @@ func (s *shaper) statement(label string, n *value.Node, sep []int) {
 	s.joined(i, sep)
 }
 
-func (s *shaper) file(root *value.Node) {
-	if pkg, ok := root.Field("Pkg").(*value.Node); ok && pkg != nil && pkg.Type() == "Pkg" {
+func (s *shaper) file(root value.Node) {
+	if pkg := root.Field("Pkg"); pkg.IsValid() && pkg.Type() == "Pkg" {
 		span := sourceField(s.t, sourceField(s.t, pkg, "Source"), "Span")
 		attrs := listNodes(pkg, "Attrs")
 		for _, attr := range attrs {
@@ -253,7 +253,7 @@ func (s *shaper) file(root *value.Node) {
 	}
 }
 
-func (s *shaper) decl(d *value.Node) {
+func (s *shaper) decl(d value.Node) {
 	span := sourceField(s.t, d, "SourceSpan")
 	sep := separators(s.src, span.End(), ';', 1<<30)
 	switch d.Type() {
@@ -268,12 +268,12 @@ func (s *shaper) decl(d *value.Node) {
 		name := fieldNode(d, "Name")
 		s.header(span.Start()+len("var"), name.Start())
 		last := name.End()
-		if t := fieldNode(d, "Type"); t != nil {
+		if t := fieldNode(d, "Type"); t.IsValid() {
 			s.header(name.End(), t.Start())
 			s.typ(t)
 			last = t.End()
 		}
-		if v := fieldNode(d, "Value"); v != nil {
+		if v := fieldNode(d, "Value"); v.IsValid() {
 			// The header ends at the "="; the value owns the comments after it.
 			s.header(last, nextToken(s.src, last))
 			s.action(v)
@@ -291,13 +291,13 @@ func (s *shaper) decl(d *value.Node) {
 		name := fieldNode(d, "Name")
 		s.header(keyword+len("rule"), name.Start())
 		from := name.End()
-		if t := fieldNode(d, "Type"); t != nil {
+		if t := fieldNode(d, "Type"); t.IsValid() {
 			from = s.typeHeader(t, from)
 			s.typ(t)
 		}
 		s.header(from, nextToken(s.src, from))
 		s.rule(fieldNode(d, "Expr"))
-		if a := fieldNode(d, "Action"); a != nil {
+		if a := fieldNode(d, "Action"); a.IsValid() {
 			s.action(a)
 		}
 		s.statement("RuleDef", d, sep)
@@ -313,7 +313,7 @@ func (s *shaper) decl(d *value.Node) {
 
 // Types.
 
-func (s *shaper) structType(n *value.Node, start int) {
+func (s *shaper) structType(n value.Node, start int) {
 	for _, f := range listNodes(n, "Fields") {
 		span := sourceField(s.t, f, "SourceSpan")
 		s.header(fieldNode(f, "Name").End(), fieldNode(f, "Type").Start())
@@ -323,7 +323,7 @@ func (s *shaper) structType(n *value.Node, start int) {
 	s.add("StructType", sourceast.Event{Start: start, End: n.End()})
 }
 
-func (s *shaper) typ(n *value.Node) {
+func (s *shaper) typ(n value.Node) {
 	switch n.Type() {
 	case "TypeRef", "Bottom":
 		s.span("TypeRef", n)
@@ -355,7 +355,7 @@ func (s *shaper) typ(n *value.Node) {
 
 // pragma adds a node that a pragma completes twice: at the "#" and then, once
 // the suffix loop has it, from the start of its operand.
-func (s *shaper) pragma(label string, n, operand *value.Node) int {
+func (s *shaper) pragma(label string, n, operand value.Node) int {
 	hash := nextToken(s.src, operand.End())
 	i := s.add(label,
 		sourceast.Event{Start: hash, End: n.End()},
@@ -366,7 +366,7 @@ func (s *shaper) pragma(label string, n, operand *value.Node) int {
 	return s.created(i, hash)
 }
 
-func (s *shaper) rule(n *value.Node) {
+func (s *shaper) rule(n value.Node) {
 	switch n.Type() {
 	case "RuleRef":
 		s.span("Ref", n)
@@ -377,7 +377,7 @@ func (s *shaper) rule(n *value.Node) {
 		s.span("Group", n)
 	case "InlineAction":
 		s.rule(fieldNode(n, "Expr"))
-		if a := fieldNode(n, "Action"); a != nil {
+		if a := fieldNode(n, "Action"); a.IsValid() {
 			s.action(a)
 		}
 		s.created(s.span("InlineAction", n), nextToken(s.src, fieldNode(n, "Expr").End()))
@@ -396,7 +396,7 @@ func (s *shaper) rule(n *value.Node) {
 		s.span("Discard", n)
 	case "Lookahead":
 		s.rule(fieldNode(n, "X"))
-		if n.Field("Op") == "&" {
+		if n.Field("Op").Value() == "&" {
 			s.span("And", n)
 		} else {
 			s.span("Not", n)
@@ -439,14 +439,14 @@ func (s *shaper) rule(n *value.Node) {
 }
 
 // bareLayer reports a pragma without arguments, which the source tree records as a layer of its own.
-func bareLayer(n *value.Node) bool {
+func bareLayer(n value.Node) bool {
 	return n.Type() == "MissingPragma" || n.Type() == "IgnoreCase"
 }
 
 // attributed adds the one node that a run of attributes and bare pragmas
 // becomes. It is completed again by every suffix after the first.
-func (s *shaper) attributed(n *value.Node) {
-	var layers []*value.Node // outermost first
+func (s *shaper) attributed(n value.Node) {
+	var layers []value.Node // outermost first
 	base := n
 	for base.Type() == "Attributed" || bareLayer(base) {
 		layers = append(layers, base)
@@ -475,11 +475,11 @@ func (s *shaper) attributed(n *value.Node) {
 	s.add("Attributed", events...)
 }
 
-func (s *shaper) attribute(layer *value.Node) {
+func (s *shaper) attribute(layer value.Node) {
 	s.attr(fieldNode(layer, "Attr"))
 }
 
-func (s *shaper) attr(attr *value.Node) {
+func (s *shaper) attr(attr value.Node) {
 	for _, v := range listNodes(attr, "Args") {
 		s.attrValue(v)
 	}
@@ -492,8 +492,8 @@ func (s *shaper) attr(attr *value.Node) {
 // attrValue completes the nodes of an argument. Numbers and keywords are read
 // without a node, and a string is completed as a literal that the attribute
 // then holds as its value.
-func (s *shaper) attrValue(v *value.Node) {
-	if v == nil {
+func (s *shaper) attrValue(v value.Node) {
+	if !v.IsValid() {
 		return
 	}
 	switch v.Type() {
@@ -505,7 +505,7 @@ func (s *shaper) attrValue(v *value.Node) {
 	}
 }
 
-func (s *shaper) operators(n *value.Node) {
+func (s *shaper) operators(n value.Node) {
 	for _, it := range listNodes(n, "Items") {
 		span := sourceField(s.t, it, "SourceSpan")
 		sep := separators(s.src, span.End(), ';', 1<<30)
@@ -515,7 +515,7 @@ func (s *shaper) operators(n *value.Node) {
 			s.statement("OperatorsSkip", it, sep)
 		case "OperatorsOperand":
 			s.rule(fieldNode(it, "Expr"))
-			if a := fieldNode(it, "Action"); a != nil {
+			if a := fieldNode(it, "Action"); a.IsValid() {
 				s.action(a)
 			}
 			s.statement("OperatorsRuleOperand", it, sep)
@@ -523,7 +523,7 @@ func (s *shaper) operators(n *value.Node) {
 			for _, op := range listNodes(it, "Operators") {
 				ospan := sourceField(s.t, op, "SourceSpan")
 				s.rule(fieldNode(op, "Expr"))
-				if a := fieldNode(op, "Action"); a != nil {
+				if a := fieldNode(op, "Action"); a.IsValid() {
 					s.action(a)
 				}
 				s.statement("OperatorsRuleOperator", op, separators(s.src, ospan.End(), ';', 1<<30))
@@ -540,7 +540,7 @@ func (s *shaper) operators(n *value.Node) {
 
 // block adds the statements of an action block. The statements of a predicate
 // are a block of their own unless there is exactly one.
-func (s *shaper) block(n *value.Node, label string) {
+func (s *shaper) block(n value.Node, label string) {
 	stmts := listNodes(n, "Actions")
 	for _, st := range stmts {
 		s.action(st)
@@ -557,7 +557,7 @@ func (s *shaper) block(n *value.Node, label string) {
 	s.span("Predicate", n)
 }
 
-func (s *shaper) action(n *value.Node) {
+func (s *shaper) action(n value.Node) {
 	switch n.Type() {
 	case "Int":
 		s.span("IntLit", n)
@@ -631,7 +631,7 @@ func nodeKey(kind string, s ast.SourceInfo) string {
 }
 
 // canonicalNodes assigns source information to every node of the canonical tree.
-func canonicalNodes(t *testing.T, src string, root *value.Node) map[string]ast.SourceInfo {
+func canonicalNodes(t *testing.T, src string, root value.Node) map[string]ast.SourceInfo {
 	t.Helper()
 	s := &shaper{t: t, src: []rune(src)}
 	s.file(root)

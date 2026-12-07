@@ -8,7 +8,6 @@ import (
 	"syntaxir.dev/sxir/internal/ir/code/action"
 	"syntaxir.dev/sxir/internal/ir/code/exec/conform"
 	"syntaxir.dev/sxir/internal/ir/code/exec/ref"
-	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
 	"syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
@@ -47,7 +46,7 @@ func (g goValues) Datum(v ref.V) any {
 		}
 		return &TSeq{Typ: "list", Kids: kids}
 	}
-	kids := make([]*sxirvalue.Node, len(v.Items))
+	kids := make([]*valueimpl.Node, len(v.Items))
 	for i, x := range v.Items {
 		if x.Kind != ref.KNil {
 			kids[i] = nodeOfData(&Data{Kind: valueimpl.BoxKind, Box: scalar(x)})
@@ -200,7 +199,7 @@ func TestValueConformanceDetectsBrokenLib(t *testing.T) {
 // TestValueBoxedOperands holds == of the node library to the rule that a box counts as the value it
 // holds, which the pool of the conformance cannot show: it has no box.
 func TestValueBoxedOperands(t *testing.T) {
-	box := func(v any) *sxirvalue.Node { return nodeOfData(&Data{Kind: valueimpl.BoxKind, Box: v}) }
+	box := func(v any) *valueimpl.Node { return nodeOfData(&Data{Kind: valueimpl.BoxKind, Box: v}) }
 	p := &Parser{}
 	for _, c := range []struct {
 		op   int
@@ -229,7 +228,7 @@ func TestValueBoxedOperands(t *testing.T) {
 // side or both: the same answer and, under a budget control, the same units. The box only changes how
 // the operand is carried, so it must neither skip the charge of the comparison nor add one.
 func TestValueBoxedStringCharges(t *testing.T) {
-	box := func(v any) *sxirvalue.Node { return nodeOfData(&Data{Kind: valueimpl.BoxKind, Box: v}) }
+	box := func(v any) *valueimpl.Node { return nodeOfData(&Data{Kind: valueimpl.BoxKind, Box: v}) }
 	var strs []string
 	for _, v := range conform.ValuePool() {
 		if v.Kind == ref.KStr {

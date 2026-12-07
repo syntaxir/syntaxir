@@ -75,13 +75,13 @@ func testGeneratedNodeDirectRetention(t *testing.T) {
 	}
 	test := `package node
 import("encoding/json";"testing")
-func encoded(n *Node, err error) string {
+func encoded(n Node, err error) string {
  out:=map[string]any{"node":n};if err!=nil{out["err"]=err.Error()}
  b,_:=json.Marshal(out);return string(b)
 }
 func TestRetainedTrees(t *testing.T) {
  cases:=[]struct{rule,input string;unit PositionUnit;want string}{` + rows.String() + `}
- var saved []*Node;var snapshots []string
+ var saved []Node;var snapshots []string
  for repeat:=0;repeat<3;repeat++ {for _,c:=range cases {
   n,err:=ParseRule(c.rule,c.input,WithUnit(c.unit))
   if got:=encoded(n,err);got!=c.want {t.Fatalf("%s %q: got %s want %s",c.rule,c.input,got,c.want)}

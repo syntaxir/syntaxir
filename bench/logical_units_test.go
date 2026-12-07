@@ -25,11 +25,11 @@ import (
 type logicalCase struct {
 	name   string
 	input  string
-	parse  func(string, ...sxirruntime.ParseOption) (*value.Node, error)
+	parse  func(string, ...sxirruntime.ParseOption) (value.Node, error)
 	value  func(string, ...sxirruntime.ParseOption) (any, error)
-	plain  func(string, ...sxirruntime.ParseOption) (*value.Node, error)
+	plain  func(string, ...sxirruntime.ParseOption) (value.Node, error)
 	plainV func(string, ...sxirruntime.ParseOption) (any, error)
-	today  func(string, ...sxirruntime.ParseOption) (*value.Node, error)
+	today  func(string, ...sxirruntime.ParseOption) (value.Node, error)
 	todayV func(string, ...sxirruntime.ParseOption) (any, error)
 }
 

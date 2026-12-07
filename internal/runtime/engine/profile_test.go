@@ -119,7 +119,7 @@ rule line = [a-z]* #atomic "\n"`)
 				}
 			}
 		}
-		err := prog.ParseStreamWith("main", strings.NewReader(input), func(*value.Node) error { return nil }, ParseOptions{Backend: back, Trace: trace, Profiles: []*instrument.Profile{&prof}})
+		err := prog.ParseStreamWith("main", strings.NewReader(input), func(value.Node) error { return nil }, ParseOptions{Backend: back, Trace: trace, Profiles: []*instrument.Profile{&prof}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -185,7 +185,7 @@ rule line = [a-z]* #atomic "\n"`)
 		}
 		r := strings.NewReader(strings.Repeat("abcdefgh\n", lines))
 		opts := ParseOptions{Backend: back, Trace: trace, Profiles: []*instrument.Profile{&prof}}
-		if err := prog.ParseStreamWith("main", r, func(*value.Node) error { return nil }, opts); err != nil {
+		if err := prog.ParseStreamWith("main", r, func(value.Node) error { return nil }, opts); err != nil {
 			t.Fatal(err)
 		}
 		var line *instrument.RuleProfile

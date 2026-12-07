@@ -25,7 +25,7 @@ var skipRunGrammars = codegentest.SkipRunGrammars
 
 // skipDump is the JSON of the value with the error message, and the expectations and messages of every syntax error, which the message
 // of an error leaves out when it has messages.
-func skipDump(t *testing.T, n *value.Node, err error) string {
+func skipDump(t *testing.T, n value.Node, err error) string {
 	t.Helper()
 	data, jerr := json.Marshal(n)
 	if jerr != nil {
@@ -263,11 +263,11 @@ rule x = ("b" #recover(skip=[ac]+)) "d"`)
 	input := strings.Repeat(strings.Repeat("a", 40)+"c"+strings.Repeat("a", 9)+"e"+strings.Repeat("a", 20)+"d", 50)
 	run := func(off bool, b engine.Backend) string {
 		var out strings.Builder
-		err := prog.ParseStreamWith("main", strings.NewReader(input), func(n *value.Node) error {
+		err := prog.ParseStreamWith("main", strings.NewReader(input), func(n value.Node) error {
 			out.WriteString(skipDump(t, n, nil) + "\n")
 			return nil
 		}, engine.ParseOptions{Backend: b, Expectations: true, Tune: state.Tuning{SkipOff: off}})
-		return out.String() + skipDump(t, nil, err)
+		return out.String() + skipDump(t, value.Node{}, err)
 	}
 	for _, b := range []engine.Backend{engine.Closure, engine.Bytecode, engine.BytecodeIterative} {
 		if got, want := run(false, b), run(true, b); got != want {

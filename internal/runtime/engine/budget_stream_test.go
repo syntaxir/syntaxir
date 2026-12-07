@@ -19,6 +19,7 @@ import (
 	"syntaxir.dev/sxir/pkg/runtime"
 	"syntaxir.dev/sxir/pkg/runtime/input"
 	"syntaxir.dev/sxir/pkg/runtime/value"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 func budgetStreamVariants(t *testing.T, run func(*testing.T, ParseOptions)) {
@@ -75,7 +76,7 @@ func TestBudgetStreamAdmission(t *testing.T) {
 		r := &budgetStreamReader{chunks: []string{"#records\na=1\n"}}
 		callbacks := 0
 		o.Trace = func(TraceEvent) { callbacks++ }
-		err := prog.ParseStreamWith("main", r, func(*value.Node) error { callbacks++; return nil }, o)
+		err := prog.ParseStreamWith("main", r, func(value.Node) error { callbacks++; return nil }, o)
 		if err != context.Canceled || r.reads != 0 || callbacks != 0 || r.closed {
 			t.Fatalf("error=%v reads=%d callbacks=%d closed=%t", err, r.reads, callbacks, r.closed)
 		}
@@ -122,7 +123,7 @@ func TestBudgetStreamUnlimitedParity(t *testing.T) {
 					if withError {
 						r.err = stop
 					}
-					errs[i] = prog.ParseStreamWith("main", r, func(n *value.Node) error { results[i] = append(results[i], codegentest.ResultJSON(n, nil)); return nil }, o)
+					errs[i] = prog.ParseStreamWith("main", r, func(n value.Node) error { results[i] = append(results[i], codegentest.ResultJSON(n, nil)); return nil }, o)
 				}
 				if !reflect.DeepEqual(results[0], results[1]) || fmt.Sprint(errs[0]) != fmt.Sprint(errs[1]) {
 					t.Fatalf("controlled results/errors differ: %v %v; %v %v", results[0], errs[0], results[1], errs[1])
@@ -155,7 +156,7 @@ func TestBudgetStreamReaderErrorPrecedence(t *testing.T) {
 					r.dataError = true
 				}
 				count := 0
-				err := prog.ParseStreamWith("main", r, func(*value.Node) error { count++; return nil }, o)
+				err := prog.ParseStreamWith("main", r, func(value.Node) error { count++; return nil }, o)
 				if err != stop || count != 1 || r.reads != 2 || r.closed {
 					t.Fatalf("error=%v emits=%d reads=%d closed=%t", err, count, r.reads, r.closed)
 				}
@@ -165,7 +166,7 @@ func TestBudgetStreamReaderErrorPrecedence(t *testing.T) {
 		defer cancel()
 		base.Context = ctx
 		r := &budgetStreamReader{chunks: []string{"#records\na=1\n"}, cancel: cancel, cancelAt: 2}
-		if err := prog.ParseStreamWith("main", r, func(*value.Node) error { return nil }, base); err != context.Canceled {
+		if err := prog.ParseStreamWith("main", r, func(value.Node) error { return nil }, base); err != context.Canceled {
 			t.Fatalf("EOF error=%v", err)
 		}
 	})
@@ -180,10 +181,10 @@ func TestBudgetStreamEmitPrecedenceAndOwnership(t *testing.T) {
 			o := base
 			o.Context = ctx
 			stop := errors.New("emit error wins")
-			var node *value.Node
+			var node value.Node
 			var snapshot string
 			count := 0
-			err := prog.ParseStreamWith("main", strings.NewReader("#records\na=1\nbc=22\n"), func(n *value.Node) error {
+			err := prog.ParseStreamWith("main", strings.NewReader("#records\na=1\nbc=22\n"), func(n value.Node) error {
 				count++
 				node = n
 				snapshot = codegentest.ResultJSON(n, nil)
@@ -198,10 +199,10 @@ func TestBudgetStreamEmitPrecedenceAndOwnership(t *testing.T) {
 			if fail {
 				want = stop
 			}
-			if err != want || count != 1 || node == nil || codegentest.ResultJSON(node, nil) != snapshot {
+			if err != want || count != 1 || !node.IsValid() || codegentest.ResultJSON(node, nil) != snapshot {
 				t.Fatalf("error=%v emits=%d snapshot changed=%t", err, count, codegentest.ResultJSON(node, nil) != snapshot)
 			}
-			if err := prog.ParseStreamWith("main", strings.NewReader("#records\nxy=3\n"), func(*value.Node) error { return nil }, base); err != nil || codegentest.ResultJSON(node, nil) != snapshot {
+			if err := prog.ParseStreamWith("main", strings.NewReader("#records\nxy=3\n"), func(value.Node) error { return nil }, base); err != nil || codegentest.ResultJSON(node, nil) != snapshot {
 				t.Fatalf("fresh replay error=%v", err)
 			}
 		}
@@ -238,7 +239,7 @@ func TestBudgetStreamBlockedReaderCooperation(t *testing.T) {
 		defer release.Do(func() { close(r.release) })
 		result := make(chan error, 1)
 		emits := 0
-		go func() { result <- prog.ParseStreamWith("main", r, func(*value.Node) error { emits++; return nil }, o) }()
+		go func() { result <- prog.ParseStreamWith("main", r, func(value.Node) error { emits++; return nil }, o) }()
 		select {
 		case <-r.entered:
 		case err := <-result:
@@ -270,7 +271,7 @@ func TestBudgetStreamLimitsAndCallerPanics(t *testing.T) {
 					saved = e
 				}
 			}
-			err := prog.ParseStreamWith("main", strings.NewReader("#records\n"+strings.Repeat("a", 20000)+"=1\n"), func(*value.Node) error { count++; return nil }, o)
+			err := prog.ParseStreamWith("main", strings.NewReader("#records\n"+strings.Repeat("a", 20000)+"=1\n"), func(value.Node) error { count++; return nil }, o)
 			var we *runtime.LimitError
 			if !errors.As(err, &we) || we.Kind != kind || count != 0 {
 				t.Fatalf("error=%v emits=%d", err, count)
@@ -306,7 +307,7 @@ func TestBudgetStreamLimitsAndCallerPanics(t *testing.T) {
 					}
 				}
 				got := statetest.CatchPanic(func() {
-					_ = prog.ParseStreamWith("main", r, func(*value.Node) error {
+					_ = prog.ParseStreamWith("main", r, func(value.Node) error {
 						if phase == "emit" {
 							panic(token)
 						}
@@ -449,11 +450,11 @@ func TestBudgetStreamCommitAfterDelivery(t *testing.T) {
 				firstFrames = state.TraceParser(e).FramesTaken()
 			}
 		}
-		var node *value.Node
+		var node value.Node
 		var before string
 		count := 0
 		var controller *state.BudgetControl
-		err := prog.ParseStreamWith("main", strings.NewReader("#records\na=1\nbc=22\n"), func(n *value.Node) error {
+		err := prog.ParseStreamWith("main", strings.NewReader("#records\na=1\nbc=22\n"), func(n value.Node) error {
 			count++
 			node = n
 			before = codegentest.ResultJSON(n, nil)
@@ -472,13 +473,13 @@ func TestBudgetStreamCommitAfterDelivery(t *testing.T) {
 			t.Fatalf("commit then interruption error=%v emits=%d checked=%t", err, count, checked)
 		}
 		statetest.AssertTraceParserDetached(t, state.TraceParser(saved), false)
-		if node == nil || codegentest.ResultJSON(node, nil) != before {
+		if !node.IsValid() || codegentest.ResultJSON(node, nil) != before {
 			t.Fatal("commit changed emitted Node")
 		}
 		o.Limits = runtime.Limits{}
 		o.Trace = nil
 		replay := 0
-		if err := prog.ParseStreamWith("main", strings.NewReader("#records\na=1\nbc=22\n"), func(*value.Node) error { replay++; return nil }, o); err != nil || replay != 2 || codegentest.ResultJSON(node, nil) != before {
+		if err := prog.ParseStreamWith("main", strings.NewReader("#records\na=1\nbc=22\n"), func(value.Node) error { replay++; return nil }, o); err != nil || replay != 2 || codegentest.ResultJSON(node, nil) != before {
 			t.Fatalf("fresh replay error=%v emits=%d", err, replay)
 		}
 	})
@@ -493,7 +494,7 @@ func TestBudgetStreamEmitBoundary(t *testing.T) {
 			p := &state.Parser{Input: state.Input{Control: state.NewBudgetControl(ctx, runtime.Limits{})}}
 			stop := errors.New("emit")
 			calls := 0
-			p.Emit = func(*value.Node) error {
+			p.Emit = func(*valueimpl.Node) error {
 				calls++
 				cancel()
 				if phase == "error" {
@@ -558,7 +559,7 @@ func TestBudgetStreamVMFaultAttribution(t *testing.T) {
 			restore := corruptVMLiteral(t, prog)
 			defer restore()
 			var saved TraceEvent
-			err := prog.ParseStreamWith("main", strings.NewReader("z"), func(*value.Node) error { t.Fatal("emitted from corrupt VM"); return nil }, ParseOptions{Backend: b, Limits: runtime.Limits{Compute: 1 << 20}, Trace: func(e TraceEvent) {
+			err := prog.ParseStreamWith("main", strings.NewReader("z"), func(value.Node) error { t.Fatal("emitted from corrupt VM"); return nil }, ParseOptions{Backend: b, Limits: runtime.Limits{Compute: 1 << 20}, Trace: func(e TraceEvent) {
 				if state.TraceParser(saved) == nil {
 					saved = e
 				}
@@ -605,7 +606,7 @@ func TestBudgetStreamConcurrentCounters(t *testing.T) {
 						}
 					}
 				}
-				run.err = prog.ParseStreamWith("main", strings.NewReader("#records\na=1\nbc=22\n"), func(*value.Node) error {
+				run.err = prog.ParseStreamWith("main", strings.NewReader("#records\na=1\nbc=22\n"), func(value.Node) error {
 					run.count++
 					if i == 0 {
 						cancel()

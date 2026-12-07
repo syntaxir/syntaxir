@@ -147,7 +147,7 @@ func writeGeneratedDocumentBenchmarkFixture(t testing.TB, dir string) {
 	}
 
 	for _, driver := range []struct{ name, parser, value, input, method, alternate, original, valid string }{
-		{"Node", "generateddocument", "*p.Node", `strings.Repeat("é:0;", records)`, "Parse", "1", "0", "value != nil"},
+		{"Node", "generateddocument", "p.Node", `strings.Repeat("é:0;", records)`, "Parse", "1", "0", "value.IsValid()"},
 		{"Typed", "typeddocument", "[]*p.Item", "typedBenchmarkInput(records)", "ParseValue", "4", "3", "len(value) == records"},
 	} {
 		modes := `"none"`

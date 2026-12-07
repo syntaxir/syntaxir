@@ -126,8 +126,8 @@ generated parser returns. The debugging flags observe the pass pipeline of the g
 ### Generated Go API
 
 ```go
-func Parse(input string, opts ...ParseOption) (*Node, error)
-func ParseRule(name, input string, opts ...ParseOption) (*Node, error)
+func Parse(input string, opts ...ParseOption) (Node, error)
+func ParseRule(name, input string, opts ...ParseOption) (Node, error)
 
 type ParseOption func(*parseOptions)
 func WithUnit(unit PositionUnit) ParseOption
@@ -259,7 +259,7 @@ The mapping of types is:
   the name, and returns the selected start rule's typed value as `any`. Names that
   `ParseRule` rejects, with the same errors, and invalid options return `nil` with an
   error. A parse failure returns the zero value
-  of the selected type. `ParseRule` continues to return `*Node`.
+  of the selected type. `ParseRule` continues to return `Node`.
 - A generator MAY build typed values directly instead of converting the tree
   that `Parse` returns when every value has a Go type of its own; the result is the
   same either way.
@@ -331,8 +331,8 @@ A Go parser reads its input from a reader too, as the engine does ([Reader
 Input](parsing.md#reader-input)):
 
 ```go
-func ParseReader(r io.Reader, opts ...ParseOption) (*Node, error)
-func ParseReaderAt(r io.ReaderAt, size int64, opts ...ParseOption) (*Node, error)
+func ParseReader(r io.Reader, opts ...ParseOption) (Node, error)
+func ParseReaderAt(r io.ReaderAt, size int64, opts ...ParseOption) (Node, error)
 func RecognizeReader(r io.Reader, opts ...ParseOption) error                       // with -recognize
 func RecognizeReaderAt(r io.ReaderAt, size int64, opts ...ParseOption) error       // with -recognize
 func ParseValueReader(r io.Reader, opts ...ParseOption) (T, error)                 // with -types
@@ -427,7 +427,7 @@ and, with `-types`, `parseValue(options?)`.
 
 ### Streaming
 
-With `-stream`, the Go package gains `ParseStream(r io.Reader, emit func(*Node) error, opts ...ParseOption) error`,
+With `-stream`, the Go package gains `ParseStream(r io.Reader, emit func(Node) error, opts ...ParseOption) error`,
 `Iterate` with `StreamIterator` and `ErrStreamClosed`, and the options
 `WithDiagnosticCallback` and `WithDiagnosticLimit` with `TruncatedSyntaxErrors`. They
 follow the contract of [Streaming](streaming.md), with these differences: a nil

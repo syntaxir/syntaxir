@@ -80,15 +80,15 @@ func TestSourceCommentBoundaryGrammar(t *testing.T) {
 					if err != nil {
 						t.Fatalf("%v/%v: %v", unit, backend, err)
 					}
-					if n.Field("Trailing") != tc.trailing || n.Field("Leading") != tc.leading {
+					if n.Field("Trailing").Value() != tc.trailing || n.Field("Leading").Value() != tc.leading {
 						t.Fatalf("%v/%v: trailing=%q leading=%q, want %q and %q", unit, backend, n.Field("Trailing"), n.Field("Leading"), tc.trailing, tc.leading)
 					}
-					if n.Field("HasNext") != strings.HasSuffix(tc.input, "next") {
+					if n.Field("HasNext").Value() != strings.HasSuffix(tc.input, "next") {
 						t.Fatalf("%v/%v: incorrect next-owner presence: %v", unit, backend, n.Field("HasNext"))
 					}
 					var got []string
 					for _, c := range elems(sourceField(t, n, "Detached")) {
-						got = append(got, c.Field("Text").(string))
+						got = append(got, c.Field("Text").Value().(string))
 					}
 					if !reflect.DeepEqual(got, tc.detached) {
 						t.Fatalf("%v/%v: detached=%q, want %q", unit, backend, got, tc.detached)
@@ -113,9 +113,9 @@ func TestSourceCommentBoundaryGrammar(t *testing.T) {
 			comments := sourceField(t, element, "Comments")
 			var detached []string
 			for _, c := range elems(sourceField(t, comments, "Detached")) {
-				detached = append(detached, c.Field("Text").(string))
+				detached = append(detached, c.Field("Text").Value().(string))
 			}
-			if element.Field("Name") != want.name || comments.Field("Leading") != want.leading || comments.Field("Trailing") != want.trailing || !reflect.DeepEqual(detached, want.detached) {
+			if element.Field("Name").Value() != want.name || comments.Field("Leading").Value() != want.leading || comments.Field("Trailing").Value() != want.trailing || !reflect.DeepEqual(detached, want.detached) {
 				t.Fatalf("unexpected %s owner: name=%v leading=%q trailing=%q detached=%q", want.field, element.Field("Name"), comments.Field("Leading"), comments.Field("Trailing"), detached)
 			}
 		}

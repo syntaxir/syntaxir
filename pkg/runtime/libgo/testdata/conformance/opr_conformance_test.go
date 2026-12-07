@@ -15,7 +15,6 @@ import (
 	"syntaxir.dev/sxir/internal/ir/code/exec/conform"
 	"syntaxir.dev/sxir/internal/ir/code/exec/ref"
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
-	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
 	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
@@ -255,7 +254,7 @@ func (m *oprMachine) perform(e ref.OprExpr) {
 // scripted returns the grammar code of a line or of the trivia of the node library that runs script.
 func (m *oprMachine) scripted(script []ref.OprExpr) matcher {
 	evals := 0
-	return func(p *Parser) (*sxirvalue.Node, bool) {
+	return func(p *Parser) (*valueimpl.Node, bool) {
 		e := evalAt(script, evals)
 		evals++
 		start := p.Pos
@@ -300,11 +299,11 @@ func (m *oprMachine) tscripted(script []ref.OprExpr) tmatcher {
 // oprProbe is the action of a line (ref.OprLineSpec): a node of the range of its input whose elements
 // are the locals op, lhs and rhs and whose fields are the captures of its frame.
 func oprProbe(c *ActCtx) (any, any) {
-	local := func(v any) *sxirvalue.Node {
-		n, _ := v.(*sxirvalue.Node)
+	local := func(v any) *valueimpl.Node {
+		n, _ := v.(*valueimpl.Node)
 		return n
 	}
-	d := Data{Kind: valueimpl.SeqKind, Start: int32(c.start), End: int32(c.end)}.WithElems([]*sxirvalue.Node{local(c.Op), local(c.Lhs), local(c.Rhs)})
+	d := Data{Kind: valueimpl.SeqKind, Start: int32(c.start), End: int32(c.end)}.WithElems([]*valueimpl.Node{local(c.Op), local(c.Lhs), local(c.Rhs)})
 	for k, v := range c.f.Vals {
 		if v != nil {
 			valueimpl.SetField(&d.Fields, fmt.Sprint("c", k), v)
@@ -417,7 +416,7 @@ func (m *oprMachine) valueOp(name string, args []any) any {
 	if m.tp != nil {
 		return m.tvalueOp(name, args)
 	}
-	d := D(args[0].(*sxirvalue.Node))
+	d := D(args[0].(*valueimpl.Node))
 	switch name {
 	case ref.OprValueStartOp:
 		return int64(d.Start)
@@ -432,7 +431,7 @@ func (m *oprMachine) valueOp(name string, args []any) any {
 		return nil
 	case ref.OprValueFieldOp:
 		v, _ := d.Fields.Get(ref.OprFieldNames[args[1].(int64)])
-		if n, ok := v.(*sxirvalue.Node); ok && n == nil {
+		if n, ok := v.(*valueimpl.Node); ok && n == nil {
 			return nil
 		}
 		return v

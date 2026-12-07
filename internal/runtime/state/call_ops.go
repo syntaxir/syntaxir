@@ -1,6 +1,6 @@
 package state
 
-import "syntaxir.dev/sxir/pkg/runtime/value"
+import valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 
 // The engine's implementations of the operations of the call protocol that its printed
 // compositions call (call_exec.go, printed from internal/ir/code/exec/compose): the call state, the context
@@ -92,7 +92,7 @@ func (p *Parser) CallCharge(r *Rule) {
 // decides, that a call site makes without the call protocol:
 // the unit of the call, as Call charges it, and the unmemoized call (InvokePlain). A parse from scratch
 // does not memoize a plain rule, so the call has no key to pay for.
-func (p *Parser) CallPlain(r *Rule, min int) (*value.Node, bool) {
+func (p *Parser) CallPlain(r *Rule, min int) (*valueimpl.Node, bool) {
 	p.Spend()
 	return p.InvokePlain(r, min)
 }
@@ -112,7 +112,7 @@ func (p *Parser) DirectCallDoc(r *Rule) bool {
 }
 
 // CallBeginDoc is CallBegin, as work of the Document for a rule that only a Document parse memoizes.
-func (p *Parser) CallBeginDoc(r *Rule, min int, st *CallState) (*value.Node, bool, bool) {
+func (p *Parser) CallBeginDoc(r *Rule, min int, st *CallState) (*valueimpl.Node, bool, bool) {
 	m := p.FreeBegin(p.docOnlyMemo(r))
 	v, ok, hit := p.CallBegin(r, min, st)
 	p.FreeEnd(m)
@@ -120,7 +120,7 @@ func (p *Parser) CallBeginDoc(r *Rule, min int, st *CallState) (*value.Node, boo
 }
 
 // CallEndDoc is CallEnd, as work of the Document for a rule that only a Document parse memoizes.
-func (p *Parser) CallEndDoc(r *Rule, st *CallState, v *value.Node, ok bool) (*value.Node, bool) {
+func (p *Parser) CallEndDoc(r *Rule, st *CallState, v *valueimpl.Node, ok bool) (*valueimpl.Node, bool) {
 	m := p.FreeBegin(p.docOnlyMemo(r))
 	v, ok = p.CallEnd(r, st, v, ok)
 	p.FreeEnd(m)

@@ -85,7 +85,7 @@ func TestStreamSeesThroughGroupsAndAttributes(t *testing.T) {
 			for _, in := range inputs {
 				run := func(p *engine.Program) (string, error) {
 					var got []string
-					err := p.ParseStreamWith("main", strings.NewReader(in), func(n *value.Node) error {
+					err := p.ParseStreamWith("main", strings.NewReader(in), func(n value.Node) error {
 						got = append(got, fmt.Sprint(n))
 						return nil
 					}, engine.ParseOptions{Expectations: true, Backend: backend})

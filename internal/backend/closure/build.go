@@ -11,7 +11,7 @@ import (
 	"syntaxir.dev/sxir/internal/runtime/program"
 	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/pkg/grammar/ast"
-	"syntaxir.dev/sxir/pkg/runtime/value"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // Build builds the closure backend's form of the run-time program prog from the output of a closure
@@ -235,10 +235,10 @@ func (b *Builder) node(n ir.Node) state.Matcher {
 		return b.anchor(n.Kind, program.IDEndLine)
 	case *ir.Pred:
 		t := b.actionSite(b.sites.Of(n))
-		return func(p *state.Parser) (*value.Node, bool) { return nil, predicate(p, t) }
+		return func(p *state.Parser) (*valueimpl.Node, bool) { return nil, predicate(p, t) }
 	case *ir.BindNode:
 		slot, t := b.prog.Vars.Index(n.Var), b.actionSite(b.sites.Of(n))
-		return func(p *state.Parser) (*value.Node, bool) { return nil, bind(p, slot, t) }
+		return func(p *state.Parser) (*valueimpl.Node, bool) { return nil, bind(p, slot, t) }
 	case *ir.Label:
 		m := b.node(n.Body)
 		if n.Diagnostic {

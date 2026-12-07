@@ -125,7 +125,7 @@ func allInputs(alphabet string, n int) []string {
 func result(prog *engine.Program, in string) string {
 	n, err := prog.ParseWith("main", in, engine.ParseOptions{})
 	s := "<nil>"
-	if n != nil {
+	if n.IsValid() {
 		s = n.String()
 	}
 	if err != nil {

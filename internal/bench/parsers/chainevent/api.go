@@ -12,10 +12,16 @@ import (
 
 var _ context.Context
 
-// Node is a value produced by parsing. It is a CST node, a terminal, a list, or a struct built by
-// an action. In JSON a string, tuple or list node is an object with the members start, end and
-// value, and, with source information, rule and captures; an error value is one with start, end
-// and error, and a struct one with type, start, end and fields.
+// Node is a value produced by parsing: a CST node, a terminal, a list, or a struct built by an
+// action. It is a handle, a comparable value that refers to a node of a parse's result; programs
+// pass it by value. Its zero value is invalid: it refers to no node and stands where a value is
+// nil (IsValid). Two handles are equal exactly when they refer to the same node, so a handle is a
+// valid map key. Reading through a handle never allocates and never changes the graph, so a
+// result can be read from several goroutines.
+//
+// In JSON a string, tuple or list node is an object with the members start, end and value, and,
+// with source information, rule and captures; an error value is one with start, end and error,
+// and a struct one with type, start, end and fields.
 type Node = sxirvalue.Node
 
 // NodeKind is what a Node stands for in the value model.
@@ -164,8 +170,8 @@ const WalkSkip = sxirvalue.WalkSkip
 
 const WalkStop = sxirvalue.WalkStop
 
-// WalkVisit describes a live value and its nearest owning node. Depth counts edges.
-// Node is populated only for non-nil *Node values; Value retains typed nil leaves.
+// WalkVisit describes a value and its nearest owning node. Node is the value reached by the edge:
+// a node, the handle of a scalar in a field, or the zero Node for nil. Depth counts edges.
 type WalkVisit = sxirvalue.WalkVisit
 
 // WalkEdge identifies an incoming edge. Only its Kind's index or name is meaningful.
@@ -180,14 +186,11 @@ const WalkChild = sxirvalue.WalkChild
 
 const WalkField = sxirvalue.WalkField
 
-const WalkListElement = sxirvalue.WalkListElement
-
-// Walk visits the root, then children in slice order, then fields in sorted name order.
-// Nested []any values are visited in index order. Other containers are leaves. Shared
-// nodes and lists are visited per edge; only cycles on the active path are rejected.
-// Callback errors return unchanged; Stop succeeds; Skip omits the value's descendants.
-// The graph must not be mutated concurrently. Walk does not mutate or retain it.
-func Walk(root *Node, visit func(WalkVisit) (WalkAction, error)) error {
+// Walk visits the root, then elements in order, then fields in sorted name order. Shared nodes
+// are visited per edge; only cycles on the active path are rejected. Callback errors return
+// unchanged; Stop succeeds; Skip omits the value's descendants. Walk does not change or retain
+// the graph.
+func Walk(root Node, visit func(WalkVisit) (WalkAction, error)) error {
 	return sxirvalue.Walk(root, visit)
 }
 

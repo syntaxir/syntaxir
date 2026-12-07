@@ -10,7 +10,6 @@ import (
 	"syntaxir.dev/sxir/internal/runtime/program"
 	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/pkg/grammar/ast"
-	"syntaxir.dev/sxir/pkg/runtime/value"
 	"syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
@@ -66,7 +65,7 @@ func (b *Builder) ruleBody(sr *program.Rule, cr *ir.Rule, m state.Matcher) error
 	r := b.rule(sr.ID)
 	r.Kinds = valueimpl.NewRuleKinds(sr.Name)
 	if sr.Splice {
-		r.Value = func(_ *state.Parser, v *value.Node, _ int) *value.Node { return v }
+		r.Value = func(_ *state.Parser, v *valueimpl.Node, _ int) *valueimpl.Node { return v }
 	} else {
 		r.Value = scopeValueOf(cr.Finish.Shape)
 	}
@@ -75,7 +74,7 @@ func (b *Builder) ruleBody(sr *program.Rule, cr *ir.Rule, m state.Matcher) error
 		// encloses it and its position (spec/language/pragmas.md#missing).
 		m = state.MissingActivationScope(m)
 	}
-	r.Body = func(p *state.Parser, _ int) (*value.Node, bool) { return m(p) }
+	r.Body = func(p *state.Parser, _ int) (*valueimpl.Node, bool) { return m(p) }
 	if cr.Finish.Kind == ir.FinishAction {
 		t, err := b.actionProgram(b.sites.OfRule(cr.ID))
 		if err != nil {
@@ -91,7 +90,7 @@ func (b *Builder) operatorsRule(sr *program.Rule, cr *ir.Rule, o *ir.OperatorsRu
 	r := b.rule(sr.ID)
 	r.Kinds = valueimpl.NewRuleKinds(sr.Name)
 	// The lines build the rule's value.
-	r.Value = func(_ *state.Parser, v *value.Node, _ int) *value.Node { return v }
+	r.Value = func(_ *state.Parser, v *valueimpl.Node, _ int) *valueimpl.Node { return v }
 	pr := &state.OperatorsRule{}
 	r.OperatorsRule = pr
 	if o.Skip != nil {
@@ -117,7 +116,7 @@ func (b *Builder) operatorsRule(sr *program.Rule, cr *ir.Rule, o *ir.OperatorsRu
 			pr.Led = append(pr.Led, op)
 		}
 	}
-	r.Body = func(p *state.Parser, min int) (*value.Node, bool) { return p.OperatorsRuleParse(r, min) }
+	r.Body = func(p *state.Parser, min int) (*valueimpl.Node, bool) { return p.OperatorsRuleParse(r, min) }
 	if cr.Finish.Kind == ir.FinishAction {
 		// The whole-rule action runs once per call, after the fold (state.Parser.Finish).
 		b.scope = scopeOf(nil, false)
@@ -148,7 +147,7 @@ func (b *Builder) line(l *ir.OpLine) (*state.OperatorsRuleLine, error) {
 func (b *Builder) literal(val string, fold bool, desc state.ExpID, build bool) state.Matcher {
 	if fold {
 		rs := foldedRunes([]rune(val))
-		return func(p *state.Parser) (*value.Node, bool) {
+		return func(p *state.Parser) (*valueimpl.Node, bool) {
 			start := p.Pos
 			if !p.MatchLiteralFold(rs) {
 				p.Expect(start, desc)
@@ -162,7 +161,7 @@ func (b *Builder) literal(val string, fold bool, desc state.ExpID, build bool) s
 		}
 	}
 	rs, bs := []rune(val), []byte(val)
-	return func(p *state.Parser) (*value.Node, bool) {
+	return func(p *state.Parser) (*valueimpl.Node, bool) {
 		start := p.Pos
 		if !p.MatchLiteral(rs, bs) {
 			p.Expect(start, desc)
@@ -187,21 +186,21 @@ func (b *Builder) call(id, min int, left bool) state.Matcher {
 	if b.family == state.Inlined && id < len(b.m.Rules) {
 		switch pol := b.m.Rules[id].Policy; {
 		case pol.Plain:
-			return func(p *state.Parser) (*value.Node, bool) { return p.CallPlain(r, min) }
+			return func(p *state.Parser) (*valueimpl.Node, bool) { return p.CallPlain(r, min) }
 		case left && min == 0:
-			return func(p *state.Parser) (*value.Node, bool) { return p.LeftAnswer(r) }
+			return func(p *state.Parser) (*valueimpl.Node, bool) { return p.LeftAnswer(r) }
 		case pol.Step && min == 0:
-			return func(p *state.Parser) (*value.Node, bool) { return p.StepCall(r) }
+			return func(p *state.Parser) (*valueimpl.Node, bool) { return p.StepCall(r) }
 		}
 	}
-	return func(p *state.Parser) (*value.Node, bool) { return p.Call(r, min) }
+	return func(p *state.Parser) (*valueimpl.Node, bool) { return p.Call(r, min) }
 }
 
 func (b *Builder) seq(ms []state.Matcher, flat, valued []bool, n int, build bool) state.Matcher {
 	// The value is the tuple node of the elements, flattened through nested sequences.
-	return func(p *state.Parser) (*value.Node, bool) {
+	return func(p *state.Parser) (*valueimpl.Node, bool) {
 		start := p.Pos
-		var kids []*value.Node
+		var kids []*valueimpl.Node
 		if build {
 			kids = p.Nodes(n)[:0]
 		}
@@ -261,7 +260,7 @@ func (b *Builder) choice(alts []*ir.Alt, ms []state.Matcher, build bool) state.M
 		}
 	}
 	if guarded {
-		return func(p *state.Parser) (*value.Node, bool) {
+		return func(p *state.Parser) (*valueimpl.Node, bool) {
 			m0 := p.Mark()
 			var read state.ChoiceRead
 			for i, m := range ms {
@@ -292,7 +291,7 @@ func (b *Builder) choice(alts []*ir.Alt, ms []state.Matcher, build bool) state.M
 			return nil, false
 		}
 	}
-	return func(p *state.Parser) (*value.Node, bool) {
+	return func(p *state.Parser) (*valueimpl.Node, bool) {
 		m0 := p.Mark()
 		for _, m := range ms {
 			prevCut := p.Cut
@@ -433,7 +432,7 @@ func (b *Builder) optional(body ir.Node, m state.Matcher, build bool) state.Matc
 	if build {
 		m = singleMatcher(body.Attrs().Shape, m)
 	}
-	return func(p *state.Parser) (*value.Node, bool) {
+	return func(p *state.Parser) (*valueimpl.Node, bool) {
 		m0 := p.Mark()
 		prevCut := p.Cut
 		p.Cut = false
@@ -456,7 +455,7 @@ func (b *Builder) and(m state.Matcher, site int) state.Matcher {
 		// A lookahead that leaves captures or bindings is no observation (Parser.LookBegin).
 		site = -1
 	}
-	return func(p *state.Parser) (*value.Node, bool) {
+	return func(p *state.Parser) (*valueimpl.Node, bool) {
 		start, prevCut := p.Pos, p.Cut
 		p.Silent++
 		p.LookBegin(site)
@@ -470,7 +469,7 @@ func (b *Builder) and(m state.Matcher, site int) state.Matcher {
 }
 
 func (b *Builder) not(m state.Matcher, site int) state.Matcher {
-	return func(p *state.Parser) (*value.Node, bool) {
+	return func(p *state.Parser) (*valueimpl.Node, bool) {
 		m0 := p.Mark()
 		prevCut := p.Cut
 		p.Silent++
@@ -485,7 +484,7 @@ func (b *Builder) not(m state.Matcher, site int) state.Matcher {
 }
 
 func (b *Builder) atomic(m state.Matcher, build bool) state.Matcher {
-	return func(p *state.Parser) (*value.Node, bool) {
+	return func(p *state.Parser) (*valueimpl.Node, bool) {
 		start := p.Pos
 		if _, ok := m(p); !ok {
 			return nil, false
@@ -501,7 +500,7 @@ func (b *Builder) atomic(m state.Matcher, build bool) state.Matcher {
 // of, whose value is the value of that rule built from the match (state.Parser.TextValue).
 func (b *Builder) textValue(of int, m state.Matcher) state.Matcher {
 	r := b.rule(of)
-	return func(p *state.Parser) (*value.Node, bool) {
+	return func(p *state.Parser) (*valueimpl.Node, bool) {
 		start := p.Pos
 		if _, ok := m(p); !ok {
 			return nil, false
@@ -511,7 +510,7 @@ func (b *Builder) textValue(of int, m state.Matcher) state.Matcher {
 }
 
 func (b *Builder) discard(m state.Matcher) state.Matcher {
-	return func(p *state.Parser) (*value.Node, bool) {
+	return func(p *state.Parser) (*valueimpl.Node, bool) {
 		_, ok := m(p)
 		return nil, ok
 	}
@@ -535,7 +534,7 @@ func (b *Builder) capture(n *ir.Capture, m state.Matcher, build bool) state.Matc
 		}
 		carried = program.ScopeOf(names)
 	}
-	return func(p *state.Parser) (*value.Node, bool) {
+	return func(p *state.Parser) (*valueimpl.Node, bool) {
 		f, trail, start := p.Frame, len(p.Trail), p.Pos
 		v, ok := m(p)
 		if ok && len(slots) > 0 {
@@ -554,7 +553,7 @@ func (b *Builder) capture(n *ir.Capture, m state.Matcher, build bool) state.Matc
 // attachMade returns v, matched from start, with the captures of the slots of the frame f that the
 // writes on the trail from trail made attached, by the names of the scope s. The frame that collects
 // them is given back once the value holds them.
-func attachMade(p *state.Parser, v *value.Node, f *state.Frame, trail int, slots []int, s *program.Scope, start int) *value.Node {
+func attachMade(p *state.Parser, v *valueimpl.Node, f *state.Frame, trail int, slots []int, s *program.Scope, start int) *valueimpl.Node {
 	state.LiveFrame(f)
 	top := p.FrameTop()
 	made := p.NewFrame(len(slots))
@@ -572,7 +571,7 @@ func attachMade(p *state.Parser, v *value.Node, f *state.Frame, trail int, slots
 }
 
 func (b *Builder) cut() state.Matcher {
-	return func(p *state.Parser) (*value.Node, bool) {
+	return func(p *state.Parser) (*valueimpl.Node, bool) {
 		p.Cut = true
 		return nil, true
 	}
@@ -580,11 +579,11 @@ func (b *Builder) cut() state.Matcher {
 
 func (b *Builder) empty() state.Matcher {
 	// _ matches the empty input and has no value.
-	return func(p *state.Parser) (*value.Node, bool) { return nil, true }
+	return func(p *state.Parser) (*valueimpl.Node, bool) { return nil, true }
 }
 
 func (b *Builder) fail() state.Matcher {
-	return func(p *state.Parser) (*value.Node, bool) { return nil, false }
+	return func(p *state.Parser) (*valueimpl.Node, bool) { return nil, false }
 }
 
 func (b *Builder) anchor(kind ir.AnchorKind, desc state.ExpID) state.Matcher {
@@ -600,7 +599,7 @@ func (b *Builder) anchor(kind ir.AnchorKind, desc state.ExpID) state.Matcher {
 }
 
 func anchor(cond func(p *state.Parser) bool, desc state.ExpID) state.Matcher {
-	return func(p *state.Parser) (*value.Node, bool) {
+	return func(p *state.Parser) (*valueimpl.Node, bool) {
 		if cond(p) {
 			return nil, true
 		}
@@ -611,7 +610,7 @@ func anchor(cond func(p *state.Parser) bool, desc state.ExpID) state.Matcher {
 
 // single returns a matcher of one character that accept accepts.
 func single(build bool, desc state.ExpID, accept func(*state.Parser, rune) bool) state.Matcher {
-	return func(p *state.Parser) (*value.Node, bool) {
+	return func(p *state.Parser) (*valueimpl.Node, bool) {
 		ch, size, ok := p.Peek()
 		if !ok || !accept(p, ch) {
 			p.Expect(p.Pos, desc)
@@ -638,7 +637,7 @@ func (b *Builder) scanRepeat(n *ir.Scan) state.Matcher {
 	if scan != 0 && max < 0 {
 		return b.scanSite(accept, desc, min, scan)
 	}
-	return func(p *state.Parser) (*value.Node, bool) {
+	return func(p *state.Parser) (*valueimpl.Node, bool) {
 		count := 0
 		for max < 0 || count < max {
 			ch, size, ok := p.Peek()
@@ -657,7 +656,7 @@ func (b *Builder) scanRepeat(n *ir.Scan) state.Matcher {
 // ScanHotSpan-th character looks for the record of its start, if the site is hot, and otherwise
 // reports itself to the cold state of the site.
 func (b *Builder) scanSite(accept func(*state.Parser, rune) bool, desc state.ExpID, min int, site int) state.Matcher {
-	return func(p *state.Parser) (*value.Node, bool) {
+	return func(p *state.Parser) (*valueimpl.Node, bool) {
 		start, span := p.Pos, p.Tuning().ScanHotSpan()
 		count := 0
 		for count < span {
@@ -695,8 +694,8 @@ func (b *Builder) scanSite(accept func(*state.Parser, rune) bool, desc state.Exp
 
 // scanSiteList is Repeat for the scan site scan whose walks build a list of the elements (see
 // scanSite). The element is a single character, matched by m, so it captures nothing and cuts nothing.
-func (b *Builder) scanSiteList(m state.Matcher, elemValue func(*state.Parser, *value.Node, int) *value.Node, rs *state.RunSite, min int, build bool, site int) state.Matcher {
-	return func(p *state.Parser) (*value.Node, bool) {
+func (b *Builder) scanSiteList(m state.Matcher, elemValue func(*state.Parser, *valueimpl.Node, int) *valueimpl.Node, rs *state.RunSite, min int, build bool, site int) state.Matcher {
+	return func(p *state.Parser) (*valueimpl.Node, bool) {
 		if rs != nil && p.Runs != nil && p.Silent == 0 {
 			return p.ResumeRepeat(rs)
 		}
@@ -760,7 +759,7 @@ func (b *Builder) scanSiteList(m state.Matcher, elemValue func(*state.Parser, *v
 // record the rest of them from each position and reuse the records (state/skip_runs.go).
 func (b *Builder) skipRepeat(min int, m state.Matcher, skip int) state.Matcher {
 	keyEnv := !b.prog.EnvFree(skip)
-	return func(p *state.Parser) (*value.Node, bool) {
+	return func(p *state.Parser) (*valueimpl.Node, bool) {
 		p.SkipBegin(skip, keyEnv)
 		count := 0
 		for {
@@ -792,9 +791,9 @@ func (b *Builder) skipRepeat(min int, m state.Matcher, skip int) state.Matcher {
 // record the rest of them from each position and reuse the records (state/skip_runs.go). The
 // iterations have a scope of their own where they capture; build says whether they have values,
 // which the walk gathers in a list.
-func (b *Builder) runRepeat(min int, m state.Matcher, elemValue func(*state.Parser, *value.Node, int) *value.Node, elemScope *program.Scope, ownScope, build bool, run int) state.Matcher {
+func (b *Builder) runRepeat(min int, m state.Matcher, elemValue func(*state.Parser, *valueimpl.Node, int) *valueimpl.Node, elemScope *program.Scope, ownScope, build bool, run int) state.Matcher {
 	keyEnv := !b.prog.EnvFree(run)
-	return func(p *state.Parser) (*value.Node, bool) {
+	return func(p *state.Parser) (*valueimpl.Node, bool) {
 		start := p.Pos
 		if build {
 			p.SkipBeginList(run, keyEnv)
@@ -868,7 +867,7 @@ func (b *Builder) repeat(n *ir.Repeat, m state.Matcher, elemScope *program.Scope
 	if scan != 0 && !stream && !ownScope && max < 0 && run == 0 {
 		return b.scanSiteList(m, elemValue, rs, min, build, scan)
 	}
-	return func(p *state.Parser) (*value.Node, bool) {
+	return func(p *state.Parser) (*valueimpl.Node, bool) {
 		if rs != nil && p.Runs != nil && p.Silent == 0 {
 			return p.ResumeRepeat(rs)
 		}
@@ -953,7 +952,7 @@ func (b *Builder) projectRepeat(rep *ir.Repeat, m state.Matcher, slot, n int) st
 	if rep.Resume != 0 {
 		rs = &state.RunSite{Id: rep.Resume, M: m, Build: true, Min: min, Max: max, Shiftable: rep.Shiftable, Projected: true, Frame: n, Field: slot}
 	}
-	return func(p *state.Parser) (*value.Node, bool) {
+	return func(p *state.Parser) (*valueimpl.Node, bool) {
 		if rs != nil && p.Runs != nil && p.Silent == 0 {
 			return p.ResumeRepeat(rs)
 		}
@@ -1002,7 +1001,7 @@ func (b *Builder) recover(body ir.Node, m, skip state.Matcher, build bool) state
 }
 
 func errorAttr(m state.Matcher, msg state.ExpID) state.Matcher {
-	return func(p *state.Parser) (*value.Node, bool) {
+	return func(p *state.Parser) (*valueimpl.Node, bool) {
 		v, ok, far, expected := state.Tracked(p, m)
 		if ok {
 			p.MergeExpected(far, expected)
@@ -1016,7 +1015,7 @@ func errorAttr(m state.Matcher, msg state.ExpID) state.Matcher {
 // diagnosticAttr names ordinary expectations of a failure at the expression boundary.
 // Explicit messages and the tracked failure position remain unchanged.
 func diagnosticAttr(m state.Matcher, name state.ExpID) state.Matcher {
-	return func(p *state.Parser) (*value.Node, bool) {
+	return func(p *state.Parser) (*valueimpl.Node, bool) {
 		v, ok, far, expected := state.Tracked(p, m)
 		if ok {
 			p.MergeExpected(far, expected)
@@ -1030,7 +1029,7 @@ func diagnosticAttr(m state.Matcher, name state.ExpID) state.Matcher {
 // recoverAttr records an error when the expression fails, skips the input matched by skip, and
 // returns an Error node. If skip fails or skips no characters, it fails without recovering.
 func recoverAttr(m, skip state.Matcher, build bool) state.Matcher {
-	return func(p *state.Parser) (*value.Node, bool) {
+	return func(p *state.Parser) (*valueimpl.Node, bool) {
 		m0 := p.Mark()
 		v, ok, far, expected := state.Tracked(p, m)
 		if ok {
@@ -1065,7 +1064,7 @@ func singleMatcher(s ir.Shape, m state.Matcher) state.Matcher {
 	if mode == check.SinglePass && !sh.Elems {
 		return m
 	}
-	return func(p *state.Parser) (*value.Node, bool) {
+	return func(p *state.Parser) (*valueimpl.Node, bool) {
 		start := p.Pos
 		v, ok := m(p)
 		if !ok {
@@ -1081,7 +1080,7 @@ func captureMatcher(s ir.Shape, m state.Matcher) state.Matcher {
 	if mode == check.SinglePass && !sh.Elems {
 		return m
 	}
-	return func(p *state.Parser) (*value.Node, bool) {
+	return func(p *state.Parser) (*valueimpl.Node, bool) {
 		start := p.Pos
 		v, ok := m(p)
 		if !ok {
@@ -1094,12 +1093,14 @@ func captureMatcher(s ir.Shape, m state.Matcher) state.Matcher {
 	}
 }
 
-func scopeValueOf(s ir.Shape) func(p *state.Parser, v *value.Node, start int) *value.Node {
+func scopeValueOf(s ir.Shape) func(p *state.Parser, v *valueimpl.Node, start int) *valueimpl.Node {
 	sh := shaper(s)
 	if s.Tuple {
-		return func(p *state.Parser, v *value.Node, start int) *value.Node { return state.ShapeTuple(p, sh, v, start) }
+		return func(p *state.Parser, v *valueimpl.Node, start int) *valueimpl.Node {
+			return state.ShapeTuple(p, sh, v, start)
+		}
 	}
-	return func(_ *state.Parser, v *value.Node, _ int) *value.Node {
+	return func(_ *state.Parser, v *valueimpl.Node, _ int) *valueimpl.Node {
 		if x, ok := sh.OneFlat(v); ok {
 			return x
 		}

@@ -30,7 +30,7 @@ func TestStreamIteratorParityDemandAndTermination(t *testing.T) {
 rule item = "あ" / "b"`)
 				o := ParseOptions{Backend: b, Unit: u}
 				var want []string
-				if err := p.ParseStreamWith("main", strings.NewReader("あbあ"), func(n *value.Node) error { want = append(want, dump(t, n, nil)); return nil }, o); err != nil {
+				if err := p.ParseStreamWith("main", strings.NewReader("あbあ"), func(n value.Node) error { want = append(want, dump(t, n, nil)); return nil }, o); err != nil {
 					t.Fatal(err)
 				}
 				r := &demandReader{reader: strings.NewReader("あbあ")}
@@ -48,7 +48,7 @@ rule item = "あ" / "b"`)
 					}
 				}
 				for range 2 {
-					if n, ok, err := it.Next(); n != nil || ok || err != nil {
+					if n, ok, err := it.Next(); n.IsValid() || ok || err != nil {
 						t.Fatalf("EOF: %v %v %v", n, ok, err)
 					}
 				}
@@ -70,7 +70,7 @@ func TestStreamIteratorNilEmptyCloseAndError(t *testing.T) {
 			t.Fatal(err)
 		}
 		// An element without a value is the unit tuple of its range.
-		if n, ok, err := it.Next(); n == nil || nodes.ShapeOf(n) != valueimpl.ShapeTuple || nodes.D(n).Len() != 0 || !ok || err != nil {
+		if n, ok, err := it.Next(); !n.IsValid() || nodes.ShapeOf(nodes.Stored(n)) != valueimpl.ShapeTuple || nodes.D(nodes.Stored(n)).Len() != 0 || !ok || err != nil {
 			t.Fatalf("unit element: %v %v %v", n, ok, err)
 		}
 		it.Close()
@@ -124,7 +124,7 @@ func TestStreamIteratorCloseBeforeFirstNext(t *testing.T) {
 					t.Fatalf("Close started parsing: reads=%d traces=%d", reader.calls, traces)
 				}
 				for range 2 {
-					if n, ok, err := it.Next(); n != nil || ok || err != runtime.ErrStreamClosed {
+					if n, ok, err := it.Next(); n.IsValid() || ok || err != runtime.ErrStreamClosed {
 						t.Fatalf("Next after Close: node=%v ok=%v err=%v", n, ok, err)
 					}
 				}
@@ -143,7 +143,7 @@ rule item = "ab" @error(message="record") #recover(skip=[^a]+)`)
 			t.Run(backend.String()+"/"+unit.String(), func(t *testing.T) {
 				options := ParseOptions{Backend: backend, Unit: unit}
 				var wantNodes []string
-				wantErr := p.ParseStreamWith("main", strings.NewReader(input), func(n *value.Node) error {
+				wantErr := p.ParseStreamWith("main", strings.NewReader(input), func(n value.Node) error {
 					wantNodes = append(wantNodes, dump(t, n, nil))
 					return nil
 				}, options)
@@ -160,7 +160,7 @@ rule item = "ab" @error(message="record") #recover(skip=[^a]+)`)
 				for {
 					n, ok, err := it.Next()
 					if !ok {
-						if n != nil {
+						if n.IsValid() {
 							t.Fatalf("terminal node: %v", n)
 						}
 						terminal = err
@@ -176,7 +176,7 @@ rule item = "ab" @error(message="record") #recover(skip=[^a]+)`)
 					t.Fatalf("iterator differs: nodes=%v want=%v, error=%v want=%v", gotNodes, wantNodes, terminal, wantErr)
 				}
 				for range 2 {
-					if n, ok, again := it.Next(); n != nil || ok {
+					if n, ok, again := it.Next(); n.IsValid() || ok {
 						t.Fatalf("repeated terminal: node=%v ok=%v err=%v", n, ok, again)
 					} else {
 						var repeated value.SyntaxErrors

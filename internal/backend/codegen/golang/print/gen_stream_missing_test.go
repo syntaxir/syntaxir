@@ -120,7 +120,7 @@ func generatedStreamInsertionMismatches(t *testing.T, goBin, lib string, cases [
 			u = g%[1]d.Bytes
 		}
 		opts = append(opts, g%[1]d.WithUnit(u), sxirruntime.WithMissingTokens(limit), sxirruntime.WithComputeReport(units))
-		return g%[1]d.ParseStream(r, func(n *g%[1]d.Node) error { return emit(n) }, opts...)
+		return g%[1]d.ParseStream(r, func(n g%[1]d.Node) error { return emit(n) }, opts...)
 	},
 `, i)
 		prog := mustCompile(t, src, check.Options{})
@@ -226,7 +226,7 @@ func main() {
 // generated test program does.
 func engineStreamInsertion(prog *engine.Program, v streamInsertionRun) string {
 	var res streamInsertionResult
-	emit := func(n *value.Node) error {
+	emit := func(n value.Node) error {
 		b, err := json.Marshal(n)
 		if err != nil {
 			panic(err)

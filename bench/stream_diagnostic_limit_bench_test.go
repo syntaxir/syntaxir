@@ -34,7 +34,7 @@ rule item = "ab" #recover(skip=[^a]+)`, "main")
 					b.ReportAllocs()
 					for b.Loop() {
 						elements := 0
-						err := p.ParseStream(strings.NewReader(input), func(*value.Node) error {
+						err := p.ParseStream(strings.NewReader(input), func(value.Node) error {
 							elements++
 							return nil
 						}, opts...)

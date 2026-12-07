@@ -93,7 +93,7 @@ func TestVMFamiliesPreparedOnFirstUse(t *testing.T) {
 		}
 
 		stream := mustCompile(t, codegentest.Records)
-		if err := stream.ParseStreamWith("main", strings.NewReader("#records\na=1\n"), func(*value.Node) error { return nil }, traced); err != nil && err != io.EOF {
+		if err := stream.ParseStreamWith("main", strings.NewReader("#records\na=1\n"), func(value.Node) error { return nil }, traced); err != nil && err != io.EOF {
 			t.Fatal(err)
 		}
 		if got := prepared(stream); got != [2]bool{false, true} {

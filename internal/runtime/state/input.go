@@ -15,6 +15,7 @@ import (
 	"syntaxir.dev/sxir/pkg/runtime/input"
 	"syntaxir.dev/sxir/pkg/runtime/instrument"
 	"syntaxir.dev/sxir/pkg/runtime/value"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // ParseOptions holds per-parse settings.
@@ -312,7 +313,7 @@ type scratch struct {
 	offs  []int32
 	bytes []byte
 	memo  MemoTable
-	kids  []*value.Node
+	kids  []*valueimpl.Node
 	cold  []runCold
 	// frames is the capture-frame stack, with no frame taken.
 	frames frameStack

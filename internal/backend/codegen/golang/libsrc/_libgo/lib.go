@@ -28,7 +28,7 @@ import (
 
 // isNode reports whether n is a node of the value model (a string node, a tuple or list node, or
 // an error value) rather than a struct, a box or a list or tuple value.
-func isNode(n *sxirvalue.Node) bool {
+func isNode(n *valueimpl.Node) bool {
 	if k := D(n).Kind; k != nil && k.Base >= 0 && k.Base <= valueimpl.BaseError {
 		return true
 	}
@@ -39,7 +39,7 @@ func isNode(n *sxirvalue.Node) bool {
 // nil, and n otherwise.
 //
 // UnboxNode is for generated parsers; not a stable API.
-func UnboxNode(n *sxirvalue.Node) any {
+func UnboxNode(n *valueimpl.Node) any {
 	if n == nil {
 		return nil
 	}
@@ -53,7 +53,7 @@ func UnboxNode(n *sxirvalue.Node) any {
 //
 // UnboxValue is for generated parsers; not a stable API.
 func UnboxValue(v any) any {
-	if n, ok := v.(*sxirvalue.Node); ok {
+	if n, ok := v.(*valueimpl.Node); ok {
 		return UnboxNode(n)
 	}
 	return v
@@ -61,7 +61,7 @@ func UnboxValue(v any) any {
 
 // nodeValue returns the Value of the node n: its text for a string node, and a tuple or list
 // value sharing its elements otherwise.
-func (p *Parser) nodeValue(n *sxirvalue.Node) any {
+func (p *Parser) nodeValue(n *valueimpl.Node) any {
 	switch {
 	case D(n).Terminal:
 		return D(n).Text
@@ -98,7 +98,7 @@ func NewNodeTypeKinds(typ string) *nodeTypeKinds {
 // convert returns the node of the named node type of ks that the value v converts to: a copy of
 // v with the same range and content, or v itself if it already has the type. It reports false if
 // v is not a string, tuple or list node.
-func (ks *nodeTypeKinds) convert(v any) (*sxirvalue.Node, bool) {
+func (ks *nodeTypeKinds) convert(v any) (*valueimpl.Node, bool) {
 	n, ok := nodeOf(v)
 	if !ok || !hasBase(n) {
 		return nil, false
@@ -108,14 +108,14 @@ func (ks *nodeTypeKinds) convert(v any) (*sxirvalue.Node, bool) {
 
 // hasBase reports whether n is a string, tuple or list node, of a named node type or not: a node
 // that a conversion converts. It is the operation node.hasBase.
-func hasBase(n *sxirvalue.Node) bool {
+func hasBase(n *valueimpl.Node) bool {
 	return D(n).Kind != nil && D(n).Kind.Base >= 0 && D(n).Kind.Base <= valueimpl.BaseList
 }
 
 // retype returns n, a string, tuple or list node, as a node of the named node type of ks: a copy of
 // n with the same range and content, or n itself if it already has the type. It is the operation
 // node.convert.
-func (ks *nodeTypeKinds) retype(n *sxirvalue.Node) *sxirvalue.Node {
+func (ks *nodeTypeKinds) retype(n *valueimpl.Node) *valueimpl.Node {
 	k := ks[D(n).Kind.Base]
 	if D(n).Kind == k {
 		return n
@@ -125,7 +125,7 @@ func (ks *nodeTypeKinds) retype(n *sxirvalue.Node) *sxirvalue.Node {
 	if D(n).Fresh {
 		// The rule that made n may still change it; the copy keeps what it holds now.
 		if elems, ok := D(n).Flat(); ok {
-			c.SetElems(append([]*sxirvalue.Node(nil), elems...))
+			c.SetElems(append([]*valueimpl.Node(nil), elems...))
 		}
 	}
 	c.Fields = append(valueimpl.Fields(nil), D(n).Fields...)
@@ -134,7 +134,7 @@ func (ks *nodeTypeKinds) retype(n *sxirvalue.Node) *sxirvalue.Node {
 
 // convertOwned gives n, a node that nothing else holds, the named node type of ks in place. It
 // reports false if n is not a string, tuple or list node.
-func (ks *nodeTypeKinds) convertOwned(n *sxirvalue.Node) bool {
+func (ks *nodeTypeKinds) convertOwned(n *valueimpl.Node) bool {
 	if n == nil || !hasBase(n) {
 		return false
 	}
@@ -146,7 +146,7 @@ func (ks *nodeTypeKinds) convertOwned(n *sxirvalue.Node) bool {
 // converted from: a copy with the kind of that node (n itself for other nodes).
 //
 // BaseNode is for generated parsers; not a stable API.
-func BaseNode(n *sxirvalue.Node) *sxirvalue.Node {
+func BaseNode(n *valueimpl.Node) *valueimpl.Node {
 	if !D(n).Kind.IsNodeType() {
 		return n
 	}
@@ -163,7 +163,7 @@ func (p *Parser) ActionNodeType(typ string) *nodeTypeKinds { return p.g.NodeType
 // RawField returns the value of the field or capture name, whether or not it is public.
 //
 // RawField is for generated parsers; not a stable API.
-func RawField(n *sxirvalue.Node, name string) any {
+func RawField(n *valueimpl.Node, name string) any {
 	if n == nil {
 		return nil
 	}
@@ -212,7 +212,7 @@ type Rule struct {
 	// FreshFrame makes the frame of an invocation one of its own although Scope is empty, rather than
 	// the shared EmptyFrame (the setting empty-scopes off at the rule).
 	FreshFrame bool
-	Body       func(p *Parser, min int) (*sxirvalue.Node, bool)
+	Body       func(p *Parser, min int) (*valueimpl.Node, bool)
 	// Action returns the value of the rule's action and the failure that ends its evaluation, nil if
 	// it does not fail.
 	Action func(c *ActCtx) (any, any)
@@ -799,33 +799,41 @@ func recoverParse[T any](v *T, err *error) {
 	}
 }
 
-// RunParse parses the whole input with rule r.
+// RunParse parses the whole input with rule r and returns the handle of its value.
 //
 // RunParse is for generated parsers; not a stable API.
-func RunParse(r *Rule, input string, opts []sxirruntime.ParseOption) (n *sxirvalue.Node, err error) {
+func RunParse(r *Rule, input string, opts []sxirruntime.ParseOption) (sxirvalue.Node, error) {
 	o, err := ResolveOptions(r.g, opts)
 	if err != nil {
-		return nil, err
+		return sxirvalue.Node{}, err
 	}
 	return RunParseResolved(r, input, o)
 }
 
+// RunParseResolved is RunParse with resolved options.
+//
 // RunParseResolved is for generated parsers; not a stable API.
-func RunParseResolved(r *Rule, input string, o parseOptions) (n *sxirvalue.Node, err error) {
+func RunParseResolved(r *Rule, input string, o parseOptions) (sxirvalue.Node, error) {
+	n, err := runParseResolved(r, input, o)
+	return sxirvalue.NodeOf(n), err
+}
+
+// runParseResolved parses the whole input with rule r and returns its stored value.
+func runParseResolved(r *Rule, input string, o parseOptions) (n *valueimpl.Node, err error) {
 	defer recoverParse(&n, &err)
 	return parseResolvedSpend(r, input, o)
 }
 
 // parseResolvedSpend lets a conversion boundary distinguish engine interruption
 // from an ordinary nil result without inspecting caller-owned error values.
-func parseResolvedSpend(r *Rule, input string, o parseOptions) (n *sxirvalue.Node, err error) {
+func parseResolvedSpend(r *Rule, input string, o parseOptions) (n *valueimpl.Node, err error) {
 	o = prepareText(o, input)
 	return parseSpend(r, input, nil, o)
 }
 
 // parseSpend parses with the prepared options o the input string, or the input of src if src is
 // not nil (a reader parse, whose window takes the place of the input read in place).
-func parseSpend(r *Rule, input string, src *ReaderSource, o parseOptions) (n *sxirvalue.Node, err error) {
+func parseSpend(r *Rule, input string, src *ReaderSource, o parseOptions) (n *valueimpl.Node, err error) {
 	var p *Parser
 	if scratchPools {
 		p, _ = ppool.Get().(*Parser)
@@ -1049,7 +1057,7 @@ type Parser struct {
 
 	MaxDepth int           // invocation-local maximum nesting
 	Depth    int           // nesting of recursive rule calls
-	created  []*sxirvalue. // struct nodes made by the action being evaluated (from ActCtx.Cbase)
+	created  []*valueimpl. // struct nodes made by the action being evaluated (from ActCtx.Cbase)
 			Node
 	Env      *Env
 	envDepth int // the depth of Env (grammar.envDepth)
@@ -1094,16 +1102,16 @@ type Parser struct {
 
 	// Result slabs, the stack that gathers repetition children, and the reused
 	// evaluation context.
-	nodeSlab  []sxirvalue.Node
-	ptrSlab   []*sxirvalue.Node
-	KidStack  []*sxirvalue.Node
+	nodeSlab  []valueimpl.Node
+	ptrSlab   []*valueimpl.Node
+	KidStack  []*valueimpl.Node
 	frameSlab []CaptureFrame // per-parse reference allocation only
 	// Capture slots are private scratch, separate from returned child lists.
 	captureScratch frameScratch
 	fieldSlab      []valueimpl.NodeField
 	lines          []int // positions where lines start (MakeError)
 	ac             ActCtx
-	saved          []*sxirvalue. // captures saved across a reset in longest
+	saved          []*valueimpl. // captures saved across a reset in longest
 			Node
 	// skipTables are the records of the walks of skip-run and run sites, indexed by 2*site, plus 1
 	// in a lookahead; skips[:skipN] are the walks in progress, the innermost last, and runCold the
@@ -1130,7 +1138,7 @@ type Parser struct {
 	// moved maps the empty nodes that the move of a value copied to their copies, and shifts the
 	// generations of the nodes it visited to how far they move (documentMove); moveBase and baseShift
 	// are the generation and the shift of the value being moved.
-	moved     map[*sxirvalue.Node]*sxirvalue.Node
+	moved     map[*valueimpl.Node]*valueimpl.Node
 	shifts    map[uint32]int
 	moveBase  uint32
 	baseShift int
@@ -1191,7 +1199,7 @@ type documentState struct {
 	runGen uint32
 	// kids is the stack of repetition values of the last Node parse, empty, kept for the next one, as
 	// a parse from scratch would grow it again.
-	kids []*sxirvalue.Node
+	kids []*valueimpl.Node
 }
 
 // documentStats counts the rule evaluations of a Document parse and its reuses: memo hits and the
@@ -1393,7 +1401,7 @@ func (s *memoSide) setKey(k []any) {
 }
 
 type memoEntry struct {
-	node *sxirvalue.Node
+	node *valueimpl.Node
 	next *memoEntry // next entry at the same position
 	memoSide
 	end int32
@@ -1657,7 +1665,7 @@ func (t *memoTable) alloc() *memoEntry {
 }
 
 // CaptureFrame is for generated parsers; not a stable API.
-type CaptureFrame struct{ Vals []*sxirvalue.Node }
+type CaptureFrame struct{ Vals []*valueimpl.Node }
 
 // EmptyFrame is for generated parsers; not a stable API.
 var EmptyFrame = &CaptureFrame{}
@@ -1669,17 +1677,17 @@ const (
 
 // NewNode returns a copy of v allocated from the node slab, charging a unit for a value that an action expression
 // or a Document makes. A slab stays alive while any of its nodes is referenced.
-func (p *Parser) NewNode(v Data) *sxirvalue.Node {
+func (p *Parser) NewNode(v Data) *valueimpl.Node {
 	return p.buildNode(v)
 }
 
 // buildNode is NewNode for a node that the parse builds, which charges nothing: the values that the
 // parse builds are not an item of the cost (spec/runtime/parsing.md#cost).
-func (p *Parser) buildNode(v Data) *sxirvalue.Node {
+func (p *Parser) buildNode(v Data) *valueimpl.Node {
 	// A node holds the positions of the text of the generation that built it (documentMove).
 	v.Mark = p.gen
 	if len(p.nodeSlab) == 0 {
-		p.nodeSlab = make([]sxirvalue.Node, nodeChunk)
+		p.nodeSlab = make([]valueimpl.Node, nodeChunk)
 		p.memUsed += nodeChunk * nodeBytes
 		if p.Stream != nil {
 			p.Stream.nodeChunks++
@@ -1693,22 +1701,22 @@ func (p *Parser) buildNode(v Data) *sxirvalue.Node {
 
 // buildNodeElems is buildNode for a tuple or list with the flat elements elems. It gives them to v
 // before v is copied into the node, so that building the node copies its data once.
-func (p *Parser) buildNodeElems(v Data, elems []*sxirvalue.Node) *sxirvalue.Node {
+func (p *Parser) buildNodeElems(v Data, elems []*valueimpl.Node) *valueimpl.Node {
 	v.InitElems(elems)
 	return p.buildNode(v)
 }
 
 // NewNodeElems is NewNode for a tuple or list with the flat elements elems, as buildNodeElems.
-func (p *Parser) NewNodeElems(v Data, elems []*sxirvalue.Node) *sxirvalue.Node {
+func (p *Parser) NewNodeElems(v Data, elems []*valueimpl.Node) *valueimpl.Node {
 	v.InitElems(elems)
 	return p.buildNode(v)
 }
 
 // NewNodeOrdinary is NewNode in an ordinary parse.
-func (p *Parser) NewNodeOrdinary(v Data) *sxirvalue.Node {
+func (p *Parser) NewNodeOrdinary(v Data) *valueimpl.Node {
 	v.Mark = p.gen
 	if len(p.nodeSlab) == 0 {
-		p.nodeSlab = make([]sxirvalue.Node, nodeChunk)
+		p.nodeSlab = make([]valueimpl.Node, nodeChunk)
 		p.memUsed += nodeChunk * nodeBytes
 		if p.Stream != nil {
 			p.Stream.nodeChunks++
@@ -1724,14 +1732,14 @@ func (p *Parser) NewNodeOrdinary(v Data) *sxirvalue.Node {
 // offsets of the match, allocated like buildNode(Data{Kind: valueimpl.MatchKind, ...}). It charges
 // nothing, as buildNode. The generated parser converts the offsets where it calls it, so that the
 // conversion, which calls out of line past the ASCII prefix, leaves the method small enough to inline.
-func (p *Parser) NewTerminal(start, end int32, text string) *sxirvalue.Node {
+func (p *Parser) NewTerminal(start, end int32, text string) *valueimpl.Node {
 	return p.NewTerminalOrdinary(start, end, text)
 }
 
 // NewTerminalOrdinary is NewTerminal in an ordinary parse.
-func (p *Parser) NewTerminalOrdinary(start, end int32, text string) *sxirvalue.Node {
+func (p *Parser) NewTerminalOrdinary(start, end int32, text string) *valueimpl.Node {
 	if len(p.nodeSlab) == 0 {
-		p.nodeSlab = make([]sxirvalue.Node, nodeChunk)
+		p.nodeSlab = make([]valueimpl.Node, nodeChunk)
 		p.memUsed += nodeChunk * nodeBytes
 		if p.Stream != nil {
 			p.Stream.nodeChunks++
@@ -1747,9 +1755,9 @@ func (p *Parser) NewTerminalOrdinary(start, end int32, text string) *sxirvalue.N
 // positions [start, end), as NewTerminal, allocated like buildNode(Data{Kind: kind, ...}). It charges
 // nothing, as buildNode. It repeats the body of NewBranchOrdinary rather than calling it, as the call
 // would take it over the inlining budget.
-func (p *Parser) NewBranch(kind *valueimpl.Kind, start, end int32, children []*sxirvalue.Node) *sxirvalue.Node {
+func (p *Parser) NewBranch(kind *valueimpl.Kind, start, end int32, children []*valueimpl.Node) *valueimpl.Node {
 	if len(p.nodeSlab) == 0 {
-		p.nodeSlab = make([]sxirvalue.Node, nodeChunk)
+		p.nodeSlab = make([]valueimpl.Node, nodeChunk)
 		p.memUsed += nodeChunk * nodeBytes
 		if p.Stream != nil {
 			p.Stream.nodeChunks++
@@ -1764,9 +1772,9 @@ func (p *Parser) NewBranch(kind *valueimpl.Kind, start, end int32, children []*s
 }
 
 // NewBranchOrdinary is NewBranch in an ordinary parse.
-func (p *Parser) NewBranchOrdinary(kind *valueimpl.Kind, start, end int32, children []*sxirvalue.Node) *sxirvalue.Node {
+func (p *Parser) NewBranchOrdinary(kind *valueimpl.Kind, start, end int32, children []*valueimpl.Node) *valueimpl.Node {
 	if len(p.nodeSlab) == 0 {
-		p.nodeSlab = make([]sxirvalue.Node, nodeChunk)
+		p.nodeSlab = make([]valueimpl.Node, nodeChunk)
 		p.memUsed += nodeChunk * nodeBytes
 		if p.Stream != nil {
 			p.Stream.nodeChunks++
@@ -1781,16 +1789,16 @@ func (p *Parser) NewBranchOrdinary(kind *valueimpl.Kind, start, end int32, child
 }
 
 // Nodes returns a child list of length and capacity n from the pointer slab.
-func (p *Parser) Nodes(n int) []*sxirvalue.Node {
+func (p *Parser) Nodes(n int) []*valueimpl.Node {
 	if n == 0 {
-		return []*sxirvalue.Node{}
+		return []*valueimpl.Node{}
 	}
 	if n > ptrChunk/4 {
 		p.memUsed += uint64(n) * ptrBytes
-		return make([]*sxirvalue.Node, n)
+		return make([]*valueimpl.Node, n)
 	}
 	if len(p.ptrSlab) < n {
-		p.ptrSlab = make([]*sxirvalue.Node, ptrChunk)
+		p.ptrSlab = make([]*valueimpl.Node, ptrChunk)
 		p.memUsed += ptrChunk * ptrBytes
 	}
 	s := p.ptrSlab[:n:n]
@@ -1817,7 +1825,7 @@ func (p *Parser) fields(n int) valueimpl.Fields {
 // Kids returns p.KidStack[base:] as a child list and pops it. It charges nothing: the values that the
 // parse gathers are not an item of the cost, and taking each off is constant work for the evaluation
 // that gathered it (spec/runtime/parsing.md#cost).
-func (p *Parser) Kids(base int) []*sxirvalue.Node {
+func (p *Parser) Kids(base int) []*valueimpl.Node {
 	ks := p.Nodes(len(p.KidStack) - base)
 	copy(ks, p.KidStack[base:])
 	clear(p.KidStack[base:])
@@ -1890,7 +1898,7 @@ func (p *Parser) slotFrame(n int) *CaptureFrame {
 type frameScratch struct {
 	frames []*[nodeChunk]CaptureFrame
 	// slots holds chunks of ptrChunk slots, or of the slots of one frame that needs more.
-	slots [][]*sxirvalue.Node
+	slots [][]*valueimpl.Node
 	top   FrameMark
 	// poison is the state of the build that poisons the frames given back (framePoison).
 	poison framePoisonState
@@ -1951,7 +1959,7 @@ func (a *frameScratch) alloc(n int) *CaptureFrame {
 
 // nextChunk takes n slots from the start of the next chunk, which it adds, or replaces when it has
 // fewer than n slots (the chunks above the top hold no live frame).
-func (a *frameScratch) nextChunk(n int) []*sxirvalue.Node {
+func (a *frameScratch) nextChunk(n int) []*valueimpl.Node {
 	if a.top.chunk < len(a.slots) && a.top.slot > 0 {
 		a.top.chunk++
 	}
@@ -1959,11 +1967,11 @@ func (a *frameScratch) nextChunk(n int) []*sxirvalue.Node {
 	size := max(ptrChunk, n)
 	switch {
 	case c == len(a.slots):
-		a.slots = append(a.slots, make([]*sxirvalue.Node, size))
+		a.slots = append(a.slots, make([]*valueimpl.Node, size))
 		a.slotWords += size
 	case len(a.slots[c]) < n:
 		a.slotWords += size - len(a.slots[c])
-		a.slots[c] = make([]*sxirvalue.Node, size)
+		a.slots[c] = make([]*valueimpl.Node, size)
 	}
 	a.top.slot = n
 	return a.slots[c][:n:n]
@@ -1994,7 +2002,7 @@ func (a *frameScratch) rewind(m FrameMark) {
 }
 
 // sliceBytes is the size of a slice header, an entry of the directory of slot chunks.
-const sliceBytes = uint64(unsafe.Sizeof([]*sxirvalue.Node(nil)))
+const sliceBytes = uint64(unsafe.Sizeof([]*valueimpl.Node(nil)))
 
 // reset empties the scratch for the next parse. It keeps the leading chunks of frames and of slots
 // that fit the budget b after their directories, decided before any clearing (keepBudget), and the
@@ -2033,7 +2041,7 @@ func (a *frameScratch) reset(b *keepBudget) {
 type undo struct {
 	f    *CaptureFrame
 	slot int
-	old  *sxirvalue.Node
+	old  *valueimpl.Node
 }
 
 // Env is for generated parsers; not a stable API. It is a persistent vector with one current
@@ -2206,7 +2214,7 @@ func (p *Parser) Mark() Mark {
 	return Mark{Pos: p.Pos, env: p.Env, Trail: len(p.Trail), recovered: len(p.Recovered), missing: p.MissingLen()}
 }
 
-func (p *Parser) SetCapture(slot int, v *sxirvalue.Node) {
+func (p *Parser) SetCapture(slot int, v *valueimpl.Node) {
 	p.liveFrame(p.Frame)
 	p.Trail = append(p.Trail, undo{f: p.Frame, slot: slot, old: p.Frame.Vals[slot]})
 	p.Frame.Vals[slot] = v
@@ -2729,7 +2737,7 @@ func (p *Parser) setTracking() {
 }
 
 // invoke evaluates the body of r and makes the rule's value.
-func (p *Parser) invoke(r *Rule, min int) (*sxirvalue.Node, bool) {
+func (p *Parser) invoke(r *Rule, min int) (*valueimpl.Node, bool) {
 	if p.Document != nil || p.Observation != nil {
 		p.evaluating()
 	}
@@ -2758,7 +2766,7 @@ func (p *Parser) invoke(r *Rule, min int) (*sxirvalue.Node, bool) {
 // InvokePlain is an unmemoized call of a rule without captures, which counts its unit as Call does:
 // invoke without the capture frame (the body never writes one, so the caller's stays current), with
 // the failure handling of call.
-func (p *Parser) InvokePlain(r *Rule, min int) (*sxirvalue.Node, bool) {
+func (p *Parser) InvokePlain(r *Rule, min int) (*valueimpl.Node, bool) {
 	p.callUnit(r.Rec)
 	if usedFeatures&featureObserve != 0 && p.Observation != nil {
 		return p.invokePlainObserved(r, min)
@@ -2767,7 +2775,7 @@ func (p *Parser) InvokePlain(r *Rule, min int) (*sxirvalue.Node, bool) {
 }
 
 // invokePlainBody is InvokePlain without observation.
-func (p *Parser) invokePlainBody(r *Rule, min int) (*sxirvalue.Node, bool) {
+func (p *Parser) invokePlainBody(r *Rule, min int) (*valueimpl.Node, bool) {
 	if p.Document != nil || p.Observation != nil {
 		p.evaluating()
 	}
@@ -2836,7 +2844,7 @@ func (p *Parser) Restore(pos, rec int) {
 
 // Finish makes the rule's value from the value of its body, except at the top call of the start rule
 // of a stream (streamTop).
-func (p *Parser) Finish(r *Rule, f *CaptureFrame, v *sxirvalue.Node, start int) *sxirvalue.Node {
+func (p *Parser) Finish(r *Rule, f *CaptureFrame, v *valueimpl.Node, start int) *valueimpl.Node {
 	if p.streamTop(r) {
 		return nil
 	}
@@ -2859,7 +2867,7 @@ func (p *Parser) streamTop(r *Rule) bool {
 }
 
 // convertResult converts v, the value of rule r, to the rule's named node type.
-func (p *Parser) convertResult(r *Rule, v *sxirvalue.Node) *sxirvalue.Node {
+func (p *Parser) convertResult(r *Rule, v *valueimpl.Node) *valueimpl.Node {
 	n, ok := r.nodeKinds.convert(UnboxNode(v))
 	if !ok {
 		panic(fatal{fmt.Errorf("cannot convert %s to %s in result of rule %s", typeName(UnboxNode(v)), r.NodeType, r.where())})
@@ -2867,7 +2875,7 @@ func (p *Parser) convertResult(r *Rule, v *sxirvalue.Node) *sxirvalue.Node {
 	return n
 }
 
-func (p *Parser) finishValue(r *Rule, f *CaptureFrame, v *sxirvalue.Node, start int) (*sxirvalue.Node, bool) {
+func (p *Parser) finishValue(r *Rule, f *CaptureFrame, v *valueimpl.Node, start int) (*valueimpl.Node, bool) {
 	if r.Novalue {
 		return nil, false
 	}
@@ -2905,7 +2913,7 @@ func (p *Parser) finishValue(r *Rule, f *CaptureFrame, v *sxirvalue.Node, start 
 // one that is itself captured, is first wrapped in a tuple node. It charges nothing: captures and the
 // nodes that the parse builds are not an item of the cost (spec/runtime/parsing.md#cost), and the
 // slots and names of a scope, and so the fields that it looks at, are a constant of the grammar.
-func (p *Parser) AttachCaptures(v *sxirvalue.Node, names []string, f *CaptureFrame, start, end int) *sxirvalue.Node {
+func (p *Parser) AttachCaptures(v *valueimpl.Node, names []string, f *CaptureFrame, start, end int) *valueimpl.Node {
 	p.liveFrame(f)
 	found := false
 	wrap := v == nil || !D(v).Fresh
@@ -2935,7 +2943,7 @@ func (p *Parser) AttachCaptures(v *sxirvalue.Node, names []string, f *CaptureFra
 	return v
 }
 
-func nodeOrNil(n *sxirvalue.Node) any {
+func nodeOrNil(n *valueimpl.Node) any {
 	if n == nil {
 		return nil
 	}
@@ -2978,7 +2986,7 @@ type Shaper struct {
 }
 
 // shapeTuple returns the tuple node of the result v of a match of [start, p.Pos).
-func (p *Parser) shapeTuple(s Shaper, v *sxirvalue.Node, start int) *sxirvalue.Node {
+func (p *Parser) shapeTuple(s Shaper, v *valueimpl.Node, start int) *valueimpl.Node {
 	if s.Elems {
 		if s.Shared && v != nil {
 			d := Data{Kind: valueimpl.SeqKind, Start: D(v).Start, End: D(v).End, Fresh: true}
@@ -2987,7 +2995,7 @@ func (p *Parser) shapeTuple(s Shaper, v *sxirvalue.Node, start int) *sxirvalue.N
 		}
 		return v
 	}
-	var kids []*sxirvalue.Node
+	var kids []*valueimpl.Node
 	if s.K == 1 {
 		kids = p.Nodes(1)
 		kids[0] = v
@@ -2998,7 +3006,7 @@ func (p *Parser) shapeTuple(s Shaper, v *sxirvalue.Node, start int) *sxirvalue.N
 // one returns the one element of the result v. It is not inlined, as a chunked list takes a call
 // to read; ShapeSingle and ScopeValue, which generated parsers call for every expression of their
 // kind, inline its test of a flat v (oneFlat) and call it only for a chunked list.
-func (s Shaper) one(v *sxirvalue.Node) *sxirvalue.Node {
+func (s Shaper) one(v *valueimpl.Node) *valueimpl.Node {
 	if s.Elems {
 		if v == nil || D(v).Len() == 0 {
 			return nil
@@ -3010,7 +3018,7 @@ func (s Shaper) one(v *sxirvalue.Node) *sxirvalue.Node {
 
 // oneFlat is one for a v that holds no chunked list: ok is false when v holds one, and one must
 // read it.
-func (s Shaper) oneFlat(v *sxirvalue.Node) (_ *sxirvalue.Node, ok bool) {
+func (s Shaper) oneFlat(v *valueimpl.Node) (_ *valueimpl.Node, ok bool) {
 	if !s.Elems || v == nil {
 		return v, true
 	}
@@ -3026,7 +3034,7 @@ func (s Shaper) oneFlat(v *sxirvalue.Node) (_ *sxirvalue.Node, ok bool) {
 
 // ShapeSingle returns the value of the result v where the expression takes one element; ok is
 // false when it has no value.
-func (p *Parser) ShapeSingle(s Shaper, v *sxirvalue.Node, start int) (*sxirvalue.Node, bool) {
+func (p *Parser) ShapeSingle(s Shaper, v *valueimpl.Node, start int) (*valueimpl.Node, bool) {
 	switch s.Mode {
 	case singlePass:
 		if x, ok := s.oneFlat(v); ok {
@@ -3041,7 +3049,7 @@ func (p *Parser) ShapeSingle(s Shaper, v *sxirvalue.Node, start int) (*sxirvalue
 
 // ShapeCapture is ShapeSingle for a capture or a recovered expression, whose value is the unit
 // node of the range matched when the expression has no value.
-func (p *Parser) ShapeCapture(s Shaper, v *sxirvalue.Node, start int) *sxirvalue.Node {
+func (p *Parser) ShapeCapture(s Shaper, v *valueimpl.Node, start int) *valueimpl.Node {
 	v, ok := p.ShapeSingle(s, v, start)
 	if !ok {
 		v = p.buildNode(Data{Kind: valueimpl.SeqKind, Start: p.At(start), End: p.At(p.Pos), Fresh: true})
@@ -3050,7 +3058,7 @@ func (p *Parser) ShapeCapture(s Shaper, v *sxirvalue.Node, start int) *sxirvalue
 }
 
 // ScopeValue returns the value of a scope whose body matched [start, p.Pos) with the result v.
-func (p *Parser) ScopeValue(s Shaper, v *sxirvalue.Node, start int) *sxirvalue.Node {
+func (p *Parser) ScopeValue(s Shaper, v *valueimpl.Node, start int) *valueimpl.Node {
 	if s.Tuple {
 		return p.shapeTuple(s, v, start)
 	}
@@ -3071,7 +3079,7 @@ func (p *Parser) LiteralText(start int, text string) string {
 	return text
 }
 
-func (p *Parser) MatchLiteral(rs []rune, text string, desc ExpID, build bool) (*sxirvalue.Node, bool) {
+func (p *Parser) MatchLiteral(rs []rune, text string, desc ExpID, build bool) (*valueimpl.Node, bool) {
 	if p.Stream != nil {
 		return p.streamMatchLiteral(rs, text, desc, build)
 	}
@@ -3095,7 +3103,7 @@ func (p *Parser) MatchLiteral(rs []rune, text string, desc ExpID, build bool) (*
 // the input folded the same way, so only ASCII letters ignore case. The node text is the consumed
 // input. MatchChar records the examined input and the work of each character, so the loop needs no
 // bookkeeping of its own.
-func (p *Parser) MatchLiteralFold(rs []rune, desc ExpID, build bool) (*sxirvalue.Node, bool) {
+func (p *Parser) MatchLiteralFold(rs []rune, desc ExpID, build bool) (*valueimpl.Node, bool) {
 	start := p.Pos
 	for _, want := range rs {
 		size, ok := p.MatchChar(want, true)
@@ -3112,7 +3120,7 @@ func (p *Parser) MatchLiteralFold(rs []rune, desc ExpID, build bool) (*sxirvalue
 }
 
 // MatchLiteralFoldOrdinary is MatchLiteralFold in an ordinary parse.
-func (p *Parser) MatchLiteralFoldOrdinary(rs []rune, desc ExpID, build bool) (*sxirvalue.Node, bool) {
+func (p *Parser) MatchLiteralFoldOrdinary(rs []rune, desc ExpID, build bool) (*valueimpl.Node, bool) {
 	start := p.Pos
 	for _, want := range rs {
 		size, ok := p.matchCharOrdinary(want, true)
@@ -3138,7 +3146,7 @@ func foldASCIIRune(r rune) rune {
 
 // matchReplacementLiteral is the cold path for raw-byte mismatches. An
 // invalid input byte and valid U+FFFD decode alike, but occupy different sizes.
-func (p *Parser) matchReplacementLiteral(rs []rune, text string, desc ExpID, build bool) (*sxirvalue.Node, bool) {
+func (p *Parser) matchReplacementLiteral(rs []rune, text string, desc ExpID, build bool) (*valueimpl.Node, bool) {
 	start := p.Pos
 	if !p.literalHasReplacement(rs) {
 		p.Expect(start, desc)
@@ -3160,7 +3168,7 @@ func (p *Parser) matchReplacementLiteral(rs []rune, text string, desc ExpID, bui
 }
 
 // MatchLiteralOrdinary is MatchLiteral in an ordinary parse.
-func (p *Parser) MatchLiteralOrdinary(rs []rune, text string, desc ExpID, build bool) (*sxirvalue.Node, bool) {
+func (p *Parser) MatchLiteralOrdinary(rs []rune, text string, desc ExpID, build bool) (*valueimpl.Node, bool) {
 	if p.Stream != nil {
 		return p.streamMatchLiteral(rs, text, desc, build)
 	}
@@ -3176,7 +3184,7 @@ func (p *Parser) MatchLiteralOrdinary(rs []rune, text string, desc ExpID, build 
 }
 
 // MatchAnyOrdinary is MatchAny in an ordinary parse.
-func (p *Parser) MatchAnyOrdinary(build bool) (*sxirvalue.Node, bool) {
+func (p *Parser) MatchAnyOrdinary(build bool) (*valueimpl.Node, bool) {
 	_, size, ok := p.PeekOrdinary()
 	if !ok {
 		p.Expect(p.Pos, IdAny)
@@ -3185,7 +3193,7 @@ func (p *Parser) MatchAnyOrdinary(build bool) (*sxirvalue.Node, bool) {
 	return p.Single(size, build)
 }
 
-func (p *Parser) MatchAny(build bool) (*sxirvalue.Node, bool) {
+func (p *Parser) MatchAny(build bool) (*valueimpl.Node, bool) {
 	_, size, ok := p.Peek()
 	if !ok {
 		p.Expect(p.Pos, IdAny)
@@ -3195,7 +3203,7 @@ func (p *Parser) MatchAny(build bool) (*sxirvalue.Node, bool) {
 }
 
 // Single consumes one character of size units.
-func (p *Parser) Single(size int, build bool) (*sxirvalue.Node, bool) {
+func (p *Parser) Single(size int, build bool) (*valueimpl.Node, bool) {
 	start := p.Pos
 	p.Pos += size
 	if !build {
@@ -3204,7 +3212,7 @@ func (p *Parser) Single(size int, build bool) (*sxirvalue.Node, bool) {
 	return p.buildNode(Data{Kind: valueimpl.MatchKind, Start: p.At(start), End: p.At(p.Pos), Text: p.Text(start, p.Pos), Terminal: true, Fresh: true}), true
 }
 
-func (p *Parser) Anchor(ok bool, desc ExpID) (*sxirvalue.Node, bool) {
+func (p *Parser) Anchor(ok bool, desc ExpID) (*valueimpl.Node, bool) {
 	if ok {
 		return nil, true
 	}
@@ -3293,11 +3301,11 @@ func (p *Parser) windowAtEnd() bool { return p.streamAtEnd() }
 
 // --- Attributes ---
 
-type matcher = func(p *Parser) (*sxirvalue.Node, bool)
+type matcher = func(p *Parser) (*valueimpl.Node, bool)
 
 // tracked runs m with a separate expectation record and returns its farthest position and
 // expectations (valid only until the next record; see unisolate).
-func (p *Parser) tracked(m matcher) (v *sxirvalue.Node, ok bool, far int, expected []ExpID) {
+func (p *Parser) tracked(m matcher) (v *valueimpl.Node, ok bool, far int, expected []ExpID) {
 	mark := p.Isolate(p.Pos)
 	v, ok = m(p)
 	far, expected = p.Unisolate(mark)
@@ -3306,7 +3314,7 @@ func (p *Parser) tracked(m matcher) (v *sxirvalue.Node, ok bool, far int, expect
 
 // ErrorAttr replaces the expectations of a failing m with the message msg (an ID with MsgBit),
 // reported at the farthest position m reached.
-func (p *Parser) ErrorAttr(m matcher, msg ExpID) (*sxirvalue.Node, bool) {
+func (p *Parser) ErrorAttr(m matcher, msg ExpID) (*valueimpl.Node, bool) {
 	v, ok, far, expected := p.tracked(m)
 	if ok {
 		p.MergeExpected(far, expected)
@@ -3316,7 +3324,7 @@ func (p *Parser) ErrorAttr(m matcher, msg ExpID) (*sxirvalue.Node, bool) {
 	return nil, false
 }
 
-func (p *Parser) DiagnosticAttr(m matcher, name ExpID) (*sxirvalue.Node, bool) {
+func (p *Parser) DiagnosticAttr(m matcher, name ExpID) (*valueimpl.Node, bool) {
 	v, ok, far, expected := p.tracked(m)
 	if ok {
 		p.MergeExpected(far, expected)
@@ -3340,7 +3348,7 @@ func RenamedExpected(p *Parser, expected []ExpID, name ExpID) []ExpID {
 
 // RecoverAttr records the error of a failing m, skips what skip matches and returns an Error
 // node. It fails without recovering when skip fails or skips nothing.
-func (p *Parser) RecoverAttr(m, skip matcher, build bool) (*sxirvalue.Node, bool) {
+func (p *Parser) RecoverAttr(m, skip matcher, build bool) (*valueimpl.Node, bool) {
 	p.use(featureRecovery)
 	m0 := p.Mark()
 	v, ok, far, expected := p.tracked(m)
@@ -3369,7 +3377,7 @@ func (p *Parser) RecoverAttr(m, skip matcher, build bool) (*sxirvalue.Node, bool
 // NewNode.
 //
 // NewErrorNode is for generated parsers; not a stable API.
-func (p *Parser) NewErrorNode(start int, e *sxirvalue.SyntaxError) *sxirvalue.Node {
+func (p *Parser) NewErrorNode(start int, e *sxirvalue.SyntaxError) *valueimpl.Node {
 	return p.NewNode(Data{Kind: valueimpl.ErrorKind, Start: p.At(start), End: p.At(p.Pos), Fields: valueimpl.Fields{{Name: "message", Value: e.Error()}}, Fresh: true, Terminal: true})
 }
 
@@ -3424,7 +3432,7 @@ func (c *ActCtx) rng() (int, int) {
 	return c.start, c.end
 }
 
-func (c *ActCtx) result(action func(*ActCtx) (any, any), where string) (n *sxirvalue.Node) {
+func (c *ActCtx) result(action func(*ActCtx) (any, any), where string) (n *valueimpl.Node) {
 	defer c.P.dropCreated(c.cbase)
 	v, f := action(c)
 	if f != nil {
@@ -3433,7 +3441,7 @@ func (c *ActCtx) result(action func(*ActCtx) (any, any), where string) (n *sxirv
 	if v == nil {
 		return nil
 	}
-	n, ok := v.(*sxirvalue.Node)
+	n, ok := v.(*valueimpl.Node)
 	if !ok {
 		// A value other than a node travels boxed, with the range of the action's input.
 		s, e := c.rng()
@@ -3472,7 +3480,7 @@ func typeName(v any) string {
 	switch v := v.(type) {
 	case nil:
 		return "nil"
-	case *sxirvalue.Node:
+	case *valueimpl.Node:
 		if v == nil {
 			return "nil"
 		}
@@ -3497,7 +3505,7 @@ func typeName(v any) string {
 // n fields: the operation action.struct of an action expression that makes a struct.
 //
 // ActionStruct is for generated parsers; not a stable API.
-func (c *ActCtx) ActionStruct(typ string, n int) *sxirvalue.Node {
+func (c *ActCtx) ActionStruct(typ string, n int) *valueimpl.Node {
 	k := c.P.g.TypeKinds[typ]
 	if k == nil {
 		k = KindOf(typ, "")
@@ -3509,11 +3517,11 @@ func (c *ActCtx) ActionStruct(typ string, n int) *sxirvalue.Node {
 // action.setField.
 //
 // ActionSetField is for generated parsers; not a stable API.
-func (c *ActCtx) ActionSetField(n *sxirvalue.Node, name string, v any) {
+func (c *ActCtx) ActionSetField(n *valueimpl.Node, name string, v any) {
 	c.P.setValueField(&D(n).Fields, name, v)
 }
 
-func (c *ActCtx) NewList(items []*sxirvalue.Node) *sxirvalue.Node {
+func (c *ActCtx) NewList(items []*valueimpl.Node) *valueimpl.Node {
 	kids := c.P.Nodes(len(items))
 	copySpend(c.P, kids, items)
 	return c.listNode(kids)
@@ -3521,7 +3529,7 @@ func (c *ActCtx) NewList(items []*sxirvalue.Node) *sxirvalue.Node {
 
 // listNode returns a list value with the child list kids (which it takes over). Its range, which
 // the value model does not show, covers the elements that are nodes.
-func (c *ActCtx) listNode(kids []*sxirvalue.Node) *sxirvalue.Node {
+func (c *ActCtx) listNode(kids []*valueimpl.Node) *valueimpl.Node {
 	return c.P.ActionHull(c, false, kids)
 }
 
@@ -3544,7 +3552,7 @@ func (o TOperand) value() any {
 
 // memberZero is the operation node.zero: the zero value of the declared type of the field name of the
 // struct n, and false if its type declares no such field.
-func (p *Parser) memberZero(c *ActCtx, n *sxirvalue.Node, name string) (any, bool) {
+func (p *Parser) memberZero(c *ActCtx, n *valueimpl.Node, name string) (any, bool) {
 	zero, ok := p.g.StructFields[n.Type()].zeros[name]
 	if !ok {
 		return nil, false
@@ -3629,7 +3637,7 @@ type OperatorsRuleOp struct {
 type operatorsRuleAttempt struct {
 	op         *OperatorsRuleOp
 	frame      *CaptureFrame
-	v          *sxirvalue.Node
+	v          *valueimpl.Node
 	start, end int
 	env        *Env
 	cut        bool
@@ -3684,14 +3692,14 @@ func (p *Parser) backtrackCarry(pos int) {
 	}
 }
 
-func (p *Parser) lineResult(r *Rule, l *OperatorsRuleLine, f *CaptureFrame, v *sxirvalue.Node, start int) *sxirvalue.Node {
+func (p *Parser) lineResult(r *Rule, l *OperatorsRuleLine, f *CaptureFrame, v *valueimpl.Node, start int) *valueimpl.Node {
 	if r.Novalue {
 		return nil
 	}
 	return p.lineValue(r, l, f, v, start)
 }
 
-func (p *Parser) lineValue(r *Rule, l *OperatorsRuleLine, f *CaptureFrame, v *sxirvalue.Node, start int) *sxirvalue.Node {
+func (p *Parser) lineValue(r *Rule, l *OperatorsRuleLine, f *CaptureFrame, v *valueimpl.Node, start int) *valueimpl.Node {
 	if l.Action != nil {
 		c := p.useCtx(ActCtx{P: p, f: f, start: start, end: p.Pos, cbase: len(p.created)})
 		return c.result(l.Action, r.where())
@@ -3711,7 +3719,7 @@ func (p *Parser) lineValue(r *Rule, l *OperatorsRuleLine, f *CaptureFrame, v *sx
 
 // convertOperator converts v, the value of an operator of rule r, to the named node type of the
 // rule's operators.
-func (p *Parser) convertOperator(r *Rule, v *sxirvalue.Node) *sxirvalue.Node {
+func (p *Parser) convertOperator(r *Rule, v *valueimpl.Node) *valueimpl.Node {
 	n, ok := r.opKinds.convert(UnboxNode(v))
 	if !ok {
 		panic(fatal{fmt.Errorf("cannot convert %s to %s in result of rule %s", typeName(UnboxNode(v)), r.OpNodeType, r.where())})
@@ -3719,7 +3727,7 @@ func (p *Parser) convertOperator(r *Rule, v *sxirvalue.Node) *sxirvalue.Node {
 	return n
 }
 
-func (p *Parser) operatorsRuleBuild(r *Rule, a *operatorsRuleAttempt, lhs, rhs *sxirvalue.Node) *sxirvalue.Node {
+func (p *Parser) operatorsRuleBuild(r *Rule, a *operatorsRuleAttempt, lhs, rhs *valueimpl.Node) *valueimpl.Node {
 	p.use(featureOperators)
 	if r.Novalue {
 		return nil
@@ -3735,7 +3743,7 @@ func (p *Parser) operatorsRuleBuild(r *Rule, a *operatorsRuleAttempt, lhs, rhs *
 	l := a.op.Line
 	// The operator's value is its one element, or the node of its tuple, which has the line's
 	// captures. A span-valued line's operator is the match node of its range.
-	var opv *sxirvalue.Node
+	var opv *valueimpl.Node
 	ok := true
 	if l.Span {
 		// Where the action does not read the operator's value, nothing reads the node, and it is
@@ -3766,7 +3774,7 @@ func (p *Parser) operatorsRuleBuild(r *Rule, a *operatorsRuleAttempt, lhs, rhs *
 	}
 	// Without an action, the application is the node of the tuple (lhs, op, rhs) of the line's
 	// kind, with those captures.
-	var kids []*sxirvalue.Node
+	var kids []*valueimpl.Node
 	var fields valueimpl.Fields
 	switch a.op.Kind {
 	case "prefix":

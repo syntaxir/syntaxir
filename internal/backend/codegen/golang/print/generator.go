@@ -344,21 +344,21 @@ func printTables(p *Parser, params Params, t *execdata.Tables, h Hooks) (files [
 	if !opts.TypedOnly && !opts.RecognizeOnly {
 		fmt.Fprintf(&out, "// Parse parses the whole input with the rule %s. Options select position units, depth, cancellation and compute limits.\n", start.Name)
 		out.WriteString("// If the parse recovered from errors with #recover, it returns the node together with SyntaxErrors.\n")
-		fmt.Fprintf(&out, "func Parse(input string, opts ...ParseOption) (*Node, error) { return RunParse(rules[%d], input, opts) }\n\n", start.ID)
+		fmt.Fprintf(&out, "func Parse(input string, opts ...ParseOption) (Node, error) { return RunParse(rules[%d], input, opts) }\n\n", start.ID)
 		out.WriteString(readerDoc("ParseReader", "Parse"))
-		fmt.Fprintf(&out, "func ParseReader(r io.Reader, opts ...ParseOption) (*Node, error) {\n\treturn RunParseSource(rules[%d], ReaderInput(r), opts)\n}\n\n", start.ID)
+		fmt.Fprintf(&out, "func ParseReader(r io.Reader, opts ...ParseOption) (Node, error) {\n\treturn RunParseSource(rules[%d], ReaderInput(r), opts)\n}\n\n", start.ID)
 		out.WriteString(readerAtDoc("ParseReaderAt", "Parse"))
-		fmt.Fprintf(&out, "func ParseReaderAt(r io.ReaderAt, size int64, opts ...ParseOption) (*Node, error) {\n\treturn RunParseSource(rules[%d], ReaderAtInput(r, size), opts)\n}\n\n", start.ID)
+		fmt.Fprintf(&out, "func ParseReaderAt(r io.ReaderAt, size int64, opts ...ParseOption) (Node, error) {\n\treturn RunParseSource(rules[%d], ReaderAtInput(r, size), opts)\n}\n\n", start.ID)
 	}
 	if opts.Stream {
 		fmt.Fprintf(&out, "// ParseStream parses the input read from r with the rule %s, passing each committed element of\n", start.Name)
 		out.WriteString("// its #stream repetition to emit (nil if the element has no value) without retaining it. Committed\n// elements are final even if the parse fails later. A non-EOF error from r or an error returned by\n// emit ends the parse and is returned unchanged. A nil emit collects the repetition instead.\n")
-		out.WriteString("func ParseStream(r io.Reader, emit func(*Node) error, opts ...ParseOption) error {\n\treturn RunParseStream(streamRule, r, emit, opts)\n}\n\n")
+		out.WriteString("func ParseStream(r io.Reader, emit func(Node) error, opts ...ParseOption) error {\n\treturn RunParseStream(streamRule, r, emit, opts)\n}\n\n")
 		out.WriteString(`// Iterate returns an iterator over the elements that ParseStream would pass to emit, parsing only as
 // far as each call to Next needs. Options are validated before it returns; r is first read by Next.
 // The parser's lookahead and buffering may read ahead of the returned elements.
 func Iterate(r io.Reader, opts ...ParseOption) (*StreamIterator, error) {
-	return IterateNodes(sxirGrammar, opts, func(emit func(*Node) error) error { return RunParseStream(streamRule, r, emit, opts) })
+	return IterateNodes(sxirGrammar, opts, func(emit func(Node) error) error { return RunParseStream(streamRule, r, emit, opts) })
 }
 
 `)
@@ -388,14 +388,14 @@ func Iterate(r io.Reader, opts ...ParseOption) (*StreamIterator, error) {
 	if !opts.TypedOnly && !opts.RecognizeOnly {
 		out.WriteString(`// ParseRule parses the whole input with the start rule name, a rule marked @start; an empty
 // name selects the grammar's default start rule.
-func ParseRule(name, input string, opts ...ParseOption) (*Node, error) {
+func ParseRule(name, input string, opts ...ParseOption) (Node, error) {
 	o, err := ResolveOptions(sxirGrammar, opts)
 	if err != nil {
-		return nil, err
+		return Node{}, err
 	}
 	r, err := sxirGrammar.StartRule(name)
 	if err != nil {
-		return nil, err
+		return Node{}, err
 	}
 	return RunParseResolved(r, input, o)
 }
@@ -1410,7 +1410,7 @@ func (g *Generator) pick(untyped, typed string) string {
 }
 
 func (g *Generator) recv() string    { return g.pick("Parser", "TParser") }
-func (g *Generator) valType() string { return g.pick("*Node", "any") }
+func (g *Generator) valType() string { return g.pick("*StoredNode", "any") }
 func (g *Generator) ctxType() string { return g.pick("ActCtx", "TActCtx") }
 
 func (g *Generator) frameVar() string { return g.pick("EmptyFrame", "EmptyTFrame") }
@@ -1903,7 +1903,7 @@ func (d *Document) Unit() PositionUnit { return d.doc.Unit() }
 func (d *Document) Edit(start, end int, text string) error { return d.doc.Edit(start, end, text) }
 
 // Parse parses the current text. opts apply once over the construction defaults.
-func (d *Document) Parse(opts ...ParseOption) (*Node, error) { return d.doc.Parse(opts...) }
+func (d *Document) Parse(opts ...ParseOption) (Node, error) { return d.doc.Parse(opts...) }
 
 // Stats returns the evaluation and reuse counts of the last Parse.
 func (d *Document) Stats() ParseStats { return d.doc.Stats() }

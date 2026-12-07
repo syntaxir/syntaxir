@@ -96,9 +96,9 @@ func requireNoUnits(t *testing.T,p *sxirrt.Parser,what string,f func()){
  t.Helper()
  if err:=graphFatal(f);err!=nil || p.Units!=0{t.Fatal(what,"counted",p.Units,err)}
 }
-func dataNode(d sxirrt.Data)*Node{n:=new(Node);*sxirrt.D(n)=d;return n}
-func graphKids()([]*Node,[]any){
- nodes:=make([]*Node,300);values:=make([]any,300);cells:=&sxirrt.TParser{}
+func dataNode(d sxirrt.Data)*sxirrt.StoredNode{n:=new(sxirrt.StoredNode);*sxirrt.D(n)=d;return n}
+func graphKids()([]*sxirrt.StoredNode,[]any){
+ nodes:=make([]*sxirrt.StoredNode,300);values:=make([]any,300);cells:=&sxirrt.TParser{}
  for i:=range nodes{nodes[i]=dataNode(sxirrt.Data{Start:int32(i+3),End:int32(i+4),Text:"a"});values[i]=cells.X_newMatchAt(i+3,i+4,"a",false)}
  return nodes,values
 }
@@ -133,19 +133,19 @@ func TestGraphListsAndOwnership(t *testing.T){
   // The list primitives under them count nothing themselves, and copy their source.
   for _,spanOnly:=range []bool{false,true}{
    p:=graphParser(1);tp:=&sxirrt.TParser{Parser:p}
-   if typed{var n *sxirrt.TSeq;requireNoUnits(t,p,"typed list",func(){c:=&sxirrt.TActCtx{P:tp};if spanOnly{n=c.X_listNode(slices.Clone(values)).(*sxirrt.TSeq)}else{n=c.NewList(values).(*sxirrt.TSeq)}});if n.Start!=3 || n.End!=303 || len(n.Kids)!=300{t.Fatal("typed list spans")};n.Kids[0]=nil;if values[0]==nil{t.Fatal("typed list aliases source")}}else{var n *Node;requireNoUnits(t,p,"Node list",func(){c:=&sxirrt.ActCtx{P:p};if spanOnly{n=c.X_listNode(slices.Clone(nodes))}else{n=c.NewList(nodes)}});if sxirrt.D(n).Start!=3 || sxirrt.D(n).End!=303 || len(sxirrt.D(n).MaterializeElems())!=300{t.Fatal("Node list spans")};sxirrt.D(n).SetElem(0,nil);if nodes[0]==nil{t.Fatal("Node list aliases source")}}
+   if typed{var n *sxirrt.TSeq;requireNoUnits(t,p,"typed list",func(){c:=&sxirrt.TActCtx{P:tp};if spanOnly{n=c.X_listNode(slices.Clone(values)).(*sxirrt.TSeq)}else{n=c.NewList(values).(*sxirrt.TSeq)}});if n.Start!=3 || n.End!=303 || len(n.Kids)!=300{t.Fatal("typed list spans")};n.Kids[0]=nil;if values[0]==nil{t.Fatal("typed list aliases source")}}else{var n *sxirrt.StoredNode;requireNoUnits(t,p,"Node list",func(){c:=&sxirrt.ActCtx{P:p};if spanOnly{n=c.X_listNode(slices.Clone(nodes))}else{n=c.NewList(nodes)}});if sxirrt.D(n).Start!=3 || sxirrt.D(n).End!=303 || len(sxirrt.D(n).MaterializeElems())!=300{t.Fatal("Node list spans")};sxirrt.D(n).SetElem(0,nil);if nodes[0]==nil{t.Fatal("Node list aliases source")}}
   }
   // Taking the gathered values off counts nothing (values the parse builds rather than an action),
   // so it runs to the end under a limit of one unit.
   p:=graphParser(1);tp:=&sxirrt.TParser{Parser:p}
-  if typed{tp.KidStack=append([]any(nil),values...);got:=tp.Kids(0);if len(got)!=300{t.Fatal("typed kids")};got[0]=nil;if values[0]==nil{t.Fatal("typed children alias")}}else{p.KidStack=append([]*Node(nil),nodes...);got:=p.Kids(0);if len(got)!=300{t.Fatal("Node kids")};got[0]=nil;if nodes[0]==nil{t.Fatal("Node children alias")}}
+  if typed{tp.KidStack=append([]any(nil),values...);got:=tp.Kids(0);if len(got)!=300{t.Fatal("typed kids")};got[0]=nil;if values[0]==nil{t.Fatal("typed children alias")}}else{p.KidStack=append([]*sxirrt.StoredNode(nil),nodes...);got:=p.Kids(0);if len(got)!=300{t.Fatal("Node kids")};got[0]=nil;if nodes[0]==nil{t.Fatal("Node children alias")}}
   if p.Units!=0{t.Fatal("taking values off counted",p.Units)}
  }
 }
 func TestGraphCaptureUndoAndCleanup(t *testing.T){
  for _,typed:=range []bool{false,true}{
   p:=graphParser(1);tp:=&sxirrt.TParser{Parser:p}
-  n:=dataNode(sxirrt.Data{Text:"old"});changed:=dataNode(sxirrt.Data{Text:"new"});f:=&sxirrt.CaptureFrame{Vals:make([]*Node,300)};tf:=&sxirrt.TCaptureFrame{Vals:make([]any,300)}
+  n:=dataNode(sxirrt.Data{Text:"old"});changed:=dataNode(sxirrt.Data{Text:"new"});f:=&sxirrt.CaptureFrame{Vals:make([]*sxirrt.StoredNode,300)};tf:=&sxirrt.TCaptureFrame{Vals:make([]any,300)}
   for i:=0;i<300;i++{f.Vals[i]=changed;tf.Vals[i]=changed;p.Trail=append(p.Trail,sxirrt.X_undo{X_f:f,X_slot:i,X_old:n});tp.Trail=append(tp.Trail,sxirrt.X_tundo{X_f:tf,X_slot:i,X_old:n})}
   // Undoing the capture writes and releasing the storage count nothing (captures and the storage of
   // a parse are no event), so a reset undoes all 300 under a limit of one unit.
@@ -225,7 +225,7 @@ func TestGraphOperatorsRuleSnapshots(t *testing.T){
    op:=&sxirrt.TOperatorsRuleOp{Kind:"prefix",Line:&sxirrt.TOperatorsRuleLine{Scope:names,M:func(p *sxirrt.TParser)(any,bool){for i,v:=range values{p.Frame.Vals[i]=v};p.Pos=1;return values[0],true}}}
    bestTyped=tp.X_longest([]*sxirrt.TOperatorsRuleOp{op})
   }else{
-   op:=&sxirrt.OperatorsRuleOp{Kind:"prefix",Line:&sxirrt.OperatorsRuleLine{Scope:names,M:func(p *sxirrt.Parser)(*Node,bool){for i,v:=range nodes{p.Frame.Vals[i]=v};p.Pos=1;return nodes[0],true}}}
+   op:=&sxirrt.OperatorsRuleOp{Kind:"prefix",Line:&sxirrt.OperatorsRuleLine{Scope:names,M:func(p *sxirrt.Parser)(*sxirrt.StoredNode,bool){for i,v:=range nodes{p.Frame.Vals[i]=v};p.Pos=1;return nodes[0],true}}}
    bestNode=p.X_longest([]*sxirrt.OperatorsRuleOp{op})
   }})
   if err!=nil || p.Pos!=0 || p.Frame!=nil || tp.Frame!=nil{t.Fatal("OperatorsRule selection changed state",err)}

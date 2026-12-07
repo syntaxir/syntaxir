@@ -264,6 +264,7 @@ rule leaf Leaf = t:("é") #atomic => Leaf{Text: text($t)}`)
 const generatedGoConversionConsumer = `package PACKAGE
 
 import sxirrt "syntaxir.dev/sxir/pkg/runtime/libgo"
+import sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
 import("context";"errors";"math";"reflect";"strings";"testing";"codegentest/PACKAGE/types")
 // leastLimit returns the least compute limit under which parse does not stop with a compute limit.
 func leastLimit(t *testing.T,parse func(...ParseOption)error)uint64{
@@ -274,7 +275,8 @@ func leastLimit(t *testing.T,parse func(...ParseOption)error)uint64{
  return lo
 }
 func TestConversionVisits(t *testing.T){
- n,err:=Parse(strings.Repeat("é",100));if err!=nil{t.Fatal(err)}
+ h,err:=Parse(strings.Repeat("é",100));if err!=nil{t.Fatal(err)}
+ n,_:=sxirvalue.StoredOf(h)
  // Converting a result under a memory limit observes it and builds the same values.
  for _,c:=range []*sxirrt.BudgetControl{nil,sxirrt.X_newBudgetControl(Limits{Memory:math.MaxInt64})}{
   a:=astConv{control:c};v:=a.toTypeBranch(n)
@@ -287,7 +289,8 @@ func TestConversionVisits(t *testing.T){
  c,done:=sxirrt.X_conversionControl(ctx,nil)
  (&astConv{control:c}).toTypeBranch(n)
  done()
- n,err=Parse(strings.Repeat("é",200));if err!=nil{t.Fatal(err)}
+ h,err=Parse(strings.Repeat("é",200));if err!=nil{t.Fatal(err)}
+ n,_=sxirvalue.StoredOf(h)
  c,done=sxirrt.X_conversionControl(ctx,nil);defer done()
  func(){defer func(){f,ok:=recover().(sxirrt.X_fatal);if !ok || !errors.Is(f.X_err,context.Canceled){t.Fatalf("conversion poll: %+v",f)}}();(&astConv{control:c}).toTypeBranch(n)}()
 }
@@ -299,18 +302,18 @@ func TestParseConversionSharesCounter(t *testing.T){
  value:=leastLimit(t,func(o ...ParseOption)error{_,e:=ParseValue(input,o...);return e})
  if node<=1 || value!=node{t.Fatalf("ParseValue needs %d units, Parse %d",value,node)}
  o:=sxirrt.X_parseOptions{X_expectations: true, X_controls: true, X_maxDepth:sxirGrammar.X_maxDepth,X_limits:Limits{Compute:node}}
- retained,err:=sxirrt.RunParseConverted(rules[0],input,o,func(n *Node,c *sxirrt.BudgetControl,parseErr error)*types.Branch{return (&astConv{control:c}).toTypeBranch(n)})
+ retained,err:=sxirrt.RunParseConverted(rules[0],input,o,func(n *sxirrt.StoredNode,c *sxirrt.BudgetControl,parseErr error)*types.Branch{return (&astConv{control:c}).toTypeBranch(n)})
  if err!=nil || retained==nil{t.Fatal(err)}
  snapshot:=*retained.Leaves[0]
  for _,limit:=range []uint64{node-1,node}{
   o.X_limits.Compute=limit
-  got,err:=sxirrt.RunParseConverted(rules[0],input,o,func(n *Node,c *sxirrt.BudgetControl,parseErr error)*types.Branch{return (&astConv{control:c}).toTypeBranch(n)})
+  got,err:=sxirrt.RunParseConverted(rules[0],input,o,func(n *sxirrt.StoredNode,c *sxirrt.BudgetControl,parseErr error)*types.Branch{return (&astConv{control:c}).toTypeBranch(n)})
   if limit==node {if err!=nil || len(got.Leaves)!=100{t.Fatal("exact parse ceiling",err)}}else if got!=nil || !errors.Is(err,ErrLimit){t.Fatalf("result leaked at %d: %v %v",limit,got,err)}
  }
  if !reflect.DeepEqual(*retained.Leaves[0],snapshot){t.Fatal("earlier result was overwritten")}
  // Cancellation raised inside conversion is surfaced at the same outer boundary.
  ctx,cancel:=context.WithCancel(context.Background());o.SetContext(ctx);o.X_limits=Limits{}
- v,err:=sxirrt.RunParseConverted(rules[0],input,o,func(n *Node,c *sxirrt.BudgetControl,parseErr error)*types.Branch{cancel();c.Check();return (&astConv{control:c}).toTypeBranch(n)})
+ v,err:=sxirrt.RunParseConverted(rules[0],input,o,func(n *sxirrt.StoredNode,c *sxirrt.BudgetControl,parseErr error)*types.Branch{cancel();c.Check();return (&astConv{control:c}).toTypeBranch(n)})
  if v!=nil || !errors.Is(err,context.Canceled){t.Fatalf("conversion cancellation: %v %v",v,err)}
  if _,err:=ParseValue(input);err!=nil{t.Fatal("retry",err)}
 }

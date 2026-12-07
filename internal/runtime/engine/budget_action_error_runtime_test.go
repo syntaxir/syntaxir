@@ -91,13 +91,13 @@ rule ` + longRule + ` = a:"a" => A{N: 1 / (len($a) - 1)}`,
 						limited := base
 						limited.Limits = runtime.Limits{Compute: 1 << 50}
 						gotNode, gotErr := prog.ParseWith(probe.start, probe.input, limited)
-						if (gotNode == nil) != (wantNode == nil) || actionErrorNodeText(gotNode) != actionErrorNodeText(wantNode) || actionErrorMessage(gotErr) != actionErrorMessage(wantErr) {
+						if (!gotNode.IsValid()) != (!wantNode.IsValid()) || actionErrorNodeText(gotNode) != actionErrorNodeText(wantNode) || actionErrorMessage(gotErr) != actionErrorMessage(wantErr) {
 							t.Fatalf("%v/%v generous limits changed result: node=%v err=%v; want node=%v err=%v", backend, unit, gotNode, gotErr, wantNode, wantErr)
 						}
 						if probe.wantError != "" && actionErrorMessage(wantErr) != probe.wantError {
 							t.Fatalf("%v/%v recognize=%t native error = %q, want %q", backend, unit, recognize, actionErrorMessage(wantErr), probe.wantError)
 						}
-						if probe.fallback != "" && (wantNode == nil || wantErr != nil || baseFallback == 0) {
+						if probe.fallback != "" && (!wantNode.IsValid() || wantErr != nil || baseFallback == 0) {
 							t.Fatalf("%v/%v predicate did not take fallback: node=%v err=%v entries=%d", backend, unit, wantNode, wantErr, baseFallback)
 						}
 
@@ -127,7 +127,7 @@ rule ` + longRule + ` = a:"a" => A{N: 1 / (len($a) - 1)}`,
 								}
 							}
 							n, err := prog.ParseWith(probe.start, probe.input, opts)
-							if !armed || n != nil {
+							if !armed || n.IsValid() {
 								t.Fatalf("%v/%v/%s: arm=%t node=%v err=%v", backend, unit, mode, armed, n, err)
 							}
 							if mode == "budget" {
@@ -144,7 +144,7 @@ rule ` + longRule + ` = a:"a" => A{N: 1 / (len($a) - 1)}`,
 							}
 
 							retryNode, retryErr := prog.ParseWith(probe.start, probe.input, ParseOptions{Backend: backend, Unit: unit, Recognize: recognize})
-							if (retryNode == nil) != (wantNode == nil) || actionErrorNodeText(retryNode) != actionErrorNodeText(wantNode) || actionErrorMessage(retryErr) != actionErrorMessage(wantErr) {
+							if (!retryNode.IsValid()) != (!wantNode.IsValid()) || actionErrorNodeText(retryNode) != actionErrorNodeText(wantNode) || actionErrorMessage(retryErr) != actionErrorMessage(wantErr) {
 								t.Fatalf("%v/%v/%s retry changed result: node=%v err=%v; want node=%v err=%v", backend, unit, mode, retryNode, retryErr, wantNode, wantErr)
 							}
 						}
@@ -162,8 +162,8 @@ func actionErrorMessage(err error) string {
 	return err.Error()
 }
 
-func actionErrorNodeText(node *value.Node) string {
-	if node == nil {
+func actionErrorNodeText(node value.Node) string {
+	if !node.IsValid() {
 		return ""
 	}
 	return node.String()

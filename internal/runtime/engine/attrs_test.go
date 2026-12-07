@@ -33,7 +33,7 @@ func TestRecoverAttribute(t *testing.T) {
 	prog := mustCompile(t, `rule main = stmt* $$
 rule stmt = ([a-z]+ #atomic ";") #recover(skip=[^;]+ ";")`)
 	n, err := prog.ParseWith("main", "ab;1x;cd;9;", ParseOptions{Expectations: true})
-	if n == nil {
+	if !n.IsValid() {
 		t.Fatalf("no tree: %v", err)
 	}
 	want := `([("ab" ";")@stmt error("1:4: syntax error: expected [a-z]") ("cd" ";")@stmt error("1:10: syntax error: expected [a-z]")])@main`
@@ -64,7 +64,7 @@ rule item = ("a" #atomic ";") #recover(skip=[^;]+ ";")`
 	for _, opts := range []checkpkg.Options{{}, {DisableMemo: true}} {
 		prog := mustCompile(t, src, opts)
 		n, err := prog.ParseWith("main", "x;?", ParseOptions{Expectations: true})
-		if n == nil {
+		if !n.IsValid() {
 			t.Fatalf("no tree: %v", err)
 		}
 		var errs value.SyntaxErrors
@@ -143,7 +143,7 @@ func TestRecoverWithoutValue(t *testing.T) {
 		for _, b := range []Backend{Closure, Bytecode, BytecodeIterative} {
 			n, err := prog.ParseWith("main", "x;b", ParseOptions{Expectations: true, Backend: b})
 			var errs value.SyntaxErrors
-			if n == nil || !errors.As(err, &errs) || len(errs) != 1 {
+			if !n.IsValid() || !errors.As(err, &errs) || len(errs) != 1 {
 				t.Errorf("%v: got %v, %v\n%s", b, n, err, src)
 				continue
 			}
@@ -175,7 +175,7 @@ func TestRecoverWithoutValueAddsNoElement(t *testing.T) {
 				n, err := prog.ParseWith("main", in, ParseOptions{Expectations: true, Backend: b})
 				var errs value.SyntaxErrors
 				recovered := errors.As(err, &errs) && len(errs) == 1
-				if n == nil || (i == 0) != (err == nil) || i == 1 && !recovered {
+				if !n.IsValid() || (i == 0) != (err == nil) || i == 1 && !recovered {
 					t.Errorf("%v, %q: got %v, %v\n%s", b, in, n, err, c.src)
 				}
 			}
@@ -209,7 +209,7 @@ func TestRecoverWithValueIsOneElement(t *testing.T) {
 				n, err := prog.ParseWith("main", in, ParseOptions{Expectations: true, Backend: b})
 				var errs value.SyntaxErrors
 				recovered := errors.As(err, &errs) && len(errs) == 1
-				if n == nil || (i == 0) != (err == nil) || i == 1 && !recovered {
+				if !n.IsValid() || (i == 0) != (err == nil) || i == 1 && !recovered {
 					t.Errorf("%v, %q: got %v, %v\n%s", b, in, n, err, c.src)
 				}
 			}
@@ -244,7 +244,7 @@ func checkRecoverCases(t *testing.T, cases []codegentest.RecoverCase) {
 			for _, b := range []Backend{Closure, Bytecode, BytecodeIterative} {
 				n, err := prog.ParseWith("main", in, ParseOptions{Expectations: true, Backend: b})
 				var errs value.SyntaxErrors
-				if got := n != nil && (err == nil || errors.As(err, &errs)); got != c.Accept[i] {
+				if got := n.IsValid() && (err == nil || errors.As(err, &errs)); got != c.Accept[i] {
 					t.Errorf("%s, %v, %q: got %v, %v; want accepted %v", c.Name, b, in, n, err, c.Accept[i])
 				}
 			}
@@ -264,7 +264,7 @@ rule e = #operators {
 }`)
 	n, err := prog.ParseWith("main", "1(x)", ParseOptions{Expectations: true})
 	var errs value.SyntaxErrors
-	if n == nil || !errors.As(err, &errs) || len(errs) != 1 || errs[0].Col != 3 {
+	if !n.IsValid() || !errors.As(err, &errs) || len(errs) != 1 || errs[0].Col != 3 {
 		t.Errorf("got %v, %v", n, err)
 	}
 }

@@ -11,8 +11,8 @@ import (
 
 // operatorsNodeTypeNames returns the type names of the nodes of n, pre-order, with their children
 // in parentheses.
-func operatorsNodeTypeNames(n *value.Node) string {
-	if n == nil {
+func operatorsNodeTypeNames(n value.Node) string {
+	if !n.IsValid() {
 		return "nil"
 	}
 	var b strings.Builder

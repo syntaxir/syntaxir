@@ -50,7 +50,7 @@ func checkRecognize(t *testing.T, prog *engine.Program, start, input string, u s
 	}
 	for _, b := range []engine.Backend{engine.Closure, engine.Bytecode, engine.BytecodeIterative} {
 		n, err := prog.ParseWith(start, input, engine.ParseOptions{Expectations: true, Unit: u, Backend: b, Recognize: true})
-		if n != nil || fmt.Sprint(err) != fmt.Sprint(want) {
+		if n.IsValid() || fmt.Sprint(err) != fmt.Sprint(want) {
 			t.Errorf("input %q (unit %v, %v): recognition gives %v, %v; want %v", input, u, b, n, err, want)
 		}
 	}

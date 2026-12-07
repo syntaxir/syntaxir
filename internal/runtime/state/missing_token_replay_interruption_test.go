@@ -60,7 +60,7 @@ rule e = e "x" / (` + strings.Repeat(`";" #missing `, literalCount) + `)`
 		if !ctx.interrupted || ctx.installedAtCancel <= 0 || ctx.installedAtCancel >= literalCount || ctx.attemptsAtCancel <= literalCount {
 			t.Fatalf("did not reach partial LR replay: interrupted=%v, installed=%d, attempts=%d", ctx.interrupted, ctx.installedAtCancel, ctx.attemptsAtCancel)
 		}
-		if n != nil || !errors.Is(err, context.Canceled) {
+		if n.IsValid() || !errors.Is(err, context.Canceled) {
 			t.Fatalf("interrupted replay returned tree=%v, error=%v", n, err)
 		}
 		if ctx.p == nil || !ctx.p.Aborted || ctx.p.Missing != nil || ctx.p.InnermostSeed() != nil {
@@ -72,7 +72,7 @@ rule e = e "x" / (` + strings.Repeat(`";" #missing `, literalCount) + `)`
 		if len(recovered) != literalCount || !recognize && len(statetest.MissingNodes(t, retry)) != literalCount {
 			t.Fatal("retry lost or duplicated insertion events after interrupted replay")
 		}
-		if n, err := prog.ParseWith("main", "", engine.ParseOptions{Recognize: recognize, Context: context.Background()}); n != nil || err == nil {
+		if n, err := prog.ParseWith("main", "", engine.ParseOptions{Recognize: recognize, Context: context.Background()}); n.IsValid() || err == nil {
 			t.Fatal("interrupted invocation changed strict retry", n, err)
 		}
 	}

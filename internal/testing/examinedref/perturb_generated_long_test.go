@@ -46,7 +46,7 @@ import (
 	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
 IMPORTS)
 
-var _ *sxirvalue.Node
+var _ sxirvalue.Node
 
 // entry is a route of a generated package: run parses a string, stream a reader, and document makes a
 // Document, which the routes document and edit parse.
@@ -310,7 +310,7 @@ func runPerturbProbes(t *testing.T, cases []codegentest.Case) []perturbProbeRepo
 `, pkg)
 		if o.Stream {
 			fmt.Fprintf(&entries, `		{name: "stream", stream: func(r io.Reader, o ...sxirruntime.ParseOption) error {
-			return %s.ParseStream(r, func(*sxirvalue.Node) error { return nil }, o...)
+			return %s.ParseStream(r, func(sxirvalue.Node) error { return nil }, o...)
 		}},
 `, pkg)
 		}

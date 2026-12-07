@@ -170,7 +170,7 @@ var (
 )
 
 // typedTree moves the File node root of an engine parse into the typed values.
-func typedTree(t testing.TB, root *value.Node) *types.File {
+func typedTree(t testing.TB, root value.Node) *types.File {
 	t.Helper()
 	f, _ := typedValue(t, root, reflect.TypeOf((*types.File)(nil))).Interface().(*types.File)
 	return f
@@ -180,13 +180,17 @@ func typedTree(t testing.TB, root *value.Node) *types.File {
 func typedValue(t testing.TB, v any, typ reflect.Type) reflect.Value {
 	t.Helper()
 	out := reflect.New(typ).Elem()
-	n, _ := v.(*value.Node)
-	if v == nil || n == nil && typ.Kind() != reflect.String && typ.Kind() != reflect.Bool {
+	n, isNode := v.(value.Node)
+	if isNode && n.IsValid() && n.Kind() == value.KindValue {
+		// A scalar, which a field holds or a box node stands for.
+		v, n, isNode = n.Value(), value.Node{}, false
+	}
+	if v == nil || isNode && !n.IsValid() || !isNode && typ.Kind() != reflect.String && typ.Kind() != reflect.Bool {
 		return out
 	}
 	switch typ.Kind() {
 	case reflect.String:
-		if n != nil {
+		if isNode {
 			out.SetString(n.Text())
 		} else {
 			out.SetString(v.(string))
@@ -229,10 +233,10 @@ func typedValue(t testing.TB, v any, typ reflect.Type) reflect.Value {
 	return out
 }
 
-func span(n *value.Node) input.Span { return input.Span{Start: n.Start(), End: n.End()} }
+func span(n value.Node) input.Span { return input.Span{Start: n.Start(), End: n.End()} }
 
 // fill sets the struct s, a struct or node type of the typed values, from n.
-func fill(t testing.TB, n *value.Node, s reflect.Value) {
+func fill(t testing.TB, n value.Node, s reflect.Value) {
 	t.Helper()
 	st := s.Type()
 	if st.NumField() == 1 && st.Field(0).Anonymous && st.Field(0).Type != spanType {

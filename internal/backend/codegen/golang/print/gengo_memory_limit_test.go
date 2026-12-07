@@ -249,7 +249,7 @@ func TestMemoryLimitStream(t *testing.T) {
 	for _, unit := range []PositionUnit{CodePoints, Bytes} {
 		stream := func(text string) func(uint64) error {
 			return func(mem uint64) error {
-				return ParseStream(strings.NewReader(text), func(*Node) error { return nil }, memory(mem, WithUnit(unit))...)
+				return ParseStream(strings.NewReader(text), func(Node) error { return nil }, memory(mem, WithUnit(unit))...)
 			}
 		}
 		short, long := minMemory(t, stream(records(2000))), minMemory(t, stream(records(40000)))
@@ -332,7 +332,7 @@ func TestMemoryLimitStreamConcat(t *testing.T) {
 	for _, unit := range []PositionUnit{CodePoints, Bytes} {
 		node := func(text string) func(uint64) error {
 			return func(mem uint64) error {
-				return ParseStream(strings.NewReader(text), func(*Node) error { return nil }, memory(mem, WithUnit(unit))...)
+				return ParseStream(strings.NewReader(text), func(Node) error { return nil }, memory(mem, WithUnit(unit))...)
 			}
 		}
 		typed := func(text string) func(uint64) error {
@@ -376,7 +376,7 @@ func TestMemoryLimitStreamRecover(t *testing.T) {
 	for _, unit := range []PositionUnit{CodePoints, Bytes} {
 		stream := func(text string, opts ...ParseOption) func(uint64) error {
 			return func(mem uint64) error {
-				return ParseStream(strings.NewReader(text), func(*Node) error { return nil }, memory(mem, append(opts, WithUnit(unit))...)...)
+				return ParseStream(strings.NewReader(text), func(Node) error { return nil }, memory(mem, append(opts, WithUnit(unit))...)...)
 			}
 		}
 		for _, c := range []struct {

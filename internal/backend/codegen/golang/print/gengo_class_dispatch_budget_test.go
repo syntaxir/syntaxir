@@ -111,8 +111,8 @@ func TestClassDispatch(t *testing.T){
  }}
  for _,u:=range []PositionUnit{CodePoints,Bytes}{
   c:=&classContext{Context:context.Background(),done:make(chan struct{})}
-  n,e:=Parse(last,WithUnit(u),WithContext(c));if n!=nil||!errors.Is(e,context.Canceled)||!c.inside{t.Fatalf("cancellation at the end check: %v inside=%v",e,c.inside)}
-  if n,e:=Parse(last,WithUnit(u));e!=nil||n==nil{t.Fatal("cancellation retry")}
+  n,e:=Parse(last,WithUnit(u),WithContext(c));if n.IsValid()||!errors.Is(e,context.Canceled)||!c.inside{t.Fatalf("cancellation at the end check: %v inside=%v",e,c.inside)}
+  if n,e:=Parse(last,WithUnit(u));e!=nil||!n.IsValid(){t.Fatal("cancellation retry")}
  }
 }
 `

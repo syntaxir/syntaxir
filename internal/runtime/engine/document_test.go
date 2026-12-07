@@ -13,9 +13,10 @@ import (
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/pkg/runtime"
 	"syntaxir.dev/sxir/pkg/runtime/value"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
-func dump(t *testing.T, n *value.Node, err error) string {
+func dump(t *testing.T, n value.Node, err error) string {
 	t.Helper()
 	data, jerr := json.Marshal(n)
 	if jerr != nil {
@@ -115,8 +116,8 @@ func TestDocumentPositionalActions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pos := nodes.D(nodes.D(nodes.D(n).Elem(0)).Elem(2)).Elem(0)
-	if pos.Type() != "Pos" || pos.Field("At") != 3 {
+	pos := n.Elem(0).Elem(2).Elem(0)
+	if pos.Type() != "Pos" || pos.Field("At").Value() != 3 {
 		t.Errorf("got %s", pos)
 	}
 }
@@ -469,13 +470,13 @@ rule line = x:[a-z]+ #atomic "\n"`)
 	if dump(t, snap, nil) != before {
 		t.Fatal("clone differs")
 	}
-	if l := nodes.D(nodes.D(snap).Elem(0)).Elem(3); l.Field("x") != nodes.D(l).Elem(0) {
+	if l := nodes.D(nodes.D(nodes.Stored(snap)).Elem(0)).Elem(3); l.Field("x") != nodes.D(l).Elem(0) {
 		t.Error("clone does not share the captured child")
 	}
 	doc.Edit(0, 0, "zz\n")
 	t2, _ := doc.Parse()
-	old, cur := nodes.D(nodes.D(t1).Elem(0)).Elem(3), nodes.D(nodes.D(t2).Elem(0)).Elem(4)
-	if old != cur || nodes.D(cur).Start != 12 || nodes.D(cur.Field("x").(*value.Node)).Start != 12 {
+	old, cur := nodes.D(nodes.D(nodes.Stored(t1)).Elem(0)).Elem(3), nodes.D(nodes.D(nodes.Stored(t2)).Elem(0)).Elem(4)
+	if old != cur || nodes.D(cur).Start != 12 || nodes.D(cur.Field("x").(*valueimpl.Node)).Start != 12 {
 		t.Errorf("line 3 of the earlier tree: shared %v, at %d", old == cur, nodes.D(cur).Start)
 	}
 	if dump(t, snap, nil) != before {

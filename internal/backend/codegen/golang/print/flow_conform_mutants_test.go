@@ -85,7 +85,7 @@ var flowConformMutants = []flowConformMutant{
 	{name: "an append that loses the element", op: flow.OpAppend, from: "append(", to: "rt.ConfAppendLoses(",
 		cases: []string{"plain", "lean"}},
 	{name: "a result that is not its own tuple", op: flow.OpShapeSingle, file: "lib.go",
-		from: "\t\t}\n\t\treturn v\n\t}\n\tvar kids []*sxirvalue.Node", to: "\t\t}\n\t\treturn nil\n\t}\n\tvar kids []*sxirvalue.Node",
+		from: "\t\t}\n\t\treturn v\n\t}\n\tvar kids []*valueimpl.Node", to: "\t\t}\n\t\treturn nil\n\t}\n\tvar kids []*valueimpl.Node",
 		cases: []string{"shapes", "plain"}},
 	{name: "a scope tuple that ends past the position", op: flow.OpScopeValue, file: "lib.go",
 		from: "Start: p.At(start), End: p.At(p.Pos), Fresh: true}, kids)", to: "Start: p.At(start), End: p.At(p.Pos) + 1, Fresh: true}, kids)",

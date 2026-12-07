@@ -72,10 +72,10 @@ type Record map[string]any
 type value func(Record) any
 
 // text returns the text of a Num, Str, Bool or Field node.
-func text(n *value.Node) string { return n.Text() }
+func text(n value.Node) string { return n.Text() }
 
 // compile turns a tree into closures, so that the tree is walked once, not once per record.
-func compile(n *value.Node) value {
+func compile(n value.Node) value {
 	switch n.Type() {
 	case "Num":
 		v, _ := strconv.ParseFloat(text(n), 64)
@@ -90,13 +90,13 @@ func compile(n *value.Node) value {
 		name := text(n)
 		return func(r Record) any { return r[name] }
 	case "Not":
-		x := compile(n.Field("X").(*value.Node))
+		x := compile(n.Field("X"))
 		return func(r Record) any { return x(r) != true }
 	}
 	// Binary
-	op := n.Field("Op").(*value.Node).Text()
-	l := compile(n.Field("Left").(*value.Node))
-	r := compile(n.Field("Right").(*value.Node))
+	op := n.Field("Op").Text()
+	l := compile(n.Field("Left"))
+	r := compile(n.Field("Right"))
 	switch op {
 	case "and":
 		return func(rec Record) any { return l(rec) == true && r(rec) == true }

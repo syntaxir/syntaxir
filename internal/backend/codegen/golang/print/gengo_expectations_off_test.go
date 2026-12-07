@@ -220,7 +220,7 @@ func main() {
 	ask := sxirruntime.WithExpectations()
 	try("parse", func() error { _, err := off.Parse("a", ask); return err })
 	try("ast", func() error { _, err := off.ParseValue("a", ask); return err })
-	try("stream", func() error { return offs.ParseStream(strings.NewReader("a\n"), func(*offs.Node) error { return nil }, ask) })
+	try("stream", func() error { return offs.ParseStream(strings.NewReader("a\n"), func(offs.Node) error { return nil }, ask) })
 	try("document", func() error { _, err := off.NewDocument("a", ask); return err })
 	d, err := off.NewDocument("a")
 	if err != nil {

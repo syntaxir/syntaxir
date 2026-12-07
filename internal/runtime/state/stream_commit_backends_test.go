@@ -29,9 +29,9 @@ func TestStreamCommitFreezesDeliveredElements(t *testing.T) {
 		for _, unit := range []sxirinput.PositionUnit{sxirinput.CodePoints, sxirinput.Bytes} {
 			t.Run(backend.String()+"/"+unit.String(), func(t *testing.T) {
 				elements := 0
-				err := p.ParseStreamWith("main", strings.NewReader("ababab"), func(n *value.Node) error {
+				err := p.ParseStreamWith("main", strings.NewReader("ababab"), func(n value.Node) error {
 					elements++
-					if n == nil || nodes.D(n).Kind != valueimpl.SeqKind || nodes.D(n).Fresh {
+					if !n.IsValid() || nodes.D(nodes.Stored(n)).Kind != valueimpl.SeqKind || nodes.D(nodes.Stored(n)).Fresh {
 						t.Errorf("element %d is %+v", elements, n)
 					}
 					return nil
@@ -55,7 +55,7 @@ rule item = ("a" #recover(skip="x")) ("b" #recover(skip="y"))`)
 		for _, unit := range []sxirinput.PositionUnit{sxirinput.CodePoints, sxirinput.Bytes} {
 			t.Run(backend.String()+"/"+unit.String(), func(t *testing.T) {
 				var events []string
-				err := p.ParseStreamWith("main", strings.NewReader("ayxy"), func(*value.Node) error {
+				err := p.ParseStreamWith("main", strings.NewReader("ayxy"), func(value.Node) error {
 					events = append(events, "element")
 					return nil
 				}, engine.ParseOptions{Backend: backend, Unit: unit, DiagnosticLimit: 8, DiagnosticLimitSet: true, DiagnosticCallback: func(*value.SyntaxError) error {
@@ -140,7 +140,7 @@ rule item = "ab" #recover(skip=[^a]+)`)
 	const count = 100
 	input := strings.Repeat("abX!", count)
 	for _, backend := range []engine.Backend{engine.Closure, engine.Bytecode, engine.BytecodeIterative} {
-		err := p.ParseStreamWith("main", strings.NewReader(input), func(*value.Node) error { return nil },
+		err := p.ParseStreamWith("main", strings.NewReader(input), func(value.Node) error { return nil },
 			engine.ParseOptions{Backend: backend, DiagnosticLimit: 2})
 		var tail *value.TruncatedSyntaxErrors
 		if !errors.As(err, &tail) || tail.Total != count || tail.Dropped != count-2 || len(tail.Errors) != 2 {
@@ -163,7 +163,7 @@ func TestStreamCommitCountsNoUnits(t *testing.T) {
 		// its slots.
 		p := &state.Parser{Input: state.Input{Control: budget()}, Memo: state.NewMemoTable(), Frame: &state.Frame{}}
 		p.MarkStreamFrames()
-		node := &value.Node{}
+		node := new(valueimpl.Node)
 		for range 4 {
 			p.NewFrame(1).Vals[0] = node
 		}
@@ -212,7 +212,7 @@ func TestStreamCancelledContextDeliversNoDiagnostic(t *testing.T) {
 	diagnostics, elements := 0, 0
 	p := &state.Parser{Input: state.Input{Control: state.NewBudgetControl(ctx, runtime.Limits{})}, Memo: state.NewMemoTable(), Recovered: []state.RecEntry{state.ErrEntry(&value.SyntaxError{Pos: 1})},
 		Diagnostic: func(*value.SyntaxError) error { diagnostics++; return nil },
-		Emit:       func(*value.Node) error { elements++; return nil }}
+		Emit:       func(*valueimpl.Node) error { elements++; return nil }}
 	got := statetest.CatchPanic(func() { p.EmitStream(nil, 0) })
 	if f, ok := got.(state.Fatal); !ok || f.Err != context.Canceled || diagnostics != 0 || elements != 0 {
 		t.Fatalf("panic=%v diagnostics=%d elements=%d", got, diagnostics, elements)
@@ -234,7 +234,7 @@ rule item = "ab" #recover(skip=[^a]+)`)
 				}
 				var err error
 				got := statetest.CatchPanic(func() {
-					err = p.ParseStreamWith("main", strings.NewReader("abX!"), func(*value.Node) error { return nil },
+					err = p.ParseStreamWith("main", strings.NewReader("abX!"), func(value.Node) error { return nil },
 						engine.ParseOptions{Backend: backend, DiagnosticCallback: func(*value.SyntaxError) error { panic(token) }})
 				})
 				if got != token || err != nil {
@@ -266,7 +266,7 @@ rule item = ("a" #recover(skip="x")) ("b" #recover(skip="y"))`)
 				diagnostics, elements := 0, 0
 				var err error
 				got := statetest.CatchPanic(func() {
-					err = p.ParseStreamWith("main", strings.NewReader("xyab"), func(*value.Node) error { elements++; return nil },
+					err = p.ParseStreamWith("main", strings.NewReader("xyab"), func(value.Node) error { elements++; return nil },
 						engine.ParseOptions{Backend: backend, Context: ctx, DiagnosticCallback: func(*value.SyntaxError) error {
 							diagnostics++
 							if c.want == stop {

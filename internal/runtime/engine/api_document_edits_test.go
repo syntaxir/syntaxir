@@ -26,13 +26,13 @@ func TestDocumentVersionAndBatchAfterInterruption(t *testing.T) {
 		if state.BudgetControlsEnabled {
 			ctx, cancel := context.WithCancel(context.Background())
 			cancel()
-			if n, err := d.Parse(engine.WithContext(ctx)); n != nil || !errors.Is(err, context.Canceled) {
+			if n, err := d.Parse(engine.WithContext(ctx)); n.IsValid() || !errors.Is(err, context.Canceled) {
 				t.Fatal("cancellation", n, err)
 			}
 			if d.Version() != base {
 				t.Fatal("cancellation advanced text version")
 			}
-			if n, err := d.Parse(engine.WithLimits(runtime.Limits{Compute: 1})); n != nil || !errors.Is(err, runtime.ErrLimit) {
+			if n, err := d.Parse(engine.WithLimits(runtime.Limits{Compute: 1})); n.IsValid() || !errors.Is(err, runtime.ErrLimit) {
 				t.Fatal("compute limit", n, err)
 			}
 			if d.Version() != base {

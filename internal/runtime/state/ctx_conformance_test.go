@@ -12,7 +12,7 @@ import (
 	"syntaxir.dev/sxir/internal/ir/code/exec"
 	"syntaxir.dev/sxir/internal/ir/code/exec/conform"
 	"syntaxir.dev/sxir/internal/ir/code/exec/ref"
-	"syntaxir.dev/sxir/pkg/runtime/value"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // The engine's dependency memo of left recursion under conformance: every ctx operation runs through
@@ -83,7 +83,7 @@ func (m *ctxMachine) UseRegisters(regs map[string]any) { m.regs = regs }
 
 func (m *ctxMachine) Handle(name string) any {
 	if name == conform.OprNodeOp {
-		return new(value.Node)
+		return new(valueimpl.Node)
 	}
 	panic("engine binding: no handle " + name)
 }

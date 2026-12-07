@@ -71,13 +71,13 @@ func TestNodeFrameScratchReleaseOwnership(t *testing.T) {
 	captured := p.NewNode(Data{Kind: valueimpl.MatchKind, Text: "é", Start: 1, End: 2, Terminal: true})
 	f.Vals[0] = captured
 	result := p.AttachCaptures(nil, []string{"x", "missing"}, f, 0, 2)
-	before, err := json.Marshal(result)
+	before, err := json.Marshal(sxirvalue.NodeOf(result))
 	if err != nil {
 		t.Fatal(err)
 	}
 	chunks, slots := p.captureScratch.frames, p.captureScratch.slots
 	// Even unused backing must not keep overwritten or abandoned values alive.
-	chunks[0][nodeChunk-1].Vals = []*sxirvalue.Node{captured}
+	chunks[0][nodeChunk-1].Vals = []*valueimpl.Node{captured}
 	slots[0][ptrChunk-1] = captured
 	p.Trail = append(p.Trail, undo{f: f, old: captured})
 	p.saved = append(p.saved, captured)
@@ -100,7 +100,7 @@ func TestNodeFrameScratchReleaseOwnership(t *testing.T) {
 	a := p.captureScratch
 	a.alloc(2).Vals[0] = nodeOfData(&Data{Text: "replacement"})
 	defer a.reset(fullKeep())
-	after, err := json.Marshal(result)
+	after, err := json.Marshal(sxirvalue.NodeOf(result))
 	if err != nil || string(before) != string(after) || D(captured).Text != "é" {
 		t.Fatal("scratch reuse changed a retained Node")
 	}
@@ -112,8 +112,8 @@ func TestNodeFrameScratchKeepBudget(t *testing.T) {
 	needsFrameScratch(t)
 	frameChunk := new([nodeChunk]CaptureFrame)
 	// The chunks are held apart from the directories, whose dropped entries reset clears.
-	kept, dropped := make([]*sxirvalue.Node, ptrChunk), make([]*sxirvalue.Node, ptrChunk)
-	a := frameScratch{frames: []*[nodeChunk]CaptureFrame{frameChunk}, slots: [][]*sxirvalue.Node{kept, dropped}, top: FrameMark{frames: 1, chunk: 1, slot: 1}, slotWords: 2 * ptrChunk}
+	kept, dropped := make([]*valueimpl.Node, ptrChunk), make([]*valueimpl.Node, ptrChunk)
+	a := frameScratch{frames: []*[nodeChunk]CaptureFrame{frameChunk}, slots: [][]*valueimpl.Node{kept, dropped}, top: FrameMark{frames: 1, chunk: 1, slot: 1}, slotWords: 2 * ptrChunk}
 	frameChunk[0].Vals = dropped[:1]
 	kept[0] = nodeOfData(&Data{Text: "old"})
 	dropped[0] = nodeOfData(&Data{Text: "dropped"})
@@ -131,7 +131,7 @@ func TestNodeFrameScratchKeepBudget(t *testing.T) {
 	}
 	for _, a := range []frameScratch{
 		{frames: make([]*[nodeChunk]CaptureFrame, 0, scratchKeepBytes/ptrBytes+1)},
-		{slots: make([][]*sxirvalue.Node, 0, scratchKeepBytes/sliceBytes+1)},
+		{slots: make([][]*valueimpl.Node, 0, scratchKeepBytes/sliceBytes+1)},
 	} {
 		a.reset(fullKeep())
 		if a.frames != nil || a.slots != nil {

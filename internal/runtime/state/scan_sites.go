@@ -2,7 +2,6 @@ package state
 
 import (
 	"syntaxir.dev/sxir/internal/runtime/nodes"
-	"syntaxir.dev/sxir/pkg/runtime/value"
 	"syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
@@ -27,7 +26,7 @@ type ScanRecord = skipRecord
 func (r skipRecord) Count() int { return r.far }
 
 // Kids returns the elements of a walk that builds a value. They are shared by the lists of the walks.
-func (r skipRecord) Kids() []*value.Node { return r.vals.slice() }
+func (r skipRecord) Kids() []*valueimpl.Node { return r.vals.slice() }
 
 // scanSlots returns the slots of the site, or nil if it has none. A site has one table for the
 // walks inside and outside lookaheads, unlike a skip-run site: the end, the examined range and the
@@ -79,7 +78,7 @@ func (p *Parser) ScanJump(rec skipRecord) {
 // guard stores nothing if that were not so, because more input would then change the walk. With the
 // guard made to panic, the tests of the engine package, which include streams, pass; other packages
 // were not run that way.
-func (p *Parser) ScanStore(site, start, examined, count int, kids []*value.Node) {
+func (p *Parser) ScanStore(site, start, examined, count int, kids []*valueimpl.Node) {
 	if p.tune.SkipMut == SkipNeverRecord || !(p.Eof || examined <= p.Loaded()) || start < p.CommitPoint {
 		// A reader parse drops a record below its commit point instead of storing it.
 		return
@@ -102,7 +101,7 @@ func (p *Parser) ScanStore(site, start, examined, count int, kids []*value.Node)
 		}
 	}
 	if kids != nil {
-		rec.vals = valSuffix[*value.Node]{buf: &valBuf[*value.Node]{a: kids}}
+		rec.vals = valSuffix[*valueimpl.Node]{buf: &valBuf[*valueimpl.Node]{a: kids}}
 	}
 	s.put(start, nil, rec)
 }
@@ -110,7 +109,7 @@ func (p *Parser) ScanStore(site, start, examined, count int, kids []*value.Node)
 // EndScanWalk ends a walk of a scan site that reached its ScanHotSpan-th iteration: unless it took
 // the rest from a record, it records itself (with the elements, if it built a value) if the site is
 // hot and notes that it walked if not. hw0 is the high-water mark before the walk reached the span.
-func (p *Parser) EndScanWalk(site, start, count int, kids []*value.Node, hot, hit bool, hw0 int) {
+func (p *Parser) EndScanWalk(site, start, count int, kids []*valueimpl.Node, hot, hit bool, hw0 int) {
 	if !hit {
 		if hot {
 			p.ScanStore(site, start, p.Hw, count, kids)
@@ -130,8 +129,8 @@ func (p *Parser) FinishScan(site, start, count int, hot, hit bool, hw0 int) {
 // FinishScanList ends a walk of a scan site that builds a value and reached its ScanHotSpan-th
 // character: it returns the list of the elements, those of the record if the walk took the rest from
 // it, and records the walk if the site is hot and the walk did not.
-func (p *Parser) FinishScanList(site, start, base, count int, hot, hit bool, rec skipRecord, hw0 int) *value.Node {
-	var kids []*value.Node
+func (p *Parser) FinishScanList(site, start, base, count int, hot, hit bool, rec skipRecord, hw0 int) *valueimpl.Node {
+	var kids []*valueimpl.Node
 	if hit {
 		clear(p.KidStack[base:])
 		p.KidStack = p.KidStack[:base]
@@ -186,13 +185,13 @@ func (p *Parser) ScanEnd(site, start, count int) {
 // or more ends as FinishScanList ends it: the elements are those of the record it took, if it took
 // one, which drops the gathered ones; otherwise the gathered ones, which it records at a hot site.
 // Taking the gathered elements off counts nothing, as Kids does.
-func (p *Parser) ScanKids(site, start, base, count int) []*value.Node {
+func (p *Parser) ScanKids(site, start, base, count int) []*valueimpl.Node {
 	if count < p.tune.ScanHotSpan() {
 		return p.Kids(base)
 	}
 	w := p.scan
 	p.scan = flowScan{}
-	var kids []*value.Node
+	var kids []*valueimpl.Node
 	if w.hit {
 		p.TruncateKids(base)
 		kids = w.rec.Kids()

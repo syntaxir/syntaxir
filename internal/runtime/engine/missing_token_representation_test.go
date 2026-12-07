@@ -14,7 +14,7 @@ import (
 	"syntaxir.dev/sxir/pkg/runtime/value"
 )
 
-func requireInsertions(t *testing.T, prog *Program, input string, o ParseOptions, count int) (*value.Node, value.SyntaxErrors) {
+func requireInsertions(t *testing.T, prog *Program, input string, o ParseOptions, count int) (value.Node, value.SyntaxErrors) {
 	t.Helper()
 	n, err := prog.ParseWith("main", input, o)
 	var recovered value.SyntaxErrors
@@ -22,10 +22,10 @@ func requireInsertions(t *testing.T, prog *Program, input string, o ParseOptions
 		t.Fatalf("input %q: node=%v, recoveries=%#v, error=%v; want %d insertions", input, n, recovered, err, count)
 	}
 	if o.Recognize {
-		if n != nil {
+		if n.IsValid() {
 			t.Fatal("recognition returned a tree")
 		}
-	} else if n == nil {
+	} else if !n.IsValid() {
 		t.Fatal("recovered parse returned no tree")
 	}
 	return n, recovered

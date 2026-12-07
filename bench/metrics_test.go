@@ -112,7 +112,7 @@ func routes(p *engine.Parser, w *workload) []route {
 	for _, be := range backends {
 		rs = append(rs, route{"engine-" + be.name, func(s string, o ...sxirruntime.ParseOption) (bool, error) {
 			n, err := p.Parse(s, engine.WithBackend(be.b), engine.Use(o...))
-			return n != nil, err
+			return n.IsValid(), err
 		}})
 	}
 	return append(rs, route{"generated-go", w.run})
@@ -217,7 +217,7 @@ func workloadMetrics(t *testing.T, w *workload) []metrics.Metric {
 	for _, e := range boundedEngines {
 		run := func(in string) (bool, error) {
 			n, err := p.Parse(in, engine.WithBackend(e.b))
-			return n != nil, err
+			return n.IsValid(), err
 		}
 		ef, _ := allocs(t, w, "engine-"+e.name+"/parse", func() (bool, error) { return run(full) })
 		eh, _ := allocs(t, w, "engine-"+e.name+"/parse", func() (bool, error) { return run(half) })

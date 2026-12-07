@@ -412,9 +412,9 @@ func checkInput(t testing.TB, in string) {
 }
 
 // checkNode checks that a node lies within its parent and that a string node's text is the input it covers.
-func checkNode(t testing.TB, in string, n *value.Node, lo, hi int) {
+func checkNode(t testing.TB, in string, n value.Node, lo, hi int) {
 	t.Helper()
-	if n == nil {
+	if !n.IsValid() {
 		return
 	}
 	switch n.Kind() {
@@ -432,10 +432,8 @@ func checkNode(t testing.TB, in string, n *value.Node, lo, hi int) {
 	for _, c := range n.Elems() {
 		checkNode(t, in, c, lo, hi)
 	}
-	for _, v := range n.Fields() {
-		if c, ok := v.(*value.Node); ok {
-			checkNode(t, in, c, lo, hi)
-		}
+	for _, c := range n.Fields() {
+		checkNode(t, in, c, lo, hi)
 	}
 }
 

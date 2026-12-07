@@ -24,7 +24,7 @@ import (
 // the checks of the backends, so a fault in them does not also hide in it.
 //
 // It reads a value in one of two forms:
-//   - a *value.Node of the engine or of a generated Go parser (CheckNode), which tells every kind of
+//   - a value.Node of the engine or of a generated Go parser (CheckNode), which tells every kind of
 //     value apart and holds the captures of nodes;
 //   - the JSON of a value as value.Node and the TypeScript runtime write it (CheckJSON), which is
 //     what the harnesses of the generated parsers print. The JSON writes a tuple and a list both as
@@ -80,8 +80,8 @@ func (vt *ValueTypes) RuleType(r string) (types.Ty, bool) { return vt.env.rule(r
 
 // CheckNode returns nil if the value n that an evaluation of the rule r produced has the type of r
 // and is well formed, and otherwise a description of the value and the type.
-func (vt *ValueTypes) CheckNode(r string, n *value.Node) error {
-	return vt.check(r, (&nodeReader{seen: map[*value.Node]*tv{}}).node(n))
+func (vt *ValueTypes) CheckNode(r string, n value.Node) error {
+	return vt.check(r, (&nodeReader{seen: map[value.Node]*tv{}}).node(n))
 }
 
 // CheckJSON returns CheckNode for a value in its JSON form, decoded into Go values by encoding/json.
@@ -91,8 +91,8 @@ func (vt *ValueTypes) CheckJSON(r string, v any) error {
 
 // CheckType returns nil if the value n has the type x and is well formed, for a type that no rule
 // names, such as a narrower type than a rule's that a negative control checks against.
-func (vt *ValueTypes) CheckType(x types.Ty, n *value.Node) error {
-	return vt.checkAgainst(x, (&nodeReader{seen: map[*value.Node]*tv{}}).node(n))
+func (vt *ValueTypes) CheckType(x types.Ty, n value.Node) error {
+	return vt.checkAgainst(x, (&nodeReader{seen: map[value.Node]*tv{}}).node(n))
 }
 
 func (vt *ValueTypes) check(r string, v *tv) error {
@@ -246,14 +246,14 @@ func mapKeys(m map[string]*tv) func(func(string) bool) {
 	}
 }
 
-// nodeReader reads a *value.Node into the value model, sharing what the node shares.
+// nodeReader reads a value.Node into the value model, sharing what the node shares.
 type nodeReader struct {
-	seen map[*value.Node]*tv
+	seen map[value.Node]*tv
 }
 
 // node reads n. A box node (KindValue) is the scalar it holds.
-func (r *nodeReader) node(n *value.Node) *tv {
-	if n == nil {
+func (r *nodeReader) node(n value.Node) *tv {
+	if !n.IsValid() {
 		return nil
 	}
 	if v, ok := r.seen[n]; ok {
@@ -261,7 +261,6 @@ func (r *nodeReader) node(n *value.Node) *tv {
 	}
 	v := &tv{}
 	r.seen[n] = v
-	d := nodes.D(n)
 	elems := func() []*tv {
 		out := make([]*tv, n.Len())
 		for i, e := range n.Elems() {
@@ -271,6 +270,8 @@ func (r *nodeReader) node(n *value.Node) *tv {
 	}
 	switch n.Kind() {
 	case value.KindString, value.KindTuple, value.KindList:
+		p, dist := value.StoredOf(n)
+		d := nodes.D(p)
 		v.k = vNode
 		if d.Kind.IsNodeType() {
 			v.name = d.Kind.TypeName()
@@ -289,11 +290,12 @@ func (r *nodeReader) node(n *value.Node) *tv {
 			if v.caps == nil {
 				v.caps = map[string]*tv{}
 			}
-			v.caps[f.Name] = r.field(f.Value)
+			v.caps[f.Name] = r.stored(f.Value, dist)
 		}
 	case value.KindError:
+		p, _ := value.StoredOf(n)
 		v.k = vError
-		if d.Kind.Base == valueimpl.BaseMissing {
+		if nodes.D(p).Kind.Base == valueimpl.BaseMissing {
 			v.k = vMissing
 		}
 	case value.KindStruct:
@@ -316,11 +318,15 @@ func (r *nodeReader) node(n *value.Node) *tv {
 	return v
 }
 
-// field reads the value of a struct field or a capture: a node, an int, a string, a bool or nil.
-func (r *nodeReader) field(x any) *tv {
+// field reads the value of a struct field.
+func (r *nodeReader) field(x value.Node) *tv { return r.node(x) }
+
+// stored reads the stored value x of a capture of a node at the distance dist: a stored node, an
+// int, a string, a bool or nil.
+func (r *nodeReader) stored(x any, dist int32) *tv {
 	switch x := x.(type) {
-	case *value.Node:
-		return r.node(x)
+	case *valueimpl.Node:
+		return r.node(value.NodeAt(x, dist))
 	case nil:
 		return nil
 	}
@@ -338,7 +344,7 @@ func (r *nodeReader) scalar(x any) *tv {
 		return &tv{k: vString, s: x}
 	case bool:
 		return &tv{k: vBool, b: x}
-	case *value.Node:
+	case value.Node:
 		return r.node(x)
 	}
 	return &tv{bad: fmt.Sprintf("a value of the Go type %T", x)}

@@ -6,7 +6,7 @@ import (
 
 	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/pkg/runtime"
-	"syntaxir.dev/sxir/pkg/runtime/value"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // ResetHistory releases incremental reuse history without changing the text,
@@ -34,7 +34,7 @@ func (d *Document) historyBytes() uint64 {
 // retainedBytes returns the bytes a parse under a memory limit starts with: the history, the memo
 // table's count, and the kept child and backend stacks.
 func (d *Document) retainedBytes() uint64 {
-	n := d.historyBytes() + uint64(cap(d.kids))*uint64(unsafe.Sizeof((*value.Node)(nil)))
+	n := d.historyBytes() + uint64(cap(d.kids))*uint64(unsafe.Sizeof((*valueimpl.Node)(nil)))
 	if d.memo != nil {
 		n += d.memo.ChargedBytes()
 	}
@@ -71,7 +71,7 @@ func (d *Document) CacheStats() runtime.CacheStats {
 		s.EstimatedBytes += uint64(cap(run.Elems)) * uint64(unsafe.Sizeof(state.RunElem{}))
 	}
 	s.EstimatedBytes += uint64(cap(d.edits)) * uint64(unsafe.Sizeof(state.DocEdit{}))
-	s.EstimatedBytes += uint64(cap(d.kids)) * uint64(unsafe.Sizeof((*value.Node)(nil)))
+	s.EstimatedBytes += uint64(cap(d.kids)) * uint64(unsafe.Sizeof((*valueimpl.Node)(nil)))
 	if d.machine != nil {
 		s.EstimatedBytes += d.machine.RetainedBytes()
 	}

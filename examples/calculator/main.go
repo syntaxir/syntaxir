@@ -43,29 +43,29 @@ func eval(p runtime.Parser, src string) (float64, error) {
 }
 
 // evalNode evaluates the AST (Number, Binary, Unary) built by the actions of calc.sxir.
-func evalNode(n *value.Node) (float64, error) {
+func evalNode(n value.Node) (float64, error) {
 	switch n.Type() {
 	case "Number":
 		return strconv.ParseFloat(n.Text(), 64)
 	case "Unary":
-		x, err := evalNode(n.Field("X").(*value.Node))
+		x, err := evalNode(n.Field("X"))
 		if err != nil {
 			return 0, err
 		}
-		if n.Field("Op").(*value.Node).Text() == "-" {
+		if n.Field("Op").Text() == "-" {
 			return -x, nil
 		}
 		return x, nil
 	case "Binary":
-		l, err := evalNode(n.Field("Left").(*value.Node))
+		l, err := evalNode(n.Field("Left"))
 		if err != nil {
 			return 0, err
 		}
-		r, err := evalNode(n.Field("Right").(*value.Node))
+		r, err := evalNode(n.Field("Right"))
 		if err != nil {
 			return 0, err
 		}
-		switch op := n.Field("Op").(*value.Node).Text(); op {
+		switch op := n.Field("Op").Text(); op {
 		case "+":
 			return l + r, nil
 		case "-":

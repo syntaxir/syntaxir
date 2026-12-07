@@ -12,7 +12,7 @@ import (
 
 var documentBenchmarkRecordCounts = [...]int{256, 4096} // 1/20 KiB UTF-8
 
-var documentBenchmarkResult *Node
+var documentBenchmarkResult Node
 
 // documentBenchmarkFixture returns a warm Document over base, edited once at its last value and
 // restored to base, so that every benchmark operation starts from the same warm state. The edited

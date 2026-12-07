@@ -59,14 +59,14 @@ func checkFlowGrammars(t *testing.T, gs []flowGrammar, op bytecode.FlowOp) {
 func parseFlowCase(t *testing.T, prog *Program, input string, o ParseOptions) (string, string) {
 	t.Helper()
 	n, msg, _ := parseChargedOpts(t, prog, input, o)
-	if n == nil {
+	if !n.IsValid() {
 		return "<nil>", msg
 	}
 	var b strings.Builder
 	b.WriteString(n.String())
-	var walk func(n *value.Node)
-	walk = func(n *value.Node) {
-		if n == nil {
+	var walk func(n value.Node)
+	walk = func(n value.Node) {
+		if !n.IsValid() {
 			b.WriteString(" -")
 			return
 		}
