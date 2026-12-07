@@ -675,7 +675,7 @@ rule R2 = l:"c"* ";" y:"a"* => map($l, (q) => $y)
 rule main = x:R => len(map($x, (e) => len(map(e, (f) => 1))))
 rule R = l:"b"* ";" y:"a"* => map($l, (q) => $y)
 `, ClassPoly, 2, -1},
-	// The same control with the sequence of R written in groups, which the view rewrites.
+	// The same control with the sequence of R written in groups, which the view does not reshape.
 	{"indexes", "map over the value of a rule written in groups, control", `@start
 rule main = x:R => len(map($x, (e) => len(map(e, (f) => 1))))
 rule R = (l:"b"*) (";") y:"a"* => map($l, (q) => $y)
@@ -697,6 +697,18 @@ rule R = l:"b"* ";" y:"a"* => map($l, (q) => $y)
 	{"indexes", "map over an element of the value of a rule, control", `@start
 rule main = x:R => len(map($x[0], (e) => len(map(e.$as, (f) => 1))))
 rule R = l:"b"* ";" ys:(as:"a"+ ",")* => map($l, (q) => $ys)
+`, ClassLinear, 0, -1},
+	// The same control with the sequence of R written in groups, which the view does not reshape.
+	{"indexes", "map over an element of the value of a rule written in groups, control", `@start
+rule main = x:R => len(map($x[0], (e) => len(map(e.$as, (f) => 1))))
+rule R = (l:"b"*) (";") ys:(as:"a"+ ",")* => map($l, (q) => $ys)
+`, ClassLinear, 0, -1},
+	// An index into a value that the view reshapes, as above, whose whole value is still linear:
+	// in the grammar as written $x[0] is the list ys, whose elements add up to at most the input.
+	{"indexes", "map over a member of a node that the view reshapes, control", `@start
+rule main = x:(R #cut / R2 #cut) => len(map($x[0], (e) => len(map(e.$as, (f) => 1))))
+rule R = "b" ys:(as:"a"+ ",")* => $ys
+rule R2 = "c" ys:(as:"a"+ ",")* => $ys
 `, ClassLinear, 0, -1},
 }
 
