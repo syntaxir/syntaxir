@@ -1550,6 +1550,41 @@ succeed and the evaluations of the expression: with `operand "x"` and
 `prefix "-"`, each prefix try of the input `-`$^n$ `!` consumes its `-`,
 and its activation succeeds though no operator is applied.
 
+**Evaluations of the parts of an Operators Rule.** Let an evaluation of an
+Operators Rule expression hold $s$ activations of the operators that succeed.
+Outside the calls that its parts make, it evaluates
+
+| Part | Evaluations at most |
+| --- | --- |
+| The `skip` | $38 + 117s$ |
+| Each prefix operator part, and each `operand` item | $13 + 39s$ |
+| Each infix and postfix operator part | $25 + 78s$ |
+| The actions of the operator parts, all together | $12 + 39s$ |
+| The actions of the `operand` items, all together | $13 + 39s$ |
+
+and it has at most $4 + 13s$ activations, $12 + 39s$ tries, $13 + 39s$ levels
+and heads, and $25 + 78s$ rounds.
+
+*Proof.* The activations, tries and levels are those of *Activations of the
+operators that do not succeed*, with the $s$ that succeed added to the
+$4 + 12s$ that do not. Each level has one head, and each round of a level other
+than its last is a try, so the rounds number at most the tries plus the levels,
+$25 + 78s$. Every evaluation of a part of the rule outside the calls of its
+parts lies in a head or a round (*Operators Rules*). A head evaluates the
+`skip` once, each prefix part once and each `operand` item at most once, and a
+round the `skip` once and each infix and postfix part once, which gives the
+table: the `skip` once in each head and each round, $38 + 117s$. A level
+applies at most one operator for each of its tries, a try evaluating the action
+of the part that it applies once, and the operand that a head matches evaluates
+the action of its item once; a settled outcome that a carry holds evaluates
+nothing. $\square$
+
+The successful activations are counted as those of any scanning source
+(*Direct activations*, *Repeats*), and every other count of the table is a
+constant for each evaluation of the expression and each successful
+activation. The constants are the evaluations that a bound derived from the
+grammar takes for these parts.
+
 The parser selects an operator at a position by trying the operator parts
 there, and can try them again at the same position when an inner level returns
 there because the operator it selected binds less tightly or its right operand
@@ -12099,6 +12134,63 @@ growth activations owned by memoized evaluations are those of *Activations
 held by heads*, whose count rests on Lemma 3, *Replayed activations* and
 *Links to heads* and on no bound of this lemma, so part 1 can use it in the
 order of Lemma 4; the others are those of the families of growths.
+
+**Steps of the growths of a cycle.** The steps of the growths count as
+follows, each step being one body evaluation of its leader.
+
+1. An outer growth with $a$ successful growth activations takes at most
+   $a + 2$ steps, and each key has at most two outer growths, one in each
+   lookahead state. So for one leader, binding level and combination of the
+   values of the variables that it reads, the steps of the outer growths
+   number at most $4\hat{n}$ plus their successful growth activations. These
+   are activations of the scanning source at the call that starts the growth,
+   counted as the iterations of a repetition at that place are: at most two
+   direct in one body evaluation at each position beyond the first $c_W$
+   positions of the growth, one in each lookahead state, and at most $c_W$
+   for each growth before them.
+2. A growth of a leader $R$ that a step of a growth of a leader $S$ starts at
+   the position $p$ of that growth takes, by *Growths inside a step*, at most
+   three steps more than the length by which its result passes the end of the
+   seed of the step (the second kind), at most two steps more than the length
+   of one of a constant number of results (the third kind), or the steps of
+   an earlier growth of $R$ in the context again (the first kind). Summed
+   over the steps of a growth of $S$ that takes $t$ steps, consumes $\ell$
+   units and whose growth activations consume $\ell_a \le \ell$ of them, the
+   growths of $R$ of the second kind that the steps keep take at most
+   $3t + \ell_a$ steps, and those of the third kind that they keep lie in at
+   most a constant number of steps of $S$ (*Results that do not include the
+   seed*), at most $\ell + 2$ steps in each; a growth of $R$ whose result a
+   step can throw away is an activation of the scanning source at its call,
+   counted as in part 1. A growth of the first kind that the parse takes
+   again in full is one of the second or the third kind (*Reuse in a
+   context*).
+   The growths nested at $p$ are at most as deep as the cycle has pairs of a
+   leader and a binding level (*Calls in a context of growths*), so the steps
+   at depth $j$ are bounded by applying this to the steps at depth $j - 1$.
+3. In one step, the body of a rule $Q$ of the cycle other than a leader is
+   evaluated at most once for each chain of left calls from the body of the
+   leader of the step to $Q$ through rules other than leaders, outside the
+   growths that the step starts at $p$ (*Calls in a context of growths*). A
+   parse that answers calls in a context evaluates fewer.
+
+*Proof.* Part 1 is part 1 of *Growths at many positions*, with the keys of
+*Families of growths* and the count of *Direct growth activations*. Part 2
+sums the kinds of *Growths inside a step*: a growth of the second kind whose
+result a step keeps passes the end of the seed by at most what that step adds
+to the result of $S$ (condition 5), and those additions are the consumptions
+of the growth activations of $S$, which add up to $\ell_a$, with three steps for
+each of the $t$ steps; a step that keeps a result of the third kind has a
+result that does not include the seed, and the growth of $R$ takes at most two
+steps more than the length of that result, which is at most $\ell$. Part 3 is the tree of *Calls in a context of growths*,
+whose calls at $p$ through rules other than leaders follow such chains, each
+chain shorter than the number of rules. $\square$
+
+For a single leader with no other leader at $p$, part 1 makes the steps at
+one position and lookahead state at most two, plus the successful growth
+activations there: in `rule e = f "q" / e "x" / ""` called as `e e "y"` on
+`xy` repeated, the growth at the `x` takes three steps (the seed `""`, the
+`x`, and the step that does not grow), and the growth at the `y` two, five
+steps for two positions in each lookahead state.
 
 **Second outer growths.** The outer growths of a key are at most two, the
 first in lookahead state $1$ and the second in state $0$. They read no growth
