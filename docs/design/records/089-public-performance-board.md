@@ -391,13 +391,15 @@ differential check per case.
   first capture a rung of 2.4 GB in the sweep reached the 4 GB cap warm. A scaling rung is timed only when its sweep
   peak is at most half the memory cap; a larger one is a single run.)
   (Amended 2026-12-07: allocated bytes and allocations are counted, not exact. With the collector off and no
-  collection during the measurement, two processes of one build and input still count slightly differently: by
-  about one allocation and 160 B in encoding/json, and by 16 to 32 B in SyntaxIR, where maps grow differently under
-  their per-process random seeds; no setting of the toolchain fixes either. The board gives these values a kind of
-  their own, counted, beside timed, single and exact, and the method section states the observed spread. Each row and
-  rung is counted once, in a process of its own; a tenth of them, chosen by a hash, are counted twice, and the two
-  counts agree when bytes and allocations are each within 1e-4 of the larger or the allocations within 2. Counts that
-  do not agree fail the capture. Compute units and sizes stay exact. A rung's count comes from a count run beside the
+  collection during the measurement, two processes of one build and input still count slightly differently: about
+  one parse in a hundred deviates, typically by 1 to 3 allocations and tens to hundreds of bytes, as a library fills a
+  cache in one process and not in another or a map grows differently under its per-process random seed; the largest
+  difference observed was 6 allocations and 43 KB (0.6%), when a map took one more table. No setting of the toolchain
+  fixes either. The board gives these values a kind of their own, counted, beside timed, single and exact, and the
+  method section states the observed spread, which does not move a verdict at the bound of 1.05. Each row and rung is
+  counted once, in a process of its own; a tenth of them, chosen by a hash, are counted twice, and the two counts
+  agree when their allocations are within max(16, 1%) and their bytes within max(64 KiB, 1%). Counts that do not
+  agree fail the capture. Compute units and sizes stay exact. A rung's count comes from a count run beside the
   sweep's run, which keeps the collector on so that its time, peak and outcome are unchanged; a count during which
   the collector ran is not clean, and a scaling series' allocated bytes end before its first rung without a clean
   count.)
