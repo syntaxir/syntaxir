@@ -33,12 +33,14 @@ A node is an opaque value that stands for what a rule produced, and `node.Kind()
 | `value.KindValue` | Another value that an action built, such as an `int` or a `bool` | `Value()` |
 
 A `value.Node` is a small comparable value that you pass by value. Its zero value stands for `nil` and `IsValid()`
-tells it apart. `Elem(i)` returns the zero `Node` for an optional element that did not match. `node.Field(name)`
-returns the value of a field of a struct, or the zero `Node` if the field is absent or nil, and ranging over
-`node.Fields()` yields each field name and value in the order the action wrote them. A field value is a `Node` too: a
-field that holds an `int`, a `string` or a `bool` gives a `value.KindValue` node whose `Value()` is that scalar.
-`Field` and `Fields` also return the captures of a node, but only when the parser is compiled with source information
-(see [Printing and JSON](#printing-and-json)). `node.IsTerminal()` reports whether a node is a leaf: a string that the input matched, or an error.
+tells it apart. Two handles are equal exactly when they refer to the same node, so a handle works as a map key; a
+handle stored in an `any` compares equal only to another `Node`. `Elem(i)` returns the zero `Node` for an optional
+element that did not match. `node.Field(name)` returns the value of a field of a struct, or the zero `Node` if the
+field is absent or nil, and ranging over `node.Fields()` yields each field name and value in the order the
+action wrote them. A field value is a `Node` too: a field that holds an `int`, a `string` or a `bool` gives a
+`value.KindValue` node whose `Value()` is that scalar. `Field` and `Fields` also return the captures of a node, but
+only when the parser is compiled with source information (see [Printing and JSON](#printing-and-json)).
+`node.IsTerminal()` reports whether a node is a leaf: a string that the input matched, or an error.
 
 The root of the grammar above is the list that `$ps` captured, and its elements are `Pair` structs:
 
@@ -202,7 +204,8 @@ right operand: 3 8 9
 ```
 
 The inner `Bin` covers `1 - 2` and the outer one the whole input, even though the inner node was created inside the
-lambda. A tuple or list node would be visited with `n.Elems()`; an element is `nil` where an optional did not match.
+lambda. A tuple or list node would be visited with `n.Elems()`; an element is the zero `Node` where an optional did
+not match.
 
 ## Migrating From Node Pointers
 
