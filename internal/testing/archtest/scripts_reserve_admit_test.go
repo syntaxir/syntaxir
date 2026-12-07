@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 // The admission of a reservation (hack/memguard-lib.sh mg_res_try) against the live holders: the threads are
@@ -429,6 +430,94 @@ func TestReserveOrdersTheWaitersOfEveryQueueByArrival(t *testing.T) {
 	}
 	if m, _ := filepath.Glob(filepath.Join(own, "reserve", "waiters", "*")); len(m) != 0 {
 		t.Errorf("the waiter that reserved stays in the order: %v", m)
+	}
+}
+
+// TestReserveObeysABarrierOfAnOlderCopy checks a barrier that an older copy of memguard-lib.sh wrote: a live
+// pid in reserve/barrier with no state and no waiter record of its own. A job that fits waits behind it and
+// does not pass it, and the barrier stays as it is for its job to remove.
+func TestReserveObeysABarrierOfAnOlderCopy(t *testing.T) {
+	mem := t.TempDir()
+	old, ostart := liveJob(t)
+	barrierOf(t, mem, old, ostart, "")
+	small := admitParams{class: "light", res: strconv.Itoa(gbytes), budget: strconv.Itoa(32 * gbytes), max: "4", total: "14"}
+	for i := 0; i < 2; i++ {
+		if got := admit(t, mem, small); !strings.HasPrefix(got, "refused:") || !strings.Contains(got, "first in line") {
+			t.Errorf("try %d of a job that fits behind an older copy's barrier: got %q", i+1, got)
+		}
+	}
+	if b, _ := os.ReadFile(filepath.Join(mem, "reserve", "barrier")); strings.TrimSpace(string(b)) != old+" "+ostart {
+		t.Errorf("the older copy's barrier changed: %q", b)
+	}
+	if got := barrierState(mem); got != "" {
+		t.Errorf("a state was written beside the older copy's barrier: %q", got)
+	}
+}
+
+// TestReserveNumbersArrivalsAfterTheLiveWaiters checks that a lost or damaged reserve/arrival does not let a
+// new waiter jump ahead: its arrival comes after every live waiter's.
+func TestReserveNumbersArrivalsAfterTheLiveWaiters(t *testing.T) {
+	for _, arrival := range []string{"", "x\n", "2\n"} {
+		mem := t.TempDir()
+		pid, start := liveJob(t)
+		hold(t, mem, pid, start, strconv.Itoa(31*gbytes), "2", "heavy")
+		w, wstart := liveJob(t)
+		waiterOf(t, mem, w, wstart, "heavy", 41)
+		f := filepath.Join(mem, "reserve", "arrival")
+		if arrival == "" {
+			_ = os.Remove(f)
+		} else {
+			write(t, f, arrival, 0o644)
+		}
+		big := admitParams{class: "heavy", res: strconv.Itoa(4 * gbytes), budget: strconv.Itoa(32 * gbytes), max: "12", total: "14"}
+		if got := admit(t, mem, big); !strings.HasPrefix(got, "refused:") {
+			t.Fatalf("arrival %q: a job over the budget: got %q", arrival, got)
+		}
+		if got := barrierPid(mem); got != w {
+			t.Errorf("arrival %q: the barrier is %q, want the live waiter %s", arrival, got, w)
+		}
+		if b, _ := os.ReadFile(f); strings.TrimSpace(string(b)) != "42" {
+			t.Errorf("arrival %q: the counter is %q, want 42", arrival, b)
+		}
+	}
+}
+
+// TestReserveDropsAZombieWaiter checks that a waiter that ended and is not yet reaped (a zombie) leaves the
+// order: it holds no barrier, and a job that fits reserves without passing it.
+func TestReserveDropsAZombieWaiter(t *testing.T) {
+	needTools(t)
+	mem := t.TempDir()
+	z := exec.Command("sleep", "0.3")
+	if err := z.Start(); err != nil {
+		t.Fatal(err)
+	}
+	pid := strconv.Itoa(z.Process.Pid)
+	out, err := exec.Command("ps", "-o", "lstart=", "-p", pid).Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	waiterOf(t, mem, pid, strings.TrimSpace(string(out)), "heavy", 1)
+	// The child ends and stays a zombie until Wait.
+	for begin := time.Now(); ; time.Sleep(20 * time.Millisecond) {
+		st, _ := exec.Command("ps", "-o", "stat=", "-p", pid).Output()
+		if strings.HasPrefix(strings.TrimSpace(string(st)), "Z") {
+			break
+		}
+		if time.Since(begin) > 10*time.Second {
+			t.Fatalf("the child never became a zombie: %q", st)
+		}
+	}
+	t.Cleanup(func() { _ = z.Wait() })
+	small := admitParams{class: "light", res: strconv.Itoa(gbytes), budget: strconv.Itoa(32 * gbytes), max: "4", total: "14",
+		env: []string{"SXIR_MEM_BARRIER_BYPASS=0"}}
+	if got := admit(t, mem, small); !strings.HasPrefix(got, "admitted") {
+		t.Errorf("a job behind a zombie waiter: got %q", got)
+	}
+	if _, err := os.Stat(filepath.Join(mem, "reserve", "waiters", pid)); !os.IsNotExist(err) {
+		t.Errorf("the zombie stays a waiter: %v", err)
+	}
+	if got := barrierPid(mem); got != "" {
+		t.Errorf("the barrier is %q after the zombie left", got)
 	}
 }
 

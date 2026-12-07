@@ -35,6 +35,15 @@ mg_alive() {
   [ -z "${2:-}" ] || [ "$(mg_lstart "$1")" = "$2" ]
 }
 
+# mg_waiting PID [LSTART]: as mg_alive, and the process is not a zombie: a waiter that was killed and not yet
+# reaped waits for nothing, and must not hold the order of the memory waiters.
+mg_waiting() {
+  local st
+  mg_alive "$@" || return 1
+  st=$(ps -o stat= -p "$1" 2>/dev/null | tr -d ' ') || true
+  [ -n "$st" ] && [ "${st#Z}" = "$st" ]
+}
+
 mg_job=
 mg_nice=
 mg_watch=
@@ -46,6 +55,7 @@ mg_res_oldest=
 mg_res_oldest_class=
 mg_res_oldest_start=
 mg_res_legacy=
+mg_res_newest=0
 mg_res_bytes=
 mg_res_budget=
 mg_res_why=
@@ -196,10 +206,13 @@ mg_res_unlock() { exec 8>&-; }
 # A barrier that an older copy of this file wrote (a live pid with no state and no waiter record of its own)
 # is obeyed as it is, with no pass, until its job removes it; the waiters queue behind it in their order.
 #
+# A job that its reservation stopped reruns alone (class alone) and, refused again, joins the order anew with
+# a new arrival: its earlier place went when it reserved.
+#
 # Lock order: a job's queue lock (the claim flock of testslot.sh, benchlock.lock) is taken before the
 # reservation lock, and nothing that waits is taken while the reservation lock is held. A waiter holds
-# nothing, so the waits point only at the holders, which run to their end, and at the barrier, which is
-# first in its queue: no cycle.
+# nothing, so the waits point only at the holders, which run to their end, and at the barrier's job, the
+# oldest memory waiter, which waits only for the holders: no cycle.
 mg_res_try() {
   local d=$SXIR_MEM_DIR/reserve f p st r c tg cl used=0 cpus=0 other=0 n=$$ free want need fits=0
   local bpid= bclass= bypassed=0 sp sc sn a
@@ -265,8 +278,10 @@ mg_res_try() {
   # A refused job keeps its place in the order from its first refusal.
   if [ ! -f "$d/waiters/$n" ]; then
     mkdir -p "$d/waiters" || mg_die "cannot create $d/waiters"
+    # The next arrival comes after every live waiter's, even when reserve/arrival was lost or damaged.
     a=$(cat "$d/arrival" 2>/dev/null || true)
     case $a in '' | *[!0-9]*) a=0 ;; esac
+    [ "$a" -ge "$mg_res_newest" ] || a=$mg_res_newest
     a=$((a + 1))
     printf '%s\n' "$a" > "$d/arrival.$n" && mv -f "$d/arrival.$n" "$d/arrival" || mg_die "cannot number the arrival"
     printf '%s %s %s %s\n' "$n" "$a" "$mg_plan_class" "$(mg_lstart "$n")" > "$d/waiters/.$n.tmp" \
@@ -279,19 +294,21 @@ mg_res_try() {
 }
 
 # mg_res_order, under the reservation lock, reads the order of the memory waiters: mg_res_oldest (and
-# mg_res_oldest_class, mg_res_oldest_start) is the live waiter of the lowest arrival, or empty; dead
-# waiters are removed. mg_res_legacy is the pid of a live barrier that an older copy of this file wrote
+# mg_res_oldest_class, mg_res_oldest_start) is the live waiter of the lowest arrival, or empty, and
+# mg_res_newest the highest arrival of a live waiter (0 when none); dead waiters, zombies included
+# (mg_waiting), are removed. mg_res_legacy is the pid of a live barrier that an older copy of this file wrote
 # (no state and no waiter record of its pid), or empty; a dead barrier without a waiter is removed.
 mg_res_order() {
   local d=$SXIR_MEM_DIR/reserve f wp wa wc ws oa= bp= bs= sp=
-  mg_res_oldest= mg_res_oldest_class= mg_res_oldest_start= mg_res_legacy=
+  mg_res_oldest= mg_res_oldest_class= mg_res_oldest_start= mg_res_legacy= mg_res_newest=0
   for f in "$d"/waiters/*; do
     [ -f "$f" ] || continue
     case ${f##*/} in .*) continue ;; esac
     wp= wa= wc= ws=
     read -r wp wa wc ws < "$f" || true
     case ${wa:-} in '' | *[!0-9]*) rm -f "$f"; continue ;; esac
-    if [ -n "$wp" ] && mg_alive "$wp" "$ws"; then
+    if [ -n "$wp" ] && mg_waiting "$wp" "$ws"; then
+      [ "$wa" -le "$mg_res_newest" ] || mg_res_newest=$wa
       if [ -z "$oa" ] || [ "$wa" -lt "$oa" ]; then
         oa=$wa mg_res_oldest=$wp mg_res_oldest_class=$wc mg_res_oldest_start=$ws
       fi
@@ -302,7 +319,7 @@ mg_res_order() {
   { read -r bp bs < "$d/barrier"; } 2>/dev/null || true
   { read -r sp _ < "$d/barrier.state"; } 2>/dev/null || true
   if [ -n "${bp:-}" ] && [ "${sp:-}" != "$bp" ] && [ ! -f "$d/waiters/$bp" ]; then
-    if mg_alive "$bp" "${bs:-}"; then mg_res_legacy=$bp; else rm -f "$d/barrier"; fi
+    if mg_waiting "$bp" "${bs:-}"; then mg_res_legacy=$bp; else rm -f "$d/barrier"; fi
   fi
 }
 

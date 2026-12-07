@@ -119,8 +119,9 @@ includes compressed memory: plain RSS misses it, and it was what grew.
   until the barrier's job does, so the holders run to their end and the room grows. No job passes the
   barrier of a job that must run alone: a rerun alone, or a timed (exclusive) run, which must start on
   time. The barrier's wait is bounded: the holders at its arrival and at most that many jobs that passed
-  it each run to their end, and then its room is free. A waiter that reserves, ends or dies leaves the
-  order, and the next one holds the barrier. A timed (exclusive) job needs the whole budget and ignores
+  it each run to their end, and then its room is free. A waiter that reserves, ends or dies (a zombie
+  counts as dead) leaves the order, and the next one holds the barrier; a job that its reservation
+  stopped reruns alone and, if refused again, joins the order anew with a new arrival. A timed (exclusive) job needs the whole budget and ignores
   the barrier without counting as a pass; it waits only for the test slots to drain, as before.
   `queue-status.sh` lists the waiters in order.
 - Why this cannot deadlock. A waiting job holds nothing, so a wait points only at running holders,
