@@ -2484,7 +2484,8 @@ a unit is committing give the following cases.
    continuation reaches it after leaving a body through a call that nests at one
    end, and *Calls that call no rule* below bounds its re-evaluations at one
    position where the parser leaves or starts no growth step and no evaluation
-   in a context of growths between them. A scan-only rule is shared there as
+   in a context of growths between them, and no frame that it counts is an
+   evaluation of an Operators Rule (step 1 of [Open Steps](#open-steps)). A scan-only rule is shared there as
    well, by *Calls of scan-only rules* below. A rule of a cycle other than a leader is memoized at a call that is
    not a left call: a growth of its cycle at the position of the call that was
    in progress would be evaluating, at that position, every rule from the
@@ -3309,6 +3310,13 @@ starts after the end of $w_l$, which contains $\alpha_{l-1}$ and so ends
 no earlier than the end of $w_i$. So $k - i + 1$ is at most $c'$ times that
 number, which is the bound of the claim. $\square$
 
+Only the number in the claim rests on its exclusion of the frames that are
+evaluations of an Operators Rule, through $c'$. The other conclusions of the
+proof, that the parser starts no evaluation before $p$ from the end of
+$w_i$ to $e'_k$, that each frame that a link leaves succeeds and ends at
+$p$, and that no two outer links have one call place, use no count of calls
+and hold for every frame; the claims below that cite them use only these.
+
 **Leaf links after other shared calls.** Let the rule $r$ of the links
 $l < l'$ of $\sigma$ at $q$ call no rule, read no variable, not be memoized
 at its calls and not be a scan-only rule, and let the shared call of each
@@ -3520,10 +3528,9 @@ frames of $C_\tau$ and at most the outer links plus one frames of $C_<$, and eac
 makes at most $c'$ calls at $\tau$, nested at most $|\text{rules}|$ deep, so
 these frames number at most $(|\text{rules}| + |\text{places}| + 3)
 \sum_{d=1}^{|\text{rules}|} c'^{\,d}$, the outer links being at most
-$|\text{places}| + 1$. With the at most $|\text{rules}|$ frames of $C_\tau$
-that end before $e'_k$, the innermost one that does not and the at most
-$|\text{places}| + 2$ values of the innermost frame of $C_<$, the frames
-$F_l$ number at most $(|\text{rules}| + |\text{places}| + 3)
+$|\text{places}| + 1$. The frames $F_l$ are among those roots, the frames
+of $C_\tau$ and of $C_<$ counted above, and these frames below them, so they
+number at most $(|\text{rules}| + |\text{places}| + 3)
 \sum_{d=0}^{|\text{rules}|} c'^{\,d}$, and the
 units $w_{i+1}, \ldots, w_k$, which are distinct, at most $c'_e$ times
 that. $\square$
@@ -7333,6 +7340,8 @@ most the product of the sizes $|S_v|$ of the value sets of Lemma 8.
 **Leaf links in a parse that keeps records.** In a parse whose records are
 exact, (R1) of the [Setting](#setting), *Growths around a leaf link*,
 *Calls that call no rule* and *Outer links across runs* hold as stated,
+the bound of the second for frames that are no evaluations of an
+Operators Rule, as there (step 1 of [Open Steps](#open-steps)),
 and *Outer links inside a memoized link* holds with case (d) of the
 covered keys beside cases (a) and (b), which arises there only for an
 activation that lies, inside $e'_j$, in an iteration of the kind. Where
@@ -7964,22 +7973,29 @@ the result observed; such a link can lead to an activation held by a head.
 
 **Cover of a source.** Let $\sigma$ be a scanning source, other than a
 bounded scan, of the body of a rule $R$ that calls a rule or is memoized at
-its calls, and let $q$ be a position. Under the hypotheses of *Activations
-held by heads*, and outside what that claim leaves to Lemma 5 and to step 1
-of [Open Steps](#open-steps), at most six successful activations of
+its calls, and let $q$ be a position. Let the hypotheses of *Activations
+held by heads* hold at every position; they are not shown in general, and
+the free activations and the links that they exclude are left open by step 1
+of [Open Steps](#open-steps). Then, outside the activations that that
+claim leaves to Lemma 5 and to step 1, at most six successful activations of
 $\sigma$ that memoized evaluations own start at $q$ in the whole parse. So
 the activations of $\sigma$ number at most
 $$6\hat{n} + G(\sigma) + F(\sigma),$$
 where $G(\sigma)$ is the number of successful activations of $\sigma$ that
-growth steps and evaluations in a context of growths own, which Lemma 5
-counts, and $F(\sigma)$ the number of those that do not succeed: at most one
-for each evaluation of $\sigma$, its last, and for the operators of an
-Operators Rule at most $4 + 12s$ for an evaluation of the expression in
-which $s$ activations of the operators succeed.
+Lemma 5 counts: those that growth steps and evaluations in a context of
+growths own, and those, owned by memoized evaluations, that case 5 or a
+dropped step at the position of its growth repeats; and $F(\sigma)$ the
+number of those that do not succeed: at most one for each evaluation of
+$\sigma$, its last, and for the operators of an Operators Rule at most
+$4 + 12s$ for an evaluation of the expression in which $s$ activations of
+the operators succeed. A rule that calls a rule has no leaf link, whether
+the parse memoizes it or not, since the rule of a leaf link is $R$ and calls
+no rule (*Links to heads*), so all the links of $\sigma$ are memoized.
 
 *Proof.* Under the hypotheses, the successful activations of $\sigma$ at
 $q$ held by heads are at most one, $\alpha_1$ (*Links to heads*), apart from
-those that the claim above leaves to Lemma 5 and to step 1. An activation
+those that the claim above leaves to Lemma 5, which $G(\sigma)$ holds, and
+to step 1. An activation
 held by a memoized evaluation corresponds to one held by the head of its
 class, and distinct ones to distinct ones (*Replayed activations*), and a
 class has at most six memoized evaluations, three of each variant (Lemma 3),
