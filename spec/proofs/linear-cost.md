@@ -4548,10 +4548,10 @@ the grammar fails condition 2 outside a fourth case:
 
 - (4) the seed has at most $c_w$ characters,
 
-whose steps are bounded as above. Not shown are a $U$ that is a step of
-$H$, dropped or kept, a $\kappa$ that is a left call of $T$ at another
-binding level, which starts a growth of its own at $q$, and a growth $H$ of
-$R$ at another binding level.
+whose steps are bounded as above. Not shown is a $U$ that is a step of
+$H$, dropped or kept; a $\kappa$ that is a left call of $T$ at another
+binding level and a growth $H$ of $R$ at another binding level do not arise
+(*Calls in a context of growths*).
 
 *Proof.* Every read of the seed in $\sigma'$ is a call of $R$ at $q$ that
 returns the seed, a success. Only those reads answer otherwise in
@@ -4839,8 +4839,8 @@ the input from $q$ past the end of $w$, up to $e' > e_s$. As in the words
 of the case of an alternative that is not growing, $w$ then does not
 exclude $Q$, and the grammar fails condition 2. So the seed is empty or has
 at most $|w| \le c_w$ characters: case (4). The claim leaves aside a
-$\kappa$ that is a left call of $T$ at another binding level, which starts a
-growth of its own at $q$, and a $U$ that is a step of $H$. $\square$
+$U$ that is a step of $H$; a $\kappa$ at another binding level does not
+arise. $\square$
 
 The claim needs the finite reading for every decision, not only for the
 form of `!K`: without it the comparison would follow the path $P$ through
@@ -4925,13 +4925,8 @@ reads of the seed* shows this for each such step apart from the second step
 of the growth, the steps whose seeds have at most $c_w$ characters, where
 $c_w$ is the length of the longest literal of the grammar, and the units
 that it leaves aside and does not reduce (part 1 of *Open parts of the kept
-steps*): a step, dropped or kept, of another growth at the position, a unit
-in the body of another leader $T$ whose path down to the read of the seed
-makes its first left call of a leader to $T$ at another binding level than
-that of its growth, and a unit in a growth of the same leader at another
-binding level. Those steps and units are not shown to be excluded, apart
-from those at another binding level, which do not arise under condition 3,
-where every growth is at no binding level (*Calls in a context of growths*).
+steps*): a step, dropped or kept, of another growth at the position.
+Those steps are not shown to be excluded.
 The claims above leave out the links between which the parser leaves or
 starts a growth step at the position, and so do not use this case.
 
@@ -10280,9 +10275,11 @@ targets a rule whose body is an Operators Rule ([Level-Restricted
 Calls](../language/operators-rule.md#level-restricted-calls)), and
 condition 3 keeps every such rule off the cycles. So every growth of a cycle
 is at no binding level, a left call of the leader of a growth is at its
-level, and the pairs are the leaders alone; the cases of this lemma at
-another binding level, as the left call above that starts a growth of its
-own, do not arise. In a parse with insertion, the engine also tells apart
+level, and the pairs are the leaders alone. So the cases at another binding
+level do not arise: the left call above that starts a growth of its own, and
+in *Later steps that abandon their reads of the seed* a left call of another
+leader at another binding level and a growth of the leader at one. In a parse
+with insertion, the engine also tells apart
 the growth of a leader that contains `#missing` called inside a lookahead,
 where insertion is disabled, which has a seed of its own; so a pair occurs
 there at most twice among the growths that enclose one another, and the
@@ -10485,9 +10482,8 @@ does not apply. The case is not shown when $A$ is committing against $Q$
 only through its words, in the steps of $R$ whose growing result has fewer
 than $c_w$ characters or, in the body of a third leader, in the steps of
 $T$ whose seed has at most $c_w$ characters; when $A$ lies in the body of a
-third leader and examines the input before its read, or its path down to
-the read makes its first left call of a leader to that leader at another
-binding level; or, in a rule that is not a leader, when $A$ is committing
+third leader and examines the input before its read; or, in a rule that is not
+a leader, when $A$ is committing
 through a shared call that reads the growing result of $T$ or at which the
 removal stops (*Open parts of the kept steps*). $\square$
 
@@ -10630,10 +10626,7 @@ claims of this lemma that rest on them hold apart from them:
    contains a scanning source, in the parts of the units that *Later steps
    that abandon their reads of the seed* leaves aside that it does not
    reduce: an abandoned unit that is a step, dropped or kept, of another
-   growth at the position, a unit in the body of another leader $T$ whose
-   path down to the read of the seed makes its first left call of a leader
-   to $T$ at another binding level than that of its growth, and a unit in a
-   growth of the leader at another binding level. The kept steps that its
+   growth at the position. The kept steps that its
    cases (1), (3) and (4) leave, the second step and steps whose seeds have
    at most $c_w$ characters, the hypothesis leaves out, and the claims that take it
    allow them, apart from the second remaining case of *Steps that begin
@@ -10649,11 +10642,10 @@ claims of this lemma that rest on them hold apart from them:
    than $c_w$ characters or, in the body of a third leader whose growth a
    step of $T$ nests, in the steps of $T$ whose seed has at most $c_w$
    characters (a constant number of each growth); when that unit lies in
-   the body of such a third leader and examines the input before its read,
-   or its path down to the read makes its first left call of a leader to
-   that leader at another binding level; or when it lies in a rule of the
-   cycle that is not a leader and is committing through a shared call that
-   reads the growing result of $T$ or at which the removal of shared calls
+   the body of such a third leader and examines the input before its read;
+   or when it lies in a rule of the cycle that is not a leader and is
+   committing through a shared call that reads the growing result of $T$ or at
+   which the removal of shared calls
    stops;
 3. in *Failures at the position of the growth*, an evaluation in a later
    step, with a seed that is not empty, of a growth of another leader that
@@ -10667,10 +10659,7 @@ claims of this lemma that rest on them hold apart from them:
    the steps of the outer growth whose nested step reaches it, unless those
    steps are a constant number.
 
-The cases of the first two at another binding level do not arise under
-condition 3, where every growth is at no binding level (*Calls in a context of
-growths*); the
-rest stay open. The first two bear on every claim that applies *Steps that
+The first two bear on every claim that applies *Steps that
 begin anew*:
 *Growths inside a step*, which takes the hypothesis on kept steps as a
 premise and uses the claim for a nested growth, and through it *Results
@@ -15097,10 +15086,7 @@ of the links, runs, frames and heads of step 1 is
 needed. Where step 1 speaks of a source, of a scan or of a rule that calls
 no rule, it means a source without records and its rule; where it leaves out
 a parse without records of scan sites, that case stays open, since the
-theorem covers such a parse. Where a step below lists a unit or a growth
-at another binding level, the case does not arise in a grammar that meets
-condition 3, where every growth is at no binding level (*Calls in a context of
-growths*).
+theorem covers such a parse.
 
 1. **Counting the activations of the sources without records in Lemma 4.** The claims of Lemma 4 reduce the scanned
    cost to the activations, show that the successful activations of a source
@@ -15384,10 +15370,7 @@ growths*).
    reading it only inside a lookahead or only in an alternative that it
    abandons, which *Later steps that abandon their reads of the seed*
    excludes apart from a step of another growth at the position in its
-   place, a unit of another leader $T$ whose path down to the read of the
-   seed makes its first left call of a leader to $T$ at another binding
-   level than that of its growth, a unit in a growth of the leader at
-   another binding level, and the second step of a growth and its
+   place and the second step of a growth and its
    kept steps whose seeds have at most as many characters as the longest
    literal of the grammar; and apart from a pair of nested evaluations
    with a unit on the path between
@@ -15472,10 +15455,7 @@ growths*).
    begin anew* on kept steps, which is not shown, for a leader with a
    scanning source, in the units that *Later steps that abandon their reads
    of the seed* leaves aside and does not reduce (step 1): a step of another
-   growth at the position, a unit of another leader $T$ whose path down to
-   the read of the seed makes its first left call of a leader to $T$ at
-   another binding level than that of its growth, and a unit in a growth of
-   the leader at another binding level; the second step and steps whose
+   growth at the position; the second step and steps whose
    seeds have at most $c_w$ characters, which its cases (1), (3) and (4)
    leave, the hypothesis leaves out. No claim takes the hypothesis for a leader without one,
    whose growths nest with no other (*Leaders without a scanning source*).
@@ -15489,10 +15469,10 @@ growths*).
    growth whose growing result has fewer than $c_w$ characters or, in the
    body of a third leader whose growth the nested one nests, in the steps
    of the nested growth whose seed has at most $c_w$ characters; when that
-   unit lies in the body of such a third leader and examines the input
-   before its read, or its path down to the read makes its first left call
-   of a leader to that leader at another binding level; or when it lies
-   in a rule of the cycle that is not a leader and is committing through a
+   unit lies in the body of such a third leader and examines the input before
+   its read;
+   or when it lies in a rule of the cycle that is not a leader and is
+   committing through a
    shared call that reads the growing result or at which the removal
    stops.
 3. **Operators Rules.** Proved given a check that condition 2 does not make.
@@ -15563,8 +15543,7 @@ growths*).
    characters or, in the body of a third leader whose growth the nested one
    nests, in the steps of the nested growth whose seed has at most $c_w$
    characters; when that unit lies in the body of such a third leader and
-   examines the input before its read, or its path down to the read makes
-   its first left call of a leader to that leader at another binding level;
+   examines the input before its read;
    or when it lies in a rule of the cycle that is not a leader and is
    committing through a shared call that reads the growing result or at
    which the removal stops;
