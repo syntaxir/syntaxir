@@ -1332,8 +1332,8 @@ position than a recorded start inside the same run does not reuse the record,
 and costs its own length.
 
 Parsers generated as Go or TypeScript source keep the records of scan sites as
-this section describes, with the same `T` and the same compute units; they keep no
-records of run sites.
+this section describes, with the same `T` and the same compute units, as they
+keep those of run sites ([Run Sites](#run-sites)).
 
 ### Classes of Growth
 
