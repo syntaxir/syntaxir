@@ -101,8 +101,11 @@ type contSpec struct {
 	// part or its right operand fails. operatorFailure drops them for a part that cannot fail after a
 	// source of its own and whose right operand cannot fail, also when the part fails after a source
 	// in the skip: the siblings start after the same evaluation of the skip, within the round, and
-	// examine none of its input again.
+	// examine none of its input again. It keeps them for a part whose sources can examine input
+	// beyond its match (overruns), which a sibling that wins the selection abandons.
 	refused bool
+	// sibling marks a continuation that goes on with another operator part of the round.
+	sibling bool
 }
 
 type unit struct {
@@ -649,7 +652,7 @@ func (k *classifier) walkOperators(pr *core.OperatorsRule, c wctx) {
 			if q.Kind == ast.Postfix {
 				sibling = instead(q.Line.Body)
 			}
-			conts = append(conts, contSpec{paths: []*cont{sibling},
+			conts = append(conts, contSpec{paths: []*cont{sibling}, sibling: true,
 				what: fmt.Sprintf("the operator part %s at %s", k.showOf(q.Line.Body), at(c.rule, k.posOf(q.Line.Body)))})
 		}
 		if p.Kind == ast.Prefix {
@@ -1466,9 +1469,10 @@ func (k *classifier) checkUnits() {
 		}
 		conts := k.withoutReentry(u)
 		if u.kind == unitOperator {
-			// An operator part that cannot fail after a source of its own, whose right operand cannot
-			// fail, is checked only against what follows a refusal, whatever its skip scans: the
-			// sibling parts of its round share the skip (operatorFailure).
+			// An operator part that cannot fail after a source, whose right operand cannot fail, is
+			// checked against what follows a refusal and, when the part can examine input beyond
+			// its match, against the sibling parts that can win the selection over it; the sibling
+			// parts of its round share the skip (operatorFailure).
 			var refusable bool
 			if conts, refusable = k.operatorFailure(u, conts); !refusable {
 				continue
