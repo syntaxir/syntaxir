@@ -25,7 +25,8 @@
 # ticket seq from slots/.seq under flock and, in the same step, writes its record
 # slots/queue/<seq, 12 digits>.<pid> ("<pid> <start time>"), so the records sort in arrival order.
 # Under the claim flock a waiter claims a slot only when the lowest record of a live waiter is its
-# own; records of dead waiters (pid gone, or start time differing) are removed on the way. As a
+# own, not counting the waiters that their memory reservation refused: those keep their place in the
+# machine's order of memory waiters (hack/memguard-lib.sh mg_res_try) instead; records of dead waiters (pid gone, or start time differing) are removed on the way. As a
 # backstop, a waiter that sees a free slot for TESTSLOT_STALL seconds (default 300) while it is not
 # first logs that to testslot-stalls.log and claims regardless, so the queue always progresses.
 # Compatibility: holders and waiters of earlier versions do not queue. A holder is respected as
@@ -132,17 +133,21 @@ mutex_stale() {
   fi
   [ -n "$(find "$D/.mutex" -maxdepth 0 -mmin +1 2>/dev/null)" ]
 }
-# first_waiter: under the claim flock, this job's record is the lowest of the live waiters. Records
-# of dead waiters are removed. A record that has gone is written again under its name.
+# first_waiter: under the claim flock, this job's record is the lowest of the live waiters that are not
+# memory waiters. A waiter that its memory reservation refused is in the machine's order of memory waiters
+# (hack/memguard-lib.sh mg_res_try, reserve/waiters/<pid>), which decides when it reserves, so it does not
+# hold the jobs behind it from trying: they pass its barrier or wait in that order. Records of dead
+# waiters are removed. A record that has gone is written again under its name.
 first_waiter() {
   local f p st
   [ -f "$rec" ] || echo "$me" > "$rec"
   for f in "$Q"/*; do
     [ -f "$f" ] || continue
+    [ "$f" != "$rec" ] || return 0
     read -r p st < "$f" || true
     if [ -n "${p:-}" ] && holder_alive "$p" "${st:-}"; then
-      [ "$f" = "$rec" ]
-      return
+      [ -f "$SXIR_MEM_DIR/reserve/waiters/$p" ] || return 1
+      continue
     fi
     rm -f "$f"
   done
