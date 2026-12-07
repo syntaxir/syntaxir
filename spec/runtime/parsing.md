@@ -2499,8 +2499,9 @@ bound by these conditions, and has to say so.
    that value on each step. The quantities start from those of the initial
    value, by their size degrees; the steps are the elements of the list, and
    the sizes of their elements add up to the size of the list, by the size
-   degrees of the three quantities of the list. A list that is not bounded
-   counts at least as many steps as the input has characters, except a list
+   degrees of the three quantities of the list. The classifier counts the
+   steps of a fold over a list that is not bounded at a degree of at least 1,
+   as if the list had as many elements as the input has characters, except a list
    built only from the first parameters of the folds around it and the
    parameters of lambdas inside it, as `acc` and `map(acc, (e) => e)` are,
    whose number of elements those folds bound over all their steps as above:
