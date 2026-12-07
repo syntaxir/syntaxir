@@ -109,8 +109,13 @@ mkdir -p "$dir" "$build" || die "cannot create $dir and $build"
 #   known:   res = peak * 5/4 + 256 MiB, at most the budget. The 5/4 covers the watch's one-second
 #            sampling and the run-to-run variation of a command; the 256 MiB covers the process start-up
 #            of a small job. A job that passes its reservation is stopped and reruns alone.
-#   unknown: heavy reserves the whole budget, so the job runs alone and is safe for any command;
-#            light reserves SXIR_MEM_LIGHT_GB (default 4 GiB) and runs beside the jobs that fit.
+#   unknown: heavy reserves the typical peak of its kind of command with the same margin, at least
+#            SXIR_MEM_DEFAULT_FLOOR_GB (default 4 GiB): the SXIR_MEM_DEFAULT_PCT percentile (default 90) of
+#            the peaks in the history of the gates (a key that runs hack/gate.sh) or of the other commands,
+#            when the history holds at least SXIR_MEM_DEFAULT_SAMPLES (default 5) of that kind, and the whole
+#            budget when it holds fewer. A job that passes the default is stopped and reruns alone, as with
+#            any reservation, and its peak becomes its history, so the default risks a rerun, never the
+#            budget. light reserves SXIR_MEM_LIGHT_GB (default 4 GiB) and runs beside the jobs that fit.
 #   alone:   the whole budget.
 #   declared: SXIR_MEM_RESERVE_GB, when it is set and the job is not alone, in place of the above, at most
 #            the budget: a job whose memory is bounded by design (a gate, whose test binaries bound their
@@ -137,15 +142,39 @@ if [ "$mode" = plan ]; then
 		if [ -f "$hist" ]; then peak=$(awk 'NR == 1 { print $1; exit }' "$hist"); fi
 		case $peak in '' | *[!0-9]*) peak= ;; esac
 	fi
+	# The default of a heavy command without history: the SXIR_MEM_DEFAULT_PCT percentile (nearest rank) of
+	# the peaks in the history of the commands of its kind, a gate (hack/gate.sh) or any other command, when
+	# the history holds at least SXIR_MEM_DEFAULT_SAMPLES of them; empty otherwise.
+	pct=${SXIR_MEM_DEFAULT_PCT:-90}
+	case $pct in '' | *[!0-9]* | 0) die "SXIR_MEM_DEFAULT_PCT must be an integer from 1 to 100, not '$pct'" ;; esac
+	[ "$pct" -le 100 ] || die "SXIR_MEM_DEFAULT_PCT must be an integer from 1 to 100, not '$pct'"
+	samples=${SXIR_MEM_DEFAULT_SAMPLES:-5}
+	case $samples in '' | *[!0-9]* | 0) die "SXIR_MEM_DEFAULT_SAMPLES must be a positive integer, not '$samples'" ;; esac
+	floor_gb=${SXIR_MEM_DEFAULT_FLOOR_GB:-4}
+	case $floor_gb in '' | *[!0-9.]* | *.*.* | .*) die "SXIR_MEM_DEFAULT_FLOOR_GB must be a positive number of GiB, not '$floor_gb'" ;; esac
+	typical=
+	if [ "$class" = heavy ] && [ -z "$peak" ] && [ -d "$dir/reserve/history" ]; then
+		typical=$(find "$dir/reserve/history" -type f -name '[0-9a-f]*' -exec awk 'FNR == 1' {} + 2>/dev/null | awk -v K="$key" -v Q="$pct" -v S="$samples" '
+			function kind(k) { return k ~ /gate\.sh( |$)/ ? "gate" : "other" }
+			BEGIN { want = kind(K) }
+			$1 ~ /^[0-9]+$/ { k = $0; sub(/^[0-9]+ /, "", k); if (kind(k) == want) v[n++] = $1 + 0 }
+			END {
+				if (n < S) exit
+				for (i = 1; i < n; i++) { x = v[i]; for (j = i - 1; j >= 0 && v[j] > x; j--) v[j + 1] = v[j]; v[j + 1] = x }
+				r = int((Q * n + 99) / 100); if (r < 1) r = 1
+				printf "%d", v[r - 1]
+			}') || typical=
+	fi
 	# The memory reservation is planned from the budget alone. The CPU maximum is a class limit: a heavy job
 	# (and a gate) runs at most 3 binaries of GOMAXPROCS 4; a light job 4 threads; an alone job the whole
 	# CPU budget. The share it gets is chosen at admission, from the CPUs that are free then.
-	read -r res cpumax <<< "$(awk -v B="$budget" -v P="$peak" -v L="$light_gb" -v D="$declared" -v C="$class" -v T="$total" 'BEGIN {
+	read -r res cpumax <<< "$(awk -v B="$budget" -v P="$peak" -v L="$light_gb" -v D="$declared" -v Y="$typical" -v F="$floor_gb" -v C="$class" -v T="$total" 'BEGIN {
 		gib = 2 ^ 30; b = int(B * gib)
 		if (C == "alone") r = b
 		else if (D != "") { r = int(D * gib); if (r > b || r <= 0) r = b }
 		else if (P != "") { r = int(P * 5 / 4) + 256 * 2 ^ 20; if (r > b) r = b }
 		else if (C == "light") { r = int(L * gib); if (r > b) r = b }
+		else if (Y != "") { r = int(Y * 5 / 4) + 256 * 2 ^ 20; f = int(F * gib); if (r < f) r = f; if (r > b) r = b }
 		else r = b
 		m = C == "alone" ? T : (C == "light" ? 4 : 12); if (m > T) m = T
 		printf "%d %d", r, m

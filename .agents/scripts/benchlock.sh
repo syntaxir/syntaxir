@@ -59,17 +59,18 @@
 # Memory (hack/memguard-lib.sh, machine-load.md): the command runs with memguard wired in (hack/memguard.sh
 # env), so its test binaries and the rest of the job (under a watch) count in the machine's memory budget,
 # SXIR_MEM_BUDGET_GB (default 32). Admission takes a reservation with the queue slot or lock: the peak that
-# the command reached before (its history, keyed by mg_key), with a margin, or the whole budget when it has
-# no history (a light run, SXIR_MEM_CLASS=light, reserves SXIR_MEM_LIGHT_GB). Shared jobs run together while
-# their reservations fit; an exclusive (timed) job needs the whole budget, so it runs alone. A job whose
-# reservation fits none of that waits holding nothing, and takes the barrier when it is first in line, so
-# that no later job starves it. The reservation is the command's memory cap: when the command passes it, its
-# peak goes to the history and the job reruns alone (SXIR_MEM_ALONE=1), with the whole budget. An exclusive
-# job is guarded and counted without the GOMEMLIMIT that memguard sets for the others, so that a timed run
-# measures the product's own GC, and its guards poll less often. Every job, exclusive ones included, keeps
-# -p times GOMAXPROCS within its CPU share of SXIR_CPU_BUDGET (default the CPUs less 4; an exclusive job runs
-# -p 1 with GOMAXPROCS at the budget) and runs its command at nice 10 (SXIR_CPU_NICE). When memory stopped
-# the job for good, the reason is the last line of its output and the exit status is 76.
+# the command reached before (its history, keyed by mg_key), with a margin, or the typical peak of its kind
+# of command when it has no history (hack/memguard.sh plan; a light run, SXIR_MEM_CLASS=light, reserves
+# SXIR_MEM_LIGHT_GB). Shared jobs run together while their reservations fit; an exclusive (timed) job needs
+# the whole budget, so it runs alone. A job whose reservation fits none of that waits holding nothing, and
+# takes the barrier when it is first in line, which at most SXIR_MEM_BARRIER_BYPASS later jobs that fit may
+# pass, so that no later job starves it. The reservation is the command's memory cap: when the command
+# passes it, its peak goes to the history and the job reruns alone (SXIR_MEM_ALONE=1), with the whole
+# budget. An exclusive job is guarded and counted without the GOMEMLIMIT that memguard sets for the others,
+# so that a timed run measures the product's own GC, and its guards poll less often. Every job, exclusive
+# ones included, keeps -p times GOMAXPROCS within its CPU share of SXIR_CPU_BUDGET (default the CPUs less 4;
+# an exclusive job runs -p 1 with GOMAXPROCS at the budget) and runs its command at nice 10 (SXIR_CPU_NICE).
+# When memory stopped the job for good, the reason is the last line of its output and the exit status is 76.
 #
 # Deadlock freedom: every waiter is ranked by the key (start, seq). seq is a counter handed out
 # under flock, so no two waiters share a key and exactly one live waiter is first; all waiters

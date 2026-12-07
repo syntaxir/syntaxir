@@ -56,7 +56,7 @@
 # internal/backend/codegen/golang/print count toward that number: their invocation of the other packages runs with the
 # rest. A failure to set the guard up stops the gate with status 2. A gate that runs outside testslot.sh and
 # benchlock.sh is a guarded job of its own, like theirs: it reserves its memory (hack/memguard-lib.sh mg_run: the
-# history of its command, or the whole budget when it has none; SXIR_MEM_CLASS=light plans a light job), waits until
+# history of its command, or the typical peak of the gates when it has none; SXIR_MEM_CLASS=light plans a light job), waits until
 # the reservation fits, runs under a watch that counts its other processes, and exits 76 when memory stops it. The same environment keeps the gate within the CPU budget, SXIR_CPU_BUDGET (default the number of CPUs
 # less 4): -p times each binary's GOMAXPROCS stays within it, the steps of a group that run at the same time split it
 # among them (hack/memguard.sh share), as the shards of the print package share -p and the tags of

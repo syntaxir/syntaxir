@@ -98,12 +98,13 @@ sets `GOFLAGS` so that every test binary starts through `internal/testing/memgua
 watch that measures its other processes (the go command, compilers, linkers, scripts). Guards and watches write what
 they measure to one ledger for the machine; a binary starts only when the sum leaves room for it, and when the sum
 passes the budget the largest part is stopped: a test binary with its goroutine stacks and `memory budget exceeded`, or
-the gate. A gate also reserves its memory while it runs (the peak of its command in the history, or the whole budget
-when it has none; `SXIR_MEM_CLASS=light` plans a light reservation for a small run), so that it runs beside other jobs
-only while the reservations fit. It bounds the binaries that run at once by memory, and sets each one's
-`GOMEMLIMIT` to its share of the budget. A gate that memory stopped exits 76 with the reason as its last line. When the
-guard cannot measure or cannot be set up, the gate stops instead of running unguarded. A process that runs a set-id
-program, such as `ps`, or is another user's process is not measured: macOS lets only root read it.
+the gate. A gate also reserves its memory while it runs (the peak of its command in the history, or, when it has none,
+the typical peak of the gates in the history or the whole budget without enough of them; `SXIR_MEM_CLASS=light` plans a
+light reservation for a small run), so that it runs beside other jobs only while the reservations fit. It bounds the
+binaries that run at once by memory, and sets each one's `GOMEMLIMIT` to its share of the budget. A gate that memory
+stopped exits 76 with the reason as its last line. When the guard cannot measure or cannot be set up, the gate stops
+instead of running unguarded. A process that runs a set-id program, such as `ps`, or is another user's process is not
+measured: macOS lets only root read it.
 
 A test that builds or runs a generated program starts its go, node or tsc child through `internal/testing/childexec`
 (an architecture test refuses any other way), which bounds how many such children run at once in one test binary:

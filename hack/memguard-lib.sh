@@ -8,8 +8,8 @@
 #
 # Reservations (mg_plan, mg_res_try): before it runs, a job reserves memory and CPU threads. The memory
 # reservation is the peak that the job's command reached before (the history of its command, keyed by
-# mg_key), with a margin; a command without history reserves the whole budget (heavy) or SXIR_MEM_LIGHT_GB
-# (light). The CPU share is independent of the memory: the class maximum (heavy and gate 12 threads, light 4,
+# mg_key), with a margin; a command without history reserves the typical peak of its kind of command (heavy,
+# memguard.sh plan) or SXIR_MEM_LIGHT_GB (light). The CPU share is independent of the memory: the class maximum (heavy and gate 12 threads, light 4,
 # alone the whole CPU budget), or the threads free at admission when fewer are free, and at least 2 (1 when
 # the CPU budget is 1). A job is admitted when its memory reservation fits the budget and its share is at
 # least that minimum; the threads it gets are recorded with it. The reservation is the job's cap
@@ -114,7 +114,7 @@ mg_hack_dir() { cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P; }
 # with the paths of this repository's worktrees replaced by WT, so that every lane shares the history of a
 # command, and the values of the options that name an output (--base, --summary, -o and the profiles)
 # dropped, since they do not change what runs. Commands that differ in packages, tags, -run or -p have
-# their own history: a command without history reserves the whole budget (memguard.sh plan).
+# their own history: a command without history reserves the typical peak of its kind (memguard.sh plan).
 mg_key() {
   local s w
   s="$*"
@@ -173,17 +173,24 @@ mg_res_unlock() { exec 8>&-; }
 # but not in threads waits too.
 #
 # The barrier is the order that keeps a big job from starving: when a job that could start (its turn in its
-# queue is due) does not fit, it takes the barrier (reserve/barrier, "<pid> <start>"), and no other job
-# reserves until the barrier goes: the holders run to their end and the room grows. A barrier of a dead job
-# is removed. An exclusive job (a timed run) does not wait for a barrier: it needs the machine alone, and
-# the test slots it waits for stay closed while it is queued.
+# queue is due) does not fit, it takes the barrier (reserve/barrier, "<pid> <start>"). While it waits, a
+# job that fits beside the reservations passes it, at most SXIR_MEM_BARRIER_BYPASS times in all (default 4;
+# reserve/barrier.bypassed, "<barrier pid> <passes>", counts them), so that small jobs keep the machine busy
+# while a big one waits; after that, no other job reserves until the barrier goes: the holders run to their
+# end and the room grows. The barrier's wait is bounded: it waits for the holders at its arrival and for at
+# most that many jobs that passed it, each of which runs to its end, and for exclusive runs, which ignore it;
+# then the budget is free for it. The count belongs to the barrier's pid, so a new barrier starts at zero.
+# A barrier of a dead job is removed. An exclusive job (a timed run) does not wait for a barrier and does not count as a pass: it needs
+# the machine alone, and the test slots it waits for stay closed while it is queued.
 #
 # Lock order: a job's queue lock (the claim flock of testslot.sh, benchlock.lock) is taken before the
 # reservation lock, and nothing that waits is taken while the reservation lock is held. A waiter holds
 # nothing, so the waits point only at the holders, which run to their end, and at the barrier, which is
 # first in its queue: no cycle.
 mg_res_try() {
-  local d=$SXIR_MEM_DIR/reserve f p st r c tg cl used=0 cpus=0 bp bs other=0 n=$$ free want need
+  local d=$SXIR_MEM_DIR/reserve f p st r c tg cl used=0 cpus=0 bp bs other=0 n=$$ free want need fits=0 cp cn bypassed=0
+  local limit=${SXIR_MEM_BARRIER_BYPASS:-4}
+  case $limit in '' | *[!0-9]*) mg_die "SXIR_MEM_BARRIER_BYPASS must be a nonnegative integer, not '$limit'" ;; esac
   mg_res_lock
   for f in "$d"/holders/*; do
     [ -f "$f" ] || continue
@@ -197,18 +204,35 @@ mg_res_try() {
   bp= bs=
   { read -r bp bs < "$d/barrier"; } 2>/dev/null || true
   if [ -n "${bp:-}" ] && [ "$bp" != "$n" ] && mg_alive "$bp" "${bs:-}"; then other=1
-  elif [ -n "${bp:-}" ] && [ "$bp" != "$n" ]; then rm -f "$d/barrier"
+  elif [ -n "${bp:-}" ] && [ "$bp" != "$n" ]; then rm -f "$d/barrier" "$d/barrier.bypassed"; bp=
+  fi
+  if [ "$other" = 1 ]; then
+    cp= cn=
+    { read -r cp cn < "$d/barrier.bypassed"; } 2>/dev/null || true
+    case ${cn:-} in '' | *[!0-9]*) cn=0 ;; esac
+    [ "${cp:-}" != "$bp" ] || bypassed=$cn
   fi
   free=$((mg_cpu_total - cpus))
   want=$mg_cpu_max; [ "$want" -le "$free" ] || want=$free
   need=2; [ "$mg_cpu_total" -ge 2 ] || need=1
-  if [ "$other" = 1 ] && [ "$mg_plan_class" != exclusive ]; then
-    mg_res_why="a job that waits for memory or threads is first in line (its reservation comes before this one)"
-  elif [ $((used + mg_res_bytes)) -le "$mg_res_budget" ] && [ "$want" -ge "$need" ]; then
+  if [ $((used + mg_res_bytes)) -le "$mg_res_budget" ] && [ "$want" -ge "$need" ]; then fits=1; fi
+  # A job that fits passes a barrier of another job at most SXIR_MEM_BARRIER_BYPASS times in all
+  # (reserve/barrier.bypassed counts them for the barrier's pid); an exclusive job ignores the barrier.
+  if [ "$other" = 1 ] && [ "$mg_plan_class" != exclusive ] && { [ "$fits" = 0 ] || [ "$bypassed" -ge "$limit" ]; }; then
+    if [ "$fits" = 1 ]; then
+      mg_res_why="a job that waits for memory or threads is first in line, and $bypassed jobs passed it already, the most that may (SXIR_MEM_BARRIER_BYPASS)"
+    else
+      mg_res_why="a job that waits for memory or threads is first in line (its reservation comes before this one), and this job does not fit beside the reservations either"
+    fi
+  elif [ "$fits" = 1 ]; then
     mg_cpu=$want
     printf '%s %s %s %s %s %s\n' "$n" "$mg_res_bytes" "$mg_cpu" "${mg_tag// /_}" "$mg_plan_class" "$(mg_lstart "$n")" > "$d/holders/.$n.tmp" \
       && mv -f "$d/holders/.$n.tmp" "$d/holders/$n" || mg_die "cannot write the reservation"
-    [ "${bp:-}" != "$n" ] || rm -f "$d/barrier"
+    if [ "$other" = 1 ] && [ "$mg_plan_class" != exclusive ]; then
+      printf '%s %s\n' "$bp" $((bypassed + 1)) > "$d/barrier.bypassed.$n" && mv -f "$d/barrier.bypassed.$n" "$d/barrier.bypassed" \
+        || mg_die "cannot count the pass of the barrier"
+    fi
+    [ "${bp:-}" != "$n" ] || rm -f "$d/barrier" "$d/barrier.bypassed"
     mg_res_unlock
     return 0
   else
@@ -217,7 +241,11 @@ mg_res_try() {
     else
       mg_res_why="the reservations hold $cpus of the $mg_cpu_total CPU threads, leaving $free, and this job needs at least $need"
     fi
-    if [ "$other" = 0 ]; then printf '%s %s\n' "$n" "$(mg_lstart "$n")" > "$d/barrier"; fi
+    # The first waiter takes the barrier; the barrier's own job keeps it, and its count of passes, as it is.
+    if [ "$other" = 0 ] && [ -z "${bp:-}" ]; then
+      rm -f "$d/barrier.bypassed"
+      printf '%s %s\n' "$n" "$(mg_lstart "$n")" > "$d/barrier"
+    fi
   fi
   mg_res_unlock
   return 1
@@ -240,7 +268,7 @@ mg_res_release() {
   mg_res_lock
   rm -f "$d/holders/$$"
   p=$(awk '{ print $1; exit }' "$d/barrier" 2>/dev/null || true)
-  [ "${p:-}" != "$$" ] || rm -f "$d/barrier"
+  [ "${p:-}" != "$$" ] || rm -f "$d/barrier" "$d/barrier.bypassed"
   mg_res_unlock
 }
 

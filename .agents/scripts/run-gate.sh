@@ -9,10 +9,10 @@
 #                  (timed) run
 # Every gate is guarded for memory and counts in the machine's budget (SXIR_MEM_BUDGET_GB, default 32; see
 # machine-load.md). A gate reserves its memory and runs beside the other jobs while the reservations fit. A
-# docs or code gate reserves the history of its command (or the light or whole-budget default); an engine,
-# full or all gate declares SXIR_GATE_RESERVE_GB (default 15 GiB, so that two gates fit the default
-# budget), the bound that its test binaries keep by bounding their go and node children
-# (internal/testing/childexec). A gate that passes its reservation reruns alone. A gate that memory stopped exits 76, with the reason at the end of the log. The gate runs at nice 15 within the CPU budget (SXIR_CPU_BUDGET:
+# docs or code gate reserves the history of its command (or, without one, the typical peak of the gates:
+# hack/memguard.sh plan); an engine, full or all gate declares SXIR_GATE_RESERVE_GB (default 15 GiB, so that
+# two gates fit the default budget), the bound that its test binaries keep by bounding their go and node
+# children (internal/testing/childexec). A gate that passes its reservation reruns alone. A gate that memory stopped exits 76, with the reason at the end of the log. The gate runs at nice 15 within the CPU budget (SXIR_CPU_BUDGET:
 # -p times GOMAXPROCS; see machine-load.md).
 # Defaults: worktree = the current one, tag = the worktree directory name, base = origin/main.
 # Commit before running: the gate looks at base..HEAD. Exit status: the gate's.

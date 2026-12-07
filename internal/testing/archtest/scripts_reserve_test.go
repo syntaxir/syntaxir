@@ -16,8 +16,23 @@ import (
 // reservation, and the history only grows.
 
 // reservePlan runs hack/memguard.sh plan for a command with the given history (peak bytes, or none) and
-// returns the res and budget values it prints.
+// declared reservation (SXIR_MEM_RESERVE_GB in GiB, or none), and returns the res and budget values it prints.
 func reservePlan(t *testing.T, key, class, history, declared string) map[string]string {
+	t.Helper()
+	var others map[string]string
+	if history != "" {
+		others = map[string]string{key: history}
+	}
+	var env []string
+	if declared != "" {
+		env = append(env, "SXIR_MEM_RESERVE_GB="+declared)
+	}
+	return reservePlanWith(t, key, class, others, env...)
+}
+
+// reservePlanWith runs hack/memguard.sh plan for a command with a history of the given commands (key to peak
+// bytes) and extra environment (KEY=VALUE), and returns the values it prints.
+func reservePlanWith(t *testing.T, key, class string, history map[string]string, env ...string) map[string]string {
 	t.Helper()
 	needTools(t)
 	mem := t.TempDir()
@@ -25,13 +40,11 @@ func reservePlan(t *testing.T, key, class, history, declared string) map[string]
 		return strings.HasPrefix(kv, "SXIR_MEM") || strings.HasPrefix(kv, "SXIR_CPU")
 	})
 	base = append(base, "SXIR_MEM_DIR="+mem, "SXIR_MEM_BUILD_DIR="+memDir(t), "SXIR_CPU_BUDGET=14", "SXIR_MEM_BUDGET_GB=32")
-	if declared != "" {
-		base = append(base, "SXIR_MEM_RESERVE_GB="+declared)
-	}
-	if history != "" {
-		sum := sha1.Sum([]byte(key))
+	base = append(base, env...)
+	for k, peak := range history {
+		sum := sha1.Sum([]byte(k))
 		hist := filepath.Join(mem, "reserve", "history", hex.EncodeToString(sum[:])[:40])
-		write(t, hist, history+" "+key+"\n", 0o644)
+		write(t, hist, peak+" "+k+"\n", 0o644)
 	}
 	out, err := runIn(t, ".", base, filepath.Join(moduleRoot, "hack", "memguard.sh"), "plan", key, class)
 	if err != nil {
@@ -47,8 +60,9 @@ func reservePlan(t *testing.T, key, class, history, declared string) map[string]
 }
 
 // TestMemguardPlanReservesTheHistory checks the reservation policy: a command with a history reserves its
-// peak with a margin (a quarter and 256 MiB), capped at the budget; a command without one reserves the whole
-// budget when heavy and SXIR_MEM_LIGHT_GB when light; an alone job reserves the whole budget whatever the history.
+// peak with a margin (a quarter and 256 MiB), capped at the budget; a command without one, in an empty history,
+// reserves the whole budget when heavy and SXIR_MEM_LIGHT_GB when light; an alone job reserves the whole budget
+// whatever the history.
 func TestMemguardPlanReservesTheHistory(t *testing.T) {
 	const gib = 1 << 30
 	const key = "go test ./internal/x"
@@ -92,6 +106,71 @@ func TestMemguardPlanDeclared(t *testing.T) {
 		got := reservePlan(t, key, c.class, c.history, c.declared)
 		if got["res"] != c.res {
 			t.Errorf("%s: res=%s, want %s", c.name, got["res"], c.res)
+		}
+	}
+}
+
+// TestMemguardPlanDefaultsToTheTypicalPeak checks the reservation of a heavy command without history: the
+// SXIR_MEM_DEFAULT_PCT percentile (nearest rank, default 90) of the peaks of the commands of its kind (a gate,
+// a key that runs hack/gate.sh, or any other command) with the margin, at least SXIR_MEM_DEFAULT_FLOOR_GB
+// (default 4 GiB) and at most the budget; the whole budget when the history holds fewer than
+// SXIR_MEM_DEFAULT_SAMPLES (default 5) peaks of its kind. A light command keeps SXIR_MEM_LIGHT_GB.
+func TestMemguardPlanDefaultsToTheTypicalPeak(t *testing.T) {
+	const gib = 1 << 30
+	const mib = 1 << 20
+	const key = "go test ./internal/new"
+	const gateKey = "hack/gate.sh --base OUT code"
+	budget := fmt.Sprint(32 * gib)
+	margin := func(peak int) string { return fmt.Sprint(peak*5/4 + 256*mib) }
+	// peaks returns a history of n commands of the given kind with the given peaks.
+	peaks := func(kind string, ps ...int) map[string]string {
+		h := map[string]string{}
+		for i, p := range ps {
+			k := fmt.Sprintf("go test ./internal/p%d", i)
+			if kind == "gate" {
+				k = fmt.Sprintf("hack/gate.sh --base OUT code%d", i)
+			}
+			h[k] = fmt.Sprint(p)
+		}
+		return h
+	}
+	merge := func(a, b map[string]string) map[string]string {
+		m := map[string]string{}
+		for k, v := range a {
+			m[k] = v
+		}
+		for k, v := range b {
+			m[k] = v
+		}
+		return m
+	}
+	oneToTen := peaks("other", 1*gib, 2*gib, 3*gib, 4*gib, 5*gib, 6*gib, 7*gib, 8*gib, 9*gib, 10*gib)
+	cases := []struct {
+		name, key, class string
+		history          map[string]string
+		env              []string
+		res              string
+	}{
+		{"ten peaks: the 9th is the 90th percentile", key, "heavy", oneToTen, nil, margin(9 * gib)},
+		{"five peaks: the 5th is the 90th percentile", key, "heavy", peaks("other", 5*gib, 1*gib, 4*gib, 2*gib, 3*gib), nil, margin(5 * gib)},
+		{"SXIR_MEM_DEFAULT_PCT=50 of ten peaks: the 5th", key, "heavy", oneToTen, []string{"SXIR_MEM_DEFAULT_PCT=50"}, margin(5 * gib)},
+		{"small peaks: the floor", key, "heavy", peaks("other", 100*mib, 100*mib, 100*mib, 100*mib, 100*mib), nil, fmt.Sprint(4 * gib)},
+		{"SXIR_MEM_DEFAULT_FLOOR_GB=1", key, "heavy", peaks("other", 100*mib, 100*mib, 100*mib, 100*mib, 100*mib),
+			[]string{"SXIR_MEM_DEFAULT_FLOOR_GB=1"}, fmt.Sprint(1 * gib)},
+		{"peaks above the budget: the budget", key, "heavy", peaks("other", 40*gib, 40*gib, 40*gib, 40*gib, 40*gib), nil, budget},
+		{"four peaks: too few, the budget", key, "heavy", peaks("other", 1*gib, 1*gib, 1*gib, 1*gib), nil, budget},
+		{"SXIR_MEM_DEFAULT_SAMPLES=4 with four peaks", key, "heavy", peaks("other", 1*gib, 2*gib, 3*gib, 4*gib),
+			[]string{"SXIR_MEM_DEFAULT_SAMPLES=4"}, margin(4 * gib)},
+		{"a command counts only the other commands", key, "heavy", merge(peaks("gate", 20*gib, 20*gib, 20*gib, 20*gib, 20*gib), peaks("other", 4*gib, 4*gib, 4*gib, 4*gib, 4*gib)), nil, margin(4 * gib)},
+		{"a gate counts only the gates", gateKey, "heavy", merge(peaks("gate", 8*gib, 8*gib, 8*gib, 8*gib, 8*gib), oneToTen), nil, margin(8 * gib)},
+		{"a gate without gate peaks: the budget", gateKey, "heavy", oneToTen, nil, budget},
+		{"light keeps SXIR_MEM_LIGHT_GB", key, "light", oneToTen, nil, fmt.Sprint(4 * gib)},
+		{"alone keeps the budget", key, "alone", oneToTen, nil, budget},
+	}
+	for _, c := range cases {
+		got := reservePlanWith(t, c.key, c.class, c.history, c.env...)
+		if got["res"] != c.res || got["budget"] != budget {
+			t.Errorf("%s: res=%s budget=%s, want res=%s budget=%s", c.name, got["res"], got["budget"], c.res, budget)
 		}
 	}
 }

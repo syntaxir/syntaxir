@@ -110,14 +110,15 @@ func TestQueueScriptsReservationsRunTogether(t *testing.T) {
 }
 
 // A heavy test slot job waits for memory with nothing held: it takes no slot while it waits, and once it is
-// first in line it takes the barrier, so a light job that would fit beside the holder does not pass it.
-// queue-status.sh shows the holder's reservation and the barrier.
+// first in line it takes the barrier, so a light job that would fit beside the holder does not pass it when
+// no passes are allowed (SXIR_MEM_BARRIER_BYPASS=0; the bounded passes are checked by
+// TestReserveBoundsThePassesOfTheBarrier). queue-status.sh shows the holder's reservation and the barrier.
 func TestHeavySlotJobWaitsForMemoryWithoutTheSlot(t *testing.T) {
 	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
 	needTools(t)
 	state := t.TempDir()
 	mem := filepath.Join(state, "mem")
-	env := append(scriptEnv(t, state), "BENCHLOCK_SHARED=3", "TESTSLOT_N=1")
+	env := append(scriptEnv(t, state), "BENCHLOCK_SHARED=3", "TESTSLOT_N=1", "SXIR_MEM_BARRIER_BYPASS=0")
 	work, run := overlapWork(t)
 	hold := filepath.Join(run, "hold")
 	h := startHolder(t, env, work, run, hold)
@@ -170,13 +171,14 @@ func TestHeavySlotJobWaitsForMemoryWithoutTheSlot(t *testing.T) {
 }
 
 // A heavy test slot job keeps its place in the memory order: jobs that arrive after it do not pass it while
-// it waits for the holder, however many there are, and it runs first when the holder ends.
+// it waits for the holder, however many there are when no passes are allowed (SXIR_MEM_BARRIER_BYPASS=0), and
+// it runs first when the holder ends.
 func TestHeavySlotJobKeepsItsPlaceInTheMemoryOrder(t *testing.T) {
 	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
 	needTools(t)
 	state := t.TempDir()
 	mem := filepath.Join(state, "mem")
-	env := append(scriptEnv(t, state), "BENCHLOCK_SHARED=4", "TESTSLOT_N=1")
+	env := append(scriptEnv(t, state), "BENCHLOCK_SHARED=4", "TESTSLOT_N=1", "SXIR_MEM_BARRIER_BYPASS=0")
 	work, run := overlapWork(t)
 	hold := filepath.Join(run, "hold")
 	h := startHolder(t, env, work, run, hold)

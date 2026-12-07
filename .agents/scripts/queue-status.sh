@@ -11,8 +11,8 @@
 # gone and is not a failure, the next claim removes it), and testslot-stalls.log, which counts as stalls do.
 # Then memory, under SXIR_MEM_DIR (default $SXIR_AGENT_STATE/mem): the memory reservations of the
 # running jobs (reserve/holders: the job, its reserved GB and CPU threads, its class, and whether its
-# process is alive), the barrier (the job that waits first for room, which no other job passes), the
-# entries of memguard's ledger (test binaries, and each job's other processes) with their footprints,
+# process is alive), the barrier (the job that waits first for room, which at most SXIR_MEM_BARRIER_BYPASS
+# jobs pass, with the passes so far), the entries of memguard's ledger (test binaries, and each job's other processes) with their footprints,
 # and the last lines of events.log, the stops for the memory budget and for a reservation.
 # Then the power of the machine (sxir_power in lib.sh) and the last lines of benchlock-power.log, the
 # refusals and invalid runs of the power guard of the exclusive jobs.
@@ -96,7 +96,10 @@ mem_budget=${SXIR_MEM_BUDGET_GB:-32}
 echo "memory: $(awk -v b="$mem_used" -v t="$mem_budget" 'BEGIN { printf "%.2f of %s GB reserved", b / 2^30, t }'), ${mem_cpu} threads reserved"
 if [ -s "$M/reserve/barrier" ]; then
   read -r bp bst < "$M/reserve/barrier" || true
-  echo "  barrier: pid ${bp:-}, the first job in line for room ($(res_state "${bp:-}" "${bst:-}"))"
+  cp= cn=
+  { read -r cp cn < "$M/reserve/barrier.bypassed"; } 2>/dev/null || true
+  [ "${cp:-}" = "${bp:-}" ] || cn=0
+  echo "  barrier: pid ${bp:-}, the first job in line for room ($(res_state "${bp:-}" "${bst:-}")), passed by ${cn:-0} of at most ${SXIR_MEM_BARRIER_BYPASS:-4} jobs"
 fi
 for f in "$M"/bins/[0-9]*; do
   case $f in *.tmp) continue ;; esac

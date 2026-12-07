@@ -14,11 +14,13 @@ import (
 // A heavy test slot job waits for memory without the slot, and once it is first in line it holds the room:
 // a light job that would fit beside the holder arrives after it and waits behind it, and the heavy job runs
 // first when the holder is gone. The holder is a fake: a live process with the reservation record that
-// memguard-lib.sh reads (reserve/holders/<pid>), so that the test needs no long job.
+// memguard-lib.sh reads (reserve/holders/<pid>), so that the test needs no long job. The test allows no
+// passes of the barrier (SXIR_MEM_BARRIER_BYPASS=0), so that the order is strict; the bounded passes are
+// checked by TestReserveBoundsThePassesOfTheBarrier.
 func TestHeavySlotJobHoldsTheRoomAgainstALightJobWhileItWaitsForMemory(t *testing.T) {
 	needTools(t)
 	state := t.TempDir()
-	env := append(scriptEnv(t, state), "TESTSLOT_N=1", "SXIR_MEM_BUDGET_GB=32")
+	env := append(scriptEnv(t, state), "TESTSLOT_N=1", "SXIR_MEM_BUDGET_GB=32", "SXIR_MEM_BARRIER_BYPASS=0")
 	run := t.TempDir()
 	work := filepath.Join(run, "work.sh")
 	write(t, work, "#!/usr/bin/env bash\necho \"start $2\" >> \"$1/events\"\nsleep 0.2\necho \"end $2\" >> \"$1/events\"\n", 0o755)

@@ -45,12 +45,13 @@
 # slot to drain, refuses at once.
 # Memory and CPU (hack/memguard-lib.sh, machine-load.md): the job reserves memory and CPU threads in the same
 # admission as its slot (mg_res_try, under the claim lock), so a waiter holds nothing and a slot holder never
-# waits for memory. The memory reservation is the peak of the command's history with a margin, the whole budget
-# for a command without history (heavy), or SXIR_MEM_LIGHT_GB (light: SXIR_MEM_CLASS=light). The CPU share is
-# the class maximum or the threads free at admission, at least 2. A job that does not fit gives its slot back
-# and takes the barrier, so that no job is admitted ahead of it. The command runs with memguard wired in
-# (hack/memguard.sh env) at its reservation: its test binaries and the rest of the job (under a watch) count in
-# the budget, SXIR_MEM_BUDGET_GB (default 32). A job that passes its reservation is stopped (the peak goes into
+# waits for memory. The memory reservation is the peak of the command's history with a margin; for a command
+# without history, the typical peak of its kind of command (hack/memguard.sh plan) when heavy, or
+# SXIR_MEM_LIGHT_GB (light: SXIR_MEM_CLASS=light). The CPU share is the class maximum or the threads free at
+# admission, at least 2. A job that does not fit gives its slot back and takes the barrier, which at most
+# SXIR_MEM_BARRIER_BYPASS jobs that fit pass (hack/memguard-lib.sh mg_res_try). The command runs with
+# memguard wired in (hack/memguard.sh env) at its reservation: its test binaries and the rest of the job (under
+# a watch) count in the budget, SXIR_MEM_BUDGET_GB (default 32). A job that passes its reservation is stopped (the peak goes into
 # the history) and reruns alone, with the whole budget; a stop for the budget itself, or a rerun that fails,
 # exits 76 with the reason as the last line of its output. A go command that names GOMAXPROCS or -p
 # is refused before it queues (mg_refuse_env_words); the command runs at nice 10 (SXIR_CPU_NICE).
