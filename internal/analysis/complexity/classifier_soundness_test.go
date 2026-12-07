@@ -647,9 +647,14 @@ rule R = "a" (("b" #cut "a")+ / "c")
 	{"cuts", "cut after a scan in the element of a repetition, control", `@start
 rule main = (("a" "b"* #cut "c")+ / [ab])* $$
 `, ClassPoly, 3, -1},
+	// Its cost grows as n^2 (minimal units 20301, 80601 and 321201 on (ab)^n for n = 100, 200 and
+	// 400), but the classifier answers n^3 since the option that the cut commits
+	// counts as able to fail after its scan (cutOptionOn): what follows a failure of the option
+	// restarts inside that scan, in every iteration of the outer repetition. Without that rule the
+	// unit of the option alone flags it, with degree 2. This is a known loss of precision.
 	{"cuts", "loose cut in an option after a scan, control", `@start
 rule main = (([a-z]* #cut "!")? / [ab])* $$
-`, ClassPoly, 2, -1},
+`, ClassPoly, 3, -1},
 	// An optional expression that a cut commits fails as such a repetition does; these grammars
 	// are flagged with or without the rule of failsAfterSource for options (cutOptionOn).
 	{"cuts", "cut that commits an option after a literal, control", `@start
