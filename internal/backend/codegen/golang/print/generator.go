@@ -1649,13 +1649,20 @@ func (g *Generator) operatorsRuleLine(k plandata.Key, e ast.Expr, action ast.Act
 	return fmt.Sprintf("&%s{Scope: %s%s, M: %s, Action: %s, Value: %s}", g.pick("OperatorsRuleLine", "TOperatorsRuleLine"), goStrings(s.Names), fresh, m, act, g.shaper(e))
 }
 
+// documentTable reports whether the table being generated is a Node table that a Document parses
+// with: the rules of the program, and those of its insertion program, which the parses with
+// missing-token insertion enabled run. Their calls go through call, which memoizes per rule.docMemo.
+func (g *Generator) documentTable() bool {
+	return g.Document && (g.Table == "rules" || g.Table == "insRules")
+}
+
 // ruleCallAt returns the call of the rule r from Operators Rule level min, where left reports the
 // left call at the start of a step rule (core.Call.Left). Outside Document tables, a call of a step
 // rule (core.Policy.Step) and such a left call take the direct calls of the library (StepCall,
 // LeftAnswer), which make the events of Call and fall back to it where their conditions fail. A
 // typed step rule is called through its wrapper, which is already direct.
 func (g *Generator) ruleCallAt(r *common.Rule, min int, left bool) string {
-	if !(g.Document && g.Table == "rules") && !g.callWrapper(g.Table, r) && min == 0 {
+	if !g.documentTable() && !g.callWrapper(g.Table, r) && min == 0 {
 		switch {
 		case left:
 			return fmt.Sprintf("p.LeftAnswer(%s[%d])", g.tableVar(), r.ID)
@@ -1683,7 +1690,7 @@ func (g *Generator) ruleCall(r *common.Rule, min int) string {
 	case wrapper:
 		// The typed library calls a method of the rule's own (typedCall).
 		return g.ruleFunc("u", r.ID) + "(p)"
-	case g.Document && g.Table == "rules":
+	case g.documentTable():
 		// Document parses route every call through call, which memoizes per rule.docMemo,
 		// including otherwise plain rules.
 	case g.directTypedDocument && g.typed() && operatorsRule:
