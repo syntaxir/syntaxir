@@ -234,10 +234,11 @@ marker below, never a number from elsewhere.
    2026-12-07: allocated bytes and allocations are counted, not exact; Decision 7, Memory.) Numbers from
    different runs are never mixed on a page, and a rerun of noisy rows never replaces rows of a board version.
    (Amended 2026-12-08: a capture resumes. It writes each finished process or run of a part to a journal, synced as it
-   ends, under a manifest of what the part measures: the commits of SyntaxIR and the harness, the toolchain and the
-   method's parameters. A capture that stops, by a crash, a kill, a lost window or lock or bad power, is run again
-   and replays its journals, whose samples decide the rounds as they did, and measures only the rest; a journal of
-   another manifest is refused. A timed part may resume in a later window only on the same machine with the same
+   ends, under a manifest of what the part measures: the commits of SyntaxIR and the harness, the toolchain, the
+   machine (its model, a host id, cores and memory) and the method's parameters. Each part carries its own manifest,
+   in its journal and its results file, so a capture needs no manifest of its own. A capture that stops, by a crash, a kill, a lost window or lock or bad power, is run again
+   and replays its journals, whose samples decide the rounds as they did, and measures only the rest, except the failures at the end of a journal, which may have stopped the part and are
+   tried again; a journal of another manifest, another machine included, is refused. A timed part may resume in a later window only on the same machine with the same
    pins and parameters: its header lists every window that measured some of it, and its A/A control, interleaved
    with head in every round of every window, judges the part as a whole. A board version still comes from one
    capture.)
@@ -283,7 +284,8 @@ marker below, never a number from elsewhere.
      ends there without a time: a leaderboard row shows its time as failed, unranked, with why, and a timed rung is
      shown as its sweep's single run with the reason "timed-failed" and the failed run's outcome. A failed value
      supports no claim. Five failures in a row stop the capture, since they point at the machine or the build rather
-     than one value, as do a lost window or lock, a power state that the window refuses, pins that drifted (the
+     than one value, as do a lost window or lock, a power state that the window refuses (checked before every process
+     or run), pins that drifted (the
      commit or state of either checkout), a journal that cannot be written and a runner that does not build; the
      stopped capture resumes.
 3. **Safe defaults.** The headline value of each SyntaxIR entrant is the default configuration: compute limits on,
@@ -425,9 +427,9 @@ differential check per case.
   sweep's run, which keeps the collector on so that its time, peak and outcome are unchanged; a count during which
   the collector ran is not clean, and a scaling series' allocated bytes end before its first rung without a clean
   count.)
-  (Amended 2026-12-08: counts that do not agree, or a count run that fails, are taken once more; when they fail
-  again, the capture goes on: a leaderboard row shows its allocations as failed, with why, and a rung's count is
-  recorded as a fault, which is not clean. Near the memory cap one count of a rung can collect and the other not:
+  (Amended 2026-12-08: counts that do not agree, or a count run that fails, are taken once more; after its retry,
+  a failed outcome, and the capture goes on: a leaderboard row shows its allocations as failed, with why, and a
+  scaling series' allocated bytes end with a failed point that says why. Near the memory cap one count of a rung can collect and the other not:
   that count is not clean, as any count during which the collector ran, and is not taken again.)
 - **Machine independence.** Compute units, allocated bytes and allocation counts are the same on every machine with
   one toolchain and target; times and peak memory belong to the named machine. The page says which is which.
