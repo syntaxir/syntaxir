@@ -109,6 +109,39 @@ func TestOperatorsNeverFailSkipScale(t *testing.T) {
 	}
 }
 
+// TestOperatorsSiblingRestartsScale checks that siblingRestartGrammars grow linearly on every
+// backend: the cost of "x" and 1024 repeats of the unit is at most 4.6 times that of 256.
+func TestOperatorsSiblingRestartsScale(t *testing.T) {
+	if !state.BudgetControlsEnabled {
+		t.Skip("budget controls are unavailable in the reference build")
+	}
+	for _, g := range siblingRestartGrammars {
+		t.Run(g.name, func(t *testing.T) {
+			t.Parallel()
+			p, err := complexitytest.Compile(g.src)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, b := range complexitytest.Backends {
+				var cost [2]uint64
+				for i, n := range []int{256, 1024} {
+					r, err := complexitytest.StepsLenient(p, "x"+strings.Repeat(g.unit, n), b, complexitytest.Cap)
+					if err != nil {
+						t.Fatal(err)
+					}
+					if r.ParseErr != nil {
+						t.Fatalf("%s: n %d: %v", complexitytest.BackendName(b), n, r.ParseErr)
+					}
+					cost[i] = r.Steps
+				}
+				if r := float64(cost[1]) / float64(cost[0]); r > 4.6 {
+					t.Errorf("%s: cost grows %.2fx for 4x input", complexitytest.BackendName(b), r)
+				}
+			}
+		})
+	}
+}
+
 // TestOperatorsNeverFailControlsGrow checks that the controls of TestOperatorsNeverFailMutants
 // grow faster than linearly on every backend, so that their class is not a precision of the
 // classifier: the cost of 256 repeats of the unit is at least 8 times that of 64.
