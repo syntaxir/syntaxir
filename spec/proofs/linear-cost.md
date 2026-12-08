@@ -1450,7 +1450,14 @@ most once, up to the first that succeeds. It then makes **rounds** from the
 position where it stands. A round evaluates the `skip` once, then each infix
 and postfix operator part once, and selects the longest match, or takes the
 settled outcome that the carry of the evaluation holds for its position, which
-evaluates nothing ([Operator Carries](operator-carries.md)). It ends the
+evaluates nothing ([Operator Carries](operator-carries.md)). A round evaluates
+the infix and postfix parts of every level of the rule, since the parser
+selects a part before it considers precedence
+([Parsing Rules](../language/operators-rule.md#parsing-rules)), and a head the
+prefix parts of every level. Let $J$ be the greatest number, over the Operators
+Rules of the grammar, of the infix and postfix parts of the rule or of its
+prefix parts, so that a round or a head evaluates at most $J$ operator parts. A
+round ends the
 level without applying the part when no part matches, when the level
 **refuses** the part, by its binding level or by the associativity of the
 operator that the level applied last, and when the `skip` and the part end
@@ -1911,8 +1918,9 @@ evaluation $E'$ that holds it, so each body evaluation holds at most one.
 $\square$
 
 So the claims on the restarts count the activations of the operators that are
-not nested and not sibling repeats (*Restarts in the parts of a round* below),
-the sibling repeats add at most $P - 1$ at each position, and the nested ones add at most the body evaluations of the rules
+not nested and not at sibling indices (*Restarts in the parts of a round*
+below), the sibling indices add at most $J - 1$ for each other index of the
+operators at the same position, and the nested ones add at most the body evaluations of the rules
 with an Operators Rule body. Lemma 3 counts those of a memoized rule among the
 $B$ body evaluations of memoized rules. A rule $R$ that the parse does not
 memoize and that holds a nested activation calls a rule, so it is called from
@@ -2074,10 +2082,11 @@ activations of one scanning source at $q$, $\alpha$ first, neither of them neste
 (*Nested activations of the operators*), and let the innermost evaluation $N$
 that contains both be an evaluation of an Operators Rule expression that holds
 them in the units $c_1$ and $c_2$ of two operator parts of one round, or of two
-prefix parts of one head, where the round evaluates the part of $c_1$ first. The parser
-evaluates the part of $c_2$ after that of $c_1$, at the end of the shared
-`skip`, whether or not the round selects $c_1$ in the end. One of three things
-holds.
+prefix parts of one head, $\alpha$ in $c_1$. The parser evaluates the parts of
+a round or a head one after another, each from the end of the shared `skip`,
+so it evaluates the part of $c_2$ after that of $c_1$, which holds the earlier
+activation, whether or not the round selects $c_1$ in the end. One of three
+things holds.
 
 1. Condition 2 checks $c_1$ against the other parts of the round, each followed
    by what the rule tries after it: $c_1$ is not a unit that cannot fail, or its
@@ -2096,11 +2105,16 @@ holds.
 3. Otherwise $c_1$ and $c_2$ are units that cannot fail and whose parts do not
    overrun, and the two activations form an **unchecked pair**.
 
-A successful activation is a **sibling repeat** when an earlier successful
-activation of its source starts at its position and it forms an unchecked pair
-with each of them. For each scanning source and each position, the sibling
-repeats number at most $P - 1$, where $P$ is the greatest number of operator
-parts of a level, or of prefix parts of a head, of the grammar.
+Let $\alpha_1, \alpha_2, \ldots$ be successful activations of a scanning
+source at $q$ that are not nested, in the order in which they start: all of
+them, or all but those that a claim below leaves out. An index $i \ge 2$ is a
+**sibling index** of the sequence when $\alpha_{i-1}$ and $\alpha_i$ form an
+unchecked pair. The sibling indices whose activations lie in the parts of one
+evaluation of a round or head number at most $J - 1$. The evaluations of rounds and heads that hold such
+activations are at most the indices of the sequence that are no sibling
+indices, so the sibling indices number at most $J - 1$ times those. Each pair of consecutive activations at an index that is no sibling
+index is a pair to which *Restarts* applies, or this claim in its first two
+cases, outside the other exceptions of *Restarts*.
 
 *Proof.* The parts of a round, or the prefix parts of a head, are evaluated
 one after another after one evaluation of the `skip`, each at most once, and
@@ -2143,32 +2157,81 @@ continuation: the later evaluation of the call is answered by the memo when
 the rule is memoized at both calls, and repeats only its own scan when the rule
 calls no rule.
 
-For the bound, let $\alpha_0$ be the first successful activation of the source
-at $q$, and let $X$ hold $\alpha_0$ and the sibling repeats of the source at $q$.
-Each two elements of $X$ form an unchecked pair, since the later one forms one
-with every earlier activation. No evaluation of an Operators Rule expression
-that contains a scanning source lies inside the part of a unit that cannot
-fail and does not overrun: such an expression can fail after a source in it
-(condition 2), and so can a call of a rule whose body evaluates it, so a part
-that evaluates one can fail after a source. An element $y$ of $X$ lies in a
-part of a unit that cannot fail and does not overrun in at most one round or
-head: of two, one would lie inside such a part of the other, and its
-expression, which holds $y$, contains the source of $y$. So the round or head
-in which the two elements of a pair lie in two parts is the same for every
-pair of $X$, and the elements of $X$ lie in distinct parts of it, at most $P$
-of them. $\square$
+In both cases the unit is evaluated first from its start and the continuation
+after it from the same position; neither has to fail or be abandoned for good,
+and the claims after this one need neither:
 
-So the claims on the restarts below link each successful activation of a
-source at a position that is not the first there, is not nested and is not a
-sibling repeat to an earlier one with which it forms no unchecked pair, and
-the sibling repeats add at most $P - 1$ activations at each position for each
-source, which the counts below add to their bounds. In a level with the postfix
-parts `"." Ident` and `"." Name "(" ")"`, for `Name = Ident` and
-`Ident = [a-z]+`, both parts evaluate `Ident` after the dot of `x.ab()`. The
-second can fail after a source, so condition 2 checks it against the first,
-and the two pass the calls of `Ident` alike: the second case. With the parts
-`"." Ident` and `"." "q"? Ident`, neither can fail after a source or overruns,
-and the second evaluation of `Ident` there is the third.
+- *Decisive symbols* asks that the two be evaluated from one position with the
+  same values of the variables. The bindings that the part of $c_1$ makes are
+  undone before the parser evaluates the next part from the end of the shared
+  `skip` ([Variables](../language/predicates.md#variables)), whatever the round
+  selects. In the second case it compares $c_2$, the unit, with $c_1$,
+  evaluated before it; its proof uses no order of the two but at the end of
+  the parse, which a path of $c_1$ does not pass before $q$: the input ends
+  there, and $\alpha'$ consumes input after $q$.
+- *Direct activations* and *Repeats* use that from the end of $w$ to $\alpha'$
+  the parser evaluates continuations of $w$ from $s$ and returns to no position
+  before $s$, shown above for the first case; in the second, $\alpha$ and
+  $\alpha'$ lie in shared calls, which is the conclusion of *Repeats*.
+- The links (*Repeats*, *Memoized links*, *Links lead to repeated evaluations*,
+  *Memoized links keep positions*) use of the unit and its continuation that
+  the evaluation $e'_i$ in the continuation starts after the evaluation $e_i$
+  in the unit ends, which holds since the part of $c_1$ ends before that of
+  $c_2$ starts, in either case.
+- *Restarts in a parse that keeps records* uses where the parser goes back,
+  which here is also the end of the `skip` of a round for its next part
+  (*Units of a round*); a walk that takes a record adds no return.
+- *Iterations at one scan*, and the claims on its boundaries and $q$-frames,
+  read two consecutive activations in two iterations of one repetition, and
+  those never lie in two parts of one round or head (*Iterations at one
+  scan*), so their unit is abandoned as before.
+
+For the bound, no evaluation of an Operators Rule expression that contains a
+scanning source lies inside the part of a unit that cannot fail and does not
+overrun: such an expression can fail after a source in it (condition 2), and
+so can a call of a rule whose body evaluates it, so a part that evaluates one
+can fail after a source. So an activation lies in a part of a unit that cannot
+fail and does not overrun in at most one evaluation of a round or head: of two,
+one would lie inside such a part of the other, and its expression, which holds
+the activation, contains its source. Let $i$ be a sibling index, so that
+$\alpha_{i-1}$ and $\alpha_i$ lie in two such parts of an evaluation $N_0$ of a
+round or head, the part of $\alpha_{i-1}$ evaluated first. Let $i < k$ be two
+sibling indices whose activations lie in one part of $N_0$. Then
+$\alpha_{k-1}$ lies in an earlier part of $N_0$, whose evaluation ends before
+that part starts, and so before $\alpha_i$, while it starts no earlier than
+$\alpha_i$, as $k - 1 \ge i$. So the activations at the sibling indices lie in
+distinct parts of $N_0$, none of them the first part of $N_0$ that holds an
+activation of the sequence, since the part of the one before each holds an
+earlier one: at most $J - 1$. For the first such sibling
+index $i$ of $N_0$, let $a < i$ be the greatest index that is no sibling index.
+The indices $a + 1, \ldots, i$ are sibling indices, and each two consecutive
+activations from $\alpha_a$ to $\alpha_i$ lie in two parts of a unit that cannot
+fail and does not overrun of one evaluation of a round or head, which is the
+same for each two consecutive pairs, since they share an activation, and so
+is $N_0$. So $\alpha_a$ lies in such a part of $N_0$, and that evaluation is the
+only one in which it does: $N_0 \mapsto a$ is one to one, into the indices that
+are no sibling indices. $\square$
+
+So the claims below that follow the successful activations of a source at a
+position one after another, from $\alpha_{i-1}$ to $\alpha_i$, do so at the
+indices that are no sibling indices, and the sibling indices add at most
+$J - 1$ for each of those at the same position, which the counts below add to
+their bounds.
+
+In a level with the postfix parts `"." Ident` and `"." Name "(" ")"`, for
+`Name = Ident` and `Ident = [a-z]+`, both parts evaluate `Ident` after the dot
+of `x.ab()`. The second can fail after a source, so condition 2 checks it
+against the first, and the two pass the calls of `Ident` alike: the second
+case. With the parts `"." Ident` and `"." "q"? Ident`, neither can fail after
+a source or overruns, and the second evaluation of `Ident` there is the third:
+on `x.qbc`, the two evaluations of `Ident`, at the `q` and at the `b`, both
+iterate at the `b` and the `c`. The same holds when the two parts are in two
+levels, since the round evaluates both. With the parts `"." Ident "(" ")"`,
+`"." Ident` and `"." Ident "!"?`, in that order, on `x.abc`, the activations at
+the `b` are in the three parts in turn: the second pair is unchecked, while the
+first part can fail after a source and condition 2 checks it against the third,
+so the third activation is at a sibling index and still forms a pair with the
+first that this claim proves. The conditions accept these grammars.
 
 What remains is to count the activations. Each evaluation of a scanning source
 other than the operators of an Operators Rule has at most one activation that
@@ -2308,10 +2371,17 @@ the growths at calls as scanning sources, for the growth activations that
 memoized evaluations own (*Growths at many positions*). Last, this claim bounds the evaluations of the rules that are not
 memoized and $A_f$, and with them *Nested activations of the operators* bounds
 the activations of the operators nested inside another at their position.
-*Restarts in the parts of a round* bounds the sibling repeats of each source at
-each position by a constant, with no count of anything, so they add at most
-$P - 1$ times the number of positions to the successful activations of each
-source.
+*Restarts in the parts of a round* bounds the sibling indices of each source at
+each position by $J - 1$ times its other indices there, with no count of
+anything, so the total of the successful activations of each source is at most
+$J$ times that of its activations at the other indices. The claims above bound
+the activations at the other indices by the class of the evaluations that hold
+or own them: memoized evaluations, through the heads, and growth steps and
+evaluations in a context of growths, through Lemma 5. A sibling index need not
+fall in the class of an index that is none at its position, so a bound of one
+class that is to include the sibling indices, as Lemma 5 reads the successful
+growth activations, has to charge them within that class; step 1 of [Open
+Steps](#open-steps) records it.
 
 The claims from here to *Nothing in a memoized link is a head* concern the
 scanning sources other than bounded scans, whose activations Lemma 13 counts.
@@ -2519,11 +2589,14 @@ too.
 **Direct activations.** An activation of a scanning source $\sigma$ of the
 body of a rule $R$ is **direct** in the body evaluation of $R$ that contains it
 with no call between them. Let $E$ be a body evaluation of $R$ that is not a
-growth step. At most one successful activation of $\sigma$ that is direct in
-$E$ starts at a position $q$, unless a path that enters the growth again leads
-from the abandoned unit to the later one (case 5).
+growth step. Two successful activations of $\sigma$ that are direct in $E$ and
+start at a position $q$ form an unchecked pair (*Restarts in the parts of a
+round*), unless a path that enters the growth again leads from the abandoned
+unit to the later one (case 5). So, outside case 5, at most one starts at $q$,
+or they lie in distinct parts of one round or head, at most $J$.
 
-*Proof.* Let $\alpha$ and $\alpha'$ be two, $\alpha$ first. The innermost
+*Proof.* Let $\alpha$ and $\alpha'$ be two, $\alpha$ first, that form no
+unchecked pair. The innermost
 evaluation $N$ that contains both lies in the body of $E$, below every call,
 so it is no growth, and the restarts give the abandoned evaluation $w$ on the
 path from $N$ to $\alpha$, which is no growth step, since no call lies on that
@@ -2579,7 +2652,10 @@ $\kappa$ evaluates has no scanning source of its own, and $\alpha'$ lies in
 no call of $\kappa$, so in the same way $\alpha'$ lies after the parting on
 $Q$, and the evaluation of $\kappa$ gets past it, and after the end of the
 parse it would evaluate nothing. This contradicts *Decisive symbols*. Only
-case 5 remains. $\square$
+case 5 remains. Activations that form unchecked pairs with one another lie in
+parts of the one round or head in which the first lies in a part that cannot
+fail and does not overrun, each in another part (proof of *Restarts in the
+parts of a round*). $\square$
 
 The claim covers the iterations and skip evaluations of a body and the
 operators that an Operators Rule applies, which are direct in its body
@@ -2588,7 +2664,8 @@ a lookahead unit that matched too: the lookahead is abandoned, and the parser
 continues from its start.
 
 **Repeats.** Let $\alpha$ and $\alpha'$ be successful activations of $\sigma$
-at $q$, $\alpha$ first, direct in different body evaluations of $R$, and let
+at $q$, $\alpha$ first, direct in different body evaluations of $R$, that form
+no unchecked pair (*Restarts in the parts of a round*), and let
 no path that enters the growth again lead from the abandoned unit to
 $\alpha'$, and $\alpha$ not lie in the third case of *Dropped steps*. With $w$
 and $\kappa$ as above, where $w$ is the unit that *Dropped steps* gives when
@@ -2668,8 +2745,9 @@ is $16k + 121$ for $k$ from $500$ to $4000$.
 So the successful activations of $\sigma$ at $q$, $\alpha_1, \alpha_2, \ldots$
 in the order in which they start, outside case 5, the third case of *Dropped
 steps* and the repeats at the position of a growth that *Repeats inside a growth* of Lemma 5
-leaves out, are direct
-in distinct body evaluations of $R$, and for $i \ge 2$, with a committing
+leaves out, are such that for each $i \ge 2$ that is no sibling index
+(*Restarts in the parts of a round*), $\alpha_{i-1}$ and $\alpha_i$ are direct
+in distinct body evaluations of $R$, and, with a committing
 unit $w_i$ and its continuation $\kappa_i$, $\alpha_{i-1}$ lies in
 the evaluation inside $w_i$ of a joint call of the two, or $\alpha_i$ lies
 in the evaluation that $\kappa_i$ makes of one, or, when $w_i$ decides
@@ -2682,10 +2760,14 @@ $\alpha_i$, as in *Direct activations*. When $\alpha_{i-1}$ lies in the
 evaluation $e_i$ inside $w_i$ of a call that $w_i$ and $\kappa_i$ share,
 and $\alpha_i$ lies in the evaluation
 $e'_i$ of that call that $\kappa_i$ makes, at the same position (case 2), and
-so after $w_i$ is abandoned, $i$ is
-**linked**, and the pair $(e_i, e'_i)$ is the $i$-th **link**; otherwise $i$ is
-**free**, as is $i = 1$. *Reference links* below gives each activation of the
-reference parse such a pair, which the free ones lack in the parse, apart
+so after $w_i$ ends, $i$ is
+**linked**, and the pair $(e_i, e'_i)$ is the $i$-th **link**; otherwise an
+$i$ that is no sibling index is **free**, as is $i = 1$. A sibling index is
+neither linked nor free: its activation and the one before it lie in two parts
+of one round or head that condition 2 checks against neither, and the claims
+below leave it out of their counts, which it multiplies by at most $J$.
+*Reference links* below gives each activation of the
+reference parse at an index that is no sibling index such a pair, which the free ones lack in the parse, apart
 from those that a unit which decides its continuation leaves in the last
 case or in a joint call that it passes alike and does not share, which
 step 1 of [Open Steps](#open-steps) leaves.
@@ -2731,7 +2813,8 @@ claims.
 
 1. *Where the parser goes back.* The proof of *Restarts* uses that the
    parser returns to an earlier position only at the start of an abandoned
-   evaluation or, in a growth, at its position for a later step, and that an
+   evaluation, at the end of the `skip` of a round or head for its next part
+   (*Units of a round*) or, in a growth, at its position for a later step, and that an
    evaluation that is not abandoned ends at or after the end of each child
    that is not abandoned. A walk that takes a record moves the parser
    forward, from the position where it takes the record to the end of the
@@ -5507,7 +5590,8 @@ growth ends with.
 nothing, so the restarts, *Direct activations* and *Repeats* hold of it, with
 its own dropped steps and its own paths that enter a growth again. Let $\beta'$
 be a successful activation of $\sigma$ at $q$ in $\mathcal{R}$, $\beta$ the one
-before it, and $w$ and $\kappa$ as in the restarts, where $w$ is the unit that
+before it, the two forming no unchecked pair (*Restarts in the parts of a
+round*), and $w$ and $\kappa$ as in the restarts, where $w$ is the unit that
 *Dropped steps* gives when the abandoned evaluation is a dropped step, with no
 dropped step at the position of its growth and no
 path that enters the growth again of $\mathcal{R}$ leading from $w$ to
@@ -5911,7 +5995,9 @@ When no link of $\sigma$ at $q$ has either case on its path and every free $\alp
 other than $\alpha_1$ is the counterpart of an activation with a reference
 link, with neither case on its path, or of one of an entered alternative,
 with neither case on the path to $z^\circ$, at most one of the
-$\alpha_i$ is held by a head, memoized or in a context of growths. This claim counts nothing: it rests on the links and
+$\alpha_i$ at indices that are no sibling indices is held by a head, memoized
+or in a context of growths; the sibling indices are left to step 1 of [Open
+Steps](#open-steps). This claim counts nothing: it rests on the links and
 on the claims before it other than *Activations that do not succeed*, and holds
 whoever owns the $\alpha_i$.
 
@@ -7716,7 +7802,8 @@ $T$ down to it. Then:
 iterations of $T$ follow one another in time, so the activations in $it_k$
 have consecutive indices, and since the iterations between $it_k$ and
 $it_{k'}$ reach nothing, the first activation in $it_{k'}$ is $\alpha_i$.
-The two lie in different children of $T$, so $N_i = T$. $T$ evaluates
+The two lie in different children of $T$, so $N_i = T$, which is no
+evaluation of an Operators Rule expression, and $i$ is no sibling index. $T$ evaluates
 $it_{k'}$ after $it_k$, so $it_k$ succeeded; it is not the expression of a
 lookahead, and by the hypothesis no dropped step lies on the path, so the
 first abandoned evaluation below $T$ on the path to $\alpha_{i-1}$ lies
@@ -12202,7 +12289,10 @@ they are counted so, and the claims leave them out.
 **Restarts of growth activations.** Let $\alpha$ and $\alpha'$ be successful
 growth activations of one source at $q$, $\alpha$ first, of outer growths $g$
 at $p$ and $g'$ at $p'$, let $\alpha'$ not lie inside $\alpha$, and let $N$
-be the innermost evaluation that contains both. If $N$ is no growth, the
+be the innermost evaluation that contains both. Let the two not lie in two
+parts of one round or head that condition 2 checks against neither, which
+*Restarts in the parts of a round* counts, read with the start of $g'$ for
+that of $\alpha'$, as it counts an unchecked pair. If $N$ is no growth, the
 conclusion of the restarts holds with the start of $g'$ for the start of
 $\alpha'$: on the path from $N$ down to $\alpha$ there is a first abandoned
 evaluation $w$ below $N$, a dropped step of a growth or a committing unit
@@ -12215,7 +12305,11 @@ $g'$ for $\alpha'$.
 *Proof.* $\alpha$ starts first, so it does not lie inside $\alpha'$. Let $N$
 be no growth. It has a child $c_1$ that contains $\alpha$ and a later child
 $c_2$ that contains $\alpha'$. If $N$ tries $c_2$ after $c_1$ failed, $c_1$ is
-abandoned. Otherwise $c_1$ succeeded and $N$ continues at its end, so
+abandoned. If $N$ is an evaluation of an Operators Rule expression and $c_1$
+and $c_2$ lie in two parts of one round or head, the first two cases of
+*Restarts in the parts of a round* give the conclusion, with the start of $g'$
+for that of $\alpha'$: their proofs use of $\alpha'$ only that $c_2$ examines
+the input from its start up to it. Otherwise $c_1$ succeeded and $N$ continues at its end, so
 $p' \ge \mathrm{end}(c_1)$. If no evaluation on the path from $c_1$ down to
 $\alpha$ were abandoned, each would succeed with a result that contains the
 result of the next; $\alpha$ is kept, since its result becomes the current
@@ -15699,6 +15793,15 @@ theorem covers such a parse.
    calls and their outcomes in the engine, for rules on no cycle that read
    no variable, and not for the values that the captures of a twin build,
    which is evidence for an implementation, not a step of this proof.
+   The chains of the claims above skip the sibling indices of *Restarts in
+   the parts of a round*, at most $J - 1$ for each other index of a source at
+   a position, so the total of the successful activations takes them as a
+   factor $J$. A claim that bounds one class of the activations, those held by
+   heads (*Links to heads*, *Activations held by heads*) or the successful
+   growth activations that Lemma 5 reads, has to charge each sibling index to
+   an index of the same class, which is left: a head inside the part of a
+   sibling activation can hold it while no head holds the activation at the
+   start of its run.
 2. **Continuations of growing units.** Lemma 5 bounds, in all but a constant
    number of steps of a growth, a unit followed by a growing unit with which it
    shares no call (*Sources at fixed offsets*), shows that a pair with a shared
@@ -15752,7 +15855,8 @@ theorem covers such a parse.
    in a rule of the cycle that is not a leader and is committing through a
    shared call that reads the growing result or at which the removal
    stops.
-3. **Operators Rules.** Proved.
+3. **Operators Rules.** Proved, apart from the count by class of the sibling
+   indices, which step 1 records.
    *Operators Rules* in Lemma 4 makes every operator tried a part of an
    activation, groups the tries at one position, bounds the activations that
    do not succeed, the closing ones among them, the tries and the levels of an
@@ -15785,10 +15889,14 @@ theorem covers such a parse.
    called as `e $$`, whose cost grows as $n^2$ on the input `ab` repeated.
    *Restarts in the parts of a round* proves *Restarts* for two activations in
    two parts of one round that condition 2 checks against each other, in either
-   order, and bounds the activations that the parts of a round that it checks
-   against neither repeat by $P - 1$ at each position for each source, since
-   such parts hold no evaluation of an Operators Rule expression with a
-   scanning source and so no deeper round of that kind. The exception of
+   order. The other pairs of consecutive activations of a source at a
+   position that lie in two parts of one round, at sibling indices, it bounds
+   by $J - 1$ for each index that is none, since such parts hold no evaluation
+   of an Operators Rule expression with a scanning source, so each activation
+   lies in such a part of at most one round, and a run of sibling indices
+   moves through the parts of that round in order; the chains of
+   *Repeats*, *Reference links*, *Links to heads* and *Iterations at one scan*
+   skip the sibling indices, and step 1 adds them to the counts by class. The exception of
    *Restarts* holds the later parts of the rounds and heads on the path from
    $N$ to $w$, which, like the later steps of the growths there, end before
    $\alpha'$; the claims of step 1 that read the exception as growths alone must
