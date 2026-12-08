@@ -183,14 +183,19 @@ rule item = [a-z]+
 	// Insertions of missing tokens, which the parses with a limit run on the tables of the insertion
 	// program: under an @error label, backtracked past by an alternative, in a repetition, a lookahead and
 	// left recursion, where w grows only through its insertion and reuses a result whose insertion its
-	// round made again; the parses without a limit run the parser's tables, which insert nothing.
+	// round made again, and in the operand line of an Operators Rule, which reads the activation of the
+	// rule; the parses without a limit run the parser's tables, which insert nothing.
 	{name: "missing", src: `@start
 rule main = item* $$
-rule item = ("(" [a-z]* ")" #missing) @error("close") ";" #missing / "x" ";" #missing "y" / "x" !(";" #missing) "z" / sum / w
+rule item = ("(" [a-z]* ")" #missing) @error("close") ";" #missing / "x" ";" #missing "y" / "x" !(";" #missing) "z" / sum / o / w
 rule sum = sum "+" #missing d / d
 rule d = [0-9]
 rule w = "<" #missing w ">" / "v"
-`, opts: common.GenOptions{Recognize: true}, inputs: []string{"(a;", "(a", "x;y", "xy", "xz", "1+2", "12", "(", "", "v>", "v>>"},
+rule o = #operators {
+    operand "{" o? "}" #missing / "u"
+    level { postfix "!" }
+}
+`, opts: common.GenOptions{Recognize: true}, inputs: []string{"(a;", "(a", "x;y", "xy", "xz", "1+2", "12", "(", "", "v>", "v>>", "{{u", "{u}!", "{{u!}"},
 		entries: []string{flowConformParse, "_, err = Parse(in, append(opts, sxirruntime.WithMissingTokens(4))...)",
 			"err = Recognize(in, append(opts, sxirruntime.WithMissingTokens(4))...)", "_, err = Parse(in, append(ordinary, sxirruntime.WithMissingTokens(4))...)"}},
 	// Typed values of insertions, which the typed parses with a limit run on the typed table of the

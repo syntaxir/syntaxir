@@ -31,9 +31,9 @@ func TestOperatorCarryTSUnits(t *testing.T) {
 		edits [][2]string
 	}{
 		{"an activation keeps the carry of its caller",
-			[][2]string{{"    this.carry = null;\n    const v = this.operatorsRuleLevel(r, min);", "    const v = this.operatorsRuleLevel(r, min);"}}},
+			[][2]string{{"    this.carry = null;\n    {\n", "    {\n"}}},
 		{"an activation does not give the carry of its caller back",
-			[][2]string{{"    this.carry = outer;\n    return v;", "    void outer;\n    return v;"}}},
+			[][2]string{{"      this.carry = outer;\n      return v;", "      void outer;\n      return v;"}}},
 		{"a failed right operand does not restore the carry",
 			[][2]string{{"        this.carry = saved;\n        this.recordFailure(op, rmin);", "        void saved;\n        this.recordFailure(op, rmin);"}}},
 		{"a failed right operand is not recorded", [][2]string{{"        this.recordFailure(op, rmin);\n", ""}}},

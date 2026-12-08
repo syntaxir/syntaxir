@@ -35,10 +35,10 @@ func TestOperatorCarryUnits(t *testing.T) {
 		name  string
 		edits [][2]string
 	}{
-		{"an activation keeps the carry of its caller", [][2]string{{"\tp.carry = operatorsRuleCarry{}\n\tv, ok", "\tv, ok"}}},
-		{"a typed activation keeps the carry of its caller", [][2]string{{"\tp.tcarry = toperatorsRuleCarry{}\n\tv, ok", "\tv, ok"}}},
-		{"an activation does not give the carry of its caller back", [][2]string{{"\tp.carry = outer\n\treturn v, ok", "\t_ = outer\n\treturn v, ok"}}},
-		{"a typed activation does not give the carry of its caller back", [][2]string{{"\tp.tcarry = outer\n\treturn v, ok", "\t_ = outer\n\treturn v, ok"}}},
+		{"an activation keeps the carry of its caller", [][2]string{{"\tp.carry = operatorsRuleCarry{}\n\t{\n", "\t{\n"}}},
+		{"a typed activation keeps the carry of its caller", [][2]string{{"\tp.tcarry = toperatorsRuleCarry{}\n\t{\n", "\t{\n"}}},
+		{"an activation does not give the carry of its caller back", [][2]string{{"\t\tp.carry = outer\n\t\treturn v, ok", "\t\t_ = outer\n\t\treturn v, ok"}}},
+		{"a typed activation does not give the carry of its caller back", [][2]string{{"\t\tp.tcarry = outer\n\t\treturn v, ok", "\t\t_ = outer\n\t\treturn v, ok"}}},
 		{"a failed right operand does not restore the carry", [][2]string{{"\t\t\tp.carry = saved\n", "\t\t\t_ = saved\n"}}},
 		{"a typed failed right operand does not restore the carry", [][2]string{{"\t\t\tp.tcarry = saved\n", "\t\t\t_ = saved\n"}}},
 		{"a failed right operand is not recorded", [][2]string{{"\t\t\tp.carry.failOp, p.carry.failMin = op, rmin\n", ""}}},
