@@ -162,12 +162,14 @@ var runnerPackages = []string{"./internal/backend/...", "./pkg/runtime/libgo/...
 
 // fixedTagSets are the build tag sets under which testImports lists the runners' dependencies, but for
 // the reference builds (runnerTagSets): the default (files under !sxir_long, !sxir_feature_witness and
-// !sxir_budget_controls_reference), the long tier with the charge log and the feature witness, and the
-// long tier with the budget-control reference.
+// !sxir_budget_controls_reference), the long tier with the charge log and the feature witness, the
+// long tier with the budget-control reference, and the long tier with the frame poisoning of the node
+// library (sxir_frame_poison).
 var fixedTagSets = [][]string{
 	nil,
 	{"sxir_long", "sxir_charge_log", "sxir_feature_witness"},
 	{"sxir_long", "sxir_budget_controls_reference"},
+	{"sxir_long", "sxir_frame_poison"},
 }
 
 // referenceTag matches a reference tag of the module, which selects the simpler or the former form of
