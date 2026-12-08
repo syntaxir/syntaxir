@@ -11,6 +11,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"syntaxir.dev/sxir/internal/testing/childexec"
 )
 
 // The admission of a reservation (hack/memguard-lib.sh mg_res_try) against the live holders: the threads are
@@ -87,7 +89,7 @@ if mg_res_try; then echo "admitted cpu=$mg_cpu"; else echo "refused: $mg_res_why
 		env = append(env, "P_OWN=1")
 	}
 	env = append(env, p.env...)
-	cmd := exec.Command("bash", "-c", script, "bash", filepath.Join(moduleRoot, "hack", "memguard-lib.sh"))
+	cmd := childexec.Command("bash", "-c", script, "bash", filepath.Join(moduleRoot, "hack", "memguard-lib.sh"))
 	cmd.Env = env
 	out, err := cmd.CombinedOutput()
 	if err != nil {
