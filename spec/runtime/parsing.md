@@ -2323,8 +2323,11 @@ bound by these conditions, and has to say so.
    commits the option and can fail, which then fails instead of matching
    nothing, as in `([ab]* #cut "c")?`, or a
    negative lookahead around it, in the unit or in the body of a rule that it
-   calls. A source that is a copying operation in a predicate can make the
-   predicate itself fail. A unit that
+   calls. An Operators Rule expression that contains a scanning source counts
+   as one that can fail after it: this condition checks the units of the rule
+   on their own, below, and does not look into the rule from a unit around it.
+   A source that is a copying operation in a predicate can make the predicate
+   itself fail. A unit that
    fails only before its sources have examined input, such as an iteration of
    `([^"]+ / "\"\"")*`, gives back to its continuation no more input than its
    parts before the sources examined, which the other conditions bound as for
