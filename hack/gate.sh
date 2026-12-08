@@ -12,8 +12,10 @@
 #           and chooses docs and engine when the changes or the affected packages cannot be computed.
 #   docs    go vet ./..., the tests of the site module, and a site build with its link check (without the WebAssembly
 #           binary, which the playground checks cover).
-#   code    go build ./..., go vet ./..., and go test of the packages that changed since REV and of every package that
-#           depends on them (hack/affected-tests.sh, which uses go list), the longest packages first.
+#   code    go build ./..., go vet ./..., go vet under each sxir_* build tag of the packages whose files the
+#           tag selects or removes (hack/vet-tags.sh), and
+#           go test of the packages that changed since REV and of every package that depends on them
+#           (hack/affected-tests.sh, which uses go list), the longest packages first.
 #   engine  code, with the default-tier tests replaced by the same packages in the long tier (-tags sxir_long, which
 #           includes the default tier) and, at the same time as those, hack/test-alpha-parsers.sh and
 #           hack/test-reference-tags.sh, the last only when the affected packages include internal/runtime/engine,
@@ -265,6 +267,7 @@ if want code || want engine; then
 	step fmt 'gofmt -l over every tracked Go file (none may be listed)' 'files=$(git ls-files -z "*.go" | xargs -0 -r gofmt -l); [ -z "$files" ] || { printf "%s\n" "$files"; false; }'
 	step build 'go build ./...' 'go build ./...'
 	step vet 'go vet ./...' 'go vet ./...'
+	step vet-tags 'hack/vet-tags.sh (go vet under each sxir_* build tag of the packages it constrains)' hack/vet-tags.sh
 	if ! want engine && ! want full && ! want all; then
 		step test 'go test of the affected packages (internal/backend/codegen/golang/print in shards when affected)' "$(affected_cmd '-timeout 45m')"
 	fi

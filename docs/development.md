@@ -87,7 +87,7 @@ every contributor validates the same way; its header describes its options. It c
 | Level | For | Runs |
 |:--|:--|:--|
 | `docs` | Documentation, specifications, the site | `go vet ./...`, and the site tests and a site build with its link check when `docs/`, `spec/`, `site/` or `README.md` changed |
-| `code` | Go changes | Build, vet, and the default tier of the changed packages and every package that depends on them (`hack/affected-tests.sh`) |
+| `code` | Go changes | Build, vet, vet under each `sxir_*` build tag of the packages whose files the tag selects or removes (`hack/vet-tags.sh`), and the default tier of the changed packages and every package that depends on them (`hack/affected-tests.sh`) |
 | `engine` | The engine, a generator or the runtime | `code` with the long tier, the ready-made parsers, the reference tags when the engine packages are affected, and `go generate` with a check that the tree did not change |
 | `full` | The long tier alone | The long tier of the affected packages |
 | `all` | A release | The whole tree in the long tier |
