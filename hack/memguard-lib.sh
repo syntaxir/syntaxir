@@ -48,6 +48,34 @@ mg_waiting() {
   [ -n "$st" ] && [ "${st#Z}" = "$st" ]
 }
 
+# mg_stopped PID: the process is stopped (SIGSTOP, SIGTSTP from job control, or a tracer): it polls for
+# nothing while it stays so, and must not hold the barrier, which would hold every other job back.
+mg_stopped() {
+  local st
+  st=$(ps -o stat= -p "$1" 2>/dev/null | tr -d ' ') || true
+  case $st in T* | t*) return 0 ;; esac
+  return 1
+}
+
+# mg_env_names are the variables that the wiring of a job (mg_plan, mg_setup: hack/memguard.sh env) sets in
+# this shell's environment, and mg_env0 their values in the caller's environment (NAME=value, for each that
+# was set) when this file was sourced. A job that reruns alone by exec'ing its script again restores them
+# first (mg_env_restore): the rerun plans with the machine's CPU budget and wires its guard anew, instead of
+# inheriting the stopped run's share, -p, GOMAXPROCS and guard as a nested job would.
+mg_env_names="GOFLAGS GOMAXPROCS SXIR_CPU_BUDGET SXIR_MEM_DIR SXIR_MEM_BUDGET_GB SXIR_MEM_CAP_GB SXIR_MEM_PROCS SXIR_MEM_SOFT SXIR_MEM_BIN SXIR_MEM_POLL_MS SXIR_MEM_LIST_MS SXIR_MEM_WATCH_MS SXIR_MEM_JOB"
+mg_env0=()
+for mg_v in $mg_env_names; do
+  [ -z "${!mg_v+x}" ] || mg_env0+=("$mg_v=${!mg_v}")
+done
+unset mg_v
+
+# mg_env_restore sets the variables of mg_env_names back to the caller's environment (mg_env0).
+mg_env_restore() {
+  local v kv
+  for v in $mg_env_names; do unset "$v"; done
+  for kv in ${mg_env0[@]+"${mg_env0[@]}"}; do export "${kv?}"; done
+}
+
 mg_job=
 mg_nice=
 mg_watch=
@@ -303,7 +331,7 @@ mg_res_try() {
 # mg_res_order, under the reservation lock, reads the order of the memory waiters: mg_res_oldest (and
 # mg_res_oldest_class, mg_res_oldest_start) is the live waiter of the lowest arrival, or empty, and
 # mg_res_newest the highest arrival of a live waiter (0 when none); dead waiters, zombies included
-# (mg_waiting), are removed. mg_res_legacy is the pid of a live barrier that an older copy of this file wrote
+# (mg_waiting), are removed, and stopped ones (mg_stopped) are passed over with their records kept. mg_res_legacy is the pid of a live barrier that an older copy of this file wrote
 # (no state and no waiter record of its pid), or empty; a dead barrier without a waiter is removed.
 mg_res_order() {
   local d=$SXIR_MEM_DIR/reserve f wp wa wc ws oa= bp= bs= sp=
@@ -315,6 +343,8 @@ mg_res_order() {
     read -r wp wa wc ws < "$f" || true
     case ${wa:-} in '' | *[!0-9]*) rm -f "$f"; continue ;; esac
     if [ -n "$wp" ] && mg_waiting "$wp" "$ws"; then
+      # A stopped waiter keeps its record and its place, but is out of the order until it runs again.
+      ! mg_stopped "$wp" || continue
       [ "$wa" -le "$mg_res_newest" ] || mg_res_newest=$wa
       if [ -z "$oa" ] || [ "$wa" -lt "$oa" ]; then
         oa=$wa mg_res_oldest=$wp mg_res_oldest_class=$wc mg_res_oldest_start=$ws
@@ -326,7 +356,12 @@ mg_res_order() {
   { read -r bp bs < "$d/barrier"; } 2>/dev/null || true
   { read -r sp _ < "$d/barrier.state"; } 2>/dev/null || true
   if [ -n "${bp:-}" ] && [ "${sp:-}" != "$bp" ] && [ ! -f "$d/waiters/$bp" ]; then
-    if mg_waiting "$bp" "${bs:-}"; then mg_res_legacy=$bp; else rm -f "$d/barrier"; fi
+    if mg_waiting "$bp" "${bs:-}"; then
+      # A stopped job of an older copy is not obeyed while it stays stopped; its file is left to it.
+      mg_stopped "$bp" || mg_res_legacy=$bp
+    else
+      rm -f "$d/barrier"
+    fi
   fi
 }
 
@@ -500,7 +535,8 @@ mg_finish() {
   hc=$mg_plan_class
   [ "$hc" != alone ] || hc=${SXIR_MEM_CLASS:-heavy}
   [ -z "$peak" ] || mg_history_note "$mg_key" "$peak" "$hc"
-  [ -z "$used" ] || mg_history_cpu "$mg_key" "$used" "${SXIR_CPU_BUDGET:-}"
+  # A run that memguard stopped ended early, so its threads say little of the command's: they are not noted.
+  [ -z "$used" ] || [ -n "$why$ev" ] || mg_history_cpu "$mg_key" "$used" "${SXIR_CPU_BUDGET:-}"
   case "$why$ev" in *"memory reservation exceeded"*) mg_reserve_stop=1 ;; esac
   if [ -n "$why" ]; then
     echo "${0##*/}: $mg_job FAILED: $why (stopped by the memory watch; exit 76)" >&2

@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -284,23 +285,25 @@ func TestBenchstopStopsAMemoryWaiter(t *testing.T) {
 }
 
 // A command that passes its reservation is stopped by the watch; its peak goes to the history, and the job
-// reruns alone with the whole budget, where the same command fits.
+// reruns alone with the whole budget, where the same command fits. The rerun has the machine's CPU budget
+// and a guard of its own, not the stopped run's share, and only the rerun's threads go to the history.
 func TestQueueScriptsReservationStopRerunsAlone(t *testing.T) {
 	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
 	needTools(t)
-	const cmd = `perl -e '$x = "a" x 300_000_000; sleep 3'`
+	const cmd = `echo "run share=$SXIR_CPU_BUDGET gomaxprocs=$GOMAXPROCS"; perl -e '$x = "a" x 300_000_000; sleep 3'`
 	key := "bash -c " + cmd
 	sum := sha1.Sum([]byte(key))
 	for _, script := range []string{"benchlock.sh", "testslot.sh"} {
 		state := t.TempDir()
 		mem := t.TempDir()
 		// The history says the command peaked at 1 MiB, so its reservation is about 256 MiB of the 1 GiB budget;
-		// the command itself peaks at about 0.56 GiB, which the whole budget holds.
+		// the command itself peaks at about 0.56 GiB, which the whole budget holds. Its one run kept one thread
+		// busy, so it plans 2 of the 14 threads (scriptEnv) before it reruns alone with all 14.
 		if err := os.MkdirAll(filepath.Join(reserveDir(mem), "history"), 0o755); err != nil {
 			t.Fatal(err)
 		}
 		hist := filepath.Join(reserveDir(mem), "history", hex.EncodeToString(sum[:])[:40])
-		write(t, hist, fmt.Sprintf("%d %s\n", 1<<20, key), 0o644)
+		write(t, hist, fmt.Sprintf("%d %s\ncpu 100/14\n", 1<<20, key), 0o644)
 		env := append(scriptEnv(t, state), "SXIR_MEM_BUDGET_GB=1", "SXIR_MEM_DIR="+mem, "BENCHLOCK_CLASS=shared", "TESTSLOT_N=1")
 		args := []string{scriptPath(t, script)}
 		if script == "benchlock.sh" {
@@ -326,6 +329,22 @@ func TestQueueScriptsReservationStopRerunsAlone(t *testing.T) {
 		}
 		if left := reservations(t, mem); len(left) != 0 {
 			t.Errorf("%s: reservations stay after the job: %v", script, left)
+		}
+		// The stopped run had its planned share of 2 threads; the rerun has the whole budget of 14, and its
+		// GOMAXPROCS is planned within it, not kept from the stopped run.
+		if runs := regexp.MustCompile(`run share=\S* gomaxprocs=\S*`).FindAllString(out, -1); len(runs) != 2 ||
+			runs[0] != "run share=2 gomaxprocs=2" || runs[1] != "run share=14 gomaxprocs=14" {
+			t.Errorf("%s: the runs had %q, want the planned share of 2 and then the whole budget of 14:\n%s", script, runs, out)
+		}
+		// The stopped run notes no threads; the rerun notes its own with its share of 14.
+		var cpu []string
+		for _, l := range strings.Split(string(b), "\n") {
+			if f := strings.Fields(l); len(f) > 0 && f[0] == "cpu" {
+				cpu = f[1:]
+			}
+		}
+		if len(cpu) != 2 || cpu[0] != "100/14" || !strings.HasSuffix(cpu[1], "/14") {
+			t.Errorf("%s: the history's runs are %q, want the earlier run and the rerun's with the share 14", script, cpu)
 		}
 	}
 }

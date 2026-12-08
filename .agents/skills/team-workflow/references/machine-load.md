@@ -109,7 +109,8 @@ includes compressed memory: plain RSS misses it, and it was what grew.
 - The cap and the rerun alone. A job's reservation is its memory cap (`SXIR_MEM_CAP_GB`). A command
   that passes it is stopped by its guard or watch with `memory reservation exceeded`; its peak goes
   into the history, and the wrapper reruns the job alone (`SXIR_MEM_ALONE=1`) with the whole budget,
-  where the command may pass. This holds for `testslot.sh`, `benchlock.sh` (shared jobs) and a direct
+  where the command may pass. The rerun starts from the caller's environment (`mg_env_restore`), so it
+  plans the machine's CPU budget and wires its guard anew rather than keep the stopped run's share. This holds for `testslot.sh`, `benchlock.sh` (shared jobs) and a direct
   `hack/gate.sh` run through `mg_run`. A command that passes the whole budget fails as before (exit 76),
   and a stop at the whole budget is not rerun.
 - Waiting holds nothing, and a big job is not starved. A job that does not fit waits with nothing
@@ -124,7 +125,9 @@ includes compressed memory: plain RSS misses it, and it was what grew.
   barrier of a job that must run alone: a rerun alone, or a timed (exclusive) run, which must start on
   time. The barrier's wait is bounded: the holders at its arrival and at most that many jobs that passed
   it each run to their end, and then its room is free. A waiter that reserves, ends or dies (a zombie
-  counts as dead) leaves the order, and the next one holds the barrier; a job that its reservation
+  counts as dead) leaves the order, and the next one holds the barrier; a stopped waiter (`SIGSTOP`,
+  job control) is out of the order while it stays stopped and keeps its record and its place for when
+  it runs again; a job that its reservation
   stopped reruns alone and, if refused again, joins the order anew with a new arrival. A timed (exclusive) job needs the whole budget and ignores
   the barrier without counting as a pass; it waits only for the test slots to drain, as before.
   `queue-status.sh` lists the waiters in order.
@@ -185,7 +188,11 @@ had (the last 10 runs), and the plan takes the 90th percentile of them with a ma
 rounded up, at least 2. The percentile, not the mean, keeps the share of a command whose runs differ. A
 run that kept 9/10 of its share busy or more was held by its share, so it counts as the class maximum,
 and a command that its share held gets its maximum back. A command without such runs (a run shorter
-than a second records none, nor one without a measured peak) plans its class maximum. At admission
+than a second records none, nor one without a measured peak, nor one that memguard stopped, which
+ended early) plans its class maximum. The measure is the mean over the run's wall time, so a command
+whose busy phase is short beside a long idle one (a build, then a single slow test) plans below its
+peak of threads: its burst takes longer but stays within the share, and the next run notes the same
+mean. At admission
 the job gets its planned maximum, or the threads that are free when that is less, and it is admitted
 only with at least 2 threads free (1 when the budget is 1), together with its memory; a job that gets
 too few threads waits, and takes the barrier like one that does not fit in memory. The share is the

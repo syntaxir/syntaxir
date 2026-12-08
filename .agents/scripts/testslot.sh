@@ -274,6 +274,8 @@ if [ "$mg_reserve_stop" = 1 ] && [ -z "$alone_run" ] && [ -z "$term" ] && [ -z "
   # in this script again (SXIR_MEM_ALONE=1), which gives up the slot and the reservation first.
   echo "testslot.sh: $mg_job passed its reservation of $mg_cap_gb GB and was stopped (its peak is in the history): it reruns alone, with the whole budget" >&2
   release
+  # The rerun plans and wires itself from the caller's environment, not from this run's share.
+  mg_env_restore
   SXIR_MEM_ALONE=1 exec "$(dirname "${BASH_SOURCE[0]}")/testslot.sh" "$@"
 fi
 release

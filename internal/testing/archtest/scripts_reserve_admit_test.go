@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -518,6 +519,63 @@ func TestReserveDropsAZombieWaiter(t *testing.T) {
 	}
 	if got := barrierPid(mem); got != "" {
 		t.Errorf("the barrier is %q after the zombie left", got)
+	}
+}
+
+// TestReserveSkipsAStoppedWaiter checks that a stopped waiter (SIGSTOP) is out of the order while it stays
+// stopped: it holds no barrier, and a job that fits reserves without passing it, though no pass is left;
+// its record stays, and once it runs again it holds the barrier from its old place.
+func TestReserveSkipsAStoppedWaiter(t *testing.T) {
+	needTools(t)
+	mem := t.TempDir()
+	w := exec.Command("sleep", "60")
+	if err := w.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = w.Process.Kill(); _ = w.Wait() })
+	pid := strconv.Itoa(w.Process.Pid)
+	out, err := exec.Command("ps", "-o", "lstart=", "-p", pid).Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	waiterOf(t, mem, pid, strings.TrimSpace(string(out)), "heavy", 1)
+	stat := func() string {
+		st, _ := exec.Command("ps", "-o", "stat=", "-p", pid).Output()
+		return strings.TrimSpace(string(st))
+	}
+	if err := w.Process.Signal(syscall.SIGSTOP); err != nil {
+		t.Fatal(err)
+	}
+	for begin := time.Now(); !strings.HasPrefix(stat(), "T"); time.Sleep(20 * time.Millisecond) {
+		if time.Since(begin) > 10*time.Second {
+			t.Fatalf("the waiter never stopped: %q", stat())
+		}
+	}
+	small := admitParams{class: "light", res: strconv.Itoa(gbytes), budget: strconv.Itoa(32 * gbytes), max: "4", total: "14",
+		env: []string{"SXIR_MEM_BARRIER_BYPASS=0"}}
+	if got := admit(t, mem, small); !strings.HasPrefix(got, "admitted") {
+		t.Errorf("a job behind a stopped waiter: got %q", got)
+	}
+	if _, err := os.Stat(filepath.Join(mem, "reserve", "waiters", pid)); err != nil {
+		t.Errorf("the stopped waiter lost its record: %v", err)
+	}
+	if got := barrierPid(mem); got != "" {
+		t.Errorf("the barrier is %q while its waiter is stopped", got)
+	}
+	// Running again, the waiter holds the barrier, and no job passes it without a pass left.
+	if err := w.Process.Signal(syscall.SIGCONT); err != nil {
+		t.Fatal(err)
+	}
+	for begin := time.Now(); strings.HasPrefix(stat(), "T"); time.Sleep(20 * time.Millisecond) {
+		if time.Since(begin) > 10*time.Second {
+			t.Fatalf("the waiter never continued: %q", stat())
+		}
+	}
+	if got := admit(t, mem, small); strings.HasPrefix(got, "admitted") {
+		t.Errorf("a job passed the barrier of a waiter that runs again, with no pass left: got %q", got)
+	}
+	if got := barrierPid(mem); got != pid {
+		t.Errorf("the barrier is %q, want the waiter %s that runs again", got, pid)
 	}
 }
 

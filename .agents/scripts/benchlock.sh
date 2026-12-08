@@ -386,6 +386,8 @@ if [ "$class" = shared ] && [ "$mg_reserve_stop" = 1 ] && [ -z "$alone0" ] && [ 
   # The command passed its reservation: its peak is in the history now. It reruns alone with the whole
   # budget, as a new queue entry of this script (SXIR_MEM_ALONE=1), and the rerun's status is the job's.
   echo "benchlock.sh: $tag passed its reservation of $mg_cap_gb GB and was stopped (its peak is in the history): it reruns alone, with the whole budget" >&2
+  # The rerun plans and wires itself from the caller's environment, not from this run's share.
+  mg_env_restore
   SXIR_MEM_ALONE=1 exec "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/benchlock.sh" "${args0[@]}"
 fi
 if [ "$class" = exclusive ]; then
