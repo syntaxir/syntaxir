@@ -86,9 +86,10 @@ rule main S = (
 )`, Inputs: []string{"-", "+", "~", "0", "x"}}
 
 // JoinConversionCases convert values to joins of structs and named string nodes, in lists and
-// single fields: a struct member is its own value, a string node is converted by its node type,
-// and the members of an open join that are neither (an unnamed node, an error value) take the
-// join's general conversion.
+// single fields: a struct member is its own value, a string node of a named member is converted by
+// its node type, a string node of a named type that is no member converts to the unnamed string node
+// member, and the members of an open join that are neither (an unnamed node, an error value) take
+// the join's general conversion.
 var JoinConversionCases = []Case{
 	{Name: "closed join of a struct and named string nodes", Src: `type K = { W Word }
 type Word = node[string]
@@ -101,6 +102,19 @@ rule item J = k / word / num
 rule k K = "<" w:word ">" => K{W: $w}
 rule word Word = ([a-z]+) #atomic
 rule num Num = ([0-9]+) #atomic`, Inputs: []string{"a;<b>", "1,<x>,yz;<w>", "<a>,2;<c>", "12;<q>", "a,;<b>", "<1>;<b>", ""}},
+	{Name: "closed join with an unnamed string node member", Src: `type K = { W string }
+type Num = node[string]
+type Word = node[string]
+type J ~ K | Num | node[string]
+type Doc = { Items []J; Last J }
+@start
+rule main Doc = xs:(j:item "," => $j)* l:item $$ => Doc{Items: $xs.Value, Last: $l}
+rule item J = k / num / named / raw
+rule k K = "<" w:[a-z]+ ">" => K{W: text($w)}
+rule num Num = ([0-9]+) #atomic
+rule named node[string] = "#" w:word => $w
+rule word Word = ([a-z]+) #atomic
+rule raw node[string] = ([A-Z]+) #atomic`, Inputs: []string{"#a", "1,<x>,#yz", "<a>,2,AB", "AB,#c,3", "#a,,B", "<1>", "a", ""}},
 	{Name: "open join with unnamed nodes and errors", Src: `type S = { T string }
 type Word = node[string]
 type J ~ S | Word | node[_] | error
