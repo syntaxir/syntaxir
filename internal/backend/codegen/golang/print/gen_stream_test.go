@@ -1069,7 +1069,14 @@ rule stmt S = n:[a-z]+ #atomic ";" => S{N: $n}`)
 			t.Fatal(err)
 		}
 	}
-	cmd := childexec.Command("go", "test", "-count=1", "./...")
+	args := []string{"test", "-count=1"}
+	if framesPoisoned {
+		// The poisoning build keeps every capture frame, so the consumers that bound the memory a
+		// parse retains do not hold there; every other consumer runs.
+		t.Log("frames poisoned: skipping the retained-memory checks")
+		args = append(args, "-skip", "^(TestMemoryIsBounded|TestDiagnosticLimitBoundsMemory)$")
+	}
+	cmd := childexec.Command("go", append(args, "./...")...)
 	cmd.Dir = dir
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("%v\n%s", err, out)
