@@ -558,7 +558,9 @@ func TestOperatorsSkipCutPassedAtOperatorPosition(t *testing.T) {
 // postfix parts of every level, and a head the prefix parts. In the last, the second alternative
 // of main evaluates E again, and the activation in its second part is at a sibling index whose
 // partner lies in the second part of the first evaluation, not at the first activation there
-// (spec/proofs/linear-cost.md, "Reference links"). Each stays linear: the input is "x" and then
+// (spec/proofs/linear-cost.md, "Reference links"). In the eight parts that call a rule, the
+// activations of W at the b are sibling repeats, each a root of its own in the reference parse
+// (the remark after "Descent in the reference parse"). Each stays linear: the input is "x" and then
 // unit repeated, or unit repeated and then "x" when prefix is set.
 var siblingRestartGrammars = []struct {
 	name, src, unit string
@@ -600,6 +602,12 @@ rule main = E "!" / E $$
 rule E = #operators { operand "x"; level { postfix "." Ident; postfix "." "q"? Ident } }
 rule Ident = [a-z]+
 `, ".qbc", false},
+	{"eight unchecked parts whose repeats are roots", `@start
+rule main = E $$
+rule E = #operators { operand "x"; level { postfix "." Id; postfix "." "a" Id; postfix "." "aa" Id; postfix "." "aaa" Id; postfix "." "aaaa" Id; postfix "." "aaaaa" Id; postfix "." "aaaaaa" Id; postfix "." "aaaaaaa" Id } }
+rule Id = W
+rule W = [a-z]+
+`, ".aaaaaaaab", false},
 }
 
 // siblingCheckedGrammars are parts of one round that condition 2 checks against one another and

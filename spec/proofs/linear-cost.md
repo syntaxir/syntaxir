@@ -6817,14 +6817,16 @@ reference link unless a dropped step at the position of its growth or a
 path that enters the growth again of $\mathcal{R}$ leads to it, or it is
 one of the activations that the restarts leave out: of case 5, of the
 third case of *Dropped steps*, or a repeat at the position of a growth
-(*Repeats inside a growth* of Lemma 5). Its reference link is of a rule
+(*Repeats inside a growth* of Lemma 5), or it is a sibling repeat, which
+*Reference links* gives no link and which number at most $J - 1$ at $q$
+(*Restarts in the parts of a round*). Its reference link is of a rule
 that the parse memoizes when the rule of $\sigma$ calls a rule or is
 memoized at its calls, and otherwise it can be a leaf link (*Links to
 heads*). So, for a source whose rule calls a rule or is memoized at its
-calls, $\beta^1$ is the only root at $q$ when none of those arises at
-$q$ in $\mathcal{R}$, as in a grammar without left recursion, and then
-at most six successful activations of $\sigma$ at $q$ are owned by
-memoized evaluations, the first iterations of a walk up to the minimum,
+calls, $\beta^1$ and the sibling repeats are the only roots at $q$ when
+none of the others arises at $q$ in $\mathcal{R}$, as in a grammar without
+left recursion: at most $J$ roots, and then at most $6J$ successful
+activations of $\sigma$ at $q$ are owned by memoized evaluations, the first iterations of a walk up to the minimum,
 the last iteration of a walk that ends plain, the iterations of a walk
 made before the site turns hot and the iterations at a site whose
 records are kept under the environment as an object included. Where they
@@ -6959,9 +6961,10 @@ and the entries and kept results of cases (a) and (b) do not enter.
 
 The fresh roots at $q$ are not bounded by this claim. For a source whose
 rule calls a rule or is memoized at its calls, a fresh root other than
-$\beta^1$ is led to by a dropped step at the position of its growth or by
-a path that enters a growth again, or is one of the activations that the
-restarts leave out (the paragraph before this claim). Two numbers are
+$\beta^1$ is one of the at most $J - 1$ sibling repeats at $q$, is led to
+by a dropped step at the position of its growth or by a path that enters a
+growth again, or is one of the activations that the restarts leave out (the
+paragraph before this claim). Two numbers are
 open for them: the classes, at the positions at or before $q$, whose
 first evaluation in $\mathcal{R}$ holds such a root at $q$ as its owner
 call, and the roots of that kind at $q$ that one such evaluation holds.
@@ -6990,12 +6993,13 @@ growth step, which owns it in the parse, and no memoized evaluation does
 1. A fresh activation of $\sigma$ is direct in its owner call, which is a
    body evaluation of $Q$ or of its twin and no growth step.
 2. Of the fresh activations of $\sigma$ at $q$ that have one owner call,
-   every one after the first is an activation that a path that enters the
-   growth again leads to (case 5), from a unit that is abandoned in the
-   body of that evaluation, below every call.
+   at most $J$ are activations that no path that enters the growth again
+   leads to (case 5) from a unit that is abandoned in the body of that
+   evaluation, below every call, and each two of those form an unchecked
+   pair.
 3. So the successful activations of $\sigma$ at $q$ that memoized
-   evaluations own are at most six times the sum of two numbers: the
-   classes of the keys of $Q$, at the positions at or before $q$, whose
+   evaluations own are at most six times the sum of two numbers: $J$ times
+   the classes of the keys of $Q$, at the positions at or before $q$, whose
    first evaluation in $\mathcal{R}$ that reads no growth open at its
    start is the owner call of a fresh root at $q$, with one more for the
    evaluation where $\mathcal{R}$ begins, and the fresh roots at $q$ of
@@ -7014,9 +7018,12 @@ of a rule that the parse memoizes: the owner call.
 2\. Let $\beta$ and $\beta'$ be two of them, $\beta$ first, with the owner
 call $E$. By 1 both are direct in $E$, which is no growth step, and they
 are successful activations of $\sigma$ that start at $q$. *Direct
-activations* holds of $\mathcal{R}$ (*Reference links*), so a path that
-enters the growth again leads from the abandoned unit to $\beta'$, and
-by its proof that unit lies in the body of $E$ below every call.
+activations* holds of $\mathcal{R}$ (*Reference links*), so when the two
+form no unchecked pair a path that enters the growth again leads from the
+abandoned unit to $\beta'$, and by its proof that unit lies in the body of
+$E$ below every call. So each two of those to which no such path leads form
+an unchecked pair, and they lie in distinct parts of one round or head, at
+most $J$.
 
 3\. By 3 of *Fresh roots* the owned activations are at most six times the
 fresh roots at $q$ whose owner call has the class of a memoized
@@ -7026,7 +7033,7 @@ $q$, and it is the evaluation where $\mathcal{R}$ begins or the first
 evaluation in $\mathcal{R}$ of its class that reads no growth open at its
 start, by the definition of a fresh activation. A class has one such
 first evaluation, and by 2 the fresh roots at $q$ with one owner call are
-one and those that case 5 leads to. $\square$
+at most $J$ and those that case 5 leads to. $\square$
 
 The claim says nothing of a source whose rule the parse does not
 memoize: its fresh activations lie in the own region of an evaluation of
@@ -16312,8 +16319,9 @@ theorem covers such a parse.
    source whose rule calls a rule or is memoized at its calls, in a
    reference parse in which no dropped step at the position of its
    growth, no path that enters a growth again and none of the cases that
-   the restarts leave out leads to an activation at the position, that is
-   six activations, whatever the slots hold and however the records are
+   the restarts leave out leads to an activation at the position, the
+   roots there are the first and the at most $J - 1$ sibling repeats, and
+   that is $6J$ activations, whatever the slots hold and however the records are
    keyed. *Fresh roots* counts, of the roots, only those whose owner call
    is the first evaluation of its class in $\mathcal{R}$, six owned
    activations for each, so that what $\mathcal{R}$ evaluates again of a
@@ -16323,7 +16331,7 @@ theorem covers such a parse.
    $\mathcal{R}$ holds outside its calls of rules that the parse memoizes
    a root that those cases make, and the number of such roots at one
    position in one such evaluation, which *Fresh roots in one evaluation*
-   shows to be one beside those that case 5 leads to when the parse
+   shows to be at most $J$ beside those that case 5 leads to when the parse
    memoizes the rule of the source, that rule is no leader and the source
    is no bounded scan; the claims of Lemma 5 on the parts
    that a step evaluates at the position of its growth are not read for
