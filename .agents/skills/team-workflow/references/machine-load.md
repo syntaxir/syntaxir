@@ -9,7 +9,7 @@ into four classes, and every queued job and every gate run within the memory bud
 | Run | How |
 |:--|:--|
 | Docs, spec, site and skill checks (`cd site && go test -count=1 ./...`, the site build and check), `go vet`, deterministic count or charge probes that measure no time | Directly, throttled: `nice -n 15 env GOMAXPROCS=4 ...`. Never queue them. |
-| Targeted package tests while developing | Throttled through the test slots: `SXIR_MEM_CLASS=light .agents/scripts/testslot.sh go test -run '<tests>' -short <pkgs>`. The wrapper sets `-p` and `GOMAXPROCS` from the job's CPU share, so the command names neither: a go command that names `GOMAXPROCS` or `-p` is refused before it queues. Light reserves `SXIR_MEM_LIGHT_GB` (default 4 GiB) and runs beside the other jobs that fit; a heavy run without a history of its command reserves the typical peak of its kind of command (see Memory reservations below) |
+| Targeted package tests while developing | Throttled through the test slots: `SXIR_MEM_CLASS=light .agents/scripts/testslot.sh go test -run '<tests>' -short <pkgs>`. The wrapper sets `-p` and `GOMAXPROCS` from the job's CPU share, so the command names neither: a go command that names `GOMAXPROCS` or `-p` is refused before it queues. A light or heavy run without a history of its command reserves the typical peak of its class and kind of command, a light one at least `SXIR_MEM_LIGHT_GB` (default 4 GiB) (see Memory reservations below), and runs beside the other jobs that fit |
 | Whole packages of the large test suites (engine, codegen and complexity tests), the root suite, `-tags sxir_long`, `go generate ./internal/backend/... ./internal/runtime/state/sharedsrc ./bench ./internal/frontend/parser ./spec/language/... ./internal/optcatalog`, `hack/test-alpha-parsers.sh`, `hack/test-reference-tags.sh`, the engine and full gates, and any other heavy run that measures no time | Only through the queue, in its shared class: `BENCHLOCK_CLASS=shared .agents/scripts/benchlock.sh <tag> zsh -f -c 'cd <worktree> && ...'` (`run-gate.sh` and `alpha-check.sh` do this) |
 | Benchmarks, A/B runs, profiles and any other timed run | Only in a measurement window that the leader declares with the owner, through the queue, exclusive (the default): `.agents/scripts/benchlock.sh <tag> zsh -f -c 'cd <worktree> && ...'` |
 
@@ -95,8 +95,9 @@ includes compressed memory: plain RSS misses it, and it was what grew.
   `SXIR_MEM_DEFAULT_PCT` percentile (default 90) of the peaks of the heavy commands in the history (the
   history records each command's class; light and timed runs do not count), of the gates or of the other
   commands, and the whole budget while the history holds fewer than `SXIR_MEM_DEFAULT_SAMPLES` (default 5)
-  of its kind. A light one reserves `SXIR_MEM_LIGHT_GB` (default 4). A default that is too small costs a
-  rerun alone, never the budget, and the job's peak becomes its history. The live reservations are
+  of its kind. A light one reserves the same percentile of the light commands of its kind with the margin,
+  at least `SXIR_MEM_LIGHT_GB` (default 4), and `SXIR_MEM_LIGHT_GB` while the history holds fewer than
+  `SXIR_MEM_DEFAULT_SAMPLES` of them. A default that is too small costs a rerun alone, never the budget, and the job's peak becomes its history. The live reservations are
   `reserve/holders/<pid>`, one line each (pid, bytes, threads, tag, class, start); `queue-status.sh` lists them.
   To forget a command's history (after a change that makes its peak lower, or to plan it whole-budget
   again), delete `reserve/history/<sha1>` where `<sha1>` is `printf '%s' '<key>' | shasum | cut -c1-40`

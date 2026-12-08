@@ -119,8 +119,9 @@ func TestMemguardPlanDeclared(t *testing.T) {
 // gate, a key that runs hack/gate.sh, or any other command) with the margin, at least
 // SXIR_MEM_DEFAULT_FLOOR_GB (default 4 GiB) and at most the budget; the whole budget when the history holds
 // fewer than SXIR_MEM_DEFAULT_SAMPLES (default 5) such peaks. Histories of light or timed commands, histories
-// without a class and history files being written ("<name>.<pid>") do not count. A light command keeps
-// SXIR_MEM_LIGHT_GB.
+// without a class and history files being written ("<name>.<pid>") do not count. A light command plans the same
+// percentile of the light peaks of its kind, at least SXIR_MEM_LIGHT_GB (default 4 GiB), and SXIR_MEM_LIGHT_GB
+// with fewer than SXIR_MEM_DEFAULT_SAMPLES of them.
 func TestMemguardPlanDefaultsToTheTypicalPeak(t *testing.T) {
 	const gib = 1 << 30
 	const mib = 1 << 20
@@ -184,6 +185,13 @@ func TestMemguardPlanDefaultsToTheTypicalPeak(t *testing.T) {
 			merge(peaks("other", 4*gib, 4*gib, 4*gib, 4*gib, 4*gib), map[string]string{historyName("go test ./internal/w") + ".123": fmt.Sprintf("%d go test ./internal/w\nclass heavy\n", 30*gib)}),
 			[]string{"SXIR_MEM_DEFAULT_PCT=100"}, margin(4 * gib)},
 		{"light keeps SXIR_MEM_LIGHT_GB", key, "light", oneToTen, nil, fmt.Sprint(4 * gib)},
+		{"light: the 90th percentile of the light peaks", key, "light", classed("other", "light", "l", 1*gib, 2*gib, 3*gib, 4*gib, 5*gib, 6*gib, 7*gib, 8*gib, 9*gib, 10*gib), nil, margin(9 * gib)},
+		{"light: heavy peaks do not count", key, "light", merge(oneToTen, classed("other", "light", "l", 6*gib, 6*gib, 6*gib, 6*gib, 6*gib)), nil, margin(6 * gib)},
+		{"light: small light peaks: SXIR_MEM_LIGHT_GB", key, "light", classed("other", "light", "l", 100*mib, 100*mib, 100*mib, 100*mib, 100*mib), nil, fmt.Sprint(4 * gib)},
+		{"light: SXIR_MEM_LIGHT_GB=1 is the floor", key, "light", classed("other", "light", "l", 100*mib, 100*mib, 100*mib, 100*mib, 100*mib),
+			[]string{"SXIR_MEM_LIGHT_GB=1"}, fmt.Sprint(1 * gib)},
+		{"light: four light peaks: too few, SXIR_MEM_LIGHT_GB", key, "light", classed("other", "light", "l", 8*gib, 8*gib, 8*gib, 8*gib), nil, fmt.Sprint(4 * gib)},
+		{"light: a gate counts only the light gates", gateKey, "light", merge(classed("gate", "light", "g", 6*gib, 6*gib, 6*gib, 6*gib, 6*gib), classed("other", "light", "l", 9*gib, 9*gib, 9*gib, 9*gib, 9*gib)), nil, margin(6 * gib)},
 		{"alone keeps the budget", key, "alone", oneToTen, nil, budget},
 	}
 	for _, c := range cases {

@@ -60,8 +60,8 @@
 # env), so its test binaries and the rest of the job (under a watch) count in the machine's memory budget,
 # SXIR_MEM_BUDGET_GB (default 32). Admission takes a reservation with the queue slot or lock: the peak that
 # the command reached before (its history, keyed by mg_key), with a margin, or the typical peak of its kind
-# of command when it has no history (hack/memguard.sh plan; a light run, SXIR_MEM_CLASS=light, reserves
-# SXIR_MEM_LIGHT_GB). Shared jobs run together while their reservations fit; an exclusive (timed) job needs
+# and class of command when it has no history (hack/memguard.sh plan; a light run, SXIR_MEM_CLASS=light,
+# at least SXIR_MEM_LIGHT_GB). Shared jobs run together while their reservations fit; an exclusive (timed) job needs
 # the whole budget, so it runs alone. A job whose reservation fits none of that waits holding nothing, and
 # takes the barrier when it is first in line, which at most SXIR_MEM_BARRIER_BYPASS later jobs that fit may
 # pass (none when it runs alone, as a timed job does), so that no later job starves it. The reservation is the command's memory cap: when the command

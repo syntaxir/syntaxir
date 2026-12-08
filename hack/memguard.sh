@@ -116,7 +116,9 @@ mkdir -p "$dir" "$build" || die "cannot create $dir and $build"
 #            the other commands, when the history holds at least SXIR_MEM_DEFAULT_SAMPLES (default 5) of
 #            that kind, and the whole budget when it holds fewer. A job that passes the default is stopped and reruns alone, as with
 #            any reservation, and its peak becomes its history, so the default risks a rerun, never the
-#            budget. light reserves SXIR_MEM_LIGHT_GB (default 4 GiB) and runs beside the jobs that fit.
+#            budget. light reserves the same percentile of the peaks of the light commands of its kind with
+#            the margin, at least SXIR_MEM_LIGHT_GB (default 4 GiB), and SXIR_MEM_LIGHT_GB when the history
+#            holds fewer than SXIR_MEM_DEFAULT_SAMPLES of them.
 #   alone:   the whole budget.
 #   declared: SXIR_MEM_RESERVE_GB, when it is set and the job is not alone, in place of the above, at most
 #            the budget: a job whose memory is bounded by design (a gate, whose test binaries bound their
@@ -143,9 +145,9 @@ if [ "$mode" = plan ]; then
 		if [ -f "$hist" ]; then peak=$(awk 'NR == 1 { print $1; exit }' "$hist"); fi
 		case $peak in '' | *[!0-9]*) peak= ;; esac
 	fi
-	# The default of a heavy command without history: the SXIR_MEM_DEFAULT_PCT percentile (nearest rank) of
-	# the peaks of the heavy commands of its kind in the history, a gate (hack/gate.sh) or any other command,
-	# when the history holds at least SXIR_MEM_DEFAULT_SAMPLES of them; empty otherwise. The history files
+	# The default of a heavy or light command without history: the SXIR_MEM_DEFAULT_PCT percentile (nearest
+	# rank) of the peaks of the commands of its class and kind in the history, a gate (hack/gate.sh) or any
+	# other command, when the history holds at least SXIR_MEM_DEFAULT_SAMPLES of them; empty otherwise. The history files
 	# are the 40-digit names; a "<name>.<pid>" is a history being written.
 	pct=${SXIR_MEM_DEFAULT_PCT:-90}
 	case $pct in '' | *[!0-9]* | 0) die "SXIR_MEM_DEFAULT_PCT must be an integer from 1 to 100, not '$pct'" ;; esac
@@ -155,8 +157,8 @@ if [ "$mode" = plan ]; then
 	floor_gb=${SXIR_MEM_DEFAULT_FLOOR_GB:-4}
 	case $floor_gb in '' | *[!0-9.]* | *.*.* | .*) die "SXIR_MEM_DEFAULT_FLOOR_GB must be a positive number of GiB, not '$floor_gb'" ;; esac
 	typical=
-	if [ "$class" = heavy ] && [ -z "$peak" ] && [ -d "$dir/reserve/history" ]; then
-		typical=$(find "$dir/reserve/history" -type f -name '[0-9a-f]*' ! -name '*.*' -exec awk 'FNR == 1 { l = $0 } FNR == 2 && $1 == "class" && $2 == "heavy" { print l }' {} + 2>/dev/null | awk -v K="$key" -v Q="$pct" -v S="$samples" '
+	if [ "$class" != alone ] && [ -z "$peak" ] && [ -d "$dir/reserve/history" ]; then
+		typical=$(find "$dir/reserve/history" -type f -name '[0-9a-f]*' ! -name '*.*' -exec awk -v C="$class" 'FNR == 1 { l = $0 } FNR == 2 && $1 == "class" && $2 == C { print l }' {} + 2>/dev/null | awk -v K="$key" -v Q="$pct" -v S="$samples" '
 			function kind(k) { return k ~ /gate\.sh( |$)/ ? "gate" : "other" }
 			BEGIN { want = kind(K) }
 			$1 ~ /^[0-9]+$/ { k = $0; sub(/^[0-9]+ /, "", k); if (kind(k) == want) v[n++] = $1 + 0 }
@@ -175,8 +177,8 @@ if [ "$mode" = plan ]; then
 		if (C == "alone") r = b
 		else if (D != "") { r = int(D * gib); if (r > b || r <= 0) r = b }
 		else if (P != "") { r = int(P * 5 / 4) + 256 * 2 ^ 20; if (r > b) r = b }
+		else if (Y != "") { r = int(Y * 5 / 4) + 256 * 2 ^ 20; f = int((C == "light" ? L : F) * gib); if (r < f) r = f; if (r > b) r = b }
 		else if (C == "light") { r = int(L * gib); if (r > b) r = b }
-		else if (Y != "") { r = int(Y * 5 / 4) + 256 * 2 ^ 20; f = int(F * gib); if (r < f) r = f; if (r > b) r = b }
 		else r = b
 		m = C == "alone" ? T : (C == "light" ? 4 : 12); if (m > T) m = T
 		printf "%d %d", r, m

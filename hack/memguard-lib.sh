@@ -8,8 +8,8 @@
 #
 # Reservations (mg_plan, mg_res_try): before it runs, a job reserves memory and CPU threads. The memory
 # reservation is the peak that the job's command reached before (the history of its command, keyed by
-# mg_key), with a margin; a command without history reserves the typical peak of its kind of command (heavy,
-# memguard.sh plan) or SXIR_MEM_LIGHT_GB (light). The CPU share is independent of the memory: the class maximum (heavy and gate 12 threads, light 4,
+# mg_key), with a margin; a command without history reserves the typical peak of its kind and class of command
+# (memguard.sh plan), at least SXIR_MEM_DEFAULT_FLOOR_GB (heavy) or SXIR_MEM_LIGHT_GB (light). The CPU share is independent of the memory: the class maximum (heavy and gate 12 threads, light 4,
 # alone the whole CPU budget), or the threads free at admission when fewer are free, and at least 2 (1 when
 # the CPU budget is 1). A job is admitted when its memory reservation fits the budget and its share is at
 # least that minimum; the threads it gets are recorded with it. The reservation is the job's cap
