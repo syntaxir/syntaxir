@@ -2314,7 +2314,10 @@ bound by these conditions, and has to say so.
    unit can fail after a source when something that can fail is evaluated
    after the source: a later element of a sequence that contains the source, a
    later required iteration of a repetition that contains it, or a negative
-   lookahead around it, in the unit or in the body of a rule that it calls. A
+   lookahead around it, in the unit or in the body of a rule that it calls. An
+   Operators Rule expression that contains a scanning source counts as one
+   that can fail after it: this condition checks the units of the rule on
+   their own, below, and does not look into the rule from a unit around it. A
    source that is a copying operation in a predicate can make the predicate
    itself fail. A unit that
    fails only before its sources have examined input, such as an iteration of
