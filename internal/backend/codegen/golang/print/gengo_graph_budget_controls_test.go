@@ -99,7 +99,7 @@ func requireNoUnits(t *testing.T,p *sxirrt.Parser,what string,f func()){
 func dataNode(d sxirrt.Data)*Node{n:=new(Node);*sxirrt.D(n)=d;return n}
 func graphKids()([]*Node,[]any){
  nodes:=make([]*Node,300);values:=make([]any,300);cells:=&sxirrt.TParser{}
- for i:=range nodes{nodes[i]=dataNode(sxirrt.Data{Start:int32(i+3),End:int32(i+4),Text:"a"});values[i]=cells.NewMatch(i+3,i+4,"a",false)}
+ for i:=range nodes{nodes[i]=dataNode(sxirrt.Data{Start:int32(i+3),End:int32(i+4),Text:"a"});values[i]=cells.X_newMatchAt(i+3,i+4,"a",false)}
  return nodes,values
 }
 func TestGraphFields(t *testing.T){

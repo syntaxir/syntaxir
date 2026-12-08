@@ -30,14 +30,21 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // valueimpl's testdata/representation.golden records), valueimpl replaces its constant with the one of
 // that version, and the library refers to the new constant.
 
-// Protocol50 is declared because the library implements protocol version 50. Version 50 makes the
+// Protocol51 is declared because the library implements protocol version 51. Version 51 reads the
+// input in place: generated code reads the UTF-8 bytes of the input from Parser.Src, the parser's
+// position, marks and memo keys are byte offsets into it in both position units, and generated code
+// advances over a literal by its length in bytes and charges its width in the position unit; the
+// library converts offsets to positions where a parse reports them. Parser loses the decoded input
+// and its offsets that generated code of earlier versions read, and TParser gains NewTMissing and
+// NewTError, which take offsets, so the library implements no version before 51. The library
+// declares only the current version.
+// Version 50 makes the
 // match cells (TMatch, TMatchV) scratch of the parser, which the result never holds: TMatch keeps its
 // range as 32-bit positions read through TSpan and set through TSetSpan, and embeds no TNode; the
 // string nodes that publication hands to the result are copies made from the storage of the
 // generated code (TPubStore), so TPubMatch, TPubMatchV, TMatchAs, TMatchAsV and TMatchView take that
 // storage; and the grammar loses FixedMatchChunks, as the library keeps no match chunks of its own.
-// Generated code that reads the range of a cell as fields no longer compiles, so the library
-// implements no version before 50.
+// Generated code that reads the range of a cell as fields no longer compiles.
 // Version 49 identifies an insertion of a missing token by the start of the activation of its rule
 // as well as its site and position: InsertMissing and InsertMissingLogical take the activation, which
 // generated code passes, and MissingActivation returns that of the innermost Operators Rule. A parser
@@ -68,7 +75,7 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // OpenFrame and FreshFrame, which generated code calls for such a scope. The flags of a RuleSpec
 // widened to 16 bits for RuleFreshFrame, so the rule table of a parser of an earlier version does
 // not fit NewRules.
-const Protocol50 = 50
+const Protocol51 = 51
 
 // The node representation of protocol version 43, which value/impl must serve.
 const _ = valueimpl.Protocol43

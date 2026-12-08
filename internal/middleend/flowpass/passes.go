@@ -287,7 +287,7 @@ func inlineLiterals(fn *code.Func, max int, allow func(site any) bool, control *
 			case *code.If:
 				if lit, k := inlineLiteral(st, max); k > 0 && allow(st) {
 					list[i] = &code.If{Cond: &code.Call{Callee: flow.OpHasLit, Imm: lit},
-						Then: &code.Block{Stmts: []code.Stmt{&code.Do{Call: &code.Call{Callee: flow.OpAdvance, Args: []code.Expr{code.Int(int64(k))}}}}},
+						Then: &code.Block{Stmts: []code.Stmt{&code.Do{Call: &code.Call{Callee: flow.OpAdvanceLit, Imm: lit}}}},
 						Else: &code.Block{Stmts: []code.Stmt{st}}}
 					continue
 				}

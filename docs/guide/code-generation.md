@@ -282,8 +282,8 @@ Details:
   `sxir`): the generated code imports the packages of `syntaxir.dev/sxir/pkg/runtime` with either `-lib` mode, and with `-lib import` also
   `syntaxir.dev/sxir/pkg/runtime/libgo`. Both refer to the library protocol they were generated for, so a mismatched
   version fails the build on that line instead of misbehaving. With `-lib import`, `parser.go` declares
-  `const _ = rt.Protocol50`, and a library that does not implement the protocol fails with
-  `undefined: rt.Protocol50`. The embedded copy declares `const _ = valueimpl.Protocol43`, and a `pkg/runtime/value/impl` package that does
+  `const _ = rt.Protocol51`, and a library that does not implement the protocol fails with
+  `undefined: rt.Protocol51`. The embedded copy declares `const _ = valueimpl.Protocol43`, and a `pkg/runtime/value/impl` package that does
   not serve the node representation of that protocol fails with `undefined: valueimpl.Protocol43`. Regenerate the
   parser with the `sxir` of the required version, or require a version of `syntaxir.dev/sxir` that implements the
   protocol.
@@ -358,6 +358,7 @@ table changes output yet:
 | `ordinary-modules` | backend | on | Lower the module of the parses outside Documents that observe no rule call without the examined input and the resumed runs of Documents (VMs). A second module, built when a Document or a traced parse first runs, against the instructions of the resumed runs in every repetition of an ordinary parse |
 | `typed-direct-rules` | backend | on | Build the typed values of an entry point's rule directly while parsing, for a rule whose every value has a Go type of its own (typed Go). A typed table beside the Node rules against a Node tree and a conversion walk of it: far fewer allocations, more memory retained by the values; a typed-only parser is smaller with it |
 | `direct-reads` | printer | on | Read the next character of a code-point input in place, with the library's read as the fallback (Go). A read inlined into the body against a call of the library's read: faster parsing, a larger binary |
+| `lazy-input-count` | printer | on | Count the code points of the input for the default compute budget only when the parse spends the budget of a lower bound of them (Go). No pass over the input before the parse, against one count of it when a parse spends more than 256 units per byte; the decision and the limit error are those of the exact count |
 | `literal-sharing` | printer | on | Emit one table for equal literals (Go; TypeScript also needs ts-literal-sharing). Smaller source against an indirection to the table |
 | `method-sharing` | printer | on | Emit one helper for generated bodies that are exactly equal (Go and TypeScript). Code against calls: smaller source, with a call where a body was |
 | `spanless-values` | printer | off | Return typed values without input ranges: no Span on structs and no range on any returned node, tuple and list nodes included; Error and Missing keep theirs (typed Go). Smaller retained and allocated typed output (16 bytes less per struct and per string or value node; tuple and list nodes keep their range only while the parse runs) against an API without positions: a position must be stated in the grammar. It changes output. It is an opt-in: turn it on with `-opt spanless-values` |

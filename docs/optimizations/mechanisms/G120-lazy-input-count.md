@@ -1,0 +1,52 @@
+<!-- generated:facts -->
+# G120: Lazy Input Count
+
+- **Classification**: optimization ([design record 080](../../design/records/080-optimization-management.md))
+- **Path scope**: Default compute budget of a parse in code points
+- **An eligible subset, named under Scope, of**: Go Node, Go recognizer, typed Go
+
+| Control | Kind | Default | Profiles | State | Backends | Record |
+|:--|:--|:--|:--|:--|:--|:--|
+| `lazy-input-count` | setting (printer) | on | speed on, memory on, size on | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go | [171](../logs/171-the-lazy-input-count-setting.md) |
+<!-- /generated:facts -->
+
+The default compute budget of a parse depends on the length of its input in its position unit. A
+parse in code points that reads its UTF-8 input in place does not know that length without a pass
+over the whole input, which a parse that ends well within its budget, as nearly every parse does,
+never needs.
+
+## Mechanism and Invariants
+
+A parse in code points under the default budget starts with the budget of a lower bound of its
+length, ⌈L/4⌉ for an input of L bytes, since a character of UTF-8 has at most four bytes. Its check
+of the units compares them with that budget, as with any limit. When the units pass it, the parser
+counts the code points of the input once, sets the budget of the count and makes the check again
+against it, so that the decision and the limit error are those of the exact budget. The budget does
+not decrease with the length, so the budget of the bound is at most the exact one, and a parse that
+stays below it would stay below the exact one. An input of at most 1,024 bytes has the floor of the
+budget either way and is not counted. With the default of today a parse counts its input only once
+it has spent more than 256 units per byte of it.
+
+## Scope
+
+Generated Go parses in code points under the default compute budget, with limit controls. A parse
+in the `Bytes` unit knows its length; an explicit compute limit or a parser without limit controls
+needs none. The engines and TypeScript still decode the input before the parse and know its length.
+
+## Controls and Measurements
+
+`lazy-input-count` off makes the parser declare that it counts the code points of its input before
+the parse, as before [design record 088](../../design/records/088-utf8-input-in-place.md). The
+decision is one for the parser. Record 171 holds the measurements.
+
+## Evidence and Implementation
+
+Record [171](../logs/171-the-lazy-input-count-setting.md) introduces the setting. The design is
+[design record 088](../../design/records/088-utf8-input-in-place.md).
+
+The Go printer declares the eager count in the parser's grammar; the counter of logical units in the
+Go library makes the count at its check.
+
+Related mechanisms: [Direct Code-Point Access](M080-direct-code-point-access.md).
+
+[Optimization Catalog](../README.md)

@@ -121,7 +121,7 @@ func (m *TMove) match(x *TMatch) *TMatch {
 		return c
 	}
 	start, end := x.TSpan()
-	c := m.p.NewMatch(start+m.Shift, end+m.Shift, x.Value, x.fresh)
+	c := m.p.newMatchAt(start+m.Shift, end+m.Shift, x.Value, x.fresh)
 	c.Nt = x.Nt
 	if x.pub != nil {
 		c.pub = m.pubOf(x.pub)
@@ -234,7 +234,7 @@ func (m *TMove) seq(x *TSeq) *TSeq {
 	if c, ok := m.seqs[x]; ok {
 		return c
 	}
-	c := m.p.NewNode(x.Typ, x.Start+m.Shift, x.End+m.Shift, nil)
+	c := m.p.newNodeAt(x.Typ, x.Start+m.Shift, x.End+m.Shift, nil)
 	c.fresh, c.nt = x.fresh, x.nt
 	if m.seqs == nil {
 		m.seqs = map[*TSeq]*TSeq{}

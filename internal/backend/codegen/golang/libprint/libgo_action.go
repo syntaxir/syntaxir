@@ -299,7 +299,7 @@ func goValueOp(callee string, a []string, typed bool) (string, bool) {
 		return "p.heldText(" + a[0] + ")", true
 	case "node.rangeText":
 		if typed {
-			return "p.Text(" + a[0] + ".TSpan())", true
+			return "p.positionText(" + a[0] + ".TSpan())", true
 		}
 		return fmt.Sprintf("p.rangeText(int(D(%[1]s).Start), int(D(%[1]s).End))", a[0]), true
 	case "str.len":

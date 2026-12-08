@@ -10,8 +10,8 @@
 | `sxir_reference_scratch_pools` | reference build tag | — | — | — | closure, recursive VM, iterative VM, Go Node, Go recognizer, typed Go | [057](../logs/057-pooling-the-scratch-memory-of-whole-input-parses.md) |
 <!-- /generated:facts -->
 
-Repeated batch parses can reuse decoded input, offset, memo and collection
-buffers that no returned result references.
+Repeated batch parses can reuse decoded input, position index, memo and
+collection buffers that no returned result references.
 
 ## Mechanism and Invariants
 

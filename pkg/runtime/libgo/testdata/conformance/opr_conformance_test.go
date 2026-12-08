@@ -127,7 +127,7 @@ func newOprMachine(cfg ref.Config, typed, controlled bool) conform.Impl {
 	m.p.sourceInfo = cfg.SourceInfo
 	// The value of a span-valued operator is the text of its match. The scripts examine no input, so the
 	// machine reads it from an input longer than every position that a case reaches.
-	m.p.unit, m.p.bs = sxirinput.Bytes, strings.Repeat("x", 1<<16)
+	m.p.setSource(strings.Repeat("x", 1<<16), sxirinput.Bytes)
 	names := func(n int64) []string {
 		s := make([]string, n)
 		for k := range s {

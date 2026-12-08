@@ -417,7 +417,7 @@ func (d *Decision) tableIR(s tableSpec, m *core.Module) *plandata.TableIR {
 }
 
 // printingParams are the parameters of print-go, each also a pattern: the decisions of its sites.
-var printingParams = append(slices.Clone(codegen.Params), TypedObjectSlabs, TypedListSlabs, TypedOutputBootstrap, TypedChunkGrowth, SpanlessValues, print.DirectReads)
+var printingParams = append(slices.Clone(codegen.Params), TypedObjectSlabs, TypedListSlabs, TypedOutputBootstrap, TypedChunkGrowth, SpanlessValues, print.DirectReads, print.LazyInputCount)
 
 // Printing is the step print-go: it prints the files of the Go parser of the target of the pipeline
 // (codegen.TargetFeature) from its tables at the Exec stage, with the Go printer, which receives the
@@ -446,6 +446,8 @@ var Printing = pipe.New(pipe.Def[*execdata.Tables, result.Output]{
 		params := print.Params{Params: codegen.ParamsOf(c.Value, c.Allow), DirectReads: c.Value(print.DirectReads) != 0, SpanlessValues: c.Value(SpanlessValues) != 0 && d.Parser.Opts.Types, Control: cancel.New(c.Context())}
 		params.TypedObjectSlabs, params.TypedListSlabs = storage(TypedObjectSlabs), storage(TypedListSlabs)
 		params.TypedOutputBootstrap, params.TypedChunkGrowth = storage(TypedOutputBootstrap), storage(TypedChunkGrowth)
+		// The count of the input is decided once for the parser.
+		params.LazyInputCount = c.Value(print.LazyInputCount) != 0 && c.Allow(print.LazyInputCount, nil)
 		files, err := print.Print(&d.Parser, params, t, h)
 		if err != nil {
 			return nil, pass.PreserveNone(), err

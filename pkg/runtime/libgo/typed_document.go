@@ -96,7 +96,7 @@ func TypedDocumentParse[T any](d *Document, root *TRule, o parseOptions, a budge
 		// its own, and the typed memo is counted by its estimate.
 		o.control.retained = d.State.retainedBytes()
 	}
-	p.Observation = newObservation(&o.observe, &p.Silent, &d.State.stats.Resumed)
+	p.Observation = newObservation(&o.observe, p.Parser, &d.State.stats.Resumed)
 	defer p.releaseObservation()
 	// Do not recycle p: memo values and expectations may refer into its arenas.
 	a.SetBudgetControl(o.control.memoryControl())

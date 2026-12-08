@@ -27,3 +27,4 @@ conversionControl
 sortExpectedEntries
 unitsCtx
 unitsObserve
+newMatchAt
