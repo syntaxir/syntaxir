@@ -78,10 +78,10 @@ func TestBankMarksTaken(t *testing.T) {
 	}
 }
 
-// TestBankMarksUnreleased checks the check of the reference build on a mutant: a run that leaves a
-// bank it used above its top, here by a body whose uses miss a bank its run took, makes the bank
-// of the run around it, which does not use it, not at its top when that run ends. The check finds
-// the bank, and the reference build stops there.
+// TestBankMarksUnreleased checks a mutant run that gives back less than it took, here by a body whose
+// uses miss a bank its run took. The check of the banks a body does not use finds the bank: the
+// reference build stops at the end of the mutant run, and with the mechanism the bank stays above
+// its top, where the check finds it at the end of the run around it.
 func TestBankMarksUnreleased(t *testing.T) {
 	var regs regFiles
 	outer := usesFlow(bankUse{bankWord, 2})
@@ -91,18 +91,20 @@ func TestBankMarksUnreleased(t *testing.T) {
 	var fo, fi flowRun
 	regs.take(&fo, outer, &mo)
 	regs.take(&fi, took, &mi)
-	regs.leave(mutant, &mi)
-	if b, ok := regs.unusedAtMarks(outer, &mo); ok || b != bankMark {
-		t.Fatalf("unusedAtMarks = %d, %v; want the mark bank %d, false", b, ok, bankMark)
-	}
 	defer func() {
 		x := recover()
-		switch {
-		case usedBankMarks && x != nil:
-			t.Errorf("the mechanism checks the banks it does not use: %v", x)
-		case !usedBankMarks && (x == nil || !strings.Contains(x.(string), "bank 4, which the ending body does not use")):
-			t.Errorf("the reference build ends the run with %v", x)
+		if !usedBankMarks {
+			if s, _ := x.(string); !strings.Contains(s, "bank 4, which the ending body does not use") {
+				t.Errorf("the reference build ends the mutant run with %v", x)
+			}
+			return
+		}
+		if x != nil {
+			t.Fatalf("the mechanism checks the banks it does not use: %v", x)
+		}
+		if b, ok := regs.unusedAtMarks(outer, &mo); ok || b != bankMark {
+			t.Errorf("unusedAtMarks = %d, %v after the mutant run; want the mark bank %d, false", b, ok, bankMark)
 		}
 	}()
-	regs.leave(outer, &mo)
+	regs.leave(mutant, &mi)
 }
