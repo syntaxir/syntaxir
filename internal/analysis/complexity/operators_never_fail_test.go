@@ -579,8 +579,11 @@ func TestOperatorsSkipCutPassedAtOperatorPosition(t *testing.T) {
 // it checks neither part of a pair, because neither can fail after a source or overruns, the pair
 // is unchecked, and the activations at its sibling indices number at most J - 1 for each other
 // one, J being the greatest number of parts that a round or head evaluates. A round evaluates the
-// postfix parts of every level, and a head the prefix parts. Each stays linear: the input is "x"
-// and then unit repeated, or unit repeated and then "x" when prefix is set.
+// postfix parts of every level, and a head the prefix parts. In the last, the second alternative
+// of main evaluates E again, and the activation in its second part is at a sibling index whose
+// partner lies in the second part of the first evaluation, not at the first activation there
+// (spec/proofs/linear-cost.md, "Reference links"). Each stays linear: the input is "x" and then
+// unit repeated, or unit repeated and then "x" when prefix is set.
 var siblingRestartGrammars = []struct {
 	name, src, unit string
 	prefix          bool
@@ -614,6 +617,11 @@ rule Ident = [a-z]+
 	{"an unchecked part with a cut", `@start
 rule main = E $$
 rule E = #operators { operand "x"; level { postfix "." #cut Ident; postfix "." "q"? Ident } }
+rule Ident = [a-z]+
+`, ".qbc", false},
+	{"an unchecked pair evaluated again by a later alternative", `@start
+rule main = E "!" / E $$
+rule E = #operators { operand "x"; level { postfix "." Ident; postfix "." "q"? Ident } }
 rule Ident = [a-z]+
 `, ".qbc", false},
 }

@@ -2400,8 +2400,10 @@ activations at sibling indices in the same classes: a sibling repeat is one of
 at most $J - 1$ at its position, with no count of anything, and another
 sibling index has a partner, an earlier activation with which it forms no
 unchecked pair, that the claims on the links and the heads read in the place
-of the activation before it (*Links to heads*); Lemma 5 reads the successful
-growth activations, held by heads or owned by growth steps, in the same way.
+of the activation before it (*Links to heads*). The successful growth
+activations, held by heads or owned by growth steps, form no unchecked pair
+(*Restarts of growth activations*), so Lemma 5 meets no sibling index among
+them.
 
 The claims from here to *Nothing in a memoized link is a head* concern the
 scanning sources other than bounded scans, whose activations Lemma 13 counts.
@@ -2609,11 +2611,12 @@ too.
 **Direct activations.** An activation of a scanning source $\sigma$ of the
 body of a rule $R$ is **direct** in the body evaluation of $R$ that contains it
 with no call between them. Let $E$ be a body evaluation of $R$ that is not a
-growth step. Two successful activations of $\sigma$ that are direct in $E$ and
-start at a position $q$ form an unchecked pair (*Restarts in the parts of a
-round*), unless a path that enters the growth again leads from the abandoned
-unit to the later one (case 5). So, outside case 5, at most one starts at $q$,
-or they lie in distinct parts of one round or head, at most $J$.
+growth step. Of two successful activations of $\sigma$ that are direct in $E$
+and start at a position $q$ and that form no unchecked pair (*Restarts in the
+parts of a round*), a path that enters the growth again leads from the
+abandoned unit to the later one (case 5). So, outside case 5, those that start
+at $q$ are at most $J$: each two of them form an unchecked pair, and all lie in
+distinct parts of one round or head.
 
 *Proof.* Let $\alpha$ and $\alpha'$ be two, $\alpha$ first, that form no
 unchecked pair. The innermost
@@ -5619,12 +5622,15 @@ dropped step at the position of its growth and no
 path that enters the growth again of $\mathcal{R}$ leading from $w$ to
 $\beta'$, and let *Repeats* place $\beta$ or $\beta'$ in an evaluation of
 a call that $w$ and $\kappa$ share. Let $e^k$ be the first of the calls that $w$ and $\kappa$ share whose
-evaluation inside $w$ holds a successful activation of $\sigma$ at $q$, let
-$\beta_f$ be the first such activation in it. Then $\kappa$ evaluates the call of $e^k$ again at its position,
-as $e^{k\prime}$, which takes the steps of $e^k$ up to the variants of its
-calls, and $\beta'$ is the activation of $e^{k\prime}$ that corresponds to
-$\beta_f$. The pair $(e^k, e^{k\prime})$ is the **reference link** of $\beta'$;
-it joins $\beta'$ to $\beta_f$, which need not be $\beta$.
+evaluation inside $w$ holds a successful activation of $\sigma$ at $q$. Then
+$\beta'$ lies in an evaluation $e^{k\prime}$ that $\kappa$ makes of the
+call of $e^k$ at its position, which takes the steps of $e^k$ up to the
+variants of its calls, at the place of a successful activation $\beta_f$ of
+$\sigma$ at $q$ in $e^k$: the first such activation in $e^k$ when $\beta$ is
+the activation before $\beta'$. The pair $(e^k, e^{k\prime})$ is the
+**reference link** of $\beta'$; it joins $\beta'$ to $\beta_f$, which need
+not be $\beta$ and starts before $\beta'$, since $e^k$ ends before
+$e^{k\prime}$ starts.
 
 *Proof.* $\mathcal{R}$ evaluates every call, and $\kappa$, every path of which that
 examines the input begins with the shared calls, evaluates them in order, each
@@ -5642,11 +5648,49 @@ evaluation inside $w$ only, and neither reads it (*Steps with an empty
 seed*). By *Repeats*, $\beta$ lies in the evaluation inside $w$ of a
 shared call, or $\beta'$ in the evaluation that $\kappa$ makes of one,
 whose evaluation inside $w$ then holds the activation that corresponds to
-$\beta'$; either way $e^k$ exists. So a shared call before $e^k$ holds no successful activation of
-$\sigma$ at $q$ in $\kappa$ either, and nor does $e^{k\prime}$ before the
-activation that corresponds to $\beta_f$. Nothing that the parser evaluates between the end of $w$ and that
-activation holds one either, since $\beta'$ is the first after $\beta$, which
-lies in $w$. So $\beta'$ is that activation. $\square$
+$\beta'$; either way $e^k$ exists. Every path of $\kappa$ that examines the
+input begins with the shared calls, and an evaluation that $\kappa$ makes of
+a shared call before $e^k$ holds no successful activation of $\sigma$ at $q$,
+as its evaluation inside $w$ holds none. Let $e'$ be the first evaluation that
+$\kappa$ makes of the call of $e^k$, and $\gamma'$ its activation at the place
+of the first successful activation of $\sigma$ at $q$ in $e^k$. Then $\gamma'$
+is the first successful activation of $\sigma$ at $q$ that $\kappa$ makes, and
+it starts after $w$ ends, so after $\beta$, which lies in $w$. $\beta'$ lies in
+$\kappa$, so it is $\gamma'$ or starts after it.
+
+When $\beta$ is the activation before $\beta'$, $\beta'$ is the first after
+$\beta$, so it is $\gamma'$, with $e^{k\prime} = e'$. Otherwise $\beta$ is
+at the partner $j$ of the index $i$ of $\beta'$, and every activation at an
+index between $j$ and $i$ forms an unchecked pair with $\beta'$, since $j$ is
+the greatest index below $i$ whose activation forms none. If $\gamma'$ is
+$\beta'$, $e^{k\prime} = e'$. Let $\gamma'$ start before $\beta'$. Then its index lies between $j$ and $i$, so $\gamma'$ and
+$\beta'$ lie in two parts $P$ and $P'$ of one evaluation $\rho$ of a round or
+head, each a unit that cannot fail and whose part does not overrun. When $\rho$
+lies in $e'$, $\beta'$ lies in $e'$, at the place of an activation of $e^k$,
+and $e^{k\prime} = e'$. Otherwise $e'$, which contains $\gamma'$, lies inside
+$P$, and $\kappa$, which contains $\gamma'$ and $\beta'$ and so no single part
+of $\rho$, contains $\rho$. The path of $\kappa$ through $P'$ examines the
+input up to $\beta'$, so it begins with the shared calls as the path through
+$P$ does; the two are the same up to the end of the `skip` that the parts of
+$\rho$ share, after which each runs in its own part, so $P'$ makes an
+evaluation $e''$ of the call of $e^k$ at its position. $e''$ takes the steps of
+$e^k$ up to the variants of its calls, so it holds an activation $\delta$ at
+the place of the first successful activation of $\sigma$ at $q$ in $e^k$, and
+nothing on the path of $P'$ before $\delta$ holds one. $\delta$ lies in $P'$ and
+starts after $w$ ends, so it forms no unchecked pair with $\beta'$ and has an
+index above $j$; it does not start before $\beta'$, since $j$ is the greatest
+such index below $i$, and $\beta'$ does not start before it. So $\beta'$ is
+$\delta$, and $e^{k\prime} = e''$. $\square$
+
+In `main = E "!" / E $$` with `E = #operators { operand "x"; level { postfix
+"." Ident; postfix "." "q"? Ident } }` and `Ident = [a-z]+`, on `x.qbc`, the
+two evaluations of `E` at $0$ each evaluate both postfix parts at $1$, and the
+repetition of `Ident` has the successful activations $a_1, b_1$ at the `b` in
+the two parts of the first evaluation and $a_2, b_2$ in those of the second.
+$b_2$ is at a sibling index whose partner is the index of $b_1$, and it lies
+at the place of $b_1$, not of $a_1$, the first activation at the `b` in the
+first evaluation. The conditions accept the grammar, and the compute is
+linear in the number of postfix rounds.
 
 The claim needs no hypothesis on the growths open at the start of the shared
 calls: of the growths open at its start, a call reads only those of its own
@@ -6102,8 +6146,10 @@ memoized link is a head* use of the $i$-th link only what holds of $E_1$ and
 $E_2$ in the place of $e_i$ and $e'_i$, with $N$ the innermost evaluation that
 contains $E_1$ and $E_2$ in the place of the one that contains $\alpha_{i-1}$
 and $\alpha_i$: the two are evaluations of one call at one position whose keys
-are of one class; $E_2$ is evaluated after $w$ is abandoned, since $\kappa$ is
-(*Repeats*), and so after $E_1$ ends; and when $N$ is a growth, $E_1$ and $E_2$
+are of one class; $E_1$ ends before $E_2$ starts, since $\kappa$ is evaluated
+after $w$ ends, whether $w$ is abandoned or, as a part of a round that
+the round selects, succeeds (*Repeats*, *Restarts in the parts of a round*);
+and when $N$ is a growth, $E_1$ and $E_2$
 lie in different children of $N$, which are its steps, $E_2$ in a later one.
 Only the activation that $Z$ holds, at
 the same place in $\mathcal{R}(E_1)$, excludes case (c). $\square$
@@ -12331,10 +12377,7 @@ they are counted so, and the claims leave them out.
 **Restarts of growth activations.** Let $\alpha$ and $\alpha'$ be successful
 growth activations of one source at $q$, $\alpha$ first, of outer growths $g$
 at $p$ and $g'$ at $p'$, let $\alpha'$ not lie inside $\alpha$, and let $N$
-be the innermost evaluation that contains both. Let the two not lie in two
-parts of one round or head that condition 2 checks against neither, which
-*Restarts in the parts of a round* counts, read with the start of $g'$ for
-that of $\alpha'$, as it counts an unchecked pair. If $N$ is no growth, the
+be the innermost evaluation that contains both. If $N$ is no growth, the
 conclusion of the restarts holds with the start of $g'$ for the start of
 $\alpha'$: on the path from $N$ down to $\alpha$ there is a first abandoned
 evaluation $w$ below $N$, a dropped step of a growth or a committing unit
@@ -12342,16 +12385,26 @@ that starts at a position $s \le p$, and from the end of $w$ to the start of
 $g'$ the parser starts no evaluation at a position before $s$, apart from the
 exception of the restarts. If $N$ is a
 growth, the two cases of *Repeats inside a growth* hold with the start of
-$g'$ for $\alpha'$.
+$g'$ for $\alpha'$. Two growth activations form no unchecked pair
+(*Restarts in the parts of a round*).
 
-*Proof.* $\alpha$ starts first, so it does not lie inside $\alpha'$. Let $N$
+*Proof.* A part that holds a growth activation holds the call that starts
+its growth, directly or through the rules that it calls, transitively, and
+the growth of a cycle is a scanning source at that call ([Conditions for
+Linear Cost](../runtime/parsing.md#conditions-for-linear-cost), the scanning
+sources) that can fail after it examined input. So the part can fail after a
+source, or the call lies in a repetition or option whose expression can fail
+after a source, or in a lookahead, where the part overruns or can fail after
+a source as well (*Units that cannot fail*, (b)): the unit of the part is no
+unit that cannot fail and whose part does not overrun, and two growth
+activations form no unchecked pair. $\alpha$ starts first, so it does not lie inside $\alpha'$. Let $N$
 be no growth. It has a child $c_1$ that contains $\alpha$ and a later child
 $c_2$ that contains $\alpha'$. If $N$ tries $c_2$ after $c_1$ failed, $c_1$ is
 abandoned. If $N$ is an evaluation of an Operators Rule expression and $c_1$
 and $c_2$ lie in two parts of one round or head, the first two cases of
 *Restarts in the parts of a round* give the conclusion, with the start of $g'$
-for that of $\alpha'$: their proofs use of $\alpha'$ only that $c_2$ examines
-the input from its start up to it. Otherwise $c_1$ succeeded and $N$ continues at its end, so
+for that of $\alpha'$, since the third does not arise: their proofs use of
+$\alpha'$ only that $c_2$ examines the input from its start up to it. Otherwise $c_1$ succeeded and $N$ continues at its end, so
 $p' \ge \mathrm{end}(c_1)$. If no evaluation on the path from $c_1$ down to
 $\alpha$ were abandoned, each would succeed with a result that contains the
 result of the next; $\alpha$ is kept, since its result becomes the current
@@ -12485,11 +12538,9 @@ which they start, form a sequence $\alpha_1, \alpha_2, \ldots$ as in
 *Repeats*: direct in distinct body evaluations of $Z$, with $\alpha_{i-1}$ in
 the evaluation $e_i$ of a call shared by a committing unit and its
 continuation, which contains the body evaluation of $\alpha_{i-1}$, and the
-links, free activations and reference links defined from them. Where two
-consecutive ones lie in two parts of one round or head that condition 2
-checks against neither, a sibling index (*Restarts of growth activations*),
-the sequence reads the later with its partner, or counts it among the at most
-$J - 1$ sibling repeats at $q$, as *Links to heads* does. The owner of a
+links, free activations and reference links defined from them. No two of
+them form an unchecked pair (*Restarts of growth activations*), so the
+sequence has no sibling index. The owner of a
 growth activation is that of the call that starts its growth, and the
 evaluations that hold it are those that hold that call. The rule of a link
 holds a call, so every link is memoized and no leaf link arises, and the
