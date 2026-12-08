@@ -395,14 +395,24 @@ func (t *memoTable) retire(e *memoEntry) {
 // later hit in the same parse returns the same one. No node of the value changes, so the trees of
 // earlier parses keep their positions, and none is visited. It always reports true: the values of
 // Parse are nodes and basic values, whose positions every backend brings up to date
-// (spec/runtime/documents.md#reuse-model). Placing the shift is work of the Document that a parse
-// from scratch does not do, and counts no unit.
+// (spec/runtime/documents.md#reuse-model). Placing the shift is one step of the Document's work,
+// which a parse from scratch does not do (placeStep); an entry without a value has nothing to place.
 func (p *Parser) documentMove(e *memoEntry) bool {
 	if e.shift != 0 {
-		e.node = p.placeAt(e.node, e.shift)
+		if e.node != nil {
+			e.node = p.placeStep(e.node, e.shift)
+		}
 		e.shift = 0
 	}
 	return true
+}
+
+// placeStep places x under the distance d at one step of the Document's work, as the engine does
+// (internal/runtime/state/document_ops.go, shiftStep): the step counts no unit, and the polls for
+// the context and the memory limit count it.
+func (p *Parser) placeStep(x *valueimpl.Node, d int32) *valueimpl.Node {
+	p.poll()
+	return p.placeAt(x, d)
 }
 
 // normalizeCodePoints returns s with each byte that is not part of a valid UTF-8 encoding replaced by

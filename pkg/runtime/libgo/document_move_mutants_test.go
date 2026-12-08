@@ -14,12 +14,15 @@ type moveMutant struct{ name, file, head, fn, old, new string }
 // values up to date (document.go): by one shift per reused value, which the memo entry keeps. The
 // shift of a resumed run element is a run mutant (document_runs_mutants_test.go).
 var moveMutants = []moveMutant{
-	{"a hit places no shift", "document.go", "func (p *Parser) ", "documentMove", "e.node = p.placeAt(e.node, e.shift)\n", ""},
+	{"a hit places no shift", "document.go", "func (p *Parser) ", "documentMove", "e.node = p.placeStep(e.node, e.shift)\n", ""},
 	{"an entry does not keep the shift it returned", "document.go", "func (p *Parser) ", "documentMove", "e.shift = 0\n", ""},
-	{"a hit shifts a value that no edit moved", "document.go", "func (p *Parser) ", "documentMove", "if e.shift != 0 {\n\t\te.node = p.placeAt(e.node, e.shift)", "if true {\n\t\te.node = p.placeAt(e.node, e.shift+1)"},
+	{"a hit shifts a value that no edit moved", "document.go", "func (p *Parser) ", "documentMove", "if e.shift != 0 {\n\t\tif e.node != nil {\n\t\t\te.node = p.placeStep(e.node, e.shift)", "if true {\n\t\tif e.node != nil {\n\t\t\te.node = p.placeStep(e.node, e.shift+1)"},
+	{"a value-less entry takes a step", "document.go", "func (p *Parser) ", "documentMove", "if e.node != nil {\n\t\t\te.node = p.placeStep(e.node, e.shift)", "if true {\n\t\t\te.node = p.placeStep(e.node, e.shift)"},
+	{"a shift takes no step", "document.go", "func (p *Parser) ", "placeStep", "p.poll()\n", ""},
+	{"a shift takes two steps", "document.go", "func (p *Parser) ", "placeStep", "p.poll()\n", "p.poll()\n\tp.poll()\n"},
 }
 
-// TestMutantsOfDocumentMoves is the proof that the shift tests of document_test.go,
+// TestMutantsOfDocumentMoves is the proof that the shift and step tests of document_test.go,
 // document_move_chunked_test.go and document_step_positions_test.go hold how the Go library brings
 // reused values up to date: with the source of each mutant, one of them fails.
 func TestMutantsOfDocumentMoves(t *testing.T) {
@@ -32,7 +35,7 @@ func TestMutantsOfDocumentMoves(t *testing.T) {
 			t.Parallel()
 			overlay := mutatedLib(t, m.file, m.head, m.fn, m.old, m.new)
 			// -vet=off: the verdict reads what the tests report, and vet would only analyze the mutated code again.
-			out, err := goTestLib(overlay, "-count=1", "-vet=off", "-run", "^(TestDocumentMove.*|TestDocumentLimit.*EqualsFresh|TestDocumentEarlierTreesKeepTheirPositions|TestDocumentStepResultsHaveCurrentPositions|TestPrivateDocument.*)$").CombinedOutput()
+			out, err := goTestLib(overlay, "-count=1", "-vet=off", "-run", "^(TestDocumentMove.*|TestDocumentShiftIsOneStep|TestDocumentLimit.*EqualsFresh|TestDocumentEarlierTreesKeepTheirPositions|TestDocumentStepResultsHaveCurrentPositions|TestPrivateDocument.*)$").CombinedOutput()
 			if err == nil {
 				t.Fatalf("the shift tests pass with the mutant %q:\n%s", m.name, out)
 			}

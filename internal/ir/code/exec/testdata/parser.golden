@@ -1832,11 +1832,15 @@ host op run.take(r Run, i int, shift int, valueShift int, gen int) Value
   reads runs, host
   writes runs
   features document
-  cost <= 0
+  noreturn
+  cost <= 1 + 2*moved
   contract:
-    // Moves the old element i of r: its positions, examined input and far position by shift offsets, and the
-    // nodes of its value, which the parse that recorded it made when the Document had had gen edits, by
-    // valueShift positions (doc.move). Returns its value. With both 0 it changes nothing.
+    // Moves the old element i of r: its positions, examined input and far position move by shift offsets, and
+    // its value, which the parse that recorded it made when the Document had had gen edits, then stands
+    // valueShift positions further, placed as doc.move places the value of an entry. Returns its value. With
+    // both 0 it changes nothing.
+    // The cost is one step for placing the value; a target that copies also makes the two passes of doc.move
+    // over the value.
   requires:
     // 0 <= i < run.oldCount(r); valueShift is 0 unless r is shiftable.
 

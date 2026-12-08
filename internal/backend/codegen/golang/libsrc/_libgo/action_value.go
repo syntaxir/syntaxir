@@ -127,15 +127,12 @@ func (p *Parser) nodeElems(n *valueimpl.Node) []*valueimpl.Node {
 	return D(t).MaterializeElemsAt(d, p.shift)
 }
 
-// nodeField is the operation node.field: the field name of the node n, a node value of which
-// stands at the distance of n.
+// nodeField is the operation node.field: the field name of the node n, read at the distance of n
+// (valueimpl.ShiftField).
 func (p *Parser) nodeField(n *valueimpl.Node, name string) (any, bool) {
 	t, d := valueimpl.Follow(n, 0)
 	v, ok := D(t).Fields.Get(name)
-	if x, isNode := v.(*valueimpl.Node); isNode && d != 0 {
-		return p.shift(x, d), ok
-	}
-	return v, ok
+	return valueimpl.ShiftField(v, d, p.shift), ok
 }
 
 // setSpan is the operation node.setSpan.

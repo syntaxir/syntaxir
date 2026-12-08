@@ -429,6 +429,57 @@ func TestDocumentMoveShiftsCancelOut(t *testing.T) {
 	}
 }
 
+// TestDocumentShiftIsOneStep checks that placing a shift, for a memo hit and for a run element, is
+// one step of the Document's work, as in the engine: a poll that stops the parse at the step leaves
+// the entry and its value as they were, the step counts no unit, and a value-less entry or element
+// takes no step.
+func TestDocumentShiftIsOneStep(t *testing.T) {
+	if !documentShifts {
+		t.Skip("the reference build copies reused values, whose transcripts the reference tests compare")
+	}
+	root := nodeOfData(dataOf(Data{Kind: valueimpl.ListKind, Start: 1, End: 6}.WithElems([]*valueimpl.Node{nodeOfData(&Data{Kind: valueimpl.MatchKind, Start: 2, End: 3})})))
+	// parser returns a parser whose next poll observes the context after polls steps, and the
+	// observations of the context so far; with cancel, the next observation stops the parse.
+	parser := func(cancel bool, polls uint64) (*Parser, *pollCounter, int) {
+		ctx := &pollCounter{Context: context.Background(), done: make(chan struct{})}
+		p := &Parser{Document: &documentState{}}
+		p.startUnits(prepareOptions(parseOptions{controls: true, context: ctx, limits: sxirruntime.Limits{Compute: sxirruntime.Unlimited}}, 0, false))
+		if cancel {
+			ctx.cancelAt = ctx.polls + 1
+		}
+		p.units.polls = polls
+		return p, ctx, ctx.polls
+	}
+	p, _, _ := parser(true, budgetCheckInterval-1)
+	e := &memoEntry{node: root, shift: 10}
+	var err error
+	func() {
+		defer func() {
+			if x := recover(); x != nil {
+				err = x.(fatal).err
+			}
+		}()
+		p.documentMove(e)
+	}()
+	if !errors.Is(err, context.Canceled) || e.node != root || e.shift != 10 {
+		t.Fatalf("a stop at the shift's step: %v, the entry changed %v", err, e.node != root || e.shift != 10)
+	}
+	p, ctx, observed := parser(false, 0)
+	p.documentMove(e)
+	if p.units.polls != 1 || ctx.polls != observed || p.Units != 0 || e.node.Start() != 11 || e.shift != 0 {
+		t.Fatalf("the shift took %d steps and %d units, reads at %d", p.units.polls, p.Units, e.node.Start())
+	}
+	empty := &memoEntry{shift: 3}
+	p.documentMove(empty)
+	r := &RunState{old: []runElem{{start: 4, end: 5}, {start: 5, end: 6, v: root}}}
+	if v := p.runTake(r, 0, 2, 2, 0); v != nil || p.units.polls != 1 {
+		t.Fatalf("a value-less entry and element took %d steps", p.units.polls-1)
+	}
+	if v := p.runTake(r, 1, 2, 2, 0); p.units.polls != 2 || v.Start() != 3 || r.old[1].start != 7 {
+		t.Fatalf("a run element took %d steps, reads at %d", p.units.polls-1, v.Start())
+	}
+}
+
 // TestDocumentReuseRestartsWithTheLog checks that a Document whose edit log is full parses without
 // its memo, and that the parses after that reuse values at the positions of a parse from scratch.
 func TestDocumentReuseRestartsWithTheLog(t *testing.T) {

@@ -66,3 +66,32 @@ func TestElementPathByReference(t *testing.T) {
 		t.Fatalf("capture locations of a shifted node = %+v", locs)
 	}
 }
+
+// TestShiftField checks that a field read at a distance gives its node under that distance, and
+// each node of a slice of nodes or of a []any, nested ones included, in a new slice that shares and
+// cycles as the stored one does, and that other values and a read at distance 0 keep the value.
+func TestShiftField(t *testing.T) {
+	leaf := &Node{d: Data[Node]{Kind: MatchKind, Start: 2, End: 3}}
+	if ShiftField(leaf, 0, ShiftHeap) != leaf || ShiftField(7, 5, ShiftHeap) != 7 || ShiftField((*Node)(nil), 5, ShiftHeap).(*Node) != nil {
+		t.Fatal("a read at distance 0, a scalar or a nil node changed")
+	}
+	if n := ShiftField(leaf, 5, ShiftHeap).(*Node); Target(n) != leaf || n.Start() != 7 {
+		t.Fatal("a node field does not read at the distance")
+	}
+	nodesField := []*Node{leaf, nil}
+	got := ShiftField(nodesField, 5, ShiftHeap).([]*Node)
+	if len(got) != 2 || got[0].Start() != 7 || got[1] != nil || nodesField[0] != leaf {
+		t.Fatal("a slice of nodes does not read at the distance, or the stored one changed")
+	}
+	inner := []any{leaf, "x"}
+	outer := []any{inner, inner, nil}
+	outer[2] = outer // a slice that holds itself
+	res := ShiftField(outer, 5, ShiftHeap).([]any)
+	a, b := res[0].([]any), res[1].([]any)
+	if &a[0] != &b[0] || a[0].(*Node).Start() != 7 || a[1] != "x" || &res[2].([]any)[0] != &res[0] {
+		t.Fatal("a nested []any does not read at the distance, share or cycle as stored")
+	}
+	if inner[0] != leaf {
+		t.Fatal("the stored []any changed")
+	}
+}

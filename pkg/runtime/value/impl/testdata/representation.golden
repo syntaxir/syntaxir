@@ -37,6 +37,7 @@ func NodeTypeKind(typ string, base int) *Kind
 func SetField(fs *Fields, name string, v any)
 func ShapeOfKind(k *Kind, terminal bool) Shape
 func Shift(x *Node, d int32, new func() *Node) *Node
+func ShiftField(v any, d int32, shift Shifter[Node]) any
 func ShiftHeap(x *Node, d int32) *Node
 func Target(x *Node) *Node
 func chunkedOf[N any](root *chunkNode[N], height int, d int32) *Chunked[N]
@@ -118,6 +119,7 @@ method (*chunkNode[N]) eachBackward(i *int, d int32, yield func(int, Ref[N]) boo
 method (*chunkNode[N]) entries() int
 method (*chunkNode[N]) kidDist(j int) int32
 method (*chunkNode[N]) with(i int, x *N, d int32, shift Shifter[N]) *chunkNode[N]
+method (*fieldShifter) value(v any) any
 method (Data[N]) WithElems(elems []*N) Data[N]
 method (Fields) Get(name string) (any, bool)
 method (Fields) Sorted() Fields
@@ -138,6 +140,8 @@ type Shape uint8
 type Shifter[N any] func(x *N, d int32) *N
 type chunkNode[N any] struct{size int; elems []*N; kids []*chunkNode[N]; dists []int32}
 type cursorStep[N any] struct{n *chunkNode[N]; d int32; next int}
+type fieldShifter struct{d int32; shift Shifter[Node]; slices map[sliceKey][]any}
+type sliceKey struct{first *any; length int; capacity int}
 type sub[N any] struct{n *chunkNode[N]; d int32}
 var BoxKind *Kind
 var ErrorKind *Kind

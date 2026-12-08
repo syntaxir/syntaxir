@@ -6,9 +6,10 @@ import (
 	"syntaxir.dev/sxir/internal/ir/code"
 )
 
-// QMoved is the size of the value of the entry that a target which copies reused values copies: for
-// each distinct node in it, one and the number of its children and fields. It is zero for a target
-// that places a reused value under a shift.
+// QMoved is the size of the reused value, of the entry (doc.move) or of the old run element
+// (run.take), that a target which copies reused values copies: for each distinct node in it, one and
+// the number of its children and fields. It is zero for a target that places a reused value under a
+// shift.
 const QMoved = "moved"
 
 // Names of the handle types of the operations of Document edits and runs.
@@ -177,11 +178,15 @@ and reports whether it did.`})
 	host(&code.Op{Name: "run.oldKept", Params: []code.Param{r, i}, Results: []code.Type{code.THandle(Kept)},
 		Requires: `0 <= i < run.oldCount(r).`, Contract: `Returns the expectations that the old element i of r recorded at run.oldFar(r, i).`})
 	host(&code.Op{Name: "run.take", Params: []code.Param{r, i, code.P("shift", code.TInt), code.P("valueShift", code.TInt), code.P("gen", code.TInt)},
-		Results: []code.Type{value}, Reads: []string{Runs, Host}, Writes: []string{Runs},
+		Results: []code.Type{value}, Reads: []string{Runs, Host}, Writes: []string{Runs}, NoReturn: true,
+		Cost:     code.Cost{Const: 1, Terms: []code.CostTerm{{Coef: 2, Quantity: QMoved}}},
 		Requires: `0 <= i < run.oldCount(r); valueShift is 0 unless r is shiftable.`,
-		Contract: `Moves the old element i of r: its positions, examined input and far position by shift offsets, and the
-nodes of its value, which the parse that recorded it made when the Document had had gen edits, by
-valueShift positions (doc.move). Returns its value. With both 0 it changes nothing.`})
+		Contract: `Moves the old element i of r: its positions, examined input and far position move by shift offsets, and
+its value, which the parse that recorded it made when the Document had had gen edits, then stands
+valueShift positions further, placed as doc.move places the value of an entry. Returns its value. With
+both 0 it changes nothing.
+The cost is one step for placing the value; a target that copies also makes the two passes of doc.move
+over the value.`})
 	host(&code.Op{Name: "run.resumed", Writes: []string{Runs},
 		Contract: `Counts an element that the parse reused from a run, in the statistics of the Document (as doc.reused)
 and in its count of resumed elements.`})

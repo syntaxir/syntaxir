@@ -130,7 +130,7 @@ are the following.
 | `fields_read` | The number of fields of a value that a read of one of them scans. |
 | `key_bytes` | The sum of the lengths, in bytes of UTF-8, of the string values that the variables a rule reads hold: the bytes of the memo key of a call of the rule that budget.chargeKey pays for. |
 | `merge` | The units that the compositions over the expectation record (keep, mergeKept, mergeExpected, and the calls of expect they make) charge for the sets that the call keeps or merges. |
-| `moved` | The size of the value of the entry that a target which copies reused values copies: for each distinct node in it, one and the number of its children and fields. It is zero for a target that places the value under a shift. |
+| `moved` | The size of the reused value, of the entry (`doc.move`) or of the old run element (`run.take`), that a target which copies reused values copies: for each distinct node in it, one and the number of its children and fields. It is zero for a target that places the value under a shift. |
 | `n` | The argument n of budget.charge. |
 | `pending_edits` | The number of edits since the entry under the call's key was stored or last found, counting an entry that `memo.splice` removed and a target may still hold: the edits that a target which applies them to an entry when it finds it has yet to apply. |
 | `present` | The work of naming the present set of the call's context when a leader in it has no bit in a word of bits: one for each growth of the context, and one more when no operation named that set since the first growth in progress began; 0 when every leader of the context has a bit. The first 31 leaders of a cycle have a bit on every target, so the quantity does not depend on the target. |

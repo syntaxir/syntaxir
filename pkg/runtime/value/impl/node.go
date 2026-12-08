@@ -68,6 +68,73 @@ func ShiftHeap(x *Node, d int32) *Node { return Shift(x, d, newHeapNode) }
 
 func newHeapNode() *Node { return new(Node) }
 
+// ShiftField returns the value v of a field of a stored node, read at the distance d of the slot
+// that reached the node: a node under d (shift), and a slice of nodes or a []any, which only a graph
+// built by hand holds, as a new slice of its elements read at d, nested []any included. A slice that
+// the value holds more than once, or that holds itself, is read once, so the result shares and
+// cycles as v does. Other values, and every value at distance 0, are returned as they are.
+func ShiftField(v any, d int32, shift Shifter[Node]) any {
+	if d == 0 {
+		return v
+	}
+	r := fieldShifter{d: d, shift: shift}
+	return r.value(v)
+}
+
+// fieldShifter reads the values of a field at one distance (ShiftField).
+type fieldShifter struct {
+	d      int32
+	shift  Shifter[Node]
+	slices map[sliceKey][]any
+}
+
+// sliceKey identifies a []any by its first element, length and capacity.
+type sliceKey struct {
+	first            *any
+	length, capacity int
+}
+
+func (r *fieldShifter) value(v any) any {
+	switch v := v.(type) {
+	case *Node:
+		if v == nil {
+			return v
+		}
+		return r.shift(v, r.d)
+	case []*Node:
+		if v == nil {
+			return v
+		}
+		out := make([]*Node, len(v))
+		for i, x := range v {
+			if x != nil {
+				out[i] = r.shift(x, r.d)
+			}
+		}
+		return out
+	case []any:
+		if v == nil {
+			return v
+		}
+		out := make([]any, len(v))
+		if cap(v) > 0 {
+			key := sliceKey{&v[:1][0], len(v), cap(v)}
+			if prev, ok := r.slices[key]; ok {
+				return prev
+			}
+			if r.slices == nil {
+				r.slices = map[sliceKey][]any{}
+			}
+			r.slices[key] = out // before the elements, which can lead back to it
+		}
+		for i, x := range v {
+			out[i] = r.value(x)
+		}
+		return out
+	}
+	return v
+}
+
 // errStoredJSON is the error of encoding a stored node as JSON.
 var errStoredJSON = errors.New("sxir: a stored node has no JSON encoding; encode its value.Node handle")
 

@@ -125,15 +125,12 @@ func (ks *NodeTypeKinds) ConvertOwned(n *valueimpl.Node) bool {
 	return true
 }
 
-// FieldOf returns the value of the field name of n, a node value of which stands at the distance of
-// n.
+// FieldOf returns the value of the field name of n, read at the distance of n
+// (valueimpl.ShiftField).
 func FieldOf(n *valueimpl.Node, name string) (any, bool) {
 	t, d := valueimpl.Follow(n, 0)
 	v, ok := D(t).Fields.Get(name)
-	if x, isNode := v.(*valueimpl.Node); isNode && d != 0 {
-		return valueimpl.ShiftHeap(x, d), ok
-	}
-	return v, ok
+	return valueimpl.ShiftField(v, d, valueimpl.ShiftHeap), ok
 }
 
 // ShapeOf returns what n stands for in the value model.

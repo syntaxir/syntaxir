@@ -162,8 +162,8 @@ func takeLast[V any](last map[runKey]*runRecordOf[V], r *RunStateOf[V], at, gen 
 // documentMove places the value of a memo entry.
 func (p *Parser) runTake(r *RunState, i, shift, valueShift, gen int) *valueimpl.Node {
 	el := &r.old[i]
-	if valueShift != 0 {
-		el.v = p.placeAt(el.v, int32(valueShift))
+	if valueShift != 0 && el.v != nil {
+		el.v = p.placeStep(el.v, int32(valueShift))
 	}
 	if shift != 0 {
 		el.shift(shift)

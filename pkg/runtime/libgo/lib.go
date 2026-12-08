@@ -179,7 +179,8 @@ func BaseNode(n *valueimpl.Node) *valueimpl.Node {
 // ActionNodeType is for generated parsers; not a stable API.
 func (p *Parser) ActionNodeType(typ string) *nodeTypeKinds { return p.g.NodeTypes[typ] }
 
-// RawField returns the value of the field or capture name, whether or not it is public.
+// RawField returns the value of the field or capture name, whether or not it is public, read at
+// the distance of n (valueimpl.ShiftField).
 //
 // RawField is for generated parsers; not a stable API.
 func RawField(n *valueimpl.Node, name string) any {
@@ -188,10 +189,7 @@ func RawField(n *valueimpl.Node, name string) any {
 	}
 	t, d := valueimpl.Follow(n, 0)
 	v, _ := D(t).Fields.Get(name)
-	if x, ok := v.(*valueimpl.Node); ok && d != 0 {
-		return valueimpl.ShiftHeap(x, d)
-	}
-	return v
+	return valueimpl.ShiftField(v, d, valueimpl.ShiftHeap)
 }
 
 // valueTypeName names the type of a value of the given shape in messages, in the action expressions of the
