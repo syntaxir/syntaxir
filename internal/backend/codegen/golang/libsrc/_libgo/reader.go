@@ -201,10 +201,13 @@ func prepareSource(o parseOptions, src *ReaderSource) parseOptions {
 // unit of o, after the counter of the parse has started (startUnits): the window holds all the
 // parse reads, and the parse has no streaming repetition.
 func (p *Parser) setReaderSource(src *ReaderSource, o parseOptions) {
-	p.unit, p.WideMask, p.posFast = o.unit, unitMask(o.unit), math.MaxInt
+	p.unit, p.WideMask = o.unit, unitMask(o.unit)
+	p.runOff, p.runEnd, p.runShift = 0, 0, 0
+	p.setFast(math.MaxInt)
 	if o.unit == sxirinput.CodePoints {
 		// Offsets in the ASCII prefix that the window has loaded are their positions (streamRead).
-		p.posFast = 0
+		p.runEnd = 0
+		p.setFast(0)
 	}
 	reader := src.read()
 	if p.units.on && p.units.observes() {

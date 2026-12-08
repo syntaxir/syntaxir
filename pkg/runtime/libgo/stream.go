@@ -165,11 +165,12 @@ func RunParseStreamWithBudget(r *Rule, reader io.Reader, emit func(*sxirvalue.No
 	var n *sxirvalue.Node
 	defer recoverParse(&n, &err)
 	o = prepareOptions(o, 0, true)
-	p := &Parser{unit: o.unit, MaxDepth: o.maxDepth, WideMask: unitMask(o.unit), posFast: math.MaxInt}
-	if o.unit == sxirinput.CodePoints {
-		// Offsets in the ASCII prefix that the stream has loaded are their positions (streamRead).
-		p.posFast = 0
+	p := &Parser{unit: o.unit, MaxDepth: o.maxDepth, WideMask: unitMask(o.unit)}
+	if o.unit == sxirinput.Bytes {
+		p.setFast(math.MaxInt)
 	}
+	// In CodePoints, offsets in the ASCII prefix that the stream has loaded are their positions
+	// (streamRead).
 	r = r.forMissing(o)
 	p.setGrammar(r.g)
 	p.Expectations = o.expectations
@@ -691,7 +692,7 @@ func (p *Parser) streamRead() {
 		}
 		s.ascii = s.base + i
 		if p.unit == sxirinput.CodePoints {
-			p.posFast = s.ascii
+			p.setFast(s.ascii)
 		}
 	}
 }

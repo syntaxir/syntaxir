@@ -149,7 +149,7 @@ var mechanisms = []Mechanism{
 	{ID: "R210", Title: "Position Index Build-Ahead", Page: "R210-position-index-build-ahead.md",
 		Scope: "Building the index of positions of a code-point input", Partial: GeneratedGo},
 	{ID: "R220", Title: "Position Cursor", Page: "R220-position-cursor.md",
-		Scope: "Positions of offsets less than a block after the last conversion, in valid UTF-8", Partial: GeneratedGo},
+		Scope: "Positions of offsets in the ASCII run after the last conversion, or less than a block after it in valid UTF-8", Partial: GeneratedGo},
 }
 
 var referenceControls = []ReferenceControl{

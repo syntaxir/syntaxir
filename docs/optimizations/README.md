@@ -96,7 +96,7 @@ A backend cell is `✓` where the mechanism acts on every parser of the backend,
 | [R160](mechanisms/R160-relative-snapshot-position-overlays.md) | Relative Snapshot Position Overlays | Document snapshots, when the tag is on | Experiment | Experiment | Experiment | — | — | — | — | experiment (off by default): `sxir_snapshot_position_overlays` turns it on |
 | [R200](mechanisms/R200-ascii-prefix-positions.md) | ASCII-Prefix Positions | Positions of offsets in the ASCII prefix of a code-point input | — | — | — | Partial | Partial | Partial | — | `sxir_reference_ascii_positions` (reference) |
 | [R210](mechanisms/R210-position-index-build-ahead.md) | Position Index Build-Ahead | Building the index of positions of a code-point input | — | — | — | Partial | Partial | Partial | — | `sxir_reference_index_ahead` (reference) |
-| [R220](mechanisms/R220-position-cursor.md) | Position Cursor | Positions of offsets less than a block after the last conversion, in valid UTF-8 | — | — | — | Partial | Partial | Partial | — | `sxir_reference_position_cursor` (reference) |
+| [R220](mechanisms/R220-position-cursor.md) | Position Cursor | Positions of offsets in the ASCII run after the last conversion, or less than a block after it in valid UTF-8 | — | — | — | Partial | Partial | Partial | — | `sxir_reference_position_cursor` (reference) |
 <!-- /generated:index -->
 
 ### Settings

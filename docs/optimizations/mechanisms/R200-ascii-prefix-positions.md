@@ -19,9 +19,12 @@ and in ASCII an offset is its position.
 
 The index tracks the end of the blocks at the start of the input that are all ASCII as it builds
 them, and the window of a stream or of a reader parse the end of the ASCII bytes it has loaded from
-its start. The parser keeps that end (`posFast`) and compares an offset with it before it converts:
-an offset below it is its own position, with no call. Above it the conversion goes through the index
-or the marks of the stream, which give the same position, since an ASCII block counts its bytes.
+its start. A Document finds it from the chunks of its text. The parser keeps that end (`posFast`): an offset
+below it is its own position. Until a conversion past the prefix, the parser's run of inline
+conversions ([R220](R220-position-cursor.md)) is the prefix, so that such an offset takes no call;
+after it, the call compares the offset with the end before it converts. Above the end the conversion
+goes through the index, the chunks of a Document or the marks of the stream, which give the same
+position, since an ASCII block counts its bytes.
 
 ## Scope
 

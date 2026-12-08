@@ -2,19 +2,26 @@ package libgo
 
 import (
 	"slices"
+	"sort"
 	"strings"
 	"unicode/utf8"
+	"unsafe"
 
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
 )
 
 // The text of a Document is kept in chunks (docChunk): in Bytes the bytes as given, in CodePoints
-// normalized UTF-8 (each invalid byte of an edit stored as the encoding of U+FFFD). A parse reads the
-// text in place as a string is read, its offsets the byte offsets of the text, and takes token text
+// normalized UTF-8 (each invalid byte of an edit stored as the encoding of U+FFFD). Token text comes
 // from the chunks, which later versions of the text share, so that a node reused across edits keeps
-// only its chunk alive. An edit converts its positions to offsets through the chunks and rebuilds only
-// the chunks it touches: no edit decodes or copies the whole text. The parse after an edit joins the
-// chunks once into the string it reads.
+// only its chunk alive. The chunks also convert between positions and offsets: an edit converts its
+// positions through them, and a parse in CodePoints the offsets that it reports (positionOf).
+//
+// A parse reads the whole text in place as a string is read, its offsets the byte offsets of the
+// text (source): the text as given, which making the Document does not read in Bytes, until the first
+// edit, which copies it once into a buffer, and then the buffer, which the edits change in place. An
+// edit rebuilds only the chunks it touches and moves the bytes of the buffer after it by its change in
+// length, so that no later edit allocates, decodes or indexes in proportion to the text, and no parse
+// joins or indexes the text again. No text that a parse returns aliases the buffer.
 
 // docChunk is a piece of the text of a Document: the units [start, start+n) of the text, at the offset
 // off, as the string s. offs holds the byte offset in s of every docOffsStride-th of its code points,
@@ -62,7 +69,54 @@ func (d *documentState) setText(text string) {
 	d.length = n
 	d.chunks = cutChunks(make([]docChunk, 0, n/docChunkTarget+1), text, 0, 0, n)
 	d.lastChunk, d.offsLen = 0, offsLen(d.chunks)
-	d.text, d.textOK = text, true
+	d.buf, d.text, d.textOK = nil, text, true
+	d.setASCII()
+}
+
+// docBufSlack sets the room that the buffer keeps past the text when it grows: a 1/docBufSlack part
+// of the text, so that a run of insertions reallocates it a logarithmic number of times.
+const docBufSlack = 8
+
+// source returns the whole text of d as the string that a parse reads: the text as given before the
+// first edit, and after it the buffer, which the next edit changes, so that no string of it may
+// outlive the parse (Parser.Text takes token text from the chunks).
+func (d *documentState) source() string {
+	if d.buf == nil {
+		return d.text
+	}
+	return unsafe.String(unsafe.SliceData(d.buf), len(d.buf))
+}
+
+// setASCII sets d.ascii, the end of the ASCII prefix of the text in CodePoints: the offset of the
+// first chunk with a multi-byte character, or one past the end of the text if it has none, so that
+// every offset below it is its own position (Parser.posFast).
+func (d *documentState) setASCII() {
+	d.ascii = len(d.source()) + 1
+	for i := range d.chunks {
+		if d.chunks[i].offs != nil {
+			d.ascii = d.chunks[i].off
+			break
+		}
+	}
+}
+
+// positionOf returns the position in CodePoints of the offset off, a character boundary of the text or
+// its end, through the chunk that holds it: its start, then the code points from the nearest of the
+// offsets that it keeps, whose lead bytes, as the text is valid UTF-8, are its characters.
+func (d *documentState) positionOf(off int) int {
+	if len(d.chunks) == 0 {
+		return 0
+	}
+	c := &d.chunks[d.chunkAtOffset(off)]
+	rel := off - c.off
+	if c.offs == nil {
+		return c.start + rel
+	}
+	if rel >= len(c.s) {
+		return c.start + c.n
+	}
+	k := sort.Search(len(c.offs), func(i int) bool { return int(c.offs[i]) > rel }) - 1
+	return c.start + k*docOffsStride + leadBytes(c.s[c.offs[k]:rel])
 }
 
 // cutChunks appends to cs the chunks of s, of n units, bytes if s has n bytes and code points of valid
@@ -210,21 +264,13 @@ func (d *documentState) around(at int) (string, int) {
 	return s, at - lo
 }
 
-// currentText returns the text of d.
+// currentText returns the text of d: the text as given until the first edit, and after it a copy of
+// the buffer, made once for each version of the text that it is asked for. Before the first edit
+// textOK holds and the buffer is nil.
 func (d *documentState) currentText() string {
-	if d.textOK {
-		return d.text
+	if !d.textOK {
+		d.text, d.textOK = string(d.buf), true
 	}
-	var b strings.Builder
-	n := 0
-	for i := range d.chunks {
-		n += len(d.chunks[i].s)
-	}
-	b.Grow(n)
-	for i := range d.chunks {
-		b.WriteString(d.chunks[i].s)
-	}
-	d.text, d.textOK = b.String(), true
 	return d.text
 }
 
@@ -238,11 +284,18 @@ func (d *documentState) editText(start, end int, replacement string) (int, int) 
 	n := d.length
 	m := n + k - (end - start)
 	d.length = m
+	if d.buf == nil {
+		// The first edit makes the buffer from the text as given, which it then no longer holds.
+		t := d.text
+		d.buf = append(make([]byte, 0, len(t)+len(t)/docBufSlack+len(replacement)), t...)
+	}
 	d.text, d.textOK = "", false
 	cs := d.chunks
 	if len(cs) == 0 {
 		d.chunks = cutChunks(cs, replacement, 0, 0, k)
 		d.lastChunk, d.offsLen = 0, offsLen(d.chunks)
+		d.spliceBuf(0, 0, replacement)
+		d.setASCII()
 		return 0, 0
 	}
 	lo := d.chunkAt(start)
@@ -289,7 +342,30 @@ func (d *documentState) editText(start, end int, replacement string) (int, int) 
 	d.offsLen += offsLen(cutChunks(cs[lo:lo], s, atOff, at, count))
 	d.chunks = cs
 	d.lastChunk = lo
+	d.spliceBuf(soff, eoff, replacement)
+	d.setASCII()
 	return soff, eoff
+}
+
+// spliceBuf replaces the bytes [soff, eoff) of the buffer with replacement in place, moving the bytes
+// after them, and grows the buffer with room for more (docBufSlack) when it has none.
+func (d *documentState) spliceBuf(soff, eoff int, replacement string) {
+	b := d.buf
+	n := len(b) + len(replacement) - (eoff - soff)
+	if n > cap(b) {
+		nb := make([]byte, n, n+n/docBufSlack+1)
+		copy(nb, b[:soff])
+		copy(nb[soff:], replacement)
+		copy(nb[soff+len(replacement):], b[eoff:])
+		d.buf = nb
+		return
+	}
+	if len(replacement) != eoff-soff {
+		b = b[:max(len(b), n)]
+		copy(b[soff+len(replacement):], b[eoff:len(d.buf)])
+	}
+	copy(b[soff:], replacement)
+	d.buf = b[:n]
 }
 
 // offsLen returns the number of the offsets of the chunks cs.

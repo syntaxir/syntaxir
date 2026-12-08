@@ -2,6 +2,7 @@ package libgo
 
 import (
 	"math/rand/v2"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -63,6 +64,17 @@ func TestDocumentEditSplicesText(t *testing.T) {
 				}
 				if got := d.offsetAt(a); got != oa {
 					t.Fatalf("edit %d: offsetAt(%d) = %d, want %d", step, a, got, oa)
+				}
+				// The parse converts through the chunks, the ASCII prefix and the ASCII run after
+				// its last conversion, in both directions.
+				if got := d.positionOf(oa); got != a {
+					t.Fatalf("edit %d: positionOf(%d) = %d, want %d", step, oa, got, a)
+				}
+				if got, gotEnd := p.position(oa), p.position(ob); got != a || gotEnd != b {
+					t.Fatalf("edit %d: positions of [%d,%d) = [%d,%d), want [%d,%d)", step, oa, ob, got, gotEnd, a, b)
+				}
+				if got := p.offsetOf(b); got != ob {
+					t.Fatalf("edit %d: offsetOf(%d) = %d, want %d", step, b, got, ob)
 				}
 			}
 			if d.currentText() != string(want) {
@@ -161,5 +173,50 @@ func TestDocumentEditTextEdges(t *testing.T) {
 				t.Fatalf("the text differs from the edited text")
 			}
 		})
+	}
+}
+
+// TestDocumentEditCopiesNoText checks that an edit of a long Document, with the input of the parse
+// after it, allocates nothing in proportion to the text: the edit rebuilds the chunks it touches and
+// changes the buffer in place, the parse reads the buffer, which nothing joins or copies, and
+// converts its offsets through the chunks, which nothing indexes again. It counts the bytes that the
+// edits allocate, which do not depend on timing.
+func TestDocumentEditCopiesNoText(t *testing.T) {
+	for _, unit := range []sxirinput.PositionUnit{sxirinput.CodePoints, sxirinput.Bytes} {
+		text := strings.Repeat("aé世😀 ", 1<<17)
+		d := testDocumentState(&Rule{Name: "main"}, text, unit)
+		p := &Parser{Document: d}
+		// Each edit starts at a character boundary in both units: at the start of a repetition.
+		period := d.length / (1 << 17)
+		mid := d.length / 2 / period * period
+		step := func(i int) {
+			at := mid + period*(i%7)
+			if err := d.edit(at, at, "é"); err != nil {
+				t.Fatal(err)
+			}
+			if err := d.edit(at, at+d.unitsOf("é"), ""); err != nil {
+				t.Fatal(err)
+			}
+			p.useDocumentInput(d)
+			if p.n != len(text) || p.position(p.n/2+i) < 0 {
+				t.Fatalf("a parse reads %d bytes, want %d", p.n, len(text))
+			}
+		}
+		// The first edit copies the text as given into the buffer that the later edits change.
+		step(0)
+		const edits = 64
+		var before, after runtime.MemStats
+		runtime.ReadMemStats(&before)
+		for i := range edits {
+			step(i)
+		}
+		runtime.ReadMemStats(&after)
+		// Two edits and a parse input each round; each edit rebuilds at most a few chunks.
+		if per := (after.TotalAlloc - before.TotalAlloc) / edits; per > uint64(len(text)/16) {
+			t.Errorf("%v: an edit round allocates %d bytes for a text of %d bytes", unit, per, len(text))
+		}
+		if d.currentText() != text {
+			t.Fatalf("%v: the edits did not restore the text", unit)
+		}
 	}
 }

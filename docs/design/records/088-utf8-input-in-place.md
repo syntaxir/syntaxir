@@ -265,7 +265,11 @@ index per chunk, instead of a code-point array beside string chunks (R060). In c
 normalized as [Documents](../../../spec/runtime/documents.md) requires today: each invalid byte of an edit is stored
 as the encoding of U+FFFD when the edit is applied, so a replacement never joins with its neighbours into a new
 character. In bytes the chunks hold the bytes as given. Edits take positions in the unit and convert them to offsets
-through the chunk index. Memo entries, examined ends and run records hold offsets, and the shift of an edit applies
+through the chunk index. In Go a parse reads the text as given until the first edit, which copies it once into a buffer
+that the Document keeps whole beside the chunks; each later edit changes the buffer in place, moving the bytes after
+the edit. The parse converts the offsets it reports through the chunk index, and token text still comes from the
+chunks, so no value aliases the buffer. No later edit, nor the parse after it, allocates, joins or indexes in
+proportion to the text. Memo entries, examined ends and run records hold offsets, and the shift of an edit applies
 to offsets: the normalized length of the replacement less the offset length of the removed range. The relative
 positions of reused values (record 082) are positions in the unit and shift by the edit's difference in the unit,
 which the edit knows from the removed range and the replacement. Reparse bounds, reuse and units do not change.
