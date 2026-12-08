@@ -238,7 +238,7 @@ marker below, never a number from elsewhere.
    machine (its model, a host id, cores and memory) and the method's parameters. Each part carries its own manifest,
    in its journal and its results file, so a capture needs no manifest of its own. A capture that stops, by a crash, a kill, a lost window or lock or bad power, is run again
    and replays its journals, whose samples decide the rounds as they did, and measures only the rest, except the failures at the end of a journal, which may have stopped the part and are
-   tried again; a journal of another manifest, another machine included, is refused. A timed part may resume in a later window only on the same machine with the same
+   tried again, each retry replacing its failure, so that every value has one outcome; a journal of another manifest, another machine included, is refused. A timed part may resume in a later window only on the same machine with the same
    pins and parameters: its header lists every window that measured some of it, and its A/A control, interleaved
    with head in every round of every window, judges the part as a whole. A board version still comes from one
    capture.)
