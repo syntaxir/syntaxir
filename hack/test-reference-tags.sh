@@ -20,8 +20,8 @@
 #
 # Without arguments it checks every tag of the tree: each sxir_ tag named in a build constraint except sxir_long, the
 # long test tier, sxir_feature_witness, which the tests of generated parsers set themselves, sxir_settingsprobe,
-# which selects the measuring program of internal/bench/settingsprobe: that program builds only with the overlay that
-# supplies its parser, as the test TestSettingsProbe of bench/metrics builds it, and sxir_release, the release gate,
+# which selects the measuring program of internal/bench/settingsprobe: that program measures a parser only with the
+# overlay that supplies it, as the test TestSettingsProbe of bench/metrics builds it, and sxir_release, the release gate,
 # which is no reference tag and runs on its own (go test -tags sxir_release -run TestReleaseCriterion
 # ./internal/optcatalog). It rejects a given tag that no build constraint names, or one of these, so a misspelt tag
 # cannot pass as the default build. It exits non-zero when a tag fails to build or pass. A test whose feature a tag removes skips

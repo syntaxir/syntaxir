@@ -3,7 +3,7 @@
 // Command settingsprobe measures a generated Go parser for the settings part of bench/metrics
 // (docs/performance.md, "Deterministic Metrics"). It is built only by that part, with the build tag
 // sxir_settingsprobe and an overlay (go build -overlay) that supplies the parser as the package gen of
-// this directory and the file apis.go, which declares
+// this directory and replaces the file apis.go, whose copy in the tree declares no API, with one that declares
 //
 //	var apis = map[string]func(string) error{...} // the APIs of the parser, by name
 //	func parseValue(string) (any, error)          // ParseValue of the parser
@@ -23,6 +23,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -37,6 +38,9 @@ const (
 	warmRuns    = 20
 	allocRounds = 5
 )
+
+// errNoParser is the failure of a program built without the overlay that supplies its parser.
+var errNoParser = errors.New("settingsprobe: built without the overlay that supplies the parser (bench/metrics)")
 
 type apiResult struct {
 	Objects uint64 `json:"objects"`
@@ -63,6 +67,9 @@ func run() error {
 	}
 	if len(inputs) == 0 {
 		return fmt.Errorf("no inputs")
+	}
+	if len(apis) == 0 {
+		return errNoParser
 	}
 	var r result
 	switch *what {
