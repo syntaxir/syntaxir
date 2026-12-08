@@ -60,6 +60,10 @@ func TestTypeScriptConformanceExecDetectsMutants(t *testing.T) {
 		{name: "a key counts its reads", sig: "keyValues(slots: number[]", old: "vals[i] = envGet(this.env!, slots[i]!, this.envDepth);", new: "this.units++;\n      vals[i] = envGet(this.env!, slots[i]!, this.envDepth);", suite: 1, charges: true},
 		// The recovered errors.
 		{name: "since leaves the entries in place", sig: "recSince(rec: number", old: "truncate(this.recovered, rec);", new: "", suite: 2},
+		// The guard of truncate itself.
+		{name: "the guard of truncate keeps one entry too many", sig: "truncate<T>(a: T[], n: number)", old: "if (a.length > n) a.length = n;", new: "if (a.length > n + 1) a.length = n;", suite: 2},
+		{name: "the guard of truncate lengthens a short array", sig: "truncate<T>(a: T[], n: number)", old: "if (a.length > n) a.length = n;", new: "if (a.length < n) a.length = n;", suite: 2},
+		{name: "the guard of truncate never stores", sig: "truncate<T>(a: T[], n: number)", old: "if (a.length > n) a.length = n;", new: "", suite: 2},
 		{name: "since counts the entries it copies", sig: "recSince(rec: number", old: "const l = new ErrList(this.recovered.slice(rec));", new: "this.units += end - rec;\n    const l = new ErrList(this.recovered.slice(rec));", suite: 2, charges: true},
 		{name: "add records nothing", sig: "recAdd(errs: Errs", old: "this.recovered.push(errs);", new: "", suite: 2},
 	}

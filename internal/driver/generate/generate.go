@@ -139,7 +139,7 @@ func TargetsContext(ctx context.Context, c driver.Compiler, g *ast.Grammar, x dr
 
 // libraries generates the library alone (LibOnly) of each target, in order: the copy of the Go
 // library for a Go target, and the pipeline of the TypeScript library alone, under the edits,
-// observers and text of x and the debugging settings of the target, for a TypeScript target.
+// observers and text of x, and the settings (Settings) and debugging settings of the target, for a TypeScript target.
 func libraries(ctx context.Context, x driver.Options, targets []driver.Target) ([][]common.GeneratedFile, error) {
 	var files [][]common.GeneratedFile
 	for _, t := range targets {
@@ -150,6 +150,9 @@ func libraries(ctx context.Context, x driver.Options, targets []driver.Target) (
 			fs, err = goprint.LibFiles(t.Gen)
 		case result.TypeScript:
 			x := x
+			if x.Settings, err = Settings(t.Gen); err != nil {
+				break
+			}
 			x.Debug = t.Gen.Debug
 			if err = writePipeline(nil, x, []driver.Target{t}); err != nil {
 				break
