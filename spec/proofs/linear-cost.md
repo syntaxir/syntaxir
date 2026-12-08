@@ -2116,6 +2116,14 @@ indices, so the sibling indices number at most $J - 1$ times those. Each pair of
 index is a pair to which *Restarts* applies, or this claim in its first two
 cases, outside the other exceptions of *Restarts*.
 
+An activation of the sequence is a **sibling repeat** when it forms an
+unchecked pair with each earlier one, and there is one before it. The sibling
+repeats of a sequence number at most $J - 1$. At a sibling index $i$ whose
+activation is no sibling repeat, the greatest $j < i$ such that $\alpha_j$ and
+$\alpha_i$ form no unchecked pair is the **partner** of $i$, and the pair
+$\alpha_j, \alpha_i$ is again one to which *Restarts* applies, or this claim
+in its first two cases.
+
 *Proof.* The parts of a round, or the prefix parts of a head, are evaluated
 one after another after one evaluation of the `skip`, each at most once, and
 the selection follows them all (*Operators Rules* above), so the part of $c_2$
@@ -2210,15 +2218,19 @@ fail and does not overrun of one evaluation of a round or head, which is the
 same for each two consecutive pairs, since they share an activation, and so
 is $N_0$. So $\alpha_a$ lies in such a part of $N_0$, and that evaluation is the
 only one in which it does: $N_0 \mapsto a$ is one to one, into the indices that
-are no sibling indices. $\square$
+are no sibling indices. The first activation of the sequence and the sibling
+repeats form unchecked pairs with one another, each two of them: so all lie in
+the parts of the one round or head in which the first lies in such a part, and
+in distinct parts of it, at most $J$ in all. $\square$
 
 So the claims below that follow the successful activations of a source at a
 position one after another, from $\alpha_{i-1}$ to $\alpha_i$, do so at the
 indices that are no sibling indices, and the sibling indices add at most
 $J - 1$ for each of those at the same position, a factor $J$ on the total of
-the successful activations (*Order of the bounds*); a count of one class of
-activations that is to include them has to charge them within the class, which
-step 1 of [Open Steps](#open-steps) records.
+the successful activations (*Order of the bounds*). A count of one class of
+activations reads a sibling index in that class: a sibling repeat is one of at
+most $J - 1$ at its position, and any other sibling index is read with its
+partner in the place of the index before it (*Links to heads*).
 
 In a level with the postfix parts `"." Ident` and `"." Name "(" ")"`, for
 `Name = Ident` and `Ident = [a-z]+`, both parts evaluate `Ident` after the dot
@@ -2379,11 +2391,13 @@ anything, so the total of the successful activations of each source is at most
 $J$ times that of its activations at the other indices. The claims above bound
 the activations at the other indices by the class of the evaluations that hold
 or own them: memoized evaluations, through the heads, and growth steps and
-evaluations in a context of growths, through Lemma 5. A sibling index need not
-fall in the class of an index that is none at its position, so a bound of one
-class that is to include the sibling indices, as Lemma 5 reads the successful
-growth activations, has to charge them within that class; step 1 of [Open
-Steps](#open-steps) records it.
+evaluations in a context of growths, through Lemma 5. They bound the
+activations at sibling indices in the same classes: a sibling repeat is one of
+at most $J - 1$ at its position, with no count of anything, and another
+sibling index has a partner, an earlier activation with which it forms no
+unchecked pair, that the claims on the links and the heads read in the place
+of the activation before it (*Links to heads*); Lemma 5 reads the successful
+growth activations, held by heads or owned by growth steps, in the same way.
 
 The claims from here to *Nothing in a memoized link is a head* concern the
 scanning sources other than bounded scans, whose activations Lemma 13 counts.
@@ -2766,8 +2780,9 @@ so after $w_i$ ends, $i$ is
 **linked**, and the pair $(e_i, e'_i)$ is the $i$-th **link**; otherwise an
 $i$ that is no sibling index is **free**, as is $i = 1$. A sibling index is
 neither linked nor free: its activation and the one before it lie in two parts
-of one round or head that condition 2 checks against neither, and the claims
-below leave it out of their counts, which it multiplies by at most $J$.
+of one round or head that condition 2 checks against neither. The claims on
+the heads below read it with its partner in the place of the index before it, or count
+it among the sibling repeats (*Links to heads*).
 *Reference links* below gives each activation of the
 reference parse at an index that is no sibling index such a pair, which the free ones lack in the parse, apart
 from those that a unit which decides its continuation leaves in the last
@@ -5591,8 +5606,9 @@ growth ends with.
 **Reference links.** $\mathcal{R}$ is the instance of the parse that stores
 nothing, so the restarts, *Direct activations* and *Repeats* hold of it, with
 its own dropped steps and its own paths that enter a growth again. Let $\beta'$
-be a successful activation of $\sigma$ at $q$ in $\mathcal{R}$, $\beta$ the one
-before it, the two forming no unchecked pair (*Restarts in the parts of a
+be a successful activation of $\sigma$ at $q$ in $\mathcal{R}$ that is no
+sibling repeat, $\beta$ the one before it or, when the two form an unchecked
+pair, the activation at the partner of its index (*Restarts in the parts of a
 round*), and $w$ and $\kappa$ as in the restarts, where $w$ is the unit that
 *Dropped steps* gives when the abandoned evaluation is a dropped step, with no
 dropped step at the position of its growth and no
@@ -5993,13 +6009,32 @@ $\alpha_i$ is held by a head only with case (a) or (b) on its path. When it
 is one of an entered alternative, by the remark after *Earlier calls in the
 reference parse* $\alpha_i$ is held by a head only with case (a) or (b) on
 the path to the call $z^\circ$ of that claim.
-When no link of $\sigma$ at $q$ has either case on its path and every free $\alpha_i$
-other than $\alpha_1$ is the counterpart of an activation with a reference
+A sibling index $i$ whose activation is no sibling repeat is read in the same
+way, with its partner $j$ in the place of $i - 1$ (*Restarts in the parts of a
+round*). The two form no unchecked pair, so the restarts and *Repeats* hold of
+them and give a committing unit $w$ and its continuation $\kappa$. When
+$\alpha_j$ lies in the evaluation $e$ inside $w$ of a call that $w$ and
+$\kappa$ share and $\alpha_i$ in the evaluation $e'$ of that call that
+$\kappa$ makes, $(e, e')$ is a **partner link** of $i$; otherwise $i$ is free.
+The claims above on a link use of it only what *Evaluated pairs of a shared
+call* below states of its two evaluations, which holds of a partner link, so a
+linked $\alpha_i$ held by a head follows a link or a partner link with case
+(a) or (b) on its path. A free $\alpha_i$ is the counterpart of a successful
+activation $\beta'$ of $\mathcal{R}$ at $q$, and *Reference links* reads
+$\beta'$ with the partner of its index in $\mathcal{R}$ when that index is a
+sibling index there and $\beta'$ no sibling repeat. The sibling repeats number
+at most $J - 1$ in the parse and in $\mathcal{R}$, and distinct activations of
+the parse have distinct counterparts, each the evaluation of $\mathcal{R}$ at
+its place, so the $\alpha_i$ that are sibling repeats, or whose counterparts
+are, number at most $2(J - 1)$.
+
+When no link or partner link of $\sigma$ at $q$ has either case on its path
+and every free $\alpha_i$ other than $\alpha_1$, those $2(J - 1)$ apart, is
+the counterpart of an activation with a reference
 link, with neither case on its path, or of one of an entered alternative,
 with neither case on the path to $z^\circ$, at most one of the
-$\alpha_i$ at indices that are no sibling indices is held by a head, memoized
-or in a context of growths; the sibling indices are left to step 1 of [Open
-Steps](#open-steps). This claim counts nothing: it rests on the links and
+$\alpha_i$ other than those $2(J - 1)$ is held by a head, memoized
+or in a context of growths, and so at most $2J - 1$ of them. This claim counts nothing: it rests on the links and
 on the claims before it other than *Activations that do not succeed*, and holds
 whoever owns the $\alpha_i$.
 
@@ -7661,7 +7696,8 @@ activations and since a class has at most six
 memoized evaluations, the successful activations of
 $\sigma$ at $q$ held by memoized evaluations are at most six times those
 held by heads, which are $\alpha_1$, those that case 5 or a dropped step at the position of its growth
-repeats, and the free ones that a dropped step at the position of its growth
+repeats, at most $2(J - 1)$ that are sibling repeats or whose counterparts in
+$\mathcal{R}$ are (*Links to heads*), and the free ones that a dropped step at the position of its growth
 or a path that enters a growth again of $\mathcal{R}$ leads to, other than
 those of an entered alternative with neither case (a) nor (b) on the path
 to the call $z^\circ$, which step 1 of [Open Steps](#open-steps)
@@ -12445,7 +12481,11 @@ which they start, form a sequence $\alpha_1, \alpha_2, \ldots$ as in
 *Repeats*: direct in distinct body evaluations of $Z$, with $\alpha_{i-1}$ in
 the evaluation $e_i$ of a call shared by a committing unit and its
 continuation, which contains the body evaluation of $\alpha_{i-1}$, and the
-links, free activations and reference links defined from them. The owner of a
+links, free activations and reference links defined from them. Where two
+consecutive ones lie in two parts of one round or head that condition 2
+checks against neither, a sibling index (*Restarts of growth activations*),
+the sequence reads the later with its partner, or counts it among the at most
+$J - 1$ sibling repeats at $q$, as *Links to heads* does. The owner of a
 growth activation is that of the call that starts its growth, and the
 evaluations that hold it are those that hold that call. The rule of a link
 holds a call, so every link is memoized and no leaf link arises, and the
@@ -15795,15 +15835,6 @@ theorem covers such a parse.
    calls and their outcomes in the engine, for rules on no cycle that read
    no variable, and not for the values that the captures of a twin build,
    which is evidence for an implementation, not a step of this proof.
-   The chains of the claims above skip the sibling indices of *Restarts in
-   the parts of a round*, at most $J - 1$ for each other index of a source at
-   a position, so the total of the successful activations takes them as a
-   factor $J$. A claim that bounds one class of the activations, those held by
-   heads (*Links to heads*, *Activations held by heads*) or the successful
-   growth activations that Lemma 5 reads, has to charge each sibling index to
-   an index of the same class, which is left: a head inside the part of a
-   sibling activation can hold it while no head holds the activation at the
-   start of its run.
 2. **Continuations of growing units.** Lemma 5 bounds, in all but a constant
    number of steps of a growth, a unit followed by a growing unit with which it
    shares no call (*Sources at fixed offsets*), shows that a pair with a shared
@@ -15857,8 +15888,7 @@ theorem covers such a parse.
    in a rule of the cycle that is not a leader and is committing through a
    shared call that reads the growing result or at which the removal
    stops.
-3. **Operators Rules.** Proved, apart from the count by class of the sibling
-   indices, which step 1 records.
+3. **Operators Rules.** Proved.
    *Operators Rules* in Lemma 4 makes every operator tried a part of an
    activation, groups the tries at one position, bounds the activations that
    do not succeed, the closing ones among them, the tries and the levels of an
@@ -15898,7 +15928,10 @@ theorem covers such a parse.
    lies in such a part of at most one round, and a run of sibling indices
    moves through the parts of that round in order; the chains of
    *Repeats*, *Reference links*, *Links to heads* and *Iterations at one scan*
-   skip the sibling indices, and step 1 adds them to the counts by class. The exception of
+   skip the sibling indices, and *Links to heads* counts them within the class
+   of the heads: a sibling repeat is one of at most $J - 1$ at its position, and
+   another sibling index is read with its partner, the latest earlier
+   activation with which it forms no unchecked pair. The exception of
    *Restarts* holds the later parts of the rounds and heads on the path from
    $N$ to $w$, which, like the later steps of the growths there, end before
    $\alpha'$; the claims of step 1 that read the exception as growths alone must
