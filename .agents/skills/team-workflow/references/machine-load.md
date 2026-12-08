@@ -21,7 +21,10 @@ state directory: the first `testslot.sh` call creates it from `TESTSLOT_N`, or 1
 unset. Leave `TESTSLOT_N` unset or set it to that count; a call with another value exits 2
 before it queues, since a caller counting more slots than the others would claim slots they do
 not have, ahead of the queue and beside their holders. Change the count by editing the file
-while no slot is held.
+while no slot is held. The slot waiters are served in arrival order. A waiter touches its queue
+record at every poll; a record not touched for `TESTSLOT_STALE` seconds (default 10) belongs to a
+waiter that does not poll (one started by an older copy of the script, or a stopped one) and is
+passed over without being removed, so that it does not hold every waiter behind it.
 
 ## Memory
 

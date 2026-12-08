@@ -26,7 +26,11 @@
 # slots/queue/<seq, 12 digits>.<pid> ("<pid> <start time>"), so the records sort in arrival order.
 # Under the claim flock a waiter claims a slot only when the lowest record of a live waiter is its
 # own, not counting the waiters that their memory reservation refused: those keep their place in the
-# machine's order of memory waiters (hack/memguard-lib.sh mg_res_try) instead; records of dead waiters (pid gone, or start time differing) are removed on the way. As a
+# machine's order of memory waiters (hack/memguard-lib.sh mg_res_try) instead; records of dead waiters (pid gone, or start time differing) are removed on the way.
+# A waiter touches its record at every poll, and a live waiter's record that was not touched for
+# TESTSLOT_STALE seconds (default 10) is not ranked: its waiter does not poll (a waiter of an earlier
+# version, or a stopped one), so it would hold every waiter behind it. The record stays where it is, and
+# ranks again once its waiter polls. As a
 # backstop, a waiter that sees a free slot for TESTSLOT_STALL seconds (default 300) while it is not
 # first logs that to testslot-stalls.log and claims regardless, so the queue always progresses.
 # Compatibility: holders and waiters of earlier versions do not queue. A holder is respected as
@@ -67,6 +71,8 @@ D=$sxir_state/slots
 command -v perl >/dev/null 2>&1 || { echo "testslot.sh: perl is required for the claim lock and is not installed" >&2; exit 127; }
 Q=$D/queue
 stall=${TESTSLOT_STALL:-300}
+stale=${TESTSLOT_STALE:-10}
+case $stale in '' | *[!0-9]* | 0) echo "testslot.sh: TESTSLOT_STALE must be a positive number of seconds, not '$stale'" >&2; exit 2 ;; esac
 mkdir -p "$D" "$Q"
 # slot_count prints the shared slot count, creating slots/count when it is absent. The file is written
 # aside and linked into place, so that it appears with its value and the first link wins.
@@ -134,9 +140,10 @@ mutex_stale() {
   [ -n "$(find "$D/.mutex" -maxdepth 0 -mmin +1 2>/dev/null)" ]
 }
 # first_waiter: under the claim flock, this job's record is the lowest of the live waiters that are not
-# memory waiters. A waiter that its memory reservation refused is in the machine's order of memory waiters
-# (hack/memguard-lib.sh mg_res_try, reserve/waiters/<pid>), which decides when it reserves, so it does not
-# hold the jobs behind it from trying: they pass its barrier or wait in that order. Records of dead
+# memory waiters and that poll. A waiter that its memory reservation refused is in the machine's order of
+# memory waiters (hack/memguard-lib.sh mg_res_try, reserve/waiters/<pid>), which decides when it reserves,
+# so it does not hold the jobs behind it from trying: they pass its barrier or wait in that order. A record
+# not touched for TESTSLOT_STALE seconds is passed over and left in place (record_stale). Records of dead
 # waiters are removed. A record that has gone is written again under its name.
 first_waiter() {
   local f p st
@@ -146,13 +153,15 @@ first_waiter() {
     [ "$f" != "$rec" ] || return 0
     read -r p st < "$f" || true
     if [ -n "${p:-}" ] && holder_alive "$p" "${st:-}"; then
-      [ -f "$SXIR_MEM_DIR/reserve/waiters/$p" ] || return 1
+      [ -f "$SXIR_MEM_DIR/reserve/waiters/$p" ] || record_stale "$f" || return 1
       continue
     fi
     rm -f "$f"
   done
   return 1
 }
+# record_stale FILE: the record was last touched TESTSLOT_STALE seconds ago or earlier.
+record_stale() { perl -e 'my @s = stat $ARGV[0] or exit 1; exit(time - $s[9] >= $ARGV[1] ? 0 : 1)' "$1" "$stale"; }
 # slot_free: under the claim flock, fewer holders than the count are alive, counting every slots/<i>.
 slot_free() { [ "$(sxir_slots_held)" -lt "$n" ]; }
 # try_flock returns 1 when the lock is held by another claimer, and stops the script when it cannot
@@ -168,6 +177,8 @@ try_flock() {
 # must be retried. A slot taken for a job that does not fit is given back at once, with the barrier taken
 # (mg_res_try), so the holder of a slot never waits for memory.
 claim_once() {
+  # The waiter polls: its record shows that it does (record_stale), and is never created here.
+  [ -z "$rec" ] || touch -c "$rec" 2>/dev/null || true
   exec 9>> "$D/.lock"
   try_flock || { exec 9>&-; return 1; }
   # A measurement window or a first exclusive job holds every claim, ranked or not.
