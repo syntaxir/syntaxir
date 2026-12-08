@@ -23,9 +23,15 @@ func tvalItems(x any) ([]any, bool) {
 }
 
 // elemSpan is the operation seq.span in the typed library: a node adds its range, and an int, a string or a
-// bool adds the build range of c.
+// bool adds the build range of c. The library's own nodes that elements most often are, match cells and
+// sequences, are matched by their concrete types before TVal: they need neither the interface switch nor the dynamic
+// TSpan call.
 func (c *TActCtx) elemSpan(it any) (int, int, bool) {
 	switch t := it.(type) {
+	case *TMatch:
+		return int(t.start), int(t.end), true
+	case *TSeq:
+		return t.Start, t.End, true
 	case TVal:
 		s, e := t.TSpan()
 		return s, e, true
