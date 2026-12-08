@@ -325,6 +325,30 @@ fail, naming the type. In a grammar with `#missing`, `types.ts` also declares `M
 has one of these names; other grammars may use them. Typed parsing by rule name is not available in
 TypeScript.
 
+### Reader Input
+
+A Go parser reads its input from a reader too, as the engine does ([Reader
+Input](parsing.md#reader-input)):
+
+```go
+func ParseReader(r io.Reader, opts ...ParseOption) (*Node, error)
+func ParseReaderAt(r io.ReaderAt, size int64, opts ...ParseOption) (*Node, error)
+func RecognizeReader(r io.Reader, opts ...ParseOption) error                       // with -recognize
+func RecognizeReaderAt(r io.ReaderAt, size int64, opts ...ParseOption) error       // with -recognize
+func ParseValueReader(r io.Reader, opts ...ParseOption) (T, error)                 // with -types
+func ParseValueReaderAt(r io.ReaderAt, size int64, opts ...ParseOption) (T, error) // with -types
+```
+
+Each is generated where its entry point of strings is (`Parse`, `Recognize`,
+`ParseValue`) and returns what that entry point returns for the input that `r`
+yields until its end, or for the first `size` bytes of `r`: values, ranges,
+texts, errors and compute units, in both position units, whatever the sizes of
+the reads. The limits follow [Reader Input](parsing.md#reader-input): a source
+with a size decides `Input` and the default `Compute` as a string of its
+length does, counting its code points over the source only when a decision
+needs the count, and a reader of chunks takes the rules of a stream. A parse
+keeps the input that it reads until it returns.
+
 ### Recognition
 
 With `-recognize`, Go gains `Recognize(input string, opts ...ParseOption) error` and

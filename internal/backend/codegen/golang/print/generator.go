@@ -345,6 +345,10 @@ func printTables(p *Parser, params Params, t *execdata.Tables, h Hooks) (files [
 		fmt.Fprintf(&out, "// Parse parses the whole input with the rule %s. Options select position units, depth, cancellation and compute limits.\n", start.Name)
 		out.WriteString("// If the parse recovered from errors with #recover, it returns the node together with SyntaxErrors.\n")
 		fmt.Fprintf(&out, "func Parse(input string, opts ...ParseOption) (*Node, error) { return RunParse(rules[%d], input, opts) }\n\n", start.ID)
+		out.WriteString(readerDoc("ParseReader", "Parse"))
+		fmt.Fprintf(&out, "func ParseReader(r io.Reader, opts ...ParseOption) (*Node, error) {\n\treturn RunParseSource(rules[%d], ReaderInput(r), opts)\n}\n\n", start.ID)
+		out.WriteString(readerAtDoc("ParseReaderAt", "Parse"))
+		fmt.Fprintf(&out, "func ParseReaderAt(r io.ReaderAt, size int64, opts ...ParseOption) (*Node, error) {\n\treturn RunParseSource(rules[%d], ReaderAtInput(r, size), opts)\n}\n\n", start.ID)
 	}
 	if opts.Stream {
 		fmt.Fprintf(&out, "// ParseStream parses the input read from r with the rule %s, passing each committed element of\n", start.Name)
@@ -371,6 +375,10 @@ func Iterate(r io.Reader, opts ...ParseOption) (*StreamIterator, error) {
 		fmt.Fprintf(&out, "// Recognize checks that the whole input matches the rule %s without building a tree, and returns the\n", start.Name)
 		out.WriteString("// syntax errors Parse would return (SyntaxErrors for errors recovered with #recover). Actions needed by\n// predicates are evaluated and can report runtime errors; other actions are skipped.\n")
 		fmt.Fprintf(&out, "func Recognize(input string, opts ...ParseOption) error {\n\t_, err := RunParse(recRules[%d], input, opts)\n\treturn err\n}\n\n", rec.ByName[start.Name].ID)
+		out.WriteString(readerDoc("RecognizeReader", "Recognize"))
+		fmt.Fprintf(&out, "func RecognizeReader(r io.Reader, opts ...ParseOption) error {\n\t_, err := RunParseSource(recRules[%d], ReaderInput(r), opts)\n\treturn err\n}\n\n", rec.ByName[start.Name].ID)
+		out.WriteString(readerAtDoc("RecognizeReaderAt", "Recognize"))
+		fmt.Fprintf(&out, "func RecognizeReaderAt(r io.ReaderAt, size int64, opts ...ParseOption) error {\n\t_, err := RunParseSource(recRules[%d], ReaderAtInput(r, size), opts)\n\treturn err\n}\n\n", rec.ByName[start.Name].ID)
 		fmt.Fprintf(&out, "// recRules is the rule table of Recognize, and sxirRecGrammar its grammar.\nvar recRules []*Rule\nvar sxirRecGrammar = NewGrammar(%d)\n\n", common.GeneratedMaxDepth(opts))
 	}
 	fmt.Fprintf(&out, "// rules is the rule table, and sxirGrammar its grammar.\nvar rules []*Rule\nvar sxirGrammar = NewGrammar(%d)\n\n", common.GeneratedMaxDepth(opts))
@@ -1717,21 +1725,10 @@ func (g *Generator) ruleCall(r *common.Rule, min int) string {
 	return fmt.Sprintf("p.Call(%s[%d], %d)", g.tableVar(), r.ID, min)
 }
 
-// atEnd and atLineStart name the library methods that test the anchors; a parser without
-// ParseStream uses the forms that need not consider a stream, which inline.
-func (g *Generator) atEnd() string {
-	if g.streamStart == nil {
-		return g.helper("AtEndBatch")
-	}
-	return g.helper("AtEnd")
-}
+// atEnd and atLineStart name the library methods that test the anchors.
+func (g *Generator) atEnd() string { return g.helper("AtEnd") }
 
-func (g *Generator) atLineStart() string {
-	if g.streamStart == nil {
-		return g.helper("AtLineStartBatch")
-	}
-	return g.helper("AtLineStart")
-}
+func (g *Generator) atLineStart() string { return g.helper("AtLineStart") }
 
 // helper names the library method that a generated execution function calls on its parser. A
 // parser generated without budget controls and without Documents has no controlled form of its
@@ -1943,3 +1940,38 @@ func (g *Generator) rangedNodes() bool { return g.rangeDemand != nil && g.rangeD
 // action of the grammar reads one), so the move of a node is the node. Otherwise the public nodes that a move
 // reaches are views of nodes that keep their range (see common.RangeDemand), and the move copies them.
 func (g *Generator) moveV() bool { return g.rangeDemand != nil && !g.rangeDemand.Reads() }
+
+// readerDoc returns the doc comment of the entry point name, the form of the entry point
+// of strings for the input that an io.Reader yields (spec/runtime/parsing.md#reader-input).
+func readerDoc(name, of string) string {
+	return docComment(fmt.Sprintf(`%s is %s of the input that r yields until its end, read as the parse
+demands it. It returns what %s returns for that input, except that its default compute limit and its
+Input limit follow the rules of a stream, since the length of the input is known only at its end. A
+read error other than io.EOF ends the parse with that error. The parse keeps the input that it
+reads.`, name, of, of))
+}
+
+// readerAtDoc is readerDoc for the entry point of a source with a size.
+func readerAtDoc(name, of string) string {
+	return docComment(fmt.Sprintf(`%s is %s of the first size bytes of r, read as the parse demands
+them. It returns what %s returns for those bytes as a string, limits included. A read error ends the
+parse with that error, and an r that ends before size bytes fails. The parse keeps the input that it
+reads.`, name, of, of))
+}
+
+// docComment returns text as a doc comment of lines of at most 100 columns.
+func docComment(text string) string {
+	var b, line strings.Builder
+	for _, w := range strings.Fields(text) {
+		if line.Len() > 0 && line.Len()+1+len(w) > 100-len("// ") {
+			fmt.Fprintf(&b, "// %s\n", line.String())
+			line.Reset()
+		}
+		if line.Len() > 0 {
+			line.WriteByte(' ')
+		}
+		line.WriteString(w)
+	}
+	fmt.Fprintf(&b, "// %s\n", line.String())
+	return b.String()
+}

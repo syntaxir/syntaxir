@@ -152,6 +152,11 @@ node, err := pairsparser.Parse(input,
 ```
 
 `Parse`, `ParseRule`, `Recognize` (when generated) and `ParseValue`/`ParseRuleValue` (with `-types`) accept the same functional options.
+So do the entry points of readers: `ParseReader(r io.Reader, ...)` and `ParseReaderAt(r io.ReaderAt, size int64, ...)`
+beside `Parse`, and likewise `RecognizeReader`/`RecognizeReaderAt` and `ParseValueReader`/`ParseValueReaderAt`. They
+read the input as the parse demands it and return what the entry point of strings returns for it; a reader of
+chunks takes the limits of a stream, and a source with a size those of a string
+([Reader Input](../../spec/runtime/parsing.md#reader-input)).
 With `-typed-only` (`TypedOnly` of `compiler.GoConfig`, which needs `-types`) the package has only `ParseValue` and `ParseRuleValue`, and `Recognize` with `-recognize`: `Parse`, `ParseRule` and the code that builds `*Node` values are not generated, and `-document` and `-stream` are rejected. With `-recognize-only` (`RecognizeOnly`) the package has only `Recognize`; it cannot be combined with `-types`, `-document` or `-stream`. When a typed entry point converts the Node of its rule (an action reads a field of a struct that has no plain Go form, such as a node, other than to copy it into a field of the same type, or a result type has no Go type of its own), the generated package keeps the unexported Node rule functions that conversion runs, so the saving is smaller for such a grammar.
 No options preserves CodePoints and the generated depth default, normally 100,000. A positive `Limits.Depth`
 overrides that default for one invocation, including typed direct parsing and node conversion. Zero selects the

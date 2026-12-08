@@ -56,6 +56,10 @@ type streamInput struct {
 	failed error
 	// maxInput, when positive, is the longest stream the parse accepts, in units (streamFill).
 	maxInput int
+	// whole is set for the input of a reader parse (RunParseSource): an ordinary parse of the input
+	// that the reader yields, which keeps all it reads, has no streaming repetition (start is -1)
+	// and counts the texts of nodes as a parse of a string does, as no event.
+	whole bool
 	// start is the Id of the start rule of the stream parse, the one rule whose #stream repetition
 	// streams.
 	start int
@@ -995,7 +999,7 @@ func (p *Parser) streamAtEnd() bool {
 // ends the parse with an internal error: the checker rejects every grammar that takes such a text
 // (spec/runtime/streaming.md, Positions and Text).
 func (p *Parser) rangeText(start, end int) string {
-	if s := p.Stream; s != nil {
+	if s := p.Stream; s != nil && !s.whole {
 		if p.offsetOf(start) < s.textFloor {
 			panic(fatal{fmt.Errorf("internal error: the text of [%d, %d) begins before the commit point %d", start, end, s.textFloor)})
 		}
@@ -1014,7 +1018,7 @@ func (p *Parser) positionText(start, end int) string {
 // width of the node's range; an error node, whose text is the input of its range, counts there.
 func (p *Parser) heldText(n *sxirvalue.Node) (string, bool) {
 	d := D(n)
-	if d.Terminal && p.Stream != nil && p.units.on && shape(n) != valueimpl.ShapeError {
+	if d.Terminal && p.Stream != nil && !p.Stream.whole && p.units.on && shape(n) != valueimpl.ShapeError {
 		p.unitsSized(int(d.End - d.Start))
 	}
 	return d.Text, d.Terminal

@@ -30,14 +30,19 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // valueimpl's testdata/representation.golden records), valueimpl replaces its constant with the one of
 // that version, and the library refers to the new constant.
 
-// Protocol51 is declared because the library implements protocol version 51. Version 51 reads the
-// input in place: generated code reads the UTF-8 bytes of the input from Parser.Src, the parser's
-// position, marks and memo keys are byte offsets into it in both position units, and generated code
-// advances over a literal by its length in bytes and charges its width in the position unit; the
-// library converts offsets to positions where a parse reports them. Parser loses the decoded input
-// and its offsets that generated code of earlier versions read, and TParser gains NewTMissing and
-// NewTError, which take offsets, so the library implements no version before 51. The library
-// declares only the current version.
+// Protocol52 is declared because the library implements protocol version 52. Version 52 adds the
+// reader parses: ReaderSource with ReaderInput and ReaderAtInput, RunParseSource,
+// RunParseSourceResolved, RunParseSourceConverted and TParseSource, which parse the input of a
+// reader read into the window of a stream; and AtEnd and AtLineStart, with their Ordinary forms,
+// consider that window in every parser, so the AtEndBatch and AtLineStartBatch forms that generated
+// code of earlier versions called where it had no stream are gone, and the library implements no
+// version before 52. The library declares only the current version.
+// Version 51 read the input in place: generated code reads the UTF-8 bytes of the input from
+// Parser.Src, the parser's position, marks and memo keys are byte offsets into it in both position
+// units, and generated code advances over a literal by its length in bytes and charges its width in
+// the position unit; the library converts offsets to positions where a parse reports them. Parser
+// lost the decoded input and its offsets that generated code of earlier versions read, and TParser
+// gained NewTMissing and NewTError, which take offsets.
 // Version 50 makes the
 // match cells (TMatch, TMatchV) scratch of the parser, which the result never holds: TMatch keeps its
 // range as 32-bit positions read through TSpan and set through TSetSpan, and embeds no TNode; the
@@ -75,7 +80,7 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // OpenFrame and FreshFrame, which generated code calls for such a scope. The flags of a RuleSpec
 // widened to 16 bits for RuleFreshFrame, so the rule table of a parser of an earlier version does
 // not fit NewRules.
-const Protocol51 = 51
+const Protocol52 = 52
 
 // The node representation of protocol version 43, which value/impl must serve.
 const _ = valueimpl.Protocol43

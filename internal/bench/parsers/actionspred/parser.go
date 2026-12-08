@@ -4,6 +4,8 @@
 package actionspred
 
 import (
+	"io"
+
 	types "syntaxir.dev/sxir/internal/bench/parsers/actionspred/types"
 	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
@@ -17,11 +19,46 @@ func Parse(input string, opts ...sxirruntime.ParseOption) (*sxirvalue.Node, erro
 	return rt.RunParse(rules[0], input, opts)
 }
 
+// ParseReader is Parse of the input that r yields until its end, read as the parse demands it. It
+// returns what Parse returns for that input, except that its default compute limit and its Input
+// limit follow the rules of a stream, since the length of the input is known only at its end. A
+// read error other than io.EOF ends the parse with that error. The parse keeps the input that it
+// reads.
+func ParseReader(r io.Reader, opts ...sxirruntime.ParseOption) (*sxirvalue.Node, error) {
+	return rt.RunParseSource(rules[0], rt.ReaderInput(r), opts)
+}
+
+// ParseReaderAt is Parse of the first size bytes of r, read as the parse demands them. It returns
+// what Parse returns for those bytes as a string, limits included. A read error ends the parse with
+// that error, and an r that ends before size bytes fails. The parse keeps the input that it reads.
+func ParseReaderAt(r io.ReaderAt, size int64, opts ...sxirruntime.ParseOption) (*sxirvalue.Node, error) {
+	return rt.RunParseSource(rules[0], rt.ReaderAtInput(r, size), opts)
+}
+
 // Recognize checks that the whole input matches the rule main without building a tree, and returns the
 // syntax errors Parse would return (SyntaxErrors for errors recovered with #recover). Actions needed by
 // predicates are evaluated and can report runtime errors; other actions are skipped.
 func Recognize(input string, opts ...sxirruntime.ParseOption) error {
 	_, err := rt.RunParse(recRules[0], input, opts)
+	return err
+}
+
+// RecognizeReader is Recognize of the input that r yields until its end, read as the parse demands
+// it. It returns what Recognize returns for that input, except that its default compute limit and
+// its Input limit follow the rules of a stream, since the length of the input is known only at its
+// end. A read error other than io.EOF ends the parse with that error. The parse keeps the input
+// that it reads.
+func RecognizeReader(r io.Reader, opts ...sxirruntime.ParseOption) error {
+	_, err := rt.RunParseSource(recRules[0], rt.ReaderInput(r), opts)
+	return err
+}
+
+// RecognizeReaderAt is Recognize of the first size bytes of r, read as the parse demands them. It
+// returns what Recognize returns for those bytes as a string, limits included. A read error ends
+// the parse with that error, and an r that ends before size bytes fails. The parse keeps the input
+// that it reads.
+func RecognizeReaderAt(r io.ReaderAt, size int64, opts ...sxirruntime.ParseOption) error {
+	_, err := rt.RunParseSource(recRules[0], rt.ReaderAtInput(r, size), opts)
 	return err
 }
 
@@ -139,6 +176,25 @@ func (a *tslabs) MemoryBytes() uint64 {
 func ParseValue(input string, opts ...sxirruntime.ParseOption) (*types.Doc, error) {
 	a := &tslabs{}
 	return rt.TParse(trules[0], input, opts, a, func(v any) *types.Doc { a.result = true; return rt.TAs[*types.Doc](v) })
+}
+
+// ParseValueReader is ParseValue of the input that r yields until its end, read as the parse
+// demands it. It returns what ParseValue returns for that input, except that its default compute
+// limit and its Input limit follow the rules of a stream, since the length of the input is known
+// only at its end. A read error other than io.EOF ends the parse with that error. The parse keeps
+// the input that it reads.
+func ParseValueReader(r io.Reader, opts ...sxirruntime.ParseOption) (*types.Doc, error) {
+	a := &tslabs{}
+	return rt.TParseSource(trules[0], rt.ReaderInput(r), opts, a, func(v any) *types.Doc { a.result = true; return rt.TAs[*types.Doc](v) })
+}
+
+// ParseValueReaderAt is ParseValue of the first size bytes of r, read as the parse demands them. It
+// returns what ParseValue returns for those bytes as a string, limits included. A read error ends
+// the parse with that error, and an r that ends before size bytes fails. The parse keeps the input
+// that it reads.
+func ParseValueReaderAt(r io.ReaderAt, size int64, opts ...sxirruntime.ParseOption) (*types.Doc, error) {
+	a := &tslabs{}
+	return rt.TParseSource(trules[0], rt.ReaderAtInput(r, size), opts, a, func(v any) *types.Doc { a.result = true; return rt.TAs[*types.Doc](v) })
 }
 
 // ParseRuleValue parses the whole input with the named start rule and returns its typed value; an empty
@@ -289,7 +345,7 @@ func e2(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 	}
 	v9 = p.NewBranchOrdinary(rt.ListKind, p.At(x2), p.At(p.Pos), p.Kids(x3))
 	p.SetCapture(0, v9)
-	if !p.AtEndBatchOrdinary() {
+	if !p.AtEndOrdinary() {
 		p.Expect(p.Pos, rt.IdEndInput)
 		goto fail
 	}
@@ -528,7 +584,7 @@ func e11(p *rt.Parser, _ int) (*sxirvalue.Node, bool) {
 		p.Pos = x2
 		break
 	}
-	if !p.AtEndBatchOrdinary() {
+	if !p.AtEndOrdinary() {
 		p.Expect(p.Pos, rt.IdEndInput)
 		goto fail
 	}
@@ -732,7 +788,7 @@ func i0(p *rt.TParser) (any, bool) {
 	}
 	v10 = p.NewNodeOrdinary("list", x3, p.Pos, p.Kids(x4))
 	k1 = v10
-	if !p.AtEndBatchOrdinary() {
+	if !p.AtEndOrdinary() {
 		p.Expect(p.Pos, rt.IdEndInput)
 		goto fail
 	}
@@ -981,4 +1037,4 @@ fail:
 
 const _ = types.SXIRSchema_7f3fdd28d75b3b96
 
-const _ = rt.Protocol51
+const _ = rt.Protocol52
