@@ -18,8 +18,8 @@ releases.
 
 The measured results of the benchmarks are in [benchmarks.md](benchmarks.md), the results of the release that this
 version pins; this document describes the benchmarks, analyzes the results, and records how they came about. The
-benchmarks added since that run, of short inputs, of the first parse of a process and of Document edit latency at
-100,000 lines, have no results there yet: the next timed run adds them.
+benchmarks added since that run, of short inputs, of the first parse of a process, of Document edit latency at
+100,000 lines and of a walk of a result, have no results there yet: the next timed run adds them.
 
 - [Where SyntaxIR stands](#where-syntaxir-stands): an analysis of the latest results
 - [How to measure](#how-to-measure): the benchmarks, their workloads and method, and tools for measuring a change
@@ -509,6 +509,7 @@ SyntaxIR backends return the same results.
 | Minilang | `examples/minilang` | 300 functions (89 KB) | PEG statements nested with Operators Rule expressions, keyword exclusion |
 | Recovery | `examples/minilang` | Same as above, with one line in seven broken | `#recover`, expectation recording |
 | Outline | `examples/outline` | 5,000 lines (83 KB), depth up to 10 | Predicates and variables (non-memoized rules) |
+| Walk | The parse workloads above | The workload's tree, parsed once by the closure engine and once by the parser generated in Go | A full walk that reads the start and end of every node, with `value.Walk` and (rows `-direct`) by a plain recursion over elements and fields, where the reads dominate: reading positions from a result apart from building it |
 | Incremental | `examples/minilang` | Repeated one-character insertions and deletions in 300 functions | Memo reuse with `Document`, on every backend, a parser generated with `-document` and one generated with `-document -types` (compared with a full parse each time) |
 | Incremental, long | `alpha-parsers/csv` | Repeated one-character insertions and deletions in the middle of 50,000 records | Resuming long repetitions with `Document`, on every backend and a parser generated with `-document` |
 | Stream | `alpha-parsers/csv` | 50,000 rows (2.2 MB) | Reading and discarding with `ParseStream`, on every backend and a parser generated with `-stream` |
