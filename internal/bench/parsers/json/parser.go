@@ -109,6 +109,7 @@ func tmk_Object(c *rt.TActCtx, final bool, f0 any) any {
 func tmk_Array_e1(c *rt.TActCtx, f0 []any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tArray)
+	a.spend()
 	v.Elements = tl0e(a, f0)
 	v.Span = sxirinput.Span{Start: c.Start, End: c.End}
 	return v
@@ -117,6 +118,7 @@ func tmk_Array_e1(c *rt.TActCtx, f0 []any) any {
 func tmk_Object_e1(c *rt.TActCtx, f0 []any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tObject)
+	a.spend()
 	v.Members = tl1e(a, f0)
 	v.Span = sxirinput.Span{Start: c.Start, End: c.End}
 	return v

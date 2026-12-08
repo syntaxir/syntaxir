@@ -22,6 +22,13 @@ var listFieldsOff = []string{gopass.PassListFields}
 // constructor, before they are taken, and the call of that constructor.
 var listFieldsCharge = regexp.MustCompile(`c\.P\.UnitsSized\(len\(c\.P\.KidStack\) - (tm\d+)\)\n(\s*tk\d+ := c\.P\.Kids\((tm\d+)\)\n\s*tv\d+ := tmk_\w+_e[0-9a-f]+\()`)
 
+// elemsFieldConv matches the conversion of a field from elements in a constructor tmk_T_eM, and steppedElemsFieldConv
+// such a conversion after the step of its list.
+var (
+	elemsFieldConv        = regexp.MustCompile(`\tv\.\w+ = tl\d+e\(a, f\d+\)\n`)
+	steppedElemsFieldConv = regexp.MustCompile(`\ta\.spend\(\)\n\tv\.\w+ = tl\d+e\(a, f\d+\)\n`)
+)
+
 // TestTypedListFields compares the typed Go parsers of codegentest.ListFieldsCases with the engine, values and
 // compute units, with go-list-fields on and off. In the long tier, a parser that drops the charge the pass
 // leaves for the elements must be caught.
@@ -98,6 +105,10 @@ func testTypedListFieldsShape(t *testing.T, logical bool) {
 		}
 		if !logical && strings.Contains(on, "UnitsSized(len(c.P.KidStack)") {
 			t.Errorf("%s: a parser without logical units charges the elements", c.Name)
+		}
+		// A field converted from elements takes the step of its list, which the converter from the list value took.
+		if all, stepped := len(elemsFieldConv.FindAllString(on, -1)), len(steppedElemsFieldConv.FindAllString(on, -1)); all != stepped {
+			t.Errorf("%s: %d of %d fields converted from elements take no step for their list", c.Name, all-stepped, all)
 		}
 	}
 	on := gen(t, codegentest.ListFieldsCases[0].Src, common.GenOptions{})

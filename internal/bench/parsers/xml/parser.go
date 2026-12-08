@@ -351,6 +351,7 @@ func tmk_XMLDecl(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any) any {
 func tmk_Choice_e1(c *rt.TActCtx, f0 []any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tChoice)
+	a.spend()
 	v.Items = tl1e(a, f0)
 	v.Occur = tv11(a, f1)
 	v.Span = sxirinput.Span{Start: c.Start, End: c.End}
@@ -362,6 +363,7 @@ func tmk_Doctype_e4(c *rt.TActCtx, f0 any, f1 any, f2 []any) any {
 	v := rt.Alloc(&a.tDoctype)
 	v.Name = tv9(a, f0)
 	v.ExternalID = rt.TAs[*types.ExternalID](f1)
+	a.spend()
 	v.Subset = tl2e(a, f2)
 	v.Span = sxirinput.Span{Start: c.Start, End: c.End}
 	return v
@@ -371,6 +373,7 @@ func tmk_Document_e2(c *rt.TActCtx, f0 any, f1 []any, f2 any, f3 any, f4 any) an
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tDocument)
 	v.Decl = rt.TAs[*types.XMLDecl](f0)
+	a.spend()
 	v.Prolog = tl3e(a, f1)
 	v.Doctype = rt.TAs[*types.Doctype](f2)
 	v.Root = rt.TAs[*types.Element](f3)
@@ -384,6 +387,7 @@ func tmk_Element_e4(c *rt.TActCtx, f0 any, f1 any, f2 []any) any {
 	v := rt.Alloc(&a.tElement)
 	v.Name = tv9(a, f0)
 	v.Attrs = tl4(a, f1)
+	a.spend()
 	v.Content = tl5e(a, f2)
 	v.Span = sxirinput.Span{Start: c.Start, End: c.End}
 	return v
@@ -392,6 +396,7 @@ func tmk_Element_e4(c *rt.TActCtx, f0 any, f1 any, f2 []any) any {
 func tmk_Enumeration_e1(c *rt.TActCtx, f0 []any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tEnumeration)
+	a.spend()
 	v.Values = tl6e(a, f0)
 	v.Span = sxirinput.Span{Start: c.Start, End: c.End}
 	return v
@@ -400,6 +405,7 @@ func tmk_Enumeration_e1(c *rt.TActCtx, f0 []any) any {
 func tmk_Mixed_e1(c *rt.TActCtx, f0 []any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tMixed)
+	a.spend()
 	v.Names = tl7e(a, f0)
 	v.Span = sxirinput.Span{Start: c.Start, End: c.End}
 	return v
@@ -408,6 +414,7 @@ func tmk_Mixed_e1(c *rt.TActCtx, f0 []any) any {
 func tmk_NotationType_e1(c *rt.TActCtx, f0 []any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tNotationType)
+	a.spend()
 	v.Names = tl7e(a, f0)
 	v.Span = sxirinput.Span{Start: c.Start, End: c.End}
 	return v
@@ -416,6 +423,7 @@ func tmk_NotationType_e1(c *rt.TActCtx, f0 []any) any {
 func tmk_Sequence_e1(c *rt.TActCtx, f0 []any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tSequence)
+	a.spend()
 	v.Items = tl1e(a, f0)
 	v.Occur = tv11(a, f1)
 	v.Span = sxirinput.Span{Start: c.Start, End: c.End}

@@ -64,6 +64,7 @@ func tmk_Item_e2(c *rt.TActCtx, f0 any, f1 []any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tItem)
 	v.Text = (*types.TNode[string])(rt.TPubMatch(a, f0))
+	a.spend()
 	v.Children = tl0e(a, f1)
 	v.Span = sxirinput.Span{Start: c.Start, End: c.End}
 	return v

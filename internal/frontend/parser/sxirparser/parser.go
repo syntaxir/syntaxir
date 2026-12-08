@@ -1206,6 +1206,7 @@ func tmk_ZeroOrMore(c *rt.TActCtx, final bool, f0 any) any {
 func tmk_ActionTuple_e1(c *rt.TActCtx, f0 []any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tActionTuple)
+	a.spend()
 	v.Elems = tl2e(a, f0)
 	v.Span = sxirinput.Span{Start: c.Start, End: c.End}
 	return v
@@ -1214,6 +1215,7 @@ func tmk_ActionTuple_e1(c *rt.TActCtx, f0 []any) any {
 func tmk_CommentGroup_e1(c *rt.TActCtx, f0 []any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tCommentGroup)
+	a.spend()
 	v.Lines = tl8e(a, f0)
 	v.Span = sxirinput.Span{Start: c.Start, End: c.End}
 	return v
@@ -1223,6 +1225,7 @@ func tmk_Constructor_e2(c *rt.TActCtx, f0 any, f1 []any, f2 any, f3 any, f4 any)
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tConstructor)
 	v.X = tv18(a, f0)
+	a.spend()
 	v.Inits = tl9e(a, f1)
 	v.Args = tl2(a, f2)
 	v.Comments = tl1(a, f3)
@@ -1237,6 +1240,7 @@ func tmk_ListConstructor_e2(c *rt.TActCtx, f0 any, f1 []any, f2 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tListConstructor)
 	v.Elem = tv21(a, f0)
+	a.spend()
 	v.Items = tl2e(a, f1)
 	v.Comments = tl1(a, f2)
 	v.TSetRanges(2, trOne(f2), nil)
@@ -1247,6 +1251,7 @@ func tmk_ListConstructor_e2(c *rt.TActCtx, f0 any, f1 []any, f2 any) any {
 func tmk_OperatorsRule_e1(c *rt.TActCtx, f0 []any, f1 any, f2 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tOperatorsRule)
+	a.spend()
 	v.Items = tl14e(a, f0)
 	v.Comments = tl1(a, f1)
 	v.Head = rt.TAs[*types.SourceLead](f2)

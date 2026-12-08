@@ -296,6 +296,7 @@ func tmk_While(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 func tmk_ArrayLit_e1(c *rt.TActCtx, f0 []any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tArrayLit)
+	a.spend()
 	v.Elems = tl0e(a, f0)
 	v.Span = sxirinput.Span{Start: c.Start, End: c.End}
 	return v
@@ -305,6 +306,7 @@ func tmk_Call_e2(c *rt.TActCtx, f0 any, f1 []any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tCall)
 	v.Fn = tv4(a, f0)
+	a.spend()
 	v.Args = tl0e(a, f1)
 	v.Span = sxirinput.Span{Start: c.Start, End: c.End}
 	return v
@@ -314,6 +316,7 @@ func tmk_Func_e2(c *rt.TActCtx, f0 any, f1 []any, f2 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tFunc)
 	v.Name = tv1(a, f0)
+	a.spend()
 	v.Params = tl2e(a, f1)
 	v.Body = rt.TAs[*types.Block](f2)
 	v.Span = sxirinput.Span{Start: c.Start, End: c.End}

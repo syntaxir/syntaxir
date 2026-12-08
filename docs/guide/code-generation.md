@@ -403,8 +403,8 @@ their rows. The dumps of each table are written together, in the order of its st
 each Core pass prints it under its own name. `-print-after actionlower` shows the action expressions of each table as
 lowered, once per table, under `-- after actionlower [<table>] --`: a function for each action site of the table, in the
 order of the sites, as a listing of Code IR at the Action stage. The Action passes (`text-dispatch`, and in Go
-`field-compare` and `go-list-fields`), the Go step `go-struct-call` and `action-finish`, which ends each function, print each function they
-run on under their own names, `-- after <pass> [<table>/site<n>] --`. The Go step `go-in-place` prints the functions of
+the passes of the target, `field-compare`, `go-struct-call` and `go-list-fields`, of which `go-struct-call` is a required step) and
+`action-finish`, which ends each function, print each function they run on under their own names, `-- after <pass> [<table>/site<n>] --`. The Go step `go-in-place` prints the functions of
 the table after it adds, for the action of each rule, the function `site<n>_result` that Go prints in place of the
 action. `-print-after plan` shows the plan of the parser's program, under
 `-- after plan [program] --`, before the dumps of the tables: the entry points, then for each table every rule by ID with the route of a call of it

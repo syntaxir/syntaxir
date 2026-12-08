@@ -60,7 +60,9 @@ func (t *TypedGen) elemsConv(x types.ListTy, kids, a string) string {
 }
 
 // elemCtorsDecls writes the constructors of the final structs whose fields of a mask are given as the elements of
-// lists (elemsNew): each converts those fields from the elements and the others as tmk_T does.
+// lists (elemsNew): each converts those fields from the elements and the others as tmk_T does. A field converted
+// from elements takes the conversion steps (spend) that the converter from its list value took: one for the list,
+// then one for each element.
 func (t *TypedGen) elemCtorsDecls(b *strings.Builder) {
 	t.elemsDeclared = true
 	for _, name := range t.structs {
@@ -82,6 +84,9 @@ func (t *TypedGen) elemCtorsDecls(b *strings.Builder) {
 			for i, f := range fields {
 				conv := t.dconv(f.T, fmt.Sprintf("f%d", i), "a")
 				if mask&(1<<i) != 0 {
+					// The step that the converter from a list value takes for the list before those of its
+					// elements, so that the conversion takes the steps it took from the list value.
+					b.WriteString("\ta.spend()\n")
 					conv = t.elemsConv(f.T.(types.ListTy), fmt.Sprintf("f%d", i), "a")
 				}
 				fmt.Fprintf(b, "\tv.%s = %s\n", t.fieldGo(f.Name), conv)

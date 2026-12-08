@@ -3,7 +3,8 @@ package codegentest
 // ListFieldsCases are grammars whose final struct literals take lists made in their actions: by concat of a
 // list and a map, by a fused concat, by filter and by concat of a rule's list, in the order declared and in
 // another, with fields whose ranges an action reads and fields whose ranges nobody reads, beside a struct
-// literal that is not its rule's result and a projected map, which keep their list values. The typed Go
+// literal that is not its rule's result and a projected map, which keep their list values, and an empty list whose
+// range an action reads, made after arguments that evaluate under other build ranges. The typed Go
 // parser converts the elements of a list that only a final struct reads, and keeps the rest
 // (go-list-fields); its values and units are those of the engine either way.
 var ListFieldsCases = []Case{
@@ -31,4 +32,16 @@ type Out = { I In; Ys []N }
 @start
 rule main Out = "(" xs:(x:n -" "*)* ")" $$ => Out{I: In{Xs: concat(map($xs, (e) => e.$x))}, Ys: concat(list(), map($xs, (e) => e.$x))}
 rule n N = ([a-z]+) #atomic`, Inputs: []string{"(ab cd)", "()", "(a)", "(a b", ""}},
+	// The range of an empty list is the build range of its action. Items is read by member access, so it keeps the
+	// list value of its elements, made at the constructor, after the arguments beside it that map lambdas and a struct
+	// literal evaluate under their own build ranges: before the list in the declaration and after it in the literal.
+	{Name: "typed list fields with an empty ranged list", Src: `type W = node[string]
+type In = { Vs []W }
+type Doc = { Ns []W; Items []W; I In; Ms []W }
+type Wrap = { Items []W }
+type Out = { W Wrap; D Doc }
+@start
+rule main Out = d:doc $$ => Out{W: Wrap{Items: $d.Items}, D: $d}
+rule doc Doc = "[" xs:(x:word -","?)* "]" ns:(-"#" n:word)* ms:(-"@" m:word)* => Doc{Items: concat(map($xs, (e) => e.$x)), Ns: map($ns, (k) => k.$n), I: In{Vs: concat(map($ms, (k) => k.$m))}, Ms: map(filter($ms, (k) => text(k.$m) != "z"), (k) => k.$m)}
+rule word W = ([a-z]+) #atomic`, Inputs: []string{"[]", "[]#a#bc", "[]@a@z", "[]#a@b", "[a]#b", "[a,b]@c", "[ab]", "[]#", "[", ""}},
 }
