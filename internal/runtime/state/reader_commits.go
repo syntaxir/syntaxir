@@ -42,6 +42,13 @@ type Anchor struct {
 	memo *MemoEntry
 }
 
+// farRecord is a farthest failure position with its line and column (ok), recorded before the
+// watermark drops the input at it.
+type farRecord struct {
+	pos, line, col int
+	ok             bool
+}
+
 // kept returns the number of units that the anchor keeps.
 func (a *Anchor) kept() int { return len(a.bs) + len(a.rs) }
 
@@ -61,10 +68,16 @@ type readerCommits struct {
 	// settled is the number of anchors from the outermost that the watermark has passed and whose
 	// units it has copied in full: a drop looks at the anchors after them only.
 	settled int
-	// far holds the line and column of the farthest failure position when the watermark passed it
-	// (farOK), for the error that the parse makes there.
-	far   struct{ pos, line, col int }
-	farOK bool
+	// far holds the line and column of the farthest failure position when the watermark passed it,
+	// for the error that the parse makes there. farPrev holds those of the farthest position of the
+	// record that the last Unisolate ended, when the watermark had passed it, as the record around it
+	// may merge that position after far is restored to its own (Parser.Unisolate).
+	far, farPrev farRecord
+	// farMarks holds, for each expectation record open in the parse, the farthest position of the
+	// record around it, which the record set aside when it began, with its line and column
+	// (Parser.Isolate): a commit point inside the record can move the watermark past that position,
+	// and the record around it may end the parse with the error there.
+	farMarks []farRecord
 	// maxAnchors is the most anchors that the parse has held at once.
 	maxAnchors int
 }
@@ -205,8 +218,7 @@ func (p *Parser) dropBelow(w int) {
 		p.settled++
 	}
 	if fp := p.Farthest; fp >= p.Floor && fp < f {
-		p.far.pos, p.farOK = fp, true
-		p.far.line, p.far.col = p.lineCol(fp)
+		p.far = p.farAt(fp)
 	}
 	if w-p.Memo.Base >= 1024 {
 		p.pruneBelow(w)
@@ -340,18 +352,20 @@ func (in *Input) textBelow(start, end int) string {
 	return string(rs[:end-start])
 }
 
-// lineColBelow is the line and column of a position below the floor of a reader parse: those of an
-// anchor at it, or of the farthest failure position that the watermark passed, or the error of
-// invalid bytecode.
+// lineColBelow is the line and column of a position below the floor of a reader parse: those of a
+// farthest failure position that the watermark passed (far, farPrev), or of an anchor at it, or the
+// error of invalid bytecode.
 func (in *Input) lineColBelow(pos int) (int, int) {
 	rc := in.anchored
+	for _, r := range [...]*farRecord{&rc.far, &rc.farPrev} {
+		if r.ok && r.pos == pos {
+			return r.line, r.col
+		}
+	}
 	for k := range rc.Anchors {
 		if a := &rc.Anchors[k]; a.Pos == pos && a.passed {
 			return a.Line, a.Col
 		}
-	}
-	if rc.farOK && rc.far.pos == pos {
-		return rc.far.line, rc.far.col
 	}
 	in.belowFail("the line and column of %d", pos)
 	return 0, 0
@@ -411,4 +425,44 @@ func (p *Parser) recordFloor(pos int) {
 	if pos < p.CommitPoint {
 		p.floorFail("a record lookup at %d", pos)
 	}
+}
+
+// farAt returns the farthest failure position pos with its line and column, which the input still
+// holds unless the watermark has passed pos, in which case far or farPrev holds them.
+func (p *Parser) farAt(pos int) farRecord {
+	for _, r := range [...]*farRecord{&p.far, &p.farPrev} {
+		if r.ok && r.pos == pos {
+			return *r
+		}
+	}
+	if n := len(p.farMarks); n > 0 && p.farMarks[n-1].pos == pos {
+		return p.farMarks[n-1]
+	}
+	line, col := p.lineCol(pos)
+	return farRecord{pos, line, col, true}
+}
+
+// markFar records the farthest position of the record that Isolate sets aside, with its line and
+// column, and returns its index in farMarks. A commit point inside the new record can move the
+// watermark past that position, which is no anchor, and the record around it may then end the parse
+// with the error there.
+func (p *Parser) markFar() int32 {
+	p.farMarks = append(p.farMarks, p.farAt(p.Farthest))
+	return int32(len(p.farMarks) - 1)
+}
+
+// restoreFar restores the record of the farthest position that markFar recorded at index i, when
+// Unisolate gives the record around it back that position: if the watermark has passed it, far
+// becomes its record, and farPrev keeps that of inner, the farthest position of the record that
+// ends, which the record around it may merge, when the watermark has passed inner too.
+func (p *Parser) restoreFar(i int32, inner int) {
+	r := p.farMarks[i]
+	p.farMarks = p.farMarks[:i]
+	if r.pos >= p.Floor {
+		return
+	}
+	if inner < p.Floor && inner != r.pos {
+		p.farPrev = p.farAt(inner)
+	}
+	p.far = r
 }

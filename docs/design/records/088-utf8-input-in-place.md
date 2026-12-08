@@ -430,7 +430,9 @@ committed frames and, in each, the expressions on the path to `R`:
   top call ends the parse with the error at the farthest failure. That failure can lie below `c`, when no failure was
   recorded at or after `c`, as after a repetition that stops at its maximum and a predicate that fails; the parser
   therefore keeps the farthest failure as an anchor: its offset and its position in the position unit, with its
-  line and column. A predicate that fails does not move the farthest position, in either recording mode
+  line and column, and so the farthest failure that each open expectation record (such as a memoized call or a
+  label) set aside when it began, which the record restores when it ends. A predicate that fails does not move the
+  farthest position, in either recording mode
   ([Syntax Errors](../../../spec/runtime/parsing.md#syntax-errors)), so the error of
   `xs:(item #repeat(0, 2)) { false }` on `abc` is at 1:1, below the commit point at offset 2;
 - no lookahead, atomic expression, recovery, Operators Rule or growth is open (condition 2);

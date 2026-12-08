@@ -417,13 +417,20 @@ func (p *Parser) touch(n int) {
 
 // ExpMark is the expectation record before isolate.
 type ExpMark struct {
-	Far, Base int
+	Far int
+	// Base is the start of the record's expectations in Parser.Exp, and far the index of the record
+	// of Far in the farMarks of a reader parse with commit points (Parser.markFar). Both are int32
+	// so that a mark stays three words.
+	Base, far int32
 	Bits      uint64
 }
 
 // Isolate starts a separate expectation record whose farthest position is pos.
 func (p *Parser) Isolate(pos int) ExpMark {
-	m := ExpMark{p.Farthest, p.ExpBase, p.ExpBits}
+	m := ExpMark{Far: p.Farthest, Base: int32(p.ExpBase), Bits: p.ExpBits}
+	if p.anchored != nil {
+		m.far = p.markFar()
+	}
 	p.ExpBase, p.Farthest, p.ExpBits = len(p.Exp), pos, 0
 	return m
 }
@@ -434,7 +441,10 @@ func (p *Parser) Isolate(pos int) ExpMark {
 func (p *Parser) Unisolate(m ExpMark) (far int, inner []ExpID) {
 	far, inner = p.Farthest, p.Exp[p.ExpBase:]
 	p.Exp = p.Exp[:p.ExpBase]
-	p.ExpBase, p.Farthest, p.ExpBits = m.Base, m.Far, m.Bits
+	p.ExpBase, p.Farthest, p.ExpBits = int(m.Base), m.Far, m.Bits
+	if p.anchored != nil {
+		p.restoreFar(m.far, far)
+	}
 	return far, inner
 }
 

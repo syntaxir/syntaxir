@@ -308,7 +308,12 @@ parse records expectations
 ([Syntax Errors](../runtime/parsing.md#syntax-errors)). In `rule main = xs:(item #repeat(0, 2)) { false }`
 on `abc` the error is at 1:1, below the commit point at offset 2. The parser
 therefore keeps the farthest failure as an anchor: its offset and its position
-in the position unit, with its line and column.
+in the position unit, with its line and column. It keeps as well the farthest
+failure that each open expectation record set aside when it began (such as a
+memoized call or an `@error` or `@diagnostic` label), since the record
+restores that position when it ends and the error can lie there: in
+`rule main = "a" "b"? "c" xs:(("b" #repeat(0, 3)) @error("m")) { false }` on
+`acbbb` the label's record commits at offset 5 and the error is at 1:2.
 
 ## Corollary (No Record Below a Commit Point Is Taken)
 
