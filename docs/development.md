@@ -100,8 +100,9 @@ they measure to one ledger for the machine; a binary starts only when the sum le
 passes the budget the largest part is stopped: a test binary with its goroutine stacks and `memory budget exceeded`, or
 the gate. A gate also reserves its memory while it runs (the peak of its command in the history, or, when it has none,
 the typical peak of the gates in the history or the whole budget without enough of them; `SXIR_MEM_CLASS=light` plans a
-light reservation for a small run), so that it runs beside other jobs only while the reservations fit. It bounds the
-binaries that run at once by memory, and sets each one's `GOMEMLIMIT` to its share of the budget. A gate that memory
+light reservation for a small run) and the threads that its runs kept busy (at most 12), so that it runs beside other
+jobs only while the reservations fit. It bounds the binaries that run at once by memory, and sets each one's
+`GOMEMLIMIT` to its share of the budget. A gate that memory
 stopped exits 76 with the reason as its last line. When the guard cannot measure or cannot be set up, the gate stops
 instead of running unguarded. A process that runs a set-id program, such as `ps`, or is another user's process is not
 measured: macOS lets only root read it.

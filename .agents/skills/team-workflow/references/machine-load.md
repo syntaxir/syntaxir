@@ -177,10 +177,16 @@ checks of the table above), are outside the ledger.
 Every job of the scripts and every `hack/gate.sh` run also stays within a CPU budget,
 `SXIR_CPU_BUDGET` (default the number of CPUs less 4: 14 of 18 on the M5 Max), so that queued tests,
 gates and timed runs never take the machine to 100% and it stays usable. The CPU share of a job does
-not depend on its memory. A job's maximum is set by its class: a heavy job and a gate 12 threads (3
+not depend on its memory. A job's class sets its maximum: a heavy job and a gate 12 threads (3
 binaries of `GOMAXPROCS` 4), a light job 4 threads, and a timed (exclusive) job or a rerun alone the
-whole CPU budget. At
-admission the job gets its maximum, or the threads that are free when that is less, and it is admitted
+whole CPU budget. Below the class maximum, the command's last runs plan it: each run's CPU time over
+its wall time, the threads it kept busy on average, goes into the history's `cpu` line with the share it
+had (the last 10 runs), and the plan takes the 90th percentile of them with a margin of a quarter,
+rounded up, at least 2. The percentile, not the mean, keeps the share of a command whose runs differ. A
+run that kept 9/10 of its share busy or more was held by its share, so it counts as the class maximum,
+and a command that its share held gets its maximum back. A command without such runs (a run shorter
+than a second records none, nor one without a measured peak) plans its class maximum. At admission
+the job gets its planned maximum, or the threads that are free when that is less, and it is admitted
 only with at least 2 threads free (1 when the budget is 1), together with its memory; a job that gets
 too few threads waits, and takes the barrier like one that does not fit in memory. The share is the
 job's `SXIR_CPU_BUDGET`. `hack/memguard.sh` keeps `-p` times each binary's `GOMAXPROCS` within the

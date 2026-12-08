@@ -9,10 +9,13 @@
 # Reservations (mg_plan, mg_res_try): before it runs, a job reserves memory and CPU threads. The memory
 # reservation is the peak that the job's command reached before (the history of its command, keyed by
 # mg_key), with a margin; a command without history reserves the typical peak of its kind and class of command
-# (memguard.sh plan), at least SXIR_MEM_DEFAULT_FLOOR_GB (heavy) or SXIR_MEM_LIGHT_GB (light). The CPU share is independent of the memory: the class maximum (heavy and gate 12 threads, light 4,
-# alone the whole CPU budget), or the threads free at admission when fewer are free, and at least 2 (1 when
-# the CPU budget is 1). A job is admitted when its memory reservation fits the budget and its share is at
-# least that minimum; the threads it gets are recorded with it. The reservation is the job's cap
+# (memguard.sh plan), at least SXIR_MEM_DEFAULT_FLOOR_GB (heavy) or SXIR_MEM_LIGHT_GB (light). The CPU share
+# is planned from the threads that the command's last runs kept busy (the history's cpu line, memguard.sh
+# plan), at most the class maximum (heavy and gate 12 threads, light 4, alone the whole CPU budget), which a
+# command without such runs takes; at admission it is the threads free when fewer are free, and at least 2 (1
+# when the CPU budget is 1). A job is admitted when its memory reservation fits the budget and its share is at
+# least that minimum; the threads it gets are recorded with it, and its -p and GOMAXPROCS are set within them
+# (memguard.sh env). The reservation is the job's cap
 # (SXIR_MEM_CAP_GB): a job that passes it is stopped and reruns alone with the whole budget, and its peak is
 # kept in the history. Admission is atomic with the job's queue slot or lock, so a waiting job holds nothing;
 # a job that does not fit, in memory or in threads, takes the barrier, and no other job is admitted until it
@@ -20,7 +23,8 @@
 #
 # State, under SXIR_MEM_DIR (hack/memguard.sh: $SXIR_AGENT_STATE/mem by default): reserve/holders/<pid>, one
 # line per reserved job; reserve/barrier, the job that waits first for room; reserve/history/<sha1 of the
-# command key>, "<peak bytes> <key>" (delete the file to forget a command's history); reserve/.lock (flock,
+# command key>, "<peak bytes> <key>", "class <class>" and "cpu <runs>" (mg_history_note, mg_history_cpu;
+# delete the file to forget a command's history); reserve/.lock (flock,
 # fd 8); reports/<job> (the watch's reason and peak); events.log (one line per stop); bin/ (memguard builds);
 # bins/ (the ledger).
 
@@ -66,6 +70,9 @@ mg_dir=
 mg_cap_gb=
 mg_tag=
 mg_reserve_stop=
+mg_t0=
+mg_c0=
+mg_cpu_seconds=
 
 # mg_setup TAG [timed] wires memguard and the CPU budget into the environment (hack/memguard.sh env) for the
 # job TAG, with the job's reservation (mg_plan) as its SXIR_MEM_CAP_GB and its admitted share (mg_res_try) as
@@ -370,13 +377,14 @@ mg_res_release() {
 # class line (an older copy of this file wrote it) takes CLASS while keeping its peak; the class line lets the
 # plan of a command without history sample the peaks of its own class only.
 mg_history_note() {
-  local f old=0 oldclass= tmp class=${3:-} w
+  local f old=0 oldclass= oldcpu= tmp class=${3:-} w
   [ -n "${2:-}" ] && [ "$2" -gt 0 ] 2>/dev/null || return 0
   f=$SXIR_MEM_DIR/reserve/history/$(printf '%s' "$1" | shasum | cut -c1-40)
   mg_res_lock
   if [ -f "$f" ]; then
     read -r old _ < "$f" || true
     oldclass=$(awk 'NR == 2 && $1 == "class" { print $2 }' "$f" 2>/dev/null || true)
+    oldcpu=$(awk 'NR > 1 && $1 == "cpu" { print; exit }' "$f" 2>/dev/null || true)
   fi
   case $old in '' | *[!0-9]*) old=0 ;; esac
   [ -n "$class" ] || class=$oldclass
@@ -387,9 +395,44 @@ mg_history_note() {
   fi
   if [ -n "$w" ]; then
     tmp=$f.$$
-    { printf '%s %s\n' "$w" "$1"; [ -z "$class" ] || printf 'class %s\n' "$class"; } > "$tmp" && mv -f "$tmp" "$f"
+    { printf '%s %s\n' "$w" "$1"; [ -z "$class" ] || printf 'class %s\n' "$class"; [ -z "$oldcpu" ] || printf '%s\n' "$oldcpu"; } > "$tmp" \
+      && mv -f "$tmp" "$f"
   fi
   mg_res_unlock
+}
+
+# mg_history_cpu KEY USED SHARE adds a run to the cpu line of KEY's history ("cpu <used>/<share> ...", the
+# last 10 runs, oldest first): USED is the threads the run kept busy on average, in hundredths (its CPU time
+# over its wall time), and SHARE the threads it had (its SXIR_CPU_BUDGET). The plan of the command's next
+# share reads them (hack/memguard.sh plan). A command without a history (no peak was measured) keeps none.
+mg_history_cpu() {
+  local f tmp
+  case "${2:-}" in '' | *[!0-9]*) return 0 ;; esac
+  case "${3:-}" in '' | *[!0-9]* | 0) return 0 ;; esac
+  f=$SXIR_MEM_DIR/reserve/history/$(printf '%s' "$1" | shasum | cut -c1-40)
+  mg_res_lock
+  if [ -f "$f" ]; then
+    tmp=$f.$$
+    awk -v r="$2/$3" '
+      NR > 1 && $1 == "cpu" { for (i = 2; i <= NF; i++) c[n++] = $i; next }
+      { print }
+      END { c[n++] = r; line = "cpu"; for (i = (n > 10 ? n - 10 : 0); i < n; i++) line = line " " c[i]; print line }
+    ' "$f" > "$tmp" && mv -f "$tmp" "$f" || { rm -f "$tmp"; mg_res_unlock; mg_die "cannot note the CPU of $1"; }
+  fi
+  mg_res_unlock
+}
+
+# mg_now prints the wall clock in seconds, to the millisecond.
+mg_now() { perl -MTime::HiRes=time -e 'printf "%.3f\n", time'; }
+
+# mg_children_cpu FILE sets mg_cpu_seconds to the CPU time (user and system) of this shell's children that
+# ended and were waited for: a job's whole process tree once the job is reaped, since each process of it is
+# waited for by its parent. It runs in this shell (times reports nothing of the shell in a subshell); FILE
+# takes the output of times.
+mg_children_cpu() {
+  times > "$1" || mg_die "cannot read the CPU time of the job"
+  mg_cpu_seconds=$(awk 'NR == 2 { s = 0; for (i = 1; i <= 2; i++) { v = $i; m = v; sub(/m.*/, "", m); sub(/^[0-9]+m/, "", v); sub(/s$/, "", v); s += m * 60 + v } printf "%.3f", s }' "$1")
+  rm -f "$1"
 }
 
 # mg_class prints the class of a job that is not timed: SXIR_MEM_CLASS, heavy by default; light for a
@@ -411,6 +454,11 @@ mg_watch_start() {
   rm -f "$mg_report" "$mg_report.peak"
   "$SXIR_MEM_BIN" watch "$1" "$mg_report" "$$" < /dev/null > /dev/null &
   mg_watch=$!
+  # The CPU that the job's process tree uses is what this shell's children use from here on (mg_finish). It is
+  # read once the watch runs, so that the watch's first sample is as early as the job.
+  mg_children_cpu "$mg_report.times"
+  mg_c0=$mg_cpu_seconds
+  mg_t0=$(mg_now)
 }
 
 # mg_finish RC ends the watch and prints the job's peak. It sets mg_rc to the status of the job: RC,
@@ -418,9 +466,11 @@ mg_watch_start() {
 # failed and memguard stopped one of its test binaries (which exits 1, so go test reports a failure)
 # or found that it could not measure. The reason is on stderr as the last lines of the job's output.
 # A stop for the job's reservation sets mg_reserve_stop: the wrapper reruns the job alone. The job's peak
-# goes into its command's history (mg_history_note), whatever the stop, since it is a lower bound of the peak.
+# goes into its command's history (mg_history_note), whatever the stop, since it is a lower bound of the peak,
+# and so do the threads it kept busy on average, with the share it had (mg_history_cpu), for a run of at
+# least a second.
 mg_finish() {
-  local rc=$1 wrc=0 why= ev= peak= st hc
+  local rc=$1 wrc=0 why= ev= peak= st hc used= t1
   mg_reserve_stop=
   # A watch that still runs is ended here, and its status then says nothing; a watch that ended
   # before the job did (a zombie counts as ended) left the job unwatched, and its status counts.
@@ -436,6 +486,10 @@ mg_finish() {
   fi
   mg_rc=$rc
   [ -n "$mg_report" ] || return 0
+  # The job and its watch are reaped: their CPU time is in this shell's children now.
+  t1=$(mg_now)
+  mg_children_cpu "$mg_report.times"
+  used=$(awk -v c0="$mg_c0" -v c1="$mg_cpu_seconds" -v t0="$mg_t0" -v t1="$t1" 'BEGIN { w = t1 - t0; if (w >= 1) printf "%d", (c1 - c0) / w * 100 + 0.5 }')
   { read -r peak < "$mg_report.peak"; } 2>/dev/null || true
   why=$(cat "$mg_report" 2>/dev/null || true)
   if [ "$wrc" != 0 ] && [ -z "$why" ]; then why="the memory watch failed with status $wrc"; fi
@@ -446,6 +500,7 @@ mg_finish() {
   hc=$mg_plan_class
   [ "$hc" != alone ] || hc=${SXIR_MEM_CLASS:-heavy}
   [ -z "$peak" ] || mg_history_note "$mg_key" "$peak" "$hc"
+  [ -z "$used" ] || mg_history_cpu "$mg_key" "$used" "${SXIR_CPU_BUDGET:-}"
   case "$why$ev" in *"memory reservation exceeded"*) mg_reserve_stop=1 ;; esac
   if [ -n "$why" ]; then
     echo "${0##*/}: $mg_job FAILED: $why (stopped by the memory watch; exit 76)" >&2

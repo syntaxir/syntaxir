@@ -104,8 +104,10 @@ mkdir -p "$dir" "$build" || die "cannot create $dir and $build"
 # plan KEY CLASS prints the reservation of a job of the command KEY (hack/memguard-lib.sh mg_key), in the
 # form "res=<bytes> cpumax=<threads> total=<threads> budget=<bytes> dir=<ledger>", which the scripts read. The reservation
 # history of KEY is SXIR_MEM_DIR/reserve/history/<sha1 of KEY>: "<peak bytes> <key>", then "class <class>"
-# (the class of the command whose peak it is; older histories have none), written by the jobs (mg_history_note). CLASS is heavy (the default), light (SXIR_MEM_CLASS=light) or alone (a job that must run
-# alone: a timed run, or a job that a reservation stop reruns).
+# (the class of the command whose peak it is; older histories have none) and "cpu <used>/<share> ..." (the
+# command's last runs: the threads each kept busy on average, in hundredths, and the threads it had), written
+# by the jobs (mg_history_note, mg_history_cpu). CLASS is heavy (the default), light (SXIR_MEM_CLASS=light) or
+# alone (a job that must run alone: a timed run, or a job that a reservation stop reruns).
 #   known:   res = peak * 5/4 + 256 MiB, at most the budget. The 5/4 covers the watch's one-second
 #            sampling and the run-to-run variation of a command; the 256 MiB covers the process start-up
 #            of a small job. A job that passes its reservation is stopped and reruns alone.
@@ -124,9 +126,14 @@ mkdir -p "$dir" "$build" || die "cannot create $dir and $build"
 #            the budget: a job whose memory is bounded by design (a gate, whose test binaries bound their
 #            children) declares that bound, and a history from before the bound does not count. A job that
 #            passes it is stopped and reruns alone, as with any reservation.
-# cpumax is the most threads the job may take (its class maximum, at most the total CPU budget): heavy 12
-# (3 binaries of GOMAXPROCS 4), light 4, alone the total. The memory reservation does not decide the CPUs:
-# mg_res_try gives a job min(cpumax, the free threads), and admits it only with at least 2 free threads.
+# cpumax is the most threads the job may take. Its class maximum, at most the total CPU budget, is heavy 12 (3
+# binaries of GOMAXPROCS 4), light 4 and alone the total. A heavy or light command whose history holds runs
+# plans the 90th percentile (nearest rank) of the threads its runs kept busy, with a margin of a quarter,
+# rounded up, at least 2 and at most the class maximum; a run that kept 9/10 of its share busy or more was held
+# by its share, so it counts as the class maximum. The percentile, not the mean, keeps the runs that needed
+# more. The memory reservation does not decide the CPUs: mg_res_try gives a job min(cpumax, the free threads),
+# and admits it only with at least 2 free threads; the job's -p and GOMAXPROCS are set within the threads it
+# gets (env), so a share planned from the history bounds the job's parallelism too.
 if [ "$mode" = plan ]; then
 	key=${2-}; class=${3:-heavy}
 	case $class in heavy | light | alone) ;; *) die "plan takes the class heavy, light or alone, not '$class'" ;; esac
@@ -139,10 +146,13 @@ if [ "$mode" = plan ]; then
 	declared=${SXIR_MEM_RESERVE_GB:-}
 	case $declared in '' ) ;; *[!0-9.]* | *.*.* | .*) die "SXIR_MEM_RESERVE_GB must be a positive number of GiB, not '$declared'" ;; esac
 	case $light_gb in '' | *[!0-9.]* | *.*.* | .*) die "SXIR_MEM_LIGHT_GB must be a positive number of GiB, not '$light_gb'" ;; esac
-	peak=
+	peak= runs=
 	if [ "$class" != alone ] && [ -n "$key" ]; then
 		hist=$dir/reserve/history/$(printf '%s' "$key" | shasum | cut -c1-40)
-		if [ -f "$hist" ]; then peak=$(awk 'NR == 1 { print $1; exit }' "$hist"); fi
+		if [ -f "$hist" ]; then
+			peak=$(awk 'NR == 1 { print $1; exit }' "$hist")
+			runs=$(awk 'NR > 1 && $1 == "cpu" { $1 = ""; print; exit }' "$hist")
+		fi
 		case $peak in '' | *[!0-9]*) peak= ;; esac
 	fi
 	# The default of a heavy or light command without history: the SXIR_MEM_DEFAULT_PCT percentile (nearest
@@ -171,8 +181,9 @@ if [ "$mode" = plan ]; then
 	fi
 	# The memory reservation is planned from the budget alone. The CPU maximum is a class limit: a heavy job
 	# (and a gate) runs at most 3 binaries of GOMAXPROCS 4; a light job 4 threads; an alone job the whole
-	# CPU budget. The share it gets is chosen at admission, from the CPUs that are free then.
-	read -r res cpumax <<< "$(awk -v B="$budget" -v P="$peak" -v L="$light_gb" -v D="$declared" -v Y="$typical" -v F="$floor_gb" -v C="$class" -v T="$total" 'BEGIN {
+	# CPU budget. Below it, the command's runs plan its threads (see above). The share it gets is chosen at
+	# admission, from the CPUs that are free then.
+	read -r res cpumax <<< "$(awk -v B="$budget" -v P="$peak" -v L="$light_gb" -v D="$declared" -v Y="$typical" -v F="$floor_gb" -v C="$class" -v T="$total" -v R="$runs" 'BEGIN {
 		gib = 2 ^ 30; b = int(B * gib)
 		if (C == "alone") r = b
 		else if (D != "") { r = int(D * gib); if (r > b || r <= 0) r = b }
@@ -181,6 +192,21 @@ if [ "$mode" = plan ]; then
 		else if (C == "light") { r = int(L * gib); if (r > b) r = b }
 		else r = b
 		m = C == "alone" ? T : (C == "light" ? 4 : 12); if (m > T) m = T
+		if (C != "alone") {
+			n = 0
+			k = split(R, w, " ")
+			for (i = 1; i <= k; i++) {
+				if (split(w[i], u, "/") != 2 || u[1] !~ /^[0-9]+$/ || u[2] !~ /^[0-9]+$/ || u[2] == 0) continue
+				d[n++] = u[1] >= u[2] * 90 ? m * 100 : u[1] + 0
+			}
+			if (n > 0) {
+				for (i = 1; i < n; i++) { x = d[i]; for (j = i - 1; j >= 0 && d[j] > x; j--) d[j + 1] = d[j]; d[j + 1] = x }
+				q = int((90 * n + 99) / 100); if (q < 1) q = 1
+				t = d[q - 1] * 5 / 4 / 100; c = int(t); if (c < t) c++
+				lo = T < 2 ? 1 : 2; if (c < lo) c = lo
+				if (c < m) m = c
+			}
+		}
 		printf "%d %d", r, m
 	}')"
 	# %.17g prints a binary fraction of GiB exactly, so that SXIR_MEM_CAP_GB reads back the same bytes.

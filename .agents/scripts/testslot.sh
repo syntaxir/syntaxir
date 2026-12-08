@@ -52,8 +52,9 @@
 # admission as its slot (mg_res_try, under the claim lock), so a waiter holds nothing and a slot holder never
 # waits for memory. The memory reservation is the peak of the command's history with a margin; for a command
 # without history, the typical peak of its kind and class of command (hack/memguard.sh plan), at least
-# SXIR_MEM_LIGHT_GB when light (SXIR_MEM_CLASS=light). The CPU share is the class maximum or the threads free at
-# admission, at least 2. A job that does not fit gives its slot back and takes the barrier, which at most
+# SXIR_MEM_LIGHT_GB when light (SXIR_MEM_CLASS=light). The CPU share is planned from the threads that the
+# command's last runs kept busy, at most the class maximum (hack/memguard.sh plan), or the threads free at
+# admission when fewer are, at least 2; the command's -p and GOMAXPROCS stay within it. A job that does not fit gives its slot back and takes the barrier, which at most
 # SXIR_MEM_BARRIER_BYPASS jobs that fit pass, none when it runs alone (hack/memguard-lib.sh mg_res_try). The
 # command runs with memguard wired in (hack/memguard.sh env) at its reservation: its test binaries and the
 # rest of the job (under a watch) count in the budget, SXIR_MEM_BUDGET_GB (default 32). A job that passes its
