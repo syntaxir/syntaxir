@@ -4,12 +4,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
+	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/compiletest"
 )
 
@@ -79,7 +79,7 @@ var checks = []func(s string, bytes bool){
 `)
 	data, _ := json.Marshal(inputBytes(inputs))
 	write("inputs.json", string(data))
-	cmd := exec.Command(goBin, "run", CorpusGCFlags, ".", "inputs.json")
+	cmd := childexec.Command(goBin, "run", CorpusGCFlags, ".", "inputs.json")
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), GoFlagsEnv, "GOTOOLCHAIN=local")
 	out, err := cmd.CombinedOutput()
