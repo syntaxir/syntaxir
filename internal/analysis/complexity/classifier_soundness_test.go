@@ -653,9 +653,10 @@ rule main = (("a" "b"* #cut "c")+ / [ab])* $$
 	// it, with degree 2. The rule adds a second event, not a second count of the first: the
 	// choice as a whole can fail after the option's scan when its later alternative [ab] fails
 	// there too, and the outer repetition then ends and what follows it restarts inside that
-	// scan. Here what follows is $$, which examines nothing more, so that event costs no extra
-	// degree; telling so would take the continuation of that failure (the decided and dead paths
-	// of condition 2), not a local fact of failsAfterSource. This is a known loss of precision.
+	// scan. Here what follows is $$, which examines nothing more, so that event costs nothing in
+	// fact; the extra degree is the classifier's loss, since it cannot see locally what follows
+	// the failure (that takes the decided and dead paths of condition 2). The degree 3 pinned here
+	// is that known loss; TestCutOptionDegree pins the degree 2 without the rule.
 	{"cuts", "loose cut in an option after a scan, control", `@start
 rule main = (([a-z]* #cut "!")? / [ab])* $$
 `, ClassPoly, 3, -1},
@@ -805,6 +806,22 @@ func classifyWithout(t *testing.T, hook, src string) *Complexity {
 	setSoundnessHooks(hook, false)
 	defer setSoundnessHooks(hook, true)
 	return classifySource(t, src)
+}
+
+// TestCutOptionDegree pins the rule of failsAfterSource for options (cutOptionOn) through the
+// degree, since no known grammar changes class with it: the control of a loose cut in an option
+// after a scan is n^2 without the rule and n^3 with it, the known loss of precision described at
+// the control.
+func TestCutOptionDegree(t *testing.T) {
+	const src = `@start
+rule main = (([a-z]* #cut "!")? / [ab])* $$
+`
+	if c := classifySource(t, src); c.Class != ClassPoly || classDegree(c) != 3 {
+		t.Errorf("with the rule: class %v degree %d, want polynomial degree 3", c.Class, classDegree(c))
+	}
+	if c := classifyWithout(t, "cutOption", src); c.Class != ClassPoly || classDegree(c) != 2 {
+		t.Errorf("without the rule: class %v degree %d, want polynomial degree 2", c.Class, classDegree(c))
+	}
 }
 
 // TestClassifierSoundnessMutants checks that each case of classifierSoundnessMutants depends on

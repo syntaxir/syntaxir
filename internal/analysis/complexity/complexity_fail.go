@@ -141,8 +141,9 @@ var cutRepeatOn = true
 // after its sources (failsAfterSource), as cutRepeatOn does a repetition. It is on by default; the
 // variable is a test hook. No grammar is known whose class depends on it: the unit of the option
 // is checked against what follows a failure that its cut commits, which flags the grammars that
-// it would, such as (("x" ([abx]* #cut "c")?) / [abx])*. It keeps the fact sound for every reader
-// of failsAfterSource without resting on that check.
+// it would, such as (("x" ([abx]* #cut "c")?) / [abx])*. The fact is stated so that it does not
+// rest on that check; the rule shows in the degree of (([a-z]* #cut "!")? / [ab])*
+// (TestCutOptionDegree).
 var cutOptionOn = true
 
 // unitFailsAfterSource reports whether the unit can fail after a scanning source inside it
