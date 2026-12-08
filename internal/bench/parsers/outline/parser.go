@@ -60,6 +60,15 @@ func tmk_Item(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	return c.MadeOf(v, f0, f1)
 }
 
+func tmk_Item_e2(c *rt.TActCtx, f0 any, f1 []any) any {
+	a := c.P.Ext.(*tslabs)
+	v := rt.Alloc(&a.tItem)
+	v.Text = (*types.TNode[string])(rt.TPubMatch(a, f0))
+	v.Children = tl0e(a, f1)
+	v.Span = sxirinput.Span{Start: c.Start, End: c.End}
+	return v
+}
+
 func tl0(a *tslabs, v any) []*types.Item {
 	a.spend()
 	if v == nil {
@@ -69,8 +78,12 @@ func tl0(a *tslabs, v any) []*types.Item {
 	if n == nil {
 		return []*types.Item{}
 	}
-	out := rt.AllocSlice(&a.tl0Chunk, len(n.Kids))
-	for i, c := range n.Kids {
+	return tl0e(a, n.Kids)
+}
+
+func tl0e(a *tslabs, kids []any) []*types.Item {
+	out := rt.AllocSlice(&a.tl0Chunk, len(kids))
+	for i, c := range kids {
 		a.spend()
 		out[i] = rt.TAs[*types.Item](c)
 	}
@@ -1385,10 +1398,10 @@ L12:
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
+			c.P.UnitsSized(len(c.P.KidStack) - tm1)
 			tk3 := c.P.Kids(tm1)
-			tn4 := c.P.ActionHullLogical(c, false, tk3)
-			tv5 := tmk_Item(c, true, k4, any(tn4))
-			tr16 = tv5
+			tv4 := tmk_Item_e2(c, k4, tk3)
+			tr16 = tv4
 		}
 		v = tr16
 	}

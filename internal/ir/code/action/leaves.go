@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"reflect"
 	"strconv"
+	"strings"
 
 	"syntaxir.dev/sxir/internal/ir/code"
 )
@@ -100,13 +101,27 @@ func (c Cast) String() string { return fmt.Sprintf("cast %d:%d", c.Line, c.Col) 
 
 // New is the immediate operand of action.struct and action.newN: a struct literal's type, the number of
 // fields it gives, and whether the struct is the result of its rule or line (its range is the rule's).
+// Elems, in the operand of action.newN of a final struct, has bit i set for a declared field i that is given
+// as the elements of a list value that only the constructor reads (NewOp); it is 0 otherwise.
 type New struct {
 	Type   string
 	Fields int
 	Final  bool
+	Elems  uint64
 }
 
-func (n New) String() string { return n.Type }
+func (n New) String() string {
+	if n.Elems == 0 {
+		return n.Type
+	}
+	var fields []string
+	for i := range 64 {
+		if n.Elems&(1<<i) != 0 {
+			fields = append(fields, strconv.Itoa(i))
+		}
+	}
+	return n.Type + " (elements of fields " + strings.Join(fields, ", ") + ")"
+}
 
 var immTypes = map[string]reflect.Type{
 	OpActionConst: reflect.TypeFor[Const](), OpActionRead: reflect.TypeFor[Read](), OpActionReadText: reflect.TypeFor[Read](), OpActionName: reflect.TypeFor[string](),
@@ -173,14 +188,32 @@ func DeclareLeaves(m *code.Module) {
 }
 
 // NewOp returns action.newN, the call of the constructor of a struct type with n declared fields, which a
-// target that has constructors (the typed Go library) prints as one call.
-func NewOp(n int) *code.Op {
+// target that has constructors (the typed Go library) prints as one call. With elems (New.Elems) not 0 it
+// is action.newNeM, M the hexadecimal elems, which takes each field of a bit of elems as the elements of a
+// list value (a Seq) instead of the value.
+func NewOp(n int, elems uint64) *code.Op {
 	params := make([]code.Param, n)
 	for i := range params {
 		params[i] = code.P("f"+strconv.Itoa(i), code.THandle(Datum))
+		if elems&(1<<i) != 0 {
+			params[i] = code.P("f"+strconv.Itoa(i), code.THandle(Seq))
+		}
 	}
-	return &code.Op{Name: OpActionNew + strconv.Itoa(n), Component: Runtime, Kind: code.OpPrimitive, Dialect: Dialect,
+	contract := "Returns the struct that the literal in Imm makes of the field values, given in the order its type declares them; nil for a field the literal does not give."
+	if elems != 0 {
+		contract += " A field of a bit of Elems is given as the elements of the list value that the literal of the final struct makes of them and nothing else reads: the target converts the elements to the field, or makes the list value of them as hull does but charging nothing, since the lowering charged its logical units where the list value was made."
+	}
+	return &code.Op{Name: NewOpName(n, elems), Component: Runtime, Kind: code.OpPrimitive, Dialect: Dialect,
 		Params: params, Results: []code.Type{code.THandle(Datum)}, Reads: []string{Runtime}, Writes: []string{Runtime},
 		Imm: "the struct literal (New)", ImmType: reflect.TypeFor[New](),
-		Contract: "Returns the struct that the literal in Imm makes of the field values, given in the order its type declares them; nil for a field the literal does not give."}
+		Contract: contract}
+}
+
+// NewOpName returns the name of NewOp(n, elems).
+func NewOpName(n int, elems uint64) string {
+	name := OpActionNew + strconv.Itoa(n)
+	if elems != 0 {
+		name += "e" + strconv.FormatUint(elems, 16)
+	}
+	return name
 }

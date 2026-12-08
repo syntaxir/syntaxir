@@ -344,6 +344,7 @@ table changes output yet:
 | `trivia-guards` | pass | on | Skip an alternative when the terminal after its leading trivia cannot start after the run of the trivia. A read of the run of the trivia's class and of the character after it, without advancing, against the calls of the alternative and of its trivia rule |
 | `concat-fusion` | action pass | on | Push the elements of the list, map and concat arguments of a concat call as they are made, without their lists. Fewer lists built and copied by actions, and smaller parsers; no measured cost |
 | `field-compare` | action pass | on | Typed Go compares fields in the actions and predicates of typed rules without boxing string fields. Fewer allocations, no cost |
+| `go-list-fields` | action pass | on | Typed Go converts a list that a final struct literal makes of its elements for one of its fields from the elements, without making the list value. No list value, range or type check for each such field, no cost |
 | `text-dispatch` | action pass | on | A predicate that compares the text of a capture with literals tests them at once when the parse runs without limit controls. One test of the literals against a chain of comparisons, and the text is computed once |
 | `class-runs` | flow pass | on | Consecutive classes of a value-free sequence run as one (lean typed Go). One run against one test and call per class |
 | `class-tables` | flow pass | off | Match a class of at least this many ranges through a membership table (lean typed Go). `-opt class-tables=5` is the measured choice, and 0 turns the tables off. Table data against code: about 3% smaller source, and about 1% slower parsing on the language grammars (3.7% on TypeScript). It is on in the `size` profile |
@@ -402,7 +403,7 @@ their rows. The dumps of each table are written together, in the order of its st
 each Core pass prints it under its own name. `-print-after actionlower` shows the action expressions of each table as
 lowered, once per table, under `-- after actionlower [<table>] --`: a function for each action site of the table, in the
 order of the sites, as a listing of Code IR at the Action stage. The Action passes (`text-dispatch`, and in Go
-`field-compare`), the Go step `go-struct-call` and `action-finish`, which ends each function, print each function they
+`field-compare` and `go-list-fields`), the Go step `go-struct-call` and `action-finish`, which ends each function, print each function they
 run on under their own names, `-- after <pass> [<table>/site<n>] --`. The Go step `go-in-place` prints the functions of
 the table after it adds, for the action of each rule, the function `site<n>_result` that Go prints in place of the
 action. `-print-after plan` shows the plan of the parser's program, under

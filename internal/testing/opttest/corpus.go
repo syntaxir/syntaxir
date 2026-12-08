@@ -24,6 +24,7 @@ func Corpus() []codegentest.Case {
 		// The operand lines of the two Operators Rules call one rule, so their generated Go helpers are equal.
 		codegentest.Case{Name: "equal bodies", Src: "rule main = a \",\" b $$\nrule a = #operators {\n    operand n\n    level { infix left \"+\" }\n}\nrule b = #operators {\n    operand n\n    level { infix left \"*\" }\n}\nrule n = [0-9]+\n"},
 		codegentest.Case{Name: "typed text fields", Src: textcompare.Grammar, Inputs: textcompare.Inputs},
+		codegentest.ListFieldsCases[0],
 		codegentest.Case{Name: "many memoized rules", Src: manyMemoizedRules(70), Inputs: []string{"", "k0!", "k0? k69ab! k35?", "k1x!k2!", "k70!", "k3ab?  k3ab!", "k12"}},
 		// A memoized rule called for its value and as a value-free twin at one position: the build
 		// decides no setting there, so these check that no setting changes which calls take twins.

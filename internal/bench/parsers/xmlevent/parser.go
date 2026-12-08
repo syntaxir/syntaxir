@@ -337,6 +337,80 @@ func tmk_XMLDecl(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any) any {
 	return c.MadeOf(v, f0, f1, f2)
 }
 
+func tmk_Choice_e1(c *rt.TActCtx, f0 []any, f1 any) any {
+	a := c.P.Ext.(*tslabs)
+	v := rt.Alloc(&a.tChoice)
+	v.Items = tl1e(a, f0)
+	v.Occur = tv11(a, f1)
+	v.Span = sxirinput.Span{Start: c.Start, End: c.End}
+	return v
+}
+
+func tmk_Doctype_e4(c *rt.TActCtx, f0 any, f1 any, f2 []any) any {
+	a := c.P.Ext.(*tslabs)
+	v := rt.Alloc(&a.tDoctype)
+	v.Name = tv9(a, f0)
+	v.ExternalID = rt.TAs[*types.ExternalID](f1)
+	v.Subset = tl2e(a, f2)
+	v.Span = sxirinput.Span{Start: c.Start, End: c.End}
+	return v
+}
+
+func tmk_Document_e2(c *rt.TActCtx, f0 any, f1 []any, f2 any, f3 any, f4 any) any {
+	a := c.P.Ext.(*tslabs)
+	v := rt.Alloc(&a.tDocument)
+	v.Decl = rt.TAs[*types.XMLDecl](f0)
+	v.Prolog = tl3e(a, f1)
+	v.Doctype = rt.TAs[*types.Doctype](f2)
+	v.Root = rt.TAs[*types.Element](f3)
+	v.Epilog = tl3(a, f4)
+	v.Span = sxirinput.Span{Start: c.Start, End: c.End}
+	return v
+}
+
+func tmk_Element_e4(c *rt.TActCtx, f0 any, f1 any, f2 []any) any {
+	a := c.P.Ext.(*tslabs)
+	v := rt.Alloc(&a.tElement)
+	v.Name = tv9(a, f0)
+	v.Attrs = tl4(a, f1)
+	v.Content = tl5e(a, f2)
+	v.Span = sxirinput.Span{Start: c.Start, End: c.End}
+	return v
+}
+
+func tmk_Enumeration_e1(c *rt.TActCtx, f0 []any) any {
+	a := c.P.Ext.(*tslabs)
+	v := rt.Alloc(&a.tEnumeration)
+	v.Values = tl6e(a, f0)
+	v.Span = sxirinput.Span{Start: c.Start, End: c.End}
+	return v
+}
+
+func tmk_Mixed_e1(c *rt.TActCtx, f0 []any) any {
+	a := c.P.Ext.(*tslabs)
+	v := rt.Alloc(&a.tMixed)
+	v.Names = tl7e(a, f0)
+	v.Span = sxirinput.Span{Start: c.Start, End: c.End}
+	return v
+}
+
+func tmk_NotationType_e1(c *rt.TActCtx, f0 []any) any {
+	a := c.P.Ext.(*tslabs)
+	v := rt.Alloc(&a.tNotationType)
+	v.Names = tl7e(a, f0)
+	v.Span = sxirinput.Span{Start: c.Start, End: c.End}
+	return v
+}
+
+func tmk_Sequence_e1(c *rt.TActCtx, f0 []any, f1 any) any {
+	a := c.P.Ext.(*tslabs)
+	v := rt.Alloc(&a.tSequence)
+	v.Items = tl1e(a, f0)
+	v.Occur = tv11(a, f1)
+	v.Span = sxirinput.Span{Start: c.Start, End: c.End}
+	return v
+}
+
 func tl0(a *tslabs, v any) []*types.AttDef {
 	a.spend()
 	if v == nil {
@@ -363,8 +437,12 @@ func tl1(a *tslabs, v any) []types.Particle {
 	if n == nil {
 		return []types.Particle{}
 	}
-	out := rt.AllocSlice(&a.tl1Chunk, len(n.Kids))
-	for i, c := range n.Kids {
+	return tl1e(a, n.Kids)
+}
+
+func tl1e(a *tslabs, kids []any) []types.Particle {
+	out := rt.AllocSlice(&a.tl1Chunk, len(kids))
+	for i, c := range kids {
 		a.spend()
 		out[i] = tv20(a, c)
 	}
@@ -380,8 +458,12 @@ func tl2(a *tslabs, v any) []types.Decl {
 	if n == nil {
 		return []types.Decl{}
 	}
-	out := rt.AllocSlice(&a.tl2Chunk, len(n.Kids))
-	for i, c := range n.Kids {
+	return tl2e(a, n.Kids)
+}
+
+func tl2e(a *tslabs, kids []any) []types.Decl {
+	out := rt.AllocSlice(&a.tl2Chunk, len(kids))
+	for i, c := range kids {
 		a.spend()
 		out[i] = tv21(a, c)
 	}
@@ -397,8 +479,12 @@ func tl3(a *tslabs, v any) []types.Misc {
 	if n == nil {
 		return []types.Misc{}
 	}
-	out := rt.AllocSlice(&a.tl3Chunk, len(n.Kids))
-	for i, c := range n.Kids {
+	return tl3e(a, n.Kids)
+}
+
+func tl3e(a *tslabs, kids []any) []types.Misc {
+	out := rt.AllocSlice(&a.tl3Chunk, len(kids))
+	for i, c := range kids {
 		a.spend()
 		out[i] = tv22(a, c)
 	}
@@ -431,8 +517,12 @@ func tl5(a *tslabs, v any) []types.Content {
 	if n == nil {
 		return []types.Content{}
 	}
-	out := rt.AllocSlice(&a.tl5Chunk, len(n.Kids))
-	for i, c := range n.Kids {
+	return tl5e(a, n.Kids)
+}
+
+func tl5e(a *tslabs, kids []any) []types.Content {
+	out := rt.AllocSlice(&a.tl5Chunk, len(kids))
+	for i, c := range kids {
 		a.spend()
 		out[i] = tv23(a, c)
 	}
@@ -448,8 +538,12 @@ func tl6(a *tslabs, v any) []*types.Nmtoken {
 	if n == nil {
 		return []*types.Nmtoken{}
 	}
-	out := rt.AllocSlice(&a.tl6Chunk, len(n.Kids))
-	for i, c := range n.Kids {
+	return tl6e(a, n.Kids)
+}
+
+func tl6e(a *tslabs, kids []any) []*types.Nmtoken {
+	out := rt.AllocSlice(&a.tl6Chunk, len(kids))
+	for i, c := range kids {
 		a.spend()
 		out[i] = tv10(a, c)
 	}
@@ -465,8 +559,12 @@ func tl7(a *tslabs, v any) []*types.Name {
 	if n == nil {
 		return []*types.Name{}
 	}
-	out := rt.AllocSlice(&a.tl7Chunk, len(n.Kids))
-	for i, c := range n.Kids {
+	return tl7e(a, n.Kids)
+}
+
+func tl7e(a *tslabs, kids []any) []*types.Name {
+	out := rt.AllocSlice(&a.tl7Chunk, len(kids))
+	for i, c := range kids {
 		a.spend()
 		out[i] = tv9(a, c)
 	}
@@ -6395,10 +6493,10 @@ L19:
 			if tf3 != nil {
 				c.ActionRaise(tf3)
 			}
+			c.P.UnitsSized(len(c.P.KidStack) - tm1)
 			tk4 := c.P.Kids(tm1)
-			tn5 := c.P.ActionHullLogical(c, false, tk4)
-			tv6 := tmk_Document(c, true, k4, any(tn5), k14, k24, k27)
-			tr36 = tv6
+			tv5 := tmk_Document_e2(c, k4, tk4, k14, k24, k27)
+			tr36 = tv5
 		}
 		v = tr36
 	}
@@ -7590,10 +7688,10 @@ L15:
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
+			c.P.UnitsSized(len(c.P.KidStack) - tm1)
 			tk3 := c.P.Kids(tm1)
-			tn4 := c.P.ActionHullLogical(c, false, tk3)
-			tv5 := tmk_Doctype(c, true, k1, k5, any(tn4))
-			tr45 = tv5
+			tv4 := tmk_Doctype_e4(c, k1, k5, tk3)
+			tr45 = tv4
 		}
 		v = tr45
 	}
@@ -8564,10 +8662,10 @@ L19:
 				}
 				c.ActionSetSpan(tbs5, tbe5)
 			}
+			c.P.UnitsSized(len(c.P.KidStack) - tm1)
 			tk10 := c.P.Kids(tm1)
-			tn11 := c.P.ActionHullLogical(c, false, tk10)
-			tv12 := tmk_Mixed(c, true, any(tn11))
-			tr53 = tv12
+			tv11 := tmk_Mixed_e1(c, tk10)
+			tr53 = tv11
 		}
 		v = tr53
 	}
@@ -8688,10 +8786,10 @@ L19:
 			if tf3 != nil {
 				c.ActionRaise(tf3)
 			}
+			c.P.UnitsSized(len(c.P.KidStack) - tm1)
 			tk4 := c.P.Kids(tm1)
-			tn5 := c.P.ActionHullLogical(c, false, tk4)
-			tv6 := tmk_Choice(c, true, any(tn5), k14)
-			tr54 = tv6
+			tv5 := tmk_Choice_e1(c, tk4, k14)
+			tr54 = tv5
 		}
 		v = tr54
 	}
@@ -8809,10 +8907,10 @@ L19:
 			if tf3 != nil {
 				c.ActionRaise(tf3)
 			}
+			c.P.UnitsSized(len(c.P.KidStack) - tm1)
 			tk4 := c.P.Kids(tm1)
-			tn5 := c.P.ActionHullLogical(c, false, tk4)
-			tv6 := tmk_Sequence(c, true, any(tn5), k14)
-			tr55 = tv6
+			tv5 := tmk_Sequence_e1(c, tk4, k14)
+			tr55 = tv5
 		}
 		v = tr55
 	}
@@ -9433,10 +9531,10 @@ func i44(p *rt.TParser) (any, bool) {
 			if tf3 != nil {
 				c.ActionRaise(tf3)
 			}
+			c.P.UnitsSized(len(c.P.KidStack) - tm1)
 			tk4 := c.P.Kids(tm1)
-			tn5 := c.P.ActionHullLogical(c, false, tk4)
-			tv6 := tmk_NotationType(c, true, any(tn5))
-			tr59 = tv6
+			tv5 := tmk_NotationType_e1(c, tk4)
+			tr59 = tv5
 		}
 		v = tr59
 	}
@@ -9534,10 +9632,10 @@ func i45(p *rt.TParser) (any, bool) {
 			if tf3 != nil {
 				c.ActionRaise(tf3)
 			}
+			c.P.UnitsSized(len(c.P.KidStack) - tm1)
 			tk4 := c.P.Kids(tm1)
-			tn5 := c.P.ActionHullLogical(c, false, tk4)
-			tv6 := tmk_Enumeration(c, true, any(tn5))
-			tr60 = tv6
+			tv5 := tmk_Enumeration_e1(c, tk4)
+			tr60 = tv5
 		}
 		v = tr60
 	}
@@ -10319,10 +10417,10 @@ L21:
 			if tf4 != nil {
 				c.ActionRaise(tf4)
 			}
+			c.P.UnitsSized(len(c.P.KidStack) - tm3)
 			tk5 := c.P.Kids(tm3)
-			tn6 := c.P.ActionHullLogical(c, false, tk5)
-			tv7 := tmk_Element(c, true, k1, tv2, any(tn6))
-			tr67 = tv7
+			tv6 := tmk_Element_e4(c, k1, tv2, tk5)
+			tr67 = tv6
 		}
 		v = tr67
 	}

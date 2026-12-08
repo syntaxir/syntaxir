@@ -64,7 +64,7 @@ func (g *Generator) newTypedGen() (*TypedGen, error) {
 	if info == nil {
 		return nil, fmt.Errorf("typed values need the grammar's types (type checking did not run)")
 	}
-	t := &TypedGen{G: g, Info: info, Joins: map[string]string{}, Anon: map[string]types.JoinTy{}, lists: map[string]string{}, tlists: map[string]string{}, tupleSizes: map[int]bool{}}
+	t := &TypedGen{G: g, Info: info, Joins: map[string]string{}, Anon: map[string]types.JoinTy{}, lists: map[string]string{}, tlists: map[string]string{}, elemLists: map[string]bool{}, elemCtors: map[string]map[uint64]bool{}, tupleSizes: map[int]bool{}}
 	t.ValueResolver = common.NewValueResolver(g.Prog, func(x types.Ty) bool { _, ok := t.Joins[x.String()]; return ok })
 	if err := t.Name(); err != nil {
 		return nil, err
@@ -159,6 +159,9 @@ func (g *Generator) typedGo(start *common.Rule, e typedEntries) (typedOutput, er
 	// fields that actions read, which the declarations of the structs need to know.
 	t.direct = e.direct
 	t.reads = t.fieldReads()
+	// The typed tables print after this too, traced for observability; they call the constructors that typedLib
+	// declares here.
+	g.typedGen = t
 	t.rfuncs = map[string]string{}
 	t.inTypes = true
 	t.decls(&tb)
@@ -459,6 +462,13 @@ type TypedGen struct {
 	listOrder  []listConv
 	tlists     map[string]string
 	tlistOrder []listConv
+	// elemLists holds the converters of tlists that the constructors of elemCtors call with the elements of
+	// a list, and elemCtors the masks of the fields given as elements (action.New.Elems) of the constructors
+	// that take them, by struct type.
+	elemLists map[string]bool
+	elemCtors map[string]map[uint64]bool
+	// elemsDeclared is set once typedLib has declared them; a table printed later (traced) only calls them.
+	elemsDeclared bool
 	// fieldNames maps grammar field names to Go field names, which differ only for the names of
 	// the methods and the embedded field of typed values (LibMethodNames).
 	fieldNames  map[string]string
@@ -1751,6 +1761,7 @@ func (t *TypedGen) typedLib(b *strings.Builder) {
 		}
 		cons.WriteString(")\n}\n\n")
 	}
+	t.elemCtorsDecls(&cons)
 	// List converters and the helpers of value-model types (more may be added while writing them,
 	// for lists of lists).
 	var convs strings.Builder
@@ -1759,6 +1770,12 @@ func (t *TypedGen) typedLib(b *strings.Builder) {
 		for ; i < len(t.tlistOrder); i++ {
 			l := t.tlistOrder[i]
 			elem := t.goType(l.elem)
+			if t.elemLists[l.name] {
+				// The converter from the elements of a list, which the constructors of elemCtorsDecls call too.
+				fmt.Fprintf(&convs, "func %s(a *tslabs, v any) []%s {\n\ta.spend()\n\tif v == nil {\n\t\treturn nil\n\t}\n\tn, _ := v.(*TSeq)\n\tif n == nil {\n\t\treturn []%[2]s{} // another node (an Error), as conversion makes an empty list of it\n\t}\n\treturn %[1]se(a, n.Kids)\n}\n\n", l.name, elem)
+				fmt.Fprintf(&convs, "func %[1]se(a *tslabs, kids []any) []%[2]s {\n\tout := astSlice(&a.%[1]sChunk, len(kids))\n\tfor i, c := range kids {\n\t\ta.spend()\n\t\tout[i] = %[3]s\n\t}\n\treturn out\n}\n\n", l.name, elem, t.dconv(l.elem, "c", "a"))
+				continue
+			}
 			fmt.Fprintf(&convs, "func %s(a *tslabs, v any) []%s {\n\ta.spend()\n\tif v == nil {\n\t\treturn nil\n\t}\n\tn, _ := v.(*TSeq)\n\tif n == nil {\n\t\treturn []%[2]s{} // another node (an Error), as conversion makes an empty list of it\n\t}\n\tout := astSlice(&a.%sChunk, len(n.Kids))\n\tfor i, c := range n.Kids {\n\t\ta.spend()\n\t\tout[i] = %s\n\t}\n\treturn out\n}\n\n", l.name, elem, l.name, t.dconv(l.elem, "c", "a"))
 		}
 		if !t.typedHelpers(&convs, &helpers) && i == len(t.tlistOrder) {

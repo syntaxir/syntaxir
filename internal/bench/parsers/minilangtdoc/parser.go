@@ -293,6 +293,33 @@ func tmk_While(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	return c.MadeOf(v, f0, f1)
 }
 
+func tmk_ArrayLit_e1(c *rt.TActCtx, f0 []any) any {
+	a := c.P.Ext.(*tslabs)
+	v := rt.Alloc(&a.tArrayLit)
+	v.Elems = tl0e(a, f0)
+	v.Span = sxirinput.Span{Start: c.Start, End: c.End}
+	return v
+}
+
+func tmk_Call_e2(c *rt.TActCtx, f0 any, f1 []any) any {
+	a := c.P.Ext.(*tslabs)
+	v := rt.Alloc(&a.tCall)
+	v.Fn = tv4(a, f0)
+	v.Args = tl0e(a, f1)
+	v.Span = sxirinput.Span{Start: c.Start, End: c.End}
+	return v
+}
+
+func tmk_Func_e2(c *rt.TActCtx, f0 any, f1 []any, f2 any) any {
+	a := c.P.Ext.(*tslabs)
+	v := rt.Alloc(&a.tFunc)
+	v.Name = tv1(a, f0)
+	v.Params = tl2e(a, f1)
+	v.Body = rt.TAs[*types.Block](f2)
+	v.Span = sxirinput.Span{Start: c.Start, End: c.End}
+	return v
+}
+
 func tl0(a *tslabs, v any) []types.Expr {
 	a.spend()
 	if v == nil {
@@ -302,8 +329,12 @@ func tl0(a *tslabs, v any) []types.Expr {
 	if n == nil {
 		return []types.Expr{}
 	}
-	out := rt.AllocSlice(&a.tl0Chunk, len(n.Kids))
-	for i, c := range n.Kids {
+	return tl0e(a, n.Kids)
+}
+
+func tl0e(a *tslabs, kids []any) []types.Expr {
+	out := rt.AllocSlice(&a.tl0Chunk, len(kids))
+	for i, c := range kids {
 		a.spend()
 		out[i] = tv4(a, c)
 	}
@@ -336,8 +367,12 @@ func tl2(a *tslabs, v any) []*types.Ident {
 	if n == nil {
 		return []*types.Ident{}
 	}
-	out := rt.AllocSlice(&a.tl2Chunk, len(n.Kids))
-	for i, c := range n.Kids {
+	return tl2e(a, n.Kids)
+}
+
+func tl2e(a *tslabs, kids []any) []*types.Ident {
+	out := rt.AllocSlice(&a.tl2Chunk, len(kids))
+	for i, c := range kids {
 		a.spend()
 		out[i] = tv1(a, c)
 	}
@@ -2573,10 +2608,10 @@ func init() {
 				if tf2 != nil {
 					return nil, tf2
 				}
+				c.P.UnitsSized(len(c.P.KidStack) - tm1)
 				tk3 := c.P.Kids(tm1)
-				tn4 := c.P.ActionHullLogical(c, false, tk3)
-				tv5 := tmk_ArrayLit(c, true, any(tn4))
-				return tv5, nil
+				tv4 := tmk_ArrayLit_e1(c, tk3)
+				return tv4, nil
 			}, Value: sh57},
 		},
 		Prefix: []*rt.TOperatorsRuleOp{{Id: 6, Kind: "prefix", Assoc: "", Level: 7, Line: &rt.TOperatorsRuleLine{Scope: []string{}, Span: true, M: e113, Action: func(c *rt.TActCtx) (any, any) {
@@ -2613,10 +2648,10 @@ func init() {
 				if tf2 != nil {
 					return nil, tf2
 				}
+				c.P.UnitsSized(len(c.P.KidStack) - tm1)
 				tk3 := c.P.Kids(tm1)
-				tn4 := c.P.ActionHullLogical(c, false, tk3)
-				tv5 := tmk_Call(c, true, (c.Lhs), any(tn4))
-				return tv5, nil
+				tv4 := tmk_Call_e2(c, (c.Lhs), tk3)
+				return tv4, nil
 			}, Value: sh57}},
 			{Id: 8, Kind: "postfix", Assoc: "", Level: 8, Line: &rt.TOperatorsRuleLine{Scope: []string{"i"}, M: e115, Action: func(c *rt.TActCtx) (any, any) {
 				tv1 := tmk_Index(c, true, (c.Lhs), c.Cap(0))
@@ -5902,10 +5937,10 @@ L10:
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
+			c.P.UnitsSized(len(c.P.KidStack) - tm1)
 			tk3 := c.P.Kids(tm1)
-			tn4 := c.P.ActionHullLogical(c, false, tk3)
-			tv5 := tmk_Func(c, true, k1, any(tn4), k12)
-			tr38 = tv5
+			tv4 := tmk_Func_e2(c, k1, tk3, k12)
+			tr38 = tv4
 		}
 		v = tr38
 	}

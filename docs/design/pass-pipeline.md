@@ -192,7 +192,7 @@ before the plan:
   counted when the table counts logical compute units.
 - The Action passes run on the function of each site, in the slot `action-passes` for every target and the slot
   `action-target-passes` for those of the target: `text-dispatch` for the targets that print predicates, and on the
-  typed table of a Go parser `field-compare` and the step `go-struct-call`. A Go target then runs `go-in-place`, which
+  typed table of a Go parser `field-compare`, the step `go-struct-call` and `go-list-fields`. A Go target then runs `go-in-place`, which
   adds the function that evaluates a rule's action in place, and every target ends with `action-finish`, which names
   the locals in order and drops the facts that only the passes read.
 - The join of the split sets the Action module of each table. The Flow and Exec operations that evaluate an action

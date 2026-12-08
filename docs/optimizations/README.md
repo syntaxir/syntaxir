@@ -50,6 +50,7 @@ A backend cell is `✓` where the mechanism acts on every parser of the backend,
 | [A300](mechanisms/A300-spanless-typed-values.md) | Spanless Typed Values | Typed Go output | — | — | — | — | — | ✓ | — | `spanless-values` |
 | [A310](mechanisms/A310-direct-capture-actions.md) | Direct Capture Actions | Rule actions that return one of their captures | ✓ | ✓ | ✓ | — | — | — | — | `sxir_reference_action_direct` (reference) |
 | [A320](mechanisms/A320-struct-literal-field-lowering.md) | Struct-Literal Field Lowering | Fields of struct literals in action programs | ✓ | ✓ | ✓ | — | — | — | — | `fused-fields` |
+| [A350](mechanisms/A350-direct-list-fields.md) | Direct List Fields | List fields of the final struct literals of typed Go actions | — | — | — | — | — | ✓ | — | `go-list-fields` |
 | [E060](mechanisms/E060-concat-input-fusion.md) | Concat Input Fusion | Eligible inputs of concat | Partial | Partial | Partial | Partial | Partial | Partial | Partial | `concat-fusion` |
 | [G010](mechanisms/G010-generated-helper-sharing.md) | Generated Helper Sharing | Generated parsers with exactly equal bodies | — | — | — | Partial | Partial | Partial | Partial | `method-sharing` |
 | [G020](mechanisms/G020-lazy-backend-preparation.md) | Lazy Backend Preparation | The engine's recognizer and VM setup on first use | Partial | Partial | Partial | — | — | — | — | none yet |
@@ -111,6 +112,7 @@ The settings are the same-source controls of the optimizations: the flags of `-o
 | `trivia-guards` | M010 | pass | adopted (speed, memory, size) | closure, recursive VM, iterative VM, Go Node, Go recognizer, typed Go, TypeScript | [169](logs/169-the-trivia-guards-setting.md) |
 | `concat-fusion` | E060 | action pass | adopted (speed, memory, size) | closure, recursive VM, iterative VM, Go Node, Go recognizer, typed Go, TypeScript | [159](logs/159-the-concat-fusion-setting.md) |
 | `field-compare` | M120 | action pass | adopted (speed, memory, size) | typed Go | [136](logs/136-measured-effect-of-the-generation-flags.md) |
+| `go-list-fields` | A350 | action pass | adopted (speed, memory, size) | typed Go | [189](logs/189-direct-list-fields.md) |
 | `text-dispatch` | G070 | action pass | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go, TypeScript | [136](logs/136-measured-effect-of-the-generation-flags.md) |
 | `class-runs` | M150 | flow pass | adopted (speed, memory, size) | typed Go | [136](logs/136-measured-effect-of-the-generation-flags.md) |
 | `class-tables` | M160 | flow pass | adopted (size) | typed Go | [136](logs/136-measured-effect-of-the-generation-flags.md) |

@@ -173,6 +173,9 @@ func (g *Generator) actionTarget(s *check.Scope, locals map[string]string) *Targ
 				return fmt.Sprintf("c.%s(%s, %q, %s)", rtActionSetField, a[0], c.Imm.(string), a[1])
 			}
 			if t, ok := c.Imm.(action.New); ok && strings.HasPrefix(c.Callee, action.OpActionNew) {
+				if t.Elems != 0 {
+					return g.typedGen.elemsNew(t, a)
+				}
 				// The typed library calls the constructor of the type (tmk_T, see typedLib).
 				return "tmk_" + t.Type + "(" + strings.Join(append([]string{"c", strconv.FormatBool(t.Final)}, a...), ", ") + ")"
 			}

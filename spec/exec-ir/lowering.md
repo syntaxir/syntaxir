@@ -76,6 +76,14 @@ generated parser of Go or TypeScript runs `text-dispatch`, and the typed table o
   any other operand is its value made an operand by `action.operand`, in the order written. A string field is then
   compared without making a value of it.
 
+After `go-struct-call` (below), the typed table of a Go parser runs `go-list-fields`. A field of a final struct (the
+result of its rule or line) whose value is the list value that `hull` makes of the elements above a mark, and that
+nothing else reads, is given to the constructor as those elements: the call is `action.new`*N*`e`*M*, *M* the
+hexadecimal mask of such fields (`action.New.Elems`), which takes each of them as the elements, and the `hull` is
+gone. In a parse that counts logical compute units, `units.since` on the mark charges the units of the hull for the
+elements just before `action.elemsAbove` takes them, so the units and the points where they are charged are those of
+the hull.
+
 A cast to a type that every value fits checks nothing.
 
 The function evaluates the action expression's operands in the order that the action expression evaluates them and calls one composition for
@@ -152,6 +160,7 @@ immediate operand of the type that the table names:
 | `action.fromObj` | none | Returns a struct, list value or tuple value as a value. |
 | `action.copyList` | none | Returns a new list value of the elements that `items` returned, as they are; a target that bounds the work charges for copying them. |
 | `action.new`*N* | the struct literal | Returns the struct that the constructor of its type makes of the values of its N declared fields. |
+| `action.new`*N*`e`*M* | the struct literal | `action.new`*N* for a final struct whose fields of the mask *M* are given as the elements of a list value that only the constructor reads: the target converts the elements to the field, or makes the list value of them as `hull` does but charging nothing. |
 | `action.fieldOperand` | the name of the member | Reads the field of a value as `member` does and returns it as an operand of `action.compare`, with the failure of the read; a string field stays a string. |
 | `action.operand` | none | Returns a value as an operand of `action.compare`. |
 | `action.compare` | the comparison operator | Applies the comparison to two operands as `binary` does, comparing two strings directly, and returns the value and the failure. |

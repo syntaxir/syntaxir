@@ -1,0 +1,96 @@
+package print
+
+import (
+	"fmt"
+	"maps"
+	"slices"
+	"strings"
+
+	"syntaxir.dev/sxir/internal/frontend/types"
+	"syntaxir.dev/sxir/internal/ir/code/action"
+)
+
+// elemsNew returns the call of the constructor of the final struct t whose fields of a bit of t.Elems are given
+// as the elements of a list (go-list-fields), with the arguments a. A field that is a list and keeps no range
+// converts the elements (elemsField), in the constructor tmk_T_eM of the mask M of such fields, which elemCtors
+// records for typedLib; any other field takes the list value of its elements, made as hull makes it but charging
+// nothing, since the lowering charged the units where the elements were made.
+func (t *TypedGen) elemsNew(n action.New, a []string) string {
+	fields := t.Info.Fields[n.Type]
+	var direct uint64
+	args := make([]string, len(a))
+	for i, x := range a {
+		args[i] = x
+		if n.Elems&(1<<i) == 0 {
+			continue
+		}
+		if t.elemsField(fields[i].Name, fields[i].T) {
+			direct |= 1 << i
+			continue
+		}
+		args[i] = "any(c.P.ActionHull(c, false, " + x + "))"
+	}
+	if direct == 0 {
+		return "tmk_" + n.Type + "(" + strings.Join(append([]string{"c", "true"}, args...), ", ") + ")"
+	}
+	if t.elemCtors[n.Type] == nil {
+		t.elemCtors[n.Type] = map[uint64]bool{}
+	}
+	if t.elemsDeclared && !t.elemCtors[n.Type][direct] {
+		panic("internal error: a typed table printed after the typed values calls tmk_" + n.Type + "_e" + fmt.Sprintf("%x", direct) + ", which they do not declare")
+	}
+	t.elemCtors[n.Type][direct] = true
+	return fmt.Sprintf("tmk_%s_e%x(%s)", n.Type, direct, strings.Join(append([]string{"c"}, args...), ", "))
+}
+
+// elemsField reports whether the field name of type x converts from the elements of a list: it is a list,
+// whose converter (tlistOrder) takes the elements, and the struct keeps no range of it.
+func (t *TypedGen) elemsField(name string, x types.Ty) bool {
+	_, ok := x.(types.ListTy)
+	return ok && t.rangeKind(name, x) == rangeNone
+}
+
+// elemsConv returns the Go expression that converts the elements kids to the list type x, with the chunks a: the
+// converter of x from elements, which typedLib writes beside the converter from a list value.
+func (t *TypedGen) elemsConv(x types.ListTy, kids, a string) string {
+	conv := t.dconv(x, "nil", a)
+	name := conv[:strings.IndexByte(conv, '(')]
+	t.elemLists[name] = true
+	return name + "e(" + a + ", " + kids + ")"
+}
+
+// elemCtorsDecls writes the constructors of the final structs whose fields of a mask are given as the elements of
+// lists (elemsNew): each converts those fields from the elements and the others as tmk_T does.
+func (t *TypedGen) elemCtorsDecls(b *strings.Builder) {
+	t.elemsDeclared = true
+	for _, name := range t.structs {
+		masks := t.elemCtors[name]
+		if len(masks) == 0 {
+			continue
+		}
+		fields := t.Info.Fields[name]
+		for _, mask := range slices.Sorted(maps.Keys(masks)) {
+			params := []string{"c *TActCtx"}
+			for i := range fields {
+				if mask&(1<<i) != 0 {
+					params = append(params, fmt.Sprintf("f%d []any", i))
+				} else {
+					params = append(params, fmt.Sprintf("f%d any", i))
+				}
+			}
+			fmt.Fprintf(b, "// tmk_%[1]s_e%[2]x makes the %[1]s that is the result of a rule, of whose fields of the mask %#[2]x it\n// is given the elements of the lists.\nfunc tmk_%[1]s_e%[2]x(%[3]s) any {\n\ta := c.P.Ext.(*tslabs)\n\tv := astNew(&a.t%[1]s)\n", name, mask, strings.Join(params, ", "))
+			for i, f := range fields {
+				conv := t.dconv(f.T, fmt.Sprintf("f%d", i), "a")
+				if mask&(1<<i) != 0 {
+					conv = t.elemsConv(f.T.(types.ListTy), fmt.Sprintf("f%d", i), "a")
+				}
+				fmt.Fprintf(b, "\tv.%s = %s\n", t.fieldGo(f.Name), conv)
+			}
+			b.WriteString(t.rangeStatements(name))
+			if !t.spanless() {
+				b.WriteString("\tv.Span = Span{Start: c.Start, End: c.End}\n")
+			}
+			b.WriteString("\treturn v\n}\n\n")
+		}
+	}
+}

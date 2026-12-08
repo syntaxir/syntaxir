@@ -22,21 +22,24 @@ pipeline program -> []output {
           }
           each action-tables {
             with action-config {
-              actionlower![concat-fusion]
-              func funcs@action {
-                slot action-passes {
-                  text-dispatch
+              with logical-config {
+                actionlower![concat-fusion]
+                func funcs@action {
+                  slot action-passes {
+                    text-dispatch
+                  }
                 }
-              }
-              func funcs@action {
-                slot action-target-passes {
-                  field-compare
-                  go-struct-call!
+                func funcs@action {
+                  slot action-target-passes {
+                    field-compare
+                    go-struct-call!
+                    go-list-fields
+                  }
                 }
-              }
-              go-in-place!
-              func funcs@action {
-                action-finish!
+                go-in-place!
+                func funcs@action {
+                  action-finish!
+                }
               }
             }
           }

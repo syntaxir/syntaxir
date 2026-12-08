@@ -536,7 +536,10 @@ type Generator struct {
 	hooks        Hooks                             // the zero value changes nothing
 	tables       *execdata.Tables                  // the tables being printed, at the Exec stage
 	// chunksInLib is set when the typed values take their storage from the library (Chunk).
-	chunksInLib    bool
+	chunksInLib bool
+	// typedGen writes the typed values while the typed tables are printed: the constructors that take the
+	// elements of list fields (go-list-fields) are those that their actions call.
+	typedGen       *TypedGen
 	ruleTypesDone  bool // the types of the rule table entries are written
 	FlatRules      int
 	FramedRules    int

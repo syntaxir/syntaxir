@@ -93,7 +93,7 @@ func codeOps() map[string]*code.Op {
 		Ops: slices.Clone(base.Ops)}
 	action.DeclareLeaves(m)
 	ops := map[string]*code.Op{}
-	for _, o := range slices.Concat(m.Ops, flow.Ops(), []*code.Op{action.NewOp(1)}) {
+	for _, o := range slices.Concat(m.Ops, flow.Ops(), []*code.Op{action.NewOp(1, 0)}) {
 		ops[o.Name] = o
 	}
 	return ops

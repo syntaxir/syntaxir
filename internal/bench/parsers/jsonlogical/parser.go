@@ -95,6 +95,22 @@ func tmk_Object(c *rt.TActCtx, final bool, f0 any) any {
 	return c.MadeOf(v, f0)
 }
 
+func tmk_Array_e1(c *rt.TActCtx, f0 []any) any {
+	a := c.P.Ext.(*tslabs)
+	v := rt.Alloc(&a.tArray)
+	v.Elements = tl0e(a, f0)
+	v.Span = sxirinput.Span{Start: c.Start, End: c.End}
+	return v
+}
+
+func tmk_Object_e1(c *rt.TActCtx, f0 []any) any {
+	a := c.P.Ext.(*tslabs)
+	v := rt.Alloc(&a.tObject)
+	v.Members = tl1e(a, f0)
+	v.Span = sxirinput.Span{Start: c.Start, End: c.End}
+	return v
+}
+
 func tl0(a *tslabs, v any) []types.Value {
 	a.spend()
 	if v == nil {
@@ -104,8 +120,12 @@ func tl0(a *tslabs, v any) []types.Value {
 	if n == nil {
 		return []types.Value{}
 	}
-	out := rt.AllocSlice(&a.tl0Chunk, len(n.Kids))
-	for i, c := range n.Kids {
+	return tl0e(a, n.Kids)
+}
+
+func tl0e(a *tslabs, kids []any) []types.Value {
+	out := rt.AllocSlice(&a.tl0Chunk, len(kids))
+	for i, c := range kids {
 		a.spend()
 		out[i] = tv0(a, c)
 	}
@@ -121,8 +141,12 @@ func tl1(a *tslabs, v any) []*types.Member {
 	if n == nil {
 		return []*types.Member{}
 	}
-	out := rt.AllocSlice(&a.tl1Chunk, len(n.Kids))
-	for i, c := range n.Kids {
+	return tl1e(a, n.Kids)
+}
+
+func tl1e(a *tslabs, kids []any) []*types.Member {
+	out := rt.AllocSlice(&a.tl1Chunk, len(kids))
+	for i, c := range kids {
 		a.spend()
 		out[i] = rt.TAs[*types.Member](c)
 	}
@@ -1526,10 +1550,10 @@ L6:
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
+			c.P.UnitsSized(len(c.P.KidStack) - tm1)
 			tk3 := c.P.Kids(tm1)
-			tn4 := c.P.ActionHullLogical(c, false, tk3)
-			tv5 := tmk_Object(c, true, any(tn4))
-			tr8 = tv5
+			tv4 := tmk_Object_e1(c, tk3)
+			tr8 = tv4
 		}
 		v = tr8
 	}
@@ -1750,10 +1774,10 @@ L6:
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
+			c.P.UnitsSized(len(c.P.KidStack) - tm1)
 			tk3 := c.P.Kids(tm1)
-			tn4 := c.P.ActionHullLogical(c, false, tk3)
-			tv5 := tmk_Array(c, true, any(tn4))
-			tr11 = tv5
+			tv4 := tmk_Array_e1(c, tk3)
+			tr11 = tv4
 		}
 		v = tr11
 	}

@@ -85,6 +85,14 @@ func tmk_Record(c *rt.TActCtx, final bool, f0 any) any {
 	return c.MadeOf(v, f0)
 }
 
+func tmk_Record_e1(c *rt.TActCtx, f0 []any) any {
+	a := c.P.Ext.(*tslabs)
+	v := rt.Alloc(&a.tRecord)
+	v.Fields = tl1e(a, f0)
+	v.Span = sxirinput.Span{Start: c.Start, End: c.End}
+	return v
+}
+
 func tl0(a *tslabs, v any) []*types.Record {
 	a.spend()
 	if v == nil {
@@ -111,8 +119,12 @@ func tl1(a *tslabs, v any) []*types.Field {
 	if n == nil {
 		return []*types.Field{}
 	}
-	out := rt.AllocSlice(&a.tl1Chunk, len(n.Kids))
-	for i, c := range n.Kids {
+	return tl1e(a, n.Kids)
+}
+
+func tl1e(a *tslabs, kids []any) []*types.Field {
+	out := rt.AllocSlice(&a.tl1Chunk, len(kids))
+	for i, c := range kids {
 		a.spend()
 		out[i] = tv0(a, c)
 	}
@@ -1286,10 +1298,10 @@ L2:
 			if tf3 != nil {
 				c.ActionRaise(tf3)
 			}
+			c.P.UnitsSized(len(c.P.KidStack) - tm1)
 			tk4 := c.P.Kids(tm1)
-			tn5 := c.P.ActionHullLogical(c, false, tk4)
-			tv6 := tmk_Record(c, true, any(tn5))
-			tr3 = tv6
+			tv5 := tmk_Record_e1(c, tk4)
+			tr3 = tv5
 		}
 		v = tr3
 	}

@@ -51,11 +51,20 @@ var actionConfig = pipe.RegisterDerive(plandata.TableCoreIR, &pipe.Derive[*pland
 	Of: func(t *plandata.TableIR) bool { return !t.Opts.Node },
 })
 
+// logicalConfig derives whether the parses of a table count logical compute units, which the Go pass
+// go-list-fields reads to charge the units of the hulls it removes.
+var logicalConfig = pipe.RegisterDerive(plandata.TableCoreIR, &pipe.Derive[*plandata.TableIR, bool]{
+	Name: "logical-config", Key: gopass.LogicalFeature,
+	Of: func(t *plandata.TableIR) bool { return t.Opts.Logical },
+})
+
 // actionTarget is what a target runs in the Action segment: its Action passes, those of the target
 // on each function of a site, and its Action steps on the module.
 type actionTarget struct {
 	passes, target []*pipe.Pass[code.At[code.Action], code.At[code.Action]]
 	steps          []*pipe.Pass[code.At[code.Action], code.At[code.Action]]
+	// logical is set when its passes read whether the table counts logical compute units (logicalConfig).
+	logical bool
 }
 
 // The Action segments of the targets. Go and TypeScript print the text dispatch of predicates; Go
@@ -63,9 +72,10 @@ type actionTarget struct {
 // place. The bytecode VM and the closures run the functions as the lowering made them.
 var (
 	goActions = actionTarget{
-		passes: []*pipe.Pass[code.At[code.Action], code.At[code.Action]]{actionpass.TextDispatch},
-		target: []*pipe.Pass[code.At[code.Action], code.At[code.Action]]{gopass.FieldCompare, gopass.StructCall},
-		steps:  []*pipe.Pass[code.At[code.Action], code.At[code.Action]]{gopass.InPlace},
+		passes:  []*pipe.Pass[code.At[code.Action], code.At[code.Action]]{actionpass.TextDispatch},
+		target:  []*pipe.Pass[code.At[code.Action], code.At[code.Action]]{gopass.FieldCompare, gopass.StructCall, gopass.ListFields},
+		steps:   []*pipe.Pass[code.At[code.Action], code.At[code.Action]]{gopass.InPlace},
+		logical: true,
 	}
 	tsActions = actionTarget{passes: []*pipe.Pass[code.At[code.Action], code.At[code.Action]]{actionpass.TextDispatch}}
 	vmActions = actionTarget{}
@@ -77,7 +87,11 @@ func actionSegment(t actionTarget) pipe.Pipeline[*plandata.TableIR, code.At[code
 		pipe.PerFunc(code.ActionFuncs, pipe.Slot(ActionSlot, pipe.Seq(code.ActionStage, t.passes...))),
 		pipe.PerFunc(code.ActionFuncs, pipe.Slot(ActionTargetSlot, pipe.Seq(code.ActionStage, t.target...))),
 		pipe.Then(pipe.Seq(code.ActionStage, t.steps...), pipe.PerFunc(code.ActionFuncs, pipe.Seq(code.ActionStage, actionpass.Finishing))))
-	return pipe.WithDerived(actionConfig, pipe.Then(pipe.Of(actionlower.Lowering), module))
+	segment := pipe.Then(pipe.Of(actionlower.Lowering), module)
+	if t.logical {
+		segment = pipe.WithDerived(logicalConfig, segment)
+	}
+	return pipe.WithDerived(actionConfig, segment)
 }
 
 // actions returns the Action segment of the target t on the input of the planning.

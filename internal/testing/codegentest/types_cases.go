@@ -61,6 +61,7 @@ rule n = "(" n ")" / "x"`, Inputs: []string{strings.Repeat("(", limits.DefaultMa
 	cases = append(cases, AbsentValuesCase)
 	cases = append(cases, RuleOptionCases...)
 	cases = append(cases, JoinConversionCases...)
+	cases = append(cases, ListFieldsCases...)
 	cases = append(cases, Case{Name: "typed", Src: TypedGrammar, Inputs: []string{"f(1,x)!?;[3];zz", "f(1,(;g();", "f(a);"}})
 	// The grammars written for direct rules also get mutated inputs, which reach other partial
 	// matches and failures than the written ones.

@@ -76,6 +76,7 @@ var optimizationTests = map[string]string{
 	"terminals":              "TestTerminalProgramDisabledParity",
 	"text-dispatch":          "TestLiteralTextPredicateDispatchDisabledParity",
 	"field-compare":          "TestGeneratedTextFieldComparisons",
+	"go-list-fields":         "TestTypedListFields",
 	"dispatch":               "",
 	"guards":                 "",
 	"guarded-classes":        "TestGuardedClassDisabledParity",
@@ -261,7 +262,7 @@ func TestOutputChangingFlagChecks(t *testing.T) {
 func TestRegistryOfTheGenerators(t *testing.T) {
 	want := []string{
 		"direct-left-calls", "empty-scopes", "operator-terminals", "plain-calls", "dispatch", "guards", "outline", "scans", "trivia-guards",
-		"concat-fusion", "field-compare", "text-dispatch",
+		"concat-fusion", "field-compare", "go-list-fields", "text-dispatch",
 		"class-runs", "class-tables", "guarded-classes", "inline-literals", "terminals",
 		"ts-merged-records", "ts-tested-inits",
 		"class-forms", "fused-fields", "ordinary-modules", "typed-direct-rules",

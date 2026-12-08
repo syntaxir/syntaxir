@@ -214,7 +214,7 @@ func CheckOptimizable(names ...string) error {
 func PrintNames() []string {
 	out := []string{Elaborate}
 	out = append(out, corepass.Names()...)
-	out = append(out, actionlower.PassLower, actionpass.PassTextDispatch, gopass.PassFieldCompare, gopass.PassStructCall, gopass.PassInPlace, actionpass.PassFinish)
+	out = append(out, actionlower.PassLower, actionpass.PassTextDispatch, gopass.PassFieldCompare, gopass.PassStructCall, gopass.PassListFields, gopass.PassInPlace, actionpass.PassFinish)
 	out = append(out, flowplan.PassDispatch, flowplan.PassOutline, flowplan.PlanName, flowlower.Name)
 	out = append(out, flowpass.Names()...)
 	out = append(out, flowpass.FinishName, execlower.Name, execlower.TriviaSkipsName)

@@ -301,7 +301,7 @@ func structCallAt(m *code.Module, stmts []code.Stmt, j int, nm *action.Namer, li
 	}
 	name := action.OpActionNew + strconv.Itoa(len(lit.Declared))
 	if m.Op(name) == nil {
-		m.AddOp(action.NewOp(len(lit.Declared)))
+		m.AddOp(action.NewOp(len(lit.Declared), 0))
 	}
 	made := action.LocalName("tv", nm.Next())
 	var out []code.Stmt
