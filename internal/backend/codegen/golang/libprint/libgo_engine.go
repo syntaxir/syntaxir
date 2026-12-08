@@ -601,13 +601,11 @@ func engineTarget() *print.Target {
 			return a[0] + ".From"
 		case "memo.pinned":
 			return a[0] + ".Positional"
-		case "memo.shifted":
-			return a[0] + ".shifted"
 		case "memo.applied":
 			return "int(" + a[0] + ".Vgen)"
 		case "memo.advance":
-			return fmt.Sprintf("%[1]s.Pos += %[4]s\n%[1]s.End += %[4]s\n%[1]s.From, %[1]s.Examined = %[2]s, %[3]s\n%[1]s.Far += %[4]s\n%[1]s.shift += int32(%[7]s)\n%[1]s.shifted = %[5]s\n%[1]s.Vgen = uint32(%[6]s)",
-				a[0], a[1], a[2], a[3], a[4], a[5], a[6])
+			return fmt.Sprintf("%[1]s.Pos += %[4]s\n%[1]s.End += %[4]s\n%[1]s.From, %[1]s.Examined = %[2]s, %[3]s\n%[1]s.Far += %[4]s\n%[1]s.shift += int32(%[6]s)\n%[1]s.Vgen = uint32(%[5]s)",
+				a[0], a[1], a[2], a[3], a[4], a[5])
 		case "edit.count":
 			return "len(" + a[0] + ")"
 		case "edit.start":
@@ -736,7 +734,7 @@ func engineTarget() *print.Target {
 			if len(dst) != 0 && dst[0] != "_" {
 				panic("core: the engine moves every value; doc.move has no result to read")
 			}
-			return fmt.Sprintf("if %s.shifted {\np.moveResult(%[1]s)\n}", a[0]), true
+			return fmt.Sprintf("if %s.shift != 0 {\np.shiftResult(%[1]s)\n}", a[0]), true
 		case "ctx.pop":
 			return fmt.Sprintf("%s%sstoreMemo\nif %s.ctx {\n%[1]s = p.ctxPop(&%[3]s)\n}", dst[0], op, a[0]), true
 		case "memo.store":
@@ -749,7 +747,7 @@ func engineTarget() *print.Target {
 %s, p.grown = p.grown, nil
 } else {
 %[2]s = p.entry(c.ctx)
-*%[2]s = MemoEntry{Node: %s, Ok: %s, End: %s, silent: %s, Gen: p.Gen, Vgen: p.Gen, Errs: %s}
+*%[2]s = MemoEntry{Node: %s, Ok: %s, End: %s, silent: %s, Vgen: p.Gen, Errs: %s}
 }
 %[2]s = p.MemoPut(%[8]s, %[2]s)`, decl, e, a[7], a[4], a[5], a[6], a[8], key(a, a[9])), true
 		case "exp.copy":
@@ -775,7 +773,7 @@ if r.Leader {
 e = p.leaderEntry()
 } else {
 e = new(MemoEntry)
-*e = MemoEntry{Node: %s, Ok: %s, End: %s, Examined: p.Hw, From: p.lw, silent: %s, Gen: p.Gen, Vgen: p.Gen, Positional: r.Positional, Errs: %s}
+*e = MemoEntry{Node: %s, Ok: %s, End: %s, Examined: p.Hw, From: p.lw, silent: %s, Vgen: p.Gen, Positional: r.Positional, Errs: %s}
 }
 e.Far, e.Expected = %s, %s
 p.ctxKeep(&%s, %s, %s, %s, %s, e)`, a[8], a[5], a[6], a[7], a[9], a[10], a[11], a[0], a[1], a[2], a[3], a[4]), true

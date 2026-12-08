@@ -812,8 +812,8 @@ func (p *Parser) elemsEqual(a *valueimpl.Data[valueimpl.Node], da int32, b *valu
 // flags, elements, whether flat or chunked, and fields; a box node equals only itself. Two values
 // that denote the same reference, the same stored node at the same distance, are one value, and the
 // comparison does not look inside. A shift object is not a pair: the comparison counts the pair of
-// the nodes it denotes. A node's generation (Data.Mark) is no part of its value, nor is Fresh, which
-// says who may modify a node.
+// the nodes it denotes. Fresh, which says who may modify a node, is
+// no part of its value.
 func (p *Parser) nodesEqual(a, b *valueimpl.Node, budget *int) bool {
 	return p.nodesEqualAt(a, 0, b, 0, budget)
 }

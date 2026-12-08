@@ -60,10 +60,6 @@ type Data[N any] struct {
 	// (SetChunked). It is the one test of the form of the elements, so that the element methods
 	// read neither the shape nor the dynamic type of Box; it fills padding, so the node keeps its size.
 	chunked bool
-	// Mark belongs to the Document that holds the node, which alone writes it. The engine's
-	// Document stores the number of edits that the positions account for, and a generated
-	// parser's Document the number of the last move after an edit that visited the node.
-	Mark uint32
 	// Box is the value of an action that is not a node (a box node). A list or list value node does
 	// not hold one: there the field holds the tree of a chunked list (chunked), which only the element
 	// methods read.

@@ -18,9 +18,9 @@ import (
 // expectations it recorded. When the repetition runs again after one edit, at the same position
 // or the one the edit moved it to, it reuses the elements that examined only input before the edit
 // as they are, and parses from there; once an element ends where an old element after the edit
-// began (moved by the edit), it reuses the rest of the old run too, moving the nodes of their
-// values (moveValue). The result,
-// the expectations and the examined range are those of running every element.
+// began (moved by the edit), it reuses the rest of the old run too, placing each of their values
+// under the shift of the edit (shiftValue). The result, the expectations and the examined range are
+// those of running every element.
 //
 // An element's result must depend only on the input it examined, as for a memo result: repetitions
 // whose elements have predicates or call rules that read variables are not resumed, nor is a run
@@ -125,12 +125,13 @@ func (p *Parser) runTakeLast(r *RunState, at, gen int) bool {
 	return true
 }
 
-// runTake is run.take: it moves the old element i of r by shift, and its value, made in the generation
-// gen, by valueShift, which is shift since the engine's offsets are its positions.
+// runTake is run.take: it places the old element i of r, which the edits since the generation gen
+// moved by shift, at its position, its value under valueShift, which is shift since the engine's
+// offsets are its positions.
 func (p *Parser) runTake(r *RunState, i, shift, valueShift, gen int) *valueimpl.Node {
 	el := &r.Old[i]
 	if valueShift != 0 {
-		el.V = p.moveValue(el.V, valueShift, uint32(gen))
+		el.V = p.shiftValue(el.V, valueShift)
 	}
 	if shift != 0 {
 		el.Start += shift

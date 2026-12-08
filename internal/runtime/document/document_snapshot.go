@@ -39,12 +39,10 @@ type snapshotGraph struct {
 
 type snapshotPosition struct {
 	start, end int32
-	gen        uint32
 }
 
 type snapshotPositionDelta struct {
 	start, end int32
-	gen        uint32
 }
 
 func relativeSnapshotPosition(r *snapshotRecord, pos snapshotPosition) (snapshotPositionDelta, bool) {
@@ -52,7 +50,7 @@ func relativeSnapshotPosition(r *snapshotRecord, pos snapshotPosition) (snapshot
 	if start < -(1<<31) || start > (1<<31)-1 || end < -(1<<31) || end > (1<<31)-1 {
 		return snapshotPositionDelta{}, false
 	}
-	return snapshotPositionDelta{int32(start), int32(end), pos.gen}, true
+	return snapshotPositionDelta{int32(start), int32(end)}, true
 }
 
 func (g *snapshotGraph) count() int {
@@ -76,7 +74,6 @@ type snapshotRecord struct {
 	children                      []int
 	fields                        valueimpl.Fields
 	fresh, terminal, childChunked bool
-	gen                           uint32
 }
 
 const snapshotChildChunkSize = 256
@@ -283,7 +280,7 @@ func (s *Snapshot) Materialize() sxirvalue.Node {
 	for i := range nodes {
 		r := s.graph.at(i)
 		pos := s.graph.position(i, r)
-		nodes[i] = value.Ptr(value.Data{Kind: r.kind, Start: pos.start, End: pos.end, Text: r.text, Fresh: r.fresh, Terminal: r.terminal, Mark: pos.gen})
+		nodes[i] = value.Ptr(value.Data{Kind: r.kind, Start: pos.start, End: pos.end, Text: r.text, Fresh: r.fresh, Terminal: r.terminal})
 	}
 	node := func(id int) *valueimpl.Node {
 		if id == 0 {
@@ -524,7 +521,7 @@ func freezeSnapshotGraph(p *state.Parser, root *valueimpl.Node) (snapshotGraph, 
 			return id, false
 		}
 		p.Spend()
-		r := snapshotRecord{kind: value.D(n).Kind, start: value.D(n).Start + d, end: value.D(n).End + d, text: value.D(n).Text, fresh: value.D(n).Fresh, terminal: value.D(n).Terminal, gen: value.D(n).Mark}
+		r := snapshotRecord{kind: value.D(n).Kind, start: value.D(n).Start + d, end: value.D(n).End + d, text: value.D(n).Text, fresh: value.D(n).Fresh, terminal: value.D(n).Terminal}
 		// A restored list is flat, with the same elements in the same order as a chunked one.
 		if elems, flat := value.D(n).Flat(); !flat || elems != nil {
 			r.children = make([]int, value.D(n).Len())
@@ -746,7 +743,7 @@ func shareSnapshotGraph(p *state.Parser, previous *snapshotGraph, next snapshotG
 		if matches[i/64]&(1<<uint(i%64)) != 0 {
 			ref := previous.at(i)
 			shared.refs[i] = ref
-			if snapshotPositionOverlayEnabled && (ref.start != next.nodes[i].start || ref.end != next.nodes[i].end || ref.gen != next.nodes[i].gen) {
+			if snapshotPositionOverlayEnabled && (ref.start != next.nodes[i].start || ref.end != next.nodes[i].end) {
 				needsPositions = true
 			}
 			if ref.childChunked {
@@ -844,7 +841,7 @@ func sameSnapshotRecord(p *state.Parser, ag *snapshotGraph, a *snapshotRecord, b
 	}
 	if a.kind != b.kind || a.start != b.start || a.end != b.end ||
 		a.fresh != b.fresh || a.terminal != b.terminal ||
-		a.gen != b.gen || ag.hasChildren(a) != bg.hasChildren(b) ||
+		ag.hasChildren(a) != bg.hasChildren(b) ||
 		(a.fields == nil) != (b.fields == nil) || ag.childCount(a) != bg.childCount(b) ||
 		len(a.fields) != len(b.fields) || len(a.text) != len(b.text) {
 		return false
@@ -870,7 +867,7 @@ func sameSnapshotRecord(p *state.Parser, ag *snapshotGraph, a *snapshotRecord, b
 func sameFlatSnapshotRecord(p *state.Parser, a, b *snapshotRecord) bool {
 	if a.kind != b.kind || a.start != b.start || a.end != b.end ||
 		a.fresh != b.fresh || a.terminal != b.terminal ||
-		a.gen != b.gen || (a.children == nil) != (b.children == nil) ||
+		(a.children == nil) != (b.children == nil) ||
 		(a.fields == nil) != (b.fields == nil) || len(a.children) != len(b.children) ||
 		len(a.fields) != len(b.fields) || len(a.text) != len(b.text) {
 		return false

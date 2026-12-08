@@ -357,7 +357,7 @@ func (m *rtMachine) posOf(e *memoEntry) int {
 // byteEdit is the edit of the operation memo.splice: the input [start, end) replaced with input delta
 // units longer, in a parse whose offsets are its positions.
 func byteEdit(start, end, delta int) documentEdit {
-	return newDocumentEdit(start, end, delta, delta, end)
+	return newDocumentEdit(start, end, delta, delta)
 }
 
 func confEdit(p *Parser, ed documentEdit) {

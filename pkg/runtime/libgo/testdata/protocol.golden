@@ -55,10 +55,11 @@ func AsTval(any) TVal
 func BaseNode(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 func D(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) *Data
 func DocumentParseConverted[T any](*documentState, parseOptions, func(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, *BudgetControl, error) T) (T, error)
-func ElemNode(*Data, int) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
+func ElemNode(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, int) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 func IterateNodes(*grammar, []syntaxir.dev/sxir/pkg/runtime.ParseOption, func(func(syntaxir.dev/sxir/pkg/runtime/value.Node) error) error) (*syntaxir.dev/sxir/pkg/runtime.StreamIterator, error)
 func IterateStream[T any](*grammar, []syntaxir.dev/sxir/pkg/runtime.ParseOption, func(func(T) error) error) (*StreamPull[T], error)
 func KindOf(string, string) *syntaxir.dev/sxir/pkg/runtime/value/impl.Kind
+func KindOfNode(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) *syntaxir.dev/sxir/pkg/runtime/value/impl.Kind
 func MakeDocument(*Rule, string, []syntaxir.dev/sxir/pkg/runtime.ParseOption) (*Document, error)
 func NewGrammar(int) *grammar
 func NewNode(syntaxir.dev/sxir/pkg/runtime/value.NodeKind, int, int, string, []*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, string, syntaxir.dev/sxir/pkg/runtime/value/impl.Fields, any) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
@@ -67,10 +68,11 @@ func NewRules[S interface{~struct{Name string; Value *Shaper; Flags uint16; Seen
 func NewTError(int, int, string) *TError
 func NewTMissing(int, string, string) *TMissing
 func NewTRules([]*Rule) []*TRule
+func NodeElems(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) iter.Seq2[int, *syntaxir.dev/sxir/pkg/runtime/value/impl.Node]
 func RawField(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, string) any
 func ReaderAtInput(io.ReaderAt, int64) ReaderSource
 func ReaderInput(io.Reader) ReaderSource
-func RefNode(syntaxir.dev/sxir/pkg/runtime/value/impl.Ref[syntaxir.dev/sxir/pkg/runtime/value/impl.Node]) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
+func RefOf(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) NodeRef
 func RenamedExpected(*Parser, []ExpID, ExpID) []ExpID
 func ResolveOptions(*grammar, []syntaxir.dev/sxir/pkg/runtime.ParseOption) (parseOptions, error)
 func RunParse(*Rule, string, []syntaxir.dev/sxir/pkg/runtime.ParseOption) (syntaxir.dev/sxir/pkg/runtime/value.Node, error)
@@ -517,6 +519,7 @@ type ExpMark struct{}
 type FieldType struct{Kind byte; Name string; Elem *FieldType; Alts []*FieldType; Text string}
 type FrameMark struct{}
 type Mark struct{Pos int; Trail int}
+type NodeRef = syntaxir.dev/sxir/pkg/runtime/value/impl.Ref[syntaxir.dev/sxir/pkg/runtime/value/impl.Node]
 type OperatorsRule struct{Skip matcher; Operands []*OperatorsRuleLine; Prefix []*OperatorsRuleOp; Led []*OperatorsRuleOp}
 type OperatorsRuleLine struct{Scope []string; FreshFrame bool; Span bool; OpUnused bool; M matcher; Action func(*ActCtx) (any, any); Value Shaper}
 type OperatorsRuleOp struct{Id int; Kind string; Assoc string; Level int; Line *OperatorsRuleLine}
@@ -569,7 +572,7 @@ type singleMode uint8
 type streamInput struct{Emit func(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, *BudgetControl) error}
 type structFields struct{}
 type syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked[N any] struct{}
-type syntaxir.dev/sxir/pkg/runtime/value/impl.Data[N any] struct{Kind *syntaxir.dev/sxir/pkg/runtime/value/impl.Kind; Start int32; End int32; Text string; Fields syntaxir.dev/sxir/pkg/runtime/value/impl.Fields; Fresh bool; Terminal bool; Labeled bool; Mark uint32; Box any}
+type syntaxir.dev/sxir/pkg/runtime/value/impl.Data[N any] struct{Kind *syntaxir.dev/sxir/pkg/runtime/value/impl.Kind; Start int32; End int32; Text string; Fields syntaxir.dev/sxir/pkg/runtime/value/impl.Fields; Fresh bool; Terminal bool; Labeled bool; Box any}
 type syntaxir.dev/sxir/pkg/runtime/value/impl.ElemCursor[N any] struct{}
 type syntaxir.dev/sxir/pkg/runtime/value/impl.Fields []syntaxir.dev/sxir/pkg/runtime/value/impl.NodeField
 type syntaxir.dev/sxir/pkg/runtime/value/impl.Kind struct{Type string; Rule string; Reserved int; Base int}

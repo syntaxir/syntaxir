@@ -1158,13 +1158,6 @@ type Parser struct {
 	// docLow is the start of the input that the active rule call examined, [docLow, docExamined). The
 	// fields that only Documents use come last, away from those of every parse.
 	docLow int
-	// moved maps the empty nodes that the move of a value copied to their copies, and shifts the
-	// generations of the nodes it visited to how far they move (documentMove); moveBase and baseShift
-	// are the generation and the shift of the value being moved.
-	moved     map[*valueimpl.Node]*valueimpl.Node
-	shifts    map[uint32]int
-	moveBase  uint32
-	baseShift int
 	// runs and lastRuns are the repetition runs recorded in this Document parse and the previous one
 	// (document_runs.go); runs is nil outside a Document parse, where no repetition resumes. freeRuns
 	// are the finished runs kept for the next runs that start.
@@ -1454,12 +1447,6 @@ type memoEntry struct {
 	// made valid at its position (documentMove).
 	vgen  uint32
 	shift int32
-	// ngen is the number of edits that the positions of the nodes of the value accounted for when the
-	// entry was stored or last moved them (documentMove); shifted reports that some edit since shifted
-	// the entry (the shifts may cancel out, and nodes may have been moved through another value that
-	// shares them, so shift alone does not tell whether to move the value).
-	ngen    uint32
-	shifted bool
 }
 
 // get returns the entry for the rule, position, level and variable values.
@@ -1728,8 +1715,6 @@ func (p *Parser) blankNode() *valueimpl.Node { return p.buildNode(Data{}) }
 // buildNode is NewNode for a node that the parse builds, which charges nothing: the values that the
 // parse builds are not an item of the cost (spec/runtime/parsing.md#cost).
 func (p *Parser) buildNode(v Data) *valueimpl.Node {
-	// A node holds the positions of the text of the generation that built it (documentMove).
-	v.Mark = p.gen
 	if len(p.nodeSlab) == 0 {
 		p.nodeSlab = make([]valueimpl.Node, nodeChunk)
 		p.memUsed += nodeChunk * nodeBytes
@@ -1758,7 +1743,6 @@ func (p *Parser) NewNodeElems(v Data, elems []*valueimpl.Node) *valueimpl.Node {
 
 // NewNodeOrdinary is NewNode in an ordinary parse.
 func (p *Parser) NewNodeOrdinary(v Data) *valueimpl.Node {
-	v.Mark = p.gen
 	if len(p.nodeSlab) == 0 {
 		p.nodeSlab = make([]valueimpl.Node, nodeChunk)
 		p.memUsed += nodeChunk * nodeBytes
@@ -1791,7 +1775,7 @@ func (p *Parser) NewTerminalOrdinary(start, end int32, text string) *valueimpl.N
 	}
 	n := &p.nodeSlab[0]
 	p.nodeSlab = p.nodeSlab[1:]
-	*D(n) = Data{Kind: valueimpl.MatchKind, Start: start, End: end, Text: text, Terminal: true, Fresh: true, Mark: p.gen}
+	*D(n) = Data{Kind: valueimpl.MatchKind, Start: start, End: end, Text: text, Terminal: true, Fresh: true}
 	return n
 }
 
@@ -1810,7 +1794,7 @@ func (p *Parser) NewBranch(kind *valueimpl.Kind, start, end int32, children []*v
 	n := &p.nodeSlab[0]
 	p.nodeSlab = p.nodeSlab[1:]
 	d := D(n)
-	*d = Data{Kind: kind, Start: start, End: end, Fresh: true, Mark: p.gen}
+	*d = Data{Kind: kind, Start: start, End: end, Fresh: true}
 	d.InitElems(children)
 	return n
 }
@@ -1827,7 +1811,7 @@ func (p *Parser) NewBranchOrdinary(kind *valueimpl.Kind, start, end int32, child
 	n := &p.nodeSlab[0]
 	p.nodeSlab = p.nodeSlab[1:]
 	d := D(n)
-	*d = Data{Kind: kind, Start: start, End: end, Fresh: true, Mark: p.gen}
+	*d = Data{Kind: kind, Start: start, End: end, Fresh: true}
 	d.InitElems(children)
 	return n
 }

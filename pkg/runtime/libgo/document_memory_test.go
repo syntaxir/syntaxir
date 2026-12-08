@@ -50,8 +50,8 @@ func TestDocumentMemoryLimitCountsEditLog(t *testing.T) {
 		d.edits = make([]documentEdit, 0, room)
 		return d
 	}
-	// An edit holds five int32 fields.
-	const editBytes = 5 * 4
+	// An edit holds four int32 fields.
+	const editBytes = 4 * 4
 	if d := parsed(100); d.historyBytes() != runBytes(d.runs)+100*editBytes {
 		t.Fatalf("history of a log with room for 100 edits: %d bytes, want %d and the runs' %d", d.historyBytes(), 100*editBytes, runBytes(d.runs))
 	}
@@ -150,8 +150,8 @@ func TestTypedDocumentMemoryLimitCountsEditLog(t *testing.T) {
 		d.State.edits = make([]documentEdit, 0, room)
 		return d
 	}
-	// An edit holds five int32 fields.
-	const editBytes = 5 * 4
+	// An edit holds four int32 fields.
+	const editBytes = 4 * 4
 
 	// The count of a typed parse that reuses the memo grows by the bytes of the log, once.
 	reuse := func(room int) uint64 {
@@ -241,7 +241,7 @@ func TestDocumentMemoryLimitCountsBothMemos(t *testing.T) {
 			c := d.State.typedMemo.(*typedDocumentState)
 			c.slots = append(c.slots, make([]*tmemoEntry, 1000)...)
 		}},
-		{"the edit log", 1000 * 5 * 4, func(d *Document) { d.State.edits = make([]documentEdit, 0, 1000) }},
+		{"the edit log", 1000 * 4 * 4, func(d *Document) { d.State.edits = make([]documentEdit, 0, 1000) }},
 		{"the kept child stack", 1000 * 8, func(d *Document) { d.State.kids = make([]*valueimpl.Node, 0, 1000) }},
 	}
 	d := both(func(*Document) {})

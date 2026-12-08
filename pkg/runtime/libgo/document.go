@@ -257,16 +257,15 @@ func (d *documentState) edit(start, end int, replacement string) error {
 // documentEdit is an edit as the memo sees it (memo.splice): the input at the offsets [start, end)
 // is replaced with input delta bytes longer, and the input after end decodes as before. The memo and
 // the runs, which hold offsets, move by delta; values, which hold positions, move by shift, the
-// change in the length in the position unit, if they start at or after pend, the position of end
-// before the edit. In Bytes, where offsets are positions, shift is delta and pend is end. The fields
-// are int32, as the input is at most 2^31-1 units long (maxInputUnits): the log is part of the
-// Document's history, which its parses count.
-type documentEdit struct{ start, end, delta, shift, pend int32 }
+// change in the length in the position unit. In Bytes, where offsets are positions, shift is delta.
+// The fields are int32, as the input is at most 2^31-1 units long (maxInputUnits): the log is part
+// of the Document's history, which its parses count.
+type documentEdit struct{ start, end, delta, shift int32 }
 
 // newDocumentEdit returns the edit of the offsets [start, end) by input delta bytes longer and of the
-// positions before pend by shift.
-func newDocumentEdit(start, end, delta, shift, pend int) documentEdit {
-	return documentEdit{int32(start), int32(end), int32(delta), int32(shift), int32(pend)}
+// positions by shift.
+func newDocumentEdit(start, end, delta, shift int) documentEdit {
+	return documentEdit{int32(start), int32(end), int32(delta), int32(shift)}
 }
 
 // editReuse applies an edit to the text and the memo (memo.splice) and returns it as the memo sees
@@ -289,7 +288,7 @@ func (d *documentState) editReuse(start, end int, replacement string) (ed docume
 		// depended on its decoding examined start, and the edit [start, end)
 		// drops it as it drops any result that examined the replaced text.
 		delta := len(replacement) - (end - start)
-		ed = newDocumentEdit(start, end, delta, delta, end)
+		ed = newDocumentEdit(start, end, delta, delta)
 		d.editText(start, end, replacement)
 	} else {
 		// The text is valid UTF-8 and so is the normalized replacement, so no
@@ -298,7 +297,7 @@ func (d *documentState) editReuse(start, end int, replacement string) (ed docume
 		replacement = normalizeCodePoints(replacement)
 		shift := utf8.RuneCountInString(replacement) - (end - start)
 		soff, eoff := d.editText(start, end, replacement)
-		ed = newDocumentEdit(soff, eoff, len(replacement)-(eoff-soff), shift, end)
+		ed = newDocumentEdit(soff, eoff, len(replacement)-(eoff-soff), shift)
 	}
 	if len(d.edits) == maxDocumentEdits {
 		// The log is full: the next parse starts without the memos and the runs, as a parse from scratch
@@ -391,209 +390,19 @@ func (t *memoTable) retire(e *memoEntry) {
 }
 
 // documentMove brings the positions of the value of the memo entry e, which edits have shifted
-// (advanceEntry), up to date, as the engine does (internal/runtime/state/document_ops.go): a node
-// that does not start where it ends is moved in place, once in a parse, and an empty one is copied
-// (moveEmpty). It always reports true: the values of Parse are nodes and basic values, which every
-// backend moves (spec/runtime/documents.md#reuse-model). Moving values is work of the Document that a
-// parse from scratch does not do, and counts no unit.
-//
-// No edit falls inside the input a reused result examined, so all the nodes of its tree move
-// together, and for a non-empty node each edit either lies before it (the node moves by the edit's
-// delta) or not (it stays), which its positions tell wherever the node is shared. A node's positions
-// account for the first Mark edits: those of the parse that built it or last moved it, and the later
-// ones are replayed (shiftOf). An empty node at the point of an insertion is ambiguous: it may belong
-// to a result before the insertion and to one after it at the same time. Empty nodes are therefore
-// never modified; they are copied, moving with the node that contains them (or, at the root, with
-// the memo entry).
+// (advanceEntry), up to date, as the engine does (internal/runtime/state/document_ops.go): it places
+// the value under the entry's shift (record 082), and the entry keeps the shifted value, so that a
+// later hit in the same parse returns the same one. No node of the value changes, so the trees of
+// earlier parses keep their positions, and none is visited. It always reports true: the values of
+// Parse are nodes and basic values, whose positions every backend brings up to date
+// (spec/runtime/documents.md#reuse-model). Placing the shift is work of the Document that a parse
+// from scratch does not do, and counts no unit.
 func (p *Parser) documentMove(e *memoEntry) bool {
-	if !e.shifted {
-		return true
+	if e.shift != 0 {
+		e.node = p.shift(e.node, e.shift)
+		e.shift = 0
 	}
-	n := e.node
-	p.moveBase, p.baseShift = e.ngen, int(e.shift)
-	e.ngen, e.shift, e.shifted = p.gen, 0, false
-	if n == nil {
-		return true
-	}
-	if D(n).Start == D(n).End {
-		e.node = p.moveEmpty(n, p.baseShift)
-	} else if D(n).Mark < p.gen {
-		p.moveTree(n, p.shiftOf(n))
-	}
-	p.endMove()
 	return true
-}
-
-// moveValue moves the nodes of the value v of an element of a run, recorded in the generation base,
-// by shift, as documentMove moves the value of a memo entry, and returns it or its copy.
-func (p *Parser) moveValue(v *valueimpl.Node, shift int, base uint32) *valueimpl.Node {
-	if v == nil {
-		return nil
-	}
-	p.moveBase, p.baseShift = base, shift
-	if D(v).Start == D(v).End {
-		v = p.moveEmpty(v, shift)
-	} else if D(v).Mark < p.gen {
-		p.moveTree(v, p.shiftOf(v))
-	}
-	p.endMove()
-	return v
-}
-
-// endMove forgets the copies and the shifts of the move that ends.
-func (p *Parser) endMove() {
-	if len(p.moved) > 1024 {
-		p.moved = nil
-	} else {
-		clear(p.moved)
-	}
-	clear(p.shifts)
-}
-
-// shiftOf returns how far the non-empty node n of the value being moved moves with the edits since
-// the generation of n (Data.Mark). The nodes of a value move together. Those that were current when
-// the value was last current (generation at most moveBase) move by the value's shift; others were
-// moved through another value since, and the edits after that are replayed once per generation.
-func (p *Parser) shiftOf(n *valueimpl.Node) int {
-	if D(n).Mark <= p.moveBase {
-		return p.baseShift
-	}
-	if d, ok := p.shifts[D(n).Mark]; ok {
-		return d
-	}
-	s := int(D(n).Start)
-	for _, ed := range p.edits[D(n).Mark:p.gen] {
-		if s >= int(ed.pend) {
-			s += int(ed.shift)
-		}
-	}
-	if p.shifts == nil {
-		p.shifts = map[uint32]int{}
-	}
-	p.shifts[D(n).Mark] = s - int(D(n).Start)
-	return s - int(D(n).Start)
-}
-
-// moveTree moves the non-empty node n by shift (shiftOf(n)), and its descendants, in place.
-func (p *Parser) moveTree(n *valueimpl.Node, shift int) {
-	gen := D(n).Mark
-	D(n).Start += int32(shift)
-	D(n).End += int32(shift)
-	D(n).Mark = p.gen
-	if elems, ok := D(n).Flat(); ok {
-		for i, c := range elems {
-			if c != nil && D(c).Mark < p.gen {
-				elems[i] = p.moveChild(c, gen, shift)
-			}
-		}
-	} else {
-		p.moveChunked(n, gen, shift)
-	}
-	for i := range D(n).Fields {
-		if c, ok := D(n).Fields[i].Value.(*valueimpl.Node); ok && c != nil && D(c).Mark < p.gen {
-			D(n).Fields[i].Value = p.moveChild(c, gen, shift)
-		}
-	}
-}
-
-// moveChunked moves the elements of the chunked list n, as moveTree moves those of a flat one. A
-// chunked list shares its chunks with the lists of earlier parses, which keep them: an element
-// that moves as a copy takes a new path to it. It is a function of its own so that the loop over
-// the list's iterator, whose body captures gen and shift, keeps them out of the registers of moveTree.
-func (p *Parser) moveChunked(n *valueimpl.Node, gen uint32, shift int) {
-	list := D(n).Chunked()
-	// Moved lists place no entry at a distance: moving replaces shifting until shifts take over.
-	for i, r := range list.All() {
-		if c := r.Node; c != nil && D(c).Mark < p.gen {
-			if m := p.moveChild(c, gen, shift); m != c {
-				list = list.With(i, m, p.shift)
-			}
-		}
-	}
-	D(n).SetChunked(list)
-}
-
-// moveChild moves the descendant c of a node of generation gen that moved by shift, and returns it
-// or its copy.
-func (p *Parser) moveChild(c *valueimpl.Node, gen uint32, shift int) *valueimpl.Node {
-	if d := D(c); d.Start != d.End {
-		if d.Mark != gen {
-			shift = p.shiftOf(c)
-		}
-		if elems, flat := d.Flat(); flat && len(elems) == 0 && len(d.Fields) == 0 {
-			// A leaf, most of the nodes of a tree, has nothing below it to move.
-			d.Start += int32(shift)
-			d.End += int32(shift)
-			d.Mark = p.gen
-			return c
-		}
-		p.moveTree(c, shift)
-		return c
-	}
-	// An empty node is not modified after it is made, so its positions are valid where its parent's
-	// were, and it moves with its parent.
-	if shift == 0 {
-		return c
-	}
-	return p.moveEmpty(c, shift)
-}
-
-// moveEmpty returns a copy of the empty node n moved by shift. Its descendants move with it: empty
-// ones are copied the same way, and non-empty ones (captured in a lookahead) are moved in place.
-// Copies made in the same move are shared.
-func (p *Parser) moveEmpty(n *valueimpl.Node, shift int) *valueimpl.Node {
-	if c, ok := p.moved[n]; ok {
-		return c
-	}
-	// The copy holds positions of the current text; its non-empty descendants are moved from the
-	// generation of n.
-	c := p.NewNode(*D(n))
-	D(c).Start += int32(shift)
-	D(c).End += int32(shift)
-	if p.moved == nil {
-		p.moved = map[*valueimpl.Node]*valueimpl.Node{}
-	}
-	p.moved[n] = c
-	// A flat list is walked by index: ranging over All would allocate its closure and the loop body
-	// for each node moved, and the tree of a chunked list is walked in one pass by All.
-	if elems, ok := D(n).Flat(); ok {
-		if elems != nil {
-			moved := p.Nodes(len(elems))
-			for i, k := range elems {
-				moved[i] = p.moveDescendant(k, D(n).Mark, shift)
-			}
-			D(c).SetElems(moved)
-		}
-	} else {
-		moved := p.Nodes(D(n).Len())
-		for i, k := range D(n).All() {
-			moved[i] = p.moveDescendant(k.Node, D(n).Mark, shift)
-		}
-		D(c).SetChunked(valueimpl.NewChunked(moved))
-	}
-	if D(n).Fields != nil {
-		D(c).Fields = p.fields(len(D(n).Fields))
-		for _, f := range D(n).Fields {
-			if k, ok := f.Value.(*valueimpl.Node); ok {
-				f.Value = p.moveDescendant(k, D(n).Mark, shift)
-			}
-			D(c).Fields = append(D(c).Fields, f)
-		}
-	}
-	return c
-}
-
-// moveDescendant moves the descendant c of an empty node of generation gen that moved by shift.
-func (p *Parser) moveDescendant(c *valueimpl.Node, gen uint32, shift int) *valueimpl.Node {
-	switch {
-	case c == nil:
-		return nil
-	case D(c).Start == D(c).End:
-		return p.moveEmpty(c, shift)
-	case D(c).Mark < p.gen:
-		return p.moveChild(c, gen, shift)
-	}
-	return c
 }
 
 // normalizeCodePoints returns s with each byte that is not part of a valid UTF-8 encoding replaced by

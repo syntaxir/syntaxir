@@ -28,29 +28,3 @@ func GrowSpend[T any](p *Parser, values []T, extra int) []T {
 	copySpend(p, out, values)
 	return out
 }
-
-// Successful movement cleanup is parse spend; fatal Document cleanup remains
-// unbudgeted. Retain the ordinary map-clear path when controls are absent.
-func (p *Parser) ClearMovementSpend() {
-	if !BudgetControlsEnabled || p.Control == nil {
-		if len(p.Moved) > 1024 {
-			p.Moved = nil
-		} else {
-			clear(p.Moved)
-		}
-		clear(p.Shifts)
-		return
-	}
-	if len(p.Moved) > 1024 {
-		p.Moved = nil
-	} else {
-		for key := range p.Moved {
-			p.Spend()
-			delete(p.Moved, key)
-		}
-	}
-	for key := range p.Shifts {
-		p.Spend()
-		delete(p.Shifts, key)
-	}
-}

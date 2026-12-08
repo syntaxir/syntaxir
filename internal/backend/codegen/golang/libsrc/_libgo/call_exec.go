@@ -129,7 +129,7 @@ func (p *Parser) Call(r *Rule, min int) (*valueimpl.Node, bool) {
 			}
 		}
 		entry := p.memo.alloc()
-		*entry = memoEntry{node: v, ok: ok, end: int32(p.Pos), silent: p.Silent > 0, vgen: p.gen, ngen: p.gen}
+		*entry = memoEntry{node: v, ok: ok, end: int32(p.Pos), silent: p.Silent > 0, vgen: p.gen}
 		entry.setRecs(p.recSince(rec))
 		entry = p.memoPut(r.Id, start, min, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r)), entry)
 		entry.present |= c.present
@@ -963,7 +963,7 @@ func (p *Parser) callMemo(r *Rule, min int) (*valueimpl.Node, bool) {
 			}
 		}
 		entry := p.memo.alloc()
-		*entry = memoEntry{node: v, ok: ok, end: int32(p.Pos), silent: p.Silent > 0, vgen: p.gen, ngen: p.gen}
+		*entry = memoEntry{node: v, ok: ok, end: int32(p.Pos), silent: p.Silent > 0, vgen: p.gen}
 		entry.setRecs(p.recSince(rec))
 		entry = p.memoPut(r.Id, start, min, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r)), entry)
 		entry.present |= c.present
@@ -1244,7 +1244,6 @@ func (p *Parser) advanceEntry(e *memoEntry, log []documentEdit) bool {
 	examined := int(e.examined)
 	shift := 0
 	vshift := 0
-	shifted := e.shifted
 	for i = int(e.vgen); i < len(log); i++ {
 		if examined <= int(log[i].start) {
 			continue
@@ -1258,14 +1257,12 @@ func (p *Parser) advanceEntry(e *memoEntry, log []documentEdit) bool {
 		shift = shift + delta
 		vdelta := int(log[i].shift)
 		vshift = vshift + vdelta
-		shifted = shifted || vdelta != 0
 	}
 	e.end += int32(shift)
 	e.from, e.examined = int32(from), uint32(examined)
 	e.far += int32(shift)
 	e.shift += int32(vshift)
 	e.vgen = uint32(len(log))
-	e.shifted = shifted
 	return true
 }
 
@@ -1295,7 +1292,6 @@ func advanceEntry(e *memoEntry, log []documentEdit) bool {
 	examined := int(e.examined)
 	shift := 0
 	vshift := 0
-	shifted := e.shifted
 	for i = int(e.vgen); i < len(log); i++ {
 		if examined <= int(log[i].start) {
 			continue
@@ -1309,14 +1305,12 @@ func advanceEntry(e *memoEntry, log []documentEdit) bool {
 		shift = shift + delta
 		vdelta := int(log[i].shift)
 		vshift = vshift + vdelta
-		shifted = shifted || vdelta != 0
 	}
 	e.end += int32(shift)
 	e.from, e.examined = int32(from), uint32(examined)
 	e.far += int32(shift)
 	e.shift += int32(vshift)
 	e.vgen = uint32(len(log))
-	e.shifted = shifted
 	return true
 }
 
@@ -1346,7 +1340,6 @@ func (p *TParser) advanceEntry(e *tmemoEntry, log []documentEdit) bool {
 	examined := int(e.examined)
 	shift := 0
 	vshift := 0
-	shifted := (e.shift != 0)
 	for i = int(e.vgen); i < len(log); i++ {
 		if examined <= int(log[i].start) {
 			continue
@@ -1360,7 +1353,6 @@ func (p *TParser) advanceEntry(e *tmemoEntry, log []documentEdit) bool {
 		shift = shift + delta
 		vdelta := int(log[i].shift)
 		vshift = vshift + vdelta
-		shifted = shifted || vdelta != 0
 	}
 	e.end += int32(shift)
 	e.from, e.examined = int32(from), uint32(examined)
@@ -1396,7 +1388,6 @@ func advanceTEntry(e *tmemoEntry, log []documentEdit) bool {
 	examined := int(e.examined)
 	shift := 0
 	vshift := 0
-	shifted := (e.shift != 0)
 	for i = int(e.vgen); i < len(log); i++ {
 		if examined <= int(log[i].start) {
 			continue
@@ -1410,7 +1401,6 @@ func advanceTEntry(e *tmemoEntry, log []documentEdit) bool {
 		shift = shift + delta
 		vdelta := int(log[i].shift)
 		vshift = vshift + vdelta
-		shifted = shifted || vdelta != 0
 	}
 	e.end += int32(shift)
 	e.from, e.examined = int32(from), uint32(examined)

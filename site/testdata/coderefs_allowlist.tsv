@@ -7,7 +7,6 @@ docs/design/records/003-packrat-parsing.md	gofile	vm.go	2
 docs/design/records/005-operators-rule.md	gofile	internal/runtime/state/operators_rule.go	1
 docs/design/records/007-streaming-and-incremental-parsing.md	gofile	internal/runtime/engine/document_test.go	1
 docs/design/records/007-streaming-and-incremental-parsing.md	gofile	resume.go	1
-docs/design/records/007-streaming-and-incremental-parsing.md	unexport	moveValue	1
 docs/design/records/008-code-generation.md	gofile	internal/backend/codegen/golang/print/gengo_test.go	1
 docs/design/records/009-compiled-grammar-format.md	gofile	internal/runtime/engine/compiled_test.go	1
 docs/design/records/010-bytecode-vm.md	qualified	engine.BytecodeIterative	1
@@ -72,7 +71,6 @@ docs/design/records/032-versioned-document-snapshots.md	gofile	internal/runtime/
 docs/design/records/032-versioned-document-snapshots.md	gofile	internal/runtime/state/runtime.go	1
 docs/design/records/032-versioned-document-snapshots.md	gofile	internal/runtime/document/document.go	1
 docs/design/records/032-versioned-document-snapshots.md	gofile	internal/runtime/document/document_abort_test.go	1
-docs/design/records/032-versioned-document-snapshots.md	unexport	moveResult	1
 docs/design/records/033-cancellable-parses-and-budgets.md	codelink	internal/runtime/state/input.go	2
 docs/design/records/033-cancellable-parses-and-budgets.md	codelink	internal/runtime/state/resume.go	1
 docs/design/records/033-cancellable-parses-and-budgets.md	codelink	internal/runtime/document/document.go	1
@@ -250,8 +248,6 @@ docs/design/records/065-exec-ir-parser-vm.md	unexport	memoEnv	2
 docs/design/records/065-exec-ir-parser-vm.md	unexport	memoGet	2
 docs/design/records/065-exec-ir-parser-vm.md	unexport	memoPut	3
 docs/design/records/065-exec-ir-parser-vm.md	unexport	memoTable	1
-docs/design/records/065-exec-ir-parser-vm.md	unexport	moveChild	1
-docs/design/records/065-exec-ir-parser-vm.md	unexport	moveResult	1
 docs/design/records/065-exec-ir-parser-vm.md	unexport	operatorsRuleBuild	1
 docs/design/records/065-exec-ir-parser-vm.md	unexport	operatorsRuleExpr	1
 docs/design/records/065-exec-ir-parser-vm.md	unexport	operatorsRuleNud	1
@@ -302,7 +298,6 @@ docs/optimizations/logs/034-one-frame-per-plain-call-in-the-iterative-vm.md	unex
 docs/optimizations/logs/035-left-recursion-growth-without-allocation.md	unexport	growState	1
 docs/optimizations/logs/043-direct-calls-of-plain-rules-in-the-vms.md	unexport	plainCallFrame	1
 docs/optimizations/logs/045-moving-reused-trees-in-place-after-document-edits.md	unexport	memoTable	1
-docs/optimizations/logs/045-moving-reused-trees-in-place-after-document-edits.md	unexport	moveResult	1
 docs/optimizations/logs/047-recognition-in-generated-parsers.md	unexport	lineResult	1
 docs/optimizations/logs/047-recognition-in-generated-parsers.md	unexport	operatorsRuleBuild	1
 docs/optimizations/logs/051-first-character-dispatch-in-the-vms-instruction-set-3.md	unexport	firstTerminal	1
@@ -627,7 +622,6 @@ docs/optimizations/mechanisms/R090-moving-document-trees.md	codelink	internal/ru
 docs/optimizations/mechanisms/R090-moving-document-trees.md	codelink	internal/runtime/document/document.go	1
 docs/optimizations/mechanisms/R090-moving-document-trees.md	gofile	internal/runtime/state/runtime.go	1
 docs/optimizations/mechanisms/R090-moving-document-trees.md	gofile	internal/runtime/document/document.go	1
-docs/optimizations/mechanisms/R090-moving-document-trees.md	unexport	moveResult	1
 docs/optimizations/mechanisms/R130-document-snapshot-record-sharing.md	codelink	internal/runtime/document/document_snapshot.go	1
 docs/optimizations/mechanisms/R130-document-snapshot-record-sharing.md	codelink	internal/runtime/document/document_snapshot_sharing_enabled.go	1
 docs/optimizations/mechanisms/R130-document-snapshot-record-sharing.md	codelink	internal/runtime/document/document_snapshot_sharing_reference.go	1

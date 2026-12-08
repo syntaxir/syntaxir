@@ -99,19 +99,35 @@ func TestBudgetDocumentRunPublicationCountsNothing(t *testing.T) {
 	}
 }
 
-func TestBudgetDocumentMovementChargesEdges(t *testing.T) {
+// TestBudgetDocumentShiftIsOneStep checks that placing a reused value under its shift is one step of
+// the work of a Document, whatever the value holds: a canceled context that the first reservation
+// observes stops it before it changes the entry, and one that the second observes lets it finish,
+// visiting no node of the value. No Compute limit counts it.
+func TestBudgetDocumentShiftIsOneStep(t *testing.T) {
 	t.Parallel()
 	child := nodes.Ptr(nodes.Data{Start: 2, End: 3})
 	field := nodes.Ptr(nodes.Data{Start: 4, End: 5})
-	root := nodes.Ptr(nodes.Data{Start: 1, End: 6, Fields: valueimpl.Fields{{Name: "field", Value: field}}}.WithElems([]*valueimpl.Node{child}))
-	p := statetest.NewBudgetParser(runtime.Limits{Compute: 3})
-	p.Gen = 1
-	if err := statetest.CatchFatal(t, func() { p.MoveTree(root, 10) }); !errors.Is(err, runtime.ErrLimit) {
-		t.Fatalf("movement interruption = %v", err)
+	kids := []*valueimpl.Node{child}
+	for range 1000 {
+		kids = append(kids, nodes.Ptr(nodes.Data{Start: 3, End: 3}))
 	}
-	// Legacy movement is non-transactional, but later unvisited fields remain.
-	if nodes.D(root).Start != 11 || nodes.D(child).Start != 12 || nodes.D(field).Start != 4 {
-		t.Fatal("movement checkpoints do not precede individual edges")
+	root := nodes.Ptr(nodes.Data{Start: 1, End: 6, Fields: valueimpl.Fields{{Name: "field", Value: field}}}.WithElems(kids))
+	p := statetest.NewBudgetParser(runtime.Limits{Compute: 1})
+	interruptAt(p.Control, 1)
+	e := &state.MemoEntry{Node: root}
+	if err := statetest.CatchFatal(t, func() { state.ShiftResult(p, e, 10) }); !errors.Is(err, context.Canceled) {
+		t.Fatalf("shift interruption = %v", err)
+	}
+	if e.Node != root || state.EntryShift(e) != 10 || nodes.D(root).Start != 1 || nodes.D(child).Start != 2 {
+		t.Fatal("an interrupted shift changed the entry or a node")
+	}
+	p = statetest.NewBudgetParser(runtime.Limits{Compute: 1})
+	interruptAt(p.Control, 2)
+	if err := statetest.CatchFatal(t, func() { state.ShiftResult(p, e, 10) }); err != nil {
+		t.Fatalf("a shift took more than one step: %v", err)
+	}
+	if p.Control.Used != 1 || p.Control.Doc != 1 || e.Node.Start() != 11 || nodes.D(root).Start != 1 || nodes.D(child).Start != 2 || nodes.D(field).Start != 4 {
+		t.Fatalf("the shift counted %d units, %d of the Document, and reads at %d", p.Control.Used, p.Control.Doc, e.Node.Start())
 	}
 }
 
@@ -160,58 +176,44 @@ func TestBudgetDocumentGrowthCopyReservation(t *testing.T) {
 	}
 }
 
-func TestBudgetDocumentMovementMapCleanupIsCounted(t *testing.T) {
+// TestBudgetDocumentShiftSharedEmptyGraph places a value that holds an empty node and a leaf twice,
+// as an element and as a field, under a shift: each reads as one reference at its new position
+// through both edges, no node changes, and a Clone taken before keeps what it held.
+func TestBudgetDocumentShiftSharedEmptyGraph(t *testing.T) {
 	t.Parallel()
-	p := statetest.NewBudgetParser(runtime.Limits{Compute: 1})
-	a, b := nodes.Ptr(nodes.Data{Text: "a"}), nodes.Ptr(nodes.Data{Text: "b"})
-	p.Moved = map[*valueimpl.Node]*valueimpl.Node{a: a, b: b}
-	p.Shifts = map[uint32]int{1: 3, 2: 4}
-	if err := statetest.CatchFatal(t, func() { p.ClearMovementSpend() }); !errors.Is(err, runtime.ErrLimit) {
-		t.Fatalf("cleanup interruption = %v", err)
-	}
-	if len(p.Moved) != 1 || len(p.Shifts) != 2 || nodes.D(a).Text != "a" || nodes.D(b).Text != "b" {
-		t.Fatal("cleanup changed pointees or skipped reservations")
-	}
-	p.Control = state.NewBudgetControl(nil, runtime.Limits{Compute: 3})
-	p.ClearMovementSpend()
-	if len(p.Moved) != 0 || len(p.Shifts) != 0 || p.Control.Used != 3 {
-		t.Fatal("cleanup did not finish remaining entries")
-	}
-}
-
-func TestBudgetDocumentShiftReplayAndSharedEmptyGraph(t *testing.T) {
-	t.Parallel()
-	p := statetest.NewBudgetParser(runtime.Limits{Compute: 2})
-	p.Gen = 4
-	p.Edits = []state.DocEdit{{Start: 0, End: 1, Delta: 1}, {Start: 0, End: 1, Delta: 1}, {Start: 0, End: 1, Delta: 1}, {Start: 0, End: 1, Delta: 1}}
-	n := nodes.Ptr(nodes.Data{Start: 10, End: 11, Mark: 1})
-	if err := statetest.CatchFatal(t, func() { p.ShiftOf(n) }); !errors.Is(err, runtime.ErrLimit) {
-		t.Fatalf("shift interruption = %v", err)
-	}
-	if p.Shifts != nil || nodes.D(n).Start != 10 {
-		t.Fatal("interrupted shift replay published state")
-	}
-	p.Control = state.NewBudgetControl(nil, runtime.Limits{Compute: 3})
-	if got := p.ShiftOf(n); got != 3 || p.Shifts[1] != 3 {
-		t.Fatalf("shift = %d, cache=%v", got, p.Shifts)
-	}
 	empty := nodes.Ptr(nodes.Data{Start: 0, End: 0})
 	leaf := nodes.Ptr(nodes.Data{Start: 3, End: 4})
 	root := nodes.Ptr(nodes.Data{Start: 0, End: 0, Fields: valueimpl.Fields{{Name: "empty", Value: empty}, {Name: "leaf", Value: leaf}}}.WithElems([]*valueimpl.Node{empty, leaf}))
 	clone := value.NodeOf(root).Clone()
 	history := codegentest.ResultJSON(clone, nil)
-	p = statetest.NewBudgetParser(runtime.Limits{Compute: 32})
-	p.Gen = 1
-	p.Moved = map[*valueimpl.Node]*valueimpl.Node{}
-	got := p.MoveEmpty(root, 2)
-	if got == root || nodes.D(root).Start != 0 || nodes.D(empty).Start != 0 || valuetest.At(nodes.D(got).Elem(0)) != nodes.D(got).Fields[0].Value.(*valueimpl.Node) {
-		t.Fatal("empty shared nodes were mutated or duplicated")
+	p := statetest.NewBudgetParser(runtime.Limits{Compute: 32})
+	e := &state.MemoEntry{Node: root}
+	state.ShiftResult(p, e, 2)
+	// ref returns the reference that the edge i of the shifted value reaches: an element, or a field.
+	ref := func(elem int, field string) (*valueimpl.Node, int32) {
+		t, d := valueimpl.Follow(e.Node, 0)
+		if field != "" {
+			v, _ := nodes.FieldOf(e.Node, field)
+			return valueimpl.Follow(v.(*valueimpl.Node), 0)
+		}
+		x, dx := nodes.D(t).Elem(elem)
+		return valueimpl.Follow(x, d+dx)
 	}
-	if nodes.D(leaf).Start != 5 || valuetest.At(nodes.D(got).Elem(1)) != nodes.D(got).Fields[1].Value.(*valueimpl.Node) {
-		t.Fatal("shared non-empty descendant was moved more than once")
+	for i, name := range []string{"empty", "leaf"} {
+		et, ed := ref(i, "")
+		ft, fd := ref(0, name)
+		if et != ft || ed != fd || ed != 2 {
+			t.Fatalf("%s: the element and the field reach (%p, %d) and (%p, %d), want one reference at distance 2", name, et, ed, ft, fd)
+		}
+	}
+	if e.Node.Start() != 2 {
+		t.Fatalf("the shifted value reads at %d, want 2", e.Node.Start())
+	}
+	if nodes.D(root).Start != 0 || nodes.D(empty).Start != 0 || nodes.D(leaf).Start != 3 || valuetest.At(nodes.D(root).Elem(0)) != empty {
+		t.Fatal("the shift changed a node")
 	}
 	if codegentest.ResultJSON(clone, nil) != history {
-		t.Fatal("movement changed historical Clone")
+		t.Fatal("the shift changed a Clone taken before")
 	}
 }
 
@@ -231,13 +233,13 @@ func TestBudgetDocumentStaleMemoCallReplayIsBounded(t *testing.T) {
 	if err := statetest.CatchFatal(t, func() { _, ok, hit = p.CallBegin(r, 0, &state.CallState{}) }); err != nil || p.Control.Used != 0 {
 		t.Fatalf("stale hit under a canceled context = %v, counted %d units", err, p.Control.Used)
 	}
-	if !ok || !hit || p.Pos != 21 || e.Vgen != 3 || e.Gen != 3 {
+	if !ok || !hit || p.Pos != 21 || e.Vgen != 3 || state.EntryShift(e) != 0 {
 		t.Fatalf("stale hit: ok=%v hit=%v pos=%d entry=%+v", ok, hit, p.Pos, e)
 	}
 	*e, p.Pos = before, 19
 	p.Control = state.NewBudgetControl(nil, runtime.Limits{Compute: 1})
 	_, ok, hit = p.CallBegin(r, 0, &state.CallState{})
-	if !ok || !hit || p.Pos != 21 || e.Vgen != 3 || e.Gen != 3 {
+	if !ok || !hit || p.Pos != 21 || e.Vgen != 3 || state.EntryShift(e) != 0 {
 		t.Fatalf("completed stale hit: ok=%v hit=%v pos=%d entry=%+v", ok, hit, p.Pos, e)
 	}
 }

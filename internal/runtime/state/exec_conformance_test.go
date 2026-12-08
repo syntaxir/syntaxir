@@ -198,7 +198,7 @@ func (m *engineMachine) Call(o *code.Op, args []any) (res []any) {
 		e := p.Memo.Alloc()
 		// Every entry the call protocol stores has a record of the input it examined; the seed of a
 		// growth has none that an edit can keep, and stands here for an entry without a record.
-		*e = MemoEntry{Ok: args[4].(bool), End: int(args[5].(int64)), silent: args[6].(bool), Gen: p.Gen, Vgen: p.Gen, Errs: engineErrors(args[8]),
+		*e = MemoEntry{Ok: args[4].(bool), End: int(args[5].(int64)), silent: args[6].(bool), Vgen: p.Gen, Errs: engineErrors(args[8]),
 			Growing: true, From: int(args[1].(int64))}
 		return []any{p.MemoPut(m.key(args), e)}
 	case "memo.examine":

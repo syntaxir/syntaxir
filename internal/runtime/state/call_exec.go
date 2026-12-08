@@ -191,8 +191,8 @@ func (p *Parser) CallBegin(r *Rule, min int, st *CallState) (*valueimpl.Node, bo
 		}
 		p.Stats.Reused++
 		p.MergeExpected(e.Far, e.Expected)
-		if e.shifted {
-			p.moveResult(e)
+		if e.shift != 0 {
+			p.shiftResult(e)
 		}
 		if !e.Ok {
 			return nil, false, true
@@ -275,7 +275,7 @@ func (p *Parser) CallEnd(r *Rule, st *CallState, v *valueimpl.Node, ok bool) (*v
 			entry, p.grown = p.grown, nil
 		} else {
 			entry = p.entry(c.ctx)
-			*entry = MemoEntry{Node: v, Ok: ok, End: p.Pos, silent: p.Silent > 0, Gen: p.Gen, Vgen: p.Gen, Errs: p.recSince(rec)}
+			*entry = MemoEntry{Node: v, Ok: ok, End: p.Pos, silent: p.Silent > 0, Vgen: p.Gen, Errs: p.recSince(rec)}
 		}
 		entry = p.MemoPut(MemoKey{Rule: r.ID, Pos: start, Min: min, Env: env.Env, MissingSilent: env.Missing, DocOnly: p.docOnlyMemo(r)}, entry)
 		entry.Present |= c.present
@@ -296,7 +296,7 @@ func (p *Parser) CallEnd(r *Rule, st *CallState, v *valueimpl.Node, ok bool) (*v
 			e = p.leaderEntry()
 		} else {
 			e = new(MemoEntry)
-			*e = MemoEntry{Node: v, Ok: ok, End: p.Pos, Examined: p.Hw, From: p.lw, silent: p.Silent > 0, Gen: p.Gen, Vgen: p.Gen, Positional: r.Positional, Errs: p.recSince(rec)}
+			*e = MemoEntry{Node: v, Ok: ok, End: p.Pos, Examined: p.Hw, From: p.lw, silent: p.Silent > 0, Vgen: p.Gen, Positional: r.Positional, Errs: p.recSince(rec)}
 		}
 		e.Far, e.Expected = far, kept
 		p.ctxKeep(&c, r, start, min, env, e)

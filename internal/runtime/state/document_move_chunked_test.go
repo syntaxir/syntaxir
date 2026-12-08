@@ -59,9 +59,10 @@ func newMovedList(n int, chunked, emptyRoot bool) *movedList {
 	return m
 }
 
-// TestDocMoveChunkedList moves a root whose list is chunked, and the same list flat, by one edit,
-// and checks the move of every element, that the list before the move keeps its empty nodes as they
-// were, which the tree that the two lists share holds, and that both forms charge the same units.
+// TestDocMoveChunkedList brings a root whose list is chunked, and the same list flat, up to date after
+// one edit, and checks that the entry holds the root under one shift, that every element and the node
+// of every field reads at the new position through it, that no node changed, and that both forms
+// charge the same units.
 func TestDocMoveChunkedList(t *testing.T) {
 	t.Parallel()
 	for _, n := range []int{1, 6, 31, 32, 33, 256, 257, 1000} {
@@ -74,59 +75,55 @@ func TestDocMoveChunkedList(t *testing.T) {
 					p := docParser()
 					p.Edits = append(p.Edits, DocEdit{Delta: 1})
 					p.Gen = 1
-					e := &MemoEntry{Node: m.root, shift: 1, shifted: true}
-					charges[ci] = spent(p, func() { p.moveResult(e) })
+					e := &MemoEntry{Node: m.root, shift: 1}
+					charges[ci] = spent(p, func() { p.shiftResult(e) })
 					got := e.Node
-					if emptyRoot == (got == m.root) {
-						t.Fatalf("the root is the same node: %v, an empty root is copied", got == m.root)
+					if !got.IsShift() || valueimpl.Target(got) != m.root || e.shift != 0 {
+						t.Fatalf("the entry holds a shift %v of the root %v, shift %d left", got.IsShift(), valueimpl.Target(got) == m.root, e.shift)
 					}
-					if (nodes.D(got).Chunked() != nil) != chunked || nodes.D(got).Len() != n {
-						t.Fatalf("the moved list is chunked %v with %d elements, want %v with %d", nodes.D(got).Chunked() != nil, nodes.D(got).Len(), chunked, n)
+					if (nodes.D(m.root).Chunked() != nil) != chunked || got.Len() != n {
+						t.Fatalf("the shifted list is chunked %v with %d elements, want %v with %d", nodes.D(m.root).Chunked() != nil, got.Len(), chunked, n)
 					}
-					if (nodes.D(m.earlier).Chunked() != nil) != chunked || nodes.D(m.earlier).Len() != n {
-						t.Fatalf("the list before the move is chunked %v with %d elements", nodes.D(m.earlier).Chunked() != nil, nodes.D(m.earlier).Len())
+					if chunked && (nodes.D(m.earlier).Chunked() != m.tree || nodes.D(m.root).Chunked() != m.tree) {
+						t.Fatal("the shift changed the tree of the list")
 					}
-					if chunked && nodes.D(m.earlier).Chunked() != m.tree {
-						t.Fatal("the move changed the tree of the list before it")
-					}
+					elems := resolvedElems(got)
 					var summary []byte
 					for i, orig := range m.elems {
-						c, before := valuetest.At(nodes.D(got).Elem(i)), valuetest.At(nodes.D(m.earlier).Elem(i))
-						start := int32(2 + i)
+						c, before := elems[i], valuetest.At(nodes.D(m.earlier).Elem(i))
+						start, end := 2+i, 3+i
 						if i%3 == 2 {
-							// An empty node is copied and the copy is at the new position; the old node and the
-							// list that holds it stay.
-							if c == orig || nodes.D(c).Start != start || nodes.D(c).End != start {
-								t.Fatalf("element %d, empty: copied %v, at [%d,%d), want a copy at [%d,%d)", i, c != orig, nodes.D(c).Start, nodes.D(c).End, start, start)
-							}
-							if before != orig || nodes.D(orig).Start != int32(1+i) || nodes.D(orig).End != int32(1+i) {
-								t.Fatalf("element %d, empty: the list before the move holds %v, the node is at [%d,%d), want it unmoved at %d", i, before == orig, nodes.D(orig).Start, nodes.D(orig).End, 1+i)
-							}
-						} else {
-							if c != orig || before != orig || nodes.D(orig).Start != start || nodes.D(orig).End != start+1 || nodes.D(orig).Mark != 1 {
-								t.Fatalf("element %d: kept %v and %v, at [%d,%d) of generation %d, want the node in place at [%d,%d) of 1", i, c == orig, before == orig, nodes.D(orig).Start, nodes.D(orig).End, nodes.D(orig).Mark, start, start+1)
+							end = start
+						}
+						if valueimpl.Target(c) != orig || c.Start() != start || c.End() != end {
+							t.Fatalf("element %d: target kept %v, at [%d,%d), want [%d,%d)", i, valueimpl.Target(c) == orig, c.Start(), c.End(), start, end)
+						}
+						if before != orig || int(nodes.D(orig).Start) != start-1 || int(nodes.D(orig).End) != end-1 {
+							t.Fatalf("element %d: the list before the edit holds %v, the node is at [%d,%d), want it unchanged", i, before == orig, nodes.D(orig).Start, nodes.D(orig).End)
+						}
+						if f := m.fieldNodes[i]; f != nil {
+							v, _ := nodes.FieldOf(c, "f")
+							if fn, _ := v.(*valueimpl.Node); fn == nil || valueimpl.Target(fn) != f || fn.Start() != start || fn.End() != start+1 || int(nodes.D(f).Start) != start-1 {
+								t.Fatalf("element %d: the node of its field reads %v, stored at [%d,%d)", i, v, nodes.D(f).Start, nodes.D(f).End)
 							}
 						}
-						if f := m.fieldNodes[i]; f != nil && (nodes.D(f).Start != start || nodes.D(f).End != start+1 || nodes.D(f).Mark != 1) {
-							t.Fatalf("element %d: the node of its field is at [%d,%d) of generation %d, want [%d,%d) of 1", i, nodes.D(f).Start, nodes.D(f).End, nodes.D(f).Mark, start, start+1)
-						}
-						summary = fmt.Appendf(summary, "%d:%d,%d,%v,%v;", i, nodes.D(c).Start, nodes.D(c).End, c == orig, before == orig)
+						summary = fmt.Appendf(summary, "%d:%d,%d;", i, c.Start(), c.End())
 					}
 					summaries[ci] = string(summary)
 				})
 			}
 			if summaries[0] != summaries[1] {
-				t.Errorf("n=%d, emptyRoot=%v: a chunked list moves differently from the flat list of the same elements", n, emptyRoot)
+				t.Errorf("n=%d, emptyRoot=%v: a chunked list reads differently from the flat list of the same elements", n, emptyRoot)
 			}
-			if charges[0] != charges[1] {
-				t.Errorf("n=%d, emptyRoot=%v: the move charges %d units flat and %d chunked", n, emptyRoot, charges[0], charges[1])
+			if charges[0] != charges[1] || charges[0] != 1 {
+				t.Errorf("n=%d, emptyRoot=%v: the shift charges %d units flat and %d chunked, want 1", n, emptyRoot, charges[0], charges[1])
 			}
 		}
 	}
 }
 
-// TestDocMoveLeafWithFields moves a node that has fields and no elements below the root: the move
-// reaches the node of the field.
+// TestDocMoveLeafWithFields brings a root up to date below which a node has fields and no elements:
+// the node of the field reads at the new position through the shift, and stays as it was.
 func TestDocMoveLeafWithFields(t *testing.T) {
 	t.Parallel()
 	f := nodes.Ptr(nodes.Data{Start: 1, End: 2})
@@ -135,14 +132,18 @@ func TestDocMoveLeafWithFields(t *testing.T) {
 	p := docParser()
 	p.Edits = append(p.Edits, DocEdit{Delta: 1})
 	p.Gen = 1
-	p.moveResult(&MemoEntry{Node: root, shift: 1, shifted: true})
-	if nodes.D(g).Start != 2 || nodes.D(f).Start != 2 || nodes.D(f).End != 3 || nodes.D(f).Mark != 1 {
-		t.Fatalf("the node at [%d,%d) holds a field node at [%d,%d) of generation %d, want [2,3) and [2,3) of 1", nodes.D(g).Start, nodes.D(g).End, nodes.D(f).Start, nodes.D(f).End, nodes.D(f).Mark)
+	e := &MemoEntry{Node: root, shift: 1}
+	p.shiftResult(e)
+	sg := resolvedElems(e.Node)[0]
+	v, _ := nodes.FieldOf(sg, "f")
+	sf, _ := v.(*valueimpl.Node)
+	if sg.Start() != 2 || sf == nil || sf.Start() != 2 || sf.End() != 3 || nodes.D(g).Start != 1 || nodes.D(f).Start != 1 {
+		t.Fatalf("the node reads at %d and holds a field node %v; stored at %d and %d", sg.Start(), sf, nodes.D(g).Start, nodes.D(f).Start)
 	}
 }
 
-// TestDocMoveNodeWithElements moves a node that has elements and no fields below the root: the move
-// reaches its elements, which a leaf shortcut that ignored them would leave in place.
+// TestDocMoveNodeWithElements brings a root up to date below which a node has elements and no fields:
+// its elements read at the new position through the shift, and stay as they were.
 func TestDocMoveNodeWithElements(t *testing.T) {
 	t.Parallel()
 	leaf := nodes.Ptr(nodes.Data{Start: 1, End: 2})
@@ -151,8 +152,11 @@ func TestDocMoveNodeWithElements(t *testing.T) {
 	p := docParser()
 	p.Edits = append(p.Edits, DocEdit{Delta: 1})
 	p.Gen = 1
-	p.moveResult(&MemoEntry{Node: root, shift: 1, shifted: true})
-	if nodes.D(g).Start != 2 || nodes.D(leaf).Start != 2 || nodes.D(leaf).End != 3 || nodes.D(leaf).Mark != 1 {
-		t.Fatalf("the node at [%d,%d) holds an element at [%d,%d) of generation %d, want [2,3) and [2,3) of 1", nodes.D(g).Start, nodes.D(g).End, nodes.D(leaf).Start, nodes.D(leaf).End, nodes.D(leaf).Mark)
+	e := &MemoEntry{Node: root, shift: 1}
+	p.shiftResult(e)
+	sg := resolvedElems(e.Node)[0]
+	sl := resolvedElems(sg)[0]
+	if sg.Start() != 2 || sl.Start() != 2 || sl.End() != 3 || valueimpl.Target(sl) != leaf || nodes.D(leaf).Start != 1 || nodes.D(g).Start != 1 {
+		t.Fatalf("the node reads at %d and its element at [%d,%d); stored at %d and %d", sg.Start(), sl.Start(), sl.End(), nodes.D(g).Start, nodes.D(leaf).Start)
 	}
 }

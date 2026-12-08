@@ -28,6 +28,18 @@ rule item = [a-z]`)
 	if err != nil {
 		t.Fatal(err)
 	}
+	// wide returns the index and the record of the list of n elements in the graph of s.
+	wide := func(s *document.Snapshot, n int) (int, document.SnapshotRecord) {
+		for i := 0; i < s.Graph().Count(); i++ {
+			if r := s.Graph().At(i); s.Graph().ChildCount(r) == n {
+				return i, r
+			}
+		}
+		t.Fatalf("no record of %d children", n)
+		return 0, nil
+	}
+	// An edit that keeps the length and the number of elements changes no field of the wide record,
+	// whose children are numbered in order, so the record is shared whole.
 	if err := d.Edit(2048, 2049, "b"); err != nil {
 		t.Fatal(err)
 	}
@@ -35,41 +47,33 @@ rule item = [a-z]`)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var changed document.SnapshotRecord
-	for i := 0; i < min(first.Graph().Count(), second.Graph().Count()); i++ {
-		old, next := first.Graph().At(i), second.Graph().At(i)
-		if first.Graph().ChildCount(old) == 4096 && second.Graph().ChildCount(next) == 4096 && old != next {
-			changed = next
-			chunks := second.Graph().ChildChunks(next)
-			if chunks == nil || second.Graph().HasChildSlice(next) {
-				t.Fatal("wide changed record has no shared child runs")
-			}
-			if document.ChunkChildID(chunks, 0, 0) != first.Graph().ChildID(old, 0) || document.ChunkChildID(chunks, 15, 255) != first.Graph().ChildID(old, 4095) {
-				t.Fatal("child IDs changed outside edit")
-			}
-			break
-		}
-	}
-	if changed == nil {
-		t.Fatal("no changed wide record")
+	i, old := wide(first, 4096)
+	if second.Graph().At(i) != old {
+		t.Fatal("an edit inside the wide list did not share its record")
 	}
 	if got, want := resultJSON(second.Materialize(), second.Error()), resultJSON(prog.ParseWith("main", d.Text(), ParseOptions{})); got != want {
 		t.Fatal("shared children differ from fresh parse")
 	}
-	if first.Text()[2048] != 'a' || second.Text()[2048] != 'b' {
-		t.Fatal("old version changed")
-	}
-	if err := d.Edit(1024, 1025, "c"); err != nil {
+	// Deleting an element changes the wide record, which shares the runs of children before it.
+	if err := d.Edit(3000, 3001, ""); err != nil {
 		t.Fatal(err)
 	}
 	third, err := d.SnapshotWith(ParseOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
+	_, changed := wide(third, 4095)
+	chunks := third.Graph().ChildChunks(changed)
+	if chunks == nil || third.Graph().HasChildSlice(changed) {
+		t.Fatal("wide changed record has no shared child runs")
+	}
+	if document.ChunkChildID(chunks, 0, 0) != second.Graph().ChildID(old, 0) || document.ChunkChildID(chunks, 7, 255) != second.Graph().ChildID(old, 2047) {
+		t.Fatal("child IDs changed before the edit")
+	}
 	if got, want := resultJSON(third.Materialize(), third.Error()), resultJSON(prog.ParseWith("main", d.Text(), ParseOptions{})); got != want {
 		t.Fatal("second shared generation differs from fresh parse")
 	}
-	if first.Text()[1024] != 'a' || second.Text()[1024] != 'a' || third.Text()[1024] != 'c' || second.Text()[2048] != 'b' {
+	if first.Text()[2048] != 'a' || second.Text()[2048] != 'b' || len(second.Text()) != 4096 || len(third.Text()) != 4095 {
 		t.Fatal("a retained version changed")
 	}
 	fourth, err := d.SnapshotWith(ParseOptions{})

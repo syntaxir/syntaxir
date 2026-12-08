@@ -122,7 +122,7 @@ method (Fields) Get(name string) (any, bool)
 method (Fields) Sorted() Fields
 type CaptureLocation struct{Name string; Path []int; Side bool; Value any}
 type Chunked[N any] struct{root *chunkNode[N]; height int; dist int32}
-type Data[N any] struct{Kind *Kind; Start int32; End int32; Text string; children []*N; Fields Fields; Fresh bool; Terminal bool; Labeled bool; chunked bool; Mark uint32; Box any}
+type Data[N any] struct{Kind *Kind; Start int32; End int32; Text string; children []*N; Fields Fields; Fresh bool; Terminal bool; Labeled bool; chunked bool; Box any}
 type ElemCursor[N any] struct{leaf []*N; pos int; dist int32; path []cursorStep[N]}
 type Fields []NodeField
 type JSONOutput struct{W io.Writer; Buf []byte}

@@ -157,15 +157,10 @@ type Parser struct {
 	// repetition began, to which each commit rewinds it.
 	frameStack   frameStack
 	streamFrames FrameMark
-	// Document edits: gen is the number of edits made before this parse, and edits records them
-	// (see moveResult). moved holds the copies made by MoveEmpty.
-	Gen    uint32
-	Edits  []DocEdit
-	Moved  map[*valueimpl.Node]*valueimpl.Node
-	Shifts map[uint32]int // ShiftOf of each generation in the current moveResult
-	// moveBase and baseShift are the generation and the shift of the memo entry being moved.
-	moveBase  uint32
-	baseShift int
+	// Document edits: Gen is the number of edits made before this parse, and Edits records them
+	// (AdvanceEntry).
+	Gen   uint32
+	Edits []DocEdit
 	// Runs and LastRuns are the repetition runs recorded in this Document parse and the previous
 	// one (resume.go). Runs is nil outside Document parses.
 	Runs, LastRuns map[RunKey]*RunRecord
@@ -282,11 +277,8 @@ type MemoEntry struct {
 	// From is the start of the examined input (detecting a line start may examine the preceding
 	// character).
 	From int
-	// Gen is the number of document edits when the node was stored or last brought up to date
-	// through this entry, and shift is how far edits have shifted the entry since; shifted reports
-	// that some edit shifted it (the shifts may cancel out, and nodes may have been moved through
-	// another result that shares them, so shift alone does not tell whether to move the node).
-	Gen   uint32
+	// shift is how far edits have shifted the entry since its node was stored or last placed at its
+	// position (shiftResult).
 	shift int32
 	// Errs holds the syntax errors recovered in this call, as the list that rec.since returned. They
 	// are recorded again, as one entry, when the memo entry is used.
@@ -320,7 +312,6 @@ type MemoEntry struct {
 	// Positional reports that the result depends on position values (.Start, .End). It cannot
 	// be shifted past an edit.
 	Positional bool
-	shifted    bool
 
 	// Seen is the number of document edits when the entry was last stored, or answered a lookup, in a
 	// parse. The entry is current in the parse at Gen edits if Seen is Gen; an entry of an earlier text
@@ -614,7 +605,7 @@ func (p *Parser) GrowBegin(key MemoKey, r *Rule) GrowState {
 	g.gp = gp
 	g.inCtx = gp < g.gi
 	g.Best = p.entry(g.inCtx)
-	*g.Best = MemoEntry{Ok: false, End: g.start, Examined: g.start, From: g.start, Growing: true, Gen: p.Gen, Vgen: p.Gen}
+	*g.Best = MemoEntry{Ok: false, End: g.start, Examined: g.start, From: g.start, Growing: true, Vgen: p.Gen}
 	if p.Missing != nil {
 		p.RecordMissingSeed(g.Best, g.missing)
 	}
@@ -646,7 +637,7 @@ func (p *Parser) growAdopt(g *GrowState, v *valueimpl.Node, errs RecEntry) {
 		// Only this growth holds its replaced seed.
 		p.Memo.Retire(old)
 	}
-	*g.Best = MemoEntry{Node: v, Ok: true, End: p.Pos, Examined: p.Hw, From: p.lw, Growing: true, Gen: p.Gen, Vgen: p.Gen, Errs: errs}
+	*g.Best = MemoEntry{Node: v, Ok: true, End: p.Pos, Examined: p.Hw, From: p.lw, Growing: true, Vgen: p.Gen, Errs: errs}
 	if p.Missing != nil {
 		p.RecordMissingSeed(g.Best, g.missing)
 	}
@@ -661,7 +652,7 @@ func (p *Parser) growAdopt(g *GrowState, v *valueimpl.Node, errs RecEntry) {
 func (p *Parser) growKeepStep(g *GrowState, v *valueimpl.Node, ok bool, errs RecEntry) *MemoEntry {
 	ds, st := p.growStepEnd(g)
 	res := new(MemoEntry)
-	*res = MemoEntry{Node: v, Ok: ok, End: p.Pos, Examined: st.examined, From: st.from, Growing: true, silent: st.silent, Gen: p.Gen, Vgen: p.Gen}
+	*res = MemoEntry{Node: v, Ok: ok, End: p.Pos, Examined: st.examined, From: st.from, Growing: true, silent: st.silent, Vgen: p.Gen}
 	if ok {
 		res.Errs = errs
 	} else {
@@ -705,7 +696,7 @@ func (p *Parser) GrowEnd(r *Rule, g *GrowState) (*valueimpl.Node, bool) {
 	if g.ctx {
 		// The seed may be shared by equal results of other growths (canonicalSeed).
 		cp := new(MemoEntry)
-		*cp = MemoEntry{Node: best.Node, Ok: best.Ok, End: best.End, Errs: best.Errs, Gen: p.Gen, Vgen: p.Gen}
+		*cp = MemoEntry{Node: best.Node, Ok: best.Ok, End: best.End, Errs: best.Errs, Vgen: p.Gen}
 		best = cp
 	}
 	best.Growing = false

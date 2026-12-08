@@ -959,7 +959,7 @@ func (t *TypedGen) joinKindCases(b *strings.Builder, u types.JoinTy, conv func(t
 func (t *TypedGen) converters(b *strings.Builder) {
 	span := "Span"
 	// nodeRange is the range of a node in a composite literal of TNode, which a parser without ranges leaves out.
-	nodeRange := fmt.Sprintf("Span: %s{Start: int(D(n).Start), End: int(D(n).End)}, ", span)
+	nodeRange := fmt.Sprintf("Span: %s{Start: n.Start(), End: n.End()}, ", span)
 	if t.spanless() {
 		nodeRange = ""
 	}
@@ -974,15 +974,15 @@ func (t *TypedGen) converters(b *strings.Builder) {
 // converter, so the typed value as a plain node is not remembered.
 func (a *astConv) toMatch(n *StoredNode) *TNode[string] {
 	a.step()
-	if n == nil || D(n).Kind == nil || D(n).Kind.Base != BaseString {
+	if n == nil || KindOfNode(n) == nil || KindOfNode(n).Base != BaseString {
 		return nil
 	}
-	named := D(n).Kind.IsNodeType()
+	named := KindOfNode(n).IsNodeType()
 	if !named {
-		if v, ok := a.values[n]; ok { return v.(*TNode[string]) }
+		if v, ok := a.values[RefOf(n)]; ok { return v.(*TNode[string]) }
 	}
 	v := astNew(&a.match)
-	*v = TNode[string]{%[3]sValue: D(n).Text}
+	*v = TNode[string]{%[3]sValue: n.Text()}
 	if !named {
 		a.remember(n, v)
 	}
@@ -996,15 +996,15 @@ func (a *astConv) toNode(n *StoredNode) *TNode[any] {
 	if n == nil || n.Type() == "error"%[2]s {
 		return nil
 	}
-	if v, ok := a.values[n]; ok {
+	if v, ok := a.values[RefOf(n)]; ok {
 		if v, ok := v.(*TNode[any]); ok { return v }
 	}
 	v := &TNode[any]{%[3]s}
-	if !D(n).Kind.IsNodeType() {
+	if !KindOfNode(n).IsNodeType() {
 		a.remember(n, v) // as toMatch
 	}
 	if n.IsTerminal() {
-		v.Value = D(n).Text
+		v.Value = n.Text()
 	} else {
 		v.Value = a.elems(n)
 	}
@@ -1013,10 +1013,10 @@ func (a *astConv) toNode(n *StoredNode) *TNode[any] {
 
 // elems converts the elements of a tuple or list.
 func (a *astConv) elems(n *StoredNode) []any {
-	out := make([]any, D(n).Len())
-	for i, c := range D(n).All() {
+	out := make([]any, n.Len())
+	for i, c := range NodeElems(n) {
 		a.step()
-		out[i] = a.anyValue(RefNode(c))
+		out[i] = a.anyValue(c)
 	}
 	return out
 }
@@ -1026,10 +1026,10 @@ func (a *astConv) toError(n *StoredNode) *Error {
 	if n == nil || n.Type() != "error" {
 		return nil
 	}
-	if v, ok := a.values[n]; ok { return v.(*Error) }
+	if v, ok := a.values[RefOf(n)]; ok { return v.(*Error) }
 	msg, _ := a.field(n, "message").(string)
 	v := astNew(&a.error)
-	*v = Error{Span: %[1]s{Start: int(D(n).Start), End: int(D(n).End)}, Message: msg}
+	*v = Error{Span: %[1]s{Start: n.Start(), End: n.End()}, Message: msg}
 	a.remember(n, v)
 	return v
 }
@@ -1041,11 +1041,11 @@ func (a *astConv) toError(n *StoredNode) *Error {
 	if n == nil || n.Type() != "missing" {
 		return nil
 	}
-	if v, ok := a.values[n]; ok { return v.(*Missing) }
+	if v, ok := a.values[RefOf(n)]; ok { return v.(*Missing) }
 	expected, _ := a.field(n, "expected").(string)
 	msg, _ := a.field(n, "message").(string)
 	v := astNew(&a.missing)
-	*v = Missing{Span: %[1]s{Start: int(D(n).Start), End: int(D(n).End)}, Expected: expected, Message: msg}
+	*v = Missing{Span: %[1]s{Start: n.Start(), End: n.End()}, Expected: expected, Message: msg}
 	a.remember(n, v)
 	return v
 }
@@ -1075,14 +1075,14 @@ func (a *astConv) toErrorValue(n *StoredNode) ErrorValue {
 	for _, name := range t.NodeTypes {
 		// A node of a named node type converts as the node it was converted from (baseNode).
 		n, _ := t.G.Prog.Check.NodeTypeOf(name)
-		fmt.Fprintf(b, "func (a *astConv) %[4]s(n *StoredNode) *%[1]s {\n\ta.step()\n\tif n == nil || n.Type() != %[2]q {\n\t\treturn nil\n\t}\n\tif v, ok := a.values[n]; ok { return v.(*%[1]s) }\n\tu := %[3]s\n\tif u == nil {\n\t\treturn nil\n\t}\n\tv := &%[1]s{%[5]s: *u}\n\ta.remember(n, v)\n\treturn v\n}\n\n", t.ref(name), name, t.conv(n.Underlying(), "BaseNode(n)"), convName(name), embeddedName(t.goType(n.Underlying())))
+		fmt.Fprintf(b, "func (a *astConv) %[4]s(n *StoredNode) *%[1]s {\n\ta.step()\n\tif n == nil || n.Type() != %[2]q {\n\t\treturn nil\n\t}\n\tif v, ok := a.values[RefOf(n)]; ok { return v.(*%[1]s) }\n\tu := %[3]s\n\tif u == nil {\n\t\treturn nil\n\t}\n\tv := &%[1]s{%[5]s: *u}\n\ta.remember(n, v)\n\treturn v\n}\n\n", t.ref(name), name, t.conv(n.Underlying(), "BaseNode(n)"), convName(name), embeddedName(t.goType(n.Underlying())))
 	}
 	for _, name := range t.structs {
-		structSpan := fmt.Sprintf("\tv.%[1]s = %[1]s{Start: int(D(n).Start), End: int(D(n).End)}\n", span)
+		structSpan := fmt.Sprintf("\tv.%[1]s = %[1]s{Start: n.Start(), End: n.End()}\n", span)
 		if t.spanless() {
 			structSpan = ""
 		}
-		fmt.Fprintf(b, "func (a *astConv) %[4]s(n *StoredNode) *%[1]s {\n\ta.step()\n\tif n == nil || n.Type() != %[2]q {\n\t\treturn nil\n\t}\n\tif v, ok := a.values[n]; ok { return v.(*%[1]s) }\n\tv := astNew(&a.t%[5]s)\n\ta.remember(n, v)\n%[6]s", t.ref(name), name, span, convName(name), name, structSpan)
+		fmt.Fprintf(b, "func (a *astConv) %[4]s(n *StoredNode) *%[1]s {\n\ta.step()\n\tif n == nil || n.Type() != %[2]q {\n\t\treturn nil\n\t}\n\tif v, ok := a.values[RefOf(n)]; ok { return v.(*%[1]s) }\n\tv := astNew(&a.t%[5]s)\n\ta.remember(n, v)\n%[6]s", t.ref(name), name, span, convName(name), name, structSpan)
 		if len(t.Info.Fields[name]) > 0 {
 			// Fields are set in the order the action set them; look each one up.
 			for _, f := range t.Info.Fields[name] {
@@ -1120,14 +1120,14 @@ func (a *astConv) toErrorValue(n *StoredNode) ErrorValue {
 	}
 	// List converters and the helpers of value-model types (more may be added while writing them,
 	// for lists of lists).
-	b.WriteString("// nodeValue returns the Value of node n: its text, or its converted elements.\nfunc (a *astConv) nodeValue(n *StoredNode) any {\n\tif n.IsTerminal() {\n\t\treturn D(n).Text\n\t}\n\treturn a.elems(n)\n}\n\n")
+	b.WriteString("// nodeValue returns the Value of node n: its text, or its converted elements.\nfunc (a *astConv) nodeValue(n *StoredNode) any {\n\tif n.IsTerminal() {\n\t\treturn n.Text()\n\t}\n\treturn a.elems(n)\n}\n\n")
 	helpers := 0
 	for i := 0; ; {
 		for ; i < len(t.listOrder); i++ {
 			l := t.listOrder[i]
 			elem := t.goType(l.elem)
-			conv := t.conv(l.elem, "UnboxNode(RefNode(c))")
-			fmt.Fprintf(b, "func (a *astConv) %[1]s(n *StoredNode) []%[2]s {\n\ta.step()\n\tif n == nil {\n\t\treturn nil\n\t}\n\tout := astSlice(&a.%[1]sChunk, D(n).Len())\n\tfor i, c := range D(n).All() {\n\t\ta.step()\n\t\tout[i] = %[3]s\n\t}\n\treturn out\n}\n\n", l.name, elem, conv)
+			conv := t.conv(l.elem, "UnboxNode(c)")
+			fmt.Fprintf(b, "func (a *astConv) %[1]s(n *StoredNode) []%[2]s {\n\ta.step()\n\tif n == nil {\n\t\treturn nil\n\t}\n\tout := astSlice(&a.%[1]sChunk, n.Len())\n\tfor i, c := range NodeElems(n) {\n\t\ta.step()\n\t\tout[i] = %[3]s\n\t}\n\treturn out\n}\n\n", l.name, elem, conv)
 		}
 		if !t.nodeHelpers(b, &helpers) && i == len(t.listOrder) {
 			break
@@ -1135,7 +1135,7 @@ func (a *astConv) toErrorValue(n *StoredNode) ErrorValue {
 	}
 	// The converter, written last because the list converters are known only now: a chunk of
 	// values per type and of elements per list type.
-	b.WriteString("// astConv converts nodes into typed values.\ntype astConv struct {\n\tcontrol *BudgetControl\n\tsteps uint64 // the steps of the conversion so far (step)\n\tvalues map[*StoredNode]any // preserve aliases when one node appears in multiple fields or lists\n\tmatch astChunk[TNode[string]]\n\terror astChunk[Error]\n")
+	b.WriteString("// astConv converts nodes into typed values.\ntype astConv struct {\n\tcontrol *BudgetControl\n\tsteps uint64 // the steps of the conversion so far (step)\n\tvalues map[NodeRef]any // preserve aliases when one node appears in multiple fields or lists\n\tmatch astChunk[TNode[string]]\n\terror astChunk[Error]\n")
 	if t.missing() {
 		b.WriteString("\tmissing astChunk[Missing]\n")
 	}
@@ -1147,8 +1147,8 @@ func (a *astConv) toErrorValue(n *StoredNode) ErrorValue {
 	}
 	b.WriteString("}\n\n")
 	b.WriteString(`func (a *astConv) remember(n *StoredNode, v any) {
- if a.values == nil { a.values = make(map[*StoredNode]any) }
- a.values[n] = v
+ if a.values == nil { a.values = make(map[NodeRef]any) }
+ a.values[RefOf(n)] = v
 }
 // step counts one step of the conversion, which charges no compute units (the values a parse
 // builds charge nothing in any representation), and observes cancellation and the memory limit
@@ -1890,8 +1890,8 @@ var astHelperUnits = []shakeUnit{
 `},
 	{"astKid", `// astKid returns the value of element i of the tuple node n (nil if there is none).
 func astKid(n *StoredNode, i int) any {
-	if i < D(n).Len() {
-		return UnboxNode(ElemNode(D(n), i))
+	if i < n.Len() {
+		return UnboxNode(ElemNode(n, i))
 	}
 	return nil
 }

@@ -149,11 +149,11 @@ func (t *TypedGen) nodeHelpers(b *strings.Builder, done *int) bool {
 			}
 			b.WriteString("\treturn out\n")
 		case types.NodeTy:
-			fmt.Fprintf(b, "\tn := astNode(v)\n\tif n == nil || n.Type() == \"error\" {\n\t\treturn nil\n\t}\n\tout := &%s{%s}\n", g[1:], t.rangeLit("Span{Start: int(D(n).Start), End: int(D(n).End)}"))
+			fmt.Fprintf(b, "\tn := astNode(v)\n\tif n == nil || n.Type() == \"error\" {\n\t\treturn nil\n\t}\n\tout := &%s{%s}\n", g[1:], t.rangeLit("Span{Start: n.Start(), End: n.End()}"))
 			switch value := x.Value.(type) {
 			case types.BasicTy:
 				if value == types.TyString {
-					b.WriteString("\tout.Value = D(n).Text\n")
+					b.WriteString("\tout.Value = n.Text()\n")
 				} else {
 					fmt.Fprintf(b, "\tout.Value = %s\n", t.conv(value, "a.nodeValue(n)"))
 				}

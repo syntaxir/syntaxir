@@ -28,8 +28,8 @@ import (
 // Edit applies these rules only to the results at the edited positions; any other result applies
 // the edits made since its last use when it is next looked up (AdvanceEntry).
 //
-// The nodes of a shifted result are moved in place when the result is reused (moveResult), so
-// trees returned by earlier parses change with them.
+// A shifted result is placed under the shift when it is reused (shiftResult): its nodes do not
+// change, so trees returned by earlier parses keep their positions.
 type Document struct {
 	changes  *documentChanges
 	identity *documentIdentity
@@ -41,7 +41,7 @@ type Document struct {
 	in       state.Input // current text (fully loaded)
 	memo     *state.MemoTable
 	stats    runtime.ParseStats
-	edits    []state.DocEdit // all edits so far; nodes record how many their positions account for
+	edits    []state.DocEdit // all edits so far, which memo entries apply when they are looked up
 	runs     map[state.RunKey]*state.RunRecord
 	runGen   uint32             // edit generation of runs; unchanged parses keep this map
 	kids     []*valueimpl.Node  // the parser's stack of repetition values, kept for the next parse

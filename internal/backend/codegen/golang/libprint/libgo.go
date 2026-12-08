@@ -635,23 +635,11 @@ func goTarget(s goSpec) *print.Target {
 			return "int(" + a[0] + ".from)"
 		case "memo.pinned":
 			return a[0] + ".pinned"
-		case "memo.shifted":
-			if typed {
-				// The typed library moves a value by its shift (typedMove), so a value has to move exactly
-				// when the shift is not zero.
-				return "(" + a[0] + ".shift != 0)"
-			}
-			return a[0] + ".shifted"
 		case "memo.applied":
 			return "int(" + a[0] + ".vgen)"
 		case "memo.advance":
-			s := fmt.Sprintf("%[1]s.end += int32(%[4]s)\n%[1]s.from, %[1]s.examined = int32(%[2]s), uint32(%[3]s)\n%[1]s.far += int32(%[4]s)\n%[1]s.shift += int32(%[6]s)\n%[1]s.vgen = uint32(%[5]s)",
-				a[0], a[1], a[2], a[3], a[5], a[6])
-			if typed {
-				// The shifted flag of the typed library is the shift's (memo.shifted): it does not record it.
-				return s
-			}
-			return s + fmt.Sprintf("\n%s.shifted = %s", a[0], a[4])
+			return fmt.Sprintf("%[1]s.end += int32(%[4]s)\n%[1]s.from, %[1]s.examined = int32(%[2]s), uint32(%[3]s)\n%[1]s.far += int32(%[4]s)\n%[1]s.shift += int32(%[6]s)\n%[1]s.vgen = uint32(%[5]s)",
+				a[0], a[1], a[2], a[3], a[4], a[5])
 		case "edit.count":
 			return "len(" + a[0] + ")"
 		case "edit.start", "edit.end", "edit.delta", "edit.shift":
@@ -817,10 +805,6 @@ p.lastKept = p.arena[off:len(p.arena):len(p.arena)]
 			e := dst[0]
 			fields := fmt.Sprintf("%s: %s, ok: %s, end: int32(%s), silent: %s", valueField, a[7], a[4], a[5], a[6])
 			fields += ", vgen: p.gen"
-			if !typed {
-				// The nodes of the value hold positions of the current text (documentMove).
-				fields += ", ngen: p.gen"
-			}
 			return fmt.Sprintf("%s%s%s\n*%s = %s{%s}\n%[4]s.setRecs(%[9]s)\n%[4]s = p.memoPut(%[7]s, %[8]s, %[4]s)", e, op, alloc, e, entryType, fields, key(), a[9], a[8]), true
 		}
 		return "", false

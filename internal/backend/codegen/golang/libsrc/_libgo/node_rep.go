@@ -1,6 +1,7 @@
 package libgo
 
 import (
+	"iter"
 	"unsafe"
 
 	"syntaxir.dev/sxir/pkg/runtime/value/impl"
@@ -23,19 +24,50 @@ type Data = valueimpl.Data[valueimpl.Node]
 // D is for generated parsers; not a stable API.
 func D(n *valueimpl.Node) *Data { return (*Data)(unsafe.Pointer(n)) }
 
-// RefNode returns the value of the element r of a list: its node at its distance, which is the
+// ElemNode returns the value of the element i of the list or tuple that the slot value n
+// denotes: the element's node at n's distance plus the one its list places it at, which is the
 // node itself at distance 0 and otherwise a shift object of it.
 //
-// RefNode is for generated parsers; not a stable API.
-func RefNode(r valueimpl.Ref[valueimpl.Node]) *valueimpl.Node {
-	return valueimpl.ShiftHeap(r.Node, r.Dist)
+// ElemNode is for generated parsers; not a stable API.
+func ElemNode(n *valueimpl.Node, i int) *valueimpl.Node {
+	t, d := valueimpl.Follow(n, 0)
+	x, xd := D(t).Elem(i)
+	return valueimpl.ShiftHeap(x, d+xd)
 }
 
-// ElemNode returns the value of the element i of the list or tuple d, as RefNode does.
+// NodeElems yields the elements of the list or tuple that the slot value n denotes in order, each
+// as ElemNode returns it.
 //
-// ElemNode is for generated parsers; not a stable API.
-func ElemNode(d *Data, i int) *valueimpl.Node {
-	return valueimpl.ShiftHeap(d.Elem(i))
+// NodeElems is for generated parsers; not a stable API.
+func NodeElems(n *valueimpl.Node) iter.Seq2[int, *valueimpl.Node] {
+	return func(yield func(int, *valueimpl.Node) bool) {
+		t, d := valueimpl.Follow(n, 0)
+		for i, r := range D(t).All() {
+			if !yield(i, valueimpl.ShiftHeap(r.Node, d+r.Dist)) {
+				return
+			}
+		}
+	}
+}
+
+// KindOfNode returns the kind of the node that the slot value n denotes: its target's, when n is a
+// shift object.
+//
+// KindOfNode is for generated parsers; not a stable API.
+func KindOfNode(n *valueimpl.Node) *valueimpl.Kind { return D(valueimpl.Target(n)).Kind }
+
+// NodeRef is the identity of a value: the stored node and the distance it stands at (record 082).
+//
+// NodeRef is for generated parsers; not a stable API.
+type NodeRef = valueimpl.Ref[valueimpl.Node]
+
+// RefOf returns the identity of the slot value n, which two slots that hold the same stored node
+// at the same distance share, whether either holds a shift object of it.
+//
+// RefOf is for generated parsers; not a stable API.
+func RefOf(n *valueimpl.Node) NodeRef {
+	t, d := valueimpl.Follow(n, 0)
+	return NodeRef{Node: t, Dist: d}
 }
 
 // nodeOf returns the node whose representation is d.

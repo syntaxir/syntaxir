@@ -94,7 +94,7 @@ func TestTypedSpliceMatchesEagerReference(t *testing.T) {
 			start := rng.Intn(n + 3)
 			end := start + rng.Intn(4)
 			delta := start - end + rng.Intn(4)
-			ed := newDocumentEdit(start, end, delta, delta, end)
+			ed := newDocumentEdit(start, end, delta, delta)
 			log = append(log, ed)
 			d.splice(log)
 			want = eagerSplice(want, pinned, errs, ed)

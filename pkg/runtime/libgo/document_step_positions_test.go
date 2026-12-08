@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"testing"
 
-	"syntaxir.dev/sxir/internal/testing/valuetest"
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
 	"syntaxir.dev/sxir/pkg/runtime/value"
 	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
@@ -80,20 +79,21 @@ func stepPositionRules(check func(p *Parser, n *valueimpl.Node), numEvals *int) 
 // current text: the text of a num at its range, and the range of a sequence from its first child's start
 // to its last child's end; "" if there is none.
 func stalePosition(text []rune, n *valueimpl.Node) string {
-	d := D(n)
-	if d.Start < 0 || d.End < d.Start || int(d.End) > len(text) {
-		return fmt.Sprintf("%v %d-%d outside the text", value.NodeOf(n).Kind(), d.Start, d.End)
+	d, start, end := D(valueimpl.Target(n)), n.Start(), n.End()
+	if start < 0 || end < start || end > len(text) {
+		return fmt.Sprintf("%v %d-%d outside the text", value.NodeOf(n).Kind(), start, end)
 	}
 	if d.Terminal {
-		if got := string(text[d.Start:d.End]); got != d.Text {
-			return fmt.Sprintf("%q at %d-%d reads %q", d.Text, d.Start, d.End, got)
+		if got := string(text[start:end]); got != d.Text {
+			return fmt.Sprintf("%q at %d-%d reads %q", d.Text, start, end, got)
 		}
 		return ""
 	}
-	if first, last := D(valuetest.At(d.Elem(0))), D(valuetest.At(d.Elem(d.Len()-1))); first.Start != d.Start || last.End != d.End {
-		return fmt.Sprintf("sequence %d-%d over children %d-%d", d.Start, d.End, first.Start, last.End)
+	elems := resolvedElems(n)
+	if first, last := elems[0], elems[len(elems)-1]; first.Start() != start || last.End() != end {
+		return fmt.Sprintf("sequence %d-%d over children %d-%d", start, end, first.Start(), last.End())
 	}
-	for _, c := range valuetest.Elems(d) {
+	for _, c := range elems {
 		if s := stalePosition(text, c); s != "" {
 			return s
 		}
@@ -103,8 +103,9 @@ func stalePosition(text []rune, n *valueimpl.Node) string {
 
 // TestDocumentStepResultsHaveCurrentPositions checks that the results of the steps of a growth in a
 // context, which canonicalSeed compares, hold positions of the current text in a Document parse after an
-// edit before them, when they hold reused results that the edit moved: a Document moves a reused value
-// (documentMove) before a step can hold it, so that comparing Start and End compares current positions.
+// edit before them, when they hold reused results that the edit moved: a Document places a reused value
+// under its shift (documentMove) before a step can hold it, so that comparing Start and End compares
+// current positions.
 func TestDocumentStepResultsHaveCurrentPositions(t *testing.T) {
 	var (
 		stale    []string

@@ -52,7 +52,7 @@ func TestAdvanceEntryMatchesItsContract(t *testing.T) {
 		}
 		pos := rng.IntN(24)
 		before := MemoEntry{Pos: pos, From: pos - rng.IntN(2), Examined: pos + rng.IntN(6), End: pos + rng.IntN(3), Far: pos + rng.IntN(7),
-			Growing: rng.IntN(16) == 0, Positional: rng.IntN(8) == 0, shift: int32(rng.IntN(3)), shifted: rng.IntN(4) == 0,
+			Growing: rng.IntN(16) == 0, Positional: rng.IntN(8) == 0, shift: int32(rng.IntN(3)),
 			Vgen: uint32(rng.IntN(len(log) + 1))}
 		if rng.IntN(8) == 0 {
 			before.Errs = ErrEntry(&value.SyntaxError{})
@@ -74,7 +74,6 @@ func TestAdvanceEntryMatchesItsContract(t *testing.T) {
 				want.Examined += ed.Delta
 				want.Far += ed.Delta
 				want.shift += int32(ed.Delta)
-				want.shifted = want.shifted || ed.Delta != 0
 			}
 		}
 		if ok {
@@ -115,7 +114,7 @@ func TestMemoLookupChargesItsPendingEdits(t *testing.T) {
 	}
 	store := func(p *Parser, k MemoKey, from, examined int) {
 		e := p.Memo.Alloc()
-		*e = MemoEntry{Ok: true, End: k.Pos + 1, From: from, Examined: examined, Gen: p.Gen, Vgen: p.Gen}
+		*e = MemoEntry{Ok: true, End: k.Pos + 1, From: from, Examined: examined, Vgen: p.Gen}
 		p.MemoPut(k, e)
 	}
 	edit := func(p *Parser, start, end, delta int) {
@@ -236,7 +235,7 @@ func TestMemoChainChargesAtItsBounds(t *testing.T) {
 		// entries than the walk compares builds the index, and later ones probe it.
 		got := spent(p, func() {
 			e := p.Memo.Alloc()
-			*e = MemoEntry{Ok: true, End: 6, From: 5, Examined: 6, Gen: p.Gen, Vgen: p.Gen}
+			*e = MemoEntry{Ok: true, End: 6, From: 5, Examined: 6, Vgen: p.Gen}
 			p.MemoPut(key(v), e)
 		})
 		if got != 0 {
@@ -260,7 +259,7 @@ func TestMemoChainChargesAtItsBounds(t *testing.T) {
 	// The chain holds the newest entry first, so the key stored first is the last of the chain.
 	got := spent(p, func() {
 		e := p.Memo.Alloc()
-		*e = MemoEntry{Ok: true, End: 6, From: 5, Examined: 6, Gen: p.Gen, Vgen: p.Gen}
+		*e = MemoEntry{Ok: true, End: 6, From: 5, Examined: 6, Vgen: p.Gen}
 		p.MemoPut(key(0), e)
 	})
 	if got != 0 {
@@ -297,7 +296,7 @@ func TestMemoStoreChargesNoSlotGrowth(t *testing.T) {
 			slots := len(p.Memo.Slots)
 			got := spent(p, func() {
 				e := p.Memo.Alloc()
-				*e = MemoEntry{Ok: true, End: pos, Gen: p.Gen, Vgen: p.Gen}
+				*e = MemoEntry{Ok: true, End: pos, Vgen: p.Gen}
 				p.MemoPut(MemoKey{Pos: pos}, e)
 			})
 			if got != 0 {
@@ -382,7 +381,7 @@ func TestMemoChargesMatchTheModel(t *testing.T) {
 				want := costBound(model, storeOp, args)
 				got := spent(p, func() {
 					e := p.Memo.Alloc()
-					*e = MemoEntry{Ok: true, End: pos + 1, From: from, Examined: examined, Gen: p.Gen, Vgen: p.Gen}
+					*e = MemoEntry{Ok: true, End: pos + 1, From: from, Examined: examined, Vgen: p.Gen}
 					p.MemoPut(keyOf(pos, v), e)
 					delete(decided, e)
 				})
@@ -454,16 +453,12 @@ func TestMemoChargesMatchTheModel(t *testing.T) {
 	}
 }
 
-// movedBound returns the bound of doc.move for a value of the given nodes and edges, with the given
-// edits to replay.
-func movedBound(nodes, edges, edits int) uint64 { return uint64(2*(nodes+edges) + edits) }
-
-func TestDocMoveChargesAtItsBound(t *testing.T) {
+// TestDocMoveChargesOneStep checks that doc.move places a reused value under one shift at one step
+// of the Document's work, whatever the value holds, and visits no node: every stored node stays as
+// it was, and the entry keeps the shifted value.
+func TestDocMoveChargesOneStep(t *testing.T) {
 	t.Parallel()
-	entry := func(p *Parser, n *valueimpl.Node) *MemoEntry {
-		return &MemoEntry{Node: n, shift: 1, shifted: true, Gen: 0}
-	}
-	moved := func(p *Parser, e *MemoEntry) uint64 { return spent(p, func() { p.moveResult(e) }) }
+	moved := func(p *Parser, e *MemoEntry) uint64 { return spent(p, func() { p.shiftResult(e) }) }
 	edited := func(n int) *Parser {
 		p := docParser()
 		for range n {
@@ -472,136 +467,69 @@ func TestDocMoveChargesAtItsBound(t *testing.T) {
 		p.Gen = uint32(n)
 		return p
 	}
-	t.Run("an empty root reaches the bound", func(t *testing.T) {
-		// One unit for the copy, and one to forget it: the second pass of a copying target.
-		p := edited(1)
-		n := nodes.Ptr(nodes.Data{Start: 3, End: 3})
-		if got := moved(p, entry(p, n)); got != movedBound(1, 0, 0) {
-			t.Fatalf("charged %d", got)
-		}
-	})
-	t.Run("a tree of non-empty nodes charges one pass", func(t *testing.T) {
-		p := edited(1)
-		a, b, f := nodes.Ptr(nodes.Data{Start: 2, End: 3}), nodes.Ptr(nodes.Data{Start: 3, End: 4}), nodes.Ptr(nodes.Data{Start: 4, End: 5})
-		n := nodes.Ptr(nodes.Data{Start: 2, End: 5, Fields: valueimpl.Fields{{Name: "f", Value: f}}}.WithElems([]*valueimpl.Node{a, b}))
-		if got := moved(p, entry(p, n)); got != 7 {
-			t.Fatalf("charged %d", got)
-		}
-	})
-	t.Run("a shared node with children moves once", func(t *testing.T) {
-		// The root visits its two references to g, but g moves on the first: the second finds it of the
-		// current generation, and a node of the tree that is not a leaf takes its generation there.
-		p := edited(1)
-		leaf := nodes.Ptr(nodes.Data{Start: 2, End: 3})
-		g := nodes.Ptr(nodes.Data{Start: 2, End: 3}.WithElems([]*valueimpl.Node{leaf}))
-		n := nodes.Ptr(nodes.Data{Start: 2, End: 3}.WithElems([]*valueimpl.Node{g, g}))
-		if got := moved(p, entry(p, n)); got != 6 || nodes.D(g).Start != 3 || nodes.D(leaf).Start != 3 {
-			t.Fatalf("charged %d, g at %d, its leaf at %d", got, nodes.D(g).Start, nodes.D(leaf).Start)
-		}
-	})
-	t.Run("a shared empty node charges each reference", func(t *testing.T) {
-		// Visits of the root and of three references, three edges, and two copies to forget.
-		p := edited(1)
-		c := nodes.Ptr(nodes.Data{Start: 3, End: 3})
-		n := nodes.Ptr(nodes.Data{Start: 3, End: 3}.WithElems([]*valueimpl.Node{c, c, c}))
-		got := moved(p, entry(p, n))
-		if got != 4+3+2 || got > movedBound(2, 3, 0) {
-			t.Fatalf("charged %d", got)
-		}
-	})
-	t.Run("each generation replays its edits once", func(t *testing.T) {
-		// Nodes last moved through other results, after 1, 2 and 2 edits of 4: the replays charge 3 and
-		// 2, once for the generation, and forgetting the two generations charges one each.
-		p := edited(4)
-		a := nodes.Ptr(nodes.Data{Start: 2, End: 3, Mark: 1})
-		b := nodes.Ptr(nodes.Data{Start: 3, End: 4, Mark: 2})
-		c := nodes.Ptr(nodes.Data{Start: 4, End: 5, Mark: 2})
-		n := nodes.Ptr(nodes.Data{Start: 2, End: 5}.WithElems([]*valueimpl.Node{a, b, c}))
-		got := moved(p, entry(p, n))
-		if got != 7+3+2+2 || got > movedBound(4, 3, 3+2) {
-			t.Fatalf("charged %d", got)
-		}
-	})
-	t.Run("a value with one node per generation stays within the bound", func(t *testing.T) {
-		// Each generation has one node and replays one edit: the replay, the node and the unit that
-		// forgets the generation use up the node's second unit.
-		p := edited(1)
-		n := nodes.Ptr(nodes.Data{Start: 2, End: 3})
-		p.Edits = append(p.Edits, DocEdit{Delta: 1})
-		p.Gen = 2
-		nodes.D(n).Mark = 1
-		e := entry(p, n)
-		if got := moved(p, e); got != 1+1+1 || got > movedBound(1, 0, 1) {
-			t.Fatalf("charged %d", got)
-		}
-	})
-	t.Run("the nodes of the entry's generation replay nothing", func(t *testing.T) {
-		p := edited(3)
-		n := nodes.Ptr(nodes.Data{Start: 2, End: 3, Mark: 1})
-		e := &MemoEntry{Node: n, shift: 5, shifted: true, Gen: 1}
-		if got := moved(p, e); got != 1 || nodes.D(n).Start != 7 {
-			t.Fatalf("charged %d, start %d", got, nodes.D(n).Start)
-		}
-		if e.Gen != 3 || e.shift != 0 || e.shifted {
-			t.Fatalf("the entry is not current: %+v", e)
-		}
-	})
-	t.Run("a root that another result moved stays", func(t *testing.T) {
-		p := edited(1)
-		n := nodes.Ptr(nodes.Data{Start: 2, End: 3, Mark: 1})
-		if got := moved(p, entry(p, n)); got != 0 || nodes.D(n).Start != 2 {
-			t.Fatalf("charged %d, start %d", got, nodes.D(n).Start)
-		}
-	})
-	t.Run("a shared node moves once", func(t *testing.T) {
-		// The root, three edges, and the shared node once.
-		p := edited(1)
-		c := nodes.Ptr(nodes.Data{Start: 3, End: 4})
-		n := nodes.Ptr(nodes.Data{Start: 2, End: 5, Fields: valueimpl.Fields{{Name: "f", Value: c}}}.WithElems([]*valueimpl.Node{c, c}))
-		if got := moved(p, entry(p, n)); got != 1+3+1 || nodes.D(c).Start != 4 {
-			t.Fatalf("charged %d, start %d", got, nodes.D(c).Start)
-		}
-		p = edited(1)
-		c = nodes.Ptr(nodes.Data{Start: 3, End: 4})
-		n = nodes.Ptr(nodes.Data{Start: 2, End: 5, Fields: valueimpl.Fields{{Name: "f", Value: c}, {Name: "g", Value: c}}})
-		if got := moved(p, entry(p, n)); got != 1+2+1 || nodes.D(c).Start != 4 {
-			t.Fatalf("fields: charged %d, start %d", got, nodes.D(c).Start)
-		}
-	})
-	t.Run("an empty child stays when nothing moves", func(t *testing.T) {
-		p := edited(1)
-		c := nodes.Ptr(nodes.Data{Start: 3, End: 3})
-		n := nodes.Ptr(nodes.Data{Start: 2, End: 5}.WithElems([]*valueimpl.Node{c}))
-		e := &MemoEntry{Node: n, shifted: true}
-		if got := moved(p, e); got != 2 || valuetest.At(nodes.D(n).Elem(0)) != c {
-			t.Fatalf("charged %d", got)
-		}
-	})
-	t.Run("an empty node charges its fields", func(t *testing.T) {
-		// The copy, one field, and forgetting the copy.
-		p := edited(1)
-		n := nodes.Ptr(nodes.Data{Start: 3, End: 3, Fields: valueimpl.Fields{{Name: "f", Value: "x"}}})
-		if got := moved(p, entry(p, n)); got != 3 || got > movedBound(1, 1, 0) {
-			t.Fatalf("charged %d", got)
-		}
-	})
-	t.Run("many copies are dropped, not forgotten one by one", func(t *testing.T) {
-		p := edited(1)
-		kids := make([]*valueimpl.Node, 1025)
-		for i := range kids {
-			kids[i] = nodes.Ptr(nodes.Data{Start: 3, End: 3})
-		}
-		n := nodes.Ptr(nodes.Data{Start: 3, End: 4}.WithElems(kids))
-		if got := moved(p, entry(p, n)); got != 1+2*1025 {
-			t.Fatalf("charged %d", got)
-		}
-	})
+	leaf := func(start, end int32) *valueimpl.Node { return nodes.Ptr(nodes.Data{Start: start, End: end}) }
+	many := make([]*valueimpl.Node, 1025)
+	for i := range many {
+		many[i] = leaf(3, 3)
+	}
+	shared, sharedEmpty := leaf(3, 4), leaf(3, 3)
+	g := nodes.Ptr(nodes.Data{Start: 2, End: 3}.WithElems([]*valueimpl.Node{leaf(2, 3)}))
+	for _, c := range []struct {
+		name string
+		n    *valueimpl.Node
+	}{
+		{"an empty root", leaf(3, 3)},
+		{"a tree of non-empty nodes", nodes.Ptr(nodes.Data{Start: 2, End: 5, Fields: valueimpl.Fields{{Name: "f", Value: leaf(4, 5)}}}.WithElems([]*valueimpl.Node{leaf(2, 3), leaf(3, 4)}))},
+		{"a shared node with children", nodes.Ptr(nodes.Data{Start: 2, End: 3}.WithElems([]*valueimpl.Node{g, g}))},
+		{"a shared empty node", nodes.Ptr(nodes.Data{Start: 3, End: 3}.WithElems([]*valueimpl.Node{sharedEmpty, sharedEmpty, sharedEmpty}))},
+		{"a shared node", nodes.Ptr(nodes.Data{Start: 2, End: 5, Fields: valueimpl.Fields{{Name: "f", Value: shared}}}.WithElems([]*valueimpl.Node{shared, shared}))},
+		{"an empty node with a field", nodes.Ptr(nodes.Data{Start: 3, End: 3, Fields: valueimpl.Fields{{Name: "f", Value: "x"}}})},
+		{"many empty children", nodes.Ptr(nodes.Data{Start: 3, End: 4}.WithElems(many))},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			p := edited(3)
+			before := snapshotData(c.n)
+			e := &MemoEntry{Node: c.n, shift: 5}
+			if got := moved(p, e); got != 1 {
+				t.Fatalf("charged %d, want 1", got)
+			}
+			if !e.Node.IsShift() || valueimpl.Target(e.Node) != c.n || e.Node.Start() != int(nodes.D(c.n).Start)+5 || e.shift != 0 {
+				t.Fatalf("the entry holds %v at %d with shift %d left, want the value under a shift of 5", valueimpl.Target(e.Node) == c.n, e.Node.Start(), e.shift)
+			}
+			if after := snapshotData(c.n); !reflect.DeepEqual(after, before) {
+				t.Fatal("placing the shift changed a stored node")
+			}
+		})
+	}
 	t.Run("an entry with no value charges nothing", func(t *testing.T) {
 		p := edited(1)
-		if got := moved(p, entry(p, nil)); got != 0 {
-			t.Fatalf("charged %d", got)
+		e := &MemoEntry{shift: 1}
+		if got := moved(p, e); got != 0 || e.shift != 0 {
+			t.Fatalf("charged %d, shift %d left", got, e.shift)
 		}
 	})
+}
+
+// snapshotData returns the representations of the nodes reachable from n, in the order of a walk.
+func snapshotData(n *valueimpl.Node) []nodes.Data {
+	var out []nodes.Data
+	var walk func(n *valueimpl.Node)
+	walk = func(n *valueimpl.Node) {
+		if n == nil {
+			return
+		}
+		out = append(out, *nodes.D(n))
+		for _, c := range valuetest.Elems(nodes.D(n)) {
+			walk(c)
+		}
+		for _, f := range nodes.D(n).Fields {
+			if c, ok := f.Value.(*valueimpl.Node); ok {
+				walk(c)
+			}
+		}
+	}
+	walk(n)
+	return out
 }
 
 // oldRun returns n elements of length 2 from position 0, each with the expectations exp.
@@ -629,8 +557,7 @@ func events(p *Parser, f func()) uint64 {
 }
 
 // tailWork returns the units of work of the Document that run.tail does to take, after the last of
-// the gen edits, an element with the value v of the run that the parse before recorded; v moves in
-// place.
+// the gen edits, an element with the value v of the run that the parse before recorded.
 func tailWork(edits []DocEdit, gen uint32, v *valueimpl.Node) uint64 {
 	p := docParser()
 	p.Edits, p.Gen = edits, gen
@@ -700,12 +627,13 @@ func TestRunOperationsChargeNoEvent(t *testing.T) {
 			}
 		}
 	})
-	t.Run("run.tail moves the element", func(t *testing.T) {
+	t.Run("run.tail shifts the element", func(t *testing.T) {
 		p := docParser()
 		p.Edits, p.Gen = []DocEdit{{Start: 0, End: 0, Delta: 2}}, 1
 		r := run(oldRun(1, exp), p.Edits[0])
 		r.J = 0
-		r.Old[0].V = nodes.Ptr(nodes.Data{Start: 0, End: 0})
+		v := nodes.Ptr(nodes.Data{Start: 0, End: 0})
+		r.Old[0].V = v
 		if got := events(p, func() {
 			if _, ok := p.RunTail(&r); !ok {
 				t.Fatal("the element is after the edit")
@@ -714,42 +642,21 @@ func TestRunOperationsChargeNoEvent(t *testing.T) {
 			t.Fatalf("charged %d", got)
 		}
 		// The element moves to 2 through 4, so its expectations merge at 4.
-		if s := nodes.D(r.Old[0].V).Start; s != 2 || p.Farthest != 4 || p.Pos != 4 {
+		if s := r.Old[0].V.Start(); s != 2 || valueimpl.Target(r.Old[0].V) != v || nodes.D(v).Start != 0 || p.Farthest != 4 || p.Pos != 4 {
 			t.Fatalf("the empty value is at %d, far %d, position %d", s, p.Farthest, p.Pos)
 		}
-		if len(p.Moved) != 0 || len(p.Shifts) != 0 {
-			t.Fatalf("the move left %d copies and %d shifts", len(p.Moved), len(p.Shifts))
-		}
 	})
-	t.Run("run.tail leaves a value that another result moved", func(t *testing.T) {
-		p := docParser()
-		p.Edits, p.Gen = []DocEdit{{Start: 0, End: 0, Delta: 2}}, 1
-		r := run(oldRun(1, nil), p.Edits[0])
-		r.J = 0
-		r.Old[0].V = nodes.Ptr(nodes.Data{Start: 2, End: 4, Mark: 1})
-		if got := events(p, func() { p.RunTail(&r) }); got != 0 || nodes.D(r.Old[0].V).Start != 2 {
-			t.Fatalf("charged %d", got)
-		}
-		// The value is current, so the take moves nothing: it does no more work of the Document than the
-		// take of an element without a value.
-		if got, want := tailWork(p.Edits, p.Gen, nodes.Ptr(nodes.Data{Start: 2, End: 4, Mark: 1})), tailWork(p.Edits, p.Gen, nil); got != want {
-			t.Fatalf("the take of a current value did %d units of work of the Document, one without a value %d", got, want)
-		}
-	})
-	t.Run("run.tail moves a value by the shift of its run", func(t *testing.T) {
-		// The element was recorded in the parse after the second edit, which its nodes, of the parse after
-		// the first, already account for: they move by the shift of the run, without reading the log. The
-		// move is the root, its edge to its child and the child.
+	t.Run("run.tail shifts a value at one step", func(t *testing.T) {
+		// The element was recorded in the parse after the second edit: the take places it under the
+		// shift of the third, at one step of the Document's work whatever the value holds, and changes
+		// no node of it.
 		edits := []DocEdit{{Start: 0, End: 0, Delta: 1}, {Start: 0, End: 0, Delta: 1}, {Start: 0, End: 0, Delta: 2}}
-		value := func() *valueimpl.Node {
-			child := nodes.Ptr(nodes.Data{Start: 10, End: 15, Mark: 1})
-			return nodes.Ptr(nodes.Data{Start: 10, End: 20, Mark: 1}.WithElems([]*valueimpl.Node{child}))
-		}
-		v := value()
+		child := nodes.Ptr(nodes.Data{Start: 10, End: 15})
+		v := nodes.Ptr(nodes.Data{Start: 10, End: 20}.WithElems([]*valueimpl.Node{child}))
 		got, base := tailWork(edits, 3, v), tailWork(edits, 3, nil)
-		if got-base != 3 || nodes.D(v).Start != 12 || nodes.D(valuetest.At(nodes.D(v).Elem(0))).End != 17 {
-			t.Fatalf("the move did %d units of work of the Document, want 3; the value is at %d, its child ends at %d",
-				got-base, nodes.D(v).Start, nodes.D(valuetest.At(nodes.D(v).Elem(0))).End)
+		if got-base != 1 || nodes.D(v).Start != 10 || nodes.D(child).End != 15 {
+			t.Fatalf("the shift did %d units of work of the Document, want 1; the value is stored at %d, its child ends at %d",
+				got-base, nodes.D(v).Start, nodes.D(child).End)
 		}
 	})
 	t.Run("run.end records the element and its kept expected items", func(t *testing.T) {

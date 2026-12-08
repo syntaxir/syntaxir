@@ -1611,21 +1611,19 @@ host op doc.move(e Entry) bool
   writes memo
   features document
   noreturn
-  cost <= 0 + 2*moved + 1*move_edits
+  cost <= 1 + 2*moved
   contract:
-    // Makes the value of entry e valid at the position of e, after memo.splice moved e: moves the
-    // positions in the value by as much as the edits moved e since the value was made. A target that may
-    // not change a value that the parse returned moves a copy; one whose contract says that a reuse moves
-    // the nodes of earlier results moves them in place, where each node records how many edits its
-    // positions account for. Returns false, changing nothing, when the target cannot move the value (a
-    // value of the host that is not made of nodes and of basic values); the call that finds e then evaluates
-    // the rule again. Returns true for an entry that no edit moved.
-    // The cost has two parts. Each pass over the value costs, for each distinct node it visits, one step
-    // and one for each child and field. A target that copies checks the value and then copies it, in two
-    // passes, and a refusal costs no more than the check of the nodes it reached. A target that moves in
-    // place makes one pass, costs a second step for each reference to an empty node, which it copies,
-    // and for each copy it forgets at the end, and replays the edits since the generation of a node that
-    // another result moved, once for each generation.
+    // Makes the value of entry e valid at the position of e, after memo.splice moved e: the value
+    // then stands as many positions further as the edits moved e since the value was made valid there. A
+    // target whose values are references places the value under one shift (record 082), which the entry
+    // keeps, so that a later lookup in the same parse returns the same value; it visits no node of the
+    // value. A target that may not change a value that the parse returned moves a copy. Returns false,
+    // changing nothing, when the target cannot move the value (a value of the host that is not made of
+    // nodes and of basic values); the call that finds e then evaluates the rule again. Returns true for an
+    // entry whose value already stands at its position.
+    // The cost is one step for placing the shift. A target that copies also checks the value and then
+    // copies it, in two passes, each of which costs, for each distinct node it visits, one step and one for
+    // each child and field; a refusal costs no more than the check of the nodes it reached.
 
 host op memo.seed(e Entry) bool
   component memo
@@ -1653,14 +1651,6 @@ host op memo.pinned(e Entry) bool
   contract:
     // Reports whether a call pinned entry e (memo.pin).
 
-host op memo.shifted(e Entry) bool
-  component memo
-  reads memo
-  features document
-  cost <= 0
-  contract:
-    // Reports whether an edit moved entry e since its value was last made valid (doc.move).
-
 host op memo.applied(e Entry) int
   component memo
   reads memo
@@ -1669,15 +1659,15 @@ host op memo.applied(e Entry) int
   contract:
     // Returns the number of edits that entry e accounts for.
 
-host op memo.advance(e Entry, from int, examined int, shift int, shifted bool, applied int, valueShift int)
+host op memo.advance(e Entry, from int, examined int, shift int, applied int, valueShift int)
   component memo
   writes memo
   features document
   cost <= 0
   contract:
     // Records that entry e accounts for the first applied edits: its examined input is [from, examined),
-    // its position, its end and the far position of its expectations move by shift offsets, the shift of its
-    // value grows by valueShift positions, and shifted tells whether its value has to move.
+    // its position, its end and the far position of its expectations move by shift offsets, and the shift of
+    // its value grows by valueShift positions.
 
 host op edit.count(log EditLog) int
   component memo

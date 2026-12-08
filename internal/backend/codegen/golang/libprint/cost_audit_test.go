@@ -286,7 +286,7 @@ var unitsOps = map[string]bool{"units.add": true, "units.items": true, "units.si
 // edit to a memo entry that a lookup finds (memoAdvance). They declare no cost: the edit is the work of
 // memoAdvance, as TestMemoLookupChargesItsPendingEdits and the conformance suites of the Document memo
 // measure.
-var editForms = []string{"memo.seed", "memo.from", "memo.pinned", "memo.shifted", "memo.applied", "memo.advance",
+var editForms = []string{"memo.seed", "memo.from", "memo.pinned", "memo.applied", "memo.advance",
 	"edit.count", "edit.start", "edit.end", "edit.delta", "edit.shift"}
 
 // TestEditFormsCallNothing holds the forms of the operations that a lookup reads and writes while it

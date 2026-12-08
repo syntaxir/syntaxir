@@ -14,7 +14,7 @@ func TestEntriesBeyondTheEditLimitAreMisses(t *testing.T) {
 
 	log := make([]documentEdit, epoch)
 	for i := range log {
-		log[i] = documentEdit{start: 50, end: 50, pend: 50}
+		log[i] = documentEdit{start: 50, end: 50}
 	}
 	p := &Parser{edits: log, gen: epoch}
 	for i, s := range seen {

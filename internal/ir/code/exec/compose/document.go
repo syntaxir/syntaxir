@@ -26,9 +26,8 @@ func addDocument(m *Module) {
 		b.Let("examined", C("memo.examined", e))
 		b.Let("shift", Int(0))
 		b.Let("vshift", Int(0))
-		b.Let("shifted", C("memo.shifted", e))
 		b.Var("i", TInt)
-		from, examined, shift, shifted, i := L("from"), L("examined"), L("shift"), L("shifted"), L("i")
+		from, examined, shift, i := L("from"), L("examined"), L("shift"), L("i")
 		b.For("edits", Assign("i", C("memo.applied", e)), Lt(i, C("edit.count", log)), Assign("i", Add(i, Int(1))), func(b *Builder) {
 			b.If(F(exec.Budget), func(b *Builder) { b.Do("budget.charge", U64(1)) })
 			b.If(Bin("<=", examined, C("edit.start", log, i)), func(b *Builder) { b.Continue("edits") })
@@ -42,13 +41,11 @@ func addDocument(m *Module) {
 			b.Set("from", Add(from, L("delta")))
 			b.Set("examined", Add(examined, L("delta")))
 			b.Set("shift", Add(shift, L("delta")))
-			// The value moves by the edit's change in length in the position unit; an edit that keeps it
-			// moves no value.
+			// The value moves by the edit's change in length in the position unit.
 			b.Let("vdelta", C("edit.shift", log, i))
 			b.Set("vshift", Add(L("vshift"), L("vdelta")))
-			b.Set("shifted", Bin("||", shifted, Bin("!=", L("vdelta"), Int(0))))
 		})
-		b.Do("memo.advance", e, from, examined, shift, shifted, C("edit.count", log), L("vshift"))
+		b.Do("memo.advance", e, from, examined, shift, C("edit.count", log), L("vshift"))
 		b.If(And(F(exec.Document), F(exec.Budget)), func(b *Builder) { b.Do("budget.freeEnd", L("fm")) })
 		b.Return(BoolC(true))
 	})

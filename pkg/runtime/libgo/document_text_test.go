@@ -37,7 +37,7 @@ func TestDocumentEditSplicesText(t *testing.T) {
 			// Each invalid byte converts to one replacement character.
 			rs := []rune(text)
 			soff, eoff := len(string(want[:start])), len(string(want[:end]))
-			if wantEd := newDocumentEdit(soff, eoff, len(string(rs))-(eoff-soff), len(rs)-(end-start), end); ed != wantEd {
+			if wantEd := newDocumentEdit(soff, eoff, len(string(rs))-(eoff-soff), len(rs)-(end-start)); ed != wantEd {
 				t.Fatalf("edit %d: %+v, want %+v", step, ed, wantEd)
 			}
 			want = slices.Concat(want[:start], rs, want[end:])

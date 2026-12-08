@@ -46,9 +46,9 @@ type snapshotPositionState struct {
 func (g *snapshotGraph) position(i int, r *snapshotRecord) snapshotPosition {
 	if g.positions != nil {
 		delta := g.positions[i]
-		return snapshotPosition{r.start + delta.start, r.end + delta.end, delta.gen}
+		return snapshotPosition{r.start + delta.start, r.end + delta.end}
 	}
-	return snapshotPosition{r.start, r.end, r.gen}
+	return snapshotPosition{r.start, r.end}
 }
 
 func (g *snapshotGraph) setPositions(p *state.Parser, next *snapshotGraph) {

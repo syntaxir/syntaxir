@@ -27,7 +27,7 @@ func (n SnapshotNode) End() int32 { return n.record().end }
 type snapshotPositionState struct{}
 
 func (g *snapshotGraph) position(_ int, r *snapshotRecord) snapshotPosition {
-	return snapshotPosition{r.start, r.end, r.gen}
+	return snapshotPosition{r.start, r.end}
 }
 
 func (g *snapshotGraph) setPositions(_ *state.Parser, _ *snapshotGraph) {}

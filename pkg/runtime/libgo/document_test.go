@@ -341,13 +341,23 @@ func TestDocumentLimitInsideCallThenParseEqualsFresh(t *testing.T) {
 	}
 }
 
+// resolvedElems returns the elements of the value x as a reader sees them: each under the distance
+// at which x and its list place it.
+func resolvedElems(x *valueimpl.Node) []*valueimpl.Node {
+	t, d := valueimpl.Follow(x, 0)
+	if t == nil {
+		return nil
+	}
+	return D(t).MaterializeElemsAt(d, valueimpl.ShiftHeap)
+}
+
 // documentNodeString lists the kinds and spans of a tree.
 func documentNodeString(n *valueimpl.Node) string {
 	if n == nil {
 		return "nil"
 	}
-	s := fmt.Sprintf("(%v %d-%d", sxirvalue.NodeOf(n).Kind(), D(n).Start, D(n).End)
-	for _, c := range valuetest.Elems(D(n)) {
+	s := fmt.Sprintf("(%v %d-%d", sxirvalue.NodeOf(n).Kind(), n.Start(), n.End())
+	for _, c := range resolvedElems(n) {
 		s += " " + documentNodeString(c)
 	}
 	return s + ")"
@@ -380,34 +390,45 @@ func TestCallDocumentRestoresOnPanic(t *testing.T) {
 	}
 }
 
-// TestDocumentMoveReplaysEditsOfSharedNodes checks that a move after edits whose shifts cancel out
-// still moves a value whose nodes another value moved in between: the entry records that edits shifted
-// it, and the shared node, which the other move left at the positions of a later text, replays the
-// edits since.
-func TestDocumentMoveReplaysEditsOfSharedNodes(t *testing.T) {
+// TestDocumentMoveShiftsCancelOut checks the normal form of shifts across edits whose shifts cancel
+// out: a value that one edit shifted is placed under one shift, the shift that a later edit adds to
+// it composes into one shift object, never a shift of a shift, and when the sum is 0 the value is
+// its bare stored node again. A value that shares a node with it, reused after both edits, is its
+// stored node, and the shared node stays as it was.
+func TestDocumentMoveShiftsCancelOut(t *testing.T) {
 	shared := nodeOfData(&Data{Kind: valueimpl.MatchKind, Start: 5, End: 6})
 	first := nodeOfData(dataOf(Data{Kind: valueimpl.ListKind, Start: 5, End: 6}.WithElems([]*valueimpl.Node{shared})))
 	second := nodeOfData(dataOf(Data{Kind: valueimpl.ListKind, Start: 5, End: 6}.WithElems([]*valueimpl.Node{shared})))
 	// Two insertions before the values: the first adds two positions, the second removes them.
-	log := []documentEdit{{start: 0, end: 0, delta: 2, shift: 2, pend: 0}, {start: 0, end: 2, delta: -2, shift: -2, pend: 2}}
-	a := &memoEntry{node: first, shift: 2, shifted: true}
+	log := []documentEdit{{start: 0, end: 0, delta: 2, shift: 2}, {start: 0, end: 2, delta: -2, shift: -2}}
+	a := &memoEntry{node: first, shift: 2}
 	p := &Parser{Document: &documentState{}, edits: log[:1], gen: 1}
 	p.documentMove(a)
-	if D(first).Start != 7 || D(shared).Start != 7 || D(shared).Mark != 1 || a.shifted || a.ngen != 1 {
-		t.Fatalf("after the first edit: value at %d, shared node at %d of generation %d", D(first).Start, D(shared).Start, D(shared).Mark)
+	if !a.node.IsShift() || valueimpl.Target(a.node) != first || a.node.Start() != 7 || resolvedElems(a.node)[0].Start() != 7 || D(shared).Start != 5 {
+		t.Fatalf("after the first edit: the value is a shift %v at %d, the shared node stored at %d", a.node.IsShift(), a.node.Start(), D(shared).Start)
 	}
-	b := &memoEntry{node: second, shift: 0, shifted: true}
+	shifted := a.node
+	a.shift = -2
 	p = &Parser{Document: &documentState{}, edits: log, gen: 2}
+	p.documentMove(a)
+	if a.node != first || a.shift != 0 {
+		t.Fatalf("after the second edit: the value is %v, want the bare stored node", a.node)
+	}
+	a.node, a.shift = shifted, 3
+	p.documentMove(a)
+	if !a.node.IsShift() || valueimpl.Target(a.node) != first || a.node.Start() != 10 {
+		t.Fatalf("a shift of a shifted value: target kept %v, at %d, want the stored node at 10", valueimpl.Target(a.node) == first, a.node.Start())
+	}
+	b := &memoEntry{node: second}
 	p.documentMove(b)
-	if D(second).Start != 5 || D(shared).Start != 5 || D(shared).End != 6 || D(second).Mark != 2 || D(shared).Mark != 2 {
-		t.Fatalf("after the second edit: value at %d, shared node at [%d,%d)", D(second).Start, D(shared).Start, D(shared).End)
+	if b.node != second || D(second).Start != 5 || D(shared).Start != 5 || D(shared).End != 6 {
+		t.Fatalf("after both edits: value %v at %d, shared node at [%d,%d)", b.node == second, D(second).Start, D(shared).Start, D(shared).End)
 	}
 }
 
-// TestDocumentMoveGenerationsRestartWithTheLog checks that a Document whose edit log is full parses
-// without its memo and numbers the generations of its nodes from 0 again, and that the parses after
-// that reuse and move values to the positions of a parse from scratch.
-func TestDocumentMoveGenerationsRestartWithTheLog(t *testing.T) {
+// TestDocumentReuseRestartsWithTheLog checks that a Document whose edit log is full parses without
+// its memo, and that the parses after that reuse values at the positions of a parse from scratch.
+func TestDocumentReuseRestartsWithTheLog(t *testing.T) {
 	defer func(n int) { maxDocumentEdits = n }(maxDocumentEdits)
 	maxDocumentEdits = 2
 	main, _ := documentTestRules()
@@ -427,17 +448,17 @@ func TestDocumentMoveGenerationsRestartWithTheLog(t *testing.T) {
 		if reused := d.stats.Reused != 0; reused != (i > 0 && i != 3) {
 			t.Fatalf("parse %d: %d reused, edit log of %d", i, d.stats.Reused, len(d.edits))
 		}
-		for j, c := range valuetest.Elems(D(root)) {
-			if D(c).Start != int32(j) || D(c).End != int32(j+1) {
-				t.Fatalf("parse %d: child %d at [%d,%d)", i, j, D(c).Start, D(c).End)
+		for j, c := range resolvedElems(root) {
+			if c.Start() != j || c.End() != j+1 {
+				t.Fatalf("parse %d: child %d at [%d,%d)", i, j, c.Start(), c.End())
 			}
 		}
 	}
 }
 
-// TestDocumentMoveMovesEveryValue checks that a move moves a value of nodes and basic values, and one
-// whose node holds a host value alike, a node that the value holds twice once, and the entry's
-// generation with it.
+// TestDocumentMoveMovesEveryValue checks that a hit places a value of nodes and basic values, and
+// one whose node holds a host value alike, under the entry's shift, that a node that the value holds
+// twice reads as one reference at its new position, and that no node changes.
 func TestDocumentMoveMovesEveryValue(t *testing.T) {
 	leaf := func(box any) *valueimpl.Node {
 		return nodeOfData(&Data{Kind: valueimpl.MatchKind, Start: 1, End: 2, Box: box})
@@ -455,18 +476,29 @@ func TestDocumentMoveMovesEveryValue(t *testing.T) {
 		{"host value", []int{1}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			p := &Parser{Document: &documentState{}, edits: []documentEdit{{start: 0, end: 0, delta: 1, shift: 1, pend: 0}}, gen: 1}
+			p := &Parser{Document: &documentState{}, edits: []documentEdit{{start: 0, end: 0, delta: 1, shift: 1}}, gen: 1}
 			root, a := build(c.box)
-			e := &memoEntry{node: root, shift: 1, shifted: true}
+			e := &memoEntry{node: root, shift: 1}
 			if !p.documentMove(e) {
 				t.Fatal("the move refused the value")
 			}
-			if e.shift != 0 || e.shifted || e.ngen != 1 || e.node != root {
-				t.Fatalf("entry shift %d, shifted %v, generation %d", e.shift, e.shifted, e.ngen)
+			if e.shift != 0 || valueimpl.Target(e.node) != root {
+				t.Fatalf("entry shift %d, holds the root %v", e.shift, valueimpl.Target(e.node) == root)
+			}
+			elems := resolvedElems(e.node)
+			for i, n := range append([]*valueimpl.Node{e.node}, elems...) {
+				if n.Start() != 2 || n.End() != 3 {
+					t.Fatalf("node %d at [%d,%d), want [2,3)", i, n.Start(), n.End())
+				}
+			}
+			t0, d0 := valueimpl.Follow(elems[0], 0)
+			t2, d2 := valueimpl.Follow(elems[2], 0)
+			if t0 != a || t0 != t2 || d0 != d2 {
+				t.Fatal("the node that the value holds twice reads as two references")
 			}
 			for i, n := range []*valueimpl.Node{root, a, valuetest.At(D(root).Elem(1))} {
-				if D(n).Start != 2 || D(n).End != 3 || D(n).Mark != 1 {
-					t.Fatalf("node %d at [%d,%d) of generation %d, want [2,3) of 1", i, D(n).Start, D(n).End, D(n).Mark)
+				if D(n).Start != 1 || D(n).End != 2 {
+					t.Fatalf("stored node %d at [%d,%d), want it unchanged at [1,2)", i, D(n).Start, D(n).End)
 				}
 			}
 		})
@@ -474,8 +506,8 @@ func TestDocumentMoveMovesEveryValue(t *testing.T) {
 }
 
 // TestDocumentMoveKeepsSharedNodesShared checks that a reused result that holds a node twice, as a
-// child and as a field, holds it once moved, not two copies, and that the move is in place: the
-// result of the parse before the edit holds the same nodes.
+// child and as a field, holds it as one reference at its new position, and that the reuse shares the
+// stored nodes with the result of the parse before the edit, which keeps its positions.
 func TestDocumentMoveKeepsSharedNodesShared(t *testing.T) {
 	item := &Rule{Id: 1, Name: "item", Memo: true, DocMemo: true, Seen: -1}
 	item.Body = func(p *Parser, _ int) (*valueimpl.Node, bool) {
@@ -517,21 +549,31 @@ func TestDocumentMoveKeepsSharedNodesShared(t *testing.T) {
 	if err != nil || d.stats.Reused == 0 {
 		t.Fatalf("the pair is not reused: err %v, stats %+v", err, d.stats)
 	}
+	var p Parser
 	pairOf := func(root *valueimpl.Node) (*valueimpl.Node, *valueimpl.Node, *valueimpl.Node) {
-		pr := valuetest.At(D(root).Elem(0))
-		return pr, valuetest.At(D(pr).Elem(0)), D(pr).Fields[0].Value.(*valueimpl.Node)
+		pr := resolvedElems(root)[0]
+		field, _ := p.nodeField(pr, "x")
+		return pr, resolvedElems(pr)[0], field.(*valueimpl.Node)
+	}
+	ref := func(x *valueimpl.Node) [2]any {
+		t, d := valueimpl.Follow(x, 0)
+		return [2]any{t, d}
 	}
 	pr, child, field := pairOf(second)
-	if child != field {
-		t.Fatal("the moved pair holds two copies of the node that it held once")
+	if ref(child) != ref(field) {
+		t.Fatal("the reused pair holds two references to the node that it held once")
 	}
-	if D(pr).Start != 2 || D(child).Start != 2 || D(child).End != 3 {
-		t.Fatalf("moved pair [%d,%d), node [%d,%d); want [2,3), [2,3)", D(pr).Start, D(pr).End, D(child).Start, D(child).End)
+	if pr.Start() != 2 || child.Start() != 2 || child.End() != 3 {
+		t.Fatalf("reused pair [%d,%d), node [%d,%d); want [2,3), [2,3)", pr.Start(), pr.End(), child.Start(), child.End())
 	}
-	// The pair was moved in place: the result of the parse before the edit holds it, at the positions
-	// of the current text (spec/runtime/documents.md allows that; Clone keeps a tree as it was).
-	if pr0, child0, field0 := pairOf(first); pr0 != pr || child0 != field0 || child0 != child {
+	// The reuse shares the stored pair with the result of the parse before the edit, which keeps the
+	// positions of its text.
+	pr0, child0, field0 := pairOf(first)
+	if valueimpl.Target(pr0) != valueimpl.Target(pr) || ref(child0) != ref(field0) || valueimpl.Target(child0) != valueimpl.Target(child) {
 		t.Fatal("the reused pair is not the pair of the parse before the edit")
+	}
+	if pr0.Start() != 1 || child0.Start() != 1 || child0.End() != 2 {
+		t.Fatalf("the earlier pair reads [%d,%d), node [%d,%d); want [1,2), [1,2)", pr0.Start(), pr0.End(), child0.Start(), child0.End())
 	}
 }
 
@@ -586,10 +628,10 @@ func TestDocumentKeepsTheChildStack(t *testing.T) {
 }
 
 // TestDocumentLimitAfterMovesThenEditsEqualsFresh interrupts by its compute limit, at every event, a
-// Document parse after an edit before the whole text, which moves the reused results in place
+// Document parse after an edit before the whole text, which places the reused results under shifts
 // (documentMove) as it reaches them, and checks that the parse after the interruption and the parses
-// after two more edits give what parses of fresh Documents of the same texts give: the moves that the
-// interrupted parse made leave the kept trees at positions that the next parses account for.
+// after two more edits give what parses of fresh Documents of the same texts give, and that the tree
+// of the parse before the edit keeps its positions: the interrupted parse changed no node of it.
 func TestDocumentLimitAfterMovesThenEditsEqualsFresh(t *testing.T) {
 	o := parseOptions{maxDepth: defaultMaxDepth, controls: true}
 	rules := func() *Rule {
@@ -614,8 +656,8 @@ func TestDocumentLimitAfterMovesThenEditsEqualsFresh(t *testing.T) {
 		start, end int
 		text       string
 	}
-	// The first edit moves every reused item; the later ones delete before and insert after items
-	// that the interrupted parse moved.
+	// The first edit shifts every reused item; the later ones delete before and insert after items
+	// that the interrupted parse shifted.
 	edits := []edit{{0, 0, "a"}, {2, 4, ""}, {5, 5, "aa"}}
 	text := "aaaaaaaa"
 	var want []string
@@ -623,7 +665,7 @@ func TestDocumentLimitAfterMovesThenEditsEqualsFresh(t *testing.T) {
 		text = text[:e.start] + e.text + text[e.end:]
 		want = append(want, fresh(text))
 	}
-	interrupted, movedBefore := 0, 0
+	interrupted := 0
 	for budget := uint64(1); ; budget++ {
 		d := testDocumentState(rules(), "aaaaaaaa", sxirinput.CodePoints)
 		first, err := d.parse(o)
@@ -641,12 +683,10 @@ func TestDocumentLimitAfterMovesThenEditsEqualsFresh(t *testing.T) {
 			t.Fatalf("budget %d: %v", budget, err)
 		}
 		interrupted++
-		// The items of the first parse are the reused results; one at a new position was moved before
-		// the limit stopped the parse.
-		for j, c := range valuetest.Elems(D(first)) {
-			if D(c).Start != int32(j) {
-				movedBefore++
-				break
+		// The items of the first parse are the reused results, which the interrupted parse shares.
+		for j, c := range resolvedElems(first) {
+			if c.Start() != j {
+				t.Fatalf("budget %d: item %d of the parse before the edit moved to %d", budget, j, c.Start())
 			}
 		}
 		for i, e := range edits {
@@ -664,64 +704,61 @@ func TestDocumentLimitAfterMovesThenEditsEqualsFresh(t *testing.T) {
 			}
 		}
 	}
-	if interrupted == 0 || movedBefore == 0 {
-		t.Fatalf("%d budgets interrupted the parse, %d of them after a move; want both", interrupted, movedBefore)
+	if interrupted == 0 {
+		t.Fatal("no budget interrupted the parse")
 	}
 }
 
-// TestDocumentMoveCopiesEmptyNodesPerMove checks that the copies of empty nodes that a move makes
-// belong to that move: an empty node that two values hold, moved by different shifts, is copied for
-// each at its own positions, and the node itself stays as it was.
+// TestDocumentMoveCopiesEmptyNodesPerMove checks the empty node of an insertion point: an empty node
+// that two values hold, placed under different shifts, reads at the position of each, as two
+// references, and the node itself stays as it was.
 func TestDocumentMoveCopiesEmptyNodesPerMove(t *testing.T) {
 	empty := nodeOfData(&Data{Kind: valueimpl.MatchKind, Start: 3, End: 3})
 	a := nodeOfData(dataOf(Data{Kind: valueimpl.ListKind, Start: 3, End: 3}.WithElems([]*valueimpl.Node{empty})))
 	b := nodeOfData(dataOf(Data{Kind: valueimpl.ListKind, Start: 3, End: 3}.WithElems([]*valueimpl.Node{empty})))
-	p := &Parser{Document: &documentState{}, edits: []documentEdit{{start: 0, end: 0, delta: 2, shift: 2, pend: 0}}, gen: 1}
-	ea := &memoEntry{node: a, shift: 1, shifted: true}
-	eb := &memoEntry{node: b, shift: 2, shifted: true}
+	p := &Parser{Document: &documentState{}, edits: []documentEdit{{start: 0, end: 0, delta: 2, shift: 2}}, gen: 1}
+	ea := &memoEntry{node: a, shift: 1}
+	eb := &memoEntry{node: b, shift: 2}
 	p.documentMove(ea)
 	p.documentMove(eb)
 	for _, c := range []struct {
 		e     *memoEntry
-		shift int32
+		shift int
 	}{{ea, 1}, {eb, 2}} {
-		k := valuetest.At(D(c.e.node).Elem(0))
-		if D(c.e.node).Start != 3+c.shift || k == empty || D(k).Start != 3+c.shift || D(k).End != 3+c.shift {
-			t.Fatalf("shift %d: value at %d, its empty child at [%d,%d)", c.shift, D(c.e.node).Start, D(k).Start, D(k).End)
+		k := resolvedElems(c.e.node)[0]
+		if c.e.node.Start() != 3+c.shift || valueimpl.Target(k) != empty || k.Start() != 3+c.shift || k.End() != 3+c.shift {
+			t.Fatalf("shift %d: value at %d, its empty child at [%d,%d)", c.shift, c.e.node.Start(), k.Start(), k.End())
 		}
 	}
 	if D(empty).Start != 3 || D(a).Start != 3 || D(b).Start != 3 {
-		t.Fatal("a move modified an empty node")
+		t.Fatal("a shift modified a node")
 	}
 }
 
-// TestDocumentMoveReplaysShiftsPerMove checks that the shifts that a move replays for the nodes of a
-// generation belong to that move: nodes of one generation, moved since through other values, lie on
-// either side of a later edit, and the values that hold them, moved one after the other, move each
-// by its own replayed shift.
+// TestDocumentMoveReplaysShiftsPerMove checks that each entry places its value under its own shift:
+// of two values on either side of an edit, the one before it, whose shift is 0, is its bare stored
+// node, and the one after it reads moved by the edit.
 func TestDocumentMoveReplaysShiftsPerMove(t *testing.T) {
-	before := nodeOfData(&Data{Kind: valueimpl.MatchKind, Start: 10, End: 11, Mark: 1})
-	after := nodeOfData(&Data{Kind: valueimpl.MatchKind, Start: 100, End: 101, Mark: 1})
-	// The nodes hold the positions of generation 1; the entries were last current at generation 0,
-	// so the moves replay the edits since 1: one at 50 that adds 5 positions.
-	log := []documentEdit{{start: 0, end: 0, delta: 0, shift: 0, pend: 0}, {start: 50, end: 50, delta: 5, shift: 5, pend: 50}}
+	before := nodeOfData(&Data{Kind: valueimpl.MatchKind, Start: 10, End: 11})
+	after := nodeOfData(&Data{Kind: valueimpl.MatchKind, Start: 100, End: 101})
+	log := []documentEdit{{start: 0, end: 0, delta: 0, shift: 0}, {start: 50, end: 50, delta: 5, shift: 5}}
 	p := &Parser{Document: &documentState{}, edits: log, gen: 2}
-	ea := &memoEntry{node: before, shifted: true}
-	eb := &memoEntry{node: after, shifted: true}
+	ea := &memoEntry{node: before}
+	eb := &memoEntry{node: after, shift: 5}
 	p.documentMove(ea)
 	p.documentMove(eb)
-	if D(before).Start != 10 || D(after).Start != 105 || D(after).End != 106 {
-		t.Fatalf("the nodes before and after the edit are at %d and [%d,%d), want 10 and [105,106)", D(before).Start, D(after).Start, D(after).End)
+	if ea.node != before || eb.node.Start() != 105 || eb.node.End() != 106 || D(after).Start != 100 {
+		t.Fatalf("the values before and after the edit are %v and at [%d,%d), want the bare node and [105,106)", ea.node == before, eb.node.Start(), eb.node.End())
 	}
 }
 
 // TestDocumentCountsTheTrueSizes checks that the memory count of a Document holds the true sizes of
 // the memo entries and of the kept child stack: the entry chunks in use at the size of an entry,
-// 96 bytes where pointers have 8, and the stack once, by its capacity, held by the Document between
-// parses and by the parse during one.
+// 88 bytes for a node entry and 96 for a typed one where pointers have 8, and the stack once, by
+// its capacity, held by the Document between parses and by the parse during one.
 func TestDocumentCountsTheTrueSizes(t *testing.T) {
-	if unsafe.Sizeof(uintptr(0)) == 8 && (unsafe.Sizeof(memoEntry{}) != 96 || unsafe.Sizeof(tmemoEntry{}) != 96) {
-		t.Fatalf("memo entries have %d and %d bytes; the records of the memo give 96", unsafe.Sizeof(memoEntry{}), unsafe.Sizeof(tmemoEntry{}))
+	if unsafe.Sizeof(uintptr(0)) == 8 && (unsafe.Sizeof(memoEntry{}) != 88 || unsafe.Sizeof(tmemoEntry{}) != 96) {
+		t.Fatalf("memo entries have %d and %d bytes; the records of the memo give 88 and 96", unsafe.Sizeof(memoEntry{}), unsafe.Sizeof(tmemoEntry{}))
 	}
 	var during []string
 	parses := 0
@@ -778,13 +815,11 @@ func TestDocumentCountsTheTrueSizes(t *testing.T) {
 	}
 }
 
-// TestDocumentMoveNodesHoldTheGenerationOfTheirPositions checks what the generation of a node
-// (Data.Mark) says, which the moves read: that its positions account for the edits before it, so
-// that no later edit would move them. Groups of items are reused across edits in other groups and
-// moved by edits before them, and hold items built, reused and moved in other generations than
-// their own: after each parse, every non-empty node of the tree stays where it is when the edits
-// after its generation are replayed, and the tree is that of a fresh Document.
-func TestDocumentMoveNodesHoldTheGenerationOfTheirPositions(t *testing.T) {
+// TestDocumentEarlierTreesKeepTheirPositions checks that a later parse changes no node of an earlier
+// tree. Groups of items are reused across edits in other groups and shifted by edits before them, and
+// hold items built and reused in other parses than their own: after each parse, the tree is that of
+// a fresh Document, and every tree of an earlier parse reads as it did when its parse returned it.
+func TestDocumentEarlierTreesKeepTheirPositions(t *testing.T) {
 	lit := func(p *Parser, s string) bool {
 		_, ok := p.MatchLiteral([]rune(s), s, IdAny, true)
 		return ok
@@ -838,6 +873,10 @@ func TestDocumentMoveNodesHoldTheGenerationOfTheirPositions(t *testing.T) {
 		{2, 2, "a"}, {0, 0, "(a)"}, {10, 10, "a"}, {4, 5, ""}, {0, 3, ""}, {13, 13, "(a)"}, {1, 1, "aa"}, {6, 6, ""},
 	}
 	reused := 0
+	var earlier []struct {
+		root *valueimpl.Node
+		text string
+	}
 	for i := -1; i < len(edits); i++ {
 		if i >= 0 {
 			e := edits[i]
@@ -858,33 +897,15 @@ func TestDocumentMoveNodesHoldTheGenerationOfTheirPositions(t *testing.T) {
 		if got, want := documentNodeString(root), documentNodeString(fresh); got != want {
 			t.Fatalf("parse of %q: %s, a fresh Document %s", text, got, want)
 		}
-		gen := uint32(len(d.edits))
-		seen := map[*valueimpl.Node]bool{}
-		var check func(n *valueimpl.Node)
-		check = func(n *valueimpl.Node) {
-			if n == nil || seen[n] {
-				return
-			}
-			seen[n] = true
-			if m := D(n).Mark; D(n).Start != D(n).End {
-				if m > gen {
-					t.Fatalf("parse of %q: node at [%d,%d) of generation %d after %d edits", text, D(n).Start, D(n).End, m, gen)
-				}
-				s := int(D(n).Start)
-				for _, ed := range d.edits[m:gen] {
-					if s >= int(ed.pend) {
-						s += int(ed.shift)
-					}
-				}
-				if s != int(D(n).Start) {
-					t.Fatalf("parse of %q: node at [%d,%d) of generation %d moves to %d with the edits after it", text, D(n).Start, D(n).End, m, s)
-				}
-			}
-			for _, c := range valuetest.Elems(D(n)) {
-				check(c)
+		for j, e := range earlier {
+			if got := documentNodeString(e.root); got != e.text {
+				t.Fatalf("parse of %q: the tree of parse %d reads %s, when it was returned %s", text, j, got, e.text)
 			}
 		}
-		check(root)
+		earlier = append(earlier, struct {
+			root *valueimpl.Node
+			text string
+		}{root, documentNodeString(root)})
 	}
 	if reused == 0 {
 		t.Fatal("no parse reused a result")

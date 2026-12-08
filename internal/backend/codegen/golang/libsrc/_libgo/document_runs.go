@@ -157,12 +157,13 @@ func takeLast[V any](last map[runKey]*runRecordOf[V], r *RunStateOf[V], at, gen 
 	return true
 }
 
-// runTake is run.take: it moves the old element i of r by shift offsets, and its value, made in the
-// generation gen, by valueShift positions, as documentMove moves the value of a memo entry.
+// runTake is run.take: it places the old element i of r, which the edits since the generation gen
+// moved by shift offsets, at its position, and its value under valueShift positions, as
+// documentMove places the value of a memo entry.
 func (p *Parser) runTake(r *RunState, i, shift, valueShift, gen int) *valueimpl.Node {
 	el := &r.old[i]
 	if valueShift != 0 {
-		el.v = p.moveValue(el.v, valueShift, uint32(gen))
+		el.v = p.shift(el.v, int32(valueShift))
 	}
 	if shift != 0 {
 		el.shift(shift)

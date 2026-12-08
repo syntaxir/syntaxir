@@ -6,14 +6,10 @@ import (
 	"syntaxir.dev/sxir/internal/ir/code"
 )
 
-// QMoved is the size of the value of the entry that the call moves: for each distinct node in it, one
-// and the number of its children and fields.
+// QMoved is the size of the value of the entry that a target which copies reused values copies: for
+// each distinct node in it, one and the number of its children and fields. It is zero for a target
+// that places a reused value under a shift.
 const QMoved = "moved"
-
-// QMoveEdits is the edits that the call replays to learn how far a node moves that another result
-// moved since the entry's value was made: for each generation of the value's nodes other than the
-// entry's, the edits since that generation. It is zero for a target that keeps no generations.
-const QMoveEdits = "move_edits"
 
 // Names of the handle types of the operations of Document edits and runs.
 const (
@@ -27,29 +23,27 @@ const (
 // resume, the elements it matched.
 const Runs = "runs"
 
-// documentMove adds to m the host operation that moves the value of a memo entry that an edit of a
-// Document moved (memo.splice). The positions in a value lie outside the parser VM's state, so the
-// operation is checked against the work that the target which implements it charges under the budget
-// feature, not against a model.
+// documentMove adds to m the host operation that brings the positions of the value of a memo entry
+// that an edit of a Document moved (memo.splice) up to date. The positions in a value lie outside the
+// parser VM's state, so the operation is checked against the work that the target which implements it
+// charges under the budget feature, not against a model.
 func documentMove(m *code.Module) {
 	entry := code.THandle(Entry)
 	m.AddOp(&code.Op{Name: "doc.move", Component: Memo, Params: []code.Param{code.P("e", entry)},
 		Results: []code.Type{code.TBool}, Reads: []string{Memo, Host}, Writes: []string{Memo},
 		Features: []string{Document}, Kind: code.OpHost, NoReturn: true,
-		Cost: code.Cost{Terms: []code.CostTerm{{Coef: 2, Quantity: QMoved}, {Coef: 1, Quantity: QMoveEdits}}},
-		Contract: `Makes the value of entry e valid at the position of e, after memo.splice moved e: moves the
-positions in the value by as much as the edits moved e since the value was made. A target that may
-not change a value that the parse returned moves a copy; one whose contract says that a reuse moves
-the nodes of earlier results moves them in place, where each node records how many edits its
-positions account for. Returns false, changing nothing, when the target cannot move the value (a
-value of the host that is not made of nodes and of basic values); the call that finds e then evaluates
-the rule again. Returns true for an entry that no edit moved.
-The cost has two parts. Each pass over the value costs, for each distinct node it visits, one step
-and one for each child and field. A target that copies checks the value and then copies it, in two
-passes, and a refusal costs no more than the check of the nodes it reached. A target that moves in
-place makes one pass, costs a second step for each reference to an empty node, which it copies,
-and for each copy it forgets at the end, and replays the edits since the generation of a node that
-another result moved, once for each generation.`})
+		Cost: code.Cost{Const: 1, Terms: []code.CostTerm{{Coef: 2, Quantity: QMoved}}},
+		Contract: `Makes the value of entry e valid at the position of e, after memo.splice moved e: the value
+then stands as many positions further as the edits moved e since the value was made valid there. A
+target whose values are references places the value under one shift (record 082), which the entry
+keeps, so that a later lookup in the same parse returns the same value; it visits no node of the
+value. A target that may not change a value that the parse returned moves a copy. Returns false,
+changing nothing, when the target cannot move the value (a value of the host that is not made of
+nodes and of basic values); the call that finds e then evaluates the rule again. Returns true for an
+entry whose value already stands at its position.
+The cost is one step for placing the shift. A target that copies also checks the value and then
+copies it, in two passes, each of which costs, for each distinct node it visits, one step and one for
+each child and field; a refusal costs no more than the check of the nodes it reached.`})
 }
 
 // documentEdits adds to m the host operations of the edits that a target applies to a memo entry when
@@ -74,14 +68,13 @@ lives within one parse, when no edit is pending, so the guard is not reached in 
 conformance, which stores seeds without a parse, reaches it.`)
 	attribute("memo.from", code.TInt, `Returns the start of the input that entry e examined, as of the edits it accounts for.`)
 	attribute("memo.pinned", code.TBool, `Reports whether a call pinned entry e (memo.pin).`)
-	attribute("memo.shifted", code.TBool, `Reports whether an edit moved entry e since its value was last made valid (doc.move).`)
 	attribute("memo.applied", code.TInt, `Returns the number of edits that entry e accounts for.`)
 	host(&code.Op{Name: "memo.advance", Component: Memo, Writes: []string{Memo},
 		Params: []code.Param{code.P("e", entry), code.P("from", code.TInt), code.P("examined", code.TInt), code.P("shift", code.TInt),
-			code.P("shifted", code.TBool), code.P("applied", code.TInt), code.P("valueShift", code.TInt)},
+			code.P("applied", code.TInt), code.P("valueShift", code.TInt)},
 		Contract: `Records that entry e accounts for the first applied edits: its examined input is [from, examined),
-its position, its end and the far position of its expectations move by shift offsets, the shift of its
-value grows by valueShift positions, and shifted tells whether its value has to move.`})
+its position, its end and the far position of its expectations move by shift offsets, and the shift of
+its value grows by valueShift positions.`})
 	count := []code.Param{code.P("log", log)}
 	at := []code.Param{code.P("log", log), code.P("i", code.TInt)}
 	host(&code.Op{Name: "edit.count", Component: Memo, Params: count, Results: []code.Type{code.TInt}, Reads: []string{Memo},
