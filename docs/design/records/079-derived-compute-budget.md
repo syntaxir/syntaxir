@@ -289,7 +289,9 @@ The measured soundness of the bound (below) stays as a test after the switch.
 
   The bound is about 45 to 140 times the largest count. A bound with half the constants still holds on this corpus, so the
   mutant divides them by 256 and must be exceeded by some parse of each grammar; this also fails a derivation that grows
-  looser than that.
+  looser than that. The divisor must pass the largest ratio of the bound to the measured units, about 143 for JSON, for
+  the mutant to be exceeded at all; 256, the next power of two, leaves JSON a margin of about 1.8, so that a change of
+  the inputs or of an exact count does not make the test fail while the bound stays as loose.
 - The lint package's test of missing-token insertion classifies the grammar above as Linear, checks that the units
   without insertion stay within the bound and that those with insertion grow by at least 15 times for four more levels
   and pass the bound.

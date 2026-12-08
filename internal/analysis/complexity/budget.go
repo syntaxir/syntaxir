@@ -592,7 +592,9 @@ func (k *classifier) bodyEvents(s *sat, r *core.Rule, recovers bool) (events bud
 		if !budgetValuesOn {
 			units = once
 		}
-		// A part for each position comes only from an operation that is a scanning source.
+		// A part for each position comes only from an operation that is a scanning source. In a
+		// rule that calls no rule, its read input grows only through a repetition or the operators
+		// of the body, which visit flags already; the check keeps the flag from resting on that.
 		if leaf && units.fixed > 0 {
 			unproved = true
 		}

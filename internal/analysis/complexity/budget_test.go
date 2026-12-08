@@ -36,6 +36,9 @@ func TestBudgetDerivation(t *testing.T) {
 		// 2 call places of the cycle's rule: main's call and e's left call. Each of the 16
 		// evaluations counts its call and three literals, 7, and main 1 for its call of e (Lemma 5).
 		{"left recursion", "@start\nrule main = e $$\nrule e = e \"+\" \"a\" / \"a\"\n", (2*2+6*2)*7 + 1, false},
+		// The start rule leads the cycle: its 2 call places are the entry call and its left call, so
+		// again 2*2 + 6*2 = 16 evaluations, each with its left call and three literals, 7.
+		{"start rule on a cycle", "@start\nrule main = main \"+\" \"a\" / \"a\"\n", (2*2 + 6*2) * 7, false},
 		// An Operators Rule without a skip, of one level, evaluated once at each position: the
 		// operand line is evaluated in each of the 13 + 39 * 6 = 247 heads, its "a" 2 units, and the
 		// infix line in each of the 246 + 247 = 493 rounds, its "+" 2 units; e is not memoized and
@@ -47,6 +50,11 @@ func TestBudgetDerivation(t *testing.T) {
 		{"operators evaluated twice", "@start\nrule main = e \",\" e $$\nrule e = #operators { operand \"a\"; level add { infix left \"+\" } }\n", 2 + 2 + 260*2 + 518*2, true},
 		// With a skip line, evaluated before each head and each round: 702 + 38 = 740 skips, " " 2
 		// each, besides the 247 heads and 493 rounds.
+		// e, called at two binding levels and memoized as it calls n from two call sites, is
+		// evaluated 3 times for each level (Lemma 3), m = 6: 234 + 13 * 6 = 312 heads, each with the
+		// call of n, which evaluates "a" (2), and 468 + 25 * 6 = 618 rounds, each with "+" and "*" (2
+		// each); main counts 2 calls and ",". One level would give m = 3.
+		{"operators at two binding levels", "@start\nrule main = e \",\" level(e, mul) $$\nrule e = #operators { operand n; level add { infix left \"+\" }; level mul { infix left \"*\" } }\nrule n = \"a\"\n", 2 + 2 + 312*(1+2) + 618*(2+2), false},
 		{"operators with a skip", "@start\nrule main = e $$\nrule e = #operators { skip \" \"; operand \"a\"; level add { infix left \"+\" } }\n", 1 + 740*2 + 247*2 + 493*2, true},
 		// The outer repetition, evaluated once at each position, counts 6 + 1 = 7 iterations, and the
 		// inner one, evaluated in each of those, 6 + 7 = 13: "a" 2 * 7 and "b" 2 * 13. The inner
@@ -78,6 +86,16 @@ func TestBudgetDerivation(t *testing.T) {
 		if got.Budget.PerUnit != c.per || got.Budget.Fixed != c.per+budgetEntry || got.Budget.Unproved != c.unproved {
 			t.Errorf("%s: budget %+v, want per unit %d, unproved %v", c.name, *got.Budget, c.per, c.unproved)
 		}
+	}
+}
+
+// TestBudgetTwoLeaders checks that a Linear grammar whose left-recursion cycle has two leaders, S
+// and R, has no budget: the proof counts the growths that such a cycle nests by constants that it
+// does not state.
+func TestBudgetTwoLeaders(t *testing.T) {
+	got := classifySource(t, "@start\nrule main = S $$\nrule S = S \"w\" / R \"z\"\nrule R = (R \"b\" / \"c\") / S \"y\"\n")
+	if got.Class != ClassLinear || got.Budget != nil {
+		t.Errorf("class %v, budget %v, want a Linear grammar without a budget", got.Class, got.Budget)
 	}
 }
 
