@@ -60,6 +60,7 @@ func (x *posIndex) reset(src string) {
 	x.src, x.counts, x.flags, x.next, x.chars, x.ascii = src, x.counts[:0], x.flags[:0], 0, 0, 0
 	x.curOff, x.curPos = 0, 0
 }
+
 // keep returns the empty index that the next parse starts with: the storage of x's blocks if it fits
 // the budget b, which needs no clearing, and none otherwise.
 func (x *posIndex) keep(b *keepBudget) posIndex {
