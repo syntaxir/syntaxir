@@ -1,6 +1,7 @@
 package vm
 
 import (
+	"fmt"
 	"slices"
 	"unsafe"
 
@@ -182,6 +183,103 @@ func (s *regFiles) mark() regMark {
 	}
 }
 
+// take takes the register file of the body xf for the run fr, its slots in the banks it uses, and
+// writes to m the tops that leave returns the banks to when the run ends. With usedBankMarks it
+// writes the tops of the banks that xf uses only, each of which xf.uses names once (decodeFlow), so
+// that no top is taken twice; the reference build writes the tops of every bank.
+func (s *regFiles) take(fr *flowRun, xf *xflow, m *regMark) {
+	if !usedBankMarks {
+		*m = s.mark()
+		s.push(fr, xf)
+		return
+	}
+	for _, u := range xf.uses {
+		switch u.bank {
+		case bankWord:
+			m[bankWord] = s.words.mark()
+			fr.w = s.words.push(u.n)
+		case bankNode:
+			m[bankNode] = s.nodes.mark()
+			fr.n = s.nodes.push(u.n)
+		case bankVals:
+			m[bankVals] = s.vals.mark()
+			fr.v = s.vals.push(u.n)
+		case bankText:
+			m[bankText] = s.texts.mark()
+			fr.t = s.texts.push(u.n)
+		case bankMark:
+			m[bankMark] = s.marks.mark()
+			fr.m = s.marks.push(u.n)
+		case bankXMark:
+			m[bankXMark] = s.xmarks.mark()
+			fr.x = s.xmarks.push(u.n)
+		case bankExps:
+			m[bankExps] = s.exps.mark()
+			fr.e = s.exps.push(u.n)
+		case bankFrame:
+			m[bankFrame] = s.frames.mark()
+			fr.f = s.frames.push(u.n)
+		case bankError:
+			m[bankError] = s.errs.mark()
+			fr.y = s.errs.push(u.n)
+		case bankRun:
+			m[bankRun] = s.runs.mark()
+			fr.u = s.runs.push(u.n)
+		}
+	}
+}
+
+// leave returns the banks to the tops m that take wrote for a run of the body xf. With
+// usedBankMarks it returns the banks that xf uses only: the runs nest, and each returns the banks
+// it took from before the run that called it returns its own, so every other bank is already at
+// its top when the run ends. The reference build checks that it is (unusedAtMarks) and then returns
+// every bank to its top.
+func (s *regFiles) leave(xf *xflow, m *regMark) {
+	if !usedBankMarks {
+		if b, ok := s.unusedAtMarks(xf, m); !ok {
+			panic(fmt.Sprintf("internal error: vm: bank %d, which the ending body does not use, is not at its top when the body ends", b))
+		}
+		s.release(m)
+		return
+	}
+	for _, u := range xf.uses {
+		switch u.bank {
+		case bankWord:
+			s.words.release(m[bankWord])
+		case bankNode:
+			s.nodes.release(m[bankNode])
+		case bankVals:
+			s.vals.release(m[bankVals])
+		case bankText:
+			s.texts.release(m[bankText])
+		case bankMark:
+			s.marks.release(m[bankMark])
+		case bankXMark:
+			s.xmarks.release(m[bankXMark])
+		case bankExps:
+			s.exps.release(m[bankExps])
+		case bankFrame:
+			s.frames.release(m[bankFrame])
+		case bankError:
+			s.errs.release(m[bankError])
+		case bankRun:
+			s.runs.release(m[bankRun])
+		}
+	}
+}
+
+// unusedAtMarks reports whether every bank that the body xf does not use is at its top in m, and
+// the first bank that is not.
+func (s *regFiles) unusedAtMarks(xf *xflow, m *regMark) (int, bool) {
+	now := s.mark()
+	for b := range numBanks {
+		if xf.mask&(1<<b) == 0 && now[b] != m[b] {
+			return b, false
+		}
+	}
+	return -1, true
+}
+
 // push takes the register file of the body xf for the run fr, its slots in the banks it uses.
 func (s *regFiles) push(fr *flowRun, xf *xflow) {
 	for _, u := range xf.uses {
@@ -210,7 +308,7 @@ func (s *regFiles) push(fr *flowRun, xf *xflow) {
 	}
 }
 
-// release returns the banks to the mark m, taken before the files above it were pushed.
+// release returns every bank to the mark m, taken before the files above it were pushed.
 func (s *regFiles) release(m *regMark) {
 	s.words.release(m[bankWord])
 	s.nodes.release(m[bankNode])

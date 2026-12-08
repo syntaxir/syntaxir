@@ -14,6 +14,7 @@ import (
 type xflow struct {
 	code []xins
 	uses []bankUse // the banks the body uses and the number of its slots in each
+	mask uint16    // the banks of uses, a bit for each
 	src  *bytecode.Flow
 	// pcs holds, by instruction of the body, the index of its first decoded instruction.
 	pcs []int32
@@ -203,6 +204,7 @@ func decodeFlow(vm *Program, f *bytecode.Flow) *xflow {
 	for b, n := range next {
 		if n > 0 {
 			xf.uses = append(xf.uses, bankUse{bank: uint8(b), n: int(n)})
+			xf.mask |= 1 << b
 		}
 	}
 	return xf

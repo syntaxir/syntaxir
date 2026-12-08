@@ -68,6 +68,7 @@ A backend cell is `✓` where the mechanism acts on every parser of the backend,
 | [G280](mechanisms/G280-unchecked-vm-register-access.md) | Unchecked VM Register Access | Register operands of the instructions of the VMs | — | ✓ | ✓ | — | — | — | — | `sxir_reference_vm_unchecked_registers` (reference) |
 | [G300](mechanisms/G300-guarded-typescript-stack-truncation.md) | Guarded TypeScript Stack Truncation | Truncations of the trail, recovered errors and other stacks of a TypeScript parse | — | — | — | — | — | — | Partial | `ts-guarded-lengths` |
 | [G310](mechanisms/G310-shared-empty-field-lists.md) | Shared Empty Field Lists of Converted TypeScript Nodes | Nodes of a TypeScript parser that convert to a named node type | — | — | — | — | — | — | Partial | `ts-shared-empty-fields` |
+| [G320](mechanisms/G320-used-bank-register-marks.md) | Used-Bank Register Marks | Register files of the rule calls of the VMs | — | ✓ | ✓ | — | — | — | — | `sxir_reference_vm_bank_marks` (reference) |
 | [G330](mechanisms/G330-closed-capture-frames.md) | Closed Capture Frames of TypeScript Rule Invocations | Capture frames of the rules of a TypeScript parser | — | — | — | — | — | — | Partial | `ts-frame-reuse` |
 | [G340](mechanisms/G340-popped-small-shrinks.md) | Popped Small Shrinks of TypeScript Stacks | Truncations of the stacks of a TypeScript parse by at most four entries | — | — | — | — | — | — | Partial | `ts-pop-shrinks` |
 | [M010](mechanisms/M010-first-character-dispatch.md) | First-Character Dispatch | Choices whose alternatives have known first characters | Partial | Partial | Partial | Partial | Partial | Partial | Partial | `dispatch`, `guards`, `trivia-guards`, `guarded-classes` |
@@ -172,6 +173,7 @@ A reference control is a build tag that builds the parser without the mechanism,
 | `sxir_reference_eager_input_count` | G230 | closure, recursive VM, iterative VM | [175](logs/175-the-lazy-input-count-setting.md) |
 | `sxir_reference_vm_fusion` | G270 | recursive VM, iterative VM | [180](logs/180-fused-vm-instructions.md) |
 | `sxir_reference_vm_unchecked_registers` | G280 | recursive VM, iterative VM | [181](logs/181-unchecked-vm-register-access.md) |
+| `sxir_reference_vm_bank_marks` | G320 | recursive VM, iterative VM | [187](logs/187-used-bank-register-marks.md) |
 | `sxir_reference_class_masks` | M020 | recursive VM, iterative VM | [156](logs/156-the-class-forms-setting.md) |
 | `sxir_reference_literals` | M030 | closure, recursive VM, iterative VM | [032](logs/032-matching-literals-against-loaded-input-in-one-loop.md) |
 | `sxir_reference_expectation_filter` | M100 | closure, recursive VM, iterative VM, Go Node, Go recognizer, typed Go | [075](logs/075-exclude-absent-expectations-before-scanning.md) |

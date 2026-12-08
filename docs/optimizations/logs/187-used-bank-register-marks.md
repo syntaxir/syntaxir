@@ -1,0 +1,79 @@
+# 187. Used-Bank Register Marks
+
+- **Status**: Adopted
+- **Date**: 2026-12-08
+- **Mechanisms**: [G320](../mechanisms/G320-used-bank-register-marks.md)
+- **Reference control**: `sxir_reference_vm_bank_marks`
+
+## Problem and Mechanism
+
+Each run of a Flow body takes its register file from the banks of registers, one bank for each type
+of storage, and gives it back when the body ends. A run saved the tops of all ten banks before it
+took its file and restored all ten when it ended, although a body uses few of them. On the JSON,
+CSV and XML workloads, a CPU profile of the recursive VM put this work, with the rest of the
+boundary of a rule call, among the largest costs that only the VMs have.
+
+A run now saves and restores the tops of only the banks that its body uses. The other banks are
+already at their tops when the run ends:
+
+- The runs of the bodies nest as the calls do, in both models: a run that a body's call starts ends
+  before the body continues, and a frame of the iterative VM is popped before the frame below it.
+- Each run gives back what it took from each bank before the run around it ends.
+- No body resumes with a run of another body still above it. Recovery, `#missing` insertion,
+  resumed repetitions and streams all run inside the run of a body, with calls that nest as any
+  call does. A parse that stops does so by a panic that leaves every run, and the next parse starts
+  from empty banks.
+
+So restoring a bank that a body does not use was a write of the value it already had. Which
+registers a body has, their slots and what they hold do not change, and neither do the results and
+units of a parse.
+
+The control is the reference build tag `sxir_reference_vm_bank_marks`. That build saves and
+restores every bank, as before. When a run ends, it also checks that each bank the body does not
+use is at its saved top, and it stops with an internal error otherwise. So the transcripts of the
+reference build also check the invariant that the default build relies on.
+
+## Applicability
+
+| Execution profile | Status | Reason |
+|:--|:--|:--|
+| Recursive VM | Applied | Every run of a Flow body |
+| Iterative VM | Applied | Every frame of a Flow body |
+| Closure engine, generated parsers | Not applicable | No register files |
+
+## Reproduction
+
+```sh
+go test -run 'TestBankMarks' ./internal/runtime/vm
+go test -run 'TestBankMarks' -tags sxir_reference_vm_bank_marks ./internal/runtime/vm
+go test ./internal/runtime/vm ./internal/runtime/engine ./internal/runtime/document
+go test -tags sxir_reference_vm_bank_marks ./internal/runtime/vm ./internal/runtime/engine ./internal/runtime/document
+hack/test-reference-tags.sh sxir_reference_vm_bank_marks
+```
+
+The first two commands check, in both builds, that nested runs that use different banks return every
+bank to its top, also across a chunk of their own. They also check which tops a run saves, and that
+a run whose body gives back less than it took is caught by the check of the reference build. The
+next two run the tests of the VMs, the engine and Documents in both builds; in the reference build
+every run of a body checks the banks it does not use. The last compares the transcripts of the
+witnesses of both builds.
+
+## Results
+
+| Axis | Workloads | Baseline | Candidate |
+|:--|:--|--:|--:|
+| Bank tops saved and restored per run of a body | Every body | 10 and 10 | The number of banks the body uses, 1 to 10 |
+| Allocations, results, units | The witnesses and the tests of the VMs | — | Identical in both builds |
+| Time | — | — | Not measured. Parse time needs a measurement window, which times the reference build |
+
+## Correctness and Tradeoffs
+
+The mechanism removes work and adds none: a run saves the top of a bank it uses where it takes its
+file from that bank. It relies on the runs nesting, which the reference build checks at the end of
+every run. A run that gives back less than it took leaves a bank above its top in both builds. With
+the mechanism the bank stays there until the parse ends, rather than until the run around it ends.
+The reference build stops at the first such run.
+
+## Decision and Limits
+
+Adopted on both VMs. Time is to be measured in a measurement window against the reference build.

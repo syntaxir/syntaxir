@@ -20,12 +20,12 @@ func flowBody(vm *Program, xf *xflow) func(p *state.Parser, min int) (*valueimpl
 // execFlow runs the decoded Flow body xf in p with the recursive model.
 func execFlow(vm *Program, p *state.Parser, xf *xflow) (*valueimpl.Node, bool) {
 	regs := &machineOf(p).regs
-	mark := regs.mark()
+	var mark regMark
 	fr := flowRun{xf: xf, committed: p.TakeCommitCall()}
-	regs.push(&fr, xf)
+	regs.take(&fr, xf, &mark)
 	for {
 		if !vm.runFlow(p, &fr) {
-			regs.release(&mark)
+			regs.leave(xf, &mark)
 			return fr.res, fr.ok
 		}
 		x := fr.call(p)
