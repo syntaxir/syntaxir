@@ -3095,8 +3095,8 @@ into reads. A parser generated without limit controls spends no budget and
 accepts only a zero `Compute` and `Unlimited`.
 
 For a `Document`, `n` is the length of the text at each `Parse`. The first
-parse of a `Document` counts the total of a parse of its text from scratch,
-and a later parse counts the events that it performs
+parse of a `Document` counts at most the total of a parse of its text from
+scratch, and a later parse counts the events that it performs
 ([Compute Units](#compute-units)); an explicit `Compute` limit and the default
 count the same events. A result that a later parse reuses counts as a call,
 and its key if the rule is memoized, where the parse from scratch counts at
