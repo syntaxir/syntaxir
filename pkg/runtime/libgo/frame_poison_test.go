@@ -9,7 +9,8 @@ import (
 
 // TestFramePoisonCatchesUseAfterRewind holds the poisoning build to what it is for: every use of a
 // capture frame given back, every value read out of one and every mark above the top of the stack
-// fails the parse.
+// fails the parse. A slot that a generated parser reads directly is caught only through the value it
+// returns (framePoison).
 func TestFramePoisonCatchesUseAfterRewind(t *testing.T) {
 	needsFrameScratch(t)
 	expect := func(t *testing.T, want string, f func()) {

@@ -15,6 +15,11 @@ import (
 // poisonNode. The readers and writers of frames in the library check them (liveFrame), so a use after
 // the frame was given back panics, and a value read through slots kept past it is poisonNode, which no
 // parse builds. A mark above the top of the stack panics too (RewindFrames).
+//
+// The check stops at the library. A generated parser reads a slot directly (x.Vals[i]), so a read of a
+// frame given back is caught only when the poisonNode it returns reaches a library check, an action
+// that asserts its type, or the output; a parse that drops the value, as a recognizer does, misses it.
+// Checking those reads too would make every generated slot read a library call, in every build.
 const framePoison = true
 
 // poisonNode fills the slots of the frames given back in the poisoning build.
