@@ -7,6 +7,6 @@ target ts typed-only=false recognize-only=false no-limits=false logical-variant=
 pipeline library -> output {
   with target=ts {
     specialize!
-    print-ts-lib!
+    print-ts-lib![ts-guarded-lengths]
   }
 }
