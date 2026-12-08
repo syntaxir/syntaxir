@@ -267,7 +267,7 @@ export function retypeNode(v: Node, typ: string): Node {
     return v;
   }
   // The node keeps what it holds now: the rule that made a fresh node may still change it.
-  const n = new TypedNode(typ, v.start, v.end, v.text, v.fresh ? v.children.slice() : v.children, v.fields.slice(), v.terminal, nodeShape(v));
+  const n = new TypedNode(typ, v.start, v.end, v.text, v.fresh ? v.children.slice() : v.children, v.fields === noFields ? noFields : v.fields.slice(), v.terminal, nodeShape(v));
   n.labeled = v.labeled;
   return n;
 }

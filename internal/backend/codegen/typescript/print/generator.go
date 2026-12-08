@@ -286,7 +286,7 @@ export function recognizeWithOptions(input: string | Uint8Array, options?: %[1]s
 	}
 	features := common.FeatureSet(tsg.tables.Library.Features)
 	shake := tsg.Params.UsedFeatures && opts.Lib != common.LibImport && tsg.Params.Decide(common.UsedFeatures, common.LibraryShaking)
-	return tsFiles(opts, features, prog.Run.HasMissing, shake, tsg.tables.Library, !tsg.guardedLengths, out.String(), types)
+	return tsFiles(opts, features, prog.Run.HasMissing, shake, tsg.tables.Library, tsg.libRefs(), out.String(), types)
 }
 
 // useSparseMemo reports whether the parser keeps the representation selector of its first-call table:
@@ -404,6 +404,8 @@ type Generator struct {
 	sparseMemo bool
 	// guardedLengths is the parameter GuardedLengths of the printing (Params).
 	guardedLengths bool
+	// sharedEmptyFields is the parameter SharedEmptyFields of the printing (Params).
+	sharedEmptyFields bool
 	// control is the control of the printing (Params.Control).
 	control *cancel.Control
 	// live holds the rules that a parse can enter (reach.go).
@@ -942,4 +944,17 @@ func (g *Generator) runKeyName(site int) string {
 	}
 	g.keyUsed[site] = true
 	return fmt.Sprintf("%sRunKey%d", g.Table, site)
+}
+
+// libRefs returns the reference forms that the library of the parser gets: those of the settings of the
+// library's own code that are off.
+func (tsg *Generator) libRefs() libRef {
+	var r libRef
+	if !tsg.guardedLengths {
+		r |= refBareLengths
+	}
+	if !tsg.sharedEmptyFields {
+		r |= refOwnFields
+	}
+	return r
 }

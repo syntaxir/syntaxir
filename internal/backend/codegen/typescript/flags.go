@@ -10,6 +10,8 @@ const (
 	SparseMemo       = "sparse-memo"
 	// GuardedLengths truncates the stacks of a parse with a guarded store of their length.
 	GuardedLengths = "ts-guarded-lengths"
+	// SharedEmptyFields lets a node converted to a named type share the empty field list of its source.
+	SharedEmptyFields = "ts-shared-empty-fields"
 )
 
 func init() {
@@ -26,5 +28,9 @@ func init() {
 			Tradeoff:  "A comparison per truncation against a store that V8 runs in its runtime even when the length is unchanged",
 			Mechanism: "G300", Record: 184, Backends: pass.On(pass.BackendTypeScript),
 			Witnesses: []string{"recovery", "capture frames"}},
+		pass.Flag{Name: SharedEmptyFields, Kind: pass.KindPrinter, Default: 1, Doc: "a node converted to a named type in a TypeScript parser shares the empty field list of its source",
+			Tradeoff:  "One array less per conversion of a node without fields, against a field list that two nodes share until one of them sets a field",
+			Mechanism: "G310", Record: 185, Backends: pass.On(pass.BackendTypeScript),
+			Witnesses: []string{"capture frames", "typed text fields"}},
 	)
 }
