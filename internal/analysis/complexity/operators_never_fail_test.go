@@ -1,6 +1,7 @@
 package complexity_test
 
 import (
+	"strings"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/analysis/complexity"
@@ -547,25 +548,98 @@ func TestOperatorsSkipCutPassedAtOperatorPosition(t *testing.T) {
 	}
 }
 
-// siblingRestartGrammars are levels whose operator parts both evaluate the rule Ident at the
-// position after the dot, so the source [a-z]+ starts again there in the second part
-// (spec/proofs/linear-cost.md, "Restarts in the parts of a round"). In the first, condition 2
-// checks the part that can fail after a source against the other, and the two pass the calls of
-// Ident alike; in the second, neither part can fail after a source or overruns, so condition 2
-// checks neither against the other, and the second evaluation repeats the first at most once for
-// each other part of the round. Both stay linear: the input is "x" and then unit repeated.
-var siblingRestartGrammars = []struct{ name, src, unit string }{
+// siblingRestartGrammars are Operators Rules whose operator parts both evaluate the rule Ident
+// after the dot, so the source [a-z]+ starts again at a position where an earlier part iterated
+// (spec/proofs/linear-cost.md, "Restarts in the parts of a round"). Where condition 2 checks a part
+// that can fail after a source against the others, the parts pass the calls of Ident alike; where
+// it checks neither part of a pair, because neither can fail after a source or overruns, the pair
+// is unchecked, and the activations at its sibling indices number at most J - 1 for each other
+// one, J being the greatest number of parts that a round or head evaluates. A round evaluates the
+// postfix parts of every level, and a head the prefix parts. Each stays linear: the input is "x"
+// and then unit repeated, or unit repeated and then "x" when prefix is set.
+var siblingRestartGrammars = []struct {
+	name, src, unit string
+	prefix          bool
+}{
 	{"a part that can fail checked against one that cannot", `@start
 rule main = E $$
 rule E = #operators { operand "x"; level { postfix "." Ident; postfix "." Name "(" ")" } }
 rule Name = Ident
 rule Ident = [a-z]+
-`, ".abc()"},
+`, ".abc()", false},
 	{"two parts that cannot fail and do not overrun", `@start
 rule main = E $$
 rule E = #operators { operand "x"; level { postfix "." Ident; postfix "." "q"? Ident } }
 rule Ident = [a-z]+
-`, ".abc"},
+`, ".qbc", false},
+	{"two unchecked parts in two levels", `@start
+rule main = E $$
+rule E = #operators { operand "x"; level { postfix "." Ident }; level { postfix "." "q"? Ident } }
+rule Ident = [a-z]+
+`, ".qbc", false},
+	{"three parts whose last pair is unchecked", `@start
+rule main = E $$
+rule E = #operators { operand "x"; level { postfix "." Ident "(" ")"; postfix "." Ident; postfix "." Ident "!"? } }
+rule Ident = [a-z]+
+`, ".abc", false},
+	{"two unchecked prefix parts of a head", `@start
+rule main = E $$
+rule E = #operators { operand "x"?; level { prefix "." Ident; prefix "." "q"? Ident } }
+rule Ident = [a-z]+
+`, ".qbc", true},
+	{"an unchecked part with a cut", `@start
+rule main = E $$
+rule E = #operators { operand "x"; level { postfix "." #cut Ident; postfix "." "q"? Ident } }
+rule Ident = [a-z]+
+`, ".qbc", false},
+}
+
+// siblingCheckedGrammars are parts of one round that condition 2 checks against one another and
+// that the classifier rejects. In the first, the part that can fail after a source is checked
+// against "." "q"? Ident, whose first characters after the dot meet those of Name. In the second,
+// the parts call the Operators Rule R, which contains a scanning source, so they can fail after
+// one (spec/runtime/parsing.md, condition 2), and the check fails as in the first; the same parts
+// with a plain repetition in place of R are the second of siblingRestartGrammars.
+var siblingCheckedGrammars = []struct{ name, src string }{
+	{"a part that can fail beside an unchecked pair", `@start
+rule main = E $$
+rule E = #operators { operand "x"; level { postfix "." Name "(" ")"; postfix "." Ident; postfix "." "q"? Ident } }
+rule Name = Ident
+rule Ident = [a-z]+
+`},
+	{"parts that call an Operators Rule with a scanning source", `@start
+rule main = E $$
+rule E = #operators { operand "x"; level { postfix "." R; postfix "." "q"? R } }
+rule R = #operators { operand "b"*; level { postfix "x"* } }
+`},
+}
+
+// TestOperatorsSiblingChecksRejected pins the class and the reason of siblingCheckedGrammars.
+func TestOperatorsSiblingChecksRejected(t *testing.T) {
+	for _, g := range siblingCheckedGrammars {
+		t.Run(g.name, func(t *testing.T) {
+			pg, err := enginetest.ParseGrammar(g.src)
+			if err != nil {
+				t.Fatal(err)
+			}
+			c, err := complexity.ClassifyComplexityControlled(starttest.MarkAll(pg), "main", nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if c.Class != complexity.ClassUnknown {
+				t.Fatalf("classified %v, want unknown", c.Class)
+			}
+			found := false
+			for _, r := range c.Reasons {
+				if strings.Contains(r.Message, `is not committing against the operator part "." "q"?`) {
+					found = true
+				}
+			}
+			if !found {
+				t.Fatalf("no reason names the check against the part with \"q\"?: %v", c.Reasons)
+			}
+		})
+	}
 }
 
 // TestOperatorsSiblingRestartsLinear pins the class of siblingRestartGrammars; that their cost grows
