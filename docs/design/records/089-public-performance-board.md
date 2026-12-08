@@ -3,7 +3,9 @@
 - **Status**: Accepted (2026-12-05: the owner decided to build it, with the board data on a branch of
   syntaxir/bench, Decisions 9 and 11; amended 2026-12-06 after the first full capture: the futility stop, the
   A/A sample and row-level rounds of Decision 5, the 10 ms floor of the hostile timing in Decision 7, and the board
-  in place of the results page, Decision 12)
+  in place of the results page, Decision 12; amended 2026-12-08 after a capture that stopped: a capture that resumes
+  across windows and goes on past failures, Decision 5, and the fixed rounds and the 50 ms floor of the hostile
+  timing, Decisions 5 and 7)
 - **Author**: @ornew
 - **Date**: 2026-12-04
 
@@ -231,6 +233,14 @@ marker below, never a number from elsewhere.
    bytes and allocations, sizes) come from the deterministic part of that same capture (Decision 9). (Amended
    2026-12-07: allocated bytes and allocations are counted, not exact; Decision 7, Memory.) Numbers from
    different runs are never mixed on a page, and a rerun of noisy rows never replaces rows of a board version.
+   (Amended 2026-12-08: a capture resumes. It writes each finished process or run of a part to a journal, synced as it
+   ends, under a manifest of what the part measures: the commits of SyntaxIR and the harness, the toolchain and the
+   method's parameters. A capture that stops, by a crash, a kill, a lost window or lock or bad power, is run again
+   and replays its journals, whose samples decide the rounds as they did, and measures only the rest; a journal of
+   another manifest is refused. A timed part may resume in a later window only on the same machine with the same
+   pins and parameters: its header lists every window that measured some of it, and its A/A control, interleaved
+   with head in every round of every window, judges the part as a whole. A board version still comes from one
+   capture.)
 2. **A valid run.** The timed parts pass the timed method: not rejected by their A/A geomean, measured on mains power
    under the exclusive lock in a window, not with `-force`, on a clean checkout of a commit of SyntaxIR's `main`, in
    the rounds of the continuation rule for every timed value. A noisy row is shown as noisy and gets no rank. The
@@ -264,6 +274,18 @@ marker below, never a number from elsewhere.
        another revision. (Amended 2026-12-06: head runs a Go benchmark's rows with the control in processes apart
        from its rows without it, the same processes as control runs, so that a row's process holds the same other
        rows in both arms; otherwise their heap, caches and code would bias head against control.)
+     - *Hostile rounds.* (Amended 2026-12-08.) A timed hostile rung takes exactly 6 rounds, with the A/A sample of
+       a quarter of each entrant's rungs as above. Hostile times are shown and never ranked, so further rounds would
+       narrow no interval that a claim rests on, and in the first capture the hostile part took the largest share of
+       the window, about 4000 s of 3 hours.
+   - **Failures.** (Amended 2026-12-08.) A capture goes on past a failure. A process or run that fails, by a crash,
+     a cap, an end other than its sweep run's or no results, is run once more; when the retry fails too, the value
+     ends there without a time: a leaderboard row shows its time as failed, unranked, with why, and a timed rung is
+     shown as its sweep's single run with the reason "timed-failed" and the failed run's outcome. A failed value
+     supports no claim. Five failures in a row stop the capture, since they point at the machine or the build rather
+     than one value, as do a lost window or lock, a power state that the window refuses, pins that drifted (the
+     commit or state of either checkout), a journal that cannot be written and a runner that does not build; the
+     stopped capture resumes.
 3. **Safe defaults.** The headline value of each SyntaxIR entrant is the default configuration: compute limits on,
    spans on, the default position unit. Faster configurations (limits off, Bytes, other profiles) appear only as
    labelled variants.
@@ -398,11 +420,15 @@ differential check per case.
   fixes either. The board gives these values a kind of their own, counted, beside timed, single and exact, and the
   method section states the observed spread, which does not move a verdict at the bound of 1.05. Each row and rung is
   counted once, in a process of its own; a tenth of them, chosen by a hash, are counted twice, and the two counts
-  agree when their allocations are within max(16, 1%) and their bytes within max(64 KiB, 1%). Counts that do not
-  agree fail the capture. Compute units and sizes stay exact. A rung's count comes from a count run beside the
+  agree when their allocations are within max(16, 1%) and their bytes within max(64 KiB, 1%), 1% of the larger
+  count. Counts that do not agree fail the capture. Compute units and sizes stay exact. A rung's count comes from a count run beside the
   sweep's run, which keeps the collector on so that its time, peak and outcome are unchanged; a count during which
   the collector ran is not clean, and a scaling series' allocated bytes end before its first rung without a clean
   count.)
+  (Amended 2026-12-08: counts that do not agree, or a count run that fails, are taken once more; when they fail
+  again, the capture goes on: a leaderboard row shows its allocations as failed, with why, and a rung's count is
+  recorded as a fault, which is not clean. Near the memory cap one count of a rung can collect and the other not:
+  that count is not clean, as any count during which the collector ran, and is not taken again.)
 - **Machine independence.** Compute units, allocated bytes and allocation counts are the same on every machine with
   one toolchain and target; times and peak memory belong to the named machine. The page says which is which.
   (Amended 2026-12-07: allocated bytes and allocations do not depend on the machine but vary slightly between
@@ -417,15 +443,19 @@ differential check per case.
     failure or kill by the system, or a signal.
 - **Hostile measurement.** The hostile part first runs an outcome sweep, one run per rung of each case's ladder,
   which records every run's outcome and its time and peak memory at its end. It then measures by the timed method
-  the rungs that completed within 1 s in the sweep, and no less than 10 ms (amended 2026-12-06). A rung above 1 s or
-  below 10 ms, and a run that ended at a stop or a cap, is a single run: it is shown with no interval and no A/A ratio, labelled as a single run, and never ranked or cited as a
+  the rungs that completed within 1 s in the sweep, and no less than 50 ms (amended 2026-12-06, 2026-12-08). A rung
+  above 1 s or below 50 ms, and a run that ended at a stop or a cap, is a single run: it is shown with no interval and no A/A ratio, labelled as a single run, and never ranked or cited as a
   timed median; a growth class or fit that rests on single runs says so.
   (Amended 2026-12-06.) A parse below 10 ms in a fresh process is dominated by the cold state of the process: in
   the first capture those rungs varied by 3% to 21% from run to run and none settled within 20 rounds. The hostile page
   compares outcomes and growth, which single runs show; the timed value of a sub-10 ms rung added no claim.
+  (Amended 2026-12-08.) The floor is 50 ms: in the first capture, process start and exit took 44% of the hostile
+  part's timed wall, most of it on the short rungs, whose times, like those under 10 ms, show nothing that their
+  single runs do not. With the 6 fixed rounds this halves the hostile part, to about 2000 s.
   (Amended 2026-12-06.) Every single rung of the hostile and scaling pages says why it is one: it ended without
-  completing, its sweep parse was slower than 1 s or, on the hostile corpus, faster than 10 ms, or, on a scaling
-  ladder, its sweep peak was above half the memory cap. The method section states these limits and the preparing
+  completing, its sweep parse was slower than 1 s or, on the hostile corpus, faster than 50 ms (10 ms before
+  2026-12-08), or, on a scaling ladder, its sweep peak was above half the memory cap, or its timed run failed on its
+  try and its retry (amended 2026-12-08). The method section states these limits and the preparing
   parse below, and the board's validator checks each reason against the rung's values.
 - **Parser preparation.** (Amended 2026-12-06.) A run of one parse first parses the empty input with the case's
   options, untimed, and records that time beside the run. A SyntaxIR parser builds the program of its backend on its
@@ -504,7 +534,7 @@ flowchart LR
   there, by tested code in syntaxir/bench; the site computes none and only draws what the file states. The file carries
   a schema version.
 - **Publication.** Publishing a capture checks that the capture meets Decision 5 (one SyntaxIR commit, no rejected or
-  invalid part, the rounds of every timed value, clean checkouts of SyntaxIR and the harness), that its power verdict
+  invalid part, the rounds of every timed value that did not fail (amended 2026-12-08; Decision 5, Failures), clean checkouts of SyntaxIR and the harness), that its power verdict
   is valid,
   that `board.json` and `figures.json` are generated from exactly the capture's raw files, that the
   measured SyntaxIR commit is on `main` of its remote, and that the harness commit is pushed. A valid capture then
@@ -532,7 +562,7 @@ flowchart LR
   The raw files are in the board commit. Exact measures reproduce on any machine with the stated toolchain and target;
   times reproduce only on a machine of the same kind. (Amended 2026-12-07: allocated bytes and allocations are
   counted, not exact: a rerun counts them again, and two counts of one parse agree within max(16, 1%) allocations
-  and max(64 KiB, 1%) bytes, as Decision 7, Memory, states.)
+  and max(64 KiB, 1%) bytes, 1% of the larger count, as Decision 7, Memory, states.)
 - **Qualifying runs.** Only a full capture of every board part at one SyntaxIR commit, with every part valid and
   every timed value measured in the rounds of Decision 5, becomes a board version. Rejected: exact measures or sizes
   from another commit; reruns of noisy rows replacing rows, which stay local evidence. (Amended 2026-12-07: the
