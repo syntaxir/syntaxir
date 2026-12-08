@@ -15,7 +15,7 @@ Each stable ID uses a category letter and a three-digit number: `E` (value elisi
 The registry of optimizations in the compiler is the source of this index ([design record 080](../design/records/080-optimization-management.md)). The tables between the generated markers are written by `go generate ./internal/optcatalog` from the registry, the profiles and the records, and a test fails when they differ. Each mechanism is classified either as an optimization, which has a control and is listed under Optimization Mechanisms, or as an [implementation design](../design/implementation/README.md), which has no control and is described in the design pages; [Former Mechanism IDs](#former-mechanism-ids) maps the IDs that left the index.
 
 <!-- generated:counts -->
-Unclassified mechanisms: 0. Experiment mechanisms, off by default: 1. Optimization mechanisms without a control: 14. Optimization mechanisms with backends that no control reaches: 4. All are 0 at a release.
+Unclassified mechanisms: 0. Experiment mechanisms, off by default: 1. Optimization mechanisms without a control: 13. Optimization mechanisms with backends that no control reaches: 4. All are 0 at a release.
 <!-- /generated:counts -->
 
 ### Optimization Mechanisms
@@ -91,10 +91,10 @@ A backend cell is `✓` where the mechanism acts on every parser of the backend,
 | [R060](mechanisms/R060-chunked-document-input.md) | Chunked Document Input | Document text | ✓ | ✓ | ✓ | Partial | — | Partial | — | `sxir_reference_document_pieces` (reference) |
 | [R070](mechanisms/R070-document-memo-edits.md) | Document Memo Edits | Document memo edits of the engine | ✓ | ✓ | ✓ | — | — | — | — | none yet |
 | [R080](mechanisms/R080-lazy-code-point-offsets.md) | Lazy Code-Point Offsets | Code-point offsets of recognition and Documents | ✓ | ✓ | ✓ | — | — | — | — | `sxir_reference_lazy_offsets` (reference) |
-| [R090](mechanisms/R090-moving-document-trees.md) | Moving Document Trees | Values that a Document reuses | ✓ | ✓ | ✓ | ✓ | — | ✓ | — | none yet |
 | [R130](mechanisms/R130-document-snapshot-record-sharing.md) | Document Snapshot Record Sharing | Document snapshots of the engine | ✓ | ✓ | ✓ | — | — | — | — | `sxir_snapshot_sharing_reference` (reference) |
 | [R140](mechanisms/R140-share-document-snapshot-child-runs.md) | Document Snapshot Child Run Sharing | Child runs of Document snapshots | ✓ | ✓ | ✓ | — | — | — | — | `sxir_snapshot_child_chunks_reference` (reference) |
 | [R150](mechanisms/R150-cache-snapshot-child-run-descriptors.md) | Cached Snapshot Child Descriptors | Records of Document snapshots | ✓ | ✓ | ✓ | — | — | — | — | none yet |
+| [R230](mechanisms/R230-shifted-document-values.md) | Shifted Document Values | Values that a Document reuses | ✓ | ✓ | ✓ | ✓ | — | — | — | `sxir_reference_document_copies` (reference) |
 | [R160](mechanisms/R160-relative-snapshot-position-overlays.md) | Relative Snapshot Position Overlays | Document snapshots, when the tag is on | Experiment | Experiment | Experiment | — | — | — | — | experiment (off by default): `sxir_snapshot_position_overlays` turns it on |
 | [R200](mechanisms/R200-ascii-prefix-positions.md) | ASCII-Prefix Positions | Positions of offsets in the ASCII prefix of a code-point input | — | — | — | Partial | Partial | Partial | — | `sxir_reference_ascii_positions` (reference) |
 | [R210](mechanisms/R210-position-index-build-ahead.md) | Position Index Build-Ahead | Building the index of positions of a code-point input | — | — | — | Partial | Partial | Partial | — | `sxir_reference_index_ahead` (reference) |
@@ -182,6 +182,7 @@ A reference control is a build tag that builds the parser without the mechanism,
 | `sxir_reference_ascii_positions` | R200 | Go Node, Go recognizer, typed Go | [176](logs/176-position-conversion-controls.md) |
 | `sxir_reference_index_ahead` | R210 | Go Node, Go recognizer, typed Go | [176](logs/176-position-conversion-controls.md) |
 | `sxir_reference_position_cursor` | R220 | Go Node, Go recognizer, typed Go | [176](logs/176-position-conversion-controls.md) |
+| `sxir_reference_document_copies` | R230 | closure, recursive VM, iterative VM, Go Node | [188](logs/188-shifted-document-values.md) |
 | `sxir_snapshot_sharing_reference` | R130 | closure, recursive VM, iterative VM | [097](logs/097-exact-document-snapshot-record-sharing.md) |
 | `sxir_snapshot_child_chunks_reference` | R140 | closure, recursive VM, iterative VM | [099](logs/099-share-document-snapshot-child-runs.md) |
 <!-- /generated:reference-controls -->
@@ -231,6 +232,7 @@ An ID that is no longer a mechanism stays reserved and is never reused. An imple
 | R020 | [Deferred Memoization](../design/implementation/deferred-memoization.md) | The specification fixes exactly which first evaluations leave no result, the same on every backend, because the compute units depend on which calls the memo answers |
 | R040 | [Memo Entry Retirement](../design/implementation/memo-entry-retirement.md) | The stream contract bounds a stream's memory by its window, which needs the storage of dropped entries returned, and Documents report retired entries in their statistics |
 | R050 | [Variable Environments](../design/implementation/variable-environments.md) | The compute units bound every other piece of work by a constant of the grammar for each event; an environment that kept every binding would make a read walk the bindings of a repetition |
+| R090 | [082. Relative Positions of Reused Values](../design/records/082-relative-positions-of-reused-values.md) | Superseded by R230, Shifted Document Values: moving reused trees in place changed the trees of earlier parses, which keep their positions |
 | R100 | [Document Repetition Records](../design/implementation/document-repetition-records.md) | The Document contract makes a resumed element no event, neither performed nor counted, and reports resumed elements in its statistics |
 | R110 | [Document Repetition Records](../design/implementation/document-repetition-records.md) | Part of the repetition records that a Document keeps for its whole text between parses, which the Document contract requires |
 | R120 | [Transient Rule Memo Policy](../design/implementation/transient-rule-memo-policy.md) | The specification fixes which rules an ordinary parse does not memoize, and the compute units depend on which calls the memo answers |

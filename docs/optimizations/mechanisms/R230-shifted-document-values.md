@@ -1,0 +1,55 @@
+<!-- generated:facts -->
+# R230: Shifted Document Values
+
+- **Classification**: optimization ([design record 080](../../design/records/080-optimization-management.md))
+- **Path scope**: Values that a Document reuses
+- **Every parser of**: closure, recursive VM, iterative VM, Go Node
+
+| Control | Kind | Default | Profiles | State | Backends | Record |
+|:--|:--|:--|:--|:--|:--|:--|
+| `sxir_reference_document_copies` | reference build tag | — | — | — | closure, recursive VM, iterative VM, Go Node | [188](../logs/188-shifted-document-values.md) |
+<!-- /generated:facts -->
+
+A Document reuses a value that an edit moved by placing it under a shift,
+which carries the distance, instead of moving or copying its nodes.
+
+## Mechanism and Invariants
+
+A shift object is a stored node of a reserved kind that holds its target, a
+stored node that is not a shift, and a distance; it stands for the target with
+every range increased by the distance. Shifts are in normal form: no shift
+targets a shift, and a distance of 0 gives the stored node itself. Identity is
+by reference, the stored node and the summed distance, so the two nodes that a
+parse from scratch builds at an insertion point are two references to one
+stored node. A hit places one shift that the memo entry keeps; a run places
+one per element it takes over after the edit. No stored node changes, so trees
+of earlier parses keep their positions.
+
+## Scope
+
+Engine Documents in the closure engine and both VMs, and generated Go Node
+Documents. Generated typed Go Documents and generated TypeScript Documents
+copy a reused value that an edit moved.
+
+## Controls and Measurements
+
+The reference control `sxir_reference_document_copies` copies a reused value
+with its ranges resolved and its sharing kept; its transcript of trees,
+identities, statistics and units must equal that of the default build.
+
+## Evidence and Implementation
+
+The reference transcripts of the Document sessions that move, run, insert,
+share captures and grow agree between the two builds. A reused result costs one
+shift object and one Document step, whatever its size, where a move visited
+every node of the result.
+
+Evidence records: [188](../logs/188-shifted-document-values.md).
+
+Source owners: the Document operations of the engine's state package, the
+Document of the Go library, and the shift objects of the value representation
+package.
+
+Related mechanisms: [R070](R070-document-memo-edits.md), [R130](R130-document-snapshot-record-sharing.md).
+
+[Optimization Catalog](../README.md)

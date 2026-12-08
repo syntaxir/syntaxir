@@ -618,10 +618,6 @@ docs/optimizations/mechanisms/R080-lazy-code-point-offsets.md	codelink	internal/
 docs/optimizations/mechanisms/R080-lazy-code-point-offsets.md	gofile	internal/runtime/state/input.go	1
 docs/optimizations/mechanisms/R080-lazy-code-point-offsets.md	gofile	internal/runtime/document/document.go	1
 docs/optimizations/mechanisms/R080-lazy-code-point-offsets.md	unexport	buildOffs	1
-docs/optimizations/mechanisms/R090-moving-document-trees.md	codelink	internal/runtime/state/runtime.go	1
-docs/optimizations/mechanisms/R090-moving-document-trees.md	codelink	internal/runtime/document/document.go	1
-docs/optimizations/mechanisms/R090-moving-document-trees.md	gofile	internal/runtime/state/runtime.go	1
-docs/optimizations/mechanisms/R090-moving-document-trees.md	gofile	internal/runtime/document/document.go	1
 docs/optimizations/mechanisms/R130-document-snapshot-record-sharing.md	codelink	internal/runtime/document/document_snapshot.go	1
 docs/optimizations/mechanisms/R130-document-snapshot-record-sharing.md	codelink	internal/runtime/document/document_snapshot_sharing_enabled.go	1
 docs/optimizations/mechanisms/R130-document-snapshot-record-sharing.md	codelink	internal/runtime/document/document_snapshot_sharing_reference.go	1

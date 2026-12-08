@@ -1,5 +1,7 @@
 # 082. Relative Positions of Reused Values
 
+<!-- former-mechanism R090: Superseded by R230, Shifted Document Values: moving reused trees in place changed the trees of earlier parses, which keep their positions -->
+
 - **Status**: Accepted
 - **Author**: @ornew
 - **Date**: 2026-11-30
