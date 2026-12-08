@@ -115,8 +115,8 @@ func TestUntypedPoolRetention(t *testing.T) {
 		retry string
 		retryStart int32
 	}{
-		// Over 4M code points: the decoded input and its offsets each exceed the 16 MiB that a
-		// parser keeps of its scratch, so the release drops them.
+		// Over 4M code points, and invalid UTF-8 in Bytes: the release keeps the storage of the
+		// position index and of the decoded offsets only within what a parser keeps of its scratch.
 		{"code points", CodePoints, strings.Repeat("é", (1<<22)+1), 1<<22 + 1, "ééb", 2},
 		{"bytes with invalid UTF-8", Bytes, strings.Repeat("é", 1<<19) + "\xff", 1<<20 + 1, "\xffb", 1},
 	} {
@@ -141,8 +141,8 @@ func TestUntypedPoolRetention(t *testing.T) {
 			if p.Src != "" || p.X_n != 0 || p.Pos != 0 || p.X_idx.X_src != "" || p.X_dec != "" || len(p.X_idx.X_counts) != 0 || len(p.X_decInv) != 0 {
 				t.Fatal("released parser still references the input")
 			}
-			if cap(p.X_idx.X_counts) > 1<<16 || cap(p.X_decInv) > 1<<16 {
-				t.Fatalf("oversized input buffers retained: index=%d decoded=%d", cap(p.X_idx.X_counts), cap(p.X_decInv))
+			if kept := uint64(cap(p.X_idx.X_counts))*4 + uint64(cap(p.X_idx.X_flags)) + uint64(cap(p.X_decInv))*4; kept > sxirrt.X_scratchKeepBytes {
+				t.Fatalf("oversized input buffers retained: index=%d decoded=%d, %d bytes", cap(p.X_idx.X_counts), cap(p.X_decInv), kept)
 			}
 			for i, entry := range p.X_memo.X_slots[:cap(p.X_memo.X_slots)] {
 				if entry != nil {
