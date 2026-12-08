@@ -3,6 +3,7 @@ package print
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -18,4 +19,15 @@ func readLib(t testing.TB, name string) string {
 		t.Fatal(err)
 	}
 	return string(data)
+}
+
+// TestGuardedBodyDiffersFromBare pins the two forms of truncate that the setting ts-guarded-lengths selects: they
+// differ, and the guarded one occurs once in the library source, which is what assembleLib replaces.
+func TestGuardedBodyDiffersFromBare(t *testing.T) {
+	if guardedBody == bareBody {
+		t.Fatal("the guarded body of truncate equals the bare store")
+	}
+	if n := strings.Count(readLib(t, "lib.ts"), guardedBody); n != 1 {
+		t.Fatalf("lib.ts has %d occurrences of the guarded body, want 1", n)
+	}
 }

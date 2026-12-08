@@ -18,17 +18,21 @@ array's length in its runtime, even one that keeps the length.
 V8 runs every store to the length of an array in its runtime, even a store that keeps the length. A TypeScript
 parse truncates its trail, recovered errors and other stacks at every backtracking point and rule return, where
 they mostly have the length already. The library truncates through `truncate(a, n)`, which stores the length only
-when `a` is longer, and the printer prints calls of it. The array after a truncation is the same with or without the
-guard, so values, errors and charged units do not change.
+when `a` is longer, and the printer prints calls of it. For `n <= a.length` the array after a truncation is the same with or without the
+guard. For `n > a.length` the guard stores nothing where the bare store would pad the array with holes; that is safe
+because every `n` passed is a length recorded earlier from the same array, and arrays only shrink between, so the
+case does not occur. So values, errors and charged units do not change.
 
 ## Scope
 
-Generated TypeScript, in the library and in printed code. Go truncates slices without a runtime call.
+Generated TypeScript, in the library and in printed code. The setting acts on the library being printed (embedded
+or `-lib only`); a parser that imports its library (`LibImport`) carries none, so the setting does not change it.
+Go truncates slices without a runtime call.
 
 ## Controls and Measurements
 
 With `ts-guarded-lengths` off, the generator assembles the library with the bare store `a.length = n;` as the body
-of `truncate`; the printed parser is the same text. Time is not yet measured in a window.
+of `truncate`; the printed parser is the same text. Time is not measured.
 
 ## Evidence and Implementation
 

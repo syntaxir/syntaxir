@@ -102,14 +102,15 @@ func LibrarySource() (*library.Library, error) {
 // (codegen.TargetFeature) and the specialized compositions of the library.
 var LibraryPrinting = pipe.New(pipe.Def[*library.Library, result.Output]{
 	Decl: pipe.Decl{Name: "print-ts-lib", Required: true, Obligation: "The file is the TypeScript library of the specialized compositions.",
-		Features: []pipe.FeatureID{codegen.TargetFeature.ID()}},
+		Features: []pipe.FeatureID{codegen.TargetFeature.ID()},
+		Params:   []string{GuardedLengths}, Patterns: []string{GuardedLengths}},
 	In: library.IR, Out: result.IR,
 	Run: func(c *pipe.Ctx[*library.Library], l *library.Library) (result.Output, pass.PreservedSet, error) {
 		target, ok := pipe.Feature(c, codegen.TargetFeature).(*Target)
 		if !ok {
 			return nil, pass.PreserveNone(), fmt.Errorf("internal error: print-ts-lib runs for the target %s", pipe.Feature(c, codegen.TargetFeature).Backend())
 		}
-		files, err := print.LibFiles(target.Opts.TSLib, l)
+		files, err := print.LibFiles(target.Opts.TSLib, l, c.Value(GuardedLengths) != 0 && c.Allow(GuardedLengths, nil))
 		if err != nil {
 			return nil, pass.PreserveNone(), err
 		}

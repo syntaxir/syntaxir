@@ -162,9 +162,10 @@ func assembleLib(fsys fs.FS, features common.FeatureSet, ms []tsMethod, bare boo
 }
 
 // LibText returns the text of the generated lib.ts of the library in fsys, with the compositions of
-// lib specialized for every feature (LibraryRequests of common.AllFeatures).
-func LibText(fsys fs.FS, lib *library.Library) (string, error) {
-	out, err := loadLib(fsys, common.FeatureSet(common.AllFeatures), lib, false)
+// lib specialized for every feature (LibraryRequests of common.AllFeatures). With guardedLengths false, its
+// truncate stores the length bare (the setting ts-guarded-lengths off).
+func LibText(fsys fs.FS, lib *library.Library, guardedLengths bool) (string, error) {
+	out, err := loadLib(fsys, common.FeatureSet(common.AllFeatures), lib, !guardedLengths)
 	if err != nil {
 		return "", err
 	}
@@ -172,9 +173,10 @@ func LibText(fsys fs.FS, lib *library.Library) (string, error) {
 }
 
 // LibFiles returns the file of the library alone, as LibOnly generates it, with the compositions of
-// lib specialized for every feature (LibraryRequests of common.AllFeatures).
-func LibFiles(fsys fs.FS, lib *library.Library) ([]common.GeneratedFile, error) {
-	text, err := LibText(fsys, lib)
+// lib specialized for every feature (LibraryRequests of common.AllFeatures), with the setting
+// ts-guarded-lengths of guardedLengths (LibText).
+func LibFiles(fsys fs.FS, lib *library.Library, guardedLengths bool) ([]common.GeneratedFile, error) {
+	text, err := LibText(fsys, lib, guardedLengths)
 	if err != nil {
 		return nil, err
 	}
