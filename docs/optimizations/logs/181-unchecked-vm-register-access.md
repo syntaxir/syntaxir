@@ -36,6 +36,7 @@ go test -race -gcflags=all=-d=checkptr ./internal/runtime/vm
 go test -race -gcflags=all=-d=checkptr -tags sxir_reference_vm_unchecked_registers ./internal/runtime/vm
 go build -gcflags='syntaxir.dev/sxir/internal/runtime/vm=-d=ssa/check_bce/debug=1' ./internal/runtime/vm
 hack/test-reference-tags.sh sxir_reference_vm_unchecked_registers
+go test -tags sxir_long,sxir_reference_vm_unchecked_registers -run TestVMRegisterMutants ./internal/runtime/engine
 ```
 
 The first command loads modules whose main body names an argument or a destination past its frame or
@@ -44,7 +45,10 @@ expects a load error and no parse. The second decodes bodies with registers that
 their operations or outside the frame, and expects the decoder to stop. The next two run the VM
 tests with the race detector and the pointer checks of unsafe arithmetic in both builds. The fifth
 lists the bounds checks that the compiler keeps, and the last compares the transcripts of the
-witnesses of both builds.
+witnesses of both builds. The last parses the Flow body mutants that a load accepts on both VMs in
+the reference build, which reports an access outside a register file as a fault of its own. The
+test accepts the other faults that a mutant can cause: a register of the right type may hold a
+value that no compiled body puts there, and the parser's state reports it as invalid bytecode.
 
 ## Axes Measured
 

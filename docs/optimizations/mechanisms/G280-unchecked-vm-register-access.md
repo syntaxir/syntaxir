@@ -43,9 +43,12 @@ register files.
 
 ## Controls and Measurements
 
-The reference build tag indexes every register with a bounds check. The engine test of loaded
-modules mutates register operands and frames out of range and expects a load error, and the VM tests
-run with the race detector and pointer checks in both builds.
+The reference build tag indexes every register with a bounds check, and reports an access outside
+a file as a runtime error of its own. The engine test of loaded modules mutates register operands
+and frames out of range and expects a load error, and the VM tests run with the race detector and
+pointer checks in both builds. A long-tier engine test mutates the Flow bodies of compiled grammars
+with a fixed seed, parses the mutants that a load accepts on both VMs, and rejects any access
+outside a register file, which the reference build reports.
 
 ## Evidence and Implementation
 
