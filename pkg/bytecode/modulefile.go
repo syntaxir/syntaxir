@@ -1136,8 +1136,11 @@ func ValidateModule(m *Module, fieldType func(text string) error) error {
 // and every capture slot to a slot of the largest frame the body may run with (its rule's scope or a
 // scope of its NEWFRAME); the body ends with JUMP or RETURN, so that running it cannot pass its
 // end; and every cycle of the body is bounded (Flow.UnboundedCycle), so that a run of it ends under a
-// finite compute limit. A runtime does not check that registers hold what an instruction reads;
-// it checks that a slot is in the frame it indexes.
+// finite compute limit. It also checks that no reachable instruction reads a register before the
+// body writes it (Flow.Unassigned) and that the body is well typed (Flow.Types), so that every
+// instruction reads each register as a type that the register holds there. A runtime relies on these
+// checks: the VMs give a register a slot of each type it holds and index the slots without checking
+// them when the body runs.
 func validateFlows(m *Module) error {
 	for _, fs := range []struct {
 		what string
