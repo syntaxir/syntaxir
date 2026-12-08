@@ -546,3 +546,36 @@ func TestOperatorsSkipCutPassedAtOperatorPosition(t *testing.T) {
 		}
 	}
 }
+
+// siblingRestartGrammars are levels whose operator parts both evaluate the rule Ident at the
+// position after the dot, so the source [a-z]+ starts again there in the second part
+// (spec/proofs/linear-cost.md, "Restarts in the parts of a round"). In the first, condition 2
+// checks the part that can fail after a source against the other, and the two pass the calls of
+// Ident alike; in the second, neither part can fail after a source or overruns, so condition 2
+// checks neither against the other, and the second evaluation repeats the first at most once for
+// each other part of the round. Both stay linear: the input is "x" and then unit repeated.
+var siblingRestartGrammars = []struct{ name, src, unit string }{
+	{"a part that can fail checked against one that cannot", `@start
+rule main = E $$
+rule E = #operators { operand "x"; level { postfix "." Ident; postfix "." Name "(" ")" } }
+rule Name = Ident
+rule Ident = [a-z]+
+`, ".abc()"},
+	{"two parts that cannot fail and do not overrun", `@start
+rule main = E $$
+rule E = #operators { operand "x"; level { postfix "." Ident; postfix "." "q"? Ident } }
+rule Ident = [a-z]+
+`, ".abc"},
+}
+
+// TestOperatorsSiblingRestartsLinear pins the class of siblingRestartGrammars; that their cost grows
+// linearly is TestOperatorsSiblingRestartsScale, of the long tier.
+func TestOperatorsSiblingRestartsLinear(t *testing.T) {
+	for _, g := range siblingRestartGrammars {
+		t.Run(g.name, func(t *testing.T) {
+			if got := classOf(t, g.src); got != complexity.ClassLinear {
+				t.Fatalf("classified %v, want linear", got)
+			}
+		})
+	}
+}
