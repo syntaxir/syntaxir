@@ -648,10 +648,14 @@ rule R = "a" (("b" #cut "a")+ / "c")
 rule main = (("a" "b"* #cut "c")+ / [ab])* $$
 `, ClassPoly, 3, -1},
 	// Its cost grows as n^2 (minimal units 20301, 80601 and 321201 on (ab)^n for n = 100, 200 and
-	// 400), but the classifier answers n^3 since the option that the cut commits
-	// counts as able to fail after its scan (cutOptionOn): what follows a failure of the option
-	// restarts inside that scan, in every iteration of the outer repetition. Without that rule the
-	// unit of the option alone flags it, with degree 2. This is a known loss of precision.
+	// 400), but the classifier answers n^3 since the option that the cut commits counts as able
+	// to fail after its scan (cutOptionOn). Without that rule the unit of the option alone flags
+	// it, with degree 2. The rule adds a second event, not a second count of the first: the
+	// choice as a whole can fail after the option's scan when its later alternative [ab] fails
+	// there too, and the outer repetition then ends and what follows it restarts inside that
+	// scan. Here what follows is $$, which examines nothing more, so that event costs no extra
+	// degree; telling so would take the continuation of that failure (the decided and dead paths
+	// of condition 2), not a local fact of failsAfterSource. This is a known loss of precision.
 	{"cuts", "loose cut in an option after a scan, control", `@start
 rule main = (([a-z]* #cut "!")? / [ab])* $$
 `, ClassPoly, 3, -1},
