@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"syntaxir.dev/sxir/internal/runtime/nodes"
+	"syntaxir.dev/sxir/internal/testing/valuetest"
 	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
@@ -66,7 +67,7 @@ func TestCanonicalSeedComparesByValue(t *testing.T) {
 		"reused without moves": func() *valueimpl.Node { return canonTree(1, "") },
 		"old empty node": func() *valueimpl.Node {
 			tree := canonTree(gen, "")
-			return remark(tree, nodes.D(tree).Elem(1), 1)
+			return remark(tree, valuetest.At(nodes.D(tree).Elem(1)), 1)
 		},
 		"old root": func() *valueimpl.Node {
 			tree := canonTree(gen, "")

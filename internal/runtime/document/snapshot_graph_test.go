@@ -7,6 +7,7 @@ import (
 
 	"syntaxir.dev/sxir/internal/runtime/nodes"
 	"syntaxir.dev/sxir/internal/runtime/state"
+	"syntaxir.dev/sxir/internal/testing/valuetest"
 	"syntaxir.dev/sxir/pkg/runtime/input"
 	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
@@ -55,24 +56,24 @@ func TestSnapshotGraphIdentityAndOwnership(t *testing.T) {
 		t.Fatal("field slice alias")
 	}
 	nodes.D(root).Start = 99
-	nodes.D(root).SetElem(0, nil)
+	nodes.D(root).SetElem(0, nil, valueimpl.ShiftHeap)
 	nodes.D(root).Fields[0].Value = nil
 	nodes.D(leaf).Text = "changed"
 	if n.Start() != 1 || n.Child(0).Text() != "x" {
 		t.Fatal("legacy alias")
 	}
 	a, b := s.Materialize(), s.Materialize()
-	if a == b || nodes.D(nodes.Stored(a)).Elem(0) == nodes.D(nodes.Stored(b)).Elem(0) || nodes.D(nodes.Stored(a)).Elem(0) != nodes.D(nodes.Stored(a)).Elem(2) || nodes.D(nodes.Stored(a)).Elem(1) != nil || nodes.D(nodes.Stored(a)).Fields[0].Value != any(nodes.Stored(a)) {
+	if a == b || valuetest.At(nodes.D(nodes.Stored(a)).Elem(0)) == valuetest.At(nodes.D(nodes.Stored(b)).Elem(0)) || valuetest.At(nodes.D(nodes.Stored(a)).Elem(0)) != valuetest.At(nodes.D(nodes.Stored(a)).Elem(2)) || valuetest.At(nodes.D(nodes.Stored(a)).Elem(1)) != nil || nodes.D(nodes.Stored(a)).Fields[0].Value != any(nodes.Stored(a)) {
 		t.Fatal("materialized graph")
 	}
-	if nodes.D(nodes.D(nodes.Stored(a)).Elem(0)).MaterializeElems() == nil || nodes.D(nodes.D(nodes.Stored(a)).Elem(0)).Fields == nil {
+	if nodes.D(valuetest.At(nodes.D(nodes.Stored(a)).Elem(0))).MaterializeElems(valueimpl.ShiftHeap) == nil || nodes.D(valuetest.At(nodes.D(nodes.Stored(a)).Elem(0))).Fields == nil {
 		t.Fatal("allocated empty lost")
 	}
 	if v, ok := nodes.D(nodes.Stored(a)).Fields[2].Value.(*valueimpl.Node); !ok || v != nil {
 		t.Fatal("materialized typed nil")
 	}
-	nodes.D(nodes.D(nodes.Stored(a)).Elem(0)).Text = "mutated"
-	if n.Child(0).Text() != "x" || nodes.D(nodes.D(nodes.Stored(b)).Elem(0)).Text != "x" {
+	nodes.D(valuetest.At(nodes.D(nodes.Stored(a)).Elem(0))).Text = "mutated"
+	if n.Child(0).Text() != "x" || nodes.D(valuetest.At(nodes.D(nodes.Stored(b)).Elem(0))).Text != "x" {
 		t.Fatal("materialized alias")
 	}
 	var z SnapshotNode
@@ -107,9 +108,9 @@ func TestSnapshotGraphDeepAndUnsupported(t *testing.T) {
 	s := &Snapshot{graph: g}
 	at = nodes.Stored(s.Materialize())
 	for i := 0; i < 20000; i++ {
-		at = nodes.D(at).Elem(0)
+		at = valuetest.At(nodes.D(at).Elem(0))
 	}
-	if nodes.D(nodes.D(at).Fields[0].Value.(*valueimpl.Node)).Elem(0) == nil {
+	if valuetest.At(nodes.D(nodes.D(at).Fields[0].Value.(*valueimpl.Node)).Elem(0)) == nil {
 		t.Fatal("deep cycle")
 	}
 	type namedInt int

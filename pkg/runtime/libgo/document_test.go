@@ -8,6 +8,7 @@ import (
 	"testing"
 	"unsafe"
 
+	"syntaxir.dev/sxir/internal/testing/valuetest"
 	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
 	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
@@ -54,7 +55,7 @@ func TestPrivateDocumentPrefixReuseAndFreshResult(t *testing.T) {
 		if err != nil || second == nil || D(second).Len() != 3 || d.stats.Reused < 1 {
 			t.Fatalf("unit %d: edited parse = %v, %v; stats = %+v", unit, second, err, d.stats)
 		}
-		if D(first).Elem(0) != D(second).Elem(0) {
+		if valuetest.At(D(first).Elem(0)) != valuetest.At(D(second).Elem(0)) {
 			t.Fatalf("unit %d: safe prefix memo was not reused", unit)
 		}
 		if err := d.edit(0, 1, "b"); err != nil {
@@ -346,7 +347,7 @@ func documentNodeString(n *valueimpl.Node) string {
 		return "nil"
 	}
 	s := fmt.Sprintf("(%v %d-%d", sxirvalue.NodeOf(n).Kind(), D(n).Start, D(n).End)
-	for _, c := range D(n).All() {
+	for _, c := range valuetest.Elems(D(n)) {
 		s += " " + documentNodeString(c)
 	}
 	return s + ")"
@@ -426,7 +427,7 @@ func TestDocumentMoveGenerationsRestartWithTheLog(t *testing.T) {
 		if reused := d.stats.Reused != 0; reused != (i > 0 && i != 3) {
 			t.Fatalf("parse %d: %d reused, edit log of %d", i, d.stats.Reused, len(d.edits))
 		}
-		for j, c := range D(root).All() {
+		for j, c := range valuetest.Elems(D(root)) {
 			if D(c).Start != int32(j) || D(c).End != int32(j+1) {
 				t.Fatalf("parse %d: child %d at [%d,%d)", i, j, D(c).Start, D(c).End)
 			}
@@ -463,7 +464,7 @@ func TestDocumentMoveMovesEveryValue(t *testing.T) {
 			if e.shift != 0 || e.shifted || e.ngen != 1 || e.node != root {
 				t.Fatalf("entry shift %d, shifted %v, generation %d", e.shift, e.shifted, e.ngen)
 			}
-			for i, n := range []*valueimpl.Node{root, a, D(root).Elem(1)} {
+			for i, n := range []*valueimpl.Node{root, a, valuetest.At(D(root).Elem(1))} {
 				if D(n).Start != 2 || D(n).End != 3 || D(n).Mark != 1 {
 					t.Fatalf("node %d at [%d,%d) of generation %d, want [2,3) of 1", i, D(n).Start, D(n).End, D(n).Mark)
 				}
@@ -517,8 +518,8 @@ func TestDocumentMoveKeepsSharedNodesShared(t *testing.T) {
 		t.Fatalf("the pair is not reused: err %v, stats %+v", err, d.stats)
 	}
 	pairOf := func(root *valueimpl.Node) (*valueimpl.Node, *valueimpl.Node, *valueimpl.Node) {
-		pr := D(root).Elem(0)
-		return pr, D(pr).Elem(0), D(pr).Fields[0].Value.(*valueimpl.Node)
+		pr := valuetest.At(D(root).Elem(0))
+		return pr, valuetest.At(D(pr).Elem(0)), D(pr).Fields[0].Value.(*valueimpl.Node)
 	}
 	pr, child, field := pairOf(second)
 	if child != field {
@@ -642,7 +643,7 @@ func TestDocumentLimitAfterMovesThenEditsEqualsFresh(t *testing.T) {
 		interrupted++
 		// The items of the first parse are the reused results; one at a new position was moved before
 		// the limit stopped the parse.
-		for j, c := range D(first).All() {
+		for j, c := range valuetest.Elems(D(first)) {
 			if D(c).Start != int32(j) {
 				movedBefore++
 				break
@@ -684,7 +685,7 @@ func TestDocumentMoveCopiesEmptyNodesPerMove(t *testing.T) {
 		e     *memoEntry
 		shift int32
 	}{{ea, 1}, {eb, 2}} {
-		k := D(c.e.node).Elem(0)
+		k := valuetest.At(D(c.e.node).Elem(0))
 		if D(c.e.node).Start != 3+c.shift || k == empty || D(k).Start != 3+c.shift || D(k).End != 3+c.shift {
 			t.Fatalf("shift %d: value at %d, its empty child at [%d,%d)", c.shift, D(c.e.node).Start, D(k).Start, D(k).End)
 		}
@@ -879,7 +880,7 @@ func TestDocumentMoveNodesHoldTheGenerationOfTheirPositions(t *testing.T) {
 					t.Fatalf("parse of %q: node at [%d,%d) of generation %d moves to %d with the edits after it", text, D(n).Start, D(n).End, m, s)
 				}
 			}
-			for _, c := range D(n).All() {
+			for _, c := range valuetest.Elems(D(n)) {
 				check(c)
 			}
 		}

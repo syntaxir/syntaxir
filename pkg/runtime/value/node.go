@@ -33,17 +33,14 @@ type Node struct {
 // build, and the zero Node for nil.
 //
 // NodeOf is for the runtime and generated parsers; not a stable API.
-func NodeOf(p *valueimpl.Node) Node { return Node{p: p} }
+func NodeOf(p *valueimpl.Node) Node { return Node{}.at(p, 0) }
 
 // NodeAt returns the handle of the stored node p with every range that p and the values it reaches
 // hold increased by dist, and the zero Node for nil.
 //
 // NodeAt is for the runtime; not a stable API.
 func NodeAt(p *valueimpl.Node, dist int32) Node {
-	if p == nil {
-		return Node{}
-	}
-	return Node{p: p, dist: dist}
+	return Node{}.at(p, dist)
 }
 
 // StoredOf returns the stored node that n refers to and the distance added to its ranges. n must
@@ -57,12 +54,15 @@ func StoredOf(n Node) (*valueimpl.Node, int32) {
 	return n.p, n.dist
 }
 
-// at returns the handle of the stored node c that n reaches by an edge.
-func (n Node) at(c *valueimpl.Node) Node {
+// at returns the handle of the value that n reaches by an edge to the slot c, which an entry of a
+// chunked list places d further: the stored node of c, or the target of the shift object c, at the
+// sum of the distances.
+func (n Node) at(c *valueimpl.Node, d int32) Node {
 	if c == nil {
 		return Node{}
 	}
-	return Node{p: c, dist: n.dist}
+	t, d := valueimpl.Follow(c, n.dist+d)
+	return Node{p: t, dist: d}
 }
 
 // d returns the representation of the stored node of n.
@@ -207,7 +207,7 @@ func (n Node) Elems() iter.Seq2[int, Node] {
 			return
 		}
 		for i, c := range n.d().All() {
-			if !yield(i, n.at(c)) {
+			if !yield(i, n.at(c.Node, c.Dist)) {
 				return
 			}
 		}
@@ -234,7 +234,7 @@ func (n Node) fieldAt(i int) Node {
 	case nil:
 		return Node{}
 	case *valueimpl.Node:
-		return n.at(v)
+		return n.at(v, 0)
 	default:
 		return Node{p: n.p, dist: n.dist, field: int32(i + 1)}
 	}
@@ -278,7 +278,7 @@ func (n Node) valueOf(v any) any {
 		if x == nil {
 			return nil
 		}
-		return n.at(x)
+		return n.at(x, 0)
 	}
 	return v
 }
@@ -367,7 +367,7 @@ func (c *cloner) chunked(n Node, ch *valueimpl.Chunked[valueimpl.Node]) *valueim
 	}
 	elems := make([]*valueimpl.Node, 0, ch.Len())
 	for _, e := range ch.All() {
-		elems = append(elems, c.node(n.at(e)))
+		elems = append(elems, c.node(n.at(e.Node, e.Dist)))
 	}
 	out := valueimpl.NewChunked(elems)
 	c.chunks[key] = out
@@ -383,7 +383,7 @@ func (c *cloner) value(n Node, v any) any {
 		if v == nil {
 			return v
 		}
-		return c.node(n.at(v))
+		return c.node(n.at(v, 0))
 	case []*valueimpl.Node:
 		if v == nil {
 			return v
@@ -398,7 +398,7 @@ func (c *cloner) value(n Node, v any) any {
 		}
 		for i, e := range v {
 			if e != nil {
-				out[i] = c.node(n.at(e))
+				out[i] = c.node(n.at(e, 0))
 			}
 		}
 		return out
@@ -443,7 +443,7 @@ type sexprFrame struct {
 	i     int
 	enter bool
 	// elems are the elements of a tuple or a list, taken once so that each is read in constant time.
-	elems []*valueimpl.Node
+	elems []valueimpl.Ref[valueimpl.Node]
 	// labels maps the elements of the tuples being written to the names that capture them.
 	labels map[Node][]string
 	side   []valueimpl.CaptureLocation
@@ -500,7 +500,7 @@ func writeValue(b *strings.Builder, root Node) {
 				b.WriteString(")")
 				f.i = -1
 			case valueimpl.ShapeTuple, valueimpl.ShapeTupleValue:
-				f.elems = d.MaterializeElems()
+				f.elems = refsOf(d)
 				b.WriteString(nodeTypePrefix(n) + "(")
 				f.close = ")" + ruleSuffix(n)
 				if sh == valueimpl.ShapeTuple && d.Labeled {
@@ -520,7 +520,7 @@ func writeValue(b *strings.Builder, root Node) {
 					}
 				}
 			case valueimpl.ShapeList, valueimpl.ShapeListValue:
-				f.elems = d.MaterializeElems()
+				f.elems = refsOf(d)
 				b.WriteString(nodeTypePrefix(n) + "[")
 				f.close = "]" + ruleSuffix(n)
 			case valueimpl.ShapeStruct:
@@ -569,7 +569,7 @@ func writeValue(b *strings.Builder, root Node) {
 		if f.i > 0 {
 			b.WriteString(" ")
 		}
-		c := n.at(f.elems[f.i])
+		c := n.at(f.elems[f.i].Node, f.elems[f.i].Dist)
 		f.i++
 		labels := f.labels
 		for _, name := range labels[c] {
@@ -615,4 +615,13 @@ func writeScalar(b *strings.Builder, v any) {
 	default:
 		fmt.Fprintf(b, "%v", v)
 	}
+}
+
+// refsOf returns the elements of d with the distances that its list places them at.
+func refsOf(d *valueimpl.Data[valueimpl.Node]) []valueimpl.Ref[valueimpl.Node] {
+	out := make([]valueimpl.Ref[valueimpl.Node], 0, d.Len())
+	for _, r := range d.All() {
+		out = append(out, r)
+	}
+	return out
 }

@@ -35,6 +35,12 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // pointer, from value.Node, the handle that programs read: the entry points of a generated parser
 // return value.Node, made by value.NodeOf, and the library's signatures name *valueimpl.Node, so the
 // library implements no version before 53. The library declares only the current version.
+// Version 53 also gives values relative positions (record 082): a slot may hold a shift object, a
+// stored node of valueimpl.ShiftKind that stands for its target with every range increased by a
+// distance, and the entries of a chunked list carry the distance of each element, so the
+// representation's readers (valueimpl.Follow, Data.All, Data.Elem and the cursors of a list)
+// return an element with its distance; a library of an earlier version reads stored ranges as
+// absolute.
 // Version 52 adds the reader parses: ReaderSource with ReaderInput and ReaderAtInput, RunParseSource,
 // RunParseSourceResolved, RunParseSourceConverted and TParseSource, which parse the input of a
 // reader read into the window of a stream; and AtEnd and AtLineStart, with their Ordinary forms,

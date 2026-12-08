@@ -374,10 +374,7 @@ func confVal(x any) any {
 		if v == nil {
 			return nil
 		}
-		kids := 0
-		for range v.Elems() {
-			kids++
-		}
+		kids := v.Len()
 		text := ""
 		if typ := v.Type(); typ == "string" || typ == "error" {
 			text = v.Text()

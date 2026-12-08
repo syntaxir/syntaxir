@@ -9,6 +9,7 @@ import (
 
 	"syntaxir.dev/sxir/internal/runtime/nodes"
 	"syntaxir.dev/sxir/internal/runtime/state"
+	"syntaxir.dev/sxir/internal/testing/valuetest"
 	"syntaxir.dev/sxir/pkg/runtime"
 	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
 	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
@@ -44,7 +45,7 @@ func TestSnapshotPositionOverlayCyclesAndTypedNil(t *testing.T) {
 	root := nodes.Ptr(nodes.Data{Start: 0, End: 128}.WithElems(make([]*valueimpl.Node, 128)))
 	nodes.D(root).Fields = valueimpl.Fields{{Name: "self", Value: root}, {Name: "typedNil", Value: (*valueimpl.Node)(nil)}, {Name: "scalarPosition", Value: 42}}
 	for i := range nodes.D(root).Len() {
-		nodes.D(root).SetElem(i, nodes.Ptr(nodes.Data{Start: int32(i), End: int32(i + 1), Mark: 1}))
+		nodes.D(root).SetElem(i, nodes.Ptr(nodes.Data{Start: int32(i), End: int32(i + 1), Mark: 1}), valueimpl.ShiftHeap)
 	}
 	previous, err := freezeSnapshotGraph(&state.Parser{}, root)
 	if err != nil {
@@ -53,7 +54,7 @@ func TestSnapshotPositionOverlayCyclesAndTypedNil(t *testing.T) {
 	shifted := nodes.Stored(sxirvalue.NodeOf(root).Clone())
 	sd := nodes.D(shifted)
 	sd.Start, sd.End, sd.Mark = 3, 131, 2
-	for _, n := range sd.All() {
+	for _, n := range valuetest.Elems(sd) {
 		d := nodes.D(n)
 		d.Start += 3
 		d.End += 3
@@ -81,7 +82,7 @@ func TestSnapshotPositionOverlayCyclesAndTypedNil(t *testing.T) {
 	if self, _ := nodes.D(materialized).Fields.Get("self"); self != materialized {
 		t.Fatal("materialized cycle changed")
 	}
-	for i, n := range nodes.D(materialized).All() {
+	for i, n := range valuetest.Elems(nodes.D(materialized)) {
 		if n.Start() != i+3 || n.End() != i+4 || nodes.D(n).Mark != 2 {
 			t.Fatal("current metadata lost")
 		}

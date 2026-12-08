@@ -150,7 +150,7 @@ func walk(root Node, visit func(WalkVisit, bool) (WalkAction, error)) error {
 			push(x.fieldAt(fields[i]), WalkEdge{Kind: WalkField, FieldName: x.d().Fields[fields[i]].Name})
 		}
 		for i, c := range x.d().Backward() {
-			push(x.at(c), WalkEdge{Kind: WalkChild, ChildIndex: i})
+			push(x.at(c.Node, c.Dist), WalkEdge{Kind: WalkChild, ChildIndex: i})
 		}
 	}
 	return nil
@@ -167,7 +167,7 @@ func walkItem(owner Node, item any) (Node, bool) {
 		if x == nil {
 			return Node{}, false
 		}
-		return owner.at(x), false
+		return owner.at(x, 0), false
 	}
 	box := new(valueimpl.Node)
 	*box.D() = valueimpl.Data[valueimpl.Node]{Kind: valueimpl.BoxKind, Start: int32(owner.Start()), End: int32(owner.End()), Box: item}

@@ -24,7 +24,7 @@ func TestNodeValueKeepsTheTreeOfAChunkedList(t *testing.T) {
 		t.Fatal("the value of a chunked list does not share its tree")
 	}
 	tuple := p.shapeTuple(Shaper{Elems: true, Shared: true}, list, 0)
-	if D(tuple).Chunked() != nil || !slices.Equal(D(tuple).MaterializeElems(), elems) {
+	if D(tuple).Chunked() != nil || !slices.Equal(D(tuple).MaterializeElems(valueimpl.ShiftHeap), elems) {
 		t.Fatal("the tuple of a chunked list is chunked or holds other elements")
 	}
 }

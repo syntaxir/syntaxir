@@ -8,6 +8,7 @@ import (
 
 	. "syntaxir.dev/sxir/internal/runtime/engine"
 	"syntaxir.dev/sxir/internal/runtime/nodes"
+	"syntaxir.dev/sxir/internal/testing/valuetest"
 	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
@@ -40,7 +41,7 @@ func TestSnapshotSharingCyclesAndTypedNil(t *testing.T) {
 		t.Fatal("typed nil")
 	}
 	materialized := nodes.Stored(second.Materialize())
-	if nodes.D(materialized).Elem(0) != materialized || nodes.D(materialized).Fields[0].Value != materialized {
+	if valuetest.At(nodes.D(materialized).Elem(0)) != materialized || nodes.D(materialized).Fields[0].Value != materialized {
 		t.Fatal("materialized cycle")
 	}
 	nodes.D(stored).Fields[3].Value = "changed"

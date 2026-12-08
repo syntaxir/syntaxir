@@ -8,6 +8,7 @@ import (
 
 	"syntaxir.dev/sxir/internal/runtime/nodes"
 	"syntaxir.dev/sxir/internal/runtime/state"
+	"syntaxir.dev/sxir/internal/testing/valuetest"
 	"syntaxir.dev/sxir/pkg/runtime"
 	"syntaxir.dev/sxir/pkg/runtime/value"
 	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
@@ -36,12 +37,12 @@ func TestDocumentChangesConservativeGraphEquality(t *testing.T) {
 	if !equalChangeSnapshots(changeGraphSnapshot(t, a), changeGraphSnapshot(t, b)) {
 		t.Fatal("equal cyclic graph")
 	}
-	nodes.D(b).SetElem(1, leaf())
+	nodes.D(b).SetElem(1, leaf(), valueimpl.ShiftHeap)
 	if equalChangeSnapshots(changeGraphSnapshot(t, a), changeGraphSnapshot(t, b)) {
 		t.Fatal("changed alias topology omitted")
 	}
 	b = cloneStored(a)
-	nodes.D(nodes.D(b).Elem(0)).Start++
+	nodes.D(valuetest.At(nodes.D(b).Elem(0))).Start++
 	if equalChangeSnapshots(changeGraphSnapshot(t, a), changeGraphSnapshot(t, b)) {
 		t.Fatal("position omitted")
 	}

@@ -432,7 +432,7 @@ func nodeValue(n value.Node) any {
 	}
 	// The value shares the stored elements, which it reaches at the node's distance.
 	d := nodes.Data{Kind: kind, Start: stored.D().Start, End: stored.D().End}
-	d.InitElemsOf(stored.D())
+	d.InitElemsOf(stored.D(), valueimpl.ShiftHeap)
 	return value.NodeAt(nodes.Ptr(d), dist)
 }
 

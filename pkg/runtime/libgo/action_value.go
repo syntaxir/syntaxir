@@ -48,7 +48,7 @@ func intIndex(x any, n int) (int, bool) {
 }
 
 // valItems is the operation seq.items in the node library.
-func valItems(x any) ([]*valueimpl.Node, bool) {
+func (p *Parser) valItems(x any) ([]*valueimpl.Node, bool) {
 	switch x := x.(type) {
 	case nil:
 		return nil, true
@@ -56,8 +56,10 @@ func valItems(x any) ([]*valueimpl.Node, bool) {
 		if x == nil {
 			return nil, true
 		}
-		// The operations on the elements take a slice, so a chunked list is materialized here.
-		return D(x).MaterializeElems(), true
+		// The operations on the elements take a slice, so a chunked list, or a list at a distance, is
+		// materialized here.
+		t, d := valueimpl.Follow(x, 0)
+		return D(t).MaterializeElemsAt(d, p.shift), true
 	}
 	return nil, false
 }
@@ -73,7 +75,7 @@ func valLen(x any) (int, bool) {
 	if n == nil {
 		return 0, true
 	}
-	return D(n).Len(), true
+	return D(valueimpl.Target(n)).Len(), true
 }
 
 // nodeOf is the operation node.of in the node library: x as a node, list, tuple or struct.
@@ -97,10 +99,43 @@ func elemSpan(it *valueimpl.Node, start, end int) (int, int, bool) {
 	if it == nil {
 		return 0, 0, false
 	}
-	if D(it).Kind == valueimpl.BoxKind {
+	if D(valueimpl.Target(it)).Kind == valueimpl.BoxKind {
 		return start, end, true
 	}
-	return int(D(it).Start), int(D(it).End), true
+	s, e := nodeSpan(it)
+	return s, e, true
+}
+
+// nodeSpan is the operation node.span: the range of the node n, resolved at its distance.
+func nodeSpan(n *valueimpl.Node) (int, int) {
+	t, d := valueimpl.Follow(n, 0)
+	return int(D(t).Start + d), int(D(t).End + d)
+}
+
+// nodeWidth is the operation node.width: the width of the range of the node n.
+func nodeWidth(n *valueimpl.Node) int {
+	t := valueimpl.Target(n)
+	return int(D(t).End - D(t).Start)
+}
+
+// nodeCount is the operation node.count: the number of the elements of the node n.
+func nodeCount(n *valueimpl.Node) int { return D(valueimpl.Target(n)).Len() }
+
+// nodeElems is the operation node.children: the elements of the node n at its distance.
+func (p *Parser) nodeElems(n *valueimpl.Node) []*valueimpl.Node {
+	t, d := valueimpl.Follow(n, 0)
+	return D(t).MaterializeElemsAt(d, p.shift)
+}
+
+// nodeField is the operation node.field: the field name of the node n, a node value of which
+// stands at the distance of n.
+func (p *Parser) nodeField(n *valueimpl.Node, name string) (any, bool) {
+	t, d := valueimpl.Follow(n, 0)
+	v, ok := D(t).Fields.Get(name)
+	if x, isNode := v.(*valueimpl.Node); isNode && d != 0 {
+		return p.shift(x, d), ok
+	}
+	return v, ok
 }
 
 // setSpan is the operation node.setSpan.

@@ -788,18 +788,19 @@ func (p *Parser) canonicalSeed(pos, gp int, g growKey, e *ctxRes) (*ctxRes, uint
 	return e, id
 }
 
-// elemsEqual reports whether the elements of a and b, of equal lengths, are equal in order
-// (nodesEqual). It walks both lists with cursors, each in constant time per element whether the list
-// is flat or chunked, and without the coroutine switch of a pulled iterator.
-func (p *Parser) elemsEqual(a, b *valueimpl.Data[valueimpl.Node], budget *int) bool {
+// elemsEqual reports whether the elements of a, reached at the distance da, and those of b, reached
+// at db, of equal lengths, are equal in order (nodesEqualAt). It walks both lists with cursors, each
+// in constant time per element whether the list is flat or chunked, and without the coroutine switch
+// of a pulled iterator.
+func (p *Parser) elemsEqual(a *valueimpl.Data[valueimpl.Node], da int32, b *valueimpl.Data[valueimpl.Node], db int32, budget *int) bool {
 	ca, cb := a.Cursor(), b.Cursor()
 	for {
-		x, ok := ca.Next()
+		x, dx, ok := ca.Next()
 		if !ok {
 			return true
 		}
-		y, _ := cb.Next()
-		if !p.nodesEqual(x, y, budget) {
+		y, dy, _ := cb.Next()
+		if !p.nodesEqualAt(x, da+dx, y, db+dy, budget) {
 			return false
 		}
 	}
@@ -807,12 +808,21 @@ func (p *Parser) elemsEqual(a, b *valueimpl.Data[valueimpl.Node], budget *int) b
 
 // nodesEqual reports whether two trees are equal, comparing at most *budget pairs of distinct nodes
 // (false beyond: two results that are not shown equal get different identities, which costs only
-// reuse). Trees are equal by their values: kinds, positions, text, the terminal and labeled flags,
-// elements, whether flat or chunked, and fields; a box node equals only itself. Positions are those
-// of the current text: a parse moves the nodes of a reused result before it holds them, so a node's generation
-// (Data.Mark) is no part of its value. Nor is Fresh, which says who may modify a node.
+// reuse). Trees are equal by their values: kinds, resolved positions, text, the terminal and labeled
+// flags, elements, whether flat or chunked, and fields; a box node equals only itself. Two values
+// that denote the same reference, the same stored node at the same distance, are one value, and the
+// comparison does not look inside. A shift object is not a pair: the comparison counts the pair of
+// the nodes it denotes. A node's generation (Data.Mark) is no part of its value, nor is Fresh, which
+// says who may modify a node.
 func (p *Parser) nodesEqual(a, b *valueimpl.Node, budget *int) bool {
-	if a == b {
+	return p.nodesEqualAt(a, 0, b, 0, budget)
+}
+
+// nodesEqualAt is nodesEqual for the references (a, da) and (b, db).
+func (p *Parser) nodesEqualAt(a *valueimpl.Node, da int32, b *valueimpl.Node, db int32, budget *int) bool {
+	a, da = valueimpl.Follow(a, da)
+	b, db = valueimpl.Follow(b, db)
+	if a == b && da == db {
 		return true
 	}
 	if a == nil || b == nil {
@@ -822,29 +832,29 @@ func (p *Parser) nodesEqual(a, b *valueimpl.Node, budget *int) bool {
 		return false
 	}
 	p.spendMemo()
-	da, db := D(a), D(b)
-	if da.Kind != db.Kind || da.Start != db.Start || da.End != db.End || da.Text != db.Text ||
-		da.Terminal != db.Terminal || da.Labeled != db.Labeled ||
-		da.IsBox() || db.IsBox() ||
-		da.Len() != db.Len() || len(da.Fields) != len(db.Fields) {
+	xa, xb := D(a), D(b)
+	if xa.Kind != xb.Kind || xa.Start+da != xb.Start+db || xa.End+da != xb.End+db || xa.Text != xb.Text ||
+		xa.Terminal != xb.Terminal || xa.Labeled != xb.Labeled ||
+		xa.IsBox() || xb.IsBox() ||
+		xa.Len() != xb.Len() || len(xa.Fields) != len(xb.Fields) {
 		return false
 	}
 	// The elements compare in order, whether each list is flat or chunked: equal lists hold equal
 	// elements in either form. A chunked list is read through its cursor, in constant time per
 	// element.
-	ea, aflat := da.Flat()
-	eb, bflat := db.Flat()
+	ea, aflat := xa.Flat()
+	eb, bflat := xb.Flat()
 	if aflat && bflat {
 		for i := range ea {
-			if !p.nodesEqual(ea[i], eb[i], budget) {
+			if !p.nodesEqualAt(ea[i], da, eb[i], db, budget) {
 				return false
 			}
 		}
-	} else if !p.elemsEqual(da, db, budget) {
+	} else if !p.elemsEqual(xa, da, xb, db, budget) {
 		return false
 	}
-	for i := range da.Fields {
-		fa, fb := &da.Fields[i], &db.Fields[i]
+	for i := range xa.Fields {
+		fa, fb := &xa.Fields[i], &xb.Fields[i]
 		if fa.Name != fb.Name {
 			return false
 		}
@@ -852,7 +862,7 @@ func (p *Parser) nodesEqual(a, b *valueimpl.Node, budget *int) bool {
 		nb, bok := fb.Value.(*valueimpl.Node)
 		switch {
 		case aok && bok:
-			if !p.nodesEqual(na, nb, budget) {
+			if !p.nodesEqualAt(na, da, nb, db, budget) {
 				return false
 			}
 		case aok || bok:

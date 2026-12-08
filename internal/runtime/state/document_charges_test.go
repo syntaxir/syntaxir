@@ -12,6 +12,7 @@ import (
 	"syntaxir.dev/sxir/internal/ir/code/exec"
 	"syntaxir.dev/sxir/internal/ir/code/exec/ref"
 	"syntaxir.dev/sxir/internal/runtime/nodes"
+	"syntaxir.dev/sxir/internal/testing/valuetest"
 	"syntaxir.dev/sxir/pkg/runtime"
 	"syntaxir.dev/sxir/pkg/runtime/value"
 	"syntaxir.dev/sxir/pkg/runtime/value/impl"
@@ -572,7 +573,7 @@ func TestDocMoveChargesAtItsBound(t *testing.T) {
 		c := nodes.Ptr(nodes.Data{Start: 3, End: 3})
 		n := nodes.Ptr(nodes.Data{Start: 2, End: 5}.WithElems([]*valueimpl.Node{c}))
 		e := &MemoEntry{Node: n, shifted: true}
-		if got := moved(p, e); got != 2 || nodes.D(n).Elem(0) != c {
+		if got := moved(p, e); got != 2 || valuetest.At(nodes.D(n).Elem(0)) != c {
 			t.Fatalf("charged %d", got)
 		}
 	})
@@ -746,9 +747,9 @@ func TestRunOperationsChargeNoEvent(t *testing.T) {
 		}
 		v := value()
 		got, base := tailWork(edits, 3, v), tailWork(edits, 3, nil)
-		if got-base != 3 || nodes.D(v).Start != 12 || nodes.D(nodes.D(v).Elem(0)).End != 17 {
+		if got-base != 3 || nodes.D(v).Start != 12 || nodes.D(valuetest.At(nodes.D(v).Elem(0))).End != 17 {
 			t.Fatalf("the move did %d units of work of the Document, want 3; the value is at %d, its child ends at %d",
-				got-base, nodes.D(v).Start, nodes.D(nodes.D(v).Elem(0)).End)
+				got-base, nodes.D(v).Start, nodes.D(valuetest.At(nodes.D(v).Elem(0))).End)
 		}
 	})
 	t.Run("run.end records the element and its kept expected items", func(t *testing.T) {

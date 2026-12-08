@@ -31,6 +31,7 @@ const (
 	typeBox        = "(box)"   // a value other than a node, carried where a node pointer is expected
 	TypeTupleValue = "(tuple)" // a tuple value: the Value of a tuple node
 	TypeListValue  = "(list)"  // a list value: the Value of a list node, or a list made by an action
+	typeShift      = "(shift)" // a shift: a stored node that a reuse placed under a distance (Shift)
 )
 
 // Data is the representation of a node. N is Node, which holds a Data as its only field, so that a
@@ -101,7 +102,7 @@ func (k *Kind) RuleName() string {
 	return k.Rule
 }
 
-var reservedTypes = [...]string{TypeString, TypeTuple, TypeList, TypeError, TypeMissing, typeBox, TypeTupleValue, TypeListValue}
+var reservedTypes = [...]string{TypeString, TypeTuple, TypeList, TypeError, TypeMissing, typeBox, TypeTupleValue, TypeListValue, typeShift}
 
 // The indexes in reservedTypes of the bases of node kinds.
 const (
@@ -123,6 +124,9 @@ var (
 	BoxKind        = KindOf(typeBox, "")
 	TupleValueKind = KindOf(TypeTupleValue, "")
 	ListValueKind  = KindOf(TypeListValue, "")
+	// ShiftKind is the kind of shift objects (Shift). No rule names it, and the kind of no node of a
+	// parse outside a Document is it.
+	ShiftKind = KindOf(typeShift, "")
 )
 
 var kinds sync.Map // [2]string → *Kind
@@ -234,10 +238,11 @@ const (
 	ShapeTupleValue              // a tuple value (Children)
 	ShapeListValue               // a list value (Children)
 	ShapeStruct                  // a struct value (Fields)
+	ShapeShift                   // a shift object, which stands for its target under a distance (Shift)
 )
 
 // baseShapes are the shapes of the nodes of the kinds of each base (Kind.Base).
-var baseShapes = [len(reservedTypes)]Shape{ShapeString, ShapeTuple, ShapeList, ShapeError, ShapeError, ShapeBox, ShapeTupleValue, ShapeListValue}
+var baseShapes = [len(reservedTypes)]Shape{ShapeString, ShapeTuple, ShapeList, ShapeError, ShapeError, ShapeBox, ShapeTupleValue, ShapeListValue, ShapeShift}
 
 // ShapeOfKind returns what a node of the kind stands for, given whether it is a terminal.
 func ShapeOfKind(k *Kind, terminal bool) Shape {
@@ -261,19 +266,18 @@ type CaptureLocation struct {
 
 // CaptureLocations returns the locations of the captures of the tuple node d, in name order. A
 // capture is located by the identity of its value among the elements of d's tuple and of the
-// tuples nested in it, nearest first; a capture that did not match is left out. rep returns the
-// representation of a node.
-func CaptureLocations[N any](d *Data[N], rep func(*N) *Data[N]) []CaptureLocation {
+// tuples nested in it, nearest first; a capture that did not match is left out.
+func CaptureLocations(d *Data[Node]) []CaptureLocation {
 	var out []CaptureLocation
 	for _, f := range d.Fields.Sorted() {
-		v, ok := f.Value.(*N)
+		v, ok := f.Value.(*Node)
 		if !ok || v == nil {
 			if f.Value != nil {
 				out = append(out, CaptureLocation{Name: f.Name, Side: true, Value: f.Value})
 			}
 			continue
 		}
-		if path, found := ElementPath(d, v, rep); found {
+		if path, found := ElementPath(d, v); found {
 			out = append(out, CaptureLocation{Name: f.Name, Path: path})
 		} else {
 			out = append(out, CaptureLocation{Name: f.Name, Side: true, Value: v})
@@ -282,27 +286,32 @@ func CaptureLocations[N any](d *Data[N], rep func(*N) *Data[N]) []CaptureLocatio
 	return out
 }
 
-// ElementPath returns the path of x among the elements of the tuple node d and of the tuple nodes
-// nested in it, breadth first. rep returns the representation of a node.
-func ElementPath[N any](d *Data[N], x *N, rep func(*N) *Data[N]) ([]int, bool) {
+// ElementPath returns the path of the slot value x, read in the tuple node d, among the elements
+// of d and of the tuple nodes nested in it, breadth first. Identity is the reference: an element
+// is x when it denotes the same stored node at the same distance, whether either slot holds the
+// node or a shift object of it.
+func ElementPath(d *Data[Node], x *Node) ([]int, bool) {
 	type item struct {
-		d    *Data[N]
+		d    *Data[Node]
+		dist int32
 		path []int
 	}
-	queue := []item{{d, nil}}
+	xt, xd := Follow(x, 0)
+	queue := []item{{d, 0, nil}}
 	for len(queue) > 0 {
 		it := queue[0]
 		queue = queue[1:]
-		for i, c := range it.d.MaterializeElems() {
+		for i, r := range it.d.All() {
+			c, cd := Follow(r.Node, it.dist+r.Dist)
 			if c == nil {
 				continue
 			}
 			path := append(append([]int{}, it.path...), i)
-			if c == x {
+			if c == xt && cd == xd {
 				return path, true
 			}
-			if cd := rep(c); ShapeOfKind(cd.Kind, cd.Terminal) == ShapeTuple && cd.Kind.RuleName() == "" {
-				queue = append(queue, item{cd, path})
+			if ShapeOfKind(c.d.Kind, c.d.Terminal) == ShapeTuple && c.d.Kind.RuleName() == "" {
+				queue = append(queue, item{&c.d, cd, path})
 			}
 		}
 	}

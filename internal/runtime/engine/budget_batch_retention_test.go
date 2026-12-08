@@ -16,6 +16,7 @@ import (
 	"syntaxir.dev/sxir/internal/runtime/nodes"
 	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/internal/testing/statetest"
+	"syntaxir.dev/sxir/internal/testing/valuetest"
 	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
 	"syntaxir.dev/sxir/pkg/runtime/value"
@@ -93,7 +94,7 @@ rule entry = key:[a-z]+ #atomic ":" value:[0-9]+ #atomic => Entry{Key: text($key
 						}
 						var before []byte
 						if node.IsValid() {
-							if node.Type() != "tuple" || nodes.D(nodes.Stored(node)).Len() != 3 || nodes.D(nodes.Stored(node)).Elem(1).Type() != "Entry" {
+							if node.Type() != "tuple" || nodes.D(nodes.Stored(node)).Len() != 3 || valuetest.At(nodes.D(nodes.Stored(node)).Elem(1)).Type() != "Entry" {
 								t.Fatalf("unexpected result: %s", batchRetentionJSON(t, node))
 							}
 							entry := node.Elem(1)
@@ -110,7 +111,7 @@ rule entry = key:[a-z]+ #atomic ":" value:[0-9]+ #atomic => Entry{Key: text($key
 
 						// A later parse reuses scratch; the caller-owned prior Node stays intact.
 						retry, retryErr, retryEvent := parseFn("!beta:45?", false)
-						if retryErr != nil || recognize && retry.IsValid() || !recognize && (!retry.IsValid() || nodes.D(nodes.Stored(retry)).Elem(1).Field("Key") != "beta" || nodes.D(nodes.Stored(retry)).Elem(1).Field("Count") != 2) {
+						if retryErr != nil || recognize && retry.IsValid() || !recognize && (!retry.IsValid() || valuetest.Field(valuetest.At(nodes.D(nodes.Stored(retry)).Elem(1)), "Key") != "beta" || valuetest.Field(valuetest.At(nodes.D(nodes.Stored(retry)).Elem(1)), "Count") != 2) {
 							t.Fatalf("retry node=%v err=%v", retry, retryErr)
 						}
 						statetest.AssertTraceParserDetached(t, batchRetentionParser(t, retryEvent), false)

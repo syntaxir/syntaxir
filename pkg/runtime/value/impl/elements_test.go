@@ -17,25 +17,25 @@ func TestDataElems(t *testing.T) {
 		t.Fatal("Chunked does not tell the two forms apart")
 	}
 	for _, d := range []*Data[elem]{&flat, &chunked} {
-		if d.Len() != len(want) || !slices.Equal(d.MaterializeElems(), want) || !slices.Equal(d.AppendElems(nil), want) {
+		if d.Len() != len(want) || !slices.Equal(d.MaterializeElems(shiftElem), want) || !slices.Equal(d.AppendElems(nil, shiftElem), want) {
 			t.Fatalf("the elements of %v differ", d.Kind.Type)
 		}
-		for i, e := range d.All() {
-			if d.Elem(i) != e || e != want[i] {
+		for i, r := range d.All() {
+			if e, dist := d.Elem(i); e != r.Node || dist != r.Dist || e != want[i] || dist != 0 {
 				t.Fatalf("element %d differs", i)
 			}
 		}
 		cur, back := d.Cursor(), len(want)-1
-		for i, e := range d.All() {
-			if c, ok := cur.Next(); !ok || c != e {
+		for i, r := range d.All() {
+			if c, dist, ok := cur.Next(); !ok || c != r.Node || dist != r.Dist {
 				t.Fatalf("Cursor element %d differs", i)
 			}
 		}
-		if _, ok := cur.Next(); ok {
+		if _, _, ok := cur.Next(); ok {
 			t.Fatal("Cursor reads past the end")
 		}
-		for i, e := range d.Backward() {
-			if i != back || e != want[i] {
+		for i, r := range d.Backward() {
+			if e := r.Node; i != back || e != want[i] {
 				t.Fatalf("Backward element %d differs", i)
 			}
 			back--
@@ -52,16 +52,36 @@ func TestDataElems(t *testing.T) {
 	}
 	// A shared tree stays as it was when one holder replaces an element.
 	other := Data[elem]{Kind: ListKind}
-	other.InitElemsOf(&chunked)
-	other.SetElem(5, nil)
-	if chunked.Elem(5) != want[5] || other.Elem(5) != nil {
+	other.InitElemsOf(&chunked, shiftElem)
+	other.SetElem(5, nil, shiftElem)
+	if e, _ := chunked.Elem(5); e != want[5] {
+		t.Fatal("SetElem on a chunked list changes the shared tree")
+	}
+	if e, _ := other.Elem(5); e != nil {
 		t.Fatal("SetElem on a chunked list changes the shared tree")
 	}
 	// A tuple that takes the elements of a chunked list holds them flat.
 	tuple := Data[elem]{Kind: TupleValueKind}
-	tuple.InitElemsOf(&chunked)
-	if tuple.Chunked() != nil || !slices.Equal(tuple.MaterializeElems(), want) {
+	tuple.InitElemsOf(&chunked, shiftElem)
+	if tuple.Chunked() != nil || !slices.Equal(tuple.MaterializeElems(shiftElem), want) {
 		t.Fatal("a tuple holds a chunked list")
+	}
+	// The elements of a list under a distance are read at it, and a flat copy of them holds
+	// shifts of them.
+	var shifted Data[elem]
+	shifted.Kind = ListValueKind
+	shifted.SetChunked(NewChunked(want).Shifted(3))
+	for i, r := range shifted.All() {
+		if e, dist := shifted.Elem(i); e != want[i] || dist != 3 || r.Node != e || r.Dist != 3 {
+			t.Fatalf("element %d of a shifted list is %v at %d", i, e, dist)
+		}
+	}
+	flatShifted := Data[elem]{Kind: TupleValueKind}
+	flatShifted.InitElemsOf(&shifted, shiftElem)
+	for i, x := range flatShifted.MaterializeElems(shiftElem) {
+		if resolved(x, 0) != (eref{want[i], 3}) {
+			t.Fatalf("flat element %d is %v", i, x)
+		}
 	}
 	// A box holds its value in Box, which is never read as a chunked list.
 	box := Data[elem]{Kind: BoxKind, Box: NewChunked(want)}
@@ -82,4 +102,35 @@ func TestDataElems(t *testing.T) {
 		}
 	}()
 	tuple.SetChunked(NewChunked(want))
+}
+
+// TestDataElemsAt checks the elements of a list reached at a distance: each is the shift of the
+// element under that distance plus the one its list places it at, in a new slice, and at the
+// distance 0 they are the elements as MaterializeElems and AppendElems give them.
+func TestDataElemsAt(t *testing.T) {
+	want := elems(0, 100)
+	flat := Data[elem]{Kind: ListKind}.WithElems(slices.Clone(want))
+	var chunked Data[elem]
+	chunked.Kind = ListValueKind
+	chunked.SetChunked(NewChunked(want).Shifted(3))
+	for _, c := range []struct {
+		d    *Data[elem]
+		list int32 // the distance at which the list places every element
+	}{{&flat, 0}, {&chunked, 3}} {
+		for _, dist := range []int32{0, 4, -3} {
+			got := c.d.MaterializeElemsAt(dist, shiftElem)
+			appended := c.d.AppendElemsAt([]*elem{nil}, dist, shiftElem)[1:]
+			for i, w := range want {
+				if r := resolved(got[i], 0); r != resolved(w, c.list+dist) {
+					t.Fatalf("list at %d, distance %d: element %d is %v", c.list, dist, i, r)
+				}
+				if resolved(appended[i], 0) != resolved(got[i], 0) {
+					t.Fatalf("list at %d, distance %d: AppendElemsAt differs at %d", c.list, dist, i)
+				}
+			}
+			if dist != 0 && c.d == &flat && &got[0] == &flat.children[0] {
+				t.Fatal("MaterializeElemsAt returns the node's own slice under a distance")
+			}
+		}
+	}
 }

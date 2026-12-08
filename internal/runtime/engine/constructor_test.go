@@ -10,6 +10,7 @@ import (
 	"syntaxir.dev/sxir/internal/runtime/nodes"
 	"syntaxir.dev/sxir/internal/runtime/program"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
+	"syntaxir.dev/sxir/internal/testing/valuetest"
 	"syntaxir.dev/sxir/pkg/bytecode"
 	"syntaxir.dev/sxir/pkg/grammar/ast"
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
@@ -64,11 +65,11 @@ func TestTypedNodeConstructors(t *testing.T) {
 				if unit == sxirinput.Bytes {
 					end = 4
 				}
-				if nodes.D(nodes.Stored(items)).Start != 0 || nodes.D(nodes.Stored(items)).End != end || nodes.D(nodes.D(nodes.Stored(items)).Elem(0)).Start != 0 || nodes.D(nodes.D(nodes.Stored(items)).Elem(0)).End != end {
+				if nodes.D(nodes.Stored(items)).Start != 0 || nodes.D(nodes.Stored(items)).End != end || nodes.D(valuetest.At(nodes.D(nodes.Stored(items)).Elem(0))).Start != 0 || nodes.D(valuetest.At(nodes.D(nodes.Stored(items)).Elem(0))).End != end {
 					t.Fatal(got)
 				}
 				maybe := n.Field("Maybe")
-				if nodes.D(nodes.Stored(maybe)).Len() != 2 || nodes.D(nodes.Stored(maybe)).Elem(0) != nil {
+				if nodes.D(nodes.Stored(maybe)).Len() != 2 || valuetest.At(nodes.D(nodes.Stored(maybe)).Elem(0)) != nil {
 					t.Fatal(got)
 				}
 				empty := n.Field("Empty")

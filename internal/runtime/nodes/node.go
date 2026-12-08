@@ -32,6 +32,7 @@ func Ptr(d Data) *valueimpl.Node {
 // node of a named node type, or an error value) rather than a struct, a box or a list or tuple
 // value.
 func IsNode(n *valueimpl.Node) bool {
+	n = valueimpl.Target(n)
 	if k := D(n).Kind; k != nil && k.Base >= 0 && k.Base <= valueimpl.BaseMissing {
 		return true
 	}
@@ -44,8 +45,8 @@ func UnboxNode(n *valueimpl.Node) any {
 	if n == nil {
 		return nil
 	}
-	if D(n).Kind == valueimpl.BoxKind {
-		return D(n).Box
+	if t := valueimpl.Target(n); D(t).Kind == valueimpl.BoxKind {
+		return D(t).Box
 	}
 	return n
 }
@@ -85,13 +86,17 @@ func (ks *NodeTypeKinds) Convert(v any) (*valueimpl.Node, bool) {
 // HasBase reports whether n is a string, tuple or list node, of a named node type or not: a node that
 // a conversion converts.
 func HasBase(n *valueimpl.Node) bool {
-	k := D(n).Kind
+	k := D(valueimpl.Target(n)).Kind
 	return k != nil && k.Base >= 0 && k.Base <= valueimpl.BaseList
 }
 
 // Retype returns n, a string, tuple or list node (HasBase), as a node of the named node type of ks: a
 // copy of n with the same range and content, or n itself if it already has the type.
 func (ks *NodeTypeKinds) Retype(n *valueimpl.Node) *valueimpl.Node {
+	if t, dist := valueimpl.Follow(n, 0); dist != 0 {
+		// The copy of the target stands at the distance of n.
+		return valueimpl.ShiftHeap(ks.Retype(t), dist)
+	}
 	d := D(n)
 	k := ks[d.Kind.Base]
 	if d.Kind == k {
@@ -120,13 +125,20 @@ func (ks *NodeTypeKinds) ConvertOwned(n *valueimpl.Node) bool {
 	return true
 }
 
-// FieldOf returns the value of the field name of n.
+// FieldOf returns the value of the field name of n, a node value of which stands at the distance of
+// n.
 func FieldOf(n *valueimpl.Node, name string) (any, bool) {
-	return D(n).Fields.Get(name)
+	t, d := valueimpl.Follow(n, 0)
+	v, ok := D(t).Fields.Get(name)
+	if x, isNode := v.(*valueimpl.Node); isNode && d != 0 {
+		return valueimpl.ShiftHeap(x, d), ok
+	}
+	return v, ok
 }
 
 // ShapeOf returns what n stands for in the value model.
 func ShapeOf(n *valueimpl.Node) valueimpl.Shape {
+	n = valueimpl.Target(n)
 	return valueimpl.ShapeOfKind(D(n).Kind, D(n).Terminal)
 }
 
@@ -185,7 +197,7 @@ func tupleTerm(n int) string {
 // CaptureLocations returns the locations of the captures of the tuple node n, in name order (see
 // valueimpl.CaptureLocations).
 func CaptureLocations(n *valueimpl.Node) []valueimpl.CaptureLocation {
-	return valueimpl.CaptureLocations(D(n), D)
+	return valueimpl.CaptureLocationsOf(n)
 }
 
 // Stored returns the stored node of the handle n, for code that reads the representation of a

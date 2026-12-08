@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"syntaxir.dev/sxir/internal/runtime/nodes"
+	"syntaxir.dev/sxir/internal/testing/valuetest"
 	"syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
@@ -90,7 +91,7 @@ func TestDocMoveChunkedList(t *testing.T) {
 					}
 					var summary []byte
 					for i, orig := range m.elems {
-						c, before := nodes.D(got).Elem(i), nodes.D(m.earlier).Elem(i)
+						c, before := valuetest.At(nodes.D(got).Elem(i)), valuetest.At(nodes.D(m.earlier).Elem(i))
 						start := int32(2 + i)
 						if i%3 == 2 {
 							// An empty node is copied and the copy is at the new position; the old node and the

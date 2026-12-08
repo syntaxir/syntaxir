@@ -15,6 +15,7 @@ import (
 	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/internal/testing/starttest"
 	"syntaxir.dev/sxir/internal/testing/statetest"
+	"syntaxir.dev/sxir/internal/testing/valuetest"
 	"syntaxir.dev/sxir/pkg/grammar/ast"
 	"syntaxir.dev/sxir/pkg/runtime"
 	"syntaxir.dev/sxir/pkg/runtime/input"
@@ -78,10 +79,10 @@ func budgetGuardedChoiceSnapshot(n *valueimpl.Node) *valueimpl.Node {
 		return nil
 	}
 	copy := *n
-	if nodes.D(n).MaterializeElems() != nil {
+	if nodes.D(n).MaterializeElems(valueimpl.ShiftHeap) != nil {
 		nodes.D(&copy).SetElems(make([]*valueimpl.Node, nodes.D(n).Len()))
-		for i, child := range nodes.D(n).All() {
-			nodes.D(&copy).SetElem(i, budgetGuardedChoiceSnapshot(child))
+		for i, child := range valuetest.Elems(nodes.D(n)) {
+			nodes.D(&copy).SetElem(i, budgetGuardedChoiceSnapshot(child), valueimpl.ShiftHeap)
 		}
 	}
 	nodes.D(&copy).Fields = append(valueimpl.Fields(nil), nodes.D(n).Fields...)

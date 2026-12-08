@@ -13,6 +13,7 @@ import (
 	"syntaxir.dev/sxir/internal/runtime/nodes"
 	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/internal/runtime/vm"
+	"syntaxir.dev/sxir/internal/testing/valuetest"
 	"syntaxir.dev/sxir/pkg/bytecode"
 	"syntaxir.dev/sxir/pkg/runtime/input"
 	"syntaxir.dev/sxir/pkg/runtime/value"
@@ -114,10 +115,10 @@ rule line = [a-z / "é" / "😀"]+ #atomic "\n"`)
 					return n
 				}
 				n := check()
-				if nodes.D(nodes.Stored(n)).Len() != 1 || nodes.D(nodes.Stored(n)).Elem(0).Type() != valueimpl.TypeList || nodes.D(nodes.D(nodes.Stored(n)).Elem(0)).Len() != 5000 {
+				if nodes.D(nodes.Stored(n)).Len() != 1 || valuetest.At(nodes.D(nodes.Stored(n)).Elem(0)).Type() != valueimpl.TypeList || nodes.D(valuetest.At(nodes.D(nodes.Stored(n)).Elem(0))).Len() != 5000 {
 					t.Fatal("expected one list containing all input lines")
 				}
-				retained := append([]*valueimpl.Node(nil), nodes.D(nodes.D(nodes.Stored(n)).Elem(0)).MaterializeElems()[:3]...)
+				retained := append([]*valueimpl.Node(nil), nodes.D(valuetest.At(nodes.D(nodes.Stored(n)).Elem(0))).MaterializeElems(valueimpl.ShiftHeap)[:3]...)
 				before := make([]string, len(retained))
 				for i, child := range retained {
 					before[i] = resultJSON(value.NodeOf(child), nil)

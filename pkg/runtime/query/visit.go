@@ -114,7 +114,7 @@ func visitGraph(root value.Node, b *budget, visit func(graphVisit) error) error 
 				}
 			}
 			for i, c := range d.Backward() {
-				if err := push(unboxStored(c, dist), Edge{Kind: "element", Index: i}); err != nil {
+				if err := push(unboxStored(c.Node, dist+c.Dist), Edge{Kind: "element", Index: i}); err != nil {
 					return err
 				}
 			}

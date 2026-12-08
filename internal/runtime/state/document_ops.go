@@ -109,11 +109,12 @@ func (p *Parser) MoveTree(n *valueimpl.Node, shift int) {
 // the list's iterator, whose body captures gen and shift, keeps them out of the registers of MoveTree.
 func (p *Parser) moveChunked(n *valueimpl.Node, gen uint32, shift int) {
 	list := nodes.D(n).Chunked()
-	for i, c := range list.All() {
+	// Moved lists place no entry at a distance: moving replaces shifting until shifts take over.
+	for i, r := range list.All() {
 		p.Spend()
-		if c != nil && nodes.D(c).Mark < p.Gen {
+		if c := r.Node; c != nil && nodes.D(c).Mark < p.Gen {
 			if m := p.moveChild(c, gen, shift); m != c {
-				list = list.With(i, m)
+				list = list.With(i, m, p.shift)
 			}
 		}
 	}
@@ -173,7 +174,7 @@ func (p *Parser) MoveEmpty(n *valueimpl.Node, shift int) *valueimpl.Node {
 		moved := p.Nodes(nodes.D(n).Len())
 		for i, k := range nodes.D(n).All() {
 			p.Spend()
-			moved[i] = p.moveDescendant(k, nodes.D(n).Mark, shift)
+			moved[i] = p.moveDescendant(k.Node, nodes.D(n).Mark, shift)
 		}
 		nodes.D(c).SetChunked(valueimpl.NewChunked(moved))
 	}

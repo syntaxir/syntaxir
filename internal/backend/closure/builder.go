@@ -214,7 +214,8 @@ func (b *Builder) seq(ms []state.Matcher, flat, valued []bool, n int, build bool
 			}
 			switch {
 			case flat[i]:
-				kids = nodes.D(v).AppendElems(kids)
+				t, d := valueimpl.Follow(v, 0)
+				kids = nodes.D(t).AppendElemsAt(kids, d, p.Shift)
 			case valued[i]:
 				kids = append(kids, v)
 			}
@@ -1100,11 +1101,11 @@ func scopeValueOf(s ir.Shape) func(p *state.Parser, v *valueimpl.Node, start int
 			return state.ShapeTuple(p, sh, v, start)
 		}
 	}
-	return func(_ *state.Parser, v *valueimpl.Node, _ int) *valueimpl.Node {
+	return func(p *state.Parser, v *valueimpl.Node, _ int) *valueimpl.Node {
 		if x, ok := sh.OneFlat(v); ok {
 			return x
 		}
-		return sh.One(v)
+		return sh.One(v, p.Shift)
 	}
 }
 

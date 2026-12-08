@@ -8,6 +8,7 @@ import (
 	"syntaxir.dev/sxir/internal/ir/code/exec/conform"
 	"syntaxir.dev/sxir/internal/runtime/nodes"
 	"syntaxir.dev/sxir/internal/testing/compiletest"
+	"syntaxir.dev/sxir/internal/testing/valuetest"
 	"syntaxir.dev/sxir/pkg/runtime"
 	"syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
@@ -28,7 +29,7 @@ func engineMemberCanon(x any) string {
 			return conform.MemberCanon("nil", nil, nil)
 		}
 		var elems []string
-		for _, k := range nodes.D(x).All() {
+		for _, k := range valuetest.Elems(nodes.D(x)) {
 			elems = append(elems, engineMemberCanon(nodes.UnboxNode(k)))
 		}
 		switch nodes.D(x).Kind {

@@ -11,6 +11,7 @@ import (
 	"syntaxir.dev/sxir/internal/runtime/nodes"
 	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
+	"syntaxir.dev/sxir/internal/testing/valuetest"
 	"syntaxir.dev/sxir/pkg/runtime"
 	"syntaxir.dev/sxir/pkg/runtime/value"
 	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
@@ -470,13 +471,13 @@ rule line = x:[a-z]+ #atomic "\n"`)
 	if dump(t, snap, nil) != before {
 		t.Fatal("clone differs")
 	}
-	if l := nodes.D(nodes.D(nodes.Stored(snap)).Elem(0)).Elem(3); l.Field("x") != nodes.D(l).Elem(0) {
+	if l := valuetest.At(nodes.D(valuetest.At(nodes.D(nodes.Stored(snap)).Elem(0))).Elem(3)); valuetest.Field(l, "x") != valuetest.At(nodes.D(l).Elem(0)) {
 		t.Error("clone does not share the captured child")
 	}
 	doc.Edit(0, 0, "zz\n")
 	t2, _ := doc.Parse()
-	old, cur := nodes.D(nodes.D(nodes.Stored(t1)).Elem(0)).Elem(3), nodes.D(nodes.D(nodes.Stored(t2)).Elem(0)).Elem(4)
-	if old != cur || nodes.D(cur).Start != 12 || nodes.D(cur.Field("x").(*valueimpl.Node)).Start != 12 {
+	old, cur := valuetest.At(nodes.D(valuetest.At(nodes.D(nodes.Stored(t1)).Elem(0))).Elem(3)), valuetest.At(nodes.D(valuetest.At(nodes.D(nodes.Stored(t2)).Elem(0))).Elem(4))
+	if old != cur || nodes.D(cur).Start != 12 || nodes.D(valuetest.Field(cur, "x").(*valueimpl.Node)).Start != 12 {
 		t.Errorf("line 3 of the earlier tree: shared %v, at %d", old == cur, nodes.D(cur).Start)
 	}
 	if dump(t, snap, nil) != before {

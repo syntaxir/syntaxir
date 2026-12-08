@@ -81,7 +81,7 @@ func equalSnapshotNodePositions(got document.SnapshotNode, want value.Node) bool
 		return false
 	}
 	for i, child := range nodes.D(w).All() {
-		if !equalSnapshotNodePositions(got.Child(i), value.NodeOf(child)) {
+		if !equalSnapshotNodePositions(got.Child(i), value.NodeAt(child.Node, child.Dist)) {
 			return false
 		}
 	}

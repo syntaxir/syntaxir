@@ -244,7 +244,7 @@ func (p *Parser) OperatorsRuleBuild(r *Rule, a *OperatorsRuleAttempt, lhs, rhs *
 	}
 	start, end := a.Start, p.Pos
 	if lhs != nil {
-		start = int(nodes.D(lhs).Start)
+		start = lhs.Start()
 	}
 	if a.Op.Kind == program.OpPostfix {
 		end = a.End

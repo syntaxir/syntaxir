@@ -11,6 +11,7 @@ import (
 
 	"syntaxir.dev/sxir/internal/runtime/engine"
 	"syntaxir.dev/sxir/internal/runtime/nodes"
+	"syntaxir.dev/sxir/internal/testing/valuetest"
 	"syntaxir.dev/sxir/pkg/runtime"
 	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 	"syntaxir.dev/sxir/pkg/runtime/query"
@@ -144,7 +145,7 @@ func TestPublicStructuralQuerySharedEdgesAndLimits(t *testing.T) {
 	}
 	stored, _ := value.StoredOf(root)
 	var kids []*valueimpl.Node
-	for _, c := range nodes.D(stored).All() {
+	for _, c := range valuetest.Elems(nodes.D(stored)) {
 		kids = append(kids, c)
 	}
 	nodes.SetNodeElems(stored, append(kids, stored))

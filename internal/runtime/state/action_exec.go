@@ -155,7 +155,7 @@ func (p *Parser) actionEqual(l any, r any) (bool, bool) {
 //
 // Printed from Exec IR function index of internal/ir/code/exec/compose.
 func (p *Parser) actionIndex(l any, r any) (any, error) {
-	items, ok := valItems(l)
+	items, ok := p.valItems(l)
 	if !ok {
 		return nil, p.actionError(5, l, nil, 11, 0)
 	}
@@ -285,10 +285,10 @@ func (p *Parser) actionMember(c *EvalCtx, kind int, x any, name string, field st
 	if kind >= 1 && kind <= 3 {
 		if nodes.IsNode(n) {
 			if kind == 1 {
-				return any(int(nodes.D(n).Start)), nil
+				return any(n.Start()), nil
 			}
 			if kind == 2 {
-				return any(int(nodes.D(n).End)), nil
+				return any(n.End()), nil
 			}
 			if int(nodes.ShapeOf(n)) == 3 {
 				return nil, nil
@@ -301,10 +301,10 @@ func (p *Parser) actionMember(c *EvalCtx, kind int, x any, name string, field st
 		if st {
 			return nil, p.actionError(9, x, any(field), 0, 0)
 		}
-		v, _ := p.ValueField(nodes.D(n).Fields, field)
+		v, _ := p.nodeField(n, field)
 		return unboxed(v), nil
 	}
-	f, set := p.ValueField(nodes.D(n).Fields, field)
+	f, set := p.nodeField(n, field)
 	if set {
 		return f, nil
 	}
@@ -347,7 +347,7 @@ func (p *Parser) actionPush(c *EvalCtx, fn string, v any) error {
 //
 // Printed from Exec IR function pushItems of internal/ir/code/exec/compose.
 func (p *Parser) actionPushItems(c *EvalCtx, fn string, v any) error {
-	items, ok := valItems(v)
+	items, ok := p.valItems(v)
 	if ok {
 		p.KidStack = appendSpend(p, p.KidStack, items)
 		return nil
@@ -360,7 +360,7 @@ func (p *Parser) actionPushItems(c *EvalCtx, fn string, v any) error {
 //
 // Printed from Exec IR function items of internal/ir/code/exec/compose.
 func (p *Parser) actionItems(fn string, v any) ([]*valueimpl.Node, error) {
-	items, ok := valItems(v)
+	items, ok := p.valItems(v)
 	if ok {
 		return items, nil
 	}
@@ -403,13 +403,13 @@ func (p *Parser) actionLength(x any) (any, error) {
 	}
 	n, ok := nodeOf(x)
 	if ok {
-		if nodes.D(n).Terminal {
+		if n.IsTerminal() {
 			if int(nodes.ShapeOf(n)) == 3 {
 				return any(0), nil
 			}
-			return any(int(nodes.D(n).End - nodes.D(n).Start)), nil
+			return any(nodeWidth(n)), nil
 		}
-		return any(nodes.D(n).Len()), nil
+		return any(nodeCount(n)), nil
 	}
 	return nil, p.actionError(13, x, nil, 0, 0)
 }
@@ -432,7 +432,7 @@ func (p *Parser) actionText(x any) (string, error) {
 		if held && int(nodes.ShapeOf(n)) != 3 {
 			return t, nil
 		}
-		return p.RangeText(int(nodes.D(n).Start), int(nodes.D(n).End)), nil
+		return p.RangeText(nodeSpan(n)), nil
 	}
 	return "", p.actionError(14, x, nil, 0, 0)
 }
@@ -461,8 +461,8 @@ func (p *Parser) actionCover(n *valueimpl.Node, v any, first bool) bool {
 	if !ok {
 		return first
 	}
-	cs, ce := int(nodes.D(k).Start), int(nodes.D(k).End)
-	ns, ne := int(nodes.D(n).Start), int(nodes.D(n).End)
+	cs, ce := nodeSpan(k)
+	ns, ne := nodeSpan(n)
 	lo := ns
 	hi := ne
 	if first || cs < ns {
@@ -602,13 +602,13 @@ func (p *Parser) actionConforms(t *program.FieldType, v any) bool {
 		if !(shape == 6) {
 			return false
 		}
-		return p.actionElemsConform(t.Elem, nodes.D(n).MaterializeElems())
+		return p.actionElemsConform(t.Elem, p.nodeElems(n))
 	}
 	if kt == 116 {
 		if !(shape == 5) {
 			return false
 		}
-		return p.actionTupleConform(t, nodes.D(n).MaterializeElems())
+		return p.actionTupleConform(t, p.nodeElems(n))
 	}
 	// node[T] takes a node whose value is of type T.
 	if kt == 118 {
@@ -635,13 +635,13 @@ func (p *Parser) actionValueConforms(t *program.FieldType, n *valueimpl.Node, sh
 		if !(shape == 2) {
 			return false
 		}
-		return p.actionElemsConform(t.Elem, nodes.D(n).MaterializeElems())
+		return p.actionElemsConform(t.Elem, p.nodeElems(n))
 	}
 	if kt == 116 {
 		if !(shape == 1) {
 			return false
 		}
-		return p.actionTupleConform(t, nodes.D(n).MaterializeElems())
+		return p.actionTupleConform(t, p.nodeElems(n))
 	}
 	if kt == 111 {
 		return p.actionValueConforms(t.Elem, n, shape)

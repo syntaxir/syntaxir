@@ -15,6 +15,7 @@ import (
 	"syntaxir.dev/sxir/internal/runtime/vm"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/internal/testing/starttest"
+	"syntaxir.dev/sxir/internal/testing/valuetest"
 	"syntaxir.dev/sxir/pkg/grammar/ast"
 	"syntaxir.dev/sxir/pkg/runtime"
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
@@ -275,10 +276,10 @@ func toCodePoints(input string, n value.Node, err error) (value.Node, error) {
 		seen[n] = &c
 		d := nodes.D(n)
 		nodes.D(&c).Start, nodes.D(&c).End = int32(cp[d.Start]), int32(cp[d.End])
-		if d.MaterializeElems() != nil {
+		if d.MaterializeElems(valueimpl.ShiftHeap) != nil {
 			nodes.D(&c).SetElems(make([]*valueimpl.Node, d.Len()))
-			for i, ch := range d.All() {
-				nodes.D(&c).SetElem(i, conv(ch))
+			for i, ch := range valuetest.Elems(d) {
+				nodes.D(&c).SetElem(i, conv(ch), valueimpl.ShiftHeap)
 			}
 		}
 		if d.Fields != nil {

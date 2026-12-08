@@ -4,16 +4,17 @@ import (
 	"testing"
 
 	"syntaxir.dev/sxir/internal/runtime/nodes"
+	"syntaxir.dev/sxir/internal/testing/valuetest"
 	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 func TestDocumentChangesDirectoryEqualityHasBoundedScratch(t *testing.T) {
 	root := nodes.Ptr(nodes.Data{Kind: valueimpl.KindOf("Root", "main")}.WithElems(make([]*valueimpl.Node, 4096)))
 	for i := range nodes.D(root).Len() {
-		nodes.D(root).SetElem(i, nodes.Ptr(nodes.Data{Kind: valueimpl.KindOf("Leaf", "item"), Start: int32(i), End: int32(i + 1), Text: "a", Terminal: true}))
+		nodes.D(root).SetElem(i, nodes.Ptr(nodes.Data{Kind: valueimpl.KindOf("Leaf", "item"), Start: int32(i), End: int32(i + 1), Text: "a", Terminal: true}), valueimpl.ShiftHeap)
 	}
 	// Keep aliases and a cycle in the wide graph, not only a flat tree.
-	nodes.D(root).Fields = valueimpl.Fields{{Name: "self", Value: root}, {Name: "alias", Value: nodes.D(root).Elem(0)}}
+	nodes.D(root).Fields = valueimpl.Fields{{Name: "self", Value: root}, {Name: "alias", Value: valuetest.At(nodes.D(root).Elem(0))}}
 	a, b := changeGraphSnapshot(t, root), changeGraphSnapshot(t, cloneStored(root))
 	equal := true
 	allocations := testing.AllocsPerRun(10, func() { equal = equal && equalChangeSnapshots(a, b) })
@@ -36,7 +37,7 @@ func TestDocumentChangesDirectoryEqualityChecksIDEdges(t *testing.T) {
 	nodes.D(root).Fields[1].Value = root
 	a := changeGraphSnapshot(t, root)
 	changed := cloneStored(root)
-	nodes.D(changed).SetElem(2, nodes.D(changed).Elem(1))
+	nodes.D(changed).SetElem(2, valuetest.At(nodes.D(changed).Elem(1)), valueimpl.ShiftHeap)
 	b := changeGraphSnapshot(t, changed)
 	if a.graph.count() != b.graph.count() {
 		t.Fatal("fixture must preserve directory size")
@@ -45,7 +46,7 @@ func TestDocumentChangesDirectoryEqualityChecksIDEdges(t *testing.T) {
 		t.Fatal("equal-sized graphs lost child alias topology")
 	}
 	changed = cloneStored(root)
-	nodes.D(changed).Fields[0].Value = nodes.D(changed).Elem(1)
+	nodes.D(changed).Fields[0].Value = valuetest.At(nodes.D(changed).Elem(1))
 	b = changeGraphSnapshot(t, changed)
 	if a.graph.count() != b.graph.count() {
 		t.Fatal("fixture must preserve directory size")
@@ -58,7 +59,7 @@ func TestDocumentChangesDirectoryEqualityChecksIDEdges(t *testing.T) {
 func TestDocumentChangesDirectoryEqualitySupportsChunkedChildStorage(t *testing.T) {
 	root := nodes.Ptr(nodes.Data{}.WithElems(make([]*valueimpl.Node, snapshotChildChunkSize+1)))
 	for i := range nodes.D(root).Len() {
-		nodes.D(root).SetElem(i, nodes.Ptr(nodes.Data{Text: "x", Terminal: true}))
+		nodes.D(root).SetElem(i, nodes.Ptr(nodes.Data{Text: "x", Terminal: true}), valueimpl.ShiftHeap)
 	}
 	a := changeGraphSnapshot(t, root)
 	// Build an equivalent immutable pointer directory with chunked root children.

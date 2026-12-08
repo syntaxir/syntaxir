@@ -19,6 +19,7 @@ import (
 	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/internal/testing/enginetest"
 	"syntaxir.dev/sxir/internal/testing/statetest"
+	"syntaxir.dev/sxir/internal/testing/valuetest"
 	"syntaxir.dev/sxir/pkg/runtime"
 	"syntaxir.dev/sxir/pkg/runtime/input"
 	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
@@ -133,7 +134,7 @@ func TestBudgetAttachCapturesWrapsNonfreshAndSelfCapture(t *testing.T) {
 	shared := value.Ptr(value.Data{Text: "shared", Fields: append(valueimpl.Fields(nil), prior...)})
 	p := statetest.NewBudgetParser(runtime.Limits{Compute: 100_000})
 	wrapped := p.AttachCaptures(shared, &program.Scope{Names: []string{"child"}}, &state.Frame{Vals: []*valueimpl.Node{child}}, 4, 7)
-	if wrapped == shared || value.D(wrapped).Len() != 1 || value.D(wrapped).Elem(0) != shared {
+	if wrapped == shared || value.D(wrapped).Len() != 1 || valuetest.At(value.D(wrapped).Elem(0)) != shared {
 		t.Fatal("nonfresh node was not wrapped before capture attachment")
 	}
 	if got, ok := value.D(wrapped).Fields.Get("child"); !ok || got != child {
@@ -145,7 +146,7 @@ func TestBudgetAttachCapturesWrapsNonfreshAndSelfCapture(t *testing.T) {
 
 	self := value.Ptr(value.Data{Text: "self", Fresh: true})
 	got := p.AttachCaptures(self, &program.Scope{Names: []string{"self"}}, &state.Frame{Vals: []*valueimpl.Node{self}}, 1, 2)
-	if got == self || value.D(got).Len() != 1 || value.D(got).Elem(0) != self {
+	if got == self || value.D(got).Len() != 1 || valuetest.At(value.D(got).Elem(0)) != self {
 		t.Fatal("self-capture did not wrap the body node")
 	}
 	if val, ok := value.D(got).Fields.Get("self"); !ok || val != self || len(value.D(self).Fields) != 0 {

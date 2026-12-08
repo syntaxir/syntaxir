@@ -229,9 +229,9 @@ func writeJSONValue(w io.Writer, root Node) error {
 							break
 						}
 					}
-					child, _ := frame.elems.Next()
+					child, d, _ := frame.elems.Next()
 					frame.index++
-					stack = append(stack, nodeJSONFrame{n: value.at(child)})
+					stack = append(stack, nodeJSONFrame{n: value.at(child, d)})
 					break
 				}
 				if err = out.Raw("]"); err != nil {

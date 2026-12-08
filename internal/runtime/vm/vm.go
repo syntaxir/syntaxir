@@ -189,11 +189,11 @@ func buildVMProgram(m *bytecode.Module, actionExprs []*state.ActionProgram, f st
 			}
 		default:
 			sh := flowShaper(x)
-			r.Value = func(_ *state.Parser, v *valueimpl.Node, _ int) *valueimpl.Node {
+			r.Value = func(p *state.Parser, v *valueimpl.Node, _ int) *valueimpl.Node {
 				if x, ok := sh.OneFlat(v); ok {
 					return x
 				}
-				return sh.One(v)
+				return sh.One(v, p.Shift)
 			}
 		}
 		if ri.Action >= 0 {
@@ -279,11 +279,11 @@ func (vm *Program) line(l *bytecode.LineInfo) *state.OperatorsRuleLine {
 		}
 	} else {
 		sh := flowShaper(&x)
-		pl.Value = func(_ *state.Parser, v *valueimpl.Node, _ int) *valueimpl.Node {
+		pl.Value = func(p *state.Parser, v *valueimpl.Node, _ int) *valueimpl.Node {
 			if x, ok := sh.OneFlat(v); ok {
 				return x
 			}
-			return sh.One(v)
+			return sh.One(v, p.Shift)
 		}
 	}
 	if l.Action >= 0 {

@@ -15,7 +15,7 @@ import (
 func BenchmarkLargeList(b *testing.B) {
 	for _, n := range []int{1_000, 100_000, 1_000_000} {
 		list := elems(0, n)
-		repl := &elem{-1}
+		repl := &elem{v: -1}
 		chunked := NewChunked(list)
 		mid := n / 2
 		b.Run(fmt.Sprintf("with/n=%d/flat", n), func(b *testing.B) {
@@ -29,7 +29,7 @@ func BenchmarkLargeList(b *testing.B) {
 		b.Run(fmt.Sprintf("with/n=%d/chunked", n), func(b *testing.B) {
 			b.ReportAllocs()
 			for b.Loop() {
-				_ = chunked.With(mid, repl)
+				_ = chunked.With(mid, repl, shiftElem)
 			}
 		})
 		b.Run(fmt.Sprintf("splitjoin/n=%d/flat", n), func(b *testing.B) {
@@ -44,9 +44,9 @@ func BenchmarkLargeList(b *testing.B) {
 		b.Run(fmt.Sprintf("splitjoin/n=%d/chunked", n), func(b *testing.B) {
 			b.ReportAllocs()
 			for b.Loop() {
-				left, right := chunked.Split(mid)
-				_, right = right.Split(1)
-				_ = Join(Join(left, NewChunked([]*elem{repl})), right)
+				left, right := chunked.Split(mid, shiftElem)
+				_, right = right.Split(1, shiftElem)
+				_ = Join(Join(left, NewChunked([]*elem{repl}), shiftElem), right, shiftElem)
 			}
 		})
 		var sink *elem
@@ -60,7 +60,7 @@ func BenchmarkLargeList(b *testing.B) {
 		b.Run(fmt.Sprintf("elem/n=%d/chunked", n), func(b *testing.B) {
 			i := 0
 			for b.Loop() {
-				sink = chunked.Elem(i)
+				sink, _ = chunked.Elem(i)
 				i = (i + 7919) % n
 			}
 		})

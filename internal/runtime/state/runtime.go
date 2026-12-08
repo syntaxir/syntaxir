@@ -1050,18 +1050,25 @@ func (p *Parser) MakeError(pos int, expected []ExpID) *value.SyntaxError {
 }
 
 // nodeValue returns the Value of the node n: its text for a string node, and a tuple or list
-// value sharing its elements otherwise.
+// value sharing its elements otherwise, at the distance of n.
 func (p *Parser) nodeValue(n *valueimpl.Node) any {
+	if t, d := valueimpl.Follow(n, 0); d != 0 {
+		v := p.nodeValue(t)
+		if v, ok := v.(*valueimpl.Node); ok {
+			return p.shift(v, d)
+		}
+		return v
+	}
 	switch {
 	case nodes.D(n).Terminal:
 		return nodes.D(n).Text
 	case nodes.D(n).Kind != nil && nodes.D(n).Kind.Base == valueimpl.BaseList:
 		d := nodes.Data{Kind: valueimpl.ListValueKind, Start: nodes.D(n).Start, End: nodes.D(n).End}
-		d.InitElemsOf(nodes.D(n))
+		d.InitElemsOf(nodes.D(n), p.shift)
 		return p.NewNode(d)
 	}
 	d := nodes.Data{Kind: valueimpl.TupleValueKind, Start: nodes.D(n).Start, End: nodes.D(n).End}
-	d.InitElemsOf(nodes.D(n))
+	d.InitElemsOf(nodes.D(n), p.shift)
 	return p.NewNode(d)
 }
 

@@ -13,6 +13,7 @@ import (
 	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/internal/testing/statetest"
+	"syntaxir.dev/sxir/internal/testing/valuetest"
 	"syntaxir.dev/sxir/pkg/runtime"
 	"syntaxir.dev/sxir/pkg/runtime/value"
 	"syntaxir.dev/sxir/pkg/runtime/value/impl"
@@ -203,10 +204,10 @@ func TestBudgetDocumentShiftReplayAndSharedEmptyGraph(t *testing.T) {
 	p.Gen = 1
 	p.Moved = map[*valueimpl.Node]*valueimpl.Node{}
 	got := p.MoveEmpty(root, 2)
-	if got == root || nodes.D(root).Start != 0 || nodes.D(empty).Start != 0 || nodes.D(got).Elem(0) != nodes.D(got).Fields[0].Value.(*valueimpl.Node) {
+	if got == root || nodes.D(root).Start != 0 || nodes.D(empty).Start != 0 || valuetest.At(nodes.D(got).Elem(0)) != nodes.D(got).Fields[0].Value.(*valueimpl.Node) {
 		t.Fatal("empty shared nodes were mutated or duplicated")
 	}
-	if nodes.D(leaf).Start != 5 || nodes.D(got).Elem(1) != nodes.D(got).Fields[1].Value.(*valueimpl.Node) {
+	if nodes.D(leaf).Start != 5 || valuetest.At(nodes.D(got).Elem(1)) != nodes.D(got).Fields[1].Value.(*valueimpl.Node) {
 		t.Fatal("shared non-empty descendant was moved more than once")
 	}
 	if codegentest.ResultJSON(clone, nil) != history {

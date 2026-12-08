@@ -1,0 +1,154 @@
+package libgo
+
+import (
+	"testing"
+
+	"syntaxir.dev/sxir/pkg/runtime/value/impl"
+)
+
+// shiftLeaf returns a string node of the text at [start, start+1).
+func shiftLeaf(start int32, text string) *valueimpl.Node {
+	return nodeOfData(&Data{Kind: valueimpl.MatchKind, Start: start, End: start + 1, Text: text, Terminal: true})
+}
+
+// shiftTuple returns a tuple node over [start, end) with the elements and the field f.
+func shiftTuple(start, end int32, f any, elems ...*valueimpl.Node) *valueimpl.Node {
+	d := &Data{Kind: valueimpl.SeqKind, Start: start, End: end, Fields: valueimpl.Fields{{Name: "f", Value: f}}}
+	d.SetElems(elems)
+	return nodeOfData(d)
+}
+
+// TestNodesEqualShifts checks the growth comparison of record 082: two values that denote the same
+// reference are one value and cost no pair, a shift object costs the pair of the nodes it denotes
+// and no more, and positions compare resolved.
+func TestNodesEqualShifts(t *testing.T) {
+	var p Parser
+	x := shiftLeaf(0, "a")
+	tuple := shiftTuple(0, 2, x, x, shiftLeaf(1, "b"))
+	// moved is tuple as a parse from scratch builds it 5 further.
+	moved := func() *valueimpl.Node {
+		y := shiftLeaf(5, "a")
+		return shiftTuple(5, 7, y, y, shiftLeaf(6, "b"))
+	}
+	for _, c := range []struct {
+		name  string
+		a, b  *valueimpl.Node
+		equal bool
+		pairs int
+	}{
+		{"same reference", valueimpl.ShiftHeap(x, 3), valueimpl.ShiftHeap(x, 3), true, 0},
+		{"same node at another distance", valueimpl.ShiftHeap(x, 3), valueimpl.ShiftHeap(x, 2), false, 1},
+		{"shift and node at the resolved range", valueimpl.ShiftHeap(x, 3), shiftLeaf(3, "a"), true, 1},
+		{"shift and node at the stored range", valueimpl.ShiftHeap(x, 3), shiftLeaf(0, "a"), false, 1},
+		// The tuple, its two elements and its field: the pairs that moved against moved costs.
+		{"shifted tuple", valueimpl.ShiftHeap(tuple, 5), moved(), true, 4},
+		{"tuple and moved tuple", moved(), moved(), true, 4},
+		{"elements under a shift", shiftTuple(0, 2, nil, valueimpl.ShiftHeap(x, 5)), shiftTuple(0, 2, nil, shiftLeaf(5, "a")), true, 2},
+	} {
+		budget := 64
+		if got := p.nodesEqual(c.a, c.b, &budget); got != c.equal {
+			t.Errorf("%s: nodesEqual = %v, want %v", c.name, got, c.equal)
+		}
+		if used := 64 - budget; used != c.pairs {
+			t.Errorf("%s: %d pairs compared, want %d", c.name, used, c.pairs)
+		}
+	}
+}
+
+// TestNodesEqualChunkDistances checks that an element that a chunked list places at a distance
+// compares by its resolved range, against a flat list of the moved elements.
+func TestNodesEqualChunkDistances(t *testing.T) {
+	var p Parser
+	var stored, moved []*valueimpl.Node
+	for i := range int32(100) {
+		stored = append(stored, shiftLeaf(i, "x"))
+		moved = append(moved, shiftLeaf(i+7, "x"))
+	}
+	list := func(c *valueimpl.Chunked[valueimpl.Node], start, end int32) *valueimpl.Node {
+		d := &Data{Kind: valueimpl.ListKind, Start: start, End: end}
+		d.SetChunked(c)
+		return nodeOfData(d)
+	}
+	flat := nodeOfData(&Data{Kind: valueimpl.ListKind, Start: 7, End: 107})
+	D(flat).SetElems(moved)
+	shifted := list(valueimpl.NewChunked(stored).Shifted(7), 7, 107)
+	budget := 1000
+	if !p.nodesEqual(shifted, flat, &budget) {
+		t.Fatal("a chunked list under a distance differs from the moved flat list")
+	}
+	budget = 1000
+	if p.nodesEqual(list(valueimpl.NewChunked(stored).Shifted(6), 7, 107), flat, &budget) {
+		t.Fatal("a chunked list under another distance equals the moved flat list")
+	}
+}
+
+// TestActionReadsFollowShifts checks the operations that actions apply to node values on a shift
+// object: what the node is reads from its target, its range is resolved, and a member or an
+// element of it stands at its distance.
+func TestActionReadsFollowShifts(t *testing.T) {
+	p := &Parser{}
+	a, b := shiftLeaf(0, "a"), shiftLeaf(1, "b")
+	tuple := shiftTuple(0, 2, a, a, b)
+	s := p.shift(tuple, 10)
+	if !s.IsShift() {
+		t.Fatal("no shift object")
+	}
+	if st, en := nodeSpan(s); st != 10 || en != 12 {
+		t.Errorf("nodeSpan = [%d, %d), want [10, 12)", st, en)
+	}
+	if s.Start() != 10 || s.End() != 12 || s.Type() != tuple.Type() || s.Len() != 2 {
+		t.Errorf("stored-node methods: [%d, %d) %q len %d", s.Start(), s.End(), s.Type(), s.Len())
+	}
+	if w, n := nodeWidth(s), nodeCount(s); w != 2 || n != 2 {
+		t.Errorf("nodeWidth, nodeCount = %d, %d, want 2, 2", w, n)
+	}
+	if !isNode(s) || !hasBase(s) || shape(s) != valueimpl.ShapeTuple {
+		t.Errorf("isNode %v hasBase %v shape %v", isNode(s), hasBase(s), shape(s))
+	}
+	f, ok := p.nodeField(s, "f")
+	if fn, _ := f.(*valueimpl.Node); !ok || fn.Start() != 10 || valueimpl.Target(fn) != a {
+		t.Errorf("nodeField = %v, %v: want a at 10", f, ok)
+	}
+	elems := p.nodeElems(s)
+	if len(elems) != 2 || elems[0].Start() != 10 || elems[1].Start() != 11 || valueimpl.Target(elems[1]) != b {
+		t.Errorf("nodeElems: %v", elems)
+	}
+	if items, _ := p.valItems(s); len(items) != 2 || items[1].Start() != 11 || valueimpl.Target(items[1]) != b {
+		t.Errorf("valItems: %v", items)
+	}
+	if n, _ := valLen(s); n != 2 {
+		t.Errorf("valLen = %d, want 2", n)
+	}
+	if st, en, ok := elemSpan(s, 0, 0); !ok || st != 10 || en != 12 {
+		t.Errorf("elemSpan = [%d, %d) %v", st, en, ok)
+	}
+	// The value of a shifted node is the value of its target at its distance.
+	v, _ := p.nodeValue(s).(*valueimpl.Node)
+	if v == nil || v.Start() != 10 || v.Shape() != valueimpl.ShapeTupleValue || p.nodeElems(v)[1].Start() != 11 {
+		t.Errorf("nodeValue = %v", v)
+	}
+	// The element of a shifted result that an expression takes as its value.
+	sh := Shaper{Elems: true, K: 1, Mode: singlePass}
+	if _, ok := sh.oneFlat(s); ok {
+		t.Error("oneFlat read a shift object as an empty tuple")
+	}
+	if one := p.one(sh, s); one == nil || one.Start() != 10 || valueimpl.Target(one) != a {
+		t.Errorf("one = %v, want a at 10", one)
+	}
+	if x, ok := p.ShapeSingle(sh, s, 0); !ok || x.Start() != 10 {
+		t.Errorf("ShapeSingle = %v, %v", x, ok)
+	}
+	// A box under a shift unboxes to its value.
+	box := p.shift(nodeOfData(&Data{Kind: valueimpl.BoxKind, Box: 7, Start: 0, End: 1}), 3)
+	if UnboxNode(box) != 7 || typeName(box) != "int" {
+		t.Errorf("UnboxNode = %v, typeName %q", UnboxNode(box), typeName(box))
+	}
+	// A conversion copies the target, and the copy stands at the distance.
+	ks := NewNodeTypeKinds("T")
+	if r := ks.retype(s); r.Start() != 10 || r.Type() != "T" || valueimpl.Target(r) == tuple {
+		t.Errorf("retype: [%d] %q", r.Start(), r.Type())
+	}
+	if f := RawField(s, "f").(*valueimpl.Node); f.Start() != 10 {
+		t.Errorf("RawField at %d, want 10", f.Start())
+	}
+}

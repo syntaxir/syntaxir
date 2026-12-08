@@ -1016,7 +1016,7 @@ func (a *astConv) elems(n *StoredNode) []any {
 	out := make([]any, D(n).Len())
 	for i, c := range D(n).All() {
 		a.step()
-		out[i] = a.anyValue(c)
+		out[i] = a.anyValue(RefNode(c))
 	}
 	return out
 }
@@ -1126,7 +1126,7 @@ func (a *astConv) toErrorValue(n *StoredNode) ErrorValue {
 		for ; i < len(t.listOrder); i++ {
 			l := t.listOrder[i]
 			elem := t.goType(l.elem)
-			conv := t.conv(l.elem, "UnboxNode(c)")
+			conv := t.conv(l.elem, "UnboxNode(RefNode(c))")
 			fmt.Fprintf(b, "func (a *astConv) %[1]s(n *StoredNode) []%[2]s {\n\ta.step()\n\tif n == nil {\n\t\treturn nil\n\t}\n\tout := astSlice(&a.%[1]sChunk, D(n).Len())\n\tfor i, c := range D(n).All() {\n\t\ta.step()\n\t\tout[i] = %[3]s\n\t}\n\treturn out\n}\n\n", l.name, elem, conv)
 		}
 		if !t.nodeHelpers(b, &helpers) && i == len(t.listOrder) {
@@ -1891,7 +1891,7 @@ var astHelperUnits = []shakeUnit{
 	{"astKid", `// astKid returns the value of element i of the tuple node n (nil if there is none).
 func astKid(n *StoredNode, i int) any {
 	if i < D(n).Len() {
-		return UnboxNode(D(n).Elem(i))
+		return UnboxNode(ElemNode(D(n), i))
 	}
 	return nil
 }

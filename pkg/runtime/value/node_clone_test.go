@@ -3,6 +3,7 @@ package value
 import (
 	"testing"
 
+	"syntaxir.dev/sxir/internal/testing/valuetest"
 	"syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
@@ -21,10 +22,10 @@ func TestCloneKeepsSharingAndCycles(t *testing.T) {
 
 	c := NodeOf(root).Clone()
 	cr := c.p
-	if cr == root || cr.D().Elem(0) == a {
+	if cr == root || valuetest.At(cr.D().Elem(0)) == a {
 		t.Fatal("Clone returned the original nodes")
 	}
-	ca, cb, cleaf := cr.D().Elem(0), cr.D().Elem(1), cr.D().Elem(2)
+	ca, cb, cleaf := valuetest.At(cr.D().Elem(0)), valuetest.At(cr.D().Elem(1)), valuetest.At(cr.D().Elem(2))
 	if cleaf == leaf {
 		t.Fatal("leaf was not copied")
 	}
@@ -70,10 +71,10 @@ func TestCloneKeepsSharedListValues(t *testing.T) {
 
 	c := NodeOf(root).Clone()
 	cr := c.p
-	if cr == root || cr.D().Elem(0) == a {
+	if cr == root || valuetest.At(cr.D().Elem(0)) == a {
 		t.Fatal("Clone returned the original nodes")
 	}
-	ca, cb, cleaf := cr.D().Elem(0), cr.D().Elem(1), cr.D().Elem(2)
+	ca, cb, cleaf := valuetest.At(cr.D().Elem(0)), valuetest.At(cr.D().Elem(1)), valuetest.At(cr.D().Elem(2))
 	if cleaf == leaf {
 		t.Fatal("leaf was not copied")
 	}

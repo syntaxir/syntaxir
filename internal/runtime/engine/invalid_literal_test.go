@@ -11,6 +11,7 @@ import (
 	checkpkg "syntaxir.dev/sxir/internal/frontend/check"
 	"syntaxir.dev/sxir/internal/runtime/nodes"
 	"syntaxir.dev/sxir/internal/runtime/state"
+	"syntaxir.dev/sxir/internal/testing/valuetest"
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
 	"syntaxir.dev/sxir/pkg/runtime/value"
 )
@@ -53,8 +54,8 @@ func TestInvalidUTF8LiteralMatching(t *testing.T) {
 						if unit == sxirinput.CodePoints {
 							wantText = string([]rune(tc.input))
 						}
-						if nodes.D(nodes.D(nodes.Stored(n)).Elem(0)).Text != wantText {
-							t.Fatalf("literal text=%q want %q", nodes.D(nodes.D(nodes.Stored(n)).Elem(0)).Text, wantText)
+						if nodes.D(valuetest.At(nodes.D(nodes.Stored(n)).Elem(0))).Text != wantText {
+							t.Fatalf("literal text=%q want %q", nodes.D(valuetest.At(nodes.D(nodes.Stored(n)).Elem(0))).Text, wantText)
 						}
 						if nodes.D(nodes.Stored(n)).End != int32(wantEnd) {
 							t.Fatalf("end=%d want %d", nodes.D(nodes.Stored(n)).End, wantEnd)

@@ -108,7 +108,7 @@ func leafText(n value.Node) string {
 	}
 	var b strings.Builder
 	for _, c := range nodes.D(nodes.Stored(n)).All() {
-		b.WriteString(leafText(value.NodeOf(c)))
+		b.WriteString(leafText(value.NodeAt(c.Node, c.Dist)))
 	}
 	return b.String()
 }

@@ -29,7 +29,7 @@ func memberCanon(x any) string {
 		elems := func() []string {
 			var out []string
 			for _, k := range D(x).All() {
-				out = append(out, memberCanon(UnboxNode(k)))
+				out = append(out, memberCanon(UnboxNode(valueimpl.ShiftHeap(k.Node, k.Dist))))
 			}
 			return out
 		}

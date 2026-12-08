@@ -98,14 +98,15 @@ func TestGeneratedDocumentByteBoundary(t *testing.T) {
 }
 func dataNode(d sxirrt.Data) *sxirrt.StoredNode { n := new(sxirrt.StoredNode); *sxirrt.D(n) = d; return n }
 func stored(n Node) *sxirrt.StoredNode { p, _ := sxirvalue.StoredOf(n); return p }
+func elemAt(n *sxirrt.StoredNode, i int) *sxirrt.StoredNode { x, _ := sxirrt.D(n).Elem(i); return x }
 func TestGeneratedDocumentCloneSharing(t *testing.T) {
   n := dataNode(sxirrt.Data{Text: "a"})
   list := dataNode(sxirrt.Data{Kind: valueimpl.ListValueKind}.WithElems([]*sxirrt.StoredNode{n}))
   parent := dataNode(sxirrt.Data{Fields: valueimpl.Fields{{Name: "value", Value: list}}}.WithElems([]*sxirrt.StoredNode{n,n}))
   copy := stored(sxirvalue.NodeOf(parent).Clone())
-  if sxirrt.D(copy).Elem(0) != sxirrt.D(copy).Elem(1) || sxirrt.D(copy).Elem(0) == n { t.Fatal("shared children not cloned") }
-  value := sxirrt.D(sxirrt.D(copy).Fields[0].Value.(*sxirrt.StoredNode)).Elem(0)
-  if value != sxirrt.D(copy).Elem(0) { t.Fatal("field alias not preserved") }
+  if elemAt(copy, 0) != elemAt(copy, 1) || elemAt(copy, 0) == n { t.Fatal("shared children not cloned") }
+  value := elemAt(sxirrt.D(copy).Fields[0].Value.(*sxirrt.StoredNode), 0)
+  if value != elemAt(copy, 0) { t.Fatal("field alias not preserved") }
 }
 func TestGeneratedDocumentCloneCyclicAndSharedLists(t *testing.T) {
   child := dataNode(sxirrt.Data{Text: "original"})
@@ -122,12 +123,12 @@ func TestGeneratedDocumentCloneCyclicAndSharedLists(t *testing.T) {
   second := sxirrt.D(copy).Fields[1].Value.(*sxirrt.StoredNode)
   if first == list || first != second { t.Fatal("shared list value was not copied once") }
   if sxirrt.D(copy).Fields[2].Value.(*sxirrt.StoredNode) != copy { t.Fatal("cycle was not preserved") }
-  if sxirrt.D(first).Elem(0) != sxirrt.D(copy).Elem(0) || sxirrt.D(copy).Elem(0) == child { t.Fatal("node identity was not preserved") }
-  elems1, elems2 := sxirrt.D(first).MaterializeElems(), sxirrt.D(copy).MaterializeElems()
+  if elemAt(first, 0) != elemAt(copy, 0) || elemAt(copy, 0) == child { t.Fatal("node identity was not preserved") }
+  elems1, elems2 := sxirrt.D(first).MaterializeElems(valueimpl.ShiftHeap), sxirrt.D(copy).MaterializeElems(valueimpl.ShiftHeap)
   if cap(elems2) != len(elems2) { t.Fatal("clone retained oversized source capacity") }
   if &elems2[0] == &nodes[0] || &elems1[0] != &elems2[0] { t.Fatal("shared element slice was not copied once") }
   nodes[0] = nil
-  if sxirrt.D(first).Elem(0) != sxirrt.D(copy).Elem(0) || sxirrt.D(copy).Elem(0) == nil { t.Fatal("clone retained source slice storage") }
+  if elemAt(first, 0) != elemAt(copy, 0) || elemAt(copy, 0) == nil { t.Fatal("clone retained source slice storage") }
 }
 `,
 	} {

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"testing"
 
+	"syntaxir.dev/sxir/internal/testing/valuetest"
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
 	"syntaxir.dev/sxir/pkg/runtime/value"
 	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
@@ -89,10 +90,10 @@ func stalePosition(text []rune, n *valueimpl.Node) string {
 		}
 		return ""
 	}
-	if first, last := D(d.Elem(0)), D(d.Elem(d.Len()-1)); first.Start != d.Start || last.End != d.End {
+	if first, last := D(valuetest.At(d.Elem(0))), D(valuetest.At(d.Elem(d.Len()-1))); first.Start != d.Start || last.End != d.End {
 		return fmt.Sprintf("sequence %d-%d over children %d-%d", d.Start, d.End, first.Start, last.End)
 	}
-	for _, c := range d.All() {
+	for _, c := range valuetest.Elems(d) {
 		if s := stalePosition(text, c); s != "" {
 			return s
 		}

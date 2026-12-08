@@ -525,7 +525,8 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 		case bytecode.FlowAppend:
 			*at(vs, r[0]) = append(*at(vs, r[1]), *at(n, r[2]))
 		case bytecode.FlowSpread:
-			*at(vs, r[0]) = nodes.D(*at(n, r[2])).AppendElems(*at(vs, r[1]))
+			t, d := valueimpl.Follow(*at(n, r[2]), 0)
+			*at(vs, r[0]) = nodes.D(t).AppendElemsAt(*at(vs, r[1]), d, p.Shift)
 		case bytecode.FlowText:
 			*at(t, r[0]) = p.Text(*at(w, r[1]), p.Pos)
 		case bytecode.FlowLiteralText:
@@ -549,7 +550,7 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 			case int(program.SinglePass):
 				e, ok := flowShaper(x).OneFlat(v)
 				if !ok {
-					e = flowShaper(x).One(v)
+					e = flowShaper(x).One(v, p.Shift)
 				}
 				*at(n, r[0]), *at(w, r[1]) = e, 1
 			case int(program.SingleTuple):
@@ -565,7 +566,7 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 			} else {
 				e, ok := flowShaper(x).OneFlat(v)
 				if !ok {
-					e = flowShaper(x).One(v)
+					e = flowShaper(x).One(v, p.Shift)
 				}
 				*at(n, r[0]) = e
 			}
@@ -602,7 +603,7 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 				if e, ok := flowShaper(x).OneFlat(v); ok {
 					v = e
 				} else {
-					v = flowShaper(x).One(v)
+					v = flowShaper(x).One(v, p.Shift)
 				}
 			case int(program.SingleTuple):
 				v = flowShapeTuple(p, x, v, start)

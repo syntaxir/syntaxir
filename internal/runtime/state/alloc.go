@@ -81,6 +81,21 @@ func (p *Parser) NewNode(d nodes.Data) *valueimpl.Node {
 	return n
 }
 
+// shift returns the value x placed d further (record 082): x itself for a distance of 0, and
+// otherwise a shift object allocated as NewNode allocates.
+func (p *Parser) shift(x *valueimpl.Node, d int32) *valueimpl.Node {
+	if x == nil || d == 0 {
+		return x
+	}
+	return valueimpl.Shift(x, d, p.blankNode)
+}
+
+// Shift is shift for the virtual machine.
+func (p *Parser) Shift(x *valueimpl.Node, d int32) *valueimpl.Node { return p.shift(x, d) }
+
+// blankNode returns a node for valueimpl.Shift to fill in.
+func (p *Parser) blankNode() *valueimpl.Node { return p.NewNode(nodes.Data{}) }
+
 // NewNodeElems is NewNode for a tuple or list with the flat elements elems. It gives them to d
 // before d is copied into the node, so that building the node copies its data once.
 func (p *Parser) NewNodeElems(d nodes.Data, elems []*valueimpl.Node) *valueimpl.Node {

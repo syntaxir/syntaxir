@@ -13,6 +13,7 @@ import (
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
 	"syntaxir.dev/sxir/pkg/runtime/value"
+	"syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 const frameScratchGrammar = `rule main = h:"#head\n" #atomic items:record* #stream $$ {text($h) == "#head\n"}
@@ -145,7 +146,7 @@ func checkStreamFrameScratchRetainedResults(t *testing.T, src string) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				want := nodes.D(nodes.Stored(whole.Field("items"))).MaterializeElems()
+				want := nodes.D(nodes.Stored(whole.Field("items"))).MaterializeElems(valueimpl.ShiftHeap)
 				var retained []value.Node
 				var snapshots [][]byte
 				err = prog.ParseStreamWith("main", strings.NewReader(input.String()), func(n value.Node) error {

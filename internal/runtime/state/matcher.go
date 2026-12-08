@@ -35,9 +35,11 @@ func RenamedExpected(p *Parser, expected []ExpID, name ExpID) []ExpID {
 func ShapeTuple(p *Parser, s program.Shaper, v *valueimpl.Node, start int) *valueimpl.Node {
 	if s.Elems {
 		if s.Shared && v != nil {
-			d := nodes.Data{Kind: valueimpl.SeqKind, Start: nodes.D(v).Start, End: nodes.D(v).End, Fresh: true}
-			d.InitElemsOf(nodes.D(v))
-			return p.NewNode(d)
+			// The copy of a shifted result is made of its target and stands at its distance.
+			t, dist := valueimpl.Follow(v, 0)
+			d := nodes.Data{Kind: valueimpl.SeqKind, Start: nodes.D(t).Start, End: nodes.D(t).End, Fresh: true}
+			d.InitElemsOf(nodes.D(t), p.shift)
+			return p.shift(p.NewNode(d), dist)
 		}
 		return v
 	}
@@ -59,7 +61,7 @@ func ShapeSingle(p *Parser, s program.Shaper, mode program.SingleMode, v *valuei
 		if x, ok := s.OneFlat(v); ok {
 			return x, true
 		}
-		return s.One(v), true
+		return s.One(v, p.shift), true
 	case program.SingleTuple:
 		return ShapeTuple(p, s, v, start), true
 	}

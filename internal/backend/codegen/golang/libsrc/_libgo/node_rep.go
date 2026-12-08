@@ -23,6 +23,21 @@ type Data = valueimpl.Data[valueimpl.Node]
 // D is for generated parsers; not a stable API.
 func D(n *valueimpl.Node) *Data { return (*Data)(unsafe.Pointer(n)) }
 
+// RefNode returns the value of the element r of a list: its node at its distance, which is the
+// node itself at distance 0 and otherwise a shift object of it.
+//
+// RefNode is for generated parsers; not a stable API.
+func RefNode(r valueimpl.Ref[valueimpl.Node]) *valueimpl.Node {
+	return valueimpl.ShiftHeap(r.Node, r.Dist)
+}
+
+// ElemNode returns the value of the element i of the list or tuple d, as RefNode does.
+//
+// ElemNode is for generated parsers; not a stable API.
+func ElemNode(d *Data, i int) *valueimpl.Node {
+	return valueimpl.ShiftHeap(d.Elem(i))
+}
+
 // nodeOf returns the node whose representation is d.
 func nodeOfData(d *Data) *valueimpl.Node { return (*valueimpl.Node)(unsafe.Pointer(d)) }
 
@@ -52,4 +67,7 @@ const BaseString = valueimpl.BaseString
 var baseKinds = [...]*valueimpl.Kind{valueimpl.BaseString: valueimpl.MatchKind, valueimpl.BaseTuple: valueimpl.SeqKind, valueimpl.BaseList: valueimpl.ListKind}
 
 // shape returns what the node n stands for in the value model.
-func shape(n *valueimpl.Node) valueimpl.Shape { return valueimpl.ShapeOfKind(D(n).Kind, D(n).Terminal) }
+func shape(n *valueimpl.Node) valueimpl.Shape {
+	n = valueimpl.Target(n)
+	return valueimpl.ShapeOfKind(D(n).Kind, D(n).Terminal)
+}

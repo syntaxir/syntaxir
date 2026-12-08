@@ -425,7 +425,7 @@ func (m *oprMachine) valueOp(name string, args []any) any {
 	case ref.OprValueKidsOp:
 		return int64(d.Len())
 	case ref.OprValueKidOp:
-		if n := d.Elem(int(args[1].(int64))); n != nil {
+		if n := m.p.shift(d.Elem(int(args[1].(int64)))); n != nil {
 			return n
 		}
 		return nil

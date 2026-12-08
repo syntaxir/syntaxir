@@ -108,6 +108,7 @@ func TypeName(v any) string {
 		if v == nil {
 			return "nil"
 		}
+		v = valueimpl.Target(v)
 		if nodes.D(v).Kind == valueimpl.BoxKind {
 			return TypeName(nodes.D(v).Box)
 		}

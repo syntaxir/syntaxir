@@ -85,7 +85,7 @@ func (p *Parser) RangeText(start, end int) string {
 // stream, the text that text takes from a string node is the event that RangeText counts, of the
 // width of the node's range; an error node, whose text is the input of its range, counts there.
 func (p *Parser) HeldText(n *valueimpl.Node) (string, bool) {
-	d := nodes.D(n)
+	d := nodes.D(valueimpl.Target(n))
 	if d.Terminal && p.Stream && nodes.ShapeOf(n) != valueimpl.ShapeError {
 		p.countUnits(int(d.End - d.Start))
 	}

@@ -12,6 +12,7 @@ import (
 	"syntaxir.dev/sxir/internal/runtime/engine"
 	"syntaxir.dev/sxir/internal/runtime/nodes"
 	"syntaxir.dev/sxir/internal/testing/enginetest"
+	"syntaxir.dev/sxir/internal/testing/valuetest"
 	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
 	"syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
@@ -41,14 +42,14 @@ func referenceJSON(n *valueimpl.Node) any {
 		return node{nodes.D(n).Start, nodes.D(n).End, nodes.D(n).Text, n.Rule()}
 	case valueimpl.ShapeTuple, valueimpl.ShapeList:
 		elems := make([]any, nodes.D(n).Len())
-		for i, c := range nodes.D(n).All() {
+		for i, c := range valuetest.Elems(nodes.D(n)) {
 			elems[i] = referenceJSON(c)
 		}
 		return node{nodes.D(n).Start, nodes.D(n).End, elems, n.Rule()}
 	case valueimpl.ShapeTupleValue, valueimpl.ShapeListValue:
 		// A list value is its elements.
 		elems := make([]any, nodes.D(n).Len())
-		for i, c := range nodes.D(n).All() {
+		for i, c := range valuetest.Elems(nodes.D(n)) {
 			elems[i] = referenceJSON(c)
 		}
 		return elems

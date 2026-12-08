@@ -43,7 +43,7 @@ func TestValueHullTable(t *testing.T) {
 			if controlled {
 				before = c.P.Units
 			}
-			c.P.ActionHull(c, kind == "tuple", D(n).MaterializeElems())
+			c.P.ActionHull(c, kind == "tuple", D(n).MaterializeElems(c.P.shift))
 			if units := c.P.Units - before; controlled && units != 0 {
 				t.Errorf("node: %s(%v): counted %d units, want 0", kind, elems, units)
 			}

@@ -29,6 +29,7 @@ import (
 // isNode reports whether n is a node of the value model (a string node, a tuple or list node, or
 // an error value) rather than a struct, a box or a list or tuple value.
 func isNode(n *valueimpl.Node) bool {
+	n = valueimpl.Target(n)
 	if k := D(n).Kind; k != nil && k.Base >= 0 && k.Base <= valueimpl.BaseError {
 		return true
 	}
@@ -43,8 +44,8 @@ func UnboxNode(n *valueimpl.Node) any {
 	if n == nil {
 		return nil
 	}
-	if D(n).Kind == valueimpl.BoxKind {
-		return D(n).Box
+	if t := valueimpl.Target(n); D(t).Kind == valueimpl.BoxKind {
+		return D(t).Box
 	}
 	return n
 }
@@ -60,18 +61,25 @@ func UnboxValue(v any) any {
 }
 
 // nodeValue returns the Value of the node n: its text for a string node, and a tuple or list
-// value sharing its elements otherwise.
+// value sharing its elements otherwise, at the distance of n.
 func (p *Parser) nodeValue(n *valueimpl.Node) any {
+	if t, d := valueimpl.Follow(n, 0); d != 0 {
+		v := p.nodeValue(t)
+		if v, ok := v.(*valueimpl.Node); ok {
+			return p.shift(v, d)
+		}
+		return v
+	}
 	switch {
 	case D(n).Terminal:
 		return D(n).Text
 	case D(n).Kind != nil && D(n).Kind.Base == valueimpl.BaseList:
 		d := Data{Kind: valueimpl.ListValueKind, Start: D(n).Start, End: D(n).End}
-		d.InitElemsOf(D(n))
+		d.InitElemsOf(D(n), p.shift)
 		return p.NewNode(d)
 	}
 	d := Data{Kind: valueimpl.TupleValueKind, Start: D(n).Start, End: D(n).End}
-	d.InitElemsOf(D(n))
+	d.InitElemsOf(D(n), p.shift)
 	return p.NewNode(d)
 }
 
@@ -109,6 +117,7 @@ func (ks *nodeTypeKinds) convert(v any) (*valueimpl.Node, bool) {
 // hasBase reports whether n is a string, tuple or list node, of a named node type or not: a node
 // that a conversion converts. It is the operation node.hasBase.
 func hasBase(n *valueimpl.Node) bool {
+	n = valueimpl.Target(n)
 	return D(n).Kind != nil && D(n).Kind.Base >= 0 && D(n).Kind.Base <= valueimpl.BaseList
 }
 
@@ -116,6 +125,10 @@ func hasBase(n *valueimpl.Node) bool {
 // n with the same range and content, or n itself if it already has the type. It is the operation
 // node.convert.
 func (ks *nodeTypeKinds) retype(n *valueimpl.Node) *valueimpl.Node {
+	if t, d := valueimpl.Follow(n, 0); d != 0 {
+		// The copy of the target stands at the distance of n.
+		return valueimpl.ShiftHeap(ks.retype(t), d)
+	}
 	k := ks[D(n).Kind.Base]
 	if D(n).Kind == k {
 		return n
@@ -147,6 +160,12 @@ func (ks *nodeTypeKinds) convertOwned(n *valueimpl.Node) bool {
 //
 // BaseNode is for generated parsers; not a stable API.
 func BaseNode(n *valueimpl.Node) *valueimpl.Node {
+	if t, d := valueimpl.Follow(n, 0); d != 0 {
+		if b := BaseNode(t); b != t {
+			return valueimpl.ShiftHeap(b, d)
+		}
+		return n
+	}
 	if !D(n).Kind.IsNodeType() {
 		return n
 	}
@@ -167,7 +186,11 @@ func RawField(n *valueimpl.Node, name string) any {
 	if n == nil {
 		return nil
 	}
-	v, _ := D(n).Fields.Get(name)
+	t, d := valueimpl.Follow(n, 0)
+	v, _ := D(t).Fields.Get(name)
+	if x, ok := v.(*valueimpl.Node); ok && d != 0 {
+		return valueimpl.ShiftHeap(x, d)
+	}
 	return v
 }
 
@@ -1681,6 +1704,27 @@ func (p *Parser) NewNode(v Data) *valueimpl.Node {
 	return p.buildNode(v)
 }
 
+// shift returns the value x placed d further (record 082): x itself for a distance of 0, and
+// otherwise a shift object from the node slab, which charges nothing, as buildNode does.
+func (p *Parser) shift(x *valueimpl.Node, d int32) *valueimpl.Node {
+	if x == nil || d == 0 {
+		return x
+	}
+	return valueimpl.Shift(x, d, p.blankNode)
+}
+
+// AppendElemsOf appends the elements of the value x to dst in order, each at the distance it is
+// reached at: x's own, when x is a shift object, plus the one its list places it at.
+//
+// AppendElemsOf is for generated parsers; not a stable API.
+func (p *Parser) AppendElemsOf(dst []*valueimpl.Node, x *valueimpl.Node) []*valueimpl.Node {
+	t, d := valueimpl.Follow(x, 0)
+	return D(t).AppendElemsAt(dst, d, p.shift)
+}
+
+// blankNode returns a node of the slab for valueimpl.Shift to fill in.
+func (p *Parser) blankNode() *valueimpl.Node { return p.buildNode(Data{}) }
+
 // buildNode is NewNode for a node that the parse builds, which charges nothing: the values that the
 // parse builds are not an item of the cost (spec/runtime/parsing.md#cost).
 func (p *Parser) buildNode(v Data) *valueimpl.Node {
@@ -2989,9 +3033,11 @@ type Shaper struct {
 func (p *Parser) shapeTuple(s Shaper, v *valueimpl.Node, start int) *valueimpl.Node {
 	if s.Elems {
 		if s.Shared && v != nil {
-			d := Data{Kind: valueimpl.SeqKind, Start: D(v).Start, End: D(v).End, Fresh: true}
-			d.InitElemsOf(D(v))
-			return p.buildNode(d)
+			// The copy of a shifted result is made of its target and stands at its distance.
+			t, dist := valueimpl.Follow(v, 0)
+			d := Data{Kind: valueimpl.SeqKind, Start: D(t).Start, End: D(t).End, Fresh: true}
+			d.InitElemsOf(D(t), p.shift)
+			return p.shift(p.buildNode(d), dist)
 		}
 		return v
 	}
@@ -3005,19 +3051,21 @@ func (p *Parser) shapeTuple(s Shaper, v *valueimpl.Node, start int) *valueimpl.N
 
 // one returns the one element of the result v. It is not inlined, as a chunked list takes a call
 // to read; ShapeSingle and ScopeValue, which generated parsers call for every expression of their
-// kind, inline its test of a flat v (oneFlat) and call it only for a chunked list.
-func (s Shaper) one(v *valueimpl.Node) *valueimpl.Node {
+// kind, inline its test of a flat v (oneFlat) and call it only for a chunked list or a shift object.
+func (p *Parser) one(s Shaper, v *valueimpl.Node) *valueimpl.Node {
 	if s.Elems {
-		if v == nil || D(v).Len() == 0 {
+		t, d := valueimpl.Follow(v, 0)
+		if t == nil || D(t).Len() == 0 {
 			return nil
 		}
-		return D(v).Elem(0)
+		x, xd := D(t).Elem(0)
+		return p.shift(x, xd+d)
 	}
 	return v
 }
 
-// oneFlat is one for a v that holds no chunked list: ok is false when v holds one, and one must
-// read it.
+// oneFlat is one for a v that holds no chunked list and is no shift object: ok is false when v is
+// either, and one must read it.
 func (s Shaper) oneFlat(v *valueimpl.Node) (_ *valueimpl.Node, ok bool) {
 	if !s.Elems || v == nil {
 		return v, true
@@ -3027,7 +3075,8 @@ func (s Shaper) oneFlat(v *valueimpl.Node) (_ *valueimpl.Node, ok bool) {
 		return nil, false
 	}
 	if len(elems) == 0 {
-		return nil, true
+		// A shift object holds no elements of its own; one reads those of its target.
+		return nil, D(v).Kind != valueimpl.ShiftKind
 	}
 	return elems[0], true
 }
@@ -3040,7 +3089,7 @@ func (p *Parser) ShapeSingle(s Shaper, v *valueimpl.Node, start int) (*valueimpl
 		if x, ok := s.oneFlat(v); ok {
 			return x, true
 		}
-		return s.one(v), true
+		return p.one(s, v), true
 	case singleTuple:
 		return p.shapeTuple(s, v, start), true
 	}
@@ -3065,7 +3114,7 @@ func (p *Parser) ScopeValue(s Shaper, v *valueimpl.Node, start int) *valueimpl.N
 	if x, ok := s.oneFlat(v); ok {
 		return x
 	}
-	return s.one(v)
+	return p.one(s, v)
 }
 
 // --- Terminals ---
@@ -3484,6 +3533,7 @@ func typeName(v any) string {
 		if v == nil {
 			return "nil"
 		}
+		v = valueimpl.Target(v)
 		if D(v).Kind == valueimpl.BoxKind {
 			return typeName(D(v).Box)
 		}
@@ -3735,7 +3785,7 @@ func (p *Parser) operatorsRuleBuild(r *Rule, a *operatorsRuleAttempt, lhs, rhs *
 	// The range of the application, in positions: from the start of lhs, a node, or of the operator.
 	start, end := p.position(a.start), p.position(p.Pos)
 	if lhs != nil {
-		start = int(D(lhs).Start)
+		start = lhs.Start()
 	}
 	if a.op.Kind == "postfix" {
 		end = p.position(a.end)

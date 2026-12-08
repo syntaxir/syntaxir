@@ -6,6 +6,7 @@ import (
 
 	"syntaxir.dev/sxir/internal/runtime/nodes"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
+	"syntaxir.dev/sxir/internal/testing/valuetest"
 )
 
 func TestOperatorsRuleCST(t *testing.T) {
@@ -39,11 +40,11 @@ func TestOperatorsRulePositions(t *testing.T) {
 	if nodes.D(nodes.Stored(n)).Start != 1 || nodes.D(nodes.Stored(n)).End != 10 {
 		t.Errorf("root [%d,%d)", nodes.D(nodes.Stored(n)).Start, nodes.D(nodes.Stored(n)).End)
 	}
-	mul := nodes.D(nodes.Stored(n)).Elem(2)
+	mul := valuetest.At(nodes.D(nodes.Stored(n)).Elem(2))
 	if nodes.D(mul).Start != 5 || nodes.D(mul).End != 10 {
 		t.Errorf("mul [%d,%d)", nodes.D(mul).Start, nodes.D(mul).End)
 	}
-	if op := nodes.D(nodes.Stored(n)).Elem(1); nodes.D(op).Start != 3 || nodes.D(op).End != 4 {
+	if op := valuetest.At(nodes.D(nodes.Stored(n)).Elem(1)); nodes.D(op).Start != 3 || nodes.D(op).End != 4 {
 		t.Errorf("op [%d,%d)", nodes.D(op).Start, nodes.D(op).End)
 	}
 }

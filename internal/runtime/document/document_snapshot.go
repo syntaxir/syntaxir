@@ -472,15 +472,24 @@ type snapshotEdge struct {
 	name  string
 }
 type snapshotFrame struct {
-	node     *valueimpl.Node
+	node     *valueimpl.Node // a stored node that is not a shift object
+	dist     int32           // the distance at which the graph reaches node
 	id, next int
 	edge     snapshotEdge
 	elems    valueimpl.ElemCursor[valueimpl.Node] // the elements of node not yet visited
 }
 
-// newSnapshotFrame returns the frame of the node n, whose element edges come before its field edges.
-func newSnapshotFrame(n *valueimpl.Node, id int, edge snapshotEdge) snapshotFrame {
-	return snapshotFrame{node: n, id: id, edge: edge, elems: value.D(n).Cursor()}
+// newSnapshotFrame returns the frame of the reference (n, dist), whose element edges come before its
+// field edges.
+func newSnapshotFrame(n *valueimpl.Node, dist int32, id int, edge snapshotEdge) snapshotFrame {
+	return snapshotFrame{node: n, dist: dist, id: id, edge: edge, elems: value.D(n).Cursor()}
+}
+
+// snapshotKey is the identity of a node in a frozen graph: a reference, the stored node and the
+// distance at which the graph reaches it.
+type snapshotKey struct {
+	node *valueimpl.Node
+	dist int32
 }
 
 // unsupportedBox returns the dynamic type of the value of a box node that a snapshot cannot hold, as
@@ -498,22 +507,24 @@ func unsupportedBox(n *valueimpl.Node) reflect.Type {
 
 // freezeSnapshotGraph registers identities before following their edges. The
 // explicit DFS stack gives deterministic child-then-field rejection paths and
-// supports arbitrary depth and caller-created cycles without recursion.
+// supports arbitrary depth and caller-created cycles without recursion. A node is
+// identified by the reference that reaches it: a shift object is followed, and each
+// record holds the positions resolved at the distance of its reference.
 func freezeSnapshotGraph(p *state.Parser, root *valueimpl.Node) (snapshotGraph, *runtime.SnapshotCaptureError) {
 	var g snapshotGraph
 	if root == nil {
 		return g, nil
 	}
-	seen := make(map[*valueimpl.Node]int)
-	register := func(n *valueimpl.Node) (int, bool) {
+	seen := make(map[snapshotKey]int)
+	register := func(n *valueimpl.Node, d int32) (int, bool) {
 		if n == nil {
 			return 0, false
 		}
-		if id, ok := seen[n]; ok {
+		if id, ok := seen[snapshotKey{n, d}]; ok {
 			return id, false
 		}
 		p.Spend()
-		r := snapshotRecord{kind: value.D(n).Kind, start: value.D(n).Start, end: value.D(n).End, text: value.D(n).Text, fresh: value.D(n).Fresh, terminal: value.D(n).Terminal, gen: value.D(n).Mark}
+		r := snapshotRecord{kind: value.D(n).Kind, start: value.D(n).Start + d, end: value.D(n).End + d, text: value.D(n).Text, fresh: value.D(n).Fresh, terminal: value.D(n).Terminal, gen: value.D(n).Mark}
 		// A restored list is flat, with the same elements in the same order as a chunked one.
 		if elems, flat := value.D(n).Flat(); !flat || elems != nil {
 			r.children = make([]int, value.D(n).Len())
@@ -529,22 +540,25 @@ func freezeSnapshotGraph(p *state.Parser, root *valueimpl.Node) (snapshotGraph, 
 		g.nodes = state.GrowSpend(p, g.nodes, 1)
 		g.nodes = append(g.nodes, r)
 		id := len(g.nodes)
-		seen[n] = id
+		seen[snapshotKey{n, d}] = id
 		return id, true
 	}
+	root, rootDist := valueimpl.Follow(root, 0)
 	if t := unsupportedBox(root); t != nil {
 		return snapshotGraph{}, &runtime.SnapshotCaptureError{Path: "root", ValueType: t}
 	}
-	g.root, _ = register(root)
-	stack := []snapshotFrame{newSnapshotFrame(root, g.root, snapshotEdge{})}
+	g.root, _ = register(root, rootDist)
+	stack := []snapshotFrame{newSnapshotFrame(root, rootDist, g.root, snapshotEdge{})}
 	for len(stack) > 0 {
 		p.Spend()
 		f := &stack[len(stack)-1]
 		var child *valueimpl.Node
+		var dist int32
 		var edge snapshotEdge
 		if f.next < value.D(f.node).Len() {
 			edge = snapshotEdge{child: true, index: f.next}
-			child, _ = f.elems.Next()
+			child, dist, _ = f.elems.Next()
+			child, dist = valueimpl.Follow(child, f.dist+dist)
 		} else {
 			i := f.next - value.D(f.node).Len()
 			if i >= len(value.D(f.node).Fields) {
@@ -556,7 +570,7 @@ func freezeSnapshotGraph(p *state.Parser, root *valueimpl.Node) (snapshotGraph, 
 			var val any
 			switch v := field.Value.(type) {
 			case *valueimpl.Node:
-				child = v
+				child, dist = valueimpl.Follow(v, f.dist)
 			case nil, int, string, bool:
 				val = v
 			default:
@@ -567,7 +581,7 @@ func freezeSnapshotGraph(p *state.Parser, root *valueimpl.Node) (snapshotGraph, 
 		if t := unsupportedBox(child); t != nil {
 			return snapshotGraph{}, &runtime.SnapshotCaptureError{Path: snapshotFieldPath(p, stack, edge), ValueType: t}
 		}
-		id, fresh := register(child)
+		id, fresh := register(child, dist)
 		if edge.child {
 			g.nodes[f.id-1].children[edge.index] = id
 		} else if _, ok := value.D(f.node).Fields[edge.index].Value.(*valueimpl.Node); ok {
@@ -576,7 +590,7 @@ func freezeSnapshotGraph(p *state.Parser, root *valueimpl.Node) (snapshotGraph, 
 		f.next++
 		if fresh {
 			stack = state.GrowSpend(p, stack, 1)
-			stack = append(stack, newSnapshotFrame(child, id, edge))
+			stack = append(stack, newSnapshotFrame(child, dist, id, edge))
 		}
 	}
 	return g, nil

@@ -14,6 +14,7 @@ import (
 	"syntaxir.dev/sxir/internal/testing/statetest"
 	"syntaxir.dev/sxir/pkg/runtime/input"
 	"syntaxir.dev/sxir/pkg/runtime/value"
+	"syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 func TestStreamTextSnapshots(t *testing.T) {
@@ -139,7 +140,7 @@ rule row = x:(!"\n" .)+ #atomic "\n"`)
 				if err != nil {
 					t.Fatal(err)
 				}
-				want := nodes.D(nodes.Stored(whole.Field("rows"))).MaterializeElems()
+				want := nodes.D(nodes.Stored(whole.Field("rows"))).MaterializeElems(valueimpl.ShiftHeap)
 				var got []value.Node
 				err = prog.ParseStreamWith("main", strings.NewReader(text), func(n value.Node) error { got = append(got, n); return nil }, opts)
 				if err != nil || len(got) != len(want) {
@@ -170,7 +171,7 @@ rule row = x:(!"\n" .)+ #atomic "\n"`)
 				if err != nil {
 					t.Fatal(err)
 				}
-				want := nodes.D(nodes.Stored(whole.Field("rows"))).MaterializeElems()
+				want := nodes.D(nodes.Stored(whole.Field("rows"))).MaterializeElems(valueimpl.ShiftHeap)
 				var got []value.Node
 				err = prog.ParseStreamWith("main", &statetest.OneByteReader{Source: text}, func(n value.Node) error { got = append(got, n); return nil }, opts)
 				if err != nil || len(got) != len(want) {

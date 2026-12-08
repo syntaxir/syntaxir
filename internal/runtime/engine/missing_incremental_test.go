@@ -233,7 +233,7 @@ func streamInsertionDifference(t *testing.T, prog *Program, in string, o ParseOp
 	}
 	var want []string
 	for _, n := range nodes.D(nodes.Stored(whole.Field("items"))).All() {
-		want = append(want, codegentest.ResultJSON(value.NodeOf(n), nil))
+		want = append(want, codegentest.ResultJSON(value.NodeAt(n.Node, n.Dist), nil))
 	}
 	if got, want := strings.Join(elements, "\n"), strings.Join(want, "\n"); got != want {
 		return fmt.Sprintf("elements\n %s\nbatch elements\n %s", got, want)

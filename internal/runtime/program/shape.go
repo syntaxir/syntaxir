@@ -23,22 +23,25 @@ type Shaper struct {
 	K      int  // the number of valued elements
 }
 
-// One returns the one element of the result v. It is not inlined, as a chunked list takes a call
-// to read; the engine, which calls it for every expression of its kind, inlines OneFlat and
-// calls One only when OneFlat reports a chunked list.
-func (s Shaper) One(v *valueimpl.Node) *valueimpl.Node {
+// One returns the one element of the result v, which shift places at the distance of its entry in a
+// chunked list plus the distance of v. It is not inlined, as a chunked list takes a call to read;
+// the engine, which calls it for every expression of its kind, inlines OneFlat and calls One only
+// when OneFlat reports a chunked list or a shift object.
+func (s Shaper) One(v *valueimpl.Node, shift valueimpl.Shifter[valueimpl.Node]) *valueimpl.Node {
 	if x, ok := s.OneFlat(v); ok {
 		return x
 	}
-	d := nodes.D(v)
+	t, dist := valueimpl.Follow(v, 0)
+	d := nodes.D(t)
 	if d.Len() == 0 {
 		return nil
 	}
-	return d.Elem(0)
+	x, xd := d.Elem(0)
+	return shift(x, xd+dist)
 }
 
-// OneFlat is One for a v that holds no chunked list: ok is false when v holds one, and One must
-// read it.
+// OneFlat is One for a v that holds no chunked list and is no shift object: ok is false when v is
+// either, and One must read it.
 func (s Shaper) OneFlat(v *valueimpl.Node) (_ *valueimpl.Node, ok bool) {
 	if !s.Elems || v == nil {
 		return v, true
@@ -48,7 +51,8 @@ func (s Shaper) OneFlat(v *valueimpl.Node) (_ *valueimpl.Node, ok bool) {
 		return nil, false
 	}
 	if len(elems) == 0 {
-		return nil, true
+		// A shift object holds no elements of its own; One reads those of its target.
+		return nil, nodes.D(v).Kind != valueimpl.ShiftKind
 	}
 	return elems[0], true
 }

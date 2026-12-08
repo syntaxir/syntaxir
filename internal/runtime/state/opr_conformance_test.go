@@ -116,7 +116,7 @@ func newOprMachineControlled(cfg ref.Config, controlled bool) conform.Impl {
 			if tuple {
 				return ShapeTuple(p, l.Shape, v, start)
 			}
-			return l.Shape.One(v)
+			return l.Shape.One(v, p.shift)
 		}
 		if s.Action {
 			l.Act = oprProbe
@@ -318,7 +318,7 @@ func (m *oprMachine) valueOp(name string, args []any) any {
 	case ref.OprValueKidsOp:
 		return int64(d.Len())
 	case ref.OprValueKidOp:
-		return nodeOrNil(d.Elem(int(args[1].(int64))))
+		return nodeOrNil(m.p.shift(d.Elem(int(args[1].(int64)))))
 	case ref.OprValueFieldOp:
 		v, _ := d.Fields.Get(ref.OprFieldNames[args[1].(int64)])
 		if n, ok := v.(*valueimpl.Node); ok {

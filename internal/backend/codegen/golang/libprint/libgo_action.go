@@ -264,7 +264,10 @@ func goValueOp(callee string, a []string, typed bool) (string, bool) {
 	case "str.eq":
 		return fmt.Sprintf("p.strEq(%s, %s)", a[0], a[1]), true
 	case "seq.items":
-		return t + "valItems(" + a[0] + ")", true
+		if typed {
+			return "tvalItems(" + a[0] + ")", true
+		}
+		return "p.valItems(" + a[0] + ")", true
 	case "seq.len":
 		return "len(" + a[0] + ")", true
 	case "val.name", "val.fromInt":
@@ -280,17 +283,17 @@ func goValueOp(callee string, a []string, typed bool) (string, bool) {
 		if typed {
 			return "tnodeHasText(" + a[0] + ")", true
 		}
-		return "D(" + a[0] + ").Terminal", true
+		return a[0] + ".IsTerminal()", true
 	case "node.width":
 		if typed {
 			return "p.tnodeWidth(" + a[0] + ")", true
 		}
-		return fmt.Sprintf("any(int(D(%[1]s).End - D(%[1]s).Start))", a[0]), true
+		return "any(nodeWidth(" + a[0] + "))", true
 	case "node.count":
 		if typed {
 			return "any(len(" + a[0] + ".TKids()))", true
 		}
-		return "any(D(" + a[0] + ").Len())", true
+		return "any(nodeCount(" + a[0] + "))", true
 	case "node.heldText":
 		if typed {
 			return a[0] + ".TText()", true
@@ -301,7 +304,7 @@ func goValueOp(callee string, a []string, typed bool) (string, bool) {
 		if typed {
 			return "p.positionText(" + a[0] + ".TSpan())", true
 		}
-		return fmt.Sprintf("p.rangeText(int(D(%[1]s).Start), int(D(%[1]s).End))", a[0]), true
+		return "p.rangeText(nodeSpan(" + a[0] + "))", true
 	case "str.len":
 		return "any(p.unitLen(" + a[0] + ".(string)))", true
 	case "str.of":
@@ -319,7 +322,7 @@ func goValueOp(callee string, a []string, typed bool) (string, bool) {
 		if typed {
 			return "tnode" + strings.ToUpper(c[5:6]) + c[6:] + "(" + a[0] + ")", true
 		}
-		return "any(int(D(" + a[0] + ")." + strings.ToUpper(c[5:6]) + c[6:] + "))", true
+		return "any(" + a[0] + "." + strings.ToUpper(c[5:6]) + c[6:] + "())", true
 	case "node.value":
 		return "p.nodeValue(" + a[0] + ")", true
 	case "node.isStruct":
@@ -331,14 +334,14 @@ func goValueOp(callee string, a []string, typed bool) (string, bool) {
 		if typed {
 			return fmt.Sprintf("p.valueField(%s, %s)", a[0], a[1]), true
 		}
-		return fmt.Sprintf("p.valueField(D(%s).Fields, %s)", a[0], a[1]), true
+		return fmt.Sprintf("p.nodeField(%s, %s)", a[0], a[1]), true
 	case "node.zero":
 		return fmt.Sprintf("p.memberZero(%s, %s, %s)", a[0], a[1], a[2]), true
 	case "node.span":
 		if typed {
 			return a[0] + ".TSpan()", true
 		}
-		return fmt.Sprintf("int(D(%[1]s).Start), int(D(%[1]s).End)", a[0]), true
+		return "nodeSpan(" + a[0] + ")", true
 	case "node.setSpan":
 		if typed {
 			return fmt.Sprintf("%s.TSetSpan(%s, %s)", a[0], a[1], a[2]), true
@@ -411,7 +414,7 @@ func goValueOp(callee string, a []string, typed bool) (string, bool) {
 		if typed {
 			return a[0] + ".TKids()", true
 		}
-		return "D(" + a[0] + ").MaterializeElems()", true
+		return "p.nodeElems(" + a[0] + ")", true
 	case "seq.step":
 		// A step over the elements of a list that an action expression makes or checks is no event,
 		// as in the engine: the elements it builds are counted by the units operations of the action.
@@ -505,36 +508,36 @@ func engineValueOp(callee string, a []string) (string, bool) {
 	case "val.fail":
 		return fmt.Sprintf("p.actionError(%s, %s, %s, %s, %s)", a[0], a[1], a[2], a[3], a[4]), true
 	case "seq.items":
-		return "valItems(" + a[0] + ")", true
+		return "p.valItems(" + a[0] + ")", true
 	case "seq.at":
 		return fmt.Sprintf("nodes.UnboxNode(%s[%s])", a[0], a[1]), true
 	case "node.isNode":
 		return "nodes.IsNode(" + a[0] + ")", true
 	case "node.start":
-		return "any(int(nodes.D(" + a[0] + ").Start))", true
+		return "any(" + a[0] + ".Start())", true
 	case "node.end":
-		return "any(int(nodes.D(" + a[0] + ").End))", true
+		return "any(" + a[0] + ".End())", true
 	case "node.isStruct":
 		return "p.isStruct(" + a[0] + ")", true
 	case "node.field":
-		return fmt.Sprintf("p.ValueField(nodes.D(%s).Fields, %s)", a[0], a[1]), true
+		return fmt.Sprintf("p.nodeField(%s, %s)", a[0], a[1]), true
 	case "val.box":
 		return fmt.Sprintf("%s.box(%s)", a[0], a[1]), true
 	case "node.hasText":
-		return "nodes.D(" + a[0] + ").Terminal", true
+		return a[0] + ".IsTerminal()", true
 	case "node.heldText":
 		// The text of a node in a stream is an event (Parser.HeldText, Parser.RangeText).
 		return "p.HeldText(" + a[0] + ")", true
 	case "node.rangeText":
-		return fmt.Sprintf("p.RangeText(int(nodes.D(%[1]s).Start), int(nodes.D(%[1]s).End))", a[0]), true
+		return "p.RangeText(nodeSpan(" + a[0] + "))", true
 	case "node.width":
-		return fmt.Sprintf("any(int(nodes.D(%[1]s).End - nodes.D(%[1]s).Start))", a[0]), true
+		return "any(nodeWidth(" + a[0] + "))", true
 	case "node.count":
-		return "any(nodes.D(" + a[0] + ").Len())", true
+		return "any(nodeCount(" + a[0] + "))", true
 	case "str.len":
 		return "any(p.ValueTextLen(" + a[0] + ".(string)))", true
 	case "node.span":
-		return fmt.Sprintf("int(nodes.D(%[1]s).Start), int(nodes.D(%[1]s).End)", a[0]), true
+		return "nodeSpan(" + a[0] + ")", true
 	case "node.setSpan":
 		return fmt.Sprintf("setSpan(%s, %s, %s)", a[0], a[1], a[2]), true
 	case "val.seq":
@@ -560,7 +563,7 @@ func engineValueOp(callee string, a []string) (string, bool) {
 	case "node.isMissing":
 		return a[0] + ".Type() == valueimpl.TypeMissing", true
 	case "node.children":
-		return "nodes.D(" + a[0] + ").MaterializeElems()", true
+		return "p.nodeElems(" + a[0] + ")", true
 	case "node.hasBase":
 		return "nodes.HasBase(" + a[0] + ")", true
 	case "node.convert":

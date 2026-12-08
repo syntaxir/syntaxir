@@ -56,7 +56,7 @@ func TestEngineValueHullTable(t *testing.T) {
 			if controlled {
 				before = p.Control.Used
 			}
-			p.actionHull(c, kind == "tuple", nodes.D(n).MaterializeElems())
+			p.actionHull(c, kind == "tuple", nodes.D(n).MaterializeElems(valueimpl.ShiftHeap))
 			if controlled {
 				if units := p.Control.Used - before; units != 0 {
 					t.Errorf("%s(%v): counted %d units, want 0", kind, elems, units)

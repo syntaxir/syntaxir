@@ -9,6 +9,7 @@ import (
 	checkpkg "syntaxir.dev/sxir/internal/frontend/check"
 	"syntaxir.dev/sxir/internal/runtime/nodes"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
+	"syntaxir.dev/sxir/internal/testing/valuetest"
 	"syntaxir.dev/sxir/pkg/grammar/ast"
 )
 
@@ -233,7 +234,7 @@ rule main Expr = #operators {
 		if n.Type() != "Expr" || nodes.D(nodes.Stored(n)).Len() != 3 {
 			t.Fatalf("%v: result %s of type %s", b, n, n.Type())
 		}
-		if nodes.D(nodes.Stored(n)).Elem(0).Type() == "Expr" {
+		if valuetest.At(nodes.D(nodes.Stored(n)).Elem(0)).Type() == "Expr" {
 			t.Errorf("%v: an operand was converted", b)
 		}
 	}
@@ -241,7 +242,7 @@ rule main Expr = #operators {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if inner := nodes.D(nodes.Stored(n)).Elem(0); inner.Type() == "Expr" {
+	if inner := valuetest.At(nodes.D(nodes.Stored(n)).Elem(0)); inner.Type() == "Expr" {
 		t.Errorf("an intermediate operator node was converted: %s", inner.Type())
 	}
 }

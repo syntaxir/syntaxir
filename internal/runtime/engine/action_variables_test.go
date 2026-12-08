@@ -6,6 +6,7 @@ import (
 	checkpkg "syntaxir.dev/sxir/internal/frontend/check"
 	"syntaxir.dev/sxir/internal/runtime/nodes"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
+	"syntaxir.dev/sxir/internal/testing/valuetest"
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
 )
 
@@ -23,7 +24,7 @@ func TestMemoActionVariables(t *testing.T) {
 						opts := ParseOptions{Backend: backend, Unit: unit}
 						input := c.Inputs[0]
 						n, err := prog.ParseWith("main", input, opts)
-						if err != nil || !n.IsValid() || nodes.D(nodes.Stored(n)).Len() != 1 || nodes.D(nodes.Stored(n)).Elem(0).Field("N") != 4 {
+						if err != nil || !n.IsValid() || nodes.D(nodes.Stored(n)).Len() != 1 || valuetest.Field(valuetest.At(nodes.D(nodes.Stored(n)).Elem(0)), "N") != 4 {
 							t.Errorf("memo disabled=%v, %v/%v: got %v, %v; want N=4", disable, backend, unit, n, err)
 						}
 						doc, err := prog.NewDocumentWith("main", input, opts)
@@ -32,7 +33,7 @@ func TestMemoActionVariables(t *testing.T) {
 						}
 						for i := 0; i < 2; i++ {
 							n, err := doc.Parse()
-							if err != nil || !n.IsValid() || nodes.D(nodes.Stored(n)).Len() != 1 || nodes.D(nodes.Stored(n)).Elem(0).Field("N") != 4 {
+							if err != nil || !n.IsValid() || nodes.D(nodes.Stored(n)).Len() != 1 || valuetest.Field(valuetest.At(nodes.D(nodes.Stored(n)).Elem(0)), "N") != 4 {
 								t.Errorf("Document parse %d, memo disabled=%v, %v/%v: got %v, %v; want N=4", i, disable, backend, unit, n, err)
 							}
 						}
@@ -62,7 +63,7 @@ rule r = "!" => V{N: n}`)
 				t.Fatal(err)
 			}
 			n, err := doc.Parse()
-			if err != nil || !n.IsValid() || nodes.D(nodes.Stored(n)).Elem(1).Field("N") != 2 {
+			if err != nil || !n.IsValid() || valuetest.Field(valuetest.At(nodes.D(nodes.Stored(n)).Elem(1)), "N") != 2 {
 				t.Errorf("%v/%v: got %v, %v; want edited N=2", backend, unit, n, err)
 			}
 		}
