@@ -2215,8 +2215,10 @@ are no sibling indices. $\square$
 So the claims below that follow the successful activations of a source at a
 position one after another, from $\alpha_{i-1}$ to $\alpha_i$, do so at the
 indices that are no sibling indices, and the sibling indices add at most
-$J - 1$ for each of those at the same position, which the counts below add to
-their bounds.
+$J - 1$ for each of those at the same position, a factor $J$ on the total of
+the successful activations (*Order of the bounds*); a count of one class of
+activations that is to include them has to charge them within the class, which
+step 1 of [Open Steps](#open-steps) records.
 
 In a level with the postfix parts `"." Ident` and `"." Name "(" ")"`, for
 `Name = Ident` and `Ident = [a-z]+`, both parts evaluate `Ident` after the dot
