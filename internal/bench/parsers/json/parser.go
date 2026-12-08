@@ -53,13 +53,13 @@ func tinit() {
 		}
 		switch x.TName() {
 		case "Bool":
-			return tv0(s, x)
-		case "Null":
 			return tv1(s, x)
-		case "Number":
+		case "Null":
 			return tv2(s, x)
-		case "String":
+		case "Number":
 			return tv3(s, x)
+		case "String":
+			return tv4(s, x)
 		}
 		return nil
 	}
@@ -86,8 +86,8 @@ func tmk_Array(c *rt.TActCtx, final bool, f0 any) any {
 func tmk_Member(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tMember)
-	v.Key = tv3(a, f0)
-	v.Value = rt.TAs[types.Value](rt.TPubIn(types.SXIRHooks, a, f1))
+	v.Key = tv4(a, f0)
+	v.Value = tv0(a, f1)
 	if final {
 		v.Span = sxirinput.Span{Start: c.Start, End: c.End}
 		return v
@@ -118,7 +118,7 @@ func tl0(a *tslabs, v any) []types.Value {
 	out := rt.AllocSlice(&a.tl0Chunk, len(n.Kids))
 	for i, c := range n.Kids {
 		a.spend()
-		out[i] = rt.TAs[types.Value](rt.TPubIn(types.SXIRHooks, a, c))
+		out[i] = tv0(a, c)
 	}
 	return out
 }
@@ -140,7 +140,28 @@ func tl1(a *tslabs, v any) []*types.Member {
 	return out
 }
 
-func tv0(a *tslabs, v any) *types.Bool {
+func tv0(a *tslabs, v any) types.Value {
+	switch x := v.(type) {
+	case *types.Object:
+		return x
+	case *types.Array:
+		return x
+	case *rt.TMatch:
+		switch x.Nt {
+		case types.SXIRNodeTypes[4]:
+			return tv4(a, v)
+		case types.SXIRNodeTypes[3]:
+			return tv3(a, v)
+		case types.SXIRNodeTypes[1]:
+			return tv1(a, v)
+		case types.SXIRNodeTypes[2]:
+			return tv2(a, v)
+		}
+	}
+	return rt.TAs[types.Value](rt.TPubIn(types.SXIRHooks, a, v))
+}
+
+func tv1(a *tslabs, v any) *types.Bool {
 	a.spend()
 	x, _ := v.(*rt.TMatch)
 	if x == nil || x.Nt != types.SXIRNodeTypes[1] {
@@ -149,7 +170,7 @@ func tv0(a *tslabs, v any) *types.Bool {
 	return rt.TMatchAs[types.Bool](a, x)
 }
 
-func tv1(a *tslabs, v any) *types.Null {
+func tv2(a *tslabs, v any) *types.Null {
 	a.spend()
 	x, _ := v.(*rt.TMatch)
 	if x == nil || x.Nt != types.SXIRNodeTypes[2] {
@@ -158,7 +179,7 @@ func tv1(a *tslabs, v any) *types.Null {
 	return rt.TMatchAs[types.Null](a, x)
 }
 
-func tv2(a *tslabs, v any) *types.Number {
+func tv3(a *tslabs, v any) *types.Number {
 	a.spend()
 	x, _ := v.(*rt.TMatch)
 	if x == nil || x.Nt != types.SXIRNodeTypes[3] {
@@ -167,7 +188,7 @@ func tv2(a *tslabs, v any) *types.Number {
 	return rt.TMatchAs[types.Number](a, x)
 }
 
-func tv3(a *tslabs, v any) *types.String {
+func tv4(a *tslabs, v any) *types.String {
 	a.spend()
 	x, _ := v.(*rt.TMatch)
 	if x == nil || x.Nt != types.SXIRNodeTypes[4] {
@@ -227,7 +248,7 @@ func (a *tslabs) MemoryBytes() uint64 {
 // It builds the values directly, without the nodes Parse returns.
 func ParseValue(input string, opts ...sxirruntime.ParseOption) (types.Value, error) {
 	a := &tslabs{}
-	return rt.TParse(trules[0], input, opts, a, func(v any) types.Value { a.result = true; return rt.TAs[types.Value](rt.TPubIn(types.SXIRHooks, a, v)) })
+	return rt.TParse(trules[0], input, opts, a, func(v any) types.Value { a.result = true; return tv0(a, v) })
 }
 
 // ParseRuleValue parses the whole input with the named start rule and returns its typed value; an empty
@@ -244,7 +265,7 @@ func ParseRuleValue(name, input string, opts ...sxirruntime.ParseOption) (any, e
 	switch name {
 	case "main", "":
 		a := &tslabs{}
-		return rt.TParseResolved(trules[0], input, o, a, func(v any) types.Value { a.result = true; return rt.TAs[types.Value](rt.TPubIn(types.SXIRHooks, a, v)) })
+		return rt.TParseResolved(trules[0], input, o, a, func(v any) types.Value { a.result = true; return tv0(a, v) })
 	default:
 		return nil, sxirGrammar.StartError(name)
 	}

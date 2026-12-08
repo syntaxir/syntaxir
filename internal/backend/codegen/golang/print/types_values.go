@@ -194,8 +194,14 @@ func (t *TypedGen) typedHelpers(b *strings.Builder, done *int) bool {
 			}
 			b.WriteString("\treturn out\n")
 		case types.JoinTy:
-			// A value converts to the unnamed node member of its kind (joinKindCases), and any other
-			// to its public form, which is its member's value if the join has it.
+			// A value of a struct member or a string node of a named member is converted directly
+			// (joinDirectCases). Any other value converts to the unnamed node member of its kind
+			// (joinKindCases), or to its public form, which is its member's value if the join has it.
+			t.joinDirectCases(b, x)
+			if kinds, open := common.JoinNodeMembers(x); len(kinds) == 0 || open {
+				fmt.Fprintf(b, "\treturn TAs[%s](%s)\n", g, t.tpub("v", "a"))
+				break
+			}
 			b.WriteString("\tx := AsTval(v)\n\tif x == nil {\n\t\treturn nil\n\t}\n\tswitch x.TName() {\n")
 			t.joinKindCases(b, x, func(m types.NodeTy) string { return t.dconv(m, "v", "a") })
 			fmt.Fprintf(b, "\t}\n\treturn TAs[%s](%s)\n", g, t.tpub("v", "a"))
@@ -315,4 +321,57 @@ func (t *TypedGen) backHelpers(b *strings.Builder, done *int) bool {
 		b.WriteString("}\n\n")
 	}
 	return wrote
+}
+
+// joinDirectCases writes the conversions of the values of the join u that need no lookup: a struct value of a
+// member is its own public form, and a string node of a named member is converted by the member's helper, as the
+// registered public form of its node type (TPubIn) converts it. Any other value falls through.
+func (t *TypedGen) joinDirectCases(b *strings.Builder, u types.JoinTy) {
+	var structs, nodes []string
+	for _, m := range u.Alts {
+		switch m := m.(type) {
+		case types.NamedTy:
+			if m.Kind == 's' {
+				structs = append(structs, t.goType(m))
+			}
+		case types.NodeTy:
+			if m.Name != "" && m.Value == types.TyString {
+				nodes = append(nodes, fmt.Sprintf("\t\tcase %s:\n\t\t\treturn %s\n", t.G.nodeTypeID(m.Name), t.dconv(m, "v", "a")))
+			}
+		}
+	}
+	if len(structs) == 0 && len(nodes) == 0 {
+		return
+	}
+	b.WriteString("\tswitch x := v.(type) {\n")
+	for _, g := range structs {
+		fmt.Fprintf(b, "\tcase %s:\n\t\treturn x\n", g)
+	}
+	if len(nodes) > 0 {
+		cells := []string{"*TMatch"}
+		if t.spanless() {
+			cells = append(cells, "*TMatchV")
+		}
+		for _, cell := range cells {
+			fmt.Fprintf(b, "\tcase %s:\n\t\tswitch x.Nt {\n%s\t\t}\n", cell, strings.Join(nodes, ""))
+		}
+	}
+	b.WriteString("\t}\n")
+}
+
+// joinDirect reports whether the join u has members that joinDirectCases converts.
+func joinDirect(u types.JoinTy) bool {
+	for _, m := range u.Alts {
+		switch m := m.(type) {
+		case types.NamedTy:
+			if m.Kind == 's' {
+				return true
+			}
+		case types.NodeTy:
+			if m.Name != "" && m.Value == types.TyString {
+				return true
+			}
+		}
+	}
+	return false
 }

@@ -116,8 +116,8 @@ func tmk_ArrayLit(c *rt.TActCtx, final bool, f0 any) any {
 func tmk_Assign(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tAssign)
-	v.Target = rt.TAs[types.Expr](rt.TPubIn(types.SXIRHooks, a, f0))
-	v.Value = rt.TAs[types.Expr](rt.TPubIn(types.SXIRHooks, a, f1))
+	v.Target = tv4(a, f0)
+	v.Value = tv4(a, f1)
 	if final {
 		v.Span = sxirinput.Span{Start: c.Start, End: c.End}
 		return v
@@ -128,9 +128,9 @@ func tmk_Assign(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 func tmk_Binary(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tBinary)
-	v.Left = rt.TAs[types.Expr](rt.TPubIn(types.SXIRHooks, a, f0))
+	v.Left = tv4(a, f0)
 	v.Op = (*types.TNode[string])(rt.TPubMatch(a, f1))
-	v.Right = rt.TAs[types.Expr](rt.TPubIn(types.SXIRHooks, a, f2))
+	v.Right = tv4(a, f2)
 	if final {
 		v.Span = sxirinput.Span{Start: c.Start, End: c.End}
 		return v
@@ -152,7 +152,7 @@ func tmk_Block(c *rt.TActCtx, final bool, f0 any) any {
 func tmk_Call(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tCall)
-	v.Fn = rt.TAs[types.Expr](rt.TPubIn(types.SXIRHooks, a, f0))
+	v.Fn = tv4(a, f0)
 	v.Args = tl0(a, f1)
 	if final {
 		v.Span = sxirinput.Span{Start: c.Start, End: c.End}
@@ -164,9 +164,9 @@ func tmk_Call(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 func tmk_Cond(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tCond)
-	v.Cond = rt.TAs[types.Expr](rt.TPubIn(types.SXIRHooks, a, f0))
-	v.Then = rt.TAs[types.Expr](rt.TPubIn(types.SXIRHooks, a, f1))
-	v.Else = rt.TAs[types.Expr](rt.TPubIn(types.SXIRHooks, a, f2))
+	v.Cond = tv4(a, f0)
+	v.Then = tv4(a, f1)
+	v.Else = tv4(a, f2)
 	if final {
 		v.Span = sxirinput.Span{Start: c.Start, End: c.End}
 		return v
@@ -177,7 +177,7 @@ func tmk_Cond(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any) any {
 func tmk_ExprStmt(c *rt.TActCtx, final bool, f0 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tExprStmt)
-	v.X = rt.TAs[types.Expr](rt.TPubIn(types.SXIRHooks, a, f0))
+	v.X = tv4(a, f0)
 	if final {
 		v.Span = sxirinput.Span{Start: c.Start, End: c.End}
 		return v
@@ -201,9 +201,9 @@ func tmk_Func(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any) any {
 func tmk_If(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tIf)
-	v.Cond = rt.TAs[types.Expr](rt.TPubIn(types.SXIRHooks, a, f0))
+	v.Cond = tv4(a, f0)
 	v.Then = rt.TAs[*types.Block](f1)
-	v.Else = rt.TAs[types.IfOrBlock](rt.TPubIn(types.SXIRHooks, a, f2))
+	v.Else = tv5(a, f2)
 	if final {
 		v.Span = sxirinput.Span{Start: c.Start, End: c.End}
 		return v
@@ -214,8 +214,8 @@ func tmk_If(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any) any {
 func tmk_Index(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tIndex)
-	v.X = rt.TAs[types.Expr](rt.TPubIn(types.SXIRHooks, a, f0))
-	v.Index = rt.TAs[types.Expr](rt.TPubIn(types.SXIRHooks, a, f1))
+	v.X = tv4(a, f0)
+	v.Index = tv4(a, f1)
 	if final {
 		v.Span = sxirinput.Span{Start: c.Start, End: c.End}
 		return v
@@ -227,7 +227,7 @@ func tmk_Let(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tLet)
 	v.Name = tv1(a, f0)
-	v.Value = rt.TAs[types.Expr](rt.TPubIn(types.SXIRHooks, a, f1))
+	v.Value = tv4(a, f1)
 	if final {
 		v.Span = sxirinput.Span{Start: c.Start, End: c.End}
 		return v
@@ -238,7 +238,7 @@ func tmk_Let(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 func tmk_Member(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tMember)
-	v.X = rt.TAs[types.Expr](rt.TPubIn(types.SXIRHooks, a, f0))
+	v.X = tv4(a, f0)
 	v.Name = tv1(a, f1)
 	if final {
 		v.Span = sxirinput.Span{Start: c.Start, End: c.End}
@@ -261,7 +261,7 @@ func tmk_Program(c *rt.TActCtx, final bool, f0 any) any {
 func tmk_Return(c *rt.TActCtx, final bool, f0 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tReturn)
-	v.Value = rt.TAs[types.Expr](rt.TPubIn(types.SXIRHooks, a, f0))
+	v.Value = tv4(a, f0)
 	if final {
 		v.Span = sxirinput.Span{Start: c.Start, End: c.End}
 		return v
@@ -273,7 +273,7 @@ func tmk_Unary(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tUnary)
 	v.Op = (*types.TNode[string])(rt.TPubMatch(a, f0))
-	v.X = rt.TAs[types.Expr](rt.TPubIn(types.SXIRHooks, a, f1))
+	v.X = tv4(a, f1)
 	if final {
 		v.Span = sxirinput.Span{Start: c.Start, End: c.End}
 		return v
@@ -284,7 +284,7 @@ func tmk_Unary(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 func tmk_While(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tWhile)
-	v.Cond = rt.TAs[types.Expr](rt.TPubIn(types.SXIRHooks, a, f0))
+	v.Cond = tv4(a, f0)
 	v.Body = rt.TAs[*types.Block](f1)
 	if final {
 		v.Span = sxirinput.Span{Start: c.Start, End: c.End}
@@ -305,7 +305,7 @@ func tl0(a *tslabs, v any) []types.Expr {
 	out := rt.AllocSlice(&a.tl0Chunk, len(n.Kids))
 	for i, c := range n.Kids {
 		a.spend()
-		out[i] = rt.TAs[types.Expr](rt.TPubIn(types.SXIRHooks, a, c))
+		out[i] = tv4(a, c)
 	}
 	return out
 }
@@ -322,7 +322,7 @@ func tl1(a *tslabs, v any) []types.Stmt {
 	out := rt.AllocSlice(&a.tl1Chunk, len(n.Kids))
 	for i, c := range n.Kids {
 		a.spend()
-		out[i] = rt.TAs[types.Stmt](rt.TPubIn(types.SXIRHooks, a, c))
+		out[i] = tv6(a, c)
 	}
 	return out
 }
@@ -378,6 +378,69 @@ func tv3(a *tslabs, v any) *types.String {
 		return nil
 	}
 	return rt.TMatchAs[types.String](a, x)
+}
+
+func tv4(a *tslabs, v any) types.Expr {
+	switch x := v.(type) {
+	case *types.Binary:
+		return x
+	case *types.Unary:
+		return x
+	case *types.Call:
+		return x
+	case *types.Index:
+		return x
+	case *types.Member:
+		return x
+	case *types.Cond:
+		return x
+	case *types.ArrayLit:
+		return x
+	case *rt.TMatch:
+		switch x.Nt {
+		case types.SXIRNodeTypes[2]:
+			return tv1(a, v)
+		case types.SXIRNodeTypes[3]:
+			return tv2(a, v)
+		case types.SXIRNodeTypes[4]:
+			return tv3(a, v)
+		case types.SXIRNodeTypes[1]:
+			return tv0(a, v)
+		}
+	}
+	return rt.TAs[types.Expr](rt.TPubIn(types.SXIRHooks, a, v))
+}
+
+func tv5(a *tslabs, v any) types.IfOrBlock {
+	switch x := v.(type) {
+	case *types.If:
+		return x
+	case *types.Block:
+		return x
+	}
+	return rt.TAs[types.IfOrBlock](rt.TPubIn(types.SXIRHooks, a, v))
+}
+
+func tv6(a *tslabs, v any) types.Stmt {
+	switch x := v.(type) {
+	case *types.Let:
+		return x
+	case *types.Assign:
+		return x
+	case *types.If:
+		return x
+	case *types.While:
+		return x
+	case *types.Return:
+		return x
+	case *types.Func:
+		return x
+	case *types.ExprStmt:
+		return x
+	case *types.Block:
+		return x
+	}
+	return rt.TAs[types.Stmt](rt.TPubIn(types.SXIRHooks, a, v))
 }
 
 type tslabs struct {

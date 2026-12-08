@@ -1657,7 +1657,7 @@ func (t *TypedGen) dconv(x types.Ty, v, a string) string {
 			}
 			return t.tpub(v, a)
 		}
-		if kinds, open := common.JoinNodeMembers(x); len(kinds) > 0 && !open {
+		if kinds, open := common.JoinNodeMembers(x); (len(kinds) > 0 && !open) || joinDirect(x) {
 			return t.vdconvHelper(x) + "(" + a + ", " + v + ")"
 		}
 		return "TAs[" + t.goType(x) + "](" + t.tpub(v, a) + ")"

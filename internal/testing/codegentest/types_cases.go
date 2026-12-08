@@ -60,6 +60,7 @@ rule n = "(" n ")" / "x"`, Inputs: []string{strings.Repeat("(", limits.DefaultMa
 	cases = append(cases, TypedLeaderValueCases...)
 	cases = append(cases, AbsentValuesCase)
 	cases = append(cases, RuleOptionCases...)
+	cases = append(cases, JoinConversionCases...)
 	cases = append(cases, Case{Name: "typed", Src: TypedGrammar, Inputs: []string{"f(1,x)!?;[3];zz", "f(1,(;g();", "f(a);"}})
 	// The grammars written for direct rules also get mutated inputs, which reach other partial
 	// matches and failures than the written ones.
@@ -83,6 +84,35 @@ rule main S = (
     ("~" $$ => S{I: nil, S: nil, B: nil, T: ("t", nil)}) /
     ("0" $$ => S{I: 0, S: "", B: false, T: ("", 0), U: (0, false)})
 )`, Inputs: []string{"-", "+", "~", "0", "x"}}
+
+// JoinConversionCases convert values to joins of structs and named string nodes, in lists and
+// single fields: a struct member is its own value, a string node is converted by its node type,
+// and the members of an open join that are neither (an unnamed node, an error value) take the
+// join's general conversion.
+var JoinConversionCases = []Case{
+	{Name: "closed join of a struct and named string nodes", Src: `type K = { W Word }
+type Word = node[string]
+type Num = node[string]
+type J ~ K | Word | Num
+type Doc = { Items []J; Last J; Inner K }
+@start
+rule main Doc = xs:(j:item "," => $j)* l:item ";" i:k $$ => Doc{Items: $xs.Value, Last: $l, Inner: $i}
+rule item J = k / word / num
+rule k K = "<" w:word ">" => K{W: $w}
+rule word Word = ([a-z]+) #atomic
+rule num Num = ([0-9]+) #atomic`, Inputs: []string{"a;<b>", "1,<x>,yz;<w>", "<a>,2;<c>", "12;<q>", "a,;<b>", "<1>;<b>", ""}},
+	{Name: "open join with unnamed nodes and errors", Src: `type S = { T string }
+type Word = node[string]
+type J ~ S | Word | node[_] | error
+type Doc = { Items []J; Last J }
+@start
+rule main Doc = xs:item* l:item $$ => Doc{Items: $xs.Value, Last: $l}
+rule item J = (s / w / anon) #recover(skip=[^;]+ ";")
+rule s S = "<" t:[a-z]+ ">" ";" => S{T: text($t)}
+rule w Word = x:word ";" => $x
+rule word Word = ([a-z]+) #atomic
+rule anon = "#" [0-9]+ ";"`, Inputs: []string{"a;", "<b>;c;#1;", "#12;x;", "?!;a;", "a;??;", "<;b;", ""}},
+}
 
 // RuleOptionCases convert options whose elements are written as rules or joins of rules whose
 // values are scalars or tuples, as tuple elements, list elements and parts of tuples: such an option

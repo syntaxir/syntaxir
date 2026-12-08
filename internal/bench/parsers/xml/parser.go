@@ -128,7 +128,7 @@ func tmk_AttDef(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tAttDef)
 	v.Name = tv9(a, f0)
-	v.Type = rt.TAs[types.AttType](rt.TPubIn(types.SXIRHooks, a, f1))
+	v.Type = tv18(a, f1)
 	v.Default = tv8(a, f2)
 	v.Value = tv0(a, f3)
 	if final {
@@ -219,7 +219,7 @@ func tmk_ElementDecl(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tElementDecl)
 	v.Name = tv9(a, f0)
-	v.Content = rt.TAs[types.ContentSpec](rt.TPubIn(types.SXIRHooks, a, f1))
+	v.Content = tv19(a, f1)
 	if final {
 		v.Span = sxirinput.Span{Start: c.Start, End: c.End}
 		return v
@@ -377,7 +377,7 @@ func tl1(a *tslabs, v any) []types.Particle {
 	out := rt.AllocSlice(&a.tl1Chunk, len(n.Kids))
 	for i, c := range n.Kids {
 		a.spend()
-		out[i] = rt.TAs[types.Particle](rt.TPubIn(types.SXIRHooks, a, c))
+		out[i] = tv20(a, c)
 	}
 	return out
 }
@@ -394,7 +394,7 @@ func tl2(a *tslabs, v any) []types.Decl {
 	out := rt.AllocSlice(&a.tl2Chunk, len(n.Kids))
 	for i, c := range n.Kids {
 		a.spend()
-		out[i] = rt.TAs[types.Decl](rt.TPubIn(types.SXIRHooks, a, c))
+		out[i] = tv21(a, c)
 	}
 	return out
 }
@@ -411,7 +411,7 @@ func tl3(a *tslabs, v any) []types.Misc {
 	out := rt.AllocSlice(&a.tl3Chunk, len(n.Kids))
 	for i, c := range n.Kids {
 		a.spend()
-		out[i] = rt.TAs[types.Misc](rt.TPubIn(types.SXIRHooks, a, c))
+		out[i] = tv22(a, c)
 	}
 	return out
 }
@@ -445,7 +445,7 @@ func tl5(a *tslabs, v any) []types.Content {
 	out := rt.AllocSlice(&a.tl5Chunk, len(n.Kids))
 	for i, c := range n.Kids {
 		a.spend()
-		out[i] = rt.TAs[types.Content](rt.TPubIn(types.SXIRHooks, a, c))
+		out[i] = tv23(a, c)
 	}
 	return out
 }
@@ -644,6 +644,109 @@ func tv17(a *tslabs, v any) *types.YesNo {
 		return nil
 	}
 	return rt.TMatchAs[types.YesNo](a, x)
+}
+
+func tv18(a *tslabs, v any) types.AttType {
+	switch x := v.(type) {
+	case *types.Enumeration:
+		return x
+	case *types.NotationType:
+		return x
+	case *rt.TMatch:
+		switch x.Nt {
+		case types.SXIRNodeTypes[9]:
+			return tv8(a, v)
+		}
+	}
+	return rt.TAs[types.AttType](rt.TPubIn(types.SXIRHooks, a, v))
+}
+
+func tv19(a *tslabs, v any) types.ContentSpec {
+	switch x := v.(type) {
+	case *types.Mixed:
+		return x
+	case *types.Choice:
+		return x
+	case *types.Sequence:
+		return x
+	case *rt.TMatch:
+		switch x.Nt {
+		case types.SXIRNodeTypes[9]:
+			return tv8(a, v)
+		}
+	}
+	return rt.TAs[types.ContentSpec](rt.TPubIn(types.SXIRHooks, a, v))
+}
+
+func tv20(a *tslabs, v any) types.Particle {
+	switch x := v.(type) {
+	case *types.NameParticle:
+		return x
+	case *types.Choice:
+		return x
+	case *types.Sequence:
+		return x
+	}
+	return rt.TAs[types.Particle](rt.TPubIn(types.SXIRHooks, a, v))
+}
+
+func tv21(a *tslabs, v any) types.Decl {
+	switch x := v.(type) {
+	case *types.ElementDecl:
+		return x
+	case *types.AttlistDecl:
+		return x
+	case *types.EntityDecl:
+		return x
+	case *types.NotationDecl:
+		return x
+	case *types.PI:
+		return x
+	case *rt.TMatch:
+		switch x.Nt {
+		case types.SXIRNodeTypes[5]:
+			return tv4(a, v)
+		case types.SXIRNodeTypes[13]:
+			return tv12(a, v)
+		}
+	}
+	return rt.TAs[types.Decl](rt.TPubIn(types.SXIRHooks, a, v))
+}
+
+func tv22(a *tslabs, v any) types.Misc {
+	switch x := v.(type) {
+	case *types.PI:
+		return x
+	case *rt.TMatch:
+		switch x.Nt {
+		case types.SXIRNodeTypes[5]:
+			return tv4(a, v)
+		}
+	}
+	return rt.TAs[types.Misc](rt.TPubIn(types.SXIRHooks, a, v))
+}
+
+func tv23(a *tslabs, v any) types.Content {
+	switch x := v.(type) {
+	case *types.Element:
+		return x
+	case *types.PI:
+		return x
+	case *rt.TMatch:
+		switch x.Nt {
+		case types.SXIRNodeTypes[3]:
+			return tv2(a, v)
+		case types.SXIRNodeTypes[7]:
+			return tv6(a, v)
+		case types.SXIRNodeTypes[4]:
+			return tv3(a, v)
+		case types.SXIRNodeTypes[2]:
+			return tv1(a, v)
+		case types.SXIRNodeTypes[5]:
+			return tv4(a, v)
+		}
+	}
+	return rt.TAs[types.Content](rt.TPubIn(types.SXIRHooks, a, v))
 }
 
 type tslabs struct {
