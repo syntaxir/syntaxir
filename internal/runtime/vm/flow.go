@@ -41,7 +41,8 @@ func execFlow(vm *Program, p *state.Parser, xf *xflow) (*value.Node, bool) {
 		default:
 			v, ok = p.Call(vm.rules[rule], int(x.x[1]))
 		}
-		fr.resume(p, v, ok)
+		fr.endCommitCall(p)
+		fr.resume(v, ok)
 	}
 }
 
@@ -67,9 +68,9 @@ type flowRun struct {
 	ok  bool
 	// committed reports that the body runs in a committed frame (state.Parser.TakeCommitCall).
 	committed bool
-	// anchors is the number of anchors of the parse before the committed call that the run is
-	// suspended at anchored its callee's start, which the call releases when it returns; -1 when the
-	// call runs its callee in a frame that is not committed. It is an int32 so that it shares the
+	// anchors is one more than the number of anchors of the parse before the committed call that the
+	// run is suspended at anchored its callee's start, which the call releases when it returns; 0 when
+	// the call runs its callee in a frame that is not committed. It is an int32 so that it shares the
 	// word of ok and committed: the frames of the iterative model are charged by their size, and the
 	// parses without commit points pay nothing for it.
 	anchors int32
@@ -77,10 +78,10 @@ type flowRun struct {
 
 // call returns the call that fr is suspended at. A committed call made in a committed frame whose
 // guard, if any, holds runs its callee in a committed frame: call anchors the callee's start and sets
-// the frame of the next body that starts as committed.
+// the frame of the next body that starts as committed (commitCall). A call that is not committed
+// takes the one test of its committed immediate, so that call inlines.
 func (fr *flowRun) call(p *state.Parser) *xins {
 	in := &fr.xf.code[fr.pc]
-	fr.anchors = -1
 	if in.x[2] != 0 && fr.committed {
 		fr.commitCall(p, in)
 	}
@@ -93,19 +94,15 @@ func (fr *flowRun) commitCall(p *state.Parser, in *xins) {
 	if (in.op == bytecode.FlowCallIf || in.op == bytecode.FlowCallJumpIf) && fr.w[in.r[2]] == 0 {
 		return
 	}
-	fr.anchors = int32(p.Anchor(p.Pos, 0))
+	fr.anchors = int32(p.Anchor(p.Pos, 0)) + 1
 	p.SetCommitCall(true)
 }
 
 // resume stores the result of the call that fr is suspended at and continues after it, or at the
-// target of a CALLJUMP or CALLJUMPIF whose call failed. A committed callee's frame ends with the
-// call: resume releases the anchors that it recorded.
-func (fr *flowRun) resume(p *state.Parser, v *value.Node, ok bool) {
+// target of a CALLJUMP or CALLJUMPIF whose call failed. The driver ends a committed callee's frame
+// first (endCommitCall), so that resume inlines.
+func (fr *flowRun) resume(v *value.Node, ok bool) {
 	in := &fr.xf.code[fr.pc]
-	if fr.anchors >= 0 {
-		p.SetCommitCall(false)
-		p.Unanchor(int(fr.anchors))
-	}
 	fr.n[in.r[0]] = v
 	fr.w[in.r[1]] = b2i(ok)
 	if !ok && (in.op == bytecode.FlowCallJump || in.op == bytecode.FlowCallJumpIf) {
@@ -113,6 +110,17 @@ func (fr *flowRun) resume(p *state.Parser, v *value.Node, ok bool) {
 		return
 	}
 	fr.pc++
+}
+
+// endCommitCall ends the committed frame of the call that fr is suspended at, if the call made one:
+// it releases the anchors that the call recorded. The drivers call it before resume.
+func (fr *flowRun) endCommitCall(p *state.Parser) {
+	if fr.anchors == 0 {
+		return
+	}
+	p.SetCommitCall(false)
+	p.Unanchor(int(fr.anchors) - 1)
+	fr.anchors = 0
 }
 
 // runFlow runs the decoded Flow body of fr on the parser p until it returns, with its result in fr,

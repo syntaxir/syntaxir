@@ -261,7 +261,8 @@ type flowFrame struct {
 func (f *flowFrame) next(mc *ivmMachine, vm *Program, res iresult) (iframe, iresult, bool) {
 	p := mc.p
 	if f.started {
-		f.run.resume(p, res.v, res.ok)
+		f.run.endCommitCall(p)
+		f.run.resume(res.v, res.ok)
 	}
 	f.started = true
 	for vm.runFlow(p, &f.run) {
@@ -270,7 +271,8 @@ func (f *flowFrame) next(mc *ivmMachine, vm *Program, res iresult) (iframe, ires
 			// The left call of a step rule, answered in place where the growth in progress allows
 			// (state.Parser.LeftAnswerDirect).
 			if v, ok, answered := p.LeftAnswerDirect(vm.rules[x.x[0]]); answered {
-				f.run.resume(p, v, ok)
+				f.run.endCommitCall(p)
+				f.run.resume(v, ok)
 				continue
 			}
 		}
