@@ -169,7 +169,8 @@ func tmk_AttDef(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any) any {
 	v.Default = tv8(a, f2)
 	v.Value = tv0(a, f3)
 	if final {
-		v.Span = sxirinput.Span{Start: c.Start, End: c.End}
+		s, e := c.Range()
+		v.Span = sxirinput.Span{Start: s, End: e}
 		return v
 	}
 	return c.MadeOf(v, f0, f1, f2, f3)
@@ -181,7 +182,8 @@ func tmk_AttlistDecl(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	v.Name = tv9(a, f0)
 	v.Defs = tl0(a, f1)
 	if final {
-		v.Span = sxirinput.Span{Start: c.Start, End: c.End}
+		s, e := c.Range()
+		v.Span = sxirinput.Span{Start: s, End: e}
 		return v
 	}
 	return c.MadeOf(v, f0, f1)
@@ -193,7 +195,8 @@ func tmk_Attribute(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	v.Name = tv9(a, f0)
 	v.Value = tv0(a, f1)
 	if final {
-		v.Span = sxirinput.Span{Start: c.Start, End: c.End}
+		s, e := c.Range()
+		v.Span = sxirinput.Span{Start: s, End: e}
 		return v
 	}
 	return c.MadeOf(v, f0, f1)
@@ -205,7 +208,8 @@ func tmk_Choice(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	v.Items = tl1(a, f0)
 	v.Occur = tv11(a, f1)
 	if final {
-		v.Span = sxirinput.Span{Start: c.Start, End: c.End}
+		s, e := c.Range()
+		v.Span = sxirinput.Span{Start: s, End: e}
 		return v
 	}
 	return c.MadeOf(v, f0, f1)
@@ -218,7 +222,8 @@ func tmk_Doctype(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any) any {
 	v.ExternalID = rt.TAs[*types.ExternalID](f1)
 	v.Subset = tl2(a, f2)
 	if final {
-		v.Span = sxirinput.Span{Start: c.Start, End: c.End}
+		s, e := c.Range()
+		v.Span = sxirinput.Span{Start: s, End: e}
 		return v
 	}
 	return c.MadeOf(v, f0, f1, f2)
@@ -233,7 +238,8 @@ func tmk_Document(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any, f4 
 	v.Root = rt.TAs[*types.Element](f3)
 	v.Epilog = tl3(a, f4)
 	if final {
-		v.Span = sxirinput.Span{Start: c.Start, End: c.End}
+		s, e := c.Range()
+		v.Span = sxirinput.Span{Start: s, End: e}
 		return v
 	}
 	return c.MadeOf(v, f0, f1, f2, f3, f4)
@@ -246,7 +252,8 @@ func tmk_Element(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any) any {
 	v.Attrs = tl4(a, f1)
 	v.Content = tl5(a, f2)
 	if final {
-		v.Span = sxirinput.Span{Start: c.Start, End: c.End}
+		s, e := c.Range()
+		v.Span = sxirinput.Span{Start: s, End: e}
 		return v
 	}
 	return c.MadeOf(v, f0, f1, f2)
@@ -258,7 +265,8 @@ func tmk_ElementDecl(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	v.Name = tv9(a, f0)
 	v.Content = tv19(a, f1)
 	if final {
-		v.Span = sxirinput.Span{Start: c.Start, End: c.End}
+		s, e := c.Range()
+		v.Span = sxirinput.Span{Start: s, End: e}
 		return v
 	}
 	return c.MadeOf(v, f0, f1)
@@ -273,7 +281,8 @@ func tmk_EntityDecl(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any, f
 	v.ExternalID = rt.TAs[*types.ExternalID](f3)
 	v.NData = tv9(a, f4)
 	if final {
-		v.Span = sxirinput.Span{Start: c.Start, End: c.End}
+		s, e := c.Range()
+		v.Span = sxirinput.Span{Start: s, End: e}
 		return v
 	}
 	return c.MadeOf(v, f0, f1, f2, f3, f4)
@@ -284,7 +293,8 @@ func tmk_Enumeration(c *rt.TActCtx, final bool, f0 any) any {
 	v := rt.Alloc(&a.tEnumeration)
 	v.Values = tl6(a, f0)
 	if final {
-		v.Span = sxirinput.Span{Start: c.Start, End: c.End}
+		s, e := c.Range()
+		v.Span = sxirinput.Span{Start: s, End: e}
 		return v
 	}
 	return c.MadeOf(v, f0)
@@ -296,7 +306,8 @@ func tmk_ExternalID(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	v.Public = tv14(a, f0)
 	v.System = tv15(a, f1)
 	if final {
-		v.Span = sxirinput.Span{Start: c.Start, End: c.End}
+		s, e := c.Range()
+		v.Span = sxirinput.Span{Start: s, End: e}
 		return v
 	}
 	return c.MadeOf(v, f0, f1)
@@ -307,7 +318,8 @@ func tmk_Mixed(c *rt.TActCtx, final bool, f0 any) any {
 	v := rt.Alloc(&a.tMixed)
 	v.Names = tl7(a, f0)
 	if final {
-		v.Span = sxirinput.Span{Start: c.Start, End: c.End}
+		s, e := c.Range()
+		v.Span = sxirinput.Span{Start: s, End: e}
 		return v
 	}
 	return c.MadeOf(v, f0)
@@ -319,7 +331,8 @@ func tmk_NameParticle(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	v.Name = tv9(a, f0)
 	v.Occur = tv11(a, f1)
 	if final {
-		v.Span = sxirinput.Span{Start: c.Start, End: c.End}
+		s, e := c.Range()
+		v.Span = sxirinput.Span{Start: s, End: e}
 		return v
 	}
 	return c.MadeOf(v, f0, f1)
@@ -331,7 +344,8 @@ func tmk_NotationDecl(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	v.Name = tv9(a, f0)
 	v.ExternalID = rt.TAs[*types.ExternalID](f1)
 	if final {
-		v.Span = sxirinput.Span{Start: c.Start, End: c.End}
+		s, e := c.Range()
+		v.Span = sxirinput.Span{Start: s, End: e}
 		return v
 	}
 	return c.MadeOf(v, f0, f1)
@@ -342,7 +356,8 @@ func tmk_NotationType(c *rt.TActCtx, final bool, f0 any) any {
 	v := rt.Alloc(&a.tNotationType)
 	v.Names = tl7(a, f0)
 	if final {
-		v.Span = sxirinput.Span{Start: c.Start, End: c.End}
+		s, e := c.Range()
+		v.Span = sxirinput.Span{Start: s, End: e}
 		return v
 	}
 	return c.MadeOf(v, f0)
@@ -354,7 +369,8 @@ func tmk_PI(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	v.Target = tv9(a, f0)
 	v.Data = tv13(a, f1)
 	if final {
-		v.Span = sxirinput.Span{Start: c.Start, End: c.End}
+		s, e := c.Range()
+		v.Span = sxirinput.Span{Start: s, End: e}
 		return v
 	}
 	return c.MadeOf(v, f0, f1)
@@ -366,7 +382,8 @@ func tmk_Sequence(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	v.Items = tl1(a, f0)
 	v.Occur = tv11(a, f1)
 	if final {
-		v.Span = sxirinput.Span{Start: c.Start, End: c.End}
+		s, e := c.Range()
+		v.Span = sxirinput.Span{Start: s, End: e}
 		return v
 	}
 	return c.MadeOf(v, f0, f1)
@@ -379,7 +396,8 @@ func tmk_XMLDecl(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any) any {
 	v.Encoding = tv5(a, f1)
 	v.Standalone = tv17(a, f2)
 	if final {
-		v.Span = sxirinput.Span{Start: c.Start, End: c.End}
+		s, e := c.Range()
+		v.Span = sxirinput.Span{Start: s, End: e}
 		return v
 	}
 	return c.MadeOf(v, f0, f1, f2)
@@ -391,7 +409,8 @@ func tmk_Choice_e1(c *rt.TActCtx, f0 []any, f1 any) any {
 	a.spend()
 	v.Items = tl1e(a, f0)
 	v.Occur = tv11(a, f1)
-	v.Span = sxirinput.Span{Start: c.Start, End: c.End}
+	s, e := c.Range()
+	v.Span = sxirinput.Span{Start: s, End: e}
 	return v
 }
 
@@ -402,7 +421,8 @@ func tmk_Doctype_e4(c *rt.TActCtx, f0 any, f1 any, f2 []any) any {
 	v.ExternalID = rt.TAs[*types.ExternalID](f1)
 	a.spend()
 	v.Subset = tl2e(a, f2)
-	v.Span = sxirinput.Span{Start: c.Start, End: c.End}
+	s, e := c.Range()
+	v.Span = sxirinput.Span{Start: s, End: e}
 	return v
 }
 
@@ -415,7 +435,8 @@ func tmk_Document_e2(c *rt.TActCtx, f0 any, f1 []any, f2 any, f3 any, f4 any) an
 	v.Doctype = rt.TAs[*types.Doctype](f2)
 	v.Root = rt.TAs[*types.Element](f3)
 	v.Epilog = tl3(a, f4)
-	v.Span = sxirinput.Span{Start: c.Start, End: c.End}
+	s, e := c.Range()
+	v.Span = sxirinput.Span{Start: s, End: e}
 	return v
 }
 
@@ -426,7 +447,8 @@ func tmk_Element_e4(c *rt.TActCtx, f0 any, f1 any, f2 []any) any {
 	v.Attrs = tl4(a, f1)
 	a.spend()
 	v.Content = tl5e(a, f2)
-	v.Span = sxirinput.Span{Start: c.Start, End: c.End}
+	s, e := c.Range()
+	v.Span = sxirinput.Span{Start: s, End: e}
 	return v
 }
 
@@ -435,7 +457,8 @@ func tmk_Enumeration_e1(c *rt.TActCtx, f0 []any) any {
 	v := rt.Alloc(&a.tEnumeration)
 	a.spend()
 	v.Values = tl6e(a, f0)
-	v.Span = sxirinput.Span{Start: c.Start, End: c.End}
+	s, e := c.Range()
+	v.Span = sxirinput.Span{Start: s, End: e}
 	return v
 }
 
@@ -444,7 +467,8 @@ func tmk_Mixed_e1(c *rt.TActCtx, f0 []any) any {
 	v := rt.Alloc(&a.tMixed)
 	a.spend()
 	v.Names = tl7e(a, f0)
-	v.Span = sxirinput.Span{Start: c.Start, End: c.End}
+	s, e := c.Range()
+	v.Span = sxirinput.Span{Start: s, End: e}
 	return v
 }
 
@@ -453,7 +477,8 @@ func tmk_NotationType_e1(c *rt.TActCtx, f0 []any) any {
 	v := rt.Alloc(&a.tNotationType)
 	a.spend()
 	v.Names = tl7e(a, f0)
-	v.Span = sxirinput.Span{Start: c.Start, End: c.End}
+	s, e := c.Range()
+	v.Span = sxirinput.Span{Start: s, End: e}
 	return v
 }
 
@@ -463,7 +488,8 @@ func tmk_Sequence_e1(c *rt.TActCtx, f0 []any, f1 any) any {
 	a.spend()
 	v.Items = tl1e(a, f0)
 	v.Occur = tv11(a, f1)
-	v.Span = sxirinput.Span{Start: c.Start, End: c.End}
+	s, e := c.Range()
+	v.Span = sxirinput.Span{Start: s, End: e}
 	return v
 }
 

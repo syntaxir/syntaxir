@@ -4,9 +4,9 @@ package codegentest
 // list and a map, by a fused concat, by filter and by concat of a rule's list, in the order declared and in
 // another, with fields whose ranges an action reads and fields whose ranges nobody reads, beside a struct
 // literal that is not its rule's result and a projected map, which keep their list values, and an empty list whose
-// range an action reads, made after arguments that evaluate under other build ranges. The typed Go
-// parser converts the elements of a list that only a final struct reads, and keeps the rest
-// (go-list-fields); its values and units are those of the engine either way.
+// range an action reads, made after arguments that evaluate under other build ranges, and a struct made from elements
+// after multibyte text. The typed Go parser converts the elements of a list that only a final struct reads, and
+// keeps the rest (go-list-fields); its values and units are those of the engine either way.
 var ListFieldsCases = []Case{
 	{Name: "typed list fields", Src: `type Word = node[string]
 type Doc = { Items []Word; Tags []Word }
@@ -44,4 +44,13 @@ type Out = { W Wrap; D Doc }
 rule main Out = d:doc $$ => Out{W: Wrap{Items: $d.Items}, D: $d}
 rule doc Doc = "[" xs:(x:word -","?)* "]" ns:(-"#" n:word)* ms:(-"@" m:word)* => Doc{Items: concat(map($xs, (e) => e.$x)), Ns: map($ns, (k) => k.$n), I: In{Vs: concat(map($ms, (k) => k.$m))}, Ms: map(filter($ms, (k) => text(k.$m) != "z"), (k) => k.$m)}
 rule word W = ([a-z]+) #atomic`, Inputs: []string{"[]", "[]#a#bc", "[]@a@z", "[]#a@b", "[a]#b", "[a,b]@c", "[ab]", "[]#", "[", ""}},
+	// After multibyte text a range in code points is not one in bytes: the struct made from the elements takes the
+	// range of its rule in the unit of the parse.
+	{Name: "typed list fields after multibyte text", Src: `type W = node[string]
+type Doc = { Items []W }
+type Out = { Lead W; D Doc }
+@start
+rule main Out = l:word d:doc $$ => Out{Lead: $l, D: $d}
+rule doc Doc = "[" xs:(x:word -","?)* "]" => Doc{Items: concat(map($xs, (e) => e.$x))}
+rule word W = ([a-zé😁]+) #atomic`, Inputs: []string{"é[a,😁]", "😁😁[]", "a[é]", "é[", ""}},
 }

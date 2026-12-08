@@ -20,7 +20,7 @@ import (
 var directRouteMutants = []struct{ name, from, to string }{
 	{"a list converter reverses its elements", "for i, c := range n.Kids {\n\t\ta.spend()\n\t\tout[i] = ", "for i, c := range n.Kids {\n\t\ta.spend()\n\t\tout[len(out)-1-i] = "},
 	{"a tuple converter reads its first element as its second", "TKid(x.Kids, 1)", "TKid(x.Kids, 0)"},
-	{"a struct starts one position late", "{Start: c.Start, End: c.End}\n\t\treturn v", "{Start: c.Start + 1, End: c.End}\n\t\treturn v"},
+	{"a struct starts one position late", "{Start: s, End: e}\n\t\treturn v", "{Start: s + 1, End: e}\n\t\treturn v"},
 }
 
 // TestGeneratedTypesDetectBrokenDirectRoute is the negative control of the comparison of the direct

@@ -107,7 +107,8 @@ func tmk_Binary(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any) any {
 	v.Op = (*types.TNode[string])(rt.TPubMatch(a, f1))
 	v.Right = tv0(a, f2)
 	if final {
-		v.Span = sxirinput.Span{Start: c.Start, End: c.End}
+		s, e := c.Range()
+		v.Span = sxirinput.Span{Start: s, End: e}
 		return v
 	}
 	return c.MadeOf(v, f0, f1, f2)
@@ -119,7 +120,8 @@ func tmk_Unary(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	v.Op = (*types.TNode[string])(rt.TPubMatch(a, f0))
 	v.X = tv0(a, f1)
 	if final {
-		v.Span = sxirinput.Span{Start: c.Start, End: c.End}
+		s, e := c.Range()
+		v.Span = sxirinput.Span{Start: s, End: e}
 		return v
 	}
 	return c.MadeOf(v, f0, f1)

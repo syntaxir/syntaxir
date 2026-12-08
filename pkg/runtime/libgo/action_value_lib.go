@@ -53,7 +53,7 @@ func (c *ActCtx) span() (int, int) {
 	if c.built {
 		return c.bs, c.be
 	}
-	return c.start, c.end
+	return c.rng()
 }
 
 // setSpan is the operation act.setSpan.
@@ -70,7 +70,7 @@ func (c *TActCtx) span() (int, int) {
 	if c.built {
 		return c.bs, c.be
 	}
-	return c.Start, c.End
+	return c.Range()
 }
 
 // setSpan is the operation act.setSpan in the typed library.

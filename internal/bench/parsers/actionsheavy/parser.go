@@ -96,7 +96,8 @@ func tmk_Doc(c *rt.TActCtx, final bool, f0 any) any {
 	v := rt.Alloc(&a.tDoc)
 	v.Lines = tl0(a, f0)
 	if final {
-		v.Span = sxirinput.Span{Start: c.Start, End: c.End}
+		s, e := c.Range()
+		v.Span = sxirinput.Span{Start: s, End: e}
 		return v
 	}
 	return c.MadeOf(v, f0)
@@ -111,7 +112,8 @@ func tmk_Line(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any, f4 any)
 	v.Longest = astString(f3)
 	v.Wide = astBool(f4)
 	if final {
-		v.Span = sxirinput.Span{Start: c.Start, End: c.End}
+		s, e := c.Range()
+		v.Span = sxirinput.Span{Start: s, End: e}
 		return v
 	}
 	return c.MadeOf(v, f0, f1, f2, f3, f4)

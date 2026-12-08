@@ -40,9 +40,11 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // Version 51 read the input in place: generated code reads the UTF-8 bytes of the input from
 // Parser.Src, the parser's position, marks and memo keys are byte offsets into it in both position
 // units, and generated code advances over a literal by its length in bytes and charges its width in
-// the position unit; the library converts offsets to positions where a parse reports them. Parser
-// lost the decoded input and its offsets that generated code of earlier versions read, and TParser
-// gained NewTMissing and NewTError, which take offsets.
+// the position unit; the library converts offsets to positions where a parse reports them, and the
+// context of an action keeps the range of its rule in offsets, which generated code converts through
+// TActCtx.Range where it reads the range. Parser lost the decoded input and its offsets that
+// generated code of earlier versions read, and TParser gained NewTMissing and NewTError, which take
+// offsets.
 // Version 50 makes the
 // match cells (TMatch, TMatchV) scratch of the parser, which the result never holds: TMatch keeps its
 // range as 32-bit positions read through TSpan and set through TSetSpan, and embeds no TNode; the

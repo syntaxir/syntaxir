@@ -91,7 +91,8 @@ func tmk_Item(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	v.Text = (*types.TNode[string])(rt.TPubMatch(a, f0))
 	v.Children = tl0(a, f1)
 	if final {
-		v.Span = sxirinput.Span{Start: c.Start, End: c.End}
+		s, e := c.Range()
+		v.Span = sxirinput.Span{Start: s, End: e}
 		return v
 	}
 	return c.MadeOf(v, f0, f1)
@@ -103,7 +104,8 @@ func tmk_Item_e2(c *rt.TActCtx, f0 any, f1 []any) any {
 	v.Text = (*types.TNode[string])(rt.TPubMatch(a, f0))
 	a.spend()
 	v.Children = tl0e(a, f1)
-	v.Span = sxirinput.Span{Start: c.Start, End: c.End}
+	s, e := c.Range()
+	v.Span = sxirinput.Span{Start: s, End: e}
 	return v
 }
 

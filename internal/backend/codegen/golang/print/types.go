@@ -1775,7 +1775,7 @@ func (t *TypedGen) typedLib(b *strings.Builder) {
 		if t.spanless() {
 			cons.WriteString("\tif final {\n\t\treturn v\n\t}\n\treturn c.MadeOf(v")
 		} else {
-			fmt.Fprintf(&cons, "\tif final {\n\t\tv.%[1]s = %[1]s{Start: c.Start, End: c.End}\n\t\treturn v\n\t}\n\treturn c.MadeOf(v", span)
+			fmt.Fprintf(&cons, "\tif final {\n\t\ts, e := c.Range()\n\t\tv.%[1]s = %[1]s{Start: s, End: e}\n\t\treturn v\n\t}\n\treturn c.MadeOf(v", span)
 		}
 		for i := range fields {
 			fmt.Fprintf(&cons, ", f%d", i)

@@ -2286,9 +2286,11 @@ func (p *TParser) RecoverAttr(m, skip tmatcher, build bool) (any, bool) {
 type TActCtx struct {
 	P *TParser
 	F *TCaptureFrame
-	// Start and End are the range of the rule: in offsets as UseCtx takes the context, in positions
-	// as the action reads them.
+	// Start and End are the range of the rule: in offsets as UseCtx takes the context, until Range
+	// converts them to positions on the first read, and in positions once conv is set. Generated code
+	// reads them through Range.
 	Start, End   int
+	conv         bool
 	Cbase        int
 	Lhs, Rhs, Op any
 	Value        any // the folded value of an Operators Rule, in its whole-rule action
@@ -2297,17 +2299,30 @@ type TActCtx struct {
 	bs, be int
 }
 
-// UseCtx places the evaluation context c, whose range is in offsets, in the parser's single context
-// with its range in positions, as actions read it, and returns it.
+// UseCtx places the evaluation context c, whose range is in offsets, in the parser's single context,
+// and returns it. The range is converted to positions only when the evaluation reads it (Range), so
+// an action that reads no range converts nothing.
 func (p *TParser) UseCtx(c TActCtx) *TActCtx {
-	c.Start, c.End = p.position(c.Start), p.position(c.End)
-	return p.useCtxAt(c)
+	p.ac = c
+	return &p.ac
 }
 
 // useCtxAt is UseCtx for a context whose range is in positions.
 func (p *TParser) useCtxAt(c TActCtx) *TActCtx {
+	c.conv = true
 	p.ac = c
 	return &p.ac
+}
+
+// Range returns the range of the rule of c in positions, converting it from offsets on the first
+// read.
+//
+// Range is for generated parsers; not a stable API.
+func (c *TActCtx) Range() (start, end int) {
+	if !c.conv {
+		c.Start, c.End, c.conv = c.P.position(c.Start), c.P.position(c.End), true
+	}
+	return c.Start, c.End
 }
 
 // Result evaluates an action, whose result is a value of the grammar's value model and never a function
@@ -2334,7 +2349,7 @@ func (c *TActCtx) Finish(v any) any {
 	if t != nil {
 		for _, x := range c.P.Created[c.Cbase:] {
 			if x == t {
-				t.TSetSpan(c.Start, c.End)
+				t.TSetSpan(c.Range())
 				break
 			}
 		}

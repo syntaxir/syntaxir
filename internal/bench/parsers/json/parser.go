@@ -114,7 +114,8 @@ func tmk_Array(c *rt.TActCtx, final bool, f0 any) any {
 	v := rt.Alloc(&a.tArray)
 	v.Elements = tl0(a, f0)
 	if final {
-		v.Span = sxirinput.Span{Start: c.Start, End: c.End}
+		s, e := c.Range()
+		v.Span = sxirinput.Span{Start: s, End: e}
 		return v
 	}
 	return c.MadeOf(v, f0)
@@ -126,7 +127,8 @@ func tmk_Member(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	v.Key = tv4(a, f0)
 	v.Value = tv0(a, f1)
 	if final {
-		v.Span = sxirinput.Span{Start: c.Start, End: c.End}
+		s, e := c.Range()
+		v.Span = sxirinput.Span{Start: s, End: e}
 		return v
 	}
 	return c.MadeOf(v, f0, f1)
@@ -137,7 +139,8 @@ func tmk_Object(c *rt.TActCtx, final bool, f0 any) any {
 	v := rt.Alloc(&a.tObject)
 	v.Members = tl1(a, f0)
 	if final {
-		v.Span = sxirinput.Span{Start: c.Start, End: c.End}
+		s, e := c.Range()
+		v.Span = sxirinput.Span{Start: s, End: e}
 		return v
 	}
 	return c.MadeOf(v, f0)
@@ -148,7 +151,8 @@ func tmk_Array_e1(c *rt.TActCtx, f0 []any) any {
 	v := rt.Alloc(&a.tArray)
 	a.spend()
 	v.Elements = tl0e(a, f0)
-	v.Span = sxirinput.Span{Start: c.Start, End: c.End}
+	s, e := c.Range()
+	v.Span = sxirinput.Span{Start: s, End: e}
 	return v
 }
 
@@ -157,7 +161,8 @@ func tmk_Object_e1(c *rt.TActCtx, f0 []any) any {
 	v := rt.Alloc(&a.tObject)
 	a.spend()
 	v.Members = tl1e(a, f0)
-	v.Span = sxirinput.Span{Start: c.Start, End: c.End}
+	s, e := c.Range()
+	v.Span = sxirinput.Span{Start: s, End: e}
 	return v
 }
 

@@ -3301,8 +3301,10 @@ type evalError struct{ msg string }
 type ActCtx struct {
 	P *Parser
 	f *CaptureFrame
-	// start and end are the range of the rule, in positions.
+	// start and end are the range of the rule: in offsets as useCtx takes the context, until rng
+	// converts them to positions on the first read, and in positions once conv is set.
 	start, end   int
+	conv         bool
 	cbase        int // start of p.Created made by this evaluation
 	Lhs, Rhs, Op any
 	Value        any // the folded value of an Operators Rule, in its whole-rule action
@@ -3311,20 +3313,31 @@ type ActCtx struct {
 	bs, be int
 }
 
-// useCtx places the evaluation context c, whose range is in offsets, in the parser's single context
-// with its range in positions, as actions read it, and returns it. Evaluations never nest, and no
-// reference to the context survives one (function values cannot be stored in fields or variables), so
-// one context per parser can be reused.
+// useCtx places the evaluation context c, whose range is in offsets, in the parser's single context,
+// and returns it. The range is converted to positions only when the evaluation reads it (rng), so an
+// action that reads no range converts nothing. Evaluations never nest, and no reference to the context
+// survives one (function values cannot be stored in fields or variables), so one context per parser
+// can be reused.
 func (p *Parser) useCtx(c ActCtx) *ActCtx {
-	c.start, c.end = p.position(c.start), p.position(c.end)
-	return p.useCtxAt(c)
+	p.liveFrame(c.f)
+	p.ac = c
+	return &p.ac
 }
 
 // useCtxAt is useCtx for a context whose range is in positions.
 func (p *Parser) useCtxAt(c ActCtx) *ActCtx {
 	p.liveFrame(c.f)
+	c.conv = true
 	p.ac = c
 	return &p.ac
+}
+
+// rng returns the range of the rule of c in positions, converting it from offsets on the first read.
+func (c *ActCtx) rng() (int, int) {
+	if !c.conv {
+		c.start, c.end, c.conv = c.P.position(c.start), c.P.position(c.end), true
+	}
+	return c.start, c.end
 }
 
 func (c *ActCtx) result(action func(*ActCtx) (any, any), where string) (n *sxirvalue.Node) {
@@ -3339,11 +3352,13 @@ func (c *ActCtx) result(action func(*ActCtx) (any, any), where string) (n *sxirv
 	n, ok := v.(*sxirvalue.Node)
 	if !ok {
 		// A value other than a node travels boxed, with the range of the action's input.
-		return c.P.NewNode(Data{Kind: valueimpl.BoxKind, Box: v, Start: int32(c.start), End: int32(c.end)})
+		s, e := c.rng()
+		return c.P.NewNode(Data{Kind: valueimpl.BoxKind, Box: v, Start: int32(s), End: int32(e)})
 	}
 	for _, x := range c.P.created[c.cbase:] {
 		if x == n {
-			D(n).Start, D(n).End = int32(c.start), int32(c.end)
+			s, e := c.rng()
+			D(n).Start, D(n).End = int32(s), int32(e)
 			break
 		}
 	}

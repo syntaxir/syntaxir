@@ -18,14 +18,16 @@ type FieldType struct {
 //
 // ActionCastFailed is for generated parsers; not a stable API.
 func (c *ActCtx) ActionCastFailed(v any, t *FieldType, line, col int) any {
-	return c.P.castFailure(typeName(v), t.Text, c.start, line, col)
+	start, _ := c.rng()
+	return c.P.castFailure(typeName(v), t.Text, start, line, col)
 }
 
 // ActionCastFailed is ActCtx.ActionCastFailed for the values of the typed library.
 //
 // ActionCastFailed is for generated parsers; not a stable API.
 func (c *TActCtx) ActionCastFailed(v any, t *FieldType, line, col int) any {
-	return c.P.Parser.castFailure(ttypeName(v), t.Text, c.Start, line, col)
+	start, _ := c.Range()
+	return c.P.Parser.castFailure(ttypeName(v), t.Text, start, line, col)
 }
 
 // castFailure returns the evaluation error of a failed cast of a value of type from to type to, at

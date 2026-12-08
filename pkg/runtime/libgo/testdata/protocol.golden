@@ -297,6 +297,7 @@ method (*TActCtx) Finish(any) any
 method (*TActCtx) MadeOf(TVal, ...any) any
 method (*TActCtx) NewList([]any) any
 method (*TActCtx) NewListLogical([]any) any
+method (*TActCtx) Range() (int, int)
 method (*TActCtx) Result(func(*TActCtx) (any, any), string) any
 method (*TActCtx) Var(int) any
 method (*TError) TField(string) (any, bool)
