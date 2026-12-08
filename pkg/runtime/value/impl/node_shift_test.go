@@ -69,7 +69,8 @@ func TestElementPathByReference(t *testing.T) {
 
 // TestShiftField checks that a field read at a distance gives its node under that distance, and
 // each node of a slice of nodes or of a []any, nested ones included, in a new slice that shares and
-// cycles as the stored one does, and that other values and a read at distance 0 keep the value.
+// cycles as the stored one does, a slice of nodes held twice included, that an empty or nil slice
+// never takes the result of another, and that other values and a read at distance 0 keep the value.
 func TestShiftField(t *testing.T) {
 	leaf := &Node{d: Data[Node]{Kind: MatchKind, Start: 2, End: 3}}
 	if ShiftField(leaf, 0, ShiftHeap) != leaf || ShiftField(7, 5, ShiftHeap) != 7 || ShiftField((*Node)(nil), 5, ShiftHeap).(*Node) != nil {
@@ -93,5 +94,33 @@ func TestShiftField(t *testing.T) {
 	}
 	if inner[0] != leaf {
 		t.Fatal("the stored []any changed")
+	}
+	twice := ShiftField([]any{nodesField, nodesField}, 5, ShiftHeap).([]any)
+	c, e := twice[0].([]*Node), twice[1].([]*Node)
+	if &c[0] != &e[0] || c[0].Start() != 7 {
+		t.Fatal("a slice of nodes held twice is not read once at the distance")
+	}
+	// Empty slices: one without storage has no first element to key it, and one with storage
+	// shares its first element's address with a longer slice of the same array, which its length
+	// tells apart; neither takes the result of another slice.
+	backing := make([]*Node, 1, 2)
+	backing[0] = leaf
+	anyBacking := make([]any, 1, 2)
+	anyBacking[0] = leaf
+	mixed := ShiftField([]any{[]*Node{}, []any{}, backing[:0], backing[:1], anyBacking[:0], anyBacking[:1], []*Node(nil)}, 5, ShiftHeap).([]any)
+	if n := mixed[0].([]*Node); n == nil || len(n) != 0 {
+		t.Fatal("an empty slice of nodes does not read as an empty slice")
+	}
+	if n := mixed[1].([]any); n == nil || len(n) != 0 {
+		t.Fatal("an empty []any does not read as an empty slice")
+	}
+	if n, m := mixed[2].([]*Node), mixed[3].([]*Node); len(n) != 0 || len(m) != 1 || m[0].Start() != 7 {
+		t.Fatal("an empty slice of nodes takes the result of a longer slice of its array, or the other way")
+	}
+	if n, m := mixed[4].([]any), mixed[5].([]any); len(n) != 0 || len(m) != 1 || m[0].(*Node).Start() != 7 {
+		t.Fatal("an empty []any takes the result of a longer slice of its array, or the other way")
+	}
+	if mixed[6].([]*Node) != nil {
+		t.Fatal("a nil slice of nodes does not stay nil")
 	}
 }

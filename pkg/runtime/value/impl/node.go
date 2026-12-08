@@ -70,9 +70,10 @@ func newHeapNode() *Node { return new(Node) }
 
 // ShiftField returns the value v of a field of a stored node, read at the distance d of the slot
 // that reached the node: a node under d (shift), and a slice of nodes or a []any, which only a graph
-// built by hand holds, as a new slice of its elements read at d, nested []any included. A slice that
-// the value holds more than once, or that holds itself, is read once, so the result shares and
-// cycles as v does. Other values, and every value at distance 0, are returned as they are.
+// built by hand holds, as a new slice of its elements read at d, nested []any included. A slice of
+// either kind that the value holds more than once, or a []any that holds itself, is read once, so
+// the result shares and cycles as v does. Other values, and every value at distance 0, are returned
+// as they are.
 func ShiftField(v any, d int32, shift Shifter[Node]) any {
 	if d == 0 {
 		return v
@@ -85,12 +86,13 @@ func ShiftField(v any, d int32, shift Shifter[Node]) any {
 type fieldShifter struct {
 	d      int32
 	shift  Shifter[Node]
-	slices map[sliceKey][]any
+	slices map[sliceKey]any
 }
 
-// sliceKey identifies a []any by its first element, length and capacity.
+// sliceKey identifies a []any or a []*Node by the address of its first element (a *any or a
+// **Node, so that slices of the two kinds never share a key), its length and its capacity.
 type sliceKey struct {
-	first            *any
+	first            any
 	length, capacity int
 }
 
@@ -106,6 +108,13 @@ func (r *fieldShifter) value(v any) any {
 			return v
 		}
 		out := make([]*Node, len(v))
+		if cap(v) > 0 {
+			key := sliceKey{&v[:1][0], len(v), cap(v)}
+			if prev, ok := r.slices[key]; ok {
+				return prev
+			}
+			r.keep(key, out)
+		}
 		for i, x := range v {
 			if x != nil {
 				out[i] = r.shift(x, r.d)
@@ -122,10 +131,7 @@ func (r *fieldShifter) value(v any) any {
 			if prev, ok := r.slices[key]; ok {
 				return prev
 			}
-			if r.slices == nil {
-				r.slices = map[sliceKey][]any{}
-			}
-			r.slices[key] = out // before the elements, which can lead back to it
+			r.keep(key, out) // before the elements, which can lead back to it
 		}
 		for i, x := range v {
 			out[i] = r.value(x)
@@ -133,6 +139,14 @@ func (r *fieldShifter) value(v any) any {
 		return out
 	}
 	return v
+}
+
+// keep records out as the result of reading the slice of key.
+func (r *fieldShifter) keep(key sliceKey, out any) {
+	if r.slices == nil {
+		r.slices = map[sliceKey]any{}
+	}
+	r.slices[key] = out
 }
 
 // errStoredJSON is the error of encoding a stored node as JSON.

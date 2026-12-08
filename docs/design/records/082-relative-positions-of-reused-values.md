@@ -842,13 +842,12 @@ record; the correction of record 081 lands in record 081's train.
    example, generated entry point and ready-made parser change; no position or result changes, and the scoreboard's
    `Parse` and walk rows show no slowdown.
 2. **Shifts in the Go runtime** that the engine and generated Go share: memo hits, run parts, chunk-entry distances and
-   action reads (a resumed run part takes one distance on its chunk entry once record 081's records of parts land, and
-   one shift per resumed iteration before, as [Interaction with Record 081](#interaction-with-record-081) states); the
-   per-node edit count, the replay of edits per node and the copies of empty nodes removed; the reference control added
-   with its parity tests; the move tests replaced; the protocol of the value representation advanced. The stage lands
-   only if the measured gate of ordinary parses holds: the `Parse` and walk rows of the scoreboard show no slowdown from
-   the reserved-kind test of slots beyond the noise of the window ([Measurement Plan](#measurement-plan)); a slowdown
-   sends the representation back to this record.
+   action reads (see [Interaction with Record 081](#interaction-with-record-081), Order); the per-node edit count, the
+   replay of edits per node and the copies of empty nodes removed; the reference control added with its parity tests;
+   the move tests replaced; the protocol of the value representation advanced. The stage lands only if the measured
+   gate of ordinary parses holds: the `Parse` and walk rows of the scoreboard show no slowdown from the reserved-kind
+   test of slots beyond the noise of the window ([Measurement Plan](#measurement-plan)); a slowdown sends the
+   representation back to this record.
 3. **Typed views of Go Documents** (after Decision 3): the generated view types, `Document.ParseValue` over `Parse`,
    the typed memo and runs of the Document removed.
 4. **TypeScript views**, with the identity map and the lazy accessors, for nodes and for typed objects; the copy at
