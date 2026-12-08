@@ -18,6 +18,9 @@ func TestSnapshotSharedChildRunsAfterMiddleEdit(t *testing.T) {
 	if !document.SnapshotChildChunksEnabled {
 		t.Skip("child run reference")
 	}
+	if !state.DocumentShifts {
+		t.Skip("the reference build copies reused values, so no record of the earlier snapshot is shared")
+	}
 	prog := mustCompile(t, `rule main = item* $$
 rule item = [a-z]`)
 	d, err := prog.NewDocument("main", strings.Repeat("a", 4096))

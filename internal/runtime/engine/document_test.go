@@ -455,8 +455,9 @@ rule item = {k == 1} [a-z!] #atomic / [a-z] #atomic "!"`, "x" + strings.Repeat("
 }
 
 // TestDocumentEarlierTrees checks what happens to a tree returned by an earlier parse: a node
-// reused after an edit is shared with the earlier tree under a shift (record 082), so the earlier
-// tree keeps its positions, and a clone keeps the tree as it was, sharing included.
+// reused after an edit is shared with the earlier tree under a shift (record 082), or copied with
+// its range resolved in the reference build, so the earlier tree keeps its positions, and a clone
+// keeps the tree as it was, sharing included.
 func TestDocumentEarlierTrees(t *testing.T) {
 	t.Parallel()
 	prog := mustCompile(t, `rule main = line* $$
@@ -478,8 +479,16 @@ rule line = x:[a-z]+ #atomic "\n"`)
 	t2, _ := doc.Parse()
 	old := valuetest.At(nodes.D(valuetest.At(nodes.D(nodes.Stored(t1)).Elem(0))).Elem(3))
 	cur, dist := valueimpl.Follow(nodes.D(valuetest.At(nodes.D(nodes.Stored(t2)).Elem(0))).Elem(4))
-	if cur != old || dist != 3 || nodes.D(old).Start != 9 || nodes.D(valuetest.Field(old, "x").(*valueimpl.Node)).Start != 9 {
-		t.Errorf("line 3 of the earlier tree: shared %v at distance %d, stored at %d", cur == old, dist, nodes.D(old).Start)
+	if nodes.D(old).Start != 9 || nodes.D(valuetest.Field(old, "x").(*valueimpl.Node)).Start != 9 {
+		t.Errorf("line 3 of the earlier tree stored at %d", nodes.D(old).Start)
+	}
+	if state.DocumentShifts {
+		if cur != old || dist != 3 {
+			t.Errorf("line 3 of the earlier tree: shared %v at distance %d", cur == old, dist)
+		}
+	} else if cur == old || dist != 0 || nodes.D(cur).Start != 12 {
+		// The reference build copies the reused line with its range resolved.
+		t.Errorf("line 3 of the earlier tree: copied %v at distance %d, stored at %d", cur != old, dist, nodes.D(cur).Start)
 	}
 	if dump(t, t1, nil) != before {
 		t.Error("the earlier tree changed")

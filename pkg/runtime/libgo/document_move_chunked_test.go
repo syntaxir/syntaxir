@@ -62,6 +62,9 @@ func newMovedList(n int, chunked, emptyRoot bool) *movedList {
 // that no node changed: the list before the edit, which shares the nodes and the tree, keeps its
 // positions.
 func TestDocumentMoveChunkedList(t *testing.T) {
+	if !documentShifts {
+		t.Skip("the reference build copies reused values, whose transcripts the reference tests compare")
+	}
 	for _, n := range []int{1, 6, 31, 32, 33, 256, 257, 1000} {
 		for _, emptyRoot := range []bool{false, true} {
 			var summaries [2]string
@@ -142,6 +145,9 @@ func TestDocumentMoveLeafWithFields(t *testing.T) {
 // TestDocumentMoveNodeWithElements brings a root up to date below which a node has elements and no
 // fields: its elements read at the new position through the shift, and stay as they were.
 func TestDocumentMoveNodeWithElements(t *testing.T) {
+	if !documentShifts {
+		t.Skip("the reference build copies reused values, whose transcripts the reference tests compare")
+	}
 	leaf := nodeOfData(&Data{Kind: valueimpl.MatchKind, Start: 1, End: 2, Terminal: true})
 	g := nodeOfData(dataOf(Data{Kind: valueimpl.ListKind, Start: 1, End: 2}.WithElems([]*valueimpl.Node{leaf})))
 	root := nodeOfData(dataOf(Data{Kind: valueimpl.ListKind, Start: 1, End: 2}.WithElems([]*valueimpl.Node{g})))

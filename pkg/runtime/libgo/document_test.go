@@ -396,6 +396,9 @@ func TestCallDocumentRestoresOnPanic(t *testing.T) {
 // its bare stored node again. A value that shares a node with it, reused after both edits, is its
 // stored node, and the shared node stays as it was.
 func TestDocumentMoveShiftsCancelOut(t *testing.T) {
+	if !documentShifts {
+		t.Skip("the reference build copies reused values, whose transcripts the reference tests compare")
+	}
 	shared := nodeOfData(&Data{Kind: valueimpl.MatchKind, Start: 5, End: 6})
 	first := nodeOfData(dataOf(Data{Kind: valueimpl.ListKind, Start: 5, End: 6}.WithElems([]*valueimpl.Node{shared})))
 	second := nodeOfData(dataOf(Data{Kind: valueimpl.ListKind, Start: 5, End: 6}.WithElems([]*valueimpl.Node{shared})))
@@ -460,6 +463,9 @@ func TestDocumentReuseRestartsWithTheLog(t *testing.T) {
 // one whose node holds a host value alike, under the entry's shift, that a node that the value holds
 // twice reads as one reference at its new position, and that no node changes.
 func TestDocumentMoveMovesEveryValue(t *testing.T) {
+	if !documentShifts {
+		t.Skip("the reference build copies reused values, whose transcripts the reference tests compare")
+	}
 	leaf := func(box any) *valueimpl.Node {
 		return nodeOfData(&Data{Kind: valueimpl.MatchKind, Start: 1, End: 2, Box: box})
 	}
@@ -509,6 +515,9 @@ func TestDocumentMoveMovesEveryValue(t *testing.T) {
 // child and as a field, holds it as one reference at its new position, and that the reuse shares the
 // stored nodes with the result of the parse before the edit, which keeps its positions.
 func TestDocumentMoveKeepsSharedNodesShared(t *testing.T) {
+	if !documentShifts {
+		t.Skip("the reference build copies reused values, whose transcripts the reference tests compare")
+	}
 	item := &Rule{Id: 1, Name: "item", Memo: true, DocMemo: true, Seen: -1}
 	item.Body = func(p *Parser, _ int) (*valueimpl.Node, bool) {
 		return p.MatchLiteral([]rune("a"), "a", IdAny, true)
@@ -713,6 +722,9 @@ func TestDocumentLimitAfterMovesThenEditsEqualsFresh(t *testing.T) {
 // that two values hold, placed under different shifts, reads at the position of each, as two
 // references, and the node itself stays as it was.
 func TestDocumentMoveCopiesEmptyNodesPerMove(t *testing.T) {
+	if !documentShifts {
+		t.Skip("the reference build copies reused values, whose transcripts the reference tests compare")
+	}
 	empty := nodeOfData(&Data{Kind: valueimpl.MatchKind, Start: 3, End: 3})
 	a := nodeOfData(dataOf(Data{Kind: valueimpl.ListKind, Start: 3, End: 3}.WithElems([]*valueimpl.Node{empty})))
 	b := nodeOfData(dataOf(Data{Kind: valueimpl.ListKind, Start: 3, End: 3}.WithElems([]*valueimpl.Node{empty})))

@@ -67,7 +67,9 @@ rule name = [a-z]+ #atomic`
 // after it move with their values, entries that examined the unit before their position, pinned
 // entries and entries with recovered errors are evaluated again after an edit before them, an entry
 // more than 128 edits behind is evaluated again without the edits being applied, a long repetition
-// resumes its run (Reuse Model), and a log of 65,536 edits drops the memo.
+// resumes its run (Reuse Model), and a log of 65,536 edits drops the memo. Others reuse values that an
+// edit moved where their nodes are shared: a node reached at two distances, a capture held twice and
+// a growth over moved results.
 var DocumentSessions = []DocumentSession{
 	{Name: "moves", Grammar: documentListGrammar, Text: "a,12,bc,3,d",
 		Steps: []DocumentStep{parse, edit(0, 0, "x"), parse, edit(3, 4, "45"), parse, edit(0, 1, ""), parse, edit(6, 6, "zz,"), parse}},
@@ -118,6 +120,33 @@ rule pair = k:name "=" v:name ";" {text($k) != text($v)} => text($k) + "=" + tex
 rule tag = "<" t:name ">" e:name "." => $e
 rule name = ([a-z]+) #atomic`, Text: "a=b;cd=ef;<x>y.g=h;",
 		Steps: []DocumentStep{parse, edit(0, 0, "q"), parse, edit(5, 6, "zz"), parse, edit(0, 1, ""), parse, edit(2, 3, "a"), parse}},
+	// An insertion at the end of k keeps k, whose examined input ends there, and moves s, whose
+	// examined input starts there: the node of w that both held at that position is reached at two
+	// distances, the two nodes that a parse from scratch builds there (relative positions).
+	{Name: "insertion point", Grammar: `type W = { N int }
+@start
+rule main = k x* s $$
+rule k = "a" w
+rule s = w "b"
+rule x = "x"
+rule w W = "" => W{N: 0}`, Text: "ab",
+		Steps: []DocumentStep{parse, edit(1, 1, "x"), parse, edit(1, 1, "xx"), parse, edit(1, 2, ""), parse}},
+	// A struct that holds one capture twice holds one node twice, also when an edit moved it.
+	{Name: "shared captures", Grammar: `type Pair = { A node[string]; B node[string] }
+@start
+rule main = x* item* $$
+rule x = "x"
+rule item Pair = v:name ";" => Pair{A: $v, B: $v}
+rule name = [a-z]+ #atomic`, Text: "ab;cd;",
+		Steps: []DocumentStep{parse, edit(0, 0, "x"), parse, edit(0, 0, "x"), parse, edit(0, 1, ""), parse, edit(4, 4, "e"), parse}},
+	// A left-recursive growth after an edit before it reuses its moved result, and one that an edit
+	// at its end extends grows again over results that hold moved values.
+	{Name: "moved growth", Grammar: `@start
+rule main = x* e $$
+rule x = "x"
+rule e = e "+" n / n
+rule n = [0-9]+ #atomic`, Text: "1+2+3",
+		Steps: []DocumentStep{parse, edit(0, 0, "x"), parse, edit(6, 6, "+4"), parse, edit(0, 1, ""), parse}},
 	{Name: "log full", Grammar: documentListGrammar, Text: "a,12,bc,3,d", Long: true,
 		Steps: []DocumentStep{parse, {Start: 10, End: 11, Text: "d", Times: 1<<16 - 1}, parse, edit(10, 11, "d"), parse, parse}},
 }

@@ -6,7 +6,8 @@
 // builds, which shows that the tag took effect, also in the copy of the Go library that the generated
 // parsers are built with. Its results are those of the parsers of the control's backends on its
 // witnesses: trees, typed values, syntax and recovered errors, recognition and exact compute units,
-// which must not differ.
+// and for a Document session which nodes of a result are one node and how the results of earlier
+// parses read after it, which must not differ.
 package reftest
 
 import (
@@ -321,6 +322,7 @@ func documentResults(t *testing.T, b *strings.Builder, w Witness, name string, b
 		t.Fatalf("%s: %v", w.Name, err)
 	}
 	k := 0
+	var earlier []value.Node
 	for _, step := range s.Steps {
 		if !step.Parse {
 			for range max(step.Times, 1) {
@@ -334,7 +336,12 @@ func documentResults(t *testing.T, b *strings.Builder, w Witness, name string, b
 		var spent uint64
 		n, err := d.ParseWith(engine.ParseOptions{Unit: unit, Backend: be, Expectations: true, ComputeReport: &spent})
 		st := d.Stats()
-		fmt.Fprintf(b, "%s | %s evaluated %d reused %d units %d\n", at, codegentest.ResultJSON(n, err), st.Evaluated, st.Reused, spent)
+		fmt.Fprintf(b, "%s | %s evaluated %d reused %d units %d views %q\n", at, codegentest.ResultJSON(n, err), st.Evaluated, st.Reused, spent, codegentest.NodeViews(n))
+		// The results of the parses before read as they did: a later parse changes no earlier tree.
+		for i, e := range earlier {
+			fmt.Fprintf(b, "%s | earlier %d %s\n", at, i, codegentest.ResultJSON(e, nil))
+		}
+		earlier = append(earlier, n)
 		snap, err := d.SnapshotWith(engine.ParseOptions{Unit: unit, Backend: be, Expectations: true})
 		if err != nil || snap == nil {
 			fmt.Fprintf(b, "%s | snapshot %v\n", at, err)
@@ -351,12 +358,13 @@ func documentResults(t *testing.T, b *strings.Builder, w Witness, name string, b
 // them, and of the Documents of the sessions.
 func goResults(t *testing.T, b *strings.Builder, ws []Witness) {
 	t.Helper()
-	var cases []Witness
+	var cases, documents []Witness
 	for _, w := range ws {
 		if w.Document != nil {
 			for _, l := range strings.Split(strings.TrimSpace(codegentest.RunDocumentSessionGo(t, *w.Document)), "\n") {
 				fmt.Fprintf(b, "%s | Go | %s\n", w.Name, l)
 			}
+			documents = append(documents, w)
 			continue
 		}
 		cases = append(cases, w)
@@ -364,6 +372,112 @@ func goResults(t *testing.T, b *strings.Builder, ws []Witness) {
 	if len(cases) > 0 {
 		b.WriteString(goProgram(t, cases))
 	}
+	if len(documents) > 0 {
+		b.WriteString(goDocumentProgram(t, documents))
+	}
+}
+
+// goDocumentProgram generates, for each Document session, a Node parser with Documents, builds a
+// program that runs the sessions, and returns what it prints: for each parse, the result and its
+// error, the views of the result, which show which of its nodes are one node, and the results of
+// the parses before it as they read after it.
+func goDocumentProgram(t *testing.T, ws []Witness) string {
+	t.Helper()
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte(codegentest.GoMod("reftest")), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var imports, runs strings.Builder
+	for i, w := range ws {
+		s := w.Document
+		pkg := fmt.Sprintf("d%d", i)
+		codegentest.GeneratePackageIn(t, dir, "reftest", pkg, s.Parse(t), common.GenOptions{Start: "main", Document: true})
+		fmt.Fprintf(&imports, "\t%s \"reftest/%[1]s\"\n", pkg)
+		fmt.Fprintf(&runs, `	func() {
+		const name = %q
+		var c session
+		if err := json.Unmarshal([]byte(%q), &c); err != nil {
+			panic(err)
+		}
+		unit := %[3]s.CodePoints
+		if c.Bytes {
+			unit = %[3]s.Bytes
+		}
+		d, err := %[3]s.NewDocument(c.Text, %[3]s.WithUnit(unit))
+		if err != nil {
+			panic(err)
+		}
+		views := func(n any) string { return %[4]s }
+		var earlier []%[3]s.Node
+		k := 0
+		for _, s := range c.Steps {
+			if !s.Parse {
+				for range max(s.Times, 1) {
+					if err := d.Edit(s.Start, s.End, s.Text); err != nil {
+						panic(err)
+					}
+				}
+				continue
+			}
+			n, err := d.Parse()
+			fmt.Printf("%%s | Go | parse %%d | %%s %%v views %%q\n", name, k, tree(n), err, views(n))
+			for i, e := range earlier {
+				fmt.Printf("%%s | Go | parse %%d | earlier %%d %%s\n", name, k, i, tree(e))
+			}
+			earlier = append(earlier, n)
+			k++
+		}
+	},
+`, w.Name, s.Script(), pkg, strings.ReplaceAll(codegentest.NodeViewsSource, "PKG", pkg))
+	}
+	main := `package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"strings"
+
+` + imports.String() + `)
+
+type session struct {
+	Text  string
+	Bytes bool
+	Steps []struct {
+		Start, End, Times int
+		Text              string
+		Parse             bool
+	}
+}
+
+// tree is the JSON of a result.
+func tree(n any) string {
+	data, err := json.Marshal(n)
+	if err != nil {
+		return err.Error()
+	}
+	return string(data)
+}
+
+var runs = []func(){
+` + runs.String() + `}
+
+func main() {
+	for _, run := range runs {
+		run()
+	}
+}
+`
+	if err := os.WriteFile(filepath.Join(dir, "main.go"), []byte(main), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cmd := childexec.Command(goBin(), "run", ".")
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), codegentest.GoFlagsEnv, "GOTOOLCHAIN=local")
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("go run: %v\n%s", err, out)
+	}
+	return string(out)
 }
 
 // tsResults writes the results of the generated TypeScript parsers on the witnesses.

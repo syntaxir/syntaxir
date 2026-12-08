@@ -24,6 +24,9 @@ func resolvedElems(x *valueimpl.Node) []*valueimpl.Node {
 // size: the shift is one step of the Document's work with a control and none without, whatever the
 // value holds, and the parser keeps no state of it for the next one.
 func TestShiftResultCharge(t *testing.T) {
+	if !DocumentShifts {
+		t.Skip("the reference build copies reused values, whose transcripts the reference tests compare")
+	}
 	t.Parallel()
 	value := func(empty int) *valueimpl.Node {
 		children := []*valueimpl.Node{nodes.Ptr(nodes.Data{Start: 3, End: 4})}
@@ -67,6 +70,9 @@ func TestShiftResultCharge(t *testing.T) {
 // control, as a parse without limits does, and checks that every node reads at its new position
 // through the shift, the empty ones included, and that no node changed.
 func TestDocumentMoveWithoutControl(t *testing.T) {
+	if !DocumentShifts {
+		t.Skip("the reference build copies reused values, whose transcripts the reference tests compare")
+	}
 	t.Parallel()
 	for _, empty := range []int{1, 1024, 1025} {
 		p := &Parser{}

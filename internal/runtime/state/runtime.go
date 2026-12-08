@@ -161,6 +161,9 @@ type Parser struct {
 	// (AdvanceEntry).
 	Gen   uint32
 	Edits []DocEdit
+	// copies holds the copies of reused values in the build of the reference control of relative
+	// positions, and nothing otherwise (placeAt).
+	copies documentCopies
 	// Runs and LastRuns are the repetition runs recorded in this Document parse and the previous
 	// one (resume.go). Runs is nil outside Document parses.
 	Runs, LastRuns map[RunKey]*RunRecord

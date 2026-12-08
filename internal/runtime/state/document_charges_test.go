@@ -457,6 +457,9 @@ func TestMemoChargesMatchTheModel(t *testing.T) {
 // of the Document's work, whatever the value holds, and visits no node: every stored node stays as
 // it was, and the entry keeps the shifted value.
 func TestDocMoveChargesOneStep(t *testing.T) {
+	if !DocumentShifts {
+		t.Skip("the reference build copies reused values, whose transcripts the reference tests compare")
+	}
 	t.Parallel()
 	moved := func(p *Parser, e *MemoEntry) uint64 { return spent(p, func() { p.shiftResult(e) }) }
 	edited := func(n int) *Parser {
@@ -628,6 +631,9 @@ func TestRunOperationsChargeNoEvent(t *testing.T) {
 		}
 	})
 	t.Run("run.tail shifts the element", func(t *testing.T) {
+		if !DocumentShifts {
+			t.Skip("the reference build copies reused values, whose transcripts the reference tests compare")
+		}
 		p := docParser()
 		p.Edits, p.Gen = []DocEdit{{Start: 0, End: 0, Delta: 2}}, 1
 		r := run(oldRun(1, exp), p.Edits[0])
@@ -647,6 +653,9 @@ func TestRunOperationsChargeNoEvent(t *testing.T) {
 		}
 	})
 	t.Run("run.tail shifts a value at one step", func(t *testing.T) {
+		if !DocumentShifts {
+			t.Skip("the reference build copies reused values, whose transcripts the reference tests compare")
+		}
 		// The element was recorded in the parse after the second edit: the take places it under the
 		// shift of the third, at one step of the Document's work whatever the value holds, and changes
 		// no node of it.

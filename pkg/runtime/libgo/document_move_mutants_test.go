@@ -14,9 +14,9 @@ type moveMutant struct{ name, file, head, fn, old, new string }
 // values up to date (document.go): by one shift per reused value, which the memo entry keeps. The
 // shift of a resumed run element is a run mutant (document_runs_mutants_test.go).
 var moveMutants = []moveMutant{
-	{"a hit places no shift", "document.go", "func (p *Parser) ", "documentMove", "e.node = p.shift(e.node, e.shift)\n", ""},
+	{"a hit places no shift", "document.go", "func (p *Parser) ", "documentMove", "e.node = p.placeAt(e.node, e.shift)\n", ""},
 	{"an entry does not keep the shift it returned", "document.go", "func (p *Parser) ", "documentMove", "e.shift = 0\n", ""},
-	{"a hit shifts a value that no edit moved", "document.go", "func (p *Parser) ", "documentMove", "if e.shift != 0 {\n\t\te.node = p.shift(e.node, e.shift)", "if true {\n\t\te.node = p.shift(e.node, e.shift+1)"},
+	{"a hit shifts a value that no edit moved", "document.go", "func (p *Parser) ", "documentMove", "if e.shift != 0 {\n\t\te.node = p.placeAt(e.node, e.shift)", "if true {\n\t\te.node = p.placeAt(e.node, e.shift+1)"},
 }
 
 // TestMutantsOfDocumentMoves is the proof that the shift tests of document_test.go,

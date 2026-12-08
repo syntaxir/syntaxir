@@ -399,7 +399,7 @@ func (t *memoTable) retire(e *memoEntry) {
 // from scratch does not do, and counts no unit.
 func (p *Parser) documentMove(e *memoEntry) bool {
 	if e.shift != 0 {
-		e.node = p.shift(e.node, e.shift)
+		e.node = p.placeAt(e.node, e.shift)
 		e.shift = 0
 	}
 	return true

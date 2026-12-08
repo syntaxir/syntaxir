@@ -65,6 +65,7 @@ method (*Chunked[N]) Len() int
 method (*Chunked[N]) Shifted(d int32) *Chunked[N]
 method (*Chunked[N]) Split(i int, shift Shifter[N]) (*Chunked[N], *Chunked[N])
 method (*Chunked[N]) With(i int, x *N, shift Shifter[N]) *Chunked[N]
+method (*Copies) At(x *Node, d int32, h *CopyHost) *Node
 method (*Data[N]) All() iter.Seq2[int, Ref[N]]
 method (*Data[N]) AppendElems(dst []*N, shift Shifter[N]) []*N
 method (*Data[N]) AppendElemsAt(dst []*N, dist int32, shift Shifter[N]) []*N
@@ -122,6 +123,8 @@ method (Fields) Get(name string) (any, bool)
 method (Fields) Sorted() Fields
 type CaptureLocation struct{Name string; Path []int; Side bool; Value any}
 type Chunked[N any] struct{root *chunkNode[N]; height int; dist int32}
+type Copies struct{copies map[Ref[Node]]*Node}
+type CopyHost struct{Node func(Data[Node]) *Node; Slots func(n int) []*Node; Fields func(n int) Fields; Step func()}
 type Data[N any] struct{Kind *Kind; Start int32; End int32; Text string; children []*N; Fields Fields; Fresh bool; Terminal bool; Labeled bool; chunked bool; Box any}
 type ElemCursor[N any] struct{leaf []*N; pos int; dist int32; path []cursorStep[N]}
 type Fields []NodeField

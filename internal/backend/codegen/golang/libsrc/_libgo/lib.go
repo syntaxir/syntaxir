@@ -1033,6 +1033,9 @@ type Parser struct {
 	// A parse from scratch has none.
 	edits []documentEdit
 	gen   uint32
+	// copies holds the copies of reused values in the build of the reference control of relative
+	// positions, and nothing otherwise (placeAt).
+	copies documentCopies
 	// docExamined is the exact end of the input that the active rule call of a parse that tracks it
 	// examined: one past the last unit that can influence its result, with the end of the input
 	// counting as the unit at its length (docLow).

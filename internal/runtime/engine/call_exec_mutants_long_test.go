@@ -698,7 +698,7 @@ func TestDocumentReuseMutantsFail(t *testing.T) {
 		{"edit splice wrong end", []printedEdit{{"t.Splice(ed.Start, ed.End, ed.Delta,", "t.Splice(ed.Start, ed.Start, ed.Delta,"}}, "^TestEngineExecConformance$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 		{"edit decides none", []printedEdit{{"return AdvanceEntry(e, edits) })", "return false })"}}, "^TestEngineExecConformance$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 		{"edit keeps all", []printedEdit{{"return AdvanceEntry(e, edits) })", "return true })"}}, "^TestEngineExecConformance$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
-		{"shift not charged", []printedEdit{{"\tp.Spend()\n\treturn p.shift(x, d)", "\treturn p.shift(x, d)"}}, "^TestDocMoveChargesOneStep$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"shift not charged", []printedEdit{{"\tp.Spend()\n\treturn p.placeAt(x, d)", "\treturn p.placeAt(x, d)"}}, "^TestDocMoveChargesOneStep$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 		{"shift outside the Document's work", []printedEdit{{"\tdefer p.FreeEnd(p.FreeBegin(true))\n\tp.Spend()", "\tp.Spend()"}}, "^TestBudgetDocumentShiftIsOneStep$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 		{"shifted result not kept", []printedEdit{{"\t\te.Node = p.shiftStep(e.Node, e.shift)\n", "\t\tp.shiftStep(e.Node, e.shift)\n"}}, "^TestShiftResultCharge$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 		{"entry keeps its shift", []printedEdit{{"\te.shift = 0\n}", "}"}}, "^TestShiftResultCharge$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},

@@ -46,5 +46,5 @@ func (p *Parser) shiftValue(v *valueimpl.Node, shift int) *valueimpl.Node {
 func (p *Parser) shiftStep(x *valueimpl.Node, d int32) *valueimpl.Node {
 	defer p.FreeEnd(p.FreeBegin(true))
 	p.Spend()
-	return p.shift(x, d)
+	return p.placeAt(x, d)
 }

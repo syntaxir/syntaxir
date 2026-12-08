@@ -64,6 +64,9 @@ func newMovedList(n int, chunked, emptyRoot bool) *movedList {
 // of every field reads at the new position through it, that no node changed, and that both forms
 // charge the same units.
 func TestDocMoveChunkedList(t *testing.T) {
+	if !DocumentShifts {
+		t.Skip("the reference build copies reused values, whose transcripts the reference tests compare")
+	}
 	t.Parallel()
 	for _, n := range []int{1, 6, 31, 32, 33, 256, 257, 1000} {
 		for _, emptyRoot := range []bool{false, true} {
@@ -145,6 +148,9 @@ func TestDocMoveLeafWithFields(t *testing.T) {
 // TestDocMoveNodeWithElements brings a root up to date below which a node has elements and no fields:
 // its elements read at the new position through the shift, and stay as they were.
 func TestDocMoveNodeWithElements(t *testing.T) {
+	if !DocumentShifts {
+		t.Skip("the reference build copies reused values, whose transcripts the reference tests compare")
+	}
 	t.Parallel()
 	leaf := nodes.Ptr(nodes.Data{Start: 1, End: 2})
 	g := nodes.Ptr(nodes.Data{Kind: valueimpl.ListKind, Start: 1, End: 2}.WithElems([]*valueimpl.Node{leaf}))

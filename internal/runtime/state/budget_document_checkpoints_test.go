@@ -104,6 +104,9 @@ func TestBudgetDocumentRunPublicationCountsNothing(t *testing.T) {
 // observes stops it before it changes the entry, and one that the second observes lets it finish,
 // visiting no node of the value. No Compute limit counts it.
 func TestBudgetDocumentShiftIsOneStep(t *testing.T) {
+	if !state.DocumentShifts {
+		t.Skip("the reference build copies reused values, whose transcripts the reference tests compare")
+	}
 	t.Parallel()
 	child := nodes.Ptr(nodes.Data{Start: 2, End: 3})
 	field := nodes.Ptr(nodes.Data{Start: 4, End: 5})
@@ -180,6 +183,9 @@ func TestBudgetDocumentGrowthCopyReservation(t *testing.T) {
 // as an element and as a field, under a shift: each reads as one reference at its new position
 // through both edges, no node changes, and a Clone taken before keeps what it held.
 func TestBudgetDocumentShiftSharedEmptyGraph(t *testing.T) {
+	if !state.DocumentShifts {
+		t.Skip("the reference build copies reused values, whose transcripts the reference tests compare")
+	}
 	t.Parallel()
 	empty := nodes.Ptr(nodes.Data{Start: 0, End: 0})
 	leaf := nodes.Ptr(nodes.Data{Start: 3, End: 4})
