@@ -20,7 +20,7 @@ parse truncates its trail, recovered errors and other stacks at every backtracki
 they mostly have the length already. The library truncates through `truncate(a, n)`, which stores the length only
 when `a` is longer, and the printer prints calls of it. For `n <= a.length` the array after a truncation is the same with or without the
 guard. For `n > a.length` the guard stores nothing where the bare store would pad the array with holes; that is safe
-because every `n` passed is a length recorded earlier from the same array, and arrays only shrink between, so the
+because every `n` passed is a length recorded earlier from the same array, and marks nest, so the array is never shorter than a live mark, so the
 case does not occur. So values, errors and charged units do not change.
 
 ## Scope

@@ -16,7 +16,7 @@ through one function, `truncate(a, n)`, which stores the length only when the
 array is longer than `n`, and the printer prints the same call. For `n` not above the length of `a`
 (the only case in which a truncation changes an array), the result is the same array with or without the guard; for `n`
 above the length the guard stores nothing and the bare store would have padded the array with holes, which no caller
-relies on, because every `n` passed is a length recorded earlier from the same array, so the case does not occur. So values, errors and units do not
+relies on, because every `n` passed is a length recorded earlier from the same array, and marks nest, so the array is never shorter than a live mark and the case does not occur. So values, errors and units do not
 change.
 
 With `ts-guarded-lengths` off, the generator assembles the library with the
