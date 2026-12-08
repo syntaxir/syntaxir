@@ -84,6 +84,33 @@ func TestReserveAdmitsHistorySizedJobsTogether(t *testing.T) {
 	}
 }
 
+// TestMemguardEnvRestoreKeepsTheCallersValues checks mg_env_restore: it sets the variables of a job's wiring
+// back to their values when hack/memguard-lib.sh was first sourced in the shell, unsetting those that were
+// unset, and sourcing the file again after a wiring does not take the wired values as the caller's.
+func TestMemguardEnvRestoreKeepsTheCallersValues(t *testing.T) {
+	needTools(t)
+	base := slices.DeleteFunc(inheritedEnv(), func(kv string) bool {
+		return strings.HasPrefix(kv, "SXIR_MEM") || strings.HasPrefix(kv, "SXIR_CPU") || strings.HasPrefix(kv, "GOFLAGS=") || strings.HasPrefix(kv, "GOMAXPROCS=")
+	})
+	base = append(base, "SXIR_CPU_BUDGET=14", "GOFLAGS=-count=1")
+	lib := filepath.Join(moduleRoot, "hack", "memguard-lib.sh")
+	for _, c := range []struct{ name, script string }{
+		{"sourced once", `source "$1"`},
+		{"sourced again after the wiring", `source "$1"; export SXIR_CPU_BUDGET=2 GOMAXPROCS=2 GOFLAGS="-exec=x -p=1"; source "$1"`},
+	} {
+		script := c.script + `; export SXIR_CPU_BUDGET=2 GOMAXPROCS=2 GOFLAGS="-exec=x -p=1" SXIR_MEM_CAP_GB=1; mg_env_restore; ` +
+			`echo "cpu=${SXIR_CPU_BUDGET-unset} gomaxprocs=${GOMAXPROCS-unset} goflags=${GOFLAGS-unset} cap=${SXIR_MEM_CAP_GB-unset}"; ` +
+			`bash -c 'echo "child cpu=${SXIR_CPU_BUDGET-unset} gomaxprocs=${GOMAXPROCS-unset}"'`
+		out, err := runIn(t, ".", base, "bash", "-c", script, "bash", lib)
+		if err != nil {
+			t.Fatalf("%s: %v: %s", c.name, err, out)
+		}
+		if want := "cpu=14 gomaxprocs=unset goflags=-count=1 cap=unset\nchild cpu=14 gomaxprocs=unset\n"; out != want {
+			t.Errorf("%s: %q, want %q", c.name, out, want)
+		}
+	}
+}
+
 // TestMemguardHistoryKeepsTheLastRuns checks the cpu line of the history: mg_history_cpu appends a run to an
 // existing history, keeps the last 10, and writes nothing for a command without history or for a bad run;
 // mg_history_note keeps the line when it raises the peak.

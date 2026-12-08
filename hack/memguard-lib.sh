@@ -61,13 +61,16 @@ mg_stopped() {
 # this shell's environment, and mg_env0 their values in the caller's environment (NAME=value, for each that
 # was set) when this file was sourced. A job that reruns alone by exec'ing its script again restores them
 # first (mg_env_restore): the rerun plans with the machine's CPU budget and wires its guard anew, instead of
-# inheriting the stopped run's share, -p, GOMAXPROCS and guard as a nested job would.
+# inheriting the stopped run's share, -p, GOMAXPROCS and guard as a nested job would. The snapshot is taken
+# once per shell: sourcing this file again, after a job was wired, keeps the caller's values.
 mg_env_names="GOFLAGS GOMAXPROCS SXIR_CPU_BUDGET SXIR_MEM_DIR SXIR_MEM_BUDGET_GB SXIR_MEM_CAP_GB SXIR_MEM_PROCS SXIR_MEM_SOFT SXIR_MEM_BIN SXIR_MEM_POLL_MS SXIR_MEM_LIST_MS SXIR_MEM_WATCH_MS SXIR_MEM_JOB"
-mg_env0=()
-for mg_v in $mg_env_names; do
-  [ -z "${!mg_v+x}" ] || mg_env0+=("$mg_v=${!mg_v}")
-done
-unset mg_v
+if [ -z "${mg_env_taken:-}" ]; then
+  mg_env_taken=1 mg_env0=()
+  for mg_v in $mg_env_names; do
+    [ -z "${!mg_v+x}" ] || mg_env0+=("$mg_v=${!mg_v}")
+  done
+  unset mg_v
+fi
 
 # mg_env_restore sets the variables of mg_env_names back to the caller's environment (mg_env0).
 mg_env_restore() {
