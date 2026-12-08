@@ -125,7 +125,11 @@ func TestOperatorsSiblingRestartsScale(t *testing.T) {
 			for _, b := range complexitytest.Backends {
 				var cost [2]uint64
 				for i, n := range []int{256, 1024} {
-					r, err := complexitytest.StepsLenient(p, "x"+strings.Repeat(g.unit, n), b, complexitytest.Cap)
+					in := "x" + strings.Repeat(g.unit, n)
+					if g.prefix {
+						in = strings.Repeat(g.unit, n) + "x"
+					}
+					r, err := complexitytest.StepsLenient(p, in, b, complexitytest.Cap)
 					if err != nil {
 						t.Fatal(err)
 					}
