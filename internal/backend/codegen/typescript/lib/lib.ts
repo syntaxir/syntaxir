@@ -1912,16 +1912,6 @@ export interface DocumentStats {
   resumedElements: number;
 }
 
-// lastRuneInvalid reports whether the last character of b[0:end] is an invalid byte: a byte that does
-// not end a valid UTF-8 sequence that starts in the 4 bytes before end.
-function lastRuneInvalid(b: Uint8Array, end: number): boolean {
-  if (b[end - 1]! < 0x80) return false;
-  let start = end - 1;
-  for (const lim = Math.max(end - 4, 0); start > lim && (b[start]! & 0xc0) === 0x80; start--);
-  decodeRune(b, start, end);
-  return start + decodedSize !== end || (decodedSize === 1 && b[start]! >= 0x80);
-}
-
 /**
  * DocumentBase is the Document of a generated parser: a text that edits change, and the parse of
  * the configured start rule over it. A parse returns what a parse of the whole current text returns,
@@ -1995,12 +1985,11 @@ export class DocumentBase {
       }
       startByte = start;
       endByte = end;
-      // The replacement can complete an incomplete UTF-8 sequence before start, turning invalid
-      // bytes, each a separate character, into one character. Such a sequence has at most 3 bytes,
-      // each one position, so results that examined them are not kept.
-      let reuse = start;
-      for (let i = 0; i < 3 && i < start && lastRuneInvalid(b, start - i); i++) reuse--;
-      ed = { start: reuse, end, delta: r.length - (end - start) };
+      // The replacement can complete an incomplete UTF-8 sequence before start. Decoding that
+      // sequence examined the bytes up to the first that made it invalid, or the end of the text
+      // (decodedEnd), so every result that depended on its decoding examined start, and the edit
+      // [start, end) drops it as it drops any result that examined the replaced text.
+      ed = { start, end, delta: r.length - (end - start) };
     } else {
       // The text is valid UTF-8 and so is the normalized replacement, so no sequence joins across
       // the ends of the edit: the characters around it decode as before.

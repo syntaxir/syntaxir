@@ -268,8 +268,7 @@ func (d *documentState) edit(start, end int, replacement string) error {
 type documentEdit struct{ start, end, delta int }
 
 // editReuse applies an edit to the text and the memo (memo.splice) and returns it as the memo sees
-// it: from before start when, in Bytes, the replacement can complete an incomplete UTF-8 sequence
-// before start. In CodePoints the replacement is normalized (normalizeCodePoints) first.
+// it. In CodePoints the replacement is normalized (normalizeCodePoints) first.
 func (d *documentState) editReuse(start, end int, replacement string) (ed documentEdit, err error) {
 	length := d.units()
 	if start < 0 || end < start || end > length {
@@ -282,18 +281,12 @@ func (d *documentState) editReuse(start, end int, replacement string) (ed docume
 		if err := documentByteBoundary(d.text, end); err != nil {
 			return documentEdit{}, err
 		}
-		// The replacement can complete an incomplete UTF-8 sequence before start,
-		// turning invalid bytes, each a separate character, into one character.
-		// Such a sequence has at most UTFMax-1 bytes, each one position, so
-		// results that examined them are not retained.
-		reuse := start
-		for i := 0; i < utf8.UTFMax-1 && i < start; i++ {
-			if r, size := utf8.DecodeLastRuneInString(d.text[:start-i]); r != utf8.RuneError || size != 1 {
-				break
-			}
-			reuse--
-		}
-		ed = documentEdit{start: reuse, end: end, delta: len(replacement) - (end - start)}
+		// The replacement can complete an incomplete UTF-8 sequence before start.
+		// Decoding that sequence examined the bytes up to the first that made it
+		// invalid, or the end of the text (decodedEnd), so every result that
+		// depended on its decoding examined start, and the edit [start, end)
+		// drops it as it drops any result that examined the replaced text.
+		ed = documentEdit{start: start, end: end, delta: len(replacement) - (end - start)}
 		d.text = d.text[:start] + replacement + d.text[end:]
 	} else {
 		// The text is valid UTF-8 and so is the normalized replacement, so no
