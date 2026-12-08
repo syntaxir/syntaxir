@@ -16,14 +16,18 @@ import (
 // TestVMRegisterMutants mutates the Flow bodies of compiled grammars, keeps the mutants that a load
 // accepts, and parses each with both VMs. The VMs index register slots without checks (mechanism
 // G280) because the load rejects every body that could name a slot outside its file or read a
-// register as a type it does not hold there; a mutant that a load accepts must therefore run without
-// a runtime fault. A parse may fail or end with an error of invalid bytecode that the runtime raises
-// itself, but no runtime error may surface. The mutations change register operands, discard
-// destinations (-1), retarget jumps and swap instructions. Under the reference build of G280
-// (sxir_reference_vm_unchecked_registers) every register access is checked, so an access outside its
-// file surfaces as a runtime error here; the default build would read or write past the file.
+// register as a type it does not hold there; no mutant that a load accepts may reach a slot outside
+// its file. The mutations change register operands, discard destinations (-1), retarget jumps and
+// swap instructions.
 //
-// The mutants are drawn from a fixed seed, so the run is reproducible.
+// A mutant may still fail at run time in other ways: a register holds a value of its type that no
+// compiled body would put there, such as a position or a count of children out of range, and the
+// parser's state faults on it. The specification lets a runtime report such a fault as an error of
+// invalid bytecode, and the test accepts it. Under the reference build of G280
+// (sxir_reference_vm_unchecked_registers) an access outside a register file is a fault of its own,
+// "register slot ... outside a file", which the test rejects, as it rejects a panic that leaves the
+// parse. The default build has no check that could report one, so the test bites in the reference
+// build. The mutants are drawn from a fixed seed, so the run is reproducible.
 func TestVMRegisterMutants(t *testing.T) {
 	type subject struct {
 		src    string
@@ -151,8 +155,8 @@ func loadMutant(data []byte) (prog *Program, err error) {
 }
 
 // parseMutant parses input with prog on the backend b and returns what is wrong with the outcome,
-// or "": a panic that leaves the parse, or a runtime error, which the parse reports as invalid
-// bytecode.
+// or "": a panic that leaves the parse, or an access outside a register file, which the parse
+// reports as invalid bytecode.
 func parseMutant(prog *Program, input string, b Backend) (msg string) {
 	defer func() {
 		if x := recover(); x != nil {
@@ -160,7 +164,7 @@ func parseMutant(prog *Program, input string, b Backend) (msg string) {
 		}
 	}()
 	_, err := prog.ParseWith("", input, ParseOptions{Backend: b, Expectations: true})
-	if err != nil && strings.Contains(err.Error(), "runtime error") {
+	if err != nil && strings.Contains(err.Error(), "register slot") {
 		return err.Error()
 	}
 	return ""
