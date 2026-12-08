@@ -1,6 +1,7 @@
 package complexity_test
 
 import (
+	"strings"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/analysis/complexity"
@@ -359,18 +360,36 @@ rule E = #operators {
 // nothing need no check of the part's unit: the lookahead, option or repetition through which the
 // part overruns, in the part or in a rule that it calls, is checked against what follows it in the
 // part and then the part's right operand, which parses the same operand items at the same
-// position, and is not committing against them.
+// position, and is not committing against them. Each case requires the cause of that check, at
+// the overrunning unit, besides a class that is not Linear: the grammars are also Unknown for the
+// nesting of units that are not committing through the recursion of the rule, which no hook
+// isolates, so the class alone would not show a loss of the check.
 func TestOperatorsEmptyPrefixChecked(t *testing.T) {
-	for _, c := range []struct{ name, part, rules string }{
-		{"lookahead", `&("b" [a-z]*)`, ""},
-		{"option", `("b" [a-z]* "!")?`, ""},
-		{"repetition", `("b" [a-z]* "!")*`, ""},
-		{"called rule", `R`, "rule R = (\"b\" [a-z]* \"!\")?\n"},
+	for _, c := range []struct{ name, part, rules, cause string }{
+		{"lookahead", `&("b" [a-z]*)`, "", `what follows the lookahead &("b" [a-z]*)`},
+		{"option", `("b" [a-z]* "!")?`, "", `what follows the option ("b" [a-z]* "!")?`},
+		{"repetition", `("b" [a-z]* "!")*`, "", `what follows the repetition ("b" [a-z]* "!")*`},
+		{"called rule", `R`, "rule R = (\"b\" [a-z]* \"!\")?\n", `what follows the option ("b" [a-z]* "!")?`},
 	} {
 		src := "@start\nrule main = e $$\nrule e = #operators { operand \"x\"; level { infix left \"\"; prefix " +
 			c.part + " } }\n" + c.rules
-		if got := classOf(t, src); got == complexity.ClassLinear {
+		g, err := enginetest.ParseGrammar(src)
+		if err != nil {
+			t.Fatal(err)
+		}
+		cx, err := complexity.ClassifyComplexityControlled(starttest.MarkAll(g), "main", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cx.Class == complexity.ClassLinear {
 			t.Errorf("%s: classified linear", c.name)
+		}
+		found := false
+		for _, x := range cx.Causes {
+			found = found || strings.Contains(x.Message, c.cause)
+		}
+		if !found {
+			t.Errorf("%s: no cause names %q\ncauses %v", c.name, c.cause, cx.Causes)
 		}
 	}
 }
