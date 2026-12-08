@@ -3,13 +3,16 @@ package libgo_test
 import (
 	"fmt"
 	"reflect"
+	"strings"
 	"sync"
 	"testing"
+	"unicode/utf8"
 	"unsafe"
 
 	"syntaxir.dev/sxir/internal/bench/inputs"
 	csvp "syntaxir.dev/sxir/internal/bench/parsers/csv"
 	jsonp "syntaxir.dev/sxir/internal/bench/parsers/json"
+	minip "syntaxir.dev/sxir/internal/bench/parsers/minilangtdoc"
 	xmlp "syntaxir.dev/sxir/internal/bench/parsers/xml"
 	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 )
@@ -104,6 +107,40 @@ func TestTypedResultsOutliveTheParser(t *testing.T) {
 				t.Error("the result changed when its parser parsed other inputs")
 			}
 		})
+	}
+}
+
+// TestTypedDocumentKeepsEarlierResults checks that a reparse of a typed Document after an edit leaves
+// the result of the parse before it unchanged, although the two share values and memo entries: the
+// reparse moves the values it reuses past the edit as copies, and sets no range of a cell that an
+// earlier result reaches through its published node (TMatch.TSetSpan). The new result holds the text of
+// its ranges of the edited text.
+func TestTypedDocumentKeepsEarlierResults(t *testing.T) {
+	text := inputs.MinilangInput(40, 0)
+	doc, err := minip.NewDocument(text)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, err := doc.ParseValue()
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkStringNodes(t, text, first)
+	kept := deepCopy(reflect.ValueOf(first), map[uintptr]reflect.Value{}).Interface()
+	for i, at := range []int{len(text) / 2, len(text) / 4, 3 * len(text) / 4} {
+		// The Document counts code points, and the words of the text need not be ASCII.
+		at = utf8.RuneCountInString(doc.Text()[:strings.LastIndex(doc.Text()[:at], "// function")])
+		if err := doc.Edit(at, at, "fn g(a) {\n    let t = \"edit\";\n    return a;\n}\n"); err != nil {
+			t.Fatal(err)
+		}
+		v, err := doc.ParseValue()
+		if err != nil {
+			t.Fatalf("edit %d: %v", i, err)
+		}
+		checkStringNodes(t, doc.Text(), v)
+	}
+	if !reflect.DeepEqual(first, kept) {
+		t.Error("reparses of the Document changed the result of the parse before them")
 	}
 }
 
