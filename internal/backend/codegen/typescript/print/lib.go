@@ -25,12 +25,26 @@ var libModules = []struct{ file, heading string }{
 	{"profile.ts", "Profiling"},
 }
 
-// guardedBody is the body of the library's truncate and bareBody its reference form, which the library of
-// the setting ts-guarded-lengths off has: every truncation of a stack stores the length.
+// libRef is a set of the library's reference forms: the text that a setting of the library's own code
+// leaves in place of its optimized form when it is off.
+type libRef uint
+
 const (
-	guardedBody = "if (a.length > n) a.length = n;"
-	bareBody    = "a.length = n;"
+	refBareLengths libRef = 1 << iota // ts-guarded-lengths off
+	refOwnFields                      // ts-shared-empty-fields off
 )
+
+// libSwitches are the optimized texts of lib.ts that a setting turns into their reference forms: each
+// text occurs once in the library, and a library assembled with the reference form carries ref in its
+// place.
+var libSwitches = []struct {
+	bit       libRef
+	flag      string
+	fast, ref string
+}{
+	{refBareLengths, "ts-guarded-lengths", "if (a.length > n) a.length = n;", "a.length = n;"},
+	{refOwnFields, "ts-shared-empty-fields", "v.fields === noFields ? noFields : v.fields.slice()", "v.fields.slice()"},
+}
 
 // tsExportDecl matches an exported declaration of the library.
 var tsExportDecl = regexp.MustCompile(`(?m)^export (?:abstract )?(function|class|const|let|interface|type) ([\p{L}\p{N}_$]+)`)
@@ -58,8 +72,8 @@ type libKey struct {
 	fsys     fs.FS
 	features common.FeatureSet
 	methods  string
-	// bare reports the reference form of truncate (guardedBody).
-	bare bool
+	// refs are the reference forms of the library's own code (libSwitches).
+	refs libRef
 }
 
 // libCache memoizes the assembled library of each key, as print keys its library cache: only a source
@@ -71,7 +85,7 @@ var libCache struct {
 
 // loadLib assembles the library of fsys for parsers with the features fs from lib, the compositions
 // specialized for them (LibraryRequests), once per key (libKey).
-func loadLib(fsys fs.FS, features common.FeatureSet, lib *library.Library, bare bool) (*tsLib, error) {
+func loadLib(fsys fs.FS, features common.FeatureSet, lib *library.Library, refs libRef) (*tsLib, error) {
 	if fsys == nil {
 		return nil, fmt.Errorf("TypeScript generation needs the library source: set GenOptions.TSLib")
 	}
@@ -85,7 +99,7 @@ func loadLib(fsys fs.FS, features common.FeatureSet, lib *library.Library, bare 
 	}
 	k := reflect.TypeOf(fsys).Kind()
 	cacheable := k == reflect.String || k == reflect.Pointer
-	lk := libKey{fsys, features, key.String(), bare}
+	lk := libKey{fsys, features, key.String(), refs}
 	libCache.mu.Lock()
 	defer libCache.mu.Unlock()
 	if cacheable {
@@ -93,7 +107,7 @@ func loadLib(fsys fs.FS, features common.FeatureSet, lib *library.Library, bare 
 			return lib, nil
 		}
 	}
-	out, err := assembleLib(fsys, features, ms, bare)
+	out, err := assembleLib(fsys, features, ms, refs)
 	if err != nil {
 		return nil, err
 	}
@@ -109,7 +123,7 @@ func loadLib(fsys fs.FS, features common.FeatureSet, lib *library.Library, bare 
 // assembleLib returns the generated lib.ts of the library in fsys for parsers with the features fs:
 // lib.ts after its marker, with the printed methods ms substituted, followed by libModules, narrowed
 // to fs (narrowLib) unless fs has every feature, and the exported names of the result.
-func assembleLib(fsys fs.FS, features common.FeatureSet, ms []tsMethod, bare bool) (*tsLib, error) {
+func assembleLib(fsys fs.FS, features common.FeatureSet, ms []tsMethod, refs libRef) (*tsLib, error) {
 	read := func(name string) (string, error) {
 		data, err := fs.ReadFile(fsys, name)
 		return string(data), err
@@ -119,11 +133,14 @@ func assembleLib(fsys fs.FS, features common.FeatureSet, ms []tsMethod, bare boo
 		return nil, err
 	}
 	src = substituteMethods(src, ms)
-	if bare {
-		if !strings.Contains(src, guardedBody) {
-			return nil, fmt.Errorf("the TypeScript library's truncate has no body %q", guardedBody)
+	for _, sw := range libSwitches {
+		if refs&sw.bit == 0 {
+			continue
 		}
-		src = strings.Replace(src, guardedBody, bareBody, 1)
+		if strings.Count(src, sw.fast) != 1 {
+			return nil, fmt.Errorf("the TypeScript library's %s text %q does not occur once", sw.flag, sw.fast)
+		}
+		src = strings.Replace(src, sw.fast, sw.ref, 1)
 	}
 	i := strings.Index(src, tsLibMarker)
 	if i < 0 {
@@ -161,11 +178,30 @@ func assembleLib(fsys fs.FS, features common.FeatureSet, ms []tsMethod, bare boo
 	return lib, nil
 }
 
+// LibSettings are the settings of the printer that act on the text of the library: the library alone
+// (LibOnly) and the library embedded in a parser are printed with them.
+type LibSettings struct {
+	GuardedLengths    bool // ts-guarded-lengths
+	SharedEmptyFields bool // ts-shared-empty-fields
+}
+
+// refs returns the reference forms that the library gets under the settings.
+func (st LibSettings) refs() libRef {
+	var r libRef
+	if !st.GuardedLengths {
+		r |= refBareLengths
+	}
+	if !st.SharedEmptyFields {
+		r |= refOwnFields
+	}
+	return r
+}
+
 // LibText returns the text of the generated lib.ts of the library in fsys, with the compositions of
-// lib specialized for every feature (LibraryRequests of common.AllFeatures). With guardedLengths false, its
-// truncate stores the length bare (the setting ts-guarded-lengths off).
-func LibText(fsys fs.FS, lib *library.Library, guardedLengths bool) (string, error) {
-	out, err := loadLib(fsys, common.FeatureSet(common.AllFeatures), lib, !guardedLengths)
+// lib specialized for every feature (LibraryRequests of common.AllFeatures), with the settings st: a
+// setting that is off gets the reference form of its text (libSwitches).
+func LibText(fsys fs.FS, lib *library.Library, st LibSettings) (string, error) {
+	out, err := loadLib(fsys, common.FeatureSet(common.AllFeatures), lib, st.refs())
 	if err != nil {
 		return "", err
 	}
@@ -173,10 +209,9 @@ func LibText(fsys fs.FS, lib *library.Library, guardedLengths bool) (string, err
 }
 
 // LibFiles returns the file of the library alone, as LibOnly generates it, with the compositions of
-// lib specialized for every feature (LibraryRequests of common.AllFeatures), with the setting
-// ts-guarded-lengths of guardedLengths (LibText).
-func LibFiles(fsys fs.FS, lib *library.Library, guardedLengths bool) ([]common.GeneratedFile, error) {
-	text, err := LibText(fsys, lib, guardedLengths)
+// lib specialized for every feature (LibraryRequests of common.AllFeatures), with the settings st (LibText).
+func LibFiles(fsys fs.FS, lib *library.Library, st LibSettings) ([]common.GeneratedFile, error) {
+	text, err := LibText(fsys, lib, st)
 	if err != nil {
 		return nil, err
 	}

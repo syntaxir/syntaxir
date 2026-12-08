@@ -103,14 +103,17 @@ func LibrarySource() (*library.Library, error) {
 var LibraryPrinting = pipe.New(pipe.Def[*library.Library, result.Output]{
 	Decl: pipe.Decl{Name: "print-ts-lib", Required: true, Obligation: "The file is the TypeScript library of the specialized compositions.",
 		Features: []pipe.FeatureID{codegen.TargetFeature.ID()},
-		Params:   []string{GuardedLengths}, Patterns: []string{GuardedLengths}},
+		Params:   []string{GuardedLengths, SharedEmptyFields}, Patterns: []string{GuardedLengths, SharedEmptyFields}},
 	In: library.IR, Out: result.IR,
 	Run: func(c *pipe.Ctx[*library.Library], l *library.Library) (result.Output, pass.PreservedSet, error) {
 		target, ok := pipe.Feature(c, codegen.TargetFeature).(*Target)
 		if !ok {
 			return nil, pass.PreserveNone(), fmt.Errorf("internal error: print-ts-lib runs for the target %s", pipe.Feature(c, codegen.TargetFeature).Backend())
 		}
-		files, err := print.LibFiles(target.Opts.TSLib, l, c.Value(GuardedLengths) != 0 && c.Allow(GuardedLengths, nil))
+		files, err := print.LibFiles(target.Opts.TSLib, l, print.LibSettings{
+			GuardedLengths:    c.Value(GuardedLengths) != 0 && c.Allow(GuardedLengths, nil),
+			SharedEmptyFields: c.Value(SharedEmptyFields) != 0 && c.Allow(SharedEmptyFields, nil),
+		})
 		if err != nil {
 			return nil, pass.PreserveNone(), err
 		}

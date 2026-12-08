@@ -43,6 +43,8 @@ type Params struct {
 	SparseMemo bool
 	// GuardedLengths prints and assembles truncate with a guard (ts-guarded-lengths); off, with the bare store.
 	GuardedLengths bool
+	// SharedEmptyFields lets a retyped node share the empty field list (ts-shared-empty-fields).
+	SharedEmptyFields bool
 	// Control, if not nil, is the control of the printing step (cancel.New of the context of the step), which the
 	// printers of the grammar's code poll (BodyTarget.Control, Target.Control).
 	Control *cancel.Control
@@ -55,7 +57,7 @@ type Params struct {
 func Print(p *Parser, params Params, tables *execdata.Tables, given bool, hooks *Hooks) (result.Output, error) {
 	live := liveOf(tables.Plan)
 	tsg := newGenerator(p.Prog, p.Opts, live)
-	tsg.Params, tsg.sparseMemo, tsg.guardedLengths, tsg.tables, tsg.control = params.Params, params.SparseMemo, params.GuardedLengths, tables, params.Control
+	tsg.Params, tsg.sparseMemo, tsg.guardedLengths, tsg.sharedEmptyFields, tsg.tables, tsg.control = params.Params, params.SparseMemo, params.GuardedLengths, params.SharedEmptyFields, tables, params.Control
 	if err := tsg.generate(p); err != nil {
 		return nil, err
 	}
