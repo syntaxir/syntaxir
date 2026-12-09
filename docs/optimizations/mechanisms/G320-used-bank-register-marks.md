@@ -49,8 +49,8 @@ which the check catches.
 Record [187](../logs/187-used-bank-register-marks.md) reports the tops that a run saves and
 restores with and without the mechanism, and the checks that pin the invariant.
 
-Source owners: the register files of `internal/runtime/vm` (`regFiles.take` and `regFiles.leave`)
-and the drivers of both models.
+Source owners: the register files of `internal/runtime/vm`, where a run takes its file and gives it
+back, and the drivers of both models.
 
 Related mechanisms: [G280](G280-unchecked-vm-register-access.md),
 [A030](A030-parser-frame-reuse.md).
