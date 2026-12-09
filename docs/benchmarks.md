@@ -29,6 +29,6 @@ the files that the manifest lists and checks each one against the manifest
 
 A number that a document takes from the results is quoted, not typed in. It is marked as a figure
 of [`site/figures.json`](../site/figures.json), the pinned commit's `figures.json`
-([documentation style](documentation-style.md)). `go run ./cmd/timed pin` of syntaxir/bench moves
+([documentation style](documentation-style.md)). `go run ./cmd/board pin` of syntaxir/bench moves
 the pin and rewrites the quotes in one change. A test of the site fails when a quote differs from
 its figure, and the site's build fails when `site/figures.json` is not the pinned commit's file.

@@ -6,7 +6,7 @@ package main
 // of this repository quote, generated from board.json), the raw result files and manifest.json, the
 // SHA-256 and size of every other file of the commit (record 089, Decisions 9 and 11). site/benchmarks.json pins
 // one board commit and the SHA-256 of its manifest, and site/figures.json copies the commit's
-// figures.json; go run ./cmd/timed pin of the bench repository writes the pin, the figures and the
+// figures.json; go run ./cmd/board pin of the bench repository writes the pin, the figures and the
 // quotes in one change.
 //
 // The build downloads the pinned manifest, checks it against the pinned digest, downloads exactly
@@ -167,7 +167,7 @@ func checkFigures(repo string, pin benchPin, figures []byte) error {
 		return err
 	}
 	if !bytes.Equal(data, figures) {
-		return fmt.Errorf("%s is not figures.json of board commit %.12s (SHA-256 %s, want %s): write both with go run ./cmd/timed pin of %s", benchFiguresFile, pin.Commit, board.Digest(data), board.Digest(figures), pin.Repository)
+		return fmt.Errorf("%s is not figures.json of board commit %.12s (SHA-256 %s, want %s): write both with go run ./cmd/board pin of %s", benchFiguresFile, pin.Commit, board.Digest(data), board.Digest(figures), pin.Repository)
 	}
 	return nil
 }

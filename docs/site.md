@@ -280,7 +280,7 @@ that the quoted figures are those of the board the pages draw. Any mismatch fail
 unchecked is drawn. The pages are drawn at build time: the site formats and draws the board's values
 and computes none of them. [`docs/benchmarks.md`](benchmarks.md) is an ordinary document that links to
 the board and its pinned commit. The board version changes only with a commit of this repository that moves
-the pin, written by `go run ./cmd/timed pin` of syntaxir/bench.
+the pin, written by `go run ./cmd/board pin` of syntaxir/bench.
 
 ## Tests
 
