@@ -103,6 +103,7 @@ var optimizationTests = map[string]string{
 	"literal-sharing":        "TestGeneratedUnsharedParsersMatchEngine",
 	"ts-guarded-lengths":     "TestGuardedLengthsTS (internal/backend/codegen/typescript/print)",
 	"ts-shared-empty-fields": "TestSharedEmptyFieldsTS (internal/backend/codegen/typescript/print)",
+	"ts-frame-reuse":         "TestFrameReuseTS (internal/backend/codegen/typescript/print)",
 	"ts-literal-sharing":     "TestGeneratedSharingIdentity (internal/backend/codegen/common)",
 	"typed-object-slabs":     "TestGeneratedTypedOutputRetentionFixture",
 	"typed-list-slabs":       "TestGeneratedTypedOutputRetentionFixture",
@@ -268,7 +269,7 @@ func TestRegistryOfTheGenerators(t *testing.T) {
 		"class-runs", "class-tables", "guarded-classes", "inline-literals", "terminals",
 		"ts-merged-records", "ts-tested-inits",
 		"class-forms", "fused-fields", "ordinary-modules", "typed-direct-rules",
-		"direct-reads", "lazy-input-count", "literal-sharing", "method-sharing", "spanless-values", "ts-guarded-lengths", "ts-literal-sharing", "ts-shared-empty-fields", "used-features",
+		"direct-reads", "lazy-input-count", "literal-sharing", "method-sharing", "spanless-values", "ts-frame-reuse", "ts-guarded-lengths", "ts-literal-sharing", "ts-shared-empty-fields", "used-features",
 		"sparse-memo", "typed-chunk-growth", "typed-list-slabs", "typed-object-slabs", "typed-output-bootstrap",
 	}
 	if got := pass.Names(); !slices.Equal(got, want) {

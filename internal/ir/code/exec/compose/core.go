@@ -1009,13 +1009,16 @@ func addInvoke(m *Module) {
 		b.Do("frame.drop", trail)
 		b.If(L("ok"), func(b *Builder) { b.Set("v", C("rule.finish", r, f, L("v"), start)) })
 		b.Do("env.restore", env)
+		// Nothing refers to the frame any more: the trail is dropped, the caller's frame is current, and the
+		// value has copied the captures.
+		b.Do("frame.close", f)
 		b.Return(L("v"), L("ok"))
 	})
 	invoke.Doc = `invoke runs the body of rule r at binding level min in a frame of its own and returns the rule's
 value: what rule.invoke does after the unit of the call, outside Document parses and the missing-token
 mode. The rule takes a nesting level while the body runs with the cut flag cleared, and the caller's
-frame, cut flag, trail and variable environment are restored after it; on failure the position is
-unspecified, as for rule.invoke.`
+frame, cut flag, trail and variable environment are restored after it, and the rule's frame is closed once
+the value has been made from it; on failure the position is unspecified, as for rule.invoke.`
 	invokePlain.Doc = `invokePlain runs the body of rule r, which has no captures, at binding level min, and returns the
 rule's value: what rule.invokePlain does. Specialized for units, it counts the unit of the call,
 checked for a rule on a cycle of calls, before the rule takes a nesting level; it runs the body in the

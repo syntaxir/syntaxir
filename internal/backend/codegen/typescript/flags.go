@@ -12,6 +12,8 @@ const (
 	GuardedLengths = "ts-guarded-lengths"
 	// SharedEmptyFields lets a node converted to a named type share the empty field list of its source.
 	SharedEmptyFields = "ts-shared-empty-fields"
+	// FrameReuse closes the capture frame of a rule's invocation for a later frame of its size.
+	FrameReuse = "ts-frame-reuse"
 )
 
 func init() {
@@ -32,5 +34,9 @@ func init() {
 			Tradeoff:  "One array less per conversion of a node without fields, against a field list that two nodes share until one of them sets a field",
 			Mechanism: "G310", Record: 185, Backends: pass.On(pass.BackendTypeScript),
 			Witnesses: []string{"capture frames", "typed text fields"}},
+		pass.Flag{Name: FrameReuse, Kind: pass.KindPrinter, Default: 1, Doc: "a rule's invocation in a TypeScript parser closes its capture frame, which a later frame of its size reuses",
+			Tradeoff:  "One array less per invocation of a rule with captures, against a pool of closed frames that the parser keeps (at most 256 of a size) and the emptying of each frame at its close",
+			Mechanism: "G330", Record: 190, Backends: pass.On(pass.BackendTypeScript),
+			Witnesses: []string{"capture frames", "recovery"}},
 	)
 }

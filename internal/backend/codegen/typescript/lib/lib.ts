@@ -1030,6 +1030,11 @@ export type Frame = (Node | null)[];
 
 export const emptyFrame: Frame = [];
 
+// A closed frame is kept (Parser.closedFrames) only if it has at most maxClosedSlots slots, and at most
+// maxClosedFrames are kept of a size: the frames of a deep recursion do not stay after it.
+const maxClosedSlots = 16;
+const maxClosedFrames = 256;
+
 export interface Rule {
   id: number;
   name: string;
@@ -3214,6 +3219,8 @@ export class Parser {
   env: Env | null = null;
   envDepth = 0; // the depth of env (Grammar.envDepth)
   frame: Frame = emptyFrame;
+  // closedFrames[n] are the frames of n slots that freeFrame closed, all empty, for slotFrame to give out.
+  closedFrames: Frame[][] = [];
   trail: { f: Frame; slot: number; old: Node | null }[] = [];
   cut = false;
 
@@ -3897,13 +3904,40 @@ export class Parser {
     return this.slotFrame(0);
   }
 
-  // slotFrame allocates a frame of n slots.
+  // slotFrame allocates a frame of n slots, a closed one of that size if there is one (freeFrame).
   slotFrame(n: number): Frame {
+    const closed = this.closedFrames[n];
+    if (closed !== undefined && closed.length > 0) {
+      this.allocValue(arrayBytes(n));
+      return closed.pop()!;
+    }
     const f: Frame = new Array(n);
     this.allocValue(arrayBytes(n));
     // Opening a frame counts no units: captures are no event of the parse.
     f.fill(null);
     return f;
+  }
+
+  // freeFrame ends the frame f of a rule's invocation (frame.close), which nothing refers to any more:
+  // a trail entry refers to f only if it was pushed while f was the current frame, which is between the
+  // opening of f and the end of its body, so after the trail had the length that the invocation took at its
+  // start; the invocation truncated the trail to that length and made the caller's frame current before
+  // it closes f, and the value of the rule holds the captures, not the frame. The frame, emptied, serves a
+  // later frame of its size, at the same cost in counted memory as a new one (slotFrame).
+  freeFrame(f: Frame): void {
+    const n = f.length;
+    if (n === 0 || n > maxClosedSlots) {
+      return;
+    }
+    let closed = this.closedFrames[n];
+    if (closed === undefined) {
+      closed = [];
+      this.closedFrames[n] = closed;
+    }
+    if (closed.length < maxClosedFrames) {
+      f.fill(null);
+      closed.push(f);
+    }
   }
 
   // kids returns kidStack[base:] as a child list and pops it. It counts no units: gathering the values
@@ -7321,7 +7355,11 @@ export class StreamParser extends Parser {
   // keeps them and no release returns them.
   streamStart(): void {
     this.values = 0;
+    this.trailFloor = this.trail.length;
   }
+
+  // trailFloor is the length of the trail when the repetition began (streamStart); a release truncates to it.
+  trailFloor = 0;
 
   // streamCheck is stream.check: it observes the signal, then the memory count, around a delivery.
   streamCheck(): void {
@@ -7401,9 +7439,14 @@ export class StreamParser extends Parser {
   }
 
   // streamRelease is stream.release: the calls of the committed elements have returned, and no later
-  // backtracking reaches the trail entries they made.
+  // backtracking reaches the trail entries they made. It drops the entries above trailFloor: the entries
+  // below it are those that the start rule's call made before its repetition began, which its own end
+  // drops. The mark of every invocation that encloses a release is at most the floor (that is the start
+  // rule's call at depth 1, which is the only one that streams, and it began before its repetition), so
+  // no invocation ends with a mark above the trail, and no entry of a frame that a rule closes survives
+  // its end (frame.close, freeFrame).
   streamRelease(): void {
-    truncate(this.trail, 0);
+    truncate(this.trail, this.trailFloor);
     // The values built since the last release belong to the elements delivered since: a stream hands
     // them over, but a memo entry or skip record that a prune keeps may still reference them, so the
     // count keeps them until a prune discards every holder stored by now (releaseRetired).

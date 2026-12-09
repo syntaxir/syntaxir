@@ -55,7 +55,7 @@ func TestStreamMemoryHeld(t *testing.T) {
 func TestStreamMemoryHeldMutants(t *testing.T) {
 	node := tooltest.RequireNode(t)
 	mutants := []struct{ name, old, new, want string }{
-		{"prefix", "  streamStart(): void {\n    this.values = 0;\n  }", "  streamStart(): void {}", "prefix:"},
+		{"prefix", "  streamStart(): void {\n    this.values = 0;\n    this.trailFloor = this.trail.length;\n  }", "  streamStart(): void {}", "prefix:"},
 		{"release at commit", "if (this.values > 0) this.retired.push({ bytes: this.values, high: this.memoHigh });",
 			"if (this.control !== null) this.control.mem -= this.values;", "retire:"},
 		{"release past holders", "this.retired[n]!.high < pos", "true", "retire:"},

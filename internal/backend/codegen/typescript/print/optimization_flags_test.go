@@ -53,6 +53,7 @@ func TestOptimizationDisabledTSParity(t *testing.T) {
 		{"sparse-memo", []string{"sparse-memo"}, nil},
 		{"ts-guarded-lengths", []string{"ts-guarded-lengths"}, nil},
 		{"ts-shared-empty-fields", []string{"ts-shared-empty-fields"}, nil},
+		{"ts-frame-reuse", []string{"ts-frame-reuse"}, nil},
 		{"all", all, nil},
 		{"ts-literal-sharing", nil, map[string]int{"ts-literal-sharing": 1}},
 	}

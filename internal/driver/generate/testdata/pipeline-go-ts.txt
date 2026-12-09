@@ -161,7 +161,7 @@ pipeline program -> []output {
             specialize!
           }
           ts-printable!
-          print-ts![method-sharing,literal-sharing,used-features,sparse-memo,ts-guarded-lengths,ts-shared-empty-fields]
+          print-ts![method-sharing,literal-sharing,used-features,sparse-memo,ts-guarded-lengths,ts-shared-empty-fields,ts-frame-reuse]
         }
       }
     }

@@ -32,6 +32,7 @@ type libRef uint
 const (
 	refBareLengths libRef = 1 << iota // ts-guarded-lengths off
 	refOwnFields                      // ts-shared-empty-fields off
+	refOwnFrames                      // ts-frame-reuse off
 )
 
 // libSwitches are the optimized texts of lib.ts that a setting turns into their reference forms: each
@@ -41,9 +42,19 @@ var libSwitches = []struct {
 	bit       libRef
 	flag      string
 	fast, ref string
+	// every makes the text one of every occurrence, of which a library may have none (a call in a method
+	// that the parser does not specialize); otherwise it occurs once.
+	every bool
 }{
-	{refBareLengths, "ts-guarded-lengths", "if (a.length > n) a.length = n;", "a.length = n;"},
-	{refOwnFields, "ts-shared-empty-fields", "v.fields === noFields ? noFields : v.fields.slice()", "v.fields.slice()"},
+	{refBareLengths, "ts-guarded-lengths", "if (a.length > n) a.length = n;", "a.length = n;", false},
+	{refOwnFields, "ts-shared-empty-fields", "v.fields === noFields ? noFields : v.fields.slice()", "v.fields.slice()", false},
+	{refOwnFrames, "ts-frame-reuse", "this.freeFrame(f);", "", true},
+	{refOwnFrames, "ts-frame-reuse", `    const closed = this.closedFrames[n];
+    if (closed !== undefined && closed.length > 0) {
+      this.allocValue(arrayBytes(n));
+      return closed.pop()!;
+    }
+`, "", false},
 }
 
 // tsExportDecl matches an exported declaration of the library.
@@ -137,10 +148,10 @@ func assembleLib(fsys fs.FS, features common.FeatureSet, ms []tsMethod, refs lib
 		if refs&sw.bit == 0 {
 			continue
 		}
-		if strings.Count(src, sw.fast) != 1 {
+		if n := strings.Count(src, sw.fast); n != 1 && !(sw.every && n > 1) && !(sw.every && n == 0) {
 			return nil, fmt.Errorf("the TypeScript library's %s text %q does not occur once", sw.flag, sw.fast)
 		}
-		src = strings.Replace(src, sw.fast, sw.ref, 1)
+		src = strings.Replace(src, sw.fast, sw.ref, -1)
 	}
 	i := strings.Index(src, tsLibMarker)
 	if i < 0 {
@@ -183,6 +194,7 @@ func assembleLib(fsys fs.FS, features common.FeatureSet, ms []tsMethod, refs lib
 type LibSettings struct {
 	GuardedLengths    bool // ts-guarded-lengths
 	SharedEmptyFields bool // ts-shared-empty-fields
+	FrameReuse        bool // ts-frame-reuse
 }
 
 // refs returns the reference forms that the library gets under the settings.
@@ -193,6 +205,9 @@ func (st LibSettings) refs() libRef {
 	}
 	if !st.SharedEmptyFields {
 		r |= refOwnFields
+	}
+	if !st.FrameReuse {
+		r |= refOwnFrames
 	}
 	return r
 }
