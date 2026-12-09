@@ -100,7 +100,7 @@ under Node (`ts`), the ten language grammars of its `cmd/profilematrix` with the
 (`matrix`) and the cross-tool wedge (`wedge`), records the sizes of the generated parsers (`size`), saves the raw
 results of a capture in a directory of its own. The performance board is built from a capture and published as a
 board version, with the figures that the guides quote computed from the board; `site/benchmarks.json` pins one
-version, and `go run ./cmd/timed pin` moves the pin, the copy of the figures in `site/figures.json` and the quoted
+version, and `go run ./cmd/board pin` moves the pin, the copy of the figures in `site/figures.json` and the quoted
 figures in one change, after it checks that the version gives every figure that a document quotes.
 
 ### Timed Measurement Method

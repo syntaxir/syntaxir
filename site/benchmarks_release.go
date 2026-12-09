@@ -7,7 +7,7 @@ package main
 // assets, and site/figures.json is the pinned release's figures.json. The site build downloads the
 // pinned RESULTS.md, checks it against the pin and renders it as the page of docs/benchmarks.md;
 // a test checks every quoted figure (<!-- fig:NAME -->...<!-- /fig -->) against site/figures.json.
-// go run ./cmd/timed pin of the bench repository writes the pin, the figures and the quotes in one
+// go run ./cmd/board pin of the bench repository writes the pin, the figures and the quotes in one
 // change.
 
 import (
@@ -97,7 +97,7 @@ func readBenchPin(repo string) (benchPin, error) {
 		return p, err
 	}
 	if got := hashBytes(figures); got != p.FiguresSHA256 {
-		return p, fmt.Errorf("%s has SHA-256 %s, but %s pins %s: write both with go run ./cmd/timed pin of %s", benchFiguresFile, got, benchPinFile, p.FiguresSHA256, p.Repository)
+		return p, fmt.Errorf("%s has SHA-256 %s, but %s pins %s: write both with go run ./cmd/board pin of %s", benchFiguresFile, got, benchPinFile, p.FiguresSHA256, p.Repository)
 	}
 	return p, nil
 }

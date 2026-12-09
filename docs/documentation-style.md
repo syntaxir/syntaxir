@@ -189,9 +189,9 @@ Every example is run, and its output is pasted from that run. An example that a 
   between machines.
 - A number that a guide takes from the benchmark results (a range of ratios, a time) is not typed in. Mark it
   `<!-- fig:NAME -->0.44–0.61×<!-- /fig -->` with a figure `NAME` of [benchmarks.md](benchmarks.md#figures-quoted-elsewhere):
-  `go run ./cmd/timed pin` of [syntaxir/bench](https://github.com/syntaxir/bench) rewrites the marked text with the
+  `go run ./cmd/board pin` of [syntaxir/bench](https://github.com/syntaxir/bench) rewrites the marked text with the
   figures of the pinned results (`site/figures.json`), and a test of the site fails when it differs. A figure that the
-  catalog lacks is added to `cmd/timed/figures.go` of syntaxir/bench. A number from a measurement that
+  catalog lacks is added to `boardgen/figures.go` of syntaxir/bench. A number from a measurement that
   the page itself describes (the output of a program that the page shows) stays in the page.
 
 ## Before Committing a Page
