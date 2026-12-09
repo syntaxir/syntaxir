@@ -9,23 +9,26 @@ import (
 	"fmt"
 	"html/template"
 	"math"
+	"slices"
 	"strings"
 
 	"github.com/syntaxir/bench/board"
 )
 
 type hostileView struct {
-	Caps     capsView
-	Tools    *toolChart
-	Families []*familyView
-	Columns  []*entrantView // the matrix's columns, every entrant in board order
-	Stops    []*stopGroup
-	Cancel   *cancelCard
-	Cases    []*caseCharts
-	Losses   *lossesView
-	Matrix   *matrixView // SyntaxIR's default entrant beside the other tools
-	SyntaxIR *matrixView // every SyntaxIR backend and variant
-	Answer   answer
+	Caps       capsView
+	Tools      *toolChart
+	Families   []*familyView
+	Columns    []*entrantView // the matrix's columns, every entrant in board order
+	Stops      []*stopGroup
+	StopMap    *stopMatrix
+	Cancel     *cancelCard
+	Cases      []*caseCharts
+	CaseAnswer answer
+	Losses     *lossesView
+	Matrix     *matrixView // SyntaxIR's default entrant beside the other tools
+	SyntaxIR   *matrixView // every SyntaxIR backend and variant
+	Answer     answer
 }
 
 type capsView struct{ Wall, Memory, Input string }
@@ -99,8 +102,12 @@ type stopRow struct {
 }
 
 type cancelCard struct {
-	Axis axis
-	Rows []*cancelRow
+	Axis     axis
+	Rows     []*cancelRow
+	Main     []*cancelRow // SyntaxIR's default entrant and every other tool
+	SyntaxIR []*cancelRow // every SyntaxIR entrant
+	Cases    []string     // the cases the latencies are measured on
+	Answer   answer
 }
 
 type cancelRow struct {
@@ -109,13 +116,24 @@ type cancelRow struct {
 	Value   cellValue
 	Has     bool
 	Pos     string
+	Tone    string // the entrant's tone, or toneWinner for the quickest when it is another tool
+	Lead    bool
+	Num     string // the latency in the axis unit, a bare number
+	Before  bool   // the number sits before the dot, near the right edge
+
+	latency  *float64
+	measured bool // a latency, or a run that did not honour cancellation
 }
 
 // caseCharts are a case's time and peak memory against input size, one line per entrant with runs.
 type caseCharts struct {
 	ID, Title, Family string
-	Time, Memory      *seriesChart
-	Without           []string // entrants with a marker instead of runs, with the marker
+	First, Last       bool         // the first and the last case of its family
+	State, Glyph      string       // how SyntaxIR's default entrant ends, as in the matrix
+	Words             string       // the state in words, for one case
+	Time, Memory      *seriesChart // SyntaxIR's default entrant and every other tool's default
+	SxTime, SxMemory  *seriesChart // every SyntaxIR entrant, for the SyntaxIR-only view
+	Without           []string     // the entrants with a marker instead of runs, grouped by the marker
 }
 
 // lossesView is SyntaxIR's own blow-ups: every case for every SyntaxIR entrant, default and variants.
@@ -178,11 +196,31 @@ func (v *boardView) hostile() *hostileView {
 	}
 
 	hv.Stops = v.stops(h)
+	hv.StopMap = v.stopMatrix(hv.Stops)
 	hv.Cancel = v.cancellation(h)
 
-	for _, c := range h.Cases {
-		hv.Cases = append(hv.Cases, v.caseCharts(c, families[c.Family], columns, cells, h.Caps))
+	var focus *entrantView
+	for _, e := range columns {
+		if e.Focus {
+			focus = e
+		}
 	}
+	for i, c := range h.Cases {
+		cc := v.caseCharts(c, families[c.Family], columns, cells, h.Caps)
+		cc.First = i == 0 || h.Cases[i-1].Family != c.Family
+		cc.Last = i == len(h.Cases)-1 || h.Cases[i+1].Family != c.Family
+		if focus != nil {
+			cc.State = caseState(cells[[2]string{c.ID, focus.ID}])
+			for _, st := range cellStates {
+				if st.key == cc.State {
+					cc.Glyph = st.glyph
+				}
+			}
+			cc.Words = caseWords[cc.State]
+		}
+		hv.Cases = append(hv.Cases, cc)
+	}
+	hv.CaseAnswer = caseAnswer(hv.Cases)
 
 	l := &lossesView{}
 	for _, e := range columns {
@@ -380,23 +418,109 @@ func (v *boardView) cancellation(h board.Hostile) *cancelCard {
 	}
 	cc := &cancelCard{Axis: s.logAxisOf(durationUnit(max))}
 	for _, c := range h.Cancel {
-		r := &cancelRow{Entrant: v.Entrants.get(c.Entrant), Case: c.Case, Value: valueText(c.LatencyNs, cc.Axis.Unit)}
+		e := v.Entrants.get(c.Entrant)
+		r := &cancelRow{Entrant: e, Case: c.Case, Value: valueText(c.LatencyNs, cc.Axis.Unit), Tone: e.Colour, Lead: e.Focus}
+		r.measured = c.LatencyNs.Value != nil || c.LatencyNs.Marker == board.MarkerNotHonoured
 		if x := c.LatencyNs.Value; x != nil {
-			r.Has, r.Pos = true, cc.Axis.pct(*x)
+			r.Has, r.Pos, r.latency = true, cc.Axis.pct(*x), x
+			r.Num, r.Before = sig3(*x/cc.Axis.Unit.Scale), cc.Axis.frac(*x) > 0.8
+		}
+		if !slices.Contains(cc.Cases, c.Case) {
+			cc.Cases = append(cc.Cases, c.Case)
+		}
+		if e.SyntaxIR {
+			cc.SyntaxIR = append(cc.SyntaxIR, r)
+		}
+		// The main list leaves out the tools without an equivalent grammar; the table keeps them.
+		if (!e.SyntaxIR || e.Focus) && r.measured {
+			cc.Main = append(cc.Main, r)
 		}
 		cc.Rows = append(cc.Rows, r)
 	}
+	// The quickest latency that makes a claim, when it is another tool's, is set in ink.
+	var best *cancelRow
+	for _, r := range cc.Rows {
+		if r.Has && !r.Value.Noisy && (best == nil || *r.valueOf() < *best.valueOf()) {
+			best = r
+		}
+	}
+	if best != nil && !best.Entrant.SyntaxIR {
+		best.Tone, best.Lead = toneWinner, true
+	}
+	cc.Answer = cc.answer()
 	return cc
+}
+
+// answer states how many tools return after a cancellation, and SyntaxIR's latency only when it is
+// not noisy: a noisy value makes no claim.
+func (cc *cancelCard) answer() answer {
+	var a answer
+	returned, noisy, measured := 0, 0, 0
+	var focus *cancelRow
+	for _, r := range cc.Rows {
+		if r.measured {
+			measured++
+		}
+		if r.Has {
+			returned++
+			if r.Value.Noisy {
+				noisy++
+			}
+		}
+		if r.Entrant != nil && r.Entrant.Focus {
+			focus = r
+		}
+	}
+	if measured == 0 {
+		return a
+	}
+	if focus != nil && focus.Has && !focus.Value.Noisy {
+		a.say("SyntaxIR returns ", false)
+		a.say(focus.Value.Text, true)
+		a.say(" after its context is cancelled. ", false)
+	}
+	a.say(fmt.Sprint(returned), true)
+	a.say(fmt.Sprintf(" of the %d tools measured return before the cap", measured), false)
+	var refused []string
+	for _, r := range cc.Rows {
+		if r.measured && !r.Has {
+			refused = append(refused, r.Entrant.Label())
+		}
+	}
+	switch len(refused) {
+	case 0:
+	case 1:
+		a.say("; "+refused[0]+" does not honour cancellation", false)
+	default:
+		a.say("; "+joinWords(refused)+" do not honour cancellation", false)
+	}
+	switch {
+	case noisy == 0:
+		a.say(".", false)
+	case noisy == returned && noisy > 1:
+		a.say(". Every latency is noisy, so none makes a claim.", false)
+	case noisy == returned:
+		a.say(". The latency is noisy, so it makes no claim.", false)
+	default:
+		a.say(fmt.Sprintf(". %d of the latencies are noisy and make no claim.", noisy), false)
+	}
+	return a
 }
 
 func (v *boardView) caseCharts(c board.Case, f board.Family, columns []*entrantView, cells map[[2]string]board.Cell, caps board.Caps) *caseCharts {
 	cv := &caseCharts{ID: "case-" + c.ID, Title: c.ID, Family: f.Name}
 	var xs, ts, ms span
 	var withRuns []board.Cell
+	var markers []string
+	without := map[string][]string{}
 	for _, e := range columns {
 		cell := cells[[2]string{c.ID, e.ID}]
 		if cell.Marker != "" {
-			cv.Without = append(cv.Without, e.Name+": "+markerLabel(cell.Marker))
+			w := markerLabel(cell.Marker)
+			if !slices.Contains(markers, w) {
+				markers = append(markers, w)
+			}
+			without[w] = append(without[w], e.Label())
 			continue
 		}
 		withRuns = append(withRuns, cell)
@@ -411,11 +535,14 @@ func (v *boardView) caseCharts(c board.Case, f board.Family, columns []*entrantV
 	}
 	ts.add(float64(caps.WallNs))
 	ms.add(float64(caps.MemoryBytes))
-	chart := func(name string, s span, u unit, get func(board.HostileRun) board.Value, capV float64, capLabel string) *seriesChart {
+	chart := func(name string, s span, u unit, get func(board.HostileRun) board.Value, capV float64, capLabel string, variants bool) *seriesChart {
 		p := plot{X: inputAxis(xs), Y: s.logAxisOf(u), Top: plotTop, Height: plotHeight}
-		ch := &seriesChart{Measure: name, Unit: u.Name, Plot: p}
+		ch := &seriesChart{Measure: name, Unit: u.Name, Plot: p, Variants: variants}
 		for _, cell := range withRuns {
 			e := v.Entrants.get(cell.Entrant)
+			if (variants && !e.SyntaxIR) || (!variants && !(e.Default && (!e.SyntaxIR || e.Focus))) {
+				continue
+			}
 			sl := &seriesLine{Entrant: e, Label: e.Name}
 			for _, r := range cell.Runs {
 				x := get(r)
@@ -436,6 +563,9 @@ func (v *boardView) caseCharts(c board.Case, f board.Family, columns []*entrantV
 			ch.Series = append(ch.Series, sl)
 		}
 		ch.Guides = append(ch.Guides, p.capGuide(capV, capLabel))
+		if !variants {
+			placeDirect(ch)
+		}
 		return ch
 	}
 	tmax, mmax := 1.0, 1.0
@@ -445,8 +575,16 @@ func (v *boardView) caseCharts(c board.Case, f board.Family, columns []*entrantV
 	if ms.ok {
 		mmax = ms.max
 	}
-	cv.Time = chart("Time", ts, durationUnit(tmax), func(r board.HostileRun) board.Value { return r.TimeNs }, float64(caps.WallNs), "wall-clock cap "+fmtDuration(float64(caps.WallNs)))
-	cv.Memory = chart("Peak memory", ms, bytesUnit(mmax), func(r board.HostileRun) board.Value { return r.PeakBytes }, float64(caps.MemoryBytes), "memory cap "+fmtBytes(float64(caps.MemoryBytes)))
+	timeOf := func(r board.HostileRun) board.Value { return r.TimeNs }
+	memOf := func(r board.HostileRun) board.Value { return r.PeakBytes }
+	wall, mem := "wall-clock cap "+fmtDuration(float64(caps.WallNs)), "memory cap "+fmtBytes(float64(caps.MemoryBytes))
+	cv.Time = chart("Time", ts, durationUnit(tmax), timeOf, float64(caps.WallNs), wall, false)
+	cv.Memory = chart("Peak memory", ms, bytesUnit(mmax), memOf, float64(caps.MemoryBytes), mem, false)
+	cv.SxTime = chart("Time", ts, durationUnit(tmax), timeOf, float64(caps.WallNs), wall, true)
+	cv.SxMemory = chart("Peak memory", ms, bytesUnit(mmax), memOf, float64(caps.MemoryBytes), mem, true)
+	for _, m := range markers {
+		cv.Without = append(cv.Without, joinWords(without[m])+" ("+m+")")
+	}
 	return cv
 }
 
@@ -844,4 +982,151 @@ func lowerFirst(s string) string {
 		return s
 	}
 	return strings.ToLower(s[:1]) + s[1:]
+}
+
+// stopMatrix is the cost to stop as a matrix of the case sizes where some run ended early against the
+// entrants: how each run ended, with its time and peak memory at the end in the tooltip.
+type stopMatrix struct {
+	States  map[string]bool // the states that occur, for the key
+	Columns []*entrantView
+	Rows    []*stopMatrixRow
+	Answer  answer
+}
+
+type stopMatrixRow struct {
+	Case, Input string
+	Cells       []*matrixCell
+}
+
+func (v *boardView) stopMatrix(groups []*stopGroup) *stopMatrix {
+	seen := map[string]bool{}
+	for _, g := range groups {
+		for _, r := range g.Rows {
+			seen[r.Entrant.ID] = true
+		}
+	}
+	m := &stopMatrix{States: map[string]bool{}}
+	for _, e := range v.Entrants.List {
+		if seen[e.ID] {
+			m.Columns = append(m.Columns, e)
+		}
+	}
+	type tally struct{ stops, killed, crashed, total int }
+	count := map[string]*tally{}
+	for _, g := range groups {
+		row := &stopMatrixRow{Case: g.Case, Input: g.Input}
+		for _, e := range m.Columns {
+			mc := &matrixCell{Entrant: e, State: "absent"}
+			for _, r := range g.Rows {
+				if r.Entrant != e {
+					continue
+				}
+				t := count[e.ID]
+				if t == nil {
+					t = &tally{}
+					count[e.ID] = t
+				}
+				t.total++
+				switch board.Outcome(r.Outcome) {
+				case board.OutcomeRunaway:
+					mc.State = "killed"
+					t.killed++
+				case board.OutcomeControlledStop:
+					mc.State = "stop"
+					t.stops++
+				case board.OutcomeCrash:
+					mc.State = "crash"
+					t.crashed++
+				default:
+					mc.State = "complete"
+				}
+				mc.Glyph = r.Icon
+				if mc.State == "complete" {
+					mc.Glyph = "●"
+				}
+				mc.Title = fmt.Sprintf("%s, %s at %s: %s after %s, peak %s", e.Label(), g.Case, g.Input, endLabel(board.Outcome(r.Outcome), r.Message), r.Time.Text, r.Memory.Text)
+			}
+			m.States[mc.State] = true
+			row.Cells = append(row.Cells, mc)
+		}
+		m.Rows = append(m.Rows, row)
+	}
+	// The answer: SyntaxIR's default entrant first, then each other tool, by how their runs ended.
+	var a answer
+	for _, e := range m.Columns {
+		t := count[e.ID]
+		if t == nil || (e.SyntaxIR && !e.Focus) {
+			continue
+		}
+		if len(a) > 0 {
+			a.say(" ", false)
+		}
+		name := e.Label()
+		if e.Focus {
+			name = "SyntaxIR"
+		}
+		a.say(name+" ends early on ", false)
+		a.say(fmt.Sprint(t.total), true)
+		a.say(fmt.Sprintf(" of these %d case sizes", len(m.Rows)), false)
+		switch {
+		case t.killed == t.total:
+			a.say(": killed at a cap on every one.", false)
+		case t.stops == t.total:
+			a.say(": it stops cleanly by its own limit on every one.", false)
+		case t.crashed == t.total:
+			a.say(": it crashes on every one.", false)
+		default:
+			var parts []string
+			if t.killed > 0 {
+				parts = append(parts, fmt.Sprintf("killed at a cap on %d", t.killed))
+			}
+			if t.crashed > 0 {
+				parts = append(parts, fmt.Sprintf("crashes on %d", t.crashed))
+			}
+			if t.stops > 0 {
+				parts = append(parts, fmt.Sprintf("stops cleanly by its own limit on %d", t.stops))
+			}
+			a.say(": "+strings.Join(parts, ", ")+".", false)
+		}
+	}
+	m.Answer = a
+	return m
+}
+
+func (r *cancelRow) valueOf() *float64 { return r.latency }
+
+// caseWords are the states of one case for one entrant, in words.
+var caseWords = map[string]string{
+	"crash":      "crashes",
+	"killed":     "killed at a cap",
+	"unexpected": "ends unexpectedly",
+	"faster":     "grows faster than the input",
+	"stop":       "stops cleanly by its own limit",
+	"complete":   "completes in proportion",
+	"later":      "not yet measured",
+	"none":       "no equivalent grammar",
+}
+
+// caseAnswer counts the cases where SyntaxIR's default entrant completes in proportion or grows
+// faster: the kills and stops are the hostile summary's.
+func caseAnswer(cases []*caseCharts) answer {
+	var a answer
+	n := map[string]int{}
+	for _, c := range cases {
+		n[c.State]++
+	}
+	if len(cases) == 0 || n[""] == len(cases) {
+		return a
+	}
+	a.say("SyntaxIR grows faster than the input on ", false)
+	if n["faster"] == 0 {
+		a.say(fmt.Sprintf("none of the %d cases", len(cases)), false)
+	} else {
+		a.say(fmt.Sprint(n["faster"]), true)
+		a.say(fmt.Sprintf(" of the %d cases", len(cases)), false)
+	}
+	a.say("; it completes in proportion on ", false)
+	a.say(fmt.Sprint(n["complete"]), true)
+	a.say(". Open a case for its time and peak memory against the input size, for every tool that runs it.", false)
+	return a
 }

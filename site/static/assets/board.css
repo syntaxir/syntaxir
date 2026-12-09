@@ -383,7 +383,11 @@ code.wrap { overflow-wrap: anywhere; word-break: break-all; }
 @media (max-width: 599px) {
   .hmatrix tbody th { white-space: normal; min-width: 8.5rem; font-size: 13px; padding-right: 8px; }
   .hm-col { width: 30px; }
+  .stopmap tbody th { min-width: 0; max-width: 8.5rem; overflow-wrap: anywhere; padding: 4px 8px 4px 0; line-height: 1.25; }
+  .stopmap tbody th .card-sub { display: block; }
+  .stopmap .hm-col { width: 26px; min-width: 26px; }
 }
+.stopmap tbody th .card-sub { font-size: 13px; }
 
 /* Small parse and edit: dot-and-whisker rows on the bar grid, the median to the 99th percentile. */
 .latency-kind { display: flex; flex-direction: column; gap: 8px; max-width: 1040px; }
@@ -428,3 +432,12 @@ code.wrap { overflow-wrap: anywhere; word-break: break-all; }
   .board-table.sizes thead th { white-space: normal; vertical-align: bottom; }
 }
 .board-table.sizes thead .num-col { white-space: normal; }
+
+/* Per case: one row per case under its family, with how SyntaxIR ends; the charts open below. */
+.case-list { display: flex; flex-direction: column; max-width: 1040px; }
+.board-section .case-family { font-size: var(--fs-body); margin: 16px 0 8px; }
+.case-row > summary { display: flex; flex-wrap: wrap; gap: 2px 16px; align-items: baseline; padding: 6px 0; border-top: 1px solid var(--line); font-weight: 400; }
+.case-row .case-name { color: var(--ink); min-width: 16rem; }
+.case-row .case-state { color: var(--ink-muted); font-size: 14px; }
+.case-row .case-state span { font-family: var(--font-display); margin-right: 4px; }
+.case-row .case-body { margin: 8px 0 24px; display: flex; flex-direction: column; gap: 12px; }

@@ -169,6 +169,12 @@ frame and links to the pinned board version. */}}
   {{else}}<span class="bar-track bar-none">{{template "value" .Median}}</span>{{end}}
 </li>{{end}}
 
+{{define "cancel-row"}}<li class="bar-row dot-row" data-entrant="{{.Entrant.ID}}">
+  <span class="bar-name {{.Tone}}{{if .Lead}} is-lead{{end}}" title="{{.Entrant.Name}}, {{.Entrant.Runtime}}">{{.Entrant.Label}}</span>
+  {{if .Has}}<span class="bar-track"><svg class="bar-svg" width="100%" height="22" role="img" aria-label="{{.Entrant.Label}}: {{.Value.Text}}{{if .Value.Noisy}}, noisy{{end}}"><title>{{.Entrant.Name}}: {{.Value.Text}}{{with .Value.Interval}} ({{.}}){{end}}{{if .Value.Noisy}}; noisy, no claim{{end}}</title><circle class="dot {{.Tone}}{{if .Value.Noisy}} dot-noisy{{end}}" cx="{{.Pos}}" cy="11" r="5"></circle><text class="bar-num {{.Tone}}{{if .Lead}} is-lead{{end}}" x="{{.Pos}}" dx="{{if .Before}}-10{{else}}10{{end}}" y="15"{{if .Before}} text-anchor="end"{{end}}>{{.Num}}{{if .Value.Noisy}}<tspan class="bar-flag"> noisy</tspan>{{end}}</text></svg></span>
+  {{else}}<span class="bar-track bar-none">{{template "value" .Value}}</span>{{end}}
+</li>{{end}}
+
 {{define "baraxis"}}<div class="bar-axis" aria-hidden="true"><span class="bar-name"></span><span class="bar-track"><svg width="100%" height="20">{{range .Major}}<line class="axis-tick" x1="{{.Pos}}" x2="{{.Pos}}" y1="0" y2="5"></line><text class="xtick" text-anchor="{{.Anchor}}" x="{{.Pos}}" y="18">{{.Label}}</text>{{end}}</svg></span></div>
 <p class="axis-unit">Megabytes of input per second; longer is faster. One axis for every class.</p>{{end}}
 
@@ -417,7 +423,15 @@ frame and links to the pinned board version. */}}
 </section>{{end}}</details>{{else}}{{template "frame" .}}{{end}}</section>
 
 <section class="board-section" aria-labelledby="stopping">{{template "section-head" (index .SectionMap "stopping")}}
-{{if .Version}}{{range .Hostile.Stops}}{{$g := .}}<details class="detail case-details"><summary><code>{{.Case}}</code> at {{.Input}}</summary><section class="card">
+{{if .Version}}{{if .Hostile.Stops}}{{with .Hostile.StopMap}}<p class="answer">{{template "lead" .Answer}}</p>
+<div class="hm-wrap"><table class="hmatrix stopmap">
+  <thead><tr><th scope="col" class="hm-family"><span class="sr-only">Case and input</span></th>{{range .Columns}}<th scope="col" class="hm-col{{if .SyntaxIR}} is-sx{{end}}{{if .Focus}} is-lead{{end}}" data-entrant="{{.ID}}" title="{{.Name}}, {{.Runtime}}"><span>{{.Label}}</span></th>{{end}}</tr></thead>
+  <tbody>{{range .Rows}}<tr><th scope="row">{{.Case}} <span class="card-sub">{{.Input}}</span></th>{{range .Cells}}<td class="hm-cell s-{{.State}}{{if .Entrant.SyntaxIR}} is-sx{{end}}" data-entrant="{{.Entrant.ID}}"{{with .Title}} title="{{.}}"{{end}}><span aria-hidden="true">{{.Glyph}}</span>{{with .Title}}<span class="sr-only">{{.}}</span>{{end}}</td>{{end}}</tr>{{end}}</tbody>
+</table></div>
+<ul class="hm-key">{{if .States.stop}}<li><span class="s-stop">■</span> stops cleanly by its own limit</li>{{end}}{{if .States.killed}}<li><span class="s-killed">✕</span> killed at a cap</li>{{end}}{{if .States.crash}}<li><span class="s-crash">✱</span> crash</li>{{end}}{{if .States.complete}}<li><span class="s-complete">●</span> completes</li>{{end}}</ul>
+<p class="chart-foot">A row is a case at the size the capture records the cost to stop at; a blank cell is a tool with no stop recorded there. The tooltip gives the time and peak memory at the end.</p>{{end}}
+<details class="detail"><summary>Time, peak memory and message at the end, case by case</summary>
+{{range .Hostile.Stops}}{{$g := .}}<details class="detail case-details nested"><summary><code>{{.Case}}</code> at {{.Input}}</summary><section class="card">
   <h3><code>{{.Case}}</code> at {{.Input}}</h3>
   <p class="card-sub">Time and peak memory at the end of the run: at the stop for a controlled stop, at the cap for a runaway. Logarithmic; the dashed line is the cap.</p>
   <h4>Time at the end, in {{.Time.Unit.Name}}</h4>
@@ -434,21 +448,25 @@ frame and links to the pinned board version. */}}
   {{template "dotaxis" .Memory}}
   <h4>How each run ended</h4>
   <ul class="stop-messages" data-groupable>{{range .Rows}}<li data-entrant="{{.Entrant.ID}}">{{template "entrant" .Entrant}}: <span class="end-key o-{{.Outcome}}">{{.Icon}}</span> {{.Label}}{{with .Message}} <code class="wrap">{{.}}</code>{{end}}</li>{{end}}</ul>
-</section></details>{{else}}<p class="frame-note">Not yet measured.</p>{{end}}
+</section></details>{{end}}</details>{{else}}<p class="frame-note">Not yet measured.</p>{{end}}
 <h3 id="cancellation">The latency of a cancellation</h3>
-<p class="chart-note">From cancelling the parse's context to the parse returning, logarithmic. A tool that takes no context, or does not return before the cap, does not honour cancellation.</p>
-{{with .Hostile.Cancel}}<ul class="dots" data-groupable>{{range .Rows}}<li class="dot-row" data-entrant="{{.Entrant.ID}}">
-  <div class="bar-label">{{template "entrant" .Entrant}} <span class="dot-sub"><code>{{.Case}}</code></span> <span class="bar-value">{{template "value" .Value}}</span></div>
-  {{if .Has}}<svg class="dot-svg" width="100%" height="16" aria-hidden="true"><circle class="dot {{.Entrant.Colour}}" cx="{{.Pos}}" cy="8" r="5"></circle></svg>{{end}}
-</li>{{end}}</ul>
-{{template "dotaxis" .Axis}}{{end}}{{else}}{{template "frame" .}}{{end}}</section>
+{{with .Hostile.Cancel}}<p class="answer">{{template "lead" .Answer}}</p>
+<ol class="bars dots">{{range .Main}}{{template "cancel-row" .}}{{end}}</ol>
+{{if gt (len .SyntaxIR) 1}}<details class="detail syntaxir-only"><summary>SyntaxIR only: every backend and variant</summary><ol class="bars dots">{{range .SyntaxIR}}{{template "cancel-row" .}}{{end}}</ol></details>{{end}}
+<div class="bar-axis" aria-hidden="true"><span class="bar-name"></span><span class="bar-track"><svg width="100%" height="20">{{range .Axis.Major}}<line class="axis-tick" x1="{{.Pos}}" x2="{{.Pos}}" y1="0" y2="5"></line><text class="xtick" text-anchor="{{.Anchor}}" x="{{.Pos}}" y="18">{{.Label}}</text>{{end}}</svg></span></div>
+<p class="axis-unit">In {{.Axis.Unit.Name}}, logarithmic, from cancelling the parse's context to the parse returning{{with .Cases}}, on {{range $i, $c := .}}{{if $i}}, {{end}}{{$c}}{{end}}{{end}}. A hollow dot is noisy and makes no claim. A tool that takes no context, or does not return before the cap, does not honour cancellation.</p>
+<details class="detail"><summary>Intervals and every row</summary><table class="board-table">
+  <thead><tr><th>Entrant</th><th>Case</th><th>Latency</th></tr></thead>
+  <tbody data-groupable>{{range .Rows}}<tr data-entrant="{{.Entrant.ID}}"><td data-label="Entrant">{{template "entrant" .Entrant}}</td><td data-label="Case">{{.Case}}</td><td data-label="Latency">{{template "value" .Value}}</td></tr>{{end}}</tbody>
+</table></details>{{end}}{{else}}{{template "frame" .}}{{end}}</section>
 
 <section class="board-section" aria-labelledby="per-case">{{template "section-head" (index .SectionMap "per-case")}}
-{{if .Version}}{{range .Hostile.Cases}}<details class="detail case-details"><summary><code>{{.Title}}</code> <span class="card-sub">{{.Family}}</span></summary><section class="card" id="{{.ID}}">
-  <h3><code>{{.Title}}</code> <span class="card-sub">{{.Family}}</span></h3>
+{{if .Version}}{{with .Hostile.CaseAnswer}}<p class="answer">{{template "lead" .}}</p>{{end}}
+{{range .Hostile.Cases}}{{if .First}}<div class="case-list"><h3 class="case-family">{{.Family}}</h3>{{end}}<details class="detail case-details case-row"><summary><span class="case-name">{{.Title}}</span>{{if .State}} <span class="case-state"><span class="s-{{.State}}" aria-hidden="true">{{.Glyph}}</span> SyntaxIR {{.Words}}</span>{{end}}</summary><section class="case-body" id="{{.ID}}">
   <div class="pair">{{template "xy" .Time}}{{template "xy" .Memory}}</div>
-  {{with .Without}}<p class="chart-note">Without runs: {{range $i, $w := .}}{{if $i}}; {{end}}{{$w}}{{end}}.</p>{{end}}
-</section></details>{{end}}{{else}}{{template "frame" .}}{{end}}</section>
+  {{if gt (len .SxTime.Series) 1}}<details class="detail syntaxir-only"><summary>SyntaxIR only: every backend and variant</summary><div class="pair">{{template "xy" .SxTime}}{{template "xy" .SxMemory}}</div></details>{{end}}
+  {{with .Without}}<p class="chart-note">Not drawn: {{range $i, $w := .}}{{if $i}}; {{end}}{{$w}}{{end}}.</p>{{end}}
+</section></details>{{if .Last}}</div>{{end}}{{end}}{{else}}{{template "frame" .}}{{end}}</section>
 
 <section class="board-section" aria-labelledby="syntaxir-losses">{{template "section-head" (index .SectionMap "syntaxir-losses")}}
 {{if .Version}}{{with .Hostile.SyntaxIR}}<p class="answer">{{template "lead" .LossesAnswer}}</p>
