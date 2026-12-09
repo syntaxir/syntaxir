@@ -789,13 +789,16 @@ type scatterPoint struct {
 	Entrant *entrantView
 	Tone    string // the row's tone class
 	Lead    bool   // set in bold: SyntaxIR's default entrant or a winner
-	DY      string // the label's offset from the mark, moved down where labels would overlap
 	alloc   string // the allocated bytes, for the answer
 	Class   string // the output class, named in the mark's tooltip
 	Shape   string // the language's mark: runtimeShape
-	Label   string // the entrant's name, labelled beside the mark
-	Anchor  string // "start", or "end" to keep a label near the right edge inside the plot
-	DX      string
+	// Labelled points (SyntaxIR's default entrant and the winner) are named in the label column
+	// beside the plot, at LabelY, with a leader line from the mark; the others are named in their
+	// tooltip and the table only, so that no label covers a mark.
+	Labelled    bool
+	Long, Short string // the name, clipped to fit the column
+	ShortClass  string // on narrow screens, the output class on a second line when two share the chart
+	LabelY      string
 	point
 }
 
@@ -823,7 +826,8 @@ type directLabel struct {
 	Long, Short  string // the names, clipped to fit the column; Full is the whole name, for the tooltip
 	Full         string
 	ID           string // the entrant, whose colour the label takes like its line
-	Colour       string // the entrant's colour class
+	Colour       string // the entrant's tone class
+	Identity     string // the entrant's identity colour class
 }
 
 // clip shortens a label to n characters, marking the cut.
@@ -934,7 +938,7 @@ func placeDirect(ch *seriesChart) {
 	for i, e := range ends {
 		e.line.Direct = &directLabel{
 			X: e.x, Y: strconv.FormatFloat(e.y, 'f', 1, 64), LabelY: strconv.FormatFloat(ys[i], 'f', 1, 64),
-			Long: clip(e.line.Entrant.Label(), 34), Short: clip(e.line.Entrant.Label(), 18), Full: e.line.Entrant.Name, ID: e.line.Entrant.ID, Colour: e.line.Entrant.Colour,
+			Long: clip(e.line.Entrant.Label(), 34), Short: clip(e.line.Entrant.Label(), 18), Full: e.line.Entrant.Name, ID: e.line.Entrant.ID, Colour: e.line.Entrant.Colour, Identity: e.line.Entrant.Identity,
 		}
 	}
 	ch.Direct = true
@@ -971,34 +975,47 @@ func scatter(rows []*contestRow, variants bool) *scatterChart {
 	for _, r := range drawn {
 		e := r.Entrant
 		title := fmt.Sprintf("%s, %s (%s): %s, %s allocated", e.Name, e.Runtime, e.Class, unitMBps.format(*r.bps.Value), fmtBytes(*r.alloc.Value))
-		sp := scatterPoint{Entrant: e, Tone: r.Tone, Lead: r.Lead, alloc: fmtBytes(*r.alloc.Value), Class: e.Class, Shape: runtimeShape(e.Runtime), Label: clip(e.Label(), 30), Anchor: "start", DX: "10", point: p.at(*r.alloc.Value, *r.bps.Value, title)}
+		sp := scatterPoint{Entrant: e, Tone: r.Tone, Lead: r.Lead, alloc: fmtBytes(*r.alloc.Value), Class: e.Class, Shape: runtimeShape(e.Runtime), point: p.at(*r.alloc.Value, *r.bps.Value, title)}
+		sp.Labelled = e.Focus || r.Tone == toneWinner
+		sp.Long, sp.Short = clip(e.Label(), 30), clip(e.Label(), 18)
 		if len(classes) > 1 {
 			// Two classes share the chart: each name says its class.
-			sp.Label = clip(e.Label(), 24) + " (" + strings.ToLower(e.Class) + ")"
-		}
-		if x, err := strconv.ParseFloat(strings.TrimSuffix(sp.X, "%"), 64); err == nil && x > 60 {
-			sp.Anchor, sp.DX = "end", "-10"
+			sp.Long = clip(e.Label(), 24) + " (" + strings.ToLower(e.Class) + ")"
+			sp.ShortClass = strings.ToLower(e.Class)
 		}
 		s.Points = append(s.Points, sp)
 	}
-	// Labels on one side of the chart that sit within a line of each other are spread downwards.
-	const lineGap = 15.0
-	order := make([]int, len(s.Points))
-	for i := range order {
-		order[i] = i
+	// The labels stack in the column in the order of their marks' heights, at least a line apart, and
+	// a stack pushed past the bottom goes up from it.
+	lineGap := 16.0
+	if len(classes) > 1 {
+		lineGap = 30 // a narrow screen sets the class on a second line
 	}
-	yOf := func(i int) float64 { y, _ := strconv.ParseFloat(s.Points[i].Y, 64); return y }
-	slices.SortStableFunc(order, func(a, b int) int { return cmp.Compare(yOf(a), yOf(b)) })
-	last := map[string]float64{}
-	for _, i := range order {
-		y := yOf(i)
-		side := s.Points[i].Anchor
-		ly := y
-		if prev, ok := last[side]; ok && ly < prev+lineGap {
-			ly = prev + lineGap
+	var labelled []*scatterPoint
+	for i := range s.Points {
+		if s.Points[i].Labelled {
+			labelled = append(labelled, &s.Points[i])
 		}
-		last[side] = ly
-		s.Points[i].DY = strconv.FormatFloat(ly-y+4, 'f', 1, 64)
+	}
+	yOf := func(pt *scatterPoint) float64 { y, _ := strconv.ParseFloat(pt.Y, 64); return y }
+	slices.SortStableFunc(labelled, func(a, b *scatterPoint) int { return cmp.Compare(yOf(a), yOf(b)) })
+	at := make([]float64, len(labelled))
+	for i, pt := range labelled {
+		at[i] = yOf(pt)
+		if i > 0 && at[i] < at[i-1]+lineGap {
+			at[i] = at[i-1] + lineGap
+		}
+	}
+	if n := len(at); n > 0 && at[n-1] > p.bottomEdge() {
+		at[n-1] = p.bottomEdge()
+		for i := n - 2; i >= 0; i-- {
+			if at[i] > at[i+1]-lineGap {
+				at[i] = at[i+1] - lineGap
+			}
+		}
+	}
+	for i, pt := range labelled {
+		pt.LabelY = strconv.FormatFloat(at[i], 'f', 1, 64)
 	}
 	return s
 }
@@ -1565,6 +1582,13 @@ func (c *latencyCard) group() {
 		}
 	}
 	for _, g := range c.Groups {
+		// A group that only SyntaxIR's other backends measure (an edit in a Document) draws them as
+		// its rows, with no SyntaxIR-only view apart.
+		if len(g.Rows) == 0 {
+			g.Rows, g.SyntaxIR = g.SyntaxIR, nil
+		}
+	}
+	for _, g := range c.Groups {
 		var quickest, focus *latencyRow
 		noisy := false
 		for _, r := range g.Rows {
@@ -1580,28 +1604,63 @@ func (c *latencyCard) group() {
 				quickest = r
 			}
 		}
-		if quickest != nil && !quickest.Entrant.SyntaxIR {
+		// A row is the quickest only when every row with a lower median is out for a reason other
+		// than noise: a noisy row makes no claim, so it is named as lower but not ranked.
+		lowerNoisy := func(ref *latencyRow) []string {
+			var names []string
+			for _, r := range g.Rows {
+				x := r.Original.MedianNs
+				if r != ref && x.Noisy && x.Value != nil && *x.Value < *ref.Original.MedianNs.Value {
+					names = append(names, r.Entrant.Label())
+				}
+			}
+			return names
+		}
+		tooNoisy := func(names []string) string {
+			if len(names) == 1 {
+				return names[0] + " has a lower median, but it is too noisy to rank"
+			}
+			return joinWords(names) + " have lower medians, but they are too noisy to rank"
+		}
+		// sayQuickest states the quickest row that makes a claim, or that no row can be ranked.
+		sayQuickest := func(a *answer) {
+			if quickest == nil {
+				return
+			}
+			if lower := lowerNoisy(quickest); len(lower) > 0 {
+				a.say(quickest.Entrant.Label()+" has the lowest median that makes a claim, ", false)
+				a.say(quickest.Median.Text, true)
+				a.say("; "+tooNoisy(lower)+".", false)
+				return
+			}
+			a.say(quickest.Entrant.Label()+" is the quickest, at ", false)
+			a.say(quickest.Median.Text, true)
+			a.say(".", false)
+		}
+		if quickest != nil && !quickest.Entrant.SyntaxIR && len(lowerNoisy(quickest)) == 0 {
 			quickest.Tone, quickest.Lead = toneWinner, true
 		}
 		var a answer
 		switch {
 		case focus != nil && focus == quickest:
+			if lower := lowerNoisy(focus); len(lower) > 0 {
+				a.say(tooNoisy(lower)+"; SyntaxIR takes ", false)
+				a.say(focus.Median.Text, true)
+				a.say(".", false)
+				break
+			}
 			a.say("SyntaxIR is the quickest here, at ", false)
 			a.say(focus.Median.Text, true)
 			a.say(" at the median", false)
 			if noisy {
-				a.say("; the rows marked noisy make no claim", false)
+				a.say("; the rows marked noisy are slower and make no claim", false)
 			}
 			a.say(".", false)
 		case focus != nil && focus.Original.MedianNs.Value != nil && !focus.Median.Noisy:
 			a.say("SyntaxIR takes ", false)
 			a.say(focus.Median.Text, true)
-			a.say(" at the median", false)
-			if quickest != nil {
-				a.say("; "+quickest.Entrant.Label()+" is the quickest, at ", false)
-				a.say(quickest.Median.Text, true)
-			}
-			a.say(".", false)
+			a.say(" at the median. ", false)
+			sayQuickest(&a)
 		case focus != nil:
 			a.say("SyntaxIR's time here is "+focus.Median.Text, false)
 			if focus.Median.Noisy {
@@ -1609,14 +1668,11 @@ func (c *latencyCard) group() {
 			}
 			a.say(", so it makes no claim.", false)
 			if quickest != nil {
-				a.say(" "+quickest.Entrant.Label()+" is the quickest, at ", false)
-				a.say(quickest.Median.Text, true)
-				a.say(".", false)
+				a.say(" ", false)
+				sayQuickest(&a)
 			}
 		case quickest != nil:
-			a.say(quickest.Entrant.Label()+" is the quickest, at ", false)
-			a.say(quickest.Median.Text, true)
-			a.say(".", false)
+			sayQuickest(&a)
 		}
 		g.Answer = a
 	}

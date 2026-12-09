@@ -10,7 +10,7 @@ frame and links to the pinned board version. */}}
 {{/* value-detail is a value of a detail table, with the rounds of a timed value. */}}
 {{define "value-detail"}}{{template "value" .}}{{with .Rounds}} <span class="rounds">{{.}} rounds</span>{{end}}{{end}}
 
-{{define "swatch"}}<span class="swatch {{.Colour}}" aria-hidden="true"></span>{{end}}
+{{define "swatch"}}<span class="swatch {{.Colour}} {{.Identity}}" aria-hidden="true"></span>{{end}}
 
 {{define "entrant"}}{{template "swatch" .}}<span class="entrant-name">{{.Name}}</span> <span class="badge">{{.Runtime}}</span>{{if not .Headline}} <span class="badge badge-variant">labelled variant</span>{{end}}{{end}}
 
@@ -29,7 +29,7 @@ frame and links to the pinned board version. */}}
     </g>
     <text class="axis-title" x="50%" y="{{.Plot.TitleY}}">input size</text>
     {{range .Guides}}<g class="guide"><line x1="{{.Segment.X1}}" y1="{{.Segment.Y1}}" x2="{{.Segment.X2}}" y2="{{.Segment.Y2}}"></line><text x="{{.LabelX}}" y="{{.LabelY}}" dy="-4">{{.Label}}</text></g>
-    {{end}}{{range .Series}}<g class="series{{with .Entrant}} {{.Colour}}{{if .Focus}} is-lead{{end}}{{else}} c-control{{end}}"{{with .Entrant}} data-entrant="{{.ID}}"{{end}}>
+    {{end}}{{range .Series}}<g class="series{{with .Entrant}} {{.Colour}} {{.Identity}}{{if .Focus}} is-lead{{end}}{{else}} c-control{{end}}"{{with .Entrant}} data-entrant="{{.ID}}"{{end}}>
       <title>{{.Label}}</title>{{range .Segments}}
       <line x1="{{.X1}}" y1="{{.Y1}}" x2="{{.X2}}" y2="{{.Y2}}"></line>{{end}}{{$shape := or .Shape "other"}}{{range .Points}}{{if or (not $.Sparse) .Mark}}
       <svg class="mark" x="{{.X}}" y="{{.Y}}" width="0" height="0" overflow="visible"><use class="pt{{if .Single}} pt-single{{end}}" href="#board-pt-{{$shape}}" x="-6" y="-6" width="12" height="12"><title>{{.Title}}{{if .Single}} (single run{{with .Why}}: {{.}}{{end}}){{end}}</title></use></svg>{{end}}{{end}}{{with .End}}
@@ -39,10 +39,11 @@ frame and links to the pinned board version. */}}
     {{end}}
   </svg>
   {{if .Direct}}<svg class="xy-labels" width="100%" height="{{.Plot.SVGHeight}}" aria-hidden="true">{{range .Series}}{{with .Direct}}
-    <text class="direct {{.Colour}}" data-entrant="{{.ID}}" x="4" y="{{.LabelY}}" dy="4"><title>{{.Full}}</title><tspan class="long">{{.Long}}</tspan><tspan class="short">{{.Short}}</tspan></text>{{end}}{{end}}
+    <text class="direct {{.Colour}} {{.Identity}}" data-entrant="{{.ID}}" x="12" y="{{.LabelY}}" dy="4"><title>{{.Full}}</title><tspan class="long">{{.Long}}</tspan><tspan class="short">{{.Short}}</tspan></text>{{end}}{{end}}
   </svg>{{end}}
   </div>
   {{if .Direct}}{{with .Ends}}<p class="chart-note end-keys">{{range $i, $e := .}}{{if $i}}; {{end}}<span class="end-key o-{{$e.Outcome}}">{{$e.Icon}} {{$e.Label}}</span>{{end}}</p>{{end}}{{end}}
+  {{if .Direct}}{{range .Series}}{{if .Apart}}<p class="chart-note">{{with .Entrant}}{{.Label}}{{end}}: the last point ended unexpectedly and is drawn apart <span class="apart">(not in the fit)</span>.</p>{{end}}{{end}}{{end}}
   <ul class="series-keys">{{range .Series}}{{if not $.Direct}}
     <li{{with .Entrant}} data-entrant="{{.ID}}"{{end}}>{{with .Entrant}}{{template "swatch" .}}{{else}}<span class="swatch c-control" aria-hidden="true"></span>{{end}}<span>{{.Label}}</span>{{with .Doubling}}: <span class="doubling">{{.}}</span>{{end}}{{if .Verdict}} <span class="verdict verdict-{{.VClass}}">{{.Verdict}}</span>{{end}}{{if .Single}} <span class="flag flag-single">from single runs</span>{{end}}{{with .End}} <span class="end-key o-{{.Outcome}}">{{.Icon}} {{.Label}}</span>{{end}}{{if .Apart}} <span class="apart">(not in the fit)</span>{{end}}</li>{{end}}{{end}}
   </ul>
@@ -52,15 +53,23 @@ frame and links to the pinned board version. */}}
 
 {{define "scatter"}}<figure class="chart xy-chart">
     <figcaption>{{with .Answer}}<p class="chart-answer">{{template "lead" .}}</p>{{else}}<p class="chart-answer">{{if .Variants}}SyntaxIR's backends and variants{{else}}Throughput against allocated bytes{{end}}. Up is faster, left allocates less.</p>{{end}}</figcaption>
+    <div class="xy-row has-labels scatter-row">
+    <svg class="xy-gutter" width="100%" height="{{.Plot.SVGHeight}}" aria-hidden="true">{{range .Plot.YTicks}}<text class="ytick" x="100%" y="{{.Y}}" dy="-3" text-anchor="end">{{.Label}}</text>{{end}}</svg>
     <svg class="xy" width="100%" height="{{.Plot.SVGHeight}}" role="img" aria-label="Throughput against allocated bytes per parse, logarithmic axes">
       <g class="grid">{{range .Plot.YTicks}}
-        <line x1="0%" x2="100%" y1="{{.Y}}" y2="{{.Y}}"></line><text class="ytick" x="0%" y="{{.Y}}" dy="-3">{{.Label}}</text>{{end}}{{range .Plot.X.Ticks}}
-        <line x1="{{.Pos}}" x2="{{.Pos}}" y1="{{$.Plot.TopY}}" y2="{{$.Plot.Bottom}}"></line><text class="xtick" text-anchor="{{.Anchor}}" x="{{.Pos}}" y="{{$.Plot.LabelY}}">{{.Label}}</text>{{end}}
+        <line x1="0%" x2="100%" y1="{{.Y}}" y2="{{.Y}}"></line>{{end}}{{range .Plot.X.Ticks}}
+        <line x1="{{.Pos}}" x2="{{.Pos}}" y1="{{$.Plot.TopY}}" y2="{{$.Plot.Bottom}}"></line><text class="xtick{{if .Alt}} xtick-alt{{end}}" text-anchor="{{.Anchor}}" x="{{.Pos}}" y="{{$.Plot.LabelY}}">{{.Label}}</text>{{end}}
       </g>
       <text class="axis-title" x="50%" y="{{.Plot.TitleY}}">allocated bytes per parse</text>
-      {{range .Points}}<g class="series {{.Tone}}{{if .Lead}} is-lead{{end}}" data-entrant="{{.Entrant.ID}}"><svg class="mark" x="{{.X}}" y="{{.Y}}" width="0" height="0" overflow="visible"><use class="pt" href="#board-pt-{{.Shape}}" x="-6" y="-6" width="12" height="12"><title>{{.Title}}</title></use></svg><text class="direct" x="{{.X}}" y="{{.Y}}" dx="{{.DX}}" dy="{{.DY}}" text-anchor="{{.Anchor}}">{{.Label}}</text></g>
+      {{range .Points}}{{if .Labelled}}<g class="series {{.Tone}} {{.Entrant.Identity}}" data-entrant="{{.Entrant.ID}}"><line class="leader" x1="{{.X}}" y1="{{.Y}}" x2="100%" y2="{{.LabelY}}"></line></g>{{end}}{{end}}
+      {{range .Points}}<g class="series {{.Tone}} {{.Entrant.Identity}}{{if .Lead}} is-lead{{end}}" data-entrant="{{.Entrant.ID}}"><svg class="mark" x="{{.X}}" y="{{.Y}}" width="0" height="0" overflow="visible"><use class="pt" href="#board-pt-{{.Shape}}" x="-6" y="-6" width="12" height="12"><title>{{.Title}}</title></use></svg></g>
       {{end}}
     </svg>
+    <svg class="xy-labels" width="100%" height="{{.Plot.SVGHeight}}" aria-hidden="true">{{range .Points}}{{if .Labelled}}
+      <text class="direct {{.Tone}} {{.Entrant.Identity}}{{if .Lead}} is-lead{{end}}" data-entrant="{{.Entrant.ID}}" x="12" y="{{.LabelY}}" dy="4"><title>{{.Entrant.Name}}</title><tspan class="long">{{.Long}}</tspan><tspan class="short">{{.Short}}</tspan>{{with .ShortClass}}<tspan class="short" x="12" dy="13">({{.}})</tspan>{{end}}</text>{{end}}{{end}}
+    </svg>
+    </div>
+    <p class="chart-note">Named here: SyntaxIR and the fastest tool. Every other mark is named in its tooltip and in the table.</p>
     {{with .Omitted}}<p class="chart-note">Not in the scatter, without both values: {{range $i, $n := .}}{{if $i}}; {{end}}{{$n}}{{end}}.</p>{{end}}
     <p class="chart-note">A circle is Go, a diamond TypeScript, a square C and a triangle another language.</p>
   </figure>{{end}}
@@ -78,6 +87,7 @@ frame and links to the pinned board version. */}}
     <label class="pick-select pick-grammar"><span class="sr-only">Grammar</span><select data-kind="grammar">{{range .Grammars}}<option value="{{.Group}}" data-grammar="{{.Key}}">{{.Label}}</option>{{end}}</select></label>
     <label class="pick-select pick-size"><span class="sr-only">Input</span><select data-kind="size">{{range .Sizes}}<option value="{{.Group}}" data-grammar="{{.Grammar}}">{{.Label}}</option>{{end}}</select></label>
   </div>{{end}}{{end}}
+  {{if eq .Page "hostile"}}{{template "switch" .}}{{end}}
   <details class="board-panel" id="board-panel">
     <summary>Menu</summary>
     <div class="board-panel-body">
@@ -86,6 +96,7 @@ frame and links to the pinned board version. */}}
         <p class="controls-note">Filters hide rows and marks. Ranks, ties and comparisons are those of the board data: computed over the headline entrants of each output class, whatever is shown.</p>
         <div class="control-row">
           <label>Group by <select name="group"><option value="">none</option>{{range .Entrants.Dims}}{{if not .ColourOnly}}<option value="{{.Key}}">{{.Name}}</option>{{end}}{{end}}</select></label>
+          <label class="colour-toggle"><input type="checkbox" name="colour" value="tool"> Colour by tool</label>
           <button type="reset" class="button small">Show all</button>
         </div>
         {{range .Entrants.Dims}}{{if not .ColourOnly}}<fieldset class="filter" data-dim="{{.Key}}"><legend>{{.Name}}</legend>{{$key := .Key}}{{range .Values}}<label class="chip"><input type="checkbox" name="f-{{$key}}" value="{{.}}" checked> {{.}}</label>{{end}}</fieldset>{{end}}
@@ -94,7 +105,7 @@ frame and links to the pinned board version. */}}
       <div class="legend">
         <h2 class="legend-title">Entrants</h2>
         <ul class="legend-entrants" id="board-entrants">{{range .Entrants.List}}
-          <li class="legend-entrant" data-entrant="{{.ID}}"{{range .Badges}} data-b-{{.Key}}="{{.Value}}"{{end}}><span class="swatch {{.Colour}}" aria-hidden="true"></span>{{.Label}} <span class="badge">{{.Class}}</span>{{if not .Headline}} <span class="badge">labelled variant</span>{{end}}{{if not .Published}} <span class="badge" title="The entrant waits for publication">waits</span>{{end}}</li>{{end}}
+          <li class="legend-entrant" data-entrant="{{.ID}}"{{range .Badges}} data-b-{{.Key}}="{{.Value}}"{{end}}>{{template "swatch" .}}{{.Label}} <span class="badge">{{.Class}}</span>{{if not .Headline}} <span class="badge">labelled variant</span>{{end}}{{if not .Published}} <span class="badge" title="The entrant waits for publication">waits</span>{{end}}</li>{{end}}
         </ul>
         <h2 class="legend-title">Marks</h2>
         <ul class="legend-marks">
@@ -156,21 +167,21 @@ frame and links to the pinned board version. */}}
 
 {{/* contest-row is one entrant: its name, one bar on the group's axis, and the number at the bar's end.
    The unit is under the axis; the interval, the rank and the noise are in the tooltip and the table. */}}
-{{define "contest-row"}}<li class="bar-row" data-entrant="{{.Entrant.ID}}">
-  <span class="bar-name {{.Tone}}{{if .Lead}} is-lead{{end}}" title="{{.Entrant.Name}}, {{.Entrant.Runtime}}">{{.Entrant.Label}}</span>
+{{define "contest-row"}}<li class="bar-row {{.Entrant.Identity}}" data-entrant="{{.Entrant.ID}}">
+  <span class="bar-name {{.Tone}}{{if .Lead}} is-lead{{end}}" title="{{.Entrant.Name}}, {{.Entrant.Runtime}}">{{template "swatch" .Entrant}}{{.Entrant.Label}}</span>
   {{if .HasBar}}<span class="bar-track"><svg class="bar-svg" width="100%" height="22" role="img" aria-label="{{.Tip}}"><title>{{.Tip}}</title><rect class="bar {{.Tone}}{{if .Through.Noisy}} bar-noisy{{end}}{{if not .Ranked}} bar-unranked{{end}}" x="0" y="4" width="{{.Width}}" height="14" rx="2"></rect><text class="bar-num {{.Tone}}{{if and .Lead .Ranked}} is-lead{{end}}" x="{{.Width}}" dx="8" y="16">{{.Num}}{{if .Through.Noisy}}<tspan class="bar-flag"> noisy</tspan>{{end}}</text></svg></span>
   {{else}}<span class="bar-track bar-none">{{template "value" .Through}}{{with .Failure}} <span class="row-note">{{.}}</span>{{end}}</span>{{end}}
 </li>{{end}}
 
 {{/* baraxis is the leaderboard's one axis, under its classes, with the unit stated once. */}}
-{{define "dot-row"}}<li class="bar-row dot-row" data-entrant="{{.Entrant.ID}}">
-  <span class="bar-name {{.Tone}}{{if .Lead}} is-lead{{end}}" title="{{.Entrant.Name}}, {{.Entrant.Runtime}}">{{.Entrant.Label}}{{if .Full}} <span class="dot-sub">full reparse</span>{{end}}</span>
+{{define "dot-row"}}<li class="bar-row dot-row {{.Entrant.Identity}}" data-entrant="{{.Entrant.ID}}">
+  <span class="bar-name {{.Tone}}{{if .Lead}} is-lead{{end}}" title="{{.Entrant.Name}}, {{.Entrant.Runtime}}">{{template "swatch" .Entrant}}{{.Entrant.Label}}{{if .Full}} <span class="dot-sub">full reparse</span>{{end}}</span>
   {{if .HasMed}}<span class="bar-track"><svg class="bar-svg" width="100%" height="22" role="img" aria-label="{{.Entrant.Label}}: median {{.Median.Text}}{{if .HasP99}}, 99th percentile {{.P99.Text}}{{end}}{{if .Median.Noisy}}, noisy{{end}}"><title>{{.Entrant.Name}}: median {{.Median.Text}}{{with .Median.Interval}} ({{.}}){{end}}{{if .HasP99}}; 99th percentile {{.P99.Text}}{{end}}{{if .Median.Noisy}}; noisy, no claim{{end}}</title>{{if .HasP99}}<line class="whisker {{.Tone}}" x1="{{.MedPos}}" x2="{{.P99Pos}}" y1="11" y2="11"></line>{{end}}<circle class="dot {{.Tone}}{{if .Median.Noisy}} dot-noisy{{end}}" cx="{{.MedPos}}" cy="11" r="5"></circle><text class="bar-num {{.Tone}}{{if .Lead}} is-lead{{end}}" x="{{.RangeX}}" dx="{{if .Before}}-10{{else}}10{{end}}" y="15"{{if .Before}} text-anchor="end"{{end}}>{{.Range}}{{if .Median.Noisy}}<tspan class="bar-flag"> noisy</tspan>{{end}}</text></svg></span>
   {{else}}<span class="bar-track bar-none">{{template "value" .Median}}</span>{{end}}
 </li>{{end}}
 
-{{define "cancel-row"}}<li class="bar-row dot-row" data-entrant="{{.Entrant.ID}}">
-  <span class="bar-name {{.Tone}}{{if .Lead}} is-lead{{end}}" title="{{.Entrant.Name}}, {{.Entrant.Runtime}}">{{.Entrant.Label}}</span>
+{{define "cancel-row"}}<li class="bar-row dot-row {{.Entrant.Identity}}" data-entrant="{{.Entrant.ID}}">
+  <span class="bar-name {{.Tone}}{{if .Lead}} is-lead{{end}}" title="{{.Entrant.Name}}, {{.Entrant.Runtime}}">{{template "swatch" .Entrant}}{{.Entrant.Label}}</span>
   {{if .Has}}<span class="bar-track"><svg class="bar-svg" width="100%" height="22" role="img" aria-label="{{.Entrant.Label}}: {{.Value.Text}}{{if .Value.Noisy}}, noisy{{end}}"><title>{{.Entrant.Name}}: {{.Value.Text}}{{with .Value.Interval}} ({{.}}){{end}}{{if .Value.Noisy}}; noisy, no claim{{end}}</title><circle class="dot {{.Tone}}{{if .Value.Noisy}} dot-noisy{{end}}" cx="{{.Pos}}" cy="11" r="5"></circle><text class="bar-num {{.Tone}}{{if .Lead}} is-lead{{end}}" x="{{.Pos}}" dx="{{if .Before}}-10{{else}}10{{end}}" y="15"{{if .Before}} text-anchor="end"{{end}}>{{.Num}}{{if .Value.Noisy}}<tspan class="bar-flag"> noisy</tspan>{{end}}</text></svg></span>
   {{else}}<span class="bar-track bar-none">{{template "value" .Value}}</span>{{end}}
 </li>{{end}}
@@ -345,10 +356,10 @@ frame and links to the pinned board version. */}}
     <h4 class="class-head">{{.Label}}</h4>
     {{with .Answer}}<p class="chart-answer">{{template "lead" .}}</p>{{end}}
     <ol class="bars dots">{{range .Rows}}{{template "dot-row" .}}{{end}}</ol>
+    <div class="bar-axis" aria-hidden="true"><span class="bar-name"></span><span class="bar-track"><svg width="100%" height="20">{{range $k.Axis.Major}}<line class="axis-tick" x1="{{.Pos}}" x2="{{.Pos}}" y1="0" y2="5"></line><text class="xtick" text-anchor="{{.Anchor}}" x="{{.Pos}}" y="18">{{.Label}}</text>{{end}}</svg></span></div>
+    <p class="axis-unit">In {{$k.Unit}}, logarithmic. The dot is the median; the line runs to the 99th percentile.</p>
     {{if gt (len .SyntaxIR) 1}}<details class="detail syntaxir-only"><summary>SyntaxIR only: every backend and variant</summary><ol class="bars dots">{{range .SyntaxIR}}{{template "dot-row" .}}{{end}}</ol></details>{{end}}
   </div>{{end}}
-  <div class="bar-axis" aria-hidden="true"><span class="bar-name"></span><span class="bar-track"><svg width="100%" height="20">{{range .Axis.Major}}<line class="axis-tick" x1="{{.Pos}}" x2="{{.Pos}}" y1="0" y2="5"></line><text class="xtick" text-anchor="{{.Anchor}}" x="{{.Pos}}" y="18">{{.Label}}</text>{{end}}</svg></span></div>
-  <p class="axis-unit">In {{.Unit}}, logarithmic. The dot is the median; the line runs to the 99th percentile.</p>
   <details class="detail"><summary>Intervals and every row</summary><table class="board-table">
     <thead><tr><th>Entrant</th><th>Input</th><th>Median</th><th>99th percentile</th></tr></thead>
     <tbody data-groupable>{{range .Rows}}<tr data-entrant="{{.Entrant.ID}}"><td data-label="Entrant">{{template "entrant" .Entrant}}</td><td data-label="Input">{{.Label}}{{if .Full}}, full reparse{{end}}</td><td data-label="Median">{{template "value" .Median}}</td><td data-label="99th percentile">{{template "value" .P99}}</td></tr>{{end}}</tbody>
@@ -399,7 +410,7 @@ frame and links to the pinned board version. */}}
 
 {{define "hostile-page"}}<div class="board" data-board>
 <header class="board-head">
-  <div class="board-title-row"><h1>Hostile inputs</h1>{{template "switch" .}}</div>
+  <div class="board-title-row"><h1>Hostile inputs</h1></div>
   <p class="hero">Can an input blow a parser up, and does it stop safely? Every tool runs the same hostile cases under the same external caps.</p>
 </header>
 {{template "defs"}}
@@ -435,13 +446,13 @@ frame and links to the pinned board version. */}}
   <h3><code>{{.Case}}</code> at {{.Input}}</h3>
   <p class="card-sub">Time and peak memory at the end of the run: at the stop for a controlled stop, at the cap for a runaway. Logarithmic; the dashed line is the cap.</p>
   <h4>Time at the end, in {{.Time.Unit.Name}}</h4>
-  <ul class="dots" data-groupable>{{range .Rows}}<li class="dot-row" data-entrant="{{.Entrant.ID}}">
+  <ul class="dots" data-groupable>{{range .Rows}}<li class="dot-row {{.Entrant.Identity}}" data-entrant="{{.Entrant.ID}}">
     <div class="bar-label">{{template "entrant" .Entrant}} <span class="end-key o-{{.Outcome}}">{{.Icon}}</span> {{.Label}} <span class="bar-value">{{template "value" .Time}}</span></div>
     <svg class="dot-svg" width="100%" height="16" aria-hidden="true"><line class="cap" x1="{{$g.CapTime}}" x2="{{$g.CapTime}}" y1="0" y2="16"></line>{{if .HasT}}<circle class="dot {{.Entrant.Colour}}" cx="{{.TimePos}}" cy="8" r="5"></circle>{{end}}</svg>
   </li>{{end}}</ul>
   {{template "dotaxis" .Time}}
   <h4>Peak memory at the end, in {{.Memory.Unit.Name}}</h4>
-  <ul class="dots" data-groupable>{{range .Rows}}<li class="dot-row" data-entrant="{{.Entrant.ID}}">
+  <ul class="dots" data-groupable>{{range .Rows}}<li class="dot-row {{.Entrant.Identity}}" data-entrant="{{.Entrant.ID}}">
     <div class="bar-label">{{template "entrant" .Entrant}} <span class="end-key o-{{.Outcome}}">{{.Icon}}</span> {{.Label}} <span class="bar-value">{{template "value" .Memory}}</span></div>
     <svg class="dot-svg" width="100%" height="16" aria-hidden="true"><line class="cap" x1="{{$g.CapM}}" x2="{{$g.CapM}}" y1="0" y2="16"></line>{{if .HasM}}<circle class="dot {{.Entrant.Colour}}" cx="{{.MemPos}}" cy="8" r="5"></circle>{{end}}</svg>
   </li>{{end}}</ul>
@@ -452,9 +463,9 @@ frame and links to the pinned board version. */}}
 <h3 id="cancellation">The latency of a cancellation</h3>
 {{with .Hostile.Cancel}}<p class="answer">{{template "lead" .Answer}}</p>
 <ol class="bars dots">{{range .Main}}{{template "cancel-row" .}}{{end}}</ol>
-{{if gt (len .SyntaxIR) 1}}<details class="detail syntaxir-only"><summary>SyntaxIR only: every backend and variant</summary><ol class="bars dots">{{range .SyntaxIR}}{{template "cancel-row" .}}{{end}}</ol></details>{{end}}
 <div class="bar-axis" aria-hidden="true"><span class="bar-name"></span><span class="bar-track"><svg width="100%" height="20">{{range .Axis.Major}}<line class="axis-tick" x1="{{.Pos}}" x2="{{.Pos}}" y1="0" y2="5"></line><text class="xtick" text-anchor="{{.Anchor}}" x="{{.Pos}}" y="18">{{.Label}}</text>{{end}}</svg></span></div>
 <p class="axis-unit">In {{.Axis.Unit.Name}}, logarithmic, from cancelling the parse's context to the parse returning{{with .Cases}}, on {{range $i, $c := .}}{{if $i}}, {{end}}{{$c}}{{end}}{{end}}. A hollow dot is noisy and makes no claim. A tool that takes no context, or does not return before the cap, does not honour cancellation.</p>
+{{if gt (len .SyntaxIR) 1}}<details class="detail syntaxir-only"><summary>SyntaxIR only: every backend and variant</summary><ol class="bars dots">{{range .SyntaxIR}}{{template "cancel-row" .}}{{end}}</ol></details>{{end}}
 <details class="detail"><summary>Intervals and every row</summary><table class="board-table">
   <thead><tr><th>Entrant</th><th>Case</th><th>Latency</th></tr></thead>
   <tbody data-groupable>{{range .Rows}}<tr data-entrant="{{.Entrant.ID}}"><td data-label="Entrant">{{template "entrant" .Entrant}}</td><td data-label="Case">{{.Case}}</td><td data-label="Latency">{{template "value" .Value}}</td></tr>{{end}}</tbody>

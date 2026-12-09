@@ -303,6 +303,12 @@ func logAxis(min, max float64, u unit) axis {
 			a.Ticks = append(a.Ticks, tick{Pos: a.pct(v), Frac: a.frac(v), Label: u.tickLabel(v), Minor: m != 1})
 		}
 	}
+	// Past four ticks, a phone shows every other one, so that the labels do not run together.
+	if len(a.Ticks) > 4 {
+		for i := range a.Ticks {
+			a.Ticks[i].Alt = i%2 == 1
+		}
+	}
 	return a
 }
 

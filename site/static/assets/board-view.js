@@ -4,9 +4,10 @@
 // toolbar only hides and orders what the page draws.
 
 // The state is kept in the URL's query, so that a view can be shared: hide-<dim>=v1,v2 lists the
-// hidden values of a badge, group=<dim> names the badge that groups the rows, and input=<id> the
-// grammar and input of the leaderboard. The defaults are no filter, no grouping and the first input;
-// they are left out of the query.
+// hidden values of a badge, group=<dim> names the badge that groups the rows, colour=tool colours
+// each tool by its own identity colour instead of the focus scheme, and input=<id> the grammar and
+// input of the leaderboard. The defaults are no filter, no grouping, the focus scheme and the first
+// input; they are left out of the query.
 export function parseState(search, dims) {
   const q = new URLSearchParams(search);
   const keys = new Set(dims.map((d) => d.key));
@@ -16,7 +17,8 @@ export function parseState(search, dims) {
     if (v) hidden[d.key] = new Set(v.split(",").filter((x) => d.values.includes(x)));
   }
   const group = keys.has(q.get("group")) ? q.get("group") : "";
-  return { hidden, group, input: q.get("input") || "" };
+  const colour = q.get("colour") === "tool" ? "tool" : "";
+  return { hidden, group, colour, input: q.get("input") || "" };
 }
 
 // serializeState returns the query of a state, without its defaults; other parameters of search
@@ -24,12 +26,13 @@ export function parseState(search, dims) {
 export function serializeState(state, search = "") {
   const q = new URLSearchParams(search);
   for (const k of [...q.keys()]) {
-    if (k.startsWith("hide-") || k === "group" || k === "input") q.delete(k);
+    if (k.startsWith("hide-") || k === "group" || k === "colour" || k === "input") q.delete(k);
   }
   for (const [k, set] of Object.entries(state.hidden)) {
     if (set.size) q.set("hide-" + k, [...set].sort().join(","));
   }
   if (state.group) q.set("group", state.group);
+  if (state.colour === "tool") q.set("colour", "tool");
   if (state.input) q.set("input", state.input);
   const s = q.toString();
   return s ? "?" + s : "";

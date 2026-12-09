@@ -459,7 +459,8 @@ func TestBoardMarkedRows(t *testing.T) {
 			if r.Unranked != board.UnrankedMarked {
 				continue
 			}
-			for _, open := range []string{`<li class="bar-row" data-entrant="` + r.Entrant + `">`, `<tr data-entrant="` + r.Entrant + `">`} {
+			row := `<li class="bar-row ` + view.Entrants.get(r.Entrant).Identity + `" data-entrant="` + r.Entrant + `">`
+			for _, open := range []string{row, `<tr data-entrant="` + r.Entrant + `">`} {
 				// An entrant is drawn once per card: every drawing of this row is checked, and at
 				// least one of them, in its own card, must be the marked row.
 				drawn := 0
@@ -762,15 +763,16 @@ func TestBoardLabelColours(t *testing.T) {
 		chart, _, _ = strings.Cut(chart, "</figure>")
 		seriesColour := map[string]string{}
 		for _, m := range seriesOf.FindAllStringSubmatch(chart, -1) {
-			if c, ok := seriesColour[m[2]]; ok && c != m[1] {
-				t.Errorf("entrant %s has two tone classes in one chart: %s and %s", m[2], c, m[1])
+			if c, ok := seriesColour[m[3]]; ok && c != m[1]+" "+m[2] {
+				t.Errorf("entrant %s has two colour classes in one chart: %s and %s", m[3], c, m[1]+" "+m[2])
 			}
-			seriesColour[m[2]] = m[1]
+			seriesColour[m[3]] = m[1] + " " + m[2]
 		}
 		for _, m := range labelOf.FindAllStringSubmatch(chart, -1) {
 			checked++
-			if want, ok := seriesColour[m[2]]; !ok || want != m[1] {
-				t.Errorf("the label of %s has colour %q, its line has %q", m[2], m[1], want)
+			// The label takes its line's tone, and its identity colour when colouring by tool.
+			if want, ok := seriesColour[m[3]]; !ok || want != m[1]+" "+m[2] {
+				t.Errorf("the label of %s has colour %q, its line has %q", m[3], m[1]+" "+m[2], want)
 			}
 		}
 	}
@@ -779,11 +781,11 @@ func TestBoardLabelColours(t *testing.T) {
 	}
 }
 
-// seriesOf matches a chart's line group with its colour class and entrant; labelOf matches a line's
-// end label with the same two.
+// seriesOf matches a chart's line group with its tone class, its identity colour class and its
+// entrant; labelOf matches a line's end label with the same three.
 var (
-	seriesOf = regexp.MustCompile(`<g class="series (t-[a-z-]+)"[^>]* data-entrant="([^"]+)"`)
-	labelOf  = regexp.MustCompile(`<text class="direct (t-[a-z-]+)" data-entrant="([^"]+)"`)
+	seriesOf = regexp.MustCompile(`<g class="series (t-[a-z-]+) (c-[0-9]+)[^"]*"[^>]* data-entrant="([^"]+)"`)
+	labelOf  = regexp.MustCompile(`<text class="direct (t-[a-z-]+) (c-[0-9]+)[^"]*" data-entrant="([^"]+)"`)
 )
 
 func TestBoardSingleReasons(t *testing.T) {

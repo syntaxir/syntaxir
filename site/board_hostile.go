@@ -933,11 +933,8 @@ func (v *boardView) hostileAnswer(h board.Hostile, columns []*entrantView) answe
 		a.say(" cases.", false)
 	}
 	if len(unmeasured) > 0 {
-		verb := " is"
-		if len(unmeasured) > 1 {
-			verb = " are"
-		}
-		a.say(" "+joinWords(unmeasured)+verb+" not measured yet.", false)
+		// A sentence does not start with a tool's lowercase name.
+		a.say(" Not measured yet: "+joinWords(unmeasured)+".", false)
 	}
 	return a
 }

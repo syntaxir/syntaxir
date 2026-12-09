@@ -50,6 +50,11 @@ const (
 	toneOther    = "t-other"  // every other tool
 )
 
+// identityColours is the number of identity colours of assets/board.css (.c-0 to .c-23), one per
+// entrant when colouring by tool; more entrants than that reuse colours, and the direct labels and
+// swatches name every one.
+const identityColours = 24
+
 // defaultBackend is the backend of SyntaxIR's default entrant: the Go parser that `sxir gen`
 // generates, which a user gets without choosing.
 const defaultBackend = "generated"
@@ -71,6 +76,7 @@ type entrantView struct {
 	Reproduce string
 	Badges    []badgeValue
 	Colour    string // the entrant's tone class: toneFocus, toneSyntaxIR or toneOther
+	Identity  string // the entrant's identity colour class, "c-0" to "c-23", for colouring by tool
 	SyntaxIR  bool   // an entrant of SyntaxIR: one of its backends
 	Focus     bool   // SyntaxIR's default entrant of its output class: defaultBackend in Go, headline
 	Shape     string // the language's mark, runtimeShape
@@ -161,6 +167,22 @@ func newEntrantSet(b *board.Board) *entrantSet {
 		}
 		s.List = append(s.List, v)
 		s.ByID[e.ID] = v
+	}
+	// Identity colours, for colouring by tool: SyntaxIR's default entrants first, then the other
+	// tools, then SyntaxIR's other backends and variants, so that the marks drawn by default take the
+	// first and most distinct hues.
+	n := 0
+	for _, pass := range []func(*entrantView) bool{
+		func(v *entrantView) bool { return v.Focus },
+		func(v *entrantView) bool { return !v.SyntaxIR },
+		func(v *entrantView) bool { return v.SyntaxIR && !v.Focus },
+	} {
+		for _, v := range s.List {
+			if pass(v) {
+				v.Identity = fmt.Sprintf("c-%d", n%identityColours)
+				n++
+			}
+		}
 	}
 	markDefaults(s.List)
 	for i := range dims {

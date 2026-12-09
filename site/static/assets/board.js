@@ -83,6 +83,9 @@ if (form && legend) {
       const set = state.hidden[box.closest("fieldset").dataset.dim];
       box.checked = !(set && set.has(box.value));
     }
+    // Colours: the focus scheme, or each tool's identity colour.
+    form.elements.colour.checked = state.colour === "tool";
+    for (const b of document.querySelectorAll(".board")) b.classList.toggle("colour-tool", state.colour === "tool");
     // Groups.
     form.elements.group.value = state.group;
     const groupValues = state.group ? valuesOf(state.group) : [];
@@ -142,6 +145,7 @@ if (form && legend) {
   form.addEventListener("change", (e) => {
     const t = e.target;
     if (t.name === "group") state.group = t.value;
+    else if (t.name === "colour") state.colour = t.checked ? "tool" : "";
     else if (t.name && t.name.startsWith("f-")) {
       const key = t.name.slice(2);
       const set = state.hidden[key] || (state.hidden[key] = new Set());
@@ -152,7 +156,7 @@ if (form && legend) {
   });
   form.addEventListener("reset", (e) => {
     e.preventDefault();
-    state = { hidden: {}, group: "", input: state.input };
+    state = { hidden: {}, group: "", colour: state.colour, input: state.input };
     apply();
   });
   const picker = document.getElementById("contest-picker");

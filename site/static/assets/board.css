@@ -5,6 +5,8 @@
    One focal point per chart: colour says whether a mark is SyntaxIR's, never which tool it is.
    SyntaxIR's default entrant is the accent (.t-sx), its other backends and variants a lighter accent
    (.t-sx-alt), a winner of another tool full ink (.t-win) and every other tool faint ink (.t-other).
+   The Menu's "Colour by tool" (.colour-tool on .board) gives each tool its identity colour instead:
+   .c-0 to .c-23 on a row or series set --ci, which every tone then takes. Glyphs keep their colours.
    Each section reads heading, answer, chart, then collapsed details; sections are separated by space
    and one hairline, not cards. Figures are set in the display face with tabular numerals.
 
@@ -48,6 +50,7 @@
   padding: 10px 0; background: var(--bg); border-bottom: 1px solid var(--line);
 }
 .picker { display: flex; align-items: center; gap: 16px; flex: 1 1 auto; min-width: 0; }
+.board-bar > .board-switch { margin-right: auto; } /* the hostile page: the switch, then the menu */
 .picker[hidden] { display: none; }
 .pills { display: flex; gap: 4px; min-width: 0; }
 .pills-grammar { flex: 1 1 auto; overflow-x: auto; scrollbar-width: none; position: relative; mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent); }
@@ -281,6 +284,42 @@ code.wrap { overflow-wrap: anywhere; word-break: break-all; }
 .t-sx-alt { --c: color-mix(in oklab, var(--accent) 55%, var(--bg)); }
 .t-win { --c: var(--ink); }
 .t-other { --c: var(--ink-faint); }
+
+/* Colour by tool: one identity colour per entrant (board_entrants.go orders them: SyntaxIR's
+   default entrants, the other tools, then SyntaxIR's variants): 8 hues, none near the error colour,
+   ordered so that neighbours differ most, in three lightness steps. */
+.c-0 { --ci: light-dark(oklch(0.4 0.15 290), oklch(0.72 0.15 290)); }
+.c-1 { --ci: light-dark(oklch(0.4 0.15 90), oklch(0.72 0.15 90)); }
+.c-2 { --ci: light-dark(oklch(0.4 0.15 200), oklch(0.72 0.15 200)); }
+.c-3 { --ci: light-dark(oklch(0.4 0.15 340), oklch(0.72 0.15 340)); }
+.c-4 { --ci: light-dark(oklch(0.4 0.15 145), oklch(0.72 0.15 145)); }
+.c-5 { --ci: light-dark(oklch(0.4 0.15 60), oklch(0.72 0.15 60)); }
+.c-6 { --ci: light-dark(oklch(0.4 0.15 250), oklch(0.72 0.15 250)); }
+.c-7 { --ci: light-dark(oklch(0.4 0.15 170), oklch(0.72 0.15 170)); }
+.c-8 { --ci: light-dark(oklch(0.48 0.15 290), oklch(0.86 0.15 290)); }
+.c-9 { --ci: light-dark(oklch(0.48 0.15 90), oklch(0.86 0.15 90)); }
+.c-10 { --ci: light-dark(oklch(0.48 0.15 200), oklch(0.86 0.15 200)); }
+.c-11 { --ci: light-dark(oklch(0.48 0.15 340), oklch(0.86 0.15 340)); }
+.c-12 { --ci: light-dark(oklch(0.48 0.15 145), oklch(0.86 0.15 145)); }
+.c-13 { --ci: light-dark(oklch(0.48 0.15 60), oklch(0.86 0.15 60)); }
+.c-14 { --ci: light-dark(oklch(0.48 0.15 250), oklch(0.86 0.15 250)); }
+.c-15 { --ci: light-dark(oklch(0.48 0.15 170), oklch(0.86 0.15 170)); }
+.c-16 { --ci: light-dark(oklch(0.34 0.15 290), oklch(0.62 0.15 290)); }
+.c-17 { --ci: light-dark(oklch(0.34 0.15 90), oklch(0.62 0.15 90)); }
+.c-18 { --ci: light-dark(oklch(0.34 0.15 200), oklch(0.62 0.15 200)); }
+.c-19 { --ci: light-dark(oklch(0.34 0.15 340), oklch(0.62 0.15 340)); }
+.c-20 { --ci: light-dark(oklch(0.34 0.15 145), oklch(0.62 0.15 145)); }
+.c-21 { --ci: light-dark(oklch(0.34 0.15 60), oklch(0.62 0.15 60)); }
+.c-22 { --ci: light-dark(oklch(0.34 0.15 250), oklch(0.62 0.15 250)); }
+.c-23 { --ci: light-dark(oklch(0.34 0.15 170), oklch(0.62 0.15 170)); }
+.colour-tool .t-sx, .colour-tool .t-sx-alt, .colour-tool .t-win, .colour-tool .t-other { --c: var(--ci, var(--ink-faint)); }
+.colour-tool .bar.t-other, .colour-tool .series.t-other .pt, .colour-tool .dot-row .dot.t-other { fill-opacity: 1; }
+.colour-tool .dot-row .whisker.t-other { stroke-opacity: 1; }
+.colour-tool .series.t-other .direct { fill: var(--c); }
+.colour-tool .bar-name.t-sx, .colour-tool .bar-name.t-sx-alt.is-lead { color: var(--ink); }
+.colour-tool .bar-num.t-sx { fill: var(--ink); }
+.bar-name > .swatch { display: none; }
+.colour-tool .bar-name > .swatch { display: inline-block; }
 .c-control { --c: var(--ink-muted); }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -327,10 +366,12 @@ code.wrap { overflow-wrap: anywhere; word-break: break-all; }
   .xtick-alt { display: none; }
 }
 .xy-labels { overflow: visible; }
-.xy-labels .direct { font-size: 12px; }
+.xy-labels .direct { font-size: 12px; paint-order: stroke; stroke: var(--bg); stroke-width: 4px; stroke-linejoin: round; }
 .xy-labels .long { display: none; }
+.scatter-row.has-labels { --label-w: 132px; }
 @media (min-width: 600px) {
   .xy-row.has-labels { --label-w: 180px; }
+  .scatter-row.has-labels { --label-w: 240px; }
   .xy-labels .long { display: inline; }
   .xy-labels .short { display: none; }
 }
