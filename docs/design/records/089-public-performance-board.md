@@ -5,7 +5,8 @@
   A/A sample and row-level rounds of Decision 5, the 10 ms floor of the hostile timing in Decision 7, and the board
   in place of the results page, Decision 12; amended 2026-12-08 after a capture that stopped: a capture that resumes
   across windows and goes on past failures, Decision 5, and the fixed rounds and the 50 ms floor of the hostile
-  timing, Decisions 5 and 7)
+  timing, Decisions 5 and 7; amended 2026-12-09: a cancellation latency judged alone, Decision 7, and a later
+  harness that builds a board, Decision 9)
 - **Author**: @ornew
 - **Date**: 2026-12-04
 
@@ -553,6 +554,14 @@ flowchart LR
   files and a manifest. The manifest records the schema version of `board.json`, the SyntaxIR and harness commits,
   and the SHA-256 of every other file of the commit. Publication refuses a capture that fails any check and writes
   nothing for it; it never rewrites the branch.
+- **Building harness** (amended 2026-12-09). A board is built by the harness that measured its capture or by a clean
+  later commit of it. The building commands are apart from the measuring ones, and the measuring files are derived,
+  not listed: every file of a package that a measuring command depends on, test files aside, and every file outside
+  the harness's packages (its other modules, its scripts, its module files), so a file added later counts too. A
+  later harness that changed a measuring file refuses to build unless the build names that file as accepted. A
+  board built by a later harness records in its `results/results.txt`, after `harness-sha`, the building commit
+  (`built-by`) and each accepted file with its diff stat (`built-by-accepted`), so that a reader can check that none
+  changed what was measured.
 - **Pin.** For the board, the main repository holds only the code that draws the pages and the pin. `pin` writes
   `site/benchmarks.json`, which names the repository, the board commit by its full 40-digit hexadecimal SHA-1 and the
   SHA-256 of that commit's manifest, copies the commit's `figures.json` to `site/figures.json`, the figures that the
