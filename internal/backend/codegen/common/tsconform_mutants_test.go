@@ -24,12 +24,25 @@ type tsMutant struct {
 	// controlled runs the suite with budget controls and counts any failure, for a change of code that a
 	// parse without them does not run.
 	controlled bool
+	// noPops leaves the popping line of truncate (ts-pop-shrinks) out of the library: the mutant changes the
+	// guard of truncate, which a shrink of at most four entries does not reach.
+	noPops bool
 }
+
+// popsLine is the line of truncate that pops a shrink of at most four entries.
+const popsLine = "  if (a.length - n <= 4) { while (a.length > n) a.pop(); return; }\n"
 
 // tsMutate returns the library source with the mutant applied.
 func tsMutate(t *testing.T, m tsMutant) string {
 	t.Helper()
-	src, ok := mutateTSFunc(tsConformLib(t), m.sig, m.old, m.new, m.last)
+	lib := tsConformLib(t)
+	if m.noPops {
+		var ok bool
+		if lib, ok = mutateTSFunc(lib, "truncate<T>(a: T[], n: number)", popsLine, "", false); !ok {
+			t.Fatalf("the library has no popping line in truncate")
+		}
+	}
+	src, ok := mutateTSFunc(lib, m.sig, m.old, m.new, m.last)
 	if !ok {
 		t.Fatalf("the library has no %s with %q", m.sig, m.old)
 	}
@@ -61,9 +74,13 @@ func TestTypeScriptConformanceExecDetectsMutants(t *testing.T) {
 		// The recovered errors.
 		{name: "since leaves the entries in place", sig: "recSince(rec: number", old: "truncate(this.recovered, rec);", new: "", suite: 2},
 		// The guard of truncate itself.
-		{name: "the guard of truncate keeps one entry too many", sig: "truncate<T>(a: T[], n: number)", old: "if (a.length > n) a.length = n;", new: "if (a.length > n + 1) a.length = n;", suite: 2},
-		{name: "the guard of truncate lengthens a short array", sig: "truncate<T>(a: T[], n: number)", old: "if (a.length > n) a.length = n;", new: "if (a.length < n) a.length = n;", suite: 2},
-		{name: "the guard of truncate never stores", sig: "truncate<T>(a: T[], n: number)", old: "if (a.length > n) a.length = n;", new: "", suite: 2},
+		{name: "the guard of truncate keeps one entry too many", sig: "truncate<T>(a: T[], n: number)", old: "if (a.length > n) a.length = n;", new: "if (a.length > n + 1) a.length = n;", suite: 2, noPops: true},
+		{name: "the guard of truncate lengthens a short array", sig: "truncate<T>(a: T[], n: number)", old: "if (a.length > n) a.length = n;", new: "if (a.length < n) a.length = n;", suite: 2, noPops: true},
+		{name: "the guard of truncate never stores", sig: "truncate<T>(a: T[], n: number)", old: "if (a.length > n) a.length = n;", new: "", suite: 2, noPops: true},
+		// The pops of truncate.
+		{name: "a small shrink pops one entry too many", sig: "truncate<T>(a: T[], n: number)", old: "while (a.length > n) a.pop();", new: "while (a.length >= n && a.length > 0) a.pop();", suite: 2},
+		{name: "a small shrink pops one entry too few", sig: "truncate<T>(a: T[], n: number)", old: "while (a.length > n) a.pop();", new: "while (a.length > n + 1) a.pop();", suite: 2},
+		{name: "a small shrink returns without popping", sig: "truncate<T>(a: T[], n: number)", old: "{ while (a.length > n) a.pop(); return; }", new: "{ return; }", suite: 2},
 		{name: "since counts the entries it copies", sig: "recSince(rec: number", old: "const l = new ErrList(this.recovered.slice(rec));", new: "this.units += end - rec;\n    const l = new ErrList(this.recovered.slice(rec));", suite: 2, charges: true},
 		{name: "add records nothing", sig: "recAdd(errs: Errs", old: "this.recovered.push(errs);", new: "", suite: 2},
 	}

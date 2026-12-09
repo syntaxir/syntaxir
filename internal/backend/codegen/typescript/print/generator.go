@@ -408,6 +408,8 @@ type Generator struct {
 	sharedEmptyFields bool
 	// frameReuse is the parameter FrameReuse of the printing (Params).
 	frameReuse bool
+	// popShrinks is the parameter PopShrinks of the printing (Params).
+	popShrinks bool
 	// control is the control of the printing (Params.Control).
 	control *cancel.Control
 	// live holds the rules that a parse can enter (reach.go).
@@ -960,6 +962,9 @@ func (tsg *Generator) libRefs() libRef {
 	}
 	if !tsg.frameReuse {
 		r |= refOwnFrames
+	}
+	if !tsg.popShrinks {
+		r |= refBigShrinks
 	}
 	return r
 }
