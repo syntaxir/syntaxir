@@ -121,9 +121,10 @@ on the reference machine replaces them.
   (order statistics, as benchstat computes it). A/B rows report the ratio head/base, the 95% interval of the ratio
   (the shift of log times that inverts the Mann-Whitney test) and the Mann-Whitney p-value. The results are in the
   format of `go test -bench`, with `arm:` and `round:` configuration lines, so `benchstat -col arm` reads them as well.
-- **Rejection.** A part whose geomean A/A ratio (control/head over all rows) is more than 1.5% from 1 is rejected: its
-  results are saved as a `.rejected.txt` file, the saved results and the documents stay as they are, and the command
-  fails. A row whose own A/A ratio is more than 1.5% from 1 is noisy and is never cited.
+- **Rejection.** A part whose geomean A/A ratio (control/head over its rows with the control; for the board's hostile
+  part, over its parse times, each cancellation latency judged alone by its own ratio) is more than 1.5% from 1 is
+  rejected: its results are saved as a `.rejected` file, the saved results and the documents stay as they are, and
+  the command fails. A row whose own A/A ratio is more than 1.5% from 1 is noisy and is never cited.
 - **Claims.** An A/B claim on a row needs the row not noisy, an interval of the ratio that does not hold 1, and an
   effect larger than the row's own A/A spread. `results-compare.txt` prints the verdict of every row: faster or slower
   by the effect, `no difference`, `within A/A spread`, `too few rounds`, `noisy: no claim` or
