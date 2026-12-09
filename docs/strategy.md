@@ -3,7 +3,7 @@
 This page covers what SyntaxIR aims to be, where it earns its first proof, what must become true on the way, and how
 progress is measured. It is written for contributors who are choosing what to work on and judging the result; the
 summary for readers is [Why SyntaxIR](why-syntaxir.md). Facts about SyntaxIR refer to this repository. Benchmark figures come from
-[Benchmark Results](benchmarks.md) (commit `<!-- fig:run-commit -->13b3d186<!-- /fig -->`, Go 1.27.1, Apple M3 Max, darwin/arm64, median of three runs,
+[Benchmark Results](benchmarks.md) (commit `<!-- fig:run-commit -->e76eb420<!-- /fig -->`, Go 1.27.1, Apple M3 Max, darwin/arm64, median of three runs,
 positions in code points). Comparisons checked on 2026-10-29.
 
 ## Vision and Positioning
@@ -25,7 +25,7 @@ of the aim is stated with its status today:
 | Any engine | Three engine backends in Go (closure, recursive VM, iterative VM); a bytecode with a published specification, implemented only by the Go VMs and unstable until it is declared stable and versioned, which the first tagged release does not do | A stable, versioned bytecode, then another implementation of it |
 | Selectable optimization profiles | Three profiles for generated Go, `speed`, `memory` and `size`, over named optimization flags ([design record 063](design/records/063-configurable-optimization-pass-pipeline.md), [Optimizations](guide/code-generation.md#optimizations)); none for TypeScript | A TypeScript profile, which needs a parse-time measurement |
 | Every use | Batch trees, typed values, recognition, recovery, `Document` and streaming, with per-target gaps ([What One Grammar Gives You](why-syntaxir.md#what-one-grammar-gives-you)); a language server for `.sxir` sources | Editor-grade tooling for the languages users define ([Editor-Grade Parsing](#editor-grade-parsing)) |
-| The best measured speed in each | Generated Go is slower than Go's hand-written standard-library parsers on every comparable workload (<!-- fig:typed-vs-std-short -->1.1–5.4×<!-- /fig --> for typed values, <!-- fig:tree-vs-std-short -->1.6–6.8×<!-- /fig --> for trees); no cross-tool benchmark yet | The targets of [Performance Leadership](#performance-leadership), first for the targets and uses that exist, then for each new one |
+| The best measured speed in each | Generated Go is slower than Go's hand-written standard-library parsers on every comparable workload (<!-- fig:typed-vs-std-short -->1.2–4.8×<!-- /fig --> for typed values, <!-- fig:tree-vs-std-short -->1.7–6.3×<!-- /fig --> for trees); no cross-tool benchmark yet | The targets of [Performance Leadership](#performance-leadership), first for the targets and uses that exist, then for each new one |
 | Safe by default | A nesting cap only | Compute limits on by default, in generated parsers too; optional input-length and memory caps ([Predictable Cost and Safety](#predictable-cost-and-safety)) |
 
 **Positioning.** The reason to choose SyntaxIR is breadth under one contract. One PEG-based grammar yields typed values,
@@ -199,8 +199,8 @@ Checked against cel-go 0.30.0 and Expr 1.17.8.
 ### Hand-Written Parsers and the Go Standard Library
 
 - **Moat.** Speed and control. The Go compiler left yacc in Go 1.6, and `go/parser`, `encoding/json` and
-  `encoding/csv` are hand-written. On SyntaxIR's own workloads they are faster than generated Go: <!-- fig:typed-vs-std-short -->1.1–5.4×<!-- /fig --> for typed
-  values, <!-- fig:tree-vs-std-short -->1.6–6.8×<!-- /fig --> for trees, <!-- fig:recognize-vs-valid -->8.05×<!-- /fig --> for recognition, and streaming on the engine is slower too. The JSON
+  `encoding/csv` are hand-written. On SyntaxIR's own workloads they are faster than generated Go: <!-- fig:typed-vs-std-short -->1.2–4.8×<!-- /fig --> for typed
+  values, <!-- fig:tree-vs-std-short -->1.7–6.3×<!-- /fig --> for trees, <!-- fig:recognize-vs-valid -->7.58×<!-- /fig --> for recognition, and streaming on the engine is slower too. The JSON
   baseline is `encoding/json` `Unmarshal` into `any`, as built by Go 1.27.1; a `jsontext` baseline is not measured. Language models now make a small hand-written
   recursive-descent parser cheap to produce.
 - **Difference.** From a grammar, SyntaxIR returns positions and rule names or typed values, recovers, reparses
@@ -404,14 +404,14 @@ have no maintained same-source control, so their contribution cannot be re-measu
 |:--|:--|
 | Typed `ParseValue` time ÷ standard library (JSON, XML) | 1.11×, 1.33× |
 | Typed `ParseValue` time ÷ standard library (CSV, two arithmetic workloads) | 3.10×, 3.36×, 5.41× |
-| Generated `Parse` time ÷ standard library (five comparable workloads) | <!-- fig:tree-vs-std -->1.62–6.76×<!-- /fig --> |
-| Generated `Recognize` time ÷ `json.Valid` (JSON) | <!-- fig:recognize-vs-valid -->8.05×<!-- /fig --> |
+| Generated `Parse` time ÷ standard library (five comparable workloads) | <!-- fig:tree-vs-std -->1.75–6.28×<!-- /fig --> |
+| Generated `Recognize` time ÷ `json.Valid` (JSON) | <!-- fig:recognize-vs-valid -->7.58×<!-- /fig --> |
 | Streaming, closure backend ÷ `encoding/csv` read loop (50,000 records) | Slower than the read loop; `BenchmarkStream` of the `bench` package, not on the performance board |
-| Typed `ParseValue` allocated bytes ÷ standard library (JSON, XML) | <!-- fig:typed-vs-std-memory-json-xml -->1.18×, 1.25×<!-- /fig --> |
+| Typed `ParseValue` allocated bytes ÷ standard library (JSON, XML) | <!-- fig:typed-vs-std-memory-json-xml -->1.20×, 1.30×<!-- /fig --> |
 | Generated Go with finite compute limits ÷ without (`Parse`; JSON and XML, generated without `-no-limits`) | 1.30–1.47× |
 | Engine backends with a context or limits active ÷ inactive | `BenchmarkBudgetControlModes` of the `bench` package; the performance board shows the limits as the cost of the default against the `-no-limits` variant |
 | Allocations per parse: generated `Recognize`; typed `ParseValue` ÷ standard library (JSON, CSV, XML) | 0 on JSON, CSV and Operators Rule arithmetic, 74–1,700 on the other workloads; 260, 184, 263 against 53 k, 10 k, 80 k |
-| Generated TypeScript `parse` ÷ generated Go `Parse` (seven workloads) | <!-- fig:typescript-vs-go -->2.53–4.19×<!-- /fig --> |
+| Generated TypeScript `parse` ÷ generated Go `Parse` (seven workloads) | <!-- fig:typescript-vs-go -->2.67–4.46×<!-- /fig --> |
 | `Document` one-character edit and reparse (Minilang, 89 KB; engine backends) | 116–133 µs |
 | `Document` at 100,000 lines, one-digit replacement (incremental guide, Apple silicon) | `Edit` 0.33–0.36 ms, then reparse 0.61–1.85 ms; length-changing edits not measured |
 | `Document` memory ÷ tree memory at 100,000 lines (incremental guide) | 5.6× (151 MiB against 27 MiB) |

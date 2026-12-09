@@ -16,7 +16,7 @@ SyntaxIR is pre-release, and much of that aim is still ahead. Each part is paire
 | Any engine | A closure backend, a recursive VM and an iterative VM, in Go; a bytecode with a [published specification](../spec/bytecode/README.md), implemented only by the Go VMs and unstable until it is declared stable and versioned, which the first tagged release does not do | A stable, versioned bytecode, then another implementation of it |
 | Selectable optimization profiles | Three profiles for generated Go, `speed`, `memory` and `size`, over named optimization flags ([Optimizations](guide/code-generation.md#optimizations)); none for TypeScript | A TypeScript profile |
 | Every use | Trees, typed values, recognition, recovery, `Document` and streaming, with per-target gaps ([What One Grammar Gives You](#what-one-grammar-gives-you)) | Editor support for the languages you define |
-| The best measured speed in each | Slower than Go's hand-written parsers on every comparable workload so far: <!-- fig:typed-vs-std-short -->1.1–5.4×<!-- /fig --> for typed values, <!-- fig:tree-vs-std-short -->1.6–6.8×<!-- /fig --> for trees ([Measured Today](#measured-today)) | Match, then beat them, and show it in a public cross-tool benchmark with every loss published ([Commitments and Targets](#commitments-and-targets)) |
+| The best measured speed in each | Slower than Go's hand-written parsers on every comparable workload so far: <!-- fig:typed-vs-std-short -->1.2–4.8×<!-- /fig --> for typed values, <!-- fig:tree-vs-std-short -->1.7–6.3×<!-- /fig --> for trees ([Measured Today](#measured-today)) | Match, then beat them, and show it in a public cross-tool benchmark with every loss published ([Commitments and Targets](#commitments-and-targets)) |
 | Safe by default | A nesting cap and compute limits, on by default (`-no-limits` opts out); optional input-length and memory caps | Performance figures measured with the limits on; a compute budget refined per grammar |
 
 **Best fit today:** a Go program, alone or with a TypeScript front end, that parses its own DSL, configuration, query
@@ -33,7 +33,7 @@ competitors, it is checked against the versions listed under [Sources](#sources)
 | If you need | Consider | Because |
 |:--|:--|:--|
 | An expression, filter or policy language that CEL or Expr can already express | cel-go or Expr (`expr-lang/expr`) | No grammar to write or maintain. CEL states that it evaluates in linear time without macros, and Expr states that its programs always terminate |
-| The highest throughput for one fixed format in Go | The standard library or a hand-written parser | On SyntaxIR's benchmarks, Go's hand-written parsers are faster on every comparable workload today: <!-- fig:typed-vs-std-short -->1.1–5.4×<!-- /fig --> for typed values, <!-- fig:tree-vs-std-short -->1.6–6.8×<!-- /fig --> for trees, <!-- fig:recognize-vs-valid -->8.05×<!-- /fig --> for recognition, and streaming on the engine is slower too |
+| The highest throughput for one fixed format in Go | The standard library or a hand-written parser | On SyntaxIR's benchmarks, Go's hand-written parsers are faster on every comparable workload today: <!-- fig:typed-vs-std-short -->1.2–4.8×<!-- /fig --> for typed values, <!-- fig:tree-vs-std-short -->1.7–6.3×<!-- /fig --> for trees, <!-- fig:recognize-vs-valid -->7.58×<!-- /fig --> for recognition, and streaming on the engine is slower too |
 | A small Go grammar whose types are the grammar | participle | The grammar is struct tags on your Go types, with no generated parser |
 | An existing grammar for a mainstream language, or many target languages | ANTLR 4 | A large grammar library, ten runtime targets (the Go runtime is pure Go) and automatic error recovery |
 | A parser for a language you own (a DSL, configuration, query or policy language), with typed values, declared recovery and no cgo | SyntaxIR | One grammar gives typed values in Go or TypeScript, `#recover`, a default depth cap and a generated parser that needs no engine. Compute limits are on by default (`-no-limits` opts out); set them per call |
@@ -189,8 +189,8 @@ targets toward that aim.
 
 ### Measured Today
 
-All figures come from [Benchmark Results](benchmarks.md): commit `<!-- fig:run-commit -->13b3d186<!-- /fig -->`, Go 1.27.1, Apple M3 Max (darwin/arm64, 16
-cores), median of three runs, positions in code points, measured on <!-- fig:run-date -->2026-10-29<!-- /fig -->. Times differ between machines. The
+All figures come from [Benchmark Results](benchmarks.md): commit `<!-- fig:run-commit -->e76eb420<!-- /fig -->`, Go 1.27.1, Apple M3 Max (darwin/arm64, 16
+cores), median of three runs, positions in code points, measured on <!-- fig:run-date -->2026-12-09<!-- /fig -->. Times differ between machines. The
 standard-library parsers do different work, so the ratios compare different outputs: `encoding/json` builds values
 without positions, `encoding/xml` returns tokens, `encoding/csv` returns records, and `go/parser` builds a positioned Go
 syntax tree. The JSON baseline is `encoding/json` `Unmarshal` into `any`, as built by Go 1.27.1; the report does not
@@ -200,21 +200,21 @@ generated Go `Parse` takes 1.30–1.47× as long on JSON and XML.
 
 | Workload | Generated Go `Parse` | Generated Go typed `ParseValue` | Go standard library | `ParseValue` ÷ standard library |
 |:--|--:|--:|--:|--:|
-| JSON, 262 KB | <!-- fig:ms-json-parse -->5.67 ms<!-- /fig --> | <!-- fig:ms-json-typed -->3.89 ms<!-- /fig --> | <!-- fig:ms-json-std -->3.50 ms<!-- /fig --> (`encoding/json` into `any`) | <!-- fig:typed-vs-std-json -->1.1×<!-- /fig --> |
-| XML, 262 KB | <!-- fig:ms-xml-parse -->6.84 ms<!-- /fig --> | <!-- fig:ms-xml-typed -->5.15 ms<!-- /fig --> | <!-- fig:ms-xml-std -->3.88 ms<!-- /fig --> (`encoding/xml` tokens) | <!-- fig:typed-vs-std-xml -->1.3×<!-- /fig --> |
-| CSV, 211 KB | <!-- fig:ms-csv-parse -->2.77 ms<!-- /fig --> | <!-- fig:ms-csv-typed -->2.27 ms<!-- /fig --> | <!-- fig:ms-csv-std -->733 µs<!-- /fig --> (`encoding/csv`) | <!-- fig:typed-vs-std-csv -->3.1×<!-- /fig --> |
-| Arithmetic, Operators Rule, 133 KB | <!-- fig:ms-operators-parse -->7.43 ms<!-- /fig --> | <!-- fig:ms-operators-typed -->7.29 ms<!-- /fig --> | <!-- fig:ms-operators-std -->2.17 ms<!-- /fig --> (`go/parser.ParseExpr`) | <!-- fig:typed-vs-std-operators -->3.4×<!-- /fig --> |
-| Arithmetic, left recursion, 133 KB | <!-- fig:ms-leftrec-parse -->14.7 ms<!-- /fig --> | <!-- fig:ms-leftrec-typed -->11.8 ms<!-- /fig --> | <!-- fig:ms-leftrec-std -->2.18 ms<!-- /fig --> (`go/parser.ParseExpr`) | <!-- fig:typed-vs-std-leftrec -->5.4×<!-- /fig --> |
+| JSON, 262 KB | <!-- fig:ms-json-parse -->4.49 ms<!-- /fig --> | <!-- fig:ms-json-typed -->3.04 ms<!-- /fig --> | <!-- fig:ms-json-std -->2.50 ms<!-- /fig --> (`encoding/json` into `any`) | <!-- fig:typed-vs-std-json -->1.2×<!-- /fig --> |
+| XML, 262 KB | <!-- fig:ms-xml-parse -->4.97 ms<!-- /fig --> | <!-- fig:ms-xml-typed -->3.38 ms<!-- /fig --> | <!-- fig:ms-xml-std -->2.84 ms<!-- /fig --> (`encoding/xml` tokens) | <!-- fig:typed-vs-std-xml -->1.2×<!-- /fig --> |
+| CSV, 211 KB | <!-- fig:ms-csv-parse -->2.19 ms<!-- /fig --> | <!-- fig:ms-csv-typed -->1.89 ms<!-- /fig --> | <!-- fig:ms-csv-std -->571 µs<!-- /fig --> (`encoding/csv`) | <!-- fig:typed-vs-std-csv -->3.3×<!-- /fig --> |
+| Arithmetic, Operators Rule, 133 KB | <!-- fig:ms-operators-parse -->4.96 ms<!-- /fig --> | <!-- fig:ms-operators-typed -->4.79 ms<!-- /fig --> | <!-- fig:ms-operators-std -->1.65 ms<!-- /fig --> (`go/parser.ParseExpr`) | <!-- fig:typed-vs-std-operators -->2.9×<!-- /fig --> |
+| Arithmetic, left recursion, 133 KB | <!-- fig:ms-leftrec-parse -->10.5 ms<!-- /fig --> | <!-- fig:ms-leftrec-typed -->8.03 ms<!-- /fig --> | <!-- fig:ms-leftrec-std -->1.67 ms<!-- /fig --> (`go/parser.ParseExpr`) | <!-- fig:typed-vs-std-leftrec -->4.8×<!-- /fig --> |
 
 | Measure | Result |
 |:--|:--|
-| Trees: generated Go `Parse` ÷ standard library, the five workloads above ([analysis](performance.md#where-syntaxir-stands)) | <!-- fig:tree-vs-std -->1.62–6.76×<!-- /fig --> |
-| Typed values: generated Go `ParseValue` ÷ standard library, the five workloads above | <!-- fig:typed-vs-std -->1.11–5.42×<!-- /fig --> |
-| Recognition: generated Go `Recognize` on JSON (<!-- fig:recognize-generated-json-time -->2.53 ms<!-- /fig -->, zero allocations) ÷ `json.Valid` (<!-- fig:json-valid-time -->314 µs<!-- /fig -->) | <!-- fig:recognize-vs-valid -->8.05×<!-- /fig --> |
-| Allocated bytes, typed `ParseValue` ÷ standard library (JSON, XML) | <!-- fig:typed-vs-std-memory-json-xml -->1.18×, 1.25×<!-- /fig --> |
+| Trees: generated Go `Parse` ÷ standard library, the five workloads above ([analysis](performance.md#where-syntaxir-stands)) | <!-- fig:tree-vs-std -->1.75–6.28×<!-- /fig --> |
+| Typed values: generated Go `ParseValue` ÷ standard library, the five workloads above | <!-- fig:typed-vs-std -->1.19–4.81×<!-- /fig --> |
+| Recognition: generated Go `Recognize` on JSON (<!-- fig:recognize-generated-json-time -->1.69 ms<!-- /fig -->, zero allocations) ÷ `json.Valid` (<!-- fig:json-valid-time -->222 µs<!-- /fig -->) | <!-- fig:recognize-vs-valid -->7.58×<!-- /fig --> |
+| Allocated bytes, typed `ParseValue` ÷ standard library (JSON, XML) | <!-- fig:typed-vs-std-memory-json-xml -->1.20×, 1.30×<!-- /fig --> |
 | Allocations, JSON: typed `ParseValue` against `encoding/json` | 260 against 53,000 |
 | Compute limits on ÷ off, generated Go `Parse` (JSON and XML, generated without `-no-limits`) | 1.30–1.47× |
-| Generated TypeScript `parse` under Node 24.13.0 ÷ generated Go `Parse` (seven workloads) | <!-- fig:typescript-vs-go -->2.53–4.19×<!-- /fig --> |
+| Generated TypeScript `parse` under Node 24.13.0 ÷ generated Go `Parse` (seven workloads) | <!-- fig:typescript-vs-go -->2.67–4.46×<!-- /fig --> |
 
 - **Incremental.** On Minilang, a small language defined in the benchmark suite, a one-character edit and reparse of
   an 89 KB program takes 116–133 µs with `Document`. A full parse of the same program on the three engine backends
