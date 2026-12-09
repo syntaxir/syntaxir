@@ -270,7 +270,8 @@ marker below, never a number from elsewhere.
        unranked values, a quarter of each stratum runs in the control arm, chosen evenly over the stratum's sorted
        order: the rows of one top-level Go benchmark, the rows of the TypeScript part (all under `BenchmarkTS`, one
        stratum), or the rungs of one fresh-process entrant. The sample still
-       estimates the stratum's noise for the part's A/A geomean, which is taken over the values with the control. A
+       estimates the stratum's noise for the part's A/A geomean, which is taken over the timed parse values with
+       the control; a cancellation latency is judged alone (Decision 7). A
        value without the control has no A/A ratio of its own, takes no "noisy" marker, and supports no claim against
        another revision. (Amended 2026-12-06: head runs a Go benchmark's rows with the control in processes apart
        from its rows without it, the same processes as control runs, so that a row's process holds the same other
@@ -470,6 +471,14 @@ differential check per case.
 - **Cancellation latency** is measured in runs of its own: the time from cancelling the parse's context to the parse
   returning. A tool that takes no context, or does not return before the wall-clock cap, is shown as not honouring
   cancellation.
+  (Amended 2026-12-09: a cancellation latency runs with the control arm and is judged by its own A/A ratio alone:
+  further than 1.5% from 1 it is noisy, shown as such, and supports no claim, and it does not enter the part's A/A
+  geomean, which is over the parse times. A latency is a sub-millisecond time of how a parse returns, not of how fast
+  it parses, and can fall in more than one mode: in the first capture one entrant's latencies fell near 0.15 ms or
+  near 2 ms, the medians of head and control landed in different modes, and that one value took the hostile part's
+  geomean past the limit while its parse times agreed within 0.3%. A saved part may be judged again by a later
+  harness without measuring anything: its runs and pins stay those of the harness that measured it, and its header
+  names the harness that judged it.)
 - **Growth classes** are linear (slope within the bound), polynomial (with the degree) and exponential (the doubling
   ratio itself grows), for time and memory separately. A case can grow quadratically and still stop cleanly.
 
