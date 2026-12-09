@@ -78,6 +78,8 @@ var mechanisms = []Mechanism{
 		Scope: "Truncations of the trail, recovered errors and other stacks of a TypeScript parse", Partial: On(BackendTypeScript)},
 	{ID: "G310", Title: "Shared Empty Field Lists of Converted TypeScript Nodes", Page: "G310-shared-empty-field-lists.md",
 		Scope: "Nodes of a TypeScript parser that convert to a named node type", Partial: On(BackendTypeScript)},
+	{ID: "G330", Title: "Closed Capture Frames of TypeScript Rule Invocations", Page: "G330-closed-capture-frames.md",
+		Scope: "Capture frames of the rules of a TypeScript parser", Partial: On(BackendTypeScript)},
 	{ID: "M010", Title: "First-Character Dispatch", Page: "M010-first-character-dispatch.md",
 		Scope: "Choices whose alternatives have known first characters", Partial: Engines | Generated},
 	{ID: "M020", Title: "Character-Class Tests", Page: "M020-character-class-tests.md",

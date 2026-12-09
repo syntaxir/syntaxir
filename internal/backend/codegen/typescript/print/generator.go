@@ -406,6 +406,8 @@ type Generator struct {
 	guardedLengths bool
 	// sharedEmptyFields is the parameter SharedEmptyFields of the printing (Params).
 	sharedEmptyFields bool
+	// frameReuse is the parameter FrameReuse of the printing (Params).
+	frameReuse bool
 	// control is the control of the printing (Params.Control).
 	control *cancel.Control
 	// live holds the rules that a parse can enter (reach.go).
@@ -955,6 +957,9 @@ func (tsg *Generator) libRefs() libRef {
 	}
 	if !tsg.sharedEmptyFields {
 		r |= refOwnFields
+	}
+	if !tsg.frameReuse {
+		r |= refOwnFrames
 	}
 	return r
 }

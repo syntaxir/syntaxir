@@ -656,7 +656,8 @@ var tsTarget = &Target{
 		case "frame.set":
 			return fmt.Sprintf("this.setCapture(%s, %s)", a[0], a[1])
 		case "frame.close":
-			return ""
+			// The library keeps the closed frames of each size for frame.open (freeFrame).
+			return "this.freeFrame(" + a[0] + ")"
 		case "frame.open":
 			if k, ok := c.Args[1].(*code.Const); !ok || k.Value != false {
 				return "this.openFrame(" + a[0] + ", " + a[1] + ")"
