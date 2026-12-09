@@ -2,6 +2,7 @@ package print
 
 import (
 	"bytes"
+	"container/list"
 	"crypto/sha256"
 	"fmt"
 	goast "go/ast"
@@ -67,9 +68,10 @@ type libImportCut struct {
 //
 // Everything up to the declarations that the parser's own text names depends on the library files and
 // the features alone: the feature constant, the guarded statements that go, and the declarations of
-// what is left. It is computed once for each library and feature set (libAnalyses) and shared, since a
-// run of the generator prunes the same library for each of many parsers. The shared analysis is
-// read only: a pruning marks declarations in tables of its own and copies the text it keeps.
+// what is left. It is computed once for each library and feature set while it is in use (libAnalyses)
+// and shared, since a run of the generator prunes the same library for each of many parsers, with the
+// few feature sets they have. The shared analysis is read only: a pruning marks declarations in tables
+// of its own and copies the text it keeps.
 func pruneLib(files []libFile, fs common.FeatureSet, roots, api [][]byte) ([]libFile, error) {
 	a, err := analysisOf(files, fs)
 	if err != nil {
@@ -84,11 +86,27 @@ type analysisKey struct {
 	fs    common.FeatureSet
 }
 
-// libAnalyses holds the analysis of each library and feature set that pruneLib met. It grows by one
-// entry for each distinct pair: a generator meets a few libraries and the feature sets of its parsers.
+// libAnalysesMax is the most analyses libAnalyses keeps. An analysis holds the parsed library (about
+// 2 MB of live heap) and takes some 30 ms to build, and a process may meet every one of the 4096 feature
+// sets: the generators of a long-lived process (the playground, a language server) and the tests that
+// check each feature set.
+// The parsers that one run generates together have a few feature sets, and generations that run at
+// once reuse one another's, which this bound keeps with room to spare.
+const libAnalysesMax = 16
+
+// libAnalyses holds the analyses of the libraries and feature sets that pruneLib met last, at most
+// libAnalysesMax of them: the one used least recently goes first. A generation that still holds an
+// analysis that has gone keeps it, since analyses are read only.
 var libAnalyses struct {
-	mu sync.Mutex
-	m  map[analysisKey]*libAnalysis
+	mu    sync.Mutex
+	m     map[analysisKey]*list.Element // of order, whose values are *libAnalysisEntry
+	order list.List                     // most recently used first
+}
+
+// libAnalysisEntry is an analysis in libAnalyses under its key.
+type libAnalysisEntry struct {
+	key analysisKey
+	a   *libAnalysis
 }
 
 // analysisOf returns the analysis of the library files for the features fs. Concurrent calls for the
@@ -101,29 +119,44 @@ func analysisOf(files []libFile, fs common.FeatureSet) (*libAnalysis, error) {
 	}
 	key := analysisKey{fs: fs}
 	h.Sum(key.files[:0])
-	libAnalyses.mu.Lock()
-	a, ok := libAnalyses.m[key]
-	libAnalyses.mu.Unlock()
-	if ok {
+	if a := cachedAnalysis(key, nil); a != nil {
 		return a, nil
 	}
 	out, err := setFeatures(files, fs)
 	if err != nil {
 		return nil, err
 	}
-	if a, err = analyzeLib(out); err != nil {
+	a, err := analyzeLib(out)
+	if err != nil {
 		return nil, err
 	}
-	libAnalyses.mu.Lock()
-	defer libAnalyses.mu.Unlock()
-	if prev, ok := libAnalyses.m[key]; ok {
-		return prev, nil
+	return cachedAnalysis(key, a), nil
+}
+
+// cachedAnalysis returns the analysis under key in libAnalyses and marks it used, or nil when there is
+// none. With a non-nil a, it stores a under key when there is none, dropping the least recently used
+// analysis beyond libAnalysesMax, and returns what is stored.
+func cachedAnalysis(key analysisKey, a *libAnalysis) *libAnalysis {
+	c := &libAnalyses
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if e, ok := c.m[key]; ok {
+		c.order.MoveToFront(e)
+		return e.Value.(*libAnalysisEntry).a
 	}
-	if libAnalyses.m == nil {
-		libAnalyses.m = map[analysisKey]*libAnalysis{}
+	if a == nil {
+		return nil
 	}
-	libAnalyses.m[key] = a
-	return a, nil
+	if c.m == nil {
+		c.m = map[analysisKey]*list.Element{}
+	}
+	c.m[key] = c.order.PushFront(&libAnalysisEntry{key: key, a: a})
+	for c.order.Len() > libAnalysesMax {
+		last := c.order.Back()
+		c.order.Remove(last)
+		delete(c.m, last.Value.(*libAnalysisEntry).key)
+	}
+	return a
 }
 
 // setFeatures returns the files with the features of the parser: usedFeatures set to fs, and the

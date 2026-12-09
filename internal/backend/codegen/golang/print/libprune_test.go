@@ -111,6 +111,71 @@ func TestPruneLib(t *testing.T) {
 	}
 }
 
+// TestLibAnalysesStayBounded checks the cache of library analyses (libAnalyses): over many feature sets
+// it keeps at most libAnalysesMax analyses, the one used last stays and is shared, the one used least
+// recently goes first, and a pruning whose analysis went and was built again writes the same bytes. The
+// test is not parallel, so no other test uses the cache while it runs.
+func TestLibAnalysesStayBounded(t *testing.T) {
+	files := []libFile{
+		{"lib.go", []byte(strings.Replace(pruneSrc, usedFeaturesDecl, "", 1))},
+		{"features.go", []byte("package libgo\n\n" + usedFeaturesDecl)},
+	}
+	roots := [][]byte{[]byte("package p\nvar p rt.Parser\nfunc f() { p.Run() }\n"), []byte("package p\ntype Document = rt.Document\n")}
+	prune := func(fs common.FeatureSet) string {
+		t.Helper()
+		out, err := pruneLib(files, fs, roots, roots[1:])
+		if err != nil {
+			t.Fatal(err)
+		}
+		var b strings.Builder
+		for _, f := range out {
+			fmt.Fprintf(&b, "== %s\n%s", f.name, f.data)
+		}
+		return b.String()
+	}
+	size := func() int {
+		libAnalyses.mu.Lock()
+		defer libAnalyses.mu.Unlock()
+		if len(libAnalyses.m) != libAnalyses.order.Len() {
+			t.Fatalf("the cache indexes %d analyses but orders %d", len(libAnalyses.m), libAnalyses.order.Len())
+		}
+		return len(libAnalyses.m)
+	}
+	first := prune(0)
+	a0, err := analysisOf(files, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again, _ := analysisOf(files, 0); again != a0 {
+		t.Error("the analysis used last was built again instead of shared")
+	}
+	n := 3 * libAnalysesMax
+	for i := 1; i <= n; i++ {
+		prune(common.FeatureSet(i))
+		if got := size(); got > libAnalysesMax {
+			t.Fatalf("after %d feature sets the cache holds %d analyses, more than %d", i+1, got, libAnalysesMax)
+		}
+	}
+	if got := size(); got != libAnalysesMax {
+		t.Errorf("after %d feature sets the cache holds %d analyses, want %d", n+1, got, libAnalysesMax)
+	}
+	// The feature set used first went, and its pruning is the same when its analysis is built again.
+	if again, _ := analysisOf(files, 0); again == a0 {
+		t.Error("the analysis used least recently was kept beyond the bound")
+	}
+	if got := prune(0); got != first {
+		t.Errorf("the pruning changed when its analysis was built again:\n%s\nwant:\n%s", got, first)
+	}
+	// Using an analysis keeps it: the oldest of the others goes instead.
+	keep, _ := analysisOf(files, common.FeatureSet(n))
+	for i := n + 1; i < n+libAnalysesMax; i++ {
+		prune(common.FeatureSet(i))
+		if a, _ := analysisOf(files, common.FeatureSet(n)); a != keep {
+			t.Fatalf("the analysis in use went after %d more feature sets", i-n)
+		}
+	}
+}
+
 // TestPruneLibRejectsUnreadableGuards checks that a use of usedFeatures that is not a conjunct
 // usedFeatures&featureX != 0, or a guard whose else holds another, is an error rather than a
 // guard left in place or copied unpruned.
