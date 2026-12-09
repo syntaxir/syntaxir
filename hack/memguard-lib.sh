@@ -16,8 +16,9 @@
 # when the CPU budget is 1). A job is admitted when its memory reservation fits the budget and its share is at
 # least that minimum; the threads it gets are recorded with it, and its -p and GOMAXPROCS are set within them
 # (memguard.sh env). The reservation is the job's cap
-# (SXIR_MEM_CAP_GB): a job that passes it is stopped and reruns alone with the whole budget, and its peak is
-# kept in the history. Admission is atomic with the job's queue slot or lock, so a waiting job holds nothing;
+# (SXIR_MEM_CAP_GB): a job that passes it is stopped, its peak is kept in the history, and it reruns
+# (mg_rerun_how): shared, reserving that peak with the margin of a known command, or alone with the whole
+# budget when that reservation would reach the whole budget. Admission is atomic with the job's queue slot or lock, so a waiting job holds nothing;
 # a job that does not fit, in memory or in threads, takes the barrier, and no other job is admitted until it
 # has run (no starvation). A job inside a reserved job (SXIR_MEM_RESERVED) keeps the outer reservation.
 #
@@ -59,7 +60,7 @@ mg_stopped() {
 
 # mg_env_names are the variables that the wiring of a job (mg_plan, mg_setup: hack/memguard.sh env) sets in
 # this shell's environment, and mg_env0 their values in the caller's environment (NAME=value, for each that
-# was set) when this file was sourced. A job that reruns alone by exec'ing its script again restores them
+# was set) when this file was sourced. A job that reruns by exec'ing its script again restores them
 # first (mg_env_restore): the rerun plans with the machine's CPU budget and wires its guard anew, instead of
 # inheriting the stopped run's share, -p, GOMAXPROCS and guard as a nested job would. The snapshot is taken
 # once per shell: sourcing this file again, after a job was wired, keeps the caller's values.
@@ -244,8 +245,8 @@ mg_res_unlock() { exec 8>&-; }
 # A barrier that an older copy of this file wrote (a live pid with no state and no waiter record of its own)
 # is obeyed as it is, with no pass, until its job removes it; the waiters queue behind it in their order.
 #
-# A job that its reservation stopped reruns alone (class alone) and, refused again, joins the order anew with
-# a new arrival: its earlier place went when it reserved.
+# A job that its reservation stopped reruns (mg_rerun_how) and, refused again, joins the order anew with a new
+# arrival: its earlier place went when it reserved.
 #
 # Lock order: a job's queue lock (the claim flock of testslot.sh, benchlock.lock) is taken before the
 # reservation lock, and nothing that waits is taken while the reservation lock is held. A waiter holds
@@ -473,10 +474,40 @@ mg_children_cpu() {
   rm -f "$1"
 }
 
+# mg_rerun_how decides how a job that its reservation stopped (mg_reserve_stop) reruns, sets mg_rerun_class
+# and mg_rerun_bytes, and says so on stderr. The rerun reserves the peak that the stop put into the history,
+# at least the reservation it passed, with the margin of a known command (hack/memguard.sh plan with
+# SXIR_MEM_RERUN=<the bytes it passed>), in place of a declared reservation: mg_rerun_bytes. mg_rerun_class is
+# "shared" when that is less than the whole budget, so the rerun runs beside the other jobs instead of
+# holding the barrier until the machine is free, and "alone" when it reaches the whole budget, which only the
+# machine to itself gives. (A reservation of the whole budget is never stopped as a reservation: passing it
+# is a stop for the budget, which is not rerun.) A shared rerun that is stopped again reruns the same way
+# with more, so the reruns end. It runs in the job's shell, not in a subshell, so that a failure to plan
+# stops the job instead of rerunning it unplanned.
+mg_rerun_class= mg_rerun_bytes=
+mg_rerun_how() {
+  local out kv next= gb
+  out=$(SXIR_MEM_RERUN=$mg_res_bytes SXIR_CPU_BUDGET=${mg_cpu_total:-${SXIR_CPU_BUDGET:-}} "$(mg_hack_dir)/memguard.sh" plan "$mg_key" "$mg_plan_class") \
+    || mg_die "cannot plan the rerun of $mg_key (hack/memguard.sh plan failed above)"
+  for kv in $out; do
+    case $kv in res=*) next=${kv#res=} ;; esac
+  done
+  case $next in '' | *[!0-9]*) mg_die "cannot read the reservation of the rerun of $mg_key: '$out'" ;; esac
+  mg_rerun_bytes=$next
+  gb=$(awk -v r="$next" 'BEGIN { printf "%.3g", r / 2^30 }')
+  if [ "$next" -ge "$mg_res_budget" ]; then
+    mg_rerun_class=alone
+    echo "${0##*/}: $mg_job passed its reservation of $mg_cap_gb GB and was stopped (its peak is in the history): its peak with a margin needs the whole budget, so it reruns alone" >&2
+  else
+    mg_rerun_class=shared
+    echo "${0##*/}: $mg_job passed its reservation of $mg_cap_gb GB and was stopped (its peak is in the history): it reruns shared, reserving $gb GB for that peak with a margin" >&2
+  fi
+}
+
 # mg_class prints the class of a job that is not timed: SXIR_MEM_CLASS, heavy by default; light for a
 # targeted run of a few tests (the reservation of an unknown light command is SXIR_MEM_LIGHT_GB).
 mg_class() {
-  # A rerun alone (SXIR_MEM_ALONE, set by the wrapper that the command's reservation stopped) plans the whole budget.
+  # A rerun alone (SXIR_MEM_ALONE, set by the wrapper of a stopped job whose peak needs the whole budget) plans the whole budget.
   [ -z "${SXIR_MEM_ALONE:-}" ] || { echo alone; return 0; }
   case ${SXIR_MEM_CLASS:-heavy} in
     heavy | light) echo "${SXIR_MEM_CLASS:-heavy}" ;;
@@ -503,7 +534,7 @@ mg_watch_start() {
 # or 76 when memory stopped the job: the watch stopped its group, the watch itself failed, or the job
 # failed and memguard stopped one of its test binaries (which exits 1, so go test reports a failure)
 # or found that it could not measure. The reason is on stderr as the last lines of the job's output.
-# A stop for the job's reservation sets mg_reserve_stop: the wrapper reruns the job alone. The job's peak
+# A stop for the job's reservation sets mg_reserve_stop: the wrapper reruns the job (mg_rerun_how). The job's peak
 # goes into its command's history (mg_history_note), whatever the stop, since it is a lower bound of the peak,
 # and so do the threads it kept busy on average, with the share it had (mg_history_cpu), for a run of at
 # least a second.
@@ -555,14 +586,16 @@ mg_finish() {
 # mg_run TAG CMD... runs CMD as a guarded job outside the queue scripts (a direct hack/gate.sh run): it
 # plans and makes its reservation (mg_res_wait), runs CMD at mg_nice in a process group of its own under a
 # watch, and exits with the status of mg_finish. A stop for the job's reservation (mg_reserve_stop) reruns
-# CMD alone (SXIR_MEM_ALONE=1, the whole budget), as testslot.sh does, unless the job is itself a rerun or
-# runs inside a reserved job. The rerun gives up the reservation first and plans again.
+# CMD as testslot.sh does (mg_rerun_how): shared with the reservation of its peak (SXIR_MEM_RERUN), or alone
+# (SXIR_MEM_ALONE=1, the whole budget) when its peak needs the whole budget, unless the job is itself a rerun
+# alone or runs inside a reserved job. The rerun gives up the reservation first and plans again.
 mg_run() {
   local tag=$1 child rc=0 outer=${SXIR_MEM_RESERVED:-} alone0=${SXIR_MEM_ALONE:-}
   shift
   mg_tag=$tag
   while :; do
     mg_plan "$(mg_key "$@")" "$(mg_class)"
+    unset SXIR_MEM_RERUN
     mg_res_wait
     mg_setup "$tag"
     trap 'mg_res_release; exit 143' TERM INT HUP
@@ -584,8 +617,13 @@ mg_run() {
     mg_res_release
     unset SXIR_MEM_RESERVED
     if [ "$mg_reserve_stop" = 1 ] && [ -z "$alone0" ] && [ -z "$outer" ]; then
-      echo "${0##*/}: $mg_job passed its reservation of $mg_cap_gb GB and was stopped (its peak is in the history): it reruns alone, with the whole budget" >&2
-      SXIR_MEM_ALONE=1 alone0=1
+      mg_rerun_how
+      if [ "$mg_rerun_class" = alone ]; then
+        SXIR_MEM_ALONE=1 alone0=1
+      else
+        # memguard.sh plan, a child, reads it; it is unset once the rerun has planned.
+        export SXIR_MEM_RERUN=$mg_res_bytes
+      fi
       continue
     fi
     break

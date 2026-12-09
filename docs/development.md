@@ -114,7 +114,8 @@ guard, `GOMAXPROCS`. A go child builds one package at a time, so a binary's chil
 `go test -v` prints the number chosen. The gate runs each shard of the longest package with two such children
 (`GATE_SHARD_CHILD_BUILDS`), and an engine, full or all gate reserves 15 GiB (`SXIR_GATE_RESERVE_GB` in
 `.agents/scripts/run-gate.sh`) instead of its history, so that two gates fit the default budget; a gate that passes
-it reruns alone.
+it reruns beside the other jobs with the reservation of the peak it reached, and alone only when that reservation
+would reach the whole budget.
 
 The gate also stays within a CPU budget, `SXIR_CPU_BUDGET` (default the number of CPUs less 4), so that it never takes
 the machine to 100%: go runs at most the budget over `SXIR_CPU_PER_TEST` (default 4) test binaries at once, each binary's

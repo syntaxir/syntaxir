@@ -107,16 +107,18 @@ mkdir -p "$dir" "$build" || die "cannot create $dir and $build"
 # (the class of the command whose peak it is; older histories have none) and "cpu <used>/<share> ..." (the
 # command's last runs: the threads each kept busy on average, in hundredths, and the threads it had), written
 # by the jobs (mg_history_note, mg_history_cpu). CLASS is heavy (the default), light (SXIR_MEM_CLASS=light) or
-# alone (a job that must run alone: a timed run, or a job that a reservation stop reruns).
+# alone (a job that must run alone: a timed run, or the rerun of a stopped job whose peak needs the whole budget).
 #   known:   res = peak * 5/4 + 256 MiB, at most the budget. The 5/4 covers the watch's one-second
 #            sampling and the run-to-run variation of a command; the 256 MiB covers the process start-up
-#            of a small job. A job that passes its reservation is stopped and reruns alone.
+#            of a small job. A job that passes its reservation is stopped, and its peak goes into the
+#            history; it reruns shared with the reservation of that peak (rerun, below), and alone only
+#            when that reservation reaches the whole budget.
 #   unknown: heavy reserves the typical peak of its kind of command with the same margin, at least
 #            SXIR_MEM_DEFAULT_FLOOR_GB (default 4 GiB): the SXIR_MEM_DEFAULT_PCT percentile (default 90) of
 #            the peaks of the heavy commands in the history (light runs of a few tests and timed runs do
 #            not count, nor histories without a class), of the gates (a key that runs hack/gate.sh) or of
 #            the other commands, when the history holds at least SXIR_MEM_DEFAULT_SAMPLES (default 5) of
-#            that kind, and the whole budget when it holds fewer. A job that passes the default is stopped and reruns alone, as with
+#            that kind, and the whole budget when it holds fewer. A job that passes the default is stopped and reruns, as with
 #            any reservation, and its peak becomes its history, so the default risks a rerun, never the
 #            budget. light reserves the same percentile of the peaks of the light commands of its kind with
 #            the margin, at least SXIR_MEM_LIGHT_GB (default 4 GiB), and SXIR_MEM_LIGHT_GB when the history
@@ -125,7 +127,12 @@ mkdir -p "$dir" "$build" || die "cannot create $dir and $build"
 #   declared: SXIR_MEM_RESERVE_GB, when it is set and the job is not alone, in place of the above, at most
 #            the budget: a job whose memory is bounded by design (a gate, whose test binaries bound their
 #            children) declares that bound, and a history from before the bound does not count. A job that
-#            passes it is stopped and reruns alone, as with any reservation.
+#            passes it is stopped and reruns, as with any reservation.
+#   rerun:   SXIR_MEM_RERUN=<bytes>, set by the wrapper of a job that passed its reservation of <bytes>
+#            (hack/memguard-lib.sh mg_rerun_how): the job plans as known from the larger of its history's
+#            peak and <bytes>, which the stop shows it reached, in place of a declared reservation. Each
+#            rerun so reserves more than the one it passed; when that reaches the whole budget, the job
+#            reruns alone instead, once.
 # cpumax is the most threads the job may take. Its class maximum, at most the total CPU budget, is heavy 12 (3
 # binaries of GOMAXPROCS 4), light 4 and alone the total. A heavy or light command whose history holds runs
 # plans the 90th percentile (nearest rank) of the threads its runs kept busy, with a margin of a quarter,
@@ -154,6 +161,12 @@ if [ "$mode" = plan ]; then
 			runs=$(awk 'NR > 1 && $1 == "cpu" { $1 = ""; print; exit }' "$hist")
 		fi
 		case $peak in '' | *[!0-9]*) peak= ;; esac
+	fi
+	rerun=${SXIR_MEM_RERUN:-}
+	case $rerun in '' ) ;; *[!0-9]* | 0*) die "SXIR_MEM_RERUN must be the positive number of bytes of the reservation a job passed, not '$rerun'" ;; esac
+	if [ -n "$rerun" ] && [ "$class" != alone ]; then
+		declared=
+		if [ -z "$peak" ] || [ "$peak" -lt "$rerun" ]; then peak=$rerun; fi
 	fi
 	# The default of a heavy or light command without history: the SXIR_MEM_DEFAULT_PCT percentile (nearest
 	# rank) of the peaks of the commands of its class and kind in the history, a gate (hack/gate.sh) or any

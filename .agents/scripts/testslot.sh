@@ -58,8 +58,9 @@
 # SXIR_MEM_BARRIER_BYPASS jobs that fit pass, none when it runs alone (hack/memguard-lib.sh mg_res_try). The
 # command runs with memguard wired in (hack/memguard.sh env) at its reservation: its test binaries and the
 # rest of the job (under a watch) count in the budget, SXIR_MEM_BUDGET_GB (default 32). A job that passes its
-# reservation is stopped (the peak goes into the history) and reruns alone, with the whole budget; a stop for
-# the budget itself, or a rerun that fails, exits 76 with the reason as the last line of its output. A go
+# reservation is stopped (the peak goes into the history) and reruns (hack/memguard-lib.sh mg_rerun_how):
+# shared, reserving that peak with a margin, or alone when that reservation would reach the whole budget; a
+# stop for the budget itself, or a rerun alone that fails, exits 76 with the reason as the last line of its output. A go
 # command that names GOMAXPROCS or -p is refused before it queues (mg_refuse_env_words); the command runs at
 # nice 10 (SXIR_CPU_NICE).
 # State: $SXIR_AGENT_STATE/slots, testslot-stalls.log, window and runs/, and SXIR_MEM_DIR (default
@@ -96,7 +97,8 @@ if [ -n "${TESTSLOT_N:-}" ] && [ "$TESTSLOT_N" != "$n" ]; then
 fi
 # A job that runs inside a reserved job (SXIR_MEM_RESERVED from its outer wrapper) uses that reservation.
 outer_reserved=${SXIR_MEM_RESERVED:-}
-# SXIR_MEM_ALONE=1 is set by a rerun of this job alone (below): its reservation is the whole budget.
+# SXIR_MEM_ALONE=1 is set by a rerun of this job alone (below): its reservation is the whole budget. A shared
+# rerun (SXIR_MEM_RERUN) may itself be stopped and rerun again, each time with a larger reservation.
 alone_run=${SXIR_MEM_ALONE:-}
 mine=
 rec=
@@ -111,7 +113,7 @@ ticket() {
   rec=$Q/$name
 }
 # release gives back the job's reservation, its slot and its waiter's record. It runs on every exit, and
-# before a rerun alone.
+# before a rerun.
 # shellcheck disable=SC2329  # runs from the traps
 release() {
   mg_res_release
@@ -225,7 +227,7 @@ mg_refuse_env_words "$@"
 key=$(mg_key "$@")
 mg_tag=testslot
 mg_plan "$key" "$(mg_class)"
-unset SXIR_MEM_ALONE
+unset SXIR_MEM_ALONE SXIR_MEM_RERUN
 free=0
 # child_gone: the command's leader has exited (a zombie counts: it only waits to be reaped).
 child_gone() {
@@ -270,13 +272,18 @@ if [ "$reaped" = 0 ]; then wait "$child" && rc=0 || rc=$?; fi
 child=
 mg_finish "$rc"
 if [ "$mg_reserve_stop" = 1 ] && [ -z "$alone_run" ] && [ -z "$term" ] && [ -z "$outer_reserved" ]; then
-  # The job passed its reservation: its peak is in the history now. It reruns alone with the whole budget,
-  # in this script again (SXIR_MEM_ALONE=1), which gives up the slot and the reservation first.
-  echo "testslot.sh: $mg_job passed its reservation of $mg_cap_gb GB and was stopped (its peak is in the history): it reruns alone, with the whole budget" >&2
+  # The job passed its reservation: its peak is in the history now. It reruns in this script again, which
+  # gives up the slot and the reservation first: shared with the reservation of that peak (SXIR_MEM_RERUN),
+  # or alone with the whole budget (SXIR_MEM_ALONE=1) when that reservation would reach the whole budget.
+  mg_rerun_how
+  passed=$mg_res_bytes
   release
   # The rerun plans and wires itself from the caller's environment, not from this run's share.
   mg_env_restore
-  SXIR_MEM_ALONE=1 exec "$(dirname "${BASH_SOURCE[0]}")/testslot.sh" "$@"
+  if [ "$mg_rerun_class" = alone ]; then
+    SXIR_MEM_ALONE=1 exec "$(dirname "${BASH_SOURCE[0]}")/testslot.sh" "$@"
+  fi
+  SXIR_MEM_RERUN=$passed exec "$(dirname "${BASH_SOURCE[0]}")/testslot.sh" "$@"
 fi
 release
 [ "$mg_rc" = 76 ] || [ -z "$term" ] || exit 143

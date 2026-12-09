@@ -114,6 +114,56 @@ func TestMemguardPlanDeclared(t *testing.T) {
 	}
 }
 
+// TestMemguardPlanRerun checks the plan of a rerun after a reservation stop (SXIR_MEM_RERUN=<bytes passed>):
+// it reserves as a known command from the larger of the history's peak and the bytes it passed, in place of a
+// declared reservation and of the class default, at most the budget, and an alone job still reserves the
+// whole budget. A value that is not a positive number of bytes is refused.
+func TestMemguardPlanRerun(t *testing.T) {
+	const gib = 1 << 30
+	const key = "hack/gate.sh engine"
+	budget := fmt.Sprint(32 * gib)
+	known := func(peak int) string { return fmt.Sprint(peak*5/4 + 256<<20) }
+	cases := []struct {
+		name, class, history, declared string
+		rerun                          int
+		res                            string
+	}{
+		{"heavy, history above the bytes passed", "heavy", fmt.Sprint(6 * gib), "", 4 * gib, known(6 * gib)},
+		{"heavy, history below the bytes passed", "heavy", fmt.Sprint(1 * gib), "", 4 * gib, known(4 * gib)},
+		{"heavy without history", "heavy", "", "", 4 * gib, known(4 * gib)},
+		{"light without history", "light", "", "", 4 * gib, known(4 * gib)},
+		{"declared is replaced", "heavy", fmt.Sprint(5 * gib), "2", 2 * gib, known(5 * gib)},
+		{"capped at the budget", "heavy", fmt.Sprint(30 * gib), "", 20 * gib, budget},
+		{"alone", "alone", fmt.Sprint(1 * gib), "", 4 * gib, budget},
+	}
+	for _, c := range cases {
+		var files map[string]string
+		if c.history != "" {
+			files = map[string]string{historyName(key): c.history + " " + key + "\n"}
+		}
+		env := []string{fmt.Sprintf("SXIR_MEM_RERUN=%d", c.rerun)}
+		if c.declared != "" {
+			env = append(env, "SXIR_MEM_RESERVE_GB="+c.declared)
+		}
+		got := reservePlanWith(t, key, c.class, files, env...)
+		if got["res"] != c.res || got["budget"] != budget {
+			t.Errorf("%s: res=%s budget=%s, want res=%s budget=%s", c.name, got["res"], got["budget"], c.res, budget)
+		}
+	}
+	for _, bad := range []string{"0", "012", "1.5", "x"} {
+		mem := t.TempDir()
+		env := slices.DeleteFunc(inheritedEnv(), func(kv string) bool {
+			return strings.HasPrefix(kv, "SXIR_MEM") || strings.HasPrefix(kv, "SXIR_CPU")
+		})
+		env = append(env, "SXIR_MEM_DIR="+mem, "SXIR_MEM_BUILD_DIR="+memDir(t), "SXIR_CPU_BUDGET=14", "SXIR_MEM_BUDGET_GB=32",
+			"SXIR_MEM_RERUN="+bad)
+		out, err := runIn(t, ".", env, filepath.Join(moduleRoot, "hack", "memguard.sh"), "plan", key, "heavy")
+		if err == nil || !strings.Contains(out, "SXIR_MEM_RERUN") {
+			t.Errorf("SXIR_MEM_RERUN=%s: want a refusal naming it, got err=%v: %s", bad, err, out)
+		}
+	}
+}
+
 // TestMemguardPlanDefaultsToTheTypicalPeak checks the reservation of a heavy command without history: the
 // SXIR_MEM_DEFAULT_PCT percentile (nearest rank, default 90) of the peaks of the heavy commands of its kind (a
 // gate, a key that runs hack/gate.sh, or any other command) with the margin, at least

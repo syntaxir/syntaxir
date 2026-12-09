@@ -705,3 +705,57 @@ func TestQueueScriptsRefuseBeforeQueuing(t *testing.T) {
 		t.Errorf("testslot.sh did not run mkdir -p: %v", err)
 	}
 }
+
+// TestRerunAfterAReservationStop checks how a job that its reservation stopped reruns (hack/memguard-lib.sh
+// mg_rerun_how): shared, reserving the peak with the margin of a known command, while that is less than the
+// whole budget, from the larger of the history's peak and the bytes it passed; and alone when the reservation
+// of that peak reaches the whole budget.
+func TestRerunAfterAReservationStop(t *testing.T) {
+	needTools(t)
+	const gib = 1 << 30
+	const key = "go test ./internal/x"
+	known := func(peak int) int { return peak*5/4 + 256<<20 }
+	cases := []struct {
+		name          string
+		history       int // the peak in the history after the stop, 0 for none
+		passed        int // the reservation the job passed
+		class         string
+		wantClass     string
+		wantBytes     int
+		wantSaysAlone bool
+	}{
+		{"a peak well below the budget", 6 * gib, 4 * gib, "heavy", "shared", known(6 * gib), false},
+		{"the bytes passed above the history", 1 * gib, 4 * gib, "heavy", "shared", known(4 * gib), false},
+		{"a light job", 2 * gib, 1 * gib, "light", "shared", known(2 * gib), false},
+		{"just below the budget", 25 * gib, 20 * gib, "heavy", "shared", known(25 * gib), false},
+		{"a peak whose margin reaches the budget", 26 * gib, 20 * gib, "heavy", "alone", 32 * gib, true},
+		{"a peak above the budget", 40 * gib, 20 * gib, "heavy", "alone", 32 * gib, true},
+	}
+	script := `set -u
+source "$1"
+mg_job=probe mg_key=$P_KEY mg_plan_class=$P_CLASS mg_res_bytes=$P_PASSED mg_res_budget=$P_BUDGET mg_cpu_total=14 mg_cap_gb=x
+mg_rerun_how
+echo "class=$mg_rerun_class bytes=$mg_rerun_bytes"`
+	for _, c := range cases {
+		mem := t.TempDir()
+		if c.history != 0 {
+			write(t, filepath.Join(mem, "reserve", "history", historyName(key)), fmt.Sprintf("%d %s\n", c.history, key), 0o644)
+		}
+		env := slices.DeleteFunc(inheritedEnv(), func(kv string) bool {
+			return strings.HasPrefix(kv, "SXIR_MEM") || strings.HasPrefix(kv, "SXIR_CPU")
+		})
+		env = append(env, "SXIR_MEM_DIR="+mem, "SXIR_MEM_BUILD_DIR="+memDir(t), "SXIR_CPU_BUDGET=14", "SXIR_MEM_BUDGET_GB=32",
+			"P_KEY="+key, "P_CLASS="+c.class, fmt.Sprintf("P_PASSED=%d", c.passed), fmt.Sprintf("P_BUDGET=%d", 32*gib))
+		out, err := runIn(t, ".", env, "bash", "-c", script, "bash", filepath.Join(moduleRoot, "hack", "memguard-lib.sh"))
+		if err != nil {
+			t.Fatalf("%s: mg_rerun_how: %v: %s", c.name, err, out)
+		}
+		want := fmt.Sprintf("class=%s bytes=%d", c.wantClass, c.wantBytes)
+		if !strings.Contains(out, want) {
+			t.Errorf("%s: got %q, want %q", c.name, out, want)
+		}
+		if says := strings.Contains(out, "reruns alone"); says != c.wantSaysAlone || !c.wantSaysAlone && !strings.Contains(out, "reruns shared") {
+			t.Errorf("%s: the message does not say how the job reruns: %s", c.name, out)
+		}
+	}
+}

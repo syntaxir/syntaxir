@@ -22,7 +22,7 @@
 //	                     entry per guard and per watch, events.log has one line per stop.
 //	SXIR_MEM_BUDGET_GB   the budget in GiB (required).
 //	SXIR_MEM_CAP_GB      the job's reservation in GiB, at most the budget (default the budget). A stop past
-//	                     a cap below the budget says "memory reservation exceeded", which the wrapper reruns alone.
+//	                     a cap below the budget says "memory reservation exceeded", which the wrapper reruns.
 //	SXIR_MEM_PROCS       how many test binaries the job runs at once; the GOMEMLIMIT of each is
 //	                     the budget divided by it (default 1).
 //	SXIR_MEM_SOFT        0 leaves GOMEMLIMIT alone (timed runs measure the product's own GC).
@@ -198,7 +198,7 @@ func loadConfig() config {
 
 // overCap is the reason of a guard whose work passed its share: the job's reservation when the job
 // reserved less than the budget, else the machine budget. The reservation stop is the one a wrapper
-// answers by running the job alone (hack/memguard-lib.sh).
+// answers by running the job again (hack/memguard-lib.sh mg_rerun_how).
 func overCap(c config, have uint64, who string) string {
 	if c.cap < c.budget {
 		return fmt.Sprintf("memory reservation exceeded: %s GB > %s GB reserved for the job (%s)", gb(have), gb(c.cap), who)

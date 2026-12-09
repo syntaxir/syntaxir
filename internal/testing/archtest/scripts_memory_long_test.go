@@ -284,67 +284,112 @@ func TestBenchstopStopsAMemoryWaiter(t *testing.T) {
 	}
 }
 
+// rerunBudgets are the budgets of the reruns after a reservation stop of a command that peaks at about
+// 0.56 GiB (perl with a string of 300 MB), whose history says 1 MiB, so that it first reserves about
+// 0.25 GiB: with 2 GiB, the reservation of its peak with the margin (about 0.95 GiB) fits beside other jobs and
+// it reruns shared; with 0.75 GiB, that reservation reaches the whole budget and it reruns alone, where the
+// command fits.
+var rerunBudgets = []struct{ name, budget, how string }{
+	{"shared", "2", "shared"},
+	{"alone", "0.75", "alone"},
+}
+
+// rerunReported checks the output of a job that a reservation stop reran: the stop is reported, and the job
+// reran as want says (shared, with a reservation larger than the 0.25 GiB it passed, or at last alone).
+func rerunReported(t *testing.T, what, want, out string) {
+	t.Helper()
+	if !strings.Contains(out, "memory reservation exceeded") {
+		t.Errorf("%s: the stop for the reservation is not reported:\n%s", what, out)
+	}
+	alone := strings.Contains(out, "reruns alone")
+	if want == "alone" && !alone || want == "shared" && alone {
+		t.Errorf("%s: want a rerun %s:\n%s", what, want, out)
+	}
+	if want == "shared" {
+		m := regexp.MustCompile(`reruns shared, reserving (\S+) GB`).FindStringSubmatch(out)
+		gb, err := 0.0, error(nil)
+		if len(m) == 2 {
+			gb, err = strconv.ParseFloat(m[1], 64)
+		}
+		if len(m) != 2 || err != nil || gb <= 0.25 {
+			t.Errorf("%s: the shared rerun does not reserve more than it passed (%q):\n%s", what, m, out)
+		}
+	}
+}
+
+// historyPeak reads the peak of a history file ("<peak bytes> <key>" first) as an integer.
+func historyPeak(b []byte) (int, bool) {
+	fields := strings.Fields(string(b))
+	if len(fields) == 0 {
+		return 0, false
+	}
+	peak, err := strconv.Atoi(fields[0])
+	return peak, err == nil
+}
+
 // A command that passes its reservation is stopped by the watch; its peak goes to the history, and the job
-// reruns alone with the whole budget, where the same command fits. The rerun has the machine's CPU budget
-// and a guard of its own, not the stopped run's share, and only the rerun's threads go to the history.
-func TestQueueScriptsReservationStopRerunsAlone(t *testing.T) {
+// reruns: shared, reserving that peak with the margin of a known command, while that is less than the whole
+// budget, and alone with the whole budget when it is not, where the same command fits. A shared rerun plans
+// its CPU share again from the history; a rerun alone has the machine's CPU budget. Either has a guard of its
+// own, not the stopped run's share, and only the rerun's threads go to the history.
+func TestQueueScriptsReservationStopReruns(t *testing.T) {
 	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
 	needTools(t)
 	const cmd = `echo "run share=$SXIR_CPU_BUDGET gomaxprocs=$GOMAXPROCS"; perl -e '$x = "a" x 300_000_000; sleep 3'`
 	key := "bash -c " + cmd
 	sum := sha1.Sum([]byte(key))
-	for _, script := range []string{"benchlock.sh", "testslot.sh"} {
-		state := t.TempDir()
-		mem := t.TempDir()
-		// The history says the command peaked at 1 MiB, so its reservation is about 256 MiB of the 1 GiB budget;
-		// the command itself peaks at about 0.56 GiB, which the whole budget holds. Its one run kept one thread
-		// busy, so it plans 2 of the 14 threads (scriptEnv) before it reruns alone with all 14.
-		if err := os.MkdirAll(filepath.Join(reserveDir(mem), "history"), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		hist := filepath.Join(reserveDir(mem), "history", hex.EncodeToString(sum[:])[:40])
-		write(t, hist, fmt.Sprintf("%d %s\ncpu 100/14\n", 1<<20, key), 0o644)
-		env := append(scriptEnv(t, state), "SXIR_MEM_BUDGET_GB=1", "SXIR_MEM_DIR="+mem, "BENCHLOCK_CLASS=shared", "TESTSLOT_N=1")
-		args := []string{scriptPath(t, script)}
-		if script == "benchlock.sh" {
-			args = append(args, "m")
-		}
-		args = append(args, "bash", "-c", cmd)
-		out, err := runIn(t, ".", env, "bash", args...)
-		if err != nil {
-			t.Fatalf("%s: the rerun alone failed: %v\n%s", script, err, out)
-		}
-		if !strings.Contains(out, "reruns alone") || !strings.Contains(out, "memory reservation exceeded") {
-			t.Errorf("%s: the stop for the reservation and the rerun are not reported:\n%s", script, out)
-		}
-		b, _ := os.ReadFile(hist)
-		// The history is "<peak bytes> <key>": the peak is read as an integer, not compared as text.
-		fields := strings.Fields(string(b))
-		peak, err := 0, error(nil)
-		if len(fields) > 0 {
-			peak, err = strconv.Atoi(fields[0])
-		}
-		if len(fields) == 0 || err != nil || peak <= 200<<20 {
-			t.Errorf("%s: the history did not take the peak of the command: %q", script, b)
-		}
-		if left := reservations(t, mem); len(left) != 0 {
-			t.Errorf("%s: reservations stay after the job: %v", script, left)
-		}
-		// The stopped run had its planned share of 2 threads; the rerun has the whole budget of 14, and its
-		// GOMAXPROCS is planned within it, not kept from the stopped run.
-		if runs := regexp.MustCompile(`run share=\S* gomaxprocs=\S*`).FindAllString(out, -1); len(runs) != 2 ||
-			runs[0] != "run share=2 gomaxprocs=2" || runs[1] != "run share=14 gomaxprocs=14" {
-			t.Errorf("%s: the runs had %q, want the planned share of 2 and then the whole budget of 14:\n%s", script, runs, out)
-		}
-		// The stopped run notes no threads; the rerun notes its own with its share of 14.
-		var cpu []string
-		for _, l := range strings.Split(string(b), "\n") {
-			if f := strings.Fields(l); len(f) > 0 && f[0] == "cpu" {
-				cpu = f[1:]
+	for _, rb := range rerunBudgets {
+		for _, script := range []string{"benchlock.sh", "testslot.sh"} {
+			what := script + " " + rb.name
+			state := t.TempDir()
+			mem := t.TempDir()
+			// The history says the command peaked at 1 MiB (rerunBudgets). Its one run kept one thread busy, so
+			// it plans 2 of the 14 threads (scriptEnv).
+			if err := os.MkdirAll(filepath.Join(reserveDir(mem), "history"), 0o755); err != nil {
+				t.Fatal(err)
 			}
-		}
-		if len(cpu) != 2 || cpu[0] != "100/14" || !strings.HasSuffix(cpu[1], "/14") {
-			t.Errorf("%s: the history's runs are %q, want the earlier run and the rerun's with the share 14", script, cpu)
+			hist := filepath.Join(reserveDir(mem), "history", hex.EncodeToString(sum[:])[:40])
+			write(t, hist, fmt.Sprintf("%d %s\ncpu 100/14\n", 1<<20, key), 0o644)
+			env := append(scriptEnv(t, state), "SXIR_MEM_BUDGET_GB="+rb.budget, "SXIR_MEM_DIR="+mem, "BENCHLOCK_CLASS=shared", "TESTSLOT_N=1")
+			args := []string{scriptPath(t, script)}
+			if script == "benchlock.sh" {
+				args = append(args, "m")
+			}
+			args = append(args, "bash", "-c", cmd)
+			out, err := runIn(t, ".", env, "bash", args...)
+			if err != nil {
+				t.Fatalf("%s: the rerun failed: %v\n%s", what, err, out)
+			}
+			rerunReported(t, what, rb.how, out)
+			b, _ := os.ReadFile(hist)
+			if peak, ok := historyPeak(b); !ok || peak <= 200<<20 {
+				t.Errorf("%s: the history did not take the peak of the command: %q", what, b)
+			}
+			if left := reservations(t, mem); len(left) != 0 {
+				t.Errorf("%s: reservations stay after the job: %v", what, left)
+			}
+			// The stopped run had its planned share of 2 threads. A shared rerun plans 2 again from the history;
+			// a rerun alone has the whole budget of 14. Its GOMAXPROCS is planned within its share, not kept from
+			// the stopped run.
+			last := "run share=2 gomaxprocs=2"
+			if rb.how == "alone" {
+				last = "run share=14 gomaxprocs=14"
+			}
+			if runs := regexp.MustCompile(`run share=\S* gomaxprocs=\S*`).FindAllString(out, -1); len(runs) < 2 ||
+				runs[0] != "run share=2 gomaxprocs=2" || runs[len(runs)-1] != last {
+				t.Errorf("%s: the runs had %q, want the planned share of 2 and then %q:\n%s", what, runs, last, out)
+			}
+			// The stopped runs note no threads; the rerun notes its own with its share.
+			var cpu []string
+			for _, l := range strings.Split(string(b), "\n") {
+				if f := strings.Fields(l); len(f) > 0 && f[0] == "cpu" {
+					cpu = f[1:]
+				}
+			}
+			share := strings.TrimPrefix(strings.Fields(last)[1], "share=")
+			if len(cpu) != 2 || cpu[0] != "100/14" || !strings.HasSuffix(cpu[1], "/"+share) {
+				t.Errorf("%s: the history's runs are %q, want the earlier run and the rerun's with the share %s", what, cpu, share)
+			}
 		}
 	}
 }
@@ -486,40 +531,35 @@ func TestReservedJobWaitsForAnOpenWindow(t *testing.T) {
 }
 
 // A direct gate run (hack/memguard-lib.sh mg_run, as hack/gate.sh runs without a queue) that passes its
-// reservation is stopped, its peak goes to the history, and it reruns alone with the whole budget, as the
-// queue scripts do.
-func TestDirectGateRunReservationStopRerunsAlone(t *testing.T) {
+// reservation is stopped, its peak goes to the history, and it reruns as the queue scripts do: shared with the
+// reservation of its peak, or alone with the whole budget when that reservation reaches it.
+func TestDirectGateRunReservationStopReruns(t *testing.T) {
 	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
 	needTools(t)
 	const cmd = `perl -e '$x = "a" x 300_000_000; sleep 3'`
 	key := "bash -c " + cmd
 	sum := sha1.Sum([]byte(key))
-	state := t.TempDir()
-	mem := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(reserveDir(mem), "history"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	hist := filepath.Join(reserveDir(mem), "history", hex.EncodeToString(sum[:])[:40])
-	write(t, hist, fmt.Sprintf("%d %s\n", 1<<20, key), 0o644)
-	env := append(scriptEnv(t, state), "SXIR_MEM_BUDGET_GB=1", "SXIR_MEM_DIR="+mem)
-	lib := filepath.Join(moduleRoot, "hack", "memguard-lib.sh")
-	out, err := runIn(t, ".", env, "bash", "-c", `source "$1"; shift; mg_run gate "$@"`, "bash", lib, "bash", "-c", cmd)
-	if err != nil {
-		t.Fatalf("the direct run did not rerun alone: %v\n%s", err, out)
-	}
-	if !strings.Contains(out, "reruns alone") || !strings.Contains(out, "memory reservation exceeded") {
-		t.Errorf("the stop for the reservation and the rerun are not reported:\n%s", out)
-	}
-	b, _ := os.ReadFile(hist)
-	fields := strings.Fields(string(b))
-	peak, err := 0, error(nil)
-	if len(fields) > 0 {
-		peak, err = strconv.Atoi(fields[0])
-	}
-	if len(fields) == 0 || err != nil || peak <= 200<<20 {
-		t.Errorf("the history did not take the peak of the command: %q", b)
-	}
-	if left := reservations(t, mem); len(left) != 0 {
-		t.Errorf("reservations stay after the run: %v", left)
+	for _, rb := range rerunBudgets {
+		state := t.TempDir()
+		mem := t.TempDir()
+		if err := os.MkdirAll(filepath.Join(reserveDir(mem), "history"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		hist := filepath.Join(reserveDir(mem), "history", hex.EncodeToString(sum[:])[:40])
+		write(t, hist, fmt.Sprintf("%d %s\n", 1<<20, key), 0o644)
+		env := append(scriptEnv(t, state), "SXIR_MEM_BUDGET_GB="+rb.budget, "SXIR_MEM_DIR="+mem)
+		lib := filepath.Join(moduleRoot, "hack", "memguard-lib.sh")
+		out, err := runIn(t, ".", env, "bash", "-c", `source "$1"; shift; mg_run gate "$@"`, "bash", lib, "bash", "-c", cmd)
+		if err != nil {
+			t.Fatalf("%s: the direct run did not rerun: %v\n%s", rb.name, err, out)
+		}
+		rerunReported(t, "direct "+rb.name, rb.how, out)
+		b, _ := os.ReadFile(hist)
+		if peak, ok := historyPeak(b); !ok || peak <= 200<<20 {
+			t.Errorf("%s: the history did not take the peak of the command: %q", rb.name, b)
+		}
+		if left := reservations(t, mem); len(left) != 0 {
+			t.Errorf("%s: reservations stay after the run: %v", rb.name, left)
+		}
 	}
 }

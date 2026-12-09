@@ -65,8 +65,9 @@
 # the whole budget, so it runs alone. A job whose reservation fits none of that waits holding nothing, and
 # takes the barrier when it is first in line, which at most SXIR_MEM_BARRIER_BYPASS later jobs that fit may
 # pass (none when it runs alone, as a timed job does), so that no later job starves it. The reservation is the command's memory cap: when the command
-# passes it, its peak goes to the history and the job reruns alone (SXIR_MEM_ALONE=1), with the whole
-# budget. An exclusive job is guarded and counted without the GOMEMLIMIT that memguard sets for the others,
+# passes it, its peak goes to the history and the job reruns (hack/memguard-lib.sh mg_rerun_how): shared,
+# reserving that peak with a margin (SXIR_MEM_RERUN), or alone with the whole budget (SXIR_MEM_ALONE=1) when
+# that reservation would reach the whole budget. An exclusive job is guarded and counted without the GOMEMLIMIT that memguard sets for the others,
 # so that a timed run measures the product's own GC, and its guards poll less often. Every job, exclusive
 # ones included, keeps -p times GOMAXPROCS within its CPU share of SXIR_CPU_BUDGET (default the CPUs less 4;
 # an exclusive job runs -p 1 with GOMAXPROCS at the budget) and runs its command at nice 10 (SXIR_CPU_NICE).
@@ -125,14 +126,15 @@ power_ok() {
 }
 command -v perl >/dev/null 2>&1 || { echo "benchlock.sh: perl is required for the ticket and is not installed" >&2; exit 127; }
 # The memory reservation is planned before the queue: an exclusive run needs the whole budget (it runs
-# alone); a shared run reserves its command's history (mg_class is alone on a rerun, SXIR_MEM_ALONE=1).
+# alone); a shared run reserves its command's history (mg_class is alone on a rerun alone, SXIR_MEM_ALONE=1;
+# a shared rerun, SXIR_MEM_RERUN, plans from its peak).
 # The wiring (mg_setup) waits for the admission, which gives the job its CPU share.
 if [ "$class" = exclusive ]; then
   mg_plan "$(mg_key "$@")" exclusive
 else
   mg_plan "$(mg_key "$@")" "$(mg_class)"
 fi
-unset SXIR_MEM_ALONE
+unset SXIR_MEM_ALONE SXIR_MEM_RERUN
 if [ "$class" = exclusive ]; then
   floor=$(sxir_power_floor)
   case $ppoll in '' | *[!0-9]* | 0) echo "benchlock.sh: BENCHLOCK_POWER_POLL must be a positive number of seconds, not '$ppoll'" >&2; exit 2 ;; esac
@@ -383,12 +385,18 @@ mg_res_release
 rm -f "$rec"
 with_flock release || true
 if [ "$class" = shared ] && [ "$mg_reserve_stop" = 1 ] && [ -z "$alone0" ] && [ -z "$term" ] && [ -z "${SXIR_MEM_RESERVED:-}" ]; then
-  # The command passed its reservation: its peak is in the history now. It reruns alone with the whole
-  # budget, as a new queue entry of this script (SXIR_MEM_ALONE=1), and the rerun's status is the job's.
-  echo "benchlock.sh: $tag passed its reservation of $mg_cap_gb GB and was stopped (its peak is in the history): it reruns alone, with the whole budget" >&2
+  # The command passed its reservation: its peak is in the history now. It reruns as a new queue entry of
+  # this script, and the rerun's status is the job's: shared with the reservation of that peak
+  # (SXIR_MEM_RERUN), or alone with the whole budget (SXIR_MEM_ALONE=1) when that reservation would reach
+  # the whole budget.
+  mg_rerun_how
+  passed=$mg_res_bytes
   # The rerun plans and wires itself from the caller's environment, not from this run's share.
   mg_env_restore
-  SXIR_MEM_ALONE=1 exec "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/benchlock.sh" "${args0[@]}"
+  if [ "$mg_rerun_class" = alone ]; then
+    SXIR_MEM_ALONE=1 exec "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/benchlock.sh" "${args0[@]}"
+  fi
+  SXIR_MEM_RERUN=$passed exec "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/benchlock.sh" "${args0[@]}"
 fi
 if [ "$class" = exclusive ]; then
   stop_sampler

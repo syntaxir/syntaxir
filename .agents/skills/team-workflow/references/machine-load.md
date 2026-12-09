@@ -97,7 +97,7 @@ includes compressed memory: plain RSS misses it, and it was what grew.
   commands, and the whole budget while the history holds fewer than `SXIR_MEM_DEFAULT_SAMPLES` (default 5)
   of its kind. A light one reserves the same percentile of the light commands of its kind with the margin,
   at least `SXIR_MEM_LIGHT_GB` (default 4), and `SXIR_MEM_LIGHT_GB` while the history holds fewer than
-  `SXIR_MEM_DEFAULT_SAMPLES` of them. A default that is too small costs a rerun alone, never the budget, and the job's peak becomes its history. The live reservations are
+  `SXIR_MEM_DEFAULT_SAMPLES` of them. A default that is too small costs a rerun, never the budget, and the job's peak becomes its history. The live reservations are
   `reserve/holders/<pid>`, one line each (pid, bytes, threads, tag, class, start); `queue-status.sh` lists them.
   To forget a command's history (after a change that makes its peak lower, or to plan it whole-budget
   again), delete `reserve/history/<sha1>` where `<sha1>` is `printf '%s' '<key>' | shasum | cut -c1-40`
@@ -106,13 +106,18 @@ includes compressed memory: plain RSS misses it, and it was what grew.
   A job may declare its reservation instead (`SXIR_MEM_RESERVE_GB`, GiB): `run-gate.sh` declares
   `SXIR_GATE_RESERVE_GB` (default 15) for an engine, full or all gate, whose test binaries bound their go and
   node children (`internal/testing/childexec`), so that two gates run together; the history does not count then.
-- The cap and the rerun alone. A job's reservation is its memory cap (`SXIR_MEM_CAP_GB`). A command
+- The cap and the rerun. A job's reservation is its memory cap (`SXIR_MEM_CAP_GB`). A command
   that passes it is stopped by its guard or watch with `memory reservation exceeded`; its peak goes
-  into the history, and the wrapper reruns the job alone (`SXIR_MEM_ALONE=1`) with the whole budget,
-  where the command may pass. The rerun starts from the caller's environment (`mg_env_restore`), so it
+  into the history, and the wrapper reruns the job (`mg_rerun_how`, `SXIR_MEM_RERUN=<bytes passed>`): the
+  rerun reserves its peak as a known command does (peak × 5/4 + 256 MiB, from the larger of the history's
+  peak and the bytes it passed, in place of a declared reservation), so it reserves more than it passed.
+  While that is less than the whole budget, the rerun is shared and runs beside the other jobs; a shared
+  rerun that is stopped again reruns the same way, each time with more. When it reaches the whole budget,
+  the job reruns alone (`SXIR_MEM_ALONE=1`), once. A reservation of the whole budget is never stopped as a
+  reservation: passing it is a stop for the budget. The rerun starts from the caller's environment (`mg_env_restore`), so it
   plans the machine's CPU budget and wires its guard anew rather than keep the stopped run's share. This holds for `testslot.sh`, `benchlock.sh` (shared jobs) and a direct
   `hack/gate.sh` run through `mg_run`. A command that passes the whole budget fails as before (exit 76),
-  and a stop at the whole budget is not rerun.
+  and a stop of a rerun alone is not rerun.
 - Waiting holds nothing, and a big job is not starved. A job that does not fit waits with nothing
   held. When a job that is first in line in its own queue (its turn is due) does not fit, in memory or in
   threads, it joins the memory waiters at that first refusal (`reserve/waiters/`, numbered in arrival
@@ -122,13 +127,13 @@ includes compressed memory: plain RSS misses it, and it was what grew.
   later job that fits beside the reservations passes it, at most `SXIR_MEM_BARRIER_BYPASS` times (default
   4) for that barrier, so that small jobs keep the idle slots busy; after that, no other job reserves
   until the barrier's job does, so the holders run to their end and the room grows. No job passes the
-  barrier of a job that must run alone: a rerun alone, or a timed (exclusive) run, which must start on
+  barrier of a job that must run alone: a rerun alone, whose peak needs the whole budget, or a timed (exclusive) run, which must start on
   time. The barrier's wait is bounded: the holders at its arrival and at most that many jobs that passed
   it each run to their end, and then its room is free. A waiter that reserves, ends or dies (a zombie
   counts as dead) leaves the order, and the next one holds the barrier; a stopped waiter (`SIGSTOP`,
   job control) is out of the order while it stays stopped and keeps its record and its place for when
   it runs again; a job that its reservation
-  stopped reruns alone and, if refused again, joins the order anew with a new arrival. A timed (exclusive) job needs the whole budget and ignores
+  stopped reruns and, if refused again, joins the order anew with a new arrival. A timed (exclusive) job needs the whole budget and ignores
   the barrier without counting as a pass; it waits only for the test slots to drain, as before.
   `queue-status.sh` lists the waiters in order.
 - Why this cannot deadlock. A waiting job holds nothing, so a wait points only at running holders,
