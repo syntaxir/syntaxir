@@ -188,7 +188,7 @@ Every example is run, and its output is pasted from that run. An example that a 
 - Machine-dependent numbers (times, sizes of memory) say on what they were measured, and a page says that they differ
   between machines.
 - A number that a guide takes from the benchmark results (a range of ratios, a time) is not typed in. Mark it
-  `<!-- fig:NAME -->0.44–0.61×<!-- /fig -->` with a figure `NAME` of [benchmarks.md](benchmarks.md#figures-quoted-elsewhere):
+  `<!-- fig:NAME -->0.44–0.61×<!-- /fig -->` with a figure `NAME` of [benchmarks.md](benchmarks.md#figures):
   `go run ./cmd/board pin` of [syntaxir/bench](https://github.com/syntaxir/bench) rewrites the marked text with the
   figures of the pinned results (`site/figures.json`), and a test of the site fails when it differs. A figure that the
   catalog lacks is added to `boardgen/figures.go` of syntaxir/bench. A number from a measurement that
