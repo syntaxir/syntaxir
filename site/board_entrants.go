@@ -32,14 +32,15 @@ var classOrder = []board.OutputClass{board.ClassMatching, board.ClassSyntaxTree,
 
 // badgeDim is one badge dimension of the toolbar.
 type badgeDim struct {
-	Key    string // the data attribute's suffix: data-b-<key>
-	Name   string
-	Values []string
+	Key        string // the data attribute's suffix: data-b-<key>
+	Name       string
+	Values     []string
+	ColourOnly bool // a colouring dimension only: no filter or grouping of its own
 }
 
 // palette is the number of colours of the entrant palette (assets/board.css, .c-0 to .c-7); more
 // values than that reuse colours, and the legend names every one.
-const palette = 8
+const palette = 24 // one colour per entrant of the pinned board, and the toolbar's colour classes
 
 // entrantView is an entrant as the pages show it.
 type entrantView struct {
@@ -54,7 +55,8 @@ type entrantView struct {
 	Config    string
 	Reproduce string
 	Badges    []badgeValue
-	Colour    string // the default colour class, by framework: "c-0"
+	Colour    string // the entrant's colour class: "c-0", one per entrant
+	Glyph     string // the language's mark, runtimeGlyph
 }
 
 type badgeValue struct{ Key, Value string }
@@ -84,6 +86,7 @@ func newEntrantSet(b *board.Board) *entrantSet {
 	}
 	s := &entrantSet{ByID: map[string]*entrantView{}}
 	dims := []badgeDim{
+		{Key: "entrant", Name: "Entrant", ColourOnly: true},
 		{Key: "framework", Name: "Framework"},
 		{Key: "runtime", Name: "Language and runtime"},
 		{Key: "class", Name: "Output class"},
@@ -93,7 +96,6 @@ func newEntrantSet(b *board.Board) *entrantSet {
 		{Key: "limits", Name: "Compute limits"},
 		{Key: "position", Name: "Position unit"},
 	}
-	colour := map[string]int{}
 	for _, e := range b.Entrants {
 		f := frameworks[e.Framework]
 		v := &entrantView{
@@ -102,6 +104,7 @@ func newEntrantSet(b *board.Board) *entrantSet {
 			Published: f.Published, Config: e.Configuration, Reproduce: e.Reproduce,
 		}
 		v.Name = f.Name
+		v.Glyph = runtimeGlyph(e.Runtime)
 		if e.Variation.Label != "" && e.Variation.Label != f.Name {
 			v.Name += " · " + e.Variation.Label
 		}
@@ -126,11 +129,9 @@ func newEntrantSet(b *board.Board) *entrantSet {
 		v.Badges = []badgeValue{
 			{"framework", f.Name}, {"runtime", e.Runtime}, {"class", v.Class}, {"config", config},
 			{"backend", backend}, {"profile", profile}, {"limits", limits}, {"position", position},
+			{"entrant", v.Name},
 		}
-		if _, ok := colour[f.ID]; !ok {
-			colour[f.ID] = len(colour)
-		}
-		v.Colour = fmt.Sprintf("c-%d", colour[f.ID]%palette)
+		v.Colour = fmt.Sprintf("c-%d", len(s.List)%palette)
 		s.List = append(s.List, v)
 		s.ByID[e.ID] = v
 	}

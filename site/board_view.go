@@ -411,16 +411,68 @@ type scatterChart struct {
 
 type scatterPoint struct {
 	Entrant *entrantView
-	Class   string // the output class, which the mark's shape shows
-	Shape   string
+	Class   string // the output class, named in the mark's tooltip
+	Glyph   string // the language's mark: runtimeGlyph
+	Label   string // the entrant's name, labelled beside the mark
 	point
 }
 
-// classShapes are the marks of the output classes in the scatter.
-var classShapes = map[string]string{
-	classLabels[board.ClassMatching]:    "square",
-	classLabels[board.ClassSyntaxTree]:  "diamond",
-	classLabels[board.ClassTypedValues]: "circle",
+// runtimeGlyph is the mark of a language or backend, shared by every chart and the legend: ● Go,
+// ◆ TypeScript, ■ C, ▲ anything else. Colour tells the entrant, the mark tells its language.
+func runtimeGlyph(runtime string) string {
+	switch {
+	case strings.HasPrefix(runtime, "Go"):
+		return "●"
+	case strings.HasPrefix(runtime, "TypeScript"):
+		return "◆"
+	case strings.HasPrefix(runtime, "C"):
+		return "■"
+	default:
+		return "▲"
+	}
+}
+
+// directLabel names a line at its end.
+type directLabel struct{ X, Y, Text string }
+
+// placeDirect labels each entrant's line at its last point, by its name, and moves two labels
+// apart where they would touch (at least 13 px apart on the page).
+func placeDirect(ch *seriesChart) {
+	type end struct {
+		line *seriesLine
+		x    string
+		y    float64
+	}
+	var ends []end
+	for _, sl := range ch.Series {
+		if sl.Entrant == nil || len(sl.Points) == 0 {
+			continue
+		}
+		last := sl.Points[len(sl.Points)-1]
+		y, err := strconv.ParseFloat(last.Y, 64)
+		if err != nil {
+			continue
+		}
+		ends = append(ends, end{sl, last.X, y})
+	}
+	slices.SortStableFunc(ends, func(a, b end) int {
+		switch {
+		case a.y < b.y:
+			return -1
+		case a.y > b.y:
+			return 1
+		}
+		return 0
+	})
+	for i := 1; i < len(ends); i++ {
+		if ends[i].y < ends[i-1].y+13 {
+			ends[i].y = ends[i-1].y + 13
+		}
+	}
+	for _, e := range ends {
+		e.line.Direct = &directLabel{X: e.x, Y: strconv.FormatFloat(e.y, 'f', 1, 64), Text: e.line.Glyph + " " + e.line.Entrant.Name}
+	}
+	ch.Direct = true
 }
 
 func (v *boardView) scatter(key string) *scatterChart {
@@ -456,7 +508,7 @@ func (v *boardView) scatter(key string) *scatterChart {
 		e := v.Entrants.get(m.row.Entrant)
 		cls := classLabels[m.class]
 		title := fmt.Sprintf("%s (%s): %s, %s allocated", e.Name, cls, unitMBps.format(*m.row.BytesPerSecond.Value), fmtBytes(*m.row.AllocBytes.Value))
-		s.Points = append(s.Points, scatterPoint{Entrant: e, Class: cls, Shape: classShapes[cls], point: p.at(*m.row.AllocBytes.Value, *m.row.BytesPerSecond.Value, title)})
+		s.Points = append(s.Points, scatterPoint{Entrant: e, Class: cls, Glyph: runtimeGlyph(e.Runtime), Label: e.Name, point: p.at(*m.row.AllocBytes.Value, *m.row.BytesPerSecond.Value, title)})
 	}
 	return s
 }
@@ -545,6 +597,7 @@ type seriesChart struct {
 	Series  []*seriesLine
 	Guides  []guide
 	Note    string
+	Direct  bool // the lines are named at their ends, so the chart has no key list
 }
 
 type seriesLine struct {
@@ -553,7 +606,9 @@ type seriesLine struct {
 	Points   []point
 	Segments []segment
 	End      *endMark // where the line ends because the run did not complete
-	Apart    bool     // the end is outside the line: an unexpected end, which no slope uses
+	Glyph    string   // the language's mark of the points: runtimeGlyph
+	Direct   *directLabel
+	Apart    bool // the end is outside the line: an unexpected end, which no slope uses
 	Doubling string
 	Verdict  string
 	VClass   string // the verdict's key, a CSS class suffix
@@ -616,7 +671,7 @@ func (v *boardView) scaling() []*scalingCard {
 			p := plot{X: inputAxis(xs), Y: ys.logAxisOf(u), Top: plotTop, Height: plotHeight}
 			ch := &seriesChart{Measure: measureNames[m], Unit: u.Name, Plot: p}
 			for _, f := range fits {
-				sl := &seriesLine{Entrant: f.e, Label: f.e.Name, Doubling: f.fit.Doubling, Verdict: verdictLabels[f.fit.Verdict], VClass: f.fit.Verdict, Single: f.fit.FromSingleRuns}
+				sl := &seriesLine{Entrant: f.e, Glyph: runtimeGlyph(f.e.Runtime), Label: f.e.Name, Doubling: f.fit.Doubling, Verdict: verdictLabels[f.fit.Verdict], VClass: f.fit.Verdict, Single: f.fit.FromSingleRuns}
 				for _, pt := range f.fit.Points {
 					if pt.Value.Value == nil {
 						continue
@@ -660,6 +715,9 @@ func (v *boardView) scaling() []*scalingCard {
 					label = fmt.Sprintf("slowest proportional fall (slope %.2f)", fits[0].fit.Bound)
 				}
 				ch.Guides = append(ch.Guides, p.powerGuide(float64(first.InputBytes), *first.Value.Value, k, label))
+			}
+			if m == board.MeasureThroughput {
+				placeDirect(ch)
 			}
 			card.Charts = append(card.Charts, ch)
 		}

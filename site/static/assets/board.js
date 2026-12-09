@@ -115,7 +115,7 @@ if (form && legend) {
   });
   form.addEventListener("reset", (e) => {
     e.preventDefault();
-    state = { hidden: {}, group: "", colour: "framework", input: state.input };
+    state = { hidden: {}, group: "", colour: "entrant", input: state.input };
     apply();
   });
   const picker = document.getElementById("contest-picker");

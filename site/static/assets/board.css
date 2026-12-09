@@ -2,7 +2,7 @@
 
    Phone first: every chart fills the width without horizontal scrolling; a bar's label sits above
    it, and tables become label–value cards below 760px. Charts are SVG without a viewBox, so their
-   text keeps its size at any width. Entrant colours (.c-0 to .c-7) are assigned by the toolbar's
+   text keeps its size at any width. Entrant colours (.c-0 to .c-23) are assigned by the toolbar's
    "colour by" badge (assets/board.js); outcomes are told by glyph and pattern, never by an entrant's
    colour. */
 
@@ -194,16 +194,31 @@ code.wrap { overflow-wrap: anywhere; word-break: break-all; }
   .board-sections { flex-basis: 100%; font-size: 13px; }
 }
 
-/* Entrant palette: the brand spectrum, then two neutral hues. Colours mark entrants in charts only;
-   text never relies on them. */
-.c-0 { --c: var(--spectrum-blue); }
-.c-1 { --c: var(--spectrum-orange); }
-.c-2 { --c: var(--spectrum-green); }
-.c-3 { --c: var(--spectrum-magenta); }
-.c-4 { --c: var(--spectrum-teal); }
-.c-5 { --c: var(--spectrum-red); }
-.c-6 { --c: var(--spectrum-yellow); }
-.c-7 { --c: light-dark(#5a6482, #a1aac7); }
+/* Entrant palette: one colour per entrant of the board (golden-angle hues, so neighbours differ). */
+.c-0 { --c: light-dark(#a52727, #e56c6c); }
+.c-1 { --c: light-dark(#27a54c, #6ce58f); }
+.c-2 { --c: light-dark(#7127a5, #b26ce5); }
+.c-3 { --c: light-dark(#a59527, #e5d66c); }
+.c-4 { --c: light-dark(#2790a5, #6cd1e5); }
+.c-5 { --c: light-dark(#a5276b, #e56cad); }
+.c-6 { --c: light-dark(#46a527, #8ae56c); }
+.c-7 { --c: light-dark(#2c27a5, #716ce5); }
+.c-8 { --c: light-dark(#a55127, #e5946c); }
+.c-9 { --c: light-dark(#27a576, #6ce5b8); }
+.c-10 { --c: light-dark(#9b27a5, #db6ce5); }
+.c-11 { --c: light-dark(#8ba527, #cce56c); }
+.c-12 { --c: light-dark(#2766a5, #6ca8e5); }
+.c-13 { --c: light-dark(#a52741, #e56c85); }
+.c-14 { --c: light-dark(#27a532, #6ce576); }
+.c-15 { --c: light-dark(#5627a5, #996ce5); }
+.c-16 { --c: light-dark(#a57b27, #e5bd6c); }
+.c-17 { --c: light-dark(#27a5a0, #6ce5e0); }
+.c-18 { --c: light-dark(#a52785, #e56cc6); }
+.c-19 { --c: light-dark(#60a527, #a3e56c); }
+.c-20 { --c: light-dark(#273ca5, #6c80e5); }
+.c-21 { --c: light-dark(#a53727, #e57b6c); }
+.c-22 { --c: light-dark(#27a55c, #6ce59f); }
+.c-23 { --c: light-dark(#8127a5, #c26ce5); }
 .c-control { --c: var(--ink-muted); }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -250,3 +265,7 @@ code.wrap { overflow-wrap: anywhere; word-break: break-all; }
 
 /* Screen-reader text: the words of a symbol, visible to assistive technology only. */
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+
+/* Direct labels: each line is named at its end, in its own colour, with a halo over the lines. */
+.direct { fill: var(--c); font-size: 12px; font-weight: 600; paint-order: stroke; stroke: var(--bg); stroke-width: 3px; stroke-linejoin: round; }
+.series .pt { font-size: 13px; paint-order: stroke; stroke: var(--bg); stroke-width: 2px; }

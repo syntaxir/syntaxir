@@ -7,9 +7,9 @@ const dims = [
   { key: "class", values: ["Typed values", "Matching only"] },
 ];
 
-test("the default state has no filter, no grouping and colours by framework", () => {
+test("the default state has no filter, no grouping and colours by entrant", () => {
   const s = parseState("", dims);
-  assert.deepEqual(s, { hidden: {}, group: "", colour: "framework", input: "" });
+  assert.deepEqual(s, { hidden: {}, group: "", colour: "entrant", input: "" });
   assert.equal(serializeState(s), "");
 });
 
@@ -22,7 +22,7 @@ test("a state survives the query, without unknown badges or values", () => {
   assert.equal(s.input, "fastest-json-1");
   assert.equal(serializeState(s, "?x=1&group=framework"), "?x=1&hide-framework=pigeon&group=class&colour=class&input=fastest-json-1");
   assert.equal(parseState("?group=bogus&colour=bogus", dims).group, "");
-  assert.equal(parseState("?group=bogus&colour=bogus", dims).colour, "framework");
+  assert.equal(parseState("?group=bogus&colour=bogus", dims).colour, "entrant");
 });
 
 test("filters hide an entrant with any hidden badge", () => {

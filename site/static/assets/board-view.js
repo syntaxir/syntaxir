@@ -3,13 +3,13 @@
 // in Node (testdata/board_view_test.mjs). The board's data decides every rank and comparison; the
 // toolbar only hides, orders and colours what the page draws.
 
-// PALETTE is the number of entrant colours of assets/board.css (.c-0 to .c-7).
-export const PALETTE = 8;
+// PALETTE is the number of entrant colours of assets/board.css (.c-0 to .c-23).
+export const PALETTE = 24;
 
 // The state is kept in the URL's query, so that a view can be shared: hide-<dim>=v1,v2 lists the
 // hidden values of a badge, group=<dim> and colour=<dim> name the badges that group and colour the
 // rows, and input=<id> the grammar and input of the leaderboard. The defaults are no filter, no
-// grouping, colour by framework and the first input; they are left out of the query.
+// grouping, colour by entrant and the first input; they are left out of the query.
 export function parseState(search, dims) {
   const q = new URLSearchParams(search);
   const keys = new Set(dims.map((d) => d.key));
@@ -19,7 +19,7 @@ export function parseState(search, dims) {
     if (v) hidden[d.key] = new Set(v.split(",").filter((x) => d.values.includes(x)));
   }
   const group = keys.has(q.get("group")) ? q.get("group") : "";
-  const colour = keys.has(q.get("colour")) ? q.get("colour") : "framework";
+  const colour = keys.has(q.get("colour")) ? q.get("colour") : "entrant";
   return { hidden, group, colour, input: q.get("input") || "" };
 }
 
@@ -34,7 +34,7 @@ export function serializeState(state, search = "") {
     if (set.size) q.set("hide-" + k, [...set].sort().join(","));
   }
   if (state.group) q.set("group", state.group);
-  if (state.colour && state.colour !== "framework") q.set("colour", state.colour);
+  if (state.colour && state.colour !== "entrant") q.set("colour", state.colour);
   if (state.input) q.set("input", state.input);
   const s = q.toString();
   return s ? "?" + s : "";
