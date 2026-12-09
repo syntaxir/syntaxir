@@ -11,6 +11,7 @@ import (
 	"math"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/syntaxir/bench/board"
 )
@@ -209,7 +210,7 @@ type tick struct {
 	Frac  float64
 	Label string
 	Minor bool // 2 or 5 times a decade on a logarithmic axis
-	Alt   bool // every other x tick: a phone hides them, so the labels do not run together
+	Alt   bool // a tick a narrow chart hides, so that the labels it shows do not run together
 }
 
 // Anchor is the end of an x tick's label that sits at the tick: the labels at the ends of the axis
@@ -303,12 +304,7 @@ func logAxis(min, max float64, u unit) axis {
 			a.Ticks = append(a.Ticks, tick{Pos: a.pct(v), Frac: a.frac(v), Label: u.tickLabel(v), Minor: m != 1})
 		}
 	}
-	// Past four ticks, a phone shows every other one, so that the labels do not run together.
-	if len(a.Ticks) > 4 {
-		for i := range a.Ticks {
-			a.Ticks[i].Alt = i%2 == 1
-		}
-	}
+	phoneTicks(a.Ticks)
 	return a
 }
 
@@ -352,7 +348,8 @@ func (s span) logAxisOf(u unit) axis {
 
 // fitLogAxis fits a logarithmic axis to the values' range, padded by a fifth of a decade at each end,
 // rather than to whole decades: the data fills the plot. Ticks fall at 1, and where the range is
-// narrow also at 2 and 5, times each power of ten in the range.
+// narrow also at 2 and 5, times each power of ten in the range; a narrow axis reaches out to the
+// ticks around its values, so that it has two ticks or more.
 func fitLogAxis(min, max float64, u unit) axis {
 	if min <= 0 || max <= 0 {
 		min, max = 1, 10
@@ -362,6 +359,16 @@ func fitLogAxis(min, max float64, u unit) axis {
 	}
 	lo := math.Log10(min) - 0.2
 	hi := math.Log10(max) + 0.2
+	if hi-lo < 2.5 {
+		// A narrow axis ticks at 1, 2 and 5 times the powers of ten, and reaches out to the tick at
+		// or below its least value and at or above its greatest, so that it always has two ticks
+		// to show its scale.
+		below, above := niceBelow(min), niceStep(max*(1-1e-9))
+		if below >= above {
+			below = niceBelow(below / 1.01)
+		}
+		lo, hi = math.Min(lo, math.Log10(below)), math.Max(hi, math.Log10(above))
+	}
 	a := axis{Log: true, Min: math.Pow(10, lo), Max: math.Pow(10, hi), Unit: u}
 	narrow := hi-lo < 2.5
 	for e := math.Floor(lo); e <= math.Ceil(hi); e++ {
@@ -370,13 +377,74 @@ func fitLogAxis(min, max float64, u unit) axis {
 				continue
 			}
 			v := m * math.Pow(10, e)
-			if v < a.Min || v > a.Max {
+			if v < a.Min*(1-1e-9) || v > a.Max*(1+1e-9) {
 				continue
 			}
 			a.Ticks = append(a.Ticks, tick{Pos: a.pct(v), Frac: a.frac(v), Label: u.tickLabel(v), Minor: m != 1})
 		}
 	}
+	phoneTicks(a.Ticks)
 	return a
+}
+
+// niceBelow is the greatest of 1, 2 and 5 times a power of ten at or below x.
+func niceBelow(x float64) float64 {
+	p := math.Pow(10, math.Floor(math.Log10(x)))
+	for _, m := range []float64{10, 5, 2, 1} {
+		if m*p <= x*(1+1e-9) {
+			return m * p
+		}
+	}
+	return p
+}
+
+// The geometry of x tick labels on a narrow chart, in pixels: the narrowest plot (a 375 px screen less
+// the margins, the y tick gutter, a scatter's label column and its inset), an upper bound on the width
+// of a character of the tick font, and the least gap between two labels. A chart narrower than 720
+// pixels (board.css) shows only the ticks phoneTicks keeps.
+const (
+	phonePlotWidth = 343 - 72 - 132 - 10
+	tickCharWidth  = 7
+	phoneTickGap   = 6
+)
+
+// phoneTicks marks the ticks a narrow chart hides (Alt): from the left, it keeps each tick whose label,
+// placed by its anchor on the narrowest plot, starts phoneTickGap past the last kept label. It
+// considers the powers of ten first, so that 100 B, 1 kB, ... 1 MB keeps 100 B, 10 kB and 1 MB, and
+// only when fewer than two of them fit does it choose among every tick.
+func phoneTicks(ticks []tick) {
+	keep := func(major bool) int {
+		n, right := 0, math.Inf(-1)
+		for i := range ticks {
+			ticks[i].Alt = true
+		}
+		for i := range ticks {
+			if major && ticks[i].Minor {
+				continue
+			}
+			if left, r := ticks[i].extent(phonePlotWidth); left >= right+phoneTickGap {
+				ticks[i].Alt, right = false, r
+				n++
+			}
+		}
+		return n
+	}
+	if keep(true) < 2 {
+		keep(false)
+	}
+}
+
+// extent is the horizontal extent of the tick's label on a plot of the width, placed by its anchor,
+// with each character at most tickCharWidth wide.
+func (t tick) extent(width float64) (left, right float64) {
+	x, w := t.Frac*width, float64(utf8.RuneCountInString(t.Label))*tickCharWidth
+	switch t.Anchor() {
+	case "start":
+		return x, x + w
+	case "end":
+		return x - w, x
+	}
+	return x - w/2, x + w/2
 }
 
 // plot is the geometry of an x–y chart: the x axis spans the width, the y axis the plot's height

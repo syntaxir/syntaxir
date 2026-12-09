@@ -1476,8 +1476,9 @@ func inputAxis(xs span) axis {
 	step := math.Max(1, math.Ceil((hi-lo)/8))
 	for e := lo; e <= hi; e += step {
 		x := math.Pow(2, e)
-		a.Ticks = append(a.Ticks, tick{Pos: a.pct(x), Frac: a.frac(x), Label: inputSize(int64(x)), Alt: int(e-lo)%2 == 1})
+		a.Ticks = append(a.Ticks, tick{Pos: a.pct(x), Frac: a.frac(x), Label: inputSize(int64(x))})
 	}
+	phoneTicks(a.Ticks)
 	return a
 }
 

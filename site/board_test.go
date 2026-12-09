@@ -3,12 +3,15 @@ package main
 import (
 	"bytes"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/syntaxir/bench/board"
 )
@@ -845,3 +848,82 @@ func TestBoardSingleReasons(t *testing.T) {
 
 // timedMark matches a mark of a chart that is not a single run, with its title.
 var timedMark = regexp.MustCompile(`<use class="pt" [^>]*>(<title>[^<]*</title>)`)
+
+// TestBoardPhoneTicksApart lays out the x tick labels that a narrow chart shows (those without
+// xtick-alt), on every x–y chart of both pages, on the narrowest plot of a phone, and checks that no two
+// labels overlap. The label widths are estimated from the label's length at the tick font (12 px; 7 px
+// per character is wider than any digit, space or unit letter of the face), so the check errs towards
+// a collision.
+func TestBoardPhoneTicksApart(t *testing.T) {
+	boardHTML, hostileHTML := renderFixturePages(t)
+	// A 375 px screen: 343 px of content, less the y tick gutter (72), a scatter's label column (132)
+	// and its inset (10); other charts have a narrower label column, so a wider plot.
+	const plotWidth, charWidth, gap = 343.0 - 72 - 132 - 10, 7.0, 2.0
+	xtick := regexp.MustCompile(`<text class="xtick( xtick-alt)?" text-anchor="(start|middle|end)" x="([0-9.]+)%"[^>]*>([^<]*)</text>`)
+	charts := 0
+	for page, html := range map[string]string{"board": boardHTML, "hostile": hostileHTML} {
+		for n, svg := range strings.Split(html, `<svg class="xy" `)[1:] {
+			svg = svg[:strings.Index(svg, "</svg>")]
+			ticks := xtick.FindAllStringSubmatch(svg, -1)
+			if len(ticks) == 0 {
+				continue
+			}
+			charts++
+			shown := 0
+			prevRight, prev := math.Inf(-1), ""
+			for _, m := range ticks {
+				if m[1] != "" {
+					continue
+				}
+				shown++
+				pos, err := strconv.ParseFloat(m[3], 64)
+				if err != nil {
+					t.Fatal(err)
+				}
+				x, w := pos/100*plotWidth, float64(utf8.RuneCountInString(m[4]))*charWidth
+				left := x - w/2
+				switch m[2] {
+				case "start":
+					left = x
+				case "end":
+					left = x - w
+				}
+				if left < prevRight+gap {
+					t.Errorf("%s chart %d: the x tick labels %q and %q overlap on a narrow chart", page, n, prev, m[4])
+				}
+				prevRight, prev = left+w, m[4]
+			}
+			if shown < 2 {
+				t.Errorf("%s chart %d: a narrow chart shows %d x ticks, want at least two", page, n, shown)
+			}
+		}
+	}
+	if charts == 0 {
+		t.Fatal("the pages have no x–y chart to check")
+	}
+}
+
+func TestPhoneTicksKeepEveryOtherDecade(t *testing.T) {
+	a := fitLogAxis(100, 1e6, unitB)
+	var shown []string
+	for _, tk := range a.Ticks {
+		if !tk.Alt {
+			shown = append(shown, tk.Label)
+		}
+	}
+	if got, want := strings.Join(shown, ", "), "100 B, 10 kB, 1 MB"; got != want {
+		t.Errorf("a phone shows the ticks %s, want %s", got, want)
+	}
+}
+
+func TestFitLogAxisHasTwoTicks(t *testing.T) {
+	for _, r := range [][2]float64{{2e6, 2e6}, {1.9e6, 2.1e6}, {1e6, 1e6}, {3e5, 4e5}, {100, 1e6}} {
+		a := fitLogAxis(r[0], r[1], unitB)
+		if len(a.Ticks) < 2 {
+			t.Errorf("fitLogAxis(%g, %g) has %d ticks, want two or more", r[0], r[1], len(a.Ticks))
+		}
+		if a.Min > r[0] || a.Max < r[1] {
+			t.Errorf("fitLogAxis(%g, %g) spans %g to %g, not the values", r[0], r[1], a.Min, a.Max)
+		}
+	}
+}

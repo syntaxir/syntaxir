@@ -362,18 +362,27 @@ code.wrap { overflow-wrap: anywhere; word-break: break-all; }
 .xy-row.has-labels { grid-template-columns: var(--gutter, 72px) minmax(0, 1fr) var(--label-w, 124px); }
 .xy-gutter { overflow: visible; }
 .xy-gutter .ytick { font-size: 12px; }
-@media (max-width: 599px) {
-  .xtick-alt { display: none; }
-}
 .xy-labels { overflow: visible; }
 .xy-labels .direct { font-size: 12px; paint-order: stroke; stroke: var(--bg); stroke-width: 4px; stroke-linejoin: round; }
 .xy-labels .long { display: none; }
 .scatter-row.has-labels { --label-w: 132px; }
-@media (min-width: 600px) {
+/* The scatter's plot is inset from the y tick labels by more than a mark's radius, so a mark at the
+   left edge never touches a label. The padding shrinks the SVG's viewport, so x positions keep it. */
+.scatter-row svg.xy { box-sizing: border-box; padding-left: 10px; }
+/* A chart lays itself out by its own width, not the screen's, so a small multiple on a wide screen
+   is laid out like a chart on a phone. A narrow chart names its lines in short and shows only the x
+   ticks whose labels fit on the narrowest plot (the ticks without xtick-alt, chosen by phoneTicks in
+   board_chart.go); a wide one has room for the long names, and a wider one for every x tick. */
+.xy-chart { container: xy-chart / inline-size; }
+.xtick-alt { display: none; }
+@container xy-chart (min-width: 600px) {
   .xy-row.has-labels { --label-w: 180px; }
   .scatter-row.has-labels { --label-w: 240px; }
   .xy-labels .long { display: inline; }
   .xy-labels .short { display: none; }
+}
+@container xy-chart (min-width: 720px) {
+  .xtick-alt { display: inline; }
 }
 .compact { font-size: 14px; margin: 0; }
 .compact th, .compact td { padding: 4px 6px; }
@@ -400,8 +409,8 @@ code.wrap { overflow-wrap: anywhere; word-break: break-all; }
 .scaling-card > .xy-chart > figcaption { display: none; }
 .board .chart-foot { margin: 0; font-size: 13px; color: var(--ink-faint); }
 .scaling-card > .xy-chart .guide text { display: none; }
-.end-keys .end-key { display: inline-block; }
-.scaling-card .xtick-alt { display: none; }
+/* One end per line: a key that wraps keeps its glyph at the start of its line. */
+.end-keys .end-key { display: block; }
 
 /* The hostile matrix: families down, tools across, one glyph per cell. SyntaxIR's columns come first
    on a faint violet band; losses are the only glyphs in --error. */

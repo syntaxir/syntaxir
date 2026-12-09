@@ -42,7 +42,7 @@ frame and links to the pinned board version. */}}
     <text class="direct {{.Colour}} {{.Identity}}" data-entrant="{{.ID}}" x="12" y="{{.LabelY}}" dy="4"><title>{{.Full}}</title><tspan class="long">{{.Long}}</tspan><tspan class="short">{{.Short}}</tspan></text>{{end}}{{end}}
   </svg>{{end}}
   </div>
-  {{if .Direct}}{{with .Ends}}<p class="chart-note end-keys">{{range $i, $e := .}}{{if $i}}; {{end}}<span class="end-key o-{{$e.Outcome}}">{{$e.Icon}} {{$e.Label}}</span>{{end}}</p>{{end}}{{end}}
+  {{if .Direct}}{{with .Ends}}<p class="chart-note end-keys">{{range $e := .}}<span class="end-key o-{{$e.Outcome}}">{{$e.Icon}} {{$e.Label}}</span>{{end}}</p>{{end}}{{end}}
   {{if .Direct}}{{range .Series}}{{if .Apart}}<p class="chart-note">{{with .Entrant}}{{.Label}}{{end}}: the last point ended unexpectedly and is drawn apart <span class="apart">(not in the fit)</span>.</p>{{end}}{{end}}{{end}}
   <ul class="series-keys">{{range .Series}}{{if not $.Direct}}
     <li{{with .Entrant}} data-entrant="{{.ID}}"{{end}}>{{with .Entrant}}{{template "swatch" .}}{{else}}<span class="swatch c-control" aria-hidden="true"></span>{{end}}<span>{{.Label}}</span>{{with .Doubling}}: <span class="doubling">{{.}}</span>{{end}}{{if .Verdict}} <span class="verdict verdict-{{.VClass}}">{{.Verdict}}</span>{{end}}{{if .Single}} <span class="flag flag-single">from single runs</span>{{end}}{{with .End}} <span class="end-key o-{{.Outcome}}">{{.Icon}} {{.Label}}</span>{{end}}{{if .Apart}} <span class="apart">(not in the fit)</span>{{end}}</li>{{end}}{{end}}
