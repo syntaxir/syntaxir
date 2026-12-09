@@ -1,4 +1,4 @@
-//go:build sxir_long
+//go:build sxir_long && !sxir_budget_controls_reference
 
 package engine
 
