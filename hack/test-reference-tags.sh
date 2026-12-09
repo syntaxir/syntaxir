@@ -6,7 +6,9 @@
 # (sxir_snapshot_position_overlays) selects an opt-in representation that the default build has not adopted. The
 # default build does not compile the files of either, so a change to the engine or its tests can break a variant
 # without failing the root suite. For each tag the script runs go vet and go test -short over the engine
-# packages and every other package with a file constrained by the tag:
+# packages and every other package with a file constrained by the tag, with the timeout of the gate's default-tier
+# step (45m): the tags share the CPU budget of their step, which runs beside the long tier, so a package such as
+# internal/backend/codegen/golang/print takes several times as long as alone and passes go test's default 10m:
 #
 #	hack/test-reference-tags.sh [tag...]
 #
@@ -71,7 +73,7 @@ check() { # check TAG: vet then test one tag, then compare its transcript; the s
 	t=$1
 	pkgs=$(constrained -w "^//go:build .*$t" | xargs -n1 dirname | sort -u)
 	GOFLAGS="$flags-tags=$t" go vet ./internal/runtime/engine/... $pkgs || { echo "test-reference-tags: $t: vet failed"; return 1; }
-	GOFLAGS="$flags-tags=$t" go test -count=1 -short ./internal/runtime/engine/... $pkgs || { echo "test-reference-tags: $t: tests failed"; return 1; }
+	GOFLAGS="$flags-tags=$t" go test -count=1 -short -timeout 45m ./internal/runtime/engine/... $pkgs || { echo "test-reference-tags: $t: tests failed"; return 1; }
 	if control "$t"; then
 		transcript "$t" || { echo "test-reference-tags: $t: the transcript differs from the default build's"; return 1; }
 	fi
