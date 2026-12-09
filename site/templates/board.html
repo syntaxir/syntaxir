@@ -99,24 +99,27 @@ frame and links to the pinned board version. */}}
 {{define "section-head"}}<h2 id="{{.ID}}">{{.Title}}</h2>
 <p class="question">{{.Question}}</p>{{end}}
 
-{{define "run"}}{{with .Run}}<dl class="run-facts">
-  <div><dt>Board version</dt><dd><a href="{{.BoardURL}}"><code>{{.BoardShort}}</code></a></dd></div>
-  <div><dt>Window</dt><dd>{{.Window}}</dd></div>
-  <div><dt>SyntaxIR</dt><dd><a href="{{.SyntaxIRURL}}"><code>{{.SyntaxIRShort}}</code></a></dd></div>
-  <div><dt>Harness</dt><dd><a href="{{.HarnessURL}}"><code>{{.HarnessShort}}</code></a></dd></div>
-  <div><dt>Machine</dt><dd>{{.Machine.Model}}, {{.Machine.CPU}}, {{.Machine.Cores}} cores, {{.Memory}}, {{.Machine.OS}}</dd></div>
-  <div><dt>Power</dt><dd>{{.Machine.Power}}</dd></div>
-  <div><dt>Toolchains</dt><dd>{{.Toolchains.Go}}{{with .Toolchains.Node}}, Node {{.}}{{end}}</dd></div>
-  <div><dt>Environment</dt><dd>{{range $i, $e := .Env}}{{if $i}}, {{end}}<code>{{$e}}</code>{{end}}</dd></div>
-</dl>
-<details class="detail">
-  <summary>Parts, digests and the command to rerun</summary>
-  <table class="board-table">
-    <thead><tr><th>Part</th><th>Timed</th><th>Rounds</th><th>A/A geomean</th></tr></thead>
-    <tbody>{{range .Parts}}<tr><td data-label="Part"><code>{{.Name}}</code></td><td data-label="Timed">{{if .Timed}}yes{{else}}no, exact{{end}}</td><td data-label="Rounds">{{.Rounds}}</td><td data-label="A/A geomean">{{.AA}}</td></tr>{{end}}</tbody>
-  </table>
-  <p>Board commit <code class="wrap">{{.BoardCommit}}</code>; manifest SHA-256 <code class="wrap">{{.Manifest}}</code>; SyntaxIR <code class="wrap">{{.SyntaxIR}}</code>; harness <code class="wrap">{{.Harness}}</code>. <a href="{{.ResultsURL}}">The raw result files</a> are in the board commit.</p>
-  <pre class="command"><code>{{.Rerun}}</code></pre>
+{{define "run"}}{{with .Run}}<details class="run">
+  <summary>Board <code>{{.BoardShort}}</code> · {{.Machine.Model}} · Go {{.Toolchains.Go}}</summary>
+  <dl class="run-facts">
+    <div><dt>Board version</dt><dd><a href="{{.BoardURL}}"><code>{{.BoardShort}}</code></a></dd></div>
+    <div><dt>Window</dt><dd>{{.Window}}</dd></div>
+    <div><dt>SyntaxIR</dt><dd><a href="{{.SyntaxIRURL}}"><code>{{.SyntaxIRShort}}</code></a></dd></div>
+    <div><dt>Harness</dt><dd><a href="{{.HarnessURL}}"><code>{{.HarnessShort}}</code></a></dd></div>
+    <div><dt>Machine</dt><dd>{{.Machine.Model}}, {{.Machine.CPU}}, {{.Machine.Cores}} cores, {{.Memory}}, {{.Machine.OS}}</dd></div>
+    <div><dt>Power</dt><dd>{{.Machine.Power}}</dd></div>
+    <div><dt>Toolchains</dt><dd>{{.Toolchains.Go}}{{with .Toolchains.Node}}, Node {{.}}{{end}}</dd></div>
+    <div><dt>Environment</dt><dd>{{range $i, $e := .Env}}{{if $i}}, {{end}}<code>{{$e}}</code>{{end}}</dd></div>
+  </dl>
+  <details class="detail">
+    <summary>Parts, digests and the command to rerun</summary>
+    <table class="board-table">
+      <thead><tr><th>Part</th><th>Timed</th><th>Rounds</th><th>A/A geomean</th></tr></thead>
+      <tbody>{{range .Parts}}<tr><td data-label="Part"><code>{{.Name}}</code></td><td data-label="Timed">{{if .Timed}}yes{{else}}no, exact{{end}}</td><td data-label="Rounds">{{.Rounds}}</td><td data-label="A/A geomean">{{.AA}}</td></tr>{{end}}</tbody>
+    </table>
+    <p>Board commit <code class="wrap">{{.BoardCommit}}</code>; manifest SHA-256 <code class="wrap">{{.Manifest}}</code>; SyntaxIR <code class="wrap">{{.SyntaxIR}}</code>; harness <code class="wrap">{{.Harness}}</code>. <a href="{{.ResultsURL}}">The raw result files</a> are in the board commit.</p>
+    <pre class="command"><code>{{.Rerun}}</code></pre>
+  </details>
 </details>{{end}}{{end}}
 
 {{/* check is a conformance check: its corpus and agreement, its differences grouped by verdicts, and
@@ -135,15 +138,25 @@ frame and links to the pinned board version. */}}
   {{if .HasBar}}<svg class="bar-svg" width="100%" height="16" aria-hidden="true"><rect class="bar {{.Entrant.Colour}}{{if .Variant}} bar-unranked{{end}}{{if .Through.Noisy}} bar-noisy{{end}}" x="0" y="2" width="{{.Width}}" height="12"></rect>{{if .HasRange}}<line class="whisker" x1="{{.Lo}}" x2="{{.Hi}}" y1="8" y2="8"></line>{{end}}</svg>{{end}}
 </li>{{end}}
 
-{{define "fastest"}}{{if .Contests}}<div class="contest-picker" id="contest-picker" hidden><span>Grammar and input:</span>{{range $i, $g := .Contests}}<button type="button" class="chip" data-contest="{{$g.ID}}" aria-pressed="{{if eq $i 0}}true{{else}}false{{end}}">{{$g.Title}}</button>{{end}}</div>{{end}}
-{{range .Contests}}{{$g := .}}<div class="contest" id="{{.ID}}" data-contest-group="{{.ID}}">
-  <h3>{{.Title}}</h3>
-  <p class="chart-note">Throughput in MB/s (10<sup>6</sup> bytes per second) of the median time, higher is faster. Every card below shares this one linear axis from 0. Ranks are within each output class.</p>
+{{define "fastest"}}{{with .Picker}}<div class="picker" id="contest-picker" hidden>
+  <div class="pills" role="group" aria-label="Grammar">{{range .Grammars}}<button type="button" class="pill" data-kind="grammar" data-grammar="{{.Key}}" data-contest="{{.Group}}" aria-pressed="false">{{.Label}}</button>{{end}}</div>
+  <div class="pills" role="group" aria-label="Input size">{{range .Sizes}}<button type="button" class="pill" data-kind="size" data-size="{{.Key}}" data-contest="{{.Group}}" aria-pressed="false">{{.Label}}</button>{{end}}</div>
+</div>{{end}}
+{{range .Contests}}{{$g := .}}<div class="contest" id="{{.ID}}" data-contest-group="{{.ID}}" data-grammar="{{.GrammarKey}}" data-size="{{.SizeKey}}">
+  <p class="stat"><strong>Showing: {{.Title}}</strong></p>
+  <p class="answer">{{.Answer}}</p>
+  <div class="kpis">{{range .Cards}}<section class="card kpi">
+    <h3>{{.Class}}</h3>
+    {{with .TopSyntaxIR}}<p class="kpi-value"><span class="num">{{.Through.Text}}</span></p><p class="kpi-sub">Fastest SyntaxIR · {{.Status}}</p>{{else}}<p class="kpi-value">–</p><p class="kpi-sub">No ranked SyntaxIR entrant</p>{{end}}
+    {{with .Top}}<p class="kpi-sub">Fastest overall: {{.Entrant.Name}}, <span class="num">{{.Through.Text}}</span></p>{{end}}
+  </section>{{end}}</div>
   <div class="cards">{{range .Cards}}
     <section class="card contest-card">
       <h4>{{.Class}}</h4>
       <p class="card-sub">{{.Description}}</p>
-      <ol class="bars" data-groupable>{{range .Rows}}{{template "contest-row" .}}{{end}}</ol>
+      <ol class="bars" data-groupable>{{range .RankedRows}}{{template "contest-row" .}}{{end}}</ol>
+      {{with .UnrankedRows}}<details class="unranked"><summary>{{len .}} unranked {{if eq (len .) 1}}row{{else}}rows{{end}}</summary>
+        <ol class="bars" data-groupable>{{range .}}{{template "contest-row" .}}{{end}}</ol></details>{{end}}
       {{template "dotaxis" $g.Axis}}
     </section>{{end}}
   </div>
@@ -168,23 +181,32 @@ frame and links to the pinned board version. */}}
 </div>
 {{else}}<p class="frame-note">Not yet measured.</p>{{end}}{{end}}
 
-{{define "coverage"}}{{with .Coverage}}<div class="table-scroll-free">
-<table class="board-table coverage">
+{{define "coverage"}}{{with .Coverage}}<p class="legend-line"><span class="sym">✓</span> equivalent grammar · <span class="sym">◐</span> measured, equivalence not checked, or a reference · <span class="sym">○</span> not written or not measured yet · <span class="sym">–</span> no equivalent grammar</p>
+<div class="table-scroll-free">
+<table class="board-table coverage matrix">
   <thead><tr><th>Grammar</th>{{range .Frameworks}}<th>{{.Name}}</th>{{end}}</tr></thead>
   <tbody>{{range .Rows}}<tr>
     <th scope="row" data-label="Grammar">{{.Grammar}}</th>{{range .Cells}}
-    <td data-label="{{.Framework}}"><span class="cov cov-{{.State}}">{{.Label}}</span>{{with .LeavesOut}}<span class="cov-leaves"> ({{.}})</span>{{end}}{{with .Evidence}} <a href="{{.}}">evidence</a>{{end}}{{with .Note}} <span class="cov-leaves">({{.}})</span>{{end}}{{range .Checks}}{{template "check" .}}{{end}}</td>{{end}}
+    <td data-label="{{.Framework}}"><span class="sym cov-{{.State}}" aria-hidden="true">{{if eq .State "equivalent"}}✓{{else if or (eq .State "equivalence-not-checked") (eq .State "reference")}}◐{{else if eq .State "no-equivalent-grammar"}}–{{else}}○{{end}}</span><span class="sr-only"><span class="cov-{{.State}}">{{.Label}}</span>{{with .LeavesOut}}<span class="cov-leaves"> ({{.}})</span>{{end}}</span></td>{{end}}
   </tr>{{end}}</tbody>
 </table></div>
+<details class="detail">
+  <summary>Evidence and notes per grammar</summary>
+  {{range .Rows}}{{$row := .}}<div class="cov-row"><p class="cov-row-head">{{.Grammar}}</p><ul>{{range .Cells}}{{if or .LeavesOut .Evidence .Note .Checks}}<li><strong>{{.Framework}}</strong>: {{.Label}}{{with .LeavesOut}} ({{.}}){{end}}{{with .Evidence}} · <a href="{{.}}">evidence</a>{{end}}{{with .Note}} ({{.}}){{end}}{{range .Checks}}{{template "check" .}}{{end}}</li>{{end}}{{end}}</ul></div>{{end}}
+</details>
 <details class="detail">
   <summary>How a grammar for another tool counts as equivalent</summary>
   <p>A grammar for another tool counts as equivalent when it is written by hand in that tool's own idiom, a differential corpus of valid and invalid inputs shows that it accepts and rejects what SyntaxIR's grammar does, its output is of the class it is ranked in, and it runs on the same inputs, size ladders, caps and noise procedure as every other entrant. For the syntax-tree class, every timed parse includes one walk that visits every node and reads its kind and span, for every tool alike. The grammars measured by the existing harness show "measured, equivalence not checked" and get no rank until they pass these checks.</p>
 </details>{{end}}{{end}}
 
-{{define "scaling"}}{{range .Scaling}}<section class="card scaling-card" id="{{.ID}}">
+{{define "scaling"}}<div class="scaling-grid">{{range .Scaling}}<section class="card scaling-card" id="{{.ID}}">
   <h3>{{.Grammar}}</h3>
   <p class="card-sub">{{.InputShape}}</p>
   {{range $i, $c := .Charts}}{{if eq $i 0}}{{template "xy" $c}}{{end}}{{end}}
+  {{with .Compact}}<table class="board-table compact">
+    <thead><tr><th>Entrant</th><th>Slope</th><th>Growth</th></tr></thead>
+    <tbody data-groupable>{{range .}}<tr data-entrant="{{.Entrant.ID}}"><td data-label="Entrant">{{template "entrant" .Entrant}}</td><td data-label="Slope" class="num">{{.Slope}}</td><td data-label="Growth">{{if eq .VClass "proportional"}}✓ proportional{{else if eq .VClass "grows-faster"}}▲ grows faster{{else}}{{.Verdict}}{{end}}{{if .Noisy}} <span class="flag flag-noisy">noisy</span>{{end}}</td></tr>{{end}}</tbody>
+  </table>{{end}}
   {{if gt (len .Charts) 1}}<details class="detail"><summary>The other measures</summary>{{range $i, $c := .Charts}}{{if $i}}{{template "xy" $c}}{{end}}{{end}}</details>{{end}}
   {{with .Absent}}<ul class="absent">{{range .}}<li data-entrant="{{.Entrant.ID}}">{{template "entrant" .Entrant}}: <span class="marker">{{.Marker}}</span></li>{{end}}</ul>{{end}}
   <details class="detail">
@@ -200,8 +222,7 @@ frame and links to the pinned board version. */}}
     </table>
     <ul class="sources">{{range .Sources}}<li>{{.Kind}}{{with .Seed}}, seed {{.}}{{end}}{{with .URL}}, <a href="{{.}}">{{.}}</a>{{end}}{{with .Version}} at {{.}}{{end}}{{with .Licence}}, licence {{.}}{{end}}{{with .SHA256}}, SHA-256 <code class="wrap">{{.}}</code>{{end}}{{if not .Reproducible}} <span class="marker">not reproducible</span>{{end}}</li>{{end}}</ul>
   </details>
-</section>
-{{else}}<p class="frame-note">Not yet measured.</p>{{end}}{{end}}
+</section>{{end}}</div>{{end}}
 
 {{define "tools"}}{{with .Hostile.Tools}}<div class="card tool-chart">
   <p class="chart-note">Per entrant, one bar of its cases by growth class in time and one by outcome, on one axis of case counts.</p>
@@ -229,7 +250,7 @@ frame and links to the pinned board version. */}}
 <header class="board-head">
   <p class="kicker">Performance board</p>
   <h1>How fast SyntaxIR parses, and with what</h1>
-  <p class="lead">Every number on this page comes from one pinned benchmark capture that you can rerun. Parsers are compared only with parsers that produce the same kind of output, at their safe defaults: compute limits on, spans on. Losses are shown as plainly as wins. The <a href="{{.Root}}docs/benchmarks/">benchmark results</a> list every measured row of the same capture.</p>
+  <p class="lead">Every number on this page comes from one pinned benchmark run that you can rerun. Parsers are compared only with parsers that produce the same kind of output, at their safe defaults.</p>
 </header>
 {{template "defs"}}
 {{template "toolbar" .}}
@@ -244,7 +265,7 @@ frame and links to the pinned board version. */}}
 {{if .Version}}{{template "coverage" .}}{{else}}{{template "frame" .}}{{end}}</section>
 
 <section class="board-section" aria-labelledby="scaling">{{template "section-head" (index .SectionMap "scaling")}}
-{{if .Version}}<p class="chart-note">One card per grammar, every entrant with an equivalent grammar overlaid. A flat throughput line is proportional; a falling one slows down as the input grows. The dashed line is the slowest fall that still counts as proportional.</p>
+{{if .Version}}<p class="chart-note">Flat is proportional; falling is slowing as the input grows.</p>
 {{template "scaling" .}}{{else}}{{template "frame" .}}{{end}}</section>
 
 <section class="board-section" aria-labelledby="hostile-summary">{{template "section-head" (index .SectionMap "hostile-summary")}}

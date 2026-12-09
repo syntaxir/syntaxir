@@ -20,14 +20,14 @@ type boardSection struct{ ID, Nav, Title, Question string }
 
 // boardSections are the sections of the board page, in order.
 var boardSections = []boardSection{
-	{"run", "Run", "Run", "Which run are these numbers from?"},
-	{"fastest", "Fastest", "Who is fastest?", "Among parsers that produce the same output, who parses fastest, and with how much memory?"},
-	{"coverage", "Coverage", "Which other tools can we compare, and on what?", "Where is a comparison possible today?"},
-	{"scaling", "Scaling", "Does it stay fast as files get bigger?", "On ordinary input, does throughput hold as the input grows?"},
-	{"hostile-summary", "Hostile", "Can a hostile input blow it up, and does it stop safely?", "How many hostile cases grow faster than their input on each tool, and how do they end?"},
-	{"promise-summary", "Promise", "Does SyntaxIR keep its own promise?", "How many of SyntaxIR's complexity controls hold their predicted class?"},
-	{"latency", "Latency", "How quick is one small parse, and one edit?", "What does a short input, the first parse of a process, and an edit cost?"},
-	{"sizes", "Sizes", "How much do you ship?", "What does the parser cost in source, program size and download?"},
+	{"run", "Run", "Run", "One pinned run, rerunnable."},
+	{"fastest", "Fastest", "Who is fastest?", "Parsers that produce the same output, ranked within each output class."},
+	{"coverage", "Coverage", "Which other tools can we compare, and on what?", "Where a comparison is possible today."},
+	{"scaling", "Scaling", "Does it stay fast as files get bigger?", "Throughput on ordinary input as the input grows."},
+	{"hostile-summary", "Hostile", "Can a hostile input blow it up, and does it stop safely?", "How hostile cases grow, and how each one ends."},
+	{"promise-summary", "Promise", "Does SyntaxIR keep its own promise?", "How many complexity controls hold their predicted class."},
+	{"latency", "Latency", "How quick is one small parse, and one edit?", "A short parse, the first parse of a process, an edit."},
+	{"sizes", "Sizes", "How much do you ship?", "Source, program size and download."},
 	{"method", "Method", "How these numbers are made", "Can I trust and rerun them?"},
 	{"glossary", "Glossary", "Glossary", "What the words of this board mean."},
 }

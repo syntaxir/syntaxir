@@ -39,6 +39,7 @@ type boardView struct {
 
 	Run      *runView
 	Contests []*contestGroup
+	Picker   *picker
 	Coverage *coverageView
 	Scaling  []*scalingCard
 	Hostile  *hostileView
@@ -58,6 +59,7 @@ func newBoardView(v *boardVersion) (*boardView, error) {
 	}
 	view.Run = newRunView(v)
 	view.Contests = view.contests()
+	view.Picker = newPicker(view.Contests)
 	view.Coverage = view.coverage()
 	view.Scaling = view.scaling()
 	view.Hostile = view.hostile()
@@ -129,18 +131,47 @@ func newRunView(v *boardVersion) *runView {
 // contestGroup is the leaderboard of one grammar and input: one card per output class on one shared
 // throughput axis, the scatter of throughput against allocated bytes, and the detail tables.
 type contestGroup struct {
-	ID      string // "fastest-json-262144"
-	Title   string // "JSON, 256 KB"
-	Input   string
-	Axis    axis
-	Cards   []*contestCard
-	Scatter *scatterChart
+	ID         string // "fastest-json-262144"
+	Title      string // "JSON, 256 KB"
+	Grammar    string // "JSON"
+	GrammarKey string // the grammar's id, for the picker
+	Size       string // "256 KB"
+	SizeKey    string // the input's bytes, for the picker
+	Input      string
+	Answer     string // the group's answer in words, from its ranked rows
+	Axis       axis
+	Cards      []*contestCard
+	Scatter    *scatterChart
 }
 
 type contestCard struct {
 	Class       string
 	Description string
 	Rows        []*contestRow
+	Top         *contestRow // the fastest ranked entrant of the class
+	TopSyntaxIR *contestRow // the fastest ranked SyntaxIR entrant of the class
+}
+
+// RankedRows are the rows that carry a rank: the only bars of the card.
+func (c *contestCard) RankedRows() []*contestRow {
+	var out []*contestRow
+	for _, r := range c.Rows {
+		if r.Ranked {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+// UnrankedRows are the rows without a rank: references, variants, noisy and failed measurements.
+func (c *contestCard) UnrankedRows() []*contestRow {
+	var out []*contestRow
+	for _, r := range c.Rows {
+		if !r.Ranked {
+			out = append(out, r)
+		}
+	}
+	return out
 }
 
 // contestRow is one entrant's bar and table row.
@@ -176,7 +207,8 @@ func (v *boardView) contests() []*contestGroup {
 			if name == "" {
 				name = inputSize(c.InputBytes)
 			}
-			g = &contestGroup{ID: "fastest-" + key, Title: v.grammarName(c.Grammar) + ", " + name, Input: name}
+			g = &contestGroup{ID: "fastest-" + key, Title: v.grammarName(c.Grammar) + ", " + name,
+				Grammar: v.grammarName(c.Grammar), GrammarKey: c.Grammar, Size: name, SizeKey: strconv.FormatInt(c.InputBytes, 10), Input: name}
 			byKey[key] = g
 			groups = append(groups, g)
 		}
@@ -215,8 +247,78 @@ func (v *boardView) contests() []*contestGroup {
 		slices.SortStableFunc(g.Cards, func(a, b *contestCard) int {
 			return slices.Index(classOrderLabels(), a.Class) - slices.Index(classOrderLabels(), b.Class)
 		})
+		g.summarise()
 	}
 	return groups
+}
+
+// picker is the leaderboard's two rows of choices: one chip per grammar and one per input size. Each
+// chip names the group it opens first; board.js picks the group that has both the grammar and the size.
+type picker struct {
+	Grammars []pickChip
+	Sizes    []pickChip
+}
+
+type pickChip struct {
+	Label string
+	Key   string
+	Group string
+}
+
+func newPicker(groups []*contestGroup) *picker {
+	p := &picker{}
+	seenG, seenS := map[string]bool{}, map[string]bool{}
+	for _, g := range groups {
+		if !seenG[g.GrammarKey] {
+			seenG[g.GrammarKey] = true
+			p.Grammars = append(p.Grammars, pickChip{Label: g.Grammar, Key: g.GrammarKey, Group: g.ID})
+		}
+		if !seenS[g.SizeKey] {
+			seenS[g.SizeKey] = true
+			p.Sizes = append(p.Sizes, pickChip{Label: g.Size, Key: g.SizeKey, Group: g.ID})
+		}
+	}
+	return p
+}
+
+// classPhrases name an output class inside a sentence.
+var classPhrases = map[string]string{
+	"Matching only": "matching only",
+	"Syntax tree":   "with a syntax tree",
+	"Typed values":  "to typed values",
+}
+
+// summarise picks each card's fastest ranked entrant and fastest ranked SyntaxIR entrant, and states
+// the group's answer from them. Only ranked rows count: a noisy or unranked row makes no claim.
+func (g *contestGroup) summarise() {
+	var phrases []string
+	first := 0
+	for _, c := range g.Cards {
+		for _, r := range c.RankedRows() {
+			if r.bps.Value == nil {
+				continue
+			}
+			if c.Top == nil || *r.bps.Value > *c.Top.bps.Value {
+				c.Top = r
+			}
+			if r.Entrant.Framework == "SyntaxIR" && (c.TopSyntaxIR == nil || *r.bps.Value > *c.TopSyntaxIR.bps.Value) {
+				c.TopSyntaxIR = r
+			}
+		}
+		if c.TopSyntaxIR == nil {
+			continue
+		}
+		phrases = append(phrases, c.TopSyntaxIR.Through.Text+" "+classPhrases[c.Class])
+		if strings.HasPrefix(c.TopSyntaxIR.Status, "#1") {
+			first++
+		}
+	}
+	if len(phrases) == 0 {
+		g.Answer = "No SyntaxIR entrant has a ranked row for " + g.Title + "."
+		return
+	}
+	g.Answer = fmt.Sprintf("On %s, the fastest SyntaxIR entrant parses at %s. SyntaxIR ranks first in %d of %d output classes.",
+		g.Title, strings.Join(phrases, ", "), first, len(g.Cards))
 }
 
 func classOrderLabels() []string {
@@ -427,6 +529,7 @@ type scalingCard struct {
 	Charts     []*seriesChart // one per measure, throughput first
 	Fits       []fitRow
 	Absent     []absentSeries
+	Compact    []fitRow // the throughput fits, for the compact doubling table
 }
 
 type absentSeries struct {
@@ -563,6 +666,11 @@ func (v *boardView) scaling() []*scalingCard {
 		for _, s := range sc.Series {
 			if s.Marker != "" {
 				card.Absent = append(card.Absent, absentSeries{v.Entrants.get(s.Entrant), markerLabel(s.Marker)})
+			}
+		}
+		for _, f := range card.Fits {
+			if f.Measure == measureNames[board.MeasureThroughput] {
+				card.Compact = append(card.Compact, f)
 			}
 		}
 		cards = append(cards, card)

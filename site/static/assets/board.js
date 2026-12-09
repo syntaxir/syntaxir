@@ -86,13 +86,16 @@ if (form && legend) {
         } else list.append(it.el);
       }
     }
-    // The leaderboard's grammar and input.
+    // The leaderboard's grammar and input: the chips show the group that has both.
     const picker = document.getElementById("contest-picker");
     if (picker) {
-      const buttons = [...picker.querySelectorAll("button[data-contest]")];
-      const ids = buttons.map((b) => b.dataset.contest);
-      const current = ids.includes(state.input) ? state.input : ids[0];
-      for (const b of buttons) b.setAttribute("aria-pressed", String(b.dataset.contest === current));
+      const first = picker.querySelector("button[data-contest]");
+      const current = document.querySelector(`[data-contest-group="${CSS.escape(state.input)}"]`) ? state.input : first && first.dataset.contest;
+      const group = document.querySelector(`[data-contest-group="${CSS.escape(current || "")}"]`);
+      for (const b of picker.querySelectorAll("button[data-contest]")) {
+        const on = b.dataset.kind === "size" ? b.dataset.size === (group && group.dataset.size) : b.dataset.grammar === (group && group.dataset.grammar);
+        b.setAttribute("aria-pressed", String(on));
+      }
       for (const g of document.querySelectorAll("[data-contest-group]")) g.hidden = g.dataset.contestGroup !== current;
     }
     history.replaceState(null, "", location.pathname + serializeState(state, location.search) + location.hash);
@@ -121,7 +124,12 @@ if (form && legend) {
     picker.addEventListener("click", (e) => {
       const b = e.target.closest("button[data-contest]");
       if (!b) return;
-      state.input = b.dataset.contest;
+      const cur = document.querySelector(`[data-contest-group="${CSS.escape(state.input)}"]`);
+      const grammar = b.dataset.kind === "grammar" ? b.dataset.grammar : cur && cur.dataset.grammar;
+      const size = b.dataset.kind === "size" ? b.dataset.size : cur && cur.dataset.size;
+      const groups = [...document.querySelectorAll("[data-contest-group]")];
+      const match = groups.find((g) => g.dataset.grammar === grammar && g.dataset.size === size) || groups.find((g) => g.dataset.grammar === grammar);
+      state.input = match ? match.dataset.contestGroup : b.dataset.contest;
       apply();
     });
   }
