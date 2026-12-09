@@ -543,7 +543,7 @@ func (v *boardView) caseCharts(c board.Case, f board.Family, columns []*entrantV
 			if (variants && !e.SyntaxIR) || (!variants && !(e.Default && (!e.SyntaxIR || e.Focus))) {
 				continue
 			}
-			sl := &seriesLine{Entrant: e, Label: e.Name}
+			sl := &seriesLine{Entrant: e, Label: e.Label()}
 			for _, r := range cell.Runs {
 				x := get(r)
 				if x.Value == nil {

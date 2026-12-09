@@ -245,7 +245,7 @@ frame and links to the pinned board version. */}}
 <ul class="hm-key"><li><span class="sym cov-equivalent">✓</span> equivalent grammar</li><li><span class="sym cov-reference">◐</span> measured, equivalence not checked, or a reference</li><li><span class="sym cov-not-yet-measured">○</span> not written or not measured yet</li><li><span class="sym cov-no-equivalent-grammar">–</span> no equivalent grammar</li></ul>
 <details class="detail">
   <summary>Evidence and notes per grammar</summary>
-  {{range .Rows}}{{$row := .}}<div class="cov-row"><p class="cov-row-head">{{.Grammar}}</p><ul>{{range .Cells}}{{if or .LeavesOut .Evidence .Note .Checks}}<li><strong>{{.Framework}}</strong>: {{.Label}}{{with .LeavesOut}} ({{.}}){{end}}{{with .Evidence}} · <a href="{{.}}">evidence</a>{{end}}{{with .Note}} ({{.}}){{end}}{{range .Checks}}{{template "check" .}}{{end}}</li>{{end}}{{end}}</ul></div>{{end}}
+  {{range .Rows}}{{$row := .}}<div class="cov-row"><p class="cov-row-head">{{.Grammar}}</p><ul>{{range .Cells}}{{if or .LeavesOut .Evidence .Note .Checks}}<li><strong>{{.Framework}}</strong>: {{.Label}}{{with .LeavesOut}} ({{.}}){{end}}{{with .Evidence}} (<a href="{{.}}">evidence</a>){{end}}{{with .Note}} ({{.}}){{end}}{{range .Checks}}{{template "check" .}}{{end}}</li>{{end}}{{end}}</ul></div>{{end}}
 </details>
 <details class="detail">
   <summary>How a grammar for another tool counts as equivalent</summary>

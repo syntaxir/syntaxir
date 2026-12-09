@@ -1256,7 +1256,7 @@ func (v *boardView) scaling() []*scalingCard {
 					ch.Variants = true // its details' summary names it
 				}
 				for _, f := range chartFits {
-					sl := &seriesLine{Entrant: f.e, Shape: runtimeShape(f.e.Runtime), Label: f.e.Name, Doubling: f.fit.Doubling, Verdict: verdictLabels[f.fit.Verdict], VClass: f.fit.Verdict, Single: f.fit.FromSingleRuns}
+					sl := &seriesLine{Entrant: f.e, Shape: runtimeShape(f.e.Runtime), Label: f.e.Label(), Doubling: f.fit.Doubling, Verdict: verdictLabels[f.fit.Verdict], VClass: f.fit.Verdict, Single: f.fit.FromSingleRuns}
 					for _, pt := range f.fit.Points {
 						if pt.Value.Value == nil {
 							continue

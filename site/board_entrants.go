@@ -62,7 +62,7 @@ const defaultBackend = "generated"
 // entrantView is an entrant as the pages show it.
 type entrantView struct {
 	ID        string
-	Name      string // "SyntaxIR · generated, speed profile"
+	Name      string // "SyntaxIR generated, speed profile", "Go standard library (encoding/json, Valid)"
 	Framework string
 	Runtime   string
 	Variation string
@@ -128,8 +128,12 @@ func newEntrantSet(b *board.Board) *entrantSet {
 		}
 		v.Name = f.Name
 		v.Shape = runtimeShape(e.Runtime)
-		if e.Variation.Label != "" && e.Variation.Label != f.Name {
-			v.Name += " · " + e.Variation.Label
+		if l := e.Variation.Label; l != "" && l != f.Name {
+			if e.Variation.Backend != "" { // SyntaxIR: its backend and variation read as one name
+				v.Name += " " + l
+			} else {
+				v.Name += " (" + l + ")"
+			}
 		}
 		config := "default"
 		if !e.Headline {
