@@ -85,8 +85,9 @@ var (
 	execOpDeclRe = regexp.MustCompile(`(?:\bName:\s*|\bOp\w*\s*=\s*)"([a-z]\w*\.[a-z]\w*)"`)
 	dottedRe     = regexp.MustCompile(`\b[a-z]\w*\.[a-z]\w*\b`)
 	// publicNames are public names that coincide with identifiers of the code: a field of the
-	// Playground messages and a table of generated parsers.
-	publicNames = map[string]bool{"maxDepth": true, "recRules": true}
+	// Playground messages, a table of generated parsers and the typed entry point of a generated
+	// TypeScript parser, which the settings probe of the benchmarks also declares in Go.
+	publicNames = map[string]bool{"maxDepth": true, "recRules": true, "parseValue": true}
 	// readerFileNames are files that readers create in their own projects.
 	readerFileNames = map[string]bool{"main.go": true, "main_test.go": true, "go.mod": true, "go.sum": true, "tools.go": true, "generate.go": true,
 		// the files that sxir gen writes
