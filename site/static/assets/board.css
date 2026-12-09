@@ -359,7 +359,7 @@ code.wrap { overflow-wrap: anywhere; word-break: break-all; }
 /* Each chart's end labels sit in a column beside its plot, so no label crosses a line. */
 /* A chart is a row: the y ticks in a left gutter, the plot, and, where lines are named, a label column. */
 .xy-row { display: grid; grid-template-columns: var(--gutter, 72px) minmax(0, 1fr); }
-.xy-row.has-labels { grid-template-columns: var(--gutter, 72px) minmax(0, 1fr) var(--label-w, 104px); }
+.xy-row.has-labels { grid-template-columns: var(--gutter, 72px) minmax(0, 1fr) var(--label-w, 124px); }
 .xy-gutter { overflow: visible; }
 .xy-gutter .ytick { font-size: 12px; }
 @media (max-width: 599px) {
