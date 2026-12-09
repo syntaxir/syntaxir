@@ -181,7 +181,7 @@ func TestBoardWords(t *testing.T) {
 			}
 		}
 	}
-	for _, w := range []string{"single run", "from single runs", "exact", "polynomial, degree 2.0", "undetermined", "exponential", "6 rounds</span>", "20 rounds</span>", "of 20 rounds", "The other tools face the same input.", "a parse of at least 10 ms and at most 1 s in the sweep", "less than 10 ms or longer than 1 s"} {
+	for _, w := range []string{"single run", "from single runs", "exact", "polynomial, degree 2.0", "undetermined", "exponential", "6 rounds</span>", "20 rounds</span>", "of 20 rounds", "The other tools face the same input.", "a parse of at least 50 ms and at most 1 s in the sweep", "less than 50 ms or longer than 1 s"} {
 		if !strings.Contains(both, w) {
 			t.Errorf("the pages do not show %q", w)
 		}
@@ -460,15 +460,36 @@ func TestBoardMarkedRows(t *testing.T) {
 				continue
 			}
 			for _, open := range []string{`<li class="bar-row" data-entrant="` + r.Entrant + `">`, `<tr data-entrant="` + r.Entrant + `">`} {
-				i := strings.Index(boardHTML, open)
-				if i < 0 {
-					t.Errorf("the marked row %s is not drawn as %s", r.Entrant, open)
-					continue
+				// An entrant is drawn once per card: every drawing of this row is checked, and at
+				// least one of them, in its own card, must be the marked row.
+				drawn := 0
+				for from := 0; ; {
+					i := strings.Index(boardHTML[from:], open)
+					if i < 0 {
+						break
+					}
+					i += from
+					from = i + len(open)
+					end := strings.Index(boardHTML[i:], "</"+open[1:3])
+					el := boardHTML[i : i+end]
+					if !strings.Contains(el, `<span class="marker">`+markerLabel(r.TimeNs.Marker)) {
+						continue
+					}
+					drawn++
+					// The time and the throughput of the row show no number; its allocation
+					// counts are measured apart and may stand.
+					for _, timed := range []string{`data-label="Throughput"`, `data-label="Time per parse"`, `<div class="bar-value"`} {
+						j := strings.Index(el, timed)
+						if j < 0 {
+							continue
+						}
+						if end := strings.Index(el[j:], "</"); end > 0 && strings.Contains(el[j:j+end], `class="num"`) {
+							t.Errorf("the marked row %s shows a number beside %s: %s", r.Entrant, timed, el)
+						}
+					}
 				}
-				end := strings.Index(boardHTML[i:], "</"+open[1:3])
-				el := boardHTML[i : i+end]
-				if !strings.Contains(el, `<span class="marker">`+markerLabel(r.TimeNs.Marker)) || strings.Contains(el, `class="num"`) {
-					t.Errorf("the marked row %s shows a number or lacks its marker: %s", r.Entrant, el)
+				if drawn == 0 {
+					t.Errorf("the marked row %s is not drawn as %s with its marker", r.Entrant, open)
 				}
 			}
 		}

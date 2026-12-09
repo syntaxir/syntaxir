@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"html/template"
 	"math"
+	"net/url"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -146,6 +148,7 @@ type contestCard struct {
 type contestRow struct {
 	Entrant  *entrantView
 	Status   string // "#1", "#2 (tie)", or why it has no rank
+	Failure  string // why a measurement failed, beside its marker
 	Ranked   bool
 	Variant  bool // a labelled variant or reference row: drawn unranked beside the ranked rows
 	Versus   string
@@ -252,12 +255,19 @@ func (v *boardView) contestRow(r board.Row) *contestRow {
 			row.Status += " (tie)"
 		}
 	} else {
-		row.Status = unrankedLabels[r.Unranked]
-		if r.Unranked == board.UnrankedReference && r.LeavesOut != "" {
+		// A noisy timed value gets no rank even where the board names no reason for it: the
+		// noise flag decides that the row makes no claim.
+		why := r.Unranked
+		if why == "" && r.TimeNs.Noisy {
+			why = board.UnrankedNoisy
+		}
+		row.Status = unrankedLabels[why]
+		if why == board.UnrankedReference && r.LeavesOut != "" {
 			row.Status = "reference row, not ranked: " + r.LeavesOut
 		}
-		if r.Unranked == board.UnrankedMarked {
+		if why == board.UnrankedMarked {
 			row.Status = markerLabel(r.TimeNs.Marker)
+			row.Failure = r.Failure
 		}
 		row.Variant = true
 	}
@@ -366,7 +376,8 @@ type coverageCell struct {
 	Framework string
 	State     string // CSS class suffix
 	Label     string
-	Evidence  string
+	Evidence  string // an https link to the evidence
+	Note      string // evidence that is words, not a link
 	LeavesOut string // of a reference cell: what its entrants leave out
 	Checks    []*checkView
 }
@@ -384,7 +395,12 @@ func (v *boardView) coverage() *coverageView {
 		row := coverageRow{Grammar: g.Name}
 		for _, f := range b.Frameworks {
 			c := cell[[2]string{g.ID, f.ID}]
-			cc := coverageCell{Framework: f.Name, State: string(c.State), Label: coverageLabels[c.State], Evidence: c.Evidence}
+			cc := coverageCell{Framework: f.Name, State: string(c.State), Label: coverageLabels[c.State]}
+			if strings.HasPrefix(c.Evidence, "https://") {
+				cc.Evidence = c.Evidence
+			} else {
+				cc.Note = c.Evidence
+			}
 			if c.State == board.CoverageReference {
 				cc.LeavesOut = v.referenceText(g.ID, f.Name)
 			}
@@ -745,6 +761,29 @@ func markdownHTML(src string) (template.HTML, error) {
 	return template.HTML(body), nil
 }
 
+// boardLink matches the target of an inline Markdown link.
+var boardLink = regexp.MustCompile(`\]\(([^)\s]+)\)`)
+
+// markdownLinksAt renders a Markdown fragment whose relative links name files of the repository at
+// the commit of base, a page of the pinned SyntaxIR commit: each relative target becomes an absolute
+// link to that page, so the board names its own sources and the link check never sees a path of the
+// site. Absolute targets are kept.
+func markdownLinksAt(src, base string) (template.HTML, error) {
+	u, err := url.Parse(base)
+	if err != nil {
+		return "", fmt.Errorf("the base of the links %q: %w", base, err)
+	}
+	src = boardLink.ReplaceAllStringFunc(src, func(m string) string {
+		target := boardLink.FindStringSubmatch(m)[1]
+		ref, err := url.Parse(target)
+		if err != nil || ref.IsAbs() {
+			return m
+		}
+		return "](" + u.ResolveReference(ref).String() + ")"
+	})
+	return markdownHTML(src)
+}
+
 // singleWhy says, in words with the method's limits, why a rung is its sweep's single run, or ""
 // when the board gives no reason.
 func (v *boardView) singleWhy(r board.SingleReason) string {
@@ -756,6 +795,8 @@ func (v *boardView) singleWhy(r board.SingleReason) string {
 		return "its sweep parse took longer than " + compactDuration(float64(m.SingleAboveNs))
 	case board.SingleFast:
 		return "its sweep parse took less than " + compactDuration(float64(m.SingleBelowNs))
+	case board.SingleTimedFailed:
+		return "its timed run failed on its try and its retry, although the sweep run completed"
 	case board.SingleWarmPeak:
 		return "its sweep peak was above " + fmtBytes(float64(m.WarmPeakBytes)) + ", half the memory cap, which warm repeats could pass"
 	}

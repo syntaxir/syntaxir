@@ -163,6 +163,7 @@ var markerLabels = map[board.Marker]string{
 	board.MarkerNotReproducible:  "not reproducible",
 	board.MarkerNotHonoured:      "does not honour cancellation",
 	board.MarkerGeneratesNothing: "generates nothing",
+	board.MarkerFailed:           "measurement failed",
 }
 
 // markerLabel returns the words of a marker. The board is validated before it is drawn, so every
@@ -177,6 +178,7 @@ type cellValue struct {
 	Noisy    bool
 	Marker   bool
 	Exact    bool // machine-independent
+	Counted  bool // an allocation count: the same within the spread that the method states, not exact
 	Single   bool // one run, not repeated: no interval, never a timed median
 	Rounds   int  // the rounds of a timed value, which the continuation rule ends for each value
 }
@@ -186,7 +188,7 @@ func valueText(x board.Value, u unit) cellValue {
 	if x.Value == nil {
 		return cellValue{Text: markerLabel(x.Marker), Marker: true}
 	}
-	c := cellValue{Text: u.format(*x.Value), Noisy: x.Noisy, Exact: x.Kind == board.KindExact, Single: x.Kind == board.KindSingle, Rounds: x.Rounds}
+	c := cellValue{Text: u.format(*x.Value), Noisy: x.Noisy, Exact: x.Kind == board.KindExact, Counted: x.Kind == board.KindCounted, Single: x.Kind == board.KindSingle, Rounds: x.Rounds}
 	if x.Lo != nil && x.Hi != nil {
 		c.Interval = sig3(*x.Lo/u.Scale) + "–" + u.format(*x.Hi)
 	}

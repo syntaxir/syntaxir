@@ -479,7 +479,7 @@ type classifiedRow struct {
 func (v *boardView) promise() (*promiseView, error) {
 	pr := v.Version.Board.Promise
 	pv := &promiseView{Classes: pr.Classes, Source: pr.Source, ProofSource: pr.ProofSource, Held: pr.Held, Total: pr.Total, Random: pr.RandomGrammars}
-	html, err := markdownHTML(pr.ProofStatus)
+	html, err := markdownLinksAt(pr.ProofStatus, pr.ProofSource)
 	if err != nil {
 		return nil, fmt.Errorf("board.json: the proof status: %w", err)
 	}

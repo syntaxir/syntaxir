@@ -5,7 +5,7 @@ entrant carries data-entrant, which the toolbar (assets/board.js) filters, group
 badges of the legend. Without the board data (a build with -benchmarks=false) each section draws its
 frame and links to the pinned board version. */}}
 
-{{define "value"}}{{if .Marker}}<span class="marker">{{.Text}}</span>{{else}}<span class="num">{{.Text}}</span>{{with .Interval}} <span class="ci" title="95% interval of the median{{with $.Rounds}} of {{.}} rounds{{end}}">{{.}}</span>{{end}}{{if .Noisy}} <span class="flag flag-noisy">noisy</span>{{end}}{{if .Single}} <span class="flag flag-single" title="One run, not repeated: no interval">single run</span>{{end}}{{if .Exact}} <span class="flag flag-exact" title="The same on every machine with this toolchain and target">exact</span>{{end}}{{end}}{{end}}
+{{define "value"}}{{if .Marker}}<span class="marker">{{.Text}}</span>{{else}}<span class="num">{{.Text}}</span>{{with .Interval}} <span class="ci" title="95% interval of the median{{with $.Rounds}} of {{.}} rounds{{end}}">{{.}}</span>{{end}}{{if .Noisy}} <span class="flag flag-noisy">noisy</span>{{end}}{{if .Single}} <span class="flag flag-single" title="One run, not repeated: no interval">single run</span>{{end}}{{if .Exact}} <span class="flag flag-exact" title="The same on every machine with this toolchain and target">exact</span>{{end}}{{if .Counted}} <span class="flag flag-counted" title="Counted with the collector off: runs agree within the stated spread, not exactly">counted</span>{{end}}{{end}}{{end}}
 
 {{/* value-detail is a value of a detail table, with the rounds of a timed value. */}}
 {{define "value-detail"}}{{template "value" .}}{{with .Rounds}} <span class="rounds">{{.}} rounds</span>{{end}}{{end}}
@@ -130,7 +130,7 @@ frame and links to the pinned board version. */}}
 {{define "promise-counts"}}{{with .ByClass}}<ul class="promise-counts">{{range .}}<li><span class="num">{{.Held}}</span> of <span class="num">{{.Total}}</span> {{.Class}}{{if .Promise}} <span class="flag flag-promise">promise</span>{{else}} <span class="flag">estimate</span>{{end}}</li>{{end}}</ul>{{end}}{{end}}
 
 {{define "contest-row"}}<li class="bar-row" data-entrant="{{.Entrant.ID}}">
-  <div class="bar-label">{{template "entrant" .Entrant}} <span class="status{{if .Ranked}} status-ranked{{end}}">{{.Status}}</span> <span class="bar-value">{{template "value" .Through}}</span></div>{{range .Checks}}
+  <div class="bar-label">{{template "entrant" .Entrant}} <span class="status{{if .Ranked}} status-ranked{{end}}">{{.Status}}</span>{{with .Failure}} <span class="row-note">{{.}}</span>{{end}} <span class="bar-value">{{template "value" .Through}}</span></div>{{range .Checks}}
   {{template "check-note" .}}{{end}}
   {{if .HasBar}}<svg class="bar-svg" width="100%" height="16" aria-hidden="true"><rect class="bar {{.Entrant.Colour}}{{if .Variant}} bar-unranked{{end}}{{if .Through.Noisy}} bar-noisy{{end}}" x="0" y="2" width="{{.Width}}" height="12"></rect>{{if .HasRange}}<line class="whisker" x1="{{.Lo}}" x2="{{.Hi}}" y1="8" y2="8"></line>{{end}}</svg>{{end}}
 </li>{{end}}
@@ -155,7 +155,7 @@ frame and links to the pinned board version. */}}
       <thead><tr><th>Entrant</th><th>Rank</th><th>Throughput</th><th>Time per parse</th><th>Against the fastest</th><th>Allocated</th><th>Allocations</th><th>A/A</th></tr></thead>
       <tbody data-groupable>{{range .Rows}}<tr data-entrant="{{.Entrant.ID}}">
         <td data-label="Entrant">{{template "entrant" .Entrant}}</td>
-        <td data-label="Rank">{{.Status}}</td>
+        <td data-label="Rank">{{.Status}}{{with .Failure}}<span class="row-note"> {{.}}</span>{{end}}</td>
         <td data-label="Throughput">{{template "value-detail" .Through}}</td>
         <td data-label="Time per parse">{{template "value-detail" .Time}}</td>
         <td data-label="Against the fastest">{{with .Versus}}{{.}}{{else}}–{{end}}</td>
@@ -173,7 +173,7 @@ frame and links to the pinned board version. */}}
   <thead><tr><th>Grammar</th>{{range .Frameworks}}<th>{{.Name}}</th>{{end}}</tr></thead>
   <tbody>{{range .Rows}}<tr>
     <th scope="row" data-label="Grammar">{{.Grammar}}</th>{{range .Cells}}
-    <td data-label="{{.Framework}}"><span class="cov cov-{{.State}}">{{.Label}}</span>{{with .LeavesOut}}<span class="cov-leaves"> ({{.}})</span>{{end}}{{with .Evidence}} <a href="{{.}}">evidence</a>{{end}}{{range .Checks}}{{template "check" .}}{{end}}</td>{{end}}
+    <td data-label="{{.Framework}}"><span class="cov cov-{{.State}}">{{.Label}}</span>{{with .LeavesOut}}<span class="cov-leaves"> ({{.}})</span>{{end}}{{with .Evidence}} <a href="{{.}}">evidence</a>{{end}}{{with .Note}} <span class="cov-leaves">({{.}})</span>{{end}}{{range .Checks}}{{template "check" .}}{{end}}</td>{{end}}
   </tr>{{end}}</tbody>
 </table></div>
 <details class="detail">
