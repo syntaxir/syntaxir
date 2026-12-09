@@ -16,7 +16,7 @@ instead of copying it.
 ## Mechanism and Invariants
 
 The library's `retypeNode` copies a node to the named type. When the source has the shared empty list `noFields`, the
-copy takes it, and `setField` replaces that list rather than changing it, so no node sees the fields of another. The
+copy takes it, and setting a field replaces that list rather than changing it, so no node sees the fields of another. The
 counted memory of the copy is the same.
 
 ## Scope

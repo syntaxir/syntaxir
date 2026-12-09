@@ -23,7 +23,7 @@ made of the elements above a mark (`action.elemsAbove`) and nothing else reads t
 argument, the pass:
 
 - passes the elements to the constructor in place of the list value, marking the field in the constructor's
-  operand (`action.New.Elems`, the operation `action.new`*N*`e`*M*);
+  operand (the operation `action.new`*N*`e`*M*);
 - removes the `hull`;
 - in a parse that counts logical compute units, charges the units that the hull charged with `units.since` on
   the mark, just before the elements are taken.

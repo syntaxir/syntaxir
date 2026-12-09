@@ -61,14 +61,14 @@ Parse time is not measured here.
 |:--|:--|--:|--:|
 | JSON | `ActionHullLogical` | 5.8% | 1.8% |
 | JSON | `Kids` | 4.1% | 2.6% |
-| JSON | constructor of `Object` (`tmk_Object`, `tmk_Object_e1`) | 1.7% | 1.8% |
+| JSON | constructors of `Object` (with and without the elements) | 1.7% | 1.8% |
 | XML | `ActionHull` (of which `ActionHullLogical`) | 4.7% (2.9%) | 0.9% (none) |
-| XML | constructor of `Element` (`tmk_Element`, `tmk_Element_e4`) | 8.0% | 6.8% |
+| XML | constructors of `Element` (with and without the elements) | 8.0% | 6.8% |
 | XML | sequence nodes from the arena (`arena.slice`) | 2.0% | 0.6% |
 
 The hulls that remain in the JSON parser are those of the `members` and `elements` rules, which return their lists.
 Those lists are not fields of a final struct, so the pass does not apply to them. In the XML parser, the hull that
-remains makes the list values of the library's own list nodes (`listNode`). The constructors now include the
+remains makes the list values of the library's own list nodes. The constructors now include the
 conversion of the elements, which the converters from list values did before.
 
 ## Correctness and Tradeoffs

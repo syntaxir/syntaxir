@@ -79,7 +79,7 @@ generated parser of Go or TypeScript runs `text-dispatch`, and the typed table o
 After `go-struct-call` (below), the typed table of a Go parser runs `go-list-fields`. A field of a final struct (the
 result of its rule or line) whose value is the list value that `hull` makes of the elements above a mark, and that
 nothing else reads, is given to the constructor as those elements: the call is `action.new`*N*`e`*M*, *M* the
-hexadecimal mask of such fields (`action.New.Elems`), which takes each of them as the elements, and the `hull` is
+hexadecimal mask of such fields, which takes each of them as the elements, and the `hull` is
 gone. In a parse that counts logical compute units, `units.since` on the mark charges the units of the hull for the
 elements just before `action.elemsAbove` takes them, so the units and the points where they are charged are those of
 the hull.

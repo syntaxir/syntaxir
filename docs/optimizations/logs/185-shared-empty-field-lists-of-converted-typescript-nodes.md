@@ -13,7 +13,7 @@ same range and content. The profile of the generated TypeScript parsers (untimed
 class, the benchmark inputs) put the library's `retypeNode` at 16.8% of the self time of the CSV parse and
 8.3% of the JSON parse, the largest cost after the collector. Each copy also copied the field list of its source,
 and for a node without fields that is a new empty array. The library now gives the copy the shared empty list
-`noFields` when the source has it. `setField` replaces that list rather than changing it, so no node can see a field
+`noFields` when the source has it. Setting a field replaces that list rather than changing it, so no node can see a field
 of another. The memory the parse counts is the same, as `allocRetyped` counts the copy by lengths.
 
 With `ts-shared-empty-fields` off, the library is assembled with the copy of the field list, the reference form.
@@ -42,7 +42,7 @@ and no allocation byte figure is stated: the heap statistics of Node.js vary by 
 
 ## Correctness and Tradeoffs
 
-Two nodes share the empty list until one sets a field, and `setField` then gives that node a list of its own.
+Two nodes share the empty list until one sets a field, which then gives that node a list of its own.
 A test pins the text of the library on and off and that the setting changes nothing else, and the parity test runs the
 corpus with the setting off.
 
