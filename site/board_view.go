@@ -336,7 +336,8 @@ func (v *boardView) scatter(key string) *scatterChart {
 		}
 		for _, r := range c.Rows {
 			if r.AllocBytes.Value == nil || r.BytesPerSecond.Value == nil || *r.AllocBytes.Value <= 0 {
-				omitted = append(omitted, v.Entrants.get(r.Entrant).Name)
+				e := v.Entrants.get(r.Entrant)
+				omitted = append(omitted, e.Name+", "+e.Runtime)
 				continue
 			}
 			xs.add(*r.AllocBytes.Value)
