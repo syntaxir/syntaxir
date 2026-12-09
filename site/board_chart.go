@@ -209,6 +209,7 @@ type tick struct {
 	Frac  float64
 	Label string
 	Minor bool // 2 or 5 times a decade on a logarithmic axis
+	Alt   bool // every other x tick: a phone hides them, so the labels do not run together
 }
 
 // Anchor is the end of an x tick's label that sits at the tick: the labels at the ends of the axis
@@ -338,9 +339,38 @@ func (s *span) addValue(x board.Value) {
 // logAxisOf is the logarithmic axis of the span, or a one-decade placeholder when it is empty.
 func (s span) logAxisOf(u unit) axis {
 	if !s.ok {
-		return logAxis(u.Scale, 10*u.Scale, u)
+		return fitLogAxis(u.Scale, 10*u.Scale, u)
 	}
-	return logAxis(s.min, s.max, u)
+	return fitLogAxis(s.min, s.max, u)
+}
+
+// fitLogAxis fits a logarithmic axis to the values' range, padded by a fifth of a decade at each end,
+// rather than to whole decades: the data fills the plot. Ticks fall at 1, and where the range is
+// narrow also at 2 and 5, times each power of ten in the range.
+func fitLogAxis(min, max float64, u unit) axis {
+	if min <= 0 || max <= 0 {
+		min, max = 1, 10
+	}
+	if max <= min {
+		max = min * 10
+	}
+	lo := math.Log10(min) - 0.2
+	hi := math.Log10(max) + 0.2
+	a := axis{Log: true, Min: math.Pow(10, lo), Max: math.Pow(10, hi), Unit: u}
+	narrow := hi-lo < 2.5
+	for e := math.Floor(lo); e <= math.Ceil(hi); e++ {
+		for _, m := range []float64{1, 2, 5} {
+			if m != 1 && !narrow {
+				continue
+			}
+			v := m * math.Pow(10, e)
+			if v < a.Min || v > a.Max {
+				continue
+			}
+			a.Ticks = append(a.Ticks, tick{Pos: a.pct(v), Frac: a.frac(v), Label: u.tickLabel(v), Minor: m != 1})
+		}
+	}
+	return a
 }
 
 // plot is the geometry of an x–y chart: the x axis spans the width, the y axis the plot's height
@@ -354,12 +384,15 @@ type plot struct {
 // The fixed geometry of x–y charts, in pixels: the plot area and the room for the x labels below it.
 const (
 	plotTop    = 12
-	plotHeight = 220
-	plotBottom = 44 // room for the x tick labels and the axis title
+	plotHeight = 300 // taller plots, so a stacked column of end labels has room beside them
+	plotBottom = 44  // room for the x tick labels and the axis title
 )
 
 // SVGHeight is the height of the chart's SVG element.
 func (p plot) SVGHeight() int { return int(p.Top + p.Height + plotBottom) }
+
+// bottomEdge is the lowest y a label of the plot's column may take: the bottom of the svg, above its edge.
+func (p plot) bottomEdge() float64 { return float64(p.SVGHeight()) - 6 }
 
 // y returns the pixel position of v on the y axis.
 func (p plot) y(v float64) string {
@@ -390,6 +423,7 @@ type point struct {
 	Title  string // the values, for the mark's tooltip and the chart's text alternative
 	Single bool   // a value of one run, drawn hollow
 	Why    string // why the rung is a single run, in words: "its sweep parse took longer than 1 s"
+	Mark   bool   // drawn as a mark on a sparse chart, which otherwise marks no rung but its outcomes
 }
 
 // segment is a line between two marks.
@@ -423,10 +457,8 @@ func (p plot) powerGuide(x0, y0, k float64, label string) guide {
 	x1 := p.X.Max
 	y1 := y0 * math.Pow(x1/x0, k)
 	a, b := p.at(x0, y0, ""), p.at(x1, y1, "")
-	ly := b.Y
-	if f := p.Y.frac(y1); f >= 1 {
-		ly = strconv.FormatFloat(p.Top+10, 'f', 1, 64)
-	}
+	// The label sits at the top of the plot, where the lines of a chart are not, so no line crosses it.
+	ly := strconv.FormatFloat(p.Top+30, 'f', 1, 64)
 	return guide{Segment: segment{a.X, a.Y, b.X, b.Y}, Label: label, LabelX: "99%", LabelY: ly}
 }
 

@@ -136,3 +136,20 @@ if (form && legend) {
   form.hidden = false;
   apply();
 }
+
+// The scaling picker: one grammar's card at a time. Without this script every card shows, in order.
+const scalingPicker = document.querySelector("[data-scaling-picker]");
+const scalingGrid = document.querySelector("[data-scaling-grid]");
+if (scalingPicker && scalingGrid) {
+  scalingGrid.dataset.scalingOn = "";
+  scalingPicker.addEventListener("click", (e) => {
+    const pill = e.target.closest("button[data-scaling]");
+    if (!pill) return;
+    for (const b of scalingPicker.querySelectorAll("button[data-scaling]")) {
+      b.setAttribute("aria-pressed", String(b === pill));
+    }
+    for (const c of scalingGrid.querySelectorAll(".scaling-card")) {
+      c.classList.toggle("is-selected", c.id === pill.dataset.scaling);
+    }
+  });
+}

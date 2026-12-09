@@ -701,6 +701,72 @@ func TestBoardNoControl(t *testing.T) {
 
 // TestBoardSingleReasons requires every single run of a chart to say why its rung was not timed,
 // in words with the method's limits, and the method to state what a run times.
+// TestBoardHeadline pins the group the page opens with: the first grammar of the board that has a
+// leaderboard group, at its largest input. The expectation is computed from the board's rows, not
+// from the view's groups.
+func TestBoardHeadline(t *testing.T) {
+	v := fixtureVersion(t)
+	view, err := newBoardView(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var wantGrammar string
+	var wantBytes int64
+	for _, gr := range v.Board.Grammars {
+		for _, c := range v.Board.Leaderboard {
+			if c.Grammar == gr.ID && (wantGrammar == "" || c.Grammar == wantGrammar) {
+				wantGrammar = gr.ID
+				wantBytes = max(wantBytes, c.InputBytes)
+			}
+		}
+		if wantGrammar != "" {
+			break
+		}
+	}
+	if view.Headline == nil {
+		t.Fatal("the page has no headline group")
+	}
+	if view.Headline.GrammarKey != wantGrammar || view.Headline.Bytes != wantBytes {
+		t.Errorf("headline is %s at %d bytes, want %s at %d", view.Headline.GrammarKey, view.Headline.Bytes, wantGrammar, wantBytes)
+	}
+	boardHTML, _ := renderPages(t, v)
+	if !strings.Contains(boardHTML, `<section class="headline"`) || !strings.Contains(boardHTML, view.Headline.Answer) {
+		t.Error("the page does not open with the headline answer")
+	}
+}
+
+// TestBoardLabelColours pins that the name at a line's end takes the colour of its line: the label
+// and the series carry the same entrant and the same colour class, so the board's colour-by
+// recolouring, which keys on data-entrant, moves them together.
+func TestBoardLabelColours(t *testing.T) {
+	v := fixtureVersion(t)
+	boardHTML, hostileHTML := renderPages(t, v)
+	page := boardHTML + hostileHTML
+	seriesColour := map[string]string{}
+	for _, m := range seriesOf.FindAllStringSubmatch(page, -1) {
+		if c, ok := seriesColour[m[2]]; ok && c != m[1] {
+			t.Errorf("entrant %s has two colour classes on the board: %s and %s", m[2], c, m[1])
+		}
+		seriesColour[m[2]] = m[1]
+	}
+	labels := labelOf.FindAllStringSubmatch(page, -1)
+	if len(labels) == 0 {
+		t.Fatal("the board has no end label to check")
+	}
+	for _, m := range labels {
+		if want, ok := seriesColour[m[2]]; !ok || want != m[1] {
+			t.Errorf("the label of %s has colour %q, its line has %q", m[2], m[1], want)
+		}
+	}
+}
+
+// seriesOf matches a chart's line group with its colour class and entrant; labelOf matches a line's
+// end label with the same two.
+var (
+	seriesOf = regexp.MustCompile(`<g class="series (c-\d+)"[^>]* data-entrant="([^"]+)"`)
+	labelOf  = regexp.MustCompile(`<text class="direct (c-\d+)" data-entrant="([^"]+)"`)
+)
+
 func TestBoardSingleReasons(t *testing.T) {
 	v := fixtureVersion(t)
 	view, err := newBoardView(v)
@@ -757,4 +823,4 @@ func TestBoardSingleReasons(t *testing.T) {
 }
 
 // timedMark matches a mark of a chart that is not a single run, with its title.
-var timedMark = regexp.MustCompile(`<circle class="pt" [^>]*>(<title>[^<]*</title>)`)
+var timedMark = regexp.MustCompile(`<use class="pt" [^>]*>(<title>[^<]*</title>)`)

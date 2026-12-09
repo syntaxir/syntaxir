@@ -39,6 +39,7 @@ type boardView struct {
 
 	Run      *runView
 	Contests []*contestGroup
+	Headline *contestGroup // the group the page opens with: headlineOf
 	Picker   *picker
 	Coverage *coverageView
 	Scaling  []*scalingCard
@@ -59,6 +60,7 @@ func newBoardView(v *boardVersion) (*boardView, error) {
 	}
 	view.Run = newRunView(v)
 	view.Contests = view.contests()
+	view.Headline = headlineOf(view.Contests, b.Grammars)
 	view.Picker = newPicker(view.Contests)
 	view.Coverage = view.coverage()
 	view.Scaling = view.scaling()
@@ -131,22 +133,25 @@ func newRunView(v *boardVersion) *runView {
 // contestGroup is the leaderboard of one grammar and input: one card per output class on one shared
 // throughput axis, the scatter of throughput against allocated bytes, and the detail tables.
 type contestGroup struct {
-	ID         string // "fastest-json-262144"
-	Title      string // "JSON, 256 KB"
-	Grammar    string // "JSON"
-	GrammarKey string // the grammar's id, for the picker
-	Size       string // "256 KB"
-	SizeKey    string // the input's bytes, for the picker
-	Input      string
-	Answer     string // the group's answer in words, from its ranked rows
-	Axis       axis
-	Cards      []*contestCard
-	Scatter    *scatterChart
+	ID              string // "fastest-json-262144"
+	Title           string // "JSON, 256 KB"
+	Grammar         string // "JSON"
+	GrammarKey      string // the grammar's id, for the picker
+	Size            string // "256 KB"
+	SizeKey         string // the input's bytes, for the picker
+	Input           string
+	Answer          string // the group's answer in words, from its ranked rows
+	Axis            axis
+	Cards           []*contestCard
+	Scatter         *scatterChart
+	ScatterVariants *scatterChart // the SyntaxIR variations, by variation
+	Bytes           int64         // the input size, for choosing the headline
 }
 
 type contestCard struct {
 	Class       string
-	Description string
+	Ranks       string // what the bars measure and which way is better, the card's first line
+	Description string // what the class checks, in details
 	Rows        []*contestRow
 	Top         *contestRow // the fastest ranked entrant of the class
 	TopSyntaxIR *contestRow // the fastest ranked SyntaxIR entrant of the class
@@ -188,9 +193,10 @@ type contestRow struct {
 	Allocs   cellValue
 	AA       string
 	HasBar   bool
+	Fastest  bool   // the first ranked row of its card: the only row with the "fastest" tag
 	Width    string // the bar's end, a percentage of the axis
-	Lo, Hi   string // the interval's ends
-	HasRange bool
+	Off      bool   // beyond the axis: drawn to the end, with the value in its tooltip
+	Tip      string // the value with its interval, for the tooltip
 	Checks   []*checkView // the conformance checks of the entrant on the grammar
 
 	bps board.Value // the throughput that places the bar
@@ -208,30 +214,32 @@ func (v *boardView) contests() []*contestGroup {
 				name = inputSize(c.InputBytes)
 			}
 			g = &contestGroup{ID: "fastest-" + key, Title: v.grammarName(c.Grammar) + ", " + name,
-				Grammar: v.grammarName(c.Grammar), GrammarKey: c.Grammar, Size: name, SizeKey: strconv.FormatInt(c.InputBytes, 10), Input: name}
+				Grammar: v.grammarName(c.Grammar), GrammarKey: c.Grammar, Size: name, SizeKey: strconv.FormatInt(c.InputBytes, 10), Bytes: c.InputBytes, Input: name}
 			byKey[key] = g
 			groups = append(groups, g)
 		}
-		card := &contestCard{Class: classLabels[c.OutputClass], Description: classDescriptions[c.OutputClass]}
+		card := &contestCard{Class: classLabels[c.OutputClass], Ranks: "Megabytes of input per second, " + g.Title + ": longer is faster.", Description: classDescriptions[c.OutputClass]}
 		for _, r := range c.Rows {
 			row := v.contestRow(r)
 			row.Checks = v.checksOf(c.Grammar, r.Entrant)
 			card.Rows = append(card.Rows, row)
 		}
+		for _, row := range card.Rows {
+			if row.Ranked {
+				row.Fastest = true
+				break
+			}
+		}
 		g.Cards = append(g.Cards, card)
 	}
 	// One linear axis from 0 per grammar and input, shared by its cards (record 089, Decision 3).
-	for key, g := range byKey {
+	// Only the ranked rows set it: the unranked rows sit in collapsed details and must not move it.
+	for _, g := range groups {
 		max := 0.0
-		for _, c := range v.Version.Board.Leaderboard {
-			if fmt.Sprintf("%s-%d", c.Grammar, c.InputBytes) != key {
-				continue
-			}
-			for _, r := range c.Rows {
-				for _, x := range []*float64{r.BytesPerSecond.Value, r.BytesPerSecond.Hi} {
-					if x != nil {
-						max = math.Max(max, *x)
-					}
+		for _, card := range g.Cards {
+			for _, r := range card.Rows {
+				if r.Ranked && r.bps.Value != nil {
+					max = math.Max(max, *r.bps.Value)
 				}
 			}
 		}
@@ -241,7 +249,9 @@ func (v *boardView) contests() []*contestGroup {
 				r.place(g.Axis)
 			}
 		}
-		g.Scatter = v.scatter(key)
+		key := g.GrammarKey + "-" + g.SizeKey
+		g.Scatter = v.scatter(key, false)
+		g.ScatterVariants = v.scatter(key, true)
 	}
 	for _, g := range groups {
 		slices.SortStableFunc(g.Cards, func(a, b *contestCard) int {
@@ -265,13 +275,38 @@ type pickChip struct {
 	Group string
 }
 
+// chipGrammars names each grammar's chip without the parenthesised detail after its name, which the
+// caption above the table states once. A grammar keeps its full name where two grammars would share
+// the short one.
+func chipGrammars(groups []*contestGroup) map[string]string {
+	fullOf := map[string]map[string]bool{}
+	for _, g := range groups {
+		short, _, _ := strings.Cut(g.Grammar, " (")
+		if fullOf[short] == nil {
+			fullOf[short] = map[string]bool{}
+		}
+		fullOf[short][g.Grammar] = true
+	}
+	label := map[string]string{}
+	for _, g := range groups {
+		short, _, _ := strings.Cut(g.Grammar, " (")
+		if len(fullOf[short]) > 1 {
+			label[g.GrammarKey] = g.Grammar
+		} else {
+			label[g.GrammarKey] = short
+		}
+	}
+	return label
+}
+
 func newPicker(groups []*contestGroup) *picker {
 	p := &picker{}
+	chip := chipGrammars(groups)
 	seenG, seenS := map[string]bool{}, map[string]bool{}
 	for _, g := range groups {
 		if !seenG[g.GrammarKey] {
 			seenG[g.GrammarKey] = true
-			p.Grammars = append(p.Grammars, pickChip{Label: g.Grammar, Key: g.GrammarKey, Group: g.ID})
+			p.Grammars = append(p.Grammars, pickChip{Label: chip[g.GrammarKey], Key: g.GrammarKey, Group: g.ID})
 		}
 		if !seenS[g.SizeKey] {
 			seenS[g.SizeKey] = true
@@ -375,16 +410,22 @@ func (v *boardView) contestRow(r board.Row) *contestRow {
 	return row
 }
 
+// place sets the bar's end on the axis. A value beyond the axis is drawn to its end and marked Off.
 func (r *contestRow) place(a axis) {
 	x := r.bps
 	if x.Value == nil {
 		return
 	}
 	r.HasBar = true
-	r.Width = a.pct(*x.Value)
-	if x.Lo != nil && x.Hi != nil {
-		r.HasRange = true
-		r.Lo, r.Hi = a.pct(*x.Lo), a.pct(*x.Hi)
+	if *x.Value > a.Max {
+		r.Off = true
+		r.Width = "100%"
+	} else {
+		r.Width = a.pct(*x.Value)
+	}
+	r.Tip = r.Through.Text
+	if r.Through.Interval != "" {
+		r.Tip += ", 95% interval of the median " + r.Through.Interval
 	}
 }
 
@@ -404,40 +445,87 @@ func bytesUnitOf(x board.Value) unit {
 
 // scatterChart is throughput against allocated bytes, log–log, one mark per row with both values.
 type scatterChart struct {
-	Plot    plot
-	Points  []scatterPoint
-	Omitted []string // entrants without both values, named under the chart
+	Plot     plot
+	Variants bool // the SyntaxIR variations, drawn apart from the default entrants
+	Points   []scatterPoint
+	Omitted  []string // entrants without both values, named under the chart
 }
 
 type scatterPoint struct {
 	Entrant *entrantView
 	Class   string // the output class, named in the mark's tooltip
-	Glyph   string // the language's mark: runtimeGlyph
+	Shape   string // the language's mark: runtimeShape
 	Label   string // the entrant's name, labelled beside the mark
+	Anchor  string // "start", or "end" to keep a label near the right edge inside the plot
+	DX      string
 	point
 }
 
-// runtimeGlyph is the mark of a language or backend, shared by every chart and the legend: ● Go,
-// ◆ TypeScript, ■ C, ▲ anything else. Colour tells the entrant, the mark tells its language.
-func runtimeGlyph(runtime string) string {
+// runtimeShape is the mark of a language or backend, the same in every chart and the legend: a
+// circle for Go, a diamond for TypeScript, a square for C, a triangle for anything else. Colour
+// tells the entrant apart, the shape its language.
+func runtimeShape(runtime string) string {
 	switch {
 	case strings.HasPrefix(runtime, "Go"):
-		return "●"
+		return "go"
 	case strings.HasPrefix(runtime, "TypeScript"):
-		return "◆"
+		return "ts"
 	case strings.HasPrefix(runtime, "C"):
-		return "■"
+		return "c"
 	default:
-		return "▲"
+		return "other"
 	}
 }
 
-// directLabel names a line at its end.
-type directLabel struct{ X, Y, Text string }
+// directLabel names a line in a label column beside its plot. The name sits at LabelY, and a leader
+// runs from the line's last point (X, Y) to it. Long is the entrant's name; Short the variation
+// alone, for the narrow column of a phone.
+type directLabel struct {
+	X, Y, LabelY string
+	Long, Short  string // the names, clipped to fit the column; Full is the whole name, for the tooltip
+	Full         string
+	ID           string // the entrant, whose colour the label takes like its line
+	Colour       string // the entrant's colour class
+}
 
-// placeDirect labels each entrant's line at its last point, by its name, and moves two labels
-// apart where they would touch (at least 13 px apart on the page).
+// clip shortens a label to n characters, marking the cut.
+func clip(s string, n int) string {
+	r := []rune(s)
+	if len(r) <= n {
+		return s
+	}
+	return string(r[:n-1]) + "…"
+}
+
+// A SyntaxIR entrant keeps its variation's label, which is already short ("VM, iterative"). Another
+// tool's variation names a package and a function, "encoding/json, Unmarshal into any", so its short
+// name is the package and the first word of the function: "json.Unmarshal".
+func shortName(e *entrantView) string {
+	if e.backend != "" {
+		if e.Variation != "" {
+			return e.Variation
+		}
+		return e.Name
+	}
+	if e.Variation == "" {
+		return e.Framework
+	}
+	pkg, rest, found := strings.Cut(e.Variation, ", ")
+	pkg = pkg[strings.LastIndex(pkg, "/")+1:]
+	if !found {
+		return pkg
+	}
+	op, _, _ := strings.Cut(rest, " ")
+	return pkg + "." + op
+}
+
+// ShortName is shortName for the templates.
+func (e *entrantView) ShortName() string { return shortName(e) }
+
+// placeDirect stacks each entrant's name in a label column, in the order of the lines' ends, at
+// least labelGap pixels apart. The column is outside the plot, so a label never sits on a line.
 func placeDirect(ch *seriesChart) {
+	const labelGap = 16.0
 	type end struct {
 		line *seriesLine
 		x    string
@@ -464,18 +552,34 @@ func placeDirect(ch *seriesChart) {
 		}
 		return 0
 	})
-	for i := 1; i < len(ends); i++ {
-		if ends[i].y < ends[i-1].y+13 {
-			ends[i].y = ends[i-1].y + 13
+	ys := make([]float64, len(ends))
+	for i, e := range ends {
+		ys[i] = e.y
+		if i > 0 && ys[i] < ys[i-1]+labelGap {
+			ys[i] = ys[i-1] + labelGap
 		}
 	}
-	for _, e := range ends {
-		e.line.Direct = &directLabel{X: e.x, Y: strconv.FormatFloat(e.y, 'f', 1, 64), Text: e.line.Glyph + " " + e.line.Entrant.Name}
+	// A column pushed past the bottom is stacked upwards from the bottom.
+	if n := len(ys); n > 0 && ys[n-1] > ch.Plot.bottomEdge() {
+		ys[n-1] = ch.Plot.bottomEdge()
+		for i := n - 2; i >= 0; i-- {
+			if ys[i] > ys[i+1]-labelGap {
+				ys[i] = ys[i+1] - labelGap
+			}
+		}
+	}
+	for i, e := range ends {
+		e.line.Direct = &directLabel{
+			X: e.x, Y: strconv.FormatFloat(e.y, 'f', 1, 64), LabelY: strconv.FormatFloat(ys[i], 'f', 1, 64),
+			Long: clip(e.line.Entrant.Name, 34), Short: clip(shortName(e.line.Entrant), 15), Full: e.line.Entrant.Name, ID: e.line.Entrant.ID, Colour: e.line.Entrant.Colour,
+		}
 	}
 	ch.Direct = true
 }
 
-func (v *boardView) scatter(key string) *scatterChart {
+// scatter draws the rows of one grammar and size. The default chart draws each backend's default
+// entrant; the variation chart draws the other SyntaxIR entrants. Both share one set of axes.
+func (v *boardView) scatter(key string, variants bool) *scatterChart {
 	var xs, ys span
 	type mark struct {
 		row   board.Row
@@ -503,12 +607,19 @@ func (v *boardView) scatter(key string) *scatterChart {
 		xmax = xs.max
 	}
 	p := plot{X: xs.logAxisOf(bytesUnit(xmax)), Y: ys.logAxisOf(unitMBps), Top: plotTop, Height: plotHeight}
-	s := &scatterChart{Plot: p, Omitted: omitted}
+	s := &scatterChart{Plot: p, Omitted: omitted, Variants: variants}
 	for _, m := range marks {
 		e := v.Entrants.get(m.row.Entrant)
+		if (variants && (e.backend == "" || e.Default)) || (!variants && !e.Default) {
+			continue
+		}
 		cls := classLabels[m.class]
 		title := fmt.Sprintf("%s (%s): %s, %s allocated", e.Name, cls, unitMBps.format(*m.row.BytesPerSecond.Value), fmtBytes(*m.row.AllocBytes.Value))
-		s.Points = append(s.Points, scatterPoint{Entrant: e, Class: cls, Glyph: runtimeGlyph(e.Runtime), Label: e.Name, point: p.at(*m.row.AllocBytes.Value, *m.row.BytesPerSecond.Value, title)})
+		sp := scatterPoint{Entrant: e, Class: cls, Shape: runtimeShape(e.Runtime), Label: clip(e.Name, 26), Anchor: "start", DX: "8", point: p.at(*m.row.AllocBytes.Value, *m.row.BytesPerSecond.Value, title)}
+		if x, err := strconv.ParseFloat(strings.TrimSuffix(sp.X, "%"), 64); err == nil && x > 60 {
+			sp.Anchor, sp.DX = "end", "-8"
+		}
+		s.Points = append(s.Points, sp)
 	}
 	return s
 }
@@ -577,6 +688,7 @@ type scalingCard struct {
 	ID         string
 	Grammar    string
 	InputShape string
+	Short      string // the input in a few words, for the card; InputShape in full
 	Sources    []board.InputSource
 	Charts     []*seriesChart // one per measure, throughput first
 	Fits       []fitRow
@@ -591,6 +703,7 @@ type absentSeries struct {
 
 // seriesChart is a log–log chart of one measure against input size, one line per entrant.
 type seriesChart struct {
+	Sparse  bool // only the marks flagged Mark are drawn: the line marks its ends and its single runs
 	Measure string
 	Unit    string
 	Plot    plot
@@ -606,7 +719,7 @@ type seriesLine struct {
 	Points   []point
 	Segments []segment
 	End      *endMark // where the line ends because the run did not complete
-	Glyph    string   // the language's mark of the points: runtimeGlyph
+	Shape    string   // the language's mark of the points: runtimeShape
 	Direct   *directLabel
 	Apart    bool // the end is outside the line: an unexpected end, which no slope uses
 	Doubling string
@@ -640,7 +753,7 @@ func (v *boardView) scaling() []*scalingCard {
 	var cards []*scalingCard
 	for _, sc := range v.Version.Board.Scaling {
 		g := v.Grammars[sc.Grammar]
-		card := &scalingCard{ID: "scaling-" + sc.Grammar, Grammar: g.Name, InputShape: g.InputShape, Sources: g.Sources}
+		card := &scalingCard{ID: "scaling-" + sc.Grammar, Grammar: g.Name, InputShape: g.InputShape, Short: fewWords(g.InputShape, 7), Sources: g.Sources}
 		for _, m := range measureOrder {
 			var xs, ys span
 			type fitOf struct {
@@ -660,66 +773,87 @@ func (v *boardView) scaling() []*scalingCard {
 					}
 				}
 			}
-			if len(fits) == 0 {
-				continue
-			}
-			ymax := 1.0
-			if ys.ok {
-				ymax = ys.max
-			}
-			u := measureUnit(m, ymax)
-			p := plot{X: inputAxis(xs), Y: ys.logAxisOf(u), Top: plotTop, Height: plotHeight}
-			ch := &seriesChart{Measure: measureNames[m], Unit: u.Name, Plot: p}
+			// The table lists every fit; each chart draws its own entrants: the default entrant of each
+			// backend, and then the SyntaxIR variations.
 			for _, f := range fits {
-				sl := &seriesLine{Entrant: f.e, Glyph: runtimeGlyph(f.e.Runtime), Label: f.e.Name, Doubling: f.fit.Doubling, Verdict: verdictLabels[f.fit.Verdict], VClass: f.fit.Verdict, Single: f.fit.FromSingleRuns}
-				for _, pt := range f.fit.Points {
-					if pt.Value.Value == nil {
-						continue
-					}
-					title := fmt.Sprintf("%s at %s: %s", f.e.Name, inputSize(pt.InputBytes), u.format(*pt.Value.Value))
-					if pt.Outcome != "" && pt.Outcome != board.OutcomeCompletes {
-						title += ", " + endLabel(pt.Outcome, pt.Message)
-					}
-					mk := p.at(float64(pt.InputBytes), *pt.Value.Value, title)
-					mk.Single = pt.Value.Kind == board.KindSingle
-					if mk.Single {
-						mk.Why = v.singleWhy(pt.Single)
-					}
-					sl.Points = append(sl.Points, mk)
-					if pt.Outcome != "" && pt.Outcome != board.OutcomeCompletes {
-						sl.End = &endMark{point: mk, Outcome: string(pt.Outcome), Icon: outcomeIcons[pt.Outcome], Label: endLabel(pt.Outcome, pt.Message)}
-					}
-				}
-				// A point that ended unexpectedly is the series' last, and no slope uses it: it is
-				// drawn labelled, apart from the line through the points the fit uses.
-				fitted := sl.Points
-				if sl.End != nil && sl.End.Outcome == string(board.OutcomeUnexpectedEnd) {
-					fitted = fitted[:len(fitted)-1]
-					sl.Apart = true
-				}
-				sl.Segments = line(fitted)
-				ch.Series = append(ch.Series, sl)
 				card.Fits = append(card.Fits, fitRow{
 					Entrant: f.e, Measure: measureNames[m], Slope: slopeText(f.fit.Slope), Noisy: f.fit.SlopeNoisy,
 					Bound: fmt.Sprintf("%.2f", f.fit.Bound), Verdict: verdictLabels[f.fit.Verdict], Doubling: f.fit.Doubling,
 					Worst: worstText(f.fit), VClass: f.fit.Verdict, Single: f.fit.FromSingleRuns,
 				})
 			}
-			// The bound of the verdict, drawn from the first point of the first line: for throughput
-			// the slowest fall that still counts as proportional, n^(1−bound); for a cost, n^bound.
-			if first := firstPoint(fits[0].fit); first != nil {
-				k := fits[0].fit.Bound
-				label := fmt.Sprintf("bound, slope %.2f", k)
-				if m == board.MeasureThroughput {
-					k = 1 - k
-					label = fmt.Sprintf("slowest proportional fall (slope %.2f)", fits[0].fit.Bound)
+			if len(fits) == 0 {
+				continue
+			}
+			for _, variants := range []bool{false, true} {
+				var chartFits []fitOf
+				for _, f := range fits {
+					if (!variants && f.e.Default) || (variants && f.e.backend != "" && !f.e.Default) {
+						chartFits = append(chartFits, f)
+					}
 				}
-				ch.Guides = append(ch.Guides, p.powerGuide(float64(first.InputBytes), *first.Value.Value, k, label))
+				if len(chartFits) == 0 {
+					continue
+				}
+				ymax := 1.0
+				if ys.ok {
+					ymax = ys.max
+				}
+				u := measureUnit(m, ymax)
+				p := plot{X: inputAxis(xs), Y: ys.logAxisOf(u), Top: plotTop, Height: plotHeight}
+				ch := &seriesChart{Measure: measureNames[m], Unit: u.Name, Plot: p, Sparse: true}
+				if variants {
+					ch.Note = "SyntaxIR variations, by variation"
+				}
+				for _, f := range chartFits {
+					sl := &seriesLine{Entrant: f.e, Shape: runtimeShape(f.e.Runtime), Label: f.e.Name, Doubling: f.fit.Doubling, Verdict: verdictLabels[f.fit.Verdict], VClass: f.fit.Verdict, Single: f.fit.FromSingleRuns}
+					for _, pt := range f.fit.Points {
+						if pt.Value.Value == nil {
+							continue
+						}
+						title := fmt.Sprintf("%s at %s: %s", f.e.Name, inputSize(pt.InputBytes), u.format(*pt.Value.Value))
+						if pt.Outcome != "" && pt.Outcome != board.OutcomeCompletes {
+							title += ", " + endLabel(pt.Outcome, pt.Message)
+						}
+						mk := p.at(float64(pt.InputBytes), *pt.Value.Value, title)
+						mk.Single = pt.Value.Kind == board.KindSingle
+						if mk.Single {
+							mk.Why = v.singleWhy(pt.Single)
+						}
+						sl.Points = append(sl.Points, mk)
+						if pt.Outcome != "" && pt.Outcome != board.OutcomeCompletes {
+							sl.End = &endMark{point: mk, Outcome: string(pt.Outcome), Icon: outcomeIcons[pt.Outcome], Label: endLabel(pt.Outcome, pt.Message)}
+						}
+					}
+					// A point that ended unexpectedly is the series' last, and no slope uses it: it is
+					// drawn labelled, apart from the line through the points the fit uses.
+					fitted := sl.Points
+					if sl.End != nil && sl.End.Outcome == string(board.OutcomeUnexpectedEnd) {
+						fitted = fitted[:len(fitted)-1]
+						sl.Apart = true
+					}
+					for i := range sl.Points {
+						sl.Points[i].Mark = sl.Points[i].Single || i == len(sl.Points)-1
+					}
+					sl.Segments = line(fitted)
+					ch.Series = append(ch.Series, sl)
+				}
+				// The bound of the verdict, drawn from the first point of the first line: for throughput
+				// the slowest fall that still counts as proportional, n^(1−bound); for a cost, n^bound.
+				if first := firstPoint(chartFits[0].fit); first != nil {
+					k := chartFits[0].fit.Bound
+					label := fmt.Sprintf("bound, slope %.2f", k)
+					if m == board.MeasureThroughput {
+						k = 1 - k
+						label = fmt.Sprintf("slowest proportional fall (slope %.2f)", chartFits[0].fit.Bound)
+					}
+					ch.Guides = append(ch.Guides, p.powerGuide(float64(first.InputBytes), *first.Value.Value, k, label))
+				}
+				if m == board.MeasureThroughput {
+					placeDirect(ch)
+				}
+				card.Charts = append(card.Charts, ch)
 			}
-			if m == board.MeasureThroughput {
-				placeDirect(ch)
-			}
-			card.Charts = append(card.Charts, ch)
 		}
 		for _, s := range sc.Series {
 			if s.Marker != "" {
@@ -768,7 +902,7 @@ func inputAxis(xs span) axis {
 	step := math.Max(1, math.Ceil((hi-lo)/8))
 	for e := lo; e <= hi; e += step {
 		x := math.Pow(2, e)
-		a.Ticks = append(a.Ticks, tick{Pos: a.pct(x), Frac: a.frac(x), Label: inputSize(int64(x))})
+		a.Ticks = append(a.Ticks, tick{Pos: a.pct(x), Frac: a.frac(x), Label: inputSize(int64(x)), Alt: int(e-lo)%2 == 1})
 	}
 	return a
 }
@@ -967,4 +1101,34 @@ func (v *boardView) singleWhy(r board.SingleReason) string {
 		return "its sweep peak was above " + fmtBytes(float64(m.WarmPeakBytes)) + ", half the memory cap, which warm repeats could pass"
 	}
 	return ""
+}
+
+// fewWords shortens text to its first n words, marking the cut; the full text stays in the page.
+func fewWords(s string, n int) string {
+	w := strings.Fields(s)
+	if len(w) <= n {
+		return s
+	}
+	return strings.Join(w[:n], " ") + "…"
+}
+
+// headlineOf picks the group the page opens with: the first grammar of the board, in the board's
+// order, that has a group, at its largest input. The first grammar of the bench is its headline
+// grammar, and its largest input is the size the answer reports.
+func headlineOf(groups []*contestGroup, grammars []board.Grammar) *contestGroup {
+	for _, gr := range grammars {
+		var best *contestGroup
+		for _, g := range groups {
+			if g.GrammarKey == gr.ID && (best == nil || g.Bytes > best.Bytes) {
+				best = g
+			}
+		}
+		if best != nil {
+			return best
+		}
+	}
+	if len(groups) > 0 {
+		return groups[0]
+	}
+	return nil
 }

@@ -51,12 +51,15 @@ type entrantView struct {
 	Variation string
 	Class     string
 	Headline  bool
+	Default   bool // the entrant a comparison chart draws: one per backend, see markDefaults
+	class     board.OutputClass
+	backend   string // the SyntaxIR backend, or "" for another tool
 	Published bool
 	Config    string
 	Reproduce string
 	Badges    []badgeValue
 	Colour    string // the entrant's colour class: "c-0", one per entrant
-	Glyph     string // the language's mark, runtimeGlyph
+	Shape     string // the language's mark, runtimeShape
 }
 
 type badgeValue struct{ Key, Value string }
@@ -96,6 +99,14 @@ func newEntrantSet(b *board.Board) *entrantSet {
 		{Key: "limits", Name: "Compute limits"},
 		{Key: "position", Name: "Position unit"},
 	}
+	familyOrder := map[string]int{}
+	familyCount := map[string]int{}
+	for _, e := range b.Entrants {
+		f := frameworks[e.Framework]
+		if _, ok := familyOrder[f.Name]; !ok {
+			familyOrder[f.Name] = len(familyOrder)
+		}
+	}
 	for _, e := range b.Entrants {
 		f := frameworks[e.Framework]
 		v := &entrantView{
@@ -104,7 +115,7 @@ func newEntrantSet(b *board.Board) *entrantSet {
 			Published: f.Published, Config: e.Configuration, Reproduce: e.Reproduce,
 		}
 		v.Name = f.Name
-		v.Glyph = runtimeGlyph(e.Runtime)
+		v.Shape = runtimeShape(e.Runtime)
 		if e.Variation.Label != "" && e.Variation.Label != f.Name {
 			v.Name += " · " + e.Variation.Label
 		}
@@ -126,15 +137,17 @@ func newEntrantSet(b *board.Board) *entrantSet {
 		if e.Variation.Position != "" {
 			position = e.Variation.Position
 		}
+		v.class, v.backend = e.OutputClass, e.Variation.Backend
 		v.Badges = []badgeValue{
 			{"framework", f.Name}, {"runtime", e.Runtime}, {"class", v.Class}, {"config", config},
 			{"backend", backend}, {"profile", profile}, {"limits", limits}, {"position", position},
 			{"entrant", v.Name},
 		}
-		v.Colour = fmt.Sprintf("c-%d", len(s.List)%palette)
+		v.Colour = fmt.Sprintf("c-%d", colourIndex(v.Framework, familyOrder, familyCount))
 		s.List = append(s.List, v)
 		s.ByID[e.ID] = v
 	}
+	markDefaults(s.List)
 	for i := range dims {
 		seen := map[string]bool{}
 		for _, e := range s.List {
@@ -268,4 +281,45 @@ func endLabel(o board.Outcome, message string) string {
 		return outcomeLabels[o]
 	}
 	return outcomeLabels[o] + ": " + message
+}
+
+// colourIndex gives an entrant one of the 24 colour classes: its tool family sets the hue (eight
+// hues, 45 degrees apart), and the entrants of one family take its lightness steps in turn, so each
+// family keeps its hue on the board and its variants differ in lightness. The steps repeat past
+// three variants of a family; the direct labels then name the entrant.
+func colourIndex(family string, order, count map[string]int) int {
+	n := count[family]
+	count[family] = n + 1
+	return (order[family]%8)*3 + n%3
+}
+
+// markDefaults marks the entrants a comparison chart draws: of the headline entrants that parse
+// typed values, the first of each framework and backend, in the order of the list. A SyntaxIR
+// backend is one line, and the other variations of it (byte positions, node values, limits off,
+// the other VM) are drawn in the variation view. Ranked rows and tables keep every entrant.
+func markDefaults(list []*entrantView) {
+	seen := map[string]bool{}
+	for _, e := range list {
+		if !e.Headline || e.class != board.ClassTypedValues {
+			continue
+		}
+		key := e.ID // another tool's entrant is its own line
+		if e.backend != "" {
+			key = e.Framework + "/" + backendFamily(e.backend)
+		}
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		e.Default = true
+	}
+}
+
+// backendFamily names the SyntaxIR backend's family: the two VMs are one family, so one of them is
+// a default and the other a variation.
+func backendFamily(backend string) string {
+	if strings.HasPrefix(backend, "vm-") {
+		return "vm"
+	}
+	return backend
 }
