@@ -17,7 +17,8 @@ and for a node without fields that is a new empty array. The library now gives t
 of another. The memory the parse counts is the same, as `allocRetyped` counts the copy by lengths.
 
 With `ts-shared-empty-fields` off, the library is assembled with the copy of the field list, the reference form.
-The printed parser is the same text either way.
+The setting changes one expression of `retypeNode` in the library and nothing else: a parser that embeds its
+library differs in that expression, and a parser that imports its library is the same text either way.
 
 ## Applicability
 

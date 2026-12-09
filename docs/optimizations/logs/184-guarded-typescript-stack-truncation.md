@@ -21,7 +21,9 @@ change.
 
 With `ts-guarded-lengths` off, the generator assembles the library with the
 body of `truncate` as the bare store `a.length = n;`, the reference form. The
-printed parser is unchanged by the setting.
+setting changes the body of `truncate` in the library and nothing else: a
+parser that embeds its library differs in that body, and a parser that imports
+its library is the same text either way.
 
 ## Applicability
 

@@ -137,8 +137,13 @@ var decodedEndCases = []struct {
 func TestPrivateDecodedEnd(t *testing.T) {
 	for _, c := range decodedEndCases {
 		_, size := utf8.DecodeRuneInString(c.input[c.pos:])
-		if got := decodedEnd(c.input[c.pos:], c.pos, size); got != c.end {
+		got := decodedEnd(c.input[c.pos:], c.pos, size)
+		if got != c.end {
 			t.Errorf("decodedEnd(%q, %d) = %d, want %d", c.input, c.pos, got, c.end)
+		}
+		// A stream decodes its loaded bytes with decodedEndBytes, which must examine the same end.
+		if b := decodedEndBytes([]byte(c.input[c.pos:]), c.pos, size); b != got {
+			t.Errorf("decodedEndBytes(%q, %d) = %d, decodedEnd = %d", c.input, c.pos, b, got)
 		}
 	}
 }
