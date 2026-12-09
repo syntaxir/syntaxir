@@ -1,15 +1,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { PALETTE, colourClass, groupOrder, parseState, serializeState, visible } from "../static/assets/board-view.js";
+import { groupOrder, parseState, serializeState, visible } from "../static/assets/board-view.js";
 
 const dims = [
   { key: "framework", values: ["SyntaxIR", "Go standard library", "pigeon"] },
   { key: "class", values: ["Typed values", "Matching only"] },
 ];
 
-test("the default state has no filter, no grouping and colours by entrant", () => {
+test("the default state has no filter and no grouping", () => {
   const s = parseState("", dims);
-  assert.deepEqual(s, { hidden: {}, group: "", colour: "entrant", input: "" });
+  assert.deepEqual(s, { hidden: {}, group: "", input: "" });
   assert.equal(serializeState(s), "");
 });
 
@@ -18,24 +18,15 @@ test("a state survives the query, without unknown badges or values", () => {
   assert.deepEqual([...s.hidden.framework], ["pigeon"]);
   assert.equal(s.hidden.zzz, undefined);
   assert.equal(s.group, "class");
-  assert.equal(s.colour, "class");
   assert.equal(s.input, "fastest-json-1");
-  assert.equal(serializeState(s, "?x=1&group=framework"), "?x=1&hide-framework=pigeon&group=class&colour=class&input=fastest-json-1");
-  assert.equal(parseState("?group=bogus&colour=bogus", dims).group, "");
-  assert.equal(parseState("?group=bogus&colour=bogus", dims).colour, "entrant");
+  assert.equal(serializeState(s, "?x=1&group=framework"), "?x=1&hide-framework=pigeon&group=class&input=fastest-json-1");
+  assert.equal(parseState("?group=bogus", dims).group, "");
 });
 
 test("filters hide an entrant with any hidden badge", () => {
   const s = parseState("?hide-class=Matching%20only", dims);
   assert.equal(visible({ framework: "SyntaxIR", class: "Typed values" }, s), true);
   assert.equal(visible({ framework: "SyntaxIR", class: "Matching only" }, s), false);
-});
-
-test("colours follow the order of the legend and wrap around the palette", () => {
-  const values = Array.from({ length: PALETTE + 2 }, (_, i) => "v" + i);
-  assert.equal(colourClass(values, "v0"), "c-0");
-  assert.equal(colourClass(values, "v3"), "c-3");
-  assert.equal(colourClass(values, "v" + (PALETTE + 1)), "c-1");
 });
 
 test("grouping orders rows by group and keeps the order within a group; no grouping restores it", () => {

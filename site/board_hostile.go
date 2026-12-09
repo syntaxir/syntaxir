@@ -23,6 +23,9 @@ type hostileView struct {
 	Cancel   *cancelCard
 	Cases    []*caseCharts
 	Losses   *lossesView
+	Matrix   *matrixView // SyntaxIR's default entrant beside the other tools
+	SyntaxIR *matrixView // every SyntaxIR backend and variant
+	Answer   answer
 }
 
 type capsView struct{ Wall, Memory, Input string }
@@ -195,6 +198,18 @@ func (v *boardView) hostile() *hostileView {
 		l.Rows = append(l.Rows, row)
 	}
 	hv.Losses = l
+	var main, own []*entrantView
+	for _, e := range columns {
+		if e.Focus || !e.SyntaxIR {
+			main = append(main, e)
+		}
+		if e.SyntaxIR {
+			own = append(own, e)
+		}
+	}
+	hv.Matrix = v.matrix(h, hv.Families, main)
+	hv.SyntaxIR = v.matrix(h, hv.Families, own)
+	hv.Answer = v.hostileAnswer(h, columns)
 	return hv
 }
 
@@ -540,4 +555,293 @@ func (v *boardView) promise() (*promiseView, error) {
 		pv.Classified = append(pv.Classified, classifiedRow{Case: c.Case, Entrant: v.Entrants.get(c.Entrant).Name, Classification: cs.Classification, Units: growthLabel(*c.UnitsGrowth), Outside: cs.OutsideConditions})
 	}
 	return pv, nil
+}
+
+// The hostile matrix: one row per family, one column per entrant, one glyph per cell for the worst
+// way the family's cases ended for the entrant.
+
+// matrixView is a family × entrant matrix of glyphs.
+type matrixView struct {
+	Columns []*entrantView
+	Rows    []*matrixRow
+}
+
+type matrixRow struct {
+	Family *familyView
+	Cells  []*matrixCell
+}
+
+// matrixCell is an entrant's cases of one family, summed up by its worst state.
+type matrixCell struct {
+	Entrant *entrantView
+	State   string // the worst state: crash, killed, unexpected, faster, stop, complete; none or later
+	Glyph   string
+	Title   string // every state with its count, for the tooltip
+}
+
+// cellStates are the states of a case for an entrant, worst first, with their glyphs and words.
+var cellStates = []struct{ key, glyph, words string }{
+	{"crash", outcomeIcons[board.OutcomeCrash], "crash"},
+	{"killed", outcomeIcons[board.OutcomeRunaway], "killed at a cap"},
+	{"unexpected", outcomeIcons[board.OutcomeUnexpectedEnd], "end unexpectedly"},
+	{"faster", "▲", "grow faster than the input"},
+	{"stop", outcomeIcons[board.OutcomeControlledStop], "stop cleanly by their own limit"},
+	{"complete", "●", "complete in proportion"},
+	{"later", "○", "not yet measured"},
+	{"none", "–", "no equivalent grammar"},
+}
+
+// caseState is the state of one case for one entrant: how its runs ended, and for a run that
+// completed or stopped by its limit, whether its time grows faster than the input.
+func caseState(c board.Cell) string {
+	switch {
+	case c.Marker == board.MarkerNoEquivalent:
+		return "none"
+	case c.Marker != "":
+		return "later"
+	}
+	switch c.Outcome {
+	case board.OutcomeCrash:
+		return "crash"
+	case board.OutcomeRunaway:
+		return "killed"
+	case board.OutcomeUnexpectedEnd:
+		return "unexpected"
+	}
+	if g := c.TimeGrowth.Class; g == "polynomial" || g == "exponential" {
+		return "faster"
+	}
+	if c.Outcome == board.OutcomeControlledStop {
+		return "stop"
+	}
+	return "complete"
+}
+
+func (v *boardView) matrix(h board.Hostile, families []*familyView, columns []*entrantView) *matrixView {
+	cells := map[[2]string]board.Cell{}
+	for _, c := range h.Cells {
+		cells[[2]string{c.Case, c.Entrant}] = c
+	}
+	// A column with no case measured yet says nothing per family: the answer names it instead.
+	var shown []*entrantView
+	for _, e := range columns {
+		for _, c := range h.Cells {
+			if c.Entrant == e.ID && c.Marker != "" && c.Marker != board.MarkerNoEquivalent {
+				continue
+			}
+			if c.Entrant == e.ID {
+				shown = append(shown, e)
+				break
+			}
+		}
+	}
+	columns = shown
+	m := &matrixView{Columns: columns}
+	for _, f := range families {
+		row := &matrixRow{Family: f}
+		for _, e := range columns {
+			count := map[string]int{}
+			for _, c := range f.Cases {
+				count[caseState(cells[[2]string{c.ID, e.ID}])]++
+			}
+			mc := &matrixCell{Entrant: e}
+			var parts []string
+			for _, s := range cellStates {
+				if count[s.key] == 0 {
+					continue
+				}
+				if mc.State == "" {
+					mc.State, mc.Glyph = s.key, s.glyph
+				}
+				parts = append(parts, fmt.Sprintf("%d %s", count[s.key], s.words))
+			}
+			mc.Title = fmt.Sprintf("%s, %s: of %d cases, %s", e.Label(), f.Name, len(f.Cases), strings.Join(parts, ", "))
+			row.Cells = append(row.Cells, mc)
+		}
+		m.Rows = append(m.Rows, row)
+	}
+	return m
+}
+
+// hostileAnswer states the losses first: on how many cases SyntaxIR's default entrant is killed at a
+// cap, against each other tool on the cases it has a grammar for; then how SyntaxIR ends the rest.
+func (v *boardView) hostileAnswer(h board.Hostile, columns []*entrantView) answer {
+	var focus *entrantView
+	for _, e := range columns {
+		if e.Focus {
+			focus = e
+		}
+	}
+	if focus == nil {
+		return nil
+	}
+	cells := map[[2]string]board.Cell{}
+	for _, c := range h.Cells {
+		cells[[2]string{c.Case, c.Entrant}] = c
+	}
+	var a answer
+	// SyntaxIR: killed by cap, then stops and completions.
+	byCap := map[string]int{}
+	var caps []string
+	stops, measured := 0, 0
+	for _, c := range h.Cases {
+		cell := cells[[2]string{c.ID, focus.ID}]
+		switch caseState(cell) {
+		case "none", "later":
+			continue
+		case "killed":
+			cap := "a cap"
+			for _, r := range cell.Runs {
+				if r.Outcome == board.OutcomeRunaway {
+					if s, ok := strings.CutPrefix(r.Message, "killed at "); ok {
+						cap = s
+					}
+				}
+			}
+			if byCap[cap] == 0 {
+				caps = append(caps, cap)
+			}
+			byCap[cap]++
+		case "stop":
+			stops++
+		}
+		measured++
+	}
+	if len(caps) == 0 {
+		a.say("SyntaxIR is killed at no cap on any of its ", false)
+		a.say(fmt.Sprint(measured), true)
+		a.say(" cases", false)
+	} else {
+		a.say("SyntaxIR is killed at ", false)
+		for i, c := range caps {
+			if i > 0 {
+				a.say(" and at ", false)
+			}
+			a.say(c+" on ", false)
+			a.say(fmt.Sprint(byCap[c]), true)
+			if i == 0 {
+				a.say(" of "+fmt.Sprint(measured)+" cases", false)
+			}
+		}
+	}
+	// Every other framework: killed on how many of the cases it has a grammar for.
+	type tally struct{ killed, measured int }
+	var names []string
+	t := map[string]*tally{}
+	for _, e := range columns {
+		if e.SyntaxIR {
+			continue
+		}
+		fw := e.Framework
+		if t[fw] == nil {
+			t[fw] = &tally{}
+			names = append(names, fw)
+		}
+	}
+	// A case counts once per framework: measured if any of its entrants ran it, killed if any was.
+	for _, fw := range names {
+		for _, c := range h.Cases {
+			ran, killed := false, false
+			for _, e := range columns {
+				if e.SyntaxIR || e.Framework != fw {
+					continue
+				}
+				switch caseState(cells[[2]string{c.ID, e.ID}]) {
+				case "none", "later":
+				case "killed":
+					ran, killed = true, true
+				default:
+					ran = true
+				}
+			}
+			if ran {
+				t[fw].measured++
+			}
+			if killed {
+				t[fw].killed++
+			}
+		}
+	}
+	var unmeasured []string
+	first := true
+	for _, fw := range names {
+		n := t[fw]
+		if n.measured == 0 {
+			unmeasured = append(unmeasured, fw)
+			continue
+		}
+		if first {
+			a.say("; ", false)
+			first = false
+		} else {
+			a.say(", ", false)
+		}
+		// A framework named in words ("Go standard library") takes an article; a tool's name does not.
+		if strings.Contains(fw, " ") {
+			a.say("the ", false)
+		}
+		a.say(fw+" on ", false)
+		if n.killed == 0 {
+			a.say("none", false)
+		} else {
+			a.say(fmt.Sprint(n.killed), true)
+		}
+		a.say(" of the "+fmt.Sprint(n.measured)+" it has a grammar for", false)
+	}
+	a.say(".", false)
+	if stops > 0 {
+		a.say(" SyntaxIR stops cleanly by its own limits on ", false)
+		a.say(fmt.Sprint(stops), true)
+		a.say(" cases.", false)
+	}
+	if len(unmeasured) > 0 {
+		verb := " is"
+		if len(unmeasured) > 1 {
+			verb = " are"
+		}
+		a.say(" "+joinWords(unmeasured)+verb+" not measured yet.", false)
+	}
+	return a
+}
+
+// LossesAnswer names the families where some case kills or crashes every SyntaxIR backend and
+// variant, and those where the default build stops cleanly by its own limits.
+func (m *matrixView) LossesAnswer() answer {
+	var lost, stopped []string
+	for _, r := range m.Rows {
+		all, any := true, false
+		for _, c := range r.Cells {
+			any = any || c.State == "killed" || c.State == "crash"
+			if c.Entrant.Focus && c.State == "stop" {
+				stopped = append(stopped, lowerFirst(r.Family.Name))
+			}
+			if c.State != "killed" && c.State != "crash" && c.State != "none" {
+				all = false
+			}
+		}
+		if all && any {
+			lost = append(lost, lowerFirst(r.Family.Name))
+		}
+	}
+	var a answer
+	if len(lost) > 0 {
+		a.say("Every SyntaxIR backend and variant is killed at a cap on some case of ", false)
+		a.say(fmt.Sprint(len(lost)), true)
+		a.say(fmt.Sprintf(" of the %d families: %s.", len(m.Rows), joinWords(lost)), false)
+	}
+	if len(stopped) > 0 {
+		if len(a) > 0 {
+			a.say(" ", false)
+		}
+		a.say("The default build stops cleanly by its own limits on "+joinWords(stopped)+".", false)
+	}
+	return a
+}
+
+// lowerFirst lowers the first letter of a name set inside a sentence.
+func lowerFirst(s string) string {
+	if s == "" {
+		return s
+	}
+	return strings.ToLower(s[:1]) + s[1:]
 }

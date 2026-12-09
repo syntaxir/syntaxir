@@ -27,20 +27,32 @@ var classDescriptions = map[board.OutputClass]string{
 	board.ClassTypedValues: "Values shaped by user code or by the grammar's actions.",
 }
 
-// classOrder is the order of the output-class cards.
-var classOrder = []board.OutputClass{board.ClassMatching, board.ClassSyntaxTree, board.ClassTypedValues}
+// classOrder is the order of the output-class cards: the outputs a parser is used for first, and
+// matching only last.
+var classOrder = []board.OutputClass{board.ClassSyntaxTree, board.ClassTypedValues, board.ClassMatching}
 
 // badgeDim is one badge dimension of the toolbar.
 type badgeDim struct {
 	Key        string // the data attribute's suffix: data-b-<key>
 	Name       string
 	Values     []string
-	ColourOnly bool // a colouring dimension only: no filter or grouping of its own
+	ColourOnly bool // a dimension the legend lists but the toolbar neither filters nor groups by
 }
 
-// palette is the number of colours of the entrant palette (assets/board.css, .c-0 to .c-7); more
-// values than that reuse colours, and the legend names every one.
-const palette = 24 // one colour per entrant of the pinned board, and the toolbar's colour classes
+// Tones: colour says whether a mark is SyntaxIR's, never which tool it is. SyntaxIR's default entrant
+// is the one saturated colour of the board (the site's accent), its other backends and variants a
+// lighter shade of it, and every other tool faint ink; a chart sets its winner in full ink
+// (toneWinner). Direct labels name the entrants.
+const (
+	toneFocus    = "t-sx"     // SyntaxIR's default entrant: defaultBackend in Go, a headline entrant
+	toneSyntaxIR = "t-sx-alt" // SyntaxIR's other backends and variants
+	toneWinner   = "t-win"    // the fastest of a chart when it is not SyntaxIR's
+	toneOther    = "t-other"  // every other tool
+)
+
+// defaultBackend is the backend of SyntaxIR's default entrant: the Go parser that `sxir gen`
+// generates, which a user gets without choosing.
+const defaultBackend = "generated"
 
 // entrantView is an entrant as the pages show it.
 type entrantView struct {
@@ -58,7 +70,9 @@ type entrantView struct {
 	Config    string
 	Reproduce string
 	Badges    []badgeValue
-	Colour    string // the entrant's colour class: "c-0", one per entrant
+	Colour    string // the entrant's tone class: toneFocus, toneSyntaxIR or toneOther
+	SyntaxIR  bool   // an entrant of SyntaxIR: one of its backends
+	Focus     bool   // SyntaxIR's default entrant of its output class: defaultBackend in Go, headline
 	Shape     string // the language's mark, runtimeShape
 }
 
@@ -99,14 +113,6 @@ func newEntrantSet(b *board.Board) *entrantSet {
 		{Key: "limits", Name: "Compute limits"},
 		{Key: "position", Name: "Position unit"},
 	}
-	familyOrder := map[string]int{}
-	familyCount := map[string]int{}
-	for _, e := range b.Entrants {
-		f := frameworks[e.Framework]
-		if _, ok := familyOrder[f.Name]; !ok {
-			familyOrder[f.Name] = len(familyOrder)
-		}
-	}
 	for _, e := range b.Entrants {
 		f := frameworks[e.Framework]
 		v := &entrantView{
@@ -143,7 +149,16 @@ func newEntrantSet(b *board.Board) *entrantSet {
 			{"backend", backend}, {"profile", profile}, {"limits", limits}, {"position", position},
 			{"entrant", v.Name},
 		}
-		v.Colour = fmt.Sprintf("c-%d", colourIndex(v.Framework, familyOrder, familyCount))
+		v.SyntaxIR = v.backend != ""
+		v.Focus = v.SyntaxIR && v.backend == defaultBackend && e.Language == "go" && e.Headline
+		switch {
+		case v.Focus:
+			v.Colour = toneFocus
+		case v.SyntaxIR:
+			v.Colour = toneSyntaxIR
+		default:
+			v.Colour = toneOther
+		}
 		s.List = append(s.List, v)
 		s.ByID[e.ID] = v
 	}
@@ -203,8 +218,8 @@ var outcomeIcons = map[board.Outcome]string{
 	board.OutcomeCompletes:      "✓",
 	board.OutcomeUnexpectedEnd:  "◆",
 	board.OutcomeControlledStop: "■",
-	board.OutcomeRunaway:        "▲",
-	board.OutcomeCrash:          "✕",
+	board.OutcomeRunaway:        "✕",
+	board.OutcomeCrash:          "✱",
 }
 
 // outcomeOrder is the order of the outcome segments.
@@ -281,16 +296,6 @@ func endLabel(o board.Outcome, message string) string {
 		return outcomeLabels[o]
 	}
 	return outcomeLabels[o] + ": " + message
-}
-
-// colourIndex gives an entrant one of the 24 colour classes: its tool family sets the hue (eight
-// hues, 45 degrees apart), and the entrants of one family take its lightness steps in turn, so each
-// family keeps its hue on the board and its variants differ in lightness. The steps repeat past
-// three variants of a family; the direct labels then name the entrant.
-func colourIndex(family string, order, count map[string]int) int {
-	n := count[family]
-	count[family] = n + 1
-	return (order[family]%8)*3 + n%3
 }
 
 // markDefaults marks the entrants a comparison chart draws: of the headline entrants that parse

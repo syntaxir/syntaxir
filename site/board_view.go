@@ -5,6 +5,7 @@ package main
 // rank, tie, verdict, growth class, outcome and marker is taken from the board as it stands.
 
 import (
+	"cmp"
 	"fmt"
 	"html/template"
 	"math"
@@ -37,18 +38,19 @@ type boardView struct {
 	Entrants *entrantSet
 	Root     string // relative URL of the site root from the page
 
-	Run      *runView
-	Contests []*contestGroup
-	Headline *contestGroup // the group the page opens with: headlineOf
-	Picker   *picker
-	Coverage *coverageView
-	Scaling  []*scalingCard
-	Hostile  *hostileView
-	Promise  *promiseView
-	Latency  []*latencyCard
-	Sizes    []*sizeCard
-	Method   *methodView
-	Grammars map[string]board.Grammar
+	Run       *runView
+	Contests  []*contestGroup
+	Headline  *contestGroup // the group the page opens with: headlineOf
+	Hero      answer        // the page's opening answer
+	Picker    *picker
+	Coverage  *coverageView
+	Scaling   []*scalingCard
+	Hostile   *hostileView
+	Promise   *promiseView
+	Latency   []*latencyCard
+	SizeTable *sizeTable
+	Method    *methodView
+	Grammars  map[string]board.Grammar
 }
 
 // newBoardView builds the view of a verified board version.
@@ -62,6 +64,7 @@ func newBoardView(v *boardVersion) (*boardView, error) {
 	view.Contests = view.contests()
 	view.Headline = headlineOf(view.Contests, b.Grammars)
 	view.Picker = newPicker(view.Contests)
+	view.Hero = view.hero()
 	view.Coverage = view.coverage()
 	view.Scaling = view.scaling()
 	view.Hostile = view.hostile()
@@ -71,7 +74,7 @@ func newBoardView(v *boardVersion) (*boardView, error) {
 	}
 	view.Promise = p
 	view.Latency = view.latency()
-	view.Sizes = view.sizes()
+	view.SizeTable = view.sizeTable()
 	if view.Method, err = newMethodView(b); err != nil {
 		return nil, err
 	}
@@ -96,6 +99,7 @@ type runView struct {
 	Machine                                     board.Machine
 	Memory                                      string
 	Toolchains                                  board.Toolchain
+	Go                                          string // the Go version without its "go" prefix: "1.27.4"
 	Env                                         []string
 	Parts                                       []partView
 	Rerun                                       string
@@ -114,7 +118,7 @@ func newRunView(v *boardVersion) *runView {
 		SyntaxIR: r.SyntaxIR.Commit, SyntaxIRShort: r.SyntaxIR.Commit[:12], SyntaxIRURL: r.SyntaxIR.Repository + "/commit/" + r.SyntaxIR.Commit,
 		Harness: r.Harness.Commit, HarnessShort: r.Harness.Commit[:12], HarnessURL: r.Harness.Repository + "/commit/" + r.Harness.Commit,
 		Window: r.WindowStart + " – " + r.WindowEnd, Machine: r.Machine, Toolchains: r.Toolchains, Env: r.Env,
-		Rerun: r.Rerun, ResultsURL: v.ResultsURL(),
+		Rerun: r.Rerun, ResultsURL: v.ResultsURL(), Go: strings.TrimPrefix(r.Toolchains.Go, "go"),
 		Memory: groupThousands(strconv.FormatInt(r.Machine.MemoryBytes>>30, 10)) + " GiB",
 	}
 	for _, p := range r.Parts {
@@ -141,7 +145,9 @@ type contestGroup struct {
 	SizeKey         string // the input's bytes, for the picker
 	Input           string
 	Answer          string // the group's answer in words, from its ranked rows
+	Lead            answer // the answer, its figures marked for the display face
 	Axis            axis
+	SyntaxIRAxis    axis // the axis of the SyntaxIR-only view: every SyntaxIR row of the group
 	Cards           []*contestCard
 	Scatter         *scatterChart
 	ScatterVariants *scatterChart // the SyntaxIR variations, by variation
@@ -155,6 +161,20 @@ type contestCard struct {
 	Rows        []*contestRow
 	Top         *contestRow // the fastest ranked entrant of the class
 	TopSyntaxIR *contestRow // the fastest ranked SyntaxIR entrant of the class
+
+	// The rows as the card draws them: Main is the chart, SyntaxIR's default entrant, the winner and
+	// the other tools' ranked rows; Backends are SyntaxIR's other backends and variants, drawn in the
+	// SyntaxIR-only view; Others are the other tools' rows without a rank. Rows keeps the data's order.
+	Main, Backends, Others []*contestRow
+	// SyntaxIRView is SyntaxIR's default entrant and then its other backends and variants, each placed
+	// on the group's SyntaxIR-only axis.
+	SyntaxIRView []*contestRow
+}
+
+// answerPart is a piece of an answer sentence: words, or a figure set in the display face.
+type answerPart struct {
+	Text   string
+	Figure bool
 }
 
 // RankedRows are the rows that carry a rank: the only bars of the card.
@@ -181,25 +201,30 @@ func (c *contestCard) UnrankedRows() []*contestRow {
 
 // contestRow is one entrant's bar and table row.
 type contestRow struct {
-	Entrant  *entrantView
-	Status   string // "#1", "#2 (tie)", or why it has no rank
-	Failure  string // why a measurement failed, beside its marker
-	Ranked   bool
-	Variant  bool // a labelled variant or reference row: drawn unranked beside the ranked rows
-	Versus   string
-	Through  cellValue
-	Time     cellValue
-	Alloc    cellValue
-	Allocs   cellValue
-	AA       string
-	HasBar   bool
-	Fastest  bool   // the first ranked row of its card: the only row with the "fastest" tag
-	Width    string // the bar's end, a percentage of the axis
-	Off      bool   // beyond the axis: drawn to the end, with the value in its tooltip
-	Tip      string // the value with its interval, for the tooltip
-	Checks   []*checkView // the conformance checks of the entrant on the grammar
+	Entrant *entrantView
+	Status  string // "#1", "#2 (tie)", or why it has no rank
+	Failure string // why a measurement failed, beside its marker
+	Ranked  bool
+	Variant bool // a labelled variant or reference row: drawn unranked beside the ranked rows
+	Versus  string
+	Through cellValue
+	Time    cellValue
+	Alloc   cellValue
+	Allocs  cellValue
+	AA      string
+	HasBar  bool
+	Fastest bool         // the first ranked row of its card
+	Winner  bool         // ranked first, alone or tied: the chart's winner
+	Tone    string       // the row's tone class: the entrant's, or toneWinner for a winner of another tool
+	Lead    bool         // set in bold: SyntaxIR's default entrant or a winner
+	Width   string       // the bar's end, a percentage of the axis
+	Off     bool         // beyond the axis: drawn to the end, with the value in its tooltip
+	Tip     string       // the value with its interval, for the tooltip
+	Num     string       // the throughput without its unit, which the axis states once
+	Checks  []*checkView // the conformance checks of the entrant on the grammar
 
-	bps board.Value // the throughput that places the bar
+	bps   board.Value // the throughput that places the bar
+	alloc board.Value // the allocated bytes that place the row on the scatter
 }
 
 func (v *boardView) contests() []*contestGroup {
@@ -249,9 +274,34 @@ func (v *boardView) contests() []*contestGroup {
 				r.place(g.Axis)
 			}
 		}
-		key := g.GrammarKey + "-" + g.SizeKey
-		g.Scatter = v.scatter(key, false)
-		g.ScatterVariants = v.scatter(key, true)
+		smax := 0.0
+		for _, card := range g.Cards {
+			card.split()
+			for _, r := range append(card.Main, card.Backends...) {
+				if r.Entrant.SyntaxIR && r.bps.Value != nil {
+					smax = math.Max(smax, *r.bps.Value)
+				}
+			}
+		}
+		g.SyntaxIRAxis = linearAxis(smax, unitMBps)
+		for _, card := range g.Cards {
+			if f := card.Focus(); f != nil {
+				card.SyntaxIRView = append(card.SyntaxIRView, f)
+			}
+			card.SyntaxIRView = append(card.SyntaxIRView, card.Backends...)
+			for i, r := range card.SyntaxIRView {
+				cp := *r
+				cp.place(g.SyntaxIRAxis)
+				card.SyntaxIRView[i] = &cp
+			}
+		}
+		var main, sx []*contestRow
+		for _, card := range g.Cards {
+			main = append(main, card.Main...)
+			sx = append(sx, card.SyntaxIRView...)
+		}
+		g.Scatter = scatter(main, false)
+		g.ScatterVariants = scatter(sx, true)
 	}
 	for _, g := range groups {
 		slices.SortStableFunc(g.Cards, func(a, b *contestCard) int {
@@ -262,17 +312,65 @@ func (v *boardView) contests() []*contestGroup {
 	return groups
 }
 
-// picker is the leaderboard's two rows of choices: one chip per grammar and one per input size. Each
-// chip names the group it opens first; board.js picks the group that has both the grammar and the size.
+// split sorts a card's rows into its chart, its SyntaxIR-only view and its unranked rows, and gives
+// each its tone. A winner is any row ranked first, so tied winners are all set in bold.
+func (c *contestCard) split() {
+	for _, r := range c.Rows {
+		r.Winner = r.Ranked && strings.HasPrefix(r.Status, "#1")
+		r.Tone = r.Entrant.Colour
+		r.Lead = r.Entrant.Focus || r.Winner
+		switch {
+		case r.Entrant.Focus:
+			c.Main = append(c.Main, r)
+		case r.Winner:
+			if !r.Entrant.SyntaxIR {
+				r.Tone = toneWinner
+			}
+			c.Main = append(c.Main, r)
+		case r.Entrant.SyntaxIR:
+			c.Backends = append(c.Backends, r)
+		case r.Ranked:
+			c.Main = append(c.Main, r)
+		default:
+			c.Others = append(c.Others, r)
+		}
+	}
+}
+
+// Focus is SyntaxIR's default entrant's row of the card, or nil.
+func (c *contestCard) Focus() *contestRow {
+	for _, r := range c.Main {
+		if r.Entrant.Focus {
+			return r
+		}
+	}
+	return nil
+}
+
+// OnlySyntaxIR reports whether no other tool has a ranked row in the card: its chart is then
+// SyntaxIR's default entrant alone, and the SyntaxIR-only view opens with it.
+func (c *contestCard) OnlySyntaxIR() bool {
+	for _, r := range c.Rows {
+		if r.Ranked && !r.Entrant.SyntaxIR {
+			return false
+		}
+	}
+	return true
+}
+
+// picker is the leaderboard's two rows of choices: one chip per grammar, and one per input of each
+// grammar. A grammar's chip names the group it opens first, an input's chip its own group; board.js
+// shows the input chips of the chosen grammar.
 type picker struct {
 	Grammars []pickChip
 	Sizes    []pickChip
 }
 
 type pickChip struct {
-	Label string
-	Key   string
-	Group string
+	Label   string
+	Key     string
+	Grammar string // of an input's chip: its grammar's key
+	Group   string
 }
 
 // chipGrammars names each grammar's chip without the parenthesised detail after its name, which the
@@ -302,18 +400,249 @@ func chipGrammars(groups []*contestGroup) map[string]string {
 func newPicker(groups []*contestGroup) *picker {
 	p := &picker{}
 	chip := chipGrammars(groups)
-	seenG, seenS := map[string]bool{}, map[string]bool{}
+	seen := map[string]bool{}
 	for _, g := range groups {
-		if !seenG[g.GrammarKey] {
-			seenG[g.GrammarKey] = true
+		if !seen[g.GrammarKey] {
+			seen[g.GrammarKey] = true
 			p.Grammars = append(p.Grammars, pickChip{Label: chip[g.GrammarKey], Key: g.GrammarKey, Group: g.ID})
 		}
-		if !seenS[g.SizeKey] {
-			seenS[g.SizeKey] = true
-			p.Sizes = append(p.Sizes, pickChip{Label: g.Size, Key: g.SizeKey, Group: g.ID})
-		}
+		p.Sizes = append(p.Sizes, pickChip{Label: g.sizeLabel(), Key: g.SizeKey, Grammar: g.GrammarKey, Group: g.ID})
 	}
 	return p
+}
+
+// classVerbs say what SyntaxIR does in an output class.
+var classVerbs = map[string]string{
+	"Matching only": "matches the input",
+	"Syntax tree":   "builds a syntax tree",
+	"Typed values":  "builds typed values",
+}
+
+// classNouns name an output class's result inside a sentence.
+var classNouns = map[string]string{
+	"Matching only": "matching",
+	"Syntax tree":   "syntax-tree",
+	"Typed values":  "typed-values",
+}
+
+// summarise picks each card's fastest ranked entrant and fastest ranked SyntaxIR entrant, and states
+// the group's answer: per class, what SyntaxIR's default entrant reaches and who is fastest. Only
+// ranked rows make a claim: a noisy or unranked row of SyntaxIR is said to make none.
+func (g *contestGroup) summarise() {
+	for _, c := range g.Cards {
+		for _, r := range c.RankedRows() {
+			if r.bps.Value == nil {
+				continue
+			}
+			if c.Top == nil || *r.bps.Value > *c.Top.bps.Value {
+				c.Top = r
+			}
+			if r.Entrant.SyntaxIR && (c.TopSyntaxIR == nil || *r.bps.Value > *c.TopSyntaxIR.bps.Value) {
+				c.TopSyntaxIR = r
+			}
+		}
+	}
+	var a answer
+	a.say("On "+g.Context()+": ", false)
+	said := false
+	for _, c := range g.Cards {
+		if len(c.Rows) == 0 {
+			continue
+		}
+		if said {
+			a.say(" ", false)
+		}
+		c.sentence(&a)
+		said = true
+	}
+	if !said {
+		a = answer{{Text: "No SyntaxIR entrant has a ranked row for " + g.Title + "."}}
+	}
+	g.Lead = a
+	g.Answer = a.String()
+}
+
+// answer is a sentence being written: words, and figures set apart.
+type answer []answerPart
+
+func (a *answer) say(text string, figure bool) {
+	if n := len(*a); n > 0 && !figure && !(*a)[n-1].Figure {
+		(*a)[n-1].Text += text
+		return
+	}
+	*a = append(*a, answerPart{text, figure})
+}
+
+// String is the sentence in plain words.
+func (a answer) String() string {
+	var b strings.Builder
+	for _, p := range a {
+		b.WriteString(p.Text)
+	}
+	return b.String()
+}
+
+// winners are the card's rows ranked first, more than one when they are tied.
+func (c *contestCard) winners() []*contestRow {
+	var out []*contestRow
+	for _, r := range c.Rows {
+		if r.Winner {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+// sentence states what SyntaxIR's default entrant reaches in the card's class and who is fastest.
+// Only ranked rows make a claim: a noisy or unranked row of SyntaxIR is said to make none.
+func (c *contestCard) sentence(a *answer) {
+	focus := c.Focus()
+	winners := c.winners()
+	switch {
+	case focus != nil && focus.Ranked && focus.HasBar:
+		a.say("SyntaxIR "+classVerbs[c.Class]+" at ", false)
+		a.say(focus.Through.Text, true)
+		switch {
+		case focus.Winner && len(winners) > 1:
+			var others []string
+			for _, w := range winners {
+				if w != focus {
+					others = append(others, w.Entrant.Label())
+				}
+			}
+			a.say(", tied for fastest with "+strings.Join(others, " and ")+".", false)
+		case focus.Winner && c.OnlySyntaxIR():
+			a.say(", the fastest of its "+classNouns[c.Class]+" backends; no other tool is ranked here.", false)
+		case focus.Winner:
+			a.say(", the fastest of "+strconv.Itoa(c.tools())+" tools.", false)
+		case len(winners) > 0:
+			a.say("; "+winners[0].Entrant.Label()+" is fastest at ", false)
+			a.say(winners[0].Through.Text, true)
+			a.say(".", false)
+		default:
+			a.say(".", false)
+		}
+	case focus != nil:
+		a.say("SyntaxIR's "+classNouns[c.Class]+" time here is "+focus.Status+", so it makes no claim.", false)
+		if len(winners) > 0 {
+			a.say(" "+winners[0].Entrant.Label()+" is fastest at ", false)
+			a.say(winners[0].Through.Text, true)
+			a.say(".", false)
+		}
+	case len(winners) > 0:
+		a.say(winners[0].Entrant.Label()+" is fastest "+classPhrases[c.Class]+" at ", false)
+		a.say(winners[0].Through.Text, true)
+		a.say(".", false)
+	}
+}
+
+// hero is the page's opening answer: the headline group's first class, and then, over every grammar
+// and input of that class where another tool is ranked beside SyntaxIR's default entrant, on how many
+// SyntaxIR is fastest, with the grammars compared named.
+func (v *boardView) hero() answer {
+	g := v.Headline
+	if g == nil || len(g.Cards) == 0 {
+		return nil
+	}
+	first := g.Cards[0]
+	// The inputs where SyntaxIR's default entrant and another tool both have a ranked row in the
+	// headline's class: the inputs the claim is made on.
+	type entry struct {
+		group *contestGroup
+		card  *contestCard
+		focus *contestRow
+	}
+	var compared []entry
+	others := false
+	for _, o := range v.Contests {
+		for _, c := range o.Cards {
+			focus := c.Focus()
+			if c.Class != first.Class || c.OnlySyntaxIR() || focus == nil || !focus.Ranked || focus.bps.Value == nil {
+				continue
+			}
+			compared = append(compared, entry{o, c, focus})
+			others = others || o != g
+		}
+	}
+	var a answer
+	// Only the headline input is compared: its own answer is the page's answer.
+	if !others {
+		a.say("On "+g.Context()+": ", false)
+		first.sentence(&a)
+		return a
+	}
+	doing := classDoing[first.Class]
+	var won, lost []entry
+	for _, e := range compared {
+		if e.focus.Winner {
+			won = append(won, e)
+		} else {
+			lost = append(lost, e)
+		}
+	}
+	names := func(es []entry) string {
+		var s []string
+		for _, e := range es {
+			s = append(s, e.group.Context())
+		}
+		return joinWords(s)
+	}
+	switch {
+	case len(lost) == 0:
+		a.say("SyntaxIR is the fastest at "+doing+" on every input where another tool is ranked: "+names(won)+".", false)
+		return a
+	case len(won) == 0:
+		a.say("SyntaxIR is not yet the fastest at "+doing+" on any input where another tool is ranked.", false)
+	default:
+		a.say("SyntaxIR is the fastest at "+doing+" on "+names(won)+", where another tool is ranked; it is behind on "+names(lost)+".", false)
+		return a
+	}
+	// No win: the closest loss, where SyntaxIR reaches the largest share of the winner's speed.
+	// Its figures are left to the Fastest section when that section opens on it.
+	share := func(e entry) float64 {
+		w := e.card.winners()
+		if len(w) == 0 || w[0].bps.Value == nil || *w[0].bps.Value == 0 {
+			return 0
+		}
+		return *e.focus.bps.Value / *w[0].bps.Value
+	}
+	closest := lost[0]
+	for _, e := range lost[1:] {
+		if share(e) > share(closest) {
+			closest = e
+		}
+	}
+	w := closest.card.winners()
+	if len(w) == 0 {
+		return a
+	}
+	a.say(" It comes closest on "+closest.group.Context()+", where "+w[0].Entrant.Label()+" is faster", false)
+	if closest.group != g {
+		a.say(", at ", false)
+		a.say(w[0].Through.Text, true)
+		a.say(" against ", false)
+		a.say(closest.focus.Through.Text, true)
+	}
+	a.say(".", false)
+	return a
+}
+
+// classDoing name the work of an output class after "the fastest at".
+var classDoing = map[string]string{
+	"Matching only": "matching",
+	"Syntax tree":   "building a syntax tree",
+	"Typed values":  "building typed values",
+}
+
+// joinWords joins names as a sentence lists them: "A", "A and B", "A, B and C".
+func joinWords(s []string) string {
+	switch len(s) {
+	case 0:
+		return ""
+	case 1:
+		return s[0]
+	}
+	return strings.Join(s[:len(s)-1], ", ") + " and " + s[len(s)-1]
 }
 
 // classPhrases name an output class inside a sentence.
@@ -323,37 +652,34 @@ var classPhrases = map[string]string{
 	"Typed values":  "to typed values",
 }
 
-// summarise picks each card's fastest ranked entrant and fastest ranked SyntaxIR entrant, and states
-// the group's answer from them. Only ranked rows count: a noisy or unranked row makes no claim.
-func (g *contestGroup) summarise() {
-	var phrases []string
-	first := 0
-	for _, c := range g.Cards {
-		for _, r := range c.RankedRows() {
-			if r.bps.Value == nil {
-				continue
-			}
-			if c.Top == nil || *r.bps.Value > *c.Top.bps.Value {
-				c.Top = r
-			}
-			if r.Entrant.Framework == "SyntaxIR" && (c.TopSyntaxIR == nil || *r.bps.Value > *c.TopSyntaxIR.bps.Value) {
-				c.TopSyntaxIR = r
-			}
-		}
-		if c.TopSyntaxIR == nil {
-			continue
-		}
-		phrases = append(phrases, c.TopSyntaxIR.Through.Text+" "+classPhrases[c.Class])
-		if strings.HasPrefix(c.TopSyntaxIR.Status, "#1") {
-			first++
+// Context names the grammar and input of the group in a few words: the input's name when it names
+// the grammar ("JSON document, 256 KB"), else the grammar and the input.
+func (g *contestGroup) Context() string {
+	short, _, _ := strings.Cut(g.Grammar, " (")
+	if strings.Contains(strings.ToLower(g.Input), strings.ToLower(short)) {
+		return g.Input
+	}
+	return g.Grammar + ", " + g.Input
+}
+
+// sizeLabel names the input in the size picker without what the grammar picker already says: the
+// input's name after its first part ("256 KB" of "JSON document, 256 KB"), or the whole name.
+func (g *contestGroup) sizeLabel() string {
+	if _, rest, ok := strings.Cut(g.Input, ", "); ok {
+		return rest
+	}
+	return g.Input
+}
+
+// tools counts the frameworks with a ranked row in the card.
+func (c *contestCard) tools() int {
+	seen := map[string]bool{}
+	for _, r := range c.Rows {
+		if r.Ranked {
+			seen[r.Entrant.Framework] = true
 		}
 	}
-	if len(phrases) == 0 {
-		g.Answer = "No SyntaxIR entrant has a ranked row for " + g.Title + "."
-		return
-	}
-	g.Answer = fmt.Sprintf("On %s, the fastest SyntaxIR entrant parses at %s. SyntaxIR ranks first in %d of %d output classes.",
-		g.Title, strings.Join(phrases, ", "), first, len(g.Cards))
+	return len(seen)
 }
 
 func classOrderLabels() []string {
@@ -376,6 +702,7 @@ func (v *boardView) contestRow(r board.Row) *contestRow {
 		Allocs:  valueText(r.Allocs, unitCount),
 		AA:      "–",
 		bps:     r.BytesPerSecond,
+		alloc:   r.AllocBytes,
 	}
 	row.Time = valueText(r.TimeNs, durationUnitOf(r.TimeNs))
 	if r.TimeNs.AA != nil {
@@ -423,9 +750,16 @@ func (r *contestRow) place(a axis) {
 	} else {
 		r.Width = a.pct(*x.Value)
 	}
-	r.Tip = r.Through.Text
+	r.Tip = r.Entrant.Name + ", " + r.Entrant.Runtime + ": " + r.Through.Text
+	r.Num = strings.TrimSuffix(r.Through.Text, " "+unitMBps.Name)
 	if r.Through.Interval != "" {
 		r.Tip += ", 95% interval of the median " + r.Through.Interval
+	}
+	if r.Through.Noisy {
+		r.Tip += "; noisy: beyond the A/A limit, so it makes no claim"
+	}
+	if !r.Ranked {
+		r.Tip += "; " + r.Status
 	}
 }
 
@@ -453,6 +787,10 @@ type scatterChart struct {
 
 type scatterPoint struct {
 	Entrant *entrantView
+	Tone    string // the row's tone class
+	Lead    bool   // set in bold: SyntaxIR's default entrant or a winner
+	DY      string // the label's offset from the mark, moved down where labels would overlap
+	alloc   string // the allocated bytes, for the answer
 	Class   string // the output class, named in the mark's tooltip
 	Shape   string // the language's mark: runtimeShape
 	Label   string // the entrant's name, labelled beside the mark
@@ -522,6 +860,31 @@ func shortName(e *entrantView) string {
 // ShortName is shortName for the templates.
 func (e *entrantView) ShortName() string { return shortName(e) }
 
+// Label names an entrant on a chart's row and in an answer: SyntaxIR's entrants by their variation
+// ("SyntaxIR VM, iterative"), with the runtime when it is not Go; another tool's by the call a Go
+// programmer writes ("json.Unmarshal"), or its own name. Name is the full name, for the tooltip.
+func (e *entrantView) Label() string {
+	if e.SyntaxIR {
+		s := "SyntaxIR " + e.Variation
+		if lang, _, _ := strings.Cut(e.Runtime, " "); lang != "Go" {
+			s += " (" + lang + ")"
+		}
+		return s
+	}
+	if e.Variation == "" {
+		return e.Framework
+	}
+	pkg, rest, found := strings.Cut(e.Variation, ", ")
+	if !found || rest == "" || rest[0] < 'A' || rest[0] > 'Z' {
+		if found {
+			return pkg
+		}
+		return e.Variation
+	}
+	op, _, _ := strings.Cut(rest, " ")
+	return pkg[strings.LastIndex(pkg, "/")+1:] + "." + op
+}
+
 // placeDirect stacks each entrant's name in a label column, in the order of the lines' ends, at
 // least labelGap pixels apart. The column is outside the plot, so a label never sits on a line.
 func placeDirect(ch *seriesChart) {
@@ -571,36 +934,29 @@ func placeDirect(ch *seriesChart) {
 	for i, e := range ends {
 		e.line.Direct = &directLabel{
 			X: e.x, Y: strconv.FormatFloat(e.y, 'f', 1, 64), LabelY: strconv.FormatFloat(ys[i], 'f', 1, 64),
-			Long: clip(e.line.Entrant.Name, 34), Short: clip(shortName(e.line.Entrant), 15), Full: e.line.Entrant.Name, ID: e.line.Entrant.ID, Colour: e.line.Entrant.Colour,
+			Long: clip(e.line.Entrant.Label(), 34), Short: clip(e.line.Entrant.Label(), 18), Full: e.line.Entrant.Name, ID: e.line.Entrant.ID, Colour: e.line.Entrant.Colour,
 		}
 	}
 	ch.Direct = true
 }
 
-// scatter draws the rows of one grammar and size. The default chart draws each backend's default
-// entrant; the variation chart draws the other SyntaxIR entrants. Both share one set of axes.
-func (v *boardView) scatter(key string, variants bool) *scatterChart {
+// scatter draws throughput against allocated bytes for the rows of a view of one grammar and input:
+// the chart's rows, or the SyntaxIR-only view's. Its axes fit the rows it draws. A row without both
+// values is named under it. Labels that would overlap a label above them move down.
+func scatter(rows []*contestRow, variants bool) *scatterChart {
 	var xs, ys span
-	type mark struct {
-		row   board.Row
-		class board.OutputClass
-	}
-	var marks []mark
+	var drawn []*contestRow
 	var omitted []string
-	for _, c := range v.Version.Board.Leaderboard {
-		if fmt.Sprintf("%s-%d", c.Grammar, c.InputBytes) != key {
+	for _, r := range rows {
+		if r.alloc.Value == nil || r.bps.Value == nil || *r.alloc.Value <= 0 {
+			if r.bps.Value != nil {
+				omitted = append(omitted, r.Entrant.Label())
+			}
 			continue
 		}
-		for _, r := range c.Rows {
-			if r.AllocBytes.Value == nil || r.BytesPerSecond.Value == nil || *r.AllocBytes.Value <= 0 {
-				e := v.Entrants.get(r.Entrant)
-				omitted = append(omitted, e.Name+", "+e.Runtime)
-				continue
-			}
-			xs.add(*r.AllocBytes.Value)
-			ys.add(*r.BytesPerSecond.Value)
-			marks = append(marks, mark{r, c.OutputClass})
-		}
+		xs.add(*r.alloc.Value)
+		ys.add(*r.bps.Value)
+		drawn = append(drawn, r)
 	}
 	xmax := 1.0
 	if xs.ok {
@@ -608,20 +964,70 @@ func (v *boardView) scatter(key string, variants bool) *scatterChart {
 	}
 	p := plot{X: xs.logAxisOf(bytesUnit(xmax)), Y: ys.logAxisOf(unitMBps), Top: plotTop, Height: plotHeight}
 	s := &scatterChart{Plot: p, Omitted: omitted, Variants: variants}
-	for _, m := range marks {
-		e := v.Entrants.get(m.row.Entrant)
-		if (variants && (e.backend == "" || e.Default)) || (!variants && !e.Default) {
-			continue
+	classes := map[string]bool{}
+	for _, r := range drawn {
+		classes[r.Entrant.Class] = true
+	}
+	for _, r := range drawn {
+		e := r.Entrant
+		title := fmt.Sprintf("%s, %s (%s): %s, %s allocated", e.Name, e.Runtime, e.Class, unitMBps.format(*r.bps.Value), fmtBytes(*r.alloc.Value))
+		sp := scatterPoint{Entrant: e, Tone: r.Tone, Lead: r.Lead, alloc: fmtBytes(*r.alloc.Value), Class: e.Class, Shape: runtimeShape(e.Runtime), Label: clip(e.Label(), 30), Anchor: "start", DX: "10", point: p.at(*r.alloc.Value, *r.bps.Value, title)}
+		if len(classes) > 1 {
+			// Two classes share the chart: each name says its class.
+			sp.Label = clip(e.Label(), 24) + " (" + strings.ToLower(e.Class) + ")"
 		}
-		cls := classLabels[m.class]
-		title := fmt.Sprintf("%s (%s): %s, %s allocated", e.Name, cls, unitMBps.format(*m.row.BytesPerSecond.Value), fmtBytes(*m.row.AllocBytes.Value))
-		sp := scatterPoint{Entrant: e, Class: cls, Shape: runtimeShape(e.Runtime), Label: clip(e.Name, 26), Anchor: "start", DX: "8", point: p.at(*m.row.AllocBytes.Value, *m.row.BytesPerSecond.Value, title)}
 		if x, err := strconv.ParseFloat(strings.TrimSuffix(sp.X, "%"), 64); err == nil && x > 60 {
-			sp.Anchor, sp.DX = "end", "-8"
+			sp.Anchor, sp.DX = "end", "-10"
 		}
 		s.Points = append(s.Points, sp)
 	}
+	// Labels on one side of the chart that sit within a line of each other are spread downwards.
+	const lineGap = 15.0
+	order := make([]int, len(s.Points))
+	for i := range order {
+		order[i] = i
+	}
+	yOf := func(i int) float64 { y, _ := strconv.ParseFloat(s.Points[i].Y, 64); return y }
+	slices.SortStableFunc(order, func(a, b int) int { return cmp.Compare(yOf(a), yOf(b)) })
+	last := map[string]float64{}
+	for _, i := range order {
+		y := yOf(i)
+		side := s.Points[i].Anchor
+		ly := y
+		if prev, ok := last[side]; ok && ly < prev+lineGap {
+			ly = prev + lineGap
+		}
+		last[side] = ly
+		s.Points[i].DY = strconv.FormatFloat(ly-y+4, 'f', 1, 64)
+	}
 	return s
+}
+
+// Answer states the allocations of the scatter's SyntaxIR default entrant and its winner, or nil.
+func (s *scatterChart) Answer() answer {
+	var focus, win *scatterPoint
+	for i := range s.Points {
+		pt := &s.Points[i]
+		if pt.Entrant.Focus && focus == nil {
+			focus = pt
+		}
+		if pt.Tone == toneWinner && win == nil {
+			win = pt
+		}
+	}
+	if focus == nil {
+		return nil
+	}
+	var a answer
+	a.say(focus.Entrant.Label()+" allocates ", false)
+	a.say(focus.alloc, true)
+	a.say(" per parse", false)
+	if win != nil {
+		a.say("; "+win.Entrant.Label()+" allocates ", false)
+		a.say(win.alloc, true)
+	}
+	a.say(". Up is faster, left allocates less; both axes are logarithmic.", false)
+	return a
 }
 
 // Coverage.
@@ -686,6 +1092,7 @@ func (v *boardView) coverage() *coverageView {
 
 type scalingCard struct {
 	ID         string
+	Key        string // the grammar's id, which the page's grammar picker selects
 	Grammar    string
 	InputShape string
 	Short      string // the input in a few words, for the card; InputShape in full
@@ -693,7 +1100,17 @@ type scalingCard struct {
 	Charts     []*seriesChart // one per measure, throughput first
 	Fits       []fitRow
 	Absent     []absentSeries
-	Compact    []fitRow // the throughput fits, for the compact doubling table
+	Compact    []fitRow       // the throughput fits, for the compact doubling table
+	Main       *seriesChart   // throughput: SyntaxIR's default entrant beside the other tools
+	SyntaxIR   []*seriesChart // the SyntaxIR-only charts, throughput first
+	Measures   []*seriesChart // the other measures beside the other tools
+
+	// What the section's answer says of the grammar, from the throughput lines of the main chart.
+	focusVerdict string   // the verdict of SyntaxIR's default entrant, "" when it has no line
+	focusKill    string   // the input size at which it was killed at a cap, if it was
+	focusCap     string   // what killed it: "the memory cap"
+	otherKills   []string // the other tools killed at a cap, by label
+	others       []string // the other tools with a line, by label
 }
 
 type absentSeries struct {
@@ -703,14 +1120,15 @@ type absentSeries struct {
 
 // seriesChart is a log–log chart of one measure against input size, one line per entrant.
 type seriesChart struct {
-	Sparse  bool // only the marks flagged Mark are drawn: the line marks its ends and its single runs
-	Measure string
-	Unit    string
-	Plot    plot
-	Series  []*seriesLine
-	Guides  []guide
-	Note    string
-	Direct  bool // the lines are named at their ends, so the chart has no key list
+	Sparse   bool // only the marks flagged Mark are drawn: the line marks its ends and its single runs
+	Measure  string
+	Unit     string
+	Plot     plot
+	Series   []*seriesLine
+	Guides   []guide
+	Note     string
+	Direct   bool // the lines are named at their ends, so the chart has no key list
+	Variants bool // the SyntaxIR-only chart of every backend and variant
 }
 
 type seriesLine struct {
@@ -726,6 +1144,19 @@ type seriesLine struct {
 	Verdict  string
 	VClass   string // the verdict's key, a CSS class suffix
 	Single   bool
+}
+
+// Ends lists the ways the chart's lines end before their ladders do, once each, for its key.
+func (c *seriesChart) Ends() []*endMark {
+	var out []*endMark
+	seen := map[string]bool{}
+	for _, sl := range c.Series {
+		if sl.End != nil && !seen[sl.End.Label] {
+			seen[sl.End.Label] = true
+			out = append(out, sl.End)
+		}
+	}
+	return out
 }
 
 // endMark is the glyph at the end of a line whose last run did not complete.
@@ -753,7 +1184,7 @@ func (v *boardView) scaling() []*scalingCard {
 	var cards []*scalingCard
 	for _, sc := range v.Version.Board.Scaling {
 		g := v.Grammars[sc.Grammar]
-		card := &scalingCard{ID: "scaling-" + sc.Grammar, Grammar: g.Name, InputShape: g.InputShape, Short: fewWords(g.InputShape, 7), Sources: g.Sources}
+		card := &scalingCard{ID: "scaling-" + sc.Grammar, Key: sc.Grammar, Grammar: g.Name, InputShape: g.InputShape, Short: fewWords(g.InputShape, 7), Sources: g.Sources}
 		for _, m := range measureOrder {
 			var xs, ys span
 			type fitOf struct {
@@ -788,7 +1219,9 @@ func (v *boardView) scaling() []*scalingCard {
 			for _, variants := range []bool{false, true} {
 				var chartFits []fitOf
 				for _, f := range fits {
-					if (!variants && f.e.Default) || (variants && f.e.backend != "" && !f.e.Default) {
+					// The main chart draws SyntaxIR's default entrant beside the other tools; the
+					// SyntaxIR-only chart draws every SyntaxIR backend and variant.
+					if (!variants && f.e.Default && (!f.e.SyntaxIR || f.e.Focus)) || (variants && f.e.SyntaxIR) {
 						chartFits = append(chartFits, f)
 					}
 				}
@@ -803,7 +1236,7 @@ func (v *boardView) scaling() []*scalingCard {
 				p := plot{X: inputAxis(xs), Y: ys.logAxisOf(u), Top: plotTop, Height: plotHeight}
 				ch := &seriesChart{Measure: measureNames[m], Unit: u.Name, Plot: p, Sparse: true}
 				if variants {
-					ch.Note = "SyntaxIR variations, by variation"
+					ch.Variants = true // its details' summary names it
 				}
 				for _, f := range chartFits {
 					sl := &seriesLine{Entrant: f.e, Shape: runtimeShape(f.e.Runtime), Label: f.e.Name, Doubling: f.fit.Doubling, Verdict: verdictLabels[f.fit.Verdict], VClass: f.fit.Verdict, Single: f.fit.FromSingleRuns}
@@ -837,6 +1270,26 @@ func (v *boardView) scaling() []*scalingCard {
 					}
 					sl.Segments = line(fitted)
 					ch.Series = append(ch.Series, sl)
+					if m == board.MeasureThroughput && !variants {
+						killed := sl.End != nil && sl.End.Outcome == string(board.OutcomeRunaway)
+						switch {
+						case f.e.Focus:
+							card.focusVerdict = f.fit.Verdict
+							if killed {
+								last := f.fit.Points[len(f.fit.Points)-1]
+								card.focusKill = inputSize(roundInput(last.InputBytes))
+								card.focusCap = "a cap"
+								if c, ok := strings.CutPrefix(last.Message, "killed at "); ok {
+									card.focusCap = c
+								}
+							}
+						case !f.e.SyntaxIR:
+							card.others = append(card.others, f.e.Label())
+							if killed {
+								card.otherKills = append(card.otherKills, f.e.Label())
+							}
+						}
+					}
 				}
 				// The bound of the verdict, drawn from the first point of the first line: for throughput
 				// the slowest fall that still counts as proportional, n^(1−bound); for a cost, n^bound.
@@ -860,6 +1313,16 @@ func (v *boardView) scaling() []*scalingCard {
 				card.Absent = append(card.Absent, absentSeries{v.Entrants.get(s.Entrant), markerLabel(s.Marker)})
 			}
 		}
+		for _, ch := range card.Charts {
+			switch {
+			case ch.Variants:
+				card.SyntaxIR = append(card.SyntaxIR, ch)
+			case card.Main == nil:
+				card.Main = ch
+			default:
+				card.Measures = append(card.Measures, ch)
+			}
+		}
 		for _, f := range card.Fits {
 			if f.Measure == measureNames[board.MeasureThroughput] {
 				card.Compact = append(card.Compact, f)
@@ -868,6 +1331,100 @@ func (v *boardView) scaling() []*scalingCard {
 		cards = append(cards, card)
 	}
 	return cards
+}
+
+// roundInput is the power of two nearest an input's size: the rung of the ladder it was cut to.
+func roundInput(b int64) int64 {
+	if b <= 0 {
+		return b
+	}
+	return int64(1) << int(math.Round(math.Log2(float64(b))))
+}
+
+// ScalingAnswer answers the section for SyntaxIR's default entrant across the grammars, its losses
+// first: where a cap killed it, where it grows faster, then where it stays proportional.
+func (v *boardView) ScalingAnswer() answer {
+	var a answer
+	var killed, faster, prop, unclaimed []*scalingCard
+	otherKilled := false
+	for _, c := range v.Scaling {
+		otherKilled = otherKilled || len(c.otherKills) > 0
+		if c.focusKill != "" {
+			killed = append(killed, c)
+		}
+		switch c.focusVerdict {
+		case "":
+		case "proportional":
+			prop = append(prop, c)
+		case "grows-faster":
+			faster = append(faster, c)
+		default:
+			unclaimed = append(unclaimed, c)
+		}
+	}
+	names := func(cs []*scalingCard) string {
+		var s []string
+		for _, c := range cs {
+			s = append(s, c.Grammar)
+		}
+		return joinWords(s)
+	}
+	if len(killed) > 0 {
+		a.say("SyntaxIR is killed at ", false)
+		for i, c := range killed {
+			switch {
+			case i == 0:
+			case i == len(killed)-1:
+				a.say(" and at ", false)
+			default:
+				a.say(", at ", false)
+			}
+			if i == 0 || c.focusCap != killed[i-1].focusCap {
+				a.say(c.focusCap+" at ", false)
+			}
+			a.say(c.focusKill, true)
+			a.say(" on "+c.Grammar, false)
+		}
+		if otherKilled {
+			a.say(".", false)
+		} else {
+			a.say("; no other tool is.", false)
+		}
+		a.say(" Below that, it", false)
+	} else {
+		a.say("SyntaxIR", false)
+	}
+	if len(faster) > 0 {
+		a.say(" grows faster than the input on "+names(faster), false)
+		if len(prop) == 0 && len(unclaimed) == 0 {
+			a.say(".", false)
+		} else if len(prop) > 0 {
+			a.say("; it", false)
+		}
+	}
+	switch {
+	case len(prop) > 0 && len(faster) == 0 && len(unclaimed) == 0:
+		a.say(" stays proportional on every grammar measured.", false)
+	case len(prop) > 0:
+		a.say(" stays proportional on "+names(prop), false)
+	}
+	if len(unclaimed) > 0 {
+		verdict := verdictLabels[unclaimed[0].focusVerdict]
+		for _, c := range unclaimed[1:] {
+			if verdictLabels[c.focusVerdict] != verdict {
+				verdict = "noisy or undetermined"
+			}
+		}
+		a.say("; on "+names(unclaimed)+" its slope is "+verdict+", so it makes no claim.", false)
+	} else if len(prop) > 0 && len(faster) > 0 {
+		a.say(".", false)
+	}
+	for _, c := range v.Scaling {
+		for _, o := range c.otherKills {
+			a.say(" "+o+" is killed on "+c.Grammar+".", false)
+		}
+	}
+	return a
 }
 
 func firstPoint(f board.Fit) *board.Point {
@@ -913,6 +1470,17 @@ type latencyCard struct {
 	Kind, Title, Question, Unit string
 	Axis                        axis
 	Rows                        []*latencyRow
+	Groups                      []*latencyGroup // the rows by grammar and input, in the order of the rows
+}
+
+// latencyGroup is one grammar and input of a latency kind: SyntaxIR's default entrant beside the other
+// tools, and every SyntaxIR entrant in its own view.
+type latencyGroup struct {
+	Label    string // "JSON, 814 B"
+	Grammar  string // the grammar's id, which the page's grammar picker selects
+	Rows     []*latencyRow
+	SyntaxIR []*latencyRow
+	Answer   answer
 }
 
 type latencyRow struct {
@@ -926,6 +1494,11 @@ type latencyRow struct {
 	P99Pos   string
 	Full     bool
 	Original board.Latency
+	Tone     string // the entrant's tone, or toneWinner for the quickest when it is another tool
+	Lead     bool
+	Range    string // the median to the 99th percentile, bare numbers: "10.5 to 50.2"
+	RangeX   string // where the range's label starts: past the whisker, or before the dot near the end
+	Before   bool   // the label sits before the dot, anchored at its end
 }
 
 func (v *boardView) latency() []*latencyCard {
@@ -952,61 +1525,101 @@ func (v *boardView) latency() []*latencyCard {
 		for _, r := range card.Rows {
 			if x := r.Original.MedianNs.Value; x != nil {
 				r.HasMed, r.MedPos = true, card.Axis.pct(*x)
-			}
-			if x := r.Original.P99Ns.Value; x != nil {
-				r.HasP99, r.P99Pos = true, card.Axis.pct(*x)
+				r.Range, r.RangeX = sig3(*x/k.Unit.Scale), r.MedPos
+				end := card.Axis.frac(*x)
+				if y := r.Original.P99Ns.Value; y != nil {
+					r.HasP99, r.P99Pos = true, card.Axis.pct(*y)
+					r.Range += " to " + sig3(*y/k.Unit.Scale)
+					r.RangeX, end = r.P99Pos, card.Axis.frac(*y)
+				}
+				// A label that would run past the right edge sits before the dot instead.
+				if end > 0.72 {
+					r.Before, r.RangeX = true, r.MedPos
+				}
 			}
 		}
+		card.group()
 		cards = append(cards, card)
 	}
 	return cards
 }
 
-// Sizes.
-
-type sizeCard struct {
-	Title, Unit string
-	Axis        axis
-	Rows        []*sizeRow
-}
-
-type sizeRow struct {
-	Entrant *entrantView
-	Grammar string
-	Value   cellValue
-	Has     bool
-	Pos     string
-}
-
-func (v *boardView) sizes() []*sizeCard {
-	kinds := []struct {
-		title string
-		u     unit
-		get   func(board.Size) board.Value
-	}{
-		{"Generated source", unitKB, func(s board.Size) board.Value { return s.GeneratedSourceBytes }},
-		{"Program size", unitMB, func(s board.Size) board.Value { return s.ProgramBytes }},
-		{"Gzipped TypeScript", unitKB, func(s board.Size) board.Value { return s.GzipBytes }},
-	}
-	var cards []*sizeCard
-	for _, k := range kinds {
-		card := &sizeCard{Title: k.title, Unit: k.u.Name}
-		var s span
-		for _, sz := range v.Version.Board.Sizes {
-			s.addValue(k.get(sz))
+// group sorts a kind's rows by grammar and input, picks out the quickest median of each, and words
+// the group's answer.
+func (c *latencyCard) group() {
+	byLabel := map[string]*latencyGroup{}
+	for _, r := range c.Rows {
+		g := byLabel[r.Label]
+		if g == nil {
+			g = &latencyGroup{Label: r.Label, Grammar: r.Original.Grammar}
+			byLabel[r.Label] = g
+			c.Groups = append(c.Groups, g)
 		}
-		card.Axis = s.logAxisOf(k.u)
-		for _, sz := range v.Version.Board.Sizes {
-			x := k.get(sz)
-			r := &sizeRow{Entrant: v.Entrants.get(sz.Entrant), Grammar: v.grammarName(sz.Grammar), Value: valueText(x, k.u)}
-			if x.Value != nil {
-				r.Has, r.Pos = true, card.Axis.pct(*x.Value)
+		r.Tone = r.Entrant.Colour
+		r.Lead = r.Entrant.Focus
+		if r.Entrant.SyntaxIR {
+			g.SyntaxIR = append(g.SyntaxIR, r)
+		}
+		if r.Entrant.Focus || !r.Entrant.SyntaxIR {
+			g.Rows = append(g.Rows, r)
+		}
+	}
+	for _, g := range c.Groups {
+		var quickest, focus *latencyRow
+		noisy := false
+		for _, r := range g.Rows {
+			x := r.Original.MedianNs
+			if r.Entrant.Focus {
+				focus = r
 			}
-			card.Rows = append(card.Rows, r)
+			noisy = noisy || x.Noisy
+			if x.Value == nil || x.Noisy {
+				continue
+			}
+			if quickest == nil || *x.Value < *quickest.Original.MedianNs.Value {
+				quickest = r
+			}
 		}
-		cards = append(cards, card)
+		if quickest != nil && !quickest.Entrant.SyntaxIR {
+			quickest.Tone, quickest.Lead = toneWinner, true
+		}
+		var a answer
+		switch {
+		case focus != nil && focus == quickest:
+			a.say("SyntaxIR is the quickest here, at ", false)
+			a.say(focus.Median.Text, true)
+			a.say(" at the median", false)
+			if noisy {
+				a.say("; the rows marked noisy make no claim", false)
+			}
+			a.say(".", false)
+		case focus != nil && focus.Original.MedianNs.Value != nil && !focus.Median.Noisy:
+			a.say("SyntaxIR takes ", false)
+			a.say(focus.Median.Text, true)
+			a.say(" at the median", false)
+			if quickest != nil {
+				a.say("; "+quickest.Entrant.Label()+" is the quickest, at ", false)
+				a.say(quickest.Median.Text, true)
+			}
+			a.say(".", false)
+		case focus != nil:
+			a.say("SyntaxIR's time here is "+focus.Median.Text, false)
+			if focus.Median.Noisy {
+				a.say(", noisy", false)
+			}
+			a.say(", so it makes no claim.", false)
+			if quickest != nil {
+				a.say(" "+quickest.Entrant.Label()+" is the quickest, at ", false)
+				a.say(quickest.Median.Text, true)
+				a.say(".", false)
+			}
+		case quickest != nil:
+			a.say(quickest.Entrant.Label()+" is the quickest, at ", false)
+			a.say(quickest.Median.Text, true)
+			a.say(".", false)
+		}
+		g.Answer = a
 	}
-	return cards
 }
 
 // Method.
@@ -1131,4 +1744,161 @@ func headlineOf(groups []*contestGroup, grammars []board.Grammar) *contestGroup 
 		return groups[0]
 	}
 	return nil
+}
+
+// Answer says on which grammars another tool can be compared: with an equivalent grammar, measured
+// without the check or as a reference, and how many grammars are SyntaxIR's alone.
+func (c *coverageView) Answer() answer {
+	var equal, partial []string
+	tools := map[string]bool{}
+	alone := 0
+	own := "SyntaxIR"
+	for _, f := range c.Frameworks {
+		if f.ID == "syntaxir" {
+			own = f.Name
+		}
+	}
+	for _, r := range c.Rows {
+		eq, part := false, false
+		for _, cell := range r.Cells {
+			if cell.Framework == own {
+				continue
+			}
+			switch cell.State {
+			case string(board.CoverageEquivalent):
+				eq = true
+				tools[cell.Framework] = true
+			case string(board.CoverageUnchecked), string(board.CoverageReference):
+				part = true
+			}
+		}
+		switch {
+		case eq:
+			equal = append(equal, r.Grammar)
+		case part:
+			partial = append(partial, r.Grammar)
+		default:
+			alone++
+		}
+	}
+	var a answer
+	a.say("Another tool has an equivalent grammar on ", false)
+	a.say(strconv.Itoa(len(equal)), true)
+	a.say(" of the "+strconv.Itoa(len(c.Rows))+" grammars", false)
+	if len(equal) > 0 {
+		a.say(": "+joinWords(equal), false)
+		if len(tools) == 1 {
+			for t := range tools {
+				if strings.Contains(t, " ") {
+					t = "the " + t
+				}
+				a.say(", all from "+t, false)
+			}
+		}
+	}
+	a.say(".", false)
+	if len(partial) > 0 {
+		a.say(" On "+joinWords(partial)+", other tools are measured without an equivalence check or as a reference.", false)
+	}
+	if alone > 0 {
+		a.say(" The other "+strconv.Itoa(alone)+" are SyntaxIR's alone.", false)
+	}
+	return a
+}
+
+// Sizes.
+
+// sizeTable is the sizes as one compact table: a row per grammar, a column per runtime and measure.
+type sizeTable struct {
+	Columns []string
+	Rows    []*sizeTableRow
+	Answer  answer
+}
+
+type sizeTableRow struct {
+	Grammar string
+	Cells   []cellValue
+}
+
+// sizeTable lays the sizes out by grammar: the Go source and program of the generated Go parser, and
+// the source and gzipped size of the generated TypeScript one.
+func (v *boardView) sizeTable() *sizeTable {
+	type col struct {
+		name, lang string
+		u          unit
+		get        func(board.Size) board.Value
+	}
+	cols := []col{
+		{"Go source", "go", unitKB, func(s board.Size) board.Value { return s.GeneratedSourceBytes }},
+		{"Go program", "go", unitMB, func(s board.Size) board.Value { return s.ProgramBytes }},
+		{"TypeScript source", "ts", unitKB, func(s board.Size) board.Value { return s.GeneratedSourceBytes }},
+		{"TypeScript, gzipped", "ts", unitKB, func(s board.Size) board.Value { return s.GzipBytes }},
+	}
+	t := &sizeTable{}
+	for _, c := range cols {
+		t.Columns = append(t.Columns, c.name)
+	}
+	byGrammar := map[string]*sizeTableRow{}
+	for _, sz := range v.Version.Board.Sizes {
+		e := v.Entrants.get(sz.Entrant)
+		lang := "go"
+		if !strings.HasPrefix(e.Runtime, "Go") {
+			lang = "ts"
+		}
+		r := byGrammar[sz.Grammar]
+		if r == nil {
+			r = &sizeTableRow{Grammar: v.grammarName(sz.Grammar), Cells: make([]cellValue, len(cols))}
+			for i := range r.Cells {
+				r.Cells[i] = cellValue{Text: markerLabel(board.MarkerNotMeasured), Marker: true}
+			}
+			byGrammar[sz.Grammar] = r
+			t.Rows = append(t.Rows, r)
+		}
+		for i, c := range cols {
+			if c.lang == lang {
+				r.Cells[i] = valueText(c.get(sz), c.u)
+			}
+		}
+	}
+	// The answer: the headline grammar's sizes, and the largest generated Go source.
+	var head *sizeTableRow
+	if v.Headline != nil {
+		head = byGrammar[v.Headline.GrammarKey]
+	}
+	var a answer
+	if head != nil && !head.Cells[0].Marker {
+		a.say("A generated "+head.Grammar+" parser is ", false)
+		a.say(head.Cells[0].Text, true)
+		a.say(" of Go source", false)
+		if !head.Cells[1].Marker {
+			a.say(" in a ", false)
+			a.say(head.Cells[1].Text, true)
+			a.say(" program", false)
+		}
+		if !head.Cells[2].Marker {
+			a.say(", or ", false)
+			a.say(head.Cells[2].Text, true)
+			a.say(" of TypeScript", false)
+			if !head.Cells[3].Marker {
+				a.say(", ", false)
+				a.say(head.Cells[3].Text, true)
+				a.say(" gzipped", false)
+			}
+		}
+		a.say(".", false)
+	}
+	var largest *board.Size
+	for i, sz := range v.Version.Board.Sizes {
+		x := sz.GeneratedSourceBytes.Value
+		if x != nil && strings.HasPrefix(v.Entrants.get(sz.Entrant).Runtime, "Go") && (largest == nil || *x > *largest.GeneratedSourceBytes.Value) {
+			largest = &v.Version.Board.Sizes[i]
+		}
+	}
+	if largest != nil && (head == nil || byGrammar[largest.Grammar] != head) {
+		a.say(" The largest here, "+v.grammarName(largest.Grammar)+", is ", false)
+		a.say(valueText(largest.GeneratedSourceBytes, unitMB).Text, true)
+		a.say(" of Go source.", false)
+	}
+	t.Answer = a
+	return t
 }

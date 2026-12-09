@@ -729,42 +729,61 @@ func TestBoardHeadline(t *testing.T) {
 	if view.Headline.GrammarKey != wantGrammar || view.Headline.Bytes != wantBytes {
 		t.Errorf("headline is %s at %d bytes, want %s at %d", view.Headline.GrammarKey, view.Headline.Bytes, wantGrammar, wantBytes)
 	}
+	// The page opens with the hero: the headline group's answer, its figures set apart.
 	boardHTML, _ := renderPages(t, v)
-	if !strings.Contains(boardHTML, `<section class="headline"`) || !strings.Contains(boardHTML, view.Headline.Answer) {
+	var hero strings.Builder
+	for _, p := range view.Hero {
+		if p.Figure {
+			hero.WriteString(`<span class="fig">` + template_escape(p.Text) + `</span>`)
+		} else {
+			hero.WriteString(template_escape(p.Text))
+		}
+	}
+	// The hero answers in the headline's class: across the inputs another tool is ranked on, or
+	// for the headline input alone when it is the only one.
+	class := view.Headline.Cards[0].Class
+	if h := view.Hero.String(); !strings.HasPrefix(h, "On "+view.Headline.Context()+": ") && !strings.Contains(h, "the fastest at "+classDoing[class]+" on ") {
+		t.Errorf("the hero %q does not answer for the headline's class %s", h, class)
+	}
+	if !strings.Contains(boardHTML, `<section class="headline"`) || !strings.Contains(boardHTML, `<p id="headline" class="hero">`+hero.String()+`</p>`) {
 		t.Error("the page does not open with the headline answer")
 	}
 }
 
-// TestBoardLabelColours pins that the name at a line's end takes the colour of its line: the label
-// and the series carry the same entrant and the same colour class, so the board's colour-by
-// recolouring, which keys on data-entrant, moves them together.
+// TestBoardLabelColours pins that the name at a line's end takes the colour of its line: within each
+// chart, the label and the series carry the same entrant and the same tone class, and an entrant has
+// one tone. A tone is per chart, since a chart sets its own winner in full ink.
 func TestBoardLabelColours(t *testing.T) {
 	v := fixtureVersion(t)
 	boardHTML, hostileHTML := renderPages(t, v)
 	page := boardHTML + hostileHTML
-	seriesColour := map[string]string{}
-	for _, m := range seriesOf.FindAllStringSubmatch(page, -1) {
-		if c, ok := seriesColour[m[2]]; ok && c != m[1] {
-			t.Errorf("entrant %s has two colour classes on the board: %s and %s", m[2], c, m[1])
+	checked := 0
+	for _, chart := range strings.Split(page, "<figure")[1:] {
+		chart, _, _ = strings.Cut(chart, "</figure>")
+		seriesColour := map[string]string{}
+		for _, m := range seriesOf.FindAllStringSubmatch(chart, -1) {
+			if c, ok := seriesColour[m[2]]; ok && c != m[1] {
+				t.Errorf("entrant %s has two tone classes in one chart: %s and %s", m[2], c, m[1])
+			}
+			seriesColour[m[2]] = m[1]
 		}
-		seriesColour[m[2]] = m[1]
+		for _, m := range labelOf.FindAllStringSubmatch(chart, -1) {
+			checked++
+			if want, ok := seriesColour[m[2]]; !ok || want != m[1] {
+				t.Errorf("the label of %s has colour %q, its line has %q", m[2], m[1], want)
+			}
+		}
 	}
-	labels := labelOf.FindAllStringSubmatch(page, -1)
-	if len(labels) == 0 {
+	if checked == 0 {
 		t.Fatal("the board has no end label to check")
-	}
-	for _, m := range labels {
-		if want, ok := seriesColour[m[2]]; !ok || want != m[1] {
-			t.Errorf("the label of %s has colour %q, its line has %q", m[2], m[1], want)
-		}
 	}
 }
 
 // seriesOf matches a chart's line group with its colour class and entrant; labelOf matches a line's
 // end label with the same two.
 var (
-	seriesOf = regexp.MustCompile(`<g class="series (c-\d+)"[^>]* data-entrant="([^"]+)"`)
-	labelOf  = regexp.MustCompile(`<text class="direct (c-\d+)" data-entrant="([^"]+)"`)
+	seriesOf = regexp.MustCompile(`<g class="series (t-[a-z-]+)"[^>]* data-entrant="([^"]+)"`)
+	labelOf  = regexp.MustCompile(`<text class="direct (t-[a-z-]+)" data-entrant="([^"]+)"`)
 )
 
 func TestBoardSingleReasons(t *testing.T) {

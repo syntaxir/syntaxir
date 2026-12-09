@@ -1,10 +1,44 @@
-// The performance board's toolbar: page-wide filters, grouping and colouring by the entrants'
-// badges, and the leaderboard's choice of grammar and input. The legend (#board-entrants) lists each
-// entrant once with its badges as data-b-<dim> attributes; every mark of an entrant carries
-// data-entrant. Filters hide marks; ranks, ties and comparisons stay those of the board data.
-// Without JavaScript the page shows every entrant, coloured by framework, and every input.
+// The performance board's toolbar: page-wide filters and grouping by the entrants' badges, and the
+// leaderboard's choice of grammar and input. The legend (#board-entrants) lists each entrant once
+// with its badges as data-b-<dim> attributes; every mark of an entrant carries data-entrant. Filters
+// hide marks; ranks, ties and comparisons stay those of the board data. Colour is not a control: it
+// says whether a mark is SyntaxIR's. Without JavaScript the page shows every entrant and every input.
 
-import { colourClass, groupOrder, parseState, serializeState, visible } from "./board-view.js";
+import { groupOrder, parseState, serializeState, visible } from "./board-view.js";
+
+// The views that follow the page's grammar listen before the toolbar first applies its state.
+// The scaling picker: one grammar at a time on narrow screens. Without this script every grammar shows.
+const scalingPicker = document.querySelector("[data-scaling-picker]");
+const scalingGrid = document.querySelector("[data-scaling-grid]");
+if (scalingPicker && scalingGrid) {
+  scalingGrid.dataset.scalingOn = "";
+  const pick = (pill) => {
+    for (const b of scalingPicker.querySelectorAll("button[data-scaling]")) {
+      b.setAttribute("aria-pressed", String(b === pill));
+    }
+    for (const c of scalingGrid.querySelectorAll(".scaling-card")) {
+      c.classList.toggle("is-selected", c.id === pill.dataset.scaling);
+    }
+  };
+  scalingPicker.addEventListener("click", (e) => {
+    const pill = e.target.closest("button[data-scaling]");
+    if (pill) pick(pill);
+  });
+  // The page's grammar picker selects the same grammar here, when it has a scaling ladder.
+  document.addEventListener("board:grammar", (e) => {
+    const pill = [...scalingPicker.querySelectorAll("button[data-scaling]")].find((b) => b.dataset.grammar === e.detail);
+    if (pill) pick(pill);
+  });
+}
+
+// The latency groups follow the page's grammar: only its group shows, where the kind has one.
+document.addEventListener("board:grammar", (e) => {
+  for (const kind of document.querySelectorAll(".latency-kind")) {
+    const groups = [...kind.querySelectorAll(".latency-group")];
+    const match = groups.some((g) => g.dataset.grammar === e.detail);
+    for (const g of groups) g.hidden = match && g.dataset.grammar !== e.detail;
+  }
+});
 
 const form = document.getElementById("board-controls");
 const legend = document.getElementById("board-entrants");
@@ -14,7 +48,7 @@ if (form && legend) {
     key: f.dataset.dim,
     values: [...f.querySelectorAll("input")].map((i) => i.value),
   }));
-  const allDims = [...form.elements.colour.options].map((o) => o.value);
+  const allDims = [...new Set([...legend.querySelectorAll("li")].flatMap((li) => li.getAttributeNames().filter((n) => n.startsWith("data-b-")).map((n) => n.slice(7))))];
   const valuesOf = (key) => {
     const d = dims.find((x) => x.key === key);
     if (d) return d.values;
@@ -49,17 +83,6 @@ if (form && legend) {
       const set = state.hidden[box.closest("fieldset").dataset.dim];
       box.checked = !(set && set.has(box.value));
     }
-    // Colours.
-    const colourValues = valuesOf(state.colour);
-    for (const el of document.querySelectorAll(".board [class*='c-']")) {
-      const owner = el.closest("[data-entrant]");
-      const cls = [...el.classList].find((c) => /^c-\d+$/.test(c));
-      if (!owner || !cls) continue;
-      const b = badges.get(owner.dataset.entrant);
-      if (!b) continue;
-      el.classList.replace(cls, colourClass(colourValues, b[state.colour]));
-    }
-    form.elements.colour.value = state.colour;
     // Groups.
     form.elements.group.value = state.group;
     const groupValues = state.group ? valuesOf(state.group) : [];
@@ -86,17 +109,32 @@ if (form && legend) {
         } else list.append(it.el);
       }
     }
-    // The leaderboard's grammar and input: the chips show the group that has both.
+    // The leaderboard's grammar and input: the group chosen, and the input chips of its grammar.
     const picker = document.getElementById("contest-picker");
     if (picker) {
-      const first = picker.querySelector("button[data-contest]");
-      const current = document.querySelector(`[data-contest-group="${CSS.escape(state.input)}"]`) ? state.input : first && first.dataset.contest;
-      const group = document.querySelector(`[data-contest-group="${CSS.escape(current || "")}"]`);
+      const groups = [...document.querySelectorAll("[data-contest-group]")];
+      const group = groups.find((g) => g.dataset.contestGroup === (state.input || picker.dataset.default)) || groups[0];
+      const grammar = group ? group.dataset.grammar : "";
       for (const b of picker.querySelectorAll("button[data-contest]")) {
-        const on = b.dataset.kind === "size" ? b.dataset.size === (group && group.dataset.size) : b.dataset.grammar === (group && group.dataset.grammar);
+        const on = b.dataset.grammar === grammar;
         b.setAttribute("aria-pressed", String(on));
+        // Keep the chosen chip in view within its row, without scrolling the page.
+        const row = b.parentElement;
+        if (on && (b.offsetLeft < row.scrollLeft || b.offsetLeft + b.offsetWidth > row.scrollLeft + row.clientWidth)) row.scrollLeft = b.offsetLeft - 8;
       }
-      for (const g of document.querySelectorAll("[data-contest-group]")) g.hidden = g.dataset.contestGroup !== current;
+      const gsel = picker.querySelector('select[data-kind="grammar"]');
+      const ssel = picker.querySelector('select[data-kind="size"]');
+      if (gsel) {
+        for (const o of gsel.options) if (o.dataset.grammar === grammar) gsel.value = o.value;
+      }
+      if (ssel) {
+        if (!ssel.allOptions) ssel.allOptions = [...ssel.options];
+        ssel.replaceChildren(...ssel.allOptions.filter((o) => o.dataset.grammar === grammar));
+        ssel.value = group ? group.dataset.contestGroup : "";
+        ssel.disabled = ssel.options.length < 2;
+      }
+      for (const g of groups) g.hidden = g !== group;
+      if (group) document.dispatchEvent(new CustomEvent("board:grammar", { detail: grammar }));
     }
     history.replaceState(null, "", location.pathname + serializeState(state, location.search) + location.hash);
   }
@@ -104,7 +142,6 @@ if (form && legend) {
   form.addEventListener("change", (e) => {
     const t = e.target;
     if (t.name === "group") state.group = t.value;
-    else if (t.name === "colour") state.colour = t.value;
     else if (t.name && t.name.startsWith("f-")) {
       const key = t.name.slice(2);
       const set = state.hidden[key] || (state.hidden[key] = new Set());
@@ -115,41 +152,33 @@ if (form && legend) {
   });
   form.addEventListener("reset", (e) => {
     e.preventDefault();
-    state = { hidden: {}, group: "", colour: "entrant", input: state.input };
+    state = { hidden: {}, group: "", input: state.input };
     apply();
   });
   const picker = document.getElementById("contest-picker");
   if (picker) {
     picker.hidden = false;
+    // A grammar's chip opens the group of the current input size when the grammar has it, else its
+    // first group; an input's chip and either select open their own group.
+    const choose = (kind, grammar, contest) => {
+      const groups = [...document.querySelectorAll("[data-contest-group]")];
+      const cur = groups.find((g) => g.dataset.contestGroup === (state.input || picker.dataset.default)) || groups[0];
+      let match = groups.find((g) => g.dataset.contestGroup === contest);
+      if (kind === "grammar") match = groups.find((g) => g.dataset.grammar === grammar && cur && g.dataset.size === cur.dataset.size) || match;
+      if (match) state.input = match.dataset.contestGroup;
+      apply();
+    };
     picker.addEventListener("click", (e) => {
       const b = e.target.closest("button[data-contest]");
-      if (!b) return;
-      const cur = document.querySelector(`[data-contest-group="${CSS.escape(state.input)}"]`);
-      const grammar = b.dataset.kind === "grammar" ? b.dataset.grammar : cur && cur.dataset.grammar;
-      const size = b.dataset.kind === "size" ? b.dataset.size : cur && cur.dataset.size;
-      const groups = [...document.querySelectorAll("[data-contest-group]")];
-      const match = groups.find((g) => g.dataset.grammar === grammar && g.dataset.size === size) || groups.find((g) => g.dataset.grammar === grammar);
-      state.input = match ? match.dataset.contestGroup : b.dataset.contest;
-      apply();
+      if (b) choose(b.dataset.kind, b.dataset.grammar, b.dataset.contest);
+    });
+    picker.addEventListener("change", (e) => {
+      const sel = e.target.closest("select[data-kind]");
+      if (!sel) return;
+      const o = sel.selectedOptions[0];
+      if (o) choose(sel.dataset.kind, o.dataset.grammar, o.value);
     });
   }
   form.hidden = false;
   apply();
-}
-
-// The scaling picker: one grammar's card at a time. Without this script every card shows, in order.
-const scalingPicker = document.querySelector("[data-scaling-picker]");
-const scalingGrid = document.querySelector("[data-scaling-grid]");
-if (scalingPicker && scalingGrid) {
-  scalingGrid.dataset.scalingOn = "";
-  scalingPicker.addEventListener("click", (e) => {
-    const pill = e.target.closest("button[data-scaling]");
-    if (!pill) return;
-    for (const b of scalingPicker.querySelectorAll("button[data-scaling]")) {
-      b.setAttribute("aria-pressed", String(b === pill));
-    }
-    for (const c of scalingGrid.querySelectorAll(".scaling-card")) {
-      c.classList.toggle("is-selected", c.id === pill.dataset.scaling);
-    }
-  });
 }
