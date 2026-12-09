@@ -15,7 +15,6 @@ import (
 	"strings"
 
 	"github.com/ornew/zerosite/render"
-
 	"github.com/syntaxir/bench/board"
 )
 
