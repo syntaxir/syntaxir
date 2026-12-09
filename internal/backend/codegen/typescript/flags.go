@@ -14,6 +14,8 @@ const (
 	SharedEmptyFields = "ts-shared-empty-fields"
 	// FrameReuse closes the capture frame of a rule's invocation for a later frame of its size.
 	FrameReuse = "ts-frame-reuse"
+	// PopShrinks pops a shrink of a stack of at most four entries instead of storing its length.
+	PopShrinks = "ts-pop-shrinks"
 )
 
 func init() {
@@ -38,5 +40,9 @@ func init() {
 			Tradeoff:  "One array less per invocation of a rule with captures, against a pool of closed frames that the parser keeps (at most 256 of a size) and the emptying of each frame at its close",
 			Mechanism: "G330", Record: 190, Backends: pass.On(pass.BackendTypeScript),
 			Witnesses: []string{"capture frames", "recovery"}},
+		pass.Flag{Name: PopShrinks, Kind: pass.KindPrinter, Default: 1, Doc: "a TypeScript parser pops a shrink of a stack of at most four entries instead of storing the length of the array",
+			Tradeoff:  "A loop of pops that V8 inlines against a store to the length that it runs in its runtime, and a comparison more for a shrink of more than four entries",
+			Mechanism: "G340", Record: 191, Backends: pass.On(pass.BackendTypeScript),
+			Witnesses: []string{"recovery", "capture frames"}},
 	)
 }

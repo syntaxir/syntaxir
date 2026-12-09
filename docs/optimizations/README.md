@@ -62,6 +62,7 @@ A backend cell is `✓` where the mechanism acts on every parser of the backend,
 | [G300](mechanisms/G300-guarded-typescript-stack-truncation.md) | Guarded TypeScript Stack Truncation | Truncations of the trail, recovered errors and other stacks of a TypeScript parse | — | — | — | — | — | — | Partial | `ts-guarded-lengths` |
 | [G310](mechanisms/G310-shared-empty-field-lists.md) | Shared Empty Field Lists of Converted TypeScript Nodes | Nodes of a TypeScript parser that convert to a named node type | — | — | — | — | — | — | Partial | `ts-shared-empty-fields` |
 | [G330](mechanisms/G330-closed-capture-frames.md) | Closed Capture Frames of TypeScript Rule Invocations | Capture frames of the rules of a TypeScript parser | — | — | — | — | — | — | Partial | `ts-frame-reuse` |
+| [G340](mechanisms/G340-popped-small-shrinks.md) | Popped Small Shrinks of TypeScript Stacks | Truncations of the stacks of a TypeScript parse by at most four entries | — | — | — | — | — | — | Partial | `ts-pop-shrinks` |
 | [M010](mechanisms/M010-first-character-dispatch.md) | First-Character Dispatch | Choices whose alternatives have known first characters | Partial | Partial | Partial | Partial | Partial | Partial | Partial | `dispatch`, `guards`, `trivia-guards`, `guarded-classes` |
 | [M020](mechanisms/M020-character-class-tests.md) | Character-Class Tests | Character classes in the engines | ✓ | ✓ | ✓ | — | — | — | — | `class-forms`, `sxir_reference_class_masks` (reference) |
 | [M030](mechanisms/M030-literal-matching.md) | Literal Matching | Literals over loaded input in the engine | ✓ | ✓ | ✓ | — | — | — | — | `sxir_reference_literals` (reference) |
@@ -125,6 +126,7 @@ The settings are the same-source controls of the optimizations: the flags of `-o
 | `ts-frame-reuse` | G330 | printer | adopted (speed, memory, size) | TypeScript | [190](logs/190-closed-capture-frames-of-typescript-rule-invocations.md) |
 | `ts-guarded-lengths` | G300 | printer | adopted (speed, memory, size) | TypeScript | [184](logs/184-guarded-typescript-stack-truncation.md) |
 | `ts-literal-sharing` | G130 | printer | opt-in | TypeScript | [136](logs/136-measured-effect-of-the-generation-flags.md) |
+| `ts-pop-shrinks` | G340 | printer | adopted (speed, memory, size) | TypeScript | [191](logs/191-popped-small-shrinks-of-typescript-stacks.md) |
 | `ts-shared-empty-fields` | G310 | printer | adopted (speed, memory, size) | TypeScript | [185](logs/185-shared-empty-field-lists-of-converted-typescript-nodes.md) |
 | `used-features` | G250 | printer | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go, TypeScript | [144](logs/144-library-of-the-used-features.md) |
 | `sparse-memo` | R030 | storage | adopted (speed, memory, size) | TypeScript | [136](logs/136-measured-effect-of-the-generation-flags.md) |

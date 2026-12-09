@@ -33,6 +33,7 @@ const (
 	refBareLengths libRef = 1 << iota // ts-guarded-lengths off
 	refOwnFields                      // ts-shared-empty-fields off
 	refOwnFrames                      // ts-frame-reuse off
+	refBigShrinks                     // ts-pop-shrinks off
 )
 
 // libSwitches are the optimized texts of lib.ts that a setting turns into their reference forms: each
@@ -49,6 +50,7 @@ var libSwitches = []struct {
 	{refBareLengths, "ts-guarded-lengths", "if (a.length > n) a.length = n;", "a.length = n;", false},
 	{refOwnFields, "ts-shared-empty-fields", "v.fields === noFields ? noFields : v.fields.slice()", "v.fields.slice()", false},
 	{refOwnFrames, "ts-frame-reuse", "this.freeFrame(f);", "", true},
+	{refBigShrinks, "ts-pop-shrinks", "  if (a.length - n <= 4) { while (a.length > n) a.pop(); return; }\n", "", false},
 	{refOwnFrames, "ts-frame-reuse", `    const closed = this.closedFrames[n];
     if (closed !== undefined && closed.length > 0) {
       this.allocValue(arrayBytes(n));
@@ -195,6 +197,7 @@ type LibSettings struct {
 	GuardedLengths    bool // ts-guarded-lengths
 	SharedEmptyFields bool // ts-shared-empty-fields
 	FrameReuse        bool // ts-frame-reuse
+	PopShrinks        bool // ts-pop-shrinks
 }
 
 // refs returns the reference forms that the library gets under the settings.
@@ -208,6 +211,9 @@ func (st LibSettings) refs() libRef {
 	}
 	if !st.FrameReuse {
 		r |= refOwnFrames
+	}
+	if !st.PopShrinks {
+		r |= refBigShrinks
 	}
 	return r
 }

@@ -80,6 +80,8 @@ var mechanisms = []Mechanism{
 		Scope: "Nodes of a TypeScript parser that convert to a named node type", Partial: On(BackendTypeScript)},
 	{ID: "G330", Title: "Closed Capture Frames of TypeScript Rule Invocations", Page: "G330-closed-capture-frames.md",
 		Scope: "Capture frames of the rules of a TypeScript parser", Partial: On(BackendTypeScript)},
+	{ID: "G340", Title: "Popped Small Shrinks of TypeScript Stacks", Page: "G340-popped-small-shrinks.md",
+		Scope: "Truncations of the stacks of a TypeScript parse by at most four entries", Partial: On(BackendTypeScript)},
 	{ID: "M010", Title: "First-Character Dispatch", Page: "M010-first-character-dispatch.md",
 		Scope: "Choices whose alternatives have known first characters", Partial: Engines | Generated},
 	{ID: "M020", Title: "Character-Class Tests", Page: "M020-character-class-tests.md",

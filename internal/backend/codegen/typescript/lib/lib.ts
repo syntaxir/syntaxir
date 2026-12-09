@@ -15,7 +15,9 @@
 // an array in its runtime, even one that keeps the length, at several times the cost of the
 // comparison that truncate makes first. The parse truncates its stacks at every backtracking point
 // and rule return, where they mostly have the length already. The setting ts-guarded-lengths
-// (mechanism G300) off assembles truncate with the bare store, as the reference form.
+// (mechanism G300) off assembles truncate with the bare store, as the reference form. A shrink of at most
+// four entries pops them, as V8 inlines pop where it runs a store to the length in its runtime (mechanism
+// G340); ts-pop-shrinks off assembles truncate without that line.
 
 // --- Library ---
 
@@ -24,6 +26,7 @@
  * this file). The generator replaces the guard with a bare store when ts-guarded-lengths is off.
  */
 export function truncate<T>(a: T[], n: number): void {
+  if (a.length - n <= 4) { while (a.length > n) a.pop(); return; }
   if (a.length > n) a.length = n;
 }
 

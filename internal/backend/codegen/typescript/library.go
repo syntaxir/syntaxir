@@ -103,7 +103,7 @@ func LibrarySource() (*library.Library, error) {
 var LibraryPrinting = pipe.New(pipe.Def[*library.Library, result.Output]{
 	Decl: pipe.Decl{Name: "print-ts-lib", Required: true, Obligation: "The file is the TypeScript library of the specialized compositions.",
 		Features: []pipe.FeatureID{codegen.TargetFeature.ID()},
-		Params:   []string{GuardedLengths, SharedEmptyFields, FrameReuse}, Patterns: []string{GuardedLengths, SharedEmptyFields, FrameReuse}},
+		Params:   []string{GuardedLengths, SharedEmptyFields, FrameReuse, PopShrinks}, Patterns: []string{GuardedLengths, SharedEmptyFields, FrameReuse, PopShrinks}},
 	In: library.IR, Out: result.IR,
 	Run: func(c *pipe.Ctx[*library.Library], l *library.Library) (result.Output, pass.PreservedSet, error) {
 		target, ok := pipe.Feature(c, codegen.TargetFeature).(*Target)
@@ -114,6 +114,7 @@ var LibraryPrinting = pipe.New(pipe.Def[*library.Library, result.Output]{
 			GuardedLengths:    c.Value(GuardedLengths) != 0 && c.Allow(GuardedLengths, nil),
 			SharedEmptyFields: c.Value(SharedEmptyFields) != 0 && c.Allow(SharedEmptyFields, nil),
 			FrameReuse:        c.Value(FrameReuse) != 0 && c.Allow(FrameReuse, nil),
+			PopShrinks:        c.Value(PopShrinks) != 0 && c.Allow(PopShrinks, nil),
 		})
 		if err != nil {
 			return nil, pass.PreserveNone(), err
