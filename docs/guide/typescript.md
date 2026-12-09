@@ -644,7 +644,7 @@ in strict TypeScript builds.
   The [performance board](https://syntaxir.dev/board/#sizes) gives the generated source and download sizes of
   the parsers it measures.
   Minified and compressed by a bundler, they are a fraction of that.
-- **Speed.** On Node.js 24 (Apple M-series), the JSON grammar parses a 262 KB document in about <!-- fig:typescript-json-parse-time -->24 ms<!-- /fig --> in code points,
+- **Speed.** On Node.js 24 (Apple M-series), the JSON grammar parses a 262 KB document in about <!-- fig:typescript-json-parse-time -->18 ms<!-- /fig --> in code points,
   once the code is warm. That is fine for editors and tools, but no match for `JSON.parse`: use a
   generated parser for formats that have no native parser.
 - **Stack.** Deep nesting needs a bigger stack than JavaScript gives by default (see
