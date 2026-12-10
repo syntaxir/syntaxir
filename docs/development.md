@@ -96,8 +96,11 @@ every contributor validates the same way; its header describes its options. It c
 **Golden paths.** A change under `testdata/grammars/`, `internal/runtime/{engine,state,document}/`, `internal/backend/codegen/`
 or `internal/analysis/lint/` (the paths in `hack/gate-paths.sh`) changes golden files or what generates them, and its long-tier
 tests are the ones that pin them. `ready.sh` refuses such a branch until `run-gate.sh full` (or a higher level) has passed on its
-exact tip: `run-gate.sh` writes `gates/<branch>.ok` with the tip and the levels after a passing run on a clean branch, and
-`ready.sh` reads it. The default tier alone does not pin these goldens.
+exact tip: `run-gate.sh` writes the record of the branch (`sxir_gate_record` in `lib.sh`, the branch's `/` and `%` percent-encoded)
+with the tip, the base the gate ran from, and the levels, after a passing run on a clean branch. `ready.sh` accepts it only when
+its base is at or before the merge base with `origin/main`, so the run must use the default base `origin/main` (a `-b` nearer
+the tip covers less and is refused). The record names the levels as run-gate.sh was given them, so a run with `docs engine` covers a golden change (it is not `auto`, which run-gate.sh does not take). Renames count as the
+removal of the old path, so a file moved out of a golden path is still a golden change. The default tier alone does not pin these goldens.
 
 The gate keeps the machine's tests within a memory budget, `SXIR_MEM_BUDGET_GB` (GiB, default 32). `hack/memguard.sh`
 sets `GOFLAGS` so that every test binary starts through `internal/testing/memguard`, and the gate runs as a job under a

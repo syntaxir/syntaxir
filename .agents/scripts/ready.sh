@@ -32,21 +32,31 @@ else
   range=origin/main
 fi
 "$here/../../hack/check-commits.sh" "$range" HEAD
-# A change to the golden paths (hack/gate-paths.sh) needs a passing full gate on this exact tip: run-gate.sh records
-# it as gates/<branch>.ok, with the levels it covered. The record is written only by run-gate.sh: do not write it by hand.
+# A change to the golden paths (hack/gate-paths.sh) needs a passing full gate on this exact tip, whose base covers the
+# branch's range since main: run-gate.sh writes that record (sxir_gate_record) with the tip, the base and the levels.
+# The range is origin/main's merge base with the tip, whatever --base says, so a stacked branch cannot hide its
+# parent's golden changes. --no-renames lists a file moved out of a golden path as changed too.
 # shellcheck source=../../hack/gate-paths.sh
 . "$here/../../hack/gate-paths.sh"
-touched=$(git diff --name-only "$base" "$sha" | grep -E "$GATE_GOLDEN_PATHS" | head -3 || true)
+mb=$(git merge-base origin/main "$sha")
+touched=$(git diff --no-renames --name-only "$mb" "$sha" | grep -E "$GATE_GOLDEN_PATHS" | head -3 || true)
 if [ -n "$touched" ]; then
-  rec=$sxir_state/gates/${branch//\//_}.ok
-  rtip=$(sed -n 's/^tip=\([0-9a-f]*\) .*/\1/p' "$rec" 2>/dev/null || true)
-  rlev=$(sed -n 's/^tip=[0-9a-f]* levels=//p' "$rec" 2>/dev/null || true)
+  rec=$(sxir_gate_record "$branch")
+  rtip= rbase= rlev=
+  if [ -f "$rec" ]; then
+    rtip=$(sed -n 's/^tip=\([0-9a-f]*\) .*/\1/p' "$rec")
+    rbase=$(sed -n 's/^tip=[0-9a-f]* base=\([0-9a-f]*\) .*/\1/p' "$rec")
+    rlev=$(sed -n 's/.* levels=//p' "$rec")
+  fi
+  covered=
   case " $rlev " in
   *" full "* | *" engine "* | *" all "*) covered=1 ;;
-  *) covered= ;;
   esac
-  if [ "$rtip" != "$sha" ] || [ -z "$covered" ]; then
-    die "the change touches golden paths ($(echo "$touched" | tr "\n" " ")) and no passing full gate on $(git rev-parse --short=9 "$sha") is recorded in $rec. Run: .agents/scripts/run-gate.sh -w $(git rev-parse --show-toplevel) full  (then ready.sh again)"
+  if [ "$rtip" = "$sha" ] && [ -n "$rbase" ] && [ -n "$covered" ] &&
+    git merge-base --is-ancestor "$rbase" "$mb" 2>/dev/null; then
+    :
+  else
+    die "the change touches golden paths ($(echo "$touched" | tr "\n" " ")) and no passing full gate on $(git rev-parse --short=9 "$sha") from a base at or before $(git rev-parse --short=9 "$mb") is recorded in $rec. Run: .agents/scripts/run-gate.sh -w $(git rev-parse --show-toplevel) full  (then ready.sh again)"
   fi
 fi
 mkdir -p "$sxir_state"

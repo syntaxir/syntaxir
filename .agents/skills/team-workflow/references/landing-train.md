@@ -35,7 +35,8 @@ Format: READY <branch> <sha> base <sha> | <scope, Refs #N> | <checks run, each w
 - A change under the golden paths (`hack/gate-paths.sh`: `testdata/grammars/`, the engine, state and document
   code, the generators, `internal/analysis/lint/`) needs `.agents/scripts/run-gate.sh full` (or `engine` or `all`)
   to pass on the exact tip first. `ready.sh` refuses the READY otherwise and names that command; `run-gate.sh`
-  writes the record it reads. The default tier does not cover the goldens.
+  writes the record it reads. Run it without `-b` (the base must be `origin/main`, or a commit at or before its merge
+  base with the branch); a nearer base is refused. The default tier does not cover the goldens.
 - A change to evaluation charges, emitted code or generated output runs the golden and
   mutant tests that pin them, even if they sit in the long tier. Run them targeted:
   `-tags sxir_long -run 'ActionCharges|OutputManifest|Mutant|DetectsMutation|Charges'` in the

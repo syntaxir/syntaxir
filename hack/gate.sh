@@ -209,7 +209,7 @@ chg=
 affected_load() {
 	[ -z "$aff_state" ] || return 0
 	if aff_raw=$("${GATE_AFFECTED_CMD:-hack/affected-tests.sh}" "$base" HEAD 2>/dev/null); then aff_state=ok; else aff_state=failed; fi
-	if chg=$(git diff --name-only "$base" HEAD 2>/dev/null); then chg_state=ok; else chg_state=failed; fi
+	if chg=$(git diff --no-renames --name-only "$base" HEAD 2>/dev/null); then chg_state=ok; else chg_state=failed; fi
 }
 aff_has_pkg() { # aff_has_pkg PATH...: one of the module-relative packages is affected
 	affected_load
