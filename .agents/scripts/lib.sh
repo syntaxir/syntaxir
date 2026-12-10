@@ -103,6 +103,11 @@ sxir_need_node() {
 # sxir_branch_ok BRANCH: the branch prefixes of AGENTS.md.
 sxir_branch_ok() { case $1 in feat/* | fix/* | perf/* | docs/*) return 0 ;; *) return 1 ;; esac; }
 
+# sxir_gate_record BRANCH prints the file that run-gate.sh writes after a passing gate on BRANCH and that ready.sh
+# reads: gates/<branch>.ok with '%' then '/' percent-encoded ('%' first), so that no two branches share a file
+# (fix/a_b and fix/a/b do not collide).
+sxir_gate_record() { local e=${1//%/%25}; e=${e//\//%2F}; printf '%s/gates/%s.ok\n' "$sxir_state" "$e"; }
+
 # sxir_lstart PID prints the start time of the process, which tells a process from a later one
 # that reuses its pid. Empty when the process is gone.
 sxir_lstart() { ps -o lstart= -p "$1" 2>/dev/null | sed 's/^ *//; s/ *$//' || true; }

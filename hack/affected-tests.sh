@@ -28,7 +28,7 @@ root=$(git rev-parse --show-toplevel)
 cd "$root"
 tmp=${TMPDIR:-/tmp}/affected.$$
 trap 'rm -f "$tmp.files" "$tmp.pkgs"' EXIT
-git diff --name-only "$base" "$head" > "$tmp.files"
+git diff --no-renames --name-only "$base" "$head" > "$tmp.files"
 # The packages are those of the checked-out tree. go list runs to a file, not into the pipe: a failing go list
 # must fail the script, not leave an empty package set that selects nothing.
 go list -json ./... > "$tmp.pkgs"

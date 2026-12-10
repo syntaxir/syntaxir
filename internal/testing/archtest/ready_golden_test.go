@@ -1,89 +1,284 @@
 package archtest
 
 import (
+	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 )
 
-// TestReadyRefusesGoldenChangeWithoutFullGate checks that ready.sh refuses a branch that changes a golden path
-// (hack/gate-paths.sh) until run-gate.sh has recorded a passing full gate on the exact tip, and accepts it then.
-// The branch is a throwaway repository with a bare origin: the ready script, its libraries and the commit checker
-// are copied from this tree, so the test runs the scripts as they are.
-func TestReadyRefusesGoldenChangeWithoutFullGate(t *testing.T) {
+// goldenStub stands in for hack/gate.sh: it passes, or exits with GATE_RC.
+const goldenStub = `#!/usr/bin/env bash
+sum=
+while [ $# -gt 0 ]; do case $1 in --summary) sum=$2; shift 2 ;; --base) shift 2 ;; *) shift ;; esac; done
+[ -z "$sum" ] || printf 'stub\texit 0\t0s\n' > "$sum"
+exit "${GATE_RC:-0}"
+`
+
+// goldenRepo is a throwaway repository with a bare origin, holding copies of the scripts that the golden check
+// runs (ready.sh, run-gate.sh, benchlock.sh, their libraries and the commit checker) and a stub gate. The scripts run
+// as they are in this tree; the state directory is the test's own.
+type goldenRepo struct {
+	t      *testing.T
+	env    []string
+	state  string
+	work   string
+	origin string
+}
+
+func newGoldenRepo(t *testing.T) *goldenRepo {
+	t.Helper()
 	needTools(t)
-	root, err := filepath.Abs("../../..")
+	root, err := filepath.Abs(filepath.Join("..", "..", ".."))
 	if err != nil {
 		t.Fatal(err)
 	}
 	tmp := t.TempDir()
-	state := filepath.Join(tmp, "state")
-	origin := filepath.Join(tmp, "origin.git")
-	work := filepath.Join(tmp, "work")
-	env := append(scriptEnv(t, state), "GIT_AUTHOR_NAME=Test", "GIT_AUTHOR_EMAIL=test@example.invalid",
+	r := &goldenRepo{t: t, state: filepath.Join(tmp, "state"), origin: filepath.Join(tmp, "origin.git"), work: filepath.Join(tmp, "work")}
+	r.env = append(scriptEnv(t, r.state), "GIT_AUTHOR_NAME=Test", "GIT_AUTHOR_EMAIL=test@example.invalid",
 		"GIT_COMMITTER_NAME=Test", "GIT_COMMITTER_EMAIL=test@example.invalid")
-
-	mustRun(t, tmp, env, "git", "init", "-q", "--bare", "-b", "main", origin)
-	mustRun(t, tmp, env, "git", "init", "-q", "-b", "main", work)
-	for _, f := range []string{"hack/check-commits.sh", "hack/gate-paths.sh", "hack/memguard-lib.sh", ".agents/scripts/lib.sh", ".agents/scripts/ready.sh"} {
-		body, err := os.ReadFile(filepath.Join(root, f))
+	mustRun(t, tmp, r.env, "git", "init", "-q", "--bare", "-b", "main", r.origin)
+	mustRun(t, tmp, r.env, "git", "init", "-q", "-b", "main", r.work)
+	for _, f := range []string{"hack/check-commits.sh", "hack/gate-paths.sh", ".agents/scripts/lib.sh", ".agents/scripts/ready.sh",
+		".agents/scripts/run-gate.sh", ".agents/scripts/benchlock.sh", ".agents/scripts/testslot.sh"} {
+		b, err := os.ReadFile(filepath.Join(root, f))
 		if err != nil {
 			t.Fatal(err)
 		}
-		mode := os.FileMode(0o644)
-		if strings.HasSuffix(f, ".sh") {
-			mode = 0o755
-		}
-		write(t, filepath.Join(work, f), string(body), mode)
+		write(t, filepath.Join(r.work, f), string(b), 0o755)
 	}
-	commit := func(msg string) {
-		t.Helper()
-		mustRun(t, work, env, "git", "add", "-A")
-		mustRun(t, work, env, "git", "commit", "-q", "-m", msg, "-m", "The body that the commit checker requires.")
-	}
-	commit("Start the throwaway repository")
-	mustRun(t, work, env, "git", "remote", "add", "origin", origin)
-	mustRun(t, work, env, "git", "push", "-q", "origin", "main")
-	mustRun(t, work, env, "git", "checkout", "-q", "-b", "fix/golden-check")
-	write(t, filepath.Join(work, "testdata/grammars/golang/hello.txt"), "a golden input\n", 0o644)
-	commit("Change a golden input")
-	mustRun(t, work, env, "git", "push", "-q", "origin", "fix/golden-check")
-	tip := strings.TrimSpace(mustRun(t, work, env, "git", "rev-parse", "HEAD"))
-	record := filepath.Join(state, "gates", "fix_golden-check.ok")
+	write(t, filepath.Join(r.work, "hack", "gate.sh"), goldenStub, 0o755)
+	copyMemguardLib(t, r.work)
+	write(t, filepath.Join(r.work, "testdata", "grammars", "golang", "hello.txt"), "hello\n", 0o644)
+	r.git("add", "-A")
+	r.git("commit", "-q", "-m", "Seed the throwaway repository", "-m", "The body that the commit checker requires.")
+	r.git("remote", "add", "origin", r.origin)
+	r.git("push", "-q", "origin", "main")
+	return r
+}
 
-	ready := func() (string, error) {
-		return runIn(t, work, env, "bash", filepath.Join(work, ".agents/scripts/ready.sh"),
-			"Refs #1", "test run: exit 0")
-	}
+func (r *goldenRepo) git(args ...string) string {
+	r.t.Helper()
+	return strings.TrimSpace(mustRun(r.t, r.work, r.env, "git", args...))
+}
 
-	// No record: refused, and the message names the command that writes it.
-	out, err := ready()
+func (r *goldenRepo) rev(ref string) string { return r.git("rev-parse", ref) }
+
+// branch creates and checks out name at from (default: the current HEAD).
+func (r *goldenRepo) branch(name string, from ...string) {
+	r.t.Helper()
+	args := append([]string{"checkout", "-q", "-b", name}, from...)
+	r.git(args...)
+}
+
+// commit stages every change of the worktree and commits it with a body.
+func (r *goldenRepo) commit(msg string) {
+	r.t.Helper()
+	r.git("add", "-A")
+	r.git("commit", "-q", "-m", msg, "-m", "The body that the commit checker requires.")
+}
+
+func (r *goldenRepo) push(branch string) { r.t.Helper(); r.git("push", "-q", "origin", branch) }
+
+func (r *goldenRepo) writeFile(path, content string) {
+	r.t.Helper()
+	write(r.t, filepath.Join(r.work, path), content, 0o644)
+}
+
+// ready runs ready.sh with the given arguments.
+func (r *goldenRepo) ready(args ...string) (string, error) {
+	r.t.Helper()
+	all := append([]string{filepath.Join(r.work, ".agents", "scripts", "ready.sh")}, args...)
+	return runIn(r.t, r.work, r.env, "bash", all...)
+}
+
+func (r *goldenRepo) readyOK(args ...string) string {
+	r.t.Helper()
+	out, err := r.ready(args...)
+	if err != nil {
+		r.t.Fatalf("ready.sh refused a change that it should accept: %v\n%s", err, out)
+	}
+	return out
+}
+
+func (r *goldenRepo) readyRefused(args ...string) string {
+	r.t.Helper()
+	out, err := r.ready(args...)
 	if err == nil {
-		t.Fatalf("ready.sh accepted a golden change without a full gate:\n%s", out)
+		r.t.Fatalf("ready.sh accepted a change that it should refuse:\n%s", out)
 	}
-	if !strings.Contains(out, "run-gate.sh -w") || !strings.Contains(out, " full") {
-		t.Fatalf("refusal does not name the gate command:\n%s", out)
-	}
+	return out
+}
 
-	// A record of a gate that did not cover full or a higher level is refused too.
-	write(t, record, "tip="+tip+" levels=docs \n", 0o644)
-	if out, err := ready(); err == nil {
-		t.Fatalf("ready.sh accepted a docs-level record for a golden change:\n%s", out)
-	}
+// runGate runs run-gate.sh on the worktree with extra environment.
+func (r *goldenRepo) runGate(env []string, args ...string) (string, error) {
+	r.t.Helper()
+	all := append([]string{filepath.Join(r.work, ".agents", "scripts", "run-gate.sh"), "-w", r.work}, args...)
+	return runIn(r.t, r.work, append(append([]string{}, r.env...), env...), "bash", all...)
+}
 
-	// A full record for another tip is refused.
-	write(t, record, "tip=0000000000000000000000000000000000000000 levels=full \n", 0o644)
-	if out, err := ready(); err == nil {
-		t.Fatalf("ready.sh accepted a record for another tip:\n%s", out)
-	}
+// recordPath is the file that sxir_gate_record names for branch.
+func (r *goldenRepo) recordPath(branch string) string {
+	r.t.Helper()
+	out := mustRun(r.t, r.work, r.env, "bash", "-c", `. "$0" && sxir_gate_record "$1"`,
+		filepath.Join(r.work, ".agents", "scripts", "lib.sh"), branch)
+	return strings.TrimSpace(out)
+}
 
-	// A passing full gate on this tip is accepted, and the READY line is appended.
-	write(t, record, "tip="+tip+" levels=full \n", 0o644)
-	if out, err := ready(); err != nil {
-		t.Fatalf("ready.sh refused a golden change with a full gate on its tip: %v\n%s", err, out)
+func (r *goldenRepo) writeRecord(branch, content string) {
+	r.t.Helper()
+	write(r.t, r.recordPath(branch), content, 0o644)
+}
+
+func (r *goldenRepo) mustExist(path string) string {
+	r.t.Helper()
+	b, err := os.ReadFile(path)
+	if err != nil {
+		r.t.Fatalf("expected the record %s: %v", path, err)
 	}
-	if line, _ := os.ReadFile(filepath.Join(state, "landing-train.md")); !strings.Contains(string(line), "READY fix/golden-check") {
-		t.Fatalf("no READY line was appended:\n%s", line)
+	return string(b)
+}
+
+func (r *goldenRepo) mustNotExist(path string) {
+	r.t.Helper()
+	if _, err := os.Stat(path); err == nil {
+		r.t.Fatalf("the record %s was written, want none", path)
 	}
+}
+
+// TestReadyRefusesGoldenChangeWithoutFullGate checks that ready.sh refuses a branch that changes a golden path
+// (hack/gate-paths.sh) until a passing gate has been recorded for its tip, from a base that covers the branch's
+// range since main, and that run-gate.sh writes that record only after a passing run.
+func TestReadyRefusesGoldenChangeWithoutFullGate(t *testing.T) {
+	t.Run("refused without a record, and the message names the gate", func(t *testing.T) {
+		r := newGoldenRepo(t)
+		r.branch("fix/golden-check")
+		r.writeFile("testdata/grammars/golang/hello.txt", "a golden input\n")
+		r.commit("Change a golden input")
+		r.push("fix/golden-check")
+		out := r.readyRefused("Refs #1", "test run: exit 0")
+		if !strings.Contains(out, "run-gate.sh -w") || !strings.Contains(out, " full") {
+			t.Fatalf("refusal does not name the gate command:\n%s", out)
+		}
+	})
+
+	t.Run("a record must name the tip, a base at or before main, and a level that covers it", func(t *testing.T) {
+		r := newGoldenRepo(t)
+		r.branch("fix/golden-check")
+		r.writeFile("testdata/grammars/golang/hello.txt", "a golden input\n")
+		r.commit("Change a golden input")
+		r.push("fix/golden-check")
+		tip := r.rev("HEAD")
+		main := r.rev("origin/main")
+
+		r.writeRecord("fix/golden-check", "tip=0000000000000000000000000000000000000000 base="+main+" levels=full \n")
+		r.readyRefused("Refs #1", "checks")
+
+		r.writeRecord("fix/golden-check", "tip="+tip+" base="+main+" levels=docs \n")
+		r.readyRefused("Refs #1", "checks")
+
+		// The shape of the bypass: a gate over the empty range from the tip itself.
+		r.writeRecord("fix/golden-check", "tip="+tip+" base="+tip+" levels=full \n")
+		r.readyRefused("Refs #1", "checks")
+
+		// A record that covers the range from main at the tip, with "docs engine", is accepted.
+		r.writeRecord("fix/golden-check", "tip="+tip+" base="+main+" levels=docs engine \n")
+		r.readyOK("Refs #1", "checks")
+		if line := r.mustExist(filepath.Join(r.state, "landing-train.md")); !strings.Contains(line, "READY fix/golden-check") {
+			t.Fatalf("no READY line was appended:\n%s", line)
+		}
+	})
+
+	t.Run("a gate with -b HEAD full writes a record that ready refuses", func(t *testing.T) {
+		r := newGoldenRepo(t)
+		r.branch("fix/bypass")
+		r.writeFile("testdata/grammars/golang/hello.txt", "a golden input\n")
+		r.commit("Change a golden input")
+		r.push("fix/bypass")
+		if out, err := r.runGate(nil, "-b", "HEAD", "full"); err != nil {
+			t.Fatalf("run-gate.sh -b HEAD full: %v\n%s", err, out)
+		}
+		r.mustExist(r.recordPath("fix/bypass"))
+		r.readyRefused("Refs #1", "checks")
+	})
+
+	t.Run("a full gate from main writes a record that ready accepts", func(t *testing.T) {
+		r := newGoldenRepo(t)
+		r.branch("fix/golden-e2e")
+		r.writeFile("testdata/grammars/golang/hello.txt", "a golden input\n")
+		r.commit("Change a golden input")
+		r.push("fix/golden-e2e")
+		tip := r.rev("HEAD")
+		main := r.rev("origin/main")
+		if out, err := r.runGate(nil, "full"); err != nil {
+			t.Fatalf("run-gate.sh full: %v\n%s", err, out)
+		}
+		got := r.mustExist(r.recordPath("fix/golden-e2e"))
+		if want := "tip=" + tip + " base=" + main + " levels=full \n"; got != want {
+			t.Fatalf("record = %q, want %q", got, want)
+		}
+		r.readyOK("Refs #1", "checks")
+	})
+
+	t.Run("a failed or memory-stopped gate writes no record", func(t *testing.T) {
+		r := newGoldenRepo(t)
+		r.branch("fix/failing")
+		r.writeFile("testdata/grammars/golang/hello.txt", "a golden input\n")
+		r.commit("Change a golden input")
+		r.push("fix/failing")
+		for _, c := range []struct {
+			rc   string
+			code int
+		}{{"1", 1}, {"76", 76}} {
+			out, err := r.runGate([]string{"GATE_RC=" + c.rc}, "docs")
+			var ee *exec.ExitError
+			if !errors.As(err, &ee) || ee.ExitCode() != c.code {
+				t.Fatalf("GATE_RC=%s: run-gate.sh exit %v, want %d\n%s", c.rc, err, c.code, out)
+			}
+			r.mustNotExist(r.recordPath("fix/failing"))
+		}
+	})
+
+	t.Run("a change outside the golden paths passes without a record", func(t *testing.T) {
+		r := newGoldenRepo(t)
+		r.branch("fix/docs")
+		r.writeFile("docs/development.md", "text\n")
+		r.commit("Add a document")
+		r.push("fix/docs")
+		r.readyOK("Refs #1", "checks")
+	})
+
+	t.Run("a rename out of a golden path is refused", func(t *testing.T) {
+		r := newGoldenRepo(t)
+		r.branch("fix/rename")
+		if err := os.MkdirAll(filepath.Join(r.work, "moved"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		r.git("mv", "testdata/grammars/golang/hello.txt", "moved/hello.txt")
+		r.commit("Move a golden input out of the corpus")
+		r.push("fix/rename")
+		r.readyRefused("Refs #1", "checks")
+	})
+
+	t.Run("a stacked branch cannot hide its parent's golden change", func(t *testing.T) {
+		r := newGoldenRepo(t)
+		r.branch("fix/parent")
+		r.writeFile("testdata/grammars/golang/hello.txt", "a golden input\n")
+		r.commit("Change a golden input")
+		r.push("fix/parent")
+		r.branch("fix/child", "fix/parent")
+		r.writeFile("docs/development.md", "text\n")
+		r.commit("Add a document")
+		r.push("fix/child")
+		r.readyRefused("--base", "fix/parent", "Refs #1", "checks")
+	})
+
+	t.Run("branches whose names differ only in '/' or '_' get different records", func(t *testing.T) {
+		r := newGoldenRepo(t)
+		if a, b := r.recordPath("fix/a_b"), r.recordPath("fix/a/b"); a == b {
+			t.Fatalf("fix/a_b and fix/a/b share the record %s", a)
+		}
+	})
 }
