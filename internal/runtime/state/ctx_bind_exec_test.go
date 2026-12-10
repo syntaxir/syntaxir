@@ -146,7 +146,7 @@ func (p *Parser) confCtxKeep(c CtxState, r *Rule, pos int, min int, key KeyVals,
 		e = p.leaderEntry()
 	} else {
 		e = new(MemoEntry)
-		*e = MemoEntry{Node: value, Ok: ok, End: int32(end), Examined: int32(p.Hw), From: int32(p.lw), silent: silent, Vgen: p.Gen, Positional: r.Positional}
+		*e = MemoEntry{Node: value, Ok: ok, End: int32(end), Examined: uint32(p.Hw), From: int32(p.lw), silent: silent, Vgen: p.Gen, Positional: r.Positional}
 		e.SetRecs(errs)
 	}
 	e.Far = int32(far)

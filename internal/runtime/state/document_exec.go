@@ -46,7 +46,7 @@ func (p *Parser) AdvanceEntry(e *MemoEntry, log []DocEdit) bool {
 	}
 	e.Pos += int32(shift)
 	e.End += int32(shift)
-	e.From, e.Examined = int32(from), int32(examined)
+	e.From, e.Examined = int32(from), uint32(examined)
 	e.Far += int32(shift)
 	e.shift += int32(vshift)
 	e.Vgen = uint32(len(log))
@@ -95,7 +95,7 @@ func AdvanceEntry(e *MemoEntry, log []DocEdit) bool {
 	}
 	e.Pos += int32(shift)
 	e.End += int32(shift)
-	e.From, e.Examined = int32(from), int32(examined)
+	e.From, e.Examined = int32(from), uint32(examined)
 	e.Far += int32(shift)
 	e.shift += int32(vshift)
 	e.Vgen = uint32(len(log))

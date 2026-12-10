@@ -51,7 +51,7 @@ func TestAdvanceEntryMatchesItsContract(t *testing.T) {
 			log[i] = DocEdit{Start: start, End: end, Delta: rng.IntN(5) - 2}
 		}
 		pos := rng.IntN(24)
-		before := MemoEntry{Pos: int32(pos), From: int32(pos - rng.IntN(2)), Examined: int32(pos + rng.IntN(6)), End: int32(pos + rng.IntN(3)), Far: int32(pos + rng.IntN(7)),
+		before := MemoEntry{Pos: int32(pos), From: int32(pos - rng.IntN(2)), Examined: uint32(pos + rng.IntN(6)), End: int32(pos + rng.IntN(3)), Far: int32(pos + rng.IntN(7)),
 			Growing: rng.IntN(16) == 0, Positional: rng.IntN(8) == 0, shift: int32(rng.IntN(3)),
 			Vgen: uint32(rng.IntN(len(log) + 1))}
 		if rng.IntN(8) == 0 {
@@ -71,7 +71,7 @@ func TestAdvanceEntryMatchesItsContract(t *testing.T) {
 				want.Pos += int32(ed.Delta)
 				want.End += int32(ed.Delta)
 				want.From += int32(ed.Delta)
-				want.Examined += int32(ed.Delta)
+				want.Examined = uint32(int(want.Examined) + ed.Delta)
 				want.Far += int32(ed.Delta)
 				want.shift += int32(ed.Delta)
 			}
@@ -114,7 +114,7 @@ func TestMemoLookupChargesItsPendingEdits(t *testing.T) {
 	}
 	store := func(p *Parser, k MemoKey, from, examined int) {
 		e := p.Memo.Alloc()
-		*e = MemoEntry{Ok: true, End: int32(k.Pos + 1), From: int32(from), Examined: int32(examined), Vgen: p.Gen}
+		*e = MemoEntry{Ok: true, End: int32(k.Pos + 1), From: int32(from), Examined: uint32(examined), Vgen: p.Gen}
 		p.MemoPut(k, e)
 	}
 	edit := func(p *Parser, start, end, delta int) {
@@ -381,7 +381,7 @@ func TestMemoChargesMatchTheModel(t *testing.T) {
 				want := costBound(model, storeOp, args)
 				got := spent(p, func() {
 					e := p.Memo.Alloc()
-					*e = MemoEntry{Ok: true, End: int32(pos + 1), From: int32(from), Examined: int32(examined), Vgen: p.Gen}
+					*e = MemoEntry{Ok: true, End: int32(pos + 1), From: int32(from), Examined: uint32(examined), Vgen: p.Gen}
 					p.MemoPut(keyOf(pos, v), e)
 					delete(decided, e)
 				})

@@ -204,7 +204,7 @@ func (m *engineMachine) Call(o *code.Op, args []any) (res []any) {
 		return []any{p.MemoPut(m.key(args), e)}
 	case "memo.examine":
 		e := args[0].(*MemoEntry)
-		e.Growing, e.Examined, e.From, e.Positional = false, int32(args[2].(int64)), e.Pos, false
+		e.Growing, e.Examined, e.From, e.Positional = false, uint32(args[2].(int64)), e.Pos, false
 		if args[1].(bool) {
 			e.From--
 		}
