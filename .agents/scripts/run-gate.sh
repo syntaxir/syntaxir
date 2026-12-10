@@ -30,6 +30,18 @@ shift $((OPTIND - 1))
 wt=$(cd "$wt" && git rev-parse --show-toplevel)
 [ -x "$wt/hack/gate.sh" ] || die "$wt/hack/gate.sh is missing: rebase on a main that has the gate"
 [ -n "$tag" ] || tag=$(basename "$wt")
+# record_gate WT TIP LEVEL...: after a passing gate on a clean branch at TIP, write gates/<branch>.ok (tip and levels,
+# the format of train-<name>.ok) for ready.sh, which requires it for a change to the golden paths
+# (hack/gate-paths.sh). The branch's "/" becomes "_" in the file name. Nothing is written for a detached HEAD, a
+# worktree that moved during the gate, or uncommitted changes.
+record_gate() {
+  local wt=$1 tip=$2 br
+  shift 2
+  br=$(git -C "$wt" symbolic-ref -q --short HEAD) || return 0
+  [ "$(git -C "$wt" rev-parse HEAD)" = "$tip" ] || return 0
+  [ -z "$(git -C "$wt" status --porcelain --untracked-files=no)" ] || return 0
+  echo "tip=$tip levels=$(printf '%s\n' "$@" | sort -u | tr '\n' ' ')" > "$sxir_state/gates/${br//\//_}.ok"
+}
 class=docs
 for l in "$@"; do
   case $l in
@@ -51,9 +63,11 @@ case $class in
   *) die "internal: class $class" ;;
 esac
 echo "run-gate: $* in $wt (class $class), log $log"
+tip=$(git -C "$wt" rev-parse HEAD)
 rc=0
 ${wrap[@]+"${wrap[@]}"} "${run[@]}" > "$log" 2>&1 || rc=$?
 [ -f "$sum" ] && cat "$sum"
 echo "run-gate: exit $rc (log $log)"
 [ "$rc" = 0 ] || tail -n 15 "$log"
+[ "$rc" != 0 ] || record_gate "$wt" "$tip" "$@"
 exit "$rc"

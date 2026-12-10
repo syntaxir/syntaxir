@@ -95,6 +95,8 @@ done
 [ -z "$summary" ] || case $summary in /*) ;; *) summary=$PWD/$summary ;; esac
 root=$(git rev-parse --show-toplevel)
 cd "$root"
+# shellcheck source=gate-paths.sh
+. "$root/hack/gate-paths.sh"
 nice_n=${GATE_NICE:-0}
 [ -n "$summary" ] || summary=${TMPDIR:-/tmp}/gate-summary.$$.txt
 
@@ -217,14 +219,13 @@ aff_has_pkg() { # aff_has_pkg PATH...: one of the module-relative packages is af
 	return 1
 }
 aff_has_marker() { affected_load; [ "$aff_state" = ok ] || return 0; has_line "$aff_raw" -x "# $1"; }
-docs_changed() { affected_load; [ "$chg_state" = ok ] || return 0; has_line "$chg" -E '^(docs/|spec/|site/|README\.md$)'; }
+docs_changed() { affected_load; [ "$chg_state" = ok ] || return 0; has_line "$chg" -E "$GATE_DOCS_PATHS"; }
 # skipstep NAME REASON: a step that the gate leaves out, listed in the plan and the summary as "NAME skipped (REASON)".
 skipstep() { step "$1" "skipped ($2)" ":skip:$2"; }
 
 want() { local l; for l in "${levels[@]}"; do [ "$l" = "$1" ] && return 0; done; return 1; }
 
 # auto (see the header): it replaces itself in the levels by the levels it chooses.
-GATE_ENGINE_PATHS='^(internal/runtime/|pkg/runtime/|internal/backend/|internal/testing/codegentest/)'
 if want auto; then
 	affected_load
 	chosen=()

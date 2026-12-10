@@ -32,6 +32,23 @@ else
   range=origin/main
 fi
 "$here/../../hack/check-commits.sh" "$range" HEAD
+# A change to the golden paths (hack/gate-paths.sh) needs a passing full gate on this exact tip: run-gate.sh records
+# it as gates/<branch>.ok, with the levels it covered. The record is written only by run-gate.sh: do not write it by hand.
+# shellcheck source=../../hack/gate-paths.sh
+. "$here/../../hack/gate-paths.sh"
+touched=$(git diff --name-only "$base" "$sha" | grep -E "$GATE_GOLDEN_PATHS" | head -3 || true)
+if [ -n "$touched" ]; then
+  rec=$sxir_state/gates/${branch//\//_}.ok
+  rtip=$(sed -n 's/^tip=\([0-9a-f]*\) .*/\1/p' "$rec" 2>/dev/null || true)
+  rlev=$(sed -n 's/^tip=[0-9a-f]* levels=//p' "$rec" 2>/dev/null || true)
+  case " $rlev " in
+  *" full "* | *" engine "* | *" all "*) covered=1 ;;
+  *) covered= ;;
+  esac
+  if [ "$rtip" != "$sha" ] || [ -z "$covered" ]; then
+    die "the change touches golden paths ($(echo "$touched" | tr "\n" " ")) and no passing full gate on $(git rev-parse --short=9 "$sha") is recorded in $rec. Run: .agents/scripts/run-gate.sh -w $(git rev-parse --show-toplevel) full  (then ready.sh again)"
+  fi
+fi
 mkdir -p "$sxir_state"
 line="READY $branch $(git rev-parse --short=9 "$sha") base $baseinfo | $scope | $checks | $review"
 printf '%s\n' "$line" >> "$sxir_state/landing-train.md"
