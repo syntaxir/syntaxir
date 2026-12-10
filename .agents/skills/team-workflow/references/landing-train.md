@@ -32,6 +32,10 @@ Format: READY <branch> <sha> base <sha> | <scope, Refs #N> | <checks run, each w
   [machine load](machine-load.md) for the run classes).
 - Lanes do not run the `engine` or `full` levels (generation, alpha-parsers); the train gate does. When the generator changed, diff the
   `sxir gen` output of the affected grammars against main.
+- A change under the golden paths (`hack/gate-paths.sh`: `testdata/grammars/`, the engine, state and document
+  code, the generators, `internal/analysis/lint/`) needs `.agents/scripts/run-gate.sh full` (or `engine` or `all`)
+  to pass on the exact tip first. `ready.sh` refuses the READY otherwise and names that command; `run-gate.sh`
+  writes the record it reads. The default tier does not cover the goldens.
 - A change to evaluation charges, emitted code or generated output runs the golden and
   mutant tests that pin them, even if they sit in the long tier. Run them targeted:
   `-tags sxir_long -run 'ActionCharges|OutputManifest|Mutant|DetectsMutation|Charges'` in the

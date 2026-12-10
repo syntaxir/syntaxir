@@ -446,6 +446,11 @@ func TestGateDocsDetection(t *testing.T) {
 	w := t.TempDir()
 	env := append(scriptEnv(t, t.TempDir()), "GATE_AFFECTED_CMD=true")
 	write(t, filepath.Join(w, "hack", "gate.sh"), string(b), 0o755)
+	paths, err := os.ReadFile(filepath.Join("..", "..", "..", "hack", "gate-paths.sh"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(w, "hack", "gate-paths.sh"), string(paths), 0o644)
 	mustRun(t, w, env, "git", "init", "-q", "-b", "main")
 	mustRun(t, w, env, "git", "add", ".")
 	mustRun(t, w, env, "git", "commit", "-q", "-m", "Seed")

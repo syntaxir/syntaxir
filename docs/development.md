@@ -93,6 +93,12 @@ every contributor validates the same way; its header describes its options. It c
 | `all` | A release | The whole tree in the long tier |
 | `auto` | Any change | The levels above that the changed paths need |
 
+**Golden paths.** A change under `testdata/grammars/`, `internal/runtime/{engine,state,document}/`, `internal/backend/codegen/`
+or `internal/analysis/lint/` (the paths in `hack/gate-paths.sh`) changes golden files or what generates them, and its long-tier
+tests are the ones that pin them. `ready.sh` refuses such a branch until `run-gate.sh full` (or a higher level) has passed on its
+exact tip: `run-gate.sh` writes `gates/<branch>.ok` with the tip and the levels after a passing run on a clean branch, and
+`ready.sh` reads it. The default tier alone does not pin these goldens.
+
 The gate keeps the machine's tests within a memory budget, `SXIR_MEM_BUDGET_GB` (GiB, default 32). `hack/memguard.sh`
 sets `GOFLAGS` so that every test binary starts through `internal/testing/memguard`, and the gate runs as a job under a
 watch that measures its other processes (the go command, compilers, linkers, scripts). Guards and watches write what

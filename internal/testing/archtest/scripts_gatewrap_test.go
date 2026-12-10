@@ -29,6 +29,11 @@ func TestGateStepsRunThroughTheirWrapper(t *testing.T) {
 	state := t.TempDir()
 	env := scriptEnv(t, state)
 	write(t, filepath.Join(w, "hack", "gate.sh"), string(b), 0o755)
+	paths, err := os.ReadFile(filepath.Join("..", "..", "..", "hack", "gate-paths.sh"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(w, "hack", "gate-paths.sh"), string(paths), 0o644)
 	log := filepath.Join(state, "wrapper.log")
 	// The stub is named benchlock.sh: gate.sh's run_step picks the wrapper by its name.
 	wrap := "#!/bin/sh\necho \"$SXIR_MEM_CLASS $SXIR_CPU_NICE $*\" >> '" + log + "'\nwhile [ \"$1\" != bash ]; do shift; done\nexec \"$@\"\n"
@@ -129,6 +134,11 @@ func TestGateExitsWithTheFailedStepStatus(t *testing.T) {
 	state := t.TempDir()
 	env := scriptEnv(t, state)
 	write(t, filepath.Join(w, "hack", "gate.sh"), string(b), 0o755)
+	paths, err := os.ReadFile(filepath.Join("..", "..", "..", "hack", "gate-paths.sh"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(w, "hack", "gate-paths.sh"), string(paths), 0o644)
 	// The stub stands for benchlock.sh and stops the step with the memory-stop status.
 	write(t, filepath.Join(state, "benchlock.sh"), "#!/bin/sh\nexit 76\n", 0o755)
 	mustRun(t, w, env, "git", "init", "-q", "-b", "main")

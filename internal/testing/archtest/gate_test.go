@@ -67,6 +67,11 @@ func TestGateGroupRunsStepsTogether(t *testing.T) {
 	w := t.TempDir()
 	bin := t.TempDir()
 	write(t, filepath.Join(w, "hack", "gate.sh"), string(b), 0o755)
+	paths, err := os.ReadFile(filepath.Join("..", "..", "..", "hack", "gate-paths.sh"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(w, "hack", "gate-paths.sh"), string(paths), 0o644)
 	copyMemguardLib(t, w)
 	write(t, filepath.Join(w, "hack", "test-alpha-parsers.sh"), gateStubStep("alpha", "ALPHA_RC"), 0o755)
 	write(t, filepath.Join(w, "hack", "test-reference-tags.sh"), gateStubStep("ref", "REF_RC"), 0o755)
@@ -174,6 +179,11 @@ func TestGateAutoChoosesLevels(t *testing.T) {
 	}
 	w := t.TempDir()
 	write(t, filepath.Join(w, "hack", "gate.sh"), string(b), 0o755)
+	paths, err := os.ReadFile(filepath.Join("..", "..", "..", "hack", "gate-paths.sh"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(w, "hack", "gate-paths.sh"), string(paths), 0o644)
 	write(t, filepath.Join(w, "affected.sh"), "#!/bin/sh\n[ -z \"${GATE_TEST_FAIL:-}\" ] || exit 1\nprintf '%b' \"$GATE_TEST_AFFECTED\"\n", 0o755)
 	env := append(scriptEnv(t, t.TempDir()), "GATE_AFFECTED_CMD="+filepath.Join(w, "affected.sh"))
 	mustRun(t, w, env, "git", "init", "-q", "-b", "main")
