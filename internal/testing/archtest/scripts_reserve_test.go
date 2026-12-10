@@ -243,6 +243,12 @@ func TestMemguardPlanDefaultsToTheTypicalPeak(t *testing.T) {
 		{"light: four light peaks: too few, SXIR_MEM_LIGHT_GB", key, "light", classed("other", "light", "l", 8*gib, 8*gib, 8*gib, 8*gib), nil, fmt.Sprint(4 * gib)},
 		{"light: a gate counts only the light gates", gateKey, "light", merge(classed("gate", "light", "g", 6*gib, 6*gib, 6*gib, 6*gib, 6*gib), classed("other", "light", "l", 9*gib, 9*gib, 9*gib, 9*gib, 9*gib)), nil, margin(6 * gib)},
 		{"alone keeps the budget", key, "alone", oneToTen, nil, budget},
+		// A key is a command, which may span lines (a bash -c script, as a gate step runs) and hold
+		// backslashes: it still plans the typical peak of its kind, not the whole budget.
+		{"a command of several lines: the typical peak", "bash -c args='-tags x'\ngo test $args ./...", "heavy", oneToTen, nil, margin(9 * gib)},
+		{"a gate of several lines: the typical gate peak", "bash -c cd x &&\nhack/gate.sh --base OUT code", "heavy",
+			merge(peaks("gate", 8*gib, 8*gib, 8*gib, 8*gib, 8*gib), oneToTen), nil, margin(8 * gib)},
+		{"a command with backslashes: the typical peak", `go test -run 'A\.B|C\\' ./...`, "heavy", oneToTen, nil, margin(9 * gib)},
 	}
 	for _, c := range cases {
 		got := reservePlanWith(t, c.key, c.class, c.history, c.env...)
@@ -296,15 +302,17 @@ func TestMemguardHistoryRecordsTheClass(t *testing.T) {
 }
 
 // TestMemguardPlanKeysTheCommand checks mg_key: a worktree path is written as WT and the values of the output
-// options are dropped, so that every lane shares the history of a command; the command's own words stay.
+// options are dropped, so that every lane shares the history of a command; the command's own words stay, and a
+// command of several lines is one line (its history holds the key on its first line).
 func TestMemguardPlanKeysTheCommand(t *testing.T) {
 	needTools(t)
-	script := `source "$1"; mg_key go test -run X -o /tmp/out.bin --base origin/main ./pkg/...` + "\n" + `mg_key --summary s.md -coverprofile c.out`
+	script := `source "$1"; mg_key go test -run X -o /tmp/out.bin --base origin/main ./pkg/...` + "\n" + `mg_key --summary s.md -coverprofile c.out` +
+		"\n" + `mg_key bash -c "$(printf 'a=1\ngo test --base origin/main ./x')"`
 	out, err := runIn(t, ".", inheritedEnv(), "bash", "-c", script, "bash", filepath.Join(moduleRoot, "hack", "memguard-lib.sh"))
 	if err != nil {
 		t.Fatalf("mg_key: %v: %s", err, out)
 	}
-	want := "go test -run X -o OUT --base OUT ./pkg/...\n--summary OUT -coverprofile OUT\n"
+	want := "go test -run X -o OUT --base OUT ./pkg/...\n--summary OUT -coverprofile OUT\nbash -c a=1 go test --base OUT ./x\n"
 	if out != want {
 		t.Errorf("mg_key:\n%q\nwant\n%q", out, want)
 	}

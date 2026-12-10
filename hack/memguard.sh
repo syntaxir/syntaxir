@@ -171,7 +171,9 @@ if [ "$mode" = plan ]; then
 	# The default of a heavy or light command without history: the SXIR_MEM_DEFAULT_PCT percentile (nearest
 	# rank) of the peaks of the commands of its class and kind in the history, a gate (hack/gate.sh) or any
 	# other command, when the history holds at least SXIR_MEM_DEFAULT_SAMPLES of them; empty otherwise. The history files
-	# are the 40-digit names; a "<name>.<pid>" is a history being written.
+	# are the 40-digit names; a "<name>.<pid>" is a history being written. The key reaches awk through the
+	# environment, not -v: -v rejects a value with a newline and rewrites its backslash escapes, and a key is a
+	# command, which may hold both.
 	pct=${SXIR_MEM_DEFAULT_PCT:-90}
 	case $pct in '' | *[!0-9]* | 0) die "SXIR_MEM_DEFAULT_PCT must be an integer from 1 to 100, not '$pct'" ;; esac
 	[ "$pct" -le 100 ] || die "SXIR_MEM_DEFAULT_PCT must be an integer from 1 to 100, not '$pct'"
@@ -181,9 +183,9 @@ if [ "$mode" = plan ]; then
 	case $floor_gb in '' | *[!0-9.]* | *.*.* | .*) die "SXIR_MEM_DEFAULT_FLOOR_GB must be a positive number of GiB, not '$floor_gb'" ;; esac
 	typical=
 	if [ "$class" != alone ] && [ -z "$peak" ] && [ -d "$dir/reserve/history" ]; then
-		typical=$(find "$dir/reserve/history" -type f -name '[0-9a-f]*' ! -name '*.*' -exec awk -v C="$class" 'FNR == 1 { l = $0 } FNR == 2 && $1 == "class" && $2 == C { print l }' {} + 2>/dev/null | awk -v K="$key" -v Q="$pct" -v S="$samples" '
+		typical=$(find "$dir/reserve/history" -type f -name '[0-9a-f]*' ! -name '*.*' -exec awk -v C="$class" 'FNR == 1 { l = $0 } FNR == 2 && $1 == "class" && $2 == C { print l }' {} + 2>/dev/null | K=$key awk -v Q="$pct" -v S="$samples" '
 			function kind(k) { return k ~ /gate\.sh( |$)/ ? "gate" : "other" }
-			BEGIN { want = kind(K) }
+			BEGIN { want = kind(ENVIRON["K"]) }
 			$1 ~ /^[0-9]+$/ { k = $0; sub(/^[0-9]+ /, "", k); if (kind(k) == want) v[n++] = $1 + 0 }
 			END {
 				if (n < S) exit

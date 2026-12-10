@@ -168,9 +168,12 @@ mg_hack_dir() { cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P; }
 # command, and the values of the options that name an output (--base, --summary, -o and the profiles)
 # dropped, since they do not change what runs. Commands that differ in packages, tags, -run or -p have
 # their own history: a command without history reserves the typical peak of its kind (memguard.sh plan).
+# A key is one line, since its history writes it on the first line ("<peak> <key>", then "class" and "cpu"
+# lines): a command that spans lines (a bash -c script) has each newline written as a space.
 mg_key() {
   local s w
   s="$*"
+  s=${s//$'\n'/ }
   while IFS= read -r w; do
     [ -n "$w" ] && s=${s//"$w"/WT}
   done < <(git worktree list --porcelain 2>/dev/null | sed -n 's/^worktree //p')
