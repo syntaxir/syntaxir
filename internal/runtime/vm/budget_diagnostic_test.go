@@ -190,7 +190,7 @@ func TestBudgetDiagnosticRecoveredLists(t *testing.T) {
 					aborted()
 				}
 				after, _ := json.Marshal(records)
-				if string(before) != string(after) || records[0] != a || nodes.D(retained).Text() != "retained" || nodes.D(retained).Fields()[0].Value != "stable" {
+				if string(before) != string(after) || records[0] != a || nodes.D(retained).Text() != "retained" || nodes.D(retained).FieldAt(0).Value != "stable" {
 					t.Fatal("copy changed retained errors, alias pointers or Node")
 				}
 			})

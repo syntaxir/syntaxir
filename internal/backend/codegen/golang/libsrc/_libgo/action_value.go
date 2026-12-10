@@ -131,7 +131,7 @@ func (p *Parser) nodeElems(n *valueimpl.Node) []*valueimpl.Node {
 // (valueimpl.ShiftField).
 func (p *Parser) nodeField(n *valueimpl.Node, name string) (any, bool) {
 	t, d := valueimpl.Follow(n, 0)
-	v, ok := D(t).Fields().Get(name)
+	v, ok := D(t).FieldValue(name)
 	return valueimpl.ShiftField(v, d, p.shift), ok
 }
 

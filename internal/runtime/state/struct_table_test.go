@@ -117,7 +117,7 @@ func TestEngineValueStructTableActionCode(t *testing.T) {
 				if len(p.Created) == 1 && p.Created[0] == n {
 					got[k] += conform.StructRecorded
 				}
-				fieldsOf[k] = fmt.Sprint(nodes.D(n).Fields())
+				fieldsOf[k] = fmt.Sprint(nodes.D(n).AppendFields(nil))
 				if controlled {
 					used[k] = p.Control.Used
 				}

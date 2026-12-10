@@ -42,7 +42,7 @@ func assertUndoRestored(t *testing.T, f *state.Frame, nodes []*valueimpl.Node) {
 	if f.Vals[0] != nodes[0] || f.Vals[1] != nodes[2] {
 		t.Fatalf("restored slots = (%p,%p), want (%p,%p)", f.Vals[0], f.Vals[1], nodes[0], nodes[2])
 	}
-	if value.D(nodes[0]).Text() != "old-zero" || value.D(nodes[0]).Fields()[0].Value != "zero" || value.D(nodes[1]).Text() != "first-zero" || value.D(nodes[2]).Text() != "old-one" || value.D(nodes[3]).Text() != "last-one" {
+	if value.D(nodes[0]).Text() != "old-zero" || value.D(nodes[0]).FieldAt(0).Value != "zero" || value.D(nodes[1]).Text() != "first-zero" || value.D(nodes[2]).Text() != "old-one" || value.D(nodes[3]).Text() != "last-one" {
 		t.Fatal("undo changed a retained Node pointee")
 	}
 }
@@ -100,7 +100,7 @@ func TestBudgetAttachCapturesNilFrameAndFieldOrder(t *testing.T) {
 	allNil := &state.Frame{Vals: make([]*valueimpl.Node, 320)}
 	p := statetest.NewBudgetParser(runtime.Limits{Compute: 100_000})
 	got := p.AttachCaptures(retained, &program.Scope{Names: make([]string, len(allNil.Vals))}, allNil, 2, 9)
-	if got != retained || len(value.D(retained).Fields()) != 1 || value.D(retained).Fields()[0].Value != "kept" {
+	if got != retained || value.D(retained).NumFields() != 1 || value.D(retained).FieldAt(0).Value != "kept" {
 		t.Fatal("all-nil capture frame changed the base node")
 	}
 
@@ -114,15 +114,15 @@ func TestBudgetAttachCapturesNilFrameAndFieldOrder(t *testing.T) {
 		t.Fatal("fresh body was unexpectedly wrapped")
 	}
 	wantNames := []string{"first", "duplicate", "third", fields[4]}
-	if len(value.D(result).Fields()) != len(wantNames) {
-		t.Fatalf("capture field count = %d, want %d", len(value.D(result).Fields()), len(wantNames))
+	if value.D(result).NumFields() != len(wantNames) {
+		t.Fatalf("capture field count = %d, want %d", value.D(result).NumFields(), len(wantNames))
 	}
 	for i, name := range wantNames {
-		if value.D(result).Fields()[i].Name != name {
-			t.Fatalf("field %d name = %q, want %q", i, value.D(result).Fields()[i].Name, name)
+		if value.D(result).FieldAt(i).Name != name {
+			t.Fatalf("field %d name = %q, want %q", i, value.D(result).FieldAt(i).Name, name)
 		}
 	}
-	if value.D(result).Fields()[1].Value != values[3] || value.D(result).Fields()[3].Value != values[4] {
+	if value.D(result).FieldAt(1).Value != values[3] || value.D(result).FieldAt(3).Value != values[4] {
 		t.Fatal("capture overwrite/order semantics changed")
 	}
 }
@@ -137,10 +137,10 @@ func TestBudgetAttachCapturesWrapsNonfreshAndSelfCapture(t *testing.T) {
 	if wrapped == shared || value.D(wrapped).Len() != 1 || valuetest.At(value.D(wrapped).Elem(0)) != shared {
 		t.Fatal("nonfresh node was not wrapped before capture attachment")
 	}
-	if got, ok := value.D(wrapped).Fields().Get("child"); !ok || got != child {
+	if got, ok := value.D(wrapped).FieldValue("child"); !ok || got != child {
 		t.Fatalf("wrapped child capture = %v, %t", got, ok)
 	}
-	if !reflect.DeepEqual(value.D(shared).Fields(), prior) || value.D(shared).Text() != "shared" || value.D(child).Text() != "retained-child" {
+	if !reflect.DeepEqual(value.D(shared).AppendFields(nil), prior) || value.D(shared).Text() != "shared" || value.D(child).Text() != "retained-child" {
 		t.Fatal("capture attachment modified a retained node")
 	}
 
@@ -149,7 +149,7 @@ func TestBudgetAttachCapturesWrapsNonfreshAndSelfCapture(t *testing.T) {
 	if got == self || value.D(got).Len() != 1 || valuetest.At(value.D(got).Elem(0)) != self {
 		t.Fatal("self-capture did not wrap the body node")
 	}
-	if val, ok := value.D(got).Fields().Get("self"); !ok || val != self || len(value.D(self).Fields()) != 0 {
+	if val, ok := value.D(got).FieldValue("self"); !ok || val != self || value.D(self).NumFields() != 0 {
 		t.Fatal("self-capture fields or source node changed")
 	}
 }
@@ -169,7 +169,7 @@ func TestBudgetAttachCapturesWideScopesChargeNothing(t *testing.T) {
 	if p.Control.Used != 0 {
 		t.Fatalf("all-nil scan charged %d units, want 0", p.Control.Used)
 	}
-	if len(value.D(base).Fields()) != 1 || value.D(base).Fields()[0].Value != "kept" {
+	if value.D(base).NumFields() != 1 || value.D(base).FieldAt(0).Value != "kept" {
 		t.Fatal("the all-nil scan changed the retained node")
 	}
 
@@ -189,10 +189,10 @@ func TestBudgetAttachCapturesWideScopesChargeNothing(t *testing.T) {
 	if p.Control.Used != 0 {
 		t.Fatalf("capture field walk charged %d units, want 0", p.Control.Used)
 	}
-	if got == retained || len(value.D(got).Fields()) != n {
-		t.Fatalf("attachment returned the retained node or %d fields, want a new node with %d", len(value.D(got).Fields()), n)
+	if got == retained || value.D(got).NumFields() != n {
+		t.Fatalf("attachment returned the retained node or %d fields, want a new node with %d", value.D(got).NumFields(), n)
 	}
-	if len(value.D(retained).Fields()) != 1 || value.D(retained).Fields()[0].Name != "existing" || value.D(retained).Fields()[0].Value != "stable" || value.D(retained).Text() != "shared-retained" {
+	if value.D(retained).NumFields() != 1 || value.D(retained).FieldAt(0).Name != "existing" || value.D(retained).FieldAt(0).Value != "stable" || value.D(retained).Text() != "shared-retained" {
 		t.Fatal("capture assembly modified the retained nonfresh node")
 	}
 }

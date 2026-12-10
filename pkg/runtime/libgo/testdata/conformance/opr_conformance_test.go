@@ -430,7 +430,7 @@ func (m *oprMachine) valueOp(name string, args []any) any {
 		}
 		return nil
 	case ref.OprValueFieldOp:
-		v, _ := d.Fields().Get(ref.OprFieldNames[args[1].(int64)])
+		v, _ := d.FieldValue(ref.OprFieldNames[args[1].(int64)])
 		if n, ok := v.(*valueimpl.Node); ok && n == nil {
 			return nil
 		}

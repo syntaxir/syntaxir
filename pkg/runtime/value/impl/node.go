@@ -224,7 +224,7 @@ func (n *Node) Text() string {
 	case ShapeString:
 		return n.d.Text()
 	case ShapeError:
-		msg, _ := n.d.Fields().Get("message")
+		msg, _ := n.d.FieldValue("message")
 		s, _ := msg.(string)
 		return s
 	}

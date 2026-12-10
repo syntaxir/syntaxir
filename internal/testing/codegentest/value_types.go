@@ -286,11 +286,11 @@ func (r *nodeReader) node(n value.Node) *tv {
 		}
 		// The captures of a node, which a tuple node of a rule body holds.
 		v.capsKnown = true
-		for _, f := range d.Fields() {
+		for name, val := range d.AllFields() {
 			if v.caps == nil {
 				v.caps = map[string]*tv{}
 			}
-			v.caps[f.Name] = r.stored(f.Value, dist)
+			v.caps[name] = r.stored(val, dist)
 		}
 	case value.KindError:
 		p, _ := value.StoredOf(n)

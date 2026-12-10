@@ -134,7 +134,7 @@ func (ks *nodeTypeKinds) retype(n *valueimpl.Node) *valueimpl.Node {
 			c.SetElems(append([]*valueimpl.Node(nil), elems...))
 		}
 	}
-	c.SetFields(append(valueimpl.Fields(nil), D(n).Fields()...))
+	c.SetFields(D(n).AppendFields(nil))
 	return nodeOfData(&c)
 }
 
@@ -181,7 +181,7 @@ func RawField(n *valueimpl.Node, name string) any {
 		return nil
 	}
 	t, d := valueimpl.Follow(n, 0)
-	v, _ := D(t).Fields().Get(name)
+	v, _ := D(t).FieldValue(name)
 	return valueimpl.ShiftField(v, d, valueimpl.ShiftHeap)
 }
 
@@ -3234,7 +3234,7 @@ func (p *Parser) AttachCaptures(v *valueimpl.Node, names []string, f *CaptureFra
 	}
 	d := D(v)
 	var room valueimpl.Fields
-	if d.Fields() == nil {
+	if !d.HasFields() {
 		room = p.fields(len(names))
 	}
 	d.SetLabeled(p.sourceInfo)

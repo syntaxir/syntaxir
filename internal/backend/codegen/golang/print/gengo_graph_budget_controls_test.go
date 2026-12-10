@@ -209,7 +209,7 @@ func TestGraphCaptureAttachment(t *testing.T){
   // Attaching captures counts nothing (values the parse builds rather than an action), so it runs to
   // the end under a limit of one unit.
   p:=graphParser(1);tp:=&sxirrt.TParser{Parser:p}
-  if typed{n:=tp.AttachCaptures(nil,names,values,3,303).(*sxirrt.TSeq);if len(n.X_fields)!=299 || n.X_fields[0].X_val!=values[299] || n.X_fields[1].X_name!=names[1]{t.Fatal("typed capture order/replacement")}}else{n:=p.AttachCaptures(nil,names,&sxirrt.CaptureFrame{Vals:nodes},3,303);if len(sxirrt.D(n).Fields())!=299 || sxirrt.D(n).Fields()[0].Value!=nodes[299] || sxirrt.D(n).Fields()[1].Name!=names[1]{t.Fatal("Node capture order/replacement")}}
+  if typed{n:=tp.AttachCaptures(nil,names,values,3,303).(*sxirrt.TSeq);if len(n.X_fields)!=299 || n.X_fields[0].X_val!=values[299] || n.X_fields[1].X_name!=names[1]{t.Fatal("typed capture order/replacement")}}else{n:=p.AttachCaptures(nil,names,&sxirrt.CaptureFrame{Vals:nodes},3,303);if sxirrt.D(n).NumFields()!=299 || sxirrt.D(n).FieldAt(0).Value!=nodes[299] || sxirrt.D(n).FieldAt(1).Name!=names[1]{t.Fatal("Node capture order/replacement")}}
   if p.Units!=0{t.Fatal("attaching captures counted",p.Units)}
  }
 }

@@ -32,8 +32,8 @@ func TestCopiesKeepReferences(t *testing.T) {
 	elem0, _ := got.d.Elem(0)
 	elem1, _ := got.d.Elem(1)
 	elem2, _ := got.d.Elem(2)
-	f, _ := got.d.Fields().Get("f")
-	n, _ := got.d.Fields().Get("n")
+	f, _ := got.d.FieldValue("f")
+	n, _ := got.d.FieldValue("n")
 	if elem0 != f || elem0.d.Start != 5 || elem0.d.Text() != "a" || n != 7 {
 		t.Errorf("the leaf held twice is not one copy at 5: %v %v", elem0, f)
 	}
@@ -73,7 +73,7 @@ func TestCopiesKeepReferences(t *testing.T) {
 	self := &Node{d: Data[Node]{kind: SeqKind, Start: 0, End: 1}}
 	self.d.SetFields(Fields{{Name: "self", Value: self}})
 	cs := c.At(self, 1, h)
-	if v, _ := cs.d.Fields().Get("self"); v != cs {
+	if v, _ := cs.d.FieldValue("self"); v != cs {
 		t.Error("a cycle does not reach its copy")
 	}
 }

@@ -93,18 +93,23 @@ method (*Chunked[N]) Split(i int, shift Shifter[N]) (*Chunked[N], *Chunked[N])
 method (*Chunked[N]) With(i int, x *N, shift Shifter[N]) *Chunked[N]
 method (*Copies) At(x *Node, d int32, h *CopyHost) *Node
 method (*Data[N]) All() iter.Seq2[int, Ref[N]]
+method (*Data[N]) AllFields() iter.Seq2[string, any]
 method (*Data[N]) AppendElems(dst []*N, shift Shifter[N]) []*N
 method (*Data[N]) AppendElemsAt(dst []*N, dist int32, shift Shifter[N]) []*N
+method (*Data[N]) AppendFields(dst Fields) Fields
 method (*Data[N]) AttachFields(names []string, vals []*N, room Fields, a SideAlloc)
 method (*Data[N]) Backward() iter.Seq2[int, Ref[N]]
 method (*Data[N]) Box() any
 method (*Data[N]) Chunked() *Chunked[N]
 method (*Data[N]) Cursor() ElemCursor[N]
 method (*Data[N]) Elem(i int) (*N, int32)
-method (*Data[N]) Fields() Fields
+method (*Data[N]) FieldAt(i int) NodeField
+method (*Data[N]) FieldIndex(name string) int
+method (*Data[N]) FieldValue(name string) (any, bool)
 method (*Data[N]) First() (*N, bool)
 method (*Data[N]) Flat() ([]*N, bool)
 method (*Data[N]) Fresh() bool
+method (*Data[N]) HasFields() bool
 method (*Data[N]) InitElems(elems []*N)
 method (*Data[N]) InitElemsOf(src *Data[N], shift Shifter[N])
 method (*Data[N]) IsBox() bool
@@ -113,11 +118,13 @@ method (*Data[N]) Labeled() bool
 method (*Data[N]) Len() int
 method (*Data[N]) MaterializeElems(shift Shifter[N]) []*N
 method (*Data[N]) MaterializeElemsAt(dist int32, shift Shifter[N]) []*N
+method (*Data[N]) NumFields() int
 method (*Data[N]) SetBox(v any)
 method (*Data[N]) SetChunked(c *Chunked[N])
 method (*Data[N]) SetElem(i int, x *N, shift Shifter[N])
 method (*Data[N]) SetElems(elems []*N)
 method (*Data[N]) SetField(name string, v any)
+method (*Data[N]) SetFieldValueAt(i int, v any)
 method (*Data[N]) SetFields(fs Fields)
 method (*Data[N]) SetFieldsIn(fs Fields, a SideAlloc)
 method (*Data[N]) SetFresh(b bool)
@@ -125,6 +132,7 @@ method (*Data[N]) SetKind(k *Kind)
 method (*Data[N]) SetLabeled(b bool)
 method (*Data[N]) SetTerminal(b bool)
 method (*Data[N]) SetText(s string)
+method (*Data[N]) SortedFields() Fields
 method (*Data[N]) Terminal() bool
 method (*Data[N]) Text() string
 method (*Data[N]) chunkedAll() iter.Seq2[int, Ref[N]]
@@ -133,6 +141,7 @@ method (*Data[N]) chunkedBackward() iter.Seq2[int, Ref[N]]
 method (*Data[N]) chunkedElem(i int) (*N, int32)
 method (*Data[N]) chunkedSet(i int, x *N, shift Shifter[N])
 method (*Data[N]) emptyPayload() bool
+method (*Data[N]) fields() Fields
 method (*Data[N]) fieldsCap() Fields
 method (*Data[N]) flat() []*N
 method (*Data[N]) form() Flags

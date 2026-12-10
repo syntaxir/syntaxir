@@ -57,8 +57,8 @@ func referenceJSON(n *valueimpl.Node) any {
 		// A box stands for its value.
 		return nodes.D(n).Box()
 	}
-	fields := make(map[string]any, len(nodes.D(n).Fields()))
-	for _, field := range nodes.D(n).Fields() {
+	fields := make(map[string]any, nodes.D(n).NumFields())
+	for _, field := range nodes.D(n).AppendFields(nil) {
 		fields[field.Name] = referenceField(field.Value)
 	}
 	return structValue{n.Type(), nodes.D(n).Start, nodes.D(n).End, fields}

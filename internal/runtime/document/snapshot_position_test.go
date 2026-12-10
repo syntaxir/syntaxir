@@ -85,7 +85,7 @@ func equalSnapshotNodePositions(got document.SnapshotNode, want value.Node) bool
 			return false
 		}
 	}
-	for _, field := range nodes.D(w).Fields() {
+	for _, field := range nodes.D(w).AppendFields(nil) {
 		if child, ok := field.Value.(*valueimpl.Node); ok {
 			v, exists := got.Field(field.Name)
 			handle, valid := v.(document.SnapshotNode)
