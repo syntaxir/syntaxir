@@ -213,7 +213,7 @@ func TestBudgetGuardedChoicePublicParityAndFatalRetry(t *testing.T) {
 						controlled := base
 						controlled.Limits = runtime.Limits{Compute: 1 << 20}
 						got, gotErr := prog.ParseWith("main", text, controlled)
-						if !reflect.DeepEqual(got, want) || !reflect.DeepEqual(gotErr, wantErr) {
+						if !valuetest.Equal(nodes.Stored(got), nodes.Stored(want)) || !reflect.DeepEqual(gotErr, wantErr) {
 							t.Fatalf("generous controls changed result: got=%#v/%#v want=%#v/%#v", got, gotErr, want, wantErr)
 						}
 						if text == "z" && (wantErr != nil || !recognize && !want.IsValid() || recognize && want.IsValid()) {
@@ -287,12 +287,12 @@ func budgetGuardedChoiceFatalAndRetry(t *testing.T, prog *engine.Program, backen
 		if fallbackEntries != 0 || exits != 0 {
 			t.Fatalf("fatal spend entered fallback %d times or emitted %d exits", fallbackEntries, exits)
 		}
-		if !reflect.DeepEqual(nodes.Stored(retained), snapshot) {
+		if !valuetest.Equal(nodes.Stored(retained), snapshot) {
 			t.Fatal("fatal parse mutated a node retained from an earlier successful parse")
 		}
 
 		retry, retryErr := prog.ParseWith("main", "z", engine.ParseOptions{Backend: backend, Unit: unit})
-		if retryErr != nil || !reflect.DeepEqual(nodes.Stored(retry), snapshot) || !reflect.DeepEqual(nodes.Stored(retained), snapshot) {
+		if retryErr != nil || !valuetest.Equal(nodes.Stored(retry), snapshot) || !valuetest.Equal(nodes.Stored(retained), snapshot) {
 			t.Fatalf("pool retry node=%v err=%v; retained=%v", retry, retryErr, retained)
 		}
 	})

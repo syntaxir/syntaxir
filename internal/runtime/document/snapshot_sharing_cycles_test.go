@@ -24,6 +24,8 @@ func TestSnapshotSharingCyclesAndTypedNil(t *testing.T) {
 		t.Fatal(err)
 	}
 	stored := nodes.Stored(legacy)
+	// A node holds one payload: the text goes before the node is made its own element.
+	nodes.D(stored).SetText("")
 	nodes.D(stored).SetElems([]*valueimpl.Node{stored, nil})
 	nodes.D(stored).SetFields(valueimpl.Fields{{Name: "self", Value: stored}, {Name: "typedNil", Value: (*valueimpl.Node)(nil)}, {Name: "int", Value: 7}, {Name: "text", Value: "a"}})
 	first, err := d.SnapshotWith(ParseOptions{})

@@ -40,19 +40,11 @@ func (s Shaper) One(v *valueimpl.Node, shift valueimpl.Shifter[valueimpl.Node]) 
 	return shift(x, xd+dist)
 }
 
-// OneFlat is One for a v that holds no chunked list and is no shift object: ok is false when v is
-// either, and One must read it.
+// OneFlat is One for a v that holds its flat elements in itself, or none and is no shift object:
+// ok is false otherwise, and One must read it.
 func (s Shaper) OneFlat(v *valueimpl.Node) (_ *valueimpl.Node, ok bool) {
 	if !s.Elems || v == nil {
 		return v, true
 	}
-	elems, ok := nodes.D(v).Flat()
-	if !ok {
-		return nil, false
-	}
-	if len(elems) == 0 {
-		// A shift object holds no elements of its own; One reads those of its target.
-		return nil, nodes.D(v).Kind() != valueimpl.ShiftKind
-	}
-	return elems[0], true
+	return nodes.D(v).First()
 }

@@ -10,14 +10,14 @@ import (
 	"sync"
 )
 
-// Protocol55 is declared because this package serves the node representation introduced by
-// protocol version 55 of the Go library of generated parsers (syntaxir.dev/sxir/pkg/runtime/libgo).
+// Protocol56 is declared because this package serves the node representation introduced by
+// protocol version 56 of the Go library of generated parsers (syntaxir.dev/sxir/pkg/runtime/libgo).
 // The package declares exactly this one constant, and the library refers to it, so that a copy of
 // the library embedded in a generated parser builds only against a core that serves its
 // representation. When the representation changes (testdata/representation.golden records it, and
 // a test fails when the two differ), this constant is replaced by the one of the protocol version
 // that makes the change.
-const Protocol55 = 55
+const Protocol56 = 56
 
 // Names of the reserved node types.
 const (
@@ -33,135 +33,6 @@ const (
 	TypeListValue  = "(list)"  // a list value: the Value of a list node, or a list made by an action
 	typeShift      = "(shift)" // a shift: a stored node that a reuse placed under a distance (Shift)
 )
-
-// Data is the representation of a node. N is Node, which holds a Data as its only field, so that a
-// *Node converts to a *Data[Node] and back.
-type Data[N any] struct {
-	// kind holds the type and rule names (Type, Rule). Nodes share it: names are interned.
-	kind *Kind
-	// Start and End are the range in the input, in the parse's position unit (End is exclusive).
-	Start, End int32
-	// text is the string value of a string node.
-	text string
-	// children are the elements of a flat tuple or list value; the element methods (Len, Elem,
-	// All) read them, and those of a chunked list. An optional that did not match is a nil element.
-	children []*N
-	// fields are the struct fields and captures. Each value is a *N, int, string, bool, or nil.
-	fields Fields
-
-	// flags are the flags of the node (Flags): whether it is fresh, a terminal, and whether its
-	// captures are output. One byte holds them, so that a constructor stores them as it gets them.
-	flags Flags
-	// chunked reports that box holds the tree of the elements of a chunked list or list value
-	// (SetChunked). It is the one test of the form of the elements, so that the element methods
-	// read neither the shape nor the dynamic type of box; it fills padding, so the node keeps its size.
-	chunked bool
-	// box is the value of an action that is not a node (a box node). A list or list value node does
-	// not hold one: there the field holds the tree of a chunked list (chunked), which only the element
-	// methods read.
-	box any
-}
-
-// Flags are the flags of a node, which NewData and NewString set and the accessors read: FlagFresh,
-// FlagTerminal and FlagLabeled.
-type Flags uint8
-
-const (
-	FlagFresh    Flags = 1 << iota // the node is fresh (Data.Fresh)
-	FlagTerminal                   // the node is a terminal (Data.Terminal)
-	FlagLabeled                    // the node's captures are output (Data.Labeled)
-)
-
-// FlagIf returns f if cond holds, and no flag otherwise.
-func FlagIf(cond bool, f Flags) Flags {
-	if cond {
-		return f
-	}
-	return 0
-}
-
-// NewData returns the data of a node of kind k with the range [start, end) and the flags f, with no
-// text, elements, fields or box value.
-func NewData(k *Kind, start, end int32, f Flags) Data[Node] {
-	return Data[Node]{kind: k, Start: start, End: end, flags: f}
-}
-
-// NewString returns the data of a string node of kind k with the range [start, end), the text s and
-// the flags f.
-func NewString(k *Kind, start, end int32, s string, f Flags) Data[Node] {
-	return Data[Node]{kind: k, Start: start, End: end, text: s, flags: f}
-}
-
-// WithText returns d with the text s.
-func (d Data[N]) WithText(s string) Data[N] {
-	d.text = s
-	return d
-}
-
-// WithFields returns d with the fields fs.
-func (d Data[N]) WithFields(fs Fields) Data[N] {
-	d.fields = fs
-	return d
-}
-
-// WithBox returns d with the box value v.
-func (d Data[N]) WithBox(v any) Data[N] {
-	d.SetBox(v)
-	return d
-}
-
-// Kind returns the kind of the node: its type and rule names.
-func (d *Data[N]) Kind() *Kind { return d.kind }
-
-// SetKind sets the kind of the node to k.
-func (d *Data[N]) SetKind(k *Kind) { d.kind = k }
-
-// Text returns the string value of a string node.
-func (d *Data[N]) Text() string { return d.text }
-
-// SetText sets the string value of a string node to s.
-func (d *Data[N]) SetText(s string) { d.text = s }
-
-// Fields returns the struct fields and captures of the node. A caller may write the values of the
-// fields it returns in place; a list that grows goes back through SetFields or SetField.
-func (d *Data[N]) Fields() Fields { return d.fields }
-
-// SetFields sets the fields and captures of the node to fs.
-func (d *Data[N]) SetFields(fs Fields) { d.fields = fs }
-
-// SetField sets the field name of the node to v, adding it if absent (SetField).
-func (d *Data[N]) SetField(name string, v any) { SetField(&d.fields, name, v) }
-
-// Box returns the value of a box node, the value of an action that is not a node, and nil for any
-// other node.
-func (d *Data[N]) Box() any {
-	if d.chunked {
-		return nil
-	}
-	return d.box
-}
-
-// SetBox sets the value of a box node to v.
-func (d *Data[N]) SetBox(v any) { d.box, d.chunked = v, false }
-
-// Fresh reports that the node was created in the rule body currently being evaluated and has not
-// yet been returned to any rule. That rule may freely modify a fresh node.
-func (d *Data[N]) Fresh() bool { return d.flags&FlagFresh != 0 }
-
-// SetFresh sets whether the node is fresh.
-func (d *Data[N]) SetFresh(b bool) { d.flags = d.flags&^FlagFresh | FlagIf(b, FlagFresh) }
-
-// Terminal reports that the node is a terminal.
-func (d *Data[N]) Terminal() bool { return d.flags&FlagTerminal != 0 }
-
-// SetTerminal sets whether the node is a terminal.
-func (d *Data[N]) SetTerminal(b bool) { d.flags = d.flags&^FlagTerminal | FlagIf(b, FlagTerminal) }
-
-// Labeled reports that the captures in the fields are output (source information was requested).
-func (d *Data[N]) Labeled() bool { return d.flags&FlagLabeled != 0 }
-
-// SetLabeled sets whether the captures in the fields are output.
-func (d *Data[N]) SetLabeled(b bool) { d.flags = d.flags&^FlagLabeled | FlagIf(b, FlagLabeled) }
 
 // Kind is the pair of type and rule names of nodes. Kinds are interned (KindOf), so that a node
 // holds one pointer for both names.
@@ -362,7 +233,7 @@ type CaptureLocation struct {
 // tuples nested in it, nearest first; a capture that did not match is left out.
 func CaptureLocations(d *Data[Node]) []CaptureLocation {
 	var out []CaptureLocation
-	for _, f := range d.fields.Sorted() {
+	for _, f := range d.Fields().Sorted() {
 		v, ok := f.Value.(*Node)
 		if !ok || v == nil {
 			if f.Value != nil {

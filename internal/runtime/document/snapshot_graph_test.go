@@ -66,7 +66,9 @@ func TestSnapshotGraphIdentityAndOwnership(t *testing.T) {
 	if a == b || valuetest.At(nodes.D(nodes.Stored(a)).Elem(0)) == valuetest.At(nodes.D(nodes.Stored(b)).Elem(0)) || valuetest.At(nodes.D(nodes.Stored(a)).Elem(0)) != valuetest.At(nodes.D(nodes.Stored(a)).Elem(2)) || valuetest.At(nodes.D(nodes.Stored(a)).Elem(1)) != nil || nodes.D(nodes.Stored(a)).Fields()[0].Value != any(nodes.Stored(a)) {
 		t.Fatal("materialized graph")
 	}
-	if nodes.D(valuetest.At(nodes.D(nodes.Stored(a)).Elem(0))).MaterializeElems(valueimpl.ShiftHeap) == nil || nodes.D(valuetest.At(nodes.D(nodes.Stored(a)).Elem(0))).Fields() == nil {
+	// The empty field list of the leaf stays allocated; its empty element list is no elements, as a
+	// node keeps none.
+	if nodes.D(valuetest.At(nodes.D(nodes.Stored(a)).Elem(0))).Len() != 0 || nodes.D(valuetest.At(nodes.D(nodes.Stored(a)).Elem(0))).Fields() == nil {
 		t.Fatal("allocated empty lost")
 	}
 	if v, ok := nodes.D(nodes.Stored(a)).Fields()[2].Value.(*valueimpl.Node); !ok || v != nil {

@@ -69,7 +69,7 @@ func (p *Parser) ActionValue(v any, start, end int) *valueimpl.Node {
 	n, ok := v.(*valueimpl.Node)
 	if !ok {
 		// A value other than a node travels boxed, with the range of the action's input.
-		return p.NewNode(valueimpl.NewData(valueimpl.BoxKind, int32(start), int32(end), 0).WithBox(v))
+		return p.NewBox(v, int32(start), int32(end))
 	}
 	if n != nil {
 		// The value of an action is final: a node it returns from the rule body (=> $1) is not

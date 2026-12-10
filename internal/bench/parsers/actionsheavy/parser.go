@@ -1300,4 +1300,4 @@ fail:
 
 const _ = types.SXIRSchema_7e73dd77e4dbc0a0
 
-const _ = rt.Protocol55
+const _ = rt.Protocol56

@@ -40,22 +40,14 @@ func isNode(n *valueimpl.Node) bool {
 // nil, and n otherwise.
 //
 // UnboxNode is for generated parsers; not a stable API.
-func UnboxNode(n *valueimpl.Node) any {
-	if n == nil {
-		return nil
-	}
-	if d := D(valueimpl.Target(n)); d.Kind() == valueimpl.BoxKind {
-		return d.Box()
-	}
-	return n
-}
+func UnboxNode(n *valueimpl.Node) any { return valueimpl.Unbox(n) }
 
 // UnboxValue is UnboxNode for a value that may be a carrier.
 //
 // UnboxValue is for generated parsers; not a stable API.
 func UnboxValue(v any) any {
 	if n, ok := v.(*valueimpl.Node); ok {
-		return UnboxNode(n)
+		return valueimpl.Unbox(n)
 	}
 	return v
 }
@@ -1134,6 +1126,7 @@ type Parser struct {
 	// Capture slots are private scratch, separate from returned child lists.
 	captureScratch frameScratch
 	fieldSlab      []valueimpl.NodeField
+	sideSlab       []valueimpl.Side
 	lines          []int // positions where lines start (MakeError)
 	ac             ActCtx
 	saved          []*valueimpl. // captures saved across a reset in longest
@@ -1157,6 +1150,9 @@ type Parser struct {
 	// memUsed counts the bytes of the chunks the allocators have taken (budget_memory.go); a
 	// stream's commit returns them. memKept counts those that stay in use for the whole parse.
 	memUsed, memKept uint64
+	// sideRecords counts the side records the parse has taken (NewSide): one per node that holds
+	// both a payload and fields, such as a captured node, whether the result reaches it or not.
+	sideRecords int
 	// docLow is the start of the input that the active rule call examined, [docLow, docExamined). The
 	// fields that only Documents use come last, away from those of every parse.
 	docLow int
@@ -2006,11 +2002,22 @@ func (p *Parser) NewNodeOrdinary(v Data) *valueimpl.Node {
 
 // NewTerminal returns the node of text matched over the positions [start, end), which At gives for the
 // offsets of the match, allocated like buildNode(valueimpl.NewString(valueimpl.MatchKind, ...)). It
-// charges nothing, as buildNode. The generated parser converts the offsets where it calls it, so that
-// the conversion, which calls out of line past the ASCII prefix, leaves the method small enough to
-// inline.
+// charges nothing, as buildNode. It repeats the body of NewTerminalOrdinary rather than calling it, as
+// the call would take it over the inlining budget. The generated parser converts the offsets where it
+// calls it, so that the conversion, which calls out of line past the ASCII prefix, leaves the method
+// small enough to inline.
 func (p *Parser) NewTerminal(start, end int32, text string) *valueimpl.Node {
-	return p.NewTerminalOrdinary(start, end, text)
+	if len(p.nodeSlab) == 0 {
+		p.nodeSlab = make([]valueimpl.Node, nodeChunk)
+		p.memUsed += nodeChunk * nodeBytes
+		if p.Stream != nil {
+			p.Stream.nodeChunks++
+		}
+	}
+	n := &p.nodeSlab[0]
+	p.nodeSlab = p.nodeSlab[1:]
+	*D(n) = valueimpl.NewString(valueimpl.MatchKind, start, end, text, valueimpl.FlagFresh|valueimpl.FlagTerminal)
+	return n
 }
 
 // NewTerminalOrdinary is NewTerminal in an ordinary parse.
@@ -2042,9 +2049,7 @@ func (p *Parser) NewBranch(kind *valueimpl.Kind, start, end int32, children []*v
 	}
 	n := &p.nodeSlab[0]
 	p.nodeSlab = p.nodeSlab[1:]
-	d := D(n)
-	*d = valueimpl.NewData(kind, start, end, valueimpl.FlagFresh)
-	d.InitElems(children)
+	*D(n) = valueimpl.NewElems(kind, start, end, children, valueimpl.FlagFresh)
 	return n
 }
 
@@ -2059,9 +2064,7 @@ func (p *Parser) NewBranchOrdinary(kind *valueimpl.Kind, start, end int32, child
 	}
 	n := &p.nodeSlab[0]
 	p.nodeSlab = p.nodeSlab[1:]
-	d := D(n)
-	*d = valueimpl.NewData(kind, start, end, valueimpl.FlagFresh)
-	d.InitElems(children)
+	*D(n) = valueimpl.NewElems(kind, start, end, children, valueimpl.FlagFresh)
 	return n
 }
 
@@ -2097,6 +2100,27 @@ func (p *Parser) fields(n int) valueimpl.Fields {
 	fs := p.fieldSlab[:0:n]
 	p.fieldSlab = p.fieldSlab[n:]
 	return fs
+}
+
+// NewBox returns a box node of v with the range [start, end) (valueimpl.Data.SetBox), and counts
+// the cell that holds a non-nil v by its size.
+func (p *Parser) NewBox(v any, start, end int32) *valueimpl.Node {
+	if v != nil {
+		p.memUsed += anyBytes
+	}
+	return p.NewNode(valueimpl.NewData(valueimpl.BoxKind, start, end, 0).WithBox(v))
+}
+
+// NewSide returns the side record of a node (valueimpl.SideAlloc) from a chunk.
+func (p *Parser) NewSide() *valueimpl.Side {
+	p.sideRecords++
+	if len(p.sideSlab) == 0 {
+		p.sideSlab = make([]valueimpl.Side, nodeChunk)
+		p.memUsed += nodeChunk * sideBytes
+	}
+	s := &p.sideSlab[0]
+	p.sideSlab = p.sideSlab[1:]
+	return s
 }
 
 // Kids returns p.KidStack[base:] as a child list and pops it. It charges nothing: the values that the
@@ -3208,15 +3232,13 @@ func (p *Parser) AttachCaptures(v *valueimpl.Node, names []string, f *CaptureFra
 	if wrap {
 		v = p.buildNodeElems(valueimpl.NewData(valueimpl.SeqKind, p.At(start), p.At(end), valueimpl.FlagFresh), append(p.Nodes(1)[:0], v))
 	}
-	if D(v).Fields() == nil {
-		D(v).SetFields(p.fields(len(names)))
+	d := D(v)
+	var room valueimpl.Fields
+	if d.Fields() == nil {
+		room = p.fields(len(names))
 	}
-	D(v).SetLabeled(p.sourceInfo)
-	for i, name := range names {
-		if f.Vals[i] != nil {
-			D(v).SetField(name, f.Vals[i])
-		}
-	}
+	d.SetLabeled(p.sourceInfo)
+	d.AttachFields(names, f.Vals, room, p)
 	return v
 }
 
@@ -3284,7 +3306,8 @@ func (p *Parser) shapeTuple(s Shaper, v *valueimpl.Node, start int) *valueimpl.N
 
 // one returns the one element of the result v. It is not inlined, as a chunked list takes a call
 // to read; ShapeSingle and ScopeValue, which generated parsers call for every expression of their
-// kind, inline its test of a flat v (oneFlat) and call it only for a chunked list or a shift object.
+// kind, inline its test of a flat v (oneFlat) and call it only for the other forms of elements or a
+// shift object.
 func (p *Parser) one(s Shaper, v *valueimpl.Node) *valueimpl.Node {
 	if s.Elems {
 		t, d := valueimpl.Follow(v, 0)
@@ -3297,21 +3320,13 @@ func (p *Parser) one(s Shaper, v *valueimpl.Node) *valueimpl.Node {
 	return v
 }
 
-// oneFlat is one for a v that holds no chunked list and is no shift object: ok is false when v is
-// either, and one must read it.
+// oneFlat is one for a v that holds its flat elements in itself, or none and is no shift object: ok
+// is false otherwise, and one must read it.
 func (s Shaper) oneFlat(v *valueimpl.Node) (_ *valueimpl.Node, ok bool) {
 	if !s.Elems || v == nil {
 		return v, true
 	}
-	elems, ok := D(v).Flat()
-	if !ok {
-		return nil, false
-	}
-	if len(elems) == 0 {
-		// A shift object holds no elements of its own; one reads those of its target.
-		return nil, D(v).Kind() != valueimpl.ShiftKind
-	}
-	return elems[0], true
+	return D(v).First()
 }
 
 // ShapeSingle returns the value of the result v where the expression takes one element; ok is
@@ -3727,7 +3742,7 @@ func (c *ActCtx) result(action func(*ActCtx) (any, any), where string) (n *value
 	if !ok {
 		// A value other than a node travels boxed, with the range of the action's input.
 		s, e := c.rng()
-		return c.P.NewNode(valueimpl.NewData(valueimpl.BoxKind, int32(s), int32(e), 0).WithBox(v))
+		return c.P.NewBox(v, int32(s), int32(e))
 	}
 	for _, x := range c.P.created[c.cbase:] {
 		if x == n {
@@ -4079,8 +4094,9 @@ func (p *Parser) operatorsRuleBuild(r *Rule, a *operatorsRuleAttempt, lhs, rhs *
 	} else if p.sourceInfo {
 		kind = r.kinds.Named(valueimpl.SeqKind, r.Name)
 	}
-	n := p.buildNodeElems(valueimpl.NewData(kind, int32(start), int32(end), valueimpl.FlagIf(p.sourceInfo, valueimpl.FlagLabeled)).WithFields(fields), kids)
-	return n
+	d := valueimpl.NewElems(kind, int32(start), int32(end), kids, valueimpl.FlagIf(p.sourceInfo, valueimpl.FlagLabeled))
+	d.SetFieldsIn(fields, p)
+	return p.buildNode(d)
 }
 
 // --- Iterative tree API: node_json (mirrors internal/runtime/nodes/node_json.go) ---
