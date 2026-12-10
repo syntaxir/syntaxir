@@ -101,18 +101,26 @@ func (c Cast) String() string { return fmt.Sprintf("cast %d:%d", c.Line, c.Col) 
 
 // New is the immediate operand of action.struct and action.newN: a struct literal's type, the number of
 // fields it gives, and whether the struct is the result of its rule or line (its range is the rule's).
+// Layout is the names of the fields in the order the literal writes them, each once: the layout of the
+// kind of the struct, whose nodes hold the values of the fields without their names while the writes
+// follow it.
 // Elems, in the operand of action.newN of a final struct, has bit i set for a declared field i that is given
 // as the elements of a list value that only the constructor reads (NewOp); it is 0 otherwise.
 type New struct {
 	Type   string
+	Layout []string
 	Fields int
 	Final  bool
 	Elems  uint64
 }
 
 func (n New) String() string {
+	s := n.Type
+	if len(n.Layout) > 0 {
+		s += "{" + strings.Join(n.Layout, ", ") + "}"
+	}
 	if n.Elems == 0 {
-		return n.Type
+		return s
 	}
 	var fields []string
 	for i := range 64 {
@@ -120,7 +128,7 @@ func (n New) String() string {
 			fields = append(fields, strconv.Itoa(i))
 		}
 	}
-	return n.Type + " (elements of fields " + strings.Join(fields, ", ") + ")"
+	return s + " (elements of fields " + strings.Join(fields, ", ") + ")"
 }
 
 var immTypes = map[string]reflect.Type{

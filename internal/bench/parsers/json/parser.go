@@ -441,6 +441,10 @@ var rulesExtras = [...]ruleExtra{
 	{16, "", "Null", "", 0},
 }
 
+var structKind34 = rt.StructKind("Object", "Members")
+var structKind35 = rt.StructKind("Member", "Key", "Value")
+var structKind36 = rt.StructKind("Array", "Elements")
+
 var sxirStructs = [][]string{
 	{"Array", "Elements", "l"},
 	{"Member", "Key", "-", "Value", "-"},
@@ -499,7 +503,7 @@ func init() {
 		tk3 := c.P.Kids(tm1)
 		tn4 := c.P.ActionHullLogical(c, false, tk3)
 		tf5 := any(tn4)
-		tn6 := c.ActionStruct("Object", 1)
+		tn6 := c.ActionStruct(structKind34, 1)
 		tfirst7 := true
 		c.ActionSetField(tn6, "Members", tf5)
 		tfirst7 = c.P.ActionCover(tn6, tf5, tfirst7)
@@ -527,7 +531,7 @@ func init() {
 	rules[4].Action = func(c *rt.ActCtx) (any, any) {
 		tf1 := c.Cap(0)
 		tf2 := c.Cap(1)
-		tn3 := c.ActionStruct("Member", 2)
+		tn3 := c.ActionStruct(structKind35, 2)
 		tfirst4 := true
 		c.ActionSetField(tn3, "Key", tf1)
 		tfirst4 = c.P.ActionCover(tn3, tf1, tfirst4)
@@ -546,7 +550,7 @@ func init() {
 		tk3 := c.P.Kids(tm1)
 		tn4 := c.P.ActionHullLogical(c, false, tk3)
 		tf5 := any(tn4)
-		tn6 := c.ActionStruct("Array", 1)
+		tn6 := c.ActionStruct(structKind36, 1)
 		tfirst7 := true
 		c.ActionSetField(tn6, "Elements", tf5)
 		tfirst7 = c.P.ActionCover(tn6, tf5, tfirst7)
@@ -583,10 +587,10 @@ func init() {
 	}
 	recRules = rt.NewRules(recRulesSpec[:], recRulesStrs[:], recRulesExtras[:])
 	sxirRecGrammar.SetRules(recRules, 3)
-	recRules[0].Body = e34
-	recRules[1].Body = e35
-	recRules[4].Body = e36
-	recRules[7].Body = e37
+	recRules[0].Body = e37
+	recRules[1].Body = e38
+	recRules[4].Body = e39
+	recRules[7].Body = e40
 	sxirGrammar.Starts = []string{"main"}
 	sxirGrammar.DefaultStart = "main"
 	sxirRecGrammar.Share(sxirGrammar)
@@ -1451,7 +1455,7 @@ fail:
 	return nil, false
 }
 
-func e34(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e37(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var v *rt.StoredNode
 	var ok bool
 	if _, ok = q17(p); !ok {
@@ -1473,7 +1477,7 @@ fail:
 	return nil, false
 }
 
-func e35(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e38(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var x1 rt.Mark
 	var ok bool
 	x1 = p.Mark()
@@ -1544,7 +1548,7 @@ fail:
 	return nil, false
 }
 
-func e36(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e39(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var ok bool
 	if _, ok = p.Call(recRules[7], 0); !ok {
 		goto fail
@@ -1569,7 +1573,7 @@ fail:
 	return nil, false
 }
 
-func e37(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e40(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var ok bool
 	if p.Pos < len(p.Src) && p.Src[p.Pos] == 34 {
 		p.Pos++
@@ -3335,4 +3339,4 @@ fail:
 
 const _ = types.SXIRSchema_aa1ab631a7f15af6
 
-const _ = rt.Protocol56
+const _ = rt.Protocol57

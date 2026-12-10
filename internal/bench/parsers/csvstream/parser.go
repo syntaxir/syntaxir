@@ -112,6 +112,9 @@ var rulesExtras = [...]ruleExtra{
 	{2, "", "Field", "", 0},
 }
 
+var structKind15 = rt.StructKind("File", "Records")
+var structKind16 = rt.StructKind("Record", "Fields")
+
 var sxirStructs = [][]string{
 	{"File", "Records", "l"},
 	{"Record", "Fields", "l"},
@@ -130,7 +133,7 @@ func init() {
 		if tf1 != nil {
 			return nil, tf1
 		}
-		tn2 := c.ActionStruct("File", 1)
+		tn2 := c.ActionStruct(structKind15, 1)
 		tfirst3 := true
 		c.ActionSetField(tn2, "Records", tv1)
 		tfirst3 = c.P.ActionCover(tn2, tv1, tfirst3)
@@ -153,7 +156,7 @@ func init() {
 		tk4 := c.P.Kids(tm1)
 		tn5 := c.P.ActionHullLogical(c, false, tk4)
 		tf6 := any(tn5)
-		tn7 := c.ActionStruct("Record", 1)
+		tn7 := c.ActionStruct(structKind16, 1)
 		tfirst8 := true
 		c.ActionSetField(tn7, "Fields", tf6)
 		tfirst8 = c.P.ActionCover(tn7, tf6, tfirst8)
@@ -163,7 +166,7 @@ func init() {
 	streamRule = new(rt.Rule)
 	*streamRule = *rules[0]
 	streamRule.Scope = []string{"rs"}
-	streamRule.Body = e15
+	streamRule.Body = e17
 	for _, s := range sxirStructs {
 		sxirGrammar.DeclareStruct(s[0], s[1:]...)
 		sxirGrammar.TypeKinds[s[0]] = rt.KindOf(s[0], "")
@@ -584,7 +587,7 @@ fail:
 	return nil, false
 }
 
-func e15(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e17(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var x1, x7, x8 int
 	var x2 []*rt.StoredNode
 	var x3, x10 rt.Mark
@@ -647,4 +650,4 @@ fail:
 
 var streamRule *rt.Rule
 
-const _ = rt.Protocol56
+const _ = rt.Protocol57

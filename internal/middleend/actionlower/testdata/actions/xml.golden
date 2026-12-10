@@ -16,7 +16,7 @@ func action(c Act) (Datum, Fail) {
   let tf8 = action.read([$dt])
   let tf9 = action.read([$r])
   let tf10 = action.read([$e])
-  let tn11 = action.struct([Document])
+  let tn11 = action.struct([Document{Decl, Prolog, Doctype, Root, Epilog}])
   let tfirst12 = true
   action.setField([Decl], tn11, tf1)
   tfirst12 = cover(tn11, tf1, tfirst12)
@@ -64,7 +64,7 @@ func action(c Act) (Datum, Fail) {
   let tf1 = action.read([$v])
   let tf2 = action.read([$e])
   let tf3 = action.read([$sd])
-  let tn4 = action.struct([XMLDecl])
+  let tn4 = action.struct([XMLDecl{Version, Encoding, Standalone}])
   let tfirst5 = true
   action.setField([Version], tn4, tf1)
   tfirst5 = cover(tn4, tf1, tfirst5)
@@ -100,7 +100,7 @@ func action(c Act) (Datum, Fail) {
 func action(c Act) (Datum, Fail) {
   let tf1 = action.read([$t])
   let tf2 = action.read([$d])
-  let tn3 = action.struct([PI])
+  let tn3 = action.struct([PI{Target, Data}])
   let tfirst4 = true
   action.setField([Target], tn3, tf1)
   tfirst4 = cover(tn3, tf1, tfirst4)
@@ -275,7 +275,7 @@ func action(c Act) (Datum, Fail) {
   let tk5 = action.elemsAbove(tm3)
   let tn6 = hull(c, false, tk5)
   let tf7 = action.fromObj(tn6)
-  let tn8 = action.struct([Doctype])
+  let tn8 = action.struct([Doctype{Name, ExternalID, Subset}])
   let tfirst9 = true
   action.setField([Name], tn8, tf1)
   tfirst9 = cover(tn8, tf1, tfirst9)
@@ -317,7 +317,7 @@ func action(c Act) (Datum, Fail) {
 ## system_id action
 func action(c Act) (Datum, Fail) {
   let tf1 = action.read([$l])
-  let tn2 = action.struct([ExternalID])
+  let tn2 = action.struct([ExternalID{System}])
   let tfirst3 = true
   action.setField([System], tn2, tf1)
   tfirst3 = cover(tn2, tf1, tfirst3)
@@ -329,7 +329,7 @@ func action(c Act) (Datum, Fail) {
 func action(c Act) (Datum, Fail) {
   let tf1 = action.read([$p])
   let tf2 = action.read([$l])
-  let tn3 = action.struct([ExternalID])
+  let tn3 = action.struct([ExternalID{Public, System}])
   let tfirst4 = true
   action.setField([Public], tn3, tf1)
   tfirst4 = cover(tn3, tf1, tfirst4)
@@ -353,7 +353,7 @@ func action(c Act) (Datum, Fail) {
 func action(c Act) (Datum, Fail) {
   let tf1 = action.read([$n])
   let tf2 = action.read([$c])
-  let tn3 = action.struct([ElementDecl])
+  let tn3 = action.struct([ElementDecl{Name, Content}])
   let tfirst4 = true
   action.setField([Name], tn3, tf1)
   tfirst4 = cover(tn3, tf1, tfirst4)
@@ -388,7 +388,7 @@ func action(c Act) (Datum, Fail) {
   let tk11 = action.elemsAbove(tm1)
   let tn12 = hull(c, false, tk11)
   let tf13 = action.fromObj(tn12)
-  let tn14 = action.struct([Mixed])
+  let tn14 = action.struct([Mixed{Names}])
   let tfirst15 = true
   action.setField([Names], tn14, tf13)
   tfirst15 = cover(tn14, tf13, tfirst15)
@@ -439,7 +439,7 @@ func action(c Act) (Datum, Fail) {
   let tn13 = hull(c, false, tk12)
   let tf14 = action.fromObj(tn13)
   let tf15 = action.read([$o])
-  let tn16 = action.struct([Choice])
+  let tn16 = action.struct([Choice{Items, Occur}])
   let tfirst17 = true
   action.setField([Items], tn16, tf14)
   tfirst17 = cover(tn16, tf14, tfirst17)
@@ -479,7 +479,7 @@ func action(c Act) (Datum, Fail) {
   let tn13 = hull(c, false, tk12)
   let tf14 = action.fromObj(tn13)
   let tf15 = action.read([$o])
-  let tn16 = action.struct([Sequence])
+  let tn16 = action.struct([Sequence{Items, Occur}])
   let tfirst17 = true
   action.setField([Items], tn16, tf14)
   tfirst17 = cover(tn16, tf14, tfirst17)
@@ -493,7 +493,7 @@ func action(c Act) (Datum, Fail) {
 func action(c Act) (Datum, Fail) {
   let tf1 = action.read([$n])
   let tf2 = action.read([$o])
-  let tn3 = action.struct([NameParticle])
+  let tn3 = action.struct([NameParticle{Name, Occur}])
   let tfirst4 = true
   action.setField([Name], tn3, tf1)
   tfirst4 = cover(tn3, tf1, tfirst4)
@@ -529,7 +529,7 @@ func action(c Act) (Datum, Fail) {
   let tk12 = action.elemsAbove(tm2)
   let tn13 = hull(c, false, tk12)
   let tf14 = action.fromObj(tn13)
-  let tn15 = action.struct([AttlistDecl])
+  let tn15 = action.struct([AttlistDecl{Name, Defs}])
   let tfirst16 = true
   action.setField([Name], tn15, tf1)
   tfirst16 = cover(tn15, tf1, tfirst16)
@@ -545,7 +545,7 @@ func action(c Act) (Datum, Fail) {
   let tf2 = action.read([$t])
   let tf3 = action.read([$k])
   let tf4 = action.read([$v])
-  let tn5 = action.struct([AttDef])
+  let tn5 = action.struct([AttDef{Name, Type, Default, Value}])
   let tfirst6 = true
   action.setField([Name], tn5, tf1)
   tfirst6 = cover(tn5, tf1, tfirst6)
@@ -588,7 +588,7 @@ func action(c Act) (Datum, Fail) {
   let tk12 = action.elemsAbove(tm1)
   let tn13 = hull(c, false, tk12)
   let tf14 = action.fromObj(tn13)
-  let tn15 = action.struct([NotationType])
+  let tn15 = action.struct([NotationType{Names}])
   let tfirst16 = true
   action.setField([Names], tn15, tf14)
   tfirst16 = cover(tn15, tf14, tfirst16)
@@ -625,7 +625,7 @@ func action(c Act) (Datum, Fail) {
   let tk12 = action.elemsAbove(tm1)
   let tn13 = hull(c, false, tk12)
   let tf14 = action.fromObj(tn13)
-  let tn15 = action.struct([Enumeration])
+  let tn15 = action.struct([Enumeration{Values}])
   let tfirst16 = true
   action.setField([Values], tn15, tf14)
   tfirst16 = cover(tn15, tf14, tfirst16)
@@ -639,7 +639,7 @@ func action(c Act) (Datum, Fail) {
   let tf2 = action.read([$v])
   let tf3 = action.read([$x])
   let tf4 = action.read([$nd])
-  let tn5 = action.struct([EntityDecl])
+  let tn5 = action.struct([EntityDecl{Parameter, Name, Value, ExternalID, NData}])
   let tfirst6 = true
   action.setField([Parameter], tn5, action.const([false]))
   tfirst6 = cover(tn5, action.const([false]), tfirst6)
@@ -660,7 +660,7 @@ func action(c Act) (Datum, Fail) {
   let tf1 = action.read([$n])
   let tf2 = action.read([$v])
   let tf3 = action.read([$x])
-  let tn4 = action.struct([EntityDecl])
+  let tn4 = action.struct([EntityDecl{Parameter, Name, Value, ExternalID}])
   let tfirst5 = true
   action.setField([Parameter], tn4, action.const([true]))
   tfirst5 = cover(tn4, action.const([true]), tfirst5)
@@ -683,7 +683,7 @@ func action(c Act) (Datum, Fail) {
 func action(c Act) (Datum, Fail) {
   let tf1 = action.read([$n])
   let tf2 = action.read([$x])
-  let tn3 = action.struct([NotationDecl])
+  let tn3 = action.struct([NotationDecl{Name, ExternalID}])
   let tfirst4 = true
   action.setField([Name], tn3, tf1)
   tfirst4 = cover(tn3, tf1, tfirst4)
@@ -697,7 +697,7 @@ func action(c Act) (Datum, Fail) {
 func action(c Act) (Datum, Fail) {
   let tf1 = action.read([$p])
   let tf2 = action.read([$l])
-  let tn3 = action.struct([ExternalID])
+  let tn3 = action.struct([ExternalID{Public, System}])
   let tfirst4 = true
   action.setField([Public], tn3, tf1)
   tfirst4 = cover(tn3, tf1, tfirst4)
@@ -741,7 +741,7 @@ func action(c Act) (Datum, Fail) {
   let tk17 = action.elemsAbove(tm15)
   let tn18 = hull(c, false, tk17)
   let tf19 = action.fromObj(tn18)
-  let tn20 = action.struct([Element])
+  let tn20 = action.struct([Element{Name, Attrs, Content}])
   let tfirst21 = true
   action.setField([Name], tn20, tf1)
   tfirst21 = cover(tn20, tf1, tfirst21)
@@ -770,7 +770,7 @@ func action(c Act) (Datum, Fail) {
 func action(c Act) (Datum, Fail) {
   let tf1 = action.read([$n])
   let tf2 = action.read([$v])
-  let tn3 = action.struct([Attribute])
+  let tn3 = action.struct([Attribute{Name, Value}])
   let tfirst4 = true
   action.setField([Name], tn3, tf1)
   tfirst4 = cover(tn3, tf1, tfirst4)

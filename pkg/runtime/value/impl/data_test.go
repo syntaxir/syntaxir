@@ -3,6 +3,7 @@ package valueimpl
 import (
 	"math"
 	"reflect"
+	"slices"
 	"strconv"
 	"testing"
 	"unsafe"
@@ -62,6 +63,8 @@ func payloadNodes() (names []string, ns []*Node, want []payloadReading) {
 	add("long", long, payloadReading{Text: "long", Flat: true, FirstOK: true})
 	add("elems", elems, payloadReading{Len: 2, Elems: ab, Flat: true, First: a, FirstOK: true})
 	add("fields", fields, payloadReading{Flat: true, FirstOK: true, Fields: []string{"x"}})
+	values := NewData(KindOf("T", "").WithLayout([]string{"x"}), 0, 0, 0).WithValues([]any{1})
+	add("values", values, payloadReading{Flat: true, FirstOK: true, Fields: []string{"x"}})
 	add("chunked", chunked, payloadReading{Len: 2, Elems: ab, Chunked: true})
 	add("box", box, payloadReading{Box: 7, IsBox: true, Flat: true, FirstOK: true})
 	add("text+fields", withFields(text), payloadReading{Text: "ab", Flat: true, Fields: []string{"x"}})
@@ -133,5 +136,131 @@ func TestFieldSpareSaturates(t *testing.T) {
 	}
 	if f := got[len(got)-1]; f.Name != "last" || f.Value != -1 {
 		t.Fatalf("last field = %v", f)
+	}
+}
+
+// A struct held as values only reads as the same fields, in the same order, as one held as pairs
+// after every sequence of writes, and stays values only exactly while the writes follow its layout.
+func TestValuesOnlySetterRule(t *testing.T) {
+	plain := KindOf("S", "")
+	layout := plain.WithLayout([]string{"a", "b", "c"})
+	if layout.Plain() != plain || layout == plain || plain.WithLayout([]string{"a", "b", "c"}) != layout || layout.TypeName() != "S" {
+		t.Fatal("a layout kind is not interned beside its plain kind")
+	}
+	if plain.WithLayout([]string{"b", "a", "c"}) == layout {
+		t.Fatal("two layouts share a kind")
+	}
+	capture := &Node{}
+	type write struct {
+		name string
+		v    any
+	}
+	for _, c := range []struct {
+		name   string
+		writes []write
+		attach bool
+		values bool
+	}{
+		{"in layout order", []write{{"a", 1}, {"b", 2}, {"c", 3}}, false, true},
+		{"a prefix", []write{{"a", 1}, {"b", 2}}, false, true},
+		{"an overwrite", []write{{"a", 1}, {"b", 2}, {"a", 4}}, false, true},
+		{"a nil value", []write{{"a", nil}, {"b", 2}}, false, true},
+		{"out of order", []write{{"b", 2}, {"a", 1}}, false, false},
+		{"a skipped name", []write{{"a", 1}, {"c", 3}}, false, false},
+		{"a name outside the layout", []write{{"a", 1}, {"z", 9}}, false, false},
+		{"captures merged", []write{{"a", 1}}, true, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			before := Counters().ValuesConverted
+			v := NewData(layout, 0, 0, 0).WithValues(make([]any, 0, 3))
+			p := NewData(plain, 0, 0, 0).WithFields(make(Fields, 0, 3))
+			for _, w := range c.writes {
+				v.SetField(w.name, w.v)
+				p.SetField(w.name, w.v)
+			}
+			if c.attach {
+				v.AttachFields([]string{"cap"}, []*Node{capture}, nil, nil)
+				p.AttachFields([]string{"cap"}, []*Node{capture}, nil, nil)
+			}
+			if got, want := v.AppendFields(nil), p.AppendFields(nil); !reflect.DeepEqual(got, want) {
+				t.Fatalf("fields %v, want %v", got, want)
+			}
+			if v.flags&flagValues != 0 != c.values || (v.Kind() == layout) != c.values || v.Kind().Plain() != plain {
+				t.Fatalf("values only %t with kind layout %v, want %t", v.flags&flagValues != 0, v.Kind().Layout(), c.values)
+			}
+			if converted := Counters().ValuesConverted - before; converted != uint64(b2u(!c.values)) {
+				t.Fatalf("%d conversions", converted)
+			}
+			for i := range v.NumFields() {
+				f := v.FieldAt(i)
+				if j := v.FieldIndex(f.Name); j != i {
+					t.Fatalf("FieldIndex(%q) = %d, want %d", f.Name, j, i)
+				}
+				if got, ok := v.FieldValue(f.Name); !ok || got != f.Value {
+					t.Fatalf("FieldValue(%q) = %v, %t", f.Name, got, ok)
+				}
+			}
+			if got, want := v.SortedFields(), p.SortedFields(); !reflect.DeepEqual(got, want) {
+				t.Fatalf("sorted %v, want %v", got, want)
+			}
+		})
+	}
+}
+
+func b2u(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
+}
+
+// A kind rewrite keeps the layout of a struct held as values only, and a reserved kind, which has
+// none, converts it to pairs.
+func TestValuesOnlyKindRewrite(t *testing.T) {
+	layout := KindOf("S", "").WithLayout([]string{"a"})
+	d := NewData(layout, 0, 0, 0).WithValues([]any{1})
+	d.SetKind(KindOf("S", "rule"))
+	if d.flags&flagValues == 0 || d.Kind().Plain() != KindOf("S", "rule") || !slices.Equal(d.Kind().Layout(), []string{"a"}) || d.FieldAt(0) != (NodeField{"a", 1}) {
+		t.Fatalf("named kind: %+v", d.Kind())
+	}
+	d.SetKind(layout)
+	if d.Kind() != layout {
+		t.Fatal("back to the struct kind")
+	}
+	d.SetKind(SeqKind)
+	if d.flags&flagValues != 0 || d.Kind() != SeqKind || d.FieldAt(0) != (NodeField{"a", 1}) {
+		t.Fatal("a reserved kind kept values only")
+	}
+	e := NewData(KindOf("S", ""), 0, 0, 0).WithFields(Fields{{"a", 1}})
+	e.SetKind(layout)
+	if e.Kind() != KindOf("S", "") {
+		t.Fatal("a node with pairs took a layout kind")
+	}
+	f := NewData(MatchKind, 0, 0, 0).WithFields(Fields{{"a", 1}})
+	f.SetKind(nil)
+	if f.Kind() != nil {
+		t.Fatal("a nil kind")
+	}
+	v := NewData(layout, 0, 0, 0).WithValues([]any{1})
+	v.SetKind(nil)
+	if v.flags&flagValues != 0 || v.Kind() != nil || v.FieldAt(0) != (NodeField{"a", 1}) {
+		t.Fatal("a nil kind kept values only")
+	}
+	f.SetPlainKind(NodeTypeKind("T", BaseTuple))
+	if f.Kind() != NodeTypeKind("T", BaseTuple) {
+		t.Fatal("SetPlainKind")
+	}
+	for name, set := range map[string]func(){
+		"a values node": func() { w := NewData(layout, 0, 0, 0).WithValues([]any{1}); w.SetPlainKind(SeqKind) },
+		"a layout kind": func() { f.SetPlainKind(layout) },
+	} {
+		func() {
+			defer func() {
+				if recover() == nil {
+					t.Errorf("SetPlainKind of %s did not panic", name)
+				}
+			}()
+			set()
+		}()
 	}
 }

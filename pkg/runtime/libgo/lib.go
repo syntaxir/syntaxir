@@ -1126,6 +1126,7 @@ type Parser struct {
 	// Capture slots are private scratch, separate from returned child lists.
 	captureScratch frameScratch
 	fieldSlab      []valueimpl.NodeField
+	valueSlab      []any
 	sideSlab       []valueimpl.Side
 	lines          []int // positions where lines start (MakeError)
 	ac             ActCtx
@@ -2100,6 +2101,22 @@ func (p *Parser) fields(n int) valueimpl.Fields {
 	fs := p.fieldSlab[:0:n]
 	p.fieldSlab = p.fieldSlab[n:]
 	return fs
+}
+
+// values allocates an empty list of field values with capacity n from a chunk and returns it, as
+// fields does for fields.
+func (p *Parser) values(n int) []any {
+	if n > nodeChunk/4 {
+		p.memUsed += uint64(n) * anyBytes
+		return make([]any, 0, n)
+	}
+	if len(p.valueSlab) < n {
+		p.valueSlab = make([]any, nodeChunk)
+		p.memUsed += nodeChunk * anyBytes
+	}
+	vs := p.valueSlab[:0:n]
+	p.valueSlab = p.valueSlab[n:]
+	return vs
 }
 
 // NewBox returns a box node of v with the range [start, end) (valueimpl.Data.SetBox), and counts
@@ -3799,16 +3816,29 @@ func typeName(v any) string {
 	return fmt.Sprintf("%T", v)
 }
 
-// ActionStruct returns a new struct of the type typ with no field set and an empty range, with room for
-// n fields: the operation action.struct of an action expression that makes a struct.
+// StructKind returns the interned kind of the struct type typ with the layout names, the fields of a
+// struct literal in the order it writes them (valueimpl.Kind.WithLayout).
+//
+// StructKind is for generated parsers; not a stable API.
+func StructKind(typ string, layout ...string) *valueimpl.Kind {
+	return valueimpl.KindOf(typ, "").WithLayout(layout)
+}
+
+// ActionStruct returns a new struct of the kind k (StructKind) with no field set and an empty range,
+// with room for n fields: the operation action.struct of an action expression that makes a struct.
 //
 // ActionStruct is for generated parsers; not a stable API.
-func (c *ActCtx) ActionStruct(typ string, n int) *valueimpl.Node {
-	k := c.P.g.TypeKinds[typ]
-	if k == nil {
-		k = KindOf(typ, "")
+func (c *ActCtx) ActionStruct(k *valueimpl.Kind, n int) *valueimpl.Node {
+	return c.P.newStruct(k, n)
+}
+
+// newStruct returns a new struct of the kind k with no field set and an empty range, with room for n
+// fields: held as values only if k has a layout, and as pairs otherwise.
+func (p *Parser) newStruct(k *valueimpl.Kind, n int) *valueimpl.Node {
+	if k.Layout() != nil {
+		return p.NewNode(valueimpl.NewData(k, 0, 0, 0).WithValues(p.values(n)))
 	}
-	return c.P.NewNode(valueimpl.NewData(k, 0, 0, 0).WithFields(c.P.fields(n)))
+	return p.NewNode(valueimpl.NewData(k, 0, 0, 0).WithFields(p.fields(n)))
 }
 
 // ActionSetField sets the field name of the struct n, which an action expression is making, to v: the operation
@@ -3888,7 +3918,11 @@ func (c *ActCtx) zeroValue(d string) (any, string) {
 		// The zero value of a struct type is a struct with no field set, whose fields read as their own
 		// zero values, so that making it costs the same whatever the type holds.
 		name, rest, _ := strings.Cut(d[1:], "}")
-		n := c.ActionStruct(name, 0)
+		k := c.P.g.TypeKinds[name]
+		if k == nil {
+			k = KindOf(name, "")
+		}
+		n := c.P.newStruct(k, 0)
 		c.P.ActionMade(c, n, true)
 		return n, rest
 	}

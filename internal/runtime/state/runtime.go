@@ -153,6 +153,7 @@ type Parser struct {
 	PtrSlab   []*valueimpl.Node
 	KidStack  []*valueimpl.Node
 	fieldSlab []valueimpl.NodeField
+	valueSlab []any
 	sideSlab  []valueimpl.Side
 	// frameStack holds the capture frames (frame_stack.go); streamFrames is its top when a #stream
 	// repetition began, to which each commit rewinds it.

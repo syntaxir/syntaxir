@@ -13,7 +13,7 @@ func action(c Act) (Datum, Fail) {
   let tk3 = action.elemsAbove(tm1)
   let tn4 = hull(c, false, tk3)
   let tf5 = action.fromObj(tn4)
-  let tn6 = action.struct([Object])
+  let tn6 = action.struct([Object{Members}])
   let tfirst7 = true
   action.setField([Members], tn6, tf5)
   tfirst7 = cover(tn6, tf5, tfirst7)
@@ -56,7 +56,7 @@ func action(c Act) (Datum, Fail) {
 func action(c Act) (Datum, Fail) {
   let tf1 = action.read([$k])
   let tf2 = action.read([$v])
-  let tn3 = action.struct([Member])
+  let tn3 = action.struct([Member{Key, Value}])
   let tfirst4 = true
   action.setField([Key], tn3, tf1)
   tfirst4 = cover(tn3, tf1, tfirst4)
@@ -76,7 +76,7 @@ func action(c Act) (Datum, Fail) {
   let tk3 = action.elemsAbove(tm1)
   let tn4 = hull(c, false, tk3)
   let tf5 = action.fromObj(tn4)
-  let tn6 = action.struct([Array])
+  let tn6 = action.struct([Array{Elements}])
   let tfirst7 = true
   action.setField([Elements], tn6, tf5)
   tfirst7 = cover(tn6, tf5, tfirst7)
