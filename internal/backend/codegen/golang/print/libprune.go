@@ -744,7 +744,7 @@ var implicitMethods = map[string]bool{
 	"Error": true, "String": true, "GoString": true, "Format": true, "Unwrap": true, "Is": true, "As": true,
 	"MarshalJSON": true, "UnmarshalJSON": true, "MarshalText": true, "UnmarshalText": true,
 	"Len": true, "Less": true, "Swap": true, "Push": true, "Pop": true, "Read": true, "Write": true, "Close": true,
-	"LineCol": true, "Text": true, "Failure": true, "Recovered": true,
+	"LineCol": true, "Text": true, "Failure": true, "Recovered": true, "NewSide": true,
 }
 
 func recvName(e goast.Expr) string {
