@@ -77,6 +77,10 @@ import sxirrt "syntaxir.dev/sxir/pkg/runtime/libgo"
 import("context";"errors";"reflect";"strings";"testing")
 const wantError=WANT_ERROR
 const recognize=CHECK_RECOGNIZE
+// sameValue reports whether two results are the same value: by their JSON where both encode
+// themselves, since a node's payload is a pointer that reflect.DeepEqual compares by address, and
+// by reflect.DeepEqual otherwise.
+func sameValue(a,b any)bool{type marshaler interface{MarshalJSON()([]byte,error)};ma,oka:=a.(marshaler);mb,okb:=b.(marshaler);if oka&&okb{ja,ea:=ma.MarshalJSON();jb,eb:=mb.MarshalJSON();return ea==nil&&eb==nil&&string(ja)==string(jb)};return reflect.DeepEqual(a,b)}
 func actionCall(mode int,opts...ParseOption)(any,error){switch mode{case 0:n,e:=Parse("a",opts...);return n,e;case 1:n,e:=ParseValue("a",opts...);return n,e;default:return nil,Recognize("a",opts...)}}
 func actionZero(v any)bool{return v==nil || reflect.ValueOf(v).IsZero()}
 func TestPublicActionErrorAccounting(t *testing.T){
@@ -87,7 +91,7 @@ func TestPublicActionErrorAccounting(t *testing.T){
   partial,limited:=actionCall(mode,WithLimits(Limits{Compute:256}))
   if (limited==nil)!=(e==nil) || limited!=nil && limited.Error()!=e.Error() || mode!=2 && (e==nil)==actionZero(partial){t.Errorf("a long name counted units mode=%d result=%T error=%v",mode,partial,limited)}
   ctx,cancel:=context.WithCancel(context.Background());cancel();partial,cancelled:=actionCall(mode,WithContext(ctx));if !errors.Is(cancelled,context.Canceled) || !actionZero(partial){t.Fatal("cancelled result",partial,cancelled)}
-  retry,retryErr:=actionCall(mode);if (retryErr==nil)!=(e==nil) || retryErr!=nil && retryErr.Error()!=e.Error() || !reflect.DeepEqual(retry,n){t.Fatal("action error retry changed output",retryErr)}
+  retry,retryErr:=actionCall(mode);if (retryErr==nil)!=(e==nil) || retryErr!=nil && retryErr.Error()!=e.Error() || !sameValue(retry,n){t.Fatal("action error retry changed output",retryErr)}
  }
 }
 func catchActionText(f func())(text string,err error){defer func(){if x:=recover();x!=nil{switch x:=x.(type){case sxirrt.X_evalError:text=x.X_msg;case sxirrt.X_fatal:err=x.X_err;default:panic(x)}}}();f();return}
