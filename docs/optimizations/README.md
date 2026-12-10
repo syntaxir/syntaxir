@@ -71,6 +71,7 @@ A backend cell is `✓` where the mechanism acts on every parser of the backend,
 | [G320](mechanisms/G320-used-bank-register-marks.md) | Used-Bank Register Marks | Register files of the rule calls of the VMs | — | ✓ | ✓ | — | — | — | — | `sxir_reference_vm_bank_marks` (reference) |
 | [G330](mechanisms/G330-closed-capture-frames.md) | Closed Capture Frames of TypeScript Rule Invocations | Capture frames of the rules of a TypeScript parser | — | — | — | — | — | — | Partial | `ts-frame-reuse` |
 | [G340](mechanisms/G340-popped-small-shrinks.md) | Popped Small Shrinks of TypeScript Stacks | Truncations of the stacks of a TypeScript parse by at most four entries | — | — | — | — | — | — | Partial | `ts-pop-shrinks` |
+| [G370](mechanisms/G370-pooled-frames-reset-by-use.md) | Pooled VM Frames Reset by Use | Pooled frames of the Flow bodies of the iterative VM | — | — | ✓ | — | — | — | — | `sxir_reference_vm_frame_reset` (reference) |
 | [M010](mechanisms/M010-first-character-dispatch.md) | First-Character Dispatch | Choices whose alternatives have known first characters | Partial | Partial | Partial | Partial | Partial | Partial | Partial | `dispatch`, `guards`, `trivia-guards`, `guarded-classes` |
 | [M020](mechanisms/M020-character-class-tests.md) | Character-Class Tests | Character classes in the engines | ✓ | ✓ | ✓ | — | — | — | — | `class-forms`, `sxir_reference_class_masks` (reference) |
 | [M030](mechanisms/M030-literal-matching.md) | Literal Matching | Literals over loaded input in the engine | ✓ | ✓ | ✓ | — | — | — | — | `sxir_reference_literals` (reference) |
@@ -174,6 +175,7 @@ A reference control is a build tag that builds the parser without the mechanism,
 | `sxir_reference_vm_fusion` | G270 | recursive VM, iterative VM | [180](logs/180-fused-vm-instructions.md) |
 | `sxir_reference_vm_unchecked_registers` | G280 | recursive VM, iterative VM | [181](logs/181-unchecked-vm-register-access.md) |
 | `sxir_reference_vm_bank_marks` | G320 | recursive VM, iterative VM | [187](logs/187-used-bank-register-marks.md) |
+| `sxir_reference_vm_frame_reset` | G370 | iterative VM | [195](logs/195-pooled-frames-reset-by-use.md) |
 | `sxir_reference_class_masks` | M020 | recursive VM, iterative VM | [156](logs/156-the-class-forms-setting.md) |
 | `sxir_reference_literals` | M030 | closure, recursive VM, iterative VM | [032](logs/032-matching-literals-against-loaded-input-in-one-loop.md) |
 | `sxir_reference_expectation_filter` | M100 | closure, recursive VM, iterative VM, Go Node, Go recognizer, typed Go | [075](logs/075-exclude-absent-expectations-before-scanning.md) |

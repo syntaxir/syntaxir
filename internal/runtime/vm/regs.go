@@ -280,6 +280,34 @@ func (s *regFiles) unusedAtMarks(xf *xflow, m *regMark) (int, bool) {
 	return -1, true
 }
 
+// dropFiles clears the files of the banks that the body xf uses, which push set for the run fr.
+func (fr *flowRun) dropFiles(xf *xflow) {
+	for _, u := range xf.uses {
+		switch u.bank {
+		case bankWord:
+			fr.w = nil
+		case bankNode:
+			fr.n = nil
+		case bankVals:
+			fr.v = nil
+		case bankText:
+			fr.t = nil
+		case bankMark:
+			fr.m = nil
+		case bankXMark:
+			fr.x = nil
+		case bankExps:
+			fr.e = nil
+		case bankFrame:
+			fr.f = nil
+		case bankError:
+			fr.y = nil
+		case bankRun:
+			fr.u = nil
+		}
+	}
+}
+
 // push takes the register file of the body xf for the run fr, its slots in the banks it uses.
 func (s *regFiles) push(fr *flowRun, xf *xflow) {
 	for _, u := range xf.uses {

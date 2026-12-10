@@ -242,9 +242,32 @@ func (mc *ivmMachine) ruleFlow(r *state.Rule) *xflow {
 // popped (releaseFrame), and the memory count holds the registers as it does for the recursive model.
 func (mc *ivmMachine) flowFrame(r *state.Rule, xf *xflow) *flowFrame {
 	ff := reuse(&mc.p.MemKept, &mc.pool.flows)
-	*ff = flowFrame{r: r, run: flowRun{xf: xf, committed: mc.p.TakeCommitCall()}}
+	if frameResetByUse {
+		// A frame of the pool is zero (releaseFrame), so the run sets only what it starts with.
+		ff.r, ff.run.xf, ff.run.committed = r, xf, mc.p.TakeCommitCall()
+	} else {
+		*ff = flowFrame{r: r, run: flowRun{xf: xf, committed: mc.p.TakeCommitCall()}}
+	}
 	mc.regs.take(&ff.run, xf, &ff.mark)
 	return ff
+}
+
+// resetByUse clears the fields of the frame that a run of its body sets.
+func (f *flowFrame) resetByUse() {
+	xf := f.run.xf
+	f.run.dropFiles(xf)
+	if usedBankMarks {
+		for _, u := range xf.uses {
+			f.mark[u.bank] = bankTop{}
+		}
+	} else {
+		f.mark = regMark{}
+	}
+	if f.call {
+		f.plain = plainCall{}
+	}
+	f.r, f.started, f.call = nil, false, false
+	f.run.xf, f.run.pc, f.run.res, f.run.ok, f.run.committed, f.run.anchors = nil, 0, nil, false, false, 0
 }
 
 // flowFrame runs the Flow body of a rule. A CALL of the body suspends it: the frame returns the
@@ -382,7 +405,7 @@ func (mc *ivmMachine) releaseFrame(f iframe) {
 		mc.pool.nuds = append(mc.pool.nuds, f)
 	case *flowFrame:
 		mc.regs.leave(f.run.xf, &f.mark)
-		*f = flowFrame{} // keeps neither the registers nor the result
+		f.release()
 		mc.pool.flows = append(mc.pool.flows, f)
 	case *operatorsRuleFrame:
 		mc.p.Depth--
