@@ -105,7 +105,7 @@ func TestGeneratedDocumentCloneSharing(t *testing.T) {
   parent := dataNode(sxirrt.Data{}.WithFields(valueimpl.Fields{{Name: "value", Value: list}}).WithElems([]*sxirrt.StoredNode{n,n}))
   copy := stored(sxirvalue.NodeOf(parent).Clone())
   if elemAt(copy, 0) != elemAt(copy, 1) || elemAt(copy, 0) == n { t.Fatal("shared children not cloned") }
-  value := elemAt(sxirrt.D(copy).Fields()[0].Value.(*sxirrt.StoredNode), 0)
+  value := elemAt(sxirrt.D(copy).FieldAt(0).Value.(*sxirrt.StoredNode), 0)
   if value != elemAt(copy, 0) { t.Fatal("field alias not preserved") }
 }
 func TestGeneratedDocumentCloneCyclicAndSharedLists(t *testing.T) {
@@ -117,12 +117,12 @@ func TestGeneratedDocumentCloneCyclicAndSharedLists(t *testing.T) {
   root := dataNode(sxirrt.Data{}.WithFields(valueimpl.Fields{
     {Name: "first", Value: list}, {Name: "second", Value: list},
   }).WithElems(nodes))
-  sxirrt.D(root).SetFields(append(sxirrt.D(root).Fields(), valueimpl.NodeField{Name: "back", Value: root}))
+  sxirrt.D(root).SetFields(append(sxirrt.D(root).AppendFields(nil), valueimpl.NodeField{Name: "back", Value: root}))
   copy := stored(sxirvalue.NodeOf(root).Clone())
-  first := sxirrt.D(copy).Fields()[0].Value.(*sxirrt.StoredNode)
-  second := sxirrt.D(copy).Fields()[1].Value.(*sxirrt.StoredNode)
+  first := sxirrt.D(copy).FieldAt(0).Value.(*sxirrt.StoredNode)
+  second := sxirrt.D(copy).FieldAt(1).Value.(*sxirrt.StoredNode)
   if first == list || first != second { t.Fatal("shared list value was not copied once") }
-  if sxirrt.D(copy).Fields()[2].Value.(*sxirrt.StoredNode) != copy { t.Fatal("cycle was not preserved") }
+  if sxirrt.D(copy).FieldAt(2).Value.(*sxirrt.StoredNode) != copy { t.Fatal("cycle was not preserved") }
   if elemAt(first, 0) != elemAt(copy, 0) || elemAt(copy, 0) == child { t.Fatal("node identity was not preserved") }
   elems1, elems2 := sxirrt.D(first).MaterializeElems(valueimpl.ShiftHeap), sxirrt.D(copy).MaterializeElems(valueimpl.ShiftHeap)
   if cap(elems2) != len(elems2) { t.Fatal("clone retained oversized source capacity") }

@@ -194,11 +194,11 @@ func writeJSONValue(w io.Writer, root Node) error {
 					if err = writeJSONRange(&out, value, `{"start":`); err != nil {
 						break
 					}
-					msg, _ := d.Fields().Get("message")
+					msg, _ := d.FieldValue("message")
 					if err = out.Raw(`,"error":`); err == nil {
 						err = out.Encoded(msg)
 					}
-					if expected, ok := d.Fields().Get("expected"); ok && err == nil {
+					if expected, ok := d.FieldValue("expected"); ok && err == nil {
 						if err = out.Raw(`,"expected":`); err == nil {
 							err = out.Encoded(expected)
 						}
@@ -218,7 +218,7 @@ func writeJSONValue(w io.Writer, root Node) error {
 					if err == nil {
 						err = out.Raw(`,"fields":{`)
 					}
-					frame.fields = d.Fields().Sorted()
+					frame.fields = d.SortedFields()
 					frame.index = 0
 					frame.phase = nodeJSONFields
 				}
@@ -254,7 +254,7 @@ func writeJSONValue(w io.Writer, root Node) error {
 					}
 				}
 				frame.phase = nodeJSONExit
-				if !d.Labeled() || len(d.Fields()) == 0 {
+				if !d.Labeled() || d.NumFields() == 0 {
 					break
 				}
 				frame.caps = captureLocations(value)

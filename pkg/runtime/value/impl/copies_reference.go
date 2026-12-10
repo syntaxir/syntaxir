@@ -65,7 +65,7 @@ func (c *Copies) At(x *Node, d int32, h *CopyHost) *Node {
 			n.d.SetElems(elems)
 		}
 	}
-	if sf := src.Fields(); sf != nil {
+	if sf := src.fields(); sf != nil {
 		fs := h.Fields(len(sf))
 		for _, f := range sf {
 			h.Step()

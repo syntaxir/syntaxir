@@ -57,21 +57,21 @@ func TestSnapshotGraphIdentityAndOwnership(t *testing.T) {
 	}
 	nodes.D(root).Start = 99
 	nodes.D(root).SetElem(0, nil, valueimpl.ShiftHeap)
-	nodes.D(root).Fields()[0].Value = nil
+	nodes.D(root).SetFieldValueAt(0, nil)
 	nodes.D(leaf).SetText("changed")
 	if n.Start() != 1 || n.Child(0).Text() != "x" {
 		t.Fatal("legacy alias")
 	}
 	a, b := s.Materialize(), s.Materialize()
-	if a == b || valuetest.At(nodes.D(nodes.Stored(a)).Elem(0)) == valuetest.At(nodes.D(nodes.Stored(b)).Elem(0)) || valuetest.At(nodes.D(nodes.Stored(a)).Elem(0)) != valuetest.At(nodes.D(nodes.Stored(a)).Elem(2)) || valuetest.At(nodes.D(nodes.Stored(a)).Elem(1)) != nil || nodes.D(nodes.Stored(a)).Fields()[0].Value != any(nodes.Stored(a)) {
+	if a == b || valuetest.At(nodes.D(nodes.Stored(a)).Elem(0)) == valuetest.At(nodes.D(nodes.Stored(b)).Elem(0)) || valuetest.At(nodes.D(nodes.Stored(a)).Elem(0)) != valuetest.At(nodes.D(nodes.Stored(a)).Elem(2)) || valuetest.At(nodes.D(nodes.Stored(a)).Elem(1)) != nil || nodes.D(nodes.Stored(a)).FieldAt(0).Value != any(nodes.Stored(a)) {
 		t.Fatal("materialized graph")
 	}
 	// The empty field list of the leaf stays allocated; its empty element list is no elements, as a
 	// node keeps none.
-	if nodes.D(valuetest.At(nodes.D(nodes.Stored(a)).Elem(0))).Len() != 0 || nodes.D(valuetest.At(nodes.D(nodes.Stored(a)).Elem(0))).Fields() == nil {
+	if nodes.D(valuetest.At(nodes.D(nodes.Stored(a)).Elem(0))).Len() != 0 || !nodes.D(valuetest.At(nodes.D(nodes.Stored(a)).Elem(0))).HasFields() {
 		t.Fatal("allocated empty lost")
 	}
-	if v, ok := nodes.D(nodes.Stored(a)).Fields()[2].Value.(*valueimpl.Node); !ok || v != nil {
+	if v, ok := nodes.D(nodes.Stored(a)).FieldAt(2).Value.(*valueimpl.Node); !ok || v != nil {
 		t.Fatal("materialized typed nil")
 	}
 	nodes.D(valuetest.At(nodes.D(nodes.Stored(a)).Elem(0))).SetText("mutated")
@@ -112,7 +112,7 @@ func TestSnapshotGraphDeepAndUnsupported(t *testing.T) {
 	for i := 0; i < 20000; i++ {
 		at = valuetest.At(nodes.D(at).Elem(0))
 	}
-	if valuetest.At(nodes.D(nodes.D(at).Fields()[0].Value.(*valueimpl.Node)).Elem(0)) == nil {
+	if valuetest.At(nodes.D(nodes.D(at).FieldAt(0).Value.(*valueimpl.Node)).Elem(0)) == nil {
 		t.Fatal("deep cycle")
 	}
 	type namedInt int

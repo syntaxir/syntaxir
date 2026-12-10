@@ -43,10 +43,10 @@ func TestSnapshotSharingCyclesAndTypedNil(t *testing.T) {
 		t.Fatal("typed nil")
 	}
 	materialized := nodes.Stored(second.Materialize())
-	if valuetest.At(nodes.D(materialized).Elem(0)) != materialized || nodes.D(materialized).Fields()[0].Value != materialized {
+	if valuetest.At(nodes.D(materialized).Elem(0)) != materialized || nodes.D(materialized).FieldAt(0).Value != materialized {
 		t.Fatal("materialized cycle")
 	}
-	nodes.D(stored).Fields()[3].Value = "changed"
+	nodes.D(stored).SetFieldValueAt(3, "changed")
 	if first.Root().Fields()[3].Value != "a" || second.Root().Fields()[3].Value != "a" {
 		t.Fatal("legacy mutation reached snapshots")
 	}

@@ -78,7 +78,7 @@ func TestSnapshotPositionOverlayCyclesAndTypedNil(t *testing.T) {
 		t.Fatal("scalar action value shifted")
 	}
 	materialized := nodes.Stored(s.Materialize())
-	if self, _ := nodes.D(materialized).Fields().Get("self"); self != materialized {
+	if self, _ := nodes.D(materialized).FieldValue("self"); self != materialized {
 		t.Fatal("materialized cycle changed")
 	}
 	for i, n := range valuetest.Elems(nodes.D(materialized)) {

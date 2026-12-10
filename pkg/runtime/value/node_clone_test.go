@@ -29,8 +29,8 @@ func TestCloneKeepsSharingAndCycles(t *testing.T) {
 	if cleaf == leaf {
 		t.Fatal("leaf was not copied")
 	}
-	xa, _ := ca.D().Fields().Get("xs")
-	xb, _ := cb.D().Fields().Get("xs")
+	xa, _ := ca.D().FieldValue("xs")
+	xb, _ := cb.D().FieldValue("xs")
 	sa, sb := xa.([]*valueimpl.Node), xb.([]*valueimpl.Node)
 	if &sa[0] != &sb[0] || len(sa) != 2 {
 		t.Error("a slice held by two fields is not shared in the copy")
@@ -44,11 +44,11 @@ func TestCloneKeepsSharingAndCycles(t *testing.T) {
 	if sa[0] != cleaf {
 		t.Error("a subtree reached through a slice and a child is not shared in the copy")
 	}
-	vs, _ := ca.D().Fields().Get("vs")
+	vs, _ := ca.D().FieldValue("vs")
 	if vs.([]any)[0] != cleaf || &vs.([]any)[1].([]*valueimpl.Node)[0] != &sa[0] {
 		t.Error("nodes and slices inside a []any are not shared with the copy's")
 	}
-	back, _ := cb.D().Fields().Get("back")
+	back, _ := cb.D().FieldValue("back")
 	if back.(*valueimpl.Node) != cr {
 		t.Error("a cycle does not lead back to the copy's root")
 	}
@@ -78,7 +78,7 @@ func TestCloneKeepsSharedListValues(t *testing.T) {
 	if cleaf == leaf {
 		t.Fatal("leaf was not copied")
 	}
-	xs, _ := ca.D().Fields().Get("xs")
+	xs, _ := ca.D().FieldValue("xs")
 	sa, _ := xs.(*valueimpl.Node).D().Flat()
 	sb, _ := cb.D().Flat()
 	if &sa[0] != &sb[0] || len(sa) != 2 {
@@ -90,7 +90,7 @@ func TestCloneKeepsSharedListValues(t *testing.T) {
 	if sa[0] != cleaf {
 		t.Error("a subtree reached through a list value and a child is not shared in the copy")
 	}
-	back, _ := cb.D().Fields().Get("back")
+	back, _ := cb.D().FieldValue("back")
 	if back.(*valueimpl.Node) != cr {
 		t.Error("a cycle does not lead back to the copy's root")
 	}
@@ -116,10 +116,10 @@ func TestCloneResolvesDistances(t *testing.T) {
 		t.Fatalf("scalar clone %v [%d, %d)", box.Value(), box.Start(), box.End())
 	}
 	// The Go slices in the fields of a node reached at a distance hold copies with resolved ranges.
-	s.D().SetFields(append(s.D().Fields(), valueimpl.NodeField{Name: "xs", Value: []*valueimpl.Node{leaf, nil}}, valueimpl.NodeField{Name: "vs", Value: []any{leaf, 8}}))
+	s.D().SetFields(append(s.D().AppendFields(nil), valueimpl.NodeField{Name: "xs", Value: []*valueimpl.Node{leaf, nil}}, valueimpl.NodeField{Name: "vs", Value: []any{leaf, 8}}))
 	c = h.Clone()
-	xs, _ := c.p.D().Fields().Get("xs")
-	vs, _ := c.p.D().Fields().Get("vs")
+	xs, _ := c.p.D().FieldValue("xs")
+	vs, _ := c.p.D().FieldValue("vs")
 	cx, cv := xs.([]*valueimpl.Node), vs.([]any)
 	if cx[0] == leaf || cx[0].D().Start != 11 || cx[0].D().End != 12 || cx[1] != nil {
 		t.Fatalf("[]*valueimpl.Node copy %v", cx)

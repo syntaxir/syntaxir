@@ -310,13 +310,14 @@ func (s *Snapshot) Materialize() sxirvalue.Node {
 		if r.kind == valueimpl.BoxKind {
 			value.D(n).SetBox(r.fields[0].Value)
 		} else if r.fields != nil {
-			value.D(n).SetFields(make(valueimpl.Fields, len(r.fields)))
+			fs := make(valueimpl.Fields, len(r.fields))
 			for j, f := range r.fields {
 				if id, ok := f.Value.(snapshotRef); ok {
 					f.Value = node(int(id))
 				}
-				value.D(n).Fields()[j] = f
+				fs[j] = f
 			}
+			value.D(n).SetFields(fs)
 		}
 	}
 	return sxirvalue.NodeOf(node(s.graph.root))
@@ -533,8 +534,8 @@ func freezeSnapshotGraph(p *state.Parser, root *valueimpl.Node) (snapshotGraph, 
 		if elems, flat := value.D(n).Flat(); !flat || elems != nil {
 			r.children = make([]int, value.D(n).Len())
 		}
-		if value.D(n).Fields() != nil {
-			r.fields = make(valueimpl.Fields, len(value.D(n).Fields()))
+		if value.D(n).HasFields() {
+			r.fields = make(valueimpl.Fields, value.D(n).NumFields())
 		}
 		if r.kind == valueimpl.BoxKind {
 			// A box carries its value in the one field of its record, which no accessor exposes
@@ -565,11 +566,11 @@ func freezeSnapshotGraph(p *state.Parser, root *valueimpl.Node) (snapshotGraph, 
 			child, dist = valueimpl.Follow(child, f.dist+dist)
 		} else {
 			i := f.next - value.D(f.node).Len()
-			if i >= len(value.D(f.node).Fields()) {
+			if i >= value.D(f.node).NumFields() {
 				stack = stack[:len(stack)-1]
 				continue
 			}
-			field := value.D(f.node).Fields()[i]
+			field := value.D(f.node).FieldAt(i)
 			edge = snapshotEdge{index: i, name: field.Name}
 			var val any
 			switch v := field.Value.(type) {
@@ -588,7 +589,7 @@ func freezeSnapshotGraph(p *state.Parser, root *valueimpl.Node) (snapshotGraph, 
 		id, fresh := register(child, dist)
 		if edge.child {
 			g.nodes[f.id-1].children[edge.index] = id
-		} else if _, ok := value.D(f.node).Fields()[edge.index].Value.(*valueimpl.Node); ok {
+		} else if _, ok := value.D(f.node).FieldAt(edge.index).Value.(*valueimpl.Node); ok {
 			g.nodes[f.id-1].fields[edge.index].Value = snapshotRef(id)
 		}
 		f.next++

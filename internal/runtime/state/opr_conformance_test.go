@@ -320,7 +320,7 @@ func (m *oprMachine) valueOp(name string, args []any) any {
 	case ref.OprValueKidOp:
 		return nodeOrNil(m.p.shift(d.Elem(int(args[1].(int64)))))
 	case ref.OprValueFieldOp:
-		v, _ := d.Fields().Get(ref.OprFieldNames[args[1].(int64)])
+		v, _ := d.FieldValue(ref.OprFieldNames[args[1].(int64)])
 		if n, ok := v.(*valueimpl.Node); ok {
 			return nodeOrNil(n)
 		}

@@ -836,7 +836,7 @@ func (p *Parser) nodesEqualAt(a *valueimpl.Node, da int32, b *valueimpl.Node, db
 	if xa.Kind() != xb.Kind() || xa.Start+da != xb.Start+db || xa.End+da != xb.End+db || xa.Text() != xb.Text() ||
 		xa.Terminal() != xb.Terminal() || xa.Labeled() != xb.Labeled() ||
 		xa.IsBox() || xb.IsBox() ||
-		xa.Len() != xb.Len() || len(xa.Fields()) != len(xb.Fields()) {
+		xa.Len() != xb.Len() || xa.NumFields() != xb.NumFields() {
 		return false
 	}
 	// The elements compare in order, whether each list is flat or chunked: equal lists hold equal
@@ -853,8 +853,8 @@ func (p *Parser) nodesEqualAt(a *valueimpl.Node, da int32, b *valueimpl.Node, db
 	} else if !p.elemsEqual(xa, da, xb, db, budget) {
 		return false
 	}
-	for i := range xa.Fields() {
-		fa, fb := &xa.Fields()[i], &xb.Fields()[i]
+	for i := range xa.NumFields() {
+		fa, fb := xa.FieldAt(i), xb.FieldAt(i)
 		if fa.Name != fb.Name {
 			return false
 		}

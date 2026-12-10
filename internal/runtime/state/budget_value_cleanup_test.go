@@ -41,7 +41,7 @@ func TestBudgetValueTakeOffChargesNothing(t *testing.T) {
 			t.Fatalf("child %d lost its identity", i)
 		}
 	}
-	if nodes.D(retained).Text() != "retained" || nodes.D(retained).Start != 7 || nodes.D(retained).End != 9 || nodes.D(retained).Fields()[0].Value != "unchanged" {
+	if nodes.D(retained).Text() != "retained" || nodes.D(retained).Start != 7 || nodes.D(retained).End != 9 || nodes.D(retained).FieldAt(0).Value != "unchanged" {
 		t.Fatal("clearing tracking references modified the retained node")
 	}
 }

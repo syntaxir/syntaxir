@@ -524,7 +524,7 @@ func snapshotData(n *valueimpl.Node) []nodes.Data {
 		for _, c := range valuetest.Elems(nodes.D(n)) {
 			walk(c)
 		}
-		for _, f := range nodes.D(n).Fields() {
+		for _, f := range nodes.D(n).AppendFields(nil) {
 			if c, ok := f.Value.(*valueimpl.Node); ok {
 				walk(c)
 			}
