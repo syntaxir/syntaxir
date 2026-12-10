@@ -142,7 +142,9 @@ mkdir -p "$dir" "$build" || die "cannot create $dir and $build"
 # and admits it only with at least 2 free threads; the job's -p and GOMAXPROCS are set within the threads it
 # gets (env), so a share planned from the history bounds the job's parallelism too.
 if [ "$mode" = plan ]; then
-	key=${2-}; class=${3:-heavy}
+	# A key is one line, as mg_key writes it; a key of several lines from another caller is folded the same way,
+	# so that it names the same history.
+	key=${2-}; key=${key//$'\n'/ }; class=${3:-heavy}
 	case $class in heavy | light | alone) ;; *) die "plan takes the class heavy, light or alone, not '$class'" ;; esac
 	ncpu=$(getconf _NPROCESSORS_ONLN 2>/dev/null) || die "cannot read the number of CPUs"
 	total=${SXIR_CPU_BUDGET:-$((ncpu - 4))}

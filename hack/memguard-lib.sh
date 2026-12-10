@@ -417,11 +417,12 @@ mg_res_release() {
 # "<peak> <key>", then "class <class>", the class of the command whose peak it is). The history only grows: a
 # job's peak is what its reservation next time is planned from (hack/memguard.sh plan). A history without a
 # class line (an older copy of this file wrote it) takes CLASS while keeping its peak; the class line lets the
-# plan of a command without history sample the peaks of its own class only.
+# plan of a command without history sample the peaks of its own class only. A KEY of several lines is folded to
+# one line, as mg_key writes it, since the history holds it on its first line.
 mg_history_note() {
-  local f old=0 oldclass= oldcpu= tmp class=${3:-} w
+  local f old=0 oldclass= oldcpu= tmp class=${3:-} w key=${1//$'\n'/ }
   [ -n "${2:-}" ] && [ "$2" -gt 0 ] 2>/dev/null || return 0
-  f=$SXIR_MEM_DIR/reserve/history/$(printf '%s' "$1" | shasum | cut -c1-40)
+  f=$SXIR_MEM_DIR/reserve/history/$(printf '%s' "$key" | shasum | cut -c1-40)
   mg_res_lock
   if [ -f "$f" ]; then
     read -r old _ < "$f" || true
@@ -437,7 +438,7 @@ mg_history_note() {
   fi
   if [ -n "$w" ]; then
     tmp=$f.$$
-    { printf '%s %s\n' "$w" "$1"; [ -z "$class" ] || printf 'class %s\n' "$class"; [ -z "$oldcpu" ] || printf '%s\n' "$oldcpu"; } > "$tmp" \
+    { printf '%s %s\n' "$w" "$key"; [ -z "$class" ] || printf 'class %s\n' "$class"; [ -z "$oldcpu" ] || printf '%s\n' "$oldcpu"; } > "$tmp" \
       && mv -f "$tmp" "$f"
   fi
   mg_res_unlock
@@ -446,12 +447,13 @@ mg_history_note() {
 # mg_history_cpu KEY USED SHARE adds a run to the cpu line of KEY's history ("cpu <used>/<share> ...", the
 # last 10 runs, oldest first): USED is the threads the run kept busy on average, in hundredths (its CPU time
 # over its wall time), and SHARE the threads it had (its SXIR_CPU_BUDGET). The plan of the command's next
-# share reads them (hack/memguard.sh plan). A command without a history (no peak was measured) keeps none.
+# share reads them (hack/memguard.sh plan). A command without a history (no peak was measured) keeps none. KEY
+# is folded to one line as in mg_history_note.
 mg_history_cpu() {
-  local f tmp
+  local f tmp key=${1//$'\n'/ }
   case "${2:-}" in '' | *[!0-9]*) return 0 ;; esac
   case "${3:-}" in '' | *[!0-9]* | 0) return 0 ;; esac
-  f=$SXIR_MEM_DIR/reserve/history/$(printf '%s' "$1" | shasum | cut -c1-40)
+  f=$SXIR_MEM_DIR/reserve/history/$(printf '%s' "$key" | shasum | cut -c1-40)
   mg_res_lock
   if [ -f "$f" ]; then
     tmp=$f.$$

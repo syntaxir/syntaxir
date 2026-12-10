@@ -248,7 +248,9 @@ func TestMemguardPlanDefaultsToTheTypicalPeak(t *testing.T) {
 		{"a command of several lines: the typical peak", "bash -c args='-tags x'\ngo test $args ./...", "heavy", oneToTen, nil, margin(9 * gib)},
 		{"a gate of several lines: the typical gate peak", "bash -c cd x &&\nhack/gate.sh --base OUT code", "heavy",
 			merge(peaks("gate", 8*gib, 8*gib, 8*gib, 8*gib, 8*gib), oneToTen), nil, margin(8 * gib)},
-		{"a command with backslashes: the typical peak", `go test -run 'A\.B|C\\' ./...`, "heavy", oneToTen, nil, margin(9 * gib)},
+		// Through awk -v, the escape \. would read as ".", and the command as a gate.
+		{"a command with backslashes: the typical peak of its own kind", `go test -run gate\.sh ./internal/x`, "heavy",
+			merge(peaks("gate", 20*gib, 20*gib, 20*gib, 20*gib, 20*gib), oneToTen), nil, margin(9 * gib)},
 	}
 	for _, c := range cases {
 		got := reservePlanWith(t, c.key, c.class, c.history, c.env...)
@@ -315,6 +317,53 @@ func TestMemguardPlanKeysTheCommand(t *testing.T) {
 	want := "go test -run X -o OUT --base OUT ./pkg/...\n--summary OUT -coverprofile OUT\nbash -c a=1 go test --base OUT ./x\n"
 	if out != want {
 		t.Errorf("mg_key:\n%q\nwant\n%q", out, want)
+	}
+}
+
+// TestMemguardHistoryOfSeveralLines checks a command of several lines end to end: mg_history_note and
+// mg_history_cpu write its history under the one-line key, with the class on the second line; the typical-peak
+// scan of the plan counts those histories; and the plan of the same command, given with its newlines, finds
+// its own history.
+func TestMemguardHistoryOfSeveralLines(t *testing.T) {
+	const gib = 1 << 30
+	const mib = 1 << 20
+	needTools(t)
+	mem := t.TempDir()
+	base := slices.DeleteFunc(inheritedEnv(), func(kv string) bool {
+		return strings.HasPrefix(kv, "SXIR_MEM") || strings.HasPrefix(kv, "SXIR_CPU")
+	})
+	base = append(base, "SXIR_MEM_DIR="+mem, "SXIR_MEM_BUILD_DIR="+memDir(t), "SXIR_CPU_BUDGET=14", "SXIR_MEM_BUDGET_GB=32")
+	script := `source "$1"; for i in 1 2 3 4 5; do mg_history_note "$(printf 'bash -c a=%s\ngo test ./x' "$i")" $((i * 1073741824)) heavy; done
+mg_history_cpu "$(printf 'bash -c a=1\ngo test ./x')" 200 4`
+	if out, err := runIn(t, ".", base, "bash", "-c", script, "bash", filepath.Join(moduleRoot, "hack", "memguard-lib.sh")); err != nil {
+		t.Fatalf("mg_history_note: %v: %s", err, out)
+	}
+	b, err := os.ReadFile(filepath.Join(mem, "reserve", "history", historyName("bash -c a=1 go test ./x")))
+	if err != nil {
+		t.Fatalf("no history under the one-line key: %v", err)
+	}
+	if got, want := string(b), fmt.Sprintf("%d bash -c a=1 go test ./x\nclass heavy\ncpu 200/4\n", 1*gib); got != want {
+		t.Errorf("the history is %q, want %q", got, want)
+	}
+	plan := func(key string) string {
+		t.Helper()
+		out, err := runIn(t, ".", base, filepath.Join(moduleRoot, "hack", "memguard.sh"), "plan", key, "heavy")
+		if err != nil {
+			t.Fatalf("memguard.sh plan %q: %v: %s", key, err, out)
+		}
+		for _, kv := range strings.Fields(out) {
+			if k, v, ok := strings.Cut(kv, "="); ok && k == "res" {
+				return v
+			}
+		}
+		t.Fatalf("memguard.sh plan %q printed no res: %s", key, out)
+		return ""
+	}
+	if got, want := plan("go test ./internal/new"), fmt.Sprint(5*gib*5/4+256*mib); got != want {
+		t.Errorf("a new command: res=%s, want the typical peak of the five histories, %s", got, want)
+	}
+	if got, want := plan("bash -c a=3\ngo test ./x"), fmt.Sprint(3*gib*5/4+256*mib); got != want {
+		t.Errorf("a known command of several lines: res=%s, want its own peak, %s", got, want)
 	}
 }
 
