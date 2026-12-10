@@ -78,7 +78,9 @@ witnesses of both builds.
 The averages count the runs of a parse rather than the bodies of a grammar: a JSON parse of
 16,776,958 bytes runs 13.1 million bodies, and a Go parse of 2,096,912 bytes 8.0 million. The
 bodies without calls, which take a third of those runs (37.3% for JSON, 33.2% for Go), use 2.04 and
-4.33 banks per run.
+4.33 banks per run. These figures are an observation from one parse of each input on the recursive VM at commit
+c5d3ec86f, counted with a temporary counter in the VM that is not kept, so no command here
+reproduces them.
 
 ## Correctness and Tradeoffs
 
