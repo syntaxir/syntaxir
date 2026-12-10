@@ -25,11 +25,11 @@ func TestNodeFrameScratchBoundaries(t *testing.T) {
 				t.Fatal("live capture frames or slots reused")
 			}
 		}
-		f.Vals[size-1] = nodeOfData(&Data{Text: "live"})
+		f.Vals[size-1] = nodeOfData(new(valueimpl.NewString(nil, 0, 0, "live", 0)))
 		frames = append(frames, f)
 	}
 	for _, f := range frames {
-		if D(f.Vals[len(f.Vals)-1]).Text != "live" {
+		if D(f.Vals[len(f.Vals)-1]).Text() != "live" {
 			t.Fatal("later allocation changed an earlier capture")
 		}
 	}
@@ -51,10 +51,10 @@ func TestNodeFrameScratchChunkStability(t *testing.T) {
 		f := p.NewFrame(7)
 		if i == 0 {
 			first = f
-			f.Vals[0] = nodeOfData(&Data{Text: "first"})
+			f.Vals[0] = nodeOfData(new(valueimpl.NewString(nil, 0, 0, "first", 0)))
 		}
 	}
-	if D(first.Vals[0]).Text != "first" || len(p.captureScratch.frames) != 4 || len(p.captureScratch.slots) < 2 {
+	if D(first.Vals[0]).Text() != "first" || len(p.captureScratch.frames) != 4 || len(p.captureScratch.slots) < 2 {
 		t.Fatal("growing directories invalidated live frames")
 	}
 	p.captureScratch.reset(fullKeep())
@@ -68,7 +68,7 @@ func TestNodeFrameScratchReleaseOwnership(t *testing.T) {
 	needsScratchPools(t)
 	p := &Parser{}
 	f := p.NewFrame(2)
-	captured := p.NewNode(Data{Kind: valueimpl.MatchKind, Text: "é", Start: 1, End: 2, Terminal: true})
+	captured := p.NewNode(valueimpl.NewString(valueimpl.MatchKind, 1, 2, "é", valueimpl.FlagTerminal))
 	f.Vals[0] = captured
 	result := p.AttachCaptures(nil, []string{"x", "missing"}, f, 0, 2)
 	before, err := json.Marshal(sxirvalue.NodeOf(result))
@@ -98,10 +98,10 @@ func TestNodeFrameScratchReleaseOwnership(t *testing.T) {
 	}
 	// Use the arena directly: release returned p to its pool.
 	a := p.captureScratch
-	a.alloc(2).Vals[0] = nodeOfData(&Data{Text: "replacement"})
+	a.alloc(2).Vals[0] = nodeOfData(new(valueimpl.NewString(nil, 0, 0, "replacement", 0)))
 	defer a.reset(fullKeep())
 	after, err := json.Marshal(sxirvalue.NodeOf(result))
-	if err != nil || string(before) != string(after) || D(captured).Text != "é" {
+	if err != nil || string(before) != string(after) || D(captured).Text() != "é" {
 		t.Fatal("scratch reuse changed a retained Node")
 	}
 }
@@ -115,8 +115,8 @@ func TestNodeFrameScratchKeepBudget(t *testing.T) {
 	kept, dropped := make([]*valueimpl.Node, ptrChunk), make([]*valueimpl.Node, ptrChunk)
 	a := frameScratch{frames: []*[nodeChunk]CaptureFrame{frameChunk}, slots: [][]*valueimpl.Node{kept, dropped}, top: FrameMark{frames: 1, chunk: 1, slot: 1}, slotWords: 2 * ptrChunk}
 	frameChunk[0].Vals = dropped[:1]
-	kept[0] = nodeOfData(&Data{Text: "old"})
-	dropped[0] = nodeOfData(&Data{Text: "dropped"})
+	kept[0] = nodeOfData(new(valueimpl.NewString(nil, 0, 0, "old", 0)))
+	dropped[0] = nodeOfData(new(valueimpl.NewString(nil, 0, 0, "dropped", 0)))
 	// Room for the directories, the frame chunk and one slot chunk.
 	b := keepBudget{left: uint64(cap(a.frames))*ptrBytes + uint64(cap(a.slots))*sliceBytes + nodeChunk*frameBytes + ptrChunk*ptrBytes}
 	a.reset(&b)

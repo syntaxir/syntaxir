@@ -13,7 +13,7 @@ import (
 // shared between the two lists and a field that leads back to the root.
 func chunkedTree(n int, chunked bool) Node {
 	leaf := func(i int) *valueimpl.Node {
-		return stored(valueimpl.Data[valueimpl.Node]{Kind: valueimpl.KindOf("Leaf", "leaf"), Start: int32(i), End: int32(i + 1), Text: fmt.Sprint(i), Terminal: true})
+		return stored(valueimpl.NewString(valueimpl.KindOf("Leaf", "leaf"), int32(i), int32(i+1), fmt.Sprint(i), valueimpl.FlagTerminal))
 	}
 	shared := leaf(-1)
 	list := func(kind *valueimpl.Kind, withNil bool) *valueimpl.Node {
@@ -24,7 +24,7 @@ func chunkedTree(n int, chunked bool) Node {
 		if withNil {
 			elems = append(elems, nil)
 		}
-		l := stored(valueimpl.Data[valueimpl.Node]{Kind: kind, Start: 0, End: int32(n)})
+		l := stored(valueimpl.NewData(kind, 0, int32(n), 0))
 		if chunked {
 			l.D().SetChunked(valueimpl.NewChunked(elems))
 		} else {
@@ -33,10 +33,10 @@ func chunkedTree(n int, chunked bool) Node {
 		return l
 	}
 	items := list(valueimpl.KindOf(valueimpl.TypeList, "items"), false)
-	s := stored(valueimpl.Data[valueimpl.Node]{Kind: valueimpl.KindOf("S", ""), Start: 0, End: int32(n)})
-	root := stored(valueimpl.Data[valueimpl.Node]{Kind: valueimpl.KindOf(valueimpl.TypeTuple, "file"), Start: 0, End: int32(n)})
+	s := stored(valueimpl.NewData(valueimpl.KindOf("S", ""), 0, int32(n), 0))
+	root := stored(valueimpl.NewData(valueimpl.KindOf(valueimpl.TypeTuple, "file"), 0, int32(n), 0))
 	root.D().SetElems([]*valueimpl.Node{items, s})
-	s.D().Fields = valueimpl.Fields{{Name: "xs", Value: list(valueimpl.ListValueKind, true)}, {Name: "n", Value: n}}
+	s.D().SetFields(valueimpl.Fields{{Name: "xs", Value: list(valueimpl.ListValueKind, true)}, {Name: "n", Value: n}})
 	return NodeOf(root)
 }
 

@@ -100,29 +100,29 @@ func dataNode(d sxirrt.Data) *sxirrt.StoredNode { n := new(sxirrt.StoredNode); *
 func stored(n Node) *sxirrt.StoredNode { p, _ := sxirvalue.StoredOf(n); return p }
 func elemAt(n *sxirrt.StoredNode, i int) *sxirrt.StoredNode { x, _ := sxirrt.D(n).Elem(i); return x }
 func TestGeneratedDocumentCloneSharing(t *testing.T) {
-  n := dataNode(sxirrt.Data{Text: "a"})
-  list := dataNode(sxirrt.Data{Kind: valueimpl.ListValueKind}.WithElems([]*sxirrt.StoredNode{n}))
-  parent := dataNode(sxirrt.Data{Fields: valueimpl.Fields{{Name: "value", Value: list}}}.WithElems([]*sxirrt.StoredNode{n,n}))
+  n := dataNode(sxirrt.Data{}.WithText("a"))
+  list := dataNode(valueimpl.NewData(valueimpl.ListValueKind, 0, 0, 0).WithElems([]*sxirrt.StoredNode{n}))
+  parent := dataNode(sxirrt.Data{}.WithFields(valueimpl.Fields{{Name: "value", Value: list}}).WithElems([]*sxirrt.StoredNode{n,n}))
   copy := stored(sxirvalue.NodeOf(parent).Clone())
   if elemAt(copy, 0) != elemAt(copy, 1) || elemAt(copy, 0) == n { t.Fatal("shared children not cloned") }
-  value := elemAt(sxirrt.D(copy).Fields[0].Value.(*sxirrt.StoredNode), 0)
+  value := elemAt(sxirrt.D(copy).Fields()[0].Value.(*sxirrt.StoredNode), 0)
   if value != elemAt(copy, 0) { t.Fatal("field alias not preserved") }
 }
 func TestGeneratedDocumentCloneCyclicAndSharedLists(t *testing.T) {
-  child := dataNode(sxirrt.Data{Text: "original"})
+  child := dataNode(sxirrt.Data{}.WithText("original"))
   const backingCapacity = 1 << 16
   nodes := make([]*sxirrt.StoredNode, 1, backingCapacity)
   nodes[0] = child
-  list := dataNode(sxirrt.Data{Kind: valueimpl.ListValueKind}.WithElems(nodes))
-  root := dataNode(sxirrt.Data{ Fields: valueimpl.Fields{
+  list := dataNode(valueimpl.NewData(valueimpl.ListValueKind, 0, 0, 0).WithElems(nodes))
+  root := dataNode(sxirrt.Data{}.WithFields(valueimpl.Fields{
     {Name: "first", Value: list}, {Name: "second", Value: list},
-  }}.WithElems(nodes))
-  sxirrt.D(root).Fields = append(sxirrt.D(root).Fields, valueimpl.NodeField{Name: "back", Value: root})
+  }).WithElems(nodes))
+  sxirrt.D(root).SetFields(append(sxirrt.D(root).Fields(), valueimpl.NodeField{Name: "back", Value: root}))
   copy := stored(sxirvalue.NodeOf(root).Clone())
-  first := sxirrt.D(copy).Fields[0].Value.(*sxirrt.StoredNode)
-  second := sxirrt.D(copy).Fields[1].Value.(*sxirrt.StoredNode)
+  first := sxirrt.D(copy).Fields()[0].Value.(*sxirrt.StoredNode)
+  second := sxirrt.D(copy).Fields()[1].Value.(*sxirrt.StoredNode)
   if first == list || first != second { t.Fatal("shared list value was not copied once") }
-  if sxirrt.D(copy).Fields[2].Value.(*sxirrt.StoredNode) != copy { t.Fatal("cycle was not preserved") }
+  if sxirrt.D(copy).Fields()[2].Value.(*sxirrt.StoredNode) != copy { t.Fatal("cycle was not preserved") }
   if elemAt(first, 0) != elemAt(copy, 0) || elemAt(copy, 0) == child { t.Fatal("node identity was not preserved") }
   elems1, elems2 := sxirrt.D(first).MaterializeElems(valueimpl.ShiftHeap), sxirrt.D(copy).MaterializeElems(valueimpl.ShiftHeap)
   if cap(elems2) != len(elems2) { t.Fatal("clone retained oversized source capacity") }

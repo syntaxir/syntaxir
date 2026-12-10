@@ -118,7 +118,7 @@ func TestWideRepetitionDocumentsAndStreams(t *testing.T) {
 					opts := ParseOptions{Backend: backend, Unit: unit}
 					count := 0
 					err := p.ParseStreamWith("main", strings.NewReader("éé"), func(n value.Node) error {
-						if nodes.D(nodes.Stored(n)).Text != "é" {
+						if nodes.D(nodes.Stored(n)).Text() != "é" {
 							t.Errorf("unexpected stream element: %s", codegentest.ResultJSON(n, nil))
 						}
 						count++

@@ -95,7 +95,7 @@ func TestSkipRunsAbortControl(t *testing.T) {
 func texts(es []*valueimpl.Node) string {
 	out := ""
 	for _, e := range es {
-		out += nodes.D(e).Text
+		out += nodes.D(e).Text()
 	}
 	return out
 }
@@ -108,7 +108,7 @@ func TestSkipRunsShareElements(t *testing.T) {
 	el := func(s string) []*valueimpl.Node {
 		var ns []*valueimpl.Node
 		for _, c := range s {
-			ns = append(ns, p.NewNode(nodes.Data{Kind: valueimpl.MatchKind, Text: string(c)}))
+			ns = append(ns, p.NewNode(valueimpl.NewString(valueimpl.MatchKind, 0, 0, string(c), 0)))
 		}
 		return ns
 	}

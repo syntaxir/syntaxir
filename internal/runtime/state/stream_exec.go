@@ -21,7 +21,7 @@ func (p *Parser) EmitStream(v *valueimpl.Node, end int) {
 		p.streamReport()
 	}
 	if v != nil {
-		nodes.D(v).Fresh = false
+		nodes.D(v).SetFresh(false)
 	}
 	p.EmitCall = true
 	err := p.Emit(v)

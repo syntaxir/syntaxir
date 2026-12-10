@@ -156,7 +156,7 @@ func TestFrameResults(t *testing.T) {
 func TestFrameAbortCleanup(t *testing.T) {
  var observed *sxirrt.Parser
  r:=&sxirrt.Rule{Name:"abort-test",Seen:-1,Scope:[]string{"x"},Body:func(p *sxirrt.Parser,_ int)(*sxirrt.StoredNode,bool){
-  observed=p;p.SetCapture(0,p.NewNode(sxirrt.Data{Text:"abandoned"}));p.X_saved=append(p.X_saved,p.Frame.Vals[0]);panic(sxirrt.X_fatal{fmt.Errorf("fixture abort")})
+  observed=p;p.SetCapture(0,p.NewNode(sxirrt.Data{}.WithText("abandoned")));p.X_saved=append(p.X_saved,p.Frame.Vals[0]);panic(sxirrt.X_fatal{fmt.Errorf("fixture abort")})
  }}
  g:=sxirrt.NewGrammar(0);g.SetRules([]*sxirrt.Rule{r},0);g.Share(sxirGrammar)
  if _,err:=sxirrt.RunParse(r,"",nil);err==nil || err.Error()!="fixture abort" {t.Fatal("abort did not propagate")}
@@ -165,7 +165,7 @@ func TestFrameAbortCleanup(t *testing.T) {
 func TestFrameDepthAbortCleanup(t *testing.T) {
  var observed *sxirrt.Parser
  r:=&sxirrt.Rule{Name:"depth-abort",Rec:true,Seen:-1,Scope:[]string{"x"}}
- r.Body=func(p *sxirrt.Parser,_ int)(*sxirrt.StoredNode,bool){observed=p;p.SetCapture(0,p.NewNode(sxirrt.Data{Text:"abandoned"}));p.Depth=FRAME_DEPTH_LIMIT;return p.Call(r,0)}
+ r.Body=func(p *sxirrt.Parser,_ int)(*sxirrt.StoredNode,bool){observed=p;p.SetCapture(0,p.NewNode(sxirrt.Data{}.WithText("abandoned")));p.Depth=FRAME_DEPTH_LIMIT;return p.Call(r,0)}
  g:=sxirrt.NewGrammar(0);g.SetRules([]*sxirrt.Rule{r},0);g.Share(sxirGrammar)
  if _,err:=sxirrt.RunParse(r,"",nil);err==nil || !strings.Contains(err.Error(),"nesting too deep") {t.Fatal("depth abort did not propagate")}
  frameCleared(t,observed)

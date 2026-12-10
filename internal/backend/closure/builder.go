@@ -157,7 +157,7 @@ func (b *Builder) literal(val string, fold bool, desc state.ExpID, build bool) s
 				return nil, true
 			}
 			// The node holds the input as matched: its letters may differ in case from the literal.
-			return p.NewNode(nodes.Data{Kind: valueimpl.MatchKind, Start: int32(start), End: int32(p.Pos), Text: p.Text(start, p.Pos), Terminal: true, Fresh: true}), true
+			return p.NewNode(valueimpl.NewString(valueimpl.MatchKind, int32(start), int32(p.Pos), p.Text(start, p.Pos), valueimpl.FlagFresh|valueimpl.FlagTerminal)), true
 		}
 	}
 	rs, bs := []rune(val), []byte(val)
@@ -170,7 +170,7 @@ func (b *Builder) literal(val string, fold bool, desc state.ExpID, build bool) s
 		if !build {
 			return nil, true
 		}
-		return p.NewNode(nodes.Data{Kind: valueimpl.MatchKind, Start: int32(start), End: int32(p.Pos), Text: p.LiteralText(start, val), Terminal: true, Fresh: true}), true
+		return p.NewNode(valueimpl.NewString(valueimpl.MatchKind, int32(start), int32(p.Pos), p.LiteralText(start, val), valueimpl.FlagFresh|valueimpl.FlagTerminal)), true
 	}
 }
 
@@ -223,7 +223,7 @@ func (b *Builder) seq(ms []state.Matcher, flat, valued []bool, n int, build bool
 		if !build {
 			return nil, true
 		}
-		nd := nodes.Data{Kind: valueimpl.SeqKind, Start: int32(start), End: int32(p.Pos), Fresh: true}
+		nd := valueimpl.NewData(valueimpl.SeqKind, int32(start), int32(p.Pos), valueimpl.FlagFresh)
 		nd.InitElems(kids)
 		return p.NewNode(nd), true
 	}
@@ -493,7 +493,7 @@ func (b *Builder) atomic(m state.Matcher, build bool) state.Matcher {
 		if !build {
 			return nil, true
 		}
-		return p.NewNode(nodes.Data{Kind: valueimpl.MatchKind, Start: int32(start), End: int32(p.Pos), Text: p.Text(start, p.Pos), Terminal: true, Fresh: true}), true
+		return p.NewNode(valueimpl.NewString(valueimpl.MatchKind, int32(start), int32(p.Pos), p.Text(start, p.Pos), valueimpl.FlagFresh|valueimpl.FlagTerminal)), true
 	}
 }
 
@@ -622,7 +622,7 @@ func single(build bool, desc state.ExpID, accept func(*state.Parser, rune) bool)
 		if !build {
 			return nil, true
 		}
-		return p.NewNode(nodes.Data{Kind: valueimpl.MatchKind, Start: int32(start), End: int32(p.Pos), Text: p.Text(start, p.Pos), Terminal: true, Fresh: true}), true
+		return p.NewNode(valueimpl.NewString(valueimpl.MatchKind, int32(start), int32(p.Pos), p.Text(start, p.Pos), valueimpl.FlagFresh|valueimpl.FlagTerminal)), true
 	}
 }
 
@@ -750,7 +750,7 @@ func (b *Builder) scanSiteList(m state.Matcher, elemValue func(*state.Parser, *v
 		if count >= span {
 			return p.FinishScanList(site, start, base, count, hot, hit, rec, hw0), true
 		}
-		nd := nodes.Data{Kind: valueimpl.ListKind, Start: int32(start), End: int32(p.Pos), Fresh: true}
+		nd := valueimpl.NewData(valueimpl.ListKind, int32(start), int32(p.Pos), valueimpl.FlagFresh)
 		nd.InitElems(p.Kids(base))
 		return p.NewNode(nd), true
 	}
@@ -937,7 +937,7 @@ func (b *Builder) repeat(n *ir.Repeat, m state.Matcher, elemScope *program.Scope
 		if !build {
 			return nil, true
 		}
-		nd := nodes.Data{Kind: valueimpl.ListKind, Start: int32(start), End: int32(p.Pos), Fresh: true}
+		nd := valueimpl.NewData(valueimpl.ListKind, int32(start), int32(p.Pos), valueimpl.FlagFresh)
 		nd.InitElems(p.Kids(base))
 		return p.NewNode(nd), true
 	}
@@ -988,7 +988,7 @@ func (b *Builder) projectRepeat(rep *ir.Repeat, m state.Matcher, slot, n int) st
 			p.TruncateKids(base)
 			return nil, false
 		}
-		nd := nodes.Data{Kind: valueimpl.ListKind, Start: int32(start), End: int32(p.Pos), Fresh: true}
+		nd := valueimpl.NewData(valueimpl.ListKind, int32(start), int32(p.Pos), valueimpl.FlagFresh)
 		nd.InitElems(p.Kids(base))
 		return p.NewNode(nd), true
 	}
@@ -1049,7 +1049,7 @@ func recoverAttr(m, skip state.Matcher, build bool) state.Matcher {
 		if !build {
 			return nil, true
 		}
-		return p.NewNode(nodes.Data{Kind: valueimpl.ErrorKind, Start: int32(m0.Pos), End: int32(p.Pos), Fields: valueimpl.Fields{{Name: "message", Value: p.RecoveryErrorText(e)}}, Fresh: true, Terminal: true}), true
+		return p.NewNode(valueimpl.NewData(valueimpl.ErrorKind, int32(m0.Pos), int32(p.Pos), valueimpl.FlagFresh|valueimpl.FlagTerminal).WithFields(valueimpl.Fields{{Name: "message", Value: p.RecoveryErrorText(e)}})), true
 	}
 }
 
@@ -1088,7 +1088,7 @@ func captureMatcher(s ir.Shape, m state.Matcher) state.Matcher {
 			return nil, false
 		}
 		if v, ok = state.ShapeSingle(p, sh, mode, v, start); !ok {
-			v = p.NewNode(nodes.Data{Kind: valueimpl.SeqKind, Start: int32(start), End: int32(p.Pos), Fresh: true})
+			v = p.NewNode(valueimpl.NewData(valueimpl.SeqKind, int32(start), int32(p.Pos), valueimpl.FlagFresh))
 		}
 		return v, true
 	}

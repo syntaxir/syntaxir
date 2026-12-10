@@ -61,7 +61,7 @@ func TestParseStreamIsIncremental(t *testing.T) {
 	done := make(chan error)
 	go func() {
 		done <- prog.ParseStream("main", pr, func(n value.Node) error {
-			emitted <- nodes.D(nodes.Stored(n.Field("k"))).Text
+			emitted <- nodes.D(nodes.Stored(n.Field("k"))).Text()
 			return nil
 		})
 	}()

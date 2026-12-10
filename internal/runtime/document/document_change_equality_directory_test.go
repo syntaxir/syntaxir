@@ -9,12 +9,12 @@ import (
 )
 
 func TestDocumentChangesDirectoryEqualityHasBoundedScratch(t *testing.T) {
-	root := nodes.Ptr(nodes.Data{Kind: valueimpl.KindOf("Root", "main")}.WithElems(make([]*valueimpl.Node, 4096)))
+	root := nodes.Ptr(valueimpl.NewData(valueimpl.KindOf("Root", "main"), 0, 0, 0).WithElems(make([]*valueimpl.Node, 4096)))
 	for i := range nodes.D(root).Len() {
-		nodes.D(root).SetElem(i, nodes.Ptr(nodes.Data{Kind: valueimpl.KindOf("Leaf", "item"), Start: int32(i), End: int32(i + 1), Text: "a", Terminal: true}), valueimpl.ShiftHeap)
+		nodes.D(root).SetElem(i, nodes.Ptr(valueimpl.NewString(valueimpl.KindOf("Leaf", "item"), int32(i), int32(i+1), "a", valueimpl.FlagTerminal)), valueimpl.ShiftHeap)
 	}
 	// Keep aliases and a cycle in the wide graph, not only a flat tree.
-	nodes.D(root).Fields = valueimpl.Fields{{Name: "self", Value: root}, {Name: "alias", Value: valuetest.At(nodes.D(root).Elem(0))}}
+	nodes.D(root).SetFields(valueimpl.Fields{{Name: "self", Value: root}, {Name: "alias", Value: valuetest.At(nodes.D(root).Elem(0))}})
 	a, b := changeGraphSnapshot(t, root), changeGraphSnapshot(t, cloneStored(root))
 	equal := true
 	allocations := testing.AllocsPerRun(10, func() { equal = equal && equalChangeSnapshots(a, b) })
@@ -30,11 +30,11 @@ func TestDocumentChangesDirectoryEqualityHasBoundedScratch(t *testing.T) {
 
 func TestDocumentChangesDirectoryEqualityChecksIDEdges(t *testing.T) {
 	leaf := func() *valueimpl.Node {
-		return nodes.Ptr(nodes.Data{Kind: valueimpl.KindOf("Leaf", "item"), Text: "x", Terminal: true})
+		return nodes.Ptr(valueimpl.NewString(valueimpl.KindOf("Leaf", "item"), 0, 0, "x", valueimpl.FlagTerminal))
 	}
 	first, second := leaf(), leaf()
-	root := nodes.Ptr(nodes.Data{Fields: valueimpl.Fields{{Name: "link", Value: first}, {Name: "cycle", Value: nil}}}.WithElems([]*valueimpl.Node{first, second, first}))
-	nodes.D(root).Fields[1].Value = root
+	root := nodes.Ptr(valueimpl.NewData(nil, 0, 0, 0).WithFields(valueimpl.Fields{{Name: "link", Value: first}, {Name: "cycle", Value: nil}}).WithElems([]*valueimpl.Node{first, second, first}))
+	nodes.D(root).Fields()[1].Value = root
 	a := changeGraphSnapshot(t, root)
 	changed := cloneStored(root)
 	nodes.D(changed).SetElem(2, valuetest.At(nodes.D(changed).Elem(1)), valueimpl.ShiftHeap)
@@ -46,7 +46,7 @@ func TestDocumentChangesDirectoryEqualityChecksIDEdges(t *testing.T) {
 		t.Fatal("equal-sized graphs lost child alias topology")
 	}
 	changed = cloneStored(root)
-	nodes.D(changed).Fields[0].Value = valuetest.At(nodes.D(changed).Elem(1))
+	nodes.D(changed).Fields()[0].Value = valuetest.At(nodes.D(changed).Elem(1))
 	b = changeGraphSnapshot(t, changed)
 	if a.graph.count() != b.graph.count() {
 		t.Fatal("fixture must preserve directory size")
@@ -59,7 +59,7 @@ func TestDocumentChangesDirectoryEqualityChecksIDEdges(t *testing.T) {
 func TestDocumentChangesDirectoryEqualitySupportsChunkedChildStorage(t *testing.T) {
 	root := nodes.Ptr(nodes.Data{}.WithElems(make([]*valueimpl.Node, snapshotChildChunkSize+1)))
 	for i := range nodes.D(root).Len() {
-		nodes.D(root).SetElem(i, nodes.Ptr(nodes.Data{Text: "x", Terminal: true}), valueimpl.ShiftHeap)
+		nodes.D(root).SetElem(i, nodes.Ptr(valueimpl.NewString(nil, 0, 0, "x", valueimpl.FlagTerminal)), valueimpl.ShiftHeap)
 	}
 	a := changeGraphSnapshot(t, root)
 	// Build an equivalent immutable pointer directory with chunked root children.

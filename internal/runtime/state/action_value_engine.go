@@ -72,8 +72,8 @@ func unboxed(v any) any {
 		if n == nil {
 			return nil
 		}
-		if t := valueimpl.Target(n); nodes.D(t).Kind == valueimpl.BoxKind {
-			return unboxed(nodes.D(t).Box)
+		if t := valueimpl.Target(n); nodes.D(t).Kind() == valueimpl.BoxKind {
+			return unboxed(nodes.D(t).Box())
 		}
 	}
 	return v
@@ -107,5 +107,5 @@ func (c *EvalCtx) elemSpan(it *valueimpl.Node) (int, int, bool) {
 // box is the operation val.box: x in a box with the build range of c.
 func (c *EvalCtx) box(x any) *valueimpl.Node {
 	s, e := c.span()
-	return c.P.NewNode(nodes.Data{Kind: valueimpl.BoxKind, Box: x, Start: int32(s), End: int32(e)})
+	return c.P.NewNode(valueimpl.NewData(valueimpl.BoxKind, int32(s), int32(e), 0).WithBox(x))
 }

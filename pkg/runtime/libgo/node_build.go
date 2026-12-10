@@ -16,25 +16,26 @@ import (
 //
 // NewNode is for generated parsers and tests; not a stable API.
 func NewNode(k sxirvalue.NodeKind, start, end int, text string, elems []*valueimpl.Node, typ string, fields valueimpl.Fields, value any) *valueimpl.Node {
-	d := &Data{Start: int32(start), End: int32(end), Text: text, Fields: fields, Box: value}
+	d := new(valueimpl.NewString(nil, int32(start), int32(end), text, 0).WithFields(fields).WithBox(value))
 	d.SetElems(elems)
 	switch k {
 	case sxirvalue.KindString:
-		d.Kind, d.Terminal = valueimpl.MatchKind, true
+		d.SetKind(valueimpl.MatchKind)
+		d.SetTerminal(true)
 	case sxirvalue.KindTuple:
-		d.Kind = valueimpl.SeqKind
+		d.SetKind(valueimpl.SeqKind)
 	case sxirvalue.KindList:
-		d.Kind = valueimpl.ListKind
+		d.SetKind(valueimpl.ListKind)
 	case sxirvalue.KindError:
-		d.Kind = valueimpl.ErrorKind
+		d.SetKind(valueimpl.ErrorKind)
 	case sxirvalue.KindStruct:
-		d.Kind = KindOf(typ, "")
+		d.SetKind(KindOf(typ, ""))
 	case sxirvalue.KindTupleValue:
-		d.Kind = valueimpl.TupleValueKind
+		d.SetKind(valueimpl.TupleValueKind)
 	case sxirvalue.KindListValue:
-		d.Kind = valueimpl.ListValueKind
+		d.SetKind(valueimpl.ListValueKind)
 	case sxirvalue.KindValue:
-		d.Kind = valueimpl.BoxKind
+		d.SetKind(valueimpl.BoxKind)
 	}
 	return nodeOfData(d)
 }
@@ -48,7 +49,7 @@ func SetNodeElems(n *valueimpl.Node, elems []*valueimpl.Node) { D(n).SetElems(el
 //
 // SetNodeText is for generated parsers and tests; not a stable API.
 func SetNodeText(n *valueimpl.Node, text string) {
-	D(n).Text = text
+	D(n).SetText(text)
 }
 
 // SetNodeStart replaces the start of the range of n.
@@ -60,11 +61,11 @@ func SetNodeStart(n *valueimpl.Node, start int) { D(n).Start = int32(start) }
 //
 // SetNodeField is for generated parsers and tests; not a stable API.
 func SetNodeField(n *valueimpl.Node, name string, v any) {
-	for i := range D(n).Fields {
-		if D(n).Fields[i].Name == name {
-			D(n).Fields[i].Value = v
+	for i := range D(n).Fields() {
+		if D(n).Fields()[i].Name == name {
+			D(n).Fields()[i].Value = v
 			return
 		}
 	}
-	D(n).Fields = append(D(n).Fields, valueimpl.NodeField{Name: name, Value: v})
+	D(n).SetFields(append(D(n).Fields(), valueimpl.NodeField{Name: name, Value: v}))
 }

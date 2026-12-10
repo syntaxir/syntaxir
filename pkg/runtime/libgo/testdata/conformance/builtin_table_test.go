@@ -25,17 +25,17 @@ func nodeBuiltinFixture(controlled bool) (*ActCtx, map[string]any) {
 		conformUnits(p, 0)
 	}
 	c := &ActCtx{P: p}
-	text := nodeOfData(&Data{Kind: MatchKind, Terminal: true, Text: "xyz", Start: 2, End: 4})
+	text := nodeOfData(new(valueimpl.NewString(MatchKind, 2, 4, "xyz", valueimpl.FlagTerminal)))
 	typed, _ := g.NodeTypes[conform.BuiltinOther].convert(text)
 	return c, map[string]any{
 		conform.BuiltinTyped:  typed,
-		conform.BuiltinBox:    nodeOfData(&Data{Kind: valueimpl.BoxKind, Box: 1}),
+		conform.BuiltinBox:    nodeOfData(new(valueimpl.NewData(valueimpl.BoxKind, 0, 0, 0).WithBox(1))),
 		conform.MemberNil:     nil,
 		conform.MemberInt:     1,
 		conform.BuiltinString: "ab",
 		conform.BuiltinBool:   true,
 		conform.BuiltinText:   text,
-		conform.BuiltinNode:   nodeOfData(dataValue(Data{Kind: SeqKind, Start: 2, End: 5}.WithElems([]*valueimpl.Node{text, text}))),
+		conform.BuiltinNode:   nodeOfData(dataValue(valueimpl.NewData(SeqKind, 2, 5, 0).WithElems([]*valueimpl.Node{text, text}))),
 		conform.BuiltinPair:   c.fxList(1, 2),
 		conform.MemberList:    c.fxList(),
 		conform.BuiltinFunc:   func(x any) any { return x },

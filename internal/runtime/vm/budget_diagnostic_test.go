@@ -39,7 +39,7 @@ func TestBudgetDiagnosticRecoveredLists(t *testing.T) {
 					records[i] = []*value.SyntaxError{a, b, a}[i%3]
 				}
 				before, _ := json.Marshal(records)
-				retained := nodes.Ptr(nodes.Data{Text: "retained", Fields: valueimpl.Fields{{Name: "keep", Value: "stable"}}})
+				retained := nodes.Ptr(valueimpl.NewString(nil, 0, 0, "retained", 0).WithFields(valueimpl.Fields{{Name: "keep", Value: "stable"}}))
 				p := diagnosticParser(runtime.Limits{})
 				list := state.NewErrList(records)
 				p.Memo, p.Recovered = state.NewMemoTable(), []state.RecEntry{state.ErrEntry(prefix)}
@@ -190,7 +190,7 @@ func TestBudgetDiagnosticRecoveredLists(t *testing.T) {
 					aborted()
 				}
 				after, _ := json.Marshal(records)
-				if string(before) != string(after) || records[0] != a || nodes.D(retained).Text != "retained" || nodes.D(retained).Fields[0].Value != "stable" {
+				if string(before) != string(after) || records[0] != a || nodes.D(retained).Text() != "retained" || nodes.D(retained).Fields()[0].Value != "stable" {
 					t.Fatal("copy changed retained errors, alias pointers or Node")
 				}
 			})

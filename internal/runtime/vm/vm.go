@@ -486,7 +486,7 @@ func (mc *Machine) Parser() *state.Parser { return mc.p }
 // errorNode returns the error node of the recovered error se from start to the position, as the Go
 // library's NewErrorNode builds it.
 func errorNode(p *state.Parser, start int, se *value.SyntaxError) *valueimpl.Node {
-	return p.NewNode(nodes.Data{Kind: valueimpl.ErrorKind, Start: int32(start), End: int32(p.Pos), Fields: valueimpl.Fields{{Name: "message", Value: p.RecoveryErrorText(se)}}, Fresh: true, Terminal: true})
+	return p.NewNode(valueimpl.NewData(valueimpl.ErrorKind, int32(start), int32(p.Pos), valueimpl.FlagFresh|valueimpl.FlagTerminal).WithFields(valueimpl.Fields{{Name: "message", Value: p.RecoveryErrorText(se)}}))
 }
 
 // asciiSet is the membership of the characters below 128 in a class.

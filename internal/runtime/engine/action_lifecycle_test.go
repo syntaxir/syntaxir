@@ -24,25 +24,25 @@ func TestActionResultReleasesTracking(t *testing.T) {
 	}{
 		{"nil", nil, nil},
 		{"typed nil", (*valueimpl.Node)(nil), nil},
-		{"node", nodes.Ptr(nodes.Data{Start: 90, End: 91, Fresh: true}), nil},
+		{"node", nodes.Ptr(valueimpl.NewData(nil, 90, 91, valueimpl.FlagFresh)), nil},
 		{"error", nil, errors.New("action failed")},
 		{"boxed value", 1, nil},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			prefix := nodes.Ptr(nodes.Data{Text: "keep"})
+			prefix := nodes.Ptr(valueimpl.NewString(nil, 0, 0, "keep", 0))
 			p := &state.Parser{Created: []*valueimpl.Node{prefix}}
 			ctx := &state.EvalCtx{P: p, Cbase: 1, Start: 3, End: 4}
 			var panicked any
 			func() {
 				defer func() { panicked = recover() }()
 				n := p.ActionResult(ctx, func(*state.EvalCtx) (any, error) {
-					p.Created = append(p.Created, nodes.Ptr(nodes.Data{Text: "temporary"}))
+					p.Created = append(p.Created, nodes.Ptr(valueimpl.NewString(nil, 0, 0, "temporary", 0)))
 					if n, ok := c.value.(*valueimpl.Node); ok && n != nil {
 						p.Created = append(p.Created, n)
 					}
 					return c.value, c.err
 				}, "test")
-				if n != nil && (nodes.D(n).Start != 3 || nodes.D(n).End != 4 || nodes.D(n).Fresh) {
+				if n != nil && (nodes.D(n).Start != 3 || nodes.D(n).End != 4 || nodes.D(n).Fresh()) {
 					t.Errorf("returned node has wrong span/freshness: %+v", n)
 				}
 			}()

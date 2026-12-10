@@ -135,7 +135,7 @@ func (m *ruleMachine) evaluate(index int64, p *Parser, level int) (*valueimpl.No
 	if !e.OK {
 		return nil, false
 	}
-	return nodes.Ptr(nodes.Data{Fresh: true}), true
+	return nodes.Ptr(valueimpl.NewData(nil, 0, 0, valueimpl.FlagFresh)), true
 }
 
 func (m *ruleMachine) spec(index int64) ref.RuleSpec {
@@ -379,7 +379,7 @@ func TestEngineRuleChargesArePinned(t *testing.T) {
 		"rule.invoke charges one more for each field it attaches": func(m *ruleMachine, args []any) []any {
 			v, ok := invoke(m, args, m.p.confRuleInvoke)
 			if ok && v != nil {
-				for range nodes.D(v).Fields {
+				for range nodes.D(v).Fields() {
 					m.p.Spend()
 				}
 			}

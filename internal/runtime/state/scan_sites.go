@@ -97,7 +97,7 @@ func (p *Parser) ScanStore(site, start, examined, count int, kids []*valueimpl.N
 		// The lists of the walks that take the record share the elements, so they are final from here, as
 		// those of run sites are (SkipValue).
 		if k != nil {
-			nodes.D(k).Fresh = false
+			nodes.D(k).SetFresh(false)
 		}
 	}
 	if kids != nil {
@@ -139,7 +139,7 @@ func (p *Parser) FinishScanList(site, start, base, count int, hot, hit bool, rec
 		kids = p.Kids(base)
 	}
 	p.EndScanWalk(site, start, count, kids, hot, hit, hw0)
-	nd := nodes.Data{Kind: valueimpl.ListKind, Start: int32(start), End: int32(p.Pos), Fresh: true}
+	nd := valueimpl.NewData(valueimpl.ListKind, int32(start), int32(p.Pos), valueimpl.FlagFresh)
 	nd.InitElems(kids)
 	return p.NewNode(nd)
 }

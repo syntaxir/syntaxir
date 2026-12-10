@@ -25,14 +25,14 @@ func TestEngineValueStructTable(t *testing.T) {
 			p.Control = NewBudgetControl(nil, runtime.Limits{Compute: 1 << 62})
 		}
 		c := &EvalCtx{P: p, Start: conform.StructRuleStart, End: conform.StructRuleEnd}
-		text := p.NewNode(nodes.Data{Kind: valueimpl.MatchKind, Terminal: true, Text: "xyz", Start: 2, End: 4})
+		text := p.NewNode(valueimpl.NewString(valueimpl.MatchKind, 2, 4, "xyz", valueimpl.FlagTerminal))
 		vals := map[string]any{
 			conform.MemberNil:     nil,
 			conform.MemberInt:     1,
 			conform.BuiltinString: "ab",
 			conform.BuiltinText:   text,
-			conform.BuiltinNode:   p.NewNode(nodes.Data{Kind: valueimpl.SeqKind, Start: 2, End: 5}.WithElems([]*valueimpl.Node{text, text})),
-			conform.StructLate:    p.NewNode(nodes.Data{Kind: valueimpl.MatchKind, Terminal: true, Text: "q", Start: 7, End: 9}),
+			conform.BuiltinNode:   p.NewNode(valueimpl.NewData(valueimpl.SeqKind, 2, 5, 0).WithElems([]*valueimpl.Node{text, text})),
+			conform.StructLate:    p.NewNode(valueimpl.NewString(valueimpl.MatchKind, 7, 9, "q", valueimpl.FlagTerminal)),
 		}
 		err := conform.RunStructs("engine", func(fields []string) string {
 			var names []string
@@ -85,14 +85,14 @@ func TestEngineValueStructTableActionCode(t *testing.T) {
 			tp.Code = append(tp.Code, ActionInstr{Op: TMade, B: 0}, ActionInstr{Op: TRet})
 			return tp
 		}
-		text := nodes.Ptr(nodes.Data{Kind: valueimpl.MatchKind, Terminal: true, Text: "xyz", Start: 2, End: 4})
+		text := nodes.Ptr(valueimpl.NewString(valueimpl.MatchKind, 2, 4, "xyz", valueimpl.FlagTerminal))
 		vals := map[string]any{
 			conform.MemberNil:     nil,
 			conform.MemberInt:     1,
 			conform.BuiltinString: "ab",
 			conform.BuiltinText:   text,
-			conform.BuiltinNode:   nodes.Ptr(nodes.Data{Kind: valueimpl.SeqKind, Start: 2, End: 5}.WithElems([]*valueimpl.Node{text, text})),
-			conform.StructLate:    nodes.Ptr(nodes.Data{Kind: valueimpl.MatchKind, Terminal: true, Text: "q", Start: 7, End: 9}),
+			conform.BuiltinNode:   nodes.Ptr(valueimpl.NewData(valueimpl.SeqKind, 2, 5, 0).WithElems([]*valueimpl.Node{text, text})),
+			conform.StructLate:    nodes.Ptr(valueimpl.NewString(valueimpl.MatchKind, 7, 9, "q", valueimpl.FlagTerminal)),
 		}
 		err := conform.RunStructs("engine action code", func(fields []string) string {
 			var got [2]string
@@ -117,7 +117,7 @@ func TestEngineValueStructTableActionCode(t *testing.T) {
 				if len(p.Created) == 1 && p.Created[0] == n {
 					got[k] += conform.StructRecorded
 				}
-				fieldsOf[k] = fmt.Sprint(nodes.D(n).Fields)
+				fieldsOf[k] = fmt.Sprint(nodes.D(n).Fields())
 				if controlled {
 					used[k] = p.Control.Used
 				}

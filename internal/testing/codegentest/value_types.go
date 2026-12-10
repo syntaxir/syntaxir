@@ -273,8 +273,8 @@ func (r *nodeReader) node(n value.Node) *tv {
 		p, dist := value.StoredOf(n)
 		d := nodes.D(p)
 		v.k = vNode
-		if d.Kind.IsNodeType() {
-			v.name = d.Kind.TypeName()
+		if d.Kind().IsNodeType() {
+			v.name = d.Kind().TypeName()
 		}
 		switch n.Kind() {
 		case value.KindString:
@@ -286,7 +286,7 @@ func (r *nodeReader) node(n value.Node) *tv {
 		}
 		// The captures of a node, which a tuple node of a rule body holds.
 		v.capsKnown = true
-		for _, f := range d.Fields {
+		for _, f := range d.Fields() {
 			if v.caps == nil {
 				v.caps = map[string]*tv{}
 			}
@@ -295,7 +295,7 @@ func (r *nodeReader) node(n value.Node) *tv {
 	case value.KindError:
 		p, _ := value.StoredOf(n)
 		v.k = vError
-		if nodes.D(p).Kind.Base == valueimpl.BaseMissing {
+		if nodes.D(p).Kind().Base == valueimpl.BaseMissing {
 			v.k = vMissing
 		}
 	case value.KindStruct:

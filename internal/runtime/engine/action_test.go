@@ -172,8 +172,8 @@ rule num = -" "* n:[0-9]+ #atomic => $n`)
 	if nodes.D(nodes.Stored(left)).Start != 1 || nodes.D(nodes.Stored(left)).End != 7 {
 		t.Errorf("left [%d,%d)", nodes.D(nodes.Stored(left)).Start, nodes.D(nodes.Stored(left)).End)
 	}
-	if r := left.Field("Right"); nodes.D(nodes.Stored(r)).Start != 5 || nodes.D(nodes.Stored(r)).End != 7 || nodes.D(nodes.Stored(r)).Text != "22" {
-		t.Errorf("22 at [%d,%d) %q", nodes.D(nodes.Stored(r)).Start, nodes.D(nodes.Stored(r)).End, nodes.D(nodes.Stored(r)).Text)
+	if r := left.Field("Right"); nodes.D(nodes.Stored(r)).Start != 5 || nodes.D(nodes.Stored(r)).End != 7 || nodes.D(nodes.Stored(r)).Text() != "22" {
+		t.Errorf("22 at [%d,%d) %q", nodes.D(nodes.Stored(r)).Start, nodes.D(nodes.Stored(r)).End, nodes.D(nodes.Stored(r)).Text())
 	}
 }
 

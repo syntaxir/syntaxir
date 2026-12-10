@@ -34,7 +34,7 @@ func documentTestRules() (*Rule, *Rule) {
 		if !p.AtEnd() {
 			return nil, false
 		}
-		return p.buildNode(Data{Kind: valueimpl.ListKind, Start: int32(start), End: int32(p.Pos)}.WithElems(children)), true
+		return p.buildNode(valueimpl.NewData(valueimpl.ListKind, int32(start), int32(p.Pos), 0).WithElems(children)), true
 	}
 	return main, item
 }
@@ -162,7 +162,7 @@ func TestDocumentReturnedRecoveryErrorOwnership(t *testing.T) {
 	r.Body = func(p *Parser, _ int) (*valueimpl.Node, bool) {
 		p.Pos = 1
 		p.PushRecovered(&sxirvalue.SyntaxError{Line: 1, Col: 1, Expected: []string{"original"}, Messages: []string{"original"}})
-		return p.buildNode(Data{Kind: valueimpl.ErrorKind, End: 1}), true
+		return p.buildNode(valueimpl.NewData(valueimpl.ErrorKind, 0, 1, 0)), true
 	}
 	d := testDocumentState(r, "x", sxirinput.CodePoints)
 	o := parseOptions{maxDepth: defaultMaxDepth}
@@ -197,7 +197,7 @@ func TestDocumentDiagnosticPublicationBudget(t *testing.T) {
 			expected[i] = "original"
 		}
 		p.PushRecovered(&sxirvalue.SyntaxError{Line: 1, Col: 1, Expected: expected, Messages: []string{"original"}})
-		return p.buildNode(Data{Kind: valueimpl.ErrorKind, End: 1}), true
+		return p.buildNode(valueimpl.NewData(valueimpl.ErrorKind, 0, 1, 0)), true
 	}
 	d := testDocumentState(r, "x", sxirinput.CodePoints)
 	normal := parseOptions{maxDepth: defaultMaxDepth, controls: true}
@@ -243,7 +243,7 @@ func TestDocumentDiagnosticPublicationCancellation(t *testing.T) {
 	r.Body = func(p *Parser, _ int) (*valueimpl.Node, bool) {
 		p.Pos = 1
 		p.PushRecovered(&sxirvalue.SyntaxError{Expected: make([]string, 2048)})
-		return p.buildNode(Data{Kind: valueimpl.ErrorKind, End: 1}), true
+		return p.buildNode(valueimpl.NewData(valueimpl.ErrorKind, 0, 1, 0)), true
 	}
 	d := testDocumentState(r, "x", sxirinput.CodePoints)
 	normal := parseOptions{maxDepth: defaultMaxDepth, controls: true}
@@ -399,9 +399,9 @@ func TestDocumentMoveShiftsCancelOut(t *testing.T) {
 	if !documentShifts {
 		t.Skip("the reference build copies reused values, whose transcripts the reference tests compare")
 	}
-	shared := nodeOfData(&Data{Kind: valueimpl.MatchKind, Start: 5, End: 6})
-	first := nodeOfData(dataOf(Data{Kind: valueimpl.ListKind, Start: 5, End: 6}.WithElems([]*valueimpl.Node{shared})))
-	second := nodeOfData(dataOf(Data{Kind: valueimpl.ListKind, Start: 5, End: 6}.WithElems([]*valueimpl.Node{shared})))
+	shared := nodeOfData(new(valueimpl.NewData(valueimpl.MatchKind, 5, 6, 0)))
+	first := nodeOfData(dataOf(valueimpl.NewData(valueimpl.ListKind, 5, 6, 0).WithElems([]*valueimpl.Node{shared})))
+	second := nodeOfData(dataOf(valueimpl.NewData(valueimpl.ListKind, 5, 6, 0).WithElems([]*valueimpl.Node{shared})))
 	// Two insertions before the values: the first adds two positions, the second removes them.
 	log := []documentEdit{{start: 0, end: 0, delta: 2, shift: 2}, {start: 0, end: 2, delta: -2, shift: -2}}
 	a := &memoEntry{node: first, memoSide: docSide(2)}
@@ -438,7 +438,7 @@ func TestDocumentShiftIsOneStep(t *testing.T) {
 	if !documentShifts {
 		t.Skip("the reference build copies reused values, whose transcripts the reference tests compare")
 	}
-	root := nodeOfData(dataOf(Data{Kind: valueimpl.ListKind, Start: 1, End: 6}.WithElems([]*valueimpl.Node{nodeOfData(&Data{Kind: valueimpl.MatchKind, Start: 2, End: 3})})))
+	root := nodeOfData(dataOf(valueimpl.NewData(valueimpl.ListKind, 1, 6, 0).WithElems([]*valueimpl.Node{nodeOfData(new(valueimpl.NewData(valueimpl.MatchKind, 2, 3, 0)))})))
 	// parser returns a parser whose next poll observes the context after polls steps, and the
 	// observations of the context so far; with cancel, the next observation stops the parse.
 	parser := func(cancel bool, polls uint64) (*Parser, *pollCounter, int) {
@@ -519,12 +519,12 @@ func TestDocumentMoveMovesEveryValue(t *testing.T) {
 		t.Skip("the reference build copies reused values, whose transcripts the reference tests compare")
 	}
 	leaf := func(box any) *valueimpl.Node {
-		return nodeOfData(&Data{Kind: valueimpl.MatchKind, Start: 1, End: 2, Box: box})
+		return nodeOfData(new(valueimpl.NewData(valueimpl.MatchKind, 1, 2, 0).WithBox(box)))
 	}
 	// A root of three children, two distinct leaves of which one is held twice, and a field.
 	build := func(box any) (root, a *valueimpl.Node) {
 		a, b := leaf(nil), leaf(box)
-		return nodeOfData(dataOf(Data{Kind: valueimpl.ListKind, Start: 1, End: 2, Fields: valueimpl.Fields{{Name: "x", Value: "v"}}}.WithElems([]*valueimpl.Node{a, b, a}))), a
+		return nodeOfData(dataOf(valueimpl.NewData(valueimpl.ListKind, 1, 2, 0).WithFields(valueimpl.Fields{{Name: "x", Value: "v"}}).WithElems([]*valueimpl.Node{a, b, a}))), a
 	}
 	for _, c := range []struct {
 		name string
@@ -581,7 +581,7 @@ func TestDocumentMoveKeepsSharedNodesShared(t *testing.T) {
 		if !ok {
 			return nil, false
 		}
-		return p.buildNode(Data{Kind: valueimpl.ListKind, Start: int32(start), End: int32(p.Pos), Fields: valueimpl.Fields{{Name: "x", Value: v}}}.WithElems([]*valueimpl.Node{v})), true
+		return p.buildNode(valueimpl.NewData(valueimpl.ListKind, int32(start), int32(p.Pos), 0).WithFields(valueimpl.Fields{{Name: "x", Value: v}}).WithElems([]*valueimpl.Node{v})), true
 	}
 	main := &Rule{Id: 0, Name: "main", Memo: true, DocMemo: true, Seen: -1}
 	main.Body = func(p *Parser, _ int) (*valueimpl.Node, bool) {
@@ -595,7 +595,7 @@ func TestDocumentMoveKeepsSharedNodesShared(t *testing.T) {
 		if !ok || !p.AtEnd() {
 			return nil, false
 		}
-		return p.buildNode(Data{Kind: valueimpl.ListKind, Start: int32(start), End: int32(p.Pos)}.WithElems([]*valueimpl.Node{v})), true
+		return p.buildNode(valueimpl.NewData(valueimpl.ListKind, int32(start), int32(p.Pos), 0).WithElems([]*valueimpl.Node{v})), true
 	}
 	d := testDocumentState(main, "ba", sxirinput.CodePoints)
 	o := parseOptions{unit: sxirinput.CodePoints, maxDepth: defaultMaxDepth}
@@ -659,7 +659,7 @@ func TestDocumentKeepsTheChildStack(t *testing.T) {
 			p.DropKids(base)
 			return nil, false
 		}
-		return p.buildNode(Data{Kind: valueimpl.ListKind, Start: int32(start), End: int32(p.Pos)}.WithElems(p.Kids(base))), true
+		return p.buildNode(valueimpl.NewData(valueimpl.ListKind, int32(start), int32(p.Pos), 0).WithElems(p.Kids(base))), true
 	}
 	d := testDocumentState(main, strings.Repeat("a", 100), sxirinput.CodePoints)
 	o := parseOptions{unit: sxirinput.CodePoints, maxDepth: defaultMaxDepth}
@@ -777,9 +777,9 @@ func TestDocumentMoveCopiesEmptyNodesPerMove(t *testing.T) {
 	if !documentShifts {
 		t.Skip("the reference build copies reused values, whose transcripts the reference tests compare")
 	}
-	empty := nodeOfData(&Data{Kind: valueimpl.MatchKind, Start: 3, End: 3})
-	a := nodeOfData(dataOf(Data{Kind: valueimpl.ListKind, Start: 3, End: 3}.WithElems([]*valueimpl.Node{empty})))
-	b := nodeOfData(dataOf(Data{Kind: valueimpl.ListKind, Start: 3, End: 3}.WithElems([]*valueimpl.Node{empty})))
+	empty := nodeOfData(new(valueimpl.NewData(valueimpl.MatchKind, 3, 3, 0)))
+	a := nodeOfData(dataOf(valueimpl.NewData(valueimpl.ListKind, 3, 3, 0).WithElems([]*valueimpl.Node{empty})))
+	b := nodeOfData(dataOf(valueimpl.NewData(valueimpl.ListKind, 3, 3, 0).WithElems([]*valueimpl.Node{empty})))
 	p := &Parser{Document: &documentState{}, edits: []documentEdit{{start: 0, end: 0, delta: 2, shift: 2}}, gen: 1}
 	ea := &memoEntry{node: a, memoSide: docSide(1)}
 	eb := &memoEntry{node: b, memoSide: docSide(2)}
@@ -803,8 +803,8 @@ func TestDocumentMoveCopiesEmptyNodesPerMove(t *testing.T) {
 // of two values on either side of an edit, the one before it, whose shift is 0, is its bare stored
 // node, and the one after it reads moved by the edit.
 func TestDocumentMoveReplaysShiftsPerMove(t *testing.T) {
-	before := nodeOfData(&Data{Kind: valueimpl.MatchKind, Start: 10, End: 11})
-	after := nodeOfData(&Data{Kind: valueimpl.MatchKind, Start: 100, End: 101})
+	before := nodeOfData(new(valueimpl.NewData(valueimpl.MatchKind, 10, 11, 0)))
+	after := nodeOfData(new(valueimpl.NewData(valueimpl.MatchKind, 100, 101, 0)))
 	log := []documentEdit{{start: 0, end: 0, delta: 0, shift: 0}, {start: 50, end: 50, delta: 5, shift: 5}}
 	p := &Parser{Document: &documentState{}, edits: log, gen: 2}
 	ea := &memoEntry{node: before}
@@ -850,7 +850,7 @@ func TestDocumentCountsTheTrueSizes(t *testing.T) {
 			p.DropKids(base)
 			return nil, false
 		}
-		return p.buildNode(Data{Kind: valueimpl.ListKind, Start: int32(start), End: int32(p.Pos)}.WithElems(p.Kids(base))), true
+		return p.buildNode(valueimpl.NewData(valueimpl.ListKind, int32(start), int32(p.Pos), 0).WithElems(p.Kids(base))), true
 	}
 	d := testDocumentState(main, strings.Repeat("a", 300), sxirinput.CodePoints)
 	o := parseOptions{unit: sxirinput.CodePoints, maxDepth: defaultMaxDepth}
@@ -908,7 +908,7 @@ func TestDocumentEarlierTreesKeepTheirPositions(t *testing.T) {
 			if !lit(p, ")") {
 				return nil, false
 			}
-			return p.buildNode(Data{Kind: valueimpl.ListKind, Start: int32(start), End: int32(p.Pos)}.WithElems(items)), true
+			return p.buildNode(valueimpl.NewData(valueimpl.ListKind, int32(start), int32(p.Pos), 0).WithElems(items)), true
 		}
 		main := &Rule{Id: 0, Name: "main", Memo: true, DocMemo: true, Seen: -1}
 		main.Body = func(p *Parser, _ int) (*valueimpl.Node, bool) {
@@ -923,7 +923,7 @@ func TestDocumentEarlierTreesKeepTheirPositions(t *testing.T) {
 			if !p.AtEnd() {
 				return nil, false
 			}
-			return p.buildNode(Data{Kind: valueimpl.ListKind, Start: 0, End: int32(p.Pos)}.WithElems(groups)), true
+			return p.buildNode(valueimpl.NewData(valueimpl.ListKind, 0, int32(p.Pos), 0).WithElems(groups)), true
 		}
 		return main
 	}

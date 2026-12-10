@@ -11,6 +11,7 @@ import (
 	"syntaxir.dev/sxir/internal/testing/enginetest"
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
 	"syntaxir.dev/sxir/pkg/runtime/value"
+	"syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 func TestStreamPrefixStorageIsolation(t *testing.T) {
@@ -21,18 +22,18 @@ func TestStreamPrefixStorageIsolation(t *testing.T) {
 	p := state.NewStreamParser(enginetest.MustCompile(t, `rule main = "a"`).Shared(), strings.NewReader("a"), sxirinput.CodePoints)
 	root := p.NewFrame(1)
 	p.Frame = root
-	prefix := p.NewNode(nodes.Data{Text: "prefix"})
+	prefix := p.NewNode(valueimpl.NewString(nil, 0, 0, "prefix", 0))
 	root.Vals[0] = prefix
 	if p.NodeSlab != nil || p.PtrSlab != nil {
 		t.Fatal("prefix wasted or shared a bulk allocation")
 	}
 	p.StartStreamChunks()
-	next := p.NewNode(nodes.Data{Text: "element"})
+	next := p.NewNode(valueimpl.NewString(nil, 0, 0, "element", 0))
 	element := p.NewFrame(1)
 	if next == prefix || &element.Vals[0] == &root.Vals[0] || element == root {
 		t.Fatal("element allocation still shares live prefix chunks")
 	}
-	if p.Frame != root || root.Vals[0] != prefix || nodes.D(prefix).Text != "prefix" {
+	if p.Frame != root || root.Vals[0] != prefix || nodes.D(prefix).Text() != "prefix" {
 		t.Fatal("prefix isolation changed live root capture")
 	}
 }
@@ -45,7 +46,7 @@ func TestStreamPrefixAllocationBudget(t *testing.T) {
 	}
 	p := state.NewStreamParser(enginetest.MustCompile(t, `rule main = "a"`).Shared(), strings.NewReader("a"), sxirinput.CodePoints)
 	for range state.NodeChunk/8 + 4 {
-		p.NewNode(nodes.Data{Text: "prefix"})
+		p.NewNode(valueimpl.NewString(nil, 0, 0, "prefix", 0))
 	}
 	if len(p.NodeSlab) == 0 || p.NodeChunks != 1 {
 		t.Fatal("large prefix did not switch to bounded slab allocation")
@@ -54,7 +55,7 @@ func TestStreamPrefixAllocationBudget(t *testing.T) {
 	if p.NodeChunks != 0 || len(p.NodeSlab) != 0 {
 		t.Fatal("stream boundary did not seal large prefix storage")
 	}
-	p.NewNode(nodes.Data{Text: "element"})
+	p.NewNode(valueimpl.NewString(nil, 0, 0, "element", 0))
 	if p.NodeChunks != 1 || len(p.NodeSlab) != state.NodeChunk-1 {
 		t.Fatal("elements did not resume normal slab allocation")
 	}

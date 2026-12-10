@@ -469,7 +469,7 @@ func TestStreamCommitMutantsFail(t *testing.T) {
 	const (
 		check   = "\tif BudgetControlsEnabled {\n\t\tp.Control.Check()\n\t}\n"
 		report  = "\tif p.Diagnostic != nil || p.DiagnosticTail.Limit > 0 {\n\t\tp.streamReport()\n\t}\n"
-		deliver = "\tif v != nil {\n\t\tnodes.D(v).Fresh = false\n\t}\n\tp.EmitCall = true\n\terr := p.Emit(v)\n\tp.EmitCall = false\n\tif err != nil {\n\t\tpanic(Fatal{Err: err})\n\t}\n"
+		deliver = "\tif v != nil {\n\t\tnodes.D(v).SetFresh(false)\n\t}\n\tp.EmitCall = true\n\terr := p.Emit(v)\n\tp.EmitCall = false\n\tif err != nil {\n\t\tpanic(Fatal{Err: err})\n\t}\n"
 		window  = "pos-p.Memo.Base >= 1024"
 		prune   = "\tif " + window + " {\n\t\tp.streamDropRecords(pos)\n\t\tp.PruneStreamMemo(pos)\n\t}\n"
 		settle  = "\tif p.DiagnosticTail.Limit > 0 {\n\t\tp.streamSettleErrors()\n\t}\n"
@@ -507,7 +507,7 @@ func TestStreamCommitMutantsFail(t *testing.T) {
 		{"the element is not delivered",
 			[]printedEdit{{"\terr := p.Emit(v)\n", "\tvar err error\n"}}, boundary, here},
 		{"a delivered element stays fresh",
-			[]printedEdit{{"\tif v != nil {\n\t\tnodes.D(v).Fresh = false\n\t}\n", "\t_ = nodes.D(v)\n"}}, "^TestStreamCommitFreezesDeliveredElements$", inCore},
+			[]printedEdit{{"\tif v != nil {\n\t\tnodes.D(v).SetFresh(false)\n\t}\n", "\t_ = nodes.D(v)\n"}}, "^TestStreamCommitFreezesDeliveredElements$", inCore},
 		{"the callback is not marked as the caller's",
 			[]printedEdit{{"\tp.EmitCall = true\n", ""}}, "^TestStreamCallerPanicIdentity$", here},
 		{"the mark of the callback stays",

@@ -216,11 +216,11 @@ func (p *Parser) LineResult(r *Rule, l *OperatorsRuleLine, f *Frame, v *valueimp
 		if len(l.Scope.Names) > 0 {
 			v = p.AttachCaptures(v, l.Scope, f, start, p.Pos)
 		}
-		if v != nil && nodes.D(v).Fresh {
-			if p.Prog.RecordsSourceInfo && nodes.D(v).Kind.Rule == "" {
-				nodes.D(v).Kind = r.Kinds.Named(nodes.D(v).Kind, r.Name)
+		if v != nil && nodes.D(v).Fresh() {
+			if p.Prog.RecordsSourceInfo && nodes.D(v).Kind().Rule == "" {
+				nodes.D(v).SetKind(r.Kinds.Named(nodes.D(v).Kind(), r.Name))
 			}
-			nodes.D(v).Fresh = false
+			nodes.D(v).SetFresh(false)
 		}
 	}
 	return v
@@ -257,19 +257,19 @@ func (p *Parser) OperatorsRuleBuild(r *Rule, a *OperatorsRuleAttempt, lhs, rhs *
 	if l.Span {
 		// Where the action does not read $op, nothing reads the node, and it is not built.
 		if !l.OpUnused {
-			opv = p.NewNode(nodes.Data{Kind: valueimpl.MatchKind, Start: int32(a.Start), End: int32(a.End), Text: p.Text(a.Start, a.End), Terminal: true, Fresh: true})
+			opv = p.NewNode(valueimpl.NewString(valueimpl.MatchKind, int32(a.Start), int32(a.End), p.Text(a.Start, a.End), valueimpl.FlagFresh|valueimpl.FlagTerminal))
 		}
 	} else {
 		opv, ok = ShapeSingle(p, l.Shape, l.Single, a.V, a.Start)
 	}
 	if !ok {
-		opv = p.NewNode(nodes.Data{Kind: valueimpl.SeqKind, Start: int32(a.Start), End: int32(a.End)})
+		opv = p.NewNode(valueimpl.NewData(valueimpl.SeqKind, int32(a.Start), int32(a.End), 0))
 	}
 	if l.Single == program.SingleTuple && len(l.Scope.Names) > 0 {
 		opv = p.AttachCaptures(opv, l.Scope, a.Frame, a.Start, a.End)
 	}
 	if opv != nil {
-		nodes.D(opv).Fresh = false
+		nodes.D(opv).SetFresh(false)
 	}
 	if l.Act != nil {
 		// The locals live in the parser, like the evaluation context (see UseCtx).
@@ -315,7 +315,7 @@ func (p *Parser) OperatorsRuleBuild(r *Rule, a *OperatorsRuleAttempt, lhs, rhs *
 	} else if p.Prog.RecordsSourceInfo {
 		kind = r.Kinds.Named(valueimpl.SeqKind, r.Name)
 	}
-	nd := nodes.Data{Kind: kind, Start: int32(start), End: int32(end), Fields: fields, Labeled: p.Prog.RecordsSourceInfo}
+	nd := valueimpl.NewData(kind, int32(start), int32(end), valueimpl.FlagIf(p.Prog.RecordsSourceInfo, valueimpl.FlagLabeled)).WithFields(fields)
 	nd.InitElems(kids)
 	n := p.NewNode(nd)
 	return n

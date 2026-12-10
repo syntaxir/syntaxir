@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"unsafe"
 
-	"syntaxir.dev/sxir/internal/runtime/nodes"
 	"syntaxir.dev/sxir/pkg/runtime"
 	"syntaxir.dev/sxir/pkg/runtime/value"
 	"syntaxir.dev/sxir/pkg/runtime/value/impl"
@@ -302,8 +301,7 @@ func (p *Parser) InsertMissingAt(site, act int, exp []ExpID) (*value.SyntaxError
 // MissingNode returns the missing node of the insertion whose error is e at start, for a literal
 // whose text is expected (flow.newMissingNode).
 func (p *Parser) MissingNode(start int, expected string, e *value.SyntaxError) *valueimpl.Node {
-	return p.NewNode(nodes.Data{Kind: valueimpl.MissingKind, Start: int32(start), End: int32(start),
-		Fields: valueimpl.Fields{{Name: "expected", Value: expected}, {Name: "message", Value: p.RecoveryErrorText(e)}}, Terminal: true, Fresh: true})
+	return p.NewNode(valueimpl.NewData(valueimpl.MissingKind, int32(start), int32(start), valueimpl.FlagFresh|valueimpl.FlagTerminal).WithFields(valueimpl.Fields{{Name: "expected", Value: expected}, {Name: "message", Value: p.RecoveryErrorText(e)}}))
 }
 
 // MissingLiteral preserves the entire ordinary literal match before trying an

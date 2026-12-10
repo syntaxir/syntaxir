@@ -21,7 +21,7 @@ func TestBudgetMemoGrowthFailureCleanup(t *testing.T) {
 
 rule expr = expr "a" / "a"`)
 	p := state.AcquirePooledParser(&prog.sharedProgram)
-	retained := nodes.Ptr(nodes.Data{Text: "retained"}.WithElems([]*valueimpl.Node{nodes.Ptr(nodes.Data{Text: "child"})}))
+	retained := nodes.Ptr(valueimpl.NewString(nil, 0, 0, "retained", 0).WithElems([]*valueimpl.Node{nodes.Ptr(valueimpl.NewString(nil, 0, 0, "child", 0))}))
 	before, _ := json.Marshal(sxirvalue.NodeOf(retained))
 	key := state.MemoKey{Rule: prog.ByName["expr"].ID}
 	g := p.GrowBegin(key, inlinedRules(t, prog)[prog.ByName["expr"].ID])
@@ -67,7 +67,7 @@ func TestBudgetGrowthStepBeforeEvaluation(t *testing.T) {
 
 rule expr = expr "a" / "a"`)
 	key := state.MemoKey{Rule: prog.ByName["expr"].ID}
-	retained := nodes.Ptr(nodes.Data{Text: "retained"})
+	retained := nodes.Ptr(valueimpl.NewString(nil, 0, 0, "retained", 0))
 	// parser returns a parser whose budget has room for n more units.
 	parser := func(n uint64) *state.Parser {
 		p := state.AcquirePooledParser(&prog.sharedProgram)

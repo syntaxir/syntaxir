@@ -174,7 +174,7 @@ func (p *Parser) SkipBeginList(site int, keyEnv bool) { p.skipBegin(site, true, 
 func (p *Parser) SkipValue(v *valueimpl.Node) {
 	w := p.walk()
 	if v != nil {
-		nodes.D(v).Fresh = false
+		nodes.D(v).SetFresh(false)
 	}
 	w.vals.vals = append(w.vals.vals, v)
 }
@@ -185,7 +185,7 @@ func (p *Parser) SkipValue(v *valueimpl.Node) {
 func (p *Parser) SkipEndList(start int, build bool) *valueimpl.Node {
 	if build {
 		kids := p.SkipKids()
-		nd := nodes.Data{Kind: valueimpl.ListKind, Start: int32(start), End: int32(p.Pos), Fresh: true}
+		nd := valueimpl.NewData(valueimpl.ListKind, int32(start), int32(p.Pos), valueimpl.FlagFresh)
 		nd.InitElems(kids)
 		return p.NewNode(nd)
 	}

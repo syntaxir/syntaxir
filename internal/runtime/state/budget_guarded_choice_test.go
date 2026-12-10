@@ -85,10 +85,10 @@ func budgetGuardedChoiceSnapshot(n *valueimpl.Node) *valueimpl.Node {
 			nodes.D(&copy).SetElem(i, budgetGuardedChoiceSnapshot(child), valueimpl.ShiftHeap)
 		}
 	}
-	nodes.D(&copy).Fields = append(valueimpl.Fields(nil), nodes.D(n).Fields...)
-	for i := range nodes.D(&copy).Fields {
-		if child, ok := nodes.D(&copy).Fields[i].Value.(*valueimpl.Node); ok {
-			nodes.D(&copy).Fields[i].Value = budgetGuardedChoiceSnapshot(child)
+	nodes.D(&copy).SetFields(append(valueimpl.Fields(nil), nodes.D(n).Fields()...))
+	for i := range nodes.D(&copy).Fields() {
+		if child, ok := nodes.D(&copy).Fields()[i].Value.(*valueimpl.Node); ok {
+			nodes.D(&copy).Fields()[i].Value = budgetGuardedChoiceSnapshot(child)
 		}
 	}
 	return &copy

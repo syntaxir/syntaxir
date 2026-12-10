@@ -21,19 +21,19 @@ func (d *Data[N]) Chunked() *Chunked[N] {
 	if !d.chunked {
 		return nil
 	}
-	return d.Box.(*Chunked[N])
+	return d.box.(*Chunked[N])
 }
 
 // IsBox reports whether d is a box node holding a value. A list or list value holds the tree of a
 // chunked list in the same field, which the flag chunked tells apart.
-func (d *Data[N]) IsBox() bool { return d.Box != nil && !d.chunked }
+func (d *Data[N]) IsBox() bool { return d.box != nil && !d.chunked }
 
 // Len returns the number of the elements of d.
 func (d *Data[N]) Len() int {
 	if !d.chunked {
 		return len(d.children)
 	}
-	return d.Box.(*Chunked[N]).Len()
+	return d.box.(*Chunked[N]).Len()
 }
 
 // Elem returns the element i of d and the distance of its path. It panics if i is out of the range [0, Len()).
@@ -142,7 +142,7 @@ func (d *Data[N]) chunkedAppend(dst []*N, shift Shifter[N]) []*N {
 // SetElems makes elems the flat elements of d, replacing those it held.
 func (d *Data[N]) SetElems(elems []*N) {
 	if d.chunked {
-		d.Box, d.chunked = nil, false
+		d.box, d.chunked = nil, false
 	}
 	d.children = elems
 }
@@ -150,15 +150,15 @@ func (d *Data[N]) SetElems(elems []*N) {
 // SetChunked makes c the elements of the list or list value d, replacing those it held. An empty
 // c makes them flat and empty. It panics if d is not a list or a list value.
 func (d *Data[N]) SetChunked(c *Chunked[N]) {
-	if s := ShapeOfKind(d.Kind, d.Terminal); s != ShapeList && s != ShapeListValue {
+	if s := ShapeOfKind(d.kind, d.Terminal()); s != ShapeList && s != ShapeListValue {
 		panic("valueimpl: a chunked list in a node that is not a list")
 	}
 	d.children = nil
 	if c.Len() == 0 {
-		d.Box, d.chunked = nil, false
+		d.box, d.chunked = nil, false
 		return
 	}
-	d.Box, d.chunked = c, true
+	d.box, d.chunked = c, true
 }
 
 // InitElems makes elems the flat elements of d, which holds no elements (a node being built). It
@@ -189,8 +189,8 @@ func (d *Data[N]) InitElemsOf(src *Data[N], shift Shifter[N]) {
 //
 //go:noinline
 func (d *Data[N]) initChunkedOf(src *Data[N], shift Shifter[N]) {
-	if s := ShapeOfKind(d.Kind, d.Terminal); s == ShapeList || s == ShapeListValue {
-		d.Box, d.chunked = src.Box, true
+	if s := ShapeOfKind(d.kind, d.Terminal()); s == ShapeList || s == ShapeListValue {
+		d.box, d.chunked = src.box, true
 		return
 	}
 	d.children = src.MaterializeElems(shift)
@@ -219,5 +219,5 @@ func (d *Data[N]) SetElem(i int, x *N, shift Shifter[N]) {
 
 //go:noinline
 func (d *Data[N]) chunkedSet(i int, x *N, shift Shifter[N]) {
-	d.Box = d.Chunked().With(i, x, shift)
+	d.box = d.Chunked().With(i, x, shift)
 }

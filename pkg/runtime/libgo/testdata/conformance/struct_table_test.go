@@ -15,7 +15,7 @@ import (
 func TestValueStructTable(t *testing.T) {
 	for _, controlled := range []bool{false, true} {
 		c, vals := nodeBuiltinFixture(controlled)
-		vals[conform.StructLate] = nodeOfData(&Data{Kind: MatchKind, Terminal: true, Text: "q", Start: 7, End: 9})
+		vals[conform.StructLate] = nodeOfData(new(valueimpl.NewString(MatchKind, 7, 9, "q", valueimpl.FlagTerminal)))
 		c.start, c.end = conform.StructRuleStart, conform.StructRuleEnd
 		if err := conform.RunStructs("node", func(fields []string) string {
 			var kv []any
