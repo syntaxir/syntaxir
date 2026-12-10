@@ -14,7 +14,7 @@ of the 622 MB that a parse allocates. The parse builds about as many values as `
 102 MB. The difference is bytes per node, not the number of nodes.
 
 This record proposes one payload slot shared by the shapes, with a side record for a node that has both a payload and
-captures, a kind index in place of the kind pointer, and field lists that keep values only when the kind's identity
+captures, the shape kept in a byte beside the kind pointer, and field lists that keep values only when the kind's identity
 includes the names in the order they were written. A node is then 32 bytes, a node with captures 56, and a struct field
 16 bytes instead of 32. On the JSON input, an estimate from the measured counts puts the saving at most at about 230 MB
 of the bytes a parse allocates (37%) and 47% of the heap that the result keeps. `value.Node` keeps its methods and what
@@ -123,15 +123,15 @@ The node gets one payload of two words in place of `Text`, `children`, `Fields` 
 // Proposal.
 type Data[N any] struct {
 	p          unsafe.Pointer // the payload: see the table below
-	n          uint32         // its length
-	kind       uint32         // index of the kind in the kind table; 0 is no kind
+	kind       *Kind          // the interned kind, as today
+	n          uint32         // the length of the payload
 	Start, End int32
 	shape      uint8 // the shape, set from the kind and the terminal flag when the node is built
 	flags      uint8 // Fresh, Terminal, Labeled, chunked, boxed, side, long
 }
 ```
 
-That is 8 + 4 + 4 + 8 + 2 bytes, 32 after alignment, and nodes stay in slabs of 256. The pointer comes first so
+That is 8 + 8 + 4 + 8 + 2 bytes, 32 after alignment, and nodes stay in slabs of 256. The pointers come first so
 that no padding falls between the 4-byte fields.
 
 | Shape and form | `p` | `n` |
@@ -198,20 +198,20 @@ the names can live outside the node, and the node keeps a 16-byte value per fiel
 
 The kinds are interned in one table for the whole process, so a layout cannot be attached to a kind. Two grammars that
 both declare a struct `Foo` with different field orders would share it. Instead, the layout becomes part of the kind's
-identity: the kind table interns the triple of the type name, the rule name and an interned list of field names, and a
-kind with a layout is a different entry from the kind of the same names without one. The node reaches the layout
-through its kind index, as it reaches its names. `Type()` and `Rule()` return the same strings for both kinds, and code
+identity: the kinds are interned by the triple of the type name, the rule name and an interned list of field names, and a
+kind with a layout is a different kind from the one of the same names without one. The node reaches the layout
+through its kind pointer, as it reaches its names. `Type()` and `Rule()` return the same strings for both kinds, and code
 that compares kinds of user types compares those names. Stage 4 checks this in the places that compare kinds by
 pointer today. One of them decides memo hits: the comparison of node values that context equality makes in the memo,
 in the parser state and in the library, requires equal kinds today. With layouts in the identity, a values-only node
 and the same value converted to pairs have different kinds, so a context that is equal today would no longer be, and
 memo hits would change. That comparison compares the type and rule names, and the field names and values in their
-written order, not the kind index; a test pins equal memo hit counts, not only equal results, against the base
+written order, not the kind pointer; a test pins equal memo hit counts, not only equal results, against the base
 revision. The reserved kinds have no layout and stay what they are.
 
 The setter keeps the rule correct without a proof from the compiler. A values-only node holds a prefix of its layout.
 Writing the next name of the layout appends a value. Writing a name already written overwrites its value in place.
-Writing any other name converts the node to pairs, in the order written so far, and switches its kind index to the
+Writing any other name converts the node to pairs, in the order written so far, and switches its kind to the
 kind of the same names without a layout. That covers captures merged into a struct, conditional writes and writes out
 of order. `Fields()` therefore yields the names in the order they were written in either form, and a field never
 written is never yielded, as today. A field written as nil is kept and yielded, as today.
@@ -220,19 +220,14 @@ The compiler chooses a layout for a struct literal: its fields in the order the 
 decides only how often nodes stay values-only, not what they hold. Stage 3 reports, over the grammar corpus, how many
 struct constructions stay values-only, before it is adopted.
 
-### Kind Index and Shape
+### Shape
 
-The kind table becomes an append-only array behind an atomic pointer. Index 0 is "no kind", which the readers already
-accept. Appending happens when a grammar is compiled or loaded, under the table's lock. A reader loads the array
-pointer and indexes it, so it never sees an entry that is not yet written.
-
-The hot readers do not touch the table: the shape is computed from the kind and the terminal flag, and kept in
-`shape`. It is set when the node is built, and the kind and terminal setters recompute it, because both are rewritten
+The node keeps its kind as the pointer to the interned kind, as today, so `Type()`, `Rule()` and the comparisons of
+reserved kinds (`k == MatchKind`) do not change. The hot readers do not read the kind: the shape is computed from the
+kind and the terminal flag, and kept in `shape`. It is set when the node is built, and the kind and terminal setters recompute it, because both are rewritten
 after building: a rule's result takes the rule's named kind in the parser state, its Operators Rule and the library,
-and the library converts kinds to their base kinds. No code writes the kind or the flag except through those setters. The element and field readers and `ShapeOfKind`'s callers read it there. `Type()`,
-`Rule()` and the kind tests of the library load the table. The pointer comparisons of reserved kinds
-(`k == MatchKind`) become index comparisons against indexes fixed at package initialization. Generated parsers build
-nodes through library constructors instead of `Data{Kind: …}` literals.
+and the library converts kinds to their base kinds. No code writes the kind or the flag except through those setters. The element and field readers and `ShapeOfKind`'s callers read it there. Generated parsers build nodes through
+library constructors instead of `Data{Kind: …}` literals, as stage 1 made them.
 
 ### Text and Ranges
 
@@ -287,7 +282,7 @@ the bytes.
 
 - **Record 088, lazy positions.** Nodes keep byte offsets until publication. This record keeps `Start` and `End` as
   two `int32` fields and does not depend on which unit they are in.
-- **#37, spanless values, and the 24-byte node.** Without `Start` and `End` the node is 8 + 4 + 4 + 2 = 18 bytes,
+- **#37, spanless values, and the 24-byte node.** Without `Start` and `End` the node is 8 + 8 + 4 + 2 = 22 bytes,
   24 after alignment. That saves another 8 bytes per node, 22 MB (3.6%) on the JSON input.
   #37 keeps ranges internally where they are read, and record 088 keeps byte offsets, so dropping the range is a
   decision of #37, not of this record.
@@ -308,8 +303,8 @@ matches its estimate.
    library's node constructors stay within the inlining budget; the size is unchanged. It changes the protocol: the
    accessors are methods, which the representation golden records, and a field and a method of a type cannot share a
    name, so generated code that names a field no longer builds. Checked by its invariants as a mechanical change, plus the test that pins nil and empty element slices as equal.
-2. **Kind index and shape byte.** The kind table becomes an indexed array, nodes keep an index and their shape, and
-   generated parsers build nodes through constructors. It changes no size on its own, so it is not a landing of its
+2. **Shape byte.** Nodes keep their shape in a byte, which the kind and terminal setters recompute, beside the kind
+   pointer. It changes no size on its own, so it is not a landing of its
    own: stages 2 and 3 land together.
 3. **Payload slot and side records.** The shared slot, the side records for captures, the long-string records and box
    cells, their memory counters, the setter rule for field lists, and the counter of captured nodes.
@@ -321,8 +316,8 @@ and one for stage 4. Each bump regenerates, in the same landing, the committed g
 self-hosted grammar parser, the specification's internal parsers and the embedded library copy, and the alpha-parsers
 and bench repositories are regenerated against it before they next build against the core.
 
-Stages 2 to 4 need a timing window: the kind index adds a table load to `Type()` and `Rule()`, and the shape byte
-must keep the hot readers at least as fast as today. The bar is [decision 4](#decisions).
+Stages 2 to 4 need a timing window: the shape byte and the payload slot must keep the hot readers at least as fast as
+today. The bar is [decision 4](#decisions).
 
 ## Alternatives Considered
 
@@ -342,12 +337,14 @@ must keep the hot readers at least as fast as today. The bar is [decision 4](#de
   strings have no elements. The side record costs 24 bytes per captured node.
 - **A fields slot in every node.** Keeping a 16-byte field pointer beside the payload slot makes every node 48 bytes
   to spare the captured nodes a side record. None of the measured results has such a node.
-- **A layout per program.** Putting layouts in the program instead of the kind table needs the node to reach its
+- **A layout per program.** Putting layouts in the program instead of the kind's identity needs the node to reach its
   program, 8 more bytes per node, or every reader to be given the program, which `value.Node`'s methods are not.
 - **A boxed `any` in place in the payload.** That depends on the runtime layout of an interface, which the Go
   specification does not fix.
-- **The kind pointer kept, no index.** The node is then 8 + 8 + 4 + 8 + 2 = 30 bytes, 32 after alignment, the
-  same 72 bytes saved per node, without a table load in `Type()`.
+- **A kind index in place of the kind pointer.** A 4-byte index into an append-only table of kinds behind an atomic
+  pointer. It saves no bytes: the node is 8 + 4 + 4 + 8 + 2 = 26 bytes, 32 after alignment, as with the pointer, and
+  the 24-byte node of #37 is 24 bytes either way. It would add a table load to `Type()` and `Rule()` and turn the
+  comparisons of reserved kinds into index comparisons.
 
 ## Testing
 
@@ -408,11 +405,12 @@ The owner decided the questions of the proposal as recommended:
    Rejected: a fields slot in every node (48 bytes each), and captures in the element slab.
 3. **Where the field layout lives.** In the kind's identity, interned with the type and rule names, with the setter
    converting a node to pairs when a write leaves the layout. Rejected: layouts in the program (8 bytes per node to
-   reach it), and no values-only fields. The kind table is append-only and never freed, so a long-lived process that
-   loads many grammars grows by one entry per distinct type, rule and layout, beside the entry without a layout.
-4. **The time bar of the kind index.** Stages 2 and 3 land only if the window shows no regression beyond its noise on
-   the board's VM and generated Node workloads. If they do not, the node keeps the kind pointer, also 32 bytes. Rejected:
-   accepting up to 2% for the bytes.
+   reach it), and no values-only fields. Interned kinds are never freed, so a long-lived process that loads many
+   grammars grows by one kind per distinct type, rule and layout, beside the kind without a layout.
+4. **The time bar of the shape byte and the payload slot.** Stages 2 and 3 land only if the window shows no regression
+   beyond its noise on the board's VM and generated Node workloads. Rejected: accepting up to 2% for the bytes. The
+   node keeps the kind pointer (owner decided 2026-12-11). Rejected: a kind index, which saves no bytes at 32 or at 24
+   bytes per node.
 5. **The 24-byte node.** Dropping ranges is left to #37, after this record. Rejected: including it here, and offsets
    with derived text.
 
@@ -422,7 +420,8 @@ methods that the representation golden records and because they take the names o
 (Amended 2026-12-10: stage 1 first changed no protocol.)
 
 (Amended 2026-12-11: the node has no `Mark` field since a Document places a reused result under one shift instead
-of moving its nodes, so the sizes are computed without it.)
+of moving its nodes, so the sizes are computed without it. Without it a kind index saves no bytes, and the node keeps
+the kind pointer; the record first proposed the index.)
 
 ## Limitations and Open Questions
 
