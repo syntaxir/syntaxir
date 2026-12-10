@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"slices"
 	"testing"
+	"unsafe"
 
 	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
 )
@@ -105,5 +106,46 @@ func TestTypedSpliceMatchesEagerReference(t *testing.T) {
 		if !reflect.DeepEqual(got, want) {
 			t.Fatalf("round %d edits %v:\n got  %v\n want %v", round, log, got, want)
 		}
+	}
+}
+
+// TestTypedSpliceCountsTheRecordsItCreates pins what a typed Document retains, as the next parse
+// counts it (retainedBytes), after an edit gives records of edits to entries that a batch parse stored
+// without one. The splice takes each such record from the heap, outside every parse, and the count
+// of the next parse includes it as one record per entry (memoSide.sideBytes), exactly as allocated.
+func TestTypedSpliceCountsTheRecordsItCreates(t *testing.T) {
+	if unsafe.Sizeof(uintptr(0)) != 8 {
+		t.Skip("the sizes are those of a 64-bit platform")
+	}
+	// One entry at each of the positions 0 to 3 that examined one position of input; none has a record.
+	d := &typedDocumentState{slots: make([]*tmemoEntry, 4)}
+	for pos := range 4 {
+		d.slots[pos] = &tmemoEntry{rule: int32(pos), from: int32(pos), examined: uint32(pos + 1), end: int32(pos + 1)}
+	}
+	// 4 slots and 4 entries of 80 bytes.
+	if got := d.retainedBytes(); got != 4*8+4*80 {
+		t.Fatalf("before the edit: %d bytes retained, want %d", got, 4*8+4*80)
+	}
+	// Deleting position 1 drops the entry there, whose examined input spans the edit, and moves the
+	// one at 2, which examined only input after it, by the delta, which takes it a record; the entries
+	// at 0 and 3 are outside the edit's positions and take none until a lookup finds them.
+	log := []documentEdit{newDocumentEdit(1, 2, -1, -1)}
+	d.splice(log)
+	var records, entries int
+	for _, head := range d.slots {
+		for e := head; e != nil; e = e.next {
+			entries++
+			if e.x != nil {
+				records++
+			}
+		}
+	}
+	if entries != 3 || records != 1 {
+		t.Fatalf("after the edit: %d entries with %d records, want 3 with 1", entries, records)
+	}
+	// The slots the gap leaves, 3 entries of 80 bytes and 1 record of edits of 16 bytes.
+	want := uint64(len(d.slots))*8 + 3*80 + 16
+	if got := d.retainedBytes(); got != want {
+		t.Fatalf("after the edit: %d bytes retained, want %d", got, want)
 	}
 }
