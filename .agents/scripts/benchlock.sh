@@ -134,7 +134,9 @@ if [ "$class" = exclusive ]; then
 else
   mg_plan "$(mg_key "$@")" "$(mg_class)"
 fi
-unset SXIR_MEM_ALONE SXIR_MEM_RERUN
+# The command keys the jobs it starts by their own commands (SXIR_MEM_KEY names this job's key only); a rerun
+# gets the caller's key back (mg_env_restore).
+unset SXIR_MEM_ALONE SXIR_MEM_RERUN SXIR_MEM_KEY
 if [ "$class" = exclusive ]; then
   floor=$(sxir_power_floor)
   case $ppoll in '' | *[!0-9]* | 0) echo "benchlock.sh: BENCHLOCK_POWER_POLL must be a positive number of seconds, not '$ppoll'" >&2; exit 2 ;; esac

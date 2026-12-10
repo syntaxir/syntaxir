@@ -64,7 +64,7 @@ mg_stopped() {
 # first (mg_env_restore): the rerun plans with the machine's CPU budget and wires its guard anew, instead of
 # inheriting the stopped run's share, -p, GOMAXPROCS and guard as a nested job would. The snapshot is taken
 # once per shell: sourcing this file again, after a job was wired, keeps the caller's values.
-mg_env_names="GOFLAGS GOMAXPROCS SXIR_CPU_BUDGET SXIR_MEM_DIR SXIR_MEM_BUDGET_GB SXIR_MEM_CAP_GB SXIR_MEM_PROCS SXIR_MEM_SOFT SXIR_MEM_BIN SXIR_MEM_POLL_MS SXIR_MEM_LIST_MS SXIR_MEM_WATCH_MS SXIR_MEM_JOB"
+mg_env_names="GOFLAGS GOMAXPROCS SXIR_CPU_BUDGET SXIR_MEM_KEY SXIR_MEM_DIR SXIR_MEM_BUDGET_GB SXIR_MEM_CAP_GB SXIR_MEM_PROCS SXIR_MEM_SOFT SXIR_MEM_BIN SXIR_MEM_POLL_MS SXIR_MEM_LIST_MS SXIR_MEM_WATCH_MS SXIR_MEM_JOB"
 if [ -z "${mg_env_taken:-}" ]; then
   mg_env_taken=1 mg_env0=()
   for mg_v in $mg_env_names; do
@@ -170,8 +170,14 @@ mg_hack_dir() { cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P; }
 # their own history: a command without history reserves the typical peak of its kind (memguard.sh plan).
 # A key is one line, since its history writes it on the first line ("<peak> <key>", then "class" and "cpu"
 # lines): a command that spans lines (a bash -c script) has each newline written as a space.
+# SXIR_MEM_KEY, when set, is the key in place of the command: a caller whose command text can change while
+# what it runs stays alike (a gate step, whose command is a script template in hack/gate.sh that changes with
+# every edit of that file) names a stable key, so that each run reserves the peak of the runs before it.
+# benchlock.sh and testslot.sh unset it for the command they run, so that the jobs it starts key their own
+# commands.
 mg_key() {
   local s w
+  if [ -n "${SXIR_MEM_KEY:-}" ]; then printf '%s\n' "${SXIR_MEM_KEY//$'\n'/ }"; return; fi
   s="$*"
   s=${s//$'\n'/ }
   while IFS= read -r w; do

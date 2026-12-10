@@ -398,14 +398,18 @@ gdir=$(mktemp -d "${TMPDIR:-/tmp}/gate-steps.XXXXXX")
 # run_step NAME CMD runs one step: directly at GATE_NICE, within the CPU share of its group (share), or, with a
 # step wrapper, as a job of its own: benchlock.sh in the shared class (heavy steps) or testslot.sh, each with the
 # step's memory class (light for the steps that hold little memory, heavy otherwise) and the gate's nice level.
-# Each job reserves the peak of its own command, so the steps of a gate hold the machine only for their own runs.
+# Each job reserves the peak of its own step, so the steps of a gate hold the machine only for their own runs. The
+# reservation history of a step is keyed by its name (SXIR_MEM_KEY "gate:<step>"), not by its command: a step runs
+# the same command at every level that plans it, and its command text changes whenever this script is edited, which
+# would start the step's history over; each gate reserves the peak that the step reached in the gates before it.
 run_step() {
-	local n=$1 c=$2 mc=heavy
+	local n=$1 c=$2 mc=heavy k
 	if [ -z "$wrap" ]; then nice -n "$nice_n" bash -c "$share$c"; return; fi
 	case $n in fmt | build | vet | vet-tags | site-test | site-build | selftest) mc=light ;; esac
+	k="gate:$n"
 	case $wrap in
-	*/benchlock.sh) SXIR_CPU_NICE=$nice_n SXIR_MEM_CLASS=$mc BENCHLOCK_CLASS=shared "$wrap" "$wrap_tag.$n" bash -c "$c" ;;
-	*/testslot.sh) SXIR_CPU_NICE=$nice_n SXIR_MEM_CLASS=$mc "$wrap" bash -c "$c" ;;
+	*/benchlock.sh) SXIR_MEM_KEY=$k SXIR_CPU_NICE=$nice_n SXIR_MEM_CLASS=$mc BENCHLOCK_CLASS=shared "$wrap" "$wrap_tag.$n" bash -c "$c" ;;
+	*/testslot.sh) SXIR_MEM_KEY=$k SXIR_CPU_NICE=$nice_n SXIR_MEM_CLASS=$mc "$wrap" bash -c "$c" ;;
 	*) echo "gate: GATE_STEP_WRAP must be benchlock.sh or testslot.sh, not $wrap" >&2; return 2 ;;
 	esac
 }

@@ -231,7 +231,9 @@ mg_refuse_env_words "$@"
 key=$(mg_key "$@")
 mg_tag=testslot
 mg_plan "$key" "$(mg_class)"
-unset SXIR_MEM_ALONE SXIR_MEM_RERUN
+# The command keys the jobs it starts by their own commands (SXIR_MEM_KEY names this job's key only); a rerun
+# gets the caller's key back (mg_env_restore).
+unset SXIR_MEM_ALONE SXIR_MEM_RERUN SXIR_MEM_KEY
 free=0
 # child_gone: the command's leader has exited (a zombie counts: it only waits to be reaped).
 child_gone() {
