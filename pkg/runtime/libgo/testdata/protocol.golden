@@ -1,4 +1,4 @@
-protocol 56
+protocol 57
 const BaseString untyped int = 0
 const ExpFar ExpID = 536870912
 const IdAny ExpID = 0
@@ -90,6 +90,7 @@ func SetNodeField(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, string, any)
 func SetNodeStart(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, int)
 func SetNodeText(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, string)
 func SetTInsertion([]*TRule, []*TRule)
+func StructKind(string, ...string) *syntaxir.dev/sxir/pkg/runtime/value/impl.Kind
 func TAs[T any](any) T
 func TBack(*TPubHooks, any) any
 func TDeref[T any](*T) any
@@ -129,7 +130,7 @@ func UnboxValue(any) any
 method (*ActCtx) ActionCastFailed(any, *FieldType, int, int) any
 method (*ActCtx) ActionSetField(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, string, any)
 method (*ActCtx) ActionSetSpan(int, int)
-method (*ActCtx) ActionStruct(string, int) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
+method (*ActCtx) ActionStruct(*syntaxir.dev/sxir/pkg/runtime/value/impl.Kind, int) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*ActCtx) Cap(int) any
 method (*ActCtx) NewList([]*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*ActCtx) NewListLogical([]*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
@@ -507,6 +508,7 @@ method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) SetFieldsIn(syntaxir.dev
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) SetFresh(bool)
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) SetKind(*syntaxir.dev/sxir/pkg/runtime/value/impl.Kind)
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) SetLabeled(bool)
+method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) SetPlainKind(*syntaxir.dev/sxir/pkg/runtime/value/impl.Kind)
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) SetTerminal(bool)
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) SetText(string)
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) SortedFields() syntaxir.dev/sxir/pkg/runtime/value/impl.Fields
@@ -514,8 +516,11 @@ method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) Terminal() bool
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) Text() string
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.ElemCursor) Next() (*N, int32, bool)
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Kind) IsNodeType() bool
+method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Kind) Layout() []string
+method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Kind) Plain() *syntaxir.dev/sxir/pkg/runtime/value/impl.Kind
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Kind) RuleName() string
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Kind) TypeName() string
+method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Kind) WithLayout([]string) *syntaxir.dev/sxir/pkg/runtime/value/impl.Kind
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) D() *syntaxir.dev/sxir/pkg/runtime/value/impl.Data[syntaxir.dev/sxir/pkg/runtime/value/impl.Node]
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) End() int
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) FieldsVisible() bool
@@ -533,6 +538,7 @@ method (syntaxir.dev/sxir/pkg/runtime/value/impl.Data) WithBox(any) syntaxir.dev
 method (syntaxir.dev/sxir/pkg/runtime/value/impl.Data) WithElems([]*N) syntaxir.dev/sxir/pkg/runtime/value/impl.Data[N]
 method (syntaxir.dev/sxir/pkg/runtime/value/impl.Data) WithFields(syntaxir.dev/sxir/pkg/runtime/value/impl.Fields) syntaxir.dev/sxir/pkg/runtime/value/impl.Data[N]
 method (syntaxir.dev/sxir/pkg/runtime/value/impl.Data) WithText(string) syntaxir.dev/sxir/pkg/runtime/value/impl.Data[N]
+method (syntaxir.dev/sxir/pkg/runtime/value/impl.Data) WithValues([]any) syntaxir.dev/sxir/pkg/runtime/value/impl.Data[N]
 method (syntaxir.dev/sxir/pkg/runtime/value/impl.Fields) Get(string) (any, bool)
 method (syntaxir.dev/sxir/pkg/runtime/value/impl.Fields) Sorted() syntaxir.dev/sxir/pkg/runtime/value/impl.Fields
 type ActCtx struct{P *Parser; Lhs any; Rhs any; Op any; Value any}

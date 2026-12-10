@@ -320,6 +320,9 @@ var rulesExtras = [...]ruleExtra{
 	{2, "", "Field", "", 0},
 }
 
+var structKind15 = rt.StructKind("File", "Records")
+var structKind16 = rt.StructKind("Record", "Fields")
+
 var sxirStructs = [][]string{
 	{"File", "Records", "l"},
 	{"Record", "Fields", "l"},
@@ -351,7 +354,7 @@ func init() {
 		if tf1 != nil {
 			return nil, tf1
 		}
-		tn2 := c.ActionStruct("File", 1)
+		tn2 := c.ActionStruct(structKind15, 1)
 		tfirst3 := true
 		c.ActionSetField(tn2, "Records", tv1)
 		tfirst3 = c.P.ActionCover(tn2, tv1, tfirst3)
@@ -374,7 +377,7 @@ func init() {
 		tk4 := c.P.Kids(tm1)
 		tn5 := c.P.ActionHullLogical(c, false, tk4)
 		tf6 := any(tn5)
-		tn7 := c.ActionStruct("Record", 1)
+		tn7 := c.ActionStruct(structKind16, 1)
 		tfirst8 := true
 		c.ActionSetField(tn7, "Fields", tf6)
 		tfirst8 = c.P.ActionCover(tn7, tf6, tfirst8)
@@ -390,7 +393,7 @@ func init() {
 	}
 	recRules = rt.NewRules(recRulesSpec[:], recRulesStrs[:], recRulesExtras[:])
 	sxirRecGrammar.SetRules(recRules, 0)
-	recRules[0].Body = e15
+	recRules[0].Body = e17
 	sxirGrammar.Starts = []string{"main"}
 	sxirGrammar.DefaultStart = "main"
 	sxirRecGrammar.Share(sxirGrammar)
@@ -808,7 +811,7 @@ fail:
 	return nil, false
 }
 
-func e15(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e17(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var v *rt.StoredNode
 	var x1, x5 int
 	var ok bool
@@ -1653,4 +1656,4 @@ fail:
 
 const _ = types.SXIRSchema_f00dfa2dd6ca3916
 
-const _ = rt.Protocol56
+const _ = rt.Protocol57

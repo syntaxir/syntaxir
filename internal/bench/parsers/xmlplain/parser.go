@@ -1240,6 +1240,27 @@ var rulesExtras = [...]ruleExtra{
 	{71, "", "Nmtoken", "", 0},
 }
 
+var structKind152 = rt.StructKind("Document", "Decl", "Prolog", "Doctype", "Root", "Epilog")
+var structKind153 = rt.StructKind("XMLDecl", "Version", "Encoding", "Standalone")
+var structKind154 = rt.StructKind("PI", "Target", "Data")
+var structKind155 = rt.StructKind("Doctype", "Name", "ExternalID", "Subset")
+var structKind156 = rt.StructKind("ExternalID", "System")
+var structKind157 = rt.StructKind("ExternalID", "Public", "System")
+var structKind158 = rt.StructKind("ElementDecl", "Name", "Content")
+var structKind159 = rt.StructKind("Mixed", "Names")
+var structKind160 = rt.StructKind("Choice", "Items", "Occur")
+var structKind161 = rt.StructKind("Sequence", "Items", "Occur")
+var structKind162 = rt.StructKind("NameParticle", "Name", "Occur")
+var structKind163 = rt.StructKind("AttlistDecl", "Name", "Defs")
+var structKind164 = rt.StructKind("AttDef", "Name", "Type", "Default", "Value")
+var structKind165 = rt.StructKind("NotationType", "Names")
+var structKind166 = rt.StructKind("Enumeration", "Values")
+var structKind167 = rt.StructKind("EntityDecl", "Parameter", "Name", "Value", "ExternalID", "NData")
+var structKind168 = rt.StructKind("EntityDecl", "Parameter", "Name", "Value", "ExternalID")
+var structKind169 = rt.StructKind("NotationDecl", "Name", "ExternalID")
+var structKind170 = rt.StructKind("Element", "Name", "Attrs", "Content")
+var structKind171 = rt.StructKind("Attribute", "Name", "Value")
+
 var sxirStructs = [][]string{
 	{"AttDef", "Name", "-", "Type", "-", "Default", "n", "Value", "n"},
 	{"AttlistDecl", "Name", "-", "Defs", "l"},
@@ -1282,7 +1303,7 @@ var sxirNodeTypeNames = [][2]string{
 	{"YesNo", "YesNo"},
 }
 
-var scope152 = []string{"n"}
+var scope172 = []string{"n"}
 
 func init() {
 	rules = rt.NewRules(rulesSpec[:], rulesStrs[:], rulesExtras[:])
@@ -1305,7 +1326,7 @@ func init() {
 		tf8 := c.Cap(2)
 		tf9 := c.Cap(4)
 		tf10 := c.Cap(5)
-		tn11 := c.ActionStruct("Document", 5)
+		tn11 := c.ActionStruct(structKind152, 5)
 		tfirst12 := true
 		c.ActionSetField(tn11, "Decl", tf1)
 		tfirst12 = c.P.ActionCover(tn11, tf1, tfirst12)
@@ -1334,7 +1355,7 @@ func init() {
 		tf1 := c.Cap(0)
 		tf2 := c.Cap(1)
 		tf3 := c.Cap(2)
-		tn4 := c.ActionStruct("XMLDecl", 3)
+		tn4 := c.ActionStruct(structKind153, 3)
 		tfirst5 := true
 		c.ActionSetField(tn4, "Version", tf1)
 		tfirst5 = c.P.ActionCover(tn4, tf1, tfirst5)
@@ -1365,7 +1386,7 @@ func init() {
 	rules[13].Action = func(c *rt.ActCtx) (any, any) {
 		tf1 := c.Cap(0)
 		tf2 := c.Cap(1)
-		tn3 := c.ActionStruct("PI", 2)
+		tn3 := c.ActionStruct(structKind154, 2)
 		tfirst4 := true
 		c.ActionSetField(tn3, "Target", tf1)
 		tfirst4 = c.P.ActionCover(tn3, tf1, tfirst4)
@@ -1386,7 +1407,7 @@ func init() {
 		tk5 := c.P.Kids(tm3)
 		tn6 := c.P.ActionHull(c, false, tk5)
 		tf7 := any(tn6)
-		tn8 := c.ActionStruct("Doctype", 3)
+		tn8 := c.ActionStruct(structKind155, 3)
 		tfirst9 := true
 		c.ActionSetField(tn8, "Name", tf1)
 		tfirst9 = c.P.ActionCover(tn8, tf1, tfirst9)
@@ -1410,7 +1431,7 @@ func init() {
 	rules[20].Body = e45
 	rules[20].Action = func(c *rt.ActCtx) (any, any) {
 		tf1 := c.Cap(0)
-		tn2 := c.ActionStruct("ExternalID", 1)
+		tn2 := c.ActionStruct(structKind156, 1)
 		tfirst3 := true
 		c.ActionSetField(tn2, "System", tf1)
 		tfirst3 = c.P.ActionCover(tn2, tf1, tfirst3)
@@ -1421,7 +1442,7 @@ func init() {
 	rules[21].Action = func(c *rt.ActCtx) (any, any) {
 		tf1 := c.Cap(0)
 		tf2 := c.Cap(1)
-		tn3 := c.ActionStruct("ExternalID", 2)
+		tn3 := c.ActionStruct(structKind157, 2)
 		tfirst4 := true
 		c.ActionSetField(tn3, "Public", tf1)
 		tfirst4 = c.P.ActionCover(tn3, tf1, tfirst4)
@@ -1442,7 +1463,7 @@ func init() {
 	rules[28].Action = func(c *rt.ActCtx) (any, any) {
 		tf1 := c.Cap(0)
 		tf2 := c.Cap(1)
-		tn3 := c.ActionStruct("ElementDecl", 2)
+		tn3 := c.ActionStruct(structKind158, 2)
 		tfirst4 := true
 		c.ActionSetField(tn3, "Name", tf1)
 		tfirst4 = c.P.ActionCover(tn3, tf1, tfirst4)
@@ -1476,7 +1497,7 @@ func init() {
 		tk10 := c.P.Kids(tm1)
 		tn11 := c.P.ActionHull(c, false, tk10)
 		tf12 := any(tn11)
-		tn13 := c.ActionStruct("Mixed", 1)
+		tn13 := c.ActionStruct(structKind159, 1)
 		tfirst14 := true
 		c.ActionSetField(tn13, "Names", tf12)
 		tfirst14 = c.P.ActionCover(tn13, tf12, tfirst14)
@@ -1498,7 +1519,7 @@ func init() {
 		tn5 := c.P.ActionHull(c, false, tk4)
 		tf6 := any(tn5)
 		tf7 := c.Cap(2)
-		tn8 := c.ActionStruct("Choice", 2)
+		tn8 := c.ActionStruct(structKind160, 2)
 		tfirst9 := true
 		c.ActionSetField(tn8, "Items", tf6)
 		tfirst9 = c.P.ActionCover(tn8, tf6, tfirst9)
@@ -1522,7 +1543,7 @@ func init() {
 		tn5 := c.P.ActionHull(c, false, tk4)
 		tf6 := any(tn5)
 		tf7 := c.Cap(2)
-		tn8 := c.ActionStruct("Sequence", 2)
+		tn8 := c.ActionStruct(structKind161, 2)
 		tfirst9 := true
 		c.ActionSetField(tn8, "Items", tf6)
 		tfirst9 = c.P.ActionCover(tn8, tf6, tfirst9)
@@ -1536,7 +1557,7 @@ func init() {
 	rules[36].Action = func(c *rt.ActCtx) (any, any) {
 		tf1 := c.Cap(0)
 		tf2 := c.Cap(1)
-		tn3 := c.ActionStruct("NameParticle", 2)
+		tn3 := c.ActionStruct(structKind162, 2)
 		tfirst4 := true
 		c.ActionSetField(tn3, "Name", tf1)
 		tfirst4 = c.P.ActionCover(tn3, tf1, tfirst4)
@@ -1553,7 +1574,7 @@ func init() {
 			return nil, tf2
 		}
 		tv3 := any(c.NewList(ti2))
-		tn4 := c.ActionStruct("AttlistDecl", 2)
+		tn4 := c.ActionStruct(structKind163, 2)
 		tfirst5 := true
 		c.ActionSetField(tn4, "Name", tf1)
 		tfirst5 = c.P.ActionCover(tn4, tf1, tfirst5)
@@ -1568,7 +1589,7 @@ func init() {
 		tf2 := c.Cap(1)
 		tf3 := c.Cap(2)
 		tf4 := c.Cap(3)
-		tn5 := c.ActionStruct("AttDef", 4)
+		tn5 := c.ActionStruct(structKind164, 4)
 		tfirst6 := true
 		c.ActionSetField(tn5, "Name", tf1)
 		tfirst6 = c.P.ActionCover(tn5, tf1, tfirst6)
@@ -1595,7 +1616,7 @@ func init() {
 		tk4 := c.P.Kids(tm1)
 		tn5 := c.P.ActionHull(c, false, tk4)
 		tf6 := any(tn5)
-		tn7 := c.ActionStruct("NotationType", 1)
+		tn7 := c.ActionStruct(structKind165, 1)
 		tfirst8 := true
 		c.ActionSetField(tn7, "Names", tf6)
 		tfirst8 = c.P.ActionCover(tn7, tf6, tfirst8)
@@ -1616,7 +1637,7 @@ func init() {
 		tk4 := c.P.Kids(tm1)
 		tn5 := c.P.ActionHull(c, false, tk4)
 		tf6 := any(tn5)
-		tn7 := c.ActionStruct("Enumeration", 1)
+		tn7 := c.ActionStruct(structKind166, 1)
 		tfirst8 := true
 		c.ActionSetField(tn7, "Values", tf6)
 		tfirst8 = c.P.ActionCover(tn7, tf6, tfirst8)
@@ -1629,7 +1650,7 @@ func init() {
 		tf2 := c.Cap(1)
 		tf3 := c.Cap(2)
 		tf4 := c.Cap(3)
-		tn5 := c.ActionStruct("EntityDecl", 5)
+		tn5 := c.ActionStruct(structKind167, 5)
 		tfirst6 := true
 		c.ActionSetField(tn5, "Parameter", any(false))
 		tfirst6 = c.P.ActionCover(tn5, any(false), tfirst6)
@@ -1649,7 +1670,7 @@ func init() {
 		tf1 := c.Cap(0)
 		tf2 := c.Cap(1)
 		tf3 := c.Cap(2)
-		tn4 := c.ActionStruct("EntityDecl", 4)
+		tn4 := c.ActionStruct(structKind168, 4)
 		tfirst5 := true
 		c.ActionSetField(tn4, "Parameter", any(true))
 		tfirst5 = c.P.ActionCover(tn4, any(true), tfirst5)
@@ -1670,7 +1691,7 @@ func init() {
 	rules[52].Action = func(c *rt.ActCtx) (any, any) {
 		tf1 := c.Cap(0)
 		tf2 := c.Cap(1)
-		tn3 := c.ActionStruct("NotationDecl", 2)
+		tn3 := c.ActionStruct(structKind169, 2)
 		tfirst4 := true
 		c.ActionSetField(tn3, "Name", tf1)
 		tfirst4 = c.P.ActionCover(tn3, tf1, tfirst4)
@@ -1683,7 +1704,7 @@ func init() {
 	rules[54].Action = func(c *rt.ActCtx) (any, any) {
 		tf1 := c.Cap(0)
 		tf2 := c.Cap(1)
-		tn3 := c.ActionStruct("ExternalID", 2)
+		tn3 := c.ActionStruct(structKind157, 2)
 		tfirst4 := true
 		c.ActionSetField(tn3, "Public", tf1)
 		tfirst4 = c.P.ActionCover(tn3, tf1, tfirst4)
@@ -1708,7 +1729,7 @@ func init() {
 		tk6 := c.P.Kids(tm4)
 		tn7 := c.P.ActionHull(c, false, tk6)
 		tf8 := any(tn7)
-		tn9 := c.ActionStruct("Element", 3)
+		tn9 := c.ActionStruct(structKind170, 3)
 		tfirst10 := true
 		c.ActionSetField(tn9, "Name", tf1)
 		tfirst10 = c.P.ActionCover(tn9, tf1, tfirst10)
@@ -1723,7 +1744,7 @@ func init() {
 	rules[56].Action = func(c *rt.ActCtx) (any, any) {
 		tf1 := c.Cap(0)
 		tf2 := c.Cap(1)
-		tn3 := c.ActionStruct("Attribute", 2)
+		tn3 := c.ActionStruct(structKind171, 2)
 		tfirst4 := true
 		c.ActionSetField(tn3, "Name", tf1)
 		tfirst4 = c.P.ActionCover(tn3, tf1, tfirst4)
@@ -8443,7 +8464,7 @@ func i32(p *rt.TParser) (any, bool) {
 		x11 = append(x11, v13)
 		v14 = p.NewNodeOrdinary("tuple", x10, p.Pos, x11)
 		v15 = p.ScopeValue(sh65, v14, x7)
-		v16 = p.AttachCaptures(v15, scope152, []any{k8}, x7, p.Pos)
+		v16 = p.AttachCaptures(v15, scope172, []any{k8}, x7, p.Pos)
 		if x5 {
 			p.SkipValue(v16)
 		} else {
@@ -11531,4 +11552,4 @@ fail:
 
 const _ = types.SXIRSchema_8991903df37dceea
 
-const _ = rt.Protocol56
+const _ = rt.Protocol57

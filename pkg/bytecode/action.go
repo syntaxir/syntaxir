@@ -62,8 +62,10 @@ type ActionCast struct {
 	Line, Col int
 }
 
-// ActionStruct is a struct literal: its struct type (string table index) and number of fields.
+// ActionStruct is a struct literal: its struct type (string table index), its number of fields, and its
+// layout, the names of its fields in the order it writes them, each once (string table indices).
 type ActionStruct struct {
 	Type   int
 	Fields int
+	Layout []int
 }

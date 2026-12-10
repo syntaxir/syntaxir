@@ -267,6 +267,9 @@ var rulesStrs = [...][]string{
 
 var rulesExtras = [...]ruleExtra{}
 
+var structKind11 = rt.StructKind("Doc", "Lines")
+var structKind12 = rt.StructKind("Line", "N", "Total", "Long", "Longest", "Wide")
+
 var sxirStructs = [][]string{
 	{"Doc", "Lines", "l"},
 	{"Line", "N", "i", "Total", "i", "Long", "i", "Longest", "s", "Wide", "b"},
@@ -284,7 +287,7 @@ var recRulesStrs = [...][]string{
 
 var recRulesExtras = [...]ruleExtra{}
 
-var scope12 = []string{"s"}
+var scope14 = []string{"s"}
 
 func init() {
 	rules = rt.NewRules(rulesSpec[:], rulesStrs[:], rulesExtras[:])
@@ -295,7 +298,7 @@ func init() {
 		if tf1 != nil {
 			return nil, tf1
 		}
-		tn2 := c.ActionStruct("Doc", 1)
+		tn2 := c.ActionStruct(structKind11, 1)
 		tfirst3 := true
 		c.ActionSetField(tn2, "Lines", tv1)
 		tfirst3 = c.P.ActionCover(tn2, tv1, tfirst3)
@@ -513,7 +516,7 @@ func init() {
 		if tf89 != nil {
 			return nil, tf89
 		}
-		tn90 := c.ActionStruct("Line", 5)
+		tn90 := c.ActionStruct(structKind12, 5)
 		tfirst91 := true
 		c.ActionSetField(tn90, "N", tv1)
 		tfirst91 = c.P.ActionCover(tn90, tv1, tfirst91)
@@ -535,7 +538,7 @@ func init() {
 	}
 	recRules = rt.NewRules(recRulesSpec[:], recRulesStrs[:], recRulesExtras[:])
 	sxirRecGrammar.SetRules(recRules, 0)
-	recRules[0].Body = e11
+	recRules[0].Body = e13
 	sxirGrammar.Starts = []string{"main"}
 	sxirGrammar.DefaultStart = "main"
 	sxirRecGrammar.Share(sxirGrammar)
@@ -712,7 +715,7 @@ fail:
 	return nil, false
 }
 
-func e11(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e13(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var v *rt.StoredNode
 	var x2 int
 	var ok bool
@@ -1289,7 +1292,7 @@ func i2(p *rt.TParser) (any, bool) {
 	x2 = append(x2, v15)
 	v16 = p.NewNodeOrdinary("tuple", x1, p.Pos, x2)
 	v = p.ScopeValue(sh10, v16, start)
-	v = p.AttachCaptures(v, scope12, []any{k3}, start, p.Pos)
+	v = p.AttachCaptures(v, scope14, []any{k3}, start, p.Pos)
 	if n := rt.AsTval(v); n != nil {
 		n.TSetFresh(false)
 	}
@@ -1300,4 +1303,4 @@ fail:
 
 const _ = types.SXIRSchema_7e73dd77e4dbc0a0
 
-const _ = rt.Protocol56
+const _ = rt.Protocol57

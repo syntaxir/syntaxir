@@ -92,3 +92,47 @@ func TestCanonicalSeedComparesByValue(t *testing.T) {
 		}
 	}
 }
+
+// A growth step result that is a struct held as values in its layout's order takes the identity of
+// an earlier equal struct held as name and value pairs, and the other way round: the comparison
+// compares the type and rule names and the fields in their written order, not the kinds' layouts. A
+// struct with the same fields in another order gets an identity of its own.
+func TestCanonicalSeedComparesStructRepresentations(t *testing.T) {
+	t.Parallel()
+	plain := valueimpl.KindOf("Pair", "pair")
+	leaf := func() *valueimpl.Node {
+		return nodes.Ptr(valueimpl.NewString(valueimpl.MatchKind, 0, 1, "a", valueimpl.FlagTerminal))
+	}
+	values := func(names ...string) *valueimpl.Node {
+		vs := map[string]any{"l": leaf(), "r": "b"}
+		d := valueimpl.NewData(plain.WithLayout(names), 0, 2, 0)
+		return nodes.Ptr(d.WithValues([]any{vs[names[0]], vs[names[1]]}))
+	}
+	pairs := func(names ...string) *valueimpl.Node {
+		vs := map[string]any{"l": leaf(), "r": "b"}
+		fs := valueimpl.Fields{{Name: names[0], Value: vs[names[0]]}, {Name: names[1], Value: vs[names[1]]}}
+		return nodes.Ptr(valueimpl.NewData(plain, 0, 2, 0).WithFields(fs))
+	}
+	step := func(n *valueimpl.Node) *MemoEntry { return &MemoEntry{Ok: true, End: 2, Examined: 2, Node: n} }
+	for _, c := range []struct {
+		name         string
+		first, later *valueimpl.Node
+		equal        bool
+	}{
+		{"values, then pairs", values("l", "r"), pairs("l", "r"), true},
+		{"pairs, then values", pairs("l", "r"), values("l", "r"), true},
+		{"values, then values", values("l", "r"), values("l", "r"), true},
+		{"another order", values("l", "r"), values("r", "l"), false},
+		{"another order of pairs", values("l", "r"), pairs("r", "l"), false},
+	} {
+		p := &Parser{Gen: 3}
+		g := growKey{rule: 1}
+		first := step(c.first)
+		_, id := p.canonicalSeed(0, 0, g, first)
+		later := step(c.later)
+		e, id2 := p.canonicalSeed(0, 0, g, later)
+		if equal := e == first && id2 == id; equal != c.equal {
+			t.Errorf("%s: shares the identity %v, want %v", c.name, equal, c.equal)
+		}
+	}
+}

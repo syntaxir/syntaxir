@@ -168,7 +168,7 @@ func (g *Generator) actionTarget(s *check.Scope, locals map[string]string) *Targ
 				return g.pick("any(c."+g.pickLogical("NewList")+"(", "(c."+g.pickLogical("NewList")+"(") + a[0] + "))"
 			case action.OpActionStruct:
 				t := c.Imm.(action.New)
-				return fmt.Sprintf("c.%s(%q, %d)", rtActionStruct, t.Type, t.Fields)
+				return fmt.Sprintf("c.%s(%s, %d)", rtActionStruct, g.structKind(t), t.Fields)
 			case action.OpActionSetField:
 				return fmt.Sprintf("c.%s(%s, %q, %s)", rtActionSetField, a[0], c.Imm.(string), a[1])
 			}
@@ -220,6 +220,26 @@ func loweredActionNames() []string {
 		names = append(names, n)
 	}
 	return names
+}
+
+// structKind returns the name of the package variable that holds the kind, with its layout, of the
+// struct literal t (action.New), declaring it on first use.
+func (g *Generator) structKind(t action.New) string {
+	key := "structKind\x00" + t.Type + "\x00" + strings.Join(t.Layout, "\x00")
+	if g.varNames == nil {
+		g.varNames = map[string]string{}
+	}
+	if name := g.varNames[key]; name != "" {
+		return name
+	}
+	name := g.Name("structKind")
+	g.varNames[key] = name
+	args := []string{strconv.Quote(t.Type)}
+	for _, l := range t.Layout {
+		args = append(args, strconv.Quote(l))
+	}
+	fmt.Fprintf(&g.Vars, "var %s = StructKind(%s)\n", name, strings.Join(args, ", "))
+	return name
 }
 
 // castTypeVar returns the variable of the checked type of the cast x.

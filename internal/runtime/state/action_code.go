@@ -55,7 +55,11 @@ func (t *ActionProgram) Export(str func(string) int) (bytecode.Action, error) {
 		x.Casts = append(x.Casts, bytecode.ActionCast{Type: typ, Line: c.Line, Col: c.Col})
 	}
 	for _, s := range t.Structs {
-		x.Structs = append(x.Structs, bytecode.ActionStruct{Type: str(s.Kind.Type), Fields: s.Fields})
+		var layout []int
+		for _, l := range s.Kind.Layout() {
+			layout = append(layout, str(l))
+		}
+		x.Structs = append(x.Structs, bytecode.ActionStruct{Type: str(s.Kind.Type), Fields: s.Fields, Layout: layout})
 	}
 	return x, nil
 }
@@ -285,7 +289,13 @@ func loadAction(t *ActionProgram, x *bytecode.Action, strs []string, vars int, t
 		if s.Fields < 0 {
 			return fmt.Errorf("invalid field count %d", s.Fields)
 		}
-		t.Structs = append(t.Structs, ActionStruct{Kind: k, Fields: s.Fields})
+		layout := make([]string, len(s.Layout))
+		for i, l := range s.Layout {
+			if layout[i], err = str(l); err != nil {
+				return err
+			}
+		}
+		t.Structs = append(t.Structs, ActionStruct{Kind: k.WithLayout(layout), Fields: s.Fields})
 	}
 	n := len(x.Code)
 	if n == 0 {
