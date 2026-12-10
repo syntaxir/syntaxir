@@ -126,6 +126,79 @@ func tsClassTarget(c tsClass, missing bool) *Target {
 	return t
 }
 
+// tsLevelCalls are the calls of compositions of the library that the printed forms run on the stack of generators of the
+// driver, not nested (tsDeepTarget, tsGenTarget): the one recursion of the library's own methods, the levels of an
+// Operators Rule.
+var tsLevelCalls = map[string]bool{"operatorsLevel": true}
+
+// tsTypeRecursion are the compositions that recurse along the structure of a declared type, not of the input: the check
+// that a value conforms to a type, whose depth is the nesting of the grammar's types. The nesting that the input adds
+// is that of the values, which the check reads without recursion into them (a named type is compared by name).
+var tsTypeRecursion = map[string]bool{"conforms": true, "valueConforms": true, "elemsConform": true, "tupleConform": true}
+
+// checkLibraryCycles reports an internal error if the compositions of the library lib call one another on a cycle that
+// no call of breaks cuts: a recursion of the library's own methods, not through the call of a rule, that the heap stack
+// would not run, so that a deep nesting would grow the host stack.
+func checkLibraryCycles(lib *library.Library, breaks map[string]bool) error {
+	calls := map[string][]string{}
+	for i, s := range tsSpecs {
+		code.Walk(lib.Funcs[i].Body, nil, func(e code.Expr) {
+			if c, ok := e.(*code.Call); ok && c.Fn == nil && !breaks[c.Callee] && !tsTypeRecursion[c.Callee] {
+				calls[s.fn] = append(calls[s.fn], c.Callee)
+			}
+		})
+	}
+	const (
+		open = iota + 1
+		done
+	)
+	state := map[string]int{}
+	var visit func(fn string, path []string) error
+	visit = func(fn string, path []string) error {
+		switch state[fn] {
+		case open:
+			return fmt.Errorf("tslib: the library methods %s call one another on a cycle that the heap stack does not run", strings.Join(append(path, fn), " -> "))
+		case done:
+			return nil
+		}
+		state[fn] = open
+		for _, c := range calls[fn] {
+			if err := visit(c, append(path, fn)); err != nil {
+				return err
+			}
+		}
+		state[fn] = done
+		return nil
+	}
+	for _, s := range tsSpecs {
+		if err := visit(s.fn, nil); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// tsDeepTarget returns the target that prints the methods of base in a library with ts-deep-calls: the body of a rule runs
+// on the stack of generators of Parser.drive from the nesting Parser.deepAt, if the rule has a resumable form
+// (Parser.deepBody), and in place as Rule.body otherwise.
+func tsDeepTarget(base *Target) *Target {
+	t := *base
+	t.Op = func(c *code.Call, a []string) string {
+		if c.Callee == "rule.body" {
+			return fmt.Sprintf("(this.depth > this.deepAt ? this.deepBody(%s, %s) : %s.body(this, %[2]s))", a[0], a[1], a[0])
+		}
+		return base.Op(c, a)
+	}
+	t.Call = func(callee string, a []string, call string) (string, bool) {
+		if callee == "operatorsLevel" {
+			// A level of the recursion of the Operators Rule loop past the nesting runs on the stack of generators.
+			return fmt.Sprintf("(this.depth > this.deepAt ? this.drive(this.operatorsRuleLevelGen(%s, %s)) : %s)", a[0], a[1], call), true
+		}
+		return "", false
+	}
+	return &t
+}
+
 // tsRunOn are the features of the methods of the repetition runs of a Document. Their work counts no
 // units; under exec.Units a reused element is a step at which a cancellation is observed (budget.poll).
 var tsRunOn = []string{exec.Document, exec.Units}
@@ -173,7 +246,7 @@ func LibraryRequests(fs common.FeatureSet) ([]library.Request, error) {
 
 // tsMethodsFor returns the printed methods of the TypeScript library from lib, the specialized
 // compositions of the requests of LibraryRequests.
-func tsMethodsFor(lib *library.Library) ([]tsMethod, error) {
+func tsMethodsFor(lib *library.Library, deep bool) ([]tsMethod, error) {
 	methods, _, err := libraryFuncs(lib)
 	if err != nil {
 		return nil, err
@@ -193,6 +266,9 @@ func tsMethodsFor(lib *library.Library) ([]tsMethod, error) {
 		f := *lib.Funcs[i]
 		f.Name = s.fn
 		t := tsClassTarget(s.target, missing)
+		if deep {
+			t = tsDeepTarget(t)
+		}
 		src, err := Method(m, &f, t)
 		if err != nil {
 			return nil, err
@@ -211,11 +287,18 @@ func tsMethodsFor(lib *library.Library) ([]tsMethod, error) {
 		}
 		out = append(out, tsMethod{Name: s.name, Text: src})
 	}
-	gens, err := tsGenMethods(lib)
-	if err != nil {
-		return nil, err
+	// The resumable forms are the parser's only where a stream or a deep nesting runs them: a library without
+	// either carries none of them, nor the driver that runs them.
+	if deep || libStream(lib) {
+		if err := checkLibraryCycles(lib, tsLevelCalls); err != nil {
+			return nil, err
+		}
+		gens, err := tsGenMethods(lib)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, gens...)
 	}
-	out = append(out, gens...)
 	kind, name := tsMemberKind()
 	out = append(out, tsMethod{Name: "actionError", Text: tsActionError()}, tsMethod{Name: "memberKind", Text: kind},
 		tsMethod{Name: "memberName", Text: name})
@@ -226,6 +309,17 @@ func tsMethodsFor(lib *library.Library) ([]tsMethod, error) {
 // of insertions is missing.
 func tsFrameMark(decl, m, missing string) string {
 	return fmt.Sprintf("%s %sPos = this.pos;\n%[1]s %[2]sEnv = this.env;\n%[1]s %[2]sTrail = this.trail.length;\n%[1]s %[2]sRec = this.recovered.length;\n%[1]s %[2]sMissing = %[3]s;", decl, m, missing)
+}
+
+// libStream reports whether the library lib serves a parser with a stream: a request of its methods is
+// specialized for exec.Stream, which LibraryRequests asks for a parser with common.FeatureStream.
+func libStream(lib *library.Library) bool {
+	for _, r := range lib.Requests {
+		if slices.Contains(r.On, exec.Stream) {
+			return true
+		}
+	}
+	return false
 }
 
 // libMissing reports whether the library lib is specialized for the missing-token mode: a request
@@ -281,13 +375,16 @@ var tsResumeOps = map[string]bool{"rule.invoke": true, "rule.invokePlain": true,
 func tsResuming(lib *library.Library) (map[string]bool, error) {
 	calls := map[string][]string{}
 	for i, s := range tsSpecs {
-		if s.target != tsBatchClass {
+		if s.target != tsBatchClass && !tsObservedGens[s.name] {
 			continue
 		}
-		if _, ok := calls[s.fn]; ok {
+		if _, ok := calls[s.fn]; ok && s.target == tsBatchClass {
 			return nil, fmt.Errorf("tslib: the composition %s has two methods in the Parser class", s.fn)
 		}
-		cs := []string{}
+		cs := calls[s.fn]
+		if cs == nil {
+			cs = []string{}
+		}
 		code.Walk(lib.Funcs[i].Body, nil, func(e code.Expr) {
 			if c, ok := e.(*code.Call); ok && c.Fn == nil {
 				cs = append(cs, c.Callee)
@@ -385,7 +482,7 @@ func tsGenMethods(lib *library.Library) ([]tsMethod, error) {
 // tsObservedGens are the methods of the parsers of observed parses whose resumable forms the parser
 // of an observed stream (ObservedStreamParser) takes: the unmemoized call of TrackedParser and the
 // memoized call of ObservedParser (callTracked), which ObservedStreamParser.callBodyGen runs.
-var tsObservedGens = map[string]bool{"callUnmemoized": true, "callTracked": true}
+var tsObservedGens = map[string]bool{"callUnmemoized": true, "callTracked": true, "callDocument": true, "callMemo": true}
 
 // tsGenTarget returns the target that prints the resumable form of a method that base prints: the
 // compositions of res and the operations that run a body (tsResumeOps) are the resumable forms, which
@@ -407,8 +504,9 @@ func tsGenTarget(base *Target, res map[string]bool) *Target {
 		case "rule.invokePlain":
 			return fmt.Sprintf("(yield* this.invokePlainBodyGen(%s, %s))", a[0], a[1])
 		case "rule.body":
-			// The rules that a resumable form calls are those whose bodies suspend, which have one.
-			return fmt.Sprintf("(yield* this.bodyGens[%s.id]!(this, %s))", a[0], a[1])
+			// The rules that a resumable form calls are those whose bodies are resumable, which have one: the body
+			// runs on the stack of generators of the driver (Parser.drive), not nested in this generator.
+			return fmt.Sprintf("(yield* this.enter(this.genOf(%s)!, %s))", a[0], a[1])
 		case "opr.match":
 			// A line that cannot suspend has no resumable form.
 			l := "(" + a[0] + " as ResumableLine)"
@@ -418,6 +516,13 @@ func tsGenTarget(base *Target, res map[string]bool) *Target {
 			return fmt.Sprintf("(%s.skipGen === undefined ? %s.skip!(this) : (yield* %s.skipGen!(this))) !== undefined", o, o, o)
 		}
 		return base.Op(c, a)
+	}
+	t.Call = func(callee string, a []string, call string) (string, bool) {
+		if callee == "operatorsLevel" {
+			// The recursion of the Operators Rule loop runs on the stack of generators of the driver, not nested.
+			return fmt.Sprintf("(yield* this.enterLevel(%s, %s))", a[0], a[1]), true
+		}
+		return "", false
 	}
 	return &t
 }

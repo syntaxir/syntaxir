@@ -229,7 +229,8 @@ Compared with the Go API:
 - **Deep trees.** Left recursion, left-associative Operators Rule operators and `foldl` build trees as deep as the input is
   long, without deep calls. `marshal` and `toString` write trees of any depth (`encoding/json` gives up beyond 10,000
   levels; `marshal` does not). `JSON.stringify` recurses and throws a `RangeError` on Node.js's default stack beyond
-  a few thousand levels (between 3,000 and 5,000 for `rule e = e "+" n / n`): use `marshal` for such trees.
+  a few thousand levels (between 3,000 and 5,000 for `rule e = e "+" n / n`): use `marshal` for such trees. A
+  user's own recursion over a deep tree is outside the parser and is not covered by the depth limit.
 - **One parser module per grammar.** Every `parser.ts` exports the same names, so import two parsers under namespaces:
   `import * as pairs from "./pairs/parser.ts"`. Each `lib.ts` keeps only what its parser uses, so two of them differ
   and each `Node` class is its own; generate the whole library once with `-lib only` and point each parser at it with
@@ -464,7 +465,7 @@ The errors are those of the engine, with the same messages:
 | Runtime error in an action | e.g. `action in main: division by zero` | `Error` |
 | Missing-token limit exhausted | a parse with a positive `missingTokens` needed more insertions than the limit | `MissingTokenLimitError`: `limit`, `position`; `missing token insertion limit 2 exceeded at position 7` |
 | Too deep nesting | more than the configured nested recursive rule-call limit (100,000 by default) | `ParseInterruptionError` of kind `"depth-limit"`: `nesting too deep: more than 100000 nested recursive rule calls` |
-| JavaScript stack exhausted | before the limit, see below | `Error`: `nesting too deep: the JavaScript stack overflowed at N nested recursive rule calls` |
+| JavaScript stack exhausted | before the limit, with `ts-deep-calls` off, see below | `Error`: `nesting too deep: the JavaScript stack overflowed at N nested recursive rule calls` |
 
 With the grammar `rec.sxir` of the [Go API guide](generated-go-api.md#the-generated-api), generated with `-recognize` and
 `-expectations` into the directory `recparser`, and parsed with `expectations: true`:
@@ -539,7 +540,8 @@ recursive rule calls. `-max-depth` / `compiler.TSConfig.MaxDepth` set a generate
 `parseRuleWithOptions` and `recognizeWithOptions` accept `limits.depth` for one invocation, with or without `-no-limits`.
 Omitted or zero selects the generated default; a positive safe integer overrides it. `Unlimited`, negative values,
 fractions, NaN, infinity and unsafe integers return a configuration error through the normal result, before matching
-or named-rule lookup; a generated parser nests rule calls on the JavaScript stack, so its depth always has a limit. A
+or named-rule lookup: the heap stack that a deep nesting runs on grows with the nesting until the depth limit and
+`limits.memory` stop it, so the depth always has a finite limit. A
 parse that exceeds the limit returns a `ParseInterruptionError` of kind `"depth-limit"`, whose `limit` and `used` are
 the limit and `requested` is 1. Options are
 resolved to scalar fields immediately, so later mutation of the caller's object cannot change an in-progress parse.
@@ -549,18 +551,35 @@ The existing `parse`, `parseRule` and `recognize` unit signatures keep their beh
 const result = parseWithOptions(input, { unit: Bytes, limits: { depth: 600_000 } });
 ```
 
-A larger limit does not guarantee host-stack capacity. A JavaScript stack is far smaller than a goroutine's: Node.js's default stack (about 1 MB) holds some
+A generated parser reaches the same limit as the Go parsers on the host stack that Node.js gives it by default.
+From a nesting of 128 recursive rule calls on, it runs the bodies of the rules of the recursion on a stack of generators that it
+keeps on the heap (the setting `ts-deep-calls`, on by default), so the host stack holds a bounded number of frames
+whatever the nesting. The parentheses grammar `rule n = "(" n ")" / "x"` parses 99,999 levels and fails at 100,000 with
+`nesting too deep: more than 100000 nested recursive rule calls`, in a parse, a recognition, a parse with trace, a stream and a Document, and the same holds
+for every other grammar at its own nesting of recursive calls (the JSON grammar counts about four recursive calls
+per level of nested arrays). The tree that such a parse builds is as deep as the input is nested, and the library functions that walk
+it (`marshal`, `toString`, `toJSON`, the typed conversion, the Document's reuse of nodes, observation) do not recurse on the host
+stack either.
+
+Two limits remain outside the parser. A deep nesting holds its frames on the heap, so the memory it takes is bounded by the
+depth limit and `limits.memory`; raise the depth limit together with the memory limit for input that you do not
+trust. And your own code that recurses over a deep tree, such as `JSON.stringify(node)`, uses the host stack and
+throws a `RangeError` beyond a few thousand levels; that is not part of the parser, so use `marshal` for such trees.
+
+The setting costs a second printed form of the rules on a cycle of the rule call graph (the parser source grows by
+from under 1 percent for a grammar with little recursion to about 30 percent for one whose rules are nearly all recursive, see [record 192](../optimizations/logs/192-heap-stack-typescript-rule-calls.md)).
+A parser generated with the setting off (`-no-opt ts-deep-calls`) calls rules on the JavaScript stack only. A JavaScript stack is far smaller than a goroutine's: Node.js's default stack (about 1 MB) holds some
 hundreds to a few thousand nested rule calls, depending on the grammar and on how warm the code is. Measured on
 Node.js 24: `rule n = "(" n ")" / "x"` parses about 2,100 to 3,600 levels of parentheses, and the JSON grammar about 360 to 390 levels of
-nested arrays (each level is three recursive rule calls). Beyond that, the parse returns an error instead of crashing:
+nested arrays (each level is three recursive rule calls). Beyond that, such a parser returns an error instead of crashing:
 
 ```text
 nesting too deep: the JavaScript stack overflowed at 1089 nested recursive rule calls
 ```
 
-That is the way in which a TypeScript parser differs from the engine in practice: input the engine accepts can exhaust
+That is the way in which a parser with the setting off differs from the engine in practice: input the engine accepts can exhaust
 a small stack (the [design record](../design/records/013-typescript-generation.md#limitations) lists the others, which only
-input that is not valid UTF-8 can show). To accept deeper input, give the parser a bigger stack. Each nested rule call takes about 1 KB:
+input that is not valid UTF-8 can show). To accept deeper input with the setting off, give the parser a bigger stack. Each nested rule call takes about 1 KB:
 
 - In a **worker thread**, set the stack size. With 128 MB, the parentheses grammar reaches the limit of 100,000:
 
@@ -584,7 +603,6 @@ input that is not valid UTF-8 can show). To accept deeper input, give the parser
   thread's stack (typically 8 MB); beyond that the process crashes. Stay below it (`--stack-size=7000` reaches about
   15,000 rule calls).
 
-The parity tests parse in a worker with a 1 GB stack, so that they also check the engine's error exactly at the limit.
 
 ## What Is Supported
 
@@ -647,7 +665,7 @@ in strict TypeScript builds.
 - **Speed.** On Node.js 24 (Apple M-series), the JSON grammar parses a 262 KB document in about <!-- fig:typescript-json-parse-time -->18 ms<!-- /fig --> in code points,
   once the code is warm. That is fine for editors and tools, but no match for `JSON.parse`: use a
   generated parser for formats that have no native parser.
-- **Stack.** Deep nesting needs a bigger stack than JavaScript gives by default (see
+- **Stack.** Deep nesting reaches the depth limit on the default stack; your own recursion over a deep tree does not (see
   [above](#deep-nesting-and-the-javascript-stack)).
 - **Typed conversion costs.** With `-types`, `parseValue` builds the Node result and then converts it. Both graphs can
   remain live during conversion, and per-call caching adds bookkeeping. Shared fold/LR subgraphs stay shared; ordinary

@@ -16,6 +16,8 @@ const (
 	FrameReuse = "ts-frame-reuse"
 	// PopShrinks pops a shrink of a stack of at most four entries instead of storing its length.
 	PopShrinks = "ts-pop-shrinks"
+	// DeepCalls runs the rule calls of a deep nesting of a TypeScript parser on a stack of generators on the heap.
+	DeepCalls = "ts-deep-calls"
 )
 
 func init() {
@@ -44,5 +46,9 @@ func init() {
 			Tradeoff:  "A loop of pops that V8 inlines against a store to the length that it runs in its runtime, and a comparison more for a shrink of more than four entries",
 			Mechanism: "G340", Record: 191, Backends: pass.On(pass.BackendTypeScript),
 			Witnesses: []string{"recovery", "capture frames"}},
+		pass.Flag{Name: DeepCalls, Kind: pass.KindPrinter, Default: 1, Doc: "a TypeScript parser runs the rule calls of a deep nesting on a stack of generators on the heap, not on the host stack",
+			Tradeoff:  "A second printed form of the rules on a cycle of the rule call graph and a comparison of the nesting in each recursive rule's call, against the host stack's limit on the nesting that a parse can reach",
+			Mechanism: "G350", Record: 192, Backends: pass.On(pass.BackendTypeScript),
+			Witnesses: []string{"recovery"}},
 	)
 }

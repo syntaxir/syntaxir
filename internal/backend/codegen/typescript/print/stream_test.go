@@ -54,7 +54,7 @@ export function drive(name: string, input: string | Uint8Array, unit: Unit, step
     if (at === total) p.end();
   };
   feed();
-  const gen = bodyGens[start.id]!(p, 0);
+  const gen = p.driveGen(bodyGens[start.id]!(p, 0));
   let yields = 0;
   for (let r = gen.next(); ; r = gen.next()) {
     if (r.done === true) return { result: show(r.value, p), units: p.units, yields };
@@ -291,7 +291,7 @@ func TestStreamGenFormsStayInTheStream(t *testing.T) {
 	class := regexp.MustCompile(`^(export )?(abstract )?class (\w+)`)
 	member := regexp.MustCompile(`^  (\*)?\w+\(`)
 	top := regexp.MustCompile(`^\S`)
-	cls, gen := "", false
+	cls, gen, mem := "", false, ""
 	reads, sets := 0, 0
 	for i, line := range strings.Split(string(b), "\n") {
 		switch m := class.FindStringSubmatch(line); {
@@ -299,6 +299,7 @@ func TestStreamGenFormsStayInTheStream(t *testing.T) {
 			cls, gen = m[3], false
 		case member.MatchString(line):
 			gen = strings.HasPrefix(line, "  *")
+			mem = strings.TrimSuffix(strings.TrimLeft(strings.SplitN(strings.TrimSpace(line), "(", 2)[0], "*"), "")
 		case top.MatchString(line) && line != "}":
 			cls, gen = "", false
 		}
@@ -310,10 +311,10 @@ func TestStreamGenFormsStayInTheStream(t *testing.T) {
 		case decl.MatchString(line):
 		case set.MatchString(line):
 			sets++
-		case cls == "StreamParser" && gen:
+		case gen && allowedGenReaders[cls+"."+mem]:
 			reads++
 		default:
-			t.Errorf("line %d names a resumable form outside the stream: %s", i+1, line)
+			t.Errorf("line %d (%s.%s) names a resumable form outside the readers that the stream and the deep calls allow: %s", i+1, cls, mem, line)
 		}
 	}
 	if reads == 0 || sets == 0 {
@@ -410,4 +411,13 @@ func TestStreamPrintedTypes(t *testing.T) {
 			t.Fatalf("tsc: %v\n%s\nthe grammar:\n%s", r.Err, r.Out, srcs[i])
 		}
 	}
+}
+
+// allowedGenReaders are the generator methods that read the resumable forms of an Operators Rule's skip and
+// lines: the resumable forms of the Operators Rule parse that run on the stack of generators of the deep calls
+// (Parser.drive) and of the stream (StreamParser.driveGen). Any other reader is a leak of a resumable form.
+var allowedGenReaders = map[string]bool{
+	"Parser.operatorsRuleNudGen": true,
+	"Parser.longestGen":          true,
+	"Parser.skipTriviaGen":       true,
 }

@@ -85,6 +85,9 @@ type Target struct {
 	// Yields, if not nil, reports whether the function name of the module, called by a generator
 	// (Generator), is a generator too: the call prints as a yield* of it.
 	Yields func(name string) bool
+	// Call, if not nil, prints the call of the function callee of the module, given its arguments and the
+	// call as it prints otherwise; it reports false to leave the call as it is.
+	Call func(callee string, args []string, call string) (string, bool)
 }
 
 // Part is a part of a value that a target holds in several locals (Target.Parts): the suffix of the
@@ -1051,6 +1054,11 @@ func (p *printer) expr(x code.Expr, outer int) string {
 			self = p.t.Self
 		}
 		call := self + "." + p.name(x.Callee) + "(" + strings.Join(args, ", ") + ")"
+		if p.t.Call != nil {
+			if c, ok := p.t.Call(x.Callee, args, call); ok {
+				return c
+			}
+		}
 		if p.t.Generator && p.t.Yields != nil && p.t.Yields(x.Callee) {
 			return "(yield* " + call + ")"
 		}

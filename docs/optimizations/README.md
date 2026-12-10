@@ -71,6 +71,7 @@ A backend cell is `✓` where the mechanism acts on every parser of the backend,
 | [G320](mechanisms/G320-used-bank-register-marks.md) | Used-Bank Register Marks | Register files of the rule calls of the VMs | — | ✓ | ✓ | — | — | — | — | `sxir_reference_vm_bank_marks` (reference) |
 | [G330](mechanisms/G330-closed-capture-frames.md) | Closed Capture Frames of TypeScript Rule Invocations | Capture frames of the rules of a TypeScript parser | — | — | — | — | — | — | Partial | `ts-frame-reuse` |
 | [G340](mechanisms/G340-popped-small-shrinks.md) | Popped Small Shrinks of TypeScript Stacks | Truncations of the stacks of a TypeScript parse by at most four entries | — | — | — | — | — | — | Partial | `ts-pop-shrinks` |
+| [G350](mechanisms/G350-heap-stack-rule-calls.md) | Heap-Stack Rule Calls of Deep TypeScript Nesting | Rule calls of a TypeScript parser past a nesting | — | — | — | — | — | — | Partial | `ts-deep-calls` |
 | [G370](mechanisms/G370-pooled-frames-reset-by-use.md) | Pooled VM Frames Reset by Use | Pooled frames of the Flow bodies of the iterative VM | — | — | ✓ | — | — | — | — | `sxir_reference_vm_frame_reset` (reference) |
 | [M010](mechanisms/M010-first-character-dispatch.md) | First-Character Dispatch | Choices whose alternatives have known first characters | Partial | Partial | Partial | Partial | Partial | Partial | Partial | `dispatch`, `guards`, `trivia-guards`, `guarded-classes` |
 | [M020](mechanisms/M020-character-class-tests.md) | Character-Class Tests | Character classes in the engines | ✓ | ✓ | ✓ | — | — | — | — | `class-forms`, `sxir_reference_class_masks` (reference) |
@@ -140,6 +141,7 @@ The settings are the same-source controls of the optimizations: the flags of `-o
 | `literal-sharing` | G130 | printer | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go | [136](logs/136-measured-effect-of-the-generation-flags.md) |
 | `method-sharing` | G010 | printer | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go, TypeScript | [136](logs/136-measured-effect-of-the-generation-flags.md) |
 | `spanless-values` | A300 | printer | opt-in | typed Go | [177](logs/177-spanless-typed-values.md) |
+| `ts-deep-calls` | G350 | printer | adopted (speed, memory, size) | TypeScript | [192](logs/192-heap-stack-typescript-rule-calls.md) |
 | `ts-frame-reuse` | G330 | printer | adopted (speed, memory, size) | TypeScript | [190](logs/190-closed-capture-frames-of-typescript-rule-invocations.md) |
 | `ts-guarded-lengths` | G300 | printer | adopted (speed, memory, size) | TypeScript | [184](logs/184-guarded-typescript-stack-truncation.md) |
 | `ts-literal-sharing` | G130 | printer | opt-in | TypeScript | [136](logs/136-measured-effect-of-the-generation-flags.md) |

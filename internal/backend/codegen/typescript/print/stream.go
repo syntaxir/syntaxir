@@ -50,15 +50,32 @@ func streamBodyGens(table string) string {
 	return "bodyGens"
 }
 
-// tsGenSignature is the parameter and the result of a resumable function.
-const tsGenSignature = "(p: StreamParser): Generator<number, R, void>"
+// genSignature returns the parameter and the result of a resumable function: the parser of the stream, or the
+// parser of a deep nesting (deepRules).
+func (g *Generator) genSignature() string {
+	if g.deepGen {
+		return "(p: Parser): Generator<number, R, void>"
+	}
+	return "(p: StreamParser): Generator<number, R, void>"
+}
 
 // streamRules prints the resumable functions of the stream after the batch code: the body of each
 // rule of the Node table that reaches a demand, the functions that these call, and the table of the
 // rules' resumable bodies (bodyGens). A Document parse has no stream.
-func (g *Generator) streamRules() {
-	g.stream = true
-	defer func() { g.stream = false }()
+func (g *Generator) streamRules() { g.genRules(false) }
+
+// deepRules prints the resumable functions of a deep nesting after the batch code of the table: the body of each
+// rule that reaches a recursive rule (flowplan.DeepFeature), the functions that these call, and the
+// resumable body of each such rule (Rule.gen), which the parser runs on the stack of generators of
+// Parser.drive from the nesting Parser.deepAt. They are the functions of the batch table, which runs the parse
+// and gives them no demand of input.
+func (g *Generator) deepRules() { g.genRules(true) }
+
+// genRules prints the resumable functions of the table: those of the stream, or with deep those of a deep nesting.
+func (g *Generator) genRules(deep bool) {
+	g.stream, g.deepGen = true, deep
+	g.plainGenUsed, g.genBodies = map[*common.Rule]bool{}, map[*common.Rule]string{}
+	defer func() { g.stream, g.deepGen = false, false }()
 	if !g.startTSTable() {
 		return
 	}
@@ -70,6 +87,9 @@ func (g *Generator) streamRules() {
 	// is the rule's resumable body, and the rule has no other.
 	streams := 0
 	for i, r := range all {
+		if deep {
+			break
+		}
 		l, ok := execdata.Func(g.table, plandata.Key{Use: plandata.StreamBody, Rule: r.ID})
 		if !ok {
 			continue
@@ -80,13 +100,13 @@ func (g *Generator) streamRules() {
 		if !gen {
 			// A stream body that demands no input still runs as the driver runs every body.
 			wrapped := name + "Gen"
-			fmt.Fprintf(&g.Methods, "// %s (stream body), which never suspends\nfunction* %s%s {\n  return %s(p);\n}\n\n", r.Name, wrapped, tsGenSignature, name)
+			fmt.Fprintf(&g.Methods, "// %s (stream body), which never suspends\nfunction* %s%s {\n  return %s(p);\n}\n\n", r.Name, wrapped, g.genSignature(), name)
 			name = wrapped
 		}
 		gens[i] = name
 		g.genBodies[r] = name
 	}
-	if streams != 1 {
+	if !deep && streams != 1 {
 		g.printErr(fmt.Errorf("internal error: the stream has %d stream bodies, not that of its start rule", streams))
 		return
 	}
@@ -95,13 +115,13 @@ func (g *Generator) streamRules() {
 			continue
 		}
 		gens[i] = "null"
-		if g.pruned(r) {
+		if g.pruned(r) || g.valueOnly(r) {
 			continue
 		}
 		g.Cur = r
 		if e, ok := r.Def.Expr.(*ast.OperatorsRule); ok {
 			if g.operatorsRuleGens(r, e) && g.slotReached(r) {
-				gens[i] = fmt.Sprintf("(p: StreamParser, min: number) => p.operatorsRuleParseGen(%s, min)", g.ruleVar(r))
+				gens[i] = fmt.Sprintf("(p: %s, min: number) => p.operatorsRuleParseGen(%s, min)", g.genParser(), g.ruleVar(r))
 			}
 			continue
 		}
@@ -119,7 +139,30 @@ func (g *Generator) streamRules() {
 			gens[i] = name
 		}
 	}
-	fmt.Fprintf(&g.Init, "const %s: (BodyGen | null)[] = [%s];\n", streamBodyGens(g.Table), strings.Join(gens, ", "))
+	if deep {
+		// The plain functions of the recursive rules switch to the resumable bodies of this table, whether or not
+		// something enters the rule through its constant.
+		table := make([]string, len(all))
+		for i, r := range all {
+			table[i] = "null"
+			if name := g.genBodies[r]; name != "" {
+				table[i] = name
+			}
+		}
+		// The table is declared only where a plain call reads it (plainCall), as the checker rejects an unread constant.
+		defer func() {
+			if g.deepGensRead {
+				fmt.Fprintf(&g.Init, "const %s: (BodyGen<Parser> | null)[] = [%s];\n", g.deepGensName(), strings.Join(table, ", "))
+			}
+		}()
+		for i, r := range all {
+			if gens[i] != "null" {
+				fmt.Fprintf(&g.Init, "%s.gen = %s;\n", g.ruleVar(r), gens[i])
+			}
+		}
+	} else {
+		fmt.Fprintf(&g.Init, "const %s: (BodyGen | null)[] = [%s];\n", streamBodyGens(g.Table), strings.Join(gens, ", "))
+	}
 	// The plain functions that the resumable code calls: the generators of the resumable rules, and
 	// those of the other rules that the batch code does not call.
 	for _, r := range all {
@@ -228,17 +271,20 @@ func (g *Generator) plainGenCall(r *common.Rule) {
 		g.printErr(err)
 		return
 	}
-	text, err := Statements(g.tables.Library.Module, f, tsTemplateTarget(g.ruleVar(r), "(yield* "+g.genBodies[r]+"(p))", r.Rec, r.Novalue), 1)
+	text, err := Statements(g.tables.Library.Module, f, tsTemplateTarget(g.ruleVar(r), g.genBodies[r], r.Rec, r.Novalue, tplGen, ""), 1)
 	if err != nil {
 		g.printErr(err)
 		return
 	}
 	name := g.tracePlainGenCall(r, g.plainGenName(r))
-	fmt.Fprintf(&g.Methods, "// %s, called as by invokePlain\nfunction* %s%s {\n%s}\n\n", r.Name, name, tsGenSignature, text)
+	fmt.Fprintf(&g.Methods, "// %s, called as by invokePlain\nfunction* %s%s {\n%s}\n\n", r.Name, name, g.genSignature(), text)
 }
 
 // plainGenName returns the name of the resumable function of the plain rule r (plainGenCall).
 func (g *Generator) plainGenName(r *common.Rule) string {
+	if g.deepGen {
+		return fmt.Sprintf("%s%dDeepGen", g.plainPrefix(), r.ID)
+	}
 	return fmt.Sprintf("%s%dGen", g.plainPrefix(), r.ID)
 }
 
@@ -269,4 +315,12 @@ func (p *tsPrimPrinter) streamParser() string {
 		return "p"
 	}
 	return "(p as StreamParser)"
+}
+
+// genParser returns the type of the parser of a resumable function: the StreamParser, or the Parser in a deep nesting.
+func (g *Generator) genParser() string {
+	if g.deepGen {
+		return "Parser"
+	}
+	return "StreamParser"
 }

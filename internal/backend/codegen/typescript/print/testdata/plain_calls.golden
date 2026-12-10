@@ -15,7 +15,7 @@ function r2(p: Parser): R {
     if (++p.depth > p.maxDepth) {
       p.tooDeep();
     }
-    let v = e6(p);
+    let v = (p.depth > p.deepAt && rDeepGens[2] !== null ? p.drive(rDeepGens[2]!(p, 0)) : e6(p));
     p.depth--;
     p.cut = prevCut;
     truncate(p.trail, trail);
@@ -53,6 +53,37 @@ function r3(p: Parser): R {
     return v;
   }
 }
+
+// item, called as by invokePlain
+function* r2DeepGen(p: Parser): Generator<number, R, void> {
+  p.units++;
+  if (p.units > p.unitsCheck) {
+    p.pollUnits();
+  }
+  const start = p.pos;
+  const rec = p.recovered.length;
+  {
+    const trail = p.trail.length;
+    const prevEnv = p.env;
+    const prevCut = p.cut;
+    p.cut = false;
+    if (++p.depth > p.maxDepth) {
+      p.tooDeep();
+    }
+    let v = (yield* p.enter(e15, 0));
+    p.depth--;
+    p.cut = prevCut;
+    truncate(p.trail, trail);
+    if (v !== undefined) {
+      v = p.finish(R2, emptyFrame, v, start);
+    } else {
+      p.pos = start;
+      truncate(p.recovered, rec);
+    }
+    p.env = prevEnv;
+    return v;
+  }
+}
 === no limits
 // item, called as by invokePlain
 function r2(p: Parser): R {
@@ -66,7 +97,7 @@ function r2(p: Parser): R {
     if (++p.depth > p.maxDepth) {
       p.tooDeep();
     }
-    let v = e6(p);
+    let v = (p.depth > p.deepAt && rDeepGens[2] !== null ? p.drive(rDeepGens[2]!(p, 0)) : e6(p));
     p.depth--;
     p.cut = prevCut;
     truncate(p.trail, trail);
@@ -95,6 +126,33 @@ function r3(p: Parser): R {
     truncate(p.trail, trail);
     if (v !== undefined) {
       v = p.finish(R3, emptyFrame, v, start);
+    } else {
+      p.pos = start;
+      truncate(p.recovered, rec);
+    }
+    p.env = prevEnv;
+    return v;
+  }
+}
+
+// item, called as by invokePlain
+function* r2DeepGen(p: Parser): Generator<number, R, void> {
+  const start = p.pos;
+  const rec = p.recovered.length;
+  {
+    const trail = p.trail.length;
+    const prevEnv = p.env;
+    const prevCut = p.cut;
+    p.cut = false;
+    if (++p.depth > p.maxDepth) {
+      p.tooDeep();
+    }
+    let v = (yield* p.enter(e15, 0));
+    p.depth--;
+    p.cut = prevCut;
+    truncate(p.trail, trail);
+    if (v !== undefined) {
+      v = p.finish(R2, emptyFrame, v, start);
     } else {
       p.pos = start;
       truncate(p.recovered, rec);
@@ -120,7 +178,7 @@ function r2ObservedBody(p: Parser): R {
     if (++p.depth > p.maxDepth) {
       p.tooDeep();
     }
-    let v = e6(p);
+    let v = (p.depth > p.deepAt && rDeepGens[2] !== null ? p.drive(rDeepGens[2]!(p, 0)) : e6(p));
     p.depth--;
     p.cut = prevCut;
     truncate(p.trail, trail);
@@ -158,6 +216,37 @@ function r3ObservedBody(p: Parser): R {
     return v;
   }
 }
+
+// item, called as by invokePlain
+function* r2DeepGenObservedBody(p: Parser): Generator<number, R, void> {
+  p.units++;
+  if (p.units > p.unitsCheck) {
+    p.pollUnits();
+  }
+  const start = p.pos;
+  const rec = p.recovered.length;
+  {
+    const trail = p.trail.length;
+    const prevEnv = p.env;
+    const prevCut = p.cut;
+    p.cut = false;
+    if (++p.depth > p.maxDepth) {
+      p.tooDeep();
+    }
+    let v = (yield* p.enter(e13, 0));
+    p.depth--;
+    p.cut = prevCut;
+    truncate(p.trail, trail);
+    if (v !== undefined) {
+      v = p.finish(R2, emptyFrame, v, start);
+    } else {
+      p.pos = start;
+      truncate(p.recovered, rec);
+    }
+    p.env = prevEnv;
+    return v;
+  }
+}
 === recognize
 // item, called as by invokePlain
 function r2(p: Parser): R {
@@ -175,7 +264,7 @@ function r2(p: Parser): R {
     if (++p.depth > p.maxDepth) {
       p.tooDeep();
     }
-    let v = e6(p);
+    let v = (p.depth > p.deepAt && rDeepGens[2] !== null ? p.drive(rDeepGens[2]!(p, 0)) : e6(p));
     p.depth--;
     p.cut = prevCut;
     truncate(p.trail, trail);
@@ -215,6 +304,37 @@ function r3(p: Parser): R {
 }
 
 // item, called as by invokePlain
+function* r2DeepGen(p: Parser): Generator<number, R, void> {
+  p.units++;
+  if (p.units > p.unitsCheck) {
+    p.pollUnits();
+  }
+  const start = p.pos;
+  const rec = p.recovered.length;
+  {
+    const trail = p.trail.length;
+    const prevEnv = p.env;
+    const prevCut = p.cut;
+    p.cut = false;
+    if (++p.depth > p.maxDepth) {
+      p.tooDeep();
+    }
+    let v = (yield* p.enter(e15, 0));
+    p.depth--;
+    p.cut = prevCut;
+    truncate(p.trail, trail);
+    if (v !== undefined) {
+      v = p.finish(R2, emptyFrame, v, start);
+    } else {
+      p.pos = start;
+      truncate(p.recovered, rec);
+    }
+    p.env = prevEnv;
+    return v;
+  }
+}
+
+// item, called as by invokePlain
 function q2(p: Parser): R {
   p.units++;
   if (p.units > p.unitsCheck) {
@@ -230,7 +350,7 @@ function q2(p: Parser): R {
     if (++p.depth > p.maxDepth) {
       p.tooDeep();
     }
-    let v = e15(p);
+    let v = (p.depth > p.deepAt && qDeepGens[2] !== null ? p.drive(qDeepGens[2]!(p, 0)) : e21(p));
     p.depth--;
     p.cut = prevCut;
     truncate(p.trail, trail);
@@ -255,7 +375,38 @@ function q3(p: Parser): R {
     const prevEnv = p.env;
     const prevCut = p.cut;
     p.cut = false;
-    let v = e17(p);
+    let v = e23(p);
+    p.cut = prevCut;
+    truncate(p.trail, trail);
+    if (v !== undefined) {
+      v = null;
+    } else {
+      p.pos = start;
+      truncate(p.recovered, rec);
+    }
+    p.env = prevEnv;
+    return v;
+  }
+}
+
+// item, called as by invokePlain
+function* q2DeepGen(p: Parser): Generator<number, R, void> {
+  p.units++;
+  if (p.units > p.unitsCheck) {
+    p.pollUnits();
+  }
+  const start = p.pos;
+  const rec = p.recovered.length;
+  {
+    const trail = p.trail.length;
+    const prevEnv = p.env;
+    const prevCut = p.cut;
+    p.cut = false;
+    if (++p.depth > p.maxDepth) {
+      p.tooDeep();
+    }
+    let v = (yield* p.enter(e28, 0));
+    p.depth--;
     p.cut = prevCut;
     truncate(p.trail, trail);
     if (v !== undefined) {

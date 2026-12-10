@@ -94,12 +94,24 @@ func (g *Generator) template(fn string) (*code.Func, error) {
 // tsThis matches the receiver of the library's methods in the text of an operation.
 var tsThis = regexp.MustCompile(`\bthis\b`)
 
+// tplMode is what the body of a rule in a template is: the body's call (tplPlain), the call that a deep nesting runs on the
+// stack of generators of Parser.drive from the nesting Parser.deepAt, where gens (the entry of the rule in the table of
+// the resumable bodies) is not null (tplDeep), or, in a resumable function, the request of the call of the resumable body body to the driver
+// (tplGen).
+type tplMode int
+
+const (
+	tplPlain tplMode = iota
+	tplDeep
+	tplGen
+)
+
 // tsTemplateTarget returns the target that prints a template for one rule: the function of the
 // parser's code with the parser p as the receiver of the operations, the rule's constant rule for the
 // parameter r, the call of the rule's body body for rule.body, and what the rule is as constants: rec
 // for rule.cyclic (a rule on a cycle of calls) and novalue for rule.novalue, so that the printer keeps
 // only the branches of the rule.
-func tsTemplateTarget(rule, body string, rec, novalue bool) *Target {
+func tsTemplateTarget(rule, body string, rec, novalue bool, mode tplMode, gens string) *Target {
 	t := *tsTarget
 	self := func(s string) string { return tsThis.ReplaceAllString(s, "p") }
 	t.Self = "p"
@@ -112,6 +124,13 @@ func tsTemplateTarget(rule, body string, rec, novalue bool) *Target {
 		case "rule.novalue":
 			return strconv.FormatBool(novalue)
 		case "rule.body":
+			switch {
+			case mode == tplGen:
+				// The body of a resumable function, which runs on the stack of generators of the driver.
+				return fmt.Sprintf("(yield* p.enter(%s, 0))", body)
+			case mode == tplDeep && rec:
+				return fmt.Sprintf("(p.depth > p.deepAt && %s !== null ? p.drive(%[1]s!(p, 0)) : %s)", gens, body)
+			}
 			return body
 		}
 		return self(tsTarget.Op(c, a))

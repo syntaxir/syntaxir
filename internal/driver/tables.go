@@ -72,6 +72,13 @@ var suspendConfig = pipe.RegisterDerive(plandata.PlannedIR, &pipe.Derive[plandat
 	Of: func(p plandata.Planned) bool { return p.IR.Opts.Suspend },
 })
 
+// deepConfig derives whether the table marks the functions that call a recursive rule as resumable
+// (flowplan.DeepFeature), which the options of its lowering say.
+var deepConfig = pipe.RegisterDerive(plandata.PlannedIR, &pipe.Derive[plandata.Planned, bool]{
+	Name: "table-deep", Key: flowplan.DeepFeature,
+	Of: func(p plandata.Planned) bool { return p.IR.Opts.Deep },
+})
+
 // lowering returns the pipeline of a planned table from its lowering to the Exec stage, for a backend
 // that prints the forms flowTarget of the Flow passes and runs the Exec passes target on each lowered
 // function.
@@ -93,7 +100,7 @@ func lowering(flowTarget flowpass.Target, target targetPipeline) pipe.Pipeline[p
 		pipe.PerFunc(code.ExecFuncs, pipe.Slot(ExecSlot, pipe.Seq(code.ExecStage, codepass.Passes...))),
 		pipe.PerFunc(execdata.LoweredFuncs, pipe.Slot(TargetSlot, target)))))
 	lower := pipe.Then(pipe.Of(flowlower.Lowering), pipe.Of(flowplan.Resumable))
-	return pipe.WithDerived(tableConfig, pipe.WithDerived(suspendConfig, pipe.Then3(lower, flowStage(flowTarget), exec)))
+	return pipe.WithDerived(tableConfig, pipe.WithDerived(suspendConfig, pipe.WithDerived(deepConfig, pipe.Then3(lower, flowStage(flowTarget), exec))))
 }
 
 // flowStage returns the Flow stage of the pipeline of a planned table after its lowering, for a backend

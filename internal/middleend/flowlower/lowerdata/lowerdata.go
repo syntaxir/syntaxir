@@ -100,6 +100,11 @@ type Options struct {
 	// lowering emits nothing else for it: the charges and the results of the parse are those of the lowering without it.
 	// Without it the batch and Go stream lowerings are unchanged.
 	Suspend bool
+	// Deep asks flowplan.Resumable to mark as resumable the functions that call a rule that recurses (Policy.Rec),
+	// and those that call such functions, so that a backend can run a call of a deep nesting on a stack of its own
+	// (the TypeScript parser). The lowering emits nothing for it: the charges and the results are those of the
+	// lowering without it.
+	Deep bool
 	// Observe reports the alternatives that the guards of choices skip (ObserveSkip).
 	Observe bool
 	// Node builds the values of the Node runtime (NewTerminalNode, NewBranchNode) in place of the typed

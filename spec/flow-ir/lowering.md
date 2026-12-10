@@ -26,6 +26,7 @@ function of the table counts, records and builds:
 | Recovers | Save and restore the number of recovered errors at each backtracking point: the module has a `Recover` or a `Missing` node |
 | Inserts | Lower each `Missing` node with its insertion, and save the length of the path of insertions where the code after a backtracking point may insert. Without it a `Missing` node lowers as its literal |
 | Suspend | Demand the input before each read of it (`flow.inputDemand`), for a stream whose input arrives in chunks. It changes nothing else: the results and the compute units are those of the lowering without it |
+| Deep | Mark as resumable the functions that call a rule of their own cycle of the rule call graph, and the functions that reach such a call, so that a backend can run the calls of a deep nesting on a stack that it keeps on the heap ([TypeScript Errors and the Stack](../runtime/generated-parsers.md#typescript-errors-and-the-stack)). It changes nothing else: the results and the compute units are those of the lowering without it |
 | Observe | Report the alternatives that guards skip (`flow.observeSkip`), and run no node as a function of its own |
 | Node | Build the values of the Node runtime; without it, those of the typed runtime |
 | Document | Read input only in ways that record how far a parse examined it ([Documents](invariants.md#documents)) |

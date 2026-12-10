@@ -372,10 +372,11 @@ for (const [s, e, r] of [[0, 1, "s"], [4, 5, "x"]]) {
 	}
 	const old = "this.documentTouch(e!.examined);\n      if (e!.from < e!.pos) {"
 	got := run(func(src string) string {
-		if strings.Count(src, old) != 1 {
-			t.Fatalf("the library has %d copies of %q, want 1", strings.Count(src, old), old)
+		// The plain form of callDocument and its resumable form (Parser.drive) each hold the call.
+		if strings.Count(src, old) != 2 {
+			t.Fatalf("the library has %d copies of %q, want 2", strings.Count(src, old), old)
 		}
-		return strings.Replace(src, old, "if (e!.from < e!.pos) {", 1)
+		return strings.ReplaceAll(src, old, "if (e!.from < e!.pos) {")
 	})
 	if got == want {
 		t.Error("the library that does not record what a reused result examined passes")
@@ -420,8 +421,9 @@ for (const edit of [null, [3, 5, "xy"]]) {
 	}
 	const old = "this.evaluated++;\n    this.observation?.evaluated();"
 	got := run(func(src string) string {
-		if strings.Count(src, old) != 2 {
-			t.Fatalf("the library has %d copies of %q, want 2", strings.Count(src, old), old)
+		// The plain and the resumable forms of invoke and invokePlainBody each count the evaluation.
+		if strings.Count(src, old) != 4 {
+			t.Fatalf("the library has %d copies of %q, want 4", strings.Count(src, old), old)
 		}
 		return strings.ReplaceAll(src, old, "this.evaluated++;")
 	})

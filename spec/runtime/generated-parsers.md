@@ -564,10 +564,13 @@ export function marshal(n: Node | null): string;
   that integers beyond the safe range are rounded and, in `Bytes` mode, an invalid
   input byte is written as the surrogate that represents it.
 - `marshal` and `toString` write trees of any depth. `JSON.stringify` recurses and
-  can exhaust the stack for deep trees.
+  can exhaust the stack for deep trees; that is the caller's own recursion, outside the parser.
 - `limits.depth` MUST be a positive safe integer or zero; `Unlimited`, negative values,
   fractions, NaN, infinity and unsafe integers return a configuration error in the result
-  before matching, because rule calls nest on the JavaScript stack. Omitted or zero selects
+  before matching: the heap stack of a deep nesting is bounded only by the depth limit and by
+  `limits.memory`, and a parse without a finite memory limit would let an input of nested
+  calls grow the heap without bound, so the depth limit is always finite; raise it and set
+  `limits.memory` for untrusted input. Omitted or zero selects
   the generated default. A parse that nests more recursive rule calls returns `node` as
   `null` and `error` as a `ParseInterruptionError` whose `kind` is `"depth-limit"`, with
   `limit` and `used` the depth limit and `requested` 1, in both forms.
@@ -655,10 +658,15 @@ engine, and not UTF-16 code units. The parser decodes the input first.
 | `#recover` skipped input | `SyntaxErrors`, and `node` is set |
 | A runtime error in an action | `Error` with the message of the engine |
 | More nested recursive rule calls than the limit (default 100,000) | `Error`: `nesting too deep: more than 100000 nested recursive rule calls` |
-| The JavaScript stack is exhausted before the limit | `Error`: `nesting too deep: the JavaScript stack overflowed at N nested recursive rule calls` |
+| The JavaScript stack is exhausted before the limit, with `ts-deep-calls` off | `Error`: `nesting too deep: the JavaScript stack overflowed at N nested recursive rule calls` |
 
-The host stack of a JavaScript runtime is far smaller than the stack of a Go
-program, so a TypeScript parser can reject nesting that the engine accepts.
+A TypeScript parser reaches the same limit as the engine: from a fixed nesting of recursive rule calls (128) on, it
+runs the body of a rule of a cycle of the rule call graph on a stack of generators that it keeps on the heap, so
+the host stack holds a bounded number of frames whatever the nesting: the calls below the nesting of 128 and the
+longest chain of calls between the components of the call graph, which depends on the grammar and not on the input, and a parse that nests more than the limit ends with the error of the limit. The
+printer setting `ts-deep-calls` (on by default) controls this; with it off the parser calls rules on the host
+stack only, which is far smaller than the stack of a Go program, and can reject nesting that the engine accepts with the
+error of the JavaScript stack. The parse results, errors and logical units are the same with either form.
 
 ## Validation and Errors
 
@@ -691,7 +699,7 @@ program, so a TypeScript parser can reject nesting that the engine accepts.
 | Streaming | `ParseStream`, `Iterate` with `-stream` | The push stream `createStream` with `-stream` |
 | Incremental documents | A subset with `-document` | The same subset, `createDocument` with `-document` |
 | Cancellation and compute limits | `WithContext` and a finite `Compute` unless generated with `-no-limits`; `WithLimits` | `signal` and `limits.compute` unless generated with `-no-limits`; `limits.input`; `ParseInterruptionError` |
-| Nested recursive rule-call limit | `Limits.Depth`, `-max-depth` | `limits.depth`, `-max-depth`; the host stack also bounds nesting |
+| Nested recursive rule-call limit | `Limits.Depth`, `-max-depth` | `limits.depth`, `-max-depth`; the host stack also bounds nesting only with `ts-deep-calls` off |
 | Choice of backend, saved grammar | Not applicable | Not applicable |
 | Tracing and profiling | With `-observability` | With `-observability` |
 
