@@ -354,6 +354,31 @@ func b2i(b bool) int {
 	return 0
 }
 
+// DropUsedBanks removes the last bank of the uses of every decoded rule body of vm, as a decoding
+// that missed a bank would, and returns the function that undoes it. With maskOnly it removes the
+// bank from the mask alone, which only the check of the reference build of mechanism G320 reads. It
+// is exported for the tests of the engine, which check what a parse does with such a body.
+func (vm *Program) DropUsedBanks(maskOnly bool) (restore func()) {
+	var undo []func()
+	for _, xf := range vm.flows {
+		if xf == nil || len(xf.uses) == 0 {
+			continue
+		}
+		uses, mask := xf.uses, xf.mask
+		n := len(uses) - 1
+		xf.mask &^= 1 << uses[n].bank
+		if !maskOnly {
+			xf.uses = uses[:n:n]
+		}
+		undo = append(undo, func() { xf.uses, xf.mask = uses, mask })
+	}
+	return func() {
+		for _, u := range undo {
+			u()
+		}
+	}
+}
+
 // DamageLiterals makes every decoded literal instruction of vm name a literal past the string table,
 // as a corrupted module that escaped the checks of a loaded file would, so that a parse faults when
 // it runs one, and returns the function that undoes it. It is exported for the tests of the engine
