@@ -306,9 +306,10 @@ matches its estimate.
 
 1. **Accessors.** Every reader and writer outside `valueimpl`, including the library, goes through accessors and
    constructors, and the fields of `valueimpl.Data` that hold the kind, text, fields, flags and box become unexported.
-   No layout change. It changes the protocol: the accessors are methods, which the representation golden records,
-   and a field and a method of a type cannot share a name, so generated code that names a field no longer builds.
-   Checked by its invariants as a mechanical change, plus the test that pins nil and empty element slices as equal.
+   The three flag bools become one byte in their padding, which the constructors store as they take it, so that the
+   library's node constructors stay within the inlining budget; the size is unchanged. It changes the protocol: the
+   accessors are methods, which the representation golden records, and a field and a method of a type cannot share a
+   name, so generated code that names a field no longer builds. Checked by its invariants as a mechanical change, plus the test that pins nil and empty element slices as equal.
 2. **Kind index and shape byte.** The kind table becomes an indexed array, nodes keep an index and their shape, and
    generated parsers build nodes through constructors. It saves 4 bytes per node only together with stage 3, so it is
    not a landing of its own: stages 2 and 3 land together.
