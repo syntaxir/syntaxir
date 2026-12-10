@@ -11,8 +11,8 @@ import (
 // parsers re-export none of them.
 
 // NewNode returns a node of kind k with the range [start, end). text is the string of a
-// KindString node or the text of a KindError node, elems the elements of a tuple or list, typ the
-// type name of a KindStruct node, fields its fields (or captures), and value the value of a
+// KindString node or the text of a KindError node, elems the elements of a tuple, list or struct,
+// typ the type name of a KindStruct node, fields its fields (or captures), and value the value of a
 // KindValue node. A node holds the payload of its kind only.
 //
 // NewNode is for generated parsers and tests; not a stable API.
@@ -21,7 +21,7 @@ func NewNode(k sxirvalue.NodeKind, start, end int, text string, elems []*valueim
 	switch k {
 	case sxirvalue.KindString, sxirvalue.KindError:
 		d.SetText(text)
-	case sxirvalue.KindTuple, sxirvalue.KindList, sxirvalue.KindTupleValue, sxirvalue.KindListValue:
+	case sxirvalue.KindTuple, sxirvalue.KindList, sxirvalue.KindTupleValue, sxirvalue.KindListValue, sxirvalue.KindStruct:
 		if elems != nil {
 			d.SetElems(elems)
 		}
