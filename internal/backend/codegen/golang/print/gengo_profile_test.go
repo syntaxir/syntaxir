@@ -107,12 +107,16 @@ const generatedProfileConsumer = `package PACKAGE
 import sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 import sxirinstrument "syntaxir.dev/sxir/pkg/runtime/instrument"
 import("context";"encoding/json";"fmt";"reflect";"sync";"testing";"time")
+// sameValue reports whether two results are the same value: by their JSON where both encode
+// themselves, since a node's payload is a pointer that reflect.DeepEqual compares by address, and
+// by reflect.DeepEqual otherwise.
+func sameValue(a,b any)bool{type marshaler interface{MarshalJSON()([]byte,error)};ma,oka:=a.(marshaler);mb,okb:=b.(marshaler);if oka&&okb{ja,ea:=ma.MarshalJSON();jb,eb:=mb.MarshalJSON();return ea==nil&&eb==nil&&string(ja)==string(jb)};return reflect.DeepEqual(a,b)}
 func TestProfile(t *testing.T){
  operations:=[]func(...ParseOption)(any,error){func(opts ...ParseOption)(any,error){return Parse(INPUT,opts...)},func(opts ...ParseOption)(any,error){return ParseRule("main",INPUT,opts...)},func(opts ...ParseOption)(any,error){return nil,Recognize(INPUT,opts...)}}
  TYPED
  for _,unit:=range []PositionUnit{CodePoints,Bytes}{for op,parse:=range operations{
   var pr sxirinstrument.Profile;var events []sxirinstrument.TraceEvent
-  got,err:=parse(WithUnit(unit),sxirruntime.WithProfile(&pr),sxirruntime.WithTrace(func(e sxirinstrument.TraceEvent){events=append(events,e)}));expected,base:=parse(WithUnit(unit));if !reflect.DeepEqual(got,expected){t.Fatal("profile changed value")}
+  got,err:=parse(WithUnit(unit),sxirruntime.WithProfile(&pr),sxirruntime.WithTrace(func(e sxirinstrument.TraceEvent){events=append(events,e)}));expected,base:=parse(WithUnit(unit));if !sameValue(got,expected){t.Fatal("profile changed value")}
   if fmt.Sprint(err)!=fmt.Sprint(base){t.Fatal("error changed",err,base)}
   s:=pr.Snapshot();checkProfile(t,s,events)
   if op<2{CHECKS}

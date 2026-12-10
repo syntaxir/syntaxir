@@ -35,7 +35,7 @@ var flowConformMutants = []flowConformMutant{
 		from: "valueimpl.MatchKind, start, end, text,", to: "valueimpl.MatchKind, start + 1, end, text,",
 		cases: []string{"plain"}},
 	{name: "a branch that drops its children", op: flow.OpNewBranchNode, file: "lib.go",
-		from: "d.InitElems(children)", to: "d.InitElems(nil)",
+		from: "valueimpl.NewElems(kind, start, end, children, valueimpl.FlagFresh)", to: "valueimpl.NewElems(kind, start, end, nil, valueimpl.FlagFresh)",
 		cases: []string{"plain"}},
 	{name: "a node that drops its last child", op: flow.OpNewNode, file: "typed.go",
 		from: "*n = TSeq{Span: sxirinput.Span{Start: start, End: end}, Typ: typ, Kids: kids, fresh: true}", to: "*n = TSeq{Span: sxirinput.Span{Start: start, End: end}, Typ: typ, Kids: kids[:max(len(kids)-1, 0)], fresh: true}",
