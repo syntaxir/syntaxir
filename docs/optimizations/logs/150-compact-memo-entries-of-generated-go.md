@@ -30,7 +30,7 @@ counted as before. Units and results are unchanged.
 |:--|:--|:--|
 | Generated Go parses, recognitions, typed parses and streams | Applied | Every memo entry |
 | Generated Go Node and typed Documents | Applied | Every memo entry the Document keeps |
-| Engine | Not applied | Its entries have their own layout; 32-bit positions there retain nothing less (below) |
+| Engine | Applied | Its entries have the library's layout and chunks (see the amendment below) |
 | Generated TypeScript | Not applicable | Objects of the JavaScript engine |
 
 ## Reproduction
@@ -105,8 +105,9 @@ Measured with `bench/document-retained` as above, against the compact entries: a
 alone retain the same, up to the constant offset explained above. This step was not timed; it changes the width of
 four fields and the conversions where the library reads and writes them.
 
-The same change to the engine's memo entries was measured and not adopted: a Settings Document over 100,000 lines
-retains the same bytes with either width, so the engine's entries gain nothing from it.
+Superseded for the engine: the first measurement of the engine's entries, a Settings Document over 100,000 lines with
+the same bytes at either width, did not allocate the entries in chunks sized to the allocator. The amendment below
+supersedes it.
 
 ## Decision and Limits
 
@@ -134,9 +135,11 @@ offset of 24 to 48 KB explained above is the same effect of the heap before the 
 The engine's state VM now keeps its memo entries in the same form as the library: a 104-byte entry with the errors,
 the expectations and the key behind one side record (`memoSide`), 32-bit positions, and the presence set as a 32-bit
 word. The section above, which said the 32-bit positions retain nothing less in the engine, is superseded: with the
-entries of the engine allocated in chunks sized to the allocator (geometric, a whole size class or whole pages each,
-the first chunk at most 36,864 bytes), the smaller entries save the bytes that the allocator would round up. The
-engine's memory is charged by the bytes its chunks take, so the saving is counted exactly.
+entries of the engine allocated in chunks sized to the allocator (geometric, each a size class of the allocator or a whole
+number of pages, from 112 bytes to 106,496 bytes), the smaller entries save the bytes that the allocator would round up.
+The engine's memory is charged by the bytes its chunks take, so the saving is counted exactly. An entry allocated on its
+own (`new(MemoEntry)` in the kept result of a call that is not a growth leader) is not charged through `memoBytes`: only the slab chunks
+satisfy charged equals allocated, and the individually allocated entries are outside the accounting.
 
 Measured on the kill cases of the Document memory benchmark (state VM, one edit, 1 MB and 4 MB inputs), retained
 bytes per input byte before and after:

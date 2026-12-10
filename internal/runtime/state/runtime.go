@@ -290,7 +290,7 @@ type MemoEntry struct {
 	End     int32
 	// Examined and From are the start and end of the examined input (detecting a line start may
 	// examine the preceding character).
-	Examined int32
+	Examined uint32
 	From     int32
 	// Far is the farthest failure position of the call; the expectations there are in the memoSide.
 	Far int32
@@ -678,7 +678,7 @@ func (p *Parser) GrowBegin(key MemoKey, r *Rule) GrowState {
 	g.gp = gp
 	g.inCtx = gp < g.gi
 	g.Best = p.entry(g.inCtx)
-	*g.Best = MemoEntry{Ok: false, End: int32(g.start), Examined: int32(g.start), From: int32(g.start), Growing: true, Gen: p.Gen, Vgen: p.Gen}
+	*g.Best = MemoEntry{Ok: false, End: int32(g.start), Examined: uint32(g.start), From: int32(g.start), Growing: true, Gen: p.Gen, Vgen: p.Gen}
 	if p.Missing != nil {
 		p.RecordMissingSeed(g.Best, g.missing)
 	}
@@ -710,7 +710,7 @@ func (p *Parser) growAdopt(g *GrowState, v *value.Node, errs RecEntry) {
 		// Only this growth holds its replaced seed.
 		p.Memo.Retire(old)
 	}
-	*g.Best = MemoEntry{Node: v, Ok: true, End: int32(p.Pos), Examined: int32(p.Hw), From: int32(p.lw), Growing: true, Gen: p.Gen, Vgen: p.Gen}
+	*g.Best = MemoEntry{Node: v, Ok: true, End: int32(p.Pos), Examined: uint32(p.Hw), From: int32(p.lw), Growing: true, Gen: p.Gen, Vgen: p.Gen}
 	g.Best.SetRecs(errs)
 	if p.Missing != nil {
 		p.RecordMissingSeed(g.Best, g.missing)
@@ -726,7 +726,7 @@ func (p *Parser) growAdopt(g *GrowState, v *value.Node, errs RecEntry) {
 func (p *Parser) growKeepStep(g *GrowState, v *value.Node, ok bool, errs RecEntry) *MemoEntry {
 	ds, st := p.growStepEnd(g)
 	res := new(MemoEntry)
-	*res = MemoEntry{Node: v, Ok: ok, End: int32(p.Pos), Examined: int32(st.examined), From: int32(st.from), Growing: true, silent: st.silent, Gen: p.Gen, Vgen: p.Gen}
+	*res = MemoEntry{Node: v, Ok: ok, End: int32(p.Pos), Examined: uint32(st.examined), From: int32(st.from), Growing: true, silent: st.silent, Gen: p.Gen, Vgen: p.Gen}
 	if ok {
 		res.SetRecs(errs)
 	} else {
@@ -776,7 +776,7 @@ func (p *Parser) GrowEnd(r *Rule, g *GrowState) (*value.Node, bool) {
 	}
 	best.Growing = false
 	best.silent = p.Silent > 0
-	best.Examined = int32(p.Hw)
+	best.Examined = uint32(p.Hw)
 	best.From = int32(p.lw)
 	best.Positional = r.Positional
 	p.grown = best

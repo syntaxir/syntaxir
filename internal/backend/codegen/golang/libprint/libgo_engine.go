@@ -606,7 +606,7 @@ func engineTarget() *print.Target {
 		case "memo.applied":
 			return "int(" + a[0] + ".Vgen)"
 		case "memo.advance":
-			return fmt.Sprintf("%[1]s.Pos += int32(%[4]s)\n%[1]s.End += int32(%[4]s)\n%[1]s.From, %[1]s.Examined = int32(%[2]s), int32(%[3]s)\n%[1]s.Far += int32(%[4]s)\n%[1]s.shift += int32(%[7]s)\n%[1]s.shifted = %[5]s\n%[1]s.Vgen = uint32(%[6]s)",
+			return fmt.Sprintf("%[1]s.Pos += int32(%[4]s)\n%[1]s.End += int32(%[4]s)\n%[1]s.From, %[1]s.Examined = int32(%[2]s), uint32(%[3]s)\n%[1]s.Far += int32(%[4]s)\n%[1]s.shift += int32(%[7]s)\n%[1]s.shifted = %[5]s\n%[1]s.Vgen = uint32(%[6]s)",
 				a[0], a[1], a[2], a[3], a[4], a[5], a[6])
 		case "edit.count":
 			return "len(" + a[0] + ")"
@@ -768,7 +768,7 @@ p.LastKept = p.Arena[off:len(p.Arena):len(p.Arena)]
 			// The engine records the start of the examined input, the low end that before compares
 			// with the position: a call examines at most the unit before its position, so the start
 			// is the position or the unit before it (TestDocumentEntriesExamineFromTheirPosition).
-			return fmt.Sprintf("%[1]s.Examined, %[1]s.From, %[1]s.Positional = int32(%s), int32(p.lw), false", a[0], a[2]), true
+			return fmt.Sprintf("%[1]s.Examined, %[1]s.From, %[1]s.Positional = uint32(%s), int32(p.lw), false", a[0], a[2]), true
 		case "ctx.keep":
 			// c, r, pos, min, key, ok, end, silent, value, errs, far, kept
 			return fmt.Sprintf(`var e *MemoEntry
@@ -776,7 +776,7 @@ if r.Leader {
 e = p.leaderEntry()
 } else {
 e = new(MemoEntry)
-*e = MemoEntry{Node: %s, Ok: %s, End: int32(%s), Examined: int32(p.Hw), From: int32(p.lw), silent: %s, Gen: p.Gen, Vgen: p.Gen, Positional: r.Positional}
+*e = MemoEntry{Node: %s, Ok: %s, End: int32(%s), Examined: uint32(p.Hw), From: int32(p.lw), silent: %s, Gen: p.Gen, Vgen: p.Gen, Positional: r.Positional}
 e.SetRecs(%s)
 }
 e.Far = int32(%s)

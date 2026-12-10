@@ -131,7 +131,7 @@ func (m *ctxMachine) Call(o *code.Op, args []any) []any {
 func (m *ctxMachine) testOp(name string, args []any) {
 	p := m.p
 	seed := func(ok bool, end int64) *MemoEntry {
-		return &MemoEntry{Ok: ok, End: int32(end), Examined: int32(end), From: int32(p.Pos), Growing: true}
+		return &MemoEntry{Ok: ok, End: int32(end), Examined: uint32(end), From: int32(p.Pos), Growing: true}
 	}
 	switch name {
 	case ref.CtxGrowOp:

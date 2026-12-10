@@ -283,7 +283,7 @@ func (p *Parser) CallEnd(r *Rule, st *CallState, v *sxirvalue.Node, ok bool) (*s
 		if !(p.Silent > 0) || entry.silent {
 			entry.Far = int32(far)
 			entry.SetExps(kept)
-			entry.Examined, entry.From, entry.Positional = int32(p.Hw), int32(p.lw), false
+			entry.Examined, entry.From, entry.Positional = uint32(p.Hw), int32(p.lw), false
 			if r.Positional {
 				entry.Positional = true
 			}
@@ -298,7 +298,7 @@ func (p *Parser) CallEnd(r *Rule, st *CallState, v *sxirvalue.Node, ok bool) (*s
 			e = p.leaderEntry()
 		} else {
 			e = new(MemoEntry)
-			*e = MemoEntry{Node: v, Ok: ok, End: int32(p.Pos), Examined: int32(p.Hw), From: int32(p.lw), silent: p.Silent > 0, Gen: p.Gen, Vgen: p.Gen, Positional: r.Positional}
+			*e = MemoEntry{Node: v, Ok: ok, End: int32(p.Pos), Examined: uint32(p.Hw), From: int32(p.lw), silent: p.Silent > 0, Gen: p.Gen, Vgen: p.Gen, Positional: r.Positional}
 			e.SetRecs(p.recSince(rec))
 		}
 		e.Far = int32(far)
