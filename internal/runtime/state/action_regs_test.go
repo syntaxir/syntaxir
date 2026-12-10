@@ -14,7 +14,7 @@ func TestActionEvalClearsRegisters(t *testing.T) {
 	// The action expression $op: the Operators Rule local op, returned.
 	prog := &ActionProgram{Code: []ActionInstr{{Op: TLocal, Dst: 0, A: 0}, {Op: TRet, A: 0}}, NA: 1, Names: []string{"op"}}
 	p := &Parser{}
-	op := nodes.Ptr(nodes.Data{Kind: valueimpl.SeqKind, Start: 0, End: 1})
+	op := nodes.Ptr(valueimpl.NewData(valueimpl.SeqKind, 0, 1, 0))
 	got, err := prog.Eval(&EvalCtx{P: p, Locals: &Local{Name: "op", Val: op}})
 	if err != nil {
 		t.Fatal(err)
@@ -37,7 +37,7 @@ func TestActionEvalClearsRegisters(t *testing.T) {
 // must not stop the parse with a panic.
 func TestActionNopDoesNothing(t *testing.T) {
 	prog := &ActionProgram{Code: []ActionInstr{{Op: TNop}, {Op: TLocal, Dst: 0, A: 0}, {Op: TNop}, {Op: TRet, A: 0}}, NA: 1, Names: []string{"op"}}
-	op := nodes.Ptr(nodes.Data{Kind: valueimpl.SeqKind, Start: 0, End: 1})
+	op := nodes.Ptr(valueimpl.NewData(valueimpl.SeqKind, 0, 1, 0))
 	got, err := prog.Eval(&EvalCtx{P: &Parser{}, Locals: &Local{Name: "op", Val: op}})
 	if err != nil || got != any(op) {
 		t.Fatalf("the action expression returned %v, %v; want $op", got, err)

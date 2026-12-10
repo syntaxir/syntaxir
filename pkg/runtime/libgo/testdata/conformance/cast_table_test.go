@@ -27,7 +27,7 @@ func castFieldType(t *conform.CastType) *FieldType {
 // nodeCastValue builds a value of the table in the node library.
 func nodeCastValue(c *ActCtx, v conform.CastValue) any {
 	text := func() *valueimpl.Node {
-		return nodeOfData(&Data{Kind: MatchKind, Terminal: true, Text: "xyz", Start: 2, End: 4})
+		return nodeOfData(new(valueimpl.NewString(MatchKind, 2, 4, "xyz", valueimpl.FlagTerminal)))
 	}
 	elems := func() []any {
 		var out []any
@@ -54,15 +54,15 @@ func nodeCastValue(c *ActCtx, v conform.CastValue) any {
 	case "text":
 		return text()
 	case "tuple":
-		return nodeOfData(dataValue(Data{Kind: SeqKind, Start: 2, End: 5}.WithElems([]*valueimpl.Node{text(), text()})))
+		return nodeOfData(dataValue(valueimpl.NewData(SeqKind, 2, 5, 0).WithElems([]*valueimpl.Node{text(), text()})))
 	case "rep":
-		return nodeOfData(dataValue(Data{Kind: ListKind, Start: 2, End: 5}.WithElems([]*valueimpl.Node{text(), text()})))
+		return nodeOfData(dataValue(valueimpl.NewData(ListKind, 2, 5, 0).WithElems([]*valueimpl.Node{text(), text()})))
 	case "err":
-		return nodeOfData(&Data{Kind: valueimpl.ErrorKind, Terminal: true, Start: 2, End: 4, Text: "x"})
+		return nodeOfData(new(valueimpl.NewString(valueimpl.ErrorKind, 2, 4, "x", valueimpl.FlagTerminal)))
 	case "struct":
 		return c.fxStruct(v.Name)
 	case "box":
-		return nodeOfData(&Data{Kind: valueimpl.BoxKind, Box: 1})
+		return nodeOfData(new(valueimpl.NewData(valueimpl.BoxKind, 0, 0, 0).WithBox(1)))
 	case "list":
 		return c.fxList(elems()...)
 	case "tupleValue":

@@ -19,7 +19,7 @@ func TestValueHullTable(t *testing.T) {
 		// hull charges them checks, are not checked here, and under limit controls the library must count
 		// nothing.
 		c, vals := nodeBuiltinFixture(controlled)
-		vals[conform.StructLate] = nodeOfData(&Data{Kind: MatchKind, Terminal: true, Text: "q", Start: 7, End: 9})
+		vals[conform.StructLate] = nodeOfData(new(valueimpl.NewString(MatchKind, 7, 9, "q", valueimpl.FlagTerminal)))
 		c.start, c.end = conform.StructRuleStart, conform.StructRuleEnd
 		if err := conform.RunHulls("node", false, func(kind string, elems []string) (string, int) {
 			var n *valueimpl.Node

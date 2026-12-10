@@ -30,10 +30,10 @@ import (
 // an error value) rather than a struct, a box or a list or tuple value.
 func isNode(n *valueimpl.Node) bool {
 	n = valueimpl.Target(n)
-	if k := D(n).Kind; k != nil && k.Base >= 0 && k.Base <= valueimpl.BaseError {
+	if k := D(n).Kind(); k != nil && k.Base >= 0 && k.Base <= valueimpl.BaseError {
 		return true
 	}
-	return D(n).Terminal
+	return D(n).Terminal()
 }
 
 // UnboxNode returns the value that the carrier n stands for: the box's value for a box, nil for
@@ -44,8 +44,8 @@ func UnboxNode(n *valueimpl.Node) any {
 	if n == nil {
 		return nil
 	}
-	if t := valueimpl.Target(n); D(t).Kind == valueimpl.BoxKind {
-		return D(t).Box
+	if t := valueimpl.Target(n); D(t).Kind() == valueimpl.BoxKind {
+		return D(t).Box()
 	}
 	return n
 }
@@ -71,14 +71,14 @@ func (p *Parser) nodeValue(n *valueimpl.Node) any {
 		return v
 	}
 	switch {
-	case D(n).Terminal:
-		return D(n).Text
-	case D(n).Kind != nil && D(n).Kind.Base == valueimpl.BaseList:
-		d := Data{Kind: valueimpl.ListValueKind, Start: D(n).Start, End: D(n).End}
+	case D(n).Terminal():
+		return D(n).Text()
+	case D(n).Kind() != nil && D(n).Kind().Base == valueimpl.BaseList:
+		d := valueimpl.NewData(valueimpl.ListValueKind, D(n).Start, D(n).End, 0)
 		d.InitElemsOf(D(n), p.shift)
 		return p.NewNode(d)
 	}
-	d := Data{Kind: valueimpl.TupleValueKind, Start: D(n).Start, End: D(n).End}
+	d := valueimpl.NewData(valueimpl.TupleValueKind, D(n).Start, D(n).End, 0)
 	d.InitElemsOf(D(n), p.shift)
 	return p.NewNode(d)
 }
@@ -118,7 +118,7 @@ func (ks *nodeTypeKinds) convert(v any) (*valueimpl.Node, bool) {
 // that a conversion converts. It is the operation node.hasBase.
 func hasBase(n *valueimpl.Node) bool {
 	n = valueimpl.Target(n)
-	return D(n).Kind != nil && D(n).Kind.Base >= 0 && D(n).Kind.Base <= valueimpl.BaseList
+	return D(n).Kind() != nil && D(n).Kind().Base >= 0 && D(n).Kind().Base <= valueimpl.BaseList
 }
 
 // retype returns n, a string, tuple or list node, as a node of the named node type of ks: a copy of
@@ -129,19 +129,20 @@ func (ks *nodeTypeKinds) retype(n *valueimpl.Node) *valueimpl.Node {
 		// The copy of the target stands at the distance of n.
 		return valueimpl.ShiftHeap(ks.retype(t), d)
 	}
-	k := ks[D(n).Kind.Base]
-	if D(n).Kind == k {
+	k := ks[D(n).Kind().Base]
+	if D(n).Kind() == k {
 		return n
 	}
 	c := *D(n)
-	c.Kind, c.Fresh = k, false
-	if D(n).Fresh {
+	c.SetKind(k)
+	c.SetFresh(false)
+	if D(n).Fresh() {
 		// The rule that made n may still change it; the copy keeps what it holds now.
 		if elems, ok := D(n).Flat(); ok {
 			c.SetElems(append([]*valueimpl.Node(nil), elems...))
 		}
 	}
-	c.Fields = append(valueimpl.Fields(nil), D(n).Fields...)
+	c.SetFields(append(valueimpl.Fields(nil), D(n).Fields()...))
 	return nodeOfData(&c)
 }
 
@@ -151,7 +152,7 @@ func (ks *nodeTypeKinds) convertOwned(n *valueimpl.Node) bool {
 	if n == nil || !hasBase(n) {
 		return false
 	}
-	D(n).Kind = ks[D(n).Kind.Base]
+	D(n).SetKind(ks[D(n).Kind().Base])
 	return true
 }
 
@@ -166,11 +167,11 @@ func BaseNode(n *valueimpl.Node) *valueimpl.Node {
 		}
 		return n
 	}
-	if !D(n).Kind.IsNodeType() {
+	if !D(n).Kind().IsNodeType() {
 		return n
 	}
 	c := *D(n)
-	c.Kind = baseKinds[D(n).Kind.Base]
+	c.SetKind(baseKinds[D(n).Kind().Base])
 	return nodeOfData(&c)
 }
 
@@ -188,7 +189,7 @@ func RawField(n *valueimpl.Node, name string) any {
 		return nil
 	}
 	t, d := valueimpl.Follow(n, 0)
-	v, _ := D(t).Fields.Get(name)
+	v, _ := D(t).Fields().Get(name)
 	return valueimpl.ShiftField(v, d, valueimpl.ShiftHeap)
 }
 
@@ -2004,9 +2005,10 @@ func (p *Parser) NewNodeOrdinary(v Data) *valueimpl.Node {
 }
 
 // NewTerminal returns the node of text matched over the positions [start, end), which At gives for the
-// offsets of the match, allocated like buildNode(Data{Kind: valueimpl.MatchKind, ...}). It charges
-// nothing, as buildNode. The generated parser converts the offsets where it calls it, so that the
-// conversion, which calls out of line past the ASCII prefix, leaves the method small enough to inline.
+// offsets of the match, allocated like buildNode(valueimpl.NewString(valueimpl.MatchKind, ...)). It
+// charges nothing, as buildNode. The generated parser converts the offsets where it calls it, so that
+// the conversion, which calls out of line past the ASCII prefix, leaves the method small enough to
+// inline.
 func (p *Parser) NewTerminal(start, end int32, text string) *valueimpl.Node {
 	return p.NewTerminalOrdinary(start, end, text)
 }
@@ -2022,14 +2024,14 @@ func (p *Parser) NewTerminalOrdinary(start, end int32, text string) *valueimpl.N
 	}
 	n := &p.nodeSlab[0]
 	p.nodeSlab = p.nodeSlab[1:]
-	*D(n) = Data{Kind: valueimpl.MatchKind, Start: start, End: end, Text: text, Terminal: true, Fresh: true}
+	*D(n) = valueimpl.NewString(valueimpl.MatchKind, start, end, text, valueimpl.FlagFresh|valueimpl.FlagTerminal)
 	return n
 }
 
 // NewBranch returns the node of kind (valueimpl.SeqKind or valueimpl.ListKind) with children over the
-// positions [start, end), as NewTerminal, allocated like buildNode(Data{Kind: kind, ...}). It charges
-// nothing, as buildNode. It repeats the body of NewBranchOrdinary rather than calling it, as the call
-// would take it over the inlining budget.
+// positions [start, end), as NewTerminal, allocated like buildNode(valueimpl.NewData(kind, ...)). It
+// charges nothing, as buildNode. It repeats the body of NewBranchOrdinary rather than calling it, as
+// the call would take it over the inlining budget.
 func (p *Parser) NewBranch(kind *valueimpl.Kind, start, end int32, children []*valueimpl.Node) *valueimpl.Node {
 	if len(p.nodeSlab) == 0 {
 		p.nodeSlab = make([]valueimpl.Node, nodeChunk)
@@ -2041,7 +2043,7 @@ func (p *Parser) NewBranch(kind *valueimpl.Kind, start, end int32, children []*v
 	n := &p.nodeSlab[0]
 	p.nodeSlab = p.nodeSlab[1:]
 	d := D(n)
-	*d = Data{Kind: kind, Start: start, End: end, Fresh: true}
+	*d = valueimpl.NewData(kind, start, end, valueimpl.FlagFresh)
 	d.InitElems(children)
 	return n
 }
@@ -2058,7 +2060,7 @@ func (p *Parser) NewBranchOrdinary(kind *valueimpl.Kind, start, end int32, child
 	n := &p.nodeSlab[0]
 	p.nodeSlab = p.nodeSlab[1:]
 	d := D(n)
-	*d = Data{Kind: kind, Start: start, End: end, Fresh: true}
+	*d = valueimpl.NewData(kind, start, end, valueimpl.FlagFresh)
 	d.InitElems(children)
 	return n
 }
@@ -3163,7 +3165,7 @@ func (p *Parser) finishValue(r *Rule, f *CaptureFrame, v *valueimpl.Node, start 
 	}
 	if r.Splice {
 		if v != nil {
-			D(v).Fresh = false
+			D(v).SetFresh(false)
 		}
 		return v, false
 	}
@@ -3174,12 +3176,12 @@ func (p *Parser) finishValue(r *Rule, f *CaptureFrame, v *valueimpl.Node, start 
 	if v == nil {
 		return nil, false
 	}
-	owned := D(v).Fresh
+	owned := D(v).Fresh()
 	if owned {
-		if p.sourceInfo && D(v).Kind.Rule == "" {
-			D(v).Kind = r.kinds.Named(D(v).Kind, r.Name)
+		if p.sourceInfo && D(v).Kind().Rule == "" {
+			D(v).SetKind(r.kinds.Named(D(v).Kind(), r.Name))
 		}
-		D(v).Fresh = false
+		D(v).SetFresh(false)
 	}
 	return v, owned
 }
@@ -3191,7 +3193,7 @@ func (p *Parser) finishValue(r *Rule, f *CaptureFrame, v *valueimpl.Node, start 
 func (p *Parser) AttachCaptures(v *valueimpl.Node, names []string, f *CaptureFrame, start, end int) *valueimpl.Node {
 	p.liveFrame(f)
 	found := false
-	wrap := v == nil || !D(v).Fresh
+	wrap := v == nil || !D(v).Fresh()
 	for _, c := range f.Vals {
 		if c != nil {
 			found = true
@@ -3204,15 +3206,15 @@ func (p *Parser) AttachCaptures(v *valueimpl.Node, names []string, f *CaptureFra
 		return v
 	}
 	if wrap {
-		v = p.buildNodeElems(Data{Kind: valueimpl.SeqKind, Start: p.At(start), End: p.At(end), Fresh: true}, append(p.Nodes(1)[:0], v))
+		v = p.buildNodeElems(valueimpl.NewData(valueimpl.SeqKind, p.At(start), p.At(end), valueimpl.FlagFresh), append(p.Nodes(1)[:0], v))
 	}
-	if D(v).Fields == nil {
-		D(v).Fields = p.fields(len(names))
+	if D(v).Fields() == nil {
+		D(v).SetFields(p.fields(len(names)))
 	}
-	D(v).Labeled = p.sourceInfo
+	D(v).SetLabeled(p.sourceInfo)
 	for i, name := range names {
 		if f.Vals[i] != nil {
-			valueimpl.SetField(&D(v).Fields, name, f.Vals[i])
+			D(v).SetField(name, f.Vals[i])
 		}
 	}
 	return v
@@ -3266,7 +3268,7 @@ func (p *Parser) shapeTuple(s Shaper, v *valueimpl.Node, start int) *valueimpl.N
 		if s.Shared && v != nil {
 			// The copy of a shifted result is made of its target and stands at its distance.
 			t, dist := valueimpl.Follow(v, 0)
-			d := Data{Kind: valueimpl.SeqKind, Start: D(t).Start, End: D(t).End, Fresh: true}
+			d := valueimpl.NewData(valueimpl.SeqKind, D(t).Start, D(t).End, valueimpl.FlagFresh)
 			d.InitElemsOf(D(t), p.shift)
 			return p.shift(p.buildNode(d), dist)
 		}
@@ -3277,7 +3279,7 @@ func (p *Parser) shapeTuple(s Shaper, v *valueimpl.Node, start int) *valueimpl.N
 		kids = p.Nodes(1)
 		kids[0] = v
 	}
-	return p.buildNodeElems(Data{Kind: valueimpl.SeqKind, Start: p.At(start), End: p.At(p.Pos), Fresh: true}, kids)
+	return p.buildNodeElems(valueimpl.NewData(valueimpl.SeqKind, p.At(start), p.At(p.Pos), valueimpl.FlagFresh), kids)
 }
 
 // one returns the one element of the result v. It is not inlined, as a chunked list takes a call
@@ -3307,7 +3309,7 @@ func (s Shaper) oneFlat(v *valueimpl.Node) (_ *valueimpl.Node, ok bool) {
 	}
 	if len(elems) == 0 {
 		// A shift object holds no elements of its own; one reads those of its target.
-		return nil, D(v).Kind != valueimpl.ShiftKind
+		return nil, D(v).Kind() != valueimpl.ShiftKind
 	}
 	return elems[0], true
 }
@@ -3332,7 +3334,7 @@ func (p *Parser) ShapeSingle(s Shaper, v *valueimpl.Node, start int) (*valueimpl
 func (p *Parser) ShapeCapture(s Shaper, v *valueimpl.Node, start int) *valueimpl.Node {
 	v, ok := p.ShapeSingle(s, v, start)
 	if !ok {
-		v = p.buildNode(Data{Kind: valueimpl.SeqKind, Start: p.At(start), End: p.At(p.Pos), Fresh: true})
+		v = p.buildNode(valueimpl.NewData(valueimpl.SeqKind, p.At(start), p.At(p.Pos), valueimpl.FlagFresh))
 	}
 	return v
 }
@@ -3375,7 +3377,7 @@ func (p *Parser) MatchLiteral(rs []rune, text string, desc ExpID, build bool) (*
 	if !build {
 		return nil, true
 	}
-	return p.buildNode(Data{Kind: valueimpl.MatchKind, Start: p.At(start), End: p.At(p.Pos), Text: p.LiteralText(start, text), Terminal: true, Fresh: true}), true
+	return p.buildNode(valueimpl.NewString(valueimpl.MatchKind, p.At(start), p.At(p.Pos), p.LiteralText(start, text), valueimpl.FlagFresh|valueimpl.FlagTerminal)), true
 }
 
 // MatchLiteralFold is MatchLiteral for a case-insensitive literal. rs is the literal with each ASCII
@@ -3396,7 +3398,7 @@ func (p *Parser) MatchLiteralFold(rs []rune, desc ExpID, build bool) (*valueimpl
 	if !build {
 		return nil, true
 	}
-	return p.buildNode(Data{Kind: valueimpl.MatchKind, Start: p.At(start), End: p.At(p.Pos), Text: p.Text(start, p.Pos), Terminal: true, Fresh: true}), true
+	return p.buildNode(valueimpl.NewString(valueimpl.MatchKind, p.At(start), p.At(p.Pos), p.Text(start, p.Pos), valueimpl.FlagFresh|valueimpl.FlagTerminal)), true
 }
 
 // MatchLiteralFoldOrdinary is MatchLiteralFold in an ordinary parse.
@@ -3413,7 +3415,7 @@ func (p *Parser) MatchLiteralFoldOrdinary(rs []rune, desc ExpID, build bool) (*v
 	if !build {
 		return nil, true
 	}
-	return p.NewNodeOrdinary(Data{Kind: valueimpl.MatchKind, Start: p.At(start), End: p.At(p.Pos), Text: p.Text(start, p.Pos), Terminal: true, Fresh: true}), true
+	return p.NewNodeOrdinary(valueimpl.NewString(valueimpl.MatchKind, p.At(start), p.At(p.Pos), p.Text(start, p.Pos), valueimpl.FlagFresh|valueimpl.FlagTerminal)), true
 }
 
 // foldASCIIRune maps A-Z to a-z and leaves every other rune as it is.
@@ -3444,7 +3446,7 @@ func (p *Parser) matchReplacementLiteral(rs []rune, text string, desc ExpID, bui
 	if !build {
 		return nil, true
 	}
-	return p.buildNode(Data{Kind: valueimpl.MatchKind, Start: p.At(start), End: p.At(p.Pos), Text: p.LiteralText(start, text), Terminal: true, Fresh: true}), true
+	return p.buildNode(valueimpl.NewString(valueimpl.MatchKind, p.At(start), p.At(p.Pos), p.LiteralText(start, text), valueimpl.FlagFresh|valueimpl.FlagTerminal)), true
 }
 
 // MatchLiteralOrdinary is MatchLiteral in an ordinary parse.
@@ -3460,7 +3462,7 @@ func (p *Parser) MatchLiteralOrdinary(rs []rune, text string, desc ExpID, build 
 	if !build {
 		return nil, true
 	}
-	return p.NewNodeOrdinary(Data{Kind: valueimpl.MatchKind, Start: p.At(start), End: p.At(p.Pos), Text: p.LiteralText(start, text), Terminal: true, Fresh: true}), true
+	return p.NewNodeOrdinary(valueimpl.NewString(valueimpl.MatchKind, p.At(start), p.At(p.Pos), p.LiteralText(start, text), valueimpl.FlagFresh|valueimpl.FlagTerminal)), true
 }
 
 // MatchAnyOrdinary is MatchAny in an ordinary parse.
@@ -3489,7 +3491,7 @@ func (p *Parser) Single(size int, build bool) (*valueimpl.Node, bool) {
 	if !build {
 		return nil, true
 	}
-	return p.buildNode(Data{Kind: valueimpl.MatchKind, Start: p.At(start), End: p.At(p.Pos), Text: p.Text(start, p.Pos), Terminal: true, Fresh: true}), true
+	return p.buildNode(valueimpl.NewString(valueimpl.MatchKind, p.At(start), p.At(p.Pos), p.Text(start, p.Pos), valueimpl.FlagFresh|valueimpl.FlagTerminal)), true
 }
 
 func (p *Parser) Anchor(ok bool, desc ExpID) (*valueimpl.Node, bool) {
@@ -3658,7 +3660,7 @@ func (p *Parser) RecoverAttr(m, skip matcher, build bool) (*valueimpl.Node, bool
 //
 // NewErrorNode is for generated parsers; not a stable API.
 func (p *Parser) NewErrorNode(start int, e *sxirvalue.SyntaxError) *valueimpl.Node {
-	return p.NewNode(Data{Kind: valueimpl.ErrorKind, Start: p.At(start), End: p.At(p.Pos), Fields: valueimpl.Fields{{Name: "message", Value: e.Error()}}, Fresh: true, Terminal: true})
+	return p.NewNode(valueimpl.NewData(valueimpl.ErrorKind, p.At(start), p.At(p.Pos), valueimpl.FlagFresh|valueimpl.FlagTerminal).WithFields(valueimpl.Fields{{Name: "message", Value: e.Error()}}))
 }
 
 // --- Actions and predicates ---
@@ -3725,7 +3727,7 @@ func (c *ActCtx) result(action func(*ActCtx) (any, any), where string) (n *value
 	if !ok {
 		// A value other than a node travels boxed, with the range of the action's input.
 		s, e := c.rng()
-		return c.P.NewNode(Data{Kind: valueimpl.BoxKind, Box: v, Start: int32(s), End: int32(e)})
+		return c.P.NewNode(valueimpl.NewData(valueimpl.BoxKind, int32(s), int32(e), 0).WithBox(v))
 	}
 	for _, x := range c.P.created[c.cbase:] {
 		if x == n {
@@ -3735,7 +3737,7 @@ func (c *ActCtx) result(action func(*ActCtx) (any, any), where string) (n *value
 		}
 	}
 	if n != nil {
-		D(n).Fresh = false // the value of an action is final (see the engine's actionResult)
+		D(n).SetFresh(false) // the value of an action is final (see the engine's actionResult)
 	}
 	return n
 }
@@ -3765,10 +3767,10 @@ func typeName(v any) string {
 			return "nil"
 		}
 		v = valueimpl.Target(v)
-		if D(v).Kind == valueimpl.BoxKind {
-			return typeName(D(v).Box)
+		if D(v).Kind() == valueimpl.BoxKind {
+			return typeName(D(v).Box())
 		}
-		if D(v).Kind.IsNodeType() {
+		if D(v).Kind().IsNodeType() {
 			return v.Type()
 		}
 		return valueTypeName(shape(v), v.Type(), D(v).Len())
@@ -3791,7 +3793,7 @@ func (c *ActCtx) ActionStruct(typ string, n int) *valueimpl.Node {
 	if k == nil {
 		k = KindOf(typ, "")
 	}
-	return c.P.NewNode(Data{Kind: k, Fields: c.P.fields(n)})
+	return c.P.NewNode(valueimpl.NewData(k, 0, 0, 0).WithFields(c.P.fields(n)))
 }
 
 // ActionSetField sets the field name of the struct n, which an action expression is making, to v: the operation
@@ -3799,7 +3801,7 @@ func (c *ActCtx) ActionStruct(typ string, n int) *valueimpl.Node {
 //
 // ActionSetField is for generated parsers; not a stable API.
 func (c *ActCtx) ActionSetField(n *valueimpl.Node, name string, v any) {
-	c.P.setValueField(&D(n).Fields, name, v)
+	c.P.setValueField(n, name, v)
 }
 
 func (c *ActCtx) NewList(items []*valueimpl.Node) *valueimpl.Node {
@@ -3989,11 +3991,11 @@ func (p *Parser) lineValue(r *Rule, l *OperatorsRuleLine, f *CaptureFrame, v *va
 	if len(l.Scope) > 0 {
 		v = p.AttachCaptures(v, l.Scope, f, start, p.Pos)
 	}
-	if v != nil && D(v).Fresh {
-		if p.sourceInfo && D(v).Kind.Rule == "" {
-			D(v).Kind = r.kinds.Named(D(v).Kind, r.Name)
+	if v != nil && D(v).Fresh() {
+		if p.sourceInfo && D(v).Kind().Rule == "" {
+			D(v).SetKind(r.kinds.Named(D(v).Kind(), r.Name))
 		}
-		D(v).Fresh = false
+		D(v).SetFresh(false)
 	}
 	return v
 }
@@ -4030,19 +4032,19 @@ func (p *Parser) operatorsRuleBuild(r *Rule, a *operatorsRuleAttempt, lhs, rhs *
 		// Where the action does not read the operator's value, nothing reads the node, and it is
 		// not built.
 		if !l.OpUnused {
-			opv = p.buildNode(Data{Kind: valueimpl.MatchKind, Start: p.At(a.start), End: p.At(a.end), Text: p.Text(a.start, a.end), Terminal: true, Fresh: true})
+			opv = p.buildNode(valueimpl.NewString(valueimpl.MatchKind, p.At(a.start), p.At(a.end), p.Text(a.start, a.end), valueimpl.FlagFresh|valueimpl.FlagTerminal))
 		}
 	} else {
 		opv, ok = p.ShapeSingle(l.Value, a.v, a.start)
 	}
 	if !ok {
-		opv = p.buildNode(Data{Kind: valueimpl.SeqKind, Start: p.At(a.start), End: p.At(a.end)})
+		opv = p.buildNode(valueimpl.NewData(valueimpl.SeqKind, p.At(a.start), p.At(a.end), 0))
 	}
 	if l.Value.Mode == singleTuple && len(l.Scope) > 0 {
 		opv = p.AttachCaptures(opv, l.Scope, a.frame, a.start, a.end)
 	}
 	if opv != nil {
-		D(opv).Fresh = false
+		D(opv).SetFresh(false)
 	}
 	if l.Action != nil {
 		c := p.useCtxAt(ActCtx{P: p, f: a.frame, start: start, end: end, cbase: len(p.created),
@@ -4077,7 +4079,7 @@ func (p *Parser) operatorsRuleBuild(r *Rule, a *operatorsRuleAttempt, lhs, rhs *
 	} else if p.sourceInfo {
 		kind = r.kinds.Named(valueimpl.SeqKind, r.Name)
 	}
-	n := p.buildNodeElems(Data{Kind: kind, Start: int32(start), End: int32(end), Fields: fields, Labeled: p.sourceInfo}, kids)
+	n := p.buildNodeElems(valueimpl.NewData(kind, int32(start), int32(end), valueimpl.FlagIf(p.sourceInfo, valueimpl.FlagLabeled)).WithFields(fields), kids)
 	return n
 }
 

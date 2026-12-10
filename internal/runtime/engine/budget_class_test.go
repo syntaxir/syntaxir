@@ -89,11 +89,11 @@ func TestBudgetClassLargeNonASCIIRangesStopAtTheNextUnit(t *testing.T) {
 	for _, backend := range []Backend{Closure, Bytecode, BytecodeIterative} {
 		for _, unit := range []sxirinput.PositionUnit{sxirinput.CodePoints, sxirinput.Bytes} {
 			t.Run(backend.String()+"/"+unit.String(), func(t *testing.T) {
-				if n := budgetClassNode(t, positive, late, ParseOptions{Backend: backend, Unit: unit}); nodes.D(nodes.Stored(n)).Text != late {
-					t.Fatalf("late class hit text=%q, want %q", nodes.D(nodes.Stored(n)).Text, late)
+				if n := budgetClassNode(t, positive, late, ParseOptions{Backend: backend, Unit: unit}); nodes.D(nodes.Stored(n)).Text() != late {
+					t.Fatalf("late class hit text=%q, want %q", nodes.D(nodes.Stored(n)).Text(), late)
 				}
-				if n := budgetClassNode(t, negative, gap, ParseOptions{Backend: backend, Unit: unit}); nodes.D(nodes.Stored(n)).Text != gap {
-					t.Fatalf("negated class text=%q, want %q", nodes.D(nodes.Stored(n)).Text, gap)
+				if n := budgetClassNode(t, negative, gap, ParseOptions{Backend: backend, Unit: unit}); nodes.D(nodes.Stored(n)).Text() != gap {
+					t.Fatalf("negated class text=%q, want %q", nodes.D(nodes.Stored(n)).Text(), gap)
 				}
 				if n, err := positive.ParseWith("main", gap, ParseOptions{Backend: backend, Unit: unit}); n.IsValid() || err == nil || errors.Is(err, runtime.ErrLimit) {
 					t.Fatalf("unlimited positive miss: node=%v err=%v", n, err)

@@ -22,8 +22,8 @@ func TestBytePositions(t *testing.T) {
 	}
 	w := n.Field("w")
 	x := n.Field("x")
-	if nodes.D(nodes.Stored(w)).Start != 0 || nodes.D(nodes.Stored(w)).End != 6 || nodes.D(nodes.Stored(x)).Start != 7 || nodes.D(nodes.Stored(x)).End != 10 || nodes.D(nodes.Stored(x)).Text != "語" {
-		t.Errorf("w [%d,%d) x [%d,%d) %q", nodes.D(nodes.Stored(w)).Start, nodes.D(nodes.Stored(w)).End, nodes.D(nodes.Stored(x)).Start, nodes.D(nodes.Stored(x)).End, nodes.D(nodes.Stored(x)).Text)
+	if nodes.D(nodes.Stored(w)).Start != 0 || nodes.D(nodes.Stored(w)).End != 6 || nodes.D(nodes.Stored(x)).Start != 7 || nodes.D(nodes.Stored(x)).End != 10 || nodes.D(nodes.Stored(x)).Text() != "語" {
+		t.Errorf("w [%d,%d) x [%d,%d) %q", nodes.D(nodes.Stored(w)).Start, nodes.D(nodes.Stored(w)).End, nodes.D(nodes.Stored(x)).Start, nodes.D(nodes.Stored(x)).End, nodes.D(nodes.Stored(x)).Text())
 	}
 	n, err = prog.ParseWith("main", "日本 語", ParseOptions{Unit: sxirinput.CodePoints})
 	if err != nil || nodes.D(nodes.Stored(n.Field("x"))).Start != 3 {

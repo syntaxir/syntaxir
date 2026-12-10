@@ -101,7 +101,7 @@ func elemSpan(it *valueimpl.Node, start, end int) (int, int, bool) {
 	if it == nil {
 		return 0, 0, false
 	}
-	if D(valueimpl.Target(it)).Kind == valueimpl.BoxKind {
+	if D(valueimpl.Target(it)).Kind() == valueimpl.BoxKind {
 		return start, end, true
 	}
 	s, e := nodeSpan(it)
@@ -133,7 +133,7 @@ func (p *Parser) nodeElems(n *valueimpl.Node) []*valueimpl.Node {
 // (valueimpl.ShiftField).
 func (p *Parser) nodeField(n *valueimpl.Node, name string) (any, bool) {
 	t, d := valueimpl.Follow(n, 0)
-	v, ok := D(t).Fields.Get(name)
+	v, ok := D(t).Fields().Get(name)
 	return valueimpl.ShiftField(v, d, p.shift), ok
 }
 

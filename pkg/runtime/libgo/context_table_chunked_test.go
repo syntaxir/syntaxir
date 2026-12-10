@@ -17,12 +17,12 @@ func TestNodesEqualChunkedList(t *testing.T) {
 			if i == n-1 {
 				text = last
 			}
-			out[i] = nodeOfData(&Data{Kind: valueimpl.MatchKind, Start: int32(i), End: int32(i + 1), Text: text, Terminal: true})
+			out[i] = nodeOfData(new(valueimpl.NewString(valueimpl.MatchKind, int32(i), int32(i+1), text, valueimpl.FlagTerminal)))
 		}
 		return out
 	}
 	list := func(elems []*valueimpl.Node, chunked bool) *valueimpl.Node {
-		d := &Data{Kind: valueimpl.ListKind, End: int32(len(elems))}
+		d := new(valueimpl.NewData(valueimpl.ListKind, 0, int32(len(elems)), 0))
 		if chunked {
 			d.SetChunked(valueimpl.NewChunked(elems))
 		} else {

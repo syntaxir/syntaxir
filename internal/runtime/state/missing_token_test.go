@@ -58,13 +58,13 @@ func TestMissingTokensLiteralAndUnits(t *testing.T) {
 				t.Fatalf("missing nodes: %v", insertions)
 			}
 			m := insertions[0]
-			if nodes.D(nodes.Stored(m)).Start != pos || nodes.D(nodes.Stored(m)).End != pos || nodes.D(nodes.Stored(m)).Text != "" || errs[0].Pos != int(pos) || errs[0].Col != int(pos)+1 {
+			if nodes.D(nodes.Stored(m)).Start != pos || nodes.D(nodes.Stored(m)).End != pos || nodes.D(nodes.Stored(m)).Text() != "" || errs[0].Pos != int(pos) || errs[0].Col != int(pos)+1 {
 				t.Fatal("fabricated source range/text or wrong unit", m, errs)
 			}
-			if expected, _ := nodes.D(nodes.Stored(m)).Fields.Get("expected"); expected != ";" {
+			if expected, _ := nodes.D(nodes.Stored(m)).Fields().Get("expected"); expected != ";" {
 				t.Fatal(expected)
 			}
-			if message, _ := nodes.D(nodes.Stored(m)).Fields.Get("message"); message != errs[0].Error() {
+			if message, _ := nodes.D(nodes.Stored(m)).Fields().Get("message"); message != errs[0].Error() {
 				t.Fatal(message, errs[0])
 			}
 			if _, err := prog.ParseWith("main", "é;", o); err != nil {
@@ -124,7 +124,7 @@ rule token = ";" #missing`)
 	}
 	captures := enginetest.MustCompile(t, `rule main = (x:(";" #missing) "a" / ";" #missing "b") $$`)
 	n, _ := requireInsertions(t, captures, "b", engine.ParseOptions{Expectations: true, MissingTokens: 2}, 1)
-	if _, ok := nodes.D(nodes.Stored(n)).Fields.Get("x"); ok {
+	if _, ok := nodes.D(nodes.Stored(n)).Fields().Get("x"); ok {
 		t.Fatal("abandoned capture survived")
 	}
 	cut := enginetest.MustCompile(t, `rule main = (";" #missing #cut "x" / "y") $$`)

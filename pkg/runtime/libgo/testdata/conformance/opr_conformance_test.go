@@ -261,7 +261,7 @@ func (m *oprMachine) scripted(script []ref.OprExpr) matcher {
 		m.perform(e)
 		// A capture of the line is a write to a slot of the current frame, as the grammar code's is.
 		for _, k := range e.Captures {
-			m.binder.Call(oprOps.Op("frame.set"), []any{k, p.buildNode(Data{Kind: valueimpl.SeqKind, Start: int32(start), End: int32(start), Fresh: true})})
+			m.binder.Call(oprOps.Op("frame.set"), []any{k, p.buildNode(valueimpl.NewData(valueimpl.SeqKind, int32(start), int32(start), valueimpl.FlagFresh))})
 		}
 		if e.Cut {
 			p.Cut = true
@@ -270,7 +270,7 @@ func (m *oprMachine) scripted(script []ref.OprExpr) matcher {
 		if !e.OK {
 			return nil, false
 		}
-		return p.buildNode(Data{Kind: valueimpl.SeqKind, Start: int32(start), End: int32(p.Pos), Fresh: true}), true
+		return p.buildNode(valueimpl.NewData(valueimpl.SeqKind, int32(start), int32(p.Pos), valueimpl.FlagFresh)), true
 	}
 }
 
@@ -303,10 +303,10 @@ func oprProbe(c *ActCtx) (any, any) {
 		n, _ := v.(*valueimpl.Node)
 		return n
 	}
-	d := Data{Kind: valueimpl.SeqKind, Start: int32(c.start), End: int32(c.end)}.WithElems([]*valueimpl.Node{local(c.Op), local(c.Lhs), local(c.Rhs)})
+	d := valueimpl.NewData(valueimpl.SeqKind, int32(c.start), int32(c.end), 0).WithElems([]*valueimpl.Node{local(c.Op), local(c.Lhs), local(c.Rhs)})
 	for k, v := range c.f.Vals {
 		if v != nil {
-			valueimpl.SetField(&d.Fields, fmt.Sprint("c", k), v)
+			d.SetField(fmt.Sprint("c", k), v)
 		}
 	}
 	return c.P.buildNode(d), nil
@@ -357,7 +357,7 @@ func (m *oprMachine) Handle(name string) any {
 			n.fresh = false
 			return n
 		}
-		return m.p.buildNode(Data{Kind: valueimpl.SeqKind})
+		return m.p.buildNode(valueimpl.NewData(valueimpl.SeqKind, 0, 0, 0))
 	case conform.OprAtomOp:
 		return &oprAtom{}
 	}
@@ -430,21 +430,21 @@ func (m *oprMachine) valueOp(name string, args []any) any {
 		}
 		return nil
 	case ref.OprValueFieldOp:
-		v, _ := d.Fields.Get(ref.OprFieldNames[args[1].(int64)])
+		v, _ := d.Fields().Get(ref.OprFieldNames[args[1].(int64)])
 		if n, ok := v.(*valueimpl.Node); ok && n == nil {
 			return nil
 		}
 		return v
 	case ref.OprValueRuleOp:
 		for i, r := range m.rules {
-			if d.Kind != nil && d.Kind.Rule != "" && d.Kind.Rule == r.(*Rule).Name {
+			if d.Kind() != nil && d.Kind().Rule != "" && d.Kind().Rule == r.(*Rule).Name {
 				return int64(i)
 			}
 		}
 		return int64(-1)
 	case ref.OprValueTypeOp:
 		for i := range m.rules {
-			if d.Kind.IsNodeType() && d.Kind.Type == oprTypeName(i) {
+			if d.Kind().IsNodeType() && d.Kind().Type == oprTypeName(i) {
 				return int64(i)
 			}
 		}

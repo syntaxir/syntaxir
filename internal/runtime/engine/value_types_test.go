@@ -85,7 +85,7 @@ rule num = [0-9] => 1`, Inputs: []string{"a1", "ab2"}}
 	if got := codegentest.EngineValueTypeMismatches(t, c, backends, rule, nil); len(got.Mismatches) > 0 {
 		t.Fatalf("the unchanged values do not have their types: %s", strings.Join(got.Mismatches, "\n"))
 	}
-	one := nodes.Ptr(nodes.Data{Kind: valueimpl.BoxKind, Box: 1})
+	one := nodes.Ptr(valueimpl.NewData(valueimpl.BoxKind, 0, 0, 0).WithBox(1))
 	for _, m := range []struct {
 		name string
 		// change changes a copy of the value of an evaluation, and reports whether it applies.
@@ -93,10 +93,10 @@ rule num = [0-9] => 1`, Inputs: []string{"a1", "ab2"}}
 	}{
 		{"a capture holds an int", func(n value.Node) bool {
 			d := nodes.D(nodes.Stored(n))
-			if n.Kind() != value.KindTuple || len(d.Fields) == 0 {
+			if n.Kind() != value.KindTuple || len(d.Fields()) == 0 {
 				return false
 			}
-			d.Fields[0].Value = one
+			d.Fields()[0].Value = one
 			return true
 		}},
 		{"a struct field holds an int", func(n value.Node) bool {
@@ -104,7 +104,7 @@ rule num = [0-9] => 1`, Inputs: []string{"a1", "ab2"}}
 			if n.Kind() != value.KindStruct {
 				return false
 			}
-			valueimpl.SetField(&d.Fields, "A", one)
+			d.SetField("A", one)
 			return true
 		}},
 		{"a struct field holds a list", func(n value.Node) bool {
@@ -112,7 +112,7 @@ rule num = [0-9] => 1`, Inputs: []string{"a1", "ab2"}}
 			if n.Kind() != value.KindStruct {
 				return false
 			}
-			valueimpl.SetField(&d.Fields, "N", nodes.Ptr(nodes.Data{Kind: valueimpl.ListValueKind}))
+			d.SetField("N", nodes.Ptr(valueimpl.NewData(valueimpl.ListValueKind, 0, 0, 0)))
 			return true
 		}},
 	} {

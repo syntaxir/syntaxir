@@ -25,7 +25,7 @@ func TestSnapshotSharingCyclesAndTypedNil(t *testing.T) {
 	}
 	stored := nodes.Stored(legacy)
 	nodes.D(stored).SetElems([]*valueimpl.Node{stored, nil})
-	nodes.D(stored).Fields = valueimpl.Fields{{Name: "self", Value: stored}, {Name: "typedNil", Value: (*valueimpl.Node)(nil)}, {Name: "int", Value: 7}, {Name: "text", Value: "a"}}
+	nodes.D(stored).SetFields(valueimpl.Fields{{Name: "self", Value: stored}, {Name: "typedNil", Value: (*valueimpl.Node)(nil)}, {Name: "int", Value: 7}, {Name: "text", Value: "a"}})
 	first, err := d.SnapshotWith(ParseOptions{})
 	if err != nil {
 		t.Fatal(err)
@@ -41,10 +41,10 @@ func TestSnapshotSharingCyclesAndTypedNil(t *testing.T) {
 		t.Fatal("typed nil")
 	}
 	materialized := nodes.Stored(second.Materialize())
-	if valuetest.At(nodes.D(materialized).Elem(0)) != materialized || nodes.D(materialized).Fields[0].Value != materialized {
+	if valuetest.At(nodes.D(materialized).Elem(0)) != materialized || nodes.D(materialized).Fields()[0].Value != materialized {
 		t.Fatal("materialized cycle")
 	}
-	nodes.D(stored).Fields[3].Value = "changed"
+	nodes.D(stored).Fields()[3].Value = "changed"
 	if first.Root().Fields()[3].Value != "a" || second.Root().Fields()[3].Value != "a" {
 		t.Fatal("legacy mutation reached snapshots")
 	}

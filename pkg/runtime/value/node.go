@@ -69,7 +69,7 @@ func (n Node) at(c *valueimpl.Node, d int32) Node {
 func (n Node) d() *valueimpl.Data[valueimpl.Node] { return n.p.D() }
 
 // scalar returns the scalar of a field handle.
-func (n Node) scalar() any { return n.d().Fields[n.field-1].Value }
+func (n Node) scalar() any { return n.d().Fields()[n.field-1].Value }
 
 // IsValid reports whether n refers to a node. The zero Node does not.
 func (n Node) IsValid() bool { return n.p != nil }
@@ -230,7 +230,7 @@ func (n Node) fieldsVisible() bool { return n.field == 0 && n.p.FieldsVisible() 
 // fieldAt returns the handle of the value of the field i of n: the node it holds, the handle of
 // the scalar it holds, or the zero Node for nil.
 func (n Node) fieldAt(i int) Node {
-	switch v := n.d().Fields[i].Value.(type) {
+	switch v := n.d().Fields()[i].Value.(type) {
 	case nil:
 		return Node{}
 	case *valueimpl.Node:
@@ -248,7 +248,7 @@ func (n Node) Field(name string) Node {
 	if !n.fieldsVisible() {
 		return Node{}
 	}
-	for i, f := range n.d().Fields {
+	for i, f := range n.d().Fields() {
 		if f.Name == name {
 			return n.fieldAt(i)
 		}
@@ -263,7 +263,7 @@ func (n Node) Fields() iter.Seq2[string, Node] {
 		if !n.fieldsVisible() {
 			return
 		}
-		for i, f := range n.d().Fields {
+		for i, f := range n.d().Fields() {
 			if !yield(f.Name, n.fieldAt(i)) {
 				return
 			}
@@ -297,7 +297,7 @@ func (n Node) Clone() Node {
 		// A scalar has no node of its own: its copy is a box of the scalar over its range.
 		c := newCloner()
 		box := new(valueimpl.Node)
-		*box.D() = valueimpl.Data[valueimpl.Node]{Kind: valueimpl.BoxKind, Start: int32(n.Start()), End: int32(n.End()), Box: c.value(Node{p: n.p, dist: n.dist}, n.scalar())}
+		*box.D() = valueimpl.NewData(valueimpl.BoxKind, int32(n.Start()), int32(n.End()), 0).WithBox(c.value(Node{p: n.p, dist: n.dist}, n.scalar()))
 		return NodeOf(box)
 	}
 	c := newCloner()
@@ -347,11 +347,11 @@ func (c *cloner) node(n Node) *valueimpl.Node {
 	} else if elems, _ := d.Flat(); elems != nil {
 		od.SetElems(c.value(n, elems).([]*valueimpl.Node))
 	}
-	if d.Fields != nil {
-		od.Fields = make(valueimpl.Fields, len(d.Fields))
-		for i, f := range d.Fields {
+	if d.Fields() != nil {
+		od.SetFields(make(valueimpl.Fields, len(d.Fields())))
+		for i, f := range d.Fields() {
 			f.Value = c.value(n, f.Value)
-			od.Fields[i] = f
+			od.Fields()[i] = f
 		}
 	}
 	return out
@@ -479,22 +479,22 @@ func writeValue(b *strings.Builder, root Node) {
 			f.enter = false
 			switch sh {
 			case valueimpl.ShapeBox:
-				writeScalar(b, d.Box)
+				writeScalar(b, d.Box())
 				stack = stack[:len(stack)-1]
 				continue
 			case valueimpl.ShapeString:
-				if d.Kind.IsNodeType() {
-					b.WriteString(n.Type() + "(" + strconv.Quote(d.Text))
+				if d.Kind().IsNodeType() {
+					b.WriteString(n.Type() + "(" + strconv.Quote(d.Text()))
 					f.close = ")" + ruleSuffix(n)
 				} else {
-					b.WriteString(strconv.Quote(d.Text))
+					b.WriteString(strconv.Quote(d.Text()))
 					f.close = ruleSuffix(n)
 				}
 				f.i = -1
 			case valueimpl.ShapeError:
-				msg, _ := d.Fields.Get("message")
+				msg, _ := d.Fields().Get("message")
 				b.WriteString("error(" + strconv.Quote(fmt.Sprint(msg)))
-				if expected, ok := d.Fields.Get("expected"); ok {
+				if expected, ok := d.Fields().Get("expected"); ok {
 					b.WriteString(" expected " + strconv.Quote(fmt.Sprint(expected)))
 				}
 				b.WriteString(")")
@@ -503,7 +503,7 @@ func writeValue(b *strings.Builder, root Node) {
 				f.elems = refsOf(d)
 				b.WriteString(nodeTypePrefix(n) + "(")
 				f.close = ")" + ruleSuffix(n)
-				if sh == valueimpl.ShapeTuple && d.Labeled {
+				if sh == valueimpl.ShapeTuple && d.Labeled() {
 					f.labels = map[Node][]string{}
 					for _, c := range captureLocations(n) {
 						if c.Side {
@@ -534,7 +534,7 @@ func writeValue(b *strings.Builder, root Node) {
 			continue
 		}
 		if sh == valueimpl.ShapeStruct {
-			fields := d.Fields.Sorted()
+			fields := d.Fields().Sorted()
 			if f.i == len(fields) {
 				b.WriteString(f.close)
 				stack = stack[:len(stack)-1]
@@ -587,7 +587,7 @@ func writeValue(b *strings.Builder, root Node) {
 // nodeTypePrefix returns the name that a node of a named node type puts before its opening
 // bracket, or "".
 func nodeTypePrefix(n Node) string {
-	if n.d().Kind.IsNodeType() {
+	if n.d().Kind().IsNodeType() {
 		return n.Type()
 	}
 	return ""

@@ -21,7 +21,7 @@ import (
 func actionBudgetNodes(n int) []*valueimpl.Node {
 	items := make([]*valueimpl.Node, n)
 	for i := range items {
-		items[i] = (nodes.Ptr(nodes.Data{Start: int32(i), End: int32(i + 1), Terminal: true, Text: "x"}))
+		items[i] = (nodes.Ptr(valueimpl.NewString(nil, int32(i), int32(i+1), "x", valueimpl.FlagTerminal)))
 	}
 	return items
 }

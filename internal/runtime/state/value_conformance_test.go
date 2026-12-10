@@ -8,7 +8,6 @@ import (
 	"syntaxir.dev/sxir/internal/ir/code/action"
 	"syntaxir.dev/sxir/internal/ir/code/exec/conform"
 	"syntaxir.dev/sxir/internal/ir/code/exec/ref"
-	"syntaxir.dev/sxir/internal/runtime/nodes"
 	"syntaxir.dev/sxir/pkg/runtime"
 	"syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
@@ -33,10 +32,10 @@ func (engineValues) Datum(v ref.V) any {
 		kids := make([]*valueimpl.Node, len(v.Items))
 		for i, x := range v.Items {
 			if x.Kind != ref.KNil {
-				kids[i] = p.NewNode(nodes.Data{Kind: valueimpl.BoxKind, Box: engineValues{}.Datum(x)})
+				kids[i] = p.NewNode(valueimpl.NewData(valueimpl.BoxKind, 0, 0, 0).WithBox(engineValues{}.Datum(x)))
 			}
 		}
-		return p.NewNode(nodes.Data{Kind: valueimpl.ListValueKind}.WithElems(kids))
+		return p.NewNode(valueimpl.NewData(valueimpl.ListValueKind, 0, 0, 0).WithElems(kids))
 	}
 	switch v.Kind {
 	case ref.KInt:
@@ -157,7 +156,9 @@ func TestEngineValueConformanceDetectsBrokenEvaluation(t *testing.T) {
 // an arithmetic operator.
 func TestEngineValueBoxedOperands(t *testing.T) {
 	p := &Parser{}
-	box := func(v any) *valueimpl.Node { return p.NewNode(nodes.Data{Kind: valueimpl.BoxKind, Box: v}) }
+	box := func(v any) *valueimpl.Node {
+		return p.NewNode(valueimpl.NewData(valueimpl.BoxKind, 0, 0, 0).WithBox(v))
+	}
 	for _, c := range []struct {
 		op   string
 		l, r any

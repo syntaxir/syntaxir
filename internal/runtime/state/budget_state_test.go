@@ -27,11 +27,11 @@ import (
 )
 
 func undoFixture(p *state.Parser) (*state.Frame, []*valueimpl.Node) {
-	old0 := value.Ptr(value.Data{Text: "old-zero", Fields: valueimpl.Fields{{Name: "keep", Value: "zero"}}})
-	first0 := value.Ptr(value.Data{Text: "first-zero"})
-	latest0 := value.Ptr(value.Data{Text: "latest-zero"})
-	old1 := value.Ptr(value.Data{Text: "old-one"})
-	last1 := value.Ptr(value.Data{Text: "last-one"})
+	old0 := value.Ptr(valueimpl.NewString(nil, 0, 0, "old-zero", 0).WithFields(valueimpl.Fields{{Name: "keep", Value: "zero"}}))
+	first0 := value.Ptr(valueimpl.NewString(nil, 0, 0, "first-zero", 0))
+	latest0 := value.Ptr(valueimpl.NewString(nil, 0, 0, "latest-zero", 0))
+	old1 := value.Ptr(valueimpl.NewString(nil, 0, 0, "old-one", 0))
+	last1 := value.Ptr(valueimpl.NewString(nil, 0, 0, "last-one", 0))
 	f := &state.Frame{Vals: []*valueimpl.Node{latest0, old1}}
 	p.Trail = []state.Undo{{F: f, Slot: 0, Old: old0}, {F: f, Slot: 0, Old: first0}, {F: f, Slot: 1, Old: old1}, {F: f, Slot: 1, Old: last1}}
 	return f, []*valueimpl.Node{old0, first0, old1, last1, latest0}
@@ -42,7 +42,7 @@ func assertUndoRestored(t *testing.T, f *state.Frame, nodes []*valueimpl.Node) {
 	if f.Vals[0] != nodes[0] || f.Vals[1] != nodes[2] {
 		t.Fatalf("restored slots = (%p,%p), want (%p,%p)", f.Vals[0], f.Vals[1], nodes[0], nodes[2])
 	}
-	if value.D(nodes[0]).Text != "old-zero" || value.D(nodes[0]).Fields[0].Value != "zero" || value.D(nodes[1]).Text != "first-zero" || value.D(nodes[2]).Text != "old-one" || value.D(nodes[3]).Text != "last-one" {
+	if value.D(nodes[0]).Text() != "old-zero" || value.D(nodes[0]).Fields()[0].Value != "zero" || value.D(nodes[1]).Text() != "first-zero" || value.D(nodes[2]).Text() != "old-one" || value.D(nodes[3]).Text() != "last-one" {
 		t.Fatal("undo changed a retained Node pointee")
 	}
 }
@@ -72,8 +72,8 @@ func TestBudgetResetUndoChargesNothing(t *testing.T) {
 	p := statetest.NewBudgetParser(runtime.Limits{})
 	f := &state.Frame{Vals: make([]*valueimpl.Node, 257)}
 	for i := range f.Vals {
-		old := value.Ptr(value.Data{Text: "old"})
-		f.Vals[i] = value.Ptr(value.Data{Text: "new"})
+		old := value.Ptr(valueimpl.NewString(nil, 0, 0, "old", 0))
+		f.Vals[i] = value.Ptr(valueimpl.NewString(nil, 0, 0, "new", 0))
 		p.Trail = append(p.Trail, state.Undo{F: f, Slot: i, Old: old})
 	}
 	ctx := statetest.NewPollingContext(1)
@@ -88,7 +88,7 @@ func TestBudgetResetUndoChargesNothing(t *testing.T) {
 		t.Fatalf("reset left %d trail entries", len(p.Trail))
 	}
 	for i := range f.Vals {
-		if value.D(f.Vals[i]).Text != "old" {
+		if value.D(f.Vals[i]).Text() != "old" {
 			t.Fatalf("slot %d not restored: %#v", i, f.Vals[i])
 		}
 	}
@@ -96,60 +96,60 @@ func TestBudgetResetUndoChargesNothing(t *testing.T) {
 
 func TestBudgetAttachCapturesNilFrameAndFieldOrder(t *testing.T) {
 	t.Parallel()
-	retained := value.Ptr(value.Data{Text: "base", Fields: valueimpl.Fields{{Name: "existing", Value: "kept"}}})
+	retained := value.Ptr(valueimpl.NewString(nil, 0, 0, "base", 0).WithFields(valueimpl.Fields{{Name: "existing", Value: "kept"}}))
 	allNil := &state.Frame{Vals: make([]*valueimpl.Node, 320)}
 	p := statetest.NewBudgetParser(runtime.Limits{Compute: 100_000})
 	got := p.AttachCaptures(retained, &program.Scope{Names: make([]string, len(allNil.Vals))}, allNil, 2, 9)
-	if got != retained || len(value.D(retained).Fields) != 1 || value.D(retained).Fields[0].Value != "kept" {
+	if got != retained || len(value.D(retained).Fields()) != 1 || value.D(retained).Fields()[0].Value != "kept" {
 		t.Fatal("all-nil capture frame changed the base node")
 	}
 
 	fields := []string{"first", "duplicate", "third", "duplicate", "late_" + strings.Repeat("p", 80)}
 	values := []*valueimpl.Node{
-		value.Ptr(value.Data{Text: "first-value"}), value.Ptr(value.Data{Text: "old-duplicate"}), value.Ptr(value.Data{Text: "third-value"}), value.Ptr(value.Data{Text: "new-duplicate"}), value.Ptr(value.Data{Text: "late-value"}),
+		value.Ptr(valueimpl.NewString(nil, 0, 0, "first-value", 0)), value.Ptr(valueimpl.NewString(nil, 0, 0, "old-duplicate", 0)), value.Ptr(valueimpl.NewString(nil, 0, 0, "third-value", 0)), value.Ptr(valueimpl.NewString(nil, 0, 0, "new-duplicate", 0)), value.Ptr(valueimpl.NewString(nil, 0, 0, "late-value", 0)),
 	}
-	base := value.Ptr(value.Data{Text: "fresh-body", Fresh: true})
+	base := value.Ptr(valueimpl.NewString(nil, 0, 0, "fresh-body", valueimpl.FlagFresh))
 	result := p.AttachCaptures(base, &program.Scope{Names: fields}, &state.Frame{Vals: values}, 0, 5)
 	if result != base {
 		t.Fatal("fresh body was unexpectedly wrapped")
 	}
 	wantNames := []string{"first", "duplicate", "third", fields[4]}
-	if len(value.D(result).Fields) != len(wantNames) {
-		t.Fatalf("capture field count = %d, want %d", len(value.D(result).Fields), len(wantNames))
+	if len(value.D(result).Fields()) != len(wantNames) {
+		t.Fatalf("capture field count = %d, want %d", len(value.D(result).Fields()), len(wantNames))
 	}
 	for i, name := range wantNames {
-		if value.D(result).Fields[i].Name != name {
-			t.Fatalf("field %d name = %q, want %q", i, value.D(result).Fields[i].Name, name)
+		if value.D(result).Fields()[i].Name != name {
+			t.Fatalf("field %d name = %q, want %q", i, value.D(result).Fields()[i].Name, name)
 		}
 	}
-	if value.D(result).Fields[1].Value != values[3] || value.D(result).Fields[3].Value != values[4] {
+	if value.D(result).Fields()[1].Value != values[3] || value.D(result).Fields()[3].Value != values[4] {
 		t.Fatal("capture overwrite/order semantics changed")
 	}
 }
 
 func TestBudgetAttachCapturesWrapsNonfreshAndSelfCapture(t *testing.T) {
 	t.Parallel()
-	child := value.Ptr(value.Data{Text: "retained-child"})
+	child := value.Ptr(valueimpl.NewString(nil, 0, 0, "retained-child", 0))
 	prior := valueimpl.Fields{{Name: "prior", Value: "unchanged"}}
-	shared := value.Ptr(value.Data{Text: "shared", Fields: append(valueimpl.Fields(nil), prior...)})
+	shared := value.Ptr(valueimpl.NewString(nil, 0, 0, "shared", 0).WithFields(append(valueimpl.Fields(nil), prior...)))
 	p := statetest.NewBudgetParser(runtime.Limits{Compute: 100_000})
 	wrapped := p.AttachCaptures(shared, &program.Scope{Names: []string{"child"}}, &state.Frame{Vals: []*valueimpl.Node{child}}, 4, 7)
 	if wrapped == shared || value.D(wrapped).Len() != 1 || valuetest.At(value.D(wrapped).Elem(0)) != shared {
 		t.Fatal("nonfresh node was not wrapped before capture attachment")
 	}
-	if got, ok := value.D(wrapped).Fields.Get("child"); !ok || got != child {
+	if got, ok := value.D(wrapped).Fields().Get("child"); !ok || got != child {
 		t.Fatalf("wrapped child capture = %v, %t", got, ok)
 	}
-	if !reflect.DeepEqual(value.D(shared).Fields, prior) || value.D(shared).Text != "shared" || value.D(child).Text != "retained-child" {
+	if !reflect.DeepEqual(value.D(shared).Fields(), prior) || value.D(shared).Text() != "shared" || value.D(child).Text() != "retained-child" {
 		t.Fatal("capture attachment modified a retained node")
 	}
 
-	self := value.Ptr(value.Data{Text: "self", Fresh: true})
+	self := value.Ptr(valueimpl.NewString(nil, 0, 0, "self", valueimpl.FlagFresh))
 	got := p.AttachCaptures(self, &program.Scope{Names: []string{"self"}}, &state.Frame{Vals: []*valueimpl.Node{self}}, 1, 2)
 	if got == self || value.D(got).Len() != 1 || valuetest.At(value.D(got).Elem(0)) != self {
 		t.Fatal("self-capture did not wrap the body node")
 	}
-	if val, ok := value.D(got).Fields.Get("self"); !ok || val != self || len(value.D(self).Fields) != 0 {
+	if val, ok := value.D(got).Fields().Get("self"); !ok || val != self || len(value.D(self).Fields()) != 0 {
 		t.Fatal("self-capture fields or source node changed")
 	}
 }
@@ -160,7 +160,7 @@ func TestBudgetAttachCapturesWrapsNonfreshAndSelfCapture(t *testing.T) {
 // than the scope; and that attaching to a node that is not fresh leaves that node unchanged.
 func TestBudgetAttachCapturesWideScopesChargeNothing(t *testing.T) {
 	t.Parallel()
-	base := value.Ptr(value.Data{Text: "retained", Fields: valueimpl.Fields{{Name: "prior", Value: "kept"}}})
+	base := value.Ptr(valueimpl.NewString(nil, 0, 0, "retained", 0).WithFields(valueimpl.Fields{{Name: "prior", Value: "kept"}}))
 	wide := &state.Frame{Vals: make([]*valueimpl.Node, 320)}
 	p := statetest.NewBudgetParser(runtime.Limits{Compute: 128})
 	if err := statetest.CatchFatal(t, func() { _ = p.AttachCaptures(base, &program.Scope{Names: make([]string, 320)}, wide, 0, 1) }); err != nil {
@@ -169,7 +169,7 @@ func TestBudgetAttachCapturesWideScopesChargeNothing(t *testing.T) {
 	if p.Control.Used != 0 {
 		t.Fatalf("all-nil scan charged %d units, want 0", p.Control.Used)
 	}
-	if len(value.D(base).Fields) != 1 || value.D(base).Fields[0].Value != "kept" {
+	if len(value.D(base).Fields()) != 1 || value.D(base).Fields()[0].Value != "kept" {
 		t.Fatal("the all-nil scan changed the retained node")
 	}
 
@@ -178,9 +178,9 @@ func TestBudgetAttachCapturesWideScopesChargeNothing(t *testing.T) {
 	vals := make([]*valueimpl.Node, n)
 	for i := range names {
 		names[i] = fmt.Sprintf("capture_%03d_%s", i, strings.Repeat("common_prefix_", 12))
-		vals[i] = value.Ptr(value.Data{Text: fmt.Sprintf("value-%d", i)})
+		vals[i] = value.Ptr(valueimpl.NewString(nil, 0, 0, fmt.Sprintf("value-%d", i), 0))
 	}
-	retained := value.Ptr(value.Data{Text: "shared-retained", Fields: valueimpl.Fields{{Name: "existing", Value: "stable"}}})
+	retained := value.Ptr(valueimpl.NewString(nil, 0, 0, "shared-retained", 0).WithFields(valueimpl.Fields{{Name: "existing", Value: "stable"}}))
 	p = statetest.NewBudgetParser(runtime.Limits{Compute: 32})
 	var got *valueimpl.Node
 	if err := statetest.CatchFatal(t, func() { got = p.AttachCaptures(retained, &program.Scope{Names: names}, &state.Frame{Vals: vals}, 3, 9) }); err != nil {
@@ -189,10 +189,10 @@ func TestBudgetAttachCapturesWideScopesChargeNothing(t *testing.T) {
 	if p.Control.Used != 0 {
 		t.Fatalf("capture field walk charged %d units, want 0", p.Control.Used)
 	}
-	if got == retained || len(value.D(got).Fields) != n {
-		t.Fatalf("attachment returned the retained node or %d fields, want a new node with %d", len(value.D(got).Fields), n)
+	if got == retained || len(value.D(got).Fields()) != n {
+		t.Fatalf("attachment returned the retained node or %d fields, want a new node with %d", len(value.D(got).Fields()), n)
 	}
-	if len(value.D(retained).Fields) != 1 || value.D(retained).Fields[0].Name != "existing" || value.D(retained).Fields[0].Value != "stable" || value.D(retained).Text != "shared-retained" {
+	if len(value.D(retained).Fields()) != 1 || value.D(retained).Fields()[0].Name != "existing" || value.D(retained).Fields()[0].Value != "stable" || value.D(retained).Text() != "shared-retained" {
 		t.Fatal("capture assembly modified the retained nonfresh node")
 	}
 }

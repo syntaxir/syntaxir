@@ -99,7 +99,7 @@ func TestEnvironmentWalksAndAtomicBind(t *testing.T){
 }
 // A call that finds its entry behind 300 others counts its one unit and nothing for the walk.
 func TestNodeMemoLookupWalk(t *testing.T){
- tail:=&sxirrt.X_memoEntry{X_rule:7,X_node:func()*sxirrt.StoredNode{n:=new(sxirrt.StoredNode);sxirrt.D(n).Text="kept";return n}(),X_ok:true}
+ tail:=&sxirrt.X_memoEntry{X_rule:7,X_node:func()*sxirrt.StoredNode{n:=new(sxirrt.StoredNode);sxirrt.D(n).SetText("kept");return n}(),X_ok:true}
  head:=tail;for i:=0;i<300;i++{head=&sxirrt.X_memoEntry{X_rule:8,X_next:head}}
  p:=unitsParser(&sxirrt.Parser{},1);p.X_memo.X_slots=[]*sxirrt.X_memoEntry{head}
  r:=&sxirrt.Rule{Id:7,Seen:-1,Memo:true}

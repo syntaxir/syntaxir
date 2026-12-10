@@ -42,7 +42,7 @@ func TestStreamPrefixLoadedRepetitions(t *testing.T) {
 							t.Fatalf("got %d rows: %v", len(retained), err)
 						}
 						for _, n := range retained {
-							if nodes.D(nodes.Stored(n.Field("x"))).Text != "x" {
+							if nodes.D(nodes.Stored(n.Field("x"))).Text() != "x" {
 								t.Fatal("retained capture changed")
 							}
 						}

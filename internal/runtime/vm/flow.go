@@ -468,7 +468,7 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 			}
 		case bytecode.FlowUnfresh:
 			if v := *at(n, r[0]); v != nil {
-				nodes.D(v).Fresh = false
+				nodes.D(v).SetFresh(false)
 			}
 		case bytecode.FlowAdd:
 			*at(w, r[0]) = *at(w, r[1]) + *at(w, r[2])
@@ -517,7 +517,7 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 			if in.op == bytecode.FlowNewList {
 				kind = valueimpl.ListKind
 			}
-			nd := nodes.Data{Kind: kind, Start: int32(*at(w, r[1])), End: int32(p.Pos), Fresh: true}
+			nd := valueimpl.NewData(kind, int32(*at(w, r[1])), int32(p.Pos), valueimpl.FlagFresh)
 			nd.InitElems(*at(vs, r[2]))
 			*at(n, r[0]) = p.NewNode(nd)
 		case bytecode.FlowNewVals:
@@ -608,7 +608,7 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 			case int(program.SingleTuple):
 				v = flowShapeTuple(p, x, v, start)
 			default:
-				v = p.NewNode(nodes.Data{Kind: valueimpl.SeqKind, Start: int32(start), End: int32(p.Pos), Fresh: true})
+				v = p.NewNode(valueimpl.NewData(valueimpl.SeqKind, int32(start), int32(p.Pos), valueimpl.FlagFresh))
 			}
 			*at(n, r[0]) = v
 		case bytecode.FlowRunHot:
@@ -751,7 +751,7 @@ func expID(x bytecode.FlowExpectOf) state.ExpID {
 
 // newTerminal returns the terminal node of the text from start to the position (flow.newTerminalNode).
 func newTerminal(p *state.Parser, start int, text string) *valueimpl.Node {
-	return p.NewNode(nodes.Data{Kind: valueimpl.MatchKind, Start: int32(start), End: int32(p.Pos), Text: text, Terminal: true, Fresh: true})
+	return p.NewNode(valueimpl.NewString(valueimpl.MatchKind, int32(start), int32(p.Pos), text, valueimpl.FlagFresh|valueimpl.FlagTerminal))
 }
 
 // expect records the expectation x at the position (flow.expect).

@@ -35,7 +35,7 @@ var engineMutants = []engineMutant{
 	{"the fast path of the value equality negates", "budget_value.go", "ValueEqual", "return p.TextEqual(ls, rs)", "return !p.TextEqual(ls, rs)"},
 	{"a remainder floors", "action_exec.go", "actionBinary", `any(l.(int) % r.(int))`, `any(func() int { m := l.(int) % r.(int); if m != 0 && (m < 0) != (r.(int) < 0) { m += r.(int) }; return m }())`},
 	{"a division floors", "action_exec.go", "actionBinary", `any(l.(int) / r.(int))`, `any(func() int { q := l.(int) / r.(int); if (l.(int)%r.(int) != 0) && ((l.(int) < 0) != (r.(int) < 0)) { q-- }; return q }())`},
-	{"a box is not opened", "action_value_engine.go", "unboxed", "return unboxed(nodes.D(t).Box)", "return v"},
+	{"a box is not opened", "action_value_engine.go", "unboxed", "return unboxed(nodes.D(t).Box())", "return v"},
 	{"Start reads the value", "action_exec.go", "actionMember", "if kind == 1 {", "if kind == 0 {"},
 	{"an unset field of a struct is nil", "action_exec.go", "actionMember", "if !st {\n\t\treturn nil, nil\n\t}", "if true {\n\t\treturn nil, nil\n\t}"},
 	{"a struct has captures", "action_exec.go", "actionMember", "if st {\n\t\t\treturn nil, p.actionError(9", "if false {\n\t\t\treturn nil, p.actionError(9"},

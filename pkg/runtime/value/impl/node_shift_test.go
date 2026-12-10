@@ -8,8 +8,8 @@ import (
 // TestShiftObjects checks the normal form of shift objects and that the methods of a stored node
 // read a shift object as its target at its distance.
 func TestShiftObjects(t *testing.T) {
-	leaf := &Node{d: Data[Node]{Kind: MatchKind, Start: 2, End: 5, Text: "abc", Terminal: true}}
-	tuple := &Node{d: Data[Node]{Kind: SeqKind, Start: 1, End: 6}.WithElems([]*Node{leaf, nil})}
+	leaf := &Node{d: Data[Node]{kind: MatchKind, Start: 2, End: 5, text: "abc", flags: FlagTerminal}}
+	tuple := &Node{d: Data[Node]{kind: SeqKind, Start: 1, End: 6}.WithElems([]*Node{leaf, nil})}
 	s := ShiftHeap(tuple, 10)
 	if !s.IsShift() || Target(s) != tuple || Target(tuple) != tuple || Target(nil) != nil {
 		t.Fatal("Target does not give the target of a shift object")
@@ -37,11 +37,11 @@ func TestShiftObjects(t *testing.T) {
 // stored node and the distance, and not by the pointer that a slot holds: two shift objects of the
 // same node at the same distance are the same element, and a node and its shift are not.
 func TestElementPathByReference(t *testing.T) {
-	leaf := &Node{d: Data[Node]{Kind: MatchKind, Start: 2, End: 5, Text: "abc", Terminal: true}}
-	other := &Node{d: Data[Node]{Kind: MatchKind, Start: 5, End: 6, Text: "d", Terminal: true}}
-	inner := &Node{d: Data[Node]{Kind: SeqKind, Start: 2, End: 5}.WithElems([]*Node{leaf})}
+	leaf := &Node{d: Data[Node]{kind: MatchKind, Start: 2, End: 5, text: "abc", flags: FlagTerminal}}
+	other := &Node{d: Data[Node]{kind: MatchKind, Start: 5, End: 6, text: "d", flags: FlagTerminal}}
+	inner := &Node{d: Data[Node]{kind: SeqKind, Start: 2, End: 5}.WithElems([]*Node{leaf})}
 	// The nested tuple is reached through a shift, so its element is at the distance 3.
-	outer := &Node{d: Data[Node]{Kind: SeqKind, Start: 5, End: 9}.WithElems([]*Node{ShiftHeap(other, 1), ShiftHeap(inner, 3)})}
+	outer := &Node{d: Data[Node]{kind: SeqKind, Start: 5, End: 9}.WithElems([]*Node{ShiftHeap(other, 1), ShiftHeap(inner, 3)})}
 	cases := []struct {
 		name  string
 		x     *Node
@@ -61,7 +61,7 @@ func TestElementPathByReference(t *testing.T) {
 		}
 	}
 	// A capture whose value is a fresh shift object of an element is located at that element.
-	outer.d.Fields = Fields{{Name: "x", Value: ShiftHeap(leaf, 3)}}
+	outer.d.fields = Fields{{Name: "x", Value: ShiftHeap(leaf, 3)}}
 	if locs := CaptureLocationsOf(ShiftHeap(outer, 7)); len(locs) != 1 || locs[0].Side || !slices.Equal(locs[0].Path, []int{1, 0}) {
 		t.Fatalf("capture locations of a shifted node = %+v", locs)
 	}
@@ -72,7 +72,7 @@ func TestElementPathByReference(t *testing.T) {
 // cycles as the stored one does, a slice of nodes held twice included, that an empty or nil slice
 // never takes the result of another, and that other values and a read at distance 0 keep the value.
 func TestShiftField(t *testing.T) {
-	leaf := &Node{d: Data[Node]{Kind: MatchKind, Start: 2, End: 3}}
+	leaf := &Node{d: Data[Node]{kind: MatchKind, Start: 2, End: 3}}
 	if ShiftField(leaf, 0, ShiftHeap) != leaf || ShiftField(7, 5, ShiftHeap) != 7 || ShiftField((*Node)(nil), 5, ShiftHeap).(*Node) != nil {
 		t.Fatal("a read at distance 0, a scalar or a nil node changed")
 	}

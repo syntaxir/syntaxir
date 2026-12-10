@@ -34,7 +34,7 @@ func TestAliasNodeIdentity(t *testing.T) {
 					if v := n.Field("Value"); v.IsValid() {
 						terminal = v
 					}
-					if !terminal.IsValid() || terminal.Type() != "Num" || nodes.D(nodes.Stored(terminal)).Text != "éé" {
+					if !terminal.IsValid() || terminal.Type() != "Num" || nodes.D(nodes.Stored(terminal)).Text() != "éé" {
 						t.Errorf("%s: expected a Num terminal, got %s", unit, codegentest.ResultJSON(terminal, nil))
 					}
 				}

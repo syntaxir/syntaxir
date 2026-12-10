@@ -132,7 +132,7 @@ func TestTraceLifecycleReleasesOwnersAfterGC(t *testing.T) {
 				if sr.Value() != nil {
 					t.Error("stream event retains callback sentinel")
 				}
-				if before != n.String() || nodes.D(nodes.Stored(n.Field("k"))).Text != "a" {
+				if before != n.String() || nodes.D(nodes.Stored(n.Field("k"))).Text() != "a" {
 					t.Fatal("emitted node changed")
 				}
 				runtime.KeepAlive(e)

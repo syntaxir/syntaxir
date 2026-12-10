@@ -672,8 +672,8 @@ func (p *Parser) valueField(fs valueimpl.Fields, name string) (any, bool) {
 	return fs.Get(name)
 }
 
-func (p *Parser) setValueField(fs *valueimpl.Fields, name string, v any) {
-	valueimpl.SetField(fs, name, v)
+func (p *Parser) setValueField(n *valueimpl.Node, name string, v any) {
+	D(n).SetField(name, v)
 }
 func (p *Parser) pushKid(v *valueimpl.Node) { p.KidStack = append(p.KidStack, v) }
 

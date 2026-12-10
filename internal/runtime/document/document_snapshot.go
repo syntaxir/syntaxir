@@ -280,7 +280,7 @@ func (s *Snapshot) Materialize() sxirvalue.Node {
 	for i := range nodes {
 		r := s.graph.at(i)
 		pos := s.graph.position(i, r)
-		nodes[i] = value.Ptr(value.Data{Kind: r.kind, Start: pos.start, End: pos.end, Text: r.text, Fresh: r.fresh, Terminal: r.terminal})
+		nodes[i] = value.Ptr(valueimpl.NewString(r.kind, pos.start, pos.end, r.text, valueimpl.FlagIf(r.fresh, valueimpl.FlagFresh)|valueimpl.FlagIf(r.terminal, valueimpl.FlagTerminal)))
 	}
 	node := func(id int) *valueimpl.Node {
 		if id == 0 {
@@ -308,14 +308,14 @@ func (s *Snapshot) Materialize() sxirvalue.Node {
 			value.D(n).SetElems(elems)
 		}
 		if r.kind == valueimpl.BoxKind {
-			value.D(n).Box = r.fields[0].Value
+			value.D(n).SetBox(r.fields[0].Value)
 		} else if r.fields != nil {
-			value.D(n).Fields = make(valueimpl.Fields, len(r.fields))
+			value.D(n).SetFields(make(valueimpl.Fields, len(r.fields)))
 			for j, f := range r.fields {
 				if id, ok := f.Value.(snapshotRef); ok {
 					f.Value = node(int(id))
 				}
-				value.D(n).Fields[j] = f
+				value.D(n).Fields()[j] = f
 			}
 		}
 	}
@@ -492,14 +492,14 @@ type snapshotKey struct {
 // unsupportedBox returns the dynamic type of the value of a box node that a snapshot cannot hold, as
 // it cannot hold a field value of that type, and nil for any other node.
 func unsupportedBox(n *valueimpl.Node) reflect.Type {
-	if n == nil || value.D(n).Kind != valueimpl.BoxKind {
+	if n == nil || value.D(n).Kind() != valueimpl.BoxKind {
 		return nil
 	}
-	switch value.D(n).Box.(type) {
+	switch value.D(n).Box().(type) {
 	case nil, int, string, bool:
 		return nil
 	}
-	return reflect.TypeOf(value.D(n).Box)
+	return reflect.TypeOf(value.D(n).Box())
 }
 
 // freezeSnapshotGraph registers identities before following their edges. The
@@ -521,18 +521,18 @@ func freezeSnapshotGraph(p *state.Parser, root *valueimpl.Node) (snapshotGraph, 
 			return id, false
 		}
 		p.Spend()
-		r := snapshotRecord{kind: value.D(n).Kind, start: value.D(n).Start + d, end: value.D(n).End + d, text: value.D(n).Text, fresh: value.D(n).Fresh, terminal: value.D(n).Terminal}
+		r := snapshotRecord{kind: value.D(n).Kind(), start: value.D(n).Start + d, end: value.D(n).End + d, text: value.D(n).Text(), fresh: value.D(n).Fresh(), terminal: value.D(n).Terminal()}
 		// A restored list is flat, with the same elements in the same order as a chunked one.
 		if elems, flat := value.D(n).Flat(); !flat || elems != nil {
 			r.children = make([]int, value.D(n).Len())
 		}
-		if value.D(n).Fields != nil {
-			r.fields = make(valueimpl.Fields, len(value.D(n).Fields))
+		if value.D(n).Fields() != nil {
+			r.fields = make(valueimpl.Fields, len(value.D(n).Fields()))
 		}
 		if r.kind == valueimpl.BoxKind {
 			// A box carries its value in the one field of its record, which no accessor exposes
 			// as a field, so a record stays as small as it was.
-			r.fields = valueimpl.Fields{{Value: value.D(n).Box}}
+			r.fields = valueimpl.Fields{{Value: value.D(n).Box()}}
 		}
 		g.nodes = state.GrowSpend(p, g.nodes, 1)
 		g.nodes = append(g.nodes, r)
@@ -558,11 +558,11 @@ func freezeSnapshotGraph(p *state.Parser, root *valueimpl.Node) (snapshotGraph, 
 			child, dist = valueimpl.Follow(child, f.dist+dist)
 		} else {
 			i := f.next - value.D(f.node).Len()
-			if i >= len(value.D(f.node).Fields) {
+			if i >= len(value.D(f.node).Fields()) {
 				stack = stack[:len(stack)-1]
 				continue
 			}
-			field := value.D(f.node).Fields[i]
+			field := value.D(f.node).Fields()[i]
 			edge = snapshotEdge{index: i, name: field.Name}
 			var val any
 			switch v := field.Value.(type) {
@@ -581,7 +581,7 @@ func freezeSnapshotGraph(p *state.Parser, root *valueimpl.Node) (snapshotGraph, 
 		id, fresh := register(child, dist)
 		if edge.child {
 			g.nodes[f.id-1].children[edge.index] = id
-		} else if _, ok := value.D(f.node).Fields[edge.index].Value.(*valueimpl.Node); ok {
+		} else if _, ok := value.D(f.node).Fields()[edge.index].Value.(*valueimpl.Node); ok {
 			g.nodes[f.id-1].fields[edge.index].Value = snapshotRef(id)
 		}
 		f.next++

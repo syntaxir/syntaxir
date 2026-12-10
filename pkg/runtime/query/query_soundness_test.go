@@ -138,7 +138,7 @@ func describeQueryValue(v any, depth int) query.Pattern {
 		p.Value = &val
 	}
 	if p.Category == "struct" || p.Category == "error" {
-		for _, f := range nodes.D(n).Fields {
+		for _, f := range nodes.D(n).Fields() {
 			p.Fields = append(p.Fields, query.FieldPattern{Name: f.Name, Pattern: describeQueryValue(f.Value, depth-1)})
 		}
 	}
