@@ -21,7 +21,10 @@ func TestNodeLayout(t *testing.T) {
 	if unsafe.Sizeof(stored) != unsafe.Sizeof(valueimpl.Data[valueimpl.Node]{}) || uintptr(unsafe.Pointer(stored.D())) != uintptr(unsafe.Pointer(&stored)) {
 		t.Fatalf("a stored node is %d bytes with its Data at %d; Data is %d bytes", unsafe.Sizeof(stored), uintptr(unsafe.Pointer(stored.D()))-uintptr(unsafe.Pointer(&stored)), unsafe.Sizeof(valueimpl.Data[valueimpl.Node]{}))
 	}
-	if s := unsafe.Sizeof(stored); s != 104 {
-		t.Errorf("a stored node is %d bytes, want 104", s)
+	if s := unsafe.Sizeof(stored); s != 32 {
+		t.Errorf("a stored node is %d bytes, want 32", s)
+	}
+	if s := unsafe.Sizeof(valueimpl.Side{}); s != 24 {
+		t.Errorf("a side record is %d bytes, want 24", s)
 	}
 }

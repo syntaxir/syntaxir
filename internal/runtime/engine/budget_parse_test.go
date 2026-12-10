@@ -9,8 +9,10 @@ import (
 	"strings"
 	"testing"
 
+	"syntaxir.dev/sxir/internal/runtime/nodes"
 	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/internal/testing/statetest"
+	"syntaxir.dev/sxir/internal/testing/valuetest"
 	"syntaxir.dev/sxir/pkg/runtime"
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
 )
@@ -217,7 +219,7 @@ func TestBudgetParseControlledUnicodeParity(t *testing.T) {
 						baseline, baseErr := prog.ParseWith("main", input, opts)
 						opts.Limits = runtime.Limits{Compute: 100000}
 						got, err := prog.ParseWith("main", input, opts)
-						if !reflect.DeepEqual(got, baseline) || !reflect.DeepEqual(err, baseErr) {
+						if !valuetest.Equal(nodes.Stored(got), nodes.Stored(baseline)) || !reflect.DeepEqual(err, baseErr) {
 							t.Fatalf("%v/%v/recognize=%v input=%q: controlled=%#v/%#v baseline=%#v/%#v", b, u, recognize, input, got, err, baseline, baseErr)
 						}
 					}

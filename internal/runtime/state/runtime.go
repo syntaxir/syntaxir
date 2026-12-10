@@ -153,6 +153,7 @@ type Parser struct {
 	PtrSlab   []*valueimpl.Node
 	KidStack  []*valueimpl.Node
 	fieldSlab []valueimpl.NodeField
+	sideSlab  []valueimpl.Side
 	// frameStack holds the capture frames (frame_stack.go); streamFrames is its top when a #stream
 	// repetition began, to which each commit rewinds it.
 	frameStack   frameStack
@@ -219,6 +220,9 @@ type Parser struct {
 	// delivered when it splits its chunks. MemKept counts what a stream keeps across its commits:
 	// the node chunks of its prefix and the iterative VM's frames.
 	MemUsed, MemKept uint64
+	// SideRecords counts the side records the parse has taken (NewSide): one per node that holds
+	// both a payload and fields, such as a captured node, whether the result reaches it or not.
+	SideRecords int
 	// NodeChunks counts the node chunks allocated since the last splitChunks.
 	// A negative count tracks the exact-size prefix budget before #stream.
 	NodeChunks  int
@@ -919,15 +923,13 @@ func (p *Parser) AttachCaptures(v *valueimpl.Node, s *program.Scope, f *Frame, s
 		nd.InitElems(append(p.Nodes(1)[:0], v))
 		v = p.NewNode(nd)
 	}
-	if nodes.D(v).Fields() == nil {
-		nodes.D(v).SetFields(p.fields(len(s.Names)))
+	d := nodes.D(v)
+	var room valueimpl.Fields
+	if d.Fields() == nil {
+		room = p.fields(len(s.Names))
 	}
-	nodes.D(v).SetLabeled(p.Prog.RecordsSourceInfo)
-	for i, name := range s.Names {
-		if f.Vals[i] != nil {
-			nodes.D(v).SetField(name, f.Vals[i])
-		}
-	}
+	d.SetLabeled(p.Prog.RecordsSourceInfo)
+	d.AttachFields(s.Names, f.Vals, room, p)
 	return v
 }
 

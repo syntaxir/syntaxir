@@ -84,16 +84,16 @@ func TestDataElems(t *testing.T) {
 		}
 	}
 	// A box holds its value in Box, which is never read as a chunked list.
-	box := Data[elem]{kind: BoxKind, box: NewChunked(want)}
+	box := Data[elem]{kind: BoxKind}.WithBox(NewChunked(want))
 	if box.Chunked() != nil || box.Len() != 0 {
 		t.Fatal("a box is read as a chunked list")
 	}
 	chunked.SetElems(want[:3])
-	if chunked.Chunked() != nil || chunked.box != nil || chunked.Len() != 3 {
+	if chunked.Chunked() != nil || chunked.form() != formElems || chunked.Len() != 3 {
 		t.Fatal("SetElems leaves the tree")
 	}
 	chunked.SetChunked(nil)
-	if chunked.Len() != 0 || chunked.box != nil {
+	if chunked.Len() != 0 || chunked.form() != formNone {
 		t.Fatal("an empty tree is not an empty flat list")
 	}
 	defer func() {
@@ -128,7 +128,7 @@ func TestDataElemsAt(t *testing.T) {
 					t.Fatalf("list at %d, distance %d: AppendElemsAt differs at %d", c.list, dist, i)
 				}
 			}
-			if dist != 0 && c.d == &flat && &got[0] == &flat.children[0] {
+			if dist != 0 && c.d == &flat && &got[0] == &flat.flat()[0] {
 				t.Fatal("MaterializeElemsAt returns the node's own slice under a distance")
 			}
 		}
