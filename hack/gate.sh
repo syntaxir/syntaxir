@@ -23,7 +23,7 @@
 #           closed: it is planned when the affected packages cannot be computed); then go generate
 #           ./internal/backend/... ./internal/runtime/state/sharedsrc ./bench ./internal/frontend/parser ./spec/language/... ./internal/optcatalog with a check that it changed
 #           nothing.
-#   full    only the long tier of the affected packages (the test-long step that engine also plans; a step that two
+#   full    only the long tier of the affected packages (the test-long and test-long-print steps that engine also plans; a step that two
 #           levels share runs once).
 #   all     go test -tags sxir_long ./... (the whole tree, in the long tier), with the longest packages named first,
 #           for a release; it replaces the affected-package test steps that engine and full plan.
@@ -56,8 +56,9 @@
 # SXIR_MEM_BUDGET_GB (default 32): a binary starts only when there is room for it, and when the sum passes the budget
 # the largest part is stopped, a test binary with its goroutine stacks and "memory budget exceeded". go runs at most
 # -p binaries at once (the budget over SXIR_MEM_PER_TEST_GB, default 4, and the CPU bound below), and the shards of
-# internal/backend/codegen/golang/print count toward that number: their invocation of the other packages runs with the
-# rest. A failure to set the guard up stops the gate with status 2. A gate run outside the queue
+# internal/backend/codegen/golang/print count toward that number. That package's tests are a step of their own
+# (test-print, test-long-print; see affected_cmd), so that with a step wrapper no job holds the memory of both it and
+# the other packages. A failure to set the guard up stops the gate with status 2. A gate run outside the queue
 # scripts is a guarded job of its own (hack/memguard-lib.sh mg_run: the history of its command, or the whole budget when
 # it has none; SXIR_MEM_CLASS=light plans a light job), waits until the reservation fits, runs under a watch that counts
 # its other processes, and exits 76 when memory stops it. A gate with GATE_STEP_WRAP set (run-gate.sh) holds no memory
@@ -132,72 +133,84 @@ step() {
 # stale silently.
 export GATE_HEAVY='syntaxir.dev/sxir/internal/backend/codegen/golang/print syntaxir.dev/sxir/internal/backend/codegen/common syntaxir.dev/sxir/internal/runtime/engine syntaxir.dev/sxir/internal/backend/codegen/typescript/print syntaxir.dev/sxir/spec/language syntaxir.dev/sxir/pkg/runtime/libgo syntaxir.dev/sxir/internal/testing/complexitytest'
 
-# affected_cmd GO-TEST-ARGS: go test over the packages of the changes since $GATE_BASE and their reverse dependencies,
-# those of $GATE_HEAVY first. internal/backend/codegen/golang/print, the longest package, runs as GATE_SHARDS (default 2) concurrent
-# invocations, each with the top-level tests (Test, Fuzz and Example functions, from go test -list) of one shard, beside a
-# third invocation for the other packages; only when it is affected. The sharding fails closed: when the list fails, is
-# empty or the shards do not add up to it, the package runs unsharded with the others. A failed shard fails the step.
-# A shard runs at most GATE_SHARD_CHILD_BUILDS (default 2) go or node children at once (SXIR_TEST_CHILD_BUILDS,
-# internal/testing/childexec): its tests compile generated parsers, one package per child, so that a shard stays
-# near its own memory plus two compiles, about 6 GB; the other binaries plan theirs from their memory share.
+# affected_cmd GO-TEST-ARGS PART: go test over the packages of the changes since $GATE_BASE and their reverse
+# dependencies, in one of two parts that the gate plans as steps of their own: "print" runs
+# internal/backend/codegen/golang/print, the longest package, when it is affected, and "rest" every other affected
+# package, those of $GATE_HEAVY first. Each part is its own step, so that with a step wrapper each is a job with its own
+# reservation (run_step): the queue admits the two side by side while both fit in the budget and one after the other
+# otherwise, and neither job has to hold the memory of both. When the affected packages cannot be computed, both parts
+# fail closed: print runs, and rest runs every other package of the module. The print part runs as GATE_SHARDS
+# (default 2) concurrent invocations, each with the top-level tests (Test, Fuzz and Example functions, from go test
+# -list) of one shard. The sharding fails closed: when the list fails, is empty or the shards do not add up to it, the
+# package runs unsharded. A failed shard fails the step. A shard runs at most GATE_SHARD_CHILD_BUILDS (default 2) go or
+# node children at once (SXIR_TEST_CHILD_BUILDS, internal/testing/childexec): its tests compile generated parsers, one
+# package per child, so that a shard stays near its own memory plus two compiles, about 6 GB.
 affected_cmd() {
 	local tpl
 	IFS= read -r -d '' tpl <<'EOS' || true
 args='@ARGS@'
-raw=$("${GATE_AFFECTED_CMD:-hack/affected-tests.sh}" "$GATE_BASE" HEAD) || { echo "gate: the affected packages could not be computed; testing every package" >&2; exec go test -count=1 $args $GATE_HEAVY ./...; }
-pkgs=$(printf "%s\n" "$raw" | grep -v "^#" || true)
-[ -n "$pkgs" ] || { echo "gate: no package affected since $GATE_BASE"; exit 0; }
+part='@PART@'
+shardpkg=syntaxir.dev/sxir/internal/backend/codegen/golang/print
+if raw=$("${GATE_AFFECTED_CMD:-hack/affected-tests.sh}" "$GATE_BASE" HEAD); then
+	pkgs=$(printf "%s\n" "$raw" | grep -v "^#" || true)
+else
+	echo "gate: the affected packages could not be computed; testing every package" >&2
+	pkgs=$(go list ./...) || { echo "gate: go list ./... failed" >&2; exit 1; }
+fi
+if [ "$part" = print ]; then
+	printf "%s\n" "$pkgs" | grep -Fxq "$shardpkg" || { echo "gate: $shardpkg is not affected since $GATE_BASE"; exit 0; }
+	echo "gate: affected $shardpkg"
+	shards=${GATE_SHARDS:-2}
+	procs=0
+	for f in ${GOFLAGS:-}; do case $f in -p=*) procs=${f#-p=} ;; esac; done
+	if [ "$procs" -gt 0 ] && [ "$shards" -gt "$procs" ]; then shards=$procs; fi
+	if [ "$shards" -gt 1 ]; then
+		list=$(go test $args -list . "$shardpkg" 2>/dev/null | grep -E "^(Test|Fuzz|Example)" | sort || true)
+		n=$(printf "%s\n" "$list" | grep -c . || true)
+		if [ "$n" -ge "$shards" ]; then
+			d=$(mktemp -d "${TMPDIR:-/tmp}/gate-shards.XXXXXX")
+			k=0; joined=
+			while [ "$k" -lt "$shards" ]; do
+				chunk=$(printf "%s\n" "$list" | awk -v k="$k" -v s="$shards" "NR % s == k")
+				printf "%s\n" "$chunk" > "$d/part.$k"
+				joined="$joined$chunk"$'\n'
+				k=$((k + 1))
+			done
+			if [ "$(printf "%s" "$joined" | sort)" = "$list" ]; then
+				echo "gate: $shardpkg: $n tests in $shards shards"
+				k=0
+				while [ "$k" -lt "$shards" ]; do
+					re="^($(paste -sd"|" "$d/part.$k"))\$"
+					( SXIR_TEST_CHILD_BUILDS=${GATE_SHARD_CHILD_BUILDS:-2} go test -count=1 $args -run "$re" "$shardpkg" >"$d/out.$k" 2>&1; echo $? >"$d/rc.$k" ) &
+					k=$((k + 1))
+				done
+				wait
+				bad=0
+				for t in $(seq 0 $((shards - 1))); do
+					echo "gate: == shard $t (exit $(cat "$d/rc.$t" 2>/dev/null || echo 1))"
+					cat "$d/out.$t" 2>/dev/null
+					[ "$(cat "$d/rc.$t" 2>/dev/null || echo 1)" = 0 ] || bad=1
+				done
+				rm -rf "$d"
+				exit $bad
+			fi
+			echo "gate: the shards of $shardpkg do not add up to its test list; running it unsharded" >&2
+			rm -rf "$d"
+		else
+			echo "gate: no test list for $shardpkg; running it unsharded" >&2
+		fi
+	fi
+	exec go test -count=1 $args "$shardpkg"
+fi
+pkgs=$(printf "%s\n" "$pkgs" | grep -Fvx "$shardpkg" || true)
+[ -n "$pkgs" ] || { echo "gate: no package other than $shardpkg affected since $GATE_BASE"; exit 0; }
 echo "$pkgs" | sed "s/^/gate: affected /"
 first=$(for h in $GATE_HEAVY; do printf "%s\n" "$pkgs" | grep -Fx "$h" || true; done)
 rest=$(printf "%s\n" "$pkgs" | grep -Fvx -f <(printf "%s\n" $GATE_HEAVY) || true)
-shardpkg=syntaxir.dev/sxir/internal/backend/codegen/golang/print
-shards=${GATE_SHARDS:-2}
-procs=0
-for f in ${GOFLAGS:-}; do case $f in -p=*) procs=${f#-p=} ;; esac; done
-if [ "$procs" -gt 0 ] && [ "$shards" -gt "$procs" ]; then shards=$procs; fi
-if [ "$shards" -gt 1 ] && printf "%s\n" "$pkgs" | grep -Fxq "$shardpkg"; then
-	list=$(go test $args -list . "$shardpkg" 2>/dev/null | grep -E "^(Test|Fuzz|Example)" | sort || true)
-	n=$(printf "%s\n" "$list" | grep -c . || true)
-	if [ "$n" -ge "$shards" ]; then
-		d=$(mktemp -d "${TMPDIR:-/tmp}/gate-shards.XXXXXX")
-		k=0; joined=
-		while [ "$k" -lt "$shards" ]; do
-			part=$(printf "%s\n" "$list" | awk -v k="$k" -v s="$shards" "NR % s == k")
-			printf "%s\n" "$part" > "$d/part.$k"
-			joined="$joined$part"$'\n'
-			k=$((k + 1))
-		done
-		if [ "$(printf "%s" "$joined" | sort)" = "$list" ]; then
-			echo "gate: $shardpkg: $n tests in $shards shards"
-			others=$(printf "%s\n" $first $rest | grep -Fvx "$shardpkg" || true)
-			k=0
-			while [ "$k" -lt "$shards" ]; do
-				re="^($(paste -sd"|" "$d/part.$k"))\$"
-				( SXIR_TEST_CHILD_BUILDS=${GATE_SHARD_CHILD_BUILDS:-2} go test -count=1 $args -run "$re" "$shardpkg" >"$d/out.$k" 2>&1; echo $? >"$d/rc.$k" ) &
-				k=$((k + 1))
-			done
-			po=
-			if [ "$procs" -gt 0 ]; then po="-p $((procs > shards ? procs - shards : 1))"; fi
-			if [ -n "$others" ]; then ( go test -count=1 $args $po $others >"$d/out.o" 2>&1; echo $? >"$d/rc.o" ) & else echo 0 >"$d/rc.o"; : >"$d/out.o"; fi
-			wait
-			bad=0
-			for t in $(seq 0 $((shards - 1))) o; do
-				echo "gate: == shard $t (exit $(cat "$d/rc.$t" 2>/dev/null || echo 1))"
-				cat "$d/out.$t" 2>/dev/null
-				[ "$(cat "$d/rc.$t" 2>/dev/null || echo 1)" = 0 ] || bad=1
-			done
-			rm -rf "$d"
-			exit $bad
-		fi
-		echo "gate: the shards of $shardpkg do not add up to its test list; running it unsharded" >&2
-		rm -rf "$d"
-	else
-		echo "gate: no test list for $shardpkg; running it unsharded" >&2
-	fi
-fi
-go test -count=1 $args $first $rest
+exec go test -count=1 $args $first $rest
 EOS
-	printf '%s' "${tpl//@ARGS@/$1}"
+	tpl=${tpl//@ARGS@/$1}
+	printf '%s' "${tpl//@PART@/$2}"
 }
 # snap hashes the tracked changes and the untracked files, to see that a step left the tree as it found it.
 snap_def='snap() { { git diff HEAD --binary; git ls-files -o --exclude-standard -z | xargs -0 shasum 2>/dev/null || true; } | shasum; }'
@@ -279,14 +292,24 @@ if want code || want engine; then
 	step vet 'go vet ./...' 'go vet ./...'
 	step vet-tags 'hack/vet-tags.sh (go vet under each sxir_* build tag of the packages it constrains)' hack/vet-tags.sh
 	if ! want engine && ! want full && ! want all; then
-		step test 'go test of the affected packages (internal/backend/codegen/golang/print in shards when affected)' "$(affected_cmd '-timeout 45m')"
+		step test 'go test of the affected packages other than internal/backend/codegen/golang/print' "$(affected_cmd '-timeout 45m' rest)" beside
+		if aff_has_pkg internal/backend/codegen/golang/print; then
+			step test-print 'go test of internal/backend/codegen/golang/print, in shards' "$(affected_cmd '-timeout 45m' print)" beside
+		else
+			skipstep test-print "internal/backend/codegen/golang/print is not affected since $base"
+		fi
 	fi
 fi
 if want engine || want full || want all; then
 	if want all; then
 		step test-all 'go test -tags sxir_long ./... (the whole tree, the longest packages first)' 'go test -count=1 -tags sxir_long -timeout 90m $GATE_HEAVY ./...' beside
 	else
-		step test-long 'go test -tags sxir_long of the affected packages (internal/backend/codegen/golang/print in shards when affected)' "$(affected_cmd '-tags sxir_long -timeout 90m')" beside
+		step test-long 'go test -tags sxir_long of the affected packages other than internal/backend/codegen/golang/print' "$(affected_cmd '-tags sxir_long -timeout 90m' rest)" beside
+		if aff_has_pkg internal/backend/codegen/golang/print; then
+			step test-long-print 'go test -tags sxir_long of internal/backend/codegen/golang/print, in shards' "$(affected_cmd '-tags sxir_long -timeout 90m' print)" beside
+		else
+			skipstep test-long-print "internal/backend/codegen/golang/print is not affected since $base"
+		fi
 	fi
 fi
 if want engine || want all; then
@@ -336,7 +359,7 @@ if [ "$dry" = 1 ]; then
 	done
 	case " ${names[*]} " in *" test"* | *" test-long "* | *" test-all "*) echo "gate: affected packages since $base:"; "${GATE_AFFECTED_CMD:-hack/affected-tests.sh}" "$base" HEAD | sed 's/^/  /' ;; esac
 	if [ "${GATE_SHARDS:-2}" -gt 1 ] && case " ${names[*]} " in *" test"* | *" test-long "*) true ;; *) false ;; esac && affected_load && [ "$aff_state" = ok ] && has_line "$aff_raw" -x syntaxir.dev/sxir/internal/backend/codegen/golang/print; then
-		echo "gate: internal/backend/codegen/golang/print is affected: its tests run in ${GATE_SHARDS:-2} concurrent shards (go test -list), beside the other packages"
+		echo "gate: internal/backend/codegen/golang/print is affected: its tests run in ${GATE_SHARDS:-2} concurrent shards (go test -list), as a step of their own beside the other packages"
 	fi
 	exit 0
 fi
