@@ -1270,6 +1270,27 @@ var rulesExtras = [...]ruleExtra{
 	{71, "", "Nmtoken", "", 0},
 }
 
+var structKind152 = rt.StructKind("Document", "Decl", "Prolog", "Doctype", "Root", "Epilog")
+var structKind153 = rt.StructKind("XMLDecl", "Version", "Encoding", "Standalone")
+var structKind154 = rt.StructKind("PI", "Target", "Data")
+var structKind155 = rt.StructKind("Doctype", "Name", "ExternalID", "Subset")
+var structKind156 = rt.StructKind("ExternalID", "System")
+var structKind157 = rt.StructKind("ExternalID", "Public", "System")
+var structKind158 = rt.StructKind("ElementDecl", "Name", "Content")
+var structKind159 = rt.StructKind("Mixed", "Names")
+var structKind160 = rt.StructKind("Choice", "Items", "Occur")
+var structKind161 = rt.StructKind("Sequence", "Items", "Occur")
+var structKind162 = rt.StructKind("NameParticle", "Name", "Occur")
+var structKind163 = rt.StructKind("AttlistDecl", "Name", "Defs")
+var structKind164 = rt.StructKind("AttDef", "Name", "Type", "Default", "Value")
+var structKind165 = rt.StructKind("NotationType", "Names")
+var structKind166 = rt.StructKind("Enumeration", "Values")
+var structKind167 = rt.StructKind("EntityDecl", "Parameter", "Name", "Value", "ExternalID", "NData")
+var structKind168 = rt.StructKind("EntityDecl", "Parameter", "Name", "Value", "ExternalID")
+var structKind169 = rt.StructKind("NotationDecl", "Name", "ExternalID")
+var structKind170 = rt.StructKind("Element", "Name", "Attrs", "Content")
+var structKind171 = rt.StructKind("Attribute", "Name", "Value")
+
 var sxirStructs = [][]string{
 	{"AttDef", "Name", "-", "Type", "-", "Default", "n", "Value", "n"},
 	{"AttlistDecl", "Name", "-", "Defs", "l"},
@@ -1312,11 +1333,11 @@ var sxirNodeTypeNames = [][2]string{
 	{"YesNo", "YesNo"},
 }
 
-var scope153 = []string{}
-var scope162 = []string{"n"}
-var scope164 = []string{}
-var scope166 = []string{}
-var scope170 = []string{}
+var scope173 = []string{}
+var scope182 = []string{"n"}
+var scope184 = []string{}
+var scope186 = []string{}
+var scope190 = []string{}
 
 var recRulesSpec = [...]ruleSpec{
 	{"main", &sh143, rt.RuleNovalue, 0, 0, 0},
@@ -1408,7 +1429,7 @@ var recRulesExtras = [...]ruleExtra{
 	{69, "", "Name", "", 0},
 }
 
-var scope175 = []string{"n"}
+var scope195 = []string{"n"}
 
 func init() {
 	rules = rt.NewRules(rulesSpec[:], rulesStrs[:], rulesExtras[:])
@@ -1431,7 +1452,7 @@ func init() {
 		tf8 := c.Cap(2)
 		tf9 := c.Cap(4)
 		tf10 := c.Cap(5)
-		tn11 := c.ActionStruct("Document", 5)
+		tn11 := c.ActionStruct(structKind152, 5)
 		tfirst12 := true
 		c.ActionSetField(tn11, "Decl", tf1)
 		tfirst12 = c.P.ActionCover(tn11, tf1, tfirst12)
@@ -1460,7 +1481,7 @@ func init() {
 		tf1 := c.Cap(0)
 		tf2 := c.Cap(1)
 		tf3 := c.Cap(2)
-		tn4 := c.ActionStruct("XMLDecl", 3)
+		tn4 := c.ActionStruct(structKind153, 3)
 		tfirst5 := true
 		c.ActionSetField(tn4, "Version", tf1)
 		tfirst5 = c.P.ActionCover(tn4, tf1, tfirst5)
@@ -1491,7 +1512,7 @@ func init() {
 	rules[13].Action = func(c *rt.ActCtx) (any, any) {
 		tf1 := c.Cap(0)
 		tf2 := c.Cap(1)
-		tn3 := c.ActionStruct("PI", 2)
+		tn3 := c.ActionStruct(structKind154, 2)
 		tfirst4 := true
 		c.ActionSetField(tn3, "Target", tf1)
 		tfirst4 = c.P.ActionCover(tn3, tf1, tfirst4)
@@ -1512,7 +1533,7 @@ func init() {
 		tk5 := c.P.Kids(tm3)
 		tn6 := c.P.ActionHullLogical(c, false, tk5)
 		tf7 := any(tn6)
-		tn8 := c.ActionStruct("Doctype", 3)
+		tn8 := c.ActionStruct(structKind155, 3)
 		tfirst9 := true
 		c.ActionSetField(tn8, "Name", tf1)
 		tfirst9 = c.P.ActionCover(tn8, tf1, tfirst9)
@@ -1536,7 +1557,7 @@ func init() {
 	rules[20].Body = e45
 	rules[20].Action = func(c *rt.ActCtx) (any, any) {
 		tf1 := c.Cap(0)
-		tn2 := c.ActionStruct("ExternalID", 1)
+		tn2 := c.ActionStruct(structKind156, 1)
 		tfirst3 := true
 		c.ActionSetField(tn2, "System", tf1)
 		tfirst3 = c.P.ActionCover(tn2, tf1, tfirst3)
@@ -1547,7 +1568,7 @@ func init() {
 	rules[21].Action = func(c *rt.ActCtx) (any, any) {
 		tf1 := c.Cap(0)
 		tf2 := c.Cap(1)
-		tn3 := c.ActionStruct("ExternalID", 2)
+		tn3 := c.ActionStruct(structKind157, 2)
 		tfirst4 := true
 		c.ActionSetField(tn3, "Public", tf1)
 		tfirst4 = c.P.ActionCover(tn3, tf1, tfirst4)
@@ -1568,7 +1589,7 @@ func init() {
 	rules[28].Action = func(c *rt.ActCtx) (any, any) {
 		tf1 := c.Cap(0)
 		tf2 := c.Cap(1)
-		tn3 := c.ActionStruct("ElementDecl", 2)
+		tn3 := c.ActionStruct(structKind158, 2)
 		tfirst4 := true
 		c.ActionSetField(tn3, "Name", tf1)
 		tfirst4 = c.P.ActionCover(tn3, tf1, tfirst4)
@@ -1603,7 +1624,7 @@ func init() {
 		tk10 := c.P.Kids(tm1)
 		tn11 := c.P.ActionHullLogical(c, false, tk10)
 		tf12 := any(tn11)
-		tn13 := c.ActionStruct("Mixed", 1)
+		tn13 := c.ActionStruct(structKind159, 1)
 		tfirst14 := true
 		c.ActionSetField(tn13, "Names", tf12)
 		tfirst14 = c.P.ActionCover(tn13, tf12, tfirst14)
@@ -1627,7 +1648,7 @@ func init() {
 		tn5 := c.P.ActionHullLogical(c, false, tk4)
 		tf6 := any(tn5)
 		tf7 := c.Cap(2)
-		tn8 := c.ActionStruct("Choice", 2)
+		tn8 := c.ActionStruct(structKind160, 2)
 		tfirst9 := true
 		c.ActionSetField(tn8, "Items", tf6)
 		tfirst9 = c.P.ActionCover(tn8, tf6, tfirst9)
@@ -1653,7 +1674,7 @@ func init() {
 		tn5 := c.P.ActionHullLogical(c, false, tk4)
 		tf6 := any(tn5)
 		tf7 := c.Cap(2)
-		tn8 := c.ActionStruct("Sequence", 2)
+		tn8 := c.ActionStruct(structKind161, 2)
 		tfirst9 := true
 		c.ActionSetField(tn8, "Items", tf6)
 		tfirst9 = c.P.ActionCover(tn8, tf6, tfirst9)
@@ -1667,7 +1688,7 @@ func init() {
 	rules[36].Action = func(c *rt.ActCtx) (any, any) {
 		tf1 := c.Cap(0)
 		tf2 := c.Cap(1)
-		tn3 := c.ActionStruct("NameParticle", 2)
+		tn3 := c.ActionStruct(structKind162, 2)
 		tfirst4 := true
 		c.ActionSetField(tn3, "Name", tf1)
 		tfirst4 = c.P.ActionCover(tn3, tf1, tfirst4)
@@ -1684,7 +1705,7 @@ func init() {
 			return nil, tf2
 		}
 		tv3 := any(c.NewListLogical(ti2))
-		tn4 := c.ActionStruct("AttlistDecl", 2)
+		tn4 := c.ActionStruct(structKind163, 2)
 		tfirst5 := true
 		c.ActionSetField(tn4, "Name", tf1)
 		tfirst5 = c.P.ActionCover(tn4, tf1, tfirst5)
@@ -1699,7 +1720,7 @@ func init() {
 		tf2 := c.Cap(1)
 		tf3 := c.Cap(2)
 		tf4 := c.Cap(3)
-		tn5 := c.ActionStruct("AttDef", 4)
+		tn5 := c.ActionStruct(structKind164, 4)
 		tfirst6 := true
 		c.ActionSetField(tn5, "Name", tf1)
 		tfirst6 = c.P.ActionCover(tn5, tf1, tfirst6)
@@ -1728,7 +1749,7 @@ func init() {
 		tk4 := c.P.Kids(tm1)
 		tn5 := c.P.ActionHullLogical(c, false, tk4)
 		tf6 := any(tn5)
-		tn7 := c.ActionStruct("NotationType", 1)
+		tn7 := c.ActionStruct(structKind165, 1)
 		tfirst8 := true
 		c.ActionSetField(tn7, "Names", tf6)
 		tfirst8 = c.P.ActionCover(tn7, tf6, tfirst8)
@@ -1751,7 +1772,7 @@ func init() {
 		tk4 := c.P.Kids(tm1)
 		tn5 := c.P.ActionHullLogical(c, false, tk4)
 		tf6 := any(tn5)
-		tn7 := c.ActionStruct("Enumeration", 1)
+		tn7 := c.ActionStruct(structKind166, 1)
 		tfirst8 := true
 		c.ActionSetField(tn7, "Values", tf6)
 		tfirst8 = c.P.ActionCover(tn7, tf6, tfirst8)
@@ -1764,7 +1785,7 @@ func init() {
 		tf2 := c.Cap(1)
 		tf3 := c.Cap(2)
 		tf4 := c.Cap(3)
-		tn5 := c.ActionStruct("EntityDecl", 5)
+		tn5 := c.ActionStruct(structKind167, 5)
 		tfirst6 := true
 		c.ActionSetField(tn5, "Parameter", any(false))
 		tfirst6 = c.P.ActionCover(tn5, any(false), tfirst6)
@@ -1784,7 +1805,7 @@ func init() {
 		tf1 := c.Cap(0)
 		tf2 := c.Cap(1)
 		tf3 := c.Cap(2)
-		tn4 := c.ActionStruct("EntityDecl", 4)
+		tn4 := c.ActionStruct(structKind168, 4)
 		tfirst5 := true
 		c.ActionSetField(tn4, "Parameter", any(true))
 		tfirst5 = c.P.ActionCover(tn4, any(true), tfirst5)
@@ -1805,7 +1826,7 @@ func init() {
 	rules[52].Action = func(c *rt.ActCtx) (any, any) {
 		tf1 := c.Cap(0)
 		tf2 := c.Cap(1)
-		tn3 := c.ActionStruct("NotationDecl", 2)
+		tn3 := c.ActionStruct(structKind169, 2)
 		tfirst4 := true
 		c.ActionSetField(tn3, "Name", tf1)
 		tfirst4 = c.P.ActionCover(tn3, tf1, tfirst4)
@@ -1818,7 +1839,7 @@ func init() {
 	rules[54].Action = func(c *rt.ActCtx) (any, any) {
 		tf1 := c.Cap(0)
 		tf2 := c.Cap(1)
-		tn3 := c.ActionStruct("ExternalID", 2)
+		tn3 := c.ActionStruct(structKind157, 2)
 		tfirst4 := true
 		c.ActionSetField(tn3, "Public", tf1)
 		tfirst4 = c.P.ActionCover(tn3, tf1, tfirst4)
@@ -1843,7 +1864,7 @@ func init() {
 		tk6 := c.P.Kids(tm4)
 		tn7 := c.P.ActionHullLogical(c, false, tk6)
 		tf8 := any(tn7)
-		tn9 := c.ActionStruct("Element", 3)
+		tn9 := c.ActionStruct(structKind170, 3)
 		tfirst10 := true
 		c.ActionSetField(tn9, "Name", tf1)
 		tfirst10 = c.P.ActionCover(tn9, tf1, tfirst10)
@@ -1858,7 +1879,7 @@ func init() {
 	rules[56].Action = func(c *rt.ActCtx) (any, any) {
 		tf1 := c.Cap(0)
 		tf2 := c.Cap(1)
-		tn3 := c.ActionStruct("Attribute", 2)
+		tn3 := c.ActionStruct(structKind171, 2)
 		tfirst4 := true
 		c.ActionSetField(tn3, "Name", tf1)
 		tfirst4 = c.P.ActionCover(tn3, tf1, tfirst4)
@@ -1892,24 +1913,24 @@ func init() {
 	}
 	recRules = rt.NewRules(recRulesSpec[:], recRulesStrs[:], recRulesExtras[:])
 	sxirRecGrammar.SetRules(recRules, 16)
-	recRules[0].Body = e152
-	recRules[1].Body = e154
-	recRules[10].Body = e155
-	recRules[11].Body = e156
-	recRules[13].Body = e157
-	recRules[19].Body = e158
-	recRules[20].Body = e159
-	recRules[22].Body = e160
-	recRules[25].Body = e161
-	recRules[32].Body = e163
-	recRules[33].Body = e165
-	recRules[34].Body = e167
-	recRules[35].Body = e168
-	recRules[49].Body = e169
-	recRules[55].Body = e171
-	recRules[57].Body = e172
-	recRules[66].Body = e173
-	recRules[71].Body = e174
+	recRules[0].Body = e172
+	recRules[1].Body = e174
+	recRules[10].Body = e175
+	recRules[11].Body = e176
+	recRules[13].Body = e177
+	recRules[19].Body = e178
+	recRules[20].Body = e179
+	recRules[22].Body = e180
+	recRules[25].Body = e181
+	recRules[32].Body = e183
+	recRules[33].Body = e185
+	recRules[34].Body = e187
+	recRules[35].Body = e188
+	recRules[49].Body = e189
+	recRules[55].Body = e191
+	recRules[57].Body = e192
+	recRules[66].Body = e193
+	recRules[71].Body = e194
 	sxirGrammar.Starts = []string{"main"}
 	sxirGrammar.DefaultStart = "main"
 	sxirRecGrammar.Share(sxirGrammar)
@@ -6807,7 +6828,7 @@ fail:
 	return nil, false
 }
 
-func e152(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e172(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var v *rt.StoredNode
 	var x1, x4, x7 int
 	var ok bool
@@ -6860,7 +6881,7 @@ fail:
 	return nil, false
 }
 
-func e154(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e174(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var x1, x2 *rt.CaptureFrame
 	var x4 rt.Mark
 	var ok bool
@@ -6870,7 +6891,7 @@ func e154(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		}
 		x4 = p.Mark()
 		x2 = p.Frame
-		x1 = p.NewFrame(len(scope153))
+		x1 = p.NewFrame(len(scope173))
 		p.Frame = x1
 		if _, ok = q74(p); !ok {
 			goto L5
@@ -6896,7 +6917,7 @@ fail:
 	return nil, false
 }
 
-func e155(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e175(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var ok bool
 	if _, ok = q74(p); !ok {
 		goto fail
@@ -6915,7 +6936,7 @@ fail:
 	return nil, false
 }
 
-func e156(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e176(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var ok bool
 	if p.Pos+4 <= len(p.Src) && p.Src[p.Pos:p.Pos+4] == "<!--" {
 		p.Pos += 4
@@ -6937,7 +6958,7 @@ fail:
 	return nil, false
 }
 
-func e157(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e177(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var ok bool
 	var x4 int
 	var v2 *rt.StoredNode
@@ -7138,7 +7159,7 @@ fail:
 	return nil, false
 }
 
-func e158(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e178(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var x1 rt.Mark
 	var ok bool
 	x1 = p.Mark()
@@ -7173,7 +7194,7 @@ fail:
 	return nil, false
 }
 
-func e159(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e179(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var ok bool
 	if _, ok = p.MatchLiteralLogical(lit44, "SYSTEM", 37, false); !ok {
 		goto fail
@@ -7189,7 +7210,7 @@ fail:
 	return nil, false
 }
 
-func e160(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e180(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var x1 rt.Mark
 	var ok bool
 	x1 = p.Mark()
@@ -7246,7 +7267,7 @@ fail:
 	return nil, false
 }
 
-func e161(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e181(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var x1 rt.Mark
 	var ok bool
 	x1 = p.Mark()
@@ -7303,7 +7324,7 @@ fail:
 	return nil, false
 }
 
-func e163(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e183(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var ok, x6 bool
 	var x2, x3, x10 int
 	var x4, x5 *rt.CaptureFrame
@@ -7339,7 +7360,7 @@ func e163(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		}
 		x8 = p.Mark()
 		x5 = p.Frame
-		x4 = p.NewFrame(len(scope162))
+		x4 = p.NewFrame(len(scope182))
 		p.Frame = x4
 		x10 = p.Pos
 		x11 = p.Nodes(1)[:0]
@@ -7363,7 +7384,7 @@ func e163(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		v14 = p.NewBranchOrdinary(rt.SeqKind, p.At(x10), p.At(p.Pos), x11)
 		v15 = p.ScopeValue(sh65, v14, x8.Pos)
 		p.Frame = x5
-		v16 = p.AttachCaptures(v15, scope162, x4, x8.Pos, p.Pos)
+		v16 = p.AttachCaptures(v15, scope182, x4, x8.Pos, p.Pos)
 		if x6 {
 			p.SkipValue(v16)
 		} else {
@@ -7439,7 +7460,7 @@ fail:
 	return nil, false
 }
 
-func e165(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e185(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var ok, x3 bool
 	var x1, x2 *rt.CaptureFrame
 	var x4, x5 int
@@ -7476,7 +7497,7 @@ func e165(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		}
 		x6 = p.Mark()
 		x2 = p.Frame
-		x1 = p.NewFrame(len(scope164))
+		x1 = p.NewFrame(len(scope184))
 		p.Frame = x1
 		if _, ok = q74(p); !ok {
 			goto L7
@@ -7539,7 +7560,7 @@ fail:
 	return nil, false
 }
 
-func e167(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e187(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var ok, x3 bool
 	var x1, x2 *rt.CaptureFrame
 	var x4 int
@@ -7573,7 +7594,7 @@ func e167(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		}
 		x6 = p.Mark()
 		x2 = p.Frame
-		x1 = p.NewFrame(len(scope166))
+		x1 = p.NewFrame(len(scope186))
 		p.Frame = x1
 		if _, ok = q74(p); !ok {
 			goto L7
@@ -7629,7 +7650,7 @@ fail:
 	return nil, false
 }
 
-func e168(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e188(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var x1 rt.Mark
 	var x3 rune
 	var x4, ok bool
@@ -7678,7 +7699,7 @@ fail:
 	return nil, false
 }
 
-func e169(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e189(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var x1 rt.Mark
 	var ok bool
 	x1 = p.Mark()
@@ -7735,7 +7756,7 @@ fail:
 	return nil, false
 }
 
-func e171(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e191(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var ok, x5 bool
 	var x6, x19 int
 	var v2, v17 *rt.StoredNode
@@ -7770,7 +7791,7 @@ func e171(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		}
 		x8 = p.Mark()
 		x4 = p.Frame
-		x3 = p.NewFrame(len(scope170))
+		x3 = p.NewFrame(len(scope190))
 		p.Frame = x3
 		if _, ok = q72(p); !ok {
 			goto L9
@@ -7878,7 +7899,7 @@ fail:
 	return nil, false
 }
 
-func e172(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e192(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var x1 rt.Mark
 	var ok bool
 	x1 = p.Mark()
@@ -7935,7 +7956,7 @@ fail:
 	return nil, false
 }
 
-func e173(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e193(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var x1 rt.Mark
 	var ok bool
 	x1 = p.Mark()
@@ -7964,7 +7985,7 @@ fail:
 	return nil, false
 }
 
-func e174(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e194(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var x1, ok bool
 	var x2, x3 int
 	var x4 rt.Mark
@@ -13205,7 +13226,7 @@ func i32(p *rt.TParser) (any, bool) {
 		x11 = append(x11, v13)
 		v14 = p.NewNodeOrdinary("tuple", x10, p.Pos, x11)
 		v15 = p.ScopeValue(sh65, v14, x7)
-		v16 = p.AttachCaptures(v15, scope175, []any{k8}, x7, p.Pos)
+		v16 = p.AttachCaptures(v15, scope195, []any{k8}, x7, p.Pos)
 		if x5 {
 			p.SkipValue(v16)
 		} else {
@@ -16544,4 +16565,4 @@ fail:
 
 const _ = types.SXIRSchema_8991903df37dceea
 
-const _ = rt.Protocol56
+const _ = rt.Protocol57

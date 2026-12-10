@@ -68,7 +68,7 @@ func TestActionPoolEncoding(t *testing.T) {
 		Members:   []bytecode.ActionMember{{Kind: 1, Name: 2, Field: 3}},
 		NodeTypes: []int{5},
 		Casts:     []bytecode.ActionCast{{Type: -1}},
-		Structs:   []bytecode.ActionStruct{{Type: 4, Fields: 2}}}
+		Structs:   []bytecode.ActionStruct{{Type: 4, Fields: 2, Layout: []int{1, 0}}}}
 	some := bytecode.Action{Regs: [4]int{1}, Code: ret, Names: []int{1}, Structs: []bytecode.ActionStruct{{Type: 2, Fields: 1}}}
 	none := bytecode.Action{Regs: [4]int{1}, Code: ret}
 	m := &bytecode.Module{Actions: []bytecode.Action{full, some, none}}

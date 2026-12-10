@@ -529,7 +529,8 @@ func freezeSnapshotGraph(p *state.Parser, root *valueimpl.Node) (snapshotGraph, 
 			return id, false
 		}
 		p.Spend()
-		r := snapshotRecord{kind: value.D(n).Kind(), start: value.D(n).Start + d, end: value.D(n).End + d, text: value.D(n).Text(), fresh: value.D(n).Fresh(), terminal: value.D(n).Terminal()}
+		// A snapshot keeps fields as pairs, so it records the kind without a layout.
+		r := snapshotRecord{kind: value.D(n).Kind().Plain(), start: value.D(n).Start + d, end: value.D(n).End + d, text: value.D(n).Text(), fresh: value.D(n).Fresh(), terminal: value.D(n).Terminal()}
 		// A restored list is flat, with the same elements in the same order as a chunked one.
 		if elems, flat := value.D(n).Flat(); !flat || elems != nil {
 			r.children = make([]int, value.D(n).Len())

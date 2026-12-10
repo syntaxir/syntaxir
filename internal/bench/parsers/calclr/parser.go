@@ -305,6 +305,9 @@ var rulesExtras = [...]ruleExtra{
 	{11, "", "Number", "", 0},
 }
 
+var structKind26 = rt.StructKind("Binary", "Left", "Op", "Right")
+var structKind27 = rt.StructKind("Unary", "Op", "X")
+
 var sxirStructs = [][]string{
 	{"Binary", "Left", "-", "Op", "-", "Right", "-"},
 	{"Unary", "Op", "-", "X", "-"},
@@ -354,7 +357,7 @@ func init() {
 		tf1 := c.Cap(0)
 		tf2 := c.Cap(1)
 		tf3 := c.Cap(2)
-		tn4 := c.ActionStruct("Binary", 3)
+		tn4 := c.ActionStruct(structKind26, 3)
 		tfirst5 := true
 		c.ActionSetField(tn4, "Left", tf1)
 		tfirst5 = c.P.ActionCover(tn4, tf1, tfirst5)
@@ -371,7 +374,7 @@ func init() {
 		tf1 := c.Cap(0)
 		tf2 := c.Cap(1)
 		tf3 := c.Cap(2)
-		tn4 := c.ActionStruct("Binary", 3)
+		tn4 := c.ActionStruct(structKind26, 3)
 		tfirst5 := true
 		c.ActionSetField(tn4, "Left", tf1)
 		tfirst5 = c.P.ActionCover(tn4, tf1, tfirst5)
@@ -387,7 +390,7 @@ func init() {
 	rules[6].Action = func(c *rt.ActCtx) (any, any) {
 		tf1 := c.Cap(0)
 		tf2 := c.Cap(1)
-		tn3 := c.ActionStruct("Unary", 2)
+		tn3 := c.ActionStruct(structKind27, 2)
 		tfirst4 := true
 		c.ActionSetField(tn3, "Op", tf1)
 		tfirst4 = c.P.ActionCover(tn3, tf1, tfirst4)
@@ -401,7 +404,7 @@ func init() {
 		tf1 := c.Cap(0)
 		tf2 := c.Cap(1)
 		tf3 := c.Cap(2)
-		tn4 := c.ActionStruct("Binary", 3)
+		tn4 := c.ActionStruct(structKind26, 3)
 		tfirst5 := true
 		c.ActionSetField(tn4, "Left", tf1)
 		tfirst5 = c.P.ActionCover(tn4, tf1, tfirst5)
@@ -429,19 +432,19 @@ func init() {
 	}
 	recRules = rt.NewRules(recRulesSpec[:], recRulesStrs[:], recRulesExtras[:])
 	sxirRecGrammar.SetRules(recRules, 2)
-	recRules[0].Body = e26
-	recRules[1].Body = e27
-	recRules[3].Body = e28
-	recRules[5].Body = e29
-	recRules[9].Body = e30
+	recRules[0].Body = e28
+	recRules[1].Body = e29
+	recRules[3].Body = e30
+	recRules[5].Body = e31
+	recRules[9].Body = e32
 	sxirGrammar.Starts = []string{"main"}
 	sxirGrammar.DefaultStart = "main"
 	sxirRecGrammar.Share(sxirGrammar)
 	trules = rt.NewTRules(rules)
 	defer tinit()
 	trules[0].Entry = u0
-	trules[1].Body = e31
-	trules[3].Body = e32
+	trules[1].Body = e33
+	trules[3].Body = e34
 }
 
 func e1(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
@@ -1032,7 +1035,7 @@ func r13(p *rt.Parser) (*rt.StoredNode, bool) {
 	return v, true
 }
 
-func e26(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e28(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var v *rt.StoredNode
 	var ok bool
 	if _, ok = p.Call(recRules[1], 0); !ok {
@@ -1051,7 +1054,7 @@ fail:
 	return nil, false
 }
 
-func e27(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e29(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var x1 rt.Mark
 	var ok bool
 	x1 = p.Mark()
@@ -1074,7 +1077,7 @@ fail:
 	return nil, false
 }
 
-func e28(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e30(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var x1 rt.Mark
 	var ok bool
 	x1 = p.Mark()
@@ -1097,7 +1100,7 @@ fail:
 	return nil, false
 }
 
-func e29(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e31(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var x1 rt.Mark
 	var ok, x11 bool
 	var x7, x8, x10 int
@@ -1174,7 +1177,7 @@ fail:
 	return nil, false
 }
 
-func e30(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e32(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var ok bool
 	var x1 rt.Mark
 	if _, ok = q12(p); !ok {
@@ -1603,7 +1606,7 @@ func q12(p *rt.Parser) (*rt.StoredNode, bool) {
 	return v, true
 }
 
-func e31(p *rt.TParser, _ int) (any, bool) {
+func e33(p *rt.TParser, _ int) (any, bool) {
 	var x1 rt.Mark
 	var v2, v5, v7 any
 	var ok bool
@@ -1629,7 +1632,7 @@ fail:
 	return nil, false
 }
 
-func e32(p *rt.TParser, _ int) (any, bool) {
+func e34(p *rt.TParser, _ int) (any, bool) {
 	var x1 rt.Mark
 	var v2, v5, v7 any
 	var ok bool
@@ -2394,4 +2397,4 @@ func s13(p *rt.TParser) (any, bool) {
 
 const _ = types.SXIRSchema_0fda6438ed7aedd2
 
-const _ = rt.Protocol56
+const _ = rt.Protocol57

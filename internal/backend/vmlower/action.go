@@ -847,7 +847,7 @@ func (c *actionCompiler) call(e *code.Call, dst actionReg) error {
 		in.Op, in.A = state.TCopy, rs[0]
 	case action.OpActionStruct:
 		t := e.Imm.(action.New)
-		c.prog.Structs = append(c.prog.Structs, state.ActionStruct{Kind: c.env.Checker.Kinds(nil).TypeKind(t.Type), Fields: t.Fields})
+		c.prog.Structs = append(c.prog.Structs, state.ActionStruct{Kind: c.env.Checker.Kinds(nil).TypeKind(t.Type).WithLayout(t.Layout), Fields: t.Fields})
 		in.Op, in.A = state.TStruct, int32(len(c.prog.Structs)-1)
 	case "cover":
 		rs, err := c.args(e, 0, 1, 2)

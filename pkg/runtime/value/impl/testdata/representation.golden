@@ -1,4 +1,4 @@
-protocol 56
+protocol 57
 const BaseError untyped int = 3
 const BaseList untyped int = 2
 const BaseMissing untyped int = 4
@@ -26,6 +26,7 @@ const TypeTupleValue untyped string = "(tuple)"
 const chunkMax untyped int = 32
 const chunkMin untyped int = 16
 const flagSide Flags = 64
+const flagValues Flags = 128
 const formBox Flags = 40
 const formChunked Flags = 32
 const formElems Flags = 16
@@ -130,6 +131,7 @@ method (*Data[N]) SetFieldsIn(fs Fields, a SideAlloc)
 method (*Data[N]) SetFresh(b bool)
 method (*Data[N]) SetKind(k *Kind)
 method (*Data[N]) SetLabeled(b bool)
+method (*Data[N]) SetPlainKind(k *Kind)
 method (*Data[N]) SetTerminal(b bool)
 method (*Data[N]) SetText(s string)
 method (*Data[N]) SortedFields() Fields
@@ -147,8 +149,12 @@ method (*Data[N]) flat() []*N
 method (*Data[N]) form() Flags
 method (*Data[N]) initChunkedOf(src *Data[N], shift Shifter[N])
 method (*Data[N]) payload() unsafe.Pointer
+method (*Data[N]) setKindSlow(k *Kind)
 method (*Data[N]) setPayload(f Flags, p unsafe.Pointer, n uint32, spare uint16)
+method (*Data[N]) setValue(name string, v any) bool
 method (*Data[N]) sideFields() Fields
+method (*Data[N]) toPairs()
+method (*Data[N]) values() []any
 method (*ElemCursor[N]) Next() (*N, int32, bool)
 method (*ElemCursor[N]) descend(n *chunkNode[N], d int32)
 method (*JSONOutput) Bytes(data []byte) error
@@ -157,8 +163,12 @@ method (*JSONOutput) Flush() error
 method (*JSONOutput) Number(n int32) error
 method (*JSONOutput) Raw(s string) error
 method (*Kind) IsNodeType() bool
+method (*Kind) Layout() []string
+method (*Kind) Plain() *Kind
 method (*Kind) RuleName() string
 method (*Kind) TypeName() string
+method (*Kind) WithLayout(names []string) *Kind
+method (*Kind) noLayout() bool
 method (*Node) D() *Data[Node]
 method (*Node) End() int
 method (*Node) FieldsVisible() bool
@@ -184,6 +194,7 @@ method (Data[N]) WithBox(v any) Data[N]
 method (Data[N]) WithElems(elems []*N) Data[N]
 method (Data[N]) WithFields(fs Fields) Data[N]
 method (Data[N]) WithText(s string) Data[N]
+method (Data[N]) WithValues(vals []any) Data[N]
 method (Fields) Get(name string) (any, bool)
 method (Fields) Sorted() Fields
 type CaptureLocation struct{Name string; Path []int; Side bool; Value any}
@@ -195,11 +206,11 @@ type ElemCursor[N any] struct{leaf []*N; pos int; dist int32; path []cursorStep[
 type Fields []NodeField
 type Flags uint8
 type JSONOutput struct{W io.Writer; Buf []byte}
-type Kind struct{Type string; Rule string; Reserved int; Base int}
+type Kind struct{Type string; Rule string; Reserved int; Base int; layout []string; plain *Kind}
 type Node struct{d Data[Node]}
 type NodeField struct{Name string; Value any}
 type Ref[N any] struct{Node *N; Dist int32}
-type RepresentationCounters struct{HeapSides uint64; BoxCells uint64; LongStrings uint64; FieldGrowth uint64}
+type RepresentationCounters struct{HeapSides uint64; BoxCells uint64; LongStrings uint64; FieldGrowth uint64; ValuesConverted uint64}
 type RuleKinds struct{reserved [9]*Kind}
 type Shape uint8
 type Shifter[N any] func(x *N, d int32) *N
@@ -225,5 +236,7 @@ var errStoredJSON error
 var fieldGrowth sync/atomic.Uint64
 var heapSides sync/atomic.Uint64
 var kinds sync.Map
+var layoutKinds sync.Map
 var longStrings sync/atomic.Uint64
 var reservedTypes [9]string
+var valuesConverted sync/atomic.Uint64

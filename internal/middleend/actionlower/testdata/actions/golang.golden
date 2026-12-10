@@ -1,227 +1,227 @@
 # digests: action expression, occurrence, lines, first 10 hex digits of the SHA-256 of the text
-main action #1	55	d4b5db6ff9
-importDecl action #1	13	3cce0ca21d
+main action #1	55	5ecd187e7a
+importDecl action #1	13	c58c46d310
 importOne action #1	12	62d44e7155
 importGroup action #1	27	fdcb812668
-importSpec action #1	14	65433b68b1
+importSpec action #1	14	7941693454
 importName action #1	5	d3dcb30536
-constDecl action #1	13	ddba2dd0d5
+constDecl action #1	13	09b40a33cd
 constOne action #1	12	6de702b028
 constGroup action #1	27	aa5303f4a5
-constSpec action #1	24	94b602c678
+constSpec action #1	24	fcc056ac72
 typeSp action #1	5	0ad7592c9e
 identList action #1	31	fb9cccc0e8
 valuesSp action #1	5	46e0063460
-varDecl action #1	13	693de8f1c6
+varDecl action #1	13	10903e3027
 varOne action #1	12	ee7dba787c
 varGroup action #1	27	78eeea88c1
-varSpecTyped action #1	24	88fcddb7ee
-varSpecUntyped action #1	14	5060f81c46
-typeDecl action #1	13	487afda4da
+varSpecTyped action #1	24	4f7cdc075d
+varSpecUntyped action #1	14	1e75bdc7f5
+typeDecl action #1	13	6910a59341
 typeOne action #1	12	96ba65c3cb
 typeGroup action #1	27	6ef23c3a09
-typeSpecGeneric action #1	20	0e121e0078
-typeSpecArray action #1	14	888826221a
-typeSpecPlain action #1	17	a286fb9fb5
+typeSpecGeneric action #1	20	6fecc179d5
+typeSpecArray action #1	14	860f482b98
+typeSpecPlain action #1	17	be27dfe5d4
 aliasEq action #1	5	d1abee2203
 genericParams action #1	5	bd1b28e838
-splitParams action #1	53	f465a6f4ed
-splitType action #1	31	52eadf2638
-splitStar action #1	11	8913ec4be9
-splitParen action #1	11	2e9433db4a
-funcDecl action #1	32	63c026f41a
+splitParams action #1	53	7e009e1df4
+splitType action #1	31	89a5177d59
+splitStar action #1	11	cd1823d002
+splitParen action #1	11	8567e1410f
+funcDecl action #1	32	9a6f9f4241
 funcDecl predicate #1	9	2ae0637caf
 recvSp action #1	5	9c75b20f1f
 typeParamsSp action #1	5	e2308818a1
 bodySp action #1	5	d92f5a3653
-params action #1	18	759dbd4ac6
+params action #1	18	b10f02b34f
 namedParams action #1	31	6c42b6dc0a
 paramGroup action #1	5	1e261ed273
-variadicGroup action #1	21	a409d44bf9
-namedGroup action #1	14	65a15d53b2
+variadicGroup action #1	21	0cc1918f0e
+namedGroup action #1	14	e571a1f1fc
 namedParamType action #1	5	9a72419af1
-variadicType action #1	11	ebe22de4d1
+variadicType action #1	11	2a4d100717
 unnamedParams action #1	31	d3b04ea6f5
-unnamedParam action #1	11	9ec13b1dc5
+unnamedParam action #1	11	c1bf8b1e11
 unnamedType action #1	5	05ed33b040
 resultsSp action #1	5	89a9f47b3c
-resultType action #1	24	d0eb3f60da
-resultParams action #1	18	2425dc8aa4
+resultType action #1	24	23730a63b6
+resultParams action #1	18	04be247830
 namedResults action #1	31	699e032e6d
 unnamedResults action #1	31	6cb7d778d3
-unnamedResult action #1	11	623d225e3a
-typeParams action #1	37	0d780e7101
-typeParam action #1	14	cf6b6b4422
-constraint action #1	31	984f7c0f31
+unnamedResult action #1	11	5589755560
+typeParams action #1	37	9bacdb6974
+typeParam action #1	14	fa04867bf7
+constraint action #1	31	79865eb676
 constraintFirst action #1	5	5a576b65c9
-tildeTerm action #1	13	a900b3bc0d
-arrayFieldType action #1	14	a8154086c9
+tildeTerm action #1	13	b9dce564aa
+arrayFieldType action #1	14	3d37287678
 exprSp action #1	5	15cd6c96be
-identIndex action #1	14	25d4c82f8a
-identIndexList action #1	40	71055720e1
+identIndex action #1	14	8843bf4fe9
+identIndexList action #1	40	2ecc363bb7
 typ action #1	5	46e620423e
-parenType action #1	11	39d985825b
-pointerType action #1	11	4c9904c313
+parenType action #1	11	bcb28c20e4
+pointerType action #1	11	1c019ddc80
 typeName action #1	5	c7c203de77
-typeInstance action #1	14	4260c72006
-typeInstanceList action #1	40	3a7c8ad1a5
+typeInstance action #1	14	e61465e2e4
+typeInstanceList action #1	40	f8a7c1d13d
 qualifiedIdent action #1	5	ad558589bc
-selectorIdent action #1	14	8ae728e08b
-arrayType action #1	14	c0c9708ae6
+selectorIdent action #1	14	ba5ccf2dc7
+arrayType action #1	14	6c44fda855
 arrayLen action #1	5	f7cf06bacf
 ellipsisLen action #1	8	e613397e25
-mapType action #1	14	ed46570ad9
-sendChanType action #1	13	b22e10a158
-bothChanType action #1	13	7e48cd7609
-recvChanTypeT action #1	13	9dc6fef1c7
-funcType action #1	14	a6b9f8c690
+mapType action #1	14	6a58543008
+sendChanType action #1	13	2ee79b584e
+bothChanType action #1	13	1b2d4ba10a
+recvChanTypeT action #1	13	a1774d9aa0
+funcType action #1	14	9a7323c550
 funcType predicate #1	9	6976ecfe1d
-structType action #1	11	3ceca1392d
-fieldBlock action #1	33	4491620e54
-embeddedField action #1	14	ac610ac0d1
-starField action #1	14	ae4577b302
-starEmbedded action #1	11	db2b7ba2ec
-multiNameField action #1	43	3c00ca5145
-arrayNameField action #1	24	00d4395921
-oneNameField action #1	24	df4929ffae
-instanceField action #1	14	5bdb1cdf43
+structType action #1	11	2a0c06cd38
+fieldBlock action #1	33	0a71a6fcea
+embeddedField action #1	14	efb7f88e11
+starField action #1	14	c59ac3b464
+starEmbedded action #1	11	d87bc3c62d
+multiNameField action #1	43	63ca332830
+arrayNameField action #1	24	aeebc156cc
+oneNameField action #1	24	d7189e6de4
+instanceField action #1	14	ed8e8bf341
 tagSp action #1	5	7f73dcb525
-interfaceType action #1	11	94a42a07bd
-methodBlock action #1	33	663842f4e5
-methodSpec action #1	21	b901486ac5
-signature action #1	14	61f8a21686
+interfaceType action #1	11	84b3e74477
+methodBlock action #1	33	6551783430
+methodSpec action #1	21	70e882c7fa
+signature action #1	14	d09fb2606f
 signature predicate #1	9	802e207b06
-embeddedElem action #1	36	a83f8a9999
-embeddedIndex action #1	14	49c2fbb480
-embeddedIndexList action #1	40	b2742448dd
-block action #1	33	071eee5bd7
+embeddedElem action #1	36	92956b202c
+embeddedIndex action #1	14	5faf970bee
+embeddedIndexList action #1	40	6af847bbe4
+block action #1	33	cc1ad9b0fc
 terminatedStmt action #1	5	631ee664dc
 emptyStmt action #1	8	424ea47144
 implicitEmpty action #1	8	b3ddbf2ae2
-labeledEmpty action #1	14	6e1e8405d6
-labeledStmt action #1	14	2e804b905a
+labeledEmpty action #1	14	73f6b2fc46
+labeledStmt action #1	14	7a8fbd1172
 clauseBody action #1	38	c28fb021f3
 clauseStmt action #1	5	9c81200d03
 clauseTerminated action #1	5	6246cb9ee4
 lastClauseStmt action #1	12	3f6aec87b6
 lastClauseTerminated action #1	5	75ae16cc00
 plainStmt action #1	5	be19221951
-declStmt action #1	11	d29a7f77d2
-assignStmt action #1	21	5ce9efa858
-sendStmt action #1	14	f3d8904993
-incDecStmt action #1	18	94a7fcfd8a
-exprStmt action #1	11	1f5e1c4563
-hassignStmt action #1	21	b3b1c05f2d
-hsendStmt action #1	14	b28a32eb37
-hincDecStmt action #1	18	770dd69492
-hexprStmt action #1	11	e17124a76a
-goStmt action #1	11	233e46bb06
-deferStmt action #1	11	82bfa0fa55
-goCallEmpty action #1	11	d5563cae4e
-goCallArgs action #1	17	0df370b3a8
+declStmt action #1	11	c390b4fc1e
+assignStmt action #1	21	84ca66e0c9
+sendStmt action #1	14	1783bdbd01
+incDecStmt action #1	18	5fdc3e148e
+exprStmt action #1	11	ee3be98648
+hassignStmt action #1	21	c9b91f5b75
+hsendStmt action #1	14	d0c7fc3b39
+hincDecStmt action #1	18	a86da475c7
+hexprStmt action #1	11	d573142bda
+goStmt action #1	11	c1c69d7612
+deferStmt action #1	11	28cb7f7d53
+goCallEmpty action #1	11	3f503859f1
+goCallArgs action #1	17	2793193766
 dotsWs action #1	5	e3a8ee0f4f
-returnStmt action #1	18	c2046f0871
+returnStmt action #1	18	b7515e3c4a
 returnValues action #1	5	1a3000c643
-breakStmt action #1	13	8002af6afc
-continueStmt action #1	13	a1c844f6b1
-gotoStmt action #1	13	4e856e6ebd
-fallthroughStmt action #1	10	8006b5e701
+breakStmt action #1	13	3df1d08251
+continueStmt action #1	13	8ef48de83a
+gotoStmt action #1	13	57ac154f62
+fallthroughStmt action #1	10	b909787070
 labelSp action #1	5	2b0eab45ef
-ifStmt action #1	20	ee688cd6fb
+ifStmt action #1	20	6a8fe5326d
 hsimpleSemi action #1	5	0270ba29ed
 elseSp action #1	5	d1e541e502
 switchInit action #1	5	3750cef259
-exprSwitchStmt action #1	17	e5e755dd61
-typeSwitchStmt action #1	17	2d9a5c3556
-guardAssign action #1	30	6d6d127dd0
-guardExpr action #1	11	80ca097fc6
-guardAssert action #1	11	bcfea9e8fc
-caseBlock action #1	33	ff7f41c3e6
-caseClauseList action #1	14	f2fd8bdc68
-caseClauseDefault action #1	11	eb901f60f7
-selectStmt action #1	11	1e13134983
-commBlock action #1	33	0ec6608792
-commClauseCase action #1	14	39029758c6
-commClauseDefault action #1	11	510b7ca0a1
-commRecv action #1	54	5d4b39c7a3
-forInfinite action #1	11	5f91a913ce
-forCond action #1	14	f5b9fb5903
-forClause action #1	20	b59a978db1
-forRange action #1	27	db766d41d0
+exprSwitchStmt action #1	17	9856969cd8
+typeSwitchStmt action #1	17	b2397dcc06
+guardAssign action #1	30	cfda38e2ad
+guardExpr action #1	11	27187e3845
+guardAssert action #1	11	a0b04caa9f
+caseBlock action #1	33	876b814704
+caseClauseList action #1	14	91601bb5b6
+caseClauseDefault action #1	11	46cd267bfb
+selectStmt action #1	11	55b988cf35
+commBlock action #1	33	9322eef27c
+commClauseCase action #1	14	7dab79be07
+commClauseDefault action #1	11	df6ffdbfa2
+commRecv action #1	54	7515375773
+forInfinite action #1	11	6d8d06e6a1
+forCond action #1	14	b64bcfbcc6
+forClause action #1	20	6c33a06538
+forRange action #1	27	87760b17c0
 rangeValue action #1	5	162e366d6b
 expr action #1	5	e9d43eaa36
 exprList action #1	31	208cb4c30a
-orExpr action #1	40	26e1d8cedb
-andExpr action #1	40	c190f697fb
-cmpExpr action #1	40	9dcf09d6c7
-addExpr action #1	40	6efaa415fa
-mulExpr action #1	40	59a2d6cb26
+orExpr action #1	40	3adbb00050
+andExpr action #1	40	6a1578162f
+cmpExpr action #1	40	62bc105f99
+addExpr action #1	40	4fc00286d1
+mulExpr action #1	40	4fe25eaec0
 unaryExpr action #1	5	edd69e372b
 recvChanType action #1	5	758c7d089b
-recvExpr action #1	13	3f248c3f10
-unaryOpExpr action #1	18	08b497cede
-starExpr action #1	11	34898e97f4
+recvExpr action #1	13	8fc899986a
+unaryOpExpr action #1	18	f10b3addf5
+starExpr action #1	11	a8b516721c
 primaryExpr action #1	5	74d11488cf
-operatorsExpr line 2 #1	14	0105129362
-operatorsExpr line 3 #1	11	5d8a058cc4
-operatorsExpr line 4 #1	14	1d2eb96499
-operatorsExpr line 5 #1	14	7ca5d8df39
-operatorsExpr line 6 #1	14	eca2ca9bbe
-operatorsExpr line 7 #1	17	935b572776
-operatorsExpr line 8 #1	20	15fc8538a0
-operatorsExpr line 9 #1	11	5fc98cec0a
-operatorsExpr line 10 #1	17	5df1a3727f
-operatorsExpr line 11 #1	14	1d0636044c
+operatorsExpr line 2 #1	14	2729472ca0
+operatorsExpr line 3 #1	11	73205a6220
+operatorsExpr line 4 #1	14	67ead214e9
+operatorsExpr line 5 #1	14	025ca50592
+operatorsExpr line 6 #1	14	2fd85f2029
+operatorsExpr line 7 #1	17	702e512db5
+operatorsExpr line 8 #1	20	541893bd78
+operatorsExpr line 9 #1	11	1a5367d099
+operatorsExpr line 10 #1	17	e82542904e
+operatorsExpr line 11 #1	14	2076bb5c0c
 primaryOperand action #1	5	9421f0d2ce
 indexList action #1	31	df6a15846d
-parenExpr action #1	11	a91127de97
-funcLit action #1	14	9e37fd142e
+parenExpr action #1	11	b2282f5651
+funcLit action #1	14	7a236ec1ce
 litValue action #1	12	666dfee0a0
 elements action #1	31	6a396c4db8
-keyValue action #1	14	b5ea03b268
-elidedLit action #1	11	9f1d19c32b
-goPrimary line 2 #1	14	36477c98f1
-goPrimary line 3 #1	11	b300f4faf7
-goPrimary line 4 #1	14	7bb26edf19
-goPrimary line 5 #1	14	cfeb85067d
-goPrimary line 6 #1	14	9f9d9f1ba8
-goPrimary line 7 #1	17	8ebaa4ad2c
-goPrimary line 8 #1	20	25f0b2cb12
-goPrimary line 9 #1	11	def96bb5f6
-goPrimary line 10 #1	17	46ec91c76b
-goPrimary line 11 #1	14	3eed7658b6
+keyValue action #1	14	fd53a99375
+elidedLit action #1	11	1eb3a7d69a
+goPrimary line 2 #1	14	59ca636c72
+goPrimary line 3 #1	11	848c1619d0
+goPrimary line 4 #1	14	3da64af5e5
+goPrimary line 5 #1	14	93dd5892f3
+goPrimary line 6 #1	14	8abc94d904
+goPrimary line 7 #1	17	975fd75131
+goPrimary line 8 #1	20	ad00db4f4c
+goPrimary line 9 #1	11	f7623a3434
+goPrimary line 10 #1	17	26463833c9
+goPrimary line 11 #1	14	25d21dcfaf
 hexpr action #1	5	ceba444df5
 hexprList action #1	31	089125f1df
-horExpr action #1	40	6ea59fc58e
-handExpr action #1	40	d668471608
-hcmpExpr action #1	40	279e8bb47b
-haddExpr action #1	40	5a0a397fda
-hmulExpr action #1	40	43d6ea6639
+horExpr action #1	40	e264d0449e
+handExpr action #1	40	8ed3a11f79
+hcmpExpr action #1	40	fa95f797c8
+haddExpr action #1	40	43006c6c8f
+hmulExpr action #1	40	c94045693e
 hunaryExpr action #1	5	8d529f174a
-hrecvExpr action #1	13	fed15103de
-hunaryOpExpr action #1	18	62f87f9f03
-hstarExpr action #1	11	4dc6294f80
+hrecvExpr action #1	13	a15d3d402e
+hunaryOpExpr action #1	18	f8d0690c26
+hstarExpr action #1	11	3ab23fc97c
 hprimaryExpr action #1	5	c6500b3f90
-hoperatorsExpr line 2 #1	14	125295efc9
-hoperatorsExpr line 3 #1	11	6cc36e2b81
-hoperatorsExpr line 4 #1	14	ad459f0623
-hoperatorsExpr line 5 #1	14	8193c9208f
-hoperatorsExpr line 6 #1	14	d4388ef5b1
-hoperatorsExpr line 7 #1	17	849aed9791
-hoperatorsExpr line 8 #1	20	aa943be8b8
-hoperatorsExpr line 9 #1	11	1cd71a08f7
-hoperatorsExpr line 10 #1	17	58b9face6d
+hoperatorsExpr line 2 #1	14	55500094fb
+hoperatorsExpr line 3 #1	11	6c615e3921
+hoperatorsExpr line 4 #1	14	80db206d9d
+hoperatorsExpr line 5 #1	14	bcdea61579
+hoperatorsExpr line 6 #1	14	a511e4e600
+hoperatorsExpr line 7 #1	17	95c82c0180
+hoperatorsExpr line 8 #1	20	05ab2d789f
+hoperatorsExpr line 9 #1	11	82d7ebced5
+hoperatorsExpr line 10 #1	17	c82f8c8879
 hoperand action #1	5	3b2a9783bf
-compositeLitH action #1	14	5849eeaf57
-guardPrimary line 2 #1	14	b5974e3d63
-guardPrimary line 3 #1	11	8a67ed2d73
-guardPrimary line 4 #1	14	9dafad412c
-guardPrimary line 5 #1	14	314763d9e4
-guardPrimary line 6 #1	14	8a878f5dee
-guardPrimary line 7 #1	17	4fddc14492
-guardPrimary line 8 #1	20	171e33a506
-guardPrimary line 9 #1	11	fa3f0d3431
-guardPrimary line 10 #1	17	d37b9c80fe
+compositeLitH action #1	14	90306ed795
+guardPrimary line 2 #1	14	4adc382ccf
+guardPrimary line 3 #1	11	e26f73ffbb
+guardPrimary line 4 #1	14	24647b6852
+guardPrimary line 5 #1	14	5337738352
+guardPrimary line 6 #1	14	abdaa9d210
+guardPrimary line 7 #1	17	87fde031ac
+guardPrimary line 8 #1	20	e867b511a5
+guardPrimary line 9 #1	11	a6baed96b2
+guardPrimary line 10 #1	17	778f784eda
 sp predicate #1	13	12e0880f46
 sp predicate #2	13	ead62a69a9
 sp predicate #3	13	70fc1b1b1f

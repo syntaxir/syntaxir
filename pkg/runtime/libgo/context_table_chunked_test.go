@@ -47,3 +47,38 @@ func TestNodesEqualChunkedList(t *testing.T) {
 		}
 	}
 }
+
+// TestNodesEqualValuesOnlyStruct checks that the context table compares a struct held as values only
+// and the same struct held as pairs by their names and values in written order, not by their
+// kinds' layouts: the same fields in the same order are equal in either form, and another order, name
+// or value differs.
+func TestNodesEqualValuesOnlyStruct(t *testing.T) {
+	plain := valueimpl.KindOf("S", "")
+	leaf := nodeOfData(new(valueimpl.NewString(valueimpl.MatchKind, 0, 1, "x", valueimpl.FlagTerminal)))
+	values := func(names ...string) *valueimpl.Node {
+		vs := []any{leaf, "v"}[:len(names)]
+		return nodeOfData(new(valueimpl.NewData(plain.WithLayout(names), 0, 1, 0).WithValues(vs)))
+	}
+	pairs := func(names ...string) *valueimpl.Node {
+		fs := valueimpl.Fields{{Name: names[0], Value: leaf}, {Name: names[1], Value: "v"}}
+		return nodeOfData(new(valueimpl.NewData(plain, 0, 1, 0).WithFields(fs)))
+	}
+	var p Parser
+	for _, c := range []struct {
+		name  string
+		a, b  *valueimpl.Node
+		equal bool
+	}{
+		{"values and pairs", values("a", "b"), pairs("a", "b"), true},
+		{"pairs and values", pairs("a", "b"), values("a", "b"), true},
+		{"values and values", values("a", "b"), values("a", "b"), true},
+		{"another order", values("a", "b"), pairs("b", "a"), false},
+		{"another layout", values("a", "b"), values("b", "a"), false},
+		{"another name", values("a", "b"), pairs("a", "c"), false},
+	} {
+		budget := 1000
+		if got := p.nodesEqual(c.a, c.b, &budget); got != c.equal {
+			t.Errorf("%s: nodesEqual = %v, want %v", c.name, got, c.equal)
+		}
+	}
+}

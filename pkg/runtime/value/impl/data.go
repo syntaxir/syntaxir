@@ -3,6 +3,7 @@ package valueimpl
 import (
 	"iter"
 	"math"
+	"sort"
 	"sync/atomic"
 	"unsafe"
 )
@@ -43,6 +44,8 @@ type Data[N any] struct {
 //	bits 3-5  the form of the payload (formMask): formNone, formText, formElems, formFields,
 //	          formChunked, formBox, formLong or formTarget
 //	bit 6     flagSide      p is a side record, which holds the payload and the fields
+//	bit 7     flagValues    with formFields and no side record: p holds the values of the fields
+//	                        only, which the kind's layout names (Data.WithValues)
 //
 // NewData and NewString take the first three, which the accessors read and write; the form and
 // the side bit belong to the setters of the payload.
@@ -54,7 +57,7 @@ const (
 	FlagLabeled                    // the node's captures are output (Data.Labeled)
 )
 
-// The forms of the payload and the side bit (Flags).
+// The forms of the payload, the side bit and the values bit (Flags).
 const (
 	formShift = 3 // the position of the form in the flags byte
 
@@ -69,6 +72,11 @@ const (
 	formTarget  Flags = 7 << formShift // a shift object: p the stored node it targets
 
 	flagSide Flags = 1 << 6
+
+	// flagValues marks fields held as values only, in the order of the kind's layout. It is set only
+	// with formFields and without flagSide, so the readers of the payload, which look at the form
+	// and the side bit, read it as fields.
+	flagValues Flags = 1 << 7
 
 	// payloadMask is the form with the side bit: a node whose flags under it are a form holds that
 	// payload in p itself.
@@ -103,22 +111,24 @@ type SideAlloc interface {
 // side records without a SideAlloc, box cells, long-string records, and field lists that SetField
 // reallocates because they have no room left. Tests read them (Counters).
 var (
-	heapSides   atomic.Uint64
-	boxCells    atomic.Uint64
-	longStrings atomic.Uint64
-	fieldGrowth atomic.Uint64
+	heapSides       atomic.Uint64
+	boxCells        atomic.Uint64
+	longStrings     atomic.Uint64
+	fieldGrowth     atomic.Uint64
+	valuesConverted atomic.Uint64
 )
 
 // RepresentationCounters are the counts of storage that nodes made outside the allocators of a
 // parse (Counters).
 type RepresentationCounters struct {
-	HeapSides, BoxCells, LongStrings, FieldGrowth uint64
+	HeapSides, BoxCells, LongStrings, FieldGrowth, ValuesConverted uint64
 }
 
 // Counters returns the counts, process-wide, of side records allocated without a SideAlloc, box
-// cells, long-string records and field lists that SetField grew by reallocating.
+// cells, long-string records, field lists that SetField grew by reallocating, and structs held as
+// values only that a write converted to pairs.
 func Counters() RepresentationCounters {
-	return RepresentationCounters{heapSides.Load(), boxCells.Load(), longStrings.Load(), fieldGrowth.Load()}
+	return RepresentationCounters{heapSides.Load(), boxCells.Load(), longStrings.Load(), fieldGrowth.Load(), valuesConverted.Load()}
 }
 
 // NewData returns the data of a node of kind k with the range [start, end) and the flags f, with no
@@ -178,8 +188,41 @@ func (d Data[N]) WithBox(v any) Data[N] {
 // Kind returns the kind of the node: its type and rule names.
 func (d *Data[N]) Kind() *Kind { return d.kind }
 
-// SetKind sets the kind of the node to k.
-func (d *Data[N]) SetKind(k *Kind) { d.kind = k }
+// SetKind sets the kind of the node to k. A node that holds values only keeps its layout, which
+// names them: it takes the kind of k's names with the layout, or, for nil or a reserved kind, which
+// has no layout, converts to pairs. A node with pairs takes k's names without a layout.
+func (d *Data[N]) SetKind(k *Kind) {
+	if d.flags&flagValues == 0 && k.noLayout() {
+		d.kind = k
+		return
+	}
+	d.setKindSlow(k)
+}
+
+// SetPlainKind sets the kind of a node that holds no values only to k, a kind without a layout,
+// such as the named node type that a string, tuple or list node is converted to. It is SetKind
+// where neither side has a layout, small enough to inline into such a conversion, and it panics
+// where one has.
+func (d *Data[N]) SetPlainKind(k *Kind) {
+	if d.flags&flagValues != 0 || !k.noLayout() {
+		panic("valueimpl: SetPlainKind with a field layout")
+	}
+	d.kind = k
+}
+
+//go:noinline
+func (d *Data[N]) setKindSlow(k *Kind) {
+	switch {
+	case d.flags&flagValues == 0:
+		d.kind = k.Plain()
+	case k.Plain() == d.kind.Plain():
+	case k == nil || k.Base >= 0:
+		d.toPairs()
+		d.kind = k
+	default:
+		d.kind = k.Plain().WithLayout(d.kind.layout)
+	}
+}
 
 // Text returns the string value of a string node, and "" for a node that holds no string.
 func (d *Data[N]) Text() string {
@@ -208,10 +251,11 @@ func (d *Data[N]) SetText(s string) {
 	d.setPayload(formText, unsafe.Pointer(unsafe.StringData(s)), uint32(len(s)), 0)
 }
 
-// fields returns the struct fields and captures of the node, as the node holds them. A caller
+// fields returns the struct fields and captures of a node that holds them as pairs of a name and a
+// value, as the node holds them, and nil for a node that holds none or holds values only. A caller
 // may write the values in place; the slice has no room beyond its length.
 func (d *Data[N]) fields() Fields {
-	if d.flags&payloadMask == formFields {
+	if d.flags&(payloadMask|flagValues) == formFields {
 		return unsafe.Slice((*NodeField)(d.p), d.n)
 	}
 	if d.flags&flagSide == 0 {
@@ -221,21 +265,49 @@ func (d *Data[N]) fields() Fields {
 	return unsafe.Slice((*NodeField)(s.fields), s.fn)
 }
 
+// values returns the values of a node that holds values only (flagValues), in the order of its
+// kind's layout.
+func (d *Data[N]) values() []any { return unsafe.Slice((*any)(d.p), d.n) }
+
 // HasFields reports whether the node holds a field list, which may be empty: a struct or a node
 // with captures. A node without one reads as having no fields, as one with an empty list does.
-func (d *Data[N]) HasFields() bool { return d.fields() != nil }
+func (d *Data[N]) HasFields() bool { return d.flags&flagValues != 0 || d.fields() != nil }
 
 // NumFields returns the number of fields of the node.
-func (d *Data[N]) NumFields() int { return len(d.fields()) }
+func (d *Data[N]) NumFields() int {
+	if d.flags&flagValues != 0 {
+		return int(d.n)
+	}
+	return len(d.fields())
+}
 
 // FieldAt returns the field i of the node, in the order the fields were written.
-func (d *Data[N]) FieldAt(i int) NodeField { return d.fields()[i] }
+func (d *Data[N]) FieldAt(i int) NodeField {
+	if d.flags&flagValues != 0 {
+		return NodeField{d.kind.layout[i], d.values()[i]}
+	}
+	return d.fields()[i]
+}
 
 // SetFieldValueAt sets the value of the field i of the node to v.
-func (d *Data[N]) SetFieldValueAt(i int, v any) { d.fields()[i].Value = v }
+func (d *Data[N]) SetFieldValueAt(i int, v any) {
+	if d.flags&flagValues != 0 {
+		d.values()[i] = v
+		return
+	}
+	d.fields()[i].Value = v
+}
 
 // FieldIndex returns the index of the field name of the node, or -1 if it has none.
 func (d *Data[N]) FieldIndex(name string) int {
+	if d.flags&flagValues != 0 {
+		for i, l := range d.kind.layout[:d.n] {
+			if l == name {
+				return i
+			}
+		}
+		return -1
+	}
 	fs := d.fields()
 	for i := range fs {
 		if fs[i].Name == name {
@@ -246,12 +318,18 @@ func (d *Data[N]) FieldIndex(name string) int {
 }
 
 // FieldValue returns the value of the field name of the node.
-func (d *Data[N]) FieldValue(name string) (any, bool) { return d.fields().Get(name) }
+func (d *Data[N]) FieldValue(name string) (any, bool) {
+	if i := d.FieldIndex(name); i >= 0 {
+		return d.FieldAt(i).Value, true
+	}
+	return nil, false
+}
 
 // AllFields returns the fields of the node in the order they were written.
 func (d *Data[N]) AllFields() iter.Seq2[string, any] {
 	return func(yield func(string, any) bool) {
-		for _, f := range d.fields() {
+		for i := range d.NumFields() {
+			f := d.FieldAt(i)
 			if !yield(f.Name, f.Value) {
 				return
 			}
@@ -262,18 +340,56 @@ func (d *Data[N]) AllFields() iter.Seq2[string, any] {
 // AppendFields appends the fields of the node to dst in the order they were written and returns
 // the result: a copy that the node does not share.
 func (d *Data[N]) AppendFields(dst Fields) Fields {
-	fs := d.fields()
-	if dst == nil && fs != nil {
-		dst = make(Fields, 0, len(fs)) // an empty list stays a list
+	if dst == nil && d.HasFields() {
+		dst = make(Fields, 0, d.NumFields()) // an empty list stays a list
 	}
-	return append(dst, fs...)
+	if d.flags&flagValues != 0 {
+		for i, v := range d.values() {
+			dst = append(dst, NodeField{d.kind.layout[i], v})
+		}
+		return dst
+	}
+	return append(dst, d.fields()...)
 }
 
 // SortedFields returns a copy of the fields of the node sorted by name.
-func (d *Data[N]) SortedFields() Fields { return d.fields().Sorted() }
+func (d *Data[N]) SortedFields() Fields {
+	fs := d.AppendFields(nil)
+	sort.Slice(fs, func(i, j int) bool { return fs[i].Name < fs[j].Name })
+	return fs
+}
 
-// fieldsCap is Fields with the capacity of the field array that the node keeps.
+// WithValues returns d, which holds no payload and whose kind has a layout (Kind.WithLayout), with
+// the values vals of the first len(vals) names of the layout, held without the names: a struct
+// built in the order of its layout. A struct whose fields are written in another order, or gain a
+// name outside the layout, converts to pairs (SetField).
+func (d Data[N]) WithValues(vals []any) Data[N] {
+	if d.flags&payloadMask != formNone || d.kind == nil || len(vals) > len(d.kind.layout) {
+		panic("valueimpl: values without a layout that names them")
+	}
+	d.p, d.n, d.spare = unsafe.Pointer(unsafe.SliceData(vals)), uint32(len(vals)), spareOf(len(vals), cap(vals))
+	d.flags |= formFields | flagValues
+	return d
+}
+
+// toPairs converts a node that holds values only to the pairs of its names and values, in their
+// order, and gives it the kind of the same names without a layout. Counters counts it.
+//
+//go:noinline
+func (d *Data[N]) toPairs() {
+	fs := d.AppendFields(make(Fields, 0, int(d.n)+1))
+	valuesConverted.Add(1)
+	d.flags &^= flagValues
+	d.kind = d.kind.Plain()
+	d.p, d.n, d.spare = unsafe.Pointer(unsafe.SliceData(fs)), uint32(len(fs)), spareOf(len(fs), cap(fs))
+}
+
+// fieldsCap is fields with the capacity of the field array that the node keeps. A node that holds
+// values only converts to pairs first.
 func (d *Data[N]) fieldsCap() Fields {
+	if d.flags&flagValues != 0 {
+		d.toPairs()
+	}
 	if d.flags&payloadMask == formFields {
 		return unsafe.Slice((*NodeField)(d.p), int(d.n)+int(d.spare))[:d.n]
 	}
@@ -296,6 +412,10 @@ func (d *Data[N]) SetFields(fs Fields) { d.SetFieldsIn(fs, nil) }
 // SetFieldsIn is SetFields with a side record from a if the node needs one, and from the heap if a
 // is nil.
 func (d *Data[N]) SetFieldsIn(fs Fields, a SideAlloc) {
+	if d.flags&flagValues != 0 {
+		d.flags &^= flagValues
+		d.kind = d.kind.Plain()
+	}
 	form := d.form()
 	if d.flags&flagSide == 0 && (form == formNone || form == formFields || d.emptyPayload()) {
 		if fs == nil {
@@ -342,7 +462,14 @@ func spareOf(n, c int) uint16 {
 
 // SetField sets the field name of the node to v, adding it if absent (SetField). A list without
 // room left grows by reallocating, which Counters counts.
+//
+// A node that holds values only keeps them while the writes follow its layout: a name it holds
+// overwrites its value, and the next name of the layout appends one. Any other name converts it to
+// pairs (toPairs) before it is set.
 func (d *Data[N]) SetField(name string, v any) {
+	if d.flags&flagValues != 0 && d.setValue(name, v) {
+		return
+	}
 	fs := d.fieldsCap()
 	for i := range fs {
 		if fs[i].Name == name {
@@ -352,6 +479,28 @@ func (d *Data[N]) SetField(name string, v any) {
 	}
 	setFieldIn(&fs, name, v)
 	d.SetFields(fs)
+}
+
+// setValue is SetField on a node that holds values only, which reports false for a name that does
+// not follow the layout.
+func (d *Data[N]) setValue(name string, v any) bool {
+	layout := d.kind.layout
+	for i, l := range layout[:d.n] {
+		if l == name {
+			d.values()[i] = v
+			return true
+		}
+	}
+	if int(d.n) == len(layout) || layout[d.n] != name {
+		return false
+	}
+	vs := unsafe.Slice((*any)(d.p), int(d.n)+int(d.spare))[:d.n]
+	if len(vs) == cap(vs) {
+		fieldGrowth.Add(1)
+	}
+	vs = append(vs, v)
+	d.p, d.n, d.spare = unsafe.Pointer(unsafe.SliceData(vs)), uint32(len(vs)), spareOf(len(vs), cap(vs))
+	return true
 }
 
 // AttachFields sets the field names[i] of d to vals[i] for each vals[i] that is not nil, as SetField

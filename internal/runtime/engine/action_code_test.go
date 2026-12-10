@@ -16,6 +16,14 @@ import (
 )
 
 // cloneActions returns a copy of the action code ts that shares no slice with it.
+func cloneStructs(ss []bytecode.ActionStruct) []bytecode.ActionStruct {
+	out := append([]bytecode.ActionStruct(nil), ss...)
+	for i := range out {
+		out[i].Layout = append([]int(nil), out[i].Layout...)
+	}
+	return out
+}
+
 func cloneActions(ts []bytecode.Action) []bytecode.Action {
 	out := make([]bytecode.Action, len(ts))
 	for i, t := range ts {
@@ -27,7 +35,7 @@ func cloneActions(ts []bytecode.Action) []bytecode.Action {
 			Members:   append([]bytecode.ActionMember(nil), t.Members...),
 			NodeTypes: append([]int(nil), t.NodeTypes...),
 			Casts:     append([]bytecode.ActionCast(nil), t.Casts...),
-			Structs:   append([]bytecode.ActionStruct(nil), t.Structs...),
+			Structs:   cloneStructs(t.Structs),
 		}
 	}
 	return out
@@ -165,6 +173,9 @@ func canonicalStrings(m *bytecode.Module, t bytecode.Action) bytecode.Action {
 	}
 	for i := range t.Structs {
 		t.Structs[i].Type = c(t.Structs[i].Type)
+		for j := range t.Structs[i].Layout {
+			t.Structs[i].Layout[j] = c(t.Structs[i].Layout[j])
+		}
 	}
 	return t
 }
@@ -192,6 +203,7 @@ func normalAction(t bytecode.Action) bytecode.Action {
 	if len(t.Structs) == 0 {
 		t.Structs = nil
 	}
+	t.Structs = cloneStructs(t.Structs) // with empty layouts as nil
 	return t
 }
 
@@ -272,6 +284,18 @@ func TestActionCodeValidation(t *testing.T) {
 		{"struct type", func(m *bytecode.Module) {
 			find(m, func(x *bytecode.Action) bool { return len(x.Structs) > 0 }).Structs[0].Type = str(m, "N")
 		}, "is not a struct type"},
+		{"struct layout length", func(m *bytecode.Module) {
+			x := find(m, func(x *bytecode.Action) bool { return len(x.Structs) > 0 })
+			x.Structs[0].Layout = append(x.Structs[0].Layout, str(m, "N"), str(m, "S"), str(m, "main"))
+		}, "a layout of"},
+		{"struct layout repeat", func(m *bytecode.Module) {
+			x := find(m, func(x *bytecode.Action) bool { return len(x.Structs) > 0 })
+			x.Structs[0].Layout = []int{str(m, "A"), str(m, "A")}
+		}, "a name repeats in the layout"},
+		{"struct layout string", func(m *bytecode.Module) {
+			x := find(m, func(x *bytecode.Action) bool { return len(x.Structs) > 0 })
+			x.Structs[0].Layout = []int{len(m.Strings)}
+		}, "string"},
 		{"cast type", func(m *bytecode.Module) {
 			x := find(m, func(x *bytecode.Action) bool { return len(x.Casts) > 0 })
 			m.Strings = append(m.Strings, "Other")

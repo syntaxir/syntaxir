@@ -106,6 +106,9 @@ var rulesExtras = [...]ruleExtra{
 	{2, "", "Field", "", 0},
 }
 
+var structKind16 = rt.StructKind("File", "Records")
+var structKind17 = rt.StructKind("Record", "Fields")
+
 var sxirStructs = [][]string{
 	{"File", "Records", "l"},
 	{"Record", "Fields", "l"},
@@ -124,7 +127,7 @@ func init() {
 		if tf1 != nil {
 			return nil, tf1
 		}
-		tn2 := c.ActionStruct("File", 1)
+		tn2 := c.ActionStruct(structKind16, 1)
 		tfirst3 := true
 		c.ActionSetField(tn2, "Records", tv1)
 		tfirst3 = c.P.ActionCover(tn2, tv1, tfirst3)
@@ -147,7 +150,7 @@ func init() {
 		tk4 := c.P.Kids(tm1)
 		tn5 := c.P.ActionHullLogical(c, false, tk4)
 		tf6 := any(tn5)
-		tn7 := c.ActionStruct("Record", 1)
+		tn7 := c.ActionStruct(structKind17, 1)
 		tfirst8 := true
 		c.ActionSetField(tn7, "Fields", tf6)
 		tfirst8 = c.P.ActionCover(tn7, tf6, tfirst8)
@@ -680,4 +683,4 @@ fail:
 	return nil, false
 }
 
-const _ = rt.Protocol56
+const _ = rt.Protocol57

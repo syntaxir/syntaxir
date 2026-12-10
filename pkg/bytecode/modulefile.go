@@ -428,6 +428,7 @@ func (w *Encoder) actionExpr(t *Action) {
 		for _, x := range t.Structs {
 			w.Int(x.Type)
 			w.Int(x.Fields)
+			w.ints(x.Layout)
 		}
 	}
 	w.Uint(len(t.Code))
@@ -462,6 +463,18 @@ func (r *Decoder) int32() int32 {
 		return 0
 	}
 	return int32(n)
+}
+
+// distinctStrings reports whether the strings of the indices xs of strings are distinct.
+func distinctStrings(strings []string, xs []int) bool {
+	seen := make(map[string]bool, len(xs))
+	for _, x := range xs {
+		if seen[strings[x]] {
+			return false
+		}
+		seen[strings[x]] = true
+	}
+	return true
 }
 
 func (r *Decoder) ints() []int {
@@ -816,7 +829,11 @@ func (r *Decoder) actionExpr() Action {
 	n = count(5)
 	t.Structs = sized[ActionStruct](r, n, 2)
 	for i := 0; i < n && r.Err == nil; i++ {
-		t.Structs = append(t.Structs, ActionStruct{Type: int(r.int32()), Fields: int(r.int32())})
+		x := ActionStruct{Type: int(r.int32()), Fields: int(r.int32())}
+		if l := r.ints(); len(l) > 0 {
+			x.Layout = l
+		}
+		t.Structs = append(t.Structs, x)
 	}
 	n = r.Count()
 	t.Code = sized[ActionInstr](r, n, 2)
@@ -1116,6 +1133,13 @@ func ValidateModule(m *Module, fieldType func(text string) error) error {
 			}
 			if x.Fields < 0 {
 				fail("invalid field count %d in action %d", x.Fields, i)
+			}
+			strs(x.Layout)
+			if len(x.Layout) > x.Fields {
+				fail("a layout of %d names for a struct literal of %d fields in action %d", len(x.Layout), x.Fields, i)
+			}
+			if err == nil && !distinctStrings(m.Strings, x.Layout) {
+				fail("a name repeats in the layout of a struct literal in action %d", i)
 			}
 		}
 	}

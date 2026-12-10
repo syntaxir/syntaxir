@@ -43,7 +43,7 @@ func (c *Copies) At(x *Node, d int32, h *CopyHost) *Node {
 	}
 	h.Step()
 	src := &t.d
-	n := h.Node(Data[Node]{kind: src.kind, Start: src.Start + d, End: src.End + d, flags: src.flags &^ payloadMask})
+	n := h.Node(Data[Node]{kind: src.kind, Start: src.Start + d, End: src.End + d, flags: src.flags &^ (payloadMask | flagValues)})
 	// The copy is known before its slots are filled, so that a graph that reaches the node again
 	// reaches the copy.
 	c.copies[key] = n
@@ -65,7 +65,17 @@ func (c *Copies) At(x *Node, d int32, h *CopyHost) *Node {
 			n.d.SetElems(elems)
 		}
 	}
-	if sf := src.fields(); sf != nil {
+	if src.flags&flagValues != 0 {
+		vs := make([]any, 0, src.n)
+		for _, v := range src.values() {
+			h.Step()
+			if x, ok := v.(*Node); ok && x != nil {
+				v = c.At(x, d, h)
+			}
+			vs = append(vs, v)
+		}
+		n.d = n.d.WithValues(vs)
+	} else if sf := src.fields(); sf != nil {
 		fs := h.Fields(len(sf))
 		for _, f := range sf {
 			h.Step()
