@@ -19,12 +19,12 @@ func TestEntriesBeyondTheEditLimitAreMisses(t *testing.T) {
 	p := &Parser{edits: log, gen: epoch}
 	for i, s := range seen {
 		e := p.memo.alloc()
-		e.from, e.examined, e.vgen = 3, 3, s
-		p.memo.put(i, 3, 0, nil, e, nil)
+		e.from, e.examined, e.ext(nil).vgen = 3, 3, s
+		p.memo.put(i, 3, 0, nil, e, nil, 0)
 	}
 	for i, w := range want {
 		e := p.memoGetControlled(i, 3, 0, nil, false)
-		if got := e != nil && (e.vgen == p.gen || p.advanceEntry(e, p.edits)); got != w {
+		if got := e != nil && (e.vgen() == p.gen || p.advanceEntry(e, p.edits)); got != w {
 			t.Errorf("entry at %d of %d edits: found %v, want %v", seen[i], epoch, got, w)
 		}
 	}
@@ -39,12 +39,12 @@ func TestEntriesBeyondTheEditLimitAreMisses(t *testing.T) {
 	tp := &TParser{Parser: &Parser{edits: log, gen: epoch, Control: p.Control, memoryLimited: p.memoryLimited}}
 	tp.memoSlots = make([]*tmemoEntry, 4)
 	for i, s := range seen {
-		e := &tmemoEntry{rule: int32(i), from: 3, examined: 3, vgen: s}
+		e := &tmemoEntry{memoSide: memoSide{x: &memoExt{vgen: s}, rule: int32(i), from: 3, examined: 3}}
 		e.next, tp.memoSlots[3] = tp.memoSlots[3], e
 	}
 	for i, w := range want {
 		e := tp.memoGetControlled(i, 3, 0, nil, false)
-		if got := e != nil && (e.vgen == tp.gen || tp.advanceEntry(e, tp.edits)); got != w {
+		if got := e != nil && (e.vgen() == tp.gen || tp.advanceEntry(e, tp.edits)); got != w {
 			t.Errorf("typed entry at %d of %d edits: found %v, want %v", seen[i], epoch, got, w)
 		}
 	}

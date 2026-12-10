@@ -72,13 +72,13 @@ func TestDocumentMoveChunkedList(t *testing.T) {
 				t.Run(fmt.Sprintf("n=%d/emptyRoot=%v/chunked=%v", n, emptyRoot, chunked), func(t *testing.T) {
 					m := newMovedList(n, chunked, emptyRoot)
 					p := &Parser{Document: &documentState{}, edits: []documentEdit{{start: 0, end: 0, delta: 1}}, gen: 1}
-					e := &memoEntry{node: m.root, shift: 1}
+					e := &memoEntry{node: m.root, memoSide: docSide(1)}
 					if !p.documentMove(e) {
 						t.Fatal("the move refused the value")
 					}
 					got := e.node
-					if !got.IsShift() || valueimpl.Target(got) != m.root || e.shift != 0 {
-						t.Fatalf("the entry holds a shift %v of the root %v, shift %d left: want the root under one shift", got.IsShift(), valueimpl.Target(got) == m.root, e.shift)
+					if !got.IsShift() || valueimpl.Target(got) != m.root || e.shift() != 0 {
+						t.Fatalf("the entry holds a shift %v of the root %v, shift %d left: want the root under one shift", got.IsShift(), valueimpl.Target(got) == m.root, e.shift())
 					}
 					p.documentMove(e)
 					if e.node != got {
@@ -132,7 +132,7 @@ func TestDocumentMoveLeafWithFields(t *testing.T) {
 	g := nodeOfData(&Data{Kind: valueimpl.SeqKind, Start: 1, End: 2, Fields: valueimpl.Fields{{Name: "f", Value: f}}})
 	root := nodeOfData(dataOf(Data{Kind: valueimpl.ListKind, Start: 1, End: 2}.WithElems([]*valueimpl.Node{g})))
 	p := &Parser{Document: &documentState{}, edits: []documentEdit{{start: 0, end: 0, delta: 1}}, gen: 1}
-	e := &memoEntry{node: root, shift: 1}
+	e := &memoEntry{node: root, memoSide: docSide(1)}
 	p.documentMove(e)
 	sg := p.nodeElems(e.node)[0]
 	v, _ := p.nodeField(sg, "f")
@@ -152,7 +152,7 @@ func TestDocumentMoveNodeWithElements(t *testing.T) {
 	g := nodeOfData(dataOf(Data{Kind: valueimpl.ListKind, Start: 1, End: 2}.WithElems([]*valueimpl.Node{leaf})))
 	root := nodeOfData(dataOf(Data{Kind: valueimpl.ListKind, Start: 1, End: 2}.WithElems([]*valueimpl.Node{g})))
 	p := &Parser{Document: &documentState{}, edits: []documentEdit{{start: 0, end: 0, delta: 1}}, gen: 1}
-	e := &memoEntry{node: root, shift: 1}
+	e := &memoEntry{node: root, memoSide: docSide(1)}
 	p.documentMove(e)
 	sg := p.nodeElems(e.node)[0]
 	sl := p.nodeElems(sg)[0]

@@ -126,7 +126,7 @@ func TestStreamCommitCountsWhatMemoHolds(t *testing.T) {
 		// put stores a memo entry whose key holds n values, charged as memoEnv charges a key.
 		put := func(pos int, e RecEntry, n int) {
 			x := p.Memo.Alloc()
-			x.SetRecs(e)
+			x.SetRecs(nil, e)
 			p.chargeMemoHeld(uint64(n) * anyBytes)
 			p.MemoPut(MemoKey{Rule: 1, Pos: pos, Env: make([]any, n)}, x)
 		}

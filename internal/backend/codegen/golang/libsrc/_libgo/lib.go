@@ -1332,6 +1332,8 @@ type memoTable struct {
 	firstCalls
 	// free links entries retired by stream memo pruning through next.
 	free *memoEntry
+	// sides holds the records of the entries (memoSide.x), which a retired entry keeps for its reuse.
+	sides memoSides
 	// memoGap is the gap of the slots of a Document's memo (splice); a parse from scratch has none.
 	memoGap
 	// index holds the hash index of each position whose chain is longer than a lookup walks
@@ -1343,85 +1345,66 @@ type memoTable struct {
 	memBytes uint64
 }
 
+// growSlots returns the slot array slots grown to hold slot i, and the number of slots it added, by
+// which the memory of the array is charged: by its length, not its capacity, which a pooled parser
+// keeps. The capacity doubles, but not past positions, the slots of the whole input when the parse has
+// it (Parser.memoPositions), which no slot of the parse passes. It does not start there: a parse that
+// memoizes only near the start of a long input would hold a slot for every offset of it.
+func growSlots[E any](slots []*E, i, positions int) ([]*E, int) {
+	n := i + 1
+	added := n - len(slots)
+	if n <= cap(slots) {
+		return slots[:n], added
+	}
+	c := max(2*cap(slots), n, 64)
+	if positions > 0 {
+		c = min(c, max(positions, n))
+	}
+	grown := make([]*E, n, c)
+	copy(grown, slots)
+	return grown, added
+}
+
+// memoPositions returns the slots of a memo table of p for the whole input, one for each offset of
+// the input and one for its end; 0 in a stream, whose memo takes slots as it reaches positions of its
+// window.
+func (p *Parser) memoPositions() int {
+	if p.Stream != nil {
+		return 0
+	}
+	return p.n + 1
+}
+
 // sparseMemo enables the sparse first-call record (firstCalls.sparse); the library has no build
 // without it.
 const sparseMemo = true
 
-// memoSide holds what a memo entry keeps beside its value, in 32 bytes instead of the 64 of a
-// recEntry and two slices: the errors recovered in the call, recorded again on reuse (recs); the
-// expectations at far, recorded again on reuse (exps); and the values of the rule's variables at the
-// call, the memo key (key). The slices are kept as the pointer to their first element and their
-// length, which share the arrays the slices had (Keep's arena, the key of the call), so that they
-// keep the same memory alive and count the same bytes; their capacity is their length. The errors are
-// one pointer to an error or to a list, which the top bit of expN tells apart.
+// memoSide holds what a memo entry of either library keeps beside its value and its link, in 56
+// bytes, and refers to what only some keep, the record of a Document's edits and, behind it, the rare
+// part, through x:
+//
+//   - the outcome, the positions of the result, the rule and the binding level of its key, and the
+//     values of the rule's variables, the rest of the key, as the pointer to the first element of the
+//     key's slice and its length, which keep its array alive and count its bytes as the slice did;
+//   - the expectations at far, in place when there is one, which every memoized failure of the
+//     corpus grammars has (form);
+//   - the present set of left recursion, in place when its leaders are among the first 16 of their
+//     cycles (form);
+//   - in memoExt, the edits of a Document that the entry accounts for;
+//   - in memoRare, the errors recovered in the call, a set of more than one expectation, and a present
+//     set of other leaders.
+//
+// An entry without a record reads each of its fields as zero, and a setter that writes zero to an
+// absent record takes none. The records come from the parse's memoSides, which counts them, or from
+// the heap when there is none. An entry of Nodes keeps its records when it is retired or stored again
+// (clear), so that the table reuses them with it.
 type memoSide struct {
-	errp unsafe.Pointer // *sxirvalue.SyntaxError, or *errList if expN&sideErrList != 0
-	expp *ExpID
+	x    *memoExt
 	envp *any
-	expN uint32
+	// exp is the expectation at far when form says so (memoExps).
+	exp  ExpID
 	envN uint32
-}
-
-// sideErrList is the bit of memoSide.expN that says errp points to an errList. An expectation set
-// holds distinct expectations, numbered by int32 (ExpID), so its length never reaches it.
-const sideErrList = 1 << 31
-
-// recs returns the errors recovered in the call.
-func (s *memoSide) recs() recEntry {
-	if s.expN&sideErrList != 0 {
-		return recEntry{list: (*errList)(s.errp)}
-	}
-	return recEntry{err: (*sxirvalue.SyntaxError)(s.errp)}
-}
-
-// setRecs sets the errors recovered in the call to r.
-func (s *memoSide) setRecs(r recEntry) {
-	s.expN &^= sideErrList
-	if r.list != nil {
-		s.errp = unsafe.Pointer(r.list)
-		s.expN |= sideErrList
-	} else {
-		s.errp = unsafe.Pointer(r.err)
-	}
-}
-
-// exps returns the expectations at far.
-func (s *memoSide) exps() []ExpID {
-	if n := s.expN &^ sideErrList; n != 0 {
-		return unsafe.Slice(s.expp, n)
-	}
-	return nil
-}
-
-// setExps sets the expectations at far to x.
-func (s *memoSide) setExps(x []ExpID) {
-	s.expN, s.expp = s.expN&sideErrList|uint32(len(x)), nil
-	if len(x) != 0 {
-		s.expp = unsafe.SliceData(x)
-	}
-}
-
-// key returns the values of the rule's variables at the call.
-func (s *memoSide) key() []any {
-	if s.envN != 0 {
-		return unsafe.Slice(s.envp, s.envN)
-	}
-	return nil
-}
-
-// setKey sets the values of the rule's variables at the call to k.
-func (s *memoSide) setKey(k []any) {
-	s.envp, s.envN = nil, uint32(len(k))
-	if len(k) != 0 {
-		s.envp = unsafe.SliceData(k)
-	}
-}
-
-type memoEntry struct {
-	node *valueimpl.Node
-	next *memoEntry // next entry at the same position
-	memoSide
-	end int32
+	end  int32
 	// from and examined are the input [from, examined) that a Document call examined (memo.examine):
 	// from is the entry's position, or the unit before it when the call examined that unit.
 	// examined is unsigned because it is one past the last unit the result depends on: a call that
@@ -1432,22 +1415,290 @@ type memoEntry struct {
 	far      int32
 	rule     int32
 	min      int32
-	ok       bool
+	// present is the present set when form has no memoWidePresent (presentSet).
+	present uint16
+	ok      bool
 	// silent means the result was computed inside a lookahead without recording expectations;
 	// outside lookaheads it is computed again.
 	silent bool
 	// pinned keeps the entry from moving with an edit (memo.pin).
 	pinned bool
-	// present is the set of leaders (growRec.leaderBit) that grew at the position when a result of a
-	// rule of their cycle was evaluated; it is reused only where every leader that grows there is in
-	// the set (ctxCallState.memoAllows).
-	present uint32
+	// form says where the expectations at far are (memoExps) and whether the present set is in the
+	// rare part (memoWidePresent).
+	form uint8
+}
+
+// The bits of memoSide.form: where the entry keeps its expectations at far, and its present set.
+const (
+	memoExpNone     = 0 // the empty set
+	memoExpInline   = 1 // the one expectation memoSide.exp
+	memoExpRare     = 2 // memoRare.expp and memoRare.expN, of more than one
+	memoExps        = 3 // the bits that hold one of the above
+	memoWidePresent = 4 // the present set is memoRare.present, not memoSide.present
+)
+
+// memoExt holds the record of a Document's edits for a memo entry, and the rare part.
+type memoExt struct {
+	// rare holds the errors, the expectations and the present set when the entry has one of them.
+	rare *memoRare
 	// vgen is the number of edits of the Document that the positions of the entry (end, examined,
 	// from, far, and its position in the table) and shift account for (advanceEntry); a parse from
 	// scratch leaves it zero. shift is how far those edits moved the entry since its value was last
-	// made valid at its position (documentMove).
+	// placed at its position (documentMove).
 	vgen  uint32
 	shift int32
+}
+
+// memoRare holds what few memo entries keep: the errors recovered in the call, recorded again on
+// reuse; a set of more than one expectation at far, recorded again on reuse, as the pointer to its
+// first element and its length, which share the array of the kept set (Keep's arena); and a present
+// set with a leader of 16 or more. The errors are one pointer to an error or to a list, which the top
+// bit of expN tells apart.
+type memoRare struct {
+	errp    unsafe.Pointer // *sxirvalue.SyntaxError, or *errList if expN&sideErrList != 0
+	expp    *ExpID
+	expN    uint32
+	present uint32
+}
+
+// sideErrList is the bit of memoRare.expN that says errp points to an errList. An expectation set
+// holds distinct expectations, numbered by int32 (ExpID), so its length never reaches it.
+const sideErrList = 1 << 31
+
+// memoSides allocates the records of the memo entries of a parse in chunks that double from one
+// record up to 256, and counts their bytes, their capacities times their sizes, for the memory limit.
+// A nil memoSides takes them from the heap.
+type memoSides struct {
+	exts        []memoExt
+	rares       []memoRare
+	nExt, nRare int
+	bytes       uint64
+}
+
+// ext returns a new record of edits.
+func (s *memoSides) ext() *memoExt {
+	if s == nil {
+		return new(memoExt)
+	}
+	if len(s.exts) == 0 {
+		s.exts = make([]memoExt, 1<<min(s.nExt, 8))
+		s.nExt++
+		s.bytes += uint64(len(s.exts)) * uint64(unsafe.Sizeof(memoExt{}))
+	}
+	x := &s.exts[0]
+	s.exts = s.exts[1:]
+	return x
+}
+
+// rare returns a new rare part.
+func (s *memoSides) rare() *memoRare {
+	if s == nil {
+		return new(memoRare)
+	}
+	if len(s.rares) == 0 {
+		s.rares = make([]memoRare, 1<<min(s.nRare, 8))
+		s.nRare++
+		s.bytes += uint64(len(s.rares)) * uint64(unsafe.Sizeof(memoRare{}))
+	}
+	r := &s.rares[0]
+	s.rares = s.rares[1:]
+	return r
+}
+
+// ext returns the record of edits of the entry, taking one from s if it has none.
+func (m *memoSide) ext(s *memoSides) *memoExt {
+	if m.x == nil {
+		m.x = s.ext()
+	}
+	return m.x
+}
+
+// rareOf returns the rare part of the entry, taking one from s if it has none.
+func (m *memoSide) rareOf(s *memoSides) *memoRare {
+	x := m.ext(s)
+	if x.rare == nil {
+		x.rare = s.rare()
+	}
+	return x.rare
+}
+
+// rareOrNil returns the rare part of the entry, or nil.
+func (m *memoSide) rareOrNil() *memoRare {
+	if m.x == nil {
+		return nil
+	}
+	return m.x.rare
+}
+
+// clear clears the entry for another result, keeping its records, cleared, for it.
+func (m *memoSide) clear() {
+	x := m.x
+	*m = memoSide{x: x}
+	if x != nil {
+		r := x.rare
+		*x = memoExt{rare: r}
+		if r != nil {
+			*r = memoRare{}
+		}
+	}
+}
+
+// reset sets the entry to v, which has no records, keeping the entry's records, cleared, for it.
+func (m *memoSide) reset(v memoSide) {
+	m.clear()
+	v.x = m.x
+	*m = v
+}
+
+// sideBytes returns the bytes of the records of the entry.
+func (m *memoSide) sideBytes() uint64 {
+	if m.x == nil {
+		return 0
+	}
+	n := uint64(unsafe.Sizeof(memoExt{}))
+	if m.x.rare != nil {
+		n += uint64(unsafe.Sizeof(memoRare{}))
+	}
+	return n
+}
+
+// vgen returns the number of edits that the positions of the entry account for.
+func (m *memoSide) vgen() uint32 {
+	if m.x == nil {
+		return 0
+	}
+	return m.x.vgen
+}
+
+// shift returns how far edits moved the entry since its value was last made valid at its position.
+func (m *memoSide) shift() int32 {
+	if m.x == nil {
+		return 0
+	}
+	return m.x.shift
+}
+
+// setVgen sets the edits that the positions of the entry account for to g (a store at g edits).
+func (m *memoSide) setVgen(s *memoSides, g uint32) {
+	if g != 0 || m.x != nil {
+		m.ext(s).vgen = g
+	}
+}
+
+// presentSet returns the present set of the entry: the set of leaders (growRec.leaderBit) that grew
+// at the position when a result of a rule of their cycle was evaluated; it is reused only where every
+// leader that grows there is in the set (ctxCallState.memoAllows). Its bits are below 32; one of 16 or
+// more puts it in the rare part.
+func (m *memoSide) presentSet() uint32 {
+	if m.form&memoWidePresent != 0 {
+		return m.x.rare.present
+	}
+	return uint32(m.present)
+}
+
+// setPresentSet sets the present set of the entry to p.
+func (m *memoSide) setPresentSet(s *memoSides, p uint32) {
+	if p <= 0xffff {
+		m.present = uint16(p)
+		if m.form&memoWidePresent != 0 {
+			m.x.rare.present = 0
+			m.form &^= memoWidePresent
+		}
+		return
+	}
+	m.present = 0
+	m.rareOf(s).present = p
+	m.form |= memoWidePresent
+}
+
+// recs returns the errors recovered in the call.
+func (m *memoSide) recs() recEntry {
+	r := m.rareOrNil()
+	if r == nil {
+		return recEntry{}
+	}
+	if r.expN&sideErrList != 0 {
+		return recEntry{list: (*errList)(r.errp)}
+	}
+	return recEntry{err: (*sxirvalue.SyntaxError)(r.errp)}
+}
+
+// setRecs sets the errors recovered in the call to rs, taking the rare part from s if the entry has
+// none.
+func (m *memoSide) setRecs(s *memoSides, rs recEntry) {
+	if rs.err == nil && rs.list == nil && m.rareOrNil() == nil {
+		return
+	}
+	r := m.rareOf(s)
+	r.expN &^= sideErrList
+	if rs.list != nil {
+		r.errp = unsafe.Pointer(rs.list)
+		r.expN |= sideErrList
+	} else {
+		r.errp = unsafe.Pointer(rs.err)
+	}
+}
+
+// exps returns the expectations at far. The slice of one expectation is the entry's own field, so a
+// caller reads it before the entry changes (MergeExpected copies it).
+func (m *memoSide) exps() []ExpID {
+	switch m.form & memoExps {
+	case memoExpInline:
+		return unsafe.Slice(&m.exp, 1)
+	case memoExpRare:
+		r := m.x.rare
+		return unsafe.Slice(r.expp, r.expN&^sideErrList)
+	}
+	return nil
+}
+
+// setExps sets the expectations at far to x, taking the rare part from s for a set of more than one
+// if the entry has none.
+func (m *memoSide) setExps(s *memoSides, x []ExpID) {
+	if r := m.rareOrNil(); r != nil {
+		r.expp, r.expN = nil, r.expN&sideErrList
+	}
+	m.exp = 0
+	m.form &^= memoExps
+	switch len(x) {
+	case 0:
+	case 1:
+		m.exp = x[0]
+		m.form |= memoExpInline
+	default:
+		r := m.rareOf(s)
+		r.expp, r.expN = unsafe.SliceData(x), r.expN&sideErrList|uint32(len(x))
+		m.form |= memoExpRare
+	}
+}
+
+// key returns the values of the rule's variables at the call.
+func (m *memoSide) key() []any {
+	if m.envN != 0 {
+		return unsafe.Slice(m.envp, m.envN)
+	}
+	return nil
+}
+
+// setKey sets the values of the rule's variables at the call to k.
+func (m *memoSide) setKey(k []any) {
+	m.envp, m.envN = nil, uint32(len(k))
+	if len(k) != 0 {
+		m.envp = unsafe.SliceData(k)
+	}
+}
+
+type memoEntry struct {
+	node *valueimpl.Node
+	next *memoEntry // next entry at the same position
+	memoSide
+}
+
+// withExt returns e after giving it a record of edits from s if it has none, for advanceEntry, which
+// writes the edits it applies there.
+func (e *memoEntry) withExt(s *memoSides) *memoEntry {
+	e.ext(s)
+	return e
 }
 
 // get returns the entry for the rule, position, level and variable values.
@@ -1491,18 +1742,13 @@ func (t *memoTable) reindex(pos int, x, e *memoEntry) {
 
 // put stores e under the key, replacing an entry with the same key unless join, if not nil, keeps
 // that entry (Parser.joinStored), and returns the entry it keeps. A replaced entry is retired, so
-// that it no longer holds the values of its result.
-func (t *memoTable) put(rule, pos, min int, env []any, e *memoEntry, join func(x, e *memoEntry) *memoEntry) *memoEntry {
+// that it no longer holds the values of its result. The slots grow up to positions (growSlots).
+func (t *memoTable) put(rule, pos, min int, env []any, e *memoEntry, join func(x, e *memoEntry) *memoEntry, positions int) *memoEntry {
 	pos = t.slot(pos)
 	if pos >= len(t.slots) {
-		t.memBytes += uint64(pos+1-len(t.slots)) * ptrBytes
-		if pos < cap(t.slots) {
-			t.slots = t.slots[:pos+1]
-		} else {
-			grown := make([]*memoEntry, pos+1, max(2*cap(t.slots), pos+1, 64))
-			copy(grown, t.slots)
-			t.slots = grown
-		}
+		var added int
+		t.slots, added = growSlots(t.slots, pos, positions)
+		t.memBytes += uint64(added) * ptrBytes
 	}
 	same := func(x *memoEntry) bool {
 		return x.rule == int32(rule) && x.min == int32(min) && sameValues(x.key(), env)

@@ -404,20 +404,21 @@ func TestDocumentMoveShiftsCancelOut(t *testing.T) {
 	second := nodeOfData(dataOf(Data{Kind: valueimpl.ListKind, Start: 5, End: 6}.WithElems([]*valueimpl.Node{shared})))
 	// Two insertions before the values: the first adds two positions, the second removes them.
 	log := []documentEdit{{start: 0, end: 0, delta: 2, shift: 2}, {start: 0, end: 2, delta: -2, shift: -2}}
-	a := &memoEntry{node: first, shift: 2}
+	a := &memoEntry{node: first, memoSide: docSide(2)}
 	p := &Parser{Document: &documentState{}, edits: log[:1], gen: 1}
 	p.documentMove(a)
 	if !a.node.IsShift() || valueimpl.Target(a.node) != first || a.node.Start() != 7 || resolvedElems(a.node)[0].Start() != 7 || D(shared).Start != 5 {
 		t.Fatalf("after the first edit: the value is a shift %v at %d, the shared node stored at %d", a.node.IsShift(), a.node.Start(), D(shared).Start)
 	}
 	shifted := a.node
-	a.shift = -2
+	a.ext(nil).shift = -2
 	p = &Parser{Document: &documentState{}, edits: log, gen: 2}
 	p.documentMove(a)
-	if a.node != first || a.shift != 0 {
+	if a.node != first || a.shift() != 0 {
 		t.Fatalf("after the second edit: the value is %v, want the bare stored node", a.node)
 	}
-	a.node, a.shift = shifted, 3
+	a.node = shifted
+	a.ext(nil).shift = 3
 	p.documentMove(a)
 	if !a.node.IsShift() || valueimpl.Target(a.node) != first || a.node.Start() != 10 {
 		t.Fatalf("a shift of a shifted value: target kept %v, at %d, want the stored node at 10", valueimpl.Target(a.node) == first, a.node.Start())
@@ -451,7 +452,7 @@ func TestDocumentShiftIsOneStep(t *testing.T) {
 		return p, ctx, ctx.polls
 	}
 	p, _, _ := parser(true, budgetCheckInterval-1)
-	e := &memoEntry{node: root, shift: 10}
+	e := &memoEntry{node: root, memoSide: docSide(10)}
 	var err error
 	func() {
 		defer func() {
@@ -461,15 +462,15 @@ func TestDocumentShiftIsOneStep(t *testing.T) {
 		}()
 		p.documentMove(e)
 	}()
-	if !errors.Is(err, context.Canceled) || e.node != root || e.shift != 10 {
-		t.Fatalf("a stop at the shift's step: %v, the entry changed %v", err, e.node != root || e.shift != 10)
+	if !errors.Is(err, context.Canceled) || e.node != root || e.shift() != 10 {
+		t.Fatalf("a stop at the shift's step: %v, the entry changed %v", err, e.node != root || e.shift() != 10)
 	}
 	p, ctx, observed := parser(false, 0)
 	p.documentMove(e)
-	if p.units.polls != 1 || ctx.polls != observed || p.Units != 0 || e.node.Start() != 11 || e.shift != 0 {
+	if p.units.polls != 1 || ctx.polls != observed || p.Units != 0 || e.node.Start() != 11 || e.shift() != 0 {
 		t.Fatalf("the shift took %d steps and %d units, reads at %d", p.units.polls, p.Units, e.node.Start())
 	}
-	empty := &memoEntry{shift: 3}
+	empty := &memoEntry{memoSide: docSide(3)}
 	p.documentMove(empty)
 	r := &RunState{old: []runElem{{start: 4, end: 5}, {start: 5, end: 6, v: root}}}
 	if v := p.runTake(r, 0, 2, 2, 0); v != nil || p.units.polls != 1 {
@@ -535,12 +536,12 @@ func TestDocumentMoveMovesEveryValue(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			p := &Parser{Document: &documentState{}, edits: []documentEdit{{start: 0, end: 0, delta: 1, shift: 1}}, gen: 1}
 			root, a := build(c.box)
-			e := &memoEntry{node: root, shift: 1}
+			e := &memoEntry{node: root, memoSide: docSide(1)}
 			if !p.documentMove(e) {
 				t.Fatal("the move refused the value")
 			}
-			if e.shift != 0 || valueimpl.Target(e.node) != root {
-				t.Fatalf("entry shift %d, holds the root %v", e.shift, valueimpl.Target(e.node) == root)
+			if e.shift() != 0 || valueimpl.Target(e.node) != root {
+				t.Fatalf("entry shift %d, holds the root %v", e.shift(), valueimpl.Target(e.node) == root)
 			}
 			elems := resolvedElems(e.node)
 			for i, n := range append([]*valueimpl.Node{e.node}, elems...) {
@@ -780,8 +781,8 @@ func TestDocumentMoveCopiesEmptyNodesPerMove(t *testing.T) {
 	a := nodeOfData(dataOf(Data{Kind: valueimpl.ListKind, Start: 3, End: 3}.WithElems([]*valueimpl.Node{empty})))
 	b := nodeOfData(dataOf(Data{Kind: valueimpl.ListKind, Start: 3, End: 3}.WithElems([]*valueimpl.Node{empty})))
 	p := &Parser{Document: &documentState{}, edits: []documentEdit{{start: 0, end: 0, delta: 2, shift: 2}}, gen: 1}
-	ea := &memoEntry{node: a, shift: 1}
-	eb := &memoEntry{node: b, shift: 2}
+	ea := &memoEntry{node: a, memoSide: docSide(1)}
+	eb := &memoEntry{node: b, memoSide: docSide(2)}
 	p.documentMove(ea)
 	p.documentMove(eb)
 	for _, c := range []struct {
@@ -807,7 +808,7 @@ func TestDocumentMoveReplaysShiftsPerMove(t *testing.T) {
 	log := []documentEdit{{start: 0, end: 0, delta: 0, shift: 0}, {start: 50, end: 50, delta: 5, shift: 5}}
 	p := &Parser{Document: &documentState{}, edits: log, gen: 2}
 	ea := &memoEntry{node: before}
-	eb := &memoEntry{node: after, shift: 5}
+	eb := &memoEntry{node: after, memoSide: docSide(5)}
 	p.documentMove(ea)
 	p.documentMove(eb)
 	if ea.node != before || eb.node.Start() != 105 || eb.node.End() != 106 || D(after).Start != 100 {
@@ -817,11 +818,11 @@ func TestDocumentMoveReplaysShiftsPerMove(t *testing.T) {
 
 // TestDocumentCountsTheTrueSizes checks that the memory count of a Document holds the true sizes of
 // the memo entries and of the kept child stack: the entry chunks in use at the size of an entry,
-// 88 bytes for a node entry and 96 for a typed one where pointers have 8, and the stack once, by
-// its capacity, held by the Document between parses and by the parse during one.
+// 72 bytes (80 for the typed library) where pointers have 8, and the stack once, by its capacity, held by the Document between
+// parses and by the parse during one.
 func TestDocumentCountsTheTrueSizes(t *testing.T) {
-	if unsafe.Sizeof(uintptr(0)) == 8 && (unsafe.Sizeof(memoEntry{}) != 88 || unsafe.Sizeof(tmemoEntry{}) != 96) {
-		t.Fatalf("memo entries have %d and %d bytes; the records of the memo give 88 and 96", unsafe.Sizeof(memoEntry{}), unsafe.Sizeof(tmemoEntry{}))
+	if unsafe.Sizeof(uintptr(0)) == 8 && (unsafe.Sizeof(memoEntry{}) != 72 || unsafe.Sizeof(tmemoEntry{}) != 80) {
+		t.Fatalf("memo entries have %d and %d bytes; the records of the memo give 72 and 80", unsafe.Sizeof(memoEntry{}), unsafe.Sizeof(tmemoEntry{}))
 	}
 	var during []string
 	parses := 0

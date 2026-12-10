@@ -570,8 +570,9 @@ func (p *Parser) pruneStreamMemo(pos int) {
 	for _, head := range t.slots[:min(k, len(t.slots))] {
 		for e := head; e != nil; {
 			next := e.next
-			*e = memoEntry{next: t.free}
-			t.free = e
+			e.node = nil
+			e.clear()
+			e.next, t.free = t.free, e
 			e = next
 		}
 	}

@@ -74,7 +74,7 @@ func keysEqual(l, r []any) bool {
 // current reports whether e was stored or answered a lookup in this parse: in a Document, an entry that
 // an earlier parse stored and this one has not touched is not.
 func (p *Parser) current(e *MemoEntry) bool {
-	return e.Seen == p.Gen
+	return e.Seen() == p.Gen
 }
 
 // lagged reports whether a lookup treats e as a miss because it lags behind more than PendingEditLimit
@@ -82,7 +82,7 @@ func (p *Parser) current(e *MemoEntry) bool {
 // earlier texts that it retains, and so the work of a walk that compares them, stay bounded by that many
 // edits.
 func (p *Parser) lagged(e *MemoEntry) bool {
-	return !e.Growing && p.Gen-e.Vgen > PendingEditLimit
+	return !e.Growing && p.Gen-e.Vgen() > PendingEditLimit
 }
 
 // unlinkLagged removes from the chain at pos, starting at the link, the entries that lag behind (lagged)
@@ -166,7 +166,7 @@ func (p *Parser) MemoGet(k MemoKey) (*MemoEntry, bool) {
 	link := p.unlinkLagged(k.Pos, &t.Slots[i], scan)
 	for e := t.Slots[i]; e != nil && e != *link; e = e.Next {
 		if e.Rule == int32(k.Rule) && e.Min == int32(k.Min) && e.missingSilent == k.MissingSilent && p.keyMatches(e.EnvKey(), k.Env, ident) {
-			e.Seen = p.Gen
+			e.setSeen(t, p.Gen)
 			return e, true
 		}
 	}
@@ -183,7 +183,7 @@ func (p *Parser) MemoGet(k MemoKey) (*MemoEntry, bool) {
 		return x.Rule == int32(k.Rule) && x.Min == int32(k.Min) && x.missingSilent == k.MissingSilent && keysEqual(x.EnvKey(), k.Env)
 	})
 	if x != nil {
-		x.Seen = p.Gen
+		x.setSeen(t, p.Gen)
 	}
 	return x, x != nil
 }
@@ -222,16 +222,8 @@ func (p *Parser) MemoPut(k MemoKey, e *MemoEntry) *MemoEntry {
 	slots := t.Slots
 	if i >= len(slots) {
 		// Growing the slot array charges no unit (it grows to positions of counted calls, by
-		// doubling). Its memory is charged by its length, not its capacity, so the count does
-		// not depend on the capacity an earlier parse left.
-		t.MemBytes += uint64(i+1-len(slots)) * memoSlotBytes
-		if i < cap(slots) {
-			slots = slots[:i+1]
-		} else {
-			grown := make([]*MemoEntry, i+1, max(2*cap(slots), i+1, 64))
-			copy(grown, slots)
-			slots = grown
-		}
+		// doubling up to the whole input).
+		slots = t.grow(slots, i, p.memoPositions())
 	}
 	link := &slots[i]
 	var replaced *MemoEntry
@@ -280,9 +272,9 @@ func (p *Parser) MemoPut(k MemoKey, e *MemoEntry) *MemoEntry {
 	// No checkpoint may separate the link swap from retiring its old entry.
 	// In particular, do not publish a partially copied slot array or key.
 	t.Slots = slots
-	e.Rule, e.Min, e.Pos = int32(k.Rule), int32(k.Min), int32(k.Pos)
+	e.Rule, e.Min = int32(k.Rule), int32(k.Min)
 	e.SetEnvKey(k.Env)
-	e.Seen = p.Gen
+	e.setSeen(t, p.Gen)
 	e.missingSilent = k.MissingSilent
 	if ix != nil {
 		n := len(ix)

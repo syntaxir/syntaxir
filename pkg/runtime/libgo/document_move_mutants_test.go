@@ -14,10 +14,10 @@ type moveMutant struct{ name, file, head, fn, old, new string }
 // values up to date (document.go): by one shift per reused value, which the memo entry keeps. The
 // shift of a resumed run element is a run mutant (document_runs_mutants_test.go).
 var moveMutants = []moveMutant{
-	{"a hit places no shift", "document.go", "func (p *Parser) ", "documentMove", "e.node = p.placeStep(e.node, e.shift)\n", ""},
-	{"an entry does not keep the shift it returned", "document.go", "func (p *Parser) ", "documentMove", "e.shift = 0\n", ""},
-	{"a hit shifts a value that no edit moved", "document.go", "func (p *Parser) ", "documentMove", "if e.shift != 0 {\n\t\tif e.node != nil {\n\t\t\te.node = p.placeStep(e.node, e.shift)", "if true {\n\t\tif e.node != nil {\n\t\t\te.node = p.placeStep(e.node, e.shift+1)"},
-	{"a value-less entry takes a step", "document.go", "func (p *Parser) ", "documentMove", "if e.node != nil {\n\t\t\te.node = p.placeStep(e.node, e.shift)", "if true {\n\t\t\te.node = p.placeStep(e.node, e.shift)"},
+	{"a hit places no shift", "document.go", "func (p *Parser) ", "documentMove", "e.node = p.placeStep(e.node, x.shift)\n", ""},
+	{"an entry does not keep the shift it returned", "document.go", "func (p *Parser) ", "documentMove", "x.shift = 0\n", ""},
+	{"a hit shifts a value that no edit moved", "document.go", "func (p *Parser) ", "documentMove", "if x := e.x; x != nil && x.shift != 0 {\n\t\tif e.node != nil {\n\t\t\te.node = p.placeStep(e.node, x.shift)", "if x := e.ext(nil); true {\n\t\tif e.node != nil {\n\t\t\te.node = p.placeStep(e.node, x.shift+1)"},
+	{"a value-less entry takes a step", "document.go", "func (p *Parser) ", "documentMove", "if e.node != nil {\n\t\t\te.node = p.placeStep(e.node, x.shift)", "if true {\n\t\t\te.node = p.placeStep(e.node, x.shift)"},
 	{"a shift takes no step", "document.go", "func (p *Parser) ", "placeStep", "p.poll()\n", ""},
 	{"a shift takes two steps", "document.go", "func (p *Parser) ", "placeStep", "p.poll()\n", "p.poll()\n\tp.poll()\n"},
 }

@@ -31,9 +31,9 @@ func NamePresent(leaders []*program.Rule) (sets, mem [2]uint64) {
 // ShiftResult exports shiftResult to the checkpoint tests of the work of a Document, with the shift
 // of the entry, which the edits set.
 func ShiftResult(p *Parser, e *MemoEntry, shift int32) {
-	e.shift = shift
+	e.ext(nil).shift = shift
 	p.shiftResult(e)
 }
 
 // EntryShift returns the shift that edits left on e, which shiftResult places.
-func EntryShift(e *MemoEntry) int32 { return e.shift }
+func EntryShift(e *MemoEntry) int32 { return e.shift() }

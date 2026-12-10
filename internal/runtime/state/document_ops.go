@@ -15,7 +15,7 @@ type DocEdit struct{ Start, End, Delta int }
 // The result is what a parse reads through AdvanceEntry; the edit charges nothing.
 func EditMemo(t *MemoTable, edits []DocEdit, ed DocEdit) []DocEdit {
 	edits = append(edits, ed)
-	t.Splice(ed.Start, ed.End, ed.Delta, func(e *MemoEntry) bool { return AdvanceEntry(e, edits) })
+	t.Splice(edits)
 	return edits
 }
 
@@ -26,10 +26,12 @@ func EditMemo(t *MemoTable, edits []DocEdit, ed DocEdit) []DocEdit {
 // Placing the shift is one step of the Document's work, which a parse from scratch does not do; an
 // entry without a value has nothing to place.
 func (p *Parser) shiftResult(e *MemoEntry) {
+	// Only a shifted entry is placed (doc.move), and the edit that shifted it left it a record of edits.
+	x := e.x
 	if e.Node != nil {
-		e.Node = p.shiftStep(e.Node, e.shift)
+		e.Node = p.shiftStep(e.Node, x.shift)
 	}
-	e.shift = 0
+	x.shift = 0
 }
 
 // shiftValue places the value v of a run element under shift, as shiftResult places the result of
