@@ -44,10 +44,10 @@ func TestDocumentEditKeepsMemo(t *testing.T) {
 				}
 				switch {
 				case e.Growing:
-				case e.Examined <= start:
-					want[e] = e.Pos
-				case e.From >= end && !e.Positional && e.Errs.None():
-					want[e] = e.Pos + delta
+				case int(e.Examined) <= start:
+					want[e] = int(e.Pos)
+				case int(e.From) >= end && !e.Positional && e.Recs().None():
+					want[e] = int(e.Pos) + delta
 				}
 			})
 			if err := doc.Edit(start, end, ins); err != nil {
@@ -68,7 +68,7 @@ func TestDocumentEditKeepsMemo(t *testing.T) {
 					if !state.AdvanceEntry(e, doc.Edits()) {
 						continue
 					}
-					if e.Pos != at {
+					if int(e.Pos) != at {
 						t.Fatalf("edit %d: entry for position %d is listed at %d", i, e.Pos, at)
 					}
 					got[e] = at

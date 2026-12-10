@@ -50,28 +50,28 @@ func TestAdvanceEntryMatchesItsContract(t *testing.T) {
 			log[i] = DocEdit{Start: start, End: end, Delta: rng.IntN(5) - 2}
 		}
 		pos := rng.IntN(24)
-		before := MemoEntry{Pos: pos, From: pos - rng.IntN(2), Examined: pos + rng.IntN(6), End: pos + rng.IntN(3), Far: pos + rng.IntN(7),
+		before := MemoEntry{Pos: int32(pos), From: int32(pos - rng.IntN(2)), Examined: int32(pos + rng.IntN(6)), End: int32(pos + rng.IntN(3)), Far: int32(pos + rng.IntN(7)),
 			Growing: rng.IntN(16) == 0, Positional: rng.IntN(8) == 0, shift: int32(rng.IntN(3)), shifted: rng.IntN(4) == 0,
 			Vgen: uint32(rng.IntN(len(log) + 1))}
 		if rng.IntN(8) == 0 {
-			before.Errs = ErrEntry(&value.SyntaxError{})
+			before.SetRecs(ErrEntry(&value.SyntaxError{}))
 		}
 		want, charged, ok := before, uint64(0), !before.Growing
 		if ok {
 			for _, ed := range log[before.Vgen:] {
 				charged++
-				if want.Examined <= ed.Start {
+				if int(want.Examined) <= ed.Start {
 					continue
 				}
-				if want.From < ed.End || want.Positional || !want.Errs.None() {
+				if int(want.From) < ed.End || want.Positional || !want.Recs().None() {
 					ok = false
 					break
 				}
-				want.Pos += ed.Delta
-				want.End += ed.Delta
-				want.From += ed.Delta
-				want.Examined += ed.Delta
-				want.Far += ed.Delta
+				want.Pos += int32(ed.Delta)
+				want.End += int32(ed.Delta)
+				want.From += int32(ed.Delta)
+				want.Examined += int32(ed.Delta)
+				want.Far += int32(ed.Delta)
 				want.shift += int32(ed.Delta)
 				want.shifted = want.shifted || ed.Delta != 0
 			}
@@ -114,7 +114,7 @@ func TestMemoLookupChargesItsPendingEdits(t *testing.T) {
 	}
 	store := func(p *Parser, k MemoKey, from, examined int) {
 		e := p.Memo.Alloc()
-		*e = MemoEntry{Ok: true, End: k.Pos + 1, From: from, Examined: examined, Gen: p.Gen, Vgen: p.Gen}
+		*e = MemoEntry{Ok: true, End: int32(k.Pos + 1), From: int32(from), Examined: int32(examined), Gen: p.Gen, Vgen: p.Gen}
 		p.MemoPut(k, e)
 	}
 	edit := func(p *Parser, start, end, delta int) {
@@ -296,7 +296,7 @@ func TestMemoStoreChargesNoSlotGrowth(t *testing.T) {
 			slots := len(p.Memo.Slots)
 			got := spent(p, func() {
 				e := p.Memo.Alloc()
-				*e = MemoEntry{Ok: true, End: pos, Gen: p.Gen, Vgen: p.Gen}
+				*e = MemoEntry{Ok: true, End: int32(pos), Gen: p.Gen, Vgen: p.Gen}
 				p.MemoPut(MemoKey{Pos: pos}, e)
 			})
 			if got != 0 {
@@ -377,11 +377,11 @@ func TestMemoChargesMatchTheModel(t *testing.T) {
 					from--
 				}
 				examined := pos + 1 + rng.IntN(6)
-				present := slices.ContainsFunc(chain(pos), func(e *MemoEntry) bool { return e.Env[0] == any(int64(v)) })
+				present := slices.ContainsFunc(chain(pos), func(e *MemoEntry) bool { return e.EnvKey()[0] == any(int64(v)) })
 				want := costBound(model, storeOp, args)
 				got := spent(p, func() {
 					e := p.Memo.Alloc()
-					*e = MemoEntry{Ok: true, End: pos + 1, From: from, Examined: examined, Gen: p.Gen, Vgen: p.Gen}
+					*e = MemoEntry{Ok: true, End: int32(pos + 1), From: int32(from), Examined: int32(examined), Gen: p.Gen, Vgen: p.Gen}
 					p.MemoPut(keyOf(pos, v), e)
 					delete(decided, e)
 				})
@@ -393,7 +393,7 @@ func TestMemoChargesMatchTheModel(t *testing.T) {
 				model.Call(examineOp, []any{entry, before, int64(examined)})
 			default:
 				es := chain(pos)
-				at := slices.IndexFunc(es, func(e *MemoEntry) bool { return e.Env[0] == any(int64(v)) })
+				at := slices.IndexFunc(es, func(e *MemoEntry) bool { return e.EnvKey()[0] == any(int64(v)) })
 				var vgen uint32
 				if at >= 0 {
 					vgen = es[at].Vgen

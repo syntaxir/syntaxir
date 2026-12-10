@@ -12,14 +12,14 @@ import (
 func memoTableOf(n, used int) (*MemoTable, *value.Node) {
 	node := &value.Node{}
 	t := &MemoTable{used: used}
-	for range n {
-		c := make([]MemoEntry, memoChunkEntries)
+	for i := range n {
+		c := make([]MemoEntry, memoChunkEntriesAt(i))
 		for i := range c {
 			c[i].Node = node
 		}
 		t.Chunks = append(t.Chunks, c)
 	}
-	t.Slots = []*MemoEntry{&t.Chunks[0][0], &t.Chunks[0][1]}
+	t.Slots = []*MemoEntry{&t.Chunks[0][0], &t.Chunks[1][1]}
 	return t, node
 }
 
@@ -29,7 +29,7 @@ func TestMemoTableResetBudget(t *testing.T) {
 	m, node := memoTableOf(3, 3)
 	chunks := m.Chunks
 	dir := uint64(cap(m.Chunks)) * uint64(unsafe.Sizeof(m.Chunks))
-	b := keepBudget{left: uint64(cap(m.Slots))*ptrBytes + dir + 2*memoChunkEntries*memoBytes}
+	b := keepBudget{left: uint64(cap(m.Slots))*ptrBytes + dir + memoChunkBytesAt(0) + memoChunkBytesAt(1)}
 	m.Reset(&b)
 	if len(m.Chunks) != 2 || m.Slots == nil || len(m.Slots) != 0 {
 		t.Fatalf("kept %d chunks, slots %v", len(m.Chunks), m.Slots)

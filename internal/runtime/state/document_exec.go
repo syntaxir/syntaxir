@@ -26,8 +26,8 @@ func (p *Parser) AdvanceEntry(e *MemoEntry, log []DocEdit) bool {
 	if len(log)-int(e.Vgen) > 128 {
 		return false
 	}
-	from := e.From
-	examined := e.Examined
+	from := int(e.From)
+	examined := int(e.Examined)
 	shift := 0
 	vshift := 0
 	shifted := e.shifted
@@ -35,7 +35,7 @@ func (p *Parser) AdvanceEntry(e *MemoEntry, log []DocEdit) bool {
 		if examined <= log[i].Start {
 			continue
 		}
-		if !(from >= log[i].End && !e.Positional && e.Errs.None()) {
+		if !(from >= log[i].End && !e.Positional && e.Recs().None()) {
 			return false
 		}
 		delta := log[i].Delta
@@ -46,10 +46,10 @@ func (p *Parser) AdvanceEntry(e *MemoEntry, log []DocEdit) bool {
 		vshift = vshift + vdelta
 		shifted = shifted || vdelta != 0
 	}
-	e.Pos += shift
-	e.End += shift
-	e.From, e.Examined = from, examined
-	e.Far += shift
+	e.Pos += int32(shift)
+	e.End += int32(shift)
+	e.From, e.Examined = int32(from), int32(examined)
+	e.Far += int32(shift)
 	e.shift += int32(vshift)
 	e.shifted = shifted
 	e.Vgen = uint32(len(log))
@@ -78,8 +78,8 @@ func AdvanceEntry(e *MemoEntry, log []DocEdit) bool {
 	if len(log)-int(e.Vgen) > 128 {
 		return false
 	}
-	from := e.From
-	examined := e.Examined
+	from := int(e.From)
+	examined := int(e.Examined)
 	shift := 0
 	vshift := 0
 	shifted := e.shifted
@@ -87,7 +87,7 @@ func AdvanceEntry(e *MemoEntry, log []DocEdit) bool {
 		if examined <= log[i].Start {
 			continue
 		}
-		if !(from >= log[i].End && !e.Positional && e.Errs.None()) {
+		if !(from >= log[i].End && !e.Positional && e.Recs().None()) {
 			return false
 		}
 		delta := log[i].Delta
@@ -98,10 +98,10 @@ func AdvanceEntry(e *MemoEntry, log []DocEdit) bool {
 		vshift = vshift + vdelta
 		shifted = shifted || vdelta != 0
 	}
-	e.Pos += shift
-	e.End += shift
-	e.From, e.Examined = from, examined
-	e.Far += shift
+	e.Pos += int32(shift)
+	e.End += int32(shift)
+	e.From, e.Examined = int32(from), int32(examined)
+	e.Far += int32(shift)
 	e.shift += int32(vshift)
 	e.shifted = shifted
 	e.Vgen = uint32(len(log))

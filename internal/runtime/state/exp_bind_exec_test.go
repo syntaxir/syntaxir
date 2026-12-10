@@ -168,7 +168,7 @@ func (p *Parser) confExpCopy(s []ExpID) []ExpID {
 // Printed from Exec IR function confMemoFar of internal/ir/code/exec/compose.
 func (p *Parser) confMemoFar(e *MemoEntry) int {
 	var r int
-	r = e.Far
+	r = int(e.Far)
 	return r
 }
 
@@ -176,12 +176,13 @@ func (p *Parser) confMemoFar(e *MemoEntry) int {
 // Printed from Exec IR function confMemoExpected of internal/ir/code/exec/compose.
 func (p *Parser) confMemoExpected(e *MemoEntry) []ExpID {
 	var r []ExpID
-	r = e.Expected
+	r = e.Exps()
 	return r
 }
 
 // confMemoSetExpected runs memo.setExpected for the conformance suite.
 // Printed from Exec IR function confMemoSetExpected of internal/ir/code/exec/compose.
 func (p *Parser) confMemoSetExpected(e *MemoEntry, far int, k []ExpID) {
-	e.Far, e.Expected = far, k
+	e.Far = int32(far)
+	e.SetExps(k)
 }

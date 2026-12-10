@@ -43,7 +43,7 @@ func (p *Parser) confCtxValue(s *MemoEntry) *sxirvalue.Node {
 // Printed from Exec IR function confCtxEnd of internal/ir/code/exec/compose.
 func (p *Parser) confCtxEnd(s *MemoEntry) int {
 	var r int
-	r = s.End
+	r = int(s.End)
 	return r
 }
 
@@ -51,7 +51,7 @@ func (p *Parser) confCtxEnd(s *MemoEntry) int {
 // Printed from Exec IR function confCtxErrs of internal/ir/code/exec/compose.
 func (p *Parser) confCtxErrs(s *MemoEntry) RecEntry {
 	var r RecEntry
-	r = s.Errs
+	r = s.Recs()
 	return r
 }
 
@@ -59,7 +59,7 @@ func (p *Parser) confCtxErrs(s *MemoEntry) RecEntry {
 // Printed from Exec IR function confCtxFar of internal/ir/code/exec/compose.
 func (p *Parser) confCtxFar(s *MemoEntry) int {
 	var r int
-	r = s.Far
+	r = int(s.Far)
 	return r
 }
 
@@ -67,7 +67,7 @@ func (p *Parser) confCtxFar(s *MemoEntry) int {
 // Printed from Exec IR function confCtxExpected of internal/ir/code/exec/compose.
 func (p *Parser) confCtxExpected(s *MemoEntry) []ExpID {
 	var r []ExpID
-	r = s.Expected
+	r = s.Exps()
 	return r
 }
 
@@ -134,7 +134,7 @@ func (p *Parser) confCtxStoreCtx() int {
 // confMemoSetPresent runs memo.setPresent for the conformance suite.
 // Printed from Exec IR function confMemoSetPresent of internal/ir/code/exec/compose.
 func (p *Parser) confMemoSetPresent(e *MemoEntry, c CtxState) CtxState {
-	e.Present |= c.present
+	e.Present |= uint32(c.present)
 	return c
 }
 
@@ -146,9 +146,11 @@ func (p *Parser) confCtxKeep(c CtxState, r *Rule, pos int, min int, key KeyVals,
 		e = p.leaderEntry()
 	} else {
 		e = new(MemoEntry)
-		*e = MemoEntry{Node: value, Ok: ok, End: end, Examined: p.Hw, From: p.lw, silent: silent, Gen: p.Gen, Vgen: p.Gen, Positional: r.Positional, Errs: errs}
+		*e = MemoEntry{Node: value, Ok: ok, End: int32(end), Examined: int32(p.Hw), From: int32(p.lw), silent: silent, Gen: p.Gen, Vgen: p.Gen, Positional: r.Positional}
+		e.SetRecs(errs)
 	}
-	e.Far, e.Expected = far, k
+	e.Far = int32(far)
+	e.SetExps(k)
 	p.ctxKeep(&c, r, pos, min, key, e)
 	return c
 }

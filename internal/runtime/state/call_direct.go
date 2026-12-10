@@ -62,15 +62,15 @@ func (p *Parser) LeftAnswerDirect(r *Rule) (*value.Node, bool, bool) {
 	start := p.Pos
 	p.noteSeedRead(n - 1)
 	seed := g.seed
-	p.touch(seed.Examined)
-	if seed.From < start {
+	p.touch(int(seed.Examined))
+	if int(seed.From) < start {
 		p.lw = Min2(p.lw, start-1)
 	}
 	p.Stats.Reused++
 	if !seed.Ok {
 		return nil, false, true
 	}
-	p.Pos = seed.End
-	p.recAdd(seed.Errs)
+	p.Pos = int(seed.End)
+	p.recAdd(seed.Recs())
 	return seed.Node, true, true
 }
