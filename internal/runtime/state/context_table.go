@@ -833,7 +833,9 @@ func (p *Parser) nodesEqualAt(a *valueimpl.Node, da int32, b *valueimpl.Node, db
 	}
 	p.spendMemo()
 	xa, xb := D(a), D(b)
-	if xa.Kind() != xb.Kind() || xa.Start+da != xb.Start+db || xa.End+da != xb.End+db || xa.Text() != xb.Text() ||
+	// The kinds compare without their layouts: a struct held as values only equals the same struct
+	// converted to pairs, whose fields compare by name and value in their order below.
+	if xa.Kind().Plain() != xb.Kind().Plain() || xa.Start+da != xb.Start+db || xa.End+da != xb.End+db || xa.Text() != xb.Text() ||
 		xa.Terminal() != xb.Terminal() || xa.Labeled() != xb.Labeled() ||
 		xa.IsBox() || xb.IsBox() ||
 		xa.Len() != xb.Len() || xa.NumFields() != xb.NumFields() {

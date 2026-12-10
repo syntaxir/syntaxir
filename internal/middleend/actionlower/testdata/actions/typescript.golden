@@ -3,7 +3,7 @@ main action #1	5	753ab0265e
 main binding ctx #1	5	c0697a3888
 main binding ctx #2	5	50800447c9
 main binding ctx #3	10	68456bb4d7
-sourceFile action #1	36	c292893ffd
+sourceFile action #1	36	a7dcd5ef2c
 otherTopLevelStatement action #1	5	de6ab9b759
 otherTopLevelStatement predicate #1	18	e7bdefe7cb
 awaitFreeTopLevelStatement action #1	5	103d9db282
@@ -15,123 +15,123 @@ plainFunctionDeclaration action #1	5	c837459a2e
 plainClassDeclaration action #1	5	7127a5dc6a
 decoratedDeclaration action #1	5	66e43d5488
 contextualDeclaration action #1	5	942a968168
-block action #1	33	088249d9bd
-variableStatement action #1	11	45fd81ec10
-ifStatement action #1	17	a0a1b7c6be
-doStatement action #1	14	74700a94fe
-whileStatement action #1	14	e4f48d06a8
-withStatement action #1	14	7c35683a64
-forOfStatement action #1	20	2394748ec1
-forInStatement action #1	17	5df171a274
-forClassicStatement action #1	20	793a74248d
+block action #1	33	666454723d
+variableStatement action #1	11	9663c1dd97
+ifStatement action #1	17	f036a98eb1
+doStatement action #1	14	f95131311d
+whileStatement action #1	14	d93a87c39d
+withStatement action #1	14	80affe2a68
+forOfStatement action #1	20	5d87f619b2
+forInStatement action #1	17	736c653dd6
+forClassicStatement action #1	20	4dcf5445bd
 forInitializer action #1	5	eefa3ee212
 forInitializer binding ctx #1	27	727fb264da
 forDeclarationList action #1	5	527a8eaf0e
-continueStatement action #1	11	cf319b792e
-breakStatement action #1	11	aea989fb23
-returnStatement action #1	11	da6e845693
-throwStatement action #1	11	dc72aebec1
+continueStatement action #1	11	c48e11a852
+breakStatement action #1	11	e021a6a739
+returnStatement action #1	11	78feccbfb7
+throwStatement action #1	11	2aaaf71b01
 throwStatement predicate #1	13	3b83c04b48
-switchStatement action #1	14	17035b8ebf
-caseBlock action #1	33	f0ae45a96e
-caseClause action #1	36	6e4530f3a6
-defaultClause action #1	33	7f73463126
+switchStatement action #1	14	d9867c2b27
+caseBlock action #1	33	0b291d9b62
+caseClause action #1	36	47a074795b
+defaultClause action #1	33	7c75b49432
 clauseStatement action #1	5	7dba96d8f6
-tryStatement action #1	17	e8063fe16e
+tryStatement action #1	17	c6cea121c4
 tryStatement predicate #1	25	5d8e0c84f0
-catchClause action #1	14	1730767739
+catchClause action #1	14	b39680c768
 expressionOrLabeledStatement action #1	5	c160552d3e
-labeledStatement action #1	14	3905357d4f
-expressionStatement action #1	11	7cca87fefc
-declareStatement action #1	11	54c8b25efa
+labeledStatement action #1	14	24a348ae04
+expressionStatement action #1	11	48b4de6004
+declareStatement action #1	11	24e693557b
 declareStatement predicate #1	13	b36243a120
-variableStatementWithModifiers action #1	14	8a4b999095
-variableDeclarationList action #1	25	3c74a72ddc
+variableStatementWithModifiers action #1	14	8cd872a556
+variableDeclarationList action #1	25	f6cd4ea90d
 variableDeclarations action #1	31	080b6af23e
-variableDeclaration action #1	20	fa8fb4bc17
+variableDeclaration action #1	20	0fef4fab08
 variableDeclaration predicate #1	18	4ad3d36836
 initializer action #1	5	ba4c118edd
 typeAnnotation action #1	5	a3248efe61
-objectBindingPattern action #1	18	efd3cc8159
+objectBindingPattern action #1	18	183d836c9b
 objectBindingPattern binding ctx #1	23	cd12e16441
-bindingElementWithPropertyName action #1	20	f69c2db0ac
-bindingElementShorthand action #1	17	bfc96211ae
-arrayBindingPattern action #1	18	e5dd340c52
+bindingElementWithPropertyName action #1	20	b059304197
+bindingElementShorthand action #1	17	dae40684f8
+arrayBindingPattern action #1	18	4e4c893515
 arrayBindingPattern binding ctx #1	23	41a52f2ce7
-functionDeclaration action #1	36	f9523547c6
+functionDeclaration action #1	36	7a8561638a
 functionDeclaration predicate #1	25	3f6afccce9
 functionDeclaration binding ctx #1	39	ce5a4c42a2
 defaultModifierScan action #1	5	fff0d97976
 asyncModifierScan action #1	5	a2fcdbca16
 parameterList action #1	12	eef08bd308
 parameters action #1	31	332b34cd68
-thisParameter action #1	14	496e592239
-regularParameter action #1	26	a34b1724ca
+thisParameter action #1	14	0fed984ce8
+regularParameter action #1	26	696c0f27b1
 returnType action #1	5	40403469f4
 returnType binding ctx #1	23	72c4a698ef
-classDeclaration action #1	37	802ef2527e
-classExpression action #1	37	a3c53eea81
+classDeclaration action #1	37	99c689f782
+classExpression action #1	37	0a79a84219
 className action #1	5	8abb27bffe
 heritageClauses action #1	31	1af28978da
-heritageClause action #1	25	22c9c96124
+heritageClause action #1	25	68edc584b0
 heritageTypes action #1	31	b8ffa2206a
-expressionWithTypeArguments action #1	21	94c4abc376
+expressionWithTypeArguments action #1	21	1e7d836507
 classMembers action #1	27	7fa526b9ed
 classAccessor action #1	5	999f2c85e2
 classMemberNotAccessor action #1	5	f3d1cc0867
-classStaticBlock action #1	14	2ea4317e48
+classStaticBlock action #1	14	76eb5cb979
 classStaticBlock binding ctx #1	19	0e673145fb
-getAccessor action #1	33	fd61be51d8
+getAccessor action #1	33	f28da397af
 getAccessor binding ctx #1	15	9f06391991
-setAccessor action #1	33	7f131406cb
+setAccessor action #1	33	271d8fdb27
 setAccessor binding ctx #1	15	f9dcc9819d
-constructorDeclaration action #1	30	32f93309e9
+constructorDeclaration action #1	30	5b62bdd0a2
 constructorDeclaration binding ctx #1	15	d40d8269a0
-classIndexSignature action #1	24	7de5275e64
-methodDeclaration action #1	39	6bd2685392
+classIndexSignature action #1	24	b76e61de7d
+methodDeclaration action #1	39	c49d10a76e
 methodDeclaration predicate #1	9	0972ae4fbd
 methodDeclaration binding ctx #1	39	101c6a5a04
-propertyDeclaration action #1	26	e0b92d0bf2
+propertyDeclaration action #1	26	ad09471e60
 propertyDeclaration binding ctx #1	15	0bd8cba517
-interfaceDeclaration action #1	37	70c3192781
-typeAliasDeclaration action #1	27	9df51408b6
-enumDeclaration action #1	24	0c8c342490
+interfaceDeclaration action #1	37	76aab2a67f
+typeAliasDeclaration action #1	27	2984ef4a13
+enumDeclaration action #1	24	f87be6a71b
 enumDeclaration binding ctx #1	15	a1d3a5b5c8
-enumMember action #1	14	c591e6c0a8
-namespaceDeclaration action #1	17	d14aa8a2df
+enumMember action #1	14	bb7fb92b28
+namespaceDeclaration action #1	17	16c5308aa8
 namespaceBody action #1	5	a3f55edaa0
-nestedNamespace action #1	14	ff10a45c62
-externalModuleDeclaration action #1	17	321d6904ba
-globalDeclaration action #1	17	e673f3ce5c
-moduleBlock action #1	33	d03a1a658f
-importEqualsDeclaration action #1	23	0c14fad46c
-externalModuleReference action #1	11	309b77d3d0
-importDeclaration action #1	20	5ca7cba8bf
-importClause action #1	21	a176da89f0
-namespaceImport action #1	11	4fc5d07d2d
-namedImports action #1	18	4d49334560
-importSpecifierTypeAsAs action #1	16	132109e41a
-importSpecifierTypeAsName action #1	14	2a9f24beb5
-importSpecifierTypeAs action #1	13	1bff6f0582
-importSpecifierType action #1	16	d3f03a7920
-importSpecifierPlain action #1	14	d587107bde
-importAttributes action #1	18	d123a0133f
+nestedNamespace action #1	14	1dc9468de1
+externalModuleDeclaration action #1	17	cd5f5d5239
+globalDeclaration action #1	17	3d2d4fa044
+moduleBlock action #1	33	56817e3d5e
+importEqualsDeclaration action #1	23	4ae19f483b
+externalModuleReference action #1	11	4a83301dcb
+importDeclaration action #1	20	ec770fcf18
+importClause action #1	21	d3da1b5395
+namespaceImport action #1	11	8bf538e53e
+namedImports action #1	18	ccac92415b
+importSpecifierTypeAsAs action #1	16	a25d1a1b9b
+importSpecifierTypeAsName action #1	14	9df925df01
+importSpecifierTypeAs action #1	13	49a82c4699
+importSpecifierType action #1	16	4cc3cce499
+importSpecifierPlain action #1	14	ac9a4b54dd
+importAttributes action #1	18	cef2783cb1
 importAttributesBraces action #1	12	66c333e850
-importAttribute action #1	14	f3e6da105a
-exportAssignment action #1	24	63800ae142
+importAttribute action #1	14	ad8f7652d0
+exportAssignment action #1	24	1c1b914807
 exportAssignment binding ctx #1	27	e66bd676c4
-namespaceExportDeclaration action #1	14	68c9b832ab
-exportStarDeclaration action #1	26	f8248202a0
+namespaceExportDeclaration action #1	14	d95f52bac4
+exportStarDeclaration action #1	26	aeefbbbe8c
 exportStarDeclaration binding ctx #1	27	bdda04a8ea
-exportNamedDeclaration action #1	26	716d3ca3f7
+exportNamedDeclaration action #1	26	f36e5ab200
 exportNamedDeclaration binding ctx #1	27	9b970c1d1d
-namespaceExport action #1	11	5c54b3ef7b
-namedExports action #1	18	3c1b9a26f2
-exportSpecifierTypeAsAs action #1	16	02ee3331a6
-exportSpecifierTypeAsName action #1	14	d65d610e00
-exportSpecifierTypeAs action #1	13	6d7a300ed6
-exportSpecifierType action #1	16	090f7dd023
-exportSpecifierPlain action #1	14	4676a17928
+namespaceExport action #1	11	4209b5b097
+namedExports action #1	18	10d99966e0
+exportSpecifierTypeAsAs action #1	16	e2047fa7f7
+exportSpecifierTypeAsName action #1	14	3e556c40f8
+exportSpecifierTypeAs action #1	13	9edfb8e1b7
+exportSpecifierType action #1	16	fd58228581
+exportSpecifierPlain action #1	14	9df921103c
 modifiers action #1	24	b0a10e746e
 modifiers predicate #1	13	97c3e7456b
 decoratorList action #1	27	6a9ed052a9
@@ -145,26 +145,26 @@ classModifierList predicate #1	33	2956123856
 classStaticModifierList action #1	12	e8b58837d3
 typeMemberModifiers action #1	12	f13008a4ae
 typeParameterModifiers action #1	64	f9a4f40647
-decorator action #1	11	14fc974bdb
+decorator action #1	11	0e3d815b9c
 decorator binding ctx #1	27	81bf384f47
 expression action #1	5	77159d527c
 expression binding ctx #1	23	7abc35b1b2
 expressionAllowIn action #1	5	6edcdd47cf
 expressionAllowIn binding ctx #1	23	324a516238
-commaExpression action #1	35	cac6a109a4
+commaExpression action #1	35	2b6d1f6444
 assignmentExpression action #1	5	71bfdff8d8
 assignmentExpression binding ctx #1	23	da70f63951
 assignmentExpressionAllowIn action #1	5	35614a8efc
 assignmentExpressionAllowIn binding ctx #1	23	ebeb8137c1
 assignmentExpressionInner action #1	5	cbc419abb3
-yieldExpression action #1	14	c88b56db79
+yieldExpression action #1	14	047c4057fc
 yieldExpression predicate #1	14	2597c12ae7
-assignment action #1	17	38cfa57a50
-conditionalOrBinaryExpression action #1	47	63e5527f63
+assignment action #1	17	87f9379ed1
+conditionalOrBinaryExpression action #1	47	156fc9bdd2
 conditionalWhenTrue action #1	5	ee822f7643
 conditionalWhenTrue binding ctx #1	27	53a07da478
 conditionalWhenFalse action #1	5	a1a60cf923
-arrowFunction action #1	40	ed9ae8af55
+arrowFunction action #1	40	d2571d5924
 arrowFunction binding ctx #1	27	812288ae55
 arrowFunction predicate #1	18	04d746aaf9
 arrowFunction predicate #2	9	56bc6e99c6
@@ -173,126 +173,126 @@ arrowTypeParameters action #1	5	5023f37c46
 arrowTypeParameters predicate #1	10	8b27adc03f
 arrowParenthesisIsNotParameterList predicate #1	14	6fc645aaa5
 arrowParenthesisIsNotParameterList predicate #2	18	36eaacdf7a
-simpleArrowFunction action #1	24	53ccd12560
+simpleArrowFunction action #1	24	2f00255edf
 simpleArrowFunction binding ctx #1	15	e23a0f48b1
-simpleArrowParameter action #1	11	c3c9930946
-asyncSimpleArrowFunction action #1	34	7c613159c9
+simpleArrowParameter action #1	11	124748bc42
+asyncSimpleArrowFunction action #1	34	f7992eb3a4
 asyncSimpleArrowFunction binding ctx #1	19	8bb618c489
-binaryExpression line 2 #1	17	4552e585e2
-binaryExpression line 3 #1	17	cfee14e5eb
-binaryExpression line 4 #1	17	36c954d4c9
-binaryExpression line 5 #1	17	7d276233bd
-binaryExpression line 6 #1	17	0f3284c802
-binaryExpression line 7 #1	17	7804ffed98
-binaryExpression line 8 #1	17	82609b55e8
-binaryExpression line 9 #1	14	ba0f2bf885
-binaryExpression line 10 #1	14	94d1f93995
-binaryExpression line 11 #1	17	f807e02855
-binaryExpression line 12 #1	17	e52310fb76
-binaryExpression line 13 #1	17	082b94eb41
-binaryExpression line 14 #1	17	9c15ea08c7
+binaryExpression line 2 #1	17	2267136d04
+binaryExpression line 3 #1	17	c74f0fe7ea
+binaryExpression line 4 #1	17	f048826a77
+binaryExpression line 5 #1	17	1defea041d
+binaryExpression line 6 #1	17	46c740fe0b
+binaryExpression line 7 #1	17	a6e05d74af
+binaryExpression line 8 #1	17	2ee8b6283e
+binaryExpression line 9 #1	14	4b98f10bee
+binaryExpression line 10 #1	14	4861c196b9
+binaryExpression line 11 #1	17	ef69030701
+binaryExpression line 12 #1	17	6a0faaf2c7
+binaryExpression line 13 #1	17	5a0e49e9d3
+binaryExpression line 14 #1	17	fbe277fb73
 relationalToken predicate #1	10	4ddb0616cf
 relationalToken predicate #2	18	f5e8112d76
 unaryExpression action #1	5	bc7151f942
 unaryOperatorStart predicate #1	10	dbf0a2d293
-prefixUnaryExpression action #1	18	1bff797529
-deleteExpression action #1	11	65c3a9e52c
-typeOfExpression action #1	11	ef2b398287
-voidExpression action #1	11	69c052babf
-awaitExpression action #1	11	435a100e99
+prefixUnaryExpression action #1	18	49faea1d96
+deleteExpression action #1	11	768fd74e08
+typeOfExpression action #1	11	86c38435c0
+voidExpression action #1	11	11a82c912a
+awaitExpression action #1	11	607e8663e6
 awaitExpression predicate #1	18	91ddd4843a
-typeAssertion action #1	14	a9406c50dd
+typeAssertion action #1	14	cb96bf63b1
 typeAssertion predicate #1	10	01feb46b3c
 jsxUnaryExpression action #1	5	2201b45db6
 jsxUnaryExpression predicate #1	10	e8a2021c06
 updateExpression action #1	5	266bb5f6d3
 updateExpression predicate #1	10	1f2dff9072
-postfixOrLeftHandSideExpression action #1	34	6bc71a16f8
+postfixOrLeftHandSideExpression action #1	34	d3d1b0e2ee
 postfixOrLeftHandSideExpression predicate #1	13	52f8ff82d4
-prefixUpdateExpression action #1	18	0137e7e360
+prefixUpdateExpression action #1	18	203e847b0c
 jsxPrimaryExpression action #1	5	16b21959cc
 jsxPrimaryExpression predicate #1	10	aa29892922
-leftHandSideExpression line 5 #1	14	6a8c03ac26
-leftHandSideExpression line 6 #1	17	32a8d772a1
-leftHandSideExpression line 7 #1	14	b1e3cf6a37
-leftHandSideExpression line 8 #1	17	349a3b656e
-leftHandSideExpression line 9 #1	24	bdb71edbb8
-leftHandSideExpression line 10 #1	27	292bdf338e
-leftHandSideExpression line 11 #1	11	39651d0b18
-leftHandSideExpression line 12 #1	14	87222422c7
-leftHandSideExpression line 13 #1	24	9c39de149e
-leftHandSideExpression line 14 #1	27	5ee92d38e4
+leftHandSideExpression line 5 #1	14	62558020cb
+leftHandSideExpression line 6 #1	17	5818183654
+leftHandSideExpression line 7 #1	14	b4f51aaa04
+leftHandSideExpression line 8 #1	17	119983a6e1
+leftHandSideExpression line 9 #1	24	3710a28441
+leftHandSideExpression line 10 #1	27	b86264a9e6
+leftHandSideExpression line 11 #1	11	22bc697e9e
+leftHandSideExpression line 12 #1	14	da73b7e3c6
+leftHandSideExpression line 13 #1	24	f278f001dc
+leftHandSideExpression line 14 #1	27	e461156717
 leftHandSideExpression predicate #1	18	6cc7bd6c4a
-heritageExpression line 5 #1	14	ce63b18607
-heritageExpression line 6 #1	17	aa174e2489
-heritageExpression line 7 #1	14	7a7c263a7a
-heritageExpression line 8 #1	17	53fac5ea92
-heritageExpression line 9 #1	24	c6f47a0628
-heritageExpression line 10 #1	27	1b6301720b
-heritageExpression line 11 #1	11	e3ddac0a95
-heritageExpression line 12 #1	24	e361333245
-heritageExpression line 13 #1	27	96bd0f6c27
+heritageExpression line 5 #1	14	407319855a
+heritageExpression line 6 #1	17	a72614fdd6
+heritageExpression line 7 #1	14	4c82e989c2
+heritageExpression line 8 #1	17	1121ae2a3f
+heritageExpression line 9 #1	24	48db4261b6
+heritageExpression line 10 #1	27	1d77818ba3
+heritageExpression line 11 #1	11	5fefd02005
+heritageExpression line 12 #1	24	493ba7cd37
+heritageExpression line 13 #1	27	ba3c298c56
 heritageExpression predicate #1	18	62dc956608
-newTarget line 3 #1	14	085d2642d7
-newTarget line 4 #1	14	bd2b349540
-newTarget line 5 #1	24	6261a74db9
-newTarget line 6 #1	11	cfebb58220
+newTarget line 3 #1	14	5c21e5b9e8
+newTarget line 4 #1	14	f18c0cdba1
+newTarget line 5 #1	24	32a1a719e1
+newTarget line 6 #1	11	864e5e5e77
 newTarget predicate #1	18	043c6f9694
 typeArgumentsInExpression action #1	12	f76a4d1b79
 typeArgumentsInExpression binding ctx #1	15	36d2716402
 arguments action #1	12	672d5b1f84
 arguments binding ctx #1	23	73a6d0359b
 argumentList action #1	31	d5f8b3a6bd
-spreadElement action #1	11	7b8c4cf196
-importMetaProperty action #1	13	cf317bdc81
+spreadElement action #1	11	ff095af94f
+importMetaProperty action #1	13	ebeeff977e
 primaryExpression action #1	5	9d81878029
 wordPrimary action #1	5	1921c56854
 numericOrBigIntLiteral action #1	5	76e8bf8e99
-parenthesizedExpression action #1	11	c1ef33ae74
-arrayLiteralExpression action #1	18	044a2496ce
+parenthesizedExpression action #1	11	737f6b8e2e
+arrayLiteralExpression action #1	18	16dd0866fc
 arrayLiteralExpression binding ctx #1	23	fa23d73a52
-objectLiteralExpression action #1	18	63f5973c36
+objectLiteralExpression action #1	18	9e94b79197
 objectAccessor action #1	5	7b5b3eb450
 objectMemberNotAccessor action #1	5	c6a9b55498
-spreadAssignment action #1	11	648dec3320
-objectGetAccessor action #1	33	4c7a1c8d41
+spreadAssignment action #1	11	c848a138b1
+objectGetAccessor action #1	33	ed5d3fd8d9
 objectGetAccessor binding ctx #1	15	a50e835cad
-objectSetAccessor action #1	33	a8ca9cf6d0
+objectSetAccessor action #1	33	91daaf9cf3
 objectSetAccessor binding ctx #1	15	9fef5d3e5f
-objectMethod action #1	42	802ae4e69d
+objectMethod action #1	42	858bdb6934
 objectMethod predicate #1	9	202b7b9b86
 objectMethod binding ctx #1	39	93894e5828
-shorthandPropertyAssignment action #1	26	d13540e3cc
+shorthandPropertyAssignment action #1	26	747c593c8e
 shorthandPropertyAssignment binding ctx #1	23	e30c813c01
-propertyAssignment action #1	23	e60e818088
+propertyAssignment action #1	23	cc57f21d25
 propertyAssignment binding ctx #1	23	bb7af319e0
-functionExpression action #1	43	171c79a612
+functionExpression action #1	43	8948b76a75
 functionExpression binding ctx #1	35	445f86e4d1
 asyncFunctionModifier action #1	12	23e8ef5217
 classExpressionPrimary action #1	5	0fdbd93224
-newTargetMetaProperty action #1	13	4a43b2b462
-newExpressionWithTarget action #1	24	defbc7b44b
-templateExpression action #1	14	7cbda176fc
+newTargetMetaProperty action #1	13	3e822147a8
+newExpressionWithTarget action #1	24	39f920eac3
+templateExpression action #1	14	20f5705aa7
 templateSpans action #1	31	e68a853f6f
-templateSpanMiddle action #1	14	72d8b5991b
-templateSpanTail action #1	14	3533e5d95e
-rawTemplateExpression action #1	14	cd5a91dcf0
+templateSpanMiddle action #1	14	6b1aaadeba
+templateSpanTail action #1	14	68c7b5296f
+rawTemplateExpression action #1	14	09c69b922c
 rawTemplateSpans action #1	31	bfb2a36480
-rawTemplateSpanMiddle action #1	14	3b5ed1d156
-rawTemplateSpanTail action #1	14	0fb82f7fc0
-jsxSelfClosingElement action #1	24	943fefd917
-jsxElement action #1	20	44a77d59ce
+rawTemplateSpanMiddle action #1	14	9810854661
+rawTemplateSpanTail action #1	14	d416d538e0
+jsxSelfClosingElement action #1	24	f6ebfcfb44
+jsxElement action #1	20	03b982c2ae
 jsxElement predicate #1	13	d5d62f1faf
-jsxOpeningElement action #1	24	7fdc735ba7
-jsxClosingElement action #1	11	5c9083ca9c
-jsxFragment action #1	20	9b3f624efc
-jsxMemberName action #1	29	51d85be71e
-jsxNamespacedName action #1	14	086b7634d1
-jsxAttributes action #1	18	9c0fbdcbd8
-jsxAttribute action #1	14	ceb4d75619
-jsxAttributeExpression action #1	11	03f73a52d0
-jsxSpreadAttribute action #1	11	49daed91b6
-jsxChildExpression action #1	14	5c69952835
+jsxOpeningElement action #1	24	3f2d4a36df
+jsxClosingElement action #1	11	895af64eae
+jsxFragment action #1	20	5ed09dada4
+jsxMemberName action #1	29	9eedc19d41
+jsxNamespacedName action #1	14	670b6d9045
+jsxAttributes action #1	18	45c42bc3f3
+jsxAttribute action #1	14	f57fc1cde0
+jsxAttributeExpression action #1	11	0601fc73ea
+jsxSpreadAttribute action #1	11	005b94a271
+jsxChildExpression action #1	14	13f2b92a1c
 jsxChildElement action #1	5	e0dda13f0f
 typeNode action #1	5	ba979d6a54
 typeNode binding ctx #1	15	ac6f448c2c
@@ -300,82 +300,82 @@ typeNoConditional action #1	5	660943f157
 typeNoConditional binding ctx #1	27	304f903010
 typeAllowConditional action #1	5	ab3a6327d6
 typeAllowConditional binding ctx #1	23	a5187e58f5
-conditionalOrHigher action #1	41	1ecf90d45b
+conditionalOrHigher action #1	41	43853ec071
 conditionalOrHigher predicate #1	18	21dfdf90cf
-typePredicate action #1	14	bfeb178de8
-functionType action #1	24	f10f24fd07
-constructorType action #1	34	ccfa41020c
+typePredicate action #1	14	a2e4ab0bf7
+functionType action #1	24	60e605bfc2
+constructorType action #1	34	44ffe3817e
 abstractModifier action #1	12	d1db0e7ba9
 returnTypeOfType action #1	5	6999a31f3d
 returnTypeOfType binding ctx #1	23	cf40bda197
 unionOrHigher action #1	5	f0708955a8
-leadingUnionType action #1	37	0af38f0ed8
-plainOrUnionType action #1	53	6dc8d8e138
+leadingUnionType action #1	37	f1607a5de9
+plainOrUnionType action #1	53	51a4d8ee6a
 intersectionOrHigher action #1	5	863335f866
-leadingIntersectionType action #1	37	1b5dd4c24e
-plainOrIntersectionType action #1	53	789a123f54
+leadingIntersectionType action #1	37	f7afdd68c5
+plainOrIntersectionType action #1	53	0f3c92cf06
 typeOperatorOrHigher action #1	5	36553c8a8e
 postfixTypeAllowConditional action #1	5	10f4e8bd01
 postfixTypeAllowConditional binding ctx #1	23	c9e309a394
-typeOperator action #1	18	249a3b704f
-inferType action #1	11	78acadcfc0
-inferTypeParameter action #1	14	bedfd819ff
+typeOperator action #1	18	514f4aa2a7
+inferType action #1	11	acca0687b3
+inferTypeParameter action #1	14	cdc68ece9d
 inferTypeParameter predicate #1	18	07bc03b98b
-postfixType line 2 #1	11	64a183a3e5
-postfixType line 3 #1	14	8bcecf9123
-postfixType line 4 #1	13	3bbfd66483
-postfixType line 5 #1	13	9e0d517657
-postfixTypeNoQuestion line 2 #1	11	98dd6d9821
-postfixTypeNoQuestion line 3 #1	14	1c56302dfa
-postfixTypeNoQuestion line 4 #1	13	1aff6a5abc
+postfixType line 2 #1	11	c8fce54cd7
+postfixType line 3 #1	14	60737574ac
+postfixType line 4 #1	13	6debc4482d
+postfixType line 5 #1	13	2dc84c3c54
+postfixTypeNoQuestion line 2 #1	11	d99978a187
+postfixTypeNoQuestion line 3 #1	14	217cf236af
+postfixTypeNoQuestion line 4 #1	13	94d4903f51
 nonArrayType action #1	5	708d7fee71
 wordType action #1	5	ccc513d2a2
-literalType action #1	11	f54c4d875f
-negativeLiteral action #1	13	3936bc6c77
-thisTypePredicate action #1	14	a1a4ddc8b0
-assertsTypePredicate action #1	17	e666bf8d26
-typeQuery action #1	21	a16c7eec14
-importType action #1	33	5ab842675d
-importTypeAttributes action #1	13	107258d0a9
-typeReference action #1	21	deae773234
-functionTypeReference action #1	11	ccd09dd44b
-parenthesizedType action #1	11	ba186ce43f
-templateLiteralType action #1	14	c5dba49988
+literalType action #1	11	52f416ad00
+negativeLiteral action #1	13	81acfce8c0
+thisTypePredicate action #1	14	5501e39dd8
+assertsTypePredicate action #1	17	a4a83b9490
+typeQuery action #1	21	24725d3cb4
+importType action #1	33	ec6ac35270
+importTypeAttributes action #1	13	c1958632bc
+typeReference action #1	21	86212eb4b1
+functionTypeReference action #1	11	e50768fab8
+parenthesizedType action #1	11	543aab939c
+templateLiteralType action #1	14	a562d6d558
 templateTypeSpans action #1	31	96b03fa44d
-templateTypeSpanMiddle action #1	14	647301d91c
-templateTypeSpanTail action #1	14	692232763c
-jsdocNullableType action #1	11	40bb9ccd14
-jsdocNonNullableType action #1	11	b2aefc7056
-jsdocFunctionType action #1	21	0600cda7d2
-jsdocParameter action #1	14	7766cb70c1
-entityName action #1	29	7a3d827a15
-entityNameAllowReserved action #1	29	ebada8a28e
+templateTypeSpanMiddle action #1	14	53ec31700e
+templateTypeSpanTail action #1	14	5f2fe1a26d
+jsdocNullableType action #1	11	65db4f0e1a
+jsdocNonNullableType action #1	11	d85d189c21
+jsdocFunctionType action #1	21	abe5568bdf
+jsdocParameter action #1	14	40ad54b9ad
+entityName action #1	29	9c04dde768
+entityNameAllowReserved action #1	29	ccd27a6845
 typeArguments action #1	12	463af4d4fd
 typeList action #1	31	a4fab35716
 typeParameters action #1	12	657e737c7d
-typeParameter action #1	23	4f83423538
-tupleType action #1	18	8767a9e973
-namedTupleMember action #1	20	18b6aa8992
-restType action #1	11	ac7e5bef30
-optionalType action #1	11	ebd3b817ff
-typeLiteral action #1	11	84b112c70a
+typeParameter action #1	23	6fe40c959c
+tupleType action #1	18	33ed2daa08
+namedTupleMember action #1	20	a1193c2291
+restType action #1	11	c5413839ad
+optionalType action #1	11	e334fa9527
+typeLiteral action #1	11	701c772b91
 objectTypeMembers action #1	27	1dee95e05d
-mappedType action #1	48	9a89e1b0a5
-mappedTypeParameter action #1	14	02daedcbfb
+mappedType action #1	48	dc9b787a70
+mappedTypeParameter action #1	14	7db2a44d27
 mappedReadonlyToken action #1	5	60581483f4
 mappedPlusMinusReadonly action #1	5	dbff0b7c42
 mappedQuestionToken action #1	5	fa6bcdc297
 mappedPlusMinusQuestion action #1	5	5d3bc37c18
 typeAccessor action #1	5	3fcab3de86
 typeMemberNotAccessor action #1	5	a1bbb06c38
-callSignature action #1	24	f0cc8ef767
-constructSignature action #1	24	d85b39fa7c
-typeGetAccessor action #1	33	d5b41124df
-typeSetAccessor action #1	33	202f21d252
-typeIndexSignature action #1	24	cff2df0148
-methodSignature action #1	33	56d6540701
-propertySignature action #1	23	ffb537b0e7
-computedPropertyName action #1	11	90e8223e0f
+callSignature action #1	24	e8a3b46450
+constructSignature action #1	24	a2852b0106
+typeGetAccessor action #1	33	7510c817e4
+typeSetAccessor action #1	33	3bee1261d5
+typeIndexSignature action #1	24	455e6f1910
+methodSignature action #1	33	86abe96330
+propertySignature action #1	23	6c6b8b97b8
+computedPropertyName action #1	11	36bc9f3a0a
 identifier action #1	5	37bd67566b
 identifier predicate #1	14	a481dfd1cb
 identifier predicate #2	18	6755413126

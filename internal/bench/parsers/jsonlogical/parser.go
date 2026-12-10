@@ -411,6 +411,10 @@ var rulesExtras = [...]ruleExtra{
 	{16, "", "Null", "", 0},
 }
 
+var structKind34 = rt.StructKind("Object", "Members")
+var structKind35 = rt.StructKind("Member", "Key", "Value")
+var structKind36 = rt.StructKind("Array", "Elements")
+
 var sxirStructs = [][]string{
 	{"Array", "Elements", "l"},
 	{"Member", "Key", "-", "Value", "-"},
@@ -442,7 +446,7 @@ func init() {
 		tk3 := c.P.Kids(tm1)
 		tn4 := c.P.ActionHullLogical(c, false, tk3)
 		tf5 := any(tn4)
-		tn6 := c.ActionStruct("Object", 1)
+		tn6 := c.ActionStruct(structKind34, 1)
 		tfirst7 := true
 		c.ActionSetField(tn6, "Members", tf5)
 		tfirst7 = c.P.ActionCover(tn6, tf5, tfirst7)
@@ -470,7 +474,7 @@ func init() {
 	rules[4].Action = func(c *rt.ActCtx) (any, any) {
 		tf1 := c.Cap(0)
 		tf2 := c.Cap(1)
-		tn3 := c.ActionStruct("Member", 2)
+		tn3 := c.ActionStruct(structKind35, 2)
 		tfirst4 := true
 		c.ActionSetField(tn3, "Key", tf1)
 		tfirst4 = c.P.ActionCover(tn3, tf1, tfirst4)
@@ -489,7 +493,7 @@ func init() {
 		tk3 := c.P.Kids(tm1)
 		tn4 := c.P.ActionHullLogical(c, false, tk3)
 		tf5 := any(tn4)
-		tn6 := c.ActionStruct("Array", 1)
+		tn6 := c.ActionStruct(structKind36, 1)
 		tfirst7 := true
 		c.ActionSetField(tn6, "Elements", tf5)
 		tfirst7 = c.P.ActionCover(tn6, tf5, tfirst7)
@@ -2454,4 +2458,4 @@ fail:
 
 const _ = types.SXIRSchema_aa1ab631a7f15af6
 
-const _ = rt.Protocol56
+const _ = rt.Protocol57

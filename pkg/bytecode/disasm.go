@@ -334,7 +334,11 @@ func (m *Module) disassembleAction(b *strings.Builder, t *Action, str func(int) 
 		fmt.Fprintf(b, "    cast %d %s at=%d:%d\n", i, str(x.Type), x.Line, x.Col)
 	}
 	for i, x := range t.Structs {
-		fmt.Fprintf(b, "    struct %d %s fields=%d\n", i, str(x.Type), x.Fields)
+		var layout []string
+		for _, l := range x.Layout {
+			layout = append(layout, str(l))
+		}
+		fmt.Fprintf(b, "    struct %d %s fields=%d layout=%s\n", i, str(x.Type), x.Fields, strings.Join(layout, ","))
 	}
 	for pc, in := range t.Code {
 		fmt.Fprintf(b, "  %4d  T%-3d %d %d %d %d\n", pc, in.Op, in.Dst, in.A, in.B, in.C)

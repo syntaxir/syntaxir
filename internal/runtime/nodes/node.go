@@ -117,8 +117,9 @@ func (ks *NodeTypeKinds) ConvertOwned(n *valueimpl.Node) bool {
 	// HasBase on n's own kind: a node that nothing else holds is not a shift object, whose kind
 	// has no such base.
 	d := D(n)
+	// Neither kind has a layout: a string, tuple or list node holds no struct values.
 	if k := d.Kind(); k != nil && k.Base >= 0 && k.Base <= valueimpl.BaseList {
-		d.SetKind(ks[k.Base])
+		d.SetPlainKind(ks[k.Base])
 		return true
 	}
 	return false

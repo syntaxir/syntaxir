@@ -1,30 +1,30 @@
 # digests: action expression, occurrence, lines, first 10 hex digits of the SHA-256 of the text
-l_yaml_stream action #1	44	f33e0aede6
-l_directive_document action #1	23	3fd2c119cb
-l_explicit_document action #1	23	fcd4b6e560
-l_bare_document action #1	20	d4f7a7909c
+l_yaml_stream action #1	44	4f79ab336e
+l_directive_document action #1	23	43edd4a119
+l_explicit_document action #1	23	4c814198de
+l_bare_document action #1	20	ac937d5a77
 bare_root action #1	5	2eb2617672
 bare_root binding n #1	9	1dac18fc06
 bare_root binding c #1	5	fa32f988ed
 document_end action #1	5	e8c736f607
 l_directive action #1	5	134a798576
-ns_yaml_directive action #1	21	d93ec8c2f9
-ns_tag_directive action #1	25	68902f4009
-ns_reserved_directive action #1	36	64d0022c3c
-c_ns_properties action #1	14	0e321ab52f
+ns_yaml_directive action #1	21	8875f4aaf1
+ns_tag_directive action #1	25	34382c228d
+ns_reserved_directive action #1	36	45a926fc79
+c_ns_properties action #1	14	54578d83f1
 s_l_block_node action #1	5	de75732e01
 s_l_flow_in_block action #1	5	9bbd4d499d
 s_l_flow_in_block binding n #1	10	2f0ba53dde
 flow_out_node action #1	5	087ba80dcb
 flow_out_node binding c #1	5	73e4781563
-plain_out_node action #1	17	b790b5930a
-block_sequence_node action #1	14	6f55406330
-block_mapping_node action #1	14	72bcab1df8
+plain_out_node action #1	17	d936522c8c
+block_sequence_node action #1	14	a4ef2089ea
+block_mapping_node action #1	14	49661dbf7b
 block_collection_start action #1	5	7a1d622269
 block_sequence_start action #1	5	3850692963
 block_collection_properties action #1	5	922718e16f
 block_collection_properties binding n #1	10	d31adba837
-block_collection_property action #1	14	4257447b74
+block_collection_property action #1	14	afab49be1b
 block_collection_property binding n #1	10	55eed96083
 seq_space action #1	5	b757aec948
 seq_space predicate #1	10	91cd0d82bf
@@ -37,24 +37,24 @@ c_l_block_seq_entry action #1	5	d168bbe2d8
 c_l_block_seq_entry binding c #1	5	d8e881171d
 compact_collection action #1	5	05235b6f50
 compact_collection binding n #1	18	b36db326d7
-ns_l_compact_sequence action #1	37	9908cbddc2
+ns_l_compact_sequence action #1	37	065cf7e607
 l_block_mapping action #1	27	56695dfc43
 l_block_mapping predicate #1	14	022cd69efe
 l_block_mapping binding n #1	9	4d160799e6
-ns_l_compact_mapping action #1	37	97a44161de
-c_l_block_map_explicit_entry action #1	14	14baae7d8c
+ns_l_compact_mapping action #1	37	dccea98257
+c_l_block_map_explicit_entry action #1	14	4fc2b2d553
 c_l_block_map_explicit_key action #1	5	5d81ad62eb
 c_l_block_map_explicit_key binding c #1	5	5abc9b7af0
 l_block_map_explicit_value action #1	5	0373673792
 l_block_map_explicit_value binding c #1	5	6d909b62f0
-ns_l_block_map_implicit_entry action #1	14	e7ae6adb1c
+ns_l_block_map_implicit_entry action #1	14	63fda50773
 ns_s_block_map_implicit_key action #1	5	790953780c
 ns_s_block_map_implicit_key binding c #1	5	0f48d5d752
-plain_key_node action #1	17	ca5081aaea
+plain_key_node action #1	17	c87d8f033d
 c_l_block_map_implicit_value action #1	5	740acd9f0e
 block_out_node action #1	5	ce0b06e78d
 block_out_node binding c #1	5	cd1c30e008
-s_l_block_scalar action #1	31	9f78872812
+s_l_block_scalar action #1	31	53416e75b7
 s_l_block_scalar binding n #1	10	b6bdc4b95e
 s_l_block_scalar binding n #2	10	f007b1e2c3
 s_l_block_scalar binding n #3	10	64d02ff07a
@@ -80,53 +80,53 @@ l_nb_literal_text predicate #2	14	330fbd0e58
 l_empty_block predicate #1	14	5a577e06d8
 l_trail_comments predicate #1	14	189dfd2fc0
 ns_flow_node action #1	5	af209c1aa3
-properties_node action #1	11	052b355a6f
+properties_node action #1	11	28197b39f9
 properties_separate action #1	5	eb7097dc15
 e_node action #1	8	21bfcf40ee
 e_node_comments action #1	5	53f4a17268
-c_flow_sequence action #1	23	61a835cad0
+c_flow_sequence action #1	23	8f0c0a476d
 c_flow_sequence predicate #1	27	42a825fab2
 c_flow_sequence predicate #2	10	737d6d9538
 c_flow_sequence binding c #1	5	f7b8f24858
 c_flow_sequence binding c #2	5	309a666d46
 ns_s_flow_seq_entries action #1	31	52fe461d60
-c_flow_mapping action #1	23	159923076d
+c_flow_mapping action #1	23	159b0125ae
 c_flow_mapping predicate #1	27	c32e0c5c51
 c_flow_mapping predicate #2	10	245e84f366
 c_flow_mapping binding c #1	5	e81ef11034
 c_flow_mapping binding c #2	5	3a88bc525e
 ns_s_flow_map_entries action #1	31	75941f684f
 flow_map_explicit action #1	5	a913f2bb30
-empty_pair action #1	14	ff5ada905d
-ns_flow_map_yaml_key_entry action #1	14	7cb8a2062a
+empty_pair action #1	14	965e91b0a7
+ns_flow_map_yaml_key_entry action #1	14	55f364024d
 separate_value action #1	5	f0922a18ef
-c_ns_flow_map_empty_key_entry action #1	14	f81aeda943
+c_ns_flow_map_empty_key_entry action #1	14	537defa5fc
 c_ns_flow_map_separate_value action #1	5	752e3e086d
 separated_flow_node action #1	5	002d05884b
-c_ns_flow_map_json_key_entry action #1	14	b8ee7f7414
+c_ns_flow_map_json_key_entry action #1	14	46acf8ed98
 adjacent_value action #1	5	82b636fe13
 c_ns_flow_map_adjacent_value action #1	5	7870be1529
 optionally_separated_flow_node action #1	5	5464e31d7c
-ns_flow_pair action #1	20	c28e8c62ad
-ns_flow_pair_yaml_key_entry action #1	14	f5573ca74b
+ns_flow_pair action #1	20	05f82ab224
+ns_flow_pair_yaml_key_entry action #1	14	df3d889778
 flow_pair_yaml_key action #1	5	6ac8f59946
 flow_pair_yaml_key predicate #1	10	a9fa612737
 flow_pair_yaml_key binding c #1	5	595e011626
-c_ns_flow_pair_json_key_entry action #1	14	17f1e2b1fd
+c_ns_flow_pair_json_key_entry action #1	14	af5f15e045
 flow_pair_json_key action #1	5	23e62f50a1
 flow_pair_json_key predicate #1	10	d3dc8b7fa7
 flow_pair_json_key binding c #1	5	73fa59d6d4
-plain_node action #1	18	a965f85447
+plain_node action #1	18	52d5403bf0
 ns_plain predicate #1	10	9a9609408c
 ns_plain predicate #2	10	84fd4c8906
 ns_plain predicate #3	10	0ca272f4d1
 ns_plain predicate #4	10	8b0bce2067
 ns_plain_safe predicate #1	27	a22ad77c19
 ns_plain_safe predicate #2	27	612c129ea7
-c_double_quoted action #1	20	673ea796ec
+c_double_quoted action #1	20	3b5b9839da
 double_quoted predicate #1	27	89625f54ad
 double_quoted predicate #2	27	b15429b6bd
-c_single_quoted action #1	20	b982ab51d4
+c_single_quoted action #1	20	9f6aad6e2b
 single_quoted predicate #1	27	aa64d78b5b
 single_quoted predicate #2	27	5dd5b06051
 l_empty_flow predicate #1	14	b108c9c5dd

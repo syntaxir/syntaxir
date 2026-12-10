@@ -1,5 +1,5 @@
 # digests: action expression, occurrence, lines, first 10 hex digits of the SHA-256 of the text
-main action #1	18	5ddd5aefe5
+main action #1	18	3815ced544
 main binding ind #1	5	9fe5ae84eb
 main binding lv #1	5	961bc99087
 first_stmts action #1	5	f7873e651a
@@ -14,109 +14,109 @@ indented_block binding ind #1	134	ef2c080ce5
 simple_stmts action #1	31	3d4f52acc5
 clause_sep predicate #1	122	c282ff2f86
 ws predicate #1	14	707ac9b47e
-expr_stmt action #1	11	e567e29b20
-ann_simple action #1	19	c5d6363ad6
-ann_complex action #1	19	54e5884e3c
-assign_one action #1	21	d19ba16268
-assign_chain action #1	36	ca1c6a7eb9
-aug_assign action #1	17	5c4507e90a
+expr_stmt action #1	11	9c1d1e47d0
+ann_simple action #1	19	f3ad9075e9
+ann_complex action #1	19	825f7c6360
+assign_one action #1	21	8a98f66c05
+assign_chain action #1	36	bb4168d608
+aug_assign action #1	17	46eab11182
 pass_stmt action #1	8	592b308cee
 break_stmt action #1	8	bcf158cb1a
 continue_stmt action #1	8	f9e9c67c6c
-return_stmt action #1	11	57f15062e0
-raise_stmt action #1	14	ab0da8a56d
-global_stmt action #1	37	2a4086224c
-nonlocal_stmt action #1	37	c8e9c04511
-del_stmt action #1	37	3e81999c0c
-assert_stmt action #1	14	2442daf8ad
-yield_stmt action #1	11	03be064bb4
-type_alias action #1	24	c40e797c4f
-import_stmt action #1	37	895658469a
-dotted_as_name action #1	57	ceb764436c
-from_stmt action #1	79	483c2b5d2d
+return_stmt action #1	11	d5b9468794
+raise_stmt action #1	14	13e652d062
+global_stmt action #1	37	b35f697da8
+nonlocal_stmt action #1	37	71cea954bf
+del_stmt action #1	37	9a1210ba80
+assert_stmt action #1	14	8b3784bc50
+yield_stmt action #1	11	f8d997c8de
+type_alias action #1	24	e466b3a51a
+import_stmt action #1	37	6ac480b0bd
+dotted_as_name action #1	57	37cc231775
+from_stmt action #1	79	e34cdc1a6e
 from_stmt predicate #1	33	1bb01c1360
 paren_import_names action #1	31	0877f3ce51
 paren_import_names predicate #1	14	61a4b05f50
 paren_import_names binding lv #1	18	f18086d4e4
 plain_import_names action #1	31	27418927f5
 star_import action #1	12	5c3c112d23
-star_alias action #1	10	e870981746
-import_from_as_name action #1	22	dff1de377d
-if_stmt action #1	24	980c6ffde8
+star_alias action #1	10	4f03cf380c
+import_from_as_name action #1	22	4a3283cb02
+if_stmt action #1	24	f25b944821
 elif_part action #1	12	964733d3a2
-elif_stmt action #1	24	f569a90974
+elif_stmt action #1	24	53a84fec6c
 else_part action #1	5	8f584f7e0b
-while_stmt action #1	24	259fb186a5
-for_stmt action #1	27	f098ddb07f
-async_for action #1	27	9e8a75d090
-with_stmt action #1	14	c493fda60d
-async_with action #1	14	64d67d8d0d
+while_stmt action #1	24	fe8854ff8d
+for_stmt action #1	27	c18490ee14
+async_for action #1	27	cc3cdc194e
+with_stmt action #1	14	bf662f5ddf
+async_with action #1	14	3e5d7293db
 paren_with_items action #1	31	101b4b74a0
 paren_with_items predicate #1	14	6c5b2ecb8b
 paren_with_items binding lv #1	18	f27ebb28fa
 plain_with_items action #1	31	9530e5de7c
-with_item_as action #1	14	3b384d512d
-with_item_plain action #1	11	38940e64d3
-try_stmt action #1	119	54d2b57f2a
+with_item_as action #1	14	6e4bc1b1be
+with_item_plain action #1	11	eebbde9ca2
+try_stmt action #1	119	f03d8f9ca9
 try_stmt predicate #1	33	00eccb1dea
 try_stmt predicate #2	53	28f71ed333
 finally_part action #1	5	e586e387aa
-except_as action #1	21	ef3788892f
-except_plain action #1	14	37f4a9be55
-except_bare action #1	11	273d3e9871
-except_star_as action #1	21	0b87b8eef5
-except_star_plain action #1	14	5500c2d8c1
+except_as action #1	21	177d3f3ce1
+except_plain action #1	14	6169cc5466
+except_bare action #1	11	d9fba0eba1
+except_star_as action #1	21	c3abfed523
+except_star_plain action #1	14	70f8985be2
 decorators action #1	27	5c4546e7de
 dec_sep predicate #1	122	b70eca5ba5
-funcdef action #1	37	b167e78f90
-async_funcdef action #1	37	06119e6d21
+funcdef action #1	37	2d9954aca1
+async_funcdef action #1	37	d73c9741fb
 def_params action #1	5	d1ec4fbbff
 def_params predicate #1	14	272a051fac
 def_params binding lv #1	18	8c404d3e24
-classdef_args action #1	179	fe42d82a52
-classdef_plain action #1	31	3aa6af2592
-match_stmt action #1	14	9d520620b8
-subject_tuple action #1	58	9f62e3e8d2
+classdef_args action #1	179	d522bb445f
+classdef_plain action #1	31	d69f2daaa1
+match_stmt action #1	14	99fc8bdb3a
+subject_tuple action #1	58	4e47948388
 case_blocks action #1	31	4cb61a31be
 case_blocks predicate #1	135	d7ac057b80
 case_blocks predicate #2	18	115695df6f
 case_blocks binding ind #1	134	fcadcaa41a
-case_block action #1	17	e31b3d7f29
-open_sequence_pattern action #1	68	aaad872a37
-as_pattern action #1	18	3880512a24
-or_pattern action #1	53	85d283bd8e
-signed_number_pattern action #1	11	7c057d664c
-complex_pattern action #1	11	6c316d9f76
-string_pattern action #1	11	3f9a12ba1f
-singleton_pattern action #1	11	fb48b61088
+case_block action #1	17	19b5e540bb
+open_sequence_pattern action #1	68	ceb3d7653a
+as_pattern action #1	18	371af7852f
+or_pattern action #1	53	59485ff932
+signed_number_pattern action #1	11	4bef38a495
+complex_pattern action #1	11	a1e47eb870
+string_pattern action #1	11	737cfdc475
+singleton_pattern action #1	11	dddba952a2
 signed_number_lit action #1	5	5b99e33e2e
-neg_number action #1	14	6a40942566
-complex_number action #1	17	fd66a814dc
-neg_real_number action #1	14	bf08a32c57
-capture_pattern action #1	15	0fd164991a
+neg_number action #1	14	24010a4e6a
+complex_number action #1	17	b00acaf9cc
+neg_real_number action #1	14	1ab71bbbf9
+capture_pattern action #1	15	6de977825b
 capture_name action #1	5	358fd79931
 wildcard_pattern action #1	8	6d8118ac42
-value_pattern action #1	11	b709a155f7
-attr action #1	36	4f3477672b
+value_pattern action #1	11	750c2b6f07
+attr action #1	36	7944b4ebf5
 group_pattern action #1	5	9ddded9236
 group_pattern predicate #1	14	8bf797c0b3
 group_pattern binding lv #1	18	57083e2080
 empty_tuple_pattern action #1	8	035ceb1eb7
 empty_tuple_pattern predicate #1	14	346389d718
 empty_tuple_pattern binding lv #1	18	b4effce1fe
-list_pattern action #1	18	a229f298f9
+list_pattern action #1	18	72d9a53258
 list_pattern predicate #1	14	65bdf156a5
 list_pattern binding lv #1	18	c5c1803f4f
 star_patterns action #1	31	323559d48a
-tuple_pattern action #1	68	44edd9748a
+tuple_pattern action #1	68	cdab4d305c
 tuple_pattern predicate #1	14	7130edc471
 tuple_pattern binding lv #1	18	96cbd68924
-star_pattern action #1	15	c46e0ccc11
-mapping_pattern action #1	65	8eb5e7675c
+star_pattern action #1	15	03bdd6c5f3
+mapping_pattern action #1	65	e4dea61ce5
 mapping_pattern predicate #1	14	a2a51339b2
 mapping_pattern binding lv #1	18	9147733c37
 kv_patterns action #1	31	eb282f1739
-class_pattern action #1	71	93be18c38e
+class_pattern action #1	71	940aa9a0be
 class_pattern predicate #1	14	108d17d4ee
 class_pattern binding lv #1	18	5c86e60436
 positional_patterns action #1	31	65edf7fac6
@@ -124,105 +124,105 @@ keyword_patterns action #1	31	22911acf1a
 type_params action #1	31	e7ff00c5cc
 type_params predicate #1	14	beeba480a6
 type_params binding lv #1	18	f07e9911d5
-type_var action #1	21	3a67e6c3af
-type_var_tuple action #1	18	488916f415
-param_spec action #1	18	54729f2b10
-params action #1	260	55f93817d1
+type_var action #1	21	b3847956fc
+type_var_tuple action #1	18	50f8226e7e
+param_spec action #1	18	585f371366
+params action #1	260	b724a462f2
 params predicate #1	41	ec955ce487
 params predicate #2	41	c708e1bc6a
 params predicate #3	33	845c27792f
 param_nd action #1	5	9eb0856243
 star_etc predicate #1	29	d3ecf88c1a
 kwds action #1	5	ef689add20
-param action #1	18	077378d268
-vararg_param action #1	18	8c62193a3e
-expressions action #1	55	9cc933bf91
-star_expressions action #1	55	b414aae711
-starred_bitor action #1	13	05592eb78a
-starred_expression action #1	13	b2a8aece14
+param action #1	18	cd8ca8d1f4
+vararg_param action #1	18	3224d23e1c
+expressions action #1	55	f3d9b1f703
+star_expressions action #1	55	1f9815711e
+starred_bitor action #1	13	d31193790a
+starred_expression action #1	13	e5e432aff8
 plain_named_expression action #1	5	d581f54d18
-walrus action #1	14	e9506d10ba
-conditional action #1	35	bd6d87d74f
-lambdef action #1	14	5b79f72041
+walrus action #1	14	70589555d7
+conditional action #1	35	f4dc8c9b37
+lambdef action #1	14	a57798db6c
 lambdef predicate #1	14	da96aa3b50
-lambda_params action #1	260	984e8d8436
+lambda_params action #1	260	786eb3fa26
 lambda_params predicate #1	41	b8c5b36191
 lambda_params predicate #2	41	4217de1abc
 lambda_params predicate #3	33	358129758a
 lparam_nd action #1	5	c222ef7126
 lstar_etc predicate #1	29	ea59883fb7
 lkwds action #1	5	00e0d3f693
-lparam action #1	15	81f7e6d308
-yield_from action #1	11	10a156a4b2
-yield_plain action #1	11	96bcb4978a
-disjunction action #1	67	a0b95c2ec8
-conjunction action #1	67	94c7d43d05
-not_expr action #1	14	73281ad1d4
-comparison action #1	81	12362ad9c8
-bitwise_or line 3 #1	17	9364d90f02
-bitwise_or line 4 #1	17	f088d8636b
-bitwise_or line 5 #1	17	7776265e99
-bitwise_or line 6 #1	17	63154d70a8
-bitwise_or line 7 #1	17	6b8ecd85f9
-bitwise_or line 8 #1	17	7e37d23d22
-bitwise_or line 9 #1	14	1cefb064cd
-bitwise_or line 10 #1	17	c7771b7ef2
-await_expr action #1	11	2e946c36b0
+lparam action #1	15	d5d6add05e
+yield_from action #1	11	f09ede29fd
+yield_plain action #1	11	6d51f87183
+disjunction action #1	67	fa4f045ce5
+conjunction action #1	67	3f2f26ae18
+not_expr action #1	14	ab7f54554d
+comparison action #1	81	265646c53a
+bitwise_or line 3 #1	17	e8bb300d7c
+bitwise_or line 4 #1	17	ef7883d61d
+bitwise_or line 5 #1	17	cdc8ecbae8
+bitwise_or line 6 #1	17	4709a93442
+bitwise_or line 7 #1	17	86b472cf89
+bitwise_or line 8 #1	17	5414d7485e
+bitwise_or line 9 #1	14	38e7e1e2b0
+bitwise_or line 10 #1	17	6da2e8b758
+await_expr action #1	11	0149aa3a3f
 atom_only action #1	5	61d9926182
-primary_chain line 2 #1	20	87fc5f257e
-primary_chain line 3 #1	21	eed4003ba1
-primary_chain line 4 #1	159	a14a64b944
-primary_chain line 5 #1	16	e7d126b863
+primary_chain line 2 #1	20	d08c02dbf7
+primary_chain line 3 #1	21	fb33f24349
+primary_chain line 4 #1	159	790cd5fe86
+primary_chain line 5 #1	16	5bb22283d1
 call_args predicate #1	14	0cc76f3644
 call_args binding lv #1	18	aec15c9923
 positional_named action #1	5	e47793fd60
 kwarg_list action #1	12	1226daa36d
 starred_list action #1	12	9bca0d8408
-kwarg action #1	18	9637a44836
-dstar_arg action #1	11	9f0f134ce8
-genexp action #1	14	bad7d785e4
+kwarg action #1	18	6b0783625d
+dstar_arg action #1	11	e296b8da7b
+genexp action #1	14	b180e5038e
 genexp predicate #1	14	46fa926780
 genexp binding lv #1	18	29ce5fb7dd
 subscript action #1	5	23cf2b5423
 subscript predicate #1	14	e0bdc54f16
 subscript binding lv #1	18	3beb91cfe7
-star_first_slices action #1	39	fa7ef6fabe
-plain_slices action #1	55	7466041b53
-slice_colon action #1	17	6d5d07c3b1
+star_first_slices action #1	39	bce9d750b2
+plain_slices action #1	55	03329775f5
+slice_colon action #1	17	c2babb84a0
 for_if_clauses action #1	31	700dfc3e82
-for_if_clause action #1	45	ebbb28175a
-name action #1	17	9b2ca2c0bc
-empty_tuple action #1	10	383450302f
+for_if_clause action #1	45	d3f0a6bfa6
+name action #1	17	d96e26a414
+empty_tuple action #1	10	af3a2add45
 empty_tuple predicate #1	14	96f3452f81
 empty_tuple binding lv #1	18	d5466b9ff4
 yield_group action #1	5	e2b8f2ad53
 yield_group predicate #1	14	46c349c3fa
 yield_group binding lv #1	18	a0ab5b8ae1
-star_first_tuple action #1	39	9bf639ad39
+star_first_tuple action #1	39	b8f8792ccd
 star_first_tuple predicate #1	14	4101e800ac
 star_first_tuple binding lv #1	18	1daf467958
 star_first_tuple predicate #2	29	3fdec31b96
-paren_named action #1	79	a9d9206bc2
+paren_named action #1	79	8653220d7b
 paren_named predicate #1	14	d8720bcad2
 paren_named binding lv #1	18	9a0305644a
 paren_named predicate #2	21	ae84da43b4
-empty_list action #1	10	9990515f8a
+empty_list action #1	10	9f3c656a5d
 empty_list predicate #1	14	40b363136a
 empty_list binding lv #1	18	dcae0afb75
-list_items action #1	63	244a16fbb7
+list_items action #1	63	7dd1101a71
 list_items predicate #1	14	7f51f6daaf
 list_items binding lv #1	18	9166c1a633
 list_items predicate #2	65	75e367f80c
 empty_dict action #1	8	74f1fb2436
 empty_dict predicate #1	14	d9c6eae24c
 empty_dict binding lv #1	18	ce30a20510
-dict_unpack_first action #1	66	220f9fa881
+dict_unpack_first action #1	66	59016ea7af
 dict_unpack_first predicate #1	14	84088063a9
 dict_unpack_first binding lv #1	18	db452f781d
-set_star_first action #1	37	d23da3f840
+set_star_first action #1	37	bae0c87688
 set_star_first predicate #1	14	bc441ace61
 set_star_first binding lv #1	18	dc32e20b6e
-brace_items action #1	168	374cf1baf9
+brace_items action #1	168	903648efe3
 brace_items predicate #1	14	3e597c5492
 brace_items binding lv #1	18	8481e63f68
 brace_items binding isdict #1	13	93de011ffc
@@ -230,52 +230,52 @@ brace_items predicate #2	26	d54d270ebd
 brace_items predicate #3	6	880aa29e69
 brace_items predicate #4	10	c8fd92513e
 brace_items predicate #5	57	d1549623c8
-star_targets action #1	55	09e0743f8c
-starred_target action #1	13	1101681cfb
-attr_target action #1	20	2ac691f973
-subscript_target action #1	16	0a7ececf03
+star_targets action #1	55	0c1a1b2078
+starred_target action #1	13	9ce399ae78
+attr_target action #1	20	c8d4b0f571
+subscript_target action #1	16	93e54da1d7
 paren_target action #1	5	03441ae59b
 paren_target predicate #1	14	5a42419466
 paren_target binding lv #1	18	df43738c03
-empty_tuple_target action #1	10	146c464759
+empty_tuple_target action #1	10	74acb13bbc
 empty_tuple_target predicate #1	14	6b9e515ac5
 empty_tuple_target binding lv #1	18	4e9b01c9e8
-star_tuple_target action #1	39	c258a7396b
+star_tuple_target action #1	39	69b7c91be3
 star_tuple_target predicate #1	14	1674bbf0f4
 star_tuple_target binding lv #1	18	3aebeaf99e
 star_tuple_target predicate #2	29	33b61fb8f6
-empty_list_target action #1	10	a6519d46e8
+empty_list_target action #1	10	44d4713ed4
 empty_list_target predicate #1	14	a6796e791e
 empty_list_target binding lv #1	18	1dbc5cb483
-star_list_target action #1	39	b81474c48e
+star_list_target action #1	39	cffa89181c
 star_list_target predicate #1	14	ade78171fb
 star_list_target binding lv #1	18	42a3428525
 paren_single_target action #1	5	914311da95
 paren_single_target predicate #1	14	16dbd5ca1f
 paren_single_target binding lv #1	18	e58058b232
-store_name action #1	17	6c818f5637
+store_name action #1	17	be04669493
 t_primary line 1 #1	5	eddb10d0cd
-t_primary line 2 #1	20	ef78634e91
-t_primary line 3 #1	21	8e9e5f887e
-t_primary line 4 #1	159	e82f8bc7a9
-t_primary line 5 #1	16	7e302a9206
-del_attr action #1	20	c9dbc21288
-del_subscript action #1	16	7c12eb4790
-del_name action #1	17	906134ffcb
+t_primary line 2 #1	20	7026e73e1f
+t_primary line 3 #1	21	7889f9194c
+t_primary line 4 #1	159	f800ab6fb3
+t_primary line 5 #1	16	3f767e5622
+del_attr action #1	20	31ec874673
+del_subscript action #1	16	0360bd52b3
+del_name action #1	17	fe7de0d677
 paren_del_target action #1	5	ef500a0680
 paren_del_target predicate #1	14	dbf56a4950
 paren_del_target binding lv #1	18	4356234d2a
-del_tuple action #1	20	2e6c50e829
+del_tuple action #1	20	c8425abe6f
 del_tuple predicate #1	14	cc96a90e4a
 del_tuple binding lv #1	18	90430b9345
-del_list action #1	20	670e4e6dc4
+del_list action #1	20	3e64c8e6fa
 del_list predicate #1	14	38a073de37
 del_list binding lv #1	18	aa7b22044f
 del_targets action #1	31	0714088810
 strings action #1	5	465e60a007
-fjoined action #1	37	d34577634f
+fjoined action #1	37	57aa931fcb
 str_part action #1	12	9a25da9593
-tstrings action #1	37	8bbfb2391e
+tstrings action #1	37	7048f0a222
 fstring action #1	9	22fef8f409
 fstring binding lv #1	14	33d3557fef
 fstring binding lv #2	14	33d3557fef
@@ -302,16 +302,16 @@ fquote predicate #1	18	6e42bbd4cf
 fquote predicate #2	18	83427af471
 fquote predicate #3	18	1f1b5d38cf
 fquote predicate #4	18	e2e944e031
-ffield action #1	35	ca303bd855
+ffield action #1	35	30ad5a6131
 ffield predicate #1	14	c61918349c
 ffield binding lv #1	18	67d7f8ad09
 ffield predicate #2	14	54200c5cc4
-tfield action #1	35	e2bc751c6a
+tfield action #1	35	079121461e
 tfield predicate #1	14	0560b31b06
 tfield binding lv #1	18	3c4f1aa741
 tfield predicate #2	14	5209ae4805
 fconv action #1	5	1315c7b8db
-fspec action #1	14	a403f062a6
+fspec action #1	14	e11ef3d8a0
 fspec binding lv #1	10	a77ec1a306
 fspec predicate #1	14	831ffb9b82
 fspec_text predicate #1	18	741722da8b

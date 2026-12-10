@@ -1,6 +1,10 @@
 package libgo
 
-import valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
+import (
+	"slices"
+
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
+)
 
 // The tables call the compositions that generated parsers print from Exec IR (the Action functions of
 // action_exec.go) through these helpers, which compose them as the lowered action expressions do: a list or a tuple
@@ -40,7 +44,15 @@ func (c *ActCtx) fxTuple(args ...any) any {
 }
 
 func (c *ActCtx) fxStruct(typ string, kv ...any) any {
-	n := c.ActionStruct(typ, len(kv)/2)
+	// The kind's layout is the distinct names in the order they are first set, as a printed struct
+	// literal's.
+	var layout []string
+	for i := 0; i < len(kv); i += 2 {
+		if !slices.Contains(layout, kv[i].(string)) {
+			layout = append(layout, kv[i].(string))
+		}
+	}
+	n := c.ActionStruct(StructKind(typ, layout...), len(kv)/2)
 	first := true
 	for i := 0; i < len(kv); i += 2 {
 		v := kv[i+1]

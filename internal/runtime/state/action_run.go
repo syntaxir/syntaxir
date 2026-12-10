@@ -198,7 +198,7 @@ func (t *ActionProgram) run(c *EvalCtx, a []any, n []int, s [][]*valueimpl.Node,
 			a[in.Dst] = c.NewList(s[in.A])
 		case TStruct:
 			st := &t.Structs[in.A]
-			a[in.Dst] = p.NewNode(valueimpl.NewData(st.Kind, 0, 0, 0).WithFields(p.fields(st.Fields)))
+			a[in.Dst] = p.NewStruct(st.Kind, st.Fields)
 		case TSetField:
 			p.SetValueField(a[in.A].(*valueimpl.Node), t.Names[in.C], a[in.B])
 		case TField:

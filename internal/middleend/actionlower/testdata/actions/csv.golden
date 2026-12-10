@@ -4,7 +4,7 @@ func action(c Act) (Datum, Fail) {
   if (tf1 != null(Fail)) {
     return null(Datum), tf1
   }
-  let tn2 = action.struct([File])
+  let tn2 = action.struct([File{Records}])
   let tfirst3 = true
   action.setField([Records], tn2, tv1)
   tfirst3 = cover(tn2, tv1, tfirst3)
@@ -41,7 +41,7 @@ func action(c Act) (Datum, Fail) {
   let tk12 = action.elemsAbove(tm1)
   let tn13 = hull(c, false, tk12)
   let tf14 = action.fromObj(tn13)
-  let tn15 = action.struct([Record])
+  let tn15 = action.struct([Record{Fields}])
   let tfirst16 = true
   action.setField([Fields], tn15, tf14)
   tfirst16 = cover(tn15, tf14, tfirst16)
