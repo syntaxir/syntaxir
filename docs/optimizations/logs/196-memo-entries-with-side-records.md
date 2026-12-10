@@ -39,9 +39,14 @@ the edits at which the entry was last current in a parse, which the library keep
 
 An entry without a record reads each of its fields as zero, and a setter that writes zero to an absent record takes
 none. The records come from chunks of the table that double from one record up to the table's largest chunk, as the
-entries' chunks do, and the memory limit counts each chunk by its capacity times the record's size; a record that an
-entry outside a table needs comes from the heap and is not counted, as such entries are not. An entry keeps its
-records, cleared, when the table retires it or stores another result in it, so that a reused entry takes no new record.
+entries' chunks do. The engine counts each chunk by the bytes the allocator takes for it, its size class or its whole
+pages, as it counts the chunks of entries since [record 150](150-compact-memo-entries-of-generated-go.md) (a chunk of
+32 records of 24 bytes counts 896 bytes); the library counts each chunk by its capacity times the record's size. A
+record that an entry outside a table needs comes from the heap and is not counted, as such entries are not. The
+entries of a typed Document of the library belong to no table between parses: an edit that gives one of them a
+record takes it from the heap, and the next parse counts it with the entry in what the Document retains, one
+record's size for each. An entry keeps its records, cleared, when the table retires it or stores another result in
+it, so that a reused entry takes no new record.
 
 The slot array of a table grows by doubling, as before, and now stops at the number of positions of the whole input
 when the input is all loaded, so that the last growth of a long input does not reserve up to twice the slots it can
@@ -72,7 +77,7 @@ The tests that hold the layout:
 
 ```sh
 go test -run 'TestMemoEntryKeepsWhatItIsGiven|TestMemoEntrySizes' ./internal/runtime/state
-go test -run 'TestMemoSideKeepsItsRecords|TestMemoSideMutants|TestDocumentMemoSizes' ./pkg/runtime/libgo
+go test -run 'TestMemoSideKeepsItsRecords|TestMemoSideMutants|TestDocumentCountsTheTrueSizes|TestTypedSpliceCountsTheRecordsItCreates' ./pkg/runtime/libgo
 go test -tags sxir_long -run 'TestMemoRecordMutantsFail|TestDocumentReuseMutantsFail|TestCallProtocolMutantsFail' ./internal/runtime/engine
 ```
 
