@@ -165,7 +165,7 @@ func (p *Parser) MemoGet(k MemoKey) (*MemoEntry, bool) {
 	}
 	link := p.unlinkLagged(k.Pos, &t.Slots[i], scan)
 	for e := t.Slots[i]; e != nil && e != *link; e = e.Next {
-		if e.Rule == int32(k.Rule) && e.Min == int32(k.Min) && e.missingSilent == k.MissingSilent && p.keyMatches(e.Env, k.Env, ident) {
+		if e.Rule == int32(k.Rule) && e.Min == int32(k.Min) && e.missingSilent == k.MissingSilent && p.keyMatches(e.EnvKey(), k.Env, ident) {
 			e.Seen = p.Gen
 			return e, true
 		}
@@ -180,7 +180,7 @@ func (p *Parser) MemoGet(k MemoKey) (*MemoEntry, bool) {
 	ix := t.indexAt(k.Pos, t.Slots[i])
 	h, _ := memoKeyHash(int32(k.Rule), int32(k.Min), k.MissingSilent, k.Env)
 	_, x := ix.probe(h, func(x *MemoEntry) bool {
-		return x.Rule == int32(k.Rule) && x.Min == int32(k.Min) && x.missingSilent == k.MissingSilent && keysEqual(x.Env, k.Env)
+		return x.Rule == int32(k.Rule) && x.Min == int32(k.Min) && x.missingSilent == k.MissingSilent && keysEqual(x.EnvKey(), k.Env)
 	})
 	if x != nil {
 		x.Seen = p.Gen
@@ -236,7 +236,7 @@ func (p *Parser) MemoPut(k MemoKey, e *MemoEntry) *MemoEntry {
 	link := &slots[i]
 	var replaced *MemoEntry
 	same := func(x *MemoEntry) bool {
-		return x.Rule == int32(k.Rule) && x.Min == int32(k.Min) && x.missingSilent == k.MissingSilent && p.keyMatches(x.Env, k.Env, ident)
+		return x.Rule == int32(k.Rule) && x.Min == int32(k.Min) && x.missingSilent == k.MissingSilent && p.keyMatches(x.EnvKey(), k.Env, ident)
 	}
 	scan := memoScan
 	if ident {
@@ -270,7 +270,7 @@ func (p *Parser) MemoPut(k MemoKey, e *MemoEntry) *MemoEntry {
 	if replaced != nil && ix == nil {
 		// The entry replaced among the first of a long chain is indexed too.
 		if ix = t.Index[k.Pos]; ix != nil {
-			h, _ := memoKeyHash(replaced.Rule, replaced.Min, replaced.missingSilent, replaced.Env)
+			h, _ := memoKeyHash(replaced.Rule, replaced.Min, replaced.missingSilent, replaced.EnvKey())
 			ixSlot, _ = ix.probe(h, func(y *MemoEntry) bool { return y == replaced })
 		}
 	}
@@ -280,7 +280,8 @@ func (p *Parser) MemoPut(k MemoKey, e *MemoEntry) *MemoEntry {
 	// No checkpoint may separate the link swap from retiring its old entry.
 	// In particular, do not publish a partially copied slot array or key.
 	t.Slots = slots
-	e.Rule, e.Min, e.Pos, e.Env = int32(k.Rule), int32(k.Min), k.Pos, k.Env
+	e.Rule, e.Min, e.Pos = int32(k.Rule), int32(k.Min), int32(k.Pos)
+	e.SetEnvKey(k.Env)
 	e.Seen = p.Gen
 	e.missingSilent = k.MissingSilent
 	if ix != nil {

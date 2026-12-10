@@ -224,7 +224,7 @@ func TestEngineExpConformanceDetectsBrokenEngine(t *testing.T) {
 			return []any{m.keptHandle(m.p.LastKept)}
 		},
 		"memo.setExpected keeps the far position": func(m *expMachine, args []any) []any {
-			args[0].(*MemoEntry).Expected = m.kept[args[2].(keptID)]
+			args[0].(*MemoEntry).SetExps(m.kept[args[2].(keptID)])
 			return nil
 		},
 	}

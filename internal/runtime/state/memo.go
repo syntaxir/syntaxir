@@ -58,7 +58,7 @@ func (t *MemoTable) Get(k MemoKey) (*MemoEntry, bool) {
 	}
 	e, n := t.Slots[i], 0
 	for ; e != nil && n < memoScan; e, n = e.Next, n+1 {
-		if e.Rule == int32(k.Rule) && e.Min == int32(k.Min) && e.missingSilent == k.MissingSilent && slices.Equal(e.Env, k.Env) {
+		if e.Rule == int32(k.Rule) && e.Min == int32(k.Min) && e.missingSilent == k.MissingSilent && slices.Equal(e.EnvKey(), k.Env) {
 			return e, true
 		}
 	}
@@ -68,7 +68,7 @@ func (t *MemoTable) Get(k MemoKey) (*MemoEntry, bool) {
 	ix := t.indexAt(k.Pos, t.Slots[i])
 	h, _ := memoKeyHash(int32(k.Rule), int32(k.Min), k.MissingSilent, k.Env)
 	_, x := ix.probe(h, func(x *MemoEntry) bool {
-		return x.Rule == int32(k.Rule) && x.Min == int32(k.Min) && x.missingSilent == k.MissingSilent && slices.Equal(x.Env, k.Env)
+		return x.Rule == int32(k.Rule) && x.Min == int32(k.Min) && x.missingSilent == k.MissingSilent && slices.Equal(x.EnvKey(), k.Env)
 	})
 	return x, x != nil
 }
@@ -120,7 +120,7 @@ func (t *MemoTable) put(k MemoKey, e *MemoEntry, p *Parser) *MemoEntry {
 	}
 	link := &t.Slots[i]
 	same := func(x *MemoEntry) bool {
-		return x.Rule == int32(k.Rule) && x.Min == int32(k.Min) && x.missingSilent == k.MissingSilent && slices.Equal(x.Env, k.Env)
+		return x.Rule == int32(k.Rule) && x.Min == int32(k.Min) && x.missingSilent == k.MissingSilent && slices.Equal(x.EnvKey(), k.Env)
 	}
 	for n := 0; *link != nil && n < memoScan; link, n = &(*link).Next, n+1 {
 		if x := *link; same(x) {
@@ -173,7 +173,8 @@ func (t *MemoTable) put(k MemoKey, e *MemoEntry, p *Parser) *MemoEntry {
 
 // setKey records the key k in the entry e.
 func setKey(e *MemoEntry, k MemoKey) {
-	e.Rule, e.Min, e.Pos, e.Env = int32(k.Rule), int32(k.Min), k.Pos, k.Env
+	e.Rule, e.Min, e.Pos = int32(k.Rule), int32(k.Min), int32(k.Pos)
+	e.SetEnvKey(k.Env)
 	e.missingSilent = k.MissingSilent
 }
 
@@ -184,10 +185,49 @@ func (t *MemoTable) Len() int {
 	return n
 }
 
-// Alloc returns a new entry.
-// memoChunkEntries is the number of entries of a chunk of the memo table.
-const memoChunkEntries = 256
+// memoChunkLog is the log2 of the number of entries of the largest chunk of the memo table.
+const memoChunkLog = 10
 
+// memoChunkMax is the number of entries of the largest chunk of the memo table.
+const memoChunkMax = 1 << memoChunkLog
+
+// memoChunkBytes[i] is the number of bytes that the allocator takes for chunk i of the memo table,
+// which has memoChunkEntriesAt(i) entries of memoBytes each: the allocator's size class for the
+// request (up to 32 KiB) or the whole pages of it (above), so that the bytes charged for a chunk are
+// the bytes the allocator takes. Chunks past the table have memoChunkMax entries, 13 pages for
+// 104-byte entries. TestMemoChunkIsAllocatedExactly measures each size and fails if one changes.
+var memoChunkBytes = [...]uint64{112, 208, 416, 896, 1792, 3456, 6784, 13568, 27264, 57344, 106496}
+
+// memoChunkPrefix[n] is the sum of memoChunkBytes over the first n chunks.
+var memoChunkPrefix = func() (p [len(memoChunkBytes) + 1]uint64) {
+	for i, b := range memoChunkBytes {
+		p[i+1] = p[i] + b
+	}
+	return p
+}()
+
+// memoChunkEntriesAt returns the number of entries of chunk i of the memo table. The chunks double
+// from one entry up to memoChunkMax, so that a small parse takes a small chunk, and the chunks of a
+// large one are whole pages.
+func memoChunkEntriesAt(i int) int {
+	return 1 << min(i, memoChunkLog)
+}
+
+// memoChunkBytesAt returns the bytes the allocator takes for chunk i (memoChunkBytes).
+func memoChunkBytesAt(i int) uint64 {
+	return memoChunkBytes[min(i, len(memoChunkBytes)-1)]
+}
+
+// memoChunksCharged returns the bytes of the first n chunks of the memo table.
+func memoChunksCharged(n int) uint64 {
+	last := len(memoChunkBytes)
+	if n <= last {
+		return memoChunkPrefix[n]
+	}
+	return memoChunkPrefix[last] + uint64(n-last)*memoChunkBytes[last-1]
+}
+
+// Alloc returns a new entry.
 func (t *MemoTable) Alloc() *MemoEntry {
 	if e := t.Free; e != nil {
 		t.Free = e.Next
@@ -195,12 +235,10 @@ func (t *MemoTable) Alloc() *MemoEntry {
 		return e
 	}
 	if len(t.slab) == 0 {
-		if t.used < len(t.Chunks) {
-			t.slab = t.Chunks[t.used]
-		} else {
-			t.slab = make([]MemoEntry, memoChunkEntries)
-			t.Chunks = append(t.Chunks, t.slab)
+		if t.used == len(t.Chunks) {
+			t.Chunks = append(t.Chunks, make([]MemoEntry, 1<<min(t.used, memoChunkLog)))
 		}
+		t.slab = t.Chunks[t.used]
 		t.used++
 	}
 	e := &t.slab[0]
@@ -214,7 +252,7 @@ func (t *MemoTable) Alloc() *MemoEntry {
 // (IndexBytes). The chunks are counted from the state that Alloc already keeps, so that it stays
 // inlinable.
 func (t *MemoTable) ChargedBytes() uint64 {
-	return t.MemBytes + t.firstCalls.chargedBytes() + t.IndexBytes + uint64(t.used)*256*memoBytes
+	return t.MemBytes + t.firstCalls.chargedBytes() + t.IndexBytes + memoChunksCharged(t.used)
 }
 
 // Retire releases all result references and makes an unlinked entry reusable.
@@ -237,7 +275,10 @@ func (t *MemoTable) Reset(b *KeepBudget) {
 	}
 	var chunks [][]MemoEntry
 	if b.keep(uint64(cap(t.Chunks)) * uint64(unsafe.Sizeof(chunks))) {
-		k := b.chunks(len(t.Chunks), memoChunkEntries*memoBytes)
+		k := 0
+		for k < len(t.Chunks) && b.keep(memoChunkBytesAt(k)) {
+			k++
+		}
 		for _, c := range t.Chunks[:min(k, t.used)] {
 			clear(c) // the chunks past used were cleared when an earlier parse released them
 		}
@@ -313,7 +354,7 @@ func (t *MemoTable) Splice(start, end, delta int, advance func(e *MemoEntry) boo
 	t.MemBytes += uint64(added) * memoSlotBytes
 	for e := stay; e != nil; {
 		next := e.Next
-		i := t.slot(e.Pos)
+		i := t.slot(int(e.Pos))
 		e.Next = t.Slots[i]
 		t.Slots[i] = e
 		e = next

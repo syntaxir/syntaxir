@@ -164,19 +164,19 @@ func (p *Parser) CallBegin(r *Rule, min int, st *CallState) (*valueimpl.Node, bo
 		seed = p.ctxEnter(&c, r, min)
 	}
 	if seed != nil {
-		p.touch(seed.Examined)
-		if seed.From < start {
+		p.touch(int(seed.Examined))
+		if int(seed.From) < start {
 			p.lw = Min2(p.lw, start+-1)
 		}
 		p.Stats.Reused++
 		if !seed.Ok {
 			return nil, false, true
 		}
-		p.Pos = seed.End
+		p.Pos = int(seed.End)
 		if p.Missing != nil {
-			p.ReplayMissing(p.MissingSeedEvents(seed), seed.Errs)
+			p.ReplayMissing(p.MissingSeedEvents(seed), seed.Recs())
 		} else {
-			p.recAdd(seed.Errs)
+			p.recAdd(seed.Recs())
 		}
 		return seed.Node, true, true
 	}
@@ -185,43 +185,43 @@ func (p *Parser) CallBegin(r *Rule, min int, st *CallState) (*valueimpl.Node, bo
 		found = false
 	}
 	if found && (!c.ctx || p.ctxAllows(&c, e)) && (!e.silent || p.Silent > 0) && !(p.Missing != nil && r.Missing) {
-		p.touch(e.Examined)
+		p.touch(int(e.Examined))
 		if e.From < e.Pos {
 			p.lw = Min2(p.lw, start+-1)
 		}
 		p.Stats.Reused++
-		p.MergeExpected(e.Far, e.Expected)
+		p.MergeExpected(int(e.Far), e.Exps())
 		if e.shift != 0 {
 			p.shiftResult(e)
 		}
 		if !e.Ok {
 			return nil, false, true
 		}
-		p.Pos = e.End
+		p.Pos = int(e.End)
 		if p.Missing != nil {
-			p.ReplayMissing(p.MissingSeedEvents(e), e.Errs)
+			p.ReplayMissing(p.MissingSeedEvents(e), e.Recs())
 		} else {
-			p.recAdd(e.Errs)
+			p.recAdd(e.Recs())
 		}
 		return e.Node, true, true
 	}
 	if c.ctx {
 		held := p.ctxLookup(&c, r, min, env)
 		if held != nil {
-			p.touch(held.Examined)
-			if held.From < start {
+			p.touch(int(held.Examined))
+			if int(held.From) < start {
 				p.lw = Min2(p.lw, start+-1)
 			}
 			p.Stats.Reused++
-			p.MergeExpected(held.Far, held.Expected)
+			p.MergeExpected(int(held.Far), held.Exps())
 			if !held.Ok {
 				return nil, false, true
 			}
-			p.Pos = held.End
+			p.Pos = int(held.End)
 			if p.Missing != nil {
-				p.ReplayMissing(p.MissingSeedEvents(held), held.Errs)
+				p.ReplayMissing(p.MissingSeedEvents(held), held.Recs())
 			} else {
-				p.recAdd(held.Errs)
+				p.recAdd(held.Recs())
 			}
 			return held.Node, true, true
 		}
@@ -275,13 +275,15 @@ func (p *Parser) CallEnd(r *Rule, st *CallState, v *valueimpl.Node, ok bool) (*v
 			entry, p.grown = p.grown, nil
 		} else {
 			entry = p.entry(c.ctx)
-			*entry = MemoEntry{Node: v, Ok: ok, End: p.Pos, silent: p.Silent > 0, Vgen: p.Gen, Errs: p.recSince(rec)}
+			*entry = MemoEntry{Node: v, Ok: ok, End: int32(p.Pos), silent: p.Silent > 0, Vgen: p.Gen}
+			entry.SetRecs(p.recSince(rec))
 		}
 		entry = p.MemoPut(MemoKey{Rule: r.ID, Pos: start, Min: min, Env: env.Env, MissingSilent: env.Missing, DocOnly: p.docOnlyMemo(r)}, entry)
-		entry.Present |= c.present
+		entry.Present |= uint32(c.present)
 		if !(p.Silent > 0) || entry.silent {
-			entry.Far, entry.Expected = far, kept
-			entry.Examined, entry.From, entry.Positional = p.Hw, p.lw, false
+			entry.Far = int32(far)
+			entry.SetExps(kept)
+			entry.Examined, entry.From, entry.Positional = int32(p.Hw), int32(p.lw), false
 			if r.Positional {
 				entry.Positional = true
 			}
@@ -296,9 +298,11 @@ func (p *Parser) CallEnd(r *Rule, st *CallState, v *valueimpl.Node, ok bool) (*v
 			e = p.leaderEntry()
 		} else {
 			e = new(MemoEntry)
-			*e = MemoEntry{Node: v, Ok: ok, End: p.Pos, Examined: p.Hw, From: p.lw, silent: p.Silent > 0, Vgen: p.Gen, Positional: r.Positional, Errs: p.recSince(rec)}
+			*e = MemoEntry{Node: v, Ok: ok, End: int32(p.Pos), Examined: int32(p.Hw), From: int32(p.lw), silent: p.Silent > 0, Vgen: p.Gen, Positional: r.Positional}
+			e.SetRecs(p.recSince(rec))
 		}
-		e.Far, e.Expected = far, kept
+		e.Far = int32(far)
+		e.SetExps(kept)
 		p.ctxKeep(&c, r, start, min, env, e)
 	}
 	if c.framed {
@@ -376,9 +380,9 @@ func (p *Parser) grow(r *Rule, min int) (*valueimpl.Node, bool) {
 			p.ResetMissing(mm)
 		}
 		if p.Missing != nil {
-			p.ReplayMissing(p.MissingSeedEvents(best), best.Errs)
+			p.ReplayMissing(p.MissingSeedEvents(best), best.Recs())
 		} else {
-			p.recAdd(best.Errs)
+			p.recAdd(best.Recs())
 		}
 		bv = best.Node
 		bok = best.Ok

@@ -198,12 +198,13 @@ func (m *engineMachine) Call(o *code.Op, args []any) (res []any) {
 		e := p.Memo.Alloc()
 		// Every entry the call protocol stores has a record of the input it examined; the seed of a
 		// growth has none that an edit can keep, and stands here for an entry without a record.
-		*e = MemoEntry{Ok: args[4].(bool), End: int(args[5].(int64)), silent: args[6].(bool), Vgen: p.Gen, Errs: engineErrors(args[8]),
-			Growing: true, From: int(args[1].(int64))}
+		*e = MemoEntry{Ok: args[4].(bool), End: int32(args[5].(int64)), silent: args[6].(bool), Vgen: p.Gen,
+			Growing: true, From: int32(args[1].(int64))}
+		e.SetRecs(engineErrors(args[8]))
 		return []any{p.MemoPut(m.key(args), e)}
 	case "memo.examine":
 		e := args[0].(*MemoEntry)
-		e.Growing, e.Examined, e.From, e.Positional = false, int(args[2].(int64)), e.Pos, false
+		e.Growing, e.Examined, e.From, e.Positional = false, int32(args[2].(int64)), e.Pos, false
 		if args[1].(bool) {
 			e.From--
 		}
@@ -478,7 +479,8 @@ func TestEngineExecConformanceDetectsBrokenEngine(t *testing.T) {
 		"store appends without replacing": {op: "memo.store", call: func(m *engineMachine, args []any) []any {
 			k := m.key(args)
 			e := m.p.Memo.Alloc()
-			*e = MemoEntry{Ok: args[4].(bool), End: int(args[5].(int64)), Rule: int32(k.Rule), Min: int32(k.Min), Env: k.Env, Pos: k.Pos}
+			*e = MemoEntry{Ok: args[4].(bool), End: int32(args[5].(int64)), Rule: int32(k.Rule), Min: int32(k.Min), Pos: int32(k.Pos)}
+			e.SetEnvKey(k.Env)
 			t := m.p.Memo
 			for k.Pos >= len(t.Slots) {
 				t.Slots = append(t.Slots, nil)

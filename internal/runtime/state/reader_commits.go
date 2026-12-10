@@ -383,7 +383,7 @@ func (p *Parser) memoBelow(k MemoKey) (e *MemoEntry, found, table bool) {
 		return nil, false, true
 	}
 	for e := a.memo; e != nil; e = e.Next {
-		if e.Rule == int32(k.Rule) && e.Min == int32(k.Min) && e.missingSilent == k.MissingSilent && keysEqual(e.Env, k.Env) {
+		if e.Rule == int32(k.Rule) && e.Min == int32(k.Min) && e.missingSilent == k.MissingSilent && keysEqual(e.EnvKey(), k.Env) {
 			return e, true, false
 		}
 	}
@@ -403,7 +403,7 @@ func (p *Parser) memoPutBelow(k MemoKey, e *MemoEntry) (kept *MemoEntry, table b
 	}
 	for link := &a.memo; *link != nil; link = &(*link).Next {
 		x := *link
-		if x.Rule == int32(k.Rule) && x.Min == int32(k.Min) && x.missingSilent == k.MissingSilent && keysEqual(x.Env, k.Env) {
+		if x.Rule == int32(k.Rule) && x.Min == int32(k.Min) && x.missingSilent == k.MissingSilent && keysEqual(x.EnvKey(), k.Env) {
 			if p.joinStored(x, e) == x {
 				return x, false
 			}

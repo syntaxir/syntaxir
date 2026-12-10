@@ -100,7 +100,7 @@ func TestMemoPruneKeepsActiveSeed(t *testing.T) {
 	if table.Len() != 0 {
 		t.Fatal("pruned entries remain in the lookup table")
 	}
-	if next := table.Alloc(); next == seed || next.Node != nil || next.Env != nil || next.Expected != nil {
+	if next := table.Alloc(); next == seed || next.Node != nil || next.EnvKey() != nil || next.Exps() != nil {
 		t.Fatal("allocation reused an active seed or retained a retired result")
 	}
 	table.Reset(state.NewKeepBudget())

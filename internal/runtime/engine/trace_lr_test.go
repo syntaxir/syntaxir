@@ -76,7 +76,7 @@ rule seed = ^ "é"`, "\né", true},
 							if seed.From != 0 {
 								t.Errorf("line-start dependency from=%d, want 0", seed.From)
 							}
-						} else if seed.Examined != e.End+2 || e.Examined != e.End+2 {
+						} else if int(seed.Examined) != int(e.End)+2 || int(e.Examined) != int(e.End)+2 {
 							t.Errorf("lookahead dependency seed=%d, trace=%d, want %d", seed.Examined, e.Examined, e.End+2)
 						}
 					}

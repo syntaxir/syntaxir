@@ -3,6 +3,7 @@ package state
 import (
 	"fmt"
 	"sync"
+	"unsafe"
 
 	"syntaxir.dev/sxir/internal/runtime/nodes"
 	"syntaxir.dev/sxir/internal/runtime/program"
@@ -274,52 +275,115 @@ type MemoKey struct {
 }
 
 type MemoEntry struct {
-	Node     *valueimpl.Node
-	End      int
-	Examined int
-	// From is the start of the examined input (detecting a line start may examine the preceding
-	// character).
-	From int
+	Node *valueimpl.Node
+	// Next is the next entry at the same position (MemoTable key).
+	Next *MemoEntry
+	// memoSide holds what the entry keeps beside its value: the errors recovered in the call, the
+	// expectations at Far, and the values of the rule's variables (the memo key).
+	memoSide
+	// Present is the set of leaders (growRec.leaderBit) that grew at the position when a result of a
+	// rule of a left-recursion cycle was evaluated without reading their seeds: the result is
+	// reused where the leaders that grow are among them (CallBegin). Its bits are below 32.
+	Present uint32
+	End     int32
+	// Examined and From are the start and end of the examined input (detecting a line start may
+	// examine the preceding character).
+	Examined int32
+	From     int32
+	// Far is the farthest failure position of the call; the expectations there are in the memoSide.
+	Far int32
+	Pos int32
 	// shift is how far edits have shifted the entry since its node was stored or last placed at its
 	// position (shiftResult).
-	shift int32
-	// Errs holds the syntax errors recovered in this call, as the list that rec.since returned. They
-	// are recorded again, as one entry, when the memo entry is used.
-	Errs RecEntry
-	// Far and expected are the farthest failure position and the expectations recorded within this
-	// call. They are recorded again when the memo entry is used.
-	Far      int
-	Expected []ExpID
-
-	// MemoTable key, and the next entry at the same position
-	Env       []any
-	Pos       int
-	Next      *MemoEntry
+	shift     int32
 	Rule, Min int32
 	// Vgen is the number of document edits that the positions (pos, end, examined, from, far) and
 	// shift account for. A Document applies an edit to most entries only when they are looked up
 	// (AdvanceEntry).
 	Vgen uint32
-
-	Ok bool
+	// Seen is the number of document edits when the entry was last stored, or answered a lookup, in a
+	// parse. The entry is current in the parse at Gen edits if Seen is Gen; an entry of an earlier text
+	// that the parse has not touched is not, and comparisons with it are Document work (keyMatches).
+	Seen uint32
+	Ok   bool
 	// silent reports that the result was evaluated inside a lookahead. No expectations were
 	// recorded, so it is re-evaluated when referenced outside a lookahead.
 	silent        bool
 	missingSilent bool // insertion-disabled lookahead seed key
 	// Growing reports that this is a seed of a left recursion that grows (Parser.gamma).
 	Growing bool
-	// Present is the set of leaders (growRec.leaderBit) that grew at the position when a result of a
-	// rule of a left-recursion cycle was evaluated without reading their seeds: the result is
-	// reused where the leaders that grow are among them (CallBegin).
-	Present uint64
 	// Positional reports that the result depends on position values (.Start, .End). It cannot
 	// be shifted past an edit.
 	Positional bool
+}
 
-	// Seen is the number of document edits when the entry was last stored, or answered a lookup, in a
-	// parse. The entry is current in the parse at Gen edits if Seen is Gen; an entry of an earlier text
-	// that the parse has not touched is not, and comparisons with it are Document work (keyMatches).
-	Seen uint32
+// memoSide holds what a memo entry keeps beside its value, in 32 bytes: the errors recovered in the
+// call, recorded again on reuse; the expectations at Far, recorded again on reuse; and the values of
+// the rule's variables at the call, the memo key. The slices are kept as the pointer to their first
+// element and their length, which share the arrays the slices had (Keep's arena, the key of the call),
+// so that they keep the same memory alive and count the same bytes; their capacity is their length.
+// The errors are one pointer to an error or to a list, which the top bit of expN tells apart.
+type memoSide struct {
+	errp unsafe.Pointer // *value.SyntaxError, or *errList if expN&sideErrList != 0
+	expp *ExpID
+	envp *any
+	expN uint32
+	envN uint32
+}
+
+// sideErrList is the bit of memoSide.expN that says errp points to an errList. An expectation set
+// holds distinct expectations, numbered by int32 (ExpID), so its length never reaches it.
+const sideErrList = 1 << 31
+
+// Recs returns the errors recovered in the call.
+func (s *memoSide) Recs() recEntry {
+	if s.expN&sideErrList != 0 {
+		return recEntry{list: (*errList)(s.errp)}
+	}
+	return recEntry{err: (*value.SyntaxError)(s.errp)}
+}
+
+// SetRecs sets the errors recovered in the call to r.
+func (s *memoSide) SetRecs(r recEntry) {
+	s.expN &^= sideErrList
+	if r.list != nil {
+		s.errp = unsafe.Pointer(r.list)
+		s.expN |= sideErrList
+	} else {
+		s.errp = unsafe.Pointer(r.err)
+	}
+}
+
+// Exps returns the expectations at far.
+func (s *memoSide) Exps() []ExpID {
+	if n := s.expN &^ sideErrList; n != 0 {
+		return unsafe.Slice(s.expp, n)
+	}
+	return nil
+}
+
+// SetExps sets the expectations at far to x.
+func (s *memoSide) SetExps(x []ExpID) {
+	s.expN, s.expp = s.expN&sideErrList|uint32(len(x)), nil
+	if len(x) != 0 {
+		s.expp = unsafe.SliceData(x)
+	}
+}
+
+// EnvKey returns the values of the rule's variables at the call.
+func (s *memoSide) EnvKey() []any {
+	if s.envN != 0 {
+		return unsafe.Slice(s.envp, s.envN)
+	}
+	return nil
+}
+
+// SetEnvKey sets the values of the rule's variables at the call to k.
+func (s *memoSide) SetEnvKey(k []any) {
+	s.envp, s.envN = nil, uint32(len(k))
+	if len(k) != 0 {
+		s.envp = unsafe.SliceData(k)
+	}
 }
 
 // ReportedStats derives the public reuse breakdown from counters already
@@ -608,7 +672,7 @@ func (p *Parser) GrowBegin(key MemoKey, r *Rule) GrowState {
 	g.gp = gp
 	g.inCtx = gp < g.gi
 	g.Best = p.entry(g.inCtx)
-	*g.Best = MemoEntry{Ok: false, End: g.start, Examined: g.start, From: g.start, Growing: true, Vgen: p.Gen}
+	*g.Best = MemoEntry{Ok: false, End: int32(g.start), Examined: int32(g.start), From: int32(g.start), Growing: true, Vgen: p.Gen}
 	if p.Missing != nil {
 		p.RecordMissingSeed(g.Best, g.missing)
 	}
@@ -627,7 +691,7 @@ func (g *GrowState) growKey() growKey {
 // growLonger reports whether a step of a growth outside a context, with success ok and ending at
 // the position, matched more than the seed.
 func (p *Parser) growLonger(g *GrowState, ok bool) bool {
-	return ok && (!g.Best.Ok || p.Pos > g.Best.End)
+	return ok && (!g.Best.Ok || int32(p.Pos) > g.Best.End)
 }
 
 // growAdopt adopts the successful longer step of a growth outside a context, with value v and the
@@ -640,7 +704,8 @@ func (p *Parser) growAdopt(g *GrowState, v *valueimpl.Node, errs RecEntry) {
 		// Only this growth holds its replaced seed.
 		p.Memo.Retire(old)
 	}
-	*g.Best = MemoEntry{Node: v, Ok: true, End: p.Pos, Examined: p.Hw, From: p.lw, Growing: true, Vgen: p.Gen, Errs: errs}
+	*g.Best = MemoEntry{Node: v, Ok: true, End: int32(p.Pos), Examined: int32(p.Hw), From: int32(p.lw), Growing: true, Vgen: p.Gen}
+	g.Best.SetRecs(errs)
 	if p.Missing != nil {
 		p.RecordMissingSeed(g.Best, g.missing)
 	}
@@ -655,11 +720,11 @@ func (p *Parser) growAdopt(g *GrowState, v *valueimpl.Node, errs RecEntry) {
 func (p *Parser) growKeepStep(g *GrowState, v *valueimpl.Node, ok bool, errs RecEntry) *MemoEntry {
 	ds, st := p.growStepEnd(g)
 	res := new(MemoEntry)
-	*res = MemoEntry{Node: v, Ok: ok, End: p.Pos, Examined: st.examined, From: st.from, Growing: true, silent: st.silent, Vgen: p.Gen}
+	*res = MemoEntry{Node: v, Ok: ok, End: int32(p.Pos), Examined: int32(st.examined), From: int32(st.from), Growing: true, silent: st.silent, Vgen: p.Gen}
 	if ok {
-		res.Errs = errs
+		res.SetRecs(errs)
 	} else {
-		res.End = g.start
+		res.End = int32(g.start)
 	}
 	return p.growKeep(g, res, ds, st)
 }
@@ -699,16 +764,17 @@ func (p *Parser) GrowEnd(r *Rule, g *GrowState) (*valueimpl.Node, bool) {
 	if g.ctx {
 		// The seed may be shared by equal results of other growths (canonicalSeed).
 		cp := new(MemoEntry)
-		*cp = MemoEntry{Node: best.Node, Ok: best.Ok, End: best.End, Errs: best.Errs, Vgen: p.Gen}
+		*cp = MemoEntry{Node: best.Node, Ok: best.Ok, End: best.End, Vgen: p.Gen}
+		cp.SetRecs(best.Recs())
 		best = cp
 	}
 	best.Growing = false
 	best.silent = p.Silent > 0
-	best.Examined = p.Hw
-	best.From = p.lw
+	best.Examined = int32(p.Hw)
+	best.From = int32(p.lw)
 	best.Positional = r.Positional
 	p.grown = best
-	p.Pos = best.End
+	p.Pos = int(best.End)
 	return best.Node, best.Ok
 }
 
@@ -775,9 +841,9 @@ func (p *Parser) GrowEndVM(r *Rule, g *GrowState) (*valueimpl.Node, bool) {
 		p.ResetMissing(g.missing)
 	}
 	if p.Missing == nil {
-		p.recAdd(best.Errs)
+		p.recAdd(best.Recs())
 	} else {
-		p.ReplayMissing(p.MissingSeedEvents(best), best.Errs)
+		p.ReplayMissing(p.MissingSeedEvents(best), best.Recs())
 	}
 	return v, ok
 }
