@@ -37,3 +37,26 @@ func TestDataConversion(t *testing.T) {
 		t.Fatalf("Of: %v [%d,%d)", &c, c.Start(), c.End())
 	}
 }
+
+// ConvertOwned converts a string, tuple or list node in place and reports false for any other node,
+// a shift object included: its kind has no base, so it is left as it is and the caller copies it.
+func TestConvertOwnedRejectsShift(t *testing.T) {
+	ks := NewNodeTypeKinds("T")
+	n := Ptr(valueimpl.NewString(valueimpl.MatchKind, 1, 3, "ab", 0))
+	if !ks.ConvertOwned(n) || D(n).Kind() != ks[valueimpl.BaseString] {
+		t.Fatalf("string node: kind %v after ConvertOwned, want %v", D(n).Kind(), ks[valueimpl.BaseString])
+	}
+	s := valueimpl.ShiftHeap(Ptr(valueimpl.NewString(valueimpl.MatchKind, 1, 3, "ab", 0)), 2)
+	if !s.IsShift() {
+		t.Fatal("ShiftHeap gave no shift object")
+	}
+	if ks.ConvertOwned(s) {
+		t.Fatal("ConvertOwned converted a shift object")
+	}
+	if D(s).Kind() != valueimpl.ShiftKind || !s.IsShift() {
+		t.Fatalf("shift object changed: kind %v", D(s).Kind())
+	}
+	if ks.ConvertOwned(nil) {
+		t.Fatal("ConvertOwned converted nil")
+	}
+}
