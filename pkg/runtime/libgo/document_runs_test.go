@@ -28,7 +28,7 @@ func runTestRulesOf(started func(), alts []string, max int) *Rule {
 		start := p.Pos
 		for _, alt := range alts {
 			if _, ok := p.MatchLiteral([]rune(alt), alt, IdAny, true); ok {
-				return p.buildNode(Data{Kind: valueimpl.SeqKind, Start: int32(start), End: int32(p.Pos)}), true
+				return p.buildNode(valueimpl.NewData(valueimpl.SeqKind, int32(start), int32(p.Pos), 0)), true
 			}
 		}
 		return nil, false
@@ -84,7 +84,7 @@ func runTestRulesOf(started func(), alts []string, max int) *Rule {
 		if !p.AtEnd() {
 			return nil, false
 		}
-		return p.buildNode(Data{Kind: valueimpl.ListKind, Start: int32(start), End: int32(p.Pos)}.WithElems(children)), true
+		return p.buildNode(valueimpl.NewData(valueimpl.ListKind, int32(start), int32(p.Pos), 0).WithElems(children)), true
 	}
 	return main
 }

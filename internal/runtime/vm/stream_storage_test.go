@@ -18,8 +18,8 @@ func TestStreamStorageCommitReferences(t *testing.T) {
 	prog := &state.SharedProgram{}
 	state.InitSharedProgram(prog, compiletest.Program(t, `rule main = "a"`, check.Options{SourceInfo: true}).Runtime())
 	p := state.NewParser(prog, strings.Repeat("a", 4096), input.CodePoints, false)
-	live := nodes.Ptr(nodes.Data{Text: "live"})
-	dead := nodes.Ptr(nodes.Data{Text: "dead"})
+	live := nodes.Ptr(valueimpl.NewString(nil, 0, 0, "live", 0))
+	dead := nodes.Ptr(valueimpl.NewString(nil, 0, 0, "dead", 0))
 	root := p.NewFrame(1)
 	root.Vals[0] = live
 	p.Frame = root

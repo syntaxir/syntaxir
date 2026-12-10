@@ -43,13 +43,12 @@ func (c *Copies) At(x *Node, d int32, h *CopyHost) *Node {
 	}
 	h.Step()
 	src := &t.d
-	n := h.Node(Data[Node]{Kind: src.Kind, Start: src.Start + d, End: src.End + d, Text: src.Text, Fresh: src.Fresh,
-		Terminal: src.Terminal, Labeled: src.Labeled})
+	n := h.Node(Data[Node]{kind: src.kind, Start: src.Start + d, End: src.End + d, text: src.text, flags: src.flags})
 	// The copy is known before its slots are filled, so that a graph that reaches the node again
 	// reaches the copy.
 	c.copies[key] = n
 	if src.IsBox() {
-		n.d.Box = src.Box
+		n.d.box = src.box
 	}
 	if k := src.Len(); k > 0 || src.children != nil || src.chunked {
 		elems := h.Slots(k)
@@ -63,16 +62,16 @@ func (c *Copies) At(x *Node, d int32, h *CopyHost) *Node {
 			n.d.SetElems(elems)
 		}
 	}
-	if src.Fields != nil {
-		fs := h.Fields(len(src.Fields))
-		for _, f := range src.Fields {
+	if src.fields != nil {
+		fs := h.Fields(len(src.fields))
+		for _, f := range src.fields {
 			h.Step()
 			if v, ok := f.Value.(*Node); ok && v != nil {
 				f.Value = c.At(v, d, h)
 			}
 			fs = append(fs, f)
 		}
-		n.d.Fields = fs
+		n.d.fields = fs
 	}
 	return n
 }

@@ -27,9 +27,9 @@ rule e = #operators {
 		for _, m := range codegentest.GeneratedParsersMismatches(t, goBin, cases, common.GenOptions{}, nil) {
 			t.Error(m)
 		}
-		const at = "Start: p.At(a.start), End: p.At(a.end), Text: p.Text(a.start, a.end), Terminal: true"
+		const at = "valueimpl.MatchKind, p.At(a.start), p.At(a.end), p.Text(a.start, a.end),"
 		lib := codegentest.LibCopyWith(t, codegentest.LibEditsPatch(t, map[string][][2]string{
-			"lib.go": {{at, "Start: int32(a.start), End: int32(a.end), Text: p.Text(a.start, a.end), Terminal: true"}},
+			"lib.go": {{at, "valueimpl.MatchKind, int32(a.start), int32(a.end), p.Text(a.start, a.end),"}},
 		}), nil)
 		if len(codegentest.GeneratedParsersMismatchesWithLib(t, goBin, lib, cases, common.GenOptions{}, nil)) == 0 {
 			t.Error("a library that puts the byte offsets of an operator's match into its node agrees with the engine")

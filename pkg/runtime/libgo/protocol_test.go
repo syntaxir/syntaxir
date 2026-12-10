@@ -428,7 +428,8 @@ func (s *surface) signature(sig *types.Signature) string {
 // TestProtocolSurfaceSeesReachedTypes is the negative control of TestProtocol: renaming an exported
 // method of an unexported type that generated code reaches through an exported function
 // ((*grammar).DeclareStruct, through NewGrammar) changes the interface. The interface also holds
-// the node representation that generated code reaches through Data.
+// the node representation that generated code reaches through Data: its exported fields and its
+// accessors.
 func TestProtocolSurfaceSeesReachedTypes(t *testing.T) {
 	_, want := packageSurface(t, ".", nil)
 	for _, line := range []string{
@@ -440,8 +441,11 @@ func TestProtocolSurfaceSeesReachedTypes(t *testing.T) {
 			t.Errorf("the interface lacks %q", line)
 		}
 	}
-	if !strings.Contains(want, "type syntaxir.dev/sxir/pkg/runtime/value/impl.Data[N any] struct{Kind *syntaxir.dev/sxir/pkg/runtime/value/impl.Kind; ") {
-		t.Errorf("the interface lacks the fields of valueimpl.Data")
+	if !strings.Contains(want, "type syntaxir.dev/sxir/pkg/runtime/value/impl.Data[N any] struct{Start int32; End int32}\n") {
+		t.Errorf("the interface lacks the exported fields of valueimpl.Data")
+	}
+	if !strings.Contains(want, "method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) Kind() *syntaxir.dev/sxir/pkg/runtime/value/impl.Kind\n") {
+		t.Errorf("the interface lacks the accessors of valueimpl.Data")
 	}
 	dir := t.TempDir()
 	entries, err := os.ReadDir(".")

@@ -845,19 +845,19 @@ func (p *Parser) Finish(r *Rule, f *Frame, v *valueimpl.Node, start int) *valuei
 	if r.Splice {
 		// No node of its own, and its captures end here: the caller takes the elements.
 		if v != nil {
-			nodes.D(v).Fresh = false
+			nodes.D(v).SetFresh(false)
 		}
 		return v
 	}
 	if len(r.Scope.Names) > 0 {
 		v = p.AttachCaptures(v, r.Scope, f, start, p.Pos)
 	}
-	owned := v != nil && nodes.D(v).Fresh
+	owned := v != nil && nodes.D(v).Fresh()
 	if owned {
-		if p.Prog.RecordsSourceInfo && nodes.D(v).Kind.Rule == "" {
-			nodes.D(v).Kind = r.Kinds.Named(nodes.D(v).Kind, r.Name)
+		if p.Prog.RecordsSourceInfo && nodes.D(v).Kind().Rule == "" {
+			nodes.D(v).SetKind(r.Kinds.Named(nodes.D(v).Kind(), r.Name))
 		}
-		nodes.D(v).Fresh = false
+		nodes.D(v).SetFresh(false)
 	}
 	if r.NodeKinds != nil {
 		if owned && r.NodeKinds.ConvertOwned(v) {
@@ -872,7 +872,7 @@ func (p *Parser) Finish(r *Rule, f *Frame, v *valueimpl.Node, start int) *valuei
 // the input from start to the position: the value of a text capture, whose call evaluated the rule's
 // value-free twin (spec/runtime/parsing.md, Evaluations of Rules; flow.textValue).
 func (p *Parser) TextValue(r *Rule, start int) *valueimpl.Node {
-	v := p.NewNode(nodes.Data{Kind: valueimpl.MatchKind, Start: int32(start), End: int32(p.Pos), Text: p.Text(start, p.Pos), Terminal: true, Fresh: true})
+	v := p.NewNode(valueimpl.NewString(valueimpl.MatchKind, int32(start), int32(p.Pos), p.Text(start, p.Pos), valueimpl.FlagFresh|valueimpl.FlagTerminal))
 	return p.Finish(r, EmptyFrame, v, start)
 }
 
@@ -901,7 +901,7 @@ func (p *Parser) convertResult(r *Rule, v *valueimpl.Node) *valueimpl.Node {
 func (p *Parser) AttachCaptures(v *valueimpl.Node, s *program.Scope, f *Frame, start, end int) *valueimpl.Node {
 	LiveFrame(f)
 	found := false
-	wrap := v == nil || !nodes.D(v).Fresh
+	wrap := v == nil || !nodes.D(v).Fresh()
 	for _, c := range f.Vals {
 		if c != nil {
 			found = true
@@ -915,17 +915,17 @@ func (p *Parser) AttachCaptures(v *valueimpl.Node, s *program.Scope, f *Frame, s
 		return v
 	}
 	if wrap {
-		nd := nodes.Data{Kind: valueimpl.SeqKind, Start: int32(start), End: int32(end), Fresh: true}
+		nd := valueimpl.NewData(valueimpl.SeqKind, int32(start), int32(end), valueimpl.FlagFresh)
 		nd.InitElems(append(p.Nodes(1)[:0], v))
 		v = p.NewNode(nd)
 	}
-	if nodes.D(v).Fields == nil {
-		nodes.D(v).Fields = p.fields(len(s.Names))
+	if nodes.D(v).Fields() == nil {
+		nodes.D(v).SetFields(p.fields(len(s.Names)))
 	}
-	nodes.D(v).Labeled = p.Prog.RecordsSourceInfo
+	nodes.D(v).SetLabeled(p.Prog.RecordsSourceInfo)
 	for i, name := range s.Names {
 		if f.Vals[i] != nil {
-			valueimpl.SetField(&nodes.D(v).Fields, name, f.Vals[i])
+			nodes.D(v).SetField(name, f.Vals[i])
 		}
 	}
 	return v
@@ -1011,14 +1011,14 @@ func (p *Parser) nodeValue(n *valueimpl.Node) any {
 		return v
 	}
 	switch {
-	case nodes.D(n).Terminal:
-		return nodes.D(n).Text
-	case nodes.D(n).Kind != nil && nodes.D(n).Kind.Base == valueimpl.BaseList:
-		d := nodes.Data{Kind: valueimpl.ListValueKind, Start: nodes.D(n).Start, End: nodes.D(n).End}
+	case nodes.D(n).Terminal():
+		return nodes.D(n).Text()
+	case nodes.D(n).Kind() != nil && nodes.D(n).Kind().Base == valueimpl.BaseList:
+		d := valueimpl.NewData(valueimpl.ListValueKind, nodes.D(n).Start, nodes.D(n).End, 0)
 		d.InitElemsOf(nodes.D(n), p.shift)
 		return p.NewNode(d)
 	}
-	d := nodes.Data{Kind: valueimpl.TupleValueKind, Start: nodes.D(n).Start, End: nodes.D(n).End}
+	d := valueimpl.NewData(valueimpl.TupleValueKind, nodes.D(n).Start, nodes.D(n).End, 0)
 	d.InitElemsOf(nodes.D(n), p.shift)
 	return p.NewNode(d)
 }

@@ -29,10 +29,10 @@ func TestBudgetStateOperatorsRuleFrameSnapshotAndRestoration(t *testing.T) {
 			// Neither form counts the operator it tries: an operator is no event
 			// (spec/runtime/parsing.md#compute-units).
 			p := stateBudgetParser(runtime.Limits{Compute: limit})
-			retained := value.Ptr(value.Data{Text: "retained", Fields: valueimpl.Fields{{Name: "keep", Value: "unchanged"}}})
+			retained := value.Ptr(valueimpl.NewString(nil, 0, 0, "retained", 0).WithFields(valueimpl.Fields{{Name: "keep", Value: "unchanged"}}))
 			before, _ := json.Marshal(sxirvalue.NodeOf(retained))
 			op := &state.OperatorsRuleOp{Kind: ast.Prefix, Line: &state.OperatorsRuleLine{Scope: &program.Scope{Names: make([]string, 320)}}}
-			outer, old := p.NewFrame(1), value.Ptr(value.Data{Text: "old"})
+			outer, old := p.NewFrame(1), value.Ptr(valueimpl.NewString(nil, 0, 0, "old", 0))
 			setup := func(f *state.Frame) {
 				for i := range f.Vals {
 					f.Vals[i] = retained
@@ -119,7 +119,7 @@ func TestBudgetResetAndVMRestoreChargeNothing(t *testing.T) {
 			if f.Vals[0] != nodes[0] || f.Vals[1] != nodes[2] {
 				t.Fatalf("restored slots=(%p,%p), want (%p,%p)", f.Vals[0], f.Vals[1], nodes[0], nodes[2])
 			}
-			if value.D(nodes[0]).Text != "old-zero" || value.D(nodes[0]).Fields[0].Value != "zero" {
+			if value.D(nodes[0]).Text() != "old-zero" || value.D(nodes[0]).Fields()[0].Value != "zero" {
 				t.Fatal("rollback mutated retained node data")
 			}
 		})
@@ -142,7 +142,7 @@ func interruptAt(c *state.BudgetControl, k uint64) {
 // limit of one unit and a canceled context that the next reservation would observe, the clear
 // completes and releases the reference to the run without changing the run's lists or their pointees.
 func TestBudgetDocumentRunStateClearCountsNothing(t *testing.T) {
-	marker := value.Ptr(value.Data{Text: "retained"})
+	marker := value.Ptr(valueimpl.NewString(nil, 0, 0, "retained", 0))
 	r := &state.RunState{Old: []state.RunElem{{V: marker}}, Mid: make([]state.RunElem, 129), Post: []state.RunElem{{V: marker}}}
 	for i := range r.Mid {
 		r.Mid[i].V = marker
@@ -162,7 +162,7 @@ func TestBudgetDocumentRunStateClearCountsNothing(t *testing.T) {
 			held = held || v == r
 		}
 	}
-	if p.Control.Used != 0 || held || r.Mid[128].V != marker || r.Post[0].V != marker || value.D(marker).Text != "retained" {
+	if p.Control.Used != 0 || held || r.Mid[128].V != marker || r.Post[0].V != marker || value.D(marker).Text() != "retained" {
 		t.Fatalf("clear used %d units, kept the run %t or changed its lists", p.Control.Used, held)
 	}
 }

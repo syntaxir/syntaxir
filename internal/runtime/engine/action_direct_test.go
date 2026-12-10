@@ -53,7 +53,7 @@ func TestCaptureActionReboxesWithItsRange(t *testing.T) {
 		var got [][2]int
 		for _, item := range n.Elem(0).Elems() {
 			v := item.Elem(0)
-			if nodes.D(nodes.Stored(v)).Kind != valueimpl.BoxKind {
+			if nodes.D(nodes.Stored(v)).Kind() != valueimpl.BoxKind {
 				t.Fatalf("%v: the item's value %s is not a box", b, v)
 			}
 			got = append(got, [2]int{v.Start(), v.End()})

@@ -33,10 +33,10 @@ func Ptr(d Data) *valueimpl.Node {
 // value.
 func IsNode(n *valueimpl.Node) bool {
 	n = valueimpl.Target(n)
-	if k := D(n).Kind; k != nil && k.Base >= 0 && k.Base <= valueimpl.BaseMissing {
+	if k := D(n).Kind(); k != nil && k.Base >= 0 && k.Base <= valueimpl.BaseMissing {
 		return true
 	}
-	return D(n).Terminal
+	return D(n).Terminal()
 }
 
 // UnboxNode returns the value that the carrier n stands for: the box's value for a box, nil for
@@ -45,8 +45,8 @@ func UnboxNode(n *valueimpl.Node) any {
 	if n == nil {
 		return nil
 	}
-	if t := valueimpl.Target(n); D(t).Kind == valueimpl.BoxKind {
-		return D(t).Box
+	if t := valueimpl.Target(n); D(t).Kind() == valueimpl.BoxKind {
+		return D(t).Box()
 	}
 	return n
 }
@@ -86,7 +86,7 @@ func (ks *NodeTypeKinds) Convert(v any) (*valueimpl.Node, bool) {
 // HasBase reports whether n is a string, tuple or list node, of a named node type or not: a node that
 // a conversion converts.
 func HasBase(n *valueimpl.Node) bool {
-	k := D(valueimpl.Target(n)).Kind
+	k := D(valueimpl.Target(n)).Kind()
 	return k != nil && k.Base >= 0 && k.Base <= valueimpl.BaseList
 }
 
@@ -98,20 +98,21 @@ func (ks *NodeTypeKinds) Retype(n *valueimpl.Node) *valueimpl.Node {
 		return valueimpl.ShiftHeap(ks.Retype(t), dist)
 	}
 	d := D(n)
-	k := ks[d.Kind.Base]
-	if d.Kind == k {
+	k := ks[d.Kind().Base]
+	if d.Kind() == k {
 		return n
 	}
 	c := Ptr(*d)
 	cd := D(c)
-	cd.Kind, cd.Fresh = k, false
-	if d.Fresh {
+	cd.SetKind(k)
+	cd.SetFresh(false)
+	if d.Fresh() {
 		// The rule that made n may still change it; the copy keeps what it holds now.
 		if elems, ok := d.Flat(); ok {
 			cd.SetElems(slices.Clone(elems))
 		}
 	}
-	cd.Fields = slices.Clone(d.Fields)
+	cd.SetFields(slices.Clone(d.Fields()))
 	return c
 }
 
@@ -121,7 +122,7 @@ func (ks *NodeTypeKinds) ConvertOwned(n *valueimpl.Node) bool {
 	if n == nil || !HasBase(n) {
 		return false
 	}
-	D(n).Kind = ks[D(n).Kind.Base]
+	D(n).SetKind(ks[D(n).Kind().Base])
 	return true
 }
 
@@ -129,14 +130,14 @@ func (ks *NodeTypeKinds) ConvertOwned(n *valueimpl.Node) bool {
 // (valueimpl.ShiftField).
 func FieldOf(n *valueimpl.Node, name string) (any, bool) {
 	t, d := valueimpl.Follow(n, 0)
-	v, ok := D(t).Fields.Get(name)
+	v, ok := D(t).Fields().Get(name)
 	return valueimpl.ShiftField(v, d, valueimpl.ShiftHeap), ok
 }
 
 // ShapeOf returns what n stands for in the value model.
 func ShapeOf(n *valueimpl.Node) valueimpl.Shape {
 	n = valueimpl.Target(n)
-	return valueimpl.ShapeOfKind(D(n).Kind, D(n).Terminal)
+	return valueimpl.ShapeOfKind(D(n).Kind(), D(n).Terminal())
 }
 
 // KindOfShape returns the value.NodeKind of a node that has the shape. It agrees with

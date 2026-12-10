@@ -5,7 +5,6 @@ import (
 
 	"syntaxir.dev/sxir/internal/frontend/check"
 	"syntaxir.dev/sxir/internal/ir/code/exec/conform"
-	"syntaxir.dev/sxir/internal/runtime/nodes"
 	"syntaxir.dev/sxir/internal/runtime/program"
 	"syntaxir.dev/sxir/internal/testing/compiletest"
 	"syntaxir.dev/sxir/pkg/runtime"
@@ -41,7 +40,7 @@ func TestEngineValueCastTable(t *testing.T) {
 		var build func(v conform.CastValue) any
 		build = func(v conform.CastValue) any {
 			text := func() *valueimpl.Node {
-				return p.NewNode(nodes.Data{Kind: valueimpl.MatchKind, Terminal: true, Text: "xyz", Start: 2, End: 4})
+				return p.NewNode(valueimpl.NewString(valueimpl.MatchKind, 2, 4, "xyz", valueimpl.FlagTerminal))
 			}
 			elems := func() []*valueimpl.Node {
 				var out []*valueimpl.Node
@@ -72,13 +71,13 @@ func TestEngineValueCastTable(t *testing.T) {
 			case "text":
 				return text()
 			case "tuple":
-				return p.NewNode(nodes.Data{Kind: valueimpl.SeqKind, Start: 2, End: 5}.WithElems([]*valueimpl.Node{text(), text()}))
+				return p.NewNode(valueimpl.NewData(valueimpl.SeqKind, 2, 5, 0).WithElems([]*valueimpl.Node{text(), text()}))
 			case "rep":
-				return p.NewNode(nodes.Data{Kind: valueimpl.ListKind, Start: 2, End: 5}.WithElems([]*valueimpl.Node{text(), text()}))
+				return p.NewNode(valueimpl.NewData(valueimpl.ListKind, 2, 5, 0).WithElems([]*valueimpl.Node{text(), text()}))
 			case "err":
-				return p.NewNode(nodes.Data{Kind: valueimpl.ErrorKind, Terminal: true, Text: "x", Start: 2, End: 4})
+				return p.NewNode(valueimpl.NewString(valueimpl.ErrorKind, 2, 4, "x", valueimpl.FlagTerminal))
 			case "missing":
-				return p.NewNode(nodes.Data{Kind: valueimpl.MissingKind, Start: 2, End: 2})
+				return p.NewNode(valueimpl.NewData(valueimpl.MissingKind, 2, 2, 0))
 			case "struct":
 				n, err := c.NewStruct(v.Name, nil, nil)
 				if err != nil {

@@ -20,7 +20,7 @@ import (
 // smaller than the number of values, and that it keeps each value's identity and leaves the values unchanged.
 func TestBudgetValueTakeOffChargesNothing(t *testing.T) {
 	t.Parallel()
-	retained := nodes.Ptr(nodes.Data{Text: "retained", Start: 7, End: 9, Fields: valueimpl.Fields{{Name: "value", Value: "unchanged"}}})
+	retained := nodes.Ptr(valueimpl.NewString(nil, 7, 9, "retained", 0).WithFields(valueimpl.Fields{{Name: "value", Value: "unchanged"}}))
 	p := &state.Parser{KidStack: make([]*valueimpl.Node, 257)}
 	for i := range p.KidStack {
 		p.KidStack[i] = retained
@@ -41,7 +41,7 @@ func TestBudgetValueTakeOffChargesNothing(t *testing.T) {
 			t.Fatalf("child %d lost its identity", i)
 		}
 	}
-	if nodes.D(retained).Text != "retained" || nodes.D(retained).Start != 7 || nodes.D(retained).End != 9 || nodes.D(retained).Fields[0].Value != "unchanged" {
+	if nodes.D(retained).Text() != "retained" || nodes.D(retained).Start != 7 || nodes.D(retained).End != 9 || nodes.D(retained).Fields()[0].Value != "unchanged" {
 		t.Fatal("clearing tracking references modified the retained node")
 	}
 }
@@ -63,8 +63,8 @@ func TestBudgetValueFieldAndEnvironmentWalks(t *testing.T) {
 	}{
 		{"get", func(p *state.Parser) { p.ValueField(fields, "absent") }},
 		{"set", func(p *state.Parser) {
-			copied := slices.Clone(fields)
-			p.SetValueField(&copied, "absent", 42)
+			n := nodes.Ptr(valueimpl.NewData(nil, 0, 0, 0).WithFields(slices.Clone(fields)))
+			p.SetValueField(n, "absent", 42)
 		}},
 		{"type fields", func(p *state.Parser) { p.HasValueField(st, "absent") }},
 		{"environment", func(p *state.Parser) {
@@ -90,7 +90,7 @@ func TestBudgetValueFieldAndEnvironmentWalks(t *testing.T) {
 
 func TestBudgetValueTrackingCleanupAfterInterruption(t *testing.T) {
 	t.Parallel()
-	retained := nodes.Ptr(nodes.Data{Text: "retained"})
+	retained := nodes.Ptr(valueimpl.NewString(nil, 0, 0, "retained", 0))
 	p := &state.Parser{Created: make([]*valueimpl.Node, 258)}
 	for i := range p.Created {
 		p.Created[i] = retained
@@ -107,7 +107,7 @@ func TestBudgetValueTrackingCleanupAfterInterruption(t *testing.T) {
 	// The interruption boundary must disable controls before mandatory cleanup.
 	p.ReleaseScratch()
 	p.DropCreated(1)
-	if p.Control != nil || len(p.Created) != 1 || p.Created[0] != retained || nodes.D(retained).Text != "retained" {
+	if p.Control != nil || len(p.Created) != 1 || p.Created[0] != retained || nodes.D(retained).Text() != "retained" {
 		t.Fatal("cleanup changed the tracking prefix or retained value")
 	}
 	for _, n := range p.Created[1:cap(p.Created)] {

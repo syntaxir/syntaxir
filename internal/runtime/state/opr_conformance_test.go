@@ -190,7 +190,7 @@ func (m *oprMachine) scripted(script []ref.OprExpr) Matcher {
 		}
 		// A capture of the line is a write to a slot of the current frame, as the grammar code's is.
 		for _, k := range e.Captures {
-			m.binder.Call(oprOps.Op("frame.set"), []any{k, p.NewNode(nodes.Data{Kind: valueimpl.SeqKind, Start: int32(start), End: int32(start), Fresh: true})})
+			m.binder.Call(oprOps.Op("frame.set"), []any{k, p.NewNode(valueimpl.NewData(valueimpl.SeqKind, int32(start), int32(start), valueimpl.FlagFresh))})
 		}
 		if e.Cut {
 			p.Cut = true
@@ -199,7 +199,7 @@ func (m *oprMachine) scripted(script []ref.OprExpr) Matcher {
 		if !e.OK {
 			return nil, false
 		}
-		return p.NewNode(nodes.Data{Kind: valueimpl.SeqKind, Start: int32(start), End: int32(p.Pos), Fresh: true}), true
+		return p.NewNode(valueimpl.NewData(valueimpl.SeqKind, int32(start), int32(p.Pos), valueimpl.FlagFresh)), true
 	}
 }
 
@@ -215,10 +215,10 @@ func oprProbe(c *EvalCtx) (any, error) {
 		}
 		return nil
 	}
-	d := nodes.Data{Kind: valueimpl.SeqKind, Start: int32(c.Start), End: int32(c.End)}.WithElems([]*valueimpl.Node{local("op"), local("lhs"), local("rhs")})
+	d := valueimpl.NewData(valueimpl.SeqKind, int32(c.Start), int32(c.End), 0).WithElems([]*valueimpl.Node{local("op"), local("lhs"), local("rhs")})
 	for k, v := range c.Frame.Vals {
 		if v != nil {
-			valueimpl.SetField(&d.Fields, fmt.Sprint("c", k), v)
+			d.SetField(fmt.Sprint("c", k), v)
 		}
 	}
 	return nodes.Ptr(d), nil
@@ -320,15 +320,15 @@ func (m *oprMachine) valueOp(name string, args []any) any {
 	case ref.OprValueKidOp:
 		return nodeOrNil(m.p.shift(d.Elem(int(args[1].(int64)))))
 	case ref.OprValueFieldOp:
-		v, _ := d.Fields.Get(ref.OprFieldNames[args[1].(int64)])
+		v, _ := d.Fields().Get(ref.OprFieldNames[args[1].(int64)])
 		if n, ok := v.(*valueimpl.Node); ok {
 			return nodeOrNil(n)
 		}
 		return v
 	case ref.OprValueRuleOp:
-		if d.Kind != nil {
+		if d.Kind() != nil {
 			for i, r := range m.oprRules {
-				if d.Kind.Rule == r.Name {
+				if d.Kind().Rule == r.Name {
 					return int64(i)
 				}
 			}
@@ -336,7 +336,7 @@ func (m *oprMachine) valueOp(name string, args []any) any {
 		return int64(-1)
 	case ref.OprValueTypeOp:
 		for i := range m.oprRules {
-			if d.Kind != nil && d.Kind.Reserved < 0 && d.Kind.Type == oprTypeName(i) {
+			if d.Kind() != nil && d.Kind().Reserved < 0 && d.Kind().Type == oprTypeName(i) {
 				return int64(i)
 			}
 		}

@@ -263,7 +263,7 @@ func (p *Parser) streamCheck() {
 // and a callback error ends the parse unchanged.
 func (p *Parser) streamDeliver(v *valueimpl.Node) {
 	if v != nil {
-		D(v).Fresh = false
+		D(v).SetFresh(false)
 	}
 	c, done := conversionControl(p.units.ctx, p.Control)
 	defer done()
@@ -871,7 +871,7 @@ func (p *Parser) MatchLiteralTraced(rs []rune, text string, desc ExpID, build bo
 	if !build {
 		return nil, true
 	}
-	return p.buildNode(Data{Kind: valueimpl.MatchKind, Start: p.At(start), End: p.At(p.Pos), Text: p.LiteralText(start, text), Terminal: true, Fresh: true}), true
+	return p.buildNode(valueimpl.NewString(valueimpl.MatchKind, p.At(start), p.At(p.Pos), p.LiteralText(start, text), valueimpl.FlagFresh|valueimpl.FlagTerminal)), true
 }
 
 // matchReplacementLiteralTraced is matchReplacementLiteral on a stream in a traced rule body.
@@ -893,7 +893,7 @@ func (p *Parser) matchReplacementLiteralTraced(rs []rune, text string, desc ExpI
 	if !build {
 		return nil, true
 	}
-	return p.buildNode(Data{Kind: valueimpl.MatchKind, Start: p.At(start), End: p.At(p.Pos), Text: p.LiteralText(start, text), Terminal: true, Fresh: true}), true
+	return p.buildNode(valueimpl.NewString(valueimpl.MatchKind, p.At(start), p.At(p.Pos), p.LiteralText(start, text), valueimpl.FlagFresh|valueimpl.FlagTerminal)), true
 }
 
 // MatchLiteralFoldTraced is MatchLiteralFold in a traced rule body.
@@ -915,7 +915,7 @@ func (p *Parser) MatchLiteralFoldTraced(rs []rune, desc ExpID, build bool) (*val
 	if !build {
 		return nil, true
 	}
-	return p.buildNode(Data{Kind: valueimpl.MatchKind, Start: p.At(start), End: p.At(p.Pos), Text: p.Text(start, p.Pos), Terminal: true, Fresh: true}), true
+	return p.buildNode(valueimpl.NewString(valueimpl.MatchKind, p.At(start), p.At(p.Pos), p.Text(start, p.Pos), valueimpl.FlagFresh|valueimpl.FlagTerminal)), true
 }
 
 // AtLineEndTraced is AtLineEnd in a traced rule body.
@@ -985,7 +985,7 @@ func (p *Parser) streamMatchLiteral(rs []rune, text string, desc ExpID, build bo
 	if !build {
 		return nil, true
 	}
-	return p.buildNode(Data{Kind: valueimpl.MatchKind, Start: p.At(start), End: p.At(p.Pos), Text: p.LiteralText(start, text), Terminal: true, Fresh: true}), true
+	return p.buildNode(valueimpl.NewString(valueimpl.MatchKind, p.At(start), p.At(p.Pos), p.LiteralText(start, text), valueimpl.FlagFresh|valueimpl.FlagTerminal)), true
 }
 
 // streamAtLineStart reports whether a line starts at the position. The unit before it was read
@@ -1042,10 +1042,10 @@ func (p *Parser) positionText(start, end int) string {
 // width of the node's range; an error node, whose text is the input of its range, counts there.
 func (p *Parser) heldText(n *valueimpl.Node) (string, bool) {
 	d := D(valueimpl.Target(n))
-	if d.Terminal && p.Stream != nil && !p.Stream.whole && p.units.on && shape(n) != valueimpl.ShapeError {
+	if d.Terminal() && p.Stream != nil && !p.Stream.whole && p.units.on && shape(n) != valueimpl.ShapeError {
 		p.unitsSized(int(d.End - d.Start))
 	}
-	return d.Text, d.Terminal
+	return d.Text(), d.Terminal()
 }
 
 // streamText returns owned text between the offsets start and end, cut at the last commit point

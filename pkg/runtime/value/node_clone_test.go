@@ -16,8 +16,8 @@ func TestCloneKeepsSharingAndCycles(t *testing.T) {
 	root, a, b := new(valueimpl.Node), new(valueimpl.Node), new(valueimpl.Node)
 	root.D().SetElems([]*valueimpl.Node{a, b, leaf})
 	// a and b hold the same slice view in a field; b also holds it as its children.
-	a.D().Fields = valueimpl.Fields{{Name: "xs", Value: shared}, {Name: "vs", Value: values}}
-	b.D().Fields = valueimpl.Fields{{Name: "xs", Value: shared}, {Name: "back", Value: root}}
+	a.D().SetFields(valueimpl.Fields{{Name: "xs", Value: shared}, {Name: "vs", Value: values}})
+	b.D().SetFields(valueimpl.Fields{{Name: "xs", Value: shared}, {Name: "back", Value: root}})
 	b.D().SetElems(shared)
 
 	c := NodeOf(root).Clone()
@@ -29,8 +29,8 @@ func TestCloneKeepsSharingAndCycles(t *testing.T) {
 	if cleaf == leaf {
 		t.Fatal("leaf was not copied")
 	}
-	xa, _ := ca.D().Fields.Get("xs")
-	xb, _ := cb.D().Fields.Get("xs")
+	xa, _ := ca.D().Fields().Get("xs")
+	xb, _ := cb.D().Fields().Get("xs")
 	sa, sb := xa.([]*valueimpl.Node), xb.([]*valueimpl.Node)
 	if &sa[0] != &sb[0] || len(sa) != 2 {
 		t.Error("a slice held by two fields is not shared in the copy")
@@ -44,11 +44,11 @@ func TestCloneKeepsSharingAndCycles(t *testing.T) {
 	if sa[0] != cleaf {
 		t.Error("a subtree reached through a slice and a child is not shared in the copy")
 	}
-	vs, _ := ca.D().Fields.Get("vs")
+	vs, _ := ca.D().Fields().Get("vs")
 	if vs.([]any)[0] != cleaf || &vs.([]any)[1].([]*valueimpl.Node)[0] != &sa[0] {
 		t.Error("nodes and slices inside a []any are not shared with the copy's")
 	}
-	back, _ := cb.D().Fields.Get("back")
+	back, _ := cb.D().Fields().Get("back")
 	if back.(*valueimpl.Node) != cr {
 		t.Error("a cycle does not lead back to the copy's root")
 	}
@@ -61,12 +61,12 @@ func TestCloneKeepsSharedListValues(t *testing.T) {
 	shared := []*valueimpl.Node{leaf, new(valueimpl.Node)}
 	root, a, b := new(valueimpl.Node), new(valueimpl.Node), new(valueimpl.Node)
 	list := new(valueimpl.Node)
-	*list.D() = valueimpl.Data[valueimpl.Node]{Kind: valueimpl.ListValueKind}
+	*list.D() = valueimpl.NewData(valueimpl.ListValueKind, 0, 0, 0)
 	list.D().SetElems(shared)
 	root.D().SetElems([]*valueimpl.Node{a, b, leaf})
 	// a holds a list value whose elements are those of b; b also leads back to the root.
-	a.D().Fields = valueimpl.Fields{{Name: "xs", Value: list}}
-	b.D().Fields = valueimpl.Fields{{Name: "back", Value: root}}
+	a.D().SetFields(valueimpl.Fields{{Name: "xs", Value: list}})
+	b.D().SetFields(valueimpl.Fields{{Name: "back", Value: root}})
 	b.D().SetElems(shared)
 
 	c := NodeOf(root).Clone()
@@ -78,7 +78,7 @@ func TestCloneKeepsSharedListValues(t *testing.T) {
 	if cleaf == leaf {
 		t.Fatal("leaf was not copied")
 	}
-	xs, _ := ca.D().Fields.Get("xs")
+	xs, _ := ca.D().Fields().Get("xs")
 	sa, _ := xs.(*valueimpl.Node).D().Flat()
 	sb, _ := cb.D().Flat()
 	if &sa[0] != &sb[0] || len(sa) != 2 {
@@ -90,7 +90,7 @@ func TestCloneKeepsSharedListValues(t *testing.T) {
 	if sa[0] != cleaf {
 		t.Error("a subtree reached through a list value and a child is not shared in the copy")
 	}
-	back, _ := cb.D().Fields.Get("back")
+	back, _ := cb.D().Fields().Get("back")
 	if back.(*valueimpl.Node) != cr {
 		t.Error("a cycle does not lead back to the copy's root")
 	}
@@ -100,9 +100,9 @@ func TestCloneKeepsSharedListValues(t *testing.T) {
 // box over the range of the node that holds it.
 func TestCloneResolvesDistances(t *testing.T) {
 	leaf := new(valueimpl.Node)
-	*leaf.D() = valueimpl.Data[valueimpl.Node]{Kind: valueimpl.MatchKind, Start: 1, End: 2, Text: "x", Terminal: true}
+	*leaf.D() = valueimpl.NewString(valueimpl.MatchKind, 1, 2, "x", valueimpl.FlagTerminal)
 	s := new(valueimpl.Node)
-	*s.D() = valueimpl.Data[valueimpl.Node]{Kind: valueimpl.KindOf("S", ""), Start: 0, End: 3, Fields: valueimpl.Fields{{Name: "a", Value: leaf}, {Name: "n", Value: 7}}}
+	*s.D() = valueimpl.NewData(valueimpl.KindOf("S", ""), 0, 3, 0).WithFields(valueimpl.Fields{{Name: "a", Value: leaf}, {Name: "n", Value: 7}})
 	h := NodeAt(s, 10)
 	c := h.Clone()
 	if c.Start() != 10 || c.End() != 13 || c.dist != 0 {
@@ -116,10 +116,10 @@ func TestCloneResolvesDistances(t *testing.T) {
 		t.Fatalf("scalar clone %v [%d, %d)", box.Value(), box.Start(), box.End())
 	}
 	// The Go slices in the fields of a node reached at a distance hold copies with resolved ranges.
-	s.D().Fields = append(s.D().Fields, valueimpl.NodeField{Name: "xs", Value: []*valueimpl.Node{leaf, nil}}, valueimpl.NodeField{Name: "vs", Value: []any{leaf, 8}})
+	s.D().SetFields(append(s.D().Fields(), valueimpl.NodeField{Name: "xs", Value: []*valueimpl.Node{leaf, nil}}, valueimpl.NodeField{Name: "vs", Value: []any{leaf, 8}}))
 	c = h.Clone()
-	xs, _ := c.p.D().Fields.Get("xs")
-	vs, _ := c.p.D().Fields.Get("vs")
+	xs, _ := c.p.D().Fields().Get("xs")
+	vs, _ := c.p.D().Fields().Get("vs")
 	cx, cv := xs.([]*valueimpl.Node), vs.([]any)
 	if cx[0] == leaf || cx[0].D().Start != 11 || cx[0].D().End != 12 || cx[1] != nil {
 		t.Fatalf("[]*valueimpl.Node copy %v", cx)

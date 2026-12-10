@@ -2960,4 +2960,4 @@ fail:
 	return nil, false
 }
 
-const _ = rt.Protocol53
+const _ = rt.Protocol55

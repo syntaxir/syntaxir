@@ -34,6 +34,6 @@ func Elems(d *valueimpl.Data[valueimpl.Node]) iter.Seq2[int, *valueimpl.Node] {
 
 // Field returns the value stored in the field name of x, or nil when x has no such field.
 func Field(x *valueimpl.Node, name string) any {
-	v, _ := x.D().Fields.Get(name)
+	v, _ := x.D().Fields().Get(name)
 	return v
 }

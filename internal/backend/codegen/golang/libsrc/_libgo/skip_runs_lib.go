@@ -177,7 +177,7 @@ func (p *TParser) RunBegin(site int, build, keyEnv bool) {
 func (p *Parser) SkipValue(v *valueimpl.Node) {
 	w := p.walk()
 	if v != nil {
-		D(v).Fresh = false
+		D(v).SetFresh(false)
 	}
 	w.vals.nodes.vals = append(w.vals.nodes.vals, v)
 }

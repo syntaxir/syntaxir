@@ -52,7 +52,7 @@ func (s Shaper) OneFlat(v *valueimpl.Node) (_ *valueimpl.Node, ok bool) {
 	}
 	if len(elems) == 0 {
 		// A shift object holds no elements of its own; One reads those of its target.
-		return nil, nodes.D(v).Kind != valueimpl.ShiftKind
+		return nil, nodes.D(v).Kind() != valueimpl.ShiftKind
 	}
 	return elems[0], true
 }

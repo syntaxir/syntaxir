@@ -58,14 +58,14 @@ func engineAttachCharge(c attachCase) uint64 {
 	var v *valueimpl.Node
 	switch c.value {
 	case "fresh":
-		v = value.Ptr(value.Data{Text: "body", Fresh: true})
+		v = value.Ptr(valueimpl.NewString(nil, 0, 0, "body", valueimpl.FlagFresh))
 	case "other":
-		v = value.Ptr(value.Data{Text: "other"})
+		v = value.Ptr(valueimpl.NewString(nil, 0, 0, "other", 0))
 	}
 	f := &state.Frame{Vals: make([]*valueimpl.Node, len(c.slots))}
 	for i, set := range c.slots {
 		if set {
-			f.Vals[i] = value.Ptr(value.Data{Text: "capture"})
+			f.Vals[i] = value.Ptr(valueimpl.NewString(nil, 0, 0, "capture", 0))
 		}
 	}
 	if c.self {
@@ -93,7 +93,7 @@ func libgoLeastLimit(t *testing.T, c *attachCase) uint64 {
 		switch c.value {
 		case "fresh":
 			v = libgo.NewNode(sxirvalue.KindTuple, 0, 0, "", nil, "", nil, nil)
-			libgo.D(v).Fresh = true
+			libgo.D(v).SetFresh(true)
 		case "other":
 			v = libgo.NewNode(sxirvalue.KindString, 0, 0, "other", nil, "", nil, nil)
 		}

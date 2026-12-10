@@ -27,9 +27,9 @@ func canonTree(off int32, change string) *valueimpl.Node {
 		termKind = valueimpl.KindOf("Other", "term")
 	}
 	children := []*valueimpl.Node{
-		at(nodes.Data{Kind: term, Start: 0, End: 1, Text: "a", Terminal: true}),
-		at(nodes.Data{Kind: valueimpl.MatchKind, Start: 1, End: 1}),
-		at(nodes.Data{Kind: termKind, Start: 2, End: 3, Text: text, Terminal: true}),
+		at(valueimpl.NewString(term, 0, 1, "a", valueimpl.FlagTerminal)),
+		at(valueimpl.NewData(valueimpl.MatchKind, 1, 1, 0)),
+		at(valueimpl.NewString(termKind, 2, 3, text, valueimpl.FlagTerminal)),
 	}
 	switch change {
 	case "range":
@@ -43,8 +43,7 @@ func canonTree(off int32, change string) *valueimpl.Node {
 	if change == "field" {
 		op = "-"
 	}
-	return at(nodes.Data{Kind: valueimpl.KindOf("Sum", "sum"), Start: 0, End: 3,
-		Fields: valueimpl.Fields{{Name: "op", Value: op}}}.WithElems(children))
+	return at(valueimpl.NewData(valueimpl.KindOf("Sum", "sum"), 0, 3, 0).WithFields(valueimpl.Fields{{Name: "op", Value: op}}).WithElems(children))
 }
 
 // A growth step result takes the identity of an earlier result of the same growth and end at the
@@ -62,7 +61,7 @@ func TestCanonicalSeedComparesByValue(t *testing.T) {
 		"reused under a shift": func() *valueimpl.Node { return valueimpl.ShiftHeap(canonTree(-2, ""), 2) },
 		"shifted empty node": func() *valueimpl.Node {
 			tree := canonTree(0, "")
-			nodes.D(tree).SetElems([]*valueimpl.Node{valuetest.At(nodes.D(tree).Elem(0)), valueimpl.ShiftHeap(nodes.Ptr(nodes.Data{Kind: valueimpl.MatchKind}), 1), valuetest.At(nodes.D(tree).Elem(2))})
+			nodes.D(tree).SetElems([]*valueimpl.Node{valuetest.At(nodes.D(tree).Elem(0)), valueimpl.ShiftHeap(nodes.Ptr(valueimpl.NewData(valueimpl.MatchKind, 0, 0, 0)), 1), valuetest.At(nodes.D(tree).Elem(2))})
 			return tree
 		},
 	}

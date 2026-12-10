@@ -495,7 +495,7 @@ func (p *Parser) actionMade(c *EvalCtx, n *valueimpl.Node, first bool) {
 // Printed from Exec IR function hull of internal/ir/code/exec/compose.
 func (p *Parser) actionHull(c *EvalCtx, tuple bool, kids []*valueimpl.Node) *valueimpl.Node {
 	var j int
-	n := p.NewNodeElems(nodes.Data{Kind: seqKind(tuple)}, kids)
+	n := p.NewNodeElems(valueimpl.NewData(seqKind(tuple), 0, 0, 0), kids)
 	rs, _ := c.span()
 	lo := rs
 	hi := rs

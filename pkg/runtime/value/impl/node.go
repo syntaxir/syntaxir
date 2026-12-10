@@ -24,14 +24,14 @@ func (n *Node) D() *Data[Node] { return &n.d }
 // Start and End the distance. A shift object is never changed after it is made.
 
 // IsShift reports whether n is a shift object.
-func (n *Node) IsShift() bool { return n != nil && n.d.Kind == ShiftKind }
+func (n *Node) IsShift() bool { return n != nil && n.d.kind == ShiftKind }
 
 // Follow returns the reference that a slot holding x denotes when the slot is reached at the
 // distance d: the stored node x at d, or, if x is a shift object, its target at d plus its
 // distance. A nil x gives nil.
 func Follow(x *Node, d int32) (*Node, int32) {
-	if x != nil && x.d.Kind == ShiftKind {
-		return x.d.Box.(*Node), d + x.d.Start
+	if x != nil && x.d.kind == ShiftKind {
+		return x.d.box.(*Node), d + x.d.Start
 	}
 	return x, d
 }
@@ -49,7 +49,7 @@ func Shift(x *Node, d int32, new func() *Node) *Node {
 		return t
 	}
 	s := new()
-	s.d = Data[Node]{Kind: ShiftKind, Start: d, End: d, Box: t}
+	s.d = Data[Node]{kind: ShiftKind, Start: d, End: d, box: t}
 	return s
 }
 
@@ -57,8 +57,8 @@ func Shift(x *Node, d int32, new func() *Node) *Node {
 // otherwise. Reads of what a node is (its kind, its text, its number of elements) read the target;
 // reads of positions add the distance that Follow gives.
 func Target(x *Node) *Node {
-	if x != nil && x.d.Kind == ShiftKind {
-		return x.d.Box.(*Node)
+	if x != nil && x.d.kind == ShiftKind {
+		return x.d.box.(*Node)
 	}
 	return x
 }
@@ -163,19 +163,19 @@ func (n *Node) MarshalJSON() ([]byte, error) { return nil, errStoredJSON }
 // Shape returns what n stands for in the value model.
 func (n *Node) Shape() Shape {
 	t := Target(n)
-	return ShapeOfKind(t.d.Kind, t.d.Terminal)
+	return ShapeOfKind(t.d.kind, t.d.Terminal())
 }
 
 // Type returns the node's type name: the kind of a node of the value model, or otherwise the name
 // of a type defined in the grammar.
-func (n *Node) Type() string { return Target(n).d.Kind.TypeName() }
+func (n *Node) Type() string { return Target(n).d.kind.TypeName() }
 
 // Rule returns the name of the rule that produced the node, if it was produced by a rule without
 // an action, or "".
-func (n *Node) Rule() string { return Target(n).d.Kind.RuleName() }
+func (n *Node) Rule() string { return Target(n).d.kind.RuleName() }
 
 // IsTerminal reports whether the node holds text: a string node or an error value.
-func (n *Node) IsTerminal() bool { return n != nil && Target(n).d.Terminal }
+func (n *Node) IsTerminal() bool { return n != nil && Target(n).d.Terminal() }
 
 // Start returns the start of the range of the node.
 func (n *Node) Start() int {
@@ -198,9 +198,9 @@ func (n *Node) Text() string {
 	n = Target(n)
 	switch n.Shape() {
 	case ShapeString:
-		return n.d.Text
+		return n.d.text
 	case ShapeError:
-		msg, _ := n.d.Fields.Get("message")
+		msg, _ := n.d.fields.Get("message")
 		s, _ := msg.(string)
 		return s
 	}
@@ -229,9 +229,9 @@ func (n *Node) Value() any {
 	n = Target(n)
 	switch n.Shape() {
 	case ShapeBox:
-		return n.d.Box
+		return n.d.box
 	case ShapeString:
-		return n.d.Text
+		return n.d.text
 	}
 	return nil
 }
@@ -239,7 +239,7 @@ func (n *Node) Value() any {
 // FieldsVisible reports whether the fields of n are public: those of a struct, and the captures of
 // a node with source information.
 func (n *Node) FieldsVisible() bool {
-	return n != nil && (Target(n).d.Labeled || n.Shape() == ShapeStruct)
+	return n != nil && (Target(n).d.Labeled() || n.Shape() == ShapeStruct)
 }
 
 // CaptureLocationsOf returns the locations of the captures of the tuple node that the slot value

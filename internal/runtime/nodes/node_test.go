@@ -17,7 +17,7 @@ func TestKindOfShape(t *testing.T) {
 			t.Errorf("node of kind %v: KindOfShape = %v, Kind = %v", k, got, value.NodeOf(n).Kind())
 		}
 	}
-	n := Ptr(Data{Kind: valueimpl.MissingKind})
+	n := Ptr(valueimpl.NewData(valueimpl.MissingKind, 0, 0, 0))
 	if KindOfShape(ShapeOf(n)) != value.NodeOf(n).Kind() {
 		t.Errorf("missing token: KindOfShape = %v, Kind = %v", KindOfShape(ShapeOf(n)), value.NodeOf(n).Kind())
 	}
@@ -29,7 +29,7 @@ func TestDataConversion(t *testing.T) {
 		t.Fatalf("core.Node is %d bytes, Data %d", unsafe.Sizeof(valueimpl.Node{}), unsafe.Sizeof(Data{}))
 	}
 	n := NewNode(value.KindString, 3, 5, "ab", nil, "", nil, nil)
-	if d := D(n); d.Start != 3 || d.End != 5 || d.Text != "ab" || n.Text() != "ab" || n.Start() != 3 {
+	if d := D(n); d.Start != 3 || d.End != 5 || d.Text() != "ab" || n.Text() != "ab" || n.Start() != 3 {
 		t.Fatalf("D(n) = %+v, n = %v [%d,%d)", *d, n, n.Start(), n.End())
 	}
 	c := Of(*D(n))

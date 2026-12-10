@@ -43,8 +43,8 @@ rule item = [a-z]`)
 		if err != nil {
 			t.Fatalf("%s: %v", backend, err)
 		}
-		if nodes.D(nodes.Stored(node)).Text != "b" {
-			t.Fatalf("%s: indexed %q", backend, nodes.D(nodes.Stored(node)).Text)
+		if nodes.D(nodes.Stored(node)).Text() != "b" {
+			t.Fatalf("%s: indexed %q", backend, nodes.D(nodes.Stored(node)).Text())
 		}
 		_, err = program.ParseWith("main", "a", ParseOptions{Backend: backend})
 		if err == nil || !strings.Contains(err.Error(), "index 1 out of range for 1 elements") {

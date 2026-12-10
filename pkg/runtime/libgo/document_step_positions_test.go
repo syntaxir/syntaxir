@@ -34,7 +34,7 @@ func stepPositionRules(check func(p *Parser, n *valueimpl.Node), numEvals *int) 
 			return nil, false
 		}
 		text := p.Src[start:p.Pos]
-		return p.buildNode(Data{Kind: valueimpl.MatchKind, Start: int32(start), End: int32(p.Pos), Text: text, Terminal: true}), true
+		return p.buildNode(valueimpl.NewString(valueimpl.MatchKind, int32(start), int32(p.Pos), text, valueimpl.FlagTerminal)), true
 	}
 	a := &Rule{Id: 1, Name: "a", Memo: true, Leader: true, Rec: true, Cycle: 1, DocMemo: true, Seen: -1}
 	b := &Rule{Id: 2, Name: "b", Memo: true, Leader: true, Rec: true, Cycle: 1, DocMemo: true, Seen: -1}
@@ -45,7 +45,7 @@ func stepPositionRules(check func(p *Parser, n *valueimpl.Node), numEvals *int) 
 			if l, ok := p.Call(other, 0); ok {
 				if _, ok := p.MatchLiteral([]rune(op), op, IdAny, true); ok {
 					if r, ok := p.Call(num, 0); ok {
-						n := p.buildNode(Data{Kind: valueimpl.SeqKind, Start: int32(start), End: int32(p.Pos)}.WithElems([]*valueimpl.Node{l, r}))
+						n := p.buildNode(valueimpl.NewData(valueimpl.SeqKind, int32(start), int32(p.Pos), 0).WithElems([]*valueimpl.Node{l, r}))
 						check(p, n)
 						return n, true
 					}
@@ -56,7 +56,7 @@ func stepPositionRules(check func(p *Parser, n *valueimpl.Node), numEvals *int) 
 			if !ok {
 				return nil, false
 			}
-			n := p.buildNode(Data{Kind: valueimpl.SeqKind, Start: int32(start), End: int32(p.Pos)}.WithElems([]*valueimpl.Node{r}))
+			n := p.buildNode(valueimpl.NewData(valueimpl.SeqKind, int32(start), int32(p.Pos), 0).WithElems([]*valueimpl.Node{r}))
 			check(p, n)
 			return n, true
 		}
@@ -83,9 +83,9 @@ func stalePosition(text []rune, n *valueimpl.Node) string {
 	if start < 0 || end < start || end > len(text) {
 		return fmt.Sprintf("%v %d-%d outside the text", value.NodeOf(n).Kind(), start, end)
 	}
-	if d.Terminal {
-		if got := string(text[start:end]); got != d.Text {
-			return fmt.Sprintf("%q at %d-%d reads %q", d.Text, start, end, got)
+	if d.Terminal() {
+		if got := string(text[start:end]); got != d.Text() {
+			return fmt.Sprintf("%q at %d-%d reads %q", d.Text(), start, end, got)
 		}
 		return ""
 	}

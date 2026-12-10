@@ -39,7 +39,7 @@ func referenceJSON(n *valueimpl.Node) any {
 	}
 	switch nodes.ShapeOf(n) {
 	case valueimpl.ShapeString:
-		return node{nodes.D(n).Start, nodes.D(n).End, nodes.D(n).Text, n.Rule()}
+		return node{nodes.D(n).Start, nodes.D(n).End, nodes.D(n).Text(), n.Rule()}
 	case valueimpl.ShapeTuple, valueimpl.ShapeList:
 		elems := make([]any, nodes.D(n).Len())
 		for i, c := range valuetest.Elems(nodes.D(n)) {
@@ -55,10 +55,10 @@ func referenceJSON(n *valueimpl.Node) any {
 		return elems
 	case valueimpl.ShapeBox:
 		// A box stands for its value.
-		return nodes.D(n).Box
+		return nodes.D(n).Box()
 	}
-	fields := make(map[string]any, len(nodes.D(n).Fields))
-	for _, field := range nodes.D(n).Fields {
+	fields := make(map[string]any, len(nodes.D(n).Fields()))
+	for _, field := range nodes.D(n).Fields() {
 		fields[field.Name] = referenceField(field.Value)
 	}
 	return structValue{n.Type(), nodes.D(n).Start, nodes.D(n).End, fields}
@@ -90,25 +90,20 @@ func referenceField(val any) any {
 
 func TestNodeWriteJSONMatchesReferenceShape(t *testing.T) {
 	t.Parallel()
-	child := nodes.Ptr(nodes.Data{Kind: valueimpl.MatchKind, Start: 3, End: 5, Text: "<&>\xff"})
-	record := nodes.Ptr(nodes.Data{
-		Kind:  valueimpl.KindOf("Record", "entry"),
-		Start: 1,
-		End:   8,
-		Fields: valueimpl.Fields{
-			{Name: "z", Value: []any{"<tag>", []byte{0, 1, 255}, child}},
-			{Name: "w", Value: []*valueimpl.Node{child, nil}},
-			{Name: "y", Value: nodes.Ptr(nodes.Data{Kind: valueimpl.ListValueKind}.WithElems([]*valueimpl.Node{
-				nodes.Ptr(nodes.Data{Kind: valueimpl.BoxKind, Box: "<tag>"}),
-				nodes.Ptr(nodes.Data{Kind: valueimpl.BoxKind, Box: []byte{0, 1, 255}}),
-				child,
-			}))},
-			{Name: "a", Value: int64(9007199254740992)},
-			{Name: "nilList", Value: []any(nil)},
-			{Name: "emptyList", Value: []any{}},
-		},
-	})
-	tuple := nodes.Ptr(nodes.Data{Kind: valueimpl.KindOf("tuple", "pair"), Start: 1, End: 8}.WithElems([]*valueimpl.Node{child, nil, child}))
+	child := nodes.Ptr(valueimpl.NewString(valueimpl.MatchKind, 3, 5, "<&>\xff", 0))
+	record := nodes.Ptr(valueimpl.NewData(valueimpl.KindOf("Record", "entry"), 1, 8, 0).WithFields(valueimpl.Fields{
+		{Name: "z", Value: []any{"<tag>", []byte{0, 1, 255}, child}},
+		{Name: "w", Value: []*valueimpl.Node{child, nil}},
+		{Name: "y", Value: nodes.Ptr(valueimpl.NewData(valueimpl.ListValueKind, 0, 0, 0).WithElems([]*valueimpl.Node{
+			nodes.Ptr(valueimpl.NewData(valueimpl.BoxKind, 0, 0, 0).WithBox("<tag>")),
+			nodes.Ptr(valueimpl.NewData(valueimpl.BoxKind, 0, 0, 0).WithBox([]byte{0, 1, 255})),
+			child,
+		}))},
+		{Name: "a", Value: int64(9007199254740992)},
+		{Name: "nilList", Value: []any(nil)},
+		{Name: "emptyList", Value: []any{}},
+	}))
+	tuple := nodes.Ptr(valueimpl.NewData(valueimpl.KindOf("tuple", "pair"), 1, 8, 0).WithElems([]*valueimpl.Node{child, nil, child}))
 	for _, n := range []*valueimpl.Node{record, tuple} {
 		want, err := json.Marshal(referenceJSON(n))
 		if err != nil {
@@ -148,7 +143,7 @@ func TestNodeWriteJSONNilAndFields(t *testing.T) {
 	}
 
 	// The fields of a struct encode as an object with names in lexicographic order.
-	fields := valueimpl.Fields{{Name: "child", Value: nodes.Ptr(nodes.Data{Kind: valueimpl.MatchKind, Text: "x"})}, {Name: "bytes", Value: []byte{1, 2}}}
+	fields := valueimpl.Fields{{Name: "child", Value: nodes.Ptr(valueimpl.NewString(valueimpl.MatchKind, 0, 0, "x", 0))}, {Name: "bytes", Value: []byte{1, 2}}}
 	got, err = sxirvalue.NodeOf(nodes.NewNode(sxirvalue.KindStruct, 0, 0, "", nil, "T", fields, nil)).MarshalJSON()
 	if err != nil {
 		t.Fatal(err)
@@ -165,8 +160,8 @@ func TestNodeWriteJSONNilAndFields(t *testing.T) {
 
 func TestNodeWriteJSONSharedNodesAndCycles(t *testing.T) {
 	t.Parallel()
-	leaf := nodes.Ptr(nodes.Data{Kind: valueimpl.MatchKind, Text: "shared"})
-	root := nodes.Ptr(nodes.Data{Kind: valueimpl.SeqKind}.WithElems([]*valueimpl.Node{leaf, leaf}))
+	leaf := nodes.Ptr(valueimpl.NewString(valueimpl.MatchKind, 0, 0, "shared", 0))
+	root := nodes.Ptr(valueimpl.NewData(valueimpl.SeqKind, 0, 0, 0).WithElems([]*valueimpl.Node{leaf, leaf}))
 	data, err := sxirvalue.NodeOf(root).MarshalJSON()
 	if err != nil {
 		t.Fatal(err)
@@ -180,20 +175,20 @@ func TestNodeWriteJSONSharedNodesAndCycles(t *testing.T) {
 		make func() *valueimpl.Node
 	}{
 		{"child", func() *valueimpl.Node {
-			n := nodes.Ptr(nodes.Data{Kind: valueimpl.SeqKind})
+			n := nodes.Ptr(valueimpl.NewData(valueimpl.SeqKind, 0, 0, 0))
 			nodes.D(n).SetElems([]*valueimpl.Node{n})
 			return n
 		}},
 		{"field", func() *valueimpl.Node {
-			n := nodes.Ptr(nodes.Data{Kind: valueimpl.KindOf("R", "")})
-			nodes.D(n).Fields = valueimpl.Fields{{Name: "self", Value: n}}
+			n := nodes.Ptr(valueimpl.NewData(valueimpl.KindOf("R", ""), 0, 0, 0))
+			nodes.D(n).SetFields(valueimpl.Fields{{Name: "self", Value: n}})
 			return n
 		}},
 		{"slice", func() *valueimpl.Node {
 			var values []any
 			values = append(values, nil)
 			values[0] = values
-			return nodes.Ptr(nodes.Data{Kind: valueimpl.KindOf("R", ""), Fields: valueimpl.Fields{{Name: "cycle", Value: values}}})
+			return nodes.Ptr(valueimpl.NewData(valueimpl.KindOf("R", ""), 0, 0, 0).WithFields(valueimpl.Fields{{Name: "cycle", Value: values}}))
 		}},
 	} {
 		t.Run(makeCycle.name, func(t *testing.T) {
@@ -218,7 +213,7 @@ func (v failingJSONValue) MarshalJSON() ([]byte, error) { return nil, sentinelJS
 func TestNodeWriteJSONPreservesLeafErrors(t *testing.T) {
 	t.Parallel()
 	want := errors.New("leaf cause")
-	n := nodes.Ptr(nodes.Data{Kind: valueimpl.KindOf("R", ""), Fields: valueimpl.Fields{{Name: "bad", Value: failingJSONValue{want}}}})
+	n := nodes.Ptr(valueimpl.NewData(valueimpl.KindOf("R", ""), 0, 0, 0).WithFields(valueimpl.Fields{{Name: "bad", Value: failingJSONValue{want}}}))
 	for name, err := range map[string]error{
 		"WriteJSON":    sxirvalue.NodeOf(n).WriteJSON(io.Discard),
 		"MarshalJSON":  func() error { _, err := sxirvalue.NodeOf(n).MarshalJSON(); return err }(),
@@ -235,10 +230,10 @@ func TestNodeWriteJSONPreservesLeafErrors(t *testing.T) {
 func TestNodeWriteJSONDeepAndStandardLibraryLimit(t *testing.T) {
 	t.Parallel()
 	const depth = 12_000
-	root := nodes.Ptr(nodes.Data{Kind: valueimpl.SeqKind})
+	root := nodes.Ptr(valueimpl.NewData(valueimpl.SeqKind, 0, 0, 0))
 	current := root
 	for i := 1; i < depth; i++ {
-		child := nodes.Ptr(nodes.Data{Kind: valueimpl.SeqKind})
+		child := nodes.Ptr(valueimpl.NewData(valueimpl.SeqKind, 0, 0, 0))
 		nodes.D(current).SetElems([]*valueimpl.Node{child})
 		current = child
 	}
@@ -270,7 +265,7 @@ func TestNodeWriteJSONDeepSliceChain(t *testing.T) {
 	const depth = 12_000
 	n := nodes.Ptr(nodes.Data{})
 	for range depth {
-		n = nodes.Ptr(nodes.Data{Fields: valueimpl.Fields{{Name: "next", Value: []any{n}}}})
+		n = nodes.Ptr(valueimpl.NewData(nil, 0, 0, 0).WithFields(valueimpl.Fields{{Name: "next", Value: []any{n}}}))
 	}
 	var sink countingWriter
 	if err := sxirvalue.NodeOf(n).WriteJSON(&sink); err != nil {
@@ -287,7 +282,7 @@ func (w *countingWriter) Write(p []byte) (int, error) { w.n += len(p); return le
 
 func TestNodeWriteJSONShortWriter(t *testing.T) {
 	t.Parallel()
-	n := nodes.Ptr(nodes.Data{Kind: valueimpl.MatchKind, Text: "x"})
+	n := nodes.Ptr(valueimpl.NewString(valueimpl.MatchKind, 0, 0, "x", 0))
 	err := sxirvalue.NodeOf(n).WriteJSON(shortWriter{})
 	if !errors.Is(err, io.ErrShortWrite) {
 		t.Fatalf("WriteJSON short write error = %v, want io.ErrShortWrite", err)
@@ -305,7 +300,7 @@ func (shortWriter) Write(p []byte) (int, error) {
 
 func TestNodeWriteJSONLargeScalarAcrossBufferBoundary(t *testing.T) {
 	t.Parallel()
-	n := nodes.Ptr(nodes.Data{Kind: valueimpl.MatchKind, Text: strings.Repeat("x", 600)})
+	n := nodes.Ptr(valueimpl.NewString(valueimpl.MatchKind, 0, 0, strings.Repeat("x", 600), 0))
 	want, err := json.Marshal(referenceJSON(n))
 	if err != nil {
 		t.Fatal(err)
@@ -337,7 +332,7 @@ func (w *partialAfterFlushWriter) Write(p []byte) (int, error) {
 
 func TestNodeWriteJSONPartialWriteErrorAfterFlush(t *testing.T) {
 	t.Parallel()
-	n := nodes.Ptr(nodes.Data{Kind: valueimpl.MatchKind, Text: strings.Repeat("x", 600)})
+	n := nodes.Ptr(valueimpl.NewString(valueimpl.MatchKind, 0, 0, strings.Repeat("x", 600), 0))
 	wantErr := errors.New("writer failed")
 	w := &partialAfterFlushWriter{err: wantErr}
 	err := sxirvalue.NodeOf(n).WriteJSON(w)
@@ -347,7 +342,7 @@ func TestNodeWriteJSONPartialWriteErrorAfterFlush(t *testing.T) {
 	if w.calls != 2 {
 		t.Fatalf("writer calls = %d, want prefix flush and partial scalar write", w.calls)
 	}
-	encoded, err := json.Marshal(nodes.D(n).Text)
+	encoded, err := json.Marshal(nodes.D(n).Text())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -359,7 +354,7 @@ func TestNodeWriteJSONPartialWriteErrorAfterFlush(t *testing.T) {
 
 func TestNodeWriteJSONInvalidValueParity(t *testing.T) {
 	t.Parallel()
-	n := nodes.Ptr(nodes.Data{Kind: valueimpl.KindOf("R", ""), Fields: valueimpl.Fields{{Name: "bad", Value: math.NaN()}}})
+	n := nodes.Ptr(valueimpl.NewData(valueimpl.KindOf("R", ""), 0, 0, 0).WithFields(valueimpl.Fields{{Name: "bad", Value: math.NaN()}}))
 	_, gotErr := sxirvalue.NodeOf(n).MarshalJSON()
 	_, wantErr := json.Marshal(struct {
 		Type   string         `json:"type"`
@@ -376,7 +371,7 @@ func TestNodeWriteJSONInvalidValueParity(t *testing.T) {
 func TestNodeJSONSliceIdentityAllowsRepeatedAcyclicEdges(t *testing.T) {
 	t.Parallel()
 	shared := []any{"ok"}
-	n := nodes.Ptr(nodes.Data{Kind: valueimpl.KindOf("R", ""), Fields: valueimpl.Fields{{Name: "a", Value: shared}, {Name: "b", Value: shared}}})
+	n := nodes.Ptr(valueimpl.NewData(valueimpl.KindOf("R", ""), 0, 0, 0).WithFields(valueimpl.Fields{{Name: "a", Value: shared}, {Name: "b", Value: shared}}))
 	got, err := sxirvalue.NodeOf(n).MarshalJSON()
 	if err != nil {
 		t.Fatal(err)
@@ -390,7 +385,7 @@ func TestNodeWriteJSONSliceIdentityIgnoresCapacity(t *testing.T) {
 	t.Parallel()
 	x := make([]any, 1, 2)
 	x[0] = x[:1:1]
-	root := nodes.Ptr(nodes.Data{Fields: valueimpl.Fields{{Name: "x", Value: x}}})
+	root := nodes.Ptr(valueimpl.NewData(nil, 0, 0, 0).WithFields(valueimpl.Fields{{Name: "x", Value: x}}))
 	var prefix bytes.Buffer
 	err := sxirvalue.NodeOf(root).WriteJSON(&prefix)
 	var cycle *json.UnsupportedValueError

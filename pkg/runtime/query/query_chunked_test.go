@@ -19,15 +19,15 @@ func TestStructuralQueryChunkedLists(t *testing.T) {
 	tree := func(chunked bool) *valueimpl.Node {
 		elems := []*valueimpl.Node{nil}
 		for i := range 300 {
-			elems = append(elems, nodes.Ptr(nodes.Data{Kind: valueimpl.KindOf(valueimpl.TypeString, "identifier"), Terminal: true, Text: fmt.Sprint(i)}))
+			elems = append(elems, nodes.Ptr(valueimpl.NewString(valueimpl.KindOf(valueimpl.TypeString, "identifier"), 0, 0, fmt.Sprint(i), valueimpl.FlagTerminal)))
 		}
-		list := nodes.Ptr(nodes.Data{Kind: valueimpl.ListValueKind})
+		list := nodes.Ptr(valueimpl.NewData(valueimpl.ListValueKind, 0, 0, 0))
 		if chunked {
 			nodes.D(list).SetChunked(valueimpl.NewChunked(elems))
 		} else {
 			nodes.D(list).SetElems(elems)
 		}
-		return nodes.Ptr(nodes.Data{Kind: valueimpl.KindOf("File", ""), Fields: valueimpl.Fields{{Name: "items", Value: list}}})
+		return nodes.Ptr(valueimpl.NewData(valueimpl.KindOf("File", ""), 0, 0, 0).WithFields(valueimpl.Fields{{Name: "items", Value: list}}))
 	}
 	type found struct {
 		Text string

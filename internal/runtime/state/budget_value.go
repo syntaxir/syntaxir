@@ -1,6 +1,7 @@
 package state
 
 import (
+	"syntaxir.dev/sxir/internal/runtime/nodes"
 	"syntaxir.dev/sxir/internal/runtime/program"
 	"syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
@@ -55,9 +56,9 @@ func (p *Parser) ValueTextLen(s string) int {
 // ValueField returns the field name of fs (node.field). Reading a field counts nothing.
 func (p *Parser) ValueField(fs valueimpl.Fields, name string) (any, bool) { return fs.Get(name) }
 
-// SetValueField sets the field name of fs to v. Setting a field counts nothing.
-func (p *Parser) SetValueField(fs *valueimpl.Fields, name string, v any) {
-	valueimpl.SetField(fs, name, v)
+// SetValueField sets the field name of the struct node n to v. Setting a field counts nothing.
+func (p *Parser) SetValueField(n *valueimpl.Node, name string, v any) {
+	nodes.D(n).SetField(name, v)
 }
 
 // HasValueField reports whether the declared type t has the field name. It counts nothing.

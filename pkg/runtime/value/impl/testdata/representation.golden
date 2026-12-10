@@ -1,9 +1,12 @@
-protocol 53
+protocol 55
 const BaseError untyped int = 3
 const BaseList untyped int = 2
 const BaseMissing untyped int = 4
 const BaseString untyped int = 0
 const BaseTuple untyped int = 1
+const FlagFresh Flags = 1
+const FlagLabeled Flags = 4
+const FlagTerminal Flags = 2
 const ShapeBox Shape = 4
 const ShapeError Shape = 3
 const ShapeList Shape = 2
@@ -28,11 +31,14 @@ func CaptureLocations(d *Data[Node]) []CaptureLocation
 func CaptureLocationsOf(n *Node) []CaptureLocation
 func ElementPath(d *Data[Node], x *Node) ([]int, bool)
 func ElementPathOf(n *Node, x *Node) ([]int, bool)
+func FlagIf(cond bool, f Flags) Flags
 func Follow(x *Node, d int32) (*Node, int32)
 func Join[N any](a *Chunked[N], b *Chunked[N], shift Shifter[N]) *Chunked[N]
 func KindOf(typ string, rule string) *Kind
 func NewChunked[N any](elems []*N) *Chunked[N]
+func NewData(k *Kind, start int32, end int32, f Flags) Data[Node]
 func NewRuleKinds(rule string) RuleKinds
+func NewString(k *Kind, start int32, end int32, s string, f Flags) Data[Node]
 func NodeTypeKind(typ string, base int) *Kind
 func SetField(fs *Fields, name string, v any)
 func ShapeOfKind(k *Kind, terminal bool) Shape
@@ -71,19 +77,34 @@ method (*Data[N]) All() iter.Seq2[int, Ref[N]]
 method (*Data[N]) AppendElems(dst []*N, shift Shifter[N]) []*N
 method (*Data[N]) AppendElemsAt(dst []*N, dist int32, shift Shifter[N]) []*N
 method (*Data[N]) Backward() iter.Seq2[int, Ref[N]]
+method (*Data[N]) Box() any
 method (*Data[N]) Chunked() *Chunked[N]
 method (*Data[N]) Cursor() ElemCursor[N]
 method (*Data[N]) Elem(i int) (*N, int32)
+method (*Data[N]) Fields() Fields
 method (*Data[N]) Flat() ([]*N, bool)
+method (*Data[N]) Fresh() bool
 method (*Data[N]) InitElems(elems []*N)
 method (*Data[N]) InitElemsOf(src *Data[N], shift Shifter[N])
 method (*Data[N]) IsBox() bool
+method (*Data[N]) Kind() *Kind
+method (*Data[N]) Labeled() bool
 method (*Data[N]) Len() int
 method (*Data[N]) MaterializeElems(shift Shifter[N]) []*N
 method (*Data[N]) MaterializeElemsAt(dist int32, shift Shifter[N]) []*N
+method (*Data[N]) SetBox(v any)
 method (*Data[N]) SetChunked(c *Chunked[N])
 method (*Data[N]) SetElem(i int, x *N, shift Shifter[N])
 method (*Data[N]) SetElems(elems []*N)
+method (*Data[N]) SetField(name string, v any)
+method (*Data[N]) SetFields(fs Fields)
+method (*Data[N]) SetFresh(b bool)
+method (*Data[N]) SetKind(k *Kind)
+method (*Data[N]) SetLabeled(b bool)
+method (*Data[N]) SetTerminal(b bool)
+method (*Data[N]) SetText(s string)
+method (*Data[N]) Terminal() bool
+method (*Data[N]) Text() string
 method (*Data[N]) chunkedAll() iter.Seq2[int, Ref[N]]
 method (*Data[N]) chunkedAppend(dst []*N, shift Shifter[N]) []*N
 method (*Data[N]) chunkedBackward() iter.Seq2[int, Ref[N]]
@@ -121,16 +142,20 @@ method (*chunkNode[N]) kidDist(j int) int32
 method (*chunkNode[N]) with(i int, x *N, d int32, shift Shifter[N]) *chunkNode[N]
 method (*fieldShifter) keep(key sliceKey, out any)
 method (*fieldShifter) value(v any) any
+method (Data[N]) WithBox(v any) Data[N]
 method (Data[N]) WithElems(elems []*N) Data[N]
+method (Data[N]) WithFields(fs Fields) Data[N]
+method (Data[N]) WithText(s string) Data[N]
 method (Fields) Get(name string) (any, bool)
 method (Fields) Sorted() Fields
 type CaptureLocation struct{Name string; Path []int; Side bool; Value any}
 type Chunked[N any] struct{root *chunkNode[N]; height int; dist int32}
 type Copies struct{copies map[Ref[Node]]*Node}
 type CopyHost struct{Node func(Data[Node]) *Node; Slots func(n int) []*Node; Fields func(n int) Fields; Step func()}
-type Data[N any] struct{Kind *Kind; Start int32; End int32; Text string; children []*N; Fields Fields; Fresh bool; Terminal bool; Labeled bool; chunked bool; Box any}
+type Data[N any] struct{kind *Kind; Start int32; End int32; text string; children []*N; fields Fields; flags Flags; chunked bool; box any}
 type ElemCursor[N any] struct{leaf []*N; pos int; dist int32; path []cursorStep[N]}
 type Fields []NodeField
+type Flags uint8
 type JSONOutput struct{W io.Writer; Buf []byte}
 type Kind struct{Type string; Rule string; Reserved int; Base int}
 type Node struct{d Data[Node]}

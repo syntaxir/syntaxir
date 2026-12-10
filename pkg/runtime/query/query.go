@@ -354,12 +354,12 @@ func (q *Query) match(v graphVisit, b *budget) ([]Capture, bool, error) {
 				return nil, false, nil
 			}
 			stored, dist := value.StoredOf(n)
-			if err := b.charge(uint64(len(p.Fields) + len(stored.D().Fields))); err != nil {
+			if err := b.charge(uint64(len(p.Fields) + len(stored.D().Fields()))); err != nil {
 				return nil, false, err
 			}
 			for i := len(p.Fields) - 1; i >= 0; i-- {
 				f := &p.Fields[i]
-				field, ok := stored.D().Fields.Get(f.Name)
+				field, ok := stored.D().Fields().Get(f.Name)
 				if !ok {
 					return nil, false, nil
 				}
@@ -431,7 +431,7 @@ func nodeValue(n value.Node) any {
 		return n.Text()
 	}
 	// The value shares the stored elements, which it reaches at the node's distance.
-	d := nodes.Data{Kind: kind, Start: stored.D().Start, End: stored.D().End}
+	d := valueimpl.NewData(kind, stored.D().Start, stored.D().End, 0)
 	d.InitElemsOf(stored.D(), valueimpl.ShiftHeap)
 	return value.NodeAt(nodes.Ptr(d), dist)
 }

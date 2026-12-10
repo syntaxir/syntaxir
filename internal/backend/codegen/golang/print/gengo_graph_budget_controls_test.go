@@ -99,7 +99,7 @@ func requireNoUnits(t *testing.T,p *sxirrt.Parser,what string,f func()){
 func dataNode(d sxirrt.Data)*sxirrt.StoredNode{n:=new(sxirrt.StoredNode);*sxirrt.D(n)=d;return n}
 func graphKids()([]*sxirrt.StoredNode,[]any){
  nodes:=make([]*sxirrt.StoredNode,300);values:=make([]any,300);cells:=&sxirrt.TParser{}
- for i:=range nodes{nodes[i]=dataNode(sxirrt.Data{Start:int32(i+3),End:int32(i+4),Text:"a"});values[i]=cells.X_newMatchAt(i+3,i+4,"a",false)}
+ for i:=range nodes{nodes[i]=dataNode(sxirrt.Data{Start:int32(i+3),End:int32(i+4)}.WithText("a"));values[i]=cells.X_newMatchAt(i+3,i+4,"a",false)}
  return nodes,values
 }
 func TestGraphFields(t *testing.T){
@@ -108,11 +108,11 @@ func TestGraphFields(t *testing.T){
  nodes,_:=graphKids();fs:=make(valueimpl.Fields,300);tn:=&sxirrt.TSeq{Typ:"tuple",X_fields:make([]sxirrt.X_tfield,300)}
  for i:=range fs{name:=fmt.Sprintf("field%d",i);fs[i]=valueimpl.NodeField{Name:name,Value:i};tn.X_fields[i]=sxirrt.X_tfield{name,i}}
  for _,typed:=range []bool{false,true}{
-  p:=graphParser(1);tp:=&sxirrt.TParser{Parser:p};node:=dataNode(sxirrt.Data{Fields:fs})
+  p:=graphParser(1);tp:=&sxirrt.TParser{Parser:p};node:=dataNode(sxirrt.Data{}.WithFields(fs))
   var got any
   requireNoUnits(t,p,"field read",func(){if typed{got=typedMember(tp,tn,"field299")}else{got=nodeMember(p,node,"field299")}})
   if got!=299{t.Fatal("field read changed",got)}
-  requireNoUnits(t,p,"field setter",func(){if typed{tp.X_setValueField(tn,"field299",nodes[0])}else{p.X_setValueField(&fs,"field299",nodes[0])}})
+  requireNoUnits(t,p,"field setter",func(){if typed{tp.X_setValueField(tn,"field299",nodes[0])}else{p.X_setValueField(node,"field299",nodes[0])}})
   if typed{if len(tn.X_fields)!=300 || tn.X_fields[299].X_val!=nodes[0]{t.Fatal("typed replacement")};tn.X_fields[299].X_val=299}else{if len(fs)!=300 || fs[299].Value!=nodes[0]{t.Fatal("Node replacement")};fs[299].Value=299}
  }
 }
@@ -145,7 +145,7 @@ func TestGraphListsAndOwnership(t *testing.T){
 func TestGraphCaptureUndoAndCleanup(t *testing.T){
  for _,typed:=range []bool{false,true}{
   p:=graphParser(1);tp:=&sxirrt.TParser{Parser:p}
-  n:=dataNode(sxirrt.Data{Text:"old"});changed:=dataNode(sxirrt.Data{Text:"new"});f:=&sxirrt.CaptureFrame{Vals:make([]*sxirrt.StoredNode,300)};tf:=&sxirrt.TCaptureFrame{Vals:make([]any,300)}
+  n:=dataNode(sxirrt.Data{}.WithText("old"));changed:=dataNode(sxirrt.Data{}.WithText("new"));f:=&sxirrt.CaptureFrame{Vals:make([]*sxirrt.StoredNode,300)};tf:=&sxirrt.TCaptureFrame{Vals:make([]any,300)}
   for i:=0;i<300;i++{f.Vals[i]=changed;tf.Vals[i]=changed;p.Trail=append(p.Trail,sxirrt.X_undo{X_f:f,X_slot:i,X_old:n});tp.Trail=append(tp.Trail,sxirrt.X_tundo{X_f:tf,X_slot:i,X_old:n})}
   // Undoing the capture writes and releasing the storage count nothing (captures and the storage of
   // a parse are no event), so a reset undoes all 300 under a limit of one unit.
@@ -176,10 +176,10 @@ func TestGraphFoldOrderAndBudget(t *testing.T){
  for _,typed:=range []bool{false,true}{for _,right:=range []bool{false,true}{
   p:=graphParser(299);tp:=&sxirrt.TParser{Parser:p};visits:=0
   f:=func(acc,item any)any{visits++;return item}
-  requireGraphLimit(t,p,func(){if typed{typedFold(tp,"foldl",right,nil,&sxirrt.TSeq{Typ:"list",Kids:values},f)}else{nodeFold(p,"foldl",right,nil,dataNode(sxirrt.Data{Kind:sxirrt.ListKind}.WithElems(nodes)),f)}})
+  requireGraphLimit(t,p,func(){if typed{typedFold(tp,"foldl",right,nil,&sxirrt.TSeq{Typ:"list",Kids:values},f)}else{nodeFold(p,"foldl",right,nil,dataNode(valueimpl.NewData(sxirrt.ListKind,0,0,0).WithElems(nodes)),f)}})
   if visits!=0{t.Fatal("fold visited past the limit",visits)}
   p=graphParser(300);tp=&sxirrt.TParser{Parser:p}
-  var got any;if typed{got=typedFold(tp,"foldl",right,nil,&sxirrt.TSeq{Typ:"list",Kids:values},f)}else{got=nodeFold(p,"foldl",right,nil,dataNode(sxirrt.Data{Kind:sxirrt.ListKind}.WithElems(nodes)),f)}
+  var got any;if typed{got=typedFold(tp,"foldl",right,nil,&sxirrt.TSeq{Typ:"list",Kids:values},f)}else{got=nodeFold(p,"foldl",right,nil,dataNode(valueimpl.NewData(sxirrt.ListKind,0,0,0).WithElems(nodes)),f)}
   index:=299;if right{index=0};want:=any(nodes[index]);if typed{want=values[index]};if visits!=300 || got!=want || p.Units!=300{t.Fatal("fold order or units changed",visits,p.Units)}
  }}
 }
@@ -209,7 +209,7 @@ func TestGraphCaptureAttachment(t *testing.T){
   // Attaching captures counts nothing (values the parse builds rather than an action), so it runs to
   // the end under a limit of one unit.
   p:=graphParser(1);tp:=&sxirrt.TParser{Parser:p}
-  if typed{n:=tp.AttachCaptures(nil,names,values,3,303).(*sxirrt.TSeq);if len(n.X_fields)!=299 || n.X_fields[0].X_val!=values[299] || n.X_fields[1].X_name!=names[1]{t.Fatal("typed capture order/replacement")}}else{n:=p.AttachCaptures(nil,names,&sxirrt.CaptureFrame{Vals:nodes},3,303);if len(sxirrt.D(n).Fields)!=299 || sxirrt.D(n).Fields[0].Value!=nodes[299] || sxirrt.D(n).Fields[1].Name!=names[1]{t.Fatal("Node capture order/replacement")}}
+  if typed{n:=tp.AttachCaptures(nil,names,values,3,303).(*sxirrt.TSeq);if len(n.X_fields)!=299 || n.X_fields[0].X_val!=values[299] || n.X_fields[1].X_name!=names[1]{t.Fatal("typed capture order/replacement")}}else{n:=p.AttachCaptures(nil,names,&sxirrt.CaptureFrame{Vals:nodes},3,303);if len(sxirrt.D(n).Fields())!=299 || sxirrt.D(n).Fields()[0].Value!=nodes[299] || sxirrt.D(n).Fields()[1].Name!=names[1]{t.Fatal("Node capture order/replacement")}}
   if p.Units!=0{t.Fatal("attaching captures counted",p.Units)}
  }
 }
