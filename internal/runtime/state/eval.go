@@ -69,12 +69,12 @@ func (p *Parser) ActionValue(v any, start, end int) *valueimpl.Node {
 	n, ok := v.(*valueimpl.Node)
 	if !ok {
 		// A value other than a node travels boxed, with the range of the action's input.
-		return p.NewNode(nodes.Data{Kind: valueimpl.BoxKind, Box: v, Start: int32(start), End: int32(end)})
+		return p.NewNode(valueimpl.NewData(valueimpl.BoxKind, int32(start), int32(end), 0).WithBox(v))
 	}
 	if n != nil {
 		// The value of an action is final: a node it returns from the rule body (=> $1) is not
 		// labeled by the rules that receive it, which might share it through the memo.
-		nodes.D(n).Fresh = false
+		nodes.D(n).SetFresh(false)
 	}
 	return n
 }
@@ -109,10 +109,10 @@ func TypeName(v any) string {
 			return "nil"
 		}
 		v = valueimpl.Target(v)
-		if nodes.D(v).Kind == valueimpl.BoxKind {
-			return TypeName(nodes.D(v).Box)
+		if nodes.D(v).Kind() == valueimpl.BoxKind {
+			return TypeName(nodes.D(v).Box())
 		}
-		if nodes.D(v).Kind.IsNodeType() {
+		if nodes.D(v).Kind().IsNodeType() {
 			return v.Type()
 		}
 		return nodes.ValueTypeName(nodes.ShapeOf(v), v.Type(), nodes.D(v).Len())
@@ -200,11 +200,11 @@ func (c *EvalCtx) zeroFrom(d string) (any, string, error) {
 // NewStruct creates a struct node. Its range covers the ranges of the fields whose values are
 // nodes, or is the rule's range if there are none.
 func (c *EvalCtx) NewStruct(typ string, names []string, vals []any) (*valueimpl.Node, error) {
-	n := c.P.NewNode(nodes.Data{Kind: c.P.Prog.TypeKind(typ), Fields: c.P.fields(len(names))})
+	n := c.P.NewNode(valueimpl.NewData(c.P.Prog.TypeKind(typ), 0, 0, 0).WithFields(c.P.fields(len(names))))
 	first := true
 	for i, name := range names {
 		v := vals[i]
-		c.P.SetValueField(&nodes.D(n).Fields, name, v)
+		c.P.SetValueField(n, name, v)
 		first = c.P.actionCover(n, v, first)
 	}
 	c.P.actionMade(c, n, first)

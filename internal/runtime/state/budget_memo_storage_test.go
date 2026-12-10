@@ -10,6 +10,7 @@ import (
 
 	"syntaxir.dev/sxir/internal/runtime/nodes"
 	"syntaxir.dev/sxir/pkg/runtime"
+	"syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 func memoStorageParser(t *MemoTable, limits runtime.Limits) *Parser {
@@ -46,7 +47,7 @@ func TestBudgetMemoPutSlotGrowthChargesNothing(t *testing.T) {
 	store := p.Control.Used
 	oldPointers[100] = table.Slots[100]
 
-	newEntry := &MemoEntry{Node: nodes.Ptr(nodes.Data{Text: "stored"})}
+	newEntry := &MemoEntry{Node: nodes.Ptr(valueimpl.NewString(nil, 0, 0, "stored", 0))}
 	// A store charges nothing (memo.store), so the limit is the smallest one, which admits no unit.
 	limit := max(store, 1)
 	p.Control = NewBudgetControl(nil, runtime.Limits{Compute: limit})

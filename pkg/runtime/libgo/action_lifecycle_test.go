@@ -10,8 +10,8 @@ func TestActionTrackingReleasesReferences(t *testing.T) {
 	// A value other than a node is boxed. An action fails by returning its failure ("failure").
 	for _, name := range []string{"nil", "node", "value", "failure"} {
 		t.Run(name, func(t *testing.T) {
-			prefix := nodeOfData(&Data{Text: "keep"})
-			made := nodeOfData(&Data{Fresh: true})
+			prefix := nodeOfData(new(valueimpl.NewString(nil, 0, 0, "keep", 0)))
+			made := nodeOfData(new(valueimpl.NewData(nil, 0, 0, valueimpl.FlagFresh)))
 			p := &Parser{created: []*valueimpl.Node{prefix}}
 			c := &ActCtx{P: p, cbase: 1, start: 3, end: 4}
 			var got *valueimpl.Node
@@ -40,7 +40,7 @@ func TestActionTrackingReleasesReferences(t *testing.T) {
 			if len(p.created) != 1 || p.created[0] != prefix || p.created[:cap(p.created)][1] != nil {
 				t.Fatal("tracking retains a discarded reference or changed its prefix")
 			}
-			if name == "node" && (got != made || D(got).Start != 3 || D(got).End != 4 || D(got).Fresh) {
+			if name == "node" && (got != made || D(got).Start != 3 || D(got).End != 4 || D(got).Fresh()) {
 				t.Fatal("returned node changed identity or has wrong span/freshness")
 			}
 		})

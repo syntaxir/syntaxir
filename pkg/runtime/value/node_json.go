@@ -163,10 +163,10 @@ func writeJSONValue(w io.Writer, root Node) error {
 				case valueimpl.ShapeBox:
 					// The box stands for its value.
 					delete(activeNodes, value)
-					stack[len(stack)-1] = nodeJSONFrame{v: d.Box}
+					stack[len(stack)-1] = nodeJSONFrame{v: d.Box()}
 				case valueimpl.ShapeString, valueimpl.ShapeTuple, valueimpl.ShapeList:
 					prefix := `{"start":`
-					if d.Kind.IsNodeType() {
+					if d.Kind().IsNodeType() {
 						// A node of a named node type names its type.
 						if err = out.Raw(`{"type":`); err == nil {
 							err = out.Encoded(value.Type())
@@ -183,7 +183,7 @@ func writeJSONValue(w io.Writer, root Node) error {
 						break
 					}
 					if shape == valueimpl.ShapeString {
-						err = out.Encoded(d.Text)
+						err = out.Encoded(d.Text())
 						frame.phase = nodeJSONFieldsStart
 						break
 					}
@@ -194,11 +194,11 @@ func writeJSONValue(w io.Writer, root Node) error {
 					if err = writeJSONRange(&out, value, `{"start":`); err != nil {
 						break
 					}
-					msg, _ := d.Fields.Get("message")
+					msg, _ := d.Fields().Get("message")
 					if err = out.Raw(`,"error":`); err == nil {
 						err = out.Encoded(msg)
 					}
-					if expected, ok := d.Fields.Get("expected"); ok && err == nil {
+					if expected, ok := d.Fields().Get("expected"); ok && err == nil {
 						if err = out.Raw(`,"expected":`); err == nil {
 							err = out.Encoded(expected)
 						}
@@ -218,7 +218,7 @@ func writeJSONValue(w io.Writer, root Node) error {
 					if err == nil {
 						err = out.Raw(`,"fields":{`)
 					}
-					frame.fields = d.Fields.Sorted()
+					frame.fields = d.Fields().Sorted()
 					frame.index = 0
 					frame.phase = nodeJSONFields
 				}
@@ -254,7 +254,7 @@ func writeJSONValue(w io.Writer, root Node) error {
 					}
 				}
 				frame.phase = nodeJSONExit
-				if !d.Labeled || len(d.Fields) == 0 {
+				if !d.Labeled() || len(d.Fields()) == 0 {
 					break
 				}
 				frame.caps = captureLocations(value)

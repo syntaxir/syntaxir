@@ -32,9 +32,9 @@ func engineMemberCanon(x any) string {
 		for _, k := range valuetest.Elems(nodes.D(x)) {
 			elems = append(elems, engineMemberCanon(nodes.UnboxNode(k)))
 		}
-		switch nodes.D(x).Kind {
+		switch nodes.D(x).Kind() {
 		case valueimpl.BoxKind:
-			return "box " + engineMemberCanon(nodes.D(x).Box)
+			return "box " + engineMemberCanon(nodes.D(x).Box())
 		case valueimpl.ListValueKind:
 			return conform.MemberCanon("list", nil, elems)
 		case valueimpl.TupleValueKind:
@@ -68,8 +68,8 @@ func engineMemberFixture(t *testing.T, controlled bool) (*EvalCtx, map[string]an
 		p.Control = NewBudgetControl(nil, runtime.Limits{Compute: 1 << 62})
 	}
 	c := &EvalCtx{P: p}
-	node := p.NewNode(nodes.Data{Kind: valueimpl.SeqKind, Start: 2, End: 5})
-	valueimpl.SetField(&nodes.D(node).Fields, "y", p.NewNode(nodes.Data{Kind: valueimpl.BoxKind, Box: 7}))
+	node := p.NewNode(valueimpl.NewData(valueimpl.SeqKind, 2, 5, 0))
+	nodes.D(node).SetField("y", p.NewNode(valueimpl.NewData(valueimpl.BoxKind, 0, 0, 0).WithBox(7)))
 	empty, err := c.NewStruct("S", nil, nil)
 	if err != nil {
 		t.Fatal(err)

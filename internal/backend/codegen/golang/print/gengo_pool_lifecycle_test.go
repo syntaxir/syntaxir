@@ -134,8 +134,8 @@ func TestUntypedPoolRetention(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if n.Type() != "A" || sxirrt.D(n).Text != "b" || sxirrt.D(n).Start != tc.start || sxirrt.D(n).End != tc.start+1 {
-				t.Fatalf("large result: type=%s span=[%d,%d) text=%q", n.Type(), sxirrt.D(n).Start, sxirrt.D(n).End, sxirrt.D(n).Text)
+			if n.Type() != "A" || sxirrt.D(n).Text() != "b" || sxirrt.D(n).Start != tc.start || sxirrt.D(n).End != tc.start+1 {
+				t.Fatalf("large result: type=%s span=[%d,%d) text=%q", n.Type(), sxirrt.D(n).Start, sxirrt.D(n).End, sxirrt.D(n).Text())
 			}
 
 			p.X_release()

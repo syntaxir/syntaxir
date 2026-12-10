@@ -9,16 +9,16 @@ import (
 // and that only a list or a list value is read as chunked.
 func TestDataElems(t *testing.T) {
 	want := elems(0, 100)
-	flat := Data[elem]{Kind: ListKind}.WithElems(slices.Clone(want))
+	flat := Data[elem]{kind: ListKind}.WithElems(slices.Clone(want))
 	var chunked Data[elem]
-	chunked.Kind = ListValueKind
+	chunked.kind = ListValueKind
 	chunked.SetChunked(NewChunked(want))
 	if flat.Chunked() != nil || chunked.Chunked() == nil {
 		t.Fatal("Chunked does not tell the two forms apart")
 	}
 	for _, d := range []*Data[elem]{&flat, &chunked} {
 		if d.Len() != len(want) || !slices.Equal(d.MaterializeElems(shiftElem), want) || !slices.Equal(d.AppendElems(nil, shiftElem), want) {
-			t.Fatalf("the elements of %v differ", d.Kind.Type)
+			t.Fatalf("the elements of %v differ", d.kind.Type)
 		}
 		for i, r := range d.All() {
 			if e, dist := d.Elem(i); e != r.Node || dist != r.Dist || e != want[i] || dist != 0 {
@@ -51,7 +51,7 @@ func TestDataElems(t *testing.T) {
 		t.Fatal("Flat does not return the flat elements")
 	}
 	// A shared tree stays as it was when one holder replaces an element.
-	other := Data[elem]{Kind: ListKind}
+	other := Data[elem]{kind: ListKind}
 	other.InitElemsOf(&chunked, shiftElem)
 	other.SetElem(5, nil, shiftElem)
 	if e, _ := chunked.Elem(5); e != want[5] {
@@ -61,7 +61,7 @@ func TestDataElems(t *testing.T) {
 		t.Fatal("SetElem on a chunked list changes the shared tree")
 	}
 	// A tuple that takes the elements of a chunked list holds them flat.
-	tuple := Data[elem]{Kind: TupleValueKind}
+	tuple := Data[elem]{kind: TupleValueKind}
 	tuple.InitElemsOf(&chunked, shiftElem)
 	if tuple.Chunked() != nil || !slices.Equal(tuple.MaterializeElems(shiftElem), want) {
 		t.Fatal("a tuple holds a chunked list")
@@ -69,14 +69,14 @@ func TestDataElems(t *testing.T) {
 	// The elements of a list under a distance are read at it, and a flat copy of them holds
 	// shifts of them.
 	var shifted Data[elem]
-	shifted.Kind = ListValueKind
+	shifted.kind = ListValueKind
 	shifted.SetChunked(NewChunked(want).Shifted(3))
 	for i, r := range shifted.All() {
 		if e, dist := shifted.Elem(i); e != want[i] || dist != 3 || r.Node != e || r.Dist != 3 {
 			t.Fatalf("element %d of a shifted list is %v at %d", i, e, dist)
 		}
 	}
-	flatShifted := Data[elem]{Kind: TupleValueKind}
+	flatShifted := Data[elem]{kind: TupleValueKind}
 	flatShifted.InitElemsOf(&shifted, shiftElem)
 	for i, x := range flatShifted.MaterializeElems(shiftElem) {
 		if resolved(x, 0) != (eref{want[i], 3}) {
@@ -84,16 +84,16 @@ func TestDataElems(t *testing.T) {
 		}
 	}
 	// A box holds its value in Box, which is never read as a chunked list.
-	box := Data[elem]{Kind: BoxKind, Box: NewChunked(want)}
+	box := Data[elem]{kind: BoxKind, box: NewChunked(want)}
 	if box.Chunked() != nil || box.Len() != 0 {
 		t.Fatal("a box is read as a chunked list")
 	}
 	chunked.SetElems(want[:3])
-	if chunked.Chunked() != nil || chunked.Box != nil || chunked.Len() != 3 {
+	if chunked.Chunked() != nil || chunked.box != nil || chunked.Len() != 3 {
 		t.Fatal("SetElems leaves the tree")
 	}
 	chunked.SetChunked(nil)
-	if chunked.Len() != 0 || chunked.Box != nil {
+	if chunked.Len() != 0 || chunked.box != nil {
 		t.Fatal("an empty tree is not an empty flat list")
 	}
 	defer func() {
@@ -109,9 +109,9 @@ func TestDataElems(t *testing.T) {
 // distance 0 they are the elements as MaterializeElems and AppendElems give them.
 func TestDataElemsAt(t *testing.T) {
 	want := elems(0, 100)
-	flat := Data[elem]{Kind: ListKind}.WithElems(slices.Clone(want))
+	flat := Data[elem]{kind: ListKind}.WithElems(slices.Clone(want))
 	var chunked Data[elem]
-	chunked.Kind = ListValueKind
+	chunked.kind = ListValueKind
 	chunked.SetChunked(NewChunked(want).Shifted(3))
 	for _, c := range []struct {
 		d    *Data[elem]

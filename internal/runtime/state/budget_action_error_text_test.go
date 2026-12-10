@@ -102,14 +102,14 @@ func TestBudgetActionErrorProducersAreEager(t *testing.T) {
 	t.Parallel()
 	long := strings.Repeat("T", 1024)
 	prog := enginetest.MustCompile(t, "type A = {\n    N int\n}\n\nrule main = \"a\"\n")
-	node := nodes.Ptr(nodes.Data{Kind: &valueimpl.Kind{Type: long}})
+	node := nodes.Ptr(valueimpl.NewData(&valueimpl.Kind{Type: long}, 0, 0, 0))
 	producers := []struct {
 		name string
 		make func(*state.Parser) error
 	}{
 		{"invalid member", func(p *state.Parser) error { _, err := (&state.EvalCtx{P: p}).Member(1, long); return err }},
 		{"missing field", func(p *state.Parser) error {
-			_, err := (&state.EvalCtx{P: p}).Member(nodes.Ptr(nodes.Data{Kind: prog.TypeKind("A")}), long)
+			_, err := (&state.EvalCtx{P: p}).Member(nodes.Ptr(valueimpl.NewData(prog.TypeKind("A"), 0, 0, 0)), long)
 			return err
 		}},
 		{"unary type", func(p *state.Parser) error { _, err := p.ValueUnary("-", node); return err }},

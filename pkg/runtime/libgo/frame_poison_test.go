@@ -5,6 +5,8 @@ package libgo
 import (
 	"strings"
 	"testing"
+
+	"syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // TestFramePoisonCatchesUseAfterRewind holds the poisoning build to what it is for: every use of a
@@ -29,7 +31,7 @@ func TestFramePoisonCatchesUseAfterRewind(t *testing.T) {
 		p.Frame = p.NewFrame(1)
 		m := p.FrameTop()
 		f := p.NewFrame(2)
-		f.Vals[0] = nodeOfData(&Data{Text: "dead"})
+		f.Vals[0] = nodeOfData(new(valueimpl.NewString(nil, 0, 0, "dead", 0)))
 		p.RewindFrames(m)
 		return p, f
 	}
@@ -75,8 +77,8 @@ func TestFramePoisonCatchesUseAfterRewind(t *testing.T) {
 		if p.Frame.Vals[0] != nil {
 			t.Fatal("a rewind poisoned a frame taken before the mark")
 		}
-		p.SetCapture(0, nodeOfData(&Data{Text: "live"}))
-		if D(p.Frame.Vals[0]).Text != "live" {
+		p.SetCapture(0, nodeOfData(new(valueimpl.NewString(nil, 0, 0, "live", 0))))
+		if D(p.Frame.Vals[0]).Text() != "live" {
 			t.Fatal("a live frame lost its capture")
 		}
 	})

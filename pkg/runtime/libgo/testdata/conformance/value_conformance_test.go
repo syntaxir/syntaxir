@@ -49,10 +49,10 @@ func (g goValues) Datum(v ref.V) any {
 	kids := make([]*valueimpl.Node, len(v.Items))
 	for i, x := range v.Items {
 		if x.Kind != ref.KNil {
-			kids[i] = nodeOfData(&Data{Kind: valueimpl.BoxKind, Box: scalar(x)})
+			kids[i] = nodeOfData(new(valueimpl.NewData(valueimpl.BoxKind, 0, 0, 0).WithBox(scalar(x))))
 		}
 	}
-	return nodeOfData(dataValue(Data{Kind: valueimpl.ListValueKind}.WithElems(kids)))
+	return nodeOfData(dataValue(valueimpl.NewData(valueimpl.ListValueKind, 0, 0, 0).WithElems(kids)))
 }
 
 func (goValues) Canon(x any) ref.V {
@@ -199,7 +199,9 @@ func TestValueConformanceDetectsBrokenLib(t *testing.T) {
 // TestValueBoxedOperands holds == of the node library to the rule that a box counts as the value it
 // holds, which the pool of the conformance cannot show: it has no box.
 func TestValueBoxedOperands(t *testing.T) {
-	box := func(v any) *valueimpl.Node { return nodeOfData(&Data{Kind: valueimpl.BoxKind, Box: v}) }
+	box := func(v any) *valueimpl.Node {
+		return nodeOfData(new(valueimpl.NewData(valueimpl.BoxKind, 0, 0, 0).WithBox(v)))
+	}
 	p := &Parser{}
 	for _, c := range []struct {
 		op   int
@@ -228,7 +230,9 @@ func TestValueBoxedOperands(t *testing.T) {
 // side or both: the same answer and, under a budget control, the same units. The box only changes how
 // the operand is carried, so it must neither skip the charge of the comparison nor add one.
 func TestValueBoxedStringCharges(t *testing.T) {
-	box := func(v any) *valueimpl.Node { return nodeOfData(&Data{Kind: valueimpl.BoxKind, Box: v}) }
+	box := func(v any) *valueimpl.Node {
+		return nodeOfData(new(valueimpl.NewData(valueimpl.BoxKind, 0, 0, 0).WithBox(v)))
+	}
 	var strs []string
 	for _, v := range conform.ValuePool() {
 		if v.Kind == ref.KStr {

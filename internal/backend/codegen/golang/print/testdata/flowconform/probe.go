@@ -326,7 +326,7 @@ func confFresh(x any) string {
 	switch v := x.(type) {
 	case *valueimpl.Node:
 		if v != nil {
-			return fmt.Sprint(D(v).Fresh)
+			return fmt.Sprint(D(v).Fresh())
 		}
 	case interface{ TFresh() bool }:
 		if r := reflect.ValueOf(x); r.Kind() != reflect.Pointer || !r.IsNil() {

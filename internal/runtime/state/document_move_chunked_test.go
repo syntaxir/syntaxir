@@ -28,17 +28,17 @@ func newMovedList(n int, chunked, emptyRoot bool) *movedList {
 		pos := int32(1 + i)
 		switch i % 3 {
 		case 0:
-			m.elems = append(m.elems, nodes.Ptr(nodes.Data{Kind: valueimpl.MatchKind, Start: pos, End: pos + 1, Terminal: true}))
+			m.elems = append(m.elems, nodes.Ptr(valueimpl.NewData(valueimpl.MatchKind, pos, pos+1, valueimpl.FlagTerminal)))
 		case 1:
-			f := nodes.Ptr(nodes.Data{Kind: valueimpl.MatchKind, Start: pos, End: pos + 1, Terminal: true})
+			f := nodes.Ptr(valueimpl.NewData(valueimpl.MatchKind, pos, pos+1, valueimpl.FlagTerminal))
 			m.fieldNodes[i] = f
-			m.elems = append(m.elems, nodes.Ptr(nodes.Data{Kind: valueimpl.SeqKind, Start: pos, End: pos + 1, Fields: valueimpl.Fields{{Name: "f", Value: f}}}))
+			m.elems = append(m.elems, nodes.Ptr(valueimpl.NewData(valueimpl.SeqKind, pos, pos+1, 0).WithFields(valueimpl.Fields{{Name: "f", Value: f}})))
 		default:
-			m.elems = append(m.elems, nodes.Ptr(nodes.Data{Kind: valueimpl.MatchKind, Start: pos, End: pos}))
+			m.elems = append(m.elems, nodes.Ptr(valueimpl.NewData(valueimpl.MatchKind, pos, pos, 0)))
 		}
 	}
 	list := func() *valueimpl.Node {
-		d := nodes.Data{Kind: valueimpl.ListKind, Start: 1, End: int32(n + 1)}
+		d := valueimpl.NewData(valueimpl.ListKind, 1, int32(n+1), 0)
 		if emptyRoot {
 			d.End = 1
 		}
@@ -130,7 +130,7 @@ func TestDocMoveChunkedList(t *testing.T) {
 func TestDocMoveLeafWithFields(t *testing.T) {
 	t.Parallel()
 	f := nodes.Ptr(nodes.Data{Start: 1, End: 2})
-	g := nodes.Ptr(nodes.Data{Start: 1, End: 2, Fields: valueimpl.Fields{{Name: "f", Value: f}}})
+	g := nodes.Ptr(valueimpl.NewData(nil, 1, 2, 0).WithFields(valueimpl.Fields{{Name: "f", Value: f}}))
 	root := nodes.Ptr(nodes.Data{Start: 1, End: 2}.WithElems([]*valueimpl.Node{g}))
 	p := docParser()
 	p.Edits = append(p.Edits, DocEdit{Delta: 1})
@@ -153,8 +153,8 @@ func TestDocMoveNodeWithElements(t *testing.T) {
 	}
 	t.Parallel()
 	leaf := nodes.Ptr(nodes.Data{Start: 1, End: 2})
-	g := nodes.Ptr(nodes.Data{Kind: valueimpl.ListKind, Start: 1, End: 2}.WithElems([]*valueimpl.Node{leaf}))
-	root := nodes.Ptr(nodes.Data{Kind: valueimpl.ListKind, Start: 1, End: 2}.WithElems([]*valueimpl.Node{g}))
+	g := nodes.Ptr(valueimpl.NewData(valueimpl.ListKind, 1, 2, 0).WithElems([]*valueimpl.Node{leaf}))
+	root := nodes.Ptr(valueimpl.NewData(valueimpl.ListKind, 1, 2, 0).WithElems([]*valueimpl.Node{g}))
 	p := docParser()
 	p.Edits = append(p.Edits, DocEdit{Delta: 1})
 	p.Gen = 1

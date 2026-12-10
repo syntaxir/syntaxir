@@ -25,17 +25,17 @@ func newMovedList(n int, chunked, emptyRoot bool) *movedList {
 		pos := int32(1 + i)
 		switch i % 3 {
 		case 0:
-			m.elems = append(m.elems, nodeOfData(&Data{Kind: valueimpl.MatchKind, Start: pos, End: pos + 1, Terminal: true}))
+			m.elems = append(m.elems, nodeOfData(new(valueimpl.NewData(valueimpl.MatchKind, pos, pos+1, valueimpl.FlagTerminal))))
 		case 1:
-			f := nodeOfData(&Data{Kind: valueimpl.MatchKind, Start: pos, End: pos + 1, Terminal: true})
+			f := nodeOfData(new(valueimpl.NewData(valueimpl.MatchKind, pos, pos+1, valueimpl.FlagTerminal)))
 			m.fieldNodes[i] = f
-			m.elems = append(m.elems, nodeOfData(&Data{Kind: valueimpl.SeqKind, Start: pos, End: pos + 1, Fields: valueimpl.Fields{{Name: "f", Value: f}}}))
+			m.elems = append(m.elems, nodeOfData(new(valueimpl.NewData(valueimpl.SeqKind, pos, pos+1, 0).WithFields(valueimpl.Fields{{Name: "f", Value: f}}))))
 		default:
-			m.elems = append(m.elems, nodeOfData(&Data{Kind: valueimpl.MatchKind, Start: pos, End: pos}))
+			m.elems = append(m.elems, nodeOfData(new(valueimpl.NewData(valueimpl.MatchKind, pos, pos, 0))))
 		}
 	}
 	list := func() *valueimpl.Node {
-		d := &Data{Kind: valueimpl.ListKind, Start: 1, End: int32(n + 1)}
+		d := new(valueimpl.NewData(valueimpl.ListKind, 1, int32(n+1), 0))
 		if emptyRoot {
 			d.End = 1
 		}
@@ -128,9 +128,9 @@ func TestDocumentMoveChunkedList(t *testing.T) {
 // TestDocumentMoveLeafWithFields brings a root up to date below which a node has fields and no
 // elements: the node of the field reads at the new position through the shift, and stays as it was.
 func TestDocumentMoveLeafWithFields(t *testing.T) {
-	f := nodeOfData(&Data{Kind: valueimpl.MatchKind, Start: 1, End: 2, Terminal: true})
-	g := nodeOfData(&Data{Kind: valueimpl.SeqKind, Start: 1, End: 2, Fields: valueimpl.Fields{{Name: "f", Value: f}}})
-	root := nodeOfData(dataOf(Data{Kind: valueimpl.ListKind, Start: 1, End: 2}.WithElems([]*valueimpl.Node{g})))
+	f := nodeOfData(new(valueimpl.NewData(valueimpl.MatchKind, 1, 2, valueimpl.FlagTerminal)))
+	g := nodeOfData(new(valueimpl.NewData(valueimpl.SeqKind, 1, 2, 0).WithFields(valueimpl.Fields{{Name: "f", Value: f}})))
+	root := nodeOfData(dataOf(valueimpl.NewData(valueimpl.ListKind, 1, 2, 0).WithElems([]*valueimpl.Node{g})))
 	p := &Parser{Document: &documentState{}, edits: []documentEdit{{start: 0, end: 0, delta: 1}}, gen: 1}
 	e := &memoEntry{node: root, memoSide: docSide(1)}
 	p.documentMove(e)
@@ -148,9 +148,9 @@ func TestDocumentMoveNodeWithElements(t *testing.T) {
 	if !documentShifts {
 		t.Skip("the reference build copies reused values, whose transcripts the reference tests compare")
 	}
-	leaf := nodeOfData(&Data{Kind: valueimpl.MatchKind, Start: 1, End: 2, Terminal: true})
-	g := nodeOfData(dataOf(Data{Kind: valueimpl.ListKind, Start: 1, End: 2}.WithElems([]*valueimpl.Node{leaf})))
-	root := nodeOfData(dataOf(Data{Kind: valueimpl.ListKind, Start: 1, End: 2}.WithElems([]*valueimpl.Node{g})))
+	leaf := nodeOfData(new(valueimpl.NewData(valueimpl.MatchKind, 1, 2, valueimpl.FlagTerminal)))
+	g := nodeOfData(dataOf(valueimpl.NewData(valueimpl.ListKind, 1, 2, 0).WithElems([]*valueimpl.Node{leaf})))
+	root := nodeOfData(dataOf(valueimpl.NewData(valueimpl.ListKind, 1, 2, 0).WithElems([]*valueimpl.Node{g})))
 	p := &Parser{Document: &documentState{}, edits: []documentEdit{{start: 0, end: 0, delta: 1}}, gen: 1}
 	e := &memoEntry{node: root, memoSide: docSide(1)}
 	p.documentMove(e)

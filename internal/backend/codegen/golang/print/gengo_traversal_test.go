@@ -24,11 +24,11 @@ import (
 // nested lists and a shared value reached through different owning parents.
 func TestTreeLibParity(t *testing.T) {
 	t.Parallel()
-	leaf := nodes.Ptr(nodes.Data{Kind: valueimpl.MatchKind, Terminal: true, Text: "é<&>", Start: 1, End: 3})
-	gLeaf := sxirrt.NewNode(value.KindString, 1, 3, nodes.D(leaf).Text, nil, "", nil, nil)
-	child := nodes.Ptr(nodes.Data{Fields: valueimpl.Fields{{Name: "list", Value: []any{leaf, nil, []byte{1, 2}}}}}.WithElems([]*valueimpl.Node{leaf}))
+	leaf := nodes.Ptr(valueimpl.NewString(valueimpl.MatchKind, 1, 3, "é<&>", valueimpl.FlagTerminal))
+	gLeaf := sxirrt.NewNode(value.KindString, 1, 3, nodes.D(leaf).Text(), nil, "", nil, nil)
+	child := nodes.Ptr(valueimpl.NewData(nil, 0, 0, 0).WithFields(valueimpl.Fields{{Name: "list", Value: []any{leaf, nil, []byte{1, 2}}}}).WithElems([]*valueimpl.Node{leaf}))
 	gChild := sxirrt.NewNode(value.KindStruct, 0, 0, "", []*valueimpl.Node{gLeaf}, "", valueimpl.Fields{{Name: "list", Value: []any{gLeaf, nil, []byte{1, 2}}}}, nil)
-	root := nodes.Ptr(nodes.Data{Fields: valueimpl.Fields{{Name: "z", Value: true}, {Name: "a", Value: leaf}}}.WithElems([]*valueimpl.Node{child, nil, leaf}))
+	root := nodes.Ptr(valueimpl.NewData(nil, 0, 0, 0).WithFields(valueimpl.Fields{{Name: "z", Value: true}, {Name: "a", Value: leaf}}).WithElems([]*valueimpl.Node{child, nil, leaf}))
 	gRoot := sxirrt.NewNode(value.KindStruct, 0, 0, "", []*valueimpl.Node{gChild, nil, gLeaf}, "", valueimpl.Fields{{Name: "z", Value: true}, {Name: "a", Value: gLeaf}}, nil)
 	core, err := value.NodeOf(root).MarshalJSON()
 	if err != nil {

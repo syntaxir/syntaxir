@@ -189,13 +189,13 @@ func TestStreamFrameScratchClearsDeadFrames(t *testing.T) {
 	}
 	p := state.NewParser(&mustCompile(t, `rule main = "a"`).sharedProgram, "a", sxirinput.CodePoints, false)
 	root := p.NewFrame(1)
-	root.Vals[0] = nodes.Ptr(nodes.Data{Text: "live root"})
+	root.Vals[0] = nodes.Ptr(valueimpl.NewString(nil, 0, 0, "live root", 0))
 	p.Frame = root
 	top := p.FrameTop()
 	dead := p.NewFrame(1)
-	dead.Vals[0] = nodes.Ptr(nodes.Data{Text: "previous element"})
+	dead.Vals[0] = nodes.Ptr(valueimpl.NewString(nil, 0, 0, "previous element", 0))
 	p.RewindFrames(top)
-	if nodes.D(root.Vals[0]).Text != "live root" || dead.Vals[0] != nil {
+	if nodes.D(root.Vals[0]).Text() != "live root" || dead.Vals[0] != nil {
 		t.Fatal("commit lost the live root or retained a dead capture frame")
 	}
 	if next := p.NewFrame(1); next != dead || next.Vals[0] != nil {
@@ -206,11 +206,11 @@ func TestStreamFrameScratchClearsDeadFrames(t *testing.T) {
 	var large []*state.Frame
 	for range state.NodeChunk + 7 {
 		f := p.NewFrame(3)
-		f.Vals[2] = nodes.Ptr(nodes.Data{Text: "large element"})
+		f.Vals[2] = nodes.Ptr(valueimpl.NewString(nil, 0, 0, "large element", 0))
 		large = append(large, f)
 	}
 	p.RewindFrames(top)
-	if p.FramesTaken() != 1 || nodes.D(root.Vals[0]).Text != "live root" {
+	if p.FramesTaken() != 1 || nodes.D(root.Vals[0]).Text() != "live root" {
 		t.Fatal("large element prevented scratch reuse or damaged the older root")
 	}
 	for _, f := range large {

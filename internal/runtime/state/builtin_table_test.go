@@ -30,14 +30,14 @@ func TestEngineValueBuiltinTable(t *testing.T) {
 			p.Control = NewBudgetControl(nil, runtime.Limits{Compute: 1 << 62})
 		}
 		c := &EvalCtx{P: p}
-		text := p.NewNode(nodes.Data{Kind: valueimpl.MatchKind, Terminal: true, Text: "xyz", Start: 2, End: 4})
+		text := p.NewNode(valueimpl.NewString(valueimpl.MatchKind, 2, 4, "xyz", valueimpl.FlagTerminal))
 		vals := map[string]any{
 			conform.MemberNil:     nil,
 			conform.MemberInt:     1,
 			conform.BuiltinString: "ab",
 			conform.BuiltinBool:   true,
 			conform.BuiltinText:   text,
-			conform.BuiltinNode:   p.NewNode(nodes.Data{Kind: valueimpl.SeqKind, Start: 2, End: 5}.WithElems([]*valueimpl.Node{text, text})),
+			conform.BuiltinNode:   p.NewNode(valueimpl.NewData(valueimpl.SeqKind, 2, 5, 0).WithElems([]*valueimpl.Node{text, text})),
 			conform.MemberList:    c.ListNode(nil),
 			conform.BuiltinFunc:   builtinFunc{},
 			conform.BuiltinTyped:  nodes.NewNodeTypeKinds(conform.BuiltinOther).Retype(text),

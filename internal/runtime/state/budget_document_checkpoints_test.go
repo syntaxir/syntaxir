@@ -114,7 +114,7 @@ func TestBudgetDocumentShiftIsOneStep(t *testing.T) {
 	for range 1000 {
 		kids = append(kids, nodes.Ptr(nodes.Data{Start: 3, End: 3}))
 	}
-	root := nodes.Ptr(nodes.Data{Start: 1, End: 6, Fields: valueimpl.Fields{{Name: "field", Value: field}}}.WithElems(kids))
+	root := nodes.Ptr(valueimpl.NewData(nil, 1, 6, 0).WithFields(valueimpl.Fields{{Name: "field", Value: field}}).WithElems(kids))
 	p := statetest.NewBudgetParser(runtime.Limits{Compute: 1})
 	interruptAt(p.Control, 1)
 	e := &state.MemoEntry{Node: root}
@@ -189,7 +189,7 @@ func TestBudgetDocumentShiftSharedEmptyGraph(t *testing.T) {
 	t.Parallel()
 	empty := nodes.Ptr(nodes.Data{Start: 0, End: 0})
 	leaf := nodes.Ptr(nodes.Data{Start: 3, End: 4})
-	root := nodes.Ptr(nodes.Data{Start: 0, End: 0, Fields: valueimpl.Fields{{Name: "empty", Value: empty}, {Name: "leaf", Value: leaf}}}.WithElems([]*valueimpl.Node{empty, leaf}))
+	root := nodes.Ptr(valueimpl.NewData(nil, 0, 0, 0).WithFields(valueimpl.Fields{{Name: "empty", Value: empty}, {Name: "leaf", Value: leaf}}).WithElems([]*valueimpl.Node{empty, leaf}))
 	clone := value.NodeOf(root).Clone()
 	history := codegentest.ResultJSON(clone, nil)
 	p := statetest.NewBudgetParser(runtime.Limits{Compute: 32})

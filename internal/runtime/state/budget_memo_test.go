@@ -257,7 +257,7 @@ func TestBudgetMemoChainAndStringKeysChargeNothing(t *testing.T) {
 	for i := 0; i < 320; i++ {
 		table.Slots[0] = &state.MemoEntry{Rule: int32(i), Next: table.Slots[0]}
 	}
-	replacement := &state.MemoEntry{Node: nodes.Ptr(nodes.Data{Text: "replacement"})}
+	replacement := &state.MemoEntry{Node: nodes.Ptr(valueimpl.NewString(nil, 0, 0, "replacement", 0))}
 	p := &state.Parser{Memo: table}
 	free := func(what string, run func()) {
 		t.Helper()
@@ -280,7 +280,7 @@ func TestBudgetMemoChainAndStringKeysChargeNothing(t *testing.T) {
 		t.Fatal("replacement failed")
 	}
 	// Retiring bookkeeping must not clear the old public node or its descendants.
-	retained := nodes.Ptr(nodes.Data{Text: "retained", Fields: valueimpl.Fields{{Name: "value", Value: "unchanged"}}}.WithElems([]*valueimpl.Node{nodes.Ptr(nodes.Data{Text: "child"})}))
+	retained := nodes.Ptr(valueimpl.NewString(nil, 0, 0, "retained", 0).WithFields(valueimpl.Fields{{Name: "value", Value: "unchanged"}}).WithElems([]*valueimpl.Node{nodes.Ptr(valueimpl.NewString(nil, 0, 0, "child", 0))}))
 	table.Slots[0] = &state.MemoEntry{Rule: 1, Node: retained}
 	table.Slots[0].SetEnvKey([]any{strings.Repeat("x", 1024)})
 	before, _ := json.Marshal(value.NodeOf(retained))
@@ -320,7 +320,7 @@ rule atom = "a"`)
 		for _, unit := range []sxirinput.PositionUnit{sxirinput.Bytes, sxirinput.CodePoints} {
 			for _, recognize := range []bool{false, true} {
 				for _, cancel := range []bool{false, true} {
-					retained := nodes.Ptr(nodes.Data{Text: "retained"}.WithElems([]*valueimpl.Node{nodes.Ptr(nodes.Data{Text: "child"})}))
+					retained := nodes.Ptr(valueimpl.NewString(nil, 0, 0, "retained", 0).WithElems([]*valueimpl.Node{nodes.Ptr(valueimpl.NewString(nil, 0, 0, "child", 0))}))
 					before, _ := json.Marshal(value.NodeOf(retained))
 					var observed *state.Parser
 					var chunks [][]state.MemoEntry

@@ -103,7 +103,7 @@ func TestActionTextFragmentsAndFlatPrefix(t *testing.T){
  }
 }
 func TestActionCompositionErrorText(t *testing.T){
- long:=strings.Repeat("Kind",2048);n:=new(sxirrt.StoredNode);sxirrt.D(n).Kind=sxirrt.KindOf(long,"");tn:=&sxirrt.TSeq{Typ:"tuple",Kids:make([]any,2048)}
+ long:=strings.Repeat("Kind",2048);n:=new(sxirrt.StoredNode);sxirrt.D(n).SetKind(sxirrt.KindOf(long,""));tn:=&sxirrt.TSeq{Typ:"tuple",Kids:make([]any,2048)}
  raise:=func(f any){if f!=nil{panic(f)}}
  for _,typed:=range []bool{false,true}{
   p:=&sxirrt.Parser{};tp:=&sxirrt.TParser{Parser:p}

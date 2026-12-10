@@ -12,17 +12,17 @@ func TestFrameStackRewind(t *testing.T) {
 	needsFrameReuse(t)
 	p := &Parser{}
 	outer := p.NewFrame(2)
-	outer.Vals[1] = nodeOfData(&Data{Text: "outer"})
+	outer.Vals[1] = nodeOfData(new(valueimpl.NewString(nil, 0, 0, "outer", 0)))
 	m := p.FrameTop()
 	var taken []*CaptureFrame
 	for i := 0; i < nodeChunk+3; i++ {
 		f := p.NewFrame(5)
-		f.Vals[4] = nodeOfData(&Data{Text: "inner"})
+		f.Vals[4] = nodeOfData(new(valueimpl.NewString(nil, 0, 0, "inner", 0)))
 		taken = append(taken, f)
 	}
 	held := p.captureScratch.bytes()
 	p.RewindFrames(m)
-	if p.FrameTop() != m || D(outer.Vals[1]).Text != "outer" {
+	if p.FrameTop() != m || D(outer.Vals[1]).Text() != "outer" {
 		t.Fatal("rewind changed a frame taken before the mark")
 	}
 	for _, f := range taken {
@@ -72,7 +72,7 @@ func TestFrameStackLargeFrames(t *testing.T) {
 	if len(p.captureScratch.slots) != 2 || p.captureScratch.slotWords != 2*ptrChunk+1 {
 		t.Fatalf("slot chunks %d of %d slots, want a chunk of its own", len(p.captureScratch.slots), p.captureScratch.slotWords)
 	}
-	large.Vals[ptrChunk] = nodeOfData(&Data{Text: "large"})
+	large.Vals[ptrChunk] = nodeOfData(new(valueimpl.NewString(nil, 0, 0, "large", 0)))
 	held := p.captureScratch.bytes()
 	for i := 0; i < 10; i++ {
 		p.RewindFrames(m)
@@ -103,7 +103,7 @@ func TestInvokeGivesFramesBack(t *testing.T) {
 	nested = &Rule{Name: "Nested", Scope: []string{"x"}, Body: func(p *Parser, min int) (*valueimpl.Node, bool) {
 		maxTaken = max(maxTaken, p.FramesTaken())
 		inner := p.NewFrame(3)
-		inner.Vals[2] = nodeOfData(&Data{Text: "inner"})
+		inner.Vals[2] = nodeOfData(new(valueimpl.NewString(nil, 0, 0, "inner", 0)))
 		if p.Pos < depth {
 			p.Pos++
 			v, ok := p.invoke(nested, min)

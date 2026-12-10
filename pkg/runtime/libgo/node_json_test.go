@@ -36,7 +36,7 @@ func referenceJSON(n *valueimpl.Node) any {
 	}
 	switch shape(n) {
 	case valueimpl.ShapeString:
-		return node{D(n).Start, D(n).End, D(n).Text, n.Rule()}
+		return node{D(n).Start, D(n).End, D(n).Text(), n.Rule()}
 	case valueimpl.ShapeTuple, valueimpl.ShapeList:
 		elems := make([]any, D(n).Len())
 		for i, c := range valuetest.Elems(D(n)) {
@@ -52,10 +52,10 @@ func referenceJSON(n *valueimpl.Node) any {
 		return elems
 	case valueimpl.ShapeBox:
 		// A box stands for its value.
-		return D(n).Box
+		return D(n).Box()
 	}
-	fields := make(map[string]any, len(D(n).Fields))
-	for _, field := range D(n).Fields {
+	fields := make(map[string]any, len(D(n).Fields()))
+	for _, field := range D(n).Fields() {
 		fields[field.Name] = referenceField(field.Value)
 	}
 	return structValue{n.Type(), D(n).Start, D(n).End, fields}
@@ -80,20 +80,19 @@ func referenceField(value any) any {
 }
 
 func TestNodeWriteJSONMatchesReferenceShape(t *testing.T) {
-	child := nodeOfData(&Data{Kind: valueimpl.MatchKind, Start: 3, End: 5, Text: "<&>\xff"})
-	record := nodeOfData(&Data{Kind: KindOf("Record", "entry"), Start: 1, End: 8, Fields: valueimpl.Fields{
+	child := nodeOfData(new(valueimpl.NewString(valueimpl.MatchKind, 3, 5, "<&>\xff", 0)))
+	record := nodeOfData(new(valueimpl.NewData(KindOf("Record", "entry"), 1, 8, 0).WithFields(valueimpl.Fields{
 		{Name: "z", Value: []any{"<tag>", []byte{0, 1, 255}, child}},
-		{Name: "y", Value: nodeOfData(dataOf(Data{Kind: valueimpl.ListValueKind}.WithElems([]*valueimpl.Node{
-			nodeOfData(&Data{Kind: valueimpl.BoxKind, Box: "<tag>"}),
-			nodeOfData(&Data{Kind: valueimpl.BoxKind, Box: []byte{0, 1, 255}}),
+		{Name: "y", Value: nodeOfData(dataOf(valueimpl.NewData(valueimpl.ListValueKind, 0, 0, 0).WithElems([]*valueimpl.Node{
+			nodeOfData(new(valueimpl.NewData(valueimpl.BoxKind, 0, 0, 0).WithBox("<tag>"))),
+			nodeOfData(new(valueimpl.NewData(valueimpl.BoxKind, 0, 0, 0).WithBox([]byte{0, 1, 255}))),
 			child,
 		})))},
 		{Name: "a", Value: int64(9007199254740992)},
 		{Name: "nilList", Value: []any(nil)},
 		{Name: "emptyList", Value: []any{}},
-	},
-	})
-	tuple := nodeOfData(dataOf(Data{Kind: KindOf("Seq", "pair"), Start: 1, End: 8}.WithElems([]*valueimpl.Node{child, nil, child})))
+	})))
+	tuple := nodeOfData(dataOf(valueimpl.NewData(KindOf("Seq", "pair"), 1, 8, 0).WithElems([]*valueimpl.Node{child, nil, child})))
 	for _, n := range []*valueimpl.Node{record, tuple} {
 		want, err := json.Marshal(referenceJSON(n))
 		if err != nil {
@@ -131,8 +130,8 @@ func TestNodeWriteJSONNilAndFields(t *testing.T) {
 		t.Fatalf("nil WriteJSON = %q, %v; want null, nil", streamed.String(), err)
 	}
 
-	fields := valueimpl.Fields{{Name: "child", Value: nodeOfData(&Data{Kind: valueimpl.MatchKind, Text: "x"})}, {Name: "bytes", Value: []byte{1, 2}}}
-	got, err = value.NodeOf(nodeOfData(&Data{Kind: KindOf("S", ""), Fields: fields})).MarshalJSON()
+	fields := valueimpl.Fields{{Name: "child", Value: nodeOfData(new(valueimpl.NewString(valueimpl.MatchKind, 0, 0, "x", 0)))}, {Name: "bytes", Value: []byte{1, 2}}}
+	got, err = value.NodeOf(nodeOfData(new(valueimpl.NewData(KindOf("S", ""), 0, 0, 0).WithFields(fields)))).MarshalJSON()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,15 +139,15 @@ func TestNodeWriteJSONNilAndFields(t *testing.T) {
 		t.Fatalf("struct MarshalJSON = %s, want %s", got, want)
 	}
 	listFields := valueimpl.Fields{{Name: "nil", Value: []any(nil)}, {Name: "empty", Value: []any{}}}
-	got, err = value.NodeOf(nodeOfData(&Data{Kind: KindOf("S", ""), Fields: listFields})).MarshalJSON()
+	got, err = value.NodeOf(nodeOfData(new(valueimpl.NewData(KindOf("S", ""), 0, 0, 0).WithFields(listFields)))).MarshalJSON()
 	if want := `{"type":"S","start":0,"end":0,"fields":{"empty":[],"nil":null}}`; err != nil || string(got) != want {
 		t.Fatalf("fields nil/empty list JSON = %s, %v; want %s", got, err, want)
 	}
 }
 
 func TestNodeWriteJSONSharedNodesAndCycles(t *testing.T) {
-	leaf := nodeOfData(&Data{Kind: valueimpl.MatchKind, Text: "shared"})
-	root := nodeOfData(dataOf(Data{Kind: valueimpl.SeqKind}.WithElems([]*valueimpl.Node{leaf, leaf})))
+	leaf := nodeOfData(new(valueimpl.NewString(valueimpl.MatchKind, 0, 0, "shared", 0)))
+	root := nodeOfData(dataOf(valueimpl.NewData(valueimpl.SeqKind, 0, 0, 0).WithElems([]*valueimpl.Node{leaf, leaf})))
 	data, err := value.NodeOf(root).MarshalJSON()
 	if err != nil {
 		t.Fatal(err)
@@ -162,20 +161,20 @@ func TestNodeWriteJSONSharedNodesAndCycles(t *testing.T) {
 		make func() *valueimpl.Node
 	}{
 		{"child", func() *valueimpl.Node {
-			n := nodeOfData(&Data{Kind: valueimpl.SeqKind})
+			n := nodeOfData(new(valueimpl.NewData(valueimpl.SeqKind, 0, 0, 0)))
 			D(n).SetElems([]*valueimpl.Node{n})
 			return n
 		}},
 		{"field", func() *valueimpl.Node {
-			n := nodeOfData(&Data{Kind: KindOf("R", "")})
-			D(n).Fields = valueimpl.Fields{{Name: "self", Value: n}}
+			n := nodeOfData(new(valueimpl.NewData(KindOf("R", ""), 0, 0, 0)))
+			D(n).SetFields(valueimpl.Fields{{Name: "self", Value: n}})
 			return n
 		}},
 		{"slice", func() *valueimpl.Node {
 			var values []any
 			values = append(values, nil)
 			values[0] = values
-			return nodeOfData(&Data{Kind: KindOf("R", ""), Fields: valueimpl.Fields{{Name: "cycle", Value: values}}})
+			return nodeOfData(new(valueimpl.NewData(KindOf("R", ""), 0, 0, 0).WithFields(valueimpl.Fields{{Name: "cycle", Value: values}})))
 		}},
 	} {
 		t.Run(makeCycle.name, func(t *testing.T) {
@@ -199,7 +198,7 @@ func (v failingJSONValue) MarshalJSON() ([]byte, error) { return nil, sentinelJS
 
 func TestNodeWriteJSONPreservesLeafErrors(t *testing.T) {
 	want := errors.New("leaf cause")
-	n := nodeOfData(&Data{Kind: KindOf("R", ""), Fields: valueimpl.Fields{{Name: "bad", Value: failingJSONValue{want}}}})
+	n := nodeOfData(new(valueimpl.NewData(KindOf("R", ""), 0, 0, 0).WithFields(valueimpl.Fields{{Name: "bad", Value: failingJSONValue{want}}})))
 	for name, err := range map[string]error{
 		"WriteJSON":    value.NodeOf(n).WriteJSON(io.Discard),
 		"MarshalJSON":  func() error { _, err := value.NodeOf(n).MarshalJSON(); return err }(),
@@ -215,10 +214,10 @@ func TestNodeWriteJSONPreservesLeafErrors(t *testing.T) {
 
 func TestNodeWriteJSONDeepAndStandardLibraryLimit(t *testing.T) {
 	const depth = 12_000
-	root := nodeOfData(&Data{Kind: valueimpl.SeqKind})
+	root := nodeOfData(new(valueimpl.NewData(valueimpl.SeqKind, 0, 0, 0)))
 	current := root
 	for i := 1; i < depth; i++ {
-		child := nodeOfData(&Data{Kind: valueimpl.SeqKind})
+		child := nodeOfData(new(valueimpl.NewData(valueimpl.SeqKind, 0, 0, 0)))
 		D(current).SetElems([]*valueimpl.Node{child})
 		current = child
 	}
@@ -248,7 +247,7 @@ type countingWriter struct{ n int }
 func (w *countingWriter) Write(p []byte) (int, error) { w.n += len(p); return len(p), nil }
 
 func TestNodeWriteJSONShortWriter(t *testing.T) {
-	n := nodeOfData(&Data{Kind: valueimpl.MatchKind, Text: "x"})
+	n := nodeOfData(new(valueimpl.NewString(valueimpl.MatchKind, 0, 0, "x", 0)))
 	err := value.NodeOf(n).WriteJSON(shortWriter{})
 	if !errors.Is(err, io.ErrShortWrite) {
 		t.Fatalf("WriteJSON short write error = %v, want io.ErrShortWrite", err)
@@ -265,7 +264,7 @@ func (shortWriter) Write(p []byte) (int, error) {
 }
 
 func TestNodeWriteJSONLargeScalarAcrossBufferBoundary(t *testing.T) {
-	n := nodeOfData(&Data{Kind: valueimpl.MatchKind, Text: strings.Repeat("x", 600)})
+	n := nodeOfData(new(valueimpl.NewString(valueimpl.MatchKind, 0, 0, strings.Repeat("x", 600), 0)))
 	want, err := json.Marshal(referenceJSON(n))
 	if err != nil {
 		t.Fatal(err)
@@ -296,7 +295,7 @@ func (w *partialAfterFlushWriter) Write(p []byte) (int, error) {
 }
 
 func TestNodeWriteJSONPartialWriteErrorAfterFlush(t *testing.T) {
-	n := nodeOfData(&Data{Kind: valueimpl.MatchKind, Text: strings.Repeat("x", 600)})
+	n := nodeOfData(new(valueimpl.NewString(valueimpl.MatchKind, 0, 0, strings.Repeat("x", 600), 0)))
 	wantErr := errors.New("writer failed")
 	w := &partialAfterFlushWriter{err: wantErr}
 	err := value.NodeOf(n).WriteJSON(w)
@@ -306,7 +305,7 @@ func TestNodeWriteJSONPartialWriteErrorAfterFlush(t *testing.T) {
 	if w.calls != 2 {
 		t.Fatalf("writer calls = %d, want prefix flush and partial scalar write", w.calls)
 	}
-	encoded, err := json.Marshal(D(n).Text)
+	encoded, err := json.Marshal(D(n).Text())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -317,7 +316,7 @@ func TestNodeWriteJSONPartialWriteErrorAfterFlush(t *testing.T) {
 }
 
 func TestNodeWriteJSONInvalidValueParity(t *testing.T) {
-	n := nodeOfData(&Data{Kind: KindOf("R", ""), Fields: valueimpl.Fields{{Name: "bad", Value: math.NaN()}}})
+	n := nodeOfData(new(valueimpl.NewData(KindOf("R", ""), 0, 0, 0).WithFields(valueimpl.Fields{{Name: "bad", Value: math.NaN()}})))
 	_, gotErr := value.NodeOf(n).MarshalJSON()
 	_, wantErr := json.Marshal(struct {
 		Type   string         `json:"type"`
@@ -333,7 +332,7 @@ func TestNodeWriteJSONInvalidValueParity(t *testing.T) {
 
 func TestNodeJSONSliceIdentityAllowsRepeatedAcyclicEdges(t *testing.T) {
 	shared := []any{"ok"}
-	n := nodeOfData(&Data{Kind: KindOf("R", ""), Fields: valueimpl.Fields{{Name: "a", Value: shared}, {Name: "b", Value: shared}}})
+	n := nodeOfData(new(valueimpl.NewData(KindOf("R", ""), 0, 0, 0).WithFields(valueimpl.Fields{{Name: "a", Value: shared}, {Name: "b", Value: shared}})))
 	got, err := value.NodeOf(n).MarshalJSON()
 	if err != nil {
 		t.Fatal(err)
@@ -346,7 +345,7 @@ func TestNodeJSONSliceIdentityAllowsRepeatedAcyclicEdges(t *testing.T) {
 func TestNodeWriteJSONSliceIdentityIgnoresCapacity(t *testing.T) {
 	x := make([]any, 1, 2)
 	x[0] = x[:1:1]
-	root := nodeOfData(&Data{Fields: valueimpl.Fields{{Name: "x", Value: x}}})
+	root := nodeOfData(new(valueimpl.NewData(nil, 0, 0, 0).WithFields(valueimpl.Fields{{Name: "x", Value: x}})))
 	var prefix bytes.Buffer
 	err := value.NodeOf(root).WriteJSON(&prefix)
 	var cycle *json.UnsupportedValueError

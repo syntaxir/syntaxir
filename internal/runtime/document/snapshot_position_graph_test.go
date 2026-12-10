@@ -43,7 +43,7 @@ func TestSnapshotPositionOverlayZeroAndOverflow(t *testing.T) {
 
 func TestSnapshotPositionOverlayCyclesAndTypedNil(t *testing.T) {
 	root := nodes.Ptr(nodes.Data{Start: 0, End: 128}.WithElems(make([]*valueimpl.Node, 128)))
-	nodes.D(root).Fields = valueimpl.Fields{{Name: "self", Value: root}, {Name: "typedNil", Value: (*valueimpl.Node)(nil)}, {Name: "scalarPosition", Value: 42}}
+	nodes.D(root).SetFields(valueimpl.Fields{{Name: "self", Value: root}, {Name: "typedNil", Value: (*valueimpl.Node)(nil)}, {Name: "scalarPosition", Value: 42}})
 	for i := range nodes.D(root).Len() {
 		nodes.D(root).SetElem(i, nodes.Ptr(nodes.Data{Start: int32(i), End: int32(i + 1)}), valueimpl.ShiftHeap)
 	}
@@ -78,7 +78,7 @@ func TestSnapshotPositionOverlayCyclesAndTypedNil(t *testing.T) {
 		t.Fatal("scalar action value shifted")
 	}
 	materialized := nodes.Stored(s.Materialize())
-	if self, _ := nodes.D(materialized).Fields.Get("self"); self != materialized {
+	if self, _ := nodes.D(materialized).Fields().Get("self"); self != materialized {
 		t.Fatal("materialized cycle changed")
 	}
 	for i, n := range valuetest.Elems(nodes.D(materialized)) {

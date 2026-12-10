@@ -481,11 +481,11 @@ func TestDocMoveChargesOneStep(t *testing.T) {
 		n    *valueimpl.Node
 	}{
 		{"an empty root", leaf(3, 3)},
-		{"a tree of non-empty nodes", nodes.Ptr(nodes.Data{Start: 2, End: 5, Fields: valueimpl.Fields{{Name: "f", Value: leaf(4, 5)}}}.WithElems([]*valueimpl.Node{leaf(2, 3), leaf(3, 4)}))},
+		{"a tree of non-empty nodes", nodes.Ptr(valueimpl.NewData(nil, 2, 5, 0).WithFields(valueimpl.Fields{{Name: "f", Value: leaf(4, 5)}}).WithElems([]*valueimpl.Node{leaf(2, 3), leaf(3, 4)}))},
 		{"a shared node with children", nodes.Ptr(nodes.Data{Start: 2, End: 3}.WithElems([]*valueimpl.Node{g, g}))},
 		{"a shared empty node", nodes.Ptr(nodes.Data{Start: 3, End: 3}.WithElems([]*valueimpl.Node{sharedEmpty, sharedEmpty, sharedEmpty}))},
-		{"a shared node", nodes.Ptr(nodes.Data{Start: 2, End: 5, Fields: valueimpl.Fields{{Name: "f", Value: shared}}}.WithElems([]*valueimpl.Node{shared, shared}))},
-		{"an empty node with a field", nodes.Ptr(nodes.Data{Start: 3, End: 3, Fields: valueimpl.Fields{{Name: "f", Value: "x"}}})},
+		{"a shared node", nodes.Ptr(valueimpl.NewData(nil, 2, 5, 0).WithFields(valueimpl.Fields{{Name: "f", Value: shared}}).WithElems([]*valueimpl.Node{shared, shared}))},
+		{"an empty node with a field", nodes.Ptr(valueimpl.NewData(nil, 3, 3, 0).WithFields(valueimpl.Fields{{Name: "f", Value: "x"}}))},
 		{"many empty children", nodes.Ptr(nodes.Data{Start: 3, End: 4}.WithElems(many))},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -524,7 +524,7 @@ func snapshotData(n *valueimpl.Node) []nodes.Data {
 		for _, c := range valuetest.Elems(nodes.D(n)) {
 			walk(c)
 		}
-		for _, f := range nodes.D(n).Fields {
+		for _, f := range nodes.D(n).Fields() {
 			if c, ok := f.Value.(*valueimpl.Node); ok {
 				walk(c)
 			}

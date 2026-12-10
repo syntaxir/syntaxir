@@ -18,9 +18,9 @@ func TestNodeValueKeepsTheTreeOfAChunkedList(t *testing.T) {
 	t.Parallel()
 	elems := make([]*valueimpl.Node, 100)
 	for i := range elems {
-		elems[i] = nodes.Ptr(nodes.Data{Kind: valueimpl.MatchKind, Start: int32(i), End: int32(i + 1), Terminal: true})
+		elems[i] = nodes.Ptr(valueimpl.NewData(valueimpl.MatchKind, int32(i), int32(i+1), valueimpl.FlagTerminal))
 	}
-	d := nodes.Data{Kind: valueimpl.ListKind, End: int32(len(elems))}
+	d := valueimpl.NewData(valueimpl.ListKind, 0, int32(len(elems)), 0)
 	d.SetChunked(valueimpl.NewChunked(elems))
 	list := nodes.Ptr(d)
 	p := docParser()

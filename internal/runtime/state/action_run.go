@@ -198,12 +198,12 @@ func (t *ActionProgram) run(c *EvalCtx, a []any, n []int, s [][]*valueimpl.Node,
 			a[in.Dst] = c.NewList(s[in.A])
 		case TStruct:
 			st := &t.Structs[in.A]
-			a[in.Dst] = p.NewNode(nodes.Data{Kind: st.Kind, Fields: p.fields(st.Fields)})
+			a[in.Dst] = p.NewNode(valueimpl.NewData(st.Kind, 0, 0, 0).WithFields(p.fields(st.Fields)))
 		case TSetField:
-			p.SetValueField(&nodes.D(a[in.A].(*valueimpl.Node)).Fields, t.Names[in.C], a[in.B])
+			p.SetValueField(a[in.A].(*valueimpl.Node), t.Names[in.C], a[in.B])
 		case TField:
 			x := a[in.A].(*valueimpl.Node)
-			p.SetValueField(&nodes.D(x).Fields, t.Names[in.C], a[in.B])
+			p.SetValueField(x, t.Names[in.C], a[in.B])
 			n[in.Dst] = b2i(p.actionCover(x, a[in.B], n[in.Dst] != 0))
 		case TCover:
 			n[in.Dst] = b2i(p.actionCover(a[in.A].(*valueimpl.Node), a[in.B], n[in.C] != 0))

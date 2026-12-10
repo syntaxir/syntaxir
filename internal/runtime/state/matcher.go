@@ -37,7 +37,7 @@ func ShapeTuple(p *Parser, s program.Shaper, v *valueimpl.Node, start int) *valu
 		if s.Shared && v != nil {
 			// The copy of a shifted result is made of its target and stands at its distance.
 			t, dist := valueimpl.Follow(v, 0)
-			d := nodes.Data{Kind: valueimpl.SeqKind, Start: nodes.D(t).Start, End: nodes.D(t).End, Fresh: true}
+			d := valueimpl.NewData(valueimpl.SeqKind, nodes.D(t).Start, nodes.D(t).End, valueimpl.FlagFresh)
 			d.InitElemsOf(nodes.D(t), p.shift)
 			return p.shift(p.NewNode(d), dist)
 		}
@@ -48,7 +48,7 @@ func ShapeTuple(p *Parser, s program.Shaper, v *valueimpl.Node, start int) *valu
 		kids = p.Nodes(1)
 		kids[0] = v
 	}
-	nd := nodes.Data{Kind: valueimpl.SeqKind, Start: int32(start), End: int32(p.Pos), Fresh: true}
+	nd := valueimpl.NewData(valueimpl.SeqKind, int32(start), int32(p.Pos), valueimpl.FlagFresh)
 	nd.InitElems(kids)
 	return p.NewNode(nd)
 }

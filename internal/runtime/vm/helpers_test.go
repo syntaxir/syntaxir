@@ -39,11 +39,11 @@ func stateBudgetParser(lim runtime.Limits) *state.Parser {
 }
 
 func undoFixture(p *state.Parser) (*state.Frame, []*valueimpl.Node) {
-	old0 := nodes.Ptr(nodes.Data{Text: "old-zero", Fields: valueimpl.Fields{{Name: "keep", Value: "zero"}}})
-	first0 := nodes.Ptr(nodes.Data{Text: "first-zero"})
-	latest0 := nodes.Ptr(nodes.Data{Text: "latest-zero"})
-	old1 := nodes.Ptr(nodes.Data{Text: "old-one"})
-	last1 := nodes.Ptr(nodes.Data{Text: "last-one"})
+	old0 := nodes.Ptr(valueimpl.NewString(nil, 0, 0, "old-zero", 0).WithFields(valueimpl.Fields{{Name: "keep", Value: "zero"}}))
+	first0 := nodes.Ptr(valueimpl.NewString(nil, 0, 0, "first-zero", 0))
+	latest0 := nodes.Ptr(valueimpl.NewString(nil, 0, 0, "latest-zero", 0))
+	old1 := nodes.Ptr(valueimpl.NewString(nil, 0, 0, "old-one", 0))
+	last1 := nodes.Ptr(valueimpl.NewString(nil, 0, 0, "last-one", 0))
 	f := &state.Frame{Vals: []*valueimpl.Node{latest0, old1}}
 	p.Trail = []state.Undo{{F: f, Slot: 0, Old: old0}, {F: f, Slot: 0, Old: first0}, {F: f, Slot: 1, Old: old1}, {F: f, Slot: 1, Old: last1}}
 	return f, []*valueimpl.Node{old0, first0, old1, last1, latest0}
