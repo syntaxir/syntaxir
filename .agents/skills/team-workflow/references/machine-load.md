@@ -103,9 +103,9 @@ includes compressed memory: plain RSS misses it, and it was what grew.
   again), delete `reserve/history/<sha1>` where `<sha1>` is `printf '%s' '<key>' | shasum | cut -c1-40`
   for the key, or delete the whole `reserve/history/` directory; the next run of the command then reserves
   the whole budget and records its peak again. The history otherwise only grows.
-  A job may declare its reservation instead (`SXIR_MEM_RESERVE_GB`, GiB): `run-gate.sh` declares
-  `SXIR_GATE_RESERVE_GB` (default 15) for an engine, full or all gate, whose test binaries bound their go and
-  node children (`internal/testing/childexec`), so that two gates run together; the history does not count then.
+  A job may declare its reservation instead (`SXIR_MEM_RESERVE_GB`, GiB); the history does not count then.
+  A gate reserves no memory of its own: `run-gate.sh` runs each gate step as a job of its own (`hack/gate.sh`
+  `GATE_STEP_WRAP`), with the step's history reservation, so a targeted test or a docs gate runs beside a gate's long step.
 - The cap and the rerun. A job's reservation is its memory cap (`SXIR_MEM_CAP_GB`). A command
   that passes it is stopped by its guard or watch with `memory reservation exceeded`; its peak goes
   into the history, and the wrapper reruns the job (`mg_rerun_how`, `SXIR_MEM_RERUN=<bytes passed>`): the
@@ -115,8 +115,8 @@ includes compressed memory: plain RSS misses it, and it was what grew.
   rerun that is stopped again reruns the same way, each time with more. When it reaches the whole budget,
   the job reruns alone (`SXIR_MEM_ALONE=1`), once. A reservation of the whole budget is never stopped as a
   reservation: passing it is a stop for the budget. The rerun starts from the caller's environment (`mg_env_restore`), so it
-  plans the machine's CPU budget and wires its guard anew rather than keep the stopped run's share. This holds for `testslot.sh`, `benchlock.sh` (shared jobs) and a direct
-  `hack/gate.sh` run through `mg_run`. A command that passes the whole budget fails as before (exit 76),
+  plans the machine's CPU budget and wires its guard anew rather than keep the stopped run's share. This holds for `testslot.sh` and `benchlock.sh` (shared jobs), and for a direct
+  `hack/gate.sh` run through `mg_run` (a gate run outside `run-gate.sh`). A command that passes the whole budget fails as before (exit 76),
   and a stop of a rerun alone is not rerun.
 - Waiting holds nothing, and a big job is not starved. A job that does not fit waits with nothing
   held. When a job that is first in line in its own queue (its turn is due) does not fit, in memory or in

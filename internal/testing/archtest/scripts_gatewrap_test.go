@@ -1,10 +1,17 @@
 package archtest
 
 import (
+	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
+
+	"syntaxir.dev/sxir/internal/testing/childexec"
 )
 
 // TestGateStepsRunThroughTheirWrapper runs hack/gate.sh in a scratch repository with GATE_STEP_WRAP set, the way
@@ -47,21 +54,136 @@ func TestGateStepsRunThroughTheirWrapper(t *testing.T) {
 	}
 }
 
-// TestNodeCheckFailsBeforeQueuing checks that a TypeScript run names the missing node before it queues: testslot.sh
-// exits with the message and holds no slot. It runs with a PATH that has no node (skipped when the system
-// PATH of the test has one).
+// TestNodeCheckFailsBeforeQueuing checks that a run of tests that need node names the missing node before it
+// queues: testslot.sh exits with the message and claims no slot. The run is a go test of the engine package, which
+// needs node (its tests import tooltest), from the module root with a PATH that has no node and no nodenv shims.
 func TestNodeCheckFailsBeforeQueuing(t *testing.T) {
 	needTools(t)
-	if out, err := runIn(t, t.TempDir(), []string{"PATH=/usr/bin:/bin"}, "bash", "-c", "command -v node"); err == nil && out != "" {
-		t.Skip("node is on /usr/bin:/bin; the missing-node case cannot be built here")
+	goBin, err := exec.LookPath("go")
+	if err != nil {
+		t.Skip("go is not installed")
+	}
+	home := t.TempDir()
+	goEnv := func(name string) string {
+		out, err := exec.Command(goBin, "env", name).Output()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return strings.TrimSpace(string(out))
 	}
 	state := t.TempDir()
-	env := append(scriptEnv(t, state), "PATH=/usr/bin:/bin", "HOME="+t.TempDir())
-	out, err := runIn(t, t.TempDir(), env, "bash", scriptPath(t, "testslot.sh"), "go", "test", "./internal/testing/tooltest/...")
+	env := append(scriptEnv(t, state), "PATH="+filepath.Dir(goBin)+":/usr/bin:/bin", "HOME="+home,
+		"GOCACHE="+goEnv("GOCACHE"), "GOMODCACHE="+goEnv("GOMODCACHE"), "GOPATH="+goEnv("GOPATH"))
+	if out, err := runIn(t, moduleRoot, []string{"PATH=/usr/bin:/bin"}, "bash", "-c", "command -v node"); err == nil && out != "" {
+		t.Skip("node is on /usr/bin:/bin; the missing-node case cannot be built here")
+	}
+	out, err := runIn(t, moduleRoot, env, "bash", scriptPath(t, "testslot.sh"), "go", "test", "-count=1", "./internal/runtime/engine/...")
 	if err == nil {
-		t.Fatalf("a TypeScript run without node was queued:\n%s", out)
+		t.Fatalf("a run that needs node was queued without node:\n%s", out)
 	}
 	if !strings.Contains(out, "node is not on PATH") {
 		t.Errorf("the failure does not name node:\n%s", out)
+	}
+}
+
+// TestTestNeedsNode checks which go test commands need node (lib.sh sxir_test_needs_node): a package whose tests
+// import tooltest, a package that imports a test-support package which does, and the site module; not a package
+// whose run filter merely names TypeScript. The check runs from the module root, as testslot.sh runs it.
+func TestTestNeedsNode(t *testing.T) {
+	needTools(t)
+	lib := scriptPath(t, "lib.sh")
+	script := `source "$1"; shift; if sxir_test_needs_node "$@"; then echo yes; else echo no; fi`
+	cases := []struct {
+		command string
+		want    string
+	}{
+		{"go test -count=1 ./internal/runtime/engine/...", "yes"},
+		{"go test -count=1 ./internal/testing/tooltest", "yes"},
+		{"go test -count=1 ./internal/testing/complexitytest", "yes"},
+		{"go test -count=1 ./site/...", "yes"},
+		{"go test -tags sxir_long ./internal/backend/codegen/golang/print", "yes"},
+		{"go test -count=1 -run TypeScriptish ./internal/testing/archtest", "no"},
+		{"go test -count=1 -run typescript ./internal/frontend/parser", "no"},
+		{"go vet ./...", "no"},
+	}
+	for _, c := range cases {
+		out, err := runIn(t, moduleRoot, repoEnv(), "bash", append([]string{"-c", script, "_", lib}, strings.Fields(c.command)...)...)
+		if err != nil {
+			t.Fatalf("%s: %v\n%s", c.command, err, out)
+		}
+		if got := strings.TrimSpace(out); got != c.want {
+			t.Errorf("%s: needs node %q, want %q", c.command, got, c.want)
+		}
+	}
+}
+
+// TestGateExitsWithTheFailedStepStatus checks the exit status of a gate whose wrapped step fails with 76 (memory
+// stopped it, see run-gate.sh): the gate exits with that status, not with 1, so the caller sees the memory stop.
+func TestGateExitsWithTheFailedStepStatus(t *testing.T) {
+	needTools(t)
+	b, err := os.ReadFile(filepath.Join("..", "..", "..", "hack", "gate.sh"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := t.TempDir()
+	state := t.TempDir()
+	env := scriptEnv(t, state)
+	write(t, filepath.Join(w, "hack", "gate.sh"), string(b), 0o755)
+	// The stub stands for benchlock.sh and stops the step with the memory-stop status.
+	write(t, filepath.Join(state, "benchlock.sh"), "#!/bin/sh\nexit 76\n", 0o755)
+	mustRun(t, w, env, "git", "init", "-q", "-b", "main")
+	mustRun(t, w, env, "git", "add", ".")
+	mustRun(t, w, env, "git", "commit", "-q", "-m", "Seed")
+	base := strings.TrimSpace(mustRun(t, w, env, "git", "rev-parse", "HEAD"))
+	gateEnv := append(append([]string{}, env...),
+		"GATE_STEP_WRAP="+filepath.Join(state, "benchlock.sh"), "GATE_STEP_TAG=t-gate", "GATE_NICE=15")
+	cmd := childexec.Command("bash", filepath.Join(w, "hack", "gate.sh"), "--base", base, "--summary", filepath.Join(state, "sum"), "docs")
+	cmd.Dir = w
+	cmd.Env = gateEnv
+	out, err := cmd.CombinedOutput()
+	var ee *exec.ExitError
+	if !errors.As(err, &ee) || ee.ExitCode() != 76 {
+		t.Fatalf("the gate exited %v, want 76 (the first failed step's status):\n%s", err, out)
+	}
+}
+
+// TestBenchstopStopsAGatesQueuedSteps checks benchstop.sh <tag> on a queued job of one step of the gate <tag>
+// (the job is named "<tag>.<step>"): the step's wrapper is stopped, and a job of another tag that only starts with
+// <tag> is left running. Each wrapper is a process whose command line is the one benchlock.sh runs with.
+func TestBenchstopStopsAGatesQueuedSteps(t *testing.T) {
+	needTools(t)
+	state := t.TempDir()
+	env := scriptEnv(t, state)
+	runs := filepath.Join(state, "runs")
+	if err := os.MkdirAll(runs, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	sleeper := func(argv0 string) *exec.Cmd {
+		cmd := exec.Command("/bin/bash", "-c", `exec -a "$1" sleep 300`, "_", argv0)
+		if err := cmd.Start(); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = cmd.Process.Kill() })
+		return cmd
+	}
+	target := sleeper("benchlock.sh t-gate.vet bash -c x")
+	bystander := sleeper("benchlock.sh t-gate2.vet bash -c x")
+	record := func(job string, pid int) {
+		rec := "state=queued seq=1 class=shared tag=" + job + " wrapper=" + strconv.Itoa(pid) + " cwd=/ start=2026-12-10T00:00:00 cmd=bash -c x\n"
+		write(t, filepath.Join(runs, job+"."+strconv.Itoa(pid)), rec, 0o644)
+	}
+	record("t-gate.vet", target.Process.Pid)
+	record("t-gate2.vet", bystander.Process.Pid)
+
+	exited := make(chan error, 1)
+	go func() { exited <- target.Wait() }()
+	out := mustRun(t, moduleRoot, env, "bash", scriptPath(t, "benchstop.sh"), "t-gate")
+	select {
+	case <-exited:
+	case <-time.After(10 * time.Second):
+		t.Fatalf("benchstop.sh t-gate did not stop the queued step's wrapper:\n%s", out)
+	}
+	if err := bystander.Process.Signal(syscall.Signal(0)); err != nil {
+		t.Errorf("benchstop.sh t-gate stopped the job of another tag that shares its prefix: %v\n%s", err, out)
 	}
 }

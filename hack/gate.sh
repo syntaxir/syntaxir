@@ -46,7 +46,8 @@
 # --dry-run prints the steps and runs nothing.
 #
 # For callers (scripts, lock wrappers): the gate never prompts and reads no standard input. Exit status 0: every step
-# passed; 1: a step failed (the summary names it); 2: a usage error, before any step ran. The summary file has one
+# passed; 2: a usage error, before any step ran; otherwise the exit status of the first step that failed (the summary
+# names it; 1 for a step that exited 1, 76 for a step that memory stopped). The summary file has one
 # tab-separated line per step, "NAME<TAB>exit N<TAB>Ss" for a step that ran and "NAME<TAB>skipped (REASON)" for one that
 # was left out, in plan order; with a fail-fast stop the failed step is in the last step or group that ran.
 #
@@ -442,7 +443,9 @@ while [ "$i" -lt "$total" ]; do
 		read -r rc secs <"$gdir/$k.rc" 2>/dev/null || { rc=1; secs=0; echo "gate: $n left no exit status" >&2; }
 		printf '%s\texit %d\t%ds\n' "$n" "$rc" "$secs" >>"$summary"
 		if [ "$rc" -ne 0 ]; then
-			failed=1
+			# The gate exits with the status of its first failed step, so that a step's own status reaches the caller
+			# (76 when memory stopped the step, see run-gate.sh).
+			[ "$failed" != 0 ] || failed=$rc
 			[ "$keep" = 1 ] || { echo "gate: $n failed (exit $rc); stopping" >&2; stop=1; }
 		fi
 		k=$((k + 1))

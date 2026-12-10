@@ -41,6 +41,52 @@ if [ -d "$HOME/.nodenv/shims" ]; then
   case ":$PATH:" in *":$HOME/.nodenv/shims:"*) ;; *) PATH="$HOME/.nodenv/shims:$PATH"; export PATH ;; esac
 fi
 
+# sxir_test_needs_node WORDS...: a go test command (its words, as testslot.sh gets them) runs tests that need node
+# (sxir_need_node). Decided from the packages it names, resolved with go list (-tags of the run included): node is
+# needed when a named package is in the site module (its tests run node, and it cannot import tooltest), or when its
+# test files import internal/testing/tooltest (the package that runs node or tsc for a test), or when a package its
+# test files import has tooltest among its own imports (a test-support package, such as codegentest, that runs node
+# for the tests that call it). A command that is not a go test, or whose packages go list cannot resolve, does not
+# need it: the run then reports its own error. The package arguments are the words after "test" that name a
+# package (./..., ./x, ., ..., or a path under syntaxir.dev/sxir).
+sxir_test_needs_node() {
+  local w i=0 n=$# found= tags= args=("$@") pkg tp imp
+  local pats=() valflags=" -run -timeout -count -p -parallel -exec -coverprofile -coverpkg -cpu -shuffle -skip -bench -benchtime -fuzz -fuzztime -list "
+  local tool=syntaxir.dev/sxir/internal/testing/tooltest
+  while [ "$i" -lt "$n" ]; do
+    w=${args[$i]}
+    if [ -z "$found" ]; then
+      if [ "$w" = go ] && [ "${args[$((i + 1))]:-}" = test ]; then found=1; i=$((i + 2)); continue; fi
+    else
+      case $w in
+        -tags) tags=${args[$((i + 1))]:-}; i=$((i + 2)); continue ;;
+        -tags=*) tags=${w#-tags=} ;;
+        -args) break ;;
+        -*) case $valflags in *" $w "*) i=$((i + 2)); continue ;; esac ;;
+        ./* | . | ... | syntaxir.dev/sxir/*) pats+=("$w") ;;
+      esac
+    fi
+    i=$((i + 1))
+  done
+  [ -n "$found" ] || return 1
+  [ "${#pats[@]}" -gt 0 ] || pats=(.)
+  local gl=(go list)
+  [ -z "$tags" ] || gl+=(-tags "$tags")
+  # The named packages: their import path, and the test imports of their test files (internal and external).
+  pkg=$("${gl[@]}" -f '{{.ImportPath}} {{join .TestImports " "}} {{join .XTestImports " "}}' "${pats[@]}" 2>/dev/null) || return 1
+  while read -r imp tp; do
+    case $imp in syntaxir.dev/sxir/site | syntaxir.dev/sxir/site/*) return 0 ;; esac
+  done <<<"$pkg"
+  case $pkg in *"$tool"*) return 0 ;; esac
+  local direct
+  direct=$(printf '%s\n' "$pkg" | tr ' ' '\n' | grep '^syntaxir\.dev/sxir/' | sort -u)
+  [ -n "$direct" ] || return 1
+  # shellcheck disable=SC2086
+  imp=$("${gl[@]}" -f '{{.ImportPath}} {{join .Imports " "}}' $direct 2>/dev/null) || return 1
+  case $imp in *"$tool"*) return 0 ;; esac
+  return 1
+}
+
 # sxir_need_node: the run needs node of Node.js 22.18 or later (the TypeScript and playground tests). Fails
 # before the run queues when none is on PATH, or an older one is, unless SKIP_NODE=1 skips those tests.
 sxir_need_node() {

@@ -62,8 +62,8 @@
 # shared, reserving that peak with a margin, or alone when that reservation would reach the whole budget; a
 # stop for the budget itself, or a rerun alone that fails, exits 76 with the reason as the last line of its output. A go
 # command that names GOMAXPROCS or -p is refused before it queues (mg_refuse_env_words); the command runs at
-# nice 10 (SXIR_CPU_NICE). A run that names the TypeScript or playground tests (by a package path that marks them)
-# fails before it queues when no node of Node.js 22.18 or later is on PATH (lib.sh sxir_need_node).
+# nice 10 (SXIR_CPU_NICE). A go test run whose packages need node (lib.sh sxir_test_needs_node) fails before it
+# queues when no node of Node.js 22.18 or later is on PATH (lib.sh sxir_need_node).
 # State: $SXIR_AGENT_STATE/slots, testslot-stalls.log, window and runs/, and SXIR_MEM_DIR (default
 # $SXIR_AGENT_STATE/mem).
 set -euo pipefail
@@ -71,9 +71,9 @@ set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 D=$sxir_state/slots
 [ $# -gt 0 ] || { echo "usage: testslot.sh <cmd...>" >&2; exit 2; }
-# A run of the TypeScript or playground tests needs node (lib.sh sxir_need_node). The run is told by the packages it
-# names, so that it fails before it queues instead of after a slot is held: a name that marks those tests.
-case "$*" in *typescript* | *tsconform* | *playground* | *schemaexport* | *tooltest*) sxir_need_node ;; esac
+# A go test run whose packages need node (sxir_test_needs_node: the packages' test binaries depend on tooltest, or
+# they include the site module) fails before it queues when there is no node (sxir_need_node).
+if sxir_test_needs_node "$@"; then sxir_need_node; fi
 command -v perl >/dev/null 2>&1 || { echo "testslot.sh: perl is required for the claim lock and is not installed" >&2; exit 127; }
 Q=$D/queue
 stall=${TESTSLOT_STALL:-300}

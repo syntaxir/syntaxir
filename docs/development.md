@@ -107,9 +107,11 @@ run every step through `benchlock.sh` (the shared class, for the code, engine, f
 test or a docs gate runs beside a gate's long step while their reservations fit. The gate holds a shared slot only
 for the steps that run; an exclusive (timed) job can start between two steps, and a step then waits for it. A run
 outside `run-gate.sh` keeps the whole-gate job (`hack/memguard-lib.sh` `mg_run`).
- It bounds the binaries that run at once by memory, and sets each one's
+The guard bounds the binaries that run at once by memory, and sets each one's
 `GOMEMLIMIT` to its share of the budget. A gate that memory
-stopped exits 76 with the reason as its last line. When the guard cannot measure or cannot be set up, the gate stops
+stopped exits 76 with the reason as its last line. The gate exits with the status of the
+first step that failed (the summary names it): 1 for a step that exited 1, 76 for a step that memory stopped,
+and 2 for a usage error before any step ran. When the guard cannot measure or cannot be set up, the gate stops
 instead of running unguarded. A process that runs a set-id program, such as `ps`, or is another user's process is not
 measured: macOS lets only root read it.
 
