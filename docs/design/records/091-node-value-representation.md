@@ -305,8 +305,10 @@ Each stage lands on its own, with its counted bytes measured on the five workloa
 matches its estimate.
 
 1. **Accessors.** Every reader and writer outside `valueimpl`, including the library, goes through accessors and
-   constructors. No layout change, no protocol change. Checked by its invariants as a mechanical change, plus the
-   test that pins nil and empty element slices as equal.
+   constructors, and the fields of `valueimpl.Data` that hold the kind, text, fields, flags and box become unexported.
+   No layout change. It changes the protocol: the accessors are methods, which the representation golden records,
+   and a field and a method of a type cannot share a name, so generated code that names a field no longer builds.
+   Checked by its invariants as a mechanical change, plus the test that pins nil and empty element slices as equal.
 2. **Kind index and shape byte.** The kind table becomes an indexed array, nodes keep an index and their shape, and
    generated parsers build nodes through constructors. It saves 4 bytes per node only together with stage 3, so it is
    not a landing of its own: stages 2 and 3 land together.
@@ -315,7 +317,7 @@ matches its estimate.
 4. **Values-only fields.** Layouts in the kind identity, the setter's conversion to pairs, the memo comparison by names
    and values, and the corpus report of how many constructions stay values-only.
 
-The library protocol is bumped once per landing that changes it: none for stage 1, one for stages 2 and 3 together,
+The library protocol is bumped once per landing that changes it: one for stage 1, one for stages 2 and 3 together,
 and one for stage 4. Each bump regenerates, in the same landing, the committed generated parsers of the benchmarks, the
 self-hosted grammar parser, the specification's internal parsers and the embedded library copy, and the alpha-parsers
 and bench repositories are regenerated against it before they next build against the core.
@@ -415,8 +417,10 @@ The owner decided the questions of the proposal as recommended:
 5. **The 24-byte node.** Dropping ranges is left to #37, after this record. Rejected: including it here, and offsets
    with derived text.
 
-The cadence of protocol bumps is one per landing that changes the protocol, with stages 2 and 3 as one landing
-([Implementation Sequence](#implementation-sequence)).
+The cadence of protocol bumps is one per landing that changes the protocol: stage 1, stages 2 and 3 as one landing,
+and stage 4 ([Implementation Sequence](#implementation-sequence)). Stage 1 bumps too, because its accessors are
+methods that the representation golden records and because they take the names of the fields they replace.
+(Amended 2026-12-10: stage 1 first changed no protocol.)
 
 ## Limitations and Open Questions
 
