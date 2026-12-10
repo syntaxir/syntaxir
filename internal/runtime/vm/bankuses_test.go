@@ -74,6 +74,15 @@ func bankUsesCover(xf *xflow, f *bytecode.Flow) string {
 		return err.Error()
 	}
 	need := func(b int, s int32) bool { return b < 0 || n[b] > int(s) }
+	// The discarded destinations of a bank share one slot, after the slots of the registers.
+	var sink [numBanks]int32
+	for _, r := range xf.slots {
+		for b, s := range r {
+			if s >= 0 {
+				sink[b]++
+			}
+		}
+	}
 	for pc, in := range f.Code {
 		if ty.Args[pc] == nil {
 			continue // not reached
@@ -89,7 +98,7 @@ func bankUsesCover(xf *xflow, f *bytecode.Flow) string {
 					}
 				}
 			case d < 0:
-				if !need(bankOf(t), 0) {
+				if b := bankOf(t); !need(b, sink[b]) {
 					return "the bank of a discarded destination is missing"
 				}
 			default:
