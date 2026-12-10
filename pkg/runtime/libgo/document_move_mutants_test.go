@@ -16,7 +16,7 @@ type moveMutant struct{ name, file, head, fn, old, new string }
 var moveMutants = []moveMutant{
 	{"a built node holds generation 0", "lib.go", "func (p *Parser) ", "buildNode", "v.Mark = p.gen\n", "v.Mark = 0\n"},
 	{"a moved node keeps its old generation", "document.go", "func (p *Parser) ", "moveTree", "D(n).Mark = p.gen\n", ""},
-	{"a moved entry keeps the generation of its nodes", "document.go", "func (p *Parser) ", "documentMove", "e.ngen, e.shift, e.shifted = p.gen, 0, false", "e.shift, e.shifted = 0, false"},
+	{"a moved entry keeps the generation of its nodes", "document.go", "func (p *Parser) ", "documentMove", "x.ngen, x.shift, x.shifted = p.gen, 0, false", "x.shift, x.shifted = 0, false"},
 	{"a node moved through another value moves by the value's shift", "document.go", "func (p *Parser) ", "shiftOf", "if D(n).Mark <= p.moveBase {", "if true {"},
 	{"the copies of empty nodes outlive their move", "document.go", "func (p *Parser) ", "endMove", "clear(p.moved)\n", ""},
 	{"the replayed shifts outlive their move", "document.go", "func (p *Parser) ", "endMove", "clear(p.shifts)\n", ""},

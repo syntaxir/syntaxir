@@ -67,7 +67,7 @@ func TestDocumentMoveChunkedList(t *testing.T) {
 				t.Run(fmt.Sprintf("n=%d/emptyRoot=%v/chunked=%v", n, emptyRoot, chunked), func(t *testing.T) {
 					m := newMovedList(n, chunked, emptyRoot)
 					p := &Parser{Document: &documentState{}, edits: []documentEdit{{start: 0, end: 0, delta: 1}}, gen: 1}
-					e := &memoEntry{node: m.root, shift: 1, shifted: true}
+					e := &memoEntry{node: m.root, memoSide: docSide(1, true)}
 					if !p.documentMove(e) {
 						t.Fatal("the move refused the value")
 					}
@@ -124,7 +124,7 @@ func TestDocumentMoveLeafWithFields(t *testing.T) {
 	g := nodeOfData(&Data{Kind: valueimpl.SeqKind, Start: 1, End: 2, Fields: valueimpl.Fields{{Name: "f", Value: f}}})
 	root := nodeOfData(dataOf(Data{Kind: valueimpl.ListKind, Start: 1, End: 2}.WithElems([]*sxirvalue.Node{g})))
 	p := &Parser{Document: &documentState{}, edits: []documentEdit{{start: 0, end: 0, delta: 1}}, gen: 1}
-	p.documentMove(&memoEntry{node: root, shift: 1, shifted: true})
+	p.documentMove(&memoEntry{node: root, memoSide: docSide(1, true)})
 	if D(g).Start != 2 || D(f).Start != 2 || D(f).End != 3 || D(f).Mark != 1 {
 		t.Fatalf("the node at [%d,%d) holds a field node at [%d,%d) of generation %d, want [2,3) and [2,3) of 1", D(g).Start, D(g).End, D(f).Start, D(f).End, D(f).Mark)
 	}
@@ -137,7 +137,7 @@ func TestDocumentMoveNodeWithElements(t *testing.T) {
 	g := nodeOfData(dataOf(Data{Kind: valueimpl.ListKind, Start: 1, End: 2}.WithElems([]*sxirvalue.Node{leaf})))
 	root := nodeOfData(dataOf(Data{Kind: valueimpl.ListKind, Start: 1, End: 2}.WithElems([]*sxirvalue.Node{g})))
 	p := &Parser{Document: &documentState{}, edits: []documentEdit{{start: 0, end: 0, delta: 1}}, gen: 1}
-	p.documentMove(&memoEntry{node: root, shift: 1, shifted: true})
+	p.documentMove(&memoEntry{node: root, memoSide: docSide(1, true)})
 	if D(g).Start != 2 || D(leaf).Start != 2 || D(leaf).End != 3 || D(leaf).Mark != 1 {
 		t.Fatalf("the node at [%d,%d) holds an element at [%d,%d) of generation %d, want [2,3) and [2,3) of 1", D(g).Start, D(g).End, D(leaf).Start, D(leaf).End, D(leaf).Mark)
 	}

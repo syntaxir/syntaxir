@@ -19,6 +19,10 @@ type MemoTable struct {
 	// Free links retired entries through next. Retiring clears their result
 	// references; reuse bounds slab growth in streams and edited Documents.
 	Free *MemoEntry
+	// exts and rares are the chunks of the entries' records (MemoEntry.x), which a retired entry
+	// keeps for its reuse.
+	exts  memoSideSlab[memoExt]
+	rares memoSideSlab[memoRare]
 	// Document edits splice positions in and out at the gap (in Document tables, where base is 0):
 	// moving it costs only the distance to the next edit.
 	memoGap
@@ -83,14 +87,45 @@ func (t *MemoTable) Get(k MemoKey) (*MemoEntry, bool) {
 // context whose leaders are in their union. An entry that a lookup would not return, one that lags
 // behind an edit it cannot be advanced past (AdvanceEntry), is not current: e replaces it as before.
 func (p *Parser) joinStored(x, e *MemoEntry) *MemoEntry {
-	if x == e || x.Vgen != p.Gen && !AdvanceEntry(x, p.Edits[:p.Gen]) {
+	if x == e || x.Vgen() != p.Gen && !AdvanceEntry(x.withExt(p.Memo), p.Edits[:p.Gen]) {
 		return e
 	}
 	if !x.silent && e.silent {
 		return x
 	}
-	e.Present = x.Present
+	e.setPresent(p.Memo, x.Present())
 	return e
+}
+
+// grow returns slots, the slots of t, grown to hold slot i, and charges the slots it adds (MemBytes).
+// The slots are charged by their length, not their capacity, so the count does not depend on the
+// capacity an earlier parse left. The capacity doubles, but not past positions, the slots of the
+// whole input when the parse has it (memoPositions), which no slot of the parse passes. It does not
+// start there: a parse that memoizes only near the start of a long input would hold a slot for every
+// position of it.
+func (t *MemoTable) grow(slots []*MemoEntry, i, positions int) []*MemoEntry {
+	n := i + 1
+	t.MemBytes += uint64(n-len(slots)) * memoSlotBytes
+	if n <= cap(slots) {
+		return slots[:n]
+	}
+	c := max(2*cap(slots), n, 64)
+	if positions > 0 {
+		c = min(c, max(positions, n))
+	}
+	grown := make([]*MemoEntry, n, c)
+	copy(grown, slots)
+	return grown
+}
+
+// memoPositions returns the slots of the memo table of p for the whole input, one for each position of
+// the input and one for its end, when the parse has the whole input; 0 for a table that p does not
+// store into, a stream and a reader parse.
+func (p *Parser) memoPositions() int {
+	if p == nil || p.Reader != nil || p.Stream || p.Memo.Base != 0 {
+		return 0
+	}
+	return p.Loaded() + 1
 }
 
 // Put sets the entry for key k to e, replacing any existing entry for the same key.
@@ -107,16 +142,7 @@ func (t *MemoTable) put(k MemoKey, e *MemoEntry, p *Parser) *MemoEntry {
 	}
 	i = t.slot(i)
 	if i >= len(t.Slots) {
-		// The slot array is charged by its length, not its capacity, so the count does not
-		// depend on the capacity an earlier parse left.
-		t.MemBytes += uint64(i+1-len(t.Slots)) * memoSlotBytes
-		if i < cap(t.Slots) {
-			t.Slots = t.Slots[:i+1]
-		} else {
-			grown := make([]*MemoEntry, i+1, max(2*cap(t.Slots), i+1, 64))
-			copy(grown, t.Slots)
-			t.Slots = grown
-		}
+		t.Slots = t.grow(t.Slots, i, p.memoPositions())
 	}
 	link := &t.Slots[i]
 	same := func(x *MemoEntry) bool {
@@ -173,7 +199,7 @@ func (t *MemoTable) put(k MemoKey, e *MemoEntry, p *Parser) *MemoEntry {
 
 // setKey records the key k in the entry e.
 func setKey(e *MemoEntry, k MemoKey) {
-	e.Rule, e.Min, e.Pos = int32(k.Rule), int32(k.Min), int32(k.Pos)
+	e.Rule, e.Min = int32(k.Rule), int32(k.Min)
 	e.SetEnvKey(k.Env)
 	e.missingSilent = k.MissingSilent
 }
@@ -194,9 +220,17 @@ const memoChunkMax = 1 << memoChunkLog
 // memoChunkBytes[i] is the number of bytes that the allocator takes for chunk i of the memo table,
 // which has memoChunkEntriesAt(i) entries of memoBytes each: the allocator's size class for the
 // request (up to 32 KiB) or the whole pages of it (above), so that the bytes charged for a chunk are
-// the bytes the allocator takes. Chunks past the table have memoChunkMax entries, 13 pages for
-// 104-byte entries. TestMemoChunkIsAllocatedExactly measures each size and fails if one changes.
-var memoChunkBytes = [...]uint64{112, 208, 416, 896, 1792, 3456, 6784, 13568, 27264, 57344, 106496}
+// the bytes the allocator takes. Chunks past the table have memoChunkMax entries, 9 pages for
+// 72-byte entries. TestMemoChunkIsAllocatedExactly measures each size and fails if one changes.
+var memoChunkBytes = [...]uint64{80, 144, 288, 640, 1280, 2688, 4864, 9472, 19072, 40960, 73728}
+
+// memoExtChunkBytes and memoRareChunkBytes are the bytes that the allocator takes for chunk i of the
+// records of edits (32 bytes each) and of the rare parts (24 bytes each) of the entries, which have
+// memoChunkEntriesAt(i) records, as memoChunkBytes is for the entries.
+var (
+	memoExtChunkBytes  = [len(memoChunkBytes)]uint64{32, 64, 128, 256, 512, 1152, 2304, 4864, 9472, 18432, 32768}
+	memoRareChunkBytes = [len(memoChunkBytes)]uint64{24, 48, 96, 192, 384, 896, 1792, 3200, 6528, 13568, 27264}
+)
 
 // memoChunkPrefix[n] is the sum of memoChunkBytes over the first n chunks.
 var memoChunkPrefix = func() (p [len(memoChunkBytes) + 1]uint64) {
@@ -252,13 +286,14 @@ func (t *MemoTable) Alloc() *MemoEntry {
 // (IndexBytes). The chunks are counted from the state that Alloc already keeps, so that it stays
 // inlinable.
 func (t *MemoTable) ChargedBytes() uint64 {
-	return t.MemBytes + t.firstCalls.chargedBytes() + t.IndexBytes + memoChunksCharged(t.used)
+	return t.MemBytes + t.firstCalls.chargedBytes() + t.IndexBytes + memoChunksCharged(t.used) + t.exts.bytes + t.rares.bytes
 }
 
 // Retire releases all result references and makes an unlinked entry reusable.
 // It must not be called on a seed still held by an active GrowState.
 func (t *MemoTable) Retire(e *MemoEntry) {
-	*e = MemoEntry{Next: t.Free}
+	e.clear()
+	e.Next = t.Free
 	t.Free = e
 }
 
@@ -324,40 +359,70 @@ func (t *MemoTable) Prune(pos int) {
 	t.Base = pos
 }
 
-// Splice adjusts the table to a Document edit that replaced the positions [start, end) with
-// delta more positions. Entries elsewhere move with their positions, and advance is applied to
-// them when they are next looked up; the entries at the positions [start, end] are decided now:
-// advance reports whether each is still valid (one at start kept as it was, or one at end shifted
-// by delta). Only tables without pruning (base 0) are spliced.
-func (t *MemoTable) Splice(start, end, delta int, advance func(e *MemoEntry) bool) {
+// Splice adjusts the table to the last of the Document edits, which replaced the positions
+// [start, end) with delta more positions. Entries elsewhere move with their positions, and the edits
+// are applied to them when they are next looked up (AdvanceEntry); the entries at the positions
+// [start, end] are decided now: each that is still valid after the edits stays, at its position if
+// it examined only input before the edit, and moved by delta if it examined only input after it.
+// The edits before the last are applied first, so that the entry's examined end is in the positions
+// that the last edit names; an entry that lags behind more than PendingEditLimit edits is invalid,
+// as it is when AdvanceEntry applies all of them at once. Only tables without pruning (base 0) are
+// spliced.
+func (t *MemoTable) Splice(edits []DocEdit) {
+	ed := edits[len(edits)-1]
 	t.Index, t.IndexBytes = nil, 0 // entries move to other positions
-	// Detach the entries at [start, end] and keep the valid ones.
-	var stay *MemoEntry
-	for pos := start; pos <= end; pos++ {
+	// Detach the entries at [start, end] and keep the valid ones with their new positions.
+	type kept struct {
+		e   *MemoEntry
+		pos int
+	}
+	var stay []kept
+	for pos := ed.Start; pos <= ed.End; pos++ {
 		i := t.slot(pos)
 		if i >= len(t.Slots) {
 			break
 		}
 		for e := t.Slots[i]; e != nil; {
 			next := e.Next
-			if advance(e) {
-				e.Next, stay = stay, e
-			} else {
-				t.Retire(e)
+			if len(edits)-int(e.Vgen()) <= PendingEditLimit && AdvanceEntry(e.withExt(t), edits[:len(edits)-1]) {
+				to := pos
+				if int(e.Examined) > ed.Start {
+					to += ed.Delta
+				}
+				if AdvanceEntry(e, edits) {
+					stay = append(stay, kept{e, to})
+					e = next
+					continue
+				}
 			}
+			t.Retire(e)
 			e = next
 		}
 		t.Slots[i] = nil
 	}
 	var added int
-	t.Slots, added = moveGap(&t.memoGap, t.Slots, start, end, delta)
+	t.Slots, added = moveGap(&t.memoGap, t.Slots, ed.Start, ed.End, ed.Delta)
 	t.MemBytes += uint64(added) * memoSlotBytes
-	for e := stay; e != nil; {
-		next := e.Next
-		i := t.slot(int(e.Pos))
-		e.Next = t.Slots[i]
-		t.Slots[i] = e
-		e = next
+	for _, k := range stay {
+		i := t.slot(k.pos)
+		k.e.Next = t.Slots[i]
+		t.Slots[i] = k.e
+	}
+}
+
+// EachAt passes every entry and its position to f in position order. The position of an entry is
+// that of its slot: an entry keeps none of its own.
+func (t *MemoTable) EachAt(f func(pos int, e *MemoEntry)) {
+	for i, head := range t.Slots {
+		pos := i
+		if i >= t.gap+t.gapLen {
+			pos -= t.gapLen
+		}
+		for e := head; e != nil; {
+			next := e.Next
+			f(t.Base+pos, e)
+			e = next
+		}
 	}
 }
 

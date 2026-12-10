@@ -73,7 +73,7 @@ func TestBudgetDiagnosticRecoveredLists(t *testing.T) {
 				switch name {
 				case "memo replay":
 					p.Memo.Slots[0] = &state.MemoEntry{Rule: 7, Ok: true, End: 1, Node: retained}
-					p.Memo.Slots[0].SetRecs(list)
+					p.Memo.Slots[0].SetRecs(nil, list)
 					// The lookup charges nothing: the call paid for its key (budget.chargeKey); the
 					// replay is free.
 					var ok, hit bool
@@ -128,7 +128,7 @@ func TestBudgetDiagnosticRecoveredLists(t *testing.T) {
 					}
 				case "LR replay":
 					best := &state.MemoEntry{Ok: true, End: 1, Node: retained}
-					best.SetRecs(list)
+					best.SetRecs(nil, list)
 					g := state.GrowState{Rec: 1, Best: best}
 					run = func() { p.GrowEndVM(r, &g) }
 					completed = assertReplay

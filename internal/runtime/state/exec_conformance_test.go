@@ -28,12 +28,15 @@ type engineMachine struct {
 	// lists are the Errs handles of the entries that rec.since returned, one for each entry, so that
 	// a list that two calls share is one handle.
 	lists map[RecEntry]*errorList
+	// at is the position of each entry that a store or a lookup at its key named last, which memo.examine
+	// and memo.before read as the engine reads the position of its call.
+	at map[*MemoEntry]int
 }
 
 func newEngineMachine(cfg ref.Config, controlled, sparse bool) conform.Impl {
 	p := &Parser{Memo: NewMemoTable(), MaxDepth: int(cfg.MaxDepth), DeferMemo: true}
 	p.Memo.stride, p.Memo.sparse = cfg.Rules, sparse
-	m := &engineMachine{p: p, vals: map[int64][]any{}, lists: map[RecEntry]*errorList{}}
+	m := &engineMachine{p: p, vals: map[int64][]any{}, lists: map[RecEntry]*errorList{}, at: map[*MemoEntry]int{}}
 	if len(cfg.Vars) > 0 {
 		vals := make([]any, len(cfg.Vars))
 		for i, id := range cfg.Vars {
@@ -190,21 +193,25 @@ func (m *engineMachine) Call(o *code.Op, args []any) (res []any) {
 		return nil
 	case "memo.lookup":
 		e, found := p.MemoGet(m.key(args))
-		if found && e.Vgen != p.Gen && !p.AdvanceEntry(e, p.Edits[:p.Gen]) {
+		if found && e.Vgen() != p.Gen && !p.AdvanceEntry(e.withExt(p.Memo), p.Edits[:p.Gen]) {
 			found = false
+		}
+		if found {
+			m.at[e] = m.key(args).Pos
 		}
 		return []any{e, found}
 	case "memo.store":
 		e := p.Memo.Alloc()
 		// Every entry the call protocol stores has a record of the input it examined; the seed of a
 		// growth has none that an edit can keep, and stands here for an entry without a record.
-		*e = MemoEntry{Ok: args[4].(bool), End: int32(args[5].(int64)), silent: args[6].(bool), Gen: p.Gen, Vgen: p.Gen,
-			Growing: true, From: int32(args[1].(int64))}
-		e.SetRecs(engineErrors(args[8]))
-		return []any{p.MemoPut(m.key(args), e)}
+		*e = docEntry(MemoEntry{Ok: args[4].(bool), End: int32(args[5].(int64)), silent: args[6].(bool), Growing: true, From: int32(args[1].(int64))}, p.Gen, p.Gen, 0, false)
+		e.SetRecs(p.Memo, engineErrors(args[8]))
+		e = p.MemoPut(m.key(args), e)
+		m.at[e] = m.key(args).Pos
+		return []any{e}
 	case "memo.examine":
 		e := args[0].(*MemoEntry)
-		e.Growing, e.Examined, e.From, e.Positional = false, uint32(args[2].(int64)), e.Pos, false
+		e.Growing, e.Examined, e.From, e.Positional = false, uint32(args[2].(int64)), int32(m.at[e]), false
 		if args[1].(bool) {
 			e.From--
 		}
@@ -213,7 +220,7 @@ func (m *engineMachine) Call(o *code.Op, args []any) (res []any) {
 		return []any{int64(args[0].(*MemoEntry).Examined)}
 	case "memo.before":
 		e := args[0].(*MemoEntry)
-		return []any{e.From < e.Pos}
+		return []any{int(e.From) < m.at[e]}
 	case "memo.pin":
 		args[0].(*MemoEntry).Positional = true
 		return nil
@@ -479,7 +486,7 @@ func TestEngineExecConformanceDetectsBrokenEngine(t *testing.T) {
 		"store appends without replacing": {op: "memo.store", call: func(m *engineMachine, args []any) []any {
 			k := m.key(args)
 			e := m.p.Memo.Alloc()
-			*e = MemoEntry{Ok: args[4].(bool), End: int32(args[5].(int64)), Rule: int32(k.Rule), Min: int32(k.Min), Pos: int32(k.Pos)}
+			*e = MemoEntry{Ok: args[4].(bool), End: int32(args[5].(int64)), Rule: int32(k.Rule), Min: int32(k.Min)}
 			e.SetEnvKey(k.Env)
 			t := m.p.Memo
 			for k.Pos >= len(t.Slots) {
@@ -517,14 +524,14 @@ func TestEngineExecConformanceDetectsBrokenEngine(t *testing.T) {
 		// An edit that forgets its log moves the slots, and no entry learns how far.
 		"splice keeps no log": {op: "memo.splice", document: true, call: func(m *engineMachine, args []any) []any {
 			log := []DocEdit{{Start: int(args[0].(int64)), End: int(args[1].(int64)), Delta: int(args[2].(int64))}}
-			m.p.Memo.Splice(log[0].Start, log[0].End, log[0].Delta, func(e *MemoEntry) bool { return AdvanceEntry(e, log) })
+			m.p.Memo.Splice(log)
 			return nil
 		}},
 		// A lookup that applies each pending edit twice over: within the results, beyond the bound.
 		"lookup charges each edit twice": {op: "memo.lookup", document: true, controlled: true, want: "no event", call: func(m *engineMachine, args []any) []any {
 			e, found := m.p.MemoGet(m.key(args))
-			if found && e.Vgen != m.p.Gen {
-				for range m.p.Gen - e.Vgen {
+			if found && e.Vgen() != m.p.Gen {
+				for range m.p.Gen - e.Vgen() {
 					m.p.Spend()
 				}
 				if !m.p.AdvanceEntry(e, m.p.Edits[:m.p.Gen]) {

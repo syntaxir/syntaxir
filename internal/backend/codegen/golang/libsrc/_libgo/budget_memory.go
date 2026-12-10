@@ -115,7 +115,7 @@ func (c *BudgetControl) memoryUsed() uint64 {
 // from an earlier parse or new, counted from used, which alloc already keeps, the slots it has taken
 // (memBytes), the record of first calls, and the hash indexes of long chains (indexBytes).
 func (t *memoTable) chargedBytes() uint64 {
-	return t.memBytes + t.firstCalls.chargedBytes() + t.indexBytes + uint64(t.used)*256*memoEntryBytes
+	return t.memBytes + t.firstCalls.chargedBytes() + t.indexBytes + uint64(t.used)*256*memoEntryBytes + t.sides.bytes
 }
 
 // bytes returns the bytes of the capture-frame stack, counted by its capacity: its frame and slot
@@ -177,7 +177,7 @@ func (p *Parser) heldBytes() uint64 {
 
 // heldBytes returns the bytes of the typed parser's arenas in use and of its stacks.
 func (p *TParser) heldBytes() uint64 {
-	n := p.nodes.bytes() + p.vals.bytes() + p.frames.bytes() + p.fields.bytes() + p.memoSlab.bytes() + p.memoIndexBytes
+	n := p.nodes.bytes() + p.vals.bytes() + p.frames.bytes() + p.fields.bytes() + p.memoSlab.bytes() + p.memoSides.bytes + p.memoIndexBytes
 	n += p.matches.bytes() + p.matchesV.bytes()
 	n += uint64(cap(p.KidStack)+cap(p.saved)) * anyBytes
 	n += uint64(cap(p.Created)) * uint64(unsafe.Sizeof(TVal(nil)))
@@ -200,7 +200,7 @@ func (d *typedDocumentState) retainedBytes() uint64 {
 	n := uint64(len(d.slots)) * ptrBytes
 	for _, e := range d.slots {
 		for ; e != nil; e = e.next {
-			n += uint64(unsafe.Sizeof(tmemoEntry{}))
+			n += uint64(unsafe.Sizeof(tmemoEntry{})) + e.sideBytes()
 		}
 	}
 	return saturatingAdd(n, runBytes(d.runs))

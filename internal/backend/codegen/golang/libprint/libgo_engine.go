@@ -588,11 +588,12 @@ func engineTarget() *print.Target {
 		case "memo.examined":
 			return "int(" + a[0] + ".Examined)"
 		case "memo.before":
-			return a[0] + ".From < " + a[0] + ".Pos"
+			// The entry's position is the call's (reuse): a lookup applied the edits to the entry.
+			return "int(" + a[0] + ".From) < start"
 		case "memo.setPresent":
-			return fmt.Sprintf("%s.Present |= uint32(%s.present)", a[0], a[1])
+			return fmt.Sprintf("%[1]s.setPresent(p.Memo, %[1]s.Present()|uint32(%[2]s.present))", a[0], a[1])
 		case "memo.setExpected":
-			return fmt.Sprintf("%[1]s.Far = int32(%[2]s)\n%[1]s.SetExps(%[3]s)", a[0], a[1], a[2])
+			return fmt.Sprintf("%[1]s.Far = int32(%[2]s)\n%[1]s.SetExps(p.Memo, %[3]s)", a[0], a[1], a[2])
 		case "memo.pin":
 			return a[0] + ".Positional = true"
 		case "memo.seed":
@@ -602,11 +603,14 @@ func engineTarget() *print.Target {
 		case "memo.pinned":
 			return a[0] + ".Positional"
 		case "memo.shifted":
-			return a[0] + ".shifted"
+			return a[0] + ".shifted()"
 		case "memo.applied":
-			return "int(" + a[0] + ".Vgen)"
+			return "int(" + a[0] + ".Vgen())"
 		case "memo.advance":
-			return fmt.Sprintf("%[1]s.Pos += int32(%[4]s)\n%[1]s.End += int32(%[4]s)\n%[1]s.From, %[1]s.Examined = int32(%[2]s), uint32(%[3]s)\n%[1]s.Far += int32(%[4]s)\n%[1]s.shift += int32(%[7]s)\n%[1]s.shifted = %[5]s\n%[1]s.Vgen = uint32(%[6]s)",
+			// The lookups and the splice of the table give the entry its record of edits from the
+			// table before they apply edits (MemoEntry.withExt), so that the table counts it; an entry
+			// that no table holds takes one from the heap.
+			return fmt.Sprintf("%[1]s.End += int32(%[4]s)\n%[1]s.From, %[1]s.Examined = int32(%[2]s), uint32(%[3]s)\n%[1]s.Far += int32(%[4]s)\nx := %[1]s.ext(nil)\nx.shift += int32(%[7]s)\nx.shifted = %[5]s\nx.vgen = uint32(%[6]s)",
 				a[0], a[1], a[2], a[3], a[4], a[5], a[6])
 		case "edit.count":
 			return "len(" + a[0] + ")"
@@ -717,7 +721,7 @@ func engineTarget() *print.Target {
 				panic("core: the engine's memo.lookup needs its found result")
 			}
 			// A Document applies its edits to an entry when the entry is found (AdvanceEntry).
-			return fmt.Sprintf("%s, %s%sp.MemoGet(%s)\nif %[2]s && %[1]s.Vgen != p.Gen && !p.AdvanceEntry(%[1]s, p.Edits[:p.Gen]) {\n%[2]s = false\n}",
+			return fmt.Sprintf("%s, %s%sp.MemoGet(%s)\nif %[2]s && %[1]s.Vgen() != p.Gen && !p.AdvanceEntry(%[1]s.withExt(p.Memo), p.Edits[:p.Gen]) {\n%[2]s = false\n}",
 				e, found, op, key(a, a[4])), true
 		case "ctx.enter":
 			// The context of a call of a rule of no cycle, or outside every growth, is empty.
@@ -736,7 +740,7 @@ func engineTarget() *print.Target {
 			if len(dst) != 0 && dst[0] != "_" {
 				panic("core: the engine moves every value; doc.move has no result to read")
 			}
-			return fmt.Sprintf("if %s.shifted {\np.moveResult(%[1]s)\n}", a[0]), true
+			return fmt.Sprintf("if %s.shifted() {\np.moveResult(%[1]s)\n}", a[0]), true
 		case "ctx.pop":
 			return fmt.Sprintf("%s%sstoreMemo\nif %s.ctx {\n%[1]s = p.ctxPop(&%[3]s)\n}", dst[0], op, a[0]), true
 		case "memo.store":
@@ -749,8 +753,9 @@ func engineTarget() *print.Target {
 %[2]s, p.grown = p.grown, nil
 } else {
 %[2]s = p.entry(c.ctx)
-*%[2]s = MemoEntry{Node: %[3]s, Ok: %[4]s, End: int32(%[5]s), silent: %[6]s, Gen: p.Gen, Vgen: p.Gen}
-%[2]s.SetRecs(%[7]s)
+%[2]s.reset(MemoEntry{Node: %[3]s, Ok: %[4]s, End: int32(%[5]s), silent: %[6]s})
+%[2]s.setGens(p.Memo, p.Gen)
+%[2]s.SetRecs(p.Memo, %[7]s)
 }
 %[2]s = p.MemoPut(%[8]s, %[2]s)`, decl, e, a[7], a[4], a[5], a[6], a[8], key(a, a[9])), true
 		case "exp.copy":
@@ -776,11 +781,12 @@ if r.Leader {
 e = p.leaderEntry()
 } else {
 e = new(MemoEntry)
-*e = MemoEntry{Node: %s, Ok: %s, End: int32(%s), Examined: uint32(p.Hw), From: int32(p.lw), silent: %s, Gen: p.Gen, Vgen: p.Gen, Positional: r.Positional}
-e.SetRecs(%s)
+*e = MemoEntry{Node: %s, Ok: %s, End: int32(%s), Examined: uint32(p.Hw), From: int32(p.lw), silent: %s, Positional: r.Positional}
+e.setGens(p.Memo, p.Gen)
+e.SetRecs(p.Memo, %s)
 }
 e.Far = int32(%s)
-e.SetExps(%s)
+e.SetExps(p.Memo, %s)
 p.ctxKeep(&%s, %s, %s, %s, %s, e)`, a[8], a[5], a[6], a[7], a[9], a[10], a[11], a[0], a[1], a[2], a[3], a[4]), true
 		}
 		return "", false

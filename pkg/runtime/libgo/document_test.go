@@ -389,13 +389,13 @@ func TestDocumentMoveReplaysEditsOfSharedNodes(t *testing.T) {
 	second := nodeOfData(dataOf(Data{Kind: valueimpl.ListKind, Start: 5, End: 6}.WithElems([]*sxirvalue.Node{shared})))
 	// Two insertions before the values: the first adds two positions, the second removes them.
 	log := []documentEdit{{start: 0, end: 0, delta: 2, shift: 2, pend: 0}, {start: 0, end: 2, delta: -2, shift: -2, pend: 2}}
-	a := &memoEntry{node: first, shift: 2, shifted: true}
+	a := &memoEntry{node: first, memoSide: docSide(2, true)}
 	p := &Parser{Document: &documentState{}, edits: log[:1], gen: 1}
 	p.documentMove(a)
-	if D(first).Start != 7 || D(shared).Start != 7 || D(shared).Mark != 1 || a.shifted || a.ngen != 1 {
+	if D(first).Start != 7 || D(shared).Start != 7 || D(shared).Mark != 1 || a.shifted() || a.ngen() != 1 {
 		t.Fatalf("after the first edit: value at %d, shared node at %d of generation %d", D(first).Start, D(shared).Start, D(shared).Mark)
 	}
-	b := &memoEntry{node: second, shift: 0, shifted: true}
+	b := &memoEntry{node: second, memoSide: docSide(0, true)}
 	p = &Parser{Document: &documentState{}, edits: log, gen: 2}
 	p.documentMove(b)
 	if D(second).Start != 5 || D(shared).Start != 5 || D(shared).End != 6 || D(second).Mark != 2 || D(shared).Mark != 2 {
@@ -456,12 +456,12 @@ func TestDocumentMoveMovesEveryValue(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			p := &Parser{Document: &documentState{}, edits: []documentEdit{{start: 0, end: 0, delta: 1, shift: 1, pend: 0}}, gen: 1}
 			root, a := build(c.box)
-			e := &memoEntry{node: root, shift: 1, shifted: true}
+			e := &memoEntry{node: root, memoSide: docSide(1, true)}
 			if !p.documentMove(e) {
 				t.Fatal("the move refused the value")
 			}
-			if e.shift != 0 || e.shifted || e.ngen != 1 || e.node != root {
-				t.Fatalf("entry shift %d, shifted %v, generation %d", e.shift, e.shifted, e.ngen)
+			if e.shift() != 0 || e.shifted() || e.ngen() != 1 || e.node != root {
+				t.Fatalf("entry shift %d, shifted %v, generation %d", e.shift(), e.shifted(), e.ngen())
 			}
 			for i, n := range []*sxirvalue.Node{root, a, D(root).Elem(1)} {
 				if D(n).Start != 2 || D(n).End != 3 || D(n).Mark != 1 {
@@ -676,8 +676,8 @@ func TestDocumentMoveCopiesEmptyNodesPerMove(t *testing.T) {
 	a := nodeOfData(dataOf(Data{Kind: valueimpl.ListKind, Start: 3, End: 3}.WithElems([]*sxirvalue.Node{empty})))
 	b := nodeOfData(dataOf(Data{Kind: valueimpl.ListKind, Start: 3, End: 3}.WithElems([]*sxirvalue.Node{empty})))
 	p := &Parser{Document: &documentState{}, edits: []documentEdit{{start: 0, end: 0, delta: 2, shift: 2, pend: 0}}, gen: 1}
-	ea := &memoEntry{node: a, shift: 1, shifted: true}
-	eb := &memoEntry{node: b, shift: 2, shifted: true}
+	ea := &memoEntry{node: a, memoSide: docSide(1, true)}
+	eb := &memoEntry{node: b, memoSide: docSide(2, true)}
 	p.documentMove(ea)
 	p.documentMove(eb)
 	for _, c := range []struct {
@@ -705,8 +705,8 @@ func TestDocumentMoveReplaysShiftsPerMove(t *testing.T) {
 	// so the moves replay the edits since 1: one at 50 that adds 5 positions.
 	log := []documentEdit{{start: 0, end: 0, delta: 0, shift: 0, pend: 0}, {start: 50, end: 50, delta: 5, shift: 5, pend: 50}}
 	p := &Parser{Document: &documentState{}, edits: log, gen: 2}
-	ea := &memoEntry{node: before, shifted: true}
-	eb := &memoEntry{node: after, shifted: true}
+	ea := &memoEntry{node: before, memoSide: docSide(0, true)}
+	eb := &memoEntry{node: after, memoSide: docSide(0, true)}
 	p.documentMove(ea)
 	p.documentMove(eb)
 	if D(before).Start != 10 || D(after).Start != 105 || D(after).End != 106 {
@@ -716,11 +716,11 @@ func TestDocumentMoveReplaysShiftsPerMove(t *testing.T) {
 
 // TestDocumentCountsTheTrueSizes checks that the memory count of a Document holds the true sizes of
 // the memo entries and of the kept child stack: the entry chunks in use at the size of an entry,
-// 96 bytes where pointers have 8, and the stack once, by its capacity, held by the Document between
+// 72 bytes (80 for the typed library) where pointers have 8, and the stack once, by its capacity, held by the Document between
 // parses and by the parse during one.
 func TestDocumentCountsTheTrueSizes(t *testing.T) {
-	if unsafe.Sizeof(uintptr(0)) == 8 && (unsafe.Sizeof(memoEntry{}) != 96 || unsafe.Sizeof(tmemoEntry{}) != 96) {
-		t.Fatalf("memo entries have %d and %d bytes; the records of the memo give 96", unsafe.Sizeof(memoEntry{}), unsafe.Sizeof(tmemoEntry{}))
+	if unsafe.Sizeof(uintptr(0)) == 8 && (unsafe.Sizeof(memoEntry{}) != 72 || unsafe.Sizeof(tmemoEntry{}) != 80) {
+		t.Fatalf("memo entries have %d and %d bytes; the records of the memo give 72 and 80", unsafe.Sizeof(memoEntry{}), unsafe.Sizeof(tmemoEntry{}))
 	}
 	var during []string
 	parses := 0

@@ -104,7 +104,7 @@ func TestBudgetMemoKeyEqualityAndLongChains(t *testing.T) {
 	var head *state.MemoEntry
 	for i := 0; i < 320; i++ {
 		env := []any{i, long + fmt.Sprint(i)}
-		e := &state.MemoEntry{Rule: int32(i), Min: int32(i % 3), Pos: 0, Next: head}
+		e := &state.MemoEntry{Rule: int32(i), Min: int32(i % 3), Next: head}
 		e.SetEnvKey(env)
 		head = e
 	}
@@ -121,12 +121,12 @@ func TestBudgetMemoKeyEqualityAndLongChains(t *testing.T) {
 
 	// slices.Equal semantics distinguish a typed nil from a nil interface and equate nil/empty slices.
 	var typedNil *value.Node
-	table.Slots[0] = &state.MemoEntry{Rule: 9, Pos: 0}
+	table.Slots[0] = &state.MemoEntry{Rule: 9}
 	table.Slots[0].SetEnvKey([]any{typedNil})
 	if got, ok := p.MemoGet(state.MemoKey{Rule: 9, Pos: 0, Env: []any{nil}}); ok || got != nil {
 		t.Fatalf("typed-nil key matched nil interface: %v, %t", got, ok)
 	}
-	table.Slots[0] = &state.MemoEntry{Rule: 9, Pos: 0}
+	table.Slots[0] = &state.MemoEntry{Rule: 9}
 	if got, ok := p.MemoGet(state.MemoKey{Rule: 9, Pos: 0, Env: []any{}}); !ok || got == nil {
 		t.Fatalf("nil/empty key equality = %v, %t; want a hit", got, ok)
 	}

@@ -38,16 +38,16 @@ func TestDocumentEditKeepsMemo(t *testing.T) {
 			}
 			delta := len([]rune(ins)) - (end - start)
 			want := map[*state.MemoEntry]int{}
-			doc.Memo().Each(func(e *state.MemoEntry) {
+			doc.Memo().EachAt(func(pos int, e *state.MemoEntry) {
 				if !state.AdvanceEntry(e, doc.Edits()) {
 					return // invalidated by an earlier edit, and not looked up since
 				}
 				switch {
 				case e.Growing:
 				case int(e.Examined) <= start:
-					want[e] = int(e.Pos)
+					want[e] = pos
 				case int(e.From) >= end && !e.Positional && e.Recs().None():
-					want[e] = int(e.Pos) + delta
+					want[e] = pos + delta
 				}
 			})
 			if err := doc.Edit(start, end, ins); err != nil {
@@ -68,8 +68,8 @@ func TestDocumentEditKeepsMemo(t *testing.T) {
 					if !state.AdvanceEntry(e, doc.Edits()) {
 						continue
 					}
-					if int(e.Pos) != at {
-						t.Fatalf("edit %d: entry for position %d is listed at %d", i, e.Pos, at)
+					if int(e.From) != at && int(e.From) != at-1 {
+						t.Fatalf("edit %d: entry examined from %d is listed at %d", i, e.From, at)
 					}
 					got[e] = at
 				}

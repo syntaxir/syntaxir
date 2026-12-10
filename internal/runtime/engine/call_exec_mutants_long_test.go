@@ -20,18 +20,17 @@ import (
 // copy in place of the file.
 func TestCallProtocolMutantsFail(t *testing.T) {
 	const reuse = "if found && (!c.ctx || p.ctxAllows(&c, e)) && (!e.silent || p.Silent > 0) && "
-	const examine = "entry.Examined, entry.From, entry.Positional = p.Hw, p.lw, false"
+	const examine = "entry.Examined, entry.From, entry.Positional = uint32(p.Hw), int32(p.lw), false"
 	const route = "\tif store == storeMemo {\n"
-	const copyErrs = "Errs: p.recSince(rec)}"
 	runPrintedMutants(t, "internal/runtime/state/call_exec.go", []printedMutant{
 		{"a failed call keeps its recovered errors",
 			[]printedEdit{{"if !r.Leader && !ok {\n\t\tp.Recovered = p.Recovered[:rec]\n", "if !r.Leader && !ok {\n"}},
 			"^TestDocumentFailedEntriesHoldNoErrors$", []string{"syntaxir.dev/sxir/internal/runtime/document"}},
 		{"an entry examines no input beyond its position",
-			[]printedEdit{{examine, "entry.Examined, entry.From, entry.Positional = start, p.lw, false"}},
+			[]printedEdit{{examine, "entry.Examined, entry.From, entry.Positional = uint32(start), int32(p.lw), false"}},
 			"^TestDocumentMatchesFreshParse$", []string{"."}},
 		{"an entry examines nothing before its position",
-			[]printedEdit{{examine, "entry.Examined, entry.From, entry.Positional = p.Hw, start, false"}},
+			[]printedEdit{{examine, "entry.Examined, entry.From, entry.Positional = uint32(p.Hw), int32(start), false"}},
 			"^TestDocumentEntriesExamineFromTheirPosition$", []string{"syntaxir.dev/sxir/internal/runtime/document"}},
 		{"a call reuses a result evaluated in a lookahead",
 			[]printedEdit{{reuse, "if found && (!c.ctx || p.ctxAllows(&c, e)) && true && "}},
@@ -52,8 +51,8 @@ func TestCallProtocolMutantsFail(t *testing.T) {
 			[]printedEdit{
 				{"\tfar, inner := p.Unisolate(m)\n\tkept := p.Keep(inner)\n\tstore := storeMemo\n",
 					"\terrs := p.recSince(rec)\n\tfar, inner := p.Unisolate(m)\n\tkept := p.Keep(inner)\n\tstore := storeMemo\n"},
-				{"Gen: p.Gen, Vgen: p.Gen, " + copyErrs, "Gen: p.Gen, Vgen: p.Gen, Errs: errs}"},
-				{"Positional: r.Positional, " + copyErrs, "Positional: r.Positional, Errs: errs}"},
+				{"\t\t\tentry.SetRecs(p.Memo, p.recSince(rec))", "\t\t\tentry.SetRecs(p.Memo, errs)"},
+				{"\t\t\te.SetRecs(p.Memo, p.recSince(rec))", "\t\t\te.SetRecs(p.Memo, errs)"},
 			},
 			"^TestBudgetCallEndChargesErrorsAfterExpectations$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 	})
@@ -643,10 +642,10 @@ func TestDocumentReuseMutantsFail(t *testing.T) {
 	runPrintedMutants(t, "internal/runtime/state/document_exec.go", []printedMutant{
 		{"budget: seed kept", form(budgeted, "\tif e.Growing {\n\t\treturn false\n\t}\n", ""), "^TestAdvanceEntryMatchesItsContract$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 		{"budget: seed always valid", form(budgeted, "\tif e.Growing {\n\t\treturn false\n\t}\n", "\tif e.Growing {\n\t\treturn true\n\t}\n"), "^TestAdvanceEntryMatchesItsContract$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
-		{"budget: from wrong", form(budgeted, "from := e.From", "from := e.Pos"), "^TestAdvanceEntryMatchesItsContract$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
-		{"budget: examined wrong", form(budgeted, "examined := e.Examined", "examined := e.End"), "^TestAdvanceEntryMatchesItsContract$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
-		{"budget: shifted starts false", form(budgeted, "shifted := e.shifted", "shifted := false"), "^TestAdvanceEntryMatchesItsContract$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
-		{"budget: start at zero", form(budgeted, "for i = int(e.Vgen); i < len(log); i++ {", "for i = 0; i < len(log); i++ {"), "^TestEngineExecConformance$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"budget: from wrong", form(budgeted, "from := int(e.From)", "from := int(e.From) + 1"), "^TestAdvanceEntryMatchesItsContract$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"budget: examined wrong", form(budgeted, "examined := int(e.Examined)", "examined := int(e.End)"), "^TestAdvanceEntryMatchesItsContract$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"budget: shifted starts false", form(budgeted, "shifted := e.shifted()", "shifted := false"), "^TestAdvanceEntryMatchesItsContract$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"budget: start at zero", form(budgeted, "for i = int(e.Vgen()); i < len(log); i++ {", "for i = 0; i < len(log); i++ {"), "^TestEngineExecConformance$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 		{"budget: one edit short", form(budgeted, "i < len(log); i++ {", "i < len(log)-1; i++ {"), "^TestBudgetDocumentReuseCancellationAndFreshRetry$", []string{"syntaxir.dev/sxir/internal/runtime/document"}},
 		{"budget: before lt", form(budgeted, "if examined <= log[i].Start {", "if examined < log[i].Start {"), "^TestAdvanceEntryMatchesItsContract$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 		{"budget: before never", form(budgeted, "if examined <= log[i].Start {", "if false {"), "^TestAdvanceEntryMatchesItsContract$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
@@ -655,7 +654,7 @@ func TestDocumentReuseMutantsFail(t *testing.T) {
 		{"budget: after lower", form(budgeted, "from >= log[i].End &&", "from >= log[i].Start &&"), "^TestAdvanceEntryMatchesItsContract$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 		{"budget: after always", form(budgeted, "from >= log[i].End &&", "true &&"), "^TestAdvanceEntryMatchesItsContract$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 		{"budget: pin ignored", form(budgeted, " && !e.Positional", " "), "^TestAdvanceEntryMatchesItsContract$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
-		{"budget: errs ignored", form(budgeted, " && e.Errs.None()", ""), "^TestAdvanceEntryMatchesItsContract$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"budget: errs ignored", form(budgeted, " && e.Recs().None()", ""), "^TestAdvanceEntryMatchesItsContract$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 		{"budget: invalid keeps going", form(budgeted, "\t\t\treturn false\n\t\t}\n\t\tdelta", "\t\t\tcontinue\n\t\t}\n\t\tdelta"), "^TestAdvanceEntryMatchesItsContract$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 		{"budget: from not moved", form(budgeted, "\t\tfrom = from + delta\n", ""), "^TestAdvanceEntryMatchesItsContract$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 		{"budget: examined not moved", form(budgeted, "\t\texamined = examined + delta\n", ""), "^TestAdvanceEntryMatchesItsContract$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
@@ -664,22 +663,21 @@ func TestDocumentReuseMutantsFail(t *testing.T) {
 		{"budget: shifted always", form(budgeted, "shifted = shifted || vdelta != 0", "shifted = true"), "^TestAdvanceEntryMatchesItsContract$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 		{"budget: shifted overwritten", form(budgeted, "shifted = shifted || vdelta != 0", "shifted = vdelta != 0"), "^TestAdvanceEntryMatchesItsContract$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 		{"budget: shifted never", form(budgeted, "\t\tshifted = shifted || vdelta != 0\n", ""), "^TestAdvanceEntryMatchesItsContract$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
-		{"budget: pos not moved", form(budgeted, "\te.Pos += shift\n", ""), "^TestAdvanceEntryMatchesItsContract$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
-		{"budget: end not moved", form(budgeted, "\te.End += shift\n", ""), "^TestAdvanceEntryMatchesItsContract$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
-		{"budget: range not stored", form(budgeted, "\te.From, e.Examined = from, examined\n", ""), "^TestAdvanceEntryMatchesItsContract$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
-		{"budget: far not moved", form(budgeted, "\te.Far += shift\n", ""), "^TestAdvanceEntryMatchesItsContract$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
-		{"budget: value shift lost", form(budgeted, "\te.shift += int32(vshift)\n", ""), "^TestAdvanceEntryMatchesItsContract$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
-		{"budget: value shift replaced", form(budgeted, "e.shift += int32(vshift)", "e.shift = int32(vshift)"), "^TestAdvanceEntryMatchesItsContract$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
-		{"budget: shifted not stored", form(budgeted, "\te.shifted = shifted\n", ""), "^TestAdvanceEntryMatchesItsContract$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
-		{"budget: vgen not stored", form(budgeted, "\te.Vgen = uint32(len(log))\n", ""), "^TestAdvanceEntryMatchesItsContract$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
-		{"budget: partial publish", form(budgeted, "\t\tif !(from >= log[i].End", "\t\te.Vgen = uint32(i)\n\t\tif !(from >= log[i].End"), "^TestAdvanceEntryMatchesItsContract$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"budget: end not moved", form(budgeted, "\te.End += int32(shift)\n", ""), "^TestAdvanceEntryMatchesItsContract$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"budget: range not stored", form(budgeted, "\te.From, e.Examined = int32(from), uint32(examined)\n", ""), "^TestAdvanceEntryMatchesItsContract$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"budget: far not moved", form(budgeted, "\te.Far += int32(shift)\n", ""), "^TestAdvanceEntryMatchesItsContract$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"budget: value shift lost", form(budgeted, "\tx.shift += int32(vshift)\n", ""), "^TestAdvanceEntryMatchesItsContract$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"budget: value shift replaced", form(budgeted, "x.shift += int32(vshift)", "x.shift = int32(vshift)"), "^TestAdvanceEntryMatchesItsContract$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"budget: shifted not stored", form(budgeted, "\tx.shifted = shifted\n", ""), "^TestAdvanceEntryMatchesItsContract$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"budget: vgen not stored", form(budgeted, "\tx.vgen = uint32(len(log))\n", ""), "^TestAdvanceEntryMatchesItsContract$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"budget: partial publish", form(budgeted, "\t\tif !(from >= log[i].End", "\t\te.ext(nil).vgen = uint32(i)\n\t\tif !(from >= log[i].End"), "^TestAdvanceEntryMatchesItsContract$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 		{"plain: seed kept", form(plain, "\tif e.Growing {\n\t\treturn false\n\t}\n", ""), "^TestEngineExecConformance$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 		{"plain: seed always valid", form(plain, "\tif e.Growing {\n\t\treturn false\n\t}\n", "\tif e.Growing {\n\t\treturn true\n\t}\n"), "^TestEngineExecConformance$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
-		{"plain: from wrong", form(plain, "from := e.From", "from := e.Pos"), "^TestAdvanceEntryMatchesItsContract$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
-		{"plain: examined wrong", form(plain, "examined := e.Examined", "examined := e.End"), "^TestAdvanceEntryMatchesItsContract$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
-		{"plain: shifted starts false", form(plain, "shifted := e.shifted", "shifted := false"), "^TestAdvanceEntryMatchesItsContract$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
-		{"plain: start at zero", form(plain, "for i = int(e.Vgen); i < len(log); i++ {", "for i = 0; i < len(log); i++ {"), "^TestEngineExecConformance$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
-		{"plain: one edit short", form(plain, "i < len(log); i++ {", "i < len(log)-1; i++ {"), "^TestBudgetDocumentReuseCancellationAndFreshRetry$", []string{"syntaxir.dev/sxir/internal/runtime/document"}},
+		{"plain: from wrong", form(plain, "from := int(e.From)", "from := int(e.From) + 1"), "^TestAdvanceEntryMatchesItsContract$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"plain: examined wrong", form(plain, "examined := int(e.Examined)", "examined := int(e.End)"), "^TestAdvanceEntryMatchesItsContract$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"plain: shifted starts false", form(plain, "shifted := e.shifted()", "shifted := false"), "^TestAdvanceEntryMatchesItsContract$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"plain: start at zero", form(plain, "for i = int(e.Vgen()); i < len(log); i++ {", "for i = 0; i < len(log); i++ {"), "^TestEngineExecConformance$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"plain: one edit short", form(plain, "i < len(log); i++ {", "i < len(log)-1; i++ {"), "^TestEngineExecConformance$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 		{"plain: before lt", form(plain, "if examined <= log[i].Start {", "if examined < log[i].Start {"), "^TestAdvanceEntryMatchesItsContract$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 		{"plain: before never", form(plain, "if examined <= log[i].Start {", "if false {"), "^TestAdvanceEntryMatchesItsContract$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 		{"plain: before off by one", form(plain, "if examined <= log[i].Start {", "if examined <= log[i].Start+1 {"), "^TestAdvanceEntryMatchesItsContract$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
@@ -687,7 +685,7 @@ func TestDocumentReuseMutantsFail(t *testing.T) {
 		{"plain: after lower", form(plain, "from >= log[i].End &&", "from >= log[i].Start &&"), "^TestEngineExecConformance$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 		{"plain: after always", form(plain, "from >= log[i].End &&", "true &&"), "^TestEngineExecConformance$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 		{"plain: pin ignored", form(plain, " && !e.Positional", " "), "^TestAdvanceEntryMatchesItsContract$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
-		{"plain: errs ignored", form(plain, " && e.Errs.None()", ""), "^TestAdvanceEntryMatchesItsContract$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"plain: errs ignored", form(plain, " && e.Recs().None()", ""), "^TestAdvanceEntryMatchesItsContract$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 		{"plain: invalid keeps going", form(plain, "\t\t\treturn false\n\t\t}\n\t\tdelta", "\t\t\tcontinue\n\t\t}\n\t\tdelta"), "^TestDocumentMovesReusedTrees$", []string{"."}},
 		{"plain: from not moved", form(plain, "\t\tfrom = from + delta\n", ""), "^TestEngineExecConformance$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 		{"plain: examined not moved", form(plain, "\t\texamined = examined + delta\n", ""), "^TestAdvanceEntryMatchesItsContract$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
@@ -696,26 +694,29 @@ func TestDocumentReuseMutantsFail(t *testing.T) {
 		{"plain: shifted always", form(plain, "shifted = shifted || vdelta != 0", "shifted = true"), "^TestAdvanceEntryMatchesItsContract$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 		{"plain: shifted overwritten", form(plain, "shifted = shifted || vdelta != 0", "shifted = vdelta != 0"), "^TestAdvanceEntryMatchesItsContract$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 		{"plain: shifted never", form(plain, "\t\tshifted = shifted || vdelta != 0\n", ""), "^TestAdvanceEntryMatchesItsContract$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
-		{"plain: pos not moved", form(plain, "\te.Pos += shift\n", ""), "^TestEngineExecConformance$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
-		{"plain: end not moved", form(plain, "\te.End += shift\n", ""), "^TestAdvanceEntryMatchesItsContract$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
-		{"plain: range not stored", form(plain, "\te.From, e.Examined = from, examined\n", ""), "^TestEngineExecConformance$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
-		{"plain: far not moved", form(plain, "\te.Far += shift\n", ""), "^TestAdvanceEntryMatchesItsContract$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
-		{"plain: value shift lost", form(plain, "\te.shift += int32(vshift)\n", ""), "^TestAdvanceEntryMatchesItsContract$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
-		{"plain: value shift replaced", form(plain, "e.shift += int32(vshift)", "e.shift = int32(vshift)"), "^TestAdvanceEntryMatchesItsContract$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
-		{"plain: shifted not stored", form(plain, "\te.shifted = shifted\n", ""), "^TestAdvanceEntryMatchesItsContract$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
-		{"plain: vgen not stored", form(plain, "\te.Vgen = uint32(len(log))\n", ""), "^TestAdvanceEntryMatchesItsContract$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
-		{"plain: partial publish", form(plain, "\t\tif !(from >= log[i].End", "\t\te.Vgen = uint32(i)\n\t\tif !(from >= log[i].End"), "^TestAdvanceEntryMatchesItsContract$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"plain: end not moved", form(plain, "\te.End += int32(shift)\n", ""), "^TestAdvanceEntryMatchesItsContract$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"plain: range not stored", form(plain, "\te.From, e.Examined = int32(from), uint32(examined)\n", ""), "^TestEngineExecConformance$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"plain: far not moved", form(plain, "\te.Far += int32(shift)\n", ""), "^TestAdvanceEntryMatchesItsContract$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"plain: value shift lost", form(plain, "\tx.shift += int32(vshift)\n", ""), "^TestAdvanceEntryMatchesItsContract$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"plain: value shift replaced", form(plain, "x.shift += int32(vshift)", "x.shift = int32(vshift)"), "^TestAdvanceEntryMatchesItsContract$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"plain: shifted not stored", form(plain, "\tx.shifted = shifted\n", ""), "^TestAdvanceEntryMatchesItsContract$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"plain: vgen not stored", form(plain, "\tx.vgen = uint32(len(log))\n", ""), "^TestAdvanceEntryMatchesItsContract$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"plain: partial publish", form(plain, "\t\tif !(from >= log[i].End", "\t\te.ext(nil).vgen = uint32(i)\n\t\tif !(from >= log[i].End"), "^TestAdvanceEntryMatchesItsContract$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+	})
+	// The table applies the edit to the entries at the positions it replaces (MemoTable.Splice).
+	runPrintedMutants(t, "internal/runtime/state/memo.go", []printedMutant{
+		{"edit splice skips its start", []printedEdit{{"for pos := ed.Start; pos <= ed.End; pos++ {", "for pos := ed.Start + 1; pos <= ed.End; pos++ {"}}, "^TestEngineExecConformance$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"edit decides none", []printedEdit{{"\t\t\t\tif AdvanceEntry(e, edits) {\n", "\t\t\t\tif false {\n"}}, "^TestEngineExecConformance$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"edit keeps all", []printedEdit{{"\t\t\t\tif AdvanceEntry(e, edits) {\n", "\t\t\t\tif AdvanceEntry(e, edits) || true {\n"}}, "^TestEngineExecConformance$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"kept entry not moved", []printedEdit{{"\t\t\t\t\tto += ed.Delta\n", ""}}, "^TestEngineExecConformance$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 	})
 	runPrintedMutants(t, "internal/runtime/state/document_ops.go", []printedMutant{
-		{"edit not logged", []printedEdit{{"edits = append(edits, ed)\n\tt.Splice", "t.Splice"}}, "^TestBudgetDocumentReuseCancellationAndFreshRetry$", []string{"syntaxir.dev/sxir/internal/runtime/document"}},
-		{"edit splice wrong end", []printedEdit{{"t.Splice(ed.Start, ed.End, ed.Delta,", "t.Splice(ed.Start, ed.Start, ed.Delta,"}}, "^TestEngineExecConformance$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
-		{"edit decides none", []printedEdit{{"return AdvanceEntry(e, edits) })", "return false })"}}, "^TestEngineExecConformance$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
-		{"edit keeps all", []printedEdit{{"return AdvanceEntry(e, edits) })", "return true })"}}, "^TestEngineExecConformance$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
-		{"move base lost", []printedEdit{{"p.moveBase, p.baseShift = e.Gen, int(e.shift)\n", "p.moveBase, p.baseShift = 0, int(e.shift)\n"}}, "^TestDocMoveChargesAtItsBound$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
-		{"move shift lost", []printedEdit{{"p.moveBase, p.baseShift = e.Gen, int(e.shift)\n", "p.moveBase, p.baseShift = e.Gen, 0\n"}}, "^TestDocMoveChargesAtItsBound$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
-		{"entry gen kept", []printedEdit{{"e.Gen, e.shift, e.shifted = p.Gen, 0, false", "e.shift, e.shifted = 0, false"}}, "^TestDocMoveChargesAtItsBound$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
-		{"entry shift kept", []printedEdit{{"e.Gen, e.shift, e.shifted = p.Gen, 0, false", "e.Gen, e.shifted = p.Gen, false"}}, "^TestDocMoveChargesAtItsBound$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
-		{"entry shifted kept", []printedEdit{{"e.Gen, e.shift, e.shifted = p.Gen, 0, false", "e.Gen, e.shift = p.Gen, 0"}}, "^TestDocMoveChargesAtItsBound$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"edit not logged", []printedEdit{{"edits = append(edits, ed)\n\tt.Splice(edits)\n", "t.Splice(append(edits, ed))\n"}}, "^TestBudgetDocumentReuseCancellationAndFreshRetry$", []string{"syntaxir.dev/sxir/internal/runtime/document"}},
+		{"move base lost", []printedEdit{{"p.moveBase, p.baseShift = x.gen, int(x.shift)\n", "p.moveBase, p.baseShift = 0, int(x.shift)\n"}}, "^TestDocMoveChargesAtItsBound$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"move shift lost", []printedEdit{{"p.moveBase, p.baseShift = x.gen, int(x.shift)\n", "p.moveBase, p.baseShift = x.gen, 0\n"}}, "^TestDocMoveChargesAtItsBound$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"entry gen kept", []printedEdit{{"x.gen, x.shift, x.shifted = p.Gen, 0, false", "x.shift, x.shifted = 0, false"}}, "^TestDocMoveChargesAtItsBound$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"entry shift kept", []printedEdit{{"x.gen, x.shift, x.shifted = p.Gen, 0, false", "x.gen, x.shifted = p.Gen, false"}}, "^TestDocMoveChargesAtItsBound$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"entry shifted kept", []printedEdit{{"x.gen, x.shift, x.shifted = p.Gen, 0, false", "x.gen, x.shift = p.Gen, 0"}}, "^TestDocMoveChargesAtItsBound$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 		{"nil moved not made", []printedEdit{{"\tif n == nil {\n\t\treturn\n\t}\n\tif p.Moved == nil {\n\t\tp.Moved = map[*value.Node]*value.Node{}\n\t}\n\tif nodes.D(n).Start == nodes.D(n).End {\n\t\te.Node", "\tif n == nil {\n\t\treturn\n\t}\n\tif nodes.D(n).Start == nodes.D(n).End {\n\t\te.Node"}}, "^TestDocMoveChargesAtItsBound$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 		{"empty root not copied", []printedEdit{{"\t\te.Node = p.MoveEmpty(n, p.baseShift)\n\t} else if", "\t\tp.MoveEmpty(n, p.baseShift)\n\t} else if"}}, "^TestDocumentMovesReusedTrees$", []string{"."}},
 		{"root moved twice", []printedEdit{{"} else if nodes.D(n).Mark < p.Gen {\n\t\tp.MoveTree(n, p.ShiftOf(n))\n\t}\n\tp.ClearMovementSpend()\n}\n\n// ShiftOf", "} else {\n\t\tp.MoveTree(n, p.ShiftOf(n))\n\t}\n\tp.ClearMovementSpend()\n}\n\n// ShiftOf"}}, "^TestDocMoveChargesAtItsBound$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
@@ -797,9 +798,9 @@ func TestDocumentReuseMutantsFail(t *testing.T) {
 		{"take of the parse before kept", []printedEdit{{"\tp.runTakeLast(r, at, last)", "\tp.runTakeLast(r, at, last)\n\tif r.Old != nil {\n\t\tp.LastRuns[RunKey{r.Key.Site, at}] = &RunRecord{gen: uint32(last), Elems: r.Old}\n\t}"}}, "^TestRunOperationsChargeNoEvent$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 	})
 	runPrintedMutants(t, "internal/runtime/state/call_exec.go", []printedMutant{
-		{"lookup no advance", []printedEdit{{"if found && e.Vgen != p.Gen && !p.AdvanceEntry(e, p.Edits[:p.Gen]) {", "if false {"}}, "^TestBudgetDocumentReuseCancellationAndFreshRetry$", []string{"syntaxir.dev/sxir/internal/runtime/document"}},
-		{"reuse always moves", []printedEdit{{"\t\tif e.shifted {\n", "\t\tif true {\n"}}, "^TestBudgetDiagnosticRecoveredLists$", []string{"syntaxir.dev/sxir/internal/runtime/vm"}},
-		{"reuse never moves", []printedEdit{{"\t\tif e.shifted {\n", "\t\tif false {\n"}}, "^TestBudgetDocumentStaleMemoCallReplayIsBounded$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"lookup no advance", []printedEdit{{"if found && e.Vgen() != p.Gen && !p.AdvanceEntry(e.withExt(p.Memo), p.Edits[:p.Gen]) {", "if false {"}}, "^TestBudgetDocumentReuseCancellationAndFreshRetry$", []string{"syntaxir.dev/sxir/internal/runtime/document"}},
+		{"reuse always moves", []printedEdit{{"\t\tif e.shifted() {\n", "\t\tif true {\n"}}, "^TestBudgetDiagnosticRecoveredLists$", []string{"syntaxir.dev/sxir/internal/runtime/vm"}},
+		{"reuse never moves", []printedEdit{{"\t\tif e.shifted() {\n", "\t\tif false {\n"}}, "^TestBudgetDocumentStaleMemoCallReplayIsBounded$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 	})
 }
 
@@ -912,5 +913,21 @@ func TestCaptureFrameMutantsFail(t *testing.T) {
 		{"a level gives back the frames of its operator parts",
 			[]printedEdit{{"\tv, ok := p.operatorsRuleExpr(r, min)\n\tp.Depth--\n", "\ttop := p.FrameTop()\n\tv, ok := p.operatorsRuleExpr(r, min)\n\tp.RewindFrames(top)\n\tp.Depth--\n"}},
 			"^TestOperatorsCarryKeepsItsFrame$", []string{"."}},
+	})
+}
+
+// TestMemoRecordMutantsFail binds the records of the memo entries (internal/runtime/state/memo_entry.go):
+// each mutant loses a part that an entry keeps outside its 72 bytes, or the record itself, and the
+// tests named for it must fail.
+func TestMemoRecordMutantsFail(t *testing.T) {
+	state := []string{"syntaxir.dev/sxir/internal/runtime/state"}
+	runPrintedMutants(t, "internal/runtime/state/memo_entry.go", []printedMutant{
+		{"a stored entry without a record loses its edits", []printedEdit{{"\tif g != 0 || e.x != nil {\n\t\tx := e.ext(t)\n", "\tif e.x != nil {\n\t\tx := e.ext(t)\n"}}, "^TestMemoEntryKeepsWhatItIsGiven$", state},
+		{"a parse of a Document loses the edits of new entries", []printedEdit{{"\tif g != 0 || e.x != nil {\n\t\tx := e.ext(t)\n", "\tif e.x != nil {\n\t\tx := e.ext(t)\n"}}, "^TestDocumentMovesReusedTrees$", []string{"."}},
+		{"the errors of an entry without a rare part are lost", []printedEdit{{"if rs.err == nil && rs.list == nil && e.rareOrNil() == nil {", "if e.rareOrNil() == nil {"}}, "^TestMemoEntryKeepsWhatItIsGiven$", state},
+		{"a set of several expectations is lost", []printedEdit{{"\t\tr.expp, r.expN = unsafe.SliceData(s), r.expN&sideErrList|uint32(len(s))\n", "\t\t_ = r\n"}}, "^TestMemoEntryKeepsWhatItIsGiven$", state},
+		{"a present set of a leader of 16 or more is lost", []printedEdit{{"\te.rare(t).present = s\n", "\t_ = e.rare(t)\n"}}, "^TestMemoEntryKeepsWhatItIsGiven$", state},
+		{"a cleared entry drops its records", []printedEdit{{"\t*e = MemoEntry{x: x}\n", "\t*e = MemoEntry{}\n"}}, "^TestMemoEntryKeepsWhatItIsGiven$", state},
+		{"a cleared entry keeps the edits of its last result", []printedEdit{{"\t\t*x = memoExt{rare: r}\n", ""}}, "^TestMemoEntryKeepsWhatItIsGiven$", state},
 	})
 }

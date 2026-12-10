@@ -101,7 +101,7 @@ func TestDocumentMoveWithoutControl(t *testing.T) {
 	}
 	for _, empty := range []int{1, movedKept, movedKept + 1} {
 		p, n, empties := moves(empty)
-		e := &MemoEntry{Node: n, shift: 1, shifted: true, Gen: 0}
+		e := ptr(docEntry(MemoEntry{Node: n}, 0, 0, 1, true))
 		p.moveResult(e)
 		if nodes.D(n).Start != 3 || nodes.D(n).End != 6 {
 			t.Fatalf("%d empty children: the root is [%d,%d), want [3,6)", empty, nodes.D(n).Start, nodes.D(n).End)

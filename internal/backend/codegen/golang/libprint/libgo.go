@@ -279,7 +279,7 @@ func goTarget(s goSpec) *print.Target {
 		names[s.fn] = s.name
 	}
 	libGoActionNames(names)
-	entryType, valueField, alloc := "memoEntry", "node", "p.memo.alloc()"
+	valueField, alloc, sides := "node", "p.memo.alloc()", "&p.memo.sides"
 	attemptType := "operatorsRuleAttempt"
 	// carry and carryType are the field of the carry of an Operators Rule activation and its type.
 	carry, carryType := "carry", "operatorsRuleCarry"
@@ -303,7 +303,7 @@ func goTarget(s goSpec) *print.Target {
 			names[s.fn] = s.name
 		}
 		libGoActionNames(names)
-		entryType, valueField, alloc = "tmemoEntry", "val", "p.memoSlab.one()"
+		valueField, alloc, sides = "val", "p.memoSlab.one()", "&p.memoSides"
 		attemptType, created = "toperatorsRuleAttempt", "Created"
 		carry, carryType = "tcarry", "toperatorsRuleCarry"
 		rule = func(r string) string { return r + ".Rule" }
@@ -598,7 +598,7 @@ func goTarget(s goSpec) *print.Target {
 		case "memo.value":
 			return a[0] + "." + valueField
 		case "memo.setExpected":
-			return fmt.Sprintf("%s.far = int32(%s)\n%s.setExps(%s)", a[0], a[1], a[0], a[2])
+			return fmt.Sprintf("%s.far = int32(%s)\n%s.setExps(%s, %s)", a[0], a[1], a[0], sides, a[2])
 		case "obs.memoHit":
 			return "p.Observation.memoHit()"
 		case "obs.enter":
@@ -639,19 +639,20 @@ func goTarget(s goSpec) *print.Target {
 			if typed {
 				// The typed library moves a value by its shift (typedMove), so a value has to move exactly
 				// when the shift is not zero.
-				return "(" + a[0] + ".shift != 0)"
+				return "(" + a[0] + ".shift() != 0)"
 			}
-			return a[0] + ".shifted"
+			return a[0] + ".shifted()"
 		case "memo.applied":
-			return "int(" + a[0] + ".vgen)"
+			return "int(" + a[0] + ".vgen())"
 		case "memo.advance":
-			s := fmt.Sprintf("%[1]s.end += int32(%[4]s)\n%[1]s.from, %[1]s.examined = int32(%[2]s), uint32(%[3]s)\n%[1]s.far += int32(%[4]s)\n%[1]s.shift += int32(%[6]s)\n%[1]s.vgen = uint32(%[5]s)",
+			// The edits go to the entry's record of edits, which a lookup gives it (memo.lookup).
+			s := fmt.Sprintf("%[1]s.end += int32(%[4]s)\n%[1]s.from, %[1]s.examined = int32(%[2]s), uint32(%[3]s)\n%[1]s.far += int32(%[4]s)\n%[1]s.ext(nil).shift += int32(%[6]s)\n%[1]s.x.vgen = uint32(%[5]s)",
 				a[0], a[1], a[2], a[3], a[5], a[6])
 			if typed {
 				// The shifted flag of the typed library is the shift's (memo.shifted): it does not record it.
 				return s
 			}
-			return s + fmt.Sprintf("\n%s.shifted = %s", a[0], a[4])
+			return s + fmt.Sprintf("\n%s.x.shifted = %s", a[0], a[4])
 		case "edit.count":
 			return "len(" + a[0] + ")"
 		case "edit.start", "edit.end", "edit.delta", "edit.shift":
@@ -689,7 +690,7 @@ func goTarget(s goSpec) *print.Target {
 		case "ctx.before":
 			return a[0] + ".from < " + a[1]
 		case "ctx.allows":
-			return fmt.Sprintf("%s.memoAllows(%s.present)", a[0], a[1])
+			return fmt.Sprintf("%s.memoAllows(%s.presentSet())", a[0], a[1])
 		case "ctx.active":
 			return a[0] + ".ctx"
 		case "ctx.lookup":
@@ -703,7 +704,7 @@ func goTarget(s goSpec) *print.Target {
 		case "ctx.storeCtx":
 			return "storeCtx"
 		case "memo.setPresent":
-			return fmt.Sprintf("%s.present |= %s.present", a[0], a[1])
+			return fmt.Sprintf("%[1]s.setPresentSet(%[3]s, %[1]s.presentSet()|%[2]s.present)", a[0], a[1], sides)
 		case "ctx.keep":
 			return fmt.Sprintf("p.ctxKeep(&%s, %s.Id, %s, %s, %s, &ctxResult{%s: %s, ok: %s, end: %s, examined: p.examinedNow(), from: p.fromNow(), silent: %s, errs: %s, far: %s, expected: %s})",
 				a[0], a[1], a[2], a[3], a[4], valueField, a[8], a[5], a[6], a[7], a[9], a[10], a[11])
@@ -789,7 +790,7 @@ func goTarget(s goSpec) *print.Target {
 			if dst[1] != "_" {
 				s += "\n" + dst[1] + op + dst[0] + " != nil"
 				// A Document applies its edits to an entry when the entry is found (advanceEntry).
-				s += fmt.Sprintf("\nif %[2]s && %[1]s.vgen != p.gen && !p.advanceEntry(%[1]s, p.edits) {\n%[2]s = false\n}", dst[0], dst[1])
+				s += fmt.Sprintf("\nif %[2]s && %[1]s.vgen() != p.gen && !p.advanceEntry(%[1]s.withExt(%[3]s), p.edits) {\n%[2]s = false\n}", dst[0], dst[1], sides)
 			}
 			return s, true
 		case "ctx.enter":
@@ -815,13 +816,10 @@ p.lastKept = p.arena[off:len(p.arena):len(p.arena)]
 			return fmt.Sprintf("%s, %s%sp.docExamined, p.docLow\np.docExamined, p.docLow = %s, %s", dst[0], dst[1], op, a[0], a[0]), true
 		case "memo.store":
 			e := dst[0]
-			fields := fmt.Sprintf("%s: %s, ok: %s, end: int32(%s), silent: %s", valueField, a[7], a[4], a[5], a[6])
-			fields += ", vgen: p.gen"
-			if !typed {
-				// The nodes of the value hold positions of the current text (documentMove).
-				fields += ", ngen: p.gen"
-			}
-			return fmt.Sprintf("%s%s%s\n*%s = %s{%s}\n%[4]s.setRecs(%[9]s)\n%[4]s = p.memoPut(%[7]s, %[8]s, %[4]s)", e, op, alloc, e, entryType, fields, key(), a[9], a[8]), true
+			// The entry keeps its records for the new result (memoSide.reset). The positions of the
+			// entry, and of the nodes of its value, are those of the current text (documentMove).
+			return fmt.Sprintf("%[1]s%[2]s%[3]s\n%[1]s.%[4]s, %[1]s.next = %[5]s, nil\n%[1]s.reset(memoSide{ok: %[6]s, end: int32(%[7]s), silent: %[8]s})\n%[1]s.setGens(%[9]s, p.gen)\n%[1]s.setRecs(%[9]s, %[10]s)\n%[1]s = p.memoPut(%[11]s, %[12]s, %[1]s)",
+				e, op, alloc, valueField, a[7], a[4], a[5], a[6], sides, a[8], key(), a[9]), true
 		}
 		return "", false
 	}

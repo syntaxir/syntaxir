@@ -32,14 +32,14 @@ func TestDocumentEntriesExamineFromTheirPosition(t *testing.T) {
 			rng := rand.New(rand.NewSource(11))
 			for i := 0; i < 300; i++ {
 				doc.Parse()
-				doc.Memo().Each(func(e *state.MemoEntry) {
+				doc.Memo().EachAt(func(pos int, e *state.MemoEntry) {
 					if !state.AdvanceEntry(e, doc.Edits()) {
 						return
 					}
-					if e.From != e.Pos && e.From != e.Pos-1 {
-						t.Fatalf("%v, edit %d: entry of rule %d at %d examined from %d", b, i, e.Rule, e.Pos, e.From)
+					if int(e.From) != pos && int(e.From) != pos-1 {
+						t.Fatalf("%v, edit %d: entry of rule %d at %d examined from %d", b, i, e.Rule, pos, e.From)
 					}
-					if e.From < e.Pos {
+					if int(e.From) < pos {
 						before++
 					}
 				})
@@ -80,13 +80,13 @@ func TestDocumentFailedEntriesHoldNoErrors(t *testing.T) {
 		rng := rand.New(rand.NewSource(12))
 		for i := 0; i < 300; i++ {
 			doc.Parse()
-			doc.Memo().Each(func(e *state.MemoEntry) {
+			doc.Memo().EachAt(func(pos int, e *state.MemoEntry) {
 				if e.Ok || !state.AdvanceEntry(e, doc.Edits()) {
 					return
 				}
 				failed++
 				if !e.Recs().None() {
-					t.Fatalf("%v, edit %d: failed entry of rule %d at %d holds %d recovered errors", b, i, e.Rule, e.Pos, e.Recs().Len())
+					t.Fatalf("%v, edit %d: failed entry of rule %d at %d holds %d recovered errors", b, i, e.Rule, pos, e.Recs().Len())
 				}
 			})
 			cur := []rune(doc.Text())

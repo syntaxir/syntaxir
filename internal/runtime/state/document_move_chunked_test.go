@@ -74,7 +74,7 @@ func TestDocMoveChunkedList(t *testing.T) {
 					p := docParser()
 					p.Edits = append(p.Edits, DocEdit{Delta: 1})
 					p.Gen = 1
-					e := &MemoEntry{Node: m.root, shift: 1, shifted: true}
+					e := ptr(docEntry(MemoEntry{Node: m.root}, 0, 0, 1, true))
 					charges[ci] = spent(p, func() { p.moveResult(e) })
 					got := e.Node
 					if emptyRoot == (got == m.root) {
@@ -135,7 +135,7 @@ func TestDocMoveLeafWithFields(t *testing.T) {
 	p := docParser()
 	p.Edits = append(p.Edits, DocEdit{Delta: 1})
 	p.Gen = 1
-	p.moveResult(&MemoEntry{Node: root, shift: 1, shifted: true})
+	p.moveResult(ptr(docEntry(MemoEntry{Node: root}, 0, 0, 1, true)))
 	if nodes.D(g).Start != 2 || nodes.D(f).Start != 2 || nodes.D(f).End != 3 || nodes.D(f).Mark != 1 {
 		t.Fatalf("the node at [%d,%d) holds a field node at [%d,%d) of generation %d, want [2,3) and [2,3) of 1", nodes.D(g).Start, nodes.D(g).End, nodes.D(f).Start, nodes.D(f).End, nodes.D(f).Mark)
 	}
@@ -151,7 +151,7 @@ func TestDocMoveNodeWithElements(t *testing.T) {
 	p := docParser()
 	p.Edits = append(p.Edits, DocEdit{Delta: 1})
 	p.Gen = 1
-	p.moveResult(&MemoEntry{Node: root, shift: 1, shifted: true})
+	p.moveResult(ptr(docEntry(MemoEntry{Node: root}, 0, 0, 1, true)))
 	if nodes.D(g).Start != 2 || nodes.D(leaf).Start != 2 || nodes.D(leaf).End != 3 || nodes.D(leaf).Mark != 1 {
 		t.Fatalf("the node at [%d,%d) holds an element at [%d,%d) of generation %d, want [2,3) and [2,3) of 1", nodes.D(g).Start, nodes.D(g).End, nodes.D(leaf).Start, nodes.D(leaf).End, nodes.D(leaf).Mark)
 	}

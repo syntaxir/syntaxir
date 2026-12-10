@@ -75,10 +75,10 @@ func (p *Parser) Call(r *Rule, min int) (*sxirvalue.Node, bool) {
 	}
 	e := p.memoGet(r.Id, start, min, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r)))
 	found := e != nil
-	if found && e.vgen != p.gen && !p.advanceEntry(e, p.edits) {
+	if found && e.vgen() != p.gen && !p.advanceEntry(e.withExt(&p.memo.sides), p.edits) {
 		found = false
 	}
-	if found && c.memoAllows(e.present) && (!e.silent || p.Silent > 0) && !p.insertsRule(r) {
+	if found && c.memoAllows(e.presentSet()) && (!e.silent || p.Silent > 0) && !p.insertsRule(r) {
 		p.MergeExpected(int(e.far), e.exps())
 		if !e.ok {
 			return nil, false
@@ -129,13 +129,15 @@ func (p *Parser) Call(r *Rule, min int) (*sxirvalue.Node, bool) {
 			}
 		}
 		entry := p.memo.alloc()
-		*entry = memoEntry{node: v, ok: ok, end: int32(p.Pos), silent: p.Silent > 0, vgen: p.gen, ngen: p.gen}
-		entry.setRecs(p.recSince(rec))
+		entry.node, entry.next = v, nil
+		entry.reset(memoSide{ok: ok, end: int32(p.Pos), silent: p.Silent > 0})
+		entry.setGens(&p.memo.sides, p.gen)
+		entry.setRecs(&p.memo.sides, p.recSince(rec))
 		entry = p.memoPut(r.Id, start, min, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r)), entry)
-		entry.present |= c.present
+		entry.setPresentSet(&p.memo.sides, entry.presentSet()|c.present)
 		if !(p.Silent > 0) || entry.silent {
 			entry.far = int32(far)
-			entry.setExps(kept)
+			entry.setExps(&p.memo.sides, kept)
 		}
 	} else if store == storeCtx {
 		if (len(p.Recovered) - rec) > 0 {
@@ -442,10 +444,10 @@ func (p *TParser) callBody(r *TRule, min int) (any, bool) {
 	}
 	e := p.memoGet(r.Id, start, min, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)))
 	found := e != nil
-	if found && e.vgen != p.gen && !p.advanceEntry(e, p.edits) {
+	if found && e.vgen() != p.gen && !p.advanceEntry(e.withExt(&p.memoSides), p.edits) {
 		found = false
 	}
-	if found && c.memoAllows(e.present) && (!e.silent || p.Silent > 0) && !p.insertsRule(r.Rule) {
+	if found && c.memoAllows(e.presentSet()) && (!e.silent || p.Silent > 0) && !p.insertsRule(r.Rule) {
 		p.Observation.memoHit()
 		if p.track {
 			p.documentTouch(int(e.examined))
@@ -504,13 +506,15 @@ func (p *TParser) callBody(r *TRule, min int) (any, bool) {
 			}
 		}
 		entry := p.memoSlab.one()
-		*entry = tmemoEntry{val: v, ok: ok, end: int32(p.Pos), silent: p.Silent > 0, vgen: p.gen}
-		entry.setRecs(p.recSince(rec))
+		entry.val, entry.next = v, nil
+		entry.reset(memoSide{ok: ok, end: int32(p.Pos), silent: p.Silent > 0})
+		entry.setGens(&p.memoSides, p.gen)
+		entry.setRecs(&p.memoSides, p.recSince(rec))
 		entry = p.memoPut(r.Id, start, min, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)), entry)
-		entry.present |= c.present
+		entry.setPresentSet(&p.memoSides, entry.presentSet()|c.present)
 		if !(p.Silent > 0) || entry.silent {
 			entry.far = int32(far)
-			entry.setExps(kept)
+			entry.setExps(&p.memoSides, kept)
 			if p.track {
 				entry.examined, entry.from, entry.pinned = uint32(p.docExamined), int32(p.docLow), false
 			}
@@ -568,10 +572,10 @@ func (p *TParser) CallMemo(r *TRule, inv func(*TParser) (any, bool)) (any, bool)
 	}
 	e := p.memoGet(r.Id, start, 0, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)))
 	found := e != nil
-	if found && e.vgen != p.gen && !p.advanceEntry(e, p.edits) {
+	if found && e.vgen() != p.gen && !p.advanceEntry(e.withExt(&p.memoSides), p.edits) {
 		found = false
 	}
-	if found && c.memoAllows(e.present) && (!e.silent || p.Silent > 0) && !p.insertsRule(r.Rule) {
+	if found && c.memoAllows(e.presentSet()) && (!e.silent || p.Silent > 0) && !p.insertsRule(r.Rule) {
 		p.Observation.memoHit()
 		if p.track {
 			p.documentTouch(int(e.examined))
@@ -630,13 +634,15 @@ func (p *TParser) CallMemo(r *TRule, inv func(*TParser) (any, bool)) (any, bool)
 			}
 		}
 		entry := p.memoSlab.one()
-		*entry = tmemoEntry{val: v, ok: ok, end: int32(p.Pos), silent: p.Silent > 0, vgen: p.gen}
-		entry.setRecs(p.recSince(rec))
+		entry.val, entry.next = v, nil
+		entry.reset(memoSide{ok: ok, end: int32(p.Pos), silent: p.Silent > 0})
+		entry.setGens(&p.memoSides, p.gen)
+		entry.setRecs(&p.memoSides, p.recSince(rec))
 		entry = p.memoPut(r.Id, start, 0, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)), entry)
-		entry.present |= c.present
+		entry.setPresentSet(&p.memoSides, entry.presentSet()|c.present)
 		if !(p.Silent > 0) || entry.silent {
 			entry.far = int32(far)
-			entry.setExps(kept)
+			entry.setExps(&p.memoSides, kept)
 			if p.track {
 				entry.examined, entry.from, entry.pinned = uint32(p.docExamined), int32(p.docLow), false
 			}
@@ -887,10 +893,10 @@ func (p *Parser) callMemo(r *Rule, min int) (*sxirvalue.Node, bool) {
 	}
 	e := p.memoGet(r.Id, start, min, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r)))
 	found := e != nil
-	if found && e.vgen != p.gen && !p.advanceEntry(e, p.edits) {
+	if found && e.vgen() != p.gen && !p.advanceEntry(e.withExt(&p.memo.sides), p.edits) {
 		found = false
 	}
-	if found && c.memoAllows(e.present) && (!e.silent || p.Silent > 0) && (!(p.Document != nil) || p.documentMove(e)) && !p.insertsRule(r) {
+	if found && c.memoAllows(e.presentSet()) && (!e.silent || p.Silent > 0) && (!(p.Document != nil) || p.documentMove(e)) && !p.insertsRule(r) {
 		p.Observation.memoHit()
 		if p.track {
 			p.documentTouch(int(e.examined))
@@ -963,13 +969,15 @@ func (p *Parser) callMemo(r *Rule, min int) (*sxirvalue.Node, bool) {
 			}
 		}
 		entry := p.memo.alloc()
-		*entry = memoEntry{node: v, ok: ok, end: int32(p.Pos), silent: p.Silent > 0, vgen: p.gen, ngen: p.gen}
-		entry.setRecs(p.recSince(rec))
+		entry.node, entry.next = v, nil
+		entry.reset(memoSide{ok: ok, end: int32(p.Pos), silent: p.Silent > 0})
+		entry.setGens(&p.memo.sides, p.gen)
+		entry.setRecs(&p.memo.sides, p.recSince(rec))
 		entry = p.memoPut(r.Id, start, min, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r)), entry)
-		entry.present |= c.present
+		entry.setPresentSet(&p.memo.sides, entry.presentSet()|c.present)
 		if !(p.Silent > 0) || entry.silent {
 			entry.far = int32(far)
-			entry.setExps(kept)
+			entry.setExps(&p.memo.sides, kept)
 			if p.track {
 				if p.Document != nil {
 					entry.examined, entry.from, entry.pinned = uint32(p.docExamined), int32(p.docLow), false
@@ -1114,10 +1122,10 @@ func (p *TParser) DocumentCall(r *TRule, min int, inv func(*TParser) (any, bool)
 	}
 	e := p.memoGet(r.Id, start, min, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)))
 	found := e != nil
-	if found && e.vgen != p.gen && !p.advanceEntry(e, p.edits) {
+	if found && e.vgen() != p.gen && !p.advanceEntry(e.withExt(&p.memoSides), p.edits) {
 		found = false
 	}
-	if found && c.memoAllows(e.present) && (!e.silent || p.Silent > 0) && p.typedMove(e) && !p.insertsRule(r.Rule) {
+	if found && c.memoAllows(e.presentSet()) && (!e.silent || p.Silent > 0) && p.typedMove(e) && !p.insertsRule(r.Rule) {
 		p.Observation.memoHit()
 		p.documentTouch(int(e.examined))
 		if int(e.from) < start {
@@ -1187,13 +1195,15 @@ func (p *TParser) DocumentCall(r *TRule, min int, inv func(*TParser) (any, bool)
 			}
 		}
 		entry := p.memoSlab.one()
-		*entry = tmemoEntry{val: v, ok: ok, end: int32(p.Pos), silent: p.Silent > 0, vgen: p.gen}
-		entry.setRecs(p.recSince(rec))
+		entry.val, entry.next = v, nil
+		entry.reset(memoSide{ok: ok, end: int32(p.Pos), silent: p.Silent > 0})
+		entry.setGens(&p.memoSides, p.gen)
+		entry.setRecs(&p.memoSides, p.recSince(rec))
 		entry = p.memoPut(r.Id, start, min, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)), entry)
-		entry.present |= c.present
+		entry.setPresentSet(&p.memoSides, entry.presentSet()|c.present)
 		if !(p.Silent > 0) || entry.silent {
 			entry.far = int32(far)
-			entry.setExps(kept)
+			entry.setExps(&p.memoSides, kept)
 			entry.examined, entry.from, entry.pinned = uint32(p.docExamined), int32(p.docLow), false
 			if r.Positional {
 				entry.pinned = true
@@ -1237,15 +1247,15 @@ func (p *Parser) advanceEntry(e *memoEntry, log []documentEdit) bool {
 	if false {
 		return false
 	}
-	if len(log)-int(e.vgen) > 128 {
+	if len(log)-int(e.vgen()) > 128 {
 		return false
 	}
 	from := int(e.from)
 	examined := int(e.examined)
 	shift := 0
 	vshift := 0
-	shifted := e.shifted
-	for i = int(e.vgen); i < len(log); i++ {
+	shifted := e.shifted()
+	for i = int(e.vgen()); i < len(log); i++ {
 		if examined <= int(log[i].start) {
 			continue
 		}
@@ -1263,9 +1273,9 @@ func (p *Parser) advanceEntry(e *memoEntry, log []documentEdit) bool {
 	e.end += int32(shift)
 	e.from, e.examined = int32(from), uint32(examined)
 	e.far += int32(shift)
-	e.shift += int32(vshift)
-	e.vgen = uint32(len(log))
-	e.shifted = shifted
+	e.ext(nil).shift += int32(vshift)
+	e.x.vgen = uint32(len(log))
+	e.x.shifted = shifted
 	return true
 }
 
@@ -1288,15 +1298,15 @@ func advanceEntry(e *memoEntry, log []documentEdit) bool {
 	if false {
 		return false
 	}
-	if len(log)-int(e.vgen) > 128 {
+	if len(log)-int(e.vgen()) > 128 {
 		return false
 	}
 	from := int(e.from)
 	examined := int(e.examined)
 	shift := 0
 	vshift := 0
-	shifted := e.shifted
-	for i = int(e.vgen); i < len(log); i++ {
+	shifted := e.shifted()
+	for i = int(e.vgen()); i < len(log); i++ {
 		if examined <= int(log[i].start) {
 			continue
 		}
@@ -1314,9 +1324,9 @@ func advanceEntry(e *memoEntry, log []documentEdit) bool {
 	e.end += int32(shift)
 	e.from, e.examined = int32(from), uint32(examined)
 	e.far += int32(shift)
-	e.shift += int32(vshift)
-	e.vgen = uint32(len(log))
-	e.shifted = shifted
+	e.ext(nil).shift += int32(vshift)
+	e.x.vgen = uint32(len(log))
+	e.x.shifted = shifted
 	return true
 }
 
@@ -1339,15 +1349,15 @@ func (p *TParser) advanceEntry(e *tmemoEntry, log []documentEdit) bool {
 	if false {
 		return false
 	}
-	if len(log)-int(e.vgen) > 128 {
+	if len(log)-int(e.vgen()) > 128 {
 		return false
 	}
 	from := int(e.from)
 	examined := int(e.examined)
 	shift := 0
 	vshift := 0
-	shifted := (e.shift != 0)
-	for i = int(e.vgen); i < len(log); i++ {
+	shifted := (e.shift() != 0)
+	for i = int(e.vgen()); i < len(log); i++ {
 		if examined <= int(log[i].start) {
 			continue
 		}
@@ -1365,8 +1375,8 @@ func (p *TParser) advanceEntry(e *tmemoEntry, log []documentEdit) bool {
 	e.end += int32(shift)
 	e.from, e.examined = int32(from), uint32(examined)
 	e.far += int32(shift)
-	e.shift += int32(vshift)
-	e.vgen = uint32(len(log))
+	e.ext(nil).shift += int32(vshift)
+	e.x.vgen = uint32(len(log))
 	return true
 }
 
@@ -1389,15 +1399,15 @@ func advanceTEntry(e *tmemoEntry, log []documentEdit) bool {
 	if false {
 		return false
 	}
-	if len(log)-int(e.vgen) > 128 {
+	if len(log)-int(e.vgen()) > 128 {
 		return false
 	}
 	from := int(e.from)
 	examined := int(e.examined)
 	shift := 0
 	vshift := 0
-	shifted := (e.shift != 0)
-	for i = int(e.vgen); i < len(log); i++ {
+	shifted := (e.shift() != 0)
+	for i = int(e.vgen()); i < len(log); i++ {
 		if examined <= int(log[i].start) {
 			continue
 		}
@@ -1415,8 +1425,8 @@ func advanceTEntry(e *tmemoEntry, log []documentEdit) bool {
 	e.end += int32(shift)
 	e.from, e.examined = int32(from), uint32(examined)
 	e.far += int32(shift)
-	e.shift += int32(vshift)
-	e.vgen = uint32(len(log))
+	e.ext(nil).shift += int32(vshift)
+	e.x.vgen = uint32(len(log))
 	return true
 }
 

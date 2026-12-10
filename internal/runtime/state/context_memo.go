@@ -88,7 +88,7 @@ func KeepSeedResults(t *MemoTable, p *Parser) {
 		return
 	}
 	for _, k := range p.keptSeedResults {
-		k.e.Present = ^uint32(0)
+		k.e.setPresent(t, ^uint32(0))
 		t.Put(k.key, k.e)
 	}
 }

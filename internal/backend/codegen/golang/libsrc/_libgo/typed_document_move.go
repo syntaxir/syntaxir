@@ -59,9 +59,9 @@ func (p *TParser) tmove(v any, shift int) any {
 // (memo.advance): the entry takes the moved copy of its value (TMove). It reports true, as every value
 // of the typed library moves.
 func (p *TParser) typedMove(e *tmemoEntry) bool {
-	if e.shift != 0 {
-		e.val = p.tmove(e.val, int(e.shift))
-		e.shift = 0
+	if s := e.shift(); s != 0 {
+		e.val = p.tmove(e.val, int(s))
+		e.x.shift = 0
 	}
 	return true
 }

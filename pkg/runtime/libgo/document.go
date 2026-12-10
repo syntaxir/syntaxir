@@ -356,8 +356,8 @@ func (t *memoTable) splice(log []documentEdit) {
 		for e := t.slots[i]; e != nil; {
 			next := e.next
 			// The entry accounts for the edits before this one first, at its slot; this one then keeps
-			// it at its position or moves it by the delta.
-			if advanceEntry(e, log[:len(log)-1]) {
+			// it at its position or moves it by the delta. The record of the edits comes from the table.
+			if advanceEntry(e.withExt(&t.sides), log[:len(log)-1]) {
 				to := pos
 				if int(e.examined) > int(ed.start) {
 					to += int(ed.delta)
@@ -385,8 +385,9 @@ func (t *memoTable) splice(log []documentEdit) {
 
 // retire returns e to the free list of the table, dropping what it refers to.
 func (t *memoTable) retire(e *memoEntry) {
-	*e = memoEntry{next: t.free}
-	t.free = e
+	e.node = nil
+	e.clear()
+	e.next, t.free = t.free, e
 }
 
 // documentMove brings the positions of the value of the memo entry e, which edits have shifted
@@ -405,12 +406,12 @@ func (t *memoTable) retire(e *memoEntry) {
 // never modified; they are copied, moving with the node that contains them (or, at the root, with
 // the memo entry).
 func (p *Parser) documentMove(e *memoEntry) bool {
-	if !e.shifted {
+	if !e.shifted() {
 		return true
 	}
-	n := e.node
-	p.moveBase, p.baseShift = e.ngen, int(e.shift)
-	e.ngen, e.shift, e.shifted = p.gen, 0, false
+	n, x := e.node, e.x
+	p.moveBase, p.baseShift = x.ngen, int(x.shift)
+	x.ngen, x.shift, x.shifted = p.gen, 0, false
 	if n == nil {
 		return true
 	}

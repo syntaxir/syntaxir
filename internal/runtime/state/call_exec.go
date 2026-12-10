@@ -181,17 +181,17 @@ func (p *Parser) CallBegin(r *Rule, min int, st *CallState) (*sxirvalue.Node, bo
 		return seed.Node, true, true
 	}
 	e, found := p.MemoGet(MemoKey{Rule: r.ID, Pos: start, Min: min, Env: env.Env, MissingSilent: env.Missing, DocOnly: p.docOnlyMemo(r)})
-	if found && e.Vgen != p.Gen && !p.AdvanceEntry(e, p.Edits[:p.Gen]) {
+	if found && e.Vgen() != p.Gen && !p.AdvanceEntry(e.withExt(p.Memo), p.Edits[:p.Gen]) {
 		found = false
 	}
 	if found && (!c.ctx || p.ctxAllows(&c, e)) && (!e.silent || p.Silent > 0) && !(p.Missing != nil && r.Missing) {
 		p.touch(int(e.Examined))
-		if e.From < e.Pos {
+		if int(e.From) < start {
 			p.lw = Min2(p.lw, start+-1)
 		}
 		p.Stats.Reused++
 		p.MergeExpected(int(e.Far), e.Exps())
-		if e.shifted {
+		if e.shifted() {
 			p.moveResult(e)
 		}
 		if !e.Ok {
@@ -275,14 +275,15 @@ func (p *Parser) CallEnd(r *Rule, st *CallState, v *sxirvalue.Node, ok bool) (*s
 			entry, p.grown = p.grown, nil
 		} else {
 			entry = p.entry(c.ctx)
-			*entry = MemoEntry{Node: v, Ok: ok, End: int32(p.Pos), silent: p.Silent > 0, Gen: p.Gen, Vgen: p.Gen}
-			entry.SetRecs(p.recSince(rec))
+			entry.reset(MemoEntry{Node: v, Ok: ok, End: int32(p.Pos), silent: p.Silent > 0})
+			entry.setGens(p.Memo, p.Gen)
+			entry.SetRecs(p.Memo, p.recSince(rec))
 		}
 		entry = p.MemoPut(MemoKey{Rule: r.ID, Pos: start, Min: min, Env: env.Env, MissingSilent: env.Missing, DocOnly: p.docOnlyMemo(r)}, entry)
-		entry.Present |= uint32(c.present)
+		entry.setPresent(p.Memo, entry.Present()|uint32(c.present))
 		if !(p.Silent > 0) || entry.silent {
 			entry.Far = int32(far)
-			entry.SetExps(kept)
+			entry.SetExps(p.Memo, kept)
 			entry.Examined, entry.From, entry.Positional = uint32(p.Hw), int32(p.lw), false
 			if r.Positional {
 				entry.Positional = true
@@ -298,11 +299,12 @@ func (p *Parser) CallEnd(r *Rule, st *CallState, v *sxirvalue.Node, ok bool) (*s
 			e = p.leaderEntry()
 		} else {
 			e = new(MemoEntry)
-			*e = MemoEntry{Node: v, Ok: ok, End: int32(p.Pos), Examined: uint32(p.Hw), From: int32(p.lw), silent: p.Silent > 0, Gen: p.Gen, Vgen: p.Gen, Positional: r.Positional}
-			e.SetRecs(p.recSince(rec))
+			*e = MemoEntry{Node: v, Ok: ok, End: int32(p.Pos), Examined: uint32(p.Hw), From: int32(p.lw), silent: p.Silent > 0, Positional: r.Positional}
+			e.setGens(p.Memo, p.Gen)
+			e.SetRecs(p.Memo, p.recSince(rec))
 		}
 		e.Far = int32(far)
-		e.SetExps(kept)
+		e.SetExps(p.Memo, kept)
 		p.ctxKeep(&c, r, start, min, env, e)
 	}
 	if c.framed {

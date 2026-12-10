@@ -268,7 +268,7 @@ func (m *rtMachine) Call(o *code.Op, args []any) (res []any) {
 		rule, pos, level, env := key()
 		e := p.memoGet(rule, pos, level, env, false)
 		found := e != nil
-		if found && e.vgen != p.gen && !p.advanceEntry(e, p.edits) {
+		if found && e.vgen() != p.gen && !p.advanceEntry(e.withExt(&p.memo.sides), p.edits) {
 			found = false
 		}
 		return []any{e, found}
@@ -278,8 +278,12 @@ func (m *rtMachine) Call(o *code.Op, args []any) (res []any) {
 		// Every entry the call protocol stores has a record of the input it examined. An entry here
 		// stands for one without a record until memo.examine: it examined everything (unrecorded), so
 		// every edit drops it.
-		*e = memoEntry{ok: args[4].(bool), end: int32(i(5)), silent: args[6].(bool), vgen: p.gen}
-		e.setRecs(recoveredErrors(args[8]))
+		e.node, e.next = nil, nil
+		e.reset(memoSide{ok: args[4].(bool), end: int32(i(5)), silent: args[6].(bool)})
+		if p.gen != 0 {
+			e.ext(&p.memo.sides).vgen = p.gen
+		}
+		e.setRecs(&p.memo.sides, recoveredErrors(args[8]))
 		e.from, e.examined = unrecorded()
 		return []any{p.memoPut(rule, pos, level, env, false, e)}
 	case "memo.ok":
@@ -546,15 +550,19 @@ func (m *typedMachine) Call(o *code.Op, args []any) (res []any) {
 	case "memo.lookup":
 		e := p.memoGet(i(0), i(1), i(2), m.vals[args[3].(int64)], false)
 		found := e != nil
-		if found && e.vgen != p.gen && !p.advanceEntry(e, p.edits) {
+		if found && e.vgen() != p.gen && !p.advanceEntry(e.withExt(&p.memoSides), p.edits) {
 			found = false
 		}
 		return []any{e, found}
 	case "memo.store":
 		e := p.memoSlab.one()
 		// As in the node binding, an entry stands for one without a record until memo.examine.
-		*e = tmemoEntry{ok: args[4].(bool), end: int32(i(5)), silent: args[6].(bool), vgen: p.gen}
-		e.setRecs(recoveredErrors(args[8]))
+		e.val, e.next = nil, nil
+		e.reset(memoSide{ok: args[4].(bool), end: int32(i(5)), silent: args[6].(bool)})
+		if p.gen != 0 {
+			e.ext(&p.memoSides).vgen = p.gen
+		}
+		e.setRecs(&p.memoSides, recoveredErrors(args[8]))
 		e.from, e.examined = unrecorded()
 		return []any{p.memoPut(i(0), i(1), i(2), m.vals[args[3].(int64)], false, e)}
 	case "memo.ok":
@@ -876,7 +884,7 @@ func TestExecConformanceDetectsBrokenLib(t *testing.T) {
 		"splice drops an entry that examined nothing": {op: "memo.splice", document: true, call: func(m *rtMachine, args []any) []any {
 			for _, head := range m.p.memo.slots {
 				for e := head; e != nil; e = e.next {
-					if pos := m.posOf(e); e.vgen == m.p.gen && int(e.from) == pos && int(e.examined) == pos {
+					if pos := m.posOf(e); e.vgen() == m.p.gen && int(e.from) == pos && int(e.examined) == pos {
 						e.from, e.examined = unrecorded()
 					}
 				}
@@ -894,7 +902,7 @@ func TestExecConformanceDetectsBrokenLib(t *testing.T) {
 		"splice moves an entry that examined the unit before the edit's end": {op: "memo.splice", call: func(m *rtMachine, args []any) []any {
 			for _, head := range m.p.memo.slots {
 				for e := head; e != nil; e = e.next {
-					if e.vgen == m.p.gen && !isUnrecorded(e) {
+					if e.vgen() == m.p.gen && !isUnrecorded(e) {
 						e.from = max(e.from, int32(m.posOf(e)))
 					}
 				}
@@ -906,7 +914,7 @@ func TestExecConformanceDetectsBrokenLib(t *testing.T) {
 		"splice moves an entry with recovered errors": {op: "memo.splice", call: func(m *rtMachine, args []any) []any {
 			for _, head := range m.p.memo.slots {
 				for e := head; e != nil; e = e.next {
-					e.setRecs(recEntry{})
+					e.setRecs(nil, recEntry{})
 				}
 			}
 			confEdit(m.p, byteEdit(int(args[0].(int64)), int(args[1].(int64)), int(args[2].(int64))))
@@ -943,7 +951,7 @@ func TestExecConformanceDetectsBrokenLib(t *testing.T) {
 			}
 			e := m.p.memoGet(int(args[0].(int64)), int(args[1].(int64)), int(args[2].(int64)), m.vals[args[3].(int64)], false)
 			found := e != nil
-			if found && e.vgen != m.p.gen && !m.p.advanceEntry(e, m.p.edits) {
+			if found && e.vgen() != m.p.gen && !m.p.advanceEntry(e.withExt(&m.p.memo.sides), m.p.edits) {
 				found = false
 			}
 			return []any{e, found}
@@ -1015,7 +1023,7 @@ func TestExecConformanceDetectsBrokenTypedLib(t *testing.T) {
 		"splice moves an entry with recovered errors": func(m *typedMachine) {
 			for _, head := range m.p.memoSlots {
 				for e := head; e != nil; e = e.next {
-					e.setRecs(recEntry{})
+					e.setRecs(nil, recEntry{})
 				}
 			}
 		},
