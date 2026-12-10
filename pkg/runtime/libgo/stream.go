@@ -232,7 +232,7 @@ func (p *Parser) StreamStart() {
 	} else {
 		p.frameSlab = nil
 	}
-	p.nodeSlab, p.ptrSlab, p.fieldSlab = nil, nil, nil
+	p.nodeSlab, p.ptrSlab, p.fieldSlab, p.sideSlab = nil, nil, nil, nil
 	p.Stream.nodeChunks = 0
 	// The chunks of the prefix stay in use for the whole stream; commits return only those taken
 	// since.
@@ -291,7 +291,7 @@ func (p *Parser) streamRelease() {
 	// the node chunk is nearly used up or more than one chunk was started.
 	if len(p.nodeSlab) < nodeChunk/8 || s.nodeChunks >= 2 {
 		letGo := p.memUsed
-		p.nodeSlab, p.ptrSlab, p.fieldSlab = nil, nil, nil
+		p.nodeSlab, p.ptrSlab, p.fieldSlab, p.sideSlab = nil, nil, nil, nil
 		if !nodeFrameScratch {
 			p.frameSlab = nil
 		}

@@ -2394,4 +2394,4 @@ func s13(p *rt.TParser) (any, bool) {
 
 const _ = types.SXIRSchema_0fda6438ed7aedd2
 
-const _ = rt.Protocol55
+const _ = rt.Protocol56

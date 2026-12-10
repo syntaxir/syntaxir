@@ -61,10 +61,12 @@ func TestDocumentChangesConservativeGraphEquality(t *testing.T) {
 	if equalChangeSnapshots(changeGraphSnapshot(t, a), changeGraphSnapshot(t, b)) {
 		t.Fatal("field order omitted")
 	}
-	for _, pair := range [][2]*valueimpl.Node{{{}, nodes.Ptr(nodes.Data{}.WithElems([]*valueimpl.Node{}))}, {{}, nodes.Ptr(valueimpl.NewData(nil, 0, 0, 0).WithFields(valueimpl.Fields{}))}} {
-		if equalChangeSnapshots(changeGraphSnapshot(t, pair[0]), changeGraphSnapshot(t, pair[1])) {
-			t.Fatal("nil versus empty omitted")
-		}
+	if equalChangeSnapshots(changeGraphSnapshot(t, &valueimpl.Node{}), changeGraphSnapshot(t, nodes.Ptr(valueimpl.NewData(nil, 0, 0, 0).WithFields(valueimpl.Fields{})))) {
+		t.Fatal("nil versus empty fields omitted")
+	}
+	// A node keeps no empty element list: no elements and empty elements are one node.
+	if !equalChangeSnapshots(changeGraphSnapshot(t, &valueimpl.Node{}), changeGraphSnapshot(t, nodes.Ptr(nodes.Data{}.WithElems([]*valueimpl.Node{})))) {
+		t.Fatal("empty elements differ from none")
 	}
 	x, y := changeGraphSnapshot(t, a), changeGraphSnapshot(t, cloneStored(a))
 	x.parseError = &value.SyntaxError{Pos: 1, Line: 1, Col: 2, Expected: []string{"x"}}

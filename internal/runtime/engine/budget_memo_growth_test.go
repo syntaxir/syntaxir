@@ -21,7 +21,7 @@ func TestBudgetMemoGrowthFailureCleanup(t *testing.T) {
 
 rule expr = expr "a" / "a"`)
 	p := state.AcquirePooledParser(&prog.sharedProgram)
-	retained := nodes.Ptr(valueimpl.NewString(nil, 0, 0, "retained", 0).WithElems([]*valueimpl.Node{nodes.Ptr(valueimpl.NewString(nil, 0, 0, "child", 0))}))
+	retained := nodes.Ptr(valueimpl.NewElems(nil, 0, 0, []*valueimpl.Node{nodes.Ptr(valueimpl.NewString(nil, 0, 0, "child", 0))}, 0).WithFields(valueimpl.Fields{{Name: "text", Value: "retained"}}))
 	before, _ := json.Marshal(sxirvalue.NodeOf(retained))
 	key := state.MemoKey{Rule: prog.ByName["expr"].ID}
 	g := p.GrowBegin(key, inlinedRules(t, prog)[prog.ByName["expr"].ID])

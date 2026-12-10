@@ -16,6 +16,7 @@ import (
 const (
 	ptrBytes    = uint64(unsafe.Sizeof((*valueimpl.Node)(nil)))
 	fieldBytes  = uint64(unsafe.Sizeof(valueimpl.NodeField{}))
+	sideBytes   = uint64(unsafe.Sizeof(valueimpl.Side{}))
 	anyBytes    = uint64(unsafe.Sizeof(any(nil)))
 	intBytes    = uint64(unsafe.Sizeof(0))
 	stringBytes = uint64(unsafe.Sizeof(""))

@@ -107,5 +107,5 @@ func (c *EvalCtx) elemSpan(it *valueimpl.Node) (int, int, bool) {
 // box is the operation val.box: x in a box with the build range of c.
 func (c *EvalCtx) box(x any) *valueimpl.Node {
 	s, e := c.span()
-	return c.P.NewNode(valueimpl.NewData(valueimpl.BoxKind, int32(s), int32(e), 0).WithBox(x))
+	return c.P.NewBox(x, int32(s), int32(e))
 }

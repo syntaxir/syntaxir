@@ -1,4 +1,4 @@
-protocol 55
+protocol 56
 const BaseString untyped int = 0
 const ExpFar ExpID = 536870912
 const IdAny ExpID = 0
@@ -226,6 +226,7 @@ method (*Parser) MissingActivation() int
 method (*Parser) MissingLen() int
 method (*Parser) MissingScope(ExpID) int
 method (*Parser) MissingScopeEnd(int)
+method (*Parser) NewBox(any, int32, int32) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*Parser) NewBranch(*syntaxir.dev/sxir/pkg/runtime/value/impl.Kind, int32, int32, []*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*Parser) NewBranchOrdinary(*syntaxir.dev/sxir/pkg/runtime/value/impl.Kind, int32, int32, []*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*Parser) NewErrorNode(int, *syntaxir.dev/sxir/pkg/runtime/value.SyntaxError) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
@@ -234,6 +235,7 @@ method (*Parser) NewMissingNode(int, string, *syntaxir.dev/sxir/pkg/runtime/valu
 method (*Parser) NewNode(Data) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*Parser) NewNodeElems(Data, []*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*Parser) NewNodeOrdinary(Data) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
+method (*Parser) NewSide() *syntaxir.dev/sxir/pkg/runtime/value/impl.Side
 method (*Parser) NewTerminal(int32, int32, string) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*Parser) NewTerminalOrdinary(int32, int32, string) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*Parser) NextOrdinary() (rune, int, bool)
@@ -470,12 +472,14 @@ method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked) With(int, *N, syntaxi
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) All() iter.Seq2[int, syntaxir.dev/sxir/pkg/runtime/value/impl.Ref[N]]
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) AppendElems([]*N, syntaxir.dev/sxir/pkg/runtime/value/impl.Shifter[N]) []*N
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) AppendElemsAt([]*N, int32, syntaxir.dev/sxir/pkg/runtime/value/impl.Shifter[N]) []*N
+method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) AttachFields([]string, []*N, syntaxir.dev/sxir/pkg/runtime/value/impl.Fields, syntaxir.dev/sxir/pkg/runtime/value/impl.SideAlloc)
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) Backward() iter.Seq2[int, syntaxir.dev/sxir/pkg/runtime/value/impl.Ref[N]]
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) Box() any
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) Chunked() *syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked[N]
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) Cursor() syntaxir.dev/sxir/pkg/runtime/value/impl.ElemCursor[N]
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) Elem(int) (*N, int32)
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) Fields() syntaxir.dev/sxir/pkg/runtime/value/impl.Fields
+method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) First() (*N, bool)
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) Flat() ([]*N, bool)
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) Fresh() bool
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) InitElems([]*N)
@@ -492,6 +496,7 @@ method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) SetElem(int, *N, syntaxi
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) SetElems([]*N)
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) SetField(string, any)
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) SetFields(syntaxir.dev/sxir/pkg/runtime/value/impl.Fields)
+method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) SetFieldsIn(syntaxir.dev/sxir/pkg/runtime/value/impl.Fields, syntaxir.dev/sxir/pkg/runtime/value/impl.SideAlloc)
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) SetFresh(bool)
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) SetKind(*syntaxir.dev/sxir/pkg/runtime/value/impl.Kind)
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) SetLabeled(bool)
@@ -599,6 +604,8 @@ type syntaxir.dev/sxir/pkg/runtime/value/impl.NodeField struct{Name string; Valu
 type syntaxir.dev/sxir/pkg/runtime/value/impl.Ref[N any] struct{Node *N; Dist int32}
 type syntaxir.dev/sxir/pkg/runtime/value/impl.Shape uint8
 type syntaxir.dev/sxir/pkg/runtime/value/impl.Shifter[N any] func(*N, int32) *N
+type syntaxir.dev/sxir/pkg/runtime/value/impl.Side struct{}
+type syntaxir.dev/sxir/pkg/runtime/value/impl.SideAlloc interface{NewSide() *syntaxir.dev/sxir/pkg/runtime/value/impl.Side}
 type tmatcher = func(*TParser) (any, bool)
 type tundo struct{}
 type typedDocumentState struct{}

@@ -41,6 +41,8 @@ func TestTraversalPublicFacade(t *testing.T) {
 		if err := node.WriteJSON(&output); err != nil || output.Len() == 0 {
 			t.Fatal(err)
 		}
+		// A node holds one payload: the text goes before the node is made its own element.
+		nodes.SetNodeText(nodes.Stored(node), "")
 		nodes.SetNodeElems(nodes.Stored(node), []*valueimpl.Node{nodes.Stored(node)})
 		var cycle *value.CycleError
 		if err := value.Walk(node, func(value.WalkVisit) (value.WalkAction, error) { return value.WalkContinue, nil }); !errors.As(err, &cycle) {
