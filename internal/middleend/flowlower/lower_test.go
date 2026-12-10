@@ -317,7 +317,7 @@ func r() (value, bool) {
           flow.expect([exp 0], $pos)
           exit L16
         }
-        flow.advance(size)
+        flow.advance(size, size)
         if ($pos == flow.markPos(x1)) {
           exit L16
         }

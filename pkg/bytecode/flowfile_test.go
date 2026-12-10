@@ -45,7 +45,7 @@ func flowModule() *bytecode.Module {
 		{Op: bytecode.FlowStep, Dst: []int{1}, Args: []int{1}},
 		{Op: bytecode.FlowSilent, Imm: bytecode.FlowSilenceOf{Delta: 1, Site: 3}},
 		{Op: bytecode.FlowSilent, Imm: bytecode.FlowSilenceOf{Delta: -1, Site: -1, Ok: true}},
-		{Op: bytecode.FlowAdvance, Args: []int{1}},
+		{Op: bytecode.FlowAdvance, Args: []int{1, 1}},
 		{Op: bytecode.FlowInClass, Dst: []int{2}, Args: []int{5}, Imm: 0},
 		{Op: bytecode.FlowAtAnchor, Dst: []int{2}, Imm: 3},
 		{Op: bytecode.FlowMatchLit, Dst: []int{0, 2}, Imm: bytecode.FlowLitOf{Str: 0, Exp: bytecode.FixedExps, Fold: true}},

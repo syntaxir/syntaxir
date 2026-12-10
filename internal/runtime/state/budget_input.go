@@ -61,8 +61,15 @@ func (p *Parser) countUnits(n int) {
 // Advance moves the position past the size units of a character that a terminal matched, and counts
 // them.
 func (p *Parser) Advance(size int) {
+	p.AdvanceUnits(size, size)
+}
+
+// AdvanceUnits moves the position past size position units of a character that a terminal matched,
+// and counts the units compute units for it. The two differ where the position unit is not the
+// compute unit (a UTF-8 window advances by bytes and counts characters).
+func (p *Parser) AdvanceUnits(size, units int) {
 	p.Pos += size
-	p.countUnits(size)
+	p.countUnits(units)
 }
 
 // RangeText is node.rangeText: the input of the range [start, end) of a node. In a stream, the text

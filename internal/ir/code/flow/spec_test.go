@@ -189,7 +189,7 @@ func TestSpecOperandsNegative(t *testing.T) {
 	d[OpSkipBegin] = [2]string{"", "slot"}
 	errs := strings.Join(operandErrors(t, d), "\n")
 	for _, want := range []string{
-		`flow.advance: the specification lists the operands "n int", the code declares "count int"`,
+		`flow.advance: the specification lists the operands "n int, u int", the code declares "count int"`,
 		"flow.reset: the specification lists the operands",
 		"flow.pushKid: the specification lists the operands",
 		`flow.skipBegin: the specification lists the immediate "site", the code declares "slot"`,

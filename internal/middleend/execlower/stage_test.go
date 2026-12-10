@@ -111,7 +111,7 @@ func TestLowerCancelled(t *testing.T) {
 		m := flowModule()
 		m.Funcs[0].Attrs = &flow.Attrs{Vars: []string{"ok"}}
 		for range cancel.PollStride {
-			m.Funcs[0].Body.Stmts = append(m.Funcs[0].Body.Stmts, &code.Do{Call: &code.Call{Callee: flow.OpAdvance, Args: []code.Expr{code.Int(1)}}})
+			m.Funcs[0].Body.Stmts = append(m.Funcs[0].Body.Stmts, &code.Do{Call: &code.Call{Callee: flow.OpAdvance, Args: []code.Expr{code.Int(1), code.Int(1)}}})
 		}
 		return m
 	}

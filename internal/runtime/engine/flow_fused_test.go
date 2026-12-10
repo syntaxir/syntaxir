@@ -59,7 +59,7 @@ func composed(in bytecode.FlowInstr, at int, fresh func() int) []bytecode.FlowIn
 		seq = append(seq,
 			bytecode.FlowInstr{Op: bytecode.FlowStep, Dst: []int{last}, Args: []int{last}},
 			bytecode.FlowInstr{Op: bytecode.FlowMatchClass, Dst: []int{ch, size, ok}, Imm: test},
-			bytecode.FlowInstr{Op: bytecode.FlowAdvance, Args: []int{size}})
+			bytecode.FlowInstr{Op: bytecode.FlowAdvance, Args: []int{size, size}})
 		exit := len(seq) - 2
 		if n >= 0 {
 			one := fresh()
@@ -92,7 +92,7 @@ func composed(in bytecode.FlowInstr, at int, fresh func() int) []bytecode.FlowIn
 		seq = append(seq,
 			bytecode.FlowInstr{Op: bytecode.FlowStep, Dst: []int{last}, Args: []int{last}},
 			bytecode.FlowInstr{Op: bytecode.FlowMatchClass, Dst: []int{ch, size, ok}, Imm: x.Test},
-			bytecode.FlowInstr{Op: bytecode.FlowAdvance, Args: []int{size}},
+			bytecode.FlowInstr{Op: bytecode.FlowAdvance, Args: []int{size, size}},
 			bytecode.FlowInstr{Op: bytecode.FlowConst, Dst: []int{one}, Imm: 1},
 			bytecode.FlowInstr{Op: bytecode.FlowAdd, Dst: []int{n}, Args: []int{n, one}})
 		exit := len(seq) - 4
@@ -122,7 +122,7 @@ func composed(in bytecode.FlowInstr, at int, fresh func() int) []bytecode.FlowIn
 		return []bytecode.FlowInstr{
 			{Op: bytecode.FlowMatchClass, Dst: []int{in.Dst[0], size, in.Dst[2]}, Target: in.Target, Imm: in.Imm},
 			{Op: bytecode.FlowPos, Dst: []int{start}},
-			{Op: bytecode.FlowAdvance, Args: []int{size}},
+			{Op: bytecode.FlowAdvance, Args: []int{size, size}},
 			{Op: bytecode.FlowText, Dst: []int{text}, Args: []int{start}},
 			{Op: bytecode.FlowNewTerminal, Dst: []int{in.Dst[4]}, Args: []int{start, text}},
 		}

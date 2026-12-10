@@ -405,7 +405,7 @@ other instructions does, a test of the input that leaves the block when it fails
 | 20 | `LE` | bool | T, T | The destination is whether the first integer or character argument is at most the second. |
 | 21 | `STEP` | int | int | `flow.step` of the loop whose register is both the argument and the destination: the argument holds the position of the loop's last step, or -1 before its first; if the position is not past it, the parse ends with an error of invalid bytecode, and otherwise the destination becomes the position. |
 | 22 | `SILENT` | – | – | `flow.silent` of the lookahead of the immediate: entering (1) or leaving (-1) it, its site, the Core IR site of the lookahead, or -1 for a lookahead that is no observation, and on leaving whether its expression matched. |
-| 23 | `ADVANCE` | – | int | `flow.advance` by the integer argument. |
+| 23 | `ADVANCE` | – | int, int | `flow.advance` by the first integer argument, the offset length in bytes, counting the second, the unit length in the position unit, as compute units. |
 | 24 | `INCLASS` | bool | rune | `flow.inClass` of the class of the immediate, an index of the character class table, for the character argument. |
 | 25 | `ATANCHOR` | bool | – | `flow.atAnchor` and `flow.atEnd` of the anchor of the immediate: 0 the beginning of the input, 1 its end, 2 the beginning of a line, 3 the end of a line. |
 | 26 | `MATCHLIT` | null, bool | – | `flow.matchLit` of the literal of the immediate: the null value and whether it matched. |
@@ -567,7 +567,7 @@ A compiled grammar uses container version 10. It stores one execution-only compi
 | Magic | `SXC\x00` (4 bytes) |
 | Version | 1 byte: 10. A loader refuses any other value. |
 | Mode | 1 byte: 0 parse, 1 recognize, 2 document. The module serves the operations of this mode only. A parse-mode module is the module of the grammar for the parses of its mode, which may leave out the operations that only Documents and traced or profiled parses run, such as `RESUMEON` and the other operations of resumed runs; a document-mode module is the module of the grammar for the parses of its mode and is marked as lowered for them (Documents, module item 4); a recognize-mode module is the module of its recognizer. A loader refuses any other value. |
-| Instruction-set version | Unsigned integer for this module: 50. Every module uses this version, whatever instructions it contains; a runtime rejects a module of another version and asks for the grammar to be compiled again. |
+| Instruction-set version | Unsigned integer for this module: 51. Every module uses this version, whatever instructions it contains; a runtime rejects a module of another version and asks for the grammar to be compiled again. |
 | String table | Count, then each string (byte length and UTF-8 bytes), all unsigned. The module's string table is a prefix of this table. |
 | Start rule | String index, unsigned: the start rule the saved parser uses. It is a start rule of the module, or the empty string for the module's default start rule. |
 | Module | See below |

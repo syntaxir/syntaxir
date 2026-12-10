@@ -73,7 +73,9 @@ const (
 	FlowStep
 	// FlowSilent enters or leaves the lookahead of the immediate FlowSilenceOf (flow.silent).
 	FlowSilent
-	// FlowAdvance moves the position forward by the int Args[0] (flow.advance).
+	// FlowAdvance moves the position forward by the int Args[0] and counts the int Args[1] compute
+	// units for it: Args[0] is the offset length in bytes and Args[1] the unit length in the position
+	// unit (flow.advance).
 	FlowAdvance
 	// FlowInClass sets Dst[0] to whether the character Args[0] is in the class of the immediate, an
 	// index of Module.Classes (flow.inClass).
@@ -552,7 +554,7 @@ var FlowShapes = [...]FlowShape{
 	FlowLe:                {Name: "LE", Dst: 1, Args: 2, Poly: true, DstTypes: []FlowType{tb}},
 	FlowStep:              {Name: "STEP", Dst: 1, Args: 1, DstTypes: []FlowType{ti}, ArgTypes: []FlowType{ti}},
 	FlowSilent:            {Name: "SILENT", Imm: FlowImmSilence},
-	FlowAdvance:           {Name: "ADVANCE", Args: 1, ArgTypes: []FlowType{ti}},
+	FlowAdvance:           {Name: "ADVANCE", Args: 2, ArgTypes: []FlowType{ti, ti}},
 	FlowInClass:           {Name: "INCLASS", Dst: 1, Args: 1, Imm: FlowImmClass, DstTypes: []FlowType{tb}, ArgTypes: []FlowType{tr}},
 	FlowAtAnchor:          {Name: "ATANCHOR", Dst: 1, Imm: FlowImmAnchor, DstTypes: []FlowType{tb}},
 	FlowMatchLit:          {Name: "MATCHLIT", Dst: 2, Imm: FlowImmLit, DstTypes: []FlowType{tz, tb}},

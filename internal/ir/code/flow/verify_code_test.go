@@ -62,7 +62,7 @@ func TestVerifyModule(t *testing.T) {
 	}
 	// guarded is a read of a literal in place, with the recording primitive as its alternative.
 	guarded := func() []code.Stmt {
-		return []code.Stmt{&code.If{Cond: call(OpHasLit, lit), Then: &code.Block{Stmts: []code.Stmt{do(OpAdvance, nil, code.Int(1))}},
+		return []code.Stmt{&code.If{Cond: call(OpHasLit, lit), Then: &code.Block{Stmts: []code.Stmt{do(OpAdvance, nil, code.Int(1), code.Int(1))}},
 			Else: &code.Block{Stmts: []code.Stmt{matchLit()}}}}
 	}
 	setNode := func(a *Attrs) { a.Node = true }

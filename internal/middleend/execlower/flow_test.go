@@ -18,7 +18,7 @@ func flowModule() *code.Module {
 		&code.Do{Call: &code.Call{Callee: flow.OpStep}},
 		&code.Set{Dst: []code.Place{{}, {Name: ok}}, Values: []code.Expr{&code.Call{Callee: flow.OpMatchLit, Imm: prim.Lit{Text: "a"}}}},
 		&code.If{Cond: &code.Unary{Op: "!", X: code.L(ok)}, Then: &code.Block{Stmts: []code.Stmt{&code.Exit{Label: "fail"}}}},
-		&code.Do{Call: &code.Call{Callee: flow.OpAdvance, Args: []code.Expr{code.Int(1)}}},
+		&code.Do{Call: &code.Call{Callee: flow.OpAdvance, Args: []code.Expr{code.Int(1), code.Int(1)}}},
 	}}})
 	return m
 }

@@ -244,7 +244,7 @@ func TestFlowBodyDifferentialDetectsMutations(t *testing.T) {
 		spike := []bytecode.FlowInstr{
 			{Op: bytecode.FlowMark, Dst: []int{mark}},
 			{Op: bytecode.FlowPeek, Dst: []int{-1, width, -1}},
-			{Op: bytecode.FlowAdvance, Args: []int{width}},
+			{Op: bytecode.FlowAdvance, Args: []int{width, width}},
 			{Op: bytecode.FlowReset, Args: []int{mark}},
 		}
 		for i := range f.Code {

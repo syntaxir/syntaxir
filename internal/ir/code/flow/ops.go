@@ -300,8 +300,8 @@ ctx.keep does (spec/exec-ir/operations.md).`}), "the change of the depth and the
 		Contract: `Returns the code point at the position, its size in code units of the input's encoding and whether
 there is one, without consuming it. In a stream parse the read costs what loading the input costs; in a Document parse it records how far the parse examined the input. It
 counts no compute unit: examining input without advancing is no event (spec/runtime/parsing.md#compute-units).`})
-	op(&code.Op{Name: OpAdvance, Params: []code.Param{P("n", i)}, Reads: pos, Writes: []string{prim.Pos},
-		Contract: "Moves the position forward over the character of n code units of the input's encoding at it, the size that flow.peek returned. In a function lowered with logical units it counts the units of the character in the position unit, the input that a terminal advances over (spec/runtime/parsing.md#compute-units): 1 in code points, n in bytes.", Requires: "a character of n code units of input follows the position."})
+	op(&code.Op{Name: OpAdvance, Params: []code.Param{P("n", i), P("u", i)}, Reads: pos, Writes: []string{prim.Pos},
+		Contract: "Moves the position forward over the character of n code units of the input's encoding at it, the size that flow.peek returned, and counts u units: the units of the character in the position unit, the input that a terminal advances over (spec/runtime/parsing.md#compute-units), 1 in code points and n in bytes. The lowering gives u as the position unit counts it.", Requires: "a character of n code units of input follows the position."})
 	withImm(op(&code.Op{Name: OpAdvanceLit, Reads: pos, Writes: []string{prim.Pos},
 		Contract: "Moves the position past the literal, which flow.hasLit found at it: by the length of the literal in the input's encoding. In a function lowered with logical units it counts the length of the literal in the position unit (spec/runtime/parsing.md#compute-units).", Requires: "flow.hasLit of the literal holds at the position."}),
 		"the literal (prim.Lit)", immOf[prim.Lit]())

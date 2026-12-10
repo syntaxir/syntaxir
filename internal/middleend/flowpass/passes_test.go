@@ -176,7 +176,7 @@ var marks = map[string]func(l lowered) bool{
 func guardedAdvance(m *code.Module) bool {
 	found := false
 	code.Walk(flow.FuncOf(m).Body, func(s code.Stmt) {
-		if d, ok := s.(*code.Do); ok && d.Call.Callee == flow.OpAdvance && len(d.Call.Args) == 1 {
+		if d, ok := s.(*code.Do); ok && d.Call.Callee == flow.OpAdvance && len(d.Call.Args) == 2 {
 			if v, ok := d.Call.Args[0].(*code.Local); ok && v.Name != "size" {
 				found = true
 			}
