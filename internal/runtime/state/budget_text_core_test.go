@@ -11,9 +11,11 @@ import (
 	"testing"
 
 	"syntaxir.dev/sxir/internal/runtime/engine"
+	"syntaxir.dev/sxir/internal/runtime/nodes"
 	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/internal/testing/enginetest"
 	"syntaxir.dev/sxir/internal/testing/statetest"
+	"syntaxir.dev/sxir/internal/testing/valuetest"
 	"syntaxir.dev/sxir/pkg/runtime"
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
 )
@@ -165,7 +167,7 @@ rule item = "!" #recover(skip=.*)`} {
 					want, wantErr := prog.ParseWith("main", input, opts)
 					opts.Limits = runtime.Limits{Compute: 1 << 50}
 					got, gotErr := prog.ParseWith("main", input, opts)
-					if !reflect.DeepEqual(got, want) || !reflect.DeepEqual(gotErr, wantErr) {
+					if !valuetest.Equal(nodes.Stored(got), nodes.Stored(want)) || !reflect.DeepEqual(gotErr, wantErr) {
 						t.Fatalf("%v/%v recognition=%t node/error differs for %s", b, u, recognize, src)
 					}
 				}

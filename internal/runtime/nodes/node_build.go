@@ -10,11 +10,23 @@ import (
 // not become part of the public Node API.
 
 // NewNode returns a node of kind k with the range [start, end). text is the string of a
-// KindString node, elems the elements of a tuple or list, typ the type name of a KindStruct node,
-// fields its fields (or captures), and value the value of a KindValue node.
+// KindString node or the text of a KindError node, elems the elements of a tuple or list, typ the
+// type name of a KindStruct node, fields its fields (or captures), and value the value of a
+// KindValue node. A node holds the payload of its kind only.
 func NewNode(k sxirvalue.NodeKind, start, end int, text string, elems []*valueimpl.Node, typ string, fields valueimpl.Fields, value any) *valueimpl.Node {
-	n := Ptr(valueimpl.NewString(nil, int32(start), int32(end), text, 0).WithFields(fields).WithBox(value).WithElems(elems))
+	n := Ptr(valueimpl.NewData(nil, int32(start), int32(end), 0))
 	d := D(n)
+	switch k {
+	case sxirvalue.KindString, sxirvalue.KindError:
+		d.SetText(text)
+	case sxirvalue.KindTuple, sxirvalue.KindList, sxirvalue.KindTupleValue, sxirvalue.KindListValue:
+		if elems != nil {
+			d.SetElems(elems)
+		}
+	case sxirvalue.KindValue:
+		d.SetBox(value)
+	}
+	d.SetFields(fields)
 	switch k {
 	case sxirvalue.KindString:
 		d.SetKind(valueimpl.MatchKind)

@@ -68,7 +68,7 @@ func (c *BudgetControl) attachMemory(p *Parser) {
 	}
 	c.memP = p
 	p.memUsed, p.memKept = 0, 0
-	p.nodeSlab, p.ptrSlab, p.fieldSlab, p.frameSlab = nil, nil, nil, nil
+	p.nodeSlab, p.ptrSlab, p.fieldSlab, p.sideSlab, p.frameSlab = nil, nil, nil, nil, nil
 	p.KidStack, p.Trail, p.saved, p.exp, p.arena = nil, nil, nil, nil, nil
 	p.captureScratch = frameScratch{}
 }

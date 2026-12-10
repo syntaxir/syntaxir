@@ -61,7 +61,7 @@ func (c *ActCtx) setSpan(start, end int) { c.bs, c.be, c.built = start, end, tru
 // box is the operation val.box: x in a box with the build range of c.
 func (c *ActCtx) box(x any) *valueimpl.Node {
 	s, e := c.span()
-	return c.P.NewNode(valueimpl.NewData(valueimpl.BoxKind, int32(s), int32(e), 0).WithBox(x))
+	return c.P.NewBox(x, int32(s), int32(e))
 }
 
 // span is the operation act.span in the typed library.

@@ -2,6 +2,7 @@ package valueimpl
 
 import (
 	"errors"
+	"unsafe"
 )
 
 // Node is a stored node: a node, a box, a struct or a tuple or list value as a parse builds and
@@ -20,18 +21,18 @@ func (n *Node) D() *Data[Node] { return &n.d }
 // that is not a shift, with every range that the target and the values it reaches hold increased by
 // its distance (record 082). Only a Document places shifts, when it reuses a value after an edit
 // that moved it, so a parse outside a Document holds none. A slot of a node, an element or a field,
-// can hold a shift object, and every reader of a slot follows it (Follow). Box holds the target and
+// can hold a shift object, and every reader of a slot follows it (Follow). The payload is the target and
 // Start and End the distance. A shift object is never changed after it is made.
 
 // IsShift reports whether n is a shift object.
-func (n *Node) IsShift() bool { return n != nil && n.d.kind == ShiftKind }
+func (n *Node) IsShift() bool { return n != nil && n.d.flags&payloadMask == formTarget }
 
 // Follow returns the reference that a slot holding x denotes when the slot is reached at the
 // distance d: the stored node x at d, or, if x is a shift object, its target at d plus its
 // distance. A nil x gives nil.
 func Follow(x *Node, d int32) (*Node, int32) {
-	if x != nil && x.d.kind == ShiftKind {
-		return x.d.box.(*Node), d + x.d.Start
+	if x != nil && x.d.flags&payloadMask == formTarget {
+		return (*Node)(x.d.p), d + x.d.Start
 	}
 	return x, d
 }
@@ -49,7 +50,7 @@ func Shift(x *Node, d int32, new func() *Node) *Node {
 		return t
 	}
 	s := new()
-	s.d = Data[Node]{kind: ShiftKind, Start: d, End: d, box: t}
+	s.d = Data[Node]{p: unsafe.Pointer(t), kind: ShiftKind, Start: d, End: d, flags: formTarget}
 	return s
 }
 
@@ -57,10 +58,33 @@ func Shift(x *Node, d int32, new func() *Node) *Node {
 // otherwise. Reads of what a node is (its kind, its text, its number of elements) read the target;
 // reads of positions add the distance that Follow gives.
 func Target(x *Node) *Node {
-	if x != nil && x.d.kind == ShiftKind {
-		return x.d.box.(*Node)
+	if x != nil && x.d.flags&payloadMask == formTarget {
+		return (*Node)(x.d.p)
 	}
 	return x
+}
+
+// Unbox returns the value of the box node that the slot value n denotes, and n itself if it is not
+// a box node (of the kind BoxKind) or nil.
+func Unbox(n *Node) any {
+	if n == nil {
+		return nil
+	}
+	d := &n.d
+	if d.flags&payloadMask == formTarget {
+		d = &(*Node)(d.p).d
+	}
+	if d.kind != BoxKind {
+		return n
+	}
+	p := d.p
+	if d.flags&flagSide != 0 {
+		p = (*Side)(p).p
+	}
+	if d.flags&formMask != formBox {
+		return nil
+	}
+	return *(*any)(p)
 }
 
 // ShiftHeap is Shift with a shift object from the heap, for a reader outside a parse.
@@ -198,9 +222,9 @@ func (n *Node) Text() string {
 	n = Target(n)
 	switch n.Shape() {
 	case ShapeString:
-		return n.d.text
+		return n.d.Text()
 	case ShapeError:
-		msg, _ := n.d.fields.Get("message")
+		msg, _ := n.d.Fields().Get("message")
 		s, _ := msg.(string)
 		return s
 	}
@@ -229,9 +253,9 @@ func (n *Node) Value() any {
 	n = Target(n)
 	switch n.Shape() {
 	case ShapeBox:
-		return n.d.box
+		return n.d.Box()
 	case ShapeString:
-		return n.d.text
+		return n.d.Text()
 	}
 	return nil
 }

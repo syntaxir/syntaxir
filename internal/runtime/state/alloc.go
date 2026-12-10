@@ -28,7 +28,7 @@ func (p *Parser) splitChunks() {
 		if p.Control != nil {
 			letGo += p.Control.values
 		}
-		p.NodeSlab, p.PtrSlab, p.fieldSlab = nil, nil, nil
+		p.NodeSlab, p.PtrSlab, p.fieldSlab, p.sideSlab = nil, nil, nil, nil
 		// The chunks let go of hold the elements delivered so far: their bytes are returned,
 		// except those of the chunks kept (the expectation chunk in use here, the backend's in
 		// SplitChunks). The capture-frame stack is a working stack, counted by its capacity.
@@ -176,6 +176,30 @@ func (p *Parser) fields(n int) valueimpl.Fields {
 	return fs
 }
 
+// NewBox returns a box node of v with the range [start, end) (valueimpl.Data.SetBox), and counts
+// the cell that holds a non-nil v by its size.
+func (p *Parser) NewBox(v any, start, end int32) *valueimpl.Node {
+	if v != nil {
+		p.MemUsed += anyBytes
+	}
+	return p.NewNode(valueimpl.NewData(valueimpl.BoxKind, start, end, 0).WithBox(v))
+}
+
+// NewSide allocates the side record of a node (valueimpl.SideAlloc) from a chunk and returns it.
+func (p *Parser) NewSide() *valueimpl.Side {
+	p.SideRecords++
+	if len(p.sideSlab) == 0 {
+		if p.PrivatePrefixAlloc() {
+			return new(valueimpl.Side)
+		}
+		p.sideSlab = make([]valueimpl.Side, NodeChunk)
+		p.MemUsed += NodeChunk * sideBytes
+	}
+	s := &p.sideSlab[0]
+	p.sideSlab = p.sideSlab[1:]
+	return s
+}
+
 // one returns a slice holding only v, for the element list of an action. It is owned by the
 // parser and valid until the next call: the list is read only while the action is evaluated
 // (evaluations never nest), and $0 copies it.
@@ -267,7 +291,7 @@ func (p *Parser) StartStreamChunks() {
 	// (SplitChunks), which then move from the prefix's count to MemUsed.
 	p.MemKept += uint64(max(p.NodeChunks, 0))*NodeChunk*nodeBytes + p.MemUsed
 	p.MemUsed = 0
-	p.NodeSlab, p.PtrSlab, p.fieldSlab = nil, nil, nil
+	p.NodeSlab, p.PtrSlab, p.fieldSlab, p.sideSlab = nil, nil, nil, nil
 	if p.Backend != nil {
 		p.Backend.SplitChunks()
 		p.MemKept -= min(p.MemKept, p.MemUsed)

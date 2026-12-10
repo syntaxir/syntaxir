@@ -41,20 +41,12 @@ func IsNode(n *valueimpl.Node) bool {
 
 // UnboxNode returns the value that the carrier n stands for: the box's value for a box, nil for
 // nil, and n otherwise.
-func UnboxNode(n *valueimpl.Node) any {
-	if n == nil {
-		return nil
-	}
-	if d := D(valueimpl.Target(n)); d.Kind() == valueimpl.BoxKind {
-		return d.Box()
-	}
-	return n
-}
+func UnboxNode(n *valueimpl.Node) any { return valueimpl.Unbox(n) }
 
 // UnboxValue is UnboxNode for a value that may be a carrier.
 func UnboxValue(v any) any {
 	if n, ok := v.(*valueimpl.Node); ok {
-		return UnboxNode(n)
+		return valueimpl.Unbox(n)
 	}
 	return v
 }

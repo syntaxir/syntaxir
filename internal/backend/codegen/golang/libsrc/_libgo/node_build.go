@@ -11,13 +11,24 @@ import (
 // parsers re-export none of them.
 
 // NewNode returns a node of kind k with the range [start, end). text is the string of a
-// KindString node, elems the elements of a tuple or list, typ the type name of a KindStruct node,
-// fields its fields (or captures), and value the value of a KindValue node.
+// KindString node or the text of a KindError node, elems the elements of a tuple or list, typ the
+// type name of a KindStruct node, fields its fields (or captures), and value the value of a
+// KindValue node. A node holds the payload of its kind only.
 //
 // NewNode is for generated parsers and tests; not a stable API.
 func NewNode(k sxirvalue.NodeKind, start, end int, text string, elems []*valueimpl.Node, typ string, fields valueimpl.Fields, value any) *valueimpl.Node {
-	d := new(valueimpl.NewString(nil, int32(start), int32(end), text, 0).WithFields(fields).WithBox(value))
-	d.SetElems(elems)
+	d := new(valueimpl.NewData(nil, int32(start), int32(end), 0))
+	switch k {
+	case sxirvalue.KindString, sxirvalue.KindError:
+		d.SetText(text)
+	case sxirvalue.KindTuple, sxirvalue.KindList, sxirvalue.KindTupleValue, sxirvalue.KindListValue:
+		if elems != nil {
+			d.SetElems(elems)
+		}
+	case sxirvalue.KindValue:
+		d.SetBox(value)
+	}
+	d.SetFields(fields)
 	switch k {
 	case sxirvalue.KindString:
 		d.SetKind(valueimpl.MatchKind)
@@ -61,11 +72,5 @@ func SetNodeStart(n *valueimpl.Node, start int) { D(n).Start = int32(start) }
 //
 // SetNodeField is for generated parsers and tests; not a stable API.
 func SetNodeField(n *valueimpl.Node, name string, v any) {
-	for i := range D(n).Fields() {
-		if D(n).Fields()[i].Name == name {
-			D(n).Fields()[i].Value = v
-			return
-		}
-	}
-	D(n).SetFields(append(D(n).Fields(), valueimpl.NodeField{Name: name, Value: v}))
+	D(n).SetField(name, v)
 }

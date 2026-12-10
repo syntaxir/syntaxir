@@ -18,9 +18,9 @@ func copyHost(steps *int) *CopyHost {
 // per parse, two distances of one node are two copies, a node at distance 0 is itself, ranges are
 // resolved through shifts and chunk distances, and the stored graph does not change.
 func TestCopiesKeepReferences(t *testing.T) {
-	leaf := &Node{d: Data[Node]{kind: MatchKind, Start: 1, End: 2, text: "a", flags: FlagTerminal}}
+	leaf := &Node{d: NewString(MatchKind, 1, 2, "a", FlagTerminal)}
 	empty := &Node{d: Data[Node]{kind: SeqKind, Start: 2, End: 2}}
-	pair := &Node{d: Data[Node]{kind: SeqKind, Start: 1, End: 3, fields: Fields{{Name: "f", Value: leaf}, {Name: "n", Value: 7}}}}
+	pair := &Node{d: NewData(SeqKind, 1, 3, 0).WithFields(Fields{{Name: "f", Value: leaf}, {Name: "n", Value: 7}})}
 	pair.d.SetElems([]*Node{leaf, ShiftHeap(empty, 1), nil})
 	var c Copies
 	steps := 0
@@ -32,9 +32,9 @@ func TestCopiesKeepReferences(t *testing.T) {
 	elem0, _ := got.d.Elem(0)
 	elem1, _ := got.d.Elem(1)
 	elem2, _ := got.d.Elem(2)
-	f, _ := got.d.fields.Get("f")
-	n, _ := got.d.fields.Get("n")
-	if elem0 != f || elem0.d.Start != 5 || elem0.d.text != "a" || n != 7 {
+	f, _ := got.d.Fields().Get("f")
+	n, _ := got.d.Fields().Get("n")
+	if elem0 != f || elem0.d.Start != 5 || elem0.d.Text() != "a" || n != 7 {
 		t.Errorf("the leaf held twice is not one copy at 5: %v %v", elem0, f)
 	}
 	if elem1.IsShift() || elem1.d.Start != 7 || elem1.d.End != 7 || elem2 != nil {
@@ -71,9 +71,9 @@ func TestCopiesKeepReferences(t *testing.T) {
 	}
 	// A cycle reaches the copy.
 	self := &Node{d: Data[Node]{kind: SeqKind, Start: 0, End: 1}}
-	self.d.fields = Fields{{Name: "self", Value: self}}
+	self.d.SetFields(Fields{{Name: "self", Value: self}})
 	cs := c.At(self, 1, h)
-	if v, _ := cs.d.fields.Get("self"); v != cs {
+	if v, _ := cs.d.Fields().Get("self"); v != cs {
 		t.Error("a cycle does not reach its copy")
 	}
 }

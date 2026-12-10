@@ -43,35 +43,38 @@ func (c *Copies) At(x *Node, d int32, h *CopyHost) *Node {
 	}
 	h.Step()
 	src := &t.d
-	n := h.Node(Data[Node]{kind: src.kind, Start: src.Start + d, End: src.End + d, text: src.text, flags: src.flags})
+	n := h.Node(Data[Node]{kind: src.kind, Start: src.Start + d, End: src.End + d, flags: src.flags &^ payloadMask})
 	// The copy is known before its slots are filled, so that a graph that reaches the node again
 	// reaches the copy.
 	c.copies[key] = n
-	if src.IsBox() {
-		n.d.box = src.box
-	}
-	if k := src.Len(); k > 0 || src.children != nil || src.chunked {
+	switch src.form() {
+	case formText, formLong:
+		n.d.SetText(src.Text())
+	case formBox:
+		n.d.setPayload(formBox, src.payload(), 0, 0)
+	case formElems, formChunked:
+		k := src.Len()
 		elems := h.Slots(k)
 		for i, r := range src.All() {
 			h.Step()
 			elems[i] = c.At(r.Node, r.Dist+d, h)
 		}
-		if src.chunked {
+		if src.form() == formChunked {
 			n.d.SetChunked(NewChunked(elems))
 		} else {
 			n.d.SetElems(elems)
 		}
 	}
-	if src.fields != nil {
-		fs := h.Fields(len(src.fields))
-		for _, f := range src.fields {
+	if sf := src.Fields(); sf != nil {
+		fs := h.Fields(len(sf))
+		for _, f := range sf {
 			h.Step()
 			if v, ok := f.Value.(*Node); ok && v != nil {
 				f.Value = c.At(v, d, h)
 			}
 			fs = append(fs, f)
 		}
-		n.d.fields = fs
+		n.d.SetFields(fs)
 	}
 	return n
 }

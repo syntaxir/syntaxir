@@ -302,6 +302,7 @@ func TestSnapshotUnsupportedBoxIsRejected(t *testing.T) {
 		t.Fatal(err)
 	}
 	nodes.D(nodes.Stored(legacy)).SetKind(valueimpl.TupleValueKind)
+	nodes.SetNodeText(nodes.Stored(legacy), "") // a node holds its text or its elements, not both
 	nodes.SetNodeElems(nodes.Stored(legacy), []*valueimpl.Node{nodes.NewNode(value.KindValue, 0, 0, "", nil, "", nil, 5)})
 	s, err := d.SnapshotWith(ParseOptions{})
 	if err != nil || s.Root().Child(0).Value() != 5 {

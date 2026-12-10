@@ -76,7 +76,7 @@ func (c *BudgetControl) AttachMemory(p *Parser) {
 	}
 	c.memP = p
 	p.MemUsed, p.MemKept = 0, 0
-	p.NodeSlab, p.PtrSlab, p.fieldSlab = nil, nil, nil
+	p.NodeSlab, p.PtrSlab, p.fieldSlab, p.sideSlab = nil, nil, nil, nil
 	if p.Scratch != nil {
 		p.KidStack = nil
 		p.frameStack = frameStack{}
