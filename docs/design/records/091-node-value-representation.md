@@ -417,7 +417,7 @@ The owner decided the questions of the proposal as recommended:
 The cadence of protocol bumps is one per landing that changes the protocol: stage 1, stages 2 and 3 as one landing,
 and stage 4 ([Implementation Sequence](#implementation-sequence)). Stage 1 bumps too, because its accessors are
 methods that the representation golden records and because they take the names of the fields they replace.
-(Amended 2026-12-10: stage 1 first changed no protocol.)
+(Amended 2026-12-10: the record first had stage 1 change no protocol.)
 
 (Amended 2026-12-11: the node has no `Mark` field since a Document places a reused result under one shift instead
 of moving its nodes, so the sizes are computed without it. Without it a kind index saves no bytes, and the node keeps
