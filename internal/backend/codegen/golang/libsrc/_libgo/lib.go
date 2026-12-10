@@ -44,8 +44,8 @@ func UnboxNode(n *valueimpl.Node) any {
 	if n == nil {
 		return nil
 	}
-	if t := valueimpl.Target(n); D(t).Kind() == valueimpl.BoxKind {
-		return D(t).Box()
+	if d := D(valueimpl.Target(n)); d.Kind() == valueimpl.BoxKind {
+		return d.Box()
 	}
 	return n
 }
