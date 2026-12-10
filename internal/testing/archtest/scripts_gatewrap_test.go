@@ -65,7 +65,7 @@ func TestNodeCheckFailsBeforeQueuing(t *testing.T) {
 	}
 	home := t.TempDir()
 	goEnv := func(name string) string {
-		out, err := exec.Command(goBin, "env", name).Output()
+		out, err := childexec.Command(goBin, "env", name).Output()
 		if err != nil {
 			t.Fatal(err)
 		}
