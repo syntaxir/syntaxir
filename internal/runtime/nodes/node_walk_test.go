@@ -49,7 +49,7 @@ func TestWalkEdgeOrderAndSharedParents(t *testing.T) {
 	if !reflect.DeepEqual(parents, []value.Node{value.NodeOf(left), value.NodeOf(right), value.NodeOf(root)}) {
 		t.Fatal("shared edge parents lost")
 	}
-	if nodes.D(root).Fields()[0].Name != "z" {
+	if nodes.D(root).FieldAt(0).Name != "z" {
 		t.Fatal("walk sorted fields in place")
 	}
 	// A scalar element of a []any is visited as a KindValue node of the element over the range
@@ -98,7 +98,7 @@ func TestWalkListValueInField(t *testing.T) {
 	if !reflect.DeepEqual(parents, []value.Node{value.NodeOf(left), value.NodeOf(nested), value.NodeOf(root)}) {
 		t.Fatal("shared edge parents lost")
 	}
-	if nodes.D(root).Fields()[0].Name != "z" {
+	if nodes.D(root).FieldAt(0).Name != "z" {
 		t.Fatal("walk sorted fields in place")
 	}
 }

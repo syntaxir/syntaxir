@@ -147,7 +147,7 @@ func walk(root Node, visit func(WalkVisit, bool) (WalkAction, error)) error {
 		}
 		fields := walkFields(x)
 		for i := len(fields) - 1; i >= 0; i-- {
-			push(x.fieldAt(fields[i]), WalkEdge{Kind: WalkField, FieldName: x.d().Fields()[fields[i]].Name})
+			push(x.fieldAt(fields[i]), WalkEdge{Kind: WalkField, FieldName: x.d().FieldAt(fields[i]).Name})
 		}
 		for i, c := range x.d().Backward() {
 			push(x.at(c.Node, c.Dist), WalkEdge{Kind: WalkChild, ChildIndex: i})
@@ -184,8 +184,9 @@ func walkFields(n Node) []int {
 		return nil
 	}
 	d := n.d()
-	out := make([]int, 0, len(d.Fields()))
-	for i, f := range d.Fields() {
+	out := make([]int, 0, d.NumFields())
+	for i := range d.NumFields() {
+		f := d.FieldAt(i)
 		if d.Labeled() {
 			if v, ok := f.Value.(*valueimpl.Node); ok && v != nil {
 				if _, found := valueimpl.ElementPathOf(n.p, v); found {
@@ -195,6 +196,6 @@ func walkFields(n Node) []int {
 		}
 		out = append(out, i)
 	}
-	slices.SortStableFunc(out, func(a, b int) int { return strings.Compare(d.Fields()[a].Name, d.Fields()[b].Name) })
+	slices.SortStableFunc(out, func(a, b int) int { return strings.Compare(d.FieldAt(a).Name, d.FieldAt(b).Name) })
 	return out
 }

@@ -47,17 +47,19 @@ func TestDocumentChangesConservativeGraphEquality(t *testing.T) {
 		t.Fatal("position omitted")
 	}
 	b = cloneStored(a)
-	nodes.D(b).Fields()[2].Value = 5
+	nodes.D(b).SetFieldValueAt(2, 5)
 	if equalChangeSnapshots(changeGraphSnapshot(t, a), changeGraphSnapshot(t, b)) {
 		t.Fatal("scalar omitted")
 	}
 	b = cloneStored(a)
-	nodes.D(b).Fields()[1].Value = nil
+	nodes.D(b).SetFieldValueAt(1, nil)
 	if equalChangeSnapshots(changeGraphSnapshot(t, a), changeGraphSnapshot(t, b)) {
 		t.Fatal("typed nil omitted")
 	}
 	b = cloneStored(a)
-	nodes.D(b).Fields()[2], nodes.D(b).Fields()[3] = nodes.D(b).Fields()[3], nodes.D(b).Fields()[2]
+	fs := nodes.D(b).AppendFields(nil)
+	fs[2], fs[3] = fs[3], fs[2]
+	nodes.D(b).SetFields(fs)
 	if equalChangeSnapshots(changeGraphSnapshot(t, a), changeGraphSnapshot(t, b)) {
 		t.Fatal("field order omitted")
 	}

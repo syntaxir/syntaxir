@@ -379,7 +379,7 @@ func TestEngineRuleChargesArePinned(t *testing.T) {
 		"rule.invoke charges one more for each field it attaches": func(m *ruleMachine, args []any) []any {
 			v, ok := invoke(m, args, m.p.confRuleInvoke)
 			if ok && v != nil {
-				for range nodes.D(v).Fields() {
+				for range nodes.D(v).AppendFields(nil) {
 					m.p.Spend()
 				}
 			}
