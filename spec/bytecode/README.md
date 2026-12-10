@@ -178,7 +178,7 @@ The algorithm is the same as `operatorsRuleParse` in the closure backend; see th
 
 A runtime implements one or both of two execution models, which differ in how rule calls and the Operators Rule are executed. Both must produce the same results.
 
-- **Recursive model:** `CALL` and `CALLJUMP`, and the body of a rule whose body is the expression of its Operators Rule, invoke the procedures in [Rule calls](#rule-calls) and [Operators Rule](#operators-rule) as host-language functions. The maximum nesting depth is bounded by the host stack.
+- **Recursive model:** `CALL` and `CALLJUMP`, and the body of a rule whose body is the expression of its Operators Rule, invoke the procedures in [Rule calls](#rule-calls) and [Operators Rule](#operators-rule) as host-language functions. The maximum nesting depth is bounded by the host stack; a host whose stack is small may run the calls beyond a fixed nesting on a stack that it keeps on the heap, which changes no result.
 - **Iterative model:** execution suspends at `CALL` and `CALLJUMP` and resumes when the result is available, with the value and the success in the instruction's destinations. Rule calls, left-recursion growth, the Operators Rule loop, longest match and skip are implemented as state machines whose state is kept in stack entries, and they perform the steps above in the same order. Host stack usage is constant, independent of how deeply the input nests.
 
 Both models perform the same instruction steps and the same stages of a rule call: the call begins, a left-recursive rule grows its seed, the rule body is invoked, and the call ends. They differ only in the order in which these are invoked.

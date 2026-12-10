@@ -24,7 +24,7 @@ func tsMethods() ([]tsMethod, error) {
 	if err != nil {
 		return nil, err
 	}
-	return tsMethodsFor(lib)
+	return tsMethodsFor(lib, true)
 }
 
 // TestSubstituteMethods checks that the printed compositions replace the hand-written methods of

@@ -121,6 +121,7 @@ func (tsg *Generator) generate(p *Parser) error {
 	defer func() { tsg.Prog, tsg.Table = prog, "rules" }()
 	for _, t := range p.tables() {
 		tsg.Prog, tsg.Table = t.prog, t.table
+		tsg.deepGensRead = false
 		tsg.rules()
 		tsg.runKeys()
 		if tsg.PrintErr != nil {
@@ -128,6 +129,12 @@ func (tsg *Generator) generate(p *Parser) error {
 		}
 		if tsg.reachErr != nil {
 			return tsg.reachErr
+		}
+		if tsg.deepCalls {
+			tsg.deepRules()
+			if tsg.PrintErr != nil {
+				return tsg.PrintErr
+			}
 		}
 		if tsg.streamParser && (t.table == "rules" || t.table == "insRules") {
 			tsg.streamRules()
@@ -387,10 +394,15 @@ type Generator struct {
 	// streamParser reports a -stream parser, which prints the resumable functions of its stream after
 	// the batch code (streamRules); stream reports that the printer prints them.
 	streamParser, stream bool
+	// deepGen reports that the resumable functions being printed are those of a deep nesting (deepRules), whose
+	// table is the batch table, not the stream's.
+	deepGen bool
 	// plainGenUsed holds the plain rules whose resumable function (plainGenCall) is called, and
 	// genBodies the resumable functions of the bodies of the rules of the stream, by rule.
 	plainGenUsed map[*common.Rule]bool
 	genBodies    map[*common.Rule]string
+	// deepGensRead reports that a plain call of the table being printed reads its table of resumable bodies (deepGensName).
+	deepGensRead bool
 	// keyUsed holds the run sites of the rule table being generated whose key constant
 	// (runKeyName) the emitted code refers to; runKeys writes only those.
 	keyUsed map[int]bool
@@ -410,6 +422,8 @@ type Generator struct {
 	frameReuse bool
 	// popShrinks is the parameter PopShrinks of the printing (Params).
 	popShrinks bool
+	// deepCalls is the parameter DeepCalls of the printing (Params).
+	deepCalls bool
 	// control is the control of the printing (Params.Control).
 	control *cancel.Control
 	// live holds the rules that a parse can enter (reach.go).
@@ -709,7 +723,10 @@ func (g *Generator) plainCall(r *common.Rule, body string) {
 		g.printErr(err)
 		return
 	}
-	text, err := Statements(g.tables.Library.Module, f, tsTemplateTarget(g.ruleVar(r), body, r.Rec, r.Novalue), 1)
+	if r.Rec && g.deepCalls {
+		g.deepGensRead = true
+	}
+	text, err := Statements(g.tables.Library.Module, f, tsTemplateTarget(g.ruleVar(r), body, r.Rec, r.Novalue, g.plainMode(), g.deepGensName()+fmt.Sprintf("[%d]", r.ID)), 1)
 	if err != nil {
 		g.printErr(err)
 		return
@@ -966,5 +983,21 @@ func (tsg *Generator) libRefs() libRef {
 	if !tsg.popShrinks {
 		r |= refBigShrinks
 	}
+	if !tsg.deepCalls {
+		r |= refNoDeep
+	}
 	return r
+}
+
+// deepGensName returns the name of the table of the resumable bodies of the rules of the table being printed (deepRules), which
+// the plain functions of its recursive rules read.
+func (g *Generator) deepGensName() string { return g.plainPrefix() + "DeepGens" }
+
+// plainMode returns the mode of the call of a plain rule's body in its template (tsTemplateTarget): a deep nesting
+// switches to the stack of generators of the driver where the rule has a resumable form.
+func (g *Generator) plainMode() tplMode {
+	if g.deepCalls {
+		return tplDeep
+	}
+	return tplPlain
 }

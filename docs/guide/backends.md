@@ -110,7 +110,8 @@ Generated parsers have the same default of 100,000. The `MaxDepth` field of `com
 generated default; generated Go `Limits.Depth` and TypeScript options-aware entry points override it per invocation
 (see [code generation](generated-go-api.md#invocation-options) and
 [TypeScript depth options](typescript.md#deep-nesting-and-the-javascript-stack)). Their recursive host stacks still
-bound acceptance even when the configured limit is higher.
+bound acceptance even when the configured limit is higher, except that a generated TypeScript parser runs the rule calls of a
+deep nesting on a heap stack (`ts-deep-calls`, on by default) and so reaches the limit on the default JavaScript stack.
 
 ## Related Topics
 

@@ -36,7 +36,7 @@ func admitted(what string) {
 func (g *Generator) startTSTable() bool {
 	g.Exec, g.table = nil, nil
 	name := g.IRTable()
-	if g.stream {
+	if g.stream && !g.deepGen {
 		name = streamTable(g.Table)
 	}
 	t := g.tables.Table(name)
@@ -124,7 +124,7 @@ func (g *Generator) funcName(l *execdata.Lowered, slots []string, scope *check.S
 			param = "_p"
 		}
 		if gen {
-			fmt.Fprintf(&g.Methods, "// %s\nfunction* %s%s {\n%s}\n\n", comment, name, strings.Replace(tsGenSignature, "p:", param+":", 1), b.String())
+			fmt.Fprintf(&g.Methods, "// %s\nfunction* %s%s {\n%s}\n\n", comment, name, strings.Replace(g.genSignature(), "p:", param+":", 1), b.String())
 		} else {
 			fmt.Fprintf(&g.Methods, "// %s\nfunction %s(%s: Parser): R {\n%s}\n\n", comment, name, param, b.String())
 		}
@@ -299,7 +299,7 @@ func (p *tsPrimPrinter) decl(name, s string) {
 // fail.
 func (p *tsPrimPrinter) callAt(r *common.Rule, min int, left bool) string {
 	g := p.g
-	if !g.Document && min == 0 && !g.resumableRule(r) {
+	if !g.Document && min == 0 && !p.callsResumable(r) {
 		switch {
 		case left:
 			g.checkCall(r)
@@ -312,10 +312,25 @@ func (p *tsPrimPrinter) callAt(r *common.Rule, min int, left bool) string {
 	return p.call(r, min)
 }
 
+// callsResumable reports whether the function being printed calls the rule r through its resumable form. In a deep
+// nesting only the functions of the rules on a cycle are resumable, and a function that is not calls every rule in
+// place, as the batch code does: the nesting it adds is bounded.
+func (p *tsPrimPrinter) callsResumable(r *common.Rule) bool {
+	ok := p.g.resumableRule(r) && (p.gen || !p.g.deepGen)
+	if mutateCallsResumable != nil {
+		return mutateCallsResumable(ok)
+	}
+	return ok
+}
+
+// mutateCallsResumable, if not nil, replaces the answer of callsResumable: a test that breaks the choice of the call, to
+// show that a break fails a test (BreakCallsResumable).
+var mutateCallsResumable func(bool) bool
+
 func (p *tsPrimPrinter) call(r *common.Rule, min int) string {
 	g := p.g
 	g.checkCall(r)
-	resumable := g.resumableRule(r)
+	resumable := p.callsResumable(r)
 	if !p.gen && resumable {
 		// A function that calls a rule whose body suspends is resumable itself (prim.Attrs.Resumable).
 		admitted("a call of the resumable rule " + r.Name + " outside a resumable function")

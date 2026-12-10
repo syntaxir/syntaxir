@@ -34,6 +34,7 @@ const (
 	refOwnFields                      // ts-shared-empty-fields off
 	refOwnFrames                      // ts-frame-reuse off
 	refBigShrinks                     // ts-pop-shrinks off
+	refNoDeep                         // ts-deep-calls off
 )
 
 // libSwitches are the optimized texts of lib.ts that a setting turns into their reference forms: each
@@ -102,7 +103,7 @@ func loadLib(fsys fs.FS, features common.FeatureSet, lib *library.Library, refs 
 	if fsys == nil {
 		return nil, fmt.Errorf("TypeScript generation needs the library source: set GenOptions.TSLib")
 	}
-	ms, err := tsMethodsFor(lib)
+	ms, err := tsMethodsFor(lib, refs&refNoDeep == 0)
 	if err != nil {
 		return nil, err
 	}
@@ -198,6 +199,7 @@ type LibSettings struct {
 	SharedEmptyFields bool // ts-shared-empty-fields
 	FrameReuse        bool // ts-frame-reuse
 	PopShrinks        bool // ts-pop-shrinks
+	DeepCalls         bool // ts-deep-calls
 }
 
 // refs returns the reference forms that the library gets under the settings.
@@ -214,6 +216,9 @@ func (st LibSettings) refs() libRef {
 	}
 	if !st.PopShrinks {
 		r |= refBigShrinks
+	}
+	if !st.DeepCalls {
+		r |= refNoDeep
 	}
 	return r
 }

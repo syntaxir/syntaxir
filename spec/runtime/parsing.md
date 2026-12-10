@@ -3008,7 +3008,8 @@ reference implementation the error is a `LimitError` of kind `LimitDepth`, whose
 message is `nesting too deep: more than N nested recursive rule calls`; the default
 limit is 100,000 on every backend, and the Go API changes it with `Limits.Depth`. `Unlimited` disables the limit on the iterative bytecode VM
 only, whose call stack is on the heap; on a backend that nests rule calls on the
-host stack it is an option error. Every backend reaches the limit at the same
+host stack, and on the generated TypeScript parser, whose heap stack grows with the nesting until
+the memory limit it has not, it is an option error. Every backend reaches the limit at the same
 nesting of the same input.
 
 The limit bounds the nesting of the calls that a parse evaluates. A call that is

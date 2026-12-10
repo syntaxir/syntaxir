@@ -192,7 +192,7 @@ func (t *Target) Cores(mods []*core.Module) (*plandata.Cores, error) {
 		// (lowerdata.GuardsNone), as the insertion modules of the VMs do; the other tables lower them
 		// as their literals, so that the parses without insertion pay nothing for them.
 		cfg := plandata.TableConfig{Values: table == "rules" && !o.RecognizeOnly || table == "insRules", Logical: !o.NoLimitControls, Observe: o.Observability,
-			Document: o.Document, Resume: o.Document, Inserts: inserts}
+			Document: o.Document, Resume: o.Document, Inserts: inserts, Deep: true}
 		if inserts {
 			cfg.Guards = lowerdata.GuardsNone
 		}
@@ -240,8 +240,8 @@ func (t *Target) Cores(mods []*core.Module) (*plandata.Cores, error) {
 var Printing = pipe.New(pipe.Def[*execdata.Tables, result.Output]{
 	Decl: pipe.Decl{Name: "print-ts", Required: true, Obligation: "The files are the TypeScript parser of the tables.",
 		Features: []pipe.FeatureID{codegen.TargetFeature.ID(), plandata.ReachFeature.ID()},
-		Params:   append(slices.Clone(codegen.Params), TSLiteralSharing, SparseMemo, GuardedLengths, SharedEmptyFields, FrameReuse, PopShrinks),
-		Patterns: append(slices.Clone(codegen.Params), SparseMemo, GuardedLengths, SharedEmptyFields, FrameReuse, PopShrinks)},
+		Params:   append(slices.Clone(codegen.Params), TSLiteralSharing, SparseMemo, GuardedLengths, SharedEmptyFields, FrameReuse, PopShrinks, DeepCalls),
+		Patterns: append(slices.Clone(codegen.Params), SparseMemo, GuardedLengths, SharedEmptyFields, FrameReuse, PopShrinks, DeepCalls)},
 	In: execdata.TablesIR, Out: result.IR,
 	Run: func(c *pipe.Ctx[*execdata.Tables], t *execdata.Tables) (result.Output, pass.PreservedSet, error) {
 		target, ok := pipe.Feature(c, codegen.TargetFeature).(*Target)
@@ -252,7 +252,7 @@ var Printing = pipe.New(pipe.Def[*execdata.Tables, result.Output]{
 		if err != nil {
 			return nil, pass.PreserveNone(), err
 		}
-		params := print.Params{Params: codegen.ParamsOf(c.Value, c.Allow), SparseMemo: c.Value(SparseMemo) != 0 && c.Allow(SparseMemo, nil), GuardedLengths: c.Value(GuardedLengths) != 0 && c.Allow(GuardedLengths, nil), SharedEmptyFields: c.Value(SharedEmptyFields) != 0 && c.Allow(SharedEmptyFields, nil), FrameReuse: c.Value(FrameReuse) != 0 && c.Allow(FrameReuse, nil), PopShrinks: c.Value(PopShrinks) != 0 && c.Allow(PopShrinks, nil), Control: cancel.New(c.Context())}
+		params := print.Params{Params: codegen.ParamsOf(c.Value, c.Allow), SparseMemo: c.Value(SparseMemo) != 0 && c.Allow(SparseMemo, nil), GuardedLengths: c.Value(GuardedLengths) != 0 && c.Allow(GuardedLengths, nil), SharedEmptyFields: c.Value(SharedEmptyFields) != 0 && c.Allow(SharedEmptyFields, nil), FrameReuse: c.Value(FrameReuse) != 0 && c.Allow(FrameReuse, nil), PopShrinks: c.Value(PopShrinks) != 0 && c.Allow(PopShrinks, nil), DeepCalls: c.Value(DeepCalls) != 0 && c.Allow(DeepCalls, nil), Control: cancel.New(c.Context())}
 		// A TypeScript parser shares its literal tables only with ts-literal-sharing too.
 		params.LiteralSharing = params.LiteralSharing && c.Value(TSLiteralSharing) != 0
 		out, err := print.Print(p, params, t, pipe.Feature(c, plandata.ReachFeature) != nil, target.hooks)

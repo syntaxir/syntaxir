@@ -1090,6 +1090,8 @@ export interface Rule {
   // positional means the rule's results may depend on positions (.start, .end), not only on the
   // input they examine: an edit of a Document before them removes them instead of moving them.
   positional: boolean;
+  // gen is the resumable form of the body of the rule that a deep nesting runs (Parser.drive), or null.
+  gen: BodyGen | null;
   // opNodeType, if not "", is the named node type every operator node of an Operators Rule is
   // converted to.
   opNodeType: string;
@@ -1160,6 +1162,7 @@ export function mkRule(
     opNodeType: "",
     docMemo: false,
     positional: false,
+    gen: null,
   };
 }
 
@@ -3188,6 +3191,10 @@ function mergeSdeps(a: Sdep[], b: Sdep[]): Sdep[] {
   return out;
 }
 
+// deepFrom is the nesting of recursive rule calls (Parser.depth) from which a call runs its rule's body on the stack
+// of generators of Parser.drive, not on the host stack. It bounds the host stack that a parse uses, whatever its nesting.
+const deepFrom = 128;
+
 export class Parser {
   observation: Observation | null = null; // set for the duration of an observed parse
   // inDocument is flow.inDocument: whether the parse is a Document's (DocumentParser), whose memo a
@@ -4758,6 +4765,127 @@ export class Parser {
     }
     chunk[word]! |= bit;
     return true;
+  }
+
+  // --- Rule calls that do not grow the host stack ---
+  //
+  // A rule call recurses on the host stack of the parse while the nesting (depth) is below deepFrom. From
+  // there on, the body of a rule with a resumable form (Rule.gen, a generator) runs on a stack of generators that
+  // the parser holds on the heap (drive): a resumable form asks for the call of a rule's body by yielding 0
+  // (enter) with the body and the binding level in reqGen and reqMin, and drive pushes the body's generator,
+  // runs it, and resumes the caller with the result in ret. The depth limit is then the only limit on the nesting.
+
+  // deepAt is the nesting from which rule bodies run on the stack of generators; a test sets it to compare the forms.
+
+  // reqGen and reqMin are the body and the binding level that the generator at the top of the stack of drive asks to
+  // be called, and ret the result that drive hands back to it.
+  deepAt = deepFrom;
+  reqGen: BodyGen<Parser> | null = null;
+  reqMin = 0;
+  ret: R = null;
+
+  // genOf returns the resumable body of rule r, or null if the body has none.
+  genOf(r: Rule): BodyGen<Parser> | null {
+    return r.gen;
+  }
+
+  // deepBody runs the body of rule r at binding level min on the stack of generators, if it has a
+  // resumable form, and otherwise as Rule.body.
+  deepBody(r: Rule, min: number): R {
+    const gen = this.genOf(r);
+    if (gen === null) return r.body(this, min);
+    return this.drive(gen(this, min));
+  }
+
+  // enter asks drive for the call of the body gen at binding level min, from a resumable form, and returns its result.
+  *enter(gen: BodyGen<Parser>, min: number): Generator<number, R, void> {
+    this.reqGen = gen;
+    this.reqMin = min;
+    yield 0;
+    return this.ret;
+  }
+
+  // enterLevel asks drive for the level of the recursion of an Operators Rule at the binding level min, from a resumable
+  // form, and returns its result: the recursion of the loop runs on the heap stack as the calls of rules do.
+  *enterLevel(r: Rule, min: number): Generator<number, R, void> {
+    this.reqGen = (p, m) => p.operatorsRuleLevelGen(r, m);
+    this.reqMin = min;
+    yield 0;
+    return this.ret;
+  }
+
+  // drive runs the generator top, the body of a rule, to its end and returns its result: each body that a generator
+  // asks for runs on the stack in its turn, and the result of a body that ends resumes the one that asked for it.
+  drive(top: Generator<number, R, void>): R {
+    const stack = [top];
+    let thrown = false;
+    let error: unknown = undefined;
+    for (;;) {
+      let step: IteratorResult<number, R>;
+      try {
+        step = thrown ? stack[stack.length - 1]!.throw(error) : stack[stack.length - 1]!.next();
+      } catch (e) {
+        // The body ended with the exception, as a nested call would end: it goes on to the body that asked for it,
+        // at the point where that asked, so that the handlers and the cleanups of each run in turn.
+        stack.pop();
+        if (stack.length === 0) throw e;
+        thrown = true;
+        error = e;
+        continue;
+      }
+      thrown = false;
+      if (!step.done) {
+        if (step.value !== 0) throw new Error("internal error: a batch parse demanded input");
+        stack.push(this.reqGen!(this, this.reqMin));
+        continue;
+      }
+      stack.pop();
+      if (stack.length === 0) return step.value;
+      this.ret = step.value;
+    }
+  }
+
+  // The resumable forms of the call protocol, which call the resumable bodies of the rules (genOf)
+  // and yield what they yield. Their text is printed from Exec IR (internal/ir/code/exec/compose).
+
+  *callBodyGen(_r: Rule, _min: number): Generator<number, R, void> {
+    throw new Error("the printed method replaces this one");
+  }
+
+  *growGen(_r: Rule, _min: number): Generator<number, R, void> {
+    throw new Error("the printed method replaces this one");
+  }
+
+  *invokeGen(_r: Rule, _min: number): Generator<number, R, void> {
+    throw new Error("the printed method replaces this one");
+  }
+
+  *invokePlainBodyGen(_r: Rule, _min: number): Generator<number, R, void> {
+    throw new Error("the printed method replaces this one");
+  }
+
+  *operatorsRuleParseGen(_r: Rule, _min: number): Generator<number, R, void> {
+    throw new Error("the printed method replaces this one");
+  }
+
+  *operatorsRuleLevelGen(_r: Rule, _min: number): Generator<number, R, void> {
+    throw new Error("the printed method replaces this one");
+  }
+
+  *operatorsRuleExprGen(_r: Rule, _min: number): Generator<number, R, void> {
+    throw new Error("the printed method replaces this one");
+  }
+
+  *operatorsRuleNudGen(r: Rule): Generator<number, R, void> {
+    throw new Error("the printed method replaces this one");
+  }
+
+  *longestGen(ops: OperatorsRuleOp[]): Generator<number, OperatorsRuleAttempt | null, void> {
+    throw new Error("the printed method replaces this one");
+  }
+
+  *skipTriviaGen(r: Rule): Generator<number, void, void> {
+    throw new Error("the printed method replaces this one");
   }
 
   // --- Rule calls ---
@@ -6836,17 +6964,18 @@ export class Parser {
 }
 
 /**
- * BodyGen is the resumable body of a rule in the parse of a stream (StreamParser): a generator that
- * yields the number of units of input that it lacks where it demands input and returns the result of
- * the body.
+ * BodyGen is the resumable body of a rule in the parse of a stream (StreamParser) or on the stack of
+ * generators of a deep nesting (Parser.drive): a generator that yields the number of units of input that
+ * it lacks where it demands input and returns the result of the body. Its parser is a StreamParser unless
+ * the rule runs in a parser of another class; the method type lets a body of a Parser run in a stream.
  */
-export type BodyGen = (p: StreamParser, min: number) => Generator<number, R, void>;
+export type BodyGen<P extends Parser = StreamParser> = { bivarianceHack(p: P, min: number): Generator<number, R, void> }["bivarianceHack"];
 
 /**
  * LineGen is the resumable form of the skip or a line of an Operators Rule in the parse of a stream
  * (ResumableOperatorsRule.skipGen, ResumableLine.mGen), as BodyGen is of a rule's body.
  */
-export type LineGen = (p: StreamParser) => Generator<number, R, void>;
+export type LineGen = { bivarianceHack(p: Parser): Generator<number, R, void> }["bivarianceHack"];
 
 /**
  * ResumableOperatorsRule is an Operators Rule of the parse of a stream, whose skip has a resumable form
@@ -6885,6 +7014,41 @@ export class StreamParser extends Parser {
   // bodyGens are the resumable bodies of the rules of the Node table by ID, null for a rule whose
   // body never suspends (its body is Rule.body); the start rule's is its stream body.
   bodyGens: readonly (BodyGen | null)[] = [];
+
+  override genOf(r: Rule): BodyGen | null {
+    return this.bodyGens[r.id] ?? null;
+  }
+
+  // driveGen runs the generator top, the body of a rule, as drive does, and yields the units of input that the bodies lack.
+  *driveGen(top: Generator<number, R, void>): Generator<number, R, void> {
+    const stack = [top];
+    let thrown = false;
+    let error: unknown = undefined;
+    for (;;) {
+      let step: IteratorResult<number, R>;
+      try {
+        step = thrown ? stack[stack.length - 1]!.throw(error) : stack[stack.length - 1]!.next();
+      } catch (e) {
+        stack.pop();
+        if (stack.length === 0) throw e;
+        thrown = true;
+        error = e;
+        continue;
+      }
+      thrown = false;
+      if (!step.done) {
+        if (step.value === 0) {
+          stack.push(this.reqGen!(this, this.reqMin));
+        } else {
+          yield step.value;
+        }
+        continue;
+      }
+      stack.pop();
+      if (stack.length === 0) return step.value;
+      this.ret = step.value;
+    }
+  }
   // baseLine and baseCol are the line and column of base; nlStarts holds the positions after each line
   // feed in [base, nlScanned), which errorLine has scanned.
   baseLine = 1;
@@ -7539,49 +7703,6 @@ export class StreamParser extends Parser {
   streamsIn(id: number, rec: boolean): boolean {
     throw new Error("the printed method replaces this one");
   }
-
-  // The resumable forms of the call protocol, which call the resumable bodies of the rules (bodyGens)
-  // and yield what they yield. Their text is printed from Exec IR (internal/ir/code/exec/compose).
-
-  *callBodyGen(r: Rule, min: number): Generator<number, R, void> {
-    throw new Error("the printed method replaces this one");
-  }
-
-  *growGen(r: Rule, min: number): Generator<number, R, void> {
-    throw new Error("the printed method replaces this one");
-  }
-
-  *invokeGen(r: Rule, min: number): Generator<number, R, void> {
-    throw new Error("the printed method replaces this one");
-  }
-
-  *invokePlainBodyGen(r: Rule, min: number): Generator<number, R, void> {
-    throw new Error("the printed method replaces this one");
-  }
-
-  *operatorsRuleParseGen(r: Rule, min: number): Generator<number, R, void> {
-    throw new Error("the printed method replaces this one");
-  }
-
-  *operatorsRuleLevelGen(r: Rule, min: number): Generator<number, R, void> {
-    throw new Error("the printed method replaces this one");
-  }
-
-  *operatorsRuleExprGen(r: Rule, min: number): Generator<number, R, void> {
-    throw new Error("the printed method replaces this one");
-  }
-
-  *operatorsRuleNudGen(r: Rule): Generator<number, R, void> {
-    throw new Error("the printed method replaces this one");
-  }
-
-  *longestGen(ops: OperatorsRuleOp[]): Generator<number, OperatorsRuleAttempt | null, void> {
-    throw new Error("the printed method replaces this one");
-  }
-
-  *skipTriviaGen(r: Rule): Generator<number, void, void> {
-    throw new Error("the printed method replaces this one");
-  }
 }
 
 // DiagnosticTail retains the latest limit recovered errors of a stream, in a ring, and counts them all;
@@ -7701,7 +7822,7 @@ export class Stream<E = Node | null> {
   // input ends, so that the stream ends only when the input does.
   private *body(): Generator<number, R, void> {
     const p = this.p;
-    const v = yield* p.callBodyGen(this.start, 0);
+    const v = yield* p.driveGen(p.callBodyGen(this.start, 0));
     if (v !== undefined) {
       while (!p.final && p.pos >= p.n) yield 1;
     }
@@ -7877,6 +7998,11 @@ export function trackedLayer<B extends ParserClass>(Base: B) {
       return enclosing;
     }
 
+    // The resumable form of callUnmemoized, printed from Exec IR (internal/ir/code/exec/compose).
+    *callUnmemoizedGen(_r: Rule, _min: number): Generator<number, R, void> {
+      throw new Error("the printed method replaces this one");
+    }
+
     // docExaminedEnd ends measuring the examined end of an observed call, whose docExaminedBegin returned
     // enclosing, and merges it into the enclosing call's; it returns the call's examined end.
     docExaminedEnd(enclosing: number): number {
@@ -8036,6 +8162,49 @@ export function observedLayer<B extends TrackedClass>(Base: B) {
       return super.invokePlainBody(r, min);
     }
 
+    // callBodyGen is the resumable form of call: the call reports its entry and its exit, with the end
+    // of the input it examined.
+    override *callBodyGen(r: Rule, min: number): Generator<number, R, void> {
+      const o = this.observation!;
+      o.enter(r.name, this.pos, min);
+      const enclosing = this.docExaminedBegin();
+      this.enterCall(r);
+      const v = !(r.memo && !this.insertsRule(r)) && !r.leader || this.firstCall(r) ? yield* this.callUnmemoizedGen(r, min) : yield* this.callTrackedGen(r, min);
+      const examined = this.docExaminedEnd(enclosing);
+      o.exit(v !== undefined, this.pos, examined);
+      return v;
+    }
+
+    override *invokeGen(r: Rule, min: number): Generator<number, R, void> {
+      this.observation!.evaluated();
+      return yield* super.invokeGen(r, min);
+    }
+
+    override *invokePlainBodyGen(r: Rule, min: number): Generator<number, R, void> {
+      this.observation!.evaluated();
+      return yield* super.invokePlainBodyGen(r, min);
+    }
+
+    // observePlainGen is the resumable form of observePlain: the observed call of the resumable function
+    // body of the plain rule name, which generated code calls directly in a stream without observation.
+    *observePlainGen(name: string, body: LineGen): Generator<number, R, void> {
+      const o = this.observation!;
+      o.enter(name, this.pos, 0);
+      o.evaluated();
+      const enclosing = this.docExaminedBegin();
+      const v = yield* body(this);
+      const examined = this.docExaminedEnd(enclosing);
+      o.exit(v !== undefined, this.pos, examined);
+      return v;
+    }
+
+
+    // The resumable form of callTracked, printed from Exec IR (internal/ir/code/exec/compose).
+
+    *callTrackedGen(_r: Rule, _min: number): Generator<number, R, void> {
+      throw new Error("the printed method replaces this one");
+    }
+
     // callTracked calls rule r at binding level min through the memo, as call does once the rule's
     // memoization is no longer deferred, with the observation of a reuse and, in a Document parse, the
     // bookkeeping of how far each call examined the input.
@@ -8055,53 +8224,7 @@ export class ObservedParser extends observedLayer(TrackedParser) {}
  * observation as the calls of ObservedParser do: callBodyGen is the resumable form of its call, and
  * observePlainGen of observePlain.
  */
-export class ObservedStreamParser extends observedLayer(trackedLayer(StreamParser)) {
-  // callBodyGen is the resumable form of call: the call reports its entry and its exit, with the end
-  // of the input it examined.
-  override *callBodyGen(r: Rule, min: number): Generator<number, R, void> {
-    const o = this.observation!;
-    o.enter(r.name, this.pos, min);
-    const enclosing = this.docExaminedBegin();
-    this.enterCall(r);
-    const v = !(r.memo && !this.insertsRule(r)) && !r.leader || this.firstCall(r) ? yield* this.callUnmemoizedGen(r, min) : yield* this.callTrackedGen(r, min);
-    const examined = this.docExaminedEnd(enclosing);
-    o.exit(v !== undefined, this.pos, examined);
-    return v;
-  }
-
-  override *invokeGen(r: Rule, min: number): Generator<number, R, void> {
-    this.observation!.evaluated();
-    return yield* super.invokeGen(r, min);
-  }
-
-  override *invokePlainBodyGen(r: Rule, min: number): Generator<number, R, void> {
-    this.observation!.evaluated();
-    return yield* super.invokePlainBodyGen(r, min);
-  }
-
-  // observePlainGen is the resumable form of observePlain: the observed call of the resumable function
-  // body of the plain rule name, which generated code calls directly in a stream without observation.
-  *observePlainGen(name: string, body: (p: StreamParser) => Generator<number, R, void>): Generator<number, R, void> {
-    const o = this.observation!;
-    o.enter(name, this.pos, 0);
-    o.evaluated();
-    const enclosing = this.docExaminedBegin();
-    const v = yield* body(this);
-    const examined = this.docExaminedEnd(enclosing);
-    o.exit(v !== undefined, this.pos, examined);
-    return v;
-  }
-
-  // The resumable forms of the calls of the layers, printed from Exec IR (internal/ir/code/exec/compose).
-
-  *callUnmemoizedGen(r: Rule, min: number): Generator<number, R, void> {
-    throw new Error("the printed method replaces this one");
-  }
-
-  *callTrackedGen(r: Rule, min: number): Generator<number, R, void> {
-    throw new Error("the printed method replaces this one");
-  }
-}
+export class ObservedStreamParser extends observedLayer(trackedLayer(StreamParser)) {}
 
 /**
  * DocumentParser is the parser of a Document parse: every rule call takes callDocument, which
@@ -8139,6 +8262,41 @@ export class DocumentParser extends TrackedParser {
     const examined = this.docExaminedEnd(enclosing);
     o.exit(v !== undefined, this.pos, examined);
     return v;
+  }
+
+  // callBodyGen is the resumable form of call, which a deep nesting runs on the stack of generators (Parser.drive).
+  override *callBodyGen(r: Rule, min: number): Generator<number, R, void> {
+    const o = this.observation;
+    this.enterCall(r);
+    if (o === null) return yield* this.callDocumentGen(r, min);
+    o.enter(r.name, this.pos, min);
+    const enclosing = this.docExaminedBegin();
+    const v = yield* this.callDocumentGen(r, min);
+    const examined = this.docExaminedEnd(enclosing);
+    o.exit(v !== undefined, this.pos, examined);
+    return v;
+  }
+
+  override *invokeGen(r: Rule, min: number): Generator<number, R, void> {
+    this.evaluated++;
+    this.observation?.evaluated();
+    return yield* super.invokeGen(r, min);
+  }
+
+  override *invokePlainBodyGen(r: Rule, min: number): Generator<number, R, void> {
+    this.evaluated++;
+    this.observation?.evaluated();
+    return yield* super.invokePlainBodyGen(r, min);
+  }
+
+  // The resumable forms of callDocument and callMemo, printed from Exec IR (internal/ir/code/exec/compose).
+
+  *callDocumentGen(_r: Rule, _min: number): Generator<number, R, void> {
+    throw new Error("the printed method replaces this one");
+  }
+
+  *callMemoGen(_r: Rule, _min: number): Generator<number, R, void> {
+    throw new Error("the printed method replaces this one");
   }
 
   override invokePlain(r: Rule, min: number): R {
@@ -8265,19 +8423,24 @@ export class DocumentParser extends TrackedParser {
   }
 
   // movable reports whether moveNode can move n: its fields and box hold only nodes and basic values.
-  // visited holds the nodes already checked.
+  // visited holds the nodes already checked. It keeps its own stack, as the trees it checks are as deep as the
+  // nesting of the input.
   movable(n: Node | null, visited: Set<Node>): boolean {
-    if (n === null || visited.has(n)) return true;
-    visited.add(n);
-    if (!basicValue(n.box)) return false;
-    for (const c of n.children) {
-      if (!this.movable(c, visited)) return false;
-    }
-    for (const f of n.fields) {
-      if (f.value instanceof Node) {
-        if (!this.movable(f.value, visited)) return false;
-      } else if (!basicValue(f.value)) {
-        return false;
+    const todo: (Node | null)[] = [n];
+    while (todo.length !== 0) {
+      const x = todo.pop()!;
+      if (x === null || visited.has(x)) continue;
+      visited.add(x);
+      if (!basicValue(x.box)) return false;
+      for (const c of x.children) {
+        todo.push(c);
+      }
+      for (const f of x.fields) {
+        if (f.value instanceof Node) {
+          todo.push(f.value);
+        } else if (!basicValue(f.value)) {
+          return false;
+        }
       }
     }
     return true;
@@ -8286,20 +8449,31 @@ export class DocumentParser extends TrackedParser {
   // moveNode returns a copy of the movable node n with its positions and those of its descendants
   // moved by shift. moved maps the nodes copied so far
   // to their copies, so that a node that occurs more than once is copied once and its copies are
-  // shared as it was.
+  // shared as it was. It keeps its own stack of the nodes whose children remain to be copied, as the trees it
+  // moves are as deep as the nesting of the input.
   moveNode(n: Node | null, shift: number, moved: Map<Node, Node>): Node | null {
     if (n === null) return null;
-    const done = moved.get(n);
-    if (done !== undefined) return done;
-    const c: Node = Object.assign(Object.create(Object.getPrototypeOf(n)), n);
-    moved.set(n, c);
-    c.start += shift;
-    c.end += shift;
-    if (n.children.length !== 0) c.children = n.children.map(k => this.moveNode(k, shift, moved));
-    if (n.fields.length !== 0) {
-      c.fields = n.fields.map(f => (f.value instanceof Node ? { name: f.name, value: this.moveNode(f.value, shift, moved) } : f));
+    const todo: Node[] = [];
+    const copy = (k: Node): Node => {
+      const done = moved.get(k);
+      if (done !== undefined) return done;
+      const c: Node = Object.assign(Object.create(Object.getPrototypeOf(k)), k);
+      moved.set(k, c);
+      c.start += shift;
+      c.end += shift;
+      todo.push(k);
+      return c;
+    };
+    const root = copy(n);
+    while (todo.length !== 0) {
+      const k = todo.pop()!;
+      const c = moved.get(k)!;
+      if (k.children.length !== 0) c.children = k.children.map(x => (x === null ? null : copy(x)));
+      if (k.fields.length !== 0) {
+        c.fields = k.fields.map(f => (f.value instanceof Node ? { name: f.name, value: copy(f.value) } : f));
+      }
     }
-    return c;
+    return root;
   }
 
   // resumeOn reports whether a repetition resumes its run: outside lookaheads and skip expressions.

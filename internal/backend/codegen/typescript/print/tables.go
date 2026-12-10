@@ -43,6 +43,9 @@ type Params struct {
 	SparseMemo bool
 	// GuardedLengths prints and assembles truncate with a guard (ts-guarded-lengths); off, with the bare store.
 	GuardedLengths bool
+	// DeepCalls prints the resumable forms of the rules that reach a recursive rule and the switch to them past a nesting
+	// (ts-deep-calls); off, the parser recurses on the host stack alone.
+	DeepCalls bool
 	// SharedEmptyFields lets a retyped node share the empty field list (ts-shared-empty-fields).
 	SharedEmptyFields bool
 	// FrameReuse lets a rule's invocation close its capture frame for a later frame (ts-frame-reuse).
@@ -61,7 +64,7 @@ type Params struct {
 func Print(p *Parser, params Params, tables *execdata.Tables, given bool, hooks *Hooks) (result.Output, error) {
 	live := liveOf(tables.Plan)
 	tsg := newGenerator(p.Prog, p.Opts, live)
-	tsg.Params, tsg.sparseMemo, tsg.guardedLengths, tsg.sharedEmptyFields, tsg.frameReuse, tsg.popShrinks, tsg.tables, tsg.control = params.Params, params.SparseMemo, params.GuardedLengths, params.SharedEmptyFields, params.FrameReuse, params.PopShrinks, tables, params.Control
+	tsg.Params, tsg.sparseMemo, tsg.guardedLengths, tsg.sharedEmptyFields, tsg.frameReuse, tsg.popShrinks, tsg.deepCalls, tsg.tables, tsg.control = params.Params, params.SparseMemo, params.GuardedLengths, params.SharedEmptyFields, params.FrameReuse, params.PopShrinks, params.DeepCalls, tables, params.Control
 	if err := tsg.generate(p); err != nil {
 		return nil, err
 	}
