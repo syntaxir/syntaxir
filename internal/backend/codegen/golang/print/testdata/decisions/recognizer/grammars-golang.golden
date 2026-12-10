@@ -153,58 +153,63 @@ rule	284	guard=5:88c7bc709f
 rule	285	guard=5:1136ddc274
 rule	286	guard=2:142e39ffbb
 rule	287	guard=3:2431be91ae
-rule	288	guard=3:e9486396b2
-rule	289	guard=3:0937f13262
+rule	288	guard=3:2108dcedfd
+rule	289	guard=3:d79493cf70
 rule	291	guard=2:614216ee1c
-rule	296	guard=2:15177c193b
-rule	297	guard=5:6d51b4d610 scan=1:0b81482224
-rule	298	guard=2:f66042b7f3
-rule	299	guard=2:aa871d66d4
-rule	300	guard=2:5f9cd47f93
-rule	301	guard=6:4785df01f5
-rule	305	guard=72:dc9c555223 scan=22:625578760a scope=11:ab96d3d2f1
-rule	307	guard=32:ee01fc8624 scan=12:45ea1ab681 scope=7:225bf61ee0
-rule	308	guard=4:930b9f09a4
-rule	309	guard=2:a2b0251873
-rule	310	guard=5:0d9163722a scan=1:4e5439f0e6
-rule	314	guard=3:7028823dfe
-rule	315	guard=5:6dab912f35
-rule	317	guard=6:379e75de2d
-rule	318	guard=3:b0a3447e90
-rule	320	guard=11:21e34fbc8b
-rule	323	guard=10:05a8e32e90
-rule	324	guard=2:d2404e5022
-rule	328	guard=2:e0088ee237
-rule	330	guard=2:b6f1d36f61
-rule	331	guard=3:a9beb888f8
-rule	332	guard=25:1a4adfcb9d
-rule	341	guard=3:57550b8b00
-rule	349	guard=3:03da55683f
-rule	350	guard=2:75393d154f
-rule	351	guard=3:b7636cf6bf
-rule	352	guard=4:e6543776da
-rule	353	guard=3:0e38ec842e scan=1:779d8429ce
-rule	354	scan=1:280854fe18
-rule	355	guard=2:64757b0191
-rule	356	guard=3:b77aaf3f60
-rule	361	guard=3:b358f690e8
-rule	362	guard=2:b84fa87ef4
-rule	363	guard=3:25d6542f85
-rule	364	guard=2:c0573b2cc8
-rule	365	guard=2:b07e0b06e7
-rule	366	guard=2:598ef979b6
-rule	368	guard=2:e58f725f06
-rule	371	guard=6:0cd892abc2
-rule	372	guard=4:2988816bcd
-rule	373	guard=7:02b832dd14
-rule	374	guard=2:59515c984a
-rule	375	guard=2:0009d3f88d
-rule	380	guard=6:32923b1b5c
-rule	381	guard=3:09cfb11320
-rule	382	guard=3:7dd73a6972 scan=1:0f22ee5c3c
-rule	384	guard=3:1cea0ff0a9
-rule	385	guard=2:1fb1de29ad
-rule	386	scan=1:0bf1577341
+rule	300	guard=2:d24a90d5c0
+rule	302	guard=7:aaa6e41dd5 scan=1:33d2e0a7e3
+rule	303	guard=2:0b8e545ecb
+rule	304	guard=2:ec9d05eb14
+rule	305	guard=2:643e8e8d7f
+rule	306	guard=6:cc1f96067d
+rule	310	guard=72:d3b6af8551 scan=22:544676d252 scope=11:207970bb51
+rule	312	guard=32:dfaf2558e0 scan=12:47add99f1b scope=7:217e1035e4
+rule	313	guard=4:7921432183
+rule	314	guard=2:9444f7a9b7
+rule	315	guard=7:a58932f55d scan=1:6f2b246128
+rule	319	guard=3:e6d2994bd2
+rule	320	guard=5:e3d7586bb2
+rule	322	guard=6:96665ba244
+rule	323	guard=3:c5cae43b5c
+rule	325	guard=11:c8f6cd6919
+rule	328	guard=10:4a391e37b2
+rule	329	guard=2:5deef2e4da
+rule	333	guard=2:339fc142f8
+rule	335	guard=2:268dc24f9c
+rule	336	guard=3:1d29a52d74
+rule	337	guard=25:752a516c29
+rule	346	guard=3:58cc1c685c
+rule	354	guard=3:c443de687f
+rule	355	guard=2:6e93ed71b2
+rule	356	guard=3:b7609b8e34
+rule	357	guard=4:60e77f7dac
+rule	358	guard=3:7da227d5f1 scan=1:3ff3436dda
+rule	359	scan=1:4970ee4c62
+rule	360	guard=2:f1793d092f
+rule	361	guard=3:8955b50805
+rule	366	scan=1:efd15d2c47
+rule	367	guard=3:58c477d141
+rule	368	guard=2:740d8b4908
+rule	369	guard=3:1dd87fded9
+rule	370	guard=2:5e06f69767
+rule	371	guard=2:7d6d766e0f
+rule	372	scan=1:4b8d5827e1
+rule	374	guard=2:4ce078e171
+rule	375	guard=2:afd9d5295d
+rule	378	guard=6:5cc1c75ab9
+rule	379	guard=4:80b628f095
+rule	380	guard=7:4c686aba1c
+rule	381	guard=2:d9ecb34a27
+rule	382	guard=2:edc65aa8bf
+rule	385	scan=1:8ad1e91d7e
+rule	386	scan=1:7564bc3caa
+rule	387	scan=1:bed6911ddb
+rule	390	guard=6:251207c655
+rule	391	guard=3:50ca391ba8
+rule	392	guard=3:819825a4de scan=1:9b4174e8b1
+rule	394	guard=3:38943e8be9
+rule	395	guard=2:2683d79394
+rule	396	scan=1:475c180344
 grammar	controlled document	"grammars/golang"
 rule	0	scope=2:6a32898b83
 rule	1	guard=4:fb1c61869e
@@ -359,55 +364,60 @@ rule	284	guard=5:88c7bc709f
 rule	285	guard=5:6bb97376c4
 rule	286	guard=2:142e39ffbb
 rule	287	guard=3:2431be91ae
-rule	288	guard=3:e9486396b2
-rule	289	guard=3:0937f13262
+rule	288	guard=3:2108dcedfd
+rule	289	guard=3:d79493cf70
 rule	291	guard=2:614216ee1c
-rule	296	guard=2:15177c193b
-rule	297	guard=5:6d51b4d610 scan=1:0b81482224
-rule	298	guard=2:f66042b7f3
-rule	299	guard=2:aa871d66d4
-rule	300	guard=2:5f9cd47f93
-rule	301	guard=6:4785df01f5
-rule	305	guard=72:427161cb93 scan=22:625578760a scope=11:ab96d3d2f1
-rule	307	guard=32:55f72e6e3a scan=12:45ea1ab681 scope=7:225bf61ee0
-rule	308	guard=4:930b9f09a4
-rule	309	guard=2:a2b0251873
-rule	310	guard=5:0d9163722a scan=1:4e5439f0e6
-rule	314	guard=3:7028823dfe
-rule	315	guard=5:6dab912f35
-rule	317	guard=6:379e75de2d
-rule	318	guard=3:b0a3447e90
-rule	320	guard=11:21e34fbc8b
-rule	323	guard=10:05a8e32e90
-rule	324	guard=2:d2404e5022
-rule	328	guard=2:e0088ee237
-rule	330	guard=2:b6f1d36f61
-rule	331	guard=3:a9beb888f8
-rule	332	guard=25:1a4adfcb9d
-rule	341	guard=3:57550b8b00
-rule	349	guard=3:03da55683f
-rule	350	guard=2:75393d154f
-rule	351	guard=3:b7636cf6bf
-rule	352	guard=4:e6543776da
-rule	353	guard=3:0e38ec842e scan=1:779d8429ce
-rule	354	scan=1:280854fe18
-rule	355	guard=2:d8153fa616
-rule	356	guard=3:757b2909c7
-rule	361	guard=3:b358f690e8
-rule	362	guard=2:b84fa87ef4
-rule	363	guard=3:25d6542f85
-rule	364	guard=2:6b3aa319f1
-rule	365	guard=2:9d4c3552f1
-rule	366	guard=2:9e42347eb3
-rule	368	guard=2:e58f725f06
-rule	371	guard=6:0cd892abc2
-rule	372	guard=4:2988816bcd
-rule	373	guard=7:02b832dd14
-rule	374	guard=2:59515c984a
-rule	375	guard=2:0009d3f88d
-rule	380	guard=6:64f3331f52
-rule	381	guard=3:09cfb11320
-rule	382	guard=3:7dd73a6972 scan=1:0f22ee5c3c
-rule	384	guard=3:a36ef3f0e2
-rule	385	guard=2:1fb1de29ad
-rule	386	scan=1:0bf1577341
+rule	300	guard=2:d24a90d5c0
+rule	302	guard=7:aaa6e41dd5 scan=1:33d2e0a7e3
+rule	303	guard=2:0b8e545ecb
+rule	304	guard=2:ec9d05eb14
+rule	305	guard=2:643e8e8d7f
+rule	306	guard=6:cc1f96067d
+rule	310	guard=72:dc09877341 scan=22:544676d252 scope=11:207970bb51
+rule	312	guard=32:9dc8ca95fe scan=12:47add99f1b scope=7:217e1035e4
+rule	313	guard=4:7921432183
+rule	314	guard=2:9444f7a9b7
+rule	315	guard=7:a58932f55d scan=1:6f2b246128
+rule	319	guard=3:e6d2994bd2
+rule	320	guard=5:e3d7586bb2
+rule	322	guard=6:96665ba244
+rule	323	guard=3:c5cae43b5c
+rule	325	guard=11:c8f6cd6919
+rule	328	guard=10:4a391e37b2
+rule	329	guard=2:5deef2e4da
+rule	333	guard=2:339fc142f8
+rule	335	guard=2:268dc24f9c
+rule	336	guard=3:1d29a52d74
+rule	337	guard=25:752a516c29
+rule	346	guard=3:58cc1c685c
+rule	354	guard=3:c443de687f
+rule	355	guard=2:6e93ed71b2
+rule	356	guard=3:b7609b8e34
+rule	357	guard=4:60e77f7dac
+rule	358	guard=3:7da227d5f1 scan=1:3ff3436dda
+rule	359	scan=1:4970ee4c62
+rule	360	guard=2:995c5f837a
+rule	361	guard=3:1a5248f323
+rule	366	scan=1:efd15d2c47
+rule	367	guard=3:58c477d141
+rule	368	guard=2:740d8b4908
+rule	369	guard=3:1dd87fded9
+rule	370	guard=2:a14d9e4b14
+rule	371	guard=2:8ce4c17d3d
+rule	372	scan=1:4b8d5827e1
+rule	374	guard=2:e2543ef993
+rule	375	guard=2:afd9d5295d
+rule	378	guard=6:5cc1c75ab9
+rule	379	guard=4:80b628f095
+rule	380	guard=7:4c686aba1c
+rule	381	guard=2:d9ecb34a27
+rule	382	guard=2:edc65aa8bf
+rule	385	scan=1:8ad1e91d7e
+rule	386	scan=1:7564bc3caa
+rule	387	scan=1:bed6911ddb
+rule	390	guard=6:3c872e0018
+rule	391	guard=3:50ca391ba8
+rule	392	guard=3:819825a4de scan=1:9b4174e8b1
+rule	394	guard=3:d4ebf001dd
+rule	395	guard=2:2683d79394
+rule	396	scan=1:475c180344

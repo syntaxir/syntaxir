@@ -745,7 +745,10 @@ rule basicLit Expr = imagLit / floatLit / intLit / charLit / stringLit
 // Numbers: each form must not be followed by a character that go/scanner would read as part of the
 // same literal (it would report an error), nor by a letter or digit (two literals, or a literal and
 // a name, never follow each other).
-rule intLit IntLit = (("0" [xX] "_"? hexDigits / "0" [oO] "_"? octDigits / "0" [bB] "_"? binDigits / "0" ("_"? [0-7])* / [1-9] ("_"? [0-9])*) ![0-9a-zA-Z_.]) #atomic
+// A digit loop such as ("_"? [0-9])* is written as a run of digits and a loop over "_" and a run, so
+// that each run is a repetition of one class and walks by its scan-site records. The two spellings
+// accept the same strings and end at the same position.
+rule intLit IntLit = (("0" [xX] "_"? hexDigits / "0" [oO] "_"? octDigits / "0" [bB] "_"? binDigits / "0" ("_"? octDigits)? / [1-9] digitRun? ("_" digitRun)*) ![0-9a-zA-Z_.]) #atomic
 rule floatLit FloatLit = ((decimalFloat / hexFloat) ![0-9a-zA-Z_]) #atomic
 rule imagLit ImagLit = ((decimalFloat "i" / hexFloat "i" / imagInt "i") ![0-9a-zA-Z_]) #atomic
 // The integer part of an imaginary literal may hold digits invalid for its base (as go/scanner
@@ -754,13 +757,20 @@ rule imagInt = "0" [xX] "_"? hexDigits / "0" [oObB] "_"? decDigits / decDigits
 rule decimalFloat = decDigits "." decDigits? decimalExp? / decDigits decimalExp / "." decDigits decimalExp?
 rule decimalExp = [eE] [+\-]? decDigits
 rule hexFloat = "0" [xX] ("_"? hexDigits ("." hexDigits?)? / "." hexDigits) [pP] [+\-]? decDigits
-rule decDigits = [0-9] ("_"? [0-9])*
-rule hexDigits = [0-9a-fA-F] ("_"? [0-9a-fA-F])*
-rule octDigits = [0-7] ("_"? [0-7])*
-rule binDigits = [01] ("_"? [01])*
+rule decDigits = digitRun ("_" digitRun)*
+rule hexDigits = hexRun ("_" hexRun)*
+rule octDigits = octRun ("_" octRun)*
+rule binDigits = binRun ("_" binRun)*
+rule digitRun = [0-9]+
+rule hexRun = [0-9a-fA-F]+
+rule octRun = [0-7]+
+rule binRun = [01]+
 
 rule charLit CharLit = ("'" (charEscape / !['\\\n] srcChar) "'") #atomic
-rule stringLit StringLit = ("`" (!"`" srcChar)* "`" / "\"" ([^"\\\n\u{0}\u{feff}�]+ / stringEscape / validFFFD)* "\"") #atomic
+// A raw string is the srcChar of the source except the closing backquote: a run of the characters
+// of the class (srcChar without the backquote, in rawRun), or a valid U+FFFD, which is the only other srcChar.
+rule rawRun = [^`\u{0}\u{feff}�]+
+rule stringLit StringLit = ("`" (rawRun / !"`" validFFFD)* "`" / "\"" ([^"\\\n\u{0}\u{feff}�]+ / stringEscape / validFFFD)* "\"") #atomic
 // A character of the source: not NUL, nor a byte order mark, nor invalid UTF-8.
 rule srcChar = [^\u{0}\u{feff}�] / validFFFD
 rule charEscape = "\\" ([abfnrtv\\'] / escapeValue)

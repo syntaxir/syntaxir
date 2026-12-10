@@ -2150,7 +2150,7 @@ eol 33:28 *ast.Literal #1: null=00 eng=0 match=1 succ=0 cut=0 prefix="\r" exact=
 eol 33:34 *ast.EndInput #1: null=01 eng=1 match=1 succ=0 cut=0 prefix="" exact=1 fold=0 left=
 # testdata/grammars/cue/cue.sxir sha256 1cec3d5ab98efb389f125c7e940ccd7a123adc40ab757439f17fcf25ede70e4e
 # testdata/grammars/duckdb/duckdb.sxir sha256 ade2fdea4124074cd8dcc6d989493cec4e422b0f140ad425b877287472ef009c
-# testdata/grammars/golang/golang.sxir sha256 7933533d438f36fadd33f6905af6cedcb7b6c644e074539e3eceb83f6f70fe09
+# testdata/grammars/golang/golang.sxir sha256 1dc108e811b2dd8bf81b7b5ed010f33cd63902259102236c03238fa3eece8687
 # testdata/grammars/json/json.sxir
 nullable before end: chars ws
 nullable at end: chars ws

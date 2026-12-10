@@ -2686,7 +2686,7 @@ eol #5 *core.Lit 33:28: null=0 an=0 succ=0 bounded=1 first=d left=
 eol #6 *core.Anchor 33:34: null=1 an=1 succ=0 bounded=1 first= left=
 # testdata/grammars/cue/cue.sxir sha256 81b8c59c1f2049e042a22801b8154c725cdaff86c671143465267f49137f3720
 # testdata/grammars/duckdb/duckdb.sxir sha256 972ae4ff6e2e801bf4fd81ce7b0aff56434cd41c3708657b3a2ecd50c8682527
-# testdata/grammars/golang/golang.sxir sha256 7dba0ae4716e7ba89996e07df63a59178e1b528b8464cd3fe154198399eebad2
+# testdata/grammars/golang/golang.sxir sha256 72a16ecaf78a349fb8021fc63f3b1ee42e7470db9f74f64fd8373869803a9afd
 # testdata/grammars/json/json.sxir from main
 nullable: chars ws
 succeeding: chars ws

@@ -763,59 +763,66 @@ basicLit null=false cyclic=false cycle=0 leader=false member=false rec=false pos
   alt 743:22/3 first="'"@0
   alt 743:22/4 first=-
 intLit null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
-  alt 748:24/0 first="0"@0
-  alt 748:24/1 first="0"@0
-  alt 748:24/2 first="0"@0
-  alt 748:24/3 first="0"@0
-  alt 748:24/4 first=[1-9]@0
+  alt 751:24/0 first="0"@0
+  alt 751:24/1 first="0"@0
+  alt 751:24/2 first="0"@0
+  alt 751:24/3 first="0"@0
+  alt 751:24/4 first=[1-9]@0
 floatLit null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
-  alt 749:28/0 first=-
-  alt 749:28/1 first="0"@0
+  alt 752:28/0 first=-
+  alt 752:28/1 first="0"@0
 imagLit null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
-  alt 750:26/0 first=-
-  alt 750:26/1 first="0"@0
-  alt 750:26/2 first=-
+  alt 753:26/0 first=-
+  alt 753:26/1 first="0"@0
+  alt 753:26/2 first=-
 imagInt null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
-  alt 753:16/0 first="0"@0
-  alt 753:16/1 first="0"@0
-  alt 753:16/2 first=[0-9]@0
+  alt 756:16/0 first="0"@0
+  alt 756:16/1 first="0"@0
+  alt 756:16/2 first=-
 decimalFloat null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first=-
-  alt 754:21/0 first=[0-9]@0
-  alt 754:21/1 first=[0-9]@0
-  alt 754:21/2 first="."@0
+  alt 757:21/0 first=-
+  alt 757:21/1 first=-
+  alt 757:21/2 first="."@0
 decimalExp null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first=[eE]@0
 hexFloat null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first="0"@0
-  alt 756:27/0 first=-
-  alt 756:27/1 first="."@0
-decDigits null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=[0-9]@0
-hexDigits null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=[0-9a-fA-F]@0
-octDigits null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=[0-7]@0
-binDigits null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=[01]@0
+  alt 759:27/0 first=-
+  alt 759:27/1 first="."@0
+decDigits null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first=-
+hexDigits null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first=-
+octDigits null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first=-
+binDigits null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
+digitRun null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
+hexRun null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
+octRun null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
+binRun null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
 charLit null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first="'"@0
-  alt 762:30/0 first="\\"@0
-  alt 762:30/1 first=-
+  alt 769:30/0 first="\\"@0
+  alt 769:30/1 first=-
+rawRun null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
 stringLit null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first=-
-  alt 763:29/0 first="`"@0
-  alt 763:29/1 first="\""@0
-  alt 763:61/0 first=-
-  alt 763:61/1 first="\\"@0
-  alt 763:61/2 first="�"@0
-srcChar null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first=-
-  alt 765:16/0 first=[^\x00\ufeff�]@0
-  alt 765:16/1 first="�"@0
+  alt 773:29/0 first="`"@0
+  alt 773:29/1 first="\""@0
+  alt 773:34/0 first=-
+  alt 773:34/1 first=-
+  alt 773:72/0 first=-
+  alt 773:72/1 first="\\"@0
+  alt 773:72/2 first="�"@0
+srcChar null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
+  alt 775:16/0 first=[^\x00\ufeff�]@0
+  alt 775:16/1 first="�"@0
 charEscape null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first="\\"@0
-  alt 766:25/0 first=[abfnrtv\\\']@0
-  alt 766:25/1 first=-
+  alt 776:25/0 first=[abfnrtv\\\']@0
+  alt 776:25/1 first=-
 stringEscape null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first="\\"@0
-  alt 767:27/0 first=[abfnrtv\\"]@0
-  alt 767:27/1 first=-
+  alt 777:27/0 first=[abfnrtv\\"]@0
+  alt 777:27/1 first=-
 escapeValue null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=false missing=false first=-
-  alt 770:5/0 first=[0-3]@0
-  alt 770:5/1 first="x"@0
-  alt 770:5/2 first="u"@0
-  alt 770:5/3 first="U"@0
-  alt 771:17/0 first="0"@0
-  alt 771:17/1 first="10"@0
+  alt 780:5/0 first=[0-3]@0
+  alt 780:5/1 first="x"@0
+  alt 780:5/2 first="u"@0
+  alt 780:5/3 first="U"@0
+  alt 781:17/0 first="0"@0
+  alt 781:17/1 first="10"@0
 hexDigit null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=[0-9a-fA-F]@0
 uLetter null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
 uDigit null=false cyclic=false cycle=0 leader=false member=false rec=false positional=false recovering=- vars=- memo=true transient=true missing=false first=-
