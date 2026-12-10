@@ -8,16 +8,19 @@
 
 Every node that the engines and the generated Go Node parsers build is a `valueimpl.Data` of 104 bytes on a 64-bit
 build. It has room for every kind of payload at once: a string (16 bytes), a slice of elements (24), a slice of fields
-(24) and a boxed value (16). A node holds one of them. The shape of a node, which its kind fixes, says which one. On
-the largest JSON input of the scaling workloads, nodes are 47% of the 622 MB that a parse allocates. The parse builds
-about as many values as `encoding/json` does, which allocates 102 MB. The difference is bytes per node, not the number
-of nodes.
+(24) and a boxed value (16). A node holds one of them, except a node that also carries captures. The shape of a node,
+which its kind and terminal flag fix, says which one. On the largest JSON input of the scaling workloads, nodes are 47%
+of the 622 MB that a parse allocates. The parse builds about as many values as `encoding/json` does, which allocates
+102 MB. The difference is bytes per node, not the number of nodes.
 
-This record proposes one payload slot shared by the shapes, a kind index in place of the kind pointer, and field lists
-that keep values only when the kind fixes the names and their order. A node is then 32 bytes, and a struct field 16
-bytes instead of 32. On the JSON input, an estimate from the measured counts puts the saving at about 230 MB a parse
-(37%). `value.Node` keeps its methods and what they return. The representation is internal: the library protocol of
-the generated Go parsers changes and those parsers are regenerated.
+This record proposes one payload slot shared by the shapes, with a side record for a node that has both a payload and
+captures, a kind index in place of the kind pointer, and field lists that keep values only when the kind's identity
+includes the names in the order they were written. A node is then 32 bytes, a node with captures 56, and a struct field
+16 bytes instead of 32. On the JSON input, an estimate from the measured counts puts the saving at most at about 230 MB
+of the bytes a parse allocates (37%) and 47% of the heap that the result keeps. `value.Node` keeps its methods and what
+they return. The `Memory` count of a parse goes down with the bytes, so a parse that a memory limit stops today can
+finish. The representation is internal: the library protocol of the generated Go parsers changes and those parsers
+are regenerated.
 
 ## Motivation
 
@@ -31,69 +34,84 @@ The value implementation package (`valueimpl`) defines the node:
 | `Start, End int32` | 8 | The range, in the position unit of the parse |
 | `Text string` | 16 | The value of a string node |
 | `children []*N` | 24 | The elements of a tuple or list; nil when the list is chunked |
-| `Fields Fields` | 24 | The fields of a struct, the message of an error value, the captures of a labeled node |
+| `Fields Fields` | 24 | The fields of a struct, the message of an error value, the captures of a node |
 | `Fresh, Terminal, Labeled, chunked bool` | 4 | Flags |
 | `Mark uint32` | 4 | The Document's edit stamp |
 | `Box any` | 16 | The value of a box node, or the tree of a chunked list |
 
-The shape (`ShapeOfKind`) is a function of the kind and the terminal flag, and each shape reads one payload:
-string nodes `Text`; tuples, lists and their values `children` or, when chunked, `Box`; structs and error values
-`Fields`; boxes `Box`. Only a node with source information (`Labeled`) holds two: its captures in `Fields` beside its
-own payload.
+The shape is a function of the kind and the terminal flag: a terminal whose kind has no reserved base is a string. Each
+shape reads one payload: string nodes `Text`; tuples, lists and their values the elements or, when chunked, `Box`;
+structs and error values `Fields`; boxes `Box`.
+
+Captures are the second payload. When a rule with captures ends, the parser attaches them to its fresh value as
+fields, whether or not the caller asked for source information, and then sets `Labeled` to say whether they are
+public. The same happens to the node of an Operators Rule. An action reads a capture of a node through these fields
+without source information. So a tuple, list or string node can hold its own payload and fields at once. A struct
+that receives captures merges their names into its own fields.
 
 The parser state allocates nodes from slabs of 256, element slices from slabs of 1,024 pointers, and field lists from
-slabs of 256 entries. `NodeField` is a name and a value, 32 bytes.
+slabs of 256 entries. `NodeField` is a name and a value, 32 bytes. The kinds are interned in one table of the process,
+keyed by the type and rule names, and shared by every grammar loaded in it.
 
 ### Measurements
 
-Revision 3d902fbf9 plus the G320 branch; untimed runs in the shared class, `GOGC=100` without a memory limit (the
-board's method). The input is the largest rung of the scaling workloads: JSON records of 16,776,958 bytes and Go
-functions of 2,096,912 bytes. The engine was run in its recursive VM; on JSON the closure engine allocates the same.
+Untimed runs in the shared class, `GOGC=100` without a memory limit (the board's method), on the recursive VM. The
+JSON and Go inputs are the largest rungs of the scaling workloads. The XML, calculator and minilang inputs are those of
+the benchmark suite at larger sizes, chosen because their grammars capture. "Allocated" is `TotalAlloc` over one parse,
+the first of its program for the last three. "Live" is the heap after a GC with the result held.
 
-| Measure | JSON | Go |
-|:--|--:|--:|
-| Bytes a parse allocates (`TotalAlloc`) | 622 MB | 531 MB (VM run) |
-| Heap still live after a GC, held by the result | 489 MB | — |
-| Nodes the result reaches | 2,807,571 | 537,037 |
-| String nodes | 1,539,589 (55%) | 205,337 (38%) |
-| List values (`(list)`) | 241,521 (9%) | 120,044 (22%) |
-| Structs | 1,026,461 (37%) | 211,656 (39%) |
-| Box nodes, chunked lists, fields on non-struct nodes | 0 | 0 |
-| Struct fields | 1,811,401 (1.76 per struct; capacity equal to length) | 483,333 (2.28 per struct) |
-| Elements of list values | 996,169 | 170,588 |
-| `encoding/json` into `any`, same input | 102 MB in 2,789,237 objects | — |
+| Measure | JSON | Go | XML | Calculator | Minilang |
+|:--|--:|--:|--:|--:|--:|
+| Input bytes | 16,776,958 | 2,096,912 | 4,194,397 | 1,335,537 | 897,832 |
+| Bytes allocated | 610–622 MB | 531–675 MB | 344 MB | 108 MB | 135 MB |
+| Live heap with the result | 489 MB | 241 MB | — | — | — |
+| Nodes the result reaches | 2,807,571 | 537,037 | 1,008,106 | 649,500 | 261,002 |
+| String nodes | 1,539,589 | 205,337 | 494,706 | 424,750 | 141,000 |
+| Tuples, lists and their values | 241,521 | 120,044 | 314,554 | 0 | 27,001 |
+| Structs (fields) | 1,026,461 (1,811,401) | 211,656 (483,333) | 198,846 (554,972) | 224,750 (649,499) | 93,001 (198,001) |
+| Boxes, chunked lists | 0 | 0 | 0 | 0 | 0 |
+| Non-struct nodes in the result with captures | 0 | 0 | 0 | 0 | 0 |
+| String texts equal to the input between their byte offsets | all | all | all | all | all |
+| `encoding/json` into `any`, same input | 102 MB in 2,789,237 objects | — | — | — | — |
+
+Go's bytes vary between 531 and 675 MB with how much of the memo table an earlier parse left. The counts cover the
+nodes the result reaches. Nodes with captures that an action reads and drops are not counted: the counter of
+[Testing](#testing) adds them.
 
 By allocation site on JSON (an alloc_space profile, share of the parse's bytes): nodes 44–49%, the up-front decode of
 the input into code points and offsets 28–32%, field lists 8–9%, the first-call bitmap of the memo 4%, element slices
 3–4%, captures 1.5%. The nodes that a parse allocates are within the sampling error of the nodes that the result
 reaches, so the slabs waste almost nothing: at most the unused tail of the last slab, 26 KB.
 
-On a fresh process, one parse of the JSON input with GC on spends 52% of its CPU profile in the allocation of nodes, mostly the
-page faults of the first write to new slabs, and 21% in `madvise`. Warm runs spend 10% and 10%. A warm parse and a
-fresh one take about the same time, so this cost is paid by a single parse in a program, not only by a benchmark
-loop. Time is not claimed here: these were untimed runs.
+On a fresh process, one parse of the JSON input with GC on spends 52% of its CPU profile in the allocation of nodes,
+mostly the page faults of the first write to new slabs, and 21% in `madvise`. Warm runs spend 10% and 10%. A warm
+parse and a fresh one take about the same time, so this cost is paid by a single parse in a program, not only by a
+benchmark loop. Time is not claimed here: these were untimed runs.
 
 The decode of the input is the subject of [record 088](088-utf8-input-in-place.md), which removes it for the engines
 in its own stage. This record is about the nodes and the field lists.
 
 ## Goals
 
-- **Smaller nodes.** A node holds the payload of its shape and nothing else, with the payload of a labeled node's
-  captures beside it only when it is labeled.
-- **Smaller struct fields** where the kind fixes the names and their order.
-- **No change that a program can observe** through `value.Node`: the methods return the same results, `Fields`
-  yields the same names in the same order, `Clone`, JSON and `String` produce the same output.
-- **The same results and compute units** on every backend. The `Memory` count changes with the bytes the nodes take,
-  as it counts storage by its capacity.
+- **Smaller nodes.** A node holds the payload of its shape and nothing else, and a node with captures holds them in a
+  side record.
+- **Smaller struct fields** where the kind's identity fixes the names and their order.
+- **No change to values that a program can observe** through `value.Node`: the methods return the same results,
+  `Fields` yields the same names in the same order, `Clone`, JSON and `String` produce the same output.
+- **The same results and compute units** on every backend.
+- **A lower `Memory` count**, which is observable. `Memory` counts storage by its size, so the count of a parse goes
+  down with the bytes the nodes take, and a parse that `LimitMemory` stops today at a given limit can finish after
+  the change. This follows the rule that the count follows `Sizeof` and capacity.
 - **One representation** for the engines and the generated Go Node parsers, as today.
 
 ## Non-Goals
 
 - **The decode of the input.** Record 088 removes it.
-- **Typed Go and TypeScript values.** Typed Go builds its own structs, and the TypeScript parsers their own objects.
-  Neither uses `valueimpl.Data`.
-- **Fewer nodes.** The count matches `encoding/json`. Spanless values ([#37](#interaction-with-other-records)) and
-  the first-call bitmap are separate levers.
+- **Typed Go and TypeScript values.** Typed Go builds its own structs, and the TypeScript parsers their own objects,
+  which TypeScript counts by its own model. Neither uses `valueimpl.Data`.
+- **Fewer nodes.** The count matches `encoding/json`. Spanless values and the first-call bitmap are separate levers.
+- **Dropping ranges.** Ranges stay in every node. Removing them is the 24-byte follow-up in
+  [Interaction with Other Records](#interaction-with-other-records).
 - **A new public API.** `value.Node` keeps its methods.
 
 ## Design
@@ -105,90 +123,128 @@ The node gets one payload of two words in place of `Text`, `children`, `Fields` 
 ```go
 // Proposal.
 type Data[N any] struct {
-	p          unsafe.Pointer // the payload: string bytes, element array, field array, *Chunked, *any, *labeled
+	p          unsafe.Pointer // the payload: see the table below
 	n          uint32         // its length
-	kind       uint32         // index of the interned Kind (KindOf)
+	kind       uint32         // index of the kind in the kind table; 0 is no kind
 	Start, End int32
 	Mark       uint32
-	flags      uint8 // Fresh, Terminal, Labeled, chunked, boxed
+	shape      uint8 // the shape, set from the kind and the terminal flag when the node is built
+	flags      uint8 // Fresh, Terminal, Labeled, chunked, boxed, side
 }
 ```
 
-That is 8 + 4 + 4 + 8 + 4 + 1 bytes, 32 after alignment. The pointer comes first so that no padding falls between
-the 4-byte fields. What `p` and `n` hold depends on the shape:
+That is 8 + 4 + 4 + 8 + 4 + 2 bytes, 32 after alignment, and nodes stay in slabs of 256. The pointer comes first so
+that no padding falls between the 4-byte fields.
 
-| Shape | `p` | `n` |
+| Shape and form | `p` | `n` |
 |:--|:--|:--|
 | String | `unsafe.StringData(text)` | `len(text)` |
-| Tuple, list, their values (flat) | the first element of the slice | the number of elements |
+| Tuple, list, their values (flat) | the first element | the number of elements |
 | Tuple, list, their values (chunked) | `*Chunked[N]` | 0 |
 | Struct, error value | the first entry of the field array | the number of fields |
-| Box | `*any`, a cell of its own | 0 |
-| Any shape, labeled | `*labeled[N]`, which holds the payload above and the captures | 0 |
+| Box | `*any`, a cell that holds a non-nil value | 0 |
+| Any of the above with captures (`side`) | `*side[N]`, which holds the payload above and the captures | 0 |
+| String of 2^32 bytes or more (`side`) | `*side[N]`, which holds the string | 0 |
 
-`p` is an `unsafe.Pointer`, so the collector traces it to whichever object it points into, as it does for the slices
-and strings today. Interior pointers into slabs and into the input keep those alive as they do now.
+**Zero length.** A payload of length 0 has `p` nil, never a pointer one past the end of an array. The readers return
+the empty form of the shape. Stage 1 pins that no reader tells a nil element slice from an empty one, which the parser
+state uses both of today.
 
-The element accessors of `valueimpl` already own every write of the element slice (`InitElems`, `SetElems`, the chunked
-setters). Text, fields and boxes get the same: setters that write `p` and `n` together, and readers that rebuild the
-string or slice with `unsafe.String` and `unsafe.Slice`. The engine, `state`, `document`, `value` and the library read
-and write `Text`, `Fields`, `Box` and `Kind` directly today; the first stage moves them to the accessors.
+**Long strings.** `n` is 32 bits. Text of the input is at most 2^31−1 bytes, the input limit. A string that an action
+builds can be longer when `Memory` is unlimited, and goes to the side record with its full length.
 
-**Capacity.** A slice in the slot has no capacity. Elements are never appended to in place: the setters replace the
-slice. A field list is appended to by `SetField` while an action fills a struct, up to the size the action declared
-when it took the list. The slot keeps the array of that declared size, and `n` its length: the action that builds the
-struct knows its capacity, and an append beyond it, which today reallocates, reallocates in the setter. Which of the
-27 `SetField` sites can append past the declared size is an implementation question that the first stage answers
-with a check that fails on such an append in the reference build.
+**Boxes.** A box that holds nil is not a box today (`IsBox` needs a non-nil value). The setter keeps that: a nil value
+sets no cell and no `boxed` flag. The measured workloads build no box, so the one allocation for the cell costs them
+nothing.
 
-**Kind index.** `KindOf` interns kinds already. The node keeps the index into the interned table, 4 bytes instead of
-8, and `Kind()` reads the table. The table grows under its lock and is read without one through an atomic pointer to
-the current array, so a reader never sees a slot that is not yet written.
+**Collector.** `p` is an `unsafe.Pointer`. The collector traces it to whichever object it points into, as it does
+for slices and strings today, and interior pointers into slabs and into the input keep those alive as now. Stage 2
+runs its tests under `-race` and `-d=checkptr`.
 
-**Labeled nodes.** A node with source information holds its own payload and its captures. Such nodes exist only when
-the caller asks for source information, so they take one more allocation, a `labeled[N]` that holds both, and the
-`Labeled` flag tells the readers to go through it.
+### Captures
 
-**Boxes.** No node of the measured workloads is a box. A box keeps its value in an `any` of its own, one allocation,
-so that the common shapes do not pay 16 bytes for it.
+A node that has both a payload and captures sets `side`, and `p` points to a side record:
 
-### Text and Ranges
+```go
+// Proposal.
+type side[N any] struct {
+	p      unsafe.Pointer // the node's own payload, as in the table above
+	n      uint32
+	fn     uint32         // the number of captures
+	fields unsafe.Pointer // the capture fields
+}
+```
 
-The text of a string node is a substring of the input for matches and a string that an action built otherwise. On the
-Go input every string node's text is the source between its byte offsets. On JSON the measurement compared the text
-with the bytes between the node's code-point positions and found most texts different, because the input is not ASCII
-and the positions are in code points. So the measurement does not settle how many JSON texts are source text.
+The record is 24 bytes and comes from a slab of its own, so a captured node is 32 + 24 = 56 bytes plus its field
+array, against 104 plus the same array today. Attaching captures to a node without them moves its payload into a new
+side record. A struct or error value keeps its captures in its own fields, as today, and needs no side record. `side`
+means "has captures"; `Labeled` keeps its meaning, whether the captures are public.
 
-Deriving the text from the range would need a handle on the source in every node, or in the tree, and byte offsets.
-[Record 088's lazy positions](#interaction-with-other-records) keep byte offsets in nodes until publication. Even
-then, the payload slot already holds the text in the 12 bytes of `p` and `n`, the same 12 bytes that a derived
-text would need for its source handle and length. So deriving text saves nothing once the payload is shared. This
-record keeps the text in the slot.
+### Field Lists
+
+`SetField` appends to a field list by name, or overwrites a field of that name. Generated parsers call it at hundreds
+of sites, through the library. The parser allocates a list with the size its action declares. Attaching captures then
+appends beyond that size. The slot has no capacity, so the rule is that the setter reallocates whenever the list grows:
+to the declared size when an action starts a struct, and by the number of captures at once when captures are attached.
+Appending one field at a time beyond the declared size reallocates each time. That case does not occur in the measured
+workloads, and a counter shows it if it does.
 
 ### Values-Only Fields
 
-A struct's fields are pairs of a name and a value. When the kind of the struct fixes its field names and the order an
-action writes them in, the names belong on the kind, and the node keeps a 16-byte value per field. That is the case
-for a struct literal whose fields are all written, which the compiler can tell. It is not the case for an action that
-writes fields conditionally, or in an order that depends on the path. `Fields()` yields the fields in the order the
-action wrote them, which is public.
+A struct's fields are pairs of a name and a value. When the names and the order in which they were written are known,
+the names can live outside the node, and the node keeps a 16-byte value per field.
 
-The proposal is a layout on the kind: the names in order, set once by the compiler for kinds whose every construction
-writes the same names in the same order. A node of such a kind keeps values only. Other kinds keep pairs. A flag on
-the kind, not on the node, chooses, so the readers branch once per struct.
+The kinds are interned in one table for the whole process, so a layout cannot be attached to a kind. Two grammars that
+both declare a struct `Foo` with different field orders would share it. Instead, the layout becomes part of the kind's
+identity: the kind table interns the triple of the type name, the rule name and an interned list of field names, and a
+kind with a layout is a different entry from the kind of the same names without one. The node reaches the layout
+through its kind index, as it reaches its names. `Type()` and `Rule()` return the same strings for both kinds, and code
+that compares kinds of user types compares those names. Stage 3 checks this in the places that compare kinds by
+pointer today. The reserved kinds have no layout and stay what they are.
 
-Whether a field that the action sets to `nil` and a field it never writes are told apart by `Fields()` today decides
-whether a layout needs a presence mask. In the current code `SetField` appends a pair for a `nil` value, so a written
-`nil` is yielded and an unwritten field is not. A layout must keep that: kinds with an unwritten field on some path
-keep pairs. The compiler's analysis has to prove it. Where it cannot, pairs stay, and nothing is lost but the saving.
+The setter keeps the rule correct without a proof from the compiler. A values-only node holds a prefix of its layout.
+Writing the next name of the layout appends a value. Writing a name already written overwrites its value in place.
+Writing any other name converts the node to pairs, in the order written so far, and switches its kind index to the
+kind of the same names without a layout. That covers captures merged into a struct, conditional writes and writes out
+of order. `Fields()` therefore yields the names in the order they were written in either form, and a field never
+written is never yielded, as today. A field written as nil is kept and yielded, as today.
+
+The compiler chooses a layout for a struct literal: its fields in the order the literal writes them. The choice
+decides only how often nodes stay values-only, not what they hold. Stage 3 reports, over the grammar corpus, how many
+struct constructions stay values-only, before it is adopted.
+
+### Kind Index and Shape
+
+The kind table becomes an append-only array behind an atomic pointer. Index 0 is "no kind", which the readers already
+accept. Appending happens when a grammar is compiled or loaded, under the table's lock. A reader loads the array
+pointer and indexes it, so it never sees an entry that is not yet written.
+
+The hot readers do not touch the table: the shape is computed once, from the kind and the terminal flag, when the node
+is built, and kept in `shape`. The element and field readers and `ShapeOfKind`'s callers read it there. `Type()`,
+`Rule()` and the kind tests of the library load the table. The pointer comparisons of reserved kinds
+(`k == MatchKind`) become index comparisons against indexes fixed at package initialization. Generated parsers build
+nodes through library constructors instead of `Data{Kind: …}` literals.
+
+### Text and Ranges
+
+On all five measured grammars, the text of every string node in the result is the input between the node's byte
+offsets. So text could be derived from a range in bytes and a handle on the source. [Record 088's lazy
+positions](#interaction-with-other-records) keep byte offsets in nodes until publication. With the shared slot,
+deriving the text saves nothing, because `p` and `n` hold the text in the 12 bytes that a source handle and a length
+would take. It pays only together with element slices that shrink to an offset and a length, which
+[Alternatives Considered](#alternatives-considered) prices. This record keeps the text in the slot.
 
 ### Memory Accounting
 
-`Memory` counts the storage a parse takes into use, by capacity ([parsing.md](../../../spec/runtime/parsing.md#memory-limit),
-record 066). The parser state counts a node and a field entry by their sizes in Go, so the count follows the new
-sizes without other change. A labeled node adds its `labeled[N]` and a box its cell, each counted when
-allocated, as an element slice is now. The count of a parse goes down by the bytes the nodes and fields no longer take.
-Tests that pin a `Memory` figure change with it. No figure in the specification depends on the node size.
+`Memory` counts the storage a parse takes into use, by its size
+([Memory Limit](../../../spec/runtime/parsing.md#memory-limit), record 066). The parser state counts a node and a field
+entry by their sizes in Go, so those counts follow the new sizes. The side records, long-string records and box cells
+are new storage, and get counters in the parser state and in the library's budget, each charged when allocated. The
+parity tests of the engines and generated Go pin both. TypeScript counts by its own model and does not change.
+
+The count of a parse goes down by the bytes the nodes and fields no longer take, so a parse that `LimitMemory` stops
+today at a given limit can finish. That is the intended consequence of counting by size. The tests that pin `Memory`
+figures are re-pinned with their generators or update flags. No figure in the specification depends on the node size.
 
 ### Compute Units
 
@@ -199,103 +255,150 @@ the bytes.
 
 | Backend | Effect |
 |:--|:--|
-| Closure, recursive VM, iterative VM | Build nodes through `state` and `valueimpl`; follow the representation |
-| Generated Go Node parsers | The library (`pkg/runtime/libgo` and its embedded copy) reads `Start`, `End`, `Mark`, `Fields`, `Kind`, `Fresh`, the elements and the chunked lists through `D(n)`. Those reads move to accessors. The library protocol version changes (`valueimpl.ProtocolN`), so a generated parser built against the old one does not build against the new core and is regenerated |
+| Closure, recursive VM, iterative VM | Build nodes through the parser state and `valueimpl`; follow the representation |
+| Generated Go Node parsers | The library reads and writes the node through accessors and constructors instead of fields. The library protocol version changes, so a parser generated against the old one does not build against the new core |
 | Typed Go | Not affected: typed values are structs of the generated parser |
-| TypeScript | Not affected: the runtime builds its own objects |
-| Documents | `Mark`, ranges and the moves of reused nodes are unchanged. A Document's snapshot reads `Box` today, which moves to the accessor |
+| TypeScript | Not affected: the runtime builds its own objects and counts its own memory |
+| Documents | `Mark`, ranges and the moves of reused nodes are unchanged. The in-place writes of field values that Documents make stay valid in both field forms. A Document's snapshot reads `Box`, which moves to the accessor |
 
-### Public API
+### Compatibility
 
-`value.Node` keeps every method and its results. `valueimpl` is documented as not an API and not stable, and its
-exported fields (`Kind`, `Text`, `Fields`, `Box`, the flags) become accessors. The representation golden
-(`pkg/runtime/value/impl/testdata/representation.golden`) changes with the protocol. A program that imported
-`valueimpl` and read its fields stops building. The package says no program should, but it is under `pkg/`, so the
-owner should confirm the change.
+- **`value.Node`** keeps every method and its results.
+- **`valueimpl`** is not a stable API ([releasing](../../releasing.md)): it is judged by the library protocol version.
+  Its exported fields become accessors, the representation golden changes, and the protocol constant is replaced by
+  the next one.
+- **Regeneration.** Everything that embeds or imports the library is regenerated with the protocol change, in the
+  same change: the committed generated parsers of the benchmarks, the self-hosted grammar parser and the
+  specification's internal parsers, the embedded library copy of the generator, and the alpha-parsers and bench
+  repositories. Both `sxir gen` library modes, embedded and `-lib import`, are built in the stage's tests.
+- **`Memory`.** The count of a parse is lower, as stated in [Goals](#goals). A limit tuned to today's counts lets more
+  parses finish.
 
 ### Interaction with Other Records
 
 - **Record 088, lazy positions.** Nodes keep byte offsets until publication. This record keeps `Start` and `End` as
-  two `int32` fields and does not depend on which unit they are in. If lazy positions need a flag, it fits in the
-  spare bytes after `flags`.
-- **#37, spanless values.** The output of values carries no span, and ranges stay internal where they are read. If a
-  later stage drops the range of value nodes, those nodes could lose 8 bytes. With the 32-byte layout that does not
-  reach a smaller size class without moving `Mark` too, so this record keeps the range in every node. Spanless
-  values stay an output decision.
+  two `int32` fields and does not depend on which unit they are in.
+- **#37, spanless values, and the 24-byte node.** Without `Start` and `End` the node is 8 + 4 + 4 + 4 + 2 = 22 bytes,
+  24 after alignment, with `Mark` in place. That saves another 8 bytes per node, 22 MB (3.6%) on the JSON input.
+  #37 keeps ranges internally where they are read, and record 088 keeps byte offsets, so dropping the range is a
+  decision of #37, not of this record.
 - **Record 082, relative positions of reused values.** The `(byte, unit)` shift of a reused value and the view types
   read `Start`, `End` and `Mark` through the node; the layout keeps all three.
 - **Record 090, scratch match cells.** Typed Go only, and so separate.
-- **Representations and controls.** The owner ruled that a representation needs no control under record 080. This
-  is one, so it has no reference build tag. The tests below compare with the base revision instead.
+- **Representations and controls.** The owner ruled that a representation needs no control under record 080. This is
+  one, so it has no reference build tag. Each stage is compared with the revision before it.
 
 ### Implementation Sequence
 
-1. Accessors for every field outside `valueimpl`: the engine, `state`, `document`, `value` and the library read and
-   write through them. No layout change. The golden is unchanged except for the new accessors. This is a mechanical
-   change, checked by its invariants.
-2. The payload slot and the kind index, with the protocol change and the regenerated library copy. The reference
-   build checks the `SetField` capacity rule.
-3. Values-only fields: the layout on the kind, the compiler analysis that sets it, and the readers.
-4. Measurement: allocated bytes, live bytes and a timing window against the base revision.
+Each stage lands on its own, with its counted bytes measured on the five workloads above, and only when the saving
+matches its estimate.
+
+1. **Accessors.** Every reader and writer outside `valueimpl`, including the library, goes through accessors and
+   constructors. No layout change, no protocol change. Checked by its invariants as a mechanical change, plus the
+   test that pins nil and empty element slices as equal.
+2. **Kind index and shape byte.** The kind table becomes an indexed array, nodes keep an index and their shape, and
+   generated parsers build nodes through constructors. Protocol change and regeneration. It saves 4 bytes per node only
+   together with stage 3, so it lands with stage 3 or alone only if its time bar holds.
+3. **Payload slot and side records.** The shared slot, the side records for captures, long strings and boxes, their
+   memory counters, the setter rule for field lists, and the counter of captured nodes. Protocol change and
+   regeneration.
+4. **Values-only fields.** Layouts in the kind identity, the setter's conversion to pairs, and the corpus report of how
+   many constructions stay values-only. Protocol change and regeneration.
+
+Stages 2 to 4 need a timing window: the kind index adds a table load to `Type()` and `Rule()`, and the shape byte
+must keep the hot readers at least as fast as today. The bar is in [Decisions Needed](#decisions-needed).
 
 ## Alternatives Considered
 
 - **Keep the layout and reduce the count.** The count already matches `encoding/json`. Fewer nodes would need
   semantic changes, such as values without nodes for punctuation, which are outside a representation change.
-- **Elements as an offset and a length into the pointer slab, 8 bytes.** This saves 16 bytes of the 24, but a node
-  would need to find its slab, which means a parse-wide table and a lookup on every read. The shared payload saves the
-  24 bytes whole, and the strings and fields with them.
-- **Text derived from the range.** See [Text and Ranges](#text-and-ranges): it saves nothing once the payload is
-  shared, and needs a source handle.
-- **A side pointer for the rare payloads only** (fields, boxes and action text behind one pointer; text and elements in
-  place). This gives about 56 bytes a node. The union gives 32, with the same single pointer for labeled nodes.
-- **A boxed `any` in place in the payload** (its two words in `p` and `n`). That depends on the runtime layout of an
-  interface, which the Go specification does not fix. A separate cell costs one allocation per box, and the
-  measured workloads have none.
+- **Elements as an offset and a length into the pointer slab.** Alone, it saves 16 of 24 bytes for lists only, and a
+  node must find its slab, through a table of the parse and a lookup on every read. The shared slot saves all 24.
+- **Offsets with derived text, a 24-byte node.** Elements as an offset and a length into a parse-wide pointer table,
+  and text derived from byte offsets and a source handle, shrink the payload to 8 bytes and the node to 24. It saves
+  8 bytes more per node, 22 MB on the JSON input. Its costs: a parse-wide table that every element read indexes; the
+  table and the source must live as long as any node of the parse, including nodes that a Document reuses across
+  parses and edits; strings that actions build need a store of their own; and a node read outside its parse needs a
+  handle to both. That is a second representation change of the size of this one, for 3.6% of the bytes, and not
+  proposed.
+- **Captures in the element slab.** Storing the capture fields after a node's elements would avoid the side record
+  for tuples, but elements are node pointers and fields are name–value pairs, the slab would hold two types, and
+  strings have no elements. The side record costs 24 bytes per captured node.
+- **A fields slot in every node.** Keeping a 16-byte field pointer beside the payload slot makes every node 48 bytes
+  to spare the captured nodes a side record. None of the measured results has such a node.
+- **A layout per program.** Putting layouts in the program instead of the kind table needs the node to reach its
+  program, 8 more bytes per node, or every reader to be given the program, which `value.Node`'s methods are not.
+- **A boxed `any` in place in the payload.** That depends on the runtime layout of an interface, which the Go
+  specification does not fix.
+- **The kind pointer kept, no index.** The node is then 8 + 8 + 4 + 8 + 4 + 2 = 34 bytes, 40 after alignment, saving
+  64 instead of 72 bytes per node, without a table load in `Type()`.
 
 ## Testing
 
-- The `value` package tests, the engine, VM, Document and generated Go conformance suites, unchanged, in every stage.
-- A test that builds a node of every shape, with and without labels, chunked and flat, and checks every accessor and
-  `Clone`, JSON and `String` against the base revision's output.
-- The transcripts of the witnesses in `internal/testing/reftest` compared with the base revision.
-- A reference-build check on every `SetField` that the append stays within the declared capacity.
-- A test that every kind with a values-only layout gets constructions that write exactly its names in order, over the
-  grammar corpus.
-- `Memory` figures re-pinned where tests state them, with the change of each explained by the node and field sizes.
+- The `value` package tests, the engine, VM, Document and generated Go conformance suites, unchanged, in every stage,
+  and generated Go in both library modes.
+- A test that builds a node of every shape, flat and chunked, with and without captures, public and not, a box of a
+  value and of nil, an empty and a long string, and checks every accessor and `Clone`, JSON and `String` against the
+  base revision's output.
+- A test of the setter's values-only rule: writes in layout order, out of order, a name outside the layout, an
+  overwrite, a nil value, and captures merged into a struct, each yielding the base revision's `Fields()`.
+- Two grammars in one process with a struct of the same name and different field orders, parsed alternately.
+- The transcripts of the witnesses compared with the base revision.
+- Stage 2 and 3 tests under `-race` and `-d=checkptr`.
+- Counters in the parser state and the library for side records, box cells, long strings and field-list
+  reallocations, with tests that pin the engine and generated Go counts equal.
+- `Memory` figures re-pinned where tests state them, with the change of each explained by the sizes.
 
 ## Performance and Results
 
 ### Expected
 
-From the counts above, JSON:
+Upper bounds from the counts above, assuming every struct construction stays values-only:
 
-| Change | Bytes a parse saves |
-|:--|--:|
-| Payload slot and kind index: 104 → 32 bytes per node | 72 × 2,807,571 ≈ 202 MB |
-| Values-only fields: 32 → 16 bytes per field, if every struct kind qualifies | 16 × 1,811,401 ≈ 29 MB |
-| Together | ≈ 231 MB of 622 MB (37%) |
+| Workload | Nodes: 104 → 32 bytes | Fields: 32 → 16 bytes | Share of bytes allocated |
+|:--|--:|--:|--:|
+| JSON | 202 MB | 29 MB | 37% of 622 MB; 47% of the 489 MB live heap |
+| Go | 39 MB | 8 MB | 7–9% |
+| XML | 73 MB | 9 MB | 24% |
+| Calculator | 47 MB | 10 MB | 53% |
+| Minilang | 19 MB | 3 MB | 16% |
 
-Go: about 39 MB and 8 MB of 531 MB. Go's bytes are spent more on the parse state than on its 537,037 nodes, so the
-saving there is about 9%.
+A captured node saves 48 bytes instead of 72. Go's bytes are spent more on the memo than on its nodes, so the saving
+there is small.
 
 ### Measurement Plan
 
-- **Allocations and live bytes.** `TotalAlloc` and the heap live after a GC for one parse, on the scaling workloads
-  and the board's grammars, before and after each stage. These are counted figures and need no timing window.
-- **Time.** A measurement window that times the base revision and each stage on the board's workloads, fresh
+- **Allocations and live bytes.** `TotalAlloc`, the heap live after a GC, and the new counters for one parse, on the
+  five workloads above and the board's grammars, before and after each stage. These are counted figures and need no
+  timing window.
+- **Time.** A measurement window that times each stage against the revision before it on the board's workloads, fresh
   process and warm, with the board's method. The record reports allocations always, and time only from a window.
 - **No regression on small inputs**, where nodes are a small share: the board's small rungs and the conformance
   workloads in the same window.
 
+## Decisions Needed
+
+1. **The `Memory` shift.** (a) Accept that counts follow the smaller sizes and that some parses a limit stopped now
+   finish, with a release note. (b) Keep counting nodes at 104 bytes, which breaks the rule that the count follows
+   sizes. Recommended: (a).
+2. **Captures.** (a) A 24-byte side record for a node with a payload and captures, from a slab, so a captured node is
+   56 bytes. (b) A fields slot in every node, 48 bytes each. (c) Captures in the element slab. Recommended: (a); none
+   of the measured results has a captured non-struct node, and (a) is still smaller than today when they do.
+3. **Where the field layout lives.** (a) In the kind's identity, interned with the type and rule names, with the
+   setter converting a node to pairs when a write leaves the layout. (b) In the program, with 8 bytes per node to reach
+   it. (c) No values-only fields. Recommended: (a).
+4. **The time bar of the kind index.** (a) Stages 2 and 3 land only if the window shows no regression beyond its noise
+   on the board's VM and generated Node workloads. (b) Accept up to 2% for the bytes. (c) Keep the kind pointer, a
+   40-byte node. Recommended: (a), and (c) if (a) fails.
+5. **The 24-byte node.** (a) Leave dropping ranges to #37, with its 3.6% on JSON, after this record. (b) Include it
+   here. (c) Also take offsets with derived text. Recommended: (a).
+
 ## Limitations and Open Questions
 
-1. **Values-only fields** depend on an analysis that proves the order and completeness of a kind's constructions.
-   If it proves few kinds, the 29 MB on JSON shrinks. Stage 3 reports how many kinds and fields qualify before it is
-   built.
-2. **The `SetField` capacity rule** may find sites that append past the declared size. Those get the size they need
-   from the compiler, or their nodes keep a capacity in the labeled side record.
-3. **The public status of `valueimpl`** under `pkg/` is for the owner to confirm.
-4. **The first-call bitmap** of the memo (4% of the JSON parse's bytes) grows with positions times
-   rules. Sparse pages, or bits only for the rules whose first call is tracked, would reduce it. It is a separate
-   follow-up on the memo, not part of this record.
+- **Captured nodes that the result does not reach** are not counted yet. The counter of stage 3 measures them on a
+  capture-heavy grammar before the side record's cost is final.
+- **Values-only fields** stay a benefit only where constructions write the layout in order. Stage 4 reports how many
+  do before it is adopted.
+- **The first-call bitmap** of the memo (4% of the JSON parse's bytes) grows with positions times rules. Sparse pages,
+  or bits only for the rules whose first call is tracked, would reduce it. It is a separate follow-up on the memo, not
+  part of this record.
