@@ -35,8 +35,7 @@ The value implementation package (`valueimpl`) defines the node:
 | `Text string` | 16 | The value of a string node |
 | `children []*N` | 24 | The elements of a tuple or list; nil when the list is chunked |
 | `Fields Fields` | 24 | The fields of a struct, the message of an error value, the captures of a node |
-| `Fresh, Terminal, Labeled, chunked bool` | 4 | Flags |
-| `Mark uint32` | 4 | The Document's edit stamp |
+| `Fresh, Terminal, Labeled, chunked bool` | 4 | Flags, followed by 4 bytes of padding |
 | `Box any` | 16 | The value of a box node, or the tree of a chunked list |
 
 The shape is a function of the kind and the terminal flag: a terminal whose kind has no reserved base is a string. Each
@@ -127,13 +126,12 @@ type Data[N any] struct {
 	n          uint32         // its length
 	kind       uint32         // index of the kind in the kind table; 0 is no kind
 	Start, End int32
-	Mark       uint32
 	shape      uint8 // the shape, set from the kind and the terminal flag when the node is built
 	flags      uint8 // Fresh, Terminal, Labeled, chunked, boxed, side, long
 }
 ```
 
-That is 8 + 4 + 4 + 8 + 4 + 2 bytes, 32 after alignment, and nodes stay in slabs of 256. The pointer comes first so
+That is 8 + 4 + 4 + 8 + 2 bytes, 32 after alignment, and nodes stay in slabs of 256. The pointer comes first so
 that no padding falls between the 4-byte fields.
 
 | Shape and form | `p` | `n` |
@@ -270,7 +268,7 @@ the bytes.
 | Generated Go Node parsers | The library reads and writes the node through accessors and constructors instead of fields. The library protocol version changes, so a parser generated against the old one does not build against the new core |
 | Typed Go | Not affected: typed values are structs of the generated parser |
 | TypeScript | Not affected: the runtime builds its own objects and counts its own memory |
-| Documents | `Mark`, ranges and the moves of reused nodes are unchanged. The in-place writes of field values that Documents make stay valid in both field forms. A Document's snapshot reads `Box`, which moves to the accessor |
+| Documents | Ranges and the shifts of reused values are unchanged. The in-place writes of field values that Documents make stay valid in both field forms. A Document's snapshot reads `Box`, which moves to the accessor |
 
 ### Compatibility
 
@@ -289,12 +287,12 @@ the bytes.
 
 - **Record 088, lazy positions.** Nodes keep byte offsets until publication. This record keeps `Start` and `End` as
   two `int32` fields and does not depend on which unit they are in.
-- **#37, spanless values, and the 24-byte node.** Without `Start` and `End` the node is 8 + 4 + 4 + 4 + 2 = 22 bytes,
-  24 after alignment, with `Mark` in place. That saves another 8 bytes per node, 22 MB (3.6%) on the JSON input.
+- **#37, spanless values, and the 24-byte node.** Without `Start` and `End` the node is 8 + 4 + 4 + 2 = 18 bytes,
+  24 after alignment. That saves another 8 bytes per node, 22 MB (3.6%) on the JSON input.
   #37 keeps ranges internally where they are read, and record 088 keeps byte offsets, so dropping the range is a
   decision of #37, not of this record.
 - **Record 082, relative positions of reused values.** The `(byte, unit)` shift of a reused value and the view types
-  read `Start`, `End` and `Mark` through the node; the layout keeps all three.
+  read `Start` and `End` through the node; the layout keeps both.
 - **Record 090, scratch match cells.** Typed Go only, and so separate.
 - **Representations and controls.** The owner ruled that a representation needs no control under record 080. This is
   one, so it has no reference build tag. Each stage is compared with the revision before it.
@@ -311,8 +309,8 @@ matches its estimate.
    accessors are methods, which the representation golden records, and a field and a method of a type cannot share a
    name, so generated code that names a field no longer builds. Checked by its invariants as a mechanical change, plus the test that pins nil and empty element slices as equal.
 2. **Kind index and shape byte.** The kind table becomes an indexed array, nodes keep an index and their shape, and
-   generated parsers build nodes through constructors. It saves 4 bytes per node only together with stage 3, so it is
-   not a landing of its own: stages 2 and 3 land together.
+   generated parsers build nodes through constructors. It changes no size on its own, so it is not a landing of its
+   own: stages 2 and 3 land together.
 3. **Payload slot and side records.** The shared slot, the side records for captures, the long-string records and box
    cells, their memory counters, the setter rule for field lists, and the counter of captured nodes.
 4. **Values-only fields.** Layouts in the kind identity, the setter's conversion to pairs, the memo comparison by names
@@ -348,8 +346,8 @@ must keep the hot readers at least as fast as today. The bar is [decision 4](#de
   program, 8 more bytes per node, or every reader to be given the program, which `value.Node`'s methods are not.
 - **A boxed `any` in place in the payload.** That depends on the runtime layout of an interface, which the Go
   specification does not fix.
-- **The kind pointer kept, no index.** The node is then 8 + 8 + 4 + 8 + 4 + 2 = 34 bytes, 40 after alignment, saving
-  64 instead of 72 bytes per node, without a table load in `Type()`.
+- **The kind pointer kept, no index.** The node is then 8 + 8 + 4 + 8 + 2 = 30 bytes, 32 after alignment, the
+  same 72 bytes saved per node, without a table load in `Type()`.
 
 ## Testing
 
@@ -413,7 +411,7 @@ The owner decided the questions of the proposal as recommended:
    reach it), and no values-only fields. The kind table is append-only and never freed, so a long-lived process that
    loads many grammars grows by one entry per distinct type, rule and layout, beside the entry without a layout.
 4. **The time bar of the kind index.** Stages 2 and 3 land only if the window shows no regression beyond its noise on
-   the board's VM and generated Node workloads. If they do not, the node keeps the kind pointer, 40 bytes. Rejected:
+   the board's VM and generated Node workloads. If they do not, the node keeps the kind pointer, also 32 bytes. Rejected:
    accepting up to 2% for the bytes.
 5. **The 24-byte node.** Dropping ranges is left to #37, after this record. Rejected: including it here, and offsets
    with derived text.
@@ -422,6 +420,9 @@ The cadence of protocol bumps is one per landing that changes the protocol: stag
 and stage 4 ([Implementation Sequence](#implementation-sequence)). Stage 1 bumps too, because its accessors are
 methods that the representation golden records and because they take the names of the fields they replace.
 (Amended 2026-12-10: stage 1 first changed no protocol.)
+
+(Amended 2026-12-11: the node has no `Mark` field since a Document places a reused result under one shift instead
+of moving its nodes, so the sizes are computed without it.)
 
 ## Limitations and Open Questions
 
