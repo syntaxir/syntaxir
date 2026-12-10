@@ -31,7 +31,9 @@ units of a parse.
 The control is the reference build tag `sxir_reference_vm_bank_marks`. That build saves and
 restores every bank, as before. When a run ends, it also checks that each bank the body does not
 use is at its saved top, and it stops with an internal error otherwise. So the transcripts of the
-reference build also check the invariant that the default build relies on.
+reference build also check the invariant that the default build relies on. A test of both builds
+checks the other half, that the uses of each body are complete: it decodes every body of the
+grammar corpus and checks that its uses name every bank its instructions reach.
 
 ## Applicability
 
@@ -44,17 +46,23 @@ reference build also check the invariant that the default build relies on.
 ## Reproduction
 
 ```sh
-go test -run 'TestBankMarks' ./internal/runtime/vm
-go test -run 'TestBankMarks' -tags sxir_reference_vm_bank_marks ./internal/runtime/vm
+go test -run 'TestBankMarks|TestBankUsesCover' ./internal/runtime/vm
+go test -run 'TestBankMarks|TestBankUsesCover' -tags sxir_reference_vm_bank_marks ./internal/runtime/vm
+go test -run TestVMUsedBanksMissing ./internal/runtime/engine
+go test -run TestVMUsedBanksMissing -tags sxir_reference_vm_bank_marks ./internal/runtime/engine
 go test ./internal/runtime/vm ./internal/runtime/engine ./internal/runtime/document
 go test -tags sxir_reference_vm_bank_marks ./internal/runtime/vm ./internal/runtime/engine ./internal/runtime/document
 hack/test-reference-tags.sh sxir_reference_vm_bank_marks
 ```
 
 The first two commands check, in both builds, that nested runs that use different banks return every
-bank to its top, also across a chunk of their own. They also check which tops a run saves, and that
-a run whose body gives back less than it took is caught by the check of the reference build. The
-next two run the tests of the VMs, the engine and Documents in both builds; in the reference build
+bank to its top, also across a chunk of their own. They also check which tops a run saves, that a
+run whose body gives back less than it took is caught by the check of the reference build, and that
+the uses of every decoded body of `testdata/grammars`, and of a body whose only slot in a bank is
+the one of its discarded destinations, name every bank that the body's instructions reach, with
+enough slots. The next two parse with rule bodies that miss a bank: a bank missing from the uses
+faults the parse in both builds, and a bank missing from the mask alone changes nothing in the
+default build and stops the reference build at the end of the first run. The two after them run the tests of the VMs, the engine and Documents in both builds; in the reference build
 every run of a body checks the banks it does not use. The last compares the transcripts of the
 witnesses of both builds.
 
@@ -70,7 +78,9 @@ witnesses of both builds.
 
 The mechanism removes work and adds none: a run saves the top of a bank it uses where it takes its
 file from that bank. It relies on the runs nesting, which the reference build checks at the end of
-every run. A run that gives back less than it took leaves a bank above its top in both builds. With
+every run. Both builds rely on the uses of each body being complete, which a test checks in both
+builds for every body of the grammar corpus. A run that gives back less than it took leaves a bank
+above its top in both builds. With
 the mechanism the bank stays there until the parse ends, rather than until the run around it ends.
 The reference build stops at the first such run.
 

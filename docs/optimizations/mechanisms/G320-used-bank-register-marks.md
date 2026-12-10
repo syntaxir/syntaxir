@@ -42,7 +42,9 @@ run it also checks that the banks the body does not use are at their saved tops,
 internal error otherwise, so that the tests and the witnesses of that build check the invariant
 that the mechanism relies on. The unit tests of the banks run nested bodies over different banks
 and across chunks in both builds. They also include a mutant run that gives back less than it took,
-which the check catches.
+which the check catches. In both builds a test checks that the uses of every decoded body of the
+grammar corpus name every bank that its instructions reach, with enough slots, and an engine test
+shows what each build does when a decoded body misses a bank in its uses or in its mask alone.
 
 ## Evidence and Implementation
 

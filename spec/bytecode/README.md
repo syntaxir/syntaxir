@@ -535,6 +535,8 @@ those of the cycles ([Flow Bodies](#flow-bodies)): an instruction continues at t
 return, and at its target if it has one, whatever the registers hold. A register may hold values of different types at
 different instructions. A runtime rejects a module with a body that is not well typed when it loads it
 ([Load-Time Validation](#load-time-validation)), so that it may keep each register in storage of its type.
+The registers of a body belong to its run: a run starts with registers of its own, which no other run of the body or of
+another body reads or writes, and how a runtime keeps and frees that storage is not observable.
 
 An instruction named after an operation of the [Flow dialect](../flow-ir/operations.md) does what the operation does
 and counts the [compute units](../runtime/parsing.md#compute-units) that its contract names for a function lowered with
