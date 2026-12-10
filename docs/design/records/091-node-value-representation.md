@@ -1,6 +1,6 @@
 # 091. Node Value Representation
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Author**: @ornew
 - **Date**: 2026-12-10
 
@@ -129,7 +129,7 @@ type Data[N any] struct {
 	Start, End int32
 	Mark       uint32
 	shape      uint8 // the shape, set from the kind and the terminal flag when the node is built
-	flags      uint8 // Fresh, Terminal, Labeled, chunked, boxed, side
+	flags      uint8 // Fresh, Terminal, Labeled, chunked, boxed, side, long
 }
 ```
 
@@ -143,15 +143,19 @@ that no padding falls between the 4-byte fields.
 | Tuple, list, their values (chunked) | `*Chunked[N]` | 0 |
 | Struct, error value | the first entry of the field array | the number of fields |
 | Box | `*any`, a cell that holds a non-nil value | 0 |
+| String of 2^32 bytes or more (`long`) | `*long`, a record of the string's pointer and its 64-bit length | 0 |
 | Any of the above with captures (`side`) | `*side[N]`, which holds the payload above and the captures | 0 |
-| String of 2^32 bytes or more (`side`) | `*side[N]`, which holds the string | 0 |
 
 **Zero length.** A payload of length 0 has `p` nil, never a pointer one past the end of an array. The readers return
 the empty form of the shape. Stage 1 pins that no reader tells a nil element slice from an empty one, which the parser
 state uses both of today.
 
 **Long strings.** `n` is 32 bits. Text of the input is at most 2^31−1 bytes, the input limit. A string that an action
-builds can be longer when `Memory` is unlimited, and goes to the side record with its full length.
+builds can be longer when `Memory` is unlimited. It goes to a long-string record of 16 bytes, the string's pointer and
+its length in 64 bits, and the node sets `long`. A long string with captures sets both flags: the side record's payload
+is the pointer to the long-string record, with length 0, and `long` tells the reader to follow it. The two flags stay
+independent, `side` meaning "has captures" and `long` "the string is in a long-string record", so the side record keeps
+its 24 bytes.
 
 **Boxes.** A box that holds nil is not a box today (`IsBox` needs a non-nil value). The setter keeps that: a nil value
 sets no cell and no `boxed` flag. The measured workloads build no box, so the one allocation for the cell costs them
@@ -199,8 +203,13 @@ both declare a struct `Foo` with different field orders would share it. Instead,
 identity: the kind table interns the triple of the type name, the rule name and an interned list of field names, and a
 kind with a layout is a different entry from the kind of the same names without one. The node reaches the layout
 through its kind index, as it reaches its names. `Type()` and `Rule()` return the same strings for both kinds, and code
-that compares kinds of user types compares those names. Stage 3 checks this in the places that compare kinds by
-pointer today. The reserved kinds have no layout and stay what they are.
+that compares kinds of user types compares those names. Stage 4 checks this in the places that compare kinds by
+pointer today. One of them decides memo hits: the comparison of node values that context equality makes in the memo,
+in the parser state and in the library, requires equal kinds today. With layouts in the identity, a values-only node
+and the same value converted to pairs have different kinds, so a context that is equal today would no longer be, and
+memo hits would change. That comparison compares the type and rule names, and the field names and values in their
+written order, not the kind index; a test pins equal memo hit counts, not only equal results, against the base
+revision. The reserved kinds have no layout and stay what they are.
 
 The setter keeps the rule correct without a proof from the compiler. A values-only node holds a prefix of its layout.
 Writing the next name of the layout appends a value. Writing a name already written overwrites its value in place.
@@ -219,8 +228,10 @@ The kind table becomes an append-only array behind an atomic pointer. Index 0 is
 accept. Appending happens when a grammar is compiled or loaded, under the table's lock. A reader loads the array
 pointer and indexes it, so it never sees an entry that is not yet written.
 
-The hot readers do not touch the table: the shape is computed once, from the kind and the terminal flag, when the node
-is built, and kept in `shape`. The element and field readers and `ShapeOfKind`'s callers read it there. `Type()`,
+The hot readers do not touch the table: the shape is computed from the kind and the terminal flag, and kept in
+`shape`. It is set when the node is built, and the kind and terminal setters recompute it, because both are rewritten
+after building: a rule's result takes the rule's named kind in the parser state, its Operators Rule and the library,
+and the library converts kinds to their base kinds. No code writes the kind or the flag except through those setters. The element and field readers and `ShapeOfKind`'s callers read it there. `Type()`,
 `Rule()` and the kind tests of the library load the table. The pointer comparisons of reserved kinds
 (`k == MatchKind`) become index comparisons against indexes fixed at package initialization. Generated parsers build
 nodes through library constructors instead of `Data{Kind: …}` literals.
@@ -297,16 +308,20 @@ matches its estimate.
    constructors. No layout change, no protocol change. Checked by its invariants as a mechanical change, plus the
    test that pins nil and empty element slices as equal.
 2. **Kind index and shape byte.** The kind table becomes an indexed array, nodes keep an index and their shape, and
-   generated parsers build nodes through constructors. Protocol change and regeneration. It saves 4 bytes per node only
-   together with stage 3, so it lands with stage 3 or alone only if its time bar holds.
-3. **Payload slot and side records.** The shared slot, the side records for captures, long strings and boxes, their
-   memory counters, the setter rule for field lists, and the counter of captured nodes. Protocol change and
-   regeneration.
-4. **Values-only fields.** Layouts in the kind identity, the setter's conversion to pairs, and the corpus report of how
-   many constructions stay values-only. Protocol change and regeneration.
+   generated parsers build nodes through constructors. It saves 4 bytes per node only together with stage 3, so it is
+   not a landing of its own: stages 2 and 3 land together.
+3. **Payload slot and side records.** The shared slot, the side records for captures, the long-string records and box
+   cells, their memory counters, the setter rule for field lists, and the counter of captured nodes.
+4. **Values-only fields.** Layouts in the kind identity, the setter's conversion to pairs, the memo comparison by names
+   and values, and the corpus report of how many constructions stay values-only.
+
+The library protocol is bumped once per landing that changes it: none for stage 1, one for stages 2 and 3 together,
+and one for stage 4. Each bump regenerates, in the same landing, the committed generated parsers of the benchmarks, the
+self-hosted grammar parser, the specification's internal parsers and the embedded library copy, and the alpha-parsers
+and bench repositories are regenerated against it before they next build against the core.
 
 Stages 2 to 4 need a timing window: the kind index adds a table load to `Type()` and `Rule()`, and the shape byte
-must keep the hot readers at least as fast as today. The bar is in [Decisions Needed](#decisions-needed).
+must keep the hot readers at least as fast as today. The bar is [decision 4](#decisions).
 
 ## Alternatives Considered
 
@@ -345,6 +360,12 @@ must keep the hot readers at least as fast as today. The bar is in [Decisions Ne
 - Two grammars in one process with a struct of the same name and different field orders, parsed alternately.
 - The transcripts of the witnesses compared with the base revision.
 - Stage 2 and 3 tests under `-race` and `-d=checkptr`.
+- The shape after every rewrite of a kind or a terminal flag: a rule's named kind, an Operators Rule's, and the
+  library's conversion to base kinds, each read through every accessor.
+- A long string with and without captures, read through every accessor, without building a 4 GiB string: the
+  long-string record is built directly in a test of the value package.
+- Memo hit counts of the engines and generated Go equal to the base revision's on the conformance workloads and on a
+  grammar whose contexts hold struct values, values-only and converted to pairs.
 - Counters in the parser state and the library for side records, box cells, long strings and field-list
   reallocations, with tests that pin the engine and generated Go counts equal.
 - `Memory` figures re-pinned where tests state them, with the change of each explained by the sizes.
@@ -376,22 +397,26 @@ there is small.
 - **No regression on small inputs**, where nodes are a small share: the board's small rungs and the conformance
   workloads in the same window.
 
-## Decisions Needed
+## Decisions
 
-1. **The `Memory` shift.** (a) Accept that counts follow the smaller sizes and that some parses a limit stopped now
-   finish, with a release note. (b) Keep counting nodes at 104 bytes, which breaks the rule that the count follows
-   sizes. Recommended: (a).
-2. **Captures.** (a) A 24-byte side record for a node with a payload and captures, from a slab, so a captured node is
-   56 bytes. (b) A fields slot in every node, 48 bytes each. (c) Captures in the element slab. Recommended: (a); none
-   of the measured results has a captured non-struct node, and (a) is still smaller than today when they do.
-3. **Where the field layout lives.** (a) In the kind's identity, interned with the type and rule names, with the
-   setter converting a node to pairs when a write leaves the layout. (b) In the program, with 8 bytes per node to reach
-   it. (c) No values-only fields. Recommended: (a).
-4. **The time bar of the kind index.** (a) Stages 2 and 3 land only if the window shows no regression beyond its noise
-   on the board's VM and generated Node workloads. (b) Accept up to 2% for the bytes. (c) Keep the kind pointer, a
-   40-byte node. Recommended: (a), and (c) if (a) fails.
-5. **The 24-byte node.** (a) Leave dropping ranges to #37, with its 3.6% on JSON, after this record. (b) Include it
-   here. (c) Also take offsets with derived text. Recommended: (a).
+The owner decided the questions of the proposal as recommended:
+
+1. **The `Memory` shift.** Counts follow the smaller sizes, and some parses that a limit stopped now finish. The
+   release notes state it. Rejected: counting nodes at 104 bytes, which breaks the rule that the count follows sizes.
+2. **Captures.** A 24-byte side record from a slab for a node with a payload and captures, 56 bytes per captured node.
+   Rejected: a fields slot in every node (48 bytes each), and captures in the element slab.
+3. **Where the field layout lives.** In the kind's identity, interned with the type and rule names, with the setter
+   converting a node to pairs when a write leaves the layout. Rejected: layouts in the program (8 bytes per node to
+   reach it), and no values-only fields. The kind table is append-only and never freed, so a long-lived process that
+   loads many grammars grows by one entry per distinct type, rule and layout, beside the entry without a layout.
+4. **The time bar of the kind index.** Stages 2 and 3 land only if the window shows no regression beyond its noise on
+   the board's VM and generated Node workloads. If they do not, the node keeps the kind pointer, 40 bytes. Rejected:
+   accepting up to 2% for the bytes.
+5. **The 24-byte node.** Dropping ranges is left to #37, after this record. Rejected: including it here, and offsets
+   with derived text.
+
+The cadence of protocol bumps is one per landing that changes the protocol, with stages 2 and 3 as one landing
+([Implementation Sequence](#implementation-sequence)).
 
 ## Limitations and Open Questions
 
