@@ -36,6 +36,9 @@ var hotInline = []string{
 	"(*Parser).PushRecovered",
 	"(*Parser).Restore",
 	"(*Parser).SetCapture",
+	// Generated parsers unbox every argument of an action through them.
+	"UnboxNode",
+	"UnboxValue",
 	// The stored node of valueimpl, which a generated parser builds and reads.
 	"(*Node).End",
 	"(*Node).Rule",

@@ -492,14 +492,14 @@ type snapshotKey struct {
 // unsupportedBox returns the dynamic type of the value of a box node that a snapshot cannot hold, as
 // it cannot hold a field value of that type, and nil for any other node.
 func unsupportedBox(n *valueimpl.Node) reflect.Type {
-	if n == nil || value.D(n).Kind() != valueimpl.BoxKind {
-		return nil
+	if n != nil && value.D(n).Kind() == valueimpl.BoxKind {
+		switch v := value.D(n).Box(); v.(type) {
+		case nil, int, string, bool:
+		default:
+			return reflect.TypeOf(v)
+		}
 	}
-	switch value.D(n).Box().(type) {
-	case nil, int, string, bool:
-		return nil
-	}
-	return reflect.TypeOf(value.D(n).Box())
+	return nil
 }
 
 // freezeSnapshotGraph registers identities before following their edges. The
