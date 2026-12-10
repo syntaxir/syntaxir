@@ -302,7 +302,7 @@ the bytes.
 
 - **Record 088, lazy positions.** Nodes keep byte offsets until publication. This record keeps `Start` and `End` as
   two `int32` fields and does not depend on which unit they are in.
-- **#37, spanless values, and the 24-byte node.** Without `Start` and `End` the node is 8 + 8 + 4 + 2 = 22 bytes,
+- **#37, spanless values, and the 24-byte node.** Without `Start` and `End` the node is 8 + 8 + 4 + 2 + 1 = 23 bytes,
   24 after alignment. That saves another 8 bytes per node, 22 MB (3.6%) on the JSON input.
   #37 keeps ranges internally where they are read, and record 088 keeps byte offsets, so dropping the range is a
   decision of #37, not of this record.
@@ -327,7 +327,7 @@ matches its estimate.
    instead of the shape. It changes no size on its own, so it is not a landing of its own: stages 2 and 3 land
    together.
 3. **Payload slot and side records.** The shared slot, the side records for captures, the long-string records and box
-   cells, their memory counters, the setter rule for field lists, and the counter of captured nodes.
+   cells, their memory counters, the setter rule for field lists, and the per-parse counter of side records.
 4. **Values-only fields.** Layouts in the kind identity, the setter's conversion to pairs, the memo comparison by names
    and values, and the corpus report of how many constructions stay values-only.
 
@@ -366,7 +366,7 @@ today. The bar is [decision 4](#decisions).
   recompute it. The form is what the readers need, it is set only with the payload, and it fits in the flags byte,
   which leaves the byte for the spare capacity of field arrays.
 - **A kind index in place of the kind pointer.** A 4-byte index into an append-only table of kinds behind an atomic
-  pointer. It saves no bytes: the node is 8 + 4 + 4 + 8 + 2 = 26 bytes, 32 after alignment, as with the pointer, and
+  pointer. It saves no bytes: the node is 8 + 4 + 4 + 8 + 2 + 1 = 27 bytes, 32 after alignment, as with the pointer, and
   the 24-byte node of #37 is 24 bytes either way. It would add a table load to `Type()` and `Rule()` and turn the
   comparisons of reserved kinds into index comparisons.
 
@@ -455,8 +455,9 @@ a field array without capacity.)
 
 ## Limitations and Open Questions
 
-- **Captured nodes that the result does not reach** are not counted yet. The counter of stage 3 measures them on a
-  capture-heavy grammar before the side record's cost is final.
+- **Captured nodes that the result does not reach** are not counted yet. Stage 3 counts the side records each parse
+  takes, per parse, in the parser state and in the library beside the parse's other memory counts, whether the result
+  reaches the node or not; it measures them on a capture-heavy grammar before the side record's cost is final.
 - **Values-only fields** stay a benefit only where constructions write the layout in order. Stage 4 reports how many
   do before it is adopted.
 - **The first-call bitmap** of the memo (4% of the JSON parse's bytes) grows with positions times rules. Sparse pages,
