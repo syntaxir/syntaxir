@@ -282,9 +282,9 @@ func toCodePoints(input string, n value.Node, err error) (value.Node, error) {
 				nodes.D(&c).SetElem(i, conv(ch), valueimpl.ShiftHeap)
 			}
 		}
-		if d.Fields() != nil {
-			nodes.D(&c).SetFields(make(valueimpl.Fields, len(d.Fields())))
-			for i, f := range d.Fields() {
+		if d.HasFields() {
+			fs := d.AppendFields(nil)
+			for i, f := range fs {
 				switch v := f.Value.(type) {
 				case *valueimpl.Node:
 					f.Value = conv(v)
@@ -293,8 +293,9 @@ func toCodePoints(input string, n value.Node, err error) (value.Node, error) {
 						f.Value = fixMessage(v)
 					}
 				}
-				nodes.D(&c).Fields()[i] = f
+				fs[i] = f
 			}
+			nodes.D(&c).SetFields(fs)
 		}
 		return &c
 	}

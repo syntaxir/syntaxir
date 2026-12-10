@@ -925,7 +925,7 @@ func (p *Parser) AttachCaptures(v *valueimpl.Node, s *program.Scope, f *Frame, s
 	}
 	d := nodes.D(v)
 	var room valueimpl.Fields
-	if d.Fields() == nil {
+	if !d.HasFields() {
 		room = p.fields(len(s.Names))
 	}
 	d.SetLabeled(p.Prog.RecordsSourceInfo)

@@ -354,12 +354,12 @@ func (q *Query) match(v graphVisit, b *budget) ([]Capture, bool, error) {
 				return nil, false, nil
 			}
 			stored, dist := value.StoredOf(n)
-			if err := b.charge(uint64(len(p.Fields) + len(stored.D().Fields()))); err != nil {
+			if err := b.charge(uint64(len(p.Fields) + stored.D().NumFields())); err != nil {
 				return nil, false, err
 			}
 			for i := len(p.Fields) - 1; i >= 0; i-- {
 				f := &p.Fields[i]
-				field, ok := stored.D().Fields().Get(f.Name)
+				field, ok := stored.D().FieldValue(f.Name)
 				if !ok {
 					return nil, false, nil
 				}

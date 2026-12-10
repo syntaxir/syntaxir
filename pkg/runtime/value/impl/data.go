@@ -1,6 +1,7 @@
 package valueimpl
 
 import (
+	"iter"
 	"math"
 	"sync/atomic"
 	"unsafe"
@@ -207,10 +208,9 @@ func (d *Data[N]) SetText(s string) {
 	d.setPayload(formText, unsafe.Pointer(unsafe.StringData(s)), uint32(len(s)), 0)
 }
 
-// Fields returns the struct fields and captures of the node. A caller may write the values of the
-// fields it returns in place; the slice has no room beyond its length, and a list that grows goes
-// back through SetField or SetFields.
-func (d *Data[N]) Fields() Fields {
+// fields returns the struct fields and captures of the node, as the node holds them. A caller
+// may write the values in place; the slice has no room beyond its length.
+func (d *Data[N]) fields() Fields {
 	if d.flags&payloadMask == formFields {
 		return unsafe.Slice((*NodeField)(d.p), d.n)
 	}
@@ -220,6 +220,57 @@ func (d *Data[N]) Fields() Fields {
 	s := (*Side)(d.p)
 	return unsafe.Slice((*NodeField)(s.fields), s.fn)
 }
+
+// HasFields reports whether the node holds a field list, which may be empty: a struct or a node
+// with captures. A node without one reads as having no fields, as one with an empty list does.
+func (d *Data[N]) HasFields() bool { return d.fields() != nil }
+
+// NumFields returns the number of fields of the node.
+func (d *Data[N]) NumFields() int { return len(d.fields()) }
+
+// FieldAt returns the field i of the node, in the order the fields were written.
+func (d *Data[N]) FieldAt(i int) NodeField { return d.fields()[i] }
+
+// SetFieldValueAt sets the value of the field i of the node to v.
+func (d *Data[N]) SetFieldValueAt(i int, v any) { d.fields()[i].Value = v }
+
+// FieldIndex returns the index of the field name of the node, or -1 if it has none.
+func (d *Data[N]) FieldIndex(name string) int {
+	fs := d.fields()
+	for i := range fs {
+		if fs[i].Name == name {
+			return i
+		}
+	}
+	return -1
+}
+
+// FieldValue returns the value of the field name of the node.
+func (d *Data[N]) FieldValue(name string) (any, bool) { return d.fields().Get(name) }
+
+// AllFields returns the fields of the node in the order they were written.
+func (d *Data[N]) AllFields() iter.Seq2[string, any] {
+	return func(yield func(string, any) bool) {
+		for _, f := range d.fields() {
+			if !yield(f.Name, f.Value) {
+				return
+			}
+		}
+	}
+}
+
+// AppendFields appends the fields of the node to dst in the order they were written and returns
+// the result: a copy that the node does not share.
+func (d *Data[N]) AppendFields(dst Fields) Fields {
+	fs := d.fields()
+	if dst == nil && fs != nil {
+		dst = make(Fields, 0, len(fs)) // an empty list stays a list
+	}
+	return append(dst, fs...)
+}
+
+// SortedFields returns a copy of the fields of the node sorted by name.
+func (d *Data[N]) SortedFields() Fields { return d.fields().Sorted() }
 
 // fieldsCap is Fields with the capacity of the field array that the node keeps.
 func (d *Data[N]) fieldsCap() Fields {

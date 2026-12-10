@@ -89,10 +89,10 @@ func visitGraph(root value.Node, b *budget, visit func(graphVisit) error) error 
 		d := p.D()
 		switch x.Kind() {
 		case value.KindStruct:
-			if err := b.charge(uint64(len(d.Fields()))); err != nil {
+			if err := b.charge(uint64(d.NumFields())); err != nil {
 				return err
 			}
-			fields := append(valueimpl.Fields(nil), d.Fields()...)
+			fields := d.AppendFields(nil)
 			sort.SliceStable(fields, func(i, j int) bool { return fields[i].Name < fields[j].Name })
 			for i := len(fields) - 1; i >= 0; i-- {
 				if err := push(unboxStored(fields[i].Value, dist), Edge{Kind: "field", Name: fields[i].Name}); err != nil {
@@ -100,10 +100,10 @@ func visitGraph(root value.Node, b *budget, visit func(graphVisit) error) error 
 				}
 			}
 		case value.KindTuple, value.KindList, value.KindTupleValue, value.KindListValue:
-			if err := b.charge(uint64(d.Len() + len(d.Fields()))); err != nil {
+			if err := b.charge(uint64(d.Len() + d.NumFields())); err != nil {
 				return err
 			}
-			if x.Kind() == value.KindTuple && len(d.Fields()) > 0 {
+			if x.Kind() == value.KindTuple && d.NumFields() > 0 {
 				locations := valueimpl.CaptureLocationsOf(p)
 				for i := len(locations) - 1; i >= 0; i-- {
 					if c := locations[i]; c.Side {

@@ -93,10 +93,10 @@ rule num = [0-9] => 1`, Inputs: []string{"a1", "ab2"}}
 	}{
 		{"a capture holds an int", func(n value.Node) bool {
 			d := nodes.D(nodes.Stored(n))
-			if n.Kind() != value.KindTuple || len(d.Fields()) == 0 {
+			if n.Kind() != value.KindTuple || d.NumFields() == 0 {
 				return false
 			}
-			d.Fields()[0].Value = one
+			d.SetFieldValueAt(0, one)
 			return true
 		}},
 		{"a struct field holds an int", func(n value.Node) bool {

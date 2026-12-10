@@ -35,7 +35,7 @@ func Elems(d *valueimpl.Data[valueimpl.Node]) iter.Seq2[int, *valueimpl.Node] {
 
 // Field returns the value stored in the field name of x, or nil when x has no such field.
 func Field(x *valueimpl.Node, name string) any {
-	v, _ := x.D().Fields().Get(name)
+	v, _ := x.D().FieldValue(name)
 	return v
 }
 
@@ -56,8 +56,8 @@ func Equal(a, b *valueimpl.Node) bool {
 	x, y := ta.D(), tb.D()
 	if x.Kind() != y.Kind() || x.Start != y.Start || x.End != y.End || x.Fresh() != y.Fresh() ||
 		x.Terminal() != y.Terminal() || x.Labeled() != y.Labeled() || x.Text() != y.Text() ||
-		x.IsBox() != y.IsBox() || x.Len() != y.Len() || len(x.Fields()) != len(y.Fields()) ||
-		(x.Fields() == nil) != (y.Fields() == nil) {
+		x.IsBox() != y.IsBox() || x.Len() != y.Len() || x.NumFields() != y.NumFields() ||
+		(!x.HasFields()) != (!y.HasFields()) {
 		return false
 	}
 	if x.IsBox() && !reflect.DeepEqual(x.Box(), y.Box()) {
@@ -70,8 +70,8 @@ func Equal(a, b *valueimpl.Node) bool {
 			return false
 		}
 	}
-	for i, f := range x.Fields() {
-		g := y.Fields()[i]
+	for i := range x.NumFields() {
+		f, g := x.FieldAt(i), y.FieldAt(i)
 		if f.Name != g.Name {
 			return false
 		}

@@ -119,7 +119,7 @@ func TestBudgetResetAndVMRestoreChargeNothing(t *testing.T) {
 			if f.Vals[0] != nodes[0] || f.Vals[1] != nodes[2] {
 				t.Fatalf("restored slots=(%p,%p), want (%p,%p)", f.Vals[0], f.Vals[1], nodes[0], nodes[2])
 			}
-			if value.D(nodes[0]).Text() != "old-zero" || value.D(nodes[0]).Fields()[0].Value != "zero" {
+			if value.D(nodes[0]).Text() != "old-zero" || value.D(nodes[0]).FieldAt(0).Value != "zero" {
 				t.Fatal("rollback mutated retained node data")
 			}
 		})

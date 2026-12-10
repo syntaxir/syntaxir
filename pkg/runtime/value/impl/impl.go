@@ -233,7 +233,7 @@ type CaptureLocation struct {
 // tuples nested in it, nearest first; a capture that did not match is left out.
 func CaptureLocations(d *Data[Node]) []CaptureLocation {
 	var out []CaptureLocation
-	for _, f := range d.Fields().Sorted() {
+	for _, f := range d.SortedFields() {
 		v, ok := f.Value.(*Node)
 		if !ok || v == nil {
 			if f.Value != nil {

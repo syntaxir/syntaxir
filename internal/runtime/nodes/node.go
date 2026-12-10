@@ -104,7 +104,7 @@ func (ks *NodeTypeKinds) Retype(n *valueimpl.Node) *valueimpl.Node {
 			cd.SetElems(slices.Clone(elems))
 		}
 	}
-	cd.SetFields(slices.Clone(d.Fields()))
+	cd.SetFields(d.AppendFields(nil))
 	return c
 }
 
@@ -128,7 +128,7 @@ func (ks *NodeTypeKinds) ConvertOwned(n *valueimpl.Node) bool {
 // (valueimpl.ShiftField).
 func FieldOf(n *valueimpl.Node, name string) (any, bool) {
 	t, d := valueimpl.Follow(n, 0)
-	v, ok := D(t).Fields().Get(name)
+	v, ok := D(t).FieldValue(name)
 	return valueimpl.ShiftField(v, d, valueimpl.ShiftHeap), ok
 }
 

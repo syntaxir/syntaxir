@@ -30,8 +30,8 @@ func readPayload(n *Node) payloadReading {
 	}
 	_, r.Flat = d.Flat()
 	r.First, r.FirstOK = d.First()
-	for _, f := range d.Fields() {
-		r.Fields = append(r.Fields, f.Name)
+	for name := range d.AllFields() {
+		r.Fields = append(r.Fields, name)
 	}
 	return r
 }
@@ -122,7 +122,7 @@ func TestFieldSpareSaturates(t *testing.T) {
 	if got := Counters().FieldGrowth - before; got != 1 {
 		t.Fatalf("SetField past the spare capacity grew the list %d times, want 1", got)
 	}
-	got := d.Fields()
+	got := d.fields()
 	if len(got) != 2+math.MaxUint16 {
 		t.Fatalf("%d fields, want %d", len(got), 2+math.MaxUint16)
 	}

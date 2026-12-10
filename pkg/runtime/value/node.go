@@ -69,7 +69,7 @@ func (n Node) at(c *valueimpl.Node, d int32) Node {
 func (n Node) d() *valueimpl.Data[valueimpl.Node] { return n.p.D() }
 
 // scalar returns the scalar of a field handle.
-func (n Node) scalar() any { return n.d().Fields()[n.field-1].Value }
+func (n Node) scalar() any { return n.d().FieldAt(int(n.field) - 1).Value }
 
 // IsValid reports whether n refers to a node. The zero Node does not.
 func (n Node) IsValid() bool { return n.p != nil }
@@ -230,7 +230,7 @@ func (n Node) fieldsVisible() bool { return n.field == 0 && n.p.FieldsVisible() 
 // fieldAt returns the handle of the value of the field i of n: the node it holds, the handle of
 // the scalar it holds, or the zero Node for nil.
 func (n Node) fieldAt(i int) Node {
-	switch v := n.d().Fields()[i].Value.(type) {
+	switch v := n.d().FieldAt(i).Value.(type) {
 	case nil:
 		return Node{}
 	case *valueimpl.Node:
@@ -248,10 +248,8 @@ func (n Node) Field(name string) Node {
 	if !n.fieldsVisible() {
 		return Node{}
 	}
-	for i, f := range n.d().Fields() {
-		if f.Name == name {
-			return n.fieldAt(i)
-		}
+	if i := n.d().FieldIndex(name); i >= 0 {
+		return n.fieldAt(i)
 	}
 	return Node{}
 }
@@ -263,8 +261,9 @@ func (n Node) Fields() iter.Seq2[string, Node] {
 		if !n.fieldsVisible() {
 			return
 		}
-		for i, f := range n.d().Fields() {
-			if !yield(f.Name, n.fieldAt(i)) {
+		d := n.d()
+		for i := range d.NumFields() {
+			if !yield(d.FieldAt(i).Name, n.fieldAt(i)) {
 				return
 			}
 		}
@@ -347,12 +346,12 @@ func (c *cloner) node(n Node) *valueimpl.Node {
 	} else if elems, _ := d.Flat(); elems != nil {
 		od.SetElems(c.value(n, elems).([]*valueimpl.Node))
 	}
-	if d.Fields() != nil {
-		od.SetFields(make(valueimpl.Fields, len(d.Fields())))
-		for i, f := range d.Fields() {
-			f.Value = c.value(n, f.Value)
-			od.Fields()[i] = f
+	if d.HasFields() {
+		fs := d.AppendFields(nil)
+		for i := range fs {
+			fs[i].Value = c.value(n, fs[i].Value)
 		}
+		od.SetFields(fs)
 	}
 	return out
 }
@@ -492,9 +491,9 @@ func writeValue(b *strings.Builder, root Node) {
 				}
 				f.i = -1
 			case valueimpl.ShapeError:
-				msg, _ := d.Fields().Get("message")
+				msg, _ := d.FieldValue("message")
 				b.WriteString("error(" + strconv.Quote(fmt.Sprint(msg)))
-				if expected, ok := d.Fields().Get("expected"); ok {
+				if expected, ok := d.FieldValue("expected"); ok {
 					b.WriteString(" expected " + strconv.Quote(fmt.Sprint(expected)))
 				}
 				b.WriteString(")")
@@ -534,7 +533,7 @@ func writeValue(b *strings.Builder, root Node) {
 			continue
 		}
 		if sh == valueimpl.ShapeStruct {
-			fields := d.Fields().Sorted()
+			fields := d.SortedFields()
 			if f.i == len(fields) {
 				b.WriteString(f.close)
 				stack = stack[:len(stack)-1]

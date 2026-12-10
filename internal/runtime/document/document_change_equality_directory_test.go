@@ -34,7 +34,7 @@ func TestDocumentChangesDirectoryEqualityChecksIDEdges(t *testing.T) {
 	}
 	first, second := leaf(), leaf()
 	root := nodes.Ptr(valueimpl.NewData(nil, 0, 0, 0).WithFields(valueimpl.Fields{{Name: "link", Value: first}, {Name: "cycle", Value: nil}}).WithElems([]*valueimpl.Node{first, second, first}))
-	nodes.D(root).Fields()[1].Value = root
+	nodes.D(root).SetFieldValueAt(1, root)
 	a := changeGraphSnapshot(t, root)
 	changed := cloneStored(root)
 	nodes.D(changed).SetElem(2, valuetest.At(nodes.D(changed).Elem(1)), valueimpl.ShiftHeap)
@@ -46,7 +46,7 @@ func TestDocumentChangesDirectoryEqualityChecksIDEdges(t *testing.T) {
 		t.Fatal("equal-sized graphs lost child alias topology")
 	}
 	changed = cloneStored(root)
-	nodes.D(changed).Fields()[0].Value = valuetest.At(nodes.D(changed).Elem(1))
+	nodes.D(changed).SetFieldValueAt(0, valuetest.At(nodes.D(changed).Elem(1)))
 	b = changeGraphSnapshot(t, changed)
 	if a.graph.count() != b.graph.count() {
 		t.Fatal("fixture must preserve directory size")
