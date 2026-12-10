@@ -71,8 +71,14 @@ witnesses of both builds.
 | Axis | Workloads | Baseline | Candidate |
 |:--|:--|--:|--:|
 | Bank tops saved and restored per run of a body | Every body | 10 and 10 | The number of banks the body uses, 1 to 10 |
+| Banks used per run of a body, on average over the runs of a parse | JSON and Go, largest scaling inputs, recursive VM | 10 | 2.52 (JSON), 3.55 (Go) |
 | Allocations, results, units | The witnesses and the tests of the VMs | — | Identical in both builds |
 | Time | — | — | Not measured. Parse time needs a measurement window, which times the reference build |
+
+The averages count the runs of a parse rather than the bodies of a grammar: a JSON parse of
+16,776,958 bytes runs 13.1 million bodies, and a Go parse of 2,096,912 bytes 8.0 million. The
+bodies without calls, which take a third of those runs (37.3% for JSON, 33.2% for Go), use 2.04 and
+4.33 banks per run.
 
 ## Correctness and Tradeoffs
 
