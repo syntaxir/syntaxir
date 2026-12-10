@@ -45,8 +45,8 @@ func UnboxNode(n *valueimpl.Node) any {
 	if n == nil {
 		return nil
 	}
-	if t := valueimpl.Target(n); D(t).Kind() == valueimpl.BoxKind {
-		return D(t).Box()
+	if d := D(valueimpl.Target(n)); d.Kind() == valueimpl.BoxKind {
+		return d.Box()
 	}
 	return n
 }
@@ -119,11 +119,17 @@ func (ks *NodeTypeKinds) Retype(n *valueimpl.Node) *valueimpl.Node {
 // ConvertOwned gives n, a node that nothing else holds, the named node type of ks in place. It
 // reports false if n is not a string, tuple or list node.
 func (ks *NodeTypeKinds) ConvertOwned(n *valueimpl.Node) bool {
-	if n == nil || !HasBase(n) {
+	if n == nil {
 		return false
 	}
-	D(n).SetKind(ks[D(n).Kind().Base])
-	return true
+	// HasBase on n's own kind: a node that nothing else holds is not a shift object, whose kind
+	// has no such base.
+	d := D(n)
+	if k := d.Kind(); k != nil && k.Base >= 0 && k.Base <= valueimpl.BaseList {
+		d.SetKind(ks[k.Base])
+		return true
+	}
+	return false
 }
 
 // FieldOf returns the value of the field name of n, read at the distance of n
