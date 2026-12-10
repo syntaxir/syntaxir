@@ -34,6 +34,26 @@ fi
 # sxir_repo_root prints the top level of the checkout that holds this script's directory.
 sxir_repo_root() { (cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P); }
 
+# Node.js for the TypeScript tests: the nodenv shims go first on PATH when the directory exists. A shell that
+# the tools start (a subagent's, an editor's) does not always load the user's profile, and then node is not
+# found. Every queue script sources this file, so every job it starts gets the shims.
+if [ -d "$HOME/.nodenv/shims" ]; then
+  case ":$PATH:" in *":$HOME/.nodenv/shims:"*) ;; *) PATH="$HOME/.nodenv/shims:$PATH"; export PATH ;; esac
+fi
+
+# sxir_need_node: the run needs node of Node.js 22.18 or later (the TypeScript and playground tests). Fails
+# before the run queues when none is on PATH, or an older one is, unless SKIP_NODE=1 skips those tests.
+sxir_need_node() {
+  local v
+  [ "${SKIP_NODE:-}" = 1 ] && return 0
+  if ! command -v node >/dev/null 2>&1; then
+    die "node is not on PATH (looked in \$HOME/.nodenv/shims too): the TypeScript and playground tests need Node.js 22.18 or later. Install it (nodenv), or set SKIP_NODE=1 to skip those tests (docs/development.md)"
+  fi
+  v=$(node -p 'process.versions.node' 2>/dev/null) || die "node on PATH does not run: $(command -v node)"
+  awk -v v="$v" 'BEGIN { split(v, a, "."); exit !(a[1] + 0 > 22 || (a[1] + 0 == 22 && a[2] + 0 >= 18)) }' \
+    || die "node $v is older than Node.js 22.18, which the TypeScript and playground tests need (set SKIP_NODE=1 to skip them)"
+}
+
 # sxir_branch_ok BRANCH: the branch prefixes of AGENTS.md.
 sxir_branch_ok() { case $1 in feat/* | fix/* | perf/* | docs/*) return 0 ;; *) return 1 ;; esac; }
 

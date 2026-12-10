@@ -57,6 +57,9 @@ exit "${GATE_TEST_` + rc + `:-0}"
 // and stop it after the group, before generate, and GATE_PARALLEL=0 must run the steps one after the other.
 func TestGateGroupRunsStepsTogether(t *testing.T) {
 	needTools(t)
+	// The test runs as a step of a gate, which sets GATE_STEP_WRAP; its scratch gates must not inherit it.
+	t.Setenv("GATE_STEP_WRAP", filepath.Join(moduleRoot, ".agents", "scripts", "benchlock.sh"))
+	t.Setenv("GATE_STEP_TAG", "outer")
 	b, err := os.ReadFile(filepath.Join("..", "..", "..", "hack", "gate.sh"))
 	if err != nil {
 		t.Fatal(err)

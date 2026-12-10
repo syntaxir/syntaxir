@@ -98,10 +98,16 @@ sets `GOFLAGS` so that every test binary starts through `internal/testing/memgua
 watch that measures its other processes (the go command, compilers, linkers, scripts). Guards and watches write what
 they measure to one ledger for the machine; a binary starts only when the sum leaves room for it, and when the sum
 passes the budget the largest part is stopped: a test binary with its goroutine stacks and `memory budget exceeded`, or
-the gate. A gate also reserves its memory while it runs (the peak of its command in the history, or, when it has none,
-the typical peak of the gates in the history or the whole budget without enough of them; `SXIR_MEM_CLASS=light` plans a
-light reservation for a small run) and the threads that its runs kept busy (at most 12), so that it runs beside other
-jobs only while the reservations fit. It bounds the binaries that run at once by memory, and sets each one's
+the gate. Each step of a gate that `run-gate.sh` starts is a job of its own, with its own reservation: the peak of that step's
+command in the history (with a margin), or, when it has none, the whole budget, so that the first run of a step runs
+alone (`SXIR_MEM_CLASS=light` plans a light reservation for a small step: vet, build, fmt, the site steps). A step also
+reserves the threads that its runs kept busy (at most 12). `run-gate.sh` sets `GATE_STEP_WRAP`, which makes `hack/gate.sh`
+run every step through `benchlock.sh` (the shared class, for the code, engine, full and all levels) or `testslot.sh`
+(the code level) instead of holding the machine for the whole gate. The gate itself reserves no memory, so a targeted
+test or a docs gate runs beside a gate's long step while their reservations fit. The gate holds a shared slot only
+for the steps that run; an exclusive (timed) job can start between two steps, and a step then waits for it. A run
+outside `run-gate.sh` keeps the whole-gate job (`hack/memguard-lib.sh` `mg_run`).
+ It bounds the binaries that run at once by memory, and sets each one's
 `GOMEMLIMIT` to its share of the budget. A gate that memory
 stopped exits 76 with the reason as its last line. When the guard cannot measure or cannot be set up, the gate stops
 instead of running unguarded. A process that runs a set-id program, such as `ps`, or is another user's process is not
@@ -112,10 +118,8 @@ A test that builds or runs a generated program starts its go, node or tsc child 
 `SXIR_TEST_CHILD_BUILDS` when it is set, else the binary's memory share over 3 GiB (at least 1), else, outside the
 guard, `GOMAXPROCS`. A go child builds one package at a time, so a binary's children take at most that many compiles;
 `go test -v` prints the number chosen. The gate runs each shard of the longest package with two such children
-(`GATE_SHARD_CHILD_BUILDS`), and an engine, full or all gate reserves 15 GiB (`SXIR_GATE_RESERVE_GB` in
-`.agents/scripts/run-gate.sh`) instead of its history, so that two gates fit the default budget; a gate that passes
-it reruns beside the other jobs with the reservation of the peak it reached, and alone only when that reservation
-would reach the whole budget.
+(`GATE_SHARD_CHILD_BUILDS`). A step that passes its reservation reruns beside the other jobs with the reservation
+of the peak it reached, and alone only when that reservation would reach the whole budget.
 
 The gate also stays within a CPU budget, `SXIR_CPU_BUDGET` (default the number of CPUs less 4), so that it never takes
 the machine to 100%: go runs at most the budget over `SXIR_CPU_PER_TEST` (default 4) test binaries at once, each binary's
@@ -198,6 +202,10 @@ them.
 - **Required tools.** The TypeScript and playground tests need Node.js 22.18 or later and `tsc`. A test that needs a
   missing tool fails and names it, so that a comparison cannot pass by not running; `SKIP_NODE=1` skips those tests on a
   machine without them.
+  The queue scripts (`.agents/scripts`) put `$HOME/.nodenv/shims` first on `PATH` when it exists, and `run-gate.sh` (for
+  the code, engine, full and all levels) and `testslot.sh` (for a run that names a TypeScript, tsconform, playground,
+  schemaexport or tooltest package) stop before they queue when no node of 22.18 or later is found, instead of after a
+  slot or a shared slot is held.
 - **Test support.** Code that the tests of several packages share lives under `internal/testing/`, one package per
   concern, named `<subject>test` when it serves the tests of `<subject>` ([its rule](../internal/testing/doc.go)).
   Non-test code does not import it; the import-graph test fails when it does.

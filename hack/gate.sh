@@ -56,10 +56,13 @@
 # the largest part is stopped, a test binary with its goroutine stacks and "memory budget exceeded". go runs at most
 # -p binaries at once (the budget over SXIR_MEM_PER_TEST_GB, default 4, and the CPU bound below), and the shards of
 # internal/backend/codegen/golang/print count toward that number: their invocation of the other packages runs with the
-# rest. A failure to set the guard up stops the gate with status 2. A gate that runs outside testslot.sh and
-# benchlock.sh is a guarded job of its own, like theirs: it reserves its memory (hack/memguard-lib.sh mg_run: the
-# history of its command, or the typical peak of the gates when it has none; SXIR_MEM_CLASS=light plans a light job), waits until
-# the reservation fits, runs under a watch that counts its other processes, and exits 76 when memory stops it. The same environment keeps the gate within the CPU budget, SXIR_CPU_BUDGET (default the number of CPUs
+# rest. A failure to set the guard up stops the gate with status 2. A gate run outside the queue
+# scripts is a guarded job of its own (hack/memguard-lib.sh mg_run: the history of its command, or the whole budget when
+# it has none; SXIR_MEM_CLASS=light plans a light job), waits until the reservation fits, runs under a watch that counts
+# its other processes, and exits 76 when memory stops it. A gate with GATE_STEP_WRAP set (run-gate.sh) holds no memory
+# itself: each step runs through that wrapper (benchlock.sh, or testslot.sh), as a job of its own with its own
+# reservation (run_step), so the steps hold the budget only while they run and a step of another gate or a targeted
+# test runs beside them while the reservations fit. The same environment keeps the gate within the CPU budget, SXIR_CPU_BUDGET (default the number of CPUs
 # less 4): -p times each binary's GOMAXPROCS stays within it, the steps of a group that run at the same time split it
 # among them (hack/memguard.sh share), as the shards of the print package share -p and the tags of
 # hack/test-reference-tags.sh split their step's share, and a direct run's command runs at nice 10.
@@ -67,7 +70,8 @@
 # The gate exports SXIR_MUTANTS_BASE (the base revision) for the tests that run mutants; see docs/development.md.
 # GATE_PARALLEL (default 1; 0 disables) runs the group above at the same time.
 # GATE_SHARDS (default 2; 1 disables) is the number of concurrent shards of the tests of internal/backend/codegen/golang/print.
-# Environment: GATE_NICE (default 0) is the nice(1) increment of every step, and GOMAXPROCS, GOFLAGS and the other Go
+# Environment: GATE_STEP_WRAP (benchlock.sh or testslot.sh) and GATE_STEP_TAG run each step through that wrapper (run-gate.sh
+# sets them; see run_step). GATE_NICE (default 0) is the nice(1) increment of every step, and GOMAXPROCS, GOFLAGS and the other Go
 # variables pass through. GATE_SELFTEST_FAIL=1 adds a step that fails first, to show that the gate stops.
 # GATE_AFFECTED_CMD replaces hack/affected-tests.sh (GATE_AFFECTED_CMD=false shows that a failed computation runs everything).
 # The step commands are single-quoted on purpose: they expand when the step runs.
@@ -96,6 +100,10 @@ done
 root=$(git rev-parse --show-toplevel)
 cd "$root"
 nice_n=${GATE_NICE:-0}
+# GATE_STEP_WRAP (benchlock.sh or testslot.sh, set by run-gate.sh) runs every step through that wrapper, as a job of
+# its own (see run_step below); GATE_STEP_TAG names the steps' jobs.
+wrap=${GATE_STEP_WRAP:-}
+wrap_tag=${GATE_STEP_TAG:-gate}
 [ -n "$summary" ] || summary=${TMPDIR:-/tmp}/gate-summary.$$.txt
 
 names=()
@@ -332,6 +340,8 @@ if [ "$dry" = 1 ]; then
 fi
 
 git rev-parse --verify --quiet "$base^{commit}" >/dev/null || { echo "gate: base $base is not a revision" >&2; exit 2; }
+# With a step wrapper the gate holds no memory: each step is admitted with its own reservation (run_step).
+if [ -z "$wrap" ]; then
 if [ -z "${SXIR_MEM_JOB:-}" ]; then
 	# A run outside the queue scripts is a guarded job of its own (hack/memguard-lib.sh): it reserves memory and waits
 	# until the reservation fits, runs in a process group of its own under a watch, and exits 76 when memory stops it.
@@ -344,6 +354,7 @@ fi
 memenv=$(hack/memguard.sh env) || { echo "gate: the memory guard could not be set up (hack/memguard.sh env failed above); the gate does not run unguarded" >&2; exit 2; }
 eval "$memenv"
 echo "gate: memory budget ${SXIR_MEM_BUDGET_GB} GB, at most ${SXIR_MEM_PROCS} test binaries per go command (GOFLAGS: $GOFLAGS)" >&2
+fi
 if [ -n "$(git status --porcelain)" ]; then echo "gate: warning: the tree has uncommitted changes; the changed packages are those of $base..HEAD" >&2; fi
 export GATE_BASE=$base
 # Mutant runners skip when what they depend on is unchanged since the base (internal/testing/mutanttest).
@@ -354,6 +365,20 @@ export SXIR_MUTANTS_BASE=$base
 # exit code and seconds, so the seconds of a group overlap. Every step of a group runs to its end; a failure stops the
 # gate after the group.
 gdir=$(mktemp -d "${TMPDIR:-/tmp}/gate-steps.XXXXXX")
+# run_step NAME CMD runs one step: directly at GATE_NICE, within the CPU share of its group (share), or, with a
+# step wrapper, as a job of its own: benchlock.sh in the shared class (heavy steps) or testslot.sh, each with the
+# step's memory class (light for the steps that hold little memory, heavy otherwise) and the gate's nice level.
+# Each job reserves the peak of its own command, so the steps of a gate hold the machine only for their own runs.
+run_step() {
+	local n=$1 c=$2 mc=heavy
+	if [ -z "$wrap" ]; then nice -n "$nice_n" bash -c "$share$c"; return; fi
+	case $n in fmt | build | vet | vet-tags | site-test | site-build | selftest) mc=light ;; esac
+	case $wrap in
+	*/benchlock.sh) SXIR_CPU_NICE=$nice_n SXIR_MEM_CLASS=$mc BENCHLOCK_CLASS=shared "$wrap" "$wrap_tag.$n" bash -c "$c" ;;
+	*/testslot.sh) SXIR_CPU_NICE=$nice_n SXIR_MEM_CLASS=$mc "$wrap" bash -c "$c" ;;
+	*) echo "gate: GATE_STEP_WRAP must be benchlock.sh or testslot.sh, not $wrap" >&2; return 2 ;;
+	esac
+}
 # shellcheck disable=SC2329 # killtree runs from the trap.
 # On an interrupt, stop the steps that run in the background (and their children, which ignore SIGINT as background
 # commands of a non-interactive shell do) before exiting.
@@ -375,7 +400,7 @@ while [ "$i" -lt "$total" ]; do
 	k=$i
 	while [ "$k" -lt "$j" ]; do isskip "$k" || parts=$((parts + 1)); k=$((k + 1)); done
 	share=
-	if [ "$parts" -gt 1 ]; then
+	if [ "$parts" -gt 1 ] && [ -z "$wrap" ]; then
 		share=$(hack/memguard.sh share "$parts") || { echo "gate: the CPU budget could not be split among the $parts steps of the group" >&2; exit 2; }
 		share="$share"$'\n'
 	fi
@@ -387,7 +412,7 @@ while [ "$i" -lt "$total" ]; do
 			lead=$k
 		else
 			others="$others ${names[$k]}"
-			( s=$SECONDS; r=0; nice -n "$nice_n" bash -c "$share${cmds[$k]}" >"$gdir/$k.out" 2>&1 || r=$?; echo "$r $((SECONDS - s))" >"$gdir/$k.rc" ) &
+			( s=$SECONDS; r=0; run_step "${names[$k]}" "${cmds[$k]}" >"$gdir/$k.out" 2>&1 || r=$?; echo "$r $((SECONDS - s))" >"$gdir/$k.rc" ) &
 			bg_pids+=("$!")
 		fi
 		k=$((k + 1))
@@ -396,7 +421,7 @@ while [ "$i" -lt "$total" ]; do
 		if [ -n "$others" ]; then echo "gate: == ${names[$lead]} (beside:$others)" >&2; else echo "gate: == ${names[$lead]}" >&2; fi
 		start=$SECONDS
 		rc=0
-		nice -n "$nice_n" bash -c "$share${cmds[$lead]}" || rc=$?
+		run_step "${names[$lead]}" "${cmds[$lead]}" || rc=$?
 		echo "$rc $((SECONDS - start))" >"$gdir/$lead.rc"
 		for p in ${bg_pids[@]+"${bg_pids[@]}"}; do wait "$p" || true; done
 		bg_pids=()

@@ -31,11 +31,13 @@ var gitIsolated = []string{"GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1
 // inherited one would make the scratch repositories act on the caller's repository, so they are dropped.
 var gitRepoVars = []string{"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_CONFIG_PARAMETERS"}
 
-// inheritedEnv returns the environment of the test without the variables of gitRepoVars.
+// inheritedEnv returns the environment of the test without the variables of gitRepoVars and without the
+// gate's configuration (GATE_*): a test that runs under a gate inherits the gate's GATE_STEP_WRAP, which would
+// run the steps of the scratch gates through the real queue scripts.
 func inheritedEnv() []string {
 	var env []string
 	for _, kv := range os.Environ() {
-		if !slices.ContainsFunc(gitRepoVars, func(k string) bool { return strings.HasPrefix(kv, k+"=") }) {
+		if !slices.ContainsFunc(gitRepoVars, func(k string) bool { return strings.HasPrefix(kv, k+"=") }) && !strings.HasPrefix(kv, "GATE_") {
 			env = append(env, kv)
 		}
 	}
