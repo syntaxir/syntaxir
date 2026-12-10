@@ -72,7 +72,8 @@ func TestBudgetDiagnosticRecoveredLists(t *testing.T) {
 				aborted = func() {}
 				switch name {
 				case "memo replay":
-					p.Memo.Slots[0] = &state.MemoEntry{Rule: 7, Ok: true, End: 1, Node: retained, Errs: list}
+					p.Memo.Slots[0] = &state.MemoEntry{Rule: 7, Ok: true, End: 1, Node: retained}
+					p.Memo.Slots[0].SetRecs(list)
 					// The lookup charges nothing: the call paid for its key (budget.chargeKey); the
 					// replay is free.
 					var ok, hit bool
@@ -93,8 +94,8 @@ func TestBudgetDiagnosticRecoveredLists(t *testing.T) {
 					// The memo put after the snapshot charges nothing (memo.store).
 					run = func() { p.CallEnd(r, &st, retained, true) }
 					completed = func() {
-						assertSnapshot(p.Memo.Slots[0].Errs)
-						if len(p.Recovered) != 2 || p.Recovered[1].List() != p.Memo.Slots[0].Errs.List() {
+						assertSnapshot(p.Memo.Slots[0].Recs())
+						if len(p.Recovered) != 2 || p.Recovered[1].List() != p.Memo.Slots[0].Recs().List() {
 							t.Fatal("the snapshot did not take the place of the records")
 						}
 					}
@@ -115,7 +116,7 @@ func TestBudgetDiagnosticRecoveredLists(t *testing.T) {
 						}
 					}
 					completed = func() {
-						assertSnapshot(g.Best.Errs)
+						assertSnapshot(g.Best.Recs())
 						if s, _ := p.GrowingSeed(key); s != g.Best || len(p.Recovered) != 1 {
 							t.Fatal("LR publication state differs")
 						}
@@ -126,7 +127,9 @@ func TestBudgetDiagnosticRecoveredLists(t *testing.T) {
 						}
 					}
 				case "LR replay":
-					g := state.GrowState{Rec: 1, Best: &state.MemoEntry{Ok: true, End: 1, Node: retained, Errs: list}}
+					best := &state.MemoEntry{Ok: true, End: 1, Node: retained}
+					best.SetRecs(list)
+					g := state.GrowState{Rec: 1, Best: best}
 					run = func() { p.GrowEndVM(r, &g) }
 					completed = assertReplay
 				case "OperatorsRule snapshot", "iterative OperatorsRule snapshot":

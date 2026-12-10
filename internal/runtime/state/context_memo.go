@@ -88,7 +88,7 @@ func KeepSeedResults(t *MemoTable, p *Parser) {
 		return
 	}
 	for _, k := range p.keptSeedResults {
-		k.e.Present = ^uint64(0)
+		k.e.Present = ^uint32(0)
 		t.Put(k.key, k.e)
 	}
 }
@@ -123,14 +123,14 @@ type ctxRes = MemoEntry
 func (e *MemoEntry) succeeded() bool { return e.Ok }
 
 // resultEnd returns the end of the result.
-func (e *MemoEntry) resultEnd() int { return e.End }
+func (e *MemoEntry) resultEnd() int { return int(e.End) }
 
 // errFree reports whether the result recovered no errors.
-func (e *MemoEntry) errFree() bool { return e.Errs.None() }
+func (e *MemoEntry) errFree() bool { return e.Recs().None() }
 
 // examinedEnd and examinedFrom return the range of input that the result examined.
-func (e *MemoEntry) examinedEnd() int  { return e.Examined }
-func (e *MemoEntry) examinedFrom() int { return e.From }
+func (e *MemoEntry) examinedEnd() int  { return int(e.Examined) }
+func (e *MemoEntry) examinedFrom() int { return int(e.From) }
 
 // rangeKept reports whether two results that examined different ranges differ: in a Document parse
 // (MemoAll), whose reuse after an edit depends on the ranges, and in a parse with

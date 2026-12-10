@@ -536,7 +536,7 @@ func engineTarget() *print.Target {
 			return fmt.Sprintf("if p.Missing != nil {\np.ResetMissing(%s)\n}", a[0])
 		case "missing.replay", "missing.replayResult":
 			// A memo entry and a context result are both entries in the engine.
-			return fmt.Sprintf("p.ReplayMissing(p.MissingSeedEvents(%s), %[1]s.Errs)", a[0])
+			return fmt.Sprintf("p.ReplayMissing(p.MissingSeedEvents(%s), %[1]s.Recs())", a[0])
 		case "exp.isolate":
 			return "p.Isolate(" + a[0] + ")"
 		case "exp.unisolate":
@@ -572,39 +572,39 @@ func engineTarget() *print.Target {
 		case "exp.last":
 			return "p.LastKept"
 		case "memo.far":
-			return a[0] + ".Far"
+			return "int(" + a[0] + ".Far)"
 		case "memo.expected":
-			return a[0] + ".Expected"
+			return a[0] + ".Exps()"
 		case "memo.ok":
 			return a[0] + ".Ok"
 		case "memo.end":
-			return a[0] + ".End"
+			return "int(" + a[0] + ".End)"
 		case "memo.silent":
 			return a[0] + ".silent"
 		case "memo.errs":
-			return a[0] + ".Errs"
+			return a[0] + ".Recs()"
 		case "memo.value":
 			return a[0] + ".Node"
 		case "memo.examined":
-			return a[0] + ".Examined"
+			return "int(" + a[0] + ".Examined)"
 		case "memo.before":
 			return a[0] + ".From < " + a[0] + ".Pos"
 		case "memo.setPresent":
-			return fmt.Sprintf("%s.Present |= %s.present", a[0], a[1])
+			return fmt.Sprintf("%s.Present |= uint32(%s.present)", a[0], a[1])
 		case "memo.setExpected":
-			return fmt.Sprintf("%s.Far, %[1]s.Expected = %s, %s", a[0], a[1], a[2])
+			return fmt.Sprintf("%[1]s.Far = int32(%[2]s)\n%[1]s.SetExps(%[3]s)", a[0], a[1], a[2])
 		case "memo.pin":
 			return a[0] + ".Positional = true"
 		case "memo.seed":
 			return a[0] + ".Growing"
 		case "memo.from":
-			return a[0] + ".From"
+			return "int(" + a[0] + ".From)"
 		case "memo.pinned":
 			return a[0] + ".Positional"
 		case "memo.applied":
 			return "int(" + a[0] + ".Vgen)"
 		case "memo.advance":
-			return fmt.Sprintf("%[1]s.Pos += %[4]s\n%[1]s.End += %[4]s\n%[1]s.From, %[1]s.Examined = %[2]s, %[3]s\n%[1]s.Far += %[4]s\n%[1]s.shift += int32(%[6]s)\n%[1]s.Vgen = uint32(%[5]s)",
+			return fmt.Sprintf("%[1]s.Pos += int32(%[4]s)\n%[1]s.End += int32(%[4]s)\n%[1]s.From, %[1]s.Examined = int32(%[2]s), int32(%[3]s)\n%[1]s.Far += int32(%[4]s)\n%[1]s.shift += int32(%[6]s)\n%[1]s.Vgen = uint32(%[5]s)",
 				a[0], a[1], a[2], a[3], a[4], a[5])
 		case "edit.count":
 			return "len(" + a[0] + ")"
@@ -637,17 +637,17 @@ func engineTarget() *print.Target {
 		case "ctx.value":
 			return a[0] + ".Node"
 		case "ctx.end":
-			return a[0] + ".End"
+			return "int(" + a[0] + ".End)"
 		case "ctx.errs":
-			return a[0] + ".Errs"
+			return a[0] + ".Recs()"
 		case "ctx.far":
-			return a[0] + ".Far"
+			return "int(" + a[0] + ".Far)"
 		case "ctx.expected":
-			return a[0] + ".Expected"
+			return a[0] + ".Exps()"
 		case "ctx.examined":
-			return a[0] + ".Examined"
+			return "int(" + a[0] + ".Examined)"
 		case "ctx.before":
-			return a[0] + ".From < " + a[1]
+			return "int(" + a[0] + ".From) < " + a[1]
 		case "ctx.allows":
 			return fmt.Sprintf("(!%s.ctx || p.ctxAllows(&%[1]s, %s))", a[0], a[1])
 		case "ctx.active":
@@ -743,11 +743,12 @@ func engineTarget() *print.Target {
 			if define {
 				decl = "var " + e + " *MemoEntry\n"
 			}
-			return fmt.Sprintf(`%sif r.Leader {
-%s, p.grown = p.grown, nil
+			return fmt.Sprintf(`%[1]sif r.Leader {
+%[2]s, p.grown = p.grown, nil
 } else {
 %[2]s = p.entry(c.ctx)
-*%[2]s = MemoEntry{Node: %s, Ok: %s, End: %s, silent: %s, Vgen: p.Gen, Errs: %s}
+*%[2]s = MemoEntry{Node: %[3]s, Ok: %[4]s, End: int32(%[5]s), silent: %[6]s, Vgen: p.Gen}
+%[2]s.SetRecs(%[7]s)
 }
 %[2]s = p.MemoPut(%[8]s, %[2]s)`, decl, e, a[7], a[4], a[5], a[6], a[8], key(a, a[9])), true
 		case "exp.copy":
@@ -765,7 +766,7 @@ p.LastKept = p.Arena[off:len(p.Arena):len(p.Arena)]
 			// The engine records the start of the examined input, the low end that before compares
 			// with the position: a call examines at most the unit before its position, so the start
 			// is the position or the unit before it (TestDocumentEntriesExamineFromTheirPosition).
-			return fmt.Sprintf("%s.Examined, %[1]s.From, %[1]s.Positional = %s, p.lw, false", a[0], a[2]), true
+			return fmt.Sprintf("%[1]s.Examined, %[1]s.From, %[1]s.Positional = int32(%s), int32(p.lw), false", a[0], a[2]), true
 		case "ctx.keep":
 			// c, r, pos, min, key, ok, end, silent, value, errs, far, kept
 			return fmt.Sprintf(`var e *MemoEntry
@@ -773,9 +774,11 @@ if r.Leader {
 e = p.leaderEntry()
 } else {
 e = new(MemoEntry)
-*e = MemoEntry{Node: %s, Ok: %s, End: %s, Examined: p.Hw, From: p.lw, silent: %s, Vgen: p.Gen, Positional: r.Positional, Errs: %s}
+*e = MemoEntry{Node: %s, Ok: %s, End: int32(%s), Examined: int32(p.Hw), From: int32(p.lw), silent: %s, Vgen: p.Gen, Positional: r.Positional}
+e.SetRecs(%s)
 }
-e.Far, e.Expected = %s, %s
+e.Far = int32(%s)
+e.SetExps(%s)
 p.ctxKeep(&%s, %s, %s, %s, %s, e)`, a[8], a[5], a[6], a[7], a[9], a[10], a[11], a[0], a[1], a[2], a[3], a[4]), true
 		}
 		return "", false

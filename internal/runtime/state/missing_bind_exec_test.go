@@ -45,5 +45,5 @@ func (p *Parser) confMissingReset(mark int) {
 // confMissingReplay runs missing.replay for the conformance suite.
 // Printed from Exec IR function confMissingReplay of internal/ir/code/exec/compose, specialized for missing.
 func (p *Parser) confMissingReplay(e *MemoEntry) {
-	p.ReplayMissing(p.MissingSeedEvents(e), e.Errs)
+	p.ReplayMissing(p.MissingSeedEvents(e), e.Recs())
 }

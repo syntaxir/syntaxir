@@ -85,8 +85,8 @@ func TestDocumentFailedEntriesHoldNoErrors(t *testing.T) {
 					return
 				}
 				failed++
-				if !e.Errs.None() {
-					t.Fatalf("%v, edit %d: failed entry of rule %d at %d holds %d recovered errors", b, i, e.Rule, e.Pos, e.Errs.Len())
+				if !e.Recs().None() {
+					t.Fatalf("%v, edit %d: failed entry of rule %d at %d holds %d recovered errors", b, i, e.Rule, e.Pos, e.Recs().Len())
 				}
 			})
 			cur := []rune(doc.Text())

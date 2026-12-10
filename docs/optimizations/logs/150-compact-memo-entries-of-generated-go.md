@@ -128,3 +128,30 @@ while a Document keeps 0.2 MB more, which the heap before the parse no longer ho
 to its tree here are about 8% low (2.30 times instead of 2.13 on that tree), the Minilang ratios are not affected, and
 the Document figures and their differences between the commits compared here change by that 0.2 MB only. The constant
 offset of 24 to 48 KB explained above is the same effect of the heap before the parse.
+
+## Amendment of the Engine Claim
+
+The engine's state VM now keeps its memo entries in the same form as the library: a 104-byte entry with the errors,
+the expectations and the key behind one side record (`memoSide`), 32-bit positions, and the presence set as a 32-bit
+word. The section above, which said the 32-bit positions retain nothing less in the engine, is superseded: with the
+entries of the engine allocated in chunks sized to the allocator (geometric, a whole size class or whole pages each,
+the first chunk at most 36,864 bytes), the smaller entries save the bytes that the allocator would round up. The
+engine's memory is charged by the bytes its chunks take, so the saving is counted exactly.
+
+Measured on the kill cases of the Document memory benchmark (state VM, one edit, 1 MB and 4 MB inputs), retained
+bytes per input byte before and after:
+
+| Case | 1 MB before | 1 MB after | 4 MB before | 4 MB after |
+|:--|--:|--:|--:|--:|
+| json-long-line-edit | 925.5 | 645.1 | 925.1 | 644.7 |
+| json-long-line-insert | 926.0 | 645.7 | 925.6 | 645.2 |
+| go-long-line-edit | 2394.7 | 1778.0 | 2390.8 | 1773.8 |
+| csv-long-line-edit | 204.9 | 177.0 | 204.6 | 176.6 |
+
+Entries per input byte are unchanged (json 5.00, go 11.00, csv 0.50): the change is the size of an entry, not their count.
+Total bytes allocated by a one-shot parse of a 1 KB input (state VM, a count, not a timing): json 194,184 to 185,000 (−4.7%),
+go 1,385,608 to 1,161,448 (−16.2%), csv 200,968 to 200,856 (−0.1%).
+
+The chunk table and its charge are pinned by `TestMemoChunkIsAllocatedExactly`, which measures the allocator's size of
+every chunk size rather than a constant. The budget tests that count the memo's first chunk carry literals that the
+new table sets.

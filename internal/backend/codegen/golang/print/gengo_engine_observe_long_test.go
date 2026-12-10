@@ -52,7 +52,7 @@ func expecting(r engineObservationRun, want string) engineObservationRun { r.wan
 
 var engineObservationMutants = []engineObservationMutant{
 	{name: "a memo hit records nothing", file: "internal/runtime/state/call_exec.go",
-		old: "\t\tp.touch(e.Examined)\n\t\tif e.From < e.Pos {", new: "\t\tif e.From < e.Pos {",
+		old: "\t\tp.touch(int(e.Examined))\n\t\tif e.From < e.Pos {", new: "\t\tif e.From < e.Pos {",
 		runs: []engineObservationRun{expecting(agreementRun, "examined end of")}},
 	{name: "lookahead flipped", file: "internal/runtime/state/trace.go",
 		old: "Pos: p.Pos, Lookahead: p.Silent > 0}", new: "Pos: p.Pos, Lookahead: p.Silent == 0}",

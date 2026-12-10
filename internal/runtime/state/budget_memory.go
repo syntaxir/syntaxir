@@ -173,7 +173,7 @@ func (p *Parser) diagnosticLimited() bool { return p.DiagnosticTail.Limit > 0 }
 func (p *Parser) eachMemoHolder(f func(errs recEntry, env []any)) {
 	for _, head := range p.Memo.Slots {
 		for e := head; e != nil; e = e.Next {
-			f(e.Errs, e.Env)
+			f(e.Recs(), e.EnvKey())
 		}
 	}
 }

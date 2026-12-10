@@ -10,7 +10,7 @@ func (t *MemoTable) indexAt(pos int, head *MemoEntry) memoIndex[MemoEntry] {
 
 // entryHash returns the hash of the key of the entry e.
 func entryHash(e *MemoEntry) uint64 {
-	h, _ := memoKeyHash(e.Rule, e.Min, e.missingSilent, e.Env)
+	h, _ := memoKeyHash(e.Rule, e.Min, e.missingSilent, e.EnvKey())
 	return h
 }
 
