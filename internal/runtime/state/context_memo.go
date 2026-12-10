@@ -158,8 +158,9 @@ func (g *growRec) at() int { return g.key.Pos }
 const maxLeaderBits = program.MaxLeaderBits
 
 // presentSet is a present set: the bits of the leaders of a context (growRec.leaderBit), or
-// presentWide and an identity. The engine holds it in a word of 64 bits, as MemoEntry.Present does;
-// the values are those of the Go library's sets of 32 bits.
+// presentWide and an identity. The engine computes with a word of 64 bits, but a stored set is
+// MemoEntry.Present, a uint32 as in the Go library: its leader bits are below 32 (MaxLeaderBits) and
+// presentWide is 1<<31, so the stored value holds every set.
 type presentSet = uint64
 
 // missingBit is the missing-silent bit of a key (MemoKey.MissingSilent): the key of a seed of a
