@@ -65,9 +65,9 @@ func TestTypedMoveSharing(t *testing.T) {
 	list := p.NewNode("List", 1, 4, []any{m, m})
 	pair := &movePair{sxirinput.Span{Start: 0, End: 4}, m.publish(nil), list}
 	const shift = 5
-	entries := []*tmemoEntry{{val: pair, shift: shift}, {val: list, shift: shift}, {val: m, shift: shift}, {val: list, shift: shift}}
+	entries := []*tmemoEntry{{val: pair, memoSide: memoSide{x: &memoExt{shift: shift}}}, {val: list, memoSide: memoSide{x: &memoExt{shift: shift}}}, {val: m, memoSide: memoSide{x: &memoExt{shift: shift}}}, {val: list, memoSide: memoSide{x: &memoExt{shift: shift}}}}
 	for _, e := range entries {
-		if !p.typedMove(e) || e.shift != 0 {
+		if !p.typedMove(e) || e.shift() != 0 {
 			t.Fatalf("the entry of %T did not move", e.val)
 		}
 	}

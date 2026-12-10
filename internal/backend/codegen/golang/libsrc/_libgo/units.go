@@ -305,12 +305,13 @@ func (p *Parser) skipCalls(rules []*Rule, exp ExpID) {
 	far, inner := p.Unisolate(m)
 	kept := p.Keep(inner)
 	entry := p.memo.alloc()
-	*entry = memoEntry{end: int32(start), silent: p.Silent > 0}
-	entry.setRecs(p.recSince(len(p.Recovered)))
+	entry.node, entry.next = nil, nil
+	entry.reset(memoSide{end: int32(start), silent: p.Silent > 0})
+	entry.setRecs(&p.memo.sides, p.recSince(len(p.Recovered)))
 	entry = p.memoPut(r.Id, start, 0, env, false, entry)
 	if !(p.Silent > 0) || entry.silent {
 		entry.far = int32(far)
-		entry.setExps(kept)
+		entry.setExps(&p.memo.sides, kept)
 	}
 	p.MergeExpected(far, inner)
 }
@@ -357,12 +358,13 @@ func (p *TParser) skipCalls(rules []*Rule, exp ExpID) {
 	far, inner := p.Unisolate(m)
 	kept := p.Keep(inner)
 	entry := p.memoSlab.one()
-	*entry = tmemoEntry{end: int32(start), silent: p.Silent > 0}
-	entry.setRecs(p.recSince(len(p.Recovered)))
+	entry.val, entry.next = nil, nil
+	entry.reset(memoSide{end: int32(start), silent: p.Silent > 0})
+	entry.setRecs(&p.memoSides, p.recSince(len(p.Recovered)))
 	entry = p.memoPut(r.Id, start, 0, env, false, entry)
 	if !(p.Silent > 0) || entry.silent {
 		entry.far = int32(far)
-		entry.setExps(kept)
+		entry.setExps(&p.memoSides, kept)
 	}
 	p.MergeExpected(far, inner)
 }
@@ -704,7 +706,7 @@ func (p *Parser) memoLines() []string {
 		}
 		for ; e != nil; e = e.next {
 			out = append(out, fmt.Sprintf("entry %d: rule %d min %d env %v ok %t end %d silent %t far %d expected %v errs %d vgen %d present %d\n",
-				pos, e.rule, e.min, e.key(), e.ok, e.end, e.silent, e.far, e.exps(), e.recs().len(), e.vgen, e.present))
+				pos, e.rule, e.min, e.key(), e.ok, e.end, e.silent, e.far, e.exps(), e.recs().len(), e.vgen(), e.presentSet()))
 		}
 	}
 	return out
@@ -720,7 +722,7 @@ func (p *TParser) memoLines() []string {
 		}
 		for ; e != nil; e = e.next {
 			out = append(out, fmt.Sprintf("entry %d: rule %d min %d env %v ok %t end %d silent %t far %d expected %v errs %d vgen %d present %d\n",
-				pos, e.rule, e.min, e.key(), e.ok, e.end, e.silent, e.far, e.exps(), e.recs().len(), e.vgen, e.present))
+				pos, e.rule, e.min, e.key(), e.ok, e.end, e.silent, e.far, e.exps(), e.recs().len(), e.vgen(), e.presentSet()))
 		}
 	}
 	return out

@@ -35,7 +35,7 @@ func TestStreamMemoHeldAcrossCommit(t *testing.T) {
 			}
 			p.chargeMemoHeld(uint64(n) * anyBytes)
 			x := &memoEntry{}
-			x.setRecs(e)
+			x.setRecs(nil, e)
 			x.setKey(make([]any, n))
 			p.memo.slots[pos] = x
 		}

@@ -133,7 +133,7 @@ offset of 24 to 48 KB explained above is the same effect of the heap before the 
 ## Amendment of the Engine Claim
 
 The engine's state VM now keeps its memo entries in the same form as the library: a 104-byte entry with the errors,
-the expectations and the key behind one side record (`memoSide`), 32-bit positions, and the presence set as a 32-bit
+the expectations and the key behind one side record, 32-bit positions, and the presence set as a 32-bit
 word. The section above, which said the 32-bit positions retain nothing less in the engine, is superseded: with the
 entries of the engine allocated in chunks sized to the allocator (geometric, each a size class of the allocator or a whole
 number of pages, from 112 bytes to 106,496 bytes), the smaller entries save the bytes that the allocator would round up.
@@ -158,3 +158,9 @@ go 1,385,608 to 1,161,448 (−16.2%), csv 200,968 to 200,856 (−0.1%).
 The chunk table and its charge are pinned by `TestMemoChunkIsAllocatedExactly`, which measures the allocator's size of
 every chunk size rather than a constant. The budget tests that count the memo's first chunk carry literals that the
 new table sets.
+
+## Superseded Layout
+
+[Record 196](196-memo-entries-with-side-records.md) moves the record of a Document's edits and the rare fields of an
+entry, in the engine and in the library, behind one pointer to side records. The sizes above are those before it: an
+engine entry now takes 72 bytes, and a library entry 72 bytes for nodes and 80 for typed values.

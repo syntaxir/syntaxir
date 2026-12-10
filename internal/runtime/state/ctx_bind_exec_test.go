@@ -134,7 +134,7 @@ func (p *Parser) confCtxStoreCtx() int {
 // confMemoSetPresent runs memo.setPresent for the conformance suite.
 // Printed from Exec IR function confMemoSetPresent of internal/ir/code/exec/compose.
 func (p *Parser) confMemoSetPresent(e *MemoEntry, c CtxState) CtxState {
-	e.Present |= uint32(c.present)
+	e.setPresent(p.Memo, e.Present()|uint32(c.present))
 	return c
 }
 
@@ -146,11 +146,12 @@ func (p *Parser) confCtxKeep(c CtxState, r *Rule, pos int, min int, key KeyVals,
 		e = p.leaderEntry()
 	} else {
 		e = new(MemoEntry)
-		*e = MemoEntry{Node: value, Ok: ok, End: int32(end), Examined: uint32(p.Hw), From: int32(p.lw), silent: silent, Vgen: p.Gen, Positional: r.Positional}
-		e.SetRecs(errs)
+		*e = MemoEntry{Node: value, Ok: ok, End: int32(end), Examined: uint32(p.Hw), From: int32(p.lw), silent: silent, Positional: r.Positional}
+		e.setVgen(p.Memo, p.Gen)
+		e.SetRecs(p.Memo, errs)
 	}
 	e.Far = int32(far)
-	e.SetExps(k)
+	e.SetExps(p.Memo, k)
 	p.ctxKeep(&c, r, pos, min, key, e)
 	return c
 }

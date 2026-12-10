@@ -37,7 +37,7 @@ func assertSlotPointers(t *testing.T, got, want []*MemoEntry) {
 func TestBudgetMemoPutSlotGrowthChargesNothing(t *testing.T) {
 	table := &MemoTable{Slots: make([]*MemoEntry, 511)}
 	for i := range table.Slots {
-		table.Slots[i] = &MemoEntry{Pos: int32(i), Rule: int32(i)}
+		table.Slots[i] = &MemoEntry{Rule: int32(i)}
 	}
 	table.Slots[100] = nil // an empty slot, so the store below walks no chain, as one at 511 does
 	oldPointers := slotPointers(table.Slots)

@@ -49,7 +49,7 @@ func lazyRecords(d *typedDocumentState, log []documentEdit) []typedRecord {
 		}
 		for e := head; e != nil; e = e.next {
 			if advanceTEntry(e, log) {
-				out = append(out, typedRecord{int(e.rule), pos, int(e.from), int(e.examined), int(e.end), int(e.shift)})
+				out = append(out, typedRecord{int(e.rule), pos, int(e.from), int(e.examined), int(e.end), int(e.shift())})
 			}
 		}
 	}
@@ -81,7 +81,7 @@ func TestTypedSpliceMatchesEagerReference(t *testing.T) {
 				}
 				e := &tmemoEntry{rule: int32(id), from: int32(r.from), examined: uint32(r.examined), end: int32(r.end), pinned: rng.Intn(6) == 0}
 				if rng.Intn(8) == 0 {
-					e.setRecs(recEntry{err: &sxirvalue.SyntaxError{}})
+					e.setRecs(nil, recEntry{err: &sxirvalue.SyntaxError{}})
 				}
 				pinned[id], errs[id] = e.pinned, !e.recs().none()
 				e.next, d.slots[pos] = d.slots[pos], e

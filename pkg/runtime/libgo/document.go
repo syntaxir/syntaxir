@@ -356,8 +356,8 @@ func (t *memoTable) splice(log []documentEdit) {
 		for e := t.slots[i]; e != nil; {
 			next := e.next
 			// The entry accounts for the edits before this one first, at its slot; this one then keeps
-			// it at its position or moves it by the delta.
-			if advanceEntry(e, log[:len(log)-1]) {
+			// it at its position or moves it by the delta. The record of the edits comes from the table.
+			if advanceEntry(e.withExt(&t.sides), log[:len(log)-1]) {
 				to := pos
 				if int(e.examined) > int(ed.start) {
 					to += int(ed.delta)
@@ -385,8 +385,9 @@ func (t *memoTable) splice(log []documentEdit) {
 
 // retire returns e to the free list of the table, dropping what it refers to.
 func (t *memoTable) retire(e *memoEntry) {
-	*e = memoEntry{next: t.free}
-	t.free = e
+	e.node = nil
+	e.clear()
+	e.next, t.free = t.free, e
 }
 
 // documentMove brings the positions of the value of the memo entry e, which edits have shifted
@@ -398,11 +399,11 @@ func (t *memoTable) retire(e *memoEntry) {
 // (spec/runtime/documents.md#reuse-model). Placing the shift is one step of the Document's work,
 // which a parse from scratch does not do (placeStep); an entry without a value has nothing to place.
 func (p *Parser) documentMove(e *memoEntry) bool {
-	if e.shift != 0 {
+	if x := e.x; x != nil && x.shift != 0 {
 		if e.node != nil {
-			e.node = p.placeStep(e.node, e.shift)
+			e.node = p.placeStep(e.node, x.shift)
 		}
-		e.shift = 0
+		x.shift = 0
 	}
 	return true
 }

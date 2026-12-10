@@ -51,15 +51,15 @@ func TestAdvanceEntryMatchesItsContract(t *testing.T) {
 			log[i] = DocEdit{Start: start, End: end, Delta: rng.IntN(5) - 2}
 		}
 		pos := rng.IntN(24)
-		before := MemoEntry{Pos: int32(pos), From: int32(pos - rng.IntN(2)), Examined: uint32(pos + rng.IntN(6)), End: int32(pos + rng.IntN(3)), Far: int32(pos + rng.IntN(7)),
-			Growing: rng.IntN(16) == 0, Positional: rng.IntN(8) == 0, shift: int32(rng.IntN(3)),
-			Vgen: uint32(rng.IntN(len(log) + 1))}
+		before := MemoEntry{From: int32(pos - rng.IntN(2)), Examined: uint32(pos + rng.IntN(6)), End: int32(pos + rng.IntN(3)), Far: int32(pos + rng.IntN(7)), Growing: rng.IntN(16) == 0, Positional: rng.IntN(8) == 0}
+		x := before.ext(nil)
+		x.shift, x.vgen = int32(rng.IntN(3)), uint32(rng.IntN(len(log)+1))
 		if rng.IntN(8) == 0 {
-			before.SetRecs(ErrEntry(&value.SyntaxError{}))
+			before.SetRecs(nil, ErrEntry(&value.SyntaxError{}))
 		}
-		want, charged, ok := before, uint64(0), !before.Growing
+		want, charged, ok := before.cloned(), uint64(0), !before.Growing
 		if ok {
-			for _, ed := range log[before.Vgen:] {
+			for _, ed := range log[before.Vgen():] {
 				charged++
 				if int(want.Examined) <= ed.Start {
 					continue
@@ -68,27 +68,26 @@ func TestAdvanceEntryMatchesItsContract(t *testing.T) {
 					ok = false
 					break
 				}
-				want.Pos += int32(ed.Delta)
 				want.End += int32(ed.Delta)
 				want.From += int32(ed.Delta)
 				want.Examined = uint32(int(want.Examined) + ed.Delta)
 				want.Far += int32(ed.Delta)
-				want.shift += int32(ed.Delta)
+				want.x.shift += int32(ed.Delta)
 			}
 		}
 		if ok {
-			want.Vgen = uint32(len(log))
+			want.x.vgen = uint32(len(log))
 			valid++
 		} else {
-			want = before
+			want = before.cloned()
 			invalid++
 		}
-		plain := before
+		plain := before.cloned()
 		if got := AdvanceEntry(&plain, log); got != ok || !reflect.DeepEqual(plain, want) {
 			t.Fatalf("seed %d: plain form: %v %+v, want %v %+v, log %v", seed, got, plain, ok, want, log)
 		}
 		p := docParser()
-		budget := before
+		budget := before.cloned()
 		if got := p.AdvanceEntry(&budget, log); got != ok || !reflect.DeepEqual(budget, want) {
 			t.Fatalf("seed %d: budget form: %v %+v, want %v %+v, log %v", seed, got, budget, ok, want, log)
 		}
@@ -107,14 +106,14 @@ func TestMemoLookupChargesItsPendingEdits(t *testing.T) {
 	t.Parallel()
 	lookup := func(p *Parser, k MemoKey) bool {
 		e, found := p.MemoGet(k)
-		if found && e.Vgen != p.Gen && !p.AdvanceEntry(e, p.Edits[:p.Gen]) {
+		if found && e.Vgen() != p.Gen && !p.AdvanceEntry(e.withExt(p.Memo), p.Edits[:p.Gen]) {
 			found = false
 		}
 		return found
 	}
 	store := func(p *Parser, k MemoKey, from, examined int) {
 		e := p.Memo.Alloc()
-		*e = MemoEntry{Ok: true, End: int32(k.Pos + 1), From: int32(from), Examined: uint32(examined), Vgen: p.Gen}
+		*e = docEntry(MemoEntry{Ok: true, End: int32(k.Pos + 1), From: int32(from), Examined: uint32(examined)}, p.Gen, 0)
 		p.MemoPut(k, e)
 	}
 	edit := func(p *Parser, start, end, delta int) {
@@ -235,7 +234,7 @@ func TestMemoChainChargesAtItsBounds(t *testing.T) {
 		// entries than the walk compares builds the index, and later ones probe it.
 		got := spent(p, func() {
 			e := p.Memo.Alloc()
-			*e = MemoEntry{Ok: true, End: 6, From: 5, Examined: 6, Vgen: p.Gen}
+			*e = docEntry(MemoEntry{Ok: true, End: 6, From: 5, Examined: 6}, p.Gen, 0)
 			p.MemoPut(key(v), e)
 		})
 		if got != 0 {
@@ -259,7 +258,7 @@ func TestMemoChainChargesAtItsBounds(t *testing.T) {
 	// The chain holds the newest entry first, so the key stored first is the last of the chain.
 	got := spent(p, func() {
 		e := p.Memo.Alloc()
-		*e = MemoEntry{Ok: true, End: 6, From: 5, Examined: 6, Vgen: p.Gen}
+		*e = docEntry(MemoEntry{Ok: true, End: 6, From: 5, Examined: 6}, p.Gen, 0)
 		p.MemoPut(key(0), e)
 	})
 	if got != 0 {
@@ -296,7 +295,7 @@ func TestMemoStoreChargesNoSlotGrowth(t *testing.T) {
 			slots := len(p.Memo.Slots)
 			got := spent(p, func() {
 				e := p.Memo.Alloc()
-				*e = MemoEntry{Ok: true, End: int32(pos), Vgen: p.Gen}
+				*e = docEntry(MemoEntry{Ok: true, End: int32(pos)}, p.Gen, 0)
 				p.MemoPut(MemoKey{Pos: pos}, e)
 			})
 			if got != 0 {
@@ -366,7 +365,7 @@ func TestMemoChargesMatchTheModel(t *testing.T) {
 				p.Edits = EditMemo(p.Memo, p.Edits, DocEdit{Start: start, End: end, Delta: delta})
 				p.Gen = uint32(len(p.Edits))
 				p.Memo.Each(func(e *MemoEntry) {
-					if e.Vgen == p.Gen {
+					if e.Vgen() == p.Gen {
 						decided[e] = true
 					}
 				})
@@ -381,7 +380,7 @@ func TestMemoChargesMatchTheModel(t *testing.T) {
 				want := costBound(model, storeOp, args)
 				got := spent(p, func() {
 					e := p.Memo.Alloc()
-					*e = MemoEntry{Ok: true, End: int32(pos + 1), From: int32(from), Examined: uint32(examined), Vgen: p.Gen}
+					*e = docEntry(MemoEntry{Ok: true, End: int32(pos + 1), From: int32(from), Examined: uint32(examined)}, p.Gen, 0)
 					p.MemoPut(keyOf(pos, v), e)
 					delete(decided, e)
 				})
@@ -396,13 +395,13 @@ func TestMemoChargesMatchTheModel(t *testing.T) {
 				at := slices.IndexFunc(es, func(e *MemoEntry) bool { return e.EnvKey()[0] == any(int64(v)) })
 				var vgen uint32
 				if at >= 0 {
-					vgen = es[at].Vgen
+					vgen = es[at].Vgen()
 				}
 				want := costBound(model, lookupOp, args)
 				var found bool
 				got := spent(p, func() {
 					e, ok := p.MemoGet(keyOf(pos, v))
-					found = ok && (e.Vgen == p.Gen || p.AdvanceEntry(e, p.Edits[:p.Gen]))
+					found = ok && (e.Vgen() == p.Gen || p.AdvanceEntry(e, p.Edits[:p.Gen]))
 				})
 				if modelFound := model.Call(lookupOp, args)[1].(bool); found != modelFound {
 					t.Fatalf("seed %d: a lookup at %d found %v, the model %v", seed, pos, found, modelFound)
@@ -492,12 +491,12 @@ func TestDocMoveChargesOneStep(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			p := edited(3)
 			before := snapshotData(c.n)
-			e := &MemoEntry{Node: c.n, shift: 5}
+			e := ptr(docEntry(MemoEntry{Node: c.n}, 0, 5))
 			if got := moved(p, e); got != 1 {
 				t.Fatalf("charged %d, want 1", got)
 			}
-			if !e.Node.IsShift() || valueimpl.Target(e.Node) != c.n || e.Node.Start() != int(nodes.D(c.n).Start)+5 || e.shift != 0 {
-				t.Fatalf("the entry holds %v at %d with shift %d left, want the value under a shift of 5", valueimpl.Target(e.Node) == c.n, e.Node.Start(), e.shift)
+			if !e.Node.IsShift() || valueimpl.Target(e.Node) != c.n || e.Node.Start() != int(nodes.D(c.n).Start)+5 || e.shift() != 0 {
+				t.Fatalf("the entry holds %v at %d with shift %d left, want the value under a shift of 5", valueimpl.Target(e.Node) == c.n, e.Node.Start(), e.shift())
 			}
 			if after := snapshotData(c.n); !reflect.DeepEqual(after, before) {
 				t.Fatal("placing the shift changed a stored node")
@@ -506,9 +505,9 @@ func TestDocMoveChargesOneStep(t *testing.T) {
 	}
 	t.Run("an entry with no value charges nothing", func(t *testing.T) {
 		p := edited(1)
-		e := &MemoEntry{shift: 1}
-		if got := moved(p, e); got != 0 || e.shift != 0 {
-			t.Fatalf("charged %d, shift %d left", got, e.shift)
+		e := ptr(docEntry(MemoEntry{}, 0, 1))
+		if got := moved(p, e); got != 0 || e.shift() != 0 {
+			t.Fatalf("charged %d, shift %d left", got, e.shift())
 		}
 	})
 }

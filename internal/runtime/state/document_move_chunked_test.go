@@ -78,11 +78,11 @@ func TestDocMoveChunkedList(t *testing.T) {
 					p := docParser()
 					p.Edits = append(p.Edits, DocEdit{Delta: 1})
 					p.Gen = 1
-					e := &MemoEntry{Node: m.root, shift: 1}
+					e := ptr(docEntry(MemoEntry{Node: m.root}, 0, 1))
 					charges[ci] = spent(p, func() { p.shiftResult(e) })
 					got := e.Node
-					if !got.IsShift() || valueimpl.Target(got) != m.root || e.shift != 0 {
-						t.Fatalf("the entry holds a shift %v of the root %v, shift %d left", got.IsShift(), valueimpl.Target(got) == m.root, e.shift)
+					if !got.IsShift() || valueimpl.Target(got) != m.root || e.shift() != 0 {
+						t.Fatalf("the entry holds a shift %v of the root %v, shift %d left", got.IsShift(), valueimpl.Target(got) == m.root, e.shift())
 					}
 					if (nodes.D(m.root).Chunked() != nil) != chunked || got.Len() != n {
 						t.Fatalf("the shifted list is chunked %v with %d elements, want %v with %d", nodes.D(m.root).Chunked() != nil, got.Len(), chunked, n)
@@ -135,7 +135,7 @@ func TestDocMoveLeafWithFields(t *testing.T) {
 	p := docParser()
 	p.Edits = append(p.Edits, DocEdit{Delta: 1})
 	p.Gen = 1
-	e := &MemoEntry{Node: root, shift: 1}
+	e := ptr(docEntry(MemoEntry{Node: root}, 0, 1))
 	p.shiftResult(e)
 	sg := resolvedElems(e.Node)[0]
 	v, _ := nodes.FieldOf(sg, "f")
@@ -158,7 +158,7 @@ func TestDocMoveNodeWithElements(t *testing.T) {
 	p := docParser()
 	p.Edits = append(p.Edits, DocEdit{Delta: 1})
 	p.Gen = 1
-	e := &MemoEntry{Node: root, shift: 1}
+	e := ptr(docEntry(MemoEntry{Node: root}, 0, 1))
 	p.shiftResult(e)
 	sg := resolvedElems(e.Node)[0]
 	sl := resolvedElems(sg)[0]

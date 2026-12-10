@@ -184,5 +184,5 @@ func (p *Parser) confMemoExpected(e *MemoEntry) []ExpID {
 // Printed from Exec IR function confMemoSetExpected of internal/ir/code/exec/compose.
 func (p *Parser) confMemoSetExpected(e *MemoEntry, far int, k []ExpID) {
 	e.Far = int32(far)
-	e.SetExps(k)
+	e.SetExps(p.Memo, k)
 }

@@ -1132,6 +1132,7 @@ func (p *TParser) recycle() {
 	b := newKeepBudget()
 	memoSlots := keepStack(&b, p.memoSlots, ptrBytes)
 	p.memoSlab.reset(&b)
+	p.memoSides = memoSides{} // the cleared entries refer to none of its records
 	p.nodes.reset(&b)
 	p.vals.reset(&b)
 	p.frames.reset(&b)
@@ -1247,11 +1248,13 @@ type TParser struct {
 	ac       TActCtx
 	saved    []any
 	// Scratch memory, kept for the next parse (recycle).
-	nodes     tarena[TSeq]
-	vals      tarena[any]
-	frames    tarena[TCaptureFrame]
-	fields    tarena[tfield]
-	memoSlab  tarena[tmemoEntry]
+	nodes    tarena[TSeq]
+	vals     tarena[any]
+	frames   tarena[TCaptureFrame]
+	fields   tarena[tfield]
+	memoSlab tarena[tmemoEntry]
+	// memoSides holds the records of the entries of memoSlab (memoSide.x).
+	memoSides memoSides
 	matches   cellArena[TMatch]  // the match cells: scratch, the result holds their published nodes
 	matchesV  cellArena[TMatchV] // the match cells of a parser whose values have no ranges
 	memoSlots []*tmemoEntry      // memo entries by position (chains)
@@ -1462,20 +1465,13 @@ type tmemoEntry struct {
 	val  any
 	next *tmemoEntry
 	memoSide
-	end int32
-	far int32
-	// from, examined, pinned, vgen and shift are the record of memoEntry; examined is unsigned for
-	// the same reason.
-	from     int32
-	examined uint32
-	rule     int32
-	min      int32
-	present  uint32 // as in memoEntry
-	vgen     uint32
-	shift    int32
-	ok       bool
-	silent   bool
-	pinned   bool
+}
+
+// withExt returns e after giving it a record of edits from s if it has none, for advanceTEntry, which
+// writes the edits it applies there.
+func (e *tmemoEntry) withExt(s *memoSides) *tmemoEntry {
+	e.ext(s)
+	return e
 }
 
 func (p *TParser) memoGet(rule, pos, min int, env []any, docOnly bool) *tmemoEntry {
@@ -1546,7 +1542,7 @@ func (p *TParser) memoGetControlled(rule, pos, min int, key []any, ident bool) *
 
 // lagged is Parser.lagged for a typed entry.
 func (p *TParser) lagged(e *tmemoEntry) bool {
-	return p.gen-e.vgen > pendingEditLimit
+	return p.gen-e.vgen() > pendingEditLimit
 }
 
 // unlinkLagged is Parser.unlinkLagged for the typed memo. An entry it removes is not reused: the slab
@@ -1571,7 +1567,7 @@ func (p *TParser) unlinkLagged(i int, link **tmemoEntry, limit int) **tmemoEntry
 // releaseTEntry clears a typed entry that left the memo, as memoTable.retire does for an entry of
 // Nodes. The entry is not reused, but the slab that holds it stays alive while any other entry in it
 // does, and an entry that kept its value would keep the values of the parse that stored it alive.
-func releaseTEntry(e *tmemoEntry) { *e = tmemoEntry{} }
+func releaseTEntry(e *tmemoEntry) { *e = tmemoEntry{} } // its records go with it
 
 // memoPut stores e under the key, unless the join with the entry stored there keeps that entry
 // (joinStored), and returns the entry it keeps.
@@ -1581,13 +1577,7 @@ func (p *TParser) memoPut(rule, pos, min int, env []any, docOnly bool, e *tmemoE
 	}
 	i := p.memoGap.slot(pos)
 	if i >= len(p.memoSlots) {
-		if i < cap(p.memoSlots) {
-			p.memoSlots = p.memoSlots[:i+1]
-		} else {
-			grown := make([]*tmemoEntry, i+1, max(2*cap(p.memoSlots), i+1, 64))
-			copy(grown, p.memoSlots)
-			p.memoSlots = grown
-		}
+		p.memoSlots, _ = growSlots(p.memoSlots, i, p.memoPositions())
 	}
 	same := func(x *tmemoEntry) bool {
 		return x.rule == int32(rule) && x.min == int32(min) && sameValues(x.key(), env)
@@ -1650,13 +1640,13 @@ func (p *TParser) memoPut(rule, pos, min int, env []any, docOnly bool, e *tmemoE
 // joinStored is Parser.joinStored for a typed parse. The kept entry x takes the moved copy of its
 // value if edits moved it (typedMove).
 func (p *TParser) joinStored(x, e *tmemoEntry) *tmemoEntry {
-	if x == e || x.vgen != p.gen && !advanceTEntry(x, p.edits) || !p.typedMove(x) {
+	if x == e || x.vgen() != p.gen && !advanceTEntry(x.withExt(&p.memoSides), p.edits) || !p.typedMove(x) {
 		return e
 	}
 	if !x.silent && e.silent {
 		return x
 	}
-	e.present = x.present
+	e.setPresentSet(&p.memoSides, x.presentSet())
 	return e
 }
 
@@ -1667,15 +1657,10 @@ func (p *TParser) memoPutControlled(rule, pos, min int, key []any, ident bool, e
 	slots := p.memoSlots
 	if i >= len(slots) {
 		// Growing the slot array charges no unit (it grows to positions of counted calls, by
-		// doubling). Its memory is charged by its length, not its capacity, which a pooled parser keeps.
-		p.memUsed += uint64(i+1-len(slots)) * ptrBytes
-		if i < cap(slots) {
-			slots = slots[:i+1]
-		} else {
-			grown := make([]*tmemoEntry, i+1, max(2*cap(slots), i+1, 64))
-			copy(grown, slots)
-			slots = grown
-		}
+		// doubling up to the whole input).
+		var added int
+		slots, added = growSlots(slots, i, p.memoPositions())
+		p.memUsed += uint64(added) * ptrBytes
 	}
 	link := &slots[i]
 	var replaced *tmemoEntry

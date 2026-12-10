@@ -23,6 +23,10 @@ type expMachine struct {
 	metered bool
 	// kept are the kept sets by identity: the start of their memory and their length.
 	kept map[keptID][]ExpID
+	// setWith is the kept set that memo.setExpected gave each entry last. An entry keeps a set of one
+	// expectation in place (MemoEntry.exp), so the set it returns is that set by its contents, not by
+	// its memory.
+	setWith map[*MemoEntry]keptID
 }
 
 // keptID is the identity of a kept set of the engine, a slice: equal identities are one set.
@@ -50,7 +54,7 @@ func newExpMachine(cfg ref.Config, controlled bool) conform.Impl {
 		em = x.engineMachine
 	}
 	em.p.Expectations = !cfg.NoExpectations
-	m := &expMachine{engineMachine: em, metered: controlled, kept: map[keptID][]ExpID{}}
+	m := &expMachine{engineMachine: em, metered: controlled, kept: map[keptID][]ExpID{}, setWith: map[*MemoEntry]keptID{}}
 	if controlled {
 		return meteredExp{m}
 	}
@@ -123,9 +127,16 @@ func (m *expMachine) Call(o *code.Op, args []any) (res []any) {
 	case "memo.far":
 		return []any{int64(p.confMemoFar(args[0].(*MemoEntry)))}
 	case "memo.expected":
-		return []any{m.keptHandle(p.confMemoExpected(args[0].(*MemoEntry)))}
+		e := args[0].(*MemoEntry)
+		s := p.confMemoExpected(e)
+		if id, ok := m.setWith[e]; ok && len(s) == 1 && slices.Equal(s, m.kept[id]) {
+			return []any{id}
+		}
+		return []any{m.keptHandle(s)}
 	case "memo.setExpected":
-		p.confMemoSetExpected(args[0].(*MemoEntry), int(args[1].(int64)), m.kept[args[2].(keptID)])
+		e := args[0].(*MemoEntry)
+		p.confMemoSetExpected(e, int(args[1].(int64)), m.kept[args[2].(keptID)])
+		m.setWith[e] = args[2].(keptID)
 		return nil
 	}
 	return m.engineMachine.Call(o, args)
@@ -224,7 +235,7 @@ func TestEngineExpConformanceDetectsBrokenEngine(t *testing.T) {
 			return []any{m.keptHandle(m.p.LastKept)}
 		},
 		"memo.setExpected keeps the far position": func(m *expMachine, args []any) []any {
-			args[0].(*MemoEntry).SetExps(m.kept[args[2].(keptID)])
+			args[0].(*MemoEntry).SetExps(nil, m.kept[args[2].(keptID)])
 			return nil
 		},
 	}

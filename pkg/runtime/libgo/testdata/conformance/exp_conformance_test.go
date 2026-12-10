@@ -22,10 +22,25 @@ type expMachine struct {
 	*rtMachine
 	metered bool
 	kept    keptSets
+	setWith setsGiven
 }
 
 // keptSets are the kept sets by identity: the start of their memory and their length.
 type keptSets map[keptID][]ExpID
+
+// setsGiven are the kept sets that memo.setExpected gave each entry last. An entry keeps a set of one
+// expectation in place (memoSide.exp), so the set it returns is that set by its contents, not by its
+// memory.
+type setsGiven map[any]keptID
+
+// expected returns the handle of the set s that the entry e returns: the set it was given if s is that
+// set of one expectation.
+func (g setsGiven) expected(ks keptSets, e any, s []ExpID) keptID {
+	if id, ok := g[e]; ok && len(s) == 1 && slices.Equal(s, ks[id]) {
+		return id
+	}
+	return ks.handle(s)
+}
 
 // keptID is the identity of a kept set of the library, a slice: equal identities are one set.
 type keptID struct {
@@ -52,7 +67,7 @@ func newExpMachine(cfg ref.Config, controlled bool) conform.Impl {
 		rm = x.rtMachine
 	}
 	rm.p.Expectations = !cfg.NoExpectations
-	m := &expMachine{rtMachine: rm, kept: keptSets{}}
+	m := &expMachine{rtMachine: rm, kept: keptSets{}, setWith: setsGiven{}}
 	if controlled {
 		return meteredExp{m}
 	}
@@ -86,9 +101,10 @@ func (m *expMachine) Call(o *code.Op, args []any) (res []any) {
 	case "memo.far":
 		return []any{int64(p.confMemoFar(args[0].(*memoEntry)))}
 	case "memo.expected":
-		return []any{m.keptHandle(p.confMemoExpected(args[0].(*memoEntry)))}
+		return []any{m.setWith.expected(m.kept, args[0], p.confMemoExpected(args[0].(*memoEntry)))}
 	case "memo.setExpected":
 		p.confMemoSetExpected(args[0].(*memoEntry), int(args[1].(int64)), m.kept[args[2].(keptID)])
+		m.setWith[args[0]] = args[2].(keptID)
 		return nil
 	}
 	return m.rtMachine.Call(o, args)
@@ -176,7 +192,8 @@ func expSuites() []conform.Suite {
 // operations of the memo that keep the expectations of its entries, and the memo through typedMachine.
 type texpMachine struct {
 	*typedMachine
-	kept keptSets
+	kept    keptSets
+	setWith setsGiven
 }
 
 type meteredTExp struct{ *texpMachine }
@@ -192,7 +209,7 @@ func newTExpMachine(cfg ref.Config, controlled bool) conform.Impl {
 		tm = x.typedMachine
 	}
 	tm.p.Expectations = !cfg.NoExpectations
-	m := &texpMachine{typedMachine: tm, kept: keptSets{}}
+	m := &texpMachine{typedMachine: tm, kept: keptSets{}, setWith: setsGiven{}}
 	if controlled {
 		return meteredTExp{m}
 	}
@@ -213,9 +230,10 @@ func (m *texpMachine) Call(o *code.Op, args []any) (res []any) {
 	case "memo.far":
 		return []any{int64(p.confMemoFar(args[0].(*tmemoEntry)))}
 	case "memo.expected":
-		return []any{m.kept.handle(p.confMemoExpected(args[0].(*tmemoEntry)))}
+		return []any{m.setWith.expected(m.kept, args[0], p.confMemoExpected(args[0].(*tmemoEntry)))}
 	case "memo.setExpected":
 		p.confMemoSetExpected(args[0].(*tmemoEntry), int(args[1].(int64)), m.kept[args[2].(keptID)])
+		m.setWith[args[0]] = args[2].(keptID)
 		return nil
 	}
 	return m.typedMachine.Call(o, args)
@@ -295,7 +313,7 @@ func TestExecConformanceExpDetectsBrokenLib(t *testing.T) {
 			return []any{m.keptHandle(m.p.lastKept)}
 		},
 		"memo.setExpected keeps the far position": func(m *expMachine, args []any) []any {
-			args[0].(*memoEntry).setExps(m.kept[args[2].(keptID)])
+			args[0].(*memoEntry).setExps(&m.p.memo.sides, m.kept[args[2].(keptID)])
 			return nil
 		},
 	}
@@ -324,7 +342,7 @@ func TestExecConformanceTypedExpDetectsBrokenLib(t *testing.T) {
 			return []any{m.kept.handle(m.p.lastKept)}
 		},
 		"memo.setExpected keeps the far position": func(m *texpMachine, args []any) []any {
-			args[0].(*tmemoEntry).setExps(m.kept[args[2].(keptID)])
+			args[0].(*tmemoEntry).setExps(&m.p.memoSides, m.kept[args[2].(keptID)])
 			return nil
 		},
 	}

@@ -493,7 +493,7 @@ func (p *Parser) memoGetControlled(rule, pos, min int, key []any, ident bool) *m
 // lagged reports whether a lookup treats e as a miss because it lags behind more than pendingEditLimit
 // edits (advanceEntry).
 func (p *Parser) lagged(e *memoEntry) bool {
-	return p.gen-e.vgen > pendingEditLimit
+	return p.gen-e.vgen() > pendingEditLimit
 }
 
 // unlinkLagged removes from the chain at the slot i, starting at the link, the entries that lag behind
@@ -567,7 +567,7 @@ func (p *Parser) memoPut(rule, pos, min int, key []any, docOnly bool, e *memoEnt
 	if p.memoControlled() {
 		return p.memoPutControlled(rule, pos, min, key, docOnly, e)
 	}
-	return p.memo.put(rule, pos, min, key, e, p.joinStored)
+	return p.memo.put(rule, pos, min, key, e, p.joinStored, p.memoPositions())
 }
 
 // joinStored returns the entry that a store of e keeps under the key of x, the entry stored there:
@@ -580,13 +580,13 @@ func (p *Parser) memoPut(rule, pos, min int, key []any, docOnly bool, e *memoEnt
 // An entry that a lookup would not return, one that lags behind an edit it cannot be advanced past
 // (advanceEntry), is not current: e replaces it as before.
 func (p *Parser) joinStored(x, e *memoEntry) *memoEntry {
-	if x == e || x.vgen != p.gen && !advanceEntry(x, p.edits) {
+	if x == e || x.vgen() != p.gen && !advanceEntry(x.withExt(&p.memo.sides), p.edits) {
 		return e
 	}
 	if !x.silent && e.silent {
 		return x
 	}
-	e.present = x.present
+	e.setPresentSet(&p.memo.sides, x.presentSet())
 	return e
 }
 
@@ -598,15 +598,10 @@ func (p *Parser) memoPutControlled(rule, pos, min int, key []any, ident bool, e 
 	slots := t.slots
 	if i >= len(slots) {
 		// Growing the slot array charges no unit (it grows to positions of counted calls, by
-		// doubling). Its memory is charged by its length, not its capacity, which a pooled parser keeps.
-		t.memBytes += uint64(i+1-len(slots)) * ptrBytes
-		if i < cap(slots) {
-			slots = slots[:i+1]
-		} else {
-			grown := make([]*memoEntry, i+1, max(2*cap(slots), i+1, 64))
-			copy(grown, slots)
-			slots = grown
-		}
+		// doubling up to the whole input).
+		var added int
+		slots, added = growSlots(slots, i, p.memoPositions())
+		t.memBytes += uint64(added) * ptrBytes
 	}
 	link := &slots[i]
 	var replaced *memoEntry

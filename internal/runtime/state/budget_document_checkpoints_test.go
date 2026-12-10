@@ -32,7 +32,7 @@ func interruptAt(c *state.BudgetControl, k uint64) {
 func TestBudgetDocumentMemoReplayAtomicReservation(t *testing.T) {
 	t.Parallel()
 	edits := []state.DocEdit{{Start: 0, End: 1, Delta: 2}, {Start: 0, End: 1, Delta: 3}, {Start: 0, End: 1, Delta: 4}}
-	before := state.MemoEntry{Pos: 10, End: 12, From: 10, Examined: 13, Far: 12}
+	before := state.MemoEntry{End: 12, From: 10, Examined: 13, Far: 12}
 	e := before
 	p := statetest.NewBudgetParser(runtime.Limits{Compute: 1 << 40})
 	interruptAt(p.Control, 3) // a poll within three units would observe the cancellation
@@ -229,7 +229,6 @@ func TestBudgetDocumentStaleMemoCallReplayIsBounded(t *testing.T) {
 	r := &state.Rule{ID: 1}
 	e := &state.MemoEntry{Ok: true, End: 12, From: 10, Examined: 13, Far: 12}
 	p.Memo.Put(state.MemoKey{Rule: 1, Pos: 19}, e)
-	e.Pos = 10 // A shifted slot can retain older value coordinates until replay.
 	before := *e
 	// The replay of the three edits is no event, and the call composition counts the call before
 	// CallBegin (CallCharge), so the hit counts nothing here and reaches no poll.
@@ -239,13 +238,13 @@ func TestBudgetDocumentStaleMemoCallReplayIsBounded(t *testing.T) {
 	if err := statetest.CatchFatal(t, func() { _, ok, hit = p.CallBegin(r, 0, &state.CallState{}) }); err != nil || p.Control.Used != 0 {
 		t.Fatalf("stale hit under a canceled context = %v, counted %d units", err, p.Control.Used)
 	}
-	if !ok || !hit || p.Pos != 21 || e.Vgen != 3 || state.EntryShift(e) != 0 {
+	if !ok || !hit || p.Pos != 21 || e.Vgen() != 3 || state.EntryShift(e) != 0 {
 		t.Fatalf("stale hit: ok=%v hit=%v pos=%d entry=%+v", ok, hit, p.Pos, e)
 	}
 	*e, p.Pos = before, 19
 	p.Control = state.NewBudgetControl(nil, runtime.Limits{Compute: 1})
 	_, ok, hit = p.CallBegin(r, 0, &state.CallState{})
-	if !ok || !hit || p.Pos != 21 || e.Vgen != 3 || state.EntryShift(e) != 0 {
+	if !ok || !hit || p.Pos != 21 || e.Vgen() != 3 || state.EntryShift(e) != 0 {
 		t.Fatalf("completed stale hit: ok=%v hit=%v pos=%d entry=%+v", ok, hit, p.Pos, e)
 	}
 }
