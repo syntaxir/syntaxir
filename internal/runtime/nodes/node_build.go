@@ -10,28 +10,41 @@ import (
 // not become part of the public Node API.
 
 // NewNode returns a node of kind k with the range [start, end). text is the string of a
-// KindString node, elems the elements of a tuple or list, typ the type name of a KindStruct node,
-// fields its fields (or captures), and value the value of a KindValue node.
+// KindString node or the text of a KindError node, elems the elements of a tuple or list, typ the
+// type name of a KindStruct node, fields its fields (or captures), and value the value of a
+// KindValue node. A node holds the payload of its kind only.
 func NewNode(k sxirvalue.NodeKind, start, end int, text string, elems []*valueimpl.Node, typ string, fields valueimpl.Fields, value any) *valueimpl.Node {
-	n := Ptr(Data{Start: int32(start), End: int32(end), Text: text, Fields: fields, Box: value}.WithElems(elems))
+	n := Ptr(valueimpl.NewData(nil, int32(start), int32(end), 0))
 	d := D(n)
 	switch k {
-	case sxirvalue.KindString:
-		d.Kind, d.Terminal = valueimpl.MatchKind, true
-	case sxirvalue.KindTuple:
-		d.Kind = valueimpl.SeqKind
-	case sxirvalue.KindList:
-		d.Kind = valueimpl.ListKind
-	case sxirvalue.KindError:
-		d.Kind = valueimpl.ErrorKind
-	case sxirvalue.KindStruct:
-		d.Kind = valueimpl.KindOf(typ, "")
-	case sxirvalue.KindTupleValue:
-		d.Kind = valueimpl.TupleValueKind
-	case sxirvalue.KindListValue:
-		d.Kind = valueimpl.ListValueKind
+	case sxirvalue.KindString, sxirvalue.KindError:
+		d.SetText(text)
+	case sxirvalue.KindTuple, sxirvalue.KindList, sxirvalue.KindTupleValue, sxirvalue.KindListValue:
+		if elems != nil {
+			d.SetElems(elems)
+		}
 	case sxirvalue.KindValue:
-		d.Kind = valueimpl.BoxKind
+		d.SetBox(value)
+	}
+	d.SetFields(fields)
+	switch k {
+	case sxirvalue.KindString:
+		d.SetKind(valueimpl.MatchKind)
+		d.SetTerminal(true)
+	case sxirvalue.KindTuple:
+		d.SetKind(valueimpl.SeqKind)
+	case sxirvalue.KindList:
+		d.SetKind(valueimpl.ListKind)
+	case sxirvalue.KindError:
+		d.SetKind(valueimpl.ErrorKind)
+	case sxirvalue.KindStruct:
+		d.SetKind(valueimpl.KindOf(typ, ""))
+	case sxirvalue.KindTupleValue:
+		d.SetKind(valueimpl.TupleValueKind)
+	case sxirvalue.KindListValue:
+		d.SetKind(valueimpl.ListValueKind)
+	case sxirvalue.KindValue:
+		d.SetKind(valueimpl.BoxKind)
 	}
 	return n
 }
@@ -41,7 +54,7 @@ func SetNodeElems(n *valueimpl.Node, elems []*valueimpl.Node) { D(n).SetElems(el
 
 // SetNodeText replaces the string of the KindString node n.
 func SetNodeText(n *valueimpl.Node, text string) {
-	D(n).Text = text
+	D(n).SetText(text)
 }
 
 // SetNodeStart replaces the start of the range of n.
@@ -49,5 +62,5 @@ func SetNodeStart(n *valueimpl.Node, start int) { D(n).Start = int32(start) }
 
 // SetNodeField sets the field name of n to v, adding it if absent.
 func SetNodeField(n *valueimpl.Node, name string, v any) {
-	valueimpl.SetField(&D(n).Fields, name, v)
+	D(n).SetField(name, v)
 }

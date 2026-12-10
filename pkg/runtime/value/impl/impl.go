@@ -6,18 +6,20 @@
 package valueimpl
 
 import (
+	"slices"
 	"sort"
+	"strings"
 	"sync"
 )
 
-// Protocol53 is declared because this package serves the node representation introduced by
-// protocol version 53 of the Go library of generated parsers (syntaxir.dev/sxir/pkg/runtime/libgo).
+// Protocol56 is declared because this package serves the node representation introduced by
+// protocol version 56 of the Go library of generated parsers (syntaxir.dev/sxir/pkg/runtime/libgo).
 // The package declares exactly this one constant, and the library refers to it, so that a copy of
 // the library embedded in a generated parser builds only against a core that serves its
 // representation. When the representation changes (testdata/representation.golden records it, and
 // a test fails when the two differ), this constant is replaced by the one of the protocol version
 // that makes the change.
-const Protocol53 = 53
+const Protocol56 = 56
 
 // Names of the reserved node types.
 const (
@@ -34,40 +36,11 @@ const (
 	typeShift      = "(shift)" // a shift: a stored node that a reuse placed under a distance (Shift)
 )
 
-// Data is the representation of a node. N is Node, which holds a Data as its only field, so that a
-// *Node converts to a *Data[Node] and back.
-type Data[N any] struct {
-	// Kind holds the type and rule names (Type, Rule). Nodes share it: names are interned.
-	Kind *Kind
-	// Start and End are the range in the input, in the parse's position unit (End is exclusive).
-	Start, End int32
-	// Text is the string value of a string node.
-	Text string
-	// children are the elements of a flat tuple or list value; the element methods (Len, Elem,
-	// All) read them, and those of a chunked list. An optional that did not match is a nil element.
-	children []*N
-	// Fields are the struct fields and captures. Each value is a *N, int, string, bool, or nil.
-	Fields Fields
-
-	// Fresh reports that the node was created in the rule body currently being evaluated and has not
-	// yet been returned to any rule. That rule may freely modify a fresh node.
-	Fresh bool
-	// Terminal reports that the node is a terminal.
-	Terminal bool
-	// Labeled reports that the captures in Fields are output (source information was requested).
-	Labeled bool
-	// chunked reports that Box holds the tree of the elements of a chunked list or list value
-	// (SetChunked). It is the one test of the form of the elements, so that the element methods
-	// read neither the shape nor the dynamic type of Box; it fills padding, so the node keeps its size.
-	chunked bool
-	// Box is the value of an action that is not a node (a box node). A list or list value node does
-	// not hold one: there the field holds the tree of a chunked list (chunked), which only the element
-	// methods read.
-	Box any
-}
-
 // Kind is the pair of type and rule names of nodes. Kinds are interned (KindOf), so that a node
-// holds one pointer for both names.
+// holds one pointer for both names. A struct kind may also have a layout, the field names in the
+// order a struct literal writes them (WithLayout), which is part of its identity: a struct of that
+// kind holds the values of its fields only (Data.WithValues). Code that compares the kinds of user
+// types compares their names, or their kinds without layouts (Plain).
 type Kind struct {
 	Type, Rule string
 	Reserved   int // the index of a reserved type in reservedTypes with no rule, or -1
@@ -75,6 +48,51 @@ type Kind struct {
 	// without a rule, or for a named node type the string, tuple or list node it converts. It is
 	// -1 for a struct.
 	Base int
+	// layout is the field names of a kind with a layout, and nil for the others; plain is then the
+	// kind of the same names without one.
+	layout []string
+	plain  *Kind
+}
+
+// Layout returns the field names of the layout of k, or nil if it has none.
+func (k *Kind) Layout() []string {
+	if k == nil {
+		return nil
+	}
+	return k.layout
+}
+
+// Plain returns the kind of the names of k without a layout: k itself if it has none.
+func (k *Kind) Plain() *Kind {
+	if k == nil || k.plain == nil {
+		return k
+	}
+	return k.plain
+}
+
+// noLayout reports whether k has no layout.
+func (k *Kind) noLayout() bool { return k == nil || k.plain == nil }
+
+var layoutKinds sync.Map // [3]string{type, rule, names joined by NUL} → *Kind
+
+// WithLayout returns the interned kind of the names of k with the layout names, the field names of
+// a struct in the order its literal writes them: k without a layout if names is empty. Only a
+// struct kind has a layout. It is meant for compilation and loading, as KindOf is.
+func (k *Kind) WithLayout(names []string) *Kind {
+	p := k.Plain()
+	if len(names) == 0 {
+		return p
+	}
+	if p.Base >= 0 {
+		panic("valueimpl: a layout for a kind that is not a struct")
+	}
+	key := [3]string{p.Type, p.Rule, strings.Join(names, "\x00")}
+	if l, ok := layoutKinds.Load(key); ok {
+		return l.(*Kind)
+	}
+	l := &Kind{Type: p.Type, Rule: p.Rule, Reserved: p.Reserved, Base: p.Base, layout: slices.Clip(slices.Clone(names)), plain: p}
+	actual, _ := layoutKinds.LoadOrStore(key, l)
+	return actual.(*Kind)
 }
 
 // TypeName returns the type name of k, or "" for a nil kind.
@@ -265,7 +283,7 @@ type CaptureLocation struct {
 // tuples nested in it, nearest first; a capture that did not match is left out.
 func CaptureLocations(d *Data[Node]) []CaptureLocation {
 	var out []CaptureLocation
-	for _, f := range d.Fields.Sorted() {
+	for _, f := range d.SortedFields() {
 		v, ok := f.Value.(*Node)
 		if !ok || v == nil {
 			if f.Value != nil {
@@ -306,7 +324,7 @@ func ElementPath(d *Data[Node], x *Node) ([]int, bool) {
 			if c == xt && cd == xd {
 				return path, true
 			}
-			if ShapeOfKind(c.d.Kind, c.d.Terminal) == ShapeTuple && c.d.Kind.RuleName() == "" {
+			if ShapeOfKind(c.d.kind, c.d.Terminal()) == ShapeTuple && c.d.kind.RuleName() == "" {
 				queue = append(queue, item{&c.d, cd, path})
 			}
 		}

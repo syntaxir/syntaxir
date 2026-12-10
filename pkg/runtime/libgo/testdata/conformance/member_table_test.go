@@ -33,9 +33,9 @@ func memberCanon(x any) string {
 			}
 			return out
 		}
-		switch D(x).Kind {
+		switch D(x).Kind() {
 		case valueimpl.BoxKind:
-			return "box " + memberCanon(D(x).Box)
+			return "box " + memberCanon(D(x).Box())
 		case valueimpl.ListValueKind:
 			return conform.MemberCanon("list", nil, elems())
 		case valueimpl.TupleValueKind:
@@ -76,8 +76,8 @@ func nodeMemberFixture(controlled bool) (*ActCtx, map[string]any) {
 		conformUnits(p, 0)
 	}
 	c := &ActCtx{P: p}
-	node := nodeOfData(&Data{Kind: SeqKind, Start: 2, End: 5})
-	valueimpl.SetField(&D(node).Fields, "y", nodeOfData(&Data{Kind: valueimpl.BoxKind, Box: 7}))
+	node := nodeOfData(new(valueimpl.NewData(SeqKind, 2, 5, 0)))
+	D(node).SetField("y", nodeOfData(new(valueimpl.NewData(valueimpl.BoxKind, 0, 0, 0).WithBox(7))))
 	return c, map[string]any{
 		conform.MemberNil:   nil,
 		conform.MemberInt:   1,

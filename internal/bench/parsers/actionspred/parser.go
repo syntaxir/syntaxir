@@ -258,6 +258,9 @@ var rulesStrs = [...][]string{
 
 var rulesExtras = [...]ruleExtra{}
 
+var structKind11 = rt.StructKind("Doc", "Lines")
+var structKind12 = rt.StructKind("Line", "N")
+
 var sxirStructs = [][]string{
 	{"Doc", "Lines", "l"},
 	{"Line", "N", "i"},
@@ -285,7 +288,7 @@ func init() {
 		if tf1 != nil {
 			return nil, tf1
 		}
-		tn2 := c.ActionStruct("Doc", 1)
+		tn2 := c.ActionStruct(structKind11, 1)
 		tfirst3 := true
 		c.ActionSetField(tn2, "Lines", tv1)
 		tfirst3 = c.P.ActionCover(tn2, tv1, tfirst3)
@@ -298,7 +301,7 @@ func init() {
 		if tf1 != nil {
 			return nil, tf1
 		}
-		tn2 := c.ActionStruct("Line", 1)
+		tn2 := c.ActionStruct(structKind12, 1)
 		tfirst3 := true
 		c.ActionSetField(tn2, "N", tv1)
 		tfirst3 = c.P.ActionCover(tn2, tv1, tfirst3)
@@ -311,8 +314,8 @@ func init() {
 	}
 	recRules = rt.NewRules(recRulesSpec[:], recRulesStrs[:], recRulesExtras[:])
 	sxirRecGrammar.SetRules(recRules, 0)
-	recRules[0].Body = e11
-	recRules[1].Body = e12
+	recRules[0].Body = e13
+	recRules[1].Body = e14
 	sxirGrammar.Starts = []string{"main"}
 	sxirGrammar.DefaultStart = "main"
 	sxirRecGrammar.Share(sxirGrammar)
@@ -579,7 +582,7 @@ func r2(p *rt.Parser) (*rt.StoredNode, bool) {
 	return v, ok
 }
 
-func e11(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e13(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var v *rt.StoredNode
 	var x2 int
 	var ok bool
@@ -609,7 +612,7 @@ fail:
 	return nil, false
 }
 
-func e12(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e14(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var x2, x3, x5 int
 	var x4, ok bool
 	var x6 rt.Mark

@@ -11,6 +11,7 @@ import (
 	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/pkg/runtime/input"
 	"syntaxir.dev/sxir/pkg/runtime/value"
+	"syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 const memoizedStream = `rule main = item* #stream $$
@@ -88,13 +89,13 @@ func TestMemoPruneKeepsActiveSeed(t *testing.T) {
 	t.Parallel()
 	table := state.NewMemoTable()
 	seed := table.Alloc()
-	*seed = state.MemoEntry{Growing: true, Node: nodes.Ptr(nodes.Data{Text: "active"})}
+	*seed = state.MemoEntry{Growing: true, Node: nodes.Ptr(valueimpl.NewString(nil, 0, 0, "active", 0))}
 	table.Put(state.MemoKey{Rule: 1}, seed)
 	completed := table.Alloc()
-	*completed = state.MemoEntry{Node: nodes.Ptr(nodes.Data{Text: "retired"})}
+	*completed = state.MemoEntry{Node: nodes.Ptr(valueimpl.NewString(nil, 0, 0, "retired", 0))}
 	table.Put(state.MemoKey{Rule: 2}, completed)
 	table.Prune(1)
-	if seed.Node == nil || nodes.D(seed.Node).Text != "active" || !seed.Growing {
+	if seed.Node == nil || nodes.D(seed.Node).Text() != "active" || !seed.Growing {
 		t.Fatal("pruning overwrote a stack-owned growth seed")
 	}
 	if table.Len() != 0 {

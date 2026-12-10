@@ -31,7 +31,7 @@ func TestStreamCommitFreezesDeliveredElements(t *testing.T) {
 				elements := 0
 				err := p.ParseStreamWith("main", strings.NewReader("ababab"), func(n value.Node) error {
 					elements++
-					if !n.IsValid() || nodes.D(nodes.Stored(n)).Kind != valueimpl.SeqKind || nodes.D(nodes.Stored(n)).Fresh {
+					if !n.IsValid() || nodes.D(nodes.Stored(n)).Kind() != valueimpl.SeqKind || nodes.D(nodes.Stored(n)).Fresh() {
 						t.Errorf("element %d is %+v", elements, n)
 					}
 					return nil

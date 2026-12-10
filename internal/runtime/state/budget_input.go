@@ -86,10 +86,10 @@ func (p *Parser) RangeText(start, end int) string {
 // width of the node's range; an error node, whose text is the input of its range, counts there.
 func (p *Parser) HeldText(n *valueimpl.Node) (string, bool) {
 	d := nodes.D(valueimpl.Target(n))
-	if d.Terminal && p.Stream && nodes.ShapeOf(n) != valueimpl.ShapeError {
+	if d.Terminal() && p.Stream && nodes.ShapeOf(n) != valueimpl.ShapeError {
 		p.countUnits(int(d.End - d.Start))
 	}
-	return d.Text, d.Terminal
+	return d.Text(), d.Terminal()
 }
 
 // abortParse ends the parse with the error err.

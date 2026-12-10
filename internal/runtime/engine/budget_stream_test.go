@@ -359,7 +359,7 @@ func TestBudgetStreamCommitReservations(t *testing.T) {
 	// Giving back the capture frames of the delivered elements at a commit is no event: it counts
 	// nothing, so it completes under a limit of one unit, and it does not touch a Node already
 	// delivered to the caller.
-	node := nodes.Ptr(nodes.Data{Text: "delivered"})
+	node := nodes.Ptr(valueimpl.NewString(nil, 0, 0, "delivered", 0))
 	p := &state.Parser{Input: state.Input{Control: state.NewBudgetControl(nil, runtime.Limits{Compute: 1})}}
 	p.Frame = p.NewFrame(1)
 	top := p.FrameTop()
@@ -369,7 +369,7 @@ func TestBudgetStreamCommitReservations(t *testing.T) {
 	if got := statetest.CatchPanic(func() { p.RewindFrames(top) }); got != nil {
 		t.Fatalf("frame reset=%v", got)
 	}
-	if p.FramesTaken() != 1 || p.Control.Used != 0 || nodes.D(node).Text != "delivered" {
+	if p.FramesTaken() != 1 || p.Control.Used != 0 || nodes.D(node).Text() != "delivered" {
 		t.Fatal("frame reset changed ownership or counted")
 	}
 
@@ -407,7 +407,7 @@ func TestBudgetStreamCommitReservations(t *testing.T) {
 			p.Memo = fresh
 			p.Control = state.NewBudgetControl(nil, runtime.Limits{Compute: 2000})
 			p.PruneStreamMemo(pos)
-			if fresh.Base != pos || seed.Node != node || nodes.D(node).Text != "delivered" || len(fresh.Slots) != max(260-pos, 0) {
+			if fresh.Base != pos || seed.Node != node || nodes.D(node).Text() != "delivered" || len(fresh.Slots) != max(260-pos, 0) {
 				t.Fatal("prune ownership/base differs")
 			}
 			if !all && fresh.Slots[200-pos] != keep {

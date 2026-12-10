@@ -10,7 +10,7 @@ import (
 )
 
 func TestDocumentChangesDirectoryEqualityUsesPositionOverlay(t *testing.T) {
-	a := changeGraphSnapshot(t, nodes.Ptr(nodes.Data{Kind: valueimpl.KindOf("Leaf", "item"), Start: 1, End: 2, Text: "x", Terminal: true}))
+	a := changeGraphSnapshot(t, nodes.Ptr(valueimpl.NewString(valueimpl.KindOf("Leaf", "item"), 1, 2, "x", valueimpl.FlagTerminal)))
 	// Same immutable record pointer, but version-owned observed positions differ.
 	b := &Snapshot{graph: snapshotGraph{root: a.graph.root, refs: []*snapshotRecord{a.graph.at(0)}, snapshotPositionState: snapshotPositionState{positions: []snapshotPositionDelta{{start: 1, end: 1}}}}}
 	if equalChangeSnapshots(a, b) {

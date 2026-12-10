@@ -280,11 +280,13 @@ var rulesStrs = [...][]string{
 
 var rulesExtras = [...]ruleExtra{}
 
+var structKind15 = rt.StructKind("Item", "Text", "Children")
+
 var sxirStructs = [][]string{
 	{"Item", "Text", "-", "Children", "l"},
 }
 
-var scope16 = []string{}
+var scope17 = []string{}
 
 var recRulesSpec = [...]ruleSpec{
 	{"main", &sh10, rt.RuleNovalue, 0, 0, 1},
@@ -346,7 +348,7 @@ func init() {
 		tk4 := c.P.Kids(tm2)
 		tn5 := c.P.ActionHullLogical(c, false, tk4)
 		tf6 := any(tn5)
-		tn7 := c.ActionStruct("Item", 2)
+		tn7 := c.ActionStruct(structKind15, 2)
 		tfirst8 := true
 		c.ActionSetField(tn7, "Text", tf1)
 		tfirst8 = c.P.ActionCover(tn7, tf1, tfirst8)
@@ -365,10 +367,10 @@ func init() {
 	}
 	recRules = rt.NewRules(recRulesSpec[:], recRulesStrs[:], recRulesExtras[:])
 	sxirRecGrammar.SetRules(recRules, 1)
-	recRules[0].Body = e15
-	recRules[1].Body = e17
-	recRules[2].Body = e18
-	recRules[3].Body = e19
+	recRules[0].Body = e16
+	recRules[1].Body = e18
+	recRules[2].Body = e19
+	recRules[3].Body = e20
 	sxirGrammar.Starts = []string{"main"}
 	sxirGrammar.DefaultStart = "main"
 	sxirGrammar.SetVars([]string{"indent"}, []any{0})
@@ -844,7 +846,7 @@ fail:
 	return nil, false
 }
 
-func e15(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e16(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var ok bool
 	var x2 rt.Mark
 	if !p.Bind(0, func(c *rt.ActCtx) (any, any) {
@@ -880,7 +882,7 @@ fail:
 	return nil, false
 }
 
-func e17(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e18(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var x1, x2 *rt.CaptureFrame
 	var x3, x8, ok bool
 	var x4, x5, x9 int
@@ -905,7 +907,7 @@ func e17(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		}
 		x6 = p.Mark()
 		x2 = p.Frame
-		x1 = p.NewFrame(len(scope16))
+		x1 = p.NewFrame(len(scope17))
 		p.Frame = x1
 		x9 = p.Pos
 		x8 = p.RunHot(2)
@@ -973,7 +975,7 @@ fail:
 	return nil, false
 }
 
-func e18(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e19(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var ok bool
 	var v2 *rt.StoredNode
 	var x3 rt.Mark
@@ -1014,7 +1016,7 @@ fail:
 	return nil, false
 }
 
-func e19(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func e20(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var x1, x5 int
 	var x4, ok bool
 	var x7 rt.Mark

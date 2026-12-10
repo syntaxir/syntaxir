@@ -303,7 +303,7 @@ func engineTarget() *print.Target {
 		case "stream.deliver":
 			// EmitCall marks only the callback's execution, so that a later fault of the VM keeps its
 			// attribution.
-			return fmt.Sprintf("if %[1]s != nil {\nnodes.D(%[1]s).Fresh = false\n}\np.EmitCall = true\nerr := p.Emit(%[1]s)\np.EmitCall = false\nif err != nil {\npanic(Fatal{Err: err})\n}", a[0])
+			return fmt.Sprintf("if %[1]s != nil {\nnodes.D(%[1]s).SetFresh(false)\n}\np.EmitCall = true\nerr := p.Emit(%[1]s)\np.EmitCall = false\nif err != nil {\npanic(Fatal{Err: err})\n}", a[0])
 		case "stream.discard":
 			return "p.Discard(" + a[0] + ")"
 		case "stream.cutText":

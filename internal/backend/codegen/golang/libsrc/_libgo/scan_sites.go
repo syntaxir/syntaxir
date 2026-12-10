@@ -143,7 +143,7 @@ func (p *Parser) ScanKids(site, start, base, count int) []*valueimpl.Node {
 	if w.hot {
 		for _, k := range kids {
 			if k != nil {
-				D(k).Fresh = false
+				D(k).SetFresh(false)
 			}
 		}
 		p.scanStore(site, start, scanRecord{end: p.Pos, count: count, examined: p.scanExamined(), kids: kids})

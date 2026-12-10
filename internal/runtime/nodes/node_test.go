@@ -17,7 +17,7 @@ func TestKindOfShape(t *testing.T) {
 			t.Errorf("node of kind %v: KindOfShape = %v, Kind = %v", k, got, value.NodeOf(n).Kind())
 		}
 	}
-	n := Ptr(Data{Kind: valueimpl.MissingKind})
+	n := Ptr(valueimpl.NewData(valueimpl.MissingKind, 0, 0, 0))
 	if KindOfShape(ShapeOf(n)) != value.NodeOf(n).Kind() {
 		t.Errorf("missing token: KindOfShape = %v, Kind = %v", KindOfShape(ShapeOf(n)), value.NodeOf(n).Kind())
 	}
@@ -29,11 +29,34 @@ func TestDataConversion(t *testing.T) {
 		t.Fatalf("core.Node is %d bytes, Data %d", unsafe.Sizeof(valueimpl.Node{}), unsafe.Sizeof(Data{}))
 	}
 	n := NewNode(value.KindString, 3, 5, "ab", nil, "", nil, nil)
-	if d := D(n); d.Start != 3 || d.End != 5 || d.Text != "ab" || n.Text() != "ab" || n.Start() != 3 {
+	if d := D(n); d.Start != 3 || d.End != 5 || d.Text() != "ab" || n.Text() != "ab" || n.Start() != 3 {
 		t.Fatalf("D(n) = %+v, n = %v [%d,%d)", *d, n, n.Start(), n.End())
 	}
 	c := Of(*D(n))
 	if c.Text() != "ab" || c.End() != 5 {
 		t.Fatalf("Of: %v [%d,%d)", &c, c.Start(), c.End())
+	}
+}
+
+// ConvertOwned converts a string, tuple or list node in place and reports false for any other node,
+// a shift object included: its kind has no base, so it is left as it is and the caller copies it.
+func TestConvertOwnedRejectsShift(t *testing.T) {
+	ks := NewNodeTypeKinds("T")
+	n := Ptr(valueimpl.NewString(valueimpl.MatchKind, 1, 3, "ab", 0))
+	if !ks.ConvertOwned(n) || D(n).Kind() != ks[valueimpl.BaseString] {
+		t.Fatalf("string node: kind %v after ConvertOwned, want %v", D(n).Kind(), ks[valueimpl.BaseString])
+	}
+	s := valueimpl.ShiftHeap(Ptr(valueimpl.NewString(valueimpl.MatchKind, 1, 3, "ab", 0)), 2)
+	if !s.IsShift() {
+		t.Fatal("ShiftHeap gave no shift object")
+	}
+	if ks.ConvertOwned(s) {
+		t.Fatal("ConvertOwned converted a shift object")
+	}
+	if D(s).Kind() != valueimpl.ShiftKind || !s.IsShift() {
+		t.Fatalf("shift object changed: kind %v", D(s).Kind())
+	}
+	if ks.ConvertOwned(nil) {
+		t.Fatal("ConvertOwned converted nil")
 	}
 }

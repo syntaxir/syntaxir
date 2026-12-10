@@ -8,7 +8,7 @@ func action(c Act) (Datum, Fail) {
   let tf1 = action.read([$lhs])
   let tf2 = action.read([$then])
   let tf3 = action.read([$rhs])
-  let tn4 = action.struct([Conditional])
+  let tn4 = action.struct([Conditional{Cond, Then, Else}])
   let tfirst5 = true
   action.setField([Cond], tn4, tf1)
   tfirst5 = cover(tn4, tf1, tfirst5)
@@ -25,7 +25,7 @@ func action(c Act) (Datum, Fail) {
   let tf1 = action.read([$lhs])
   let tf2 = action.read([$op])
   let tf3 = action.read([$rhs])
-  let tn4 = action.struct([Binary])
+  let tn4 = action.struct([Binary{Left, Op, Right}])
   let tfirst5 = true
   action.setField([Left], tn4, tf1)
   tfirst5 = cover(tn4, tf1, tfirst5)
@@ -42,7 +42,7 @@ func action(c Act) (Datum, Fail) {
   let tf1 = action.read([$lhs])
   let tf2 = action.read([$op])
   let tf3 = action.read([$rhs])
-  let tn4 = action.struct([Binary])
+  let tn4 = action.struct([Binary{Left, Op, Right}])
   let tfirst5 = true
   action.setField([Left], tn4, tf1)
   tfirst5 = cover(tn4, tf1, tfirst5)
@@ -59,7 +59,7 @@ func action(c Act) (Datum, Fail) {
   let tf1 = action.read([$lhs])
   let tf2 = action.read([$op])
   let tf3 = action.read([$rhs])
-  let tn4 = action.struct([Binary])
+  let tn4 = action.struct([Binary{Left, Op, Right}])
   let tfirst5 = true
   action.setField([Left], tn4, tf1)
   tfirst5 = cover(tn4, tf1, tfirst5)
@@ -76,7 +76,7 @@ func action(c Act) (Datum, Fail) {
   let tf1 = action.read([$lhs])
   let tf2 = action.read([$op])
   let tf3 = action.read([$rhs])
-  let tn4 = action.struct([Binary])
+  let tn4 = action.struct([Binary{Left, Op, Right}])
   let tfirst5 = true
   action.setField([Left], tn4, tf1)
   tfirst5 = cover(tn4, tf1, tfirst5)
@@ -93,7 +93,7 @@ func action(c Act) (Datum, Fail) {
   let tf1 = action.read([$lhs])
   let tf2 = action.read([$op])
   let tf3 = action.read([$rhs])
-  let tn4 = action.struct([Binary])
+  let tn4 = action.struct([Binary{Left, Op, Right}])
   let tfirst5 = true
   action.setField([Left], tn4, tf1)
   tfirst5 = cover(tn4, tf1, tfirst5)
@@ -121,7 +121,7 @@ func action(c Act) (Datum, Fail) {
       return null(Datum), tf7
     }
     let tf8 = val.unbox(tp5)
-    let tn9 = action.struct([Unary])
+    let tn9 = action.struct([Unary{Op, X}])
     let tfirst10 = true
     action.setField([Op], tn9, tv7)
     tfirst10 = cover(tn9, tv7, tfirst10)
@@ -150,7 +150,7 @@ func action(c Act) (Datum, Fail) {
       return null(Datum), tf7
     }
     let tf8 = val.unbox(tp5)
-    let tn9 = action.struct([Unary])
+    let tn9 = action.struct([Unary{Op, X}])
     let tfirst10 = true
     action.setField([Op], tn9, tv7)
     tfirst10 = cover(tn9, tv7, tfirst10)
@@ -175,7 +175,7 @@ func action(c Act) (Datum, Fail) {
   if (tf4 != null(Fail)) {
     return null(Datum), tf4
   }
-  let tn5 = action.struct([Select])
+  let tn5 = action.struct([Select{X, Field, Optional}])
   let tfirst6 = true
   action.setField([X], tn5, tf1)
   tfirst6 = cover(tn5, tf1, tfirst6)
@@ -199,7 +199,7 @@ func action(c Act) (Datum, Fail) {
   let tk5 = action.elemsAbove(tm3)
   let tn6 = hull(c, false, tk5)
   let tf7 = action.fromObj(tn6)
-  let tn8 = action.struct([Call])
+  let tn8 = action.struct([Call{Target, Func, Args}])
   let tfirst9 = true
   action.setField([Target], tn8, tf1)
   tfirst9 = cover(tn8, tf1, tfirst9)
@@ -223,7 +223,7 @@ func action(c Act) (Datum, Fail) {
   if (tf4 != null(Fail)) {
     return null(Datum), tf4
   }
-  let tn5 = action.struct([Index])
+  let tn5 = action.struct([Index{X, Index, Optional}])
   let tfirst6 = true
   action.setField([X], tn5, tf1)
   tfirst6 = cover(tn5, tf1, tfirst6)
@@ -248,7 +248,7 @@ func action(c Act) (Datum, Fail) {
 ## paren action
 func action(c Act) (Datum, Fail) {
   let tf1 = action.read([$e])
-  let tn2 = action.struct([Paren])
+  let tn2 = action.struct([Paren{X}])
   let tfirst3 = true
   action.setField([X], tn2, tf1)
   tfirst3 = cover(tn2, tf1, tfirst3)
@@ -272,7 +272,7 @@ func action(c Act) (Datum, Fail) {
   let tk4 = action.elemsAbove(tm2)
   let tn5 = hull(c, false, tk4)
   let tf6 = action.fromObj(tn5)
-  let tn7 = action.struct([Call])
+  let tn7 = action.struct([Call{Target, Func, Args}])
   let tfirst8 = true
   action.setField([Target], tn7, action.const([<nil>]))
   tfirst8 = cover(tn7, action.const([<nil>]), tfirst8)
@@ -325,7 +325,7 @@ func action(c Act) (Datum, Fail) {
   let tk3 = action.elemsAbove(tm1)
   let tn4 = hull(c, false, tk3)
   let tf5 = action.fromObj(tn4)
-  let tn6 = action.struct([ListLit])
+  let tn6 = action.struct([ListLit{Elems}])
   let tfirst7 = true
   action.setField([Elems], tn6, tf5)
   tfirst7 = cover(tn6, tf5, tfirst7)
@@ -367,7 +367,7 @@ func action(c Act) (Datum, Fail) {
 ## optional action
 func action(c Act) (Datum, Fail) {
   let tf1 = action.read([$x])
-  let tn2 = action.struct([Optional])
+  let tn2 = action.struct([Optional{X}])
   let tfirst3 = true
   action.setField([X], tn2, tf1)
   tfirst3 = cover(tn2, tf1, tfirst3)
@@ -385,7 +385,7 @@ func action(c Act) (Datum, Fail) {
   let tk3 = action.elemsAbove(tm1)
   let tn4 = hull(c, false, tk3)
   let tf5 = action.fromObj(tn4)
-  let tn6 = action.struct([MapLit])
+  let tn6 = action.struct([MapLit{Entries}])
   let tfirst7 = true
   action.setField([Entries], tn6, tf5)
   tfirst7 = cover(tn6, tf5, tfirst7)
@@ -428,7 +428,7 @@ func action(c Act) (Datum, Fail) {
 func action(c Act) (Datum, Fail) {
   let tf1 = action.read([$k])
   let tf2 = action.read([$v])
-  let tn3 = action.struct([Entry])
+  let tn3 = action.struct([Entry{Key, Value, Optional}])
   let tfirst4 = true
   action.setField([Key], tn3, tf1)
   tfirst4 = cover(tn3, tf1, tfirst4)
@@ -444,7 +444,7 @@ func action(c Act) (Datum, Fail) {
 func action(c Act) (Datum, Fail) {
   let tf1 = action.read([$k])
   let tf2 = action.read([$v])
-  let tn3 = action.struct([Entry])
+  let tn3 = action.struct([Entry{Key, Value, Optional}])
   let tfirst4 = true
   action.setField([Key], tn3, tf1)
   tfirst4 = cover(tn3, tf1, tfirst4)
@@ -467,7 +467,7 @@ func action(c Act) (Datum, Fail) {
   let tk4 = action.elemsAbove(tm2)
   let tn5 = hull(c, false, tk4)
   let tf6 = action.fromObj(tn5)
-  let tn7 = action.struct([MessageLit])
+  let tn7 = action.struct([MessageLit{Type, Fields}])
   let tfirst8 = true
   action.setField([Type], tn7, tf1)
   tfirst8 = cover(tn7, tf1, tfirst8)
@@ -512,7 +512,7 @@ func action(c Act) (Datum, Fail) {
 func action(c Act) (Datum, Fail) {
   let tf1 = action.read([$n])
   let tf2 = action.read([$v])
-  let tn3 = action.struct([Field])
+  let tn3 = action.struct([Field{Name, Value, Optional}])
   let tfirst4 = true
   action.setField([Name], tn3, tf1)
   tfirst4 = cover(tn3, tf1, tfirst4)
@@ -528,7 +528,7 @@ func action(c Act) (Datum, Fail) {
 func action(c Act) (Datum, Fail) {
   let tf1 = action.read([$n])
   let tf2 = action.read([$v])
-  let tn3 = action.struct([Field])
+  let tn3 = action.struct([Field{Name, Value, Optional}])
   let tfirst4 = true
   action.setField([Name], tn3, tf1)
   tfirst4 = cover(tn3, tf1, tfirst4)

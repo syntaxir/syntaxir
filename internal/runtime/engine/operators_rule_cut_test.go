@@ -104,7 +104,7 @@ func leafText(n value.Node) string {
 		return ""
 	}
 	if nodes.ShapeOf(nodes.Stored(n)) == valueimpl.ShapeString {
-		return nodes.D(nodes.Stored(n)).Text
+		return nodes.D(nodes.Stored(n)).Text()
 	}
 	var b strings.Builder
 	for _, c := range nodes.D(nodes.Stored(n)).All() {

@@ -45,6 +45,12 @@ var hotInline = []string{
 	"(*memoSide).setPresentSet",
 	"(*memoSide).setRecs",
 	"(*memoSide).setVgen",
+	// The library builds the sequence nodes of repetitions through it, as generated code does through
+	// its twin NewNodeElems.
+	"(*Parser).buildNodeElems",
+	// Generated parsers unbox every argument of an action through them.
+	"UnboxNode",
+	"UnboxValue",
 	// The stored node of valueimpl, which a generated parser builds and reads.
 	"(*Node).End",
 	"(*Node).Rule",

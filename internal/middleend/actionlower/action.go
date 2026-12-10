@@ -800,5 +800,11 @@ func castOf(t *ir.Cast) action.Cast {
 
 // newOf returns the immediate operand of action.struct and action.newN of the struct literal t.
 func newOf(t *ir.New) action.New {
-	return action.New{Type: t.Type, Fields: len(t.Fields), Final: t.Final}
+	var layout []string
+	for _, f := range t.Fields {
+		if !slices.Contains(layout, f.Name) {
+			layout = append(layout, f.Name)
+		}
+	}
+	return action.New{Type: t.Type, Layout: layout, Fields: len(t.Fields), Final: t.Final}
 }

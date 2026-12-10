@@ -39,9 +39,8 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // the input, with MatchLiteralReplacement and its forms, and says so in TerminalText.Replacement
 // for a literal of a terminal program; the library of an earlier version decided it from the
 // characters of the literal on every failure.
-// Version 70 lets a
-// generated parser run each Operators Rule through functions of its own, printed from the library's
-// Operators Rule compositions with the rule's table folded in, so the library exports the names that
+// Version 70 lets a generated parser run each Operators Rule through functions of its own, printed
+// from the library's Operators Rule compositions with the rule's table folded in, so the library exports the names that
 // those functions use: the activation records OperatorsRuleAttempt and OperatorsRuleCarry (and their
 // typed forms) with their fields, the Operators Rule registers of Parser and TParser (CutFailed,
 // NudBound, AfterEmpty, Carry or TCarry, Saved), the counts Mark.Recovered and Mark.Missing, and
@@ -51,10 +50,25 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // Version 70 also adds the field Parser.UntrackedInPlace, which a generated parser reads where a
 // literal that it compares in place misses: in a parse that reads its whole input in place
 // untracked, it records the literal's expectation itself instead of calling the library's match.
+// The library declares only the current version.
+// Version 56 reads and writes the fields of a node through accessors (FieldAt, FieldValue, AllFields and the others), not
+// a slice, because a struct whose kind has a field layout holds the values of its fields only
+// (record 091): generated code makes a struct with ActionStruct of the kind of its literal, which a
+// package variable holds from StructKind, and the library compares the kinds of nodes by their
+// names.
+// Version 55 keeps the payload of a node in one slot whose form the flags byte records: valueimpl.Data
+// is 32 bytes, a node with fields beside a payload keeps both in a valueimpl.Side record, which the
+// library allocates through valueimpl.SideAlloc (NewSide), and the library builds nodes with NewElems
+// and attaches captures with AttachFields.
+// Version 54 reaches the node representation only through methods: valueimpl.Data keeps its kind, text, fields, flags and
+// box in unexported fields, which generated code and the library read through Kind, Text, Fields,
+// Fresh, Terminal, Labeled and Box, set through their Set forms and SetField, and build through
+// NewData and NewString with the flags of valueimpl.Flags and WithText, WithFields and WithBox.
+// Generated code of an earlier version that names those fields does not compile against it.
 // Version 53 separates the stored node, valueimpl.Node, which generated rule functions and the
 // library build and hold by pointer, from value.Node, the handle that programs read: the entry
-// points of a generated parser return value.Node, made by value.NodeOf, and the library's signatures
-// name *valueimpl.Node. The library declares only the current version.
+// points of a generated parser return value.Node, made by value.NodeOf, and the library's
+// signatures name *valueimpl.Node.
 // Version 53 also gives values relative positions (record 082): a slot may hold a shift object, a
 // stored node of valueimpl.ShiftKind that stands for its target with every range increased by a
 // distance, and the entries of a chunked list carry the distance of each element, so the
@@ -113,5 +127,5 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // not fit NewRules.
 const Protocol74 = 74
 
-// The node representation of protocol version 53, which value/impl must serve.
-const _ = valueimpl.Protocol53
+// The node representation of protocol version 56, which value/impl must serve.
+const _ = valueimpl.Protocol56

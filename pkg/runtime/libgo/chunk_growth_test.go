@@ -178,8 +178,8 @@ func TestMatchCellsFirstChunk(t *testing.T) {
 // memory limit.
 func TestNodeChunksCharged(t *testing.T) {
 	for name, alloc := range map[string]func(p *Parser){
-		"buildNode":           func(p *Parser) { p.buildNode(Data{Kind: valueimpl.SeqKind}) },
-		"NewNodeOrdinary":     func(p *Parser) { p.NewNodeOrdinary(Data{Kind: valueimpl.SeqKind}) },
+		"buildNode":           func(p *Parser) { p.buildNode(valueimpl.NewData(valueimpl.SeqKind, 0, 0, 0)) },
+		"NewNodeOrdinary":     func(p *Parser) { p.NewNodeOrdinary(valueimpl.NewData(valueimpl.SeqKind, 0, 0, 0)) },
 		"NewTerminalOrdinary": func(p *Parser) { p.NewTerminalOrdinary(0, 0, "") },
 		"NewBranchOrdinary":   func(p *Parser) { p.NewBranchOrdinary(valueimpl.SeqKind, 0, 0, nil) },
 	} {

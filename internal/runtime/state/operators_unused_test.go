@@ -15,8 +15,8 @@ import (
 func TestOperatorsRuleBuildUnusedOperator(t *testing.T) {
 	for _, unused := range []bool{false, true} {
 		p := &Parser{In: []rune("1+2")}
-		lhs := p.NewNode(nodes.Data{Kind: valueimpl.MatchKind, Start: 0, End: 1, Text: "1", Terminal: true})
-		rhs := p.NewNode(nodes.Data{Kind: valueimpl.MatchKind, Start: 2, End: 3, Text: "2", Terminal: true})
+		lhs := p.NewNode(valueimpl.NewString(valueimpl.MatchKind, 0, 1, "1", valueimpl.FlagTerminal))
+		rhs := p.NewNode(valueimpl.NewString(valueimpl.MatchKind, 2, 3, "2", valueimpl.FlagTerminal))
 		var op any
 		act := func(ctx *EvalCtx) (any, error) {
 			for l := ctx.Locals; l != nil; l = l.Next {
@@ -41,7 +41,7 @@ func TestOperatorsRuleBuildUnusedOperator(t *testing.T) {
 			continue
 		}
 		n, _ := op.(*valueimpl.Node)
-		if taken != 1 || n == nil || nodes.D(n).Text != "+" || nodes.D(n).Start != 1 || nodes.D(n).End != 2 {
+		if taken != 1 || n == nil || nodes.D(n).Text() != "+" || nodes.D(n).Start != 1 || nodes.D(n).End != 2 {
 			t.Errorf("a read operator took %d nodes, and the action saw %v; want one, the string node of \"+\" at 1", taken, op)
 		}
 	}

@@ -118,7 +118,7 @@ func (m *ruleMachine) evaluate(index int64, p *Parser, level int) (*valueimpl.No
 	if !e.OK {
 		return nil, false
 	}
-	return nodeOfData(&Data{Fresh: true}), true
+	return nodeOfData(new(valueimpl.NewData(nil, 0, 0, valueimpl.FlagFresh))), true
 }
 
 // insertScripted inserts the missing tokens of the evaluation e in a parse in the missing-token mode, as

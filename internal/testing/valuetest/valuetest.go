@@ -5,6 +5,7 @@ package valuetest
 import (
 	"fmt"
 	"iter"
+	"reflect"
 
 	"syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
@@ -34,6 +35,51 @@ func Elems(d *valueimpl.Data[valueimpl.Node]) iter.Seq2[int, *valueimpl.Node] {
 
 // Field returns the value stored in the field name of x, or nil when x has no such field.
 func Field(x *valueimpl.Node, name string) any {
-	v, _ := x.D().Fields.Get(name)
+	v, _ := x.D().FieldValue(name)
 	return v
+}
+
+// Equal reports whether a and b denote the same value: the same shift distance, and stored nodes of
+// the same kind, ranges, flags and payload, with elements and field values compared in turn. The
+// representation keeps payloads behind untyped pointers, which reflect.DeepEqual compares by
+// address, so two parses or a copy never compare equal under it; Equal compares what the pointers
+// hold. Box and non-node field values are compared with reflect.DeepEqual.
+func Equal(a, b *valueimpl.Node) bool {
+	ta, da := valueimpl.Follow(a, 0)
+	tb, db := valueimpl.Follow(b, 0)
+	if ta == nil || tb == nil {
+		return ta == nil && tb == nil
+	}
+	if da != db || a.IsShift() != b.IsShift() {
+		return false
+	}
+	x, y := ta.D(), tb.D()
+	if x.Kind() != y.Kind() || x.Start != y.Start || x.End != y.End || x.Fresh() != y.Fresh() ||
+		x.Terminal() != y.Terminal() || x.Labeled() != y.Labeled() || x.Text() != y.Text() ||
+		x.IsBox() != y.IsBox() || x.Len() != y.Len() || x.NumFields() != y.NumFields() ||
+		(!x.HasFields()) != (!y.HasFields()) {
+		return false
+	}
+	if x.IsBox() && !reflect.DeepEqual(x.Box(), y.Box()) {
+		return false
+	}
+	for i := range x.Len() {
+		ex, dx := x.Elem(i)
+		ey, dy := y.Elem(i)
+		if dx != dy || !Equal(ex, ey) {
+			return false
+		}
+	}
+	for i := range x.NumFields() {
+		f, g := x.FieldAt(i), y.FieldAt(i)
+		if f.Name != g.Name {
+			return false
+		}
+		nf, okf := f.Value.(*valueimpl.Node)
+		ng, okg := g.Value.(*valueimpl.Node)
+		if okf != okg || okf && !Equal(nf, ng) || !okf && !reflect.DeepEqual(f.Value, g.Value) {
+			return false
+		}
+	}
+	return true
 }

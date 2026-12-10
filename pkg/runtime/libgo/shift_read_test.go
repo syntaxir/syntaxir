@@ -8,12 +8,12 @@ import (
 
 // shiftLeaf returns a string node of the text at [start, start+1).
 func shiftLeaf(start int32, text string) *valueimpl.Node {
-	return nodeOfData(&Data{Kind: valueimpl.MatchKind, Start: start, End: start + 1, Text: text, Terminal: true})
+	return nodeOfData(new(valueimpl.NewString(valueimpl.MatchKind, start, start+1, text, valueimpl.FlagTerminal)))
 }
 
 // shiftTuple returns a tuple node over [start, end) with the elements and the field f.
 func shiftTuple(start, end int32, f any, elems ...*valueimpl.Node) *valueimpl.Node {
-	d := &Data{Kind: valueimpl.SeqKind, Start: start, End: end, Fields: valueimpl.Fields{{Name: "f", Value: f}}}
+	d := new(valueimpl.NewData(valueimpl.SeqKind, start, end, 0).WithFields(valueimpl.Fields{{Name: "f", Value: f}}))
 	d.SetElems(elems)
 	return nodeOfData(d)
 }
@@ -65,11 +65,11 @@ func TestNodesEqualChunkDistances(t *testing.T) {
 		moved = append(moved, shiftLeaf(i+7, "x"))
 	}
 	list := func(c *valueimpl.Chunked[valueimpl.Node], start, end int32) *valueimpl.Node {
-		d := &Data{Kind: valueimpl.ListKind, Start: start, End: end}
+		d := new(valueimpl.NewData(valueimpl.ListKind, start, end, 0))
 		d.SetChunked(c)
 		return nodeOfData(d)
 	}
-	flat := nodeOfData(&Data{Kind: valueimpl.ListKind, Start: 7, End: 107})
+	flat := nodeOfData(new(valueimpl.NewData(valueimpl.ListKind, 7, 107, 0)))
 	D(flat).SetElems(moved)
 	shifted := list(valueimpl.NewChunked(stored).Shifted(7), 7, 107)
 	budget := 1000
@@ -139,7 +139,7 @@ func TestActionReadsFollowShifts(t *testing.T) {
 		t.Errorf("ShapeSingle = %v, %v", x, ok)
 	}
 	// A box under a shift unboxes to its value.
-	box := p.shift(nodeOfData(&Data{Kind: valueimpl.BoxKind, Box: 7, Start: 0, End: 1}), 3)
+	box := p.shift(nodeOfData(new(valueimpl.NewData(valueimpl.BoxKind, 0, 1, 0).WithBox(7))), 3)
 	if UnboxNode(box) != 7 || typeName(box) != "int" {
 		t.Errorf("UnboxNode = %v, typeName %q", UnboxNode(box), typeName(box))
 	}

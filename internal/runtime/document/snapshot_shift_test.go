@@ -12,11 +12,11 @@ import (
 // objects of one node at one distance are one record, the node at another distance is another,
 // and every record holds the range resolved at its distance.
 func TestSnapshotFreezesReferences(t *testing.T) {
-	x := nodes.Ptr(nodes.Data{Kind: valueimpl.MatchKind, Start: 0, End: 1, Text: "x", Terminal: true})
-	root := nodes.Ptr(nodes.Data{Kind: valueimpl.SeqKind, Start: 0, End: 6}.WithElems([]*valueimpl.Node{
+	x := nodes.Ptr(valueimpl.NewString(valueimpl.MatchKind, 0, 1, "x", valueimpl.FlagTerminal))
+	root := nodes.Ptr(valueimpl.NewData(valueimpl.SeqKind, 0, 6, 0).WithElems([]*valueimpl.Node{
 		x, valueimpl.ShiftHeap(x, 4), valueimpl.ShiftHeap(x, 4),
 	}))
-	nodes.D(root).Fields = valueimpl.Fields{{Name: "g", Value: valueimpl.ShiftHeap(x, 4)}}
+	nodes.D(root).SetFields(valueimpl.Fields{{Name: "g", Value: valueimpl.ShiftHeap(x, 4)}})
 	g, err := freezeSnapshotGraph(&state.Parser{}, valueimpl.ShiftHeap(root, 10))
 	if err != nil {
 		t.Fatal(err)

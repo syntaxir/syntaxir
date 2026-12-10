@@ -3,7 +3,6 @@ package state
 import (
 	"slices"
 
-	"syntaxir.dev/sxir/internal/runtime/nodes"
 	"syntaxir.dev/sxir/internal/runtime/program"
 	"syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
@@ -272,7 +271,7 @@ func (p *Parser) ResumeRepeat(rs *RunSite) (*valueimpl.Node, bool) {
 	if !rs.Build {
 		return nil, true
 	}
-	nd := nodes.Data{Kind: valueimpl.ListKind, Start: int32(start), End: int32(p.Pos), Fresh: true}
+	nd := valueimpl.NewData(valueimpl.ListKind, int32(start), int32(p.Pos), valueimpl.FlagFresh)
 	nd.InitElems(p.Kids(base))
 	return p.NewNode(nd), true
 }

@@ -51,7 +51,7 @@ rule item = [a-z]`
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, err := q.Matches(value.NodeOf(nodes.Ptr(nodes.Data{Kind: valueimpl.KindOf("S", ""), Fields: valueimpl.Fields{{Name: "X", Value: 1}}}))); err != nil || len(got) != 0 {
+	if got, err := q.Matches(value.NodeOf(nodes.Ptr(valueimpl.NewData(valueimpl.KindOf("S", ""), 0, 0, 0).WithFields(valueimpl.Fields{{Name: "X", Value: 1}})))); err != nil || len(got) != 0 {
 		t.Fatalf("struct without nodes: %+v %v", got, err)
 	}
 }

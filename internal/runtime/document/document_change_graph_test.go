@@ -28,11 +28,11 @@ func cloneStored(n *valueimpl.Node) *valueimpl.Node { return nodes.Stored(value.
 
 func TestDocumentChangesConservativeGraphEquality(t *testing.T) {
 	leaf := func() *valueimpl.Node {
-		return nodes.Ptr(nodes.Data{Kind: valueimpl.KindOf("Leaf", "leaf"), Start: 1, End: 2, Terminal: true, Text: "x"})
+		return nodes.Ptr(valueimpl.NewString(valueimpl.KindOf("Leaf", "leaf"), 1, 2, "x", valueimpl.FlagTerminal))
 	}
 	shared := leaf()
 	a := nodes.Ptr(nodes.Data{}.WithElems([]*valueimpl.Node{shared, shared, nil}))
-	nodes.D(a).Fields = valueimpl.Fields{{Name: "self", Value: a}, {Name: "nil", Value: (*valueimpl.Node)(nil)}, {Name: "value", Value: 4}, {Name: "flag", Value: true}}
+	nodes.D(a).SetFields(valueimpl.Fields{{Name: "self", Value: a}, {Name: "nil", Value: (*valueimpl.Node)(nil)}, {Name: "value", Value: 4}, {Name: "flag", Value: true}})
 	b := cloneStored(a)
 	if !equalChangeSnapshots(changeGraphSnapshot(t, a), changeGraphSnapshot(t, b)) {
 		t.Fatal("equal cyclic graph")
@@ -47,24 +47,28 @@ func TestDocumentChangesConservativeGraphEquality(t *testing.T) {
 		t.Fatal("position omitted")
 	}
 	b = cloneStored(a)
-	nodes.D(b).Fields[2].Value = 5
+	nodes.D(b).SetFieldValueAt(2, 5)
 	if equalChangeSnapshots(changeGraphSnapshot(t, a), changeGraphSnapshot(t, b)) {
 		t.Fatal("scalar omitted")
 	}
 	b = cloneStored(a)
-	nodes.D(b).Fields[1].Value = nil
+	nodes.D(b).SetFieldValueAt(1, nil)
 	if equalChangeSnapshots(changeGraphSnapshot(t, a), changeGraphSnapshot(t, b)) {
 		t.Fatal("typed nil omitted")
 	}
 	b = cloneStored(a)
-	nodes.D(b).Fields[2], nodes.D(b).Fields[3] = nodes.D(b).Fields[3], nodes.D(b).Fields[2]
+	fs := nodes.D(b).AppendFields(nil)
+	fs[2], fs[3] = fs[3], fs[2]
+	nodes.D(b).SetFields(fs)
 	if equalChangeSnapshots(changeGraphSnapshot(t, a), changeGraphSnapshot(t, b)) {
 		t.Fatal("field order omitted")
 	}
-	for _, pair := range [][2]*valueimpl.Node{{{}, nodes.Ptr(nodes.Data{}.WithElems([]*valueimpl.Node{}))}, {{}, nodes.Ptr(nodes.Data{Fields: valueimpl.Fields{}})}} {
-		if equalChangeSnapshots(changeGraphSnapshot(t, pair[0]), changeGraphSnapshot(t, pair[1])) {
-			t.Fatal("nil versus empty omitted")
-		}
+	if equalChangeSnapshots(changeGraphSnapshot(t, &valueimpl.Node{}), changeGraphSnapshot(t, nodes.Ptr(valueimpl.NewData(nil, 0, 0, 0).WithFields(valueimpl.Fields{})))) {
+		t.Fatal("nil versus empty fields omitted")
+	}
+	// A node keeps no empty element list: no elements and empty elements are one node.
+	if !equalChangeSnapshots(changeGraphSnapshot(t, &valueimpl.Node{}), changeGraphSnapshot(t, nodes.Ptr(nodes.Data{}.WithElems([]*valueimpl.Node{})))) {
+		t.Fatal("empty elements differ from none")
 	}
 	x, y := changeGraphSnapshot(t, a), changeGraphSnapshot(t, cloneStored(a))
 	x.parseError = &value.SyntaxError{Pos: 1, Line: 1, Col: 2, Expected: []string{"x"}}
@@ -78,7 +82,7 @@ func TestDocumentChangesConservativeGraphEquality(t *testing.T) {
 // work that no Compute limit counts, polls the context as it compares long strings, from the count of
 // the invocation that it continues.
 func TestDocumentChangesComparisonObservesCancellation(t *testing.T) {
-	leaf := nodes.Ptr(nodes.Data{Kind: valueimpl.KindOf("Leaf", "leaf"), Terminal: true, Text: strings.Repeat("x", 8192)})
+	leaf := nodes.Ptr(valueimpl.NewString(valueimpl.KindOf("Leaf", "leaf"), 0, 0, strings.Repeat("x", 8192), valueimpl.FlagTerminal))
 	a, b := changeGraphSnapshot(t, leaf), changeGraphSnapshot(t, cloneStored(leaf))
 	p := cancelAfter(4096)
 	p.Control.Charge(4096) // The units of the parse and the capture before the comparison.

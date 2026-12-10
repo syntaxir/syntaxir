@@ -54,7 +54,7 @@ func NodeElems(n *valueimpl.Node) iter.Seq2[int, *valueimpl.Node] {
 // shift object.
 //
 // KindOfNode is for generated parsers; not a stable API.
-func KindOfNode(n *valueimpl.Node) *valueimpl.Kind { return D(valueimpl.Target(n)).Kind }
+func KindOfNode(n *valueimpl.Node) *valueimpl.Kind { return D(valueimpl.Target(n)).Kind() }
 
 // NodeRef is the identity of a value: the stored node and the distance it stands at (record 082).
 //
@@ -101,5 +101,5 @@ var baseKinds = [...]*valueimpl.Kind{valueimpl.BaseString: valueimpl.MatchKind, 
 // shape returns what the node n stands for in the value model.
 func shape(n *valueimpl.Node) valueimpl.Shape {
 	n = valueimpl.Target(n)
-	return valueimpl.ShapeOfKind(D(n).Kind, D(n).Terminal)
+	return valueimpl.ShapeOfKind(D(n).Kind(), D(n).Terminal())
 }

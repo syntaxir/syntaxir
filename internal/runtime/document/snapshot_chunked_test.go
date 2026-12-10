@@ -17,19 +17,19 @@ func TestSnapshotChunkedList(t *testing.T) {
 	for _, n := range []int{1, 40, 2000} {
 		t.Run(fmt.Sprint(n), func(t *testing.T) {
 			tree := func(chunked bool) *valueimpl.Node {
-				shared := nodes.Ptr(nodes.Data{Kind: valueimpl.KindOf("Leaf", "leaf"), Text: "s", Terminal: true})
+				shared := nodes.Ptr(valueimpl.NewString(valueimpl.KindOf("Leaf", "leaf"), 0, 0, "s", valueimpl.FlagTerminal))
 				elems := []*valueimpl.Node{shared, nil}
 				for i := range n {
-					elems = append(elems, nodes.Ptr(nodes.Data{Kind: valueimpl.KindOf("Leaf", "leaf"), Start: int32(i), End: int32(i + 1), Text: fmt.Sprint(i), Terminal: true}))
+					elems = append(elems, nodes.Ptr(valueimpl.NewString(valueimpl.KindOf("Leaf", "leaf"), int32(i), int32(i+1), fmt.Sprint(i), valueimpl.FlagTerminal)))
 				}
 				elems = append(elems, shared)
-				list := nodes.Ptr(nodes.Data{Kind: valueimpl.KindOf(valueimpl.TypeList, "items"), End: int32(n)})
+				list := nodes.Ptr(valueimpl.NewData(valueimpl.KindOf(valueimpl.TypeList, "items"), 0, int32(n), 0))
 				if chunked {
 					nodes.D(list).SetChunked(valueimpl.NewChunked(elems))
 				} else {
 					nodes.D(list).SetElems(elems)
 				}
-				return nodes.Ptr(nodes.Data{Kind: valueimpl.SeqKind, End: int32(n)}.WithElems([]*valueimpl.Node{list, shared}))
+				return nodes.Ptr(valueimpl.NewData(valueimpl.SeqKind, 0, int32(n), 0).WithElems([]*valueimpl.Node{list, shared}))
 			}
 			snap := func(root *valueimpl.Node) *Snapshot {
 				g, err := freezeSnapshotGraph(&state.Parser{}, root)
