@@ -13,18 +13,64 @@ import (
 	"testing"
 )
 
-// Text longer than MaxText, 2^32-1 bytes, is refused with a panic that names the limit; text of
-// MaxText bytes is not. The guard is checked on the length alone, since a string past the limit
-// would take more than 4 GiB to build.
-func TestTextLengthLimit(t *testing.T) {
-	checkTextLen(math.MaxUint32)
+// A payload longer than MaxLen, 2^32-1, is refused with a panic that names the limit; one of MaxLen
+// is not. The guard is checked on the length alone, since a payload past the limit would take more
+// than 4 GiB to build.
+func TestLengthLimit(t *testing.T) {
+	checkLen(math.MaxUint32, "elements")
 	defer func() {
-		msg, _ := recover().(string)
-		if !strings.Contains(msg, "2^32-1 bytes") {
-			t.Fatalf("text of 2^32 bytes: panic %q, want one that names the limit of 2^32-1 bytes", msg)
+		var msg string
+		if err, ok := recover().(error); ok {
+			msg = err.Error()
+		}
+		if !strings.Contains(msg, "4294967296 elements") || !strings.Contains(msg, "2^32-1") {
+			t.Fatalf("2^32 elements: panic %q, want one that names the count and the limit of 2^32-1", msg)
 		}
 	}()
-	checkTextLen(math.MaxUint32 + 1)
+	checkLen(math.MaxUint32+1, "elements")
+}
+
+// Each setter that stores the length of text, elements or values in the node's length field checks
+// it against MaxLen first (checkLen), so that no length wraps. The constructors of the parsers' hot
+// paths, NewString, NewElems and InitElems, leave the bound to their callers.
+func TestLengthSettersCheckTheLimit(t *testing.T) {
+	setters := map[string]bool{"SetText": false, "SetElems": false, "SetChunked": false, "WithValues": false}
+	files, err := filepath.Glob("*.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	fset := token.NewFileSet()
+	for _, name := range files {
+		if strings.HasSuffix(name, "_test.go") {
+			continue
+		}
+		f, err := parser.ParseFile(fset, name, nil, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, decl := range f.Decls {
+			fn, ok := decl.(*ast.FuncDecl)
+			if !ok || fn.Body == nil {
+				continue
+			}
+			if _, want := setters[fn.Name.Name]; !want {
+				continue
+			}
+			ast.Inspect(fn.Body, func(n ast.Node) bool {
+				if call, ok := n.(*ast.CallExpr); ok {
+					if id, ok := call.Fun.(*ast.Ident); ok && id.Name == "checkLen" {
+						setters[fn.Name.Name] = true
+					}
+				}
+				return true
+			})
+		}
+	}
+	for name, checked := range setters {
+		if !checked {
+			t.Errorf("%s does not check the length against MaxLen", name)
+		}
+	}
 }
 
 // Every form of payload that a reader of the package tells apart is one that some setter writes,
