@@ -160,10 +160,11 @@ always text of the input, which the input limit keeps at most 2^31−1 bytes, or
 outside a parse. A string that an action builds is a value, held in a box or a field, never the text of a string node,
 and an error value keeps its message in a field. So no parse can build a longer text, and no form holds one: the
 setter of the text panics past 2^32−1 bytes, and the helpers say so. The form code 6 stays unused. `n` also counts
-the elements of a list and the values of a values-only struct; their setters panic past 2^32−1 the same way. The two
-constructors that the generated parsers call for every list they build take the count unchecked, as an inlined check
-would make the library's hot builders too large to inline; their callers build lists from the input, which the input
-limit bounds, and the constructors say so.
+the elements of a list and the values of a values-only struct; their setters panic past 2^32−1 the same way, and so do
+the constructors that the generated parsers call for every string and list they build. An action can build a list
+longer than its input, so the bound is checked where the count is stored, not argued from the input limit. The panic
+value is the refused length as an integer, which keeps the check small enough for the library's node builders to stay
+inlinable; a test pins them inlinable.
 
 **Boxes.** A box that holds nil is not a box today (`IsBox` needs a non-nil value). The setter keeps that: a nil value
 sets no cell and leaves the node without a box. The measured workloads build no box, so the one allocation for the
@@ -201,11 +202,11 @@ of sites, through the library. The parser allocates a list with the size its act
 appends beyond that size. The slot has no capacity, so the rule is that the setter reallocates whenever the list grows:
 to the declared size when an action starts a struct, and by the number of captures at once when captures are attached.
 Appending one field at a time beyond the declared size reallocates each time. That case does not occur in the measured
-workloads, and a counter shows it if it does.
+workloads, and a counter shows it if it does; `Memory` counts each new list by its capacity.
 
 The node keeps the capacity of its field array beyond its length in `spare`, and a side record in `fcap`, so a list
 that a parser allocated with room for its fields is appended to in place, as its slice was before. `spare` is 16 bits
-and saturates at 65535: a list that has used that much room grows by reallocating, which the counter counts, even if
+and saturates at 65535: a list that has used that much room grows by reallocating, which the counter and `Memory` count, even if
 its array has room left. The readers return the fields with no room beyond their length, and a list that grows goes
 back through the setters.
 
@@ -269,10 +270,12 @@ would take. It pays only together with element slices that shrink to an offset a
 ([Memory Limit](../../../spec/runtime/parsing.md#memory-limit), record 066). The parser state counts a node and a field
 entry by their sizes in Go, so those counts follow the new sizes. The side records and box cells
 are new storage. The parser state and the library allocate side records from slabs, which `Memory` counts per slab,
-and count a box cell when they box a value, and the pair list of a struct converted from values to pairs. Each parse
-counts the side records, the box cells, the field lists that grow by reallocating and the conversions, and a
-process-wide hook of the parser state and of the library reports them for the tests. The
-parity tests of the engines and generated Go pin both. TypeScript counts by its own model and does not change.
+and count a box cell when they box a value, the pair list of a struct converted from values to pairs by its size, and
+the new list of a field list or a list of values that grows by reallocating by its capacity, as `Memory` counts
+working stacks. Each parse counts the side records, the box cells, the field lists that grow by reallocating, the
+conversions and the bytes of those lists, and a process-wide hook of the parser state and of the library reports them
+for the tests. The parity tests of the engines and generated Go pin both. The rest of a parse's `Memory` depends on the
+backend, as the specification allows, so the tests compare these counts rather than the whole figure. TypeScript counts by its own model and does not change.
 
 The count of a parse goes down by the bytes the nodes and fields no longer take, so a parse that `LimitMemory` stops
 today at a given limit can finish. That is the intended consequence of counting by size. The tests that pin `Memory`
@@ -394,16 +397,16 @@ today. The bar is [decision 4](#decisions).
   rule's named kind, an Operators Rule's and the library's conversion to base kinds give, and to the reserved kinds.
 - A field list that has used up the 16-bit spare capacity, grown once more: it keeps every field and the counter
   counts its reallocation.
-- The setter of the text panics past 2^32−1 bytes, checked on the length alone, and every form that a reader of the
-  payload tells apart is one that a setter writes.
+- Every form that a reader of the payload tells apart is one that a setter writes.
 - Memo hit counts of the engines and generated Go equal to the base revision's on the conformance workloads and on a
   grammar whose contexts hold struct values, values-only and converted to pairs.
-- Counters in the parser state and the library for side records, box cells, field-list reallocations and
-  conversions to pairs. A long-tier test parses the samples of the grammar corpus, and prefixes of them, on every
+- Counters in the parser state and the library for side records, box cells, field-list reallocations,
+  conversions to pairs and the bytes of the grown and converted lists, with unit tests that pin those bytes in
+  `Memory`. A long-tier test parses the samples of the grammar corpus, and prefixes of them, on every
   engine backend and with generated Go, and pins equal counts and no conversion for each input. Generated Go
   without budget controls can evaluate more than the engine and build more nodes, so for it the test pins no
   conversion and the outcome only.
-- The setters of elements and values panic past 2^32−1, like the text's.
+- The setters and the constructors of text, elements and values panic past 2^32−1, checked on the length alone.
 - `Memory` figures re-pinned where tests state them, with the change of each explained by the sizes.
 
 ## Performance and Results
