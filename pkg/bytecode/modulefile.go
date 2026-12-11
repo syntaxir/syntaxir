@@ -1141,6 +1141,11 @@ func ValidateModule(m *Module, fieldType func(text string) error) error {
 			if err == nil && !distinctStrings(m.Strings, x.Layout) {
 				fail("a name repeats in the layout of a struct literal in action %d", i)
 			}
+			for _, l := range x.Layout {
+				if err == nil && strings.IndexByte(m.Strings[l], 0) >= 0 {
+					fail("a name with a NUL byte in the layout of a struct literal in action %d", i)
+				}
+			}
 		}
 	}
 	if err != nil {

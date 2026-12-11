@@ -67,6 +67,7 @@ func chunkedOf[N any](root *chunkNode[N], height int, d int32) *Chunked[N]
 func evenParts(n int) [][2]int
 func joinLeft[N any](a sub[N], ha int, n sub[N], h int, shift Shifter[N]) []sub[N]
 func joinRight[N any](n sub[N], h int, b sub[N], hb int, shift Shifter[N]) []sub[N]
+func layoutKey(names []string) string
 func merge[N any](x sub[N], y sub[N], shift Shifter[N]) []sub[N]
 func newHeapNode() *Node
 func newInnerAt[N any](kids []sub[N], base int32) *chunkNode[N]

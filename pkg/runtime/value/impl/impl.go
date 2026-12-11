@@ -8,6 +8,7 @@ package valueimpl
 import (
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 )
@@ -73,7 +74,7 @@ func (k *Kind) Plain() *Kind {
 // noLayout reports whether k has no layout.
 func (k *Kind) noLayout() bool { return k == nil || k.plain == nil }
 
-var layoutKinds sync.Map // [3]string{type, rule, names joined by NUL} → *Kind
+var layoutKinds sync.Map // [3]string{type, rule, layoutKey(names)} → *Kind
 
 // WithLayout returns the interned kind of the names of k with the layout names, the field names of
 // a struct in the order its literal writes them: k without a layout if names is empty. Only a
@@ -86,13 +87,25 @@ func (k *Kind) WithLayout(names []string) *Kind {
 	if p.Base >= 0 {
 		panic("valueimpl: a layout for a kind that is not a struct")
 	}
-	key := [3]string{p.Type, p.Rule, strings.Join(names, "\x00")}
+	key := [3]string{p.Type, p.Rule, layoutKey(names)}
 	if l, ok := layoutKinds.Load(key); ok {
 		return l.(*Kind)
 	}
 	l := &Kind{Type: p.Type, Rule: p.Rule, Reserved: p.Reserved, Base: p.Base, layout: slices.Clip(slices.Clone(names)), plain: p}
 	actual, _ := layoutKinds.LoadOrStore(key, l)
 	return actual.(*Kind)
+}
+
+// layoutKey returns the key of the layout names in layoutKinds: each name after its length, so that
+// no two lists of names, whatever bytes the names hold, share a key.
+func layoutKey(names []string) string {
+	var b strings.Builder
+	for _, n := range names {
+		b.WriteString(strconv.Itoa(len(n)))
+		b.WriteByte(':')
+		b.WriteString(n)
+	}
+	return b.String()
 }
 
 // TypeName returns the type name of k, or "" for a nil kind.
