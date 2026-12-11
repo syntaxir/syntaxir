@@ -106,11 +106,11 @@ const generatedProfileConsumer = `package PACKAGE
 
 import sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 import sxirinstrument "syntaxir.dev/sxir/pkg/runtime/instrument"
+import sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
 import("context";"encoding/json";"fmt";"reflect";"sync";"testing";"time")
-// sameValue reports whether two results are the same value: by their JSON where both encode
-// themselves, since a node's payload is a pointer that reflect.DeepEqual compares by address, and
-// by reflect.DeepEqual otherwise.
-func sameValue(a,b any)bool{type marshaler interface{MarshalJSON()([]byte,error)};ma,oka:=a.(marshaler);mb,okb:=b.(marshaler);if oka&&okb{ja,ea:=ma.MarshalJSON();jb,eb:=mb.MarshalJSON();return ea==nil&&eb==nil&&string(ja)==string(jb)};return reflect.DeepEqual(a,b)}
+// sameValue reports whether two results are the same value: by sxirvalue.Equal for nodes, which
+// reflect.DeepEqual does not compare across parses, and by reflect.DeepEqual otherwise.
+func sameValue(a,b any)bool{if x,ok:=a.(sxirvalue.Node);ok{y,ok:=b.(sxirvalue.Node);return ok&&sxirvalue.Equal(x,y)};return reflect.DeepEqual(a,b)}
 func TestProfile(t *testing.T){
  operations:=[]func(...ParseOption)(any,error){func(opts ...ParseOption)(any,error){return Parse(INPUT,opts...)},func(opts ...ParseOption)(any,error){return ParseRule("main",INPUT,opts...)},func(opts ...ParseOption)(any,error){return nil,Recognize(INPUT,opts...)}}
  TYPED
