@@ -133,10 +133,13 @@ func Counters() RepresentationCounters {
 // StorageCounts are the counts of the storage that the nodes of one parse took outside its slabs, as
 // the parser state and the library count them: side records (SideAlloc), cells of boxes of non-nil
 // values, field lists that grew by reallocating, and structs held as values only that a write
-// converted to pairs (FieldWrites). The engines and the generated parsers report them to tests,
-// which compare them between the two.
+// converted to pairs (FieldWrites), with FieldMemory the bytes that Memory counts for the lists of
+// the last two: each grown list by its capacity and each list of pairs of a conversion by its
+// size. The engines and the generated parsers report them to tests, which compare them between
+// the two.
 type StorageCounts struct {
 	SideRecords, BoxCells, FieldGrowth, ValuesConverted int
+	FieldMemory                                         uint64
 }
 
 // NewData returns the data of a node of kind k with the range [start, end) and the flags f, with no
@@ -146,17 +149,20 @@ func NewData(k *Kind, start, end int32, f Flags) Data[Node] {
 }
 
 // NewString returns the data of a string node of kind k with the range [start, end), the text s and
-// the flags f. s is text of the input, which the input limit keeps below 2^31 bytes and so within
-// MaxLen; text from elsewhere goes through SetText (WithText), which checks the limit.
+// the flags f. It panics if s has more than MaxLen bytes.
 func NewString(k *Kind, start, end int32, s string, f Flags) Data[Node] {
+	if uint64(len(s)) > MaxLen {
+		panic(LengthError(len(s)))
+	}
 	return Data[Node]{p: unsafe.Pointer(unsafe.StringData(s)), kind: k, n: uint32(len(s)), Start: start, End: end, flags: f | formText}
 }
 
 // NewElems returns the data of a tuple or list node of kind k with the range [start, end), the flat
-// elements elems and the flags f. elems has at most MaxLen elements, which NewElems does not check,
-// as InitElems does not: it builds the nodes of the generated parsers' hot paths, and the check would
-// take their node builders over the inlining budget.
+// elements elems and the flags f. It panics if elems has more than MaxLen elements.
 func NewElems(k *Kind, start, end int32, elems []*Node, f Flags) Data[Node] {
+	if uint64(len(elems)) > MaxLen {
+		panic(LengthError(len(elems)))
+	}
 	return Data[Node]{p: unsafe.Pointer(unsafe.SliceData(elems)), kind: k, n: uint32(len(elems)), Start: start, End: end, flags: f | formElems}
 }
 
@@ -168,24 +174,22 @@ func NewElems(k *Kind, start, end int32, elems []*Node, f Flags) Data[Node] {
 // layout, and its fields are names of the grammar, so both stay far below it.
 const MaxLen = math.MaxUint32
 
-// checkLen panics with a LengthError if a payload of n bytes of text, elements or values (what) is
-// more than a node holds (MaxLen). It panics with a value rather than calling a function, so that
-// the constructors it guards stay small enough to inline.
-func checkLen(n int, what string) {
+// checkLen panics with a LengthError if a payload of n bytes of text, elements or values is more
+// than a node holds (MaxLen).
+func checkLen(n int) {
 	if uint64(n) > MaxLen {
-		panic(LengthError{n, what})
+		panic(LengthError(n))
 	}
 }
 
-// LengthError is the panic of a setter given a payload longer than MaxLen: N bytes of text,
-// elements or values, as What says.
-type LengthError struct {
-	N    int
-	What string
-}
+// LengthError is the panic of a constructor or setter given a payload longer than MaxLen: the
+// length that it refused, in bytes of text, elements or values as the constructor or setter takes
+// them. It is an integer so that the check stays small enough for the constructors of the parsers'
+// hot paths (NewString, NewElems, InitElems) to inline.
+type LengthError int
 
 func (e LengthError) Error() string {
-	return fmt.Sprintf("valueimpl: %d %s are more than a node holds, 2^32-1", e.N, e.What)
+	return fmt.Sprintf("valueimpl: a payload of length %d is more than a node holds, 2^32-1", int(e))
 }
 
 // payload returns the payload of d, from its side record if it has one.
@@ -278,7 +282,7 @@ func (d *Data[N]) Text() string {
 
 // SetText sets the string value of a string node to s. It panics if s is longer than MaxLen bytes.
 func (d *Data[N]) SetText(s string) {
-	checkLen(len(s), "bytes of text")
+	checkLen(len(s))
 	d.setPayload(formText, unsafe.Pointer(unsafe.StringData(s)), uint32(len(s)), 0)
 }
 
@@ -399,7 +403,7 @@ func (d Data[N]) WithValues(vals []any) Data[N] {
 	if d.flags&payloadMask != formNone || d.kind == nil || len(vals) > len(d.kind.layout) {
 		panic("valueimpl: values without a layout that names them")
 	}
-	checkLen(len(vals), "values")
+	checkLen(len(vals))
 	d.p, d.n, d.spare = unsafe.Pointer(unsafe.SliceData(vals)), uint32(len(vals)), spareOf(len(vals), cap(vals))
 	d.flags |= formFields | flagValues
 	return d
@@ -503,6 +507,9 @@ type FieldWrites struct {
 	// Grew counts the lists of fields or values that grew by reallocating because they had no room
 	// left.
 	Grew int
+	// GrewPairs is the room, in pairs (NodeField), of the lists of pairs that grew, and GrewValues
+	// that, in values (any), of the lists of values that grew: the capacity of each new list.
+	GrewPairs, GrewValues int
 	// Pairs is the room, in pairs (NodeField), of the list that a node holding values only was
 	// converted to because a write left its layout (toPairs); 0 if no node was converted.
 	Pairs int
@@ -516,9 +523,9 @@ type FieldWrites struct {
 // pairs (toPairs) before it is set, which Counters counts and the result reports.
 func (d *Data[N]) SetField(name string, v any) (w FieldWrites) {
 	if d.flags&flagValues != 0 {
-		if ok, grew := d.setValue(name, v); ok {
-			if grew {
-				w.Grew = 1
+		if ok, grown := d.setValue(name, v); ok {
+			if grown > 0 {
+				w.Grew, w.GrewValues = 1, grown
 			}
 			return w
 		}
@@ -531,40 +538,44 @@ func (d *Data[N]) SetField(name string, v any) (w FieldWrites) {
 			return w
 		}
 	}
-	if setFieldIn(&fs, name, v) {
-		w.Grew = 1
+	if grown := setFieldIn(&fs, name, v); grown > 0 {
+		w.Grew, w.GrewPairs = 1, grown
 	}
 	d.SetFields(fs)
 	return w
 }
 
 // setValue is SetField on a node that holds values only, which reports false for a name that does
-// not follow the layout, and whether the values grew by reallocating.
-func (d *Data[N]) setValue(name string, v any) (ok, grew bool) {
+// not follow the layout, and the capacity of the new list if the values grew by reallocating, 0 if
+// they did not.
+func (d *Data[N]) setValue(name string, v any) (ok bool, grown int) {
 	layout := d.kind.layout
 	for i, l := range layout[:d.n] {
 		if l == name {
 			d.values()[i] = v
-			return true, false
+			return true, 0
 		}
 	}
 	if int(d.n) == len(layout) || layout[d.n] != name {
-		return false, false
+		return false, 0
 	}
 	vs := unsafe.Slice((*any)(d.p), int(d.n)+int(d.spare))[:d.n]
-	if grew = len(vs) == cap(vs); grew {
-		fieldGrowth.Add(1)
-	}
+	grew := len(vs) == cap(vs)
 	vs = append(vs, v)
+	if grew {
+		fieldGrowth.Add(1)
+		grown = cap(vs)
+	}
 	d.p, d.n, d.spare = unsafe.Pointer(unsafe.SliceData(vs)), uint32(len(vs)), spareOf(len(vs), cap(vs))
-	return true, grew
+	return true, grown
 }
 
 // AttachFields sets the field names[i] of d to vals[i] for each vals[i] that is not nil, as SetField
 // does, in one change of the node: room is the list that a node without fields takes, empty with
 // capacity for the names, and a allocates the side record if the node needs one. A parse attaches
-// the captures of a rule this way. It reports how many times the list grew by reallocating and the
-// room of the list of pairs that a node holding values only was converted to, as SetField does.
+// the captures of a rule this way. It reports how many times the list grew by reallocating, the
+// room of the lists it grew to and of the list of pairs that a node holding values only was
+// converted to, as SetField does.
 func (d *Data[N]) AttachFields(names []string, vals []*N, room Fields, a SideAlloc) (w FieldWrites) {
 	fs, pairs := d.fieldsCap()
 	w.Pairs = pairs
@@ -572,28 +583,34 @@ func (d *Data[N]) AttachFields(names []string, vals []*N, room Fields, a SideAll
 		fs = room
 	}
 	for i, name := range names {
-		if vals[i] != nil && setFieldIn(&fs, name, vals[i]) {
+		if vals[i] == nil {
+			continue
+		}
+		if grown := setFieldIn(&fs, name, vals[i]); grown > 0 {
 			w.Grew++
+			w.GrewPairs += grown
 		}
 	}
 	d.SetFieldsIn(fs, a)
 	return w
 }
 
-// setFieldIn is SetField on the list fs, which Counters counts and which reports whether it grew by
-// reallocating.
-func setFieldIn(fs *Fields, name string, v any) (grew bool) {
+// setFieldIn is SetField on the list fs, which Counters counts and which reports the capacity of
+// the new list if it grew by reallocating, 0 if it did not.
+func setFieldIn(fs *Fields, name string, v any) (grown int) {
 	for i := range *fs {
 		if (*fs)[i].Name == name {
 			(*fs)[i].Value = v
-			return false
+			return 0
 		}
 	}
-	if grew = len(*fs) == cap(*fs); grew {
-		fieldGrowth.Add(1)
-	}
+	grew := len(*fs) == cap(*fs)
 	*fs = append(*fs, NodeField{name, v})
-	return grew
+	if grew {
+		fieldGrowth.Add(1)
+		grown = cap(*fs)
+	}
+	return grown
 }
 
 // Box returns the value of a box node, the value of an action that is not a node, and nil for any

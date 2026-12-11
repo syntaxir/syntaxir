@@ -13,28 +13,29 @@ import (
 	"testing"
 )
 
-// A payload longer than MaxLen, 2^32-1, is refused with a panic that names the limit; one of MaxLen
-// is not. The guard is checked on the length alone, since a payload past the limit would take more
-// than 4 GiB to build.
+// A payload longer than MaxLen, 2^32-1, is refused with a panic that names the length and the
+// limit; one of MaxLen is not. The guard is checked on the length alone, since a payload past the
+// limit would take more than 4 GiB to build.
 func TestLengthLimit(t *testing.T) {
-	checkLen(math.MaxUint32, "elements")
+	checkLen(math.MaxUint32)
 	defer func() {
-		var msg string
-		if err, ok := recover().(error); ok {
-			msg = err.Error()
+		r := recover()
+		if e, ok := r.(LengthError); !ok || int(e) != math.MaxUint32+1 {
+			t.Fatalf("2^32: panic %#v, want LengthError(2^32)", r)
 		}
-		if !strings.Contains(msg, "4294967296 elements") || !strings.Contains(msg, "2^32-1") {
-			t.Fatalf("2^32 elements: panic %q, want one that names the count and the limit of 2^32-1", msg)
+		if msg := r.(error).Error(); !strings.Contains(msg, "4294967296") || !strings.Contains(msg, "2^32-1") {
+			t.Fatalf("2^32: panic %q, want one that names the length and the limit of 2^32-1", msg)
 		}
 	}()
-	checkLen(math.MaxUint32+1, "elements")
+	checkLen(math.MaxUint32 + 1)
 }
 
-// Each setter that stores the length of text, elements or values in the node's length field checks
-// it against MaxLen first (checkLen), so that no length wraps. The constructors of the parsers' hot
-// paths, NewString, NewElems and InitElems, leave the bound to their callers.
+// Each constructor and setter that stores the length of text, elements or values in the node's
+// length field checks it against MaxLen first, so that no length wraps: it calls checkLen or, in
+// the constructors of the parsers' hot paths, whose builders must stay within the inlining budget,
+// panics with the LengthError itself.
 func TestLengthSettersCheckTheLimit(t *testing.T) {
-	setters := map[string]bool{"SetText": false, "SetElems": false, "SetChunked": false, "WithValues": false}
+	setters := map[string]bool{"NewString": false, "NewElems": false, "InitElems": false, "SetText": false, "SetElems": false, "SetChunked": false, "WithValues": false}
 	files, err := filepath.Glob("*.go")
 	if err != nil {
 		t.Fatal(err)
@@ -57,9 +58,18 @@ func TestLengthSettersCheckTheLimit(t *testing.T) {
 				continue
 			}
 			ast.Inspect(fn.Body, func(n ast.Node) bool {
-				if call, ok := n.(*ast.CallExpr); ok {
-					if id, ok := call.Fun.(*ast.Ident); ok && id.Name == "checkLen" {
-						setters[fn.Name.Name] = true
+				call, ok := n.(*ast.CallExpr)
+				if !ok {
+					return true
+				}
+				if id, ok := call.Fun.(*ast.Ident); ok && id.Name == "checkLen" {
+					setters[fn.Name.Name] = true
+				}
+				if id, ok := call.Fun.(*ast.Ident); ok && id.Name == "panic" && len(call.Args) == 1 {
+					if conv, ok := call.Args[0].(*ast.CallExpr); ok {
+						if id, ok := conv.Fun.(*ast.Ident); ok && id.Name == "LengthError" {
+							setters[fn.Name.Name] = true
+						}
 					}
 				}
 				return true

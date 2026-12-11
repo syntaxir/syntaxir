@@ -63,14 +63,18 @@ func (p *Parser) SetValueField(n *valueimpl.Node, name string, v any) {
 }
 
 // countFieldWrites counts the storage that writes of fields made outside the parse's slabs: the
-// lists that grew by reallocating in FieldGrowth, and a struct converted from values to pairs in
-// ValuesConverted, with its list of pairs in MemUsed by its size.
+// lists that grew by reallocating in FieldGrowth, with each new list in MemUsed by its capacity, and
+// a struct converted from values to pairs in ValuesConverted, with its list of pairs in MemUsed by
+// its size.
 func (p *Parser) countFieldWrites(w valueimpl.FieldWrites) {
 	p.FieldGrowth += w.Grew
+	bytes := uint64(w.GrewPairs)*fieldBytes + uint64(w.GrewValues)*anyBytes
 	if w.Pairs > 0 {
 		p.ValuesConverted++
-		p.MemUsed += uint64(w.Pairs) * fieldBytes
+		bytes += uint64(w.Pairs) * fieldBytes
 	}
+	p.MemUsed += bytes
+	p.FieldMemory += bytes
 }
 
 // HasValueField reports whether the declared type t has the field name. It counts nothing.
