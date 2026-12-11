@@ -275,7 +275,7 @@ every value fits has no instruction.
 
 A runtime checks the action code of a module when it loads it, and rejects the file if any check fails: the pools refer
 to strings of the string table, a conversion to a named node type, a struct literal to a struct type with a layout of at
-most its number of fields and no name twice, a cast to a type
+most its number of fields, no name twice and no name with a NUL byte, a cast to a type
 text of the form the load-time checks of casts accept, and a member read to a member kind; an action expression has code; every
 opcode is in the table; every operand is in range for its kind: a register within its file, a pool operand within its
 pool, a jump target within the code, a variable within the variable table, an operator within its operators, a flag 0

@@ -292,6 +292,11 @@ func TestActionCodeValidation(t *testing.T) {
 			x := find(m, func(x *bytecode.Action) bool { return len(x.Structs) > 0 })
 			x.Structs[0].Layout = []int{str(m, "A"), str(m, "A")}
 		}, "a name repeats in the layout"},
+		{"struct layout NUL", func(m *bytecode.Module) {
+			x := find(m, func(x *bytecode.Action) bool { return len(x.Structs) > 0 })
+			m.Strings = append(m.Strings, "A\x00B")
+			x.Structs[0].Layout = []int{len(m.Strings) - 1}
+		}, "a name with a NUL byte in the layout"},
 		{"struct layout string", func(m *bytecode.Module) {
 			x := find(m, func(x *bytecode.Action) bool { return len(x.Structs) > 0 })
 			x.Structs[0].Layout = []int{len(m.Strings)}
