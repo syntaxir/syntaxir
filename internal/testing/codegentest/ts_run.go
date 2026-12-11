@@ -23,6 +23,7 @@ import (
 	"syntaxir.dev/sxir/internal/frontend/check"
 	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/compiletest"
+	"syntaxir.dev/sxir/internal/testing/mutanttest"
 	"syntaxir.dev/sxir/internal/testing/tooltest"
 	"syntaxir.dev/sxir/pkg/grammar/ast"
 	"syntaxir.dev/sxir/pkg/runtime/value"
@@ -734,8 +735,8 @@ func TSOutputsWithin(t *testing.T, node string, cases []Case, bundles [][]byte, 
 }
 
 // TSLibPatchEnv names the environment variable through which the mutants of the observation tests
-// change the library of generated TypeScript parsers: a JSON object with the file of the library
-// (relative to the module root, under codegen/ts/lib) and the text to replace (Old) with New. The
+// change the library of generated TypeScript parsers: a mutanttest.Edit as JSON, whose File is a
+// file of the library (relative to the module root, under internal/backend/codegen/typescript/lib). The
 // library reaches generated code embedded in the generator, which the go command's overlay does not
 // change, so the tests that run generated TypeScript apply the patch to the code they generate
 // (PatchTSLib).
@@ -753,24 +754,26 @@ func MutantOptions(o common.GenOptions) common.GenOptions {
 }
 
 // PatchTSLib returns the generated TypeScript code src, which holds the library once, changed as
-// TSLibPatchEnv says if it is set. It fails t unless Old occurs exactly once in src.
+// TSLibPatchEnv says if it is set. It fails t unless Old occurs in src as many times as the edit says
+// (mutanttest.Edit.Copies).
 func PatchTSLib(t testing.TB, src []byte) []byte {
 	t.Helper()
 	spec := os.Getenv(TSLibPatchEnv)
 	if spec == "" {
 		return src
 	}
-	var m struct{ File, Old, New string }
+	var m mutanttest.Edit
 	if err := json.Unmarshal([]byte(spec), &m); err != nil {
 		t.Fatalf("%s: %v", TSLibPatchEnv, err)
 	}
 	if !strings.HasPrefix(m.File, "internal/backend/codegen/typescript/lib/") {
 		t.Fatalf("%s: %s is not a file of the TypeScript library", TSLibPatchEnv, m.File)
 	}
-	if n := strings.Count(string(src), m.Old); n != 1 {
-		t.Fatalf("%s: %q occurs %d times in the generated code", TSLibPatchEnv, m.Old, n)
+	out, err := m.Apply(string(src))
+	if err != nil {
+		t.Fatalf("%s: in the generated code: %v", TSLibPatchEnv, err)
 	}
-	return []byte(strings.Replace(string(src), m.Old, m.New, 1))
+	return []byte(out)
 }
 
 // TSCBatchFiles is the number of files that RunTSC checks in one tsc run. One tsc program over a
