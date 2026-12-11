@@ -7,6 +7,7 @@ import (
 	"io"
 	"math"
 	"slices"
+	"sync/atomic"
 	"unicode/utf8"
 	"unsafe"
 
@@ -406,10 +407,24 @@ func keepLarger[T any](b *keepBudget, used, kept []T, size uint64) []T {
 	return kept[:0]
 }
 
+// storageReport is where the whole-input invocations store the storage counts of their parse
+// (SetStorageReport).
+var storageReport atomic.Pointer[valueimpl.StorageCounts]
+
+// SetStorageReport makes the whole-input invocations that end after it store in *out the counts of
+// the storage that their nodes took outside the parse's slabs (valueimpl.StorageCounts), and a nil
+// out stops the reports. It is a hook for the tests that compare the counts of the engines with
+// those of generated parsers: it holds one destination for the whole process, so a test that uses it
+// runs no parse beside it.
+func SetStorageReport(out *valueimpl.StorageCounts) { storageReport.Store(out) }
+
 // ReleaseBatchScratch finishes a whole-input invocation. Saved trace events
 // may retain its parser, so detach private references after recycling scratch.
 // Node storage is separately allocated and remains owned by returned results.
 func (p *Parser) ReleaseBatchScratch() {
+	if out := storageReport.Load(); out != nil {
+		*out = valueimpl.StorageCounts{SideRecords: p.SideRecords, BoxCells: p.BoxCells, FieldGrowth: p.FieldGrowth, ValuesConverted: p.ValuesConverted}
+	}
 	p.Missing, p.MissingLen, p.missingNewest = nil, 0, 0
 	p.ReleaseScratch()
 	p.ReleaseTraceReferences()

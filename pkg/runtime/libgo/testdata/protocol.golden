@@ -89,6 +89,7 @@ func SetNodeElems(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, []*syntaxir.de
 func SetNodeField(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, string, any)
 func SetNodeStart(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, int)
 func SetNodeText(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, string)
+func SetStorageReport(*syntaxir.dev/sxir/pkg/runtime/value/impl.StorageCounts)
 func SetTInsertion([]*TRule, []*TRule)
 func StructKind(string, ...string) *syntaxir.dev/sxir/pkg/runtime/value/impl.Kind
 func TAs[T any](any) T
@@ -621,6 +622,7 @@ type syntaxir.dev/sxir/pkg/runtime/value/impl.Shape uint8
 type syntaxir.dev/sxir/pkg/runtime/value/impl.Shifter[N any] func(*N, int32) *N
 type syntaxir.dev/sxir/pkg/runtime/value/impl.Side struct{}
 type syntaxir.dev/sxir/pkg/runtime/value/impl.SideAlloc interface{NewSide() *syntaxir.dev/sxir/pkg/runtime/value/impl.Side}
+type syntaxir.dev/sxir/pkg/runtime/value/impl.StorageCounts struct{SideRecords int; BoxCells int; FieldGrowth int; ValuesConverted int}
 type tmatcher = func(*TParser) (any, bool)
 type tundo struct{}
 type typedDocumentState struct{}
