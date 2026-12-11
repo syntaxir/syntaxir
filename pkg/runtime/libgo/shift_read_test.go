@@ -152,3 +152,66 @@ func TestActionReadsFollowShifts(t *testing.T) {
 		t.Errorf("RawField at %d, want 10", f.Start())
 	}
 }
+
+// TestValItemsAtDistance checks the element lists that the list operations read, for a flat and a chunked
+// list, at distance 0 and at a nonzero distance, against the list a parse from scratch builds at the moved
+// positions. At distance 0 a flat list is its own slice, with no element shifted.
+func TestValItemsAtDistance(t *testing.T) {
+	p := &Parser{}
+	const n = 100
+	var stored, moved []*valueimpl.Node
+	for i := range int32(n) {
+		stored = append(stored, shiftLeaf(i, "x"))
+		moved = append(moved, shiftLeaf(i+7, "x"))
+	}
+	flatList := func(elems []*valueimpl.Node, start, end int32) *valueimpl.Node {
+		d := &Data{Kind: valueimpl.ListKind, Start: start, End: end}
+		d.SetElems(elems)
+		return nodeOfData(d)
+	}
+	chunkedList := func(elems []*valueimpl.Node, start, end int32) *valueimpl.Node {
+		d := &Data{Kind: valueimpl.ListKind, Start: start, End: end}
+		d.SetChunked(valueimpl.NewChunked(elems))
+		return nodeOfData(d)
+	}
+	check := func(name string, items []*valueimpl.Node) {
+		t.Helper()
+		if len(items) != n {
+			t.Fatalf("%s: %d elements, want %d", name, len(items), n)
+		}
+		for i, it := range items {
+			if it.Start() != moved[i].Start() {
+				t.Fatalf("%s: element %d at %d, want %d", name, i, it.Start(), moved[i].Start())
+			}
+			budget := 1 << 20
+			if !p.nodesEqual(it, moved[i], &budget) {
+				t.Fatalf("%s: element %d differs from the moved element", name, i)
+			}
+		}
+	}
+	// Distance 0, flat: the node's own slice, so the elements are the stored nodes themselves.
+	own := flatList(moved, 7, 107)
+	ownElems, _ := D(own).Flat()
+	items, ok := p.valItems(own)
+	if !ok || len(items) != n || &items[0] != &ownElems[0] {
+		t.Fatal("valItems of a flat list at distance 0 is not the node's own slice")
+	}
+	check("flat at 0", items)
+	// Nonzero distance, flat and chunked, and distance 0 chunked: each element stands at the moved position.
+	for _, c := range []struct {
+		name string
+		node *valueimpl.Node
+	}{
+		{"flat at 7", valueimpl.ShiftHeap(flatList(stored, 0, n), 7)},
+		{"chunked at 7", valueimpl.ShiftHeap(chunkedList(stored, 0, n), 7)},
+		{"chunked at 0", chunkedList(moved, 7, 107)},
+	} {
+		items, ok := p.valItems(c.node)
+		if !ok {
+			t.Fatalf("%s: valItems not ok", c.name)
+		}
+		check(c.name, items)
+		check(c.name+" by AppendElemsOf", p.AppendElemsOf(nil, c.node))
+		check(c.name+" by nodeElems", p.nodeElems(c.node))
+	}
+}

@@ -59,6 +59,11 @@ func (p *Parser) valItems(x any) ([]*valueimpl.Node, bool) {
 		// The operations on the elements take a slice, so a chunked list, or a list at a distance, is
 		// materialized here.
 		t, d := valueimpl.Follow(x, 0)
+		// A flat list at distance 0 is its own slice: MaterializeElems returns it without calling the Shifter,
+		// which is nil here, so no shifter (a function value that escapes at each call) is made for it.
+		if d == 0 && D(t).Chunked() == nil {
+			return D(t).MaterializeElems(nil), true
+		}
 		return D(t).MaterializeElemsAt(d, p.shift), true
 	}
 	return nil, false
@@ -124,6 +129,9 @@ func nodeCount(n *valueimpl.Node) int { return D(valueimpl.Target(n)).Len() }
 // nodeElems is the operation node.children: the elements of the node n at its distance.
 func (p *Parser) nodeElems(n *valueimpl.Node) []*valueimpl.Node {
 	t, d := valueimpl.Follow(n, 0)
+	if d == 0 && D(t).Chunked() == nil {
+		return D(t).MaterializeElems(nil)
+	}
 	return D(t).MaterializeElemsAt(d, p.shift)
 }
 

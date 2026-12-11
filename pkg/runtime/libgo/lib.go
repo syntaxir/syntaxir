@@ -1953,6 +1953,9 @@ func (p *Parser) shift(x *valueimpl.Node, d int32) *valueimpl.Node {
 // AppendElemsOf is for generated parsers; not a stable API.
 func (p *Parser) AppendElemsOf(dst []*valueimpl.Node, x *valueimpl.Node) []*valueimpl.Node {
 	t, d := valueimpl.Follow(x, 0)
+	if d == 0 && D(t).Chunked() == nil {
+		return D(t).AppendElems(dst, nil)
+	}
 	return D(t).AppendElemsAt(dst, d, p.shift)
 }
 
