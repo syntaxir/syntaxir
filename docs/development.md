@@ -57,6 +57,12 @@ A runner of mutants, or of another negative control that rebuilds the code under
 verdict depends on changed since the base revision that the gate exports. With no base, as in a plain
 `go test -tags sxir_long`, every mutant runs; package `internal/testing/mutanttest` states the rule.
 
+A mutant declares the source text it changes as a `mutanttest.Edit` literal, whose anchor `TestMutantAnchors` in
+`internal/testing/archtest` checks in the default tier, without building the mutant: a change that removes the text a
+mutant replaces fails there, before any mutant builds, instead of in the long-tier run of the mutants. The tables listed
+in that test as not yet migrated get no such check, so a change of the files they mutate runs `go test -tags sxir_long
+-run Mutants` on the packages that own them before it is ready.
+
 Tests that compare wall-clock times compare ratios measured within one attempt and pass if any of a few attempts does,
 so a loaded machine slows them but does not fail them; a ratio that fails every attempt is a real growth.
 
