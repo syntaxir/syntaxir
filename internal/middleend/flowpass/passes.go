@@ -204,7 +204,7 @@ func guardedClasses(fn *code.Func, a *flow.Attrs, control *cancel.Control) {
 		rest := cl.Block.Stmts[2:]
 		for _, st := range rest {
 			if d, ok := st.(*code.Do); ok && d.Call.Callee == flow.OpAdvance {
-				d.Call.Args = []code.Expr{code.L(size), code.L(size)}
+				d.Call.Args = []code.Expr{code.L(size), code.Int(1)}
 			}
 		}
 		cl.Block.Stmts = rest

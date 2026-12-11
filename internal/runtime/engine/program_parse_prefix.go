@@ -85,7 +85,7 @@ func (prog *Program) runPrefix(p *state.Parser, b Backend, start string) (result
 	if be := prog.backend(b); be == Bytecode || be == BytecodeIterative {
 		stride = prog.vmFor(be, state.FamilyOf(p)).NumSeen()
 	}
-	p.Memo.StartFirstCalls(stride, state.SparseMemo && stride > 64 && p.Loaded() > 1024)
+	p.Memo.StartFirstCalls(stride, state.SparseMemo && stride > 64 && p.Count() > 1024)
 	defer func() {
 		if x := recover(); x != nil {
 			p.Aborted = true
@@ -98,7 +98,7 @@ func (prog *Program) runPrefix(p *state.Parser, b Backend, start string) (result
 	if !ok {
 		return PrefixResult{}, p.SyntaxError()
 	}
-	result = PrefixResult{Node: value.NodeOf(v), Consumed: p.Pos}
+	result = PrefixResult{Node: value.NodeOf(v, p.Input.Positions()), Consumed: p.Input.PositionOf(p.Pos)}
 	if len(p.Recovered) > 0 {
 		err = value.SyntaxErrors(p.RecoveredErrors())
 	}

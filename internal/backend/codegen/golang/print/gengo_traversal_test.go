@@ -30,11 +30,11 @@ func TestTreeLibParity(t *testing.T) {
 	gChild := sxirrt.NewNode(value.KindStruct, 0, 0, "", []*valueimpl.Node{gLeaf}, "", valueimpl.Fields{{Name: "list", Value: []any{gLeaf, nil, []byte{1, 2}}}}, nil)
 	root := nodes.Ptr(nodes.Data{Fields: valueimpl.Fields{{Name: "z", Value: true}, {Name: "a", Value: leaf}}}.WithElems([]*valueimpl.Node{child, nil, leaf}))
 	gRoot := sxirrt.NewNode(value.KindStruct, 0, 0, "", []*valueimpl.Node{gChild, nil, gLeaf}, "", valueimpl.Fields{{Name: "z", Value: true}, {Name: "a", Value: gLeaf}}, nil)
-	core, err := value.NodeOf(root).MarshalJSON()
+	core, err := value.NodeOf(root, nil).MarshalJSON()
 	if err != nil {
 		t.Fatal(err)
 	}
-	generated, err := value.NodeOf(gRoot).MarshalJSON()
+	generated, err := value.NodeOf(gRoot, nil).MarshalJSON()
 	if err != nil || !bytes.Equal(core, generated) {
 		t.Fatalf("JSON parity: %s != %s, %v", core, generated, err)
 	}
@@ -64,10 +64,10 @@ func TestTreeLibParity(t *testing.T) {
 		b = append(b, describe(v.Depth, uint8(v.Edge.Kind), v.Edge.ChildIndex, v.Edge.FieldName, v.Edge.ListIndex, n, p))
 		return value.WalkContinue, nil
 	}
-	if err := value.Walk(value.NodeOf(root), ca); err != nil {
+	if err := value.Walk(value.NodeOf(root, nil), ca); err != nil {
 		t.Fatal(err)
 	}
-	if err := value.Walk(value.NodeOf(gRoot), cb); err != nil {
+	if err := value.Walk(value.NodeOf(gRoot, nil), cb); err != nil {
 		t.Fatal(err)
 	}
 	if !reflect.DeepEqual(a, b) {
@@ -76,10 +76,10 @@ func TestTreeLibParity(t *testing.T) {
 	for _, unit := range []input.PositionUnit{input.CodePoints, input.Bytes} {
 		for _, span := range [][2]int32{{0, 0}, {1, 2}, {3, 4}} {
 			a, b = nil, nil
-			if err := (value.Cursor{Root: value.NodeOf(root), Unit: unit}).Range(span[0], span[1], ca); err != nil {
+			if err := (value.Cursor{Root: value.NodeOf(root, nil), Unit: unit}).Range(span[0], span[1], ca); err != nil {
 				t.Fatal(err)
 			}
-			if err := (value.Cursor{Root: value.NodeOf(gRoot), Unit: input.PositionUnit(unit)}).Range(span[0], span[1], cb); err != nil {
+			if err := (value.Cursor{Root: value.NodeOf(gRoot, nil), Unit: input.PositionUnit(unit)}).Range(span[0], span[1], cb); err != nil {
 				t.Fatal(err)
 			}
 			if !reflect.DeepEqual(a, b) {
@@ -91,7 +91,7 @@ func TestTreeLibParity(t *testing.T) {
 	sxirrt.SetNodeElems(gRoot, []*valueimpl.Node{gRoot})
 	var c *value.CycleError
 	var gc *value.CycleError
-	if !errors.As(value.Walk(value.NodeOf(root), ca), &c) || !errors.As(value.Walk(value.NodeOf(gRoot), cb), &gc) {
+	if !errors.As(value.Walk(value.NodeOf(root, nil), ca), &c) || !errors.As(value.Walk(value.NodeOf(gRoot, nil), cb), &gc) {
 		t.Fatal("missing cycle errors")
 	}
 	if len(c.Path) != len(gc.Path) || uint8(c.Path[1].Kind) != uint8(gc.Path[1].Kind) {
@@ -149,7 +149,7 @@ func testGeneratedTreeTraversal(t *testing.T) {
 	consumer.WriteString(`	leaf := sxirrt.NewNode(sxirvalue.KindString, 0, 2, "é", nil, "", nil, nil)
 	root := sxirrt.NewNode(sxirvalue.KindTuple, 0, 2, "", []*sxirrt.StoredNode{leaf}, "", nil, nil)
 	visits := 0
-	if err := sxirvalue.Walk(sxirvalue.NodeOf(root), func(v sxirvalue.WalkVisit) (sxirvalue.WalkAction, error) {
+	if err := sxirvalue.Walk(sxirvalue.NodeOf(root, nil), func(v sxirvalue.WalkVisit) (sxirvalue.WalkAction, error) {
 		visits++
 		return sxirvalue.WalkContinue, nil
 	}); err != nil || visits != 2 {

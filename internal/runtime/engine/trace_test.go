@@ -131,7 +131,7 @@ func parseSpend(prog *Program, start, input string, o ParseOptions) (parseBudget
 	pairs, _, eager := p.Memo.FirstCallRecord()
 	w.firstCalls += pairs
 	w.eager = fmt.Sprint(eager)
-	return w, codegentest.ResultJSON(value.NodeOf(n), err)
+	return w, codegentest.ResultJSON(value.NodeOf(n, p.Input.Positions()), err)
 }
 
 // checkEvents checks that the events of a parse nest and that exits agree with their enters.

@@ -463,7 +463,17 @@ a frame anchor that may lie below the base by then, and a later alternative of a
 choice's start; both find them in the anchor. So the units, memo hits included, are those of the string parse. The
 parser then frees the pages of the positional tables below the watermark, as a stream prunes its memo, and the blocks
 of the index below it, keeping the count at the base: positions below the base are needed only at anchors, which
-hold theirs. It resolves the lines and columns of recovered errors below the watermark from its running line and
+hold theirs. Positions are converted at publication, so a reader parse under the code-point unit keeps an index of the input below
+the base for as long as a node there can still be published: for each block of 64 bytes, the number of characters
+before it and a bit per byte that starts a character. A position below the base then converts exactly from the index,
+with no bytes and no per-node or per-anchor record. A single-tree parse keeps the index from offset 0; a #stream parse
+frees the blocks below the floor with each delivery, keeping the block of the floor. Before the floor passes an offset that
+the parse still names, the parser resolves it to its character position and line and column: the anchors, the farthest
+failure and the far and farPrev records (Parser.Discard), and the tracer's farthest failure when it is captured. A
+conversion of such an offset uses the resolved position; a conversion of any other offset the index does not cover fails at
+the floor. A recovery never encloses a stream's element loop (a #recover around a #stream repetition is rejected), so the
+start of a recovery inside an element is at or above the floor and needs no resolution. A converter built for an element
+copies the live blocks, so freeing the index does not change it. It resolves the lines and columns of recovered errors below the watermark from its running line and
 column.
 The records of run and scan sites (`Repeat.Run`, `Repeat.ScanSite` and `Scan.Site` in the Core module) are not kept
 by anchors. A walk of such a site records, when it ends, the positions it visited, which after a commit point inside

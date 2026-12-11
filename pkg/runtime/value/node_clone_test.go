@@ -20,7 +20,7 @@ func TestCloneKeepsSharingAndCycles(t *testing.T) {
 	b.D().Fields = valueimpl.Fields{{Name: "xs", Value: shared}, {Name: "back", Value: root}}
 	b.D().SetElems(shared)
 
-	c := NodeOf(root).Clone()
+	c := NodeOf(root, nil).Clone()
 	cr := c.p
 	if cr == root || valuetest.At(cr.D().Elem(0)) == a {
 		t.Fatal("Clone returned the original nodes")
@@ -69,7 +69,7 @@ func TestCloneKeepsSharedListValues(t *testing.T) {
 	b.D().Fields = valueimpl.Fields{{Name: "back", Value: root}}
 	b.D().SetElems(shared)
 
-	c := NodeOf(root).Clone()
+	c := NodeOf(root, nil).Clone()
 	cr := c.p
 	if cr == root || valuetest.At(cr.D().Elem(0)) == a {
 		t.Fatal("Clone returned the original nodes")
@@ -103,7 +103,7 @@ func TestCloneResolvesDistances(t *testing.T) {
 	*leaf.D() = valueimpl.Data[valueimpl.Node]{Kind: valueimpl.MatchKind, Start: 1, End: 2, Text: "x", Terminal: true}
 	s := new(valueimpl.Node)
 	*s.D() = valueimpl.Data[valueimpl.Node]{Kind: valueimpl.KindOf("S", ""), Start: 0, End: 3, Fields: valueimpl.Fields{{Name: "a", Value: leaf}, {Name: "n", Value: 7}}}
-	h := NodeAt(s, 10)
+	h := NodeAt(s, 10, nil)
 	c := h.Clone()
 	if c.Start() != 10 || c.End() != 13 || c.dist != 0 {
 		t.Fatalf("clone range [%d, %d) at %d, want [10, 13) at 0", c.Start(), c.End(), c.dist)

@@ -22,7 +22,7 @@ func TestBudgetMemoGrowthFailureCleanup(t *testing.T) {
 rule expr = expr "a" / "a"`)
 	p := state.AcquirePooledParser(&prog.sharedProgram)
 	retained := nodes.Ptr(nodes.Data{Text: "retained"}.WithElems([]*valueimpl.Node{nodes.Ptr(nodes.Data{Text: "child"})}))
-	before, _ := json.Marshal(sxirvalue.NodeOf(retained))
+	before, _ := json.Marshal(sxirvalue.NodeOf(retained, nil))
 	key := state.MemoKey{Rule: prog.ByName["expr"].ID}
 	g := p.GrowBegin(key, inlinedRules(t, prog)[prog.ByName["expr"].ID])
 	oldSeed := g.Best
@@ -50,7 +50,7 @@ rule expr = expr "a" / "a"`)
 	if state.ScratchPools { // the reference build keeps no buffers, so it clears none
 		statetest.RequireMemoCleared(t, chunks)
 	}
-	after, _ := json.Marshal(sxirvalue.NodeOf(retained))
+	after, _ := json.Marshal(sxirvalue.NodeOf(retained, nil))
 	if string(after) != string(before) {
 		t.Fatal("cleanup mutated public graph")
 	}

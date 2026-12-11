@@ -141,7 +141,7 @@ func RunParseStream(r *Rule, reader io.Reader, emit func(sxirvalue.Node) error, 
 	}
 	var e func(*valueimpl.Node, *BudgetControl) error
 	if emit != nil {
-		e = func(n *valueimpl.Node, _ *BudgetControl) error { return emit(sxirvalue.NodeOf(n)) }
+		e = func(n *valueimpl.Node, _ *BudgetControl) error { return emit(sxirvalue.NodeOf(n, nil)) }
 	}
 	return RunParseStreamWithBudget(r, reader, e, opts)
 }

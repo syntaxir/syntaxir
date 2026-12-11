@@ -836,7 +836,7 @@ func RunParse(r *Rule, input string, opts []sxirruntime.ParseOption) (sxirvalue.
 // RunParseResolved is for generated parsers; not a stable API.
 func RunParseResolved(r *Rule, input string, o parseOptions) (sxirvalue.Node, error) {
 	n, err := runParseResolved(r, input, o)
-	return sxirvalue.NodeOf(n), err
+	return sxirvalue.NodeOf(n, nil), err
 }
 
 // runParseResolved parses the whole input with rule r and returns its stored value.

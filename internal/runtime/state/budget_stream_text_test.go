@@ -6,7 +6,6 @@ import (
 	"bufio"
 	"context"
 	"fmt"
-	"reflect"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -19,11 +18,7 @@ import (
 
 func budgetStreamTextInput(u input.PositionUnit, text string) state.Input {
 	in := state.Input{Unit: u, BaseLine: 1, BaseCol: 1, Reader: bufio.NewReader(strings.NewReader(""))}
-	if u == input.Bytes {
-		in.Bs = []byte(text)
-	} else {
-		in.In = []rune(text)
-	}
+	in.Bs = []byte(text)
 	return in
 }
 
@@ -96,7 +91,7 @@ func TestBudgetStreamTextCodePointPublication(t *testing.T) {
 	}
 	const size = 1024
 	text := strings.Repeat("a", size)
-	old := state.StreamTextSnapshot{Base: -10, End: -7, Source: "old", Offsets: []int32{0, 1, 2, 3}}
+	old := state.StreamTextSnapshot{Base: -10, End: -7, Source: "old"}
 	// Each phase of building a snapshot (sizing, encoding and the offsets up to the last one) counts
 	// no unit, so none of them stops under a limit of one unit, and a new snapshot keeps its offsets in
 	// storage of its own rather than in the old cache.
@@ -105,11 +100,10 @@ func TestBudgetStreamTextCodePointPublication(t *testing.T) {
 			in := budgetStreamTextInput(input.CodePoints, text)
 			in.StreamText = old
 			in.Control = state.NewBudgetControl(nil, runtime.Limits{Compute: 1})
-			before := append([]int32(nil), old.Offsets...)
 			var got string
 			err := statetest.CatchFatal(t, func() { got = in.Text(0, 8) })
-			if err != nil || got != text[:8] || in.Control.Used != 0 || in.StreamText.End != size || !reflect.DeepEqual(old.Offsets, before) {
-				t.Fatalf("%s error=%v text=%q counted=%d mutated old cache=%t", phase, err, got, in.Control.Used, !reflect.DeepEqual(old.Offsets, before))
+			if err != nil || got != text[:8] || in.Control.Used != 0 || in.StreamText.End != size {
+				t.Fatalf("%s error=%v text=%q counted=%d", phase, err, got, in.Control.Used)
 			}
 		})
 	}
@@ -133,11 +127,9 @@ func TestBudgetStreamTextMalformedAndRetainedCache(t *testing.T) {
 		in.Base = int(^uint(0)>>1) - in.Loaded() - 10
 		in.Control = state.NewBudgetControl(nil, runtime.Limits{Compute: 1 << 30})
 		first := in.Text(in.Base+1, in.Base+10)
-		var want string
-		if u == input.Bytes {
-			want = string(in.Bs[1:10])
-		} else {
-			want = string(in.In[1:10])
+		want := string(in.Bs[1:10])
+		if u == input.CodePoints {
+			want = string([]rune(want)) // the code-point text of invalid bytes is U+FFFD per byte
 		}
 		if first != want {
 			t.Fatalf("%s malformed text=%q want %q", u, first, want)
@@ -146,7 +138,7 @@ func TestBudgetStreamTextMalformedAndRetainedCache(t *testing.T) {
 			t.Fatal("new snapshot changed old immutable text or absolute positions")
 		}
 		if u == input.CodePoints {
-			in.In[0], in.In[1], in.In[2] = -1, 0xd800, 0x110000
+			copy(in.Bs, "\xff\xff\xff") // three invalid bytes, each one character
 			in.StreamText = state.StreamTextSnapshot{}
 			if got := in.Text(in.Base, in.Base+3); got != strings.Repeat(string(utf8.RuneError), 3) {
 				t.Fatalf("invalid scalar replacement=%q", got)
@@ -161,7 +153,7 @@ func TestBudgetStreamTextOffsetCancellation(t *testing.T) {
 		t.Skip("snapshot path disabled")
 	}
 	in := budgetStreamTextInput(input.CodePoints, strings.Repeat("a", 1024))
-	old := state.StreamTextSnapshot{Base: -3, End: -1, Source: "ok", Offsets: []int32{0, 1, 2}}
+	old := state.StreamTextSnapshot{Base: -3, End: -1, Source: "ok"}
 	in.StreamText = old
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()

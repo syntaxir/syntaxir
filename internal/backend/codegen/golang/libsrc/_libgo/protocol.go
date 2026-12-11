@@ -30,7 +30,9 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // valueimpl's testdata/representation.golden records), valueimpl replaces its constant with the one of
 // that version, and the library refers to the new constant.
 
-// Protocol53 is declared because the library implements protocol version 53. Version 53 separates
+// Protocol54 is declared because the library implements protocol version 54. Version 54 gives the node
+// handle the converter of the positions of its result (NodeOf and NodeAt take it; see the note below).
+// Version 53 separates
 // the stored node, valueimpl.Node, which generated rule functions and the library build and hold by
 // pointer, from value.Node, the handle that programs read: the entry points of a generated parser
 // return value.Node, made by value.NodeOf, and the library's signatures name *valueimpl.Node, so the
@@ -81,6 +83,10 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // the match node of its range, which the library builds when it applies the operator, while the
 // line's matcher builds no value; where the line's action does not read the operator, OpUnused marks
 // it, and the library builds no node.
+// Version 54 changed the node handle: a value.Node carries the converter of the positions of its
+// result (NodeOf and NodeAt take it), and the parsers publish the positions of the code-point unit
+// through it. A library of generated parsers builds the handles of its own nodes with nil, since its
+// positions are already characters.
 // Version 41 added StepCall and LeftAnswer, through which generated code calls the step rules of a
 // direct left recursion and answers their left calls from the growth in progress; and the units
 // that generated code passes to SkipUnits for a guard through trivia include the units of the walk
@@ -91,7 +97,7 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // OpenFrame and FreshFrame, which generated code calls for such a scope. The flags of a RuleSpec
 // widened to 16 bits for RuleFreshFrame, so the rule table of a parser of an earlier version does
 // not fit NewRules.
-const Protocol53 = 53
+const Protocol54 = 54
 
-// The node representation of protocol version 53, which value/impl must serve.
-const _ = valueimpl.Protocol53
+// The node representation of protocol version 54, which value/impl must serve.
+const _ = valueimpl.Protocol54

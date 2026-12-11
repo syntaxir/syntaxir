@@ -112,10 +112,10 @@ func nodeSpan(n *valueimpl.Node) (int, int) {
 	return int(D(t).Start + d), int(D(t).End + d)
 }
 
-// nodeWidth is the operation node.width: the width of the range of the node n.
+// nodeWidth is the operation node.width: the width of the range of the node n, at its distance.
 func nodeWidth(n *valueimpl.Node) int {
-	t := valueimpl.Target(n)
-	return int(D(t).End - D(t).Start)
+	s, e := nodeSpan(n)
+	return e - s
 }
 
 // nodeCount is the operation node.count: the number of the elements of the node n.

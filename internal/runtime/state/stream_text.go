@@ -1,15 +1,13 @@
 package state
 
-import "syntaxir.dev/sxir/pkg/runtime/input"
-
 const StreamTextChunk = 1024
 
 // StreamTextSnapshot owns a small immutable copy of already loaded input.
 // Returned substrings retain at most one chunk; offsets remain parser-owned.
 type StreamTextSnapshot struct {
 	Base, End int
-	Source    string
-	Offsets   []int32
+	// Source holds the window bytes of [Base, End), which text normalizes (normalizedString).
+	Source string
 }
 
 func (in *Input) snapshotText(start, end int) string {
@@ -18,10 +16,7 @@ func (in *Input) snapshotText(start, end int) string {
 	}
 	c := &in.StreamText
 	if start >= c.Base && end <= c.End && c.Source != "" {
-		if in.Unit == input.Bytes {
-			return c.Source[start-c.Base : end-c.Base]
-		}
-		return c.Source[c.Offsets[start-c.Base]:c.Offsets[end-c.Base]]
+		return normalizedString(c.Source[start-c.Base:end-c.Base], in.Unit)
 	}
 	if BudgetControlsEnabled && in.Control != nil {
 		return in.controlledSnapshotText(start, end)
@@ -29,23 +24,9 @@ func (in *Input) snapshotText(start, end int) string {
 	// Do not read ahead for text or repeatedly copy tiny reader fragments.
 	// Oversized ranges use the ordinary detached-string path.
 	if end-start > StreamTextChunk || in.Loaded()-start < 64 {
-		if in.Unit == input.Bytes {
-			return string(in.Bs[start-in.Base : end-in.Base])
-		}
-		return string(in.In[start-in.Base : end-in.Base])
+		return normalizedText(in.Bs[start-in.Base:end-in.Base], in.Unit)
 	}
 	c.Base, c.End = start, start+min(StreamTextChunk, in.Loaded()-start)
-	if in.Unit == input.Bytes {
-		c.Source = string(in.Bs[c.Base-in.Base : c.End-in.Base])
-		return c.Source[:end-start]
-	}
-	c.Source = string(in.In[c.Base-in.Base : c.End-in.Base])
-	c.Offsets = grow(c.Offsets, c.End-c.Base+1)
-	i := 0
-	for off := range c.Source {
-		c.Offsets[i] = int32(off)
-		i++
-	}
-	c.Offsets[i] = int32(len(c.Source))
-	return c.Source[:c.Offsets[end-start]]
+	c.Source = string(in.Bs[c.Base-in.Base : c.End-in.Base])
+	return normalizedString(c.Source[:end-start], in.Unit)
 }

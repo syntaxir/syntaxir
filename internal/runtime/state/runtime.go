@@ -510,6 +510,20 @@ func (p *Parser) GrowingSeed(key MemoKey) (*MemoEntry, bool) {
 	return nil, false
 }
 
+// TraceGrowingSeed is GrowingSeed for a trace: key.Pos is a position of the parse's unit, and the seed
+// is a copy whose positions are in that unit too.
+func (p *Parser) TraceGrowingSeed(key MemoKey) (MemoEntry, bool) {
+	seed, ok := p.GrowingSeed(MemoKey{Rule: key.Rule, Pos: p.Input.byteIndex(key.Pos), Min: key.Min, MissingSilent: key.MissingSilent})
+	if !ok || seed == nil {
+		return MemoEntry{}, ok
+	}
+	out := *seed
+	out.End = int32(p.Input.charIndex(int(out.End)))
+	out.From = int32(p.Input.charIndex(int(out.From)))
+	out.Examined = uint32(p.examinedAt(int(out.Examined)))
+	return out, true
+}
+
 // InnermostSeed returns the seed of the innermost growth in progress, or nil.
 func (p *Parser) InnermostSeed() *MemoEntry {
 	if len(p.gamma) == 0 {
@@ -983,7 +997,17 @@ func (p *Parser) RecoveryError(pos int, expected []ExpID) *value.SyntaxError {
 }
 
 func (p *Parser) MakeError(pos int, expected []ExpID) *value.SyntaxError {
-	e := &value.SyntaxError{Pos: pos}
+	if r, ok := p.resolvedAt(pos); ok {
+		return p.makeErrorAt(r.chars, r.line, r.col, expected)
+	}
+	line, col := p.lineCol(pos)
+	return p.makeErrorAt(p.Input.charIndex(pos), line, col, expected)
+}
+
+// makeErrorAt is MakeError for a position already resolved to its character position and line and
+// column, so a caller that holds a position below the floor resolves it while the index covers it.
+func (p *Parser) makeErrorAt(chars, line, col int, expected []ExpID) *value.SyntaxError {
+	e := &value.SyntaxError{Pos: chars}
 	for _, x := range expected {
 		if x == ExpFar {
 			continue
@@ -996,7 +1020,7 @@ func (p *Parser) MakeError(pos int, expected []ExpID) *value.SyntaxError {
 	}
 	p.sortExpected(e.Expected)
 	p.chargeError(e)
-	e.Line, e.Col = p.lineCol(pos)
+	e.Line, e.Col = line, col
 	return e
 }
 

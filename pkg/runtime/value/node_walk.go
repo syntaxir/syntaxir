@@ -134,7 +134,7 @@ func walk(root Node, visit func(WalkVisit, bool) (WalkAction, error)) error {
 			// handle, which may be the root, and otherwise the owner of the enclosing slice.
 			owner := v.Parent
 			if x.field != 0 {
-				owner = Node{p: x.p, dist: x.dist}
+				owner = Node{p: x.p, dist: x.dist, pos: x.pos}
 			}
 			for i := len(items) - 1; i >= 0; i-- {
 				n, goValue := walkItem(owner, items[i])
@@ -170,8 +170,8 @@ func walkItem(owner Node, item any) (Node, bool) {
 		return owner.at(x, 0), false
 	}
 	box := new(valueimpl.Node)
-	*box.D() = valueimpl.Data[valueimpl.Node]{Kind: valueimpl.BoxKind, Start: int32(owner.Start()), End: int32(owner.End()), Box: item}
-	return NodeOf(box), true
+	*box.D() = valueimpl.Data[valueimpl.Node]{Kind: valueimpl.BoxKind, Start: int32(owner.bytesStart()), End: int32(owner.bytesEnd()), Box: item}
+	return NodeOf(box, owner.pos), true
 }
 
 // walkFields returns the indexes of the fields that Walk visits, in name order: the fields of a

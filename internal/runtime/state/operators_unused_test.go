@@ -1,6 +1,7 @@
 package state
 
 import (
+	"syntaxir.dev/sxir/pkg/runtime/input"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/runtime/nodes"
@@ -14,7 +15,7 @@ import (
 // application takes no node, and the operator has no value.
 func TestOperatorsRuleBuildUnusedOperator(t *testing.T) {
 	for _, unused := range []bool{false, true} {
-		p := &Parser{In: []rune("1+2")}
+		p := &Parser{Input: NewInput("1+2", input.CodePoints)}
 		lhs := p.NewNode(nodes.Data{Kind: valueimpl.MatchKind, Start: 0, End: 1, Text: "1", Terminal: true})
 		rhs := p.NewNode(nodes.Data{Kind: valueimpl.MatchKind, Start: 2, End: 3, Text: "2", Terminal: true})
 		var op any

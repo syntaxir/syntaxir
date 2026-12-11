@@ -138,12 +138,21 @@ stored in the field itself, not a copy.
 
 A node of a result is a stored node, which a parse builds once, read at a distance that is
 added to every range that it and the values it reaches hold. Two `Node` values are equal
-exactly when they refer to the same stored node at the same distance; the same stored node
+exactly when they refer to the same stored node at the same distance in the same result (a handle
+also carries the converter of its result's positions, see Positions below); the same stored node
 at two distances is two nodes. Two handles of a scalar in a field are equal when they refer
 to the same field of the same node at the same distance. A `Node` is a valid map key.
-`value.NodeOf`, `value.NodeAt` and `value.StoredOf` convert between handles and stored nodes
-for the runtime packages and generated parsers; they are an unstable bridge, not part of the
+`value.NodeOf(n, pos)`, `value.NodeAt(n, dist, pos)` and `value.StoredOf` convert between handles and
+stored nodes for the runtime packages and generated parsers; they are an unstable bridge, not part of the
 stable API.
+
+### Positions
+
+A stored node holds byte offsets of its source. A handle publishes them in the position unit of its
+parse: `Start` and `End` return the offsets as they are under the byte unit, and under the code-point
+unit they return character positions through the converter `pos` that the result holds (one per
+result, nil under the byte unit). The converter reads an immutable copy of the source taken when the
+result is published, so a later Document edit leaves an old result's positions unchanged.
 
 ### Traversal
 

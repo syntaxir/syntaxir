@@ -14,6 +14,7 @@ import (
 	"syntaxir.dev/sxir/pkg/runtime"
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
 	"syntaxir.dev/sxir/pkg/runtime/value"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // insertionLimits are the missing-token limits of the incremental insertion tests: one and two
@@ -232,8 +233,13 @@ func streamInsertionDifference(t *testing.T, prog *Program, in string, o ParseOp
 		return ""
 	}
 	var want []string
+	// The elements publish positions of the parse's unit: the converter of the text the parse read.
+	var pos *valueimpl.Positions
+	if o.Unit != sxirinput.Bytes {
+		pos = valueimpl.NewPositions(in)
+	}
 	for _, n := range nodes.D(nodes.Stored(whole.Field("items"))).All() {
-		want = append(want, codegentest.ResultJSON(value.NodeAt(n.Node, n.Dist), nil))
+		want = append(want, codegentest.ResultJSON(value.NodeAt(n.Node, n.Dist, pos), nil))
 	}
 	if got, want := strings.Join(elements, "\n"), strings.Join(want, "\n"); got != want {
 		return fmt.Sprintf("elements\n %s\nbatch elements\n %s", got, want)

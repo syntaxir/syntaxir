@@ -363,7 +363,7 @@ func (q *Query) match(v graphVisit, b *budget) ([]Capture, bool, error) {
 				if !ok {
 					return nil, false, nil
 				}
-				val := unboxStored(field, dist)
+				val := unboxStored(n, field, dist)
 				if err := b.charge(uint64(len(v.path) + 1)); err != nil {
 					return nil, false, err
 				}
@@ -433,7 +433,7 @@ func nodeValue(n value.Node) any {
 	// The value shares the stored elements, which it reaches at the node's distance.
 	d := nodes.Data{Kind: kind, Start: stored.D().Start, End: stored.D().End}
 	d.InitElemsOf(stored.D(), valueimpl.ShiftHeap)
-	return value.NodeAt(nodes.Ptr(d), dist)
+	return n.ResultNodeAt(nodes.Ptr(d), dist)
 }
 
 func appendPath(path []Edge, e Edge) []Edge {

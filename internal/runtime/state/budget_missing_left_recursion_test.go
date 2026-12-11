@@ -60,15 +60,23 @@ rule g = ";" / "x" #recover(skip=[b]+)`
 		ctxOff    bool
 	}
 	type usage struct{ compute, memory uint64 }
+	// Memory is what the parse counts at its peak (Memory is not under the compute equality rule of
+	// record 088). Against main's values the rows move by the counted storage of the in-place input:
+	// the rune table (4 bytes per character, 36) and the offset table (4 bytes per character and one,
+	// 40, where the parse builds it) are gone, and the window bytes (9) are counted: -67, or -27 for
+	// a recognition, which builds no offset table. The BytecodeIterative rows also carry the
+	// capture-frame stack counted by capacity (commit 30426b648, +96 and +72 on main's rows).
+	// The source is ASCII and the rows convert no position, so their positions table holds nothing:
+	// TestPositionsTableInHeldBytes pins that an ASCII table counts 0 and a non-ASCII one its blocks.
 	want := map[run]usage{
-		{engine.Closure, false, 10, false}:           {43, 39940},
-		{engine.Closure, true, 10, false}:            {43, 5084},
-		{engine.Closure, false, 0, true}:             {43, 41484},
-		{engine.Bytecode, false, 0, true}:            {43, 70092},
-		{engine.BytecodeIterative, false, 0, true}:   {43, 72316},
-		{engine.Bytecode, false, 10, false}:          {43, 68548},
-		{engine.BytecodeIterative, false, 10, false}: {43, 70148},
-		{engine.Bytecode, true, 10, false}:           {43, 29612},
+		{engine.Closure, false, 10, false}:           {43, 39873},
+		{engine.Closure, true, 10, false}:            {43, 5057},
+		{engine.Closure, false, 0, true}:             {43, 41417},
+		{engine.Bytecode, false, 0, true}:            {43, 70025},
+		{engine.BytecodeIterative, false, 0, true}:   {43, 72249},
+		{engine.Bytecode, false, 10, false}:          {43, 68481},
+		{engine.BytecodeIterative, false, 10, false}: {43, 70081},
+		{engine.Bytecode, true, 10, false}:           {43, 29585},
 	}
 	const source = "abb+a-a+a"
 	for r, w := range want {

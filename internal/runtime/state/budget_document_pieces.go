@@ -1,8 +1,6 @@
 package state
 
 import (
-	"unicode/utf8"
-
 	"syntaxir.dev/sxir/pkg/runtime/input"
 )
 
@@ -20,35 +18,11 @@ func NewControlledDocumentInput(text string, unit input.PositionUnit, c *BudgetC
 		return Input{Unit: unit, Eof: true, BaseLine: 1, BaseCol: 1, Pieces: NewDocumentPieces(text, unit)}
 	}
 	in := NewControlledTextInput(text, unit, true, nil, c)
-	if !DocumentPieceInput || in.Loaded() < DocumentPieceMinSize {
+	if !DocumentPieceInput || !UseDocumentPieces(text, unit) {
 		return in
 	}
-	piece := DocumentPiece{Text: text, Runes: in.In, Offs: in.Offs}
-	if !in.SrcOK {
-		piece.Text = in.detachedText(0, len(in.In))
-		piece.Offs = nil
-		if int64(len(piece.Text)) > 1<<31-1 {
-			piece.LargeOffs = make([]int, len(in.In)+1)
-		} else {
-			piece.Offs = make([]int32, len(in.In)+1)
-		}
-		offset := 0
-		for i, r := range in.In {
-			if piece.LargeOffs != nil {
-				piece.LargeOffs[i] = offset
-			} else {
-				piece.Offs[i] = int32(offset)
-			}
-			offset += utf8.RuneLen(r)
-		}
-		if piece.LargeOffs != nil {
-			piece.LargeOffs[len(in.In)] = offset
-		} else {
-			piece.Offs[len(in.In)] = int32(offset)
-		}
-	}
-	in.Pieces = &documentPieces{unit: unit, Parts: []DocumentPiece{piece}, N: len(in.In)}
-	in.In, in.Offs, in.Src, in.SrcOK = nil, nil, "", false
+	in.Pieces = NewDocumentPieces(text, unit)
+	in.Bs, in.Src, in.SrcOK, in.chars = nil, "", false, nil
 	return in
 }
 
@@ -63,8 +37,8 @@ func (in *Input) controlledPieceText(start, end int) string {
 	}
 	if !d.FullOK {
 		i, off := d.find(start)
-		if piece := d.Parts[i]; end <= piece.start+piece.length(d.unit) {
-			return piece.Substring(off, off+end-start, d.unit)
+		if piece := d.Parts[i]; end <= piece.start+piece.length() {
+			return piece.Text[off : off+end-start]
 		}
 		return d.crossingText(i, start, end, in.Control.ChargeDoc)
 	}

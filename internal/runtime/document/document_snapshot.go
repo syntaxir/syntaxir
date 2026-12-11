@@ -35,6 +35,18 @@ type snapshotGraph struct {
 	refs        []*snapshotRecord                        // candidate mode; immutable records may come from older graphs
 	childChunks map[*snapshotRecord]*snapshotChildChunks // only records with shared child runs
 	root        int
+	// pos converts the byte offsets of the records to the positions that a result publishes: nil
+	// under the byte unit, and the converter of the snapshot's text otherwise (Start, End).
+	pos *valueimpl.Positions
+}
+
+// published returns the position that a record offset off publishes. The zero handle has no graph
+// and publishes its offset unchanged.
+func (g *snapshotGraph) published(off int32) int32 {
+	if g == nil || g.pos == nil {
+		return off
+	}
+	return int32(g.pos.PositionOf(int(off)))
 }
 
 type snapshotPosition struct {
@@ -319,7 +331,7 @@ func (s *Snapshot) Materialize() sxirvalue.Node {
 			}
 		}
 	}
-	return sxirvalue.NodeOf(node(s.graph.root))
+	return sxirvalue.NodeOf(node(s.graph.root), s.graph.pos)
 }
 
 // snapshotContext observes actual cancellation without adding a field or a
@@ -401,7 +413,11 @@ func (d *Document) snapshotWith(o state.ParseOptions, legacy **valueimpl.Node) (
 		}
 		returnedError := copySnapshotError(p, err)
 		p.Control.Check()
-		candidate := &Snapshot{version: d.Version(), unit: d.Unit(), text: out.String(), graph: graph, parseError: err, stats: p.ReportedStats()}
+		snapshotText := out.String()
+		if d.Unit() != input.Bytes {
+			graph.pos = valueimpl.NewPositions(snapshotText)
+		}
+		candidate := &Snapshot{version: d.Version(), unit: d.Unit(), text: snapshotText, graph: graph, parseError: err, stats: p.ReportedStats()}
 		nextOutput := input.OutputMayHaveChanged
 		if d.changes != nil && d.changes.previous != nil {
 			nextOutput = input.OutputChanged
@@ -734,7 +750,7 @@ func shareSnapshotGraph(p *state.Parser, previous *snapshotGraph, next snapshotG
 	if len(next.nodes) < 128 || (len(next.nodes)-ownedCount)*4 < len(next.nodes) {
 		return next
 	}
-	shared := snapshotGraph{refs: make([]*snapshotRecord, len(next.nodes)), root: next.root}
+	shared := snapshotGraph{refs: make([]*snapshotRecord, len(next.nodes)), root: next.root, pos: next.pos}
 	shared.nodes = make([]snapshotRecord, ownedCount)
 	ownedAt := 0
 	needsPositions := false

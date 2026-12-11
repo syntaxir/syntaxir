@@ -31,7 +31,7 @@ func tracedParses(t *testing.T, src string) (map[string]codegentest.TracedParse,
 		return func(input string, missing int, call func(codegentest.RuleCall)) (value.Node, error) {
 			return p.ParseWith("main", input, ParseOptions{Unit: sxirinput.Bytes, Backend: b, MissingTokens: missing, Trace: func(e TraceEvent) {
 				if v, ok := state.TraceValue(e); ok {
-					call(codegentest.RuleCall{Rule: e.Rule, Start: e.Pos, End: e.End, Value: value.NodeOf(v)})
+					call(codegentest.RuleCall{Rule: e.Rule, Start: e.Pos, End: e.End, Value: value.NodeOf(v, nil)})
 				}
 			}})
 		}

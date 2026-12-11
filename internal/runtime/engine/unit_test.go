@@ -26,7 +26,7 @@ func TestBytePositions(t *testing.T) {
 		t.Errorf("w [%d,%d) x [%d,%d) %q", nodes.D(nodes.Stored(w)).Start, nodes.D(nodes.Stored(w)).End, nodes.D(nodes.Stored(x)).Start, nodes.D(nodes.Stored(x)).End, nodes.D(nodes.Stored(x)).Text)
 	}
 	n, err = prog.ParseWith("main", "日本 語", ParseOptions{Unit: sxirinput.CodePoints})
-	if err != nil || nodes.D(nodes.Stored(n.Field("x"))).Start != 3 {
+	if err != nil || n.Field("x").Start() != 3 {
 		t.Errorf("codepoints: %v %v", n, err)
 	}
 	_, err = prog.ParseWith("main", "日本 ", ParseOptions{Unit: sxirinput.Bytes})

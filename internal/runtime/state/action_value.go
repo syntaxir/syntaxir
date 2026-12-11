@@ -114,10 +114,17 @@ func nodeSpan(n *valueimpl.Node) (int, int) {
 	return int(D(t).Start + d), int(D(t).End + d)
 }
 
-// nodeWidth is the operation node.width: the width of the range of the node n.
-func nodeWidth(n *valueimpl.Node) int {
-	t := valueimpl.Target(n)
-	return int(D(t).End - D(t).Start)
+// nodeStart and nodeEnd are the start and end of the node n in the parse's position unit.
+func (p *Parser) nodeStart(n *valueimpl.Node) int { return p.Input.PositionOf(n.Start()) }
+
+// nodeEnd is nodeStart for the end of n.
+func (p *Parser) nodeEnd(n *valueimpl.Node) int { return p.Input.PositionOf(n.End()) }
+
+// nodeWidth is the width of the node n in the position unit: the units of its byte span, at the
+// distance of n (a shifted node's range moves with the shift, as nodeSpan gives it).
+func (p *Parser) nodeWidth(n *valueimpl.Node) int {
+	s, e := nodeSpan(n)
+	return p.Input.PositionOf(e) - p.Input.PositionOf(s)
 }
 
 // nodeCount is the operation node.count: the number of the elements of the node n.

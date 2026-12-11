@@ -1045,12 +1045,12 @@ func (l *lowerer) missing(n *core.Missing, s *scope, build bool, fail string) co
 // single consumes the character of the given size, after a successful peek.
 func (l *lowerer) single(size string, build bool) code.Expr {
 	if !build {
-		l.emit(do(flow.OpAdvance, nil, use(size), use(size)))
+		l.emit(do(flow.OpAdvance, nil, use(size), code.Int(1)))
 		return null()
 	}
 	start, v := l.decl("x", prim.TypeInt), l.decl("v", prim.TypeValue)
 	l.set(start, pos())
-	l.emit(do(flow.OpAdvance, nil, use(size), use(size)))
+	l.emit(do(flow.OpAdvance, nil, use(size), code.Int(1)))
 	l.set(v, l.match(use(start), call(flow.OpText, nil, use(start))))
 	return use(v)
 }
@@ -1765,7 +1765,7 @@ func (l *lowerer) scan(n *core.Scan, fail string) code.Expr {
 		exp = prim.ExpID(n.Class.Exp)
 	}
 	l.emit(&code.If{Cond: stop, Then: &code.Block{Stmts: []code.Stmt{do(flow.OpExpect, prim.Expectation{Exp: exp}, pos()), l.jump(lp.Label)}}})
-	l.emit(do(flow.OpAdvance, nil, use(size), use(size)))
+	l.emit(do(flow.OpAdvance, nil, use(size), code.Int(1)))
 	if count != "" {
 		l.emit(inc(count))
 	}

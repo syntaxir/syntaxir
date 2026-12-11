@@ -74,7 +74,7 @@ func parseChargedOpts(t *testing.T, prog *Program, input string, o ParseOptions)
 	if control != nil {
 		used = control.Used
 	}
-	return value.NodeOf(n), msg, used
+	return value.NodeOf(n, p.Input.Positions()), msg, used
 }
 
 // jsonFlowPrograms returns the JSON grammar compiled as usual, and the same grammar compiled to a

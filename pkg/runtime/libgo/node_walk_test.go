@@ -18,7 +18,7 @@ func TestWalkEdgeOrderAndSharedParents(t *testing.T) {
 	var got []string
 	var parents []sxirvalue.Node
 	var seven []sxirvalue.WalkVisit
-	err := sxirvalue.Walk(sxirvalue.NodeOf(root), func(v sxirvalue.WalkVisit) (sxirvalue.WalkAction, error) {
+	err := sxirvalue.Walk(sxirvalue.NodeOf(root, nil), func(v sxirvalue.WalkVisit) (sxirvalue.WalkAction, error) {
 		switch v.Edge.Kind {
 		case sxirvalue.WalkRoot:
 			got = append(got, "root")
@@ -32,7 +32,7 @@ func TestWalkEdgeOrderAndSharedParents(t *testing.T) {
 				seven = append(seven, v)
 			}
 		}
-		if v.Node == sxirvalue.NodeOf(shared) {
+		if v.Node == sxirvalue.NodeOf(shared, nil) {
 			parents = append(parents, v.Parent)
 		}
 		return sxirvalue.WalkContinue, nil
@@ -44,7 +44,7 @@ func TestWalkEdgeOrderAndSharedParents(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("visits = %v, want %v", got, want)
 	}
-	if !reflect.DeepEqual(parents, []sxirvalue.Node{sxirvalue.NodeOf(left), sxirvalue.NodeOf(right), sxirvalue.NodeOf(root)}) {
+	if !reflect.DeepEqual(parents, []sxirvalue.Node{sxirvalue.NodeOf(left, nil), sxirvalue.NodeOf(right, nil), sxirvalue.NodeOf(root, nil)}) {
 		t.Fatal("shared edge parents lost")
 	}
 	if D(root).Fields[0].Name != "z" {
@@ -56,7 +56,7 @@ func TestWalkEdgeOrderAndSharedParents(t *testing.T) {
 		t.Fatalf("visits of the scalar element: %v", seven)
 	}
 	v := seven[0]
-	if n := v.Node; n.Kind() != sxirvalue.KindValue || n.Value() != 7 || n.Start() != 4 || n.End() != 9 || v.Parent != sxirvalue.NodeOf(right) || v.Depth != 3 {
+	if n := v.Node; n.Kind() != sxirvalue.KindValue || n.Value() != 7 || n.Start() != 4 || n.End() != 9 || v.Parent != sxirvalue.NodeOf(right, nil) || v.Depth != 3 {
 		t.Fatalf("scalar element visit: %v %v [%d, %d), parent %v, depth %d", n.Kind(), n.Value(), n.Start(), n.End(), v.Parent, v.Depth)
 	}
 }
@@ -71,7 +71,7 @@ func TestWalkListValueInField(t *testing.T) {
 	root := nodeOfData(dataOf(Data{Fields: valueimpl.Fields{{Name: "z", Value: false}, {Name: "a", Value: shared}}}.WithElems([]*valueimpl.Node{left, right, nil})))
 	var got []string
 	var parents []sxirvalue.Node
-	err := sxirvalue.Walk(sxirvalue.NodeOf(root), func(v sxirvalue.WalkVisit) (sxirvalue.WalkAction, error) {
+	err := sxirvalue.Walk(sxirvalue.NodeOf(root, nil), func(v sxirvalue.WalkVisit) (sxirvalue.WalkAction, error) {
 		switch v.Edge.Kind {
 		case sxirvalue.WalkRoot:
 			got = append(got, "root")
@@ -80,7 +80,7 @@ func TestWalkListValueInField(t *testing.T) {
 		case sxirvalue.WalkField:
 			got = append(got, v.Edge.FieldName)
 		}
-		if v.Node == sxirvalue.NodeOf(shared) {
+		if v.Node == sxirvalue.NodeOf(shared, nil) {
 			parents = append(parents, v.Parent)
 		}
 		return sxirvalue.WalkContinue, nil
@@ -92,7 +92,7 @@ func TestWalkListValueInField(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("visits = %v, want %v", got, want)
 	}
-	if !reflect.DeepEqual(parents, []sxirvalue.Node{sxirvalue.NodeOf(left), sxirvalue.NodeOf(nested), sxirvalue.NodeOf(root)}) {
+	if !reflect.DeepEqual(parents, []sxirvalue.Node{sxirvalue.NodeOf(left, nil), sxirvalue.NodeOf(nested, nil), sxirvalue.NodeOf(root, nil)}) {
 		t.Fatal("shared edge parents lost")
 	}
 	if D(root).Fields[0].Name != "z" {
@@ -104,31 +104,31 @@ func TestWalkCyclesAndControls(t *testing.T) {
 	n := nodeOfData(&Data{})
 	D(n).SetElems([]*valueimpl.Node{n})
 	var cycle *sxirvalue.CycleError
-	err := sxirvalue.Walk(sxirvalue.NodeOf(n), func(sxirvalue.WalkVisit) (sxirvalue.WalkAction, error) { return sxirvalue.WalkContinue, nil })
+	err := sxirvalue.Walk(sxirvalue.NodeOf(n, nil), func(sxirvalue.WalkVisit) (sxirvalue.WalkAction, error) { return sxirvalue.WalkContinue, nil })
 	if !errors.As(err, &cycle) || len(cycle.Path) != 2 || cycle.Path[1].Kind != sxirvalue.WalkChild {
 		t.Fatalf("cycle = %#v, %v", cycle, err)
 	}
 	listValue := nodeOfData(&Data{Kind: valueimpl.ListValueKind})
 	D(listValue).SetElems([]*valueimpl.Node{listValue})
 	lv := nodeOfData(&Data{Fields: valueimpl.Fields{{Name: "x", Value: listValue}}})
-	err = sxirvalue.Walk(sxirvalue.NodeOf(lv), func(sxirvalue.WalkVisit) (sxirvalue.WalkAction, error) { return sxirvalue.WalkContinue, nil })
+	err = sxirvalue.Walk(sxirvalue.NodeOf(lv, nil), func(sxirvalue.WalkVisit) (sxirvalue.WalkAction, error) { return sxirvalue.WalkContinue, nil })
 	if !errors.As(err, &cycle) || len(cycle.Path) != 3 {
 		t.Fatalf("list value cycle = %v", err)
 	}
 	list := make([]any, 1)
 	list[0] = list
 	n = nodeOfData(&Data{Fields: valueimpl.Fields{{Name: "x", Value: list}}})
-	err = sxirvalue.Walk(sxirvalue.NodeOf(n), func(sxirvalue.WalkVisit) (sxirvalue.WalkAction, error) { return sxirvalue.WalkContinue, nil })
+	err = sxirvalue.Walk(sxirvalue.NodeOf(n, nil), func(sxirvalue.WalkVisit) (sxirvalue.WalkAction, error) { return sxirvalue.WalkContinue, nil })
 	if !errors.As(err, &cycle) || len(cycle.Path) != 3 {
 		t.Fatalf("list cycle = %v", err)
 	}
 	sentinel := errors.New("callback")
-	if err := sxirvalue.Walk(sxirvalue.NodeOf(n), func(sxirvalue.WalkVisit) (sxirvalue.WalkAction, error) { return sxirvalue.WalkContinue, sentinel }); err != sentinel {
+	if err := sxirvalue.Walk(sxirvalue.NodeOf(n, nil), func(sxirvalue.WalkVisit) (sxirvalue.WalkAction, error) { return sxirvalue.WalkContinue, sentinel }); err != sentinel {
 		t.Fatal(err)
 	}
 	for _, action := range []sxirvalue.WalkAction{sxirvalue.WalkSkip, sxirvalue.WalkStop} {
 		count := 0
-		if err := sxirvalue.Walk(sxirvalue.NodeOf(n), func(sxirvalue.WalkVisit) (sxirvalue.WalkAction, error) { count++; return action, nil }); err != nil || count != 1 {
+		if err := sxirvalue.Walk(sxirvalue.NodeOf(n, nil), func(sxirvalue.WalkVisit) (sxirvalue.WalkAction, error) { count++; return action, nil }); err != nil || count != 1 {
 			t.Fatalf("control %d = %d, %v", action, count, err)
 		}
 	}
@@ -151,7 +151,7 @@ func TestWalkDeep(t *testing.T) {
 		n = nodeOfData(&Data{Fields: valueimpl.Fields{{Name: "next", Value: []any{n}}}})
 	}
 	count := 0
-	if err := sxirvalue.Walk(sxirvalue.NodeOf(n), func(v sxirvalue.WalkVisit) (sxirvalue.WalkAction, error) {
+	if err := sxirvalue.Walk(sxirvalue.NodeOf(n, nil), func(v sxirvalue.WalkVisit) (sxirvalue.WalkAction, error) {
 		// The field handles of the slices are KindValue nodes; count the nodes of the chain.
 		if v.Node.IsValid() && v.Node.Kind() != sxirvalue.KindValue {
 			count++
@@ -166,7 +166,7 @@ func TestCursorBoundariesAndUncontainedChildren(t *testing.T) {
 	for _, unit := range []sxirinput.PositionUnit{sxirinput.CodePoints, sxirinput.Bytes} {
 		a, b, z := nodeOfData(&Data{Start: 1, End: 3}), nodeOfData(&Data{Start: 3, End: 4}), nodeOfData(&Data{Start: 3, End: 3})
 		root := nodeOfData(dataOf(Data{Start: 20, End: 21}.WithElems([]*valueimpl.Node{a, b, z, a})))
-		c := sxirvalue.Cursor{Root: sxirvalue.NodeOf(root), Unit: unit}
+		c := sxirvalue.Cursor{Root: sxirvalue.NodeOf(root, nil), Unit: unit}
 		var got []sxirvalue.Node
 		callback := func(v sxirvalue.WalkVisit) (sxirvalue.WalkAction, error) {
 			got = append(got, v.Node)
@@ -175,14 +175,14 @@ func TestCursorBoundariesAndUncontainedChildren(t *testing.T) {
 		if err := c.At(3, callback); err != nil {
 			t.Fatal(err)
 		}
-		if !reflect.DeepEqual(got, []sxirvalue.Node{sxirvalue.NodeOf(b), sxirvalue.NodeOf(z)}) {
+		if !reflect.DeepEqual(got, []sxirvalue.Node{sxirvalue.NodeOf(b, nil), sxirvalue.NodeOf(z, nil)}) {
 			t.Fatalf("point = %v", got)
 		}
 		got = nil
 		if err := c.Range(1, 3, callback); err != nil {
 			t.Fatal(err)
 		}
-		if !reflect.DeepEqual(got, []sxirvalue.Node{sxirvalue.NodeOf(a), sxirvalue.NodeOf(a)}) {
+		if !reflect.DeepEqual(got, []sxirvalue.Node{sxirvalue.NodeOf(a, nil), sxirvalue.NodeOf(a, nil)}) {
 			t.Fatal("range must preserve shared edges and exclude upper bound")
 		}
 		got = nil
@@ -206,7 +206,7 @@ func TestWalkSliceIdentityIgnoresCapacity(t *testing.T) {
 	x[0] = x[:1:1]
 	root := nodeOfData(&Data{Fields: valueimpl.Fields{{Name: "x", Value: x}}})
 	visits := 0
-	err := sxirvalue.Walk(sxirvalue.NodeOf(root), func(sxirvalue.WalkVisit) (sxirvalue.WalkAction, error) {
+	err := sxirvalue.Walk(sxirvalue.NodeOf(root, nil), func(sxirvalue.WalkVisit) (sxirvalue.WalkAction, error) {
 		visits++
 		return sxirvalue.WalkContinue, nil
 	})
@@ -227,14 +227,14 @@ func TestWalkVisitsCapturedElementsOnce(t *testing.T) {
 	beside := nodeOfData(&Data{Text: "b"})
 	root := nodeOfData(dataOf(Data{Labeled: true, Fields: valueimpl.Fields{{Name: "x", Value: elem}, {Name: "s", Value: beside}}}.WithElems([]*valueimpl.Node{elem})))
 	visits := map[sxirvalue.Node]int{}
-	err := sxirvalue.Walk(sxirvalue.NodeOf(root), func(v sxirvalue.WalkVisit) (sxirvalue.WalkAction, error) {
+	err := sxirvalue.Walk(sxirvalue.NodeOf(root, nil), func(v sxirvalue.WalkVisit) (sxirvalue.WalkAction, error) {
 		visits[v.Node]++
 		return sxirvalue.WalkContinue, nil
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	e, b, r := sxirvalue.NodeOf(elem), sxirvalue.NodeOf(beside), sxirvalue.NodeOf(root)
+	e, b, r := sxirvalue.NodeOf(elem, nil), sxirvalue.NodeOf(beside, nil), sxirvalue.NodeOf(root, nil)
 	if visits[e] != 1 || visits[b] != 1 || visits[r] != 1 {
 		t.Fatalf("visits = elem %d, beside %d, root %d, want 1 each", visits[e], visits[b], visits[r])
 	}

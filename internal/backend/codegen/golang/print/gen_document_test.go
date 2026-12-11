@@ -103,7 +103,7 @@ func TestGeneratedDocumentCloneSharing(t *testing.T) {
   n := dataNode(sxirrt.Data{Text: "a"})
   list := dataNode(sxirrt.Data{Kind: valueimpl.ListValueKind}.WithElems([]*sxirrt.StoredNode{n}))
   parent := dataNode(sxirrt.Data{Fields: valueimpl.Fields{{Name: "value", Value: list}}}.WithElems([]*sxirrt.StoredNode{n,n}))
-  copy := stored(sxirvalue.NodeOf(parent).Clone())
+  copy := stored(sxirvalue.NodeOf(parent, nil).Clone())
   if elemAt(copy, 0) != elemAt(copy, 1) || elemAt(copy, 0) == n { t.Fatal("shared children not cloned") }
   value := elemAt(sxirrt.D(copy).Fields[0].Value.(*sxirrt.StoredNode), 0)
   if value != elemAt(copy, 0) { t.Fatal("field alias not preserved") }
@@ -118,7 +118,7 @@ func TestGeneratedDocumentCloneCyclicAndSharedLists(t *testing.T) {
     {Name: "first", Value: list}, {Name: "second", Value: list},
   }}.WithElems(nodes))
   sxirrt.D(root).Fields = append(sxirrt.D(root).Fields, valueimpl.NodeField{Name: "back", Value: root})
-  copy := stored(sxirvalue.NodeOf(root).Clone())
+  copy := stored(sxirvalue.NodeOf(root, nil).Clone())
   first := sxirrt.D(copy).Fields[0].Value.(*sxirrt.StoredNode)
   second := sxirrt.D(copy).Fields[1].Value.(*sxirrt.StoredNode)
   if first == list || first != second { t.Fatal("shared list value was not copied once") }

@@ -81,7 +81,7 @@ func stepPositionRules(check func(p *Parser, n *valueimpl.Node), numEvals *int) 
 func stalePosition(text []rune, n *valueimpl.Node) string {
 	d, start, end := D(valueimpl.Target(n)), n.Start(), n.End()
 	if start < 0 || end < start || end > len(text) {
-		return fmt.Sprintf("%v %d-%d outside the text", value.NodeOf(n).Kind(), start, end)
+		return fmt.Sprintf("%v %d-%d outside the text", value.NodeOf(n, nil).Kind(), start, end)
 	}
 	if d.Terminal {
 		if got := string(text[start:end]); got != d.Text {

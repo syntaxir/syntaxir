@@ -142,6 +142,10 @@ func checkStreamFrameScratchRetainedResults(t *testing.T, src string) {
 		for _, unit := range []sxirinput.PositionUnit{sxirinput.CodePoints, sxirinput.Bytes} {
 			t.Run(fmt.Sprintf("%s/%s", backend, unit), func(t *testing.T) {
 				opts := ParseOptions{Backend: backend, Unit: unit}
+				var pos *valueimpl.Positions
+				if unit != sxirinput.Bytes {
+					pos = valueimpl.NewPositions(input.String())
+				}
 				whole, err := prog.ParseWith("main", input.String(), opts)
 				if err != nil {
 					t.Fatal(err)
@@ -166,7 +170,7 @@ func checkStreamFrameScratchRetainedResults(t *testing.T, src string) {
 					if err != nil {
 						t.Fatal(err)
 					}
-					expected, err := value.NodeOf(want[i]).MarshalJSON()
+					expected, err := value.NodeOf(want[i], pos).MarshalJSON()
 					if err != nil {
 						t.Fatal(err)
 					}

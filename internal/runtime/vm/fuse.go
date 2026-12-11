@@ -47,7 +47,7 @@ var fusions = []struct {
 	{"MarkCallJump", []bytecode.FlowOp{bytecode.FlowMark, bytecode.FlowCallJump}, opMarkCallJump},
 	{"ResetCallJump", []bytecode.FlowOp{bytecode.FlowReset, bytecode.FlowCallJump}, opResetCallJump},
 	{"MarkMatchLitJump", []bytecode.FlowOp{bytecode.FlowMark, bytecode.FlowMatchLitJump}, opMarkMatchLitJump},
-	{"MatchClassAdvance", []bytecode.FlowOp{bytecode.FlowMatchClass, bytecode.FlowAdvance}, opMatchClassAdvance},
+	{"MatchClassAdvance", []bytecode.FlowOp{bytecode.FlowMatchClass, bytecode.FlowAdvanceChar}, opMatchClassAdvance},
 	{"LtWJumpFalse", []bytecode.FlowOp{opLtW, bytecode.FlowJumpFalse}, opLtWJumpFalse},
 	{"LtWJumpTrue", []bytecode.FlowOp{opLtW, bytecode.FlowJumpTrue}, opLtWJumpTrue},
 	{"PosRecLen", []bytecode.FlowOp{bytecode.FlowPos, bytecode.FlowRecLen}, opPosRecLen},

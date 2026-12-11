@@ -70,10 +70,13 @@ type Tracer struct {
 	// The exit being reported: its farthest failure and expectations, and the errors recovered
 	// during the call: tail, the errors of a bounded stream's tail, or the entries of the record of
 	// recovered errors from rec on.
-	far  int
-	exp  []ExpID
-	tail bool
-	rec  int
+	far int
+	// farChars, farLine and farCol are the character position and line and column of far, resolved
+	// at the exit, while the input still covers it (Failure makes the error from them).
+	farChars, farLine, farCol int
+	exp                       []ExpID
+	tail                      bool
+	rec                       int
 	// val is the value of the call of the exit being reported, and valued whether the call
 	// produces a value of its rule (TraceValue).
 	val    *valueimpl.Node
@@ -86,6 +89,13 @@ type Tracer struct {
 // observed reader parse keeps the line starts of the input that it drops (Input.keepLines), so its
 // lines and columns stay exact.
 func (t *Tracer) LineCol(pos int) (line, col int) {
+	if pos == 0 {
+		return 1, 1
+	}
+	if !t.p.Input.positionLoaded(pos) { // not read yet, or discarded: the offset would clamp to the window
+		return 0, 0
+	}
+	pos = t.p.Input.byteIndex(pos) // a published position of the parse's unit, back to the byte offset
 	switch {
 	case pos == 0:
 		return 1, 1
@@ -114,7 +124,7 @@ func (t *Tracer) Failure() *value.SyntaxError {
 	if len(t.exp) == 0 {
 		return nil
 	}
-	return t.p.MakeError(t.far, t.exp)
+	return t.p.makeErrorAt(t.farChars, t.farLine, t.farCol, t.exp)
 }
 
 // Recovered returns the errors recovered during the call of the exit being reported.
@@ -218,6 +228,17 @@ func (p *Parser) tracedCall(r *Rule, min int) (*valueimpl.Node, bool) {
 	return v, ok
 }
 
+// examinedAt is the position in the parse's unit of the end of the examined input at the byte offset
+// hw. An examined end past the loaded input counts one unit for each byte past it, as a probe at the
+// end examines the position after the last one (the end of the input, one unit beyond it).
+func (p *Parser) examinedAt(hw int) int {
+	end := p.Loaded()
+	if hw <= end {
+		return p.Input.charIndex(hw)
+	}
+	return p.Input.charIndex(end) + (hw - end)
+}
+
 // TraceEnter reports the start of a call of r and starts measuring it. The call's examined range
 // and expectations are recorded separately, as CallBegin does for a memoized call, and merged
 // back by TraceExit; doing so for any call leaves the parse's own records unchanged (both only
@@ -228,7 +249,7 @@ func (p *Parser) TraceEnter(r *Rule, min int) {
 	t.stack = append(t.stack, tracedCallState{r: r, min: min, start: p.Pos, evals: p.Stats.Evaluated, resumed: p.Resumed, hw: p.Hw, rec: len(p.Recovered), selected: selected})
 	p.Hw = p.Pos
 	t.stack[len(t.stack)-1].exp = p.Isolate(p.Pos)
-	t.emit(TraceEvent{Kind: TraceEnter, Rule: r.Name, Level: min, Depth: len(t.stack), Pos: p.Pos, Lookahead: p.Silent > 0}.WithSource(t), selected)
+	t.emit(TraceEvent{Kind: TraceEnter, Rule: r.Name, Level: min, Depth: len(t.stack), Pos: p.Input.charIndex(p.Pos), Lookahead: p.Silent > 0}.WithSource(t), selected)
 }
 
 // TraceExit reports the end of the innermost call in progress, whose value is v and result ok.
@@ -237,14 +258,16 @@ func (p *Parser) TraceExit(v *valueimpl.Node, ok bool) {
 	c := t.stack[len(t.stack)-1]
 	all := p.Stats.Evaluated - c.evals
 	far, inner := p.Unisolate(c.exp)
-	ev := TraceEvent{Kind: TraceExit, Rule: c.r.Name, Level: c.min, Depth: len(t.stack), Pos: c.start,
-		Lookahead: p.Silent > 0, Matched: ok, End: c.start, Memo: all == 0, Evals: all - c.nested,
-		Examined: p.Hw, ReusedElements: p.Resumed - c.resumed}.WithSource(t)
+	ev := TraceEvent{Kind: TraceExit, Rule: c.r.Name, Level: c.min, Depth: len(t.stack), Pos: p.Input.charIndex(c.start),
+		Lookahead: p.Silent > 0, Matched: ok, End: p.Input.charIndex(c.start), Memo: all == 0, Evals: all - c.nested,
+		Examined: p.examinedAt(p.Hw), ReusedElements: p.Resumed - c.resumed}.WithSource(t)
 	t.far, t.exp, t.tail, t.rec, t.val, t.valued = far, inner, false, len(p.Recovered), nil, false
+	t.farChars = p.Input.charIndex(far)
+	t.farLine, t.farCol = p.lineCol(far)
 	if ok {
 		t.val = v
 		t.valued = !c.r.Novalue && !c.r.Splice && !(p.Input.Stream && c.r.ID == p.StreamID)
-		ev.End = p.Pos
+		ev.End = p.Input.charIndex(p.Pos)
 		t.tail = len(t.stack) == 1 && p.DiagnosticTail.Limit > 0
 		t.rec = c.rec
 	}

@@ -101,8 +101,8 @@ func parseAsFromScratch(t *testing.T, d *documentState, main *Rule, o parseOptio
 	if err != nil {
 		t.Fatal(err)
 	}
-	a, _ := json.Marshal(sxirvalue.NodeOf(got))
-	b, _ := json.Marshal(sxirvalue.NodeOf(fresh))
+	a, _ := json.Marshal(sxirvalue.NodeOf(got, nil))
+	b, _ := json.Marshal(sxirvalue.NodeOf(fresh, nil))
 	if string(a) != string(b) {
 		t.Fatalf("Document %s, parse from scratch %s", a, b)
 	}
@@ -134,8 +134,8 @@ func TestDocumentResumesRuns(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		a, _ := json.Marshal(sxirvalue.NodeOf(got))
-		b, _ := json.Marshal(sxirvalue.NodeOf(fresh))
+		a, _ := json.Marshal(sxirvalue.NodeOf(got, nil))
+		b, _ := json.Marshal(sxirvalue.NodeOf(fresh, nil))
 		if string(a) != string(b) {
 			t.Fatalf("edit %+v: Document %s, parse from scratch %s", ed, a, b)
 		}

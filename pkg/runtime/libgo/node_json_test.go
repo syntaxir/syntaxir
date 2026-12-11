@@ -99,7 +99,7 @@ func TestNodeWriteJSONMatchesReferenceShape(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		got, err := value.NodeOf(n).MarshalJSON()
+		got, err := value.NodeOf(n, nil).MarshalJSON()
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -107,7 +107,7 @@ func TestNodeWriteJSONMatchesReferenceShape(t *testing.T) {
 			t.Fatalf("MarshalJSON mismatch\n got: %s\nwant: %s", got, want)
 		}
 		var streamed bytes.Buffer
-		if err := value.NodeOf(n).WriteJSON(&streamed); err != nil {
+		if err := value.NodeOf(n, nil).WriteJSON(&streamed); err != nil {
 			t.Fatal(err)
 		}
 		if !bytes.Equal(streamed.Bytes(), want) {
@@ -118,21 +118,21 @@ func TestNodeWriteJSONMatchesReferenceShape(t *testing.T) {
 
 func TestNodeWriteJSONNilAndFields(t *testing.T) {
 	var n *valueimpl.Node
-	got, err := value.NodeOf(n).MarshalJSON()
+	got, err := value.NodeOf(n, nil).MarshalJSON()
 	if err != nil || string(got) != "null" {
 		t.Fatalf("nil MarshalJSON = %q, %v; want null, nil", got, err)
 	}
-	data, err := json.Marshal(value.NodeOf(n))
+	data, err := json.Marshal(value.NodeOf(n, nil))
 	if err != nil || string(data) != "null" {
 		t.Fatalf("json.Marshal nil Node = %q, %v; want null, nil", data, err)
 	}
 	var streamed bytes.Buffer
-	if err := value.NodeOf(n).WriteJSON(&streamed); err != nil || streamed.String() != "null" {
+	if err := value.NodeOf(n, nil).WriteJSON(&streamed); err != nil || streamed.String() != "null" {
 		t.Fatalf("nil WriteJSON = %q, %v; want null, nil", streamed.String(), err)
 	}
 
 	fields := valueimpl.Fields{{Name: "child", Value: nodeOfData(&Data{Kind: valueimpl.MatchKind, Text: "x"})}, {Name: "bytes", Value: []byte{1, 2}}}
-	got, err = value.NodeOf(nodeOfData(&Data{Kind: KindOf("S", ""), Fields: fields})).MarshalJSON()
+	got, err = value.NodeOf(nodeOfData(&Data{Kind: KindOf("S", ""), Fields: fields}), nil).MarshalJSON()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,7 +140,7 @@ func TestNodeWriteJSONNilAndFields(t *testing.T) {
 		t.Fatalf("struct MarshalJSON = %s, want %s", got, want)
 	}
 	listFields := valueimpl.Fields{{Name: "nil", Value: []any(nil)}, {Name: "empty", Value: []any{}}}
-	got, err = value.NodeOf(nodeOfData(&Data{Kind: KindOf("S", ""), Fields: listFields})).MarshalJSON()
+	got, err = value.NodeOf(nodeOfData(&Data{Kind: KindOf("S", ""), Fields: listFields}), nil).MarshalJSON()
 	if want := `{"type":"S","start":0,"end":0,"fields":{"empty":[],"nil":null}}`; err != nil || string(got) != want {
 		t.Fatalf("fields nil/empty list JSON = %s, %v; want %s", got, err, want)
 	}
@@ -149,7 +149,7 @@ func TestNodeWriteJSONNilAndFields(t *testing.T) {
 func TestNodeWriteJSONSharedNodesAndCycles(t *testing.T) {
 	leaf := nodeOfData(&Data{Kind: valueimpl.MatchKind, Text: "shared"})
 	root := nodeOfData(dataOf(Data{Kind: valueimpl.SeqKind}.WithElems([]*valueimpl.Node{leaf, leaf})))
-	data, err := value.NodeOf(root).MarshalJSON()
+	data, err := value.NodeOf(root, nil).MarshalJSON()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -179,7 +179,7 @@ func TestNodeWriteJSONSharedNodesAndCycles(t *testing.T) {
 		}},
 	} {
 		t.Run(makeCycle.name, func(t *testing.T) {
-			_, err := value.NodeOf(makeCycle.make()).MarshalJSON()
+			_, err := value.NodeOf(makeCycle.make(), nil).MarshalJSON()
 			var cycle *json.UnsupportedValueError
 			if !errors.As(err, &cycle) {
 				t.Fatalf("MarshalJSON error = %T %v, want *json.UnsupportedValueError", err, err)
@@ -201,9 +201,9 @@ func TestNodeWriteJSONPreservesLeafErrors(t *testing.T) {
 	want := errors.New("leaf cause")
 	n := nodeOfData(&Data{Kind: KindOf("R", ""), Fields: valueimpl.Fields{{Name: "bad", Value: failingJSONValue{want}}}})
 	for name, err := range map[string]error{
-		"WriteJSON":    value.NodeOf(n).WriteJSON(io.Discard),
-		"MarshalJSON":  func() error { _, err := value.NodeOf(n).MarshalJSON(); return err }(),
-		"json.Marshal": func() error { _, err := json.Marshal(value.NodeOf(n)); return err }(),
+		"WriteJSON":    value.NodeOf(n, nil).WriteJSON(io.Discard),
+		"MarshalJSON":  func() error { _, err := value.NodeOf(n, nil).MarshalJSON(); return err }(),
+		"json.Marshal": func() error { _, err := json.Marshal(value.NodeOf(n, nil)); return err }(),
 	} {
 		var marshalerErr *json.MarshalerError
 		var sentinel sentinelJSONError
@@ -223,16 +223,16 @@ func TestNodeWriteJSONDeepAndStandardLibraryLimit(t *testing.T) {
 		current = child
 	}
 	var sink countingWriter
-	if err := value.NodeOf(root).WriteJSON(&sink); err != nil {
+	if err := value.NodeOf(root, nil).WriteJSON(&sink); err != nil {
 		t.Fatal(err)
 	}
 	if sink.n < depth*20 {
 		t.Fatalf("WriteJSON wrote only %d bytes for %d nodes", sink.n, depth)
 	}
-	if _, err := value.NodeOf(root).MarshalJSON(); err != nil {
+	if _, err := value.NodeOf(root, nil).MarshalJSON(); err != nil {
 		t.Fatalf("direct MarshalJSON failed at depth %d: %v", depth, err)
 	}
-	if _, err := json.Marshal(value.NodeOf(root)); err == nil {
+	if _, err := json.Marshal(value.NodeOf(root, nil)); err == nil {
 		t.Fatalf("encoding/json unexpectedly accepted %d nested nodes; its output scanner limit remains a boundary", depth)
 	} else {
 		var marshalerErr *json.MarshalerError
@@ -249,7 +249,7 @@ func (w *countingWriter) Write(p []byte) (int, error) { w.n += len(p); return le
 
 func TestNodeWriteJSONShortWriter(t *testing.T) {
 	n := nodeOfData(&Data{Kind: valueimpl.MatchKind, Text: "x"})
-	err := value.NodeOf(n).WriteJSON(shortWriter{})
+	err := value.NodeOf(n, nil).WriteJSON(shortWriter{})
 	if !errors.Is(err, io.ErrShortWrite) {
 		t.Fatalf("WriteJSON short write error = %v, want io.ErrShortWrite", err)
 	}
@@ -271,7 +271,7 @@ func TestNodeWriteJSONLargeScalarAcrossBufferBoundary(t *testing.T) {
 		t.Fatal(err)
 	}
 	var got bytes.Buffer
-	if err := value.NodeOf(n).WriteJSON(&got); err != nil {
+	if err := value.NodeOf(n, nil).WriteJSON(&got); err != nil {
 		t.Fatal(err)
 	}
 	if !bytes.Equal(got.Bytes(), want) {
@@ -299,7 +299,7 @@ func TestNodeWriteJSONPartialWriteErrorAfterFlush(t *testing.T) {
 	n := nodeOfData(&Data{Kind: valueimpl.MatchKind, Text: strings.Repeat("x", 600)})
 	wantErr := errors.New("writer failed")
 	w := &partialAfterFlushWriter{err: wantErr}
-	err := value.NodeOf(n).WriteJSON(w)
+	err := value.NodeOf(n, nil).WriteJSON(w)
 	if !errors.Is(err, wantErr) {
 		t.Fatalf("WriteJSON error = %v, want writer error", err)
 	}
@@ -318,7 +318,7 @@ func TestNodeWriteJSONPartialWriteErrorAfterFlush(t *testing.T) {
 
 func TestNodeWriteJSONInvalidValueParity(t *testing.T) {
 	n := nodeOfData(&Data{Kind: KindOf("R", ""), Fields: valueimpl.Fields{{Name: "bad", Value: math.NaN()}}})
-	_, gotErr := value.NodeOf(n).MarshalJSON()
+	_, gotErr := value.NodeOf(n, nil).MarshalJSON()
 	_, wantErr := json.Marshal(struct {
 		Type   string         `json:"type"`
 		Start  int32          `json:"start"`
@@ -334,7 +334,7 @@ func TestNodeWriteJSONInvalidValueParity(t *testing.T) {
 func TestNodeJSONSliceIdentityAllowsRepeatedAcyclicEdges(t *testing.T) {
 	shared := []any{"ok"}
 	n := nodeOfData(&Data{Kind: KindOf("R", ""), Fields: valueimpl.Fields{{Name: "a", Value: shared}, {Name: "b", Value: shared}}})
-	got, err := value.NodeOf(n).MarshalJSON()
+	got, err := value.NodeOf(n, nil).MarshalJSON()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -348,7 +348,7 @@ func TestNodeWriteJSONSliceIdentityIgnoresCapacity(t *testing.T) {
 	x[0] = x[:1:1]
 	root := nodeOfData(&Data{Fields: valueimpl.Fields{{Name: "x", Value: x}}})
 	var prefix bytes.Buffer
-	err := value.NodeOf(root).WriteJSON(&prefix)
+	err := value.NodeOf(root, nil).WriteJSON(&prefix)
 	var cycle *json.UnsupportedValueError
 	if !errors.As(err, &cycle) {
 		t.Fatalf("capacity-limited slice cycle = %v, want UnsupportedValueError", err)
@@ -358,7 +358,7 @@ func TestNodeWriteJSONSliceIdentityIgnoresCapacity(t *testing.T) {
 	if prefix.String() != wantPrefix {
 		t.Fatalf("cycle prefix = %q, want %q", prefix.String(), wantPrefix)
 	}
-	if data, err := value.NodeOf(root).MarshalJSON(); data != nil || !errors.As(err, &cycle) {
+	if data, err := value.NodeOf(root, nil).MarshalJSON(); data != nil || !errors.As(err, &cycle) {
 		t.Fatalf("MarshalJSON cycle = %q, %v, want nil bytes and UnsupportedValueError", data, err)
 	}
 }

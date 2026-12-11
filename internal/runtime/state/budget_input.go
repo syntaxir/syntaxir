@@ -1,6 +1,8 @@
 package state
 
 import (
+	"unicode/utf8"
+
 	"syntaxir.dev/sxir/internal/runtime/nodes"
 	"syntaxir.dev/sxir/pkg/runtime/input"
 	"syntaxir.dev/sxir/pkg/runtime/value/impl"
@@ -58,18 +60,21 @@ func (p *Parser) countUnits(n int) {
 	}
 }
 
-// Advance moves the position past the size units of a character that a terminal matched, and counts
-// them.
+// Advance moves the position past the size bytes of a character that a terminal matched, and counts
+// it: size units in Bytes, and one unit in CodePoints.
 func (p *Parser) Advance(size int) {
-	p.AdvanceUnits(size, size)
+	p.AdvanceUnits(size, 1)
 }
 
-// AdvanceUnits moves the position past size position units of a character that a terminal matched,
-// and counts the units compute units for it. The two differ where the position unit is not the
-// compute unit (a UTF-8 window advances by bytes and counts characters).
-func (p *Parser) AdvanceUnits(size, units int) {
+// AdvanceUnits moves the position past size bytes, which hold chars characters, and counts them: size
+// units in Bytes, and chars units in CodePoints (spec/runtime/parsing.md#compute-units).
+func (p *Parser) AdvanceUnits(size, chars int) {
 	p.Pos += size
-	p.countUnits(units)
+	if p.Unit == input.Bytes {
+		p.countUnits(size)
+	} else {
+		p.countUnits(chars)
+	}
 }
 
 // RangeText is node.rangeText: the input of the range [start, end) of a node. In a stream, the text
@@ -83,9 +88,21 @@ func (p *Parser) RangeText(start, end int) string {
 		if start < p.TextFloor {
 			p.Fail("invalid bytecode: the text of [%d, %d) begins before the commit point %d", start, end, p.TextFloor)
 		}
-		p.countUnits(end - start)
+		p.countUnits(p.unitsBetween(start, end))
 	}
 	return p.Text(start, end)
+}
+
+// unitsBetween returns the position units of the bytes [start, end): the bytes in Bytes, and the
+// characters, each invalid byte one, in CodePoints.
+func (p *Parser) unitsBetween(start, end int) int {
+	if p.Unit == input.Bytes {
+		return end - start
+	}
+	if DocumentPieceInput && p.Pieces != nil {
+		return utf8.RuneCountInString(p.Pieces.Text(start, end))
+	}
+	return utf8.RuneCount(p.Bs[start-p.Base : end-p.Base])
 }
 
 // HeldText is node.heldText: the text that the terminal node n holds, and whether it holds one. In a
@@ -94,7 +111,11 @@ func (p *Parser) RangeText(start, end int) string {
 func (p *Parser) HeldText(n *valueimpl.Node) (string, bool) {
 	d := nodes.D(valueimpl.Target(n))
 	if d.Terminal && p.Stream && nodes.ShapeOf(n) != valueimpl.ShapeError {
-		p.countUnits(int(d.End - d.Start))
+		if p.Unit == input.Bytes {
+			p.countUnits(int(d.End - d.Start))
+		} else {
+			p.countUnits(utf8.RuneCountInString(d.Text))
+		}
 	}
 	return d.Text, d.Terminal
 }

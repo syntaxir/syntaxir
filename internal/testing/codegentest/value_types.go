@@ -326,7 +326,7 @@ func (r *nodeReader) field(x value.Node) *tv { return r.node(x) }
 func (r *nodeReader) stored(x any, dist int32) *tv {
 	switch x := x.(type) {
 	case *valueimpl.Node:
-		return r.node(value.NodeAt(x, dist))
+		return r.node(value.NodeAt(x, dist, nil))
 	case nil:
 		return nil
 	}

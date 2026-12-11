@@ -169,6 +169,16 @@ func init() {
 			return nil
 		}},
 		{Op: flowpkg.OpAdvance, Sel: func(s *flowSel, c *code.Call, dst []int) error {
+			if isOne(c.Args[1]) {
+				// One character: its count is implied, so no register holds the constant (the
+				// constant must not be materialized, so only the size is selected).
+				r, err := s.expr(c.Args[0])
+				if err != nil {
+					return err
+				}
+				s.emit(bytecode.FlowInstr{Op: bytecode.FlowAdvanceChar, Args: []int{r}})
+				return nil
+			}
 			a, err := s.args(c.Args)
 			if err != nil {
 				return err

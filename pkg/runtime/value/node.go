@@ -27,20 +27,30 @@ type Node struct {
 	// field is 0 for the node p itself, and 1 plus the index of a field of p that holds a scalar
 	// for the handle of that scalar (Field).
 	field int32
+	// pos converts the byte offsets of the parse that built p to the position unit of the parse: nil
+	// under the byte unit, and the converter of the result under the code-point unit (Start, End).
+	pos *valueimpl.Positions
 }
 
 // NodeOf returns the handle of the stored node p, which the runtime packages and generated parsers
 // build, and the zero Node for nil.
 //
 // NodeOf is for the runtime and generated parsers; not a stable API.
-func NodeOf(p *valueimpl.Node) Node { return Node{}.at(p, 0) }
+func NodeOf(p *valueimpl.Node, pos *valueimpl.Positions) Node { return Node{pos: pos}.at(p, 0) }
+
+// ResultNodeAt returns the handle of the stored node c with every range increased by dist, within
+// the result that n belongs to: it converts positions as n does. It is for the walkers of a result;
+// not a stable API.
+func (n Node) ResultNodeAt(c *valueimpl.Node, dist int32) Node {
+	return Node{pos: n.pos}.at(c, dist)
+}
 
 // NodeAt returns the handle of the stored node p with every range that p and the values it reaches
 // hold increased by dist, and the zero Node for nil.
 //
 // NodeAt is for the runtime; not a stable API.
-func NodeAt(p *valueimpl.Node, dist int32) Node {
-	return Node{}.at(p, dist)
+func NodeAt(p *valueimpl.Node, dist int32, pos *valueimpl.Positions) Node {
+	return Node{pos: pos}.at(p, dist)
 }
 
 // StoredOf returns the stored node that n refers to and the distance added to its ranges. n must
@@ -62,7 +72,7 @@ func (n Node) at(c *valueimpl.Node, d int32) Node {
 		return Node{}
 	}
 	t, d := valueimpl.Follow(c, n.dist+d)
-	return Node{p: t, dist: d}
+	return Node{p: t, dist: d, pos: n.pos}
 }
 
 // d returns the representation of the stored node of n.
@@ -167,11 +177,26 @@ func kindOfShape(shape valueimpl.Shape) NodeKind {
 
 // Start returns the start of the range of the input that the node spans, in the position unit of
 // the parse. The handle of a scalar in a field reports the range of the node that holds the field.
-func (n Node) Start() int { return n.p.Start() + int(n.dist) }
+func (n Node) Start() int { return n.position(n.bytesStart()) }
+
+// bytesStart is the start of the range in the byte offsets of the parse that built the node.
+func (n Node) bytesStart() int { return n.p.Start() + int(n.dist) }
 
 // End returns the end of the range of the input that the node spans (exclusive), in the position
 // unit of the parse.
-func (n Node) End() int { return n.p.End() + int(n.dist) }
+func (n Node) End() int { return n.position(n.bytesEnd()) }
+
+// bytesEnd is the end of the range in the byte offsets of the parse that built the node.
+func (n Node) bytesEnd() int { return n.p.End() + int(n.dist) }
+
+// position converts the byte offset off to the position unit of the parse. Under the byte unit (pos
+// nil) it is off itself, and a converter is only read under the code-point unit.
+func (n Node) position(off int) int {
+	if n.pos == nil {
+		return off
+	}
+	return n.pos.PositionOf(off)
+}
 
 // Text returns the string value of a KindString node, and the message of a KindError value; it
 // returns "" for other nodes and the zero Node.
@@ -236,7 +261,7 @@ func (n Node) fieldAt(i int) Node {
 	case *valueimpl.Node:
 		return n.at(v, 0)
 	default:
-		return Node{p: n.p, dist: n.dist, field: int32(i + 1)}
+		return Node{p: n.p, dist: n.dist, field: int32(i + 1), pos: n.pos}
 	}
 }
 
@@ -297,11 +322,11 @@ func (n Node) Clone() Node {
 		// A scalar has no node of its own: its copy is a box of the scalar over its range.
 		c := newCloner()
 		box := new(valueimpl.Node)
-		*box.D() = valueimpl.Data[valueimpl.Node]{Kind: valueimpl.BoxKind, Start: int32(n.Start()), End: int32(n.End()), Box: c.value(Node{p: n.p, dist: n.dist}, n.scalar())}
-		return NodeOf(box)
+		*box.D() = valueimpl.Data[valueimpl.Node]{Kind: valueimpl.BoxKind, Start: int32(n.bytesStart()), End: int32(n.bytesEnd()), Box: c.value(Node{p: n.p, dist: n.dist}, n.scalar())}
+		return NodeOf(box, n.pos)
 	}
 	c := newCloner()
-	return NodeOf(c.node(n))
+	return NodeOf(c.node(n), n.pos)
 }
 
 // cloner copies a tree once per node, once per chunked list and once per slice view, each at the

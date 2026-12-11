@@ -4,120 +4,94 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 	"unicode/utf8"
 
 	"syntaxir.dev/sxir/pkg/runtime/input"
 )
 
-// DocumentPiece is an immutable range of source text. In CodePoints mode text
-// is normalized to the same rune sequence that the flat Document stores.
+// DocumentPiece is an immutable range of source text. Positions are byte offsets in both units. In
+// CodePoints the text is normalized at each insertion (each invalid byte reads as U+FFFD), so it is
+// valid UTF-8 and chars counts its characters, which published positions report.
 type DocumentPiece struct {
 	start int
 	Text  string
-	Runes []rune
-	Offs  []int32
-	// Large source chunks need native-width byte offsets. Ordinary chunks keep
-	// the smaller table, including when they are slices of a larger document.
-	LargeOffs []int
+	chars int
+	// conv converts the byte offsets of Text to character positions in CodePoints; it is built by the
+	// first published position in the piece.
+	conv *valueimpl.Positions
 }
 
 func newDocumentPiece(text string, unit input.PositionUnit) DocumentPiece {
 	if unit == input.Bytes {
 		return DocumentPiece{Text: text}
 	}
-	runes := []rune(text)
 	if !utf8.ValidString(text) {
-		text = string(runes) // Normalize malformed UTF-8 at each insertion.
+		text = normalizedText([]byte(text), unit) // Normalize malformed UTF-8 at each insertion.
 	}
-	if int64(len(text)) > 1<<31-1 {
-		offs := make([]int, 0, len(runes)+1)
-		for i := range text {
-			offs = append(offs, i)
-		}
-		offs = append(offs, len(text))
-		return DocumentPiece{Text: text, Runes: runes, LargeOffs: offs}
-	}
-	offs := make([]int32, 0, len(runes)+1)
-	for i := range text {
-		offs = append(offs, int32(i))
-	}
-	offs = append(offs, int32(len(text)))
-	return DocumentPiece{Text: text, Runes: runes, Offs: offs}
+	return DocumentPiece{Text: text, chars: utf8.RuneCountInString(text)}
 }
 
-func (p DocumentPiece) byteOffset(i int) int {
-	if p.LargeOffs != nil {
-		return p.LargeOffs[i] - p.LargeOffs[0]
-	}
-	return int(p.Offs[i] - p.Offs[0])
-}
+// length is the number of bytes of the piece, which are its positions.
+func (p DocumentPiece) length() int { return len(p.Text) }
 
-func (p DocumentPiece) length(unit input.PositionUnit) int {
+// units is the number of positions of the position unit that p has: its bytes in Bytes, its
+// characters in CodePoints.
+func (p DocumentPiece) units(unit input.PositionUnit) int {
 	if unit == input.Bytes {
 		return len(p.Text)
 	}
-	return len(p.Runes)
+	return p.chars
 }
 
+// Sub returns the bytes [from, to) of the piece as a piece of its own.
 func (p DocumentPiece) Sub(from, to int, unit input.PositionUnit) DocumentPiece {
 	if unit == input.Bytes {
 		return DocumentPiece{Text: p.Text[from:to]}
 	}
-	lo, hi := p.byteOffset(from), p.byteOffset(to)
-	sub := DocumentPiece{Text: p.Text[lo:hi], Runes: p.Runes[from:to]}
-	if p.LargeOffs != nil {
-		sub.LargeOffs = p.LargeOffs[from : to+1]
-	} else {
-		sub.Offs = p.Offs[from : to+1]
-	}
-	return sub
+	return DocumentPiece{Text: p.Text[from:to], chars: utf8.RuneCountInString(p.Text[from:to])}
 }
 
-func (p DocumentPiece) Substring(from, to int, unit input.PositionUnit) string {
-	if unit == input.Bytes {
-		return p.Text[from:to]
+// charPos returns the character position of the byte offset off of the piece (CodePoints).
+func (p *DocumentPiece) charPos(off int) int {
+	if p.conv == nil {
+		p.conv = valueimpl.NewPositions(p.Text)
 	}
-	lo, hi := p.byteOffset(from), p.byteOffset(to)
-	return p.Text[lo:hi]
+	return p.conv.PositionOf(off)
 }
 
-// documentPieces keeps the editable text separate from the contiguous batch
-// and stream input paths. Each edit copies descriptors, not unchanged text.
+// documentPieces keeps the editable text separate from the contiguous batch and stream input paths.
+// Each edit copies descriptors, not unchanged text. Positions are byte offsets in both units.
 //
-// Text within one piece is a substring of that piece. A text that crosses
-// pieces is copied while the copies since the last edit stay shorter than the
-// document; the text that would reach its length flattens the whole document
-// into Full, and every later text slices it until the next edit (in code
-// points through an offset table built when a text first needs it). So the texts of a parse cost a constant each
-// plus at most twice the length of the document, and a parse that takes only
-// short texts across an edit copies only those.
+// Text within one piece is a substring of that piece. A text that crosses pieces is copied while the
+// copies since the last edit stay shorter than the document; the text that would reach its length
+// flattens the whole document into Full, and every later text slices it until the next edit. So the
+// texts of a parse cost a constant each plus at most twice the length of the document, and a parse
+// that takes only short texts across an edit copies only those.
 type documentPieces struct {
 	unit   input.PositionUnit
 	Parts  []DocumentPiece
 	N      int
 	Full   string
 	FullOK bool
-	// In code points, the offset table of Full (one of the two, as for a piece).
-	fullOffs      []int32
-	fullLargeOffs []int
 	// copied is the length of the texts copied across pieces since the last edit.
 	copied int
 }
 
 func NewDocumentPieces(text string, unit input.PositionUnit) *documentPieces {
 	p := newDocumentPiece(text, unit)
-	d := &documentPieces{unit: unit, N: p.length(unit)}
+	d := &documentPieces{unit: unit, N: p.length()}
 	if d.N != 0 {
 		d.Parts = []DocumentPiece{p}
 	}
 	return d
 }
 
-// find locates a logical position. An end position has no containing piece.
+// find locates a byte position. An end position has no containing piece.
 func (d *documentPieces) find(pos int) (int, int) {
 	i := sort.Search(len(d.Parts), func(i int) bool {
 		p := &d.Parts[i]
-		return p.start+p.length(d.unit) > pos
+		return p.start+p.length() > pos
 	})
 	if i == len(d.Parts) {
 		return i, 0
@@ -125,30 +99,62 @@ func (d *documentPieces) find(pos int) (int, int) {
 	return i, pos - d.Parts[i].start
 }
 
-func (d *documentPieces) At(pos int) (rune, bool) {
+// At returns the byte at the byte position pos.
+func (d *documentPieces) At(pos int) (byte, bool) {
 	if pos < 0 || pos >= d.N {
 		return 0, false
 	}
 	i, off := d.find(pos)
-	if d.unit == input.Bytes {
-		return rune(d.Parts[i].Text[off]), true
-	}
-	return d.Parts[i].Runes[off], true
+	return d.Parts[i].Text[off], true
 }
 
+// byteOf returns the byte position of the character position pos (CodePoints). A position past the
+// last character is the end of the document.
+func (d *documentPieces) byteOf(pos int) int {
+	left := 0
+	for i := range d.Parts {
+		p := &d.Parts[i]
+		if pos < left+p.chars {
+			return p.start + p.byteOfChar(pos-left)
+		}
+		left += p.chars
+	}
+	return d.N
+}
+
+// byteOfChar returns the byte offset of the character index k of the piece (CodePoints).
+func (p DocumentPiece) byteOfChar(k int) int {
+	off := 0
+	for n := 0; n < k; n++ {
+		_, size := utf8.DecodeRuneInString(p.Text[off:])
+		off += size
+	}
+	return off
+}
+
+// positionOf returns the character position of the byte position pos (CodePoints).
+func (d *documentPieces) positionOf(pos int) int {
+	n := 0
+	for i := range d.Parts {
+		p := &d.Parts[i]
+		if pos <= p.start+p.length() {
+			return n + p.charPos(pos-p.start)
+		}
+		n += p.chars
+	}
+	return n
+}
+
+// decodePieces decodes the character at the byte position i of the pieces.
 func (in *Input) decodePieces(i int) (r rune, size, examined int, ok bool) {
 	if i >= in.Pieces.N {
 		return 0, 0, i + 1, false
-	}
-	if in.Unit == input.CodePoints {
-		r, _ = in.Pieces.At(i)
-		return r, 1, i + 1, true
 	}
 	var buf [utf8.UTFMax]byte
 	available := min(utf8.UTFMax, in.Pieces.N-i)
 	for j := 0; j < available; j++ {
 		b, _ := in.Pieces.At(i + j)
-		buf[j] = byte(b)
+		buf[j] = b
 	}
 	b := buf[:available]
 	r, size = utf8.DecodeRune(b)
@@ -158,26 +164,17 @@ func (in *Input) decodePieces(i int) (r rune, size, examined int, ok bool) {
 	return r, size, i + size, true
 }
 
+// matchLiteralPieces matches the literal, whose UTF-8 bytes are bs and whose runes are rs, at the
+// position of p in the pieces.
 func (p *Parser) matchLiteralPieces(rs []rune, bs []byte) bool {
-	var k, n int
-	if p.Unit == input.Bytes {
-		n = len(bs)
-		for k < n {
-			b, ok := p.Pieces.At(p.Pos + k)
-			if !ok || byte(b) != bs[k] {
-				break
-			}
-			k++
+	var k int
+	n := len(bs)
+	for k < n {
+		b, ok := p.Pieces.At(p.Pos + k)
+		if !ok || b != bs[k] {
+			break
 		}
-	} else {
-		n = len(rs)
-		for k < n {
-			r, ok := p.Pieces.At(p.Pos + k)
-			if !ok || r != rs[k] {
-				break
-			}
-			k++
-		}
+		k++
 	}
 	if k == n {
 		p.touch(p.Pos + n)
@@ -192,26 +189,26 @@ func (p *Parser) matchLiteralPieces(rs []rune, bs []byte) bool {
 	return false
 }
 
-// ValidBoundary applies the byte-position edit rule to the logical sequence,
-// including UTF-8 scalars that cross two immutable pieces.
+// ValidBoundary applies the byte-position edit rule to the logical sequence, including UTF-8 scalars
+// that cross two immutable pieces.
 func (d *documentPieces) ValidBoundary(pos int) error {
-	if d.unit != input.Bytes || pos == d.N {
+	if pos == d.N {
 		return nil
 	}
 	b, _ := d.At(pos)
-	if utf8.RuneStart(byte(b)) {
+	if utf8.RuneStart(b) {
 		return nil
 	}
 	for start := pos - 1; start >= max(0, pos-utf8.UTFMax+1); start-- {
 		b, _ := d.At(start)
-		if !utf8.RuneStart(byte(b)) {
+		if !utf8.RuneStart(b) {
 			continue
 		}
 		var buf [utf8.UTFMax]byte
 		n := min(utf8.UTFMax, d.N-start)
 		for i := 0; i < n; i++ {
 			b, _ := d.At(start + i)
-			buf[i] = byte(b)
+			buf[i] = b
 		}
 		_, size := utf8.DecodeRune(buf[:n])
 		if start+size > pos {
@@ -224,7 +221,7 @@ func (d *documentPieces) ValidBoundary(pos int) error {
 
 func (d *documentPieces) partition(pos int) (before, after []DocumentPiece) {
 	for _, p := range d.Parts {
-		end := p.start + p.length(d.unit)
+		end := p.start + p.length()
 		switch {
 		case end <= pos:
 			before = append(before, p)
@@ -238,23 +235,34 @@ func (d *documentPieces) partition(pos int) (before, after []DocumentPiece) {
 	return before, after
 }
 
+// HasIndex reports whether a piece has built the converter of its positions.
+func (d *documentPieces) HasIndex() bool {
+	for i := range d.Parts {
+		if d.Parts[i].conv != nil {
+			return true
+		}
+	}
+	return false
+}
+
+// Replace replaces the bytes [start, end) with text, and returns the change in the number of bytes.
 func (d *documentPieces) Replace(start, end int, text string) int {
 	left, _ := d.partition(start)
 	_, right := d.partition(end)
 	added := newDocumentPiece(text, d.unit)
 	parts := make([]DocumentPiece, 0, len(left)+len(right)+1)
 	parts = append(parts, left...)
-	if added.length(d.unit) != 0 {
+	if added.length() != 0 {
 		parts = append(parts, added)
 	}
 	parts = append(parts, right...)
 	n := 0
 	for i := range parts {
 		parts[i].start = n
-		n += parts[i].length(d.unit)
+		n += parts[i].length()
 	}
 	d.Parts, d.N = parts, n
-	d.Full, d.FullOK, d.fullOffs, d.fullLargeOffs, d.copied = "", false, nil, nil, 0
+	d.Full, d.FullOK, d.copied = "", false, 0
 	if len(d.Parts) > 512 {
 		// Bound descriptor search and references to abandoned source chunks.
 		var b strings.Builder
@@ -263,25 +271,26 @@ func (d *documentPieces) Replace(start, end int, text string) int {
 		}
 		*d = *NewDocumentPieces(b.String(), d.unit)
 	}
-	return added.length(d.unit) - (end - start)
+	return added.length() - (end - start)
 }
 
+// Text returns the bytes [start, end) of the pieces.
 func (d *documentPieces) Text(start, end int) string {
 	if start == end {
 		return ""
 	}
 	if !d.FullOK {
 		i, offset := d.find(start)
-		if p := d.Parts[i]; end <= p.start+p.length(d.unit) {
-			return p.Substring(offset, offset+end-start, d.unit)
+		if p := d.Parts[i]; end <= p.start+p.length() {
+			return p.Text[offset : offset+end-start]
 		}
 		return d.crossingText(i, start, end, nil)
 	}
 	return d.fullText(start, end, nil)
 }
 
-// crossingText returns the text of [start, end), which starts in part i and crosses pieces, as
-// Text describes, calling spend (if not nil) with the size of each bounded step before taking it.
+// crossingText returns the text of [start, end), which starts in part i and crosses pieces, as Text
+// describes, calling spend (if not nil) with the size of each bounded step before taking it.
 func (d *documentPieces) crossingText(i, start, end int, spend func(uint64)) string {
 	if d.copied+(end-start) >= d.N {
 		d.flatten(spend)
@@ -293,8 +302,8 @@ func (d *documentPieces) crossingText(i, start, end int, spend func(uint64)) str
 			spend(1)
 		}
 		p := d.Parts[i]
-		until := min(end, p.start+p.length(d.unit))
-		text := p.Substring(pos-p.start, until-p.start, d.unit)
+		until := min(end, p.start+p.length())
+		text := p.Text[pos-p.start : until-p.start]
 		for off := 0; off < len(text); {
 			n := min(4096, len(text)-off)
 			if spend != nil {
@@ -309,29 +318,14 @@ func (d *documentPieces) crossingText(i, start, end int, spend func(uint64)) str
 	return b.String()
 }
 
-// fullText returns the text of [start, end) from the flattened document. In code points, the
-// first text that is not the whole document builds the offset table of Full, calling spend (if
-// not nil) with the size of each bounded step before taking it; reading the whole document, as
-// Document.Text does, needs no table.
+// fullText returns the bytes [start, end) of the flattened document.
 func (d *documentPieces) fullText(start, end int, spend func(uint64)) string {
-	if d.unit == input.Bytes {
-		return d.Full[start:end]
-	}
-	if start == 0 && end == d.N {
-		return d.Full
-	}
-	if d.fullOffs == nil && d.fullLargeOffs == nil {
-		d.buildFullOffs(spend)
-	}
-	if d.fullLargeOffs != nil {
-		return d.Full[d.fullLargeOffs[start]:d.fullLargeOffs[end]]
-	}
-	return d.Full[d.fullOffs[start]:d.fullOffs[end]]
+	return d.Full[start:end]
 }
 
-// flatten joins the pieces into Full, calling spend (if not nil) with the size of each bounded
-// step before taking it. It publishes the result only once every step succeeds, so an
-// interrupted flattening leaves no partial cache.
+// flatten joins the pieces into Full, calling spend (if not nil) with the size of each bounded step
+// before taking it. It publishes the result only once every step succeeds, so an interrupted
+// flattening leaves no partial cache.
 func (d *documentPieces) flatten(spend func(uint64)) {
 	size := 0
 	for _, p := range d.Parts {
@@ -353,37 +347,6 @@ func (d *documentPieces) flatten(spend func(uint64)) {
 		}
 	}
 	d.Full, d.FullOK = b.String(), true
-}
-
-// buildFullOffs builds the offset table of Full in code points, as flatten charges its steps; an
-// interrupted build publishes no table.
-func (d *documentPieces) buildFullOffs(spend func(uint64)) {
-	var offs []int32
-	var large []int
-	if int64(len(d.Full)) > 1<<31-1 {
-		large = make([]int, 0, d.N+1)
-	} else {
-		offs = make([]int32, 0, d.N+1)
-	}
-	for i := 0; i < len(d.Full); {
-		if spend != nil {
-			spend(uint64(min(4096, len(d.Full)-i)))
-		}
-		for end := min(i+4096, len(d.Full)); i < end; {
-			if large != nil {
-				large = append(large, i)
-			} else {
-				offs = append(offs, int32(i))
-			}
-			_, size := utf8.DecodeRuneInString(d.Full[i:])
-			i += size
-		}
-	}
-	if large != nil {
-		d.fullLargeOffs = append(large, len(d.Full))
-	} else {
-		d.fullOffs = append(offs, int32(len(d.Full)))
-	}
 }
 
 // Small Documents retain the flat representation: at 1 KiB, piece lookup and

@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"syntaxir.dev/sxir/pkg/runtime/input"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/ir/code"
@@ -74,7 +75,10 @@ func newOprMachineControlled(cfg ref.Config, controlled bool) conform.Impl {
 	m := &oprMachine{engineMachine: em, lists: map[listKey]*listBox{}}
 	// The value of a span-valued operator is the text of its match. The scripts examine no input, so the
 	// machine reads it from an input longer than every position that a case reaches.
-	m.p.In = []rune(strings.Repeat("x", 1<<16))
+	// The text replaces the input only; the charge control of the engine machine stays.
+	in := NewInput(strings.Repeat("x", 1<<16), input.CodePoints)
+	in.Control = m.p.Input.Control
+	m.p.Input = in
 	if m.p.Prog != nil {
 		panic("engine binding: the machine has a program")
 	}

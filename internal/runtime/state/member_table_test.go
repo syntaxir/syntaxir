@@ -10,6 +10,7 @@ import (
 	"syntaxir.dev/sxir/internal/testing/compiletest"
 	"syntaxir.dev/sxir/internal/testing/valuetest"
 	"syntaxir.dev/sxir/pkg/runtime"
+	"syntaxir.dev/sxir/pkg/runtime/input"
 	"syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
@@ -64,6 +65,8 @@ func engineMemberFixture(t *testing.T, controlled bool) (*EvalCtx, map[string]an
 		}
 	}
 	p := &Parser{Prog: prog}
+	// The fixture has no text, so its positions are abstract byte offsets, as the call harness has them.
+	p.Input.Unit = input.Bytes
 	if controlled {
 		p.Control = NewBudgetControl(nil, runtime.Limits{Compute: 1 << 62})
 	}

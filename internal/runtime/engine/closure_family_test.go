@@ -39,7 +39,7 @@ func parseInFamily(prog *Program, b Backend, input string, unit sxirinput.Positi
 	p.DeferMemo = true
 	p.NoPlain = f == state.CallPreserving
 	n, err := prog.Run(p, b, "main")
-	return codegentest.ResultJSON(value.NodeOf(n), err), p.ReportedStats()
+	return codegentest.ResultJSON(value.NodeOf(n, p.Input.Positions()), err), p.ReportedStats()
 }
 
 // TestClosureFamiliesMatchOnCorpus checks that the two closure families give the same results,

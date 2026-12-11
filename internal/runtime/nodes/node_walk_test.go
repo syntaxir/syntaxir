@@ -20,7 +20,7 @@ func TestWalkEdgeOrderAndSharedParents(t *testing.T) {
 	var got []string
 	var parents []value.Node
 	var seven []value.WalkVisit
-	err := value.Walk(value.NodeOf(root), func(v value.WalkVisit) (value.WalkAction, error) {
+	err := value.Walk(value.NodeOf(root, nil), func(v value.WalkVisit) (value.WalkAction, error) {
 		switch v.Edge.Kind {
 		case value.WalkRoot:
 			got = append(got, "root")
@@ -34,7 +34,7 @@ func TestWalkEdgeOrderAndSharedParents(t *testing.T) {
 				seven = append(seven, v)
 			}
 		}
-		if v.Node == value.NodeOf(shared) {
+		if v.Node == value.NodeOf(shared, nil) {
 			parents = append(parents, v.Parent)
 		}
 		return value.WalkContinue, nil
@@ -46,7 +46,7 @@ func TestWalkEdgeOrderAndSharedParents(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("visits = %v, want %v", got, want)
 	}
-	if !reflect.DeepEqual(parents, []value.Node{value.NodeOf(left), value.NodeOf(right), value.NodeOf(root)}) {
+	if !reflect.DeepEqual(parents, []value.Node{value.NodeOf(left, nil), value.NodeOf(right, nil), value.NodeOf(root, nil)}) {
 		t.Fatal("shared edge parents lost")
 	}
 	if nodes.D(root).Fields[0].Name != "z" {
@@ -58,7 +58,7 @@ func TestWalkEdgeOrderAndSharedParents(t *testing.T) {
 		t.Fatalf("visits of the scalar element: %v", seven)
 	}
 	v := seven[0]
-	if n := v.Node; n.Kind() != value.KindValue || n.Value() != 7 || n.Start() != 4 || n.End() != 9 || v.Parent != value.NodeOf(right) || v.Depth != 3 {
+	if n := v.Node; n.Kind() != value.KindValue || n.Value() != 7 || n.Start() != 4 || n.End() != 9 || v.Parent != value.NodeOf(right, nil) || v.Depth != 3 {
 		t.Fatalf("scalar element visit: %v %v [%d, %d), parent %v, depth %d", n.Kind(), n.Value(), n.Start(), n.End(), v.Parent, v.Depth)
 	}
 }
@@ -74,7 +74,7 @@ func TestWalkListValueInField(t *testing.T) {
 	root := nodes.Ptr(nodes.Data{Fields: valueimpl.Fields{{Name: "z", Value: false}, {Name: "a", Value: shared}}}.WithElems([]*valueimpl.Node{left, right, nil}))
 	var got []string
 	var parents []value.Node
-	err := value.Walk(value.NodeOf(root), func(v value.WalkVisit) (value.WalkAction, error) {
+	err := value.Walk(value.NodeOf(root, nil), func(v value.WalkVisit) (value.WalkAction, error) {
 		switch v.Edge.Kind {
 		case value.WalkRoot:
 			got = append(got, "root")
@@ -83,7 +83,7 @@ func TestWalkListValueInField(t *testing.T) {
 		case value.WalkField:
 			got = append(got, v.Edge.FieldName)
 		}
-		if v.Node == value.NodeOf(shared) {
+		if v.Node == value.NodeOf(shared, nil) {
 			parents = append(parents, v.Parent)
 		}
 		return value.WalkContinue, nil
@@ -95,7 +95,7 @@ func TestWalkListValueInField(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("visits = %v, want %v", got, want)
 	}
-	if !reflect.DeepEqual(parents, []value.Node{value.NodeOf(left), value.NodeOf(nested), value.NodeOf(root)}) {
+	if !reflect.DeepEqual(parents, []value.Node{value.NodeOf(left, nil), value.NodeOf(nested, nil), value.NodeOf(root, nil)}) {
 		t.Fatal("shared edge parents lost")
 	}
 	if nodes.D(root).Fields[0].Name != "z" {
@@ -108,20 +108,20 @@ func TestWalkCyclesAndControls(t *testing.T) {
 	self := nodes.Ptr(nodes.Data{})
 	nodes.D(self).SetElems([]*valueimpl.Node{self})
 	var cycle *value.CycleError
-	err := value.Walk(value.NodeOf(self), func(value.WalkVisit) (value.WalkAction, error) { return value.WalkContinue, nil })
+	err := value.Walk(value.NodeOf(self, nil), func(value.WalkVisit) (value.WalkAction, error) { return value.WalkContinue, nil })
 	if !errors.As(err, &cycle) || len(cycle.Path) != 2 || cycle.Path[1].Kind != value.WalkChild {
 		t.Fatalf("cycle = %#v, %v", cycle, err)
 	}
 	list := make([]any, 1)
 	list[0] = list
-	n := value.NodeOf(nodes.Ptr(nodes.Data{Fields: valueimpl.Fields{{Name: "x", Value: list}}}))
+	n := value.NodeOf(nodes.Ptr(nodes.Data{Fields: valueimpl.Fields{{Name: "x", Value: list}}}), nil)
 	err = value.Walk(n, func(value.WalkVisit) (value.WalkAction, error) { return value.WalkContinue, nil })
 	if !errors.As(err, &cycle) || len(cycle.Path) != 3 {
 		t.Fatalf("list cycle = %v", err)
 	}
 	listValue := nodes.Ptr(nodes.Data{Kind: valueimpl.ListValueKind})
 	nodes.D(listValue).SetElems([]*valueimpl.Node{listValue})
-	n = value.NodeOf(nodes.Ptr(nodes.Data{Fields: valueimpl.Fields{{Name: "x", Value: listValue}}}))
+	n = value.NodeOf(nodes.Ptr(nodes.Data{Fields: valueimpl.Fields{{Name: "x", Value: listValue}}}), nil)
 	err = value.Walk(n, func(value.WalkVisit) (value.WalkAction, error) { return value.WalkContinue, nil })
 	if !errors.As(err, &cycle) || len(cycle.Path) != 3 {
 		t.Fatalf("list value cycle = %v", err)
@@ -156,7 +156,7 @@ func TestWalkDeep(t *testing.T) {
 		n = nodes.Ptr(nodes.Data{Fields: valueimpl.Fields{{Name: "next", Value: []any{n}}}})
 	}
 	count := 0
-	if err := value.Walk(value.NodeOf(n), func(v value.WalkVisit) (value.WalkAction, error) {
+	if err := value.Walk(value.NodeOf(n, nil), func(v value.WalkVisit) (value.WalkAction, error) {
 		// The field handles of the slices are KindValue nodes; count the nodes of the chain.
 		if v.Node.IsValid() && v.Node.Kind() != value.KindValue {
 			count++
@@ -172,7 +172,7 @@ func TestCursorBoundariesAndUncontainedChildren(t *testing.T) {
 	for _, unit := range []input.PositionUnit{input.CodePoints, input.Bytes} {
 		a, b, z := nodes.Ptr(nodes.Data{Start: 1, End: 3}), nodes.Ptr(nodes.Data{Start: 3, End: 4}), nodes.Ptr(nodes.Data{Start: 3, End: 3})
 		root := nodes.Ptr(nodes.Data{Start: 20, End: 21}.WithElems([]*valueimpl.Node{a, b, z, a}))
-		c := value.Cursor{Root: value.NodeOf(root), Unit: unit}
+		c := value.Cursor{Root: value.NodeOf(root, nil), Unit: unit}
 		var got []value.Node
 		callback := func(v value.WalkVisit) (value.WalkAction, error) {
 			got = append(got, v.Node)
@@ -181,14 +181,14 @@ func TestCursorBoundariesAndUncontainedChildren(t *testing.T) {
 		if err := c.At(3, callback); err != nil {
 			t.Fatal(err)
 		}
-		if !reflect.DeepEqual(got, []value.Node{value.NodeOf(b), value.NodeOf(z)}) {
+		if !reflect.DeepEqual(got, []value.Node{value.NodeOf(b, nil), value.NodeOf(z, nil)}) {
 			t.Fatalf("point = %v", got)
 		}
 		got = nil
 		if err := c.Range(1, 3, callback); err != nil {
 			t.Fatal(err)
 		}
-		if !reflect.DeepEqual(got, []value.Node{value.NodeOf(a), value.NodeOf(a)}) {
+		if !reflect.DeepEqual(got, []value.Node{value.NodeOf(a, nil), value.NodeOf(a, nil)}) {
 			t.Fatal("range must preserve shared edges and exclude upper bound")
 		}
 		got = nil
@@ -213,7 +213,7 @@ func TestWalkSliceIdentityIgnoresCapacity(t *testing.T) {
 	x[0] = x[:1:1]
 	root := nodes.Ptr(nodes.Data{Fields: valueimpl.Fields{{Name: "x", Value: x}}})
 	visits := 0
-	err := value.Walk(value.NodeOf(root), func(value.WalkVisit) (value.WalkAction, error) {
+	err := value.Walk(value.NodeOf(root, nil), func(value.WalkVisit) (value.WalkAction, error) {
 		visits++
 		return value.WalkContinue, nil
 	})
@@ -234,11 +234,11 @@ func TestCursorSkipsGoValues(t *testing.T) {
 	leaf := nodes.Ptr(nodes.Data{Start: 2, End: 3})
 	root := nodes.Ptr(nodes.Data{Start: 0, End: 5, Fields: valueimpl.Fields{{Name: "n", Value: 1}, {Name: "xs", Value: []any{7, leaf}}}})
 	var got []value.Node
-	err := (value.Cursor{Root: value.NodeOf(root), Unit: input.CodePoints}).At(2, func(v value.WalkVisit) (value.WalkAction, error) {
+	err := (value.Cursor{Root: value.NodeOf(root, nil), Unit: input.CodePoints}).At(2, func(v value.WalkVisit) (value.WalkAction, error) {
 		got = append(got, v.Node)
 		return value.WalkContinue, nil
 	})
-	if err != nil || !reflect.DeepEqual(got, []value.Node{value.NodeOf(root), value.NodeOf(leaf)}) {
+	if err != nil || !reflect.DeepEqual(got, []value.Node{value.NodeOf(root, nil), value.NodeOf(leaf, nil)}) {
 		t.Fatalf("cursor visits %v, %v", got, err)
 	}
 }

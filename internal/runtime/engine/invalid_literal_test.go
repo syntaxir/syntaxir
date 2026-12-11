@@ -57,8 +57,8 @@ func TestInvalidUTF8LiteralMatching(t *testing.T) {
 						if nodes.D(valuetest.At(nodes.D(nodes.Stored(n)).Elem(0))).Text != wantText {
 							t.Fatalf("literal text=%q want %q", nodes.D(valuetest.At(nodes.D(nodes.Stored(n)).Elem(0))).Text, wantText)
 						}
-						if nodes.D(nodes.Stored(n)).End != int32(wantEnd) {
-							t.Fatalf("end=%d want %d", nodes.D(nodes.Stored(n)).End, wantEnd)
+						if n.End() != int(wantEnd) {
+							t.Fatalf("end=%d want %d", n.End(), wantEnd)
 						}
 					}
 				})
@@ -104,8 +104,8 @@ func TestInvalidUTF8LiteralStream(t *testing.T) {
 						if unit == sxirinput.Bytes {
 							width = len(item)
 						}
-						if nodes.D(nodes.Stored(n)).Start != int32((count-1)*width) || nodes.D(nodes.Stored(n)).End != int32(count*width) {
-							t.Errorf("element %d range [%d,%d)", count, nodes.D(nodes.Stored(n)).Start, nodes.D(nodes.Stored(n)).End)
+						if n.Start() != int((count-1)*width) || n.End() != int(count*width) {
+							t.Errorf("element %d range [%d,%d)", count, n.Start(), n.End())
 						}
 						return nil
 					}, ParseOptions{Backend: backend, Unit: unit})
@@ -155,8 +155,8 @@ rule item = "�" "\n"`)
 					if unit == sxirinput.CodePoints {
 						width = utf8.RuneCountInString(input)
 					}
-					if nodes.D(nodes.Stored(n)).End != int32(width) {
-						t.Fatalf("end=%d want %d", nodes.D(nodes.Stored(n)).End, width)
+					if n.End() != int(width) {
+						t.Fatalf("end=%d want %d", n.End(), width)
 					}
 				})
 			}

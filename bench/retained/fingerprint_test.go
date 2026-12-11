@@ -54,7 +54,7 @@ func TestFingerprintTerminalFlag(t *testing.T) {
 func TestFingerprintSharingAndNodeCycles(t *testing.T) {
 	hash := func(n *valueimpl.Node) string {
 		t.Helper()
-		h, err := fingerprint(value.NodeOf(n))
+		h, err := fingerprint(value.NodeOf(n, nil))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -81,12 +81,12 @@ func TestFingerprintDeepValuesAndCanonicalFields(t *testing.T) {
 	for range 20000 {
 		root = tupleNode(root)
 	}
-	before, err := fingerprint(value.NodeOf(root))
+	before, err := fingerprint(value.NodeOf(root, nil))
 	if err != nil {
 		t.Fatal(err)
 	}
 	nodes.SetNodeText(leaf, "changed")
-	after, err := fingerprint(value.NodeOf(root))
+	after, err := fingerprint(value.NodeOf(root, nil))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,11 +99,11 @@ func TestFingerprintDeepValuesAndCanonicalFields(t *testing.T) {
 	add(a, "b", map[string]any{"x": 1, "y": true})
 	add(b, "b", map[string]any{"y": true, "x": 1})
 	add(b, "a", []any{1, "x", nil})
-	x, err := fingerprint(value.NodeOf(a))
+	x, err := fingerprint(value.NodeOf(a, nil))
 	if err != nil {
 		t.Fatal(err)
 	}
-	y, err := fingerprint(value.NodeOf(b))
+	y, err := fingerprint(value.NodeOf(b, nil))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,7 +111,7 @@ func TestFingerprintDeepValuesAndCanonicalFields(t *testing.T) {
 		t.Fatal("field or map order changes fingerprint")
 	}
 	nodes.SetNodeField(a, "a", []any{1, "different", nil})
-	z, err := fingerprint(value.NodeOf(a))
+	z, err := fingerprint(value.NodeOf(a, nil))
 	if err != nil {
 		t.Fatal(err)
 	}

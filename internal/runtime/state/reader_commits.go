@@ -3,8 +3,6 @@ package state
 import (
 	"fmt"
 	"unicode/utf8"
-
-	"syntaxir.dev/sxir/pkg/runtime/input"
 )
 
 // The commit points of a reader parse (spec/runtime/parsing.md#reader-input). A parse that reads a
@@ -32,10 +30,13 @@ type Anchor struct {
 	// input; Line and Col are the line and column of Pos, recorded when it did.
 	passed    bool
 	Line, Col int
-	// bs and rs are the units of the input from Pos that the anchor keeps (bs in bytes, rs in code
-	// points), copied as the watermark passes them, up to Pos+Keep.
-	bs []byte
-	rs []rune
+	// bs are the bytes of the input from Pos that the anchor keeps, copied as the watermark passes
+	// them, up to Pos+Keep.
+	// chars is the character position of Pos, set by Parser.Discard once the watermark passes Pos
+	// while the index still covers it (resolved): a conversion of Pos then uses it, not the index.
+	chars    int
+	resolved bool
+	bs       []byte
 	// memo holds the memo entries at Pos, linked through Next: those that the anchor took when the
 	// memo was pruned past it, and those stored at Pos since. Only the first anchor at a position
 	// holds them (anchorAt).
@@ -50,7 +51,7 @@ type farRecord struct {
 }
 
 // kept returns the number of units that the anchor keeps.
-func (a *Anchor) kept() int { return len(a.bs) + len(a.rs) }
+func (a *Anchor) kept() int { return len(a.bs) }
 
 // readerCommits is the state of the commit points of a parse.
 type readerCommits struct {
@@ -80,6 +81,9 @@ type readerCommits struct {
 	farMarks []farRecord
 	// maxAnchors is the most anchors that the parse has held at once.
 	maxAnchors int
+	// farthestPos, farPos and farPrevPos are the resolved positions of the farthest failure and
+	// of far and farPrev (Parser.Discard), the last one of each.
+	farthestPos, farPos, farPrevPos resolvedPos
 }
 
 // MaxAnchors returns the most anchors that the parse has held at once.
@@ -124,7 +128,7 @@ func (p *Parser) TakeCommitCall() bool {
 // of a reader parse there (dropBelow).
 func (p *Parser) MarkCommitPoint() {
 	if c := p.tune.Commits; c != nil {
-		*c = append(*c, p.Pos)
+		*c = append(*c, p.Input.PositionOf(p.Pos))
 	}
 	if p.Pos <= p.CommitPoint {
 		return
@@ -196,6 +200,7 @@ func (p *Parser) dropBelow(w int) {
 	if p.tune.CommitMut == CommitDropBefore {
 		f = w
 	}
+	f = p.Input.charStart(f) // a whole character stays below the watermark
 	if f <= p.Floor {
 		return
 	}
@@ -223,11 +228,7 @@ func (p *Parser) dropBelow(w int) {
 	if w-p.Memo.Base >= 1024 {
 		p.pruneBelow(w)
 	}
-	if p.tune.PoisonDropped {
-		p.lineCol(f) // the line starts below f are found before the units go
-		p.poison(f)
-	}
-	p.Discard(f)
+	p.Input.dropPrefix(f, p.tune.PoisonDropped)
 	p.Floor = f
 }
 
@@ -237,11 +238,7 @@ func (p *Parser) copyKept(a *Anchor, f int) {
 		return
 	}
 	for i := a.Pos + a.kept(); i < min(a.Pos+a.Keep, f); i++ {
-		if p.Unit == input.Bytes {
-			a.bs = append(a.bs, p.Bs[i-p.Base])
-		} else {
-			a.rs = append(a.rs, p.In[i-p.Base])
-		}
+		a.bs = append(a.bs, p.Bs[i-p.Base])
 	}
 }
 
@@ -270,48 +267,30 @@ func (p *Parser) pruneBelow(w int) {
 	p.pruneSkipRecords(w)
 }
 
-// poison overwrites the units of the window below f with PoisonUnit.
-func (p *Parser) poison(f int) {
-	for i := p.Base; i < f; i++ {
-		if p.Unit == input.Bytes {
-			p.Bs[i-p.Base] = PoisonUnit
-		} else {
-			p.In[i-p.Base] = PoisonUnit
-		}
-	}
-}
-
-// keptUnits returns the units from position i below the floor that an anchor keeps, continued by up
-// to n units of the window when the anchor's units reach the floor, and whether an anchor keeps i.
-func (in *Input) keptUnits(i, n int) (bs []byte, rs []rune, ok bool) {
+// keptUnits returns the bytes from position i below the floor that an anchor keeps, continued by up
+// to n bytes of the window when the anchor's bytes reach the floor, and whether an anchor keeps i.
+func (in *Input) keptUnits(i, n int) (bs []byte, ok bool) {
 	for k := range in.anchored.Anchors {
 		a := &in.anchored.Anchors[k]
 		if !a.passed || i < a.Pos || i >= a.Pos+a.kept() {
 			continue
 		}
-		bs, rs = a.bs[min(i-a.Pos, len(a.bs)):], a.rs[min(i-a.Pos, len(a.rs)):]
+		bs = a.bs[min(i-a.Pos, len(a.bs)):]
 		if a.Pos+a.kept() == in.Floor {
 			from := in.Floor - in.Base
-			if in.Unit == input.Bytes {
-				bs = append(bs[:len(bs):len(bs)], in.Bs[from:min(len(in.Bs), from+n)]...)
-			} else {
-				rs = append(rs[:len(rs):len(rs)], in.In[from:min(len(in.In), from+n)]...)
-			}
+			bs = append(bs[:len(bs):len(bs)], in.Bs[from:min(len(in.Bs), from+n)]...)
 		}
-		return bs, rs, true
+		return bs, true
 	}
-	return nil, nil, false
+	return nil, false
 }
 
-// decodeBelow is Decode at a position below the floor of a reader parse: it reads the units that an
+// decodeBelow is Decode at a position below the floor of a reader parse: it reads the bytes that an
 // anchor keeps, and ends the parse with the error of invalid bytecode where none keeps the character.
 func (in *Input) decodeBelow(i int) (r rune, size, examined int, ok bool) {
-	bs, rs, ok := in.keptUnits(i, utf8.UTFMax)
+	bs, ok := in.keptUnits(i, utf8.UTFMax)
 	if !ok {
 		in.belowFail("a read at %d", i)
-	}
-	if in.Unit == input.CodePoints {
-		return rs[0], 1, i + 1, true
 	}
 	if !utf8.FullRune(bs) {
 		in.belowFail("a read at %d", i)
@@ -323,33 +302,27 @@ func (in *Input) decodeBelow(i int) (r rune, size, examined int, ok bool) {
 	return r, size, i + size, true
 }
 
-// unitBelow is the unit at position i below the floor of a reader parse that an anchor keeps, or the
+// unitBelow is the byte at position i below the floor of a reader parse that an anchor keeps, or the
 // error of invalid bytecode.
 func (in *Input) unitBelow(i int) rune {
-	bs, rs, ok := in.keptUnits(i, 1)
+	bs, ok := in.keptUnits(i, 1)
 	if !ok {
 		in.belowFail("a read at %d", i)
 	}
-	if in.Unit == input.Bytes {
-		return rune(bs[0])
-	}
-	return rs[0]
+	return rune(bs[0])
 }
 
 // textBelow is the text of [start, end) for a range that begins below the floor of a reader parse:
-// the units that an anchor keeps, or the error of invalid bytecode.
+// the bytes that an anchor keeps, or the error of invalid bytecode.
 func (in *Input) textBelow(start, end int) string {
 	if start == end {
 		return ""
 	}
-	bs, rs, ok := in.keptUnits(start, end-start)
-	if !ok || len(bs)+len(rs) < end-start {
+	bs, ok := in.keptUnits(start, end-start)
+	if !ok || len(bs) < end-start {
 		in.belowFail("the text of [%d, %d)", start, end)
 	}
-	if in.Unit == input.Bytes {
-		return string(bs[:end-start])
-	}
-	return string(rs[:end-start])
+	return normalizedText(bs[:end-start], in.Unit)
 }
 
 // lineColBelow is the line and column of a position below the floor of a reader parse: those of a

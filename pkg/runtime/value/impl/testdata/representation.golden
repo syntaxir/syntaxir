@@ -1,9 +1,11 @@
-protocol 53
+protocol 54
 const BaseError untyped int = 3
 const BaseList untyped int = 2
 const BaseMissing untyped int = 4
 const BaseString untyped int = 0
 const BaseTuple untyped int = 1
+const ByteIndexBlock untyped int = 64
+const PositionsStride untyped int = 256
 const ShapeBox Shape = 4
 const ShapeError Shape = 3
 const ShapeList Shape = 2
@@ -32,6 +34,8 @@ func Follow(x *Node, d int32) (*Node, int32)
 func Join[N any](a *Chunked[N], b *Chunked[N], shift Shifter[N]) *Chunked[N]
 func KindOf(typ string, rule string) *Kind
 func NewChunked[N any](elems []*N) *Chunked[N]
+func NewPositions(s string) *Positions
+func NewPositionsAt(origin int, chars int, s string, index ByteIndex) *Positions
 func NewRuleKinds(rule string) RuleKinds
 func NodeTypeKind(typ string, base int) *Kind
 func SetField(fs *Fields, name string, v any)
@@ -57,6 +61,10 @@ func splitKids[N any](kids []sub[N], base int32) []sub[N]
 func split[N any](s sub[N], height int, i int, shift Shifter[N]) (*Chunked[N], *Chunked[N])
 func subs[N any](n *chunkNode[N], d int32) []sub[N]
 func writeAll(w io.Writer, data []byte) error
+method (*ByteIndex) Bytes() uint64
+method (*ByteIndex) Clone() ByteIndex
+method (*ByteIndex) FreeBelow(off int)
+method (*ByteIndex) PositionOf(off int) (int, bool)
 method (*Chunked[N]) All() iter.Seq2[int, Ref[N]]
 method (*Chunked[N]) AppendTo(dst []*N, shift Shifter[N]) []*N
 method (*Chunked[N]) Backward() iter.Seq2[int, Ref[N]]
@@ -113,6 +121,11 @@ method (*Node) Start() int
 method (*Node) Text() string
 method (*Node) Type() string
 method (*Node) Value() any
+method (*Positions) Bytes() uint64
+method (*Positions) Covers(pos int) bool
+method (*Positions) OffsetOf(pos int) int
+method (*Positions) PositionOf(off int) int
+method (*Positions) build()
 method (*RuleKinds) Named(k *Kind, rule string) *Kind
 method (*chunkNode[N]) each(i *int, d int32, yield func(int, Ref[N]) bool) bool
 method (*chunkNode[N]) eachBackward(i *int, d int32, yield func(int, Ref[N]) bool) bool
@@ -124,6 +137,7 @@ method (*fieldShifter) value(v any) any
 method (Data[N]) WithElems(elems []*N) Data[N]
 method (Fields) Get(name string) (any, bool)
 method (Fields) Sorted() Fields
+type ByteIndex struct{Counts []int32; Starts []uint64; First int; Chars int; End int}
 type CaptureLocation struct{Name string; Path []int; Side bool; Value any}
 type Chunked[N any] struct{root *chunkNode[N]; height int; dist int32}
 type Copies struct{copies map[Ref[Node]]*Node}
@@ -135,6 +149,8 @@ type JSONOutput struct{W io.Writer; Buf []byte}
 type Kind struct{Type string; Rule string; Reserved int; Base int}
 type Node struct{d Data[Node]}
 type NodeField struct{Name string; Value any}
+type PositionBlock struct{Off int; Pos int}
+type Positions struct{once sync.Once; src string; ascii bool; blocks []PositionBlock; built sync/atomic.Bool; origin int; chars int; units int; index ByteIndex}
 type Ref[N any] struct{Node *N; Dist int32}
 type RuleKinds struct{reserved [9]*Kind}
 type Shape uint8

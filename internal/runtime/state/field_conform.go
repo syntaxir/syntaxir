@@ -21,11 +21,12 @@ func (p *Parser) FieldConforms(t *program.FieldType, v any) bool {
 	return p.actionConforms(t, v)
 }
 
-// CastError reports a cast value that is not of the type it is cast to. pos is the input position
-// where the evaluation started, and gline:gcol the grammar position of the cast (0 if unknown).
-func (p *Parser) CastError(v any, t *program.FieldType, pos, gline, gcol int) error {
-	line, col := p.Input.lineCol(pos)
-	parts := []string{"cannot cast ", TypeName(v), " to ", t.Text, " at input position ", strconv.Itoa(pos),
+// CastError reports a cast value that is not of the type it is cast to. off is the byte offset where
+// the evaluation started, printed in the parse's position unit, and gline:gcol the grammar position of
+// the cast (0 if unknown).
+func (p *Parser) CastError(v any, t *program.FieldType, off, gline, gcol int) error {
+	line, col := p.Input.lineCol(off)
+	parts := []string{"cannot cast ", TypeName(v), " to ", t.Text, " at input position ", strconv.Itoa(p.Input.PositionOf(off)),
 		" (line ", strconv.Itoa(line), ", column ", strconv.Itoa(col), ")"}
 	if gline > 0 {
 		parts = append(parts, "; cast at grammar position ", strconv.Itoa(gline), ":", strconv.Itoa(gcol))

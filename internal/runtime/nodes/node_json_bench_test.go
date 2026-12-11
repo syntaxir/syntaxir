@@ -21,7 +21,7 @@ func BenchmarkNodeJSON(b *testing.B) {
 			b.ReportAllocs()
 			b.ResetTimer()
 			for i := 0; i < b.N; i++ {
-				data, err := value.NodeOf(workload.root).MarshalJSON()
+				data, err := value.NodeOf(workload.root, nil).MarshalJSON()
 				if err != nil {
 					b.Fatal(err)
 				}

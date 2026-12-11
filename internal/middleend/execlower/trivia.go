@@ -304,7 +304,7 @@ func (r *triviaRealizer) guard(g prim.TriviaGuard, leave code.Stmt) code.Stmt {
 		walk = append(walk, run(nil, func() []code.Stmt {
 			reach := append(r.demand(), code.Assign(count, primCall(flow.OpScanReach, prim.Site(g.Site), code.L(start), code.L(count))))
 			return []code.Stmt{
-				primDo(flow.OpAdvance, nil, code.L(size), code.L(size)),
+				primDo(flow.OpAdvance, nil, code.L(size), code.Int(1)),
 				code.Assign(count, code.Add(code.L(count), code.Int(1))),
 				&code.If{Cond: code.Bin("==", code.L(count), code.Int(flow.ScanHotSpan)), Then: &code.Block{Stmts: reach}},
 			}

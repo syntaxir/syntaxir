@@ -24,8 +24,8 @@ func (prog *Program) Parse(start, input string) (value.Node, error) {
 
 // ParseWith parses with options such as the position unit.
 func (prog *Program) ParseWith(start, input string, o ParseOptions) (value.Node, error) {
-	n, err := prog.parseSource(start, textSource(input), nil, o)
-	return value.NodeOf(n), err
+	n, pos, err := prog.parseSource(start, textSource(input), nil, o)
+	return value.NodeOf(n, pos), err
 }
 
 // recognizable reports an error when prog cannot recognize: without the grammar, only the module
@@ -326,7 +326,7 @@ func (prog *Program) Run(p *state.Parser, b Backend, start string) (n *valueimpl
 	if be := prog.backend(b); be == Bytecode || be == BytecodeIterative {
 		stride = prog.vmFor(be, state.FamilyOf(p)).NumSeen()
 	}
-	p.Memo.StartFirstCalls(stride, state.SparseMemo && stride > 64 && p.Loaded() > 1024)
+	p.Memo.StartFirstCalls(stride, state.SparseMemo && stride > 64 && p.Count() > 1024)
 	p.SeedVars()
 	defer func() {
 		if x := recover(); x != nil {
@@ -435,7 +435,10 @@ func (prog *Program) ParseStreamWith(start string, r io.Reader, emit func(value.
 	p.MaxDepth, _ = state.DepthLimit(o, o.Backend) // admitParse rejected an invalid limit
 	p.Expectations = o.Expectations
 	if emit != nil {
-		p.Emit = func(n *valueimpl.Node) error { return emit(value.NodeOf(n)) }
+		p.Emit = func(n *valueimpl.Node) error {
+			// The converter of the live window: Input.Positions rebuilds it only when the window changes.
+			return emit(value.NodeOf(n, p.Input.Positions()))
+		}
 	}
 	p.StreamID = rule.ID
 	p.Diagnostic = o.DiagnosticCallback

@@ -97,7 +97,7 @@ func (d *Document) Parse() (value.Node, error) { return d.ParseWith(d.defaults) 
 // recognition mode must match construction; this method does not merge defaults.
 func (d *Document) ParseWith(o state.ParseOptions) (value.Node, error) {
 	n, err := d.parseStored(o)
-	return value.NodeOf(n), err
+	return value.NodeOf(n, d.in.Positions()), err
 }
 
 // parseStored is ParseWith returning the stored value of the parse.
@@ -150,8 +150,10 @@ func (d *Document) parseWithCapture(o state.ParseOptions, capture func(*state.Pa
 	if err != nil {
 		return nil, err
 	}
-	lim, _ := state.ResolveLimits(o.Limits, uint64(d.in.Loaded()), false)
-	if err := state.CheckInputUnits(lim, uint64(d.in.Loaded())); err != nil {
+	// The input limit counts the parse's unit: characters under CodePoints, not the bytes Loaded counts.
+	units := uint64(d.in.Count())
+	lim, _ := state.ResolveLimits(o.Limits, units, false)
+	if err := state.CheckInputUnits(lim, units); err != nil {
 		return nil, err
 	}
 	c := state.NewBudgetControl(o.Context, lim)
@@ -266,7 +268,7 @@ func (d *Document) finishParse(p *state.Parser) {
 		}
 	}
 	// Keep the tables the parse built on demand, so later parses and edits reuse them.
-	d.in.Offs, d.in.Lines = p.Offs, p.Lines
+	d.in.Lines = p.Lines
 	if p.Aborted {
 		// The parse stopped inside growths and runs: discard its state rather than
 		// sort out which of its results a completed parse would have kept.
@@ -290,40 +292,42 @@ func (d *Document) invalidateParseState() {
 // With byte positions, start and end must lie on character boundaries.
 // Invalid UTF-8 bytes are separate characters; an edit may complete a prefix.
 func (d *Document) Edit(start, end int, text string) error {
-	n := d.in.Loaded()
+	// start and end are positions of the parse's unit. The edit converts them to bytes once, and the
+	// Document, its memo and its edit records keep bytes from here on.
+	n := d.in.Count()
 	if start < 0 || end < start || end > n {
 		return fmt.Errorf("invalid range [%d,%d) for text of length %d", start, end, n)
 	}
-	if d.in.Unit == input.Bytes {
-		for _, pos := range []int{start, end} {
-			var err error
-			if state.DocumentPieceInput && d.in.Pieces != nil {
-				err = d.in.Pieces.ValidBoundary(pos)
-			} else {
-				err = state.ValidBoundary(d.in.Src, input.Bytes, pos)
-			}
-			if err != nil {
-				return err
-			}
+	from, to := d.in.ByteIndex(start), d.in.ByteIndex(end)
+	for _, pos := range []int{from, to} {
+		var err error
+		if state.DocumentPieceInput && d.in.Pieces != nil {
+			err = d.in.Pieces.ValidBoundary(pos)
+		} else {
+			err = state.ValidBoundary(d.in.Src, input.Bytes, pos)
+		}
+		if err != nil {
+			return err
 		}
 	}
 	if err := d.nextVersion(); err != nil {
 		return err
 	}
-	from := d.Version()
-	delta := d.in.Replace(start, end, text)
+	from2 := d.Version()
+	delta := d.in.Replace(from, to, text)
 	d.sequence++
-	d.recordEdit(from, []input.TextEdit{{Start: start, End: end, Text: text}})
+	// The change record keeps the edit in the unit it was made in, as EditBatch does.
+	d.recordEdit(from2, []input.TextEdit{{Start: start, End: end, Text: text}})
 	if state.DocumentPieceInput && d.in.Pieces == nil && d.in.Loaded() >= state.DocumentPieceMinSize {
 		// A small Document can grow into the measured range where the piece
 		// representation wins. Promote once, after the flat edit has completed.
 		d.in.Pieces = state.NewDocumentPieces(d.in.Text(0, d.in.Loaded()), d.in.Unit)
-		d.in.In, d.in.Bs, d.in.Src, d.in.Offs, d.in.SrcOK = nil, nil, "", nil, false
+		d.in.Bs, d.in.Src, d.in.SrcOK = nil, "", false
 	}
 	if len(d.edits) == maxEdits {
 		d.memo, d.edits, d.runs = state.NewMemoTable(), nil, nil
 		return nil
 	}
-	d.edits = state.EditMemo(d.memo, d.edits, state.DocEdit{Start: start, End: end, Delta: delta})
+	d.edits = state.EditMemo(d.memo, d.edits, state.DocEdit{Start: from, End: to, Delta: delta})
 	return nil
 }

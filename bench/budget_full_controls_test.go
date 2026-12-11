@@ -296,17 +296,17 @@ func TestFullFingerprintDetectsObservableGraphChanges(t *testing.T) {
 		return s
 	}
 	str := func(start, end int, text string) value.Node {
-		return value.NodeOf(nodes.NewNode(value.KindString, start, end, text, nil, "", nil, nil))
+		return value.NodeOf(nodes.NewNode(value.KindString, start, end, text, nil, "", nil, nil), nil)
 	}
 	tuple := func(elems ...value.Node) value.Node {
 		stored := make([]*valueimpl.Node, len(elems))
 		for i, e := range elems {
 			stored[i] = nodes.Stored(e)
 		}
-		return value.NodeOf(nodes.NewNode(value.KindTuple, 0, 0, "", stored, "", nil, nil))
+		return value.NodeOf(nodes.NewNode(value.KindTuple, 0, 0, "", stored, "", nil, nil), nil)
 	}
 	object := func(fields ...valueimpl.NodeField) value.Node {
-		return value.NodeOf(nodes.NewNode(value.KindStruct, 0, 0, "", nil, "T", valueimpl.Fields(fields), nil))
+		return value.NodeOf(nodes.NewNode(value.KindStruct, 0, 0, "", nil, "T", valueimpl.Fields(fields), nil), nil)
 	}
 	if hash(str(0, 0, "\xff")) == hash(str(0, 0, "\xfe")) {
 		t.Fatal("raw invalid terminal bytes were replaced")
@@ -325,7 +325,7 @@ func TestFullFingerprintDetectsObservableGraphChanges(t *testing.T) {
 	if hash(fields) == hash(reordered) {
 		t.Fatal("field order was discarded")
 	}
-	if hash(tuple()) == hash(value.NodeOf(nodes.NewNode(value.KindList, 0, 0, "", nil, "", nil, nil))) {
+	if hash(tuple()) == hash(value.NodeOf(nodes.NewNode(value.KindList, 0, 0, "", nil, "", nil, nil), nil)) {
 		t.Fatal("the kind of an empty node was discarded")
 	}
 	shifted := str(1, 2, "x")
@@ -336,7 +336,7 @@ func TestFullFingerprintDetectsObservableGraphChanges(t *testing.T) {
 	if hash(fields) == hash(changed) {
 		t.Fatal("field values were discarded")
 	}
-	if hash(value.NodeOf(nodes.NewNode(value.KindValue, 0, 0, "", nil, "", nil, 1))) == hash(value.NodeOf(nodes.NewNode(value.KindValue, 0, 0, "", nil, "", nil, 2))) {
+	if hash(value.NodeOf(nodes.NewNode(value.KindValue, 0, 0, "", nil, "", nil, 1), nil)) == hash(value.NodeOf(nodes.NewNode(value.KindValue, 0, 0, "", nil, "", nil, 2), nil)) {
 		t.Fatal("carried values were discarded")
 	}
 	cycle := tuple()

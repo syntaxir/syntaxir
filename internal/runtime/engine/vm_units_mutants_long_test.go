@@ -20,7 +20,7 @@ func TestVMUnitsMutantsFail(t *testing.T) {
 			[]printedEdit{{"\t\tcase bytecode.FlowStep:\n", "\t\tcase bytecode.FlowStep:\n\t\t\tp.Spend()\n"}},
 			test, []string{"."}},
 		{"a Flow advance does not count its input",
-			[]printedEdit{{"\t\t\tp.Advance(*at(w, r[0]))\n", "\t\t\tp.Pos += *at(w, r[0])\n"}},
+			[]printedEdit{{"\t\tcase bytecode.FlowAdvance:\n\t\t\tp.AdvanceUnits(*at(w, r[0]), *at(w, r[1]))\n", "\t\tcase bytecode.FlowAdvance:\n\t\t\tp.Pos += *at(w, r[0])\n"}},
 			test, []string{"."}},
 		{"a Flow recovery builds its error without counting it",
 			[]printedEdit{{"p.RecoveryError(*at(w, r[1]), *at(e, r[2]))", "p.MakeError(*at(w, r[1]), *at(e, r[2]))"}},

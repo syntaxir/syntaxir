@@ -84,7 +84,7 @@ func writeJSONValue(w io.Writer, root Node) error {
 		value := frame.n
 		if value.field != 0 {
 			// The handle of a Go value in a field is written as the value its node holds.
-			*frame = jsonFrame(Node{p: value.p, dist: value.dist}, value.scalar())
+			*frame = jsonFrame(Node{p: value.p, dist: value.dist, pos: value.pos}, value.scalar())
 			continue
 		}
 		switch {

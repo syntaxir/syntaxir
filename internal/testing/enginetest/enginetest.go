@@ -153,7 +153,7 @@ func ReferenceTraced(t *testing.T, src string, opts check.Options) (codegentest.
 	traced := func(input string, missing int, call func(codegentest.RuleCall)) (value.Node, error) {
 		return prog.ParseWith("main", input, engine.ParseOptions{Unit: sxirinput.Bytes, MissingTokens: missing, Trace: func(e engine.TraceEvent) {
 			if v, ok := state.TraceValue(e); ok {
-				call(codegentest.RuleCall{Rule: e.Rule, Start: e.Pos, End: e.End, Value: value.NodeOf(v)})
+				call(codegentest.RuleCall{Rule: e.Rule, Start: e.Pos, End: e.End, Value: value.NodeOf(v, nil)})
 			}
 		}})
 	}

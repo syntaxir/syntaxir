@@ -21,11 +21,8 @@ import (
 func TestBudgetTextFallbackBudgetCore(t *testing.T) {
 	t.Parallel()
 	for _, u := range []sxirinput.PositionUnit{sxirinput.Bytes, sxirinput.CodePoints} {
-		in := state.Input{Unit: u, Bs: make([]byte, 8192), In: make([]rune, 256), Control: state.NewBudgetControl(nil, runtime.Limits{Compute: 1})}
-		end := len(in.Bs)
-		if u == sxirinput.CodePoints {
-			end = len(in.In)
-		}
+		in := state.Input{Unit: u, Bs: make([]byte, 8192), Control: state.NewBudgetControl(nil, runtime.Limits{Compute: 1})}
+		end := len(in.Bs) // the input is ASCII: its bytes are its positions in either unit
 		// Reading the text of the input is no event: a limit of one unit does not stop it.
 		if err := statetest.CatchFatal(t, func() { _ = in.Text(0, end) }); err != nil || in.Control.Used != 0 {
 			t.Fatalf("%v materialization error=%v, counted %d units, want neither", u, err, in.Control.Used)
@@ -126,10 +123,9 @@ rule piece = .*`
 func TestBudgetTextStepBudgetAndLazyOffsets(t *testing.T) {
 	t.Parallel()
 	for _, u := range []sxirinput.PositionUnit{sxirinput.Bytes, sxirinput.CodePoints} {
-		in := state.Input{Unit: u, Bs: make([]byte, 4097), In: make([]rune, 129), Control: state.NewBudgetControl(nil, runtime.Limits{Compute: 128})}
-		end := len(in.In)
+		in := state.Input{Unit: u, Bs: make([]byte, 4097), Control: state.NewBudgetControl(nil, runtime.Limits{Compute: 128})}
+		end := len(in.Bs)
 		if u == sxirinput.Bytes {
-			end = len(in.Bs)
 			in.Control.Limits.Compute = 1
 		}
 		// The text counts nothing, whatever the limit.
@@ -139,12 +135,12 @@ func TestBudgetTextStepBudgetAndLazyOffsets(t *testing.T) {
 	}
 	// Building the offsets of a source string is no event either.
 	source := "aé😀z"
-	in := state.Input{Unit: sxirinput.CodePoints, Src: source, SrcOK: true, In: []rune(source), Control: state.NewBudgetControl(nil, runtime.Limits{Compute: 1})}
-	if got := in.Text(1, 3); got != "é😀" || in.Control.Used != 0 {
+	in := state.Input{Unit: sxirinput.CodePoints, Src: source, SrcOK: true, Control: state.NewBudgetControl(nil, runtime.Limits{Compute: 1})}
+	if got := in.Text(1, 7); got != "é😀" || in.Control.Used != 0 {
 		t.Fatalf("lazy offsets text=%q, counted %d units", got, in.Control.Used)
 	}
 	in.Control = state.NewBudgetControl(nil, runtime.Limits{Compute: 100})
-	if got := in.Text(1, 3); got != "é😀" {
+	if got := in.Text(1, 7); got != "é😀" {
 		t.Fatalf("offset retry=%q", got)
 	}
 }

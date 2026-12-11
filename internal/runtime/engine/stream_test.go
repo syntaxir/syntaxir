@@ -125,7 +125,7 @@ func TestParseStreamDiscardsInput(t *testing.T) {
 	maxBuf := 0
 	p := state.NewStreamParser(&prog.sharedProgram, r, sxirinput.CodePoints)
 	p.Emit = func(*valueimpl.Node) error {
-		maxBuf = max(maxBuf, len(p.In))
+		maxBuf = max(maxBuf, len(p.Bs))
 		return nil
 	}
 	main, err := prog.rule(Closure, "main", state.Inlined, nil)

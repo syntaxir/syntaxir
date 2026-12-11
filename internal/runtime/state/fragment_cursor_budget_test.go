@@ -26,7 +26,7 @@ func TestFragmentCursorFallbackInterruption(t *testing.T) {
 	if err := catchFatal(t, func() { in.PrefixByteOffset(source, 2000) }); err != nil {
 		t.Fatalf("conversion under a canceled context: %v", err)
 	}
-	if in.Src != source || in.Offs != nil {
+	if in.Src != source || in.decOffs != nil {
 		t.Fatal("conversion changed source or retained an index")
 	}
 	in.Control = nil

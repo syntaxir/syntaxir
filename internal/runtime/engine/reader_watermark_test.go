@@ -105,7 +105,7 @@ func watermarkState(t testing.TB, prog *Program, in string, o ParseOptions) wate
 	o.Tune.PoisonDropped = true
 	p.SetTuning(o.Tune)
 	_, _ = active.Run(p, o.Backend, prog.ResolveStart("main"))
-	return watermark{p.Floor, len(p.Bs) + len(p.In), p.MaxAnchors()}
+	return watermark{p.Floor, len(p.Bs), p.MaxAnchors()}
 }
 
 // readerDiffers reports whether a reader parse of in, in chunks of 3 bytes, differs from the string

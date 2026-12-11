@@ -58,7 +58,7 @@ func TestMissingTokensLiteralAndUnits(t *testing.T) {
 				t.Fatalf("missing nodes: %v", insertions)
 			}
 			m := insertions[0]
-			if nodes.D(nodes.Stored(m)).Start != pos || nodes.D(nodes.Stored(m)).End != pos || nodes.D(nodes.Stored(m)).Text != "" || errs[0].Pos != int(pos) || errs[0].Col != int(pos)+1 {
+			if m.Start() != int(pos) || m.End() != int(pos) || nodes.D(nodes.Stored(m)).Text != "" || errs[0].Pos != int(pos) || errs[0].Col != int(pos)+1 {
 				t.Fatal("fabricated source range/text or wrong unit", m, errs)
 			}
 			if expected, _ := nodes.D(nodes.Stored(m)).Fields.Get("expected"); expected != ";" {

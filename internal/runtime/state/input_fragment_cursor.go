@@ -6,22 +6,18 @@ import (
 	"syntaxir.dev/sxir/pkg/runtime/input"
 )
 
-// PrefixByteOffset translates a successful batch cursor back to the original
-// source bytes. end is in the input's Unit and must be a successful cursor in
-// source. This is separate from text(): malformed UTF-8 is normalized in node
-// text, but consumed bytes must still refer to the original source snapshot.
+// PrefixByteOffset translates a successful cursor, a count of the parse's unit (characters in
+// CodePoints, bytes in Bytes), to the byte endpoint in the original source. Malformed UTF-8 counts one
+// unit per invalid byte, as the decoder does, and the conversion counts nothing and retains no index.
 func (in *Input) PrefixByteOffset(source string, end int) int {
-	if end == 0 || in.Unit == input.Bytes {
-		return end
+	if in.Unit == input.Bytes {
+		return min(end, len(source))
 	}
-	if len(in.Offs) > end {
-		return int(in.Offs[end])
-	}
-	// Recognition need not build the lazy offset table, and malformed input
-	// cannot use that table. Scan only the consumed prefix, without retaining
-	// another index. Each malformed byte is one decoded replacement scalar.
 	off := 0
-	for i := 0; i < end; i++ {
+	for range end {
+		if off >= len(source) {
+			break
+		}
 		_, size := utf8.DecodeRuneInString(source[off:])
 		off += size
 	}

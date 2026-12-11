@@ -37,7 +37,7 @@ func chunkedTree(n int, chunked bool) Node {
 	root := stored(valueimpl.Data[valueimpl.Node]{Kind: valueimpl.KindOf(valueimpl.TypeTuple, "file"), Start: 0, End: int32(n)})
 	root.D().SetElems([]*valueimpl.Node{items, s})
 	s.D().Fields = valueimpl.Fields{{Name: "xs", Value: list(valueimpl.ListValueKind, true)}, {Name: "n", Value: n}}
-	return NodeOf(root)
+	return NodeOf(root, nil)
 }
 
 // stored returns a new stored node with the representation d.

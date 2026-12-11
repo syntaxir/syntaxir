@@ -25,17 +25,17 @@ func newSnapshotHandle(g *snapshotGraph, ref *snapshotRecord, id int) SnapshotNo
 // Start returns the inclusive start position.
 func (n SnapshotNode) Start() int32 {
 	if n.position != nil {
-		return n.ref.start + n.position.start
+		return n.graph.published(n.ref.start + n.position.start)
 	}
-	return n.record().start
+	return n.graph.published(n.record().start)
 }
 
 // End returns the exclusive end position.
 func (n SnapshotNode) End() int32 {
 	if n.position != nil {
-		return n.ref.end + n.position.end
+		return n.graph.published(n.ref.end + n.position.end)
 	}
-	return n.record().end
+	return n.graph.published(n.record().end)
 }
 
 // Keep version-specific metadata outside the default graph layout.

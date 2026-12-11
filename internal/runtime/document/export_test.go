@@ -51,8 +51,10 @@ func (d *Document) Runner() Runner                           { return d.runner }
 func (d *Document) HasPreviousSnapshot() bool                { return d.previousSnapshot.Value() != nil }
 func (d *Document) ChangeBaseline() *Snapshot                { return d.changes.previous }
 func (d *Document) ParseWithCapture(o state.ParseOptions, capture func(*state.Parser, value.Node, error) error) (value.Node, error) {
-	n, err := d.parseWithCapture(o, func(p *state.Parser, n *valueimpl.Node, err error) error { return capture(p, value.NodeOf(n), err) })
-	return value.NodeOf(n), err
+	n, err := d.parseWithCapture(o, func(p *state.Parser, n *valueimpl.Node, err error) error {
+		return capture(p, value.NodeOf(n, p.Input.Positions()), err)
+	})
+	return value.NodeOf(n, d.in.Positions()), err
 }
 
 // SnapshotRecord identifies one record of a snapshot graph; records compare by identity.

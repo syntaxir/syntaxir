@@ -189,25 +189,25 @@ func (s *sizedReader) Read(b []byte) (int, error) {
 // its default compute budget and its Input limit follow the rule of a reader of chunks (source). A
 // read error other than io.EOF ends the parse with that error.
 func (prog *Program) ParseReaderWith(start string, r io.Reader, o ParseOptions) (value.Node, error) {
-	n, err := prog.parseSource(start, chunkSource(), r, o)
-	return value.NodeOf(n), err
+	n, pos, err := prog.parseSource(start, chunkSource(), r, o)
+	return value.NodeOf(n, pos), err
 }
 
 // ParseReaderAtWith parses the first size bytes of r, read as the parse demands them, with the
 // rule start and the options o. It returns what ParseWith returns for those bytes as a string. A
 // read error ends the parse with that error, and a source shorter than size fails.
 func (prog *Program) ParseReaderAtWith(start string, r io.ReaderAt, size int64, o ParseOptions) (value.Node, error) {
-	n, err := prog.parseSource(start, sizedSource(r, size), &sizedReader{r: r, size: size}, o)
-	return value.NodeOf(n), err
+	n, pos, err := prog.parseSource(start, sizedSource(r, size), &sizedReader{r: r, size: size}, o)
+	return value.NodeOf(n, pos), err
 }
 
 // parseSource parses the input of src as ParseWith parses a string: the string of a text source,
 // or else the input that r yields, read as the parse demands it. A reader parse keeps the whole
 // input that it reads. It returns the stored value of the parse.
-func (prog *Program) parseSource(start string, src source, r io.Reader, o ParseOptions) (n *valueimpl.Node, err error) {
+func (prog *Program) parseSource(start string, src source, r io.Reader, o ParseOptions) (n *valueimpl.Node, pos *valueimpl.Positions, err error) {
 	reportCompute(o, nil)
 	if err := state.ValidateStreamDiagnostics(o, false); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	// Initialization can interrupt before run installs its execution recovery.
 	// Preserve caller panics: run already distinguishes bytecode faults from
@@ -225,11 +225,11 @@ func (prog *Program) parseSource(start string, src source, r io.Reader, o ParseO
 	}()
 	start = prog.ResolveStart(start) // an empty name selects the default start rule
 	if err := prog.checkMode(o, false); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	active, _, control, err := prog.admitParse(start, o, optionsFamily(o), false, src)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	defer reportCompute(o, control)
 	control.Check()
@@ -265,5 +265,6 @@ func (prog *Program) parseSource(start string, src source, r io.Reader, o ParseO
 	if o.Recognize {
 		n = nil
 	}
-	return n, err
+	pos = p.Input.Positions()
+	return n, pos, err
 }

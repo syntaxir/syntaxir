@@ -360,7 +360,7 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 			}
 			b := &code[pc]
 			pc++
-			p.AdvanceUnits(*at(w, b.r[0]), *at(w, b.r[1]))
+			p.AdvanceUnits(*at(w, b.r[0]), 1)
 		case opPosCallJump:
 			// The CALL stays the instruction that fr is suspended at (flowRun.call).
 			*at(w, r[0]) = p.Pos
@@ -494,6 +494,8 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 			}
 		case bytecode.FlowAdvance:
 			p.AdvanceUnits(*at(w, r[0]), *at(w, r[1]))
+		case bytecode.FlowAdvanceChar:
+			p.AdvanceUnits(*at(w, r[0]), 1)
 		case bytecode.FlowInClass:
 			*at(w, r[0]) = b2i(vm.has(p, int32(in.k), rune(*at(w, r[1]))))
 		case bytecode.FlowAtAnchor:

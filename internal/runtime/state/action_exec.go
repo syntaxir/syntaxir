@@ -285,10 +285,10 @@ func (p *Parser) actionMember(c *EvalCtx, kind int, x any, name string, field st
 	if kind >= 1 && kind <= 3 {
 		if nodes.IsNode(n) {
 			if kind == 1 {
-				return any(n.Start()), nil
+				return any(p.nodeStart(n)), nil
 			}
 			if kind == 2 {
-				return any(n.End()), nil
+				return any(p.nodeEnd(n)), nil
 			}
 			if int(nodes.ShapeOf(n)) == 3 {
 				return nil, nil
@@ -407,7 +407,7 @@ func (p *Parser) actionLength(x any) (any, error) {
 			if int(nodes.ShapeOf(n)) == 3 {
 				return any(0), nil
 			}
-			return any(nodeWidth(n)), nil
+			return any(p.nodeWidth(n)), nil
 		}
 		return any(nodeCount(n)), nil
 	}

@@ -34,7 +34,7 @@ func TestStructuralQueryChunkedLists(t *testing.T) {
 		Path []Edge
 	}
 	run := func(q *Query, root *valueimpl.Node, opts ...Option) ([]found, error) {
-		ms, err := q.Matches(value.NodeOf(root), opts...)
+		ms, err := q.Matches(value.NodeOf(root, nil), opts...)
 		var out []found
 		for _, m := range ms {
 			for _, c := range m.Captures {
@@ -66,7 +66,7 @@ func TestStructuralQueryChunkedLists(t *testing.T) {
 		}
 		least := func(root *valueimpl.Node) uint64 {
 			for limit := uint64(1); ; limit++ {
-				if _, err := q.Matches(value.NodeOf(root), WithLimits(runtime.Limits{Compute: limit})); !errors.Is(err, runtime.ErrLimit) {
+				if _, err := q.Matches(value.NodeOf(root, nil), WithLimits(runtime.Limits{Compute: limit})); !errors.Is(err, runtime.ErrLimit) {
 					return limit
 				}
 			}

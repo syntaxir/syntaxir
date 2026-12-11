@@ -51,7 +51,7 @@ func TestSnapshotPositionOverlayCyclesAndTypedNil(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	shifted := nodes.Stored(sxirvalue.NodeOf(root).Clone())
+	shifted := nodes.Stored(sxirvalue.NodeOf(root, nil).Clone())
 	sd := nodes.D(shifted)
 	sd.Start, sd.End = 3, 131
 	for _, n := range valuetest.Elems(sd) {

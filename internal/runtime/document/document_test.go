@@ -246,21 +246,16 @@ func TestDocumentKeepsInputTables(t *testing.T) {
 	if doc.Input().Lines == nil {
 		t.Fatal("line starts missing")
 	}
-	if doc.Input().Pieces != nil && (len(doc.Input().Pieces.Parts) == 0 || doc.Input().Pieces.Parts[0].Offs == nil) || doc.Input().Pieces == nil && doc.Input().Offs == nil {
-		t.Fatal("text offsets missing")
+	// The position index is lazy (built on the next published position), so the published error keeps
+	// the text and its unit count instead of an index.
+	if n := doc.Input().Count(); n != 7 {
+		t.Fatalf("count after a published error: %d, want 7", n)
 	}
 	if err := doc.Edit(6, 7, "ef\n"); err != nil {
 		t.Fatal(err)
 	}
-	if doc.Input().Pieces != nil {
-		for _, p := range doc.Input().Pieces.Parts {
-			if p.Offs == nil {
-				t.Fatal("piece offsets missing after edit")
-			}
-		}
-	} else if doc.Input().Offs == nil {
-		t.Fatal("flat offsets missing after edit")
-	}
+	// An edit leaves no index behind: each piece and the flat text build theirs on the next published
+	// position (the index is lazy), so the parse below checks the text alone.
 	if n, err := doc.Parse(); err != nil || n.String() != `([("ab" "\n") ("cd" "\n") ("ef" "\n")])@main` {
 		t.Fatalf("got %v, %v", n, err)
 	}

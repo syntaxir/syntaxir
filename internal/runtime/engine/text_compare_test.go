@@ -52,7 +52,7 @@ func parseSteps(t *testing.T, prog *Program, backend Backend, unit sxirinput.Pos
 	p.MaxDepth, _ = state.DepthLimit(o, o.Backend) // the options of these tests are valid
 	p.DeferMemo = true
 	n, err := active.Run(p, o.Backend, "main")
-	return control.Used, codegentest.ResultJSON(value.NodeOf(n), err)
+	return control.Used, codegentest.ResultJSON(value.NodeOf(n, p.Input.Positions()), err)
 }
 
 // textCompareEdgeGrammar compares fields in actions that fail, read the built-in members of a

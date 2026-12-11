@@ -71,7 +71,7 @@ func TestNodeFrameScratchReleaseOwnership(t *testing.T) {
 	captured := p.NewNode(Data{Kind: valueimpl.MatchKind, Text: "é", Start: 1, End: 2, Terminal: true})
 	f.Vals[0] = captured
 	result := p.AttachCaptures(nil, []string{"x", "missing"}, f, 0, 2)
-	before, err := json.Marshal(sxirvalue.NodeOf(result))
+	before, err := json.Marshal(sxirvalue.NodeOf(result, nil))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -100,7 +100,7 @@ func TestNodeFrameScratchReleaseOwnership(t *testing.T) {
 	a := p.captureScratch
 	a.alloc(2).Vals[0] = nodeOfData(&Data{Text: "replacement"})
 	defer a.reset(fullKeep())
-	after, err := json.Marshal(sxirvalue.NodeOf(result))
+	after, err := json.Marshal(sxirvalue.NodeOf(result, nil))
 	if err != nil || string(before) != string(after) || D(captured).Text != "é" {
 		t.Fatal("scratch reuse changed a retained Node")
 	}

@@ -105,12 +105,12 @@ func TestTextDecodesInvalidInputOnce(t *testing.T) {
 	// Decoding the input is no event: it counts no unit, so a limit with no room does not stop it.
 	c.Limits.Compute = c.Used
 	var got string
-	if err := statetest.CatchFatal(t, func() { got = in.Text(0, 2000) }); err != nil || got != want || c.Used != c.Limits.Compute {
+	if err := statetest.CatchFatal(t, func() { got = in.Text(0, len(source)) }); err != nil || got != want || c.Used != c.Limits.Compute {
 		t.Fatalf("decoding with no room: error %v, counted %d", err, c.Used-c.Limits.Compute)
 	}
 	c.Limits.Compute = 1 << 30
 	used := c.Used
-	if got := in.Text(1, 1999); got != want[len("é"):len(want)-len("�")] {
+	if got := in.Text(len("é"), len(source)-len("\xff")); got != want[len("é"):len(want)-len("�")] {
 		t.Fatal("decoded substring differs")
 	}
 	if c.Used != used {
@@ -119,11 +119,11 @@ func TestTextDecodesInvalidInputOnce(t *testing.T) {
 
 	// An edit of a flat Document decodes its source again.
 	doc := state.NewTextInput("a\xffb", input.CodePoints, false)
-	if got := doc.Text(0, 3); got != "a�b" {
+	if got := doc.Text(0, len("a\xffb")); got != "a�b" {
 		t.Fatalf("text %q", got)
 	}
 	doc.Replace(1, 2, "\xfe\xfd")
-	if got := doc.Text(0, 4); got != "a��b" {
+	if got := doc.Text(0, len("a\uFFFD\uFFFDb")); got != "a��b" { // Replace stores the text as valid UTF-8 under code points
 		t.Fatalf("text after an edit %q", got)
 	}
 }
@@ -134,8 +134,15 @@ func TestDocumentPieceTextFlattensOnce(t *testing.T) {
 		t.Skip("piece input is disabled")
 	}
 	for _, unit := range []input.PositionUnit{input.Bytes, input.CodePoints} {
-		pieces := state.NewDocumentPieces(strings.Repeat("é", 8192), unit)
-		pieces.Replace(10, 11, "x\xff")
+		orig := strings.Repeat("é", 8192)
+		origAt := func(i int) int { // the byte offset of position i of the source before the edit
+			if unit == input.Bytes {
+				return i
+			}
+			return len(string([]rune(orig)[:i]))
+		}
+		pieces := state.NewDocumentPieces(orig, unit)
+		pieces.Replace(origAt(10), origAt(11), "x\xff")
 		c := state.NewBudgetControl(nil, runtime.Limits{Compute: 1 << 30})
 		in := state.Input{Unit: unit, Eof: true, BaseLine: 1, BaseCol: 1, Pieces: pieces, Control: c}
 		flat := strings.Repeat("é", 8192)
@@ -152,25 +159,29 @@ func TestDocumentPieceTextFlattensOnce(t *testing.T) {
 		}
 		n := pieces.N
 		// A text within one piece neither copies nor flattens.
-		if got := in.Text(100, 200); got != flat[at(100):at(200)] || c.Used != 0 || pieces.FullOK {
+		if got := in.Text(at(100), at(200)); got != flat[at(100):at(200)] || c.Used != 0 || pieces.FullOK {
 			t.Fatalf("%v: text within a piece spent %d (flattened %t)", unit, c.Used, pieces.FullOK)
 		}
 		// Texts across pieces are copied while the copies stay shorter than the document;
 		// the one that would reach its length flattens the document.
-		for range (n - 1) / 95 {
-			if got := in.Text(5, 100); got != flat[at(5):at(100)] || pieces.FullOK {
-				t.Fatalf("%v: crossing text differs or flattened early", unit)
+		for range (n - 1) / (at(100) - at(5)) { // the copies are in bytes: 95 characters in Bytes, more in code points
+			if got := in.Text(at(5), at(100)); got != flat[at(5):at(100)] || pieces.FullOK {
+				t.Fatalf("%v: crossing text differs or flattened early: got %q (%d bytes) want %q, flattened %t", unit, got, len(got), flat[at(5):at(100)], pieces.FullOK)
 			}
 		}
-		if got := in.Text(5, 100); got != flat[at(5):at(100)] || !pieces.FullOK {
+		if got := in.Text(at(5), at(100)); got != flat[at(5):at(100)] || !pieces.FullOK {
 			t.Fatalf("%v: crossing text differs or did not flatten", unit)
 		}
 		if c.Used > uint64(4*len(flat)) {
 			t.Fatalf("%v: copies and flattening spent %d for a document of %d bytes", unit, c.Used, len(flat))
 		}
 		used := c.Used
-		for _, r := range [][2]int{{0, n}, {3, n - 3}, {9, 12}} {
-			if got := in.Text(r[0], r[1]); got != flat[at(r[0]):at(r[1])] {
+		units := len(flat) // the positions of the whole text, in the unit
+		if unit != input.Bytes {
+			units = len([]rune(flat))
+		}
+		for _, r := range [][2]int{{0, units}, {3, units - 3}, {9, 12}} {
+			if got := in.Text(at(r[0]), at(r[1])); got != flat[at(r[0]):at(r[1])] {
 				t.Fatalf("%v: text %v differs", unit, r)
 			}
 		}
@@ -178,11 +189,11 @@ func TestDocumentPieceTextFlattensOnce(t *testing.T) {
 			t.Fatalf("%v: texts of a flattened document spent %d", unit, c.Used-used)
 		}
 		// An edit discards the flattened copy and the count of copies.
-		pieces.Replace(0, 1, "y")
+		pieces.Replace(at(0), at(1), "y")
 		if pieces.FullOK {
 			t.Fatalf("%v: an edit kept the flattened copy", unit)
 		}
-		if got := in.Text(0, 12); got[0] != 'y' || got[1:] != flat[at(1):at(12)] || pieces.FullOK {
+		if got := in.Text(0, 1+at(12)-at(1)); got[0] != 'y' || got[1:] != flat[at(1):at(12)] || pieces.FullOK {
 			t.Fatalf("%v: text after an edit %q", unit, got)
 		}
 	}

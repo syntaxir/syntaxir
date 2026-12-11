@@ -114,7 +114,7 @@ func TestNodeWriteJSONMatchesReferenceShape(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		got, err := sxirvalue.NodeOf(n).MarshalJSON()
+		got, err := sxirvalue.NodeOf(n, nil).MarshalJSON()
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -122,7 +122,7 @@ func TestNodeWriteJSONMatchesReferenceShape(t *testing.T) {
 			t.Fatalf("MarshalJSON mismatch\n got: %s\nwant: %s", got, want)
 		}
 		var streamed bytes.Buffer
-		if err := sxirvalue.NodeOf(n).WriteJSON(&streamed); err != nil {
+		if err := sxirvalue.NodeOf(n, nil).WriteJSON(&streamed); err != nil {
 			t.Fatal(err)
 		}
 		if !bytes.Equal(streamed.Bytes(), want) {
@@ -134,22 +134,22 @@ func TestNodeWriteJSONMatchesReferenceShape(t *testing.T) {
 func TestNodeWriteJSONNilAndFields(t *testing.T) {
 	t.Parallel()
 	var n *valueimpl.Node
-	got, err := sxirvalue.NodeOf(n).MarshalJSON()
+	got, err := sxirvalue.NodeOf(n, nil).MarshalJSON()
 	if err != nil || string(got) != "null" {
 		t.Fatalf("nil MarshalJSON = %q, %v; want null, nil", got, err)
 	}
-	data, err := json.Marshal(sxirvalue.NodeOf(n))
+	data, err := json.Marshal(sxirvalue.NodeOf(n, nil))
 	if err != nil || string(data) != "null" {
 		t.Fatalf("json.Marshal nil Node = %q, %v; want null, nil", data, err)
 	}
 	var streamed bytes.Buffer
-	if err := sxirvalue.NodeOf(n).WriteJSON(&streamed); err != nil || streamed.String() != "null" {
+	if err := sxirvalue.NodeOf(n, nil).WriteJSON(&streamed); err != nil || streamed.String() != "null" {
 		t.Fatalf("nil WriteJSON = %q, %v; want null, nil", streamed.String(), err)
 	}
 
 	// The fields of a struct encode as an object with names in lexicographic order.
 	fields := valueimpl.Fields{{Name: "child", Value: nodes.Ptr(nodes.Data{Kind: valueimpl.MatchKind, Text: "x"})}, {Name: "bytes", Value: []byte{1, 2}}}
-	got, err = sxirvalue.NodeOf(nodes.NewNode(sxirvalue.KindStruct, 0, 0, "", nil, "T", fields, nil)).MarshalJSON()
+	got, err = sxirvalue.NodeOf(nodes.NewNode(sxirvalue.KindStruct, 0, 0, "", nil, "T", fields, nil), nil).MarshalJSON()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -157,7 +157,7 @@ func TestNodeWriteJSONNilAndFields(t *testing.T) {
 		t.Fatalf("struct fields JSON = %s, want it to contain %s", got, want)
 	}
 	listFields := valueimpl.Fields{{Name: "nil", Value: []any(nil)}, {Name: "empty", Value: []any{}}}
-	got, err = sxirvalue.NodeOf(nodes.NewNode(sxirvalue.KindStruct, 0, 0, "", nil, "T", listFields, nil)).MarshalJSON()
+	got, err = sxirvalue.NodeOf(nodes.NewNode(sxirvalue.KindStruct, 0, 0, "", nil, "T", listFields, nil), nil).MarshalJSON()
 	if err != nil || !strings.Contains(string(got), `{"empty":[],"nil":null}`) {
 		t.Fatalf("struct nil/empty list fields JSON = %s, %v; want {\"empty\":[],\"nil\":null} in it", got, err)
 	}
@@ -167,7 +167,7 @@ func TestNodeWriteJSONSharedNodesAndCycles(t *testing.T) {
 	t.Parallel()
 	leaf := nodes.Ptr(nodes.Data{Kind: valueimpl.MatchKind, Text: "shared"})
 	root := nodes.Ptr(nodes.Data{Kind: valueimpl.SeqKind}.WithElems([]*valueimpl.Node{leaf, leaf}))
-	data, err := sxirvalue.NodeOf(root).MarshalJSON()
+	data, err := sxirvalue.NodeOf(root, nil).MarshalJSON()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -197,7 +197,7 @@ func TestNodeWriteJSONSharedNodesAndCycles(t *testing.T) {
 		}},
 	} {
 		t.Run(makeCycle.name, func(t *testing.T) {
-			_, err := sxirvalue.NodeOf(makeCycle.make()).MarshalJSON()
+			_, err := sxirvalue.NodeOf(makeCycle.make(), nil).MarshalJSON()
 			var cycle *json.UnsupportedValueError
 			if !errors.As(err, &cycle) {
 				t.Fatalf("MarshalJSON error = %T %v, want *json.UnsupportedValueError", err, err)
@@ -220,9 +220,9 @@ func TestNodeWriteJSONPreservesLeafErrors(t *testing.T) {
 	want := errors.New("leaf cause")
 	n := nodes.Ptr(nodes.Data{Kind: valueimpl.KindOf("R", ""), Fields: valueimpl.Fields{{Name: "bad", Value: failingJSONValue{want}}}})
 	for name, err := range map[string]error{
-		"WriteJSON":    sxirvalue.NodeOf(n).WriteJSON(io.Discard),
-		"MarshalJSON":  func() error { _, err := sxirvalue.NodeOf(n).MarshalJSON(); return err }(),
-		"json.Marshal": func() error { _, err := json.Marshal(sxirvalue.NodeOf(n)); return err }(),
+		"WriteJSON":    sxirvalue.NodeOf(n, nil).WriteJSON(io.Discard),
+		"MarshalJSON":  func() error { _, err := sxirvalue.NodeOf(n, nil).MarshalJSON(); return err }(),
+		"json.Marshal": func() error { _, err := json.Marshal(sxirvalue.NodeOf(n, nil)); return err }(),
 	} {
 		var marshalerErr *json.MarshalerError
 		var sentinel sentinelJSONError
@@ -243,16 +243,16 @@ func TestNodeWriteJSONDeepAndStandardLibraryLimit(t *testing.T) {
 		current = child
 	}
 	var sink countingWriter
-	if err := sxirvalue.NodeOf(root).WriteJSON(&sink); err != nil {
+	if err := sxirvalue.NodeOf(root, nil).WriteJSON(&sink); err != nil {
 		t.Fatal(err)
 	}
 	if sink.n < depth*20 {
 		t.Fatalf("WriteJSON wrote only %d bytes for %d nodes", sink.n, depth)
 	}
-	if _, err := sxirvalue.NodeOf(root).MarshalJSON(); err != nil {
+	if _, err := sxirvalue.NodeOf(root, nil).MarshalJSON(); err != nil {
 		t.Fatalf("direct MarshalJSON failed at depth %d: %v", depth, err)
 	}
-	if _, err := json.Marshal(sxirvalue.NodeOf(root)); err == nil {
+	if _, err := json.Marshal(sxirvalue.NodeOf(root, nil)); err == nil {
 		t.Fatalf("encoding/json unexpectedly accepted %d nested nodes; its output scanner limit remains a boundary", depth)
 	} else {
 		var marshalerErr *json.MarshalerError
@@ -273,7 +273,7 @@ func TestNodeWriteJSONDeepSliceChain(t *testing.T) {
 		n = nodes.Ptr(nodes.Data{Fields: valueimpl.Fields{{Name: "next", Value: []any{n}}}})
 	}
 	var sink countingWriter
-	if err := sxirvalue.NodeOf(n).WriteJSON(&sink); err != nil {
+	if err := sxirvalue.NodeOf(n, nil).WriteJSON(&sink); err != nil {
 		t.Fatal(err)
 	}
 	if sink.n < depth*20 {
@@ -288,7 +288,7 @@ func (w *countingWriter) Write(p []byte) (int, error) { w.n += len(p); return le
 func TestNodeWriteJSONShortWriter(t *testing.T) {
 	t.Parallel()
 	n := nodes.Ptr(nodes.Data{Kind: valueimpl.MatchKind, Text: "x"})
-	err := sxirvalue.NodeOf(n).WriteJSON(shortWriter{})
+	err := sxirvalue.NodeOf(n, nil).WriteJSON(shortWriter{})
 	if !errors.Is(err, io.ErrShortWrite) {
 		t.Fatalf("WriteJSON short write error = %v, want io.ErrShortWrite", err)
 	}
@@ -311,7 +311,7 @@ func TestNodeWriteJSONLargeScalarAcrossBufferBoundary(t *testing.T) {
 		t.Fatal(err)
 	}
 	var got bytes.Buffer
-	if err := sxirvalue.NodeOf(n).WriteJSON(&got); err != nil {
+	if err := sxirvalue.NodeOf(n, nil).WriteJSON(&got); err != nil {
 		t.Fatal(err)
 	}
 	if !bytes.Equal(got.Bytes(), want) {
@@ -340,7 +340,7 @@ func TestNodeWriteJSONPartialWriteErrorAfterFlush(t *testing.T) {
 	n := nodes.Ptr(nodes.Data{Kind: valueimpl.MatchKind, Text: strings.Repeat("x", 600)})
 	wantErr := errors.New("writer failed")
 	w := &partialAfterFlushWriter{err: wantErr}
-	err := sxirvalue.NodeOf(n).WriteJSON(w)
+	err := sxirvalue.NodeOf(n, nil).WriteJSON(w)
 	if !errors.Is(err, wantErr) {
 		t.Fatalf("WriteJSON error = %v, want writer error", err)
 	}
@@ -360,7 +360,7 @@ func TestNodeWriteJSONPartialWriteErrorAfterFlush(t *testing.T) {
 func TestNodeWriteJSONInvalidValueParity(t *testing.T) {
 	t.Parallel()
 	n := nodes.Ptr(nodes.Data{Kind: valueimpl.KindOf("R", ""), Fields: valueimpl.Fields{{Name: "bad", Value: math.NaN()}}})
-	_, gotErr := sxirvalue.NodeOf(n).MarshalJSON()
+	_, gotErr := sxirvalue.NodeOf(n, nil).MarshalJSON()
 	_, wantErr := json.Marshal(struct {
 		Type   string         `json:"type"`
 		Start  int32          `json:"start"`
@@ -377,7 +377,7 @@ func TestNodeJSONSliceIdentityAllowsRepeatedAcyclicEdges(t *testing.T) {
 	t.Parallel()
 	shared := []any{"ok"}
 	n := nodes.Ptr(nodes.Data{Kind: valueimpl.KindOf("R", ""), Fields: valueimpl.Fields{{Name: "a", Value: shared}, {Name: "b", Value: shared}}})
-	got, err := sxirvalue.NodeOf(n).MarshalJSON()
+	got, err := sxirvalue.NodeOf(n, nil).MarshalJSON()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -392,7 +392,7 @@ func TestNodeWriteJSONSliceIdentityIgnoresCapacity(t *testing.T) {
 	x[0] = x[:1:1]
 	root := nodes.Ptr(nodes.Data{Fields: valueimpl.Fields{{Name: "x", Value: x}}})
 	var prefix bytes.Buffer
-	err := sxirvalue.NodeOf(root).WriteJSON(&prefix)
+	err := sxirvalue.NodeOf(root, nil).WriteJSON(&prefix)
 	var cycle *json.UnsupportedValueError
 	if !errors.As(err, &cycle) {
 		t.Fatalf("capacity-limited slice cycle = %v, want UnsupportedValueError", err)
@@ -402,7 +402,7 @@ func TestNodeWriteJSONSliceIdentityIgnoresCapacity(t *testing.T) {
 	if prefix.String() != wantPrefix {
 		t.Fatalf("cycle prefix = %q, want %q", prefix.String(), wantPrefix)
 	}
-	if data, err := sxirvalue.NodeOf(root).MarshalJSON(); data != nil || !errors.As(err, &cycle) {
+	if data, err := sxirvalue.NodeOf(root, nil).MarshalJSON(); data != nil || !errors.As(err, &cycle) {
 		t.Fatalf("MarshalJSON cycle = %q, %v, want nil bytes and UnsupportedValueError", data, err)
 	}
 }

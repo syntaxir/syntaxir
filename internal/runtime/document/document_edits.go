@@ -49,7 +49,8 @@ func (d *Document) EditBatch(base DocumentVersion, edits ...input.TextEdit) erro
 	if len(edits) == 0 {
 		return nil
 	}
-	n := d.in.Loaded()
+	// The edits are in the Document's position unit; the text is spliced in bytes, converted once here.
+	n := d.in.Count()
 	for i, edit := range edits {
 		fail := func(err error) error { return fmt.Errorf("edit %d [%d,%d): %w", i, edit.Start, edit.End, err) }
 		if edit.Start < 0 || edit.End < edit.Start || edit.End > n {
@@ -85,7 +86,14 @@ func (d *Document) EditBatch(base DocumentVersion, edits ...input.TextEdit) erro
 		source.Pieces = &pieces
 	}
 	var parts []string
-	finalUnits, finalBytes, pos := 0, 0, 0
+	finalUnits, finalBytes := 0, 0
+	// bounds holds the byte offsets of each edit's range: the text is spliced in bytes, while the
+	// units of the copied text are counted from the unit positions of the edits.
+	bounds := make([][2]int, len(edits))
+	for i, edit := range edits {
+		bounds[i] = [2]int{source.ByteIndex(edit.Start), source.ByteIndex(edit.End)}
+	}
+	pos, bpos := 0, 0
 	add := func(text string, units int) error {
 		var err error
 		finalUnits, err = checkedDocumentLength(finalUnits, units)
@@ -100,7 +108,7 @@ func (d *Document) EditBatch(base DocumentVersion, edits ...input.TextEdit) erro
 		return nil
 	}
 	for i, edit := range edits {
-		if err := add(source.Text(pos, edit.Start), edit.Start-pos); err != nil {
+		if err := add(source.Text(bpos, bounds[i][0]), edit.Start-pos); err != nil {
 			return fmt.Errorf("edit %d [%d,%d): %w", i, edit.Start, edit.End, err)
 		}
 		text := edit.Text
@@ -111,9 +119,9 @@ func (d *Document) EditBatch(base DocumentVersion, edits ...input.TextEdit) erro
 		if err := add(text, units); err != nil {
 			return fmt.Errorf("edit %d [%d,%d): %w", i, edit.Start, edit.End, err)
 		}
-		pos = edit.End
+		pos, bpos = edit.End, bounds[i][1]
 	}
-	if err := add(source.Text(pos, n), n-pos); err != nil {
+	if err := add(source.Text(bpos, d.in.Loaded()), n-pos); err != nil {
 		return fmt.Errorf("edit %d [%d,%d): %w", len(edits)-1, edits[len(edits)-1].Start, edits[len(edits)-1].End, err)
 	}
 	var builder strings.Builder

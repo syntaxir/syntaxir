@@ -17,8 +17,23 @@ import (
 	"syntaxir.dev/sxir/pkg/runtime/input"
 )
 
+// fallbackTextInput returns the input of the window bytes, or of the UTF-8 of runes when runes is not
+// nil, at the byte offset base. Its positions are byte offsets, as the window's are.
 func fallbackTextInput(unit input.PositionUnit, base int, bytes []byte, runes []rune, control *state.BudgetControl) state.Input {
-	return state.Input{Unit: unit, Base: base, Bs: bytes, In: runes, Control: control}
+	if runes != nil {
+		bytes = []byte(string(runes))
+	}
+	return state.Input{Unit: unit, Base: base, Bs: bytes, Control: control}
+}
+
+// runeOffsets returns the byte offset of each rune of runes in its UTF-8 window, with the end of the
+// window last: offs[i] is where runes[i] begins, and an invalid rune takes the bytes of U+FFFD.
+func runeOffsets(runes []rune) []int {
+	offs := make([]int, len(runes)+1)
+	for i, r := range runes {
+		offs[i+1] = offs[i] + len(string(r))
+	}
+	return offs
 }
 
 func TestBudgetInputTextNativeParityAndDetachedResult(t *testing.T) {
@@ -70,7 +85,8 @@ func TestBudgetInputTextNativeParityAndDetachedResult(t *testing.T) {
 		}
 		start, end := 2, n+2
 		in := fallbackTextInput(input.CodePoints, 9, nil, runes, state.NewBudgetControl(nil, runtime.Limits{Compute: 100_000}))
-		got := in.Text(9+start, 9+end)
+		bo := runeOffsets(runes)
+		got := in.Text(9+bo[start], 9+bo[end])
 		want := string(runes[start:end])
 		if got != want {
 			t.Fatalf("CodePoints length %d text = %q, want %q", n, got, want)
@@ -110,14 +126,14 @@ func TestBudgetInputTextChunkInterruptionLeavesSourceAndRetries(t *testing.T) {
 	}
 	runeBefore := append([]rune(nil), runeSource...)
 	runeInput := fallbackTextInput(input.CodePoints, 0, nil, runeSource, state.NewBudgetControl(nil, runtime.Limits{Compute: 257}))
-	if err := statetest.CatchFatal(t, func() { _ = runeInput.Text(0, len(runeSource)) }); err != nil {
+	if err := statetest.CatchFatal(t, func() { _ = runeInput.Text(0, len(string(runeSource))) }); err != nil {
 		t.Fatalf("CodePoints encoding error = %v, want none", err)
 	}
 	if !reflect.DeepEqual(runeSource, runeBefore) || runeInput.Control.Used != 0 {
 		t.Fatalf("CodePoints encoding mutated source or counted %d units, want none", runeInput.Control.Used)
 	}
 	runeInput.Control = state.NewBudgetControl(nil, runtime.Limits{Compute: 10_000})
-	if got, want := runeInput.Text(0, len(runeSource)), string(runeSource); got != want {
+	if got, want := runeInput.Text(0, len(string(runeSource))), string(runeSource); got != want {
 		t.Fatal("CodePoints retry differs from native conversion")
 	}
 }
@@ -139,7 +155,7 @@ func TestBudgetInputTextPollingCancellationAtCopyAndEncoding(t *testing.T) {
 		runes[i] = '語'
 	}
 	runeInput := fallbackTextInput(input.CodePoints, 0, nil, runes, state.NewBudgetControl(statetest.NewPollingContext(3), runtime.Limits{}))
-	if err := statetest.CatchFatal(t, func() { _ = runeInput.Text(0, len(runes)) }); err != nil {
+	if err := statetest.CatchFatal(t, func() { _ = runeInput.Text(0, len(string(runes))) }); err != nil {
 		t.Fatalf("CodePoints encoding = %v, want no interruption", err)
 	}
 	if runeInput.Control.Used != 0 {
@@ -163,7 +179,7 @@ func TestBudgetInputTextSourceSubstringRemainsConstantBudget(t *testing.T) {
 	for i := range offs {
 		offs[i] = int32(i)
 	}
-	codePointInput := state.Input{Unit: input.CodePoints, In: runes, Src: long, SrcOK: true, Offs: offs, Control: state.NewBudgetControl(nil, runtime.Limits{Compute: 1})}
+	codePointInput := state.Input{Unit: input.CodePoints, Bs: []byte(long), Src: long, SrcOK: true, Control: state.NewBudgetControl(nil, runtime.Limits{Compute: 1})}
 	if got := codePointInput.Text(1024, 7168); got != long[1024:7168] {
 		t.Fatal("CodePoints source substring mismatch")
 	}

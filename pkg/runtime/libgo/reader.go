@@ -246,7 +246,7 @@ func RunParseSource(r *Rule, src ReaderSource, opts []sxirruntime.ParseOption) (
 // RunParseSourceResolved is for generated parsers; not a stable API.
 func RunParseSourceResolved(r *Rule, src ReaderSource, o parseOptions) (sxirvalue.Node, error) {
 	n, err := runParseSourceResolved(r, src, o)
-	return sxirvalue.NodeOf(n), err
+	return sxirvalue.NodeOf(n, nil), err
 }
 
 // runParseSourceResolved parses the input of src with rule r and returns its stored value.

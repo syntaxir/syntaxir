@@ -190,7 +190,7 @@ func TestBudgetDocumentShiftSharedEmptyGraph(t *testing.T) {
 	empty := nodes.Ptr(nodes.Data{Start: 0, End: 0})
 	leaf := nodes.Ptr(nodes.Data{Start: 3, End: 4})
 	root := nodes.Ptr(nodes.Data{Start: 0, End: 0, Fields: valueimpl.Fields{{Name: "empty", Value: empty}, {Name: "leaf", Value: leaf}}}.WithElems([]*valueimpl.Node{empty, leaf}))
-	clone := value.NodeOf(root).Clone()
+	clone := value.NodeOf(root, nil).Clone()
 	history := codegentest.ResultJSON(clone, nil)
 	p := statetest.NewBudgetParser(runtime.Limits{Compute: 32})
 	e := &state.MemoEntry{Node: root}

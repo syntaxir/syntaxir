@@ -79,7 +79,7 @@ type Word = node[string]`)
 				t.Fatalf("initial parse: %v, %v", old, err)
 			}
 			for range 512 {
-				pos := doc.Input().Loaded()
+				pos := doc.Input().Count()
 				if err := doc.Edit(pos, pos, "a"); err != nil {
 					t.Fatal(err)
 				}

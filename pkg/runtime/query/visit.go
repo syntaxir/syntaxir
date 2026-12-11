@@ -38,9 +38,9 @@ func unbox(n value.Node) any {
 }
 
 // unboxStored returns what the field or capture value v of the node at distance dist stands for.
-func unboxStored(v any, dist int32) any {
+func unboxStored(ctx value.Node, v any, dist int32) any {
 	if n, ok := v.(*valueimpl.Node); ok {
-		return unbox(value.NodeAt(n, dist))
+		return unbox(ctx.ResultNodeAt(n, dist))
 	}
 	return v
 }
@@ -95,7 +95,7 @@ func visitGraph(root value.Node, b *budget, visit func(graphVisit) error) error 
 			fields := append(valueimpl.Fields(nil), d.Fields...)
 			sort.SliceStable(fields, func(i, j int) bool { return fields[i].Name < fields[j].Name })
 			for i := len(fields) - 1; i >= 0; i-- {
-				if err := push(unboxStored(fields[i].Value, dist), Edge{Kind: "field", Name: fields[i].Name}); err != nil {
+				if err := push(unboxStored(root, fields[i].Value, dist), Edge{Kind: "field", Name: fields[i].Name}); err != nil {
 					return err
 				}
 			}
@@ -107,14 +107,14 @@ func visitGraph(root value.Node, b *budget, visit func(graphVisit) error) error 
 				locations := valueimpl.CaptureLocationsOf(p)
 				for i := len(locations) - 1; i >= 0; i-- {
 					if c := locations[i]; c.Side {
-						if err := push(unboxStored(c.Value, dist), Edge{Kind: "capture", Name: c.Name}); err != nil {
+						if err := push(unboxStored(root, c.Value, dist), Edge{Kind: "capture", Name: c.Name}); err != nil {
 							return err
 						}
 					}
 				}
 			}
 			for i, c := range d.Backward() {
-				if err := push(unboxStored(c.Node, dist+c.Dist), Edge{Kind: "element", Index: i}); err != nil {
+				if err := push(unboxStored(root, c.Node, dist+c.Dist), Edge{Kind: "element", Index: i}); err != nil {
 					return err
 				}
 			}

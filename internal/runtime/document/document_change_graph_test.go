@@ -24,7 +24,7 @@ func changeGraphSnapshot(t *testing.T, root *valueimpl.Node) *Snapshot {
 }
 
 // cloneStored returns a deep copy of the stored tree n (value.Node.Clone).
-func cloneStored(n *valueimpl.Node) *valueimpl.Node { return nodes.Stored(value.NodeOf(n).Clone()) }
+func cloneStored(n *valueimpl.Node) *valueimpl.Node { return nodes.Stored(value.NodeOf(n, nil).Clone()) }
 
 func TestDocumentChangesConservativeGraphEquality(t *testing.T) {
 	leaf := func() *valueimpl.Node {

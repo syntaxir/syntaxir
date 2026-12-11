@@ -13,6 +13,7 @@ import (
 	"syntaxir.dev/sxir/internal/ir/code/exec/ref"
 	"syntaxir.dev/sxir/internal/runtime/nodes"
 	"syntaxir.dev/sxir/internal/runtime/program"
+	"syntaxir.dev/sxir/pkg/runtime/input"
 	"syntaxir.dev/sxir/pkg/runtime/value"
 	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
@@ -45,6 +46,8 @@ func newRuleMachine(cfg ref.Config, controlled bool) conform.Impl {
 	case meteredEngine:
 		base = e.engineMachine
 	}
+	// The harness has no text, so its positions are abstract byte offsets.
+	base.p.Input.Unit = input.Bytes
 	base.p.MemoAll = cfg.Document
 	// As the parses of a Document and of a stream set it.
 	base.p.DeferMemo = !cfg.Document && !cfg.Stream

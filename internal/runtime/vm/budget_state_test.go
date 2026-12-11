@@ -30,7 +30,7 @@ func TestBudgetStateOperatorsRuleFrameSnapshotAndRestoration(t *testing.T) {
 			// (spec/runtime/parsing.md#compute-units).
 			p := stateBudgetParser(runtime.Limits{Compute: limit})
 			retained := value.Ptr(value.Data{Text: "retained", Fields: valueimpl.Fields{{Name: "keep", Value: "unchanged"}}})
-			before, _ := json.Marshal(sxirvalue.NodeOf(retained))
+			before, _ := json.Marshal(sxirvalue.NodeOf(retained, nil))
 			op := &state.OperatorsRuleOp{Kind: ast.Prefix, Line: &state.OperatorsRuleLine{Scope: &program.Scope{Names: make([]string, 320)}}}
 			outer, old := p.NewFrame(1), value.Ptr(value.Data{Text: "old"})
 			setup := func(f *state.Frame) {
@@ -62,7 +62,7 @@ func TestBudgetStateOperatorsRuleFrameSnapshotAndRestoration(t *testing.T) {
 			if p.Control.Used != 0 {
 				t.Fatalf("iterative=%t limit=%d: snapshot and restore used %d units, want none", iterative, limit, p.Control.Used)
 			}
-			after, _ := json.Marshal(sxirvalue.NodeOf(retained))
+			after, _ := json.Marshal(sxirvalue.NodeOf(retained, nil))
 			if string(before) != string(after) {
 				t.Fatal("OperatorsRule frame copy changed public node")
 			}

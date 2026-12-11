@@ -356,7 +356,7 @@ func documentNodeString(n *valueimpl.Node) string {
 	if n == nil {
 		return "nil"
 	}
-	s := fmt.Sprintf("(%v %d-%d", sxirvalue.NodeOf(n).Kind(), n.Start(), n.End())
+	s := fmt.Sprintf("(%v %d-%d", sxirvalue.NodeOf(n, nil).Kind(), n.Start(), n.End())
 	for _, c := range resolvedElems(n) {
 		s += " " + documentNodeString(c)
 	}

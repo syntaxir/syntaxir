@@ -514,9 +514,10 @@ func engineValueOp(callee string, a []string) (string, bool) {
 	case "node.isNode":
 		return "nodes.IsNode(" + a[0] + ")", true
 	case "node.start":
-		return "any(" + a[0] + ".Start())", true
+		// The engine's node ranges are byte offsets; a value's start is in the parse's position unit.
+		return "any(p.nodeStart(" + a[0] + "))", true
 	case "node.end":
-		return "any(" + a[0] + ".End())", true
+		return "any(p.nodeEnd(" + a[0] + "))", true
 	case "node.isStruct":
 		return "p.isStruct(" + a[0] + ")", true
 	case "node.field":
@@ -531,7 +532,8 @@ func engineValueOp(callee string, a []string) (string, bool) {
 	case "node.rangeText":
 		return "p.RangeText(nodeSpan(" + a[0] + "))", true
 	case "node.width":
-		return "any(nodeWidth(" + a[0] + "))", true
+		// The engine's width is in the parse's position unit, so it is a method of the parser.
+		return "any(p.nodeWidth(" + a[0] + "))", true
 	case "node.count":
 		return "any(nodeCount(" + a[0] + "))", true
 	case "str.len":

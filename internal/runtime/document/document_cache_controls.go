@@ -16,7 +16,7 @@ func (d *Document) ResetHistory() {
 	d.memo = state.NewMemoTable()
 	d.edits, d.runs, d.kids, d.machine = nil, nil, nil, nil
 	d.runGen, d.resumed = 0, 0
-	d.in.Offs, d.in.Lines = nil, nil
+	d.in.Lines = nil
 	d.previousSnapshot, d.previousRoot = weak.Pointer[snapshotGraph]{}, 0
 }
 

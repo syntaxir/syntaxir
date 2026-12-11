@@ -61,11 +61,11 @@ func TestTypedNodeConstructors(t *testing.T) {
 				if items.Len() != 2 || items.Elem(0).Kind() != value.KindStruct || items.Elem(0).Field("Text").Value() != "0" || items.Elem(1).Field("Text").Value() != "😀" || items.Elem(1).Type() != "Int" {
 					t.Fatal(got)
 				}
-				end := int32(1)
+				end := 1
 				if unit == sxirinput.Bytes {
 					end = 4
 				}
-				if nodes.D(nodes.Stored(items)).Start != 0 || nodes.D(nodes.Stored(items)).End != end || nodes.D(valuetest.At(nodes.D(nodes.Stored(items)).Elem(0))).Start != 0 || nodes.D(valuetest.At(nodes.D(nodes.Stored(items)).Elem(0))).End != end {
+				if items.Start() != 0 || items.End() != end || items.Elem(0).Start() != 0 || items.Elem(0).End() != end {
 					t.Fatal(got)
 				}
 				maybe := n.Field("Maybe")

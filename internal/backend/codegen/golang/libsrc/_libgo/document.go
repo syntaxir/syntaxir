@@ -100,7 +100,7 @@ func (d *Document) Parse(opts ...sxirruntime.ParseOption) (sxirvalue.Node, error
 		return sxirvalue.Node{}, err
 	}
 	n, err := d.State.parse(o)
-	return sxirvalue.NodeOf(n), err
+	return sxirvalue.NodeOf(n, nil), err
 }
 
 func (d *Document) ResolveParseOptions(opts []sxirruntime.ParseOption) (parseOptions, error) {

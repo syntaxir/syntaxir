@@ -23,11 +23,7 @@ func TestBudgetStreamDiscardAndStackClearCountNothing(t *testing.T) {
 	for _, u := range []input.PositionUnit{input.Bytes, input.CodePoints} {
 		t.Run(u.String(), func(t *testing.T) {
 			in := state.Input{Unit: u, Eof: true, BaseLine: 1, BaseCol: 1, Lines: []int{0}, Control: state.NewBudgetControl(nil, runtime.Limits{Compute: 128})}
-			if u == input.Bytes {
-				in.Bs = []byte(strings.Repeat("a", 258))
-			} else {
-				in.In = []rune(strings.Repeat("a", 258))
-			}
+			in.Bs = []byte(strings.Repeat("a", 258)) // ASCII: the bytes are the positions in either unit
 			got := catchStreamPanic(func() { in.Discard(129) })
 			if got != nil || in.Base != 129 || in.Control.Used != 0 {
 				t.Fatalf("discard interruption=%v base=%d steps=%d", got, in.Base, in.Control.Used)

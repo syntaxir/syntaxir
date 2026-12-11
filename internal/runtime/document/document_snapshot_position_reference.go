@@ -18,10 +18,10 @@ func newSnapshotHandle(g *snapshotGraph, ref *snapshotRecord, _ int) SnapshotNod
 }
 
 // Start returns the inclusive start position.
-func (n SnapshotNode) Start() int32 { return n.record().start }
+func (n SnapshotNode) Start() int32 { return n.graph.published(n.record().start) }
 
 // End returns the exclusive end position.
-func (n SnapshotNode) End() int32 { return n.record().end }
+func (n SnapshotNode) End() int32 { return n.graph.published(n.record().end) }
 
 // The empty state keeps the default graph layout unchanged.
 type snapshotPositionState struct{}

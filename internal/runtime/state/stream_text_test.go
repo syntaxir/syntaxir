@@ -6,16 +6,32 @@ import (
 	"math/rand/v2"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	. "syntaxir.dev/sxir/internal/runtime/engine"
-	"syntaxir.dev/sxir/internal/runtime/nodes"
 	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/internal/testing/enginetest"
 	"syntaxir.dev/sxir/internal/testing/statetest"
 	"syntaxir.dev/sxir/pkg/runtime/input"
 	"syntaxir.dev/sxir/pkg/runtime/value"
-	"syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
+
+// streamCharBounds returns the byte offsets of the characters of text in CodePoints (an invalid byte is
+// a character of its own), and the end of text: the offset of character i is bounds[i]. In Bytes it is
+// the identity.
+func streamCharBounds(text string, unit input.PositionUnit) []int {
+	bounds := make([]int, 0, len(text)+1)
+	for off := 0; off < len(text); {
+		bounds = append(bounds, off)
+		if unit == input.Bytes {
+			off++
+			continue
+		}
+		_, size := utf8.DecodeRuneInString(text[off:])
+		off += size
+	}
+	return append(bounds, len(text))
+}
 
 func TestStreamTextSnapshots(t *testing.T) {
 	t.Parallel()
@@ -24,7 +40,13 @@ func TestStreamTextSnapshots(t *testing.T) {
 		t.Run(unit.String(), func(t *testing.T) {
 			in := state.Input{Unit: unit, Reader: bufio.NewReader(strings.NewReader(text)), BaseLine: 1, BaseCol: 1}
 			in.Fill(1 << 20)
-			n := in.Loaded()
+			// The ranges are in units of the parse: characters in CodePoints, which Text takes as
+			// the byte offsets of their boundaries.
+			bounds := streamCharBounds(text, unit)
+			n := in.Count()
+			if n != len(bounds)-1 {
+				t.Fatalf("count %d, want %d characters", n, len(bounds)-1)
+			}
 			want := func(start, end int) string {
 				if unit == input.Bytes {
 					return text[start:end]
@@ -37,7 +59,7 @@ func TestStreamTextSnapshots(t *testing.T) {
 			for range 500 {
 				start := rng.IntN(n + 1)
 				end := start + rng.IntN(n-start+1)
-				got := in.Text(start, end)
+				got := in.Text(bounds[start], bounds[end])
 				if got != want(start, end) {
 					t.Fatalf("[%d:%d]: %q", start, end, got)
 				}
@@ -47,13 +69,13 @@ func TestStreamTextSnapshots(t *testing.T) {
 					t.Fatal("snapshot exceeded its retention bound")
 				}
 			}
-			in.Discard(n)
+			in.Discard(bounds[n])
 			if in.StreamText.Source != "" {
 				t.Fatal("discard retained snapshot source")
 			}
-			in.Reader = bufio.NewReader(strings.NewReader(strings.Repeat("y", n)))
+			in.Reader = bufio.NewReader(strings.NewReader(strings.Repeat("y", len(text))))
 			in.Eof = false
-			in.Fill(n + n)
+			in.Fill(2 * len(text))
 			for i, got := range retained {
 				if got != expected[i] {
 					t.Fatalf("retained text %d changed", i)
@@ -140,15 +162,15 @@ rule row = x:(!"\n" .)+ #atomic "\n"`)
 				if err != nil {
 					t.Fatal(err)
 				}
-				want := nodes.D(nodes.Stored(whole.Field("rows"))).MaterializeElems(valueimpl.ShiftHeap)
+				rows := whole.Field("rows") // its elements convert positions with the whole parse's converter
 				var got []value.Node
 				err = prog.ParseStreamWith("main", strings.NewReader(text), func(n value.Node) error { got = append(got, n); return nil }, opts)
-				if err != nil || len(got) != len(want) {
-					t.Fatalf("rows=%d: %v", len(got), err)
+				if err != nil || len(got) != rows.Len() {
+					t.Fatalf("rows=%d, want %d: %v", len(got), rows.Len(), err)
 				}
 				for i, n := range got {
 					a, _ := n.MarshalJSON()
-					b, _ := value.NodeOf(want[i]).MarshalJSON()
+					b, _ := rows.Elem(i).MarshalJSON()
 					if string(a) != string(b) {
 						t.Fatalf("row %d differs", i)
 					}
@@ -171,15 +193,15 @@ rule row = x:(!"\n" .)+ #atomic "\n"`)
 				if err != nil {
 					t.Fatal(err)
 				}
-				want := nodes.D(nodes.Stored(whole.Field("rows"))).MaterializeElems(valueimpl.ShiftHeap)
+				rows := whole.Field("rows") // its elements convert positions with the whole parse's converter
 				var got []value.Node
 				err = prog.ParseStreamWith("main", &statetest.OneByteReader{Source: text}, func(n value.Node) error { got = append(got, n); return nil }, opts)
-				if err != nil || len(got) != len(want) {
-					t.Fatalf("rows=%d: %v", len(got), err)
+				if err != nil || len(got) != rows.Len() {
+					t.Fatalf("rows=%d, want %d: %v", len(got), rows.Len(), err)
 				}
 				for i, n := range got {
 					a, _ := n.MarshalJSON()
-					b, _ := value.NodeOf(want[i]).MarshalJSON()
+					b, _ := rows.Elem(i).MarshalJSON()
 					if string(a) != string(b) {
 						t.Fatalf("row %d differs", i)
 					}

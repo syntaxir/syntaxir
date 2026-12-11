@@ -73,8 +73,8 @@ const (
 	FlowStep
 	// FlowSilent enters or leaves the lookahead of the immediate FlowSilenceOf (flow.silent).
 	FlowSilent
-	// FlowAdvance moves the position forward by the int Args[0] and counts the int Args[1] compute
-	// units for it: Args[0] is the offset length in bytes and Args[1] the unit length in the position
+	// FlowAdvance moves the position forward by the int Args[0] bytes and counts compute units for
+	// it: Args[0] units under the byte unit, and Args[1], the character count, under the code-point
 	// unit (flow.advance).
 	FlowAdvance
 	// FlowInClass sets Dst[0] to whether the character Args[0] is in the class of the immediate, an
@@ -436,6 +436,11 @@ const (
 	// FlowScanClassCommitIf is FlowScanClassCommit that commits only if the bool Args[4] also holds:
 	// the guard of the repetitions around the scan, which a FlowMinReached or FlowMinReachedAnd wrote.
 	FlowScanClassCommitIf
+	// FlowAdvanceChar moves the position forward over one character of the int Args[0] bytes, the
+	// size that FlowPeek returned, and counts one character as FlowAdvance counts its Args[1] (the
+	// lowering gives a constant 1 there). The count is implied rather than a register, so a class
+	// match and its advance stay adjacent (the fused MatchClassAdvance). It is flow.advance(n, 1).
+	FlowAdvanceChar
 )
 
 // FlowImm is the kind of immediate of an operation.
@@ -555,6 +560,7 @@ var FlowShapes = [...]FlowShape{
 	FlowStep:              {Name: "STEP", Dst: 1, Args: 1, DstTypes: []FlowType{ti}, ArgTypes: []FlowType{ti}},
 	FlowSilent:            {Name: "SILENT", Imm: FlowImmSilence},
 	FlowAdvance:           {Name: "ADVANCE", Args: 2, ArgTypes: []FlowType{ti, ti}},
+	FlowAdvanceChar:       {Name: "ADVANCECHAR", Args: 1, ArgTypes: []FlowType{ti}},
 	FlowInClass:           {Name: "INCLASS", Dst: 1, Args: 1, Imm: FlowImmClass, DstTypes: []FlowType{tb}, ArgTypes: []FlowType{tr}},
 	FlowAtAnchor:          {Name: "ATANCHOR", Dst: 1, Imm: FlowImmAnchor, DstTypes: []FlowType{tb}},
 	FlowMatchLit:          {Name: "MATCHLIT", Dst: 2, Imm: FlowImmLit, DstTypes: []FlowType{tz, tb}},

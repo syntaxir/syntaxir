@@ -14,26 +14,25 @@ import (
 // it, RangeText); the memory of the text is charged before it is made.
 func (in *Input) detachedText(start, end int) string {
 	var out strings.Builder
+	src := in.Bs[start:end]
 	if in.Unit == input.Bytes {
-		src := in.Bs[start:end]
 		in.Control.chargeValueBytes(len(src))
 		out.Grow(len(src))
 		out.Write(src)
 		return out.String()
 	}
-	src := in.In[start:end]
 	size := 0
-	for _, r := range src {
-		width := utf8.RuneLen(r)
-		if width < 0 {
-			width = utf8.RuneLen(utf8.RuneError)
-		}
-		size = CheckedTextSize(size, width)
+	for i := 0; i < len(src); {
+		r, n := utf8.DecodeRune(src[i:])
+		size = CheckedTextSize(size, utf8.RuneLen(r))
+		i += n
 	}
 	in.Control.chargeValueBytes(size)
 	out.Grow(size)
-	for _, r := range src {
+	for i := 0; i < len(src); {
+		r, n := utf8.DecodeRune(src[i:])
 		out.WriteRune(r)
+		i += n
 	}
 	return out.String()
 }

@@ -314,7 +314,7 @@ func toCodePoints(input string, n value.Node, err error) (value.Node, error) {
 		}
 		err = l
 	}
-	return value.NodeOf(conv(nodes.Stored(n))), err
+	return value.NodeOf(conv(nodes.Stored(n)), nil), err
 }
 
 // inlinedRules returns the rules that the closure backend runs in the inlined family, by ID.

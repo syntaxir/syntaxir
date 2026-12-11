@@ -130,7 +130,7 @@ func TestUntypedPoolRetention(t *testing.T) {
 			if !ok || p.Pos != p.X_n {
 				t.Fatalf("large parse failed at %d/%d", p.Pos, p.X_n)
 			}
-			before, err := json.Marshal(sxirvalue.NodeOf(n))
+			before, err := json.Marshal(sxirvalue.NodeOf(n, nil))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -157,7 +157,7 @@ func TestUntypedPoolRetention(t *testing.T) {
 					}
 				}
 			}
-			after, err := json.Marshal(sxirvalue.NodeOf(n))
+			after, err := json.Marshal(sxirvalue.NodeOf(n, nil))
 			if err != nil || string(after) != string(before) {
 				t.Fatalf("release changed returned node: %s / %s (error %v)", before, after, err)
 			}
@@ -169,7 +169,7 @@ func TestUntypedPoolRetention(t *testing.T) {
 			if err != nil || !got.IsValid() || got.Type() != "A" || got.Text() != "b" || int32(got.Start()) != tc.retryStart || int32(got.End()) != tc.retryStart+1 {
 				t.Fatalf("small retry: node=%v error=%v", got, err)
 			}
-			after, err = json.Marshal(sxirvalue.NodeOf(n))
+			after, err = json.Marshal(sxirvalue.NodeOf(n, nil))
 			if err != nil || string(after) != string(before) {
 				t.Fatalf("later parse changed returned node: %s / %s (error %v)", before, after, err)
 			}

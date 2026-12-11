@@ -312,7 +312,7 @@ func scanLoopOf(s *flowSel, list []code.Stmt) (scanLoop, bool) {
 	if l.t, ok = classTestOf(s, body[1:]); !ok || l.t.label != loop.Label || l.t.cont || l.t.size == "" {
 		return l, false
 	}
-	if adv, isDo := body[3].(*code.Do); !isDo || adv.Call.Callee != flowpkg.OpAdvance || len(adv.Call.Args) != 2 || !isLocal(adv.Call.Args[0], l.t.size) || !isLocal(adv.Call.Args[1], l.t.size) {
+	if adv, isDo := body[3].(*code.Do); !isDo || adv.Call.Callee != flowpkg.OpAdvance || len(adv.Call.Args) != 2 || !isLocal(adv.Call.Args[0], l.t.size) || !isOne(adv.Call.Args[1]) {
 		return l, false
 	}
 	if len(body) == 4 {
@@ -722,7 +722,7 @@ func matchClassNode(s *flowSel, list []code.Stmt) (int, func() error) {
 	if !ok || x < 0 || slices.Contains(t.dst, x) {
 		return 0, nil
 	}
-	if adv, isDo := list[3].(*code.Do); !isDo || adv.Call.Callee != flowpkg.OpAdvance || len(adv.Call.Args) != 2 || !isLocal(adv.Call.Args[0], t.size) || !isLocal(adv.Call.Args[1], t.size) {
+	if adv, isDo := list[3].(*code.Do); !isDo || adv.Call.Callee != flowpkg.OpAdvance || len(adv.Call.Args) != 2 || !isLocal(adv.Call.Args[0], t.size) || !isOne(adv.Call.Args[1]) {
 		return 0, nil
 	}
 	v, text, ok := terminalOf(s, list[4], name)
@@ -1002,4 +1002,11 @@ func superinstructions() []string {
 		out[i] = p.Name
 	}
 	return out
+}
+
+// isOne reports whether e is the constant 1: the character count of an advance over one character
+// (flow.advance counts 1 unit of CodePoints for it).
+func isOne(e code.Expr) bool {
+	c, ok := e.(*code.Const)
+	return ok && c.Value == int64(1)
 }

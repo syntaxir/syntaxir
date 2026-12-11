@@ -121,7 +121,7 @@ rule line = [a-z / "é" / "😀"]+ #atomic "\n"`)
 				retained := append([]*valueimpl.Node(nil), nodes.D(valuetest.At(nodes.D(nodes.Stored(n)).Elem(0))).MaterializeElems(valueimpl.ShiftHeap)[:3]...)
 				before := make([]string, len(retained))
 				for i, child := range retained {
-					before[i] = resultJSON(value.NodeOf(child), nil)
+					before[i] = resultJSON(value.NodeOf(child, nil), nil)
 				}
 				var backing *vm.Registers
 				if document.ReuseDocumentVMValues && backend != Closure {
@@ -138,7 +138,7 @@ rule line = [a-z / "é" / "😀"]+ #atomic "\n"`)
 				if doc.Stats().Evaluated != 0 {
 					t.Fatal("unchanged parse did not reuse the whole root")
 				}
-				at := doc.Input().Loaded() / 2
+				at := doc.Input().Count() / 2
 				if err := doc.Edit(at, at+1, "x"); err != nil {
 					t.Fatal(err)
 				}
@@ -146,12 +146,12 @@ rule line = [a-z / "é" / "😀"]+ #atomic "\n"`)
 				if backing != nil && !documentVMValues(doc).Same(backing) {
 					t.Fatal("same-sized reparse replaced the reusable VM stack")
 				}
-				if err := doc.Edit(doc.Input().Loaded()-1, doc.Input().Loaded(), "!"); err != nil {
+				if err := doc.Edit(doc.Input().Count()-1, doc.Input().Count(), "!"); err != nil {
 					t.Fatal(err)
 				}
 				check() // An ordinary syntax error must still clear every slot.
 				check() // Repeated failure can reuse memoized work.
-				if err := doc.Edit(doc.Input().Loaded()-1, doc.Input().Loaded(), "\n"); err != nil {
+				if err := doc.Edit(doc.Input().Count()-1, doc.Input().Count(), "\n"); err != nil {
 					t.Fatal(err)
 				}
 				check()
@@ -182,7 +182,7 @@ rule line = [a-z / "é" / "😀"]+ #atomic "\n"`)
 					doc.SetDefaultTrace(nil)
 					check()
 				}
-				if err := doc.Edit(0, doc.Input().Loaded(), "é😀\n"); err != nil {
+				if err := doc.Edit(0, doc.Input().Count(), "é😀\n"); err != nil {
 					t.Fatal(err)
 				}
 				check() // A small parse after a large one must not expose old values.
@@ -190,7 +190,7 @@ rule line = [a-z / "é" / "😀"]+ #atomic "\n"`)
 					t.Fatal("small document retained the large input's VM stack")
 				}
 				for i, child := range retained {
-					if resultJSON(value.NodeOf(child), nil) != before[i] {
+					if resultJSON(value.NodeOf(child, nil), nil) != before[i] {
 						t.Fatal("stack reuse changed a retained prefix node")
 					}
 				}
@@ -238,7 +238,7 @@ func benchmarkDocumentVMValuesShrink(b *testing.B, edit bool) {
 				if !valid {
 					small = "!\n"
 				}
-				if err := doc.Edit(0, doc.Input().Loaded(), small); err != nil {
+				if err := doc.Edit(0, doc.Input().Count(), small); err != nil {
 					b.Fatal(err)
 				}
 				if _, err := doc.Parse(); (err == nil) != valid {

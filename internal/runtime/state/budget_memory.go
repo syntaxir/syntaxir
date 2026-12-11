@@ -109,7 +109,7 @@ func (c *BudgetControl) MemoryUsed() uint64 {
 // their capacity (the capture-frame stack among them), the context tables and skip-run records by the counts they keep, and the state
 // of missing-token insertion, and the maps of moved nodes and shifts of a Document parse.
 func (p *Parser) heldBytes() uint64 {
-	n := uint64(len(p.In))*4 + uint64(len(p.Offs))*4 + uint64(len(p.Bs)) + uint64(cap(p.Lines))*intBytes
+	n := uint64(len(p.Bs)) + uint64(cap(p.Lines))*intBytes
 	if p.Reader != nil {
 		n += uint64(p.Reader.Size())
 	}
@@ -125,6 +125,15 @@ func (p *Parser) heldBytes() uint64 {
 		// The environment in use, which a stream keeps after it returns the copies made before.
 		n += uint64(p.envLevels+1) * envNodeBytes
 	}
+	// The converters of the input: the table of the source, and the table of the live window of a
+	// stream (the positions table pages of record 088).
+	if c := p.Input.chars; c != nil {
+		n += c.Bytes()
+	}
+	if c := p.Input.posCache; c != nil {
+		n += c.Bytes()
+	}
+	n += p.Input.index.Bytes()
 	if sl := p.streamLines; sl != nil {
 		n += uint64(unsafe.Sizeof(streamLines{})) + uint64(cap(sl.starts))*intBytes
 	}

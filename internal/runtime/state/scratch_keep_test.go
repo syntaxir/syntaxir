@@ -101,7 +101,7 @@ var frameNode = &valueimpl.Node{}
 // a parse that a limit stopped does. It returns the scratch the parser kept, the slot chunks that the
 // stack held, and the slots of each frame taken. The frames' slots are the stack's chunks in the
 // default build; in the poisoning build each frame has storage of its own and the chunks hold nothing.
-func releasedFrames(t *testing.T, sizes []int, runes int) (*scratch, [][]*valueimpl.Node, [][]*valueimpl.Node) {
+func releasedFrames(t *testing.T, sizes []int, inputBytes int) (*scratch, [][]*valueimpl.Node, [][]*valueimpl.Node) {
 	t.Helper()
 	if !ScratchPools {
 		t.Skip("the reference build keeps no scratch")
@@ -119,7 +119,7 @@ func releasedFrames(t *testing.T, sizes []int, runes int) (*scratch, [][]*valuei
 	if p.FramesTaken() != len(sizes) {
 		t.Fatalf("took %d frames, want %d", p.FramesTaken(), len(sizes))
 	}
-	p.In = make([]rune, runes)
+	p.Bs = make([]byte, inputBytes) // the window of the input, which the scratch keeps as its bytes
 	slots := p.frameStack.slots
 	p.ReleaseScratch()
 	return sc, slots, vals
@@ -168,13 +168,13 @@ func TestReleaseScratchFramesBudget(t *testing.T) {
 		// Frames of half the budget, then input of more than the other half: the frames are kept and
 		// the input, which alone fits, is not.
 		half := int(scratchKeepBytes / 2 / ptrBytes)
-		runes := int(scratchKeepBytes/2/uint64(unsafe.Sizeof(rune(0)))) + 1
-		sc, _, _ := releasedFrames(t, []int{half}, runes)
+		inputBytes := int(scratchKeepBytes/2) + 1
+		sc, _, _ := releasedFrames(t, []int{half}, inputBytes)
 		if sc.frames.bytes == 0 {
 			t.Fatal("dropped frames that fit the budget")
 		}
-		if sc.runes != nil {
-			t.Fatalf("kept %d runes of input beside %d bytes of frames, beyond the budget of %d", cap(sc.runes), sc.frames.bytes, scratchKeepBytes)
+		if sc.bytes != nil {
+			t.Fatalf("kept %d bytes of input beside %d bytes of frames, beyond the budget of %d", cap(sc.bytes), sc.frames.bytes, scratchKeepBytes)
 		}
 	})
 }

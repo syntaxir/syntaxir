@@ -283,7 +283,7 @@ func TestBudgetMemoChainAndStringKeysChargeNothing(t *testing.T) {
 	retained := nodes.Ptr(nodes.Data{Text: "retained", Fields: valueimpl.Fields{{Name: "value", Value: "unchanged"}}}.WithElems([]*valueimpl.Node{nodes.Ptr(nodes.Data{Text: "child"})}))
 	table.Slots[0] = &state.MemoEntry{Rule: 1, Node: retained}
 	table.Slots[0].SetEnvKey([]any{strings.Repeat("x", 1024)})
-	before, _ := json.Marshal(value.NodeOf(retained))
+	before, _ := json.Marshal(value.NodeOf(retained, nil))
 	key := state.MemoKey{Rule: 1, Env: []any{strings.Repeat("x", 1024)}}
 	free("string key comparison", func() {
 		if _, ok := p.MemoGet(key); !ok {
@@ -292,7 +292,7 @@ func TestBudgetMemoChainAndStringKeysChargeNothing(t *testing.T) {
 	})
 	p.Control = state.NewBudgetControl(nil, runtime.Limits{Compute: 1 << 30})
 	p.MemoPut(key, &state.MemoEntry{})
-	after, _ := json.Marshal(value.NodeOf(retained))
+	after, _ := json.Marshal(value.NodeOf(retained, nil))
 	if string(before) != string(after) {
 		t.Fatal("entry retirement changed public graph")
 	}
@@ -321,7 +321,7 @@ rule atom = "a"`)
 			for _, recognize := range []bool{false, true} {
 				for _, cancel := range []bool{false, true} {
 					retained := nodes.Ptr(nodes.Data{Text: "retained"}.WithElems([]*valueimpl.Node{nodes.Ptr(nodes.Data{Text: "child"})}))
-					before, _ := json.Marshal(value.NodeOf(retained))
+					before, _ := json.Marshal(value.NodeOf(retained, nil))
 					var observed *state.Parser
 					var chunks [][]state.MemoEntry
 					armed := false
@@ -362,7 +362,7 @@ rule atom = "a"`)
 						// parser instead of clearing it for a later parse.
 						statetest.RequireMemoCleared(t, chunks)
 					}
-					after, _ := json.Marshal(value.NodeOf(retained))
+					after, _ := json.Marshal(value.NodeOf(retained, nil))
 					if string(after) != string(before) {
 						t.Fatal("batch cleanup changed retained graph")
 					}

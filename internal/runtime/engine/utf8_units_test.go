@@ -118,7 +118,7 @@ func TestUTF8UnitsPublishCharacterPositions(t *testing.T) {
 			if err != nil {
 				t.Fatalf("%s on %q: %v", b, in, err)
 			}
-			tn := n.Field("t").(*value.Node)
+			tn := n.Field("t")
 			if tn.Start() != 0 || tn.End() != want {
 				t.Errorf("%s on %q: node [%d,%d), want [0,%d)", b, in, tn.Start(), tn.End(), want)
 			}
@@ -142,7 +142,7 @@ func TestUTF8UnitsStreamRoute(t *testing.T) {
 		for _, b := range []Backend{Closure, Bytecode, BytecodeIterative} {
 			run := func(in string, limit uint64) string {
 				o := ParseOptions{Backend: b, Unit: input.CodePoints, Limits: sxirruntime.Limits{Compute: limit}}
-				return limitReportOf(prog.ParseStreamWith("main", strings.NewReader(in), func(*value.Node) error { return nil }, o))
+				return limitReportOf(prog.ParseStreamWith("main", strings.NewReader(in), func(value.Node) error { return nil }, o))
 			}
 			if got := chargeTotal(run, in); got != want {
 				t.Errorf("reader/%s on %q: %d units, the string route charges %d", b, in, got, want)

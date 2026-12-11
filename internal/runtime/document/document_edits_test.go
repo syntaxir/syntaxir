@@ -65,13 +65,13 @@ func TestDocumentBatchPreservesPiecePromotion(t *testing.T) {
 			if d.Input().Pieces == nil {
 				t.Fatal("missing initial/promoted pieces")
 			}
-			if err := d.EditBatch(d.Version(), sxirinput.TextEdit{Start: 0, End: d.Input().Loaded(), Text: "é"}); err != nil {
+			if err := d.EditBatch(d.Version(), sxirinput.TextEdit{Start: 0, End: d.Input().Count(), Text: "é"}); err != nil {
 				t.Fatal(err)
 			}
 			if d.Input().Pieces == nil || d.Text() != "é" {
 				t.Fatal("batch reversed promotion")
 			}
-			if err := d.Edit(d.Input().Loaded(), d.Input().Loaded(), "z"); err != nil {
+			if err := d.Edit(d.Input().Count(), d.Input().Count(), "z"); err != nil {
 				t.Fatal(err)
 			}
 			if d.Input().Pieces == nil || d.Text() != "éz" {
@@ -109,7 +109,7 @@ func TestDocumentBatchValidationPreservesState(t *testing.T) {
 				memo, runs, stats, runGen, resumed := d.Memo(), d.Runs(), d.Stats(), d.RunGen(), d.Resumed()
 				editsCopy := append([]state.DocEdit(nil), d.Edits()...)
 				rejects := [][]sxirinput.TextEdit{
-					{{Start: -1, End: 0, Text: "x"}}, {{Start: 0, End: -1, Text: "x"}}, {{Start: 0, End: d.Input().Loaded() + 1, Text: "x"}},
+					{{Start: -1, End: 0, Text: "x"}}, {{Start: 0, End: -1, Text: "x"}}, {{Start: 0, End: d.Input().Count() + 1, Text: "x"}},
 					{{Start: 1, End: 1, Text: "x"}, {Start: 0, End: 0, Text: "y"}}, {{Start: 0, End: 2, Text: "x"}, {Start: 1, End: 3, Text: "y"}}, {{Start: 0, End: 0, Text: "x"}, {Start: 0, End: 1, Text: "y"}},
 				}
 				if unit == sxirinput.Bytes {

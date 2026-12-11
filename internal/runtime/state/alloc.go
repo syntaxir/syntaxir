@@ -37,7 +37,7 @@ func (p *Parser) splitChunks() {
 			// The text snapshot in use stays held; the values before it were delivered.
 			p.Control.values = 0
 			if StreamTextSnapshots && p.StreamText.Source != "" {
-				p.Control.values = uint64(len(p.StreamText.Source)) + uint64(cap(p.StreamText.Offsets))*4
+				p.Control.values = uint64(len(p.StreamText.Source))
 			}
 		}
 		if p.Backend != nil {

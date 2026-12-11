@@ -52,8 +52,9 @@ type Tuning struct {
 	// MissingMut, when not 0, breaks the missing-token limit of a stream parse
 	// (MissingLimitPerElement).
 	MissingMut int
-	// Commits, when not nil, receives the position of each commit point that the parse marks, in
-	// order, for tests of the exact commit points. Nothing in a parse reads it.
+	// Commits, when not nil, receives the position of each commit point that the parse marks, in the
+	// parse's position unit and in order, for tests of the exact commit points. Nothing in a parse
+	// reads it.
 	Commits *[]int
 	// CommitMut, when not 0, breaks the watermark of a reader parse: it drops the unit before the
 	// commit point too (CommitDropBefore), keeps none of the units of the anchors of choices

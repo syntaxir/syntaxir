@@ -33,12 +33,9 @@ func TestStreamLineColMatchesScan(t *testing.T) {
 				text[i] = rune("ab\n"[rng.Intn(3)])
 			}
 			in := Input{Unit: unit, BaseLine: 1, BaseCol: 1}
-			if unit == input.Bytes {
-				for _, r := range text {
-					in.Bs = append(in.Bs, byte(r))
-				}
-			} else {
-				in.In = append(in.In, text...)
+			// The texts are ASCII, so their bytes are their positions in either unit.
+			for _, r := range text {
+				in.Bs = append(in.Bs, byte(r))
 			}
 			for q := 0; q < 100; q++ {
 				if rng.Intn(8) == 0 {
@@ -68,9 +65,9 @@ func TestStreamLineColMatchesScan(t *testing.T) {
 func TestStreamLineColScansOnce(t *testing.T) {
 	t.Parallel()
 	const n = 2000
-	in := Input{Unit: input.CodePoints, BaseLine: 1, BaseCol: 1, In: make([]rune, n), Control: &BudgetControl{}}
-	for i := range in.In {
-		in.In[i] = 'a'
+	in := Input{Unit: input.CodePoints, BaseLine: 1, BaseCol: 1, Bs: make([]byte, n), Control: &BudgetControl{}}
+	for i := range in.Bs {
+		in.Bs[i] = 'a'
 	}
 	for round := 0; round < 3; round++ {
 		for pos := 0; pos <= n; pos += 3 {
