@@ -905,7 +905,7 @@ var ppool sync.Pool
 // position index what fits the scratch budget (keepBudget), in that order.
 func (p *Parser) release() {
 	if out := storageReport.Load(); out != nil {
-		*out = valueimpl.StorageCounts{SideRecords: p.sideRecords, BoxCells: p.boxCells, FieldGrowth: p.fieldGrowth, ValuesConverted: p.valuesConverted}
+		*out = valueimpl.StorageCounts{SideRecords: p.sideRecords, BoxCells: p.boxCells, FieldGrowth: p.fieldGrowth, ValuesConverted: p.valuesConverted, FieldMemory: p.fieldMemory}
 	}
 	p.Observation.release()
 	if !scratchPools {
@@ -1160,6 +1160,10 @@ type Parser struct {
 	// memUsed counts the bytes of the chunks the allocators have taken (budget_memory.go); a
 	// stream's commit returns them. memKept counts those that stay in use for the whole parse.
 	memUsed, memKept uint64
+	// nodeChunks counts the node chunks the parse has started; a #stream repetition compares it
+	// with its count at the last split (Stream.splitChunks). The builders count unconditionally,
+	// which keeps them within the inlining budget.
+	nodeChunks int
 	// sideRecords counts the side records the parse has taken (NewSide): one per node that holds
 	// both a payload and fields, such as a captured node, whether the result reaches it or not.
 	sideRecords int
@@ -1171,6 +1175,8 @@ type Parser struct {
 	// of captures converted to pairs because it left their layout (valueimpl.FieldWrites); memUsed
 	// counts the list of pairs of each.
 	valuesConverted int
+	// fieldMemory is the part of memUsed that the field writes counted (countFieldWrites).
+	fieldMemory uint64
 	// docLow is the start of the input that the active rule call examined, [docLow, docExamined). The
 	// fields that only Documents use come last, away from those of every parse.
 	docLow int
@@ -2028,9 +2034,7 @@ func (p *Parser) buildNode(v Data) *valueimpl.Node {
 	if len(p.nodeSlab) == 0 {
 		p.nodeSlab = make([]valueimpl.Node, nodeChunk)
 		p.memUsed += nodeChunk * nodeBytes
-		if p.Stream != nil {
-			p.Stream.nodeChunks++
-		}
+		p.nodeChunks++
 	}
 	n := &p.nodeSlab[0]
 	p.nodeSlab = p.nodeSlab[1:]
@@ -2056,9 +2060,7 @@ func (p *Parser) NewNodeOrdinary(v Data) *valueimpl.Node {
 	if len(p.nodeSlab) == 0 {
 		p.nodeSlab = make([]valueimpl.Node, nodeChunk)
 		p.memUsed += nodeChunk * nodeBytes
-		if p.Stream != nil {
-			p.Stream.nodeChunks++
-		}
+		p.nodeChunks++
 	}
 	n := &p.nodeSlab[0]
 	p.nodeSlab = p.nodeSlab[1:]
@@ -2076,9 +2078,7 @@ func (p *Parser) NewTerminal(start, end int32, text string) *valueimpl.Node {
 	if len(p.nodeSlab) == 0 {
 		p.nodeSlab = make([]valueimpl.Node, nodeChunk)
 		p.memUsed += nodeChunk * nodeBytes
-		if p.Stream != nil {
-			p.Stream.nodeChunks++
-		}
+		p.nodeChunks++
 	}
 	n := &p.nodeSlab[0]
 	p.nodeSlab = p.nodeSlab[1:]
@@ -2091,9 +2091,7 @@ func (p *Parser) NewTerminalOrdinary(start, end int32, text string) *valueimpl.N
 	if len(p.nodeSlab) == 0 {
 		p.nodeSlab = make([]valueimpl.Node, nodeChunk)
 		p.memUsed += nodeChunk * nodeBytes
-		if p.Stream != nil {
-			p.Stream.nodeChunks++
-		}
+		p.nodeChunks++
 	}
 	n := &p.nodeSlab[0]
 	p.nodeSlab = p.nodeSlab[1:]
@@ -2109,9 +2107,7 @@ func (p *Parser) NewBranch(kind *valueimpl.Kind, start, end int32, children []*v
 	if len(p.nodeSlab) == 0 {
 		p.nodeSlab = make([]valueimpl.Node, nodeChunk)
 		p.memUsed += nodeChunk * nodeBytes
-		if p.Stream != nil {
-			p.Stream.nodeChunks++
-		}
+		p.nodeChunks++
 	}
 	n := &p.nodeSlab[0]
 	p.nodeSlab = p.nodeSlab[1:]
@@ -2124,9 +2120,7 @@ func (p *Parser) NewBranchOrdinary(kind *valueimpl.Kind, start, end int32, child
 	if len(p.nodeSlab) == 0 {
 		p.nodeSlab = make([]valueimpl.Node, nodeChunk)
 		p.memUsed += nodeChunk * nodeBytes
-		if p.Stream != nil {
-			p.Stream.nodeChunks++
-		}
+		p.nodeChunks++
 	}
 	n := &p.nodeSlab[0]
 	p.nodeSlab = p.nodeSlab[1:]
