@@ -1071,15 +1071,22 @@ func (p *Parser) mismatch(in []byte, k int) bool {
 	for b > 0 && !utf8.RuneStart(in[b]) {
 		b--
 	}
-	size := 1
+	size, examined := 1, 1
 	if b >= 0 && b < len(in) {
-		_, size = utf8.DecodeRune(in[b:])
+		var r rune
+		r, size = utf8.DecodeRune(in[b:])
+		examined = size
+		// An invalid character is examined as Decode examines it: up to the byte that makes it invalid.
+		if r == utf8.RuneError && size == 1 {
+			examined = invalidLen(in[b:])
+		}
 	}
 	if k == len(in) && b+size == len(in) {
 		b += size
 		size = 1
+		examined = size
 	}
-	p.touch(p.Pos + b + size)
+	p.touch(p.Pos + b + examined)
 	p.Pos += max(b, 0)
 	return false
 }

@@ -109,20 +109,23 @@ func engineChargeBackends(t testing.TB, src string, unit input.PositionUnit) []c
 func engineChargeBackendsTraced(t testing.TB, src string, unit input.PositionUnit, traced bool) []chargeBackend {
 	t.Helper()
 	old := mustCompile(t, src)
-	on := func(prog *Program, b Backend) chargeRun {
-		return func(in string, limit uint64) string {
-			o := ParseOptions{Backend: b, Unit: unit, Expectations: true, Limits: sxirruntime.Limits{Compute: limit}}
-			if traced {
-				o.Trace = func(TraceEvent) {}
-			}
-			_, err := prog.ParseWith("", in, o)
-			return limitReportOf(err)
-		}
-	}
 	return []chargeBackend{
-		{"closure", on(old, Closure)},
-		{"bytecode", on(old, Bytecode)},
-		{"bytecode-iterative", on(old, BytecodeIterative)},
+		{"closure", chargeRunOf(old, Closure, unit, traced)},
+		{"bytecode", chargeRunOf(old, Bytecode, unit, traced)},
+		{"bytecode-iterative", chargeRunOf(old, BytecodeIterative, unit, traced)},
+	}
+}
+
+// chargeRunOf is the run of prog on backend b under the position unit, with the limit of each call
+// and every parse traced if traced holds.
+func chargeRunOf(prog *Program, b Backend, unit input.PositionUnit, traced bool) chargeRun {
+	return func(in string, limit uint64) string {
+		o := ParseOptions{Backend: b, Unit: unit, Expectations: true, Limits: sxirruntime.Limits{Compute: limit}}
+		if traced {
+			o.Trace = func(TraceEvent) {}
+		}
+		_, err := prog.ParseWith("", in, o)
+		return limitReportOf(err)
 	}
 }
 
