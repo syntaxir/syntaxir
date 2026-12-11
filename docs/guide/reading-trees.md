@@ -34,8 +34,10 @@ A node is an opaque value that stands for what a rule produced, and `node.Kind()
 
 A `value.Node` is a small comparable value that you pass by value. Its zero value stands for `nil` and `IsValid()`
 tells it apart. Two handles are equal exactly when they refer to the same node, so a handle works as a map key; a
-handle stored in an `any` compares equal only to another `Node`. `Elem(i)` returns the zero `Node` for an optional
-element that did not match. `node.Field(name)` returns the value of a field of a struct, or the zero `Node` if the
+handle stored in an `any` compares equal only to another `Node`. To compare two values, such as the trees of two
+parses of the same input, use `value.Equal(a, b)`, which compares what the accessors read; `reflect.DeepEqual` does not
+compare nodes from separate parses, because a handle refers to its node by address. `Elem(i)` returns the zero `Node`
+for an optional element that did not match. `node.Field(name)` returns the value of a field of a struct, or the zero `Node` if the
 field is absent or nil, and ranging over `node.Fields()` yields each field name and value in the order the
 action wrote them. A field value is a `Node` too: a field that holds an `int`, a `string` or a `bool` gives a
 `value.KindValue` node whose `Value()` is that scalar. `Field` and `Fields` also return the captures of a node, but
