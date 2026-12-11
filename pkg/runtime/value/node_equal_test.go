@@ -14,6 +14,9 @@ func equalTree(variant string) Node {
 		return stored(valueimpl.NewString(valueimpl.MatchKind, start, end, s, 0))
 	}
 	a := str("a", 0, 1)
+	if variant == "terminal" {
+		a = stored(valueimpl.NewString(valueimpl.MatchKind, 0, 1, "a", valueimpl.FlagTerminal))
+	}
 	text, boxed := "b", any(7)
 	start, end := int32(0), int32(4)
 	rule := ""
@@ -41,7 +44,11 @@ func equalTree(variant string) Node {
 	if variant == "rule" {
 		rule = "r"
 	}
-	list := stored(valueimpl.NewElems(valueimpl.KindOf(valueimpl.TypeList, rule), 2, 4, elems, 0))
+	listType := valueimpl.TypeList
+	if variant == "kind" {
+		listType = valueimpl.TypeTuple
+	}
+	list := stored(valueimpl.NewElems(valueimpl.KindOf(listType, rule), 2, 4, elems, 0))
 	typ := "P"
 	if variant == "type" {
 		typ = "Q"
@@ -65,7 +72,8 @@ func equalTree(variant string) Node {
 
 // Equal compares what a reader sees: two trees built apart are equal, the struct held as values in
 // its layout is equal to the same struct held as pairs, and a change of any one aspect (kind, rule,
-// range, text, box, elements and their distances, field names, order and values) is seen.
+// range, text, whether a node is a leaf, box, elements and their distances, field names, order and
+// values) is seen.
 func TestEqualComparesEachAspect(t *testing.T) {
 	x, y := equalTree(""), equalTree("")
 	if x == y || !Equal(x, y) {
@@ -77,11 +85,19 @@ func TestEqualComparesEachAspect(t *testing.T) {
 	if p := equalTree("pairs"); !Equal(x, p) || !Equal(p, x) {
 		t.Fatal("the struct held as values differs from the struct held as pairs")
 	}
-	for _, v := range []string{"text", "box", "start", "end", "element distance", "element order", "rule", "type", "field order", "field name", "field value"} {
+	for _, v := range []string{"text", "box", "start", "end", "element distance", "element order", "rule", "type", "terminal", "kind", "field order", "field name", "field value"} {
 		z := equalTree(v)
 		if Equal(x, z) || Equal(z, x) {
 			t.Errorf("a tree with another %s compares equal", v)
 		}
+	}
+	// Nodes of one named node type, one converted from a tuple and one from a list, differ by their
+	// kind alone.
+	elems := []*valueimpl.Node{stored(valueimpl.NewString(valueimpl.MatchKind, 0, 1, "a", 0))}
+	tuple := NodeOf(stored(valueimpl.NewElems(valueimpl.NodeTypeKind("L", valueimpl.BaseTuple), 0, 1, elems, 0)))
+	list := NodeOf(stored(valueimpl.NewElems(valueimpl.NodeTypeKind("L", valueimpl.BaseList), 0, 1, elems, 0)))
+	if tuple.Type() != list.Type() || Equal(tuple, list) {
+		t.Errorf("a tuple and a list of the type L: types %q and %q, Equal %v", tuple.Type(), list.Type(), Equal(tuple, list))
 	}
 	// A handle places its node at a distance: the same tree placed further is another value.
 	if s, _ := StoredOf(x); Equal(x, NodeAt(s, 1)) {
