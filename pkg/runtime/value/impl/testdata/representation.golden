@@ -99,7 +99,7 @@ method (*Data[N]) AllFields() iter.Seq2[string, any]
 method (*Data[N]) AppendElems(dst []*N, shift Shifter[N]) []*N
 method (*Data[N]) AppendElemsAt(dst []*N, dist int32, shift Shifter[N]) []*N
 method (*Data[N]) AppendFields(dst Fields) Fields
-method (*Data[N]) AttachFields(names []string, vals []*N, room Fields, a SideAlloc) (grew int)
+method (*Data[N]) AttachFields(names []string, vals []*N, room Fields, a SideAlloc) (w FieldWrites)
 method (*Data[N]) Backward() iter.Seq2[int, Ref[N]]
 method (*Data[N]) Box() any
 method (*Data[N]) Chunked() *Chunked[N]
@@ -125,7 +125,7 @@ method (*Data[N]) SetBox(v any)
 method (*Data[N]) SetChunked(c *Chunked[N])
 method (*Data[N]) SetElem(i int, x *N, shift Shifter[N])
 method (*Data[N]) SetElems(elems []*N)
-method (*Data[N]) SetField(name string, v any) (grew bool)
+method (*Data[N]) SetField(name string, v any) (w FieldWrites)
 method (*Data[N]) SetFieldValueAt(i int, v any)
 method (*Data[N]) SetFields(fs Fields)
 method (*Data[N]) SetFieldsIn(fs Fields, a SideAlloc)
@@ -145,7 +145,7 @@ method (*Data[N]) chunkedElem(i int) (*N, int32)
 method (*Data[N]) chunkedSet(i int, x *N, shift Shifter[N])
 method (*Data[N]) emptyPayload() bool
 method (*Data[N]) fields() Fields
-method (*Data[N]) fieldsCap() Fields
+method (*Data[N]) fieldsCap() (fs Fields, pairs int)
 method (*Data[N]) flat() []*N
 method (*Data[N]) form() Flags
 method (*Data[N]) initChunkedOf(src *Data[N], shift Shifter[N])
@@ -154,7 +154,7 @@ method (*Data[N]) setKindSlow(k *Kind)
 method (*Data[N]) setPayload(f Flags, p unsafe.Pointer, n uint32, spare uint16)
 method (*Data[N]) setValue(name string, v any) (ok bool, grew bool)
 method (*Data[N]) sideFields() Fields
-method (*Data[N]) toPairs()
+method (*Data[N]) toPairs() (cells int)
 method (*Data[N]) values() []any
 method (*ElemCursor[N]) Next() (*N, int32, bool)
 method (*ElemCursor[N]) descend(n *chunkNode[N], d int32)
@@ -204,6 +204,7 @@ type Copies struct{copies map[Ref[Node]]*Node}
 type CopyHost struct{Node func(Data[Node]) *Node; Slots func(n int) []*Node; Fields func(n int) Fields; Step func()}
 type Data[N any] struct{p unsafe.Pointer; kind *Kind; n uint32; Start int32; End int32; spare uint16; flags Flags}
 type ElemCursor[N any] struct{leaf []*N; pos int; dist int32; path []cursorStep[N]}
+type FieldWrites struct{Grew int; Pairs int}
 type Fields []NodeField
 type Flags uint8
 type JSONOutput struct{W io.Writer; Buf []byte}

@@ -57,10 +57,19 @@ func (p *Parser) ValueTextLen(s string) int {
 func (p *Parser) ValueField(fs valueimpl.Fields, name string) (any, bool) { return fs.Get(name) }
 
 // SetValueField sets the field name of the struct node n to v. Setting a field counts nothing
-// toward the budget; a field list that it reallocates counts in FieldGrowth.
+// toward the budget; the storage it makes counts as countFieldWrites says.
 func (p *Parser) SetValueField(n *valueimpl.Node, name string, v any) {
-	if nodes.D(n).SetField(name, v) {
-		p.FieldGrowth++
+	p.countFieldWrites(nodes.D(n).SetField(name, v))
+}
+
+// countFieldWrites counts the storage that writes of fields made outside the parse's slabs: the
+// lists that grew by reallocating in FieldGrowth, and a struct converted from values to pairs in
+// ValuesConverted, with its list of pairs in MemUsed by its size.
+func (p *Parser) countFieldWrites(w valueimpl.FieldWrites) {
+	p.FieldGrowth += w.Grew
+	if w.Pairs > 0 {
+		p.ValuesConverted++
+		p.MemUsed += uint64(w.Pairs) * fieldBytes
 	}
 }
 

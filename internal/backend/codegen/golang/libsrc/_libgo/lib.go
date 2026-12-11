@@ -1158,6 +1158,10 @@ type Parser struct {
 	// the parser state does: the cells of the boxes of non-nil values (NewBox), and the field lists
 	// that a field write or the attachment of captures reallocated because they had no room left.
 	boxCells, fieldGrowth int
+	// valuesConverted counts the structs held as values only that a field write or the attachment
+	// of captures converted to pairs because it left their layout (valueimpl.FieldWrites); memUsed
+	// counts the list of pairs of each.
+	valuesConverted int
 	// docLow is the start of the input that the active rule call examined, [docLow, docExamined). The
 	// fields that only Documents use come last, away from those of every parse.
 	docLow int
@@ -3260,7 +3264,7 @@ func (p *Parser) AttachCaptures(v *valueimpl.Node, names []string, f *CaptureFra
 		room = p.fields(len(names))
 	}
 	d.SetLabeled(p.sourceInfo)
-	p.fieldGrowth += d.AttachFields(names, f.Vals, room, p)
+	p.countFieldWrites(d.AttachFields(names, f.Vals, room, p))
 	return v
 }
 

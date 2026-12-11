@@ -2,6 +2,7 @@ package state_test
 
 import (
 	"testing"
+	"unsafe"
 
 	"syntaxir.dev/sxir/internal/runtime/nodes"
 	"syntaxir.dev/sxir/internal/runtime/program"
@@ -63,5 +64,54 @@ func TestNodeStorageCounted(t *testing.T) {
 	p.AttachCaptures(bare, scope, frame, 0, 0)
 	if p.FieldGrowth != 3 || nodes.D(bare).NumFields() != 2 {
 		t.Fatalf("attaching captures to a node without fields: %d field growths, %d fields; want 3 and 2", p.FieldGrowth, nodes.D(bare).NumFields())
+	}
+}
+
+// A parse counts a struct held as values only that a write converts to pairs, and the list of pairs
+// in Memory by its size: room for the values it held and one more. Writes that follow the layout
+// convert nothing and count nothing, and neither does the attachment of captures to a struct that
+// holds pairs already.
+func TestValuesConversionCounted(t *testing.T) {
+	prog := &state.SharedProgram{}
+	state.InitSharedProgram(prog, &program.Program{})
+	p := &state.Parser{Prog: prog}
+	pair := uint64(unsafe.Sizeof(valueimpl.NodeField{}))
+	k := valueimpl.KindOf("T", "").WithLayout([]string{"A", "B"})
+
+	st := p.NewStruct(k, 2)
+	mem := p.MemUsed
+	p.SetValueField(st, "A", 1)
+	p.SetValueField(st, "B", 2)
+	p.SetValueField(st, "A", 3)
+	if p.ValuesConverted != 0 || p.MemUsed != mem || len(nodes.D(st).Kind().Layout()) != 2 {
+		t.Fatalf("writes in the layout: %d conversions, %d bytes, layout %q", p.ValuesConverted, p.MemUsed-mem, nodes.D(st).Kind().Layout())
+	}
+	p.SetValueField(st, "C", 4)
+	if p.ValuesConverted != 1 || p.MemUsed-mem != 3*pair || p.FieldGrowth != 0 || nodes.D(st).NumFields() != 3 {
+		t.Fatalf("a write off the layout of a struct of two values: %d conversions, %d bytes, %d growths, %d fields; want 1, %d, 0 and 3",
+			p.ValuesConverted, p.MemUsed-mem, p.FieldGrowth, nodes.D(st).NumFields(), 3*pair)
+	}
+	mem = p.MemUsed
+	p.SetValueField(st, "D", 5)
+	if p.ValuesConverted != 1 || p.MemUsed != mem || p.FieldGrowth != 1 {
+		t.Fatalf("a write to the pairs of a converted struct: %d conversions, %d bytes, %d growths; want 1, 0 and 1", p.ValuesConverted, p.MemUsed-mem, p.FieldGrowth)
+	}
+
+	scope := &program.Scope{Names: []string{"c"}}
+	frame := &state.Frame{Vals: []*valueimpl.Node{p.NewNode(valueimpl.NewData(valueimpl.MatchKind, 0, 0, 0))}}
+	captured := p.NewStruct(k, 2)
+	p.SetValueField(captured, "A", 1)
+	nodes.D(captured).SetFresh(true) // the rule's own node, which takes its captures in place
+	mem = p.MemUsed
+	if v := p.AttachCaptures(captured, scope, frame, 0, 0); v != captured {
+		t.Fatal("the captures went to a wrapper")
+	}
+	if p.ValuesConverted != 2 || p.MemUsed-mem != 2*pair || nodes.D(captured).NumFields() != 2 {
+		t.Fatalf("captures attached to a struct of one value: %d conversions, %d bytes, %d fields; want 2, %d and 2", p.ValuesConverted, p.MemUsed-mem, nodes.D(captured).NumFields(), 2*pair)
+	}
+	mem = p.MemUsed
+	p.AttachCaptures(captured, scope, frame, 0, 0)
+	if p.ValuesConverted != 2 || p.MemUsed != mem {
+		t.Fatalf("captures attached again: %d conversions, %d bytes; want 2 and 0", p.ValuesConverted, p.MemUsed-mem)
 	}
 }

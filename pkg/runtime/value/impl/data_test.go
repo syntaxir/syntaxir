@@ -103,7 +103,7 @@ func TestFieldSpareSaturates(t *testing.T) {
 	if d.spare != math.MaxUint16 {
 		t.Fatalf("spare = %d, want %d", d.spare, math.MaxUint16)
 	}
-	fs := d.fieldsCap()
+	fs, _ := d.fieldsCap()
 	if cap(fs) != 1+math.MaxUint16 {
 		t.Fatalf("the node keeps a capacity of %d, want %d", cap(fs), 1+math.MaxUint16)
 	}
