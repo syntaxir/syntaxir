@@ -221,6 +221,7 @@ type Shape uint8
 type Shifter[N any] func(x *N, d int32) *N
 type Side struct{p unsafe.Pointer; fields unsafe.Pointer; fn uint32; fcap uint32}
 type SideAlloc interface{NewSide() *Side}
+type StorageCounts struct{SideRecords int; BoxCells int; FieldGrowth int; ValuesConverted int}
 type chunkNode[N any] struct{size int; elems []*N; kids []*chunkNode[N]; dists []int32}
 type cursorStep[N any] struct{n *chunkNode[N]; d int32; next int}
 type fieldShifter struct{d int32; shift Shifter[Node]; slices map[sliceKey]any}

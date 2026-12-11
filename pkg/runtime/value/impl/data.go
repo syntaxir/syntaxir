@@ -130,6 +130,15 @@ func Counters() RepresentationCounters {
 	return RepresentationCounters{heapSides.Load(), boxCells.Load(), fieldGrowth.Load(), valuesConverted.Load()}
 }
 
+// StorageCounts are the counts of the storage that the nodes of one parse took outside its slabs, as
+// the parser state and the library count them: side records (SideAlloc), cells of boxes of non-nil
+// values, field lists that grew by reallocating, and structs held as values only that a write
+// converted to pairs (FieldWrites). The engines and the generated parsers report them to tests,
+// which compare them between the two.
+type StorageCounts struct {
+	SideRecords, BoxCells, FieldGrowth, ValuesConverted int
+}
+
 // NewData returns the data of a node of kind k with the range [start, end) and the flags f, with no
 // payload.
 func NewData(k *Kind, start, end int32, f Flags) Data[Node] {
