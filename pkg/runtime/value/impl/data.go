@@ -138,22 +138,45 @@ func NewData(k *Kind, start, end int32, f Flags) Data[Node] {
 
 // NewString returns the data of a string node of kind k with the range [start, end), the text s and
 // the flags f. s is text of the input, which the input limit keeps below 2^31 bytes and so within
-// MaxText; text from elsewhere goes through SetText (WithText), which checks the limit.
+// MaxLen; text from elsewhere goes through SetText (WithText), which checks the limit.
 func NewString(k *Kind, start, end int32, s string, f Flags) Data[Node] {
 	return Data[Node]{p: unsafe.Pointer(unsafe.StringData(s)), kind: k, n: uint32(len(s)), Start: start, End: end, flags: f | formText}
 }
 
 // NewElems returns the data of a tuple or list node of kind k with the range [start, end), the flat
-// elements elems and the flags f.
+// elements elems and the flags f. elems has at most MaxLen elements, which NewElems does not check,
+// as InitElems does not: it builds the nodes of the generated parsers' hot paths, and the check would
+// take their node builders over the inlining budget.
 func NewElems(k *Kind, start, end int32, elems []*Node, f Flags) Data[Node] {
 	return Data[Node]{p: unsafe.Pointer(unsafe.SliceData(elems)), kind: k, n: uint32(len(elems)), Start: start, End: end, flags: f | formElems}
 }
 
-// checkTextLen panics if n bytes are more than the text of a string node holds (MaxText).
-func checkTextLen(n int) {
-	if uint64(n) > MaxText {
-		panic(fmt.Sprintf("valueimpl: a string node's text of %d bytes is longer than the limit of 2^32-1 bytes", n))
+// MaxLen is the most that the length field of a node holds, 2^32−1: the limit on the bytes of the
+// text of a string node and on the elements and the values that a node holds. The text of a string
+// node is input text, which the input limit keeps below 2^31 bytes, or text that a node-building
+// helper sets; a string that an action builds is a value, not the text of a string node. A list of
+// more elements would take 32 GiB of pointers. The values of a struct follow the names of its
+// layout, and its fields are names of the grammar, so both stay far below it.
+const MaxLen = math.MaxUint32
+
+// checkLen panics with a LengthError if a payload of n bytes of text, elements or values (what) is
+// more than a node holds (MaxLen). It panics with a value rather than calling a function, so that
+// the constructors it guards stay small enough to inline.
+func checkLen(n int, what string) {
+	if uint64(n) > MaxLen {
+		panic(LengthError{n, what})
 	}
+}
+
+// LengthError is the panic of a setter given a payload longer than MaxLen: N bytes of text,
+// elements or values, as What says.
+type LengthError struct {
+	N    int
+	What string
+}
+
+func (e LengthError) Error() string {
+	return fmt.Sprintf("valueimpl: %d %s are more than a node holds, 2^32-1", e.N, e.What)
 }
 
 // payload returns the payload of d, from its side record if it has one.
@@ -244,15 +267,9 @@ func (d *Data[N]) Text() string {
 	return ""
 }
 
-// MaxText is the length limit, in bytes, of the text of a string node: 2^32−1, the most that the
-// node's length field holds. The text of a string node is input text, which the input limit keeps
-// below 2^31 bytes, or text that a node-building helper sets; a string that an action builds is a
-// value, not the text of a string node.
-const MaxText = math.MaxUint32
-
-// SetText sets the string value of a string node to s. It panics if s is longer than MaxText.
+// SetText sets the string value of a string node to s. It panics if s is longer than MaxLen bytes.
 func (d *Data[N]) SetText(s string) {
-	checkTextLen(len(s))
+	checkLen(len(s), "bytes of text")
 	d.setPayload(formText, unsafe.Pointer(unsafe.StringData(s)), uint32(len(s)), 0)
 }
 
@@ -367,11 +384,13 @@ func (d *Data[N]) SortedFields() Fields {
 // WithValues returns d, which holds no payload and whose kind has a layout (Kind.WithLayout), with
 // the values vals of the first len(vals) names of the layout, held without the names: a struct
 // built in the order of its layout. A struct whose fields are written in another order, or gain a
-// name outside the layout, converts to pairs (SetField).
+// name outside the layout, converts to pairs (SetField). It panics if vals has more than MaxLen
+// values.
 func (d Data[N]) WithValues(vals []any) Data[N] {
 	if d.flags&payloadMask != formNone || d.kind == nil || len(vals) > len(d.kind.layout) {
 		panic("valueimpl: values without a layout that names them")
 	}
+	checkLen(len(vals), "values")
 	d.p, d.n, d.spare = unsafe.Pointer(unsafe.SliceData(vals)), uint32(len(vals)), spareOf(len(vals), cap(vals))
 	d.flags |= formFields | flagValues
 	return d
