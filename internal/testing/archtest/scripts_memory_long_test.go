@@ -284,18 +284,30 @@ func TestBenchstopStopsAMemoryWaiter(t *testing.T) {
 	}
 }
 
-// rerunBudgets are the budgets of the reruns after a reservation stop of a command that peaks at about
-// 0.56 GiB (perl with a string of 300 MB), whose history says 1 MiB, so that it first reserves about
-// 0.25 GiB: with 2 GiB, the reservation of its peak with the margin (about 0.95 GiB) fits beside other jobs and
-// it reruns shared; with 0.75 GiB, that reservation reaches the whole budget and it reruns alone, where the
-// command fits.
+// rerunSeedPeak is the peak that the history of the rerun tests says before their command runs. The command
+// peaks at about 0.56 GiB (perl with a string of 300 MB); with this history it first reserves
+// rerunSeedPeak * 5/4 + 256 MiB = 456 MiB (hack/memguard.sh), which it passes. Where the watch samples it after
+// the stop depends on the load of the machine, anywhere from just past 456 MiB to the full peak, and the rerun
+// reserves the larger of that sample and the 456 MiB it passed, with the margin: from 826 MiB (about 0.81 GiB)
+// to about 0.95 GiB. The seed makes both bounds fall on the same side of each budget of rerunBudgets, so the
+// way the command reruns does not depend on the sample: with a history of 1 MiB it first reserved 0.25 GiB,
+// and a sample of 0.27 GiB taken under load gave a rerun of 0.58 GiB, shared where the test wanted it alone.
+const rerunSeedPeak = 160 << 20
+
+// rerunFirstReserveGB is the reservation, in GiB, that the command first passes with the history of
+// rerunSeedPeak.
+const rerunFirstReserveGB = float64(rerunSeedPeak*5/4+256<<20) / (1 << 30)
+
+// rerunBudgets are the budgets of the reruns after a reservation stop of the command of rerunSeedPeak: with
+// 2 GiB, its rerun reservation (0.81 to 0.95 GiB) fits beside other jobs and it reruns shared; with 0.75 GiB,
+// that reservation reaches the whole budget and it reruns alone, where the command fits.
 var rerunBudgets = []struct{ name, budget, how string }{
 	{"shared", "2", "shared"},
 	{"alone", "0.75", "alone"},
 }
 
 // rerunReported checks the output of a job that a reservation stop reran: the stop is reported, and the job
-// reran as want says (shared, with a reservation larger than the 0.25 GiB it passed, or at last alone).
+// reran as want says (shared, with a reservation larger than the rerunFirstReserveGB it passed, or at last alone).
 func rerunReported(t *testing.T, what, want, out string) {
 	t.Helper()
 	if !strings.Contains(out, "memory reservation exceeded") {
@@ -311,7 +323,7 @@ func rerunReported(t *testing.T, what, want, out string) {
 		if len(m) == 2 {
 			gb, err = strconv.ParseFloat(m[1], 64)
 		}
-		if len(m) != 2 || err != nil || gb <= 0.25 {
+		if len(m) != 2 || err != nil || gb <= rerunFirstReserveGB {
 			t.Errorf("%s: the shared rerun does not reserve more than it passed (%q):\n%s", what, m, out)
 		}
 	}
@@ -343,13 +355,13 @@ func TestQueueScriptsReservationStopReruns(t *testing.T) {
 			what := script + " " + rb.name
 			state := t.TempDir()
 			mem := t.TempDir()
-			// The history says the command peaked at 1 MiB (rerunBudgets). Its one run kept one thread busy, so
+			// The history says the command peaked at rerunSeedPeak. Its one run kept one thread busy, so
 			// it plans 2 of the 14 threads (scriptEnv).
 			if err := os.MkdirAll(filepath.Join(reserveDir(mem), "history"), 0o755); err != nil {
 				t.Fatal(err)
 			}
 			hist := filepath.Join(reserveDir(mem), "history", hex.EncodeToString(sum[:])[:40])
-			write(t, hist, fmt.Sprintf("%d %s\ncpu 100/14\n", 1<<20, key), 0o644)
+			write(t, hist, fmt.Sprintf("%d %s\ncpu 100/14\n", rerunSeedPeak, key), 0o644)
 			env := append(scriptEnv(t, state), "SXIR_MEM_BUDGET_GB="+rb.budget, "SXIR_MEM_DIR="+mem, "BENCHLOCK_CLASS=shared", "TESTSLOT_N=1")
 			args := []string{scriptPath(t, script)}
 			if script == "benchlock.sh" {
@@ -362,7 +374,7 @@ func TestQueueScriptsReservationStopReruns(t *testing.T) {
 			}
 			rerunReported(t, what, rb.how, out)
 			b, _ := os.ReadFile(hist)
-			if peak, ok := historyPeak(b); !ok || peak <= 200<<20 {
+			if peak, ok := historyPeak(b); !ok || float64(peak) <= rerunFirstReserveGB*(1<<30) {
 				t.Errorf("%s: the history did not take the peak of the command: %q", what, b)
 			}
 			if left := reservations(t, mem); len(left) != 0 {
@@ -546,7 +558,7 @@ func TestDirectGateRunReservationStopReruns(t *testing.T) {
 			t.Fatal(err)
 		}
 		hist := filepath.Join(reserveDir(mem), "history", hex.EncodeToString(sum[:])[:40])
-		write(t, hist, fmt.Sprintf("%d %s\n", 1<<20, key), 0o644)
+		write(t, hist, fmt.Sprintf("%d %s\n", rerunSeedPeak, key), 0o644)
 		env := append(scriptEnv(t, state), "SXIR_MEM_BUDGET_GB="+rb.budget, "SXIR_MEM_DIR="+mem)
 		lib := filepath.Join(moduleRoot, "hack", "memguard-lib.sh")
 		out, err := runIn(t, ".", env, "bash", "-c", `source "$1"; shift; mg_run gate "$@"`, "bash", lib, "bash", "-c", cmd)
@@ -555,7 +567,7 @@ func TestDirectGateRunReservationStopReruns(t *testing.T) {
 		}
 		rerunReported(t, "direct "+rb.name, rb.how, out)
 		b, _ := os.ReadFile(hist)
-		if peak, ok := historyPeak(b); !ok || peak <= 200<<20 {
+		if peak, ok := historyPeak(b); !ok || float64(peak) <= rerunFirstReserveGB*(1<<30) {
 			t.Errorf("%s: the history did not take the peak of the command: %q", rb.name, b)
 		}
 		if left := reservations(t, mem); len(left) != 0 {
