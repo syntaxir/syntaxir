@@ -423,7 +423,8 @@ func (t *triviaGuard) skips(p *state.Parser) bool {
 	for i := range t.terms {
 		p.Expect(p.Pos, t.terms[i].desc)
 	}
-	run := p.Pos - start
+	// The run counts its units of the parse: its bytes in Bytes, its characters in CodePoints.
+	run := p.PositionOf(p.Pos) - p.PositionOf(start)
 	p.Pos = start
 	p.SpendN(uint64(t.calls + run))
 	return true

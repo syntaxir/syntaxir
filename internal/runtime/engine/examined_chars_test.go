@@ -84,3 +84,31 @@ func TestFlowBodyExaminedCharacterComparisons(t *testing.T) {
 		})
 	}
 }
+
+// TestExaminedTruncatedLeadBeforeASCII pins the examined end of a literal that decodes an invalid lead
+// before an ASCII byte, in code points: E2 82 begins a character that the A after them ends, so the
+// decision that the character is not "≤" depends on the A, and the examined end is 3, one past the A.
+// The shared table of codegentest.ExaminedChars does not hold it, because the generated TypeScript
+// reports 1 there too, as the main line does.
+func TestExaminedTruncatedLeadBeforeASCII(t *testing.T) {
+	t.Parallel()
+	prog := mustCompile(t, "rule main = atom\nrule atom = \"≤\"")
+	for _, b := range []Backend{Closure, Bytecode, BytecodeIterative} {
+		examined, matched, found := 0, false, false
+		_, _ = prog.ParseWith("main", "\xe2\x82A", ParseOptions{
+			Backend: b,
+			Unit:    input.CodePoints,
+			Trace: func(e TraceEvent) {
+				if e.Kind == TraceExit && e.Rule == "atom" && e.Pos == 0 {
+					examined, matched, found = e.Examined, e.Matched, true
+				}
+			},
+		})
+		if !found {
+			t.Fatalf("%v: no exit of atom at 0", b)
+		}
+		if matched || examined != 3 {
+			t.Errorf("%v: atom@0: matched %v, examined %d; want matched false, examined 3", b, matched, examined)
+		}
+	}
+}
