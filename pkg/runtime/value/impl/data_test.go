@@ -144,6 +144,18 @@ func TestValuesOnlySetterRule(t *testing.T) {
 	if plain.WithLayout([]string{"b", "a", "c"}) == layout {
 		t.Fatal("two layouts share a kind")
 	}
+	// Names that hold the bytes a separator would use, or that a length prefix would, keep their
+	// layouts apart.
+	for _, pair := range [][2][]string{
+		{{"a\x00b"}, {"a", "b"}},
+		{{"1:a"}, {"a"}},
+		{{"1:a1:b"}, {"a", "b"}},
+		{{"", "a"}, {"0:", "a"}},
+	} {
+		if plain.WithLayout(pair[0]) == plain.WithLayout(pair[1]) {
+			t.Errorf("the layouts %q and %q share a kind", pair[0], pair[1])
+		}
+	}
 	capture := &Node{}
 	type write struct {
 		name string
