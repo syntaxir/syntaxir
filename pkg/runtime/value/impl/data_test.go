@@ -6,7 +6,6 @@ import (
 	"slices"
 	"strconv"
 	"testing"
-	"unsafe"
 )
 
 // payloadReading is what the readers of the payload return for a node.
@@ -50,9 +49,6 @@ func payloadNodes() (names []string, ns []*Node, want []payloadReading) {
 		return d
 	}
 	text := NewString(MatchKind, 0, 2, "ab", 0)
-	long := NewData(MatchKind, 0, 4, 0)
-	s := "long"
-	long.setPayload(formLong, unsafe.Pointer(&s), 0, 0)
 	elems := NewElems(SeqKind, 0, 2, ab, 0)
 	fields := NewData(KindOf("T", ""), 0, 0, 0).WithFields(Fields{{Name: "x", Value: 1}})
 	chunked := NewData(ListKind, 0, 2, 0)
@@ -60,7 +56,6 @@ func payloadNodes() (names []string, ns []*Node, want []payloadReading) {
 	box := NewData(BoxKind, 0, 0, 0).WithBox(7)
 
 	add("text", text, payloadReading{Text: "ab", Flat: true, FirstOK: true})
-	add("long", long, payloadReading{Text: "long", Flat: true, FirstOK: true})
 	add("elems", elems, payloadReading{Len: 2, Elems: ab, Flat: true, First: a, FirstOK: true})
 	add("fields", fields, payloadReading{Flat: true, FirstOK: true, Fields: []string{"x"}})
 	values := NewData(KindOf("T", "").WithLayout([]string{"x"}), 0, 0, 0).WithValues([]any{1})
@@ -68,7 +63,6 @@ func payloadNodes() (names []string, ns []*Node, want []payloadReading) {
 	add("chunked", chunked, payloadReading{Len: 2, Elems: ab, Chunked: true})
 	add("box", box, payloadReading{Box: 7, IsBox: true, Flat: true, FirstOK: true})
 	add("text+fields", withFields(text), payloadReading{Text: "ab", Flat: true, Fields: []string{"x"}})
-	add("long+fields", withFields(long), payloadReading{Text: "long", Flat: true, Fields: []string{"x"}})
 	add("elems+fields", withFields(elems), payloadReading{Len: 2, Elems: ab, Flat: true, Fields: []string{"x"}})
 	add("chunked+fields", withFields(chunked), payloadReading{Len: 2, Elems: ab, Chunked: true, Fields: []string{"x"}})
 	add("box+fields", withFields(box), payloadReading{Box: 7, IsBox: true, Flat: true, Fields: []string{"x"}})

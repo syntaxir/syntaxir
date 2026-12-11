@@ -7,6 +7,7 @@ const BaseTuple untyped int = 1
 const FlagFresh Flags = 1
 const FlagLabeled Flags = 4
 const FlagTerminal Flags = 2
+const MaxText untyped int = 4294967295
 const ShapeBox Shape = 4
 const ShapeError Shape = 3
 const ShapeList Shape = 2
@@ -31,7 +32,6 @@ const formBox Flags = 40
 const formChunked Flags = 32
 const formElems Flags = 16
 const formFields Flags = 24
-const formLong Flags = 48
 const formMask Flags = 56
 const formNone Flags = 0
 const formShift untyped int = 3
@@ -62,6 +62,7 @@ func ShiftField(v any, d int32, shift Shifter[Node]) any
 func ShiftHeap(x *Node, d int32) *Node
 func Target(x *Node) *Node
 func Unbox(n *Node) any
+func checkTextLen(n int)
 func chunkedOf[N any](root *chunkNode[N], height int, d int32) *Chunked[N]
 func evenParts(n int) [][2]int
 func joinLeft[N any](a sub[N], ha int, n sub[N], h int, shift Shifter[N]) []sub[N]
@@ -210,7 +211,7 @@ type Kind struct{Type string; Rule string; Reserved int; Base int; layout []stri
 type Node struct{d Data[Node]}
 type NodeField struct{Name string; Value any}
 type Ref[N any] struct{Node *N; Dist int32}
-type RepresentationCounters struct{HeapSides uint64; BoxCells uint64; LongStrings uint64; FieldGrowth uint64; ValuesConverted uint64}
+type RepresentationCounters struct{HeapSides uint64; BoxCells uint64; FieldGrowth uint64; ValuesConverted uint64}
 type RuleKinds struct{reserved [9]*Kind}
 type Shape uint8
 type Shifter[N any] func(x *N, d int32) *N
@@ -237,6 +238,5 @@ var fieldGrowth sync/atomic.Uint64
 var heapSides sync/atomic.Uint64
 var kinds sync.Map
 var layoutKinds sync.Map
-var longStrings sync/atomic.Uint64
 var reservedTypes [9]string
 var valuesConverted sync/atomic.Uint64
