@@ -223,6 +223,8 @@ func (d *Data[N]) setKindSlow(k *Kind) {
 		d.kind = k.Plain()
 	case k.Plain() == d.kind.Plain():
 	case k == nil || k.Base >= 0:
+		// Only Counters counts this conversion: a parse renames a struct to the kind of its rule
+		// (RuleKinds.Named), which keeps the layout, and gives it no reserved kind.
 		d.toPairs()
 		d.kind = k
 	default:
@@ -376,30 +378,34 @@ func (d Data[N]) WithValues(vals []any) Data[N] {
 }
 
 // toPairs converts a node that holds values only to the pairs of its names and values, in their
-// order, and gives it the kind of the same names without a layout. Counters counts it.
+// order, and gives it the kind of the same names without a layout. It returns the number of pairs
+// that the new list has room for, one more than the node holds, so that a parse can count the list
+// (FieldWrites). Counters counts it.
 //
 //go:noinline
-func (d *Data[N]) toPairs() {
+func (d *Data[N]) toPairs() (cells int) {
 	fs := d.AppendFields(make(Fields, 0, int(d.n)+1))
 	valuesConverted.Add(1)
 	d.flags &^= flagValues
 	d.kind = d.kind.Plain()
 	d.p, d.n, d.spare = unsafe.Pointer(unsafe.SliceData(fs)), uint32(len(fs)), spareOf(len(fs), cap(fs))
+	return cap(fs)
 }
 
 // fieldsCap is fields with the capacity of the field array that the node keeps. A node that holds
-// values only converts to pairs first.
-func (d *Data[N]) fieldsCap() Fields {
+// values only converts to pairs first, and pairs is then the room of the list it was converted to
+// (toPairs), 0 otherwise.
+func (d *Data[N]) fieldsCap() (fs Fields, pairs int) {
 	if d.flags&flagValues != 0 {
-		d.toPairs()
+		pairs = d.toPairs()
 	}
 	if d.flags&payloadMask == formFields {
-		return unsafe.Slice((*NodeField)(d.p), int(d.n)+int(d.spare))[:d.n]
+		return unsafe.Slice((*NodeField)(d.p), int(d.n)+int(d.spare))[:d.n], pairs
 	}
 	if d.flags&flagSide == 0 {
-		return nil
+		return nil, pairs
 	}
-	return d.sideFields()
+	return d.sideFields(), pairs
 }
 
 // sideFields returns the fields of the side record of d, with the capacity of their array.
@@ -463,29 +469,45 @@ func spareOf(n, c int) uint16 {
 	return uint16(min(c-n, math.MaxUint16))
 }
 
+// FieldWrites is the storage that writes of fields made outside the allocators of a parse, which
+// the result of SetField and AttachFields reports so that a parse can count its own.
+type FieldWrites struct {
+	// Grew counts the lists of fields or values that grew by reallocating because they had no room
+	// left.
+	Grew int
+	// Pairs is the room, in pairs (NodeField), of the list that a node holding values only was
+	// converted to because a write left its layout (toPairs); 0 if no node was converted.
+	Pairs int
+}
+
 // SetField sets the field name of the node to v, adding it if absent (SetField). A list without
-// room left grows by reallocating, which Counters counts and the result reports, so that a parse
-// can count its own.
+// room left grows by reallocating, which Counters counts and the result reports.
 //
 // A node that holds values only keeps them while the writes follow its layout: a name it holds
 // overwrites its value, and the next name of the layout appends one. Any other name converts it to
-// pairs (toPairs) before it is set.
-func (d *Data[N]) SetField(name string, v any) (grew bool) {
+// pairs (toPairs) before it is set, which Counters counts and the result reports.
+func (d *Data[N]) SetField(name string, v any) (w FieldWrites) {
 	if d.flags&flagValues != 0 {
 		if ok, grew := d.setValue(name, v); ok {
-			return grew
+			if grew {
+				w.Grew = 1
+			}
+			return w
 		}
 	}
-	fs := d.fieldsCap()
+	fs, pairs := d.fieldsCap()
+	w.Pairs = pairs
 	for i := range fs {
 		if fs[i].Name == name {
 			fs[i].Value = v
-			return false
+			return w
 		}
 	}
-	grew = setFieldIn(&fs, name, v)
+	if setFieldIn(&fs, name, v) {
+		w.Grew = 1
+	}
 	d.SetFields(fs)
-	return grew
+	return w
 }
 
 // setValue is SetField on a node that holds values only, which reports false for a name that does
@@ -513,19 +535,21 @@ func (d *Data[N]) setValue(name string, v any) (ok, grew bool) {
 // AttachFields sets the field names[i] of d to vals[i] for each vals[i] that is not nil, as SetField
 // does, in one change of the node: room is the list that a node without fields takes, empty with
 // capacity for the names, and a allocates the side record if the node needs one. A parse attaches
-// the captures of a rule this way. It reports how many times the list grew by reallocating.
-func (d *Data[N]) AttachFields(names []string, vals []*N, room Fields, a SideAlloc) (grew int) {
-	fs := d.fieldsCap()
+// the captures of a rule this way. It reports how many times the list grew by reallocating and the
+// room of the list of pairs that a node holding values only was converted to, as SetField does.
+func (d *Data[N]) AttachFields(names []string, vals []*N, room Fields, a SideAlloc) (w FieldWrites) {
+	fs, pairs := d.fieldsCap()
+	w.Pairs = pairs
 	if fs == nil {
 		fs = room
 	}
 	for i, name := range names {
 		if vals[i] != nil && setFieldIn(&fs, name, vals[i]) {
-			grew++
+			w.Grew++
 		}
 	}
 	d.SetFieldsIn(fs, a)
-	return grew
+	return w
 }
 
 // setFieldIn is SetField on the list fs, which Counters counts and which reports whether it grew by
@@ -592,7 +616,9 @@ func (d *Data[N]) setPayload(f Flags, p unsafe.Pointer, n uint32, spare uint16) 
 	case d.flags&flagSide != 0:
 		fs = d.sideFields()
 	case old == formFields:
-		fs = d.fieldsCap()
+		// A node that holds values only and takes a payload converts to pairs here, which only
+		// Counters counts: a parse gives no struct a payload of another form.
+		fs, _ = d.fieldsCap()
 	}
 	d.flags &^= payloadMask
 	d.p, d.n, d.spare = p, n, spare
