@@ -13,7 +13,11 @@ import (
 // anchors (internal/testing/archtest, TestMutantAnchors) reads those literals from the source of every test file,
 // under every build tag, and checks that each Old still occurs Count times in its File: an anchor that a change
 // of the source made stale fails in the default tier, without building or running the mutants, many of which run
-// only in the long tier. The test reads only literals written through the package name (mutanttest.Edit{...}).
+// only in the long tier. The test reads Edit literals written through the name a file imports this package by,
+// through an alias or a defined type of Edit, or elided in a slice, array or map of them, including one of a type
+// of the package. A long-tier table that names or reads source files some other way, or computes the path of a
+// file in a directory of sources, cannot be checked, and the test fails for it unless it is listed as not yet
+// migrated.
 type Edit struct {
 	File, Old, New string
 	Count          int `json:",omitempty"`
