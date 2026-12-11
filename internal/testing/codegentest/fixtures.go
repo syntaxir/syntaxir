@@ -18,6 +18,7 @@ import (
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
 	"syntaxir.dev/sxir/internal/backend/codegen/golang/print"
+	"syntaxir.dev/sxir/internal/testing/mutanttest"
 	"syntaxir.dev/sxir/pkg/grammar/ast"
 )
 
@@ -581,14 +582,15 @@ func (o *parseOptions) SetContext(c context.Context) { o.context = c }
 
 // GoLibPatchEnv names the environment variable through which the mutants of the observation tests
 // change the library that generated Go parsers import in the tests that build them in a module of
-// their own: a JSON object with the file of the library (relative to the module root, under
-// pkg/runtime/libgo) and the text to replace (Old) with New. Those tests import a copy of the library
+// their own: a mutanttest.Edit as JSON, whose File is a file of the library (relative to the module
+// root, under pkg/runtime/libgo). Those tests import a copy of the library
 // (LibCopy), which the go command's overlay does not reach, so they build the copy changed as the
 // variable says (GoLibPatch, PatchedLib).
 const GoLibPatchEnv = "SXIR_GO_LIB_PATCH"
 
 // GoLibPatch returns the patch of GoLibPatchEnv, applied after then (if not nil), for LibCopyWith,
-// and a function that fails t unless the patch replaced exactly one occurrence. Without the variable
+// and a function that fails t unless Old occurred in the file as many times as the edit says
+// (mutanttest.Edit.Copies), every copy being replaced. Without the variable
 // it returns then and a check that passes.
 func GoLibPatch(t testing.TB, then func(name, src string) string) (func(name, src string) string, func()) {
 	t.Helper()
@@ -596,9 +598,12 @@ func GoLibPatch(t testing.TB, then func(name, src string) string) (func(name, sr
 	if spec == "" {
 		return then, func() {}
 	}
-	var m struct{ File, Old, New string }
+	var m mutanttest.Edit
 	if err := json.Unmarshal([]byte(spec), &m); err != nil {
 		t.Fatalf("%s: %v", GoLibPatchEnv, err)
+	}
+	if m.Old == "" {
+		t.Fatalf("%s: the edit of %s has no text to replace", GoLibPatchEnv, m.File)
 	}
 	dir, name := filepath.Split(filepath.FromSlash(m.File))
 	if filepath.ToSlash(filepath.Clean(dir)) != copiedPackages[0] {
@@ -608,7 +613,7 @@ func GoLibPatch(t testing.TB, then func(name, src string) string) (func(name, sr
 	patch := func(file, src string) string {
 		if file == name {
 			patched += strings.Count(src, m.Old)
-			src = strings.Replace(src, m.Old, m.New, 1)
+			src = strings.ReplaceAll(src, m.Old, m.New)
 		}
 		if then != nil {
 			src = then(file, src)
@@ -617,8 +622,8 @@ func GoLibPatch(t testing.TB, then func(name, src string) string) (func(name, sr
 	}
 	return patch, func() {
 		t.Helper()
-		if patched != 1 {
-			t.Fatalf("%s: %q occurs %d times in %s", GoLibPatchEnv, m.Old, patched, m.File)
+		if patched != m.Copies() {
+			t.Fatalf("%s: %q occurs %d times in %s, want %d", GoLibPatchEnv, m.Old, patched, m.File, m.Copies())
 		}
 	}
 }

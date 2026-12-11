@@ -19,11 +19,12 @@ import (
 // or "" if it must pass.
 type engineObservationRun struct{ pkg, test, want string }
 
-// engineObservationMutant changes a file of the engine (file, relative to the module root) by replacing
-// old with new, and runs tests with the change through the overlay of the go command.
+// engineObservationMutant changes a file of the engine by its edit, and runs tests with the change through the
+// overlay of the go command.
 type engineObservationMutant struct {
-	name, file, old, new string
-	runs                 []engineObservationRun
+	name string
+	edit mutanttest.Edit
+	runs []engineObservationRun
 }
 
 var (
@@ -51,100 +52,100 @@ const lookaheadOutcomeKill = `lookahead outcomes of a growth that differ only in
 func expecting(r engineObservationRun, want string) engineObservationRun { r.want = want; return r }
 
 var engineObservationMutants = []engineObservationMutant{
-	{name: "a memo hit records nothing", file: "internal/runtime/state/call_exec.go",
-		old: "\t\tp.touch(int(e.Examined))\n\t\tif int(e.From) < start {", new: "\t\tif int(e.From) < start {",
+	{name: "a memo hit records nothing", edit: mutanttest.Edit{File: "internal/runtime/state/call_exec.go",
+		Old: "\t\tp.touch(int(e.Examined))\n\t\tif int(e.From) < start {", New: "\t\tif int(e.From) < start {"},
 		runs: []engineObservationRun{expecting(agreementRun, "examined end of")}},
-	{name: "lookahead flipped", file: "internal/runtime/state/trace.go",
-		old: "Pos: p.Pos, Lookahead: p.Silent > 0}", new: "Pos: p.Pos, Lookahead: p.Silent == 0}",
+	{name: "lookahead flipped", edit: mutanttest.Edit{File: "internal/runtime/state/trace.go",
+		Old: "Pos: p.Pos, Lookahead: p.Silent > 0}", New: "Pos: p.Pos, Lookahead: p.Silent == 0}"},
 		runs: []engineObservationRun{expecting(agreementRun, "lookahead of the call of")}},
-	{name: "profiles not told of discarded input", file: "internal/runtime/state/stream_ops.go",
-		old: "\t\tp.Tr.discard(pos)\n", new: "",
+	{name: "profiles not told of discarded input", edit: mutanttest.Edit{File: "internal/runtime/state/stream_ops.go",
+		Old: "\t\tp.Tr.discard(pos)\n", New: ""},
 		runs: []engineObservationRun{expecting(discardRun, "heap")}},
 	// The trace options: a producer that ignores the trace filter or the depth limit, keeps only the
 	// last trace function or profile, or lets a Document's parses share what they add to its defaults.
-	{name: "engine trace filter ignored", file: "internal/runtime/state/trace_record.go",
-		old: "return len(r.rules) == 0 || r.rules[rule] ||", new: "return len(r.rules) >= 0 || r.rules[rule] ||",
+	{name: "engine trace filter ignored", edit: mutanttest.Edit{File: "internal/runtime/state/trace_record.go",
+		Old: "return len(r.rules) == 0 || r.rules[rule] ||", New: "return len(r.rules) >= 0 || r.rules[rule] ||"},
 		runs: []engineObservationRun{expecting(agreementRun, "the trace filter"), expecting(engineOptionsRun, "filtered events")}},
-	{name: "engine depth limit ignored", file: "internal/runtime/state/trace_record.go",
-		old: "if r.trace == nil || !selected || r.maxDepth > 0 && e.Depth > r.maxDepth {", new: "if r.trace == nil || !selected {",
+	{name: "engine depth limit ignored", edit: mutanttest.Edit{File: "internal/runtime/state/trace_record.go",
+		Old: "if r.trace == nil || !selected || r.maxDepth > 0 && e.Depth > r.maxDepth {", New: "if r.trace == nil || !selected {"},
 		runs: []engineObservationRun{expecting(agreementRun, "the trace filter"), expecting(engineOptionsRun, "filtered events")}},
-	{name: "engine keeps the last trace function", file: "pkg/runtime/options.go",
-		old: "o.Traces = append(slices.Clip(o.Traces), f)", new: "o.Traces = append(o.Traces[:0:0], f)",
+	{name: "engine keeps the last trace function", edit: mutanttest.Edit{File: "pkg/runtime/options.go",
+		Old: "o.Traces = append(slices.Clip(o.Traces), f)", New: "o.Traces = append(o.Traces[:0:0], f)"},
 		runs: []engineObservationRun{expecting(engineOptionsRun, "the second trace function")}},
-	{name: "engine keeps the last profile", file: "pkg/runtime/options.go",
-		old: "o.Profiles = append(slices.Clip(o.Profiles), prof)", new: "o.Profiles = append(o.Profiles[:0:0], prof)",
+	{name: "engine keeps the last profile", edit: mutanttest.Edit{File: "pkg/runtime/options.go",
+		Old: "o.Profiles = append(slices.Clip(o.Profiles), prof)", New: "o.Profiles = append(o.Profiles[:0:0], prof)"},
 		runs: []engineObservationRun{expecting(engineOptionsRun, "the second profile")}},
-	{name: "engine Document parses change the default selection", file: "pkg/runtime/options.go",
-		old:  "\ts := new(instrument.TraceSelection)\n\tif o.TraceSelection != nil {\n\t\t*s = *o.TraceSelection\n\t}\n\to.TraceSelection = s\n",
-		new:  "\tif o.TraceSelection == nil {\n\t\to.TraceSelection = new(instrument.TraceSelection)\n\t}\n\ts := o.TraceSelection\n",
+	{name: "engine Document parses change the default selection", edit: mutanttest.Edit{File: "pkg/runtime/options.go",
+		Old: "\ts := new(instrument.TraceSelection)\n\tif o.TraceSelection != nil {\n\t\t*s = *o.TraceSelection\n\t}\n\to.TraceSelection = s\n",
+		New: "\tif o.TraceSelection == nil {\n\t\to.TraceSelection = new(instrument.TraceSelection)\n\t}\n\ts := o.TraceSelection\n"},
 		runs: []engineObservationRun{expecting(engineDocumentRun, "Parse 3 selected")}},
-	{name: "generated trace filter ignored", file: "pkg/runtime/libgo/trace_record.go",
-		old: "return len(r.rules) == 0 || r.rules[rule] ||", new: "return len(r.rules) >= 0 || r.rules[rule] ||",
+	{name: "generated trace filter ignored", edit: mutanttest.Edit{File: "pkg/runtime/libgo/trace_record.go",
+		Old: "return len(r.rules) == 0 || r.rules[rule] ||", New: "return len(r.rules) >= 0 || r.rules[rule] ||"},
 		runs: []engineObservationRun{expecting(agreementRun, "generated: the trace filter"), expecting(libOptionsRun, "pair and nested: got")}},
-	{name: "generated depth limit ignored", file: "pkg/runtime/libgo/trace_record.go",
-		old: "if r.trace == nil || !selected || r.maxDepth > 0 && e.Depth > r.maxDepth {", new: "if r.trace == nil || !selected {",
+	{name: "generated depth limit ignored", edit: mutanttest.Edit{File: "pkg/runtime/libgo/trace_record.go",
+		Old: "if r.trace == nil || !selected || r.maxDepth > 0 && e.Depth > r.maxDepth {", New: "if r.trace == nil || !selected {"},
 		runs: []engineObservationRun{expecting(agreementRun, "generated: the trace filter"), expecting(libOptionsRun, "depth: got")}},
-	{name: "generated keeps the last trace function", file: "pkg/runtime/libgo/trace.go",
-		old: "\t\t\t\tprev(e)\n", new: "\t\t\t\t_ = prev\n",
+	{name: "generated keeps the last trace function", edit: mutanttest.Edit{File: "pkg/runtime/libgo/trace.go",
+		Old: "\t\t\t\tprev(e)\n", New: "\t\t\t\t_ = prev\n"},
 		runs: []engineObservationRun{expecting(agreementRun, "generated: the second trace function"), expecting(libOptionsRun, "trace functions received")}},
-	{name: "generated keeps the last profile", file: "pkg/runtime/libgo/trace.go",
-		old: "x.more = append(slices.Clip(x.more), p)", new: "x.more, ob.profile = slices.Clip(x.more), p",
+	{name: "generated keeps the last profile", edit: mutanttest.Edit{File: "pkg/runtime/libgo/trace.go",
+		Old: "x.more = append(slices.Clip(x.more), p)", New: "x.more, ob.profile = slices.Clip(x.more), p"},
 		runs: []engineObservationRun{expecting(agreementRun, "generated: the second profile"), expecting(libOptionsRun, "profiles recorded")}},
 	// A generated Document copies its defaults for each parse as the engine's does, and the options of
 	// package runtime keep the copies apart; the library's tests reach those options through the overlay.
-	{name: "generated Document parses share added profiles", file: "pkg/runtime/options.go",
-		old: "o.Profiles = append(slices.Clip(o.Profiles), prof)", new: "o.Profiles = append(o.Profiles, prof)",
+	{name: "generated Document parses share added profiles", edit: mutanttest.Edit{File: "pkg/runtime/options.go",
+		Old: "o.Profiles = append(slices.Clip(o.Profiles), prof)", New: "o.Profiles = append(o.Profiles, prof)"},
 		runs: []engineObservationRun{expecting(libOptionsRun, "was replaced")}},
-	{name: "generated Document parses change the default filter", file: "pkg/runtime/options.go",
-		old:  "s := new(instrument.TraceSelection)\n\tif o.TraceSelection != nil {\n\t\t*s = *o.TraceSelection\n\t}\n\to.TraceSelection = s\n\treturn s",
-		new:  "if o.TraceSelection == nil {\n\t\to.TraceSelection = new(instrument.TraceSelection)\n\t}\n\treturn o.TraceSelection",
+	{name: "generated Document parses change the default filter", edit: mutanttest.Edit{File: "pkg/runtime/options.go",
+		Old: "s := new(instrument.TraceSelection)\n\tif o.TraceSelection != nil {\n\t\t*s = *o.TraceSelection\n\t}\n\to.TraceSelection = s\n\treturn s",
+		New: "if o.TraceSelection == nil {\n\t\to.TraceSelection = new(instrument.TraceSelection)\n\t}\n\treturn o.TraceSelection"},
 		runs: []engineObservationRun{expecting(libOptionsRun, "trace filter changed the defaults")}},
-	{name: "typescript trace filter ignored", file: "internal/backend/codegen/typescript/lib/trace.ts",
-		old: "return this.rules === null || this.rules.has(rule) ||", new: "return true || this.rules.has(rule) ||",
+	{name: "typescript trace filter ignored", edit: mutanttest.Edit{File: "internal/backend/codegen/typescript/lib/trace.ts",
+		Old: "return this.rules === null || this.rules.has(rule) ||", New: "return true || this.rules.has(rule) ||"},
 		runs: []engineObservationRun{expecting(tsAgreementRun, "typescript: the trace filter"), expecting(tsOptionsRun, "FAIL the trace filter leaves profiles whole")}},
-	{name: "typescript depth limit ignored", file: "internal/backend/codegen/typescript/lib/trace.ts",
-		old: "const traced = call.selected && (this.maxDepth <= 0 || call.depth <= this.maxDepth);", new: "const traced = call.selected;",
+	{name: "typescript depth limit ignored", edit: mutanttest.Edit{File: "internal/backend/codegen/typescript/lib/trace.ts",
+		Old: "const traced = call.selected && (this.maxDepth <= 0 || call.depth <= this.maxDepth);", New: "const traced = call.selected;"},
 		runs: []engineObservationRun{expecting(tsAgreementRun, "typescript: the trace filter"), expecting(tsOptionsRun, "FAIL the depth limit leaves profiles whole")}},
-	{name: "typescript keeps the last trace function", file: "internal/backend/codegen/typescript/lib/trace.ts",
-		old: "for (const trace of this.traces!) trace({ ...event });", new: "this.traces![this.traces!.length - 1]!({ ...event });",
+	{name: "typescript keeps the last trace function", edit: mutanttest.Edit{File: "internal/backend/codegen/typescript/lib/trace.ts",
+		Old: "for (const trace of this.traces!) trace({ ...event });", New: "this.traces![this.traces!.length - 1]!({ ...event });"},
 		runs: []engineObservationRun{expecting(tsAgreementRun, "typescript: the second trace function"), expecting(tsOptionsRun, "FAIL every trace function receives the whole parse")}},
-	{name: "typescript keeps the last profile", file: "internal/backend/codegen/typescript/lib/trace.ts",
-		old: "o.profiles.map(profile => new ProfileRecorder(profile, o.profileClock!, o))", new: "[new ProfileRecorder(o.profiles[o.profiles.length - 1]!, o.profileClock!, o)]",
+	{name: "typescript keeps the last profile", edit: mutanttest.Edit{File: "internal/backend/codegen/typescript/lib/trace.ts",
+		Old: "o.profiles.map(profile => new ProfileRecorder(profile, o.profileClock!, o))", New: "[new ProfileRecorder(o.profiles[o.profiles.length - 1]!, o.profileClock!, o)]"},
 		runs: []engineObservationRun{expecting(tsAgreementRun, "typescript: the second profile"), expecting(tsOptionsRun, "FAIL every profile receives the whole parse")}},
-	{name: "typescript profiles depend on the trace filter", file: "internal/backend/codegen/typescript/lib/trace.ts",
-		old: "if (recorders !== null) for (const r of recorders) r.record(event);\n    if (!traced) return;", new: "if (!traced) return;\n    if (recorders !== null) for (const r of recorders) r.record(event);",
+	{name: "typescript profiles depend on the trace filter", edit: mutanttest.Edit{File: "internal/backend/codegen/typescript/lib/trace.ts",
+		Old: "if (recorders !== null) for (const r of recorders) r.record(event);\n    if (!traced) return;", New: "if (!traced) return;\n    if (recorders !== null) for (const r of recorders) r.record(event);"},
 		runs: []engineObservationRun{expecting(tsAgreementRun, "typescript: the profile depends on the trace filter"), expecting(tsOptionsRun, "FAIL the trace filter leaves profiles whole")}},
-	{name: "typescript Document parses change the defaults", file: "internal/backend/codegen/typescript/lib/lib.ts",
-		old: "const out: { [key: string]: unknown } = { ...defaults, ...invocation };", new: "const out: { [key: string]: unknown } = Object.assign(defaults, invocation);",
+	{name: "typescript Document parses change the defaults", edit: mutanttest.Edit{File: "internal/backend/codegen/typescript/lib/lib.ts",
+		Old: "const out: { [key: string]: unknown } = { ...defaults, ...invocation };", New: "const out: { [key: string]: unknown } = Object.assign(defaults, invocation);"},
 		runs: []engineObservationRun{expecting(tsOptionsRun, "FAIL a later parse has the defaults again")}},
 	// The records of the examined end in generated TypeScript: in its terminals, and those that the
 	// library replays for a result it reuses or keeps for a growth step or a lookahead.
-	{name: "typescript unrecorded character read", file: "internal/backend/codegen/typescript/lib/lib.ts",
-		old: "this.documentTouch(this.pos + this.psize);", new: "void this.psize;",
+	{name: "typescript unrecorded character read", edit: mutanttest.Edit{File: "internal/backend/codegen/typescript/lib/lib.ts",
+		Old: "this.documentTouch(this.pos + this.psize);", New: "void this.psize;"},
 		runs: []engineObservationRun{expecting(tsAgreementRun, "examined end of")}},
-	{name: "typescript unrecorded literal match", file: "internal/backend/codegen/typescript/lib/lib.ts",
-		old: "      if (v !== undefined) {\n        this.documentTouch(this.pos);\n        return v;", new: "      if (v !== undefined) {\n        return v;",
+	{name: "typescript unrecorded literal match", edit: mutanttest.Edit{File: "internal/backend/codegen/typescript/lib/lib.ts",
+		Old: "      if (v !== undefined) {\n        this.documentTouch(this.pos);\n        return v;", New: "      if (v !== undefined) {\n        return v;"},
 		runs: []engineObservationRun{expecting(tsAgreementRun, "examined end of")}},
-	{name: "typescript memo hit records nothing", file: "internal/ir/code/exec/compose/core.go",
-		old: "\t\t\t\tb.Do(\"doc.touch\", C(\"memo.examined\", e))\n", new: "",
+	{name: "typescript memo hit records nothing", edit: mutanttest.Edit{File: "internal/ir/code/exec/compose/core.go",
+		Old: "\t\t\t\tb.Do(\"doc.touch\", C(\"memo.examined\", e))\n", New: ""},
 		runs: []engineObservationRun{expecting(tsAgreementRun, "examined end of")}},
-	{name: "typescript context replay records nothing", file: "internal/ir/code/exec/compose/core.go",
-		old: "\t\t\tb.Do(\"doc.touch\", C(\"ctx.examined\", s))\n", new: "",
+	{name: "typescript context replay records nothing", edit: mutanttest.Edit{File: "internal/ir/code/exec/compose/core.go",
+		Old: "\t\t\tb.Do(\"doc.touch\", C(\"ctx.examined\", s))\n", New: ""},
 		runs: []engineObservationRun{expecting(tsAgreementRun, "examined end of")}},
-	{name: "typescript skip record reused records nothing", file: "internal/backend/codegen/typescript/lib/lib.ts",
-		old: "this.documentTouch(r.examined);", new: "this.documentTouch(0);",
+	{name: "typescript skip record reused records nothing", edit: mutanttest.Edit{File: "internal/backend/codegen/typescript/lib/lib.ts",
+		Old: "this.documentTouch(r.examined);", New: "this.documentTouch(0);"},
 		runs: []engineObservationRun{expecting(tsAgreementRun, "examined end of")}},
-	{name: "typescript lookahead drops what it examined", file: "internal/backend/codegen/typescript/lib/lib.ts",
-		old: "this.docExamined = Math.max(this.lookExamined.pop()!, this.docExamined);", new: "this.docExamined = this.lookExamined.pop()!;",
+	{name: "typescript lookahead drops what it examined", edit: mutanttest.Edit{File: "internal/backend/codegen/typescript/lib/lib.ts",
+		Old: "this.docExamined = Math.max(this.lookExamined.pop()!, this.docExamined);", New: "this.docExamined = this.lookExamined.pop()!;"},
 		runs: []engineObservationRun{expecting(tsAgreementRun, "examined end of")}},
 	// A lookahead outcome taken for one of a different examined end skips the calls the lookahead makes;
 	// the expected difference is that of the case made for it (examinedExtras), on its first input.
-	{name: "typescript lookahead outcomes identified without their examined ends", file: "internal/backend/codegen/typescript/lib/lib.ts",
-		old: "return lo * 2 ** 31 + hi * 2 + (ok ? 1 : 0);", new: "return ok ? 1 : 0;",
+	{name: "typescript lookahead outcomes identified without their examined ends", edit: mutanttest.Edit{File: "internal/backend/codegen/typescript/lib/lib.ts",
+		Old: "return lo * 2 ** 31 + hi * 2 + (ok ? 1 : 0);", New: "return ok ? 1 : 0;"},
 		runs: []engineObservationRun{expecting(tsAgreementRun, lookaheadOutcomeKill)}},
 	// examinedExtras reaches the last step of a growth taken from the context.
-	{name: "typescript growth step taken from the context records nothing", file: "internal/backend/codegen/typescript/lib/lib.ts",
-		old: "this.documentTouch(s.examined);", new: "void s;",
+	{name: "typescript growth step taken from the context records nothing", edit: mutanttest.Edit{File: "internal/backend/codegen/typescript/lib/lib.ts",
+		Old: "this.documentTouch(s.examined);", New: "void s;"},
 		runs: []engineObservationRun{expecting(tsAgreementRun, "examined ends of")}},
 	// Two records of the examined end in a growth, in both libraries, are left without a mutant, as no parse
 	// can observe them: the touch of a jump's examined end (growMemoStep) and the maximum that recordJumps takes
@@ -156,56 +157,56 @@ var engineObservationMutants = []engineObservationMutant{
 	// takes one more step, as only a step that does not grow ends it, and that step reads the seed again,
 	// recording the same end through the replay of the seed. The touch keeps a jump a complete replay of
 	// the steps it stands for, as every other reuse is, at the cost of a maximum per step of a run.
-	{name: "typescript seeds identified without their examined ends", file: "internal/backend/codegen/typescript/lib/lib.ts",
-		old: "c.e.examined === e.examined && ", new: "",
+	{name: "typescript seeds identified without their examined ends", edit: mutanttest.Edit{File: "internal/backend/codegen/typescript/lib/lib.ts",
+		Old: "c.e.examined === e.examined && ", New: ""},
 		runs: []engineObservationRun{expecting(tsAgreementRun, "examined end of")}},
 	// As for TypeScript, the outcome taken skips the calls of the lookahead.
-	{name: "generated lookahead outcomes identified without their examined ends", file: "pkg/runtime/libgo/context_table.go",
-		old: "\tv = uint64(hi)<<1 | uint64(lo)<<31\n", new: "\tv = 0\n",
+	{name: "generated lookahead outcomes identified without their examined ends", edit: mutanttest.Edit{File: "pkg/runtime/libgo/context_table.go",
+		Old: "\tv = uint64(hi)<<1 | uint64(lo)<<31\n", New: "\tv = 0\n"},
 		runs: []engineObservationRun{expecting(agreementRun, lookaheadOutcomeKill)}},
 	// A growth in a context that takes every step from the context memo reuses memoized results: its call
 	// reports a memo hit and its Document counts the reuse (examinedExtras has a growth that does so in a
 	// recognizer and one that does so in a Document); a growth that evaluates a step does neither.
-	{name: "generated growth from the context reports no memo hit", file: "pkg/runtime/libgo/context_memo.go",
-		old: "\t\tp.Observation.memoHit()\n\t\tif p.track && p.Document != nil {", new: "\t\tif p.track && p.Document != nil {",
+	{name: "generated growth from the context reports no memo hit", edit: mutanttest.Edit{File: "pkg/runtime/libgo/context_memo.go",
+		Old: "\t\tp.Observation.memoHit()\n\t\tif p.track && p.Document != nil {", New: "\t\tif p.track && p.Document != nil {"},
 		runs: []engineObservationRun{expecting(agreementRun, "exit of r2@0")}},
-	{name: "generated growth from the context not counted as a reuse", file: "pkg/runtime/libgo/context_memo.go",
-		old: "\t\t\tp.Document.stats.Reused++\n\t\t}\n\t}\n\tp.recordJumps(g)", new: "\t\t}\n\t}\n\tp.recordJumps(g)",
+	{name: "generated growth from the context not counted as a reuse", edit: mutanttest.Edit{File: "pkg/runtime/libgo/context_memo.go",
+		Old: "\t\t\tp.Document.stats.Reused++\n\t\t}\n\t}\n\tp.recordJumps(g)", New: "\t\t}\n\t}\n\tp.recordJumps(g)"},
 		runs: []engineObservationRun{expecting(agreementRun, "generated Document evaluated")}},
-	{name: "generated growth that evaluates reported as a memo hit", file: "pkg/runtime/libgo/context_grow.go",
-		old: "\tg.evaluated = true\n", new: "",
+	{name: "generated growth that evaluates reported as a memo hit", edit: mutanttest.Edit{File: "pkg/runtime/libgo/context_grow.go",
+		Old: "\tg.evaluated = true\n", New: ""},
 		runs: []engineObservationRun{expecting(agreementRun, "exit of b@0")}},
-	{name: "typescript growth from the context reports no memo hit", file: "internal/backend/codegen/typescript/lib/lib.ts",
-		old: "  contextReused(): void {\n    this.observation?.memoHit();\n  }", new: "  contextReused(): void {\n  }",
+	{name: "typescript growth from the context reports no memo hit", edit: mutanttest.Edit{File: "internal/backend/codegen/typescript/lib/lib.ts",
+		Old: "  contextReused(): void {\n    this.observation?.memoHit();\n  }", New: "  contextReused(): void {\n  }"},
 		runs: []engineObservationRun{expecting(tsAgreementRun, "exit of r2@0")}},
-	{name: "typescript growth from the context not counted as a reuse", file: "internal/backend/codegen/typescript/lib/lib.ts",
-		old: "    super.contextReused();\n    this.reused++;", new: "    super.contextReused();",
+	{name: "typescript growth from the context not counted as a reuse", edit: mutanttest.Edit{File: "internal/backend/codegen/typescript/lib/lib.ts",
+		Old: "    super.contextReused();\n    this.reused++;", New: "    super.contextReused();"},
 		runs: []engineObservationRun{expecting(tsAgreementRun, "typescript Document evaluated")}},
-	{name: "typescript growth that evaluates reported as a memo hit", file: "internal/backend/codegen/typescript/lib/lib.ts",
-		old: "    g.evaluated = true;\n", new: "",
+	{name: "typescript growth that evaluates reported as a memo hit", edit: mutanttest.Edit{File: "internal/backend/codegen/typescript/lib/lib.ts",
+		Old: "    g.evaluated = true;\n", New: ""},
 		runs: []engineObservationRun{expecting(tsAgreementRun, "exit of b@0")}},
-	{name: "engine growth from the context not counted as a reuse", file: "internal/runtime/state/runtime.go",
-		old: "\t\tp.Stats.Reused++\n\t}\n\tp.recordJumps(g)", new: "\t}\n\tp.recordJumps(g)",
+	{name: "engine growth from the context not counted as a reuse", edit: mutanttest.Edit{File: "internal/runtime/state/runtime.go",
+		Old: "\t\tp.Stats.Reused++\n\t}\n\tp.recordJumps(g)", New: "\t}\n\tp.recordJumps(g)"},
 		runs: []engineObservationRun{expecting(agreementRun, "engine Document evaluated")}},
-	{name: "engine growth that evaluates counted as a reuse", file: "internal/runtime/state/context_grow.go",
-		old: "\tg.evaluated = true\n", new: "",
+	{name: "engine growth that evaluates counted as a reuse", edit: mutanttest.Edit{File: "internal/runtime/state/context_grow.go",
+		Old: "\tg.evaluated = true\n", New: ""},
 		runs: []engineObservationRun{expecting(agreementRun, "engine Document evaluated")}},
 	// A TypeScript package with a Document and a stream marks the rules that a Document memoizes
 	// (Rule.docMemo); a stream that memoized them too would differ from the engine only in such a package.
-	{name: "typescript stream memoizes what a Document memoizes", file: "internal/backend/codegen/typescript/lib/lib.ts",
-		old:  "    const v = !(r.memo && !this.insertsRule(r)) && !r.leader || this.firstCall(r) ? yield* this.callUnmemoizedGen(r, min)",
-		new:  "    const v = !(r.memo && !this.insertsRule(r)) && !r.docMemo && !r.leader || this.firstCall(r) ? yield* this.callUnmemoizedGen(r, min)",
+	{name: "typescript stream memoizes what a Document memoizes", edit: mutanttest.Edit{File: "internal/backend/codegen/typescript/lib/lib.ts",
+		Old: "    const v = !(r.memo && !this.insertsRule(r)) && !r.leader || this.firstCall(r) ? yield* this.callUnmemoizedGen(r, min)",
+		New: "    const v = !(r.memo && !this.insertsRule(r)) && !r.docMemo && !r.leader || this.firstCall(r) ? yield* this.callUnmemoizedGen(r, min)"},
 		runs: []engineObservationRun{expecting(tsAgreementRun, `left recursive elements "1+2;3;" bytes=false stream closure: exit of t@0`)}},
-	{name: "typescript library control", file: "internal/backend/codegen/typescript/lib/trace.ts",
-		old: "  release(): void {\n", new: "  release(): void {\n    void 0;\n",
+	{name: "typescript library control", edit: mutanttest.Edit{File: "internal/backend/codegen/typescript/lib/trace.ts",
+		Old: "  release(): void {\n", New: "  release(): void {\n    void 0;\n"},
 		runs: []engineObservationRun{tsAgreementRun, tsOptionsRun}},
 	// The control changes nothing that the tests observe: they must pass with it, so that what makes the
 	// other mutants fail is their change, not the overlay.
-	{name: "control", file: "internal/runtime/state/trace.go",
-		old: "\tt.exp, t.val, t.valued = nil, nil, false\n", new: "\tt.exp, t.val, t.valued = nil, nil, false\n\t_ = t\n",
+	{name: "control", edit: mutanttest.Edit{File: "internal/runtime/state/trace.go",
+		Old: "\tt.exp, t.val, t.valued = nil, nil, false\n", New: "\tt.exp, t.val, t.valued = nil, nil, false\n\t_ = t\n"},
 		runs: []engineObservationRun{agreementRun, discardRun, engineOptionsRun, libOptionsRun, engineDocumentRun}},
-	{name: "library control", file: "pkg/runtime/libgo/trace.go",
-		old: "\tx := new(observeExtras)\n", new: "\tx := new(observeExtras)\n\t_ = x\n",
+	{name: "library control", edit: mutanttest.Edit{File: "pkg/runtime/libgo/trace.go",
+		Old: "\tx := new(observeExtras)\n", New: "\tx := new(observeExtras)\n\t_ = x\n"},
 		runs: []engineObservationRun{agreementRun, libOptionsRun, generatedDocumentRun}},
 }
 
@@ -236,21 +237,22 @@ func runSourceMutants(t *testing.T, mutants []engineObservationMutant) {
 	for _, m := range mutants {
 		t.Run(m.name, func(t *testing.T) {
 			t.Parallel()
-			path := filepath.Join(root, filepath.FromSlash(m.file))
+			path := filepath.Join(root, filepath.FromSlash(m.edit.File))
 			src, err := os.ReadFile(path)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if strings.Count(string(src), m.old) != 1 {
-				t.Fatalf("%q occurs %d times in %s", m.old, strings.Count(string(src), m.old), m.file)
+			text, err := m.edit.Apply(string(src))
+			if err != nil {
+				t.Fatal(err)
 			}
 			dir := t.TempDir()
 			mutated := filepath.Join(dir, filepath.Base(path))
-			if err := os.WriteFile(mutated, []byte(strings.Replace(string(src), m.old, m.new, 1)), 0o644); err != nil {
+			if err := os.WriteFile(mutated, []byte(text), 0o644); err != nil {
 				t.Fatal(err)
 			}
 			replace := map[string]string{path: mutated}
-			ts := strings.HasPrefix(m.file, "internal/backend/codegen/typescript/lib/")
+			ts := strings.HasPrefix(m.edit.File, "internal/backend/codegen/typescript/lib/")
 			if ts {
 				// The generator embeds the library, which the overlay does not reach.
 				replace = map[string]string{}
@@ -266,12 +268,12 @@ func runSourceMutants(t *testing.T, mutants []engineObservationMutant) {
 				cmd.Dir = root
 				// The tests run in the module itself, as go test runs them here.
 				cmd.Env = append(os.Environ(), "GOTOOLCHAIN=local", "GOFLAGS=")
-				if strings.HasPrefix(m.file, "pkg/runtime/libgo/") {
-					patch, _ := json.Marshal(struct{ File, Old, New string }{m.file, m.old, m.new})
+				if strings.HasPrefix(m.edit.File, "pkg/runtime/libgo/") {
+					patch, _ := json.Marshal(m.edit)
 					cmd.Env = append(cmd.Env, codegentest.GoLibPatchEnv+"="+string(patch))
 				}
 				if ts {
-					patch, _ := json.Marshal(struct{ File, Old, New string }{m.file, m.old, m.new})
+					patch, _ := json.Marshal(m.edit)
 					cmd.Env = append(cmd.Env, codegentest.TSLibPatchEnv+"="+string(patch))
 				}
 				out, err := cmd.CombinedOutput()
