@@ -144,7 +144,6 @@ form says what `p` and `n` hold:
 | chunked | `*Chunked[N]` | the number of elements |
 | fields | the first entry of the field array | the number of fields |
 | box | `*any`, a cell that holds a non-nil value | 0 |
-| long, a string of 2^32 bytes or more | `*string`, a cell of 16 bytes that holds the string | 0 |
 | target, a shift object | the stored node it targets | 0 |
 
 With `side`, `p` points to a side record, which holds the payload of the form and the fields
@@ -156,10 +155,11 @@ whatever `p` holds, and the setters store no payload for them. `p` is never a po
 as Go's slicing and `unsafe.StringData` never make one. Stage 1 pins that no reader tells a nil element slice from an
 empty one, which the parser state uses both of today.
 
-**Long strings.** `n` is 32 bits. Text of the input is at most 2^31−1 bytes, the input limit, and the string nodes that
-a parse builds hold text of the input or of the grammar; a string that an action returns travels in a box. A string
-node built outside a parse can hold a longer string. Its form is long: `p` points to a cell of 16 bytes that holds the
-string. With captures, the side record's payload is the pointer to that cell, so the side record keeps its 24 bytes.
+**Text length.** `n` is 32 bits, and the text of a string node is at most 2^32−1 bytes. The text of a string node is
+always text of the input, which the input limit keeps at most 2^31−1 bytes, or text that a node-building helper sets
+outside a parse. A string that an action builds is a value, held in a box or a field, never the text of a string node,
+and an error value keeps its message in a field. So no parse can build a longer text, and no form holds one: the
+setter of the text panics past 2^32−1 bytes, and the helpers say so. The form code 6 stays unused.
 
 **Boxes.** A box that holds nil is not a box today (`IsBox` needs a non-nil value). The setter keeps that: a nil value
 sets no cell and leaves the node without a box. The measured workloads build no box, so the one allocation for the
@@ -259,10 +259,10 @@ would take. It pays only together with element slices that shrink to an offset a
 
 `Memory` counts the storage a parse takes into use, by its size
 ([Memory Limit](../../../spec/runtime/parsing.md#memory-limit), record 066). The parser state counts a node and a field
-entry by their sizes in Go, so those counts follow the new sizes. The side records, long-string records and box cells
+entry by their sizes in Go, so those counts follow the new sizes. The side records and box cells
 are new storage. The parser state and the library allocate side records from slabs, which `Memory` counts per slab,
-and count a box cell when they box a value. A long-string record is never built in a parse. Process-wide counters
-count the side records allocated without a slab, the box cells, the long-string records and the field lists that grow
+and count a box cell when they box a value. Process-wide counters
+count the side records allocated without a slab, the box cells and the field lists that grow
 by reallocating, for the tests. The
 parity tests of the engines and generated Go pin both. TypeScript counts by its own model and does not change.
 
@@ -326,7 +326,7 @@ matches its estimate.
 2. **Payload form.** The flags byte records the form of the payload, which every reader of the payload decides by,
    instead of the shape. It changes no size on its own, so it is not a landing of its own: stages 2 and 3 land
    together.
-3. **Payload slot and side records.** The shared slot, the side records for captures, the long-string records and box
+3. **Payload slot and side records.** The shared slot, the side records for captures and box
    cells, their memory counters, the setter rule for field lists, and the per-parse counter of side records.
 4. **Values-only fields.** Layouts in the kind identity, the setter's conversion to pairs, the memo comparison by names
    and values, and the corpus report of how many constructions stay values-only.
@@ -375,7 +375,7 @@ today. The bar is [decision 4](#decisions).
 - The `value` package tests, the engine, VM, Document and generated Go conformance suites, unchanged, in every stage,
   and generated Go in both library modes.
 - A test that builds a node of every shape, flat and chunked, with and without captures, public and not, a box of a
-  value and of nil, an empty and a long string, and checks every accessor and `Clone`, JSON and `String` against the
+  value and of nil, and an empty string, and checks every accessor and `Clone`, JSON and `String` against the
   base revision's output.
 - A test of the setter's values-only rule: writes in layout order, out of order, a name outside the layout, an
   overwrite, a nil value, and captures merged into a struct, each yielding the base revision's `Fields()`.
@@ -386,11 +386,11 @@ today. The bar is [decision 4](#decisions).
   rule's named kind, an Operators Rule's and the library's conversion to base kinds give, and to the reserved kinds.
 - A field list that has used up the 16-bit spare capacity, grown once more: it keeps every field and the counter
   counts its reallocation.
-- A long string with and without captures, read through every accessor, without building a 4 GiB string: the
-  long-string record is built directly in a test of the value package.
+- The setter of the text panics past 2^32−1 bytes, checked on the length alone, and every form that a reader of the
+  payload tells apart is one that a setter writes.
 - Memo hit counts of the engines and generated Go equal to the base revision's on the conformance workloads and on a
   grammar whose contexts hold struct values, values-only and converted to pairs.
-- Counters in the parser state and the library for side records, box cells, long strings and field-list
+- Counters in the parser state and the library for side records, box cells and field-list
   reallocations, with tests that pin the engine and generated Go counts equal.
 - `Memory` figures re-pinned where tests state them, with the change of each explained by the sizes.
 
@@ -452,6 +452,10 @@ the kind pointer; the record first proposed the index.)
 (Amended 2026-12-11: the flags byte records the form of the payload, which the readers decide by, in place of a shape
 byte, and the node keeps the spare capacity of its field array in 16 bits; the record first proposed a shape byte, and
 a field array without capacity.)
+
+(Amended 2026-12-11: the payload has no long-string form. The record first gave a string node of 2^32 bytes or more
+a form of its own, on the premise that an action can build such a string node; an action builds strings as values, not
+string nodes, so no parse reaches the form. The setter of the text refuses such a string instead. No size changes.)
 
 ## Limitations and Open Questions
 
