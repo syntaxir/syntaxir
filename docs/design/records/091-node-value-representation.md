@@ -400,7 +400,9 @@ today. The bar is [decision 4](#decisions).
   grammar whose contexts hold struct values, values-only and converted to pairs.
 - Counters in the parser state and the library for side records, box cells, field-list reallocations and
   conversions to pairs. A long-tier test parses the samples of the grammar corpus, and prefixes of them, on every
-  engine backend and with generated Go, and pins equal counts and no conversion for each input.
+  engine backend and with generated Go, and pins equal counts and no conversion for each input. Generated Go
+  without budget controls can evaluate more than the engine and build more nodes, so for it the test pins no
+  conversion and the outcome only.
 - The setters of elements and values panic past 2^32−1, like the text's.
 - `Memory` figures re-pinned where tests state them, with the change of each explained by the sizes.
 
