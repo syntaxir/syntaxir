@@ -904,6 +904,9 @@ var ppool sync.Pool
 // memo storage, capture scratch, construction stacks, expectation buffers and the storage of its
 // position index what fits the scratch budget (keepBudget), in that order.
 func (p *Parser) release() {
+	if out := storageReport.Load(); out != nil {
+		*out = valueimpl.StorageCounts{SideRecords: p.sideRecords, BoxCells: p.boxCells, FieldGrowth: p.fieldGrowth, ValuesConverted: p.valuesConverted}
+	}
 	p.Observation.release()
 	if !scratchPools {
 		return
