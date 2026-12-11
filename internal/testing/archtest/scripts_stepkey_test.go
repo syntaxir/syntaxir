@@ -16,7 +16,7 @@ func TestGateStepsKeyTheirHistoryByStep(t *testing.T) {
 	w := t.TempDir()
 	state := t.TempDir()
 	env := scriptEnv(t, state)
-	for _, f := range []string{"gate.sh", "gate-paths.sh"} {
+	for _, f := range []string{"gate.sh", "gate-levels.sh", "gate-paths.sh"} {
 		b, err := os.ReadFile(filepath.Join(moduleRoot, "hack", f))
 		if err != nil {
 			t.Fatal(err)

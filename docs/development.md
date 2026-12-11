@@ -91,7 +91,7 @@ every contributor validates the same way; its header describes its options. It c
 | `engine` | The engine, a generator or the runtime | `code` with the long tier, the ready-made parsers, the reference tags when the engine packages are affected, and `go generate` with a check that the tree did not change |
 | `full` | The long tier alone | The long tier of the affected packages |
 | `all` | A release | The whole tree in the long tier |
-| `auto` | Any change | The levels above that the changed paths need |
+| `auto` | Any change | The levels above that the change needs, as `hack/gate-levels.sh` chooses them (the landing train uses the same choice) |
 
 **Golden paths.** A change under `testdata/grammars/`, `internal/runtime/{engine,state,document}/`, `internal/backend/codegen/`
 or `internal/analysis/lint/` (the paths in `hack/gate-paths.sh`) changes golden files or what generates them, and its long-tier

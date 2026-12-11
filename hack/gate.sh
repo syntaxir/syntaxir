@@ -4,12 +4,13 @@
 #	hack/gate.sh [--base REV] [--keep-going] [--summary FILE] [--dry-run] LEVEL...
 #
 # Levels (several may be given; a step that two levels share runs once):
-#   auto    the levels that the change since REV needs, as AGENTS.md and docs/development.md choose them: engine when
-#           it touches internal/runtime/, pkg/runtime/, internal/backend/ or internal/testing/codegentest/, or when
-#           hack/affected-tests.sh reports go generate or alpha-parsers as affected (a change of the generator or of a
-#           package it imports); otherwise code when any package is affected; docs beside either when docs/, spec/,
-#           site/ or README.md changed, and docs alone when nothing else applies. It prints the levels and the reason,
-#           and chooses docs and engine when the changes or the affected packages cannot be computed.
+#   auto    the levels that the change since REV needs, as hack/gate-levels.sh chooses them (the classifier that the
+#           landing train uses too): engine when it touches internal/runtime/, pkg/runtime/, internal/backend/ or
+#           internal/testing/codegentest/, or when hack/affected-tests.sh reports go generate or alpha-parsers as
+#           affected (a change of the generator or of a package it imports); otherwise code when any package is
+#           affected; docs beside either when docs/, spec/, site/ or README.md changed, and docs alone when nothing else
+#           applies. It prints the levels and the reason, and chooses docs and engine when the changes or the affected
+#           packages cannot be computed.
 #   docs    go vet ./..., the tests of the site module, and a site build with its link check (without the WebAssembly
 #           binary, which the playground checks cover).
 #   code    go build ./..., go vet ./..., go vet under each sxir_* build tag of the packages whose files the
@@ -101,8 +102,8 @@ done
 [ -z "$summary" ] || case $summary in /*) ;; *) summary=$PWD/$summary ;; esac
 root=$(git rev-parse --show-toplevel)
 cd "$root"
-# shellcheck source=gate-paths.sh
-. "$root/hack/gate-paths.sh"
+# shellcheck source=gate-levels.sh
+. "$root/hack/gate-levels.sh"
 nice_n=${GATE_NICE:-0}
 # GATE_STEP_WRAP (benchlock.sh or testslot.sh, set by run-gate.sh) runs every step through that wrapper, as a job of
 # its own (see run_step below); GATE_STEP_TAG names the steps' jobs.
@@ -225,18 +226,14 @@ snap_def='snap() { { git diff HEAD --binary; git ls-files -o --exclude-standard 
 # What a change affects, computed once and only when a conditional step asks. Every answer fails closed: when the
 # affected packages or the changed files cannot be computed, a step is planned. aff_has_pkg PKG..., aff_has_marker NAME
 # (a "# NAME" line of hack/affected-tests.sh) and docs_changed succeed when the step has to run.
-# has_line TEXT GREP-ARGS...: grep -q over TEXT, fed from a here-string rather than a pipe. Under pipefail a pipe into
-# grep -q fails with SIGPIPE when grep stops reading before the writer is done (a long change list), which would read
-# as "no match" and skip a step; and grep's own errors (status 2 and up) count as a match, so detection fails closed.
-has_line() { local text=$1 rc=0; shift; grep -q "$@" <<<"$text" || rc=$?; [ "$rc" != 1 ]; }
+# has_line, the loading and the auto choice are those of hack/gate-levels.sh, which the landing train uses too.
 aff_state=
 aff_raw=
 chg_state=
 chg=
 affected_load() {
 	[ -z "$aff_state" ] || return 0
-	if aff_raw=$("${GATE_AFFECTED_CMD:-hack/affected-tests.sh}" "$base" HEAD 2>/dev/null); then aff_state=ok; else aff_state=failed; fi
-	if chg=$(git diff --no-renames --name-only "$base" HEAD 2>/dev/null); then chg_state=ok; else chg_state=failed; fi
+	gate_levels_load "$base"
 }
 aff_has_pkg() { # aff_has_pkg PATH...: one of the module-relative packages is affected
 	affected_load
@@ -255,30 +252,11 @@ want() { local l; for l in "${levels[@]}"; do [ "$l" = "$1" ] && return 0; done;
 # auto (see the header): it replaces itself in the levels by the levels it chooses.
 if want auto; then
 	affected_load
-	chosen=()
-	if [ "$aff_state" != ok ] || [ "$chg_state" != ok ]; then
-		chosen=(docs engine)
-		why='the changes or the affected packages could not be computed'
-	else
-		docs_changed && chosen+=(docs)
-		if has_line "$chg" -E "$GATE_ENGINE_PATHS"; then
-			chosen+=(engine)
-			why='a change under internal/runtime/, pkg/runtime/, internal/backend/ or internal/testing/codegentest/'
-		elif has_line "$aff_raw" -x -e '# generate' -e '# alpha'; then
-			chosen+=(engine)
-			why='generation or alpha-parsers is affected'
-		elif has_line "$aff_raw" '^[^#]'; then
-			chosen+=(code)
-			why='packages are affected'
-		else
-			why='no package is affected'
-		fi
-		[ ${#chosen[@]} -gt 0 ] || chosen=(docs)
-	fi
+	gate_levels_choose
 	rest=()
 	for l in "${levels[@]}"; do [ "$l" = auto ] || rest+=("$l"); done
-	levels=(${rest[@]+"${rest[@]}"} "${chosen[@]}")
-	echo "gate: auto chose ${chosen[*]} ($why)" >&2
+	levels=(${rest[@]+"${rest[@]}"} "${gate_levels[@]}")
+	echo "gate: auto chose ${gate_levels[*]} ($gate_levels_why)" >&2
 fi
 
 if want docs; then
