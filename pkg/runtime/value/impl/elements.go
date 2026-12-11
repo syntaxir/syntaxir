@@ -178,13 +178,16 @@ func (d *Data[N]) chunkedAppend(dst []*N, shift Shifter[N]) []*N {
 	return c.AppendTo(dst, shift)
 }
 
-// SetElems makes elems the flat elements of d, replacing those it held.
+// SetElems makes elems the flat elements of d, replacing those it held. It panics if elems has
+// more than MaxLen elements.
 func (d *Data[N]) SetElems(elems []*N) {
+	checkLen(len(elems), "elements")
 	d.setPayload(formElems, unsafe.Pointer(unsafe.SliceData(elems)), uint32(len(elems)), 0)
 }
 
 // SetChunked makes c the elements of the list or list value d, replacing those it held. An empty
-// c makes them flat and empty. It panics if d is not a list or a list value.
+// c makes them flat and empty. It panics if d is not a list or a list value, or if c has more than
+// MaxLen elements.
 func (d *Data[N]) SetChunked(c *Chunked[N]) {
 	if s := ShapeOfKind(d.kind, d.Terminal()); s != ShapeList && s != ShapeListValue {
 		panic("valueimpl: a chunked list in a node that is not a list")
@@ -193,6 +196,7 @@ func (d *Data[N]) SetChunked(c *Chunked[N]) {
 		d.setPayload(formNone, nil, 0, 0)
 		return
 	}
+	checkLen(c.Len(), "elements")
 	d.setPayload(formChunked, unsafe.Pointer(c), uint32(c.Len()), 0)
 }
 
@@ -200,7 +204,8 @@ func (d *Data[N]) SetChunked(c *Chunked[N]) {
 // made it, and nothing has set a payload or fields since. A node that also takes fields takes them
 // after its elements (SetFieldsIn). It is the constructor of the parsers' hot paths, which build
 // every tuple and list this way, so it does not test the contract; any other node goes through
-// SetElems.
+// SetElems. elems has at most MaxLen elements, which InitElems does not check, as SetElems does:
+// the check would take the parsers' node builders over the inlining budget.
 func (d *Data[N]) InitElems(elems []*N) {
 	d.p, d.n = unsafe.Pointer(unsafe.SliceData(elems)), uint32(len(elems))
 	d.flags |= formElems
