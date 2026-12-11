@@ -155,7 +155,7 @@ immediate operand of the type that the table names:
 | `action.castError` | the cast | Returns the failure of the cast of the value it is given. |
 | `action.textEqual` | none | Returns whether two strings are equal, as `==` compares them. |
 | `action.fromStr` | none | Returns a string as a value. |
-| `action.struct` | the struct literal | Returns a new struct of the type of the literal with no field set and an empty range. |
+| `action.struct` | the struct literal | Returns a new struct of the type of the literal with no field set, an empty range and the literal's layout: the names of its fields in the order the literal writes them. |
 | `action.setField` | the name of the field | Sets the field of a struct that the action expression is making to a value. |
 | `action.fromObj` | none | Returns a struct, list value or tuple value as a value. |
 | `action.copyList` | none | Returns a new list value of the elements that `items` returned, as they are; a target that bounds the work charges for copying them. |
