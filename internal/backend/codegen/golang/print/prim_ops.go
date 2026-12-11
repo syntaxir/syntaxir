@@ -143,6 +143,8 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 		return g.traceSkip(c.Imm.(prim.ObservedSkip))
 	case prim.OpSkippedCalls:
 		return p.skippedCalls(c.Imm.(prim.SkippedCalls))
+	case prim.OpSkipMarks:
+		return p.skipMarks(c.Imm.(prim.SkipMarks))
 	case prim.OpSkipUnits:
 		return fmt.Sprintf("p.SkipRunUnits(%s, %s)", args[0], args[1])
 	case prim.OpSetEnv:

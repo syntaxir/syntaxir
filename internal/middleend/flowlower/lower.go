@@ -1170,6 +1170,9 @@ func (l *lowerer) choice(n *core.Choice, s *scope, build bool, fail string) code
 			if len(skipped) > 0 {
 				pre = append(pre, do(flow.OpSkippedCalls, prim.SkippedCalls{Rules: skipped, Exp: prim.ExpID(a.Guard.Exp)}))
 			}
+			if marks := l.opts.Guarded[a].Marks; len(marks) > 0 {
+				pre = append(pre, do(flow.OpSkipMarks, prim.SkipMarks{Rules: marks}))
+			}
 			if l.opts.Observe {
 				if o, ok := l.observedSkip(a.Body); ok {
 					pre = append(pre, do(flow.OpObserveSkip, o))

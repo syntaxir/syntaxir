@@ -102,6 +102,8 @@ var mechanisms = []Mechanism{
 		Scope: "Rule calls of a TypeScript parser past a nesting", Partial: On(BackendTypeScript)},
 	{ID: "G370", Title: "Pooled VM Frames Reset by Use", Page: "G370-pooled-frames-reset-by-use.md",
 		Scope: "Pooled frames of the Flow bodies of the iterative VM", Full: On(BackendIterativeVM)},
+	{ID: "G380", Title: "First-Call Marks of Ordinary Skips", Page: "G380-first-call-marks-of-ordinary-skips.md",
+		Scope: "Guards of generated Go parsers without limit controls whose skipped alternative calls a memoized rule", Partial: GeneratedGo},
 	{ID: "M010", Title: "First-Character Dispatch", Page: "M010-first-character-dispatch.md",
 		Scope: "Choices whose alternatives have known first characters", Partial: Engines | Generated},
 	{ID: "M020", Title: "Character-Class Tests", Page: "M020-character-class-tests.md",

@@ -167,4 +167,10 @@ type Guard struct {
 	// the lowering keeps as one operation, flow.triviaSkips: the operation tells the parses that take
 	// it and makes the events of the calls and of the walk of the trivia. Its Calls is empty.
 	Trivia bool
+	// Marks are the memoized rules whose first calls at the position the skip marks without logical
+	// units, outermost first (flow.skipMarks), which the experiment skip-marks sets
+	// (flowplan.SkipMarking): the rules of the calls that evaluating the alternative would make before
+	// it fails at its first terminal that the parse memoizes. Empty, the skip marks none. A table with
+	// logical units makes these calls with Calls instead.
+	Marks []int
 }

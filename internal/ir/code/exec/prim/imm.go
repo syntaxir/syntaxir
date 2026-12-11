@@ -54,6 +54,12 @@ type SkippedCalls struct {
 	Exp   ExpID
 }
 
+// SkipMarks is the immediate of skipMarks: the memoized rules of the calls that the alternative a
+// guard skips would make before it fails at its first terminal, outermost first.
+type SkipMarks struct {
+	Rules []int
+}
+
 // Spread is the immediate of append: whether the children of a tuple node are appended
 // instead of the node.
 type Spread bool

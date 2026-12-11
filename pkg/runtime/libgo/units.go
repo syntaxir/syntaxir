@@ -249,6 +249,30 @@ func (p *Parser) SkipRunUnits(n uint64, from int) {
 	p.SkipUnits(n + p.unitsIn(from, p.Pos))
 }
 
+// MarkCall marks the first call of the memoized rule r at the position that a skipped alternative
+// would have made, as its call marks it (FirstCall), in a parse without logical units: a later call of r
+// at the position is then memoized as the second call is. It counts no unit, stores no entry and
+// records no expectation (flow.skipMarks).
+//
+// MarkCall is for generated parsers; not a stable API.
+func (p *Parser) MarkCall(r *Rule) {
+	p.FirstCall(r)
+}
+
+// MarkCalls is MarkCall for the memoized rules of the calls that a skipped alternative would have
+// made at the position, outermost first. It ends at the first rule whose call is not a first call:
+// that call would consult and store the memo, which the skip does not, so the marks of the calls
+// inside it are not known.
+//
+// MarkCalls is for generated parsers; not a stable API.
+func (p *Parser) MarkCalls(rules ...*Rule) {
+	for _, r := range rules {
+		if !p.FirstCall(r) {
+			return
+		}
+	}
+}
+
 // SkipCall makes the effects of a call of the memoized rule r that a skipped alternative would
 // have made at the position: the call is the alternative's only call, and fails at r's first
 // terminal, whose expectation is exp (skipCalls).

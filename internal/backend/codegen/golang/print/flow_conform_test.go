@@ -168,6 +168,21 @@ rule id = [a-z_]+ #atomic
 `, noLimits: true, opts: common.GenOptions{Types: true, TypedOnly: true, Recognize: true, Opt: map[string]int{"class-tables": 2}},
 		inputs:  []string{"abort(;ab;a1b!;x#;do[;", "call(;", "a1;", ""},
 		entries: []string{"_, err = ParseValue(in, ordinary...)", "err = Recognize(in, ordinary...)"}},
+	// Skips that mark the first calls of the memoized rules inner and outer, which the alternatives they
+	// skip call at the position, in the ordinary form with the experiment skip-marks. Only the typed
+	// entry: the Node and recognizer functions of the ordinary form call memoized rules through the
+	// library's Call, which counts a compute unit for each call although the parse counts none.
+	{name: "marks", src: `@start
+rule main = (x / u / item / ",")* $$
+rule x = inner ";" / "e"
+rule u = outer "!" / outer "?" / "c"
+rule item = inner "." / "b"
+rule outer = inner "-"
+rule inner = "a" tail
+rule tail = [a-z]*
+`, noLimits: true, opts: common.GenOptions{Types: true, TypedOnly: true, Opt: map[string]int{"skip-marks": 1}},
+		inputs:  []string{"e,c,b", "aq-?,ab.", "ax;e", "a-!", "az", ""},
+		entries: []string{"_, err = ParseValue(in, ordinary...)"}},
 	{name: "bind", src: `var k int
 @start
 rule main = {k := 0} ({k := 1} "w")? !({k := 2} "q") item* end $$
@@ -1238,6 +1253,7 @@ var flowConformChecks = map[string]func(in *ref.Input, c flowCall, e *flowEvent,
 	flow.OpDeclareNames:  func(in *ref.Input, c flowCall, e *flowEvent, fail failFunc) { checkOnlyAction(e, fail) },
 	flow.OpStep:          func(in *ref.Input, c flowCall, e *flowEvent, fail failFunc) { checkOnlyAction(e, fail) },
 	flow.OpObserveSkip:   func(in *ref.Input, c flowCall, e *flowEvent, fail failFunc) { checkOnlyAction(e, fail) },
+	flow.OpSkipMarks:     func(in *ref.Input, c flowCall, e *flowEvent, fail failFunc) { checkOnlyAction(e, fail) },
 	flow.OpConvertResult: func(in *ref.Input, c flowCall, e *flowEvent, fail failFunc) { checkOnlyAction(e, fail) },
 	flow.OpSkipHit: func(in *ref.Input, c flowCall, e *flowEvent, fail failFunc) {
 		hit, known := resBool(e, 0)

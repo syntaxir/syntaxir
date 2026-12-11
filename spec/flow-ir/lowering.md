@@ -204,7 +204,8 @@ guard is the option Guarded, and an alternative that keeps it is skipped, before
 the position: the guard of a literal compares the literal's first character (`flow.guardLitFails`), and the guard of a
 class reads the character once for all the class guards of the choice (`flow.guardFails`). A skip records the
 expectation of the guard, under Logical makes the effects of the calls that evaluating the alternative would make
-before it fails (`flow.skippedCalls`), and under Observe reports the skip.
+before it fails (`flow.skippedCalls`), without Logical may mark the first calls of the memoized rules among those
+calls (`flow.skipMarks`), and under Observe reports the skip.
 
 - A table MUST keep a guard only where skipping the alternative records the same expectations as evaluating it and
   leaves the state that evaluating it leaves where that state is observable: always the position, the captures, the

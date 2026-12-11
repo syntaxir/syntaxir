@@ -227,6 +227,13 @@ func printCores(w io.Writer, c *Cores) {
 							}
 							line += " calls=" + strings.Join(calls, ",")
 						}
+						if len(g.Marks) > 0 {
+							marks := make([]string, len(g.Marks))
+							for j, k := range g.Marks {
+								marks[j] = strconv.Itoa(k)
+							}
+							line += " marks=" + strings.Join(marks, ",")
+						}
 						if g.Outside {
 							line += " outside"
 						}

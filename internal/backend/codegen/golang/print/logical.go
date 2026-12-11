@@ -59,6 +59,25 @@ func (p *primPrinter) skippedCalls(x prim.SkippedCalls) string {
 	return fmt.Sprintf("p.SkipCalls(%s, %s)", p.exp(x.Exp), strings.Join(rules, ", "))
 }
 
+// skipMarks prints the marks of the first calls of the memoized rules that the alternative a guard
+// skips would call (flow.skipMarks), which the library makes from the rows of the Node table, as
+// skippedCalls does.
+func (p *primPrinter) skipMarks(x prim.SkipMarks) string {
+	g := p.g
+	table := g.tableVar()
+	if g.typed() {
+		table = g.nodeRows()
+	}
+	rules := make([]string, len(x.Rules))
+	for i, k := range x.Rules {
+		rules[i] = fmt.Sprintf("%s[%d]", table, g.RuleOf(k).ID)
+	}
+	if len(rules) == 1 {
+		return fmt.Sprintf("p.MarkCall(%s)", rules[0])
+	}
+	return fmt.Sprintf("p.MarkCalls(%s)", strings.Join(rules, ", "))
+}
+
 // pickLogical returns the name of the library method name, or of its logical form under logical
 // units.
 func (g *Generator) pickLogical(name string) string {

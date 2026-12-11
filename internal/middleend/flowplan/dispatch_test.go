@@ -11,6 +11,7 @@ import (
 	"syntaxir.dev/sxir/internal/middleend/flowlower/lowerdata"
 	"syntaxir.dev/sxir/internal/middleend/flowplan"
 	"syntaxir.dev/sxir/internal/middleend/flowplan/plandata"
+	"syntaxir.dev/sxir/internal/pass"
 	"syntaxir.dev/sxir/internal/pass/pipe"
 )
 
@@ -177,6 +178,87 @@ func TestDispatchingSetsTheGuardsOfEachTable(t *testing.T) {
 	for _, want := range []string{"unit rules table=rules\n", "    guard ", " calls=", "unit again table=rules\n"} {
 		if !strings.Contains(dump, want) {
 			t.Errorf("the dump has no %q:\n%s", want, dump)
+		}
+	}
+}
+
+// The pass skip-marks has the skips of a table without logical units mark the memoized rules among the
+// calls that core.GuardCalls describes, outermost first, and changes nothing else: no guard of a table
+// with logical units, no guard whose skip passes over no memoized call, and no tables it is given.
+func TestSkipMarksMarkTheMemoizedCalls(t *testing.T) {
+	for _, logical := range []bool{false, true} {
+		ir, _ := tableIR(t, dispatchGrammar, check.BuildValues)
+		ir.Opts.Logical, ir.Opts.Guarded = logical, nil
+		guardPick(t, ir.M)
+		c := &plandata.Cores{Units: []plandata.Unit{{Label: "rules", Table: "rules", IR: ir}}}
+		dispatched, err := pipe.Execute(context.Background(), &pipe.Run{}, pipe.Of(flowplan.Dispatching), c)
+		if err != nil {
+			t.Fatal(err)
+		}
+		before := dispatched.Units[0].IR
+		off, err := pipe.Execute(context.Background(), &pipe.Run{}, pipe.Of(flowplan.SkipMarking), dispatched)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if off.Units[0].IR != before {
+			t.Errorf("logical=%v: skip-marks ran in the speed profile, where it is off", logical)
+		}
+		on, err := pass.Settings{}.With(flowplan.PassSkipMarks, 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := pipe.Execute(context.Background(), &pipe.Run{Settings: on}, pipe.Of(flowplan.SkipMarking), dispatched)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := got.Units[0].IR
+		for a, g := range before.Opts.Guarded {
+			if len(g.Marks) != 0 {
+				t.Fatalf("dispatch set marks %v", g.Marks)
+			}
+			h, ok := out.Opts.Guarded[a]
+			if !ok {
+				t.Errorf("logical=%v: skip-marks dropped the guard %v", logical, a.Guard)
+				continue
+			}
+			var want []int
+			if calls, described := core.GuardCalls(ir.M, a.Body); !logical && described && !g.Trivia {
+				for _, k := range calls {
+					if p := ir.M.Rules[k].Policy; p.Memo && !p.Transient {
+						want = append(want, k)
+					}
+				}
+			}
+			if !slices.Equal(h.Marks, want) || !slices.Equal(h.Calls, g.Calls) || h.Outside != g.Outside || h.Trivia != g.Trivia {
+				t.Errorf("logical=%v: guard %v is %+v after skip-marks, want %+v with marks %v", logical, a.Guard, h, g, want)
+			}
+		}
+		if len(out.Opts.Guarded) != len(before.Opts.Guarded) {
+			t.Errorf("logical=%v: %d guards after skip-marks, %d before", logical, len(out.Opts.Guarded), len(before.Opts.Guarded))
+		}
+		marked := 0
+		for _, g := range out.Opts.Guarded {
+			if len(g.Marks) > 0 {
+				marked++
+			}
+		}
+		if logical && (out != before || marked != 0) {
+			t.Errorf("skip-marks changed a table with logical units")
+		}
+		if !logical {
+			if marked == 0 {
+				t.Fatal("no skip marks a call")
+			}
+			for _, g := range before.Opts.Guarded {
+				if len(g.Marks) != 0 {
+					t.Errorf("skip-marks changed the table it was given")
+				}
+			}
+			var b strings.Builder
+			plandata.CoresIR.Print(&b, got)
+			if !strings.Contains(b.String(), " marks=") {
+				t.Errorf("the dump names no marks:\n%s", b.String())
+			}
 		}
 	}
 }
