@@ -227,8 +227,7 @@ type Parser struct {
 	// BoxCells and FieldGrowth count the other storage that nodes take outside the parse's slabs:
 	// the cells of the boxes of non-nil values (NewBox), and the field lists that a field write or
 	// the attachment of captures reallocated because they had no room left
-	// (valueimpl.Data.SetField). A parse makes no long-string record: the text of its string nodes
-	// is input text, at most 2^31−1 bytes (spec/runtime/parsing.md, Limits).
+	// (valueimpl.Data.SetField).
 	BoxCells, FieldGrowth int
 	// NodeChunks counts the node chunks allocated since the last splitChunks.
 	// A negative count tracks the exact-size prefix budget before #stream.
