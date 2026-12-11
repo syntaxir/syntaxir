@@ -7,7 +7,7 @@ const BaseTuple untyped int = 1
 const FlagFresh Flags = 1
 const FlagLabeled Flags = 4
 const FlagTerminal Flags = 2
-const MaxText untyped int = 4294967295
+const MaxLen untyped int = 4294967295
 const ShapeBox Shape = 4
 const ShapeError Shape = 3
 const ShapeList Shape = 2
@@ -62,7 +62,7 @@ func ShiftField(v any, d int32, shift Shifter[Node]) any
 func ShiftHeap(x *Node, d int32) *Node
 func Target(x *Node) *Node
 func Unbox(n *Node) any
-func checkTextLen(n int)
+func checkLen(n int, what string)
 func chunkedOf[N any](root *chunkNode[N], height int, d int32) *Chunked[N]
 func evenParts(n int) [][2]int
 func joinLeft[N any](a sub[N], ha int, n sub[N], h int, shift Shifter[N]) []sub[N]
@@ -199,6 +199,7 @@ method (Data[N]) WithText(s string) Data[N]
 method (Data[N]) WithValues(vals []any) Data[N]
 method (Fields) Get(name string) (any, bool)
 method (Fields) Sorted() Fields
+method (LengthError) Error() string
 type CaptureLocation struct{Name string; Path []int; Side bool; Value any}
 type Chunked[N any] struct{root *chunkNode[N]; height int; dist int32}
 type Copies struct{copies map[Ref[Node]]*Node}
@@ -210,6 +211,7 @@ type Fields []NodeField
 type Flags uint8
 type JSONOutput struct{W io.Writer; Buf []byte}
 type Kind struct{Type string; Rule string; Reserved int; Base int; layout []string; plain *Kind}
+type LengthError struct{N int; What string}
 type Node struct{d Data[Node]}
 type NodeField struct{Name string; Value any}
 type Ref[N any] struct{Node *N; Dist int32}
