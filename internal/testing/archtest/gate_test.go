@@ -72,6 +72,7 @@ func TestGateGroupRunsStepsTogether(t *testing.T) {
 		t.Fatal(err)
 	}
 	write(t, filepath.Join(w, "hack", "gate-paths.sh"), string(paths), 0o644)
+	copyHackFile(t, w, "gate-levels.sh")
 	copyMemguardLib(t, w)
 	write(t, filepath.Join(w, "hack", "test-alpha-parsers.sh"), gateStubStep("alpha", "ALPHA_RC"), 0o755)
 	write(t, filepath.Join(w, "hack", "test-reference-tags.sh"), gateStubStep("ref", "REF_RC"), 0o755)
@@ -186,6 +187,7 @@ func TestGateAutoChoosesLevels(t *testing.T) {
 		t.Fatal(err)
 	}
 	write(t, filepath.Join(w, "hack", "gate-paths.sh"), string(paths), 0o644)
+	copyHackFile(t, w, "gate-levels.sh")
 	write(t, filepath.Join(w, "affected.sh"), "#!/bin/sh\n[ -z \"${GATE_TEST_FAIL:-}\" ] || exit 1\nprintf '%b' \"$GATE_TEST_AFFECTED\"\n", 0o755)
 	env := append(scriptEnv(t, t.TempDir()), "GATE_AFFECTED_CMD="+filepath.Join(w, "affected.sh"))
 	mustRun(t, w, env, "git", "init", "-q", "-b", "main")

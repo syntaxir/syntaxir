@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Usage: train.sh stack <name> <rev>...    build the train worktree
-#        train.sh gate <name> [LEVEL...]   run the gate on its tip (default: engine full)
+#        train.sh gate <name> [LEVEL...]   run the gate on its tip (default: the levels the stack needs)
 #        train.sh land <name>              push the tip to main and record the landing
 # The integrator's landing train: cherry-pick the candidates onto current origin/main in a detached
 # worktree $SXIR_AGENT_STATE/wt/train-<name>, run one gate on the tip, fast-forward main.
@@ -8,16 +8,13 @@
 #   linear. A conflict stops the stack with the worktree left as it is; resolve it there, run
 #   `git cherry-pick --continue`, and pick the remaining revs by hand.
 #   gate: see run-gate.sh; the log is $SXIR_AGENT_STATE/gates/train-<name>.log. Without levels it
-#   runs the ones the stack needs: `docs` for a stack of documentation, spec, site and skill paths;
-#   `engine` for any other path, and `full` besides when a path of the engine, the generators
-#   or the runtime changed: internal/runtime/engine, internal/backend/codegen/common, internal/frontend/check, internal/ir,
-#   pkg/bytecode, engine, codegen and core (the list in needed_levels; a package that
-#   moves to a new layout must be added there). Other code, such as internal/frontend or the
-#   schema, query and lint packages, gets engine only: its dependents are covered by the
-#   engine level's affected-package tests. It uses the base recorded at stack time, and writes the
-#   completion marker (tip and levels) only after the gate exited 0.
+#   runs the ones the stack needs, as hack/gate.sh auto chooses them: the classifier of the train
+#   worktree, hack/gate-levels.sh (docs, code or engine from the changed paths and the affected
+#   packages; docs and engine when it cannot tell). It uses the base recorded at stack time, and writes
+#   the completion marker (tip and levels) only after the gate exited 0.
 #   land: refuses unless a completed gate marker names this exact tip and covers every level the
-#   stack needs, origin/main has not moved since the stack, and the history is linear; pushes without force, then appends
+#   stack needs (hack/gate-levels.sh --covers: a level covers itself, engine covers code and full),
+#   origin/main has not moved since the stack, and the history is linear; pushes without force, then appends
 #   `LANDED train-<name> <date>: main <old>..<new>` to landing-train.md. Pushing main is the
 #   integrator's act: run it only with the owner's standing permission for main. It then checks
 #   with `git ls-remote` that origin's main is the tip, and runs land-cleanup.sh: every lane that
@@ -28,29 +25,12 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 # shellcheck source=lib.sh
 . "$here/lib.sh"
 usage() { sed -n '2,/^set /p' "$0" | sed '$d;s/^# \{0,1\}//' >&2; exit 2; }
-# needed_levels BASE TIP prints the gate levels the changed paths of BASE..TIP need:
-# docs for documentation, spec, site and skill paths (alone when nothing else changed);
-# engine for any other path; and full for engine, generator, compiler, IR, bytecode or
-# runtime paths. Renames count as a delete and an add, so a file moved out of those paths
-# still needs full.
+# needed_levels BASE prints the gate levels that the stack BASE..HEAD of the train worktree needs: those that
+# hack/gate.sh auto would choose, from the classifier of that tree (hack/gate-levels.sh), so that the train and the
+# gate agree. The classifier fails closed (docs and engine) when it cannot compute the change.
 needed_levels() {
-  local paths docs=0 code=0 full=0 f
-  paths=$(git -C "$wt" diff --no-renames --name-only "$1..$2")
-  while IFS= read -r f; do
-    [ -n "$f" ] || continue
-    case $f in
-      docs/* | spec/* | site/* | .agents/* | AGENTS.md | README.md | SECURITY.md) docs=1 ;;
-      internal/runtime/engine/* | internal/backend/codegen/common/* | internal/frontend/check/* | internal/ir/* | pkg/bytecode/* | \
-        pkg/compiler/* | pkg/runtime/*) code=1; full=1 ;;
-      *) code=1 ;;
-    esac
-  done <<< "$paths"
-  local out=
-  [ "$docs" = 1 ] && out="docs"
-  [ "$code" = 1 ] && out="$out engine"
-  [ "$full" = 1 ] && out="$out full"
-  [ -n "$out" ] || out=docs
-  echo "$out"
+  [ -f "$wt/hack/gate-levels.sh" ] || die "no hack/gate-levels.sh in $wt"
+  (cd "$wt" && bash hack/gate-levels.sh --base "$1")
 }
 [ $# -ge 2 ] || usage
 cmd=$1; name=$2; shift 2
@@ -85,7 +65,11 @@ case $cmd in
     g=$sxir_state/gates
     base=$(cat "$g/train-$name.base")
     tip=$(git -C "$wt" rev-parse HEAD)
-    if [ $# -eq 0 ]; then read -r -a lv <<< "$(needed_levels "$base" "$tip")"; set -- "${lv[@]}"; fi
+    if [ $# -eq 0 ]; then
+      need=$(needed_levels "$base") || die "cannot compute the levels of the stack"
+      read -r -a lv <<< "$need"
+      set -- "${lv[@]}"
+    fi
     rm -f "$g/train-$name.ok"
     "$here/run-gate.sh" -w "$wt" -t "train-$name" -b "$base" "$@"
     [ "$(git -C "$wt" rev-parse HEAD)" = "$tip" ] || die "the tip moved during the gate"
@@ -101,9 +85,11 @@ case $cmd in
     ok=$(cat "$g/train-$name.ok" 2>/dev/null || true)
     [ -n "$ok" ] || die "no completed gate for train-$name (run: train.sh gate $name)"
     case $ok in "tip=$tip levels="*) ;; *) die "the completed gate did not run on this tip $tip" ;; esac
-    have=" ${ok#*levels=}"
-    for l in $(needed_levels "$base" "$tip"); do
-      case $have in *" $l "*) ;; *) die "this stack needs the gate level $l; the gate ran:${have}" ;; esac
+    have=${ok#*levels=}
+    need=$(needed_levels "$base") || die "cannot compute the levels of the stack"
+    for l in $need; do
+      # shellcheck disable=SC2086 # the levels are words
+      bash "$wt/hack/gate-levels.sh" --covers "$l" $have || die "this stack needs the gate level $l; the gate ran: ${have% }"
     done
     [ -z "$(git -C "$wt" status --porcelain)" ] || die "the train worktree is dirty"
     git fetch -q origin

@@ -48,6 +48,7 @@ func TestGateRunsPrintInAStepOfItsOwn(t *testing.T) {
 		t.Fatal(err)
 	}
 	write(t, filepath.Join(w, "hack", "gate-paths.sh"), string(paths), 0o644)
+	copyHackFile(t, w, "gate-levels.sh")
 	write(t, filepath.Join(bin, "go"), gatePrintStubGo, 0o755)
 	// The wrapper is named benchlock.sh (gate.sh's run_step picks the wrapper by its name): it names the step for the
 	// go stub by the job's tag and runs the step.

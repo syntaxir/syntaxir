@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Path classes shared by hack/gate.sh (its auto levels) and .agents/scripts/ready.sh (the golden record check).
+# Path classes shared by hack/gate-levels.sh (the levels a change needs, for hack/gate.sh auto and the landing train)
+# and .agents/scripts/ready.sh (the golden record check).
 # Sourced, never run. Each variable is an extended regular expression over module-relative paths, to match
 # with grep -E.
 #
