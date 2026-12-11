@@ -461,77 +461,84 @@ func spareOf(n, c int) uint16 {
 }
 
 // SetField sets the field name of the node to v, adding it if absent (SetField). A list without
-// room left grows by reallocating, which Counters counts.
+// room left grows by reallocating, which Counters counts and the result reports, so that a parse
+// can count its own.
 //
 // A node that holds values only keeps them while the writes follow its layout: a name it holds
 // overwrites its value, and the next name of the layout appends one. Any other name converts it to
 // pairs (toPairs) before it is set.
-func (d *Data[N]) SetField(name string, v any) {
-	if d.flags&flagValues != 0 && d.setValue(name, v) {
-		return
+func (d *Data[N]) SetField(name string, v any) (grew bool) {
+	if d.flags&flagValues != 0 {
+		if ok, grew := d.setValue(name, v); ok {
+			return grew
+		}
 	}
 	fs := d.fieldsCap()
 	for i := range fs {
 		if fs[i].Name == name {
 			fs[i].Value = v
-			return
+			return false
 		}
 	}
-	setFieldIn(&fs, name, v)
+	grew = setFieldIn(&fs, name, v)
 	d.SetFields(fs)
+	return grew
 }
 
 // setValue is SetField on a node that holds values only, which reports false for a name that does
-// not follow the layout.
-func (d *Data[N]) setValue(name string, v any) bool {
+// not follow the layout, and whether the values grew by reallocating.
+func (d *Data[N]) setValue(name string, v any) (ok, grew bool) {
 	layout := d.kind.layout
 	for i, l := range layout[:d.n] {
 		if l == name {
 			d.values()[i] = v
-			return true
+			return true, false
 		}
 	}
 	if int(d.n) == len(layout) || layout[d.n] != name {
-		return false
+		return false, false
 	}
 	vs := unsafe.Slice((*any)(d.p), int(d.n)+int(d.spare))[:d.n]
-	if len(vs) == cap(vs) {
+	if grew = len(vs) == cap(vs); grew {
 		fieldGrowth.Add(1)
 	}
 	vs = append(vs, v)
 	d.p, d.n, d.spare = unsafe.Pointer(unsafe.SliceData(vs)), uint32(len(vs)), spareOf(len(vs), cap(vs))
-	return true
+	return true, grew
 }
 
 // AttachFields sets the field names[i] of d to vals[i] for each vals[i] that is not nil, as SetField
 // does, in one change of the node: room is the list that a node without fields takes, empty with
 // capacity for the names, and a allocates the side record if the node needs one. A parse attaches
-// the captures of a rule this way.
-func (d *Data[N]) AttachFields(names []string, vals []*N, room Fields, a SideAlloc) {
+// the captures of a rule this way. It reports how many times the list grew by reallocating.
+func (d *Data[N]) AttachFields(names []string, vals []*N, room Fields, a SideAlloc) (grew int) {
 	fs := d.fieldsCap()
 	if fs == nil {
 		fs = room
 	}
 	for i, name := range names {
-		if vals[i] != nil {
-			setFieldIn(&fs, name, vals[i])
+		if vals[i] != nil && setFieldIn(&fs, name, vals[i]) {
+			grew++
 		}
 	}
 	d.SetFieldsIn(fs, a)
+	return grew
 }
 
-// setFieldIn is SetField on the list fs, which Counters counts when it grows by reallocating.
-func setFieldIn(fs *Fields, name string, v any) {
+// setFieldIn is SetField on the list fs, which Counters counts and which reports whether it grew by
+// reallocating.
+func setFieldIn(fs *Fields, name string, v any) (grew bool) {
 	for i := range *fs {
 		if (*fs)[i].Name == name {
 			(*fs)[i].Value = v
-			return
+			return false
 		}
 	}
-	if len(*fs) == cap(*fs) {
+	if grew = len(*fs) == cap(*fs); grew {
 		fieldGrowth.Add(1)
 	}
 	*fs = append(*fs, NodeField{name, v})
+	return grew
 }
 
 // Box returns the value of a box node, the value of an action that is not a node, and nil for any

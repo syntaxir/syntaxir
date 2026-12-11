@@ -1154,6 +1154,10 @@ type Parser struct {
 	// sideRecords counts the side records the parse has taken (NewSide): one per node that holds
 	// both a payload and fields, such as a captured node, whether the result reaches it or not.
 	sideRecords int
+	// boxCells and fieldGrowth count the other storage that nodes take outside the parse's slabs, as
+	// the parser state does: the cells of the boxes of non-nil values (NewBox), and the field lists
+	// that a field write or the attachment of captures reallocated because they had no room left.
+	boxCells, fieldGrowth int
 	// docLow is the start of the input that the active rule call examined, [docLow, docExamined). The
 	// fields that only Documents use come last, away from those of every parse.
 	docLow int
@@ -2124,6 +2128,7 @@ func (p *Parser) values(n int) []any {
 func (p *Parser) NewBox(v any, start, end int32) *valueimpl.Node {
 	if v != nil {
 		p.memUsed += anyBytes
+		p.boxCells++
 	}
 	return p.NewNode(valueimpl.NewData(valueimpl.BoxKind, start, end, 0).WithBox(v))
 }
@@ -3255,7 +3260,7 @@ func (p *Parser) AttachCaptures(v *valueimpl.Node, names []string, f *CaptureFra
 		room = p.fields(len(names))
 	}
 	d.SetLabeled(p.sourceInfo)
-	d.AttachFields(names, f.Vals, room, p)
+	p.fieldGrowth += d.AttachFields(names, f.Vals, room, p)
 	return v
 }
 

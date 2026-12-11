@@ -475,7 +475,7 @@ method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) AllFields() iter.Seq2[st
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) AppendElems([]*N, syntaxir.dev/sxir/pkg/runtime/value/impl.Shifter[N]) []*N
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) AppendElemsAt([]*N, int32, syntaxir.dev/sxir/pkg/runtime/value/impl.Shifter[N]) []*N
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) AppendFields(syntaxir.dev/sxir/pkg/runtime/value/impl.Fields) syntaxir.dev/sxir/pkg/runtime/value/impl.Fields
-method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) AttachFields([]string, []*N, syntaxir.dev/sxir/pkg/runtime/value/impl.Fields, syntaxir.dev/sxir/pkg/runtime/value/impl.SideAlloc)
+method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) AttachFields([]string, []*N, syntaxir.dev/sxir/pkg/runtime/value/impl.Fields, syntaxir.dev/sxir/pkg/runtime/value/impl.SideAlloc) int
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) Backward() iter.Seq2[int, syntaxir.dev/sxir/pkg/runtime/value/impl.Ref[N]]
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) Box() any
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) Chunked() *syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked[N]
@@ -501,7 +501,7 @@ method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) SetBox(any)
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) SetChunked(*syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked[N])
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) SetElem(int, *N, syntaxir.dev/sxir/pkg/runtime/value/impl.Shifter[N])
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) SetElems([]*N)
-method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) SetField(string, any)
+method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) SetField(string, any) bool
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) SetFieldValueAt(int, any)
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) SetFields(syntaxir.dev/sxir/pkg/runtime/value/impl.Fields)
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) SetFieldsIn(syntaxir.dev/sxir/pkg/runtime/value/impl.Fields, syntaxir.dev/sxir/pkg/runtime/value/impl.SideAlloc)
