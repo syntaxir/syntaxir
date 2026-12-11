@@ -229,6 +229,10 @@ type Parser struct {
 	// the attachment of captures reallocated because they had no room left
 	// (valueimpl.Data.SetField).
 	BoxCells, FieldGrowth int
+	// ValuesConverted counts the structs held as values only that a field write or the attachment
+	// of captures converted to pairs because it left their layout (valueimpl.FieldWrites); MemUsed
+	// counts the list of pairs of each.
+	ValuesConverted int
 	// NodeChunks counts the node chunks allocated since the last splitChunks.
 	// A negative count tracks the exact-size prefix budget before #stream.
 	NodeChunks  int
@@ -935,7 +939,7 @@ func (p *Parser) AttachCaptures(v *valueimpl.Node, s *program.Scope, f *Frame, s
 		room = p.fields(len(s.Names))
 	}
 	d.SetLabeled(p.Prog.RecordsSourceInfo)
-	p.FieldGrowth += d.AttachFields(s.Names, f.Vals, room, p)
+	p.countFieldWrites(d.AttachFields(s.Names, f.Vals, room, p))
 	return v
 }
 
