@@ -3834,12 +3834,12 @@ func StructKind(typ string, layout ...string) *valueimpl.Kind {
 //
 // ActionStruct is for generated parsers; not a stable API.
 func (c *ActCtx) ActionStruct(k *valueimpl.Kind, n int) *valueimpl.Node {
-	return c.P.newStruct(k, n)
+	return c.P.emptyStruct(k, n)
 }
 
-// newStruct returns a new struct of the kind k with no field set and an empty range, with room for n
+// emptyStruct returns a new struct of the kind k with no field set and an empty range, with room for n
 // fields: held as values only if k has a layout, and as pairs otherwise.
-func (p *Parser) newStruct(k *valueimpl.Kind, n int) *valueimpl.Node {
+func (p *Parser) emptyStruct(k *valueimpl.Kind, n int) *valueimpl.Node {
 	if k.Layout() != nil {
 		return p.NewNode(valueimpl.NewData(k, 0, 0, 0).WithValues(p.values(n)))
 	}
@@ -3927,7 +3927,7 @@ func (c *ActCtx) zeroValue(d string) (any, string) {
 		if k == nil {
 			k = KindOf(name, "")
 		}
-		n := c.P.newStruct(k, 0)
+		n := c.P.emptyStruct(k, 0)
 		c.P.ActionMade(c, n, true)
 		return n, rest
 	}
