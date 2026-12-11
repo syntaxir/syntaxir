@@ -159,7 +159,11 @@ empty one, which the parser state uses both of today.
 always text of the input, which the input limit keeps at most 2^31−1 bytes, or text that a node-building helper sets
 outside a parse. A string that an action builds is a value, held in a box or a field, never the text of a string node,
 and an error value keeps its message in a field. So no parse can build a longer text, and no form holds one: the
-setter of the text panics past 2^32−1 bytes, and the helpers say so. The form code 6 stays unused.
+setter of the text panics past 2^32−1 bytes, and the helpers say so. The form code 6 stays unused. `n` also counts
+the elements of a list and the values of a values-only struct; their setters panic past 2^32−1 the same way. The two
+constructors that the generated parsers call for every list they build take the count unchecked, as an inlined check
+would make the library's hot builders too large to inline; their callers build lists from the input, which the input
+limit bounds, and the constructors say so.
 
 **Boxes.** A box that holds nil is not a box today (`IsBox` needs a non-nil value). The setter keeps that: a nil value
 sets no cell and leaves the node without a box. The measured workloads build no box, so the one allocation for the
@@ -212,7 +216,9 @@ the names can live outside the node, and the node keeps a 16-byte value per fiel
 
 The kinds are interned in one table for the whole process, so a layout cannot be attached to a kind. Two grammars that
 both declare a struct `Foo` with different field orders would share it. Instead, the layout becomes part of the kind's
-identity: the kinds are interned by the triple of the type name, the rule name and an interned list of field names, and a
+identity: the kinds are interned by the triple of the type name, the rule name and an interned list of field names
+(keyed by each name with its length before it, so no two lists share a key, and the loader rejects a layout name with a
+NUL byte, as no grammar name has one), and a
 kind with a layout is a different kind from the one of the same names without one. The node reaches the layout
 through its kind pointer, as it reaches its names. `Type()` and `Rule()` return the same strings for both kinds, and code
 that compares kinds of user types compares those names. Stage 4 checks this in the places that compare kinds by
@@ -228,7 +234,9 @@ Writing the next name of the layout appends a value. Writing a name already writ
 Writing any other name converts the node to pairs, in the order written so far, and switches its kind to the
 kind of the same names without a layout. That covers captures merged into a struct, conditional writes and writes out
 of order. `Fields()` therefore yields the names in the order they were written in either form, and a field never
-written is never yielded, as today. A field written as nil is kept and yielded, as today.
+written is never yielded, as today. A field written as nil is kept and yielded, as today. The setters report a
+conversion to the parser state and the library, which count the pair list it allocates in `Memory` by its size and
+count the conversion per parse, as they count a list that grows.
 
 The compiler chooses a layout for a struct literal: its fields in the order the literal writes them. The choice
 decides only how often nodes stay values-only, not what they hold. Stage 4 reports, over the grammar corpus, how many
@@ -261,9 +269,9 @@ would take. It pays only together with element slices that shrink to an offset a
 ([Memory Limit](../../../spec/runtime/parsing.md#memory-limit), record 066). The parser state counts a node and a field
 entry by their sizes in Go, so those counts follow the new sizes. The side records and box cells
 are new storage. The parser state and the library allocate side records from slabs, which `Memory` counts per slab,
-and count a box cell when they box a value. Process-wide counters
-count the side records allocated without a slab, the box cells and the field lists that grow
-by reallocating, for the tests. The
+and count a box cell when they box a value, and the pair list of a struct converted from values to pairs. Each parse
+counts the side records, the box cells, the field lists that grow by reallocating and the conversions, and a
+process-wide hook of the parser state and of the library reports them for the tests. The
 parity tests of the engines and generated Go pin both. TypeScript counts by its own model and does not change.
 
 The count of a parse goes down by the bytes the nodes and fields no longer take, so a parse that `LimitMemory` stops
@@ -390,8 +398,10 @@ today. The bar is [decision 4](#decisions).
   payload tells apart is one that a setter writes.
 - Memo hit counts of the engines and generated Go equal to the base revision's on the conformance workloads and on a
   grammar whose contexts hold struct values, values-only and converted to pairs.
-- Counters in the parser state and the library for side records, box cells and field-list
-  reallocations, with tests that pin the engine and generated Go counts equal.
+- Counters in the parser state and the library for side records, box cells, field-list reallocations and
+  conversions to pairs. A long-tier test parses the samples of the grammar corpus, and prefixes of them, on every
+  engine backend and with generated Go, and pins equal counts and no conversion for each input.
+- The setters of elements and values panic past 2^32−1, like the text's.
 - `Memory` figures re-pinned where tests state them, with the change of each explained by the sizes.
 
 ## Performance and Results
