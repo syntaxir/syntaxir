@@ -57,6 +57,18 @@ var memoReport atomic.Pointer[string]
 // SetMemoReport is for generated parsers; not a stable API.
 func SetMemoReport(out *string) { memoReport.Store(out) }
 
+// storageReport is where the parses store the storage counts of their nodes (SetStorageReport).
+var storageReport atomic.Pointer[valueimpl.StorageCounts]
+
+// SetStorageReport makes the Node parses that end after it store in *out the counts of the storage
+// that their nodes took outside the parse's slabs, as the parser state counts them
+// (valueimpl.StorageCounts), and a nil out stops the reports. It is a hook for the tests that
+// compare the counts of generated parsers with those of the engines: it holds one destination for
+// the whole process, so a test that uses it runs no parse beside it.
+//
+// SetStorageReport is for generated parsers; not a stable API.
+func SetStorageReport(out *valueimpl.StorageCounts) { storageReport.Store(out) }
+
 // startUnits starts the counter of a parse with the options o.
 func (p *Parser) startUnits(o parseOptions) {
 	if !o.controls {
