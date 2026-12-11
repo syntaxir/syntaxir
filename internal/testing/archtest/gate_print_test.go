@@ -8,15 +8,22 @@ import (
 	"testing"
 )
 
-// gatePrintStubGo stands in for the go command in TestGateRunsPrintInAStepOfItsOwn: it logs each go test command
-// with the step it runs in, lists three tests for go test -list, and lists two packages for go list ./....
+// gatePrintStubGo stands in for the go command in TestGateRunsPrintInAStepOfItsOwn: it logs each go list and go test
+// command with the step it runs in, lists two packages for go list ./..., and lists three tests for go test -list. A
+// go test fails when GATE_TEST_FAIL is "shard" and it runs the shard of TestB, or "rest" and it runs in test-long.
 const gatePrintStubGo = `#!/bin/sh
-case "$1 $*" in
-list*) printf '%s\n' syntaxir.dev/sxir/internal/runtime/engine syntaxir.dev/sxir/internal/backend/codegen/golang/print; exit 0 ;;
+case "$1" in
+list) echo "$GATE_TEST_STEP: go $*" >>"$GATE_TEST_DIR/go.log"
+	printf '%s\n' syntaxir.dev/sxir/internal/runtime/engine syntaxir.dev/sxir/internal/backend/codegen/golang/print; exit 0 ;;
+test) ;;
+*) exit 0 ;;
 esac
-[ "$1" = test ] || exit 0
 case " $* " in *" -list "*) printf '%s\n' TestA TestB TestC ok; exit 0 ;; esac
 echo "$GATE_TEST_STEP: go $*" >>"$GATE_TEST_DIR/go.log"
+case "${GATE_TEST_FAIL:-}:$GATE_TEST_STEP: $* " in
+"shard:test-long-print:"*" -run ^(TestB)\$ "*) echo "FAIL shard"; exit 1 ;;
+rest:test-long:*) echo "FAIL rest"; exit 1 ;;
+esac
 `
 
 // TestGateRunsPrintInAStepOfItsOwn runs hack/gate.sh (level full) in a scratch repository through a step wrapper, with
@@ -24,7 +31,8 @@ echo "$GATE_TEST_STEP: go $*" >>"$GATE_TEST_DIR/go.log"
 // longest package, must run as a step of its own (test-long-print, in its shards), apart from the step of the other
 // affected packages (test-long), so that the two are jobs with reservations of their own and no go command runs both;
 // when print is not affected its step is left out; and when the affected packages cannot be computed, both steps fail
-// closed: print runs, and test-long runs every other package of the module.
+// closed: print runs, and test-long runs every other package of the module, listed under the run's build tags. A
+// failed shard or a failed test-long fails the gate.
 func TestGateRunsPrintInAStepOfItsOwn(t *testing.T) {
 	needTools(t)
 	b, err := os.ReadFile(filepath.Join(moduleRoot, "hack", "gate.sh"))
@@ -56,19 +64,24 @@ func TestGateRunsPrintInAStepOfItsOwn(t *testing.T) {
 			env[i] = "PATH=" + bin + string(os.PathListSeparator) + strings.TrimPrefix(kv, "PATH=")
 		}
 	}
-	gate := func(affected string) (out, summary, golog string) {
+	run := func(affected string, vars ...string) (out, summary, golog string, err error) {
 		t.Helper()
 		dir := t.TempDir()
 		sum := filepath.Join(dir, "summary")
-		genv := append(env[:len(env):len(env)], "GATE_TEST_DIR="+dir, "GATE_AFFECTED_CMD="+affected,
-			"GATE_STEP_WRAP="+filepath.Join(state, "benchlock.sh"), "GATE_STEP_TAG=t-gate")
-		out, err := runIn(t, w, genv, "bash", filepath.Join(w, "hack", "gate.sh"), "--base", "HEAD", "--summary", sum, "full")
+		genv := append(append(env[:len(env):len(env)], "GATE_TEST_DIR="+dir, "GATE_AFFECTED_CMD="+affected,
+			"GATE_STEP_WRAP="+filepath.Join(state, "benchlock.sh"), "GATE_STEP_TAG=t-gate"), vars...)
+		out, err = runIn(t, w, genv, "bash", filepath.Join(w, "hack", "gate.sh"), "--base", "HEAD", "--summary", sum, "full")
+		s, _ := os.ReadFile(sum)
+		l, _ := os.ReadFile(filepath.Join(dir, "go.log"))
+		return out, string(s), string(l), err
+	}
+	gate := func(affected string) (out, summary, golog string) {
+		t.Helper()
+		out, summary, golog, err := run(affected)
 		if err != nil {
 			t.Fatalf("the gate failed: %v\n%s", err, out)
 		}
-		s, _ := os.ReadFile(sum)
-		l, _ := os.ReadFile(filepath.Join(dir, "go.log"))
-		return out, string(s), string(l)
+		return out, summary, golog
 	}
 	const args = "go test -count=1 -tags sxir_long -timeout 90m"
 	check := func(name, golog string, want ...string) {
@@ -111,7 +124,20 @@ func TestGateRunsPrintInAStepOfItsOwn(t *testing.T) {
 
 	_, _, golog = gate("false")
 	check("affected packages not computed", golog,
+		"test-long: go list -tags sxir_long ./...",
+		"test-long-print: go list -tags sxir_long ./...",
 		"test-long: "+args+" "+engine,
 		"test-long-print: "+args+" -run ^(TestA|TestC)$ "+print,
 		"test-long-print: "+args+" -run ^(TestB)$ "+print)
+
+	// A failed shard of print, or a failed test-long, fails its step and the gate.
+	for _, c := range []struct{ fail, step string }{{"shard", "test-long-print"}, {"rest", "test-long"}} {
+		out, sum, _, err := run(filepath.Join(state, "both.sh"), "GATE_TEST_FAIL="+c.fail)
+		if err == nil {
+			t.Errorf("%s: the gate passed with a failed go test:\n%s", c.fail, out)
+		}
+		if !strings.Contains(sum, c.step+"\texit 1") {
+			t.Errorf("%s: the summary does not fail %s:\n%s", c.fail, c.step, sum)
+		}
+	}
 }

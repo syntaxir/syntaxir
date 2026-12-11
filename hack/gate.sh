@@ -155,7 +155,12 @@ if raw=$("${GATE_AFFECTED_CMD:-hack/affected-tests.sh}" "$GATE_BASE" HEAD); then
 	pkgs=$(printf "%s\n" "$raw" | grep -v "^#" || true)
 else
 	echo "gate: the affected packages could not be computed; testing every package" >&2
-	pkgs=$(go list ./...) || { echo "gate: go list ./... failed" >&2; exit 1; }
+	# go list takes the build tags of the run (and none of its test flags), so that a package that builds only
+	# under them is listed.
+	lt=
+	set -- $args
+	while [ $# -gt 0 ]; do case $1 in -tags) lt="-tags ${2:-}"; shift ;; -tags=*) lt=$1 ;; esac; shift; done
+	pkgs=$(go list $lt ./...) || { echo "gate: go list ./... failed" >&2; exit 1; }
 fi
 if [ "$part" = print ]; then
 	printf "%s\n" "$pkgs" | grep -Fxq "$shardpkg" || { echo "gate: $shardpkg is not affected since $GATE_BASE"; exit 0; }
