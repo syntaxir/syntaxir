@@ -89,6 +89,8 @@ func (n Node) IsTerminal() bool
 func (n Node) Clone() Node
 func (n Node) String() string
 func (n Node) WriteJSON(w io.Writer) error
+
+func Equal(a, b Node) bool
 ```
 
 `NodeKind` is `value.NodeKind`, with the constants below.
@@ -118,6 +120,7 @@ func (n Node) WriteJSON(w io.Writer) error
 | `n.Rule()` | The rule name with source information, or the empty string |
 | `n.IsTerminal()` | True for a string node and for an error value from `#recover`; false for nil |
 | `n.Clone()` | A deep copy; subtrees shared within the tree stay shared in the copy, and so do the element lists that several nodes hold and the lists of nodes and values in fields that several places hold, cycles included. A `Document` moves the nodes that it reuses after an edit, which changes trees that its earlier parses returned; a clone keeps a tree as it was. A clone resolves every range and keeps sharing by identity |
+| `value.Equal(a, b)` | Whether `a` and `b` denote the same value as a reader sees it: the same `Kind`, `Type`, `Rule`, range and `Text`, the same `IsTerminal`, the same `Value` of a `KindValue` node, equal elements in order, and, where fields are visible, the same field names in the same order with equal values. Two zero `Node`s are equal. How the nodes are stored does not take part, so two parses of the same input give equal trees; shared values and cycles are compared as the graphs they form. `reflect.DeepEqual` does not compare nodes from separate parses, because a handle refers to its node by address |
 
 `Start` and `End` delimit the input that the node covers as a half-open range in the
 position unit of the parse. The text of a node that is not a string node is obtained by
