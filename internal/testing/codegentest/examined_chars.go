@@ -40,6 +40,13 @@ func ExaminedChars() []ExaminedChar {
 		// U+FFFD matches an invalid byte, which only decoding tells.
 		{"replacement literal decodes", `"�" / "a"`, "\xff", true, true, 1},
 		{"replacement literal, other characters by bytes (decode)", `"é�"`, "¬", true, false, 1},
+		// E2 82 is a truncated lead that the A after it makes invalid. In code points slot 0 is the U+FFFD
+		// of the E2, which rejects ≤: the examined end counts that slot alone, and the bytes up to the A
+		// that decide it are what the parse reads for it (observability.md, Needed), not examined slots.
+		{"truncated lead before an ASCII byte in code points", `"≤"`, "\xe2\x82A", false, false, 1},
+		// In bytes ≤ (E2 89 A4) is compared byte by byte: E2 matches and 82 differs, so no byte after it
+		// is examined.
+		{"truncated lead before an ASCII byte", `"≤"`, "\xe2\x82A", true, false, 2},
 		// $ at 2 reads the C3 of é alone: it is neither LF nor CR.
 		{"line end before a multibyte character (decode)", `"na" $`, "naé", true, false, 3},
 		{"line end before a line feed", `"na" $`, "na\n", true, true, 3},
