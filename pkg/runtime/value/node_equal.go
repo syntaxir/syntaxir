@@ -14,7 +14,8 @@ import (
 // does not take part, so a struct whose fields are kept in the layout of its literal equals one
 // that keeps them by name. Shared values and cycles are compared as the graphs they form: a pair
 // of nodes already under comparison counts as equal. reflect.DeepEqual does not compare nodes
-// from separate parses, because the handles refer to their nodes by address; use Equal.
+// from separate parses: a node holds its text, elements or fields through an unsafe.Pointer,
+// which reflect.DeepEqual compares by address; use Equal.
 //
 // A scalar is compared with reflect.DeepEqual, except that a stored node, a []*valueimpl.Node
 // and a []any that a field or a KindValue node holds are compared through the nodes they reach.
