@@ -74,13 +74,13 @@ func TestGeneratedGoActionErrorBudget(t *testing.T) {
 const generatedGoActionErrorConsumer = `package PACKAGE
 
 import sxirrt "syntaxir.dev/sxir/pkg/runtime/libgo"
+import sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
 import("context";"errors";"reflect";"strings";"testing")
 const wantError=WANT_ERROR
 const recognize=CHECK_RECOGNIZE
-// sameValue reports whether two results are the same value: by their JSON where both encode
-// themselves, since a node's payload is a pointer that reflect.DeepEqual compares by address, and
-// by reflect.DeepEqual otherwise.
-func sameValue(a,b any)bool{type marshaler interface{MarshalJSON()([]byte,error)};ma,oka:=a.(marshaler);mb,okb:=b.(marshaler);if oka&&okb{ja,ea:=ma.MarshalJSON();jb,eb:=mb.MarshalJSON();return ea==nil&&eb==nil&&string(ja)==string(jb)};return reflect.DeepEqual(a,b)}
+// sameValue reports whether two results are the same value: by sxirvalue.Equal for nodes, which
+// reflect.DeepEqual does not compare across parses, and by reflect.DeepEqual otherwise.
+func sameValue(a,b any)bool{if x,ok:=a.(sxirvalue.Node);ok{y,ok:=b.(sxirvalue.Node);return ok&&sxirvalue.Equal(x,y)};return reflect.DeepEqual(a,b)}
 func actionCall(mode int,opts...ParseOption)(any,error){switch mode{case 0:n,e:=Parse("a",opts...);return n,e;case 1:n,e:=ParseValue("a",opts...);return n,e;default:return nil,Recognize("a",opts...)}}
 func actionZero(v any)bool{return v==nil || reflect.ValueOf(v).IsZero()}
 func TestPublicActionErrorAccounting(t *testing.T){

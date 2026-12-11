@@ -39,11 +39,13 @@ func Field(x *valueimpl.Node, name string) any {
 	return v
 }
 
-// Equal reports whether a and b denote the same value: the same shift distance, and stored nodes of
-// the same kind, ranges, flags and payload, with elements and field values compared in turn. The
-// representation keeps payloads behind untyped pointers, which reflect.DeepEqual compares by
-// address, so two parses or a copy never compare equal under it; Equal compares what the pointers
-// hold. Box and non-node field values are compared with reflect.DeepEqual.
+// Equal reports whether a and b denote the same value in the same representation: the same shift
+// distance and shift objects, and stored nodes of the same kind, its layout included, ranges, flags
+// and payload, with elements and field values compared in turn. It checks more than value.Equal,
+// which compares what a reader sees: Equal also tells a struct held as values from one held as
+// pairs, a fresh node from a node that is not, and an element placed by a shift object from the
+// node it targets, which tests of the representation pin. Box and non-node field values are
+// compared with reflect.DeepEqual.
 func Equal(a, b *valueimpl.Node) bool {
 	ta, da := valueimpl.Follow(a, 0)
 	tb, db := valueimpl.Follow(b, 0)
