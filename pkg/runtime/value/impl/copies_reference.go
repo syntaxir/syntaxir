@@ -48,7 +48,7 @@ func (c *Copies) At(x *Node, d int32, h *CopyHost) *Node {
 	// reaches the copy.
 	c.copies[key] = n
 	switch src.form() {
-	case formText, formLong:
+	case formText:
 		n.d.SetText(src.Text())
 	case formBox:
 		n.d.setPayload(formBox, src.payload(), 0, 0)
