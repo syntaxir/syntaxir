@@ -237,6 +237,9 @@ func (m *machine) Call(o *code.Op, args []any) []any {
 	case "budget.charge":
 		m.spends += int(args[0].(uint64))
 		return nil
+	case "units.active":
+		// The machine runs the parses of a parser that counts units.
+		return []any{true}
 	case "units.count":
 		m.units += int(args[0].(uint64))
 		return nil

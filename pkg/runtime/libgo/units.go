@@ -370,11 +370,14 @@ func (p *TParser) skipCalls(rules []*Rule, exp ExpID) {
 }
 
 // callUnit counts the unit of a call that does not go through Call, and checks the counter if the
-// rule is on a cycle of the call graph (rec), as the call protocol does.
+// rule is on a cycle of the call graph (rec), as the call protocol does. A parse without limit
+// controls counts nothing.
 func (p *Parser) callUnit(rec bool) {
-	p.Units++
-	if rec && p.Units > p.UnitsCheck {
-		p.PollUnits()
+	if usedFeatures&featureBudget != 0 && p.units.on {
+		p.Units++
+		if rec && p.Units > p.UnitsCheck {
+			p.PollUnits()
+		}
 	}
 }
 

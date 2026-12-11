@@ -451,6 +451,9 @@ func engineTarget() *print.Target {
 			return "p.ChargeKey(" + a[0] + ")"
 		case "budget.poll":
 			return "p.Poll()"
+		case "units.active":
+			// Every parse of the engine counts logical compute units.
+			return "true"
 		case "units.count":
 			// The engine checks each count as it makes it (BudgetControl.Charge), which a parse may: a
 			// check after it (units.check) then has nothing left to compare.

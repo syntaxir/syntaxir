@@ -298,6 +298,10 @@ region does not nest. When on is false, it opens no region and charges nothing.`
 		Reads: []string{Bud}, Writes: []string{Bud}, Features: []string{Budget, Document}, NoReturn: true,
 		Contract: `Ends the region that budget.freeBegin opened with mark, if it opened one. It charges nothing.`})
 
+	m.AddOp(&code.Op{Name: "units.active", Component: Bud, Results: []code.Type{code.TBool}, Reads: []string{Bud}, Features: []string{Units},
+		Contract: `Reports whether the parse counts logical compute units. A function specialized for Units counts and
+checks units only where it is true: a target whose functions serve parses without limit controls too,
+which count none, reports false for those.`})
 	m.AddOp(&code.Op{Name: "units.count", Component: Bud, Params: []code.Param{code.P("n", code.TU64)},
 		Reads: []string{Bud}, Writes: []string{Bud}, Features: []string{Units},
 		Contract: `Counts n logical compute units: adds n to the units counted so far, without comparing them with

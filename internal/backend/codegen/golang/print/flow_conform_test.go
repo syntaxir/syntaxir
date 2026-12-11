@@ -168,6 +168,19 @@ rule id = [a-z_]+ #atomic
 `, noLimits: true, opts: common.GenOptions{Types: true, TypedOnly: true, Recognize: true, Opt: map[string]int{"class-tables": 2}},
 		inputs:  []string{"abort(;ab;a1b!;x#;do[;", "call(;", "a1;", ""},
 		entries: []string{"_, err = ParseValue(in, ordinary...)", "err = Recognize(in, ordinary...)"}},
+	// The calls of a parser without limit controls count no unit, the memoized calls of the call
+	// protocol among them, in the node, typed and recognizing functions alike.
+	{name: "ordinarycalls", src: `@start
+rule main = (x / u / item / ",")* $$
+rule x = inner ";" / "e"
+rule u = outer "!" / outer "?" / "c"
+rule item = inner "." / "b"
+rule outer = inner "-"
+rule inner = "a" tail
+rule tail = [a-z]*
+`, noLimits: true, opts: common.GenOptions{Types: true, Recognize: true},
+		inputs:  []string{"e,c,b", "aq-?,ab.", "ax;e", "a-!", "az", ""},
+		entries: []string{flowConformOrdinary, "_, err = ParseValue(in, ordinary...)", "err = Recognize(in, ordinary...)"}},
 	{name: "bind", src: `var k int
 @start
 rule main = {k := 0} ({k := 1} "w")? !({k := 2} "q") item* end $$

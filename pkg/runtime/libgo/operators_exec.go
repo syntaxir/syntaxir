@@ -66,8 +66,10 @@ func (p *Parser) operatorsRuleExpr(r *Rule, min int) (*valueimpl.Node, bool) {
 	lastNone := -1
 	bound := p.nudBound
 	for {
-		if p.Units > p.UnitsCheck {
-			p.PollUnits()
+		if usedFeatures&featureBudget != 0 && p.units.on {
+			if p.Units > p.UnitsCheck {
+				p.PollUnits()
+			}
 		}
 		m0 := p.Mark()
 		start := m0.Pos
@@ -185,8 +187,10 @@ func (p *Parser) operatorsRuleNud(r *Rule) (*valueimpl.Node, bool) {
 		return nil, false
 	}
 	for i = 0; i < len(r.OperatorsRule.Operands); i++ {
-		if p.Units > p.UnitsCheck {
-			p.PollUnits()
+		if usedFeatures&featureBudget != 0 && p.units.on {
+			if p.Units > p.UnitsCheck {
+				p.PollUnits()
+			}
 		}
 		o := r.OperatorsRule.Operands[i]
 		prevFrame := p.Frame
@@ -223,8 +227,10 @@ func (p *Parser) longest(l []*OperatorsRuleOp) operatorsRuleAttempt {
 	m0 := p.Mark()
 	start := m0.Pos
 	for i = 0; i < len(l); i++ {
-		if p.Units > p.UnitsCheck {
-			p.PollUnits()
+		if usedFeatures&featureBudget != 0 && p.units.on {
+			if p.Units > p.UnitsCheck {
+				p.PollUnits()
+			}
 		}
 		op := l[i]
 		prevFrame := p.Frame
@@ -238,10 +244,12 @@ func (p *Parser) longest(l []*OperatorsRuleOp) operatorsRuleAttempt {
 		p.Cut = prevCut
 		matched := ok && !(p.Pos == start && (op.Kind != "infix"))
 		if matched && ((best.op == nil) || p.Pos > best.end) {
-			if (len(p.Recovered) - m0.recovered) > 0 {
-				p.Units += uint64(len(p.Recovered) - m0.recovered)
-				if p.Units > p.UnitsCheck {
-					p.PollUnits()
+			if usedFeatures&featureBudget != 0 && p.units.on {
+				if (len(p.Recovered) - m0.recovered) > 0 {
+					p.Units += uint64(len(p.Recovered) - m0.recovered)
+					if p.Units > p.UnitsCheck {
+						p.PollUnits()
+					}
 				}
 			}
 			best = operatorsRuleAttempt{op: op, frame: f, v: v, start: start, end: p.Pos, env: p.Env, cut: cut, errs: p.recSince(m0.recovered), ins: p.missingSince(m0.missing)}
@@ -357,8 +365,10 @@ func (p *TParser) operatorsRuleExpr(r *TRule, min int) (any, bool) {
 	lastNone := -1
 	bound := p.nudBound
 	for {
-		if p.Units > p.UnitsCheck {
-			p.PollUnits()
+		if usedFeatures&featureBudget != 0 && p.units.on {
+			if p.Units > p.UnitsCheck {
+				p.PollUnits()
+			}
 		}
 		m0 := p.Mark()
 		start := m0.Pos
@@ -478,8 +488,10 @@ func (p *TParser) operatorsRuleNud(r *TRule) (any, int, bool) {
 		return nil, 0, false
 	}
 	for i = 0; i < len(r.OperatorsRule.Operands); i++ {
-		if p.Units > p.UnitsCheck {
-			p.PollUnits()
+		if usedFeatures&featureBudget != 0 && p.units.on {
+			if p.Units > p.UnitsCheck {
+				p.PollUnits()
+			}
 		}
 		o := r.OperatorsRule.Operands[i]
 		prevFrame := p.Frame
@@ -516,8 +528,10 @@ func (p *TParser) longest(l []*TOperatorsRuleOp) toperatorsRuleAttempt {
 	m0 := p.Mark()
 	start := m0.Pos
 	for i = 0; i < len(l); i++ {
-		if p.Units > p.UnitsCheck {
-			p.PollUnits()
+		if usedFeatures&featureBudget != 0 && p.units.on {
+			if p.Units > p.UnitsCheck {
+				p.PollUnits()
+			}
 		}
 		op := l[i]
 		prevFrame := p.Frame
@@ -531,10 +545,12 @@ func (p *TParser) longest(l []*TOperatorsRuleOp) toperatorsRuleAttempt {
 		p.Cut = prevCut
 		matched := ok && !(p.Pos == start && (op.Kind != "infix"))
 		if matched && ((best.op == nil) || p.Pos > best.end) {
-			if (len(p.Recovered) - m0.recovered) > 0 {
-				p.Units += uint64(len(p.Recovered) - m0.recovered)
-				if p.Units > p.UnitsCheck {
-					p.PollUnits()
+			if usedFeatures&featureBudget != 0 && p.units.on {
+				if (len(p.Recovered) - m0.recovered) > 0 {
+					p.Units += uint64(len(p.Recovered) - m0.recovered)
+					if p.Units > p.UnitsCheck {
+						p.PollUnits()
+					}
 				}
 			}
 			best = toperatorsRuleAttempt{op: op, frame: f, v: v, start: start, end: p.Pos, env: p.Env, cut: cut, errs: p.recSince(m0.recovered), ins: p.missingSince(m0.missing)}

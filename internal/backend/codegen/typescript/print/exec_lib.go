@@ -887,6 +887,10 @@ var tsTarget = &Target{
 			return "this.missingActivation()"
 		case "missing.setActivation":
 			return "this.setMissingActivation(" + a[0] + ")"
+		// The library serves the parsers generated without limit controls too, whose parses count no
+		// units (Grammar.controlled).
+		case "units.active":
+			return "this.g.controlled"
 		case "units.count":
 			if k, ok := c.Args[0].(*code.Const); ok && k.Value == uint64(1) {
 				return "this.units++"

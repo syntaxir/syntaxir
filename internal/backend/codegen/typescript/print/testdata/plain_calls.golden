@@ -1,9 +1,11 @@
 === limits
 // item, called as by invokePlain
 function r2(p: Parser): R {
-  p.units++;
-  if (p.units > p.unitsCheck) {
-    p.pollUnits();
+  if (p.g.controlled) {
+    p.units++;
+    if (p.units > p.unitsCheck) {
+      p.pollUnits();
+    }
   }
   const start = p.pos;
   const rec = p.recovered.length;
@@ -32,7 +34,9 @@ function r2(p: Parser): R {
 
 // word, called as by invokePlain
 function r3(p: Parser): R {
-  p.units++;
+  if (p.g.controlled) {
+    p.units++;
+  }
   const start = p.pos;
   const rec = p.recovered.length;
   {
@@ -56,9 +60,11 @@ function r3(p: Parser): R {
 
 // item, called as by invokePlain
 function* r2DeepGen(p: Parser): Generator<number, R, void> {
-  p.units++;
-  if (p.units > p.unitsCheck) {
-    p.pollUnits();
+  if (p.g.controlled) {
+    p.units++;
+    if (p.units > p.unitsCheck) {
+      p.pollUnits();
+    }
   }
   const start = p.pos;
   const rec = p.recovered.length;
@@ -164,9 +170,11 @@ function* r2DeepGen(p: Parser): Generator<number, R, void> {
 === observability
 // item, called as by invokePlain
 function r2ObservedBody(p: Parser): R {
-  p.units++;
-  if (p.units > p.unitsCheck) {
-    p.pollUnits();
+  if (p.g.controlled) {
+    p.units++;
+    if (p.units > p.unitsCheck) {
+      p.pollUnits();
+    }
   }
   const start = p.pos;
   const rec = p.recovered.length;
@@ -195,7 +203,9 @@ function r2ObservedBody(p: Parser): R {
 
 // word, called as by invokePlain
 function r3ObservedBody(p: Parser): R {
-  p.units++;
+  if (p.g.controlled) {
+    p.units++;
+  }
   const start = p.pos;
   const rec = p.recovered.length;
   {
@@ -219,9 +229,11 @@ function r3ObservedBody(p: Parser): R {
 
 // item, called as by invokePlain
 function* r2DeepGenObservedBody(p: Parser): Generator<number, R, void> {
-  p.units++;
-  if (p.units > p.unitsCheck) {
-    p.pollUnits();
+  if (p.g.controlled) {
+    p.units++;
+    if (p.units > p.unitsCheck) {
+      p.pollUnits();
+    }
   }
   const start = p.pos;
   const rec = p.recovered.length;
@@ -250,9 +262,11 @@ function* r2DeepGenObservedBody(p: Parser): Generator<number, R, void> {
 === recognize
 // item, called as by invokePlain
 function r2(p: Parser): R {
-  p.units++;
-  if (p.units > p.unitsCheck) {
-    p.pollUnits();
+  if (p.g.controlled) {
+    p.units++;
+    if (p.units > p.unitsCheck) {
+      p.pollUnits();
+    }
   }
   const start = p.pos;
   const rec = p.recovered.length;
@@ -281,7 +295,9 @@ function r2(p: Parser): R {
 
 // word, called as by invokePlain
 function r3(p: Parser): R {
-  p.units++;
+  if (p.g.controlled) {
+    p.units++;
+  }
   const start = p.pos;
   const rec = p.recovered.length;
   {
@@ -305,9 +321,11 @@ function r3(p: Parser): R {
 
 // item, called as by invokePlain
 function* r2DeepGen(p: Parser): Generator<number, R, void> {
-  p.units++;
-  if (p.units > p.unitsCheck) {
-    p.pollUnits();
+  if (p.g.controlled) {
+    p.units++;
+    if (p.units > p.unitsCheck) {
+      p.pollUnits();
+    }
   }
   const start = p.pos;
   const rec = p.recovered.length;
@@ -336,9 +354,11 @@ function* r2DeepGen(p: Parser): Generator<number, R, void> {
 
 // item, called as by invokePlain
 function q2(p: Parser): R {
-  p.units++;
-  if (p.units > p.unitsCheck) {
-    p.pollUnits();
+  if (p.g.controlled) {
+    p.units++;
+    if (p.units > p.unitsCheck) {
+      p.pollUnits();
+    }
   }
   const start = p.pos;
   const rec = p.recovered.length;
@@ -367,7 +387,9 @@ function q2(p: Parser): R {
 
 // word, called as by invokePlain
 function q3(p: Parser): R {
-  p.units++;
+  if (p.g.controlled) {
+    p.units++;
+  }
   const start = p.pos;
   const rec = p.recovered.length;
   {
@@ -391,9 +413,11 @@ function q3(p: Parser): R {
 
 // item, called as by invokePlain
 function* q2DeepGen(p: Parser): Generator<number, R, void> {
-  p.units++;
-  if (p.units > p.unitsCheck) {
-    p.pollUnits();
+  if (p.g.controlled) {
+    p.units++;
+    if (p.units > p.unitsCheck) {
+      p.pollUnits();
+    }
   }
   const start = p.pos;
   const rec = p.recovered.length;

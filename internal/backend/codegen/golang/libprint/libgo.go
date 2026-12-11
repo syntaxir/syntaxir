@@ -465,6 +465,10 @@ func goTarget(s goSpec) *print.Target {
 			return fmt.Sprintf("p.%[1]s.failOp == %[2]s && p.%[1]s.failMin == %[3]s", carry, a[0], a[1])
 		case "opr.backtrack":
 			return "p.backtrackCarry(" + a[0] + ")"
+		// The library serves the parsers generated without limit controls too, whose parses count no
+		// units; the copy of the library in such a parser drops the counts with the guard.
+		case "units.active":
+			return "usedFeatures&featureBudget != 0 && p.units.on"
 		case "units.count":
 			if k, ok := c.Args[0].(*code.Const); ok && k.Value == uint64(1) {
 				return "p.Units++"

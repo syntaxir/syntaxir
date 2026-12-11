@@ -28,14 +28,16 @@ func (p *Parser) Call(r *Rule, min int) (*valueimpl.Node, bool) {
 		v, ok = p.callTracked(r, min)
 		return v, ok
 	}
-	p.Units++
-	if r.Rec {
-		if p.Units > p.UnitsCheck {
-			p.PollUnits()
+	if usedFeatures&featureBudget != 0 && p.units.on {
+		p.Units++
+		if r.Rec {
+			if p.Units > p.UnitsCheck {
+				p.PollUnits()
+			}
 		}
-	}
-	if r.Leader || (r.Memo && !p.insertsRule(r)) && !(r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r)) {
-		p.KeyUnits(r)
+		if r.Leader || (r.Memo && !p.insertsRule(r)) && !(r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r)) {
+			p.KeyUnits(r)
+		}
 	}
 	start := p.Pos
 	if !(r.Memo && !p.insertsRule(r)) && !r.Leader || p.FirstCall(r) {
@@ -122,10 +124,12 @@ func (p *Parser) Call(r *Rule, min int) (*valueimpl.Node, bool) {
 	kept := p.Keep(inner)
 	store := p.ctxPop(&c)
 	if store == storeMemo {
-		if (len(p.Recovered) - rec) > 0 {
-			p.Units += uint64(len(p.Recovered) - rec)
-			if p.Units > p.UnitsCheck {
-				p.PollUnits()
+		if usedFeatures&featureBudget != 0 && p.units.on {
+			if (len(p.Recovered) - rec) > 0 {
+				p.Units += uint64(len(p.Recovered) - rec)
+				if p.Units > p.UnitsCheck {
+					p.PollUnits()
+				}
 			}
 		}
 		entry := p.memo.alloc()
@@ -140,10 +144,12 @@ func (p *Parser) Call(r *Rule, min int) (*valueimpl.Node, bool) {
 			entry.setExps(&p.memo.sides, kept)
 		}
 	} else if store == storeCtx {
-		if (len(p.Recovered) - rec) > 0 {
-			p.Units += uint64(len(p.Recovered) - rec)
-			if p.Units > p.UnitsCheck {
-				p.PollUnits()
+		if usedFeatures&featureBudget != 0 && p.units.on {
+			if (len(p.Recovered) - rec) > 0 {
+				p.Units += uint64(len(p.Recovered) - rec)
+				if p.Units > p.UnitsCheck {
+					p.PollUnits()
+				}
 			}
 		}
 		p.ctxKeep(&c, r.Id, start, min, env, &ctxResult{node: v, ok: ok, end: p.Pos, examined: p.examinedNow(), from: p.fromNow(), silent: p.Silent > 0, errs: p.recSince(rec), far: far, expected: kept})
@@ -213,18 +219,22 @@ func (p *Parser) grow(r *Rule, min int) (*valueimpl.Node, bool) {
 					break
 				}
 				p.growIsolate(&g)
-				p.Units++
-				if p.Units > p.UnitsCheck {
-					p.PollUnits()
+				if usedFeatures&featureBudget != 0 && p.units.on {
+					p.Units++
+					if p.Units > p.UnitsCheck {
+						p.PollUnits()
+					}
 				}
 				v, ok := p.invoke(r, min)
 				if !ok {
 					p.Recovered = p.Recovered[:rec]
 				}
-				if (len(p.Recovered) - rec) > 0 {
-					p.Units += uint64(len(p.Recovered) - rec)
-					if p.Units > p.UnitsCheck {
-						p.PollUnits()
+				if usedFeatures&featureBudget != 0 && p.units.on {
+					if (len(p.Recovered) - rec) > 0 {
+						p.Units += uint64(len(p.Recovered) - rec)
+						if p.Units > p.UnitsCheck {
+							p.PollUnits()
+						}
 					}
 				}
 				s := p.growKeepStep(&g, v, nil, ok, p.recSince(rec))
@@ -236,18 +246,22 @@ func (p *Parser) grow(r *Rule, min int) (*valueimpl.Node, bool) {
 			}
 		} else {
 			for {
-				p.Units++
-				if p.Units > p.UnitsCheck {
-					p.PollUnits()
+				if usedFeatures&featureBudget != 0 && p.units.on {
+					p.Units++
+					if p.Units > p.UnitsCheck {
+						p.PollUnits()
+					}
 				}
 				v, ok := p.invoke(r, min)
 				if !p.growLonger(&g, ok) {
 					break
 				}
-				if (len(p.Recovered) - rec) > 0 {
-					p.Units += uint64(len(p.Recovered) - rec)
-					if p.Units > p.UnitsCheck {
-						p.PollUnits()
+				if usedFeatures&featureBudget != 0 && p.units.on {
+					if (len(p.Recovered) - rec) > 0 {
+						p.Units += uint64(len(p.Recovered) - rec)
+						if p.Units > p.UnitsCheck {
+							p.PollUnits()
+						}
 					}
 				}
 				p.growAdopt(&g, v, nil, p.recSince(rec))
@@ -393,14 +407,16 @@ func (p *TParser) callBody(r *TRule, min int) (any, bool) {
 		v, ok = p.DocumentCall(r, min, nil)
 		return v, ok
 	}
-	p.Units++
-	if r.Rec {
-		if p.Units > p.UnitsCheck {
-			p.PollUnits()
+	if usedFeatures&featureBudget != 0 && p.units.on {
+		p.Units++
+		if r.Rec {
+			if p.Units > p.UnitsCheck {
+				p.PollUnits()
+			}
 		}
-	}
-	if r.Leader || (r.Memo && !p.insertsRule(r.Rule)) && !(r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)) {
-		p.KeyUnits(r.Rule)
+		if r.Leader || (r.Memo && !p.insertsRule(r.Rule)) && !(r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)) {
+			p.KeyUnits(r.Rule)
+		}
 	}
 	start := p.Pos
 	if !(r.Memo && !p.insertsRule(r.Rule)) && !r.Leader || p.firstCall(r) {
@@ -499,10 +515,12 @@ func (p *TParser) callBody(r *TRule, min int) (any, bool) {
 	kept := p.Keep(inner)
 	store := p.ctxPop(&c)
 	if store == storeMemo {
-		if (len(p.Recovered) - rec) > 0 {
-			p.Units += uint64(len(p.Recovered) - rec)
-			if p.Units > p.UnitsCheck {
-				p.PollUnits()
+		if usedFeatures&featureBudget != 0 && p.units.on {
+			if (len(p.Recovered) - rec) > 0 {
+				p.Units += uint64(len(p.Recovered) - rec)
+				if p.Units > p.UnitsCheck {
+					p.PollUnits()
+				}
 			}
 		}
 		entry := p.memoSlab.one()
@@ -520,10 +538,12 @@ func (p *TParser) callBody(r *TRule, min int) (any, bool) {
 			}
 		}
 	} else if store == storeCtx {
-		if (len(p.Recovered) - rec) > 0 {
-			p.Units += uint64(len(p.Recovered) - rec)
-			if p.Units > p.UnitsCheck {
-				p.PollUnits()
+		if usedFeatures&featureBudget != 0 && p.units.on {
+			if (len(p.Recovered) - rec) > 0 {
+				p.Units += uint64(len(p.Recovered) - rec)
+				if p.Units > p.UnitsCheck {
+					p.PollUnits()
+				}
 			}
 		}
 		p.ctxKeep(&c, r.Id, start, min, env, &ctxResult{val: v, ok: ok, end: p.Pos, examined: p.examinedNow(), from: p.fromNow(), silent: p.Silent > 0, errs: p.recSince(rec), far: far, expected: kept})
@@ -627,10 +647,12 @@ func (p *TParser) CallMemo(r *TRule, inv func(*TParser) (any, bool)) (any, bool)
 	kept := p.Keep(inner)
 	store := p.ctxPop(&c)
 	if store == storeMemo {
-		if (len(p.Recovered) - rec) > 0 {
-			p.Units += uint64(len(p.Recovered) - rec)
-			if p.Units > p.UnitsCheck {
-				p.PollUnits()
+		if usedFeatures&featureBudget != 0 && p.units.on {
+			if (len(p.Recovered) - rec) > 0 {
+				p.Units += uint64(len(p.Recovered) - rec)
+				if p.Units > p.UnitsCheck {
+					p.PollUnits()
+				}
 			}
 		}
 		entry := p.memoSlab.one()
@@ -648,10 +670,12 @@ func (p *TParser) CallMemo(r *TRule, inv func(*TParser) (any, bool)) (any, bool)
 			}
 		}
 	} else if store == storeCtx {
-		if (len(p.Recovered) - rec) > 0 {
-			p.Units += uint64(len(p.Recovered) - rec)
-			if p.Units > p.UnitsCheck {
-				p.PollUnits()
+		if usedFeatures&featureBudget != 0 && p.units.on {
+			if (len(p.Recovered) - rec) > 0 {
+				p.Units += uint64(len(p.Recovered) - rec)
+				if p.Units > p.UnitsCheck {
+					p.PollUnits()
+				}
 			}
 		}
 		p.ctxKeep(&c, r.Id, start, 0, env, &ctxResult{val: v, ok: ok, end: p.Pos, examined: p.examinedNow(), from: p.fromNow(), silent: p.Silent > 0, errs: p.recSince(rec), far: far, expected: kept})
@@ -685,18 +709,22 @@ func (p *TParser) grow(r *TRule, min int) (any, bool) {
 					break
 				}
 				p.growIsolate(&g)
-				p.Units++
-				if p.Units > p.UnitsCheck {
-					p.PollUnits()
+				if usedFeatures&featureBudget != 0 && p.units.on {
+					p.Units++
+					if p.Units > p.UnitsCheck {
+						p.PollUnits()
+					}
 				}
 				v, ok := p.invoke(r, min)
 				if !ok {
 					p.Recovered = p.Recovered[:rec]
 				}
-				if (len(p.Recovered) - rec) > 0 {
-					p.Units += uint64(len(p.Recovered) - rec)
-					if p.Units > p.UnitsCheck {
-						p.PollUnits()
+				if usedFeatures&featureBudget != 0 && p.units.on {
+					if (len(p.Recovered) - rec) > 0 {
+						p.Units += uint64(len(p.Recovered) - rec)
+						if p.Units > p.UnitsCheck {
+							p.PollUnits()
+						}
 					}
 				}
 				s := p.growKeepStep(&g, nil, v, ok, p.recSince(rec))
@@ -708,18 +736,22 @@ func (p *TParser) grow(r *TRule, min int) (any, bool) {
 			}
 		} else {
 			for {
-				p.Units++
-				if p.Units > p.UnitsCheck {
-					p.PollUnits()
+				if usedFeatures&featureBudget != 0 && p.units.on {
+					p.Units++
+					if p.Units > p.UnitsCheck {
+						p.PollUnits()
+					}
 				}
 				v, ok := p.invoke(r, min)
 				if !p.growLonger(&g, ok) {
 					break
 				}
-				if (len(p.Recovered) - rec) > 0 {
-					p.Units += uint64(len(p.Recovered) - rec)
-					if p.Units > p.UnitsCheck {
-						p.PollUnits()
+				if usedFeatures&featureBudget != 0 && p.units.on {
+					if (len(p.Recovered) - rec) > 0 {
+						p.Units += uint64(len(p.Recovered) - rec)
+						if p.Units > p.UnitsCheck {
+							p.PollUnits()
+						}
 					}
 				}
 				p.growAdopt(&g, nil, v, p.recSince(rec))
@@ -961,10 +993,12 @@ func (p *Parser) callMemo(r *Rule, min int) (*valueimpl.Node, bool) {
 	store := p.ctxPop(&c)
 	if store == storeMemo {
 		if !((p.Document != nil) && (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r))) {
-			if (len(p.Recovered) - rec) > 0 {
-				p.Units += uint64(len(p.Recovered) - rec)
-				if p.Units > p.UnitsCheck {
-					p.PollUnits()
+			if usedFeatures&featureBudget != 0 && p.units.on {
+				if (len(p.Recovered) - rec) > 0 {
+					p.Units += uint64(len(p.Recovered) - rec)
+					if p.Units > p.UnitsCheck {
+						p.PollUnits()
+					}
 				}
 			}
 		}
@@ -991,10 +1025,12 @@ func (p *Parser) callMemo(r *Rule, min int) (*valueimpl.Node, bool) {
 		}
 	} else if store == storeCtx {
 		if !((p.Document != nil) && (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r))) {
-			if (len(p.Recovered) - rec) > 0 {
-				p.Units += uint64(len(p.Recovered) - rec)
-				if p.Units > p.UnitsCheck {
-					p.PollUnits()
+			if usedFeatures&featureBudget != 0 && p.units.on {
+				if (len(p.Recovered) - rec) > 0 {
+					p.Units += uint64(len(p.Recovered) - rec)
+					if p.Units > p.UnitsCheck {
+						p.PollUnits()
+					}
 				}
 			}
 		}
@@ -1014,14 +1050,16 @@ func (p *Parser) callMemo(r *Rule, min int) (*valueimpl.Node, bool) {
 //
 // Printed from Exec IR function body of internal/ir/code/exec/compose, specialized for document, missing, units.
 func (p *Parser) callBody(r *Rule, min int) (*valueimpl.Node, bool) {
-	p.Units++
-	if r.Rec {
-		if p.Units > p.UnitsCheck {
-			p.PollUnits()
+	if usedFeatures&featureBudget != 0 && p.units.on {
+		p.Units++
+		if r.Rec {
+			if p.Units > p.UnitsCheck {
+				p.PollUnits()
+			}
 		}
-	}
-	if r.Leader || (r.Memo && !p.insertsRule(r)) && !(r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r)) {
-		p.KeyUnits(r)
+		if r.Leader || (r.Memo && !p.insertsRule(r)) && !(r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r)) {
+			p.KeyUnits(r)
+		}
 	}
 	if p.Document != nil {
 		v, ok := p.callDocument(r, min)
@@ -1060,14 +1098,16 @@ func (p *TParser) DocumentCall(r *TRule, min int, inv func(*TParser) (any, bool)
 	var ok bool
 	var fm uint64
 	_ = fm
-	p.Units++
-	if r.Rec {
-		if p.Units > p.UnitsCheck {
-			p.PollUnits()
+	if usedFeatures&featureBudget != 0 && p.units.on {
+		p.Units++
+		if r.Rec {
+			if p.Units > p.UnitsCheck {
+				p.PollUnits()
+			}
 		}
-	}
-	if r.Leader || (r.Memo && !p.insertsRule(r.Rule)) && !(r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)) {
-		p.KeyUnits(r.Rule)
+		if r.Leader || (r.Memo && !p.insertsRule(r.Rule)) && !(r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)) {
+			p.KeyUnits(r.Rule)
+		}
 	}
 	start := p.Pos
 	oldExamined, oldLow := p.docExamined, p.docLow
@@ -1187,10 +1227,12 @@ func (p *TParser) DocumentCall(r *TRule, min int, inv func(*TParser) (any, bool)
 	store := p.ctxPop(&c)
 	if store == storeMemo {
 		if !(r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)) {
-			if (len(p.Recovered) - rec) > 0 {
-				p.Units += uint64(len(p.Recovered) - rec)
-				if p.Units > p.UnitsCheck {
-					p.PollUnits()
+			if usedFeatures&featureBudget != 0 && p.units.on {
+				if (len(p.Recovered) - rec) > 0 {
+					p.Units += uint64(len(p.Recovered) - rec)
+					if p.Units > p.UnitsCheck {
+						p.PollUnits()
+					}
 				}
 			}
 		}
@@ -1211,10 +1253,12 @@ func (p *TParser) DocumentCall(r *TRule, min int, inv func(*TParser) (any, bool)
 		}
 	} else if store == storeCtx {
 		if !(r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)) {
-			if (len(p.Recovered) - rec) > 0 {
-				p.Units += uint64(len(p.Recovered) - rec)
-				if p.Units > p.UnitsCheck {
-					p.PollUnits()
+			if usedFeatures&featureBudget != 0 && p.units.on {
+				if (len(p.Recovered) - rec) > 0 {
+					p.Units += uint64(len(p.Recovered) - rec)
+					if p.Units > p.UnitsCheck {
+						p.PollUnits()
+					}
 				}
 			}
 		}

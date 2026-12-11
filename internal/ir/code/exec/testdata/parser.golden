@@ -473,6 +473,16 @@ op budget.freeEnd(mark u64)
   contract:
     // Ends the region that budget.freeBegin opened with mark, if it opened one. It charges nothing.
 
+op units.active() bool
+  component budget
+  reads budget
+  features units
+  cost <= 0
+  contract:
+    // Reports whether the parse counts logical compute units. A function specialized for Units counts and
+    // checks units only where it is true: a target whose functions serve parses without limit controls too,
+    // which count none, reports false for those.
+
 op units.count(n u64)
   component budget
   reads budget

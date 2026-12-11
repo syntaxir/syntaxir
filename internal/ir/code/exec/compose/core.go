@@ -43,6 +43,11 @@ const (
 // streamPruneWindow is the number of positions that a stream commits between prunings of the memo.
 const streamPruneWindow = 1024
 
+// counting reports, in a function specialized for exec.Units, whether the parse counts compute units
+// (units.active): the counts and checks of the compositions are made only then, so that a target
+// whose functions serve parses without limit controls too counts nothing in those.
+func counting() Expr { return And(F(exec.Units), C("units.active")) }
+
 // takeEntries counts the entries of recovered errors after mark that rec.since takes as the list of
 // a stored result, one unit for each (spec/runtime/parsing.md, Compute Units), and checks the counter
 // after them as after a sized event. It is for functions specialized for exec.Units.
@@ -86,7 +91,7 @@ func Build() *Module {
 				b.Do("budget.chargeKey", r)
 			})
 		})
-		b.If(F(exec.Units), func(b *Builder) {
+		b.If(counting(), func(b *Builder) {
 			b.Do("units.count", U64(1))
 			b.If(C("rule.cyclic", r), func(b *Builder) { b.Do("units.check") })
 			b.If(Bin("||", C("rule.leader", r), And(C("rule.memo", r), Not(C("rule.docOnlyMemo", r)))), func(b *Builder) {
@@ -98,7 +103,7 @@ func Build() *Module {
 	// mark rec that rec.since takes where a result is stored: one unit for each, checked as a sized
 	// event.
 	take := func(b *Builder, rec Expr) {
-		b.If(F(exec.Units), func(b *Builder) { takeEntries(b, rec) })
+		b.If(counting(), func(b *Builder) { takeEntries(b, rec) })
 	}
 
 	// leave returns the result of the call c from the call protocol.
@@ -447,7 +452,7 @@ the rule is called at the position again, or its memoization is no longer deferr
 
 	// step counts, in a parse that counts compute units, a step of a growth: one unit, checked.
 	step := func(b *Builder) {
-		b.If(F(exec.Units), func(b *Builder) {
+		b.If(counting(), func(b *Builder) {
 			b.Do("units.count", U64(1))
 			b.Do("units.check")
 		})
@@ -773,12 +778,12 @@ input was committed since the last pruning.`
 		// A parse that counts compute units checks them before each delivery: the recovered errors and
 		// the element, which the report and the delivery hand over with no event between them, and the
 		// commit.
-		b.If(F(exec.Units), func(b *Builder) { b.Do("units.check") })
+		b.If(counting(), func(b *Builder) { b.Do("units.check") })
 		b.Do("stream.check")
 		b.Do("stream.report")
 		b.Do("stream.deliver", L("v"))
 		b.Do("stream.check")
-		b.If(F(exec.Units), func(b *Builder) { b.Do("units.check") })
+		b.If(counting(), func(b *Builder) { b.Do("units.check") })
 		b.Do("streamCommit", L("end"))
 	})
 	streamEmit.Doc = `streamEmit passes a committed element v of the start rule's #stream repetition to the caller and
@@ -983,7 +988,7 @@ func addInvoke(m *Module) {
 	}
 	invokePlain := m.AddFunc("invokePlain", []Param{P("r", rule), P("min", TInt)}, []Type{value, TBool}, []string{exec.Missing, exec.Units}, func(b *Builder) {
 		// The unit of the call comes before the nesting level, as in rule.invoke.
-		b.If(F(exec.Units), func(b *Builder) {
+		b.If(counting(), func(b *Builder) {
 			b.Do("units.count", U64(1))
 			b.If(C("rule.cyclic", r), func(b *Builder) { b.Do("units.check") })
 		})
@@ -1020,7 +1025,7 @@ mode. The rule takes a nesting level while the body runs with the cut flag clear
 frame, cut flag, trail and variable environment are restored after it, and the rule's frame is closed once
 the value has been made from it; on failure the position is unspecified, as for rule.invoke.`
 	invokePlain.Doc = `invokePlain runs the body of rule r, which has no captures, at binding level min, and returns the
-rule's value: what rule.invokePlain does. Specialized for units, it counts the unit of the call,
+rule's value: what rule.invokePlain does. Specialized for units, a parse that counts them counts the unit of the call,
 checked for a rule on a cycle of calls, before the rule takes a nesting level; it runs the body in the
 caller's frame with the cut flag cleared, and restores the flag, the trail and the variable
 environment; a failure restores the position and drops the errors the body recovered, and, specialized

@@ -23,12 +23,14 @@ func (p *Parser) Call(r *Rule, min int) (*valueimpl.Node, bool) {
 		v, ok = p.tracedCall(r, min)
 		return v, ok
 	}
-	p.Spend()
 	if true {
-		p.CheckUnits()
-	}
-	if r.Leader || p.memoized(r) && !p.docOnlyMemo(r) {
-		p.ChargeKey(r)
+		p.Spend()
+		if true {
+			p.CheckUnits()
+		}
+		if r.Leader || p.memoized(r) && !p.docOnlyMemo(r) {
+			p.ChargeKey(r)
+		}
 	}
 	start := p.Pos
 	direct = !p.memoized(r) && !r.Leader || p.FirstCall(r)
@@ -99,12 +101,14 @@ func (p *Parser) callDoc(r *Rule, min int) (*valueimpl.Node, bool) {
 		v, ok = p.tracedCall(r, min)
 		return v, ok
 	}
-	p.Spend()
 	if true {
-		p.CheckUnits()
-	}
-	if r.Leader || p.memoized(r) && !p.docOnlyMemo(r) {
-		p.ChargeKey(r)
+		p.Spend()
+		if true {
+			p.CheckUnits()
+		}
+		if r.Leader || p.memoized(r) && !p.docOnlyMemo(r) {
+			p.ChargeKey(r)
+		}
 	}
 	start := p.Pos
 	fm = p.FreeBegin(p.docOnlyMemo(r))
@@ -266,9 +270,11 @@ func (p *Parser) CallEnd(r *Rule, st *CallState, v *valueimpl.Node, ok bool) (*v
 		store = p.ctxPop(&c)
 	}
 	if store == storeMemo {
-		if (len(p.Recovered) - rec) > 0 {
-			p.SpendN(uint64(len(p.Recovered) - rec))
-			p.CheckUnits()
+		if true {
+			if (len(p.Recovered) - rec) > 0 {
+				p.SpendN(uint64(len(p.Recovered) - rec))
+				p.CheckUnits()
+			}
 		}
 		var entry *MemoEntry
 		if r.Leader {
@@ -290,9 +296,11 @@ func (p *Parser) CallEnd(r *Rule, st *CallState, v *valueimpl.Node, ok bool) (*v
 			}
 		}
 	} else if store == storeCtx {
-		if (len(p.Recovered) - rec) > 0 {
-			p.SpendN(uint64(len(p.Recovered) - rec))
-			p.CheckUnits()
+		if true {
+			if (len(p.Recovered) - rec) > 0 {
+				p.SpendN(uint64(len(p.Recovered) - rec))
+				p.CheckUnits()
+			}
 		}
 		var e *MemoEntry
 		if r.Leader {
@@ -340,15 +348,19 @@ func (p *Parser) grow(r *Rule, min int) (*valueimpl.Node, bool) {
 					break
 				}
 				p.growIsolate(&g)
-				p.Spend()
-				p.CheckUnits()
+				if true {
+					p.Spend()
+					p.CheckUnits()
+				}
 				v, ok := p.invoke(r, min)
 				if !ok {
 					p.Recovered = p.Recovered[:rec]
 				}
-				if (len(p.Recovered) - rec) > 0 {
-					p.SpendN(uint64(len(p.Recovered) - rec))
-					p.CheckUnits()
+				if true {
+					if (len(p.Recovered) - rec) > 0 {
+						p.SpendN(uint64(len(p.Recovered) - rec))
+						p.CheckUnits()
+					}
 				}
 				s := p.growKeepStep(&g, v, ok, p.recSince(rec))
 				p.Recovered = p.Recovered[:rec]
@@ -359,15 +371,19 @@ func (p *Parser) grow(r *Rule, min int) (*valueimpl.Node, bool) {
 			}
 		} else {
 			for {
-				p.Spend()
-				p.CheckUnits()
+				if true {
+					p.Spend()
+					p.CheckUnits()
+				}
 				v, ok := p.invoke(r, min)
 				if !p.growLonger(&g, ok) {
 					break
 				}
-				if (len(p.Recovered) - rec) > 0 {
-					p.SpendN(uint64(len(p.Recovered) - rec))
-					p.CheckUnits()
+				if true {
+					if (len(p.Recovered) - rec) > 0 {
+						p.SpendN(uint64(len(p.Recovered) - rec))
+						p.CheckUnits()
+					}
 				}
 				p.growAdopt(&g, v, p.recSince(rec))
 				p.Recovered = p.Recovered[:rec]

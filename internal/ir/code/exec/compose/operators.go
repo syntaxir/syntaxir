@@ -35,7 +35,7 @@ func addOperators(m *Module) {
 	// check is the check of the compute units at the back-edge of a loop of an Operators Rule, in a
 	// parse that counts them.
 	check := func(b *Builder) {
-		b.If(F(exec.Units), func(b *Builder) { b.Do("units.check") })
+		b.If(counting(), func(b *Builder) { b.Do("units.check") })
 	}
 	fail := func(b *Builder, typed bool) {
 		if typed {
@@ -144,7 +144,7 @@ lookahead does.`
 		// An empty prefix or postfix match could be applied forever.
 		b.Let("matched", And(L("ok"), Not(And(Eq(R(exec.Pos), start), Not(C("opr.infix", op))))))
 		b.If(And(L("matched"), Bin("||", Not(C("opr.found", best)), Bin(">", R(exec.Pos), C("opr.end", best)))), func(b *Builder) {
-			b.If(F(exec.Units), func(b *Builder) { takeEntries(b, C("frame.markRec", m0)) })
+			b.If(counting(), func(b *Builder) { takeEntries(b, C("frame.markRec", m0)) })
 			errs := C("rec.since", C("frame.markRec", m0))
 			b.IfElse(F(exec.Missing), func(b *Builder) {
 				setBest(b, C("opr.attemptMissing", op, f, L("v"), start, L("cut"), errs, C("frame.markMissing", m0)))
