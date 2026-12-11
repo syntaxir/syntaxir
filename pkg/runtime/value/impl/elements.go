@@ -181,7 +181,7 @@ func (d *Data[N]) chunkedAppend(dst []*N, shift Shifter[N]) []*N {
 // SetElems makes elems the flat elements of d, replacing those it held. It panics if elems has
 // more than MaxLen elements.
 func (d *Data[N]) SetElems(elems []*N) {
-	checkLen(len(elems), "elements")
+	checkLen(len(elems))
 	d.setPayload(formElems, unsafe.Pointer(unsafe.SliceData(elems)), uint32(len(elems)), 0)
 }
 
@@ -196,7 +196,7 @@ func (d *Data[N]) SetChunked(c *Chunked[N]) {
 		d.setPayload(formNone, nil, 0, 0)
 		return
 	}
-	checkLen(c.Len(), "elements")
+	checkLen(c.Len())
 	d.setPayload(formChunked, unsafe.Pointer(c), uint32(c.Len()), 0)
 }
 
@@ -204,9 +204,11 @@ func (d *Data[N]) SetChunked(c *Chunked[N]) {
 // made it, and nothing has set a payload or fields since. A node that also takes fields takes them
 // after its elements (SetFieldsIn). It is the constructor of the parsers' hot paths, which build
 // every tuple and list this way, so it does not test the contract; any other node goes through
-// SetElems. elems has at most MaxLen elements, which InitElems does not check, as SetElems does:
-// the check would take the parsers' node builders over the inlining budget.
+// SetElems. It panics if elems has more than MaxLen elements, as SetElems does.
 func (d *Data[N]) InitElems(elems []*N) {
+	if uint64(len(elems)) > MaxLen {
+		panic(LengthError(len(elems)))
+	}
 	d.p, d.n = unsafe.Pointer(unsafe.SliceData(elems)), uint32(len(elems))
 	d.flags |= formElems
 }

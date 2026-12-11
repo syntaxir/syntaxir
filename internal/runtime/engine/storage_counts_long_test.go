@@ -38,14 +38,14 @@ func TestStorage(t *testing.T) {
 	for i, in := range inputs {
 		c = valueimpl.StorageCounts{}
 		_, err := Parse(in)
-		fmt.Printf("STORAGE %d %d %d %d %d %t\n", i, c.SideRecords, c.BoxCells, c.FieldGrowth, c.ValuesConverted, err == nil)
+		fmt.Printf("STORAGE %d %d %d %d %d %d %t\n", i, c.SideRecords, c.BoxCells, c.FieldGrowth, c.ValuesConverted, c.FieldMemory, err == nil)
 	}
 }
 `
 
 // storageLine is the line of storageGoConsumer for counts c of a parse that succeeded if ok.
 func storageLine(i int, c valueimpl.StorageCounts, ok bool) string {
-	return fmt.Sprintf("STORAGE %d %d %d %d %d %t", i, c.SideRecords, c.BoxCells, c.FieldGrowth, c.ValuesConverted, ok)
+	return fmt.Sprintf("STORAGE %d %d %d %d %d %d %t", i, c.SideRecords, c.BoxCells, c.FieldGrowth, c.ValuesConverted, c.FieldMemory, ok)
 }
 
 // TestStorageCountsCorpus parses the samples of the testdata grammars, and prefixes of them, on the
@@ -163,7 +163,7 @@ func TestStorageCountsCorpus(t *testing.T) {
 			for i := range got {
 				if ordinary {
 					g, w := strings.Fields(got[i]), strings.Fields(k.want[i])
-					if g[5] != "0" || g[6] != w[6] {
+					if g[5] != "0" || g[7] != w[7] {
 						t.Errorf("%s input %d (%d bytes): generated Go (ordinary) %q, closure %q", k.name, i, len(k.inputs[i]), got[i], k.want[i])
 					}
 				} else if got[i] != k.want[i] {

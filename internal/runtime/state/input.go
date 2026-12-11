@@ -423,7 +423,7 @@ func SetStorageReport(out *valueimpl.StorageCounts) { storageReport.Store(out) }
 // Node storage is separately allocated and remains owned by returned results.
 func (p *Parser) ReleaseBatchScratch() {
 	if out := storageReport.Load(); out != nil {
-		*out = valueimpl.StorageCounts{SideRecords: p.SideRecords, BoxCells: p.BoxCells, FieldGrowth: p.FieldGrowth, ValuesConverted: p.ValuesConverted}
+		*out = valueimpl.StorageCounts{SideRecords: p.SideRecords, BoxCells: p.BoxCells, FieldGrowth: p.FieldGrowth, ValuesConverted: p.ValuesConverted, FieldMemory: p.FieldMemory}
 	}
 	p.Missing, p.MissingLen, p.missingNewest = nil, 0, 0
 	p.ReleaseScratch()
