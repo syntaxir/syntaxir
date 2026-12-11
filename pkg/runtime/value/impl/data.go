@@ -1,6 +1,7 @@
 package valueimpl
 
 import (
+	"fmt"
 	"iter"
 	"math"
 	"sort"
@@ -12,7 +13,7 @@ import (
 // *Node converts to a *Data[Node] and back.
 //
 // A node holds one payload in p and n, whose form its flags record (Flags): a string, flat
-// elements, fields, the tree of a chunked list, a box cell, a long string, or the target of a shift
+// elements, fields, the tree of a chunked list, a box cell, or the target of a shift
 // object. A node that holds a payload and captures, or fields beside a payload of another form,
 // keeps both in a side record (Side), which p points to. Every reader of the payload decides by the
 // form alone, never by the kind or the shape, because the kind is rewritten after a node is built
@@ -42,7 +43,7 @@ type Data[N any] struct {
 //	bit 1     FlagTerminal  the node is a terminal (Data.Terminal)
 //	bit 2     FlagLabeled   the node's captures are output (Data.Labeled)
 //	bits 3-5  the form of the payload (formMask): formNone, formText, formElems, formFields,
-//	          formChunked, formBox, formLong or formTarget
+//	          formChunked, formBox or formTarget; the code 6 is unused
 //	bit 6     flagSide      p is a side record, which holds the payload and the fields
 //	bit 7     flagValues    with formFields and no side record: p holds the values of the fields
 //	                        only, which the kind's layout names (Data.WithValues)
@@ -68,7 +69,6 @@ const (
 	formFields  Flags = 3 << formShift // fields: p the first, n their number
 	formChunked Flags = 4 << formShift // a chunked list: p the *Chunked[N], n its length
 	formBox     Flags = 5 << formShift // a box: p a *any cell that holds a non-nil value
-	formLong    Flags = 6 << formShift // a string of 2^32 bytes or more: p a *string
 	formTarget  Flags = 7 << formShift // a shift object: p the stored node it targets
 
 	flagSide Flags = 1 << 6
@@ -108,12 +108,11 @@ type SideAlloc interface {
 }
 
 // The counters of the storage that the representation makes outside the allocators of a parse:
-// side records without a SideAlloc, box cells, long-string records, and field lists that SetField
-// reallocates because they have no room left. Tests read them (Counters).
+// side records without a SideAlloc, box cells, and field lists that SetField reallocates because
+// they have no room left. Tests read them (Counters).
 var (
 	heapSides       atomic.Uint64
 	boxCells        atomic.Uint64
-	longStrings     atomic.Uint64
 	fieldGrowth     atomic.Uint64
 	valuesConverted atomic.Uint64
 )
@@ -121,14 +120,14 @@ var (
 // RepresentationCounters are the counts of storage that nodes made outside the allocators of a
 // parse (Counters).
 type RepresentationCounters struct {
-	HeapSides, BoxCells, LongStrings, FieldGrowth, ValuesConverted uint64
+	HeapSides, BoxCells, FieldGrowth, ValuesConverted uint64
 }
 
 // Counters returns the counts, process-wide, of side records allocated without a SideAlloc, box
-// cells, long-string records, field lists that SetField grew by reallocating, and structs held as
+// cells, field lists that SetField grew by reallocating, and structs held as
 // values only that a write converted to pairs.
 func Counters() RepresentationCounters {
-	return RepresentationCounters{heapSides.Load(), boxCells.Load(), longStrings.Load(), fieldGrowth.Load(), valuesConverted.Load()}
+	return RepresentationCounters{heapSides.Load(), boxCells.Load(), fieldGrowth.Load(), valuesConverted.Load()}
 }
 
 // NewData returns the data of a node of kind k with the range [start, end) and the flags f, with no
@@ -138,8 +137,8 @@ func NewData(k *Kind, start, end int32, f Flags) Data[Node] {
 }
 
 // NewString returns the data of a string node of kind k with the range [start, end), the text s and
-// the flags f. s is text of the input or of the grammar, which the input limit keeps below 2^31
-// bytes; a string that an action builds, which can be longer, goes through SetText (WithText).
+// the flags f. s is text of the input, which the input limit keeps below 2^31 bytes and so within
+// MaxText; text from elsewhere goes through SetText (WithText), which checks the limit.
 func NewString(k *Kind, start, end int32, s string, f Flags) Data[Node] {
 	return Data[Node]{p: unsafe.Pointer(unsafe.StringData(s)), kind: k, n: uint32(len(s)), Start: start, End: end, flags: f | formText}
 }
@@ -148,6 +147,13 @@ func NewString(k *Kind, start, end int32, s string, f Flags) Data[Node] {
 // elements elems and the flags f.
 func NewElems(k *Kind, start, end int32, elems []*Node, f Flags) Data[Node] {
 	return Data[Node]{p: unsafe.Pointer(unsafe.SliceData(elems)), kind: k, n: uint32(len(elems)), Start: start, End: end, flags: f | formElems}
+}
+
+// checkTextLen panics if n bytes are more than the text of a string node holds (MaxText).
+func checkTextLen(n int) {
+	if uint64(n) > MaxText {
+		panic(fmt.Sprintf("valueimpl: a string node's text of %d bytes is longer than the limit of 2^32-1 bytes", n))
+	}
 }
 
 // payload returns the payload of d, from its side record if it has one.
@@ -230,24 +236,21 @@ func (d *Data[N]) Text() string {
 	if d.flags&flagSide != 0 {
 		p = (*Side)(p).p
 	}
-	switch d.flags & formMask {
-	case formText:
+	if d.flags&formMask == formText {
 		return unsafe.String((*byte)(p), d.n)
-	case formLong:
-		return *(*string)(p)
 	}
 	return ""
 }
 
-// SetText sets the string value of a string node to s.
+// MaxText is the length limit, in bytes, of the text of a string node: 2^32−1, the most that the
+// node's length field holds. The text of a string node is input text, which the input limit keeps
+// below 2^31 bytes, or text that a node-building helper sets; a string that an action builds is a
+// value, not the text of a string node.
+const MaxText = math.MaxUint32
+
+// SetText sets the string value of a string node to s. It panics if s is longer than MaxText.
 func (d *Data[N]) SetText(s string) {
-	if uint64(len(s)) > math.MaxUint32 {
-		cell := new(string)
-		*cell = s
-		longStrings.Add(1)
-		d.setPayload(formLong, unsafe.Pointer(cell), 0, 0)
-		return
-	}
+	checkTextLen(len(s))
 	d.setPayload(formText, unsafe.Pointer(unsafe.StringData(s)), uint32(len(s)), 0)
 }
 
@@ -614,8 +617,8 @@ func (d *Data[N]) setPayload(f Flags, p unsafe.Pointer, n uint32, spare uint16) 
 // list and back, and gives way to none; flat elements and a box do not replace each other.
 func replaceable(old, f Flags) bool {
 	switch old {
-	case formText, formLong:
-		return f == formText || f == formLong
+	case formText:
+		return f == formText
 	case formElems:
 		return f == formElems || f == formChunked || f == formNone
 	case formChunked:
