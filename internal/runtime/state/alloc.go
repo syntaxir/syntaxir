@@ -209,6 +209,7 @@ func (p *Parser) NewStruct(k *valueimpl.Kind, n int) *valueimpl.Node {
 func (p *Parser) NewBox(v any, start, end int32) *valueimpl.Node {
 	if v != nil {
 		p.MemUsed += anyBytes
+		p.BoxCells++
 	}
 	return p.NewNode(valueimpl.NewData(valueimpl.BoxKind, start, end, 0).WithBox(v))
 }
