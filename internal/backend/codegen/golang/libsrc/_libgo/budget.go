@@ -678,13 +678,17 @@ func (p *Parser) setValueField(n *valueimpl.Node, name string, v any) {
 
 // countFieldWrites counts the storage that writes of fields made outside the parse's slabs, as the
 // parser state does: the lists that grew by reallocating in fieldGrowth, and a struct converted from
-// values to pairs in valuesConverted, with its list of pairs in memUsed by its size.
+// values to pairs in valuesConverted, with each new list in memUsed by its capacity and the list of
+// pairs of a conversion by its size.
 func (p *Parser) countFieldWrites(w valueimpl.FieldWrites) {
 	p.fieldGrowth += w.Grew
+	bytes := uint64(w.GrewPairs)*fieldBytes + uint64(w.GrewValues)*anyBytes
 	if w.Pairs > 0 {
 		p.valuesConverted++
-		p.memUsed += uint64(w.Pairs) * fieldBytes
+		bytes += uint64(w.Pairs) * fieldBytes
 	}
+	p.memUsed += bytes
+	p.fieldMemory += bytes
 }
 func (p *Parser) pushKid(v *valueimpl.Node) { p.KidStack = append(p.KidStack, v) }
 

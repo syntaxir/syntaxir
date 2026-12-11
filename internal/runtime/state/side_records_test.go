@@ -46,9 +46,10 @@ func TestNodeStorageCounted(t *testing.T) {
 	if p.FieldGrowth != 0 {
 		t.Fatalf("overwriting a held field: %d field growths, want 0", p.FieldGrowth)
 	}
+	mem := p.MemUsed
 	p.SetValueField(full, "b", 3)
-	if p.FieldGrowth != 1 {
-		t.Fatalf("adding a field to a full list: %d field growths, want 1", p.FieldGrowth)
+	if p.FieldGrowth != 1 || p.MemUsed-mem != grownPairs(1) || p.FieldMemory != grownPairs(1) {
+		t.Fatalf("adding a field to a full list: %d field growths, %d bytes, %d field bytes; want 1, %d and %d", p.FieldGrowth, p.MemUsed-mem, p.FieldMemory, grownPairs(1), grownPairs(1))
 	}
 
 	scope := &program.Scope{Names: []string{"c", "d"}}
@@ -56,13 +57,17 @@ func TestNodeStorageCounted(t *testing.T) {
 	frame := &state.Frame{Vals: []*valueimpl.Node{capture, capture}}
 	tight := p.NewNode(valueimpl.NewData(k, 0, 0, valueimpl.FlagFresh).WithFields(valueimpl.Fields{{Name: "a", Value: 1}}))
 	p.AttachCaptures(tight, scope, frame, 0, 0)
-	// Go's append grows a list of one to two, and then two to four: two reallocations.
+	// Go's append grows a list of one to two, and then two to four: two reallocations, each new
+	// list counted in Memory by its capacity.
+	if want := grownPairs(1) + grownPairs(1) + grownPairs(2); p.FieldGrowth != 3 || nodes.D(tight).NumFields() != 3 || p.FieldMemory != want {
+		t.Fatalf("attaching two captures to a full list of one: %d field bytes, want %d", p.FieldMemory, want)
+	}
 	if p.FieldGrowth != 3 || nodes.D(tight).NumFields() != 3 {
 		t.Fatalf("attaching two captures to a full list of one: %d field growths, %d fields; want 3 and 3", p.FieldGrowth, nodes.D(tight).NumFields())
 	}
 	bare := p.NewNode(valueimpl.NewData(k, 0, 0, valueimpl.FlagFresh))
 	p.AttachCaptures(bare, scope, frame, 0, 0)
-	if p.FieldGrowth != 3 || nodes.D(bare).NumFields() != 2 {
+	if want := grownPairs(1) + grownPairs(1) + grownPairs(2); p.FieldGrowth != 3 || nodes.D(bare).NumFields() != 2 || p.FieldMemory != want {
 		t.Fatalf("attaching captures to a node without fields: %d field growths, %d fields; want 3 and 2", p.FieldGrowth, nodes.D(bare).NumFields())
 	}
 }
@@ -93,8 +98,8 @@ func TestValuesConversionCounted(t *testing.T) {
 	}
 	mem = p.MemUsed
 	p.SetValueField(st, "D", 5)
-	if p.ValuesConverted != 1 || p.MemUsed != mem || p.FieldGrowth != 1 {
-		t.Fatalf("a write to the pairs of a converted struct: %d conversions, %d bytes, %d growths; want 1, 0 and 1", p.ValuesConverted, p.MemUsed-mem, p.FieldGrowth)
+	if p.ValuesConverted != 1 || p.MemUsed-mem != grownPairs(3) || p.FieldGrowth != 1 {
+		t.Fatalf("a write to the pairs of a converted struct: %d conversions, %d bytes, %d growths; want 1, %d and 1", p.ValuesConverted, p.MemUsed-mem, p.FieldGrowth, grownPairs(3))
 	}
 
 	scope := &program.Scope{Names: []string{"c"}}
@@ -114,4 +119,25 @@ func TestValuesConversionCounted(t *testing.T) {
 	if p.ValuesConverted != 2 || p.MemUsed != mem {
 		t.Fatalf("captures attached again: %d conversions, %d bytes; want 2 and 0", p.ValuesConverted, p.MemUsed-mem)
 	}
+
+	// A struct built with room for one value grows its values to take the second name of its
+	// layout, and the new list counts in Memory by its capacity.
+	short := p.NewStruct(k, 1)
+	p.SetValueField(short, "A", 1)
+	mem, growth, fieldMem := p.MemUsed, p.FieldGrowth, p.FieldMemory
+	p.SetValueField(short, "B", 2)
+	if p.FieldGrowth-growth != 1 || p.MemUsed-mem != grownValues(1) || p.FieldMemory-fieldMem != grownValues(1) {
+		t.Fatalf("a second value in room for one: %d growths, %d bytes, %d field bytes; want 1, %d and %d", p.FieldGrowth-growth, p.MemUsed-mem, p.FieldMemory-fieldMem, grownValues(1), grownValues(1))
+	}
+}
+
+// grownPairs is the bytes of the list of pairs that Go's append makes from a full list of n: its
+// capacity times the size of a pair, which a parse counts in Memory for a list that grew.
+func grownPairs(n int) uint64 {
+	return uint64(cap(append(make([]valueimpl.NodeField, n), valueimpl.NodeField{}))) * uint64(unsafe.Sizeof(valueimpl.NodeField{}))
+}
+
+// grownValues is grownPairs for a list of values.
+func grownValues(n int) uint64 {
+	return uint64(cap(append(make([]any, n), nil))) * uint64(unsafe.Sizeof(any(nil)))
 }

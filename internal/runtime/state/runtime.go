@@ -233,6 +233,8 @@ type Parser struct {
 	// of captures converted to pairs because it left their layout (valueimpl.FieldWrites); MemUsed
 	// counts the list of pairs of each.
 	ValuesConverted int
+	// FieldMemory is the part of MemUsed that the field writes counted (countFieldWrites).
+	FieldMemory uint64
 	// NodeChunks counts the node chunks allocated since the last splitChunks.
 	// A negative count tracks the exact-size prefix budget before #stream.
 	NodeChunks  int

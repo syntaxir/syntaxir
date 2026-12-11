@@ -612,7 +612,7 @@ type structFields struct{}
 type syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked[N any] struct{}
 type syntaxir.dev/sxir/pkg/runtime/value/impl.Data[N any] struct{Start int32; End int32}
 type syntaxir.dev/sxir/pkg/runtime/value/impl.ElemCursor[N any] struct{}
-type syntaxir.dev/sxir/pkg/runtime/value/impl.FieldWrites struct{Grew int; Pairs int}
+type syntaxir.dev/sxir/pkg/runtime/value/impl.FieldWrites struct{Grew int; GrewPairs int; GrewValues int; Pairs int}
 type syntaxir.dev/sxir/pkg/runtime/value/impl.Fields []syntaxir.dev/sxir/pkg/runtime/value/impl.NodeField
 type syntaxir.dev/sxir/pkg/runtime/value/impl.Kind struct{Type string; Rule string; Reserved int; Base int}
 type syntaxir.dev/sxir/pkg/runtime/value/impl.Node struct{}
@@ -622,7 +622,7 @@ type syntaxir.dev/sxir/pkg/runtime/value/impl.Shape uint8
 type syntaxir.dev/sxir/pkg/runtime/value/impl.Shifter[N any] func(*N, int32) *N
 type syntaxir.dev/sxir/pkg/runtime/value/impl.Side struct{}
 type syntaxir.dev/sxir/pkg/runtime/value/impl.SideAlloc interface{NewSide() *syntaxir.dev/sxir/pkg/runtime/value/impl.Side}
-type syntaxir.dev/sxir/pkg/runtime/value/impl.StorageCounts struct{SideRecords int; BoxCells int; FieldGrowth int; ValuesConverted int}
+type syntaxir.dev/sxir/pkg/runtime/value/impl.StorageCounts struct{SideRecords int; BoxCells int; FieldGrowth int; ValuesConverted int; FieldMemory uint64}
 type tmatcher = func(*TParser) (any, bool)
 type tundo struct{}
 type typedDocumentState struct{}

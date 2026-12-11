@@ -62,7 +62,7 @@ func ShiftField(v any, d int32, shift Shifter[Node]) any
 func ShiftHeap(x *Node, d int32) *Node
 func Target(x *Node) *Node
 func Unbox(n *Node) any
-func checkLen(n int, what string)
+func checkLen(n int)
 func chunkedOf[N any](root *chunkNode[N], height int, d int32) *Chunked[N]
 func evenParts(n int) [][2]int
 func joinLeft[N any](a sub[N], ha int, n sub[N], h int, shift Shifter[N]) []sub[N]
@@ -77,7 +77,7 @@ func newSide(a SideAlloc) *Side
 func ofKids[N any](kids []sub[N], height int, base int32) *Chunked[N]
 func replaceable(old Flags, f Flags) bool
 func rooted[N any](top []sub[N], height int) *Chunked[N]
-func setFieldIn(fs *Fields, name string, v any) (grew bool)
+func setFieldIn(fs *Fields, name string, v any) (grown int)
 func shiftSlot[N any](x *N, d int32, shift Shifter[N]) *N
 func shiftSlots[N any](elems []*N, d int32, shift Shifter[N]) []*N
 func spareOf(n int, c int) uint16
@@ -153,7 +153,7 @@ method (*Data[N]) initChunkedOf(src *Data[N], shift Shifter[N])
 method (*Data[N]) payload() unsafe.Pointer
 method (*Data[N]) setKindSlow(k *Kind)
 method (*Data[N]) setPayload(f Flags, p unsafe.Pointer, n uint32, spare uint16)
-method (*Data[N]) setValue(name string, v any) (ok bool, grew bool)
+method (*Data[N]) setValue(name string, v any) (ok bool, grown int)
 method (*Data[N]) sideFields() Fields
 method (*Data[N]) toPairs() (cells int)
 method (*Data[N]) values() []any
@@ -206,12 +206,12 @@ type Copies struct{copies map[Ref[Node]]*Node}
 type CopyHost struct{Node func(Data[Node]) *Node; Slots func(n int) []*Node; Fields func(n int) Fields; Step func()}
 type Data[N any] struct{p unsafe.Pointer; kind *Kind; n uint32; Start int32; End int32; spare uint16; flags Flags}
 type ElemCursor[N any] struct{leaf []*N; pos int; dist int32; path []cursorStep[N]}
-type FieldWrites struct{Grew int; Pairs int}
+type FieldWrites struct{Grew int; GrewPairs int; GrewValues int; Pairs int}
 type Fields []NodeField
 type Flags uint8
 type JSONOutput struct{W io.Writer; Buf []byte}
 type Kind struct{Type string; Rule string; Reserved int; Base int; layout []string; plain *Kind}
-type LengthError struct{N int; What string}
+type LengthError int
 type Node struct{d Data[Node]}
 type NodeField struct{Name string; Value any}
 type Ref[N any] struct{Node *N; Dist int32}
@@ -221,7 +221,7 @@ type Shape uint8
 type Shifter[N any] func(x *N, d int32) *N
 type Side struct{p unsafe.Pointer; fields unsafe.Pointer; fn uint32; fcap uint32}
 type SideAlloc interface{NewSide() *Side}
-type StorageCounts struct{SideRecords int; BoxCells int; FieldGrowth int; ValuesConverted int}
+type StorageCounts struct{SideRecords int; BoxCells int; FieldGrowth int; ValuesConverted int; FieldMemory uint64}
 type chunkNode[N any] struct{size int; elems []*N; kids []*chunkNode[N]; dists []int32}
 type cursorStep[N any] struct{n *chunkNode[N]; d int32; next int}
 type fieldShifter struct{d int32; shift Shifter[Node]; slices map[sliceKey]any}
