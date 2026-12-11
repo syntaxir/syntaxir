@@ -224,6 +224,12 @@ type Parser struct {
 	// SideRecords counts the side records the parse has taken (NewSide): one per node that holds
 	// both a payload and fields, such as a captured node, whether the result reaches it or not.
 	SideRecords int
+	// BoxCells and FieldGrowth count the other storage that nodes take outside the parse's slabs:
+	// the cells of the boxes of non-nil values (NewBox), and the field lists that a field write or
+	// the attachment of captures reallocated because they had no room left
+	// (valueimpl.Data.SetField). A parse makes no long-string record: the text of its string nodes
+	// is input text, at most 2^31−1 bytes (spec/runtime/parsing.md, Limits).
+	BoxCells, FieldGrowth int
 	// NodeChunks counts the node chunks allocated since the last splitChunks.
 	// A negative count tracks the exact-size prefix budget before #stream.
 	NodeChunks  int
@@ -930,7 +936,7 @@ func (p *Parser) AttachCaptures(v *valueimpl.Node, s *program.Scope, f *Frame, s
 		room = p.fields(len(s.Names))
 	}
 	d.SetLabeled(p.Prog.RecordsSourceInfo)
-	d.AttachFields(s.Names, f.Vals, room, p)
+	p.FieldGrowth += d.AttachFields(s.Names, f.Vals, room, p)
 	return v
 }
 

@@ -21,3 +21,41 @@ func TestSideRecordsCounted(t *testing.T) {
 		t.Fatalf("a struct with a capture: %d side records, %d fields", p.sideRecords, st.NumFields())
 	}
 }
+
+// A parse counts the boxes of non-nil values it builds, and the field lists that a field write or
+// the attachment of captures reallocates, as the parser state does; a write into a list with room,
+// the list a node without fields takes, and a box of nil count nothing.
+func TestNodeStorageCounted(t *testing.T) {
+	p := &Parser{}
+	p.NewBox(nil, 0, 0)
+	p.NewBox(42, 0, 0)
+	if p.boxCells != 1 {
+		t.Fatalf("a box of nil and a box of 42: %d box cells, want 1", p.boxCells)
+	}
+
+	k := valueimpl.KindOf("T", "")
+	full := p.NewNode(valueimpl.NewData(k, 0, 0, valueimpl.FlagFresh).WithFields(valueimpl.Fields{{Name: "a", Value: 1}}))
+	p.setValueField(full, "a", 2)
+	if p.fieldGrowth != 0 {
+		t.Fatalf("overwriting a held field: %d field growths, want 0", p.fieldGrowth)
+	}
+	p.setValueField(full, "b", 3)
+	if p.fieldGrowth != 1 {
+		t.Fatalf("adding a field to a full list: %d field growths, want 1", p.fieldGrowth)
+	}
+
+	names := []string{"c", "d"}
+	capture := p.NewNode(valueimpl.NewData(valueimpl.MatchKind, 0, 0, 0))
+	frame := &CaptureFrame{Vals: []*valueimpl.Node{capture, capture}}
+	tight := p.NewNode(valueimpl.NewData(k, 0, 0, valueimpl.FlagFresh).WithFields(valueimpl.Fields{{Name: "a", Value: 1}}))
+	p.AttachCaptures(tight, names, frame, 0, 0)
+	// Go's append grows a list of one to two, and then two to four: two reallocations.
+	if p.fieldGrowth != 3 || D(tight).NumFields() != 3 {
+		t.Fatalf("attaching two captures to a full list of one: %d field growths, %d fields; want 3 and 3", p.fieldGrowth, D(tight).NumFields())
+	}
+	bare := p.NewNode(valueimpl.NewData(k, 0, 0, valueimpl.FlagFresh))
+	p.AttachCaptures(bare, names, frame, 0, 0)
+	if p.fieldGrowth != 3 || D(bare).NumFields() != 2 {
+		t.Fatalf("attaching captures to a node without fields: %d field growths, %d fields; want 3 and 2", p.fieldGrowth, D(bare).NumFields())
+	}
+}
