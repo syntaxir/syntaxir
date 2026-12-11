@@ -279,6 +279,13 @@ printf 'test\texit 0\t1s\n' >> "$sum"
 echo "levels:$lv"
 `
 
+// affectedByPath stands in for hack/affected-tests.sh BASE HEAD in a scratch repository: one package whenever a
+// path outside the documentation changed.
+const affectedByPath = `#!/bin/sh
+git diff --no-renames --name-only "$1" "$2" | grep -qvE '^(docs/|spec/|site/|README\.md$)' && echo p
+exit 0
+`
+
 func TestTrainLandRequiresACompletedGate(t *testing.T) {
 	needTools(t)
 	root, err := filepath.Abs(filepath.Join("..", "..", ".."))
@@ -305,6 +312,13 @@ func TestTrainLandRequiresACompletedGate(t *testing.T) {
 	}
 	write(t, filepath.Join(w, "hack", "check-commits.sh"), string(b), 0o755)
 	write(t, filepath.Join(w, "hack", "gate.sh"), stubGate, 0o755)
+	copyHackFile(t, w, "gate-levels.sh")
+	copyHackFile(t, w, "gate-paths.sh")
+	// The affected packages, for the classifier of the train worktree: one package whenever a path outside the
+	// documentation changed.
+	affected := filepath.Join(tmp, "affected.sh")
+	write(t, affected, affectedByPath, 0o755)
+	env = append(env, "GATE_AFFECTED_CMD="+affected)
 	copyMemguardLib(t, w)
 	mustRun(t, w, env, "git", "checkout", "-q", "-b", "main")
 	mustRun(t, w, env, "git", "add", ".")
@@ -319,6 +333,7 @@ func TestTrainLandRequiresACompletedGate(t *testing.T) {
 	}
 	branch("feat/code", "internal/runtime/engine/x.go")
 	branch("feat/doc", "docs/a.md")
+	branch("feat/lsp", "internal/lsp/x.go")
 	train := filepath.Join(w, ".agents", "scripts", "train.sh")
 	step := func(wantOK bool, genv []string, args ...string) string {
 		t.Helper()
@@ -340,12 +355,13 @@ func TestTrainLandRequiresACompletedGate(t *testing.T) {
 	if out := step(false, nil, "land", "c1"); !strings.Contains(out, "needs the gate level engine") {
 		t.Errorf("land after a docs gate on code: %s", out)
 	}
-	// An engine path needs engine and full: the default levels cover them.
-	step(true, nil, "gate", "c1", "engine")
-	if out := step(false, nil, "land", "c1"); !strings.Contains(out, "needs the gate level full") {
-		t.Errorf("land after an engine gate on engine paths: %s", out)
+	// An engine path needs engine, which a code gate does not cover; the default levels are engine alone, as
+	// hack/gate.sh auto chooses them.
+	step(true, nil, "gate", "c1", "code")
+	if out := step(false, nil, "land", "c1"); !strings.Contains(out, "needs the gate level engine") {
+		t.Errorf("land after a code gate on engine paths: %s", out)
 	}
-	if out := step(true, nil, "gate", "c1"); !strings.Contains(out, "engine full") {
+	if out := step(true, nil, "gate", "c1"); !strings.Contains(out, "with engine\n") {
 		t.Errorf("default levels of an engine stack: %s", out)
 	}
 	step(true, nil, "land", "c1")
@@ -366,9 +382,17 @@ func TestTrainLandRequiresACompletedGate(t *testing.T) {
 	mustRun(t, w, env, "git", "mv", "internal/runtime/engine/x.go", "docs/moved.md")
 	mustRun(t, w, env, "git", "commit", "-q", "-m", "Move x out of the engine", "-m", "The test needs it.")
 	step(true, nil, "stack", "m1", "feat/mv")
-	if out := step(true, nil, "gate", "m1"); !strings.Contains(out, "engine full") {
+	if out := step(true, nil, "gate", "m1"); !strings.Contains(out, "with docs engine\n") {
 		t.Errorf("default levels of a stack that moves a file out of the engine: %s", out)
 	}
+
+	// Other code needs code, and an engine gate covers it.
+	step(true, nil, "stack", "l1", "feat/lsp")
+	if out := step(true, nil, "gate", "l1"); !strings.Contains(out, "with code\n") {
+		t.Errorf("default levels of a code stack: %s", out)
+	}
+	step(true, nil, "gate", "l1", "engine")
+	step(true, nil, "land", "l1")
 }
 
 // The scripts that use the state directory stop when SXIR_AGENT_STATE is unset or relative, before
@@ -451,6 +475,7 @@ func TestGateDocsDetection(t *testing.T) {
 		t.Fatal(err)
 	}
 	write(t, filepath.Join(w, "hack", "gate-paths.sh"), string(paths), 0o644)
+	copyHackFile(t, w, "gate-levels.sh")
 	mustRun(t, w, env, "git", "init", "-q", "-b", "main")
 	mustRun(t, w, env, "git", "add", ".")
 	mustRun(t, w, env, "git", "commit", "-q", "-m", "Seed")

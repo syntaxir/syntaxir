@@ -60,6 +60,7 @@ var pathAllowlist = []string{
 	"internal/testing/archtest/architecture_table_test.go: internal/driver/sub/deep",
 	// Changed-file lists of the queue scripts' tests.
 	"internal/testing/archtest/scripts_test.go: internal/runtime/engine/x.go",
+	"internal/testing/archtest/scripts_test.go: internal/lsp/x.go",
 	"internal/testing/archtest/scripts_test.go: docs/a.md",
 	"internal/testing/archtest/scripts_test.go: docs/moved.md",
 	// The missing sources that the mutant helper must reject.

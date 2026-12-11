@@ -123,6 +123,10 @@ func newLandRepo(t *testing.T) *landRepo {
 	}
 	write(t, filepath.Join(w, "hack", "check-commits.sh"), string(b), 0o755)
 	write(t, filepath.Join(w, "hack", "gate.sh"), stubGate, 0o755)
+	copyHackFile(t, w, "gate-levels.sh")
+	copyHackFile(t, w, "gate-paths.sh")
+	write(t, filepath.Join(tmp, "affected.sh"), affectedByPath, 0o755)
+	env = append(env, "GATE_AFFECTED_CMD="+filepath.Join(tmp, "affected.sh"))
 	copyMemguardLib(t, w)
 	mustRun(t, w, env, "git", "checkout", "-q", "-b", "main")
 	mustRun(t, w, env, "git", "add", ".")
