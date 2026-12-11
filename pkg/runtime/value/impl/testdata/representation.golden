@@ -75,7 +75,7 @@ func newSide(a SideAlloc) *Side
 func ofKids[N any](kids []sub[N], height int, base int32) *Chunked[N]
 func replaceable(old Flags, f Flags) bool
 func rooted[N any](top []sub[N], height int) *Chunked[N]
-func setFieldIn(fs *Fields, name string, v any)
+func setFieldIn(fs *Fields, name string, v any) (grew bool)
 func shiftSlot[N any](x *N, d int32, shift Shifter[N]) *N
 func shiftSlots[N any](elems []*N, d int32, shift Shifter[N]) []*N
 func spareOf(n int, c int) uint16
@@ -98,7 +98,7 @@ method (*Data[N]) AllFields() iter.Seq2[string, any]
 method (*Data[N]) AppendElems(dst []*N, shift Shifter[N]) []*N
 method (*Data[N]) AppendElemsAt(dst []*N, dist int32, shift Shifter[N]) []*N
 method (*Data[N]) AppendFields(dst Fields) Fields
-method (*Data[N]) AttachFields(names []string, vals []*N, room Fields, a SideAlloc)
+method (*Data[N]) AttachFields(names []string, vals []*N, room Fields, a SideAlloc) (grew int)
 method (*Data[N]) Backward() iter.Seq2[int, Ref[N]]
 method (*Data[N]) Box() any
 method (*Data[N]) Chunked() *Chunked[N]
@@ -124,7 +124,7 @@ method (*Data[N]) SetBox(v any)
 method (*Data[N]) SetChunked(c *Chunked[N])
 method (*Data[N]) SetElem(i int, x *N, shift Shifter[N])
 method (*Data[N]) SetElems(elems []*N)
-method (*Data[N]) SetField(name string, v any)
+method (*Data[N]) SetField(name string, v any) (grew bool)
 method (*Data[N]) SetFieldValueAt(i int, v any)
 method (*Data[N]) SetFields(fs Fields)
 method (*Data[N]) SetFieldsIn(fs Fields, a SideAlloc)
@@ -151,7 +151,7 @@ method (*Data[N]) initChunkedOf(src *Data[N], shift Shifter[N])
 method (*Data[N]) payload() unsafe.Pointer
 method (*Data[N]) setKindSlow(k *Kind)
 method (*Data[N]) setPayload(f Flags, p unsafe.Pointer, n uint32, spare uint16)
-method (*Data[N]) setValue(name string, v any) bool
+method (*Data[N]) setValue(name string, v any) (ok bool, grew bool)
 method (*Data[N]) sideFields() Fields
 method (*Data[N]) toPairs()
 method (*Data[N]) values() []any

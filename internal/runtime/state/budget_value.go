@@ -56,9 +56,12 @@ func (p *Parser) ValueTextLen(s string) int {
 // ValueField returns the field name of fs (node.field). Reading a field counts nothing.
 func (p *Parser) ValueField(fs valueimpl.Fields, name string) (any, bool) { return fs.Get(name) }
 
-// SetValueField sets the field name of the struct node n to v. Setting a field counts nothing.
+// SetValueField sets the field name of the struct node n to v. Setting a field counts nothing
+// toward the budget; a field list that it reallocates counts in FieldGrowth.
 func (p *Parser) SetValueField(n *valueimpl.Node, name string, v any) {
-	nodes.D(n).SetField(name, v)
+	if nodes.D(n).SetField(name, v) {
+		p.FieldGrowth++
+	}
 }
 
 // HasValueField reports whether the declared type t has the field name. It counts nothing.
