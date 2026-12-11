@@ -11,8 +11,8 @@ import (
 )
 
 // Two parses of the same input give trees that value.Equal finds equal, on the bytecode VM and on
-// the reference parser, while reflect.DeepEqual, which compares the stored nodes by address, does
-// not; another input gives a tree that Equal tells apart.
+// the reference parser, while reflect.DeepEqual, which compares the unsafe.Pointer through which a
+// node holds its payload by address, does not; another input gives a tree that Equal tells apart.
 func TestEqualOfSeparateParses(t *testing.T) {
 	g := grammar.FromString("pairs.sxir", `type Pair = { Key node[string]; Value node[string] }
 
