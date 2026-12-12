@@ -24,6 +24,7 @@ var hotInline = []string{
 	"(*Parser).Expect",
 	"(*Parser).LiteralText",
 	"(*Parser).Mark",
+	"(*Parser).GuardRunes",
 	"(*Parser).HasChar",
 	"(*Parser).NewBranch",
 	"(*Parser).NewBranchOrdinary",
@@ -34,6 +35,7 @@ var hotInline = []string{
 	"(*Parser).NewTerminalOrdinary",
 	"(*Parser).Nodes",
 	"(*Parser).PushRecovered",
+	"(*Parser).RejectRunes",
 	"(*Parser).Restore",
 	"(*Parser).SetCapture",
 	// The stored node of valueimpl, which a generated parser builds and reads.
@@ -49,6 +51,7 @@ var hotInline = []string{
 	"(*TMatch).TStruct",
 	"(*TMatch).TText",
 	"(*TParser).ClassFast",
+	"(*TParser).UseCtxFrom",
 }
 
 func TestHotPathHooksInline(t *testing.T) {
