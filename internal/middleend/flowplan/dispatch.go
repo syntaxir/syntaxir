@@ -81,12 +81,12 @@ func dispatch(ir *plandata.TableIR, control *cancel.Control) *plandata.TableIR {
 //     evaluation, none of them of a memoized rule.
 //   - With logical units and lowerdata.GuardsKeep, every guard is kept, and the skip makes none of
 //     the effects of the calls it passes over.
-//   - Without logical units and without Documents, every guard is kept: the skip makes nothing that
-//     the parse would observe.
 //   - Otherwise a guard is kept when core.GuardCalls describes the calls that evaluating the
 //     alternative makes before it fails at its first terminal, and, with lowerdata.GuardsEvent, only
-//     when there are none. Under logical units the skip makes the effects of these calls
-//     (flow.skippedCalls). In a lowering for Documents a Document parse does not take a guard whose
+//     when there are none. The skip makes the effects of these calls (flow.skippedCalls): the memo
+//     entries that they store, with or without logical units, since a stored failure answers a later
+//     call without nesting and so decides where the nesting limit ends the parse, and under logical
+//     units their units. In a lowering for Documents a Document parse does not take a guard whose
 //     skip passes over a call of a rule that it memoizes (docMemoized), and evaluates the alternative.
 func Guarded(m *core.Module, o lowerdata.Options) map[*core.Alt]lowerdata.Guard {
 	return guarded(m, o, nil)
@@ -128,18 +128,14 @@ func guardOf(m *core.Module, o lowerdata.Options, a *core.Alt) (lowerdata.Guard,
 	if a.Guard == nil || o.Guards == lowerdata.GuardsNone {
 		return lowerdata.Guard{}, false
 	}
-	if o.Logical && o.Guards == lowerdata.GuardsKeep || !o.Logical && !o.Document {
+	if o.Logical && o.Guards == lowerdata.GuardsKeep {
 		return lowerdata.Guard{}, true
 	}
 	calls, ok := core.GuardCalls(m, a.Body)
 	if !ok || len(calls) > 0 && o.Logical && o.Guards == lowerdata.GuardsEvent {
 		return lowerdata.Guard{}, false
 	}
-	g := lowerdata.Guard{Outside: o.Document && docMemoized(m, calls)}
-	if o.Logical {
-		g.Calls = calls
-	}
-	return g, true
+	return lowerdata.Guard{Calls: calls, Outside: o.Document && docMemoized(m, calls)}, true
 }
 
 // docMemoized reports whether a Document parse memoizes one of the rules: every rule that an
