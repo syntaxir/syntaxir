@@ -154,6 +154,9 @@ func (g *Generator) typedTS(start *common.Rule, stream bool) (typesSrc, parser s
 	}
 	fmt.Fprintf(&b, tsTypedRuleAPI, g.optionsType, ruleBody, overloads.String(), optionOverloads.String(), cases.String())
 	b.WriteString(tsTypedLib)
+	if g.Document {
+		b.WriteString(tsTypedLazyLib)
+	}
 	// recipe() reserves an ID before visiting child types, so recursive fields
 	// reference the same representation. Write the table after all registration.
 	stringID, errorID := t.recipe(types.TyStringNode), t.recipe(types.TyErr)
@@ -795,5 +798,213 @@ function astConvert(value: Value, repr: number, control: BudgetControl | null = 
     }
   }
   return out;
+}
+`
+
+// tsTypedLazyLib is the typed code that a parser with a Document adds: the lazy typed values of the
+// Document's parseValue.
+const tsTypedLazyLib = `// lazyResult returns the typed value of the result of a Document parse: the value that astConvert
+// gives, read lazily (LazyValues). Making the root is constant work, or proportional to its elements
+// when it is a list or a tuple, so the parse keeps the units and the statistics of parse.
+function lazyResult<T>(r: ParseResult, repr: number): Types.TypedParseResult<T> {
+  if (r.node === null) return { value: null, error: r.error };
+  return { value: new LazyValues().value(unboxNode(r.node), repr) as T | null, error: r.error };
+}
+
+// lazyNode is the hidden property of a lazy object that holds the node it reads. It is a symbol and
+// not enumerable, so JSON, Object.keys, spread, structuredClone and deep equality do not see it.
+const lazyNode = Symbol("node");
+type LazyObject = { [name: string]: unknown; [lazyNode]?: Node };
+
+// lazyData makes the property name of o, an accessor until now, the data property of the value v that
+// astConvert's object has.
+function lazyData(o: LazyObject, name: string, v: unknown): void {
+  Object.defineProperty(o, name, { value: v, writable: true, enumerable: true, configurable: true });
+}
+
+// LazyValues gives the typed values of the Node result of one Document parse: those that astConvert
+// gives, with the same keys in the same order and the same sharing, one value for each node and
+// recipe of the result, cached here for the life of the result. A struct field or the value of a
+// node whose recipe is no scalar is an own accessor that converts it when it is first read and then
+// becomes the data property of astConvert's object; an assignment makes it one too. Lists and tuples
+// are arrays, made with their elements when the property that holds them is read. Reads count no
+// units and poll nothing, since the parse is over, and the nodes of a Document result never change.
+class LazyValues {
+  readonly cache = new Map<Node, Map<number, unknown>>();
+  readonly pending: ValuePending[] = [];
+  // accessors holds, by recipe, the accessors that its objects share: for a struct, one for each
+  // field, or null for a scalar field, which an object holds as data from the start; for a node, the
+  // one of its value.
+  readonly accessors = new Map<number, (PropertyDescriptor | null)[]>();
+
+  // value returns v converted by the recipe id, with the elements of the arrays it makes.
+  value(v: Value, id: number): unknown {
+    const out = this.get(v, id);
+    while (this.pending.length !== 0) {
+      const work = this.pending.pop()!;
+      const recipe = valueRecipes[work.repr]!;
+      const array = work.out as unknown[];
+      for (let i = 0; i < array.length; i++) {
+        array[i] = this.get(astKid(work.node, i), recipe.kind === "list" ? recipe.elem! : recipe.elems![i]!);
+      }
+    }
+    return out;
+  }
+
+  // get is the conversion of astConvert, which leaves the elements of the arrays it makes to value
+  // and the properties of its objects that are no scalars to their accessors.
+  get(v: Value, id: number): unknown {
+    for (;;) {
+      const recipe = valueRecipes[id]!;
+      switch (recipe.kind) {
+        case "int": return isInt(v) ? v : 0;
+        case "string": return typeof v === "string" ? v : "";
+        case "bool": return typeof v === "boolean" ? v : false;
+        case "optint": return isInt(v) ? v : null;
+        case "optstring": return typeof v === "string" ? v : null;
+        case "optbool": return typeof v === "boolean" ? v : null;
+        case "any": {
+          if (!(v instanceof Node)) return v;
+          if (v.type === typeBox) {
+            v = v.box;
+            continue;
+          }
+          const next = astNodeRecipes.get(v.type);
+          if (next === undefined) return v;
+          id = next;
+          continue;
+        }
+        case "opt":
+          if (v === null) return null;
+          id = recipe.elem!;
+          continue;
+        case "error":
+          if (recipe.missing !== undefined && v instanceof Node && v.type === "missing") {
+            id = recipe.missing;
+            continue;
+          }
+          break;
+        case "union": {
+          if (!(v instanceof Node)) return null;
+          const next = recipe.members!.get(v.type);
+          if (next === undefined) {
+            if (recipe.fallback === undefined) return null;
+            id = recipe.fallback;
+            continue;
+          }
+          id = next;
+          continue;
+        }
+      }
+      if (!(v instanceof Node)) {
+        if (recipe.kind !== "tuple") return null;
+        return recipe.elems!.map(e => this.get(null, e));
+      }
+      if (recipe.kind === "tnode" && (v.type === "error" || v.type === "missing" || v.type === typeTupleValue || v.type === typeListValue)) return null;
+      let reps = this.cache.get(v);
+      if (reps === undefined) {
+        reps = new Map<number, unknown>();
+        this.cache.set(v, reps);
+      }
+      if (reps.has(id)) return reps.get(id);
+      let out: unknown = null;
+      if (recipe.kind === "list" || recipe.kind === "tuple") {
+        const array = new Array<unknown>(recipe.kind === "list" ? v.children.length : recipe.elems!.length);
+        this.pending.push({ node: v, repr: id, out: array });
+        out = array;
+      } else if (recipe.kind === "tnode") {
+        out = recipe.name === undefined || v.type === recipe.name ? this.tnode(v, id, recipe) : null;
+      } else if (v.type === recipe.name) {
+        const obj: LazyObject = { type: v.type, start: v.start, end: v.end };
+        if (recipe.kind === "missing") {
+          const expected = v.field("expected");
+          obj["expected"] = typeof expected === "string" ? expected : "";
+        }
+        if (recipe.kind === "error" || recipe.kind === "missing") {
+          const msg = v.field("message");
+          obj["message"] = typeof msg === "string" ? msg : "";
+        } else {
+          this.fields(obj, v, id, recipe);
+        }
+        out = obj;
+      }
+      reps.set(id, out);
+      return out;
+    }
+  }
+
+  // tnode returns the object of the node n by the recipe id of kind tnode: its value is its text, or
+  // an accessor.
+  tnode(n: Node, id: number, recipe: ValueRecipe): LazyObject {
+    const obj: LazyObject = { type: recipe.type ?? n.type, start: n.start, end: n.end, value: null };
+    if (recipe.mode === "text") {
+      obj["value"] = n.text;
+      return obj;
+    }
+    let accessors = this.accessors.get(id);
+    if (accessors === undefined) {
+      accessors = [this.accessor("value", (k: Node): unknown => {
+        const elem = recipe.elem!;
+        if (recipe.mode === "self") return this.value(k, elem);
+        if (k.terminal) return this.value(k.text, elem);
+        if (valueRecipes[elem]!.kind !== "any") return this.value(null, elem);
+        return k.children.map((_, i) => this.value(astKid(k, i), elem));
+      })];
+      this.accessors.set(id, accessors);
+    }
+    Object.defineProperty(obj, lazyNode, { value: n });
+    Object.defineProperty(obj, "value", accessors[0]!);
+    return obj;
+  }
+
+  // fields adds to obj, the object of the node n by the struct recipe id, its fields in the order of
+  // the recipe: a scalar field as its value, any other as its accessor.
+  fields(obj: LazyObject, n: Node, id: number, recipe: ValueRecipe): void {
+    const fs = recipe.fields!;
+    let accessors = this.accessors.get(id);
+    if (accessors === undefined) {
+      accessors = fs.map(f => (scalarRecipe(f.repr) ? null : this.accessor(f.name, (k: Node): unknown => this.value(k.field(f.name), f.repr))));
+      this.accessors.set(id, accessors);
+    }
+    let hidden = false;
+    for (let i = 0; i < fs.length; i++) {
+      const f = fs[i]!, a = accessors[i] ?? null;
+      if (a === null) {
+        obj[f.name] = this.get(n.field(f.name), f.repr);
+        continue;
+      }
+      if (!hidden) {
+        Object.defineProperty(obj, lazyNode, { value: n });
+        hidden = true;
+      }
+      Object.defineProperty(obj, f.name, a);
+    }
+  }
+
+  // accessor returns the accessor of the property name, whose value read gives from the node of its
+  // object.
+  accessor(name: string, read: (n: Node) => unknown): PropertyDescriptor {
+    return {
+      get(this: LazyObject): unknown {
+        const v = read(this[lazyNode]!);
+        lazyData(this, name, v);
+        return v;
+      },
+      set(this: LazyObject, v: unknown): void {
+        lazyData(this, name, v);
+      },
+      enumerable: true,
+      configurable: true,
+    };
+  }
+}
+
+// scalarRecipe reports whether the recipe id converts to an int, a string, a bool or null.
+function scalarRecipe(id: number): boolean {
+  switch (valueRecipes[id]!.kind) {
+    case "int": case "string": case "bool": case "optint": case "optstring": case "optbool":
+      return true;
+  }
+  return false;
 }
 `
