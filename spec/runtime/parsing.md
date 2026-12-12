@@ -1031,9 +1031,12 @@ observed and that inserts no missing tokens, a parser may answer a call of a
 leaf rule from an earlier evaluation of the rule at the same position in the
 same parse, instead of evaluating it again, where the answer leaves the parse
 as the evaluation would leave it: the same success, end and value, the compute
-units of the evaluation, counted again, the same farthest position and the
-same expectations and messages recorded at it, and no check of a limit inside
-the evaluation that would stop the parse or observe the context or the memory.
+units of the evaluation, counted again, the storage that the evaluation took
+into use, counted again toward the [memory limit](#memory-limit), the same
+farthest position and the same expectations and messages recorded at it, and
+no check of a limit inside the evaluation that would stop the parse or observe
+the context or the memory. The slots that keep the earlier evaluations are
+storage of the parse, counted when the parse takes them into use.
 The answer is no memo entry: it marks no position as seen, counts no call of
 the store policy and stores no result, so the calls that the memo answers, and
 with them the compute units, do not depend on it. A leaf rule nests no call of
@@ -3377,7 +3380,8 @@ differently has a defect, not a permitted variation.
 `Memory` bounds the storage a parse takes into use, in bytes. The count is
 the element count of each buffer the parser takes into use times the size of
 its element type, and for a map the size of its keys and values: node, list,
-field and capture-frame storage, memo entries, slots, first-call sets and hash
+field and capture-frame storage, memo entries, slots, the slots of leaf rules
+([Evaluations of Rules](#evaluations-of-rules)), first-call sets and hash
 indexes, typed values, the input a parser decodes or the index that converts
 offsets in the input to positions, the line table, a stream's buffers and the
 input that a reader parse holds, the working stacks by their capacity, the
