@@ -1,6 +1,6 @@
 # Linear Cost
 
-Arata Furukawa · Last revised 2026-12-12
+Arata Furukawa · Last revised 2026-12-13
 
 This proof shows that the [Conditions for Linear Cost](../runtime/parsing.md#conditions-for-linear-cost)
 bound the [cost](../runtime/parsing.md#cost) of every parse whose records
@@ -15009,17 +15009,37 @@ From these:
 - *Sizes.* *Size degrees above 1* in Lemma 7 bounds the values of the rules
   of $\mathcal{S}$ that are not own one level at a time: a level, the value of
   a match apart from the values of the calls on $\mathcal{S}$ that it holds,
-  has size at most $\delta n^d$ for a constant $\delta$, with $d \ge 1$, and
-  each call is held at most once. In $G$, by the same forms as in the item
-  above, a level has size at most
-  $\delta n^d + \gamma|B|^2(2\sigma + k_{\mathcal{S}} + 1)$. Summed over the
-  matches of $\mathcal{S}$ in the parse tree of $m$, whose own spans are
-  disjoint parts of $m$ and whose calls on $\mathcal{S}$ are the matches of
-  the tree but $m$, the value of $m$ in $G$ is at most
-  $\delta n^d N_{\mathcal{S}}(m) + \gamma |B|^2 (2|m| + 2N_{\mathcal{S}}(m))$,
-  which, since $|m| \le n \le n^d$ and $N_{\mathcal{S}}(m) \ge 1$, is at most
-  $(\delta + 4\gamma|B|^2) n^d N_{\mathcal{S}}(m)$, a constant times
-  $n^d \hat{n}$ by *Matches nested in one match*. A list of a repetition of
+  has size at most $\delta \hat{n}^d$ for a constant $\delta$, with $d \ge 1$,
+  and each call is held at most once. The forms of condition 4 that build a
+  level are sums, with constant coefficients, of products of the sizes of its
+  parts, with $\hat{n}^{e_i}$ for a part of degree $e_i$, of degree at most $d$
+  together; a lambda over a list that is not bounded is such a product, its
+  body taken once for each of at most $\hat{n} + 1$ elements, a factor of degree
+  1. In $G$ a capture of degree $e \ge 1$ exceeds its size in the shape of $V$
+  by at most $c_0 I$ (*The excess of a level*) and the list of a repetition its
+  number of elements by at most one, and a product that holds it has its other
+  factors of degree at most $d - e \le d - 1$, so it adds at most a constant
+  times $I \hat{n}^{d-1}$. A product of several such captures, expanded, adds
+  terms that each hold at least one excess, the others bounded as in $V$ or by
+  their own excesses, and $I$ is at most a constant times $\hat{n}$, since
+  $\sigma \le n$ and, by *Internal nodes* with $u \le n$ and $k^+ \le n$, each
+  call expression of the body succeeds inside $m$ at most $|B|(2n + 1)$ times,
+  so that $k_{\mathcal{S}} \le |B|^2(2n + 1)$; so each excess beyond the first
+  counts as a factor of degree 1, so these add a constant times
+  $I \hat{n}^{d-1}$ as well; a capture of degree 0 is bounded in $G$ too
+  (*Boundedness*), which changes only $\delta$. So, with $\gamma$ now also
+  bounding the number of such products of a level and their coefficients, a
+  level has size at most
+  $\delta \hat{n}^d + \gamma|B|^2(2\sigma + k_{\mathcal{S}} + 1)\hat{n}^{d-1}$
+  in $G$. Summed over the matches of $\mathcal{S}$ in the parse tree of $m$,
+  whose own spans are disjoint parts of $m$ and whose calls on $\mathcal{S}$
+  are the matches of the tree but $m$, the value of $m$ in $G$ is at most
+  $\delta \hat{n}^d N_{\mathcal{S}}(m) + \gamma |B|^2 (2|m| + 2N_{\mathcal{S}}(m))\hat{n}^{d-1}$,
+  which, since $|m| \le n < \hat{n}$ and $N_{\mathcal{S}}(m) \ge 1$, so that
+  $2|m| + 2N_{\mathcal{S}}(m) \le 4\hat{n} N_{\mathcal{S}}(m)$, is at most
+  $(\delta + 4\gamma|B|^2) \hat{n}^d N_{\mathcal{S}}(m)$, a constant times
+  $\hat{n}^{d+1}$ by *Matches nested in one match*; this holds for the empty
+  input as well, where $\hat{n} = 1$. A list of a repetition of
   elements of degree $d$ has in $G$ at most one more element than in $V$, so
   at most $\hat{n} + 1$, and the forms of condition 4 are sums and products
   of their parts with constant coefficients, with $n^{e_i}$ for their parts;
