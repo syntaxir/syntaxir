@@ -169,8 +169,10 @@ const (
   grammar with `#missing` also exports `WithMissingTokens`: a positive limit inserts missing tokens in
   `Parse`, `ParseRule`, `Recognize`, the stream parses and the parses of a Document, and with `-types`
   in their typed counterparts (`ParseValue`, `ParseRuleValue`, `ParseStreamValue`, `IterateValue` and
-  `Document.ParseValue`), with the results, diagnostics and compute units of the engine. A Document takes the limit at
-  construction ([Missing Tokens](documents.md#missing-tokens)), and a stream has one limit
+  `Document.ParseValue`), with the results, diagnostics and compute units of the engine. A negative limit, and a
+  positive limit for a parser of a grammar without `#missing` (passed as `sxirruntime.WithMissingTokens`), return a
+  configuration error before matching, as in TypeScript: no `#missing` site could insert a token. A Document takes the
+  limit at construction ([Missing Tokens](documents.md#missing-tokens)), and a stream has one limit
   ([Missing Tokens](streaming.md#missing-tokens)). A parser is
   generated with limit controls unless it opts out (`-no-limits`, `NoLimitControls`), and one generated
   with them also exports `WithContext`. A parser generated with limit controls has the controlled form
