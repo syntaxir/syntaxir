@@ -474,10 +474,44 @@ seed:
    the new value becomes the current result and step 2 is repeated. Otherwise
    the current result is the value of the call.
 
-A call of `R` at `p` in these steps is any such call, whatever the values of
-the variables that `R` reads: unlike memoized results (see [Interaction With
-Memoization](predicates.md#interaction-with-memoization)), the current result
-is not kept per combination of variable values.
+A call of `R` at `p` in these steps is any such call of the same growth,
+whatever the values of the variables that `R` reads: unlike memoized results
+(see [Interaction With Memoization](predicates.md#interaction-with-memoization)),
+the current result is not kept per combination of variable values. The
+**identity** of a growth, which tells it apart from the others, is its rule, its
+position, its binding level and, in a parse with token insertion, whether it
+inserts:
+
+- The binding level of a call is the level that a
+  [level-restricted call](operators-rule.md#level-restricted-calls)
+  `level(R, name)` names, and the loosest level for a call without one, which
+  `level(R, name)` with the loosest level also has. A call of `R` at `p` at
+  another binding level than a growth of `R` there starts a growth of its own
+  at `p`, by steps 1 and 2, and does not read the current result of the other
+  growth.
+- In a parse with token insertion, a call of `R` inside a lookahead or the
+  `skip` line of an Operators Rule, where no token is inserted
+  ([`#missing`](pragmas.md#missing)), starts a growth of its own at `p` when
+  `R` or a rule it calls has a `#missing` literal, apart from the growth of `R`
+  at `p` where tokens are inserted, whose results may hold insertions, and the
+  other way round: it reads only a growth of `R` at `p` that began where no
+  token is inserted, and otherwise grows `R` there without insertion.
+
+With
+
+```sxir
+@start
+rule s = e $$
+rule e = #operators { operand !"$"; level a { postfix x }; level c { postfix "+" }; level b { postfix "!" } }
+rule x = level(e, b) "$"
+```
+
+the input `+$` is rejected with `1:2: syntax error: expected end of input, "!", "+"`.
+The growth of `e` at the start of the input applies `+` and reaches 1. The call
+`level(e, b)` in the postfix part `x` is a left call of `e` at another binding
+level, so it starts a growth of its own at 0, which applies no operator, and
+`x` fails there. With `rule x = e "$"`, the call in `x` reads the current result
+of the growth, which ends after `+`, so `x` matches `$` and the input parses.
 
 In an indirect left recursion, one rule of the cycle is grown in this way, and
 the others are evaluated again in each iteration. The grown rules are the

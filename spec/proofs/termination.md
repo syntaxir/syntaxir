@@ -1,6 +1,6 @@
 # Termination
 
-Arata Furukawa · Last revised 2026-11-25
+Arata Furukawa · Last revised 2026-12-12
 
 This proof shows that every parse of a grammar that passes the checks
 terminates on every finite input, as
@@ -83,11 +83,20 @@ analyses.
   [Invariants](../core-ir/invariants.md)). The value-free twin of a rule
   evaluates as the rule does and has its facts
   ([Rule Facts](../core-ir/attributes.md#rule-facts)).
-- **(E8) Growth.** A call of a leader $L$ at a position $p$ grows a seed. While
-  $L$ is evaluated at $p$, every call of $L$ at $p$, whatever the values of
-  variables, does not evaluate the body: it fails while the seed is computed,
-  and afterwards succeeds with the current result. The body is evaluated again
-  as long as it succeeds and ends farther than the current result; the first
+- **(E8) Growth.** A call of a leader $L$ at a position $p$ grows a seed. The
+  **identity** of the growth is $L$ with the binding level of the call and, in a
+  parse with insertion, whether it inserts: a level-restricted call has the
+  level it names and a call without one the loosest level, and a call of a
+  leader that has a `#missing` literal, directly or through the rules it calls,
+  inside a lookahead or the `skip` line of an Operators Rule, where no token is
+  inserted ([`#missing`](../language/pragmas.md#missing)), has an insertion
+  state apart from one where tokens are inserted.
+  While a growth of $L$ at $p$ is evaluated, every call of $L$ at $p$ with its
+  identity, whatever the values of variables, does not evaluate the body: it
+  fails while the seed is computed, and afterwards succeeds with the current
+  result. A call of $L$ at $p$ with another identity starts a growth of its own
+  and does not read that current result. The body is evaluated again as long
+  as it succeeds and ends farther than the current result; the first
   evaluation that does not ends the growth. A rule that is not a leader is
   evaluated once for a call
   ([Left Recursion](../language/parser-expressions.md#left-recursion)). Under
@@ -132,8 +141,11 @@ analyses.
   [Rule Facts](../core-ir/attributes.md#rule-facts) for a node that always
   succeeds, given the rules proven to succeed, and for a node that always
   fails. A rule Succeeds when it is off every left-recursion cycle and its body
-  always succeeds; a loose cut is a cut outside nested choices, options,
-  repetitions, lookaheads and calls.
+  always succeeds. The proofs are made for each mode, with the cycles of that
+  mode: Succeeds without insertion, and the proofs of success with insertion,
+  with the cycles with insertion
+  ([Rule Facts](../core-ir/attributes.md#rule-facts)). A loose cut is a cut
+  outside nested choices, options, repetitions, lookaheads and calls.
 - **(F) First terminals.** The rules of
   [First Terminals](../core-ir/attributes.md#first-terminals).
 - **(LC) Left calls.** The left calls of a node are those of its call (`Call`
@@ -157,10 +169,13 @@ analyses.
   of a cycle read, directly or through the rules they call, is a compile-time
   error if it is in the body of a rule of the cycle, in the part that precedes
   a call into the cycle that may run before consuming input and may match
-  without consuming input: in any alternative, repetition, optional or
-  `#recover(skip=...)`, all of a positive lookahead, and the part of a negative
+  without consuming input: in any alternative that comes after no alternative
+  that always succeeds, in any repetition, optional or
+  `#recover(skip=...)`, in all of a positive lookahead, and in the part of a negative
   lookahead before a call inside it. A binding in a called rule never counts
-  ([Left Recursion](../language/parser-expressions.md#left-recursion)).
+  ([Left Recursion](../language/parser-expressions.md#left-recursion)). The
+  check is made for the cycles of each mode, with the nullability, left calls
+  and proofs of success of that mode.
 - **(V) Variables.** The Variables of a rule are the variables that the action
   expressions of the rule or of a rule it calls read
   ([Rule Facts](../core-ir/attributes.md#rule-facts)).
@@ -174,8 +189,8 @@ are $0, \dots, n$. The analyses are computed on the rules of the grammar as
 written, and the parse evaluates the nodes of its rules with the meanings of
 [Nodes](../core-ir/nodes.md), which are those of the language chapters. A
 parse either inserts missing tokens or not; "nullable" below means Nullable in
-a parse without insertion and NullableIns in one with it, and the left calls,
-cycles and leaders are those of its mode.
+a parse without insertion and NullableIns in one with it, and the proofs of
+success, the left calls, the cycles and the leaders are those of its mode.
 
 An **evaluation** is one evaluation of a node at a position, from its start to
 its outcome. The evaluations that it starts directly, for its parts, are its
@@ -282,16 +297,17 @@ its rule's body. By induction each such node is CanMatch. $\square$
 
 ## Lemma 3 (Sure Success and Failure)
 
-Let an evaluation of a node $e$ complete. If $e$ always succeeds by (S), the
-evaluation succeeds; if $e$ always fails, it fails.
+Let an evaluation of a node $e$ complete. If $e$ always succeeds by (S), with
+the proofs of success of the parse's mode, the evaluation succeeds; if $e$
+always fails, it fails.
 
 *Proof.* Together with Lemma 2, by induction on the order, on the kind of $e$.
 Ending the parse with an error is neither (E1), so the claim is about
 evaluations that have an outcome.
 
 - An empty literal, `Succeed` and a cut succeed; a `FailNode` fails.
-- A call of a rule $R$ that Succeeds: $R$ is off every left-recursion cycle, so
-  it is no leader, and by (E8) the call evaluates its body once, or a reuse
+- A call of a rule $R$ proven to succeed in the parse's mode: $R$ is off every
+  left-recursion cycle of that mode, so it is no leader of the parse, and by (E8) the call evaluates its body once, or a reuse
   answers it with the outcome of an earlier evaluation of the same call (E11).
   The body always succeeds, so by induction that evaluation succeeded, and the
   call succeeds.
@@ -363,7 +379,7 @@ starts at $p$.
   level evaluates the lines of the rule that the level allows, a subset. $\square$
 
 The last case is where the infix and postfix clause of (LC) is needed. Without
-it, `rule e = #operators { operand "" level a { postfix x } }` with
+it, `rule e = #operators { operand ""; level a { postfix x } }` with
 `rule x = e "+"` has no left call from `e` to `x`, while an evaluation of `e` at
 $p$ calls `x` at $p$, which calls `e` at $p$ again.
 
@@ -381,9 +397,14 @@ a cycle, and so becomes a leader. $\square$
 
 At any moment, let $C_1, \dots, C_m$ be the calls on the stack that start at
 $p$, from the bottom up. Then for $i < m$ the rule of $C_{i+1}$ is a left call
-of the rule of $C_i$, each leader is the rule of at most one of
+of the rule of $C_i$, each growth identity (E8) is that of at most one of
 $C_1, \dots, C_{m-1}$, and $m \le (|\Lambda| + 1)(|G| + 1)$, where $G$ is the
-set of the rules and $\Lambda$ that of the leaders.
+set of the rules and $\Lambda$ that of the growth identities. A leader $L$ has
+at most $2(\ell_L + 1)$ identities, with $\ell_L$ the number of levels of $L$
+if it is an Operators Rule and 0 otherwise: one for each binding level a call
+can name, and the loosest, in each of the two insertion states. So
+$|\Lambda| \le 2 \sum_L (\ell_L + 1)$ over the leaders $L$, a constant of the
+grammar.
 
 *Proof.* By Lemma 1 the starts do not decrease up the stack, so no call between
 $C_i$ and $C_{i+1}$ starts elsewhere, and $C_{i+1}$ is a call that the
@@ -392,16 +413,19 @@ rule is a left call of the body, which (LC) takes as the left calls of the rule.
 A twin counts as its rule (E7).
 
 A call $C_i$ with $i < m$ has a call above it, so it is evaluating its body. If a
-call of a leader $L$ at $p$ is evaluating, every later call of $L$ at $p$ while
-it is active reads the growth and evaluates nothing (E8), so it has no call
-above it. A `Nest` of $L$ cannot be among the later ones: by Lemma 4 the calls
-between them would give a way of left calls from $L$ to the rule $S$ that
-contains the `Nest`, and the `Nest` a left call from $S$ to $L$, so $S$ would be
-in the component of $L$, where (E7) puts no `Nest` of $L$. So $L$ is the rule of at most one of $C_1, \dots, C_{m-1}$.
+call of a leader $L$ at $p$ is evaluating, every later call of $L$ at $p$ with
+the same identity while it is active reads the growth and evaluates nothing
+(E8), so it has no call above it. A later call of $L$ at $p$ with another
+identity starts a growth of its own and may have calls above it; it is counted
+under its own identity. A `Nest` of $L$ cannot be among the later ones: by
+Lemma 4 the calls between them would give a way of left calls from $L$ to the
+rule $S$ that contains the `Nest`, and the `Nest` a left call from $S$ to $L$, so
+$S$ would be in the component of $L$, where (E7) puts no `Nest` of $L$. So each
+identity is that of at most one of $C_1, \dots, C_{m-1}$.
 
-The calls of leaders among $C_1, \dots, C_{m-1}$, at most $|\Lambda|$, split the
-others into at most $|\Lambda| + 1$ runs. If two calls of one run had the same
-rule, the rules of the calls from the first to the second would form a cycle of
+The calls of leaders among $C_1, \dots, C_{m-1}$, at most $|\Lambda|$, one for
+each identity, split the others into at most $|\Lambda| + 1$ runs. If two calls
+of one run had the same rule, the rules of the calls from the first to the second would form a cycle of
 left calls through no leader, against Lemma 5. So each run has at most $|G|$
 calls, and $m - 1 \le |\Lambda| + (|\Lambda| + 1)|G|$. $\square$
 
@@ -412,7 +436,7 @@ grammar.
 
 *Proof.* Fix a position $p$ and count the evaluations on the stack that start at
 $p$. The calls among them are at most $N = (|\Lambda| + 1)(|G| + 1)$ by
-Lemma 6. Every other one is an evaluation of a node of the body of the nearest
+Lemma 6, with $\Lambda$ the growth identities. Every other one is an evaluation of a node of the body of the nearest
 call below it, and the evaluations between two calls on the stack, or above
 the last, are nested parts of one body evaluation: a path of nodes of the body,
 except that the evaluation of an Operators Rule holds the evaluations of its
@@ -509,9 +533,13 @@ that guarantee from the specification and does not show it.
 ## Lemma 9 (Environment of a Growth)
 
 Let a call $C$ of a leader $L$ grow at $p$, and let a call $C'$ of $L$ at $p$
-read its seed or current result. Then each variable that the rules of the cycle
-of $L$ read, directly or through the rules they call, has the same value at $C'$
-as at $C$.
+read its seed or current result, which by (E8) it does only with the identity
+of that growth. Then each variable that the rules of the cycle of $L$ read,
+directly or through the rules they call, has the same value at $C'$ as at $C$.
+
+A call of $L$ at $p$ with another identity reads nothing of the growth of $C$:
+it starts a growth of its own, which is the growth of the lemma for the calls
+that read it.
 
 This is what the check (B) is for: the current result was computed in the
 environment of $C$, and $C'$ reads it whatever its own
@@ -532,7 +560,10 @@ body of the rule of $C_k$, before $C_{k+1}$ started. Follow the nodes of that
 body from its root to the node of $C_{k+1}$. At a sequence, the items before the
 one that holds the call succeeded and, by Lemma 1, ended at $p$, so by Lemma 2
 they are nullable: they are the part that precedes the call and may match
-without consuming input. At a choice, the alternatives before failed, and at a
+without consuming input. A binding in such an item that is in an alternative of
+a choice ran because the choice tried that alternative, so by Lemma 3 no
+earlier alternative always succeeds by the proofs of the parse's mode, and (B),
+checked with those proofs, counts it. At a choice, the alternatives before failed, and at a
 recovery whose skip holds the call, the expression failed, so the bindings in
 them were undone. In a repetition the call is in the first iteration (Lemma 4).
 In a lookahead that holds the call, the bindings before the call are those of
@@ -603,7 +634,8 @@ $\square$
 The lemma is about evaluations. A call that a reuse answers has the outcome
 that evaluating it would give, outside a parse with insertion, by the theorems
 of the [Memoization](memoization.md) and [Documents](documents.md) proofs, and
-so fails as well.
+so fails as well; in a parse with insertion, by the pending theorem of
+[Missing-Token Insertion](memoization.md#missing-token-insertion).
 
 ## Correspondence
 
@@ -611,10 +643,10 @@ so fails as well.
 |:--|:--|:--|
 | Nullable, NullableIns | Left calls, the check of bindings, the classifier | 2 |
 | NullableAtEnd, NullableBeforeEnd, CanMatch | The classifier | 2 |
-| Always succeeds, always fails, Succeeds | Left calls, the alternatives that a choice can reach | 3 |
+| Always succeeds, always fails, Succeeds, each per mode | Left calls, the check of bindings, the alternatives that a choice can reach | 3 |
 | First terminals, guards | Skipping an alternative by the next character | 11 |
 | Left calls | Cycles and leaders, the classifier | 4 |
-| Cycles and leaders | The growth of left recursion | 5, 6 |
+| Cycles and leaders, growth identities | The growth of left recursion | 5, 6 |
 | The check of bindings before a left call | The value that a growth gives every call | 9 |
 | Variables | Memo keys | 10 |
 
@@ -630,8 +662,11 @@ succeeds" among them.
 
 **Reused results under insertion.** Lemma 11 is about evaluations. That a
 call answered by a reuse fails as its evaluation would follows from the
-Memoization and Documents theorems, which cover parses without insertion; in a
-parse with insertion, the lemma covers only the calls that are evaluated.
+Memoization and Documents theorems for parses without insertion. For a parse
+with insertion it rests on the theorem of
+[Missing-Token Insertion](memoization.md#missing-token-insertion) in the
+Memoization proof, which is pending; until that theorem is proved, the lemma
+covers in such a parse only the calls that are evaluated.
 
 **The implementation of the analyses.** The lemmas are about the analyses as
 the specification defines them; that the compiler computes those definitions

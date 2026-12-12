@@ -1019,7 +1019,11 @@ which every backend keeps.
   ([Level-Restricted Calls](../language/operators-rule.md#level-restricted-calls)),
   so the two are the same call and share a growth. A call reads the current
   result only of the growth of its own leader and level at its position; a left
-  call of the same leader at another level starts a growth of its own there. The values of variables do not tell
+  call of the same leader at another level starts a growth of its own there. In a
+  parse with missing-token insertion, a growth of a leader that contains `#missing`,
+  directly or through the rules it calls, is also told apart by whether it is
+  inside a lookahead or the `skip` of an Operators Rule, where no token is
+  inserted. The values of variables do not tell
   growths apart (see [Left Recursion](../language/parser-expressions.md#left-recursion)).
 - **A leader grows at every call.** A leader is memoized in every case (see
   [Evaluations of Rules](#evaluations-of-rules)), whatever the number of

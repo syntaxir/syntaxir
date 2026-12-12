@@ -1,6 +1,10 @@
 package engine
 
-import "testing"
+import (
+	"testing"
+
+	"syntaxir.dev/sxir/internal/testing/codegentest"
+)
 
 // TestGrowthsAreKeptPerBindingLevel pins the rule of "Growths of Left Recursion" in
 // spec/runtime/parsing.md that a call reads the current result of a growth only of its own leader and
@@ -20,5 +24,21 @@ rule e = #operators {
 rule f = level(e, mul) "!"`,
 		fails("1+2!", "1:5: syntax error"),
 		ok("1+2", `(lhs:"1"@e op:"+" rhs:"2"@e)@e`),
+	)
+}
+
+// TestLevelCallStartsItsOwnGrowth pins the growth identity of "Left Recursion" in
+// spec/language/parser-expressions.md on the cases of codegentest.GrowthIdentityCases, which the
+// generated Go and TypeScript parsers compare with the engine: a postfix part that calls its rule at
+// another binding level starts a growth of its own, so "+$" is rejected, and the control, which
+// calls the rule without a level, reads the running growth and parses "+$".
+func TestLevelCallStartsItsOwnGrowth(t *testing.T) {
+	t.Parallel()
+	cases := codegentest.GrowthIdentityCases()
+	check(t, cases[0].Src,
+		fails("+$", `1:2: syntax error: expected end of input, "!", "+"`),
+	)
+	check(t, cases[1].Src,
+		ok("+$", `((lhs:()@e op:((lhs:()@e op:"+")@e "$")@x)@e)@main`),
 	)
 }
