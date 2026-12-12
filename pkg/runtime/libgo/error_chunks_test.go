@@ -45,3 +45,50 @@ func TestSyntaxErrorChunks(t *testing.T) {
 		t.Errorf("memory count %d after 1000 errors; the chunks taken hold %d bytes", p.memUsed, want)
 	}
 }
+
+// A stream and a Document allocate each error on its own and count it in the errors of the control:
+// their parsers take nothing from the chunks.
+func TestSyntaxErrorChunksOnlyInBatchParses(t *testing.T) {
+	g := &grammar{Descs: []string{"any", "begin input", "end input", "begin line", "end line", "'a'", "bad thing"}}
+	expected := []ExpID{5, 6 | MsgBit}
+	for name, p := range map[string]*Parser{
+		"stream":   {g: g, Stream: &streamInput{}},
+		"document": {g: g, Document: &documentState{}},
+		"batch":    {g: g},
+	} {
+		p.Control, p.memoryLimited = &BudgetControl{}, true
+		e := p.newSyntaxError(expected)
+		_ = p.errorText(e)
+		chunked := p.synErrs.errs.allocated+p.synErrs.strs.allocated+p.synErrs.text.allocated > 0
+		switch {
+		case name == "batch" && (!chunked || p.Control.errs != 0 || p.memUsed == 0):
+			t.Errorf("batch: chunked %v, errors counted %d, chunks counted %d", chunked, p.Control.errs, p.memUsed)
+		case name != "batch" && (chunked || p.Control.errs != syntaxErrorSize(e)):
+			t.Errorf("%s: chunked %v, errors counted %d, want %d", name, chunked, p.Control.errs, syntaxErrorSize(e))
+		}
+	}
+}
+
+// The text of an error built without formatting is that of SyntaxError.Error in every form of the
+// message: none expected, expected entries, messages, and more expected entries than the message shows.
+func TestErrorTextMatchesError(t *testing.T) {
+	many := make([]string, 40)
+	for i := range many {
+		many[i] = "'" + string(rune('a'+i%26)) + "'"
+	}
+	for _, e := range []*sxirvalue.SyntaxError{
+		{Line: 1, Col: 1},
+		{Line: 2, Col: 7, Expected: []string{"'a'"}},
+		{Line: 3, Col: 12, Expected: []string{"'a'", "'b'", "digit"}},
+		{Line: 4, Col: 1, Messages: []string{"bad thing"}, Expected: []string{"'a'"}},
+		{Line: 5, Col: 3, Messages: []string{"bad thing", "worse thing"}},
+		{Line: 6, Col: 9, Expected: many},
+	} {
+		if got, want := string(appendErrorText(nil, e)), e.Error(); got != want {
+			t.Errorf("text %q, want %q", got, want)
+		}
+	}
+	if _, omitted := (&sxirvalue.SyntaxError{Expected: many}).ExpectedInMessage(); omitted == 0 {
+		t.Fatal("the long list shows every entry: it tests no omission")
+	}
+}
