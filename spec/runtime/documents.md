@@ -652,8 +652,8 @@ Then, for a constant c:
    evaluation is position-free. So after one edit P evaluates again, among
    others, the calls whose examined ranges overlap the replaced range or, for
    an insertion, cover the slots on both sides of it, the calls at positions
-   inside the replaced range, the calls after the edit whose results read
-   positions or hold recovered errors, which are dropped even when the edit
+   inside the replaced range, the calls after the edit whose rules, or rules that
+   they call, read positions or whose results hold recovered errors, which are dropped even when the edit
    does not change the length of the text, the calls that no earlier parse
    made, and those whose entries lag.
 
