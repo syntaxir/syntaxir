@@ -353,13 +353,16 @@ Stage 3 settled the names and the placement of the Go views (amended 2026-12-12)
 - **Unnamed join members.** A join member without a type name of its own is read by a method named after its Go form:
   `TNode`, `AnyNode`, `ListNode`, `TupleNode` or `OtherNode`.
 - **Method names.** A field named like a method that every view has (`IsValid`, `Node`, `Materialize`, `Start`, `End`,
-  `Span`) is read by a method with a `_` suffix. A parser whose values have no ranges has no `Start`, `End` and `Span`
+  `Span`) is read by a method with `_` suffixes, as many as make the name differ from those methods and from the
+  other fields, and an unnamed join member's method yields its name the same way to a member named by its type, so
+  each method reads one field or member. A parser whose values have no ranges has no `Start`, `End` and `Span`
   on its views, but on those of error and missing values, as its plain values do.
 - **Materializing.** `Materialize` is a method of the views without type parameters; a generic view cannot name the
   plain type of its elements. `MaterializeValue(view)`, a function of the package, materializes the view of any result,
   of a list type as well, and replaces `CloneValue`.
 - **Reserved names.** A grammar type `List` or `TNodeOf`, whose view would have the name of a library view, and a type
-  `NewX` beside a type `X`, whose view would have the name of the constructor of `XView`, are rejected by generation
+  `NewX` beside a view `XView` that the package declares, of a grammar type or a library view, whose view would have
+  the name of the constructor of `XView`, are rejected by generation
   with `-types` and `-document`, with a message that names the type, as the names that the types package declares
   are.
 

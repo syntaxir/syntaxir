@@ -613,8 +613,8 @@ func (v ArrayLitView) Span() sxirinput.Span {
 // Elems returns the field Elems.
 func (v ArrayLitView) Elems() ListView[ExprView] { return NewListView[ExprView](v.n.Field("Elems")) }
 
-// Materialize returns the plain typed value of the view's subtree, the value that ParseValue returns
-// outside a Document. The value shares nothing with the Document.
+// Materialize returns the plain typed value of the view's subtree, converted from its Node. The value
+// shares nothing with the Document.
 func (v ArrayLitView) Materialize() *types.ArrayLit {
 	if !v.n.IsValid() {
 		var zero *types.ArrayLit
@@ -658,8 +658,8 @@ func (v AssignView) Target() ExprView { return NewExprView(v.n.Field("Target")) 
 // Value returns the field Value.
 func (v AssignView) Value() ExprView { return NewExprView(v.n.Field("Value")) }
 
-// Materialize returns the plain typed value of the view's subtree, the value that ParseValue returns
-// outside a Document. The value shares nothing with the Document.
+// Materialize returns the plain typed value of the view's subtree, converted from its Node. The value
+// shares nothing with the Document.
 func (v AssignView) Materialize() *types.Assign {
 	if !v.n.IsValid() {
 		var zero *types.Assign
@@ -706,8 +706,8 @@ func (v BinaryView) Op() TNodeView { return NewTNodeView(v.n.Field("Op")) }
 // Right returns the field Right.
 func (v BinaryView) Right() ExprView { return NewExprView(v.n.Field("Right")) }
 
-// Materialize returns the plain typed value of the view's subtree, the value that ParseValue returns
-// outside a Document. The value shares nothing with the Document.
+// Materialize returns the plain typed value of the view's subtree, converted from its Node. The value
+// shares nothing with the Document.
 func (v BinaryView) Materialize() *types.Binary {
 	if !v.n.IsValid() {
 		var zero *types.Binary
@@ -748,8 +748,8 @@ func (v BlockView) Span() sxirinput.Span { return sxirinput.Span{Start: v.n.Star
 // Body returns the field Body.
 func (v BlockView) Body() ListView[StmtView] { return NewListView[StmtView](v.n.Field("Body")) }
 
-// Materialize returns the plain typed value of the view's subtree, the value that ParseValue returns
-// outside a Document. The value shares nothing with the Document.
+// Materialize returns the plain typed value of the view's subtree, converted from its Node. The value
+// shares nothing with the Document.
 func (v BlockView) Materialize() *types.Block {
 	if !v.n.IsValid() {
 		var zero *types.Block
@@ -793,8 +793,8 @@ func (v CallView) Fn() ExprView { return NewExprView(v.n.Field("Fn")) }
 // Args returns the field Args.
 func (v CallView) Args() ListView[ExprView] { return NewListView[ExprView](v.n.Field("Args")) }
 
-// Materialize returns the plain typed value of the view's subtree, the value that ParseValue returns
-// outside a Document. The value shares nothing with the Document.
+// Materialize returns the plain typed value of the view's subtree, converted from its Node. The value
+// shares nothing with the Document.
 func (v CallView) Materialize() *types.Call {
 	if !v.n.IsValid() {
 		var zero *types.Call
@@ -841,8 +841,8 @@ func (v CondView) Then() ExprView { return NewExprView(v.n.Field("Then")) }
 // Else returns the field Else.
 func (v CondView) Else() ExprView { return NewExprView(v.n.Field("Else")) }
 
-// Materialize returns the plain typed value of the view's subtree, the value that ParseValue returns
-// outside a Document. The value shares nothing with the Document.
+// Materialize returns the plain typed value of the view's subtree, converted from its Node. The value
+// shares nothing with the Document.
 func (v CondView) Materialize() *types.Cond {
 	if !v.n.IsValid() {
 		var zero *types.Cond
@@ -885,8 +885,8 @@ func (v ExprStmtView) Span() sxirinput.Span {
 // X returns the field X.
 func (v ExprStmtView) X() ExprView { return NewExprView(v.n.Field("X")) }
 
-// Materialize returns the plain typed value of the view's subtree, the value that ParseValue returns
-// outside a Document. The value shares nothing with the Document.
+// Materialize returns the plain typed value of the view's subtree, converted from its Node. The value
+// shares nothing with the Document.
 func (v ExprStmtView) Materialize() *types.ExprStmt {
 	if !v.n.IsValid() {
 		var zero *types.ExprStmt
@@ -933,8 +933,8 @@ func (v FuncView) Params() ListView[IdentView] { return NewListView[IdentView](v
 // Body returns the field Body.
 func (v FuncView) Body() BlockView { return NewBlockView(v.n.Field("Body")) }
 
-// Materialize returns the plain typed value of the view's subtree, the value that ParseValue returns
-// outside a Document. The value shares nothing with the Document.
+// Materialize returns the plain typed value of the view's subtree, converted from its Node. The value
+// shares nothing with the Document.
 func (v FuncView) Materialize() *types.Func {
 	if !v.n.IsValid() {
 		var zero *types.Func
@@ -981,8 +981,8 @@ func (v IfView) Then() BlockView { return NewBlockView(v.n.Field("Then")) }
 // Else returns the field Else.
 func (v IfView) Else() IfOrBlockView { return NewIfOrBlockView(v.n.Field("Else")) }
 
-// Materialize returns the plain typed value of the view's subtree, the value that ParseValue returns
-// outside a Document. The value shares nothing with the Document.
+// Materialize returns the plain typed value of the view's subtree, converted from its Node. The value
+// shares nothing with the Document.
 func (v IfView) Materialize() *types.If {
 	if !v.n.IsValid() {
 		var zero *types.If
@@ -1026,8 +1026,8 @@ func (v IndexView) X() ExprView { return NewExprView(v.n.Field("X")) }
 // Index returns the field Index.
 func (v IndexView) Index() ExprView { return NewExprView(v.n.Field("Index")) }
 
-// Materialize returns the plain typed value of the view's subtree, the value that ParseValue returns
-// outside a Document. The value shares nothing with the Document.
+// Materialize returns the plain typed value of the view's subtree, converted from its Node. The value
+// shares nothing with the Document.
 func (v IndexView) Materialize() *types.Index {
 	if !v.n.IsValid() {
 		var zero *types.Index
@@ -1071,8 +1071,8 @@ func (v LetView) Name() IdentView { return NewIdentView(v.n.Field("Name")) }
 // Value returns the field Value.
 func (v LetView) Value() ExprView { return NewExprView(v.n.Field("Value")) }
 
-// Materialize returns the plain typed value of the view's subtree, the value that ParseValue returns
-// outside a Document. The value shares nothing with the Document.
+// Materialize returns the plain typed value of the view's subtree, converted from its Node. The value
+// shares nothing with the Document.
 func (v LetView) Materialize() *types.Let {
 	if !v.n.IsValid() {
 		var zero *types.Let
@@ -1116,8 +1116,8 @@ func (v MemberView) X() ExprView { return NewExprView(v.n.Field("X")) }
 // Name returns the field Name.
 func (v MemberView) Name() IdentView { return NewIdentView(v.n.Field("Name")) }
 
-// Materialize returns the plain typed value of the view's subtree, the value that ParseValue returns
-// outside a Document. The value shares nothing with the Document.
+// Materialize returns the plain typed value of the view's subtree, converted from its Node. The value
+// shares nothing with the Document.
 func (v MemberView) Materialize() *types.Member {
 	if !v.n.IsValid() {
 		var zero *types.Member
@@ -1158,8 +1158,8 @@ func (v ProgramView) Span() sxirinput.Span { return sxirinput.Span{Start: v.n.St
 // Body returns the field Body.
 func (v ProgramView) Body() ListView[StmtView] { return NewListView[StmtView](v.n.Field("Body")) }
 
-// Materialize returns the plain typed value of the view's subtree, the value that ParseValue returns
-// outside a Document. The value shares nothing with the Document.
+// Materialize returns the plain typed value of the view's subtree, converted from its Node. The value
+// shares nothing with the Document.
 func (v ProgramView) Materialize() *types.Program {
 	if !v.n.IsValid() {
 		var zero *types.Program
@@ -1200,8 +1200,8 @@ func (v ReturnView) Span() sxirinput.Span { return sxirinput.Span{Start: v.n.Sta
 // Value returns the field Value.
 func (v ReturnView) Value() ExprView { return NewExprView(v.n.Field("Value")) }
 
-// Materialize returns the plain typed value of the view's subtree, the value that ParseValue returns
-// outside a Document. The value shares nothing with the Document.
+// Materialize returns the plain typed value of the view's subtree, converted from its Node. The value
+// shares nothing with the Document.
 func (v ReturnView) Materialize() *types.Return {
 	if !v.n.IsValid() {
 		var zero *types.Return
@@ -1245,8 +1245,8 @@ func (v UnaryView) Op() TNodeView { return NewTNodeView(v.n.Field("Op")) }
 // X returns the field X.
 func (v UnaryView) X() ExprView { return NewExprView(v.n.Field("X")) }
 
-// Materialize returns the plain typed value of the view's subtree, the value that ParseValue returns
-// outside a Document. The value shares nothing with the Document.
+// Materialize returns the plain typed value of the view's subtree, converted from its Node. The value
+// shares nothing with the Document.
 func (v UnaryView) Materialize() *types.Unary {
 	if !v.n.IsValid() {
 		var zero *types.Unary
@@ -1290,8 +1290,8 @@ func (v WhileView) Cond() ExprView { return NewExprView(v.n.Field("Cond")) }
 // Body returns the field Body.
 func (v WhileView) Body() BlockView { return NewBlockView(v.n.Field("Body")) }
 
-// Materialize returns the plain typed value of the view's subtree, the value that ParseValue returns
-// outside a Document. The value shares nothing with the Document.
+// Materialize returns the plain typed value of the view's subtree, converted from its Node. The value
+// shares nothing with the Document.
 func (v WhileView) Materialize() *types.While {
 	if !v.n.IsValid() {
 		var zero *types.While
@@ -1332,8 +1332,8 @@ func (v BoolView) Span() sxirinput.Span { return sxirinput.Span{Start: v.n.Start
 // Value returns the value of the node.
 func (v BoolView) Value() string { return v.n.Text() }
 
-// Materialize returns the plain typed value of the view's subtree, the value that ParseValue returns
-// outside a Document. The value shares nothing with the Document.
+// Materialize returns the plain typed value of the view's subtree, converted from its Node. The value
+// shares nothing with the Document.
 func (v BoolView) Materialize() *types.Bool {
 	if !v.n.IsValid() {
 		var zero *types.Bool
@@ -1374,8 +1374,8 @@ func (v IdentView) Span() sxirinput.Span { return sxirinput.Span{Start: v.n.Star
 // Value returns the value of the node.
 func (v IdentView) Value() string { return v.n.Text() }
 
-// Materialize returns the plain typed value of the view's subtree, the value that ParseValue returns
-// outside a Document. The value shares nothing with the Document.
+// Materialize returns the plain typed value of the view's subtree, converted from its Node. The value
+// shares nothing with the Document.
 func (v IdentView) Materialize() *types.Ident {
 	if !v.n.IsValid() {
 		var zero *types.Ident
@@ -1416,8 +1416,8 @@ func (v NumberView) Span() sxirinput.Span { return sxirinput.Span{Start: v.n.Sta
 // Value returns the value of the node.
 func (v NumberView) Value() string { return v.n.Text() }
 
-// Materialize returns the plain typed value of the view's subtree, the value that ParseValue returns
-// outside a Document. The value shares nothing with the Document.
+// Materialize returns the plain typed value of the view's subtree, converted from its Node. The value
+// shares nothing with the Document.
 func (v NumberView) Materialize() *types.Number {
 	if !v.n.IsValid() {
 		var zero *types.Number
@@ -1458,8 +1458,8 @@ func (v StringView) Span() sxirinput.Span { return sxirinput.Span{Start: v.n.Sta
 // Value returns the value of the node.
 func (v StringView) Value() string { return v.n.Text() }
 
-// Materialize returns the plain typed value of the view's subtree, the value that ParseValue returns
-// outside a Document. The value shares nothing with the Document.
+// Materialize returns the plain typed value of the view's subtree, converted from its Node. The value
+// shares nothing with the Document.
 func (v StringView) Materialize() *types.String {
 	if !v.n.IsValid() {
 		var zero *types.String
@@ -1627,8 +1627,8 @@ func (v ExprView) ArrayLit() (ArrayLitView, bool) {
 	return ArrayLitView{v.n}, true
 }
 
-// Materialize returns the plain typed value of the view's subtree, the value that ParseValue returns
-// outside a Document. The value shares nothing with the Document.
+// Materialize returns the plain typed value of the view's subtree, converted from its Node. The value
+// shares nothing with the Document.
 func (v ExprView) Materialize() types.Expr {
 	if !v.n.IsValid() {
 		var zero types.Expr
@@ -1766,8 +1766,8 @@ func (v StmtView) Block() (BlockView, bool) {
 	return BlockView{v.n}, true
 }
 
-// Materialize returns the plain typed value of the view's subtree, the value that ParseValue returns
-// outside a Document. The value shares nothing with the Document.
+// Materialize returns the plain typed value of the view's subtree, converted from its Node. The value
+// shares nothing with the Document.
 func (v StmtView) Materialize() types.Stmt {
 	if !v.n.IsValid() {
 		var zero types.Stmt
@@ -1847,8 +1847,8 @@ func (v IfOrBlockView) Block() (BlockView, bool) {
 	return BlockView{v.n}, true
 }
 
-// Materialize returns the plain typed value of the view's subtree, the value that ParseValue returns
-// outside a Document. The value shares nothing with the Document.
+// Materialize returns the plain typed value of the view's subtree, converted from its Node. The value
+// shares nothing with the Document.
 func (v IfOrBlockView) Materialize() types.IfOrBlock {
 	if !v.n.IsValid() {
 		var zero types.IfOrBlock
@@ -1888,8 +1888,8 @@ func (v TNodeView) Span() sxirinput.Span { return sxirinput.Span{Start: v.n.Star
 // Value returns the text of the node.
 func (v TNodeView) Value() string { return v.n.Text() }
 
-// Materialize returns the plain typed value of the view's subtree, the value that ParseValue returns
-// outside a Document. The value shares nothing with the Document.
+// Materialize returns the plain typed value of the view's subtree, converted from its Node. The value
+// shares nothing with the Document.
 func (v TNodeView) Materialize() *types.TNode[string] {
 	if !v.n.IsValid() {
 		var zero *types.TNode[string]
@@ -1943,8 +1943,16 @@ func (v ErrorView) Materialize() *types.Error {
 // own. The zero ListView stands where the plain list is nil.
 type ListView[V any] struct{ n sxirvalue.Node }
 
-// NewListView returns the view of the list n.
-func NewListView[V any](n sxirvalue.Node) ListView[V] { return ListView[V]{n} }
+// NewListView returns the view of the list n, and the zero view if n is no list.
+func NewListView[V any](n sxirvalue.Node) ListView[V] {
+	if !n.IsValid() {
+		return ListView[V]{}
+	}
+	if k := n.Kind(); k != sxirvalue.KindList && k != sxirvalue.KindListValue {
+		return ListView[V]{}
+	}
+	return ListView[V]{n}
+}
 
 // IsValid reports whether the view refers to a list. The zero view does not; it stands where the
 // plain list is nil.
@@ -2690,9 +2698,8 @@ func (d *Document) ParseValue(opts ...sxirruntime.ParseOption) (ProgramView, err
 	return NewProgramView(n), err
 }
 
-// MaterializeValue returns the plain typed value of the view v of a Document's result, the value
-// that ParseValue outside a Document returns for the same text. The value shares nothing with the
-// Document.
+// MaterializeValue returns the plain typed value of the view v of a Document's result, converted
+// from the Node of the view. The value shares nothing with the Document.
 func MaterializeValue(v ProgramView) *types.Program {
 	n := v.Node()
 	if !n.IsValid() {
@@ -8388,4 +8395,4 @@ fail:
 
 const _ = types.SXIRSchema_e938708adf359396
 
-const _ = rt.Protocol56
+const _ = rt.Protocol61
