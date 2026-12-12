@@ -60,8 +60,9 @@ Format: READY <branch> <sha> base <sha> | <scope, Refs #N> | <checks run, each w
 - Stacks ready candidates with a go on current main, in the order the leader set:
   `.agents/scripts/train.sh stack <name> <rev>...`. Runs one gate on the tip through the
   queue: `train.sh gate <name>` (the levels the stack needs, as `hack/gate.sh auto` chooses
-  them with `hack/gate-levels.sh`; one summary line per step). `train.sh land` accepts a gate
-  whose levels cover those (`engine` covers `code`).
+  them with `hack/gate-levels.sh`; one summary line per step). A stack that edits the classifier
+  is judged by its own copy: `train.sh` runs the train worktree's `hack/gate-levels.sh`.
+  `train.sh land` accepts a gate whose levels cover those (`engine` covers `code`).
 - On a pass: `train.sh land <name>` pushes main without force and appends the LANDED line; then regenerate and push alpha-parsers when the
   protocol or generated output changed (generated files only, never force), run the backlog
   close step. `train.sh land` has already deleted the landed branches on origin and locally,
