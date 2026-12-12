@@ -3181,9 +3181,10 @@ const ctxStepKind = 1;
 const ctxLookKind = 2;
 
 // The ways a memoized call stores its result (Parser.ctxPop): in the memo; in the table of the
-// context.
+// context; nowhere, dropping it.
 export const storeMemo = 1;
 export const storeCtx = 2;
+export const storeNowhere = 3;
 
 // CtxResult is a result that a context keeps: a seed, the result of a growth step, or the result of
 // a call that read a seed. [from, examined) is the input it examined in a parse that tracks it
@@ -3215,13 +3216,15 @@ export interface CtxCall {
   present: number;
   ctx: boolean;
   framed: boolean;
+  // dropped: the call is in a context that keeps none of its results, nor does the memo.
+  dropped: boolean;
 }
 
 // noCtx is the context of a call where no growth is in progress, which nothing changes.
-export const noCtx: CtxCall = { gp: 0, present: 0, ctx: false, framed: false };
+export const noCtx: CtxCall = { gp: 0, present: 0, ctx: false, framed: false, dropped: false };
 
 export function newCtxCall(): CtxCall {
-  return { gp: 0, present: 0, ctx: false, framed: false };
+  return { gp: 0, present: 0, ctx: false, framed: false, dropped: false };
 }
 
 // memoAllows reports whether a result in the memo with the present set present answers a call in
@@ -5600,10 +5603,12 @@ export class Parser {
       }
     }
     if (this.insertsRule(r)) {
-      // Its results depend on the insertions before them: none is kept in the context.
+      // Its results depend on the insertions before them: none is kept in the context, and the
+      // memo, which keeps only results outside every context, keeps none either.
+      this.entered = { gp, present: 0, ctx: false, framed: false, dropped: true };
       return null;
     }
-    this.entered = { gp, present: this.presentOf(gp), ctx: true, framed: false };
+    this.entered = { gp, present: this.presentOf(gp), ctx: true, framed: false, dropped: false };
     return null;
   }
 
@@ -5632,9 +5637,12 @@ export class Parser {
 
   // ctxPop ends the dependencies of a call in the context c and returns how the call stores its
   // result: in the table of the context if it read a seed or made an observation or its present set
-  // has no word of bits (presentWide), and otherwise in the memo. The dependencies stay readable for
-  // ctxKeep until ctxDone.
+  // has no word of bits (presentWide), nowhere for the call of a rule that inserts missing tokens in a
+  // context, and otherwise in the memo. The dependencies stay readable for ctxKeep until ctxDone.
   ctxPop(c: CtxCall): number {
+    if (c.dropped) {
+      return storeNowhere;
+    }
     if (c.framed) {
       this.popped = this.popFrame().deps;
       if (c.present < 0) {
