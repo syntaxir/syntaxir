@@ -425,7 +425,9 @@ own `GOMAXPROCS` matters more than how many run at once.
 - Use `zsh -f` for queued commands. A login shell profile can reset PATH and drop `node`.
   The TypeScript parity tests then fail with "Node is required", which is the environment,
   not the change.
-- Stop your own job with `.agents/scripts/benchstop.sh <tag>`. It signals only the recorded group. Never kill
+- Stop your own job with `.agents/scripts/benchstop.sh <tag>`. It signals only the recorded group. A
+  `testslot.sh` job is `testslot.<pid>`, the pid that `queue-status.sh` shows for it: its wrapper is stopped,
+  running or waiting, and gives back its slot and reservation. Never kill
   a process you did not start. Before any manual kill, confirm in the same command that the
   PID is still yours (`ps -o command= -p <pid>`), because PIDs are reused.
 - Priority: landing gates and checks that unblock another lane go before measurement

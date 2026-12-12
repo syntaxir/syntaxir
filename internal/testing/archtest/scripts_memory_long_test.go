@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -281,6 +282,67 @@ func TestBenchstopStopsAMemoryWaiter(t *testing.T) {
 	}
 	if ev := events(t, run); strings.Contains(strings.Join(ev, " "), "start w") {
 		t.Errorf("the stopped waiter ran: %v", ev)
+	}
+}
+
+// benchstop.sh stops a testslot.sh job by the name testslot.<pid>, waiting or running: the wrapper ends with
+// 143, the waiter's record, the slot and the reservation are given back, and the command's group is stopped.
+// A name whose pid is no testslot job is left alone.
+func TestBenchstopStopsATestslotJob(t *testing.T) {
+	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
+	needTools(t)
+	state := t.TempDir()
+	mem := filepath.Join(state, "mem")
+	env := append(scriptEnv(t, state), "TESTSLOT_N=1", "BENCHSTOP_WAIT=20")
+	work, run := overlapWork(t)
+	hold := filepath.Join(run, "hold")
+	a := startQueued(t, append(slices.Clone(env), "WORK_HOLD="+hold), run, scriptPath(t, "testslot.sh"), work, run, "a", "0")
+	b := exec.Command("bash", scriptPath(t, "testslot.sh"), work, run, "b", "0")
+	b.Env = env
+	if err := b.Start(); err != nil {
+		t.Fatal(err)
+	}
+	waitPath(t, "the waiter's record", filepath.Join(state, "slots", "queue", fmt.Sprintf("%012d.%d", 2, b.Process.Pid)), a, b)
+	// A stop that does not end a wrapper fails the test rather than hang it.
+	guard := time.AfterFunc(90*time.Second, func() {
+		t.Error("a testslot job was still running 90 s after the test started; killing it")
+		_ = a.Process.Kill()
+		_ = b.Process.Kill()
+	})
+	defer guard.Stop()
+
+	out := mustRun(t, ".", env, "bash", scriptPath(t, "benchstop.sh"), fmt.Sprintf("testslot.%d", os.Getpid()))
+	if !strings.Contains(out, "no live testslot job") {
+		t.Errorf("benchstop.sh of a pid that is no testslot job:\n%s", out)
+	}
+	out = mustRun(t, ".", env, "bash", scriptPath(t, "benchstop.sh"), fmt.Sprintf("testslot.%d", b.Process.Pid))
+	if code := waitExit(t, b); code != 143 || !strings.Contains(out, "stopped testslot.") {
+		t.Errorf("the stopped waiter exited %d, want 143:\n%s", code, out)
+	}
+	if m, _ := filepath.Glob(filepath.Join(state, "slots", "queue", "*."+strconv.Itoa(b.Process.Pid))); len(m) != 0 {
+		t.Errorf("the stopped waiter's record stays: %v", m)
+	}
+
+	out = mustRun(t, ".", env, "bash", scriptPath(t, "benchstop.sh"), fmt.Sprintf("testslot.%d", a.Process.Pid))
+	if code := waitExit(t, a); code != 143 || !strings.Contains(out, "stopped testslot.") {
+		t.Errorf("the stopped job exited %d, want 143:\n%s", code, out)
+	}
+	if left := reservations(t, mem); len(left) != 0 {
+		t.Errorf("the stopped job's reservation stays: %v", left)
+	}
+	if held, _ := filepath.Glob(filepath.Join(state, "slots", "[0-9]*", "pid")); len(held) != 0 {
+		t.Errorf("the stopped job's slot stays: %v", held)
+	}
+	m, _ := filepath.Glob(filepath.Join(run, "live.*"))
+	for _, f := range m {
+		pid, _ := strconv.Atoi(strings.TrimPrefix(filepath.Ext(f), "."))
+		if pid > 0 && syscall.Kill(pid, 0) == nil {
+			t.Errorf("the stopped job's command %d still runs", pid)
+		}
+	}
+	ev := strings.Join(events(t, run), " ")
+	if strings.Contains(ev, "end a") || strings.Contains(ev, "start b") {
+		t.Errorf("events %q: the stopped job ended on its own, or the stopped waiter ran", ev)
 	}
 }
 
