@@ -1,6 +1,6 @@
 # Linear Cost
 
-Arata Furukawa · Last revised 2026-12-06
+Arata Furukawa · Last revised 2026-12-12
 
 This proof shows that the [Conditions for Linear Cost](../runtime/parsing.md#conditions-for-linear-cost)
 bound the [cost](../runtime/parsing.md#cost) of every parse whose records
@@ -47,9 +47,9 @@ for the [cost view](#setting) that the classifier reads, and the
 [Cost View](cost-view.md) proof transfers every bound on the view to the grammar
 as written, except for the values that actions build from values that the view
 reshapes and the run-time errors of those actions, which Lemma 18 covers,
-step 7 of [Open Steps](#open-steps) included. Lemma 18 proves its claims 1 to 4; claim 5
-is argued from the proofs of Lemmas 6, 7 and 11, which it reuses for the values
-of the written grammar, and claim 6 rests on Lemma 6, so on step 1 as well.
+step 7 of [Open Steps](#open-steps) included. Lemma 18 proves its claims 1 to 5,
+claim 5 by carrying the inductions of Lemma 7 over to the values of the written
+grammar, and claim 6 rests on Lemma 6, so on step 1 as well.
 Lemma 6 is proved given the count
 of activations of Lemma 4 (step 1 of [Open Steps](#open-steps)). The theorem is
 proved from the others, so the promise of the class Linear rests on Lemmas 4 and
@@ -14917,15 +14917,22 @@ that the values of the calls inside $m$ satisfy the claim before $x$ does:
   the element taken by index, *Elements of reshaped captures* below.
 - *Internal nodes.* The tuples of sequences and the lists of repetitions that
   $G$ evaluates inside $m$, outside the calls. Each is the value of a
-  successful evaluation of an expression of the body inside $m$. Every
-  iteration of a repetition but its last consumes input, outside the calls
-  that it makes or inside one, and the iterations of one repetition in
-  distinct evaluations of it are disjoint, so by induction on the nesting of
-  the repetitions of the body, an expression at nesting depth $d$ succeeds
-  inside $m$ at most $(d + 1)(u + k + 1)$ times, where $u$ is the input that $m$
-  consumes outside the calls that it makes and $k$ the number of those calls.
-  So the internal nodes of $v_G$ outside the calls, and its extra leaves, are
-  at most $|B|^2 (u + k + 1)$, with $|B|$ the size of the body.
+  successful evaluation of an expression of the body inside $m$ on the path
+  that gives $v_G$. Let $u$ be the input that $m$ consumes outside the calls
+  that its body makes, and $k^+$ the number of those calls that consume
+  input; their matches are disjoint. Every iteration of a repetition but its
+  last consumes input, outside the calls that it makes or inside one of them
+  that consumes input, and the iterations of one repetition in distinct
+  evaluations of it on that path are disjoint, so the iterations of a
+  repetition number at most $u + k^+$ plus its evaluations. By induction on
+  the nesting of the repetitions of the body, an expression at nesting depth
+  $d$ then succeeds on that path at most $(d + 1)(u + k^+ + 1)$ times: once
+  for $d = 0$, and for $d > 0$ at most once in each iteration of the
+  repetition around it, which number at most
+  $u + k^+ + d(u + k^+ + 1) \le (d + 1)(u + k^+ + 1)$. The body has at most
+  $|B|$ expressions, each at a depth below $|B|$, with $|B|$ the size of the
+  body, so the internal nodes of $v_G$ outside the calls, and its extra
+  leaves, are at most $|B|^2 (u + k^+ + 1)$ together.
 
 From these:
 
@@ -14943,22 +14950,81 @@ From these:
   and calls inside $x$, which are those of $V$. So every judgment of condition
   4 on what a copy of $x$ copies, and the cases *Outside lambdas* of Lemma 6,
   hold of $v_G$.
-- *Own values.* An own capture of $V$ has an own value in $G$: its leaves are
-  own (the calls by induction), its extra leaves have constant size, and its
-  internal nodes outside the calls are at most a constant times $|m| + 1$, so
-  the size of $v_G$ is at most a constant times $|m| + 1$ plus the own values of
-  the calls, as *Own values* in Lemma 7 counts them.
-- *Sizes.* The inductions of *Own values* and *Size degrees above 1* in
-  Lemma 7 bound a value one level at a time: the value of a match apart from
-  the values of the calls on its recursion that it holds, with the calls
-  outside the recursion inside its own span and bounded by the induction on
-  components. In $G$ such a level has the leaves of the level of $V$, and
-  besides them at most $|B|^2 (u + k + 1)$ internal nodes and extra leaves of
-  constant size, by the item above, where $u + k$ is at most the own span plus
-  the calls on the recursion that it makes, which the count $N_{\mathcal{S}}$
-  of those inductions already counts. So the inductions go through for $G$
-  with larger constants, and every size degree $d \ge 1$ that the classifier
-  gives a capture of $V$ bounds its value in $G$. *Top sizes* in Lemma 11 is
+- *The excess of a level.* Let $\mathcal{S}$ be a strongly connected component
+  of the call graph of $V$, $m$ a match in $G$ of a rule of $\mathcal{S}$,
+  $\sigma$ its own span, the input that it consumes outside the matches of the
+  calls on $\mathcal{S}$ that its body makes, and $k_{\mathcal{S}}$ the number
+  of those calls. A call that is not on $\mathcal{S}$ and consumes input
+  consumes at least one unit of the own span, and such calls are disjoint, so
+  $k^+ \le \sigma + k_{\mathcal{S}}$, and $u \le \sigma$. By *Internal nodes*,
+  the internal nodes and extra leaves of the values that $G$ builds inside
+  $m$ outside the calls number at most
+  $I = |B|^2 (2\sigma + k_{\mathcal{S}} + 1)$. Sizes add over the parts of a
+  value, a list or a tuple counting one more than its elements and a node the
+  larger of its text and its captures, so the size of the value that $G$
+  gives a capture of the body inside $m$ exceeds the size of the value built
+  from the same leaves in the shape of $V$, each call holding its value in
+  $G$, by at most $c_0 I$, where $c_0 \ge 1$ bounds the size of an extra leaf
+  plus one. The number of its elements, when it is a list, exceeds that of
+  $V$ by at most one (*Sizes* below).
+- *Own values.* By induction on the components, from those that call no
+  other, as in *Own values* of Lemma 7, the value in $G$ of a match $m$ of a
+  rule of $\mathcal{S}$ whose rules and actions build own values in $V$ has
+  size at most $\alpha'_{\mathcal{S}}(|m| + N_{\mathcal{S}}(m)) - c$ for
+  constants $\alpha'_{\mathcal{S}}$ and $c$ given below, so at most a
+  constant times $|m| + 1$ by *Matches
+  nested in one match* there, which counts the matches of the parse tree in
+  $G$ and so holds of $G$. That proof bounds the value of $m$ by forms that
+  add the sizes of their parts and a constant, or, for a `map` or a fold over
+  an own list, a constant times the sizes and the number of the elements of
+  the list plus a constant, from the captures of $m$, each read at most $\mu$
+  times for a constant $\mu$ of the grammar, the values of the calls outside
+  $\mathcal{S}$, at most a constant times their input plus one by the
+  induction on components, and the values of the calls on $\mathcal{S}$ that
+  it holds. Every form is a sum with constant coefficients, so in $G$, where
+  the captures exceed those of $V$ by at most $c_0 I$ in size and one in
+  number of elements, the forms give at most $\gamma I$ more for a constant
+  $\gamma$ of the grammar, the product of $\mu$, $c_0 + 1$ and the largest
+  coefficient of a form and number of forms of one action. With the constant
+  $\beta$ of that proof, taken with the constants that this induction gives
+  the components that $\mathcal{S}$ calls, $|B|$ the largest body of $\mathcal{S}$ and
+  $c = \gamma|B|^2$, the value of $m$ in $G$ is at most
+  $$\beta(\sigma + 1) + c(2\sigma + k_{\mathcal{S}} + 1) + \sum_{m' \in H} \bigl(\alpha'_{\mathcal{S}}(|m'| + N_{\mathcal{S}}(m')) - c\bigr)$$
+  by the induction on the depth of the tree, where $H$ is the set of the calls
+  on $\mathcal{S}$ that it holds, $h$ of the $k_{\mathcal{S}}$ disjoint calls
+  on $\mathcal{S}$ that the body makes inside $m$. Let
+  $\alpha'_{\mathcal{S}} = \beta + 2c$. A rule outside $\mathcal{S}$ that the
+  body calls calls no rule of $\mathcal{S}$, so, with both sums over the
+  $k_{\mathcal{S}}$ calls, $|m| = \sigma + \sum |m'|$ and
+  $N_{\mathcal{S}}(m) = 1 + \sum N_{\mathcal{S}}(m')$, and the bound to show
+  is
+  $\alpha'_{\mathcal{S}}(\sigma + 1) - c + \sum \alpha'_{\mathcal{S}}(|m'| + N_{\mathcal{S}}(m'))$.
+  The value above is
+  $\beta(\sigma + 1) + c(2\sigma + 1) + c(k_{\mathcal{S}} - h) + \sum_{m' \in H} \alpha'_{\mathcal{S}}(|m'| + N_{\mathcal{S}}(m'))$,
+  and $\beta(\sigma + 1) + c(2\sigma + 1) = \alpha'_{\mathcal{S}}(\sigma + 1) - c$,
+  while each of the $k_{\mathcal{S}} - h$ calls outside $H$ adds at least
+  $\alpha'_{\mathcal{S}} \ge c$ to the sum of the bound, since
+  $N_{\mathcal{S}}(m') \ge 1$. So the bound holds, and an own capture of $V$
+  has an own value in $G$.
+- *Sizes.* *Size degrees above 1* in Lemma 7 bounds the values of the rules
+  of $\mathcal{S}$ that are not own one level at a time: a level, the value of
+  a match apart from the values of the calls on $\mathcal{S}$ that it holds,
+  has size at most $\delta n^d$ for a constant $\delta$, with $d \ge 1$, and
+  each call is held at most once. In $G$, by the same forms as in the item
+  above, a level has size at most
+  $\delta n^d + \gamma|B|^2(2\sigma + k_{\mathcal{S}} + 1)$. Summed over the
+  matches of $\mathcal{S}$ in the parse tree of $m$, whose own spans are
+  disjoint parts of $m$ and whose calls on $\mathcal{S}$ are the matches of
+  the tree but $m$, the value of $m$ in $G$ is at most
+  $\delta n^d N_{\mathcal{S}}(m) + \gamma |B|^2 (2|m| + 2N_{\mathcal{S}}(m))$,
+  which, since $|m| \le n \le n^d$ and $N_{\mathcal{S}}(m) \ge 1$, is at most
+  $(\delta + 4\gamma|B|^2) n^d N_{\mathcal{S}}(m)$, a constant times
+  $n^d \hat{n}$ by *Matches nested in one match*. A list of a repetition of
+  elements of degree $d$ has in $G$ at most one more element than in $V$, so
+  at most $\hat{n} + 1$, and the forms of condition 4 are sums and products
+  of their parts with constant coefficients, with $n^{e_i}$ for their parts;
+  so every size degree $d \ge 1$ that the classifier gives a capture of $V$
+  bounds its value in $G$, with a constant of the grammar. *Top sizes* in Lemma 11 is
   proved for every grammar whose copying operations satisfy condition 4 as the
   item on what a value holds gives it, so it holds of $G$. The number of
   elements of $v_G$, when it is a list, is at most that of $v_V$ plus one: N10
@@ -16518,7 +16584,7 @@ theorem covers such a parse.
    pieces of an edited text, which can copy the whole text in each parse after
    an edit. The memory that a Document keeps between parses is not a cost, and
    this proof does not bound it.
-7. **Elements of reshaped captures.** Argued, as claim 5 of Lemma 18 is, of
+7. **Elements of reshaped captures.** Proved, as claim 5 of Lemma 18 is, of
    which it is a part. Lemma 18 covers the values
    that actions build from a value that a rewrite of [Rewrites That Change
    Values](cost-view.md#rewrites-that-change-values) reshapes, and the
