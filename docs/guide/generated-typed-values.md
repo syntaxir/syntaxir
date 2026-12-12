@@ -116,8 +116,8 @@ have that type, though it inserts nothing.
   `parser.go` and `api.go` declare, so a grammar type may be called `Node`, `Parse` or `Walk`. The package also declares
   `TNode`, `Error`, `SXIRHooks` and, where the grammar uses them, `Unit`, `TupleN`, `SXIRNodeTypes`, `Missing` and
   `ErrorValue` (with `#missing`), and the constant `SXIRSchema_<digest>` that ties the parser to this package: a grammar type
-  with one of these names is an error. A field named like a field or method of `Span` or like a method of the typed
-  values (`Start`, `End`, `Range`, `TName`, ...) gets a trailing underscore, so `Start` and `End` always read the
+  with one of these names is an error. A field named `Span`, like a field or method of `Span` or like a method of the typed
+  values (`Span`, `Start`, `End`, `Range`, `TName`, ...) gets a trailing underscore, so `Start` and `End` always read the
   span.
 - **Values without spans.** Generated with `-opt spanless-values`, the values a parser returns carry no input range:
   a struct has no embedded `Span`, a node is a `TNode[T]` with only its `Value`, and the tuple and list nodes have

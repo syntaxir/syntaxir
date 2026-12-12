@@ -1,6 +1,6 @@
 # Typed APIs
 
-Arata Furukawa · Last revised 2026-11-27
+Arata Furukawa · Last revised 2026-12-12
 
 This proof shows that the typed APIs of the [generated parsers](../runtime/generated-parsers.md#typed-values)
 represent the types of the grammar: every type that a typed parse meets has a
@@ -28,7 +28,8 @@ and its theorem and corollary.
 
 - **(R1) Rows of Go.** The table of [Typed Values](../runtime/generated-parsers.md#typed-values)
   gives each grammar type a Go type: `int`, `string`, `bool`; `*T` for a struct
-  type `T` with its fields and a `Span`; `*TNode[T']` for `node[T]`, with
+  type `T` with its fields and, with positions (R7), a `Span`; `*TNode[T']` for
+  `node[T]`, with a `Value` and, with positions, a `Span`, with
   `*TNode[string]` for a string node and `*TNode[any]` for `node[_]`; `*N` for a
   named node type `N = node[T]`, a struct that embeds `TNode[T']`; `TupleN` or
   `Unit` for a tuple; `*Error`, `*Missing` and `ErrorValue` for `error` and
@@ -36,8 +37,9 @@ and its theorem and corollary.
   that is written in place with a struct or named node type member; a slice
   for `[]T`; `*int`, `*string`, `*bool` or a pointer to a tuple for `*T` where
   the Go type of `T` is a scalar or a tuple, and else the type of `T`; for a rule whose type is not declared the Go type of its value; `any`
-  for `_`, for the joins that the table gives no interface, and for a value that
-  closes a cycle of rules; and for an alias `A ~ T` the Go type of `T`. A join
+  for `_`, for a type that is not known, for `_|_` where it stands as the
+  element of `*_|_` or of `[]_|_`, for the joins that the table gives no
+  interface, and for a value that closes a cycle of rules; and for an alias `A ~ T` the Go type of `T`. A join
   without an interface whose members all have one Go type has that type and
   converts as its first member.
 - **(R2) Rows of TypeScript.** The TypeScript table gives each grammar type a
@@ -48,7 +50,8 @@ and its theorem and corollary.
   `number | bigint`, `string` and `boolean` for the scalars, the complete target
   for an alias, `RecoveredError`, `Missing` and `ErrorValue` for `error` and
   `missing`, the union of the members for a join of node types, and
-  `TypedValue` for the other joins and `_`, except that a join whose members
+  `TypedValue` for the other joins, `_`, a type that is not known and `_|_` as
+  the element of `*_|_` or `[]_|_`, except that a join whose members
   all convert alike has the type of its members.
 - **(R3) Conversion.** `ParseValue` and `parseValue` return the value of the
   start rule converted by its type, and the errors of the parse; a parse
@@ -73,6 +76,14 @@ and its theorem and corollary.
 - **(R6) Integers in TypeScript.** An `int` is a `number` when it is a safe
   integer and a `bigint` otherwise
   ([Generated TypeScript API](../runtime/generated-parsers.md#generated-typescript-api)).
+- **(R7) Values without spans.** A Go parser is generated with positions in its
+  typed values unless the option `spanless-values` is set. With the option, a
+  struct type has the same fields and no `Span`, `TNode[T']` and every node
+  type that embeds it hold only the `Value`, and `*Error` and `*Missing` keep
+  their `Span`; the grammar has the same values and errors, and what a value of
+  a struct or a node type holds is the same except the range. The option
+  applies to the typed values of Go; those of TypeScript always carry `start`
+  and `end` ([Values Without Spans](../runtime/generated-parsers.md#values-without-spans)).
 
 ## The Types of a Typed Parse
 
@@ -125,8 +136,15 @@ code or by its library, or generation fails with an error that names the type.
 - `[]T` and `*T`: their rows, for every $T$.
 - A rule whose type is not declared: the type of its value, which is a type of
   the parse, maps by its own row; a rule that closes a cycle stands for `_`.
-- `_`, `unknown`, `_|_` and `nil`: the row of `_`, `any` and `TypedValue`. No
-  value has type `_|_`, and `nil` is a value of `_`.
+- `_` and `unknown`: the row of `_` and of a type that is not known, `any` and
+  `TypedValue`.
+- `_|_`: a rule, a struct field, a list element and a cast of type `_|_` are
+  errors ([Top, Bottom, Join and Meet](../language/types.md#top-bottom-join-and-meet)),
+  and a tuple and a node with a part `_|_` are `_|_`, so `_|_` is a type of the
+  parse only as the element of the nil type `*_|_` and of `[]_|_`. The same row
+  gives it `any` and `TypedValue` there, so `*_|_` is `any` by the row of `*T`
+  and `[]_|_` is `[]any` by the row of `[]T`. No value has type `_|_`, so
+  nothing is converted by it.
 - An alias of a type other than a join of node types: its row, the type of its
   target.
 
@@ -136,25 +154,32 @@ in a generated package every name the rows use is declared. ∎
 
 ## Lemma 2 (Conversion Ends and Never Fails)
 
-For every type $T$ of a typed parse and every value $v$, including `nil`, an
-error value and a value that does not have type $T$, the conversion of $v$ by
-$T$ ends and gives a value of the Go type and of the TypeScript type of $T$.
+For every type $T$ of a typed parse and every well-formed value $v$ with
+$v : T$, the conversion of $v$ by $T$ ends and gives a value of the Go type and
+of the TypeScript type of $T$.
 
-**Proof.** The conversion is defined by cases on $T$ (R1 to R4), and each case
-gives a value of its target type for every $v$:
+**Proof.** The conversion is defined by cases on $T$ (R1 to R4), and in each
+case $v$ has the kind that $v : T$ gives it, and the case gives a value of its
+target type:
 
-- a scalar converts a value of its kind to itself and any other value to the
-  zero value of the Go type, `0`, `""` or `false` (R4);
+- a scalar converts a value of its kind to itself;
 - a struct, a node, a named node type, `error` and `missing` convert a value of
-  their kind to the typed form and any other value to `nil` or null (R4);
-- a join with an interface converts a node to the member chosen by (R3), and a
-  value that no member takes to `nil` or null, which the interface and the
+  their kind to the typed form;
+- a join with an interface converts a node to the member chosen by (R3) and
+  holds an error value as `*Error` or `*Missing`, which the interface and the
   union admit; a join of members of one Go type converts as its first member;
-- a list converts each element by the element type, and a value that is no
-  list to `nil` or null; a tuple converts each element by its type, and a
-  missing element or a value that is no tuple to the zero element; `*T`
-  converts `nil` to `nil` or null and another value by $T$;
+- a list converts each element by the element type, and a tuple each element
+  by its type, a missing element to `nil` (R4); `*T` converts `nil` to `nil` or
+  null and another value by $T$;
 - `any` and `TypedValue` take every value, converted by its own kind (R3).
+
+The specification names the conversion of a value that does not have the type
+in two places: an error value where a struct type is expected becomes `nil`
+(R4), and in TypeScript an incompatible recovered value becomes null. An error
+value does not have a struct type, so a value $v : T$ meets neither, and the
+proof does not use them. Lemma 3 converts a value of a type $B$ by a type $A$
+with the Go type of $B$; its cases show that the value has the kind that the
+case of $A$ takes, so the argument here applies to that conversion too.
 
 Each step either ends or converts a smaller value, an element, a field or the
 value of a node, or converts the same value by a type of lower rank, where the
@@ -212,8 +237,8 @@ the sum of the ranks of $A$ and $B$:
   - `*TNode[G]`: unnamed node types whose values have the Go type `G`, which
     differ at most in the captures that an inferred node type records, and,
     for `*TNode[any]`, `node[_]` and the node types that record their captures
-    and not their elements. Each converts a node to a typed node of its range
-    whose value is the text of a string node or the conversion of the node's
+    and not their elements. Each converts a node to a typed node, with its range
+    where the typed values carry ranges (R7), whose value is the text of a string node or the conversion of the node's
     value by its value type, and by the hypothesis the value types convert it
     alike. A value type whose Go type is `any`, and `node[_]`, convert the
     value by its own kind (R3);
@@ -225,17 +250,23 @@ In each case the conversions by $A$ and by $B$ coincide. ∎
 ## Lemma 4 (Conversion Keeps a Value of Its Type)
 
 Let $v$ be a well-formed value with $v : T$, for a type $T$ of a typed parse.
-Its conversion by $T$ represents $v$:
+Its conversion by $T$ represents $v$. A typed struct and a typed node **carry
+the range** of the value in TypeScript and in a Go parser generated with
+positions; in a Go parser generated with `spanless-values` they carry none,
+and the conversion keeps everything else that the value holds (R7). An error
+value and a `missing` value keep their range in every case.
 
 1. a scalar is itself, and in TypeScript an `int` is a `number` or a `bigint`
    of the same value (R6);
-2. a struct is the typed struct of the same type and range, each field set by
+2. a struct is the typed struct of the same type, with its range where typed
+   values carry it, each field set by
    the constructor is the conversion of its value by the field's declared type,
    and each field that it did not set holds the zero value of its Go type, or
    in TypeScript `""`, `false`, `0` or null (R4);
-3. a node of type `node[U]` is a typed node of the same range whose value is
-   the conversion of the node's value by $U$, its text for a string node; a node
-   of a named node type `N` is the typed `N` of the same range and value;
+3. a node of type `node[U]` is a typed node whose value is the conversion of
+   the node's value by $U$, its text for a string node, with its range where
+   typed values carry it; a node of a named node type `N` is the typed `N` of
+   the same value, and range where carried;
 4. a tuple is the tuple of the conversions of its elements, a list the list of
    the conversions of its elements, empty for the empty list and `nil` or null
    only for `nil`; `nil` is `nil` or null where the type is `*T`;
@@ -252,14 +283,16 @@ Its conversion by $T$ represents $v$:
 - For a scalar, $v$ is a value of that kind, which the scalar row keeps.
 - For a struct type `S`, $v$ is a struct of type `S` whose set fields hold
   values of their declared types; the struct row converts each field by its
-  type, and the induction hypothesis applies to each value. A field that is not
+  type, and the induction hypothesis applies to each value; it keeps the range
+  where typed values carry it (R7). A field that is not
   set reads as the zero value of its type (M7), and the typed field holds the
   zero value of its Go type (R4); that is the only place where the two differ,
   and the field reads back as unset.
 - For `node[U]`, $v$ is a string, tuple or list node whose value has type $U$;
-  the node row keeps the range and converts the value, by the hypothesis. For a
+  the node row converts the value, by the hypothesis, and keeps the range
+  where typed values carry it (R7). For a
   named node type `N = node[U]`, $v$ is a node named `N` with $v$ : `node[U]`,
-  and the row of `N` keeps the range and converts the value by $U$.
+  and the row of `N` converts the value by $U$ and keeps the range likewise.
 - For a tuple and a list, each element has its type, and the hypothesis applies
   to it. The empty list converts to the empty slice or array, not to `nil`
   (R1, R2).
@@ -300,8 +333,10 @@ of its start rule $s$ with a value $v$:
    code, and so is the type of every part of the typed value;
 2. converting $v$ ends without an error and gives a value of those types;
 3. the typed value represents $v$ as Lemma 4 says: the same structs, nodes,
-   ranges, texts, elements, scalars and recovered values, with absent fields
-   and elements as (R4) gives them.
+   texts, elements, scalars and recovered values, with absent fields and
+   elements as (R4) gives them, and with the ranges of the structs and nodes
+   except in a Go parser generated with `spanless-values`, whose typed value
+   holds everything but those ranges (R7).
 
 **Proof.** By the [Type Soundness](type-soundness.md) theorem and its corollary,
 $v$ is a well-formed value of type $T_s$. Lemma 1 gives part 1 for $T_s$ and
@@ -315,7 +350,7 @@ value returns the zero value or null, with the errors of the parse (R3). ∎
 | Every type that a typed parse meets has exactly one row of each table, and its typed form is declared | Lemma 1 |
 | Converting any value by any such type ends and does not fail | Lemma 2 |
 | Two types with one Go type convert a value of either alike | Lemma 3 |
-| Converting a value of its type keeps its content, up to the absent values of (R4) | Lemma 4 |
+| Converting a value of its type keeps its content, up to the absent values of (R4) and, without positions, the ranges of structs and nodes (R7) | Lemma 4 |
 | The typed value of a parse is total and faithful | Theorem |
 
 ## What the Proof Does Not Show

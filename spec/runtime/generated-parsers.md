@@ -229,7 +229,7 @@ The mapping of types is:
 | `[]T` | A slice; an empty list is an empty slice and not `nil` |
 | `*T` | `*int`, `*string` or `*bool` where the value of `T` is an `int`, a `string` or a `bool`, and a pointer to the tuple where it is a tuple, also when `T` is a rule or a join of one Go type that has such a value; otherwise the Go type of `T`. `nil` when absent |
 | A rule whose type is not declared | The Go type of its value (an action's value maps by the rows above): `*TNode[TupleN[E0, ..., En]]` for a tuple of known elements, `*TNode[[]E]` for a list, `*TNode[Unit]` for the unit `()`; `*TNode[any]` when the elements are not known; a rule with a declared type, `node[_]` included, always has the Go type of that type |
-| `_`, joins with basic members, with unnamed node members of one kind, or with members of different shapes, a value that closes a cycle of rules | `any`, holding the converted value |
+| `_`, a type that is not known, `_\|_` where it stands as the element of the nil type `*_\|_` or of the type `[]_\|_` of the empty list (so the first is `any` and the second `[]any`), joins with basic members, with unnamed node members of one kind, or with members of different shapes, a value that closes a cycle of rules | `any`, holding the converted value |
 | Alias `Alias ~ T` | A Go alias to the value type of `T` |
 
 - `TNode[T]` is `struct { Value T; Span }` (`struct { Value T }`, the library's `TValue`, without positions); `TupleN` is `struct { E0 E0; ...; En En }`
@@ -249,8 +249,8 @@ The mapping of types is:
   schemas do not compile together; the runtime relies on this when it reads a string
   node as its named node type. A grammar type named `Unit` is an error only when the generated
   code uses the empty tuple, and one named `TupleN` only when it uses a tuple of
-  that arity. A struct field named like a field or method of the embedded `Span`
-  (`Start`, `End`, `Range`) or like a method of the typed values (`TName`, ...)
+  that arity. A struct field named like the embedded `Span`, like a field or method of it
+  (`Span`, `Start`, `End`, `Range`) or like a method of the typed values (`TName`, ...)
   gets a trailing underscore in Go (`Start_`), so `Start` and `End` always read
   the span; the value still reads back under the grammar name. Every declared alias is exported.
 - After `#recover`, an error value in a list of a join type stays in the list as
@@ -291,6 +291,8 @@ of a parser that reads only values (configuration, data extraction):
 - The `TNode` of the types package has the layout of `struct { Value T; Span }` with positions and of
   `struct { Value T }` without them. The `Value` comes first, so the field order of `TNode` is `Value`, `Span`.
 - A typed `Document` returns span-free values the same way: reuse and edits do not depend on positions in the values.
+- The option applies to the typed values of Go. The typed values of TypeScript always carry `start` and `end`, and
+  naming the option has no effect on them ([Optimization Settings](optimization-settings.md)).
 
 Typed TypeScript output (`-types`) exports an interface for every struct
 and alias and the functions `parseValue` and `parseValueWithOptions`, which parse the
@@ -313,7 +315,7 @@ mapping is:
 | `error` (from `#recover`) | `RecoveredError \| null`; in a grammar with `#missing`, `ErrorValue \| null` |
 | `missing` (from `#missing`) | `Missing \| null`; `Missing` extends `Span` with `type` `"missing"`, `expected` and `message` |
 | Join of node types, declared by an alias or written in place | The TypeScript types of the members, `RecoveredError` (and `Missing` in a grammar with `#missing`) and null, which narrow by `type`; a value converts to its member as in Go |
-| Join with a member that is no node type, `_` | `TypedValue`, following the conversion of `any` in Go; a join whose members all convert alike has the type of its members, as in Go |
+| Join with a member that is no node type, `_`, a type that is not known, `_\|_` as the element of `*_\|_` or `[]_\|_` | `TypedValue`, following the conversion of `any` in Go; a join whose members all convert alike has the type of its members, as in Go |
 
 TypeScript keeps every grammar name. A struct field named `Start`, `End`, `Range`, `Span` or like a
 method of the typed Go values, which Go renames with a trailing underscore, keeps its name, since
