@@ -31,9 +31,10 @@ func iterateBody(vm *Program, r *state.Rule) func(p *state.Parser, min int) (*va
 // model. Action and predicate expressions are evaluated with host calls, because their depth is
 // determined by the grammar (not by the input).
 
-// ivmMachine is the state of the iterative-model VM for one parse: the VM state it runs Flow bodies
-// with, by reference, the stack and the pool of its frames and the result of the last longest
-// match. It is the driver state of the VM (Machine.driver), which points back here. Every run of
+// ivmMachine is the state of the iterative-model VM: the VM state it runs Flow bodies with, by
+// reference, the stack and the pool of its frames and the result of the last longest match. It
+// lives as long as its Machine, which a Document keeps from parse to parse; reset drops what one
+// parse left in it. It is the driver state of the VM (Machine.driver), which points back here. Every run of
 // the iterative loop on a machine shares it, whichever driver starts the run, so that the VM has one
 // stack of frames, one register file and one count of their memory (record 093).
 type ivmMachine struct {
@@ -64,11 +65,14 @@ func (mc *Machine) runner() *ivmMachine {
 	return im
 }
 
-// reset drops the state of the last parse, including frames that a parse that ended with a panic
-// left on the stack: the next parse starts with an empty stack and pool.
+// reset drops the state of the last parse: the stack with its storage, the pool and the last
+// longest match. A pop leaves the frame in the storage beyond the stack's length, and a parse that
+// ended with a panic leaves frames on the stack, so the storage holds frames, their nodes and the
+// memory of the deepest point of the parse. A Document keeps the machine between parses but counts
+// none of that memory, so reset lets the storage go instead of keeping it: the next parse starts
+// with no stack and grows its own.
 func (im *ivmMachine) reset() {
-	clear(im.stack)
-	im.stack, im.pool, im.attempt = im.stack[:0], framePool{}, state.OperatorsRuleAttempt{}
+	im.stack, im.pool, im.attempt = nil, framePool{}, state.OperatorsRuleAttempt{}
 }
 
 // iresult is the result of running a child.
