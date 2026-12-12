@@ -759,7 +759,7 @@ the evaluation of the same literal in the same state, so the
 **Carries.** The theorem takes every level of an Operators Rule to evaluate
 the `skip` and the operator parts of each of its rounds, as [Scope](#setting)
 states. The parse that the specification defines shares them through carries
-and charges fewer attempts than one without them, and the [Operator
+and charges at most the attempts of the same parse without them, and the [Operator
 Carries proof](operator-carries.md#theorem-carries-keep-the-outcome) gives
 each of $\mathcal{M}$ and $\mathcal{R}$ with carries the value, the errors
 and the insertions of the same parse without them. Both take the same carries,
