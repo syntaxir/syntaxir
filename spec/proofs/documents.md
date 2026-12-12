@@ -155,14 +155,14 @@ growth open at its start. Its examined range is the range of the call that
 Lemma 1 of the memoization proof gives for the key, which the recorded range
 contains, so both cases above apply to $w$ as they apply to the entry. Let
 $w'$ be the evaluation of the same call on $t_k$, at $p + \delta$ with
-$\delta = 0$ in the first case, in a context that holds growths of the same
-identities at $p + \delta$. Lemma 1 matches the steps of $w$ one to one with
+$\delta = 0$ in the first case, in a context that holds the growths of the context of $w$ at
+$p + \delta$ in place of $p$, the same identities shifted by $\delta$. Lemma 1 matches the steps of $w$ one to one with
 those of the evaluation of the call on $t_k$ outside every growth, calls
 included, at the positions shifted by $\delta$, and $w'$ takes those steps as
 long as none of its calls is answered with the current result of a growth
 open at its start. Such a call would be a call at $p + \delta$ of an identity
-of the context, and the step of $w$ matched with it a call at $p$ of the same
-identity, which $w$ does not make. So $w'$ reads no growth open at its start,
+of the context, and the step of $w$ matched with it a call at $p$ of the identity
+that it shifts, which $w$ does not make. So $w'$ reads no growth open at its start,
 and it is a witness of the identity on $t_k$. A present set that is the union
 of the present sets of calls evaluated on several earlier texts ((S) of the
 memoization proof) has a witness for each of its identities on the text on
