@@ -778,10 +778,10 @@ edit: edits that follow an outcome are not part of it.
 ## Compatibility and Support
 
 All three engine backends and both position units support documents. Generated Go
-parsers provide an opt-in `Document` with `NewDocument`, `Text`, `Edit`, `Parse`,
-`Stats` and `Node.Clone`, and, with typed values, `Document.ParseValue`; they have
-neither `EditBatch`, `Version`, `Unit`, `Snapshot`, `CacheStats`, `ResetHistory`
-nor change notifications. `Parse` reuses memoized results and resumes runs as
+parsers provide an opt-in `Document` with `NewDocument`, `Text`, `Unit`, `Edit`,
+`Parse`, `Stats`, `CacheStats`, `ResetHistory` and `Node.Clone`, and, with typed
+values, `Document.ParseValue`; they have neither `EditBatch`, `Version`,
+`Snapshot` nor change notifications. `Parse` reuses memoized results and resumes runs as
 the engine does, and their `Stats` counts both; `ParseValue` keeps a typed memo and
 repetition records of its own, which it reuses and resumes as `Parse` does.
 Generated TypeScript parsers provide an opt-in `Document` with `createDocument`,
