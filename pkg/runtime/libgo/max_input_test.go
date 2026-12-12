@@ -124,19 +124,9 @@ func TestDocumentParseMaxInput(t *testing.T) {
 		p.Pos = p.n
 		return nil, true
 	}
-	typed := &TRule{Rule: &Rule{Id: 0, Name: "main", Memo: true, DocMemo: true, Seen: -1}}
-	typed.Body = func(p *TParser, _ int) (any, bool) {
-		p.Pos = p.n
-		return nil, true
-	}
 	parsers := map[string]func(text string, o parseOptions) error{
 		"node": func(text string, o parseOptions) error {
 			_, err := testDocumentState(node, text, sxirinput.Bytes).parse(o)
-			return err
-		},
-		"typed": func(text string, o parseOptions) error {
-			d := &Document{State: testDocumentState(typed.Rule, text, sxirinput.Bytes)}
-			_, err := TypedDocumentParse(d, typed, o, noChunks{}, nil, func(v any) any { return v })
 			return err
 		},
 	}

@@ -34,6 +34,11 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // reads of the typed views that a parser generated with -types and -document declares (record 082):
 // ViewIs, ViewIsString, ViewScalar, ViewOptScalar, ViewKid, ViewText and ViewSlot, through which a
 // view reads the typed value of its type from a Node of the result, one field or element at a time.
+// A typed Document parses the Node result and reads it through the views, so version 61 removes the
+// typed parse of a Document: TypedDocumentParse, DocumentParseConverted, DocumentSliceKey,
+// TypedDocumentCloneBase and TypedDocumentCloneTask, the moves of reused values (TMove, TMover and
+// TMoveMatch, TMoveMatchV, TMoveError and TMoveMissing), the typed repetition runs (TRunState and the
+// Resume methods of TParser), TParser.DocumentCall and the field TParser.TypedDocument.
 // The library implements no version before 61. The library declares only the current version.
 // Version 56 reads and
 // writes the fields of a node through accessors (FieldAt, FieldValue, AllFields and the others), not

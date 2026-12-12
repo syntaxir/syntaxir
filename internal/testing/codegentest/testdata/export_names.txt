@@ -10,8 +10,6 @@ memoPut memoGet memoSlots memoSide longest undo toperatorsRuleAttempt operatorsR
 seen calls stride op listNode seenCalls
 seenRulePages repeats pages last at sparse deferMemo
 frame end
-typedMemo
-typedDocumentState
 push
 chunks
 profile rules stack

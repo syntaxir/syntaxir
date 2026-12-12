@@ -194,18 +194,6 @@ func (a *arena[T, S]) bytes() uint64 {
 	return uint64(n) * uint64(unsafe.Sizeof(*new(T)))
 }
 
-// retainedBytes estimates the bytes a typed Document keeps for later parses: its memo slots, the
-// entries in them and the run records.
-func (d *typedDocumentState) retainedBytes() uint64 {
-	n := uint64(len(d.slots)) * ptrBytes
-	for _, e := range d.slots {
-		for ; e != nil; e = e.next {
-			n += uint64(unsafe.Sizeof(tmemoEntry{})) + e.sideBytes()
-		}
-	}
-	return saturatingAdd(n, runBytes(d.runs))
-}
-
 // MemoryBytes returns the bytes of the values s has allocated.
 //
 // MemoryBytes is for generated parsers; not a stable API.

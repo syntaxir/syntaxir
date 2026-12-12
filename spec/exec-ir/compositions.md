@@ -168,17 +168,16 @@ row includes what its backends print into packages of their own.
 | Composition | Generated Go, nodes | Generated Go, typed values | The engine | TypeScript |
 |:--|:--|:--|:--|:--|
 | firstCall | `[]` | `[]` | `[]` | `[]` |
-| call | `[document, observe, missing, units]` | `[document, observe, missing, typed, units]` |  | `[missing, units]` |
-| callMemo |  | `[document, observe, missing, typed, units]` |  |  |
+| call | `[document, observe, missing, units]` | `[observe, missing, typed, units]` |  | `[missing, units]` |
+| callMemo |  | `[observe, missing, typed, units]` |  |  |
 | grow | `[missing, units]` | `[missing, typed, units]` | `[missing, units]` | `[missing, units]` |
 | invoke |  |  |  | `[]` |
 | invokePlain |  |  |  | `[missing]` |
-| observed | `[document, observe]` | `[document, observe, typed]` |  |  |
-| observedPlain | `[document, observe]` | `[document, observe]` |  |  |
+| observed | `[document, observe]` | `[observe, typed]` |  |  |
+| observedPlain | `[document, observe]` | `[observe]` |  |  |
 | unmemoized | `[missing]` |  |  | `[missing]` |
 | memoized | `[document, observe, missing, units]` |  |  | `[document, observe, missing, units]` |
 | document | `[document, units]` |  |  | `[document]` |
-| typedDocument |  | `[document, observe, missing, typed, units]` |  |  |
 | callBegin |  |  | `[document, missing, units]` |  |
 | callEnd |  |  | `[document, missing, units]` |  |
 | engineCallDoc |  |  | `[document, missing, units]` |  |
@@ -220,17 +219,17 @@ row includes what its backends print into packages of their own.
 | exprRhs |  |  | `[missing, units]` |  |
 | activationBegin |  |  | `[missing, units]` |  |
 | activationEnd |  |  | `[missing, units]` |  |
-| memoAdvance | `[document, units]` `[document]` | `[document, units]` `[document]` | `[document, units]` `[document]` | `[document]` |
-| runStart | `[document, units]` | `[document, units]` | `[budget, document]` | `[document, units]` |
-| runMore | `[document, units]` | `[document, units]` | `[budget, document]` | `[document, units]` |
-| runReuse | `[document, units]` | `[document, units]` | `[budget, document]` | `[document, units]` |
-| runPrefix | `[document, units]` | `[document, units]` | `[budget, document]` | `[document, units]` |
-| runResync | `[document, units]` | `[document, units]` | `[budget, document]` | `[document, units]` |
-| runTail | `[document, units]` | `[document, units]` | `[budget, document]` | `[document, units]` |
-| runNext | `[document, units]` | `[document, units]` | `[budget, document]` | `[document, units]` |
-| runBegin | `[document, units]` | `[document, units]` | `[budget, document]` | `[document, units]` |
-| runEnd | `[document, units]` | `[document, units]` | `[budget, document]` | `[document, units]` |
-| runFinish | `[document, units]` | `[document, units]` | `[budget, document]` | `[document, units]` |
+| memoAdvance | `[document, units]` `[document]` |  | `[document, units]` `[document]` | `[document]` |
+| runStart | `[document, units]` |  | `[budget, document]` | `[document, units]` |
+| runMore | `[document, units]` |  | `[budget, document]` | `[document, units]` |
+| runReuse | `[document, units]` |  | `[budget, document]` | `[document, units]` |
+| runPrefix | `[document, units]` |  | `[budget, document]` | `[document, units]` |
+| runResync | `[document, units]` |  | `[budget, document]` | `[document, units]` |
+| runTail | `[document, units]` |  | `[budget, document]` | `[document, units]` |
+| runNext | `[document, units]` |  | `[budget, document]` | `[document, units]` |
+| runBegin | `[document, units]` |  | `[budget, document]` | `[document, units]` |
+| runEnd | `[document, units]` |  | `[budget, document]` | `[document, units]` |
+| runFinish | `[document, units]` |  | `[budget, document]` | `[document, units]` |
 | equal | `[]` | `[]` | `[]` | `[]` |
 | index | `[]` | `[]` | `[]` | `[]` |
 | binary | `[]` | `[]` | `[]` | `[]` |

@@ -16,15 +16,13 @@ import (
 // same elements and count the same units. A recorded value of a Node parse is nil or a node of the
 // value model, whose kinds are the string, tuple, list and error nodes of the grammar and the struct,
 // tuple, list and basic values that an action builds (such as an int or a bool), so every recorded
-// value can move. A typed Document parse records the values of the typed library, which move by copy
-// (typed_document_runs.go).
+// value can move.
 
 // runKey is a repetition site and the position of a run of it.
 type runKey struct{ site, start int }
 
 // runRecordOf is a run of a repetition in the parse of the generation gen, whose elements have values
-// of type V: nodes in the node library (runRecord), values of the typed library in a typed Document
-// parse (trunRecord).
+// of type V: nodes in the node library (runRecord).
 type runRecordOf[V any] struct {
 	gen   uint32
 	elems []runElemOf[V]
@@ -40,9 +38,8 @@ type runElemOf[V any] struct {
 }
 
 type (
-	runRecord  = runRecordOf[*valueimpl.Node]
-	runElem    = runElemOf[*valueimpl.Node]
-	trunRecord = runRecordOf[any]
+	runRecord = runRecordOf[*valueimpl.Node]
+	runElem   = runElemOf[*valueimpl.Node]
 )
 
 // RunStateOf is a run of a repetition in progress in a Document parse, whose elements have values of
@@ -73,13 +70,10 @@ type RunStateOf[V any] struct {
 	reached0                int // the insertion sites reached at the start (missingState.reached)
 }
 
-// RunState is a run of the node library; TRunState one of a typed Document parse.
+// RunState is a run of the node library.
 //
-// RunState and TRunState are for generated parsers; not a stable API.
-type (
-	RunState  = RunStateOf[*valueimpl.Node]
-	TRunState = RunStateOf[any]
-)
+// RunState is for generated parsers; not a stable API.
+type RunState = RunStateOf[*valueimpl.Node]
 
 // ResumeOn reports whether a repetition resumes its run (flow.resumeOn): in a Document parse, outside
 // a lookahead.

@@ -111,10 +111,9 @@ func TestTypedResultsOutliveTheParser(t *testing.T) {
 }
 
 // TestTypedDocumentKeepsEarlierResults checks that a reparse of a typed Document after an edit leaves
-// the result of the parse before it unchanged, although the two share values and memo entries: the
-// reparse moves the values it reuses past the edit as copies, and sets no range of a cell that an
-// earlier result reaches through its published node (TMatch.TSetSpan). The new result holds the text of
-// its ranges of the edited text.
+// the result of the parse before it unchanged, although the two share nodes and memo entries: the
+// view of the earlier result materializes the same typed values after the reparse as before it. The
+// values of the new result hold the text of their ranges of the edited text.
 func TestTypedDocumentKeepsEarlierResults(t *testing.T) {
 	text := inputs.MinilangInput(40, 0)
 	doc, err := minip.NewDocument(text)
@@ -125,8 +124,8 @@ func TestTypedDocumentKeepsEarlierResults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	checkStringNodes(t, text, first)
-	kept := deepCopy(reflect.ValueOf(first), map[uintptr]reflect.Value{}).Interface()
+	kept := minip.MaterializeValue(first)
+	checkStringNodes(t, text, kept)
 	for i, at := range []int{len(text) / 2, len(text) / 4, 3 * len(text) / 4} {
 		// The Document counts code points, and the words of the text need not be ASCII.
 		at = utf8.RuneCountInString(doc.Text()[:strings.LastIndex(doc.Text()[:at], "// function")])
@@ -137,9 +136,9 @@ func TestTypedDocumentKeepsEarlierResults(t *testing.T) {
 		if err != nil {
 			t.Fatalf("edit %d: %v", i, err)
 		}
-		checkStringNodes(t, doc.Text(), v)
+		checkStringNodes(t, doc.Text(), minip.MaterializeValue(v))
 	}
-	if !reflect.DeepEqual(first, kept) {
+	if !reflect.DeepEqual(minip.MaterializeValue(first), kept) {
 		t.Error("reparses of the Document changed the result of the parse before them")
 	}
 }

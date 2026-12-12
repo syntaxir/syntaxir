@@ -253,16 +253,9 @@ func TestDocumentDiagnosticPublicationCancellation(t *testing.T) {
 	ctx := &diagnosticCancelContext{Context: context.Background(), done: make(chan struct{})}
 	o := normal
 	o.context = ctx
-	converted := false
-	out, err := DocumentParseConverted(d, o, func(n *valueimpl.Node, _ *BudgetControl, _ error) *valueimpl.Node {
-		converted = true
-		return n
-	})
+	out, err := d.parse(o)
 	if out != nil || !errors.Is(err, context.Canceled) {
 		t.Fatalf("diagnostic cancellation: %v %v", out, err)
-	}
-	if converted {
-		t.Fatal("diagnostic copying did not poll cancellation before conversion")
 	}
 	if len(d.memo.slots) != 0 {
 		t.Fatal("cancelled publication retained memo")

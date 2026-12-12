@@ -101,8 +101,8 @@ type BudgetControl struct {
 	// otherwise.
 	ctx context.Context
 
-	// memoryCounts are the memory the control counts itself; retained is what a typed Document
-	// retains from earlier parses. The memory check adds the counters of the parser and the typed
+	// memoryCounts are the memory the control counts itself; retained is what a Document retains
+	// from earlier parses. The memory check adds the counters of the parser and the typed
 	// state attached by attachMemory (memoryUsed).
 	memoryCounts
 	memP   *Parser

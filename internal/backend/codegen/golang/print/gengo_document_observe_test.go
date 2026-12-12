@@ -253,7 +253,7 @@ func observedLib(t *testing.T) string {
 	}
 	patch, check := codegentest.GoLibPatch(t, func(name, src string) string {
 		switch name {
-		case "document.go", "typed_document.go":
+		case "document.go":
 			// The probe sees the observation that the parse and its budget control hold, between its
 			// creation and the release that must clear it (released).
 			const release = "\n\tdefer p.releaseObservation()"
@@ -261,13 +261,11 @@ func observedLib(t *testing.T) string {
 		case "call_exec.go":
 			// The printed calls name the stored entry entry and the reused entry e.
 			// The node store records the examined input in a Document and in an observed parse from
-			// scratch alike; the hook keeps the Document's. The typed store is the one of the Document
-			// call, the only typed call that records a positional rule's entry as pinned.
-			stores := []string{"if p.Document != nil {\n\t\t\t\t\tentry.examined, entry.from, entry.pinned = uint32(p.docExamined), int32(p.docLow), false\n",
-				"\t\t\tentry.examined, entry.from, entry.pinned = uint32(p.docExamined), int32(p.docLow), false\n\t\t\tif r.Positional"}
-			// The node runtime's hit is the one that moves the entry in a Document (documentMove); the typed
-			// runtime's is the one that moves its value (typedMove).
-			hits := []string{"p.documentMove(e)) && !p.insertsRule(r) {\n\t\tp.Observation.memoHit()\n\t\tif p.track {\n\t\t\t", "typedMove(e) && !p.insertsRule(r.Rule) {\n\t\tp.Observation.memoHit()\n\t\t"}
+			// scratch alike; the hook keeps the Document's. A typed Document parses Nodes, so the node
+			// calls are the only ones a Document runs.
+			stores := []string{"if p.Document != nil {\n\t\t\t\t\tentry.examined, entry.from, entry.pinned = uint32(p.docExamined), int32(p.docLow), false\n"}
+			// The hit is the one that moves the entry in a Document (documentMove).
+			hits := []string{"p.documentMove(e)) && !p.insertsRule(r) {\n\t\tp.Observation.memoHit()\n\t\tif p.track {\n\t\t\t"}
 			keep := "ExaminedHook(r.Name, p.position(start), min, p.position(p.docExamined), false); "
 			for _, old := range stores {
 				at := strings.Index(old, "entry.")
