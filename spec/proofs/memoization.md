@@ -625,7 +625,8 @@ state $1$ reads only a growth of $L$ at $p$ that began in state $1$, and
 grows $L$ there otherwise. The identity of a growth and of a call is thus
 $g = (L, \ell, \mu)$, where $\mu$, whether it inserts, is $1$ for an inserting
 leader in state $0$ and $0$ otherwise, as the identity of a growth of
-[Left Recursion](../language/parser-expressions.md#left-recursion) states, and
+[Left Recursion](../language/parser-expressions.md#left-recursion) and
+[Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules) state, and
 open growths, reading and present sets in [Setting](#setting) refer to these
 identities. A growth that a call reads at $p$ is still one of its cycle at
 $p$, so Lemma 2 and its proof are unchanged, and Lemmas 3 and 4 hold with
