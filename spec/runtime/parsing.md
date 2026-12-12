@@ -409,8 +409,8 @@ Memoization has the following observable consequences, and no others.
   so the calls in a trace and the evaluations that a profile counts can differ
   between the engine and generated parsers. The value, the positions, the
   recovered errors, the syntax error and the [compute units](#compute-units)
-  do not, and neither does what the memo holds, so the outcome of the
-  [nesting limit](#limits) does not differ either.
+  do not, nor does what the memo holds, with or without limit controls: the
+  memo is observable through the nesting limit (above) in every parse.
 
 ## Time and Memory
 
@@ -571,8 +571,9 @@ evaluation of the grammar together with the store policy of the memo, which
 [Evaluations of Rules](#evaluations-of-rules) states exactly and which every
 backend follows. A parser that skips an alternative or a call without
 evaluating it, or answers a call of a leaf rule from an earlier evaluation
-([Evaluations of Rules](#evaluations-of-rules)), counts the events that the evaluation would have counted, and,
-with limit controls, leaves the memo as the evaluation would have left it (see the end of
+([Evaluations of Rules](#evaluations-of-rules)), counts the events that the
+evaluation would have counted, and leaves the memo as the evaluation would
+have left it, with or without limit controls (see the end of
 [Evaluations of Rules](#evaluations-of-rules)).
 
 In a parse that recovers errors, a memo entry, a result of a growth or an
@@ -1001,9 +1002,10 @@ failure. In a parse that does not record expectations the skip records no
 expected item, but outside a lookahead and the `skip` of an Operators Rule it
 still moves the farthest position to the position when the position is past
 it, as the evaluation would.
-With limit controls, a skip leaves the [compute units](#compute-units) and the
-memo as the evaluation that it skips would leave them, or the parser
-evaluates the alternative. The test of the next character is no event: it
+A skip leaves the memo as the evaluation that it skips would leave it, with or
+without limit controls. With limit controls it also counts the
+[compute units](#compute-units) of that evaluation. A parser that cannot do
+both evaluates the alternative. The test of the next character is no event: it
 examines input without advancing, so a guard counts nothing of its own. The
 skip makes the calls of the outcome in order, each nested in the call that
 enters it: it counts each call and the key of each call of a rule that the
@@ -1020,9 +1022,9 @@ or the compute units of a parse. The memo is observable through the compute
 units and the [memory count](#memory-limit) of a parse with limit controls,
 which counts memo entries, through the [nesting limit](#limits), since a call
 that the memo answers does not nest, and through a [Document](documents.md),
-which keeps it for later parses; otherwise a memo entry answers a call as its evaluation
-would. So parsers do not differ in what the memo holds either, with or
-without limit controls: a skip stores the failures of the calls that it
+which keeps it for later parses; otherwise a memo entry answers a call as its
+evaluation would. So parsers do not differ in what the memo holds either, with
+or without limit controls: a skip stores the failures of the calls that it
 passes over exactly where the evaluation would store them.
 
 A parser may also skip an alternative through leading trivia. The way to the
@@ -1051,7 +1053,9 @@ evaluate the alternative.
 A **leaf rule** is a rule that an ordinary parse does not memoize (the first
 exception above), that is no leader, is on no cycle of the call graph, reads no
 variable, is no Operators Rule, has no `#recover`, `#missing` or `#stream` in
-its body and calls only leaf rules; the value-free twin of a leaf rule is one
+its body, has no repetition in its body that is a [scan site](#scan-sites), a
+[run site](#run-sites) or a [skip-run site](#skip-runs), whose walks keep
+state, and calls only leaf rules; the value-free twin of a leaf rule is one
 too. In a parse that is neither a stream nor a parse of a Document, that is not
 observed and that inserts no missing tokens, a parser may answer a call of a
 leaf rule from an earlier evaluation of the rule at the same position in the
