@@ -80,7 +80,8 @@ func IncrementalInsertionCorpus() []Case {
 }
 
 // InsertionCases returns grammars with #missing and inputs on which a parse inserts missing tokens: in
-// sequences, repetitions, memoized and left-recursive rules, Operators Rules, lookaheads, @error labels
+// sequences, repetitions, memoized and left-recursive rules, leaders that insert called again where they
+// grew and in a lookahead of their growth, Operators Rules, lookaheads, @error labels
 // and predicates over the missing value, and inputs that need more insertions than a small limit.
 func InsertionCases() []Case {
 	return []Case{
@@ -108,6 +109,10 @@ func InsertionCases() []Case {
 			Inputs: []string{"let a;", "let a", "let alet b;", "lex a;let b", ";;"}},
 		{Name: "left recursion only through an insertion", Src: "rule main = a $$\nrule a = \"(\" #missing a \"x\" / \"y\"",
 			Inputs: []string{"y", "(yx", "yx", "yxx", "x", ""}},
+		{Name: "a leader that inserts, called again where it grew", Src: "rule main = x x $$\nrule x = x \"a\" / \"]\" #missing",
+			Inputs: []string{"", "]", "]]", "]a", "a", "]a]a"}},
+		{Name: "a leader that inserts, called in a lookahead of its growth", Src: "rule main = x $$\nrule x = x \"a\" / &x \"b\" / \"]\" #missing",
+			Inputs: []string{"b", "", "]", "ba", "]a", "a"}},
 	}
 }
 
