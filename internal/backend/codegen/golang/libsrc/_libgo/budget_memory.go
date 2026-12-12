@@ -139,8 +139,9 @@ func (p *Parser) heldBytes() uint64 {
 		n += uint64(len(s.bs)) + uint64(len(s.marks))*2*intBytes + uint64(s.reader.Size()) + uint64(cap(s.lines))*8
 		n += uint64(cap(s.nlStarts))*intBytes + uint64(cap(s.tail.errors))*ptrBytes + s.tail.bytes
 	}
-	if p.Env != nil && (p.g == nil || p.Env != p.g.initEnv) {
-		// The environment in use, which a stream keeps after it returns the copies made before.
+	if p.Stream != nil && p.Env != nil && (p.g == nil || p.Env != p.g.initEnv) {
+		// The environment in use, which a stream keeps after it returns the chunks of the copies made
+		// before. A batch parse counts it with those chunks (envChunks).
 		n += uint64(p.envDepth+1) * envNodeBytes
 	}
 	n += uint64(cap(p.KidStack)+cap(p.saved)+cap(p.created))*ptrBytes + uint64(cap(p.Recovered))*recEntryBytes
