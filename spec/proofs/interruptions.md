@@ -1,216 +1,237 @@
 # Interruptions
 
-Arata Furukawa · Last revised 2026-11-09
+Arata Furukawa · Last revised 2026-12-13
 
-This proof shows that an interruption of a parse is atomic, and what is the
-same for every run of a backend. An interruption is a
-[cancellation or an exhausted limit](../runtime/parsing.md#cancellation-and-compute-limits).
-The proof shows that a reservation of budget either proceeds in full or
-interrupts before the work it covers, that no grammar construct absorbs an interruption, that an interrupted
-parse returns no partial value and leaves nothing behind that a later parse
-could read, that a stream keeps what it delivered, and that the reservations of
-a backend, and so the point where a budget stops a parse and the error it
-reports, are a function of the grammar, the input and the options.
+This proof shows what an interruption of a parse decides, exposes and leaves
+behind. An interruption is a
+[cancellation or an exhausted limit](../runtime/parsing.md#cancellation-and-compute-limits):
+a parse counts the compute units of its events after they happen and compares
+the count with the limit at checks, and a check also observes the context and
+the memory count. The proof shows that a compute limit stops a parse exactly
+when the total of the parse exceeds it, wherever a backend places its checks;
+that the two merged comparisons of a stream under its default limit decide as
+a check before each demand; how far a parse runs past the limit and what its
+error reports; that the work of a sized event is not done when its units stop
+the parse; how late a cancellation is observed and in which order a check
+reports; that nothing absorbs an interruption; that an interrupted parse
+returns no partial value; that a stream keeps what it delivered, and that a
+limit exposes the same deliveries on every backend; and that an interruption
+leaves nothing behind that a later parse could read.
 
-It covers the engine's three backends (closure, recursive
-bytecode, iterative bytecode) and generated Go, for batch parses, recognition,
-typed parses, [streams](../runtime/streaming.md) and
-[Documents](../runtime/documents.md). Generated TypeScript has its own counter,
-which this proof does not analyze. A parser generated without limit controls
-has no counter and no checkpoints: only the input and depth limits, which it
-checks without them, can stop it. The proof is about the parsers that have them.
+It covers the engine's three backends (closure, recursive bytecode, iterative
+bytecode), generated Go and generated TypeScript, for batch parses, parses
+from a reader, recognition, typed parses,
+[streams](../runtime/streaming.md) and [Documents](../runtime/documents.md).
+The rules it cites are stated for the engine and for every parser generated
+with limit controls, so the lemmas hold of each of them alike; where generated
+TypeScript has another form of a rule, the proof names it
+(*Generated TypeScript*). A parser generated without limit controls counts no
+units and has no checks: only the input and nesting limits, which need none,
+can stop it. The proof is about the parsers that have them.
 
-## Definitions From the Specification
+## Rules of the Specification
 
-The proof cites the following, and no other rule about interruptions.
+The proof cites the following rules, named as it uses them, and no other rule
+about interruptions.
 
-- **(C1) Reservations.** A reservation is checked before the corresponding work
-  begins; if it exceeds the remaining allowance, that work is not performed.
-  Decoding is the one exception: a reservation may follow the decode of at most
-  one character (at most 4 bytes) and must precede storing or using that
-  character. The budget counter is monotonic for one invocation and resets on
-  the next call.
-- **(C2) Fatal interruptions.** Cancellation and exhausted limits are fatal
-  interruptions, not ordinary syntactic mismatches. Ordered choice,
-  predicates, recovery and other grammar constructs cannot absorb them.
-- **(C3) No partial result.** An interrupted batch parse returns no partial
-  Node or typed value.
-- **(C4) Streams.** Elements already delivered to the caller remain delivered;
-  the parser does not retract them. A blocked reader or caller callback cannot
-  be preempted; cancellation is observed after the call returns.
-- **(C5) Documents.** A cancellation or option error detected before execution
-  has touched reusable state preserves its valid caches and last statistics.
-  Once execution starts, an interruption clears execution memo and repetition
-  state before the next attempt. Fully completed input tables may be retained,
-  but incomplete tables are never published and are discarded. A retry with
-  fresh invocation controls must produce the same result as parsing the
-  current text from scratch.
-- **(C6) Charges.** The budget counter adds the inspected elements of the input
-  representation and the backend's execution steps, one unit each. Charges are
-  not rolled back by backtracking, and their values depend on the backend, the
-  position unit and the generated artifact. For a given artifact, input and
-  options they are the same on every run: the storage that an earlier parse
-  left in a reused parser, and when a collection releases it, never change
-  them. A stream also charges one unit for each call to its reader's `Read`,
-  so its spend depends on how the reader splits the input as well.
-- **(C7) Errors.** A cancelled context returns the error of the context; an
-  exhausted limit returns an error that matches `ErrLimit` and carries the
-  limit, the amount used and the amount requested. An input over `Input`
-  fails with `LimitInput` before a context is consulted.
-
-[Checks and Interruptions](../runtime/parsing.md#checks-and-interruptions)
-states when a reservation is atomic. This proof uses the word for an
-interruption as the conjunction of the following, each of which is stated or
-implied above.
-
-1. **Atomic reservation.** A reservation proceeds whole, with the work it
-   covers, or interrupts, and the work it covers is not performed (C1).
-2. **Final.** An interruption ends the invocation, and nothing inside it
-   absorbs or replaces it (C2).
-3. **No partial result.** The invocation returns the interruption and no
-   value (C3), except for the elements of a stream that were delivered (C4).
-4. **No residue.** No state outlives the invocation from which a later
-   invocation could give a result that differs from the one it gives from
-   fresh state (C5).
+- **(U) Units.** A parser with limit controls counts compute units at the
+  logical events of
+  [Compute Units](../runtime/parsing.md#compute-units), and the **total** of a
+  parse is the sum of its events when it runs to its end with no limit.
+  Backtracking takes no units back. Reading the input of a stream, delivering
+  its elements, the callbacks of the caller, observing a parse and the work
+  that only a Document does are no events.
+- **(B) Backends.** The total is that of the plain evaluation of the grammar
+  with the store policy of the memo, which
+  [Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules) states
+  exactly and every backend follows, and with the records and carries whose
+  reuse [Compute Units](../runtime/parsing.md#compute-units) states. A parser
+  that skips an alternative without evaluating it counts the events that the
+  evaluation would have counted and, with limit controls, leaves the memo as
+  the evaluation would have left it. A value-free twin makes the calls and the
+  compute units of its rule, and which of the two a call evaluates is no
+  choice of a backend or of an optimization setting. Every backend counts the
+  same events, so the total of a parse is the same on every backend and at
+  every optimization setting for the same grammar, input and options
+  ([Cancellation and Compute Limits](../runtime/parsing.md#cancellation-and-compute-limits)).
+- **(L) Logical state.** The events of a parse follow from the grammar, the
+  input, the options and the values of the parse, never from the address,
+  capacity or contents of reusable storage, the order of iteration over a map,
+  or time. The units of a Document parse are a function of the operations on
+  the Document since its creation, provided that no earlier operation was
+  interrupted by a context.
+- **(N) Counting.** A parse adds the units of its events to its counter in any
+  grouping, but never before the event happens. A **sized event**, a value of
+  n elements or bytes, a string comparison, a key, a suffix copy or a text of
+  a stream, adds its n units once, when n is known and before its work, and
+  has begun when it adds them.
+- **(K) Checks.** A check first adds the units of the events performed so far
+  that are not yet added, and then compares the counter with the limit. A
+  parse checks (1) at the entry of each call of a rule on a cycle of the call
+  graph and at each step of a growth; (2) at the back-edge of each loop, and
+  in a loop that scans input after each chunk of at most B = 4096 units; (3)
+  after each sized event, before its work; (4) before each delivery to the
+  caller: a stream element, a commit, or a callback with recovered errors;
+  (5) in a stream under the default limit, before each demand, where the
+  demands inside one literal or one chunk of a scan may be checked together
+  after it by two comparisons (Lemma 6); (6) at the end of the parse, before
+  its outcome is returned. A parse may check more often. The units of a path
+  between two checks stay within K = max(4096, A), where A is the length of
+  the longest literal of the grammar, which a check never splits.
+- **(S) Stopping.** A parse stops at the first check that finds the counter
+  above the limit, and ends with a `LimitError` of kind `LimitCompute`.
+- **(O) Observing.** A check observes the context, and then the memory count
+  of a finite memory limit, when at least 256 units have been counted since
+  they were last observed; the check at the end of the parse observes both
+  whatever the units since. An observation that finds no error starts the
+  interval again. At every check the context comes first, then the memory
+  count, then the compute limit. A count above `Memory` fails the parse with a
+  `LimitError` of kind `LimitMemory`
+  ([Memory Limit](../runtime/parsing.md#memory-limit)).
+- **(D) Deliveries keep their place.** No check is moved or merged across the
+  delivery of a stream element or of recovered errors to a callback, any
+  other callback of the caller, or the commit of an element, and every backend
+  checks before each of them.
+- **(T) Streams.** The emission of an element observes the context before it
+  calls the callback and again after the callback returns, and the commit of
+  the element follows, demands no input and counts its events after that
+  second observation, on every backend. An error other than the end of the
+  input that a reader returns together with data wins over a cancellation
+  first observed after that read. A stream under the default limit has the
+  limit $\max(2^{20}, 1024\,d)$, where $d$ is the number of units up to the
+  furthest position that the parser has demanded so far; $d$ depends on the
+  input and the grammar, not on how the reader splits the input
+  ([Default Limits](../runtime/parsing.md#default-limits)). A parse from a
+  reader of chunks takes the same default.
+- **(A) Nothing absorbs an interruption.** `#recover`, ordered choice,
+  lookaheads and repetitions are evaluated by failing, not by catching an
+  interruption; predicates and bindings of typed parsers catch only the
+  run-time error of an action; tracing passes an interruption on.
+- **(R) Results.** Cancellation and exhausted limits are fatal interruptions,
+  not syntactic mismatches. An interrupted batch parse returns no partial node
+  or typed value. Elements of a stream that were delivered remain delivered. A
+  blocked reader or callback cannot be preempted; a cancellation is observed
+  after the call returns.
+- **(C) Documents.** A cancellation or option error detected before execution
+  has touched reusable state preserves the valid caches and the last
+  statistics. Once execution starts, an interruption clears the memo and
+  repetition state before the next attempt. A cache of the input is published
+  only after the work that builds it, with no check between the steps that
+  publish it, so it is complete or absent. If the publication of the
+  diagnostics is interrupted, no result is returned and the reusable state is
+  cleared ([Parsing](../runtime/documents.md#parsing),
+  [Interruption](../runtime/documents.md#interruption)). Under a finite
+  `Memory`, the count of a parse starts at the bytes that the Document
+  retains; if they alone exceed `Memory`, the Document drops them before the
+  parse, as `ResetHistory` does, and parses from scratch, and an interruption
+  by the memory limit clears what was retained
+  ([Memory Limit](../runtime/parsing.md#memory-limit)).
+- **(E) Errors.** A cancelled context returns the error of the context. A
+  `LimitError` of kind `LimitCompute` has `Limit`, the resolved limit, `Used`,
+  the counter at the check that stopped the parse, and `Requested`, which is
+  zero. One of kind `LimitMemory` has `Limit`, `Used`, the count, and
+  `Requested` zero. An input over `Input` fails with `LimitInput` before a
+  context is consulted.
 
 ## Setting
 
 An **invocation** is one call of an entry point: a parse, a recognition, a
-typed parse, a stream parse, a Document parse or the creation of a Document. It
-has a control $\mathcal{C}$ with the limit $B$, a context that can be cancelled
-(or none), the counter $u$ of units reserved, and the counter $s$ of units
-reserved since the last observation of the context.
+typed parse, a stream parse, a Document parse or the creation of a Document.
+It is **controlled** when it has a finite compute limit, a context or a finite
+memory limit; a zero `Compute` selects the default, so an invocation that sets
+nothing is controlled. An invocation with `Compute` `Unlimited`, no context
+and no finite `Memory` runs without a control, and the proof is not about it.
 
-Every parse has a budget. $B$ is the resolved budget: the `Compute` limit that the
-options give, or the default $\max(2^{20}, 1024\,n)$ for `n` units of input,
-which is resolved once per entry point from the input it receives (and for a
-Document, at each `Parse`, from its current text). `Unlimited` is the largest
-value and disables the budget. An invocation is uncontrolled, and cannot be
-interrupted, only if its budget is `Unlimited` and it has no context, or if the
-parser was generated without limit controls. The proof is about the others.
-A stream does not know `n`, and its default budget is $B_t = \max(2^{20},
-1024\,d_t)$, where $d_t$ is the number of units up to the furthest position
-that the parser has demanded from the stream at the time of the reservation.
-It never shrinks, and it depends on the input and the grammar, not on how the
-reader splits the input. A Document parse leaves out,
-under every budget, the work that only a Document does (its **Document units**: the application of
-pending edits, the moves of reused values, the recorded runs, the extra units
-of decoding the characters of its text, the copy of the diagnostics, and the
-capture and comparison of the output of a `Snapshot` or of a `Parse` with
-change notifications): the
-reservation of $d$ Document units raises $B$ by $d$ before it is made, and a
-limit error reports $B - \delta$ and $u - \delta$ for the $\delta$ Document units reserved so
-far. So for a
-stream and for a Document $B$ is a function of the
-point of the reservation, written $B_i$ at the $i$th reservation, and never
-shrinks, and a constant for every other invocation.
+The **events** of an invocation are the logical events that it performs, in
+the order of evaluation, each with its units. For a point $x$ of the
+evaluation, $U(x)$ is the sum of the units of the events performed before $x$.
+The **counter** $u$ is the sum of the units added so far, so $u \le U(x)$ at
+every point $x$ by (N), and $u = U(x)$ when $x$ is a check, by (K). The
+**run without a limit** of an invocation is the same invocation with `Compute`
+and `Memory` `Unlimited` and no context, and $T$ is its total.
 
-A **reservation** of $n$ units is made before the work it covers. A
-**checkpoint** observes the context without reserving. The interval of polling
-is $I = 256$ units. The reference reservation $\mathrm{Charge}(n)$, which
-[Checks and Interruptions](../runtime/parsing.md#checks-and-interruptions)
-states, is:
+The **limit** $L$ is the resolved compute limit. It is a constant for an
+invocation with an explicit `Compute`, and for one whose default is that of a
+known length: a batch parse, a recognition, a parse from a source with a size,
+and each `Parse` of a Document, from the text it holds. For a stream and a
+parse from a reader of chunks under the default it is $L(d) = \max(2^{20},
+1024\,d)$ (T), a function of the point of the evaluation that never
+decreases. A **demand** asks the stream for the unit after the furthest
+position demanded so far, and raises $d$ by one.
 
-1. $\mathrm{poll}$ holds if $s + n \ge I$, and $\mathrm{exceed}$ holds if
-   $u + n > B$ (computed without overflow).
-2. If $\mathrm{poll}$ or $\mathrm{exceed}$ holds and the context has an error,
-   the invocation is interrupted with the error of the context.
-3. Otherwise, if $\mathrm{exceed}$ holds, it is interrupted with a limit error
-   (C7).
-4. Otherwise $u \leftarrow u + n$ (saturating), and $s \leftarrow 0$ if
-   $\mathrm{poll}$ and $s + n$ otherwise. The reservation returns and the work
-   follows.
+Checks, deliveries (the calls of the element callback and of the diagnostic
+callback), commits, demands and the end of the parse are points of the
+evaluation. For a check $c$, write $n(c)$ for the units of the sized event
+that $c$ follows as its check (3), and $n(c) = 0$ when it follows none.
 
-A checkpoint interrupts with the error of the context if it has one, and
-otherwise sets $s \leftarrow 0$. An interruption leaves the reservation or the
-checkpoint that raises it without returning to the work after it. The rules
-that the proof cites do not fix the units used and requested that a limit error
-reports, nor the counters that an interruption leaves; the interruption ends
-the invocation, and no step of it reads them again.
+## Lemma 1 (the Counter and the Decision)
 
-The charge sequence of an invocation is the sequence $n_1, n_2, \dots$ of its
-reservations, in order, together with the positions of its checkpoints among
-them and, for a Document, which of the reservations are of Document units.
+1. Let $x$ be a delivery, a commit, a demand or the end of a parse, and let no
+   interruption come before $x$. Then $U(x)$ is the same on every backend and
+   at every optimization setting, and for a given artifact on every run.
+2. Let the limit $L$ of an invocation be a constant, and let no observation of
+   it find an error of the context or an exceeded memory limit. The invocation
+   ends with `LimitCompute` if and only if $T > L$, on every backend, at every
+   optimization setting and whatever extra checks a backend places.
 
-## Rules of Reservations
+*Proof.* Part 1. The specification fixes the evaluations that a parse makes
+and the events of each: the plain evaluation of the grammar, the store policy
+of the memo, the records and the carries are the same rules for every backend,
+and a twin counts as its rule (B). A backend chooses only the alternatives
+that it skips, the grouping of its additions and its extra checks. A skip
+counts, at the place of the alternative, the events that the evaluation of the
+alternative would count, and leaves the memo as that evaluation would, so the
+calls after it are answered as after the evaluation (B). The evaluation that a
+skip stands for fails at its position after the calls on the way to a
+terminal, and for a skip through trivia after the walk of a scan
+([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)): it
+contains no delivery and no commit, and it examines the input that the skip
+examines, the next character or the run and the character after it, so it
+makes the same demands. So the events before $x$ on one backend are those on
+another, apart from the events of skipped evaluations, which are counted in
+the same place relative to $x$ with the same units. The grouping and the
+checks change no event. The events depend on the logical state only (L), so
+they repeat on every run.
 
-The proof also cites the following rules of [Checks and Interruptions](../runtime/parsing.md#checks-and-interruptions),
-numbered as the proofs below use them.
+Part 2. The counter never decreases, because backtracking takes no units back
+(U) and additions are sums of events (N). Until a check stops it, the
+invocation performs the events of the run without a limit: a check that does
+not stop the parse changes nothing that an evaluation reads, and the events
+are a function of the logical state (L). So at every check $c$ the counter is
+$U(c) \le T$, a part of the sum that $T$ is.
 
-- **(A1) Precedence.** A context error observed at a reservation that polls
-  or exceeds wins over exhaustion (step 2 before step 3). A non-end-of-input
-  error that a reader returns together with data wins over a cancellation
-  first observed after that read. `LimitInput` precedes the context (C7).
-- **(A2) Atomic reservations on every backend.** A reservation of $n$ units
-  either proceeds and adds $n$ to the units used, or interrupts with a limit
-  error or with the error of the context, and the work that it covers is
-  performed only if it proceeds. The runtime of generated Go reaches the same
-  sums of units used as $\mathrm{Charge}$, and so exhausts the budget at the
-  same reservation. Where it observes the context is a function of the
-  reservations and checkpoints before, but need not be where $\mathrm{Charge}$
-  observes it.
-- **(A3) Reservation precedes work.** Each unit of work that (C6) counts is
-  covered by a reservation made before it, in the same straight-line work or
-  before a loop whose number of steps is a function of the logical state
-  before the loop (A6) and which has no exit other than an interruption or a
-  fatal error inside a step.
-  So an interruption raised by the reservation precedes the work, and the
-  reservation of such a loop is a function of the logical state (A6). The
-  units of the steps that such an exit leaves unperformed stay reserved and
-  counted in the units used, as (C7) permits. Combining charges within
-  straight-line work moves no reservation across a publication (A5): the
-  reservation of a loop only moves earlier, before the loop. Allocation,
-  runtime growth, garbage collection and the callbacks of the caller are
-  outside the budget, as (C4) says for callbacks.
-- **(A4) Nothing absorbs an interruption.** `#recover`, ordered choice,
-  lookaheads and repetitions are evaluated by failing, not by catching an
-  interruption; predicates and bindings in typed parsers catch only the
-  run-time error of an action; tracing passes an interruption on.
-- **(A5) Publication of input caches.** A cache of a Document's input is
-  published only after the reservations that cover building it, with no
-  reservation or checkpoint between the steps that publish it.
-- **(A6) Charges depend on logical state.** The size of each reservation is a
-  function of the grammar, the input, the options and the values of the
-  parse, and the charge sequence of a Document parse is a function of the
-  sequence of its operations from its creation, provided that no earlier
-  operation on it was interrupted by a context. A context cancellation arrives
-  at a time that the charges do not fix, and what it leaves in the memo and in
-  the tables, although complete, changes later charges. An interruption by a
-  limit is a function of the charges, and does not have this effect.
+*Only if.* If a check $c$ stops the parse, then $L < U(c) \le T$ by (S).
 
-## Lemma 1 (Atomic Reservation)
+*If.* Let $T > L$. If no check stops the parse before its end, it performs
+every event of the run without a limit, and the check at the end (K6) first
+adds the units not yet added, so its counter is $T > L$, and it stops the
+parse (S). The outcome that the parse would return, a value, a syntax error
+or the run-time error of an action
+([Results](../runtime/parsing.md#results)), is not returned, since the check
+comes before it.
 
-Every reservation takes exactly one of three outcomes: it proceeds with
-$u' = u + n$; it interrupts with a limit error; or it interrupts with the error
-of the context. In the last two the work it covers is not performed. The
-counter satisfies $u \le B$ after every reservation that proceeds.
+No observation finds an error, so no other interruption ends the invocation
+first. $T$ is the same on every backend and at every optimization setting (B),
+and an extra check compares a counter $U(c) \le T$ like any other, so neither
+direction depends on where the checks are. $\square$
 
-*Proof.* On every backend, by (A2). For $\mathrm{Charge}$, steps 2 and 3
-interrupt before the reservation returns, so the statements after it, which are
-the work (A3), do not run, and step 4, which proceeds, is reached only when
-$\mathrm{exceed}$ is false, so $u + n \le B$. Generated Go reaches the same
-sums of units used (A2), so it proceeds at the same reservations, with the same
-counter. $\square$
-
-The case of a charge that covers decoding is the exception of (C1): the
-reservation of the bytes of a chunk precedes the decoding of the chunk, and
-the reservation of a character precedes its storing, so the character that
-may be decoded before the reservation is neither stored nor used if the
-reservation fails.
+A parse that succeeds with the [report](../runtime/parsing.md#reporting-the-units-spent)
+$r$ has $T = r$, so by part 2 a `Compute` limit of $r$ accepts it, and a limit
+of $r - 1$ does not.
 
 ## Lemma 2 (Interruption Is Final)
 
-After a reservation or checkpoint interrupts, no further step of the parse
-runs, and no construct of the grammar absorbs it.
+After a check interrupts, no further step of the parse runs, and no construct
+of the grammar absorbs the interruption.
 
-*Proof.* The interruption leaves the reservation or checkpoint that raised it
-without returning to the work after it, so that work does not run (A3). By
-(A4) no construct on the way absorbs it: the only constructs that catch
-anything catch a run-time error of an action, and the others fail without
-catching, so a failure of a choice alternative or a predicate is an ordinary
-return, and an interruption is not. So the interruption is fatal and reaches
-the boundary of the invocation (C2), and no step of the parse runs after it.
-$\square$
+*Proof.* A check that interrupts ends the invocation with its error
+([Checks and Interruptions](../runtime/parsing.md#checks-and-interruptions)),
+so the work after the check does not run. By (A) no construct on the way
+absorbs it: the only constructs that catch anything catch a run-time error of
+an action, and the others fail without catching, so a failure of a choice
+alternative or a predicate is an ordinary return, and an interruption is not.
+So the interruption is fatal (R) and reaches the boundary of the invocation
+unchanged, and no step of the parse runs after it. $\square$
 
 ## Lemma 3 (No Partial Result)
 
@@ -218,77 +239,111 @@ An invocation that is interrupted returns the error of the interruption and no
 node, no typed value and no list of recovered errors.
 
 *Proof.* The invocation ends with the interruption (Lemma 2). Its error is the
-error of the context or a limit error (C7), and it returns no partial node or
-typed value (C3); for a Document parse, an interruption of the publication of
-its diagnostics returns no result either
-([Parsing](../runtime/documents.md#parsing)). The list of recovered errors is
+error of the context or a limit error (E), and it returns no partial node or
+typed value (R); for a Document parse, an interruption of the publication of
+its diagnostics returns no result either (C). The list of recovered errors is
 part of the outcome of a parse that succeeds; an exhausted limit is a run-time
 error, whose outcome is no value and that error alone
 ([Results](../runtime/parsing.md#results)), and a cancellation returns the
-error of the context (C7), so no list of recovered errors is returned.
-$\square$
+error of the context (E), so no list of recovered errors is returned. The
+check at the end of the parse comes before the outcome is returned (K6), so an
+invocation that this check stops returns the interruption and not the outcome
+that it had computed. $\square$
 
 ## Lemma 4 (Streams Keep What They Delivered)
 
-When an invocation of a stream parse is interrupted, the elements that its
-callback received are a prefix, in order, of the sequence of elements that the
-uninterrupted parse of the same input delivers; each was delivered whole; and
-the interruption delivers no further element.
+Let an invocation of a stream parse be interrupted.
 
-*Proof.* A reservation that proceeds changes nothing in the evaluation (Lemma
-1), and the evaluation is deterministic, so until the interruption the
-interrupted parse takes the same steps as the uninterrupted parse of the same
-input, with the same deliveries in the same order. Its deliveries are
-therefore a prefix of the deliveries of the uninterrupted parse, whatever
-those are. The emission of an element checkpoints the context first, so a
+1. The elements that its callback received are a prefix, in order, of the
+   sequence of elements that the uninterrupted parse of the same input
+   delivers; each was delivered whole; and the interruption delivers no
+   further element. The same holds of the recovered errors that a diagnostic
+   callback received and of the commits made.
+2. If a compute limit is the only interruption, the deliveries, callbacks and
+   commits that the invocation makes are the same on every backend and at
+   every optimization setting. Under a constant limit $L$ they are those at
+   the points $x$ with $U(x) \le L$. Under the default limit they are those
+   at the points $x$ with $U(x) \le L(d)$ for the $d$ at $x$ and
+   $U(y) \le L(d)$ for the $d$ before each demand $y$ before $x$.
+
+*Proof.* Part 1. A check that does not interrupt changes nothing in the
+evaluation, and the evaluation is a function of the logical state (L), so
+until the interruption the interrupted parse takes the steps of the
+uninterrupted parse of the same input, with the same deliveries in the same
+order. Its deliveries are therefore a prefix of those of the uninterrupted
+parse. The emission of an element observes the context first (T), so a
 context that is already cancelled stops the parse before the callback is
 called, and the element is not delivered. It then calls the callback, and
-checkpoints after it returns. If the second checkpoint interrupts, the element
-has been delivered and stays so (C4), and nothing is delivered after it. A
-callback that returns an error ends the parse with that error. The commit
-follows the second checkpoint and reserves units for its charged work, so a
-reservation of the commit can interrupt the invocation too. The element stays
-delivered, nothing is delivered after it, and the state of a commit cut short
-is the invocation's own, which nothing reads again (Lemma 5). The commit
-demands no input, so the default budget of a stream does not grow between its
-reservations. It evaluates no grammar code, and it publishes no cache (A5),
-because a stream keeps no input cache past the invocation. Every backend orders
-these steps in this way
-([Checks and Interruptions](../runtime/parsing.md#checks-and-interruptions)). The
-nodes that were delivered are owned by the caller, and the parser's discarding
-of its own state does not change them. A reader that is blocked is not
-preempted; the checkpoint after its return observes the cancellation (C4).
-$\square$
+observes again after it returns. If the second observation interrupts, the
+element has been delivered and stays so (R), and nothing is delivered after
+it. A callback that returns an error ends the parse with that error. The
+commit follows the second observation and counts its events after it (T), and
+a check precedes it (K4), so a check can interrupt the invocation there too:
+the element stays delivered, nothing is delivered after it, and the state of
+a commit cut short is the invocation's own, which nothing reads again
+(Lemma 5). The commit demands no input (T), so the default limit of a stream
+does not rise in it. The nodes that were delivered are owned by the caller,
+and the parser's discarding of its own state does not change them. A reader
+that is blocked is not preempted; the observation after its return finds the
+cancellation (R).
 
-The diagnostics of a recovered element can be delivered before the element, so
+Part 2. Every backend checks before each delivery, callback and commit, and
+no check is moved across one (D, K4). At the check before a point $x$ the
+counter is $U(x)$ (K), which is the same on every backend (Lemma 1, part 1).
+Let the limit be a constant $L$. If $U(x) > L$, the check before $x$ stops the
+parse unless an earlier check did (S), so $x$ is not reached on any backend.
+If $U(x) \le L$, every check before $x$, an extra one included, compares a
+counter of at most $U(x) \le L$, because the counter only grows; none stops
+the parse, and $x$ is reached on every backend. Under the default limit, a
+check at a point $z$ before $x$ compares $U(z)$ with $L(d)$ for the $d$ at
+$z$. If it finds $U(z) > L(d)$, then either a demand $y$ follows $z$ before
+$x$, and the first such demand has the same $d$ before it and
+$U(y) \ge U(z) > L(d)$, or none does, the $d$ at $x$ is the $d$ at $z$, and
+$U(x) \ge U(z) > L(d)$; so $x$ is not among the points of the statement.
+Conversely, if a demand $y$ before $x$ has $U(y) > L(d)$, the check before it
+(K5), or the comparisons that stand for it (Lemma 6), stop the parse unless
+an earlier check did, and if $U(x) > L(d)$ the check before $x$ does. The
+demands and the $d$ at each point are a function of the grammar and the input
+(T, Lemma 1, part 1), so the points of the statement are the same on every
+backend. $\square$
+
+The diagnostics of a recovered element are delivered before the element, so
 an interruption between the two leaves the caller with diagnostics whose
 element was not delivered. Both are deliveries of the uninterrupted sequence,
-and a prefix of it can end between them.
+and a prefix of it can end between them, on every backend at the same place.
+
+Part 2 does not hold of a cancellation, whose time the events do not fix, nor
+of a memory limit, whose counts depend on the backend.
 
 ## Lemma 5 (What Survives an Interruption)
 
 Let an invocation be interrupted. The state that outlives it is one of:
 
 1. **The state of a parser.** Whatever a parser keeps from one invocation for
-   the next, such as storage it reuses or tables of the program it builds once.
-   The specification defines the result of an invocation from the grammar, the
-   input and the options, and its charges likewise (C6, A6): neither depends on
-   what storage an earlier invocation, interrupted or not, left in the parser.
+   the next, such as storage it reuses or tables of the program it builds
+   once. The specification defines the result of an invocation from the
+   grammar, the input and the options, and its events likewise (L): neither
+   depends on what storage an earlier invocation, interrupted or not, left in
+   the parser.
 2. **The caches of a Document's input.** Each is published only after the
-   reservations that cover building it, with no reservation or checkpoint
-   between the steps that publish it (A5), and an incomplete table is never
-   published (C5). So a retained cache is complete or absent.
+   work that builds it, with no check between the steps that publish it, and
+   an incomplete table is never published (C). So a retained cache is complete
+   or absent.
 3. **A Document's execution state.** A Document parse that is interrupted
    before execution has touched the reusable state keeps its valid caches and
-   its last statistics, and has changed nothing else (C5). One that is
+   its last statistics, and has changed nothing else (C). One that is
    interrupted after that clears the memo and the repetition state before the
-   next attempt (C5): a parse that does not complete drops the memo entries and
+   next attempt (C): a parse that does not complete drops the memo entries and
    the runs, and publishes no partial table
    ([Results that are stored](../runtime/documents.md#reuse-model)). The state
    is dropped, not repaired, so it does not matter that the entries could
-   depend on a growth that had not ended, or that a result that was being moved
-   in place was left partly moved
-   ([Interruption](../runtime/documents.md#interruption)).
+   depend on a growth that had not ended, or that a result that was being
+   moved in place was left partly moved
+   ([Interruption](../runtime/documents.md#interruption)). The memory limit
+   is no exception. A parse whose retained caches alone exceed `Memory` drops
+   them before it runs, as `ResetHistory` does, and then parses from scratch;
+   one that keeps them and is interrupted by the memory limit clears them, and
+   the next parse starts without them (C).
 4. **Delivered elements** of a stream (Lemma 4).
 5. **Nodes that the caller holds from earlier parses.** A tree that an
    earlier `Parse` returned may share its nodes with the Document, and a later
@@ -300,13 +355,15 @@ Let an invocation be interrupted. The state that outlives it is one of:
    interruption promises the caller nothing about the positions in $T$, which
    are unspecified once a parse after an edit has started (the Document proof
    does not make them part of the outcome), only that the next parse returns
-   the result of parsing the current text from scratch (C5).
+   the result of parsing the current text from scratch (C).
 
-*Proof.* Item 1: as stated. Item 2: by (A5) and (C5). Item 3: by (C5) and the
-rule for a parse that does not complete. Item 4: Lemma 4. Item 5: by
+*Proof.* Item 1: as stated. Item 2: by (C). Item 3: by (C) and the rule for a
+parse that does not complete. Item 4: Lemma 4. Item 5: by
 [Parsing](../runtime/documents.md#parsing). Nothing else of the invocation
 outlives it: the counters and the state of a parse, a stream parse or a
-Document parse are the invocation's (C1: the counter resets on the next call),
+Document parse are the invocation's, since the units of an invocation start
+from zero at each call of an entry point
+([Cancellation and Compute Limits](../runtime/parsing.md#cancellation-and-compute-limits)),
 and what the invocation changed in state that the caller owns is item 5.
 $\square$
 
@@ -315,90 +372,241 @@ that the Document would have without ever having parsed: empty memo, empty
 runs, complete or absent input caches. The nodes of item 5 are the caller's,
 and no parse reads them again. The Document proof shows that a parse
 from such a state gives the result of a fresh parse of the text. A retry
-therefore gives the result of parsing the current text from scratch (C5).
+therefore gives the result of parsing the current text from scratch (C). The
+same holds of the parse that the memory limit makes run from scratch: it
+starts from the state that `ResetHistory` leaves, which is that state.
 
-## Lemma 6 (the Point of Interruption)
+## Lemma 6 (the Default Limit of a Stream)
 
-Let two invocations have the same limits $B_i$ and the same charge sequence.
-Without a context, the invocations are interrupted at the same reservation
-$i$, the least $i$ with $\sum_{j \le i} n_j > B_i$ (if there is one), with the
-a limit error (C7). With a context, the reservations at which the context is
-observed are the same in both: those with $s_{i-1} + n_i \ge I$ and the
-checkpoints for $\mathrm{Charge}$, and a function of the same reservations and
-checkpoints for generated Go (A2).
+Let a stream, or a parse from a reader of chunks, run under the default limit,
+and let no observation find an error of the context or an exceeded memory
+limit.
 
-*Proof.* Without a context the context error never applies and a poll has no
-effect, so by Lemma 1 the counter is $u_i = \sum_{j \le i} n_j$ until the first
-reservation at which $u_{i-1} + n_i > B_i$, which interrupts with the error of
-step 3. $B_i$ is a constant, or for a stream a function of the demand so far,
-which is the same in both invocations because it depends on the input and
-the grammar, or for a Document a function of the Document units
-among the reservations before $i$, which the charge sequence holds. The counters $s_i$ are a function of the sequence and of the
-checkpoints, so the reservations that poll are fixed by them, and so are the
-observations of generated Go (A2). Whether the
-context has an error at such an observation depends on time, which is the one
-input of a cancellation that the charge sequence does not fix. $\square$
+1. Let $y_1, \dots, y_m$ be the demands inside one literal or one chunk of a
+   scan, with $e_j = U(y_j)$ and $L_j$ the limit before $y_j$. Some $j$ has
+   $e_j > L_j$ if and only if $e_1 > L_1$, or $e_k > 2^{20}$ for the last $k$
+   with $L_k = 2^{20}$, if there is one. So the two comparisons that (K5)
+   allows after the literal or the chunk reject exactly when a check before
+   each of its demands would.
+2. The invocation ends with `LimitCompute` if and only if $U(y) > L(d)$ for
+   the $d$ before some demand $y$, or its total exceeds its final limit, on
+   every backend.
 
-Between two observations at most $I - 1$ units are reserved, so a cancellation
-is observed after fewer than $I$ more units; a charge of $I$ units or more
-observes it itself.
+*Proof.* Part 1. Inside the literal or the chunk the events grow by at most
+one unit for each demand, $e_{j+1} \le e_j + 1$, and never shrink (K5, U).
+Each demand raises $d$ by one, so the limit before the next demand is the
+same while it is $2^{20}$ and $1024$ more once it is past it: when
+$L_{j+1} > 2^{20}$, the $d$ before $y_{j+1}$ is more than $1024$, the $d$
+before $y_j$ is at least $1024$, so $L_j$ is $1024$ times it and
+$L_{j+1} = L_j + 1024$.
 
-## Theorem (Interruptions Are Atomic, and the Charges of a Backend Repeat)
+*If.* The two comparisons are those of the checks before $y_1$ and $y_k$.
 
-For each of the backends of the proof, the following hold for every
-invocation that is controlled.
+*Only if.* Let $e_j > L_j$. If $L_j = 2^{20}$, then $j \le k$, since the limit
+never decreases, and $e_k \ge e_j > 2^{20}$. Otherwise $L_j > 2^{20}$. If
+$j = 1$, the first comparison rejects. If $j > 1$, then
+$e_{j-1} \ge e_j - 1 > L_j - 1 = L_{j-1} + 1023 > L_{j-1}$, so the demand
+before has the property too, and descending from $j$ reaches either $y_1$ or
+a demand whose limit is $2^{20}$, which the first case covers.
 
-1. A reservation is atomic (Lemma 1), and an interruption is final
-   (Lemma 2).
-2. An interrupted invocation returns the error of the context or a limit error
-   that matches `ErrLimit` with the limit, the units used and the units
-   requested (C7), and no value (Lemma 3), except for the elements of a stream
-   that were delivered, which are a prefix of those of the uninterrupted parse
-   (Lemma 4).
-3. It leaves no state from which a later invocation differs from one on fresh
-   state (Lemma 5), so a retry gives the result of a fresh parse.
-4. If the limit is the only interruption, whether the invocation is
-   interrupted, at which reservation, and with which kind of error, is a function of
-   the charge sequence and the limits, which by (A6) is a function of the
-   backend, the artifact, the input, the unit and the options, and for a
-   Document of its history, provided that no earlier operation on it was
-   interrupted by a context; and so is the same on every run (Lemma 6). A
-   stream's charge sequence depends also on how its reader splits its input
-   into reads (C6).
+Part 2. *Only if.* Let a check at a point $z$ stop the parse, with
+$U(z) > L(d)$ for the $d$ at $z$. In the run without a limit, either a demand
+follows $z$, and the first one, $y$, has the same $d$ before it and
+$U(y) \ge U(z)$, or none does, the final limit is $L(d)$ and the total is at
+least $U(z)$. The comparisons of part 1 reject only when a demand has the
+property. *If.* If $U(y) > L(d)$ before a demand $y$, the check before $y$,
+or the comparisons of part 1 after its literal or chunk, stop the parse
+unless an earlier check did. If the total exceeds the final limit, the check
+at the end does (K6). The demands, their $d$ and the sums $U$ are the same on
+every backend (Lemma 1, part 1; T). $\square$
 
-*Proof.* Lemmas 1 to 6. The reservations of every backend are atomic and
-reach the sums of $\mathrm{Charge}$ (A2), which Lemma 1 covers. $\square$
+A stream whose `Compute` is explicit has a constant limit and Lemma 1
+applies. Reading counts no unit (U), so neither the units nor the default
+limit depend on how the reader splits the input.
+
+## Lemma 7 (Overshoot)
+
+Let a check $c$ stop a parse under the limit $L$ that it compares. Then
+
+$$L < \mathit{Used} \le L + K + B + n(c),$$
+
+where `Used` is the counter at $c$, and when $c$ is the check at the end of
+the parse `Used` is the total of the parse. `Limit` is the resolved limit and
+`Requested` is zero. `Used` can differ between backends within these bounds.
+
+*Proof.* `Used` is the counter at $c$ (E), which exceeds $L$ (S). Let $c'$ be
+the check before $c$, or the start of the invocation, where the counter is
+zero. The parse stops at the first check that finds the counter above the
+limit (S), so the counter at $c'$ is at most the limit that $c'$ compares,
+which is at most $L$, since the limit never decreases. The units of the path
+from $c'$ to $c$ are at most $K$, to which a chunk of a scan that $c$ follows
+adds at most $B$ and a sized event that $c$ follows its $n(c)$ units (K, N).
+So the counter at $c$ is at most $L + K + B + n(c)$. At the check at the end
+the counter is the sum of all events performed (K), and no event follows, so
+it is the total of the invocation. `Limit` and `Requested` are as (E) states.
+Two backends that stop at different checks, because one checks more often,
+report counters that both lie in the interval. $\square$
+
+The bound is the one that
+[Cancellation and Compute Limits](../runtime/parsing.md#cancellation-and-compute-limits)
+states for `Used`: within $K + B$ of the limit, or up to the units of the
+sized event that the check follows. The work that counts no unit is at most a
+constant of the grammar for each unit, apart from the work of a Document
+([Checks and Interruptions](../runtime/parsing.md#checks-and-interruptions)),
+so the work past the limit is bounded with the units past it.
+
+## Lemma 8 (Sized Events)
+
+When the check after a sized event stops a parse, the units of the event are
+counted in `Used`, and its work is not done.
+
+*Proof.* The event adds its $n$ units when $n$ is known and before its work
+(N), and the check (K3) comes after the addition and before the work. If the
+check interrupts, no further step runs (Lemma 2), so the value is not built,
+the strings are not compared, the key is not looked up, the suffix is not
+copied and the text is not taken, and the counter at the check, which `Used`
+reports (E), holds the $n$ units. $\square$
+
+So a limit bounds the work of a parse although it counts after the fact: the
+only events whose units no constant bounds are the sized ones, and each of
+them is checked before it is done. A sized event that the limit admits is
+done whole.
+
+## Lemma 9 (Observing the Context and the Memory)
+
+1. At a check that observes, an error of the context is reported before an
+   exceeded memory limit, and that before an exceeded compute limit.
+2. Let the context be cancelled when the counter is $u_0$, and let the parse
+   go on. A check that observes finds the cancellation at a counter of at most
+   $u_0 + 255 + K + B + n(c)$ for that check $c$, unless the parse ends
+   before, where the check at the end finds it, or a limit stops it first.
+   The same bound holds from the point where the memory count passes
+   `Memory` to the check that reports it.
+3. An invocation that returns an outcome found no error of its context and no
+   memory count above a finite `Memory` at its end.
+
+*Proof.* Part 1 is the order of (O): a check that observes looks at the
+context, then at the memory count, then at the compute limit, and the first
+that it finds decides.
+
+Part 2. Let $o \le u_0$ be the counter at the last observation before the
+cancellation, or zero. That observation found no error and started the
+interval (O), so the first check after the cancellation whose counter is at
+least $o + 256$ observes, and finds the error of the context. Call it $c$,
+and let $c'$ be the check before it, or the start. If $c'$ is after the
+cancellation, its counter is less than $o + 256 \le u_0 + 256$; otherwise it
+is at most $u_0$. The units from $c'$ to $c$ are at most $K + B + n(c)$, as
+in Lemma 7, so the counter at $c$ is at most $u_0 + 255 + K + B + n(c)$. If
+the parse ends before such a check, the check at the end observes whatever
+the units since (O). The memory count is observed with the context, so the
+same argument bounds the units between the count passing `Memory` and the
+observation that reports it.
+
+Part 3. The check at the end of the parse comes before the outcome (K6) and
+observes both (O). $\square$
+
+The latency of a cancellation is therefore at most $256 + K + B$ units of
+events whose work is done: the $n(c)$ units of part 2 are those of a sized
+event whose work the interruption leaves undone (Lemma 8). A check that does
+not observe compares only the compute limit, so a parse can end with
+`LimitCompute` fewer than 256 units after a cancellation that no check
+observed. Time that passes without units, in a reader or a callback that does
+not return, is outside the bound (R); the emission of a stream element
+observes the context around its callback whatever the units (T).
+
+## Theorem (Interruptions)
+
+For the engine and every parser generated with limit controls, the following
+hold of every controlled invocation.
+
+1. **Decision.** Under a constant limit, and with no error of the context or
+   of the memory limit, the invocation ends with `LimitCompute` if and only
+   if its total exceeds the limit (Lemma 1); a stream under its default limit
+   does if and only if the events before some demand exceed the limit before
+   that demand, or its total exceeds its final limit, and the merged
+   comparisons decide the same (Lemma 6). The decision is the same on every
+   backend and at every optimization setting, and the check at the end of the
+   parse makes it exact: a parse whose total exceeds the limit returns no
+   outcome, a syntax error included.
+2. **Overshoot.** A parse that a compute limit stops reports
+   `Limit < Used <= Limit + K + B`, or up to the units of the sized event
+   that the stopping check follows, whose work is not done (Lemmas 7 and 8).
+3. **Observation.** A cancellation and an exceeded memory limit are found
+   within $256 + K + B$ units, apart from the units of a sized event whose
+   work is not done, and at a check the context wins over the memory limit,
+   which wins over the compute limit (Lemma 9).
+4. **Finality.** Nothing absorbs an interruption (Lemma 2). The invocation
+   returns the error of the context or a limit error and no value (Lemma 3),
+   except for what a stream delivered.
+5. **Deliveries.** The deliveries, callbacks and commits of an interrupted
+   stream are a prefix of those of the uninterrupted stream, and under a
+   compute limit the same prefix on every backend (Lemma 4).
+6. **No residue.** The invocation leaves no state from which a later
+   invocation differs from one on fresh state, so a retry gives the result of
+   a fresh parse (Lemma 5).
+7. **Repetition.** If a compute limit is the only interruption, whether the
+   invocation is interrupted and what it has delivered are a function of the
+   grammar, the input and the options, and for a Document of the operations
+   on it since its creation, provided that none was interrupted by a context
+   (Lemma 1, L).
+
+*Proof.* Lemmas 1 to 9. $\square$
 
 ## What the Proof Does Not Show
 
-**Across backends the results agree and the budgets do not.** The
-[Modes](../runtime/parsing.md#modes) table guarantees that the backends give
-identical values, errors and positions, and that they differ in speed and in the
-default depth limit. Every backend reaches the depth limit at the same nesting
-of the same input; exceeding it is a separate run-time error, not an
-interruption, and the proof excludes it from "the same
-result and the same error". For a parse that no limit interrupts and that stays
-within the depth limit, every backend therefore gives the same result and the
-same error. (C6) says that the values of the charges depend on the backend and
-on the generated artifact, and generated Go places the charge of a
-straight-line sequence, or of the lines of a longest match of operators, as one
-reservation. The charge sequences of two
-backends are therefore different, and a limit that stops a parse on one
-backend can let it finish on another. What the backends share when a limit
-does interrupt is the form of the interruption (this proof), not its point. A
-statement that the charges of different backends are equal for the same input
-is not a rule of the specification, and the proof does not prove it.
+**Conformance.** That a backend counts the events of (U) and places the
+checks of (K), with paths within $K$ between them, is its conformance to the
+specification, which the tests of each backend check against the others. The
+equality of the totals across backends is the rule (B), which the proof
+cites; part 1 of Lemma 1 derives from it and from the rule on skips that the
+sums before each delivery are equal too.
+
+**What may differ under an interruption.** `Used` differs between backends
+within the overshoot (Lemma 7). Trace events may run up to $K + B$ units past
+the point where the counter exceeded the limit, so the trace of an
+interrupted parse may differ between backends in that span, and so may the
+profile statistics of calls that began and did not complete
+([Checks and Interruptions](../runtime/parsing.md#checks-and-interruptions)).
+The proof shows nothing about `Hotspot`.
+
+**Cancellation and memory across backends.** A cancellation arrives at a time
+that the events do not fix, so where it stops a parse is not a function of
+the grammar, the input and the options, and what it leaves in the memo of a
+Document, although complete, changes the units of later parses (L). The
+counts of the memory limit depend on the backend, the position unit and the
+generated artifact
+([Memory Limit](../runtime/parsing.md#memory-limit)), so a memory limit can
+stop a parse on one backend and not on another; for a given artifact it
+repeats.
+
+**Other limits.** An input over `Input` fails before any work and before a
+context is consulted (E). Exceeding the nesting limit is a run-time error and
+not an interruption of this proof; [Errors](errors.md) treats it.
+
+**The units of a Document.** That the first parse of a Document counts at
+most the total of a parse of its text from scratch, and a later parse no more
+than that parse, is argued in the
+[linear cost proof](linear-cost.md#lemma-12-document-units) and not shown
+here. The work of the Document itself is no unit (U), so no check bounds it;
+[Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse)
+does.
 
 **Interruption points inside the caller.** A reader or callback that does not
-return cannot be interrupted (C4). The proof treats its call as one unit of
-work between two checkpoints.
+return cannot be interrupted (R).
 
-**Allocation.** An allocation or a runtime growth that exceeds memory is not a
-reservation (A3).
+**Allocation.** An allocation or a growth of the runtime that the host cannot
+serve is not an interruption. The memory limit counts logical sizes at
+observations and reserves nothing before an allocation.
 
-**The amounts of a limit error.** The units used and requested that a limit
-error reports, and the counters that an interruption leaves, are not among the
-rules that the proof cites, so it shows nothing about them.
-
-**Generated TypeScript.** It has its own counter and the options `signal` and
-`limits.compute`; the proof does not cover its counter.
+**Generated TypeScript.** The rules that the proof cites hold of a generated
+TypeScript parser with limit controls as of generated Go
+([Generated TypeScript API](../runtime/generated-parsers.md#generated-typescript-api)),
+in these forms: the context is the `signal` option, and a synchronous parse
+does not yield to the event loop, so its checks find only a signal that is
+aborted without it; an interruption is a
+`ParseInterruptionError` with the accounting of a `LimitError`; the memory
+count is a model of the sizes of its objects; and a stream is fed by the
+caller, so the deliveries of Lemma 4 are the elements that its feeds return,
+and a failed feed returns the elements committed before its error. A stream
+that waits for a feed keeps its state between feeds; that it then resumes
+without evaluating anything again is the conformance of the generated code.
