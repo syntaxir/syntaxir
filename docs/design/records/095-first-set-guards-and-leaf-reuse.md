@@ -9,13 +9,13 @@
 Two analyses of the middle end remove work that every backend repeats today, while the value, the errors, the
 compute units, the memo and the nesting-limit outcome of every parse stay those of the plain evaluation.
 
-- **First-set guards** ([G530](../../optimizations/mechanisms/G530-first-set-guards.md)). A guard today skips an
+- **First-set guards** (G530). A guard today skips an
   alternative only when the alternative must begin with one terminal. The analysis generalizes the first terminal
   to a **first set** and a **failure summary**: the characters that can begin the alternative, computed through
   sequences, options, repetitions, choices and calls, and the fixed events that its evaluation makes where the next
   character is outside the set (the calls it enters, the expectations it records, the depth it nests). A skip makes
   exactly those events.
-- **Leaf reuse** ([G540](../../optimizations/mechanisms/G540-leaf-reuse.md)). A rule that the parse does not
+- **Leaf reuse** (G540). A rule that the parse does not
   memoize is evaluated again after every backtrack. For a **leaf rule** (no variables, no recursion, no recovery,
   calling only leaf rules), a parser keeps the last evaluation of each rule and answers a later call at the same
   position from it, counting the units of the evaluation again, when it can prove that the expectations and the
@@ -85,8 +85,10 @@ few steps.
   the leaf policy. No backend computes its own.
 - A skip and a reuse leave what the evaluation would leave, in every parse that takes them: the value, the end, the
   syntax error with its farthest position, expected items and messages, the recovered errors, the compute units,
-  the memo (owner decision: a skip leaves the memo exactly as the evaluation would), the outcome of the nesting
-  limit and of every limit check, and the trace of a parse that observes.
+  the outcome of the nesting limit and of every limit check (the memory limit included), and the trace of a parse
+  that observes. Where the memo is observable, with limit controls (through the units) and in a Document parse,
+  a skip leaves it exactly as the evaluation would (owner decision), as the specification requires; without limit
+  controls the memo is not observable and a skip makes no memo effect, as today's skips do.
 - Both are settings (`first-sets`, `leaf-reuse`), chosen when the parser is built or generated, with parity tests
   on every backend they act on and a mutant check of each condition.
 - Deterministic step and instruction counts for each grammar of the corpus, with each setting on and off.
@@ -117,7 +119,7 @@ set, where the next character is not in `F(e)` or no character remains:
 | Option `a?`, repetition `a*` | `F(a)` | The events of `a`, which must fail; succeeds without consuming input |
 | Repetition with a minimum above 0 | `F(a)` | The events of `a`, which must fail; fails |
 | Choice `a / b / ...` | The union of the alternatives up to the first that succeeds | The alternatives' events in turn; succeeds without consuming input at the first that does, fails if none does |
-| Capture, text, discard, terminal region | That of the expression | That of the expression |
+| Capture, text, discard, `#atomic` (a terminal region) | That of the expression | That of the expression |
 | Call of a rule at no binding level | That of the rule's body, which must fail | Enters the call, then the body's events; fails |
 
 Every other expression has no first set, and neither has an expression that contains one in a place that the
@@ -214,13 +216,15 @@ The virtual machines (counted guards and first-byte dispatch) and the fast tier 
 
 ### Guards
 
-The pass `guards` sets `Alt.Guard` from `First` as today. With the setting `first-sets` off, it keeps only the
-guards whose summary is a chain of calls ending in one expectation, which are exactly today's. With it on, every
-alternative whose outcome is a failure gets its guard. The pass `dispatch` decides, per lowering, what the skip
-makes, by the summary:
+The pass `guards` sets `Alt.Guard` to `First` where the summary is a chain of calls ending in one expectation, which
+are exactly today's guards. A new Core pass, `first-sets`, runs after `trivia-guards` and gives its guard to every
+other alternative whose outcome is a failure and that has neither a guard nor a guard through trivia (the guard
+through trivia stays the more precise one). With `first-sets` off the module is the one of today. The pass `dispatch`
+decides, per lowering, what the skip makes, by the summary:
 
 - **No limit controls, not a Document.** The skip checks the depth and records `Exps` at the position (dropped
-  inside a lookahead and before the farthest failure, as `Expect` drops them). The calls are not observable.
+  where the parse is silent, `Silent > 0`, and before the farthest failure, as `Expect` drops them). The calls and
+  the memo are not observable, and the skip makes no memo effect.
 - **Logical units, no memoized call on the way** (`!Fail.Memo`, or a Document parse on a summary without
   `DocMemo`). The skip counts `Fail.Calls` units and records `Exps`. The rules on the way have no key.
 - **Logical units, a memoized call on the way.** The skip walks the summary in order, as `skipCalls` of the Go
@@ -234,16 +238,34 @@ makes, by the summary:
 - **Insertion and observation.** A parse that inserts missing tokens keeps no guards (as today); an observed parse
   takes a guard and reports the skipped calls as today's skip does (`flow.observeSkip`).
 
+The skip counts its units in one block, as a sized event that a check follows (the check after `SkipUnits` today).
+So that the block never exceeds the bound K = max(4096, A) of the units between two checks
+([Checks and Interruptions](../../../spec/runtime/parsing.md#checks-and-interruptions)), `dispatch` keeps no guard
+whose summary has `Fail.Calls` above 4096; the alternative is evaluated, with its own checks. No outcome changes.
+
+The walk is the skip of the guards ([M010](../../optimizations/mechanisms/M010-first-character-dispatch.md)), not a
+part of `first-sets`: a chain is a summary, and the walk of a chain is what `skipCalls` of the Go library makes
+today. The closure takes it for the memoized chains that it refuses today (`state.Parser.SkipGuarded`), a change of
+M010's eligible subset in the closure that log 217 counts. With `first-sets` off, every backend skips the chain
+guards with the walk; the parser differs from that of `first-sets` on only in the alternatives that the pass
+`first-sets` guards.
+
+A guard examines what the evaluation of its alternative would examine, so that a Document records the same examined
+input (`ChoiceRead` already keeps this for one terminal). `First` records whether a terminal of the summary decodes
+the character (a class, `.`, a literal compared in code points or beginning with U+FFFD). The guard of a set then
+decodes the character and tests the set. A set of literals only is tested on the byte at the position where every
+literal begins with an ASCII character (each literal compares that byte alone, and a byte at or above 0x80 is in no
+such set), and otherwise literal by literal with `ChoiceRead.Literal`, which compares as each literal does.
+
 Each backend takes the guard where it takes today's:
 
-- **Closure.** The guard of a set tests the decoded character against the class, as the guard of a class does. The
-  walk is a function of `state.Parser` shared with the virtual machines (`SkipFail`), replacing the refusal of
-  `SkipGuarded` for memoized chains.
+- **Closure.** The guard of a set tests the character as above. The walk is a function of `state.Parser` shared
+  with the virtual machines (`SkipFail`), replacing the refusal of `SkipGuarded` for memoized chains.
 - **Flow IR.** `flow.guardFails` takes the set's class (the lowering registers a set class in the program's
   classes); the skip records `Exps` with one `flow.expect` each, and `flow.skippedCalls` takes the summary instead
   of the list of rules. The recursive and iterative VMs lower both with their existing instructions: a set class is
   a class, and their tables keep `GuardsEvent`, the guards whose summary makes no call, until their lane adds
-  counted guards that run `SkipFail`. No ISA change.
+  counted guards that run `SkipFail`. First-set guards change no instruction.
 - **Generated Go and TypeScript.** The printed skip of a summary with a memoized call is a call of the library's
   `SkipFail` with a static table of the summary; one without is `SkipUnits(Fail.Calls)`, as today.
 
@@ -255,36 +277,60 @@ leader, not on a cycle of the call graph (`!Policy.Rec`), reads no variable (`Po
 is a rule of its own and a leaf when its rule is. The analysis marks them `Policy.Leaf`.
 
 A parse with the setting `leaf-reuse` keeps one **slot** per leaf rule: the position, success and end of the rule's
-last evaluation, its value, the compute units it counted, the farthest position after it, the **record** it was
-made in, and whether it was made inside a lookahead. A call of a leaf rule at the slot's position is answered from
-the slot when all of these hold:
+last evaluation, its value, the compute units it counted, the storage it counted toward `Memory`, the farthest
+position after it, the **record** it was made in, and whether it was made while the parse was silent
+(`Silent > 0`: inside a lookahead or the `skip` of an Operators Rule, where `Expect` records nothing). A call of a
+leaf rule at the slot's position is answered from the slot when all of these hold:
 
 1. **Expectations.** The evaluation would record nothing new. Let `G` be the farthest position of the current
-   record and `F` the slot's farthest position. Either the call is inside a lookahead (which records nothing), or
-   the slot was made outside one and `G > F` (every expectation the evaluation records is before `G` and dropped),
-   or `G = F` and the slot was made in the current record (the record's set at `G` only grows, and holds what the
-   evaluation recorded there).
+   record and `F` the slot's farthest position. Either the parse is silent now (the evaluation records nothing), or
+   the slot was made while the parse was not silent and `G > F` (every expectation the evaluation records is at or
+   before `F`, so before `G`, and dropped), or `G = F` and the slot was made in the current record (the record's set
+   at `G` only grows, and holds what the evaluation recorded there). A slot made while silent recorded nothing, so
+   it tells nothing about what a call outside silence records.
 2. **Limits.** The units counted after the reuse stay at or below the next point where a check acts
    (`UnitsCheck` of the Go library: the compute limit and the next observation of the context and memory), so no
    check inside the evaluation would have stopped the parse or observed anything.
 3. The call is not inside a growth of left recursion that the rule's value could read: a leaf rule calls no leader,
    so this holds for every leaf.
 
-The answer sets the position to the end, returns the value, and counts the units again. Otherwise the call
-evaluates the rule and overwrites the slot.
+The answer sets the position to the end, returns the value, counts the units again and counts the storage again
+toward `Memory`, as the evaluation would have taken it into use (owner ruling: exact replay). So the `Memory` count
+of a parse with reuse is that of the parse without it plus the slots themselves, which a parse counts once, when it
+takes them into use (one slot for each leaf rule, a constant of the grammar and the backend). A memory limit
+therefore stops a parse with reuse where it stops the parse without it, or, by the size of the slots, earlier.
+Otherwise the call evaluates the rule and overwrites the slot.
 
 A **record** is the expectation record that `Isolate` opens (a memoized call, a label, a recovery): every record
-gets a new number when it opens, and the number of its parent comes back when it closes. Within one record, the
-farthest position only grows and the set at it only grows (`Expect`, `MergeExpected`), which is what condition 1
-relies on; a record that closes may have dropped or renamed expectations (a label replaces them with its message),
-so a slot made in a closed record is not reused for `G = F`. `ExpMark` keeps the parent's number; it narrows `Far`
-to 32 bits (positions are below 2^31) so the mark stays three words.
+gets a new number when it opens, from a counter of the parse that only grows, and the number of its parent comes
+back when it closes, so a closed record's number never comes back. Within one record, the farthest position only
+grows and the set at it only grows (`Expect`, `MergeExpected`), which is what condition 1 relies on; a record that
+closes may have dropped or renamed expectations (a label replaces them with its message), so a slot made in a
+closed record is not reused for `G = F`. `ExpMark` keeps the parent's number; it narrows `Far` to 32 bits
+(positions are below 2^31) so the mark stays three words. The numbering is part of the setting: a parser built or
+generated without `leaf-reuse` has the `Isolate` of today, with no counter and no number in its mark, so the
+setting costs nothing where it is off.
 
-The value is shared, as a memo entry shares it: values are immutable once a rule returns them, and whether two
-calls return one node is not observable. A leaf rule recovers no error, inserts no token and builds no stream
-element, and it does not nest, so the nesting limit does not depend on reuse. The slot is no memo entry: it
-changes no seen mark, no counter of the store policy and no stored result, so the units of later calls do not
-depend on it.
+The value is shared, as a memo entry shares it, and whether two calls return one value is not observable. A leaf
+rule recovers no error, inserts no token and builds no stream element, and it does not nest, so the nesting limit
+does not depend on reuse. The slot is no memo entry: it changes no seen mark, no counter of the store policy and no
+stored result, so the units of later calls do not depend on it.
+
+A slot keeps the value in the form and with the ownership in which the backend's memo entry keeps a result of the
+same rule, so it never points into storage that a later evaluation reuses:
+
+- **Engine (closure and VMs) and Go Node parsers.** The node as the rule returns it, a node of the slabs of record
+  091 (with its capture side record when it has captures), which the parse never reuses; the slot marks it shared as
+  a memo entry does, so that the caller treats it as a result handed out before. Capture frames are the working stack
+  of the call and never in a slot: the call's result is its value, not its frames.
+- **Typed Go (`ParseValue`).** The typed value of the rule in the form its memo entry keeps it: a string node by
+  its match cell (record 090), which keeps the published copy, so a value handed to the result twice is one value;
+  objects and lists of the per-parse slabs. Storage that the typed library rewinds or reuses within a parse (its
+  scratch, which a memo entry never keeps either) is never in a slot. The generated slot type is per rule, typed
+  with the rule's value type.
+- **Recognize and value-free twins.** No value: the slot keeps the end, success, units, storage, farthest position,
+  record and silence only.
+- **TypeScript.** The value as the TypeScript memo keeps it.
 
 Documents, streams, parses that insert missing tokens and observed parses evaluate every leaf call: a Document
 memoizes transient rules and records the examined input, a stream drops input and raises its limit with each
@@ -295,13 +341,50 @@ Each backend:
 
 - **Closure.** The builder wraps the call of a leaf rule in the slot test when the setting is on; a build without
   it has no test. The slots are an array of the parse, sized by the leaf rules.
-- **Flow IR.** The call of a leaf rule lowers to `flow.leafReuse` / `flow.leafKeep` around the call (or around the
-  inlined body), so the VMs and the generated parsers share one lowering. The VMs run them as calls of the
-  runtime; the generated libraries implement them.
+- **Flow IR and the virtual machines.** The call of a leaf rule lowers to `flow.leafReuse` / `flow.leafKeep` around
+  the call (or around the inlined body), so the VMs and the generated parsers share one lowering. The operations
+  reach the bytecode as two instructions, `LEAFREUSE` (answer the call from its slot or fall through) and `LEAFKEEP`
+  (store the evaluation in the slot), with the rule's slot index as their operand: the instruction-set version
+  becomes 57 and `spec/bytecode/README.md` documents both. A module lowered without the setting has neither
+  instruction.
+- **Generated Go and TypeScript.** The libraries implement both operations; a parser generated without the setting
+  leaves them and the record numbering out of its embedded library (used library features,
+  [G250](../../optimizations/mechanisms/G250-used-library-features.md)).
+
+### Settings
+
+Both flags follow record 080:
+
+| | `first-sets` | `leaf-reuse` |
+|:--|:--|:--|
+| Kind | setting (pass): a Core pass | setting (backend): a choice of the step that makes each backend's parser (the closure builder, the Flow lowering that the VMs and the printers read) |
+| Mechanism | G530 | G540 |
+| Default and profiles | on; `speed`, `memory` and `size` on | on; `speed`, `memory` and `size` on |
+| Objective | `speed`: parse time, through fewer evaluations | `speed`: parse time, through fewer evaluations |
+| Backends | closure, recursive VM, iterative VM, Go Node, Go recognizer, typed Go, TypeScript | closure, recursive VM, iterative VM, Go Node, Go recognizer, typed Go, TypeScript |
+| Witnesses | corpus cases of the grammars of the measurements with unguarded first sets (`python`, `typescript`, `duckdb`), per backend, registered with the flag | corpus cases of the grammars whose leaves repeat (`typescript`, `golang`, `cel`), per backend, registered with the flag |
+| Off form | the chain guards of today | every call of a leaf rule evaluated, `Isolate` without numbering |
+
+Both are on in every profile once their parity tests pass (owner decision). The `memory` profile keeps them: a
+first-set guard allocates nothing, and the slots are one per leaf rule, a constant of the grammar, while each reuse
+saves the storage of an evaluation. The `size` profile keeps them as well, at the cost of the guards' set classes
+and summaries and the slot tests; logs 217 and 218 measure every axis of record 080 (time, allocations, bytes
+allocated, retained memory, generated code size, compile time) with each flag on and off, and the decision of a
+profile is revised there if one of them grows out of proportion. The logs carry the **Decides** lines:
+``- **Decides**: `first-sets` adopted`` and ``- **Decides**: `leaf-reuse` adopted``.
+
+Bisection numbers the decisions per site (`Ctx.Allow`):
+
+- `first-sets`: one decision for each alternative that the pass would guard, in the order of the rules and, in a
+  rule, of the alternatives as the pass visits them. A skipped decision leaves the alternative without a guard, as
+  with the flag off.
+- `leaf-reuse`: one decision for each leaf rule, in the order of the rule table (twins after the rules), asked once
+  per compilation and backend by the step that makes the backend's parser. A skipped decision leaves that rule
+  without a slot: its calls are evaluated, and the slots of the other rules do not depend on it.
 
 ### Specification
 
-`spec/runtime/parsing.md` changes in three places:
+`spec/runtime/parsing.md` changes in four places:
 
 - The skip paragraph at the end of [Evaluations of Rules](../../../spec/runtime/parsing.md#evaluations-of-rules)
   replaces the single terminal with the first set and the failure defined above, and states the walk for memoized
@@ -311,22 +394,25 @@ Each backend:
 - [Compute Units](../../../spec/runtime/parsing.md#compute-units) and
   [Memoization](../../../spec/runtime/parsing.md#memoization) name reuse beside skipping among what a parser may do
   without changing the units, and among what can make traces and evaluation counts differ.
+- [Memory Limit](../../../spec/runtime/parsing.md#memory-limit) counts the slots of leaf rules, and the leaf
+  paragraph counts the storage of a reused evaluation again.
 
 ### Compatibility and Backend Support
 
 No grammar, value, error or unit changes. The generated libraries gain `SkipFail` and the leaf slots, so the
-library protocol changes (a protocol number from the integrator); the bytecode does not change. The
-`internal/testing/factstest` facts print the first set and the summary instead of the terminal. Settings:
-`first-sets` (a Core pass flag beside `guards`) and `leaf-reuse` (chosen when the closure is built and when a
-parser is lowered), with mechanisms G530 and G540, logs 217 and 218.
+library protocol changes: protocol 66, reserved for the first-set guards and the leaf slots. The bytecode changes
+with leaf reuse only, to instruction-set version 57 (above); a runtime rejects older modules as for every version
+change, and they are compiled again. The `internal/testing/factstest` facts print the first set and the summary
+instead of the terminal. Mechanisms G530 and G540, logs 217 and 218.
 
 ### Implementation Sequence
 
 1. The analysis: `First` with sets and summaries, `Policy.Leaf`, their verifier, unit tests on hand-written
    grammars (each row of the table, each excluded expression) and on the corpus (every guard of today is kept with
-   the same summary).
-2. First-set guards in the closure, Flow IR and the generated libraries; the VMs take the call-free summaries.
-3. Leaf reuse in the closure and the generated libraries; Flow operations for the VMs.
+   the same summary); the passes `guards` (chains) and `first-sets`.
+2. First-set guards in the closure, Flow IR and the generated libraries (protocol 66); the VMs take the call-free
+   summaries.
+3. Leaf reuse in the closure, the generated libraries and the VMs (instruction-set version 57).
 4. Differential tests and mutants; deterministic counts; logs 217 and 218.
 
 ## Alternatives Considered
@@ -344,17 +430,28 @@ parser is lowered), with mechanisms G530 and G540, logs 217 and 218.
 
 ## Testing
 
-- Core: the table's rows and exclusions; a summary equal to the evaluation's events, checked by a closure parse
-  that records calls and expectations at every guarded alternative of the corpus where the guard rejects.
+- Core: the table's rows and exclusions, `#atomic` included; a summary equal to the evaluation's events, checked by
+  a closure parse that records calls and expectations at every guarded alternative of the corpus where the guard
+  rejects.
 - Parity, setting on and off, every backend: values, syntax errors (position, expected, messages), recovered errors,
-  compute units, memo statistics (Document and engine), and the nesting-limit outcome at, below and one past the
-  limit, over the equal-units corpus and the hostile inputs; limit checks at every unit count around a reuse.
+  compute units, and the nesting-limit outcome at, below and one past the limit, over the equal-units corpus and the
+  hostile inputs; limit checks at every unit count around a reuse; the memo statistics with limit controls (engine)
+  and in Documents, where the memo is observable (without limit controls a skip makes no memo effect, so the
+  statistics are not compared there); the examined input of a Document parse with set guards, sets of literals only
+  (ASCII and not) included.
+- Memory: the count of a parse with `leaf-reuse` on is that of the parse with it off plus the slots; a memory limit
+  at that count, one below and one above, around a reuse, gives the same outcome as the count says on every backend.
+- Expectations off (the `ExpectAdvance` reference path): the farthest position with each setting on and off.
+- Leaf rules that fail as well as rules that succeed, and the typed `ParseValue` of a grammar whose leaf rules have
+  values (a value reused from a slot is the one the result holds, and the result is that of the setting off).
 - Mutants, each killed: a skip without the depth check, without one expectation, with a set one character short,
-  with a memoized call counted as plain; a reuse with `G = F` across records, inside a growth, from a lookahead
-  slot, across a check point, and without the units.
+  with a memoized call counted as plain, with a set guard that decodes where the literals compare bytes; a reuse
+  with `G = F` across records, with a record that closes and opens again under the number it had (the counter
+  restored on close), inside a growth, from a slot made while silent (a lookahead, and the `skip` of an Operators
+  Rule), across a check point, without the units, and without the storage.
 
 ## Limitations and Open Questions
 
-- The protocol number of the generated libraries.
-- The bound on the walk's size per skip: a summary with many memoized calls may cost close to the evaluation. The
-  dispatch pass may refuse a summary above a size, which changes no outcome.
+- The cost of the walk per skip: a summary with many memoized calls may cost close to the evaluation. `dispatch`
+  refuses a summary above 4096 calls (Guards); a lower bound for cost alone changes no outcome and is left to the
+  measurements of log 217.
