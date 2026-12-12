@@ -23,9 +23,6 @@ const (
 	// nodeDoc keeps it when the parse reads a Document (doc.active), with the record in the entry, and
 	// the examined end when the parse tracks it (doc.tracking).
 	nodeDoc docMode = iota
-	// typedDoc keeps it always, in a call that only a Document parse makes, with the record beside
-	// the entry, which a call forgets when it replaces the entry.
-	typedDoc
 	// typedTrack keeps only the examined end, in the typed runtime's call outside a Document parse,
 	// when the parse tracks it (doc.tracking): an observed parse reports it. The node runtime's call
 	// leaves such a parse to its tracked path (memoized), so only the typed form keeps it.
@@ -108,17 +105,13 @@ func Build() *Module {
 			ret(b)
 		}
 	}
-	// tracked leaves the call protocol of a rule call that is also the entry of Document parses for
-	// the tracked path: the typed call of a Document parse for typedDocument, which takes the invocation
-	// inv; the node call of a Document or an observed parse for tracked, which observes the call and
-	// keeps the Document's bookkeeping (a node call at binding level 0 passes no invocation).
-	tracked := func(b *Builder, level, inv Expr) {
-		b.IfElse(F(exec.Typed), func(b *Builder) {
-			b.If(And(F(exec.Document), C("doc.active")), leave(C("typedDocument", r, level, inv)))
-		}, func(b *Builder) {
-			b.If(F(exec.Document), func(b *Builder) {
-				b.If(Bin("||", C("obs.active"), C("doc.active")), leave(C("tracked", r, level)))
-			})
+	// tracked leaves the call protocol of a node rule call that is also the entry of Document parses
+	// for the tracked path: the call of a Document or an observed parse for tracked, which observes the
+	// call and keeps the Document's bookkeeping. A typed call has no tracked path: the typed runtime
+	// parses no Document (a typed Document parses nodes and reads them through views).
+	tracked := func(b *Builder, level Expr) {
+		b.If(And(Not(F(exec.Typed)), F(exec.Document)), func(b *Builder) {
+			b.If(Bin("||", C("obs.active"), C("doc.active")), leave(C("tracked", r, level)))
 		})
 	}
 	// observedHere reports whether a call that leaves its parse to tracked can run in an observed parse:
@@ -133,7 +126,7 @@ func Build() *Module {
 		switch doc {
 		case nodeDoc:
 			b.If(C("doc.active"), body)
-		case typedDoc, engineDoc:
+		case engineDoc:
 			body(b)
 		}
 	}
@@ -146,7 +139,7 @@ func Build() *Module {
 			b.If(C("doc.tracking"), body)
 		case typedTrack:
 			b.If(F(exec.Typed), func(b *Builder) { b.If(C("doc.tracking"), body) })
-		case typedDoc, engineDoc:
+		case engineDoc:
 			body(b)
 		}
 	}
@@ -229,8 +222,6 @@ func Build() *Module {
 		switch doc {
 		case nodeDoc:
 			reusable = And(reusable, Bin("||", Not(C("doc.active")), C("doc.move", e)))
-		case typedDoc:
-			reusable = And(reusable, C("doc.move", e))
 		}
 		// In the missing-token mode, a result of a rule that can insert is evaluated again.
 		reusable = And(reusable, Not(And(F(exec.Missing), C("missing.recompute", r))))
@@ -308,7 +299,7 @@ func Build() *Module {
 	// pins the entry of a rule whose results depend on positions.
 	finish := func(b *Builder, level Expr, doc docMode) {
 		c := L("c")
-		if doc == nodeDoc || doc == typedDoc {
+		if doc == nodeDoc {
 			docOpen(b, doc)
 		}
 		// The entries of recovered errors that the stored result of a rule that only a Document parse
@@ -316,7 +307,7 @@ func Build() *Module {
 		// does not make: a parse that counts compute units counts them only for the other rules, as the
 		// engine's call leaves them out of the reported units.
 		takeCounted := take
-		if doc == nodeDoc || doc == typedDoc {
+		if doc == nodeDoc {
 			var docOnly Expr = C("rule.docOnlyMemo", r)
 			if doc == nodeDoc {
 				docOnly = And(C("doc.active"), docOnly)
@@ -349,7 +340,7 @@ func Build() *Module {
 			b.Do("doc.leave", L("oldExamined"), L("oldLow"))
 		}
 		b.If(Not(L("ok")), func(b *Builder) { b.SetReg(exec.Pos, L("start")) })
-		if doc == nodeDoc || doc == typedDoc {
+		if doc == nodeDoc {
 			docClose(b)
 		}
 		ret(b)
@@ -419,7 +410,7 @@ rule without a seen index and an eager rule are memoized at once.`
 	call := m.AddFunc("call", []Param{P("r", rule), P("min", TInt)}, result,
 		[]string{exec.Document, exec.Observe, exec.Missing, exec.Typed, exec.Budget, exec.Units}, func(b *Builder) {
 			locals(b)
-			tracked(b, L("min"), Null(THandle(exec.Body)))
+			tracked(b, L("min"))
 			enter(b)
 			b.Let("start", R(exec.Pos))
 			b.If(direct(), func(b *Builder) { unmemoized(b) })
@@ -429,14 +420,13 @@ rule without a seen index and an eager rule are memoized at once.`
 		})
 	call.Doc = `call calls rule r at binding level min: unmemoized while its memoization is deferred, and
 otherwise through the memo and the dependency memo of left-recursion contexts, growing the seed of
-a left-recursion leader. A call that is also the entry of Document
-parses first hands a Document parse to its tracked path (typedDocument for typed values), and for
-nodes an observed parse too (tracked).`
+a left-recursion leader. A node call that is also the entry of Document
+parses first hands a Document parse and an observed parse to its tracked path (tracked).`
 
 	callMemo := m.AddFunc("callMemo", []Param{P("r", rule), P("inv", THandle(exec.Body))}, result,
 		[]string{exec.Document, exec.Observe, exec.Missing, exec.Typed, exec.Units}, func(b *Builder) {
 			locals(b)
-			tracked(b, Int(0), L("inv"))
+			tracked(b, Int(0))
 			b.Let("start", R(exec.Pos))
 			reuse(b, Int(0), typedTrack, exit)
 			evaluate(b, Int(0), typedTrack, func(b *Builder) { b.SetN(pair, C("rule.run", L("inv"))) })
@@ -586,42 +576,6 @@ bookkeeping of how far each call examined the input.`
 and records the input each call examined. The enclosing call's examined input is restored however
 the call ends, an interruption included, so that a parse after it starts from the state it would
 start from otherwise.`
-	// run evaluates the body of a typed rule call: through inv, the invocation that a generated call
-	// passes, when it passes one, and otherwise by invoking the rule.
-	run := func(b *Builder) {
-		b.IfElse(Bin("!=", L("inv"), Null(THandle(exec.Body))), func(b *Builder) {
-			b.Do("doc.evaluated")
-			b.SetN(pair, C("rule.run", L("inv")))
-		}, invoke)
-	}
-	typedDocument := m.AddFunc("typedDocument", []Param{P("r", rule), P("min", TInt), P("inv", THandle(exec.Body))}, result,
-		[]string{exec.Document, exec.Observe, exec.Missing, exec.Typed, exec.Budget, exec.Units}, func(b *Builder) {
-			locals(b)
-			b.Var("fm", TU64)
-			enter(b)
-			b.Let("start", R(exec.Pos))
-			b.LetN([]string{"oldExamined", "oldLow"}, C("doc.enter", L("start")))
-			b.Protect(func(b *Builder) {
-				b.If(Not(C("rule.docMemo", r)), func(b *Builder) {
-					b.Let("rec", C("rec.mark"))
-					undoing(b, run, func(b *Builder) {
-						b.SetReg(exec.Pos, L("start"))
-						b.Do("rec.truncate", L("rec"))
-					})
-					ret(b)
-				})
-				docOpen(b, typedDoc)
-				reuse(b, L("min"), typedDoc, func(b *Builder, v, ok Expr) { docClose(b); exit(b, v, ok) })
-				docClose(b)
-				evaluate(b, L("min"), typedDoc, run)
-				finish(b, L("min"), typedDoc)
-			}, func(b *Builder) { b.Do("doc.leave", L("oldExamined"), L("oldLow")) })
-		})
-	typedDocument.Doc = `typedDocument is a typed rule call in a Document parse, for the rule r at binding level min,
-invoked by inv when a generated call passes it: unmemoized for a rule that the Document does not
-memoize, which in the missing-token mode drops the tokens it inserted when it fails, and otherwise
-through the memo, with the Document record of each entry kept beside it. As in document, the
-enclosing call's examined input is restored however the call ends.`
 
 	// The split call protocol of the engine: callBegin and callEnd hold the state of a memoized call
 	// between them in a record that the caller keeps (call.state), so that a target that does not

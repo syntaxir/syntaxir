@@ -16,9 +16,8 @@ const minRecordedRun = 16
 
 // Call calls rule r at binding level min: unmemoized while its memoization is deferred, and
 // otherwise through the memo and the dependency memo of left-recursion contexts, growing the seed of
-// a left-recursion leader. A call that is also the entry of Document
-// parses first hands a Document parse to its tracked path (typedDocument for typed values), and for
-// nodes an observed parse too (tracked).
+// a left-recursion leader. A node call that is also the entry of Document
+// parses first hands a Document parse and an observed parse to its tracked path (tracked).
 //
 // Printed from Exec IR function call of internal/ir/code/exec/compose, specialized for document, observe, missing, units.
 func (p *Parser) Call(r *Rule, min int) (*valueimpl.Node, bool) {
@@ -381,9 +380,8 @@ copy:
 
 // callBody calls rule r at binding level min: unmemoized while its memoization is deferred, and
 // otherwise through the memo and the dependency memo of left-recursion contexts, growing the seed of
-// a left-recursion leader. A call that is also the entry of Document
-// parses first hands a Document parse to its tracked path (typedDocument for typed values), and for
-// nodes an observed parse too (tracked).
+// a left-recursion leader. A node call that is also the entry of Document
+// parses first hands a Document parse and an observed parse to its tracked path (tracked).
 //
 // Printed from Exec IR function call of internal/ir/code/exec/compose, specialized for observe, missing, typed, units.
 func (p *TParser) callBody(r *TRule, min int) (any, bool) {
