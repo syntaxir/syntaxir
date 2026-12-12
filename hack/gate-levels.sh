@@ -9,9 +9,10 @@
 # The levels a change needs, as AGENTS.md and docs/development.md choose them: engine when it touches a path of
 # GATE_ENGINE_PATHS (hack/gate-paths.sh: internal/runtime/, pkg/runtime/, internal/backend/,
 # internal/testing/codegentest/), or when hack/affected-tests.sh reports go generate or alpha-parsers as affected (a
-# change of the generator or of a package it imports); otherwise code when any package is affected; docs beside
-# either when a path of GATE_DOCS_PATHS changed, and docs alone when nothing else applies. A rename counts as a
-# delete and an add, so a file moved out of a path still counts as a change of it. When the changed files or the
+# change of the generator or of a package it imports); otherwise code when any package is affected, and also when a
+# path outside GATE_DOCS_PATHS that affects no package changed (such as a workflow: the choice fails closed); docs
+# beside either when a path of GATE_DOCS_PATHS changed, and docs alone when nothing else applies. A rename counts as
+# a delete and an add, so a file moved out of a path still counts as a change of it. When the changed files or the
 # affected packages cannot be computed, the choice fails closed to docs and engine. The first form prints the
 # levels on standard output and "gate-levels: LEVELS (REASON)" on standard error; REV defaults to origin/main.
 #
@@ -58,6 +59,9 @@ gate_levels_choose() {
 	elif has_line "$aff_raw" '^[^#]'; then
 		gate_levels+=(code)
 		gate_levels_why='packages are affected'
+	elif [ -n "$chg" ] && has_line "$chg" -v -E "$GATE_DOCS_PATHS"; then
+		gate_levels+=(code)
+		gate_levels_why='a change outside docs/, spec/, site/ and README.md affects no package'
 	else
 		gate_levels_why='no package is affected'
 	fi
