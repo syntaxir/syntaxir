@@ -89,6 +89,57 @@ rule line = [a-z]+ "\n"`)
 	}
 }
 
+// TestDocumentKeptMachineDropsTheStack checks that the machine a Document keeps between parses
+// holds no storage of the VM stack: a deep parse grows the stack, and its popped frames stay in the
+// storage, which the Document would keep without counting it. The parse after an edit reuses the
+// machine and grows a stack of its own.
+func TestDocumentKeptMachineDropsTheStack(t *testing.T) {
+	if !document.ReuseDocumentVMValues {
+		t.Skip("the reference build keeps no machine")
+	}
+	prog := mustCompile(t, `rule main = nested $$
+rule nested = "(" nested ")" / "a"`)
+	nest := func(n int) string { return strings.Repeat("(", n) + "a" + strings.Repeat(")", n) }
+	const depth = 500
+	doc, err := prog.NewDocumentWith("main", nest(depth), ParseOptions{Backend: BytecodeIterative})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var kept *vm.Machine
+	for i, text := range []string{nest(depth), nest(depth / 2)} {
+		if i > 0 {
+			if err := doc.Edit(0, len(doc.Text()), text); err != nil {
+				t.Fatal(err)
+			}
+		}
+		var grown int
+		if _, err := doc.ParseWithCapture(doc.ParseDefaults(), func(p *state.Parser, _ value.Node, err error) error {
+			mc, ok := p.Backend.(*vm.Machine)
+			if !ok {
+				t.Fatalf("parse %d ran with %T", i, p.Backend)
+			}
+			if i > 0 && mc != kept {
+				t.Fatalf("parse %d made a new machine instead of reusing the kept one", i)
+			}
+			grown = mc.StackCap()
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if grown < len(text)/2/2 {
+			t.Fatalf("parse %d grew a stack of capacity %d; the test checks nothing", i, grown)
+		}
+		mc, ok := doc.Machine().(*vm.Machine)
+		if !ok {
+			t.Fatalf("document kept %T", doc.Machine())
+		}
+		if c := mc.StackCap(); c != 0 {
+			t.Fatalf("after parse %d the kept machine holds a stack of capacity %d", i, c)
+		}
+		kept = mc
+	}
+}
+
 func TestDocumentVMValueStorage(t *testing.T) {
 	prog := mustCompile(t, `rule main = line* $$
 rule line = [a-z / "é" / "😀"]+ #atomic "\n"`)
