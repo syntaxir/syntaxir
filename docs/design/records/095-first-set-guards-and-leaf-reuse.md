@@ -388,7 +388,11 @@ Both flags follow record 080:
 | Witnesses | corpus cases of the grammars of the measurements with unguarded first sets (`python`, `typescript`, `duckdb`), per backend, registered with the flag | corpus cases of the grammars whose leaves repeat (`typescript`, `golang`, `cel`), per backend, registered with the flag |
 | Off form | the chain guards of today | every call of a leaf rule evaluated, `Isolate` without numbering |
 
-Both are on in every profile once their parity tests pass (owner decision). The `memory` profile keeps them: a
+Both are on in every profile once their parity tests pass (owner decision). With `leaf-reuse` on, the `Memory` count of a parse is
+the count without it plus the storage of the slots: the slots are real storage, and an optimization that keeps
+storage of its own counts it (leader ruling, pending the owner's confirmation). The units, the farthest position,
+the expectations and the memo stay exact, so the only visible difference is the outcome of a parse whose count is
+within the size of the slots of its memory limit. The `memory` profile keeps them: a
 first-set guard allocates nothing, and the slots are one per leaf rule, a constant of the grammar, while each reuse
 saves the storage of an evaluation. The `size` profile keeps them as well, at the cost of the guards' set classes
 and summaries and the slot tests; logs 217 and 218 measure every axis of record 080 (time, allocations, bytes
