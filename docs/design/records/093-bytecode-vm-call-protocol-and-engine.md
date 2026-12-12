@@ -119,11 +119,14 @@ a rule, or the level of an Operators Rule that record 094's handover starts at.
 094's handover starts from the recursive driver, make every call as a frame of the stack (the iterative driver's call
 frames). S1 adds no run that makes host calls. S4's engine has one mode.
 
-**Lifecycle.** The machine's reset, which a Document's keep and release call, truncates the stack and clears its
-slots, so that no released frame stays reachable through it. A parse that ends with a panic (a limit, an action
-error, a panic of the trace function) leaves its frames on the stack. No code inside a parse recovers such a panic and
-goes on parsing, so the frames left are never read; the next parse of a Document starts from a reset machine, and a
-fresh parse has a fresh machine. No unwinding on the panic path is needed.
+**Lifecycle.** The machine's reset, which a Document's keep and release call, drops the stack with its storage. A pop
+leaves its frame in the storage beyond the stack's length, and a parse that ends with a panic (a limit, an action
+error, a panic of the trace function) leaves its frames on the stack, so the storage holds frames, the nodes they
+point to and the capacity of the deepest point of the parse. The Document keeps the machine between parses and counts
+none of that, so it keeps no storage: the next parse grows a stack of its own, which its `Memory` count covers. No code
+inside a parse recovers such a panic and goes on parsing, so the frames left are never read; the next parse of a
+Document starts from a reset machine, and a fresh parse has a fresh machine. No unwinding on the panic path is
+needed.
 
 **Memory.** The count is the iterative driver's pool formula, unchanged: each frame that the pool allocates adds its
 size and two slots of the stack, which bounds the stack's capacity, because every frame on the stack is distinct and
@@ -292,9 +295,11 @@ Units are the exact Cost of the specification on every backend and optimization.
 
 - The Exec-dialect conformance suite and the VM differential tests compare values, errors, expectations and exact
   units against the reference on every corpus grammar, for both drivers.
-- S1: nested runs that move the stack under an outer run resume every frame of the outer run; a release clears the
-  stack's slots; a Document parse that stops at the nesting limit in iterative frames, followed by a successful parse
-  of the same Document, gives the result and the `Memory` count of a fresh Document.
+- S1: nested runs that move the stack under an outer run resume every frame of the outer run; a release after a run
+  that popped its frames, and after a parse that left frames on the stack, leaves no storage; the machine a Document
+  keeps after a deep parse, and again after the parse of an edit that reuses it, holds no stack; a Document parse that
+  stops at the nesting limit in iterative frames, followed by the parse of an edit, gives the result and the `Memory`
+  count of the same Document and edit without the stopped parse.
 - S4: a test pins the call kind and save set of each rule of the corpus grammars against the summaries computed from
   the module. Mutants that the suites must detect: a call kind that skips a needed save (the recovered errors of a rule
   that recovers, the depth of a rule on a cycle); the environment, the cut flag or the trail restored only on failure;
