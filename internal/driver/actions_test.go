@@ -51,7 +51,7 @@ func TestActionSegmentDumps(t *testing.T) {
 		"-- after text-dispatch [typed/site0] --\nfunc site0(",
 		"action.textIn(",
 		"-- after go-struct-call [typed/site1] --\nfunc site1(",
-		"action.new1([R]",
+		"action.new1([R{A}]",
 		"-- after action-finish [typed/site1_result] --\nfunc site1_result(",
 	} {
 		if !strings.Contains(got, want) {
