@@ -39,6 +39,14 @@ rule main = item* #stream !.
 rule item = ws "a" ws ";" / ws "b" ws ";"
 rule ws = [ ]*
 `, "                                        b;", 512, 1, 0},
+	// Each element rebinds variables, which copies environment nodes: a stream lets go of their
+	// copies at its commits as it lets go of the nodes of the elements.
+	{"rebinds", `var i int = 0
+var j int = 0
+@start
+rule main = ({i := 1} {j := 2} {i := 3} item)* #stream !.
+rule item = {i := 1} {j := 2} {i := 3} [a-z]+ {i == 3} ";"
+`, "abc;", 2048, 1, 0},
 }
 
 // StreamCountSlack is how far the largest memory count of a stream of StreamWindowCases may rise
