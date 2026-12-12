@@ -74,6 +74,7 @@ A backend cell is `✓` where the mechanism acts on every parser of the backend,
 | [G350](mechanisms/G350-heap-stack-rule-calls.md) | Heap-Stack Rule Calls of Deep TypeScript Nesting | Rule calls of a TypeScript parser past a nesting | — | — | — | — | — | — | Partial | `ts-deep-calls` |
 | [G410](mechanisms/G410-owned-node-conversions.md) | Owned Conversions of TypeScript Nodes | Conversions of the values of the rules of a TypeScript parser to their named node types | — | — | — | — | — | — | Partial | `ts-owned-conversion` |
 | [G420](mechanisms/G420-packed-action-failures.md) | Packed Failures of TypeScript Actions | The results of the actions of a TypeScript parser and of the compositions of its library that can fail | — | — | — | — | — | — | Partial | `ts-packed-failures` |
+| [G440](mechanisms/G440-settled-default-limits.md) | Settled Default Limits of TypeScript Parses | The default compute limit of a TypeScript parse, from the length of the input that its parser prepared | — | — | — | — | — | — | Partial | `ts-settled-limit` |
 | [G370](mechanisms/G370-pooled-frames-reset-by-use.md) | Pooled VM Frames Reset by Use | Pooled frames of the Flow bodies of the iterative VM | — | — | ✓ | — | — | — | — | `sxir_reference_vm_frame_reset` (reference) |
 | [G550](mechanisms/G550-operators-rules-printed-per-rule.md) | Operators Rules Printed per Rule | Operators Rules of generated Go parsers | — | — | — | ✓ | ✓ | ✓ | — | `go-static-operators` |
 | [G560](mechanisms/G560-in-place-literal-misses.md) | In-Place Literal Misses | Literals compared in place by generated Go parsers, without U+FFFD | — | — | — | Partial | Partial | Partial | — | `literal-misses` |
@@ -154,6 +155,7 @@ The settings are the same-source controls of the optimizations: the flags of `-o
 | `ts-owned-conversion` | G410 | printer | adopted (speed, memory, size) | TypeScript | [202](logs/202-owned-conversions-of-typescript-nodes.md) |
 | `ts-packed-failures` | G420 | printer | adopted (speed, memory, size) | TypeScript | [203](logs/203-packed-failures-of-typescript-actions.md) |
 | `ts-pop-shrinks` | G340 | printer | adopted (speed, memory, size) | TypeScript | [191](logs/191-popped-small-shrinks-of-typescript-stacks.md) |
+| `ts-settled-limit` | G440 | printer | adopted (speed, memory, size) | TypeScript | [205](logs/205-settled-default-limits-of-typescript-parses.md) |
 | `ts-shared-empty-fields` | G310 | printer | adopted (speed, memory, size) | TypeScript | [185](logs/185-shared-empty-field-lists-of-converted-typescript-nodes.md) |
 | `used-features` | G250 | printer | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go, TypeScript | [144](logs/144-library-of-the-used-features.md) |
 | `sparse-memo` | R030 | storage | adopted (speed, memory, size) | TypeScript | [136](logs/136-measured-effect-of-the-generation-flags.md) |

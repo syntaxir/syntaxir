@@ -56,6 +56,8 @@ type Params struct {
 	OwnedConversion bool
 	// PackedFailures returns the value of an action expression and its failure as one value (ts-packed-failures).
 	PackedFailures bool
+	// SettledLimit sets the default compute limit from the length of the prepared input (ts-settled-limit).
+	SettledLimit bool
 	// Control, if not nil, is the control of the printing step (cancel.New of the context of the step), which the
 	// printers of the grammar's code poll (BodyTarget.Control, Target.Control).
 	Control *cancel.Control
@@ -68,7 +70,7 @@ type Params struct {
 func Print(p *Parser, params Params, tables *execdata.Tables, given bool, hooks *Hooks) (result.Output, error) {
 	live := liveOf(tables.Plan)
 	tsg := newGenerator(p.Prog, p.Opts, live)
-	tsg.Params, tsg.sparseMemo, tsg.guardedLengths, tsg.sharedEmptyFields, tsg.frameReuse, tsg.popShrinks, tsg.deepCalls, tsg.ownedConversion, tsg.packedFailures, tsg.tables, tsg.control = params.Params, params.SparseMemo, params.GuardedLengths, params.SharedEmptyFields, params.FrameReuse, params.PopShrinks, params.DeepCalls, params.OwnedConversion, params.PackedFailures, tables, params.Control
+	tsg.Params, tsg.sparseMemo, tsg.guardedLengths, tsg.sharedEmptyFields, tsg.frameReuse, tsg.popShrinks, tsg.deepCalls, tsg.ownedConversion, tsg.packedFailures, tsg.settledLimit, tsg.tables, tsg.control = params.Params, params.SparseMemo, params.GuardedLengths, params.SharedEmptyFields, params.FrameReuse, params.PopShrinks, params.DeepCalls, params.OwnedConversion, params.PackedFailures, params.SettledLimit, tables, params.Control
 	if err := tsg.generate(p); err != nil {
 		return nil, err
 	}

@@ -428,6 +428,8 @@ type Generator struct {
 	ownedConversion bool
 	// packedFailures is the parameter PackedFailures of the printing (Params).
 	packedFailures bool
+	// settledLimit is the parameter SettledLimit of the printing (Params).
+	settledLimit bool
 	// control is the control of the printing (Params.Control).
 	control *cancel.Control
 	// live holds the rules that a parse can enter (reach.go).
@@ -995,6 +997,9 @@ func (tsg *Generator) libRefs() libRef {
 	}
 	if !tsg.packedFailures {
 		r |= refTupleFailures
+	}
+	if !tsg.settledLimit {
+		r |= refCountedLimit
 	}
 	return r
 }

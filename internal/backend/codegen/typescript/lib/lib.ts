@@ -1519,8 +1519,11 @@ export function resolveOptions(g: Grammar, options: StreamOptions | undefined, i
   if (missingTokens > 0 && !g.hasMissing) {
     return new Error("the grammar of this parser has no #missing: a positive missing token limit needs a grammar that uses #missing");
   }
-  const budget = requested === Unlimited ? 0 : requested !== 0 ? requested : g.controlled ? defaultBudget(inputUnits(input, unit)) : 0;
-  return { unit, maxDepth: depth === 0 ? g.maxDepth : depth, expectations: options?.expectations === true, signal, report, budget, memory: memory === Unlimited ? 0 : memory, traces, traceRules, traceMaxDepth, profiles, profileClock, missingTokens };
+  // The default compute limit of a parse starts at the floor and rises to that of the length of the input once the parser
+  // has prepared it (BudgetControl.settle), so the input is not read to count it.
+  const budget = requested === Unlimited ? 0 : requested !== 0 ? requested : g.controlled ? defaultBudgetFloor : 0;
+  const settle = requested === 0 && g.controlled;
+  return { unit, maxDepth: depth === 0 ? g.maxDepth : depth, expectations: options?.expectations === true, signal, report, budget, settle, memory: memory === Unlimited ? 0 : memory, traces, traceRules, traceMaxDepth, profiles, profileClock, missingTokens };
 }
 
 // diagnosticOptions returns the error of the diagnostic options of options, a stream's if stream is set,
@@ -3488,6 +3491,9 @@ export class Parser {
       this.src = this.decodeCodePoints(input);
       this.n = this.cps.length;
     }
+    if (control !== null && control.settle(this.n)) {
+      this.unitsCheck = control.unitsCheck();
+    }
     // The decoded input, its offsets, and the per-rule tables of the parse.
     this.alloc(typedBytes(this.cps.byteLength) + (this.offs === null ? 0 : typedBytes((this.offs as Int32Array).byteLength)) + 2 * typedBytes(stride * 4) + typedBytes(stride));
     this.sparse = g.sparse && stride > 64 && this.n > 1024;
@@ -3495,19 +3501,20 @@ export class Parser {
 
   // sxir:reference input-preparation begin
   // decodeString sets cps (and offs) from s, with lone surrogates as U+FFFD, and returns s with the
-  // same replacement.
+  // same replacement. It reads s once: the code points are at most its code units, and a string with a
+  // surrogate pair, which has fewer, gets the arrays cut to their count.
   decodeString(s: string): string {
-    const n = runeCount(s);
-    const cps = new Int32Array(n);
+    const m = s.length;
+    let cps = new Int32Array(m);
     let offs: Int32Array | null = null;
     let lone = false;
     let j = 0;
-    for (let i = 0; i < s.length; i++) {
+    for (let i = 0; i < m; i++) {
       let c = s.charCodeAt(i);
       if (c >= 0xd800 && c <= 0xdfff) {
-        if (c < 0xdc00 && i + 1 < s.length && (s.charCodeAt(i + 1) & 0xfc00) === 0xdc00) {
+        if (c < 0xdc00 && i + 1 < m && (s.charCodeAt(i + 1) & 0xfc00) === 0xdc00) {
           if (offs === null) {
-            offs = new Int32Array(n + 1);
+            offs = new Int32Array(m + 1);
             for (let k = 0; k < j; k++) {
               offs[k] = k;
             }
@@ -3526,7 +3533,9 @@ export class Parser {
       cps[j++] = c;
     }
     if (offs !== null) {
-      offs[n] = s.length;
+      offs[j] = m;
+      cps = cps.slice(0, j);
+      offs = offs.slice(0, j + 1);
     }
     this.cps = cps;
     this.offs = offs;

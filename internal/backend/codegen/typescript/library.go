@@ -103,7 +103,7 @@ func LibrarySource() (*library.Library, error) {
 var LibraryPrinting = pipe.New(pipe.Def[*library.Library, result.Output]{
 	Decl: pipe.Decl{Name: "print-ts-lib", Required: true, Obligation: "The file is the TypeScript library of the specialized compositions.",
 		Features: []pipe.FeatureID{codegen.TargetFeature.ID()},
-		Params:   []string{GuardedLengths, SharedEmptyFields, FrameReuse, PopShrinks, DeepCalls, OwnedConversion, PackedFailures}, Patterns: []string{GuardedLengths, SharedEmptyFields, FrameReuse, PopShrinks, DeepCalls, OwnedConversion, PackedFailures}},
+		Params:   []string{GuardedLengths, SharedEmptyFields, FrameReuse, PopShrinks, DeepCalls, OwnedConversion, PackedFailures, SettledLimit}, Patterns: []string{GuardedLengths, SharedEmptyFields, FrameReuse, PopShrinks, DeepCalls, OwnedConversion, PackedFailures, SettledLimit}},
 	In: library.IR, Out: result.IR,
 	Run: func(c *pipe.Ctx[*library.Library], l *library.Library) (result.Output, pass.PreservedSet, error) {
 		target, ok := pipe.Feature(c, codegen.TargetFeature).(*Target)
@@ -118,6 +118,7 @@ var LibraryPrinting = pipe.New(pipe.Def[*library.Library, result.Output]{
 			DeepCalls:         c.Value(DeepCalls) != 0 && c.Allow(DeepCalls, nil),
 			OwnedConversion:   c.Value(OwnedConversion) != 0 && c.Allow(OwnedConversion, nil),
 			PackedFailures:    c.Value(PackedFailures) != 0 && c.Allow(PackedFailures, nil),
+			SettledLimit:      c.Value(SettledLimit) != 0 && c.Allow(SettledLimit, nil),
 		})
 		if err != nil {
 			return nil, pass.PreserveNone(), err

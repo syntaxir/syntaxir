@@ -37,6 +37,7 @@ const (
 	refNoDeep                               // ts-deep-calls off
 	refCopiedConversions                    // ts-owned-conversion off
 	refTupleFailures                        // ts-packed-failures off
+	refCountedLimit                         // ts-settled-limit off
 )
 
 // libSwitches are the optimized texts of lib.ts that a setting turns into their reference forms: each
@@ -59,6 +60,13 @@ var libSwitches = []struct {
 export type Action = (c: Actx) => Value | ActFailure;`, `// Action evaluates an action expression: it returns the value and the failure that ends the evaluation, null if
 // there is none.
 export type Action = (c: Actx) => [Value, Value];`, false},
+	{refCountedLimit, "ts-settled-limit", `  // The default compute limit of a parse starts at the floor and rises to that of the length of the input once the parser
+  // has prepared it (BudgetControl.settle), so the input is not read to count it.
+  const budget = requested === Unlimited ? 0 : requested !== 0 ? requested : g.controlled ? defaultBudgetFloor : 0;
+  const settle = requested === 0 && g.controlled;
+`, `  const budget = requested === Unlimited ? 0 : requested !== 0 ? requested : g.controlled ? defaultBudget(inputUnits(input, unit)) : 0;
+  const settle = false;
+`, false},
 	{refTupleFailures, "ts-packed-failures", `      const v = action(this);
       if (v instanceof ActFailure) {
         return this.failed(where, v.message);
@@ -218,6 +226,7 @@ type LibSettings struct {
 	DeepCalls         bool // ts-deep-calls
 	OwnedConversion   bool // ts-owned-conversion
 	PackedFailures    bool // ts-packed-failures
+	SettledLimit      bool // ts-settled-limit
 }
 
 // refs returns the reference forms that the library gets under the settings.
@@ -243,6 +252,9 @@ func (st LibSettings) refs() libRef {
 	}
 	if !st.PackedFailures {
 		r |= refTupleFailures
+	}
+	if !st.SettledLimit {
+		r |= refCountedLimit
 	}
 	return r
 }

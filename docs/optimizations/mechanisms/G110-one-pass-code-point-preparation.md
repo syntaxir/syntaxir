@@ -25,7 +25,8 @@ the parser's selected position unit.
 ## Scope
 
 Applicable CodePoints preparation before engine matching;
-TypeScript has its own combined decoding/offset initialization. Bytes input
+TypeScript has its own combined decoding/offset initialization, which reads a string once: it sizes its arrays to
+the code units of the string and cuts them to the code points when a surrogate pair makes them fewer. Bytes input
 needs no code-point mapping, and generated Go prepares nothing: it reads its
 input in place in both units ([design record 088](../../design/records/088-utf8-input-in-place.md)). Shared preparation is separate from matching-path
 backend cells.
@@ -49,7 +50,8 @@ TypeScript ratio.
 
 Evidence records:
 [040](../logs/040-one-pass-to-prepare-code-point-input-in-generated-parsers.md),
-[041](../logs/041-building-the-offset-table-while-decoding-for-full-parses.md).
+[041](../logs/041-building-the-offset-table-while-decoding-for-full-parses.md),
+[205](../logs/205-settled-default-limits-of-typescript-parses.md) (the TypeScript string read once).
 
 Source owners: [`newTextInputIn`](../../../internal/runtime/state/input.go), [`input
 decode/offset preparation`](../../../internal/backend/codegen/typescript/lib/lib.ts).

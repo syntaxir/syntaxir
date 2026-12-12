@@ -22,6 +22,8 @@ const (
 	OwnedConversion = "ts-owned-conversion"
 	// PackedFailures returns the value of an action expression and its failure as one value.
 	PackedFailures = "ts-packed-failures"
+	// SettledLimit sets the default compute limit from the length of the input that the parser prepared.
+	SettledLimit = "ts-settled-limit"
 )
 
 func init() {
@@ -62,5 +64,9 @@ func init() {
 			Tradeoff:  "One array less per action and per composition that can fail, against a test of the class of the value where the failure is checked",
 			Mechanism: "G420", Record: 203, Backends: pass.On(pass.BackendTypeScript),
 			Witnesses: []string{"capture actions", "struct literals"}},
+		pass.Flag{Name: SettledLimit, Kind: pass.KindPrinter, Default: 1, Doc: "a TypeScript parse with limit controls takes the length of the input for its default compute limit from the parser's prepared input instead of counting the input before the parse",
+			Tradeoff:  "One pass less over an input of more than 1024 units, against a check of the limit when the parser has prepared its input",
+			Mechanism: "G440", Record: 205, Backends: pass.On(pass.BackendTypeScript),
+			Witnesses: []string{"capture frames", "recovery"}},
 	)
 }

@@ -53,6 +53,8 @@ export interface ResolvedParseOptions {
   readonly expectations: boolean;
   signal: CancellationSignal | null;
   readonly budget: number;
+  /** Whether budget is the floor of the default compute limit, which the parser settles from the length of its input (BudgetControl.settle). */
+  readonly settle: boolean;
   readonly memory: number;
   /** The report of the invocation, or null. */
   readonly report: ComputeReport | null;
@@ -103,9 +105,13 @@ export class BudgetControl {
   counted: (() => number) | null = null;
   private heldPeak = 0;
 
+  // pending is whether the limit is the floor of the default limit, which settle raises to that of the length of the input.
+  private pending: boolean;
+
   constructor(o: ResolvedParseOptions) {
     this.signal = o.signal;
     this.limit = o.budget;
+    this.pending = o.settle === true;
     this.memory = o.memory;
     this.profile = o.profiles[0] ?? null;
   }
@@ -188,6 +194,14 @@ export class BudgetControl {
     if (limit <= this.limit) return false;
     this.limit = limit;
     return true;
+  }
+
+  // settle raises a default compute limit, set at its floor, to the default limit of an input of n units, once, and reports
+  // whether it changed the limit. The parser settles it when it has prepared its input, before it counts a unit.
+  settle(n: number): boolean {
+    if (!this.pending) return false;
+    this.pending = false;
+    return this.raise(defaultBudget(n));
   }
 
   // exceeded ends the parse if the count units exceeds the compute limit.
