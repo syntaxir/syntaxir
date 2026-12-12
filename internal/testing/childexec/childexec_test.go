@@ -18,29 +18,32 @@ func TestMain(m *testing.M) {
 func TestPlan(t *testing.T) {
 	env := func(kv map[string]string) func(string) string { return func(k string) string { return kv[k] } }
 	for _, c := range []struct {
-		env  map[string]string
-		want int
+		env   map[string]string
+		procs int
+		want  int
 	}{
-		{map[string]string{SlotsEnv: "3"}, 3},
-		{map[string]string{SlotsEnv: "3", guardSoftEnv: "1", "GOMEMLIMIT": "68719476736"}, 3},
-		{map[string]string{guardSoftEnv: "1", "GOMEMLIMIT": "4294967296"}, 1},  // a 4 GiB share
-		{map[string]string{guardSoftEnv: "1", "GOMEMLIMIT": "1073741824"}, 1},  // less than one child: still one
-		{map[string]string{guardSoftEnv: "1", "GOMEMLIMIT": "13958643712"}, 4}, // 13 GiB
+		{map[string]string{SlotsEnv: "3"}, 8, 3},
+		{map[string]string{SlotsEnv: "3", guardSoftEnv: "1", "GOMEMLIMIT": "68719476736"}, 8, 3},
+		{map[string]string{SlotsEnv: "3"}, 1, 3},                                  // the variable is taken as set
+		{map[string]string{guardSoftEnv: "1", "GOMEMLIMIT": "4294967296"}, 8, 1},  // a 4 GiB share
+		{map[string]string{guardSoftEnv: "1", "GOMEMLIMIT": "1073741824"}, 8, 1},  // less than one child: still one
+		{map[string]string{guardSoftEnv: "1", "GOMEMLIMIT": "13958643712"}, 8, 4}, // 13 GiB
+		{map[string]string{guardSoftEnv: "1", "GOMEMLIMIT": "34359738368"}, 4, 4}, // 32 GiB, 4 threads: the threads bound it
+		{map[string]string{guardSoftEnv: "1", "GOMEMLIMIT": "34359738368"}, 0, 1}, // never below one
+		{map[string]string{guardSoftEnv: "1", "GOMEMLIMIT": "34359738368"}, 16, 10},
+		{map[string]string{"GOMEMLIMIT": "1073741824"}, 6, 6}, // a GOMEMLIMIT that the guard did not set does not count
+		{map[string]string{}, 6, 6},
 	} {
-		if got, why := plan(env(c.env)); got != c.want || why == "" {
-			t.Errorf("plan(%v) = %d (%s), want %d", c.env, got, why, c.want)
+		if got, why := plan(env(c.env), c.procs); got != c.want || why == "" {
+			t.Errorf("plan(%v, %d) = %d (%s), want %d", c.env, c.procs, got, why, c.want)
 		}
-	}
-	// No guard: as many as GOMAXPROCS. A GOMEMLIMIT that the guard did not set does not count.
-	if got, _ := plan(env(map[string]string{"GOMEMLIMIT": "1073741824"})); got < 1 {
-		t.Errorf("plan without a guard = %d", got)
 	}
 	defer func() {
 		if recover() == nil {
 			t.Error("a bad SXIR_TEST_CHILD_BUILDS was accepted")
 		}
 	}()
-	plan(env(map[string]string{SlotsEnv: "0"}))
+	plan(env(map[string]string{SlotsEnv: "0"}), 4)
 }
 
 func TestOneBuild(t *testing.T) {

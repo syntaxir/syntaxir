@@ -171,7 +171,17 @@ exec "$@"
 	check("all affected", r.golog, shardAC, shardB, engineStep+": "+args+" "+engine, "test-long: "+args+" "+other)
 	check("all affected: the jobs' planning", r.wrap,
 		"test-long-print.0 procs=1 at-plan=1", "test-long-print.1 procs=1 at-plan=1", engineStep+" procs=1 at-plan=1",
-		"test-long procs= at-plan=1")
+		"test-long procs=3 at-plan=1")
+
+	// The step of the other packages runs GATE_REST_PROCS binaries at once, whatever its reservation; a bad value is
+	// a usage error before any step.
+	r = gate(filepath.Join(state, "all.sh"), "GATE_REST_PROCS=5")
+	check("GATE_REST_PROCS", r.wrap,
+		"test-long-print.0 procs=1 at-plan=1", "test-long-print.1 procs=1 at-plan=1", engineStep+" procs=1 at-plan=1",
+		"test-long procs=5 at-plan=1")
+	if r, err := run(filepath.Join(state, "all.sh"), "GATE_REST_PROCS=0"); err == nil || !strings.Contains(r.out, "GATE_REST_PROCS must be a positive integer") || r.wrap != "" {
+		t.Errorf("GATE_REST_PROCS=0 was accepted or ran a step (wrap log %q):\n%s", r.wrap, r.out)
+	}
 
 	r = gate(filepath.Join(state, "engine.sh"))
 	for _, s := range []string{"test-long-print.0\tskipped (internal/backend/codegen/golang/print is not affected since HEAD)", "test-long-print.1\tskipped (internal/backend/codegen/golang/print is not affected since HEAD)"} {

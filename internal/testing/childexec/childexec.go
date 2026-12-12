@@ -12,7 +12,10 @@
 //
 // The number of slots is SXIR_TEST_CHILD_BUILDS when it is set. Otherwise, in a binary that the memory
 // guard runs (hack/memguard.sh), it is the binary's memory share (the GOMEMLIMIT that the guard set) over
-// ChildBytes, at least 1; and in a binary that no guard runs, GOMAXPROCS, as many as the parallel tests.
+// ChildBytes, at least 1 and at most GOMAXPROCS; and in a binary that no guard runs, GOMAXPROCS, as many as
+// the parallel tests. A slot is one compile, about one thread, so slots past the binary's threads would add
+// memory and no speed; and the memory of the children follows the threads that the job was planned with, not
+// its reservation, so that a reservation planned from a past peak does not reach that peak again by itself.
 package childexec
 
 import (
@@ -51,14 +54,14 @@ var (
 // it was chosen.
 func Slots() (int, string) {
 	slotsOnce.Do(func() {
-		slotsN, slotsWhy = plan(os.Getenv)
+		slotsN, slotsWhy = plan(os.Getenv, runtime.GOMAXPROCS(0))
 		slots = make(chan struct{}, slotsN)
 	})
 	return slotsN, slotsWhy
 }
 
-// plan chooses the number of slots from the environment that getenv reads.
-func plan(getenv func(string) string) (int, string) {
+// plan chooses the number of slots from the environment that getenv reads and the binary's GOMAXPROCS, procs.
+func plan(getenv func(string) string, procs int) (int, string) {
 	if v := getenv(SlotsEnv); v != "" {
 		if n, err := strconv.Atoi(v); err == nil && n > 0 {
 			return n, SlotsEnv + "=" + v
@@ -67,10 +70,14 @@ func plan(getenv func(string) string) (int, string) {
 	}
 	if getenv(guardSoftEnv) == "1" {
 		if share, err := strconv.ParseUint(getenv("GOMEMLIMIT"), 10, 64); err == nil {
-			return max(1, int(share/ChildBytes)), fmt.Sprintf("the memory share of the binary, %d MiB, at %d MiB a child", share>>20, uint64(ChildBytes)>>20)
+			byMem := max(1, int(share/ChildBytes))
+			if procs < byMem {
+				return max(1, procs), fmt.Sprintf("GOMAXPROCS, below the %d children of the memory share of the binary, %d MiB, at %d MiB a child", byMem, share>>20, uint64(ChildBytes)>>20)
+			}
+			return byMem, fmt.Sprintf("the memory share of the binary, %d MiB, at %d MiB a child", share>>20, uint64(ChildBytes)>>20)
 		}
 	}
-	return runtime.GOMAXPROCS(0), "GOMAXPROCS, with no memory guard"
+	return max(1, procs), "GOMAXPROCS, with no memory guard"
 }
 
 // acquire takes a slot, waiting until one is free or ctx ends, and prints the number of slots once in a

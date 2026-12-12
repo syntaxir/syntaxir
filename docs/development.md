@@ -121,7 +121,8 @@ outside `run-gate.sh` keeps the whole-gate job (`hack/memguard-lib.sh` `mg_run`)
 run in several steps (`test-long` and its parts; `test` in the default tier): each of the longest packages
 (`GATE_HEAVY` in `hack/gate.sh`) is a step of its own, `test-long.<path with dots>`, the longest of them,
 `internal/backend/codegen/golang/print`, one step per shard of its tests (`test-long-print.<k>`, `GATE_SHARDS`), and
-`test-long` runs every other affected package. A step of one package runs its one test binary with the whole
+`test-long` runs every other affected package, `GATE_REST_PROCS` (default 3) test binaries at once whatever its
+reservation, so that a history measured one binary at a time does not keep it at one. A step of one package runs its one test binary with the whole
 reservation and CPU share of its job, the queue admits each step with the memory and threads of its own history, and
 no job holds the memory of another's packages.
 The guard bounds the binaries that run at once by memory, and sets each one's
@@ -134,8 +135,10 @@ measured: macOS lets only root read it.
 
 A test that builds or runs a generated program starts its go, node or tsc child through `internal/testing/childexec`
 (an architecture test refuses any other way), which bounds how many such children run at once in one test binary:
-`SXIR_TEST_CHILD_BUILDS` when it is set, else the binary's memory share over 3 GiB (at least 1), else, outside the
-guard, `GOMAXPROCS`. A go child builds one package at a time, so a binary's children take at most that many compiles;
+`SXIR_TEST_CHILD_BUILDS` when it is set, else the binary's memory share over 3 GiB (at least 1) but at most its
+`GOMAXPROCS`, else, outside the guard, `GOMAXPROCS`. A child compiles on about one thread, so more children than the
+binary's threads would add memory and no speed, and a job's memory follows the threads it was planned with rather than
+a reservation planned from a past peak. A go child builds one package at a time, so a binary's children take at most that many compiles;
 `go test -v` prints the number chosen. The gate runs each shard of the longest package with two such children
 (`GATE_SHARD_CHILD_BUILDS`). A step that passes its reservation reruns beside the other jobs with the reservation
 of the peak it reached, and alone only when that reservation would reach the whole budget.
