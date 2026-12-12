@@ -1,6 +1,6 @@
 # Errors
 
-Arata Furukawa · Last revised 2026-12-01
+Arata Furukawa · Last revised 2026-12-13
 
 This proof shows that the errors of a parse are a function of the grammar, the
 start rule, the position unit, the input and whether the parse records
@@ -9,8 +9,11 @@ messages of [`@error`](../language/attributes.md#error), the errors that
 [`#recover`](../language/pragmas.md#recover) recovers, and the run-time error of
 an action that ends a parse. They do not depend on memoization, on the records
 of run sites and skip runs, on the reuse of a [Document](../runtime/documents.md),
-on the alternatives that a parser skips by the next character, or on the
-backend that runs the parse. A parse that skips the actions whose values
+on the alternatives that a parser skips by the next character or through
+leading trivia, on the calls that evaluate a value-free twin, or on the
+backend that runs the parse. The error of a parse that exceeds the nesting
+limit does depend on what the memo holds, and the proof shows when it is the
+same on every backend (*The Nesting Limit*). A parse that skips the actions whose values
 nothing reads reports the same errors apart from the run-time errors of those
 actions (*Recognition and default values*).
 
@@ -20,12 +23,21 @@ Fix a grammar, a start rule, a position unit, an input $t$ and a recording
 mode, which records [expectations](../runtime/parsing.md#recording-expectations)
 or not. The proof covers the parses that no limit stops, outside the
 missing-token mode: [Interruptions](interruptions.md) shows what a parse that a
-compute limit, a nesting limit or a cancellation stops reports, and the
+compute limit, a memory limit or a cancellation stops reports,
+*The Nesting Limit* below treats a parse that the nesting limit stops, and the
 [memoization proof](memoization.md#setting), on which this proof rests, is
 stated for the parses without insertion of `#missing` tokens. A
 [stream parse](../runtime/streaming.md) is not treated: the proof covers the
 parses that return one result for the whole input, and the
 [streaming proof](streaming.md) relates the errors of a stream to them.
+
+A [parse from a reader](../runtime/parsing.md#reader-input) whose reader
+returns no error is covered when it keeps all the input that it has read: it
+examines the input $t$ that the reader yields, whatever the sizes of the
+reads, so it is a parse of $t$. A reader parse that drops input below commit
+points is not covered. That it makes the steps of the string parse is the
+theorem that the [Reader Input](reader-input.md) proof leaves open, and the
+theorem here holds of it once that one does.
 
 **Outcomes.** The evaluations of expressions and calls have the outcomes
 $\omega = (s, q, v, \varepsilon, o)$ of the [memoization
@@ -56,8 +68,9 @@ the same run-time error, report the same errors.
 **The reference parse.** Let $\mathcal{R}$ be the parse that evaluates every
 call, every iteration of every walk and every alternative that it tries, by
 the rules of [Parsing](../runtime/parsing.md) and of the language, in the
-recording mode fixed above. This is the parse $\mathcal{R}$ of the
-[memoization proof](memoization.md#setting).
+recording mode fixed above. At every call it evaluates the rule itself, and
+it builds the value of every expression. This is the parse $\mathcal{R}$ of
+the [memoization proof](memoization.md#setting).
 
 ## Lemma 1 (Reference Parse)
 
@@ -112,7 +125,11 @@ well. Its proof treats each walk that reuses a record as the walk that
 evaluates its iterations, by [Lemma 1 of Run
 Sites](run-sites.md#lemma-1-exactness) and [Lemma 1 of Skip
 Runs](skip-runs.md#lemma-1-exactness), which show that a reused record leaves
-the enclosing result with the outcome of those iterations. It treats each
+the enclosing result with the outcome of those iterations. The same holds of
+the record of a [scan site](../runtime/parsing.md#scan-sites), by [Lemma 4 of
+Run Sites](run-sites.md#lemma-4-exactness-of-scan-records): a walk that takes
+the record ends where the walk that went on would end, with the same outcome,
+farthest failure and expectations. It treats each
 round of an Operators Rule that takes a carry as the round that evaluates its
 settled outcome, and each level that takes a recorded failure as the level that
 parses the right operand again, by the [Operator Carries
@@ -123,7 +140,57 @@ the same insertions. The
 shows that a parse of a Document returns what a parse of its current text from
 scratch returns. $\square$
 
-## Lemma 3 (Skipped Alternatives)
+## Lemma 3 (Values That Are Not Built)
+
+*A parse that evaluates the value-free twin of a rule at the calls whose
+values are not used, that builds the value of a text capture from its match,
+and that projects repetitions, as
+[Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules) states,
+reports the errors that $\mathcal{R}$ reports.*
+
+*Proof.* **Twins.** The evaluation of the twin of a rule $A$ in a state has
+the outcome of the evaluation of $A$ there apart from the value $v$, and
+aborts with the same run-time error. This holds by induction on the order in
+which the evaluations complete. The twin evaluates the body of $A$ as $A$
+does: the same expressions at the same positions, with the same matches and
+ends, and at each call the rule that $A$ calls there or its twin, whose
+outcome is the same apart from its value by the induction hypothesis. So the
+same terminals fail at the same positions, the same `@error` and
+`@diagnostic` apply, and $o$ is built from the same records in the same
+order. Each `#recover` of the body is evaluated at the same position with the
+same matches, so it recovers the same errors, with the same positions,
+expected items, messages and ranges, and $\varepsilon$ is the same. A rule
+with a twin has no action, so the run-time errors raised in its body are
+those of its inline actions, predicates and bindings. These read captures and
+variables. Every capture in the twin builds the value of what it captures, as
+in the rule, and the bindings are evaluated alike, so they read the same
+values, decide alike and raise the same errors.
+
+A call evaluates a twin only where its value is not used: under a discard, a
+negative lookahead, an `#atomic`, a positive lookahead without a capture, the
+`skip` of a `#recover` or of an Operators Rule, in the element of a projected
+repetition, as a text capture, or in a body whose action reads only captures.
+Nothing reads the value there, so the evaluation around the call has the same
+outcome with the twin as with the rule. A twin has memo entries of its own,
+and an entry of one answers no call of the other, so the memoization theorem
+applies to a twin as to any rule.
+
+**Text captures.** The call of a text capture `x:a` evaluates the twin of
+`a`, and the value of the capture is the string node of the match, of the
+type of `a`. Under the conditions of a text capture the value of `a` is that
+string node, so the capture holds the value that it holds in $\mathcal{R}$,
+and the action and the predicates, which read `$x` only as `text($x)`, read
+the same text.
+
+**Projected repetitions.** The value of the capture `x` of a projected
+repetition is the list of the values that `f` takes in the elements, which is
+what each call `map($x, (e) => e.$f)` returns in $\mathcal{R}$. The action
+reads `$x` only as the first argument of those calls and no predicate reads
+it, so every action and predicate computes the same values and raises the
+same errors. The calls in the element whose values are not used evaluate
+twins, as above. $\square$
+
+## Lemma 4 (Skipped Alternatives)
 
 *A parse that skips alternatives of choices by the next character, where
 [Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules) allows it,
@@ -161,30 +228,166 @@ that the skip does not store is one that the memoization theorem allows a
 parse not to store ([Consequences](memoization.md#consequences), *Order of
 storing*). $\square$
 
+## Lemma 5 (Alternatives Skipped Through Trivia)
+
+*A parse that skips alternatives of choices through leading trivia, where
+[Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules) allows it,
+reports the errors of a parse that evaluates them.*
+
+*Proof.* Let a choice at a position $p$ skip an alternative $a$ in this way.
+The way to the terminal $x$ of $a$ is that of Lemma 4, except that its last
+call is of a scan rule, whose body is a repetition of one character class $C$
+without bounds, and the item after that call is $x$: a non-empty literal, a
+class or a choice of those. Let $q$ be the position where the run of $C$ from
+$p$ stops. The skip is allowed only where none of the first characters of $x$
+can begin at $q$.
+
+The evaluation of $a$ would enter the calls on the way and walk the
+repetition from $p$. The walk matches the run and ends at $q$, where its last
+iteration fails and records the item of its test of $C$; a walk that takes the record of
+a scan site instead ends at $q$ with the same failure and expectation
+([Lemma 4 of Run Sites](run-sites.md#lemma-4-exactness-of-scan-records)). The
+repetition has no minimum, so it matches, and $x$ is evaluated at $q$ and
+fails there: a literal or a class records its item at $q$, and a choice tries
+each alternative in order, each of which fails at $q$ and records its item.
+No expression on the way is a `#recover`, a failure has no value and no
+effect on variables or captures
+([Evaluation](../language/parser-expressions.md#evaluation)), and every rule
+called on the way is called at binding level 0, reads no variable and is not
+memoized outside a Document, whose parses evaluate the alternative. So the
+outcome of $a$ would be a failure at $p$ with $o = (q, [C, x_1, \dots, x_k])$
+for the item of $C$ and the items $x_1, \dots, x_k$ of $x$ in order, with no entry stored in the
+memo, and the choice would go on to the next alternative in the same state.
+
+The skip reads the run and the character at $q$ without advancing, leaves
+the position at $p$ and records those expectations at $q$, so it leaves
+$c \cdot (q, [C, x_1, \dots, x_k])$ where the evaluation does. Inside a
+lookahead or the `skip` of an Operators Rule recording is the identity (A1)
+in both. A parse that does not record expectations records no item, and the
+skip moves the farthest position to $q$ when $q$ is past it, as the
+evaluation would. The skip keeps the records and the state of the scan site
+as the walk keeps them, and whichever records a site holds, a walk gives the
+same outcome (Lemma 4 of Run Sites), so the later walks of the site are not
+changed either. So the skip leaves the outcome of its choice, and by
+induction on the order of completion every outcome, as the evaluation of the
+alternative would. $\square$
+
+In the grammar
+
+```sxir
+@start
+rule main = stmt+ $$
+rule stmt = sp ("foo" / "fob") / sp [0-9] / sp "bar" ";"
+rule sp = [ ]*
+```
+
+the second `stmt` of `foo   x` begins at column 4, and each of its
+alternatives consumes the blanks and fails at column 7. Every parse reports
+`1:7: syntax error: expected "bar", "fob", "foo", [ ], [0-9]`, whether it
+evaluates the three alternatives or skips them: the class of the run and the
+items of each terminal are expected where the run stops, not where the
+alternative began.
+
 ## Theorem (Errors Do Not Depend on How a Parse Is Run)
 
 Every parse of the grammar from the start rule on the input, in a recording
-mode, that no limit stops, that makes no insertion of `#missing` tokens and
-that is not a stream parse,
+mode, that no limit stops, that makes no insertion of `#missing` tokens, that
+is not a stream parse and that is not a reader parse that drops input below
+commit points,
 reports the errors that $\mathcal{R}$ reports, whichever calls it answers
-from its memo, whichever records it reuses, whichever Document it parses and
-whichever alternatives it skips by the next character. These errors are a
-function of the grammar, the start rule, the position unit, the input and the
-recording mode.
+from its memo, whichever records it reuses, whichever Document it parses,
+whichever calls evaluate a twin and whichever alternatives it skips by the
+next character or through leading trivia. These errors are a function of the
+grammar, the start rule, the position unit, the input and the recording mode.
 
-*Proof.* Lemmas 2 and 3 compose: the induction of the memoization theorem
-holds with the skips of Lemma 3, which leave every outcome as the evaluation
-would, and Lemma 1 gives the function. $\square$
+*Proof.* Lemmas 2 to 5 compose: the induction of the memoization theorem
+holds with the twins of Lemma 3, whose outcomes differ only in values that
+nothing reads, and with the skips of Lemmas 4 and 5, which leave every outcome
+as the evaluation would, and Lemma 1 gives the function. $\square$
+
+## The Nesting Limit
+
+A parse that exceeds the [nesting limit](../runtime/parsing.md#limits) ends
+with a run-time error and no value. This error is not a function of the
+grammar and the input alone. The limit bounds the nesting of the calls that a
+parse evaluates, and a call that the memo, a growing result or a Document
+answers does not nest, so whether a parse exceeds the limit depends on what
+its memo holds ([Memoization](../runtime/parsing.md#memoization)): on the
+store policy of its kind of parse and, in a Document, on the earlier parses.
+What it does not depend on is the backend, under the condition of the lemma.
+
+### Lemma 6 (the Nesting Limit Across Backends)
+
+*Let two parsers run the same kind of parse of the grammar on the input with
+the same options, each with limit controls or as a parse of a Document with
+the same history, and let no compute limit, memory limit or cancellation stop
+either. Then both exceed the nesting limit or neither does, and if they do,
+both end with the error of the limit after the same evaluations.*
+
+*Proof.* The nesting depth at a point of a parse is the number of entries
+that are active there of recursive rules, of Operators Rules, and of the
+operands that nest like them
+([Limits](../runtime/parsing.md#limits)); the twin of a rule is as recursive
+as the rule. So it is a function of the evaluations that are open at the
+point.
+
+The specification fixes which evaluations a parse makes. Which results the
+memo stores and answers is exact and the same on every backend, for an
+ordinary parse, a stream and a Document; so is which walks take a record of a
+skip run, a run site or a scan site, which levels of an Operators Rule take a
+carry, and which steps of a growth are reused, the cap of the comparison
+included; and which of a rule and its twin a call evaluates is no choice of a
+backend ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules),
+[Compute Units](../runtime/parsing.md#compute-units)). The one choice that
+the rules leave to a parser is the alternatives that it skips.
+
+A skip, by the next character or through trivia, is allowed only where the
+calls on the way stay within the nesting limit. So the evaluation that it
+stands for would not exceed the limit, and a parser that evaluates the
+alternative and one that skips it both go on to the next alternative. With
+limit controls and in a Document parse, the skip leaves the memo as the
+evaluation would leave it: it marks the positions as seen, counts the calls
+and stores the failures that the evaluation would store. So after the skip
+the two parsers hold the same memo, and by induction on the order of
+evaluation every later call is answered from the memo on both or evaluated on
+both, at the same depth. Where the calls on the way would pass the limit,
+neither parser skips, both evaluate the alternative, and both exceed the
+limit at the same entry. $\square$
+
+The condition is needed. Without limit controls and outside a Document, a
+skip need not store the failures of the calls that it passes over
+([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)). In the
+grammar
+
+```sxir
+@start
+rule main = (a "!" / a "?" / "x") (pre / r) $$
+rule pre = "((((" (a / "y") "z"
+rule r = "(" r / a / "y"
+rule a = "x" a?
+```
+
+on the input `x((((y` with a nesting limit of 5, the first two calls of `a`
+make the rule store its results. In `pre`, the alternative `a` at the `y`
+fails by its first character: a parser that evaluates it, or that skips it
+and stores its failure, has an entry for `a` there, and one that skips it
+without storing has none. `pre` then fails at `z`, and `r` nests five entries
+down to the `y`, where it calls `a` again. With the entry the memo answers
+the call, nothing nests, and the parse succeeds. Without it the call would be
+a sixth entry, so the alternative cannot be skipped, its evaluation exceeds
+the limit, and the parse ends with the error of the limit. The lemma
+therefore does not cover a parse without limit controls outside a Document.
 
 **Backends.** Each backend of the engine and each generated parser implements
 the rules of the specification that Lemma 1 cites, with the memo, the records,
-the Documents and the skips that Lemmas 2 and 3 allow. The proof cites the
+the Documents, the twins and the skips that Lemmas 2 to 5 allow. The proof cites the
 specification only, so that a backend follows those rules is its conformance
 to the specification, which the tests of each backend check against the
 others, and not a statement of this proof. Given it, the theorem holds of
 every backend, and two backends report the same errors for a parse that no
-limit stops. The error that a limit reports, and the point where it stops a
-parse, are those of [Interruptions](interruptions.md).
+limit stops. What a compute limit, a memory limit or a cancellation reports,
+and where it stops a parse, are those of [Interruptions](interruptions.md),
+and the error of the nesting limit is that of Lemma 6.
 
 **Recording mode.** A parse that does not record expectations reports the same
 position, the same line and column, and succeeds or fails exactly when the

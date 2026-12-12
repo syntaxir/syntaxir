@@ -980,13 +980,16 @@ skips the alternative only where none of the terminal's first characters can
 begin after the run, and only where the calls on the way stay within the
 nesting limit. The evaluation that it skips would enter the calls, consume the
 run, record the expectation of the class and fail at the terminal where the run
-stops, recording the expectation of each of its first characters there, and
-fail with the position where it began. The skip records those expectations at
-that position too, counts the compute units that the evaluation would count, one
-for each call on the way and the units of the walk of the run as
-[Scan Sites](#scan-sites) counts it, keeps the records and the state of the
-scan site of the repetition as that walk keeps them, and leaves the position
-unchanged. A Document parse and a parse that inserts missing tokens
+stops, recording there the expected item of the terminal, or of each
+alternative of a choice, and fail with the position where it began. The skip
+records those expectations at that position too, or, in a parse that does not
+record expectations, no expected item, while outside a lookahead and the
+`skip` of an Operators Rule it still moves the farthest position there when
+that position is past it, as the evaluation would. It counts the compute
+units that the evaluation would count, one for each call on the way and the
+units of the walk of the run as [Scan Sites](#scan-sites) counts it, keeps the
+records and the state of the scan site of the repetition as that walk keeps
+them, and leaves the position unchanged. A Document parse and a parse that inserts missing tokens
 evaluate the alternative.
 
 ### Growths of Left Recursion
