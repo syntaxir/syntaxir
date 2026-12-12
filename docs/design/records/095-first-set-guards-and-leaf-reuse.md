@@ -174,9 +174,9 @@ type Fail struct {
 	// duplicates, the calls' included.
 	Exps []ExpID
 	// Calls is the number of calls entered, the calls' own included; Depth the largest number of calls of
-	// recursive rules (Policy.Rec) nested on the way, which must stay within the nesting limit; Levels the
-	// largest nesting of the calls on the way that count a level of the call stack (record 094).
-	Calls, Depth, Levels int
+	// recursive rules (Policy.Rec) nested on the way, which must stay within the nesting limit, and the
+	// levels of the call stack that the way takes (record 094).
+	Calls, Depth int
 	// Memo reports that a call on the way is of a rule that ordinary parses memoize; DocMemo, of a rule that
 	// Documents memoize (Policy.Memo), so DocMemo holds wherever Memo does.
 	Memo, DocMemo bool
@@ -220,7 +220,7 @@ The virtual machines (counted guards and first-byte dispatch) and the fast tier 
 (record 092) read the analysis and compute none of their own:
 
 - **Summaries as a table.** The Flow lowering flattens the summaries of a program into one table indexed by
-  integers, with no pointers: an entry is `{Steps, Exps, Calls, Depth, Levels, Memo, DocMemo, Decodes, Lits, Frames}` and a step is an expectation, a frame take
+  integers, with no pointers: an entry is `{Steps, Exps, Calls, Depth, Memo, DocMemo, Decodes, Lits, Frames}` and a step is an expectation, a frame take
   or a call with the index of its body's entry. The order is stable: the rules in declaration order, and in each the
   alternatives in order, so a grammar change moves only the entries it touches. A primitive of Flow IR names an entry; the
   bytecode keeps the table as a section of its own once the virtual machines run the walk.
@@ -293,11 +293,11 @@ decides, per lowering, what the skip makes, by the summary:
   and independently of how deep calls run (record 094, stage 6: the TypeScript library's peak of nesting, whose
   growth charges a level's bytes, and the counts of the engine and the Go library), so a skip whose fixed path
   nests calls deeper than the peak that the parse has reached raises the peak exactly as the evaluation would. The
-  walk does it through the invocation's entry that the replaced body keeps; the constant skip raises the peak to
-  the current nesting plus the summary's static peak of nested calls (`Fail.Levels`, the deepest nesting of the
-  calls on the way that count a level), which is exact because a level is counted once at its peak, whatever the
-  order of the calls below it. This is the same principle as the capture frames and the virtual machines' call
-  frames and registers: every working request of the evaluation's way is made by the skip.
+  levels are those of the nesting of recursive rule calls, the nesting limit's, so the summary's `Depth` is the
+  peak of levels that its way takes. The walk raises the peak through the invocation's entry that the replaced
+  body keeps, at each call, as the evaluation does; the constant skip has `Depth` zero and takes no level. This
+  is the same principle as the capture frames and the virtual machines' call frames and registers: every working
+  request of the evaluation's way is made by the skip.
 - **Capture frames.** A skip takes the capture frames that the evaluation takes on its fixed path, in the same
   order and sizes, through the same requests (`ScopeFrame` of the rule's scope and of each element scope), and
   gives them back where the evaluation does: with the frames of the call that took them, at the call's end. The
@@ -691,7 +691,7 @@ instead of the terminal. Mechanisms G530 and G540, logs 217 and 218.
   outcome of a memory limit at it, one below and one above, with `first-sets` on and off, are equal. A mutant whose
   replaced body takes no frame is killed by it.
 - Deepest nesting: a constant skip at the deepest nesting that the parse has reached so far, whose summary enters
-  a call, and a `SkipFail` skip likewise, run with a memory limit placed between the count with the setting on and
+  a call, and a `SkipFail` skip whose way nests calls of recursive rules, run with a memory limit placed between the count with the setting on and
   the count without the replay (a mutant that leaves out the requests of the calls: the machine's call frames and
   registers, or the call stack's levels): the outcome is that of the setting off, and the mutant is killed. It runs
   on both VMs and the engine at first, and on the TypeScript and Go libraries once record 094's stage 6 (the call
