@@ -124,3 +124,88 @@ func drainFinalizers() {
 		<-done
 	}
 }
+
+// CountIn returns what Count returns, and the objects of those that were allocated in a call that
+// in reports for one of the functions on the allocation's stack, given by their names as
+// runtime.Frame gives them (generic functions with their shape arguments, such as
+// "pkg.(*Chunk[go.shape.int]).grow"). It counts by the allocation profile, sampling every
+// allocation for the run, so its counts are exact as those of Count are; the profile keeps the
+// innermost 32 frames of each stack.
+func CountIn(work func(), in func(function string) bool) (objects, bytes, inObjects uint64) {
+	defer func(rate int) { runtime.MemProfileRate = rate }(runtime.MemProfileRate)
+	runtime.MemProfileRate = 1
+	work()
+	runtime.GC()
+	drainFinalizers()
+	// A record of the profile shows the allocations up to the collection before the last one.
+	runtime.GC()
+	runtime.GC()
+	before := memProfile()
+	defer debug.SetGCPercent(debug.SetGCPercent(-1))
+	var mb, ma runtime.MemStats
+	runtime.ReadMemStats(&mb)
+	work()
+	runtime.ReadMemStats(&ma)
+	runtime.GC()
+	runtime.GC()
+	for stack, n := range memProfile() {
+		if n -= before[stack]; n > 0 && stackIn(stack, in) {
+			inObjects += uint64(n)
+		}
+	}
+	return ma.Mallocs - mb.Mallocs, ma.TotalAlloc - mb.TotalAlloc, inObjects
+}
+
+// LeastIn is Least of CountIn: the least objects of rounds measurements after warm runs, with the
+// bytes and the objects in the functions of that measurement.
+func LeastIn(warm, rounds int, work func(), in func(function string) bool) (objects, bytes, inObjects uint64) {
+	for range warm {
+		work()
+	}
+	objects = math.MaxUint64
+	for range rounds {
+		if o, b, i := CountIn(work, in); o < objects {
+			objects, bytes, inObjects = o, b, i
+		}
+	}
+	return objects, bytes, inObjects
+}
+
+// memProfile returns the objects allocated so far by stack, from the allocation profile.
+func memProfile() map[[32]uintptr]int64 {
+	n, _ := runtime.MemProfile(nil, true)
+	for {
+		recs := make([]runtime.MemProfileRecord, n+64)
+		m, ok := runtime.MemProfile(recs, true)
+		if !ok {
+			n = m
+			continue
+		}
+		out := make(map[[32]uintptr]int64, m)
+		for _, r := range recs[:m] {
+			out[r.Stack0] += r.AllocObjects
+		}
+		return out
+	}
+}
+
+// stackIn reports whether in reports one of the functions of the stack.
+func stackIn(stack [32]uintptr, in func(string) bool) bool {
+	pcs := stack[:]
+	for i, pc := range pcs {
+		if pc == 0 {
+			pcs = pcs[:i]
+			break
+		}
+	}
+	frames := runtime.CallersFrames(pcs)
+	for {
+		f, more := frames.Next()
+		if in(f.Function) {
+			return true
+		}
+		if !more {
+			return false
+		}
+	}
+}

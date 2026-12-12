@@ -35,8 +35,11 @@ import (
 // workload is the grammar and input of one benchmark.
 type workload struct {
 	name    string
-	grammar string                 // path of a grammar in examples/
-	input   func(scale int) string // input of 1/scale of the full size (benchmarks use 1)
+	grammar string // path of a grammar in examples/
+	// size is the size of the full input, which benchmarks parse, and build builds an input of a
+	// size (input, grown).
+	size  int
+	build func(size int) string
 	// gen parses with the generated parser (in byte positions if bytes is set), and rec recognizes
 	// with it under the options.
 	gen func(input string, bytes bool) error
@@ -52,6 +55,12 @@ type workload struct {
 	partial bool
 }
 
+// input returns an input of 1/scale of the full size (benchmarks use 1).
+func (w *workload) input(scale int) string { return w.build(w.size / scale) }
+
+// grown returns an input of times the full size.
+func (w *workload) grown(times int) string { return w.build(w.size * times) }
+
 func genErr[N any](_ N, err error) error { return err }
 
 // run parses with the generated parser under the options and reports whether it returned a tree.
@@ -62,7 +71,7 @@ func (w *workload) run(input string, opts ...sxirruntime.ParseOption) (bool, err
 
 var workloads = []workload{
 	{
-		name: "JSON", grammar: "../testdata/grammars/json/json.sxir", input: func(k int) string { return inputs.JSONInput(256 << 10 / k) },
+		name: "JSON", grammar: "../testdata/grammars/json/json.sxir", size: 256 << 10, build: inputs.JSONInput,
 		gen: func(s string, b bool) error {
 			if b {
 				return genErr(gjson.Parse(s, gjson.WithUnit(gjson.Bytes)))
@@ -79,7 +88,7 @@ var workloads = []workload{
 	},
 	{
 		// JSON_CJK is JSON whose string values are Japanese text: mostly multi-byte characters.
-		name: "JSON_CJK", grammar: "../testdata/grammars/json/json.sxir", input: func(k int) string { return inputs.JSONCJKInput(256 << 10 / k) },
+		name: "JSON_CJK", grammar: "../testdata/grammars/json/json.sxir", size: 256 << 10, build: inputs.JSONCJKInput,
 		gen: func(s string, b bool) error {
 			if b {
 				return genErr(gjson.Parse(s, gjson.WithUnit(gjson.Bytes)))
@@ -95,7 +104,7 @@ var workloads = []workload{
 		},
 	},
 	{
-		name: "CSV", grammar: "../testdata/grammars/csv/csv.sxir", input: func(k int) string { return inputs.CSVInput(5000 / k) },
+		name: "CSV", grammar: "../testdata/grammars/csv/csv.sxir", size: 5000, build: inputs.CSVInput,
 		gen: func(s string, b bool) error {
 			if b {
 				return genErr(gcsv.Parse(s, gcsv.WithUnit(gcsv.Bytes)))
@@ -113,7 +122,7 @@ var workloads = []workload{
 		},
 	},
 	{
-		name: "XML", grammar: "../testdata/grammars/xml/xml.sxir", input: func(k int) string { return inputs.XMLInput(256 << 10 / k) },
+		name: "XML", grammar: "../testdata/grammars/xml/xml.sxir", size: 256 << 10, build: inputs.XMLInput,
 		gen: func(s string, b bool) error {
 			if b {
 				return genErr(gxml.Parse(s, gxml.WithUnit(gxml.Bytes)))
@@ -135,7 +144,7 @@ var workloads = []workload{
 		},
 	},
 	{
-		name: "Arith_OperatorsRule", grammar: "../examples/calculator/calc.sxir", input: func(k int) string { return inputs.ArithInput(20000 / k) },
+		name: "Arith_OperatorsRule", grammar: "../examples/calculator/calc.sxir", size: 20000, build: inputs.ArithInput,
 		gen: func(s string, b bool) error {
 			if b {
 				return genErr(gcalc.Parse(s, gcalc.WithUnit(gcalc.Bytes)))
@@ -148,7 +157,7 @@ var workloads = []workload{
 		stdName: "go_parser", std: func(s string) error { return genErr(parser.ParseExpr(s)) },
 	},
 	{
-		name: "Arith_LeftRec", grammar: "../examples/calculator/calc_lr.sxir", input: func(k int) string { return inputs.ArithInput(20000 / k) },
+		name: "Arith_LeftRec", grammar: "../examples/calculator/calc_lr.sxir", size: 20000, build: inputs.ArithInput,
 		gen: func(s string, b bool) error {
 			if b {
 				return genErr(gcalclr.Parse(s, gcalclr.WithUnit(gcalclr.Bytes)))
@@ -161,7 +170,7 @@ var workloads = []workload{
 		stdName: "go_parser", std: func(s string) error { return genErr(parser.ParseExpr(s)) },
 	},
 	{
-		name: "Minilang", grammar: "../examples/minilang/minilang.sxir", input: func(k int) string { return inputs.MinilangInput(300/k, 0) },
+		name: "Minilang", grammar: "../examples/minilang/minilang.sxir", size: 300, build: func(n int) string { return inputs.MinilangInput(n, 0) },
 		gen: func(s string, b bool) error {
 			if b {
 				return genErr(gminilang.Parse(s, gminilang.WithUnit(gminilang.Bytes)))
@@ -173,7 +182,7 @@ var workloads = []workload{
 		ast:  func(s string) error { return genErr(gminilang.ParseValue(s)) },
 	},
 	{
-		name: "Recovery", grammar: "../examples/minilang/minilang.sxir", input: func(k int) string { return inputs.MinilangInput(300/k, 7) },
+		name: "Recovery", grammar: "../examples/minilang/minilang.sxir", size: 300, build: func(n int) string { return inputs.MinilangInput(n, 7) },
 		partial: true,
 		gen: func(s string, b bool) error {
 			u := gminilang.CodePoints
@@ -195,7 +204,7 @@ var workloads = []workload{
 		},
 	},
 	{
-		name: "Outline", grammar: "../examples/outline/outline.sxir", input: func(k int) string { return inputs.OutlineInput(5000 / k) },
+		name: "Outline", grammar: "../examples/outline/outline.sxir", size: 5000, build: inputs.OutlineInput,
 		gen: func(s string, b bool) error {
 			if b {
 				return genErr(goutline.Parse(s, goutline.WithUnit(goutline.Bytes)))

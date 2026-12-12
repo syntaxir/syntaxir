@@ -148,6 +148,25 @@ func allocs(t *testing.T, w *workload, name string, run func() (bool, error)) (o
 	return objects, bytes
 }
 
+// parseValueAllocs returns the objects that a typed ParseValue of input allocates, all of them and
+// those outside the allocations of chunks (chunkAlloc), measured as allocs measures.
+func parseValueAllocs(t *testing.T, w *workload, input string) (objects, other uint64) {
+	t.Helper()
+	var err error
+	objects, _, chunks := allocsof.LeastIn(parseWarmRuns, allocRounds, func() { err = w.ast(input) }, chunkAlloc)
+	parsed(t, w, "generated-go/parse-value", err == nil, err)
+	return objects, objects - chunks
+}
+
+// chunkAlloc reports whether a function allocates the chunks of the generated parser's library:
+// every chunk of its value chunks and scratch arenas comes from newChunk.
+func chunkAlloc(function string) bool { return strings.Contains(function, ".newChunk[") }
+
+// otherGrowthMax is the most objects outside the chunks that a typed ParseValue may add when its input
+// doubles (parse-value-other-growth): a buffer that grows by doubling adds one, and a few dozen of
+// them is the most a parse has.
+const otherGrowthMax = 32
+
 // doubling returns the cost ratio of the full input to the half one, in thousandths, scaled to an
 // exact doubling of the length: the inputs of a workload are built to a size and are not exactly
 // twice as long.
@@ -223,19 +242,26 @@ func workloadMetrics(t *testing.T, w *workload) []metrics.Metric {
 		eh, _ := allocs(t, w, "engine-"+e.name+"/parse", func() (bool, error) { return run(half) })
 		ms = append(ms, metrics.New(engineAllocIncrement(ef, eh, af, ah), ceiling(e.max), "engine-alloc-increment", w.name, "engine-"+e.name))
 	}
-	// D5: the growth curve of the allocations of a typed ParseValue at a quarter, half and all of the
-	// input. A count that grows with the logarithm of the input adds about the same allocations at each
-	// doubling, so the ratio of its increments is about 1000; a linear one doubles them, about 2000.
-	quarter := w.input(4)
-	var pv, sizes [3]uint64
-	for i, in := range []string{quarter, half, full} {
-		pv[i], _ = allocs(t, w, "generated-go/parse-value", func() (bool, error) { err := w.ast(in); return err == nil, err })
+	// D5: the growth of the allocations of a typed ParseValue at one, two and four times the input
+	// (decided in log 201). A count that grows with the logarithm of the input adds about the same
+	// allocations at each doubling, so the ratio of its increments is about 1000; a linear one doubles
+	// them, about 2000. The chunks of the scratch arenas and of the values grow geometrically, so their
+	// count turns logarithmic only for large inputs; the other allocations, counted apart from the
+	// chunks (parseValueAllocs), must not grow with the input but by a few objects a doubling.
+	var pv, other, sizes [3]uint64
+	for i, in := range []string{full, w.grown(2), w.grown(4)} {
+		pv[i], other[i] = parseValueAllocs(t, w, in)
 		sizes[i] = uint64(len(in))
 	}
 	ms = append(ms,
-		metrics.New(int64(pv[0]), exact, "parse-value-allocs", w.name, "1/4"),
-		metrics.New(int64(pv[1]), exact, "parse-value-allocs", w.name, "1/2"),
+		metrics.New(int64(pv[1]), exact, "parse-value-allocs", w.name, "2x"),
+		metrics.New(int64(pv[2]), exact, "parse-value-allocs", w.name, "4x"),
 		metrics.New(incrementRatio(pv, sizes), ceiling(linearDoublingMax), "parse-value-doubling-allocs", w.name))
+	for i, x := range []string{"1x", "2x", "4x"} {
+		ms = append(ms, metrics.New(int64(other[i]), exact, "parse-value-other-allocs", w.name, x))
+	}
+	growth := max(int64(other[1])-int64(other[0]), int64(other[2])-int64(other[1]))
+	ms = append(ms, metrics.New(growth, ceiling(otherGrowthMax), "parse-value-other-growth", w.name))
 	return ms
 }
 
