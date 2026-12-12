@@ -1196,7 +1196,8 @@ repetition for which all of the following hold:
 
 - it has no upper bound and no `#cut` applies to it from its expression, as for
   a skip-run site, and it does not repeat a
-  [single character](#scan-sites), which a scan site records instead;
+  [single character](#scan-sites), which is recorded only as a scan site, in
+  a rule that calls no rule;
 - its expression contains no Operators Rule, no `#stream` or `#missing`, and
   no [`@error`](../language/attributes.md#error) or [`@diagnostic`](../language/attributes.md#diagnostic)
   attribute; it may contain captures (which live in one
@@ -1711,7 +1712,9 @@ The conditions below use these action expressions.
   and starts it at every digit. Nor does a bound on the run suffice:
   `sp = (" " / "\t")+` in `e = "a" e (sp "!")? / "b"` is evaluated once for each
   level of the recursion at the end of the same nest, which is quadratic on `a`
-  n times, `b` and n spaces. With `sp = [ ]*` instead, `sp` is a scan-only rule
+  n times, `b` and n spaces, with records as without: its minimum is 1, so it
+  is no scan-only rule, and each of those walks evaluates its first iteration
+  before it can take the record of its run. With `sp = [ ]*` instead, `sp` is a scan-only rule
   below, and the records of its scan site answer all but a constant number of
   those evaluations, so the grammar is linear.
 
@@ -2029,7 +2032,8 @@ The conditions below use these action expressions.
   scan-only rule, so the call is shared all the same, and with the records that
   [Classification](#classification) requires, all but a constant number of the
   evaluations of `ws` at the position take the record of its scan site; with
-  `ws = (" " / "\t")+`, which is not scan-only, the cost is quadratic.
+  `ws = (" " / "\t")+`, which is not scan-only since its minimum is 1, the
+  cost is quadratic, with records as without.
 - A unit is **committing** when, for each of its continuations, the first
   characters of the unit and of the continuation are disjoint after the calls
   that the two share are removed from their starts, one after another, each

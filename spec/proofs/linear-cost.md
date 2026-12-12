@@ -14573,9 +14573,12 @@ it did before it stopped.
    $C_{V^{\mathrm{nil}}}$, which counts the walks of the scan-only rules
    without records: `ws = [ ]*` in `e = "(" e? (ws ")")?` costs about $n^2$
    there. The scan cost $S^R$ that the parse of $G^{\mathrm{nil}}$ makes, with
-   the records of (R4), is bounded in that parse itself, by part (S) of step 1
-   of [Open Steps](#open-steps) (*Scan-only rules* in the
-   [Scope](cost-view.md#scope) of that proof).
+   the records of (R4), is bounded at each position by (R4); over the
+   positions, part (S) of step 1 of [Open Steps](#open-steps) bounds it for
+   the grammar that the classifier reads, and that the starts of the
+   scan-only rules of $G^{\mathrm{nil}}$ are those of $V^{\mathrm{nil}}$ is not
+   shown (*Scan-only rules* in the [Scope](cost-view.md#scope) of that
+   proof).
 4. *One evaluation for each.* Every evaluation of an action that the parse of
    $G$ makes in the own cost of a keyed evaluation, a growth run or the start
    ([Own cost](cost-view.md#setting)) is an evaluation of the same action, over
@@ -14826,7 +14829,8 @@ $\square$
 $C^{\Omega}_G$. Of $C_{G^{\mathrm{nil}}}$, the part outside the scan cost is
 bounded by 3 and the theorem, through
 $3A \cdot (C_{V^{\mathrm{nil}}} - S_{V^{\mathrm{nil}}})$, and the scan cost
-that the parse makes with the records of (R4) by part (S) of step 1, as in 3. An evaluation of an action of $\Omega$ in $G$
+that the parse makes with the records of (R4) as far as 3 bounds it, which over
+the positions is not shown. An evaluation of an action of $\Omega$ in $G$
 that stops with a run-time error charges no more than the same operations
 would up to that point, so it suffices to bound the evaluations as if each ran
 to its end. By 4, they lie in own costs that are functions of their keys, at
@@ -15752,34 +15756,39 @@ records of scan sites is outside the theorem, which asks (R4) of the
    memoized at its calls. For a scan-only rule, part (S) below counts the
    activations over the positions without the links, so the first two parts
    concern the rules that call no rule, are not memoized at their calls and
-   are not scan-only. These are common. In the grammars of the ready-made
-   parsers, for nine languages and formats, 25 rules call no rule, hold a
-   scanning source and are neither memoized nor scan-only, at least one in
-   each grammar, among them the trivia rule of most grammars, which repeats
-   spaces or comments, and rules for quoted bodies and runs of digits.
-   Fifteen of them hold a
-   repetition whose element repeats without a bound, which no record covers,
-   and ten read variables. On real source files, about 257 KB of Go and
-   371 KB of Python, the calls of these rules are 21% and 16% of all calls,
-   and 58% and 72% of those calls are made at a position at which the rule
-   was already called. For such a rule $R$, *Starts at a position* bounds
-   the starts: outside case 5, the successful activations of $\sigma$ at $q$
-   are at most $J$ times the sum, over the at most $U_q$ starts $p$ of
-   $\sigma$ at $q$, of the number $m(p)$ of evaluations of $R$ that the parse
-   makes from $p$, each of which makes at most the activations of the
-   evaluation of $\mathcal{R}$ from $p$. What is open is $m(p)$, which
-   depends on $p$ alone and not on $q$: a leaf link keeps the start, and a
-   memoized link returns to an earlier one (*Memoized links keep
-   positions*), so the first two parts below are the count of the runs and
-   the links at one start. When $R$ reads a variable, no call of it is
-   shared, so no leaf link passes through it, a memoized evaluation holds at
-   most one of its successful activations at $q$ (*Consecutive activations
-   in one own region*, 2), and the start carries the values of the
-   variables, as the key of a run site does; the evaluations from $p$ then
-   follow one another through memoized links and free indices alone, at most
-   five memoized links for each rule, position and level (*Memoized links*),
-   and the number of those rules and positions, up to $p$, is part of the
-   count of the heads that start before the position of the scan, open
+   are not scan-only. These are not rare: the trivia rule of a real grammar,
+   which repeats spaces or comments, is often such a rule, as are rules for
+   quoted bodies and runs of digits, some of which hold a repetition whose
+   element repeats without a bound, which no record covers, and some read
+   variables. For such a rule $R$, *Starts at a position* bounds the
+   starts. $R$ makes no call and is no leader, so no growth lies in its
+   body evaluations and case 5 of *Direct activations* does not arise in
+   them, and the successful activations of $\sigma$ at $q$ are at most $J$
+   times the sum, over the at most $U_q$ starts $p$ of $\sigma$ at $q$, of
+   the number $m(p)$ of evaluations of $R$ that the parse makes from $p$,
+   each of which makes at most the activations of the evaluation of
+   $\mathcal{R}$ from $p$. The count needed is per start: a leaf link keeps
+   the start, and a memoized link returns to an earlier one (*Memoized
+   links keep positions*), so the first two parts below are the count of
+   the runs and the links at one start. What closes them is either of two
+   bounds: $m(p) \le c K$ for every start $p$ from which $R$ makes a
+   successful activation, with $c$ depending only on the grammar, which
+   gives at most $c J K (J + X_q)$ activations at $q$; or, directly, a
+   bound of a constant times $K \hat{n}$ on the sum over the starts $p$ of
+   $m(p)$ times the activations of the evaluation from $p$. A bound on the
+   sum of the $m(p)$ alone, which Lemma 10 gives, is not enough, since the
+   evaluations from one start can each walk to the end of the input. The
+   theorem inherits this open count for every such rule. When $R$ reads a
+   variable, no call of it is shared, so no leaf link passes through it, a
+   memoized evaluation holds at most one of its successful activations at
+   $q$ (*Consecutive activations in one own region*, 2), and the start
+   carries the values of the variables, as the key of a run site does. The
+   following argues, without proving it, what then remains: the
+   evaluations from $p$ follow one another through memoized links and free
+   indices alone, at most five memoized links for each rule, position and
+   level (*Memoized links*), and the number of those rules and positions,
+   up to $p$, is part of the count of the heads that start before the
+   position of the scan, open
    below. First, the leaf links that lead to an
    activation held by a head: such a link can leave a memoized evaluation that
    is not a head through the end of its body. The heads that start at the
@@ -16069,33 +16078,60 @@ records of scan sites is outside the theorem, which asks (R4) of the
    that resume no repetition, each costing at most a constant factor of what
    the first evaluation of $\rho$ at $p$ costs without records; each of the
    others costs at most a constant, and Lemma 10 counts those evaluations
-   among the body evaluations of the rules that are not memoized. Without records, the first evaluation at $p$ is
-   the counterpart of an evaluation of $\mathcal{R}$ at $p$, which takes the
-   steps of every evaluation of $\mathcal{R}$ at $p$, since $\rho$ calls no
-   rule and reads no variable (*Counterparts in the reference parse*). Its
-   cost, apart from the copying operations, which Lemma 6 bounds by their
-   activations, is at most $c_3$ times its activations plus a constant
-   (*Activations carry the scanned cost*), and its activations that do not
-   succeed follow from those that succeed, one for each walk
-   (*Activations that do not succeed*). Its successful activations of $\sigma$
-   at a position $q$ are at most $J$, outside case 5, and exist only when $p$
-   is a start of $\sigma$ at $q$ (*Starts at a position*). Summed over $p$, the
+   among the body evaluations of the rules that are not memoized. Without
+   records, the first evaluation at $p$ takes the steps of every evaluation
+   of $\mathcal{R}$ of a call of $\rho$ at $p$, since $\rho$ calls no rule
+   and reads no variable (*Counterparts in the reference parse*), and
+   $\mathcal{R}$ makes one: the evaluation of the parse is the counterpart of
+   one of $\mathcal{R}$. This holds as well when the call lies inside an
+   iteration that the parse evaluates in a walk of a site that keeps
+   records, as in `items = (ws "," value)*`. A record answers only whole
+   iterations of a walk, and (R1) carries the induction of *Counterparts in
+   the reference parse* past them with the same end, values and
+   environment, so an iteration that the parse evaluates starts where the
+   iteration of $\mathcal{R}$ at its place starts, in the same state, and
+   the parse evaluates inside it what $\mathcal{R}$ evaluates there, apart
+   from the calls that it answers and the iterations that records of the
+   sites inside it answer, which is what that claim states. The fifth part
+   of step 8 restricts *Replays* and *Replayed activations* to outside such
+   iterations; (S) uses neither. The cost of that evaluation, apart from the
+   copying operations, which Lemma 6 bounds by their activations, is at
+   most $c_3$ times its activations plus a constant (*Activations carry the
+   scanned cost*), and its activations that do not succeed follow from
+   those that succeed, one for each walk (*Activations that do not
+   succeed*). $\rho$ makes no call and is no leader, so no growth lies in
+   its body evaluations and case 5 of *Direct activations* does not arise
+   in them: the successful activations of $\sigma$ at a position $q$ in
+   that evaluation are at most $J$, and they exist only when $p$ is a start
+   of $\sigma$ at $q$ (*Starts at a position*). Summed over $p$, the
    evaluations that (R4) leaves cost at most a constant times
-   $\sum_q (U_q + 1)$ beyond a constant for each call, so at most a constant
-   times $(J + 1)(n + 1) + \sum_q X_q$. The walks of $\sigma$ from distinct
-   positions that hold a successful iteration at $q$ come from at most $U_q$
-   starts, at most $J$ from each, so the suffix copies of those walks, each
-   of at most its own length, are at most $J \sum_q U_q$; and the copies are
-   activations. So the count over the positions holds with $\sum_q X_q$ in
-   place of what step 1 leaves of it for every source, and it is proved for a
-   grammar with no left recursion and no unit that decides its continuation,
-   where every $X_q$ is $0$. The evaluations that resume a repetition of a
-   Document are those of the eighth part of step 8. The same count bounds the
-   activations, the copies and the suffix copies of the sources of scan-only
-   rules that the claims of Lemma 5 read in $\mathcal{P}$ for the other
-   sources. It uses neither the links nor the heads: (R4) bounds the
-   evaluations from one start, and *Starts at a position* the starts, from
-   the semantics of the grammar alone.
+   $\sum_q (U_q + 1)$ beyond a constant for each call, so at most a
+   constant times $(J + 1)(n + 1) + \sum_q X_q$. The walks of $\sigma$ from
+   distinct positions that hold a successful iteration at $q$ come from at
+   most $U_q$ starts, at most $J$ from each. What a walk of a scan site
+   costs beyond its iterations is bounded by
+   [Lemmas 5 and 6](run-sites.md#lemma-5-cost-of-scan-records) of the Run
+   Sites proof, about two steps for each walk; a walk of a run site of
+   $\rho$ copies nothing when it takes the record of its start before its
+   first iteration, and by
+   [Lemma 7](run-sites.md#lemma-7-run-site-walks-again-from-one-start) of
+   that proof at most five walks from one start in each lookahead state do
+   otherwise, each copying at most its own length, so these suffix copies
+   are at most $5 J \sum_q U_q$ for each lookahead state; and the copies
+   are activations. So the count over the positions holds with
+   $\sum_q X_q$ in place of what step 1 leaves of it for every source, and
+   it is proved for a grammar with no left recursion and no unit that
+   decides its continuation, where every $X_q$ is $0$. The evaluations that
+   resume a repetition of a Document are those of the eighth part of step
+   8. The same count bounds the activations, the copies and the suffix
+   copies of the sources of scan-only rules that the claims of Lemma 5 read
+   in $\mathcal{P}$ for the other sources. It uses neither the links nor
+   the heads: (R4) bounds the evaluations from one start, and *Starts at a
+   position* the starts, from the semantics of the grammar alone. It rests
+   on the conditions, which the classifier checks on the cost view, so it
+   holds of a parse of the grammar that the classifier reads; what it gives
+   for the grammar as written is stated in the
+   [Cost View](cost-view.md#scope) proof.
 
 2. **Continuations of growing units.** Lemma 5 bounds, in all but a constant
    number of steps of a growth, a unit followed by a growing unit with which it
