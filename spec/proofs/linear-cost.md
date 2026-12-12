@@ -16111,7 +16111,7 @@ records of scan sites is outside the theorem, which asks (R4) of the
    most $U_q$ starts, at most $J$ from each. What a walk of a scan site
    costs beyond its iterations is bounded by
    [Lemmas 5 and 6](run-sites.md#lemma-5-cost-of-scan-records) of the Run
-   Sites proof, about two steps for each walk; a walk of a run site of
+   Sites proof, at most two steps for each walk; a walk of a run site of
    $\rho$ copies nothing when it takes the record of its start before its
    first iteration, and by
    [Lemma 7](run-sites.md#lemma-7-run-site-walks-again-from-one-start) of
@@ -16468,10 +16468,11 @@ records of scan sites is outside the theorem, which asks (R4) of the
    Lemma 13 and *Activations held by heads* state no such count; the proofs
    of the parts that steps 1 and 4 leave open must keep the order. Fifth,
    the claims of Lemma 4 that count nothing in a parse that keeps records:
-   *Counterparts in the reference parse*, *Replays* and *Replayed
-   activations* are stated and proved for such a parse, outside the
-   iterations of the walks of the sites that keep records, which by *Growths lie outside
-   the recorded walks* covers every growth activation; *Restarts in a parse
+   *Counterparts in the reference parse* is stated and proved for such a
+   parse, inside the iterations that it evaluates as outside them;
+   *Replays* and *Replayed activations* are stated and proved for it outside
+   the iterations of the walks of the sites that keep records, which by
+   *Growths lie outside the recorded walks* covers every growth activation; *Restarts in a parse
    that keeps records* shows *Failure after a source*, *Restarts*,
    *Dropped steps*, *Operators Rules*, *Direct activations*, *Repeats* and
    *Memoized links* of such a parse; *Heads in a parse that keeps records*
