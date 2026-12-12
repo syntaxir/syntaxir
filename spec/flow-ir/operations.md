@@ -179,10 +179,11 @@ name without the package. The immediates are the following; a listing prints eac
 - `classid`: a character class, by its index in the classes of the module's [tables](functions.md#tables).
 - `guard`: the terminal that a guard tests first: the first code point of a literal and whether it is
   case-insensitive, or a class; its expectation; and the depth of calls that the guard adds.
-- `triviaguard`: a guard through leading trivia: the number of calls on the way, the class that the scan rule repeats
-  as `classid` names it (the class of the characters that a literal of one character matches, with the literal's
-  expectation, for a repetition of such a literal), the scan site of the repetition or none, and the first characters
-  of the terminal, each as `guard` describes it.
+- `triviaguard`: a guard through leading trivia: the number of calls on the way, the last of which calls the scan
+  rule; the class that the scan rule repeats, as `classid` names it (for a repetition of a literal of one character,
+  the class of the characters it matches, with the literal's expectation), whose expectation the skip records where
+  the run stops; the scan site of the repetition, or none; and a `guard` for each first character of the terminal, in
+  order, whose depth is the number of calls of recursive rules on the way, the same for each.
 - `anchor`: the kind of an anchor: the beginning or the end of the input or of a line.
 - `classrun`: a run of single characters of classes, as the classes in turn.
 - `shape`: the static shape of a value.
