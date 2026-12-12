@@ -223,8 +223,8 @@ needs no bail-out:
 - the counter only grows, so the total exceeds the limit too;
 - the decision "depends only on the events".
 
-`Used` may differ from the exact tier's within the overshoot, as it may between backends. Decision 1 below asks
-whether to adopt this or to bail out.
+`Used` may differ from the exact tier's within the overshoot, as it may between backends. A hostile input that trips
+the limit therefore costs one parse, not two ([Decisions](#decisions), 1).
 
 **Default limit under `CodePoints`.** The default `Compute` limit depends on the input length in code points. The fast
 tier resolves the limit as the exact tier does, including any lazy count of the input.
@@ -298,23 +298,37 @@ The Operators Rule will be lowered as precedence climbing:
 
 ### Consumed analysis
 
-The analysis of record 095 computes, per decision of the Exec-stage module:
-- FIRST sets over bytes and the end of input, with lookaheads reduced to the sets they admit;
-- FOLLOW through call-site continuations;
-- the class of the decision: one byte, after a shared prefix that calls no rule, after a shared prefix that calls
-  memoized rules, or ordered;
-- for each alternative, a failure summary: whether it fails within a static prefix, the units that prefix counts, and
-  the memoized calls it makes;
-- the static peak of the nesting of entries along the left edges.
+The fast tier takes from the analysis of record 095, which the exact tier's guards share:
 
-The fast tier needs every item above. Record 095 owns the definitions; this record states only what the fast tier
-relies on. An analysis result that the fast tier cannot use only leaves a construct in its general form.
+- **`StartSet(n)`**, defined for every expression: the characters that can begin a match of `n`, and its null set,
+  the characters and the end of input before which `n` can match empty.
+  - A positive lookahead conditions on its body's set.
+  - A negative lookahead of one literal or class removes its first character.
+  - `$$` gives the end of input.
+  - Anything else is every character, nullable.
+- **`LeadBytes(set)`**, the helper shared with the exact tier's guards. It gives the **exact** bytes, ASCII bytes that
+  decide membership alone, and the **maybe** bytes: the non-ASCII lead bytes, plus every byte that can begin an
+  invalid sequence when the set holds U+FFFD. It also gives the end of input. A dispatch case on an exact byte selects
+  its alternative directly. A case on a maybe byte decodes the character, and bails out on an invalid sequence.
+- **The failure summary `Fail`** of an expression whose next character is outside its set: the fixed events of its
+  evaluation in order (expectations and calls), the memoized calls it makes, and `Depth`, the peak nesting of
+  recursive entries it reaches. A skipped alternative adds the units of those events, performs the memo bookkeeping of
+  those calls, and adds `Depth` to the static peak of the depth bail-out.
+
+This record owns, in the fast tier's lowering:
+- FOLLOW, through call-site continuations;
+- the classes of decisions (one byte, after a shared prefix that calls no rule, after a shared prefix that calls
+  memoized rules, or ordered);
+- the syntactic identity of shared prefixes.
+
+FOLLOW stays here until a second consumer needs it. An analysis result that the fast tier cannot use only leaves a
+construct in its general form.
 
 ### Compatibility and backend support
 
 - **Callers.** Only generated Go changes, and no caller-visible behavior changes.
-- **Generated code.** It grows by roughly the size of a compact hand-written parser per entry point. A generator
-  option prints the exact tier only and keeps today's size.
+- **Generated code.** It grows by roughly the size of a compact hand-written parser per entry point. The setting
+  `go-fast-tier` turned off prints the exact tier only and keeps today's size.
 - **Serialized formats, the VM and generated TypeScript.** No change.
 - **Docs.** The [generated parsers](../../../spec/runtime/generated-parsers.md) specification gains a paragraph:
   selection is unobservable, and a failing input may be parsed twice. The optimization catalog gets the G480 page and
@@ -388,19 +402,19 @@ rejection is allowed only as a bail-out, and its rate is reported per grammar.
 The evidence is in [Motivation](#motivation). None of it is a timing. The first stage measures `Recognize` in a
 timed window and records log 212 with the G480 page.
 
+## Decisions
+
+1. **Interruptions in the fast tier.** The fast tier ends the invocation itself with a context error or
+   `LimitCompute`, as [Checks](#what-the-fast-tier-reproduces) states. The alternative, a bail-out to the exact tier,
+   would cost a hostile input two parses for the same decision.
+2. **The control of G480** is the setting `go-fast-tier`. Turning it off prints the exact tier only.
+
 ## Limitations and Open Questions
 
-- **Decision 1: interruptions in the fast tier.**
-  - (a) The fast tier ends the invocation with a context error or `LimitCompute` itself, as above.
-  - (b) It bails out, and the exact tier decides.
-  - (a) costs a hostile input one parse instead of two. `Used` stays within the overshoot that already varies
-    between backends.
-  - Recommendation: (a).
-- **Decision 2: the name of the control of G480.** Proposed: `go-fast-tier`.
 - **Typed adapters.** How the fast tier calls the general evaluator for predicates and actions outside the compiled
   subset is left to the typed stage.
 - **Two parses of a failing input.** A failing input costs two parses. Callers that mostly parse invalid input use a
-  Document, or select the exact tier with the generator option.
+  Document, or generate with `go-fast-tier` off.
 - **Unverified so far.**
   - Units of a hand-lowered Operators Rule.
   - Instruction counts of the generator's output, as opposed to the hand-lowered prototypes.
