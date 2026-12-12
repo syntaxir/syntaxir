@@ -1,6 +1,6 @@
 # Conditional Laws
 
-Arata Furukawa · Last revised 2026-11-09
+Arata Furukawa · Last revised 2026-12-13
 
 **Status:** Draft.
 
@@ -20,33 +20,38 @@ This document lists the conditions, what each makes provable about the
 how it is checked and what it costs an author. It then starts from the
 reasons that the [classification](../runtime/parsing.md#classification) gives
 and names, for each kind of reason, the condition that would remove it. The
-notation and the relations $\equiv_E$, $\equiv_V$, $\equiv_X$ and $\equiv_O$
+notation and the relations $\equiv_E$, $\equiv_V$, $\equiv_X$ and $\to_O$
 are those of [Grammar Laws](grammar-laws.md#equivalences).
 
 ## Conditions From Transformations
 
-The transformations below preserve $\equiv_O$ or the relation stated, so a
-compiler can apply them without a declaration.
+Each transformation below states the relation that it preserves. A compiler
+can apply one without a declaration: to the program that it runs where the
+relation is $\to_O$, or $\equiv_X$ up to what the transformation names, and
+otherwise to a view of the grammar that an analysis reads, as the
+[cost view](../runtime/parsing.md#cost-view) is.
 
 ### Normal Forms
 
 The level E rules of [Normalization](grammar-laws.md#normalization) give a
 view of each rule in which unrolled whitespace is one repetition, a run of
 single characters is one class, and annotations that affect only values or
-messages are gone. On that view (P2) and (P3) decide whether a rule is
-idempotent or annihilates itself, and the first characters of a unit are
-those of its normal form.
+messages are gone. The view preserves $\equiv_E$ only, so only an analysis
+reads it. On that view (P2) and (P3) decide whether a rule is idempotent or
+annihilates itself, and the first characters of a unit are those of its normal
+form.
 
 **Checked:** statically. **Author cost:** none.
 
 ### Left Factoring
 
-`a b / a c` becomes `a (b / c)` (C6). The alternatives `b` and `c` then start
-at one position after a shared prefix, where their first items can differ.
-The rewrite needs a prefix and alternatives without loose cuts; it changes
-the value when `b` or `c` is a sequence, so an optimizer applies it to a
-copy that keeps the original value shape, as Core IR can by building the
-tuple after the choice.
+`a b / a c` becomes the choice of `a (b / c)` (C6). The alternatives `b` and
+`c` then start at one position after a shared prefix, where their first items
+can differ. The rewrite needs a prefix and alternatives without loose cuts and
+preserves $\equiv_{E,X}$; it is $\to_O$ when `b` and `c` are each a single
+element with a value, and otherwise changes the value, so an optimizer applies
+it to a copy that keeps the original value shape, as Core IR can by building
+the tuple after the choice.
 
 **Checked:** statically. **Author cost:** none.
 
@@ -57,6 +62,15 @@ continuation is what follows each call of the rule. The classifier must take
 every caller's continuation at once. Cloning the rule per caller, or
 inlining it where (P1) of [Grammar Laws](grammar-laws.md#rule-calls) allows,
 gives each copy one continuation, which is often disjoint from the unit.
+
+Neither keeps every observable. Inlining preserves $\equiv_E$ only (P1): the
+body takes the place of a call, which changes values, the memo and the nesting
+limit. A clone is a rule of another name, so the nodes that it creates carry
+that name with [source information](../runtime/nodes.md#source-information),
+and traces show it; cloning a rule on no left-recursion cycle otherwise keeps
+the parse ($\equiv_X$, with a cost within a constant factor). A rule on a
+left-recursion cycle is not cloned: a clone changes the cycles and their
+leaders, which decide what the parse grows.
 
 **Checked:** statically. **Author cost:** none. Code size grows with the
 number of clones; the memo of a cloned rule is split by clone.
