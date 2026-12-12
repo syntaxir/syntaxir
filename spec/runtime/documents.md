@@ -288,7 +288,8 @@ the storage or the order in which a backend does its work, so a parse of the
 same Document after the same operations counts the same total on every
 backend. How a backend carries them out is free and counts nothing
 ([Work of a Document Parse](#work-of-a-document-parse)): it may apply an edit
-to an entry at once or when a lookup finds it, move a reused value or copy it,
+to an entry at once or when a lookup finds it, place a reused value under a
+shift or copy it,
 index a chain or walk it, and unlink an entry that a lookup treats as absent
 whenever it meets it. Reuse is observable through the statistics and the
 compute units, not through results.
@@ -368,7 +369,9 @@ length of the text by δ, a memo entry with recorded range [l, h) is:
 - dropped otherwise.
 
 The values of `Parse` are nodes and basic values, and those of
-`Document.ParseValue` are typed values; every backend moves both.
+`Document.ParseValue` are typed values; every backend brings the positions of
+both up to date, by placing the value under a shift or by copying it
+([Work of a Document Parse](#work-of-a-document-parse)).
 
 Edits are applied to an entry in order, either all at once or when the entry is
 next looked up. Every backend applies them to an entry when a lookup finds it, and
@@ -433,7 +436,8 @@ at least 16 iterations.
 
 A Document parse, on every backend, does work that a parse of the same text
 from scratch does not: it applies pending edits, walks and indexes the chains of
-memo entries that earlier parses left, moves or copies the values it reuses,
+memo entries that earlier parses left, places under shifts or copies the values
+it reuses,
 works through the records of runs, grows the memo table, copies diagnostics and
 decodes the characters of its text. A `Snapshot`, and a `Parse` with
 [change notifications](#change-notifications), also capture and compare the
@@ -441,8 +445,8 @@ output, as [Snapshots](#snapshots) describes. None of this work is an event of t
 ([Cost](parsing.md#cost)): no `Compute` limit, the default or an explicit one,
 counts it, and it does not change the units that a parse reports, so a parse
 reaches the same decision on the same limit whichever way a backend does it:
-moving a value, copying it, applying an edit at once or when a lookup finds the
-entry. What a parse counts is its calls, their keys and the other events of the
+placing a value under a shift, copying it, applying an edit at once or when a
+lookup finds the entry. What a parse counts is its calls, their keys and the other events of the
 table in [Cost](parsing.md#cost); a result that it reuses counts one call and
 its key, whatever the work to bring it up to date.
 
@@ -507,25 +511,36 @@ an entry that cannot take them is replaced. A store at a position
 beyond the slots of the memo table grows them, which counts nothing, as in any
 parse ([Cost](parsing.md#cost)).
 
-**Moves.** A backend either moves the value of an entry that an edit shifted
-or copies it; the bound below is the engine's, and a copy of the same value is
-bounded by the same number of units, one for each node and one for each child
-and field it copies. A lookup that finds an entry whose value an edit shifted
-([Reuse Model](#reuse-model)) moves the value, once: the entry then accounts for
-every pending edit. A move makes one pass over the value. It does one unit of work
-for each node it visits and one for each child and field of it. It does not
-visit a node that starts where it ends (an **empty** node) in place: it copies it
-for the move, with the empty nodes below it, and does the copy as a visit and
-at most one more unit of work to forget it at the end; a reference to a node that the
-move has already copied costs one unit and copies nothing. A node that does not start where it ends is moved in place, and a
-move does not visit a node that this parse built or has already moved, so such a
-node moves at most once in a parse. Each node of the value accounts for the
-edits up to the parse that last moved or built it. For the nodes that account
-for the same number of edits, the move replays the edits that they do not
-account for once, at one unit for each, and does at most one unit to forget
-them at the end. A move therefore does at most two units for each node it visits,
-counting an empty node once for each reference by which it reaches it, and for
-each child and field of those nodes, plus one unit for each edit it replays.
+**Shifts and copies.** The value of an entry that an edit shifted
+([Reuse Model](#reuse-model)) is stored as it was built, together with the
+distance by which the edits since then moved its positions. A lookup that finds
+such an entry brings the value up to date, once: the entry then holds the value
+at its position, and a later lookup in the parse returns that value. A backend
+does it in one of two ways.
+
+- **Shift.** The three backends of the engine and the `Parse` of a generated Go
+  parser place the value under one **shift**, a reference to the stored value
+  with the distance. A read of a position resolves it by adding the distances
+  of the shifts on the way to it, and a read of a member or an element of a
+  shifted value gives it under the same distance, at a constant number of units
+  of work for each member or element that the read returns, within the work of
+  the action or the predicate that reads it. No shift refers to a shift: placing
+  a shifted value adds the two distances. Placing the value is one unit of work,
+  whatever its size, and an entry without a value places nothing. The parse
+  visits no node of the value and changes none, so a tree that an earlier parse
+  returned keeps its positions. A node that an earlier parse built empty at the
+  position of an insertion, and that a kept value and a shifted value both
+  reach, is read at both distances, as the two nodes that a parse of the text
+  from scratch builds there.
+- **Copy.** `Document.ParseValue` of a generated Go parser and the Documents of
+  generated TypeScript parsers copy the value with its positions moved, and
+  leave the stored value unchanged. A copy does one unit of work, checks the
+  value and then copies it, and each of these two passes does one unit for each
+  distinct node that it visits and one for each child and field of one. The
+  generated Go parser keeps its copies for the rest of the parse, so a value
+  that two reused values share is copied once in a parse, as a parse from
+  scratch builds it once; the generated TypeScript parser copies a reused value
+  at each reuse.
 
 **Runs.** The operations of a repetition that may resume a record
 ([Reuse Model](#reuse-model)) merge the expected items of an iteration into
@@ -541,7 +556,7 @@ items of the grammar for each item it merges. The operations take:
 - starting the run, and starting the evaluation of an iteration: nothing;
 - each attempt to reuse the next recorded iteration: one step, and when it
   reuses one, the merge of its expected items, and, for an iteration after the
-  edit, the move of its value;
+  edit, the shift or the copy of its value, as for the value of an entry;
 - ending an evaluated iteration: the merge of its expected items, and, when it
   matched, at most two steps for each expected item that it records (it
   compares them with the last set of expected items that the parse kept and
@@ -603,10 +618,11 @@ Let:
 - J be the length of the text that P copies to make constant the texts that
   cross the pieces of its text ([Cost](parsing.md#cost)): at most a constant
   times n, and 0 when P takes no such text;
-- the **moved size** M be the sum of one plus the number of children and
-  fields of each distinct node that P moves or copies to bring a reused value
-  up to date ([Work of a Document Parse](#work-of-a-document-parse)), an empty
-  node counted once however often it is copied;
+- the **moved size** M be, on a backend that copies reused values, the sum of
+  one plus the number of children and fields of each distinct node that P
+  copies to bring a reused value up to date
+  ([Work of a Document Parse](#work-of-a-document-parse)), and 0 on a backend
+  that places them under shifts, which visits no node of a reused value;
 - R be the number of recorded iterations that P reuses when it resumes runs
   ([Reuse Model](#reuse-model));
 - D be the number of recovered errors that P publishes, with their expected
@@ -637,7 +653,8 @@ Then, for a constant c:
    insertion, D is at most c · U₀, since the parse from scratch lists the same
    errors and an outcome reports at most a constant times the input that its
    parse matched; with insertion the specification gives no such bound. M is
-   at most c · U₀ (not implemented). What P evaluates again
+   0 on the backends that place reused values under shifts, and at most
+   c · U₀ on those that copy them (not implemented). What P evaluates again
    follows from the edits and the examined ranges
    ([Reuse Model](#reuse-model)): P evaluates a call again only where no kept
    entry answers it, and an edit of [a, b) keeps an entry only when its
@@ -652,8 +669,9 @@ Then, for a constant c:
 
 Item 3 bounds the work by U, M, R, D and J; a reparse after a local edit is
 fast only if these stay small, and the Reuse Model and the model of values
-decide that, not this section. Today they need not: a length-changing edit
-moves every later value that P reuses (M); a resumed repetition takes each
+decide that, not this section. Today they need not: on the backends that copy
+reused values, a length-changing edit copies every later value that P reuses
+(M); a resumed repetition takes each
 reused iteration and builds the list of its values again with every element
 (R); the dropped entries after an edit are evaluated again (U); and a text
 that crosses the pieces of an edited text is copied, so that a parse after
@@ -695,16 +713,15 @@ grow with what the Document retains:
 - the removal of lagging entries, the indexes of chains and their probes, and
   the walk of a store to the entry it replaces, which grow with the entries
   that earlier texts left at a position;
-- the moves, which replay for each group of nodes the edits that it does not
-  account for, up to the length of the log, copy an empty node for each
-  reference to it, and can visit more distinct nodes than the parse from
-  scratch builds, since values that different parses built share fewer nodes;
+- the copies of `Document.ParseValue` of a generated Go parser, which can
+  visit more distinct nodes than the parse from scratch builds, since values
+  that different parses built share fewer nodes;
 - the search in a recorded run of the previous parse, which passes the
   recorded iterations of that parse;
 - the growth of the slots of the memo table, which grows with the slots that
   deletions leave;
 - the generated TypeScript runtime, which copies a reused value at each reuse
-  instead of moving it once in a parse.
+  instead of once in a parse.
 
 The engine also clears, at the end of each Document parse, the whole capacity
 of its stack of repetition values, which grows with the longest stack of an
