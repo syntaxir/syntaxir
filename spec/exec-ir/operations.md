@@ -390,6 +390,7 @@ The operations of the component `window`.
 |:--|:--|:--|:--|
 | `host op stream.emits() bool [stream]` | reads window | `0` | Reports whether the parse delivers the elements of a #stream repetition to a callback. |
 | `host op stream.start() int [stream]` | reads window | `0` | Returns the id of the start rule of the stream parse. Requires: The parse delivers elements (stream.emits). |
+| `host op stream.top(r Rule) bool` | reads window, depth | `0` | Reports whether the call of the rule r that ends is the top call of the start rule of a stream parse: false in any other parse. A recursive rule has left its nesting level when its call ends, so its top call ends at depth 0; any other rule is entered once. |
 | `host op stream.report() [stream] noreturn` | reads window; writes window | `0` | Delivers the recovered errors committed since the last report to the diagnostic callback and the retained tail. An error of the callback ends the parse with it, before the element is delivered. |
 | `host op stream.deliver(v Value) [stream] noreturn` | reads window; writes window | `0` | Passes the element v, nil for a value-free repetition, to the callback; v is final from then on. An error of the callback ends the parse unchanged. Requires: The parse delivers elements. |
 | `host op stream.discard(keep int) [stream] noreturn` | reads window; writes window | `0 + 1*stream_scan` | Discards the input before keep, when at least half of the buffer can go; later reads before keep are not supported. The line and column of the new base are kept. |
