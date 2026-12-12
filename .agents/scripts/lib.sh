@@ -31,8 +31,11 @@ if [ -z "${sxir_no_state:-}" ]; then
   case $sxir_state in /*) ;; *) die "SXIR_AGENT_STATE must be an absolute path, not $sxir_state" ;; esac
 fi
 
-# sxir_repo_root prints the top level of the checkout that holds this script's directory.
-sxir_repo_root() { (cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P); }
+# sxir_repo_root prints the top level of the checkout that holds this script's directory, resolved when the
+# script started: the shared copy of the scripts is a symbolic link that is switched to a new version while
+# jobs of the old one wait or run (machine-load.md), and a job keeps the version it started with.
+sxir_root_at_start=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)
+sxir_repo_root() { printf '%s\n' "$sxir_root_at_start"; }
 
 # Node.js for the TypeScript tests: the nodenv shims go first on PATH when the directory exists. A shell that
 # the tools start (a subagent's, an editor's) does not always load the user's profile, and then node is not
