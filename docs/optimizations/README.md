@@ -74,6 +74,7 @@ A backend cell is `✓` where the mechanism acts on every parser of the backend,
 | [G350](mechanisms/G350-heap-stack-rule-calls.md) | Heap-Stack Rule Calls of Deep TypeScript Nesting | Rule calls of a TypeScript parser past a nesting | — | — | — | — | — | — | Partial | `ts-deep-calls` |
 | [G410](mechanisms/G410-owned-node-conversions.md) | Owned Conversions of TypeScript Nodes | Conversions of the values of the rules of a TypeScript parser to their named node types | — | — | — | — | — | — | Partial | `ts-owned-conversion` |
 | [G420](mechanisms/G420-packed-action-failures.md) | Packed Failures of TypeScript Actions | The results of the actions of a TypeScript parser and of the compositions of its library that can fail | — | — | — | — | — | — | Partial | `ts-packed-failures` |
+| [G430](mechanisms/G430-growths-in-place.md) | Growths in Place in TypeScript Parsers | The records, states and seeds of the left-recursion growths of a TypeScript parser, and the context states of its calls of rules of a cycle | — | — | — | — | — | — | Partial | `ts-growth-in-place` |
 | [G440](mechanisms/G440-settled-default-limits.md) | Settled Default Limits of TypeScript Parses | The default compute limit of a TypeScript parse, from the length of the input that its parser prepared | — | — | — | — | — | — | Partial | `ts-settled-limit` |
 | [G370](mechanisms/G370-pooled-frames-reset-by-use.md) | Pooled VM Frames Reset by Use | Pooled frames of the Flow bodies of the iterative VM | — | — | ✓ | — | — | — | — | `sxir_reference_vm_frame_reset` (reference) |
 | [G550](mechanisms/G550-operators-rules-printed-per-rule.md) | Operators Rules Printed per Rule | Operators Rules of generated Go parsers | — | — | — | ✓ | ✓ | ✓ | — | `go-static-operators` |
@@ -150,6 +151,7 @@ The settings are the same-source controls of the optimizations: the flags of `-o
 | `spanless-values` | A300 | printer | opt-in | typed Go | [177](logs/177-spanless-typed-values.md) |
 | `ts-deep-calls` | G350 | printer | adopted (speed, memory, size) | TypeScript | [192](logs/192-heap-stack-typescript-rule-calls.md) |
 | `ts-frame-reuse` | G330 | printer | adopted (speed, memory, size) | TypeScript | [190](logs/190-closed-capture-frames-of-typescript-rule-invocations.md) |
+| `ts-growth-in-place` | G430 | printer | adopted (speed, memory, size) | TypeScript | [204](logs/204-growths-in-place-in-typescript-parsers.md) |
 | `ts-guarded-lengths` | G300 | printer | adopted (speed, memory, size) | TypeScript | [184](logs/184-guarded-typescript-stack-truncation.md) |
 | `ts-literal-sharing` | G130 | printer | opt-in | TypeScript | [136](logs/136-measured-effect-of-the-generation-flags.md) |
 | `ts-owned-conversion` | G410 | printer | adopted (speed, memory, size) | TypeScript | [202](logs/202-owned-conversions-of-typescript-nodes.md) |

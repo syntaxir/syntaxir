@@ -19,7 +19,9 @@ import (
 // comparing them, a jump that uses observations whose outcomes read the growing seed, a reused
 // result that replays the seeds its observations read where it was made, and one that passes on only
 // those seeds of its observations with current identities, a result with more dependencies than a
-// key holds that is not stored, and one identity for every present set of leaders without bits.
+// key holds that is not stored, one identity for every present set of leaders without bits, and the state of a
+// growth reused at its index of gamma (ts-growth-in-place) that keeps the start of its context, its context, its
+// leader, or the steps of its last run of jumps from the growth before.
 var depMemoTSMutations = map[string][][2]string{
 	"seed identities": {
 		{"k += this.gamma[i]!.id + \",\";\n", "k += \"0,\";\n"},
@@ -48,6 +50,18 @@ var depMemoTSMutations = map[string][][2]string{
 	},
 	"dependency cap": {
 		{"      if (d.kind === depSeed) {\n        seeds.push(d.rule, d.min);", "      if (seeds.length / 2 + obs.length === 6) {\n        return;\n      }\n      if (d.kind === depSeed) {\n        seeds.push(d.rule, d.min);"},
+	},
+	"reused growth state keeps the start of its context": {
+		{"      g.gp = gp;\n", ""},
+	},
+	"reused growth state stays in a context": {
+		{"      g.ctx = false;\n", ""},
+	},
+	"reused growth state keeps its leader": {
+		{"      g.rule = r.id;\n", ""},
+	},
+	"growth keeps the run of its last jumps": {
+		{"    }\n    truncate(g.run, 0);\n  }", "    }\n  }"},
 	},
 	"wide present identity": {
 		{"return -this.intern(\"p\" + w.join(\",\"));", "return -1 - 0 * this.intern(\"p\" + w.join(\",\"));"},

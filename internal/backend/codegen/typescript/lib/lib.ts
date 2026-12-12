@@ -3297,6 +3297,12 @@ export class Parser {
   // examined ranges from before them), the lookahead sites whose outcomes are being looked up
   // (obsValue), and the last seed identity.
   gamma: GrowRec[] = [];
+  // entered is the context state that the last ctxEnter computed.
+  entered: CtxCall = noCtx;
+  // growRecs and growStates are the records and the states of the growths, by their index in gamma: a
+  // growth reuses those of the last growth at its index, which has ended (growAt).
+  growRecs: GrowRec[] = [];
+  growStates: GrowState[] = [];
   depFrames: DepFrame[] = [];
   deps: Dep[] = [];
   popped: Dep[] = [];
@@ -5378,12 +5384,14 @@ export class Parser {
     return v;
   }
 
-  // ctxEnter computes the context c of a memoized call of r, a rule of a cycle, at the current
-  // position and level min. When r is a leader that grows there, it returns the seed, which the call
-  // reads whatever its variable values.
-  ctxEnter(c: CtxCall, r: Rule, min: number): CtxResult | null {
+  // ctxEnter computes the context of a memoized call of r, a rule of a cycle, at the current position
+  // and level min, and leaves it in entered. When r is a leader that grows there, it returns the seed,
+  // which the call reads whatever its variable values.
+  ctxEnter(r: Rule, min: number): CtxResult | null {
+    // A context state is made only for a call in a context: any other is noCtx, as nothing reads the
+    // index of a call outside a context.
+    this.entered = noCtx;
     const gp = this.gammaAt(this.pos, r.cycle);
-    c.gp = gp;
     if (gp === this.gamma.length) {
       return null;
     }
@@ -5398,8 +5406,7 @@ export class Parser {
       // Its results depend on the insertions before them: none is kept in the context.
       return null;
     }
-    c.ctx = true;
-    c.present = this.presentOf(gp);
+    this.entered = { gp, present: this.presentOf(gp), ctx: true, framed: false };
     return null;
   }
 
@@ -5892,8 +5899,9 @@ export class Parser {
     const gi = this.gamma.length;
     const gp = this.gammaAt(start, r.cycle);
     const ms = this.missingSilent(r);
-    const g: GrowState = { rule: r.id, min, ms, start, missing: this.missingLen(), gi, gp, ctx: false, present: 0, evaluated: false, savedExamined: 0, savedFrom: 0, exp: 0, run: [], pendID: 0, pendStep: null };
-    this.gamma.push({ rule: r.id, min, ms, pos: start, cycle: r.cycle, bit: r.leaderBit, idx: r.leaderIndex, seed: newCtxResult(undefined, false, start, false, noErrs, 0, noExp, this.examinedNow(), start), id: failSeed });
+    // The record and the state of the growth are those of the last growth at its index: a growth is
+    // begun for every call of a leader that misses.
+    const g = this.growAt(r, min, ms, start, gi, gp);
     // A growth of a rule that inserts takes its steps outside a context: none of its results is kept
     // in one.
     if (gp < gi && !this.insertsRule(r)) {
@@ -5901,6 +5909,45 @@ export class Parser {
       g.present = this.presentOf(gp);
       g.ctx = true;
     }
+    return g;
+  }
+
+  // growAt returns the state of the growth of the leader r at level min from start at the index gi of
+  // gamma, whose context begins at gp, and pushes its record with a failed seed. The record and the state
+  // are those of the last growth at gi, which has ended; the seed is new, as the result that growEnd
+  // returned stays unchanged. A reused state keeps its index, the run that recordJumps emptied when the
+  // last growth ended, the present set, which growBegin sets for a growth in a context and only such a growth
+  // reads, and the fields that a step of a growth in a context sets before it reads them (savedExamined,
+  // savedFrom, exp, pendID and pendStep).
+  growAt(r: Rule, min: number, ms: boolean, start: number, gi: number, gp: number): GrowState {
+    let g = this.growStates[gi];
+    let rec = this.growRecs[gi];
+    const seed = newCtxResult(undefined, false, start, false, noErrs, 0, noExp, this.examinedNow(), start);
+    if (g === undefined || rec === undefined) {
+      g = { rule: r.id, min, ms, start, missing: this.missingLen(), gi, gp, ctx: false, present: 0, evaluated: false, savedExamined: 0, savedFrom: 0, exp: 0, run: [], pendID: 0, pendStep: null };
+      rec = { rule: r.id, min, ms, pos: start, cycle: r.cycle, bit: r.leaderBit, idx: r.leaderIndex, seed, id: failSeed };
+      this.growStates[gi] = g;
+      this.growRecs[gi] = rec;
+    } else {
+      g.rule = r.id;
+      g.min = min;
+      g.ms = ms;
+      g.start = start;
+      g.missing = this.missingLen();
+      g.gp = gp;
+      g.ctx = false;
+      g.evaluated = false;
+      rec.rule = r.id;
+      rec.min = min;
+      rec.ms = ms;
+      rec.pos = start;
+      rec.cycle = r.cycle;
+      rec.bit = r.leaderBit;
+      rec.idx = r.leaderIndex;
+      rec.seed = seed;
+      rec.id = failSeed;
+    }
+    this.gamma.push(rec);
     return g;
   }
 
@@ -5968,7 +6015,16 @@ export class Parser {
   // drops the errors after the growth's mark.
   growAdopt(g: GrowState, v: R, errs: Errs): void {
     const rec = this.gamma[g.gi]!;
-    rec.seed = newCtxResult(v, true, this.pos, false, errs, 0, noExp, this.examinedNow(), this.fromNow(), this.missingSeedOf(g.missing));
+    // The seed of a growth outside a context is its own, as no table keeps it: the step overwrites it,
+    // the seed it replaces being no longer a valid result.
+    const seed = rec.seed;
+    seed.node = v;
+    seed.ok = true;
+    seed.end = this.pos;
+    seed.errs = errs;
+    seed.examined = this.examinedNow();
+    seed.from = this.fromNow();
+    seed.ins = this.missingSeedOf(g.missing);
     rec.id = this.nextSeedID();
     this.pos = g.start;
   }

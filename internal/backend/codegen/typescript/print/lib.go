@@ -38,6 +38,7 @@ const (
 	refCopiedConversions                    // ts-owned-conversion off
 	refTupleFailures                        // ts-packed-failures off
 	refCountedLimit                         // ts-settled-limit off
+	refAllocatedGrowths                     // ts-growth-in-place off
 )
 
 // libSwitches are the optimized texts of lib.ts that a setting turns into their reference forms: each
@@ -66,6 +67,37 @@ export type Action = (c: Actx) => [Value, Value];`, false},
   const settle = requested === 0 && g.controlled;
 `, `  const budget = requested === Unlimited ? 0 : requested !== 0 ? requested : g.controlled ? defaultBudget(inputUnits(input, unit)) : 0;
   const settle = false;
+`, false},
+	{refAllocatedGrowths, "ts-growth-in-place", `    // A context state is made only for a call in a context: any other is noCtx, as nothing reads the
+    // index of a call outside a context.
+    this.entered = noCtx;
+    const gp = this.gammaAt(this.pos, r.cycle);
+`, `    const c = newCtxCall();
+    this.entered = c;
+    const gp = this.gammaAt(this.pos, r.cycle);
+    c.gp = gp;
+`, false},
+	{refAllocatedGrowths, "ts-growth-in-place", `    this.entered = { gp, present: this.presentOf(gp), ctx: true, framed: false };
+`, `    c.ctx = true;
+    c.present = this.presentOf(gp);
+`, false},
+	{refAllocatedGrowths, "ts-growth-in-place", `    // The record and the state of the growth are those of the last growth at its index: a growth is
+    // begun for every call of a leader that misses.
+    const g = this.growAt(r, min, ms, start, gi, gp);
+`, `    const g: GrowState = { rule: r.id, min, ms, start, missing: this.missingLen(), gi, gp, ctx: false, present: 0, evaluated: false, savedExamined: 0, savedFrom: 0, exp: 0, run: [], pendID: 0, pendStep: null };
+    this.gamma.push({ rule: r.id, min, ms, pos: start, cycle: r.cycle, bit: r.leaderBit, idx: r.leaderIndex, seed: newCtxResult(undefined, false, start, false, noErrs, 0, noExp, this.examinedNow(), start), id: failSeed });
+`, false},
+	{refAllocatedGrowths, "ts-growth-in-place", `    // The seed of a growth outside a context is its own, as no table keeps it: the step overwrites it,
+    // the seed it replaces being no longer a valid result.
+    const seed = rec.seed;
+    seed.node = v;
+    seed.ok = true;
+    seed.end = this.pos;
+    seed.errs = errs;
+    seed.examined = this.examinedNow();
+    seed.from = this.fromNow();
+    seed.ins = this.missingSeedOf(g.missing);
+`, `    rec.seed = newCtxResult(v, true, this.pos, false, errs, 0, noExp, this.examinedNow(), this.fromNow(), this.missingSeedOf(g.missing));
 `, false},
 	{refTupleFailures, "ts-packed-failures", `      const v = action(this);
       if (v instanceof ActFailure) {
@@ -227,6 +259,7 @@ type LibSettings struct {
 	OwnedConversion   bool // ts-owned-conversion
 	PackedFailures    bool // ts-packed-failures
 	SettledLimit      bool // ts-settled-limit
+	GrowthInPlace     bool // ts-growth-in-place
 }
 
 // refs returns the reference forms that the library gets under the settings.
@@ -255,6 +288,9 @@ func (st LibSettings) refs() libRef {
 	}
 	if !st.SettledLimit {
 		r |= refCountedLimit
+	}
+	if !st.GrowthInPlace {
+		r |= refAllocatedGrowths
 	}
 	return r
 }

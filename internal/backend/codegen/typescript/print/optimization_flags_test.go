@@ -59,6 +59,7 @@ func TestOptimizationDisabledTSParity(t *testing.T) {
 		{"ts-owned-conversion", []string{"ts-owned-conversion"}, nil},
 		{"ts-packed-failures", []string{"ts-packed-failures"}, nil},
 		{"ts-settled-limit", []string{"ts-settled-limit"}, nil},
+		{"ts-growth-in-place", []string{"ts-growth-in-place"}, nil},
 		{"all", all, nil},
 		{"ts-literal-sharing", nil, map[string]int{"ts-literal-sharing": 1}},
 	}

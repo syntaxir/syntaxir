@@ -1167,8 +1167,8 @@ var tsTarget = &Target{
 		case "ctx.enter":
 			// The context of a call of a rule of no cycle, or outside every growth, is empty.
 			c, seed := dst[0], dst[1]
-			return fmt.Sprintf("let %s = noCtx;\nlet %s: CtxResult | null = null;\nif (%s.cycle !== 0 && this.gamma.length !== 0) {\n  %s = newCtxCall();\n  %s = this.ctxEnter(%s, %s, %s);\n}",
-				c, seed, a[0], c, seed, c, a[0], a[1]), true
+			return fmt.Sprintf("let %s = noCtx;\nlet %s: CtxResult | null = null;\nif (%s.cycle !== 0 && this.gamma.length !== 0) {\n  %s = this.ctxEnter(%s, %s);\n  %s = this.entered;\n}",
+				c, seed, a[0], seed, a[0], a[1], c), true
 		case "rec.add":
 			return "this.recAdd(" + a[0] + ");", true
 		case "exp.copy":

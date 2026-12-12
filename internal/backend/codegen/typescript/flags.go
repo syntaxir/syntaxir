@@ -24,6 +24,9 @@ const (
 	PackedFailures = "ts-packed-failures"
 	// SettledLimit sets the default compute limit from the length of the input that the parser prepared.
 	SettledLimit = "ts-settled-limit"
+	// GrowthInPlace reuses the records and states of left-recursion growths and makes a context state only for a
+	// call in a context.
+	GrowthInPlace = "ts-growth-in-place"
 )
 
 func init() {
@@ -68,5 +71,9 @@ func init() {
 			Tradeoff:  "One pass less over an input of more than 1024 units, against a check of the limit when the parser has prepared its input",
 			Mechanism: "G440", Record: 205, Backends: pass.On(pass.BackendTypeScript),
 			Witnesses: []string{"capture frames", "recovery"}},
+		pass.Flag{Name: GrowthInPlace, Kind: pass.KindPrinter, Default: 1, Doc: "a TypeScript parser reuses the record and the state of each left-recursion growth from the last growth at its depth, overwrites the seed of a growth outside a context in place, and makes the context state of a memoized call only when the call is in a context",
+			Tradeoff:  "Fewer allocations per growth, per step of a growth and per call of a rule of a cycle, against the records and states of the deepest nesting of growths kept until the parse ends",
+			Mechanism: "G430", Record: 204, Backends: pass.On(pass.BackendTypeScript),
+			Witnesses: []string{"capture frames"}},
 	)
 }

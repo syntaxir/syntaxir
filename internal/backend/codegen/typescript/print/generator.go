@@ -430,6 +430,8 @@ type Generator struct {
 	packedFailures bool
 	// settledLimit is the parameter SettledLimit of the printing (Params).
 	settledLimit bool
+	// growthInPlace is the parameter GrowthInPlace of the printing (Params).
+	growthInPlace bool
 	// control is the control of the printing (Params.Control).
 	control *cancel.Control
 	// live holds the rules that a parse can enter (reach.go).
@@ -1000,6 +1002,9 @@ func (tsg *Generator) libRefs() libRef {
 	}
 	if !tsg.settledLimit {
 		r |= refCountedLimit
+	}
+	if !tsg.growthInPlace {
+		r |= refAllocatedGrowths
 	}
 	return r
 }
