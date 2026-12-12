@@ -75,6 +75,8 @@
 # The gate exports SXIR_MUTANTS_BASE (the base revision) for the tests that run mutants; see docs/development.md.
 # GATE_PARALLEL (default 1; 0 disables) runs the group above at the same time.
 # GATE_SHARDS (default 2; 1 disables) is the number of shards, each a step, of the tests of internal/backend/codegen/golang/print.
+# GATE_REST_PROCS (default 3) is the number of test binaries at once (go test -p) of the step of the packages without a step
+# of their own (test_steps).
 # Environment: GATE_STEP_WRAP (benchlock.sh or testslot.sh) and GATE_STEP_TAG run each step through that wrapper (run-gate.sh
 # sets them; see run_step). GATE_NICE (default 0) is the nice(1) increment of every step, and GOMAXPROCS, GOFLAGS and the other Go
 # variables pass through. GATE_SELFTEST_FAIL=1 adds a step that fails first, to show that the gate stops.
@@ -261,7 +263,13 @@ fi
 # module with dots for slashes; and NAME for every other affected package. A package of $GATE_HEAVY that is not
 # affected has its steps listed as skipped. A step of one package runs one test binary: its job runs it at -p 1
 # (SXIR_MEM_PROCS=1), so that the binary's GOMAXPROCS and GOMEMLIMIT are the job's whole CPU share and reservation.
+# The NAME step runs many small binaries at -p GATE_REST_PROCS (default 3, the heavy class's binaries), whatever its
+# reservation: planned by memory (the reservation over 4 GiB a binary), a step whose history was measured at -p 1 would
+# plan -p 1 again and run its packages one after another. A binary past the reservation stops the step, whose peak
+# then becomes its history, as with any reservation.
 test_steps() {
+	local rest_procs=${GATE_REST_PROCS:-3}
+	case $rest_procs in '' | *[!0-9]* | 0) echo "gate: GATE_REST_PROCS must be a positive integer, not '$rest_procs'" >&2; exit 2 ;; esac
 	local name=$1 what=$2 args=$3 h rel own= shards k
 	for h in $GATE_HEAVY; do
 		rel=${h#syntaxir.dev/sxir/}
@@ -292,7 +300,7 @@ test_steps() {
 			skipstep "$name.${rel//\//.}" "$rel is not affected since $base"
 		fi
 	done
-	step "$name" "$what of the affected packages without a step of their own" "$(affected_cmd "$args" rest "${own# }")" beside
+	step "$name" "$what of the affected packages without a step of their own" "$(affected_cmd "$args" rest "${own# }")" beside "SXIR_MEM_PROCS=$rest_procs"
 }
 
 if want code || want engine; then
