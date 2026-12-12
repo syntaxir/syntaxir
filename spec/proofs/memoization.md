@@ -1,6 +1,6 @@
 # Memoization
 
-Arata Furukawa · Last revised 2026-12-12
+Arata Furukawa · Last revised 2026-12-13
 
 This proof shows that [memoization](../runtime/parsing.md#memoization) never
 changes the result of a parse. A parse that answers calls from the memo returns
@@ -49,13 +49,14 @@ by $c \cdot o$ and its range by the hull with $\rho$.
 
 **Growths.** A call of a leader $L$ at $p$ is evaluated by growing a seed
 ([Left Recursion](../language/parser-expressions.md#left-recursion)). A growth
-has an **identity** $g = (L, \ell)$, its leader and its binding level, to
-which [Missing-Token Insertion](#missing-token-insertion) adds whether it
-inserts; together with its position this is the identity of the growth that
-[Left Recursion](../language/parser-expressions.md#left-recursion) defines.
-The growth of identity $g$ at $p$ is **open** from the start of the call that
-grows it to its end, and while it is open it has a **current result**. The
-**identity of a call** of $L$ at $p$ is its leader and its level, so that a
+has an **identity** $g = (L, p, \ell)$, its leader, its position and its
+binding level, to which [Missing-Token Insertion](#missing-token-insertion)
+adds whether it inserts. This is the identity of the growth that
+[Left Recursion](../language/parser-expressions.md#left-recursion) defines: the
+growths of $L$ at $p$ for two binding levels are two growths, each with its
+own seed and current result, so the proof covers the growth per binding level. The growth $g$ is **open** from the start of the call that grows it
+to its end, and while it is open it has a **current result**. The
+**identity of a call** of $L$ at $p$ is $(L, p, \ell)$ for its level $\ell$, so that a
 call of $L$ at $p$ whose identity is $g$, made while that growth is open, is
 answered with the current result, whatever its $\eta$, and a call of $L$ at
 $p$ of another identity is not, and grows a growth of its own. A call
@@ -623,7 +624,7 @@ growth of an inserting leader that began in state $0$, which may hold
 insertions, is not read there: a call of an inserting leader $L$ at $p$ in
 state $1$ reads only a growth of $L$ at $p$ that began in state $1$, and
 grows $L$ there otherwise. The identity of a growth and of a call is thus
-$g = (L, \ell, \mu)$, where $\mu$, whether it inserts, is $1$ for an inserting
+$g = (L, p, \ell, \mu)$, where $\mu$, whether it inserts, is $1$ for an inserting
 leader in state $0$ and $0$ otherwise, as the identity of a growth of
 [Left Recursion](../language/parser-expressions.md#left-recursion) and
 [Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules) state, and
