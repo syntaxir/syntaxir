@@ -368,11 +368,13 @@ func generatedParsersOutputs(t *testing.T, goBin, lib string, cases []Case, opts
 			fmt.Fprintf(&counters, "\tfunc(s string, b bool) string { u := g%d.CodePoints; if b { u = g%d.Bytes }; var n uint64; g%d.Parse(s, g%[3]d.WithUnit(u), sxirruntime.WithComputeReport(&n)%[4]s); var r uint64; g%[3]d.Recognize(s, g%[3]d.WithUnit(u), sxirruntime.WithComputeReport(&r)%[4]s); return fmt.Sprintf(\" units: %%d/%%d recognize units: %%d\", n, n, r) },\n", i, i, i, missingOpt)
 		} else if units {
 			// The units of the node parse and of the typed parse of the input, and of its stream parse,
-			// read one byte at a time, for a stream grammar.
+			// read one byte at a time, for a stream grammar. The units of a stream do not depend on its
+			// diagnostic options, so the stream runs with none, with a diagnostic limit of 1 and with a
+			// diagnostic callback, and the line shows all three counts only where they differ.
 			stream := ""
 			if streams[i] {
 				anyStream = true
-				stream = fmt.Sprintf("var st uint64; g%d.ParseStream(iotest.OneByteReader(strings.NewReader(s)), nil, g%[1]d.WithUnit(u), sxirruntime.WithComputeReport(&st)); out += fmt.Sprintf(\" stream: %%d\", st); ", i)
+				stream = fmt.Sprintf("var st [3]uint64; for k, d := range [][]g%d.ParseOption{nil, {sxirruntime.WithDiagnosticLimit(1)}, {sxirruntime.WithDiagnosticCallback(func(*g%[1]d.SyntaxError) error { return nil })}} { g%[1]d.ParseStream(iotest.OneByteReader(strings.NewReader(s)), nil, append([]g%[1]d.ParseOption{g%[1]d.WithUnit(u), sxirruntime.WithComputeReport(&st[k])}, d...)...) }; if st[1] == st[0] && st[2] == st[0] { out += fmt.Sprintf(\" stream: %%d\", st[0]) } else { out += fmt.Sprintf(\" stream: %%v (by diagnostic options)\", st) }; ", i)
 			}
 			fmt.Fprintf(&counters, "\tfunc(s string, b bool) string { u := g%d.CodePoints; if b { u = g%d.Bytes }; var n, v uint64; g%d.Parse(s, g%[3]d.WithUnit(u), sxirruntime.WithComputeReport(&n)%[5]s); g%[3]d.ParseValue(s, g%[3]d.WithUnit(u), sxirruntime.WithComputeReport(&v)%[5]s); var r uint64; g%[3]d.Recognize(s, g%[3]d.WithUnit(u), sxirruntime.WithComputeReport(&r)%[5]s); out := fmt.Sprintf(\" units: %%d/%%d recognize units: %%d\", n, v, r); %[4]sreturn out },\n", i, i, i, stream, missingOpt)
 		} else {

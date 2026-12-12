@@ -292,6 +292,8 @@ func engineTarget() *print.Target {
 		switch c.Callee {
 		case "stream.emits":
 			return "p.Emit != nil"
+		case "stream.top":
+			return "p.StreamTop(" + a[0] + ")"
 		case "stream.start":
 			return "p.StreamID"
 		case "stream.check":
