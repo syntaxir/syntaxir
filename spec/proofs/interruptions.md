@@ -46,9 +46,11 @@ about interruptions.
   [Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules) states
   exactly and every backend follows, and with the records and carries whose
   reuse [Compute Units](../runtime/parsing.md#compute-units) states. A parser
-  that skips an alternative without evaluating it counts the events that the
-  evaluation would have counted and leaves the memo as the evaluation would
-  have left it, with or without limit controls. A value-free twin makes the calls and the
+  that skips an alternative without evaluating it leaves what a parse can
+  observe as the evaluation would have left it: it counts the events that the
+  evaluation would have counted, and it stores what the evaluation would have
+  stored wherever the memo is observable, as it is through the units in
+  every parse with limit controls. A value-free twin makes the calls and the
   compute units of its rule, and which of the two a call evaluates is no
   choice of a backend or of an optimization setting. Every backend counts the
   same events, so the total of a parse is the same on every backend and at
