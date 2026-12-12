@@ -401,6 +401,9 @@ rule main = stmt* #stream fin
 rule stmt = "(" main ")" / ([a-z]+ "=" [0-9]+ ";") #recover(skip=[^;!()]* ";")
 rule fin = "!" #recover(skip=[^!()]* "!") / ""
 `, []string{"", "(a=1;b;)", "a;(b;(c=1;d;)e;)f;", "(a;(b;!)c;)", "x;(y;!z!)!", "(a=1;b;", longNested(60)}, recoverDiagnostics},
+	// The top call of a memoized start rule takes no entries of recovered errors, whatever the
+	// diagnostic options keep of them.
+	{"memoized start", codegentest.StreamTopEntriesCases()[0].Src, codegentest.StreamTopEntriesCases()[0].Inputs, recoverDiagnostics},
 }
 
 // limitRuns are the options of the oracle cases without recoveries: the default limits, compute limits
