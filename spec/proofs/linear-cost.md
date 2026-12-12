@@ -13745,17 +13745,17 @@ does not depend on the match.
 
 **Size degrees above 1.** A value built from values of size degrees $e_i$ by
 the forms of condition 4 is bounded by the rules after the proof above with
-$n^{e_i}$ in place of the quantities. The list of a repetition of elements of
+$\hat{n}^{e_i}$ in place of the quantities. The list of a repetition of elements of
 degree $d$ has at most $\hat{n}$ elements, so its size has degree $d + 1$.
 Let the rules of $\mathcal{S}$ have values that are not own, and let each of
 them hold the value of each call on $\mathcal{S}$ at most once, as a capture
 not made in a positive lookahead that is read once, outside lambdas or as the
 list of such a lambda over a repetition, and let one level, the value of a
 match apart from the values of the calls on $\mathcal{S}$ that it holds, have
-size at most a constant times $n^d$. The same induction, with $n^d$ in place
+size at most a constant times $\hat{n}^d$. The same induction, with $\hat{n}^d$ in place
 of $\beta$ times one more than the own span, bounds the value of $m$ by a
-constant times $n^d N_{\mathcal{S}}(m)$, which is at most a constant times
-$n^d \hat{n}$; so its size has degree $d + 1$. Two captures in a positive
+constant times $\hat{n}^d N_{\mathcal{S}}(m)$, which is at most a constant times
+$\hat{n}^{d+1}$; so its size has degree $d + 1$. Two captures in a positive
 lookahead can hold the same match, which the bound on $N$ does not count, and
 are excluded.
 
@@ -15042,7 +15042,7 @@ From these:
   input as well, where $\hat{n} = 1$. A list of a repetition of
   elements of degree $d$ has in $G$ at most one more element than in $V$, so
   at most $\hat{n} + 1$, and the forms of condition 4 are sums and products
-  of their parts with constant coefficients, with $n^{e_i}$ for their parts;
+  of their parts with constant coefficients, with $\hat{n}^{e_i}$ for their parts;
   so every size degree $d \ge 1$ that the classifier gives a capture of $V$
   bounds its value in $G$, with a constant of the grammar. *Top sizes* in Lemma 11 is
   proved for every grammar whose copying operations satisfy condition 4 as the
