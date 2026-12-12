@@ -18,6 +18,13 @@ func TestSizeHelpersForms(t *testing.T) {
 	codegentest.EachMode(t, testSizeHelpersForms)
 }
 
+// foldedKeywords has the guards that the flag-parity corpus lacks: the first character of a
+// case-insensitive literal is a class of two single characters, which p.GuardRunes tests.
+const foldedKeywords = `rule main = (word / num / -" ")* $$
+rule word = "if"i / "else"i / "fn"
+rule num = [0-9]+
+`
+
 func testSizeHelpersForms(t *testing.T) {
 	type form struct {
 		flag  string
@@ -29,7 +36,8 @@ func testSizeHelpersForms(t *testing.T) {
 	}
 	for _, f := range forms {
 		on, off := map[string]bool{}, map[string]bool{}
-		for _, c := range codegentest.FlagParityCases() {
+		cases := append(codegentest.FlagParityCases(), codegentest.Case{Name: "folded keywords", Src: foldedKeywords})
+		for _, c := range cases {
 			g, err := parseTest(c.Src)
 			if err != nil {
 				t.Fatalf("%s: %v", c.Name, err)
