@@ -1081,9 +1081,11 @@ type Parser struct {
 			Node
 	Env      *Env
 	envDepth int // the depth of Env (grammar.envDepth)
-	Frame    *CaptureFrame
-	Trail    []undo
-	Cut      bool
+	// envs are the chunks of the environment nodes that the rebinds of the parse copy (envChunks).
+	envs  envChunks
+	Frame *CaptureFrame
+	Trail []undo
+	Cut   bool
 	// cutFailed reports that a candidate of the last longest failed after a cut. It sits next to
 	// Cut, in the padding after it.
 	cutFailed bool
@@ -2440,59 +2442,98 @@ type assigned struct {
 	stamp uint64
 }
 
-// set returns the environment that differs from e in the value of slot i. The copied nodes are
-// those on the path to the slot: levels+1 of them.
-func (e *Env) set(i, levels int, v any) *Env {
+// set returns the environment that differs from e in the value of slot i, with its nodes from the
+// chunks of p (envChunks). The copied nodes are those on the path to the slot: levels+1 of them.
+func (e *Env) set(p *Parser, i, levels int, v any) *Env {
 	if levels == 0 {
-		return e.setLeaf(i, v)
+		return e.setLeaf(p, i, v)
 	}
 	k := i >> (envBits * levels) & envMask
-	kids := make([]any, len(e.vals))
-	copy(kids, e.vals)
-	kids[k] = e.vals[k].(*Env).set(i&(1<<(envBits*levels)-1), levels-1, v)
-	return &Env{vals: kids}
+	n := p.envNode(len(e.vals))
+	copy(n.vals, e.vals)
+	n.vals[k] = e.vals[k].(*Env).set(p, i&(1<<(envBits*levels)-1), levels-1, v)
+	return n
 }
 
-// setLeaf copies a leaf. The leaves of up to four variables, the common case, are allocated
-// together with their values.
-func (e *Env) setLeaf(i int, v any) *Env {
+// setLeaf copies a leaf. The leaves of up to four variables, the common case, are each one node with
+// their values.
+func (e *Env) setLeaf(p *Parser, i int, v any) *Env {
+	var n *Env
 	switch len(e.vals) {
 	case 1:
-		n := &struct {
-			Env
-			a [1]any
-		}{a: [1]any{v}}
-		n.vals = n.a[:]
-		return &n.Env
+		l := envTake(p, &p.envs.leaf1)
+		l.vals = l.a[:]
+		n = &l.Env
 	case 2:
-		n := &struct {
-			Env
-			a [2]any
-		}{a: [2]any(e.vals)}
-		n.a[i] = v
-		n.vals = n.a[:]
-		return &n.Env
+		l := envTake(p, &p.envs.leaf2)
+		l.a = [2]any(e.vals)
+		l.vals = l.a[:]
+		n = &l.Env
 	case 3:
-		n := &struct {
-			Env
-			a [3]any
-		}{a: [3]any(e.vals)}
-		n.a[i] = v
-		n.vals = n.a[:]
-		return &n.Env
+		l := envTake(p, &p.envs.leaf3)
+		l.a = [3]any(e.vals)
+		l.vals = l.a[:]
+		n = &l.Env
 	case 4:
-		n := &struct {
-			Env
-			a [4]any
-		}{a: [4]any(e.vals)}
-		n.a[i] = v
-		n.vals = n.a[:]
-		return &n.Env
+		l := envTake(p, &p.envs.leaf4)
+		l.a = [4]any(e.vals)
+		l.vals = l.a[:]
+		n = &l.Env
+	default:
+		n = p.envNode(len(e.vals))
+		copy(n.vals, e.vals)
 	}
-	vals := make([]any, len(e.vals))
-	copy(vals, e.vals)
-	vals[i] = v
-	return &Env{vals: vals}
+	n.vals[i] = v
+	return n
+}
+
+// The leaves of one to four variables, each one node with its values.
+type (
+	envLeaf1 struct {
+		Env
+		a [1]any
+	}
+	envLeaf2 struct {
+		Env
+		a [2]any
+	}
+	envLeaf3 struct {
+		Env
+		a [3]any
+	}
+	envLeaf4 struct {
+		Env
+		a [4]any
+	}
+)
+
+// envChunks holds the chunks of the environment nodes that the rebinds of one parse copy: the leaves of
+// up to four variables, and the nodes and value lists of the wider leaves and of the inner nodes. A chunk
+// grows from 8 nodes (64 values) by doubling to 256 nodes (1,024 values), and then with the nodes its
+// owner allocated before it (chunkLimit), as the chunks of typed values do, so the allocations of a parse
+// grow with the logarithm of its rebinds. The chunks are never reused: saved environments, memo keys and
+// a Document's memo refer to their nodes. Each refill adds the chunk's bytes to the memory count
+// (Parser.memUsed).
+type envChunks struct {
+	leaf1 Chunk[envLeaf1]
+	leaf2 Chunk[envLeaf2]
+	leaf3 Chunk[envLeaf3]
+	leaf4 Chunk[envLeaf4]
+	nodes Chunk[Env]
+	vals  Chunk[any]
+}
+
+// envTake returns a zero node from the chunk s.
+func envTake[T any](p *Parser, s *Chunk[T]) *T {
+	return &takeChunk(&p.memUsed, s, 1, 8, 256)[0]
+}
+
+// envNode returns an environment node with n zero values, for a leaf of more than four variables or an
+// inner node.
+func (p *Parser) envNode(n int) *Env {
+	e := envTake(p, &p.envs.nodes)
+	e.vals = takeChunk(&p.memUsed, &p.envs.vals, n, 64, 1024)
+	return e
 }
 
 // bind rebinds the variable in slot i, copying the path to the slot and preserving saved
@@ -2503,9 +2544,9 @@ func (p *Parser) bind(slot int, val any) {
 	if p.Env.get(slot, p.envDepth) == val {
 		return
 	}
-	p.Env = p.Env.set(slot, p.envDepth, p.binding(val))
-	// The rebind copies the levels+1 nodes on the path to the slot.
-	p.chargeValueBytes(int(uint64(p.envDepth+1) * envNodeBytes))
+	// The rebind copies the levels+1 nodes on the path to the slot, from the chunks, whose refills the
+	// memory count adds.
+	p.Env = p.Env.set(p, slot, p.envDepth, p.binding(val))
 }
 
 // binding returns what a slot holds once the assignment of val binds it: in a Document parse, a string

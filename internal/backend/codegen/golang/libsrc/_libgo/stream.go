@@ -233,6 +233,7 @@ func (p *Parser) StreamStart() {
 		p.frameSlab = nil
 	}
 	p.nodeSlab, p.ptrSlab, p.fieldSlab, p.valueSlab, p.sideSlab = nil, nil, nil, nil, nil
+	p.envs = envChunks{}
 	p.Stream.splitChunks = p.nodeChunks
 	// The chunks of the prefix stay in use for the whole stream; commits return only those taken
 	// since.
@@ -292,6 +293,8 @@ func (p *Parser) streamRelease() {
 	if len(p.nodeSlab) < nodeChunk/8 || p.nodeChunks-s.splitChunks >= 2 {
 		letGo := p.memUsed
 		p.nodeSlab, p.ptrSlab, p.fieldSlab, p.valueSlab, p.sideSlab = nil, nil, nil, nil, nil
+		// The environment in use stays referenced (heldBytes counts it); later rebinds take new chunks.
+		p.envs = envChunks{}
 		if !nodeFrameScratch {
 			p.frameSlab = nil
 		}
