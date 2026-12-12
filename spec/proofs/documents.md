@@ -292,8 +292,7 @@ theorem holds for a Document parse, whose calls are answered from the entries
 and records that it uses, as it holds for a parse that answers calls from its
 memo. $\square$
 
-The statistics of a parse, the identity of nodes and whether nodes returned
-earlier are moved in place are not part of the outcome
+The statistics of a parse and the identity of nodes are not part of the outcome
 ([Parsing](../runtime/documents.md#parsing)).
 
 ## Cost of a Document Parse
@@ -315,11 +314,14 @@ specification and the implementation of the engine support today:
   separate terms, which are zero where it does not apply (Lemma 6);
 - the bound $D \le c \cdot U_0$ for every outcome but a success with
   missing-token insertion (Lemma 7);
-- item 2 given item 1 and the bounds on $M$ and $R$ that item 3 sets as
-  targets (Corollary).
+- item 2 given item 1 and the bound on $R$ that item 3 sets as a target
+  (Corollary).
 
-[Open Parts](#open-parts) lists what remains: item 1, the bounds on $M$ and $R$,
-and the terms of Lemma 6 that grow with what the Document retains.
+The engine places a reused value under a shift and visits none of its nodes, so
+$M = 0$ for $P$
+([Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse)).
+[Open Parts](#open-parts) lists what remains: item 1, the bound on $R$, and the
+terms of Lemma 6 that grow with what the Document retains.
 
 ## Setting of the Cost
 
@@ -355,8 +357,8 @@ lemmas take as given for the backend:
 
 (W1) and (W2) are the specification's; that the engine meets them is its
 conformance: it applies the pending edits of an entry and refuses an entry
-that lags, walks, indexes and probes the chains of the memo, moves reused
-values and resumes recorded runs, keeps the edit log, drops it at 65,536
+that lags, walks, indexes and probes the chains of the memo, places reused
+values under shifts and resumes recorded runs, keeps the edit log, drops it at 65,536
 edits and clears the reuse state of a parse that does not complete. The
 proofs below cite the rules, not the code.
 
@@ -464,16 +466,14 @@ comparison of change notifications lie outside the bounds
 ([Bound of a Document Parse](../runtime/documents.md#bound-of-a-document-parse)).
 Let $X_{\text{chain}}$ be the work of removing the lagging entries that its
 lookups and stores meet, of building and probing the indexes of chains and of
-the walks of its stores beyond the first 32 entries of a chain; $X_{\text{move}}$
-the units of its moves beyond two for each distinct node that they visit or copy
-and for each child and field of it; $X_{\text{search}}$ the steps of the searches
+the walks of its stores beyond the first 32 entries of a chain; $X_{\text{search}}$ the steps of the searches
 in the recorded runs of the previous parse for the iteration at which a run
 resumes after the edit; and $X_{\text{slots}}$ the work of growing the slots of
 its memo table. Then the work of $P$ is at most
 
-$$c \cdot (U + M + R + D + J) + X_{\text{chain}} + X_{\text{move}} + X_{\text{search}} + X_{\text{slots}}$$
+$$c \cdot (U + R + D + J) + X_{\text{chain}} + X_{\text{search}} + X_{\text{slots}}$$
 
-for a constant $c$. The four terms are the work that the list after "Until the
+for a constant $c$; $M$ is $0$ for $P$. The three terms are the work that the list after "Until the
 bounds are implemented" in
 [Bound of a Document Parse](../runtime/documents.md#bound-of-a-document-parse)
 names, apart from the generated TypeScript runtime, which the lemma does not
@@ -539,17 +539,17 @@ parse memoizes its rule, and a constant for each variable of a transient rule.
 So these come to at most $c \cdot U$. The rest of the work on chains is
 $X_{\text{chain}}$.
 
-*Moves.* By (W2) a move does at most two units for each node it visits, an
-empty node counted once for each reference by which it reaches it, and for each
-child and field of those nodes, plus one unit for each edit it replays; and no
-node that does not start where it ends is moved twice in a parse. So the moves
-do at most $2M$ units for the distinct nodes, and the units beyond them, for the
-copies of an empty node reached by several references and for the replayed
-edits, are $X_{\text{move}}$.
+*Shifts.* By (W2) a lookup that finds an entry whose value an edit shifted
+places the value under one shift, at one unit of work, once, and visits no node
+of it; a run places one for each recorded iteration that it reuses after the
+edit. A lookup belongs to a call, which counts a unit, and those iterations are
+among the $R$ that $P$ reuses, so the shifts come to at most $U + R$. A read of
+a member or an element of a shifted value is work of the action or the predicate
+that reads it, which (W1) bounds.
 
 *Runs.* By (W2) an attempt to reuse a recorded iteration takes one step and,
-when it reuses one, the merge of its expected items and the move of its value,
-which the moves above count; a merge takes at most one plus the number of
+when it reuses one, the merge of its expected items and the shift of its value,
+which the shifts above count; a merge takes at most one plus the number of
 distinct expected items of the grammar for each item, and an iteration records
 at most that number of items, so a constant. Keeping the value of a reused
 iteration takes one step. Ending an evaluated iteration takes a constant, and
@@ -627,14 +627,14 @@ $U_0$; item 2 keeps $D$ as a term there.
 ## Corollary (Work of a Document Parse)
 
 Let $P$ satisfy Lemma 6. Then its work is at most
-$c \cdot (U + M + R + D + J)$ wherever $X_{\text{chain}}$, $X_{\text{move}}$,
+$c \cdot (U + R + D + J)$, with $M = 0$, wherever $X_{\text{chain}}$,
 $X_{\text{search}}$ and $X_{\text{slots}}$ are each at most a constant times
-$U + M + R$, which is item 3. If in addition $U \le U_0$ (item 1),
-$M \le c \cdot U_0$ and $R \le c \cdot U_0$, then the work is at most
+$U + R$, which is item 3. If in addition $U \le U_0$ (item 1) and
+$R \le c \cdot U_0$, then the work is at most
 $c \cdot (U_0 + J)$, which is item 2, for every outcome but a success with
 missing-token insertion, and at most $c \cdot (U_0 + D + J)$ for that one.
 
-*Proof.* Lemma 6 under the hypothesis on its four terms gives item 3.
+*Proof.* Lemma 6 under the hypothesis on its three terms gives item 3.
 Substituting the hypotheses, and Lemma 7 for $D$, with $U_0 \ge 1$ for the
 start call, gives item 2. $\square$
 
@@ -670,16 +670,16 @@ that needs it.
   evaluates each iteration that $P$ reuses or copies it as a suffix copy; where
   a record of its own lets the parse from scratch take an iteration in another
   way, it is argued, not proved.
-- **$M \le c \cdot U_0$.** Not implemented: a length-changing edit moves every
-  later value that $P$ reuses.
-- **The four terms of Lemma 6.** $X_{\text{chain}}$ grows with the entries that
-  earlier texts left at a position, $X_{\text{move}}$ with the length of the edit
-  log and the references to empty nodes, $X_{\text{search}}$ with the recorded
+- **The three terms of Lemma 6.** $X_{\text{chain}}$ grows with the entries that
+  earlier texts left at a position, $X_{\text{search}}$ with the recorded
   iterations of the previous parse, and $X_{\text{slots}}$ with the length of the
   memo table: by [Lemma 12 of the linear cost proof](linear-cost.md#lemma-12-document-units)
   it is at most $2 (\hat{n} + G)$, where $G$ is the gap that deletions leave, and
   the $\hat{n}$ there is not bounded by $U$, so item 3 needs a bound on the growth
   in one parse that the list of the specification does not name.
 - **Other backends.** The generated Go and TypeScript Documents are outside
-  Lemma 6: they resume no run, and the TypeScript runtime copies a reused value
-  at each reuse.
+  Lemma 6. `Document.ParseValue` of a generated Go parser and the generated
+  TypeScript parsers copy a reused value, so $M$ is not $0$ there, and
+  $M \le c \cdot U_0$ is not implemented: a length-changing edit copies every
+  later value that $P$ reuses, and the TypeScript runtime copies it at each
+  reuse.
