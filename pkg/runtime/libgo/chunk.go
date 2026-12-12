@@ -38,10 +38,15 @@ func (s *Chunk[T]) grow(n, initial, limit int) {
 	for size < n {
 		size *= 2
 	}
-	s.free = make([]T, size)
+	s.free = newChunk[T](size)
 	s.allocated += size
 	s.next = min(size*2, chunkLimit(limit, s.allocated))
 }
+
+// newChunk allocates a chunk of n values, for a Chunk (grow) or an arena: every allocation of a chunk,
+// which a parse makes logarithmically many of, goes through it, so that a measurement can tell them from
+// the other allocations of a parse by the function (bench/metrics, parse-value-other-allocs).
+func newChunk[T any](n int) []T { return make([]T, n) }
 
 // takeChunk returns n zero values of the chunk s, with capacity n. When s has fewer left it takes a new
 // chunk (grow), of at least n values, and adds its bytes to *mem.

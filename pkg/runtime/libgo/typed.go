@@ -2,6 +2,7 @@ package libgo
 
 import (
 	"fmt"
+	"math/bits"
 	"sync"
 	"sync/atomic"
 	"unsafe"
@@ -1134,9 +1135,23 @@ type arena[T any, S chunkSizes] struct {
 	ci     int // the chunk in use
 	off    int // the next free element in it
 	before int // the elements of the chunks before the one in use
-	// large counts the elements of the slices allocated on their own (bytes).
-	large int
+	// large holds the slices too large for a chunk, by capacity class (largeClass), and largeN counts
+	// the elements of those the parse took (bytes).
+	large  []largeSlices[T]
+	largeN int
 }
+
+// largeSlices are the slices of one capacity class of an arena: a slice longer than tchunk/4 elements
+// is allocated on its own with the capacity of its class, the least power of two that holds it, and
+// kept from one parse to the next like a chunk, so that a later parse takes it again rather than
+// allocating. used counts the slices the parse took.
+type largeSlices[T any] struct {
+	s    [][]T
+	used int
+}
+
+// largeClass returns the capacity class of a slice of n > 0 elements: its capacity is 1<<largeClass(n).
+func largeClass(n int) int { return bits.Len(uint(n - 1)) }
 
 // chunkSizes gives the size of an arena's next chunk from the elements of the chunks before it. The size
 // depends only on the chunk's place in the arena, so a chunk kept from an earlier parse has the size the
@@ -1167,8 +1182,7 @@ const tchunk = 512
 // slice returns n zero elements (capacity n).
 func (a *arena[T, S]) slice(n int) []T {
 	if n > tchunk/4 {
-		a.large += n
-		return make([]T, n)
+		return a.largeSlice(n)
 	}
 	if a.ci < len(a.chunks) && a.off+n > len(a.chunks[a.ci]) {
 		a.before += len(a.chunks[a.ci])
@@ -1177,10 +1191,27 @@ func (a *arena[T, S]) slice(n int) []T {
 	}
 	if a.ci == len(a.chunks) {
 		var s S
-		a.chunks = append(a.chunks, make([]T, max(n, s.size(a.before))))
+		a.chunks = append(a.chunks, newChunk[T](max(n, s.size(a.before))))
 	}
 	s := a.chunks[a.ci][a.off : a.off+n : a.off+n]
 	a.off += n
+	return s
+}
+
+// largeSlice returns n zero elements (capacity n) of a slice of n's capacity class, a kept one if the
+// arena has one the parse has not taken.
+func (a *arena[T, S]) largeSlice(n int) []T {
+	c := largeClass(n)
+	if c >= len(a.large) {
+		a.large = append(a.large, make([]largeSlices[T], c+1-len(a.large))...)
+	}
+	l := &a.large[c]
+	if l.used == len(l.s) {
+		l.s = append(l.s, make([]T, 1<<c))
+	}
+	s := l.s[l.used][:n:n]
+	l.used++
+	a.largeN += 1 << c
 	return s
 }
 
@@ -1204,7 +1235,27 @@ func (a *arena[T, S]) reset(b *keepBudget) {
 	}
 	clear(a.chunks[k:cap(a.chunks)])
 	a.chunks = a.chunks[:k]
-	a.ci, a.off, a.before, a.large = 0, 0, 0, 0
+	a.ci, a.off, a.before = 0, 0, 0
+	a.resetLarge(b)
+}
+
+// resetLarge keeps, class by class from the smallest, the large slices that fit the budget b after
+// their directories, clears those the parse took, and drops the others uncleared.
+func (a *arena[T, S]) resetLarge(b *keepBudget) {
+	var zero T
+	for c := range a.large {
+		l := &a.large[c]
+		k := 0
+		if b.keep(uint64(cap(l.s)) * uint64(unsafe.Sizeof(l.s[:0]))) {
+			k = b.chunks(len(l.s), uint64(1<<c)*uint64(unsafe.Sizeof(zero)))
+		}
+		for _, s := range l.s[:min(k, l.used)] {
+			clear(s)
+		}
+		clear(l.s[k:cap(l.s)])
+		l.s, l.used = l.s[:k], 0
+	}
+	a.largeN = 0
 }
 
 // TParser is the parser state of the typed library.
