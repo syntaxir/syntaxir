@@ -1,6 +1,6 @@
 # Cost View
 
-Arata Furukawa · Last revised 2026-12-06
+Arata Furukawa · Last revised 2026-12-13
 
 The classifier decides the [Conditions for Linear Cost](../runtime/parsing.md#conditions-for-linear-cost)
 on the [cost view](../runtime/parsing.md#cost-view) of the rule bodies, and the
@@ -160,6 +160,25 @@ end of the theorem. The cost is that of the [Linear Cost](linear-cost.md)
 proof: the walks of run sites are counted without their records, as that proof
 counts them, and the records of scan sites add at most two steps for each walk
 (Lemma 5 of [Run Sites](run-sites.md#lemma-5-cost-of-scan-records)).
+
+**Scan-only rules.** A walk counted without its records costs, in a call of a
+[scan-only rule](../runtime/parsing.md#conditions-for-linear-cost) that the
+conditions share, what the Linear Cost theorem does not bound: that theorem
+covers only the parses that keep the records of the scan-only rules, (R4) of
+its [Setting](linear-cost.md#setting), and without them `ws = [ ]*` in
+`e = "(" e? (ws ")")?` costs about $n^2$ on `(` n times followed by n spaces.
+So the theorem below leaves out the **scan cost** of each parse, the own cost
+of the body evaluations of the calls of the rules that are scan-only in $V$,
+$S_G$ in the parse of $G$ and $S_V$ in that of $V$, counted without records
+as the rest is, and bounds the rest. The parse of $G$ bounds the cost
+$S^R_G$ of those evaluations as it makes them, with its records, by itself: by
+(R4) at each position and over the positions by part (S) of step 1 of
+[Open Steps](linear-cost.md#open-steps).
+That rests on each rule that is scan-only in $V$ being scan-only in $G$: no
+rewrite adds a call, a variable, a recovery, an Operators Rule or a stream,
+but that a rewrite of the body of a scan-only rule keeps each of its
+repetitions without an upper bound a scan site or a run site of the form that
+scan-only rules allow is not shown.
 
 **What is not covered.** An action of $G$ that reads a reshaped value, through a
 capture or the value of a rule, reads another shape than the classifier sees in
@@ -530,10 +549,10 @@ memoized rules and the leaders are those of $G$.
 
 For every input, a parse of $G$ in the scope above and the parse of $V$ from
 scratch satisfy
-$$C'_G \le 3A \cdot C_V, \qquad A = \prod_{i < m} c_i = \prod_{i < m} \big(a_{\rho_i} + b_{\rho_i} M_{e_i}\big),$$
+$$C'_G - S_G \le 3A \cdot (C_V - S_V), \qquad A = \prod_{i < m} c_i = \prod_{i < m} \big(a_{\rho_i} + b_{\rho_i} M_{e_i}\big),$$
 where $\rho_i$ and $e_i$ are the rewrite and the occurrence of step $i$. $A$
 depends only on $G$. In the compute units of each backend $b$,
-$$U'_b(G) \le 3A\,u_b \cdot U_b(V),$$
+$$U'_b(G) \le 3A\,u_b \cdot U_b(V) + u_b S^R_G,$$
 where $U_b(G)$ is the units that $b$ charges for the parse of $G$, $U'_b(G)$ is
 $U_b(G)$ less the units that it charges for the values that actions build from
 reshaped values, and $u_b$ is the largest number of units that $b$ charges for
@@ -559,8 +578,12 @@ direction, and so can the records that the measured parse uses, which leave
 out the charges of the walks they skip; the measured ratio is evidence, not a
 check of the bound.
 
-*Proof.* Every unit of $C'_G$ is in the own cost of exactly one keyed evaluation,
-growth run, or of the evaluation of the start rule where the parse begins. The
+*Proof.* Every unit of $C'_G - S_G$ is in the own cost of exactly one keyed
+evaluation, growth run, or of the evaluation of the start rule where the parse
+begins, outside the body evaluations of the calls of the scan-only rules, which
+the rest of the proof leaves out of every own cost in both parses: a call of
+such a rule costs a constant in its caller, as any call does, and the
+rewrites of its body change only $S_G$ and $S_V$. The
 own cost of a keyed evaluation is a function of its key: by (F1) the evaluations
 with one key make the same steps outside the keyed evaluations and growth runs
 that they start, in either lookahead state by (A1), and each call costs the same
@@ -581,7 +604,7 @@ was open when its call started, so it is stored (condition (S) of
 [Memoization](memoization.md#setting)), and an entry stored outside a lookahead
 answers the calls in both states. By *Keys of the view* the parse of $V$
 makes at least one with each such key. The evaluation where the parse begins is
-one in both. Summing gives $C'_G \le 3A \cdot C_V$.
+one in both. Summing gives $C'_G - S_G \le 3A \cdot (C_V - S_V)$.
 
 By [Cost](../runtime/parsing.md#cost), each backend charges at most $u_b$
 units for each unit of the cost of a parse (a call, a character that a terminal
@@ -593,7 +616,7 @@ charges at least one unit for each unit of the cost, which gives the bound on
 $U_b(V)$ above. The units that it charges for the
 input as a whole, before the parse, are the same for $G$ and $V$; call them
 $I_b$. So
-$U'_b(G) \le u_b C'_G + I_b \le 3A\,u_b C_V + I_b \le 3A\,u_b (C_V + I_b) \le 3A\,u_b\,U_b(V)$,
+$U'_b(G) \le u_b (C'_G - S_G) + u_b S^R_G + I_b \le 3A\,u_b (C_V - S_V) + u_b S^R_G + I_b \le 3A\,u_b\,U_b(V) + u_b S^R_G$,
 the last by the definition of $U_b(V)$.
 
 **Streams.** A stream parse is a parse in which the streaming repetition of the
@@ -651,7 +674,8 @@ most three keyed evaluations with one key. No leader is memoized only by a
 Document, and a carried entry holds no result that read a
 growing result, so a growth run with a key is started at most once in each
 lookahead state, as above. The count above gives
-$C'_P - D \le 3A \cdot C^\rho_V$. The bounds of the
+$C'_P - D - S_P \le 3A \cdot C^\rho_V$, with $S_P$ the scan cost of $P$ as in the
+[Scope](#scope). The bounds of the
 [Linear Cost](linear-cost.md#lemma-5-growth) proof on the view hold in every
 parse, whatever it answers in contexts of growths (*Reuse in a context* in its
 Lemma 5), so they bound $C^\rho_V$ as they bound the cost of the parse of $V$
