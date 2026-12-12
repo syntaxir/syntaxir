@@ -36,6 +36,7 @@ const (
 	refBigShrinks                           // ts-pop-shrinks off
 	refNoDeep                               // ts-deep-calls off
 	refCopiedConversions                    // ts-owned-conversion off
+	refTupleFailures                        // ts-packed-failures off
 )
 
 // libSwitches are the optimized texts of lib.ts that a setting turns into their reference forms: each
@@ -54,6 +55,19 @@ var libSwitches = []struct {
 	{refOwnFrames, "ts-frame-reuse", "this.freeFrame(f);", "", true},
 	{refBigShrinks, "ts-pop-shrinks", "  if (a.length - n <= 4) { while (a.length > n) a.pop(); return; }\n", "", false},
 	{refCopiedConversions, "ts-owned-conversion", "    if (v !== null && v.fresh && convertOwned(r.nodeType, v)) return v;\n", "", false},
+	{refTupleFailures, "ts-packed-failures", `// Action evaluates an action expression: it returns the value, or the failure that ends the evaluation.
+export type Action = (c: Actx) => Value | ActFailure;`, `// Action evaluates an action expression: it returns the value and the failure that ends the evaluation, null if
+// there is none.
+export type Action = (c: Actx) => [Value, Value];`, false},
+	{refTupleFailures, "ts-packed-failures", `      const v = action(this);
+      if (v instanceof ActFailure) {
+        return this.failed(where, v.message);
+      }
+`, `      const [v, f] = action(this);
+      if (f !== null) {
+        return this.failed(where, f as string);
+      }
+`, false},
 	{refOwnFrames, "ts-frame-reuse", `    const closed = this.closedFrames[n];
     if (closed !== undefined && closed.length > 0) {
       this.allocValue(arrayBytes(n));
@@ -105,7 +119,7 @@ func loadLib(fsys fs.FS, features common.FeatureSet, lib *library.Library, refs 
 	if fsys == nil {
 		return nil, fmt.Errorf("TypeScript generation needs the library source: set GenOptions.TSLib")
 	}
-	ms, err := tsMethodsFor(lib, refs&refNoDeep == 0)
+	ms, err := tsMethodsFor(lib, refs&refNoDeep == 0, refs&refTupleFailures == 0)
 	if err != nil {
 		return nil, err
 	}
@@ -203,6 +217,7 @@ type LibSettings struct {
 	PopShrinks        bool // ts-pop-shrinks
 	DeepCalls         bool // ts-deep-calls
 	OwnedConversion   bool // ts-owned-conversion
+	PackedFailures    bool // ts-packed-failures
 }
 
 // refs returns the reference forms that the library gets under the settings.
@@ -225,6 +240,9 @@ func (st LibSettings) refs() libRef {
 	}
 	if !st.OwnedConversion {
 		r |= refCopiedConversions
+	}
+	if !st.PackedFailures {
+		r |= refTupleFailures
 	}
 	return r
 }

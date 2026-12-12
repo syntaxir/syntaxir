@@ -12,7 +12,8 @@
 // every operation that can leave their range (Math.imul for products), and u64 is bigint reduced
 // with BigInt.asUintN. A function with several results returns them as an array, except a pair of
 // the packed handle type and bool (Target.Packed), which is one value: the handle when the bool is
-// true and undefined when it is false.
+// true and undefined when it is false, and a pair whose second result is a failure (Target.Failure),
+// which is one value too: the first result when the failure is null and the failure otherwise.
 //
 // Body prints grammar code at the Exec stage by the conventions of the TypeScript printer of the
 // primitives instead (exec_body.go).
@@ -46,6 +47,15 @@ type Target struct {
 	// handle of a pair whose bool is false is read only to return or bind it with its bool. The bool
 	// of a pair that a Let or a Set binds reads as a test of its handle and is not declared.
 	Packed string
+	// Failure, if not empty, is the handle type of failures whose pairs as the second of two results
+	// print as one value: the first result when the failure is null, the failure otherwise. A failure
+	// that is not null is an instance of the class FailClass, and no first result of a pair is one; the
+	// first result of a pair whose failure is not null is read only to return or bind it with its
+	// failure. The failure of a pair that a Let or a Set binds reads as a test of its first result and
+	// is not declared. An operation (not a function) whose result is a failure makes one that is not null.
+	Failure string
+	// FailClass is the TypeScript class of the failures that are not null (Failure).
+	FailClass string
 	// Reg returns the TypeScript expression of the register name, which must be assignable.
 	Reg func(name string) string
 	// Handle returns the TypeScript type of the handle type name. It includes null (or undefined
@@ -143,13 +153,41 @@ type printer struct {
 	labels map[string]int
 	scope  []*frame
 	err    error
-	// partner maps the bool of a packed pair to the handle it tests.
+	// partner maps the bool or the failure of a packed pair to the first result it tests.
 	partner map[string]string
+	// failed holds the failures of packed pairs that the statements being printed know to be not
+	// null: those that the test of the enclosing if found so.
+	failed map[string]bool
 }
 
-// packed reports whether the types are a packed pair.
+// packed reports whether the types are a packed pair: of the packed handle type and bool, or of any
+// type and the failure type (failPair).
 func (p *printer) packed(ts []code.Type) bool {
-	return p.t.Packed != "" && len(ts) == 2 && ts[0] == code.THandle(p.t.Packed) && ts[1] == code.TBool
+	return p.t.Packed != "" && len(ts) == 2 && ts[0] == code.THandle(p.t.Packed) && ts[1] == code.TBool || p.failPair(ts)
+}
+
+// failPair reports whether the types are a packed pair of a result and a failure.
+func (p *printer) failPair(ts []code.Type) bool {
+	return p.t.Failure != "" && len(ts) == 2 && ts[1] == code.THandle(p.t.Failure)
+}
+
+// isFailure reports whether the local name is the failure of a packed pair.
+func (p *printer) isFailure(name string) bool {
+	_, ok := p.partner[name]
+	return ok && p.t.Failure != "" && p.types[name] == code.THandle(p.t.Failure)
+}
+
+// failTest returns the test that the packed value h holds a failure.
+func (p *printer) failTest(h string) string { return h + " instanceof " + p.t.FailClass }
+
+// failValue returns the expression of the failure f of a packed pair: its first result if the
+// statements know the failure is not null, and otherwise the first result if it is a failure and null.
+func (p *printer) failValue(f string) string {
+	h := p.partner[f]
+	if p.failed[f] {
+		return h
+	}
+	return "(" + p.failTest(h) + " ? " + h + " : null)"
 }
 
 // packedCall reports whether x is a call whose results are a packed pair.
@@ -272,6 +310,9 @@ func (p *printer) resultType() string {
 	case 1:
 		return p.typ(p.f.Results[0])
 	}
+	if p.failPair(p.f.Results) {
+		return p.typ(p.f.Results[0]) + " | " + p.t.FailClass
+	}
 	if p.packed(p.f.Results) {
 		return p.typ(p.f.Results[0])
 	}
@@ -325,6 +366,14 @@ func (p *printer) fn() error {
 	p.depth++
 	for _, l := range f.Locals {
 		if _, ok := p.partner[l.Name]; ok {
+			continue
+		}
+		if p.failFirst(l.Name) {
+			// The first result of a packed pair with a failure holds the failure too.
+			p.line("let %s: %s | %s = %s;", l.Name, p.typ(l.Type), p.t.FailClass, p.zero(l.Type))
+			if !reads(f.Body.Stmts, l.Name) {
+				p.line("void %s;", l.Name)
+			}
 			continue
 		}
 		p.line("let %s: %s = %s;", l.Name, p.typ(l.Type), p.zero(l.Type))
@@ -594,7 +643,8 @@ func (p *printer) let(l *code.Let, rest []code.Stmt) {
 // letPacked prints a Let of a packed pair as a declaration of its handle.
 func (p *printer) letPacked(l *code.Let, rest []code.Stmt) {
 	h, b := l.Names[0], l.Names[1]
-	p.types[h], p.types[b] = code.THandle(p.t.Packed), code.TBool
+	rs := p.results(l.Value.(*code.Call))
+	p.types[h], p.types[b] = rs[0], rs[1]
 	read := reads(rest, h) || reads(rest, b)
 	assigned := assigns(rest, h) || assigns(rest, b)
 	v := p.expr(l.Value, 0)
@@ -691,7 +741,7 @@ func (p *printer) stmt(st code.Stmt) {
 	case *code.Continue:
 		p.jump(s.Label, "continue")
 	case *code.Return:
-		if p.packed(p.f.Results) {
+		if p.packed(p.f.Results) && len(s.Values) == 2 {
 			p.line("return %s;", p.packedValue(s.Values[0], s.Values[1]))
 			return
 		}
@@ -814,7 +864,17 @@ func (p *printer) ifStmt(s *code.If, kw string) {
 	}
 	p.line("%s (%s) {", kw, p.expr(s.Cond, 0))
 	p.depth++
-	p.blockBody(s.Then)
+	if f := p.failCond(s.Cond); f != "" && !assigns(s.Then.Stmts, f) && !assigns(s.Then.Stmts, p.partner[f]) && !p.failed[f] {
+		// In the branch the failure is not null, and the first result holds it.
+		if p.failed == nil {
+			p.failed = map[string]bool{}
+		}
+		p.failed[f] = true
+		p.blockBody(s.Then)
+		delete(p.failed, f)
+	} else {
+		p.blockBody(s.Then)
+	}
 	p.depth--
 	if s.Else != nil && len(s.Else.Stmts) == 1 && s.Else.Label == "" {
 		if e, ok := s.Else.Stmts[0].(*code.If); ok && e.Init == nil {
@@ -839,8 +899,50 @@ func (p *printer) ifStmt(s *code.If, kw string) {
 	p.line("}")
 }
 
+// failCond returns the failure of a packed pair that the condition c tests to be not null, or "".
+func (p *printer) failCond(c code.Expr) string {
+	if f, ok := p.failCompare(c); ok && f.Op == "!=" {
+		return f.X.(*code.Local).Name
+	}
+	return ""
+}
+
+// failCompare reports whether x compares the failure of a packed pair with null, with the failure
+// on the left.
+func (p *printer) failCompare(x code.Expr) (*code.Binary, bool) {
+	b, ok := x.(*code.Binary)
+	if !ok || b.Op != "==" && b.Op != "!=" {
+		return nil, false
+	}
+	l, y := b.X, b.Y
+	if _, ok := l.(*code.Local); !ok {
+		l, y = y, l
+	}
+	f, ok := l.(*code.Local)
+	if !ok || !p.isFailure(f.Name) {
+		return nil, false
+	}
+	if c, ok := y.(*code.Const); !ok || c.Value != nil {
+		return nil, false
+	}
+	return &code.Binary{Op: b.Op, X: f, Y: y}, true
+}
+
+// failFirst reports whether the local name is the first result of a packed pair with a failure.
+func (p *printer) failFirst(name string) bool {
+	for f, h := range p.partner {
+		if h == name && p.isFailure(f) {
+			return true
+		}
+	}
+	return false
+}
+
 // packedValue returns the packed value of the pair h, b.
 func (p *printer) packedValue(h, b code.Expr) string {
+	if p.failPair(p.f.Results) {
+		return p.packedFailure(h, b)
+	}
 	if c, ok := code.Fold(b); ok {
 		if c.Value.(bool) {
 			return p.expr(h, 0)
@@ -853,6 +955,46 @@ func (p *printer) packedValue(h, b code.Expr) string {
 		}
 	}
 	return p.expr(b, 2) + " ? " + p.expr(h, 2) + " : undefined"
+}
+
+// packedFailure returns the packed value of the pair of the result h and the failure f.
+func (p *printer) packedFailure(h, f code.Expr) string {
+	if c, ok := f.(*code.Const); ok && c.Value == nil {
+		return p.expr(h, 0)
+	}
+	if lf, ok := f.(*code.Local); ok {
+		if lh, ok := h.(*code.Local); ok && p.partner[lf.Name] == lh.Name {
+			return lh.Name
+		}
+	}
+	if c, ok := h.(*code.Const); ok && c.Value == nil {
+		// A failure that is null leaves the null result.
+		return p.expr(f, 0)
+	}
+	// The failure is evaluated first, and the result only if the failure is null, so the result
+	// must read and write no state.
+	if !p.stateless(h) && p.err == nil {
+		p.err = fmt.Errorf("the result of a packed pair with a failure reads or writes state")
+	}
+	if c, ok := f.(*code.Call); ok && c.Fn == nil && p.m.Op(c.Callee) != nil {
+		// An operation makes a failure that is not null (Target.Failure).
+		return p.expr(f, 0)
+	}
+	return paren(p.expr(f, 2)+" ?? "+p.expr(h, 2), 1, 0)
+}
+
+// stateless reports whether x calls only operations that read and write no state.
+func (p *printer) stateless(x code.Expr) bool {
+	ok := true
+	code.Walk(&code.Block{Stmts: []code.Stmt{&code.Assert{Cond: x}}}, nil, func(e code.Expr) {
+		if c, isCall := e.(*code.Call); isCall {
+			o := p.m.Op(c.Callee)
+			if c.Fn != nil || o == nil || len(o.Reads) > 0 || len(o.Writes) > 0 {
+				ok = false
+			}
+		}
+	})
+	return ok
 }
 
 // places returns the printed places of the Set s, with "_" for a discarded result.
@@ -969,6 +1111,9 @@ func (p *printer) expr(x code.Expr, outer int) string {
 		}
 		return s
 	case *code.Local:
+		if p.isFailure(x.Name) {
+			return p.failValue(x.Name)
+		}
 		if h, ok := p.partner[x.Name]; ok {
 			return paren(h+" !== undefined", 6, outer)
 		}
@@ -1068,6 +1213,17 @@ func (p *printer) expr(x code.Expr, outer int) string {
 }
 
 func (p *printer) binary(x *code.Binary, outer int) string {
+	if c, ok := p.failCompare(x); ok {
+		f := c.X.(*code.Local).Name
+		test := p.failTest(p.partner[f])
+		if p.failed[f] {
+			test = "true"
+		}
+		if c.Op == "==" {
+			return paren("!("+test+")", 12, outer)
+		}
+		return paren(test, 7, outer)
+	}
 	t := p.typeOf(x.X)
 	op := x.Op
 	switch op {

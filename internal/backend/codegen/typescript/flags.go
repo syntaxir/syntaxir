@@ -20,6 +20,8 @@ const (
 	DeepCalls = "ts-deep-calls"
 	// OwnedConversion gives a fresh node that a rule's value makes the rule's named node type in place.
 	OwnedConversion = "ts-owned-conversion"
+	// PackedFailures returns the value of an action expression and its failure as one value.
+	PackedFailures = "ts-packed-failures"
 )
 
 func init() {
@@ -56,5 +58,9 @@ func init() {
 			Tradeoff:  "One node and its lists less per conversion of a node that nothing else holds, against a check of the node's freshness and shape at the end of each rule with a named node type",
 			Mechanism: "G410", Record: 202, Backends: pass.On(pass.BackendTypeScript),
 			Witnesses: []string{"capture frames", "typed text fields"}},
+		pass.Flag{Name: PackedFailures, Kind: pass.KindPrinter, Default: 1, Doc: "a TypeScript parser returns the value of an action expression or of a composition of the library and its failure as one value, the failure an ActFailure, instead of an array of the two",
+			Tradeoff:  "One array less per action and per composition that can fail, against a test of the class of the value where the failure is checked",
+			Mechanism: "G420", Record: 203, Backends: pass.On(pass.BackendTypeScript),
+			Witnesses: []string{"capture actions", "struct literals"}},
 	)
 }

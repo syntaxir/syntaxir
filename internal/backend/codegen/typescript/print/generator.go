@@ -426,6 +426,8 @@ type Generator struct {
 	deepCalls bool
 	// ownedConversion is the parameter OwnedConversion of the printing (Params).
 	ownedConversion bool
+	// packedFailures is the parameter PackedFailures of the printing (Params).
+	packedFailures bool
 	// control is the control of the printing (Params.Control).
 	control *cancel.Control
 	// live holds the rules that a parse can enter (reach.go).
@@ -990,6 +992,9 @@ func (tsg *Generator) libRefs() libRef {
 	}
 	if !tsg.ownedConversion {
 		r |= refCopiedConversions
+	}
+	if !tsg.packedFailures {
+		r |= refTupleFailures
 	}
 	return r
 }

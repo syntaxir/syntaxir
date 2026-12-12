@@ -33,13 +33,22 @@ func (g *Generator) actionStmts(i int, s *check.Scope, locals map[string]string)
 // actionFunc returns the function that evaluates the action site i, declared with the name name.
 func (g *Generator) actionFunc(name string, i int, s *check.Scope, locals map[string]string) string {
 	body := g.actionStmts(i, s, locals)
-	return fmt.Sprintf("function %s(%s: Actx): [Value, Value] {\n%s}\n\n", name, tsActxParam(body), body)
+	return fmt.Sprintf("function %s(%s: Actx): %s {\n%s}\n\n", name, tsActxParam(body), g.actionResult(), body)
 }
 
 // predicateFunc returns the arrow function of the predicate of the action site i.
 func (g *Generator) predicateFunc(i int, s *check.Scope) string {
 	body := g.actionStmts(i, s, nil)
-	return fmt.Sprintf("(%s): [Value, Value] => {\n%s}", tsActxParam(body), body)
+	return fmt.Sprintf("(%s): %s => {\n%s}", tsActxParam(body), g.actionResult(), body)
+}
+
+// actionResult returns the TypeScript type of the result of an action function (Action of the library): the value
+// or its failure with ts-packed-failures, and an array of the value and the failure, null if there is none, without.
+func (g *Generator) actionResult() string {
+	if g.packedFailures {
+		return "Value | " + tsFailClass
+	}
+	return "[Value, Value]"
 }
 
 // leaf returns the expression that reads the capture (or, if variable is set, the variable) name of
@@ -58,6 +67,27 @@ func (g *Generator) leaf(name string, variable bool, s *check.Scope, locals map[
 // actionTarget returns the TypeScript implementation of the operations of a lowered action expression whose leaves
 // the scope s and the locals resolve.
 func (g *Generator) actionTarget(s *check.Scope, locals map[string]string) *Target {
+	t := g.plainActionTarget(s, locals)
+	if g.packedFailures {
+		// A pair of a value and its failure is one value; the failure of a cast is an ActFailure.
+		op := t.Op
+		t.Failure, t.FailClass = action.Fail, tsFailClass
+		t.Handle = func(name string) string { return tsPackedHandle(name, tsHandle) }
+		t.Op = func(c *code.Call, a []string) string {
+			switch c.Callee {
+			case action.OpActionCastError:
+				return "new " + tsFailClass + "(" + op(c, a) + ")"
+			case action.OpActionTextEqual:
+				return fmt.Sprintf("c.p.%s(%d, %s, %s) === true", tsActionMethod("binary"), action.BinaryCode("=="), a[0], a[1])
+			}
+			return op(c, a)
+		}
+	}
+	return t
+}
+
+// plainActionTarget is actionTarget without ts-packed-failures.
+func (g *Generator) plainActionTarget(s *check.Scope, locals map[string]string) *Target {
 	return &Target{
 		Control: g.control,
 		Stmt: func(c *code.Call, a []string, dst []string, decl string) (string, bool) {

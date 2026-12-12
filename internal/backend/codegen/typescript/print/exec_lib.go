@@ -109,8 +109,9 @@ var tsSpecs = []struct {
 }
 
 // tsClassTarget returns the target that prints the methods of the class c, in a library specialized for
-// the missing-token mode if missing is set (tsMissingTarget).
-func tsClassTarget(c tsClass, missing bool) *Target {
+// the missing-token mode if missing is set (tsMissingTarget), with packed failures if packed is set
+// (tsPackedTarget).
+func tsClassTarget(c tsClass, missing, packed bool) *Target {
 	t := tsTarget
 	switch c {
 	case tsDocClass:
@@ -123,7 +124,38 @@ func tsClassTarget(c tsClass, missing bool) *Target {
 	if missing {
 		t = tsMissingTarget(t)
 	}
+	if packed {
+		t = tsPackedTarget(t)
+	}
 	return t
+}
+
+// tsFailClass is the class of the failures of action expressions in a library with ts-packed-failures.
+const tsFailClass = "ActFailure"
+
+// tsPackedTarget returns the target that prints the methods of base in a library with ts-packed-failures: a
+// pair of a result and the failure of an action expression is one value (Target.Failure), and a failure
+// that is not null is an ActFailure that holds the text of the failure.
+func tsPackedTarget(base *Target) *Target {
+	t := *base
+	t.Failure, t.FailClass = action.Fail, tsFailClass
+	t.Handle = func(name string) string { return tsPackedHandle(name, base.Handle) }
+	t.Op = func(c *code.Call, a []string) string {
+		if c.Callee == "val.fail" {
+			return "new " + tsFailClass + "(" + base.Op(c, a) + ")"
+		}
+		return base.Op(c, a)
+	}
+	return &t
+}
+
+// tsPackedHandle returns the TypeScript type of the handle type name under ts-packed-failures, which handle
+// returns otherwise: a failure is an ActFailure or null.
+func tsPackedHandle(name string, handle func(string) string) string {
+	if name == action.Fail {
+		return tsFailClass + " | null"
+	}
+	return handle(name)
 }
 
 // tsLevelCalls are the calls of compositions of the library that the printed forms run on the stack of generators of the
@@ -245,8 +277,9 @@ func LibraryRequests(fs common.FeatureSet) ([]library.Request, error) {
 }
 
 // tsMethodsFor returns the printed methods of the TypeScript library from lib, the specialized
-// compositions of the requests of LibraryRequests.
-func tsMethodsFor(lib *library.Library, deep bool) ([]tsMethod, error) {
+// compositions of the requests of LibraryRequests, with deep calls if deep is set (tsDeepTarget) and packed
+// failures if packed is set (tsPackedTarget).
+func tsMethodsFor(lib *library.Library, deep, packed bool) ([]tsMethod, error) {
 	methods, _, err := libraryFuncs(lib)
 	if err != nil {
 		return nil, err
@@ -265,7 +298,7 @@ func tsMethodsFor(lib *library.Library, deep bool) ([]tsMethod, error) {
 		// to the name that calls of the composition take (FuncName).
 		f := *lib.Funcs[i]
 		f.Name = s.fn
-		t := tsClassTarget(s.target, missing)
+		t := tsClassTarget(s.target, missing, packed)
 		if deep {
 			t = tsDeepTarget(t)
 		}
@@ -293,7 +326,7 @@ func tsMethodsFor(lib *library.Library, deep bool) ([]tsMethod, error) {
 		if err := checkLibraryCycles(lib, tsLevelCalls); err != nil {
 			return nil, err
 		}
-		gens, err := tsGenMethods(lib)
+		gens, err := tsGenMethods(lib, packed)
 		if err != nil {
 			return nil, err
 		}
@@ -425,8 +458,9 @@ func tsResuming(lib *library.Library) (map[string]bool, error) {
 // rule (StreamParser.bodyGens) and the resumable forms of the methods it calls with yield*, and so
 // yields the units of input that they lack; every other operation is the method's own. The parser of
 // an observed stream, ObservedStreamParser, calls rules as the parser of an observed parse does: it
-// has the resumable forms of the calls of that parser (tsObservedGens), printed for its classes.
-func tsGenMethods(lib *library.Library) ([]tsMethod, error) {
+// has the resumable forms of the calls of that parser (tsObservedGens), printed for its classes. With
+// packed set, a failure of an action expression is packed with the result it fails (tsPackedTarget).
+func tsGenMethods(lib *library.Library, packed bool) ([]tsMethod, error) {
 	res, err := tsResuming(lib)
 	if err != nil {
 		return nil, err
@@ -437,11 +471,11 @@ func tsGenMethods(lib *library.Library) ([]tsMethod, error) {
 		var base *Target
 		switch {
 		case s.target == tsBatchClass && res[s.fn]:
-			base = tsClassTarget(tsBatchClass, missing)
+			base = tsClassTarget(tsBatchClass, missing, packed)
 		case tsObservedGens[s.name]:
-			base = tsClassTarget(tsDocClass, missing)
+			base = tsClassTarget(tsDocClass, missing, packed)
 			if s.target == tsObsClass {
-				base = tsClassTarget(tsObsClass, missing)
+				base = tsClassTarget(tsObsClass, missing, packed)
 			}
 			reaches := false
 			code.Walk(lib.Funcs[i].Body, nil, func(e code.Expr) {

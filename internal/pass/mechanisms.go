@@ -102,6 +102,8 @@ var mechanisms = []Mechanism{
 		Scope: "Rule calls of a TypeScript parser past a nesting", Partial: On(BackendTypeScript)},
 	{ID: "G410", Title: "Owned Conversions of TypeScript Nodes", Page: "G410-owned-node-conversions.md",
 		Scope: "Conversions of the values of the rules of a TypeScript parser to their named node types", Partial: On(BackendTypeScript)},
+	{ID: "G420", Title: "Packed Failures of TypeScript Actions", Page: "G420-packed-action-failures.md",
+		Scope: "The results of the actions of a TypeScript parser and of the compositions of its library that can fail", Partial: On(BackendTypeScript)},
 	{ID: "G370", Title: "Pooled VM Frames Reset by Use", Page: "G370-pooled-frames-reset-by-use.md",
 		Scope: "Pooled frames of the Flow bodies of the iterative VM", Full: On(BackendIterativeVM)},
 	{ID: "G550", Title: "Operators Rules Printed per Rule", Page: "G550-operators-rules-printed-per-rule.md",

@@ -1045,9 +1045,19 @@ export type R = Node | null | undefined;
 
 export type Matcher = (p: Parser) => R;
 
-// Action evaluates an action expression: it returns the value and the failure that ends the evaluation, null if
-// there is none.
-export type Action = (c: Actx) => [Value, Value];
+/**
+ * @internal The failure of an action expression, which ends its evaluation: the text that the parse reports.
+ */
+export class ActFailure {
+  readonly message: string;
+
+  constructor(message: string) {
+    this.message = message;
+  }
+}
+
+// Action evaluates an action expression: it returns the value, or the failure that ends the evaluation.
+export type Action = (c: Actx) => Value | ActFailure;
 
 export type Frame = (Node | null)[];
 
@@ -8793,9 +8803,9 @@ export class Actx {
 
   result(action: Action, where: string): Node | null {
     try {
-      const [v, f] = action(this);
-      if (f !== null) {
-        return this.failed(where, f as string);
+      const v = action(this);
+      if (v instanceof ActFailure) {
+        return this.failed(where, v.message);
       }
       if (v === null) {
         return null;
