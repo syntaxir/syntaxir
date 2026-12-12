@@ -297,10 +297,10 @@ stated.
 The functions of a table, run under the contracts of the operations of the Flow dialect and of the runtime that owns
 their frames, MUST give the outcome that the [Parser and Runtime Specification](../runtime/README.md) defines for the
 rules they lower: whether a rule, line or node matches, the position after it, its value, the expectations it records,
-the recovered errors and insertions it leaves, and, when the table counts units (Logical) or the parse is a Document,
-the memo entries and records it stores. Otherwise the memo is not observable: a memo entry answers a call as its
-evaluation would, so a skip of a guard that stores none of the failure entries of the calls it passes over gives the
-same outcome. A framed function and the flat function it is the fallback of give the same outcome.
+the recovered errors and insertions it leaves, and the memo entries and records it stores, whether or not the table
+counts units: a call that the memo answers does not nest, so what the memo holds decides where a parse exceeds the
+nesting limit, and a skip of a guard stores the failure entries of the calls it passes over as the evaluation would.
+A framed function and the flat function it is the fallback of give the same outcome.
 
 ### Size
 

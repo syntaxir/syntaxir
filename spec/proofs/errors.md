@@ -12,7 +12,7 @@ of run sites and skip runs, on the reuse of a [Document](../runtime/documents.md
 on the alternatives that a parser skips by the next character or through
 leading trivia, on the calls that evaluate a value-free twin, or on the
 backend that runs the parse. The error of a parse that exceeds the nesting
-limit does depend on what the memo holds, and the proof shows when it is the
+limit does depend on what the memo holds, and the proof shows that it is the
 same on every backend (*The Nesting Limit*). A parse that skips the actions whose values
 nothing reads reports the same errors apart from the run-time errors of those
 actions (*Recognition and default values*).
@@ -142,11 +142,11 @@ scratch returns. $\square$
 
 ## Lemma 3 (Values That Are Not Built)
 
-*A parse that evaluates the value-free twin of a rule at the calls whose
+A parse that evaluates the value-free twin of a rule at the calls whose
 values are not used, that builds the value of a text capture from its match,
 and that projects repetitions, as
 [Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules) states,
-reports the errors that $\mathcal{R}$ reports.*
+reports the errors that $\mathcal{R}$ reports.
 
 *Proof.* **Twins.** The evaluation of the twin of a rule $A$ in a state has
 the outcome of the evaluation of $A$ there apart from the value $v$, and
@@ -223,10 +223,8 @@ evaluation would
 the outcome of its choice, and by induction on the order of completion every
 outcome, as the evaluation of the alternative would. Where the parse also
 answers calls from a memo, the skip leaves the memo as the evaluation would
-leave it under limit controls and in a Document, and elsewhere a memo entry
-that the skip does not store is one that the memoization theorem allows a
-parse not to store ([Consequences](memoization.md#consequences), *Order of
-storing*). $\square$
+leave it, so every later call is answered as after the evaluation.
+$\square$
 
 ## Lemma 5 (Alternatives Skipped Through Trivia)
 
@@ -314,15 +312,16 @@ parse evaluates, and a call that the memo, a growing result or a Document
 answers does not nest, so whether a parse exceeds the limit depends on what
 its memo holds ([Memoization](../runtime/parsing.md#memoization)): on the
 store policy of its kind of parse and, in a Document, on the earlier parses.
-What it does not depend on is the backend, under the condition of the lemma.
+What it does not depend on is the backend.
 
 ### Lemma 6 (the Nesting Limit Across Backends)
 
 *Let two parsers run the same kind of parse of the grammar on the input with
-the same options, each with limit controls or as a parse of a Document with
-the same history, and let no compute limit, memory limit or cancellation stop
-either. Then both exceed the nesting limit or neither does, and if they do,
-both end with the error of the limit after the same evaluations.*
+the same options, at any optimization settings and with or without limit
+controls; if it is a parse of a Document, let the two Documents have the same
+history. Let no compute limit, memory limit or cancellation stop either. Then both exceed the nesting
+limit or neither does, and if they do, both end with the error of the limit
+after the same evaluations.*
 
 *Proof.* The nesting depth at a point of a parse is the number of entries
 that are active there of recursive rules, of Operators Rules, and of the
@@ -337,27 +336,26 @@ ordinary parse, a stream and a Document; so is which walks take a record of a
 skip run, a run site or a scan site, which levels of an Operators Rule take a
 carry, and which steps of a growth are reused, the cap of the comparison
 included; and which of a rule and its twin a call evaluates is no choice of a
-backend ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules),
+backend or of a setting
+([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules),
 [Compute Units](../runtime/parsing.md#compute-units)). The one choice that
 the rules leave to a parser is the alternatives that it skips.
 
 A skip, by the next character or through trivia, is allowed only where the
 calls on the way stay within the nesting limit. So the evaluation that it
 stands for would not exceed the limit, and a parser that evaluates the
-alternative and one that skips it both go on to the next alternative. With
-limit controls and in a Document parse, the skip leaves the memo as the
-evaluation would leave it: it marks the positions as seen, counts the calls
-and stores the failures that the evaluation would store. So after the skip
-the two parsers hold the same memo, and by induction on the order of
+alternative and one that skips it both go on to the next alternative. The
+skip leaves the memo as the evaluation would leave it, with or without limit
+controls: it marks the positions as seen, counts the calls of each memoized
+rule and stores the failures that the evaluation would store. So after the
+skip the two parsers hold the same memo, and by induction on the order of
 evaluation every later call is answered from the memo on both or evaluated on
 both, at the same depth. Where the calls on the way would pass the limit,
 neither parser skips, both evaluate the alternative, and both exceed the
 limit at the same entry. $\square$
 
-The condition is needed. Without limit controls and outside a Document, a
-skip need not store the failures of the calls that it passes over
-([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)). In the
-grammar
+The rule that a skip stores what the evaluation would store is what the
+lemma rests on. In the grammar
 
 ```sxir
 @start
@@ -369,14 +367,12 @@ rule a = "x" a?
 
 on the input `x((((y` with a nesting limit of 5, the first two calls of `a`
 make the rule store its results. In `pre`, the alternative `a` at the `y`
-fails by its first character: a parser that evaluates it, or that skips it
-and stores its failure, has an entry for `a` there, and one that skips it
-without storing has none. `pre` then fails at `z`, and `r` nests five entries
-down to the `y`, where it calls `a` again. With the entry the memo answers
-the call, nothing nests, and the parse succeeds. Without it the call would be
-a sixth entry, so the alternative cannot be skipped, its evaluation exceeds
-the limit, and the parse ends with the error of the limit. The lemma
-therefore does not cover a parse without limit controls outside a Document.
+fails by its first character, and its evaluation stores that failure, so a
+skip of it stores the failure too. `pre` then fails at `z`, and `r` nests
+five entries down to the `y`, where it calls `a` again. The memo answers the
+call, nothing nests, and the parse succeeds on every parser. A skip that left
+out the entry would make this call a sixth entry: the alternative could not
+be skipped, and its evaluation would exceed the limit.
 
 **Backends.** Each backend of the engine and each generated parser implements
 the rules of the specification that Lemma 1 cites, with the memo, the records,
