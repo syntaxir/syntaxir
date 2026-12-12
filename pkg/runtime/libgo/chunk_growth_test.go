@@ -271,3 +271,25 @@ func TestLargeArenaSlicesKeptByClass(t *testing.T) {
 		t.Errorf("a budget for one slice kept %d", k)
 	}
 }
+
+// The scratch arenas of a typed parser grow their chunks with the elements before them: a parser
+// that starts without kept chunks takes 200,000 nodes in between 100 and 150 chunks (the ratio 32
+// takes 114; chunks of a fixed 512 nodes take 391), and no chunk exceeds the larger of 512 and 1/32 of
+// the nodes before it.
+func TestTypedArenaChunksGrow(t *testing.T) {
+	var a tarena[TSeq]
+	const n = 200000
+	for range n {
+		a.one()
+	}
+	before := 0
+	for i, c := range a.chunks {
+		if len(c) > max(tchunk, before/32) {
+			t.Errorf("chunk %d holds %d nodes after %d, want at most %d", i, len(c), before, max(tchunk, before/32))
+		}
+		before += len(c)
+	}
+	if k := len(a.chunks); k < 100 || k > 150 {
+		t.Errorf("%d nodes took %d chunks, want between 100 and 150", n, k)
+	}
+}
